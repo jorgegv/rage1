@@ -48,7 +48,8 @@ long heap;
 void init_memory(void) {
 //    _malloc_heap = MALLOC_HEAP_START;
 //    heap_init( MALLOC_HEAP_START, MALLOC_HEAP_SIZE );
-    mallinit();
+//    mallinit();
+    heap = 0L;
     sbrk( MALLOC_HEAP_START, MALLOC_HEAP_SIZE );
 
 #ifdef BUILD_FEATURE_ZX_TARGET_128
