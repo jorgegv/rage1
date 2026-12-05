@@ -35,6 +35,16 @@
 # Usage (from the repository root): tests/build/run.sh  (or make test-build)
 # FULL=1 adds B-21 (make test-full); it needs JNEXT and an SD card (JNEXT,
 # JNEXT_SD_CARD, JNEXT_SD_SHA256: see tests/lib/jnext.sh).
+#
+# For CI, where the builds and JNEXT run in different environments
+# (TEST-PLAN.md §9, test-full), B-21 splits in two, as tier U does:
+#   BUILD_ONLY=1 FULL=1  everything as above, but the forced builds that
+#                        built are not booted: their game.tap and main.map
+#                        stay in their run directory, unaccounted (no
+#                        build.cases)
+#   NOBUILD=1 FULL=1     no builds: boots and accounts only the forced builds
+#                        an earlier BUILD_ONLY=1 run left unaccounted; a
+#                        missing build is CASE B-21-run@<tag> FAIL
 
 set -euo pipefail
 
@@ -43,6 +53,8 @@ cd "$(dirname "$0")/../.."
 
 RESULTS=tests/results/build
 FULL=${FULL:-0}
+BUILD_ONLY=${BUILD_ONLY:-0}
+NOBUILD=${NOBUILD:-0}
 BOOT_FRAMES=3000    # B-21: JNEXT frame bound for reaching main()
 RELEASE_GAMES="minimal default"
 REPRO_GAMES="minimal default"
@@ -278,7 +290,7 @@ tb_external() {
 # script or load error, timeout, signal) is a harness failure, reported as
 # B-21-run@<tag> FAIL (never XFAIL-listed) with no B-21 verdict.
 tb_forced() {
-    local game="$1" zx="$2" expect="$3" regex="${4-}" tag="$1@build$2" dir="$RESULTS/$1@build$2" status=0 jstatus=0
+    local game="$1" zx="$2" expect="$3" regex="${4-}" tag="$1@build$2" dir="$RESULTS/$1@build$2" status=0
     rm -rf "$dir"
     mkdir -p "$dir"
     echo "===== build $tag"
@@ -293,30 +305,68 @@ tb_forced() {
         fi
     elif [ "$status" -ne 0 ]; then
         echo "CASE B-21@$tag FAIL make build$zx exit $status, see $dir/build.log"
-    else
-        local problems=""
-        if ! cp game.tap main.map "$dir/" 2>"$dir/jnext.log"; then
-            jstatus=copy
-        else
-            tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" --map "$dir/main.map" \
-                --script tests/build/boot.jds --frames "$BOOT_FRAMES" >"$dir/jnext.log" 2>&1 || jstatus=$?
-            problems=$(tl_log_problems "$dir/run.log" "$jstatus" 0 | tr '\n' ' ')
-        fi
-        if [ "$jstatus" = copy ]; then
-            echo "CASE B-21-run@$tag FAIL cannot copy game.tap and main.map of the build, see $dir/jnext.log"
-        elif { [ "$jstatus" != 0 ] && [ "$jstatus" != 3 ]; } || [ -n "$problems" ]; then
-            echo "CASE B-21-run@$tag FAIL JNEXT run unusable: jnext exit $jstatus${problems:+, $problems}, see $dir/jnext.log"
-        elif [ "$jstatus" = 0 ]; then
-            echo "CASE B-21-run@$tag PASS"
-            echo "CASE B-21@$tag PASS"
-        else
-            echo "CASE B-21-run@$tag PASS"
-            echo "CASE B-21@$tag FAIL built, but main() not reached in JNEXT (${zx}k, $BOOT_FRAMES frames, jnext exit 3), see $dir/jnext.log"
-        fi
+    elif ! cp game.tap main.map "$dir/" 2>"$dir/jnext.log"; then
+        echo "CASE B-21-run@$tag FAIL cannot copy game.tap and main.map of the build, see $dir/jnext.log"
+    elif [ "$BUILD_ONLY" != 1 ]; then
+        tb_forced_boot "$tag" "$zx" "$dir"
     fi >"$dir/build.cases"
+    # BUILD_ONLY=1: a build left for NOBUILD=1 has no build.cases
+    [ -s "$dir/build.cases" ] || rm -f "$dir/build.cases"
+}
+
+# tb_forced_boot <tag> <48|128> <dir>: the JNEXT half of a B-21 "build"
+# entry, on the game.tap and main.map in <dir>; prints its CASE lines
+tb_forced_boot() {
+    local tag="$1" zx="$2" dir="$3" jstatus=0 problems
+    tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" --map "$dir/main.map" \
+        --script tests/build/boot.jds --frames "$BOOT_FRAMES" >"$dir/jnext.log" 2>&1 || jstatus=$?
+    problems=$(tl_log_problems "$dir/run.log" "$jstatus" 0 | tr '\n' ' ')
+    if { [ "$jstatus" != 0 ] && [ "$jstatus" != 3 ]; } || [ -n "$problems" ]; then
+        echo "CASE B-21-run@$tag FAIL JNEXT run unusable: jnext exit $jstatus${problems:+, $problems}, see $dir/jnext.log"
+    elif [ "$jstatus" = 0 ]; then
+        echo "CASE B-21-run@$tag PASS"
+        echo "CASE B-21@$tag PASS"
+    else
+        echo "CASE B-21-run@$tag PASS"
+        echo "CASE B-21@$tag FAIL built, but main() not reached in JNEXT (${zx}k, $BOOT_FRAMES frames, jnext exit 3), see $dir/jnext.log"
+    fi
+}
+
+# tb_forced_nobuild: NOBUILD=1, boots and accounts the "build" entries of
+# tests/build/forced.txt that a BUILD_ONLY=1 run left without build.cases
+tb_forced_nobuild() {
+    local game zx expect regex tag dir n=0
+    while read -r game zx expect regex; do
+        tag="$game@build$zx"
+        dir="$RESULTS/$tag"
+        if [ "$expect" != build ] || [ -e "$dir/build.cases" ]; then continue; fi
+        echo "===== boot $tag"
+        mkdir -p "$dir"
+        if [ -f "$dir/game.tap" ] && [ -f "$dir/main.map" ]; then
+            tb_forced_boot "$tag" "$zx" "$dir" >"$dir/build.cases" </dev/null
+        else
+            echo "CASE B-21-run@$tag FAIL NOBUILD=1: no build in $dir (run BUILD_ONLY=1 FULL=1 first)" >"$dir/build.cases"
+        fi
+        tb_account "$tag"
+        n=$((n + 1))
+    done < <(grep -vE '^[[:space:]]*(#|$)' tests/build/forced.txt)
+    if [ "$n" = 0 ]; then
+        echo "NOBUILD: nothing to boot, the BUILD_ONLY=1 run accounted every forced build"
+        exit 0
+    fi
 }
 
 rc=0
+
+if [ "$NOBUILD" = 1 ]; then
+    if [ "$FULL" != 1 ]; then
+        tl_err "NOBUILD=1 only boots B-21's forced builds: it needs FULL=1"
+        exit 1
+    fi
+    tb_forced_nobuild
+    tl_summary || rc=1
+    exit $rc
+fi
 
 for game in $(ls -1 games); do
     if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
@@ -378,7 +428,7 @@ done
 if [ "$FULL" = 1 ]; then
     while read -r game zx expect regex; do
         tb_forced "$game" "$zx" "$expect" "$regex"
-        tb_account "$game@build$zx"
+        if [ -e "$RESULTS/$game@build$zx/build.cases" ]; then tb_account "$game@build$zx"; fi
     done < <(grep -vE '^[[:space:]]*(#|$)' tests/build/forced.txt)
 else
     echo "===== B-21 (forced build48/build128) not run: FULL=1 only (make test-full)"

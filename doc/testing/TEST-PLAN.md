@@ -1078,7 +1078,9 @@ next to a clone of the repository at `../rage1` and runs `make build` in
 the game directory. Only with `FULL=1` (`make test-full`), the runs
 `<game>@build48`/`<game>@build128` make the forced builds of
 `tests/build/forced.txt` (B-21); `test-fast` (`make test-build`) prints a
-line saying B-21 was not run. Tier U builds report
+line saying B-21 was not run. In CI the forced builds are made in the
+container and booted on the JNEXT host (`BUILD_ONLY`/`NOBUILD`, §9
+"`test-full` as built"). Tier U builds report
 their own B-01 and build checks (§3.2 step 5). Invariants are checked by
 `tests/lib/buildcheck.pl`, which reads the map files,
 `build/generated/features.h`, bank/dataset/codeset binaries,
@@ -1736,26 +1738,35 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   limit applies). It runs the tiers of `make test-full` split into the two
   jobs of `test-emu`, with the same container digest, JNEXT `.deb`, SD-card
   cache key and SHA-256 pins:
-  - `build` (container): `FULL=1 make test-build`, `make test-tools`,
-    `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and `BUILD_ONLY=1
-    make test-integration`, each after the previous one even if it failed
-    (`success() || failure()`); uploads `tests/results/` (tier B and T
-    results included) as `test-full-builds` (kept 1 day).
+  - `build` (container): `BUILD_ONLY=1 FULL=1 make test-build`, `make
+    test-tools`, `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and
+    `BUILD_ONLY=1 make test-integration`, each after the previous one even
+    if it failed (`success() || failure()`); uploads `tests/results/`
+    (tier B and T results included) as `test-full-builds` (kept 1 day).
   - `emu` (host, runs unless cancelled): card as in `test-emu`, then
-    `NOBUILD=1 FULL=1 make test-units` and, even if that failed, `NOBUILD=1
-    make test-integration`; uploads `tests/results/` minus every `jnext/`
+    `NOBUILD=1 FULL=1 make test-build` (B-21's boots), `NOBUILD=1 FULL=1
+    make test-units` and `NOBUILD=1 make test-integration`, each even if
+    the previous one failed; uploads `tests/results/` minus every `jnext/`
     as `test-full-results`.
+  - B-21 is split like tiers U and I, because its "build" entries boot in
+    JNEXT (`tests/build/run.sh`, `BUILD_ONLY`/`NOBUILD` added by #146).
+    With `BUILD_ONLY=1 FULL=1` tier B runs as usual, except that a forced
+    build that built keeps its `game.tap` and `main.map` in its run
+    directory and is neither booted nor accounted (no `build.cases`);
+    rejections and failed forced builds are accounted there. `NOBUILD=1
+    FULL=1` builds nothing: it boots and accounts only those left
+    unaccounted, with the same boot code (`tb_forced_boot`) and verdicts
+    as a plain run (only exit 0 is `B-21` PASS, exit 3 with a clean
+    `run.log` is `B-21` FAIL, anything else `B-21-run` FAIL), and reports a
+    missing build as `B-21-run@<tag> FAIL` (never XFAIL). `NOBUILD=1`
+    without `FULL=1` is an error. Plain runs are unchanged.
   - Any failed tier fails its step and the workflow. `make test-full` itself
     is not called (it would build and run in one environment); the steps
     are its tiers in the same order.
   - Not yet in it: tier P (`make test-perf` is `NOT IMPLEMENTED`, and a
     step running it would fail every night; tasks 42–44 add it, split like
     tiers U and I since its games are built in the container and run in
-    JNEXT) and B-21 (task 14). `FULL=1` already reaches `tests/build/run.sh`, but
-    the container has no JNEXT, so B-21's JNEXT step cannot run in the
-    `build` job: task 14 makes it report `SKIP` there with that reason
-    (no `JNEXT` found), or adds `BUILD_ONLY`/`NOBUILD` to tier B and a
-    `NOBUILD=1 FULL=1 make test-build` step to the `emu` job.
+    JNEXT).
   - A `schedule` runs only on the default branch, so the nightly starts
     when the epic reaches `main`; it also shares `main`'s SD-card cache.
     Measured locally (podman, pinned image, then host JNEXT 1.5.0), the

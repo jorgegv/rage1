@@ -33,6 +33,8 @@ container) and `NOBUILD=1` then runs those builds in JNEXT without building;
 the CI job `test-emu` (`.github/workflows/test-emu.yaml`) works so, and
 so does the nightly `test-full` (`.github/workflows/test-full.yaml`), which
 runs the tiers of `make test-full` that exist (tier P not yet) with `FULL=1`.
+B-21 splits the same way: `BUILD_ONLY=1 FULL=1 make test-build` leaves the
+forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
 
 - JNEXT version the references are made with: **1.5.1** (`JNEXT_VERSION`
   in `tests/Makefile`).

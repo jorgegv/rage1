@@ -4,14 +4,15 @@
 # the ubuntu-24.04 host has no z88dk):
 #
 #   build: tier B with FULL=1 and tier T, then the full-matrix tier U builds
-#          and the tier I builds (BUILD_ONLY=1), in the rage1-z88dk container
-#          pinned by digest;
-#   emu:   tier U (full matrix) and tier I in JNEXT on the host (NOBUILD=1).
+#          and the tier I builds, in the rage1-z88dk container pinned by
+#          digest (BUILD_ONLY=1: B-21's forced builds are built here but
+#          booted in emu, as tiers U and I are);
+#   emu:   B-21's boots, tier U (full matrix) and tier I in JNEXT on the
+#          host (NOBUILD=1).
 #
 # Every tier runs even if another failed, and any failure fails the workflow.
 # Tier P (make test-perf) is not run yet: it does not exist (tasks 42-44 add
-# it, with steps split like tiers U and I). B-21 does not exist yet either
-# (task 14); FULL=1 already selects it once it does.
+# it, with steps split like tiers U and I).
 #
 # No time limit beyond GitHub's 6 h default; results go to artifacts.
 # The SD card (NextZXOS, copyrighted) is handled as in test-emu.yaml: SHA-256
@@ -66,8 +67,9 @@ jobs:
       - name: Trust the checkout for git
         run: git config --global --add safe.directory '*'
 
-      - name: Tier B (FULL=1 make test-build)
-        run: FULL=1 make test-build
+      # B-21's forced builds that build are booted in the emu job
+      - name: Tier B (BUILD_ONLY=1 FULL=1 make test-build)
+        run: BUILD_ONLY=1 FULL=1 make test-build
 
       # every later step runs even if an earlier one failed, one at a time (shared build/)
       - name: Tier T (make test-tools)
@@ -150,7 +152,14 @@ jobs:
           path: ~/jnext-card
           key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
 
+      - name: Tier B, B-21 boots (NOBUILD=1 FULL=1 make test-build)
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 FULL=1 make test-build
+
+      # tier U runs even if the B-21 boots failed
       - name: Tier U (NOBUILD=1 FULL=1 make test-units)
+        if: success() || failure()
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
           NOBUILD=1 FULL=1 make test-units
