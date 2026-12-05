@@ -1,0 +1,51 @@
+# CI test-fast job (doc/testing/TEST-PLAN.md §9, task 15): tier B (native
+# targets, make test-build) and tier T (make test-tools) on every push and PR,
+# in the rage1-z88dk container pinned by digest (tests/README.md). Replaces
+# the old build-test-games job; `make all-test-builds` is still a make target.
+
+name: test-fast
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test-fast:
+    name: Tier B + tier T
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+    env:
+      LANG: C
+    defaults:
+      run:
+        shell: bash
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # the pinned image has no rsync, which `make new-game` (tier B's template build) needs
+      - name: Install rsync
+        run: dnf install -y -q rsync
+
+      - name: Tier B (make test-build)
+        run: make test-build
+
+      # tier T runs even if tier B failed, never at the same time (T-cov-01 uses build/)
+      - name: Tier T (make test-tools)
+        if: success() || failure()
+        run: make test-tools
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-fast-results
+          path: tests/results/
+          if-no-files-found: warn
