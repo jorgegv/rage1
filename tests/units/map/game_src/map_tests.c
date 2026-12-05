@@ -240,6 +240,14 @@ static void place_hero( uint8_t x, uint8_t y ) __z88dk_callee {
     SET_LOOP_FLAG( F_LOOP_REDRAW_HERO );
 }
 
+#ifndef TEST_VARIANT_home_btile
+// the hero is at (x,y): checks check_no (x) and check_no + 1 (y)
+static void hero_at( uint8_t x, uint8_t y, uint8_t check_no ) __z88dk_callee {
+    chk16( HXI, x, check_no );
+    chk16( HYI, y, check_no + 1 );
+}
+#endif
+
 // the cell (r,c) of the screen shows the given 8 pixel rows and attribute
 static uint8_t cell_is( uint8_t r, uint8_t c, uint8_t attr, const uint8_t *rows ) __z88dk_callee {
     uint8_t k;
@@ -271,20 +279,32 @@ static void cells( const struct cell_chk *t, uint8_t n, uint8_t check_no ) __z88
     }
 }
 
-// the iteration's rule codes are exactly these (got: the first position
-// that differs, plus 1)
-static uint8_t trace_diff( const uint8_t *want, uint8_t n ) __z88dk_callee {
-    uint8_t i;
-    for ( i = 0; i < n; i++ )
-        if ( i >= ntr || tr[ i ] != want[ i ] )
-            return i + 1;
-    return ntr != n ? n + 1 : 0;
+// the iteration's rule codes are exactly these, in this order
+static uint8_t trace_is( const uint8_t *want, uint8_t n ) __z88dk_callee {
+    const uint8_t *p = tr;
+    if ( ntr != n )
+        return 0;
+    while ( n-- )
+        if ( *p++ != *want++ )
+            return 0;
+    return 1;
 }
 
 // the home btile (DATASET home), drawn from home code whatever dataset is
 // active (U-map-08), is checked an iteration later
 static void draw_home( uint8_t col ) {
     btile_draw( HOME_ROW, col, BTILE_HOMETILE, TT_DECORATION, &game_area );
+}
+
+// the home btile is drawn at (HOME_ROW, col) (check check_no) and, on 128K,
+// dataset ds is active (check check_no + 1)
+static void home_is( uint8_t col, uint8_t ds, uint8_t check_no ) __z88dk_callee {
+    chk( cell_is( HOME_ROW, col, HOME_ATTR, home_pix ), check_no );
+#ifdef BUILD_FEATURE_ZX_TARGET_128
+    chk16( game_state.active_dataset, ds, check_no + 1 );
+#else
+    (void) ds;
+#endif
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -406,7 +426,7 @@ static const struct cell_chk cells_07_after[] = {
 // U-map-06 steps: put the hero at (x,y) (x = 0: stay) and/or set a user
 // flag, then, two iterations later, the rule with code must have run (want
 // 1) or not (want 0)
-static const struct {
+static const struct step_06 {
     uint8_t x, y, flag, code, want, c;
 } steps_06[] = {
     { 96, 88, 0, T_PZ, 1, C06 },	// covers the pixel hotzone
@@ -429,6 +449,7 @@ static uint8_t enemy_on( void ) {
     return IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ en()->state_index ].asset_state ) ? 1 : 0;
 }
 
+static const struct step_06 *st;
 static uint8_t e_x, e_y;
 static uint16_t ref_heap[ 2 ];
 static uint8_t ref_pool[ 2 ], have_ref[ 2 ];
@@ -443,6 +464,19 @@ static uint8_t enemy_moved( void ) {
     return moved;
 }
 
+// the item or crumb was grabbed; on a timeout, fail check_no and end
+static uint8_t grabbed( uint8_t got, uint8_t check_no ) __z88dk_callee {
+    if ( got ) {
+        wait = 0;
+        return 1;
+    }
+    if ( ++wait > TIMEOUT ) {
+        chk( 0, check_no );
+        finish();
+    }
+    return 0;
+}
+
 static void phase_base( void ) {
     uint8_t i, dots, other, r, c;
 
@@ -451,10 +485,7 @@ static void phase_base( void ) {
         // U-map-08: the home btile drawn on Screen01 (dataset 0)
         case ST_08_HOME:
             cc = C08;
-            chk( cell_is( HOME_ROW, 6, HOME_ATTR, home_pix ), 6 );
-#ifdef BUILD_FEATURE_ZX_TARGET_128
-            chk16( game_state.active_dataset, 0, 7 );
-#endif
+            home_is( 6, 0, 6 );
             acc[ C08 ].parts++;
             state = ST_02_GO;
             break;
@@ -468,11 +499,11 @@ static void phase_base( void ) {
             break;
         case ST_02_ARRIVE:
             cc = C02;
-            chk16( trace_diff( trace_switch, sizeof( trace_switch ) ), 0, 1 );
+            chk( trace_is( trace_switch, sizeof( trace_switch ) ), 1 );
             state = ST_02_NEXT;
             break;
         case ST_02_NEXT:
-            chk16( trace_diff( trace_after, sizeof( trace_after ) ), 0, 2 );
+            chk( trace_is( trace_after, sizeof( trace_after ) ), 2 );
             acc[ C02 ].parts++;
             draw_home( 4 );
             state = ST_02_HOME;
@@ -480,10 +511,7 @@ static void phase_base( void ) {
         // U-map-08: the home btile drawn on Screen02 (dataset 1)
         case ST_02_HOME:
             cc = C08;
-            chk( cell_is( HOME_ROW, 4, HOME_ATTR, home_pix ), 8 );
-#ifdef BUILD_FEATURE_ZX_TARGET_128
-            chk16( game_state.active_dataset, 1, 9 );
-#endif
+            home_is( 4, 1, 8 );
             acc[ C08 ].parts++;
             SET_USER_FLAG( U_LEAVE );
             cc = C02;
@@ -504,16 +532,16 @@ static void phase_base( void ) {
             state = ST_01_ARRIVE;
             break;
         case ST_01_ARRIVE:
-            if ( ! arrived( T_ENTER2, 1 + n * 4 ) )
+            i = n * 4;
+            if ( ! arrived( T_ENTER2, i + 1 ) )
                 break;
-            chk16( HXI, w_dest[ n ][ 0 ], 2 + n * 4 );
-            chk16( HYI, w_dest[ n ][ 1 ], 3 + n * 4 );
+            hero_at( w_dest[ n ][ 0 ], w_dest[ n ][ 1 ], i + 2 );
             acc[ C01 ].parts++;
             SET_USER_FLAG( U_LEAVE );
             state = ST_01_BACK;
             break;
         case ST_01_BACK:
-            if ( ! arrived( T_ENTER1, 4 + n * 4 ) )
+            if ( ! arrived( T_ENTER1, n * 4 + 4 ) )
                 break;
             if ( ++n < 4 ) {
                 state = ST_01_PLACE;
@@ -525,17 +553,18 @@ static void phase_base( void ) {
 
         // U-map-06: pixel hotzone, inactive and enabled/disabled hotzones
         case ST_06_STEP:
-            if ( steps_06[ n ].x )
-                place_hero( steps_06[ n ].x, steps_06[ n ].y );
-            SET_USER_FLAG( steps_06[ n ].flag );
+            st = &steps_06[ n ];
+            if ( st->x )
+                place_hero( st->x, st->y );
+            SET_USER_FLAG( st->flag );
             wait = 0;
             state = ST_06_WAIT;
             break;
         case ST_06_WAIT:
             if ( ++wait < 2 )
                 break;
-            cc = steps_06[ n ].c;
-            chk16( seen( steps_06[ n ].code ), steps_06[ n ].want, n + 1 );
+            cc = st->c;
+            chk( seen( st->code ) == st->want, n + 1 );
             acc[ cc ].parts++;
             if ( ++n < NSTEPS_06 ) {
                 state = ST_06_STEP;
@@ -608,20 +637,14 @@ static void phase_base( void ) {
             state = ST_07_ITEM;
             break;
         case ST_07_ITEM:
+            if ( ! grabbed( INVENTORY_HAS_ITEM( &game_state.inventory, GEM_ID ) != 0, 7 ) )
+                break;
+            place_hero( 192, 104 );
+            state = ST_07_CRUMB;
+            break;
         case ST_07_CRUMB:
-            if ( state == ST_07_ITEM ? ! INVENTORY_HAS_ITEM( &game_state.inventory, GEM_ID ) : ! GET_GAME_EVENT( E_CRUMB_WAS_GRABBED ) ) {
-                if ( ++wait > TIMEOUT ) {
-                    chk( 0, state == ST_07_ITEM ? 7 : 8 );	// never grabbed
-                    finish();
-                }
+            if ( ! grabbed( GET_GAME_EVENT( E_CRUMB_WAS_GRABBED ) != 0, 8 ) )
                 break;
-            }
-            wait = 0;
-            if ( state == ST_07_ITEM ) {
-                place_hero( 192, 104 );
-                state = ST_07_CRUMB;
-                break;
-            }
             place_hero( 120, 120 );
             SET_USER_FLAG( U_LEAVE );
             state = ST_07_OUT;
@@ -671,15 +694,16 @@ static void phase_base( void ) {
             state = ST_04_LOOP;
             break;
         case ST_04_LOOP:
-            i = seen( T_ENTER1 ) ? 0 : ( seen( T_ENTER2 ) ? 1 : 2 );
-            if ( i == 2 ) {
+            // i: 1 on Screen02, 0 on Screen01
+            i = seen( T_ENTER2 );
+            if ( ! i && ! seen( T_ENTER1 ) ) {
                 arrived( T_ENTER1, 2 );		// times out: no switch
                 break;
             }
             wait = 0;
             // the screen arrived at is the other one: Screen02 (1) after
             // an even number of switches, Screen01 (0) after an odd one
-            chk( i != ( switches & 1 ), 3 );
+            chk( ( i ^ (uint8_t) switches ) & 1, 3 );
             // the screen data is the current screen's
             chk16( game_state.current_screen_ptr->global_screen_num, game_state.current_screen, 4 );
 #ifdef BUILD_FEATURE_ZX_TARGET_128
@@ -688,9 +712,11 @@ static void phase_base( void ) {
 #endif
             if ( ! have_ref[ i ] ) {
                 have_ref[ i ] = 1;
-                ref_heap[ i ] = free_heap();
+                // the probe sees a heap (and, with JSP, a free pool slot:
+                // Screen00's two enemies size the pool)
+                chk( ( ref_heap[ i ] = free_heap() ) != 0, 8 );
 #ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
-                ref_pool[ i ] = free_pool();
+                chk( ( ref_pool[ i ] = free_pool() ) != 0, 9 );
 #endif
             } else {
                 chk16( free_heap(), ref_heap[ i ], 6 );
@@ -702,12 +728,6 @@ static void phase_base( void ) {
                 SET_USER_FLAG( U_LEAVE );
                 break;
             }
-            // the probe saw a heap
-            chk( ref_heap[ 0 ] != 0 && ref_heap[ 1 ] != 0, 8 );
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
-            // and a free pool slot (Screen00's two enemies size the pool)
-            chk( ref_pool[ 0 ] != 0 && ref_pool[ 1 ] != 0, 9 );
-#endif
             acc[ C04 ].parts++;
             finish();
             break;
@@ -747,8 +767,7 @@ static void phase_lost_warp( void ) {
             // ENTER_SCREEN)
             n = state == ST_EV_WAIT ? 2 : 6;
             if ( seen( T_ENTER4 ) ) {
-                chk16( HXI, 120, n );
-                chk16( HYI, 120, n + 1 );
+                hero_at( 120, 120, n );
             } else if ( ++wait <= TIMEOUT )
                 break;
             else
@@ -808,8 +827,7 @@ static void phase_lost_warp( void ) {
         case ST_RESET_WAIT:
             if ( ++wait < 2 )
                 break;
-            chk16( HXI, S1_X, 9 );
-            chk16( HYI, S1_Y, 10 );
+            hero_at( S1_X, S1_Y, 9 );
             wait = 0;
             state = next_state;
             break;
@@ -843,16 +861,18 @@ static void phase_home_btile( void ) {
 // (a timeout ends the program) fails check 99
 static void finish( void ) {
     uint8_t i;
+    struct acc_s *a;
 
     map_keys = 0;
     state = ST_DONE;
     for ( cc = 0; cc < NCASES; cc++ ) {
-        chk16( acc[ cc ].parts, case_parts[ cc ], 99 );
+        a = &acc[ cc ];
+        chk16( a->parts, case_parts[ cc ], 99 );
         rt_case_begin( case_id[ cc ] );
-        if ( acc[ cc ].fails ) {
-            rt_check_eq16( acc[ cc ].got, acc[ cc ].want, acc[ cc ].check );
-            for ( i = 1; i < acc[ cc ].fails; i++ )
-                rt_check( 0, acc[ cc ].check );
+        if ( a->fails ) {
+            rt_check_eq16( a->got, a->want, a->check );
+            for ( i = 1; i < a->fails; i++ )
+                rt_check( 0, a->check );
         }
 #ifdef TEST_VARIANT_lost_warp
         // the EXIT_SCREEN warp redirect is under investigation
@@ -896,8 +916,7 @@ void map_user_game_loop( void ) {
 #ifdef TEST_VARIANT_base
             cc = C08;
             chk( game_state.current_screen != 0, 1 );
-            chk16( HXI, S1_X, 2 );
-            chk16( HYI, S1_Y, 3 );
+            hero_at( S1_X, S1_Y, 2 );
             cells( cells_08, 2, 4 );
             draw_home( 6 );
             state = ST_08_HOME;

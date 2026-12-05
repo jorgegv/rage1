@@ -285,7 +285,8 @@ tests/lib`, with the banked map, `bank_bins.cfg` and codeset maps on 128K.
 `FRAMES` is required in a tier U `test.conf`. Each run prints its build and
 run times. For the CI split (§9, task 22, #145), `BUILD_ONLY=1` does steps
 1–2 and the build checks only (no accounting; exit status non-zero if a
-build failed), and `NOBUILD=1` does the rest on the run directories as an
+build failed, unless `B-01` is XFAIL-listed for that variant and target,
+which the `NOBUILD=1` run then accounts as XFAIL or XPASS; task 28), and `NOBUILD=1` does the rest on the run directories as an
 earlier `BUILD_ONLY=1` run left them, accounting a failed or missing build as
 `CASE B-01 FAIL`. Unlike tier I there is no source key: `NOBUILD=1` trusts
 the run directory.
@@ -1623,7 +1624,11 @@ on a screen of each dataset (U-map-08): used as a `DECORATION` of a screen
 of dataset 1 the game does not build on 128K (D-57), which variant
 `home_btile` (128:sp1) reproduces: `B-01@home_btile` XFAIL D-57 (#203), and once it
 builds the guest reports `U-map-08-home` (drawn there), which must then be
-listed. Variant `lost_warp` (48:sp1; `Screen04`-`06` and the rules in
+listed. The XFAIL cannot tell D-57 from another build failure of that
+variant: XFAIL keys name only case, variant and target, and `POSTCHECK`
+runs only after a JNEXT run, so no existing mechanism looks into
+`build.log`; any build failure of `home_btile` is XFAIL until D-57 is
+fixed (its message is "macro 'BTILE_HOMETILE' redefined unidentically"). Variant `lost_warp` (48:sp1; `Screen04`-`06` and the rules in
 `variants/lost_warp/`): U-map-03 fires (the script presses SPACE when the
 guest asks) so that an `__EVENTS__` rule on `E_BULLET_WAS_SHOT` warps to
 `Screen04`, then, after `rt_reset_game()`, goes to `Screen05`, whose
@@ -1639,9 +1644,12 @@ leaving `Screen06` for `Screen02` while its EXIT_SCREEN rule asks for
 entered); the checks run and the case reports SKIP until #171 is decided.
 The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp the
 home code ends close to 0xC000 and a larger program pushes the engine's
-LOWMEM symbols over it (B-02, B-16a); the container's z88dk links them
-about 220 bytes higher than the host's (`_sprite_free` at 0xBF85 from the
-container when this was written). Each case was shown to fail on a mutated scratch copy of the engine
+LOWMEM symbols over it (B-02, B-16a). From a clean checkout built in the
+container `_sprite_free` is at 0xBF39 (199 bytes to spare when this was
+written); the host's z88dk links it lower. `make clean` does not remove
+`external/jsp/lib/*.o`, so a checkout that has built JSP with one
+toolchain links those objects into builds made with the other: measure in
+a clean copy. Each case was shown to fail on a mutated scratch copy of the engine
 or datagen, and fixes of D-03, D-57 and D-63 there turn their XFAILs into
 XPASS.
 
