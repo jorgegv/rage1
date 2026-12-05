@@ -187,6 +187,32 @@ tl_ev_lines() {
     tl_tag_lines EV "$@"
 }
 
+# tl_pos_extract <run.log> <dir>
+# Writes <dir>/<name>.pos for every "POS <name> BEGIN" ... "POS END" block of
+# the script log (§3.8, tests/lib/capture.jds): its ENGINE, SPR and BTILE
+# lines, stripped like tl_case_lines (other lines logged meanwhile are left
+# out). Returns 1, with a message, on a block that is not closed or a stray
+# "POS END".
+tl_pos_extract() {
+    [ -f "$1" ] || return 0
+    sed -E 's/^.*\[jds F:[0-9]+ C:[0-9]+\] //; s/ \[client [0-9]+\]$//; s/\r$//' "$1" |
+        awk -v dir="$2" '
+            /^POS [^ \/]+ BEGIN$/ {
+                if (name != "") { print "tl_pos_extract: POS block " name " not closed" > "/dev/stderr"; bad = 1; close(f) }
+                name = $2; f = dir "/" name ".pos"; printf "" > f; next
+            }
+            /^POS END$/ {
+                if (name == "") { print "tl_pos_extract: POS END without POS BEGIN" > "/dev/stderr"; bad = 1 }
+                else close(f)
+                name = ""; next
+            }
+            name != "" && /^(ENGINE|SPR|BTILE) / { print > f }
+            END {
+                if (name != "") { print "tl_pos_extract: POS block " name " not closed" > "/dev/stderr"; bad = 1 }
+                exit bad
+            }'
+}
+
 # tl_log_problems <run.log> <jnext exit status> <MUTATES>
 # Prints one line per run.log problem that fails the run (§3.3, §3.4):
 # SCRIPT ERROR (always); missing-card lines (always); ASSERT FAILED or
