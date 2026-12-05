@@ -1653,11 +1653,10 @@ the 13 games on pushes to `main`, in the unpinned
   artifacts). It grows by about 50–90 s per tier U program on its primary
   targets and per tier I game, in line with the estimate above (about
   40 min at 23 tier U and 13 tier I builds); not yet measured on CI.
-  First local run in the pinned container: `U-collision-05` FAILs there
-  (passes with the host toolchain): the container's SDCC miscompiles its
+  The container's z88dk (v22110) miscompiles `U-collision-05`'s
   expected-value expression `( p << 8 ) | ( p / 8 )` (the shifted byte is
-  overwritten before it is stored; reported with #145, the program is
-  task 7's).
+  overwritten before it is stored); the host's v23854 does not. Fixed in
+  the test with a `(uint8_t)` cast on `p / 8` (#145).
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
   rebuilds of `minimal` and `default` (3 each): 23 builds. Tier T's
