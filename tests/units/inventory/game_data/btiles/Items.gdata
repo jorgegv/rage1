@@ -1,0 +1,276 @@
+// Item btiles of the inventory program: item Inn is drawn with btile
+// ItemTileNn, whose 8 pixel rows are all the byte 0x81 + nn (all different,
+// so each item can be recognised on the screen and in the INVENTORY_AREA).
+
+BEGIN_BTILE
+	NAME	ItemTile00
+	ROWS	1
+	COLS	1
+
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile01
+	ROWS	1
+	COLS	1
+
+	PIXELS	##..........##..
+	PIXELS	##..........##..
+	PIXELS	##..........##..
+	PIXELS	##..........##..
+	PIXELS	##..........##..
+	PIXELS	##..........##..
+	PIXELS	##..........##..
+	PIXELS	##..........##..
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile02
+	ROWS	1
+	COLS	1
+
+	PIXELS	##..........####
+	PIXELS	##..........####
+	PIXELS	##..........####
+	PIXELS	##..........####
+	PIXELS	##..........####
+	PIXELS	##..........####
+	PIXELS	##..........####
+	PIXELS	##..........####
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile03
+	ROWS	1
+	COLS	1
+
+	PIXELS	##........##....
+	PIXELS	##........##....
+	PIXELS	##........##....
+	PIXELS	##........##....
+	PIXELS	##........##....
+	PIXELS	##........##....
+	PIXELS	##........##....
+	PIXELS	##........##....
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile04
+	ROWS	1
+	COLS	1
+
+	PIXELS	##........##..##
+	PIXELS	##........##..##
+	PIXELS	##........##..##
+	PIXELS	##........##..##
+	PIXELS	##........##..##
+	PIXELS	##........##..##
+	PIXELS	##........##..##
+	PIXELS	##........##..##
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile05
+	ROWS	1
+	COLS	1
+
+	PIXELS	##........####..
+	PIXELS	##........####..
+	PIXELS	##........####..
+	PIXELS	##........####..
+	PIXELS	##........####..
+	PIXELS	##........####..
+	PIXELS	##........####..
+	PIXELS	##........####..
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile06
+	ROWS	1
+	COLS	1
+
+	PIXELS	##........######
+	PIXELS	##........######
+	PIXELS	##........######
+	PIXELS	##........######
+	PIXELS	##........######
+	PIXELS	##........######
+	PIXELS	##........######
+	PIXELS	##........######
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile07
+	ROWS	1
+	COLS	1
+
+	PIXELS	##......##......
+	PIXELS	##......##......
+	PIXELS	##......##......
+	PIXELS	##......##......
+	PIXELS	##......##......
+	PIXELS	##......##......
+	PIXELS	##......##......
+	PIXELS	##......##......
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile08
+	ROWS	1
+	COLS	1
+
+	PIXELS	##......##....##
+	PIXELS	##......##....##
+	PIXELS	##......##....##
+	PIXELS	##......##....##
+	PIXELS	##......##....##
+	PIXELS	##......##....##
+	PIXELS	##......##....##
+	PIXELS	##......##....##
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile09
+	ROWS	1
+	COLS	1
+
+	PIXELS	##......##..##..
+	PIXELS	##......##..##..
+	PIXELS	##......##..##..
+	PIXELS	##......##..##..
+	PIXELS	##......##..##..
+	PIXELS	##......##..##..
+	PIXELS	##......##..##..
+	PIXELS	##......##..##..
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile10
+	ROWS	1
+	COLS	1
+
+	PIXELS	##......##..####
+	PIXELS	##......##..####
+	PIXELS	##......##..####
+	PIXELS	##......##..####
+	PIXELS	##......##..####
+	PIXELS	##......##..####
+	PIXELS	##......##..####
+	PIXELS	##......##..####
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile11
+	ROWS	1
+	COLS	1
+
+	PIXELS	##......####....
+	PIXELS	##......####....
+	PIXELS	##......####....
+	PIXELS	##......####....
+	PIXELS	##......####....
+	PIXELS	##......####....
+	PIXELS	##......####....
+	PIXELS	##......####....
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile12
+	ROWS	1
+	COLS	1
+
+	PIXELS	##......####..##
+	PIXELS	##......####..##
+	PIXELS	##......####..##
+	PIXELS	##......####..##
+	PIXELS	##......####..##
+	PIXELS	##......####..##
+	PIXELS	##......####..##
+	PIXELS	##......####..##
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile13
+	ROWS	1
+	COLS	1
+
+	PIXELS	##......######..
+	PIXELS	##......######..
+	PIXELS	##......######..
+	PIXELS	##......######..
+	PIXELS	##......######..
+	PIXELS	##......######..
+	PIXELS	##......######..
+	PIXELS	##......######..
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile14
+	ROWS	1
+	COLS	1
+
+	PIXELS	##......########
+	PIXELS	##......########
+	PIXELS	##......########
+	PIXELS	##......########
+	PIXELS	##......########
+	PIXELS	##......########
+	PIXELS	##......########
+	PIXELS	##......########
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ItemTile15
+	ROWS	1
+	COLS	1
+
+	PIXELS	##....##........
+	PIXELS	##....##........
+	PIXELS	##....##........
+	PIXELS	##....##........
+	PIXELS	##....##........
+	PIXELS	##....##........
+	PIXELS	##....##........
+	PIXELS	##....##........
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
