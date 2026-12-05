@@ -1,0 +1,97 @@
+; tests/lib/tier-i.jds - standard part of every tier I script (TEST-PLAN.md
+; 3.8, 3.10). Include it at the top level of a scenario's test.jds:
+;
+;     #include "tier-i.jds"
+;
+; (tests/lib/run-integration.sh preprocesses with jdspp.pl --offsets, -I on
+; the scenario directory, the SHARED= directory, tests/lib and the run
+; directory, which holds the generated endgame.jds included below.)
+;
+; 1. Fixed random seed: run_main_game_loop seeds rand() from current_time,
+;    which depends on how long init and the menus took. The seed is replaced
+;    at the call itself (HL of asm_srand); testlib.sh allows this one MUTATE
+;    line because it directly follows the SRAND log line.
+;
+; 2. Game-event trace: one "EV ..." log line per game event, taken at
+;    home-memory engine functions; parity scenarios compare the sequence of EV
+;    lines (trace.ev in the run directory) with a checked-in reference.
+;    EV lines carry no frame or iteration number, which legitimately differ
+;    between configurations.
+;      EV game_start              run_main_game_loop entry (each game)
+;      EV screen N                game_state_switch_to_next_screen, N = next screen
+;      EV hit lives=L health=H    hero_handle_hit entry (values before the hit)
+;      EV item                    inventory_add_item (hero pickup)
+;      EV crumb T                 crumb_was_grabbed, T = crumb type
+;      EV flow_item               do_rule_action_add_to_inventory (flow pickup)
+;      EV killed N                enemies_killed changed (N = new count)
+;      EV flags 0xNN              game_state.flags changed
+;      EV user_flags 0xNN         game_state.user_flags changed
+;      EV items 0xNNNN            inventory.owned_items changed
+;      EV game_end / game_over    the game's own GAME_END / GAME_OVER function
+;                                 (endgame.jds, generated per game)
+;    Kills and flag changes have no function to hook: they are found by
+;    diffing the state at every check_flow_rules hit (the start of each
+;    iteration), so they appear one iteration late, and a change in the last
+;    iteration of a game (the one that ends it) is not reported. The hooks of
+;    functions that exist only with a feature use @@opt:.
+;
+; 3. Counters scenarios may use: ev_iter (check_flow_rules hits in the current
+;    game; the first gameplay screen is drawn at the end of the first
+;    iteration), ev_games (games started), and ev_game_end / ev_game_over
+;    (from endgame.jds).
+;
+; Hooks use @@sym@@ rather than @sym: on 128K a home function at 0xC000 or
+; above then gets the page filter of bank 0 (jdspp.pl), so the same address in
+; a banked page does not fire it.
+
+#include "endgame.jds"
+
+var ev_iter = 0
+var ev_games = 0
+var ev_killed = 0
+var ev_flags = 0
+var ev_user_flags = 0
+var ev_items = 0
+
+on execute @@asm_srand@@ do
+    log "SRAND HL=${HL:x4}"
+    set HL = 0x1234
+end
+
+on execute @@run_main_game_loop@@ do
+    set ev_iter = 0
+    set ev_games = ev_games + 1
+    log "EV game_start"
+end
+
+on execute @@check_flow_rules@@ do
+    set ev_iter = ev_iter + 1
+    if ev_iter > 1 and mem16[@game_state + OFF_ENEMIES_KILLED] != ev_killed then
+        log "EV killed ${mem16[@game_state + OFF_ENEMIES_KILLED]}"
+    end
+    if ev_iter > 1 and mem[@game_state + OFF_FLAGS] != ev_flags then
+        log "EV flags 0x${mem[@game_state + OFF_FLAGS]:x2}"
+    end
+    if ev_iter > 1 and mem[@game_state + OFF_USER_FLAGS] != ev_user_flags then
+        log "EV user_flags 0x${mem[@game_state + OFF_USER_FLAGS]:x2}"
+    end
+    if ev_iter > 1 and mem16[@game_state + OFF_OWNED_ITEMS] != ev_items then
+        log "EV items 0x${mem16[@game_state + OFF_OWNED_ITEMS]:x4}"
+    end
+    set ev_killed = mem16[@game_state + OFF_ENEMIES_KILLED]
+    set ev_flags = mem[@game_state + OFF_FLAGS]
+    set ev_user_flags = mem[@game_state + OFF_USER_FLAGS]
+    set ev_items = mem16[@game_state + OFF_OWNED_ITEMS]
+end
+
+on execute @@opt:game_state_switch_to_next_screen@@ do
+    log "EV screen ${mem[@game_state + OFF_WARP_NEXT_SCREEN]}"
+end
+
+on execute @@opt:hero_handle_hit@@ do
+    log "EV hit lives=${mem[@game_state + OFF_HERO_LIVES]} health=${mem[@game_state + OFF_HERO_HEALTH]}"
+end
+
+on execute @@opt:inventory_add_item@@ do log "EV item" end
+on execute @@opt:crumb_was_grabbed@@ do log "EV crumb ${L}" end
+on execute @@opt:do_rule_action_add_to_inventory@@ do log "EV flow_item" end

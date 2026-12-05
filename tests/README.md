@@ -136,8 +136,25 @@ line (a bash syntax error in it stops the runner with bash's own message).
   accounts each variant@target; everything of a run is in
   `tests/results/<program>/<variant>@<target>/` (`build.log`, `build.cases`,
   `test.jds.out`, `run.log`, `magic.out`, `jnext.out`, captures).
-- **Tier I:** add `tests/integration/<game>-<scenario>/` with `test.conf`,
-  `test.jds` and `ref/`.
+- **Tier I:** add `tests/integration/<game>-<scenario>/` (test ID
+  `I-<game>-<scenario>`) with `test.conf`, `test.jds` and `ref/`; start
+  `test.jds` with `#include "tier-i.jds"` (fixed rand seed, `EV` event
+  trace, end-of-game counters; see `tests/lib/tier-i.jds`) and list a case
+  `<id>.scr` for each case that captures screens (`I-minimal-boot` is the
+  example). `tests/lib/run-integration.sh` builds each game once and keeps
+  the build in `tests/results/integration/<game>/`, reused while the
+  sources and the toolchain are unchanged. Make tier I references from a
+  build in the pinned container, never from the host toolchain:
+  ```
+  podman run --rm --userns=keep-id --security-opt label=disable \
+      -v $PWD:$PWD -v <main repo>/.git:<main repo>/.git:ro -w $PWD \
+      docker.io/zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027 \
+      bash -c 'BUILD_ONLY=1 ONLY=I-<game>-<scenario> tests/lib/run-integration.sh'
+  NOBUILD=1 LANG=C make test-update-refs ONLY=I-<game>-<scenario>
+  ```
+  (`<main repo>/.git` only when `$PWD` is a git worktree; checked with
+  podman, docker untested.) Then look at the run's PNG next to the `.scr`
+  before committing.
 - Shell runners source `tests/lib/testlib.sh` and use its functions:
   `tl_conf_load`, `tl_conf_pairs`, `tl_conf_cases`, `tl_xfail_issue`,
   `tl_account <variant> <target> <jnext-exit|-> <run-dir> [extra CASE files...]`,
