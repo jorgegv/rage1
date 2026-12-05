@@ -28,8 +28,10 @@
 // item's bit, with E_ITEM_WAS_GRABBED; each crumb type's counter only in
 // the step that grabs one of its crumbs, by one, with E_CRUMB_WAS_GRABBED
 // and (Pill, Locked) one ACTION_FUNCTION call; F_GAME_GOT_ALL_ITEMS only
-// once the inventory is complete. Checks go to per-case accumulators,
-// reported through rt at the end.
+// once the inventory is complete (U-inventory-01 for the grabs; from the
+// ADD_TO_INVENTORY step on, U-inventory-01-all, SKIP #172). Checks go to
+// per-case accumulators, reported through rt at the end. The code is kept
+// small: on 128K all of it is home code, which must end below 0xC000.
 //
 // Expected values come from the game data (game_data/, game_config.extra)
 // and the documented semantics (doc/DATAGEN.md ITEM, CRUMB, CRUMB_TYPE,
@@ -88,13 +90,8 @@ static const uint8_t item_col[ NUM_ITEMS ] = { 2, 6, 10, 14, 18, 22, 26, 2, 6, 1
 // crumbs on Screen01: Pill P1, P2; Locked L with its controls C1 (right of
 // it) and C2 (left of it). The hero put at L's cell touches L and C1; put
 // one cell to the left, C2 and L (2x2 cells at least, 3x3 on SP1, D-19).
-#define P1_ROW		10
-#define P1_COL		2
-#define P2_ROW		10
-#define P2_COL		6
 #define L_ROW		14
 #define L_COL		14
-#define C1_COL		15
 #define C2_COL		13
 
 // INVENTORY_AREA (game_config.extra): row 22, cols 6-25
@@ -122,11 +119,16 @@ static struct {
     uint16_t got, want;
 } acc[ NCASES ];
 
-static void chk16( uint8_t c, uint16_t got, uint16_t want, uint8_t check_no ) {
+// a check: id is ID( case, check number ), check numbers below 50
+#define ID( c, n )	( (uint8_t) ( (c) * 50 + (n) ) )
+
+static void chk16( uint8_t id, uint16_t got, uint16_t want ) __z88dk_callee {
+    uint8_t c;
     if ( got == want )
         return;
+    c = id / 50;
     if ( ! acc[ c ].fails ) {
-        acc[ c ].check = check_no;
+        acc[ c ].check = id % 50;
         acc[ c ].got = got;
         acc[ c ].want = want;
     }
@@ -134,8 +136,8 @@ static void chk16( uint8_t c, uint16_t got, uint16_t want, uint8_t check_no ) {
         acc[ c ].fails++;
 }
 
-static void chk( uint8_t c, uint8_t cond, uint8_t check_no ) {
-    chk16( c, cond ? 1 : 0, 1, check_no );
+static void chk( uint8_t id, uint8_t cond ) __z88dk_callee {
+    chk16( id, cond ? 1 : 0, 1 );
 }
 
 static void replay( uint8_t c ) {
@@ -157,42 +159,34 @@ static void report( uint8_t c, const char *id ) {
 // screen
 ////////////////////////////////////////////////////////////////////////////////
 
-static uint8_t *pix_addr( uint8_t row, uint8_t col, uint8_t line ) {
-    return (uint8_t *) ( 0x4000 + ( (uint16_t) ( row & 0x18 ) << 8 ) + ( (uint16_t) line << 8 ) + ( ( row & 7 ) << 5 ) + col );
-}
-
-static uint8_t *attr_addr( uint8_t row, uint8_t col ) {
-    return (uint8_t *) ( 0x5800 + (uint16_t) row * 32 + col );
-}
-
-// 1 if the cell shows a 1x1 btile whose rows are all byte b, with attr a
+// 1 if the cell shows a 1x1 btile whose 8 pixel rows are all byte b, with
+// attribute a (b 0, a BG_ATTR: an empty cell)
 static uint8_t cell_is( uint8_t row, uint8_t col, uint8_t b, uint8_t a ) {
     uint8_t l;
-    if ( *attr_addr( row, col ) != a )
+    uint8_t *p = (uint8_t *) ( 0x4000 + ( (uint16_t) ( row & 0x18 ) << 8 ) + ( ( row & 7 ) << 5 ) + col );
+    if ( *( (uint8_t *) 0x5800 + (uint16_t) row * 32 + col ) != a )
         return 0;
-    for ( l = 0; l < 8; l++ )
-        if ( *pix_addr( row, col, l ) != b )
+    for ( l = 0; l < 8; l++, p += 0x100 )
+        if ( *p != b )
             return 0;
     return 1;
 }
 
-static uint8_t cell_is_blank( uint8_t row, uint8_t col ) {
-    return cell_is( row, col, 0, BG_ATTR );
-}
+#define cell_is_blank( r, c )	cell_is( ( r ), ( c ), 0, BG_ATTR )
 
 // the INVENTORY_AREA shows exactly the items of mask want, each once, and
 // blank cells; the order is not documented, so any. Checks: every cell is
-// blank or one item not shown before (check_no), and the items shown are
-// the wanted ones (check_no + 1; got/want: bit k for item Ikk).
-static void check_inventory_area( uint8_t c, uint16_t want, uint8_t check_no ) {
+// blank or one item not shown before (check n), and the items shown are
+// the wanted ones (check n + 1; got/want: bit k for item Ikk).
+static void check_inventory_area( uint8_t c, uint16_t want, uint8_t n ) {
     uint8_t i, k, p, bad = 0;
     uint16_t seen = 0, want_k = 0;
-    for ( i = 0; i < INV_CELLS; i++ ) {
-        if ( cell_is_blank( INV_ROW, INV_LEFT + i ) )
+    for ( i = INV_LEFT; i < INV_LEFT + INV_CELLS; i++ ) {
+        if ( cell_is_blank( INV_ROW, i ) )
             continue;
-        p = *pix_addr( INV_ROW, INV_LEFT + i, 0 );
+        p = *(uint8_t *) ( 0x4000 + ( (uint16_t) ( INV_ROW & 0x18 ) << 8 ) + ( ( INV_ROW & 7 ) << 5 ) + i );
         k = p - ITEM_PIX( 0 );
-        if ( k >= NUM_ITEMS || ! cell_is( INV_ROW, INV_LEFT + i, p, ITEM_ATTR ) || ( seen & ( 1 << k ) ) )
+        if ( k >= NUM_ITEMS || ! cell_is( INV_ROW, i, p, ITEM_ATTR ) || ( seen & ( 1 << k ) ) )
             bad++;
         else
             seen |= ( 1 << k );
@@ -200,15 +194,16 @@ static void check_inventory_area( uint8_t c, uint16_t want, uint8_t check_no ) {
     for ( k = 0; k < NUM_ITEMS; k++ )
         if ( want & item_mask[ k ] )
             want_k |= ( 1 << k );
-    chk16( c, bad, 0, check_no );
-    chk16( c, seen, want_k, check_no + 1 );
+    chk16( ID( c, n ), bad, 0 );
+    chk16( ID( c, n + 1 ), seen, want_k );
 }
 
 ////////////////////////////////////////////////////////////////////////////////
-// crumb action functions (CRUMB_TYPE ACTION_FUNCTION; the argument type is
-// the one of datagen's generated prototype, see TEST-PLAN.md 6.10)
+// crumbs
 ////////////////////////////////////////////////////////////////////////////////
 
+// crumb action functions (CRUMB_TYPE ACTION_FUNCTION; the argument type is
+// the one of datagen's generated prototype, see TEST-PLAN.md 6.10)
 static uint8_t pill_calls, locked_calls;
 
 void inv_pill_action( struct crumb_info_s *c ) {
@@ -221,9 +216,39 @@ void inv_locked_action( struct crumb_info_s *c ) {
     locked_calls++;
 }
 
-#define PILL_COUNT	( all_crumb_types[ CRUMB_TYPE_PILL ].counter )
-#define CTL_COUNT	( all_crumb_types[ CRUMB_TYPE_CTL ].counter )
-#define LOCKED_COUNT	( all_crumb_types[ CRUMB_TYPE_LOCKED ].counter )
+static uint16_t count( uint8_t t ) __z88dk_fastcall {
+    return all_crumb_types[ t ].counter;
+}
+#define COUNT( t )	count( t )
+#define TYPE_CASE( t )	( ( t ) == CRUMB_TYPE_PILL ? C03 : C04 )
+
+// the crumbs of Screen01 (game_data/map/Screen01.gdata): cell, btile byte
+// and attribute (game_data/btiles/Crumbs.gdata), type, and the column the
+// hero is put at to grab it (C1: at L, so that it touches L too)
+enum { CR_P1, CR_P2, CR_L, CR_C1, CR_C2, NCRUMBS };
+static const struct crumb_s {
+    uint8_t row, col, pix, attr, type, hcol;
+} crumb[ NCRUMBS ] = {
+    { 10, 2, 0x3C, 0x04 | 0x40, CRUMB_TYPE_PILL, 2 },		// INK_GREEN | BRIGHT
+    { 10, 6, 0x3C, 0x04 | 0x40, CRUMB_TYPE_PILL, 6 },
+    { L_ROW, L_COL, 0x7E, 0x03 | 0x40, CRUMB_TYPE_LOCKED, L_COL },	// INK_MAGENTA | BRIGHT
+    { L_ROW, 15, 0x18, 0x07, CRUMB_TYPE_CTL, L_COL },		// INK_WHITE
+    { L_ROW, C2_COL, 0x18, 0x07, CRUMB_TYPE_CTL, C2_COL },
+};
+
+static uint8_t exp_crumbs;		// bit n: crumb n grabbed
+
+// each crumb is drawn if not grabbed, blank if grabbed (got: 100 + n)
+static void check_crumbs( uint8_t n ) {
+    uint8_t i, ok;
+    for ( i = 0; i < NCRUMBS; i++ ) {
+        if ( exp_crumbs & ( 1 << i ) )
+            ok = cell_is_blank( crumb[ i ].row, crumb[ i ].col );
+        else
+            ok = cell_is( crumb[ i ].row, crumb[ i ].col, crumb[ i ].pix, crumb[ i ].attr );
+        chk16( ID( TYPE_CASE( crumb[ i ].type ), n ), ok ? 0 : 100 + i, 0 );
+    }
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // steps
@@ -231,9 +256,8 @@ void inv_locked_action( struct crumb_info_s *c ) {
 
 enum {
     OP_ITEM,		// arg: item number; grab it
-    OP_LOCK_NEG,	// arg: column; Locked must stay, a Ctl is grabbed
-    OP_LOCK_GRAB,	// arg: column; grab Locked (both required items owned)
-    OP_PILL,		// arg: 0 P1, 1 P2
+    OP_CRUMB,		// arg: crumb; grab it
+    OP_LOCK_NEG,	// arg: Ctl crumb; it is grabbed, Locked must stay
     OP_WARP,		// arg: user flag (0x01 to Screen02, 0x02 back)
     OP_REVISIT1,	// back on Screen01: everything grabbed stays gone
     OP_REVISIT2,	// back on Screen02: the same
@@ -241,15 +265,15 @@ enum {
 };
 
 static const uint8_t prog[][ 2 ] = {
-    { OP_LOCK_NEG, L_COL },		// nothing owned (C1 is the control)
+    { OP_LOCK_NEG, CR_C1 },		// nothing owned
     { OP_ITEM, 0 },
-    { OP_LOCK_NEG, C2_COL },		// I00 only (C2 is the control)
+    { OP_LOCK_NEG, CR_C2 },		// I00 only
     { OP_ITEM, 1 },
-    { OP_LOCK_GRAB, L_COL },		// I00 and I01
+    { OP_CRUMB, CR_L },			// I00 and I01
     { OP_ITEM, 2 }, { OP_ITEM, 3 }, { OP_ITEM, 4 }, { OP_ITEM, 5 },
     { OP_ITEM, 6 }, { OP_ITEM, 7 }, { OP_ITEM, 8 }, { OP_ITEM, 9 },
     { OP_ITEM, 10 }, { OP_ITEM, 11 }, { OP_ITEM, 12 }, { OP_ITEM, 13 },
-    { OP_PILL, 0 }, { OP_PILL, 1 },
+    { OP_CRUMB, CR_P1 }, { OP_CRUMB, CR_P2 },
     { OP_WARP, 0x01 },
     { OP_ITEM, 14 }, { OP_ITEM, 15 },	// the last one completes the inventory
     { OP_WARP, 0x02 },
@@ -261,46 +285,44 @@ static const uint8_t prog[][ 2 ] = {
 #define NUM_STEPS	( sizeof( prog ) / sizeof( prog[ 0 ] ) )
 
 // cells the hero is kept on in the revisits: P1, I00, L; I14
-static const uint8_t revisit1[][ 2 ] = { { P1_ROW, P1_COL }, { 2, 2 }, { L_ROW, L_COL } };
-static const uint8_t revisit2[][ 2 ] = { { 2, 2 } };
+static const uint8_t revisit[][ 2 ] = { { 10, 2 }, { 2, 2 }, { L_ROW, L_COL }, { 2, 2 } };
 
 enum { PH_SETUP, PH_WAIT, PH_SETTLE };
 
-static uint8_t step, phase, wait, sub, done, ran_once;
+static uint8_t step, op, arg, phase, wait, sub, done, ran_once;
+static const struct crumb_s *cr;	// the step's crumb (OP_CRUMB, OP_LOCK_NEG)
 static uint16_t base;			// a counter (or the screen) at the setup
 
 // model
 static uint16_t exp_owned;		// items grabbed so far
 static uint8_t items_grabbed;		// OP_ITEM steps whose grab came
 static uint16_t prev_owned;
-static uint16_t prev_pill, prev_ctl, prev_locked;
+static uint16_t prev_count[ CRUMB_NUM_TYPES ];
 
 #define OWNED		( game_state.inventory.owned_items )
-#define OP		( prog[ step ][ 0 ] )
-#define ARG		( prog[ step ][ 1 ] )
+#define ALL_FLAG	( GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ) ? 1 : 0 )
 
-static void place_hero( uint8_t x, uint8_t y ) {
-    hero_set_position_x( &game_state.hero, x );
-    hero_set_position_y( &game_state.hero, y );
+static void place_hero_at_cell( uint8_t row, uint8_t col ) {
+    hero_set_position_x( &game_state.hero, col * 8 );
+    hero_set_position_y( &game_state.hero, row * 8 );
     SET_LOOP_FLAG( F_LOOP_REDRAW_HERO );
 }
 
-static void place_hero_at_cell( uint8_t row, uint8_t col ) {
-    place_hero( col * 8, row * 8 );
-}
-
-// U-inventory-01: the items of the current screen (first..last) are drawn
-// if not grabbed and blank if grabbed (got: 100 + the item number), and the
-// INVENTORY_AREA shows the items grabbed
-static void check_items_on_screen( uint8_t first, uint8_t last, uint8_t check_no ) {
-    uint8_t k;
-    for ( k = first; k <= last; k++ ) {
+// U-inventory-01: the items of the current screen are drawn if not grabbed
+// and blank if grabbed (got: 100 + the item number), and the
+// INVENTORY_AREA shows the items grabbed (checks n, n + 1, n + 2)
+static void check_items_on_screen( uint8_t n ) {
+    uint8_t k, ok, last;
+    k = ( game_state.current_screen == MAP_INITIAL_SCREEN ) ? 0 : ITEMS_S1;
+    last = k ? NUM_ITEMS : ITEMS_S1;
+    for ( ; k < last; k++ ) {
         if ( exp_owned & item_mask[ k ] )
-            chk16( C01, cell_is_blank( item_row[ k ], item_col[ k ] ) ? 0 : 100 + k, 0, check_no );
+            ok = cell_is_blank( item_row[ k ], item_col[ k ] );
         else
-            chk16( C01, cell_is( item_row[ k ], item_col[ k ], ITEM_PIX( k ), ITEM_ATTR ) ? 0 : 100 + k, 0, check_no + 1 );
+            ok = cell_is( item_row[ k ], item_col[ k ], ITEM_PIX( k ), ITEM_ATTR );
+        chk16( ID( C01, n ), ok ? 0 : 100 + k, 0 );
     }
-    check_inventory_area( C01, exp_owned, check_no + 2 );
+    check_inventory_area( C01, exp_owned, n + 1 );
 }
 
 // the start: nothing owned, nothing grabbed, everything drawn
@@ -311,99 +333,83 @@ static void check_start( void ) {
     // the 16 item masks are 16 different single bits (so the 16 items fit
     // the owned mask)
     for ( k = 0; k < NUM_ITEMS; k++ ) {
-        chk( C02, item_mask[ k ] && ! ( item_mask[ k ] & ( item_mask[ k ] - 1 ) ), 1 );
+        chk( ID( C02, 1 ), item_mask[ k ] && ! ( item_mask[ k ] & ( item_mask[ k ] - 1 ) ) );
         for ( j = 0; j < k; j++ )
-            chk( C02, item_mask[ j ] != item_mask[ k ], 2 );
+            chk( ID( C02, 2 ), item_mask[ j ] != item_mask[ k ] );
         any |= item_mask[ k ];
     }
-    chk16( C02, any, ALL_ITEMS, 3 );
+    chk16( ID( C02, 3 ), any, ALL_ITEMS );
 
-    chk16( C01, OWNED, 0, 1 );
-    check_items_on_screen( 0, ITEMS_S1 - 1, 2 );
-    chk( C01ALL, ! GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ), 1 );
-    chk16( C03, PILL_COUNT, 0, 1 );
-    chk( C03, cell_is( P1_ROW, P1_COL, PILL_PIX, PILL_ATTR ), 2 );
-    chk( C03, cell_is( P2_ROW, P2_COL, PILL_PIX, PILL_ATTR ), 3 );
-    chk16( C04, LOCKED_COUNT, 0, 1 );
-    chk16( C04, CTL_COUNT, 0, 2 );
-    chk( C04, cell_is( L_ROW, L_COL, LOCK_PIX, LOCK_ATTR ), 3 );
-    chk( C04, cell_is( L_ROW, C1_COL, CTL_PIX, CTL_ATTR ), 4 );
-    chk( C04, cell_is( L_ROW, C2_COL, CTL_PIX, CTL_ATTR ), 5 );
+    chk16( ID( C01, 1 ), OWNED, 0 );
+    chk16( ID( C01, 40 ), ALL_FLAG, 0 );
+    check_items_on_screen( 2 );
+    for ( k = 0; k < CRUMB_NUM_TYPES; k++ )
+        chk16( ID( TYPE_CASE( k ), 1 ), COUNT( k ), 0 );
+    check_crumbs( 2 );
 }
 
 // every iteration: what changed must be what the current step expects
 static void check_iteration( void ) {
-    uint8_t op = OP;
     uint8_t waiting = ( phase == PH_WAIT );
     uint16_t owned = OWNED;
     uint8_t ev_item = GET_GAME_EVENT( E_ITEM_WAS_GRABBED ) ? 1 : 0;
-    uint8_t ev_crumb = GET_GAME_EVENT( E_CRUMB_WAS_GRABBED ) ? 1 : 0;
-    uint8_t crumb_changed = ( PILL_COUNT != prev_pill ) || ( CTL_COUNT != prev_ctl ) || ( LOCKED_COUNT != prev_locked );
+    uint8_t t, c, changed = 0;
+    // the crumb type the step may grab (none: 0xFF)
+    uint8_t step_type = ( waiting && ( op == OP_CRUMB || op == OP_LOCK_NEG ) ) ? cr->type : 0xFF;
 
     // items: the owned mask changes only by the step's grab, by the item's
     // bit, with E_ITEM_WAS_GRABBED; the event never comes without a grab
     if ( op == OP_ADD ) {
         // not a grab: the flow action adds the item (U-inventory-01-all)
         if ( owned != prev_owned )
-            chk16( C01ALL, owned, ALL_ITEMS, 5 );
+            chk16( ID( C01ALL, 5 ), owned, ALL_ITEMS );
     } else if ( owned != prev_owned ) {
         if ( op == OP_ITEM && waiting ) {
-            chk16( C01, owned, prev_owned | item_mask[ ARG ], 30 );
-            chk( C01, ev_item, 31 );
+            chk16( ID( C01, 30 ), owned, prev_owned | item_mask[ arg ] );
+            chk( ID( C01, 31 ), ev_item );
         } else
-            chk16( C01, owned, prev_owned, 32 );
+            chk16( ID( C01, 32 ), owned, prev_owned );
     } else
-        chk( C01, ! ev_item, 33 );
+        chk( ID( C01, 33 ), ! ev_item );
+    prev_owned = owned;
 
     // F_GAME_GOT_ALL_ITEMS set exactly when every item is owned
-    chk16( C01ALL, GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ) ? 1 : 0, ( owned == ALL_ITEMS ) ? 1 : 0, 2 );
+    // (U-inventory-01 while items are only grabbed; from the ADD_TO_INVENTORY
+    // step on, U-inventory-01-all)
+    if ( op == OP_ADD )
+        chk16( ID( C01ALL, 2 ), ALL_FLAG, owned == ALL_ITEMS );
+    else
+        chk16( ID( C01, 41 ), ALL_FLAG, owned == ALL_ITEMS );
 
-    // crumbs: a counter changes only in its step, by one
-    if ( PILL_COUNT != prev_pill ) {
-        chk( C03, op == OP_PILL && waiting, 10 );
-        chk16( C03, PILL_COUNT, prev_pill + 1, 11 );
-    }
-    if ( CTL_COUNT != prev_ctl ) {
-        chk( C04, op == OP_LOCK_NEG && waiting, 10 );
-        chk16( C04, CTL_COUNT, prev_ctl + 1, 11 );
-    }
-    if ( LOCKED_COUNT != prev_locked ) {
-        chk( C04, op == OP_LOCK_GRAB && waiting, 12 );
-        chk16( C04, LOCKED_COUNT, prev_locked + 1, 13 );
+    // crumbs: a type's counter changes only in a step that grabs one of
+    // its crumbs, by one
+    for ( t = 0; t < CRUMB_NUM_TYPES; t++ ) {
+        if ( COUNT( t ) == prev_count[ t ] )
+            continue;
+        c = TYPE_CASE( t );
+        chk16( ID( c, 10 ), t, step_type );
+        chk16( ID( c, 11 ), COUNT( t ), prev_count[ t ] + 1 );
+        prev_count[ t ] = COUNT( t );
+        changed = 1;
     }
     // the ACTION_FUNCTION is called once per grab of its type, and only then
-    chk16( C03, pill_calls, PILL_COUNT, 12 );
-    chk16( C04, locked_calls, LOCKED_COUNT, 14 );
+    chk16( ID( C03, 12 ), pill_calls, COUNT( CRUMB_TYPE_PILL ) );
+    chk16( ID( C04, 12 ), locked_calls, COUNT( CRUMB_TYPE_LOCKED ) );
     // E_CRUMB_WAS_GRABBED in the iteration of a crumb grab, and only then
-    chk16( ( op == OP_PILL ) ? C03 : C04, ev_crumb, crumb_changed, 30 );
-
-    prev_owned = owned;
-    prev_pill = PILL_COUNT;
-    prev_ctl = CTL_COUNT;
-    prev_locked = LOCKED_COUNT;
+    chk16( ID( ( op == OP_CRUMB && arg != CR_L ) ? C03 : C04, 30 ), GET_GAME_EVENT( E_CRUMB_WAS_GRABBED ) ? 1 : 0, changed );
 }
 
 static void setup( void ) {
     wait = 0;
     sub = 0;
-    switch ( OP ) {
+    switch ( op ) {
         case OP_ITEM:
-            place_hero_at_cell( item_row[ ARG ], item_col[ ARG ] );
+            place_hero_at_cell( item_row[ arg ], item_col[ arg ] );
             break;
-        case OP_PILL:
-            base = PILL_COUNT;
-            place_hero_at_cell( ARG ? P2_ROW : P1_ROW, ARG ? P2_COL : P1_COL );
-            break;
+        case OP_CRUMB:
         case OP_LOCK_NEG:
-            base = CTL_COUNT;
-            place_hero_at_cell( L_ROW, ARG );
-            break;
-        case OP_LOCK_GRAB:
-            place_hero_at_cell( L_ROW, ARG );
-            break;
-        case OP_WARP:
-            base = game_state.current_screen;
-            SET_USER_FLAG( ARG );
+            base = COUNT( cr->type );
+            place_hero_at_cell( cr->row, cr->hcol );
             break;
         case OP_ADD:
             // the inventory is made incomplete again (directly: removing
@@ -412,166 +418,108 @@ static void setup( void ) {
             OWNED &= ~INVENTORY_ITEM_I15;
             RESET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS );
             prev_owned = OWNED;
-            SET_USER_FLAG( ARG );
+            // fall through
+        case OP_WARP:
+            base = game_state.current_screen;
+            SET_USER_FLAG( arg );
             break;
         default:	// revisits: the hero is parked by the warp
             break;
     }
 }
 
-// the screen after a revisit: everything grabbed on it is still gone
+// the screen of a revisit: everything grabbed on it is still gone
 static void revisit_check( void ) {
-    if ( OP == OP_REVISIT1 ) {
-        check_items_on_screen( 0, ITEMS_S1 - 1, 14 );
-        chk( C03, cell_is_blank( P1_ROW, P1_COL ), 20 );
-        chk( C03, cell_is_blank( P2_ROW, P2_COL ), 20 );
-        chk( C04, cell_is_blank( L_ROW, L_COL ), 31 );
-        chk( C04, cell_is_blank( L_ROW, C1_COL ), 32 );
-        chk( C04, cell_is_blank( L_ROW, C2_COL ), 33 );
-    } else
-        check_items_on_screen( ITEMS_S1, NUM_ITEMS - 1, 18 );
+    check_items_on_screen( 14 );
+    if ( op == OP_REVISIT1 )
+        check_crumbs( 20 );
 }
 
 // PH_WAIT: 1 when the step's event has come (or timed out)
 static uint8_t wait_done( void ) {
-    switch ( OP ) {
-        case OP_ITEM:
-            if ( OWNED & item_mask[ ARG ] ) {
-                exp_owned |= item_mask[ ARG ];
-                items_grabbed++;
-                // U-inventory-01-all: complete with this grab
-                if ( exp_owned == ALL_ITEMS )
-                    chk( C01ALL, GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ), 3 );
-                return 1;
-            }
-            if ( ++wait > TIMEOUT ) {
-                chk16( C01, 200 + ARG, 0, 34 );	// never grabbed
-                return 1;
-            }
-            return 0;
+    uint8_t c;
 
-        case OP_PILL:
-            if ( PILL_COUNT != base ) {
-                // counter +1, the action called once more, the event
-                chk16( C03, PILL_COUNT, ARG + 1, 14 );
-                chk16( C03, pill_calls, ARG + 1, 15 );
-                chk( C03, GET_GAME_EVENT( E_CRUMB_WAS_GRABBED ), 16 );
-                return 1;
-            }
-            if ( ++wait > TIMEOUT ) {
-                chk16( C03, 200 + ARG, 0, 17 );	// never grabbed
-                return 1;
-            }
-            return 0;
-
-        case OP_LOCK_NEG:
-            // first the control crumb under the hero is grabbed (so the
-            // tile check has run over Locked too), then NEG_WAIT more
-            if ( ! sub ) {
-                if ( CTL_COUNT != base ) {
-                    sub = 1;
-                    wait = 0;
-                } else if ( ++wait > TIMEOUT ) {
-                    chk16( C04, 200 + ARG, 0, 20 );	// control never grabbed
-                    return 1;
-                }
-                return 0;
-            }
-            if ( ++wait < NEG_WAIT )
-                return 0;
-            // Locked is not grabbed without all its required items
-            chk16( C04, LOCKED_COUNT, 0, 21 );
-            chk16( C04, locked_calls, 0, 22 );
+    if ( op == OP_ITEM ) {
+        if ( OWNED & item_mask[ arg ] ) {
+            exp_owned |= item_mask[ arg ];
+            items_grabbed++;
+            // the grab that completes the inventory sets the flag
+            if ( exp_owned == ALL_ITEMS )
+                chk16( ID( C01, 42 ), ALL_FLAG, 1 );
             return 1;
-
-        case OP_LOCK_GRAB:
-            if ( LOCKED_COUNT ) {
-                chk16( C04, LOCKED_COUNT, 1, 23 );
-                chk16( C04, locked_calls, 1, 24 );
-                chk( C04, GET_GAME_EVENT( E_CRUMB_WAS_GRABBED ), 25 );
-                return 1;
-            }
-            if ( ++wait > TIMEOUT ) {
-                chk( C04, 0, 26 );	// never grabbed with both items owned
-                return 1;
-            }
-            return 0;
-
-        case OP_WARP:
-            if ( game_state.current_screen != base )
-                return 1;
-            if ( ++wait > TIMEOUT ) {
-                chk16( C01, 200 + ARG, 0, 35 );	// no warp
-                return 1;
-            }
-            return 0;
-
-        case OP_ADD:
-            // completing the inventory with ADD_TO_INVENTORY sets the flag
-            // too (#172, under investigation)
-            if ( OWNED == ALL_ITEMS ) {
-                chk( C01ALL, GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ), 6 );
-                return 1;
-            }
-            if ( ++wait > TIMEOUT ) {
-                chk( C01ALL, 0, 7 );	// the rule never ran
-                return 1;
-            }
-            return 0;
-
-        default:	// revisits: wait, check the screen, then keep the
-                	// hero on each grabbed asset's cell for a while
-            if ( ++wait < REVISIT_WAIT )
-                return 0;
-            wait = 0;
-            if ( ! sub )
-                revisit_check();
-            if ( OP == OP_REVISIT1 && sub < 3 ) {
-                place_hero_at_cell( revisit1[ sub ][ 0 ], revisit1[ sub ][ 1 ] );
-                sub++;
-                return 0;
-            }
-            if ( OP == OP_REVISIT2 && sub < 1 ) {
-                place_hero_at_cell( revisit2[ sub ][ 0 ], revisit2[ sub ][ 1 ] );
-                sub++;
-                return 0;
-            }
+        }
+        if ( ++wait > TIMEOUT ) {
+            chk16( ID( C01, 34 ), 200 + arg, 0 );	// never grabbed
             return 1;
+        }
+        return 0;
     }
+
+    if ( op == OP_CRUMB || ( op == OP_LOCK_NEG && ! sub ) ) {
+        // the crumb (or, OP_LOCK_NEG, the control crumb under the hero
+        // with Locked, which shows that the tile check ran over Locked)
+        if ( COUNT( cr->type ) != base ) {
+            exp_crumbs |= ( 1 << arg );
+            if ( op == OP_CRUMB )
+                return 1;
+            sub = 1;
+            wait = 0;
+        } else if ( ++wait > TIMEOUT ) {
+            chk16( ID( TYPE_CASE( cr->type ), 20 ), 200 + arg, 0 );	// never grabbed
+            return 1;
+        }
+        return 0;
+    }
+
+    if ( op == OP_LOCK_NEG ) {
+        // NEG_WAIT more iterations on Locked: not grabbed without all its
+        // required items
+        if ( ++wait < NEG_WAIT )
+            return 0;
+        chk16( ID( C04, 21 ), COUNT( CRUMB_TYPE_LOCKED ), 0 );
+        return 1;
+    }
+
+    if ( op == OP_WARP || op == OP_ADD ) {
+        if ( op == OP_WARP ? game_state.current_screen != base : OWNED == ALL_ITEMS ) {
+            // OP_ADD: completing the inventory with ADD_TO_INVENTORY sets
+            // the flag too (#172, under investigation)
+            if ( op == OP_ADD )
+                chk16( ID( C01ALL, 6 ), ALL_FLAG, 1 );
+            return 1;
+        }
+        if ( ++wait > TIMEOUT ) {
+            // no warp, or the rule never ran
+            chk16( ID( op == OP_WARP ? C01 : C01ALL, 35 ), 200 + arg, 0 );
+            return 1;
+        }
+        return 0;
+    }
+
+    // revisits: wait, check the screen, then keep the hero on each
+    // grabbed asset's cell for a while
+    if ( ++wait < REVISIT_WAIT )
+        return 0;
+    wait = 0;
+    if ( ! sub )
+        revisit_check();
+    if ( sub < ( op == OP_REVISIT1 ? 3 : 1 ) ) {
+        c = sub + ( op == OP_REVISIT1 ? 0 : 3 );
+        place_hero_at_cell( revisit[ c ][ 0 ], revisit[ c ][ 1 ] );
+        sub++;
+        return 0;
+    }
+    return 1;
 }
 
 // PH_SETTLE end: the screen after the step, with the hero parked
 static void after_checks( void ) {
-    switch ( OP ) {
-        case OP_ITEM:
-            if ( ARG < ITEMS_S1 )
-                check_items_on_screen( 0, ITEMS_S1 - 1, 6 );
-            else
-                check_items_on_screen( ITEMS_S1, NUM_ITEMS - 1, 6 );
-            break;
-        case OP_PILL:
-            chk( C03, cell_is_blank( P1_ROW, P1_COL ), 18 );
-            chk( C03, ARG ? cell_is_blank( P2_ROW, P2_COL ) : cell_is( P2_ROW, P2_COL, PILL_PIX, PILL_ATTR ), 19 );
-            break;
-        case OP_LOCK_NEG:
-            // Locked still drawn, the control gone
-            chk( C04, cell_is( L_ROW, L_COL, LOCK_PIX, LOCK_ATTR ), 27 );
-            chk( C04, cell_is_blank( L_ROW, ARG == L_COL ? C1_COL : C2_COL ), 28 );
-            break;
-        case OP_LOCK_GRAB:
-            chk( C04, cell_is_blank( L_ROW, L_COL ), 29 );
-            break;
-        case OP_WARP:
-            // Screen02: its items drawn (first time) or gone (second)
-            if ( ARG == 0x01 )
-                check_items_on_screen( ITEMS_S1, NUM_ITEMS - 1, 10 );
-            break;
-        case OP_ADD:
-            break;
-        default:
-            revisit_check();
-            break;
-    }
+    if ( op == OP_ITEM || op == OP_WARP )
+        check_items_on_screen( 6 );
+    else if ( op == OP_CRUMB || op == OP_LOCK_NEG )
+        check_crumbs( 18 );
+    else if ( op != OP_ADD )
+        revisit_check();
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -580,19 +528,17 @@ static void after_checks( void ) {
 
 static void report_and_finish( void ) {
     // U-inventory-02: all 16 items grabbed, the whole mask, all shown
-    chk16( C02, items_grabbed, NUM_ITEMS, 4 );
-    chk16( C02, OWNED, ALL_ITEMS, 5 );
+    chk16( ID( C02, 4 ), items_grabbed, NUM_ITEMS );
+    chk16( ID( C02, 5 ), OWNED, ALL_ITEMS );
     check_inventory_area( C02, ALL_ITEMS, 6 );
-    chk( C01ALL, GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ), 4 );
+    chk16( ID( C01ALL, 4 ), ALL_FLAG, 1 );
     // two Pill grabs, one Locked grab, two Ctl grabs in all
-    chk16( C03, PILL_COUNT, 2, 21 );
-    chk16( C03, pill_calls, 2, 22 );
-    chk16( C04, LOCKED_COUNT, 1, 34 );
-    chk16( C04, CTL_COUNT, 2, 35 );
+    chk16( ID( C03, 21 ), COUNT( CRUMB_TYPE_PILL ), 2 );
+    chk16( ID( C04, 34 ), COUNT( CRUMB_TYPE_LOCKED ), 1 );
+    chk16( ID( C04, 35 ), COUNT( CRUMB_TYPE_CTL ), 2 );
 
     report( C01, "U-inventory-01" );
-    // the all-items flag, by a grab and by ADD_TO_INVENTORY: under
-    // investigation (#172)
+    // the all-items flag set by ADD_TO_INVENTORY: under investigation (#172)
     rt_case_begin( "U-inventory-01-all" );
     replay( C01ALL );
     rt_case_skip( "#172" );
@@ -603,6 +549,13 @@ static void report_and_finish( void ) {
     rt_done();
 }
 
+static void load_step( void ) {
+    op = prog[ step ][ 0 ];
+    arg = prog[ step ][ 1 ];
+    cr = &crumb[ arg ];	// only used by the crumb steps
+    phase = PH_SETUP;
+}
+
 void inv_user_game_init( void ) {
     // random backgrounds must not depend on engine timing (TEST-PLAN.md 3.5)
     srand( 1 );
@@ -611,7 +564,7 @@ void inv_user_game_init( void ) {
         return;
     ran_once = 1;
     step = 0;
-    phase = PH_SETUP;
+    load_step();
 }
 
 void inv_user_game_loop( void ) {
@@ -630,27 +583,23 @@ void inv_user_game_loop( void ) {
 
     check_iteration();
 
-    switch ( phase ) {
-        case PH_SETUP:
-            setup();
-            phase = PH_WAIT;
-            break;
-        case PH_WAIT:
-            if ( wait_done() ) {
-                place_hero( PARK_X, PARK_Y );
-                wait = 0;
-                phase = PH_SETTLE;
-            }
-            break;
-        default:
-            if ( ++wait >= SETTLE ) {
-                after_checks();
-                if ( ++step < NUM_STEPS )
-                    phase = PH_SETUP;
-                else
-                    report_and_finish();
-            }
-            break;
+    if ( phase == PH_SETUP ) {
+        setup();
+        phase = PH_WAIT;
+    } else if ( phase == PH_WAIT ) {
+        if ( wait_done() ) {
+            hero_set_position_x( &game_state.hero, PARK_X );
+            hero_set_position_y( &game_state.hero, PARK_Y );
+            SET_LOOP_FLAG( F_LOOP_REDRAW_HERO );
+            wait = 0;
+            phase = PH_SETTLE;
+        }
+    } else if ( ++wait >= SETTLE ) {
+        after_checks();
+        if ( ++step < NUM_STEPS )
+            load_step();
+        else
+            report_and_finish();
     }
 
     // every iteration takes at least one frame
