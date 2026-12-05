@@ -265,7 +265,7 @@ tl_verdict() {
 tl_account() {
     local v="$1" t="$2" status="$3" dir="$4"
     shift 4
-    local label line id verdict detail issue n_bad=0 all_xfail=1 exception=0
+    local label line id verdict detail issue n_bad=0 all_xfail=1 n_unrep_xfail=0 alone=1 exception=0
     local n_runtime=0 n_skip=0 failed=0
     local -a order=() problems=()
     local -A rep=() det=() count=() listed=()
@@ -290,13 +290,25 @@ tl_account() {
     done < <(tl_conf_cases "$v" "$t")
 
     # exit status 3: XFAIL exception (§3.3) for the runtime cases (not B-nn)
-    # that did not pass (reported FAIL, or listed and unreported)
+    # that did not pass (reported FAIL, or listed and unreported); it also
+    # needs an unreported XFAIL case (the one whose defect plausibly stopped
+    # the run), or a variant whose runtime cases are all XFAIL-listed (an
+    # "alone" variant, where the stop can hide nothing else): in a mixed
+    # variant, a stop after every XFAIL case has reported is not explained
     if [ "$status" = 3 ]; then
+        for id in "${!listed[@]}"; do
+            [[ "$id" == B-* ]] && continue
+            tl_xfail_issue "$id" "$v" "$t" >/dev/null || alone=0
+        done
         for id in "${!listed[@]}" "${order[@]}"; do
             [[ "$id" == B-* ]] && continue
             if [ -z "${rep[$id]-}" ] || [ "${rep[$id]}" = FAIL ]; then
                 n_bad=$((n_bad + 1))
-                tl_xfail_issue "$id" "$v" "$t" >/dev/null || all_xfail=0
+                if tl_xfail_issue "$id" "$v" "$t" >/dev/null; then
+                    [ -n "${rep[$id]-}" ] || n_unrep_xfail=$((n_unrep_xfail + 1))
+                else
+                    all_xfail=0
+                fi
             fi
         done
     fi
@@ -314,10 +326,12 @@ tl_account() {
                 :   # the run fails anyway: no exception
             elif [ "$n_bad" -eq 0 ]; then
                 problems+=("jnext exit 3 (stop, failed assert or frame bound) with no failed runtime case")
-            elif [ "$all_xfail" = 1 ]; then
-                exception=1
-            else
+            elif [ "$all_xfail" = 0 ]; then
                 problems+=("jnext exit 3 (stop, failed assert or frame bound) with a non-XFAIL case failed or unreported")
+            elif [ "$n_unrep_xfail" -eq 0 ] && [ "$alone" = 0 ]; then
+                problems+=("jnext exit 3 (stop, failed assert or frame bound) after every XFAIL case reported, in a variant with other cases")
+            else
+                exception=1
             fi ;;
         1)   problems+=("jnext exit 1 (load, script or capture error)") ;;
         2)   problems+=("jnext exit 2 (runner setup error, JNEXT not started)") ;;

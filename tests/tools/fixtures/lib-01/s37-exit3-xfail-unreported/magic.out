@@ -1,0 +1,2 @@
+CASE U-x-01 PASS
+CASE U-x-08 FAIL check=1 got=0 want=256 fails=1
