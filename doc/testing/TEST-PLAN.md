@@ -1610,7 +1610,10 @@ the 13 games on pushes to `main`, in the unpinned
   `build.cases`, `tools.log`) is uploaded as the `test-fast-results`
   artifact on every run; `timeout-minutes: 60` guards against a hang (the
   35-minute budget is a target, not the limit); `permissions: contents:
-  read`, since the job builds pushed and PR code. First CI run 47523394433:
+  read`, since the job builds pushed and PR code. Before the builds the
+  checkout is marked `safe.directory` (#196): B-15 runs `git status` as
+  the container's root on a checkout owned by the runner user, which git
+  otherwise refuses as "dubious ownership". First CI run 47523394433:
   26 min 33 s (tier B 24 min 19 s, tier T 39 s, artifact 620 KB); run
   47526001155: 22 min 03 s (tier B 20 min 22 s), both with 16 builds.
   Measured locally in the pinned image (podman, development host): tier B
