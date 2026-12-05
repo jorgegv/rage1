@@ -283,7 +283,12 @@ or `BUILD_FEATURE_SPRITE_ENGINE_*` (a staging error must not run one build
 four times). The script is `jdspp.pl --guards u -I <program dir> -I
 tests/lib`, with the banked map, `bank_bins.cfg` and codeset maps on 128K.
 `FRAMES` is required in a tier U `test.conf`. Each run prints its build and
-run times.
+run times. For the CI split (§9, task 22, #145), `BUILD_ONLY=1` does steps
+1–2 and the build checks only (no accounting; exit status non-zero if a
+build failed), and `NOBUILD=1` does the rest on the run directories as an
+earlier `BUILD_ONLY=1` run left them, accounting a failed or missing build as
+`CASE B-01 FAIL`. Unlike tier I there is no source key: `NOBUILD=1` trusts
+the run directory.
 
 Builds are serial (the build system uses one shared `build/` directory and
 writes artifacts to the repository root). Parallel builds need per-build
@@ -1524,7 +1529,8 @@ checked-in reference.
 Before task 15, CI (`.github/workflows/build-test-games.yaml`) only built
 the 13 games on pushes to `main`, in the unpinned
 `zxjogv/rage1-z88dk:latest` image. Task 15 replaced it with `test-fast`
-(`.github/workflows/test-fast.yaml`).
+(`.github/workflows/test-fast.yaml`) and task 22 added `test-emu`
+(`.github/workflows/test-emu.yaml`), which replaced the phase 0 spike.
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
@@ -1536,7 +1542,7 @@ the 13 games on pushes to `main`, in the unpinned
   (the later `I-minimal-boot`) in GitHub Actions with a pinned JNEXT and the
   reference SD image, `.github/workflows/ci-spike.yaml` with
   `.github/ci-spike/minimal-boot.jds`, run through `tests/lib/jnext.sh`
-  (deleted when tasks 15 and 22 replace it). It answered Q1 and recorded the Q2 card. Run
+  (both deleted by task 22, #145). It answered Q1 and recorded the Q2 card. Run
   47503876542 (2026-12-05), cold and warm cache, both PASS:
 
   | Step | Time |
@@ -1612,6 +1618,46 @@ the 13 games on pushes to `main`, in the unpinned
   files in 1 min. These measurements predate task 13 (#136), which brought
   tier B to the 23 builds below; the first CI run with them gives the
   current time.
+- **`test-emu` as built** (task 22, #145): `.github/workflows/test-emu.yaml`,
+  triggered like `test-fast` (`push` and `pull_request` on all branches,
+  `workflow_dispatch`), `permissions: contents: read`. Two jobs, as in
+  the spike, because the builds and JNEXT cannot share an environment: the
+  pinned container is Fedora 40, for which JNEXT has no package, and the
+  `ubuntu-24.04` host where the pinned `.deb` installs has no z88dk (and
+  references need container builds anyway).
+  - `build` (`ubuntu-latest`, the container pinned by the same digest as
+    `test-fast`): `BUILD_ONLY=1 make test-units` (primary targets) then,
+    even if that failed, `BUILD_ONLY=1 make test-integration`; it uploads
+    `tests/results/` (staged games, builds, build checks, tier I caches)
+    as the `test-emu-builds` artifact (kept 1 day). The checkout is
+    marked `safe.directory` because tier I's cache key runs `git
+    ls-files` as the container's root on a checkout owned by the runner
+    user.
+  - `emu` (`ubuntu-24.04`, `needs: build`, runs unless cancelled, so a
+    failed build is accounted as `CASE B-01 FAIL` by the JNEXT runs):
+    downloads that artifact into `tests/results/`, installs the pinned
+    JNEXT 1.5.0 `.deb` (SHA-256 checked), restores the SD card from
+    `actions/cache` (key `jnext-sdcard-<SHA-256>`) or fetches it with
+    `jnext --sdcard-download-confirm`, checks its SHA-256 before it is
+    saved to the cache, then runs `NOBUILD=1 make test-units` and, even if
+    that failed, `NOBUILD=1 make test-integration` with `JNEXT_SD_CARD`
+    and `JNEXT_SD_SHA256` set. `tests/results/` minus every `jnext/`
+    directory (the per-run `JNEXT_CONFIG_DIR`, where the card's hard link
+    lives during a run) is uploaded as `test-emu-results` on every run.
+    jnext.sh prints the 1.5.0-vs-1.5.1 `WARNING:` (see **JNEXT** below).
+  - Either tier failing fails its step and the workflow.
+  Today's sets: tier U `collision` `base@48:sp1`, tier I `I-minimal-boot`
+  (2 builds). Measured locally (podman, pinned image; host JNEXT 1.5.1 and
+  1.5.0): builds 92 s for both, JNEXT runs 3 s for both; so the CI time
+  is about 4–6 min (two container/runner starts, JNEXT install and card,
+  artifacts). It grows by about 50–90 s per tier U program on its primary
+  targets and per tier I game, in line with the estimate above (about
+  40 min at 23 tier U and 13 tier I builds); not yet measured on CI.
+  First local run in the pinned container: `U-collision-05` FAILs there
+  (passes with the host toolchain): the container's SDCC miscompiles its
+  expected-value expression `( p << 8 ) | ( p / 8 )` (the shifted byte is
+  overwritten before it is stored; reported with #145, the program is
+  task 7's).
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
   rebuilds of `minimal` and `default` (3 each): 23 builds. Tier T's
@@ -1777,7 +1823,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Phase 3 — subsystem programs (tier U) and emulator CI**
 
-22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card.
+22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive).
 24. (M) `hero`
 25. (M) `damage`
