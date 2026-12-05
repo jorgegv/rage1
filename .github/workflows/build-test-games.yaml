@@ -4,7 +4,7 @@ name: build-test-games
 on:
   push:
     branches:
-      - "master"
+      - "main"
   workflow_dispatch:
 
 jobs:
