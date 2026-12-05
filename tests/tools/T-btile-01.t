@@ -114,7 +114,11 @@ is( $size{'no-overlap'}{'best'}, 8 * 16, 'no-overlap: best stores 16 full cells'
 is( $size{'chain'}{'algo2'}, 27, 'chain: algo2 overlaps each cell by 7 bytes (27 bytes)' );
 is( $size{'chain'}{'best'}, 27, 'chain: best is the 27-byte minimum' );
 
-# same result for any hash seed (D-02): best is run in fresh perls with fixed seeds
+# same result for any hash seed (D-02): best is run in fresh perls with fixed
+# seeds and deterministic key order (PERL_PERTURB_KEYS=2), so the outcome does
+# not depend on the environment.  On Perl 5.44 seeds 0-3 already give 4
+# different results for each fixture; seeds 0-5 leave a margin for other Perl
+# versions, where a different hash function could make some seeds agree
 my $child = <<'EOF';
 use strict; use warnings;
 require RAGE::BTileUtils;
@@ -130,8 +134,9 @@ print join( ',', @$o ), ';', join( ',', @$a ), "\n";
 EOF
 foreach my $game ( qw( default mapgen ) ) {
     my %results;
-    foreach my $seed ( 0 .. 3 ) {
+    foreach my $seed ( 0 .. 5 ) {
         local $ENV{PERL_HASH_SEED} = $seed;
+        local $ENV{PERL_PERTURB_KEYS} = 2;
         open( my $fh, '-|', $^X, "-I$lib", '-e', $child, "$fixdir/$game.cells" ) or die "fork: $!";
         my $out = do { local $/; <$fh> } // '';
         close( $fh );
@@ -140,7 +145,7 @@ foreach my $game ( qw( default mapgen ) ) {
     }
     TODO: {
         local $TODO = 'D-02: dedupe output depends on Perl hash order';
-        is( scalar( keys %results ), 1, "$game: best gives the same offsets and arena for hash seeds 0-3" );
+        is( scalar( keys %results ), 1, "$game: best gives the same offsets and arena for hash seeds 0-5" );
     }
 }
 

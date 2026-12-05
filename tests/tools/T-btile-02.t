@@ -108,12 +108,12 @@ foreach my $case ( sort keys %bad ) {
 like( $err, qr/Could not open .*missing\.tiledef/, 'missing tiledef file: dies naming it' );
 
 TODO: {
-    local $TODO = 'NEW: btile_read_png_tiledefs accepts any BTILE type';
+    local $TODO = 'D-38 (#179): btile_read_png_tiledefs accepts any BTILE type';
     ( $t, $err ) = parse( tiledef_file( 'badtype', "a 0 0 1 1 wall\n" ) );
     like( $err, qr/:1: 'wall' is not a valid BTILE type/, 'invalid type: dies with file and line' );
 }
 TODO: {
-    local $TODO = 'NEW: a whitespace-only line in a tiledef is not ignored';
+    local $TODO = 'D-39 (#180): a whitespace-only line in a tiledef is not ignored';
     ( $t, $err ) = parse( tiledef_file( 'wsline', "a 0 0 1 1\n  \t\nb 0 1 1 1\n" ) );
     is( $err, '', 'whitespace-only line: ignored like a blank line' );
 }
