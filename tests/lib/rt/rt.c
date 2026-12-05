@@ -65,7 +65,13 @@ void rt_check( uint8_t cond, uint8_t check_no ) {
 
 void rt_case_end( void ) {
     rt_puts( "CASE " );
+    if ( ! rt_case_id ) {
+        // no rt_case_begin(): an ID no test.conf lists, so the runner fails
+        rt_puts( "NO_CASE_BEGIN FAIL\n" );
+        return;
+    }
     rt_puts( rt_case_id );
+    rt_case_id = 0;
     if ( ! rt_fails ) {
         rt_puts( " PASS\n" );
         return;

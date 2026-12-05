@@ -521,9 +521,15 @@ void rt_reset_game(void);                          // back to the initial game s
     `srand()` call — for unit cases that need a valid game state. Unit cases
     that change state (flow actions, inventory, flags) end by calling
     `rt_reset_game()`, so scenarios start from the initial state. It
-    repeats what `run_main_game_loop` does around the hook:
-    `map_exit_screen(game_state.current_screen_ptr)`, then
-    `game_state_reset_initial()`, then the lives/health and inventory
+    first leaves the current screen the way
+    `game_state_switch_to_next_screen()` does: hero, enemies and bullets
+    moved off-screen (`hero_move_offscreen`, `enemy_move_offscreen_all`,
+    `bullet_move_offscreen_all`), then
+    `map_exit_screen(game_state.current_screen_ptr)` (SP1's
+    `sp1_DeleteSpr()` needs a sprite that is not displayed: freeing a
+    displayed one corrupted the screen and hung `default`, found in the
+    task 4 review); then it repeats what `run_main_game_loop` does around
+    the hook: `game_state_reset_initial()`, the lives/health and inventory
     displays and the in-game song restart. Without the `map_exit_screen()`
     the initial screen's enemy sprites are allocated twice: they leak, and
     the heap (SP1, sized for the largest screen) or the static sprite pool
@@ -592,13 +598,16 @@ void rt_reset_game(void);                          // back to the initial game s
   one still fails the run. A missing symbol in a placeholder without
   `opt:` is a `jdspp.pl` error.
 - Placeholder syntax (task 4): `@@[opt:][banked:|codeset<N>:]SYM[+OFF][:FIELD]@@`.
-  Without a kind, `SYM` comes from `main.map`. `SYM` is the C name (no
+  Without a kind, `SYM` comes from `main.map`; on 128K a home symbol at
+  0xC000 or above is in bank 0 (pages 0 and 1) and gets the page filter
+  like a banked one, since banked code and codesets run at the same
+  addresses in other banks (128K JSP home code reaches 0xCFAE). `SYM` is the C name (no
   leading underscore; only for symbols defined in a `.c` file)
   or the exact map name. `+OFF` (decimal or `0x` hex) is added before the
   page is computed (so `sym+OFF` at or above 0xE000 is page P+1). `FIELD`:
   none (the address, plus ` page P` for banked/codeset symbols on 128K: an
   event filter), `addr` (the address only, for expressions), `page` (the
-  page only; 128K banked/codeset only), `end` / `range` (the last address /
+  page only; 128K banked/codeset, or home at 0xC000 or above), `end` / `range` (the last address /
   `START..END` of a function, plus ` page P` on 128K banked/codeset; a range
   that crosses 0xE000 is an error). A function ends just before the next
   function symbol of `code_compiler` in the same map, where a function
@@ -623,7 +632,8 @@ void rt_reset_game(void);                          // back to the initial game s
   `const uint16_t OFF_<NAME>` (`offsetof()`) and `SIZE_<NAME>` (`sizeof()`)
   constants for the fields scripts read — with the build's own `%.o: %.c`
   rule (`make -f Makefile-<48|128> build/offsets/offsets.o`, so the flags and
-  generated headers are exactly the game's) and leaves `<dir>/offsets.c.lis`.
+  generated headers are the game's; `RAGE1_DEBUG` is not passed, and it
+  changes no struct layout) and leaves `<dir>/offsets.c.lis`.
   `jdspp.pl --offsets` reads the values from that listing and prepends them
   as `var` definitions (`mem[@game_state + OFF_HERO_LIVES]`). The game
   itself is not modified. Confirmed in task 4: a script read
@@ -1358,6 +1368,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-34 | datagen | `BINARY_DATA` accepts any `CODESET` value without validation | code | T-datagen-04 |
 | D-35 | tools | `generate_banked_function_defs.pl` does not validate signatures; an unsupported one fails only at compile time | code | T-bfgen-01 |
 | D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run | B-03-zxtarget |
+| D-37 | game loop / SP1 | Game-over cleanup (`engine/src/game_loop.c:285-292`) calls `map_exit_screen()`, which frees the enemy sprites, before moving hero, enemies and bullets off-screen: the same SP1 contract violation (`sp1_DeleteSpr()` on displayed sprites) that hung `default` when `rt_reset_game()` did it (task 4 review); #178 | code | U-game_state-02, I-default-lose |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change

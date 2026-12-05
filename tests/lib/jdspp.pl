@@ -40,6 +40,9 @@
 #      page    the 8K page only (128K banked/codeset only): bank N at 0xC000 is
 #              page 2N for 0xC000-0xDFFF and 2N+1 for 0xE000-0xFFFF, computed on
 #              the final address (so SYM+OFF at or above 0xE000 is page 2N+1)
+#    On 128K a home symbol at 0xC000 or above is in bank 0 (pages 0 and 1)
+#    and is treated like a banked one: it gets the page filter too, since
+#    banked code and codesets run at the same addresses in other banks.
 #      end     the last address of function SYM
 #      range   'START..END' of function SYM (plus ' page P' on 128K for
 #              banked/codeset). A function ends just before the next function
@@ -457,6 +460,10 @@ sub resolve {
     my $s = $map->{sym}{ $name } // error_at( $pos, "$ph: symbol $name is ambiguous in $map_file" );
     my $addr = $s->{addr} + $off;
     error_at( $pos, "$ph: address beyond 0xFFFF" ) if ( $addr > 0xFFFF );
+    # 128K home code and data at 0xC000 and above live in bank 0, the bank
+    # paged in at 0xC000 while home code runs; banked code and codesets run at
+    # the same addresses in other banks, so these need the page filter too
+    $bank = 0 if ( $target eq '128' and $kind eq 'home' and $addr >= 0xC000 );
 
     my $page_of = sub {
         my $a = shift;
@@ -480,7 +487,7 @@ sub resolve {
     if ( $field eq 'addr' ) {
         return ( sprintf( '0x%04X', $addr ) );
     } elsif ( $field eq 'page' ) {
-        defined( $bank ) or error_at( $pos, "$ph: :page needs a banked or codeset symbol on 128K" );
+        defined( $bank ) or error_at( $pos, "$ph: :page needs a banked or codeset symbol, or a home symbol at 0xC000 or above, on 128K" );
         return ( $page_of->( $addr ) );
     } elsif ( $field eq 'end' ) {
         return ( sprintf( '0x%04X', $end ) );

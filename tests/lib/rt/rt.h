@@ -18,7 +18,8 @@
 //
 // Numbers are decimal. check/got/want are those of the first failed check;
 // fails is the number of failed checks in the case. A failed rt_check()
-// reports got=0 want=1.
+// reports got=0 want=1. rt_case_end() without rt_case_begin() reports
+// "CASE NO_CASE_BEGIN FAIL".
 
 #ifndef _RT_H
 #define _RT_H

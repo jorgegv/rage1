@@ -132,11 +132,54 @@ resolves_to( '48-sp1', '@@banked:hero_animate_and_move@@', '0x895F', '48-sp1 ban
 resolves_to( '48-jsp', '@@banked:hero_animate_and_move@@', '0x9FF1', '48-jsp banked from main.map' );
 resolves_to( '48-sp1', '@@codeset0:main@@', '0x7AC0', '48-sp1 codeset from main.map' );
 fails_with( '48-sp1', "on frame 1 do log \"\${\@\@banked:hero_animate_and_move:page\@\@}\" end\n",
-    qr/:page needs a banked or codeset symbol on 128K/, '48K :page' );
+    qr/:page needs a banked or codeset symbol, or a home symbol at 0xC000 or above, on 128K/, '48K :page' );
 fails_with( '128-sp1', "on frame 1 do log \"\${\@\@main:page\@\@}\" end\n",
     qr/:page needs a banked or codeset symbol/, 'home :page' );
 fails_with( '128-sp1', "on frame 1 do log \"\${\@\@game_state:page\@\@}\" end\n",
     qr/:page needs/, 'home data :page' );
+
+# 128K home symbols at 0xC000 and above are in bank 0: page filter too
+# (banked code and codesets run at the same addresses in other banks)
+resolves_to( '128-jsp', '@@jsp_register_sprite@@', '0xC090 page 0', '128K home at 0xC000+: page 0 filter' );
+resolves_to( '128-jsp', '@@jsp_register_sprite:range@@', '0xC090..0xC0BB page 0', '128K home range at 0xC000+' );
+resolves_to( '128-jsp', '@@_SP1Mask2RBRotate:page@@', '0', '128K home asm symbol page' );
+resolves_to( '128-jsp', '@@jsp_register_sprite+0x1F70:page@@', '1', '128K home at 0xE000: page 1' );
+resolves_to( '128-jsp', '@@main@@', '0xAFD0', '128K home below 0xC000: no page filter' );
+
+# codeset banks: the bank of the codeset line listing that codeset (dataset
+# lines and other codeset lines never match)
+{
+    my $d = "$fix/128-sp1";
+    my $bb = "$tmp/bank_bins_2cs.cfg";
+    write_file( $bb, "# <type> <bank_num> <path> <codesets/datasets>\n"
+        . "dataset 1 build/generated/bank_1.bin 0 1 2\n"
+        . "codeset 6 build/generated/bank_6.bin 0\n"
+        . "codeset 7 build/generated/bank_7.bin 1 2\n" );
+    my @a = ( '--target', 128, '--map', "$d/main.map", '--bank-bins', $bb,
+        map { ( '--codeset-map', "$_=$d/codeset_0.map" ) } 0 .. 3 );
+    my ( $rc, $out, $err ) = jdspp( "on frame 1 do log \"\${\@\@codeset0:canary:page\@\@} \${\@\@codeset1:canary:page\@\@} \${\@\@codeset2:canary:page\@\@}\" end\n", @a );
+    is( body( $out ), 'on frame 1 do log "${12} ${14} ${14}" end', 'codeset bank chosen by its own codeset line' ) or diag( $err );
+    ( $rc, $out, $err ) = jdspp( "on execute \@\@codeset3:canary\@\@ do end\n", @a );
+    is( $rc, 1, 'codeset missing from bank_bins.cfg fails' );
+    like( $err, qr/codeset 3 is not in/, 'codeset missing from bank_bins.cfg: message' );
+}
+
+# a name defined at two addresses is ambiguous, with or without opt:
+{
+    my $m = "$tmp/ambiguous.map";
+    write_file( $m, join( '', map { "$_\n" }
+        'loop                            = $8000 ; addr, local, , a_c, code_compiler, a.c:1',
+        'loop                            = $8010 ; addr, local, , b_c, code_compiler, b.c:1',
+        'same                            = $8020 ; addr, local, , a_c, code_compiler, a.c:2',
+        'same                            = $8020 ; addr, local, , b_c, code_compiler, b.c:2' ) );
+    my ( $rc, $out, $err ) = jdspp( "on execute \@\@loop\@\@ do end\n", '--target', 48, '--map', $m );
+    is( $rc, 1, 'ambiguous symbol fails' );
+    like( $err, qr/symbol loop is ambiguous/, 'ambiguous symbol: message' );
+    ( $rc, $out, $err ) = jdspp( "on execute \@\@opt:loop\@\@ do end\n", '--target', 48, '--map', $m );
+    like( $err, qr/symbol loop is ambiguous/, 'ambiguous symbol is not hidden by opt:' );
+    ( $rc, $out, $err ) = jdspp( "on execute \@\@same\@\@ do end\n", '--target', 48, '--map', $m );
+    is( body( $out ), 'on execute 0x8020 do end', 'same name at the same address is not ambiguous' );
+}
 
 # home symbols: C names without underscore, asm names exact
 resolves_to( '48-sp1', '@@game_state@@', '0x660B', 'C data symbol' );
@@ -187,6 +230,13 @@ foreach my $t ( sort keys %reti ) {
     write_file( $lis, join( '', grep { !/reti/ } split( /^/, read_file( "$fix/48-sp1/interrupts.c.lis" ) ) ) );
     ( $rc, $out, $err ) = jdspp( "on execute \@\@isr_reti\@\@ do end\n", '--target', 48, '--map', "$fix/48-sp1/main.map", '--isr-lis', $lis );
     like( $err, qr/no RETI found after _service_interrupt/, 'listing without RETI fails' );
+    # the scan stops at the next label: a later function's RETI is never taken
+    write_file( $lis, read_file( $lis )
+        . "  2000                          _later_function:\n"
+        . "  2001  0100  ed4d              \treti\n" );
+    ( $rc, $out, $err ) = jdspp( "on execute \@\@isr_reti\@\@ do end\n", '--target', 48, '--map', "$fix/48-sp1/main.map", '--isr-lis', $lis );
+    is( $rc, 1, 'RETI of a later function is not taken' );
+    like( $err, qr/no RETI found after _service_interrupt/, 'RETI of a later function: message' );
 }
 
 ######################################################################
