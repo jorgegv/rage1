@@ -1,0 +1,8 @@
+// png/tiles.png (16x8): cell x=0..7 is black with a red (FF0000) diagonal
+// pixel at (x=r,y=r): rows 0x80, 0x40, ... 0x01, attr INK_RED | PAPER_BLACK | BRIGHT
+BEGIN_BTILE
+	NAME	Png
+	ROWS	1
+	COLS	1
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8
+END_BTILE

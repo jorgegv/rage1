@@ -1,0 +1,14 @@
+BEGIN_BTILE
+	NAME	Block
+	ROWS	1
+	COLS	1
+	PIXELS	################
+	PIXELS	##............##
+	PIXELS	##..########..##
+	PIXELS	##..##....##..##
+	PIXELS	##..##....##..##
+	PIXELS	##..########..##
+	PIXELS	##............##
+	PIXELS	################
+	ATTR	INK_YELLOW | PAPER_BLACK
+END_BTILE

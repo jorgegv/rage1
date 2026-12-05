@@ -1,0 +1,40 @@
+// two frames (rows 0x81, then rows 0x42), masks rows 0x7E and 0xBD
+BEGIN_SPRITE
+	NAME	Ghost
+	ROWS	1
+	COLS	1
+	FRAMES	2
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	PIXELS	..##........##..
+	PIXELS	..##........##..
+	PIXELS	..##........##..
+	PIXELS	..##........##..
+	PIXELS	..##........##..
+	PIXELS	..##........##..
+	PIXELS	..##........##..
+	PIXELS	..##........##..
+	MASK	##..########..##
+	MASK	##..########..##
+	MASK	##..########..##
+	MASK	##..########..##
+	MASK	##..########..##
+	MASK	##..########..##
+	MASK	##..########..##
+	MASK	##..########..##
+	SEQUENCE	NAME=Walk FRAMES=1,0
+END_SPRITE

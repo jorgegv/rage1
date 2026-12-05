@@ -1,0 +1,152 @@
+#!/usr/bin/env perl
+# T-datagen-03: flow CHECK/ACTION names (doc/testing/TEST-PLAN.md §5.1)
+#
+# One rule on the base fixture's screen uses every CHECK (28) and every DO
+# action (28) documented in doc/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED.
+# Each name must produce its FLOW_RULE_CHECK_<name> / FLOW_RULE_ACTION_<name>
+# feature and its entry, in order, in the rule's check/action table, with the
+# argument converted as the engine expects.  Names that datagen resolves
+# (hotzone, btile, enemy, screen) refer to the second element of their kind
+# (index 1), so an unresolved name (which becomes 0) cannot pass; the
+# TRACKER_SELECT_SONG song is the third one (index 2).
+#
+# An unknown CHECK or DO name must be rejected by datagen with the file and
+# line: XFAIL D-13 (today datagen accepts it and the C compiler fails later).
+
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp features );
+use Test::More;
+
+my @checks = (
+    [ 'GAME_FLAG_IS_SET F_GAME_GOT_ALL_ITEMS',	'.data.flag_state.flag = F_GAME_GOT_ALL_ITEMS' ],
+    [ 'GAME_FLAG_IS_RESET 0x04',		'.data.flag_state.flag = 0x04' ],
+    [ 'LOOP_FLAG_IS_SET 0x08',			'.data.flag_state.flag = 0x08' ],
+    [ 'LOOP_FLAG_IS_RESET 0x10',		'.data.flag_state.flag = 0x10' ],
+    [ 'USER_FLAG_IS_SET 0x20',			'.data.flag_state.flag = 0x20' ],
+    [ 'USER_FLAG_IS_RESET 0x40',		'.data.flag_state.flag = 0x40' ],
+    [ 'ITEM_IS_OWNED 0x0001',			'.data.item.item_id = 0x0001' ],
+    [ 'ITEM_IS_NOT_OWNED 0x0002',		'.data.item.item_id = 0x0002' ],
+    [ 'LIVES_EQUAL 1',				'.data.lives.count = 1' ],
+    [ 'LIVES_MORE_THAN 2',			'.data.lives.count = 2' ],
+    [ 'LIVES_LESS_THAN 3',			'.data.lives.count = 3' ],
+    [ 'ENEMIES_ALIVE_EQUAL 4',			'.data.enemies.count = 4' ],
+    [ 'ENEMIES_ALIVE_MORE_THAN 5',		'.data.enemies.count = 5' ],
+    [ 'ENEMIES_ALIVE_LESS_THAN 6',		'.data.enemies.count = 6' ],
+    [ 'ENEMIES_KILLED_EQUAL 7',			'.data.enemies.count = 7' ],
+    [ 'ENEMIES_KILLED_MORE_THAN 8',		'.data.enemies.count = 8' ],
+    [ 'ENEMIES_KILLED_LESS_THAN 9',		'.data.enemies.count = 9' ],
+    [ 'CALL_CUSTOM_FUNCTION NAME=my_check PARAM=11', '.data.custom = { .function_id = 0, .param = 11 }' ],
+    [ 'HERO_OVER_HOTZONE Target',		'.data.hotzone.num_hotzone = 1' ],
+    [ 'SCREEN_FLAG_IS_SET 0x01',		'.data.flag_state.flag = 0x01' ],
+    [ 'SCREEN_FLAG_IS_RESET 0x02',		'.data.flag_state.flag = 0x02' ],
+    [ 'FLOW_VAR_EQUAL VAR_ID=1 VALUE=10',	'.data.flow_var = { .var_id = 1, .value = 10 }' ],
+    [ 'FLOW_VAR_MORE_THAN VAR_ID=2 VALUE=20',	'.data.flow_var = { .var_id = 2, .value = 20 }' ],
+    [ 'FLOW_VAR_LESS_THAN VAR_ID=3 VALUE=30',	'.data.flow_var = { .var_id = 3, .value = 30 }' ],
+    [ 'GAME_TIME_EQUAL 12',			'.data.game_time.seconds = 12' ],
+    [ 'GAME_TIME_MORE_THAN 13',			'.data.game_time.seconds = 13' ],
+    [ 'GAME_TIME_LESS_THAN 14',			'.data.game_time.seconds = 14' ],
+    [ 'GAME_EVENT_HAPPENED 3',			'.data.game_event.event = 3' ],
+);
+
+my @actions = (
+    [ 'SET_USER_FLAG 0x01',			'.data.user_flag.flag = 0x01' ],
+    [ 'RESET_USER_FLAG 0x02',			'.data.user_flag.flag = 0x02' ],
+    [ 'INC_LIVES 2',				'.data.lives.count = 2' ],
+    [ 'PLAY_SOUND 5',				'.data.play_sound.sound_id = 5' ],
+    [ 'CALL_CUSTOM_FUNCTION NAME=my_action PARAM=7', '.data.custom = { .function_id = 0, .param = 7 }' ],
+    [ 'END_OF_GAME',				'.data.unused = 0' ],
+    [ 'WARP_TO_SCREEN DEST_SCREEN=Other DEST_HERO_X=40 DEST_HERO_Y=50',
+        '.data.warp_to_screen = { .num_screen = 1, .hero_x = 40, .hero_y = 50, .flags = 0 }' ],
+    [ 'ENABLE_HOTZONE Target',			'.data.hotzone.num_hotzone = 1' ],
+    [ 'DISABLE_HOTZONE Target',			'.data.hotzone.num_hotzone = 1' ],
+    [ 'ENABLE_BTILE Gate',			'.data.btile.num_btile = 1' ],
+    [ 'DISABLE_BTILE Gate',			'.data.btile.num_btile = 1' ],
+    [ 'ADD_TO_INVENTORY 0x0004',		'.data.item.item_id = 0x0004' ],
+    [ 'REMOVE_FROM_INVENTORY 0x0008',		'.data.item.item_id = 0x0008' ],
+    [ 'SET_SCREEN_FLAG SCREEN=Other FLAG=0x10',	'.data.screen_flag = { .num_screen = 1, .flag = 0x10 }' ],
+    [ 'RESET_SCREEN_FLAG SCREEN=Other FLAG=0x20', '.data.screen_flag = { .num_screen = 1, .flag = 0x20 }' ],
+    [ 'FLOW_VAR_STORE VAR_ID=4 VALUE=40',	'.data.flow_var = { .var_id = 4, .value = 40 }' ],
+    [ 'FLOW_VAR_INC VAR_ID=5',			'.data.flow_var = { .var_id = 5, .value = 0 }' ],
+    [ 'FLOW_VAR_ADD VAR_ID=6 VALUE=60',		'.data.flow_var = { .var_id = 6, .value = 60 }' ],
+    [ 'FLOW_VAR_DEC VAR_ID=7',			'.data.flow_var = { .var_id = 7, .value = 0 }' ],
+    [ 'FLOW_VAR_SUB VAR_ID=8 VALUE=80',		'.data.flow_var = { .var_id = 8, .value = 80 }' ],
+    [ 'TRACKER_SELECT_SONG third',		'.data.tracker_song.num_song = 2' ],
+    [ 'TRACKER_MUSIC_STOP',			'.data.unused = 0' ],
+    [ 'TRACKER_MUSIC_START',			'.data.unused = 0' ],
+    [ 'TRACKER_PLAY_FX 3',			'.data.tracker_fx.num_effect = 3' ],
+    [ 'HERO_ENABLE_WEAPON',			'.data.unused = 0' ],
+    [ 'HERO_DISABLE_WEAPON',			'.data.unused = 0' ],
+    [ 'ENABLE_ENEMY Foe',			'.data.enemy.num_enemy = 1' ],
+    [ 'DISABLE_ENEMY Foe',			'.data.enemy.num_enemy = 1' ],
+);
+
+# base fixture as a 128K game with a tracker and three songs (the TRACKER_*
+# actions need one), a second screen and a second hotzone, btile and enemy on
+# Main; the rules land in dataset 0
+sub flow_game {
+    my $tmp = make_game();
+    edit_file( $tmp, 'game_config/Game.gdata', qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t128" );
+    add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2',
+        map { write_file( $tmp, "music/$_.asm", "; song stub\n" ); "TRACKER_SONG NAME=$_ FILE=game_data/music/$_.asm" } qw( first second third ) );
+    my $enemy = 'SPRITE=Hero COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=8 INITX=8 INITY=8 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
+    add_lines( $tmp, 'map/Main.gdata', 'END_SCREEN',
+        'OBSTACLE NAME=Gate BTILE=Block ROW=8 COL=8 CAN_CHANGE_STATE=1 ACTIVE=1',
+        'HOTZONE NAME=First ROW=2 COL=2 WIDTH=1 HEIGHT=1 ACTIVE=1',
+        'HOTZONE NAME=Target ROW=10 COL=10 WIDTH=1 HEIGHT=1 ACTIVE=1 CAN_CHANGE_STATE=1',
+        "ENEMY NAME=First $enemy", "ENEMY NAME=Foe $enemy" );
+    write_file( $tmp, 'map/Other.gdata', join( '', "BEGIN_SCREEN\n", map( { "\t$_\n" }
+        'NAME Other', 'DATASET 0', 'HERO STARTUP_XPOS=16 STARTUP_YPOS=16', 'DECORATION NAME=D BTILE=Block ROW=2 COL=2' ), "END_SCREEN\n" ) );
+    return $tmp;
+}
+
+sub rule_text {
+    return join( '', "BEGIN_RULE\n", map( { "\t$_\n" } 'SCREEN Main', 'WHEN GAME_LOOP', @_ ), "END_RULE\n" );
+}
+
+{
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( ( map { "CHECK $_->[0]" } @checks ), ( map { "DO $_->[0]" } @actions ) ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'all names: datagen exits 0' ) or diag( $res->{err} );
+    my %feat = map { $_ => 1 } @{ features( $res ) };
+    my $c = slurp( "$res->{gen}/datasets/dataset_0.src/main.c" );
+    my ( $ctab ) = $c =~ /^struct flow_rule_check_s flow_rule_checks_00000\[\d+\] = \{\n(.*?)^\};/ms;
+    my ( $atab ) = $c =~ /^struct flow_rule_action_s flow_rule_actions_00000\[\d+\] = \{\n(.*?)^\};/ms;
+    my @clines = split( /\n/, $ctab // '' );
+    my @alines = split( /\n/, $atab // '' );
+    is( scalar @clines, scalar @checks, 'check table has one entry per CHECK' );
+    is( scalar @alines, scalar @actions, 'action table has one entry per DO' );
+    for my $i ( 0 .. $#checks ) {
+        my ( $name ) = $checks[ $i ][0] =~ /^(\w+)/;
+        ok( $feat{ "FLOW_RULE_CHECK_$name" }, "CHECK $name: feature FLOW_RULE_CHECK_$name" );
+        is( $clines[ $i ], "\t{ .type = RULE_CHECK_$name, $checks[ $i ][1] },", "CHECK $name: table entry" );
+    }
+    for my $i ( 0 .. $#actions ) {
+        my ( $name ) = $actions[ $i ][0] =~ /^(\w+)/;
+        ok( $feat{ "FLOW_RULE_ACTION_$name" }, "DO $name: feature FLOW_RULE_ACTION_$name" );
+        is( $alines[ $i ], "\t{ .type = RULE_ACTION_$name, $actions[ $i ][1] },", "DO $name: table entry" );
+    }
+    like( $c, qr/^\t\{ \.num_checks = 28, \.checks = &flow_rule_checks_00000\[0\], \.num_actions = 28, \.actions = &flow_rule_actions_00000\[0\], \},$/m,
+        'rule table entry' );
+    like( $c, qr/^struct flow_rule_s \*screen_Main_game_loop_rules\[ 1 \] = \{\n\t&all_flow_rules\[ 0 \]\n\};$/m,
+        'screen GAME_LOOP rule table points to the rule' );
+}
+
+# unknown names: rejected with file and line (D-13)
+for my $case ( [ 'check', 'CHECK NO_SUCH_CHECK 1', 'DO END_OF_GAME' ], [ 'action', 'DO NO_SUCH_ACTION 1' ] ) {
+    my ( $what, @lines ) = @$case;
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( @lines ) );
+    my $res = run_datagen( $tmp );
+    TODO: {
+        local $TODO = 'D-13: unknown flow CHECK/ACTION names are not rejected by datagen';
+        isnt( $res->{status}, 0, "unknown $what name: datagen fails" );
+        like( $res->{err}, qr/NO_SUCH_\U$what\E/, "unknown $what name: message names it" );
+        like( $res->{err}, qr{flow/Rules\.gdata, line 4\b}, "unknown $what name: message names file and line" );
+    }
+}
+
+done_testing();

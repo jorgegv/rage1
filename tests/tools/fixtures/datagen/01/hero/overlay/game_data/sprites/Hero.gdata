@@ -1,0 +1,76 @@
+// four frames: rows 0x01, 0x02, 0x04, 0x08 (masks 0xFE, 0xFD, 0xFB, 0xF7);
+// sequences declared out of frame order: Right=0 Left=1 Down=2 Up=3
+BEGIN_SPRITE
+	NAME	Hero
+	ROWS	1
+	COLS	1
+	FRAMES	4
+	PIXELS	..............##
+	PIXELS	..............##
+	PIXELS	..............##
+	PIXELS	..............##
+	PIXELS	..............##
+	PIXELS	..............##
+	PIXELS	..............##
+	PIXELS	..............##
+	MASK	##############..
+	MASK	##############..
+	MASK	##############..
+	MASK	##############..
+	MASK	##############..
+	MASK	##############..
+	MASK	##############..
+	MASK	##############..
+	PIXELS	............##..
+	PIXELS	............##..
+	PIXELS	............##..
+	PIXELS	............##..
+	PIXELS	............##..
+	PIXELS	............##..
+	PIXELS	............##..
+	PIXELS	............##..
+	MASK	############..##
+	MASK	############..##
+	MASK	############..##
+	MASK	############..##
+	MASK	############..##
+	MASK	############..##
+	MASK	############..##
+	MASK	############..##
+	PIXELS	..........##....
+	PIXELS	..........##....
+	PIXELS	..........##....
+	PIXELS	..........##....
+	PIXELS	..........##....
+	PIXELS	..........##....
+	PIXELS	..........##....
+	PIXELS	..........##....
+	MASK	##########..####
+	MASK	##########..####
+	MASK	##########..####
+	MASK	##########..####
+	MASK	##########..####
+	MASK	##########..####
+	MASK	##########..####
+	MASK	##########..####
+	PIXELS	........##......
+	PIXELS	........##......
+	PIXELS	........##......
+	PIXELS	........##......
+	PIXELS	........##......
+	PIXELS	........##......
+	PIXELS	........##......
+	PIXELS	........##......
+	MASK	########..######
+	MASK	########..######
+	MASK	########..######
+	MASK	########..######
+	MASK	########..######
+	MASK	########..######
+	MASK	########..######
+	MASK	########..######
+	SEQUENCE	NAME=Right FRAMES=3
+	SEQUENCE	NAME=Left FRAMES=2
+	SEQUENCE	NAME=Down FRAMES=1
+	SEQUENCE	NAME=Up FRAMES=0
+END_SPRITE
