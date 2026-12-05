@@ -5,7 +5,11 @@ fixture.tap is hand-crafted, not taken from a game build.  It is written by
     perl tests/tools/fixtures/tapdump/mkfixture.pl tests/tools/fixtures/tapdump/fixture.tap
 
 which is deterministic; the test checks that the committed file equals a fresh
-run of the script.  Blocks: PROGRAM, CODE, number-array and string-array
-headers each followed by their data block, a headerless data block, and a
-headerless data block with a bad checksum.  To change the fixture, edit
+run of the script.  Blocks (700 bytes in all): PROGRAM, CODE, number-array
+and string-array headers each followed by their data block, a headerless data
+block, and a headerless data block with a bad checksum.  The PROGRAM block
+(262-byte program plus a variables area, autostart 1000) and the CODE block
+(291 bytes at 0xABCD) are longer than 255 bytes, so every 16-bit field tapdump
+prints has a non-zero high byte somewhere, and Length differs from Program
+Length.  To change the fixture, edit
 mkfixture.pl, regenerate, and recompute the expected output in the test by hand.

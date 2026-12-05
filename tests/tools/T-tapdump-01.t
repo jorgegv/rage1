@@ -2,7 +2,7 @@
 # T-tapdump-01: tools/tapdump.pl parses a checked-in fixture TAP correctly
 # (doc/testing/TEST-PLAN.md §5.4; B-11 reads game.tap through it).
 #
-# The fixture tests/tools/fixtures/tapdump/fixture.tap (155 bytes) is written
+# The fixture tests/tools/fixtures/tapdump/fixture.tap (700 bytes) is written
 # by mkfixture.pl in the same directory (see its README): PROGRAM, CODE,
 # number-array and string-array headers each followed by their data block, a
 # headerless data block, and a headerless block with a bad checksum.
@@ -31,49 +31,58 @@ is( system( $^X, "$fixdir/mkfixture.pl", "$tmp/regen.tap" ), 0, 'mkfixture.pl ru
 is( compare( "$fixdir/fixture.tap", "$tmp/regen.tap" ), 0, 'fixture.tap matches mkfixture.pl output' );
 
 my @expected = (
-    # block 0 at 0: 2 + 19 bytes; cksum 0x00^0x00^"loader    "^06 00^0a 00^06 00 = 0x1B
+    # block 0 at 0: 2 + 19 bytes; length 268 = 0x010C = 262 (program, 0x0106) + 6 (variables),
+    # autostart 1000 = 0x03E8; cksum 0x00^0x00^"loader    "^0C 01^E8 03^06 01 = 0xF0
     [ 'PROGRAM header',
-      'Block #0: pos = 0, size = 19, flag = 0 (header), cksum = 27',
-      '  [Header] Type: PROGRAM, File Name: "loader    ", Length: 6, Autostart: 10, Program Length: 6' ],
-    # block 1 at 21: 10 CLS, 6 bytes; cksum 0xFF^00 0A 02 00 FB 0D = 0x01
+      'Block #0: pos = 0, size = 19, flag = 0 (header), cksum = 240',
+      '  [Header] Type: PROGRAM, File Name: "loader    ", Length: 268, Autostart: 1000, Program Length: 262' ],
+    # block 1 at 21: 1000 REM + 256 x + LET a=5, 268 bytes, size 270 = 0x010E;
+    # cksum 0xFF^03 E8 02 01 EA^(256 x = 0)^0D 61 00 00 05 00 00 = 0x94
     [ 'PROGRAM data',
-      'Block #1: pos = 21, size = 8, flag = 255 (data), cksum = 1',
-      '  [Data] Size: 6' ],
-    # block 2 at 31: cksum 0x00^0x03^"code      "^08 00^00 80^00 80 = 0x06
+      'Block #1: pos = 21, size = 270, flag = 255 (data), cksum = 148',
+      '  [Data] Size: 268' ],
+    # block 2 at 293: length 291 = 0x0123, start 0xABCD; cksum 0x00^0x03^"code      "^23 01^CD AB^00 80 = 0xCA
     [ 'CODE header',
-      'Block #2: pos = 31, size = 19, flag = 0 (header), cksum = 6',
-      '  [Header] Type: CODE, File Name: "code      ", Length: 8, Start Address: 32768 (0x8000)' ],
-    # block 3 at 52: cksum 0xFF^F3 3E 02 D3 FE FB C9 00 = 0x2F
+      'Block #2: pos = 293, size = 19, flag = 0 (header), cksum = 202',
+      '  [Header] Type: CODE, File Name: "code      ", Length: 291, Start Address: 43981 (0xABCD)' ],
+    # block 3 at 314: bytes 0..255 then 0..34, size 293 = 0x0125; cksum 0xFF^0^(0^1^...^34 = 0x23) = 0xDC
     [ 'CODE data',
-      'Block #3: pos = 52, size = 10, flag = 255 (data), cksum = 47',
-      '  [Data] Size: 8' ],
-    # block 4 at 64: cksum 0x00^0x01^"numarr    "^08 00^00 81^00 80 = 0x1F; name byte 0x81
+      'Block #3: pos = 314, size = 293, flag = 255 (data), cksum = 220',
+      '  [Data] Size: 291' ],
+    # block 4 at 609: cksum 0x00^0x01^"numarr    "^08 00^00 81^00 80 = 0x1F; name byte 0x81
     [ 'number array header',
-      'Block #4: pos = 64, size = 19, flag = 0 (header), cksum = 31',
+      'Block #4: pos = 609, size = 19, flag = 0 (header), cksum = 31',
       '  [Header] Type: NUMVAR, File Name: "numarr    ", Length: 8, Variable Name: 129' ],
-    # block 5 at 85: cksum 0xFF^01 01 00 00 00 05 00 00 = 0xFA
+    # block 5 at 630: cksum 0xFF^01 01 00 00 00 05 00 00 = 0xFA
     [ 'number array data',
-      'Block #5: pos = 85, size = 10, flag = 255 (data), cksum = 250',
+      'Block #5: pos = 630, size = 10, flag = 255 (data), cksum = 250',
       '  [Data] Size: 8' ],
-    # block 6 at 97: cksum 0x00^0x02^"strarr    "^05 00^00 C2^00 80 = 0x51; name byte 0xC2
+    # block 6 at 642: cksum 0x00^0x02^"strarr    "^05 00^00 C2^00 80 = 0x51; name byte 0xC2
     [ 'string array header',
-      'Block #6: pos = 97, size = 19, flag = 0 (header), cksum = 81',
+      'Block #6: pos = 642, size = 19, flag = 0 (header), cksum = 81',
       '  [Header] Type: STRVAR, File Name: "strarr    ", Length: 5, Variable Name: 194' ],
-    # block 7 at 118: cksum 0xFF^01 02 00 68 69 = 0xFD
+    # block 7 at 663: cksum 0xFF^01 02 00 68 69 = 0xFD
     [ 'string array data',
-      'Block #7: pos = 118, size = 7, flag = 255 (data), cksum = 253',
+      'Block #7: pos = 663, size = 7, flag = 255 (data), cksum = 253',
       '  [Data] Size: 5' ],
-    # block 8 at 127: bytes 0..15, cksum 0xFF^0 = 0xFF
+    # block 8 at 672: bytes 0..15, cksum 0xFF^0 = 0xFF
     [ 'headerless data',
-      'Block #8: pos = 127, size = 18, flag = 255 (data), cksum = 255',
+      'Block #8: pos = 672, size = 18, flag = 255 (data), cksum = 255',
       '  [Data] Size: 16' ],
-    # block 9 at 147, ends at 155: correct cksum 0xFF^AA 55 01 02 = 0x03, stored 0x03^0xFF = 0xFC
+    # block 9 at 692, ends at 700: correct cksum 0xFF^AA 55 01 02 = 0x03, stored 0x03^0xFF = 0xFC
     [ 'headerless data, bad checksum',
-      'Block #9: pos = 147, size = 6, flag = 255 (data), cksum = 252',
+      'Block #9: pos = 692, size = 6, flag = 255 (data), cksum = 252',
       '  [Data] Size: 4' ],
 );
 
-system( "'$^X' '$tapdump' '$fixdir/fixture.tap' >'$tmp/out' 2>'$tmp/err'" );
+# run tapdump with stdout and stderr to separate files (list-form system, no shell)
+my $pid = fork() // die "fork: $!";
+if ( $pid == 0 ) {
+    open( STDOUT, '>', "$tmp/out" ) or die "$tmp/out: $!";
+    open( STDERR, '>', "$tmp/err" ) or die "$tmp/err: $!";
+    exec( $^X, $tapdump, "$fixdir/fixture.tap" ) or die "exec: $!";
+}
+waitpid( $pid, 0 );
 is( $? >> 8, 0, 'tapdump exits 0' );
 
 open( my $fh, '<', "$tmp/out" ) or die "$tmp/out: $!";

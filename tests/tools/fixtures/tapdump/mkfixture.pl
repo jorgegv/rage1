@@ -26,17 +26,18 @@ sub header {
     return block( 0, pack( 'C A10 v v v', $type, $name, $length, $param1, $param2 ) );
 }
 
-my $basic  = pack( 'C*', 0x00, 0x0A, 0x02, 0x00, 0xFB, 0x0D );                     # 10 CLS
-my $code   = pack( 'C*', 0xF3, 0x3E, 0x02, 0xD3, 0xFE, 0xFB, 0xC9, 0x00 );         # di; ld a,2; out (0xfe),a; ei; ret; nop
+my $basic  = pack( 'C*', 0x03, 0xE8, 0x02, 0x01, 0xEA ) . ( 'x' x 256 ) . "\x0D";    # 1000 REM xxx...x (256 x), 262 bytes
+my $vars   = pack( 'C*', 0x61, 0x00, 0x00, 0x05, 0x00, 0x00 );                     # LET a=5
+my $code   = pack( 'C*', map { $_ & 0xFF } 0 .. 290 );                              # 291 bytes: 0..255, 0..34
 my $numarr = pack( 'C*', 0x01, 0x01, 0x00, 0x00, 0x00, 0x05, 0x00, 0x00 );         # DIM a(1), a(1)=5
 my $strarr = pack( 'C*', 0x01, 0x02, 0x00 ) . 'hi';                                 # DIM b$(2), b$="hi"
 my $bank   = pack( 'C*', 0 .. 15 );
 
 open( my $out, '>:raw', $ARGV[0] ) or die "$ARGV[0]: $!\n";
 print $out
-    header( 0, 'loader', length( $basic ), 10, length( $basic ) ),  # PROGRAM, LINE 10, no variables
-    block( 255, $basic ),
-    header( 3, 'code', length( $code ), 0x8000, 0x8000 ),           # CODE at 32768
+    header( 0, 'loader', length( $basic . $vars ), 1000, length( $basic ) ),    # PROGRAM, LINE 1000, variables after the program
+    block( 255, $basic . $vars ),
+    header( 3, 'code', length( $code ), 0xABCD, 0x8000 ),                       # CODE at 0xABCD, length >= 256
     block( 255, $code ),
     header( 1, 'numarr', length( $numarr ), 0x8100, 0x8000 ),       # number array a(): name byte 0x81
     block( 255, $numarr ),
