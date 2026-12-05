@@ -3,7 +3,7 @@
 # (doc/testing/TEST-PLAN.md §5.3) — XFAIL D-15: the permutation search has
 # no early exit and visits all n! orders.
 #
-# Dataset sizes: the 12 compressed sizes of tests/dataset_bank_optimizer
+# Dataset sizes: the 12 compressed sizes of misc/experiments/dataset_bank_optimizer
 # (copied to fixtures/banktool/dataset-sizes.txt) plus 4 datasets of 1000
 # bytes, with 8000 bytes of banked code and no codeset.  They fit in the
 # input order, so a search that stops at the first valid layout finishes at

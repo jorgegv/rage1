@@ -1,4 +1,4 @@
-# cell bytes of every btile in tests/cbd_compress/internal_state.dmp.default, in btile order: one 8-byte cell per line, hex
+# cell bytes of every btile in misc/experiments/cbd_compress/internal_state.dmp.default, in btile order: one 8-byte cell per line, hex
 00 00 00 00 00 00 00 00
 00 00 10 10 00 00 00 00
 00 00 00 00 18 00 00 00
