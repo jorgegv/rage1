@@ -357,7 +357,9 @@ v128( 'B-12 dataset_info.asm missing', { 'build/generated/dataset_info.asm' => u
 # B-13: codeset 0 in bank 6 (bank_bins.cfg), codeset_valid_banks[] = { 6 }
 # (engine/src/codeset.c), my_fn (codeset_0.map) with .bank_num 6
 v128( 'B-13 .bank_num differs', { 'build/generated/game_data.c' => sub { s/bank_num = 6/bank_num = 7/ } }, 'B-13' );
-v128( 'B-13 codeset bank differs from codeset_valid_banks', { 'build/generated/bank_bins.cfg' => sub { s/^codeset 6 /codeset 3 /m } }, 'B-13' );
+# only the engine's codeset_valid_banks[] (6) disagrees: bank_bins.cfg and .bank_num say 3
+v128( 'B-13 codeset bank differs from codeset_valid_banks', { 'build/generated/bank_bins.cfg' => sub { s/^codeset 6 /codeset 3 /m },
+        'build/generated/game_data.c' => sub { s/bank_num = 6/bank_num = 3/ } }, 'B-13' );
 v128( 'B-13 index missing from game_data.h', { 'build/generated/game_data.h' => sub { s/^#define CODESET_FUNCTION_MY_FN\t\(0\)\n//m } }, 'B-13' );
 v128( 'B-13 extra table entry', { 'build/generated/game_data.c' => sub { s/(\t\{ .bank_num = 6.*\n)/$1$1/ } }, 'B-13' );
 v128( 'B-13 no codesets', { 'build/generated/bank_bins.cfg' => sub { s/^codeset.*\n//m },

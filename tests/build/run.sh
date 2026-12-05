@@ -69,7 +69,10 @@ tb_stage_release() {
     local game="$1" dir="$RESULTS/$1@release/game"
     rm -rf "$dir"
     mkdir -p "$dir"
-    cp -r "games/$game/game_data" "games/$game/game_src" "$dir/"
+    if ! cp -r "games/$game/game_data" "games/$game/game_src" "$dir/"; then
+        tl_err "cannot copy games/$game to $dir"
+        return 1
+    fi
     if ! grep -qE '^[[:space:]]*DEBUG_AREA[[:space:]]' "$dir/game_data/game_config/Game.gdata"; then
         tl_err "games/$game has no DEBUG_AREA line: the release build would equal the native one"
         return 1
@@ -178,7 +181,7 @@ for game in $RELEASE_GAMES; do
     if tb_stage_release "$game"; then
         tb_build "$game@release" make -s build target_game="$RESULTS/$game@release/game"
     else
-        echo "CASE B-01@$game@release FAIL staging failed: games/$game has no DEBUG_AREA line to remove" >"$RESULTS/$game@release/build.cases"
+        echo "CASE B-01@$game@release FAIL staging failed (copy of games/$game, or no DEBUG_AREA line to remove): see the ERROR line above" >"$RESULTS/$game@release/build.cases"
         rc=1
     fi
     tb_account "$game@release"
