@@ -327,7 +327,16 @@ v128( 'B-08 dataset BSS overlapping the heap', { 'build/generated/datasets/datas
 v128( 'B-08 dataset BSS touching the heap', { 'build/generated/datasets/dataset_0.map' => sub { s/(__bss_compiler_tail\s+= )\$6120/${1}\$7904/ } } );
 v128( 'B-08 heap size differs from BUILD_MAX_HEAP_SPRITE_USAGE', { 'build/generated/game_data.h' => sub { s/1788/1700/ } }, 'B-08' );
 v128( 'B-08 heap not ending at the IV table', { 'engine/src/memory.c.lis' => sub { s/0x7904/0x7900/g } }, 'B-08' );
-v128( 'B-08 heap_init call not found', { 'engine/src/memory.c.lis' => sub { s/_heap_init_callee/_other/ } }, 'B-04', 'B-08' );
+my $lis_hl = "   915                          _init_memory:\n"
+    . "   920  0006  21fc06            \tld\thl,0x06fc\n"
+    . "   921  0009  e5                \tpush\thl\n"
+    . "   922  000a  2679              \tld\th,0x79\n"
+    . "   923  000c  2e04              \tld\tl,0x04\n"
+    . "   924  000e  e5                \tpush\thl\n"
+    . "   925  000f  cd0000            \tcall\t_heap_init_callee\n";
+v128( 'B-08 heap start pushed after ld h / ld l', { 'engine/src/memory.c.lis' => $lis_hl } );
+v128( 'B-08 heap start pushed after ld h, wrong', { 'engine/src/memory.c.lis' => $lis_hl =~ s/h,0x79/h,0x78/r }, 'B-08' );
+v128( 'B-08 heap_init call not found',{ 'engine/src/memory.c.lis' => sub { s/_heap_init_callee/_other/ } }, 'B-04', 'B-08' );
 
 # B-04: the dataset limit is iv_table_addr - 0x5B00 - heap size = 0x8000 -
 # 0x5B00 - 1788 = 7684 bytes; datagen's limit (D-01) uses base_code_address
