@@ -38,6 +38,11 @@ jobs:
       - name: Install rsync
         run: dnf install -y -q rsync
 
+      # B-15 runs git status on the build tree; the checkout belongs to the
+      # runner user, not to the container's root
+      - name: Trust the checkout for git
+        run: git config --global --add safe.directory '*'
+
       - name: Tier B (make test-build)
         run: make test-build
 
