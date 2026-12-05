@@ -1,0 +1,9 @@
+__code_compiler_head            = $C000 ; const, public, def, , ,
+__code_compiler_size            = $0040 ; const, public, def, , ,
+__code_compiler_tail            = $C040 ; const, public, def, , ,
+_all_codeset_assets             = $C000 ; addr, public, , codeset_data_asm, code_compiler, build/generated/codesets/codeset_0.src/codeset_data.asm:14
+_canary                         = $C046 ; addr, public, , user_functions_c, data_compiler, build/generated/codesets/codeset_0.src/user_functions.c:797
+_codeset_functions              = $C040 ; addr, public, , main_c, data_compiler, build/generated/codesets/codeset_0.src/main.c:861
+_my_user_game_init              = $C024 ; addr, public, , user_functions_c, code_compiler, build/generated/codesets/codeset_0.src/user_functions.c:770
+_my_user_game_loop              = $C03F ; addr, public, , user_functions_c, code_compiler, build/generated/codesets/codeset_0.src/user_functions.c:793
+_my_user_init                   = $C009 ; addr, public, , user_functions_c, code_compiler, build/generated/codesets/codeset_0.src/user_functions.c:747

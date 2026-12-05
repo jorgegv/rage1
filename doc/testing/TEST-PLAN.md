@@ -492,8 +492,13 @@ void rt_reset_game(void);                          // back to the initial game s
 ```
 
 - `rt_case_end()` writes `CASE <id> PASS` or `CASE <id> FAIL check=<n>
-  got=<x> want=<y>` (first failure, plus a count) through the JNEXT **magic
-  port** in line mode; the runner parses these lines from `magic.out`.
+  got=<x> want=<y> fails=<k>` (the first failed check, and the number of
+  failed checks; decimal; a failed `rt_check()` reports `got=0 want=1`)
+  through the JNEXT **magic port** (0xCAFF, `RT_MAGIC_PORT` in `rt.h`) in
+  line mode; the runner parses these lines from `magic.out`. `rt_event()`
+  writes `EV <code> <arg>` (decimal) the same way. The library is
+  `tests/lib/rt/rt.h`, `rt.c` (output and accounting, no engine
+  dependency) and `rt_game.c` (`rt_reset_game()`).
 - Scenario cases checked inside the JNEXT script report the same way, with
   `log "CASE U-hero-03 PASS"` / `... FAIL ...` lines in `run.log` (an
   `if ... then ... else ... end` per case).
@@ -517,9 +522,15 @@ void rt_reset_game(void);                          // back to the initial game s
     `srand()` call — for unit cases that need a valid game state. Unit cases
     that change state (flow actions, inventory, flags) end by calling
     `rt_reset_game()`, so scenarios start from the initial state. It
-    repeats what `run_main_game_loop` does around the hook:
-    `map_exit_screen(game_state.current_screen_ptr)`, then
-    `game_state_reset_initial()`, then the lives/health and inventory
+    first leaves the current screen the way
+    `game_state_switch_to_next_screen()` does: hero, enemies and bullets
+    moved off-screen (`hero_move_offscreen`, `enemy_move_offscreen_all`,
+    `bullet_move_offscreen_all`), then
+    `map_exit_screen(game_state.current_screen_ptr)` (SP1's
+    `sp1_DeleteSpr()` needs a sprite that is not displayed: freeing a
+    displayed one corrupted the screen and hung `default`, found in the
+    task 4 review); then it repeats what `run_main_game_loop` does around
+    the hook: `game_state_reset_initial()`, the lives/health and inventory
     displays and the in-game song restart. Without the `map_exit_screen()`
     the initial screen's enemy sprites are allocated twice: they leak, and
     the heap (SP1, sized for the largest screen) or the static sprite pool
@@ -564,7 +575,7 @@ void rt_reset_game(void);                          // back to the initial game s
 - Banked engine code and codesets run at 0xC000 in other banks and have
   their own maps (`engine/banked_code/banked_code.map`, `codeset_N.map`).
   `jdspp.pl` replaces `@@banked:sym@@` / `@@codeset<N>:sym@@` with the
-  numeric address and a page filter. JNEXT numbers pages in 8K units: 128K
+  numeric address and a page filter (placeholder syntax below). JNEXT numbers pages in 8K units: 128K
   bank *N* at 0xC000 is page **2N** for 0xC000–0xDFFF and **2N+1** for
   0xE000–0xFFFF; an `execute A..B page P` filter takes a single page.
   Dataset and codeset banks come from the build's `bank_bins.cfg`; the
@@ -585,17 +596,51 @@ void rt_reset_game(void);                          // back to the initial game s
   `jdspp.pl` drops the whole rule when the symbol is absent, and any
   `enable`/`disable` naming that rule's label (a label that names no rule
   is also a load error). Required symbols stay plain `@sym`, so a missing
-  one still fails the run.
+  one still fails the run. A missing symbol in a placeholder without
+  `opt:` is a `jdspp.pl` error.
+- Placeholder syntax (task 4): `@@[opt:][banked:|codeset<N>:]SYM[+OFF][:FIELD]@@`.
+  Without a kind, `SYM` comes from `main.map`; on 128K a home symbol at
+  0xC000 or above is in bank 0 (pages 0 and 1) and gets the page filter
+  like a banked one, since banked code and codesets run at the same
+  addresses in other banks (128K JSP home code reaches 0xCFAE). `SYM` is the C name (no
+  leading underscore; only for symbols defined in a `.c` file)
+  or the exact map name. `+OFF` (decimal or `0x` hex) is added before the
+  page is computed (so `sym+OFF` at or above 0xE000 is page P+1). `FIELD`:
+  none (the address, plus ` page P` for banked/codeset symbols on 128K: an
+  event filter), `addr` (the address only, for expressions), `page` (the
+  page only; 128K banked/codeset, or home at 0xC000 or above), `end` / `range` (the last address /
+  `START..END` of a function, plus ` page P` on 128K banked/codeset; a range
+  that crosses 0xE000 is an error). A function ends just before the next
+  function symbol of `code_compiler` in the same map, where a function
+  symbol is a name starting with `_`; `l_` locals and inline asm labels
+  (e.g. the Arkos player's `PLY_AKG_*`) are skipped; the last function ends
+  at `__code_compiler_tail - 1`. `@@isr_reti@@` is the address of the ISR's
+  `RETI`: `service_interrupt` plus the offset of the `reti` in the
+  `_service_interrupt` block of `engine/src/interrupts.c.lis`. Placeholders
+  are replaced in rules, `var` initial values and strings (for `${...}`),
+  never in comments; `opt:` in a `var` is an error.
+- Command line: `jdspp.pl --target 48|128 --map main.map [--banked-map
+  banked_code.map] [--codeset-map N=codeset_N.map ...] [--bank-bins
+  bank_bins.cfg] [--offsets offsets.c.lis] [--isr-lis interrupts.c.lis]
+  [-I DIR ...] [-o OUT] test.jds`. A codeset without `--codeset-map` is
+  treated as absent (`opt:` drops its rules). With no `-I`, includes resolve
+  against the directory of the input file.
 - Struct fields: `cvar()` needs a z88dk `-debug` map, which RAGE1 does not
   produce, and the `game_state` layout depends on the enabled features. For
-  every build (tier U and tier I alike), the runner compiles
-  `tests/lib/offsets.c` — a list of `offsetof()` constants for the fields
-  scripts read — with the same `zcc` flags and the build's generated
-  headers, reads the values from its listing, and emits them as `var`
-  definitions that `jdspp.pl` prepends (`mem[@game_state + OFF_NUM_LIVES]`).
-  The game itself is not modified. To be confirmed in phase 0; fallback: a
-  data-only pointer table linked into the build. Most tier U assertions are
-  done in the guest anyway.
+  every build (tier U and tier I alike), the runner calls
+  `tests/lib/offsets.sh <48|128> <dir>` right after the build, while
+  `build/` still holds it: it compiles `tests/lib/offsets.c` — a list of
+  `const uint16_t OFF_<NAME>` (`offsetof()`) and `SIZE_<NAME>` (`sizeof()`)
+  constants for the fields scripts read — with the build's own `%.o: %.c`
+  rule (`make -f Makefile-<48|128> build/offsets/offsets.o`, so the flags and
+  generated headers are the game's; `RAGE1_DEBUG` is not passed, and it
+  changes no struct layout) and leaves `<dir>/offsets.c.lis`.
+  `jdspp.pl --offsets` reads the values from that listing and prepends them
+  as `var` definitions (`mem[@game_state + OFF_HERO_LIVES]`). The game
+  itself is not modified. Confirmed in task 4: a script read
+  `OFF_HERO_LIVES` and `OFF_ENEMIES_KILLED` and got the values the guest
+  printed, on all four targets. Most tier U assertions are done in the
+  guest anyway.
 - `jdspp.pl` prepends the standard guards (§3.7) with addresses taken from
   the build (map files, `etc/rage1-config.yml` for 128K, the hard-coded 48K
   values in `engine/src/interrupts.c`).
@@ -949,7 +994,7 @@ D-21). Fixture-driven, no emulator:
 |---|---|---|
 | T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → XFAIL when XFAIL-listed; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither |
-| T-lib-03 | P1 | `jdspp.pl` on fixture maps: page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes, standard guard ranges |
+| T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard ranges are added with the guards (task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs) |
 
@@ -1380,6 +1425,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-34 | datagen | `BINARY_DATA` accepts any `CODESET` value without validation | code | T-datagen-04 |
 | D-35 | tools | `generate_banked_function_defs.pl` does not validate signatures; an unsupported one fails only at compile time | code | T-bfgen-01 |
 | D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run | B-03-zxtarget |
+| D-37 | game loop / SP1 | Game-over cleanup (`engine/src/game_loop.c:285-292`) calls `map_exit_screen()`, which frees the enemy sprites, before moving hero, enemies and bullets off-screen: the same SP1 contract violation (`sp1_DeleteSpr()` on displayed sprites) that hung `default` when `rt_reset_game()` did it (task 4 review); #178 | code | U-game_state-02, I-default-lose |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
