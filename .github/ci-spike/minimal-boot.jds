@@ -1,0 +1,11 @@
+; THROW-AWAY CI spike (#126, TEST-PLAN.md task 3); replaced by I-minimal-boot
+; (task 8) and the test-emu CI job (task 22).
+;
+; Boot test of games/minimal (48K): passes (exit 0) when the engine enters
+; its game loop. If run_main_game_loop is never reached, the frame bound
+; given to jnext.sh fires and JNEXT exits 3 (declared verdict never reached).
+
+on execute @run_main_game_loop once do
+    log "BOOT run_main_game_loop reached at frame ${FRAME}"
+    exit 0
+end
