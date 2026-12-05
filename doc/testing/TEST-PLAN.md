@@ -923,8 +923,12 @@ each file below has the details.
   **reused across runs** while its key matches: `src.key`, the SHA-256 of
   every tracked or untracked, not ignored, file the build reads (`engine`,
   `lib`, `tools`, `etc`, `external/jsp`, the top-level Makefiles and `.inc`
-  files, the game directory, `tests/lib/offsets.*`) plus the RELEASE flag,
-  and `toolchain`, the `zcc` version line. Checked: an ignored file does not
+  files, the game directory, `tests/lib/offsets.*`) plus the RELEASE flag
+  and a cache format number (bumped when the runner's build procedure
+  changes), and `toolchain`, the `zcc` version line. The runner's builds
+  force `RAGE1_DEBUG` off and drop a calling make's `MAKEFLAGS`, so neither
+  the environment nor `make test-integration RAGE1_DEBUG=1` can put a debug
+  build in the cache (§7: games as shipped). Checked: an ignored file does not
   invalidate it; a changed tracked file, a new untracked file, a removed one
   and a different `zcc` do. The key is computed before the build, so a
   build that changed its own inputs would never be reused.

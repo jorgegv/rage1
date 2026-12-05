@@ -1,9 +1,20 @@
 #!/usr/bin/env bash
+################################################################################
+##
+## RAGE1 - Retro Adventure Game Engine, release 1
+## (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+##
+## This code is published under a GNU GPL license version 3 or later.  See
+## LICENSE file in the distribution for details.
+##
+################################################################################
+
 # tests/lib/run-integration.sh - tier I runner (doc/testing/TEST-PLAN.md §3.10, §7)
 #
 # Runs the scenarios under tests/integration/<game>-<scenario>/ (test ID
 # I-<game>-<scenario>), each against a game of games/ built as shipped (no
-# RAGE1_DEBUG). test.conf keys (tests/lib/testlib.sh, tl_conf_load):
+# RAGE1_DEBUG: the runner's builds force it off, whatever the environment or
+# the calling make's command line say). test.conf keys (tests/lib/testlib.sh, tl_conf_load):
 #
 #   GAME=games/<name>   the game; built with "make build-<name>"
 #   RELEASE=0|1         1: built from a copy without its DEBUG_AREA line
@@ -27,8 +38,8 @@
 # reused across runs while its key matches: src.key, the SHA-256 of every
 # tracked or untracked, not ignored, file the build reads (engine, lib, tools,
 # etc, external/jsp, top-level Makefiles and .inc files, the game directory,
-# tests/lib/offsets.*) plus the RELEASE flag; and toolchain, the zcc version
-# line.
+# tests/lib/offsets.*) plus the RELEASE flag and TI_CACHE_FORMAT; and
+# toolchain, the zcc version line.
 #
 # The script is preprocessed by tests/lib/jdspp.pl (--guards i, --offsets, the
 # build's maps; -I scenario dir, SHARED dir, tests/lib, run dir) and run by
@@ -58,6 +69,10 @@ cd "$(dirname "$0")/../.."
 
 TESTS=tests/integration
 TI_CACHE=
+TI_BUILD_ERR=
+# part of every cache key: bump it when the way the runner builds changes, so
+# that older caches are rebuilt (2: RAGE1_DEBUG forced off)
+TI_CACHE_FORMAT=2
 RESULTS=tests/results/integration
 ONLY=${ONLY-}
 UPDATE_REFS=${UPDATE_REFS:-0}
@@ -67,13 +82,29 @@ NOBUILD=${NOBUILD:-0}
 rc=0
 declare -A ti_built=()      # cache tag -> ok | fail, for this run
 
+# ti_make <args...>: make for the runner's builds, games as shipped: RAGE1_DEBUG
+# (Makefile.common) forced off, and no MAKEFLAGS from a calling make, which
+# would carry its command-line variables (e.g. "make test-integration
+# RAGE1_DEBUG=1") into this one
+ti_make() {
+    env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C make RAGE1_DEBUG= "$@"
+}
+
+# ti_fail <message>: a build error of ti_build; kept for the B-01 line
+ti_fail() {
+    TI_BUILD_ERR="$*"
+    tl_err "$*"
+    return 1
+}
+
 # ti_toolchain: the zcc version line (empty without zcc)
 ti_toolchain() {
     { zcc 2>&1 || true; } | grep -m1 -E '^zcc ' || true
 }
 
 # ti_src_key <game> <release>: SHA-256 of the build's inputs; returns 1 if
-# git cannot list them
+# git cannot list them or a listed file cannot be read (e.g. a tracked file
+# deleted from disk)
 ti_src_key() {
     local game="$1" release="$2" a b
     a=$(git ls-files -z -co --exclude-standard -- engine lib tools etc Makefile Makefile.common \
@@ -81,7 +112,8 @@ ti_src_key() {
         sort -z | xargs -0 -r sha256sum) || return 1
     b=$(git -C external/jsp ls-files -z -co --exclude-standard |
         sort -z | (cd external/jsp && xargs -0 -r sha256sum)) || return 1
-    printf 'game=%s release=%s\n%s\n%s\n' "$game" "$release" "$a" "$b" | sha256sum | cut -d' ' -f1
+    printf 'format=%s game=%s release=%s\n%s\n%s\n' "$TI_CACHE_FORMAT" "$game" "$release" "$a" "$b" |
+        sha256sum | cut -d' ' -f1
 }
 
 # ti_target <game dir>: 48 or 128, from the first ZX_TARGET line (as the Makefiles)
@@ -94,7 +126,7 @@ ti_target() {
 # and an EV line at each call. The function is hooked through @@sym@@ (so a
 # 128K home function at 0xC000 or above gets its page filter), or
 # @@codeset<N>:sym@@ when it is in a codeset. The last GAME_FUNCTION line of
-# each type wins.
+# each type wins; keys are matched in any case, as datagen does.
 ti_endgame() {
     local dir="$1" out="$2" type ev line name cs sym
     {
@@ -103,11 +135,11 @@ ti_endgame() {
         echo "var ev_game_over = 0"
         for type in GAME_END GAME_OVER; do
             ev=${type,,}
-            line=$(grep -hE "^[[:space:]]*GAME_FUNCTION[[:space:]].*TYPE=$type([[:space:]]|\$)" \
+            line=$(grep -hiE "^[[:space:]]*GAME_FUNCTION[[:space:]].*TYPE=$type([[:space:]]|\$)" \
                        "$dir"/game_data/game_config/*.gdata | tail -1 || true)
             [ -n "$line" ] || continue
-            name=$(echo "$line" | grep -oE 'NAME=[A-Za-z0-9_]+' | cut -d= -f2)
-            cs=$(echo "$line" | grep -oE 'CODESET=[0-9]+' | cut -d= -f2 || true)
+            name=$(echo "$line" | grep -oiE 'NAME=[A-Za-z0-9_]+' | cut -d= -f2)
+            cs=$(echo "$line" | grep -oiE 'CODESET=[0-9]+' | cut -d= -f2 || true)
             if [ -n "$cs" ]; then sym="@@codeset$cs:$name@@"; else sym="@@$name@@"; fi
             echo "on execute $sym do set ev_$ev = ev_$ev + 1 log \"EV $ev\" end"
         done
@@ -126,9 +158,10 @@ ti_build() {
         [ "${ti_built[$tag]}" = ok ]; return
     fi
     ti_built[$tag]=fail
+    TI_BUILD_ERR=''
 
     if ! key=$(ti_src_key "games/$game" "$release"); then
-        tl_err "cannot compute the source key of $tag (git ls-files failed)"; return 1
+        ti_fail "cannot compute the source key of $tag: git ls-files failed, or a listed file is missing or unreadable"; return
     fi
     tc=$(ti_toolchain)
     if [ -f "$cache/ok" ] && [ "$(cat "$cache/src.key")" = "$key" ] &&
@@ -138,10 +171,9 @@ ti_build() {
         return 0
     fi
     if [ "$NOBUILD" = 1 ]; then
-        tl_err "NOBUILD=1: no up-to-date build of $tag in $cache"
-        return 1
+        ti_fail "NOBUILD=1: no up-to-date build of $tag in $cache"; return
     fi
-    [ -n "$tc" ] || { tl_err "zcc not found: cannot build $tag"; return 1; }
+    [ -n "$tc" ] || { ti_fail "zcc not found: cannot build $tag"; return; }
 
     echo "===== build $tag ($tc)" >&2
     t0=$(date +%s)
@@ -152,25 +184,25 @@ ti_build() {
         mkdir -p "$gdir"
         cp -r "games/$game/game_data" "games/$game/game_src" "$gdir/"
         if ! grep -qE '^[[:space:]]*DEBUG_AREA[[:space:]]' "$gdir/game_data/game_config/Game.gdata"; then
-            tl_err "games/$game has no DEBUG_AREA line: the release build would equal the native one"
-            return 1
+            ti_fail "games/$game has no DEBUG_AREA line: the release build would equal the native one"
+            return
         fi
         sed -i -E '/^[[:space:]]*DEBUG_AREA[[:space:]]/d' "$gdir/game_data/game_config/Game.gdata"
-        LANG=C make -s build target_game="$gdir" >"$cache/build.log" 2>&1 || status=$?
+        ti_make -s build target_game="$gdir" >"$cache/build.log" 2>&1 || status=$?
     else
         gdir="games/$game"
-        LANG=C make -s "build-$game" >"$cache/build.log" 2>&1 || status=$?
+        ti_make -s "build-$game" >"$cache/build.log" 2>&1 || status=$?
     fi
     if [ "$status" -ne 0 ]; then
-        tl_err "build of $tag failed (make exit $status), see $cache/build.log"
-        return 1
+        ti_fail "build of $tag failed (make exit $status), see $cache/build.log"; return
     fi
     target=$(ti_target "$gdir")
     if [ "$target" != 48 ] && [ "$target" != 128 ]; then
-        tl_err "$gdir: no ZX_TARGET 48|128 line"; return 1
+        ti_fail "$gdir: no ZX_TARGET 48|128 line"; return
     fi
-    if ! tests/lib/offsets.sh "$target" "$cache" >>"$cache/build.log" 2>&1; then
-        tl_err "offsets.sh failed for $tag, see $cache/build.log"; return 1
+    if ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL \
+            tests/lib/offsets.sh "$target" "$cache" >>"$cache/build.log" 2>&1; then
+        ti_fail "offsets.sh failed for $tag, see $cache/build.log"; return
     fi
     if ! { mkdir -p "$cache/build" "$cache/engine/src" "$cache/engine/banked_code" &&
            cp game.tap main.map "$cache/" &&
@@ -178,7 +210,7 @@ ti_build() {
            cp engine/src/memory.c.lis engine/src/interrupts.c.lis "$cache/engine/src/" &&
            { [ "$target" = 48 ] ||
              cp engine/banked_code/banked_code.bin engine/banked_code/banked_code.map "$cache/engine/banked_code/"; }; }; then
-        tl_err "could not copy the build of $tag into $cache"; return 1
+        ti_fail "could not copy the build of $tag into $cache"; return
     fi
     echo "$target" > "$cache/target"
     echo "$tc" > "$cache/toolchain"
@@ -233,7 +265,7 @@ ti_run() {
 
     if ! ti_build "$game" "$release"; then
         cache=$TI_CACHE
-        echo "CASE B-01 FAIL build of $GAME (RELEASE=$release) failed, see $cache/build.log" >"$run/build.cases"
+        echo "CASE B-01 FAIL $GAME (RELEASE=$release): $TI_BUILD_ERR" >"$run/build.cases"
         tl_account "" "" - "$run" "$run/build.cases"
         return
     fi
