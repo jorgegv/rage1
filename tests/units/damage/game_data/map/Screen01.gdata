@@ -1,0 +1,20 @@
+// Screen of the damage program (game_src/damage_tests.c has the coordinates).
+// Game area: rows 1-21, cols 1-30 (x 8-247, y 8-175).
+// Hero start (24,24): cells rows 3-4, cols 3-4, clear of everything.
+// Enemy E: moves right from (64,120) on row 15-16, away from the start and
+// from the harmful block, so the hero only touches it where the test puts it.
+// Harmful block HB (rows 4-5, cols 20-21: x 160-175, y 32-47): four
+// HARMFUL cells, all under a 16x16 hero placed at (160,32).
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
+
+	ENEMY		NAME=E	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=64 YMIN=120 XMAX=200 YMAX=120 INITX=64 INITY=120 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=0 SEQUENCE_A=Right SEQUENCE_B=Left INITIAL_SEQUENCE=Right SEQUENCE_DELAY=1 COLOR=INK_WHITE
+
+	HARMFUL		NAME=HB1	BTILE=Wall1x1	ROW=4 COL=20 ACTIVE=1
+	HARMFUL		NAME=HB2	BTILE=Wall1x1	ROW=4 COL=21 ACTIVE=1
+	HARMFUL		NAME=HB3	BTILE=Wall1x1	ROW=5 COL=20 ACTIVE=1
+	HARMFUL		NAME=HB4	BTILE=Wall1x1	ROW=5 COL=21 ACTIVE=1
+END_SCREEN

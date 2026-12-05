@@ -1,0 +1,11 @@
+// U-damage-02: the test sets user flag 0x01 to go to Screen02. A warp asked
+// from the USER_GAME_LOOP hook would be lost (loop flags are reset before
+// check_flow_rules consumes it, TEST-PLAN.md D-03), so a GAME_LOOP rule
+// does it.
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x01
+	DO	RESET_USER_FLAG 0x01
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen02 DEST_HERO_X=24 DEST_HERO_Y=24
+END_RULE
