@@ -21,3 +21,5 @@ build/game_data
 build/game_src
 debug_script.cfg
 tests/results/
+# T-datagen-01 golden files are checked in (game_data*.c/.h above)
+!/tests/tools/fixtures/datagen/01/*/golden/**

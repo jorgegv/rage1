@@ -1,0 +1,155 @@
+package DatagenTest;
+
+# Helpers shared by the T-datagen-* tests (doc/testing/TEST-PLAN.md §5.1).
+#
+# Every test works on a fresh temporary copy of a fixture game, laid out like
+# the repository after "make config": <tmp>/build/game_data, <tmp>/build/game_src
+# and an empty <tmp>/build/generated/banked/128.  datagen runs with <tmp> as
+# its working directory and the same arguments as "make data" (without -c),
+# so it never touches the worktree's build/ directory.
+
+use strict;
+use warnings;
+use Exporter qw( import );
+use File::Basename qw( dirname );
+use File::Path qw( make_path );
+use File::Spec;
+use File::Temp qw( tempdir );
+
+our @EXPORT_OK = qw( $FIXDIR make_game run_datagen add_lines edit_file write_file slurp features gen_files gen_diff );
+
+use Cwd qw( abs_path );
+my $root      = abs_path( dirname( __FILE__ ) . "/../../.." );
+my $datagen   = "$root/tools/datagen.pl";
+our $FIXDIR   = "$root/tests/tools/fixtures/datagen";
+
+# make_game( @overlays ): a temporary game tree made of the base fixture with
+# each overlay directory (relative to $FIXDIR, or absolute) copied on top
+# (files with the same path replace the base ones); returns the tree's root
+sub make_game {
+    my @overlays = @_;
+    my $tmp = tempdir( 'datagen-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    make_path( "$tmp/build/generated/banked/128", "$tmp/build/game_src" );
+    for my $src ( 'base', @overlays ) {
+        my $dir = File::Spec->file_name_is_absolute( $src ) ? $src : "$FIXDIR/$src";
+        -d $dir or die "no fixture directory $dir\n";
+        system( 'cp', '-r', "$dir/.", "$tmp/build/" ) == 0 or die "cp $dir failed\n";
+    }
+    return $tmp;
+}
+
+# run_datagen( $tmp, target => 48|128, files => [ ... ] ): runs datagen like
+# "make data" (game_config, btiles, sprites, map, heroes, flow, patches/map,
+# patches/flow, sorted within each directory) unless files gives the list
+# (paths relative to $tmp); returns { status, out, err, gen }
+sub run_datagen {
+    my ( $tmp, %opt ) = @_;
+    my @files;
+    if ( $opt{'files'} ) {
+        @files = @{ $opt{'files'} };
+    } else {
+        for my $d ( qw( game_config btiles sprites map heroes flow patches/map patches/flow ) ) {
+            push @files, map { s/^\Q$tmp\E\///r } sort glob( "$tmp/build/game_data/$d/*.gdata" );
+        }
+    }
+    my @args = ( '-d', 'build/generated' );
+    push @args, '-t', $opt{'target'} if defined $opt{'target'};
+
+    my $pid = fork() // die "fork: $!";
+    if ( $pid == 0 ) {
+        chdir( $tmp ) or die "chdir $tmp: $!";
+        open( STDOUT, '>', 'datagen.out' ) or die "datagen.out: $!";
+        open( STDERR, '>', 'datagen.err' ) or die "datagen.err: $!";
+        $ENV{'PERL_HASH_SEED'} = 0;	# until D-02 is fixed (§5.1)
+        exec( $^X, $datagen, @args, @files ) or die "exec: $!";
+    }
+    waitpid( $pid, 0 );
+    return {
+        status	=> $? >> 8,
+        out	=> slurp( "$tmp/datagen.out" ),
+        err	=> slurp( "$tmp/datagen.err" ),
+        gen	=> "$tmp/build/generated",
+    };
+}
+
+# add_lines( $tmp, $file, $before, @lines ): inserts @lines before the first
+# line matching $before (a regex) in build/game_data/$file
+sub add_lines {
+    my ( $tmp, $file, $before, @lines ) = @_;
+    my $text = slurp( "$tmp/build/game_data/$file" );
+    $text =~ s/^(?=\s*$before)/join( '', map { "\t$_\n" } @lines )/me
+        or die "add_lines: no line matching $before in $file\n";
+    write_file( $tmp, $file, $text );
+}
+
+# edit_file( $tmp, $file, $from, $to ): replaces the first match of $from (a
+# regex) with $to in build/game_data/$file
+sub edit_file {
+    my ( $tmp, $file, $from, $to ) = @_;
+    my $text = slurp( "$tmp/build/game_data/$file" );
+    $text =~ s/$from/$to/m or die "edit_file: no match for $from in $file\n";
+    write_file( $tmp, $file, $text );
+}
+
+# write_file( $tmp, $file, $content ): creates or replaces build/game_data/$file
+sub write_file {
+    my ( $tmp, $file, $content ) = @_;
+    my $path = "$tmp/build/game_data/$file";
+    make_path( dirname( $path ) );
+    open( my $fh, '>', $path ) or die "$path: $!";
+    print $fh $content;
+    close( $fh );
+}
+
+sub slurp {
+    my $f = shift;
+    open( my $fh, '<', $f ) or die "$f: $!";
+    local $/;
+    my $text = <$fh>;
+    close( $fh );
+    return $text // '';
+}
+
+# features( $res ): the BUILD_FEATURE_* names in the run's features.h, sorted
+sub features {
+    my $res = shift;
+    return [ sort map { /^#define BUILD_FEATURE_(\w+)$/ ? $1 : () } split( /\n/, slurp( "$res->{gen}/features.h" ) ) ];
+}
+
+# gen_files( $dir ): the files under $dir, as sorted relative paths
+sub gen_files {
+    my $dir = shift;
+    my @files;
+    my @todo = ( '' );
+    while ( @todo ) {
+        my $rel = shift @todo;
+        opendir( my $dh, "$dir/$rel" ) or die "$dir/$rel: $!";
+        for my $e ( grep { !/^\.\.?$/ } readdir( $dh ) ) {
+            my $p = $rel eq '' ? $e : "$rel/$e";
+            if ( -d "$dir/$p" ) { push @todo, $p } else { push @files, $p }
+        }
+        closedir( $dh );
+    }
+    return [ sort @files ];
+}
+
+# gen_diff( $dir_a, $dir_b ): undef if both trees hold the same files with the
+# same contents, otherwise a description of the first difference
+sub gen_diff {
+    my ( $da, $db ) = @_;
+    my ( $fa, $fb ) = ( gen_files( $da ), gen_files( $db ) );
+    my $la = join( ' ', @$fa );
+    my $lb = join( ' ', @$fb );
+    return "file lists differ: [$la] vs [$lb]" if $la ne $lb;
+    for my $f ( @$fa ) {
+        my @x = split( /\n/, slurp( "$da/$f" ), -1 );
+        my @y = split( /\n/, slurp( "$db/$f" ), -1 );
+        for my $i ( 0 .. ( $#x > $#y ? $#x : $#y ) ) {
+            my ( $p, $q ) = ( $x[ $i ] // '<EOF>', $y[ $i ] // '<EOF>' );
+            return sprintf( "%s line %d: '%s' vs '%s'", $f, $i + 1, $p, $q ) if $p ne $q;
+        }
+    }
+    return undef;
+}
+
+1;

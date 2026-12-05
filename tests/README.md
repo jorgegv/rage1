@@ -108,7 +108,10 @@ line (a bash syntax error in it stops the runner with bash's own message).
   and Appendix D is the checklist.
 - **Tier T:** add `tests/tools/<ID>.t` (Perl `Test::More`), with its
   fixtures under `tests/tools/fixtures/<name>/`. Mark a known defect with a
-  `TODO` block that names the issue.
+  `TODO` block that names the issue. A test with golden files rewrites them
+  when run with `UPDATE_REFS=1`, which is what `make test-update-refs
+  ONLY=<ID>` does for a tier T name. datagen tests use the helpers in
+  `tests/tools/lib/DatagenTest.pm` (fixture copy, datagen run, comparison).
 - **Tier U:** add the case to the program under `tests/units/<program>/`,
   then list it in `CASES_<variant>` for every variant that runs it. A known
   defect goes into `XFAIL` with its issue number, or `D-nn` until the issue

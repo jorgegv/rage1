@@ -1,0 +1,11 @@
+// png/tiles.png cell x=8..15: white (FFFFFF) 4x4 square at x,y=2..5 (pixel
+// rows 0,0,0x3C,0x3C,0x3C,0x3C,0,0); red (FF0000) border (mask rows 0xFF,
+// 0x81 x6, 0xFF)
+BEGIN_SPRITE
+	NAME	PngSprite
+	ROWS	1
+	COLS	1
+	FRAMES	1
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 FGCOLOR=FFFFFF
+	PNG_MASK	FILE=game_data/png/tiles.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF0000
+END_SPRITE
