@@ -1,0 +1,28 @@
+// U-map-05: a 2x2 frame, drawn under and over Wall1x1 (definition order)
+BEGIN_BTILE
+	NAME	Big
+	ROWS	2
+	COLS	2
+
+	PIXELS	################################
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	################################
+
+	ATTR	INK_GREEN | PAPER_BLACK | BRIGHT
+	ATTR	INK_GREEN | PAPER_BLACK | BRIGHT
+	ATTR	INK_GREEN | PAPER_BLACK | BRIGHT
+	ATTR	INK_GREEN | PAPER_BLACK | BRIGHT
+END_BTILE

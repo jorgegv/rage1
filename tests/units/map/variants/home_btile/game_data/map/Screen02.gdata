@@ -1,0 +1,16 @@
+// Variant home_btile (U-map-08-home): Screen02 (dataset 1) as in the base
+// program, plus the home btile HomeTile (DATASET home) as a decoration at
+// row 18, col 4. DATAGEN.md: a btile is copied into every dataset whose
+// screens use it, and also into its DATASET. Today the 128K build fails
+// (BTILE_HOMETILE / BTILE_ID_HOMETILE defined both in game_data.h and in
+// the dataset's source, D-57).
+BEGIN_SCREEN
+	NAME		Screen02
+	DATASET		1
+
+	HERO		STARTUP_XPOS=200 STARTUP_YPOS=24
+	DECORATION	NAME=Mark02	BTILE=Wall1x1	ROW=20 COL=6 ACTIVE=1
+	DECORATION	NAME=Home02	BTILE=HomeTile	ROW=18 COL=4 ACTIVE=1
+
+	ENEMY		NAME=E2	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=200 YMIN=152 XMAX=224 YMAX=152 INITX=200 INITY=152 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=0 SEQUENCE_A=Right SEQUENCE_B=Left INITIAL_SEQUENCE=Right SEQUENCE_DELAY=1 COLOR=INK_WHITE
+END_SCREEN
