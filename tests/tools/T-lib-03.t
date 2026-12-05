@@ -17,7 +17,11 @@
 # 128-jsp = default_jsp. To keep them small they are trimmed, never edited:
 #   *.map            lines of section code_compiler, the __code_compiler_head/
 #                    size/tail constants and the data symbols _game_state,
-#                    _current_time, _canary, _codeset_functions
+#                    _current_time, _canary, _codeset_functions; for the
+#                    standard guards (task 5) also the __<section>_head/_tail
+#                    constants of every code section (__code_*, __CODE) and
+#                    REGISTER_SP, appended from a rebuild whose maps hold every
+#                    line above unchanged
 #   interrupts.c.lis engine/src/interrupts.c.lis from the IM2_DEFINE_ISR line
 #                    to the _init_interrupts label
 #   offsets.c.lis    tests/lib/offsets.sh output: the _OFF_/_SIZE_ labels and
@@ -356,6 +360,130 @@ fails_with( '48-sp1', "on frame 1 do log \"x\" end \@\@main\n", qr/unterminated 
     write_file( "$scn/errtop.jds", "var t = 1\n#include \"err.jds\"\n" );
     ( $rc, $out, $err ) = run_jdspp( fixture_args( '48-sp1' ), '-I', $scn, '-I', $shr, "$scn/errtop.jds" );
     like( $err, qr/err\.jds:2: \@\@nothing\@\@: symbol nothing not in/, 'include: errors name the included file and line' );
+}
+
+######################################################################
+# standard guards (--guards u|i, TEST-PLAN.md 3.7)
+######################################################################
+
+# "label: event filter" of every guard rule, in order
+sub guard_filters {
+    my $out = shift;
+    return [ map { "$_->[0]: $_->[1]" } ( map { [ $_ =~ /^disabled (guard_\w+): on (.*) do$/ ] } grep { /^disabled guard_/ } split( /\n/, $out ) ) ];
+}
+
+my %want_guards = (
+    '48-sp1' => [
+        'guard_panic: execute 0x7158', 'guard_iv: write 0xD000..0xD100',
+        'guard_code_1: write 0x5F00..0x5F03', 'guard_code_2: write 0x5F04..0x5F06', 'guard_code_3: write 0x5F07..0x5F0B',
+        'guard_code_4: write 0x5F1C..0x5F3E', 'guard_code_5: write 0x5F3F..0x5F70', 'guard_code_6: write 0x5F71..0x5F74',
+        'guard_code_7: write 0x5F75..0x5FCF', 'guard_code_8: write 0x5FD0..0x601D', 'guard_code_9: write 0x601E..0x6044',
+        'guard_code_10: write 0x6A18..0x8D84', 'guard_code_11: write 0x8D85..0x8E4C', 'guard_code_12: write 0x8E4D..0x8E5C',
+        'guard_code_13: write 0x8E5D..0x8E90', 'guard_code_14: write 0x8E91..0x8F62', 'guard_code_15: write 0x8F63..0x9045',
+        'guard_code_16: write 0x9046..0x9FCD', 'guard_code_17: write 0x9FCE..0x9FEC', 'guard_jump0: execute 0x0000' ],
+    # JSP: the self-modifying bytes 0x8D38, 0x8D3E (jsp_dtt.asm), 0x8E9A, 0x8EA0 (jsp_ftt.asm) are left out
+    '48-jsp' => [
+        'guard_panic: execute 0x74F7', 'guard_iv: write 0xE000..0xE100',
+        'guard_code_1: write 0x5F00..0x5F03', 'guard_code_2: write 0x5F04..0x5F06', 'guard_code_3: write 0x5F07..0x5F0B',
+        'guard_code_4: write 0x5F1C..0x5F3C', 'guard_code_5: write 0x5F3D..0x5F83', 'guard_code_6: write 0x5F84..0x5F87',
+        'guard_code_7: write 0x5F88..0x5FC2', 'guard_code_8: write 0x5FC3..0x6010', 'guard_code_9: write 0x6011..0x6037',
+        'guard_code_10: write 0x6E0B..0x8D37', 'guard_code_11: write 0x8D39..0x8D3D', 'guard_code_12: write 0x8D3F..0x8E99',
+        'guard_code_13: write 0x8E9B..0x8E9F', 'guard_code_14: write 0x8EA1..0xA416', 'guard_code_15: write 0xA417..0xA43F',
+        'guard_code_16: write 0xA440..0xA46E', 'guard_code_17: write 0xA46F..0xA4A2', 'guard_code_18: write 0xA4A3..0xA574',
+        'guard_code_19: write 0xA575..0xA657', 'guard_code_20: write 0xA658..0xA676', 'guard_jump0: execute 0x0000' ],
+    # 128K: code at 0xC000 and above in bank 0 (page 0); code_temp_sp1 is split there
+    '128-sp1' => [
+        'guard_panic: execute 0x9CC3', 'guard_iv: write 0x8000..0x8100',
+        'guard_code_1: write 0x8184..0x8187', 'guard_code_2: write 0x8188..0x818A', 'guard_code_3: write 0x818B..0x818F',
+        'guard_code_4: write 0x81AF..0x81D1', 'guard_code_5: write 0x81D2..0x820B', 'guard_code_6: write 0x820C..0x8210',
+        'guard_code_7: write 0x8211..0x826B', 'guard_code_8: write 0x826C..0x82B9', 'guard_code_9: write 0x82BA..0x8305',
+        'guard_code_10: write 0x8306..0x832C', 'guard_code_11: write 0x832D..0x834E', 'guard_code_12: write 0x9269..0xB88E',
+        'guard_code_13: write 0xB88F..0xB956', 'guard_code_14: write 0xB957..0xB966', 'guard_code_15: write 0xB967..0xB99A',
+        'guard_code_16: write 0xB99B..0xBB12', 'guard_code_17: write 0xBB13..0xBFFF', 'guard_code_18: write 0xC000..0xCAB0 page 0',
+        'guard_code_19: write 0xCAB1..0xCACF page 0', 'guard_jump0: execute 0x0000' ],
+    '128-jsp' => [
+        'guard_panic: execute 0xA0A7', 'guard_iv: write 0x8000..0x8100',
+        'guard_code_1: write 0x8184..0x8187', 'guard_code_2: write 0x8188..0x818A', 'guard_code_3: write 0x818B..0x818F',
+        'guard_code_4: write 0x81AF..0x81CF', 'guard_code_5: write 0x81D0..0x821E', 'guard_code_6: write 0x821F..0x8223',
+        'guard_code_7: write 0x8224..0x825E', 'guard_code_8: write 0x825F..0x82AC', 'guard_code_9: write 0x82AD..0x82F8',
+        'guard_code_10: write 0x82F9..0x831F', 'guard_code_11: write 0x8320..0x8341', 'guard_code_12: write 0x9671..0xBFFF',
+        'guard_code_13: write 0xC000..0xC7EB page 0', 'guard_code_14: write 0xC7ED..0xC7F1 page 0',
+        'guard_code_15: write 0xC7F3..0xC94D page 0', 'guard_code_16: write 0xC94F..0xC953 page 0',
+        'guard_code_17: write 0xC955..0xCFAD page 0', 'guard_code_18: write 0xCFAE..0xCFD6 page 0',
+        'guard_code_19: write 0xCFD7..0xD005 page 0', 'guard_code_20: write 0xD006..0xD039 page 0',
+        'guard_code_21: write 0xD03A..0xD1B1 page 0', 'guard_code_22: write 0xD1B2..0xD1D0 page 0',
+        'guard_jump0: execute 0x0000' ],
+);
+my %want_arm = ( '48-sp1' => '0x7A60', '48-jsp' => '0x7E4B', '128-sp1' => '0xAA2B', '128-jsp' => '0xAE74' );
+
+foreach my $t ( sort keys %want_guards ) {
+    my ( $rc, $out, $err ) = jdspp( "on frame 1 do exit 0 end\n", fixture_args( $t ), '--guards', 'u', '--offsets', "$fix/$t/offsets.c.lis" );
+    is( $rc, 0, "$t guards: exit 0" ) or diag( $err );
+    is_deeply( guard_filters( $out ), $want_guards{ $t }, "$t guards: rules and ranges" );
+    my @labels = map { /^(guard_\w+):/ } @{ $want_guards{ $t } };
+    like( $out, qr/^on execute $want_arm{ $t } once do\n${\ join( '', map { "    enable $_\\n" } @labels ) }end\non frame 1 do exit 0 end\n\z/m,
+        "$t guards: armed at interrupt_enable_periodic_isr_tasks, all enabled, before the script" );
+    like( $out, qr/\A; generated by jdspp\.pl[^\n]*\n(var \w+ = \d+\n)+; standard guards/, "$t guards: after the offsets vars" );
+    like( $out, qr/^disabled guard_code_1: on write \S+ do\n    log "GUARD code write CODE \$\{ADDR:x4\} <- \$\{VALUE:x2\} PC=\$\{PC:x4\} PAGE=\$\{PAGE\}"\n    stop "guard: write into code section CODE"\nend$/m,
+        "$t guards: a code guard logs and stops" );
+    unlike( $out, qr/code_crt_common/, "$t guards: code_crt_common (variables) not guarded" );
+
+    ( $rc, $out, $err ) = jdspp( "on frame 1 do exit 0 end\n", fixture_args( $t ), '--guards', 'i' );
+    is_deeply( guard_filters( $out ), [ grep { !/^guard_panic/ } @{ $want_guards{ $t } } ], "$t guards i: no panic guard" );
+    unlike( $out, qr/guard_panic/, "$t guards i: guard_panic neither declared nor enabled" );
+}
+
+# guard failure modes, on edited copies of the fixture maps
+sub map_without {
+    my ( $t, $re, $add ) = @_;
+    my $m = "$tmp/guard-$t-" . ( ++$nscript ) . '.map';
+    write_file( $m, join( '', grep { !/$re/ } split( /^/, read_file( "$fix/$t/main.map" ) ) ) . ( $add // '' ) );
+    return $m;
+}
+sub guards_with_map {
+    my ( $t, $map, @extra ) = @_;
+    my @a = fixture_args( $t );
+    $a[3] = $map;
+    return jdspp( "on frame 1 do exit 0 end\n", @a, @extra );
+}
+{
+    my ( $rc, $out, $err ) = guards_with_map( '48-sp1', map_without( '48-sp1', qr/^_debug_panic / ), '--guards', 'u' );
+    is( $rc, 1, 'guards u without debug_panic fails' );
+    like( $err, qr/debug_panic not found .*RAGE1_DEBUG=1 and a DEBUG_AREA/, 'guards u without debug_panic: message' );
+    ( $rc, $out, $err ) = guards_with_map( '48-sp1', map_without( '48-sp1', qr/^_debug_panic / ), '--guards', 'i' );
+    is( $rc, 0, 'guards i needs no debug_panic' );
+
+    ( $rc, $out, $err ) = guards_with_map( '48-sp1', map_without( '48-sp1', qr/^REGISTER_SP / ), '--guards', 'u' );
+    like( $err, qr/REGISTER_SP not found/, '48K guards need REGISTER_SP' );
+    ( $rc, $out, $err ) = guards_with_map( '48-sp1', map_without( '48-sp1', qr/^REGISTER_SP /,
+        "REGISTER_SP                     = \$C1C1 ; const, local, , zx_crt_asm_m4, , zx_crt.asm.m4:25\n" ), '--guards', 'u' );
+    like( $err, qr/no unique 48K IV_ADDR\/ISR_ADDR pair for REGISTER_SP 0xC1C1/, '48K IV table from the ISR matching REGISTER_SP' );
+    ( $rc, $out, $err ) = guards_with_map( '128-sp1', map_without( '128-sp1', qr/^REGISTER_SP /,
+        "REGISTER_SP                     = \$9000 ; const, local, , zx_crt_asm_m4, , zx_crt.asm.m4:25\n" ), '--guards', 'u' );
+    like( $err, qr/stack top 0x9000 does not grow down onto the IV table 0x8000\.\.0x8100/, 'stack must grow down onto the IV table' );
+
+    ( $rc, $out, $err ) = guards_with_map( '48-jsp', map_without( '48-jsp', qr/^smc_bit_number / ), '--guards', 'u' );
+    is( $rc, 1, 'stale SMC allow-list fails' );
+    like( $err, qr/SMC label smc_bit_number of module jsp_dtt_asm not found/, 'stale SMC allow-list: message' );
+
+    ( $rc, $out, $err ) = guards_with_map( '48-sp1', map_without( '48-sp1', qr/^__(code_\w+|CODE)_(head|tail) / ), '--guards', 'u' );
+    like( $err, qr/no code sections/, 'map without code sections fails' );
+
+    # 128K: a code range across 0xE000 gets pages 0 and 1; home functions at
+    # 0xC000+ get the page filter
+    ( $rc, $out, $err ) = guards_with_map( '128-sp1', map_without( '128-sp1', qr/^_debug_panic /,
+        "__code_fake_head                = \$DFF0 ; const, public, def, , ,\n"
+        . "__code_fake_tail                = \$E010 ; const, public, def, , ,\n"
+        . "_debug_panic                    = \$E123 ; addr, public, , debug_c, code_compiler, engine/src/debug.c:72\n" ), '--guards', 'u' );
+    is( $rc, 0, '128K synthetic map: exit 0' ) or diag( $err );
+    my $f = guard_filters( $out );
+    is( $f->[0], 'guard_panic: execute 0xE123 page 1', '128K home function at 0xE000+: page 1 filter' );
+    is_deeply( [ grep { /0xDFF0|0xE000/ } @$f ], [ 'guard_code_20: write 0xDFF0..0xDFFF page 0', 'guard_code_21: write 0xE000..0xE00F page 1' ],
+        '128K code range across 0xE000 split into pages 0 and 1' );
+
+    ( $rc, $out, $err ) = jdspp( "on frame 1 do exit 0 end\n", fixture_args( '48-sp1' ), '--guards', 'x' );
+    is( $rc, 1, 'bad --guards value fails' );
+    like( $err, qr/--guards must be u .* or i/, 'bad --guards value: message' );
 }
 
 ######################################################################
