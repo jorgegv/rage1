@@ -1385,6 +1385,59 @@ shown to fail on a mutated scratch copy of the engine.
 | U-damage-04 | P1 | scn | `advanced`: HARMFUL tiles respect immunity (D-06) |
 | U-damage-05 | P2 | rt | health arithmetic in `hero_handle_hit` (home code) at the boundaries (max health, health ≤ 0) |
 
+As built (task 25): `tests/units/damage/game_src/damage_tests.c`. The
+`USER_GAME_LOOP` hook runs a list of phases, puts the hero where a phase
+needs it with `hero_set_position_x/y` and a redraw (as `hero` does), and
+asks `test.jds` for the fire key through `dmg_keys` (armed at
+`dmg_user_game_init`). It ends with a `HALT`, so every iteration starts in
+a new frame and runs the once-per-frame steps exactly once: one iteration
+is one movement tick, and immunity is counted in hook calls. Checks go to
+per-case accumulators reported through `rt` at the end. Expected values
+come from the game data and the documented semantics (DATAGEN.md `LIVES`,
+`DAMAGE_MODE`, `LIVES_AREA`; GAME-EVENTS.md): lives 3; `ENEMY_DAMAGE=2
+HEALTH_MAX=5 IMMUNITY_PERIOD=20` (`variants/advanced/hero.extra`, values
+that differ so a swap shows); start, enemy and harmful-block positions from
+the screens. The LIVES_AREA is read from screen memory: one `Live` btile
+(attribute `INK_RED|PAPER_BLACK|BRIGHT`, pixel row 1 `0xFE`) per life from
+column 1, the rest of the area blank in `DEFAULT_BG_ATTR`.
+Variant `simple` (U-damage-01, -02; `Screen02` and a `GAME_LOOP` rule that
+warps there on user flag 0x01 are in `variants/simple/`; a warp asked from
+the hook would be lost, D-03): U-damage-02 first sets lives to 1 and puts
+the hero on a 2×2 HARMFUL block (lives must end at 0 with `F_GAME_OVER`;
+today 255), then on `Screen02`, whose start position is on another 2×2
+HARMFUL block, puts the hero (3 lives) on a third one: each hit tick must
+cost exactly one life, with the hero at the start after the hits it
+survives, and the game must end after 3 hit ticks (today all three lives go
+in the first tick: after a hit `hero_reset_position()` moves the sprite and
+the cell loop goes on reading the cells under the new position). Each part
+ends in a game over, after which the hook calls `rt_reset_game()` (it
+clears `F_GAME_OVER`, so the loop goes on). U-damage-01 then fires a bullet,
+puts the hero on the enemy once it has left its start position, and checks
+each of the three hits in its iteration: one life less, `E_HERO_DIED` (never
+`E_HERO_WAS_HIT` in simple mode), no `F_GAME_OVER` while lives are left,
+hero at the screen's start, enemy at `INITX/INITY`, no bullet active (one
+was before the first hit), the LIVES_AREA redrawn with the new count in the
+next iteration; at the last life `F_GAME_OVER`, and the `GAME_OVER` hook
+runs with no game-loop iteration after that one; that hook reports and calls
+`rt_done`. Variant `advanced` (U-damage-03..05): U-damage-05 is an `rt` case
+in `USER_GAME_INIT` (then `rt_reset_game()`): `hero_handle_hit()` from health
+5, 255, 3, 2, 1 (3 lives) and 1 (1 life): health, lives, event
+(`E_HERO_WAS_HIT` alive, `E_HERO_DIED` at health ≤ 0, health back to
+`HEALTH_MAX`), `F_GAME_OVER` only with the last life, one health-display
+call per survived hit (`HEALTH_DISPLAY_FUNCTION=dmg_health_display` counts
+them). U-damage-03 keeps the hero on the moving enemy: 5 → 3 → 1 with
+`E_HERO_WAS_HIT`, then a death (`E_HERO_DIED`, 2 lives, health 5); one
+display call per hit and none in between; the hits are exactly
+`IMMUNITY_PERIOD` ticks apart (the doc: immune for that many frames from
+the impact). U-damage-04 (last; D-06): after an enemy hit the hero is put
+on the 2×2 HARMFUL block; no damage may come before `IMMUNITY_PERIOD` ticks
+from the hit, and the first must come at `IMMUNITY_PERIOD` or one tick later
+(the order of the tile check and the countdown within a tick is not
+specified); today it comes one tick after the hit. XFAIL `U-damage-02:D-05`
+and `U-damage-04:D-06` on both targets. No case touches `INC_LIVES` (#175).
+Each case was shown to fail on a mutated scratch copy of the engine, and a
+fix of D-05 / D-06 there turns its XFAIL into XPASS.
+
 ### 6.6 `enemy`
 
 | ID | Pri | Kind | Test |
@@ -1772,8 +1825,8 @@ D-53 (§1).
 | D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values) | run | B-14a, T-datagen-01, T-btile-01, T-datagen-10 |
 | D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code | U-map-03 |
 | D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code | U-collision-03 |
-| D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too | code | U-damage-02 |
-| D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code | U-damage-04 |
+| D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick) | U-damage-02 |
+| D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
 | D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
@@ -1884,7 +1937,7 @@ days. Definition of done for every task that adds tests: the tests run in
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive).
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
-25. (M) `damage`
+25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases
 27. (M) `bullet`
 28. (M) `map`
