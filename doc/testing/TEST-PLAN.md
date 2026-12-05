@@ -1406,6 +1406,71 @@ shown to fail on a mutated scratch copy of the engine.
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
 
+As built (task 27): every case is a scenario driven by the guest
+(`tests/units/bullet/game_src/bullet_tests.c`), as in `hero`: the
+`USER_GAME_LOOP` hook runs a list of steps (put the hero somewhere, turn
+it, fire, hold fire, wait until no bullet is left…) and writes the keys it
+wants held into `bullet_keys`, which `test.jds` presses (Q, A, O, P,
+SPACE). The hook ends every iteration with a `HALT`, so every iteration
+spans a frame boundary. Every iteration is checked against the previous
+one: each bullet slot (appearance, position, disappearance), each shot
+(against the fire input, the reload counter and the bullet limit), the
+enemies and the kill counters; the checks go to per-case accumulators
+reported through `rt`. The program's own `BULLET` line (`hero.extra`):
+`BulletDir` (1×1, one frame per direction), `DX=3 DY=2 DELAY=1
+MAX_BULLETS=3 RELOAD_DELAY=12`; variants `always` (the plan's base),
+`right31`, `autofire` (`AUTOFIRE=1`) and `weapon_item`
+(`INITIALLY_ENABLED=0 WEAPON_ITEM=Knife`). The arena (`Screen01`) has
+one-cell walls for each direction, two still enemies and the knife.
+Expected values come from the game data and the docs, never from the
+engine's bullet code: the bullet box is the sprite's cell size (8×8,
+DATAGEN.md: "a 1x1 cell sprite"); the spawn offset is not documented, and
+is taken as adjacent to the 16×16 hero box on the firing side, centred on
+the other axis (4 px); `DELAY` d and `RELOAD_DELAY` r are read as d and r
+idle ticks (a new position every d + 1 ticks; the next shot r + 1 ticks
+after the previous one at the earliest, and exactly then with `AUTOFIRE`
+held), the only reading under which the documented `DELAY=0` of every game
+moves; a bullet must vanish when its next box would leave the `GAME_AREA`
+pixel span or overlap an obstacle cell, and nowhere else (a box that
+only touches an obstacle on its leading side is not reached by these
+shots, and is not checked). Ticks are read
+from the engine's own counters (a bullet's delay counter, the reload
+counter), not from iterations, because of D-54. Details:
+U-bullet-01: from each direction, a shot at the border and one at a wall:
+spawn position, hero not moved by the shot, one step of `DX`/`DY` every
+second tick and none in between, vanishing only at the border or wall
+(and the reason matches the shot), `active_bullets` equal to the active
+slots and back to 0. `U-bullet-01-frame`: one bullet tick per iteration
+(XFAIL D-54). `U-bullet-01-blank`: the hero pushed against a one-cell wall
+fires into it: the bullet must vanish, not appear over the wall (XFAIL
+D-58). U-bullet-02 (`always`, `autofire`): a shot only with the reload
+counter at 0, which is then set to `RELOAD_DELAY` and counts down one per
+tick; never more than 3 bullets, and a press while 3 fly does not shoot;
+in `always` a shot needs fire released since the last one (holding fire
+for 3 reload periods gives one shot; a second press within the reload
+delay gives none); in `autofire` fire held for 5 reload periods gives 3
+shots, one every `RELOAD_DELAY` + 1 ticks, and none while they fly. A due
+shot may come one iteration late (D-54). U-bullet-03 (`right31`): the four border shots
+of U-bullet-01 with `GAME_AREA RIGHT=31` (XFAIL D-12 on both targets).
+U-bullet-04: each new bullet shows the `BulletDir` frame of its
+direction. `U-bullet-04-diag`: fire while moving up+right; reports
+`SKIP #173` with the first move's delta (today `got=768`, dx 3 dy 0).
+U-bullet-06: a bullet into each enemy: the enemy is removed from the
+screen (SP1: its sprite moved below the game area; JSP: parked, no longer
+drawn), `enemies_killed` and `enemies_alive` follow, `E_ENEMY_WAS_HIT` in
+the kill iterations only, `F_GAME_ALL_ENEMIES_KILLED` only after the
+second. U-bullet-05 (`weapon_item`): three presses without the knife shoot
+nothing; after walking onto it, a press shoots. Deviations: the extra
+cases `-frame` and `-blank`; `RELOAD_DELAY` 12 (not a value from
+`games/`) so that 3 bullets are in flight at once with this `DELAY`; the
+plan matrix is kept (`always` @48:sp1 48:jsp 128:sp1, `right31` @48:sp1
+128:sp1, `autofire` and `weapon_item` @48:sp1). Each case family was shown
+to fail on a mutated scratch copy of the engine, and fixing D-12, D-54
+and D-58 on a scratch copy turns their XFAILs into XPASS. The program's
+code (about 5 KB) is close to the 128K limit: the home code must keep
+the engine's low-memory symbols below 0xC000 (B-16a), which is why the
+oracle's self-checks are a table.
+
 ### 6.8 `map`
 
 | ID | Pri | Kind | Test |
@@ -1824,6 +1889,8 @@ D-53 (§1).
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
 | D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
+| D-54 | game loop | `RUN_ONLY_ONCE_PER_FRAME` (`engine/include/rage1/game_loop.h:37`) is compiled by the z88dk SDCC in use (SDCC 4.5.0 #15242, with and without `-SO3`) as `ld a,(_current_time+3); ld hl,_last; sub a,(hl); ret z; ld (_last),a`: it stores frame − last instead of the frame, so `move_enemies`, `move_bullets`, `do_hero_actions`, `check_collisions` and `animate_btiles` (`engine/src/game_loop.c`) run twice in one frame or skip one; written as `(uint8_t)(last ^ frame) == 0` it compiles correctly; found by task 27; #199 | run | U-bullet-01-frame |
+| D-58 | bullet | A bullet that starts over an obstacle passes through it: `move_bullets()` (`engine/banked_code/common/bullet.c:66-77`) checks only the cells beyond the new box's leading edge, never the cells under it, and `bullet_add()` places the bullet next to the hero without a check, so a hero standing against a one-cell wall shoots through it; found by task 27; #200 | run | U-bullet-01-blank |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -1889,7 +1956,7 @@ days. Definition of done for every task that adds tests: the tests run in
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`
 26. (M) `enemy` + remaining `collision` cases
-27. (M) `bullet`
+27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 XFAIL D-12; `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` and `U-bullet-01-blank`, XFAIL for the defects found: D-54, D-58 (§10).
 28. (M) `map`
 29. (M) `btile`
 30. (S) `inventory`
