@@ -121,10 +121,22 @@ line (a bash syntax error in it stops the runner with bash's own message).
 - Shell runners source `tests/lib/testlib.sh` and use its functions:
   `tl_conf_load`, `tl_conf_pairs`, `tl_conf_cases`, `tl_xfail_issue`,
   `tl_account <variant> <target> <jnext-exit|-> <run-dir> [extra CASE files...]`,
-  `tl_summary`, and `tl_ev_lines` (the `EV` event trace, for POSTCHECK). The comments in that file describe each function.
+  `tl_summary`, `tl_ev_lines` (the `EV` event trace, for POSTCHECK) and
+  `tl_pos_extract` (the sprite positions of paused captures, `<name>.pos`,
+  for `scrcmp.pl`). The comments in that file describe each function.
   `tl_account` reads `<run-dir>/run.log` and `<run-dir>/magic.out`, which
   `tests/lib/jnext.sh` writes. Build checks, `scrcmp.pl` and POSTCHECK output
   are passed in as extra files.
+- JNEXT scripts are preprocessed by `tests/lib/jdspp.pl` (symbols, banked
+  pages, `#include`, struct offsets with `--offsets`); `--guards u` (tier U)
+  or `--guards i` (tier I) prepends the standard guards (TEST-PLAN.md §3.7):
+  any panic, write into code or into the IM2 vector table (which also
+  catches a stack overflow) or jump to 0x0000 stops the run with a `GUARD`
+  line in `run.log`.
+- Gameplay screens are captured while the game is paused, with
+  `#include "capture.jds"` (`jdspp.pl -I tests/lib`; usage in the file),
+  and compared by `tests/lib/scrcmp.pl`, which masks the sprites logged at
+  the capture (TEST-PLAN.md §3.6, §3.8).
 - T-lib-01 (`tests/tools/T-lib-01.t`) tests the accounting. When you change
   `testlib.sh`, add a fixture scenario under
   `tests/tools/fixtures/lib-01/sNN-<name>/`: `args`, `run.log` /
