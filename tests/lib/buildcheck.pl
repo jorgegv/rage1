@@ -16,11 +16,12 @@
 #   CASE B-nn[@tag] FAIL <details>
 # Exit status: 0 all checks passed, 1 some check failed, 2 usage error.
 #
-# Checks: B-05 .. B-11, B-17 (128K only: B-05, B-08, B-09), B-22 (-u, 128K
-# only), B-02 (-l).  Addresses and limits come from the map files, the
-# generated files, game.tap and etc/rage1-config.yml.  The only constants are
-# the hardware ones: the 16K bank size, the 0xC000 paging window and the
-# 257-byte IM2 vector table.
+# Checks: B-04 .. B-13, B-17 (128K only: B-04, B-05, B-08, B-09, B-12,
+# B-13), B-22 (-u, 128K only), B-02 and B-16a/b (-l; B-16a 128K only).
+# Addresses and limits come from the map files, the generated files, game.tap
+# and etc/rage1-config.yml.  The only constants are the hardware ones: the 16K
+# bank size, the 0xC000 paging window and the 257-byte IM2 vector table.
+# B-12 runs z88dk-dzx0 (from PATH).
 #
 # The build directory (-d) is laid out like the repository after a build:
 #   main.map, game.tap, build/generated/...,
@@ -30,6 +31,7 @@ use strict;
 use warnings;
 use FindBin;
 use File::Glob qw( :bsd_glob );    # glob() does not split paths on spaces
+use File::Temp;
 use Getopt::Std;
 use YAML;
 
@@ -45,9 +47,9 @@ usage: $0 [-d build_dir] [-c rage1-config.yml] [-e engine_dir] [-u] [-t tag]
   -c  RAGE1 config (default: <repo>/etc/rage1-config.yml)
   -e  engine source directory (default: <repo>/engine)
   -u  tier U build: also run B-22 (test code below 0xC000, 128K)
-      (B-05 .. B-11 and B-17 always run, those that apply to the target)
+      (B-04 .. B-13 and B-17 always run, those that apply to the target)
   -t  append \@<tag> to every case ID (e.g. the game name)
-  -l  also run B-02 on this build log
+  -l  also run B-02 and B-16a/b on this build log
   -a  B-02 allowlist (default: <repo>/tests/build/warnings.allow)
 EOF
     exit 2;
@@ -149,26 +151,45 @@ if ( not defined $target or not defined $main_map or not defined $cfg ) {
 }
 
 # 128K: datasets and codesets placed in banks, from bank_bins.cfg
-# ("<type> <bank_num> <path> <ids...>"); undef if it cannot be read
-sub bank_ids {
+# ("<type> <bank_num> <path> <ids...>"): { id => bank }, undef if it cannot
+# be read
+sub bank_of {
     my $type = shift;
     open( my $fh, '<', "$gen/bank_bins.cfg" ) or return undef;
-    my @ids;
+    my %bank;
     while ( my $line = <$fh> ) {
         next if $line =~ /^\s*(#|$)/;
-        my ( $t, undef, undef, @n ) = split( ' ', $line );
-        push @ids, @n if $t eq $type;
+        my ( $t, $b, undef, @n ) = split( ' ', $line );
+        if ( $t eq $type ) { $bank{ $_ } = $b for @n }
     }
     close $fh;
-    return [ sort { $a <=> $b } @ids ];
+    return \%bank;
 }
-my ( $datasets, $codesets ) = $target == 128 ? ( bank_ids( 'dataset' ), bank_ids( 'codeset' ) ) : ( [], [] );
+my ( $ds_bank, $cs_bank ) = $target == 128 ? ( bank_of( 'dataset' ), bank_of( 'codeset' ) ) : ( {}, {} );
+my ( $datasets, $codesets ) = map { defined $_ ? [ sort { $a <=> $b } keys %$_ ] : undef } $ds_bank, $cs_bank;
 
 my $int128 = $cfg->{'interrupts_128'};
 # config values may be written in hex (0x...) or decimal, as loadertool.pl accepts
 sub cfg_num { my $v = shift // 0; return $v =~ /^0x/i ? hex( $v ) : $v }
 my $iv_table_128  = cfg_num( $int128->{'iv_table_addr'} );
 my $base_code_128 = cfg_num( $int128->{'base_code_address'} );
+
+# 128K: datasets are decompressed by the engine at BANKED_DATASET_BASE_ADDRESS,
+# defined in engine source only (engine/include/rage1/dataset.h)
+my $ds_h = slurp( "$engine/include/rage1/dataset.h" ) // '';
+my ( $ds_base ) = map { hex } $ds_h =~ /^\s*#define\s+BANKED_DATASET_BASE_ADDRESS\s+(0x[0-9a-fA-F]+)/m;
+
+# 128K: heap start and size as compiled: init_memory() calls
+# heap_init( MALLOC_HEAP_START, MALLOC_HEAP_SIZE ), a callee function,
+# so the size is pushed first, then the start
+my ( $heap_start, $heap_size );
+{
+    my $lis = slurp( "$dir/engine/src/memory.c.lis" );
+    if ( defined $lis and $lis =~ /\s_init_memory:(.*?)\bcall\s+_heap_init_callee\b/s ) {
+        my @ld = $1 =~ /\bld\s+hl\s*,\s*(0x[0-9a-fA-F]+)\s*$/mg;
+        ( $heap_size, $heap_start ) = map { hex } @ld[ -2, -1 ] if @ld >= 2;
+    }
+}
 
 ##
 ## B-05: codeset, banked code and bank binaries fit in a 16K bank (128K)
@@ -234,10 +255,6 @@ if ( $target == 128 ) {
             }
         }
 
-        # datasets are decompressed by the engine at BANKED_DATASET_BASE_ADDRESS,
-        # defined in engine source only (engine/include/rage1/dataset.h)
-        my $ds_h = slurp( "$engine/include/rage1/dataset.h" ) // '';
-        my ( $ds_base ) = $ds_h =~ /^\s*#define\s+BANKED_DATASET_BASE_ADDRESS\s+(0x[0-9a-fA-F]+)/m;
         if ( not defined $ds_base ) {
             push @fails, "BANKED_DATASET_BASE_ADDRESS not found in $engine/include/rage1/dataset.h";
         } elsif ( defined $datasets and not @$datasets ) {
@@ -246,7 +263,7 @@ if ( $target == 128 ) {
             foreach my $n ( @{ $datasets // [] } ) {
                 my $map = read_map( "$gen/datasets/dataset_$n.map" );
                 if ( defined $map ) {
-                    $check->( "dataset_$n.map _all_assets_dataset_$n", sym( $map, "_all_assets_dataset_$n" ), hex( $ds_base ) );
+                    $check->( "dataset_$n.map _all_assets_dataset_$n", sym( $map, "_all_assets_dataset_$n" ), $ds_base );
                 } else {
                     push @fails, "cannot read dataset_$n.map";
                 }
@@ -322,16 +339,6 @@ if ( $target == 128 ) {
 if ( $target == 128 ) {
     my @fails;
 
-    # heap start and size as compiled: init_memory() calls
-    # heap_init( MALLOC_HEAP_START, MALLOC_HEAP_SIZE ), a callee function,
-    # so the size is pushed first, then the start
-    my $lis = slurp( "$dir/engine/src/memory.c.lis" );
-    my ( $heap_start, $heap_size );
-    if ( defined $lis and $lis =~ /\s_init_memory:(.*?)\bcall\s+_heap_init_callee\b/s ) {
-        my @ld = $1 =~ /\bld\s+hl\s*,\s*(0x[0-9a-fA-F]+)\s*$/mg;
-        ( $heap_size, $heap_start ) = map { hex } @ld[ -2, -1 ] if @ld >= 2;
-    }
-
     my $h = slurp( "$gen/game_data.h" ) // '';
     my ( $want_size ) = $h =~ /^\s*#define\s+BUILD_MAX_HEAP_SPRITE_USAGE\s+(\d+)/m;
 
@@ -366,6 +373,36 @@ if ( $target == 128 ) {
         }
     }
     report( 'B-08', @fails );
+}
+
+##
+## B-04: 128K dataset size: every dataset fits between the dataset base
+## address and the heap, which ends at the IV table
+##
+
+if ( $target == 128 ) {
+    my @fails;
+    if ( not defined $ds_base ) {
+        push @fails, "BANKED_DATASET_BASE_ADDRESS not found in $engine/include/rage1/dataset.h";
+    } elsif ( not defined $heap_size ) {
+        push @fails, "heap_init() arguments not found in $dir/engine/src/memory.c.lis";
+    } elsif ( not defined $datasets ) {
+        push @fails, "cannot read $gen/bank_bins.cfg";
+    } elsif ( not @$datasets ) {
+        push @fails, "no datasets in bank_bins.cfg";
+    } else {
+        my $max = $iv_table_128 - $ds_base - $heap_size;
+        foreach my $n ( @$datasets ) {
+            my $size = -s "$gen/datasets/dataset_$n.bin.save";
+            if ( not defined $size ) {
+                push @fails, "missing $gen/datasets/dataset_$n.bin.save";
+            } elsif ( $size > $max ) {
+                push @fails, "dataset_$n size=$size max=$max (iv_table_addr " . hex4( $iv_table_128 )
+                    . " - dataset base " . hex4( $ds_base ) . " - heap size $heap_size)";
+            }
+        }
+    }
+    report( 'B-04', @fails );
 }
 
 ##
@@ -529,8 +566,11 @@ my ( $loader_org ) = defined $loader_asm ? map { asm_num( $_ ) } $loader_asm =~ 
     my ( %banks_loaded, $n_main, $n_other );
     foreach my $l ( @loads ) {
         next if not defined $l->{'dest'};
-        if ( $target == 128 and $l->{'dest'} == $bank_window ) {
-            my $bn = $l->{'bank'} // -1;
+        # a load into the paging window with bank N (not 0) paged in goes
+        # into bank N; with bank 0 paged in it is another load (a SUB with
+        # LOAD_ADDRESS 0xC000)
+        if ( $target == 128 and $l->{'dest'} == $bank_window and ( $l->{'bank'} // 0 ) != 0 ) {
+            my $bn = $l->{'bank'};
             $banks_loaded{ $bn }++;
             if ( not defined $bank_bins{ $bn } ) {
                 push @fails, "load into bank $bn: no bank_$bn.bin";
@@ -552,6 +592,132 @@ my ( $loader_org ) = defined $loader_asm ? map { asm_num( $_ ) } $loader_asm =~ 
     push @fails, ( $n_other // 0 ) . " other loads, " . scalar( @subs ) . " SUBs (sub_*.bin)" if ( $n_other // 0 ) != @subs;
 
     report( 'B-11', @fails );
+}
+
+##
+## B-12: 128K: dataset_info (from banktool) places every compressed dataset
+## in its bank, and each one decompresses to its dataset binary
+##
+
+if ( $target == 128 ) {
+    my @fails;
+
+    # dataset_info.asm: per dataset, in dataset order: db bank, dw size, dw offset
+    my @info;
+    my $asm = slurp( "$gen/dataset_info.asm" );
+    my ( $body ) = defined $asm ? $asm =~ /^_dataset_info:[^\n]*\n(.*)/ms : ();
+    if ( not defined $body ) {
+        push @fails, "no _dataset_info table in $gen/dataset_info.asm";
+    } else {
+        my @vals;
+        foreach my $line ( split( /\n/, $body ) ) {
+            $line =~ s/;.*//;
+            push @vals, [ $1, asm_num( $2 ) ] if $line =~ /^\s*d([bw])\s+(\S+)\s*$/;
+        }
+        while ( my @e = splice( @vals, 0, 3 ) ) {
+            if ( join( '', map { $_->[0] } @e ) ne 'bww' or grep { not defined $_->[1] } @e ) {
+                push @fails, "dataset_info.asm: entry " . scalar( @info ) . " is not db bank, dw size, dw offset";
+                last;
+            }
+            push @info, [ map { $_->[1] } @e ];
+        }
+    }
+
+    if ( not defined $datasets ) {
+        push @fails, "cannot read $gen/bank_bins.cfg";
+    } elsif ( not @fails and join( ',', @$datasets ) ne join( ',', 0 .. $#info ) ) {
+        push @fails, "dataset_info has " . scalar( @info ) . " entries, bank_bins.cfg lists datasets " . join( ',', @$datasets );
+    }
+
+    foreach my $n ( 0 .. ( @fails ? -1 : $#info ) ) {
+        my ( $bank, $size, $offset ) = @{ $info[ $n ] };
+        push @fails, "dataset_$n: dataset_info bank $bank, bank_bins.cfg bank $ds_bank->{ $n }" if $bank != $ds_bank->{ $n };
+        my $bin = slurp( "$gen/bank_$bank.bin" );
+        if ( not defined $bin ) {
+            push @fails, "dataset_$n: cannot read bank_$bank.bin";
+            next;
+        }
+        if ( $offset + $size > length( $bin ) ) {
+            push @fails, "dataset_$n: offset=$offset size=$size beyond the end of bank_$bank.bin (" . length( $bin ) . " bytes)";
+            next;
+        }
+
+        # the blob at that position decompresses to dataset_N.bin.save
+        my $want = slurp( "$gen/datasets/dataset_$n.bin.save" );
+        my $tmp = File::Temp->newdir();
+        open( my $fh, '>:raw', "$tmp/blob.zx0" ) or die "$tmp/blob.zx0: $!";
+        print $fh substr( $bin, $offset, $size );
+        close $fh;
+        my $status = system( 'sh', '-c', 'exec z88dk-dzx0 -f "$1" "$2" >/dev/null 2>&1', 'sh', "$tmp/blob.zx0", "$tmp/blob.bin" );
+        my $got = slurp( "$tmp/blob.bin" );
+        if ( not defined $want ) {
+            push @fails, "dataset_$n: missing dataset_$n.bin.save";
+        } elsif ( $status or not defined $got ) {
+            push @fails, "dataset_$n: z88dk-dzx0 failed on bank_$bank.bin offset $offset size $size";
+        } elsif ( $got ne $want ) {
+            push @fails, "dataset_$n: bank_$bank.bin offset $offset size $size decompresses to " . length( $got )
+                . " bytes that differ from dataset_$n.bin.save (" . length( $want ) . " bytes)";
+        }
+    }
+    report( 'B-12', @fails );
+}
+
+##
+## B-13: 128K: codeset banks agree: bank_bins.cfg (banktool), the engine's
+## codeset_valid_banks[] (engine/src/codeset.c) and the .bank_num of each
+## all_codeset_functions entry (datagen, game_data.c)
+##
+
+if ( $target == 128 ) {
+    my @fails;
+    if ( not defined $codesets ) {
+        push @fails, "cannot read $gen/bank_bins.cfg";
+    } else {
+        # the engine pages codeset N in from codeset_valid_banks[ N ]
+        my $src = slurp( "$engine/src/codeset.c" ) // '';
+        my ( $list ) = $src =~ /^\s*uint8_t\s+codeset_valid_banks\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}/m;
+        if ( not defined $list ) {
+            push @fails, "codeset_valid_banks[] not found in $engine/src/codeset.c";
+        } else {
+            my @valid = map { asm_num( $_ ) } $list =~ /(\w+)/g;
+            foreach my $c ( @$codesets ) {
+                push @fails, "codeset $c: bank_bins.cfg bank $cs_bank->{ $c }, codeset.c codeset_valid_banks[ $c ] "
+                    . ( $valid[ $c ] // 'undefined' )
+                    if not defined $valid[ $c ] or $valid[ $c ] != $cs_bank->{ $c };
+            }
+        }
+
+        # each codeset function: its global index and name (game_data.h), its
+        # bank (game_data.c, entry of that index) and the codeset whose map
+        # defines it
+        my %name_of = reverse( ( slurp( "$gen/game_data.h" ) // '' ) =~ /^\s*#define\s+CODESET_FUNCTION_(\w+)\s+\(\s*(\d+)\s*\)/mg );
+        my ( $table ) = ( slurp( "$gen/game_data.c" ) // '' ) =~ /\ball_codeset_functions\s*\[[^\]]*\]\s*=\s*\{(.*?)\n\s*\}\s*;/s;
+        my @banks = defined $table ? $table =~ /\.bank_num\s*=\s*(\d+)/g : ();
+        my %codeset_of;
+        foreach my $c ( @$codesets ) {
+            my $map = read_map( "$gen/codesets/codeset_$c.map" );
+            if ( not defined $map ) {
+                push @fails, "cannot read codeset_$c.map";
+                next;
+            }
+            push @{ $codeset_of{ lc( substr( $_->{'name'}, 1 ) ) } }, $c
+                for grep { $_->{'kind'} eq 'addr' and $_->{'scope'} eq 'public' and $_->{'name'} =~ /^_\w/ } @$map;
+        }
+        push @fails, scalar( @banks ) . " all_codeset_functions entries, " . scalar( keys %name_of ) . " CODESET_FUNCTION_ indexes"
+            if @banks != keys %name_of;
+        foreach my $i ( 0 .. $#banks ) {
+            my $name = lc( $name_of{ $i } // '' );
+            my @in = @{ $codeset_of{ $name } // [] };
+            if ( $name eq '' ) {
+                push @fails, "all_codeset_functions[ $i ]: no CODESET_FUNCTION_ index $i in game_data.h";
+            } elsif ( @in != 1 ) {
+                push @fails, "function $name defined in " . scalar( @in ) . " codeset maps";
+            } elsif ( $banks[ $i ] != $cs_bank->{ $in[0] } ) {
+                push @fails, "function $name (codeset $in[0]): .bank_num=$banks[ $i ], bank_bins.cfg bank $cs_bank->{ $in[0] }";
+            }
+        }
+    }
+    report( 'B-13', @fails );
 }
 
 ##
@@ -643,5 +809,33 @@ sub b02 {
 }
 
 b02() if defined $opt{'l'};
+
+##
+## B-16a (128K): no tools/lowmemsym.pl warnings in the build log (lowmemcheck)
+## B-16b: no tools/check_mmap_sections.sh findings in the build log
+## (section-check).  Neither tool fails the build, so the log is all there is;
+## each check also fails if its tool did not run.
+##
+
+if ( defined $opt{'l'} ) {
+    my @log;
+    if ( open( my $fh, '<', $opt{'l'} ) ) {
+        chomp( @log = <$fh> );
+        close $fh;
+    }
+    # the line each tool starts with, and the lines it reports a finding with
+    my $b16 = sub {
+        my ( $id, $start, $finding ) = @_;
+        my @fails;
+        if ( not -r $opt{'l'} ) {
+            push @fails, "cannot read $opt{'l'}";
+        } elsif ( not grep { index( $_, $start ) == 0 } @log ) {
+            push @fails, "the check did not run: no '$start' line in the build log";
+        }
+        report( $id, @fails, grep { $_ =~ $finding } @log );
+    };
+    $b16->( 'B-16a', 'Checking LOWMEM symbols...', qr/\*\* Warning: symbol / ) if $target == 128;
+    $b16->( 'B-16b', 'Checking all compiler sections in MMAP.INC...', qr/^\*\* Section '.*' is not present in / );
+}
 
 exit( $failed ? 1 : 0 );

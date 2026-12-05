@@ -851,17 +851,29 @@ any engine change. The suite is designed so that none of this breaks it:
 
 ## 4. Tier B — build tests
 
-Run by `tests/build/run.sh` (task 12, as built): it builds every
+Run by `tests/build/run.sh` (tasks 12 and 13, as built): it builds every
 configuration of §4.1 except the tier U programs, one at a time in the
 shared `build/`, each into `tests/results/build/<tag>/build.log` (`<tag>`
-is `<game>`, `<game>@release` or `template`); a build reports `CASE
+is `<game>`, `<game>@release`, `template` or `maxds`); a build reports `CASE
 B-01@<tag> PASS|FAIL` and, if it built, the `buildcheck.pl -t <tag> -l
-<log>` checks; each build is accounted as one run with `tl_account` (jnext
+<log>` checks (if `buildcheck.pl` itself fails, also `CASE B-checks@<tag>
+FAIL`); each build is accounted as one run with `tl_account` (jnext
 status `-`) against `tests/build/test.conf`, and `tl_summary` gives the
 verdict. Release builds are staged in `tests/results/build/<game>@release/game/`
 (a copy of `games/<game>` with the `DEBUG_AREA` line removed from
-`Game.gdata`; the runner fails if there is none to remove), the template in
-`tests/results/build/template/game/` (`make new-game`). Tier U builds report
+`Game.gdata`; if there is none to remove, `B-01@<game>@release` fails), the template in
+`tests/results/build/template/game/` (`make new-game`). The `mapgen` run
+also reports B-15. `maxds` (B-04 and B-08 with D-01; built in tier B until
+the tier U `banking` program exists, §3.2) is a copy of `sub_bufs_128` in
+`tests/results/build/maxds/game/` whose dataset 0 is padded with distinct
+btile cells placed in `DATASET 0` (`tests/build/maxds_pad.pl`) up to the
+largest size not above datagen's `BUILD_MAX_DATASET_SIZE`: two datagen and
+dataset builds (33 and 65 cells) give the growth per cell, and all its
+builds use `PERL_HASH_SEED=0`. If D-01 is fixed the padding follows the
+new limit and `B-04@maxds` passes (XPASS). B-14a/b are the runs
+`minimal@repro` and `default@repro`: three more clean builds of the game
+(`PERL_HASH_SEED=0` twice, `PERL_HASH_SEED=1` once) whose `game.tap` files
+are compared with `cmp`; they run no build checks. Tier U builds report
 their own B-01 and build checks (§3.2 step 5); `FULL=1` is accepted and
 reserved for B-21 (task 14). Invariants are checked by
 `tests/lib/buildcheck.pl`, which reads the map files,
@@ -872,17 +884,19 @@ runs after every tier U build.
 `buildcheck.pl [-d build_dir] [-u] [-t tag] [-l build.log]` reads a
 finished build laid out like the repository after `make build` (`-d`,
 default `.`), prints one `CASE B-nn[@tag] PASS|FAIL <details>` line per
-check that applies to the build's target (B-05, B-08, B-09: 128K; B-06,
-B-07, B-10, B-11, B-17: all; B-22: 128K with `-u`; B-02 with `-l`) and
-exits 1 if any failed.
+check that applies to the build's target (B-04, B-05, B-08, B-09, B-12,
+B-13: 128K; B-06, B-07, B-10, B-11, B-17: all; B-22: 128K with `-u`; B-02
+and B-16b with `-l`, B-16a: 128K with `-l`) and exits 1 if any failed.
+B-12 runs `z88dk-dzx0` from `PATH`.
 `-t <game>` gives the tier B IDs `B-nn@<game>`. Addresses and limits come
 from the map files, `build/generated/`, `game.tap` and
 `etc/rage1-config.yml`; the only constants in the script are the 16K bank
-size, the 0xC000 paging window and the 257-byte IM2 vector table. Two values are not stated by any build output and are read from
+size, the 0xC000 paging window and the 257-byte IM2 vector table. Three values are not stated by any build output and are read from
 engine source: the 48K IV table address (`engine/src/interrupts.c`, the
-`IV_ADDR` paired with the `ISR_ADDR` that equals the map's `REGISTER_SP`)
-and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
-`engine/include/rage1/dataset.h`).
+`IV_ADDR` paired with the `ISR_ADDR` that equals the map's `REGISTER_SP`),
+the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
+`engine/include/rage1/dataset.h`) and the bank the engine pages each
+codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 
 ### 4.1 Build matrix
 
@@ -901,21 +915,21 @@ and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
 | B-01 | P1 | every native, release, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
 | B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only) |
-| B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `IV_TABLE_ADDR − 0x5B00 − heap size`, computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (§3.2) |
+| B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4; later also the `banking` program's `maxds` variant, §3.2) |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
 | B-07 | P1 | main binary + BSS end below the next fixed structure: 48K SP1 → IV table 0xD000 (and SP1 data 0xD1ED); 48K JSP → IV table 0xE000 (and JSP data start, taken from the JSP build); 128K SP1 → SP1 data 0xD1ED; 128K JSP → JSP data start (0xE840 today). The end is the highest `__<section>_tail` in `main.map`; SP1 data is the lowest `SP1V_*` data address and JSP data the lowest `_jsp_*` constant in `main.map`; the 48K IV table comes from engine source (§4). Nothing checks this today. |
 | B-08 | P1 | 128K heap: `heap_start + heap_size == IV_TABLE_ADDR`; heap does not overlap the largest actual dataset (the same bound as B-04, checked from the heap side). Heap start and size are the `heap_init()` arguments as compiled in `engine/src/memory.c.lis`; the size must also equal `BUILD_MAX_HEAP_SPRITE_USAGE` (`game_data.h`). A dataset ends at its highest section tail in `dataset_N.map` (BSS included), at least at its base plus the size of `dataset_N.bin.save` |
 | B-09 | P1 | `etc/rage1-config.yml` interrupt constraints (`interrupts_128`, checked on every 128K build): IV table 256-aligned, `isr_vector_address == isr_vector_byte * 0x101`, `base_code_address == isr_vector_address + 3`, stack region between the IV table end (IV table + 257) and the ISR holds the configured stack size (`CRT_STACK_SIZE` in `main.map`), and the build's stack top (`REGISTER_SP` in `main.map`) is the ISR address |
 | B-10 | P1 | loader fits: assembled asm loader size (`asmloader.bin`) ≤ main org (`__CODE_head`) − loader org (`org` in `asmloader.asm`) (48K: 256 bytes; 128K: 388 bytes; sub_bufs_128 uses 271 today) |
-| B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs): the blocks fill the file; the first is a PROGRAM header; every header is followed by a data block of its length, and all headers come before the headerless blocks; one CODE header at the loader org, of `asmloader.bin`'s size; the headerless blocks equal the loader's `LD_BYTES` calls in number, order, size and flag; every `bank_N.bin` is loaded once, into bank N, with its size; main is loaded once at `__CODE_head` (128K: with bank 0 paged in); one other load per `sub_*.bin` |
-| B-12 | P1 | `dataset_info` (offsets/sizes from banktool) agrees with the position of each ZX0 blob in `bank_N.bin`; each blob decompresses (host `z88dk-dzx0`) byte-identical to `dataset_N.bin.save` |
-| B-13 | P2 | codeset bank consistency: bank of codeset N in `bank_bins.cfg` == `.bank_num` in the generated `all_codeset_functions` (they agree only by coincidence today, D-29) |
-| B-14a | P1 | reproducibility: two clean builds of `minimal` and of `default` give byte-identical `game.tap` — XFAIL D-02 |
+| B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs): the blocks fill the file; the first is a PROGRAM header; every header is followed by a data block of its length, and all headers come before the headerless blocks; one CODE header at the loader org, of `asmloader.bin`'s size; the headerless blocks equal the loader's `LD_BYTES` calls in number, order, size and flag; every `bank_N.bin` is loaded once, into bank N, with its size (a load is into bank N when it goes to 0xC000 with bank N ≠ 0 paged in; a load to 0xC000 with bank 0 paged in is a SUB's); main is loaded once at `__CODE_head` (128K: with bank 0 paged in); one other load per `sub_*.bin` |
+| B-12 | P1 | `dataset_info` (bank, size and offset of each dataset, `dataset_info.asm` from banktool) has one entry per dataset of `bank_bins.cfg`, in the same bank; each ZX0 blob lies inside its `bank_N.bin` and decompresses (host `z88dk-dzx0`) byte-identical to `dataset_N.bin.save` |
+| B-13 | P2 | codeset bank consistency: bank of codeset N in `bank_bins.cfg` == `codeset_valid_banks[N]` in `engine/src/codeset.c` == `.bank_num` of every `all_codeset_functions` entry (`game_data.c`) whose function (index from `CODESET_FUNCTION_<NAME>` in `game_data.h`) `codeset_N.map` defines (they agree only by coincidence today, D-29; latent: datagen allows only codeset 0, so no build reproduces it, and a `buildcheck.t` fixture with a second codeset shows B-13 catches it) |
+| B-14a | P1 | reproducibility: clean builds of `minimal` and of `default` with `PERL_HASH_SEED=0` and with `PERL_HASH_SEED=1` give byte-identical `game.tap` — XFAIL D-02 on `default` (two fixed seeds: two unseeded builds would differ only by chance, so the case could pass at random); `minimal` passes: with seeds 0 to 7 its datagen output differs only in the order of the `SOUND_*` defines |
 | B-14b | P1 | the same, both builds with `PERL_HASH_SEED=0` (must pass while D-02 is open) |
-| B-15 | P2 | `make build-mapgen` leaves `games/mapgen/` unchanged (`git diff --exit-code games/mapgen`) |
-| B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target) |
-| B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings — XFAIL D-22 (false positives: it does not follow `include`) |
+| B-15 | P2 | `make build-mapgen` leaves `games/mapgen/` unchanged: `git status --porcelain --untracked-files=all --ignored games/mapgen` is empty after the build (it must be before it too: a dirty `games/mapgen` fails the case, since the check would prove nothing) |
+| B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target), or does not show it ran (`Checking LOWMEM symbols...`) |
+| B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings, or does not show it ran (`Checking all compiler sections in MMAP.INC...`) — XFAIL D-22 (false positives: it does not follow `include`; every build reports z88dk sections such as `code_alloc_malloc` that `mmap.inc` declares through its `include "../../clib_*.inc"` files) |
 | B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed): `buildcheck.pl` runs it in the build directory, on every build (both targets generate the files it reads) |
 | B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`) |
 | B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning) |
@@ -1363,8 +1377,9 @@ image.
   dependencies (`Test::More` is core). The spike's run 47503876542 used
   `zxjogv/rage1-z88dk:latest` with digest
   `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`.
-- **Tier B per push**: the 13 games, the 2 release builds, the template and
-  the B-14 rebuilds of `minimal` and `default` (about 20 builds). Tier T's
+- **Tier B per push**: the 13 games, the 2 release builds, the template,
+  `maxds` (with two short datagen and dataset builds) and the B-14
+  rebuilds of `minimal` and `default` (3 each): 23 builds. Tier T's
   T-cov-01 runs datagen in the shared `build/`, so tier T never runs
   concurrently with a build.
 - **JNEXT** (Q1): the v1.5.0 release of `jorgegv/jnext` has Ubuntu 24.04
@@ -1414,7 +1429,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 
 | ID | Area | Defect | Status | Test |
 |---|---|---|---|---|
-| D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code | T-datagen-08, B-04, B-08, U-banking-03 |
+| D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code; run (`B-04@maxds`: a dataset of 8955 bytes passes datagen and the Makefile with a true limit of 8572) | T-datagen-08, B-04, B-08, U-banking-03 |
 | D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values) | run | B-14a, T-datagen-01, T-btile-01 |
 | D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code | U-map-03 |
 | D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code | U-collision-03 |
@@ -1435,7 +1450,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code (runtime effect not reproduced) | U-gfx-01 |
 | D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0 |
-| D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | code | B-16b, B-16a |
+| D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | run (B-16b: six z88dk sections on every build) | B-16b, B-16a |
 | D-23 | docs | `doc/GAME-EVENTS.md` names the check `EVENT_HAS_HAPPENED`; the engine uses `GAME_EVENT_HAPPENED`, which `doc/DATAGEN.md` does not document; `DATAGEN.md` also omits `SPRITE_ENGINE` and `REAL_PIXEL_WIDTH/HEIGHT` | code | task 10 |
 | D-24 | build | The `tests` targets in `Makefile.common` reference objects that no longer exist | code | removed in phase 0 |
 | D-25 | datagen | `CUSTOM_CHARSET`: `read()`'s 4th argument is used as a file offset but is a buffer offset; with `RANGE` starting above 32 the wrong glyphs are read and too many initialisers emitted | code | T-datagen-09 |
@@ -1504,7 +1519,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 11. (S) `tools/tapdump.pl` test (T-tapdump-01), needed by B-11.
 12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
-13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b.
+13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b. Done: B-04, B-12, B-13, B-16a/b in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t`; B-15, B-14a/b (`<game>@repro` runs) and the `maxds` build (`tests/build/maxds_pad.pl`) in `tests/build/run.sh` (§4).
 14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional).
 15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`.
 
