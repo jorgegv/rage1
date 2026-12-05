@@ -1696,6 +1696,8 @@ sections named in each heading.
 
 ### Tier I — integration tests (§7)
 
+- [ ] I-&lt;game&gt;-boot Every game boots to gameplay
+- [ ] I-&lt;game&gt;-menu Menu screens and controller options
 - [ ] I-minimal-release Release build boots to gameplay
 - [ ] I-default-win Play-through to game end
 - [ ] I-default-lose Game over and restart
