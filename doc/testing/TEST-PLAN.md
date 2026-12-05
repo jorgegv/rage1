@@ -211,13 +211,16 @@ from a staged copy:
    ID, plus `.<n>` for the n-th capture of a case with several; so a
    reference shared by every target (e.g. U-gfx-05) is a single file.
 5. Build with `LANG=C make clean build target_game=<staged dir>
-   RAGE1_DEBUG=1`, then copy `game.tap`, `main.map`, the banked/codeset/
-   dataset map files, `bank_bins.cfg` and `build/generated/` into the
-   staging directory, and run `buildcheck.pl` on them. A failed build
+   RAGE1_DEBUG=1`, then copy `game.tap`, `main.map`, `build/generated/`
+   (which holds `bank_bins.cfg`, the bank, codeset and dataset binaries and
+   their map files), `engine/banked_code/banked_code.{bin,map}` and
+   `engine/src/memory.c.lis` into the staging directory, keeping their
+   paths relative to the repository root (the layout `buildcheck.pl -d`
+   reads), and run `buildcheck.pl -u -l <build log>` on them. A failed build
    reports `CASE B-01 FAIL` for that variant and target and the run is
    skipped (its cases are `MISSING`). `buildcheck.pl` prints its checks as
-   `CASE B-nn` lines, and the runner checks the build log for B-02
-   (warnings); they are accounted per variant and target like the
+   `CASE B-nn` lines, including B-02
+   (warnings in the build log); they are accounted per variant and target like the
    program's other cases, are exempt from `CASES_*`, and are XFAILed with
    the usual keys (`XFAIL="B-04@maxds:#nnn B-08@maxds:#nnn"` in `banking`, D-01;
    `XFAIL="B-02@charset255:#nnn"` in `gfx`, D-20, whose loop makes SDCC
@@ -534,8 +537,8 @@ void rt_reset_game(void);                          // back to the initial game s
   `do_rule_*` functions) are declared in the test with their
   `__z88dk_fastcall` attribute.
 - On 128K the `rt` library is linked into the main (home) binary.
-  `buildcheck.pl` asserts (B-22) that all `rt` and top-level test `game_src` code ends below
-  0xC000, so test code that switches banks is never paged out. Codesets are
+  `buildcheck.pl` asserts (B-22) that all `rt` and top-level test `game_src` code (with its
+  data and BSS) ends below 0xC000, so test code that switches banks is never paged out. Codesets are
   linked separately and cannot call `rt`: test functions placed in a codeset
   report by writing markers into `game_state` (reachable through the codeset
   assets) that home code or the script checks.
@@ -799,6 +802,20 @@ Run by `tests/build/run.sh`; invariants are checked by
 `bank_bins.cfg`, the TAP and `etc/rage1-config.yml`. `buildcheck.pl` also
 runs after every tier U build.
 
+`buildcheck.pl [-d build_dir] [-u] [-t tag] [-l build.log]` reads a
+finished build laid out like the repository after `make build` (`-d`,
+default `.`), prints one `CASE B-nn[@tag] PASS|FAIL <details>` line per
+check that applies to the build's target (B-05, B-08: 128K; B-06, B-07:
+all; B-22: 128K with `-u`; B-02 with `-l`) and exits 1 if any failed.
+`-t <game>` gives the tier B IDs `B-nn@<game>`. Addresses and limits come
+from the map files, `build/generated/` and `etc/rage1-config.yml`; the only
+constants in the script are the 16K bank size and the 0xC000 paging
+window. Two values are not stated by any build output and are read from
+engine source: the 48K IV table address (`engine/src/interrupts.c`, the
+`IV_ADDR` paired with the `ISR_ADDR` that equals the map's `REGISTER_SP`)
+and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
+`engine/include/rage1/dataset.h`).
+
 ### 4.1 Build matrix
 
 | Configuration | Games |
@@ -814,13 +831,13 @@ runs after every tier U build.
 | ID | Pri | Check |
 |---|---|---|
 | B-01 | P1 | every native, release, template and tier U build exits 0 |
-| B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today); new warnings fail. Applies to tier U builds too, test code included |
+| B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
 | B-03 | P2 | invalid configurations fail with a clear message: missing `ZX_TARGET` (intended behaviour per Q6: today `make build` fails while datagen defaults to 48K with a warning), unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K |
 | B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `IV_TABLE_ADDR − 0x5B00 − heap size`, computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (§3.2) |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
-| B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`), main code at `base_code_address` (128K) / 0x5F00 (48K) |
-| B-07 | P1 | main binary + BSS end below the next fixed structure: 48K SP1 → IV table 0xD000 (and SP1 data 0xD1ED); 48K JSP → IV table 0xE000 (and JSP data start, taken from the JSP build); 128K SP1 → SP1 data 0xD1ED; 128K JSP → JSP data start (0xE840 today). Nothing checks this today. |
-| B-08 | P1 | 128K heap: `heap_start + heap_size == IV_TABLE_ADDR`; heap does not overlap the largest actual dataset (the same bound as B-04, checked from the heap side) |
+| B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
+| B-07 | P1 | main binary + BSS end below the next fixed structure: 48K SP1 → IV table 0xD000 (and SP1 data 0xD1ED); 48K JSP → IV table 0xE000 (and JSP data start, taken from the JSP build); 128K SP1 → SP1 data 0xD1ED; 128K JSP → JSP data start (0xE840 today). The end is the highest `__<section>_tail` in `main.map`; SP1 data is the lowest `SP1V_*` data address and JSP data the lowest `_jsp_*` constant in `main.map`; the 48K IV table comes from engine source (§4). Nothing checks this today. |
+| B-08 | P1 | 128K heap: `heap_start + heap_size == IV_TABLE_ADDR`; heap does not overlap the largest actual dataset (the same bound as B-04, checked from the heap side). Heap start and size are the `heap_init()` arguments as compiled in `engine/src/memory.c.lis`; the size must also equal `BUILD_MAX_HEAP_SPRITE_USAGE` (`game_data.h`). A dataset ends at its highest section tail in `dataset_N.map` (BSS included), at least at its base plus the size of `dataset_N.bin.save` |
 | B-09 | P1 | `etc/rage1-config.yml` interrupt constraints: IV table 256-aligned, `isr_vector_address == isr_vector_byte * 0x101`, `base_code_address == isr_vector_address + 3`, stack region between the IV table end and the ISR holds the configured stack size |
 | B-10 | P1 | loader fits: assembled asm loader size ≤ main org − loader org (48K: 256 bytes; 128K: 388 bytes; sub_bufs_128 uses 271 today) |
 | B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs) |
@@ -836,7 +853,7 @@ runs after every tier U build.
 | B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning) |
 | B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 — XFAIL D-28 |
 | B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`) — XFAIL D-31, D-32 |
-| B-22 | P1 | tier U builds, 128K: all `rt` and top-level test `game_src` code ends below 0xC000 (§3.5; `game_src/codeset_N/` is at 0xC000 by design) |
+| B-22 | P1 | tier U builds, 128K: all `rt` and top-level test `game_src` code, and its data and BSS (every section of those modules: code that pages a bank in must not lose its own variables either), ends below 0xC000 (§3.5; `game_src/codeset_N/` is at 0xC000 by design). A module's part of a section ends at the next symbol of another module in that section, or at the section tail (and at least one byte past its own last symbol) |
 
 ---
 
@@ -924,6 +941,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither |
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps: page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes, standard guard ranges |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
+| T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs) |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
 deliberate code write, IV-table write, jump to 0 and panic) before the
@@ -1332,7 +1350,7 @@ days. Definition of done for every task that adds tests: the tests run in
 3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1/Q2; set the §9 budgets.
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.
 5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02.
-6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist.
+6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist (and T-lib-05).
 7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template.
 8. (M) Tier I harness (§3.10, `tests/lib/run-integration.sh`): per-game build cache, `RELEASE=1` staging, offsets per game, end-of-game verdict points, `SHARED=`, the `EV` trace hooks (§3.8); `tests/00regression/minimal` migrated to `I-minimal-boot` with a `.scr` reference.
 9. (S) Settle Q6 (intended behaviours) and record the answers in this document, before the tests that depend on them are written.
@@ -1614,6 +1632,7 @@ sections named in each heading.
 - [ ] T-lib-02 `scrcmp.pl` masking and pairing
 - [ ] T-lib-03 `jdspp.pl` symbol, page and range resolution
 - [ ] T-lib-04 `audiocmp.pl`
+- [ ] T-lib-05 `buildcheck.pl` checks fail on doctored builds
 
 ### Tier U — subsystem test programs (§6)
 

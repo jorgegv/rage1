@@ -1,0 +1,10 @@
+# B-02 allowlist: build log lines containing "warning" (any case) that are
+# accepted.  One Perl regex per line; blank lines and '#' comments ignored.
+# A new warning fails B-02: add it here only with a reason.
+
+# SDCC warning 110 "conditional flow changed by optimizer" (informational,
+# emitted for engine, JSP and game code alike)
+warning 110: conditional flow changed by optimizer
+
+# engine/src/map.c: unused loop variable in map_draw_screen
+^engine/src/map\.c:\d+: warning 85: in function map_draw_screen unreferenced local variable : 'i'$
