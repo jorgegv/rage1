@@ -1,0 +1,4 @@
+PASS    U-x-01 [known@128:sp1]
+XFAIL   U-x-04 [known@128:sp1] #901 check=1 got=3 want=4
+XFAIL   U-x-06 [known@128:sp1] D-12 check=5 got=0 want=1
+RUN     [known@128:sp1] PASS

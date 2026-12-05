@@ -1,0 +1,6 @@
+PASS    U-x-01 [plain@48:sp1]
+PASS    U-x-07 [plain@48:sp1]
+PASS    U-x-02.scr [plain@48:sp1]
+PROBLEM [plain@48:sp1] forbidden MUTATE: [2026-12-05 10:00:00.000] [debugger] [info] MUTATE reg HL 0x0001 -> 0x0002 by 2
+PROBLEM [plain@48:sp1] forbidden MUTATE: [2026-12-05 10:00:00.000] [debugger] [info] MUTATE mem cpu:0x5C78 2 bytes by 2
+RUN     [plain@48:sp1] FAIL

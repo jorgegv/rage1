@@ -155,3 +155,11 @@ all-test-builds:
 		echo "All tests succeeded"; \
 		exit 0; \
 	fi
+
+###############################################
+##
+## TEST SUITE (tests/Makefile, doc/testing/TEST-PLAN.md)
+##
+###############################################
+
+include tests/Makefile

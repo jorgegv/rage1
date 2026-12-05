@@ -1,0 +1,3 @@
+PASS    U-x-01 [hang@48:sp1]
+MISSING U-x-05 [hang@48:sp1] listed but not reported
+RUN     [hang@48:sp1] FAIL

@@ -1,0 +1,5 @@
+PASS    U-x-01 [plain@48:sp1]
+PASS    U-x-07 [plain@48:sp1]
+PASS    U-x-02.scr [plain@48:sp1]
+ERROR   U-x-03 [plain@48:sp1] reported but not listed for this run
+RUN     [plain@48:sp1] FAIL

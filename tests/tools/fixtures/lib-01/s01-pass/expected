@@ -1,0 +1,6 @@
+PASS    U-x-01 [plain@48:sp1]
+PASS    U-x-07 [plain@48:sp1]
+PASS    B-05 [plain@48:sp1]
+PASS    B-02 [plain@48:sp1]
+PASS    U-x-02.scr [plain@48:sp1]
+RUN     [plain@48:sp1] PASS

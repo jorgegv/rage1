@@ -1,0 +1,4 @@
+ERROR   U-x-01 [plain@48:sp1] reported 2 times
+PASS    U-x-07 [plain@48:sp1]
+PASS    U-x-02.scr [plain@48:sp1]
+RUN     [plain@48:sp1] FAIL

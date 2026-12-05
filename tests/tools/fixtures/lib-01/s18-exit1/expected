@@ -1,0 +1,5 @@
+PASS    U-x-01 [hang@48:sp1]
+MISSING U-x-05 [hang@48:sp1] listed but not reported
+PROBLEM [hang@48:sp1] script error: [2026-12-05 10:00:00.000] [debugger] [error] SCRIPT ERROR test.jds.out:4:12: unknown symbol `@no_such` (not in any loaded MAP)
+PROBLEM [hang@48:sp1] jnext exit 1 (load, script or capture error)
+RUN     [hang@48:sp1] FAIL
