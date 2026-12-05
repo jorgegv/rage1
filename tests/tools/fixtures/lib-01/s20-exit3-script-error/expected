@@ -1,0 +1,4 @@
+PASS    U-x-01 [hang@48:sp1]
+MISSING U-x-05 [hang@48:sp1] listed but not reported
+PROBLEM [hang@48:sp1] script error: [2026-12-05 10:00:00.000] [debugger] [error] SCRIPT ERROR test.jds.out:9:5: `set` at 0000: 0 of 1 byte(s) landed (the rest is read-only) - rule at 9:1 disabled
+RUN     [hang@48:sp1] FAIL

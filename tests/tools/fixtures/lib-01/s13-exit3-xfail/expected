@@ -1,0 +1,4 @@
+PASS    U-x-01 [hang@48:sp1]
+PASS    B-05 [hang@48:sp1]
+XFAIL   U-x-05 [hang@48:sp1] #902 unreported, jnext exit 3
+RUN     [hang@48:sp1] XFAIL

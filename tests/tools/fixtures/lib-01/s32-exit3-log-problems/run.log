@@ -1,0 +1,2 @@
+[2026-12-05 10:00:00.000] [emulator] [warning] SD card: could not extract the ROMs
+[2026-12-05 10:00:00.000] [debugger] [info] MUTATE port out 0x00FE = 0x02 by 2

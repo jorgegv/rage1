@@ -1,0 +1,4 @@
+PASS    U-x-01 [known@128:sp1]
+XPASS   U-x-04 [known@128:sp1] listed as XFAIL #901 but passed
+XFAIL   U-x-06 [known@128:sp1] D-12 unreported, jnext exit 3
+RUN     [known@128:sp1] FAIL

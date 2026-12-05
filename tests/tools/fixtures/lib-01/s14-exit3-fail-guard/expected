@@ -1,0 +1,3 @@
+PASS    U-x-01 [hang@48:sp1]
+XFAIL   U-x-05 [hang@48:sp1] #902 check=3 got=9 want=8
+RUN     [hang@48:sp1] XFAIL
