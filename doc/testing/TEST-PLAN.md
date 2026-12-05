@@ -1619,23 +1619,35 @@ screen's items drawn if not grabbed and blank if grabbed; the
 (the order is not documented, so any; checked from screen memory in the
 guest, as `damage` checks the LIVES_AREA, not with an `.scr` capture); after
 leaving and re-entering `Screen01` and then `Screen02`, every grabbed item
-stays blank and the hero kept on its cell grabs nothing. U-inventory-01-all
-(SKIP #172): `F_GAME_GOT_ALL_ITEMS` is set exactly when the inventory is
-complete, by the last grab (I15) and, after the test drops I15 from the mask
-and clears the flag, by an `ADD_TO_INVENTORY` rule; today the grab sets it
-and `ADD_TO_INVENTORY` does not (`check=2 got=0 want=1`). U-inventory-02: all
+stays blank and the hero kept on its cell grabs nothing; and the all-items
+flag on the grab path: `F_GAME_GOT_ALL_ITEMS` clear at the start, equal to
+"the owned mask is complete" in every iteration while items are only
+grabbed, and set by the grab of the last item (I15). U-inventory-01-all
+(SKIP #172) has only what depends on `ADD_TO_INVENTORY`: after the test
+drops I15 from the mask and clears the flag, an `ADD_TO_INVENTORY` rule
+completes the inventory, and the flag must again equal "complete" in every
+iteration from that step on, and be set at the end; today it is not
+(`check=2 got=0 want=1`). U-inventory-02: all
 16 grabs happen, the final mask is 0xFFFF and the area shows all 16.
 U-inventory-03: two `Pill` crumbs: counter 1 then 2, the action called once
 per grab, the event, the crumb blank after the grab and after re-entering
-the screen, not grabbed again. U-inventory-04: the hero is put over
+the screen, not grabbed again (every crumb's cell, drawn or blank as the
+model says, is checked after each crumb step and on re-entry). U-inventory-04: the hero is put over
 `Locked` and a `Ctl` crumb together, first with nothing owned, then with
 I00 only; the `Ctl` grab shows that the tile check ran over `Locked`, which
 then must stay (counter 0, no action call, still drawn) for 50 more
 iterations; with I00 and I01 owned it is grabbed. The `ACTION_FUNCTION`s
 are declared with datagen's prototype (`struct crumb_info_s *`), not the
 documented argument (D-61), which no case checks. Each case was shown to
-fail on a mutated scratch copy of the engine, and a fix of #172 (the flag
-set by `ADD_TO_INVENTORY`) makes U-inventory-01-all report a clean SKIP.
+fail on a mutated scratch copy of the engine (U-inventory-01 also with the
+flag never set by a grab), and a fix of #172 (the flag set by
+`ADD_TO_INVENTORY`) makes U-inventory-01-all report a clean SKIP. On 128K
+all the test code is home code, and the engine's LOWMEM symbols must stay
+below 0xC000 (`lowmemsym.pl`, B-16a): the first version (4 KB of test code)
+put `_sprite_free` at 0xC007 with the CI container's z88dk (0xBFD3 on the
+host), so the program is table-driven and its checks take one id byte
+(case × 50 + check) through a callee-cleaned function (3.1 KB); the
+container's `_sprite_free` is now at 0xBCCF.
 
 ### 6.11 `flow`
 
@@ -2153,7 +2165,7 @@ days. Definition of done for every task that adds tests: the tests run in
 27. (M) `bullet`
 28. (M) `map`
 29. (M) `btile`
-30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the inventory area is checked from screen memory in the guest instead of an `.scr` capture; found D-61 (docs: crumb `ACTION_FUNCTION` argument).
+30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios)
 32. (M) `game_state`
 33. (S) `controller`
