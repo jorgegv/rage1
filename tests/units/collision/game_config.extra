@@ -1,0 +1,4 @@
+	// test hooks (game_src/collision_tests.c)
+	GAME_FUNCTION	TYPE=USER_INIT		NAME=collision_user_init
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=collision_user_game_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=collision_user_game_loop

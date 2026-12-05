@@ -77,22 +77,21 @@ test-perf:
 	echo "NOT IMPLEMENTED: tier P (tasks 42-44)"; exit 1
 
 # regenerate the reference files of the named tests (ONLY= required); review before committing
-# a tier T test (tests/tools/<ID>.t) is run with UPDATE_REFS=1; tier I names (I-*) go to the I runner,
-# the other names to the U runner
+# a tier T test (tests/tools/<ID>.t) is run with UPDATE_REFS=1; U-* names go to the tier U
+# runner, I-* names to the tier I runner; any other name is an error
 test-update-refs:
 	if [ -z "$(ONLY)" ]; then echo "ERROR: make test-update-refs needs ONLY=<test>[,<test>...]"; exit 1; fi
-	failed=""; rest=""; integ=""; \
+	failed=""; units=""; integ=""; \
 	for t in $$(echo "$(ONLY)" | tr ',' ' '); do \
 		if [ -f $(TESTS_DIR)/tools/$$t.t ]; then \
 			UPDATE_REFS=1 perl $(TESTS_DIR)/tools/$$t.t || failed="$$failed $$t"; \
-		elif [ "$${t#I-}" != "$$t" ]; then \
-			integ="$$integ,$$t"; \
-		else \
-			rest="$$rest,$$t"; \
-		fi; \
+		else case "$$t" in \
+			U-*) units="$$units,$$t" ;; \
+			I-*) integ="$$integ,$$t" ;; \
+			*)   echo "ERROR: $$t is not a tier T, U or I test name"; failed="$$failed $$t" ;; \
+		esac; fi; \
 	done; \
-	rest="$${rest#,}"; integ="$${integ#,}"; \
-	for r in run-units.sh:$$rest run-integration.sh:$$integ; do \
+	for r in run-units.sh:$${units#,} run-integration.sh:$${integ#,}; do \
 		names="$${r#*:}"; r="$${r%%:*}"; \
 		[ -n "$$names" ] || continue; \
 		if [ -x $(TESTS_DIR)/lib/$$r ]; then \
