@@ -30,7 +30,9 @@ Tiers U and I need JNEXT and an SD-card image (`$JNEXT`, `$JNEXT_SD_CARD`;
 see TEST-PLAN.md §3.4).
 `BUILD_ONLY=1 make test-units|test-integration` only builds (for the pinned
 container) and `NOBUILD=1` then runs those builds in JNEXT without building;
-the CI job `test-emu` (`.github/workflows/test-emu.yaml`) works so.
+the CI job `test-emu` (`.github/workflows/test-emu.yaml`) works so, and
+so does the nightly `test-full` (`.github/workflows/test-full.yaml`), which
+runs the tiers of `make test-full` that exist (tier P not yet) with `FULL=1`.
 
 - JNEXT version the references are made with: **1.5.1** (`JNEXT_VERSION`
   in `tests/Makefile`).

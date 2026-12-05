@@ -1530,7 +1530,8 @@ Before task 15, CI (`.github/workflows/build-test-games.yaml`) only built
 the 13 games on pushes to `main`, in the unpinned
 `zxjogv/rage1-z88dk:latest` image. Task 15 replaced it with `test-fast`
 (`.github/workflows/test-fast.yaml`) and task 22 added `test-emu`
-(`.github/workflows/test-emu.yaml`), which replaced the phase 0 spike.
+(`.github/workflows/test-emu.yaml`), which replaced the phase 0 spike,
+and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
@@ -1657,6 +1658,38 @@ the 13 games on pushes to `main`, in the unpinned
   expected-value expression `( p << 8 ) | ( p / 8 )` (the shifted byte is
   overwritten before it is stored); the host's v23854 does not. Fixed in
   the test with a `(uint8_t)` cast on `p / 8` (#145).
+- **`test-full` as built** (task 23, #146): `.github/workflows/test-full.yaml`,
+  triggered by `schedule` (daily at 03:17 UTC) and `workflow_dispatch`,
+  `permissions: contents: read`, no `timeout-minutes` (GitHub's 6 h job
+  limit applies). It runs the tiers of `make test-full` split into the two
+  jobs of `test-emu`, with the same container digest, JNEXT `.deb`, SD-card
+  cache key and SHA-256 pins:
+  - `build` (container): `FULL=1 make test-build`, `make test-tools`,
+    `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and `BUILD_ONLY=1
+    make test-integration`, each after the previous one even if it failed
+    (`success() || failure()`); uploads `tests/results/` (tier B and T
+    results included) as `test-full-builds` (kept 1 day).
+  - `emu` (host, runs unless cancelled): card as in `test-emu`, then
+    `NOBUILD=1 FULL=1 make test-units` and, even if that failed, `NOBUILD=1
+    make test-integration`; uploads `tests/results/` minus every `jnext/`
+    as `test-full-results`.
+  - Any failed tier fails its step and the workflow. `make test-full` itself
+    is not called (it would build and run in one environment); the steps
+    are its tiers in the same order.
+  - Not yet in it: tier P (`make test-perf` is `NOT IMPLEMENTED`, and a
+    step running it would fail every night; tasks 42–44 add it, split like
+    tiers U and I since its games are built in the container and run in
+    JNEXT) and B-21 (task 14). `FULL=1` already reaches `tests/build/run.sh`, but
+    the container has no JNEXT, so B-21's JNEXT step cannot run in the
+    `build` job: task 14 makes it report `SKIP` there with that reason
+    (no `JNEXT` found), or adds `BUILD_ONLY`/`NOBUILD` to tier B and a
+    `NOBUILD=1 FULL=1 make test-build` step to the `emu` job.
+  - A `schedule` runs only on the default branch, so the nightly starts
+    when the epic reaches `main`; it also shares `main`'s SD-card cache.
+    Time today: the `build` job is about `test-fast` plus the full-matrix
+    tier U builds (4 for `collision`) and the tier I build, about 30 min;
+    the `emu` job a few minutes. It grows by about 50–90 s per tier U
+    variant@target and per tier I game.
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
   rebuilds of `minimal` and `default` (3 each): 23 builds. Tier T's
@@ -1809,7 +1842,7 @@ days. Definition of done for every task that adds tests: the tests run in
 11. (S) `tools/tapdump.pl` test (T-tapdump-01), needed by B-11.
 12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
 13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b. Done: B-04, B-12, B-13, B-16a/b in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t`; B-15, B-14a/b (`<game>@repro` runs) and the `maxds` build (`tests/build/maxds_pad.pl`) in `tests/build/run.sh` (§4).
-14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional).
+14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional). B-21's JNEXT step cannot run in the container job of `test-full` (§9 "`test-full` as built").
 15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`. As built (#138): `.github/workflows/test-fast.yaml`, §9 "`test-fast` as built".
 
 **Phase 2 — tool tests (tier T)**
@@ -1824,7 +1857,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 3 — subsystem programs (tier U) and emulator CI**
 
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
-23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive).
+23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; tier P and B-21's JNEXT step are left to tasks 42–44 and 14.
 24. (M) `hero`
 25. (M) `damage`
 26. (M) `enemy` + remaining `collision` cases

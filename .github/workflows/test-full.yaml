@@ -1,0 +1,173 @@
+# CI test-full job (doc/testing/TEST-PLAN.md §9, task 23): the nightly
+# `make test-full`, split as in test-emu.yaml because the builds and JNEXT
+# cannot share an environment (the pinned container has no JNEXT package,
+# the ubuntu-24.04 host has no z88dk):
+#
+#   build: tier B with FULL=1 and tier T, then the full-matrix tier U builds
+#          and the tier I builds (BUILD_ONLY=1), in the rage1-z88dk container
+#          pinned by digest;
+#   emu:   tier U (full matrix) and tier I in JNEXT on the host (NOBUILD=1).
+#
+# Every tier runs even if another failed, and any failure fails the workflow.
+# Tier P (make test-perf) is not run yet: it does not exist (tasks 42-44 add
+# it, with steps split like tiers U and I). B-21 does not exist yet either
+# (task 14); FULL=1 already selects it once it does.
+#
+# No time limit beyond GitHub's 6 h default; results go to artifacts.
+# The SD card (NextZXOS, copyrighted) is handled as in test-emu.yaml: SHA-256
+# checked, cached with actions/cache, NEVER committed or uploaded (the results
+# upload excludes every jnext/ run directory).
+
+name: test-full
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+# the jobs build and run the repository's code: the token only needs to read it
+permissions:
+  contents: read
+
+env:
+  LANG: C
+  JNEXT_PKG_VERSION: "1.5.0"
+  JNEXT_DEB: jnext_1.5.0_ubuntu24.04_amd64.deb
+  JNEXT_DEB_URL: https://github.com/jorgegv/jnext/releases/download/v1.5.0/jnext_1.5.0_ubuntu24.04_amd64.deb
+  JNEXT_DEB_SHA256: adcf78ff31e9f415abacb82577e689e5fb9b70273184afdc5aae405cdd1e25b7
+  # jnext-sdcard.img as made by `jnext --sdcard-download-confirm` (1.5.0 and
+  # 1.5.1 both fetch sn-emulator-26.11a.zip and give this same image)
+  JNEXT_SD_SHA256: 5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Tier B + tier T, tier U + tier I builds
+    runs-on: ubuntu-latest
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # the pinned image has no rsync, which `make new-game` (tier B's template build) needs
+      - name: Install rsync
+        run: dnf install -y -q rsync
+
+      # tier I's build cache key lists the sources with git ls-files; the
+      # checkout belongs to the runner user, not to the container's root
+      - name: Trust the checkout for git
+        run: git config --global --add safe.directory '*'
+
+      - name: Tier B (FULL=1 make test-build)
+        run: FULL=1 make test-build
+
+      # every later step runs even if an earlier one failed, one at a time (shared build/)
+      - name: Tier T (make test-tools)
+        if: success() || failure()
+        run: make test-tools
+
+      - name: Tier U builds (BUILD_ONLY=1 FULL=1 make test-units)
+        if: success() || failure()
+        run: BUILD_ONLY=1 FULL=1 make test-units
+
+      - name: Tier I builds (BUILD_ONLY=1 make test-integration)
+        if: success() || failure()
+        run: BUILD_ONLY=1 make test-integration
+
+      # tiers B and T results ride along and end up in test-full-results too
+      - name: Upload builds
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-full-builds
+          path: tests/results/
+          if-no-files-found: error
+          retention-days: 1
+
+  emu:
+    name: Tier U + tier I in JNEXT
+    needs: build
+    # also after a failed build: the JNEXT runs then account it as CASE B-01 FAIL
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Download builds
+        uses: actions/download-artifact@v4
+        with:
+          name: test-full-builds
+          path: tests/results
+
+      - name: Install JNEXT ${{ env.JNEXT_PKG_VERSION }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/$JNEXT_DEB" "$JNEXT_DEB_URL"
+          echo "$JNEXT_DEB_SHA256  $RUNNER_TEMP/$JNEXT_DEB" | sha256sum -c -
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends "$RUNNER_TEMP/$JNEXT_DEB"
+          QT_QPA_PLATFORM=offscreen jnext --version
+
+      - name: Restore SD card from cache
+        id: card-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/jnext-card
+          key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
+
+      - name: Fetch SD card (cache miss)
+        if: steps.card-cache.outputs.cache-hit != 'true'
+        run: |
+          cfg="$RUNNER_TEMP/jnext-provision"
+          env QT_QPA_PLATFORM=offscreen JNEXT_CONFIG_DIR="$cfg" \
+              jnext --headless --sdcard-download-confirm --delayed-automatic-exit 2 2>&1 \
+              | tr '\r' '\n' | grep -v '^Downloading SD-card image'
+          mkdir -p ~/jnext-card
+          mv "$cfg/sdcard/jnext-sdcard.img" ~/jnext-card/
+          rm -rf "$cfg"
+
+      # never cache a card that is not the reference
+      - name: Check SD card SHA-256
+        run: |
+          echo "card cache hit: ${{ steps.card-cache.outputs.cache-hit }}"
+          echo "$JNEXT_SD_SHA256  $HOME/jnext-card/jnext-sdcard.img" | sha256sum -c -
+
+      - name: Save SD card to cache
+        if: steps.card-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/jnext-card
+          key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
+
+      - name: Tier U (NOBUILD=1 FULL=1 make test-units)
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 FULL=1 make test-units
+
+      # tier I runs even if tier U failed
+      - name: Tier I (NOBUILD=1 make test-integration)
+        if: success() || failure()
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 make test-integration
+
+      - name: Upload test results (never the card)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-full-results
+          path: |
+            tests/results/
+            !tests/results/**/jnext/**
+          if-no-files-found: warn
