@@ -35,10 +35,14 @@ see TEST-PLAN.md §3.4).
   `jnext-sdcard.img` with SHA-256
   `5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c`
   (set `JNEXT_SD_SHA256` to it). The image is never committed.
-- Build container the references are made with: `zxjogv/rage1-z88dk`, to be
-  pinned by digest in task 15 (the CI spike used
-  `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`).
-  The host's z88dk builds different tapes (TEST-PLAN.md §9).
+- Build container the references are made with: `zxjogv/rage1-z88dk`
+  pinned by digest
+  `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`
+  (Fedora 40, perl 5.38), as in `.github/workflows/test-fast.yaml`.
+  The host's z88dk builds different tapes (TEST-PLAN.md §9). To run the
+  CI commands locally in it (the image has no rsync, which `make new-game`
+  needs, so install it first as the workflow does):
+  `podman run --rm -e LANG=C -v "$PWD:/src/rage1:Z" -w /src/rage1 docker.io/zxjogv/rage1-z88dk@sha256:<digest> bash -c 'dnf install -y -q rsync && make test-build'`
 
 Every reference change made by `make test-update-refs` must be reviewed
 before it is committed.

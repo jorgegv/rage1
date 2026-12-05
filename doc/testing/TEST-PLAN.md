@@ -1442,9 +1442,10 @@ checked-in reference.
 
 ## 9. CI
 
-Today CI (`.github/workflows/build-test-games.yaml`) only builds the 13
-games on pushes to `main`, in the unpinned `zxjogv/rage1-z88dk:latest`
-image.
+Before task 15, CI (`.github/workflows/build-test-games.yaml`) only built
+the 13 games on pushes to `main`, in the unpinned
+`zxjogv/rage1-z88dk:latest` image. Task 15 replaced it with `test-fast`
+(`.github/workflows/test-fast.yaml`).
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
@@ -1474,8 +1475,10 @@ image.
   So builds dominate and emulation is negligible: per-job JNEXT setup is
   under 1 min and a run is seconds. **Budgets**: `test-fast` builds about
   20 games (20 × 37–83 s, about 28 min at the 13-game average) plus tier T
-  and the container start: ≤ 35 min. `test-emu` makes 23 tier U builds
-  (small, like `minimal`: about 50 s each, about 19 min) and the 13 games of
+  and the container start: ≤ 35 min (the spike-time estimate; tier B is 23
+  builds since task 13, see "`test-fast` as built"). `test-emu` makes 23
+  tier U builds (small, like `minimal`: about 50 s each, about 19 min) and
+  the 13 games of
   tier I (about 18 min), plus JNEXT setup and runs (a few minutes): about
   40 min, ≤ 45 min. If task 22 measures more, tier U and tier I go in two
   parallel jobs (each job has its own checkout and `build/`, so this needs
@@ -1492,7 +1495,37 @@ image.
 - **Container**: pin the image (built from `docker/`) by digest; Perl test
   dependencies (`Test::More` is core). The spike's run 47503876542 used
   `zxjogv/rage1-z88dk:latest` with digest
-  `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`.
+  `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`,
+  and `test-fast` pins that digest (Fedora 40, perl 5.38.2, prove, git
+  2.44). It has every Perl module that `tests/` and the tools under test
+  use (only `Modern::Perl` is missing, used by `tools/itemgen.pl`,
+  `dsopt.pl`, `xorenc.pl` and `xordec.pl`, which no test runs), but no
+  `rsync`, which `make new-game` (the B-01@template build) needs: the job
+  installs it with `dnf install -y -q rsync` (34 s on CI, 14 s locally;
+  Fedora 40 is past its end of life, so this step breaks when its
+  repositories are archived: then rsync goes into `docker/Dockerfile`
+  with the next image).
+  `docker/Dockerfile` starts `FROM fedora:latest` and
+  `build-z88dk-docker.yaml` pushes `:latest` on every Dockerfile change, so
+  a rebuilt image is a new toolchain: moving the pin is a deliberate change
+  made together with the reference files.
+- **`test-fast` as built** (task 15): one job in the pinned container,
+  triggered by `push` and `pull_request` on all branches (a PR from a branch
+  of the repository therefore runs it twice) and `workflow_dispatch`; steps
+  `make test-build` then `make test-tools` (tier T runs even when tier B
+  failed, but never at the same time), each failing the job on any failed
+  case (`tl_summary` / `prove` exit status); `tests/results/` (build logs,
+  `build.cases`, `tools.log`) is uploaded as the `test-fast-results`
+  artifact on every run; `timeout-minutes: 60` guards against a hang (the
+  35-minute budget is a target, not the limit); `permissions: contents:
+  read`, since the job builds pushed and PR code. First CI run 47523394433:
+  26 min 33 s (tier B 24 min 19 s, tier T 39 s, artifact 620 KB); run
+  47526001155: 22 min 03 s (tier B 20 min 22 s), both with 16 builds.
+  Measured locally in the pinned image (podman, development host): tier B
+  16 builds (13 games, 2 release, template; 142 PASS) in 26 min, tier T 29
+  files in 1 min. These measurements predate task 13 (#136), which brought
+  tier B to the 23 builds below; the first CI run with them gives the
+  current time.
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
   rebuilds of `minimal` and `default` (3 each): 23 builds. Tier T's
@@ -1644,7 +1677,7 @@ days. Definition of done for every task that adds tests: the tests run in
 12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
 13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b. Done: B-04, B-12, B-13, B-16a/b in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t`; B-15, B-14a/b (`<game>@repro` runs) and the `maxds` build (`tests/build/maxds_pad.pl`) in `tests/build/run.sh` (§4).
 14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional).
-15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`.
+15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`. As built (#138): `.github/workflows/test-fast.yaml`, §9 "`test-fast` as built".
 
 **Phase 2 — tool tests (tier T)**
 
