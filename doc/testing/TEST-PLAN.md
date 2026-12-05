@@ -369,10 +369,31 @@ the same way, for POSTCHECK; they are not accounted.
 
 ### 3.4 JNEXT runner (`tests/lib/jnext.sh`)
 
+`jnext.sh` finds and checks the binary and the SD card, isolates the run,
+runs JNEXT once and leaves the artifacts in the run directory. It does not
+judge the run: it exits with JNEXT's own status (124 when the wall-clock
+timeout fires; 2 when JNEXT was not started: bad usage, no binary, no card,
+card checksum mismatch, missing input; the JNEXT command exits 2 only on a
+script `exit 2`, which tests never use). Every
+verdict on the artifacts — `CASE`/`EV` line extraction from `run.log` and
+`magic.out`, the log fail-safes, the missing-card lines and the `MUTATE`
+check below — is made by `testlib.sh` (task 1), from `run.log`,
+`magic.out` and that exit status.
+
+```
+tests/lib/jnext.sh --out DIR --machine 48k|128k --tap FILE --map FILE \
+                   --script FILE --frames N [-- EXTRA_JNEXT_ARGS...]
+```
+
+Environment: `JNEXT`, `JNEXT_SD_CARD`, `JNEXT_SD_SHA256`, `JNEXT_VERSION`,
+`JNEXT_TIMEOUT` (wall-clock guard in seconds, default `60 + N/100`). A
+signal to `jnext.sh` is passed on to JNEXT.
+
 - **Binary**: `$JNEXT`, else `jnext` on `PATH`. The version used for the
   references is pinned in `tests/Makefile` (`JNEXT_VERSION`); a different
   version produces a warning in the summary (results may legitimately
-  differ). Several versions may be installed (on the development host,
+  differ): `jnext.sh` writes a `WARNING:` line to `jnext.out` when it
+  differs from `$JNEXT_VERSION`. Several versions may be installed (on the development host,
   `/usr/bin/jnext` is 1.5.0 and the source build is 1.5.1), so the runner
   always prints which binary and version it used.
 - **Environment**: run as `env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen
@@ -382,14 +403,20 @@ the same way, for POSTCHECK; they are not accounted.
   config: `$JNEXT_SD_CARD` (always set in CI), else the default card under the
   real `~/.jnext/sdcard/` (`jnext-sdcard.img`, then
   `cspect-next-1gb-fixed.img`). It fails (not
-  skips) if none exists, because JNEXT itself exits 0 with only a warning
-  when the card is missing (Appendix A), and it also fails the test if the
+  skips, exit 2) if none exists, because JNEXT itself exits 0 with only a warning
+  when the card is missing (Appendix A), and `testlib.sh` also fails the test if the
   run log contains `will not boot` or `could not extract`. `--sdcard-readonly`
-  is always passed.
-- **Isolation**: each run gets its own `JNEXT_CONFIG_DIR` under
-  `tests/results/.../jnext/`. The card lock lives in
+  is always passed. The reference card is the image `jnext
+  --sdcard-download-confirm` fetches, pinned by SHA-256 (never committed):
+  when `$JNEXT_SD_SHA256` is set, `jnext.sh` hashes the card before every
+  run (about 1 s for 1 GB) and refuses a mismatch (exit 2).
+- **Isolation**: each run gets its own `JNEXT_CONFIG_DIR`, `<run dir>/jnext/`,
+  recreated empty for every run. The card lock lives in
   `$JNEXT_CONFIG_DIR/locks/` (user guide `03-first-run/07-upgrading-nextzxos.md`),
-  so separate config dirs let runs share one image [V].
+  so separate config dirs let runs share one image [V]. Each run still
+  mounts its own hard link of the card, `<run dir>/jnext/sdcard.img`,
+  removed when `jnext.sh` exits; when the link cannot be made (card on
+  another filesystem) the card path itself is mounted.
 - **Command shape**:
   ```
   jnext --headless --sdcard-readonly --sdcard <card> --machine <48k|128k> \
@@ -403,24 +430,32 @@ the same way, for POSTCHECK; they are not accounted.
   0xCAFF: JNEXT decodes all 16 bits and swallows matching writes, so the port
   must not be one the engine writes (its low byte must not be 0xFE, or a
   ULA `out (0xFE),a` with that high byte would be swallowed), and A0=1, A1=1
-  keep it clear of the ULA, 0x7FFD and AY decoding. Confirmed in phase 0. The exit bound is
+  keep it clear of the ULA, 0x7FFD and AY decoding. Checked in task 2 on
+  `minimal` (48K): a script's `out 0xCAFF` bytes arrive in `magic.out` as
+  one line, and the engine wrote nothing else to it over 3000 frames
+  (boot, menu, game loop with no input). The exit bound is
   always set, in frames. A wall-clock `timeout` wraps the process only as a
-  guard against an emulator hang.
-- **Fail-safes on the log**: any `ASSERT FAILED`, `SCRIPT STOP` or
+  guard against an emulator hang. A run stopped by the timeout or a signal
+  leaves `run.log` empty (JNEXT 1.5.1 buffers `--log-file`) [V].
+- **Fail-safes on the log** (`testlib.sh`): any `ASSERT FAILED`, `SCRIPT STOP` or
   `SCRIPT ERROR` line fails the run even if the exit status is 0 (JNEXT has
   no exit-time hook; an assertion logged in `on stop` after `exit 0` does
   not change the status).
 - **Observation-only check**: JNEXT logs a `MUTATE` line for every change a
   script makes to the machine (`MUTATE mem`, `MUTATE reg`, `MUTATE port
-  out`, `MUTATE audio mute mask`, ...), including input. The runner fails a
+  out`, `MUTATE audio mute mask`, ...), including input. `testlib.sh` fails a
   test on any `MUTATE` line except: input (`MUTATE key matrix`, `MUTATE key
   pulse`, `MUTATE joystick`); a `MUTATE reg HL` line that directly follows
   the `SRAND` log line of the seed fix (§3.8; MUTATE lines carry no frame or
   rule tag, so adjacency is the only link); anything at all when `test.conf`
   declares `MUTATES=1` (with the reason in a comment). Snapshots saved as
   artifacts use `.szx`: saving a 48K `.sna` pushes PC onto the guest stack.
-- **Artifacts** per run: `run.log`, `magic.out`, screenshots, audio CSV,
-  profile data. JNEXT is started in the run's results directory (its
+- **Artifacts** per run: `run.log`, `magic.out`, `jnext.out` (the
+  runner's report: binary and version, card, command line, exit status),
+  `test-main.map`, screenshots, audio CSV, profile data. CI never uploads
+  `jnext/` (a run killed with SIGKILL leaves the card hard link there);
+  `jnext.sh` writes a `.gitignore` of `*` into it so the link is never
+  committed. JNEXT is started in the run's results directory (its
   `--load`, `--map`, `--script` and `--sdcard` arguments absolute), so the
   relative paths of `screenshot` and the other capture actions land there
   (a capture into a missing directory makes the run exit 1). CI uploads them on failure (file names contain no `:`; to be confirmed by
@@ -1293,7 +1328,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 0 — infrastructure**
 
 1. (M) `tests/` layout, `tests/Makefile`, top-level `make test*` targets, `testlib.sh` with per-case accounting (and T-lib-01) (PASS/FAIL/XFAIL/XPASS/MISSING/SKIP), `test.conf` parsing (variants, targets, cases with `@target`, PRIMARY, XFAIL keys, FRAMES, MUTATES, POSTCHECK), `tests/README.md`. `testlib.sh` also extracts the `CASE` lines from `run.log`/`magic.out` and applies the `run.log` checks (fail-safes, missing-card lines, MUTATE); see §3.3, "Where the accounting runs".
-2. (M) `tests/lib/jnext.sh`: binary and SD-card discovery and validation, per-run `JNEXT_CONFIG_DIR`, frame bound, log fail-safes, CASE/EV line parsing, MUTATE check, magic port check, artifacts.
+2. (M) `tests/lib/jnext.sh`: binary and SD-card discovery and validation (SHA-256 pin), per-run `JNEXT_CONFIG_DIR` and card hard link, frame bound, wall-clock timeout, magic port check, artifacts, JNEXT's exit status; self-check `tests/tools/lib-jnext.t` (fake jnext). The log fail-safes, CASE/EV line parsing and the MUTATE check are in `testlib.sh` (task 1).
 3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1/Q2; set the §9 budgets.
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.
 5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02.
