@@ -1780,7 +1780,13 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     11 s (52 PASS, 8 XFAIL over 4 runs), tier I 3 s (2 PASS). With `hero`
     (#147) the full matrix is 9 tier U builds (about 13 min), so about 1 h
     today plus container, runner and JNEXT setup; it grows by about
-    50–90 s per tier U variant@target and per tier I game.
+    50–90 s per tier U variant@target and per tier I game. Verified on CI
+    (#146, a temporary `push` trigger since reverted): run 47557455355
+    green in 51 min 13 s (tier B 215 PASS, 36 XFAIL; B-21 boots 4 PASS,
+    4 XFAIL D-31; tier U full matrix 131 PASS, 17 XFAIL, 9 SKIP over 9
+    runs; tier I 2 PASS). The run before it, 47550295966, failed every
+    128K tier U run for lack of the Perl YAML module on the host, now
+    installed.
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
   rebuilds of `minimal` and `default` (3 each): 23 builds. Task 14 adds
