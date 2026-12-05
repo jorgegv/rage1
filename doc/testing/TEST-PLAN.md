@@ -260,7 +260,29 @@ with `FULL=1`), and accounts each case per variant and target.
 
 `common/` holds a minimal working game (one screen, hero, one enemy sprite,
 basic btiles, a DEBUG_AREA, a menu that selects the keyboard without
-waiting), so a program only adds what its subsystem needs.
+waiting), so a program only adds what its subsystem needs. The hero has a
+weapon (`BULLET`, as in `minimal`): a 128K game whose hero has none does
+not link (D-52, #193), so no program can drop it; a program changes it with a
+`BULLET` line in `hero.extra`.
+
+**As built (task 7).** `tests/lib/stage.sh <program> <variant> <target>
+<outdir>` does steps 1–3; the fragments are `game_config.extra` and
+`hero.extra` at the top of `common/`, of the program directory and of
+`variants/<variant>/` (all optional). It fails on a fragment that sets
+`ZX_TARGET` or `SPRITE_ENGINE`, on more than one `LOADING_SCREEN` line and
+on a staged game without exactly one `END_HERO`. `tests/lib/run-units.sh`
+(`make test-units`) does steps 4–5 for each variant@target, one at a time:
+everything of a run is in `tests/results/<program>/<variant>@<target>/`
+(`game/`, `build.log`, `build.cases`, the build artifacts of step 5 plus
+`engine/src/interrupts.c.lis` for `jdspp.pl --isr-lis`, `offsets.c.lis`,
+`test.jds.out`, then `jnext.sh`'s `run.log`, `magic.out`, `jnext.out`,
+captures and `.pos` files, `scr.cases`, `postcheck.cases`). B-01 also fails
+when `features.h` lacks the requested target's `BUILD_FEATURE_ZX_TARGET_*`
+or `BUILD_FEATURE_SPRITE_ENGINE_*` (a staging error must not run one build
+four times). The script is `jdspp.pl --guards u -I <program dir> -I
+tests/lib`, with the banked map, `bank_bins.cfg` and codeset maps on 128K.
+`FRAMES` is required in a tier U `test.conf`. Each run prints its build and
+run times.
 
 Builds are serial (the build system uses one shared `build/` directory and
 writes artifacts to the repository root). Parallel builds need per-build
@@ -307,10 +329,17 @@ runner checks each case against `test.conf`:
   (every case except the build checks `B-nn`; `.scr` and POSTCHECK cases
   included — `scrcmp.pl` and POSTCHECK run after any exit) of that run
   that did not pass (reported FAIL, or unreported) are **at
-  least one, and all of them XFAIL** for that variant and target; reported
-  cases keep their own verdicts. (So exit 3 with every case passed is a
-  failure: a final `rt_done` assertion or a late guard hit is never
-  hidden.) Exit 1 (load or script error, a capture never written when
+  least one, and all of them XFAIL** for that variant and target, **and
+  either at least one XFAIL case is unreported** (the case whose defect
+  plausibly stopped the run) **or every runtime case of the variant is
+  XFAIL-listed** (a variant that runs one defect's case alone, where the
+  stop can hide nothing else); reported cases keep their own verdicts. (So
+  exit 3 with every case passed is a failure, and so is exit 3 in a mixed
+  variant after every XFAIL case has reported, PASS or FAIL: a final
+  `rt_done` assertion or a late guard hit is never hidden. Task 7 found the
+  earlier rule, without the last condition, accounting a guard hit after
+  every case had reported as XFAIL in any variant with an XFAIL case that
+  reports FAIL, e.g. `collision` base with U-collision-05-cell32.) Exit 1 (load or script error, a capture never written when
   nothing failed before it), a signal, the wall-clock timeout, a `SCRIPT
   ERROR` line and the missing-card lines always fail the run. A clean exit
   falls back to the normal per-case rules (so a fixed defect shows up as
@@ -326,8 +355,12 @@ runner checks each case against `test.conf`:
   (D-30) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, U-collision-03 D-04,
   U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
-  variant (at most one such case per variant). Either
-  way the exception above can XFAIL it without hiding other cases.
+  variant (at most one such case per variant). A case alone in its
+  variant (its `CASES_<variant>` lists nothing else) is XFAILed by the
+  exception even when it reports its FAIL before the stop (U-btile-06,
+  U-game_state-03); a case run last is XFAILed only while it is
+  unreported, so a stop after it has reported fails the run, as would any
+  later guard hit.
 - A case that has captures reports them as a separate case `<id>.scr`
   (listed in `CASES_*` like any other), produced by `scrcmp.pl`; a case
   with several captures names them `<id>.<n>`, and `<id>.scr` fails with
@@ -377,6 +410,21 @@ exist yet makes its `make test-*` target print `NOT IMPLEMENTED` and fail.
 `tests/tools/T-lib-01.t`, with one fixture directory per scenario under
 `tests/tools/fixtures/lib-01/`. `tl_ev_lines` extracts the `EV` lines
 the same way, for POSTCHECK; they are not accounted.
+
+**Reference update, tier U** (task 7, as built). `make test-update-refs`
+sends `U-*` names to `tests/lib/run-units.sh` and `I-*` names to
+`tests/lib/run-integration.sh` (any other name that is not a tier T test is
+an error); `ONLY=U-x-nn,...` runs `run-units.sh` with `UPDATE_REFS=1`: every
+variant@target of `VARIANTS` (full matrix) whose `CASES_*` lists a named
+case (`U-x-nn` or `U-x-nn.scr`) is run, and before `scrcmp.pl` each capture
+`<name>.scr` of a named case is copied, with its `.pos` (a `.pos` the run
+did not write is removed), to the reference the §3.2 lookup resolves; a
+shared reference (`<name>.scr`, or a new one) is written only by the first
+of those pairs. The runner cannot read the per-target notes of the test
+tables, so a new per-backend or per-target reference is created by hand
+the first time (e.g. by copying the shared one to `<name>@<target>.scr`);
+updates then rewrite it. `POSTCHECK` gets `UPDATE_REFS` in its environment
+and updates its own references.
 
 ### 3.4 JNEXT runner (`tests/lib/jnext.sh`)
 
@@ -1088,7 +1136,7 @@ D-21). Fixture-driven, no emulator:
 
 | ID | Pri | Test |
 |---|---|---|
-| T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → XFAIL when XFAIL-listed; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
+| T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → run FAIL even when XFAIL-listed if the variant has other runtime cases (every XFAIL case reported, task 7), XFAIL when another XFAIL case is unreported or when the case is alone in its variant; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract` |
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
@@ -1160,6 +1208,16 @@ subsystem programs own the end-to-end effect (for example `map` owns
 | U-collision-03 | P1 | scn | a bullet overlapping two enemies kills one enemy and `active_bullets` decrements once (D-04) |
 | U-collision-04 | P2 | scn | inactive enemies never collide |
 | U-collision-05 | P2 | rt | pure helpers: `pixel_to_cell_coord` / `cell_to_pixel_coord` over their whole range (including cell 32, the D-12 oracle) and `hotzone_is_inside`. This is the home copy; on 128K the bullet code uses the banked copy in `engine/banked_code/128/util.c`, covered by U-bullet-03 @128:sp1 |
+| U-collision-05-cell32 | P2 | rt | the D-12 oracle of U-collision-05 as a case of its own (§3.3): `cell_to_pixel_coord(32)` is 256; XFAIL D-12 |
+
+As built (task 7): U-collision-01 and U-collision-05 (with -cell32) are `rt`
+cases run in `USER_INIT` (they need no game state); the program ends at the
+first `USER_GAME_LOOP` call (`rt_done`), so every run also boots, passes
+the menu and draws the first screen under the standard guards. U-collision-01
+puts a box against each side of a 16x16 box (8 px apart, touching, 1..6 px
+overlap; both argument orders), plus diagonal, nested, mixed-size and
+screen-edge boxes: two boxes collide only with at least 5 px of overlap on
+both axes. U-collision-02..04 come with task 26.
 
 ### 6.4 `hero`
 
@@ -1497,7 +1555,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code | U-enemy-03 |
 | D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code | U-btile-06 |
-| D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code | U-bullet-03 (48K and 128K copies), U-collision-05 |
+| D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
 | D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code | T-datagen-03 |
 | D-14 | tools | `file_to_compressed_bytes` runs the compressor through a shell and ignores its non-zero exit status: a missing compressor dies later with a misleading "Could not open ….zx0", and a compressor that fails but leaves an output file goes unnoticed; it also leaves temp files | code | T-file-01 |
 | D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code | T-banktool-03 |
@@ -1537,6 +1595,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-49 | loadertool | The decompression overlap check (`tools/loadertool.pl:151-153`) only tests whether a compressed SUB's ORG start lies inside another SUB: a decompressed range that starts below a later in-place SUB and covers it is accepted; #190 | run | T-loader-02 |
 | D-50 | tools | `mapgen.pl` silently drops map cells that match no BTILE: the cell is marked checked (`tools/mapgen.pl:802`) before the BTILE index lookup (`:814`), so the unchecked-cells error (`:1206`) never fires and mapgen exits 0; MAPGEN-DESIGN.md says unidentified cells are reported (a fix must still accept hotzone-colour cells); #191 | run | T-mapgen-02 |
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
+| D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -1573,7 +1632,7 @@ days. Definition of done for every task that adds tests: the tests run in
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.
 5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02. *Done* (#128): validation in §3.7, capture in §3.6, footprints and `.pos` in §3.8; no reference files committed yet.
 6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist (and T-lib-05).
-7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template.
+7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template. As built (#130): §3.2 "As built", the reference update in §3.3, `collision` in §6.3 (U-collision-01, -05, -05-cell32 XFAIL D-12); found D-52 (#193).
 8. (M) Tier I harness (§3.10, `tests/lib/run-integration.sh`): per-game build cache, `RELEASE=1` staging, offsets per game, end-of-game verdict points, `SHARED=`, the `EV` trace hooks (§3.8); `tests/00regression/minimal` migrated to `I-minimal-boot` with a `.scr` reference.
 9. (S) Settle Q6 (intended behaviours) and record the answers in this document, before the tests that depend on them are written. Done: §13 (owner, 2026-12-05).
 10. (S) Remove the dead `tests` make targets (D-24) and `tests/00regression/`; update or retire what points to it (`.claude/skills/jnext-regression`, `doc/ADDING-JSP-SPRITES.md`); move historical experiments (Q5); retire `layout/` and `szxdata/` (§11); fix the doc mismatches in D-23.
@@ -1879,7 +1938,7 @@ sections named in each heading.
 - [ ] U-collision-02 Hero–enemy hit handled once
 - [ ] U-collision-03 Bullet over two enemies kills one (D-04)
 - [ ] U-collision-04 Inactive enemies never collide
-- [ ] U-collision-05 Coordinate and hotzone helpers
+- [ ] U-collision-05 Coordinate and hotzone helpers (`-cell32` XFAIL D-12)
 
 #### hero
 
