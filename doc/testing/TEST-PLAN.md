@@ -1371,8 +1371,8 @@ the 13 games on pushes to `main`, in the unpinned
   use (only `Modern::Perl` is missing, used by `tools/itemgen.pl`,
   `dsopt.pl`, `xorenc.pl` and `xordec.pl`, which no test runs), but no
   `rsync`, which `make new-game` (the B-01@template build) needs: the job
-  installs it with `dnf install -y rsync` (14 s; Fedora 40 is past its end
-  of life, so this step breaks when its repositories are archived: then
+  installs it with `dnf install -y -q rsync` (34 s on CI, 14 s locally;
+  Fedora 40 is past its end of life, so this step breaks when its repositories are archived: then
   rsync goes into `docker/Dockerfile` with the next image).
   `docker/Dockerfile` starts `FROM fedora:latest` and
   `build-z88dk-docker.yaml` pushes `:latest` on every Dockerfile change, so
@@ -1386,8 +1386,10 @@ the 13 games on pushes to `main`, in the unpinned
   case (`tl_summary` / `prove` exit status); `tests/results/` (build logs,
   `build.cases`, `tools.log`) is uploaded as the `test-fast-results`
   artifact on every run; `timeout-minutes: 60` guards against a hang (the
-  35-minute budget is a target, not the limit). Measured locally in the
-  pinned image (podman, development host, before the first CI run): tier B
+  35-minute budget is a target, not the limit); `permissions: contents:
+  read`, since the job builds pushed and PR code. First CI run 47523394433:
+  26 min 33 s (tier B 24 min 19 s, tier T 39 s, artifact 620 KB).
+  Measured locally in the pinned image (podman, development host): tier B
   16 builds (13 games, 2 release, template; 142 PASS) in 26 min, tier T 29
   files in 1 min. The B-14 rebuilds (task 13) are not in tier B yet, so
   "about 20 builds" is 16 today.

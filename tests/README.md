@@ -40,8 +40,9 @@ see TEST-PLAN.md §3.4).
   `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`
   (Fedora 40, perl 5.38), as in `.github/workflows/test-fast.yaml`.
   The host's z88dk builds different tapes (TEST-PLAN.md §9). To run the
-  CI commands locally in it:
-  `podman run --rm -e LANG=C -v "$PWD:/src/rage1:Z" -w /src/rage1 docker.io/zxjogv/rage1-z88dk@sha256:<digest> make test-build`
+  CI commands locally in it (the image has no rsync, which `make new-game`
+  needs, so install it first as the workflow does):
+  `podman run --rm -e LANG=C -v "$PWD:/src/rage1:Z" -w /src/rage1 docker.io/zxjogv/rage1-z88dk@sha256:<digest> bash -c 'dnf install -y -q rsync && make test-build'`
 
 Every reference change made by `make test-update-refs` must be reviewed
 before it is committed.

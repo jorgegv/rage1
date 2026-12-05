@@ -10,6 +10,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# the job builds pushed and PR code: the token only needs to read the repository
+permissions:
+  contents: read
+
 jobs:
   test-fast:
     name: Tier B + tier T
