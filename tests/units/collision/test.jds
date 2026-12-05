@@ -1,0 +1,7 @@
+; collision: every case is an rt case (game_src/collision_tests.c), run in
+; USER_INIT; the program ends at the first game-loop iteration (rt_done).
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+on execute @rt_done do
+    exit 0
+end
