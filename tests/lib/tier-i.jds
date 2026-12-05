@@ -4,8 +4,8 @@
 ;     #include "tier-i.jds"
 ;
 ; (tests/lib/run-integration.sh preprocesses with jdspp.pl --offsets, -I on
-; the scenario directory, the SHARED= directory, tests/lib and the game's build
-; cache, which holds the generated endgame.jds included below.)
+; the scenario directory, the SHARED= directory, tests/lib and the run
+; directory, which holds the generated endgame.jds included below.)
 ;
 ; 1. Fixed random seed: run_main_game_loop seeds rand() from current_time,
 ;    which depends on how long init and the menus took. The seed is replaced
@@ -39,6 +39,10 @@
 ;    game; the first gameplay screen is drawn at the end of the first
 ;    iteration), ev_games (games started), and ev_game_end / ev_game_over
 ;    (from endgame.jds).
+;
+; Hooks use @@sym@@ rather than @sym: on 128K a home function at 0xC000 or
+; above then gets the page filter of bank 0 (jdspp.pl), so the same address in
+; a banked page does not fire it.
 
 #include "endgame.jds"
 
@@ -49,18 +53,18 @@ var ev_flags = 0
 var ev_user_flags = 0
 var ev_items = 0
 
-on execute @asm_srand do
+on execute @@asm_srand@@ do
     log "SRAND HL=${HL:x4}"
     set HL = 0x1234
 end
 
-on execute @run_main_game_loop do
+on execute @@run_main_game_loop@@ do
     set ev_iter = 0
     set ev_games = ev_games + 1
     log "EV game_start"
 end
 
-on execute @check_flow_rules do
+on execute @@check_flow_rules@@ do
     set ev_iter = ev_iter + 1
     if ev_iter > 1 and mem16[@game_state + OFF_ENEMIES_KILLED] != ev_killed then
         log "EV killed ${mem16[@game_state + OFF_ENEMIES_KILLED]}"

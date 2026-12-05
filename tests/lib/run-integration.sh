@@ -23,8 +23,7 @@
 # per run, into tests/results/integration/<game>[@release]/: game.tap,
 # main.map, build/generated/, engine/banked_code/banked_code.{bin,map},
 # engine/src/{memory,interrupts}.c.lis (paths relative to the repository root),
-# offsets.c.lis (tests/lib/offsets.sh), endgame.jds (the game's GAME_END /
-# GAME_OVER functions, see tests/lib/tier-i.jds) and build.log. A cache is
+# offsets.c.lis (tests/lib/offsets.sh) and build.log. A cache is
 # reused across runs while its key matches: src.key, the SHA-256 of every
 # tracked or untracked, not ignored, file the build reads (engine, lib, tools,
 # etc, external/jsp, top-level Makefiles and .inc files, the game directory,
@@ -32,9 +31,11 @@
 # line.
 #
 # The script is preprocessed by tests/lib/jdspp.pl (--guards i, --offsets, the
-# build's maps; -I scenario dir, SHARED dir, tests/lib, cache dir) and run by
+# build's maps; -I scenario dir, SHARED dir, tests/lib, run dir) and run by
 # tests/lib/jnext.sh in tests/results/integration/<test ID>/, which also gets
-# trace.ev (the run's EV lines) and the <name>.pos files of the captures.
+# endgame.jds (generated: the game's GAME_END / GAME_OVER functions, included
+# by tests/lib/tier-i.jds), trace.ev (the run's EV lines) and the <name>.pos
+# files of the captures.
 #
 # Environment:
 #   ONLY=I-x,I-y   run only these tests
@@ -71,17 +72,16 @@ ti_toolchain() {
     { zcc 2>&1 || true; } | grep -m1 -E '^zcc ' || true
 }
 
-# ti_src_key <game> <release>: SHA-256 of the build's inputs
+# ti_src_key <game> <release>: SHA-256 of the build's inputs; returns 1 if
+# git cannot list them
 ti_src_key() {
-    local game="$1" release="$2"
-    {
-        echo "game=$game release=$release"
-        git ls-files -z -co --exclude-standard -- engine lib tools etc Makefile Makefile.common \
+    local game="$1" release="$2" a b
+    a=$(git ls-files -z -co --exclude-standard -- engine lib tools etc Makefile Makefile.common \
             Makefile-48 Makefile-128 'zpragma*.inc' mmap.inc "$game" tests/lib/offsets.c tests/lib/offsets.sh |
-            sort -z | xargs -0 -r sha256sum
-        git -C external/jsp ls-files -z -co --exclude-standard |
-            sort -z | (cd external/jsp && xargs -0 -r sha256sum)
-    } | sha256sum | cut -d' ' -f1
+        sort -z | xargs -0 -r sha256sum) || return 1
+    b=$(git -C external/jsp ls-files -z -co --exclude-standard |
+        sort -z | (cd external/jsp && xargs -0 -r sha256sum)) || return 1
+    printf 'game=%s release=%s\n%s\n%s\n' "$game" "$release" "$a" "$b" | sha256sum | cut -d' ' -f1
 }
 
 # ti_target <game dir>: 48 or 128, from the first ZX_TARGET line (as the Makefiles)
@@ -91,8 +91,10 @@ ti_target() {
 
 # ti_endgame <game dir> <out>: endgame.jds, the verdict points of the game's
 # own GAME_END / GAME_OVER functions (§3.8): counters ev_game_end/ev_game_over
-# and an EV line at each call; a function in a codeset is hooked through
-# @@codeset<N>:sym@@. The last GAME_FUNCTION line of each type wins.
+# and an EV line at each call. The function is hooked through @@sym@@ (so a
+# 128K home function at 0xC000 or above gets its page filter), or
+# @@codeset<N>:sym@@ when it is in a codeset. The last GAME_FUNCTION line of
+# each type wins.
 ti_endgame() {
     local dir="$1" out="$2" type ev line name cs sym
     {
@@ -106,7 +108,7 @@ ti_endgame() {
             [ -n "$line" ] || continue
             name=$(echo "$line" | grep -oE 'NAME=[A-Za-z0-9_]+' | cut -d= -f2)
             cs=$(echo "$line" | grep -oE 'CODESET=[0-9]+' | cut -d= -f2 || true)
-            if [ -n "$cs" ]; then sym="@@codeset$cs:$name@@"; else sym="@$name"; fi
+            if [ -n "$cs" ]; then sym="@@codeset$cs:$name@@"; else sym="@@$name@@"; fi
             echo "on execute $sym do set ev_$ev = ev_$ev + 1 log \"EV $ev\" end"
         done
     } > "$out"
@@ -125,7 +127,9 @@ ti_build() {
     fi
     ti_built[$tag]=fail
 
-    key=$(ti_src_key "games/$game" "$release")
+    if ! key=$(ti_src_key "games/$game" "$release"); then
+        tl_err "cannot compute the source key of $tag (git ls-files failed)"; return 1
+    fi
     tc=$(ti_toolchain)
     if [ -f "$cache/ok" ] && [ "$(cat "$cache/src.key")" = "$key" ] &&
        { [ "$NOBUILD" = 1 ] || [ "$(cat "$cache/toolchain")" = "$tc" ]; }; then
@@ -173,8 +177,7 @@ ti_build() {
            cp -r build/generated "$cache/build/" &&
            cp engine/src/memory.c.lis engine/src/interrupts.c.lis "$cache/engine/src/" &&
            { [ "$target" = 48 ] ||
-             cp engine/banked_code/banked_code.bin engine/banked_code/banked_code.map "$cache/engine/banked_code/"; } &&
-           ti_endgame "$gdir" "$cache/endgame.jds"; }; then
+             cp engine/banked_code/banked_code.bin engine/banked_code/banked_code.map "$cache/engine/banked_code/"; }; }; then
         tl_err "could not copy the build of $tag into $cache"; return 1
     fi
     echo "$target" > "$cache/target"
@@ -249,9 +252,10 @@ ti_run() {
         extra+=(--banked-map "$cache/engine/banked_code/banked_code.map")
         [ -f "$cache/build/generated/bank_bins.cfg" ] && extra+=(--bank-bins "$cache/build/generated/bank_bins.cfg")
     fi
+    if [ "$release" = 1 ]; then ti_endgame "$cache/game" "$run/endgame.jds"; else ti_endgame "$GAME" "$run/endgame.jds"; fi
     incs=(-I "$tdir")
     [ -n "$shared" ] && incs+=(-I "$shared")
-    incs+=(-I tests/lib -I "$cache")
+    incs+=(-I tests/lib -I "$run")
 
     if ! perl tests/lib/jdspp.pl --target "$target" --map "$cache/main.map" --offsets "$cache/offsets.c.lis" \
             "${extra[@]}" "${cs_maps[@]}" --guards i "${incs[@]}" -o "$run/test.jds.out" "$tdir/test.jds" \
