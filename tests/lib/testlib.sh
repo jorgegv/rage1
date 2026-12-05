@@ -8,13 +8,15 @@
 #
 #   . tests/lib/testlib.sh
 #   tl_conf_load tests/units/<prog>/test.conf
-#   tl_conf_pairs "$FULL" | while read -r variant target; do
-#       ... build, run tests/lib/jnext.sh --out "$dir" ..., status=$? ...
+#   while read -r variant target; do
+#       ... build ...
+#       status=0; tests/lib/jnext.sh --out "$dir" ... || status=$?
 #       tl_account "$variant" "$target" "$status" "$dir" [extra CASE files...]
-#   done
+#   done < <(tl_conf_pairs "$FULL")
 #   tl_summary
 #
-# (the loop must not run in a subshell, or the counters are lost)
+# (the loop must not run in a subshell, e.g. after a pipe, or the counters
+# are lost)
 
 TL_TARGETS="48:sp1 48:jsp 128:sp1 128:jsp"
 
@@ -38,7 +40,7 @@ tl_err() {
 # XFAIL, FRAMES, MUTATES, POSTCHECK (tier U); CASES, GAME, RELEASE, SHARED
 # (tier I, no variants). Returns 1 with a message on any error.
 tl_conf_load() {
-    local conf="$1" v e var id ts t rc=0
+    local conf="$1" v e var id t rc=0
     local -A tl_vt=()
 
     for v in $(compgen -v CASES_ || true); do unset "$v"; done
@@ -64,7 +66,7 @@ tl_conf_load() {
 
     for e in $VARIANTS; do
         v=${e%%@*}
-        if [ "$v" = "$e" ] || ! [[ "$v" =~ ^[A-Za-z0-9_]+$ ]]; then
+        if [ "$v" = "$e" ] || [ -z "${e#*@}" ] || ! [[ "$v" =~ ^[A-Za-z0-9_]+$ ]]; then
             tl_err "$conf: VARIANTS entry is not <variant>@<target>[,<target>...]: '$e'"; rc=1; continue
         fi
         if [ -n "${tl_vt[$v]-}" ]; then tl_err "$conf: variant '$v' listed twice in VARIANTS"; rc=1; fi
@@ -78,7 +80,7 @@ tl_conf_load() {
 
     for e in $PRIMARY; do
         v=${e%%@*}
-        if [ "$v" = "$e" ] || [ -z "${tl_vt[$v]-}" ]; then
+        if [ "$v" = "$e" ] || [ -z "${e#*@}" ] || [ -z "${tl_vt[$v]-}" ]; then
             tl_err "$conf: PRIMARY entry '$e' names no variant of VARIANTS"; rc=1; continue
         fi
         for t in $(echo "${e#*@}" | tr ',' ' '); do
@@ -92,6 +94,7 @@ tl_conf_load() {
         for e in ${!var-}; do
             id=${e%%@*}
             if [ "$id" != "$e" ]; then
+                if [ -z "${e#*@}" ]; then tl_err "$conf: $var: empty target list in '$e'"; rc=1; fi
                 for t in $(echo "${e#*@}" | tr ',' ' '); do
                     if ! [[ " $TL_TARGETS " == *" $t "* ]]; then tl_err "$conf: $var: unknown target '$t' in '$e'"; rc=1; fi
                 done
@@ -156,17 +159,32 @@ tl_xfail_issue() {
     return 1
 }
 
+# tl_tag_lines <tag> <file>...  (internal)
+tl_tag_lines() {
+    local tag="$1" f
+    shift
+    for f in "$@"; do
+        [ -f "$f" ] || continue
+        sed -E 's/^.*\[jds F:[0-9]+ C:[0-9]+\] //; s/ \[client [0-9]+\]$//; s/\r$//' "$f" |
+            grep -E "^$tag( |\$)" || true
+    done
+}
+
 # tl_case_lines <file>...
 # Prints the CASE lines of the given files (run.log, magic.out, build check,
 # scrcmp.pl and POSTCHECK output), with JNEXT's log prefix
 # ("[...] [jds F:n C:n] ") and " [client N]" suffix stripped.
 tl_case_lines() {
-    local f
-    for f in "$@"; do
-        [ -f "$f" ] || continue
-        sed -E 's/^.*\[jds F:[0-9]+ C:[0-9]+\] //; s/ \[client [0-9]+\]$//; s/\r$//' "$f" |
-            grep -E '^CASE( |$)' || true
-    done
+    tl_tag_lines CASE "$@"
+}
+
+# tl_ev_lines <file>...
+# Prints the EV lines (game-event trace, §3.5/§3.8) of the given files
+# (magic.out: rt_event; run.log: script EV lines), stripped like
+# tl_case_lines. They are not accounted: POSTCHECK compares them with a
+# reference trace.
+tl_ev_lines() {
+    tl_tag_lines EV "$@"
 }
 
 # tl_log_problems <run.log> <jnext exit status> <MUTATES>
@@ -222,7 +240,7 @@ tl_account() {
     local v="$1" t="$2" status="$3" dir="$4"
     shift 4
     local label line id verdict detail issue n_bad=0 all_xfail=1 exception=0
-    local n_cases=0 n_skip=0 failed=0
+    local n_runtime=0 n_skip=0 failed=0
     local -a order=() problems=()
     local -A rep=() det=() count=() listed=()
 
@@ -287,7 +305,7 @@ tl_account() {
     esac
 
     for id in "${order[@]}"; do
-        n_cases=$((n_cases + 1))
+        [[ "$id" == B-* ]] || n_runtime=$((n_runtime + 1))
         verdict=${rep[$id]}
         detail=${det[$id]}
         if [ "${count[$id]}" -gt 1 ]; then
@@ -311,7 +329,7 @@ tl_account() {
                 failed=1
             fi
         elif [ "$verdict" = SKIP ] && [ -n "$detail" ]; then
-            n_skip=$((n_skip + 1))
+            [[ "$id" == B-* ]] || n_skip=$((n_skip + 1))
             tl_verdict SKIP "$id" "$label" "$detail"
         else
             tl_verdict ERROR "$id" "$label" "malformed CASE line: 'CASE $id $verdict${detail:+ $detail}'"
@@ -321,7 +339,7 @@ tl_account() {
 
     for id in $(tl_conf_cases "$v" "$t"); do
         [ -n "${count[$id]-}" ] && continue
-        n_cases=$((n_cases + 1))
+        [[ "$id" == B-* ]] || n_runtime=$((n_runtime + 1))
         if [ "$exception" = 1 ] && issue=$(tl_xfail_issue "$id" "$v" "$t"); then
             tl_verdict XFAIL "$id" "$label" "$issue unreported, jnext exit 3"
         else
@@ -330,10 +348,12 @@ tl_account() {
         fi
     done
 
-    if [ "$n_cases" -eq 0 ]; then
+    # build checks (B-nn) always report, so they do not count here; a run of
+    # build checks only (tier B) has n_runtime 0 and is not checked
+    if [ ${#order[@]} -eq 0 ] && [ "$n_runtime" -eq 0 ]; then
         problems+=("no case listed or reported")
-    elif [ "$n_cases" -eq "$n_skip" ]; then
-        problems+=("every case skipped")
+    elif [ "$n_runtime" -gt 0 ] && [ "$n_runtime" -eq "$n_skip" ]; then
+        problems+=("every runtime case skipped")
     fi
 
     for line in "${problems[@]}"; do

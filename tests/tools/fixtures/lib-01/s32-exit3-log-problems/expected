@@ -1,0 +1,5 @@
+PASS    U-x-01 [hang@48:sp1]
+MISSING U-x-05 [hang@48:sp1] listed but not reported
+PROBLEM [hang@48:sp1] SD card problem: [2026-12-05 10:00:00.000] [emulator] [warning] SD card: could not extract the ROMs
+PROBLEM [hang@48:sp1] forbidden MUTATE: [2026-12-05 10:00:00.000] [debugger] [info] MUTATE port out 0x00FE = 0x02 by 2
+RUN     [hang@48:sp1] FAIL

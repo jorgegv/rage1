@@ -242,7 +242,7 @@ CASES_always="U-bullet-01 U-bullet-02 U-bullet-04 U-bullet-06"
 CASES_autofire="U-bullet-02"
 CASES_weapon_item="U-bullet-05"
 CASES_right31="U-bullet-03"
-# known failures: <case>[@<variant>][@<target>]:#issue
+# known failures: <case>[@<variant>][@<target>]:#issue (or :D-nn until filed)
 XFAIL="U-bullet-03@right31:#nnn"
 # optional host-side checks after the run; they print CASE lines too
 POSTCHECK="postcheck.sh"
@@ -332,7 +332,8 @@ runner checks each case against `test.conf`:
 - `SKIP` only for a missing optional prerequisite, or for a behaviour under
   investigation (owner decision 2026-12-05: issues #169–#176; the case reports
   `CASE <id> SKIP #<issue>` until it is decided), always with the reason; a
-  run in which everything is skipped, or with no case listed or reported, fails.
+  run in which every runtime case (not `B-nn`, which always report) is
+  skipped, or with no case listed or reported, fails.
 - A case reports once per run. `USER_GAME_INIT` runs once per game, so in
   programs that play more than one game the `rt` cases there are guarded by
   a run-once flag; a case reported twice is a runner error.
@@ -363,8 +364,8 @@ issue is filed (owner decision 2026-12-05). A tier whose runner does not
 exist yet makes its `make test-*` target print `NOT IMPLEMENTED` and fail.
 `make test` runs every tier and fails if any tier failed. T-lib-01 is
 `tests/tools/T-lib-01.t`, with one fixture directory per scenario under
-`tests/tools/fixtures/lib-01/`. `EV` lines are not accounted: parity
-is checked by POSTCHECK.
+`tests/tools/fixtures/lib-01/`. `tl_ev_lines` extracts the `EV` lines
+the same way, for POSTCHECK; they are not accounted.
 
 ### 3.4 JNEXT runner (`tests/lib/jnext.sh`)
 

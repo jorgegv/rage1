@@ -1,5 +1,6 @@
 SKIP    U-x-01 [plain@48:sp1] #170
 SKIP    U-x-07 [plain@48:sp1] #171
 SKIP    U-x-02.scr [plain@48:sp1] #171
-PROBLEM [plain@48:sp1] every case skipped
+PASS    B-05 [plain@48:sp1]
+PROBLEM [plain@48:sp1] every runtime case skipped
 RUN     [plain@48:sp1] FAIL

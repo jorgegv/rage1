@@ -50,7 +50,7 @@ against the test's `test.conf`:
 | `XFAIL` | the case failed, and is listed in `XFAIL` for this variant and target (known defect, names an issue) | no |
 | `XPASS` | the case is listed in `XFAIL` but passed: the defect is fixed, so remove the `XFAIL` entry | yes |
 | `MISSING` | the case is listed in `CASES_<variant>` but never reported | yes |
-| `SKIP` | a missing optional prerequisite, or a behaviour under investigation (`CASE <id> SKIP #171`); always has a reason | no, unless every case of the run is skipped |
+| `SKIP` | a missing optional prerequisite, or a behaviour under investigation (`CASE <id> SKIP #171`); always has a reason | no, unless every runtime case (not `B-nn`) of the run is skipped |
 | `ERROR` | runner error: the case was reported twice, was reported but is not listed for that variant/target (build checks `B-nn` excepted), or its CASE line is malformed | yes |
 
 The run also fails, with a `PROBLEM` line, on any of these:
@@ -93,7 +93,8 @@ POSTCHECK="postcheck.sh"                                  # optional host-side c
 Targets are `48:sp1`, `48:jsp`, `128:sp1` and `128:jsp` (written `48-sp1`
 in file and directory names). Tier I `test.conf` files have no variants:
 `GAME`, `RELEASE`, `FRAMES`, `CASES`, `XFAIL`, `MUTATES`, `POSTCHECK`,
-`SHARED`. A malformed `test.conf` is rejected with an `ERROR:` line.
+`SHARED`. A `test.conf` with invalid values is rejected with an `ERROR:`
+line (a bash syntax error in it stops the runner with bash's own message).
 
 ## Adding a test
 
@@ -110,8 +111,8 @@ in file and directory names). Tier I `test.conf` files have no variants:
   `test.jds` and `ref/`.
 - Shell runners source `tests/lib/testlib.sh` and use its functions:
   `tl_conf_load`, `tl_conf_pairs`, `tl_conf_cases`, `tl_xfail_issue`,
-  `tl_account <variant> <target> <jnext-exit|-> <run-dir> [extra CASE files...]`
-  and `tl_summary`. The comments in that file describe each function.
+  `tl_account <variant> <target> <jnext-exit|-> <run-dir> [extra CASE files...]`,
+  `tl_summary`, and `tl_ev_lines` (the `EV` event trace, for POSTCHECK). The comments in that file describe each function.
   `tl_account` reads `<run-dir>/run.log` and `<run-dir>/magic.out`, which
   `tests/lib/jnext.sh` writes. Build checks, `scrcmp.pl` and POSTCHECK output
   are passed in as extra files.

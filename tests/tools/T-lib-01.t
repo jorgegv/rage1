@@ -21,7 +21,7 @@ my $fixdir  = "$FindBin::Bin/fixtures/lib-01";
 # runs a bash snippet with testlib.sh sourced; returns (output, exit status)
 sub tl {
     my ( $script, @args ) = @_;
-    open( my $fh, '-|', 'bash', '-c', "set -euo pipefail; . '$testlib'; $script 2>&1", 'bash', @args )
+    open( my $fh, '-|', 'bash', '-c', "set -euo pipefail; . '$testlib'; { $script; } 2>&1", 'bash', @args )
         or die "bash: $!";
     local $/;
     my $out = <$fh> // '';
@@ -41,7 +41,7 @@ sub slurp {
 opendir( my $dh, $fixdir ) or die "$fixdir: $!";
 my @scenarios = sort grep { /^s\d\d-/ && -d "$fixdir/$_" } readdir( $dh );
 closedir( $dh );
-ok( scalar @scenarios >= 30, 'scenarios found' );
+ok( scalar @scenarios >= 35, 'scenarios found' );
 
 for my $s ( @scenarios ) {
     my $dir  = "$fixdir/$s";
@@ -73,6 +73,20 @@ like( $out, qr/runs: 2 ok, 1 failed\nRESULT: FAIL$/, 'summary: failed run counte
 is( $st, 1, 'summary: nothing run exits 1' );
 ( $out, $st ) = tl( 'tl_conf_load "$1"; tl_account plain 48:sp1 0 "$2/s09-skip" >/dev/null; echo "$TL_LAST_RUN"', "$fixdir/test.conf", $fixdir );
 is( $out, "PASS\n", 'TL_LAST_RUN set' );
+
+# --- EV lines (extracted for POSTCHECK, not accounted) ----------------------
+
+my $evdir = "$root/tests/results/T-lib-01/ev";
+system( 'mkdir', '-p', $evdir ) == 0 or die "mkdir $evdir";
+open( my $evf, '>', "$evdir/run.log" ) or die;
+print $evf "[2026-12-05 10:00:00.000] [debugger] [info] [jds F:500 C:280000000] EV SCREEN 2 [client 2]\n"
+    . "[2026-12-05 10:00:00.000] [debugger] [info] [jds F:501 C:280560000] CASE U-x-01 PASS [client 2]\n";
+close( $evf );
+open( $evf, '>', "$evdir/magic.out" ) or die;
+print $evf "EV 3 1\nEVENT not an EV line\nCASE U-x-02 PASS\n";
+close( $evf );
+( $out ) = tl( 'tl_ev_lines "$1/run.log" "$1/magic.out"', $evdir );
+is( $out, "EV SCREEN 2\nEV 3 1\n", 'EV lines extracted from run.log and magic.out' );
 
 # --- test.conf parsing -------------------------------------------------------
 
@@ -120,6 +134,9 @@ my @bad = (
     [ 'XFAIL with bad issue',       qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nXFAIL="U-x-01:#nnn"\n} ],
     [ 'FRAMES not a number',        qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nFRAMES=3k\n} ],
     [ 'MUTATES not 0/1',            qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nMUTATES=2\n} ],
+    [ 'empty VARIANTS target list', qq{VARIANTS="a\@"\nCASES_a="U-x-01"\n} ],
+    [ 'empty PRIMARY target list',  qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nPRIMARY="a\@"\n} ],
+    [ 'empty case target list',     qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01\@"\n} ],
     [ 'missing file',               undef ],
 );
 for my $b ( @bad ) {
