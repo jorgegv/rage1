@@ -22,8 +22,10 @@
 //
 // Lockstep: the hook ends with a HALT, so every iteration starts in a new
 // frame and runs each once-per-frame step (hero move, tile checks, btile
-// animation) exactly once: one iteration is one tick, and the hook counts
-// ticks by counting its own calls.
+// animation) at most once: one iteration is one tick, and the hook counts
+// ticks by counting its own calls. The animation schedule is not counted
+// in ticks but in animation ticks, read from a clock btile, so it does not
+// depend on how often the once-per-frame steps really run (#199).
 //
 // Checks go to per-case accumulators, reported through rt at the end.
 // Variant nostate only triggers the rules of U-btile-06; its test.jds
@@ -100,6 +102,7 @@ static uint16_t tick;			// hook calls (= ticks)
 #define BT_A3		3
 #define BT_D1		6
 #define BT_O1		7
+#define BT_CLK		9	// after H1
 #define CLIPREF_ROW	12
 #define CLIPREF_COL	12
 #define A_ROW		6	// A1..A5: row 6, cols 20, 22, 24, 26, 28
@@ -125,9 +128,15 @@ static uint16_t tick;			// hook calls (= ticks)
 // frames, and a run of the sequence starts SEQUENCE_DELAY frames after the
 // previous one ended, so the last frame stays ANIMATION_DELAY +
 // SEQUENCE_DELAY; one period of First (frames 0, 1, 2) is 3 * A + S.
+// The unit is the animation tick (one run of animate_btiles), counted with
+// the clock btile Clk, whose first frame lasts CLK_DELAY ticks: its frame
+// delay counter starts at CLK_DELAY at each screen draw and goes down by
+// one per tick, so CLK_DELAY - counter is the number of ticks since the
+// draw (the test never runs that long between draws).
 #define ANIM_A		4
 #define ANIM_S		7
 #define PERIOD		( 3 * ANIM_A + ANIM_S )
+#define CLK_DELAY	250
 
 // pixel rows and attributes (game_data/btiles/*.gdata). Pixel row k of:
 // Clip3 cell n: ( n << 4 ) | ( k + 1 ); Anim/Anim2 frame f:
@@ -382,34 +391,19 @@ static uint8_t timed_out( uint8_t check_no ) {
 // U-btile-03: animated btiles
 ////////////////////////////////////////////////////////////////////////////////
 
-// A1 (sequence First = 0, 1, 2) is checked against the documented schedule:
-// after a (re)draw it shows frame 0 and changes to 1 after ANIM_A ticks (or
-// ANIM_A - 1: the tick of the draw may count, the order of draw and
-// animation within a tick is not specified); from that change on (the
-// anchor) it shows 1 for A ticks, 2 for A + S, 0 for A, and so on.
-static uint16_t a1_t0;			// first tick that shows the (re)drawn screen
-static uint16_t a1_anchor;		// tick of a change to frame 1
-static uint8_t a1_sched;		// 1 once the anchor is known
+// A1 (sequence First = 0, 1, 2) is checked against the documented schedule
+// in animation ticks since the last draw (k): frame 0 for ANIM_A ticks,
+// 1 for ANIM_A, 2 for ANIM_A + ANIM_S, then again from 0
+static struct animation_data_s *clk;	// the clock's animation state
+static uint8_t k, k_prev;		// ticks since the draw, now and before
+static uint16_t a1_t0;			// first tick that shows the redrawn screen
 static uint8_t a1, a1_prev;		// A1 in this tick, in the previous one
 
 static void a1_track( void ) {
-    uint16_t o;
-    if ( ! a1_sched ) {
-        if ( a1 == 0 ) {
-            // still the first frame: no longer than ANIM_A ticks
-            if ( tick - a1_t0 >= ANIM_A )
-                chk16( tick - a1_t0, ANIM_A - 1, 1 );
-            return;
-        }
-        chk16( a1, 1, 2 );
-        if ( tick - a1_t0 < ANIM_A - 1 )
-            chk16( tick - a1_t0, ANIM_A - 1, 3 );
-        a1_anchor = tick;
-        a1_sched = 1;
-        return;
-    }
-    o = ( tick - a1_anchor ) % PERIOD;
-    chk16( a1, o < ANIM_A ? 1 : ( o < 2 * ANIM_A + ANIM_S ? 2 : 0 ), 4 );
+    uint8_t o = k % PERIOD;
+    // at most one animation tick per iteration
+    chk( (uint8_t) ( k - k_prev ) <= 1, 1 );
+    chk16( a1, o < ANIM_A ? 0 : ( o < 2 * ANIM_A ? 1 : 2 ), 4 );
 }
 
 // i = 0: A2 (Anim's second sequence, Second = 0, 3: U-btile-03-seq);
@@ -441,6 +435,8 @@ static void phase_03( void ) {
 
     cc = C03;
     a1 = anim_frame( A_ROW, A1_COL );
+    k_prev = k;
+    k = CLK_DELAY - clk->current.frame_delay_counter;
     // A4 is inactive: never drawn, never animated
     chk16( anim_frame( A_ROW, A4_COL ), BLANK, 6 );
 
@@ -451,7 +447,7 @@ static void phase_03( void ) {
             seq_track( 1, 0 );
             // A3 is A1 with state, active: the same frames
             chk16( a3, a1, 5 );
-            if ( a1_sched && tick - a1_anchor >= 2 * PERIOD ) {
+            if ( k >= 2 * PERIOD ) {
                 SET_USER_FLAG( 0x10 );	// DISABLE_BTILE A3
                 go( ST_03_DIS );
             }
@@ -489,18 +485,19 @@ static void phase_03( void ) {
             // shown is still the old one; the new one shows from the next
             chk( ! GET_USER_FLAG( 0x01 ), 10 );
             a1_t0 = tick + 1;
-            a1_sched = 0;
             go( ST_03_AFTER );
             break;
 
         case ST_03_AFTER:
             if ( tick == a1_t0 ) {
-                // the redraw shows the first frame again
+                // the redraw restarts the animation: the first frame
+                // again, at most one tick since the draw
                 chk16( a1, 0, 11 );
+                chk( k <= 1, 2 );
                 break;
             }
             a1_track();
-            if ( ( a1_sched && tick - a1_anchor > PERIOD ) || timed_out( 12 ) )
+            if ( k > PERIOD + ANIM_A || timed_out( 12 ) )
                 go( ST_02_DRAW );
             break;
     }
@@ -721,14 +718,24 @@ static void phase_05( void ) {
 // the screen drawn in the first iteration: the first frame of each animated
 // btile, the initial state of the stateful and harmful btiles
 static void check_start( void ) {
+    uint8_t i;
+    struct animated_btile_s *ab = game_state.current_screen_ptr->animated_btile_data.btiles;
+
     cc = C03;
+    // the clock: the animated btile at Clk's entry
+    for ( i = 0; i < game_state.current_screen_ptr->animated_btile_data.num_btiles; i++ )
+        if ( ab[ i ].btile_pos_id == BT_CLK )
+            break;
+    chk( i < game_state.current_screen_ptr->animated_btile_data.num_btiles, 3 );
+    clk = &ab[ i ].anim;
+    k = CLK_DELAY - clk->current.frame_delay_counter;
+    chk( k <= 1, 2 );
     a1 = anim_frame( A_ROW, A1_COL );
     chk16( a1, 0, 14 );
     chk16( anim_frame( A_ROW, A3_COL ), 0, 14 );
     chk16( anim_frame( A_ROW, A4_COL ), BLANK, 6 );
     seq_track( 0, 1 );
     seq_track( 1, 1 );
-    a1_t0 = tick;
     a1_prev = a1;
     check_04_initial();
     // both harmful cells have the HARMFUL type in the tile-type map

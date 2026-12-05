@@ -34,6 +34,11 @@ BEGIN_SCREEN
 	// and one from SCREEN_DATA with a DEFINE of TYPE=HARMFUL (row 16, col 12:
 	// SCREEN_DATA line 15, cell 11)
 	HARMFUL		NAME=H1	BTILE=Wall1x1	ROW=16 COL=6
+
+	// U-btile-03: the clock (game_src/btile_tests.c): animated, its first
+	// frame lasts 250 animation ticks; after H1, so it does not move the
+	// table entries above
+	DECORATION	NAME=Clk	BTILE=Anim2	ROW=4 COL=28 ANIMATION_DELAY=250 SEQUENCE_DELAY=7 SEQUENCE=Late
 	DEFINE		NAME=HD	DIGRAPH=HH	TYPE=HARMFUL	BTILE=Wall1x1
 	SCREEN_DATA	"                                                            "
 	SCREEN_DATA	"                                                            "
