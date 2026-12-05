@@ -905,12 +905,12 @@ its internals.
 
 | ID | Pri | Test |
 |---|---|---|
-| T-btile-01 | P1 | dedupe property: for every original cell *i*, `arena[off[i]..off[i]+7]` equals the original bytes; arena never larger than the input; same result for any hash seed (XFAIL D-02 for the last part). Inputs: synthetic sets and the `.dmp` fixtures from `tests/cbd_compress/` |
-| T-btile-02 | P2 | tiledef parsing; rotate/mirror identities (mirror∘mirror = id, 4 × rotate = id) |
-| T-png-01 | P2 | PNGFileUtils: attribute extraction on `tests/test.png` (from `tests/test_attr_extract.pl`), mono/colour cells, masks, `PNG_HMIRROR/VMIRROR/ROTATE` |
-| T-file-01 | P2 | `file_to_compressed_bytes`: ZX0 round trip, OFFSET/SIZE, a compressor exiting non-zero makes it die, no temp files left — XFAIL D-14 |
-| T-config-01 | P2 | `etc/rage1-config.yml` loading, `BuildFeatures.pm` parsing |
-| T-arkos-01 | P3 | Arkos2 helper (`arkos2_count_sound_effects`) on the converted songs in `games/default`; `.aks` conversion needs Arkos Tracker at the host path in `etc/rage1-config.yml` and is SKIPped where absent |
+| T-btile-01 | P1 | dedupe property, on `btile_deduplicate_arena_best` (what datagen uses) and on algo2 and jigsaw: for every original cell *i*, `arena[off[i]..off[i]+7]` equals the original bytes; arena never larger than the input; for best and algo2 at most 8 bytes per distinct cell (jigsaw alone does not promise it); exact sizes where the input fixes them (identical cells, no possible overlap, a 7-byte-overlap chain); same result for hash seeds 0–3 (XFAIL D-02 for the last part). Inputs: synthetic sets and the cells of the `.dmp` dumps from `tests/cbd_compress/`, copied as `tests/tools/fixtures/btile/<game>.cells` |
+| T-btile-02 | P2 | tiledef parsing (`games/mapgen` tiledef, synthetic files, every error message with file and line; an invalid type is rejected — XFAIL NEW, today any type is accepted; a whitespace-only line is ignored like a blank one — XFAIL NEW, today it dies); `btile_validate_png_tiledefs`; rotate/mirror identities (mirror∘mirror = id, 4 × rotate = id) and each tiledef transform agrees with the PNG transform mapgen applies with it |
+| T-png-01 | P2 | PNGFileUtils: attribute and bitmap extraction on `tests/test.png` (the call of `tests/test_attr_extract.pl`; the image copied as `tests/tools/fixtures/png/test.png`) and on a synthetic PNG drawn with GD: mono/colour cells, black preferred as PAPER, BRIGHT, palette mapping, multi-cell regions, sprite data and masks by colour with mirrors, `PNG_HMIRROR/VMIRROR/ROTATE` (by hand and as identities). A cell's attribute + bitmap are checked by rendering them. XFAIL NEW: with more than 2 colours the 2 most frequent are not the ones kept, and with 2 non-black colours of equal count the bitmap and the attribute may disagree (the cell renders inverted at random; both from the sort comparator in `extract_colors_from_cell`); `attr_data_from_png` hmirror/vmirror return no attributes for regions over 1 cell (no caller uses them) |
+| T-file-01 | P2 | `file_to_compressed_bytes`: ZX0 round trip through `z88dk-dzx0`, OFFSET/SIZE slices, a slice past the end and a missing input die; a compressor exiting non-zero (with and without output) or missing from `PATH` makes it die naming the compressor, and no temp files are left — XFAIL D-14 (the message, the failing compressor that leaves output, and the temp files) |
+| T-config-01 | P2 | `etc/rage1-config.yml` loading (values read by hand from the file, `banked_functions` against its `- name:` lines, caching), `BuildFeatures.pm` parsing of a features.h in a temporary tree (only `#define BUILD_FEATURE_*` lines, missing file dies, caching) |
+| T-arkos-01 | P3 | Arkos2 helper (`arkos2_count_sound_effects`) on the converted songs in `games/default` and on a synthetic file; `.aks` conversion of the `games/default` songs and effects must equal the converted `.asm` files next to them; it needs Arkos Tracker at the host path in `etc/rage1-config.yml` and each conversion is SKIPped where its tool is absent |
 
 ### 5.3 banktool, loadertool, banked function generator
 
@@ -1392,9 +1392,9 @@ Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 | Item | Decision |
 |---|---|
 | `tests/00regression/` | Runner replaced by `tests/lib/jnext.sh` (fixes D-21); the `minimal` test becomes `I-minimal-boot` with a `.scr` reference. Directory removed once migrated. |
-| `tests/cbd_compress/` | `.dmp` fixtures and the "original vs reconstructed" check reused in T-btile-01 (task 18). Prototype scripts retired. |
+| `tests/cbd_compress/` | Cells of the `.dmp` fixtures (as `tests/tools/fixtures/btile/<game>.cells`) and the "original vs reconstructed" check reused in T-btile-01 (task 18). Prototype scripts retired. |
 | `tests/dataset_bank_optimizer/` | Dataset sizes reused as a T-banktool fixture. |
-| `tests/test_attr_extract.pl`, `tests/test.png` | Become T-png-01; the old script is removed in task 18. |
+| `tests/test_attr_extract.pl`, `tests/test.png` | Become T-png-01 (task 18: its call repeated, the image copied to `tests/tools/fixtures/png/`); the originals move with the experiments in task 10. |
 | `layout/` (+ `szxdata/`) | Earlier tool that prints `game_state` field offsets through the ZX Printer; superseded by `tests/lib/offsets.c` (compile-time, no emulator). Retired with task 10. |
 | `tests/arkos/` | Not reused (hard-coded host paths); the idea of byte-identical player assembly is noted. Moved to `misc/experiments/` with the experiments in task 10 (Q5). |
 | `banked_data`, `banked_engine_migration`, `code_size_opt`, `dataset_optimizer`, `easy-banking`, `forced_org_data`, `local_var_unoptimization`, `test1.c`, `test2.c`, `beeptest.c`, `textbox.c`, `fx.*` | Historical experiments and reports, not tests. Move to `misc/experiments/` (Q5) in phase 0, after confirming nothing references them. |
@@ -1433,7 +1433,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 16. (M) T-datagen-01 … 06 (fixtures per directive family).
 17. (M) T-datagen-07 … 12.
-18. (M) T-btile, T-png, T-file, T-config, T-arkos.
+18. (M) T-btile, T-png, T-file, T-config, T-arkos. As built (#141): `tests/tools/T-btile-01.t`, `T-btile-02.t`, `T-png-01.t`, `T-file-01.t`, `T-config-01.t`, `T-arkos-01.t`; each property shown to catch a mutated copy of its module; new defects are XFAIL keyed NEW until filed (§5.2).
 19. (M) T-banktool, T-loader, T-bfgen.
 20. (S) T-mapgen, T-btilegen, T-png2scr.
 21. (M) T-cov-01 and `tests/coverage/keywords.txt` (report-only until phase 3 is complete).
