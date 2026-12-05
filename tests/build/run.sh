@@ -197,7 +197,7 @@ tb_repro() {
 # Game.gdata. "build" runs make build on it; "data" runs make clean and
 # make config, then the case is make data (datagen as the build runs it).
 # The case passes if make fails, the log has a line matching the extended
-# regex (any case) and neither game.tap nor build/generated/game_data.c
+# regex (case matters) and neither game.tap nor build/generated/game_data.c
 # (removed first) exists afterwards. Appends its CASE line to
 # $RESULTS/invalid/build.cases.
 tb_invalid() {
@@ -224,7 +224,7 @@ tb_invalid() {
     fi
     if [ "$status" -eq 0 ]; then
         echo "CASE $id FAIL make $mode exited 0, see $dir/build.log" >>"$cases"
-    elif ! grep -qiE -- "$regex" "$dir/build.log"; then
+    elif ! grep -qE -- "$regex" "$dir/build.log"; then
         echo "CASE $id FAIL make $mode exit $status without a line matching '$regex', see $dir/build.log" >>"$cases"
     elif [ -e game.tap ] || [ -e build/generated/game_data.c ]; then
         echo "CASE $id FAIL make $mode exit $status, but it left game.tap or build/generated/game_data.c" >>"$cases"
@@ -272,7 +272,11 @@ tb_external() {
 # <game>@build<target>: make build<target> of games/<game>. "reject": make
 # fails with a log line matching the extended regex. "build": make exits 0
 # and the TAP reaches main() in JNEXT on the forced machine
-# (tests/build/boot.jds, BOOT_FRAMES frames).
+# (tests/build/boot.jds, BOOT_FRAMES frames). Only a clean JNEXT run decides
+# B-21: exit 0 (main() reached) or 3 (frame bound, main() not reached) with
+# no run.log problem (tl_log_problems); anything else (cannot start JNEXT,
+# script or load error, timeout, signal) is a harness failure, reported as
+# B-21-run@<tag> FAIL (never XFAIL-listed) with no B-21 verdict.
 tb_forced() {
     local game="$1" zx="$2" expect="$3" regex="${4-}" tag="$1@build$2" dir="$RESULTS/$1@build$2" status=0 jstatus=0
     rm -rf "$dir"
@@ -290,13 +294,24 @@ tb_forced() {
     elif [ "$status" -ne 0 ]; then
         echo "CASE B-21@$tag FAIL make build$zx exit $status, see $dir/build.log"
     else
-        cp game.tap main.map "$dir/"
-        tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" --map "$dir/main.map" \
-            --script tests/build/boot.jds --frames "$BOOT_FRAMES" >"$dir/jnext.log" 2>&1 || jstatus=$?
-        if [ "$jstatus" -eq 0 ]; then
+        local problems=""
+        if ! cp game.tap main.map "$dir/" 2>"$dir/jnext.log"; then
+            jstatus=copy
+        else
+            tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" --map "$dir/main.map" \
+                --script tests/build/boot.jds --frames "$BOOT_FRAMES" >"$dir/jnext.log" 2>&1 || jstatus=$?
+            problems=$(tl_log_problems "$dir/run.log" "$jstatus" 0 | tr '\n' ' ')
+        fi
+        if [ "$jstatus" = copy ]; then
+            echo "CASE B-21-run@$tag FAIL cannot copy game.tap and main.map of the build, see $dir/jnext.log"
+        elif { [ "$jstatus" != 0 ] && [ "$jstatus" != 3 ]; } || [ -n "$problems" ]; then
+            echo "CASE B-21-run@$tag FAIL JNEXT run unusable: jnext exit $jstatus${problems:+, $problems}, see $dir/jnext.log"
+        elif [ "$jstatus" = 0 ]; then
+            echo "CASE B-21-run@$tag PASS"
             echo "CASE B-21@$tag PASS"
         else
-            echo "CASE B-21@$tag FAIL built, but main() not reached in JNEXT (${zx}k, $BOOT_FRAMES frames): jnext exit $jstatus, see $dir/jnext.log"
+            echo "CASE B-21-run@$tag PASS"
+            echo "CASE B-21@$tag FAIL built, but main() not reached in JNEXT (${zx}k, $BOOT_FRAMES frames, jnext exit 3), see $dir/jnext.log"
         fi
     fi >"$dir/build.cases"
 }
