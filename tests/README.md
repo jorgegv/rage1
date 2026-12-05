@@ -115,7 +115,19 @@ line (a bash syntax error in it stops the runner with bash's own message).
 - **Tier U:** add the case to the program under `tests/units/<program>/`,
   then list it in `CASES_<variant>` for every variant that runs it. A known
   defect goes into `XFAIL` with its issue number, or `D-nn` until the issue
-  is filed.
+  is filed. `tests/units/collision/` is the template of a program:
+  `game_config.extra` (its `GAME_FUNCTION` hooks), `game_src/` (the `rt`
+  cases, `#ifdef TEST_VARIANT_<variant>`), `test.jds` (the verdict at
+  `rt_done`) and `test.conf`. `tests/lib/stage.sh` builds the game from
+  `tests/units/common/` (one screen, a hero with a weapon, an enemy sprite,
+  a menu that selects the keyboard), the program's and the variant's
+  `game_data/` and `game_src/`, the `game_config.extra` / `hero.extra`
+  fragments (inserted before `END_GAME_CONFIG` / `END_HERO`), the target's
+  `ZX_TARGET` / `SPRITE_ENGINE` lines and the `rt` library.
+  `tests/lib/run-units.sh` stages, builds (`RAGE1_DEBUG=1`), runs and
+  accounts each variant@target; everything of a run is in
+  `tests/results/<program>/<variant>@<target>/` (`build.log`, `build.cases`,
+  `test.jds.out`, `run.log`, `magic.out`, `jnext.out`, captures).
 - **Tier I:** add `tests/integration/<game>-<scenario>/` with `test.conf`,
   `test.jds` and `ref/`.
 - Shell runners source `tests/lib/testlib.sh` and use its functions:
