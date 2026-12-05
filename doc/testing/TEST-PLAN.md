@@ -535,6 +535,7 @@ void rt_case_begin(const char *case_id);           // e.g. "U-collision-01"
 void rt_check(uint8_t cond, uint8_t check_no);
 void rt_check_eq16(uint16_t got, uint16_t want, uint8_t check_no);
 void rt_case_end(void);                            // prints "CASE <id> PASS|FAIL ..."
+void rt_case_skip(const char *reason);             // prints "CASE <id> SKIP <reason>[ check=...]" (task 24)
 void rt_event(uint8_t code, uint8_t arg);          // prints "EV <code> <arg>": game-event trace for parity checks
 void rt_mark(uint8_t n) __z88dk_fastcall;          // empty, non-inlined: script sync point (n in L)
 void rt_done(void);                                // empty, non-inlined: end of program
@@ -546,7 +547,11 @@ void rt_reset_game(void);                          // back to the initial game s
   failed checks; decimal; a failed `rt_check()` reports `got=0 want=1`)
   through the JNEXT **magic port** (0xCAFF, `RT_MAGIC_PORT` in `rt.h`) in
   line mode; the runner parses these lines from `magic.out`. `rt_event()`
-  writes `EV <code> <arg>` (decimal) the same way. The library is
+  writes `EV <code> <arg>` (decimal) the same way. `rt_case_skip()`
+  ends a case under investigation instead (§3.3; the reason names the
+  issue, e.g. `"#169"`): its checks still run, and the first failed one is
+  appended in the `FAIL` format, so the line shows what the case would
+  report once decided. The library is
   `tests/lib/rt/rt.h`, `rt.c` (output and accounting, no engine
   dependency) and `rt_game.c` (`rt_reset_game()`).
 - Scenario cases checked inside the JNEXT script report the same way, with
@@ -1233,6 +1238,59 @@ both axes. U-collision-02..04 come with task 26.
 | U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09; `SKIP #170` until decided, Q6e) |
 | U-hero-08 | P2 | scn | per-screen `HERO STARTUP_XPOS/YPOS` used on game start and after a death |
 
+As built (task 24): every case is a scenario driven by the guest
+(`tests/units/hero/game_src/hero_tests.c`): the `USER_GAME_LOOP` hook runs
+a list of phases and writes the keys it wants held into `hero_keys`, which
+`test.jds` presses (Q, A, O, P; armed at `hero_user_game_init`, since the
+ROM RAM test writes the variable before). A phase optionally releases every
+key (and waits for the steady frame), puts the hero at a start position
+with `hero_set_position_x/y` (as the warp code does), holds its keys until
+the hero has not moved for 7 engine moves (the item phase: until the
+pickup), then checks where it stopped. An engine move is detected as an
+iteration with movement input in which the animation delay counter changed
+(`ANIMATION_DELAY` 3, so it changes on every call); every iteration is
+checked against the previous one, so several cases are checked at once:
+the checks go to per-case accumulators reported through `rt` at the end.
+`Screen01` warps to `Screen02` (the arena) from an `ENTER_SCREEN` rule in
+the first iteration. Variants: `int_step` (the common hero, HSTEP = VSTEP =
+2; all cases) and `frac_step` (`HSTEP 1.5`, `VSTEP 1`, different so a
+swapped axis shows; U-hero-01 … -04). Expected values come from the game
+data and arithmetic: steps in 8.8 (0x200; 0x180 and 0x100), diagonal steps
+from datagen's documented formula `H²/√(H²+V²)`, `V²/√(H²+V²)` truncated
+(362/362; 319/142), limits from `GAME_AREA`, obstacle and item boxes from
+the screen cells. Details:
+U-hero-01: per move, each axis with input changes by exactly the step, or
+by less only when it ends at the limit (left/top `LEFT*8`/`TOP*8`;
+right/bottom either side of D-07, 231/232 and 159/160), and nothing moves
+without an engine move; `xmax`/`ymax` follow the position; the four
+single-axis phases stop at their limits. U-hero-02: the same per move with
+the diagonal steps (up+right, down+left); each diagonal phase has at least
+50 full diagonal moves and, when HSTEP = VSTEP, their distance is within
+1 px of as many single-axis steps (the criterion is not defined for HSTEP ≠
+VSTEP, where datagen's diagonal speed equals neither step, so `frac_step`
+checks the steps only). U-hero-03: x = 8 and y = 8 exactly after the left,
+up and diagonal phases. `U-hero-03-rb`: the stop positions of the right and
+down phases against datagen's `HERO_MOVE_XMAX/YMAX` (232, 160); reports
+`SKIP #169` with the measurement (today `got=59295` = 231 << 8 | 159).
+U-hero-04: a 2×2-cell block approached from each side and a concave
+corner (the block and a second one) entered diagonally; the hero never
+overlaps an obstacle, and stops with a gap of 0 px or more and less than
+one step. U-hero-05 (`int_step`): over the single-axis phases the visible
+frame belongs to the direction's sequence, is the sequence's first frame
+after a direction change (also a direct right → left switch), changes
+every 3 moves (the first change after a restart within 3), does not change
+while blocked; at each release the steady frame of the last direction
+(`STEADY_FRAMES` set to frames outside each walk sequence) is set with a
+redraw, once. U-hero-06 (`int_step`): at the warp, `last_frame_ptr` (what
+`hero_draw()` drew) is one of the hero's frames: NULL, XFAIL D-08 on all
+four targets. U-hero-07 (`int_step`): the iterations between the first
+overlap of the item cell (approached from below, so the extra SP1 row and
+column of D-19 do not matter) and the pickup; reports `SKIP #170` with the
+measurement (today 1 iteration). U-hero-08 (`int_step`): the hero starts at
+`Screen01`'s position, and after `hero_handle_hit()` on `Screen02` it is at
+`Screen02`'s (both differ from the warp destination). Each case family was
+shown to fail on a mutated scratch copy of the engine.
+
 ### 6.5 `damage`
 
 | ID | Pri | Kind | Test |
@@ -1692,7 +1750,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive).
-24. (M) `hero`
+24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`
 26. (M) `enemy` + remaining `collision` cases
 27. (M) `bullet`
