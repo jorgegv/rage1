@@ -805,7 +805,7 @@ runs after every tier U build.
 | B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target) |
 | B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings — XFAIL D-22 (false positives: it does not follow `include`) |
 | B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed) |
-| B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout master && git pull` in it; the clone's `master` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`) |
+| B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`) |
 | B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning) |
 | B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 — XFAIL D-28 |
 | B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`) — XFAIL D-31, D-32 |
@@ -1188,7 +1188,7 @@ checked-in reference.
 ## 9. CI
 
 Today CI (`.github/workflows/build-test-games.yaml`) only builds the 13
-games on pushes to `master`, in the unpinned `zxjogv/rage1-z88dk:latest`
+games on pushes to `main`, in the unpinned `zxjogv/rage1-z88dk:latest`
 image.
 
 | Job | Trigger | Runs | Budget |
@@ -1261,7 +1261,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-24 | build | The `tests` targets in `Makefile.common` reference objects that no longer exist | code | removed in phase 0 |
 | D-25 | datagen | `CUSTOM_CHARSET`: `read()`'s 4th argument is used as a file offset but is a buffer offset; with `RANGE` starting above 32 the wrong glyphs are read and too many initialisers emitted | code | T-datagen-09 |
 | D-26 | datagen | More than 16 items is not rejected (`owned_items` is `uint16_t`) | code | T-datagen-04, U-inventory-02 |
-| D-27 | build | `Makefile.game`: stray `]`, `git co` alias, failed checkout ignored, targets that do not exist, non-optional `include Makefile.custom` (which `new-game` does not create), `git checkout master && git pull` in `../rage1` on every build | code | B-18 |
+| D-27 | build | `Makefile.game`: stray `]`, `git co` alias, failed checkout ignored, targets that do not exist, non-optional `include Makefile.custom` (which `new-game` does not create), `git checkout main && git pull` in `../rage1` on every build | code | B-18 |
 | D-28 | tools | `mem-summary-*-128.sh` place the dataset buffer at 0x5830 instead of 0x5B00 | code | B-20 |
 | D-29 | banking | Valid codeset banks are defined in three places that disagree (datagen `(6)` and `codeset.c` `{6}` agree; banktool has `(6,1,3,7)`); latent today because datagen allows only codeset 0 | code, latent | B-13 |
 | D-30 | game loop | The first iteration of the second and later games reads the previous game's tile-type map; a stale ITEM cell leads to a NULL dereference | code | U-game_state-03 |
