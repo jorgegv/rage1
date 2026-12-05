@@ -1770,12 +1770,14 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   - A `schedule` runs only on the default branch, so the nightly starts
     when the epic reaches `main`; it also shares `main`'s SD-card cache.
     Measured locally (podman, pinned image, then host JNEXT 1.5.0), the
-    `build` job's steps: tier B with `FULL=1` 30 min 41 s (19 runs, 198
-    PASS, 20 XFAIL), tier T 64 s, the 4 `collision` builds 339 s, the
-    `minimal` tier I build 67 s; the `emu` job's runs 11 s and 3 s (52 PASS
-    and 8 XFAIL over 4 runs; 2 PASS). So about 40 min today plus container,
-    runner and JNEXT setup; it grows by about 50–90 s per tier U
-    variant@target and per tier I game, and by B-21's forced builds.
+    `build` job's steps: `BUILD_ONLY=1 FULL=1` tier B 41 min 43 s (30 runs,
+    215 PASS, 36 XFAIL; 4 forced builds left to boot), tier T 64 s, the 4
+    `collision` builds 339 s, the `minimal` tier I build 67 s; the `emu`
+    job's steps: B-21 boots 20 s (4 runs, 4 PASS, 4 XFAIL D-31), tier U
+    11 s (52 PASS, 8 XFAIL over 4 runs), tier I 3 s (2 PASS). With `hero`
+    (#147) the full matrix is 9 tier U builds (about 13 min), so about 1 h
+    today plus container, runner and JNEXT setup; it grows by about
+    50–90 s per tier U variant@target and per tier I game.
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
   rebuilds of `minimal` and `default` (3 each): 23 builds. Task 14 adds
