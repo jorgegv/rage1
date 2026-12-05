@@ -1,0 +1,179 @@
+#!/usr/bin/env perl
+# T-loader-01: the asm loader tools/loadertool.pl generates for synthetic
+# bank and SUB sets (doc/testing/TEST-PLAN.md §5.3).
+#
+# The generated asmloader.asm is read as a program: its main flow (up to the
+# jump to the main binary) is interpreted into a trace of bank switches, tape
+# loads, SUB swaps, decompressions and calls, with the register values each
+# call gets.  The expected trace comes from the inputs and the contract:
+#
+#  - the loader is assembled at 0x8000 (128K) or 0x5E00 (48K), where the
+#    BASIC loaders (engine/loader*/loader.bas) call it;
+#  - tape blocks are loaded in the order of the final TAP (Makefile-128/-48
+#    TAPS): bank_N.bin in $(wildcard) order (sorted names), each with bank N
+#    paged in and loaded at 0xC000 with its file size; then bank 0 is paged
+#    back (128K); then main_CODE.bin at base_code_address of interrupts_128
+#    in etc/rage1-config.yml (128K) or 0x5F00 (48K); then the SUBs in
+#    GAME_CONFIG order (doc/SINGLE-USE-BLOBS.md), at LOAD_ADDRESS, with the
+#    size of the .zx0 file when COMPRESS=1; every load is LD_BYTES (0x0556)
+#    with A=0xFF and carry set, followed by "jp nc,to_basic";
+#  - then each SUB runs in GAME_CONFIG order, with interrupts disabled, at
+#    RUN_ADDRESS (default ORG_ADDRESS, default LOAD_ADDRESS): a compressed
+#    SUB is first decompressed from LOAD to ORG; an uncompressed SUB with
+#    ORG != LOAD is swapped from LOAD to ORG before and back after the call;
+#  - finally a jump, with interrupts disabled, to the main binary;
+#  - bswitch is present only on 128K, memswap only if a SUB is swapped,
+#    dzx0_standard only if a SUB is compressed; to_basic always.
+#
+# The generated file must also assemble (z88dk-z80asm, as the build does
+# through zcc); that part is SKIPped if z88dk-z80asm is not on PATH.
+
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::More;
+use BankTest qw( $ROOT make_loader_tree run_loadertool run_tool slurp );
+
+# 128K main binary address: base_code_address of the active interrupts_128 block
+my $base_128;
+{
+    my $in = 0;
+    for ( split( /\n/, slurp( "$ROOT/etc/rage1-config.yml" ) ) ) {
+        $in = 1, next if /^interrupts_128:/;
+        $in = 0 if /^\S/;
+        $base_128 = hex( $1 ) if $in and /^\s+base_code_address:\s*0x([0-9a-f]+)/i;
+    }
+    defined $base_128 or die "no interrupts_128 base_code_address in etc/rage1-config.yml";
+}
+
+sub num {
+    my $v = lc( shift );
+    return $v =~ /^0x([0-9a-f]+)$/ ? hex( $1 ) : $v =~ /^\$([0-9a-f]+)$/ ? hex( $1 ) : $v =~ /^\d+$/ ? $v + 0 : $v;
+}
+
+# interprets the loader's main flow; returns ( org, \@trace, \%labels )
+sub trace {
+    my $asm = shift;
+    my ( $org, %r, %labels, @t );
+    my ( $carry, $di, $check, $done ) = ( 0, 0, 0, 0 );
+    my $ld_bytes;
+    for my $line ( split( /\n/, $asm ) ) {
+        $line =~ s/;.*//;
+        $line =~ s/^\s+|\s+$//g;
+        next if $line eq '';
+        $line = lc( $line );
+        $line =~ s/\s*,\s*/,/g;
+        $line =~ s/\s+/ /g;
+        if ( $line =~ /^(\w+):$/ ) {
+            $labels{ $1 } = 1;
+            next;
+        }
+        next if $done;
+        if ( $check ) {
+            push @t, [ 'no jp nc,to_basic after LD_BYTES' ] if $line ne 'jp nc,to_basic';
+            $check = 0;
+            next if $line eq 'jp nc,to_basic';
+        }
+        if    ( $line =~ /^org (\S+)$/ )                 { $org = num( $1 ) }
+        elsif ( $line =~ /^defc ld_bytes ?= ?(\S+)$/ )   { $ld_bytes = num( $1 ) }
+        elsif ( $line =~ /^ld (a|bc|de|hl|ix),(\S+)$/ )  { $r{ $1 } = num( $2 ) }
+        elsif ( $line eq 'xor a' )                       { $r{'a'} = 0; $carry = 0 }
+        elsif ( $line eq 'scf' )                         { $carry = 1 }
+        elsif ( $line eq 'di' )                          { $di = 1 }
+        elsif ( $line eq 'ei' )                          { $di = 0; push @t, [ 'ei' ] }
+        elsif ( $line eq 'call bswitch' )                { push @t, [ 'bank', $r{'a'} ] }
+        elsif ( $line eq 'call ld_bytes' ) {
+            push @t, [ 'load', $r{'de'}, $r{'ix'}, $r{'a'}, $carry ];
+            $check = 1;
+            $di = 0;	# the ROM loader returns with interrupts enabled
+        }
+        elsif ( $line eq 'call memswap' )                { push @t, [ 'swap', $r{'hl'}, $r{'de'}, $r{'bc'} ] }
+        elsif ( $line eq 'call dzx0_standard' )          { push @t, [ 'dzx0', $r{'hl'}, $r{'de'} ] }
+        elsif ( $line =~ /^call (\S+)$/ )                { push @t, [ 'run', num( $1 ), $di ] }
+        elsif ( $line =~ /^jp (\S+)$/ )                  { push @t, [ 'jp', num( $1 ), $di ]; $done = 1 }
+        else                                             { push @t, [ 'unexpected', $line ] }
+        # a called routine leaves no register value behind
+        %r = () if $line =~ /^call /;
+    }
+    push @t, [ 'LD_BYTES is not 0x0556' ] if ( $ld_bytes // -1 ) != 0x0556;
+    return ( $org, \@t, \%labels );
+}
+
+# the expected trace for a case
+sub expected {
+    my %o = @_;
+    my @t;
+    my $main = $o{'target'} == 128 ? $base_128 : 0x5F00;
+    if ( $o{'target'} == 128 ) {
+        for my $f ( sort map { "bank_$_.bin" } keys %{ $o{'banks'} } ) {	# $(wildcard) order
+            my ( $n ) = $f =~ /(\d+)/;
+            push @t, [ 'bank', $n ], [ 'load', $o{'banks'}{ $n }, 0xC000, 0xFF, 1 ];
+        }
+        push @t, [ 'bank', 0 ];
+    }
+    push @t, [ 'load', $o{'main'}, $main, 0xFF, 1 ];
+    my @subs = @{ $o{'subs'} || [] };
+    push @t, [ 'load', ( $_->{'compress'} ? $_->{'zsize'} : $_->{'size'} ), num( $_->{'load'} ), 0xFF, 1 ] for @subs;
+    for my $s ( @subs ) {
+        my $load = num( $s->{'load'} );
+        my $org = num( $s->{'org'} // $s->{'load'} );
+        my $run = num( $s->{'run'} // $s->{'org'} // $s->{'load'} );
+        if ( $s->{'compress'} ) {
+            push @t, [ 'dzx0', $load, $org ], [ 'run', $run, 1 ];
+        } elsif ( $load != $org ) {
+            push @t, [ 'swap', $load, $org, $s->{'size'} ], [ 'run', $run, 1 ], [ 'swap', $load, $org, $s->{'size'} ];
+        } else {
+            push @t, [ 'run', $run, 1 ];
+        }
+    }
+    push @t, [ 'jp', $main, 1 ];
+    return \@t;
+}
+
+my $z80asm = grep { -x "$_/z88dk-z80asm" } split( /:/, $ENV{'PATH'} );
+
+sub loader_ok {
+    my ( $name, %o ) = @_;
+    my $dir = make_loader_tree( %o );
+    my $res = run_loadertool( $dir );
+    is( $res->{'status'}, 0, "$name: exit 0" );
+    is( $res->{'err'}, '', "$name: no warnings or errors" );
+    ok( defined $res->{'asm'}, "$name: asmloader.asm written" ) or return;
+    my ( $org, $trace, $labels ) = trace( $res->{'asm'} );
+    is( $org, $o{'target'} == 128 ? 0x8000 : 0x5E00, "$name: org" );
+    is_deeply( $trace, expected( %o ), "$name: load order, sizes, addresses and SUB code paths" );
+    my @subs = @{ $o{'subs'} || [] };
+    my %want = (
+        bswitch		=> $o{'target'} == 128,
+        memswap		=> scalar( grep { !$_->{'compress'} and num( $_->{'org'} // $_->{'load'} ) != num( $_->{'load'} ) } @subs ),
+        dzx0_standard	=> scalar( grep { $_->{'compress'} } @subs ),
+        to_basic	=> 1,
+    );
+    is_deeply( { map { $_ => !!$labels->{ $_ } } keys %want }, { map { $_ => !!$want{ $_ } } keys %want },
+        "$name: helper routines present only when needed" );
+    SKIP: {
+        skip( 'z88dk-z80asm not on PATH', 1 ) if not $z80asm;
+        my $a = run_tool( cwd => "$dir/build/generated/asmloader", cmd => [ 'z88dk-z80asm', '-b', 'asmloader.asm' ] );
+        is( $a->{'status'}, 0, "$name: assembles" ) or diag( $a->{'out'} . $a->{'err'} );
+    }
+}
+
+loader_ok( '128K, banks and every SUB kind',
+    target => 128, main => 18000,
+    banks => { 1 => 16384, 3 => 9000, 4 => 12000, 6 => 3000, 7 => 500 },
+    subs => [
+        { name => 'zplain',  size => 300,  load => '0xD1ED' },
+        { name => 'swapper', size => 1000, load => '24576', org => '$D200' },
+        { name => 'mid_zx',  size => 2000, zsize => 700, load => '0x6500', org => '0xD200', run => '0xD210', compress => 1 },
+        { name => 'aplain',  size => 200,  load => '0x5B00', run => '0x5B10' },
+    ] );
+loader_ok( '128K, no SUBs', target => 128, main => 1000, banks => { 1 => 100 } );
+loader_ok( '128K, swapped SUB only', target => 128, main => 1000, banks => { 1 => 100, 4 => 200 },
+    subs => [ { name => 'sw', size => 500, load => '0x6000', org => '0xD200' } ] );
+loader_ok( '128K, compressed SUB only', target => 128, main => 1000, banks => { 4 => 200 },
+    subs => [ { name => 'zx', size => 900, zsize => 400, load => '0x6000', org => '0xD200', compress => 1 } ] );
+loader_ok( '48K', target => 48, main => 20000,
+    subs => [ { name => 'sp1buf', size => 700, load => '0xD1ED' } ] );
+
+done_testing();
