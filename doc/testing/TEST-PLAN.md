@@ -458,8 +458,9 @@ signal to `jnext.sh` is passed on to JNEXT.
   committed. JNEXT is started in the run's results directory (its
   `--load`, `--map`, `--script` and `--sdcard` arguments absolute), so the
   relative paths of `screenshot` and the other capture actions land there
-  (a capture into a missing directory makes the run exit 1). CI uploads them on failure (file names contain no `:`; to be confirmed by
-  the spike).
+  (a capture into a missing directory makes the run exit 1). CI uploads them on failure (file names contain no `:`; the spike
+  uploaded `run.log`, `magic.out`, `jnext.out` and `test-main.map`, with
+  `jnext/` excluded, without problems).
 
 ### 3.5 In-guest test library (`tests/lib/rt/`)
 
@@ -1220,32 +1221,84 @@ image.
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
-| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T; replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 30 min (to be confirmed by the spike) |
-| `test-emu` | every push and PR | tier U primary targets + tier I | ≤ 45 min (to be confirmed by the spike) |
+| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T; replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
+| `test-emu` | every push and PR | tier U primary targets + tier I | ≤ 45 min (estimate from the spike: about 40) |
 | `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
 
-- **Phase 0 spike** (task 3): before any reference file is committed, run
-  a throw-away boot test of `minimal` (the later `I-minimal-boot`) in GitHub
-  Actions with a pinned JNEXT and the reference
-  SD image, and measure build and run times. This answers Q1/Q2 and sets the
-  budgets above; if the budgets cannot be met, task 45 (parallel builds) is
-  brought forward or `test-emu` moves to a smaller per-push set.
+- **Phase 0 spike** (task 3, done): a throw-away boot test of `minimal`
+  (the later `I-minimal-boot`) in GitHub Actions with a pinned JNEXT and the
+  reference SD image, `.github/workflows/ci-spike.yaml` with
+  `.github/ci-spike/minimal-boot.jds`, run through `tests/lib/jnext.sh`
+  (deleted when tasks 15 and 22 replace it). It answered Q1/Q2. Run
+  47503876542 (2026-12-05), cold and warm cache, both PASS:
+
+  | Step | Time |
+  |---|---|
+  | start the `rage1-z88dk` container (image pull) | 59–63 s per job |
+  | build `minimal` in the container | 61 s cold, 37 s on the re-run |
+  | build the 13 games (`build-test-games` run 47499082117) | 17 min 55 s, about 83 s per game |
+  | install JNEXT (`.deb` download, `apt-get update`, install) | 13–30 s |
+  | SD card, cold: download + patch by JNEXT / save to cache | 6 s / 3 s |
+  | SD card, warm: restore from cache (78 MB compressed) | 3 s |
+  | SD card SHA-256 check (1 GB) | ≤ 1 s |
+  | boot run (`run_main_game_loop` reached at frame 141, bound 1000) | 1 s |
+  | whole boot job (setup, install, card, run, artifact upload) | 30 s cold, 47 s warm |
+
+  So builds dominate and emulation is negligible: per-job JNEXT setup is
+  under 1 min and a run is seconds. **Budgets**: `test-fast` builds about
+  20 games (20 × 37–83 s, about 28 min at the 13-game average) plus tier T
+  and the container start: ≤ 35 min. `test-emu` builds 23 tier U programs
+  (small, like `minimal`: about 50 s each, about 19 min) and the 13 games of
+  tier I (about 18 min), plus JNEXT setup and runs (a few minutes): about
+  40 min, ≤ 45 min. If task 22 measures more, tier U and tier I go in two
+  parallel jobs (each job has its own checkout and `build/`, so this needs
+  no task 45); only if that is not enough is task 45 brought forward or the
+  per-push set reduced.
+- **Toolchain pinning matters for references**: the container's z88dk and
+  the development host's (v23854-20251005) build different `minimal`
+  tapes (16826 vs 16722 bytes). Both JNEXT versions reach the verdict at
+  frame 141 on each tape, but the cycle differs by one T-state between
+  the two builds, while it is identical across JNEXT 1.5.0/1.5.1 and
+  hosts for the same tape. Reference files (§3.8) must therefore be made
+  from builds of the pinned container (`make test-update-refs` run in it),
+  not from the host toolchain.
 - **Container**: pin the image (built from `docker/`) by digest; Perl test
   dependencies (`Test::More` is core).
 - **Tier B per push**: the 13 games, the 2 release builds, the template and
   the B-14 rebuilds of `minimal` and `default` (about 20 builds). Tier T's
   T-cov-01 runs datagen in the shared `build/`, so tier T never runs
   concurrently with a build.
-- **JNEXT**: Linux packages exist (Ubuntu 24.04 `.deb`, Fedora 44/45
-  `.rpm`, flatpak); CI installs a pinned version. The RAGE1 container is
-  based on `fedora:latest`, so either the pinned image matches a Fedora
-  release with a JNEXT package, or JNEXT runs on the Ubuntu host. The SD card
-  is provisioned once with
-  `jnext --headless --sdcard-download-confirm --delayed-automatic-exit 2`
-  into a cached `JNEXT_CONFIG_DIR` (about 2 GB), and `JNEXT_SD_CARD` is
-  exported to point at it. The downloaded image is a NextZXOS distribution,
-  not necessarily the one used locally (Q2). The NextZXOS image is never
-  committed or uploaded as an artifact (copyright).
+- **JNEXT** (Q1): the v1.5.0 release of `jorgegv/jnext` has Ubuntu 24.04
+  and 26.04 `.deb`s, Fedora 44/45 `.rpm`s, a flatpak, and macOS, Windows,
+  source and web builds. CI installs `jnext_1.5.0_ubuntu24.04_amd64.deb`,
+  pinned by version and SHA-256
+  (`adcf78ff31e9f415abacb82577e689e5fb9b70273184afdc5aae405cdd1e25b7`),
+  with `apt-get install` on the `ubuntu-24.04` runner host (named, not
+  `ubuntu-latest`, so the package keeps matching the OS). The game is built
+  in the RAGE1 container (`fedora:latest`, no Fedora release guaranteed) by
+  a separate job, and `game.tap` and the map files reach the JNEXT job as
+  an artifact. **Risk**: the plan's [V] facts and `JNEXT_VERSION` in
+  `tests/Makefile` are 1.5.1 (a local source build, unreleased); CI can
+  only pin a released version, so until 1.5.1 (or later) is released CI
+  runs 1.5.0 and `jnext.sh` prints the version-mismatch `WARNING:` (the
+  spike set `JNEXT_VERSION=1.5.0` itself). The boot of `minimal` is
+  identical on both (same frame and cycle for the same tape).
+- **SD card** (Q2): the reference is the image `jnext
+  --sdcard-download-confirm` makes: JNEXT 1.5.0 and 1.5.1 both download
+  `https://www.specnext.com/distro/26.11a/sn-emulator-26.11a.zip` and patch
+  it into `jnext-sdcard.img` (1 GB), SHA-256
+  `5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c`
+  (identical on the development host and on the runner). CI fetches it on
+  a cache miss into a temporary `JNEXT_CONFIG_DIR`, keeps only
+  `jnext-sdcard.img` in `~/jnext-card/`, checks the SHA-256 and only then
+  saves it with `actions/cache` (key `jnext-sdcard-<SHA-256>`; a cache made
+  on a branch is visible only to that branch and its children, so task 22
+  should let `main` create it). `JNEXT_SD_CARD` points at it and
+  `JNEXT_SD_SHA256` holds the pin, which `jnext.sh` checks before every run.
+  The NextZXOS image is never committed or uploaded as an artifact
+  (copyright); the results upload excludes `jnext/`. A newer JNEXT may
+  fetch a newer distribution: then the pin and the references are updated
+  together.
 - **Artifacts** on failure: run logs, magic-port output, screenshots, audio
   CSVs.
 
@@ -1329,7 +1382,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 1. (M) `tests/` layout, `tests/Makefile`, top-level `make test*` targets, `testlib.sh` with per-case accounting (and T-lib-01) (PASS/FAIL/XFAIL/XPASS/MISSING/SKIP), `test.conf` parsing (variants, targets, cases with `@target`, PRIMARY, XFAIL keys, FRAMES, MUTATES, POSTCHECK), `tests/README.md`. `testlib.sh` also extracts the `CASE` lines from `run.log`/`magic.out` and applies the `run.log` checks (fail-safes, missing-card lines, MUTATE); see §3.3, "Where the accounting runs".
 2. (M) `tests/lib/jnext.sh`: binary and SD-card discovery and validation (SHA-256 pin), per-run `JNEXT_CONFIG_DIR` and card hard link, frame bound, wall-clock timeout, magic port check, artifacts, JNEXT's exit status; self-check `tests/tools/lib-jnext.t` (fake jnext). The log fail-safes, CASE/EV line parsing and the MUTATE check are in `testlib.sh` (task 1).
-3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1/Q2; set the §9 budgets.
+3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1/Q2; set the §9 budgets. *Done* (#126): results, Q1/Q2 answers and budgets in §9.
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.
 5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02.
 6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist.
@@ -1397,8 +1450,8 @@ days. Definition of done for every task that adds tests: the tests run in
 
 | # | Question |
 |---|---|
-| Q1 | Which JNEXT package/version does CI install and pin (Linux `.deb`/`.rpm`/flatpak exist)? Answered by the phase 0 spike. |
-| Q2 | Which SD-card image is the reference (it supplies the 48K/128K ROMs that the screen references depend on), and can CI provision exactly that image? |
+| Q1 | *Answered* (task 3, §9): JNEXT 1.5.0, `jnext_1.5.0_ubuntu24.04_amd64.deb` from the GitHub release, pinned by version and SHA-256, installed with `apt-get` on the `ubuntu-24.04` runner host; the 1.5.0/1.5.1 difference is a recorded risk. |
+| Q2 | *Answered* (owner decision, task 3, §9): the image `jnext --sdcard-download-confirm` makes (NextZXOS distribution 26.11a), `jnext-sdcard.img` with SHA-256 `5a787d8b…4c3c`; CI downloads it on a cache miss, checks the SHA-256 and caches it with `actions/cache`; never committed or uploaded. |
 | Q3 | Are small **test-only engine hooks** acceptable later (e.g. a `RAGE1_TEST` flag adding a non-inlined end-of-iteration marker)? The plan assumes **no engine changes** and works through user hooks, `rt` and symbols. |
 | Q4 | *Answered:* JNEXT pages are 8K; 128K bank *N* at 0xC000 is page 2N (0xC000–0xDFFF) and 2N+1 (0xE000–0xFFFF) (§3.6). |
 | Q5 | Historical experiments in `tests/` (§11): move to `misc/experiments/`, or delete? |
