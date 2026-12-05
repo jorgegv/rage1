@@ -1,0 +1,3 @@
+	// advanced damage mode (TEST-PLAN.md 6.5): values that differ from each
+	// other and from the defaults, so a swapped or ignored one shows
+	DAMAGE_MODE	ENEMY_DAMAGE=2 HEALTH_MAX=5 IMMUNITY_PERIOD=20 HEALTH_DISPLAY_FUNCTION=dmg_health_display

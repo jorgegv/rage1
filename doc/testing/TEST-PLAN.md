@@ -1066,9 +1066,20 @@ builds use `PERL_HASH_SEED=0`. If D-01 is fixed the padding follows the
 new limit and `B-04@maxds` passes (XPASS). B-14a/b are the runs
 `minimal@repro` and `default@repro`: three more clean builds of the game
 (`PERL_HASH_SEED=0` twice, `PERL_HASH_SEED=1` once) whose `game.tap` files
-are compared with `cmp`; they run no build checks. Tier U builds report
-their own B-01 and build checks (§3.2 step 5); `FULL=1` is accepted and
-reserved for B-21 (task 14). Invariants are checked by
+are compared with `cmp`; they run no build checks. Every build except
+the B-14 rebuilds also runs `make mem` (B-20: exit 0 and nothing on
+stderr, checked by the runner; the report itself by `buildcheck.pl -m`).
+The run `invalid` (B-03) stages copies of games under
+`tests/results/build/invalid/<case>/game/` with one `Game.gdata` edit each
+and runs `make build` on them (`make data` for `B-03-zxtarget`); they stop
+in datagen or before it, so no compiler runs. The run `external` (B-18)
+makes the game with `make new-game` in `tests/results/build/external/game/`
+next to a clone of the repository at `../rage1` and runs `make build` in
+the game directory. Only with `FULL=1` (`make test-full`), the runs
+`<game>@build48`/`<game>@build128` make the forced builds of
+`tests/build/forced.txt` (B-21); `test-fast` (`make test-build`) prints a
+line saying B-21 was not run. Tier U builds report
+their own B-01 and build checks (§3.2 step 5). Invariants are checked by
 `tests/lib/buildcheck.pl`, which reads the map files,
 `build/generated/features.h`, bank/dataset/codeset binaries,
 `bank_bins.cfg`, the TAP and `etc/rage1-config.yml`. `buildcheck.pl` also
@@ -1107,7 +1118,7 @@ codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 |---|---|---|
 | B-01 | P1 | every native, release, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
-| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only) |
+| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@tracker48` (`vortex2` with `ZX_TARGET 48`: TRACKER), `B-03@sub48` (`sub_bufs_128` with `ZX_TARGET 48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `ZX_TARGET`: `make build`'s own check) and `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it; XFAIL #177). Each passes if make fails, the log has the expected message (case matters: `B-03-zxtarget` needs `ZX_TARGET` as written in `Game.gdata`, so today's lowercase `zx_target` warning does not count) and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
 | B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4; later also the `banking` program's `maxds` variant, §3.2) |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
@@ -1124,10 +1135,10 @@ codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 | B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target), or does not show it ran (`Checking LOWMEM symbols...`) |
 | B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings, or does not show it ran (`Checking all compiler sections in MMAP.INC...`) — XFAIL D-22 (false positives: it does not follow `include`; every build reports z88dk sections such as `code_alloc_malloc` that `mmap.inc` declares through its `include "../../clib_*.inc"` files) |
 | B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed): `buildcheck.pl` runs it in the build directory, on every build (both targets generate the files it reads) |
-| B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`) |
-| B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning) |
-| B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 — XFAIL D-28 |
-| B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`) — XFAIL D-31, D-32 |
+| B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`). As built (run `external`): the game is made by `make new-game`; the clone's origin is the clone itself and `make` runs with `GIT_ALLOW_PROTOCOL=file`; `B-18@external` passes if `make build` exits 0, the game directory has its `game.tap` and the clone is still at the commit under test (`HEAD`: uncommitted changes are not built); a failed `new-game` or clone reports `B-18-setup@external` (not XFAIL-listed). In `test-fast`; it costs seconds while D-27 stops it at parse time, and one `minimal` build once D-27 is fixed |
+| B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning). Not built (task 14 left it out: a warning-only check with baselines that depend on the toolchain, §9) |
+| B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 — XFAIL D-28. As built: after every tier B build but the B-14 rebuilds, `make mem` must exit 0 with an empty stderr (runner), and `buildcheck.pl -m <mem.log>` checks the report: its header, its `code` row starting at `__code_compiler_head` (`main.map`), and on 128K its `databuf` row starting at `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`); XFAIL D-28 on the 128K tags. No build of its own |
+| B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`) — XFAIL D-31, D-32. As built: one run `<game>@build<48\|128>` per entry, each game forced to the target it does not declare (13 entries: 4 `build128` that build and must reach `main()` in JNEXT, `tests/build/boot.jds`, 3000 frames: XFAIL D-31, `main()` is never reached; 6 datagen rejections that pass; 3 `build48` that fail to link: XFAIL D-32). Only a clean JNEXT run decides B-21 (exit 0, or 3 = `main()` not reached, with no `run.log` problem); any other JNEXT outcome (no card or binary, script or load error, timeout) reports `B-21-run@<tag> FAIL`, which is never XFAIL-listed. About 7.5 min locally |
 | B-22 | P1 | tier U builds, 128K: all `rt` and top-level test `game_src` code, and its data and BSS (every section of those modules: code that pages a bank in must not lose its own variables either), ends below 0xC000 (§3.5; `game_src/codeset_N/` is at 0xC000 by design). A module's part of a section ends at the next symbol of another module in that section, or at the section tail (and at least one byte past its own last symbol) |
 
 ---
@@ -1409,6 +1420,59 @@ shown to fail on a mutated scratch copy of the engine.
 | U-damage-03 | P1 | scn | `advanced`: health −`ENEMY_DAMAGE` per hit, `E_HERO_WAS_HIT`, no further enemy hits for `IMMUNITY_PERIOD` immunity ticks (counted in game-loop movement ticks), health display function called |
 | U-damage-04 | P1 | scn | `advanced`: HARMFUL tiles respect immunity (D-06) |
 | U-damage-05 | P2 | rt | health arithmetic in `hero_handle_hit` (home code) at the boundaries (max health, health ≤ 0) |
+
+As built (task 25): `tests/units/damage/game_src/damage_tests.c`. The
+`USER_GAME_LOOP` hook runs a list of phases, puts the hero where a phase
+needs it with `hero_set_position_x/y` and a redraw (as `hero` does), and
+asks `test.jds` for the fire key through `dmg_keys` (armed at
+`dmg_user_game_init`). It ends with a `HALT`, so every iteration starts in
+a new frame and runs the once-per-frame steps exactly once: one iteration
+is one movement tick, and immunity is counted in hook calls. Checks go to
+per-case accumulators reported through `rt` at the end. Expected values
+come from the game data and the documented semantics (DATAGEN.md `LIVES`,
+`DAMAGE_MODE`, `LIVES_AREA`; GAME-EVENTS.md): lives 3; `ENEMY_DAMAGE=2
+HEALTH_MAX=5 IMMUNITY_PERIOD=20` (`variants/advanced/hero.extra`, values
+that differ so a swap shows); start, enemy and harmful-block positions from
+the screens. The LIVES_AREA is read from screen memory: one `Live` btile
+(attribute `INK_RED|PAPER_BLACK|BRIGHT`, pixel row 1 `0xFE`) per life from
+column 1, the rest of the area blank in `DEFAULT_BG_ATTR`.
+Variant `simple` (U-damage-01, -02; `Screen02` and a `GAME_LOOP` rule that
+warps there on user flag 0x01 are in `variants/simple/`; a warp asked from
+the hook would be lost, D-03): U-damage-02 first sets lives to 1 and puts
+the hero on a 2×2 HARMFUL block (lives must end at 0 with `F_GAME_OVER`;
+today 255), then on `Screen02`, whose start position is on another 2×2
+HARMFUL block, puts the hero (3 lives) on a third one: each hit tick must
+cost exactly one life, with the hero at the start after the hits it
+survives, and the game must end after 3 hit ticks (today all three lives go
+in the first tick: after a hit `hero_reset_position()` moves the sprite and
+the cell loop goes on reading the cells under the new position). Each part
+ends in a game over, after which the hook calls `rt_reset_game()` (it
+clears `F_GAME_OVER`, so the loop goes on). U-damage-01 then fires a bullet,
+puts the hero on the enemy once it has left its start position, and checks
+each of the three hits in its iteration: one life less, `E_HERO_DIED` (never
+`E_HERO_WAS_HIT` in simple mode), no `F_GAME_OVER` while lives are left,
+hero at the screen's start, enemy at `INITX/INITY`, no bullet active (one
+was before the first hit), the LIVES_AREA redrawn with the new count in the
+next iteration; at the last life `F_GAME_OVER`, and the `GAME_OVER` hook
+runs with no game-loop iteration after that one; that hook reports and calls
+`rt_done`. Variant `advanced` (U-damage-03..05): U-damage-05 is an `rt` case
+in `USER_GAME_INIT` (then `rt_reset_game()`): `hero_handle_hit()` from health
+5, 255, 3, 2, 1 (3 lives) and 1 (1 life): health, lives, event
+(`E_HERO_WAS_HIT` alive, `E_HERO_DIED` at health ≤ 0, health back to
+`HEALTH_MAX`), `F_GAME_OVER` only with the last life, one health-display
+call per survived hit (`HEALTH_DISPLAY_FUNCTION=dmg_health_display` counts
+them). U-damage-03 keeps the hero on the moving enemy: 5 → 3 → 1 with
+`E_HERO_WAS_HIT`, then a death (`E_HERO_DIED`, 2 lives, health 5); one
+display call per hit and none in between; the hits are exactly
+`IMMUNITY_PERIOD` ticks apart (the doc: immune for that many frames from
+the impact). U-damage-04 (last; D-06): after an enemy hit the hero is put
+on the 2×2 HARMFUL block; no damage may come before `IMMUNITY_PERIOD` ticks
+from the hit, and the first must come at `IMMUNITY_PERIOD` or one tick later
+(the order of the tile check and the countdown within a tick is not
+specified); today it comes one tick after the hit. XFAIL `U-damage-02:D-05`
+and `U-damage-04:D-06` on both targets. No case touches `INC_LIVES` (#175).
+Each case was shown to fail on a mutated scratch copy of the engine, and a
+fix of D-05 / D-06 there turns its XFAIL into XPASS.
 
 ### 6.6 `enemy`
 
@@ -1805,7 +1869,11 @@ the 13 games on pushes to `main`, in the unpinned
   the test with a `(uint8_t)` cast on `p / 8` (#145).
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
-  rebuilds of `minimal` and `default` (3 each): 23 builds. Tier T's
+  rebuilds of `minimal` and `default` (3 each): 23 builds. Task 14 adds
+  no compiling build: B-20 is a `make mem` after each build (seconds),
+  B-03's five cases stop in datagen or before it, and B-18 stops at
+  `Makefile.game`'s parse while D-27 is open (one more `minimal` build once
+  it is fixed); B-21's forced builds run only in `test-full`. Tier T's
   T-cov-01 was planned to run datagen in the shared `build/`; as built
   (#144) it stages and runs datagen in a temporary directory, so it does
   not keep tier T from running concurrently with a build.
@@ -1860,8 +1928,8 @@ D-53 (§1).
 | D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values) | run | B-14a, T-datagen-01, T-btile-01, T-datagen-10 |
 | D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code | U-map-03 |
 | D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets) | U-collision-03 |
-| D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too | code | U-damage-02 |
-| D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code | U-damage-04 |
+| D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick) | U-damage-02 |
+| D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
 | D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
@@ -1957,7 +2025,7 @@ days. Definition of done for every task that adds tests: the tests run in
 11. (S) `tools/tapdump.pl` test (T-tapdump-01), needed by B-11.
 12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
 13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b. Done: B-04, B-12, B-13, B-16a/b in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t`; B-15, B-14a/b (`<game>@repro` runs) and the `maxds` build (`tests/build/maxds_pad.pl`) in `tests/build/run.sh` (§4).
-14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional).
+14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional). As built (#137): runs `invalid` (B-03), `external` (B-18) and `<game>@build48|128` (B-21, `FULL=1` only, `tests/build/forced.txt`, `tests/build/boot.jds`) in `tests/build/run.sh`; B-20 by the runner (`make mem`) and `buildcheck.pl -m` with fixture cases in `tests/tools/buildcheck.t`; B-19 not built (§4.2).
 15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`. As built (#138): `.github/workflows/test-fast.yaml`, §9 "`test-fast` as built".
 
 **Phase 2 — tool tests (tier T)**
@@ -1974,7 +2042,7 @@ days. Definition of done for every task that adds tests: the tests run in
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive).
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
-25. (M) `damage`
+25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`
 28. (M) `map`

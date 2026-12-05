@@ -1,0 +1,27 @@
+# B-21 forced targets (doc/testing/TEST-PLAN.md §4), run by tests/build/run.sh
+# only with FULL=1 (make test-full). One line per forced build:
+#
+#   <game> <48|128> build             make build<48|128> target_game=games/<game>
+#                                     exits 0 and the TAP reaches main() in
+#                                     JNEXT on that machine
+#   <game> <48|128> reject <regex>    make fails with a log line matching the
+#                                     extended regex (a datagen rejection)
+#
+# Each game is forced to the target it does not declare (the forced native
+# target is the native build). Known failures are in tests/build/test.conf:
+# D-31 (build128 of a 48K game puts a 48K loader in the tape), D-32 (build48
+# of a game with codeset functions does not link).
+
+minimal         128 build
+minimal_jsp     128 build
+mapgen          128 build
+sub_bufs_48     128 build
+blobs           48  build
+crumbs          48  build
+damage_mode     48  build
+default         48  reject TRACKER: must be used together with ZX_TARGET = 128
+default_jsp     48  reject TRACKER: must be used together with ZX_TARGET = 128
+get_weapon      48  reject TRACKER: must be used together with ZX_TARGET = 128
+monochrome      48  reject TRACKER: must be used together with ZX_TARGET = 128
+vortex2         48  reject TRACKER: must be used together with ZX_TARGET = 128
+sub_bufs_128    48  reject SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games
