@@ -5,7 +5,7 @@ developing RAGE1. They are kept for reference only: they are not tests, no
 build or test target uses them, and they are not maintained (some have
 hard-coded host paths or refer to engine files that no longer exist).
 
-They lived in `tests/` until #133 (task 10 of `doc/testing/TEST-PLAN.md`),
+Most of them lived in `tests/` until #133 (task 10 of `doc/testing/TEST-PLAN.md`),
 which moved them here; the test suite is in `tests/` (see `tests/README.md`).
 
 | Path | What it is |
@@ -20,5 +20,6 @@ which moved them here; the test suite is in `tests/` (see `tests/README.md`).
 | `forced_org_data/` | Data placed at a forced ORG address with z88dk |
 | `local_var_unoptimization/` | Reports of local-variable and calling convention optimisations (lowmem and banked code) |
 | `test1.c`, `test2.c`, `beeptest.c`, `textbox.c` | Early engine test programs (their make targets were removed in #133) |
+| `layout/`, `szxdata/` | Program that printed the `game_state` field offsets through the ZX Printer (in Fuse), and the SZX-dump script made from them for `default`; superseded by `tests/lib/offsets.c` (compile-time offsets). They were at the top level until #133 |
 | `fx.c` | Plays the z88dk beeper effects |
 | `test_attr_extract.pl`, `test.png` | PNG attribute/pixel extraction check; repeated by T-png-01, which has a copy of the image as `tests/tools/fixtures/png/test.png` |
