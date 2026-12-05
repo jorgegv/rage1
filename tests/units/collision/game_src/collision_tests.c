@@ -151,8 +151,9 @@ static void case_collision_05( void ) {
 
     rt_case_begin( "U-collision-05" );
 
+    // the (uint8_t) cast works around a codegen bug in the CI container's z88dk (v22110)
     for ( p = 0; p < 256; p++ )
-        rt_check_eq16( ( p << 8 ) | pixel_to_cell_coord( p ), ( p << 8 ) | ( p / 8 ), 1 );
+        rt_check_eq16( ( p << 8 ) | pixel_to_cell_coord( p ), ( p << 8 ) | (uint8_t) ( p / 8 ), 1 );
     for ( c = 0; c < 32; c++ ) {
         rt_check_eq16( ( (uint16_t) c << 8 ) | cell_to_pixel_coord( c ), ( (uint16_t) c << 8 ) | ( c * 8 ), 2 );
         rt_check_eq16( pixel_to_cell_coord( cell_to_pixel_coord( c ) ), c, 3 );

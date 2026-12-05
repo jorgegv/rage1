@@ -1395,7 +1395,9 @@ one-expression macros unless noted.
 **Plan closed 2026-05-23.** All Phase 1–4 tasks complete. JSP is shipping
 as a fully integrated, selectable sprite-engine backend in RAGE1; JSP test
 games (`minimal_jsp`, `default_jsp`) build clean, pass the
-`tests/00regression/` screenshot-regression framework, and run correctly
+`tests/00regression/` screenshot-regression framework of the time (since
+replaced by the test suite in `tests/`, see `tests/README.md`; the old
+framework was removed in #133), and run correctly
 on both 48K and 128K targets. The JSP library is vendored as a git
 submodule at `external/jsp`. No follow-up tasks are planned under this
 document.

@@ -1,4 +1,4 @@
-# cell bytes of every btile in tests/cbd_compress/internal_state.dmp.mapgen, in btile order: one 8-byte cell per line, hex
+# cell bytes of every btile in misc/experiments/cbd_compress/internal_state.dmp.mapgen, in btile order: one 8-byte cell per line, hex
 00 00 00 7f 7f 00 00 00
 00 7c 9e be fe fe 7c 00
 03 46 6d 5b 6e 45 03 00

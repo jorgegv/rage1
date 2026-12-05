@@ -13,7 +13,7 @@
 #   - the result is the same for any Perl hash seed: XFAIL D-02.
 #
 # Inputs: synthetic cell sets, and the cells of every btile of the two
-# datagen state dumps in tests/cbd_compress/ (copied, as 8 hex bytes per cell,
+# datagen state dumps in misc/experiments/cbd_compress/ (copied, as 8 hex bytes per cell,
 # into fixtures/btile/<game>.cells; see the first line of each file).
 
 use strict;

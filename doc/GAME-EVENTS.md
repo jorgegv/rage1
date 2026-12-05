@@ -41,7 +41,7 @@ screen:
 ```
 BEGIN_RULE
 	SCREEN	__EVENTS__
-	CHECK	EVENT_HAS_HAPPENED E_ENEMY_WAS_HIT
+	CHECK	GAME_EVENT_HAPPENED E_ENEMY_WAS_HIT
 	DO	PLAY_SOUND SOUND_ENEMY_HIT
 END_RULE
 ```
@@ -55,7 +55,7 @@ There are some special considerations for these rules:
 - A `WHEN` clause is not needed, and it is ignored if provided.
 
 - You can filter the event that has happened by using the new FLOW check
-  EVENT_HAS_HAPPENED (see below for the complete list of events available). 
+  GAME_EVENT_HAPPENED (see below for the complete list of events available). 
   You can also have no `CHECK` clauses in the rule, in which case the
   actions will be run whenever _any_ event happens.
 

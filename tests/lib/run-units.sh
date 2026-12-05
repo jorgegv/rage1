@@ -41,6 +41,13 @@
 #                     reference (<name>.scr, or none yet) only from the first
 #                     pair that runs the case. POSTCHECK sees UPDATE_REFS and
 #                     updates its own references.
+#   BUILD_ONLY=1      steps 1-2 only (stage, build, build checks), leaving each
+#                     run directory for a later NOBUILD=1 run: for the builds
+#                     in the pinned container (TEST-PLAN.md 9); exits non-zero
+#                     if a build failed, no accounting
+#   NOBUILD=1         steps 3-5 only, on the run directories of an earlier
+#                     BUILD_ONLY=1 run as they are (no source check, unlike
+#                     tier I); a failed or missing build is CASE B-01 FAIL
 #   JNEXT, JNEXT_SD_CARD, JNEXT_SD_SHA256, JNEXT_VERSION, JNEXT_TIMEOUT:
 #                     see tests/lib/jnext.sh
 #
@@ -56,8 +63,12 @@ RESULTS=tests/results
 FULL=${FULL:-0}
 ONLY=${ONLY:-}
 UPDATE_REFS=${UPDATE_REFS:-0}
+BUILD_ONLY=${BUILD_ONLY:-0}
+NOBUILD=${NOBUILD:-0}
 
 rc=0
+n_built=0
+n_build_failed=0
 
 # programs to run, and with UPDATE_REFS the case IDs to update
 declare -A update_ids=()
@@ -121,24 +132,17 @@ tu_update_refs() {
     done
 }
 
-# tu_run <program> <variant> <target>: one variant@target, accounted
-tu_run() {
-    local prog="$1" v="$2" t="$3"
-    local pdir="$UNITS/$prog" td="${t/:/-}" zx="${t%%:*}"
-    local dir="$RESULTS/$prog/$v@$td" status=0 b_status=0 jds f id
-    local t0 t_build t_run
-    local -a jdspp_args=() extra=()
-
-    echo "===== $prog $v@$t"
-    rm -rf "$dir"
-    mkdir -p "$dir"
-    dir=$(realpath "$dir")
+# tu_build <program> <variant> <target> <run dir>: steps 1-2 into the (empty)
+# run directory; B-01 in build.cases says whether the build failed (called
+# outside any condition, so that set -e still applies in it)
+tu_build() {
+    local prog="$1" v="$2" t="$3" dir="$4"
+    local zx="${t%%:*}" status=0 b_status=0 f id t0 t_build
 
     # stage and build (B-01)
     t0=$SECONDS
     if ! tests/lib/stage.sh "$prog" "$v" "$t" "$dir/game" >"$dir/build.log" 2>&1; then
         echo "CASE B-01 FAIL staging failed, see $dir/build.log" >"$dir/build.cases"
-        tl_account "$v" "$t" - "$dir" "$dir/build.cases"
         return
     fi
     LANG=C make clean build target_game="$dir/game" RAGE1_DEBUG=1 >>"$dir/build.log" 2>&1 || b_status=$?
@@ -158,7 +162,6 @@ tu_run() {
     fi
     if [ -s "$dir/build.cases" ]; then
         echo "build ${t_build}s (failed)"
-        tl_account "$v" "$t" - "$dir" "$dir/build.cases"
         return
     fi
     echo "CASE B-01 PASS" >"$dir/build.cases"
@@ -180,6 +183,46 @@ tu_run() {
     if [ "$status" -gt 1 ]; then
         tl_err "$prog $v@$t: buildcheck.pl exit $status (see $dir/build.cases)"
         rc=1
+    fi
+    echo "build ${t_build}s"
+}
+
+# tu_run <program> <variant> <target>: one variant@target, accounted
+tu_run() {
+    local prog="$1" v="$2" t="$3"
+    local pdir="$UNITS/$prog" td="${t/:/-}" zx="${t%%:*}"
+    local dir="$RESULTS/$prog/$v@$td" status=0 jds f id
+    local t0 t_run
+    local -a jdspp_args=() extra=()
+
+    echo "===== $prog $v@$t"
+    if [ "$NOBUILD" = 1 ]; then
+        # the run directory as an earlier BUILD_ONLY=1 run left it
+        if [ ! -s "$dir/build.cases" ]; then
+            mkdir -p "$dir"
+            echo "CASE B-01 FAIL NOBUILD=1: no build in $dir (run BUILD_ONLY=1 first)" >"$dir/build.cases"
+        fi
+        dir=$(realpath "$dir")
+        if grep -q '^CASE B-01 FAIL' "$dir/build.cases"; then
+            tl_account "$v" "$t" - "$dir" "$dir/build.cases"
+            return
+        fi
+    else
+        rm -rf "$dir"
+        mkdir -p "$dir"
+        dir=$(realpath "$dir")
+        tu_build "$prog" "$v" "$t" "$dir"
+        if grep -q '^CASE B-01 FAIL' "$dir/build.cases"; then
+            if [ "$BUILD_ONLY" = 1 ]; then
+                n_build_failed=$((n_build_failed + 1))
+                rc=1
+            else
+                tl_account "$v" "$t" - "$dir" "$dir/build.cases"
+            fi
+            return
+        fi
+        n_built=$((n_built + 1))
+        [ "$BUILD_ONLY" = 1 ] && return
     fi
 
     # script
@@ -211,7 +254,7 @@ tu_run() {
         status=-
     fi
     t_run=$((SECONDS - t0))
-    echo "build ${t_build}s, run ${t_run}s, jnext exit $status"
+    echo "run ${t_run}s, jnext exit $status"
 
     # host-side cases
     extra=("$dir/build.cases")
@@ -266,6 +309,11 @@ for prog in "${programs[@]}"; do
         tu_run "$prog" "$v" "$t" </dev/null
     done < <(tl_conf_pairs "$pairs_full")
 done
+
+if [ "$BUILD_ONLY" = 1 ]; then
+    echo "BUILD_ONLY: $n_built build(s) ok, $n_build_failed failed"
+    exit $rc
+fi
 
 tl_summary || rc=1
 exit $rc
