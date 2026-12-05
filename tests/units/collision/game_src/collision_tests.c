@@ -209,15 +209,276 @@ void collision_user_init( void ) {
 #endif
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// U-collision-02..04: scenarios in the game loop (task 26)
+//
+// The guest drives them as in the hero program: the USER_GAME_LOOP hook
+// writes the keys it wants held into coll_keys, which test.jds presses (Q
+// up, A down, O left, P right, SPACE fire), and checks every iteration (it
+// runs after check_collisions()). The arena is game_data/map/Screen01.gdata.
+// U-collision-03 (D-04) runs last: it leaves active_bullets wrong.
+//
+// Expected values come from the screen data and from the collision rule
+// U-collision-01 checks: two boxes collide with at least 5 px of overlap on
+// both axes. The hero (16x16, HSTEP = VSTEP = 2 px) walks from x 40 towards
+// T1 at x 96: overlap = x + 16 - 96, so the hit comes at the first position
+// with x >= 85, 86, from 84; down from y 80 towards T2 at y 136, at 126 from
+// 124. With simple damage, each hero_handle_hit() takes one life and puts
+// the hero back at the start (40,80), so lives count the calls.
+////////////////////////////////////////////////////////////////////////////////
+
+#include "rage1/game_state.h"
+#include "rage1/hero.h"
+#include "rage1/enemy.h"
+#include "rage1/bullet.h"
+
+#ifdef TEST_VARIANT_base
+
+#define K_UP		1	// Q
+#define K_DOWN		2	// A
+#define K_LEFT		4	// O
+#define K_RIGHT		8	// P
+#define K_FIRE		16	// SPACE
+
+uint8_t coll_keys;
+
+// enemy indexes (order of the ENEMY lines)
+enum { E_I1, E_I2, E_T1, E_T2A, E_T2B, E_K1, E_K2 };
+
+#define START_X		40
+#define START_Y		80
+#define HIT1_PREV_X	84	// last x before the hit on T1
+#define HIT2_PREV_Y	124	// last y before the hit on T2a/T2b
+#define I2_XMAX		135	// I2 at x 120, 16 px wide
+#define YMIN		( GAME_AREA_TOP * 8 )
+
+enum { C02, C03, C04, NCASES };
+static struct {
+    uint8_t fails, check;
+    uint16_t got, want;
+} acc[ NCASES ];
+
+static void chk16( uint8_t c, uint16_t got, uint16_t want, uint8_t check_no ) {
+    if ( got == want )
+        return;
+    if ( ! acc[ c ].fails ) {
+        acc[ c ].check = check_no;
+        acc[ c ].got = got;
+        acc[ c ].want = want;
+    }
+    if ( acc[ c ].fails < 255 )
+        acc[ c ].fails++;
+}
+
+static void chk( uint8_t c, uint8_t cond, uint8_t check_no ) {
+    chk16( c, cond ? 1 : 0, 1, check_no );
+}
+
+static void report( uint8_t c, const char *id ) {
+    uint8_t i;
+    rt_case_begin( id );
+    if ( acc[ c ].fails ) {
+        rt_check_eq16( acc[ c ].got, acc[ c ].want, acc[ c ].check );
+        for ( i = 1; i < acc[ c ].fails; i++ )
+            rt_check( 0, acc[ c ].check );
+    }
+    rt_case_end();
+}
+
+#define HXI		( game_state.hero.position.x.part.integer )
+#define HYI		( game_state.hero.position.y.part.integer )
+#define LIVES		( game_state.hero.health.num_lives )
+#define EACTIVE( i )	IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ \
+				game_state.current_screen_ptr->enemy_data.enemies[ i ].state_index ].asset_state )
+
+enum {
+    ST_START, ST_UP, ST_REL, ST_STEP, ST_FIRE, ST_FLY04, ST_HIT1, ST_HIT2, ST_SETTLE,
+    ST_FLY03, ST_DONE
+};
+static uint8_t state, next_state, lives_before, prev_xy, wait_n, killed0, bullet_xmax;
+static uint8_t step_x;
+
+static void set_hero( uint8_t x, uint8_t y ) {
+    hero_set_position_x( &game_state.hero, x );
+    hero_set_position_y( &game_state.hero, y );
+    SET_LOOP_FLAG( F_LOOP_REDRAW_HERO );
+}
+
+// release every key, then go to state s once the controller sees none
+static void release_then( uint8_t s ) {
+    coll_keys = 0;
+    next_state = s;
+    state = ST_REL;
+}
+
+// take one step right from (x,y) so that the hero faces right, then fire;
+// then state s watches the bullet
+static void fire_right_from( uint8_t x, uint8_t y, uint8_t s ) {
+    set_hero( x, y );
+    step_x = x;
+    coll_keys = K_RIGHT;
+    next_state = s;
+    state = ST_STEP;
+}
+
+static void max_bullet_x( void ) {
+    uint8_t i;
+    for ( i = 0; i < BULLET_MAX_BULLETS; i++ )
+        if ( IS_BULLET_ACTIVE( game_state.bullet.bullets[ i ] ) &&
+                game_state.bullet.bullets[ i ].position.x.part.integer > bullet_xmax )
+            bullet_xmax = game_state.bullet.bullets[ i ].position.x.part.integer;
+}
+
+static void run_scenario( void ) {
+    switch ( state ) {
+
+        case ST_START:
+            // the first iteration ends with the screen set up (F_GAME_START)
+            if ( GET_GAME_FLAG( F_GAME_START ) )
+                return;
+            chk16( C02, HXI, START_X, 1 );
+            chk16( C02, HYI, START_Y, 2 );
+            lives_before = LIVES;
+            coll_keys = K_UP;
+            state = ST_UP;
+            return;
+
+        case ST_UP:
+            // U-collision-04: the hero walks up through I1 (inactive) to
+            // the top of the game area: no hit
+            chk16( C04, LIVES, lives_before, 1 );
+            chk( C04, ! GET_GAME_EVENT( E_HERO_DIED ), 2 );
+            if ( LIVES != lives_before ) {
+                // a hit: give the life back, so the later cases can run
+                LIVES = lives_before;
+                release_then( ST_FIRE );
+            } else if ( HYI == YMIN )
+                release_then( ST_FIRE );
+            return;
+
+        case ST_REL:
+            if ( game_state.controller.state )
+                return;
+            state = next_state;
+            if ( state == ST_FIRE ) {
+                // after the walk up: fire right through I2 (inactive)
+                fire_right_from( 64, 56, ST_FLY04 );
+            } else if ( state == ST_HIT1 ) {
+                set_hero( START_X, START_Y );
+                prev_xy = START_X;
+                lives_before = LIVES;
+                coll_keys = K_RIGHT;
+            } else if ( state == ST_HIT2 ) {
+                prev_xy = HYI;
+                lives_before = LIVES;
+                coll_keys = K_DOWN;
+            } else if ( state == ST_SETTLE ) {
+                wait_n = 0;
+                lives_before = LIVES;
+            } else if ( state == ST_FLY03 ) {
+                fire_right_from( 150, 104, ST_FLY03 );
+            }
+            return;
+
+        case ST_STEP:
+            // one step right, released, then fire until a bullet is out
+            if ( coll_keys == K_RIGHT ) {
+                if ( HXI != step_x )
+                    coll_keys = 0;
+                return;
+            }
+            if ( coll_keys == 0 ) {
+                if ( game_state.controller.state )
+                    return;
+                coll_keys = K_FIRE;
+                return;
+            }
+            if ( game_state.bullet.active_bullets == 0 )
+                return;
+            coll_keys = 0;
+            bullet_xmax = 0;
+            killed0 = game_state.enemies_killed;
+            state = next_state;
+            return;
+
+        case ST_FLY04:
+            // U-collision-04: the bullet goes through I2 (inactive) to the
+            // border; nothing is killed
+            max_bullet_x();
+            chk16( C04, game_state.enemies_killed, killed0, 10 );
+            chk( C04, ! EACTIVE( E_I2 ), 11 );
+            if ( game_state.bullet.active_bullets )
+                return;
+            chk16( C04, bullet_xmax > I2_XMAX ? 1 : bullet_xmax, 1, 12 );
+            chk16( C04, LIVES, lives_before, 13 );
+            release_then( ST_HIT1 );
+            return;
+
+        case ST_HIT1:
+        case ST_HIT2:
+            // U-collision-02: walk into T1 (right), then into T2a/T2b
+            // (down, both at once): one hit each time, at the position
+            // where the overlap reaches 5 px
+            if ( LIVES == lives_before ) {
+                if ( ( state == ST_HIT1 ? HXI : HYI ) == prev_xy && prev_xy > START_X + 80 ) {
+                    // walked past the enemy without a hit
+                    chk( C02, 0, state == ST_HIT1 ? 10 : 20 );
+                    release_then( state == ST_HIT1 ? ST_HIT2 : ST_SETTLE );
+                }
+                prev_xy = ( state == ST_HIT1 ) ? HXI : HYI;
+                return;
+            }
+            chk16( C02, lives_before - LIVES, 1, state == ST_HIT1 ? 11 : 21 );
+            chk16( C02, prev_xy, state == ST_HIT1 ? HIT1_PREV_X : HIT2_PREV_Y, state == ST_HIT1 ? 12 : 22 );
+            chk( C02, GET_GAME_EVENT( E_HERO_DIED ), state == ST_HIT1 ? 13 : 23 );
+            chk16( C02, HXI, START_X, state == ST_HIT1 ? 14 : 24 );
+            chk16( C02, HYI, START_Y, state == ST_HIT1 ? 15 : 25 );
+            release_then( state == ST_HIT1 ? ST_HIT2 : ST_SETTLE );
+            return;
+
+        case ST_SETTLE:
+            // no further hit after the collisions (100 quiet iterations)
+            chk16( C02, LIVES, lives_before, 30 );
+            if ( ++wait_n < 100 )
+                return;
+            release_then( ST_FLY03 );
+            return;
+
+        case ST_FLY03:
+            // U-collision-03: the bullet reaches K1/K2 (same place): it
+            // kills one of them and active_bullets goes from 1 to 0 (D-04)
+            if ( game_state.enemies_killed == killed0 && game_state.bullet.active_bullets )
+                return;
+            chk16( C03, game_state.enemies_killed - killed0, 1, 1 );
+            chk16( C03, ( EACTIVE( E_K1 ) ? 1 : 0 ) + ( EACTIVE( E_K2 ) ? 1 : 0 ), 1, 2 );
+            chk16( C03, game_state.bullet.active_bullets, 0, 3 );
+            state = ST_DONE;
+            report( C02, "U-collision-02" );
+            report( C04, "U-collision-04" );
+            report( C03, "U-collision-03" );
+            rt_done();
+            return;
+
+        default:
+            return;
+    }
+}
+
+#endif // TEST_VARIANT_base
+
 // random backgrounds must not depend on engine timing (TEST-PLAN.md 3.5)
 void collision_user_game_init( void ) {
     srand( 1 );
 }
 
 void collision_user_game_loop( void ) {
+#ifdef TEST_VARIANT_base
+    run_scenario();
+#else
     static uint8_t done;
     if ( ! done ) {
         done = 1;
         rt_done();
     }
+#endif
 }

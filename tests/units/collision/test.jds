@@ -1,7 +1,28 @@
-; collision: every case is an rt case (game_src/collision_tests.c), run in
-; USER_INIT; the program ends at the first game-loop iteration (rt_done).
+; collision: U-collision-01 and -05 are rt cases run in USER_INIT; U-collision-02..04
+; are scenarios driven by the guest (game_src/collision_tests.c): its
+; USER_GAME_LOOP hook writes into coll_keys the keys it wants held (bit 0 Q
+; up, 1 A down, 2 O left, 3 P right, 4 SPACE fire) and this script presses
+; them. The guest reports every case and ends at rt_done.
 ; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
 
+var keys = 0
+var armed = 0
+
+; coll_keys is only meaningful once the game runs (the ROM RAM test and the
+; tape load write everywhere before)
+on execute @collision_user_game_init once do set armed = 1 end
+
+on frame when armed and mem[@coll_keys] != keys do
+    set keys = mem[@coll_keys]
+    log "KEYS ${keys} hero x=${mem[@game_state + OFF_HERO_X]} y=${mem[@game_state + OFF_HERO_Y]}"
+    if keys & 1 then press "q" else release "q" end
+    if keys & 2 then press "a" else release "a" end
+    if keys & 4 then press "o" else release "o" end
+    if keys & 8 then press "p" else release "p" end
+    if keys & 16 then press "space" else release "space" end
+end
+
 on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
     exit 0
 end

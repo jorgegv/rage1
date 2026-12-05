@@ -17,7 +17,8 @@
 # Exit status: 0 all checks passed, 1 some check failed, 2 usage error.
 #
 # Checks: B-04 .. B-13, B-17 (128K only: B-04, B-05, B-08, B-09, B-12,
-# B-13), B-22 (-u, 128K only), B-02 and B-16a/b (-l; B-16a 128K only).
+# B-13), B-22 (-u, 128K only), B-02 and B-16a/b (-l; B-16a 128K only),
+# B-20 (-m, the output of `make mem`).
 # Addresses and limits come from the map files, the generated files, game.tap
 # and etc/rage1-config.yml.  The only constants are the hardware ones: the 16K
 # bank size, the 0xC000 paging window and the 257-byte IM2 vector table.
@@ -42,7 +43,7 @@ my $iv_table_size = 257;       # IM2 vector table: 256 + 1 bytes (hardware)
 sub usage {
     print STDERR <<EOF;
 usage: $0 [-d build_dir] [-c rage1-config.yml] [-e engine_dir] [-u] [-t tag]
-          [-l build.log] [-a warnings.allow]
+          [-l build.log] [-a warnings.allow] [-m mem.log]
   -d  build output directory (default: .)
   -c  RAGE1 config (default: <repo>/etc/rage1-config.yml)
   -e  engine source directory (default: <repo>/engine)
@@ -51,12 +52,13 @@ usage: $0 [-d build_dir] [-c rage1-config.yml] [-e engine_dir] [-u] [-t tag]
   -t  append \@<tag> to every case ID (e.g. the game name)
   -l  also run B-02 and B-16a/b on this build log
   -a  B-02 allowlist (default: <repo>/tests/build/warnings.allow)
+  -m  also run B-20 on this output (stdout) of `make mem`
 EOF
     exit 2;
 }
 
 my %opt;
-getopts( 'd:c:e:ut:l:a:', \%opt ) or usage();
+getopts( 'd:c:e:ut:l:a:m:', \%opt ) or usage();
 usage() if @ARGV;
 
 my $repo      = "$FindBin::Bin/../..";
@@ -147,6 +149,7 @@ if ( not defined $target or not defined $main_map or not defined $cfg ) {
         ( defined $cfg ? () : "cannot read $config" ) );
     report( $_, $why ) for qw( B-06 B-07 B-10 B-11 B-17 );
     b02() if defined $opt{'l'};
+    report( 'B-20', $why ) if defined $opt{'m'};
     exit 1;
 }
 
@@ -181,13 +184,26 @@ my ( $ds_base ) = map { hex } $ds_h =~ /^\s*#define\s+BANKED_DATASET_BASE_ADDRES
 
 # 128K: heap start and size as compiled: init_memory() calls
 # heap_init( MALLOC_HEAP_START, MALLOC_HEAP_SIZE ), a callee function,
-# so the size is pushed first, then the start
+# so the size is pushed first, then the start (pushed, or in HL at the
+# call). HL is followed through "ld hl", "ld h" and "ld l": SDCC loads only
+# H when L already holds the right byte (start 0x7480, size 0x0B80)
 my ( $heap_start, $heap_size );
 {
     my $lis = slurp( "$dir/engine/src/memory.c.lis" );
     if ( defined $lis and $lis =~ /\s_init_memory:(.*?)\bcall\s+_heap_init_callee\b/s ) {
-        my @ld = $1 =~ /\bld\s+hl\s*,\s*(0x[0-9a-fA-F]+)\s*$/mg;
-        ( $heap_size, $heap_start ) = map { hex } @ld[ -2, -1 ] if @ld >= 2;
+        my ( $hl, @push );
+        foreach my $l ( split( /\n/, $1 ) ) {
+            if ( $l =~ /\bld\s+hl\s*,\s*(0x[0-9a-fA-F]+)\s*$/ ) {
+                $hl = hex( $1 );
+            } elsif ( $l =~ /\bld\s+([hl])\s*,\s*(0x[0-9a-fA-F]+)\s*$/ ) {
+                $hl = defined( $hl ) ? ( $1 eq 'h' ? ( hex( $2 ) << 8 ) | ( $hl & 0xFF ) : ( $hl & 0xFF00 ) | hex( $2 ) ) : undef;
+            } elsif ( $l =~ /\bpush\s+hl\b/ ) {
+                push @push, $hl;
+            }
+        }
+        push @push, $hl if @push == 1;
+        ( $heap_size, $heap_start ) = @push[ -2, -1 ]
+            if @push >= 2 and defined( $push[-2] ) and defined( $push[-1] );
     }
 }
 
@@ -836,6 +852,39 @@ if ( defined $opt{'l'} ) {
     };
     $b16->( 'B-16a', 'Checking LOWMEM symbols...', qr/\*\* Warning: symbol / ) if $target == 128;
     $b16->( 'B-16b', 'Checking all compiler sections in MMAP.INC...', qr/^\*\* Section '.*' is not present in / );
+}
+
+##
+## B-20: `make mem` (tools/mem-summary-*.sh) reported on this build: its
+## header, and its code section starting at __code_compiler_head of main.map
+## (the address the script reads); 128K: its dataset buffer (databuf) starts
+## at the dataset base address, BANKED_DATASET_BASE_ADDRESS (dataset.h).
+## The runner checks the exit status and stderr of `make mem`.
+##
+
+if ( defined $opt{'m'} ) {
+    my @fails;
+    my $mem = slurp( $opt{'m'} );
+    if ( not defined $mem ) {
+        push @fails, "cannot read $opt{'m'}";
+    } else {
+        $mem =~ s/\e\[[0-9;]*m//g;    # ANSI colours
+        push @fails, "no 'MEMORY AND BANK USAGE REPORT' header" if $mem !~ /MEMORY AND BANK USAGE REPORT/;
+        my $row = sub {
+            my ( $name, $want, $why ) = @_;
+            my @start = map { hex } $mem =~ /^\s*$name\s+\$([0-9a-fA-F]{4})\s+\$[0-9a-fA-F]{4}\s+\d+\s*$/mg;
+            if ( @start != 1 ) {
+                push @fails, "expected one '$name' row, found " . scalar( @start );
+            } elsif ( not defined $want ) {
+                push @fails, "$why not found";
+            } elsif ( $start[0] != $want ) {
+                push @fails, "$name starts at " . hex4( $start[0] ) . ", $why is " . hex4( $want );
+            }
+        };
+        $row->( 'code', sym( $main_map, '__code_compiler_head' ), '__code_compiler_head (main.map)' );
+        $row->( 'databuf', $ds_base, 'BANKED_DATASET_BASE_ADDRESS (dataset.h)' ) if $target == 128;
+    }
+    report( 'B-20', @fails );
 }
 
 exit( $failed ? 1 : 0 );

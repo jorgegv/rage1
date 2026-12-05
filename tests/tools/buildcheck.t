@@ -327,7 +327,16 @@ v128( 'B-08 dataset BSS overlapping the heap', { 'build/generated/datasets/datas
 v128( 'B-08 dataset BSS touching the heap', { 'build/generated/datasets/dataset_0.map' => sub { s/(__bss_compiler_tail\s+= )\$6120/${1}\$7904/ } } );
 v128( 'B-08 heap size differs from BUILD_MAX_HEAP_SPRITE_USAGE', { 'build/generated/game_data.h' => sub { s/1788/1700/ } }, 'B-08' );
 v128( 'B-08 heap not ending at the IV table', { 'engine/src/memory.c.lis' => sub { s/0x7904/0x7900/g } }, 'B-08' );
-v128( 'B-08 heap_init call not found', { 'engine/src/memory.c.lis' => sub { s/_heap_init_callee/_other/ } }, 'B-04', 'B-08' );
+my $lis_hl = "   915                          _init_memory:\n"
+    . "   920  0006  21fc06            \tld\thl,0x06fc\n"
+    . "   921  0009  e5                \tpush\thl\n"
+    . "   922  000a  2679              \tld\th,0x79\n"
+    . "   923  000c  2e04              \tld\tl,0x04\n"
+    . "   924  000e  e5                \tpush\thl\n"
+    . "   925  000f  cd0000            \tcall\t_heap_init_callee\n";
+v128( 'B-08 heap start pushed after ld h / ld l', { 'engine/src/memory.c.lis' => $lis_hl } );
+v128( 'B-08 heap start pushed after ld h, wrong', { 'engine/src/memory.c.lis' => $lis_hl =~ s/h,0x79/h,0x78/r }, 'B-08' );
+v128( 'B-08 heap_init call not found',{ 'engine/src/memory.c.lis' => sub { s/_heap_init_callee/_other/ } }, 'B-04', 'B-08' );
 
 # B-04: the dataset limit is iv_table_addr - 0x5B00 - heap size = 0x8000 -
 # 0x5B00 - 1788 = 7684 bytes; datagen's limit (D-01) uses base_code_address
@@ -499,7 +508,33 @@ v128( 'B-17 table out of order', { 'build/generated/banked/128/00banked_function
 v128( 'B-17 definitions missing', { 'build/generated/banked_function_defs.h' => undef }, 'B-17' );
 verdicts( 'B-17 48K definitions missing', tree( \%t48, 'build/generated/banked_function_defs.h' => undef ), [], want( \@c48, 'B-17' ) );
 
+# B-20: the output of `make mem` (-m); the fixtures' main code starts at 0xB000
+my $mem = "\e[42m\e[37;1m    MEMORY AND BANK USAGE REPORT     \e[0m\n\nBANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]\n\n"
+    . "  SECTION       START  END     SIZE\n  screen        \$4000  \$5aff   6912\n  databuf       \$5b00  \$77b7   7352\n"
+    . "  code          \$b000  \$b1ff    511\n\n\e[42m\e[37;1m  TOTAL                       47316  \e[0m\n";
+sub v20 {
+    my ( $name, $base, $ids, $edit, $verdict ) = @_;
+    my $dir = tree( $base, 'mem.log' => $edit, 'main.map' => sub { $_ .= const( '__code_compiler_head', 0xB000 ) } );
+    verdicts( $name, $dir, [ '-m', "$dir/mem.log" ], { %{ want( $ids ) }, 'B-20' => $verdict } );
+}
+v20( 'B-20 128K report', \%t128, \@c128, $mem, 'PASS' );
+v20( 'B-20 128K dataset buffer at 0x5830 (D-28)', \%t128, \@c128, $mem =~ s/\$5b00/\$5830/r, 'FAIL' );
+v20( 'B-20 128K no dataset buffer row', \%t128, \@c128, $mem =~ s/^  databuf.*\n//mr, 'FAIL' );
+v20( 'B-20 code row elsewhere', \%t128, \@c128, $mem =~ s/\$b000/\$0000/r, 'FAIL' );
+v20( 'B-20 no report header', \%t128, \@c128, $mem =~ s/MEMORY AND BANK USAGE REPORT//r, 'FAIL' );
+v20( 'B-20 missing output', \%t128, \@c128, undef, 'FAIL' );
+v20( 'B-20 48K report (no dataset buffer)', \%t48, \@c48, $mem =~ s/^  databuf.*\n//mr, 'PASS' );
+v20( 'B-20 48K code row missing', \%t48, \@c48, $mem =~ s/^  code.*\n//mr, 'FAIL' );
+{
+    my $dir = tree( \%t128, 'mem.log' => $mem );
+    verdicts( 'B-20 __code_compiler_head missing', $dir, [ '-m', "$dir/mem.log" ], { %{ want( \@c128 ) }, 'B-20' => 'FAIL' } );
+}
+
 # unusable tree: the checks every target runs still report
 verdicts( 'no features.h', tree( \%t128, 'build/generated/features.h' => undef ), [], want( [], qw( B-06 B-07 B-10 B-11 B-17 ) ) );
+{
+    my $dir = tree( \%t128, 'build/generated/features.h' => undef, 'mem.log' => $mem );
+    verdicts( 'no features.h, with -m', $dir, [ '-m', "$dir/mem.log" ], want( [], qw( B-06 B-07 B-10 B-11 B-17 B-20 ) ) );
+}
 
 done_testing();
