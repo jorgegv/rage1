@@ -1256,7 +1256,7 @@ image.
   (the later `I-minimal-boot`) in GitHub Actions with a pinned JNEXT and the
   reference SD image, `.github/workflows/ci-spike.yaml` with
   `.github/ci-spike/minimal-boot.jds`, run through `tests/lib/jnext.sh`
-  (deleted when tasks 15 and 22 replace it). It answered Q1/Q2. Run
+  (deleted when tasks 15 and 22 replace it). It answered Q1 and recorded the Q2 card. Run
   47503876542 (2026-12-05), cold and warm cache, both PASS:
 
   | Step | Time |
