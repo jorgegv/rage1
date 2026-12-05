@@ -63,6 +63,18 @@ void rt_check( uint8_t cond, uint8_t check_no ) {
     rt_check_eq16( cond ? 1 : 0, 1, check_no );
 }
 
+// " check=<n> got=<x> want=<y> fails=<k>" of the first failed check
+static void rt_put_fail( void ) {
+    rt_puts( " check=" );
+    rt_putu16( rt_fail_check );
+    rt_puts( " got=" );
+    rt_putu16( rt_fail_got );
+    rt_puts( " want=" );
+    rt_putu16( rt_fail_want );
+    rt_puts( " fails=" );
+    rt_putu16( rt_fails );
+}
+
 void rt_case_end( void ) {
     rt_puts( "CASE " );
     if ( ! rt_case_id ) {
@@ -76,14 +88,23 @@ void rt_case_end( void ) {
         rt_puts( " PASS\n" );
         return;
     }
-    rt_puts( " FAIL check=" );
-    rt_putu16( rt_fail_check );
-    rt_puts( " got=" );
-    rt_putu16( rt_fail_got );
-    rt_puts( " want=" );
-    rt_putu16( rt_fail_want );
-    rt_puts( " fails=" );
-    rt_putu16( rt_fails );
+    rt_puts( " FAIL" );
+    rt_put_fail();
+    rt_putc( '\n' );
+}
+
+void rt_case_skip( const char *reason ) {
+    rt_puts( "CASE " );
+    if ( ! rt_case_id ) {
+        rt_puts( "NO_CASE_BEGIN FAIL\n" );
+        return;
+    }
+    rt_puts( rt_case_id );
+    rt_case_id = 0;
+    rt_puts( " SKIP " );
+    rt_puts( reason );
+    if ( rt_fails )
+        rt_put_fail();
     rt_putc( '\n' );
 }
 

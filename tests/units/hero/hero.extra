@@ -1,0 +1,3 @@
+	// steady frames outside each direction's own walk sequence, so that
+	// U-hero-05 can tell the steady frame from a walking one
+	STEADY_FRAMES	UP=4 DOWN=6 LEFT=1 RIGHT=3
