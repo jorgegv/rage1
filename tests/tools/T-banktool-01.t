@@ -46,14 +46,15 @@ layout_ok( 'typical',
     banked_code => 6000, codesets => { 0 => 3000 },
     datasets => { 0 => 7000, 1 => 5000, 2 => 9000, 3 => 3000, 4 => 8000 } );
 
-# datasets sharing bank 4 with the banked code and bank 6 with codeset 0
+# datasets sharing bank 4 with the banked code and bank 6 with codeset 0,
+# forced by the sizes in any bank order: the three 16000s fit only the empty
+# banks 1, 3, 7; then the 12000 fits only bank 6 (14384 free) and the 6000
+# only bank 4 (6384 free)
 my $res = layout_ok( 'shared banks',
     banked_code => 10000, codesets => { 0 => 2000 },
-    datasets => { 0 => 16000, 1 => 16000, 2 => 6000, 3 => 12000 } );
-ok( ( grep { $_->{'bank'} == 4 and $_->{'offset'} == 10000 } @{ $res->{'info'} } ),
-    'shared banks: a dataset follows the banked code in bank 4' );
-ok( ( grep { $_->{'bank'} == 6 and $_->{'offset'} == 2000 } @{ $res->{'info'} } ),
-    'shared banks: a dataset follows codeset 0 in bank 6' );
+    datasets => { 0 => 16000, 1 => 16000, 2 => 16000, 3 => 6000, 4 => 12000 } );
+is_deeply( [ @{ $res->{'info'}[3] }{ qw( bank offset ) } ], [ 4, 10000 ], 'shared banks: the 6000 follows the banked code in bank 4' );
+is_deeply( [ @{ $res->{'info'}[4] }{ qw( bank offset ) } ], [ 6, 2000 ], 'shared banks: the 12000 follows codeset 0 in bank 6' );
 
 # banks 4 and 6 full: six datasets fill banks 1, 3 and 7 exactly, which only
 # some orders achieve (in input order, the 6th dataset does not fit)

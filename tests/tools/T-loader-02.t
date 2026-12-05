@@ -61,7 +61,7 @@ rejected( 'decompression starting inside a later SUB', 'z',
     { name => 'z', size => 1000, zsize => 100, load => '0x6000', org => '0xD200', compress => 1 },
     { name => 'p', size => 0x100, load => '0xD1ED' } );
 TODO: {
-    local $TODO = 'NEW: a decompressed range that starts below a later SUB and covers it is not detected';
+    local $TODO = 'D-49 (#190): a decompressed range that starts below a later SUB and covers it is not detected';
     rejected( 'decompression covering a later SUB', 'z',
         { name => 'z', size => 0x1000, zsize => 100, load => '0x6000', org => '0xD000', compress => 1 },
         { name => 'p', size => 0x100, load => '0xD1ED' } );
