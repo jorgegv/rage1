@@ -77,25 +77,28 @@ test-perf:
 	echo "NOT IMPLEMENTED: tier P (tasks 42-44)"; exit 1
 
 # regenerate the reference files of the named tests (ONLY= required); review before committing
-# a tier T test (tests/tools/<ID>.t) is run with UPDATE_REFS=1; the other names go to the U and I runners
+# a tier T test (tests/tools/<ID>.t) is run with UPDATE_REFS=1; tier I names (I-*) go to the I runner,
+# the other names to the U runner
 test-update-refs:
 	if [ -z "$(ONLY)" ]; then echo "ERROR: make test-update-refs needs ONLY=<test>[,<test>...]"; exit 1; fi
-	failed=""; rest=""; \
+	failed=""; rest=""; integ=""; \
 	for t in $$(echo "$(ONLY)" | tr ',' ' '); do \
 		if [ -f $(TESTS_DIR)/tools/$$t.t ]; then \
 			UPDATE_REFS=1 perl $(TESTS_DIR)/tools/$$t.t || failed="$$failed $$t"; \
+		elif [ "$${t#I-}" != "$$t" ]; then \
+			integ="$$integ,$$t"; \
 		else \
 			rest="$$rest,$$t"; \
 		fi; \
 	done; \
-	rest="$${rest#,}"; \
-	if [ -n "$$rest" ]; then \
-		for r in run-units.sh run-integration.sh; do \
-			if [ -x $(TESTS_DIR)/lib/$$r ]; then \
-				UPDATE_REFS=1 ONLY=$$rest $(TESTS_DIR)/lib/$$r || failed="$$failed $$r"; \
-			else \
-				echo "NOT IMPLEMENTED: $(TESTS_DIR)/lib/$$r does not exist yet"; failed="$$failed $$r"; \
-			fi; \
-		done; \
-	fi; \
+	rest="$${rest#,}"; integ="$${integ#,}"; \
+	for r in run-units.sh:$$rest run-integration.sh:$$integ; do \
+		names="$${r#*:}"; r="$${r%%:*}"; \
+		[ -n "$$names" ] || continue; \
+		if [ -x $(TESTS_DIR)/lib/$$r ]; then \
+			UPDATE_REFS=1 ONLY=$$names $(TESTS_DIR)/lib/$$r || failed="$$failed $$r"; \
+		else \
+			echo "NOT IMPLEMENTED: $(TESTS_DIR)/lib/$$r does not exist yet"; failed="$$failed $$r"; \
+		fi; \
+	done; \
 	if [ -n "$$failed" ]; then echo "make test-update-refs: FAILED:$$failed"; exit 1; fi
