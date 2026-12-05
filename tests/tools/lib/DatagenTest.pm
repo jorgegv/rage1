@@ -41,7 +41,8 @@ sub make_game {
 # run_datagen( $tmp, target => 48|128, files => [ ... ] ): runs datagen like
 # "make data" (game_config, btiles, sprites, map, heroes, flow, patches/map,
 # patches/flow, sorted within each directory) unless files gives the list
-# (paths relative to $tmp); returns { status, out, err, gen }
+# (paths relative to $tmp); dump => 1 adds -c (build/generated/internal_state.dmp),
+# seed => N sets PERL_HASH_SEED (default 0); returns { status, out, err, gen }
 sub run_datagen {
     my ( $tmp, %opt ) = @_;
     my @files;
@@ -54,13 +55,14 @@ sub run_datagen {
     }
     my @args = ( '-d', 'build/generated' );
     push @args, '-t', $opt{'target'} if defined $opt{'target'};
+    push @args, '-c' if $opt{'dump'};
 
     my $pid = fork() // die "fork: $!";
     if ( $pid == 0 ) {
         chdir( $tmp ) or die "chdir $tmp: $!";
         open( STDOUT, '>', 'datagen.out' ) or die "datagen.out: $!";
         open( STDERR, '>', 'datagen.err' ) or die "datagen.err: $!";
-        $ENV{'PERL_HASH_SEED'} = 0;	# until D-02 is fixed (§5.1)
+        $ENV{'PERL_HASH_SEED'} = $opt{'seed'} // 0;	# 0 until D-02 is fixed (§5.1)
         exec( $^X, $datagen, @args, @files ) or die "exec: $!";
     }
     waitpid( $pid, 0 );
