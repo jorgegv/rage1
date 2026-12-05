@@ -148,10 +148,13 @@ tu_run() {
     else
         # the build must be for the requested target: a staging error must not
         # turn four targets into four runs of the same build
+        id=""
         for f in "ZX_TARGET_$zx" "SPRITE_ENGINE_${t#*:}"; do
-            grep -qx "#define BUILD_FEATURE_${f^^}" build/generated/features.h ||
-                echo "CASE B-01 FAIL BUILD_FEATURE_${f^^} not defined: not a $t build" >"$dir/build.cases"
+            grep -qx "#define BUILD_FEATURE_${f^^}" build/generated/features.h || id="$id BUILD_FEATURE_${f^^}"
         done
+        if [ -n "$id" ]; then
+            echo "CASE B-01 FAIL not defined:$id: not a $t build" >"$dir/build.cases"
+        fi
     fi
     if [ -s "$dir/build.cases" ]; then
         echo "build ${t_build}s (failed)"

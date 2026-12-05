@@ -1,8 +1,8 @@
 // Base game of every tier U program (doc/testing/TEST-PLAN.md 3.2).
 // tests/lib/stage.sh rewrites ZX_TARGET and SPRITE_ENGINE for the target,
 // and inserts the program's and variant's game_config.extra lines before
-// END_GAME_CONFIG. Never add ZX_TARGET, SPRITE_ENGINE or LOADING_SCREEN
-// lines to a fragment.
+// END_GAME_CONFIG. Never add ZX_TARGET or SPRITE_ENGINE lines to a
+// fragment; the staged game may have at most one LOADING_SCREEN line.
 BEGIN_GAME_CONFIG
 	NAME		UnitTest
 	ZX_TARGET	48
