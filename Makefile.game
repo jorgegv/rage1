@@ -7,8 +7,8 @@
 .SILENT:
 
 # You can pin any RAGE1 tag or commit here so that your game always will be
-# built with a given RAGE1 version.  By default use master
-RAGE1_TAG = master
+# built with a given RAGE1 version.  By default use main
+RAGE1_TAG = main
 
 # setup some config vars
 # no need to change these
@@ -24,7 +24,7 @@ info:
 
 rage1-clone:
 	if [ ! -d "$(RAGE1DIR)" ]; then git clone "$(RAGE1REPO)" "$(RAGE1DIR)" ]; fi
-	cd "$(RAGE1DIR)" && git checkout master && git pull --all
+	cd "$(RAGE1DIR)" && git checkout main && git pull --all
 
 rage1-checkout: rage1-clone
 	bash -c "( cd '$(RAGE1DIR)' && git co $(RAGE1_TAG) >/dev/null 2>&1 ) || echo 'Git: error checking out $(RAGE1_TAG)'"
