@@ -280,7 +280,7 @@ build-system change (task 45; a version exists on `cpc_banked_bringup`,
 | `make test-integration [ONLY=...]` | tier I |
 | `make test-perf` | tier P |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (the nightly job) |
-| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens |
+| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner, any other to the tier U runner; tier I references come from builds of the pinned container (§3.10, as built) |
 
 Results are accounted **per test case**, not per program: a program run
 produces lines `CASE <id> PASS` / `CASE <id> FAIL <details>` (§3.5), and the
@@ -902,6 +902,81 @@ any engine change. The suite is designed so that none of this breaks it:
   compiled. Tier I does not reuse tier B builds (they run in a separate CI
   job).
 
+**As built (task 8, #131).** `tests/lib/run-integration.sh`; the header of
+each file below has the details.
+
+- **Tests**: `tests/integration/<game>-<scenario>/` is test `I-<game>-<scenario>`;
+  `ONLY=` takes test IDs. `GAME=games/<name>` (built with `make build-<name>`),
+  `FRAMES` is required. A case `<id>.scr` listed in `CASES` is the screen
+  comparison of the captures `<id>.scr` / `<id>.<n>.scr` with `ref/` (§3.8):
+  the runner calls `scrcmp.pl --case <id>` for it after the run.
+  `POSTCHECK` is an executable in the scenario directory, run as
+  `<script> <run dir>` with `TEST_DIR`, `SHARED_DIR` and `UPDATE_REFS` in
+  the environment (no variant or target arguments); it rewrites its own
+  reference when `UPDATE_REFS=1`. A failed build reports `CASE B-01 FAIL`
+  for each of the game's scenarios, whose cases are then `MISSING`.
+- **Build cache**: `tests/results/integration/<game>[@release]/` holds
+  `game.tap`, `main.map`, `build/generated/`,
+  `engine/banked_code/banked_code.{bin,map}` (128K),
+  `engine/src/{memory,interrupts}.c.lis`, `offsets.c.lis` and
+  `build.log`. Beyond "once per test run", a cache is
+  **reused across runs** while its key matches: `src.key`, the SHA-256 of
+  every tracked or untracked, not ignored, file the build reads (`engine`,
+  `lib`, `tools`, `etc`, `external/jsp`, the top-level Makefiles and `.inc`
+  files, the game directory, `tests/lib/offsets.*`) plus the RELEASE flag,
+  and `toolchain`, the `zcc` version line. Checked: an ignored file does not
+  invalidate it; a changed tracked file, a new untracked file, a removed one
+  and a different `zcc` do. The key is computed before the build, so a
+  build that changed its own inputs would never be reused.
+- **`RELEASE=1`** is staged by the runner itself (a copy of the game
+  without its `DEBUG_AREA` line, as tier B's `tests/build/run.sh` does),
+  not by `stage.sh`, which belongs to tier U.
+- **Container builds** (§9): `BUILD_ONLY=1` makes (or reuses) the caches of
+  the selected tests and stops, for a build inside the pinned container;
+  `NOBUILD=1` never builds and uses a cache whose `src.key` matches
+  whatever toolchain made it (a host with JNEXT, or a CI JNEXT job without
+  z88dk). References are made so:
+  ```
+  podman run --rm --userns=keep-id --security-opt label=disable \
+      -v $PWD:$PWD -v <main repo>/.git:<main repo>/.git:ro -w $PWD <image> \
+      bash -c 'BUILD_ONLY=1 ONLY=I-x tests/lib/run-integration.sh'
+  NOBUILD=1 LANG=C make test-update-refs ONLY=I-x
+  ```
+  (the main repository's `.git` is mounted because a worktree's git data
+  lives there; `git ls-files` computes the key). `make test-update-refs`
+  sends `I-*` names to this runner and the others to `run-units.sh`.
+  `UPDATE_REFS=1` replaces the case's `ref/<id>.scr` / `<id>.<n>.scr` and
+  their `.pos` with the run's, only when JNEXT exited 0.
+- **Scripts**: `jdspp.pl --guards i --offsets` with the build's maps
+  (`--banked-map`, `--codeset-map`, `--bank-bins` on 128K, `--isr-lis`),
+  `-I` the scenario directory, the `SHARED=` directory
+  (`tests/integration/shared/<name>/`), `tests/lib` and the run
+  directory. Every scenario includes `tests/lib/tier-i.jds`: the seed fix
+  (§3.8; constant 0x1234), the `EV` hooks of §3.8 and counters scenarios
+  use (`ev_iter`: `check_flow_rules` hits of the current game; `ev_games`).
+  It includes `endgame.jds`, generated into the run directory from the game's last
+  `GAME_FUNCTION TYPE=GAME_END` / `GAME_OVER` lines: rules on those
+  functions (`@@sym@@`, or `@@codeset<N>:sym@@`) that log `EV game_end` /
+  `EV game_over` and count `ev_game_end` / `ev_game_over`, the end-of-game
+  verdict points. EV lines: `game_start`, `screen N`, `hit lives=L
+  health=H`, `item`, `crumb T`, `flow_item`, and, from diffs at each
+  `check_flow_rules` hit, `killed N`, `flags 0xNN`, `user_flags 0xNN`,
+  `items 0xNNNN` (so they come one iteration late, and a change in the
+  iteration that ends a game is not seen). No frame or iteration number
+  is logged. The run directory, `tests/results/integration/<test ID>/`,
+  also gets `trace.ev` (the run's EV lines, for POSTCHECK) and the
+  captures' `.pos` files. Checked with a scratch scenario on `default`
+  (128K, not committed) that used `SHARED=` and a POSTCHECK on `trace.ev`:
+  `game_start`, `flags`, `crumb`, `killed`, `screen`, `hit` and
+  `game_over` (from `endgame.jds`) appeared as expected; `item` and
+  `flow_item` were not exercised.
+- **I-minimal-boot**: anchors the paused capture at the second
+  `check_flow_rules` hit and takes the verdict (`CASE I-minimal-boot PASS`)
+  at the first `check_flow_rules` hit after the resume; `CASES="I-minimal-boot
+  I-minimal-boot.scr"`, `FRAMES=1500`. Its reference was made from the
+  container build (the same 16826-byte tape as the CI spike); the host
+  toolchain's tape (16722 bytes) gives a byte-identical capture.
+
 ---
 
 ## 4. Tier B — build tests
@@ -1408,6 +1483,13 @@ image.
   parallel jobs (each job has its own checkout and `build/`, so this needs
   no task 45); only if that is not enough is task 45 brought forward or the
   per-push set reduced.
+- **Tier I times** (task 8, development host, one build at a time): `minimal`
+  built in 73–90 s with the host z88dk and 69 s in the pinned container
+  (podman), `default` in 149 s; the I-minimal-boot JNEXT run (verdict at
+  frame 161, bound 1500) about 1.5 s; a whole `make test-integration` with
+  the cache up to date 2–3 s. So tier I time is its builds, about one per
+  game, and the cache (§3.10) removes them when nothing the build reads has
+  changed.
 - **Toolchain pinning matters for references**: the container's z88dk and
   the development host's (v23854-20251005) build different `minimal`
   tapes (16826 vs 16722 bytes). Both JNEXT versions reach the verdict at
@@ -1559,7 +1641,7 @@ days. Definition of done for every task that adds tests: the tests run in
 5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02. *Done* (#128): validation in §3.7, capture in §3.6, footprints and `.pos` in §3.8; no reference files committed yet.
 6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist (and T-lib-05).
 7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template.
-8. (M) Tier I harness (§3.10, `tests/lib/run-integration.sh`): per-game build cache, `RELEASE=1` staging, offsets per game, end-of-game verdict points, `SHARED=`, the `EV` trace hooks (§3.8); `tests/00regression/minimal` migrated to `I-minimal-boot` with a `.scr` reference.
+8. (M) Tier I harness (§3.10, `tests/lib/run-integration.sh`): per-game build cache, `RELEASE=1` staging, offsets per game, end-of-game verdict points, `SHARED=`, the `EV` trace hooks (§3.8); `tests/00regression/minimal` migrated to `I-minimal-boot` with a `.scr` reference. *Done* (#131): `tests/lib/run-integration.sh`, `tests/lib/tier-i.jds`, `tests/integration/minimal-boot/`; as built in §3.10 (cache reused across runs by key, `BUILD_ONLY`/`NOBUILD` for container builds, generated `endgame.jds`); `tests/00regression/` stays until task 10.
 9. (S) Settle Q6 (intended behaviours) and record the answers in this document, before the tests that depend on them are written. Done: §13 (owner, 2026-12-05).
 10. (S) Remove the dead `tests` make targets (D-24) and `tests/00regression/`; update or retire what points to it (`.claude/skills/jnext-regression`, `doc/ADDING-JSP-SPRITES.md`); move historical experiments (Q5); retire `layout/` and `szxdata/` (§11); fix the doc mismatches in D-23.
 
