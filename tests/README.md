@@ -72,13 +72,15 @@ The run also fails, with a `PROBLEM` line, on any of these:
 
 **Exit status 3** (a guard `stop`, a failed assert, or the frame bound
 reached) is accounted as `RUN ... XFAIL` only when the runtime cases that did
-not pass are at least one and are all `XFAIL`-listed, and at least one of
-them was never reported (the case whose defect plausibly stopped the run).
-Runtime cases are all cases except the build checks `B-nn`, and "did not
-pass" means reported `FAIL` or never reported. When that holds, the
-unreported cases become `XFAIL`. Otherwise the run fails and the unreported
-cases are `MISSING`. Exit 3 with every case passed is a failure, and so is
-exit 3 after every `XFAIL` case has reported (a late guard hit).
+not pass are at least one and are all `XFAIL`-listed, and either at least
+one of them was never reported (the case whose defect plausibly stopped the
+run) or every runtime case of the variant is `XFAIL`-listed (a case run
+alone in its variant). Runtime cases are all cases except the build checks
+`B-nn`, and "did not pass" means reported `FAIL` or never reported. When
+that holds, the unreported cases become `XFAIL`. Otherwise the run fails and
+the unreported cases are `MISSING`. Exit 3 with every case passed is a
+failure, and so is exit 3 in a variant with other cases after every `XFAIL`
+case has reported (a late guard hit).
 
 Tier T uses Perl `TODO` blocks for known failures. `make test-tools` fails
 when `prove` reports a passing TODO test (the XPASS rule).

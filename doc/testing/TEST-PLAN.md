@@ -262,7 +262,7 @@ with `FULL=1`), and accounts each case per variant and target.
 basic btiles, a DEBUG_AREA, a menu that selects the keyboard without
 waiting), so a program only adds what its subsystem needs. The hero has a
 weapon (`BULLET`, as in `minimal`): a 128K game whose hero has none does
-not link (D-52), so no program can drop it; a program changes it with a
+not link (D-52, #193), so no program can drop it; a program changes it with a
 `BULLET` line in `hero.extra`.
 
 **As built (task 7).** `tests/lib/stage.sh <program> <variant> <target>
@@ -329,14 +329,17 @@ runner checks each case against `test.conf`:
   (every case except the build checks `B-nn`; `.scr` and POSTCHECK cases
   included — `scrcmp.pl` and POSTCHECK run after any exit) of that run
   that did not pass (reported FAIL, or unreported) are **at
-  least one, and all of them XFAIL** for that variant and target, **and at
-  least one XFAIL case is unreported** (the case whose defect plausibly
-  stopped the run); reported cases keep their own verdicts. (So exit 3 with
-  every case passed is a failure, and so is exit 3 after every XFAIL case
-  has reported, PASS or FAIL: a final `rt_done` assertion or a late guard
-  hit is never hidden. Task 7 found the earlier rule, without the
-  unreported condition, accounting a guard hit after every case had
-  reported as XFAIL in any variant with an XFAIL case that reports FAIL.) Exit 1 (load or script error, a capture never written when
+  least one, and all of them XFAIL** for that variant and target, **and
+  either at least one XFAIL case is unreported** (the case whose defect
+  plausibly stopped the run) **or every runtime case of the variant is
+  XFAIL-listed** (a variant that runs one defect's case alone, where the
+  stop can hide nothing else); reported cases keep their own verdicts. (So
+  exit 3 with every case passed is a failure, and so is exit 3 in a mixed
+  variant after every XFAIL case has reported, PASS or FAIL: a final
+  `rt_done` assertion or a late guard hit is never hidden. Task 7 found the
+  earlier rule, without the last condition, accounting a guard hit after
+  every case had reported as XFAIL in any variant with an XFAIL case that
+  reports FAIL, e.g. `collision` base with U-collision-05-cell32.) Exit 1 (load or script error, a capture never written when
   nothing failed before it), a signal, the wall-clock timeout, a `SCRIPT
   ERROR` line and the missing-card lines always fail the run. A clean exit
   falls back to the normal per-case rules (so a fixed defect shows up as
@@ -352,8 +355,12 @@ runner checks each case against `test.conf`:
   (D-30) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, U-collision-03 D-04,
   U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
-  variant (at most one such case per variant). Either
-  way the exception above can XFAIL it without hiding other cases.
+  variant (at most one such case per variant). A case alone in its
+  variant (its `CASES_<variant>` lists nothing else) is XFAILed by the
+  exception even when it reports its FAIL before the stop (U-btile-06,
+  U-game_state-03); a case run last is XFAILed only while it is
+  unreported, so a stop after it has reported fails the run, as would any
+  later guard hit.
 - A case that has captures reports them as a separate case `<id>.scr`
   (listed in `CASES_*` like any other), produced by `scrcmp.pl`; a case
   with several captures names them `<id>.<n>`, and `<id>.scr` fails with
@@ -1115,7 +1122,7 @@ D-21). Fixture-driven, no emulator:
 
 | ID | Pri | Test |
 |---|---|---|
-| T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → run FAIL even when XFAIL-listed (every XFAIL case reported, task 7), XFAIL when another XFAIL case is unreported; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
+| T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → run FAIL even when XFAIL-listed if the variant has other runtime cases (every XFAIL case reported, task 7), XFAIL when another XFAIL case is unreported or when the case is alone in its variant; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract` |
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
@@ -1571,7 +1578,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-47 | banktool | `bank_bins.cfg` is written in Perl hash order (`tools/banktool.pl:311`, `keys %$bank_layout`): its line order changes with `PERL_HASH_SEED`, while the bank binaries and `dataset_info.asm` do not; #188 | run | T-banktool-02 |
 | D-48 | banktool | A gap in the dataset numbering (datagen names datasets after the `DATASET=` values, e.g. 0, 1, 3) is neither handled nor rejected (`tools/banktool.pl:65`, `:156`): exit 0 with "Use of uninitialized value" warnings, the missing dataset listed in `bank_bins.cfg` and given a 0-byte `dataset_info` entry; #189 | run | T-banktool-02 |
 | D-49 | loadertool | The decompression overlap check (`tools/loadertool.pl:151-153`) only tests whether a compressed SUB's ORG start lies inside another SUB: a decompressed range that starts below a later in-place SUB and covers it is accepted; #190 | run | T-loader-02 |
-| D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2) | run | none yet (found by task 7) |
+| D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -1608,7 +1615,7 @@ days. Definition of done for every task that adds tests: the tests run in
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.
 5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02. *Done* (#128): validation in §3.7, capture in §3.6, footprints and `.pos` in §3.8; no reference files committed yet.
 6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist (and T-lib-05).
-7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template. As built (#130): §3.2 "As built", the reference update in §3.3, `collision` in §6.3 (U-collision-01, -05, -05-cell32 XFAIL D-12); found D-52.
+7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template. As built (#130): §3.2 "As built", the reference update in §3.3, `collision` in §6.3 (U-collision-01, -05, -05-cell32 XFAIL D-12); found D-52 (#193).
 8. (M) Tier I harness (§3.10, `tests/lib/run-integration.sh`): per-game build cache, `RELEASE=1` staging, offsets per game, end-of-game verdict points, `SHARED=`, the `EV` trace hooks (§3.8); `tests/00regression/minimal` migrated to `I-minimal-boot` with a `.scr` reference.
 9. (S) Settle Q6 (intended behaviours) and record the answers in this document, before the tests that depend on them are written. Done: §13 (owner, 2026-12-05).
 10. (S) Remove the dead `tests` make targets (D-24) and `tests/00regression/`; update or retire what points to it (`.claude/skills/jnext-regression`, `doc/ADDING-JSP-SPRITES.md`); move historical experiments (Q5); retire `layout/` and `szxdata/` (§11); fix the doc mismatches in D-23.

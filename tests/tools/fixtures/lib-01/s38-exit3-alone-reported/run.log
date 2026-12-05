@@ -1,0 +1,1 @@
+[2026-12-05 10:00:01.000] [debugger] [warning] SCRIPT STOP: guard: write into the IM2 vector table (corruption or stack overflow) at PC=8172 FRAME=501 CYCLE=284202151

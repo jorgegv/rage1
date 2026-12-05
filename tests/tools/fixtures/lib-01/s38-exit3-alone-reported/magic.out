@@ -1,0 +1,1 @@
+CASE U-x-10 FAIL check=1 got=255 want=0 fails=1
