@@ -1,4 +1,4 @@
-// zcc +zx -compiler=sdcc -clib=sdcc_iy -I../engine/include -I../build/generated layout.c -o layout -create-app
+// zcc +zx -compiler=sdcc -clib=sdcc_iy -I../../../engine/include -I../../../build/generated layout.c -o layout -create-app
 
 #include <stdio.h>
 #include <stdint.h>

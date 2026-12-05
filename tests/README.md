@@ -3,8 +3,9 @@
 The design is `doc/testing/TEST-PLAN.md`. This file explains how to run the
 tests, how to add one, and what the results mean.
 
-The other contents of `tests/` (`00regression/`, `cbd_compress/`, the experiments...)
-belong to the old setup. Task 10 of the plan moves or removes them.
+The historical experiments that used to live in `tests/` are in
+`misc/experiments/` (task 10 of the plan); the old `tests/00regression/`
+framework was replaced by tier I (its `minimal` test is `I-minimal-boot`).
 
 ## Running
 

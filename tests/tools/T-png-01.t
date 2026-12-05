@@ -4,9 +4,9 @@
 # the PNG_HMIRROR / PNG_VMIRROR / PNG_ROTATE transforms.
 #
 # Inputs:
-#  - fixtures/png/test.png: a copy of tests/test.png, the image of the old
-#    experiment tests/test_attr_extract.pl (whose one call is repeated below;
-#    the original files stay where they are until task 10 moves them).  It is
+#  - fixtures/png/test.png: a copy of misc/experiments/test.png, the image of
+#    the old experiment misc/experiments/test_attr_extract.pl (whose one call
+#    is repeated below; both were in tests/ until task 10 moved them).  It is
 #    80x96 pixels, black and grey (C5C7C5, mapped to the ZX white C0C0C0);
 #    which cells are all black was read from the image (grid below).
 #  - a synthetic PNG drawn here with GD, cell by cell, so every expected
@@ -65,7 +65,7 @@ is( png_get_width_cells( $png ), 10, 'test.png: 10 cells wide' );
 is( png_get_height_cells( $png ), 12, 'test.png: 12 cells high' );
 is( load_png_file( $test_png ), $png, 'a second load returns the cached data' );
 
-# the call of tests/test_attr_extract.pl: cell (row 8, col 5) is all black
+# the call of misc/experiments/test_attr_extract.pl: cell (row 8, col 5) is all black
 is_deeply( pick_pixel_data_by_color_from_png( $png, 5 * 8, 8 * 8, 8, 8, '000000', 0, 0 ), [ ( '#' x 16 ) x 8 ],
     'test_attr_extract.pl call: an all-black cell picked by black is all set' );
 

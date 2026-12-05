@@ -213,7 +213,14 @@ END_SPRITE
 * `PNG_MASK`: analogous to PNG_DATA, but selects sprite mask data instead.
   The new argument MASKCOLOR is used to specify the color that will be used
   as the mask. `HMIRROR` and `VMIRROR` can be used.
-* `COLOR`: The color of the sprite. Must be an INK_* Spectrum constant
+* `REAL_PIXEL_WIDTH`, `REAL_PIXEL_HEIGHT`: (optional) the real width and
+  height in pixels of the sprite graphic, when smaller than `COLS * 8` and
+  `ROWS * 8`. Only used for the hero's bullet sprite: DATAGEN computes from
+  them the SP1 horizontal and vertical draw thresholds of the bullet
+  (`BULLET_SPRITE_XTHRESH`, `BULLET_SPRITE_YTHRESH`), so that SP1 draws the
+  sprite's last column (row) only when the shifted graphic reaches it. If not
+  specified, the threshold is 1 (SP1's default). No effect with
+  `SPRITE_ENGINE JSP`.
 * `SEQUENCE`: (optional) defines an animation sequence for a sprite. 
   Sequences can be changed at different times during the sprite lifecycle. 
   More than one sequence can be defined.  There is always a default 'Main'
@@ -270,7 +277,7 @@ BEGIN_SCREEN
 
 	BACKGROUND	BTILE=Back01	ROW=1 COL=1 WIDTH=30 HEIGHT=22 PROBABILITY=140
 
-	DEFINE		GRAPH=II	TYPE=OBSTACLE   BTILE=Ice01
+	DEFINE		NAME=Ice	DIGRAPH=II	TYPE=OBSTACLE   BTILE=Ice01
 	SCREEN_DATA	"    (2 x GAME_AREA_WIDTH spaces)    "
 	... ( GAME_AREA_HEIGHT x  SCREEN_DATA lines)
 
@@ -344,6 +351,8 @@ animated (see below for details). Arguments:
   * `NAME`: a name for this enemy.  It is _not_ needed that it matches the
     sprite name
   * `SPRITE`: the name of the sprite to be used for this enemy
+  * `COLOR`: the color of the enemy sprite. Must be an INK_* Spectrum
+  constant
   * `ACTIVE`: (optional) defines the state for the enemy at game start
   (0=disabled/1=enabled). If not specified, it is set to 1.
   * `MOVEMENT`: how the enemy moves. For the moment, this can be only
@@ -399,7 +408,9 @@ GAME_AREA.HEIGHT lines, and the strings must be GAME_AREA.WIDTH * 2
 characters long.
 
 * `DEFINE`: define a graph for using it in SCREEN_DATA lines. Arguments:
-  * `GRAPH`: 2-char repsesentation of each character cell for the BTILE
+  * `NAME`: a name for this graph. The BTILEs generated from SCREEN_DATA
+  lines are named after it (`<NAME>_<number>`)
+  * `DIGRAPH`: 2-char repsesentation of each character cell for the BTILE
   * `BTILE`: the btile name for this graph
   * `TYPE`: OBSTACLE or DECORATION
 
@@ -577,6 +588,10 @@ END_GAME_CONFIG
 
 * `ZX_TARGET`: set this to `48` or `128` to compile in those modes. `128`
   mode includes automatic memory banking of assets.
+
+* `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
+  `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
+  See `ADDING-JSP-SPRITES.md` for the JSP backend.
 
 * `LOADING_SCREEN`: allows to specify a 256x192 PNG/SCR image which will be used
   as a loading screen. One of `PNG` or `SCR` is mandatory, and only one can
@@ -868,6 +883,7 @@ check is successful. Options:
   - [x] GAME_TIME_EQUAL <value> - value: seconds since game start
   - [x] GAME_TIME_MORE_THAN <value> - value: seconds since game start
   - [x] GAME_TIME_LESS_THAN <value> - value: seconds since game start
+  - [x] GAME_EVENT_HAPPENED <event> - event: one of the `E_*` game events, see GAME-EVENTS.md
 
 * ACTION_TO_EXECUTE:
   - [x] SET_USER_FLAG <flag>
