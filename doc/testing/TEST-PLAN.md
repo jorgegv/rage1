@@ -122,6 +122,7 @@ tests/
 │   ├── offsets.c          # offsetof() constants for the state fields scripts read (3.6)
 │   ├── audiocmp.pl        # audio-log comparison from an anchor (3.8)
 │   ├── scrcmp.pl          # .scr comparison with sprite masks (3.8)
+│   ├── capture.jds        # paused capture and sprite positions, a jdspp include (3.6, 3.8)
 │   ├── buildcheck.pl      # build invariant checker (tier B, also run after every U build)
 │   └── rt/                # in-guest test library, C (3.5)
 ├── coverage/keywords.txt  # datagen keywords/options and their owning test IDs (T-cov-01)
@@ -622,7 +623,7 @@ void rt_reset_game(void);                          // back to the initial game s
 - Command line: `jdspp.pl --target 48|128 --map main.map [--banked-map
   banked_code.map] [--codeset-map N=codeset_N.map ...] [--bank-bins
   bank_bins.cfg] [--offsets offsets.c.lis] [--isr-lis interrupts.c.lis]
-  [-I DIR ...] [-o OUT] test.jds`. A codeset without `--codeset-map` is
+  [--guards u|i] [-I DIR ...] [-o OUT] test.jds`. A codeset without `--codeset-map` is
   treated as absent (`opt:` drops its rules). With no `-I`, includes resolve
   against the directory of the input file.
 - Struct fields: `cvar()` needs a z88dk `-debug` map, which RAGE1 does not
@@ -641,9 +642,13 @@ void rt_reset_game(void);                          // back to the initial game s
   `OFF_HERO_LIVES` and `OFF_ENEMIES_KILLED` and got the values the guest
   printed, on all four targets. Most tier U assertions are done in the
   guest anyway.
-- `jdspp.pl` prepends the standard guards (§3.7) with addresses taken from
-  the build (map files, `etc/rage1-config.yml` for 128K, the hard-coded 48K
-  values in `engine/src/interrupts.c`).
+- `jdspp.pl --guards u|i` prepends the standard guards (§3.7) with
+  addresses taken from the build (map files, `etc/rage1-config.yml` for
+  128K, the hard-coded 48K values in `engine/src/interrupts.c`: the
+  `IV_ADDR` whose `ISR_ADDR` is the build's `REGISTER_SP`, as
+  `buildcheck.pl` does). `u` (tier U) includes the panic guard, `i` (tier
+  I) leaves it out. They are generated, not an include file, because the
+  code-section rules depend on the map (task 5).
 - Guards are declared `disabled` and enabled from
   `on execute @interrupt_enable_periodic_isr_tasks once` — the last call in
   `init_program()`, after the IV table and ISR are set up and before
@@ -672,8 +677,21 @@ void rt_reset_game(void);                          // back to the initial game s
   the pause certain even when an iteration takes several frames. The frozen
   state is the start of the first iteration after the press is seen, not the
   anchor itself (up to one iteration of play passes; §3.8 handles moving
-  sprites). Verified by experiment on 128K SP1 and 48K SP1; task 5 verifies
-  it on JSP.
+  sprites). Verified by experiment on 128K SP1 and 48K SP1, and in task 5 on
+  all four targets (`minimal`, `minimal_jsp`, `default`, `default_jsp`: no
+  redraw while paused, a second screenshot during the same pause
+  byte-identical to the first; T-lib-02's real fixtures).
+  Task 5 implements the recipe as the include `tests/lib/capture.jds`
+  (`jdspp.pl -I tests/lib`, needs `--offsets`): the script presses Y,
+  releases its keys and sets `cap_state = 1` at the anchor; the include
+  does steps 2 and 4, stops the run (`stop "capture: ..."`) if the screen
+  was redrawn while paused, and sets `cap_state = 3` when the script may
+  capture (`screenshot "<name>.scr"`, `log "POS <name> BEGIN"`, `set
+  cap_state = 4`); it then logs the sprite positions (§3.8), one sprite per
+  frame while the game stays paused, and `POS END`, resumes, and sets
+  `cap_state = 0` (and increments `cap_count`) at the next
+  `check_flow_rules` hit, after which the scenario may press its keys
+  again.
   The only `MUTATE` lines are key presses. Static screens
   (loading screen, menu, intro) need no pause. Never at an absolute frame
   number.
@@ -682,10 +700,32 @@ void rt_reset_game(void);                          // back to the initial game s
 
 | Guard | Detects | Notes |
 |---|---|---|
-| `on execute @debug_panic` → `stop` | engine panic (`PANIC_SPRITE_IS_NULL` from `sprite.c`/`gfx_jsp.c` — sprite allocation failure) | needs `RAGE1_DEBUG=1` **and** a DEBUG_AREA; active in all U programs; **inactive in tier I**, where games run as shipped |
-| `on write <IV table>..<IV table + 0x100>` → `stop` | IM2 vector table corruption, and stack overflow: on every target the stack grows down towards the IV table (128K stack 0x8101–0x8180; 48K stack tops from `zpragma-48.inc` / `zpragma-48-jsp.inc`), so the first write below the stack floor hits this range | IV table from the build; exact, unlike sampling SP at interrupts |
-| one `on write` per **code** section of the main binary → `stop` | stray writes into code | ranges from the map's `__code_*_head/_tail` constants, **excluding** `code_crt_common` (holds `current_time`, `interrupt_nesting_level` etc., written every frame) and all data/bss sections, which are interleaved with code; on 128K, ranges at 0xC000+ get page filters; self-modifying code is allow-listed explicitly (known: JSP's `jsp_ftt.asm` and `jsp_dtt.asm` patch their own code) |
-| `on execute 0x0000` (after the guards are armed) → `stop` | jump to address 0 | |
+| `guard_panic`: `on execute @debug_panic` → `stop` | engine panic (`PANIC_SPRITE_IS_NULL` from `sprite.c`/`gfx_jsp.c` — sprite allocation failure) | needs `RAGE1_DEBUG=1` **and** a DEBUG_AREA; active in all U programs; **inactive in tier I**, where games run as shipped |
+| `guard_iv`: `on write <IV table>..<IV table + 0x100>` → `stop` | IM2 vector table corruption, and stack overflow: on every target the stack grows down towards the IV table (128K stack 0x8101–0x8180; 48K stack tops from `zpragma-48.inc` / `zpragma-48-jsp.inc`), so the first write below the stack floor hits this range | IV table from the build; exact, unlike sampling SP at interrupts; `jdspp.pl` refuses a build whose `REGISTER_SP` is not in `IV+0x102..IV+0x200` |
+| `guard_code_N`: one `on write` per **code** section of the main binary → `stop` | stray writes into code | ranges from the map's `__code_*_head/_tail` (and `__CODE_head/_tail`) constants, **excluding** `code_crt_common` (holds `current_time`, `interrupt_nesting_level` etc., written every frame) and all data/bss sections, which are interleaved with code; on 128K, ranges at 0xC000+ get page filters (bank 0: page 0, page 1 from 0xE000; a section across 0xC000 or 0xE000 is split); self-modifying code is allow-listed explicitly, byte by byte, in `jdspp.pl` (`@smc_allow`: the patched operand bytes of JSP's `jsp_dtt.asm` and `jsp_ftt.asm`, labels `smc_bit_set_res_bit`, `smc_bit_number` and their `ftt_` twins, +1; a listed module linked without its label is an error). Without the allow-list the guard stops `minimal_jsp` at its first redraw (task 5) |
+| `guard_jump0`: `on execute 0x0000` (after the guards are armed) → `stop` | jump to address 0 | |
+
+Every guard logs a `GUARD ...` line (address, value, PC) before its `stop`.
+
+**Validation (task 5).** Builds of `minimal` (48:sp1), `minimal_jsp`
+(48:jsp), `default` (128:sp1) and `default_jsp` (128:jsp) with
+`RAGE1_DEBUG=1` and the guards of `--guards u`, played by a script
+(pseudo-random direction and fire keys, menus answered) for 200 000 frames
+each: no guard fired (false positives: 0). Game-loop iterations / games
+started / screen switches: `minimal` 1 064 404 / 1 / 0, `minimal_jsp`
+272 487 / 1 / 0, `default` 222 204 / 18 / 152, `default_jsp` 127 456 / 4 /
+89; the 17 and 3 game-overs went through the D-37 cleanup path without a
+guard hit. Each guard was then
+shown to fire once on each of the four targets, from deliberate faults in a
+throw-away `USER_GAME_LOOP` of scratch game copies (no engine change): a
+write into `code_compiler` (`guard_code_N`), a write into the IV table
+(`guard_iv`), unbounded recursion (`guard_iv`, stack overflow), a jump to
+0x0000 (`guard_jump0`), and `gfx_sprite_create()` until
+`PANIC_SPRITE_IS_NULL` (`guard_panic`, code 0x41); on 128K also a write
+into the last byte of home code above 0xC000 (page 0: fires) and the same
+address with bank 6 paged in (page 12: does not fire). SDCC drops a
+`*p = *p` through a `volatile` pointer cast, so such faults are written in
+asm.
 
 All final checks (for example "no panic happened") are asserted in the
 `rt_done` verdict rule itself, never in an exit hook, which JNEXT does not
@@ -728,25 +768,40 @@ any engine change. The suite is designed so that none of this breaks it:
   reference is found with the lookup of §3.2. What moves on its own clock
   is masked: sprites (hero included: it may take one more step after the
   anchor, since `do_hero_actions` runs once per frame) and animated btiles
-  are where CPU time left them. At the pause the script dumps the position
+  are where CPU time left them. At the pause the script logs the position
   of every sprite (hero; every enemy of the screen through
   `current_screen_ptr`, dead ones included, which only over-masks; bullets
-  in `bullet_state_data`), with `dump_mem` (address and length may be
-  expressions) using offsets that also export the `map_screen_s`,
-  `enemy_info_s` and `bullet_state_data_s` layouts. `dump_mem` writes to
-  the log only, so the script brackets the dumps with `log "POS <name>
-  BEGIN"` / `END` lines and the runner extracts them into `<name>.pos`
-  (`<name>` as in §3.2: case ID plus capture number);
-  `test-update-refs`
+  in `bullet_state_data`), through the sprite pointers in those structures
+  (offsets `OFF_HERO_SPRITE`, `OFF_SCREEN_*`, `OFF_ENEMY_SPRITE`,
+  `SIZE_ENEMY_INFO`, `OFF_BULLET_SPRITE`, `SIZE_BULLETS`). As built
+  (`tests/lib/capture.jds`, task 5) it logs, between `log "POS <name>
+  BEGIN"` and `POS END`, a line `ENGINE sp1|jsp` and one line `SPR b0 b1
+  b2 b3 b4` per sprite: the first five bytes of the backend's own sprite
+  struct, with `log` interpolations rather than `dump_mem` (no hex address
+  to strip, and the backend's struct is what was drawn). The runner
+  extracts each block into `<name>.pos` (`tl_pos_extract` in `testlib.sh`;
+  `<name>` as in §3.2: case ID plus capture number); `test-update-refs`
   keeps the reference run's `.pos` next to the `.scr`. `scrcmp.pl`
   excludes, pixels and attributes, the cells covered by any sprite in
-  either run, with the backend's footprint (SP1: `rows+1` × `cols+1` cells
-  from `(x/8, y/8)`, all of them coloured; JSP: its own rule, settled in
-  task 5), and the cells of the screen's animated btiles (from the screen's
-  btile table). Tests whose subject is a sprite's image (U-gfx-02) use
+  either run, with the backend's footprint: SP1 (`struct sp1_ss` row, col,
+  width, height): `height` × `width` cells from `(row, col)`, which for a
+  RAGE1 sprite is `rows+1` × `cols+1` from `(y/8, x/8)`, all of them
+  coloured; JSP (`struct jsp_sprite_s` rows, cols, xpos, ypos, flags; task
+  5, from `jsp_redraw_begin()`): only an initialized and active sprite is
+  drawn, over `rows+1` rows from `ypos/8` and, from `xpos/8`, `cols+1`
+  columns when `xpos` is not a multiple of 8, else `cols` (the redraw also
+  colours exactly those cells, ink only). Animated btiles are masked by
+  `.pos` lines `BTILE row col rows cols`; no game in `games/` has animated
+  btiles, so the script side that logs them (from the screen's
+  `animated_btile_data` and the dataset btile table) is left to the `btile`
+  program (task 29), with `scrcmp.pl` and T-lib-02 already handling the
+  lines. Tests whose subject is a sprite's image (U-gfx-02) use
   sprites that never move and dump no `.pos`: a capture without a `.pos`
-  is compared unmasked, so a forgotten dump can never over-mask. PNGs are
-  artifacts for humans, not compared.
+  on either side is compared unmasked, so a forgotten dump can never
+  over-mask. `scrcmp.pl --case <id> --run-dir DIR --ref-dir DIR [--variant
+  V] [--target T]` pairs the captures `<id>.scr` / `<id>.<n>.scr` with
+  their references (lookup of §3.2) and prints the case's one `CASE
+  <id>.scr` line. PNGs are artifacts for humans, not compared.
 - **Audio references** compare content, not timing, from an anchor event
   on (rows before it — 128K ROM AY setup, tape loader — are dropped). The
   comparison is done by `tests/lib/audiocmp.pl`. Anchors are located by
@@ -993,8 +1048,8 @@ D-21). Fixture-driven, no emulator:
 | ID | Pri | Test |
 |---|---|---|
 | T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → XFAIL when XFAIL-listed; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
-| T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither |
-| T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard ranges are added with the guards (task 5) |
+| T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract` |
+| T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs) |
 
@@ -1460,7 +1515,7 @@ days. Definition of done for every task that adds tests: the tests run in
 2. (M) `tests/lib/jnext.sh`: binary and SD-card discovery and validation (SHA-256 pin), per-run `JNEXT_CONFIG_DIR` and card hard link, frame bound, wall-clock timeout, magic port check, artifacts, JNEXT's exit status; self-check `tests/tools/lib-jnext.t` (fake jnext). The log fail-safes, CASE/EV line parsing and the MUTATE check are in `testlib.sh` (task 1).
 3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1 and record the Q2 card; set the §9 budgets. *Done* (#126): results, Q1/Q2 answers and budgets in §9.
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.
-5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02.
+5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02. *Done* (#128): validation in §3.7, capture in §3.6, footprints and `.pos` in §3.8; no reference files committed yet.
 6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist (and T-lib-05).
 7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template.
 8. (M) Tier I harness (§3.10, `tests/lib/run-integration.sh`): per-game build cache, `RELEASE=1` staging, offsets per game, end-of-game verdict points, `SHARED=`, the `EV` trace hooks (§3.8); `tests/00regression/minimal` migrated to `I-minimal-boot` with a `.scr` reference.
@@ -1602,7 +1657,9 @@ and review of this plan.
   passed to the ULA/beeper) and decoding uses all 16 bits [V].
 - **Guard arming point** [V]: `on execute @interrupt_enable_periodic_isr_tasks
   once`; 16 code-section write guards, the IV guard and `execute 0x0000`
-  gave no false positives over 30 000 frames on 128K.
+  gave no false positives over 30 000 frames on 128K; the `--guards u` set
+  none over 200 000 frames on each of the four targets (task 5, §3.7).
+  A `write A..B page P` filter fires only for that page [V].
 - **ISR exit** [V]: `@service_interrupt + 10` is the `RETI`.
 - **Locks** [V]: the SD-card lock lives in `JNEXT_CONFIG_DIR`; two runs with
   the same config dir and card fail, with different config dirs they work
