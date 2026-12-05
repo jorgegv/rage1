@@ -1,0 +1,54 @@
+// Crumb btiles of the inventory program, one per crumb type; every pixel
+// row is the same byte (Pill 0x3C, Ctl 0x18, Locked 0x7E).
+
+BEGIN_BTILE
+	NAME	PillTile
+	ROWS	1
+	COLS	1
+
+	PIXELS	....########....
+	PIXELS	....########....
+	PIXELS	....########....
+	PIXELS	....########....
+	PIXELS	....########....
+	PIXELS	....########....
+	PIXELS	....########....
+	PIXELS	....########....
+
+	ATTR	INK_GREEN | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	CtlTile
+	ROWS	1
+	COLS	1
+
+	PIXELS	......####......
+	PIXELS	......####......
+	PIXELS	......####......
+	PIXELS	......####......
+	PIXELS	......####......
+	PIXELS	......####......
+	PIXELS	......####......
+	PIXELS	......####......
+
+	ATTR	INK_WHITE | PAPER_BLACK
+END_BTILE
+
+BEGIN_BTILE
+	NAME	LockedTile
+	ROWS	1
+	COLS	1
+
+	PIXELS	..############..
+	PIXELS	..############..
+	PIXELS	..############..
+	PIXELS	..############..
+	PIXELS	..############..
+	PIXELS	..############..
+	PIXELS	..############..
+	PIXELS	..############..
+
+	ATTR	INK_MAGENTA | PAPER_BLACK | BRIGHT
+END_BTILE
+

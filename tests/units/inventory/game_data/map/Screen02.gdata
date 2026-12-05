@@ -1,0 +1,13 @@
+// Screen02 of the inventory program: the last two items, I14 (2,2) and
+// I15 (2,6). The warps put the hero on the parking spot (216,144).
+BEGIN_SCREEN
+	NAME		Screen02
+	DATASET		0
+
+	HERO		STARTUP_XPOS=216 STARTUP_YPOS=144
+	// datagen needs a btile on every screen: the base game's corner wall
+	OBSTACLE	NAME=Wall	BTILE=Wall1x1	ROW=1 COL=1 ACTIVE=1
+
+	ITEM		NAME=I14	BTILE=ItemTile14	ROW=2 COL=2
+	ITEM		NAME=I15	BTILE=ItemTile15	ROW=2 COL=6
+END_SCREEN

@@ -1,0 +1,18 @@
+// U-btile-04 (game_src/btile_tests.c): the 1x1 stateful decoration. Pixel
+// row k is the byte 0x50 | k.
+BEGIN_BTILE
+	NAME	Stat1
+	ROWS	1
+	COLS	1
+
+	PIXELS	..##..##........
+	PIXELS	..##..##......##
+	PIXELS	..##..##....##..
+	PIXELS	..##..##....####
+	PIXELS	..##..##..##....
+	PIXELS	..##..##..##..##
+	PIXELS	..##..##..####..
+	PIXELS	..##..##..######
+
+	ATTR	INK_WHITE | PAPER_MAGENTA
+END_BTILE

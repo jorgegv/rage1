@@ -1,0 +1,10 @@
+	// test hooks (game_src/inventory_tests.c)
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=inv_user_game_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=inv_user_game_loop
+	// 20 cells, room for the 16 items and blank cells after them
+	INVENTORY_AREA	TOP=22 LEFT=6 BOTTOM=22 RIGHT=25
+	// crumb types: Pill (action, U-inventory-03), Ctl (plain, the controls
+	// of U-inventory-04), Locked (needs items I00 and I01, U-inventory-04)
+	CRUMB_TYPE	NAME=Pill BTILE=PillTile ACTION_FUNCTION=inv_pill_action
+	CRUMB_TYPE	NAME=Ctl BTILE=CtlTile
+	CRUMB_TYPE	NAME=Locked BTILE=LockedTile ACTION_FUNCTION=inv_locked_action REQUIRED_ITEMS=INVENTORY_ITEM_I00|INVENTORY_ITEM_I01
