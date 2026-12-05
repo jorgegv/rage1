@@ -1511,7 +1511,7 @@ the hero over it triggers, 1 px off on each side does not, though it
 overlaps the same cells; an `ACTIVE=0 CAN_CHANGE_STATE=1` hotzone does not
 trigger until `ENABLE_HOTZONE`, and not after `DISABLE_HOTZONE`); case
 **U-map-06-static** (new): an `ACTIVE=0` hotzone without `CAN_CHANGE_STATE`
-must not trigger; it does (XFAIL D-58); U-map-05 (`Screen03` with `srand(5)`
+must not trigger; it does (XFAIL D-63, #204); U-map-05 (`Screen03` with `srand(5)`
 before the switch: overlapping btiles in definition order, item, crumb,
 title in TITLE_AREA, every background cell a `Dot` or empty with both
 present, the row below the background box empty; then a paused capture,
@@ -1534,7 +1534,7 @@ failed allocation). The
 `HomeTile` btile (`DATASET home`) is drawn from home code with `btile_draw`
 on a screen of each dataset (U-map-08): used as a `DECORATION` of a screen
 of dataset 1 the game does not build on 128K (D-57), which variant
-`home_btile` (128:sp1) reproduces: `B-01@home_btile` XFAIL D-57, and once it
+`home_btile` (128:sp1) reproduces: `B-01@home_btile` XFAIL D-57 (#203), and once it
 builds the guest reports `U-map-08-home` (drawn there), which must then be
 listed. Variant `lost_warp` (48:sp1; `Screen04`-`06` and the rules in
 `variants/lost_warp/`): U-map-03 fires (the script presses SPACE when the
@@ -1553,7 +1553,7 @@ entered); the checks run and the case reports SKIP until #171 is decided.
 The test code is kept small: on 128:jsp the home code ends close to 0xC000
 and a larger program pushes the engine's LOWMEM symbols over it (B-02,
 B-16a). Each case was shown to fail on a mutated scratch copy of the engine
-or datagen, and fixes of D-03, D-57 and D-58 there turn their XFAILs into
+or datagen, and fixes of D-03, D-57 and D-63 there turn their XFAILs into
 XPASS.
 
 ### 6.9 `btile`
@@ -1965,8 +1965,8 @@ D-53 (§1).
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
 | D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
-| D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile` | run (B-01@home_btile on 128:sp1) | B-01@home_btile, U-map-08-home |
-| D-58 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change | run (U-map-06-static on 48:sp1, 128:sp1, 128:jsp) | U-map-06-static |
+| D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile`; #203 | run (B-01@home_btile on 128:sp1) | B-01@home_btile, U-map-08-home |
+| D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change; #204 | run (U-map-06-static on 48:sp1, 128:sp1, 128:jsp) | U-map-06-static |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -2033,7 +2033,7 @@ days. Definition of done for every task that adds tests: the tests run in
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases
 27. (M) `bullet`
-28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-58; U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57; U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57, D-58 (§10).
+28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
 29. (M) `btile`
 30. (S) `inventory`
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios)

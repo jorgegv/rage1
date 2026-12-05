@@ -3,7 +3,7 @@
 // row 18, col 4. DATAGEN.md: a btile is copied into every dataset whose
 // screens use it, and also into its DATASET. Today the 128K build fails
 // (BTILE_HOMETILE / BTILE_ID_HOMETILE defined both in game_data.h and in
-// the dataset's source, D-57).
+// the dataset's source, D-57, #203).
 BEGIN_SCREEN
 	NAME		Screen02
 	DATASET		1
