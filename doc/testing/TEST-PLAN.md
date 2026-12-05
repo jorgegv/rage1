@@ -1078,7 +1078,9 @@ next to a clone of the repository at `../rage1` and runs `make build` in
 the game directory. Only with `FULL=1` (`make test-full`), the runs
 `<game>@build48`/`<game>@build128` make the forced builds of
 `tests/build/forced.txt` (B-21); `test-fast` (`make test-build`) prints a
-line saying B-21 was not run. Tier U builds report
+line saying B-21 was not run. In CI the forced builds are made in the
+container and booted on the JNEXT host (`BUILD_ONLY`/`NOBUILD`, §9
+"`test-full` as built"). Tier U builds report
 their own B-01 and build checks (§3.2 step 5). Invariants are checked by
 `tests/lib/buildcheck.pl`, which reads the map files,
 `build/generated/features.h`, bank/dataset/codeset binaries,
@@ -1737,7 +1739,8 @@ Before task 15, CI (`.github/workflows/build-test-games.yaml`) only built
 the 13 games on pushes to `main`, in the unpinned
 `zxjogv/rage1-z88dk:latest` image. Task 15 replaced it with `test-fast`
 (`.github/workflows/test-fast.yaml`) and task 22 added `test-emu`
-(`.github/workflows/test-emu.yaml`), which replaced the phase 0 spike.
+(`.github/workflows/test-emu.yaml`), which replaced the phase 0 spike,
+and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
@@ -1867,6 +1870,61 @@ the 13 games on pushes to `main`, in the unpinned
   expected-value expression `( p << 8 ) | ( p / 8 )` (the shifted byte is
   overwritten before it is stored); the host's v23854 does not. Fixed in
   the test with a `(uint8_t)` cast on `p / 8` (#145).
+- **`test-full` as built** (task 23, #146): `.github/workflows/test-full.yaml`,
+  triggered by `schedule` (daily at 03:17 UTC) and `workflow_dispatch`,
+  `permissions: contents: read`, no `timeout-minutes` (GitHub's 6 h job
+  limit applies). It runs the tiers of `make test-full` split into the two
+  jobs of `test-emu`, with the same container digest, JNEXT `.deb`, SD-card
+  cache key and SHA-256 pins:
+  - `build` (container): `BUILD_ONLY=1 FULL=1 make test-build`, `make
+    test-tools`, `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and
+    `BUILD_ONLY=1 make test-integration`, each after the previous one even
+    if it failed (`success() || failure()`); uploads `tests/results/`
+    (tier B and T results included) as `test-full-builds` (kept 1 day).
+  - `emu` (host, runs unless cancelled): card as in `test-emu`, the
+    distribution's `libyaml-perl` (`jdspp.pl` reads `etc/rage1-config.yml`
+    for 128K targets; YAML is the only non-core Perl module the host side
+    uses; `test-emu`, 48K primary targets only, does not need it yet), then
+    `NOBUILD=1 FULL=1 make test-build` (B-21's boots), `NOBUILD=1 FULL=1
+    make test-units` and `NOBUILD=1 make test-integration`, each even if
+    the previous one failed; uploads `tests/results/` minus every `jnext/`
+    as `test-full-results`.
+  - B-21 is split like tiers U and I, because its "build" entries boot in
+    JNEXT (`tests/build/run.sh`, `BUILD_ONLY`/`NOBUILD` added by #146).
+    With `BUILD_ONLY=1 FULL=1` tier B runs as usual, except that a forced
+    build that built keeps its `game.tap` and `main.map` in its run
+    directory and is neither booted nor accounted (no `build.cases`);
+    rejections and failed forced builds are accounted there. `NOBUILD=1
+    FULL=1` builds nothing: it boots and accounts only those left
+    unaccounted, with the same boot code (`tb_forced_boot`) and verdicts
+    as a plain run (only exit 0 is `B-21` PASS, exit 3 with a clean
+    `run.log` is `B-21` FAIL, anything else `B-21-run` FAIL), and reports a
+    missing build as `B-21-run@<tag> FAIL` (never XFAIL). `NOBUILD=1`
+    without `FULL=1` is an error. Plain runs are unchanged.
+  - Any failed tier fails its step and the workflow. `make test-full` itself
+    is not called (it would build and run in one environment); the steps
+    are its tiers in the same order.
+  - Not yet in it: tier P (`make test-perf` is `NOT IMPLEMENTED`, and a
+    step running it would fail every night; tasks 42–44 add it, split like
+    tiers U and I since its games are built in the container and run in
+    JNEXT).
+  - A `schedule` runs only on the default branch, so the nightly starts
+    when the epic reaches `main`; it also shares `main`'s SD-card cache.
+    Measured locally (podman, pinned image, then host JNEXT 1.5.0), the
+    `build` job's steps: `BUILD_ONLY=1 FULL=1` tier B 41 min 43 s (30 runs,
+    215 PASS, 36 XFAIL; 4 forced builds left to boot), tier T 64 s, the 4
+    `collision` builds 339 s, the `minimal` tier I build 67 s; the `emu`
+    job's steps: B-21 boots 20 s (4 runs, 4 PASS, 4 XFAIL D-31), tier U
+    11 s (52 PASS, 8 XFAIL over 4 runs), tier I 3 s (2 PASS). With `hero`
+    (#147) the full matrix is 9 tier U builds (about 13 min), so about 1 h
+    today plus container, runner and JNEXT setup; it grows by about
+    50–90 s per tier U variant@target and per tier I game. Verified on CI
+    (#146, a temporary `push` trigger since reverted): run 47557455355
+    green in 51 min 13 s (tier B 215 PASS, 36 XFAIL; B-21 boots 4 PASS,
+    4 XFAIL D-31; tier U full matrix 131 PASS, 17 XFAIL, 9 SKIP over 9
+    runs; tier I 2 PASS). The run before it, 47550295966, failed every
+    128K tier U run for lack of the Perl YAML module on the host, now
+    installed.
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
   rebuilds of `minimal` and `default` (3 each): 23 builds. Task 14 adds
@@ -2025,7 +2083,7 @@ days. Definition of done for every task that adds tests: the tests run in
 11. (S) `tools/tapdump.pl` test (T-tapdump-01), needed by B-11.
 12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
 13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b. Done: B-04, B-12, B-13, B-16a/b in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t`; B-15, B-14a/b (`<game>@repro` runs) and the `maxds` build (`tests/build/maxds_pad.pl`) in `tests/build/run.sh` (§4).
-14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional). As built (#137): runs `invalid` (B-03), `external` (B-18) and `<game>@build48|128` (B-21, `FULL=1` only, `tests/build/forced.txt`, `tests/build/boot.jds`) in `tests/build/run.sh`; B-20 by the runner (`make mem`) and `buildcheck.pl -m` with fixture cases in `tests/tools/buildcheck.t`; B-19 not built (§4.2).
+14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional). As built (#137): runs `invalid` (B-03), `external` (B-18) and `<game>@build48|128` (B-21, `FULL=1` only, `tests/build/forced.txt`, `tests/build/boot.jds`) in `tests/build/run.sh`; B-20 by the runner (`make mem`) and `buildcheck.pl -m` with fixture cases in `tests/tools/buildcheck.t`; B-19 not built (§4.2). In CI, B-21 is split between the container and the JNEXT host with `BUILD_ONLY`/`NOBUILD` (#146, §9 "`test-full` as built").
 15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`. As built (#138): `.github/workflows/test-fast.yaml`, §9 "`test-fast` as built".
 
 **Phase 2 — tool tests (tier T)**
@@ -2040,7 +2098,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 3 — subsystem programs (tier U) and emulator CI**
 
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
-23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive).
+23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
