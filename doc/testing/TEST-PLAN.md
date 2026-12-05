@@ -540,6 +540,7 @@ void rt_case_begin(const char *case_id);           // e.g. "U-collision-01"
 void rt_check(uint8_t cond, uint8_t check_no);
 void rt_check_eq16(uint16_t got, uint16_t want, uint8_t check_no);
 void rt_case_end(void);                            // prints "CASE <id> PASS|FAIL ..."
+void rt_case_skip(const char *reason);             // prints "CASE <id> SKIP <reason>[ check=...]" (task 24)
 void rt_event(uint8_t code, uint8_t arg);          // prints "EV <code> <arg>": game-event trace for parity checks
 void rt_mark(uint8_t n) __z88dk_fastcall;          // empty, non-inlined: script sync point (n in L)
 void rt_done(void);                                // empty, non-inlined: end of program
@@ -551,7 +552,11 @@ void rt_reset_game(void);                          // back to the initial game s
   failed checks; decimal; a failed `rt_check()` reports `got=0 want=1`)
   through the JNEXT **magic port** (0xCAFF, `RT_MAGIC_PORT` in `rt.h`) in
   line mode; the runner parses these lines from `magic.out`. `rt_event()`
-  writes `EV <code> <arg>` (decimal) the same way. The library is
+  writes `EV <code> <arg>` (decimal) the same way. `rt_case_skip()`
+  ends a case under investigation instead (§3.3; the reason names the
+  issue, e.g. `"#169"`): its checks still run, and the first failed one is
+  appended in the `FAIL` format, so the line shows what the case would
+  report once decided. The library is
   `tests/lib/rt/rt.h`, `rt.c` (output and accounting, no engine
   dependency) and `rt_game.c` (`rt_reset_game()`).
 - Scenario cases checked inside the JNEXT script report the same way, with
@@ -1061,9 +1066,20 @@ builds use `PERL_HASH_SEED=0`. If D-01 is fixed the padding follows the
 new limit and `B-04@maxds` passes (XPASS). B-14a/b are the runs
 `minimal@repro` and `default@repro`: three more clean builds of the game
 (`PERL_HASH_SEED=0` twice, `PERL_HASH_SEED=1` once) whose `game.tap` files
-are compared with `cmp`; they run no build checks. Tier U builds report
-their own B-01 and build checks (§3.2 step 5); `FULL=1` is accepted and
-reserved for B-21 (task 14). Invariants are checked by
+are compared with `cmp`; they run no build checks. Every build except
+the B-14 rebuilds also runs `make mem` (B-20: exit 0 and nothing on
+stderr, checked by the runner; the report itself by `buildcheck.pl -m`).
+The run `invalid` (B-03) stages copies of games under
+`tests/results/build/invalid/<case>/game/` with one `Game.gdata` edit each
+and runs `make build` on them (`make data` for `B-03-zxtarget`); they stop
+in datagen or before it, so no compiler runs. The run `external` (B-18)
+makes the game with `make new-game` in `tests/results/build/external/game/`
+next to a clone of the repository at `../rage1` and runs `make build` in
+the game directory. Only with `FULL=1` (`make test-full`), the runs
+`<game>@build48`/`<game>@build128` make the forced builds of
+`tests/build/forced.txt` (B-21); `test-fast` (`make test-build`) prints a
+line saying B-21 was not run. Tier U builds report
+their own B-01 and build checks (§3.2 step 5). Invariants are checked by
 `tests/lib/buildcheck.pl`, which reads the map files,
 `build/generated/features.h`, bank/dataset/codeset binaries,
 `bank_bins.cfg`, the TAP and `etc/rage1-config.yml`. `buildcheck.pl` also
@@ -1102,7 +1118,7 @@ codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 |---|---|---|
 | B-01 | P1 | every native, release, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
-| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only) |
+| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@tracker48` (`vortex2` with `ZX_TARGET 48`: TRACKER), `B-03@sub48` (`sub_bufs_128` with `ZX_TARGET 48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `ZX_TARGET`: `make build`'s own check) and `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it; XFAIL #177). Each passes if make fails, the log has the expected message (case matters: `B-03-zxtarget` needs `ZX_TARGET` as written in `Game.gdata`, so today's lowercase `zx_target` warning does not count) and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
 | B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4; later also the `banking` program's `maxds` variant, §3.2) |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
@@ -1119,10 +1135,10 @@ codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 | B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target), or does not show it ran (`Checking LOWMEM symbols...`) |
 | B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings, or does not show it ran (`Checking all compiler sections in MMAP.INC...`) — XFAIL D-22 (false positives: it does not follow `include`; every build reports z88dk sections such as `code_alloc_malloc` that `mmap.inc` declares through its `include "../../clib_*.inc"` files) |
 | B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed): `buildcheck.pl` runs it in the build directory, on every build (both targets generate the files it reads) |
-| B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`) |
-| B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning) |
-| B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 — XFAIL D-28 |
-| B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`) — XFAIL D-31, D-32 |
+| B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`). As built (run `external`): the game is made by `make new-game`; the clone's origin is the clone itself and `make` runs with `GIT_ALLOW_PROTOCOL=file`; `B-18@external` passes if `make build` exits 0, the game directory has its `game.tap` and the clone is still at the commit under test (`HEAD`: uncommitted changes are not built); a failed `new-game` or clone reports `B-18-setup@external` (not XFAIL-listed). In `test-fast`; it costs seconds while D-27 stops it at parse time, and one `minimal` build once D-27 is fixed |
+| B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning). Not built (task 14 left it out: a warning-only check with baselines that depend on the toolchain, §9) |
+| B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 — XFAIL D-28. As built: after every tier B build but the B-14 rebuilds, `make mem` must exit 0 with an empty stderr (runner), and `buildcheck.pl -m <mem.log>` checks the report: its header, its `code` row starting at `__code_compiler_head` (`main.map`), and on 128K its `databuf` row starting at `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`); XFAIL D-28 on the 128K tags. No build of its own |
+| B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`) — XFAIL D-31, D-32. As built: one run `<game>@build<48\|128>` per entry, each game forced to the target it does not declare (13 entries: 4 `build128` that build and must reach `main()` in JNEXT, `tests/build/boot.jds`, 3000 frames: XFAIL D-31, `main()` is never reached; 6 datagen rejections that pass; 3 `build48` that fail to link: XFAIL D-32). Only a clean JNEXT run decides B-21 (exit 0, or 3 = `main()` not reached, with no `run.log` problem); any other JNEXT outcome (no card or binary, script or load error, timeout) reports `B-21-run@<tag> FAIL`, which is never XFAIL-listed. About 7.5 min locally |
 | B-22 | P1 | tier U builds, 128K: all `rt` and top-level test `game_src` code, and its data and BSS (every section of those modules: code that pages a bank in must not lose its own variables either), ends below 0xC000 (§3.5; `game_src/codeset_N/` is at 0xC000 by design). A module's part of a section ends at the next symbol of another module in that section, or at the section tail (and at least one byte past its own last symbol) |
 
 ---
@@ -1316,6 +1332,59 @@ both axes. U-collision-02..04 come with task 26.
 | U-hero-06 | P2 | scn | a warp before the hero's first move still draws a valid hero frame (D-08) |
 | U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09; `SKIP #170` until decided, Q6e) |
 | U-hero-08 | P2 | scn | per-screen `HERO STARTUP_XPOS/YPOS` used on game start and after a death |
+
+As built (task 24): every case is a scenario driven by the guest
+(`tests/units/hero/game_src/hero_tests.c`): the `USER_GAME_LOOP` hook runs
+a list of phases and writes the keys it wants held into `hero_keys`, which
+`test.jds` presses (Q, A, O, P; armed at `hero_user_game_init`, since the
+ROM RAM test writes the variable before). A phase optionally releases every
+key (and waits for the steady frame), puts the hero at a start position
+with `hero_set_position_x/y` (as the warp code does), holds its keys until
+the hero has not moved for 7 engine moves (the item phase: until the
+pickup), then checks where it stopped. An engine move is detected as an
+iteration with movement input in which the animation delay counter changed
+(`ANIMATION_DELAY` 3, so it changes on every call); every iteration is
+checked against the previous one, so several cases are checked at once:
+the checks go to per-case accumulators reported through `rt` at the end.
+`Screen01` warps to `Screen02` (the arena) from an `ENTER_SCREEN` rule in
+the first iteration. Variants: `int_step` (the common hero, HSTEP = VSTEP =
+2; all cases) and `frac_step` (`HSTEP 1.5`, `VSTEP 1`, different so a
+swapped axis shows; U-hero-01 … -04). Expected values come from the game
+data and arithmetic: steps in 8.8 (0x200; 0x180 and 0x100), diagonal steps
+from datagen's documented formula `H²/√(H²+V²)`, `V²/√(H²+V²)` truncated
+(362/362; 319/142), limits from `GAME_AREA`, obstacle and item boxes from
+the screen cells. Details:
+U-hero-01: per move, each axis with input changes by exactly the step, or
+by less only when it ends at the limit (left/top `LEFT*8`/`TOP*8`;
+right/bottom either side of D-07, 231/232 and 159/160), and nothing moves
+without an engine move; `xmax`/`ymax` follow the position; the four
+single-axis phases stop at their limits. U-hero-02: the same per move with
+the diagonal steps (up+right, down+left); each diagonal phase has at least
+50 full diagonal moves and, when HSTEP = VSTEP, their distance is within
+1 px of as many single-axis steps (the criterion is not defined for HSTEP ≠
+VSTEP, where datagen's diagonal speed equals neither step, so `frac_step`
+checks the steps only). U-hero-03: x = 8 and y = 8 exactly after the left,
+up and diagonal phases. `U-hero-03-rb`: the stop positions of the right and
+down phases against datagen's `HERO_MOVE_XMAX/YMAX` (232, 160); reports
+`SKIP #169` with the measurement (today `got=59295` = 231 << 8 | 159).
+U-hero-04: a 2×2-cell block approached from each side and a concave
+corner (the block and a second one) entered diagonally; the hero never
+overlaps an obstacle, and stops with a gap of 0 px or more and less than
+one step. U-hero-05 (`int_step`): over the single-axis phases the visible
+frame belongs to the direction's sequence, is the sequence's first frame
+after a direction change (also a direct right → left switch), changes
+every 3 moves (the first change after a restart within 3), does not change
+while blocked; at each release the steady frame of the last direction
+(`STEADY_FRAMES` set to frames outside each walk sequence) is set with a
+redraw, once. U-hero-06 (`int_step`): at the warp, `last_frame_ptr` (what
+`hero_draw()` drew) is one of the hero's frames: NULL, XFAIL D-08 on all
+four targets. U-hero-07 (`int_step`): the iterations between the first
+overlap of the item cell (approached from below, so the extra SP1 row and
+column of D-19 do not matter) and the pickup; reports `SKIP #170` with the
+measurement (today 1 iteration). U-hero-08 (`int_step`): the hero starts at
+`Screen01`'s position, and after `hero_handle_hit()` on `Screen02` it is at
+`Screen02`'s (both differ from the warp destination). Each case family was
+shown to fail on a mutated scratch copy of the engine.
 
 ### 6.5 `damage`
 
@@ -1611,7 +1680,10 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   `build.cases`, `tools.log`) is uploaded as the `test-fast-results`
   artifact on every run; `timeout-minutes: 60` guards against a hang (the
   35-minute budget is a target, not the limit); `permissions: contents:
-  read`, since the job builds pushed and PR code. First CI run 47523394433:
+  read`, since the job builds pushed and PR code. Before the builds the
+  checkout is marked `safe.directory` (#196): B-15 runs `git status` as
+  the container's root on a checkout owned by the runner user, which git
+  otherwise refuses as "dubious ownership". First CI run 47523394433:
   26 min 33 s (tier B 24 min 19 s, tier T 39 s, artifact 620 KB); run
   47526001155: 22 min 03 s (tier B 20 min 22 s), both with 16 builds.
   Measured locally in the pinned image (podman, development host): tier B
@@ -1695,7 +1767,11 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     variant@target and per tier I game, and by B-21's forced builds.
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
-  rebuilds of `minimal` and `default` (3 each): 23 builds. Tier T's
+  rebuilds of `minimal` and `default` (3 each): 23 builds. Task 14 adds
+  no compiling build: B-20 is a `make mem` after each build (seconds),
+  B-03's five cases stop in datagen or before it, and B-18 stops at
+  `Makefile.game`'s parse while D-27 is open (one more `minimal` build once
+  it is fixed); B-21's forced builds run only in `test-full`. Tier T's
   T-cov-01 was planned to run datagen in the shared `build/`; as built
   (#144) it stages and runs datagen in a temporary directory, so it does
   not keep tier T from running concurrently with a build.
@@ -1845,7 +1921,7 @@ days. Definition of done for every task that adds tests: the tests run in
 11. (S) `tools/tapdump.pl` test (T-tapdump-01), needed by B-11.
 12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
 13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b. Done: B-04, B-12, B-13, B-16a/b in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t`; B-15, B-14a/b (`<game>@repro` runs) and the `maxds` build (`tests/build/maxds_pad.pl`) in `tests/build/run.sh` (§4).
-14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional). B-21's JNEXT step cannot run in the container job of `test-full` (§9 "`test-full` as built").
+14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional). As built (#137): runs `invalid` (B-03), `external` (B-18) and `<game>@build48|128` (B-21, `FULL=1` only, `tests/build/forced.txt`, `tests/build/boot.jds`) in `tests/build/run.sh`; B-20 by the runner (`make mem`) and `buildcheck.pl -m` with fixture cases in `tests/tools/buildcheck.t`; B-19 not built (§4.2). In CI, B-21 is split between the container and the JNEXT host with `BUILD_ONLY`/`NOBUILD` (#146, §9 "`test-full` as built").
 15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`. As built (#138): `.github/workflows/test-fast.yaml`, §9 "`test-fast` as built".
 
 **Phase 2 — tool tests (tier T)**
@@ -1860,8 +1936,8 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 3 — subsystem programs (tier U) and emulator CI**
 
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
-23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; tier P and B-21's JNEXT step are left to tasks 42–44 and 14.
-24. (M) `hero`
+23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
+24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`
 26. (M) `enemy` + remaining `collision` cases
 27. (M) `bullet`

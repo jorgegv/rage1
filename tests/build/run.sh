@@ -12,17 +12,29 @@
 #                   allows (B-04, B-08; D-01), built with PERL_HASH_SEED=0
 #   <game>@repro    B-14a/b for minimal and default: three more clean builds
 #                   (no build checks)
+#   invalid         B-03: staged invalid configurations must fail with their
+#                   message and leave no game.tap (they stop in datagen or
+#                   before it: no compiler runs)
+#   external        B-18: make new-game, a clone of this repository at the
+#                   commit under test (HEAD) beside it as ../rage1, then
+#                   make build in the game directory (Makefile.game)
+#   <game>@build48, <game>@build128
+#                   B-21, only with FULL=1 (make test-full): the forced
+#                   builds of tests/build/forced.txt; the ones that build
+#                   must reach main() in JNEXT (tests/lib/jnext.sh)
 #
 # Each build reports CASE B-01@<tag> (the build exits 0) and, if it built,
-# the tests/lib/buildcheck.pl checks of that build (B-02 and B-16a/b on its
-# log). Known failures are listed in tests/build/test.conf (XFAIL= only),
-# keyed B-nn@<tag>. Logs and staged games go to tests/results/build/<tag>/.
+# B-20@<tag> (make mem) and the tests/lib/buildcheck.pl checks of that
+# build (B-02 and B-16a/b on its log). Known failures are listed in
+# tests/build/test.conf (XFAIL= only), keyed B-nn@<tag>. Logs and staged
+# games go to tests/results/build/<tag>/.
 #
 # Tier U builds report their own B-01 and build checks (tests/lib/run-units.sh,
-# §3.2 step 5). FULL=1 is accepted for the forced-target builds (B-21, task 14),
-# which do not exist yet.
+# §3.2 step 5).
 #
 # Usage (from the repository root): tests/build/run.sh  (or make test-build)
+# FULL=1 adds B-21 (make test-full); it needs JNEXT and an SD card (JNEXT,
+# JNEXT_SD_CARD, JNEXT_SD_SHA256: see tests/lib/jnext.sh).
 
 set -euo pipefail
 
@@ -30,6 +42,8 @@ cd "$(dirname "$0")/../.."
 . tests/lib/testlib.sh
 
 RESULTS=tests/results/build
+FULL=${FULL:-0}
+BOOT_FRAMES=3000    # B-21: JNEXT frame bound for reaching main()
 RELEASE_GAMES="minimal default"
 REPRO_GAMES="minimal default"
 MAXDS_GAME=sub_bufs_128
@@ -47,7 +61,16 @@ tb_build() {
     LANG=C "$@" >"$dir/build.log" 2>&1 || status=$?
     if [ "$status" -eq 0 ]; then
         echo "CASE B-01@$tag PASS" >"$dir/build.cases"
-        perl tests/lib/buildcheck.pl -t "$tag" -l "$dir/build.log" >>"$dir/build.cases" 2>&1 || status=$?
+        # B-20: make mem must exit 0 with nothing on stderr; buildcheck.pl
+        # checks its report
+        local mem_status=0 mem_opt=()
+        LANG=C make -s mem >"$dir/mem.log" 2>"$dir/mem.err" || mem_status=$?
+        if [ "$mem_status" -ne 0 ] || [ -s "$dir/mem.err" ]; then
+            echo "CASE B-20@$tag FAIL make mem exit $mem_status, stderr: $(head -c 300 "$dir/mem.err" | tr '\n' ' ')" >>"$dir/build.cases"
+        else
+            mem_opt=(-m "$dir/mem.log")
+        fi
+        perl tests/lib/buildcheck.pl -t "$tag" -l "$dir/build.log" "${mem_opt[@]}" >>"$dir/build.cases" 2>&1 || status=$?
         # 1 = some check failed; anything else means the checks did not all run
         if [ "$status" -gt 1 ]; then
             tl_err "buildcheck.pl exit $status for $tag (see $dir/build.cases)"
@@ -168,6 +191,131 @@ tb_repro() {
     done >>"$dir/build.cases"
 }
 
+# tb_invalid <case id> <game> <sed script> <build|data> <regex>
+# B-03: one invalid configuration, a copy of games/<game> in
+# $RESULTS/invalid/<case id>/game with the sed script applied to its
+# Game.gdata. "build" runs make build on it; "data" runs make clean and
+# make config, then the case is make data (datagen as the build runs it).
+# The case passes if make fails, the log has a line matching the extended
+# regex (case matters) and neither game.tap nor build/generated/game_data.c
+# (removed first) exists afterwards. Appends its CASE line to
+# $RESULTS/invalid/build.cases.
+tb_invalid() {
+    local id="$1" game="$2" edit="$3" mode="$4" regex="$5"
+    local dir="$RESULTS/invalid/$1" cases="$RESULTS/invalid/build.cases" gdata status=0
+    gdata="$dir/game/game_data/game_config/Game.gdata"
+    echo "===== invalid $id"
+    rm -rf "$dir"
+    mkdir -p "$dir/game"
+    if ! cp -r "games/$game/game_data" "games/$game/game_src" "$dir/game/" ||
+       ! sed -i -E "$edit" "$gdata" || cmp -s "$gdata" "games/$game/game_data/game_config/Game.gdata"; then
+        echo "CASE $id FAIL staging failed: copy of games/$game, or the edit '$edit' changed nothing in Game.gdata" >>"$cases"
+        return
+    fi
+    rm -f game.tap build/generated/game_data.c
+    if [ "$mode" = data ]; then
+        if ! { LANG=C make -s clean && LANG=C make -s config target_game="$dir/game"; } >"$dir/config.log" 2>&1; then
+            echo "CASE $id FAIL make clean/config failed, see $dir/config.log" >>"$cases"
+            return
+        fi
+        LANG=C make -s data >"$dir/build.log" 2>&1 || status=$?
+    else
+        LANG=C make -s build target_game="$dir/game" >"$dir/build.log" 2>&1 || status=$?
+    fi
+    if [ "$status" -eq 0 ]; then
+        echo "CASE $id FAIL make $mode exited 0, see $dir/build.log" >>"$cases"
+    elif ! grep -qE -- "$regex" "$dir/build.log"; then
+        echo "CASE $id FAIL make $mode exit $status without a line matching '$regex', see $dir/build.log" >>"$cases"
+    elif [ -e game.tap ] || [ -e build/generated/game_data.c ]; then
+        echo "CASE $id FAIL make $mode exit $status, but it left game.tap or build/generated/game_data.c" >>"$cases"
+    else
+        echo "CASE $id PASS" >>"$cases"
+    fi
+}
+
+# tb_external: B-18, run external. The game is made by make new-game (a
+# copy of games/minimal with Makefile.game as its Makefile); ../rage1 is a
+# clone of this repository whose main is the commit under test (HEAD) and
+# whose origin is the clone itself, so Makefile.game's checkout and pull stay
+# local (git is limited to the file protocol). B-18 passes if make build in
+# the game directory exits 0, leaves its game.tap there and ../rage1 is still
+# at that commit. Staging failures report B-18-setup instead.
+tb_external() {
+    local dir="$RESULTS/external" sha status=0
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    echo "===== build external"
+    sha=$(git rev-parse HEAD)
+    if ! { make -s new-game target="$dir/game" &&
+           git clone -q --no-checkout . "$dir/rage1" &&
+           git -C "$dir/rage1" checkout -q -B main "$sha" &&
+           git -C "$dir/rage1" remote set-url origin "$(realpath "$dir/rage1")" &&
+           git -C "$dir/rage1" fetch -q origin &&
+           git -C "$dir/rage1" branch -q -u origin/main main; } >"$dir/setup.log" 2>&1; then
+        echo "CASE B-18-setup@external FAIL new-game or clone failed, see $dir/setup.log" >"$dir/build.cases"
+        return
+    fi
+    echo "CASE B-18-setup@external PASS" >"$dir/build.cases"
+    ( cd "$dir/game" && GIT_ALLOW_PROTOCOL=file LANG=C make build ) >"$dir/build.log" 2>&1 || status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "CASE B-18@external FAIL make build in the game directory exit $status, see $dir/build.log"
+    elif [ ! -s "$dir/game/game.tap" ]; then
+        echo "CASE B-18@external FAIL make build exited 0 but left no game.tap in the game directory"
+    elif [ "$(git -C "$dir/rage1" rev-parse HEAD 2>&1)" != "$sha" ]; then
+        echo "CASE B-18@external FAIL ../rage1 is no longer at the commit under test $sha"
+    else
+        echo "CASE B-18@external PASS"
+    fi >>"$dir/build.cases"
+}
+
+# tb_forced <game> <48|128> <build|reject> [regex]: B-21, run
+# <game>@build<target>: make build<target> of games/<game>. "reject": make
+# fails with a log line matching the extended regex. "build": make exits 0
+# and the TAP reaches main() in JNEXT on the forced machine
+# (tests/build/boot.jds, BOOT_FRAMES frames). Only a clean JNEXT run decides
+# B-21: exit 0 (main() reached) or 3 (frame bound, main() not reached) with
+# no run.log problem (tl_log_problems); anything else (cannot start JNEXT,
+# script or load error, timeout, signal) is a harness failure, reported as
+# B-21-run@<tag> FAIL (never XFAIL-listed) with no B-21 verdict.
+tb_forced() {
+    local game="$1" zx="$2" expect="$3" regex="${4-}" tag="$1@build$2" dir="$RESULTS/$1@build$2" status=0 jstatus=0
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    echo "===== build $tag"
+    LANG=C make -s "build$zx" target_game="games/$game" >"$dir/build.log" 2>&1 || status=$?
+    if [ "$expect" = reject ]; then
+        if [ "$status" -eq 0 ]; then
+            echo "CASE B-21@$tag FAIL make build$zx exited 0, expected a rejection matching '$regex'"
+        elif ! grep -qE -- "$regex" "$dir/build.log"; then
+            echo "CASE B-21@$tag FAIL make build$zx exit $status without a line matching '$regex', see $dir/build.log"
+        else
+            echo "CASE B-21@$tag PASS"
+        fi
+    elif [ "$status" -ne 0 ]; then
+        echo "CASE B-21@$tag FAIL make build$zx exit $status, see $dir/build.log"
+    else
+        local problems=""
+        if ! cp game.tap main.map "$dir/" 2>"$dir/jnext.log"; then
+            jstatus=copy
+        else
+            tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" --map "$dir/main.map" \
+                --script tests/build/boot.jds --frames "$BOOT_FRAMES" >"$dir/jnext.log" 2>&1 || jstatus=$?
+            problems=$(tl_log_problems "$dir/run.log" "$jstatus" 0 | tr '\n' ' ')
+        fi
+        if [ "$jstatus" = copy ]; then
+            echo "CASE B-21-run@$tag FAIL cannot copy game.tap and main.map of the build, see $dir/jnext.log"
+        elif { [ "$jstatus" != 0 ] && [ "$jstatus" != 3 ]; } || [ -n "$problems" ]; then
+            echo "CASE B-21-run@$tag FAIL JNEXT run unusable: jnext exit $jstatus${problems:+, $problems}, see $dir/jnext.log"
+        elif [ "$jstatus" = 0 ]; then
+            echo "CASE B-21-run@$tag PASS"
+            echo "CASE B-21@$tag PASS"
+        else
+            echo "CASE B-21-run@$tag PASS"
+            echo "CASE B-21@$tag FAIL built, but main() not reached in JNEXT (${zx}k, $BOOT_FRAMES frames, jnext exit 3), see $dir/jnext.log"
+        fi
+    fi >"$dir/build.cases"
+}
+
 rc=0
 
 for game in $(ls -1 games); do
@@ -204,10 +352,37 @@ else
 fi
 tb_account maxds
 
+rm -rf "$RESULTS/invalid"
+mkdir -p "$RESULTS/invalid"
+: >"$RESULTS/invalid/build.cases"
+tb_invalid B-03@engine minimal 's/^([[:space:]]*ZX_TARGET[[:space:]]+48)$/\1\n\tSPRITE_ENGINE\tFOO/' build \
+    "SPRITE_ENGINE: .*must be 'SP1' or 'JSP'"
+tb_invalid B-03@tracker48 vortex2 's/^([[:space:]]*ZX_TARGET[[:space:]]+)128$/\148/' build \
+    'TRACKER: must be used together with ZX_TARGET = 128'
+tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*ZX_TARGET[[:space:]]+)128$/\148/' build \
+    'SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games'
+tb_invalid B-03@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' build \
+    'ZX_TARGET must be configured'
+tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' data \
+    'ZX_TARGET'
+tb_account invalid
+
+tb_external
+tb_account external
+
 for game in $REPRO_GAMES; do
     tb_repro "$game"
     tb_account "$game@repro"
 done
+
+if [ "$FULL" = 1 ]; then
+    while read -r game zx expect regex; do
+        tb_forced "$game" "$zx" "$expect" "$regex"
+        tb_account "$game@build$zx"
+    done < <(grep -vE '^[[:space:]]*(#|$)' tests/build/forced.txt)
+else
+    echo "===== B-21 (forced build48/build128) not run: FULL=1 only (make test-full)"
+fi
 
 tl_summary || rc=1
 exit $rc

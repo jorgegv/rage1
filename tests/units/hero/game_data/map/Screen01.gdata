@@ -1,0 +1,11 @@
+// Start screen of the hero program: empty. Its ENTER_SCREEN rule
+// (flow/Screen01.gdata) warps to Screen02 in the first game-loop iteration,
+// before any move (U-hero-06); its start position is checked by U-hero-08.
+// A screen needs at least one btile: a decoration in a corner.
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=40 STARTUP_YPOS=40
+	DECORATION	NAME=Deco	BTILE=Wall1x1	ROW=21 COL=30 ACTIVE=1
+END_SCREEN
