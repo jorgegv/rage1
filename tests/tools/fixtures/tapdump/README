@@ -1,0 +1,11 @@
+T-tapdump-01 fixture (tests/tools/T-tapdump-01.t).
+
+fixture.tap is hand-crafted, not taken from a game build.  It is written by
+
+    perl tests/tools/fixtures/tapdump/mkfixture.pl tests/tools/fixtures/tapdump/fixture.tap
+
+which is deterministic; the test checks that the committed file equals a fresh
+run of the script.  Blocks: PROGRAM, CODE, number-array and string-array
+headers each followed by their data block, a headerless data block, and a
+headerless data block with a bad checksum.  To change the fixture, edit
+mkfixture.pl, regenerate, and recompute the expected output in the test by hand.
