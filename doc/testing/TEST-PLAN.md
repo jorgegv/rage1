@@ -1637,9 +1637,11 @@ leaving `Screen06` for `Screen02` while its EXIT_SCREEN rule asks for
 `Screen04` is checked as two warps, `Screen02` entered and then `Screen04`
 (today the warp in progress is redirected and `Screen02` is never
 entered); the checks run and the case reports SKIP until #171 is decided.
-The test code is kept small: on 128:jsp the home code ends close to 0xC000
-and a larger program pushes the engine's LOWMEM symbols over it (B-02,
-B-16a). Each case was shown to fail on a mutated scratch copy of the engine
+The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp the
+home code ends close to 0xC000 and a larger program pushes the engine's
+LOWMEM symbols over it (B-02, B-16a); the container's z88dk links them
+about 220 bytes higher than the host's (`_sprite_free` at 0xBF85 from the
+container when this was written). Each case was shown to fail on a mutated scratch copy of the engine
 or datagen, and fixes of D-03, D-57 and D-63 there turn their XFAILs into
 XPASS.
 

@@ -195,26 +195,28 @@ static const char * const case_id[ NCASES ] = { "U-map-08-home" };
 static const uint8_t case_parts[ NCASES ] = { 1 };
 #endif
 
-static struct {
+static struct acc_s {
     uint8_t fails, check, parts;
     uint16_t got, want;
 } acc[ NCASES ];
 
 static uint8_t cc;	// the case the checks go to
 
-static void chk16( uint16_t got, uint16_t want, uint8_t check_no ) {
+static void chk16( uint16_t got, uint16_t want, uint8_t check_no ) __z88dk_callee {
+    struct acc_s *a;
     if ( got == want )
         return;
-    if ( ! acc[ cc ].fails ) {
-        acc[ cc ].check = check_no;
-        acc[ cc ].got = got;
-        acc[ cc ].want = want;
+    a = &acc[ cc ];
+    if ( ! a->fails ) {
+        a->check = check_no;
+        a->got = got;
+        a->want = want;
     }
-    if ( acc[ cc ].fails < 255 )
-        acc[ cc ].fails++;
+    if ( a->fails < 255 )
+        a->fails++;
 }
 
-static void chk( uint8_t cond, uint8_t check_no ) {
+static void chk( uint8_t cond, uint8_t check_no ) __z88dk_callee {
     chk16( cond ? 1 : 0, 1, check_no );
 }
 
@@ -224,10 +226,8 @@ static void chk( uint8_t cond, uint8_t check_no ) {
 
 #define HXI		( game_state.hero.position.x.part.integer )
 #define HYI		( game_state.hero.position.y.part.integer )
-#define ENEMY		( game_state.current_screen_ptr->enemy_data.enemies[ 0 ] )
-#define ENEMY_ON	IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ ENEMY.state_index ].asset_state )
 
-static void place_hero( uint8_t x, uint8_t y ) {
+static void place_hero( uint8_t x, uint8_t y ) __z88dk_callee {
     // the hero never moves by input here, so its frame pointer is still
     // the NULL of hero_reset_position() (D-08): JSP would park its sprite
     // and the tile checks (item, crumb) would use the parked sprite's cell;
@@ -241,7 +241,7 @@ static void place_hero( uint8_t x, uint8_t y ) {
 }
 
 // the cell (r,c) of the screen shows the given 8 pixel rows and attribute
-static uint8_t cell_is( uint8_t r, uint8_t c, uint8_t attr, const uint8_t *rows ) {
+static uint8_t cell_is( uint8_t r, uint8_t c, uint8_t attr, const uint8_t *rows ) __z88dk_callee {
     uint8_t k;
     uint8_t *p = (uint8_t *) ( 0x4000 + ( (uint16_t) ( r & 0x18 ) << 8 ) + ( ( r & 7 ) << 5 ) + c );
     if ( *(uint8_t *) ( 0x5800 + (uint16_t) r * 32 + c ) != attr )
@@ -264,7 +264,7 @@ struct cell_chk {
     uint8_t r, c, attr;
     const uint8_t *pix;
 };
-static void cells( const struct cell_chk *t, uint8_t n, uint8_t check_no ) {
+static void cells( const struct cell_chk *t, uint8_t n, uint8_t check_no ) __z88dk_callee {
     while ( n-- ) {
         chk( cell_is( t->r, t->c, t->attr, t->pix ), check_no++ );
         t++;
@@ -273,7 +273,7 @@ static void cells( const struct cell_chk *t, uint8_t n, uint8_t check_no ) {
 
 // the iteration's rule codes are exactly these (got: the first position
 // that differs, plus 1)
-static uint8_t trace_diff( const uint8_t *want, uint8_t n ) {
+static uint8_t trace_diff( const uint8_t *want, uint8_t n ) __z88dk_callee {
     uint8_t i;
     for ( i = 0; i < n; i++ )
         if ( i >= ntr || tr[ i ] != want[ i ] )
@@ -352,7 +352,7 @@ static void finish( void );
 
 // wait for the ENTER_SCREEN code of a screen; on a timeout, fail check
 // check_no of the current case and end the program
-static uint8_t arrived( uint8_t code, uint8_t check_no ) {
+static uint8_t arrived( uint8_t code, uint8_t check_no ) __z88dk_callee {
     if ( seen( code ) ) {
         wait = 0;
         return 1;
@@ -421,17 +421,26 @@ static const struct {
 };
 #define NSTEPS_06	( sizeof( steps_06 ) / sizeof( steps_06[ 0 ] ) )
 
+// the enemy of the current screen
+static struct enemy_info_s *en( void ) {
+    return game_state.current_screen_ptr->enemy_data.enemies;
+}
+static uint8_t enemy_on( void ) {
+    return IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ en()->state_index ].asset_state ) ? 1 : 0;
+}
+
 static uint8_t e_x, e_y;
 static uint16_t ref_heap[ 2 ];
 static uint8_t ref_pool[ 2 ], have_ref[ 2 ];
 static uint16_t switches;
 
-static void enemy_pos( void ) {
-    e_x = ENEMY.position.x.part.integer;
-    e_y = ENEMY.position.y.part.integer;
-}
+// enemy_moved(): the enemy moved since the last call
 static uint8_t enemy_moved( void ) {
-    return ENEMY.position.x.part.integer != e_x || ENEMY.position.y.part.integer != e_y;
+    struct enemy_info_s *e = en();
+    uint8_t moved = e->position.x.part.integer != e_x || e->position.y.part.integer != e_y;
+    e_x = e->position.x.part.integer;
+    e_y = e->position.y.part.integer;
+    return moved;
 }
 
 static void phase_base( void ) {
@@ -580,8 +589,8 @@ static void phase_base( void ) {
             // drawn, the enemy active and moving
             cc = C07;
             cells( cells_07_before, 3, 2 );
-            chk( ENEMY_ON, 5 );
-            enemy_pos();
+            chk( enemy_on(), 5 );
+            enemy_moved();	// the position to compare with
             wait = 0;
             state = ST_07_MOVING;
             break;
@@ -635,8 +644,8 @@ static void phase_base( void ) {
             // still disabled (and not moving)
             cells( cells_07_after, 3, 12 );
             chk( INVENTORY_HAS_ITEM( &game_state.inventory, GEM_ID ), 15 );
-            chk( ! ENEMY_ON, 16 );
-            enemy_pos();
+            chk( ! enemy_on(), 16 );
+            enemy_moved();	// the position to compare with
             wait = 0;
             state = ST_07_STILL;
             break;
@@ -668,8 +677,9 @@ static void phase_base( void ) {
                 break;
             }
             wait = 0;
-            // the screen arrived at is the other one
-            chk16( i, ( switches & 1 ) ? 0 : 1, 3 );
+            // the screen arrived at is the other one: Screen02 (1) after
+            // an even number of switches, Screen01 (0) after an odd one
+            chk( i != ( switches & 1 ), 3 );
             // the screen data is the current screen's
             chk16( game_state.current_screen_ptr->global_screen_num, game_state.current_screen, 4 );
 #ifdef BUILD_FEATURE_ZX_TARGET_128
