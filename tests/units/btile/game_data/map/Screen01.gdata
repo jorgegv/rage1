@@ -1,0 +1,59 @@
+// Screen of the btile program, variants map2bit and map8bit
+// (game_src/btile_tests.c has the coordinates). Game area: rows 1-21, cols
+// 1-30. The order of the btile lines is the order of the screen's btile
+// table (btile_tests.c reads ClipRef, entry 0). Nothing is placed on the
+// hero's start cells (rows 3-5, cols 3-5), on the cells U-btile-02 draws
+// (rows 0-2, 8-10, 12-14 and 20-22 at the edges and at row 12, col 12) or
+// on the hero's walk (rows 10-12, cols 12-20) except O1.
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
+
+	// U-btile-02: never drawn by the map (inactive); gives the test a
+	// pointer to Clip3
+	DECORATION	NAME=ClipRef	BTILE=Clip3	ROW=12 COL=12 ACTIVE=0 CAN_CHANGE_STATE=1
+
+	// U-btile-03: animated, ANIMATION_DELAY 4, SEQUENCE_DELAY 7 (different,
+	// so a swap shows). A1 stateless, A2 the btile's second sequence, A3
+	// stateful and active (disabled by the test), A4 stateful and inactive,
+	// A5 a sequence that does not start at frame 0
+	DECORATION	NAME=A1	BTILE=Anim	ROW=6 COL=20 ANIMATION_DELAY=4 SEQUENCE_DELAY=7 SEQUENCE=First
+	DECORATION	NAME=A2	BTILE=Anim	ROW=6 COL=22 ANIMATION_DELAY=4 SEQUENCE_DELAY=7 SEQUENCE=Second
+	DECORATION	NAME=A3	BTILE=Anim	ROW=6 COL=24 ACTIVE=1 CAN_CHANGE_STATE=1 ANIMATION_DELAY=4 SEQUENCE_DELAY=7 SEQUENCE=First
+	DECORATION	NAME=A4	BTILE=Anim	ROW=6 COL=26 ACTIVE=0 CAN_CHANGE_STATE=1 ANIMATION_DELAY=4 SEQUENCE_DELAY=7 SEQUENCE=First
+	DECORATION	NAME=A5	BTILE=Anim2	ROW=6 COL=28 ANIMATION_DELAY=4 SEQUENCE_DELAY=7 SEQUENCE=Late
+
+	// U-btile-04: a stateful decoration, inactive at start, and a stateful
+	// obstacle, active at start (x 128-143, y 80-95)
+	DECORATION	NAME=D1	BTILE=Stat1	ROW=4 COL=24 ACTIVE=0 CAN_CHANGE_STATE=1
+	OBSTACLE	NAME=O1	BTILE=Block2	ROW=10 COL=16 ACTIVE=1 CAN_CHANGE_STATE=1
+
+	// U-btile-05: a HARMFUL cell from the HARMFUL directive (row 16, col 6)
+	// and one from SCREEN_DATA with a DEFINE of TYPE=HARMFUL (row 16, col 12:
+	// SCREEN_DATA line 15, cell 11)
+	HARMFUL		NAME=H1	BTILE=Wall1x1	ROW=16 COL=6
+	DEFINE		NAME=HD	DIGRAPH=HH	TYPE=HARMFUL	BTILE=Wall1x1
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                      HH                                    "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+	SCREEN_DATA	"                                                            "
+END_SCREEN

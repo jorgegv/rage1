@@ -1494,6 +1494,83 @@ fix of D-05 / D-06 there turns its XFAIL into XPASS.
 | U-btile-05 | P2 | scn | HARMFUL via the `HARMFUL` screen directive and via `DEFINE … TYPE=HARMFUL`, with both map variants (harmful + 2-bit map is never built by any game today) |
 | U-btile-06 | P1 | scn | `nostate`: `ENABLE_BTILE`/`DISABLE_BTILE` on a stateless btile makes no out-of-bounds write: a one-byte `on write` at `@screen_<name>_asset_state + 0x1FE` (index 0xFF × 2-byte entries; the table is a global data symbol in `main.map`) with `when` PC inside `do_rule_action_enable_btile` / `do_rule_action_disable_btile` (z88dk maps give no sizes: `jdspp.pl` ends each range at the next function symbol of `code_compiler`, skipping local `l_` labels) (other code writes that byte legitimately: SP1, the game reset), `once`, that logs the case's FAIL and sets a script variable (the `rt_done` rule logs PASS only if it is unset; conditions are written with `and`, not `&&`); the address may be in a guarded code section, so the run may also stop, which is why the case runs alone (D-11) |
 
+As built (task 29, #152): `tests/units/btile/game_src/btile_tests.c`, in
+the lockstep model of `damage` (§6.5): the `USER_GAME_LOOP` hook ends with
+a `HALT`, so one iteration is one tick; it sees the screen of the previous
+iteration, asks `test.jds` for the right key through `btile_keys` and the
+flow rules of `Screen01` for `ENABLE_BTILE`, `DISABLE_BTILE` and a redraw
+(`WARP_TO_SCREEN` to the same screen) through user flags; checks go to
+per-case accumulators reported through `rt` at the end. Variant `map2bit`
+has the default 2-bit tile-type map; `map8bit` gets the 8-bit map from a
+`CRUMB` on a `Screen02` that is never visited; a `#error` checks that each
+variant builds the map it is named for. Expected values come from the game
+data: each btile of the program has pixel rows given by a formula of cell
+(or frame) and row and a different attribute per cell (or frame), so the
+guest tells exactly which cell or frame a screen cell shows; positions from
+`Screen01.gdata`, game area and `DEFAULT_BG_ATTR` from the common
+`Game.gdata`, animation timing from DATAGEN.md.
+
+- U-btile-01 (`rt`, in `USER_INIT`, before the first screen draw): all 768
+  cells set forward to a pattern that uses every type value (all four on the
+  2-bit map, 0..255 on the 8-bit one) and read back, then backward with the
+  complement, then `btile_clear_type_all_screen()`; through the functions
+  and the macros on `map2bit`, the macros on `map8bit`.
+- U-btile-02 is checked in the guest, not with a `scr` capture (deviation):
+  a capture reference would come from the engine under test, while the
+  guest compares every byte with the btile definition. `Clip3` (3×3, its
+  pointer from the screen's inactive `ClipRef` entry) is drawn with
+  `btile_draw` across the top, bottom, left and right edges and the
+  bottom-right corner of the game area, and once inside it: cells inside
+  get `TT_OBSTACLE` at once and show their `Clip3` cell after the next
+  update; cells outside stay `TT_DECORATION` and do not show it.
+  `btile_remove` of the inside copy: `TT_DECORATION` at once, blank cells in
+  `DEFAULT_BG_ATTR` after the update. Not built: the mono side (`gfx`) and
+  the BTILE masking of §3.8, which only a `scr` comparison would need.
+- U-btile-03: A1 (`Anim`, sequence `First` = frames 0, 1, 2,
+  `ANIMATION_DELAY=4 SEQUENCE_DELAY=7`) follows the documented schedule
+  tick by tick: frame 0 at the draw, 1 after 3 or 4 ticks (whether the tick
+  of the draw counts is not documented), then 1 for 4 ticks, 2 for 4 + 7,
+  0 for 4; A3 (the same, with state, active) shows the frames of A1 until
+  `DISABLE_BTILE` makes it inactive, then stays blank for more than a
+  period; A4 (inactive) is never drawn; a redraw just after A1 changes to
+  frame 1 must show frame 0 and restart the schedule. Two cases of their
+  own: `U-btile-03-seq`, A2 with `Anim`'s second sequence `Second` = 0, 3
+  must show only 0 and 3, alternating — XFAIL D-59 (it runs `First`);
+  `U-btile-03-first`, A5 with `Anim2`'s only sequence `Late` = 2, 3 must
+  show 2 first — XFAIL D-60 (frame 0 is shown until the first change).
+- U-btile-04: D1 (`ACTIVE=0 CAN_CHANGE_STATE=1`) starts inactive and blank;
+  `ENABLE_BTILE` makes it active, then drawn. O1 (a 2×2 OBSTACLE, active,
+  `CAN_CHANGE_STATE=1`) starts drawn and `TT_OBSTACLE`; `DISABLE_BTILE`:
+  inactive and `TT_DECORATION` at once, blank after the update, and the
+  hero walking right from 32 pixels left of it passes it; `ENABLE_BTILE`:
+  active and `TT_OBSTACLE` at once, drawn after the update, and the same
+  walk stops left of it, less than a step (`HSTEP` 2) from it, never on it.
+- U-btile-05: the `HARMFUL` directive btile and a `DEFINE … TYPE=HARMFUL`
+  `SCREEN_DATA` btile are `TT_HARMFUL` in the map at the start; the hero put
+  on each loses one life (3, then 2), `E_HERO_DIED` is raised and the hero
+  is back at the start position. D-09 does not apply: the hit is awaited
+  with a time limit, not expected in a given tick. `DEFINE TYPE=HARMFUL`
+  works, though DATAGEN.md names only OBSTACLE and DECORATION for `DEFINE`.
+- U-btile-06 as specified, in variant `nostate` (`N1`, a `DECORATION`
+  without state; the hook asks for `ENABLE_BTILE`, then `DISABLE_BTILE`,
+  then ends) — XFAIL D-11.
+
+The 128K builds have little room left: the home code of the program must
+stay below 0xC000 (B-16a), so `btile_tests.c` is kept small (no screen
+snapshots; one generic cell comparison).
+
+Toolchain note: the host z88dk used while writing this (v23854-4d530b6eb7,
+2025-10-05) miscompiles `RUN_ONLY_ONCE_PER_FRAME`
+(`engine/include/rage1/game_loop.h:37`): it stores `frame - last` instead
+of `frame` in the static, so a once-per-frame step (`animate_btiles`, hero
+movement...) is skipped when the frame number equals the stored
+difference. It is SDCC's code generation (the same with `-SO2` or no
+peephole level), not the peephole rules. U-btile-03 then fails check 4 on
+host builds; built with the pinned container's z88dk (v22110, as CI does)
+it passes on every pair, and so does a host build with the macro's test
+written `( __last_frame ^ current_time.frame ) == 0`. Not an engine defect,
+so not XFAIL-listed.
+
 ### 6.10 `inventory`
 
 | ID | Pri | Kind | Test |
@@ -1849,7 +1926,7 @@ D-53 (§1).
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code | U-enemy-03 |
-| D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code | U-btile-06 |
+| D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`) | U-btile-06 |
 | D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
 | D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code | T-datagen-03 |
 | D-14 | tools | `file_to_compressed_bytes` runs the compressor through a shell and ignores its non-zero exit status: a missing compressor dies later with a misleading "Could not open ….zx0", and a compressor that fails but leaves an output file goes unnoticed; it also leaves temp files | code | T-file-01 |
@@ -1892,6 +1969,8 @@ D-53 (§1).
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
 | D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
+| D-59 | datagen / btile | An animated btile whose `SEQUENCE` is not its btile's first sequence is animated with sequence 0: datagen emits `.anim.current.sequence` but not `.anim.sequence_data.initial_sequence` (`tools/datagen.pl:1662`), and `map_draw_screen()` calls `animation_reset_state()` on every draw, the first included (`engine/src/map.c:83`), which sets the sequence to `initial_sequence`, 0 (`engine/banked_code/common/animation.c:66`). DATAGEN.md: `SEQUENCE` is the sequence to use for animation | run (U-btile-03-seq on all five map pairs: sequence `Second` = 0, 3 shows 0, 1, 2) | U-btile-03-seq |
+| D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first) | U-btile-03-first |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -1959,7 +2038,7 @@ days. Definition of done for every task that adds tests: the tests run in
 26. (M) `enemy` + remaining `collision` cases
 27. (M) `bullet`
 28. (M) `map`
-29. (M) `btile`
+29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL D-59, new) and `-first` (XFAIL D-60, new); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios)
 32. (M) `game_state`
@@ -2287,7 +2366,7 @@ sections named in each heading.
 
 - [ ] U-btile-01 Tile-type map get/set, all cells
 - [ ] U-btile-02 Draw clipping; removal restores background
-- [ ] U-btile-03 Animated btiles
+- [ ] U-btile-03 Animated btiles (`-seq` XFAIL D-59, `-first` XFAIL D-60)
 - [ ] U-btile-04 Enable/disable stateful btiles
 - [ ] U-btile-05 HARMFUL btiles, both map variants
 - [ ] U-btile-06 `nostate`: no out-of-bounds write (D-11)

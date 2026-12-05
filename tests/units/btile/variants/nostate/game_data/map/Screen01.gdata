@@ -1,0 +1,10 @@
+// Variant nostate (U-btile-06, D-11): a btile without state (no
+// CAN_CHANGE_STATE), the target of ENABLE_BTILE and DISABLE_BTILE rules
+// (variants/nostate/game_data/flow/Screen01.gdata).
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
+	DECORATION	NAME=N1	BTILE=Wall1x1	ROW=10 COL=10
+END_SCREEN
