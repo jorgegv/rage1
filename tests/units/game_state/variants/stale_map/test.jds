@@ -1,0 +1,44 @@
+; game_state, variant stale_map: U-game_state-03 (D-30), checked here. Game
+; 1 ends on Screen02 with item Stale on the screen; game 2 starts on
+; Screen01 with the hero over the cell where Stale was. If the first
+; iteration of game 2 runs the hero's tile checks before the screen is
+; drawn (precondition), it must grab nothing: no E_ITEM_WAS_GRABBED, no
+; item owned when the first USER_GAME_LOOP hook of game 2 runs, where the
+; guest calls rt_done. A stale ITEM cell makes the engine read a NULL item
+; location and write anywhere, so the run may also stop on a guard.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var games = 0
+var drawn = 0
+var pre = 0
+var done = 0
+
+on execute @run_main_game_loop do
+    set games = games + 1
+    log "GAME ${games} starts at frame ${FRAME}"
+end
+
+on execute @map_draw_screen when games == 2 do set drawn = 1 end
+
+on execute @hero_check_tiles_below when games == 2 and drawn == 0 do
+    log "PRE hero tile check before the first screen draw of game 2, frame ${FRAME}"
+    set pre = 1
+end
+
+on execute @gs_user_game_loop when games == 2 and done == 0 do
+    set done = 1
+    if pre == 0 then
+        log "CASE U-game_state-03 FAIL inconclusive: no hero tile check before the first screen draw of game 2"
+    else
+        if (mem[@game_state + OFF_GAME_EVENTS] & 4) == 0 and mem16[@game_state + OFF_OWNED_ITEMS] == 0 then
+            log "CASE U-game_state-03 PASS"
+        else
+            log "CASE U-game_state-03 FAIL check=1 got=${mem[@game_state + OFF_GAME_EVENTS]} want=0 owned=${mem16[@game_state + OFF_OWNED_ITEMS]}"
+        end
+    end
+end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end
