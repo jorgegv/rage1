@@ -279,7 +279,7 @@ build-system change (task 45; a version exists on `cpc_banked_bringup`,
 | `make test-integration [ONLY=...]` | tier I |
 | `make test-perf` | tier P |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (the nightly job) |
-| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19) is written by hand as the expected result |
+| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens |
 
 Results are accounted **per test case**, not per program: a program run
 produces lines `CASE <id> PASS` / `CASE <id> FAIL <details>` (§3.5), and the
@@ -885,11 +885,11 @@ its internals.
 
 | ID | Pri | Test |
 |---|---|---|
-| T-datagen-01 | P1 | golden: one small fixture game per directive family; generated `features.h`, `game_data.h`, `game_data.c`, `asm_game_data.asm` and dataset/codeset sources equal checked-in goldens (`PERL_HASH_SEED=0` until D-02 is fixed). Full games are not golden-tested (too much churn); they are covered by tier B. |
+| T-datagen-01 | P1 | golden: one small fixture game per directive family; generated `features.h`, `game_data.h`, `game_data.c`, `asm_game_data.asm` and dataset/codeset sources equal checked-in goldens (`PERL_HASH_SEED=0` until D-02 is fixed). Full games are not golden-tested (too much churn); they are covered by tier B. As built: families `base`, `gfx`, `hero`, `screen`, `flow`, `config`, `banked128`; the `BUILD_MAX_DATASET_SIZE` value is masked in the comparison (D-01, T-datagen-08); the banked128 `game_data.h` keeps a hash-order dependence even with the seed fixed at 0 (per-dataset section order, D-02), so its golden is valid for seed 0 only |
 | T-datagen-02 | P1 | feature derivation (table-driven): each keyword/option produces exactly the expected `BUILD_FEATURE_*` set, including dependency rules (CRUMBS removes `BTILE_2BIT_TYPE_MAP`; 48K removes `CODESETS` and maps codeset assets to home) |
 | T-datagen-03 | P1 | every flow CHECK/ACTION name produces its `FLOW_RULE_CHECK_*`/`ACTION_*` feature and a correct rule table entry; an unknown name is rejected by datagen with file and line — XFAIL D-13 (today it is a C compile error) |
-| T-datagen-04 | P1 | negative tests, one per error class: syntax error, undefined screen/btile/sprite/item reference, duplicate names, out-of-range values, missing mandatory arguments, SUB validation rules, BINARY_DATA COMPRESS validation, BINARY_DATA invalid CODESET (XFAIL D-34), more than 16 items (XFAIL D-26) → non-zero exit and a message naming the offending object; parse errors also name file and line (many semantic and consistency errors — undefined screen, missing hero parts, `TRACKER` without TYPE — name neither today, and the test does not expect it) |
-| T-datagen-05 | P2 | parser edge cases: values containing `//`, `=`, spaces; CRLF line endings; comment-only files; rules/patches before the screens they reference give a clear error |
+| T-datagen-04 | P1 | negative tests, one per error class: syntax error, undefined screen/btile/sprite/item reference, duplicate names, out-of-range values, missing mandatory arguments, SUB validation rules, BINARY_DATA COMPRESS validation, BINARY_DATA invalid CODESET (XFAIL D-34), more than 16 items (XFAIL D-26) → non-zero exit and a message naming the offending object; parse errors also name file and line (many semantic and consistency errors — undefined screen, missing hero parts, `TRACKER` without TYPE — name neither today, and the test does not expect it). As built, also TODO: undefined sprite/sequence/btile/item/screen/hotzone names that resolve to index 0 (NEW-1), duplicate btile/sprite/screen/item names (NEW-2), a block left open at the end of the input (NEW-3); positive controls for the limits (16 items, SUB placement, TRACKER FX) |
+| T-datagen-05 | P2 | parser edge cases: values containing `//`, `=`, spaces; CRLF line endings; comment-only files; rules/patches before the screens they reference give a clear error. As built: `//` always starts a comment (doc/DATAGEN.md), so inside a quoted `TITLE` it cuts the line and gives a syntax error with file and line; `=` and spaces inside a quoted `TITLE` are kept; a `KEY=VALUE` value containing `=` must be kept or rejected — TODO NEW-4 (cut silently today); also `\` line continuation and odd whitespace; variants are compared with a plainly written reference |
 | T-datagen-06 | P2 | `PATCH_SCREEN` applies to the right screen; patching an undefined screen fails |
 | T-datagen-07 | P2 | computed values: hero diagonal steps (`hstep·cos(atan2(v,h))`), `HERO_MOVE_XMAX/YMAX`, `REAL_PIXEL_WIDTH/HEIGHT` thresholds, heap size, `GAME_NUM_TOTAL_ENEMIES`, item ids/bitmasks, screen→dataset map |
 | T-datagen-08 | P2 | the dataset size limit datagen computes equals the B-04 limit — XFAIL D-01 |
@@ -897,6 +897,19 @@ its internals.
 | T-datagen-10 | P3 | `-c` state dump is stable (sorted keys) |
 | T-datagen-11 | P2 | `SOUND <KEY>=<value>` emits `#define SOUND_<KEY>`; a crumb type with `CODESET=0` places its action function in the codeset — XFAIL D-33 (today `'0'` is treated as "home") |
 | T-datagen-12 | P2 | 48K SUB with `COMPRESS=1` is rejected by datagen with a clear message (or supported end to end) — XFAIL D-17 |
+
+**Layout** (task 16, as built). `tests/tools/lib/DatagenTest.pm` holds the
+helpers: a fresh temporary game made of `tests/tools/fixtures/datagen/base/`
+(a minimal 48K game) plus overlay directories copied on top, datagen run in
+it like `make data` (same file order, `PERL_HASH_SEED=0`), and output
+comparison. T-datagen-01 keeps one directory per family,
+`fixtures/datagen/01/<family>/{overlay,golden}/`; the goldens are in git
+through a negation in `.gitignore` (`game_data*.c/.h` are ignored
+elsewhere) and are rewritten only by `make test-update-refs
+ONLY=T-datagen-01` (a tier T name runs `tests/tools/<ID>.t` with
+`UPDATE_REFS=1`). T-datagen-02 … 06 build their cases from the base fixture
+with small in-test edits. Defects found by these tests and not yet given a
+D-nn id are TODO cases keyed NEW-1 … NEW-4.
 
 ### 5.2 lib/RAGE modules
 
@@ -1374,7 +1387,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Phase 2 — tool tests (tier T)**
 
-16. (M) T-datagen-01 … 06 (fixtures per directive family).
+16. (M) T-datagen-01 … 06 (fixtures per directive family; as built: base fixture plus overlays, `tests/tools/lib/DatagenTest.pm`, §5.1).
 17. (M) T-datagen-07 … 12.
 18. (M) T-btile, T-png, T-file, T-config, T-arkos.
 19. (M) T-banktool, T-loader, T-bfgen.
