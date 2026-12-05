@@ -31,8 +31,14 @@ see TEST-PLAN.md §3.4).
 - JNEXT version the references are made with: **1.5.1** (`JNEXT_VERSION`
   in `tests/Makefile`).
 - Reference SD card: the image that `jnext --sdcard-download-confirm`
-  fetches, pinned by SHA-256. The hash is recorded here once the CI spike
-  (task 3) has fixed it. The image is never committed.
+  makes from the NextZXOS distribution `sn-emulator-26.11a.zip`,
+  `jnext-sdcard.img` with SHA-256
+  `5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c`
+  (set `JNEXT_SD_SHA256` to it). The image is never committed.
+- Build container the references are made with: `zxjogv/rage1-z88dk`, to be
+  pinned by digest in task 15 (the CI spike used
+  `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`).
+  The host's z88dk builds different tapes (TEST-PLAN.md §9).
 
 Every reference change made by `make test-update-refs` must be reviewed
 before it is committed.

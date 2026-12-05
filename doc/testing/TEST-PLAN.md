@@ -468,8 +468,9 @@ signal to `jnext.sh` is passed on to JNEXT.
   committed. JNEXT is started in the run's results directory (its
   `--load`, `--map`, `--script` and `--sdcard` arguments absolute), so the
   relative paths of `screenshot` and the other capture actions land there
-  (a capture into a missing directory makes the run exit 1). CI uploads them on failure (file names contain no `:`; to be confirmed by
-  the spike).
+  (a capture into a missing directory makes the run exit 1). CI uploads them on failure (file names contain no `:`; the spike
+  uploaded `run.log`, `magic.out`, `jnext.out` and `test-main.map`, with
+  `jnext/` excluded, without problems).
 
 ### 3.5 In-guest test library (`tests/lib/rt/`)
 
@@ -491,8 +492,13 @@ void rt_reset_game(void);                          // back to the initial game s
 ```
 
 - `rt_case_end()` writes `CASE <id> PASS` or `CASE <id> FAIL check=<n>
-  got=<x> want=<y>` (first failure, plus a count) through the JNEXT **magic
-  port** in line mode; the runner parses these lines from `magic.out`.
+  got=<x> want=<y> fails=<k>` (the first failed check, and the number of
+  failed checks; decimal; a failed `rt_check()` reports `got=0 want=1`)
+  through the JNEXT **magic port** (0xCAFF, `RT_MAGIC_PORT` in `rt.h`) in
+  line mode; the runner parses these lines from `magic.out`. `rt_event()`
+  writes `EV <code> <arg>` (decimal) the same way. The library is
+  `tests/lib/rt/rt.h`, `rt.c` (output and accounting, no engine
+  dependency) and `rt_game.c` (`rt_reset_game()`).
 - Scenario cases checked inside the JNEXT script report the same way, with
   `log "CASE U-hero-03 PASS"` / `... FAIL ...` lines in `run.log` (an
   `if ... then ... else ... end` per case).
@@ -516,9 +522,15 @@ void rt_reset_game(void);                          // back to the initial game s
     `srand()` call — for unit cases that need a valid game state. Unit cases
     that change state (flow actions, inventory, flags) end by calling
     `rt_reset_game()`, so scenarios start from the initial state. It
-    repeats what `run_main_game_loop` does around the hook:
-    `map_exit_screen(game_state.current_screen_ptr)`, then
-    `game_state_reset_initial()`, then the lives/health and inventory
+    first leaves the current screen the way
+    `game_state_switch_to_next_screen()` does: hero, enemies and bullets
+    moved off-screen (`hero_move_offscreen`, `enemy_move_offscreen_all`,
+    `bullet_move_offscreen_all`), then
+    `map_exit_screen(game_state.current_screen_ptr)` (SP1's
+    `sp1_DeleteSpr()` needs a sprite that is not displayed: freeing a
+    displayed one corrupted the screen and hung `default`, found in the
+    task 4 review); then it repeats what `run_main_game_loop` does around
+    the hook: `game_state_reset_initial()`, the lives/health and inventory
     displays and the in-game song restart. Without the `map_exit_screen()`
     the initial screen's enemy sprites are allocated twice: they leak, and
     the heap (SP1, sized for the largest screen) or the static sprite pool
@@ -563,7 +575,7 @@ void rt_reset_game(void);                          // back to the initial game s
 - Banked engine code and codesets run at 0xC000 in other banks and have
   their own maps (`engine/banked_code/banked_code.map`, `codeset_N.map`).
   `jdspp.pl` replaces `@@banked:sym@@` / `@@codeset<N>:sym@@` with the
-  numeric address and a page filter. JNEXT numbers pages in 8K units: 128K
+  numeric address and a page filter (placeholder syntax below). JNEXT numbers pages in 8K units: 128K
   bank *N* at 0xC000 is page **2N** for 0xC000–0xDFFF and **2N+1** for
   0xE000–0xFFFF; an `execute A..B page P` filter takes a single page.
   Dataset and codeset banks come from the build's `bank_bins.cfg`; the
@@ -584,17 +596,51 @@ void rt_reset_game(void);                          // back to the initial game s
   `jdspp.pl` drops the whole rule when the symbol is absent, and any
   `enable`/`disable` naming that rule's label (a label that names no rule
   is also a load error). Required symbols stay plain `@sym`, so a missing
-  one still fails the run.
+  one still fails the run. A missing symbol in a placeholder without
+  `opt:` is a `jdspp.pl` error.
+- Placeholder syntax (task 4): `@@[opt:][banked:|codeset<N>:]SYM[+OFF][:FIELD]@@`.
+  Without a kind, `SYM` comes from `main.map`; on 128K a home symbol at
+  0xC000 or above is in bank 0 (pages 0 and 1) and gets the page filter
+  like a banked one, since banked code and codesets run at the same
+  addresses in other banks (128K JSP home code reaches 0xCFAE). `SYM` is the C name (no
+  leading underscore; only for symbols defined in a `.c` file)
+  or the exact map name. `+OFF` (decimal or `0x` hex) is added before the
+  page is computed (so `sym+OFF` at or above 0xE000 is page P+1). `FIELD`:
+  none (the address, plus ` page P` for banked/codeset symbols on 128K: an
+  event filter), `addr` (the address only, for expressions), `page` (the
+  page only; 128K banked/codeset, or home at 0xC000 or above), `end` / `range` (the last address /
+  `START..END` of a function, plus ` page P` on 128K banked/codeset; a range
+  that crosses 0xE000 is an error). A function ends just before the next
+  function symbol of `code_compiler` in the same map, where a function
+  symbol is a name starting with `_`; `l_` locals and inline asm labels
+  (e.g. the Arkos player's `PLY_AKG_*`) are skipped; the last function ends
+  at `__code_compiler_tail - 1`. `@@isr_reti@@` is the address of the ISR's
+  `RETI`: `service_interrupt` plus the offset of the `reti` in the
+  `_service_interrupt` block of `engine/src/interrupts.c.lis`. Placeholders
+  are replaced in rules, `var` initial values and strings (for `${...}`),
+  never in comments; `opt:` in a `var` is an error.
+- Command line: `jdspp.pl --target 48|128 --map main.map [--banked-map
+  banked_code.map] [--codeset-map N=codeset_N.map ...] [--bank-bins
+  bank_bins.cfg] [--offsets offsets.c.lis] [--isr-lis interrupts.c.lis]
+  [-I DIR ...] [-o OUT] test.jds`. A codeset without `--codeset-map` is
+  treated as absent (`opt:` drops its rules). With no `-I`, includes resolve
+  against the directory of the input file.
 - Struct fields: `cvar()` needs a z88dk `-debug` map, which RAGE1 does not
   produce, and the `game_state` layout depends on the enabled features. For
-  every build (tier U and tier I alike), the runner compiles
-  `tests/lib/offsets.c` — a list of `offsetof()` constants for the fields
-  scripts read — with the same `zcc` flags and the build's generated
-  headers, reads the values from its listing, and emits them as `var`
-  definitions that `jdspp.pl` prepends (`mem[@game_state + OFF_NUM_LIVES]`).
-  The game itself is not modified. To be confirmed in phase 0; fallback: a
-  data-only pointer table linked into the build. Most tier U assertions are
-  done in the guest anyway.
+  every build (tier U and tier I alike), the runner calls
+  `tests/lib/offsets.sh <48|128> <dir>` right after the build, while
+  `build/` still holds it: it compiles `tests/lib/offsets.c` — a list of
+  `const uint16_t OFF_<NAME>` (`offsetof()`) and `SIZE_<NAME>` (`sizeof()`)
+  constants for the fields scripts read — with the build's own `%.o: %.c`
+  rule (`make -f Makefile-<48|128> build/offsets/offsets.o`, so the flags and
+  generated headers are the game's; `RAGE1_DEBUG` is not passed, and it
+  changes no struct layout) and leaves `<dir>/offsets.c.lis`.
+  `jdspp.pl --offsets` reads the values from that listing and prepends them
+  as `var` definitions (`mem[@game_state + OFF_HERO_LIVES]`). The game
+  itself is not modified. Confirmed in task 4: a script read
+  `OFF_HERO_LIVES` and `OFF_ENEMIES_KILLED` and got the values the guest
+  printed, on all four targets. Most tier U assertions are done in the
+  guest anyway.
 - `jdspp.pl` prepends the standard guards (§3.7) with addresses taken from
   the build (map files, `etc/rage1-config.yml` for 128K, the hard-coded 48K
   values in `engine/src/interrupts.c`).
@@ -756,8 +802,10 @@ any engine change. The suite is designed so that none of this breaks it:
   end use the same boot verdict.
 - References are regenerated only with `make test-update-refs ONLY=...`, and
   every change is reviewed (screens rendered to PNG next to the old ones)
-  before commit. References are tied to the pinned JNEXT version and the SD
-  image (which supplies the ROMs); both are recorded in `tests/README.md`.
+  before commit. References are tied to the pinned JNEXT version, the SD
+  image (which supplies the ROMs) and the pinned build container (its z88dk
+  toolchain: the host's z88dk builds a different tape, §9), so they are made
+  from builds in that container; all three are recorded in `tests/README.md`.
 
 ### 3.9 Known failures (XFAIL) and unconfirmed defects
 
@@ -915,12 +963,12 @@ D-nn id are TODO cases keyed NEW-1 … NEW-4.
 
 | ID | Pri | Test |
 |---|---|---|
-| T-btile-01 | P1 | dedupe property: for every original cell *i*, `arena[off[i]..off[i]+7]` equals the original bytes; arena never larger than the input; same result for any hash seed (XFAIL D-02 for the last part). Inputs: synthetic sets and the `.dmp` fixtures from `tests/cbd_compress/` |
-| T-btile-02 | P2 | tiledef parsing; rotate/mirror identities (mirror∘mirror = id, 4 × rotate = id) |
-| T-png-01 | P2 | PNGFileUtils: attribute extraction on `tests/test.png` (from `tests/test_attr_extract.pl`), mono/colour cells, masks, `PNG_HMIRROR/VMIRROR/ROTATE` |
-| T-file-01 | P2 | `file_to_compressed_bytes`: ZX0 round trip, OFFSET/SIZE, a compressor exiting non-zero makes it die, no temp files left — XFAIL D-14 |
-| T-config-01 | P2 | `etc/rage1-config.yml` loading, `BuildFeatures.pm` parsing |
-| T-arkos-01 | P3 | Arkos2 helper (`arkos2_count_sound_effects`) on the converted songs in `games/default`; `.aks` conversion needs Arkos Tracker at the host path in `etc/rage1-config.yml` and is SKIPped where absent |
+| T-btile-01 | P1 | dedupe property, on `btile_deduplicate_arena_best` (what datagen uses) and on algo2 and jigsaw: for every original cell *i*, `arena[off[i]..off[i]+7]` equals the original bytes; arena never larger than the input; for best and algo2 at most 8 bytes per distinct cell (jigsaw alone does not promise it); exact sizes where the input fixes them (identical cells, no possible overlap, a 7-byte-overlap chain); same result for hash seeds 0–5 (XFAIL D-02 for the last part). Inputs: synthetic sets and the cells of the `.dmp` dumps from `tests/cbd_compress/`, copied as `tests/tools/fixtures/btile/<game>.cells` |
+| T-btile-02 | P2 | tiledef parsing (`games/mapgen` tiledef, synthetic files, every error message with file and line; an invalid type is rejected — XFAIL D-38; a whitespace-only line is ignored like a blank one — XFAIL D-39); `btile_validate_png_tiledefs`; rotate/mirror identities (mirror∘mirror = id, 4 × rotate = id) and each tiledef transform agrees with the PNG transform mapgen applies with it |
+| T-png-01 | P2 | PNGFileUtils: attribute and bitmap extraction on `tests/test.png` (the call of `tests/test_attr_extract.pl`; the image copied as `tests/tools/fixtures/png/test.png`) and on a synthetic PNG drawn with GD: mono/colour cells, black preferred as PAPER, BRIGHT, palette mapping, multi-cell regions, sprite data and masks by colour with mirrors, `PNG_HMIRROR/VMIRROR/ROTATE` (by hand and as identities). A cell's attribute + bitmap are checked by rendering them. XFAIL D-40: with 2 non-black colours of equal count the bitmap and the attribute may disagree (tried in child perls with fixed hash seeds), and with more than 2 colours the 2 most frequent are not the ones kept; XFAIL D-41: `attr_data_from_png` hmirror/vmirror (on a region without a D-40 tie cell) |
+| T-file-01 | P2 | `file_to_compressed_bytes`: ZX0 round trip through `z88dk-dzx0`, OFFSET/SIZE slices, a slice past the end and a missing input die; a compressor exiting non-zero (with and without output) or missing from `PATH` makes it die naming the compressor, and no temp files are left — XFAIL D-14 (the message, the failing compressor that leaves output, and the temp files) |
+| T-config-01 | P2 | `etc/rage1-config.yml` loading (values read by hand from the file, `banked_functions` against its `- name:` lines, caching), `BuildFeatures.pm` parsing of a features.h in a temporary tree (only `#define BUILD_FEATURE_*` lines, missing file dies, caching) |
+| T-arkos-01 | P3 | Arkos2 helper (`arkos2_count_sound_effects`) on the converted songs in `games/default` and on a synthetic file; `.aks` conversion of the `games/default` songs and effects must equal the converted `.asm` files next to them; it needs Arkos Tracker at the host path in `etc/rage1-config.yml` and each conversion is SKIPped where its tool is absent |
 
 ### 5.3 banktool, loadertool, banked function generator
 
@@ -959,7 +1007,7 @@ D-21). Fixture-driven, no emulator:
 |---|---|---|
 | T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → XFAIL when XFAIL-listed; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither |
-| T-lib-03 | P1 | `jdspp.pl` on fixture maps: page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes, standard guard ranges |
+| T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard ranges are added with the guards (task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs) |
 
@@ -1258,32 +1306,86 @@ image.
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
-| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T; replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 30 min (to be confirmed by the spike) |
-| `test-emu` | every push and PR | tier U primary targets + tier I | ≤ 45 min (to be confirmed by the spike) |
+| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T; replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
+| `test-emu` | every push and PR | tier U primary targets + tier I | ≤ 45 min (estimate from the spike: about 40) |
 | `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
 
-- **Phase 0 spike** (task 3): before any reference file is committed, run
-  a throw-away boot test of `minimal` (the later `I-minimal-boot`) in GitHub
-  Actions with a pinned JNEXT and the reference
-  SD image, and measure build and run times. This answers Q1 and sets the
-  budgets above; if the budgets cannot be met, task 45 (parallel builds) is
-  brought forward or `test-emu` moves to a smaller per-push set.
+- **Phase 0 spike** (task 3, done): a throw-away boot test of `minimal`
+  (the later `I-minimal-boot`) in GitHub Actions with a pinned JNEXT and the
+  reference SD image, `.github/workflows/ci-spike.yaml` with
+  `.github/ci-spike/minimal-boot.jds`, run through `tests/lib/jnext.sh`
+  (deleted when tasks 15 and 22 replace it). It answered Q1 and recorded the Q2 card. Run
+  47503876542 (2026-12-05), cold and warm cache, both PASS:
+
+  | Step | Time |
+  |---|---|
+  | start the `rage1-z88dk` container (image pull) | 30–63 s per job |
+  | build `minimal` in the container | 61 s cold, 37 s on the re-run |
+  | build the 13 games (`build-test-games` run 47499082117) | 17 min 55 s, about 83 s per game |
+  | install JNEXT (`.deb` download, `apt-get update`, install) | 13–30 s |
+  | SD card, cold: download + patch by JNEXT / save to cache | 6 s / 3 s |
+  | SD card, warm: restore from cache (78 MB compressed) | 3 s |
+  | SD card SHA-256 check (1 GB) | ≤ 1 s |
+  | boot run (`run_main_game_loop` reached at frame 141, bound 1000) | 1 s |
+  | whole boot job (setup, install, card, run, artifact upload) | 30 s cold, 47 s warm |
+
+  So builds dominate and emulation is negligible: per-job JNEXT setup is
+  under 1 min and a run is seconds. **Budgets**: `test-fast` builds about
+  20 games (20 × 37–83 s, about 28 min at the 13-game average) plus tier T
+  and the container start: ≤ 35 min. `test-emu` makes 23 tier U builds
+  (small, like `minimal`: about 50 s each, about 19 min) and the 13 games of
+  tier I (about 18 min), plus JNEXT setup and runs (a few minutes): about
+  40 min, ≤ 45 min. If task 22 measures more, tier U and tier I go in two
+  parallel jobs (each job has its own checkout and `build/`, so this needs
+  no task 45); only if that is not enough is task 45 brought forward or the
+  per-push set reduced.
+- **Toolchain pinning matters for references**: the container's z88dk and
+  the development host's (v23854-20251005) build different `minimal`
+  tapes (16826 vs 16722 bytes). Both JNEXT versions reach the verdict at
+  frame 141 on each tape, but the cycle differs by one T-state between
+  the two builds, while it is identical across JNEXT 1.5.0/1.5.1 and
+  hosts for the same tape. Reference files (§3.8) must therefore be made
+  from builds of the pinned container (`make test-update-refs` run in it),
+  not from the host toolchain.
 - **Container**: pin the image (built from `docker/`) by digest; Perl test
-  dependencies (`Test::More` is core).
+  dependencies (`Test::More` is core). The spike's run 47503876542 used
+  `zxjogv/rage1-z88dk:latest` with digest
+  `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`.
 - **Tier B per push**: the 13 games, the 2 release builds, the template and
   the B-14 rebuilds of `minimal` and `default` (about 20 builds). Tier T's
   T-cov-01 runs datagen in the shared `build/`, so tier T never runs
   concurrently with a build.
-- **JNEXT**: Linux packages exist (Ubuntu 24.04 `.deb`, Fedora 44/45
-  `.rpm`, flatpak); CI installs a pinned version. The RAGE1 container is
-  based on `fedora:latest`, so either the pinned image matches a Fedora
-  release with a JNEXT package, or JNEXT runs on the Ubuntu host. The SD card
-  is provisioned once with
-  `jnext --headless --sdcard-download-confirm --delayed-automatic-exit 2`
-  into a cached `JNEXT_CONFIG_DIR` (about 2 GB), and `JNEXT_SD_CARD` is
-  exported to point at it. That downloaded image, pinned by SHA-256
-  (`JNEXT_SD_SHA256`), is the reference card (Q2). The NextZXOS image is never
-  committed or uploaded as an artifact (copyright).
+- **JNEXT** (Q1): the v1.5.0 release of `jorgegv/jnext` has Ubuntu 24.04
+  and 26.04 `.deb`s, Fedora 44/45 `.rpm`s, a flatpak, and macOS, Windows,
+  source and web builds. CI installs `jnext_1.5.0_ubuntu24.04_amd64.deb`,
+  pinned by version and SHA-256
+  (`adcf78ff31e9f415abacb82577e689e5fb9b70273184afdc5aae405cdd1e25b7`),
+  with `apt-get install` on the `ubuntu-24.04` runner host (named, not
+  `ubuntu-latest`, so the package keeps matching the OS). The game is built
+  in the RAGE1 container (`fedora:latest`, no Fedora release guaranteed) by
+  a separate job, and `game.tap` and the map files reach the JNEXT job as
+  an artifact. **Risk**: the plan's [V] facts and `JNEXT_VERSION` in
+  `tests/Makefile` are 1.5.1 (a local source build, unreleased); CI can
+  only pin a released version, so until 1.5.1 (or later) is released CI
+  runs 1.5.0 and `jnext.sh` prints the version-mismatch `WARNING:` (the
+  spike set `JNEXT_VERSION=1.5.0` itself). The boot of `minimal` is
+  identical on both (same frame and cycle for the same tape).
+- **SD card** (Q2): the reference is the image `jnext
+  --sdcard-download-confirm` makes: JNEXT 1.5.0 and 1.5.1 both download
+  `https://www.specnext.com/distro/26.11a/sn-emulator-26.11a.zip` and patch
+  it into `jnext-sdcard.img` (1 GB), SHA-256
+  `5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c`
+  (identical on the development host and on the runner). CI fetches it on
+  a cache miss into a temporary `JNEXT_CONFIG_DIR`, keeps only
+  `jnext-sdcard.img` in `~/jnext-card/`, checks the SHA-256 and only then
+  saves it with `actions/cache` (key `jnext-sdcard-<SHA-256>`; a cache made
+  on a branch is visible only to that branch and its children, so task 22
+  should let `main` create it). `JNEXT_SD_CARD` points at it and
+  `JNEXT_SD_SHA256` holds the pin, which `jnext.sh` checks before every run.
+  The NextZXOS image is never committed or uploaded as an artifact
+  (copyright); the results upload excludes `jnext/`. A newer JNEXT may
+  fetch a newer distribution: then the pin and the references are updated
+  together.
 - **Artifacts** on failure: run logs, magic-port output, screenshots, audio
   CSVs.
 
@@ -1336,6 +1438,11 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-34 | datagen | `BINARY_DATA` accepts any `CODESET` value without validation | code | T-datagen-04 |
 | D-35 | tools | `generate_banked_function_defs.pl` does not validate signatures; an unsupported one fails only at compile time | code | T-bfgen-01 |
 | D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run | B-03-zxtarget |
+| D-37 | game loop / SP1 | Game-over cleanup (`engine/src/game_loop.c:285-292`) calls `map_exit_screen()`, which frees the enemy sprites, before moving hero, enemies and bullets off-screen: the same SP1 contract violation (`sp1_DeleteSpr()` on displayed sprites) that hung `default` when `rt_reset_game()` did it (task 4 review); #178 | code | U-game_state-02, I-default-lose |
+| D-38 | tools | `btile_read_png_tiledefs` (`lib/RAGE/BTileUtils.pm:66`) accepts any BTILE type: `grep { $default_type } qw(...)` is always true; #179 | code | T-btile-02 |
+| D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code | T-btile-02 |
+| D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code | T-png-01 |
+| D-41 | tools | `attr_data_from_png` hmirror/vmirror (`lib/RAGE/PNGFileUtils.pm:219`, `:229`) use descending ranges, which are empty, and also loop columns outside rows: no attributes for regions over 1 cell; no caller passes the flags today; #182 | code | T-png-01 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -1348,9 +1455,9 @@ Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 | Item | Decision |
 |---|---|
 | `tests/00regression/` | Runner replaced by `tests/lib/jnext.sh` (fixes D-21); the `minimal` test becomes `I-minimal-boot` with a `.scr` reference. Directory removed once migrated. |
-| `tests/cbd_compress/` | `.dmp` fixtures and the "original vs reconstructed" check reused in T-btile-01 (task 18). Prototype scripts retired. |
+| `tests/cbd_compress/` | Cells of the `.dmp` fixtures (as `tests/tools/fixtures/btile/<game>.cells`) and the "original vs reconstructed" check reused in T-btile-01 (task 18). Prototype scripts retired. |
 | `tests/dataset_bank_optimizer/` | Dataset sizes reused as a T-banktool fixture. |
-| `tests/test_attr_extract.pl`, `tests/test.png` | Become T-png-01; the old script is removed in task 18. |
+| `tests/test_attr_extract.pl`, `tests/test.png` | Become T-png-01 (task 18: its call repeated, the image copied to `tests/tools/fixtures/png/`); the originals move with the experiments in task 10. |
 | `layout/` (+ `szxdata/`) | Earlier tool that prints `game_state` field offsets through the ZX Printer; superseded by `tests/lib/offsets.c` (compile-time, no emulator). Retired with task 10. |
 | `tests/arkos/` | Not reused (hard-coded host paths); the idea of byte-identical player assembly is noted. Moved to `misc/experiments/` with the experiments in task 10 (Q5). |
 | `banked_data`, `banked_engine_migration`, `code_size_opt`, `dataset_optimizer`, `easy-banking`, `forced_org_data`, `local_var_unoptimization`, `test1.c`, `test2.c`, `beeptest.c`, `textbox.c`, `fx.*` | Historical experiments and reports, not tests. Move to `misc/experiments/` (Q5) in phase 0, after confirming nothing references them. |
@@ -1368,7 +1475,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 1. (M) `tests/` layout, `tests/Makefile`, top-level `make test*` targets, `testlib.sh` with per-case accounting (and T-lib-01) (PASS/FAIL/XFAIL/XPASS/MISSING/SKIP), `test.conf` parsing (variants, targets, cases with `@target`, PRIMARY, XFAIL keys, FRAMES, MUTATES, POSTCHECK), `tests/README.md`. `testlib.sh` also extracts the `CASE` lines from `run.log`/`magic.out` and applies the `run.log` checks (fail-safes, missing-card lines, MUTATE); see §3.3, "Where the accounting runs".
 2. (M) `tests/lib/jnext.sh`: binary and SD-card discovery and validation (SHA-256 pin), per-run `JNEXT_CONFIG_DIR` and card hard link, frame bound, wall-clock timeout, magic port check, artifacts, JNEXT's exit status; self-check `tests/tools/lib-jnext.t` (fake jnext). The log fail-safes, CASE/EV line parsing and the MUTATE check are in `testlib.sh` (task 1).
-3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1; set the §9 budgets.
+3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1 and record the Q2 card; set the §9 budgets. *Done* (#126): results, Q1/Q2 answers and budgets in §9.
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.
 5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02.
 6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist (and T-lib-05).
@@ -1389,7 +1496,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 16. (M) T-datagen-01 … 06 (fixtures per directive family; as built: base fixture plus overlays, `tests/tools/lib/DatagenTest.pm`, §5.1).
 17. (M) T-datagen-07 … 12.
-18. (M) T-btile, T-png, T-file, T-config, T-arkos.
+18. (M) T-btile, T-png, T-file, T-config, T-arkos. As built (#141): `tests/tools/T-btile-01.t`, `T-btile-02.t`, `T-png-01.t`, `T-file-01.t`, `T-config-01.t`, `T-arkos-01.t`; each property shown to catch a mutated copy of its module; defects found: D-38 … D-41 (§10).
 19. (M) T-banktool, T-loader, T-bfgen.
 20. (S) T-mapgen, T-btilegen, T-png2scr.
 21. (M) T-cov-01 and `tests/coverage/keywords.txt` (report-only until phase 3 is complete).
@@ -1438,8 +1545,8 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 
 | # | Question | Answer | Status |
 |---|---|---|---|
-| Q1 | Which JNEXT package/version does CI install and pin (Linux `.deb`/`.rpm`/flatpak exist)? | Answered by the phase 0 spike (task 3). | Open |
-| Q2 | Which SD-card image is the reference (it supplies the 48K/128K ROMs that the screen references depend on), and can CI provision exactly that image? | The image `jnext --sdcard-download-confirm` fetches, pinned by SHA-256 (`JNEXT_SD_SHA256`, §3.4), downloaded and cached in CI (§9); never committed. | Settled |
+| Q1 | Which JNEXT package/version does CI install and pin (Linux `.deb`/`.rpm`/flatpak exist)? | Answered by the phase 0 spike (task 3, §9): JNEXT 1.5.0, `jnext_1.5.0_ubuntu24.04_amd64.deb` from the GitHub release, pinned by version and SHA-256, installed with `apt-get` on the `ubuntu-24.04` runner host; the 1.5.0/1.5.1 difference is a recorded risk (§9). | Settled |
+| Q2 | Which SD-card image is the reference (it supplies the 48K/128K ROMs that the screen references depend on), and can CI provision exactly that image? | The image `jnext --sdcard-download-confirm` fetches, pinned by SHA-256 (`JNEXT_SD_SHA256`, §3.4), downloaded and cached in CI (§9); never committed. The spike (task 3) measured it: NextZXOS distribution 26.11a, `jnext-sdcard.img` with SHA-256 `5a787d8b…4c3c`, cached with `actions/cache` (§9). | Settled |
 | Q3 | Are small **test-only engine hooks** acceptable later (e.g. a `RAGE1_TEST` flag adding a non-inlined end-of-iteration marker)? The plan assumes **no engine changes** and works through user hooks, `rt` and symbols. | No engine changes in the test epic: no test hooks, no fixes; tests only. A confirmed engine defect gets a GitHub issue (sub-issue of #123) and its test is XFAIL with that issue number (`D-nn` until it exists). | Settled |
 | Q4 | JNEXT page size and bank mapping. | JNEXT pages are 8K; 128K bank *N* at 0xC000 is page 2N (0xC000–0xDFFF) and 2N+1 (0xE000–0xFFFF) (§3.6). | Settled |
 | Q5 | Historical experiments in `tests/` (§11): move to `misc/experiments/`, or delete? | Move to `misc/experiments/` (task 10). | Settled |

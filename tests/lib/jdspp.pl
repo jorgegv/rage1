@@ -1,0 +1,567 @@
+#!/usr/bin/env perl
+################################################################################
+##
+## RAGE1 - Retro Adventure Game Engine, release 1
+## (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+##
+## This code is published under a GNU GPL license version 3 or later.  See
+## LICENSE file in the distribution for details.
+##
+################################################################################
+
+# jdspp.pl - JNEXT debugger script (.jds) preprocessor (TEST-PLAN.md 3.6, 3.10)
+#
+# usage: jdspp.pl --target 48|128 --map main.map [--banked-map banked_code.map]
+#                 [--codeset-map N=codeset_N.map ...] [--bank-bins bank_bins.cfg]
+#                 [--offsets offsets.c.lis] [--isr-lis interrupts.c.lis]
+#                 [-I dir ...] [-o output.jds] input.jds
+#
+# 1. Expands '#include "file"' lines (recursively). Files are searched in the
+#    -I directories in the order given (scenario directory first, then the
+#    SHARED= directory); with no -I, in the directory of input.jds. A missing
+#    file, a malformed include or any '#include' left over (JNEXT would take
+#    it as a comment) is an error.
+#
+# 2. Replaces placeholders. Syntax:
+#
+#      @@[opt:][KIND:]SYM[+OFF][:FIELD]@@        and        @@isr_reti@@
+#
+#    KIND is 'banked' (banked engine code) or 'codesetN' (codeset N); without
+#    it the symbol comes from main.map. On 48K both kinds resolve from main.map
+#    (they are linked into the main binary). On 128K, 'banked' resolves from
+#    the banked code map, in bank ENGINE_CODE_MEMORY_BANK (memory.h), and
+#    'codesetN' from codeset N's map, in the bank bank_bins.cfg gives it.
+#    SYM is the C name (no leading underscore) or the exact map name.
+#    +OFF (decimal or 0x hex) is added to the symbol address.
+#    FIELD selects what is written:
+#      (none)  the address; on 128K for banked/codeset also ' page P', i.e. an
+#              event filter ('on execute @@banked:hero_animate_and_move@@ do')
+#      addr    the address only
+#      page    the 8K page only (128K banked/codeset only): bank N at 0xC000 is
+#              page 2N for 0xC000-0xDFFF and 2N+1 for 0xE000-0xFFFF, computed on
+#              the final address (so SYM+OFF at or above 0xE000 is page 2N+1)
+#    On 128K a home symbol at 0xC000 or above is in bank 0 (pages 0 and 1)
+#    and is treated like a banked one: it gets the page filter too, since
+#    banked code and codesets run at the same addresses in other banks.
+#      end     the last address of function SYM
+#      range   'START..END' of function SYM (plus ' page P' on 128K for
+#              banked/codeset). A function ends just before the next function
+#              symbol (a name starting with '_') of section code_compiler in
+#              the same map; other labels ('l_' locals, inline asm labels) are
+#              skipped; the last function ends at __code_compiler_tail - 1
+#    opt:      if the symbol does not exist (or the codeset does not), the whole
+#              rule holding the placeholder is dropped, and so is every
+#              'enable LABEL' / 'disable LABEL' naming that rule's label. A
+#              missing symbol without opt: is an error.
+#    @@isr_reti@@ is the address of the RETI of the RAGE1 ISR: the address of
+#              service_interrupt plus the RETI offset read from its listing.
+#
+#    Placeholders are replaced in rules, variable declarations and strings
+#    (for ${...} interpolations), never in comments.
+#
+# 3. Prepends 'var OFF_x = N' / 'var SIZE_x = N' for every constant found in
+#    the offsets listing (tests/lib/offsets.c compiled by offsets.sh).
+#
+# Errors are reported as 'jdspp: FILE:LINE: message' and exit status 1.
+
+use strict;
+use warnings;
+use utf8;
+
+use Getopt::Long;
+use File::Basename;
+use File::Spec;
+use FindBin;
+use Cwd ();
+
+my ( $target, $main_map_file, $banked_map_file, @codeset_map_args, $bank_bins_file,
+    $offsets_file, $isr_lis_file, @include_dirs, $output_file );
+
+GetOptions(
+    'target=s'      => \$target,
+    'map=s'         => \$main_map_file,
+    'banked-map=s'  => \$banked_map_file,
+    'codeset-map=s' => \@codeset_map_args,
+    'bank-bins=s'   => \$bank_bins_file,
+    'offsets=s'     => \$offsets_file,
+    'isr-lis=s'     => \$isr_lis_file,
+    'I=s'           => \@include_dirs,
+    'o=s'           => \$output_file,
+) or usage();
+
+usage() if ( scalar( @ARGV ) != 1 );
+my $input_file = $ARGV[0];
+defined( $target ) and ( $target eq '48' or $target eq '128' )
+    or fatal( "--target must be 48 or 128" );
+defined( $main_map_file ) or fatal( "--map is required" );
+
+my %codeset_map_file;
+foreach my $arg ( @codeset_map_args ) {
+    $arg =~ /^(\d+)=(.+)$/ or fatal( "--codeset-map must be N=FILE, not '$arg'" );
+    $codeset_map_file{ $1 } = $2;
+}
+
+sub usage {
+    print STDERR "usage: jdspp.pl --target 48|128 --map main.map [--banked-map FILE] [--codeset-map N=FILE ...]\n"
+        . "                 [--bank-bins FILE] [--offsets FILE] [--isr-lis FILE] [-I DIR ...] [-o OUT] INPUT.jds\n";
+    exit 1;
+}
+
+sub fatal {
+    my $msg = shift;
+    print STDERR "jdspp: $msg\n";
+    exit 1;
+}
+
+######################################################################
+# Map files
+######################################################################
+
+# a z88dk map line:
+# _name = $ABCD ; addr, public, , module, section, file:line
+sub read_map {
+    my $file = shift;
+    open( my $fh, '<', $file ) or fatal( "cannot open map file $file: $!" );
+    my %sym;        # name => { addr, section, type, name } (undef value: ambiguous)
+    my %cname;      # C name (no leading underscore) => same
+    my @functions;  # code_compiler function symbols: [ addr, name ]
+    my $tail;       # __code_compiler_tail
+    while ( my $line = <$fh> ) {
+        $line =~ /^(\S+)\s*=\s*\$([0-9A-Fa-f]{1,8})\s*;\s*(.*)$/ or next;
+        my ( $name, $addr, $rest ) = ( $1, hex( $2 ), $3 );
+        my @f = map { s/^\s+|\s+$//gr } split( /,/, $rest, -1 );
+        my ( $type, $section, $where ) = ( $f[0] // '', $f[4] // '', $f[5] // '' );
+        $tail = $addr if ( $name eq '__code_compiler_tail' );
+        my $entry = { addr => $addr, section => $section, type => $type, name => $name };
+        add_sym( \%sym, $name, $entry );
+        # C symbols are also written without their leading underscore
+        add_sym( \%cname, substr( $name, 1 ), $entry ) if ( $name =~ /^_/ and $where =~ /\.c:\d+$/ );
+        push @functions, [ $addr, $name ]
+            if ( $type eq 'addr' and $section eq 'code_compiler' and $name =~ /^_/ );
+    }
+    close $fh;
+    # exact map names win over C names
+    exists( $sym{ $_ } ) or $sym{ $_ } = $cname{ $_ } foreach keys %cname;
+    @functions = sort { $a->[0] <=> $b->[0] } @functions;
+    return { file => $file, sym => \%sym, functions => \@functions, tail => $tail };
+}
+
+# a name defined twice at different addresses is ambiguous (undef)
+sub add_sym {
+    my ( $h, $n, $entry ) = @_;
+    if ( exists $h->{ $n } ) {
+        $h->{ $n } = undef if ( defined( $h->{ $n } ) and $h->{ $n }{'addr'} != $entry->{'addr'} );
+        return;
+    }
+    $h->{ $n } = $entry;
+}
+
+my %map_cache;
+
+sub get_map {
+    my $file = shift;
+    $map_cache{ $file } //= read_map( $file );
+    return $map_cache{ $file };
+}
+
+# bank_bins.cfg: "<type> <bank_num> <path> <codesets/datasets>"
+sub codeset_bank {
+    my $num = shift;
+    defined( $bank_bins_file ) or return ( undef, "--bank-bins is needed for codeset placeholders on 128K" );
+    open( my $fh, '<', $bank_bins_file ) or fatal( "cannot open $bank_bins_file: $!" );
+    while ( my $line = <$fh> ) {
+        next if ( $line =~ /^\s*(#|$)/ );
+        my ( $type, $bank, $path, @items ) = split( ' ', $line );
+        next unless ( defined( $type ) and $type eq 'codeset' );
+        if ( grep { $_ eq $num } @items ) {
+            close $fh;
+            return ( $bank, undef );
+        }
+    }
+    close $fh;
+    return ( undef, "codeset $num is not in $bank_bins_file" );
+}
+
+sub engine_code_bank {
+    my $h = File::Spec->catfile( $FindBin::Bin, '..', '..', 'engine', 'include', 'rage1', 'memory.h' );
+    open( my $fh, '<', $h ) or fatal( "cannot open $h: $!" );
+    while ( my $line = <$fh> ) {
+        if ( $line =~ /^\s*#\s*define\s+ENGINE_CODE_MEMORY_BANK\s+(\d+)/ ) {
+            close $fh;
+            return $1;
+        }
+    }
+    close $fh;
+    fatal( "ENGINE_CODE_MEMORY_BANK not found in $h" );
+}
+
+######################################################################
+# ISR RETI offset and offsets listing
+######################################################################
+
+# listing line: "   989  0048  ed4d              	reti"
+sub isr_reti_offset {
+    defined( $isr_lis_file ) or return ( undef, "--isr-lis is needed for \@\@isr_reti\@\@" );
+    open( my $fh, '<', $isr_lis_file ) or fatal( "cannot open $isr_lis_file: $!" );
+    my ( $in_isr, $start );
+    while ( my $line = <$fh> ) {
+        if ( $line =~ /^\s*\d+\s+_service_interrupt:\s*$/ ) {
+            $in_isr = 1;
+            next;
+        }
+        next unless $in_isr;
+        last if ( $line =~ /^\s*\d+\s+\w+:\s*$/ );    # next label: no RETI found
+        next unless ( $line =~ /^\s*\d+\s+([0-9a-f]{4})\s+([0-9a-f]+)\s+(\w+)/ );
+        my ( $addr, $mnemonic ) = ( hex( $1 ), lc( $3 ) );
+        $start //= $addr;
+        if ( $mnemonic eq 'reti' ) {
+            close $fh;
+            return ( $addr - $start, undef );
+        }
+    }
+    close $fh;
+    return ( undef, "no RETI found after _service_interrupt in $isr_lis_file" );
+}
+
+# listing lines: "_OFF_HERO_LIVES:" followed by "  784  000c  2900   DEFW +0x0029"
+sub read_offsets {
+    my $file = shift;
+    open( my $fh, '<', $file ) or fatal( "cannot open offsets listing $file: $!" );
+    my ( @vars, $pending );
+    while ( my $line = <$fh> ) {
+        if ( $line =~ /^\s*\d+\s+_((?:OFF|SIZE)_\w+):\s*$/ ) {
+            fatal( "$file: no DEFW after _$pending" ) if defined $pending;
+            $pending = $1;
+            next;
+        }
+        if ( defined( $pending ) and $line =~ /\bDEFW\s+\+?(0x[0-9A-Fa-f]+|\d+)\s*$/i ) {
+            my $v = $1;
+            push @vars, [ $pending, ( $v =~ /^0x/i ? hex( $v ) : $v ) ];
+            undef $pending;
+        }
+    }
+    close $fh;
+    fatal( "$file: no DEFW after _$pending" ) if defined $pending;
+    fatal( "$file: no OFF_/SIZE_ constants found" ) unless @vars;
+    return @vars;
+}
+
+######################################################################
+# #include expansion
+######################################################################
+
+my @src_lines;    # [ text, file, line ]
+
+sub find_include {
+    my ( $name, $from ) = @_;
+    return ( -f $name ? $name : undef ) if File::Spec->file_name_is_absolute( $name );
+    my @dirs = @include_dirs ? @include_dirs : ( dirname( $input_file ) );
+    foreach my $d ( @dirs ) {
+        my $p = File::Spec->catfile( $d, $name );
+        return $p if -f $p;
+    }
+    return undef;
+}
+
+sub expand_file {
+    my ( $file, $stack ) = @_;
+    my $real = Cwd::abs_path( $file ) // $file;
+    fatal( "#include loop: " . join( ' -> ', @$stack, $file ) ) if grep { $_ eq $real } map { Cwd::abs_path( $_ ) // $_ } @$stack;
+    open( my $fh, '<', $file ) or fatal( "cannot open $file: $!" );
+    my $n = 0;
+    while ( my $line = <$fh> ) {
+        $n++;
+        $line =~ s/\r?\n$//;
+        if ( $line =~ /^\s*#\s*include\b/ ) {
+            $line =~ /^\s*#include\s+"([^"]+)"\s*$/
+                or fatal( "$file:$n: malformed #include (expected #include \"file\")" );
+            my $name = $1;
+            my $path = find_include( $name, $file )
+                // fatal( "$file:$n: #include file \"$name\" not found in " . join( ', ', @include_dirs ? @include_dirs : dirname( $input_file ) ) );
+            expand_file( $path, [ @$stack, $file ] );
+            next;
+        }
+        push @src_lines, [ $line, $file, $n ];
+    }
+    close $fh;
+}
+
+expand_file( $input_file, [] );
+
+my $text = join( '', map { $_->[0] . "\n" } @src_lines );
+
+# position -> "file:line" for error messages
+my @line_starts;
+{
+    my $pos = 0;
+    foreach my $l ( @src_lines ) {
+        push @line_starts, $pos;
+        $pos += length( $l->[0] ) + 1;
+    }
+}
+
+sub where {
+    my $pos = shift;
+    my ( $lo, $hi ) = ( 0, $#line_starts );
+    while ( $lo < $hi ) {
+        my $mid = int( ( $lo + $hi + 1 ) / 2 );
+        if ( $line_starts[ $mid ] <= $pos ) { $lo = $mid } else { $hi = $mid - 1 }
+    }
+    return $src_lines[ $lo ][1] . ':' . $src_lines[ $lo ][2];
+}
+
+sub error_at {
+    my ( $pos, $msg ) = @_;
+    fatal( where( $pos ) . ": $msg" );
+}
+
+######################################################################
+# Tokenizer
+######################################################################
+
+# token: { type => word|sym|num|punct|ph, text, start, end }
+# strings and comments produce no tokens, except placeholders inside strings
+my @tokens;
+{
+    my $len = length( $text );
+    pos( $text ) = 0;
+    while ( pos( $text ) < $len ) {
+        my $start = pos( $text );
+        if ( $text =~ /\G\s+/gc ) {
+            next;
+        }
+        if ( $text =~ /\G(;|\/\/|#)([^\n]*)/gc ) {
+            error_at( $start, "#include left in the output (malformed or not at the start of a line)" )
+                if ( $1 eq '#' and $2 =~ /^\s*include\b/ );
+            next;
+        }
+        if ( $text =~ /\G"([^"\n]*)("?)/gc ) {
+            my ( $body, $body_start ) = ( $1, $start + 1 );
+            while ( $body =~ /(\@\@.*?\@\@)/g ) {
+                push @tokens, { type => 'ph', text => $1,
+                    start => $body_start + $-[1], end => $body_start + $+[1] };
+            }
+            next;
+        }
+        if ( $text =~ /\G\@\@/gc ) {
+            $text =~ /\G([^\s\@]*)\@\@/gc
+                or error_at( $start, "unterminated placeholder" );
+            push @tokens, { type => 'ph', text => "\@\@$1\@\@", start => $start, end => pos( $text ) };
+            next;
+        }
+        if ( $text =~ /\G(\@[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)/gc ) {
+            push @tokens, { type => 'sym', text => $1, start => $start, end => pos( $text ) };
+            next;
+        }
+        if ( $text =~ /\G([A-Za-z_][A-Za-z0-9_]*)/gc ) {
+            push @tokens, { type => 'word', text => $1, start => $start, end => pos( $text ) };
+            next;
+        }
+        if ( $text =~ /\G(0x[0-9A-Fa-f]+|0b[01]+|\$[0-9A-Fa-f]+|\d+)/gc ) {
+            push @tokens, { type => 'num', text => $1, start => $start, end => pos( $text ) };
+            next;
+        }
+        if ( $text =~ /\G(\.\.|==|!=|<=|>=|<<|>>|.)/gcs ) {
+            push @tokens, { type => 'punct', text => $1, start => $start, end => pos( $text ) };
+            next;
+        }
+    }
+}
+
+######################################################################
+# Top-level structure: variable declarations and rules
+######################################################################
+
+sub is_word { my ( $i, $w ) = @_; return ( $i <= $#tokens and $tokens[$i]{type} eq 'word' and $tokens[$i]{text} eq $w ) }
+sub is_label_start { my $i = shift; return ( $i < $#tokens and $tokens[$i]{type} eq 'word' and $tokens[$i+1]{type} eq 'punct' and $tokens[$i+1]{text} eq ':' ) }
+
+# items: { kind => 'var'|'rule', first, last (token indexes), label }
+my @items;
+{
+    my $i = 0;
+    while ( $i <= $#tokens ) {
+        my $first = $i;
+        if ( is_word( $i, 'var' ) ) {
+            $i++;
+            while ( $i <= $#tokens and not( is_word( $i, 'var' ) or is_word( $i, 'disabled' )
+                    or is_word( $i, 'on' ) or is_label_start( $i ) ) ) {
+                $i++;
+            }
+            push @items, { kind => 'var', first => $first, last => $i - 1 };
+            next;
+        }
+        my $label;
+        $i++ if is_word( $i, 'disabled' );
+        if ( is_label_start( $i ) ) {
+            $label = $tokens[$i]{text};
+            $i += 2;
+        }
+        is_word( $i, 'on' )
+            or error_at( $tokens[$i]{start} // length( $text ), "expected 'var' or a rule, found '" . ( $tokens[$i]{text} // 'end of file' ) . "'" );
+        $i++ while ( $i <= $#tokens and not is_word( $i, 'do' ) );
+        $i <= $#tokens or error_at( $tokens[$first]{start}, "rule without 'do'" );
+        my $depth = 1;
+        $i++;
+        while ( $i <= $#tokens ) {
+            $depth++ if is_word( $i, 'if' );
+            $depth-- if is_word( $i, 'end' );
+            last if ( $depth == 0 );
+            $i++;
+        }
+        $i <= $#tokens or error_at( $tokens[$first]{start}, "rule without 'end'" );
+        push @items, { kind => 'rule', first => $first, last => $i, label => $label };
+        $i++;
+    }
+}
+
+######################################################################
+# Placeholder resolution
+######################################################################
+
+my ( $engine_bank, $isr_reti );
+
+# returns ( replacement text ) or ( undef, reason ) when the symbol is missing;
+# dies on errors that opt: never hides
+sub resolve {
+    my ( $ph, $pos ) = @_;
+    if ( $ph eq '@@isr_reti@@' ) {
+        if ( not defined $isr_reti ) {
+            my ( $off, $err ) = isr_reti_offset();
+            defined( $off ) or error_at( $pos, $err );
+            my $s = get_map( $main_map_file )->{sym}{'service_interrupt'}
+                or error_at( $pos, "service_interrupt not found in $main_map_file" );
+            $isr_reti = $s->{addr} + $off;
+        }
+        return ( sprintf( '0x%04X', $isr_reti ) );
+    }
+    $ph =~ /^\@\@(opt:)?(?:(banked|codeset(\d+)):)?(\w+)(?:\+(0x[0-9A-Fa-f]+|\d+))?(?::(addr|page|end|range))?\@\@$/
+        or error_at( $pos, "malformed placeholder $ph" );
+    my ( $opt, $kind, $codeset, $name, $off, $field ) = ( $1, $2 // 'home', $3, $4, $5, $6 // '' );
+    $off = defined( $off ) ? ( $off =~ /^0x/i ? hex( $off ) : $off ) : 0;
+    error_at( $pos, "$ph: an offset cannot be used with :$field" ) if ( $off and ( $field eq 'end' or $field eq 'range' ) );
+
+    # which map, which bank
+    my ( $map_file, $bank );
+    if ( $kind eq 'home' or $target eq '48' ) {
+        $map_file = $main_map_file;
+    } elsif ( $kind eq 'banked' ) {
+        defined( $banked_map_file ) or error_at( $pos, "$ph: --banked-map is needed on 128K" );
+        $map_file = $banked_map_file;
+        $bank = ( $engine_bank //= engine_code_bank() );
+    } else {
+        $map_file = $codeset_map_file{ $codeset };
+        return ( undef, "codeset $codeset has no map" ) unless defined $map_file;
+        my $err;
+        ( $bank, $err ) = codeset_bank( $codeset );
+        defined( $bank ) or error_at( $pos, "$ph: $err" );
+    }
+    my $map = get_map( $map_file );
+    exists( $map->{sym}{ $name } ) or return ( undef, "symbol $name not in $map_file" );
+    my $s = $map->{sym}{ $name } // error_at( $pos, "$ph: symbol $name is ambiguous in $map_file" );
+    my $addr = $s->{addr} + $off;
+    error_at( $pos, "$ph: address beyond 0xFFFF" ) if ( $addr > 0xFFFF );
+    # 128K home code and data at 0xC000 and above live in bank 0, the bank
+    # paged in at 0xC000 while home code runs; banked code and codesets run at
+    # the same addresses in other banks, so these need the page filter too
+    $bank = 0 if ( $target eq '128' and $kind eq 'home' and $addr >= 0xC000 );
+
+    my $page_of = sub {
+        my $a = shift;
+        error_at( $pos, sprintf( "%s: address 0x%04X is not in the 0xC000 window", $ph, $a ) ) if ( $a < 0xC000 );
+        return 2 * $bank + ( $a - 0xC000 >= 0x2000 ? 1 : 0 );
+    };
+
+    my $end;
+    if ( $field eq 'end' or $field eq 'range' ) {
+        $s->{section} eq 'code_compiler'
+            or error_at( $pos, "$ph: $s->{name} is not a function of section code_compiler" );
+        my ( $next ) = grep { $_->[0] > $addr } @{ $map->{functions} };
+        if ( defined $next ) {
+            $end = $next->[0] - 1;
+        } else {
+            defined( $map->{tail} ) or error_at( $pos, "$ph: __code_compiler_tail not in $map_file" );
+            $end = $map->{tail} - 1;
+        }
+    }
+
+    if ( $field eq 'addr' ) {
+        return ( sprintf( '0x%04X', $addr ) );
+    } elsif ( $field eq 'page' ) {
+        defined( $bank ) or error_at( $pos, "$ph: :page needs a banked or codeset symbol, or a home symbol at 0xC000 or above, on 128K" );
+        return ( $page_of->( $addr ) );
+    } elsif ( $field eq 'end' ) {
+        return ( sprintf( '0x%04X', $end ) );
+    } elsif ( $field eq 'range' ) {
+        my $r = sprintf( '0x%04X..0x%04X', $addr, $end );
+        if ( defined $bank ) {
+            my $p = $page_of->( $addr );
+            $p == $page_of->( $end )
+                or error_at( $pos, sprintf( "%s: function 0x%04X..0x%04X crosses 0xE000 (two pages)", $ph, $addr, $end ) );
+            $r .= " page $p";
+        }
+        return ( $r );
+    }
+    return ( defined( $bank ) ? sprintf( '0x%04X page %d', $addr, $page_of->( $addr ) ) : sprintf( '0x%04X', $addr ) );
+}
+
+my @edits;    # [ start, end, replacement ]
+my %dropped_labels;
+
+foreach my $item ( @items ) {
+    my @phs = grep { $tokens[$_]{type} eq 'ph' } ( $item->{first} .. $item->{last} );
+    my ( @item_edits, $drop_reason );
+    foreach my $t ( @phs ) {
+        my $tok = $tokens[$t];
+        my ( $rep, $missing ) = resolve( $tok->{text}, $tok->{start} );
+        if ( not defined $rep ) {
+            error_at( $tok->{start}, "$tok->{text}: $missing" ) unless ( $tok->{text} =~ /^\@\@opt:/ );
+            error_at( $tok->{start}, "$tok->{text}: \@\@opt: is only allowed inside rules ($missing)" )
+                if ( $item->{kind} eq 'var' );
+            $drop_reason = $missing;
+            last;
+        }
+        push @item_edits, [ $tok->{start}, $tok->{end}, $rep ];
+    }
+    if ( defined $drop_reason ) {
+        $item->{dropped} = 1;
+        $dropped_labels{ $item->{label} } = 1 if defined $item->{label};
+        push @edits, [ $tokens[ $item->{first} ]{start}, $tokens[ $item->{last} ]{end},
+            "; jdspp: rule " . ( $item->{label} // '' ) . " dropped ($drop_reason)\n" ];
+    } else {
+        push @edits, @item_edits;
+    }
+}
+
+# drop "enable L" / "disable L" naming a dropped rule
+foreach my $item ( grep { $_->{kind} eq 'rule' and not $_->{dropped} } @items ) {
+    for ( my $i = $item->{first}; $i < $item->{last}; $i++ ) {
+        next unless ( is_word( $i, 'enable' ) or is_word( $i, 'disable' ) );
+        my $l = $tokens[ $i + 1 ];
+        next unless ( $l->{type} eq 'word' and $dropped_labels{ $l->{text} } );
+        push @edits, [ $tokens[$i]{start}, $l->{end}, '' ];
+    }
+}
+
+######################################################################
+# Output
+######################################################################
+
+my $out = $text;
+foreach my $e ( sort { $b->[0] <=> $a->[0] } @edits ) {
+    substr( $out, $e->[0], $e->[1] - $e->[0] ) = $e->[2];
+}
+
+my $header = "; generated by jdspp.pl from $input_file - do not edit\n";
+if ( defined $offsets_file ) {
+    $header .= "var $_->[0] = $_->[1]\n" foreach read_offsets( $offsets_file );
+}
+
+my $ofh;
+if ( defined $output_file ) {
+    open( $ofh, '>', $output_file ) or fatal( "cannot write $output_file: $!" );
+} else {
+    $ofh = \*STDOUT;
+}
+print $ofh $header, $out;
+close $ofh if defined $output_file;
+exit 0;

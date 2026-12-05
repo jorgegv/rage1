@@ -1,0 +1,68 @@
+   704                          _OFF_CURRENT_SCREEN:
+   705  0000  0000              	DEFW +0x0000
+   707                          _OFF_WARP_NEXT_SCREEN:
+   708  0002  0100              	DEFW +0x0001
+   710                          _OFF_CURRENT_SCREEN_PTR:
+   711  0004  0400              	DEFW +0x0004
+   713                          _OFF_ACTIVE_DATASET:
+   714  0006  0800              	DEFW +0x0008
+   716                          _OFF_HERO_X:
+   717  0008  1b00              	DEFW +0x001b
+   719                          _OFF_HERO_Y:
+   720  000a  1d00              	DEFW +0x001d
+   722                          _OFF_HERO_LIVES:
+   723  000c  2900              	DEFW +0x0029
+   725                          _OFF_HERO_HEALTH:
+   726  000e  2a00              	DEFW +0x002a
+   728                          _OFF_HERO_FLAGS:
+   729  0010  2c00              	DEFW +0x002c
+   731                          _OFF_ACTIVE_BULLETS:
+   732  0012  3600              	DEFW +0x0036
+   734                          _OFF_FLAGS:
+   735  0014  3a00              	DEFW +0x003a
+   737                          _OFF_LOOP_FLAGS:
+   738  0016  3b00              	DEFW +0x003b
+   740                          _OFF_GAME_EVENTS:
+   741  0018  3c00              	DEFW +0x003c
+   743                          _OFF_USER_FLAGS:
+   744  001a  3d00              	DEFW +0x003d
+   746                          _OFF_OWNED_ITEMS:
+   747  001c  4a00              	DEFW +0x004a
+   749                          _OFF_ENEMIES_ALIVE:
+   750  001e  4c00              	DEFW +0x004c
+   752                          _OFF_ENEMIES_KILLED:
+   753  0020  4e00              	DEFW +0x004e
+   755                          _OFF_BEEPER_FX:
+   756  0022  5000              	DEFW +0x0050
+   758                          _OFF_TRACKER_FX:
+   759  0024  5200              	DEFW +0x0052
+   761                          _OFF_GAME_TIME:
+   762  0026  5400              	DEFW +0x0054
+   764                          _SIZE_GAME_STATE:
+   765  0028  5600              	DEFW +0x0056
+   767                          _OFF_SCREEN_NUM:
+   768  002a  0000              	DEFW +0x0000
+   770                          _OFF_SCREEN_NUM_ENEMIES:
+   771  002c  0700              	DEFW +0x0007
+   773                          _OFF_SCREEN_ENEMIES:
+   774  002e  0800              	DEFW +0x0008
+   776                          _OFF_ENEMY_SPRITE:
+   777  0030  0000              	DEFW +0x0000
+   779                          _OFF_ENEMY_NUM_GRAPHIC:
+   780  0032  0200              	DEFW +0x0002
+   782                          _OFF_ENEMY_X:
+   783  0034  0c00              	DEFW +0x000c
+   785                          _OFF_ENEMY_Y:
+   786  0036  0e00              	DEFW +0x000e
+   788                          _OFF_ENEMY_STATE_INDEX:
+   789  0038  2100              	DEFW +0x0021
+   791                          _SIZE_ENEMY_INFO:
+   792  003a  2200              	DEFW +0x0022
+   794                          _OFF_BULLET_X:
+   795  003c  0300              	DEFW +0x0003
+   797                          _OFF_BULLET_Y:
+   798  003e  0500              	DEFW +0x0005
+   800                          _OFF_BULLET_FLAGS:
+   801  0040  0d00              	DEFW +0x000d
+   803                          _SIZE_BULLET_STATE_DATA:
+   804  0042  0e00              	DEFW +0x000e
