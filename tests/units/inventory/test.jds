@@ -1,0 +1,9 @@
+; inventory: every case is a scenario checked by the guest
+; (game_src/inventory_tests.c), which reports every case and ends at
+; rt_done. No input. The standard guards (TEST-PLAN.md 3.7) are prepended
+; by jdspp.pl.
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end
