@@ -1078,7 +1078,9 @@ next to a clone of the repository at `../rage1` and runs `make build` in
 the game directory. Only with `FULL=1` (`make test-full`), the runs
 `<game>@build48`/`<game>@build128` make the forced builds of
 `tests/build/forced.txt` (B-21); `test-fast` (`make test-build`) prints a
-line saying B-21 was not run. Tier U builds report
+line saying B-21 was not run. In CI the forced builds are made in the
+container and booted on the JNEXT host (`BUILD_ONLY`/`NOBUILD`, §9
+"`test-full` as built"). Tier U builds report
 their own B-01 and build checks (§3.2 step 5). Invariants are checked by
 `tests/lib/buildcheck.pl`, which reads the map files,
 `build/generated/features.h`, bank/dataset/codeset binaries,
@@ -1318,7 +1320,32 @@ the menu and draws the first screen under the standard guards. U-collision-01
 puts a box against each side of a 16x16 box (8 px apart, touching, 1..6 px
 overlap; both argument orders), plus diagonal, nested, mixed-size and
 screen-edge boxes: two boxes collide only with at least 5 px of overlap on
-both axes. U-collision-02..04 come with task 26.
+both axes.
+
+As built (task 26): U-collision-02..04 are scenarios in the game loop,
+driven by the guest as in `hero` (§6.4): the `USER_GAME_LOOP` hook writes
+the keys it wants held into `coll_keys` and `test.jds` presses them (Q, A,
+O, P and SPACE for fire), on an arena of static `Enemy01` enemies
+(`game_data/map/Screen01.gdata`); a phase may first put the hero at a
+start position (`hero_set_position_x/y`). U-collision-04 runs first: the
+hero walks up through an inactive enemy to the top of the game area (no
+life lost, no `E_HERO_DIED`), then takes one step right and fires through a
+second inactive enemy (the bullet is seen past the enemy's right edge
+before it leaves at the border; nothing killed, the enemy stays inactive).
+U-collision-02: the hero walks right into an enemy, then down into two
+enemies at the same place. Each collision costs exactly one life (simple
+damage: each `hero_handle_hit()` takes one, so lives count the calls),
+raises `E_HERO_DIED`, puts the hero back at the start, and comes at the
+first position where the overlap reaches 5 px by the U-collision-01 rule
+(x 86, from 84; y 126, from 124); no life is lost in the 100 iterations
+after. U-collision-03 runs last (§3.3): a bullet fired at two enemies at the
+same place must kill one, `enemies_killed` +1 and `active_bullets` 1 → 0;
+both die and `active_bullets` wraps to 255 (`got=2`), XFAIL D-04 on all four
+targets. Each case was shown to fail on a mutated scratch copy of the engine
+(a double `hero_handle_hit()` call, `COLLISION_TOLERANCE` 1, no hero
+collision check, the active-enemy test removed from the hero and from the
+bullet loop), and a `break` after the kill (the fix of D-04) turns
+U-collision-03 into XPASS.
 
 ### 6.4 `hero`
 
@@ -1458,6 +1485,66 @@ fix of D-05 / D-06 there turns its XFAIL into XPASS.
 | U-enemy-03 | P1 | scn | `CHANGE_SEQUENCE_HORIZ/VERT` switch sequences on reversal; `INITIAL_SEQUENCE` used at start; `SEQUENCE_DELAY` respected; omitted `SEQUENCE_DELAY` behaves as the documented default 1 (D-10), and `0` as the documented 256 |
 | U-enemy-04 | P2 | scn | `ACTIVE=0` enemies are not drawn, moved or collidable; enabling them later (owner of the end-to-end effect of `ENABLE_ENEMY`) |
 | U-enemy-05 | P2 | scn | after a hero death enemies are back at their start positions with the right first frame; sprite `COLOR` applied |
+
+As built (task 26): one variant, `base`, on all four targets; every case is
+a guest-side scenario without input (`tests/units/enemy/game_src/enemy_tests.c`).
+The arena (`game_data/map/Screen01.gdata`) has 14 enemies of an 8x8 sprite
+(`Blob`: four frames, each a different byte on all its rows, so a frame can
+be recognised on the screen; sequences of 4 and 2 frames), each on a path
+of its own. The `USER_GAME_LOOP` hook runs after `move_enemies()`, which
+runs the enemy code at most once per iteration and per frame (an enemy
+"tick"); the ticks are counted with an enemy whose `SPEED_DELAY` is 0 (256):
+its movement delay counter goes up by one per tick. **Delays are checked in
+ticks, not frames**: with 14 enemies an iteration of `48:sp1` takes about
+three frames, so `SPEED_DELAY=1` moves once per tick and not every 1/50 s
+(the documented unit holds only while the loop keeps up, §3.8); the run
+checks that there is at most one tick per iteration and per frame. Each
+enemy is checked on every tick against a model built from its `ENEMY` line
+and `doc/DATAGEN.md`: the position runs between the bounds in steps of
+`DX`/`DY` and reverses on reaching one (`XMIN..YMAX` bound the sprite's top
+left corner, as the games use them, e.g. `XMAX=233` for a 16 px sprite in a
+game area ending at 247); a move every `SPEED_DELAY` ticks, never one
+without a tick, `xmax`/`ymax` following; the animation shows frame 0, 1, …
+of its sequence for `ANIMATION_DELAY` ticks each, then pauses
+`SEQUENCE_DELAY` ticks (the engine's sequence delay counter is non-zero)
+and restarts at frame 0. Phases: 400 ticks of observation; then user flag
+0x01 makes a `GAME_LOOP` rule run `ENABLE_ENEMY`; after 40 more ticks,
+`hero_handle_hit()` (a death, as in U-hero-08); then 100 ticks with the
+models restarted from the start positions.
+U-enemy-01: a horizontal (`DX=2`), a vertical (`DY=-3`, starting
+upwards) and a diagonal enemy (`DX=-1 DY=2`, `SPEED_DELAY=3`), whose bounds
+are reached exactly; each reaches both bounds of each axis and shows whole
+frames and pauses (`ANIMATION_DELAY` 3, 5, 2). `U-enemy-01-bounds` (a case
+of its own, §3.3): an enemy with `XMIN=16 XMAX=60 INITX=17 DX=4`, so no move
+lands on a bound, must stay inside 16..60 (the documented "the sprite will
+never move outside this rectangle"): it reaches 61 and 13, XFAIL D-55.
+U-enemy-02: `BOUNCE=1` enemies between two obstacles in a row and in a
+column reverse when they touch them (x 32..72, y 48..104) and never reach
+their own far bounds; a `BOUNCE=0` enemy goes through an obstacle to both of
+its bounds. U-enemy-03: `CHANGE_SEQUENCE_HORIZ` and `_VERT` enemies use
+`INITIAL_SEQUENCE` (`Idle`) until their first bound, then `SEQUENCE_A`
+(`Right`) when the new direction increments the coordinate and `SEQUENCE_B`
+(`Left`) when it decrements it, switching at every bound (sequences are
+compared by their frame lists); `SEQUENCE_DELAY=20` (a static enemy) and
+the movers' explicit delays give pauses of exactly that many ticks.
+`U-enemy-03-default` (no `SEQUENCE_DELAY`, documented default 1) and
+`U-enemy-03-zero` (`SEQUENCE_DELAY=0`, documented 256) are cases of their
+own: today both pass from the last frame straight to frame 0 for 256 ticks
+without a pause (`check=22 got=0 want=255`), XFAIL D-10. U-enemy-04: an
+`ACTIVE=0` enemy keeps its start position and frame and its row band of
+the screen stays empty for 400 ticks; after `ENABLE_ENEMY` it moves as its
+line says and is on the screen. That inactive enemies never collide is
+owned by U-collision-04 (§6.2: one owning test). U-enemy-05: right after
+the death every enemy is at `INITX`/`INITY` with `xmax`/`ymax`, its initial
+`DX`/`DY` and `INITIAL_SEQUENCE` at its first frame; in the next iteration
+the attribute INK of three static enemies' cells is their `COLOR` (yellow,
+green, magenta; cyan around). `U-enemy-05-frame` (a case of its own): the
+static enemy with `INITIAL_SEQUENCE=Left` (frames 2, 3) shows frame 2 on the
+screen after the death; the reset draws sprite frame 0 (`got=129`, 0x81),
+XFAIL D-56. Each case family was shown to fail on a mutated scratch copy of
+the engine, and a fix of D-10 (datagen default and the 256-tick pause), of
+D-55 (clamping at the bound) and of D-56 (drawing the initial sequence's
+first frame) turns its case into XPASS.
 
 ### 6.7 `bullet`
 
@@ -1729,7 +1816,8 @@ Before task 15, CI (`.github/workflows/build-test-games.yaml`) only built
 the 13 games on pushes to `main`, in the unpinned
 `zxjogv/rage1-z88dk:latest` image. Task 15 replaced it with `test-fast`
 (`.github/workflows/test-fast.yaml`) and task 22 added `test-emu`
-(`.github/workflows/test-emu.yaml`), which replaced the phase 0 spike.
+(`.github/workflows/test-emu.yaml`), which replaced the phase 0 spike,
+and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
@@ -1859,6 +1947,61 @@ the 13 games on pushes to `main`, in the unpinned
   expected-value expression `( p << 8 ) | ( p / 8 )` (the shifted byte is
   overwritten before it is stored); the host's v23854 does not. Fixed in
   the test with a `(uint8_t)` cast on `p / 8` (#145).
+- **`test-full` as built** (task 23, #146): `.github/workflows/test-full.yaml`,
+  triggered by `schedule` (daily at 03:17 UTC) and `workflow_dispatch`,
+  `permissions: contents: read`, no `timeout-minutes` (GitHub's 6 h job
+  limit applies). It runs the tiers of `make test-full` split into the two
+  jobs of `test-emu`, with the same container digest, JNEXT `.deb`, SD-card
+  cache key and SHA-256 pins:
+  - `build` (container): `BUILD_ONLY=1 FULL=1 make test-build`, `make
+    test-tools`, `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and
+    `BUILD_ONLY=1 make test-integration`, each after the previous one even
+    if it failed (`success() || failure()`); uploads `tests/results/`
+    (tier B and T results included) as `test-full-builds` (kept 1 day).
+  - `emu` (host, runs unless cancelled): card as in `test-emu`, the
+    distribution's `libyaml-perl` (`jdspp.pl` reads `etc/rage1-config.yml`
+    for 128K targets; YAML is the only non-core Perl module the host side
+    uses; `test-emu`, 48K primary targets only, does not need it yet), then
+    `NOBUILD=1 FULL=1 make test-build` (B-21's boots), `NOBUILD=1 FULL=1
+    make test-units` and `NOBUILD=1 make test-integration`, each even if
+    the previous one failed; uploads `tests/results/` minus every `jnext/`
+    as `test-full-results`.
+  - B-21 is split like tiers U and I, because its "build" entries boot in
+    JNEXT (`tests/build/run.sh`, `BUILD_ONLY`/`NOBUILD` added by #146).
+    With `BUILD_ONLY=1 FULL=1` tier B runs as usual, except that a forced
+    build that built keeps its `game.tap` and `main.map` in its run
+    directory and is neither booted nor accounted (no `build.cases`);
+    rejections and failed forced builds are accounted there. `NOBUILD=1
+    FULL=1` builds nothing: it boots and accounts only those left
+    unaccounted, with the same boot code (`tb_forced_boot`) and verdicts
+    as a plain run (only exit 0 is `B-21` PASS, exit 3 with a clean
+    `run.log` is `B-21` FAIL, anything else `B-21-run` FAIL), and reports a
+    missing build as `B-21-run@<tag> FAIL` (never XFAIL). `NOBUILD=1`
+    without `FULL=1` is an error. Plain runs are unchanged.
+  - Any failed tier fails its step and the workflow. `make test-full` itself
+    is not called (it would build and run in one environment); the steps
+    are its tiers in the same order.
+  - Not yet in it: tier P (`make test-perf` is `NOT IMPLEMENTED`, and a
+    step running it would fail every night; tasks 42–44 add it, split like
+    tiers U and I since its games are built in the container and run in
+    JNEXT).
+  - A `schedule` runs only on the default branch, so the nightly starts
+    when the epic reaches `main`; it also shares `main`'s SD-card cache.
+    Measured locally (podman, pinned image, then host JNEXT 1.5.0), the
+    `build` job's steps: `BUILD_ONLY=1 FULL=1` tier B 41 min 43 s (30 runs,
+    215 PASS, 36 XFAIL; 4 forced builds left to boot), tier T 64 s, the 4
+    `collision` builds 339 s, the `minimal` tier I build 67 s; the `emu`
+    job's steps: B-21 boots 20 s (4 runs, 4 PASS, 4 XFAIL D-31), tier U
+    11 s (52 PASS, 8 XFAIL over 4 runs), tier I 3 s (2 PASS). With `hero`
+    (#147) the full matrix is 9 tier U builds (about 13 min), so about 1 h
+    today plus container, runner and JNEXT setup; it grows by about
+    50–90 s per tier U variant@target and per tier I game. Verified on CI
+    (#146, a temporary `push` trigger since reverted): run 47557455355
+    green in 51 min 13 s (tier B 215 PASS, 36 XFAIL; B-21 boots 4 PASS,
+    4 XFAIL D-31; tier U full matrix 131 PASS, 17 XFAIL, 9 SKIP over 9
+    runs; tier I 2 PASS). The run before it, 47550295966, failed every
+    128K tier U run for lack of the Perl YAML module on the host, now
+    installed.
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
   rebuilds of `minimal` and `default` (3 each): 23 builds. Task 14 adds
@@ -1919,13 +2062,13 @@ D-53 (§1).
 | D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code; run (`B-04@maxds`: a dataset of 8955 bytes passes datagen and the Makefile with a true limit of 8572) | T-datagen-08, B-04, B-08, U-banking-03 |
 | D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values) | run | B-14a, T-datagen-01, T-btile-01, T-datagen-10 |
 | D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code | U-map-03 |
-| D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code | U-collision-03 |
+| D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets) | U-collision-03 |
 | D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick) | U-damage-02 |
 | D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
 | D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
-| D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code | U-enemy-03 |
+| D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets) | U-enemy-03 |
 | D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`) | U-btile-06 |
 | D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
 | D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code | T-datagen-03 |
@@ -1969,6 +2112,8 @@ D-53 (§1).
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
 | D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
+| D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197 | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets) | U-enemy-01-bounds |
+| D-56 | enemy | `enemy_reset_position_all()` (`engine/src/enemy.c:56`) draws sprite frame 0, not the first frame of the enemy's `INITIAL_SEQUENCE`, at game start and after a hero death: an enemy whose initial sequence does not start at frame 0 shows the wrong frame until its first redraw (a static one for `ANIMATION_DELAY` ticks); found by task 26; #198 | run (`U-enemy-05-frame`, all four targets) | U-enemy-05-frame |
 | D-59 | datagen / btile | An animated btile whose `SEQUENCE` is not its btile's first sequence is animated with sequence 0: datagen emits `.anim.current.sequence` but not `.anim.sequence_data.initial_sequence` (`tools/datagen.pl:1662`), and `map_draw_screen()` calls `animation_reset_state()` on every draw, the first included (`engine/src/map.c:83`), which sets the sequence to `initial_sequence`, 0 (`engine/banked_code/common/animation.c:66`). DATAGEN.md: `SEQUENCE` is the sequence to use for animation | run (U-btile-03-seq on all five map pairs: sequence `Second` = 0, 3 shows 0, 1, 2); #201 | U-btile-03-seq |
 | D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first); #202 | U-btile-03-first |
 
@@ -2017,7 +2162,7 @@ days. Definition of done for every task that adds tests: the tests run in
 11. (S) `tools/tapdump.pl` test (T-tapdump-01), needed by B-11.
 12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
 13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b. Done: B-04, B-12, B-13, B-16a/b in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t`; B-15, B-14a/b (`<game>@repro` runs) and the `maxds` build (`tests/build/maxds_pad.pl`) in `tests/build/run.sh` (§4).
-14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional). As built (#137): runs `invalid` (B-03), `external` (B-18) and `<game>@build48|128` (B-21, `FULL=1` only, `tests/build/forced.txt`, `tests/build/boot.jds`) in `tests/build/run.sh`; B-20 by the runner (`make mem`) and `buildcheck.pl -m` with fixture cases in `tests/tools/buildcheck.t`; B-19 not built (§4.2).
+14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional). As built (#137): runs `invalid` (B-03), `external` (B-18) and `<game>@build48|128` (B-21, `FULL=1` only, `tests/build/forced.txt`, `tests/build/boot.jds`) in `tests/build/run.sh`; B-20 by the runner (`make mem`) and `buildcheck.pl -m` with fixture cases in `tests/tools/buildcheck.t`; B-19 not built (§4.2). In CI, B-21 is split between the container and the JNEXT host with `BUILD_ONLY`/`NOBUILD` (#146, §9 "`test-full` as built").
 15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`. As built (#138): `.github/workflows/test-fast.yaml`, §9 "`test-fast` as built".
 
 **Phase 2 — tool tests (tier T)**
@@ -2032,10 +2177,10 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 3 — subsystem programs (tier U) and emulator CI**
 
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
-23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive).
+23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
-26. (M) `enemy` + remaining `collision` cases
+26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`
 28. (M) `map`
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.

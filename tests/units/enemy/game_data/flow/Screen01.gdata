@@ -1,0 +1,9 @@
+// U-enemy-04: the test code sets user flag 0x01 when the inactive enemy
+// must be enabled (end-to-end effect of ENABLE_ENEMY)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x01
+	DO	ENABLE_ENEMY Sleeper
+	DO	RESET_USER_FLAG 0x01
+END_RULE
