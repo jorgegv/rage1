@@ -309,7 +309,7 @@ void gs_game_end( void ) {
 
 enum { PH_WINDOW, PH_CLOCK, PH_PAUSE, PH_WARP, PH_DIE, PH_G2 };
 
-static uint8_t first, size;
+static uint8_t first, size, reached;	// reached: bit n, phase n done
 static uint16_t t_first, t_prev, gt_first, gt_prev;
 
 void gs_user_game_init( void ) {
@@ -402,6 +402,11 @@ static void report_and_finish( void ) {
     chk16( ID( C05, 4 ), games, 2 );
     chk16( ID( C05, 5 ), n_custom, 2 );
     chk16( ID( C05, 6 ), sizeof( game_state.custom_data ), DATA_SIZE );
+    // the measurements of game 1 all took place (a game cut short must
+    // not pass them)
+    chk( ID( C04, 3 ), reached & ( 1 << PH_PAUSE ) );
+    chk( ID( C06, 9 ), reached & ( 1 << PH_CLOCK ) );
+    chk( ID( C06R, 3 ), reached & ( 1 << PH_WINDOW ) );
 
     report( C01, "U-game_state-01" );
     report( C02, "U-game_state-02" );
@@ -455,11 +460,13 @@ void gs_user_game_loop( void ) {
             chk16( ID( C06R, 1 ), ( e <= d + 1 && e + 1 >= d ) ? 0 : e, 0 );
             if ( t - t_first >= WINDOW ) {
                 chk( ID( C06R, 2 ), e + 1 >= WINDOW / 50 );
+                reached |= 1 << PH_WINDOW;
                 phase = PH_CLOCK;
             }
             break;
         case PH_CLOCK:
             clock_check();
+            reached |= 1 << PH_CLOCK;
             gs_pause = 1;
             phase = PH_PAUSE;
             break;
@@ -468,6 +475,7 @@ void gs_user_game_loop( void ) {
             // loop froze, then resumed), and game_time did not count it
             if ( t - t_prev >= PAUSE_TICKS ) {
                 chk16( ID( C04, 1 ), gt - gt_prev < 2 ? 0 : gt - gt_prev, 0 );
+                reached |= 1 << PH_PAUSE;
                 phase = PH_WARP;
                 wait = 0;
             } else if ( ++wait > TIMEOUT ) {
