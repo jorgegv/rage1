@@ -1,0 +1,4 @@
+PASS    U-x-01 [two@48:sp1]
+XFAIL   U-x-08 [two@48:sp1] #904 check=1 got=0 want=256 fails=1
+XFAIL   U-x-09 [two@48:sp1] #905 unreported, jnext exit 3
+RUN     [two@48:sp1] XFAIL

@@ -30,6 +30,8 @@
 #include "rage1/enemy.h"
 #include "rage1/bullet.h"
 
+#include "game_data.h"
+
 // struct game_state_s
 const uint16_t OFF_CURRENT_SCREEN	= offsetof( struct game_state_s, current_screen );
 const uint16_t OFF_WARP_NEXT_SCREEN	= offsetof( struct game_state_s, warp_next_screen.num_screen );
@@ -40,6 +42,7 @@ const uint16_t OFF_HERO_Y		= offsetof( struct game_state_s, hero.position.y.part
 const uint16_t OFF_HERO_LIVES		= offsetof( struct game_state_s, hero.health.num_lives );
 const uint16_t OFF_HERO_HEALTH		= offsetof( struct game_state_s, hero.health.health_amount );
 const uint16_t OFF_HERO_FLAGS		= offsetof( struct game_state_s, hero.flags );
+const uint16_t OFF_HERO_SPRITE		= offsetof( struct game_state_s, hero.sprite );
 const uint16_t OFF_ACTIVE_BULLETS	= offsetof( struct game_state_s, bullet.active_bullets );
 const uint16_t OFF_FLAGS		= offsetof( struct game_state_s, flags );
 const uint16_t OFF_LOOP_FLAGS		= offsetof( struct game_state_s, loop_flags );
@@ -71,8 +74,15 @@ const uint16_t OFF_ENEMY_Y		= offsetof( struct enemy_info_s, position.y.part.int
 const uint16_t OFF_ENEMY_STATE_INDEX	= offsetof( struct enemy_info_s, state_index );
 const uint16_t SIZE_ENEMY_INFO		= sizeof( struct enemy_info_s );
 
-// struct bullet_state_data_s
+// struct bullet_state_data_s, array bullet_state_data[] (SIZE_BULLETS is 0
+// without a weapon, so scripts may always use it)
+const uint16_t OFF_BULLET_SPRITE	= offsetof( struct bullet_state_data_s, sprite );
 const uint16_t OFF_BULLET_X		= offsetof( struct bullet_state_data_s, position.x.part.integer );
 const uint16_t OFF_BULLET_Y		= offsetof( struct bullet_state_data_s, position.y.part.integer );
 const uint16_t OFF_BULLET_FLAGS		= offsetof( struct bullet_state_data_s, flags );
 const uint16_t SIZE_BULLET_STATE_DATA	= sizeof( struct bullet_state_data_s );
+#ifdef BUILD_FEATURE_HERO_HAS_WEAPON
+const uint16_t SIZE_BULLETS		= BULLET_MAX_BULLETS * sizeof( struct bullet_state_data_s );
+#else
+const uint16_t SIZE_BULLETS		= 0;
+#endif

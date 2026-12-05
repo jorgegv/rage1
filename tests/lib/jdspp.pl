@@ -14,7 +14,7 @@
 # usage: jdspp.pl --target 48|128 --map main.map [--banked-map banked_code.map]
 #                 [--codeset-map N=codeset_N.map ...] [--bank-bins bank_bins.cfg]
 #                 [--offsets offsets.c.lis] [--isr-lis interrupts.c.lis]
-#                 [-I dir ...] [-o output.jds] input.jds
+#                 [--guards u|i] [-I dir ...] [-o output.jds] input.jds
 #
 # 1. Expands '#include "file"' lines (recursively). Files are searched in the
 #    -I directories in the order given (scenario directory first, then the
@@ -62,6 +62,25 @@
 # 3. Prepends 'var OFF_x = N' / 'var SIZE_x = N' for every constant found in
 #    the offsets listing (tests/lib/offsets.c compiled by offsets.sh).
 #
+# 4. With --guards, prepends the standard guards (TEST-PLAN.md 3.7), all
+#    'disabled' and enabled by one rule at the first execution of
+#    interrupt_enable_periodic_isr_tasks (the last call of init_program):
+#      guard_panic   execute debug_panic -> stop (--guards u only: tier U builds
+#                    have RAGE1_DEBUG=1 and a DEBUG_AREA; tier I runs games as
+#                    shipped, --guards i)
+#      guard_iv      write into the IM2 vector table, IV..IV+0x100 -> stop; the
+#                    stack grows down towards it on every target, so this is
+#                    also the stack overflow guard. IV: 128K iv_table_addr of
+#                    etc/rage1-config.yml; 48K the IV_ADDR of
+#                    engine/src/interrupts.c whose ISR_ADDR is the build's
+#                    REGISTER_SP (as buildcheck.pl does)
+#      guard_code_N  write into a code section of main.map (__code_*_head/_tail
+#                    and __CODE_head/_tail, except code_crt_common, which holds
+#                    variables) -> stop; on 128K the parts at 0xC000 and above
+#                    get the page filter of bank 0; the self-modifying bytes of
+#                    @smc_allow are left out
+#      guard_jump0   execute 0x0000 -> stop
+#
 # Errors are reported as 'jdspp: FILE:LINE: message' and exit status 1.
 
 use strict;
@@ -75,7 +94,7 @@ use FindBin;
 use Cwd ();
 
 my ( $target, $main_map_file, $banked_map_file, @codeset_map_args, $bank_bins_file,
-    $offsets_file, $isr_lis_file, @include_dirs, $output_file );
+    $offsets_file, $isr_lis_file, @include_dirs, $output_file, $guards );
 
 GetOptions(
     'target=s'      => \$target,
@@ -87,6 +106,7 @@ GetOptions(
     'isr-lis=s'     => \$isr_lis_file,
     'I=s'           => \@include_dirs,
     'o=s'           => \$output_file,
+    'guards=s'      => \$guards,
 ) or usage();
 
 usage() if ( scalar( @ARGV ) != 1 );
@@ -94,6 +114,8 @@ my $input_file = $ARGV[0];
 defined( $target ) and ( $target eq '48' or $target eq '128' )
     or fatal( "--target must be 48 or 128" );
 defined( $main_map_file ) or fatal( "--map is required" );
+!defined( $guards ) or $guards eq 'u' or $guards eq 'i'
+    or fatal( "--guards must be u (tier U: with the panic guard) or i (tier I: without it)" );
 
 my %codeset_map_file;
 foreach my $arg ( @codeset_map_args ) {
@@ -103,7 +125,8 @@ foreach my $arg ( @codeset_map_args ) {
 
 sub usage {
     print STDERR "usage: jdspp.pl --target 48|128 --map main.map [--banked-map FILE] [--codeset-map N=FILE ...]\n"
-        . "                 [--bank-bins FILE] [--offsets FILE] [--isr-lis FILE] [-I DIR ...] [-o OUT] INPUT.jds\n";
+        . "                 [--bank-bins FILE] [--offsets FILE] [--isr-lis FILE] [--guards u|i] [-I DIR ...]\n"
+        . "                 [-o OUT] INPUT.jds\n";
     exit 1;
 }
 
@@ -126,13 +149,15 @@ sub read_map {
     my %cname;      # C name (no leading underscore) => same
     my @functions;  # code_compiler function symbols: [ addr, name ]
     my $tail;       # __code_compiler_tail
+    my @all;        # every entry, in map order (names may repeat)
     while ( my $line = <$fh> ) {
         $line =~ /^(\S+)\s*=\s*\$([0-9A-Fa-f]{1,8})\s*;\s*(.*)$/ or next;
         my ( $name, $addr, $rest ) = ( $1, hex( $2 ), $3 );
         my @f = map { s/^\s+|\s+$//gr } split( /,/, $rest, -1 );
-        my ( $type, $section, $where ) = ( $f[0] // '', $f[4] // '', $f[5] // '' );
+        my ( $type, $module, $section, $where ) = ( $f[0] // '', $f[3] // '', $f[4] // '', $f[5] // '' );
         $tail = $addr if ( $name eq '__code_compiler_tail' );
-        my $entry = { addr => $addr, section => $section, type => $type, name => $name };
+        my $entry = { addr => $addr, section => $section, type => $type, name => $name, module => $module };
+        push @all, $entry;
         add_sym( \%sym, $name, $entry );
         # C symbols are also written without their leading underscore
         add_sym( \%cname, substr( $name, 1 ), $entry ) if ( $name =~ /^_/ and $where =~ /\.c:\d+$/ );
@@ -143,7 +168,7 @@ sub read_map {
     # exact map names win over C names
     exists( $sym{ $_ } ) or $sym{ $_ } = $cname{ $_ } foreach keys %cname;
     @functions = sort { $a->[0] <=> $b->[0] } @functions;
-    return { file => $file, sym => \%sym, functions => \@functions, tail => $tail };
+    return { file => $file, sym => \%sym, functions => \@functions, tail => $tail, all => \@all };
 }
 
 # a name defined twice at different addresses is ambiguous (undef)
@@ -542,6 +567,159 @@ foreach my $item ( grep { $_->{kind} eq 'rule' and not $_->{dropped} } @items ) 
     }
 }
 
+
+######################################################################
+# Standard guards (TEST-PLAN.md 3.7)
+######################################################################
+
+# Self-modifying code allowed to write into code sections: [ module, label,
+# offset, length ] of the patched bytes. A listed module that is linked but
+# lacks the label is an error (the list is stale).
+my @smc_allow = (
+    [ 'jsp_dtt_asm', 'smc_bit_set_res_bit',     1, 1 ],    # add a,N: N selects SET/RES/BIT
+    [ 'jsp_dtt_asm', 'smc_bit_number',          1, 1 ],    # set b,(hl): second opcode byte
+    [ 'jsp_ftt_asm', 'ftt_smc_bit_set_res_bit', 1, 1 ],
+    [ 'jsp_ftt_asm', 'ftt_smc_bit_number',      1, 1 ],
+);
+
+sub repo_file { return File::Spec->catfile( $FindBin::Bin, '..', '..', @_ ) }
+
+sub slurp {
+    my $f = shift;
+    open( my $fh, '<', $f ) or fatal( "cannot open $f: $!" );
+    local $/;
+    my $c = <$fh>;
+    close $fh;
+    return $c;
+}
+
+sub map_const {
+    my ( $map, $name ) = @_;
+    my ( $e ) = grep { $_->{name} eq $name } @{ $map->{all} };
+    defined( $e ) or fatal( "guards: $name not found in $map->{file}" );
+    return $e->{addr};
+}
+
+sub iv_table_addr {
+    my $map = shift;
+    if ( $target eq '128' ) {
+        require YAML;
+        my $cfg_file = repo_file( 'etc', 'rage1-config.yml' );
+        my $cfg = eval { YAML::LoadFile( $cfg_file ) } or fatal( "guards: cannot read $cfg_file: $@" );
+        my $iv = $cfg->{'interrupts_128'}{'iv_table_addr'} // fatal( "guards: no interrupts_128.iv_table_addr in $cfg_file" );
+        return ( $iv =~ /^0x/i ? hex( $iv ) : $iv );
+    }
+    # 48K: no build output states it; interrupts.c defines one IV_ADDR/ISR_ADDR
+    # pair per sprite engine, and the stack top (REGISTER_SP) is the ISR address
+    my $sp  = map_const( $map, 'REGISTER_SP' );
+    my $src_file = repo_file( 'engine', 'src', 'interrupts.c' );
+    my $src = slurp( $src_file );
+    my $ptr = qr/\(\s*\(\s*unsigned char\s*\*\s*\)\s*(0x[0-9a-fA-F]+)\s*\)/;
+    my @iv  = $src =~ /^\s*#define\s+IV_ADDR\s+$ptr/mg;
+    my @isr = $src =~ /^\s*#define\s+ISR_ADDR\s+$ptr/mg;
+    my @match = grep { hex( $isr[$_] ) == $sp } 0 .. $#isr;
+    ( @iv == @isr and @match == 1 )
+        or fatal( sprintf( "guards: no unique 48K IV_ADDR/ISR_ADDR pair for REGISTER_SP 0x%04X in %s", $sp, $src_file ) );
+    return hex( $iv[ $match[0] ] );
+}
+
+# [ lo, hi ] inclusive ranges minus the allowed bytes
+sub subtract_bytes {
+    my ( $lo, $hi, @bytes ) = @_;
+    my @r;
+    foreach my $b ( sort { $a <=> $b } grep { $_ >= $lo and $_ <= $hi } @bytes ) {
+        push @r, [ $lo, $b - 1 ] if ( $b > $lo );
+        $lo = $b + 1;
+    }
+    push @r, [ $lo, $hi ] if ( $lo <= $hi );
+    return @r;
+}
+
+# '0xA..0xB' plus the page filter on 128K at 0xC000+, one item per page
+sub range_filters {
+    my ( $lo, $hi ) = @_;
+    return ( sprintf( '0x%04X..0x%04X', $lo, $hi ) ) if ( $target eq '48' );
+    my @f;
+    foreach my $cut ( [ 0x0000, 0xBFFF, undef ], [ 0xC000, 0xDFFF, 0 ], [ 0xE000, 0xFFFF, 1 ] ) {
+        my ( $a, $b ) = ( ( $lo > $cut->[0] ? $lo : $cut->[0] ), ( $hi < $cut->[1] ? $hi : $cut->[1] ) );
+        next if ( $a > $b );
+        push @f, sprintf( '0x%04X..0x%04X', $a, $b ) . ( defined( $cut->[2] ) ? " page $cut->[2]" : '' );
+    }
+    return @f;
+}
+
+# an execute filter for one home address: bank 0 page filter at 0xC000+ on 128K
+sub home_addr_filter {
+    my $a = shift;
+    return sprintf( '0x%04X', $a ) . ( ( $target eq '128' and $a >= 0xC000 ) ? ' page ' . ( $a >= 0xE000 ? 1 : 0 ) : '' );
+}
+
+sub guard_rules {
+    my $map = get_map( $main_map_file );
+    my $sym_addr = sub {
+        my $n = shift;
+        my $s = $map->{sym}{ $n } or fatal( "guards: $n not found (or ambiguous) in $main_map_file" . ( shift // '' ) );
+        return $s->{addr};
+    };
+    my ( @rules, @labels );
+    my $rule = sub {
+        my ( $label, $event, $log, $stop ) = @_;
+        push @labels, $label;
+        push @rules, "disabled $label: on $event do\n    log \"GUARD $log\"\n    stop \"guard: $stop\"\nend\n";
+    };
+
+    if ( $guards eq 'u' ) {
+        my $p = $sym_addr->( 'debug_panic', ': tier U builds need RAGE1_DEBUG=1 and a DEBUG_AREA' );
+        $rule->( 'guard_panic', 'execute ' . home_addr_filter( $p ),
+            'debug_panic code=${stack[1] & 0xFF} called from ${stack[0]:x4}', 'engine panic (debug_panic)' );
+    }
+
+    my $iv = iv_table_addr( $map );
+    my $sp = map_const( $map, 'REGISTER_SP' );
+    ( $sp > $iv + 0x101 and $sp <= $iv + 0x200 )
+        or fatal( sprintf( "guards: stack top 0x%04X does not grow down onto the IV table 0x%04X..0x%04X", $sp, $iv, $iv + 0x100 ) );
+    $rule->( 'guard_iv', sprintf( 'write 0x%04X..0x%04X', $iv, $iv + 0x100 ),
+        'IV table write ${ADDR:x4} <- ${VALUE:x2} PC=${PC:x4} SP=${SP:x4}',
+        'write into the IM2 vector table (corruption or stack overflow)' );
+
+    # allowed self-modifying bytes
+    my @allowed;
+    foreach my $a ( @smc_allow ) {
+        my ( $module, $label, $off, $len ) = @$a;
+        next unless grep { $_->{module} eq $module } @{ $map->{all} };
+        my ( $e ) = grep { $_->{module} eq $module and $_->{name} eq $label } @{ $map->{all} };
+        defined( $e ) or fatal( "guards: SMC label $label of module $module not found in $main_map_file" );
+        push @allowed, map { $e->{addr} + $off + $_ } 0 .. $len - 1;
+    }
+
+    my ( %head, %tail );
+    foreach my $e ( @{ $map->{all} } ) {
+        $head{ $1 } = $e->{addr} if ( $e->{name} =~ /^__(code_\w+|CODE)_head$/ );
+        $tail{ $1 } = $e->{addr} if ( $e->{name} =~ /^__(code_\w+|CODE)_tail$/ );
+    }
+    my @sections = sort { $head{ $a } <=> $head{ $b } or $a cmp $b }
+        grep { $_ ne 'code_crt_common' and defined( $tail{ $_ } ) and $tail{ $_ } > $head{ $_ } } keys %head;
+    @sections or fatal( "guards: no code sections in $main_map_file" );
+    my $n = 0;
+    foreach my $sec ( @sections ) {
+        foreach my $r ( subtract_bytes( $head{ $sec }, $tail{ $sec } - 1, @allowed ) ) {
+            foreach my $f ( range_filters( @$r ) ) {
+                $rule->( 'guard_code_' . ( ++$n ), "write $f",
+                    "code write $sec \${ADDR:x4} <- \${VALUE:x2} PC=\${PC:x4} PAGE=\${PAGE}", "write into code section $sec" );
+            }
+        }
+    }
+
+    $rule->( 'guard_jump0', 'execute 0x0000', 'execution at 0x0000 SP=${SP:x4} stack=${stack[0]:x4}', 'jump to 0x0000' );
+
+    my $arm = $sym_addr->( 'interrupt_enable_periodic_isr_tasks' );
+    return "; standard guards (TEST-PLAN.md 3.7), armed at interrupt_enable_periodic_isr_tasks\n"
+        . join( '', @rules )
+        . 'on execute ' . home_addr_filter( $arm ) . " once do\n"
+        . join( '', map { "    enable $_\n" } @labels )
+        . "end\n";
+}
+
 ######################################################################
 # Output
 ######################################################################
@@ -555,6 +733,7 @@ my $header = "; generated by jdspp.pl from $input_file - do not edit\n";
 if ( defined $offsets_file ) {
     $header .= "var $_->[0] = $_->[1]\n" foreach read_offsets( $offsets_file );
 }
+$header .= guard_rules() if defined $guards;
 
 my $ofh;
 if ( defined $output_file ) {

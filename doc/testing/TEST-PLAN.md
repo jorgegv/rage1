@@ -122,6 +122,7 @@ tests/
 │   ├── offsets.c          # offsetof() constants for the state fields scripts read (3.6)
 │   ├── audiocmp.pl        # audio-log comparison from an anchor (3.8)
 │   ├── scrcmp.pl          # .scr comparison with sprite masks (3.8)
+│   ├── capture.jds        # paused capture and sprite positions, a jdspp include (3.6, 3.8)
 │   ├── buildcheck.pl      # build invariant checker (tier B, also run after every U build)
 │   └── rt/                # in-guest test library, C (3.5)
 ├── coverage/keywords.txt  # datagen keywords/options and their owning test IDs (T-cov-01)
@@ -227,7 +228,8 @@ from a staged copy:
    program's other cases, are exempt from `CASES_*`, and are XFAILed with
    the usual keys (`XFAIL="B-04@maxds:#nnn B-08@maxds:#nnn"` in `banking`, D-01;
    `XFAIL="B-02@charset255:#nnn"` in `gfx`, D-20, whose loop makes SDCC
-   warn "comparison is always true"); a failed
+   warn "comparison is always true"; and `B-16b:D-22` in every program while
+   D-22 is open, as in `collision`); a failed
    build check does not stop the run. In `test.conf` and in `CASE` lines a
    target is written `48:sp1`; only file and directory names use `48-sp1`.
 
@@ -259,7 +261,29 @@ with `FULL=1`), and accounts each case per variant and target.
 
 `common/` holds a minimal working game (one screen, hero, one enemy sprite,
 basic btiles, a DEBUG_AREA, a menu that selects the keyboard without
-waiting), so a program only adds what its subsystem needs.
+waiting), so a program only adds what its subsystem needs. The hero has a
+weapon (`BULLET`, as in `minimal`): a 128K game whose hero has none does
+not link (D-52, #193), so no program can drop it; a program changes it with a
+`BULLET` line in `hero.extra`.
+
+**As built (task 7).** `tests/lib/stage.sh <program> <variant> <target>
+<outdir>` does steps 1–3; the fragments are `game_config.extra` and
+`hero.extra` at the top of `common/`, of the program directory and of
+`variants/<variant>/` (all optional). It fails on a fragment that sets
+`ZX_TARGET` or `SPRITE_ENGINE`, on more than one `LOADING_SCREEN` line and
+on a staged game without exactly one `END_HERO`. `tests/lib/run-units.sh`
+(`make test-units`) does steps 4–5 for each variant@target, one at a time:
+everything of a run is in `tests/results/<program>/<variant>@<target>/`
+(`game/`, `build.log`, `build.cases`, the build artifacts of step 5 plus
+`engine/src/interrupts.c.lis` for `jdspp.pl --isr-lis`, `offsets.c.lis`,
+`test.jds.out`, then `jnext.sh`'s `run.log`, `magic.out`, `jnext.out`,
+captures and `.pos` files, `scr.cases`, `postcheck.cases`). B-01 also fails
+when `features.h` lacks the requested target's `BUILD_FEATURE_ZX_TARGET_*`
+or `BUILD_FEATURE_SPRITE_ENGINE_*` (a staging error must not run one build
+four times). The script is `jdspp.pl --guards u -I <program dir> -I
+tests/lib`, with the banked map, `bank_bins.cfg` and codeset maps on 128K.
+`FRAMES` is required in a tier U `test.conf`. Each run prints its build and
+run times.
 
 Builds are serial (the build system uses one shared `build/` directory and
 writes artifacts to the repository root). Parallel builds need per-build
@@ -306,10 +330,17 @@ runner checks each case against `test.conf`:
   (every case except the build checks `B-nn`; `.scr` and POSTCHECK cases
   included — `scrcmp.pl` and POSTCHECK run after any exit) of that run
   that did not pass (reported FAIL, or unreported) are **at
-  least one, and all of them XFAIL** for that variant and target; reported
-  cases keep their own verdicts. (So exit 3 with every case passed is a
-  failure: a final `rt_done` assertion or a late guard hit is never
-  hidden.) Exit 1 (load or script error, a capture never written when
+  least one, and all of them XFAIL** for that variant and target, **and
+  either at least one XFAIL case is unreported** (the case whose defect
+  plausibly stopped the run) **or every runtime case of the variant is
+  XFAIL-listed** (a variant that runs one defect's case alone, where the
+  stop can hide nothing else); reported cases keep their own verdicts. (So
+  exit 3 with every case passed is a failure, and so is exit 3 in a mixed
+  variant after every XFAIL case has reported, PASS or FAIL: a final
+  `rt_done` assertion or a late guard hit is never hidden. Task 7 found the
+  earlier rule, without the last condition, accounting a guard hit after
+  every case had reported as XFAIL in any variant with an XFAIL case that
+  reports FAIL, e.g. `collision` base with U-collision-05-cell32.) Exit 1 (load or script error, a capture never written when
   nothing failed before it), a signal, the wall-clock timeout, a `SCRIPT
   ERROR` line and the missing-card lines always fail the run. A clean exit
   falls back to the normal per-case rules (so a fixed defect shows up as
@@ -325,8 +356,12 @@ runner checks each case against `test.conf`:
   (D-30) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, U-collision-03 D-04,
   U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
-  variant (at most one such case per variant). Either
-  way the exception above can XFAIL it without hiding other cases.
+  variant (at most one such case per variant). A case alone in its
+  variant (its `CASES_<variant>` lists nothing else) is XFAILed by the
+  exception even when it reports its FAIL before the stop (U-btile-06,
+  U-game_state-03); a case run last is XFAILed only while it is
+  unreported, so a stop after it has reported fails the run, as would any
+  later guard hit.
 - A case that has captures reports them as a separate case `<id>.scr`
   (listed in `CASES_*` like any other), produced by `scrcmp.pl`; a case
   with several captures names them `<id>.<n>`, and `<id>.scr` fails with
@@ -376,6 +411,21 @@ exist yet makes its `make test-*` target print `NOT IMPLEMENTED` and fail.
 `tests/tools/T-lib-01.t`, with one fixture directory per scenario under
 `tests/tools/fixtures/lib-01/`. `tl_ev_lines` extracts the `EV` lines
 the same way, for POSTCHECK; they are not accounted.
+
+**Reference update, tier U** (task 7, as built). `make test-update-refs`
+sends `U-*` names to `tests/lib/run-units.sh` and `I-*` names to
+`tests/lib/run-integration.sh` (any other name that is not a tier T test is
+an error); `ONLY=U-x-nn,...` runs `run-units.sh` with `UPDATE_REFS=1`: every
+variant@target of `VARIANTS` (full matrix) whose `CASES_*` lists a named
+case (`U-x-nn` or `U-x-nn.scr`) is run, and before `scrcmp.pl` each capture
+`<name>.scr` of a named case is copied, with its `.pos` (a `.pos` the run
+did not write is removed), to the reference the §3.2 lookup resolves; a
+shared reference (`<name>.scr`, or a new one) is written only by the first
+of those pairs. The runner cannot read the per-target notes of the test
+tables, so a new per-backend or per-target reference is created by hand
+the first time (e.g. by copying the shared one to `<name>@<target>.scr`);
+updates then rewrite it. `POSTCHECK` gets `UPDATE_REFS` in its environment
+and updates its own references.
 
 ### 3.4 JNEXT runner (`tests/lib/jnext.sh`)
 
@@ -622,7 +672,7 @@ void rt_reset_game(void);                          // back to the initial game s
 - Command line: `jdspp.pl --target 48|128 --map main.map [--banked-map
   banked_code.map] [--codeset-map N=codeset_N.map ...] [--bank-bins
   bank_bins.cfg] [--offsets offsets.c.lis] [--isr-lis interrupts.c.lis]
-  [-I DIR ...] [-o OUT] test.jds`. A codeset without `--codeset-map` is
+  [--guards u|i] [-I DIR ...] [-o OUT] test.jds`. A codeset without `--codeset-map` is
   treated as absent (`opt:` drops its rules). With no `-I`, includes resolve
   against the directory of the input file.
 - Struct fields: `cvar()` needs a z88dk `-debug` map, which RAGE1 does not
@@ -641,9 +691,13 @@ void rt_reset_game(void);                          // back to the initial game s
   `OFF_HERO_LIVES` and `OFF_ENEMIES_KILLED` and got the values the guest
   printed, on all four targets. Most tier U assertions are done in the
   guest anyway.
-- `jdspp.pl` prepends the standard guards (§3.7) with addresses taken from
-  the build (map files, `etc/rage1-config.yml` for 128K, the hard-coded 48K
-  values in `engine/src/interrupts.c`).
+- `jdspp.pl --guards u|i` prepends the standard guards (§3.7) with
+  addresses taken from the build (map files, `etc/rage1-config.yml` for
+  128K, the hard-coded 48K values in `engine/src/interrupts.c`: the
+  `IV_ADDR` whose `ISR_ADDR` is the build's `REGISTER_SP`, as
+  `buildcheck.pl` does). `u` (tier U) includes the panic guard, `i` (tier
+  I) leaves it out. They are generated, not an include file, because the
+  code-section rules depend on the map (task 5).
 - Guards are declared `disabled` and enabled from
   `on execute @interrupt_enable_periodic_isr_tasks once` — the last call in
   `init_program()`, after the IV table and ISR are set up and before
@@ -672,8 +726,21 @@ void rt_reset_game(void);                          // back to the initial game s
   the pause certain even when an iteration takes several frames. The frozen
   state is the start of the first iteration after the press is seen, not the
   anchor itself (up to one iteration of play passes; §3.8 handles moving
-  sprites). Verified by experiment on 128K SP1 and 48K SP1; task 5 verifies
-  it on JSP.
+  sprites). Verified by experiment on 128K SP1 and 48K SP1, and in task 5 on
+  all four targets (`minimal`, `minimal_jsp`, `default`, `default_jsp`: no
+  redraw while paused, a second screenshot during the same pause
+  byte-identical to the first; T-lib-02's real fixtures).
+  Task 5 implements the recipe as the include `tests/lib/capture.jds`
+  (`jdspp.pl -I tests/lib`, needs `--offsets`): the script presses Y,
+  releases its keys and sets `cap_state = 1` at the anchor; the include
+  does steps 2 and 4, stops the run (`stop "capture: ..."`) if the screen
+  was redrawn while paused, and sets `cap_state = 3` when the script may
+  capture (`screenshot "<name>.scr"`, `log "POS <name> BEGIN"`, `set
+  cap_state = 4`); it then logs the sprite positions (§3.8), one sprite per
+  frame while the game stays paused, and `POS END`, resumes, and sets
+  `cap_state = 0` (and increments `cap_count`) at the next
+  `check_flow_rules` hit, after which the scenario may press its keys
+  again.
   The only `MUTATE` lines are key presses. Static screens
   (loading screen, menu, intro) need no pause. Never at an absolute frame
   number.
@@ -682,10 +749,32 @@ void rt_reset_game(void);                          // back to the initial game s
 
 | Guard | Detects | Notes |
 |---|---|---|
-| `on execute @debug_panic` → `stop` | engine panic (`PANIC_SPRITE_IS_NULL` from `sprite.c`/`gfx_jsp.c` — sprite allocation failure) | needs `RAGE1_DEBUG=1` **and** a DEBUG_AREA; active in all U programs; **inactive in tier I**, where games run as shipped |
-| `on write <IV table>..<IV table + 0x100>` → `stop` | IM2 vector table corruption, and stack overflow: on every target the stack grows down towards the IV table (128K stack 0x8101–0x8180; 48K stack tops from `zpragma-48.inc` / `zpragma-48-jsp.inc`), so the first write below the stack floor hits this range | IV table from the build; exact, unlike sampling SP at interrupts |
-| one `on write` per **code** section of the main binary → `stop` | stray writes into code | ranges from the map's `__code_*_head/_tail` constants, **excluding** `code_crt_common` (holds `current_time`, `interrupt_nesting_level` etc., written every frame) and all data/bss sections, which are interleaved with code; on 128K, ranges at 0xC000+ get page filters; self-modifying code is allow-listed explicitly (known: JSP's `jsp_ftt.asm` and `jsp_dtt.asm` patch their own code) |
-| `on execute 0x0000` (after the guards are armed) → `stop` | jump to address 0 | |
+| `guard_panic`: `on execute @debug_panic` → `stop` | engine panic (`PANIC_SPRITE_IS_NULL` from `sprite.c`/`gfx_jsp.c` — sprite allocation failure) | needs `RAGE1_DEBUG=1` **and** a DEBUG_AREA; active in all U programs; **inactive in tier I**, where games run as shipped |
+| `guard_iv`: `on write <IV table>..<IV table + 0x100>` → `stop` | IM2 vector table corruption, and stack overflow: on every target the stack grows down towards the IV table (128K stack 0x8101–0x8180; 48K stack tops from `zpragma-48.inc` / `zpragma-48-jsp.inc`), so the first write below the stack floor hits this range | IV table from the build; exact, unlike sampling SP at interrupts; `jdspp.pl` refuses a build whose `REGISTER_SP` is not in `IV+0x102..IV+0x200` |
+| `guard_code_N`: one `on write` per **code** section of the main binary → `stop` | stray writes into code | ranges from the map's `__code_*_head/_tail` (and `__CODE_head/_tail`) constants, **excluding** `code_crt_common` (holds `current_time`, `interrupt_nesting_level` etc., written every frame) and all data/bss sections, which are interleaved with code; on 128K, ranges at 0xC000+ get page filters (bank 0: page 0, page 1 from 0xE000; a section across 0xC000 or 0xE000 is split); self-modifying code is allow-listed explicitly, byte by byte, in `jdspp.pl` (`@smc_allow`: the patched operand bytes of JSP's `jsp_dtt.asm` and `jsp_ftt.asm`, labels `smc_bit_set_res_bit`, `smc_bit_number` and their `ftt_` twins, +1; a listed module linked without its label is an error). Without the allow-list the guard stops `minimal_jsp` at its first redraw (task 5) |
+| `guard_jump0`: `on execute 0x0000` (after the guards are armed) → `stop` | jump to address 0 | |
+
+Every guard logs a `GUARD ...` line (address, value, PC) before its `stop`.
+
+**Validation (task 5).** Builds of `minimal` (48:sp1), `minimal_jsp`
+(48:jsp), `default` (128:sp1) and `default_jsp` (128:jsp) with
+`RAGE1_DEBUG=1` and the guards of `--guards u`, played by a script
+(pseudo-random direction and fire keys, menus answered) for 200 000 frames
+each: no guard fired (false positives: 0). Game-loop iterations / games
+started / screen switches: `minimal` 1 064 404 / 1 / 0, `minimal_jsp`
+272 487 / 1 / 0, `default` 222 204 / 18 / 152, `default_jsp` 127 456 / 4 /
+89; the 17 and 3 game-overs went through the D-37 cleanup path without a
+guard hit. Each guard was then
+shown to fire once on each of the four targets, from deliberate faults in a
+throw-away `USER_GAME_LOOP` of scratch game copies (no engine change): a
+write into `code_compiler` (`guard_code_N`), a write into the IV table
+(`guard_iv`), unbounded recursion (`guard_iv`, stack overflow), a jump to
+0x0000 (`guard_jump0`), and `gfx_sprite_create()` until
+`PANIC_SPRITE_IS_NULL` (`guard_panic`, code 0x41); on 128K also a write
+into the last byte of home code above 0xC000 (page 0: fires) and the same
+address with bank 6 paged in (page 12: does not fire). SDCC drops a
+`*p = *p` through a `volatile` pointer cast, so such faults are written in
+asm.
 
 All final checks (for example "no panic happened") are asserted in the
 `rt_done` verdict rule itself, never in an exit hook, which JNEXT does not
@@ -728,25 +817,40 @@ any engine change. The suite is designed so that none of this breaks it:
   reference is found with the lookup of §3.2. What moves on its own clock
   is masked: sprites (hero included: it may take one more step after the
   anchor, since `do_hero_actions` runs once per frame) and animated btiles
-  are where CPU time left them. At the pause the script dumps the position
+  are where CPU time left them. At the pause the script logs the position
   of every sprite (hero; every enemy of the screen through
   `current_screen_ptr`, dead ones included, which only over-masks; bullets
-  in `bullet_state_data`), with `dump_mem` (address and length may be
-  expressions) using offsets that also export the `map_screen_s`,
-  `enemy_info_s` and `bullet_state_data_s` layouts. `dump_mem` writes to
-  the log only, so the script brackets the dumps with `log "POS <name>
-  BEGIN"` / `END` lines and the runner extracts them into `<name>.pos`
-  (`<name>` as in §3.2: case ID plus capture number);
-  `test-update-refs`
+  in `bullet_state_data`), through the sprite pointers in those structures
+  (offsets `OFF_HERO_SPRITE`, `OFF_SCREEN_*`, `OFF_ENEMY_SPRITE`,
+  `SIZE_ENEMY_INFO`, `OFF_BULLET_SPRITE`, `SIZE_BULLETS`). As built
+  (`tests/lib/capture.jds`, task 5) it logs, between `log "POS <name>
+  BEGIN"` and `POS END`, a line `ENGINE sp1|jsp` and one line `SPR b0 b1
+  b2 b3 b4` per sprite: the first five bytes of the backend's own sprite
+  struct, with `log` interpolations rather than `dump_mem` (no hex address
+  to strip, and the backend's struct is what was drawn). The runner
+  extracts each block into `<name>.pos` (`tl_pos_extract` in `testlib.sh`;
+  `<name>` as in §3.2: case ID plus capture number); `test-update-refs`
   keeps the reference run's `.pos` next to the `.scr`. `scrcmp.pl`
   excludes, pixels and attributes, the cells covered by any sprite in
-  either run, with the backend's footprint (SP1: `rows+1` × `cols+1` cells
-  from `(x/8, y/8)`, all of them coloured; JSP: its own rule, settled in
-  task 5), and the cells of the screen's animated btiles (from the screen's
-  btile table). Tests whose subject is a sprite's image (U-gfx-02) use
+  either run, with the backend's footprint: SP1 (`struct sp1_ss` row, col,
+  width, height): `height` × `width` cells from `(row, col)`, which for a
+  RAGE1 sprite is `rows+1` × `cols+1` from `(y/8, x/8)`, all of them
+  coloured; JSP (`struct jsp_sprite_s` rows, cols, xpos, ypos, flags; task
+  5, from `jsp_redraw_begin()`): only an initialized and active sprite is
+  drawn, over `rows+1` rows from `ypos/8` and, from `xpos/8`, `cols+1`
+  columns when `xpos` is not a multiple of 8, else `cols` (the redraw also
+  colours exactly those cells, ink only). Animated btiles are masked by
+  `.pos` lines `BTILE row col rows cols`; no game in `games/` has animated
+  btiles, so the script side that logs them (from the screen's
+  `animated_btile_data` and the dataset btile table) is left to the `btile`
+  program (task 29), with `scrcmp.pl` and T-lib-02 already handling the
+  lines. Tests whose subject is a sprite's image (U-gfx-02) use
   sprites that never move and dump no `.pos`: a capture without a `.pos`
-  is compared unmasked, so a forgotten dump can never over-mask. PNGs are
-  artifacts for humans, not compared.
+  on either side is compared unmasked, so a forgotten dump can never
+  over-mask. `scrcmp.pl --case <id> --run-dir DIR --ref-dir DIR [--variant
+  V] [--target T]` pairs the captures `<id>.scr` / `<id>.<n>.scr` with
+  their references (lookup of §3.2) and prints the case's one `CASE
+  <id>.scr` line. PNGs are artifacts for humans, not compared.
 - **Audio references** compare content, not timing, from an anchor event
   on (rows before it — 128K ROM AY setup, tape loader — are dropped). The
   comparison is done by `tests/lib/audiocmp.pl`. Anchors are located by
@@ -851,17 +955,29 @@ any engine change. The suite is designed so that none of this breaks it:
 
 ## 4. Tier B — build tests
 
-Run by `tests/build/run.sh` (task 12, as built): it builds every
+Run by `tests/build/run.sh` (tasks 12 and 13, as built): it builds every
 configuration of §4.1 except the tier U programs, one at a time in the
 shared `build/`, each into `tests/results/build/<tag>/build.log` (`<tag>`
-is `<game>`, `<game>@release` or `template`); a build reports `CASE
+is `<game>`, `<game>@release`, `template` or `maxds`); a build reports `CASE
 B-01@<tag> PASS|FAIL` and, if it built, the `buildcheck.pl -t <tag> -l
-<log>` checks; each build is accounted as one run with `tl_account` (jnext
+<log>` checks (if `buildcheck.pl` itself fails, also `CASE B-checks@<tag>
+FAIL`); each build is accounted as one run with `tl_account` (jnext
 status `-`) against `tests/build/test.conf`, and `tl_summary` gives the
 verdict. Release builds are staged in `tests/results/build/<game>@release/game/`
 (a copy of `games/<game>` with the `DEBUG_AREA` line removed from
-`Game.gdata`; the runner fails if there is none to remove), the template in
-`tests/results/build/template/game/` (`make new-game`). Tier U builds report
+`Game.gdata`; if there is none to remove, `B-01@<game>@release` fails), the template in
+`tests/results/build/template/game/` (`make new-game`). The `mapgen` run
+also reports B-15. `maxds` (B-04 and B-08 with D-01; built in tier B until
+the tier U `banking` program exists, §3.2) is a copy of `sub_bufs_128` in
+`tests/results/build/maxds/game/` whose dataset 0 is padded with distinct
+btile cells placed in `DATASET 0` (`tests/build/maxds_pad.pl`) up to the
+largest size not above datagen's `BUILD_MAX_DATASET_SIZE`: two datagen and
+dataset builds (33 and 65 cells) give the growth per cell, and all its
+builds use `PERL_HASH_SEED=0`. If D-01 is fixed the padding follows the
+new limit and `B-04@maxds` passes (XPASS). B-14a/b are the runs
+`minimal@repro` and `default@repro`: three more clean builds of the game
+(`PERL_HASH_SEED=0` twice, `PERL_HASH_SEED=1` once) whose `game.tap` files
+are compared with `cmp`; they run no build checks. Tier U builds report
 their own B-01 and build checks (§3.2 step 5); `FULL=1` is accepted and
 reserved for B-21 (task 14). Invariants are checked by
 `tests/lib/buildcheck.pl`, which reads the map files,
@@ -872,17 +988,19 @@ runs after every tier U build.
 `buildcheck.pl [-d build_dir] [-u] [-t tag] [-l build.log]` reads a
 finished build laid out like the repository after `make build` (`-d`,
 default `.`), prints one `CASE B-nn[@tag] PASS|FAIL <details>` line per
-check that applies to the build's target (B-05, B-08, B-09: 128K; B-06,
-B-07, B-10, B-11, B-17: all; B-22: 128K with `-u`; B-02 with `-l`) and
-exits 1 if any failed.
+check that applies to the build's target (B-04, B-05, B-08, B-09, B-12,
+B-13: 128K; B-06, B-07, B-10, B-11, B-17: all; B-22: 128K with `-u`; B-02
+and B-16b with `-l`, B-16a: 128K with `-l`) and exits 1 if any failed.
+B-12 runs `z88dk-dzx0` from `PATH`.
 `-t <game>` gives the tier B IDs `B-nn@<game>`. Addresses and limits come
 from the map files, `build/generated/`, `game.tap` and
 `etc/rage1-config.yml`; the only constants in the script are the 16K bank
-size, the 0xC000 paging window and the 257-byte IM2 vector table. Two values are not stated by any build output and are read from
+size, the 0xC000 paging window and the 257-byte IM2 vector table. Three values are not stated by any build output and are read from
 engine source: the 48K IV table address (`engine/src/interrupts.c`, the
-`IV_ADDR` paired with the `ISR_ADDR` that equals the map's `REGISTER_SP`)
-and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
-`engine/include/rage1/dataset.h`).
+`IV_ADDR` paired with the `ISR_ADDR` that equals the map's `REGISTER_SP`),
+the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
+`engine/include/rage1/dataset.h`) and the bank the engine pages each
+codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 
 ### 4.1 Build matrix
 
@@ -901,21 +1019,21 @@ and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
 | B-01 | P1 | every native, release, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
 | B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only) |
-| B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `IV_TABLE_ADDR − 0x5B00 − heap size`, computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (§3.2) |
+| B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4; later also the `banking` program's `maxds` variant, §3.2) |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
 | B-07 | P1 | main binary + BSS end below the next fixed structure: 48K SP1 → IV table 0xD000 (and SP1 data 0xD1ED); 48K JSP → IV table 0xE000 (and JSP data start, taken from the JSP build); 128K SP1 → SP1 data 0xD1ED; 128K JSP → JSP data start (0xE840 today). The end is the highest `__<section>_tail` in `main.map`; SP1 data is the lowest `SP1V_*` data address and JSP data the lowest `_jsp_*` constant in `main.map`; the 48K IV table comes from engine source (§4). Nothing checks this today. |
 | B-08 | P1 | 128K heap: `heap_start + heap_size == IV_TABLE_ADDR`; heap does not overlap the largest actual dataset (the same bound as B-04, checked from the heap side). Heap start and size are the `heap_init()` arguments as compiled in `engine/src/memory.c.lis`; the size must also equal `BUILD_MAX_HEAP_SPRITE_USAGE` (`game_data.h`). A dataset ends at its highest section tail in `dataset_N.map` (BSS included), at least at its base plus the size of `dataset_N.bin.save` |
 | B-09 | P1 | `etc/rage1-config.yml` interrupt constraints (`interrupts_128`, checked on every 128K build): IV table 256-aligned, `isr_vector_address == isr_vector_byte * 0x101`, `base_code_address == isr_vector_address + 3`, stack region between the IV table end (IV table + 257) and the ISR holds the configured stack size (`CRT_STACK_SIZE` in `main.map`), and the build's stack top (`REGISTER_SP` in `main.map`) is the ISR address |
 | B-10 | P1 | loader fits: assembled asm loader size (`asmloader.bin`) ≤ main org (`__CODE_head`) − loader org (`org` in `asmloader.asm`) (48K: 256 bytes; 128K: 388 bytes; sub_bufs_128 uses 271 today) |
-| B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs): the blocks fill the file; the first is a PROGRAM header; every header is followed by a data block of its length, and all headers come before the headerless blocks; one CODE header at the loader org, of `asmloader.bin`'s size; the headerless blocks equal the loader's `LD_BYTES` calls in number, order, size and flag; every `bank_N.bin` is loaded once, into bank N, with its size; main is loaded once at `__CODE_head` (128K: with bank 0 paged in); one other load per `sub_*.bin` |
-| B-12 | P1 | `dataset_info` (offsets/sizes from banktool) agrees with the position of each ZX0 blob in `bank_N.bin`; each blob decompresses (host `z88dk-dzx0`) byte-identical to `dataset_N.bin.save` |
-| B-13 | P2 | codeset bank consistency: bank of codeset N in `bank_bins.cfg` == `.bank_num` in the generated `all_codeset_functions` (they agree only by coincidence today, D-29) |
-| B-14a | P1 | reproducibility: two clean builds of `minimal` and of `default` give byte-identical `game.tap` — XFAIL D-02 |
+| B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs): the blocks fill the file; the first is a PROGRAM header; every header is followed by a data block of its length, and all headers come before the headerless blocks; one CODE header at the loader org, of `asmloader.bin`'s size; the headerless blocks equal the loader's `LD_BYTES` calls in number, order, size and flag; every `bank_N.bin` is loaded once, into bank N, with its size (a load is into bank N when it goes to 0xC000 with bank N ≠ 0 paged in; a load to 0xC000 with bank 0 paged in is a SUB's); main is loaded once at `__CODE_head` (128K: with bank 0 paged in); one other load per `sub_*.bin` |
+| B-12 | P1 | `dataset_info` (bank, size and offset of each dataset, `dataset_info.asm` from banktool) has one entry per dataset of `bank_bins.cfg`, in the same bank; each ZX0 blob lies inside its `bank_N.bin` and decompresses (host `z88dk-dzx0`) byte-identical to `dataset_N.bin.save` |
+| B-13 | P2 | codeset bank consistency: bank of codeset N in `bank_bins.cfg` == `codeset_valid_banks[N]` in `engine/src/codeset.c` == `.bank_num` of every `all_codeset_functions` entry (`game_data.c`) whose function (index from `CODESET_FUNCTION_<NAME>` in `game_data.h`) `codeset_N.map` defines (they agree only by coincidence today, D-29; latent: datagen allows only codeset 0, so no build reproduces it, and a `buildcheck.t` fixture with a second codeset shows B-13 catches it) |
+| B-14a | P1 | reproducibility: clean builds of `minimal` and of `default` with `PERL_HASH_SEED=0` and with `PERL_HASH_SEED=1` give byte-identical `game.tap` — XFAIL D-02 on `default` (two fixed seeds: two unseeded builds would differ only by chance, so the case could pass at random); `minimal` passes: with seeds 0 to 7 its datagen output differs only in the order of the `SOUND_*` defines |
 | B-14b | P1 | the same, both builds with `PERL_HASH_SEED=0` (must pass while D-02 is open) |
-| B-15 | P2 | `make build-mapgen` leaves `games/mapgen/` unchanged (`git diff --exit-code games/mapgen`) |
-| B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target) |
-| B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings — XFAIL D-22 (false positives: it does not follow `include`) |
+| B-15 | P2 | `make build-mapgen` leaves `games/mapgen/` unchanged: `git status --porcelain --untracked-files=all --ignored games/mapgen` is empty after the build (it must be before it too: a dirty `games/mapgen` fails the case, since the check would prove nothing) |
+| B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target), or does not show it ran (`Checking LOWMEM symbols...`) |
+| B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings, or does not show it ran (`Checking all compiler sections in MMAP.INC...`) — XFAIL D-22 (false positives: it does not follow `include`; every build reports z88dk sections such as `code_alloc_malloc` that `mmap.inc` declares through its `include "../../clib_*.inc"` files) |
 | B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed): `buildcheck.pl` runs it in the build directory, on every build (both targets generate the files it reads) |
 | B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`) |
 | B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning) |
@@ -990,7 +1108,7 @@ tests found are D-43 … D-46.
 |---|---|---|
 | T-banktool-01 | P1 | synthetic datasets/codesets in a temp dir: banks ≤ 16384, no overlapping offsets, offsets match bytes in `bank_N.bin`, codesets in the expected bank, impossible layouts die with a message. As built: bank 4 starts with `banked_code.bin`, codeset 0 starts bank 6, only banks 1, 3, 4, 6, 7, no stray bytes, `bank_bins.cfg` lists each dataset/codeset once in its bank; a layout that fits only in a non-input order; codeset over 16 KB, 5 codesets, datasets over the free space, one dataset over 16 KB die |
 | T-banktool-02 | P2 | deterministic `bank_bins.cfg`; gaps in dataset numbering handled or rejected. As built: `PERL_HASH_SEED` 0–5 give the same bank binaries and `dataset_info.asm`, and the same `bank_bins.cfg` — XFAIL D-47 (line order follows hash order); datasets 0, 1, 3: handled (exit 0, no warnings, correct layout, `bank_bins.cfg` lists only them) or rejected with a message — XFAIL D-48 (laid out with Perl warnings, dataset 2 listed and given a 0-byte entry) |
-| T-banktool-03 | P2 | 12 datasets (sizes from `tests/dataset_bank_optimizer`, copied to `tests/tools/fixtures/banktool/dataset-sizes.txt`) complete within a time limit (5 s; the run is killed at the limit, so the test takes 5 s while D-15 is open) — XFAIL D-15 |
+| T-banktool-03 | P2 | 12 datasets (sizes from `tests/dataset_bank_optimizer`, copied to `tests/tools/fixtures/banktool/dataset-sizes.txt`) complete within a time limit (5 s; the run is killed at the limit, so the test takes 5 s while D-15 is open) — XFAIL D-15. As built (#194): the 12 fixture sizes plus 4 datasets of 1000 bytes, limit 3 s: they fit in the input order, so a search that stops at the first valid layout takes about 0.1 s, while the full search is 16! orders (days; 12! takes about 5 s, which made the 12-dataset run race the limit), so the verdict does not depend on machine speed or load; the run is killed at the limit, so the test takes 3 s while D-15 is open |
 | T-loader-01 | P1 | asm loader for synthetic bank/SUB sets: load order matches TAP order, sizes, swap vs compress code paths. As built: the generated asm's main flow is interpreted into a trace (bank switches, `LD_BYTES` loads with size/address/A/carry and the `jp nc,to_basic` check, swaps, decompressions, SUB calls with interrupts disabled, final jump) and compared with the trace expected from the inputs; org 0x8000/0x5E00; helper routines only when needed; the file assembles with `z88dk-z80asm` (SKIP if absent); 128K with every SUB kind (decimal, `0x`, `$` addresses), no SUBs, swap only, compress only; 48K |
 | T-loader-02 | P2 | SUB overlap checks: touching ranges accepted, overlapping rejected, SUBs checked against loader/main/banks — XFAIL D-16. As built: no bank case (on 128K, banks are loaded into pages 1, 3, 4, 6, 7 and SUBs with page 0 at 0xC000, so they cannot overlap); a compressed SUB whose decompressed range starts below a later SUB and covers it is not rejected — XFAIL D-49 |
 | T-bfgen-01 | P2 | `generate_banked_function_defs.pl`: table and IDs for `etc/rage1-config.yml`; an unsupported signature in a fixture YAML is rejected at generation time — XFAIL D-35 (the script takes no arguments and reads its config from a fixed path, so the test runs it in a temporary copy of the tree). As built: three feature sets (none, all build dependencies, `TRACKER` only); externs, table order, IDs, `BANKED_FUNCTION_MAX_ID` and call macros; supported signatures are those with a trampoline in `memory.h`; fixture `tests/tools/fixtures/bfgen/unsupported-signature.yml` (`a16_a16_r8`), accepted with `a16` |
@@ -999,10 +1117,10 @@ tests found are D-43 … D-46.
 
 | ID | Pri | Test |
 |---|---|---|
-| T-mapgen-01 | P1 | golden: `games/mapgen` inputs → outputs equal the checked-in `.gdata` and check-map PNG |
-| T-mapgen-02 | P2 | option handling and errors (missing tileset, map size not a multiple of the screen size, unknown tile) |
-| T-btilegen-01 | P2 | golden on `test-tiles.png` |
-| T-png2scr-01 | P2 | output is 6912 bytes with correct pixel/attribute layout for a synthetic image |
+| T-mapgen-01 | P1 | golden: `games/mapgen` inputs → outputs equal the checked-in `.gdata` and check-map PNG. As built: `btilegen.pl` + `mapgen.pl` run with the `build-mapgen` command lines in a temporary `game_data` holding only the inputs (demo map + tileset); the set of written files and their bytes must equal the checked-in ones (the other two check maps in `games/mapgen/game_data/check/` are not what the current mapgen writes for their maps, with or without `--auto-hotzones`, and are not compared). The golden is validated with GD and the documented formats only: each screen rebuilt from its BTILE placements equals the map, the rest is black or the hotzone colour; BTILE definitions match the `.tiledef`; MAPDEF metadata; hotzone pairs across borders with warp rules putting the hero just outside the linked hotzone; the check map recomputed from the gdata. Auto hotzones covering only background is not asserted (T-mapgen-02); the golden and the count of 14 border hotzones encode D-51 (4 of them are on the 2 walled demo borders), so fixing D-51 changes both. Deviation from §3.3: `UPDATE_REFS=1` does not apply; the golden is `games/mapgen/game_data` itself, regenerated in place by `make build-mapgen` (also run by `make all-test-builds`), then reviewed and committed |
+| T-mapgen-02 | P2 | option handling and errors (missing tileset, map size not a multiple of the screen size, unknown tile). As built: a small tileset cut from `test-tiles.png` and maps drawn with GD; usage and range errors, `.tiledef` or PNG missing, map size errors, MAPDEF screen outside the map; `--game-area-top/left`, `--generate-check-map`, drawn hotzone split across a border with warp rules, `--hotzone-color`, `--auto-hotzone-width`. XFAIL D-50 (#191): an unknown cell is dropped silently (exit 0); XFAIL D-51 (#192): `--auto-hotzones` adds hotzones on a fully walled border (the background is never checked) |
+| T-btilegen-01 | P2 | golden on `test-tiles.png`. As built: the golden is the checked-in `games/mapgen/game_data/btiles/autobtiles.gdata` (written by `build-mapgen`); each block is checked against the `.tiledef` parsed by the test (cells × 8, region inside the PNG); two PNG arguments, usage and missing `.tiledef` errors. Deviation from §3.3: `UPDATE_REFS=1` does not apply; `make build-mapgen` rewrites the golden in place, then it is reviewed and committed |
+| T-png2scr-01 | P2 | output is 6912 bytes with correct pixel/attribute layout for a synthetic image. As built: a sparse image whose whole SCR is computed by hand from the screen address arithmetic, and a dense 768-cell image whose SCR is rendered back pixel by pixel and compared with the image (cells with black have PAPER black); run with hash seeds 0 and 1, equal outside 8 tie cells; tie cells XFAIL D-40 (#181); size and missing-file errors |
 | T-tapdump-01 | P3 | parses a checked-in fixture TAP correctly (B-11 depends on it) |
 
 ### 5.5 Coverage checker
@@ -1019,9 +1137,9 @@ D-21). Fixture-driven, no emulator:
 
 | ID | Pri | Test |
 |---|---|---|
-| T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → XFAIL when XFAIL-listed; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
-| T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither |
-| T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard ranges are added with the guards (task 5) |
+| T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → run FAIL even when XFAIL-listed if the variant has other runtime cases (every XFAIL case reported, task 7), XFAIL when another XFAIL case is unreported or when the case is alone in its variant; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
+| T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract` |
+| T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
 
@@ -1091,6 +1209,16 @@ subsystem programs own the end-to-end effect (for example `map` owns
 | U-collision-03 | P1 | scn | a bullet overlapping two enemies kills one enemy and `active_bullets` decrements once (D-04) |
 | U-collision-04 | P2 | scn | inactive enemies never collide |
 | U-collision-05 | P2 | rt | pure helpers: `pixel_to_cell_coord` / `cell_to_pixel_coord` over their whole range (including cell 32, the D-12 oracle) and `hotzone_is_inside`. This is the home copy; on 128K the bullet code uses the banked copy in `engine/banked_code/128/util.c`, covered by U-bullet-03 @128:sp1 |
+| U-collision-05-cell32 | P2 | rt | the D-12 oracle of U-collision-05 as a case of its own (§3.3): `cell_to_pixel_coord(32)` is 256; XFAIL D-12 |
+
+As built (task 7): U-collision-01 and U-collision-05 (with -cell32) are `rt`
+cases run in `USER_INIT` (they need no game state); the program ends at the
+first `USER_GAME_LOOP` call (`rt_done`), so every run also boots, passes
+the menu and draws the first screen under the standard guards. U-collision-01
+puts a box against each side of a 16x16 box (8 px apart, touching, 1..6 px
+overlap; both argument orders), plus diagonal, nested, mixed-size and
+screen-edge boxes: two boxes collide only with at least 5 px of overlap on
+both axes. U-collision-02..04 come with task 26.
 
 ### 6.4 `hero`
 
@@ -1347,8 +1475,10 @@ the 13 games on pushes to `main`, in the unpinned
   So builds dominate and emulation is negligible: per-job JNEXT setup is
   under 1 min and a run is seconds. **Budgets**: `test-fast` builds about
   20 games (20 × 37–83 s, about 28 min at the 13-game average) plus tier T
-  and the container start: ≤ 35 min. `test-emu` makes 23 tier U builds
-  (small, like `minimal`: about 50 s each, about 19 min) and the 13 games of
+  and the container start: ≤ 35 min (the spike-time estimate; tier B is 23
+  builds since task 13, see "`test-fast` as built"). `test-emu` makes 23
+  tier U builds (small, like `minimal`: about 50 s each, about 19 min) and
+  the 13 games of
   tier I (about 18 min), plus JNEXT setup and runs (a few minutes): about
   40 min, ≤ 45 min. If task 22 measures more, tier U and tier I go in two
   parallel jobs (each job has its own checkout and `build/`, so this needs
@@ -1372,8 +1502,9 @@ the 13 games on pushes to `main`, in the unpinned
   `dsopt.pl`, `xorenc.pl` and `xordec.pl`, which no test runs), but no
   `rsync`, which `make new-game` (the B-01@template build) needs: the job
   installs it with `dnf install -y -q rsync` (34 s on CI, 14 s locally;
-  Fedora 40 is past its end of life, so this step breaks when its repositories are archived: then
-  rsync goes into `docker/Dockerfile` with the next image).
+  Fedora 40 is past its end of life, so this step breaks when its
+  repositories are archived: then rsync goes into `docker/Dockerfile`
+  with the next image).
   `docker/Dockerfile` starts `FROM fedora:latest` and
   `build-z88dk-docker.yaml` pushes `:latest` on every Dockerfile change, so
   a rebuilt image is a new toolchain: moving the pin is a deliberate change
@@ -1388,13 +1519,16 @@ the 13 games on pushes to `main`, in the unpinned
   artifact on every run; `timeout-minutes: 60` guards against a hang (the
   35-minute budget is a target, not the limit); `permissions: contents:
   read`, since the job builds pushed and PR code. First CI run 47523394433:
-  26 min 33 s (tier B 24 min 19 s, tier T 39 s, artifact 620 KB).
+  26 min 33 s (tier B 24 min 19 s, tier T 39 s, artifact 620 KB); run
+  47526001155: 22 min 03 s (tier B 20 min 22 s), both with 16 builds.
   Measured locally in the pinned image (podman, development host): tier B
   16 builds (13 games, 2 release, template; 142 PASS) in 26 min, tier T 29
-  files in 1 min. The B-14 rebuilds (task 13) are not in tier B yet, so
-  "about 20 builds" is 16 today.
-- **Tier B per push**: the 13 games, the 2 release builds, the template and
-  the B-14 rebuilds of `minimal` and `default` (about 20 builds). Tier T's
+  files in 1 min. These measurements predate task 13 (#136), which brought
+  tier B to the 23 builds below; the first CI run with them gives the
+  current time.
+- **Tier B per push**: the 13 games, the 2 release builds, the template,
+  `maxds` (with two short datagen and dataset builds) and the B-14
+  rebuilds of `minimal` and `default` (3 each): 23 builds. Tier T's
   T-cov-01 runs datagen in the shared `build/`, so tier T never runs
   concurrently with a build.
 - **JNEXT** (Q1): the v1.5.0 release of `jorgegv/jnext` has Ubuntu 24.04
@@ -1444,7 +1578,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 
 | ID | Area | Defect | Status | Test |
 |---|---|---|---|---|
-| D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code | T-datagen-08, B-04, B-08, U-banking-03 |
+| D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code; run (`B-04@maxds`: a dataset of 8955 bytes passes datagen and the Makefile with a true limit of 8572) | T-datagen-08, B-04, B-08, U-banking-03 |
 | D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values) | run | B-14a, T-datagen-01, T-btile-01, T-datagen-10 |
 | D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code | U-map-03 |
 | D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code | U-collision-03 |
@@ -1455,7 +1589,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code | U-enemy-03 |
 | D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code | U-btile-06 |
-| D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code | U-bullet-03 (48K and 128K copies), U-collision-05 |
+| D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
 | D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code | T-datagen-03 |
 | D-14 | tools | `file_to_compressed_bytes` runs the compressor through a shell and ignores its non-zero exit status: a missing compressor dies later with a misleading "Could not open ….zx0", and a compressor that fails but leaves an output file goes unnoticed; it also leaves temp files | code | T-file-01 |
 | D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code | T-banktool-03 |
@@ -1465,7 +1599,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code (runtime effect not reproduced) | U-gfx-01 |
 | D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0 |
-| D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | code | B-16b, B-16a |
+| D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | run (B-16b: six z88dk sections on every build) | B-16b, B-16a |
 | D-23 | docs | `doc/GAME-EVENTS.md` names the check `EVENT_HAS_HAPPENED`; the engine uses `GAME_EVENT_HAPPENED`, which `doc/DATAGEN.md` does not document; `DATAGEN.md` also omits `SPRITE_ENGINE` and `REAL_PIXEL_WIDTH/HEIGHT` | code | task 10 |
 | D-24 | build | The `tests` targets in `Makefile.common` reference objects that no longer exist | code | removed in phase 0 |
 | D-25 | datagen | `CUSTOM_CHARSET`: `read()`'s 4th argument is used as a file offset but is a buffer offset; with `RANGE` starting above 32 the wrong glyphs are read and too many initialisers emitted | code | T-datagen-09 |
@@ -1493,6 +1627,9 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-47 | banktool | `bank_bins.cfg` is written in Perl hash order (`tools/banktool.pl:311`, `keys %$bank_layout`): its line order changes with `PERL_HASH_SEED`, while the bank binaries and `dataset_info.asm` do not; #188 | run | T-banktool-02 |
 | D-48 | banktool | A gap in the dataset numbering (datagen names datasets after the `DATASET=` values, e.g. 0, 1, 3) is neither handled nor rejected (`tools/banktool.pl:65`, `:156`): exit 0 with "Use of uninitialized value" warnings, the missing dataset listed in `bank_bins.cfg` and given a 0-byte `dataset_info` entry; #189 | run | T-banktool-02 |
 | D-49 | loadertool | The decompression overlap check (`tools/loadertool.pl:151-153`) only tests whether a compressed SUB's ORG start lies inside another SUB: a decompressed range that starts below a later in-place SUB and covers it is accepted; #190 | run | T-loader-02 |
+| D-50 | tools | `mapgen.pl` silently drops map cells that match no BTILE: the cell is marked checked (`tools/mapgen.pl:802`) before the BTILE index lookup (`:814`), so the unchecked-cells error (`:1206`) never fires and mapgen exits 0; MAPGEN-DESIGN.md says unidentified cells are reported (a fix must still accept hotzone-colour cells); #191 | run | T-mapgen-02 |
+| D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
+| D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -1527,9 +1664,9 @@ days. Definition of done for every task that adds tests: the tests run in
 2. (M) `tests/lib/jnext.sh`: binary and SD-card discovery and validation (SHA-256 pin), per-run `JNEXT_CONFIG_DIR` and card hard link, frame bound, wall-clock timeout, magic port check, artifacts, JNEXT's exit status; self-check `tests/tools/lib-jnext.t` (fake jnext). The log fail-safes, CASE/EV line parsing and the MUTATE check are in `testlib.sh` (task 1).
 3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1 and record the Q2 card; set the §9 budgets. *Done* (#126): results, Q1/Q2 answers and budgets in §9.
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.
-5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02.
+5. (L) Standard guards (§3.7) generated by `jdspp.pl` and validated on all four targets (no false positives over a long run of `minimal`, `minimal_jsp`, `default` and `default_jsp`); the pause-freeze capture (§3.6) on all four targets, each guard shown to fire once; the JSP sprite footprint, `tests/lib/scrcmp.pl` with masks and `.pos` files, T-lib-02. *Done* (#128): validation in §3.7, capture in §3.6, footprints and `.pos` in §3.8; no reference files committed yet.
 6. (M) `tests/lib/buildcheck.pl` with the layout checks needed by staging (B-05, B-06, B-07, B-08, B-22) and the B-02 warnings allowlist (and T-lib-05).
-7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template.
+7. (L) `tests/lib/stage.sh`, `tests/lib/run-units.sh`, `make test-update-refs` and `tests/units/common/`: staging, variants, `game_config.extra`/`hero.extra` fragments, target rewriting, `rt` injection; first program `collision` end to end on all four targets as the template. As built (#130): §3.2 "As built", the reference update in §3.3, `collision` in §6.3 (U-collision-01, -05, -05-cell32 XFAIL D-12); found D-52 (#193).
 8. (M) Tier I harness (§3.10, `tests/lib/run-integration.sh`): per-game build cache, `RELEASE=1` staging, offsets per game, end-of-game verdict points, `SHARED=`, the `EV` trace hooks (§3.8); `tests/00regression/minimal` migrated to `I-minimal-boot` with a `.scr` reference.
 9. (S) Settle Q6 (intended behaviours) and record the answers in this document, before the tests that depend on them are written. Done: §13 (owner, 2026-12-05).
 10. (S) Remove the dead `tests` make targets (D-24) and `tests/00regression/`; update or retire what points to it (`.claude/skills/jnext-regression`, `doc/ADDING-JSP-SPRITES.md`); move historical experiments (Q5); retire `layout/` and `szxdata/` (§11); fix the doc mismatches in D-23.
@@ -1538,7 +1675,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 11. (S) `tools/tapdump.pl` test (T-tapdump-01), needed by B-11.
 12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
-13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b.
+13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b. Done: B-04, B-12, B-13, B-16a/b in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t`; B-15, B-14a/b (`<game>@repro` runs) and the `maxds` build (`tests/build/maxds_pad.pl`) in `tests/build/run.sh` (§4).
 14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional).
 15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`. As built (#138): `.github/workflows/test-fast.yaml`, §9 "`test-fast` as built".
 
@@ -1548,7 +1685,7 @@ days. Definition of done for every task that adds tests: the tests run in
 17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01, D-02, D-25, D-33, D-17; `T-datagen-07-xymax` SKIP #169).
 18. (M) T-btile, T-png, T-file, T-config, T-arkos. As built (#141): `tests/tools/T-btile-01.t`, `T-btile-02.t`, `T-png-01.t`, `T-file-01.t`, `T-config-01.t`, `T-arkos-01.t`; each property shown to catch a mutated copy of its module; defects found: D-38 … D-41 (§10).
 19. (M) T-banktool, T-loader, T-bfgen. As built (#142): `tests/tools/T-banktool-01.t` … `-03.t`, `T-loader-01.t`, `T-loader-02.t`, `T-bfgen-01.t`, shared helpers in `tests/tools/lib/BankTest.pm` (temporary trees laid out as the tools read them, tool runs with a time limit); each property shown to catch a mutated copy of its tool; XFAIL D-15, D-16, D-35; defects found: D-47 … D-49 (§10). banktool's header lists the dataset bank preference as (1, 3, 7, 6, 4), but it fills banks in sorted order (1, 3, 4, 6, 7); the tests do not depend on either order.
-20. (S) T-mapgen, T-btilegen, T-png2scr.
+20. (S) T-mapgen, T-btilegen, T-png2scr. As built (#143): `tests/tools/T-mapgen-01.t`, `T-mapgen-02.t`, `T-btilegen-01.t`, `T-png2scr-01.t` (§5.4); each property shown to catch a mutated copy of its tool; XFAIL D-40 (#181); defects found: D-50, D-51 (§10).
 21. (M) T-cov-01 and `tests/coverage/keywords.txt` (report-only until phase 3 is complete).
 
 **Phase 3 — subsystem programs (tier U) and emulator CI**
@@ -1669,7 +1806,9 @@ and review of this plan.
   passed to the ULA/beeper) and decoding uses all 16 bits [V].
 - **Guard arming point** [V]: `on execute @interrupt_enable_periodic_isr_tasks
   once`; 16 code-section write guards, the IV guard and `execute 0x0000`
-  gave no false positives over 30 000 frames on 128K.
+  gave no false positives over 30 000 frames on 128K; the `--guards u` set
+  none over 200 000 frames on each of the four targets (task 5, §3.7).
+  A `write A..B page P` filter fires only for that page [V].
 - **ISR exit** [V]: `@service_interrupt + 10` is the `RETI`.
 - **Locks** [V]: the SD-card lock lives in `JNEXT_CONFIG_DIR`; two runs with
   the same config dir and card fail, with different config dirs they work
@@ -1803,7 +1942,7 @@ sections named in each heading.
 
 - [ ] T-banktool-01 Bank layout of synthetic datasets/codesets
 - [ ] T-banktool-02 Deterministic `bank_bins.cfg`; dataset gaps
-- [ ] T-banktool-03 12-dataset run completes in time (XFAIL D-15)
+- [ ] T-banktool-03 16-dataset run completes in time (XFAIL D-15)
 - [ ] T-loader-01 Asm loader order, sizes, code paths
 - [ ] T-loader-02 SUB overlap checks (XFAIL D-16)
 - [ ] T-bfgen-01 Banked function table generation (XFAIL D-35)
@@ -1833,7 +1972,7 @@ sections named in each heading.
 - [ ] U-collision-02 Hero–enemy hit handled once
 - [ ] U-collision-03 Bullet over two enemies kills one (D-04)
 - [ ] U-collision-04 Inactive enemies never collide
-- [ ] U-collision-05 Coordinate and hotzone helpers
+- [ ] U-collision-05 Coordinate and hotzone helpers (`-cell32` XFAIL D-12)
 
 #### hero
 

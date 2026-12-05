@@ -76,11 +76,15 @@ The run also fails, with a `PROBLEM` line, on any of these:
 
 **Exit status 3** (a guard `stop`, a failed assert, or the frame bound
 reached) is accounted as `RUN ... XFAIL` only when the runtime cases that did
-not pass are at least one and are all `XFAIL`-listed. Runtime cases are all
-cases except the build checks `B-nn`, and "did not pass" means reported
-`FAIL` or never reported. When that holds, the unreported cases become
-`XFAIL`. Otherwise the run fails and the unreported cases are `MISSING`.
-Exit 3 with every case passed is a failure.
+not pass are at least one and are all `XFAIL`-listed, and either at least
+one of them was never reported (the case whose defect plausibly stopped the
+run) or every runtime case of the variant is `XFAIL`-listed (a case run
+alone in its variant). Runtime cases are all cases except the build checks
+`B-nn`, and "did not pass" means reported `FAIL` or never reported. When
+that holds, the unreported cases become `XFAIL`. Otherwise the run fails and
+the unreported cases are `MISSING`. Exit 3 with every case passed is a
+failure, and so is exit 3 in a variant with other cases after every `XFAIL`
+case has reported (a late guard hit).
 
 Tier T uses Perl `TODO` blocks for known failures. `make test-tools` fails
 when `prove` reports a passing TODO test (the XPASS rule).
@@ -119,16 +123,40 @@ line (a bash syntax error in it stops the runner with bash's own message).
 - **Tier U:** add the case to the program under `tests/units/<program>/`,
   then list it in `CASES_<variant>` for every variant that runs it. A known
   defect goes into `XFAIL` with its issue number, or `D-nn` until the issue
-  is filed.
+  is filed. `tests/units/collision/` is the template of a program:
+  `game_config.extra` (its `GAME_FUNCTION` hooks), `game_src/` (the `rt`
+  cases, `#ifdef TEST_VARIANT_<variant>`), `test.jds` (the verdict at
+  `rt_done`) and `test.conf`. `tests/lib/stage.sh` builds the game from
+  `tests/units/common/` (one screen, a hero with a weapon, an enemy sprite,
+  a menu that selects the keyboard), the program's and the variant's
+  `game_data/` and `game_src/`, the `game_config.extra` / `hero.extra`
+  fragments (inserted before `END_GAME_CONFIG` / `END_HERO`), the target's
+  `ZX_TARGET` / `SPRITE_ENGINE` lines and the `rt` library.
+  `tests/lib/run-units.sh` stages, builds (`RAGE1_DEBUG=1`), runs and
+  accounts each variant@target; everything of a run is in
+  `tests/results/<program>/<variant>@<target>/` (`build.log`, `build.cases`,
+  `test.jds.out`, `run.log`, `magic.out`, `jnext.out`, captures).
 - **Tier I:** add `tests/integration/<game>-<scenario>/` with `test.conf`,
   `test.jds` and `ref/`.
 - Shell runners source `tests/lib/testlib.sh` and use its functions:
   `tl_conf_load`, `tl_conf_pairs`, `tl_conf_cases`, `tl_xfail_issue`,
   `tl_account <variant> <target> <jnext-exit|-> <run-dir> [extra CASE files...]`,
-  `tl_summary`, and `tl_ev_lines` (the `EV` event trace, for POSTCHECK). The comments in that file describe each function.
+  `tl_summary`, `tl_ev_lines` (the `EV` event trace, for POSTCHECK) and
+  `tl_pos_extract` (the sprite positions of paused captures, `<name>.pos`,
+  for `scrcmp.pl`). The comments in that file describe each function.
   `tl_account` reads `<run-dir>/run.log` and `<run-dir>/magic.out`, which
   `tests/lib/jnext.sh` writes. Build checks, `scrcmp.pl` and POSTCHECK output
   are passed in as extra files.
+- JNEXT scripts are preprocessed by `tests/lib/jdspp.pl` (symbols, banked
+  pages, `#include`, struct offsets with `--offsets`); `--guards u` (tier U)
+  or `--guards i` (tier I) prepends the standard guards (TEST-PLAN.md §3.7):
+  any panic, write into code or into the IM2 vector table (which also
+  catches a stack overflow) or jump to 0x0000 stops the run with a `GUARD`
+  line in `run.log`.
+- Gameplay screens are captured while the game is paused, with
+  `#include "capture.jds"` (`jdspp.pl -I tests/lib`; usage in the file),
+  and compared by `tests/lib/scrcmp.pl`, which masks the sprites logged at
+  the capture (TEST-PLAN.md §3.6, §3.8).
 - T-lib-01 (`tests/tools/T-lib-01.t`) tests the accounting. When you change
   `testlib.sh`, add a fixture scenario under
   `tests/tools/fixtures/lib-01/sNN-<name>/`: `args`, `run.log` /

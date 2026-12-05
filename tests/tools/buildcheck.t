@@ -1,7 +1,8 @@
 #!/usr/bin/env perl
 # T-lib-05: tests/lib/buildcheck.pl on hand-made build trees: every check
 # passes on a consistent tree and fails on a doctored one.  The trees use the
-# real etc/rage1-config.yml and engine sources (interrupts.c, dataset.h).
+# real etc/rage1-config.yml and engine sources (interrupts.c, dataset.h,
+# codeset.c).  The 128K tree's datasets are compressed with z88dk-zx0 (PATH).
 
 use strict;
 use warnings;
@@ -12,6 +13,40 @@ use File::Basename qw( dirname );
 use Test::More;
 
 my $buildcheck = "$FindBin::Bin/../lib/buildcheck.pl";
+
+# size of a fixture file: a number is a zero-filled file of that size
+sub fsize { $_[0] =~ /^\d+$/ ? $_[0] : length( $_[0] ) }
+
+# ZX0-compressed copy of a string (z88dk-zx0)
+sub zx0 {
+    my $dir = tempdir( CLEANUP => 1 );
+    open( my $fh, '>:raw', "$dir/in" ) or die "$dir/in: $!";
+    print $fh $_[0];
+    close $fh;
+    system( 'sh', '-c', 'exec z88dk-zx0 "$1" "$2" >/dev/null 2>&1', 'sh', "$dir/in", "$dir/in.zx0" ) == 0 or die "z88dk-zx0 failed";
+    open( $fh, '<:raw', "$dir/in.zx0" ) or die "$dir/in.zx0: $!";
+    local $/;
+    return <$fh>;
+}
+
+# 128K datasets 0 and 1, both in bank 1 (2271 bytes): the compressed blobs
+# one after the other, then padding; dataset_info.asm gives their places
+my @dataset = ( pack( 'C*', map { $_ * 7 % 256 } 0 .. 1567 ), pack( 'C*', map { 255 - $_ % 256 } 0 .. 678 ) );
+my @blob = map { zx0( $_ ) } @dataset;
+my $bank1 = $blob[0] . $blob[1];
+$bank1 .= "\0" x ( 2271 - length( $bank1 ) );
+# dataset_info.asm (as tools/banktool.pl writes it) for blobs stored one
+# after the other in bank 1
+sub dataset_info {
+    my ( $asm, $offset ) = ( "section         code_crt_common\n\npublic\t\t_dataset_info\n\n_dataset_info:\n", 0 );
+    foreach my $n ( 0 .. $#_ ) {
+        $asm .= "\t\t;; dataset $n\n\t\tdb\t1\t;; bank number\n\t\tdw\t" . length( $_[ $n ] ) . "\t;; size\n"
+            . "\t\tdw\t$offset\t;; offset into bank\n";
+        $offset += length( $_[ $n ] );
+    }
+    return $asm;
+}
+my $dataset_info = dataset_info( @blob );
 
 sub map_line {
     my ( $name, $value, $kind, $scope, $module, $section, $file ) = @_;
@@ -51,8 +86,8 @@ sub loads {
     my $f = shift;
     my $t128 = ( $f->{'build/generated/features.h'} // '' ) =~ /ZX_TARGET_128/;
     my ( $main ) = $f->{'main.map'} =~ /^__CODE_head\s+= \$([0-9A-F]{4})/m;
-    my @banks = sort { $a->[0] <=> $b->[0] } map { m{/bank_(\d+)\.bin$} ? [ $1, $f->{ $_ } ] : () } keys %$f;
-    my @subs = map { [ $_, $f->{ $_ } ] } sort grep { m{/sub_\w+\.bin$} } keys %$f;
+    my @banks = sort { $a->[0] <=> $b->[0] } map { m{/bank_(\d+)\.bin$} ? [ $1, fsize( $f->{ $_ } ) ] : () } keys %$f;
+    my @subs = map { [ $_, fsize( $f->{ $_ } ) ] } sort grep { m{/sub_\w+\.bin$} } keys %$f;
     return ( $t128 ? 0x8000 : 0x5E00, $f->{'build/generated/asmloader/asmloader.bin'}, $t128 ? \@banks : [], hex( $main ), \@subs );
 }
 sub gen_asm {
@@ -85,7 +120,12 @@ my %banked = (
 my %t128 = (
     %banked,
     'build/generated/features.h' => "#define BUILD_FEATURE_ZX_TARGET_128\n#define BUILD_FEATURE_SPRITE_ENGINE_SP1\n",
-    'build/generated/game_data.h' => "#define BUILD_MAX_HEAP_SPRITE_USAGE\t\t1788\n",
+    'build/generated/game_data.h' => "#define BUILD_MAX_HEAP_SPRITE_USAGE\t\t1788\n"
+        . "#define CODESET_FUNCTION_MY_FN\t(0)\n"
+        . "#define CALL_CODESET_FUNCTION_MY_FN()  (codeset_call_function( CODESET_FUNCTION_MY_FN ))\n",
+    'build/generated/game_data.c' => "struct codeset_function_info_s all_codeset_functions[ 1 ] = { \n"
+        . "\t{ .bank_num = 6, .local_function_num = 0 },\n};\n",
+    'build/generated/dataset_info.asm' => $dataset_info,
     'build/generated/asmloader/asmloader.asm' => \&gen_asm,
     'build/generated/asmloader/asmloader.bin' => 100,
     'game.tap' => \&gen_tap,
@@ -106,15 +146,16 @@ my %t128 = (
     'build/generated/bank_bins.cfg' => "# <type> <bank_num> <path> <codesets/datasets>\n"
         . "dataset 1 build/generated/bank_1.bin 0 1\n"
         . "codeset 6 build/generated/bank_6.bin 0\n",
-    'build/generated/bank_1.bin' => 2271,
+    'build/generated/bank_1.bin' => $bank1,
     'build/generated/bank_4.bin' => 13093,
     'build/generated/bank_6.bin' => 76,
     'build/generated/codesets/codeset_0.bin' => 76,
-    'build/generated/codesets/codeset_0.map' => addr( '_all_codeset_assets', 0xC000, 'codeset_data_asm', 'code_compiler', 'codeset_data.asm:14' ),
-    'build/generated/datasets/dataset_0.bin.save' => 1568,
+    'build/generated/codesets/codeset_0.map' => addr( '_all_codeset_assets', 0xC000, 'codeset_data_asm', 'code_compiler', 'codeset_data.asm:14' )
+        . addr( '_my_fn', 0xC009, 'user_functions_c', 'code_compiler', 'user_functions.c:747' ),
+    'build/generated/datasets/dataset_0.bin.save' => $dataset[0],
     'build/generated/datasets/dataset_0.map' => addr( '_all_assets_dataset_0', 0x5B00, 'dataset_data_asm', 'data_compiler', 'dataset_data.asm:17' )
         . const( '__rodata_compiler_tail', 0x6120 ) . const( '__bss_compiler_tail', 0x6120 ),
-    'build/generated/datasets/dataset_1.bin.save' => 679,
+    'build/generated/datasets/dataset_1.bin.save' => $dataset[1],
     'build/generated/datasets/dataset_1.map' => addr( '_all_assets_dataset_1', 0x5B00, 'dataset_data_asm', 'data_compiler', 'dataset_data.asm:17' ),
     'engine/src/memory.c.lis' => "   915                          _init_memory:\n"
         . "   917  0000  210479            \tld\thl,0x7904\n"
@@ -124,6 +165,8 @@ my %t128 = (
         . "   924  000e  cd0000            \tcall\t_heap_init_callee\n",
     'build.log' => "engine/src/btile.c:176: warning 110: conditional flow changed by optimizer: so said EVELYN the modified DOG\n"
         . "engine/src/map.c:71: warning 85: in function map_draw_screen unreferenced local variable : 'i'\n"
+        . "Checking LOWMEM symbols...OK\n"
+        . "Checking all compiler sections in MMAP.INC...\n"
         . "Build completed SUCCESSFULLY\n",
 );
 
@@ -210,7 +253,7 @@ sub verdicts {
 }
 
 # the checks each target runs
-my @c128 = qw( B-05 B-06 B-07 B-08 B-09 B-10 B-11 B-17 );
+my @c128 = qw( B-04 B-05 B-06 B-07 B-08 B-09 B-10 B-11 B-12 B-13 B-17 );
 my @c48  = qw( B-06 B-07 B-10 B-11 B-17 );
 sub want {
     my ( $ids, @fail ) = @_;
@@ -219,7 +262,7 @@ sub want {
     return \%w;
 }
 
-my %pass128 = map { $_ => 'PASS' } @c128, qw( B-22 B-02 );
+my %pass128 = map { $_ => 'PASS' } @c128, qw( B-22 B-02 B-16a B-16b );
 
 # consistent trees
 my $d = tree( \%t128 );
@@ -243,20 +286,20 @@ v128( 'B-05 bank_N.bin too big', { 'build/generated/bank_4.bin' => 16385 }, 'B-0
 v128( 'B-05 codeset too big', { 'build/generated/codesets/codeset_0.bin' => 16385 }, 'B-05' );
 v128( 'B-05 banked_code.bin too big', { 'engine/banked_code/banked_code.bin' => 16385 }, 'B-05' );
 v128( 'B-05 banked_code.bin missing', { 'engine/banked_code/banked_code.bin' => undef }, 'B-05' );
-v128( 'B-05 no bank_N.bin', { map { $_ => undef } grep { m{/bank_\d+\.bin$} } keys %t128 }, 'B-05', 'B-11' );
+v128( 'B-05 no bank_N.bin', { map { $_ => undef } grep { m{/bank_\d+\.bin$} } keys %t128 }, 'B-05', 'B-11', 'B-12' );
 
 # B-06
 v128( 'B-06 banked functions not at 0xC000', { 'engine/banked_code/banked_code.map' => sub { s/\$C000/\$C001/ } }, 'B-06' );
 v128( 'B-06 codeset assets not at 0xC000', { 'build/generated/codesets/codeset_0.map' => sub { s/\$C000/\$C100/ } }, 'B-06' );
-v128( 'B-06 codeset assets symbol missing', { 'build/generated/codesets/codeset_0.map' => '' }, 'B-06' );
+v128( 'B-06 codeset assets symbol missing', { 'build/generated/codesets/codeset_0.map' => '' }, 'B-06', 'B-13' );
 v128( 'B-06 dataset not at 0x5B00', { 'build/generated/datasets/dataset_1.map' => sub { s/\$5B00/\$5B01/ } }, 'B-06' );
 v128( 'B-06 dataset map missing', { 'build/generated/datasets/dataset_1.map' => undef }, 'B-06', 'B-08' );
 v128( 'B-06 main code not at base_code_address', { 'main.map' => sub { s/(__CODE_head\s+= )\$8184/${1}\$8185/ } }, 'B-06' );
 v128( 'B-06 loader jumps elsewhere', { 'build/generated/asmloader/asmloader.asm' => sub { s/jp 0x8184/jp 0x5f00/ } }, 'B-06' );
-v128( 'B-06 no datasets', { 'build/generated/bank_bins.cfg' => sub { s/^dataset.*\n//m } }, 'B-06' );
-v128( 'B-06 listed dataset without files', { 'build/generated/bank_bins.cfg' => sub { s/ 0 1$/ 0 1 2/m } }, 'B-06', 'B-08' );
-v128( 'B-06 listed codeset without map', { 'build/generated/bank_bins.cfg' => sub { s/(codeset .*) 0$/$1 0 1/m } }, 'B-06' );
-v128( 'B-06 bank_bins.cfg missing', { 'build/generated/bank_bins.cfg' => undef }, 'B-06', 'B-08' );
+v128( 'B-06 no datasets', { 'build/generated/bank_bins.cfg' => sub { s/^dataset.*\n//m } }, 'B-04', 'B-06', 'B-12' );
+v128( 'B-06 listed dataset without files', { 'build/generated/bank_bins.cfg' => sub { s/ 0 1$/ 0 1 2/m } }, 'B-04', 'B-06', 'B-08', 'B-12' );
+v128( 'B-06 listed codeset without map', { 'build/generated/bank_bins.cfg' => sub { s/(codeset .*) 0$/$1 0 1/m } }, 'B-06', 'B-13' );
+v128( 'B-06 bank_bins.cfg missing', { 'build/generated/bank_bins.cfg' => undef }, 'B-04', 'B-06', 'B-08', 'B-12', 'B-13' );
 
 # B-07
 v128( 'B-07 128K SP1 end at the SP1 data start', { 'main.map' => sub { s/\$CAC2/\$D1ED/ } } );
@@ -275,15 +318,60 @@ verdicts( 'B-07 48K JSP without JSP data symbols', tree( \%t48jsp, 'main.map' =>
 v128( 'B-07 no sprite engine in features.h', { 'build/generated/features.h' => sub { s/^.*SPRITE_ENGINE.*\n//m } }, 'B-07' );
 v128( 'B-07 two sprite engines in features.h', { 'build/generated/features.h' => sub { $_ .= "#define BUILD_FEATURE_SPRITE_ENGINE_JSP\n" } }, 'B-07' );
 
-# B-08: heap 0x7904-0x7FFF; a dataset may end at 0x7904 at most
+# B-08: heap 0x7904-0x7FFF; a dataset may end at 0x7904 at most (a new
+# dataset_0.bin.save no longer matches its compressed copy: B-12 fails)
 my $max_ds = 0x7904 - 0x5B00;
-v128( 'B-08 largest dataset touching the heap', { 'build/generated/datasets/dataset_0.bin.save' => $max_ds } );
-v128( 'B-08 dataset overlapping the heap', { 'build/generated/datasets/dataset_0.bin.save' => $max_ds + 1 }, 'B-08' );
+v128( 'B-08 largest dataset touching the heap', { 'build/generated/datasets/dataset_0.bin.save' => $max_ds }, 'B-12' );
+v128( 'B-08 dataset overlapping the heap', { 'build/generated/datasets/dataset_0.bin.save' => $max_ds + 1 }, 'B-04', 'B-08', 'B-12' );
 v128( 'B-08 dataset BSS overlapping the heap', { 'build/generated/datasets/dataset_0.map' => sub { s/(__bss_compiler_tail\s+= )\$6120/${1}\$7905/ } }, 'B-08' );
 v128( 'B-08 dataset BSS touching the heap', { 'build/generated/datasets/dataset_0.map' => sub { s/(__bss_compiler_tail\s+= )\$6120/${1}\$7904/ } } );
 v128( 'B-08 heap size differs from BUILD_MAX_HEAP_SPRITE_USAGE', { 'build/generated/game_data.h' => sub { s/1788/1700/ } }, 'B-08' );
 v128( 'B-08 heap not ending at the IV table', { 'engine/src/memory.c.lis' => sub { s/0x7904/0x7900/g } }, 'B-08' );
-v128( 'B-08 heap_init call not found', { 'engine/src/memory.c.lis' => sub { s/_heap_init_callee/_other/ } }, 'B-08' );
+v128( 'B-08 heap_init call not found', { 'engine/src/memory.c.lis' => sub { s/_heap_init_callee/_other/ } }, 'B-04', 'B-08' );
+
+# B-04: the dataset limit is iv_table_addr - 0x5B00 - heap size = 0x8000 -
+# 0x5B00 - 1788 = 7684 bytes; datagen's limit (D-01) uses base_code_address
+# 0x8184 instead: 8072 bytes.  ds0() gives dataset 0 new content, with its
+# compressed copy and dataset_info.asm to match.
+sub ds0 {
+    my @b = ( zx0( $_[0] ), $blob[1] );
+    return { 'build/generated/datasets/dataset_0.bin.save' => $_[0], 'build/generated/bank_1.bin' => $b[0] . $b[1],
+        'build/generated/dataset_info.asm' => dataset_info( @b ) };
+}
+v128( 'B-04 dataset at the limit', ds0( "\x55" x 7684 ) );
+v128( 'B-04 dataset one byte over the limit', ds0( "\x55" x 7685 ), 'B-04', 'B-08' );
+v128( 'B-04 dataset at datagen\'s limit (D-01)', ds0( "\x55" x 8072 ), 'B-04', 'B-08' );
+
+# B-12: dataset_info.asm against bank_1.bin and the dataset binaries
+my $off1 = length( $blob[0] );
+v128( 'B-12 offset off by one', { 'build/generated/dataset_info.asm' => sub { s/dw\t$off1\t;; offset/dw\t@{[ $off1 + 1 ]}\t;; offset/ } }, 'B-12' );
+v128( 'B-12 size one byte short', { 'build/generated/dataset_info.asm' => sub { s/dw\t@{[ length( $blob[1] ) ]}\t/dw\t@{[ length( $blob[1] ) - 1 ]}\t/ } }, 'B-12' );
+v128( 'B-12 datasets swapped', { 'build/generated/dataset_info.asm' => sub { $_ = dataset_info( @blob[ 1, 0 ] ) } }, 'B-12' );
+v128( 'B-12 bank differs from bank_bins.cfg', { 'build/generated/dataset_info.asm' => sub { s/(dataset 1\n\t\tdb\t)1/${1}4/ } }, 'B-12' );
+v128( 'B-12 blob beyond the end of the bank', { 'build/generated/dataset_info.asm' => sub { s/dw\t$off1\t;; offset/dw\t2270\t;; offset/ } }, 'B-12' );
+v128( 'B-12 corrupted blob', { 'build/generated/bank_1.bin' => sub { substr( $_, 5, 1 ) = chr( ord( substr( $_, 5, 1 ) ) ^ 0x01 ) } }, 'B-12' );
+v128( 'B-12 entry missing', { 'build/generated/dataset_info.asm' => sub { $_ = dataset_info( $blob[0] ) } }, 'B-12' );
+v128( 'B-12 malformed entry', { 'build/generated/dataset_info.asm' => sub { s/^.*offset into bank\n//m } }, 'B-12' );
+v128( 'B-12 dataset_info.asm missing', { 'build/generated/dataset_info.asm' => undef }, 'B-12' );
+
+# B-13: codeset 0 in bank 6 (bank_bins.cfg), codeset_valid_banks[] = { 6 }
+# (engine/src/codeset.c), my_fn (codeset_0.map) with .bank_num 6
+v128( 'B-13 .bank_num differs', { 'build/generated/game_data.c' => sub { s/bank_num = 6/bank_num = 7/ } }, 'B-13' );
+# only the engine's codeset_valid_banks[] (6) disagrees: bank_bins.cfg and .bank_num say 3
+v128( 'B-13 codeset bank differs from codeset_valid_banks', { 'build/generated/bank_bins.cfg' => sub { s/^codeset 6 /codeset 3 /m },
+        'build/generated/game_data.c' => sub { s/bank_num = 6/bank_num = 3/ } }, 'B-13' );
+v128( 'B-13 index missing from game_data.h', { 'build/generated/game_data.h' => sub { s/^#define CODESET_FUNCTION_MY_FN\t\(0\)\n//m } }, 'B-13' );
+v128( 'B-13 extra table entry', { 'build/generated/game_data.c' => sub { s/(\t\{ .bank_num = 6.*\n)/$1$1/ } }, 'B-13' );
+v128( 'B-13 no codesets', { 'build/generated/bank_bins.cfg' => sub { s/^codeset.*\n//m },
+        'build/generated/game_data.c' => "// No codesets defined\n", 'build/generated/game_data.h' => sub { s/^.*CODESET_FUNCTION.*\n//mg } } );
+# D-29 if datagen allowed codeset 1: banktool puts it in bank 1, datagen
+# writes .bank_num 0 (its list has no entry 1), codeset.c has no entry 1
+v128( 'B-13 second codeset (D-29)', {
+        'build/generated/bank_bins.cfg' => sub { $_ .= "codeset 1 build/generated/bank_1.bin 1\n" },
+        'build/generated/codesets/codeset_1.map' => addr( '_all_codeset_assets', 0xC000, 'codeset_data_asm', 'code_compiler', 'codeset_data.asm:14' )
+            . addr( '_my_fn2', 0xC009, 'user_functions_c', 'code_compiler', 'user_functions.c:747' ),
+        'build/generated/game_data.h' => sub { $_ .= "#define CODESET_FUNCTION_MY_FN2\t(1)\n" },
+        'build/generated/game_data.c' => sub { s/(\n\};)/\n\t{ .bank_num = 0, .local_function_num = 0 },$1/ } }, 'B-13' );
 
 # B-22
 verdicts( 'B-22 not run without -u', tree( \%t128 ), [], want( \@c128 ) );
@@ -305,11 +393,13 @@ v22( 'B-22 code_compiler tail missing', sub { s/^__code_compiler_tail.*\n//m }, 
 v22( 'B-22 codeset_N code is not test code', sub { s{build/game_src/test\.c}{build/game_src/codeset_0/test.c}g; s{build/game_src/rt\.c}{build/game_src/codeset_0/rt.c} }, 'FAIL' );
 verdicts( 'B-22 not run on 48K', tree( \%t48 ), [ '-u' ], want( \@c48 ) );
 
-# B-02
+# B-02 (the logs show section-check ran: B-16b passes, if there is a log)
 sub v02 {
     my ( $name, $log, $verdict, @args ) = @_;
+    $log .= "Checking all compiler sections in MMAP.INC...\n" if defined $log;
     my $dir = tree( \%t48, 'build.log' => $log );
-    verdicts( $name, $dir, [ '-l', "$dir/build.log", @args ], { %{ want( \@c48 ) }, 'B-02' => $verdict } );
+    verdicts( $name, $dir, [ '-l', "$dir/build.log", @args ],
+        { %{ want( \@c48 ) }, 'B-02' => $verdict, 'B-16b' => defined $log ? 'PASS' : 'FAIL' } );
 }
 v02( 'B-02 allowlisted warnings', $t128{'build.log'}, 'PASS' );
 v02( 'B-02 new warning', "game_src/x.c:3: warning 158: overflow in implicit constant conversion\n", 'FAIL' );
@@ -342,7 +432,7 @@ v09( 'B-09 IV table not 256-aligned', [ qw( 0x8001 0x81 0x8181 0x8184 ) ], {}, '
 v09( 'B-09 ISR address not byte*0x101', [ qw( 0x8000 0x81 0x8182 0x8184 ) ], {}, 'B-09' );
 v09( 'B-09 code not at ISR+3', [ qw( 0x8000 0x81 0x8181 0x8185 ) ], {}, 'B-06', 'B-09' );
 v09( 'B-09 IV table too close to the ISR', [ qw( 0x8100 0x81 0x8181 0x8184 ) ], {}, 'B-08', 'B-09' );
-v09( 'B-09 iv_table_addr missing', [ undef, qw( 0x81 0x8181 0x8184 ) ], {}, 'B-08', 'B-09' );
+v09( 'B-09 iv_table_addr missing', [ undef, qw( 0x81 0x8181 0x8184 ) ], {}, 'B-04', 'B-08', 'B-09' );
 
 # B-10: the loader slot is main org - loader org (128K: 0x184 bytes, 48K: 0x100)
 v128( 'B-10 128K loader filling its slot', { 'build/generated/asmloader/asmloader.bin' => 0x184 } );
@@ -384,6 +474,23 @@ v11( 'B-11 SUB not loaded', { 'build/generated/sub_buf.bin' => 300, 'build/gener
         'game.tap' => tap_bytes( @tap128 ) }, 'FAIL' );
 verdicts( 'B-11 48K SUB loaded', tree( \%t48, 'build/generated/sub_buf.bin' => 300 ), [], want( \@c48 ) );
 verdicts( 'B-11 48K block size differs', tree( \%t48, 'game.tap' => tap_bytes( [ PROGRAM => 38 ], [ CODE => 0x5E00, 23 ], 99 ) ), [], want( \@c48, 'B-11' ) );
+
+# B-11: a SUB with LOAD_ADDRESS 0xC000 (loaded with bank 0 paged in) is not a bank load
+v11( 'B-11 SUB at 0xC000', { 'build/generated/sub_buf.bin' => 300, 'build/generated/asmloader/asmloader.asm' => sub { s/ld ix,0xd1ed/ld ix,0xc000/ } }, 'PASS' );
+v11( 'B-11 SUB at 0xC000 with bank 6 paged in', { 'build/generated/sub_buf.bin' => 300,
+        'build/generated/asmloader/asmloader.asm' => sub { s/    ld a,0xff\n    ld de,300\n    ld ix,0xd1ed/    ld a,6\n    call bswitch\n    ld a,0xff\n    ld de,300\n    ld ix,0xc000/ } }, 'FAIL' );
+
+# B-16a (128K) and B-16b: lowmemcheck and section-check output in the build log
+sub v16 {
+    my ( $name, $edit, @fail ) = @_;
+    my $dir = tree( \%t128, 'build.log' => $edit );
+    verdicts( $name, $dir, [ '-l', "$dir/build.log" ], want( [ @c128, qw( B-02 B-16a B-16b ) ], @fail ) );
+}
+v16( 'B-16a lowmemsym.pl warning', sub { s/LOWMEM symbols\.\.\.OK\n/LOWMEM symbols...\n** Warning: symbol 'init_datasets' linked at address \$C012\n/ }, 'B-02', 'B-16a' );
+v16( 'B-16a lowmemcheck did not run', sub { s/^Checking LOWMEM.*\n//m }, 'B-16a' );
+v16( 'B-16b section-check finding', sub { s/(MMAP\.INC\.\.\.\n)/$1** Section 'code_arch' is not present in mmap.inc\n/ }, 'B-16b' );
+v16( 'B-16b section-check did not run', sub { s/^Checking all compiler.*\n//m }, 'B-16b' );
+v16( 'B-16 missing log', undef, 'B-02', 'B-16a', 'B-16b' );
 
 # B-17: tools/check_banked_code_definitions.pl on the generated definitions
 v128( 'B-17 wrong BANKED_FUNCTION_MAX_ID', { 'build/generated/banked_function_defs.h' => sub { s/MAX_ID 1/MAX_ID 2/ } }, 'B-17' );
