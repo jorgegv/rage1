@@ -1,0 +1,122 @@
+# RAGE1 test suite
+
+The design is `doc/testing/TEST-PLAN.md`. This file explains how to run the
+tests, how to add one, and what the results mean.
+
+The other contents of `tests/` (`00regression/`, `cbd_compress/`, the experiments...)
+belong to the old setup. Task 10 of the plan moves or removes them.
+
+## Running
+
+Run these from the repository root, always with `LANG=C`:
+
+| Command | Runs |
+|---|---|
+| `make test` | tiers B (native targets) + T + U (primary targets) + I |
+| `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (nightly) |
+| `make test-build [FULL=1]` | tier B, build tests (`tests/build/run.sh`) |
+| `make test-tools` | tier T, tool tests (`prove -r tests/tools`) |
+| `make test-units [ONLY=prog,...] [FULL=1]` | tier U, subsystem programs (`tests/lib/run-units.sh`) |
+| `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |
+| `make test-perf` | tier P, performance, coverage and soak |
+| `make test-update-refs ONLY=...` | regenerates the reference files of the named tests |
+
+A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.
+`make test` runs every tier even when one fails, then lists the tiers that
+failed. Run output goes to `tests/results/`, which is gitignored.
+
+Tiers U and I need JNEXT and an SD-card image (`$JNEXT`, `$JNEXT_SD_CARD`;
+see TEST-PLAN.md §3.4).
+
+- JNEXT version the references are made with: **1.5.1** (`JNEXT_VERSION`
+  in `tests/Makefile`).
+- Reference SD card: the image that `jnext --sdcard-download-confirm`
+  fetches, pinned by SHA-256. The hash is recorded here once the CI spike
+  (task 3) has fixed it. The image is never committed.
+
+Every reference change made by `make test-update-refs` must be reviewed
+before it is committed.
+
+## Verdicts
+
+A run reports one line per test case: `CASE <id> PASS`, `CASE <id> FAIL
+<details>` or `CASE <id> SKIP <reason>`. The runner checks these lines
+against the test's `test.conf`:
+
+| Verdict | Meaning | Fails the run |
+|---|---|---|
+| `PASS` | the case passed | no |
+| `FAIL` | the case failed, and is not listed in `XFAIL` | yes |
+| `XFAIL` | the case failed, and is listed in `XFAIL` for this variant and target (known defect, names an issue) | no |
+| `XPASS` | the case is listed in `XFAIL` but passed: the defect is fixed, so remove the `XFAIL` entry | yes |
+| `MISSING` | the case is listed in `CASES_<variant>` but never reported | yes |
+| `SKIP` | a missing optional prerequisite, or a behaviour under investigation (`CASE <id> SKIP #171`); always has a reason | no, unless every case of the run is skipped |
+| `ERROR` | runner error: the case was reported twice, was reported but is not listed for that variant/target (build checks `B-nn` excepted), or its CASE line is malformed | yes |
+
+The run also fails, with a `PROBLEM` line, on any of these:
+
+- JNEXT exit status other than 0 or 3: 1 (load, script or capture error),
+  2 (runner setup error), 124 (wall-clock timeout), or 128+N (signal N).
+- A `SCRIPT ERROR` or missing-card line (`will not boot`, `could not extract`)
+  in `run.log`.
+- An `ASSERT FAILED` or `SCRIPT STOP` line with exit status 0.
+- A `MUTATE` line in `run.log` other than input (`key matrix`, `key pulse`,
+  `joystick`), or a `MUTATE reg HL` that does not come right after a
+  `SRAND` log line. `MUTATES=1` in `test.conf` turns this check off.
+
+**Exit status 3** (a guard `stop`, a failed assert, or the frame bound
+reached) is accounted as `RUN ... XFAIL` only when the runtime cases that did
+not pass are at least one and are all `XFAIL`-listed. Runtime cases are all
+cases except the build checks `B-nn`, and "did not pass" means reported
+`FAIL` or never reported. When that holds, the unreported cases become
+`XFAIL`. Otherwise the run fails and the unreported cases are `MISSING`.
+Exit 3 with every case passed is a failure.
+
+Tier T uses Perl `TODO` blocks for known failures. `make test-tools` fails
+when `prove` reports a passing TODO test (the XPASS rule).
+
+## test.conf
+
+Tier U example (`tests/units/<program>/test.conf`, sourced by bash):
+
+```bash
+VARIANTS="always@48:sp1,48:jsp,128:sp1 right31@48:sp1"   # every variant with its targets (full matrix)
+PRIMARY="always@48:sp1 right31@48:sp1"                    # variant@target pairs run on every push
+FRAMES=3000                                               # JNEXT exit bound, in frames
+MUTATES=0                                                 # 1 = the script changes machine state on purpose (say why)
+CASES_always="U-bullet-01 U-bullet-02 U-bullet-04@128:sp1" # @target[,target]: only on those targets
+CASES_right31="U-bullet-03"
+XFAIL="U-bullet-03@right31:#123"                          # <case>[@<variant>][@<target>]:#<issue> (or :D-nn)
+POSTCHECK="postcheck.sh"                                  # optional host-side checks, print CASE lines
+```
+
+Targets are `48:sp1`, `48:jsp`, `128:sp1` and `128:jsp` (written `48-sp1`
+in file and directory names). Tier I `test.conf` files have no variants:
+`GAME`, `RELEASE`, `FRAMES`, `CASES`, `XFAIL`, `MUTATES`, `POSTCHECK`,
+`SHARED`. A malformed `test.conf` is rejected with an `ERROR:` line.
+
+## Adding a test
+
+- Find the test's ID and tier in TEST-PLAN.md. Every test there has an ID,
+  and Appendix D is the checklist.
+- **Tier T:** add `tests/tools/<ID>.t` (Perl `Test::More`), with its
+  fixtures under `tests/tools/fixtures/<name>/`. Mark a known defect with a
+  `TODO` block that names the issue.
+- **Tier U:** add the case to the program under `tests/units/<program>/`,
+  then list it in `CASES_<variant>` for every variant that runs it. A known
+  defect goes into `XFAIL` with its issue number, or `D-nn` until the issue
+  is filed.
+- **Tier I:** add `tests/integration/<game>-<scenario>/` with `test.conf`,
+  `test.jds` and `ref/`.
+- Shell runners source `tests/lib/testlib.sh` and use its functions:
+  `tl_conf_load`, `tl_conf_pairs`, `tl_conf_cases`, `tl_xfail_issue`,
+  `tl_account <variant> <target> <jnext-exit|-> <run-dir> [extra CASE files...]`
+  and `tl_summary`. The comments in that file describe each function.
+  `tl_account` reads `<run-dir>/run.log` and `<run-dir>/magic.out`, which
+  `tests/lib/jnext.sh` writes. Build checks, `scrcmp.pl` and POSTCHECK output
+  are passed in as extra files.
+- T-lib-01 (`tests/tools/T-lib-01.t`) tests the accounting. When you change
+  `testlib.sh`, add a fixture scenario under
+  `tests/tools/fixtures/lib-01/sNN-<name>/`: `args`, `run.log` /
+  `magic.out` / other CASE output, optionally `test.conf`, and the exact
+  `expected` output.

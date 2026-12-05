@@ -329,8 +329,10 @@ runner checks each case against `test.conf`:
   capture, and a `.scr` case with neither are all FAILs (only
   `test-update-refs` writes missing references). The
   case's other checks report under `<id>`.
-- `SKIP` only for a missing optional prerequisite, always with the reason; a
-  run in which everything is skipped fails.
+- `SKIP` only for a missing optional prerequisite, or for a behaviour under
+  investigation (owner decision 2026-12-05: issues #169–#176; the case reports
+  `CASE <id> SKIP #<issue>` until it is decided), always with the reason; a
+  run in which everything is skipped, or with no case listed or reported, fails.
 - A case reports once per run. `USER_GAME_INIT` runs once per game, so in
   programs that play more than one game the `rt` cases there are guarded by
   a run-once flag; a case reported twice is a runner error.
@@ -344,6 +346,25 @@ runner checks each case against `test.conf`:
 The runner prints one line per case and a summary, and exits non-zero on any
 `FAIL`, `XPASS`, `MISSING` or abnormal JNEXT exit. (JUnit XML is not needed:
 GitHub Actions uses the exit status and the logs.)
+
+**Where the accounting runs** (task 1, as built). `tests/lib/testlib.sh`
+owns every verdict: `tl_account <variant> <target> <jnext-exit|-> <run-dir>
+[extra CASE files...]` reads `<run-dir>/run.log` and `<run-dir>/magic.out`
+(written by `jnext.sh`), extracts the `CASE` lines from them and from the
+extra files (build checks, `scrcmp.pl`, POSTCHECK), and applies the
+`run.log` checks of §3.4 itself: `SCRIPT ERROR` and the missing-card lines
+always fail the run, `ASSERT FAILED` / `SCRIPT STOP` fail it on exit 0,
+and the MUTATE check. `jnext.sh` does no parsing: it returns JNEXT's raw exit
+status (124 on the wall-clock timeout, 2 when JNEXT could not be started),
+which `tl_account` takes as given. `-` means no emulator run (failed build,
+tier B). Runner errors (duplicate, unlisted or malformed `CASE` lines) are
+reported as `ERROR`. An `XFAIL` entry names `#<issue>`, or `D-nn` until the
+issue is filed (owner decision 2026-12-05). A tier whose runner does not
+exist yet makes its `make test-*` target print `NOT IMPLEMENTED` and fail.
+`make test` runs every tier and fails if any tier failed. T-lib-01 is
+`tests/tools/T-lib-01.t`, with one fixture directory per scenario under
+`tests/tools/fixtures/lib-01/`. `EV` lines are not accounted: parity
+is checked by POSTCHECK.
 
 ### 3.4 JNEXT runner (`tests/lib/jnext.sh`)
 
@@ -1270,7 +1291,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Phase 0 — infrastructure**
 
-1. (M) `tests/` layout, `tests/Makefile`, top-level `make test*` targets, `testlib.sh` with per-case accounting (and T-lib-01) (PASS/FAIL/XFAIL/XPASS/MISSING/SKIP), `test.conf` parsing (variants, targets, cases with `@target`, PRIMARY, XFAIL keys, FRAMES, MUTATES, POSTCHECK), `tests/README.md`.
+1. (M) `tests/` layout, `tests/Makefile`, top-level `make test*` targets, `testlib.sh` with per-case accounting (and T-lib-01) (PASS/FAIL/XFAIL/XPASS/MISSING/SKIP), `test.conf` parsing (variants, targets, cases with `@target`, PRIMARY, XFAIL keys, FRAMES, MUTATES, POSTCHECK), `tests/README.md`. `testlib.sh` also extracts the `CASE` lines from `run.log`/`magic.out` and applies the `run.log` checks (fail-safes, missing-card lines, MUTATE); see §3.3, "Where the accounting runs".
 2. (M) `tests/lib/jnext.sh`: binary and SD-card discovery and validation, per-run `JNEXT_CONFIG_DIR`, frame bound, log fail-safes, CASE/EV line parsing, MUTATE check, magic port check, artifacts.
 3. (M) CI spike: a throw-away boot test of `minimal` in GitHub Actions with pinned JNEXT and SD card; measure build/run times; answer Q1/Q2; set the §9 budgets.
 4. (M) `tests/lib/rt/` (incl. `rt_reset_game`), `tests/lib/offsets.c` + offset extraction, `tests/lib/jdspp.pl` (symbols, banked pages, `@@opt:`, `#include`) with T-lib-03.

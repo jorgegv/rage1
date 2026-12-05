@@ -1,0 +1,4 @@
+FAIL    U-x-01 [plain@48:sp1] check=2 got=1 want=0
+PASS    U-x-07 [plain@48:sp1]
+PASS    U-x-02.scr [plain@48:sp1]
+RUN     [plain@48:sp1] FAIL

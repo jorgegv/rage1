@@ -1,0 +1,90 @@
+################################################################################
+##
+## RAGE1 test suite entry points (doc/testing/TEST-PLAN.md §3.3)
+## Included from the top Makefile; run from the repository root.
+##
+## A tier whose runner does not exist yet reports NOT IMPLEMENTED and fails:
+## a missing tier is never a silent pass.
+##
+################################################################################
+
+# JNEXT version the reference files were made with (§3.4); jnext.sh warns on a mismatch
+JNEXT_VERSION		= 1.5.1
+export JNEXT_VERSION
+
+TESTS_DIR		= tests
+TEST_RESULTS_DIR	= $(TESTS_DIR)/results
+FULL			?= 0
+ONLY			?=
+
+.PHONY: test test-full test-build test-tools test-units test-integration test-perf test-update-refs
+
+# tiers B (native targets) + T + U (primary targets) + I; every tier runs even if one fails
+test:
+	failed=""; \
+	for t in test-build test-tools test-units test-integration; do \
+		echo "===== make $$t"; \
+		$(MYMAKE) $$t FULL=$(FULL) ONLY=$(ONLY) || failed="$$failed $$t"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "===== make test: FAILED:$$failed"; exit 1; fi; \
+	echo "===== make test: all tiers passed"
+
+# make test with FULL=1 everywhere, plus tier P (the nightly job)
+test-full:
+	failed=""; \
+	$(MYMAKE) test FULL=1 ONLY=$(ONLY) || failed="$$failed test"; \
+	echo "===== make test-perf"; \
+	$(MYMAKE) test-perf || failed="$$failed test-perf"; \
+	if [ -n "$$failed" ]; then echo "===== make test-full: FAILED:$$failed"; exit 1; fi; \
+	echo "===== make test-full: all tiers passed"
+
+# tier B: build tests (FULL=1 adds the forced-target builds)
+test-build:
+	if [ -x $(TESTS_DIR)/build/run.sh ]; then \
+		FULL=$(FULL) $(TESTS_DIR)/build/run.sh; \
+	else \
+		echo "NOT IMPLEMENTED: tier B ($(TESTS_DIR)/build/run.sh does not exist yet)"; exit 1; \
+	fi
+
+# tier T: tool tests; a passing TODO test (XPASS) fails the run
+test-tools:
+	mkdir -p $(TEST_RESULTS_DIR)
+	status=0; prove -r $(TESTS_DIR)/tools >$(TEST_RESULTS_DIR)/tools.log 2>&1 || status=$$?; \
+	cat $(TEST_RESULTS_DIR)/tools.log; \
+	if grep -q 'TODO passed' $(TEST_RESULTS_DIR)/tools.log; then \
+		echo "XPASS: a TODO test passed: remove its TODO marker"; status=1; \
+	fi; \
+	exit $$status
+
+# tier U: subsystem test programs (ONLY=prog,... FULL=1)
+test-units:
+	if [ -x $(TESTS_DIR)/lib/run-units.sh ]; then \
+		FULL=$(FULL) ONLY=$(ONLY) $(TESTS_DIR)/lib/run-units.sh; \
+	else \
+		echo "NOT IMPLEMENTED: tier U ($(TESTS_DIR)/lib/run-units.sh does not exist yet)"; exit 1; \
+	fi
+
+# tier I: integration tests (ONLY=...)
+test-integration:
+	if [ -x $(TESTS_DIR)/lib/run-integration.sh ]; then \
+		ONLY=$(ONLY) $(TESTS_DIR)/lib/run-integration.sh; \
+	else \
+		echo "NOT IMPLEMENTED: tier I ($(TESTS_DIR)/lib/run-integration.sh does not exist yet)"; exit 1; \
+	fi
+
+# tier P: performance, coverage and soak
+test-perf:
+	echo "NOT IMPLEMENTED: tier P (tasks 42-44)"; exit 1
+
+# regenerate the reference files of the named tests (ONLY= required); review before committing
+test-update-refs:
+	if [ -z "$(ONLY)" ]; then echo "ERROR: make test-update-refs needs ONLY=<test>[,<test>...]"; exit 1; fi
+	failed=""; \
+	for r in run-units.sh run-integration.sh; do \
+		if [ -x $(TESTS_DIR)/lib/$$r ]; then \
+			UPDATE_REFS=1 ONLY=$(ONLY) $(TESTS_DIR)/lib/$$r || failed="$$failed $$r"; \
+		else \
+			echo "NOT IMPLEMENTED: $(TESTS_DIR)/lib/$$r does not exist yet"; failed="$$failed $$r"; \
+		fi; \
+	done; \
+	if [ -n "$$failed" ]; then echo "make test-update-refs: FAILED:$$failed"; exit 1; fi
