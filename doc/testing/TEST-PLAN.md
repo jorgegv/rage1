@@ -400,8 +400,10 @@ exist yet makes its `make test-*` target print `NOT IMPLEMENTED` and fail.
 `tests/tools/fixtures/lib-01/`. `tl_ev_lines` extracts the `EV` lines
 the same way, for POSTCHECK; they are not accounted.
 
-**Reference update, tier U** (task 7, as built). `make test-update-refs
-ONLY=U-x-nn,...` runs `tests/lib/run-units.sh` with `UPDATE_REFS=1`: every
+**Reference update, tier U** (task 7, as built). `make test-update-refs`
+sends `U-*` names to `tests/lib/run-units.sh` and `I-*` names to
+`tests/lib/run-integration.sh` (any other name that is not a tier T test is
+an error); `ONLY=U-x-nn,...` runs `run-units.sh` with `UPDATE_REFS=1`: every
 variant@target of `VARIANTS` (full matrix) whose `CASES_*` lists a named
 case (`U-x-nn` or `U-x-nn.scr`) is run, and before `scrcmp.pl` each capture
 `<name>.scr` of a named case is copied, with its `.pos` (a `.pos` the run
