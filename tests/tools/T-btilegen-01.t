@@ -15,6 +15,11 @@
 # FILE is the argument and XPOS/YPOS/WIDTH/HEIGHT are col/row/width/height x 8,
 # inside the PNG (size read with GD); the block's comment repeats the tiledef
 # line with blanks collapsed.
+#
+# Updating the golden: UPDATE_REFS=1 (make test-update-refs) does not apply
+# to this test.  `make build-mapgen` (also run by `make all-test-builds`)
+# rewrites autobtiles.gdata in place with the same command line; review the
+# diff and commit it.
 
 use strict;
 use warnings;

@@ -32,7 +32,14 @@
 #    (obstacles), hotzone outlines green (drawn last), black elsewhere
 #    (doc/MAPGEN.md "--generate-check-map").
 # Not checked: that auto hotzones cover only background ("holes"); they do
-# not (T-mapgen-02, NEW defect).
+# not: D-51 (#192), XFAIL in T-mapgen-02.  The golden and the count of 14
+# border hotzones encode D-51: 4 of the 14 are on the 2 demo borders that are
+# walled top to bottom, so fixing D-51 changes the golden and that count.
+#
+# Updating the golden: UPDATE_REFS=1 (make test-update-refs) does not apply
+# to this test.  The golden is games/mapgen/game_data itself: `make
+# build-mapgen` (also run by `make all-test-builds`) regenerates it in place
+# with these same command lines; review the diff and commit it.
 
 use strict;
 use warnings;
@@ -330,7 +337,9 @@ is( scalar( keys %green ), 1, 'the map has one green rectangle (a user hotzone)'
     }
     is( join( "\n", @bad ), '', 'hotzones: user hotzone without rule; border hotzones paired, with a warp just outside the linked one' );
     is( scalar( keys %green ), 0, 'the green rectangle is a hotzone with its exact box' );
-    # 7 borders between the 2x3 screens, one hotzone on each side
+    # 7 borders between the 2x3 screens, one hotzone on each side; 2 of them
+    # (StartScreen-AutoScreen_001_000, Dungeon-AutoScreen_001_002) are walled
+    # end to end and get hotzones only because of D-51 (#192)
     is( scalar( @pairs ), 14, '14 border hotzones (7 shared borders x 2 sides)' );
 }
 

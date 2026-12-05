@@ -14,13 +14,13 @@
 #    BTILE PNG without its .tiledef, or missing; map pixel size not a multiple
 #    of 8, cell size not a multiple of the screen size; a MAPDEF screen outside
 #    the map; a map cell that is no BTILE ("report that some of the BTILEs
-#    could not be identified", MAPGEN-DESIGN.md: XFAIL, NEW defect);
+#    could not be identified", MAPGEN-DESIGN.md: XFAIL D-50 (#191));
 #  - options: --game-area-top/left offset ROW/COL (cells; the HOTZONE X/Y
 #    offset is checked by T-mapgen-01); --generate-check-map; without --auto-hotzones only drawn
 #    hotzones exist, a drawn one across a border is split in two with warp
 #    rules; --hotzone-color; --auto-hotzone-width; --auto-hotzones on a border
 #    with no background hole gives no hotzone ("tries to find holes between
-#    screens", MAPGEN.md: XFAIL, NEW defect: the border is never checked).
+#    screens", MAPGEN.md: XFAIL D-51 (#192): the border is never checked).
 
 use strict;
 use warnings;
@@ -146,7 +146,7 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
     TODO: {
         # (a fix must still accept cells of the hotzone colour: drawn hotzones are no BTILEs either)
-        local $TODO = 'NEW: a map cell matching no BTILE is dropped without a message (mapgen.pl:802 marks it checked before the lookup at :814)';
+        local $TODO = 'D-50 (#191): a map cell matching no BTILE is dropped without a message (mapgen.pl:802 marks it checked before the lookup at :814)';
         isnt( $res->{'status'}, 0, 'unknown cell: non-zero exit' );
         like( $res->{'all'}, qr/\(4,\s*5\)|row 4.*col(umn)? 5/i, 'unknown cell: reported with its position' );
     }
@@ -215,7 +215,7 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     my $res = mapgen( $dir, @STD, '--auto-hotzones', 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, 'walled border: exit 0' ) or diag( $res->{'all'} );
     TODO: {
-        local $TODO = 'NEW: --auto-hotzones never looks for background holes (mapgen.pl:1393-1424 adds the whole border; --auto-hotzone-bgcolor unused)';
+        local $TODO = 'D-51 (#192): --auto-hotzones never looks for background holes (mapgen.pl:1393-1424 adds the whole border; --auto-hotzone-bgcolor unused)';
         unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/HOTZONE/, 'walled border: no HOTZONE' );
         unlike( gdata( $dir, 'flow/AutoScreen_000_000.gdata' ), qr/WARP_TO_SCREEN/, 'walled border: no warp rule' );
     }
