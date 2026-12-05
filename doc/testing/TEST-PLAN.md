@@ -851,7 +851,19 @@ any engine change. The suite is designed so that none of this breaks it:
 
 ## 4. Tier B — build tests
 
-Run by `tests/build/run.sh`; invariants are checked by
+Run by `tests/build/run.sh` (task 12, as built): it builds every
+configuration of §4.1 except the tier U programs, one at a time in the
+shared `build/`, each into `tests/results/build/<tag>/build.log` (`<tag>`
+is `<game>`, `<game>@release` or `template`); a build reports `CASE
+B-01@<tag> PASS|FAIL` and, if it built, the `buildcheck.pl -t <tag> -l
+<log>` checks; each build is accounted as one run with `tl_account` (jnext
+status `-`) against `tests/build/test.conf`, and `tl_summary` gives the
+verdict. Release builds are staged in `tests/results/build/<game>@release/game/`
+(a copy of `games/<game>` with the `DEBUG_AREA` line removed from
+`Game.gdata`; the runner fails if there is none to remove), the template in
+`tests/results/build/template/game/` (`make new-game`). Tier U builds report
+their own B-01 and build checks (§3.2 step 5); `FULL=1` is accepted and
+reserved for B-21 (task 14). Invariants are checked by
 `tests/lib/buildcheck.pl`, which reads the map files,
 `build/generated/features.h`, bank/dataset/codeset binaries,
 `bank_bins.cfg`, the TAP and `etc/rage1-config.yml`. `buildcheck.pl` also
@@ -860,12 +872,13 @@ runs after every tier U build.
 `buildcheck.pl [-d build_dir] [-u] [-t tag] [-l build.log]` reads a
 finished build laid out like the repository after `make build` (`-d`,
 default `.`), prints one `CASE B-nn[@tag] PASS|FAIL <details>` line per
-check that applies to the build's target (B-05, B-08: 128K; B-06, B-07:
-all; B-22: 128K with `-u`; B-02 with `-l`) and exits 1 if any failed.
+check that applies to the build's target (B-05, B-08, B-09: 128K; B-06,
+B-07, B-10, B-11, B-17: all; B-22: 128K with `-u`; B-02 with `-l`) and
+exits 1 if any failed.
 `-t <game>` gives the tier B IDs `B-nn@<game>`. Addresses and limits come
-from the map files, `build/generated/` and `etc/rage1-config.yml`; the only
-constants in the script are the 16K bank size and the 0xC000 paging
-window. Two values are not stated by any build output and are read from
+from the map files, `build/generated/`, `game.tap` and
+`etc/rage1-config.yml`; the only constants in the script are the 16K bank
+size, the 0xC000 paging window and the 257-byte IM2 vector table. Two values are not stated by any build output and are read from
 engine source: the 48K IV table address (`engine/src/interrupts.c`, the
 `IV_ADDR` paired with the `ISR_ADDR` that equals the map's `REGISTER_SP`)
 and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
@@ -893,9 +906,9 @@ and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
 | B-07 | P1 | main binary + BSS end below the next fixed structure: 48K SP1 → IV table 0xD000 (and SP1 data 0xD1ED); 48K JSP → IV table 0xE000 (and JSP data start, taken from the JSP build); 128K SP1 → SP1 data 0xD1ED; 128K JSP → JSP data start (0xE840 today). The end is the highest `__<section>_tail` in `main.map`; SP1 data is the lowest `SP1V_*` data address and JSP data the lowest `_jsp_*` constant in `main.map`; the 48K IV table comes from engine source (§4). Nothing checks this today. |
 | B-08 | P1 | 128K heap: `heap_start + heap_size == IV_TABLE_ADDR`; heap does not overlap the largest actual dataset (the same bound as B-04, checked from the heap side). Heap start and size are the `heap_init()` arguments as compiled in `engine/src/memory.c.lis`; the size must also equal `BUILD_MAX_HEAP_SPRITE_USAGE` (`game_data.h`). A dataset ends at its highest section tail in `dataset_N.map` (BSS included), at least at its base plus the size of `dataset_N.bin.save` |
-| B-09 | P1 | `etc/rage1-config.yml` interrupt constraints: IV table 256-aligned, `isr_vector_address == isr_vector_byte * 0x101`, `base_code_address == isr_vector_address + 3`, stack region between the IV table end and the ISR holds the configured stack size |
-| B-10 | P1 | loader fits: assembled asm loader size ≤ main org − loader org (48K: 256 bytes; 128K: 388 bytes; sub_bufs_128 uses 271 today) |
-| B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs) |
+| B-09 | P1 | `etc/rage1-config.yml` interrupt constraints (`interrupts_128`, checked on every 128K build): IV table 256-aligned, `isr_vector_address == isr_vector_byte * 0x101`, `base_code_address == isr_vector_address + 3`, stack region between the IV table end (IV table + 257) and the ISR holds the configured stack size (`CRT_STACK_SIZE` in `main.map`), and the build's stack top (`REGISTER_SP` in `main.map`) is the ISR address |
+| B-10 | P1 | loader fits: assembled asm loader size (`asmloader.bin`) ≤ main org (`__CODE_head`) − loader org (`org` in `asmloader.asm`) (48K: 256 bytes; 128K: 388 bytes; sub_bufs_128 uses 271 today) |
+| B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs): the blocks fill the file; the first is a PROGRAM header; every header is followed by a data block of its length, and all headers come before the headerless blocks; one CODE header at the loader org, of `asmloader.bin`'s size; the headerless blocks equal the loader's `LD_BYTES` calls in number, order, size and flag; every `bank_N.bin` is loaded once, into bank N, with its size; main is loaded once at `__CODE_head` (128K: with bank 0 paged in); one other load per `sub_*.bin` |
 | B-12 | P1 | `dataset_info` (offsets/sizes from banktool) agrees with the position of each ZX0 blob in `bank_N.bin`; each blob decompresses (host `z88dk-dzx0`) byte-identical to `dataset_N.bin.save` |
 | B-13 | P2 | codeset bank consistency: bank of codeset N in `bank_bins.cfg` == `.bank_num` in the generated `all_codeset_functions` (they agree only by coincidence today, D-29) |
 | B-14a | P1 | reproducibility: two clean builds of `minimal` and of `default` give byte-identical `game.tap` — XFAIL D-02 |
@@ -903,7 +916,7 @@ and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
 | B-15 | P2 | `make build-mapgen` leaves `games/mapgen/` unchanged (`git diff --exit-code games/mapgen`) |
 | B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target) |
 | B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings — XFAIL D-22 (false positives: it does not follow `include`) |
-| B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed) |
+| B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed): `buildcheck.pl` runs it in the build directory, on every build (both targets generate the files it reads) |
 | B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`) |
 | B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning) |
 | B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 — XFAIL D-28 |
@@ -1008,7 +1021,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither |
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard ranges are added with the guards (task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
-| T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs) |
+| T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
 deliberate code write, IV-table write, jump to 0 and panic) before the
@@ -1490,7 +1503,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 1 — build tests (tier B) and fast CI**
 
 11. (S) `tools/tapdump.pl` test (T-tapdump-01), needed by B-11.
-12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds.
+12. (M) B-01, B-02, B-09, B-10, B-11, B-17; release configuration builds. Done: `tests/build/run.sh` (§4), B-09/B-10/B-11/B-17 in `buildcheck.pl` with fixture cases in `tests/tools/buildcheck.t` (T-lib-05).
 13. (M) B-04, B-12, B-13, B-14a/b, B-15, B-16a/b.
 14. (M) B-03, B-18, B-20, B-21 (+ B-19 optional).
 15. (M) CI `test-fast` job (B + T as they exist) on all pushes and PRs, pinned container; replaces `build-test-games`.

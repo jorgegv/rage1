@@ -16,14 +16,15 @@
 #   CASE B-nn[@tag] FAIL <details>
 # Exit status: 0 all checks passed, 1 some check failed, 2 usage error.
 #
-# Checks: B-05, B-06, B-07, B-08 (128K only: B-05, B-08), B-22 (-u, 128K
+# Checks: B-05 .. B-11, B-17 (128K only: B-05, B-08, B-09), B-22 (-u, 128K
 # only), B-02 (-l).  Addresses and limits come from the map files, the
-# generated files and etc/rage1-config.yml.  The only constants are the
-# hardware ones: the 16K bank size and the 0xC000 paging window.
+# generated files, game.tap and etc/rage1-config.yml.  The only constants are
+# the hardware ones: the 16K bank size, the 0xC000 paging window and the
+# 257-byte IM2 vector table.
 #
 # The build directory (-d) is laid out like the repository after a build:
-#   main.map, build/generated/..., engine/banked_code/banked_code.{bin,map},
-#   engine/src/memory.c.lis
+#   main.map, game.tap, build/generated/...,
+#   engine/banked_code/banked_code.{bin,map}, engine/src/memory.c.lis
 
 use strict;
 use warnings;
@@ -34,6 +35,7 @@ use YAML;
 
 my $bank_size     = 16384;     # 16K memory bank (hardware)
 my $bank_window   = 0xC000;    # paging window for banks 0-7 (hardware)
+my $iv_table_size = 257;       # IM2 vector table: 256 + 1 bytes (hardware)
 
 sub usage {
     print STDERR <<EOF;
@@ -43,6 +45,7 @@ usage: $0 [-d build_dir] [-c rage1-config.yml] [-e engine_dir] [-u] [-t tag]
   -c  RAGE1 config (default: <repo>/etc/rage1-config.yml)
   -e  engine source directory (default: <repo>/engine)
   -u  tier U build: also run B-22 (test code below 0xC000, 128K)
+      (B-05 .. B-11 and B-17 always run, those that apply to the target)
   -t  append \@<tag> to every case ID (e.g. the game name)
   -l  also run B-02 on this build log
   -a  B-02 allowlist (default: <repo>/tests/build/warnings.allow)
@@ -140,7 +143,7 @@ if ( not defined $target or not defined $main_map or not defined $cfg ) {
         ( defined $target ? () : "no ZX target in $gen/features.h" ),
         ( defined $main_map ? () : "cannot read $dir/main.map" ),
         ( defined $cfg ? () : "cannot read $config" ) );
-    report( $_, $why ) for qw( B-06 B-07 );
+    report( $_, $why ) for qw( B-06 B-07 B-10 B-11 B-17 );
     b02() if defined $opt{'l'};
     exit 1;
 }
@@ -363,6 +366,212 @@ if ( $target == 128 ) {
         }
     }
     report( 'B-08', @fails );
+}
+
+##
+## B-09: 128K interrupt configuration (etc/rage1-config.yml)
+##
+
+if ( $target == 128 ) {
+    my @fails;
+    my @missing = grep { not defined $int128->{ $_ } } qw( iv_table_addr isr_vector_byte isr_vector_address base_code_address );
+    if ( @missing ) {
+        push @fails, "interrupts_128 in $config lacks: @missing";
+    } else {
+        my $isr_byte = cfg_num( $int128->{'isr_vector_byte'} );
+        my $isr      = cfg_num( $int128->{'isr_vector_address'} );
+        push @fails, "iv_table_addr=" . hex4( $iv_table_128 ) . " not 256-aligned"
+            if $iv_table_128 % 256;
+        push @fails, "isr_vector_address=" . hex4( $isr ) . " want isr_vector_byte*0x101=" . hex4( $isr_byte * 0x101 )
+            if $isr != $isr_byte * 0x101;
+        push @fails, "base_code_address=" . hex4( $base_code_128 ) . " want isr_vector_address+3=" . hex4( $isr + 3 )
+            if $base_code_128 != $isr + 3;
+
+        # the stack grows down from the ISR address (the build's REGISTER_SP)
+        # towards the end of the IV table
+        my $sp    = sym( $main_map, 'REGISTER_SP' );
+        my $stack = sym( $main_map, 'CRT_STACK_SIZE' );
+        if ( not defined $sp ) {
+            push @fails, "REGISTER_SP not found in main.map";
+        } elsif ( $sp != $isr ) {
+            push @fails, "REGISTER_SP=" . hex4( $sp ) . " want isr_vector_address=" . hex4( $isr );
+        }
+        my $room = $isr - ( $iv_table_128 + $iv_table_size );
+        if ( not defined $stack ) {
+            push @fails, "CRT_STACK_SIZE not found in main.map";
+        } elsif ( $room < $stack ) {
+            push @fails, "stack room between IV table end=" . hex4( $iv_table_128 + $iv_table_size )
+                . " and ISR=" . hex4( $isr ) . " is $room bytes, CRT_STACK_SIZE=$stack";
+        }
+    }
+    report( 'B-09', @fails );
+}
+
+# number in asm or config syntax: 0x.., $.., decimal
+sub asm_num {
+    my $v = shift;
+    return $v =~ /^0x([0-9a-f]+)$/i ? hex( $1 ) : $v =~ /^\$([0-9a-f]+)$/i ? hex( $1 ) : $v =~ /^\d+$/ ? $v : undef;
+}
+
+my $loader_asm = slurp( "$gen/asmloader/asmloader.asm" );
+my ( $loader_org ) = defined $loader_asm ? map { asm_num( $_ ) } $loader_asm =~ /^\s*org\s+(\S+)/m : ();
+
+##
+## B-10: the asm loader fits between its org and the main binary
+##
+
+{
+    my @fails;
+    my $size = -s "$gen/asmloader/asmloader.bin";
+    my $main = sym( $main_map, '__CODE_head' );
+    push @fails, "no org in $gen/asmloader/asmloader.asm" if not defined $loader_org;
+    push @fails, "missing $gen/asmloader/asmloader.bin" if not defined $size;
+    push @fails, "__CODE_head not found in main.map" if not defined $main;
+    if ( not @fails ) {
+        if ( $main <= $loader_org ) {
+            push @fails, "main org=" . hex4( $main ) . " not above loader org=" . hex4( $loader_org );
+        } elsif ( $size > $main - $loader_org ) {
+            push @fails, "loader size=$size above its slot " . hex4( $loader_org ) . "-" . hex4( $main )
+                . " (" . ( $main - $loader_org ) . " bytes)";
+        }
+    }
+    report( 'B-10', @fails );
+}
+
+##
+## B-11: game.tap blocks match the load sequence of the asm loader
+##
+
+{
+    my @fails;
+
+    # TAP blocks, from tools/tapdump.pl: { flag, size (data bytes), type, length, start }
+    my @blocks;
+    my $tap = "$dir/game.tap";
+    my $tap_size = -s $tap;
+    if ( not defined $tap_size ) {
+        push @fails, "missing $tap";
+    } elsif ( open( my $fh, '-|', 'sh', '-c', 'exec "$1" "$2" "$3" 2>&1', 'sh', $^X, "$repo/tools/tapdump.pl", $tap ) ) {
+        while ( my $line = <$fh> ) {
+            if ( $line =~ /^Block #\d+: pos = (\d+), size = (\d+), flag = (\d+)/ ) {
+                push @blocks, { pos => $1, size => $2 - 2, flag => $3 };
+            } elsif ( @blocks and $line =~ /^\s+\[Header\] Type: (\w+), File Name: ".{10}", Length: (\d+)(?:.*Start Address: (\d+))?/ ) {
+                @{ $blocks[-1] }{qw( type length start )} = ( $1, $2, $3 );
+            }
+        }
+        close $fh;
+        push @fails, "tools/tapdump.pl failed on $tap" if $?;
+        push @fails, "no blocks in $tap" if not @blocks;
+        push @fails, "$tap: blocks end at " . ( $blocks[-1]{'pos'} + $blocks[-1]{'size'} + 4 ) . ", file size $tap_size"
+            if @blocks and $blocks[-1]{'pos'} + $blocks[-1]{'size'} + 4 != $tap_size;
+    } else {
+        push @fails, "cannot run tools/tapdump.pl: $!";
+    }
+
+    # headed blocks (loaded by BASIC) first, then the headerless ones (loaded by the asm loader)
+    my ( @headers, @headerless );
+    for ( my $i = 0; $i < @blocks; $i++ ) {
+        my $b = $blocks[ $i ];
+        if ( $b->{'flag'} != 0 ) {
+            push @headerless, $b;
+            next;
+        }
+        my $d = $blocks[ $i + 1 ];
+        if ( not defined $b->{'length'} ) {
+            push @fails, "block $i: unreadable header";
+        } elsif ( not defined $d or $d->{'flag'} == 0 or $d->{'size'} != $b->{'length'} ) {
+            push @fails, "block $i: header of length $b->{'length'} not followed by a data block of that size";
+        }
+        push @fails, "block $i: header after headerless blocks" if @headerless;
+        push @headers, $b;
+        $i++;
+    }
+    push @fails, "first block is not a PROGRAM header" if @blocks and ( $blocks[0]{'type'} // '' ) ne 'PROGRAM';
+
+    # the asm loader: one CODE block at its org, of its size
+    my $loader_size = -s "$gen/asmloader/asmloader.bin";
+    my @lh = grep { ( $_->{'type'} // '' ) eq 'CODE' and defined $loader_org and $_->{'start'} == $loader_org } @headers;
+    if ( @lh != 1 ) {
+        push @fails, "expected one CODE header at the loader org, found " . scalar( @lh );
+    } elsif ( not defined $loader_size or $lh[0]{'length'} != $loader_size ) {
+        push @fails, "loader CODE length=$lh[0]{'length'} want asmloader.bin size=" . ( $loader_size // 'missing' );
+    }
+
+    # loads in the asm loader: flag (A), size (DE), destination (IX), bank paged in
+    my ( $reg_a, $de, $ix, $bank );
+    my @loads;
+    foreach my $line ( split( /\n/, $loader_asm // '' ) ) {
+        $line =~ s/;.*//;
+        if    ( $line =~ /^\s*ld\s+a\s*,\s*(\S+)\s*$/i )   { $reg_a = asm_num( $1 ) }
+        elsif ( $line =~ /^\s*xor\s+a\s*$/i )             { $reg_a = 0 }
+        elsif ( $line =~ /^\s*call\s+bswitch\s*$/i )      { $bank = $reg_a }
+        elsif ( $line =~ /^\s*ld\s+de\s*,\s*(\S+)\s*$/i )  { $de = asm_num( $1 ) }
+        elsif ( $line =~ /^\s*ld\s+ix\s*,\s*(\S+)\s*$/i )  { $ix = asm_num( $1 ) }
+        elsif ( $line =~ /^\s*call\s+LD_BYTES\s*$/i )     { push @loads, { flag => $reg_a, size => $de, dest => $ix, bank => $bank } }
+    }
+    push @fails, "no LD_BYTES loads in asmloader.asm" if not @loads;
+
+    if ( @headerless != @loads ) {
+        push @fails, scalar( @headerless ) . " headerless blocks in game.tap, " . scalar( @loads ) . " loads in asmloader.asm";
+    }
+    foreach my $n ( 0 .. ( @headerless < @loads ? $#headerless : $#loads ) ) {
+        my ( $b, $l ) = ( $headerless[ $n ], $loads[ $n ] );
+        push @fails, "load $n: game.tap block size=$b->{'size'} flag=$b->{'flag'}, loader size="
+            . ( $l->{'size'} // '?' ) . " flag=" . ( $l->{'flag'} // '?' )
+            if not defined $l->{'size'} or not defined $l->{'flag'} or $b->{'size'} != $l->{'size'} or $b->{'flag'} != $l->{'flag'};
+    }
+
+    # what is loaded: every bank_N.bin once into its bank, main once (with
+    # bank 0 paged in on 128K), and one load per SUB
+    my $main = sym( $main_map, '__CODE_head' );
+    my %bank_bins = map { m{/bank_(\d+)\.bin$} ? ( $1 => -s $_ ) : () } glob( "$gen/bank_*.bin" );
+    my @subs = grep { m{/sub_\w+\.bin$} } glob( "$gen/sub_*.bin" );
+    my ( %banks_loaded, $n_main, $n_other );
+    foreach my $l ( @loads ) {
+        next if not defined $l->{'dest'};
+        if ( $target == 128 and $l->{'dest'} == $bank_window ) {
+            my $bn = $l->{'bank'} // -1;
+            $banks_loaded{ $bn }++;
+            if ( not defined $bank_bins{ $bn } ) {
+                push @fails, "load into bank $bn: no bank_$bn.bin";
+            } elsif ( defined $l->{'size'} and $l->{'size'} != $bank_bins{ $bn } ) {
+                push @fails, "load into bank $bn: size=$l->{'size'} want bank_$bn.bin size=$bank_bins{ $bn }";
+            }
+        } elsif ( defined $main and $l->{'dest'} == $main ) {
+            $n_main++;
+            push @fails, "main loaded with bank " . ( $l->{'bank'} // 'none' ) . " paged in, want bank 0"
+                if $target == 128 and ( $l->{'bank'} // -1 ) != 0;
+        } else {
+            $n_other++;
+        }
+    }
+    foreach my $bn ( sort { $a <=> $b } keys %bank_bins ) {
+        push @fails, "bank_$bn.bin loaded " . ( $banks_loaded{ $bn } // 0 ) . " times" if ( $banks_loaded{ $bn } // 0 ) != 1;
+    }
+    push @fails, "main loaded " . ( $n_main // 0 ) . " times" if ( $n_main // 0 ) != 1;
+    push @fails, ( $n_other // 0 ) . " other loads, " . scalar( @subs ) . " SUBs (sub_*.bin)" if ( $n_other // 0 ) != @subs;
+
+    report( 'B-11', @fails );
+}
+
+##
+## B-17: tools/check_banked_code_definitions.pl passes on the generated files
+##
+
+{
+    my @fails;
+    # the tool reads build/generated/... relative to the current directory
+    if ( open( my $fh, '-|', 'sh', '-c', 'cd "$1" && exec "$2" "$3" 2>&1', 'sh', $dir, $^X, "$repo/tools/check_banked_code_definitions.pl" ) ) {
+        my @out = <$fh>;
+        close $fh;
+        if ( $? ) {
+            chomp( @out );
+            push @fails, join( ' | ', grep { not /^Checking banked code definitions/ } @out ) || "exit status " . ( $? >> 8 );
+        }
+    } else {
+        push @fails, "cannot run tools/check_banked_code_definitions.pl: $!";
+    }
+    report( 'B-17', @fails );
 }
 
 ##
