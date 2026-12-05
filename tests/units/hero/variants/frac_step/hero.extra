@@ -1,0 +1,4 @@
+	// fractional and different steps (TEST-PLAN.md 6.4): 1.5 px is 0x0180
+	// in 8.8 fixed point; HSTEP != VSTEP so a swapped axis shows
+	HSTEP		1.5
+	VSTEP		1
