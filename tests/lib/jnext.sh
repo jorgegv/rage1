@@ -7,10 +7,11 @@
 # from run.log and magic.out.
 #
 # Exit status 2 means JNEXT was not started (bad usage, no binary, no SD card,
-# card checksum mismatch, missing input file); JNEXT itself never exits 2.
+# card checksum mismatch, missing input file); the JNEXT command run here only
+# exits 2 if the script does `exit 2`, which tests never use.
 #
 # Environment:
-#   JNEXT            JNEXT binary (default: jnext on PATH)
+#   JNEXT            JNEXT binary, a path or a command on PATH (default: jnext)
 #   JNEXT_SD_CARD    SD-card image (default: ~/.jnext/sdcard/jnext-sdcard.img,
 #                    then ~/.jnext/sdcard/cspect-next-1gb-fixed.img)
 #   JNEXT_SD_SHA256  if set, the card's SHA-256 must match it
@@ -56,6 +57,8 @@ done
     || { usage >&2; die "missing arguments"; }
 [[ "$MACHINE" == 48k || "$MACHINE" == 128k ]] || die "--machine must be 48k or 128k: $MACHINE"
 [[ "$FRAMES" =~ ^[1-9][0-9]*$ ]] || die "--frames must be a positive integer: $FRAMES"
+TIMEOUT="${JNEXT_TIMEOUT:-$((60 + FRAMES / 100))}"
+[[ "$TIMEOUT" =~ ^[1-9][0-9]*$ ]] || die "JNEXT_TIMEOUT must be a positive integer: $TIMEOUT"
 for f in "$TAP" "$MAP" "$SCRIPT"; do
     [[ -f "$f" && -r "$f" ]] || die "cannot read $f"
 done
@@ -64,11 +67,8 @@ MAP=$(realpath "$MAP")
 SCRIPT=$(realpath "$SCRIPT")
 
 # Binary
-BIN="${JNEXT:-}"
-if [[ -z "$BIN" ]]; then
-    BIN=$(command -v jnext) || die "jnext not found: set JNEXT or put jnext on PATH"
-fi
-[[ -f "$BIN" && -x "$BIN" ]] || die "JNEXT binary is not executable: $BIN"
+BIN=$(command -v "${JNEXT:-jnext}") || die "JNEXT binary not found: ${JNEXT:-jnext} (set JNEXT or put jnext on PATH)"
+[[ -f "$BIN" && -x "$BIN" ]] || die "JNEXT binary is not an executable file: $BIN"
 BIN=$(realpath "$BIN")
 
 # SD card, resolved from the real ~/.jnext before JNEXT_CONFIG_DIR is relocated
@@ -96,6 +96,7 @@ CFG="$OUT/jnext"
 rm -rf "$CFG"
 rm -f "$OUT/run.log" "$OUT/magic.out" "$OUT/jnext.out" "$OUT/test-main.map"
 mkdir "$CFG"
+echo '*' > "$CFG/.gitignore"    # never commit the card link a killed run may leave
 cp "$MAP" "$OUT/test-main.map"
 
 # Each run mounts its own hard link of the card; across filesystems the card
@@ -113,7 +114,7 @@ fi
 report() { echo "$*" | tee -a "$OUT/jnext.out"; }
 
 VERSION=$(env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen JNEXT_CONFIG_DIR="$CFG" \
-    "$BIN" --version 2>/dev/null | sed -n 's/^jnext \([0-9][^ ]*\).*/\1/p' | tail -n 1) || true
+    timeout -k 5 10 "$BIN" --version 2>/dev/null | sed -n 's/^jnext \([0-9][^ ]*\).*/\1/p' | tail -n 1) || true
 [[ -n "$VERSION" ]] || die "$BIN --version printed no jnext version"
 report "JNEXT binary: $BIN (jnext $VERSION)"
 if [[ -n "${JNEXT_VERSION:-}" && "$VERSION" != "$JNEXT_VERSION" ]]; then
@@ -121,18 +122,24 @@ if [[ -n "${JNEXT_VERSION:-}" && "$VERSION" != "$JNEXT_VERSION" ]]; then
 fi
 report "JNEXT card: $CARD${JNEXT_SD_SHA256:+ (SHA-256 checked)}$([[ "$RUN_CARD" == "$CARD" ]] && echo ' (no hard link: shared path)')"
 
-TIMEOUT="${JNEXT_TIMEOUT:-$((60 + FRAMES / 100))}"
 CMD=("$BIN" --headless --sdcard-readonly --sdcard "$RUN_CARD" --machine "$MACHINE"
      --load "$TAP" --map "$OUT/test-main.map" --script "$SCRIPT"
      --delayed-automatic-exit-frames "$FRAMES" --log-file "$OUT/run.log"
      --magic-port "$MAGIC_PORT" --magic-port-mode line "${EXTRA[@]}")
 report "JNEXT command: ${CMD[*]}"
 
-set +e
-( cd "$OUT" && env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen JNEXT_CONFIG_DIR="$CFG" \
-    timeout -k 10 "$TIMEOUT" "${CMD[@]}" 2> "$OUT/magic.out" )
-STATUS=$?
-set -e
+# JNEXT runs in the background so that a signal to the runner reaches it
+# (timeout runs in its own process group and forwards the signal).
+( cd "$OUT" && exec env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen JNEXT_CONFIG_DIR="$CFG" \
+    timeout -k 10 "$TIMEOUT" "${CMD[@]}" 2> "$OUT/magic.out" ) &
+JPID=$!
+# shellcheck disable=SC2329  # invoked by the INT and TERM traps
+on_signal() { kill -TERM "$JPID" 2>/dev/null || true; wait "$JPID" || true; exit "$1"; }
+trap 'on_signal 130' INT
+trap 'on_signal 143' TERM
+STATUS=0
+wait "$JPID" || STATUS=$?
+trap - INT TERM
 
 case "$STATUS" in
     0)   MEANING="clean exit" ;;

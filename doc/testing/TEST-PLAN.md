@@ -351,7 +351,8 @@ GitHub Actions uses the exit status and the logs.)
 runs JNEXT once and leaves the artifacts in the run directory. It does not
 judge the run: it exits with JNEXT's own status (124 when the wall-clock
 timeout fires; 2 when JNEXT was not started: bad usage, no binary, no card,
-card checksum mismatch, missing input; JNEXT itself never exits 2). Every
+card checksum mismatch, missing input; the JNEXT command exits 2 only on a
+script `exit 2`, which tests never use). Every
 verdict on the artifacts — `CASE`/`EV` line extraction from `run.log` and
 `magic.out`, the log fail-safes, the missing-card lines and the `MUTATE`
 check below — is made by `testlib.sh` (task 1), from `run.log`,
@@ -363,7 +364,8 @@ tests/lib/jnext.sh --out DIR --machine 48k|128k --tap FILE --map FILE \
 ```
 
 Environment: `JNEXT`, `JNEXT_SD_CARD`, `JNEXT_SD_SHA256`, `JNEXT_VERSION`,
-`JNEXT_TIMEOUT` (wall-clock guard in seconds, default `60 + N/100`).
+`JNEXT_TIMEOUT` (wall-clock guard in seconds, default `60 + N/100`). A
+signal to `jnext.sh` is passed on to JNEXT.
 
 - **Binary**: `$JNEXT`, else `jnext` on `PATH`. The version used for the
   references is pinned in `tests/Makefile` (`JNEXT_VERSION`); a different
@@ -411,7 +413,8 @@ Environment: `JNEXT`, `JNEXT_SD_CARD`, `JNEXT_SD_SHA256`, `JNEXT_VERSION`,
   one line, and the engine wrote nothing else to it over 3000 frames
   (boot, menu, game loop with no input). The exit bound is
   always set, in frames. A wall-clock `timeout` wraps the process only as a
-  guard against an emulator hang.
+  guard against an emulator hang. A run stopped by the timeout or a signal
+  leaves `run.log` empty (JNEXT 1.5.1 buffers `--log-file`) [V].
 - **Fail-safes on the log** (`testlib.sh`): any `ASSERT FAILED`, `SCRIPT STOP` or
   `SCRIPT ERROR` line fails the run even if the exit status is 0 (JNEXT has
   no exit-time hook; an assertion logged in `on stop` after `exit 0` does
@@ -428,7 +431,9 @@ Environment: `JNEXT`, `JNEXT_SD_CARD`, `JNEXT_SD_SHA256`, `JNEXT_VERSION`,
 - **Artifacts** per run: `run.log`, `magic.out`, `jnext.out` (the
   runner's report: binary and version, card, command line, exit status),
   `test-main.map`, screenshots, audio CSV, profile data. CI never uploads
-  `jnext/` (a run killed with SIGKILL leaves the card hard link there). JNEXT is started in the run's results directory (its
+  `jnext/` (a run killed with SIGKILL leaves the card hard link there);
+  `jnext.sh` writes a `.gitignore` of `*` into it so the link is never
+  committed. JNEXT is started in the run's results directory (its
   `--load`, `--map`, `--script` and `--sdcard` arguments absolute), so the
   relative paths of `screenshot` and the other capture actions land there
   (a capture into a missing directory makes the run exit 1). CI uploads them on failure (file names contain no `:`; to be confirmed by

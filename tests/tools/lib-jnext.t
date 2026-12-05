@@ -98,6 +98,7 @@ for my $st ( 0, 1, 3, 7 ) {
     ok( !-e "$out/jnext/sdcard.img", 'card hard link removed after the run' );
     is( read_file("$out/test-main.map"), 'map', 'map copied as test-main.map' );
     like( read_file("$out/jnext.out"), qr/^JNEXT binary: .*\(jnext 1\.5\.1\)$/m, 'binary and version reported' );
+    is( read_file("$out/jnext/.gitignore"), "*\n", 'per-run config dir is git-ignored' );
 }
 
 # binary discovery on PATH
@@ -105,6 +106,13 @@ for my $st ( 0, 1, 3, 7 ) {
     my ( $rc, $out ) = run( { JNEXT => undef, PATH => "$fakebin:$ENV{PATH}" } );
     is( $rc, 0, 'jnext found on PATH' );
     like( read_file("$out/jnext.out"), qr/^JNEXT binary: \Q$fakebin\E\/jnext /m, 'PATH binary used' );
+}
+
+# JNEXT given as a command name
+{
+    my ( $rc, $out ) = run( { JNEXT => 'jnext', PATH => "$fakebin:$ENV{PATH}" } );
+    is( $rc, 0, 'JNEXT as a command name' );
+    like( read_file("$out/jnext.out"), qr/^JNEXT binary: \Q$fakebin\E\/jnext /m, 'command name resolved on PATH' );
 }
 
 # default card discovery under ~/.jnext/sdcard/, jnext-sdcard.img first
@@ -153,22 +161,52 @@ for my $st ( 0, 1, 3, 7 ) {
     ok( !-e "$out/jnext/sdcard.img", 'card hard link removed after a timeout' );
 }
 
+# a signal to the runner stops JNEXT and removes the card link
+{
+    my $out = "$tmp/signal";
+    local %ENV = ( %base_env, FAKE_JNEXT_SLEEP => 30 );
+    my $pid = fork // die "fork: $!";
+    if ( !$pid ) {
+        open STDOUT, '>', '/dev/null';
+        exec $runner, '--out', $out, '--machine', '48k', '--tap', "$tmp/game.tap",
+            '--map', "$tmp/main.map", '--script', "$tmp/test.jds", '--frames', '500'
+            or die "exec: $!";
+    }
+    my $fake;
+    for ( 1 .. 100 ) {
+        ($fake) = read_file("$out/fake-run.txt") =~ /^pid=(\d+)$/m;
+        last if $fake && read_file("$out/fake-run.txt") =~ /^card_inode=/m;
+        select( undef, undef, undef, 0.1 );
+    }
+    ok( $fake, 'fake JNEXT started' );
+    kill 'TERM', $pid;
+    waitpid( $pid, 0 );
+    is( $? >> 8, 143, 'runner killed with SIGTERM exits 143' );
+    ok( $fake && !kill( 0, $fake ), 'JNEXT stopped with the runner' );
+    ok( !-e "$out/jnext/sdcard.img", 'card hard link removed after SIGTERM' );
+}
+
 # setup errors: exit 2, JNEXT not started
 {
     my @common = ( '--machine', '48k', '--tap', "$tmp/game.tap", '--map', "$tmp/main.map",
         '--script', "$tmp/test.jds" );
     my %cases = (
-        'missing binary'  => [ { JNEXT => "$tmp/nonexistent" }, undef ],
-        'missing card'    => [ { JNEXT_SD_CARD => "$tmp/nonexistent.img" }, undef ],
-        'no default card' => [ { JNEXT_SD_CARD => undef, HOME => "$tmp/emptyhome" }, undef ],
-        'bad machine'     => [ {}, { replace => [ '--out', "$tmp/bad1", @common[ 2 .. 7 ], '--machine', 'next', '--frames', '5' ] } ],
-        'bad frames'      => [ {}, { replace => [ '--out', "$tmp/bad2", @common, '--frames', '0' ] } ],
-        'missing frames'  => [ {}, { replace => [ '--out', "$tmp/bad3", @common ] } ],
-        'missing tap'     => [ {}, { replace => [ '--out', "$tmp/bad4", @common[ 0, 1 ], '--tap', "$tmp/none.tap", @common[ 4 .. 7 ], '--frames', '5' ] } ],
+        'missing binary'  => [ { JNEXT => "$tmp/nonexistent" }, undef, qr/JNEXT binary not found/ ],
+        'missing card'    => [ { JNEXT_SD_CARD => "$tmp/nonexistent.img" }, undef, qr/SD-card image missing/ ],
+        'no default card' => [ { JNEXT_SD_CARD => undef, HOME => "$tmp/emptyhome" }, undef, qr/no SD-card image/ ],
+        'bad timeout'     => [ { JNEXT_TIMEOUT => 'abc' }, undef, qr/JNEXT_TIMEOUT must be/ ],
+        'bad machine'     => [ {}, { replace => [ '--out', "$tmp/bad1", @common[ 2 .. 7 ], '--machine', 'next', '--frames', '5' ] }, qr/--machine must be/ ],
+        'bad frames'      => [ {}, { replace => [ '--out', "$tmp/bad2", @common, '--frames', '0' ] }, qr/--frames must be/ ],
+        'missing frames'  => [ {}, { replace => [ '--out', "$tmp/bad3", @common ] }, qr/missing arguments/ ],
+        'valueless arg'   => [ {}, { replace => [ @common, '--frames', '5', '--out' ] }, qr/--out needs a value/ ],
+        'unknown arg'     => [ {}, { replace => [ '--out', "$tmp/bad5", @common, '--frames', '5', '--bogus' ] }, qr/unknown argument: --bogus/ ],
+        'missing tap'     => [ {}, { replace => [ '--out', "$tmp/bad4", @common[ 0, 1 ], '--tap', "$tmp/none.tap", @common[ 4 .. 7 ], '--frames', '5' ] }, qr/cannot read .*none\.tap/ ],
     );
     for my $name ( sort keys %cases ) {
-        my ( $rc, $out ) = run( @{ $cases{$name} } );
+        my ( $env, $args, $msg ) = @{ $cases{$name} };
+        my ( $rc, $out, $stdout ) = run( $env, $args );
         is( $rc, 2, "$name: exit 2" );
+        like( $stdout, $msg, "$name: message" );
         ok( !-e "$out/fake-run.txt", "$name: JNEXT not started" );
     }
 }

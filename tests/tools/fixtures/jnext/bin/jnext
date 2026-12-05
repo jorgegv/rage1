@@ -3,7 +3,8 @@
 # Fake jnext for tests/tools/lib-jnext.t. `--version` prints a version;
 # otherwise it records its arguments and environment in ./fake-run.txt,
 # writes FAKE_JNEXT_LOG to the --log-file and FAKE_JNEXT_STDERR to stderr,
-# sleeps FAKE_JNEXT_SLEEP seconds and exits with FAKE_JNEXT_EXIT.
+# then sleeps FAKE_JNEXT_SLEEP seconds (as the same process) if set, else
+# exits with FAKE_JNEXT_EXIT.
 
 set -euo pipefail
 
@@ -18,6 +19,7 @@ log='' card=''
     echo "cwd=$PWD"
     echo "config=${JNEXT_CONFIG_DIR:-}"
     echo "wayland=${WAYLAND_DISPLAY:-}"
+    echo "pid=$$"
     for a in "$@"; do echo "arg=$a"; done
 } > fake-run.txt
 while [[ $# -gt 0 ]]; do
@@ -30,5 +32,7 @@ done
 echo "card_inode=$(stat -c %i "$card")" >> fake-run.txt
 printf '%s' "${FAKE_JNEXT_LOG:-}" > "$log"
 printf '%s' "${FAKE_JNEXT_STDERR:-}" >&2
-sleep "${FAKE_JNEXT_SLEEP:-0}"
+if [[ -n "${FAKE_JNEXT_SLEEP:-}" ]]; then
+    exec sleep "$FAKE_JNEXT_SLEEP"
+fi
 exit "${FAKE_JNEXT_EXIT:-0}"
