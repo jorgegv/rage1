@@ -1743,7 +1743,10 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     `BUILD_ONLY=1 make test-integration`, each after the previous one even
     if it failed (`success() || failure()`); uploads `tests/results/`
     (tier B and T results included) as `test-full-builds` (kept 1 day).
-  - `emu` (host, runs unless cancelled): card as in `test-emu`, then
+  - `emu` (host, runs unless cancelled): card as in `test-emu`, the
+    distribution's `libyaml-perl` (`jdspp.pl` reads `etc/rage1-config.yml`
+    for 128K targets; YAML is the only non-core Perl module the host side
+    uses; `test-emu`, 48K primary targets only, does not need it yet), then
     `NOBUILD=1 FULL=1 make test-build` (B-21's boots), `NOBUILD=1 FULL=1
     make test-units` and `NOBUILD=1 make test-integration`, each even if
     the previous one failed; uploads `tests/results/` minus every `jnext/`
