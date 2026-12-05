@@ -1,0 +1,28 @@
+// Warps: the test code sets user flag 0x01 to go to Screen02 and 0x02 to come
+// back to Screen01. A warp asked from the USER_GAME_LOOP hook would be lost
+// (TEST-PLAN.md D-03), so GAME_LOOP rules do it.
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x01
+	DO	RESET_USER_FLAG 0x01
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen02 DEST_HERO_X=216 DEST_HERO_Y=144
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen02
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x02
+	DO	RESET_USER_FLAG 0x02
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen01 DEST_HERO_X=216 DEST_HERO_Y=144
+END_RULE
+
+// U-inventory-01-all (#172): the test sets user flag 0x04 on Screen02 after
+// dropping I15 from the inventory; ADD_TO_INVENTORY completes it again.
+BEGIN_RULE
+	SCREEN	Screen02
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x04
+	DO	RESET_USER_FLAG 0x04
+	DO	ADD_TO_INVENTORY INVENTORY_ITEM_I15
+END_RULE
