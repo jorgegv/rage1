@@ -10,10 +10,10 @@
 # syntax error with file and line; a rule or a patch read before the screen it
 # names gives a clear error.
 #
-# Known defect, found by this test and not yet filed:
-#   NEW-4  a KEY=VALUE value containing '=' is cut at the second '=' without
-#          any message (split( /=/ ) in every KEY=VALUE parser, e.g.
-#          tools/datagen.pl:316): BTILE=Block=junk is read as BTILE=Block
+# Known defect, found by this test:
+#   D-46 (#187)  a KEY=VALUE value containing '=' is cut at the second '=' without
+#                any message (split( /=/ ) in every KEY=VALUE parser, e.g.
+#                tools/datagen.pl:316): BTILE=Block=junk is read as BTILE=Block
 
 use strict;
 use warnings;
@@ -97,7 +97,7 @@ same_output( 'T-datagen-05-comment-only-file', undef,
 
 # '=' inside a KEY=VALUE value: kept or rejected, never cut silently
 TODO: {
-    local $TODO = "NEW-4: a KEY=VALUE value containing '=' is cut silently";
+    local $TODO = "D-46 (#187): a KEY=VALUE value containing '=' is cut silently";
     my $t = make_game();
     add_lines( $t, $SCR, 'END_SCREEN', 'DECORATION NAME=D2 BTILE=Block=junk ROW=8 COL=8' );
     my $r = run_datagen( $t );

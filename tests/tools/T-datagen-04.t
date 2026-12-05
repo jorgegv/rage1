@@ -8,15 +8,15 @@
 # consistency errors that name neither today are not required to.
 #
 # Known defects are TODO cases: D-26 (more than 16 items), D-34 (BINARY_DATA
-# CODESET not validated), and two found by this test, not yet filed:
-#   NEW-1  undefined name references accepted (hero/enemy/bullet SPRITE, hero
-#          SEQUENCE_*, LIVES BTILE, WEAPON_ITEM, SCREEN INITIAL, WARP_TO_SCREEN
-#          DEST_SCREEN, HERO_OVER_HOTZONE name): they resolve to index 0 or to
-#          an undefined C symbol
-#   NEW-2  duplicate btile, sprite, screen and item names accepted
-#   NEW-3  a block left open at the end of a file is not reported: parsing
-#          continues into the next file, and at the end of the input the open
-#          block is dropped silently
+# CODESET not validated), and three found by this test:
+#   D-43 (#184)  undefined name references accepted (hero/enemy/bullet SPRITE, hero
+#                SEQUENCE_*, LIVES BTILE, WEAPON_ITEM, SCREEN INITIAL, WARP_TO_SCREEN
+#                DEST_SCREEN, HERO_OVER_HOTZONE name): they resolve to index 0 or to
+#                an undefined C symbol
+#   D-44 (#185)  duplicate btile, sprite, screen and item names accepted
+#   D-45 (#186)  a block left open at the end of a file is not reported: parsing
+#                continues into the next file, and at the end of the input the open
+#                block is dropped silently
 
 use strict;
 use warnings;
@@ -59,7 +59,7 @@ my @cases = (
     [ 'syntax-hero', sub { hero( $_[0], 'JUMP 3' ) },
         qr/Syntax error: .*'JUMP 3' not recognized \(HERO section\)/, [ $HERO, 12 ] ],
     [ 'syntax-unterminated-block', sub { write_file( $_[0], 'flow/Rule.gdata', "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tDO END_OF_GAME\n" ) },
-        qr{flow/Rule\.gdata.*END_RULE|END_RULE.*flow/Rule\.gdata}, undef, 'NEW-3: a block left open at the end of the input is dropped silently' ],
+        qr{flow/Rule\.gdata.*END_RULE|END_RULE.*flow/Rule\.gdata}, undef, 'D-45 (#186): a block left open at the end of the input is dropped silently' ],
 
     # undefined references
     [ 'undef-screen-rule', sub { rule( $_[0], 'SCREEN Nope', 'WHEN GAME_LOOP', 'DO END_OF_GAME' ) },
@@ -73,23 +73,23 @@ my @cases = (
     [ 'undef-sequence-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Hero $enemy SEQUENCE_A=Nope" ) },
         qr/ENEMY E1: sequence specified with SEQUENCE_A is not defined/ ],
     [ 'undef-sprite-hero', sub { edit_file( $_[0], $HERO, qr/^\tSPRITE\t\tHero$/m, "\tSPRITE\t\tNope" ) },
-        qr/Nope/, undef, 'NEW-1: undefined hero SPRITE accepted (uses sprite 0)' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined hero SPRITE accepted (uses sprite 0)' ],
     [ 'undef-sprite-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Nope $enemy" ) },
-        qr/Nope/, undef, 'NEW-1: undefined enemy SPRITE accepted (uses sprite 0)' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined enemy SPRITE accepted (uses sprite 0)' ],
     [ 'undef-sprite-bullet', sub { hero( $_[0], "$bullet SPRITE=Nope" ) },
-        qr/Nope/, undef, 'NEW-1: undefined BULLET SPRITE accepted' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined BULLET SPRITE accepted' ],
     [ 'undef-sequence-hero', sub { edit_file( $_[0], $HERO, qr/^\tSEQUENCE_UP\tMain$/m, "\tSEQUENCE_UP\tNope" ) },
-        qr/Nope/, undef, 'NEW-1: undefined hero SEQUENCE_UP accepted (empty #define)' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined hero SEQUENCE_UP accepted (empty #define)' ],
     [ 'undef-btile-lives', sub { edit_file( $_[0], $HERO, qr/BTILE=Block$/m, 'BTILE=Nope' ) },
-        qr/Nope/, undef, 'NEW-1: undefined LIVES BTILE accepted (BTILE_ID_NOPE)' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined LIVES BTILE accepted (BTILE_ID_NOPE)' ],
     [ 'undef-item-weapon', sub { inventory( $_[0] ); hero( $_[0], "$bullet SPRITE=Hero INITIALLY_ENABLED=0 WEAPON_ITEM=Nope" ) },
-        qr/Nope/, undef, 'NEW-1: undefined WEAPON_ITEM accepted (INVENTORY_ITEM_NOPE)' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined WEAPON_ITEM accepted (INVENTORY_ITEM_NOPE)' ],
     [ 'undef-screen-initial', sub { edit_file( $_[0], $GC, qr/INITIAL=Main/, 'INITIAL=Nope' ) },
-        qr/Nope/, undef, 'NEW-1: undefined SCREEN INITIAL accepted (screen 0)' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined SCREEN INITIAL accepted (screen 0)' ],
     [ 'undef-screen-warp', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO WARP_TO_SCREEN DEST_SCREEN=Nope' ) },
-        qr/Nope/, undef, 'NEW-1: undefined WARP_TO_SCREEN DEST_SCREEN accepted (screen 0)' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined WARP_TO_SCREEN DEST_SCREEN accepted (screen 0)' ],
     [ 'undef-hotzone-rule', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'CHECK HERO_OVER_HOTZONE Nope', 'DO END_OF_GAME' ) },
-        qr/Nope/, undef, 'NEW-1: undefined HERO_OVER_HOTZONE name accepted (hotzone 0)' ],
+        qr/Nope/, undef, 'D-43 (#184): undefined HERO_OVER_HOTZONE name accepted (hotzone 0)' ],
 
     # duplicate names
     [ 'dup-hero', sub { copy_of( $_[0], $HERO, 'heroes/Hero2.gdata' ) },
@@ -99,13 +99,13 @@ my @cases = (
     [ 'dup-sub', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000', 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xD000' ) },
         qr/SINGLE_USE_BLOB: s1: duplicate SUB name/ ],
     [ 'dup-btile', sub { copy_of( $_[0], 'btiles/Block.gdata', 'btiles/Block2.gdata' ) },
-        qr/Block/, undef, 'NEW-2: duplicate btile name accepted' ],
+        qr/Block/, undef, 'D-44 (#185): duplicate btile name accepted' ],
     [ 'dup-sprite', sub { copy_of( $_[0], 'sprites/Hero.gdata', 'sprites/Hero2.gdata' ) },
-        qr/Hero/, undef, 'NEW-2: duplicate sprite name accepted' ],
+        qr/Hero/, undef, 'D-44 (#185): duplicate sprite name accepted' ],
     [ 'dup-screen', sub { copy_of( $_[0], $SCR, 'map/Main2.gdata' ) },
-        qr/Main/, undef, 'NEW-2: duplicate screen name accepted' ],
+        qr/Main/, undef, 'D-44 (#185): duplicate screen name accepted' ],
     [ 'dup-item', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Key BTILE=Block ROW=8 COL=8', 'ITEM NAME=Key BTILE=Block ROW=9 COL=9' ) },
-        qr/Key/, undef, 'NEW-2: duplicate item name accepted' ],
+        qr/Key/, undef, 'D-44 (#185): duplicate item name accepted' ],
 
     # out-of-range values
     [ 'range-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t64" ) },
