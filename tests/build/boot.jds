@@ -1,0 +1,8 @@
+; B-21 (tests/build/run.sh, FULL=1): passes (exit 0) when the program
+; reaches main(). If it never does, the frame bound given to jnext.sh fires
+; and JNEXT exits 3 (declared verdict never reached).
+
+on execute @main once do
+    log "BOOT main reached at frame ${FRAME}"
+    exit 0
+end
