@@ -25,9 +25,6 @@ on:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
-  # TEMPORARY (#146): CI verification only, reverted before review
-  push:
-    branches: [gh146-ci-test-full]
 
 # the jobs build and run the repository's code: the token only needs to read it
 permissions:
