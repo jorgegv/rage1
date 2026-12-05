@@ -1,0 +1,27 @@
+// Screen01 of the flow program (game_src/flow_tests.c has the same values;
+// hotzones, btiles and enemies are indexed in the order they are defined
+// here, which the program checks). Game area: rows 1-21, cols 1-30.
+// Hero start and parking spot (24,24): rows 3-4, cols 3-4. Enemy E2 is
+// below it, in the path of a bullet fired down from there; E1 and the
+// other assets are away from both. Every enemy is static (DX=DY=0).
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
+
+	// index 0: with a state (ENABLE/DISABLE_BTILE)
+	DECORATION	NAME=Deco	BTILE=Wall1x1	ROW=20 COL=28 CAN_CHANGE_STATE=1 ACTIVE=1
+
+	// index 0: with a state; index 1: without (always active)
+	HOTZONE		NAME=HzS	ROW=4 COL=20 WIDTH=2 HEIGHT=2 ACTIVE=1 CAN_CHANGE_STATE=1
+	HOTZONE		NAME=HzN	ROW=10 COL=20 WIDTH=2 HEIGHT=2 ACTIVE=1
+
+	ITEM		NAME=I0		BTILE=ItemTile	ROW=10 COL=4
+	CRUMB		NAME=C0		TYPE=Dot	ROW=10 COL=10
+
+	// index 0: hit by the hero (U-flow-05), ENABLE/DISABLE_ENEMY
+	ENEMY	NAME=E1		SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=200 XMAX=200 YMIN=136 YMAX=136 INITX=200 INITY=136 DX=0 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=10 SEQUENCE_DELAY=1 COLOR=INK_RED
+	// index 1: shot by the hero (U-flow-05)
+	ENEMY	NAME=E2		SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=24 XMAX=24 YMIN=120 YMAX=120 INITX=24 INITY=120 DX=0 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=10 SEQUENCE_DELAY=1 COLOR=INK_RED
+END_SCREEN

@@ -1,0 +1,3 @@
+	// advanced damage mode, so that both E_HERO_WAS_HIT (first hit) and
+	// E_HERO_DIED (second hit) happen (U-flow-05)
+	DAMAGE_MODE	ENEMY_DAMAGE=1 HEALTH_MAX=2 IMMUNITY_PERIOD=0
