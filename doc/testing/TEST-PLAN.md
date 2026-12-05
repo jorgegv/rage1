@@ -1318,7 +1318,32 @@ the menu and draws the first screen under the standard guards. U-collision-01
 puts a box against each side of a 16x16 box (8 px apart, touching, 1..6 px
 overlap; both argument orders), plus diagonal, nested, mixed-size and
 screen-edge boxes: two boxes collide only with at least 5 px of overlap on
-both axes. U-collision-02..04 come with task 26.
+both axes.
+
+As built (task 26): U-collision-02..04 are scenarios in the game loop,
+driven by the guest as in `hero` (§6.4): the `USER_GAME_LOOP` hook writes
+the keys it wants held into `coll_keys` and `test.jds` presses them (Q, A,
+O, P and SPACE for fire), on an arena of static `Enemy01` enemies
+(`game_data/map/Screen01.gdata`); a phase may first put the hero at a
+start position (`hero_set_position_x/y`). U-collision-04 runs first: the
+hero walks up through an inactive enemy to the top of the game area (no
+life lost, no `E_HERO_DIED`), then takes one step right and fires through a
+second inactive enemy (the bullet is seen past the enemy's right edge
+before it leaves at the border; nothing killed, the enemy stays inactive).
+U-collision-02: the hero walks right into an enemy, then down into two
+enemies at the same place. Each collision costs exactly one life (simple
+damage: each `hero_handle_hit()` takes one, so lives count the calls),
+raises `E_HERO_DIED`, puts the hero back at the start, and comes at the
+first position where the overlap reaches 5 px by the U-collision-01 rule
+(x 86, from 84; y 126, from 124); no life is lost in the 100 iterations
+after. U-collision-03 runs last (§3.3): a bullet fired at two enemies at the
+same place must kill one, `enemies_killed` +1 and `active_bullets` 1 → 0;
+both die and `active_bullets` wraps to 255 (`got=2`), XFAIL D-04 on all four
+targets. Each case was shown to fail on a mutated scratch copy of the engine
+(a double `hero_handle_hit()` call, `COLLISION_TOLERANCE` 1, no hero
+collision check, the active-enemy test removed from the hero and from the
+bullet loop), and a `break` after the kill (the fix of D-04) turns
+U-collision-03 into XPASS.
 
 ### 6.4 `hero`
 
@@ -1458,6 +1483,66 @@ fix of D-05 / D-06 there turns its XFAIL into XPASS.
 | U-enemy-03 | P1 | scn | `CHANGE_SEQUENCE_HORIZ/VERT` switch sequences on reversal; `INITIAL_SEQUENCE` used at start; `SEQUENCE_DELAY` respected; omitted `SEQUENCE_DELAY` behaves as the documented default 1 (D-10), and `0` as the documented 256 |
 | U-enemy-04 | P2 | scn | `ACTIVE=0` enemies are not drawn, moved or collidable; enabling them later (owner of the end-to-end effect of `ENABLE_ENEMY`) |
 | U-enemy-05 | P2 | scn | after a hero death enemies are back at their start positions with the right first frame; sprite `COLOR` applied |
+
+As built (task 26): one variant, `base`, on all four targets; every case is
+a guest-side scenario without input (`tests/units/enemy/game_src/enemy_tests.c`).
+The arena (`game_data/map/Screen01.gdata`) has 14 enemies of an 8x8 sprite
+(`Blob`: four frames, each a different byte on all its rows, so a frame can
+be recognised on the screen; sequences of 4 and 2 frames), each on a path
+of its own. The `USER_GAME_LOOP` hook runs after `move_enemies()`, which
+runs the enemy code at most once per iteration and per frame (an enemy
+"tick"); the ticks are counted with an enemy whose `SPEED_DELAY` is 0 (256):
+its movement delay counter goes up by one per tick. **Delays are checked in
+ticks, not frames**: with 14 enemies an iteration of `48:sp1` takes about
+three frames, so `SPEED_DELAY=1` moves once per tick and not every 1/50 s
+(the documented unit holds only while the loop keeps up, §3.8); the run
+checks that there is at most one tick per iteration and per frame. Each
+enemy is checked on every tick against a model built from its `ENEMY` line
+and `doc/DATAGEN.md`: the position runs between the bounds in steps of
+`DX`/`DY` and reverses on reaching one (`XMIN..YMAX` bound the sprite's top
+left corner, as the games use them, e.g. `XMAX=233` for a 16 px sprite in a
+game area ending at 247); a move every `SPEED_DELAY` ticks, never one
+without a tick, `xmax`/`ymax` following; the animation shows frame 0, 1, …
+of its sequence for `ANIMATION_DELAY` ticks each, then pauses
+`SEQUENCE_DELAY` ticks (the engine's sequence delay counter is non-zero)
+and restarts at frame 0. Phases: 400 ticks of observation; then user flag
+0x01 makes a `GAME_LOOP` rule run `ENABLE_ENEMY`; after 40 more ticks,
+`hero_handle_hit()` (a death, as in U-hero-08); then 100 ticks with the
+models restarted from the start positions.
+U-enemy-01: a horizontal (`DX=2`), a vertical (`DY=-3`, starting
+upwards) and a diagonal enemy (`DX=-1 DY=2`, `SPEED_DELAY=3`), whose bounds
+are reached exactly; each reaches both bounds of each axis and shows whole
+frames and pauses (`ANIMATION_DELAY` 3, 5, 2). `U-enemy-01-bounds` (a case
+of its own, §3.3): an enemy with `XMIN=16 XMAX=60 INITX=17 DX=4`, so no move
+lands on a bound, must stay inside 16..60 (the documented "the sprite will
+never move outside this rectangle"): it reaches 61 and 13, XFAIL D-55.
+U-enemy-02: `BOUNCE=1` enemies between two obstacles in a row and in a
+column reverse when they touch them (x 32..72, y 48..104) and never reach
+their own far bounds; a `BOUNCE=0` enemy goes through an obstacle to both of
+its bounds. U-enemy-03: `CHANGE_SEQUENCE_HORIZ` and `_VERT` enemies use
+`INITIAL_SEQUENCE` (`Idle`) until their first bound, then `SEQUENCE_A`
+(`Right`) when the new direction increments the coordinate and `SEQUENCE_B`
+(`Left`) when it decrements it, switching at every bound (sequences are
+compared by their frame lists); `SEQUENCE_DELAY=20` (a static enemy) and
+the movers' explicit delays give pauses of exactly that many ticks.
+`U-enemy-03-default` (no `SEQUENCE_DELAY`, documented default 1) and
+`U-enemy-03-zero` (`SEQUENCE_DELAY=0`, documented 256) are cases of their
+own: today both pass from the last frame straight to frame 0 for 256 ticks
+without a pause (`check=22 got=0 want=255`), XFAIL D-10. U-enemy-04: an
+`ACTIVE=0` enemy keeps its start position and frame and its row band of
+the screen stays empty for 400 ticks; after `ENABLE_ENEMY` it moves as its
+line says and is on the screen. That inactive enemies never collide is
+owned by U-collision-04 (§6.2: one owning test). U-enemy-05: right after
+the death every enemy is at `INITX`/`INITY` with `xmax`/`ymax`, its initial
+`DX`/`DY` and `INITIAL_SEQUENCE` at its first frame; in the next iteration
+the attribute INK of three static enemies' cells is their `COLOR` (yellow,
+green, magenta; cyan around). `U-enemy-05-frame` (a case of its own): the
+static enemy with `INITIAL_SEQUENCE=Left` (frames 2, 3) shows frame 2 on the
+screen after the death; the reset draws sprite frame 0 (`got=129`, 0x81),
+XFAIL D-56. Each case family was shown to fail on a mutated scratch copy of
+the engine, and a fix of D-10 (datagen default and the 256-tick pause), of
+D-55 (clamping at the bound) and of D-56 (drawing the initial sequence's
+first frame) turns its case into XPASS.
 
 ### 6.7 `bullet`
 
@@ -1842,13 +1927,13 @@ D-53 (§1).
 | D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code; run (`B-04@maxds`: a dataset of 8955 bytes passes datagen and the Makefile with a true limit of 8572) | T-datagen-08, B-04, B-08, U-banking-03 |
 | D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values) | run | B-14a, T-datagen-01, T-btile-01, T-datagen-10 |
 | D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code | U-map-03 |
-| D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code | U-collision-03 |
+| D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets) | U-collision-03 |
 | D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick) | U-damage-02 |
 | D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
 | D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
-| D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code | U-enemy-03 |
+| D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets) | U-enemy-03 |
 | D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code | U-btile-06 |
 | D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
 | D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code | T-datagen-03 |
@@ -1892,6 +1977,8 @@ D-53 (§1).
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
 | D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
+| D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197 | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets) | U-enemy-01-bounds |
+| D-56 | enemy | `enemy_reset_position_all()` (`engine/src/enemy.c:56`) draws sprite frame 0, not the first frame of the enemy's `INITIAL_SEQUENCE`, at game start and after a hero death: an enemy whose initial sequence does not start at frame 0 shows the wrong frame until its first redraw (a static one for `ANIMATION_DELAY` ticks); found by task 26; #198 | run (`U-enemy-05-frame`, all four targets) | U-enemy-05-frame |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -1956,7 +2043,7 @@ days. Definition of done for every task that adds tests: the tests run in
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive).
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
-26. (M) `enemy` + remaining `collision` cases
+26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`
 28. (M) `map`
 29. (M) `btile`

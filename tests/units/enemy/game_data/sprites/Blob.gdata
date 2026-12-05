@@ -1,0 +1,87 @@
+// Sprite of the enemy program: 1x1 cell, four frames, each a different
+// byte on all 8 rows (F0 0x81, F1 0xC3, F2 0xE7, F3 0xFF), so a frame
+// can be recognised on the screen (game_src/enemy_tests.c).
+BEGIN_SPRITE
+	NAME	Blob
+	ROWS	1
+	COLS	1
+
+	FRAMES	4
+
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+	MASK	..############..
+
+	PIXELS	####........####
+	PIXELS	####........####
+	PIXELS	####........####
+	PIXELS	####........####
+	PIXELS	####........####
+	PIXELS	####........####
+	PIXELS	####........####
+	PIXELS	####........####
+
+	MASK	....########....
+	MASK	....########....
+	MASK	....########....
+	MASK	....########....
+	MASK	....########....
+	MASK	....########....
+	MASK	....########....
+	MASK	....########....
+
+	PIXELS	######....######
+	PIXELS	######....######
+	PIXELS	######....######
+	PIXELS	######....######
+	PIXELS	######....######
+	PIXELS	######....######
+	PIXELS	######....######
+	PIXELS	######....######
+
+	MASK	......####......
+	MASK	......####......
+	MASK	......####......
+	MASK	......####......
+	MASK	......####......
+	MASK	......####......
+	MASK	......####......
+	MASK	......####......
+
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+
+	MASK	................
+	MASK	................
+	MASK	................
+	MASK	................
+	MASK	................
+	MASK	................
+	MASK	................
+	MASK	................
+
+	SEQUENCE	NAME=Walk	FRAMES=0,1,2,3
+	SEQUENCE	NAME=Right	FRAMES=0,1
+	SEQUENCE	NAME=Left	FRAMES=2,3
+	SEQUENCE	NAME=Idle	FRAMES=1,2
+END_SPRITE

@@ -184,13 +184,26 @@ my ( $ds_base ) = map { hex } $ds_h =~ /^\s*#define\s+BANKED_DATASET_BASE_ADDRES
 
 # 128K: heap start and size as compiled: init_memory() calls
 # heap_init( MALLOC_HEAP_START, MALLOC_HEAP_SIZE ), a callee function,
-# so the size is pushed first, then the start
+# so the size is pushed first, then the start (pushed, or in HL at the
+# call). HL is followed through "ld hl", "ld h" and "ld l": SDCC loads only
+# H when L already holds the right byte (start 0x7480, size 0x0B80)
 my ( $heap_start, $heap_size );
 {
     my $lis = slurp( "$dir/engine/src/memory.c.lis" );
     if ( defined $lis and $lis =~ /\s_init_memory:(.*?)\bcall\s+_heap_init_callee\b/s ) {
-        my @ld = $1 =~ /\bld\s+hl\s*,\s*(0x[0-9a-fA-F]+)\s*$/mg;
-        ( $heap_size, $heap_start ) = map { hex } @ld[ -2, -1 ] if @ld >= 2;
+        my ( $hl, @push );
+        foreach my $l ( split( /\n/, $1 ) ) {
+            if ( $l =~ /\bld\s+hl\s*,\s*(0x[0-9a-fA-F]+)\s*$/ ) {
+                $hl = hex( $1 );
+            } elsif ( $l =~ /\bld\s+([hl])\s*,\s*(0x[0-9a-fA-F]+)\s*$/ ) {
+                $hl = defined( $hl ) ? ( $1 eq 'h' ? ( hex( $2 ) << 8 ) | ( $hl & 0xFF ) : ( $hl & 0xFF00 ) | hex( $2 ) ) : undef;
+            } elsif ( $l =~ /\bpush\s+hl\b/ ) {
+                push @push, $hl;
+            }
+        }
+        push @push, $hl if @push == 1;
+        ( $heap_size, $heap_start ) = @push[ -2, -1 ]
+            if @push >= 2 and defined( $push[-2] ) and defined( $push[-1] );
     }
 }
 

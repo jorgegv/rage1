@@ -237,7 +237,7 @@ SCREEN       ENEMY              SEQUENCE_B               T-datagen-01
 SCREEN       ENEMY              INITIAL_SEQUENCE         T-datagen-01
 SCREEN       ENEMY              SEQUENCE_DELAY           T-datagen-01
 SCREEN       ENEMY              CHANGE_SEQUENCE_HORIZ    T-datagen-01
-SCREEN       ENEMY              CHANGE_SEQUENCE_VERT     UNOWNED
+SCREEN       ENEMY              CHANGE_SEQUENCE_VERT     U-enemy-03
 SCREEN       HARMFUL            -                        T-datagen-01
 SCREEN       HARMFUL            NAME                     T-datagen-01
 SCREEN       HARMFUL            BTILE                    T-datagen-01
