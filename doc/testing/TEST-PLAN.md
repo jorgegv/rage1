@@ -28,7 +28,8 @@ Contents:
 
 Appendices: [A. JNEXT facts the design relies on](#appendix-a-jnext-facts-the-design-relies-on),
 [B. Feature coverage of the existing games](#appendix-b-feature-coverage-of-the-existing-games),
-[C. Out of scope](#appendix-c-out-of-scope).
+[C. Out of scope](#appendix-c-out-of-scope),
+[D. Test checklist](#appendix-d-test-checklist).
 
 ---
 
@@ -1473,3 +1474,247 @@ added later with one fixture if it becomes part of the build:
   `mem-old`, `linecount`, `show` and the SP1/JSP memory comparison
   (interactive or reporting only); `section-check` is covered by B-16b.
 - `debug_out` (DEBUG_AREA text output, a debugging aid).
+
+## Appendix D. Test checklist
+
+Every test in this plan, one per line, in plan order. Details are in the
+sections named in each heading.
+
+### Tier B — build tests (§4)
+
+- [ ] B-01 All builds exit 0
+- [ ] B-02 No unexpected compiler warnings
+- [ ] B-03 Invalid configurations fail cleanly
+- [ ] B-04 128K dataset size limit (XFAIL D-01 in `maxds`)
+- [ ] B-05 Codeset, banked-code and bank binaries ≤ 16K
+- [ ] B-06 Section addresses from the map files
+- [ ] B-07 Main binary + BSS below the next fixed structure
+- [ ] B-08 128K heap placement, no dataset overlap
+- [ ] B-09 Interrupt config constraints
+- [ ] B-10 Asm loader fits its slot
+- [ ] B-11 TAP blocks match the loader sequence
+- [ ] B-12 `dataset_info` offsets; ZX0 blobs decompress correctly
+- [ ] B-13 Codeset bank numbers agree (D-29)
+- [ ] B-14a Byte-reproducible builds (XFAIL D-02)
+- [ ] B-14b Reproducible with `PERL_HASH_SEED=0`
+- [ ] B-15 `build-mapgen` leaves `games/mapgen` unchanged
+- [ ] B-16a No `lowmemsym.pl` warnings
+- [ ] B-16b No `check_mmap_sections.sh` findings (XFAIL D-22)
+- [ ] B-17 Banked-code definitions check passes
+- [ ] B-18 External game build via `Makefile.game`
+- [ ] B-19 Size baselines (optional, warning only)
+- [ ] B-20 `make mem` runs; dataset buffer at 0x5B00 (XFAIL D-28)
+- [ ] B-21 Forced `build48`/`build128` outcomes
+- [ ] B-22 128K test code ends below 0xC000
+
+### Tier T — tool tests (§5)
+
+#### datagen.pl
+
+- [ ] T-datagen-01 Golden output per directive family
+- [ ] T-datagen-02 Feature derivation
+- [ ] T-datagen-03 Flow check/action names; unknown name rejected (XFAIL D-13)
+- [ ] T-datagen-04 Negative tests, one per error class
+- [ ] T-datagen-05 Parser edge cases
+- [ ] T-datagen-06 `PATCH_SCREEN`
+- [ ] T-datagen-07 Computed values
+- [ ] T-datagen-08 Dataset limit equals B-04's (XFAIL D-01)
+- [ ] T-datagen-09 `CUSTOM_CHARSET` range not starting at 32 (XFAIL D-25)
+- [ ] T-datagen-10 Stable `-c` state dump
+- [ ] T-datagen-11 `SOUND` defines; crumb action with `CODESET=0` (XFAIL D-33)
+- [ ] T-datagen-12 48K compressed SUB rejected (XFAIL D-17)
+
+#### lib/RAGE modules
+
+- [ ] T-btile-01 Btile dedupe correctness
+- [ ] T-btile-02 Tiledef parsing; rotate/mirror identities
+- [ ] T-png-01 PNG attribute extraction and transforms
+- [ ] T-file-01 `file_to_compressed_bytes` (XFAIL D-14)
+- [ ] T-config-01 Config and features parsing
+- [ ] T-arkos-01 Arkos2 helper (SKIP without Arkos Tracker)
+
+#### banktool, loadertool, banked function generator
+
+- [ ] T-banktool-01 Bank layout of synthetic datasets/codesets
+- [ ] T-banktool-02 Deterministic `bank_bins.cfg`; dataset gaps
+- [ ] T-banktool-03 12-dataset run completes in time (XFAIL D-15)
+- [ ] T-loader-01 Asm loader order, sizes, code paths
+- [ ] T-loader-02 SUB overlap checks (XFAIL D-16)
+- [ ] T-bfgen-01 Banked function table generation (XFAIL D-35)
+
+#### mapgen, btilegen, png2scr, tapdump
+
+- [ ] T-mapgen-01 Golden on `games/mapgen`
+- [ ] T-mapgen-02 Options and errors
+- [ ] T-btilegen-01 Golden on `test-tiles.png`
+- [ ] T-png2scr-01 6912-byte SCR layout
+- [ ] T-tapdump-01 Fixture TAP parsing
+
+#### Coverage and harness self-tests
+
+- [ ] T-cov-01 Every feature and keyword owned by a test
+- [ ] T-lib-01 Result accounting verdicts
+- [ ] T-lib-02 `scrcmp.pl` masking and pairing
+- [ ] T-lib-03 `jdspp.pl` symbol, page and range resolution
+- [ ] T-lib-04 `audiocmp.pl`
+
+### Tier U — subsystem test programs (§6)
+
+#### collision
+
+- [ ] U-collision-01 `collision_check` truth table at the tolerance boundary
+- [ ] U-collision-02 Hero–enemy hit handled once
+- [ ] U-collision-03 Bullet over two enemies kills one (D-04)
+- [ ] U-collision-04 Inactive enemies never collide
+- [ ] U-collision-05 Coordinate and hotzone helpers
+
+#### hero
+
+- [ ] U-hero-01 Step per direction, integer and fixed point
+- [ ] U-hero-02 Diagonal steps and speed
+- [ ] U-hero-03 Game-area clamping (D-07)
+- [ ] U-hero-04 Obstacles block movement
+- [ ] U-hero-05 Animation frames and sequences
+- [ ] U-hero-06 Warp before first move draws a frame (D-08)
+- [ ] U-hero-07 Tile checks at the current cell (D-09)
+- [ ] U-hero-08 Per-screen start position
+
+#### damage
+
+- [ ] U-damage-01 `simple`: lose a life, reset, game over
+- [ ] U-damage-02 `simple`: harmful cells never wrap lives (D-05)
+- [ ] U-damage-03 `advanced`: health, hit event, immunity
+- [ ] U-damage-04 `advanced`: harmful tiles respect immunity (D-06)
+- [ ] U-damage-05 Health arithmetic at the boundaries
+
+#### enemy
+
+- [ ] U-enemy-01 LINEAR movement sequence and delays
+- [ ] U-enemy-02 BOUNCE at obstacles
+- [ ] U-enemy-03 Sequence changes and delays (D-10)
+- [ ] U-enemy-04 Inactive enemies; enabling later
+- [ ] U-enemy-05 Enemy reset after hero death; colour
+
+#### bullet
+
+- [ ] U-bullet-01 Fire in each direction; border and obstacles
+- [ ] U-bullet-02 Max bullets, reload, autofire
+- [ ] U-bullet-03 `right31`: bullets reach the border (D-12)
+- [ ] U-bullet-04 Per-direction sprites; diagonal fire
+- [ ] U-bullet-05 Weapon item required
+- [ ] U-bullet-06 Bullet kills enemy; counters, events, flag
+
+#### map
+
+- [ ] U-map-01 Hotzone warp destinations and positions
+- [ ] U-map-02 Rule order on screen change
+- [ ] U-map-03 `lost_warp`: warp from event/enter rules (D-03)
+- [ ] U-map-04 1000 screen switches without heap leaks
+- [ ] U-map-05 Screen drawing contents
+- [ ] U-map-06 Pixel hotzones; enable/disable
+- [ ] U-map-07 Per-screen state persists
+- [ ] U-map-08 Initial screen; home btiles on 128K
+
+#### btile
+
+- [ ] U-btile-01 Tile-type map get/set, all cells
+- [ ] U-btile-02 Draw clipping; removal restores background
+- [ ] U-btile-03 Animated btiles
+- [ ] U-btile-04 Enable/disable stateful btiles
+- [ ] U-btile-05 HARMFUL btiles, both map variants
+- [ ] U-btile-06 `nostate`: no out-of-bounds write (D-11)
+
+#### inventory
+
+- [ ] U-inventory-01 Item grab: mask, display, event, all-items flag
+- [ ] U-inventory-02 16 items
+- [ ] U-inventory-03 Crumb grab
+- [ ] U-inventory-04 Crumb required items
+
+#### flow
+
+- [ ] U-flow-01 Every check, boundary values (one case per check)
+- [ ] U-flow-02 Every action's effect
+- [ ] U-flow-03 Dispatch through the real tables
+- [ ] U-flow-04 ENTER/EXIT_SCREEN and GAME_LOOP timing
+- [ ] U-flow-05 Event rules fire once per event
+- [ ] U-flow-06 Loop flags and events within a table
+- [ ] U-flow-07 AND short-circuit; action and rule order
+
+#### game_state
+
+- [ ] U-game_state-01 Initial state after reset
+- [ ] U-game_state-02 Two full game cycles
+- [ ] U-game_state-03 `stale_map`: no stale tile map in game 2 (D-30)
+- [ ] U-game_state-04 Pause and resume
+- [ ] U-game_state-05 User hooks; custom state data
+- [ ] U-game_state-06 Timers (D-18)
+- [ ] U-game_state-07 Interrupt nesting level 0
+
+#### controller
+
+- [ ] U-controller-01 Default keyboard keys
+- [ ] U-controller-02 Kempston
+- [ ] U-controller-03 Sinclair 1
+- [ ] U-controller-04 Redefined keys
+- [ ] U-controller-05 Undefined controller gives no input
+
+#### sound
+
+- [ ] U-sound-01 `PLAY_SOUND` reaches the beeper player
+- [ ] U-sound-02 Code and rule play the bound effect
+- [ ] U-sound-03 `game_time` drift during beeper effects
+- [ ] U-sound-04 `arkos2`: songs, FX, AY writes
+- [ ] U-sound-05 `vortex2`: same
+- [ ] U-sound-06 ISR under one frame with a tracker
+- [ ] U-sound-07 Beeper edge sequence
+
+#### banking (128K)
+
+- [ ] U-banking-01 `memory_switch_bank`
+- [ ] U-banking-02 Every dataset activates correctly
+- [ ] U-banking-03 `maxds`: max dataset spares the heap (D-01)
+- [ ] U-banking-04 Codeset calls; game functions in codesets
+- [ ] U-banking-05 Every banked trampoline
+- [ ] U-banking-06 No corruption under interrupts
+
+#### loading
+
+- [ ] U-loading-01 SUBs run; compressed SUB (D-17)
+- [ ] U-loading-02 SUB at 0x5B00 on 128K
+- [ ] U-loading-03 Loading screen; wait for key
+- [ ] U-loading-04 `BINARY_DATA` contents
+
+#### gfx
+
+- [ ] U-gfx-01 SP1/JSP event parity (D-19)
+- [ ] U-gfx-02 Clipped sprites per backend
+- [ ] U-gfx-03 Custom charset
+- [ ] U-gfx-04 Monochrome mode
+- [ ] U-gfx-05 Sprite-free scene identical on SP1/JSP
+- [ ] U-gfx-06 `charset255`: no hang (D-20)
+
+### Tier I — integration tests (§7)
+
+- [ ] I-minimal-release Release build boots to gameplay
+- [ ] I-default-win Play-through to game end
+- [ ] I-default-lose Game over and restart
+- [ ] I-get_weapon-knife Shooting needs the Knife
+- [ ] I-damage_mode-health Health, immunity, death
+- [ ] I-crumbs-all All crumbs collected
+- [ ] I-mapgen-warps Every auto-hotzone warp
+- [ ] I-default-audio Menu song AY writes
+- [ ] I-vortex2-audio Menu song AY writes
+- [ ] I-default-trace SP1 event trace
+- [ ] I-default_jsp-trace JSP event trace (parity)
+- [ ] I-monochrome-screens Every screen matches its reference
+- [ ] I-blobs-bindata Compressed codeset binary data
+
+### Tier P — performance, coverage and soak (§8)
+
+- [ ] P-01 Game-loop iteration cost
+- [ ] P-02 ISR cost
+- [ ] P-03 Per-function profile (optional)
+- [ ] P-04 Engine code coverage (optional)
+- [ ] P-05 Random-input soak on every game
+- [ ] P-06 Heap high-water mark
