@@ -1,0 +1,42 @@
+[12:15:32.097] [debugger] [info] MUTATE key pulse [7,0] for 3 frames, queued by 2
+[12:15:32.220] [debugger] [info] MUTATE key pulse [3,0] for 5 frames, queued by 2
+[12:15:32.408] [debugger] [info] MUTATE key pulse [7,0] for 3 frames, queued by 2
+[12:15:32.550] [debugger] [info] MUTATE key matrix [5,0] pressed at the next frame edge by 2
+[12:15:32.550] [debugger] [info] MUTATE key matrix [7,0] pressed at the next frame edge by 2
+[12:15:32.824] [debugger] [info] MUTATE key matrix [5,4] pressed at the next frame edge by 2
+[12:15:32.824] [debugger] [info] MUTATE key matrix [5,0] released at the next frame edge by 2
+[12:15:32.824] [debugger] [info] MUTATE key matrix [7,0] released at the next frame edge by 2
+[12:15:32.832] [debugger] [info] MUTATE key matrix [5,4] released at the next frame edge by 2
+[12:15:32.840] [debugger] [info] [jds F:314 C:178688240] POS cap.1 BEGIN [client 2]
+[12:15:32.844] [debugger] [info] [jds F:315 C:179255432] ENGINE sp1 [client 2]
+[12:15:32.844] [debugger] [info] [jds F:315 C:179255432] SPR 2 7 3 3 132 [client 2]
+[12:15:32.844] [debugger] [info] [jds F:315 C:179255432] SPR 12 13 3 3 128 [client 2]
+[12:15:32.844] [debugger] [info] [jds F:315 C:179255432] SPR 3 16 2 2 128 [client 2]
+[12:15:32.844] [debugger] [info] SCREENSHOT "cap.1.scr" (.SCR) written [client 2]
+[12:15:32.853] [debugger] [info] SCREENSHOT "cap.1.png" (layers: all) written [client 2]
+[12:15:32.857] [debugger] [info] [jds F:316 C:179822704] SPR 3 17 2 2 128 [client 2]
+[12:15:32.858] [debugger] [info] SCREENSHOT "late.1.scr" (.SCR) written [client 2]
+[12:15:32.862] [debugger] [info] [jds F:317 C:180390016] SPR 3 18 2 2 128 [client 2]
+[12:15:32.865] [debugger] [info] [jds F:318 C:180957232] SPR 3 19 2 2 128 [client 2]
+[12:15:32.865] [debugger] [info] [jds F:318 C:180957232] POS END [client 2]
+[12:15:32.873] [debugger] [info] MUTATE key pulse [5,4] for 3 frames, queued by 2
+[12:15:32.881] [debugger] [info] MUTATE key matrix [5,0] pressed at the next frame edge by 2
+[12:15:32.881] [debugger] [info] MUTATE key matrix [7,0] pressed at the next frame edge by 2
+[12:15:33.158] [debugger] [info] MUTATE key matrix [5,4] pressed at the next frame edge by 2
+[12:15:33.158] [debugger] [info] MUTATE key matrix [5,0] released at the next frame edge by 2
+[12:15:33.158] [debugger] [info] MUTATE key matrix [7,0] released at the next frame edge by 2
+[12:15:33.171] [debugger] [info] MUTATE key matrix [5,4] released at the next frame edge by 2
+[12:15:33.179] [debugger] [info] [jds F:396 C:225203856] POS cap.2 BEGIN [client 2]
+[12:15:33.183] [debugger] [info] [jds F:397 C:225771120] ENGINE sp1 [client 2]
+[12:15:33.183] [debugger] [info] [jds F:397 C:225771120] SPR 2 11 3 3 132 [client 2]
+[12:15:33.183] [debugger] [info] [jds F:397 C:225771120] SPR 2 18 3 3 128 [client 2]
+[12:15:33.183] [debugger] [info] [jds F:397 C:225771120] SPR 24 0 2 2 128 [client 2]
+[12:15:33.183] [debugger] [info] SCREENSHOT "cap.2.scr" (.SCR) written [client 2]
+[12:15:33.192] [debugger] [info] SCREENSHOT "cap.2.png" (layers: all) written [client 2]
+[12:15:33.196] [debugger] [info] [jds F:398 C:226338384] SPR 24 0 2 2 128 [client 2]
+[12:15:33.200] [debugger] [info] [jds F:399 C:226905648] SPR 3 14 2 2 128 [client 2]
+[12:15:33.204] [debugger] [info] [jds F:400 C:227472936] SPR 3 15 2 2 128 [client 2]
+[12:15:33.204] [debugger] [info] [jds F:400 C:227472936] POS END [client 2]
+[12:15:33.212] [debugger] [info] MUTATE key pulse [5,4] for 3 frames, queued by 2
+[12:15:33.224] [debugger] [info] [jds F:405 C:230309304] CAP DONE iters=101 redraws=111 [client 2]
+[12:15:33.224] [debugger] [info] [jds F:405 C:230309304] SCRIPT EXIT 0 [client 2]
