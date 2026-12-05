@@ -324,7 +324,7 @@ runner checks each case against `test.conf`:
   wrong screen), U-btile-06 (D-11), U-gfx-06 (D-20), U-game_state-03
   (D-30) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, U-collision-03 D-04,
-  U-damage-04 D-06, U-hero-03 D-07, U-gfx-01 D-19) runs **last** in its
+  U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
   variant (at most one such case per variant). Either
   way the exception above can XFAIL it without hiding other cases.
 - A case that has captures reports them as a separate case `<id>.scr`
@@ -340,6 +340,10 @@ runner checks each case against `test.conf`:
   `CASE <id> SKIP #<issue>` until it is decided), always with the reason; a
   run in which every runtime case (not `B-nn`, which always report) is
   skipped, or with no case listed or reported, fails.
+- A part of a case whose expected verdict differs from the rest (an
+  undecided behaviour that reports SKIP, a known defect that is XFAIL) is a
+  case of its own, `<id>-<aspect>` (e.g. `U-hero-03-rb`, `B-03-zxtarget`),
+  listed and accounted like any other, so the rest keeps its own verdict.
 - A case reports once per run. `USER_GAME_INIT` runs once per game, so in
   programs that play more than one game the `rt` cases there are guarded by
   a run-once flag; a case reported twice is a runner error.
@@ -835,7 +839,7 @@ and the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
 |---|---|---|
 | B-01 | P1 | every native, release, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
-| B-03 | P2 | invalid configurations fail with a clear message: missing `ZX_TARGET` is a build error (Q6a: `make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36), unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K |
+| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only) |
 | B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `IV_TABLE_ADDR − 0x5B00 − heap size`, computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (§3.2) |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
@@ -1318,7 +1322,7 @@ issue). None is fixed as part of this plan, except D-21, D-23 and D-24
 | D-33 | datagen | `CRUMB_TYPE ... CODESET=0` is treated as "home" (`'0'` is false in Perl), so a crumb action cannot be placed in codeset 0 | run | T-datagen-11 |
 | D-34 | datagen | `BINARY_DATA` accepts any `CODESET` value without validation | code | T-datagen-04 |
 | D-35 | tools | `generate_banked_function_defs.pl` does not validate signatures; an unsupported one fails only at compile time | code | T-bfgen-01 |
-| D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run | B-03 |
+| D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run | B-03-zxtarget |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -1426,8 +1430,8 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 | Q3 | Are small **test-only engine hooks** acceptable later (e.g. a `RAGE1_TEST` flag adding a non-inlined end-of-iteration marker)? The plan assumes **no engine changes** and works through user hooks, `rt` and symbols. | No engine changes in the test epic: no test hooks, no fixes; tests only. A confirmed engine defect gets a GitHub issue (sub-issue of #123) and its test is XFAIL with that issue number (`D-nn` until it exists). | Settled |
 | Q4 | JNEXT page size and bank mapping. | JNEXT pages are 8K; 128K bank *N* at 0xC000 is page 2N (0xC000–0xDFFF) and 2N+1 (0xE000–0xFFFF) (§3.6). | Settled |
 | Q5 | Historical experiments in `tests/` (§11): move to `misc/experiments/`, or delete? | Move to `misc/experiments/` (task 10). | Settled |
-| Q6 | Intended behaviour where the code is ambiguous rather than clearly wrong (items Q6a–Q6k). | Tests assert the decided behaviour. An undecided item is an investigation issue: its case is written but reports `CASE <id> SKIP #<issue>` until it is decided (§3.3); where only part of a case is undecided, that part is a case of its own, `<id>-<aspect>`, so the rest keeps running. | Per item |
-| Q6a | Missing `ZX_TARGET` (B-03). | A build error with a clear message. `make build` stops with one today; datagen defaults to 48K with a warning (D-36), so that part of B-03 is XFAIL D-36. | Settled |
+| Q6 | Intended behaviour where the code is ambiguous rather than clearly wrong (items Q6a–Q6k). | Tests assert the decided behaviour. An undecided item is an investigation issue: its case is written but reports `CASE <id> SKIP #<issue>` until it is decided (§3.3); where only part of a case is undecided, that part is a case of its own, `<id>-<aspect>` (plan convention, §3.3), so the rest keeps running. | Per item |
+| Q6a | Missing `ZX_TARGET` (B-03). | A build error with a clear message. `make build` stops with one today; datagen defaults to 48K with a warning (D-36), so the case `B-03-zxtarget` (only) is XFAIL D-36. | Settled |
 | Q6b | `game_time` across pauses (U-game_state-04). | Pause time is not counted: intended. The test asserts today's behaviour within a tolerance. | Settled |
 | Q6c | `game_time` drift while beeper effects play (U-sound-03). | Intended. The test asserts today's behaviour within a tolerance. | Settled |
 | Q6d | D-07: hero right/bottom limit one pixel short of `HERO_MOVE_XMAX/YMAX`. | Under investigation; `U-hero-03-rb` reports `SKIP #169`. | Open, #169 |
@@ -1576,7 +1580,7 @@ sections named in each heading.
 
 - [ ] B-01 All builds exit 0
 - [ ] B-02 No unexpected compiler warnings
-- [ ] B-03 Invalid configurations fail cleanly (XFAIL D-36: missing `ZX_TARGET` in datagen)
+- [ ] B-03 Invalid configurations fail cleanly (`B-03-zxtarget` XFAIL D-36: missing `ZX_TARGET` in datagen)
 - [ ] B-04 128K dataset size limit (XFAIL D-01 in `maxds`)
 - [ ] B-05 Codeset, banked-code and bank binaries ≤ 16K
 - [ ] B-06 Section addresses from the map files
