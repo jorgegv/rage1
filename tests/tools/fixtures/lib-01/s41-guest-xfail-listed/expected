@@ -1,0 +1,3 @@
+PASS    U-x-01 [known@48:sp1]
+XFAIL   U-x-04 [known@48:sp1] #901 froze at step 9
+RUN     [known@48:sp1] PASS

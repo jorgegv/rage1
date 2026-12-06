@@ -1,0 +1,37 @@
+# Reference game-event trace of the SP1/JSP parity pair I-default-trace and
+# I-default_jsp-trace (TEST-PLAN.md 3.8, 7): the EV lines (tests/lib/tier-i.jds)
+# that the walk of trace.jds must produce, in order, on both games and with
+# any toolchain. Written from the game data, not copied from a run:
+# - game_start: run_main_game_loop;
+# - flags 0x00: F_GAME_START (0x10), set at the start, is cleared at the end
+#   of the first iteration (check_loop_flags), seen at the second;
+# - crumb 0 x4: the four RedPill crumbs (crumb type 0) of Screen02's row 5;
+# - killed 1: Screen02's Ghost1 shot;
+# - screen 0: Screen02's Stairs warp to Screen01 (index 0);
+# - item, items 0x0002: MagicKey (item 1; items are numbered in the order of
+#   the map files, Heart is item 0);
+# - item, flags 0x04, items 0x0003: Heart; all items (INVENTORY_ALL_ITEMS
+#   0x0003) set F_GAME_GOT_ALL_ITEMS (0x04); tier-i.jds logs flags before items
+#   in the same iteration;
+# - user_flags 0x02: Screen01's GAME_LOOP rule on F_GAME_GOT_ALL_ITEMS, one
+#   iteration later;
+# - screen 1: Screen01's Stairs warp to Screen02 (index 1).
+# No hit: the walk never touches a (frozen) enemy.
+# No user_flags 0x10 after the kill: Screen02's rule on E_ENEMY_WAS_HIT is a
+# GAME_LOOP rule, and GAME_LOOP rules cannot see game events (TEST-PLAN.md
+# U-flow-06: events are cleared before check_flow_rules).
+EV game_start
+EV flags 0x00
+EV crumb 0
+EV crumb 0
+EV crumb 0
+EV crumb 0
+EV killed 1
+EV screen 0
+EV item
+EV items 0x0002
+EV item
+EV flags 0x04
+EV items 0x0003
+EV user_flags 0x02
+EV screen 1

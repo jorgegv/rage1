@@ -21,7 +21,9 @@
 #   FRAMES=N            JNEXT exit bound
 #   CASES="..."         cases the run must report; a case <id>.scr is the
 #                       screen comparison of the captures <id>.scr / <id>.<n>.scr
-#                       with ref/, made by tests/lib/scrcmp.pl after the run
+#                       with ref/, made by tests/lib/scrcmp.pl after the run,
+#                       unless the script reported it itself (an in-guest
+#                       XFAIL or SKIP, when a probe saw the run blocked, §3.3)
 #   XFAIL, MUTATES      as in tier U (§3.2, §3.3)
 #   POSTCHECK=script    optional, in the scenario directory; run after the run
 #                       as "script <run-dir>" from the repository root, with
@@ -29,6 +31,9 @@
 #                       prints CASE lines (e.g. trace.ev against a reference)
 #   SHARED=<name>       optional: tests/integration/shared/<name>/, searched for
 #                       #include after the scenario directory (parity pairs)
+#   AUDIO_LOG=0|1       1: JNEXT also writes the run's audio writes to
+#                       audio.csv in the run directory (--audio-log), for a
+#                       POSTCHECK with tests/lib/audiocmp.pl (§3.8)
 #
 # Build cache (§3.10): each game (and each release copy) is built at most once
 # per run, into tests/results/integration/<game>[@release]/: game.tap,
@@ -298,8 +303,10 @@ ti_run() {
         return
     fi
 
+    local -a aud=()
+    [ "$AUDIO_LOG" = 1 ] && aud=(--audio-log "$PWD/$run/audio.csv")
     tests/lib/jnext.sh --out "$run" --machine "$machine" --tap "$cache/game.tap" --map "$cache/main.map" \
-        --script "$run/test.jds.out" --frames "$FRAMES" || status=$?
+        --script "$run/test.jds.out" --frames "$FRAMES" -- "${aud[@]}" || status=$?
 
     tl_ev_lines "$run/run.log" "$run/magic.out" >"$run/trace.ev"
     if ! tl_pos_extract "$run/run.log" "$run"; then
@@ -309,6 +316,8 @@ ti_run() {
     : >"$run/scr.cases"
     for c in $(tl_conf_cases "" ""); do
         [[ "$c" == *.scr ]] || continue
+        # (grep without -q reads all its input: no SIGPIPE under pipefail)
+        tl_case_lines "$run/run.log" "$run/magic.out" | cut -d' ' -f2 | grep -xF "$c" >/dev/null && continue
         if [ "$UPDATE_REFS" = 1 ]; then
             if [ "$status" = 0 ]; then
                 ti_update_refs "$tdir" "$run" "${c%.scr}"

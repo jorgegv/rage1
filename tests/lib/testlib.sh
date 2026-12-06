@@ -373,6 +373,11 @@ tl_account() {
                 tl_verdict FAIL "$id" "$label" "$detail"
                 failed=1
             fi
+        elif [ "$verdict" = XFAIL ] && [[ "$detail" =~ ^#[0-9]+($|\ ) ]]; then
+            # in-guest XFAIL (§3.3): a known defect whose appearance depends
+            # on the build's layout, reported only when the script's probe
+            # saw it; accounted once, whether test.conf lists it or not
+            tl_verdict XFAIL "$id" "$label" "$detail"
         elif [ "$verdict" = SKIP ] && [ -n "$detail" ]; then
             [[ "$id" == B-* ]] || n_skip=$((n_skip + 1))
             tl_verdict SKIP "$id" "$label" "$detail"

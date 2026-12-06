@@ -1,0 +1,4 @@
+PASS    U-x-01 [plain@48:sp1]
+XFAIL   U-x-07 [plain@48:sp1] #214 froze at step 9
+PASS    U-x-02.scr [plain@48:sp1]
+RUN     [plain@48:sp1] PASS
