@@ -965,9 +965,10 @@ any engine change. The suite is designed so that none of this breaks it:
 ### 3.10 Tier I harness
 
 - `tests/integration/<game>-<scenario>/test.conf` holds `GAME=<games/...>`,
-  `RELEASE=0|1`, `FRAMES`, `CASES`, `XFAIL`, `MUTATES`, `POSTCHECK` (same
-  meaning as in §3.2; no variants or targets: each game is built for its own
-  target), and optionally `SHARED=<dir>`: a directory under
+  `RELEASE=0|1`, `FRAMES`, `CASES`, `XFAIL`, `MUTATES`, `POSTCHECK`,
+  `AUDIO_LOG` (same meaning as in §3.2; no variants or targets: each game is
+  built for its own target; `AUDIO_LOG` since task 41), and optionally
+  `SHARED=<dir>`: a directory under
   `tests/integration/shared/` holding the input script and reference trace
   that a parity pair uses. JNEXT scripts have no include directive:
   `jdspp.pl` expands an `#include "<file>"` line in `test.jds` itself
@@ -2665,6 +2666,81 @@ run under `tests/integration/`; all use the boot capture and verdict of
   `I-minimal-release` (the release build does not compile), `I-minimal-boot`
   PASS.
 
+**As built (task 41, #164): audio, SP1/JSP trace parity, screens, binary
+data.** Seven runs under `tests/integration/`; shared files in
+`tests/integration/shared/audio/` and `shared/default-trace/`. The runner
+gained the `test.conf` key `AUDIO_LOG=1` (as in tier U, §3.8): JNEXT also
+writes `audio.csv` in the run directory. A `POSTCHECK` may name a file of a
+`SHARED=` directory as `../shared/<name>/<file>` (the path is taken relative
+to the scenario directory); the case ID of a shared POSTCHECK is the run
+directory's name.
+
+- **I-default-audio, I-vortex2-audio** (`shared/audio/audio.jds`,
+  `postcheck.pl`): `start-menu.jds` passes the loading screen and the game
+  waits at its menu, where no option is pressed. The section starts at the
+  first `tracker_start` (banked), which must come from `my_menu_screen`;
+  each ISR entry after it is one tick; the run ends after the compared ticks
+  plus 2. The AY writes of ticks 1..N are compared with `audiocmp.pl`
+  against the **sound program's references** (`tests/units/sound/ref/`,
+  made by its reference generators from the same player and song without
+  RAGE1, §6.14) instead of tier I references of their own: `default` plays
+  `game_song` (music1.asm, Arkos2) at its menu, section 1 of `arkos2.ref`,
+  N = 2497 (`SONG_TICKS`); `vortex2` plays `menu_song` (music2.pt3,
+  Vortex2), section 3 of `vortex2.ref`, N = 100 (`SECT_TICKS`, all that
+  reference holds of that song; the generator plays it after `game_song`
+  and a stop, and the game's fresh start matched it tick for tick).
+  The POSTCHECK fails if the game's song file is not byte-identical to the
+  one the generator played. Ticks are counted, never frames (#199).
+- **I-default-trace, I-default_jsp-trace** (`shared/default-trace/`:
+  `trace.jds`, `trace.ref`, `postcheck.sh`): one walk through `default` and
+  `default_jsp` (`drive.jds`, waits on game state only): Screen02's four
+  crumbs, Screen02's ghost shot, the Stairs warp to Screen01, MagicKey and
+  Heart (all items, then user flag 0x02 from Screen01's rule), the Stairs
+  warp back. Deviation: the enemies are **frozen** (`MUTATES=1`: the banked
+  `enemy_animate_and_move_all` returns at once): `default`'s ghosts cover
+  the whole game area (as in `I-default-win`), and with moving enemies
+  contact, and so the kill, depend on timing that legitimately differs
+  between backends and toolchains; frozen, the walk never touches one and
+  the kill is a matter of aim. Both warps are entered from above, so the
+  hero lands moving away from the destination's own Stairs. `trace.ref` is
+  written from the game data, not copied from a run (15 events: `game_start`,
+  `flags 0x00` — F_GAME_START cleared after the first iteration —, 4 ×
+  `crumb 0`, `killed 1`, `screen 0`, `item`, `items 0x0002`, `item`,
+  `flags 0x04`, `items 0x0003`, `user_flags 0x02`, `screen 1`); both runs must
+  equal it line by line. Screen03 is not entered (its `GAME_TIME_LESS_THAN 10`
+  rule depends on the build's timer, #199). D-42 (#183) does not touch the
+  trace (game events do not depend on where text is printed): no XFAIL, and
+  I-default_jsp-trace was taken off D-42's test list (§10).
+- **I-monochrome-screens**: the same frozen enemies; a walk Screen02 →
+  Screen01 → Screen02 → Screen03 (entered once `game_time` ≥ 10, for the
+  same rule), each warp entered from above. Every
+  `game_state_switch_to_next_screen` anchors a paused capture
+  (`capture.jds`): `I-monochrome-screens.1.scr` (Screen01), `.2.scr`
+  (Screen02 drawn again, new random backgrounds), `.3.scr` (Screen03); the
+  initial screen as first drawn is `I-monochrome-boot`'s. Case
+  `I-monochrome-screens`: the three switches go to screens 0, 1, 2 and
+  `hero_handle_hit` never runs. Masks: the sprites (`capture.jds`) and,
+  through `BTILE` lines the script adds to each `.pos` block, the menu border
+  (rows 0 and 22, columns 0 and 31), which D-97 (#213) leaves black on black
+  and `I-monochrome-boot.scr` already judges (XFAIL #213): masked here, the
+  case judges the screens and is not an XFAIL that no mutant could turn into a
+  FAIL; on `.3` also Screen03's animated Fire and Clock btiles (`monochrome`
+  builds with `BUILD_FEATURE_ANIMATED_BTILES`, contrary to §3.8's note that
+  no game has animated btiles). References: the container captures (§3.10),
+  each looked at as a PNG.
+- **I-blobs-bindata** (`postcheck.pl`): at the first entry of
+  `@@codeset0:my_user_init@@` (codeset 0 is paged in; called before the
+  menu) the script checks that the 0xC000 slot maps the page of
+  `@@codeset0:binary_stored_screen@@` and dumps 8 KB from that address
+  (`dump_mem`, two blocks of 4096). The POSTCHECK decodes the dump as ZX0
+  (a Perl decoder of the format of z88dk's `z88dk-zx0`/`z88dk-dzx0`
+  v1.5, checked against `z88dk-dzx0` on several files) and requires the
+  source `loading_screen.scr` exactly, from a stream as long as the array
+  datagen declared (4147 bytes). Deviation: the oracle is the decompressed
+  source, not datagen's own bytes (which would only compare datagen with
+  itself), and no z88dk tool is needed on the JNEXT host (CI's JNEXT job has
+  none).
+
 ---
 
 ## 8. Tier P — performance, coverage and soak
@@ -3059,7 +3135,7 @@ D-53 (§1).
 | D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code | T-btile-02 |
 | D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code | T-png-01 |
 | D-41 | tools | `attr_data_from_png` hmirror/vmirror (`lib/RAGE/PNGFileUtils.pm:219`, `:229`) use descending ranges, which are empty, and also loop columns outside rows: no attributes for regions over 1 cell; no caller passes the flags today; #182 | code | T-png-01 |
-| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | I-default_jsp-trace, U-map-05 and U-map-05.scr on 128:jsp, I-default_jsp-boot.scr, I-default_jsp-menu.scr |
+| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | U-map-05 and U-map-05.scr on 128:jsp, I-default_jsp-boot.scr, I-default_jsp-menu.scr (I-default_jsp-trace, task 41: not exercised, game events do not depend on where text is printed) |
 | D-43 | datagen | Undefined name references are accepted and resolve to index 0 or to an undefined C symbol: hero, enemy and bullet `SPRITE`, hero `SEQUENCE_*`, `LIVES BTILE`, `WEAPON_ITEM`, `SCREEN INITIAL`, `WARP_TO_SCREEN DEST_SCREEN`, `HERO_OVER_HOTZONE` (`check_screen_sprites_are_valid`, `tools/datagen.pl:2604`, walks `$screen->{sprites}`, which is never filled; `generate_hero`, `:1857`; `MAP_INITIAL_SCREEN`, `:3308`); #184 | code | T-datagen-04 |
 | D-44 | datagen | Duplicate btile, sprite, screen and item names are accepted: the name-to-index maps are overwritten (`tools/datagen.pl:362`, `:455`, `:585`, `:661`); #185 | code | T-datagen-04 |
 | D-45 | datagen | A block left open at the end of a file is not reported: the parser state carries into the next file, so the error appears at that file's line 1, and at the end of the input the open block is dropped with exit 0 (`read_input_data`, `tools/datagen.pl:1173`, no state check after each file); #186 | code | T-datagen-04 |
@@ -3168,7 +3244,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42); found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213).
 40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`. As built (#163): §7 rows and §3.10 "As built"; shared helper `tests/lib/drive.jds`; `I-default-win` keeps the hero immune (`MUTATES=1`); `I-mapgen-warps` takes the 10 reachable warps of 14 (D-51); found D-101 (#214: `I-default-win` freezes on correct builds, XFAIL #214 there, SKIP #199 by an in-guest probe on builds with the #199 miscompile; checked: host SKIP, container XFAIL, container with a curing `halt` mutant XPASS); D-37 not reproduced by `I-default-lose`.
-41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`.
+41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`. As built (#164): §7 "As built (task 41)"; new tier I `test.conf` key `AUDIO_LOG`; the audio runs compare against the sound program's generator references (`tests/units/sound/ref/`); the trace pair and `I-monochrome-screens` freeze the enemies (`MUTATES=1`); `I-monochrome-screens` masks the D-97 menu border; `I-blobs-bindata` decompresses the dump in its POSTCHECK; no new defect; D-42 no longer lists `I-default_jsp-trace`.
 
 **Phase 5 — nightly, performance, soak (tier P)**
 
