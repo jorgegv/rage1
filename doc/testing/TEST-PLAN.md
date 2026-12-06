@@ -2740,6 +2740,26 @@ directory's name.
   source, not datagen's own bytes (which would only compare datagen with
   itself), and no z88dk tool is needed on the JNEXT host (CI's JNEXT job has
   none).
+- **Host and container**: a clean copy of the branch (`git archive` of HEAD
+  and of `external/jsp`) built in the pinned container, then run on the host
+  with `NOBUILD=1`, gives the same verdicts as the host's own builds (7 PASS);
+  the three `I-monochrome-screens` captures are byte-identical in both, and
+  the two traces are identical. No verdict depends on #199 (game state and
+  tick counts only; Screen03 waits for `game_time` ≥ 10, whatever its rate).
+- **Times**: no new game build (the five games already had tier I runs); the
+  six runs take about 25 s of JNEXT in all. Verdict frames (container
+  builds): 141 (`bindata`), 259 (`vortex2-audio`), 738 (`monochrome-screens`),
+  1183 and 1592 (the SP1 and JSP traces), 2654 (`default-audio`, 2497 ticks).
+  §9 unchanged.
+- **Mutants** (each in a clean scratch copy, host build, one change): the
+  periodic ISR tasks run twice per interrupt (`interrupts.c`):
+  `I-default-audio` FAIL at tick 1; the Vortex2 rewind restarts the other
+  song: `I-vortex2-audio` FAIL at tick 1; `inventory_add_item()` given
+  `item ^ 1` (`hero.c`): both traces FAIL at `EV items 0x0002`; the random
+  background test `rand() <= probability` made `<` (`map.c`):
+  `I-monochrome-screens.scr` FAIL (captures 1 and 2); one byte of the
+  compressed blob flipped after compression (`datagen.pl`):
+  `I-blobs-bindata` FAIL (6912 bytes that are not the source).
 
 ---
 
