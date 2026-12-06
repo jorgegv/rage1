@@ -1,0 +1,5 @@
+; I-default-trace (TEST-PLAN.md 7): the SP1 half of the SP1/JSP parity pair; the
+; walk and its reference trace are shared with the other half
+; (shared/default-trace/: trace.jds, trace.ref, postcheck.sh).
+
+#include "trace.jds"

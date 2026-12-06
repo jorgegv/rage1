@@ -1,0 +1,96 @@
+; tests/integration/shared/default-trace/trace.jds - the input script of the
+; SP1/JSP parity pair I-default-trace / I-default_jsp-trace (TEST-PLAN.md
+; 3.8, 7): the same walk through games/default and games/default_jsp (the
+; two games differ only in SPRITE_ENGINE). tests/lib/tier-i.jds logs the game
+; events (EV lines, trace.ev in the run directory); postcheck.sh compares
+; them with trace.ref, the pair's one reference.
+;
+; Enemies are frozen at their initial positions (MUTATES=1): the banked
+; enemy_animate_and_move_all returns at once (PC and SP set as a RET would),
+; so they are drawn once, where the screen data puts them, and never move.
+; Moving enemies make contact a matter of timing, which legitimately differs
+; between backends and toolchains (#199); with frozen enemies the walk never
+; touches one and the kill is a matter of aim. No frame number is used: every
+; step waits for game state (drive.jds); the frame bound is a watchdog.
+;
+; The walk (positions from games/default/game_data/map, the hero 16x16 at
+; 1 px per step):
+;   Screen02 (index 1, the initial one): down to y=40 and right along
+;     row 5 to x=200, over the four RedPill crumbs (cols 13, 16, 19, 22);
+;     down at x=200 to y=108 and left to x=100, so the hero faces left in
+;     line with Ghost1 (frozen at 50,108); fire until it is killed; left to
+;     x=84 and down onto the Stairs hotzone (x 88..95, y 136..151): warp to
+;     Screen01 at (100,136);
+;   Screen01 (index 0): up to y=104 (below Rock1), right to x=130 and up
+;     that free column (Rock2 ends at x=127) to y=28, over MagicKey (row 3,
+;     col 16); left along y=28 (below Ghost1 and Ghost2, frozen at y 8..23)
+;     to x=44, over Heart (row 3, col 6): all items, so the GAME_LOOP rule
+;     enables ExitGame and sets user flag 0x02; back to x=130,
+;     down to y=104, left to x=84 and down onto Stairs: warp to Screen02 at
+;     (100,136);
+;   both warps are entered from above, so the hero lands moving down, away
+;   from the destination's own Stairs (a warp back would need x <= 91);
+;   three more check_flow_rules hits (the flag and kill EV lines come one
+;   iteration late), then the run ends with exit 0.
+; Screen03 is not entered: its ENTER_SCREEN rule GAME_TIME_LESS_THAN 10
+; depends on the build's timer (#199).
+
+#include "tier-i.jds"
+#include "drive.jds"
+
+var st = 0
+var end_it = 0
+
+; frozen enemies
+on execute @@banked:enemy_animate_and_move_all@@ do
+    set PC = mem16[SP]
+    set SP = SP + 2
+end
+
+; Screen02: the crumbs
+on execute @@check_flow_rules@@ when st == 0 and ev_iter >= 2 do
+    log "TRACE start hero ${hx},${hy} screen ${mem[@game_state + OFF_CURRENT_SCREEN]}"
+    set drv_x = 200 set drv_y = 40 set drv_tol = 0 set drv_axis = 2 set drv_on = 1
+    set drv_at = 0 set st = 1
+end
+; in line with the ghost, facing left: within 2 px of the target, so that
+; the last step is the one to the left (with no tolerance the hero may step
+; past the target and back, as the keys are released a frame late)
+on frame when st == 1 and drv_at do
+    log "TRACE crumbs walked: hero ${hx},${hy}"
+    set drv_x = 100 set drv_y = 108 set drv_tol = 2 set drv_axis = 2
+    set drv_at = 0 set st = 2
+end
+on frame when st == 2 and drv_at do
+    if mem[@game_state + OFF_HERO_LAST_DIR] != 4 then stop "trace: the hero does not face left (last direction ${mem[@game_state + OFF_HERO_LAST_DIR]}, at ${hx},${hy})" end
+    log "TRACE firing at the ghost from ${hx},${hy}"
+    set drv_on = 0 set drv_fire = 1
+    set st = 3
+end
+; Screen02 -> Stairs -> Screen01, onto the hotzone from above: the hero
+; lands at (100,136) on Screen01 moving down, away from Screen01's Stairs
+on frame when st == 3 and mem16[@game_state + OFF_ENEMIES_KILLED] == 1 do
+    set drv_fire = 0
+    set drv_x = 84 set drv_y = 150 set drv_tol = 1 set drv_axis = 1 set drv_on = 1
+    set drv_at = 0 set st = 5
+end
+; Screen01: up to y=104 (below Rock1), right to x=130 and up that free
+; column (Rock2 ends at x=127) to MagicKey, then left to Heart
+on frame when st == 5 and mem[@game_state + OFF_CURRENT_SCREEN] == 0 do
+    set drv_x = 100 set drv_y = 104 set drv_axis = 2 set drv_at = 0 set st = 6
+end
+on frame when st == 6 and drv_at do set drv_x = 130 set drv_y = 28 set drv_axis = 1 set drv_at = 0 set st = 7 end
+on frame when st == 7 and drv_at do set drv_x = 44 set drv_y = 28 set drv_axis = 1 set drv_at = 0 set st = 8 end
+; Screen01 -> Stairs -> Screen02, onto the hotzone from above again
+on frame when st == 8 and drv_at do set drv_x = 130 set drv_y = 28 set drv_axis = 1 set drv_at = 0 set st = 9 end
+on frame when st == 9 and drv_at do set drv_x = 130 set drv_y = 104 set drv_axis = 2 set drv_at = 0 set st = 10 end
+on frame when st == 10 and drv_at do set drv_x = 84 set drv_y = 150 set drv_axis = 1 set drv_at = 0 set st = 11 end
+on frame when st == 11 and mem[@game_state + OFF_CURRENT_SCREEN] == 1 do
+    set drv_on = 0
+    set end_it = ev_iter
+    set st = 12
+end
+on execute @@check_flow_rules@@ when st == 12 and ev_iter >= end_it + 3 do
+    log "TRACE walk done: hero ${hx},${hy} screen ${mem[@game_state + OFF_CURRENT_SCREEN]} lives ${mem[@game_state + OFF_HERO_LIVES]}"
+    exit 0
+end
