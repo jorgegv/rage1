@@ -1,0 +1,3 @@
+	// test hooks (game_src/controller_tests.c)
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=ctl_user_game_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=ctl_user_game_loop
