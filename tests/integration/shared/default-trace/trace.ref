@@ -17,6 +17,9 @@
 #   iteration later;
 # - screen 1: Screen01's Stairs warp to Screen02 (index 1).
 # No hit: the walk never touches a (frozen) enemy.
+# No user_flags 0x10 after the kill: Screen02's rule on E_ENEMY_WAS_HIT is a
+# GAME_LOOP rule, and GAME_LOOP rules cannot see game events (TEST-PLAN.md
+# U-flow-06: events are cleared before check_flow_rules).
 EV game_start
 EV flags 0x00
 EV crumb 0

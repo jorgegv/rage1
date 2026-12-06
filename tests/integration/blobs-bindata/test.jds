@@ -18,15 +18,19 @@ var bd_a = @@codeset0:binary_stored_screen:addr@@
 var bd_p = @@codeset0:binary_stored_screen:page@@
 
 on execute @@codeset0:my_user_init@@ once do
-    if bd_a < 0xE000 and page[6] != bd_p then stop "bindata: slot 6 maps page ${page[6]}, not the symbol's page ${bd_p}" end
-    if bd_a >= 0xE000 and page[7] != bd_p then stop "bindata: slot 7 maps page ${page[7]}, not the symbol's page ${bd_p}" end
-    log "BINDATA BEGIN 0x${bd_a:x4} page ${bd_p} slots ${page[6]} ${page[7]}"
-    dump_mem bd_a 4096
-    if bd_a + 8192 <= 0x10000 then
-        dump_mem bd_a + 4096 4096
+    ; stop does not end the rule: the dump goes in the else branch, so that a
+    ; wrong page logs no BINDATA lines (postcheck.pl: no dump, FAIL)
+    if (bd_a < 0xE000 and page[6] != bd_p) or (bd_a >= 0xE000 and page[7] != bd_p) then
+        stop "bindata: slots 6 and 7 map pages ${page[6]} ${page[7]}, the symbol at 0x${bd_a:x4} is on page ${bd_p}"
     else
-        if bd_a + 4096 < 0x10000 then dump_mem bd_a + 4096 0x10000 - bd_a - 4096 end
+        log "BINDATA BEGIN 0x${bd_a:x4} page ${bd_p} slots ${page[6]} ${page[7]}"
+        dump_mem bd_a 4096
+        if bd_a + 8192 <= 0x10000 then
+            dump_mem bd_a + 4096 4096
+        else
+            if bd_a + 4096 < 0x10000 then dump_mem bd_a + 4096 0x10000 - bd_a - 4096 end
+        end
+        log "BINDATA END"
+        exit 0
     end
-    log "BINDATA END"
-    exit 0
 end
