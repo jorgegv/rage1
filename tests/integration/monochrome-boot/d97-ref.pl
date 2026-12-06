@@ -11,7 +11,7 @@
 
 # d97-ref.pl - makes the references of I-monochrome-boot.scr and
 # I-monochrome-menu.scr (TEST-PLAN.md 7) from the captures of a container
-# build, while D-97 stands: games/monochrome (COLOR MODE=MONO) draws its menu
+# build, while D-97 (#213) stands: games/monochrome (COLOR MODE=MONO) draws its menu
 # border and intro boxes with btile_draw() before the first game starts, when
 # game_state.default_mono_attr is still 0 (it is set only by
 # game_state_reset_initial(), engine/src/game_state.c:97-99), so those cells
