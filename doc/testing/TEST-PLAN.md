@@ -1573,6 +1573,90 @@ first frame) turns its case into XPASS.
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
 
+As built (task 27): every case is a scenario driven by the guest
+(`tests/units/bullet/game_src/bullet_tests.c`), as in `hero`: the
+`USER_GAME_LOOP` hook runs a list of steps (put the hero somewhere, turn
+it, fire, hold fire, wait until no bullet is left…) and writes the keys it
+wants held into `bullet_keys`, which `test.jds` presses (Q, A, O, P,
+SPACE). The hook ends every iteration with a `HALT`, so every iteration
+spans a frame boundary. Every iteration is checked against the previous
+one: each bullet slot (appearance, position, disappearance), each shot
+(against the fire input, the reload counter and the bullet limit), the
+enemies and the kill counters; the checks go to per-case accumulators
+reported through `rt`. The program's own `BULLET` line (`hero.extra`):
+`BulletDir` (1×1, one frame per direction), `DX=3 DY=2 DELAY=1
+MAX_BULLETS=3 RELOAD_DELAY=12`; variants `always` (the plan's base),
+`right31`, `autofire` (`AUTOFIRE=1`) and `weapon_item`
+(`INITIALLY_ENABLED=0 WEAPON_ITEM=Knife`). The arena (`Screen01`) has
+one-cell walls for each direction, two still enemies and the knife.
+Expected values come from the game data and the docs, never from the
+engine's bullet code: the bullet box is the sprite's cell size (8×8,
+DATAGEN.md: "a 1x1 cell sprite"); the spawn offset is not documented, and
+is taken as adjacent to the 16×16 hero box on the firing side, centred on
+the other axis (4 px); `DELAY` d and `RELOAD_DELAY` r are read as d and r
+idle ticks (a new position every d + 1 ticks; the next shot r + 1 ticks
+after the previous one at the earliest, and exactly then with `AUTOFIRE`
+held), the only reading under which the documented `DELAY=0` of every game
+moves; a bullet must vanish when its next box would leave the `GAME_AREA`
+pixel span or overlap an obstacle cell, and nowhere else (a box that
+only touches an obstacle on its leading side is not reached by these
+shots, and is not checked). Ticks are read
+from the engine's own counters (a bullet's delay counter, the reload
+counter), not from iterations, because of D-54. Details:
+U-bullet-01: from each direction, a shot at the border and one at a wall:
+spawn position, hero not moved by the shot, one step of `DX`/`DY` every
+second tick and none in between, vanishing only at the border or wall
+(and the reason matches the shot), `active_bullets` equal to the active
+slots and back to 0. `U-bullet-01-frame` (`always`, `autofire`): the
+rates in real time, one tick per iteration: a bullet tick in every
+iteration; the reload counter down by exactly one in every iteration in
+which it can count down (a reload pending, the gun armed, a free slot);
+a due shot never late. D-54 depends on the toolchain (the host's z88dk v23854 miscompiles
+`RUN_ONLY_ONCE_PER_FRAME`, the CI container's v22110 does not), so the
+case is gated by an in-guest probe of the compiler, as in `game_state`
+(#155): the macro's pattern on a `struct time_s` of the test's own, called
+with frames 1, 1, 2, 2, must run twice and keep 2 (check 90, got = runs
+<< 8 | value kept; the miscompile gives 0x0301). When the probe shows the
+miscompile the case reports `SKIP #199` with the measurement; otherwise
+its checks run normally (PASS with the container's build; a mutant that
+moves the bullets every other frame, or one that counts the reload down
+every other frame, makes it FAIL). `U-bullet-01-blank`: the hero pushed against a one-cell wall
+fires into it: the bullet must vanish, not appear over the wall (XFAIL
+D-58). U-bullet-02 (`always`, `autofire`): a shot only with the reload
+counter at 0, which is then set to `RELOAD_DELAY` and counts down one per
+tick; never more than 3 bullets, and a press while 3 fly does not shoot;
+in `always` a shot needs fire released since the last one (holding fire
+for 3 reload periods gives one shot; a second press within the reload
+delay gives none); in `autofire` fire held for 5 reload periods gives 3
+shots, and none while they fly. U-bullet-02 counts in ticks of the
+reload counter, which may pause, and lets a due shot come one iteration
+late, so that its verdict does not depend on D-54: the rate in real time
+(one shot every `RELOAD_DELAY` + 1 iterations) is `U-bullet-01-frame`'s. U-bullet-03 (`right31`): the four border shots
+of U-bullet-01 with `GAME_AREA RIGHT=31` (XFAIL D-12 on both targets).
+U-bullet-04: each new bullet shows the `BulletDir` frame of its
+direction. `U-bullet-04-diag`: fire while moving up+right; reports
+`SKIP #173` with the first move's delta (today `got=768`, dx 3 dy 0).
+U-bullet-06: a bullet into each enemy: the enemy is removed from the
+screen (SP1: its sprite moved below the game area; JSP: parked, no longer
+drawn), `enemies_killed` and `enemies_alive` follow, `E_ENEMY_WAS_HIT` in
+the kill iterations only, `F_GAME_ALL_ENEMIES_KILLED` only after the
+second. U-bullet-05 (`weapon_item`): three presses without the knife shoot
+nothing; after walking onto it, a press shoots. Deviations: the extra
+cases `-frame` and `-blank`; `RELOAD_DELAY` 12 (not a value from
+`games/`) so that 3 bullets are in flight at once with this `DELAY`; the
+plan matrix is kept (`always` @48:sp1 48:jsp 128:sp1, `right31` @48:sp1
+128:sp1, `autofire` and `weapon_item` @48:sp1). Each case family was shown
+to fail on a mutated scratch copy of the engine, and fixing D-12 and D-58
+on a scratch copy turns their XFAILs into XPASS (and the D-54 fix
+removes the `-frame` measurement's failures). The program's
+code (about 5 KB) is close to the 128K limit: the home code must keep
+the engine's low-memory symbols below 0xC000 (B-16a), which is why the
+oracle's self-checks are a table and the fire steps share one press
+routine. `always@128:sp1` puts `sprite_free` at 0xBE39 with the host's
+z88dk (v23854) and at 0xBEF9 with the CI container's (v22110), 263 bytes
+below the limit; the verdicts are the same with both toolchains except
+`U-bullet-01-frame` (SKIP #199 on the host, PASS in the container).
+
 ### 6.8 `map`
 
 | ID | Pri | Kind | Test |
@@ -2418,9 +2502,11 @@ D-53 (§1).
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
 | D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
+| D-54 | game loop | `RUN_ONLY_ONCE_PER_FRAME` (`engine/include/rage1/game_loop.h:37`) is compiled by the host's z88dk (v23854, SDCC 4.5.0 #15242, with and without `-SO3`) as `ld a,(_current_time+3); ld hl,_last; sub a,(hl); ret z; ld (_last),a`: it stores frame − last instead of the frame, so `move_enemies`, `move_bullets`, `do_hero_actions`, `check_collisions` and `animate_btiles` (`engine/src/game_loop.c`) run twice in one frame or skip one; written as `(uint8_t)(last ^ frame) == 0` it compiles correctly. The CI container's z88dk (v22110) compiles the macro correctly; U-bullet-01-frame probes the compiler in the guest and reports `SKIP #199` only when the probe shows the miscompile; found by task 27; #199 | run | U-bullet-01-frame (SKIP) |
 | D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197 | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets) | U-enemy-01-bounds |
 | D-56 | enemy | `enemy_reset_position_all()` (`engine/src/enemy.c:56`) draws sprite frame 0, not the first frame of the enemy's `INITIAL_SEQUENCE`, at game start and after a hero death: an enemy whose initial sequence does not start at frame 0 shows the wrong frame until its first redraw (a static one for `ANIMATION_DELAY` ticks); found by task 26; #198 | run (`U-enemy-05-frame`, all four targets) | U-enemy-05-frame |
 | D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile`; #203 | run (B-01@home_btile on 128:sp1) | B-01@home_btile, U-map-08-home |
+| D-58 | bullet | A bullet that starts over an obstacle passes through it: `move_bullets()` (`engine/banked_code/common/bullet.c:66-77`) checks only the cells beyond the new box's leading edge, never the cells under it, and `bullet_add()` places the bullet next to the hero without a check, so a hero standing against a one-cell wall shoots through it; found by task 27; #200 | run | U-bullet-01-blank |
 | D-59 | datagen / btile | An animated btile whose `SEQUENCE` is not its btile's first sequence is animated with sequence 0: datagen emits `.anim.current.sequence` but not `.anim.sequence_data.initial_sequence` (`tools/datagen.pl:1662`), and `map_draw_screen()` calls `animation_reset_state()` on every draw, the first included (`engine/src/map.c:83`), which sets the sequence to `initial_sequence`, 0 (`engine/banked_code/common/animation.c:66`). DATAGEN.md: `SEQUENCE` is the sequence to use for animation | run (U-btile-03-seq on all five map pairs: sequence `Second` = 0, 3 shows 0, 1, 2); #201 | U-btile-03-seq |
 | D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first); #202 | U-btile-03-first |
 | D-61 | docs / crumbs | `doc/DATAGEN.md` (`CRUMB_TYPE ACTION_FUNCTION`, lines 711-714) says the function receives a pointer to the `struct crumb_location_s` the hero walked over; datagen declares it `void f( struct crumb_info_s *c )` (`tools/datagen.pl:3759`) and the engine passes the crumb type's entry, `&all_crumb_types[ type ]` (`engine/src/crumb.c:29`), so the function cannot tell which crumb was grabbed; a function written as documented does not compile against the generated prototype; found by task 30 | code | none (U-inventory-03 declares the generated prototype) |
@@ -2491,7 +2577,7 @@ days. Definition of done for every task that adds tests: the tests run in
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
-27. (M) `bullet`
+27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 XFAIL D-12; `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54) and `U-bullet-01-blank` (XFAIL #200, D-58); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
