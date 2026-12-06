@@ -2650,7 +2650,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
 | `test-fast` | every push and PR, all branches | tier B (native targets) + tier T; replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
-| `test-emu` | every push and PR | tier U primary targets + tier I | ≤ 45 min (estimate from the spike: about 40) |
+| `test-emu` | every push and PR | tier U primary targets + tier I (built in two parallel jobs, #215) | ≤ 45 min (estimate from the spike: about 40) |
 | `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
 
 - **Phase 0 spike** (task 3, done): a throw-away boot test of `minimal`
@@ -2743,17 +2743,34 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   pinned container is Fedora 40, for which JNEXT has no package, and the
   `ubuntu-24.04` host where the pinned `.deb` installs has no z88dk (and
   references need container builds anyway).
-  - `build` (`ubuntu-latest`, the container pinned by the same digest as
-    `test-fast`): `BUILD_ONLY=1 make test-units` (primary targets) then,
-    even if that failed, `BUILD_ONLY=1 make test-integration`; it uploads
-    `tests/results/` (staged games, builds, build checks, tier I caches)
-    as the `test-emu-builds` artifact (kept 1 day). The checkout is
-    marked `safe.directory` because tier I's cache key runs `git
-    ls-files` as the container's root on a checkout owned by the runner
-    user.
-  - `emu` (`ubuntu-24.04`, `needs: build`, runs unless cancelled, so a
-    failed build is accounted as `CASE B-01 FAIL` by the JNEXT runs):
-    downloads that artifact into `tests/results/`, installs the pinned
+  - `build-units` and `build-integration` (#215), two parallel jobs, each
+    on `ubuntu-latest` in the container pinned by the same digest as
+    `test-fast`, with `timeout-minutes: 60`: `BUILD_ONLY=1 make
+    test-units` (primary targets) and `BUILD_ONLY=1 make
+    test-integration`. Each uploads its own `tests/results/` (staged
+    games, builds, build checks; tier I caches) as `test-emu-builds-units`
+    and `test-emu-builds-integration` (kept 1 day). Until #215 one `build`
+    job ran both tiers one after the other, and it neared its 60-minute
+    limit: 35 min 39 s with the tier U primaries and I-minimal-boot (run
+    47627857627), 44 min 41 s with 14 more tier I builds (run
+    47637535985). The two trees cannot collide: tier U writes
+    `tests/results/<program>/`, tier I `tests/results/integration/`, and
+    no tier U program is called `integration`. Both checkouts are marked
+    `safe.directory`, because tier I's cache key runs `git ls-files` as
+    the container's root on a checkout owned by the runner user.
+    Measured on CI, run 47646260720 (fb0e8fd, with #157 and #158): tier U
+    builds 31 min 31 s, tier I builds 1 min 57 s (I-minimal-boot only),
+    `emu` 2 min 14 s, whole workflow 33 min 51 s (tier U 340 PASS, 45
+    XFAIL, 8 SKIP over 24 runs; tier I 2 PASS). The wall time is now
+    bounded by the tier U job. The tier I job grows with #162 and #163:
+    #162's 14 builds took about 9 min of the old single job (44 min 41 s
+    minus 35 min 39 s).
+  - `emu` (`ubuntu-24.04`, `needs` both build jobs, runs unless cancelled,
+    so a failed build is accounted as `CASE B-01 FAIL` by the JNEXT runs):
+    downloads both artifacts into `tests/results/` (each download with
+    `continue-on-error`, so that a missing artifact leaves its builds
+    missing, which the NOBUILD=1 runs account as `CASE B-01 FAIL`, instead
+    of skipping both tiers), installs the pinned
     JNEXT 1.5.0 `.deb` (SHA-256 checked), restores the SD card from
     `actions/cache` (key `jnext-sdcard-<SHA-256>`) or fetches it with
     `jnext --sdcard-download-confirm`, checks its SHA-256 before it is
