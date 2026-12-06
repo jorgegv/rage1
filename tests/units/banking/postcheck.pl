@@ -18,7 +18,7 @@
 # bank_N.bin, banked_function_defs.h) and the snapshot end.szx taken at
 # rt_done, prints:
 #
-#   U-banking-02-init  0x5B00 at USER_INIT entry holds dataset 0 (D-85)
+#   U-banking-02-init  0x5B00 at USER_INIT entry holds dataset 0 (D-85, #209)
 #   U-banking-02       every dataset of bank_bins.cfg, once activated, is at
 #                      0x5B00 byte for byte as dataset_N.bin.save; the
 #                      guest's checks and its five 0x7FFD windows passed
