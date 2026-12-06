@@ -13,16 +13,53 @@
 #
 #   postcheck.sh <run dir>      (the test ID is the run directory's name)
 #
-# The run's game-event trace (trace.ev, the EV lines of tests/lib/tier-i.jds)
-# must equal trace.ref, the pair's one reference, line by line ("#" comment
-# lines of trace.ref skipped). Prints the CASE line; the first difference is
-# its detail.
+# Three cases, as I-default-win reports them (D-101, #214; #199): trace.jds
+# ends with the line "TRACE verdict fin F step S probe N R isr I" (fin 1: the
+# walk is done, 2: the D-101 freeze probe fired; N calls of the #199 probe, R
+# of them in an already handled frame):
+#   <id>-probe  the #199 probe measured at least 20 calls (always judged)
+#   <id>-isr    the ISR keeps running (the D-101 freeze probe)
+#   <id>        the run's game-event trace (trace.ev, the EV lines of
+#               tests/lib/tier-i.jds) equals trace.ref, the pair's one
+#               reference, line by line ("#" comment lines skipped); the
+#               first difference is the detail. A frozen walk is not compared
+#               (the trace is truncated): the case fails, blocked by D-101.
+# On a build the probe judges miscompiled (#199) the last two are SKIP #199.
 
 set -euo pipefail
 
 run=$1
 id=$(basename "$run")
 ref="$(dirname "$0")/trace.ref"
+
+v=$(sed -nE 's/^.*\] TRACE verdict (fin [0-9]+ step [0-9]+ probe [0-9]+ [0-9]+ isr [0-9]+).*$/\1/p' "$run/run.log" 2>/dev/null | tail -1)
+if [ -z "$v" ]; then
+    echo "CASE $id-probe FAIL no TRACE verdict line in run.log"
+    echo "CASE $id-isr FAIL no TRACE verdict line in run.log"
+    echo "CASE $id FAIL no TRACE verdict line in run.log"
+    exit 0
+fi
+read -r _ fin _ step _ n rep _ isr <<<"$v"
+
+if [ "$n" -ge 20 ]; then
+    if [ $((rep * 20)) -gt "$n" ]; then kind="#199 build"; else kind="correct build"; fi
+    echo "CASE $id-probe PASS $kind: $rep of $n guarded calls in an already handled frame"
+else
+    echo "CASE $id-probe FAIL only $n guarded calls measured"
+fi
+
+if [ "$n" -ge 20 ] && [ $((rep * 20)) -gt "$n" ]; then
+    echo "CASE $id-isr SKIP #199 probe: per-frame guard miscompiled ($rep of $n repeats), the ISR-dependent timing of D-101 is not exercised"
+    echo "CASE $id SKIP #199 probe: per-frame guard miscompiled, see $id-isr"
+    exit 0
+fi
+
+if [ "$fin" = 2 ]; then
+    echo "CASE $id-isr FAIL D-101 the game froze at step $step: no interrupt since frame $isr"
+    echo "CASE $id FAIL blocked by the D-101 freeze at step $step (trace not compared)"
+    exit 0
+fi
+echo "CASE $id-isr PASS"
 
 if [ ! -f "$run/trace.ev" ]; then
     echo "CASE $id FAIL no trace.ev in $run"
