@@ -24,6 +24,11 @@
 #   ONLY=game,...  only these games
 #   BUILD_ONLY=1   build (or reuse) the caches and stop: for the pinned container (9)
 #   NOBUILD=1      never build: use the caches if their source key matches
+#   PROFILE=1      also P-03 (report only): the run gets JNEXT --profile, plus
+#                  a second run of the same script that exits at @main; their
+#                  difference is joined with the maps by tests/perf/profile.pl
+#                  into <game>/profile.txt, and the top 10 of every game go to
+#                  tests/results/perf/profile.txt
 #   JNEXT, JNEXT_SD_CARD, JNEXT_SD_SHA256, JNEXT_VERSION: see tests/lib/jnext.sh
 #
 # Usage (from the repository root): tests/perf/run.sh  (or make test-perf)
@@ -37,10 +42,36 @@ cd "$(dirname "$0")/../.."
 PERF=tests/perf
 PRESULTS=tests/results/perf
 
+# tp_profile <game> <run dir> <cache> <target>: P-03, after the run made
+# <run dir>/profile.dat: the base run (the same script, exit at @main) and the
+# report; a failure is a runner error (rc=1), not a case
+tp_profile() {
+    local game="$1" run="$2" cache="$3" target="$4" base="$2/base" status=0
+    local -a maps=(--map "$cache/main.map")
+    mkdir -p "$base"
+    { cat "$run/perf.jds.out"; printf '\n; P-03 base run (tests/perf/run.sh)\non execute @main do\n    exit 0\nend\n'; } >"$base/base.jds"
+    tests/lib/jnext.sh --out "$base" --machine "${target}k" --tap "$cache/game.tap" --map "$cache/main.map" \
+        --script "$base/base.jds" --frames "$FRAMES" \
+        -- --profile --profile-output "$(realpath "$base")/profile.dat" >"$base/jnext.log" 2>&1 || status=$?
+    if [ "$status" != 0 ] || [ ! -f "$run/profile.dat" ] || [ ! -f "$base/profile.dat" ]; then
+        tl_err "P-03 $game: no profile (base run exit $status, see $base/)"; rc=1; return
+    fi
+    if [ "$target" = 128 ]; then
+        maps+=(--banked-map "$cache/engine/banked_code/banked_code.map")
+        [ -f "$cache/build/generated/bank_bins.cfg" ] && maps+=(--bank-bins "$cache/build/generated/bank_bins.cfg")
+    fi
+    if ! perl "$PERF/profile.pl" --game "$game" --target "$target" --profile "$run/profile.dat" \
+            --base "$base/profile.dat" "${maps[@]}" "${cs_maps[@]}" --toolchain "$(cat "$cache/toolchain")" \
+            --out "$run/profile.txt"; then
+        tl_err "P-03 $game: profile.pl failed"; rc=1; return
+    fi
+    { echo; head -n 14 "$run/profile.txt"; } >>"$PRESULTS/profile.txt"
+}
+
 # tp_run <game>: one game
 tp_run() {
     local game="$1" run="$PRESULTS/$1" cache target status=0 t0 t1 t2 d54 nscr hsize c
-    local -a cs_maps=() extra=()
+    local -a cs_maps=() extra=() prof=()
     t0=$(date +%s)
     rm -rf "$run"
     mkdir -p "$run"
@@ -93,8 +124,11 @@ tp_run() {
         return
     fi
 
+    prof=()
+    [ "$PROFILE" = 1 ] && prof=(-- --profile --profile-output "$(realpath "$run")/profile.dat")
     tests/lib/jnext.sh --out "$run" --machine "${target}k" --tap "$cache/game.tap" --map "$cache/main.map" \
-        --script "$run/perf.jds.out" --frames "$FRAMES" || status=$?
+        --script "$run/perf.jds.out" --frames "$FRAMES" "${prof[@]}" || status=$?
+    [ "$PROFILE" = 1 ] && tp_profile "$game" "$run" "$cache" "$target"
 
     perl "$PERF/check.pl" --game "$game" --log "$run/run.log" --budgets "$PERF/budgets.txt" \
         --heap-size "$hsize" --toolchain "$(cat "$cache/toolchain")" \
@@ -123,7 +157,8 @@ fi
 
 T0=$(date +%s)
 mkdir -p "$PRESULTS"
-rm -f "$PRESULTS/report.txt" "$PRESULTS/budgets.measured"
+rm -f "$PRESULTS/report.txt" "$PRESULTS/budgets.measured" "$PRESULTS/profile.txt"
+PROFILE=${PROFILE:-0}
 for g in "${games[@]}"; do
     tp_run "$g"
 done
@@ -137,6 +172,7 @@ if [ "$BUILD_ONLY" = 1 ]; then
 fi
 
 [ -f "$PRESULTS/report.txt" ] && cat "$PRESULTS/report.txt"
+[ -f "$PRESULTS/profile.txt" ] && cat "$PRESULTS/profile.txt"
 echo "TIME    total $(( $(date +%s) - T0 )) s"
 tl_summary || rc=1
 exit $rc

@@ -17,6 +17,9 @@
 #   JNEXT_SD_SHA256  if set, the card's SHA-256 must match it
 #   JNEXT_VERSION    pinned version; a different one gives a WARNING line
 #   JNEXT_TIMEOUT    wall-clock guard in seconds (default 60 + frames/100)
+#   JNEXT_COVERAGE   1: also record memory coverage from power-on and export it
+#                    at exit as skoolkit control files into DIR/coverage/ (the
+#                    P-04 report, tests/perf/coverage.pl, reads them)
 
 set -euo pipefail
 
@@ -95,6 +98,7 @@ OUT=$(realpath "$OUT")
 CFG="$OUT/jnext"
 rm -rf "$CFG"
 rm -f "$OUT/run.log" "$OUT/magic.out" "$OUT/jnext.out" "$OUT/test-main.map"
+rm -rf "$OUT/coverage"
 mkdir "$CFG"
 echo '*' > "$CFG/.gitignore"    # never commit the card link a killed run may leave
 cp "$MAP" "$OUT/test-main.map"
@@ -126,6 +130,7 @@ CMD=("$BIN" --headless --sdcard-readonly --sdcard "$RUN_CARD" --machine "$MACHIN
      --load "$TAP" --map "$OUT/test-main.map" --script "$SCRIPT"
      --delayed-automatic-exit-frames "$FRAMES" --log-file "$OUT/run.log"
      --magic-port "$MAGIC_PORT" --magic-port-mode line "${EXTRA[@]}")
+[[ "${JNEXT_COVERAGE:-0}" == 1 ]] && CMD+=(--coverage --export-skoolkit "$OUT/coverage")
 report "JNEXT command: ${CMD[*]}"
 
 # JNEXT runs in the background so that a signal to the runner reaches it

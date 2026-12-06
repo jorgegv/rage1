@@ -14,12 +14,13 @@ Run these from the repository root, always with `LANG=C`:
 | Command | Runs |
 |---|---|
 | `make test` | tiers B (native targets) + T + U (primary targets) + I |
-| `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (nightly) |
+| `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (nightly), with the P-03 and P-04 reports |
 | `make test-build [FULL=1]` | tier B, build tests (`tests/build/run.sh`) |
 | `make test-tools` | tier T, tool tests (`prove -r tests/tools`) |
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, subsystem programs (`tests/lib/run-units.sh`) |
 | `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |
-| `make test-perf [ONLY=game,...]` | tier P, performance (`tests/perf/run.sh`: P-01, P-02, P-06; budgets in `tests/perf/budgets.txt`, figures in `tests/results/perf/report.txt`) |
+| `make test-perf [ONLY=game,...]` | tier P, performance (`tests/perf/run.sh`: P-01, P-02, P-06; budgets in `tests/perf/budgets.txt`, figures in `tests/results/perf/report.txt`; with `PROFILE=1` also the P-03 per-function profile, `tests/results/perf/profile.txt`) |
+| `make test-coverage` | P-04 report (`tests/perf/coverage.pl`): engine functions never executed in the tier U and I runs made with `JNEXT_COVERAGE=1`, in `tests/results/coverage/report.txt` |
 | `make test-update-refs ONLY=...` | regenerates the reference files of the named tests |
 
 A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.

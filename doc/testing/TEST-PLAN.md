@@ -453,8 +453,9 @@ tests/lib/jnext.sh --out DIR --machine 48k|128k --tap FILE --map FILE \
 ```
 
 Environment: `JNEXT`, `JNEXT_SD_CARD`, `JNEXT_SD_SHA256`, `JNEXT_VERSION`,
-`JNEXT_TIMEOUT` (wall-clock guard in seconds, default `60 + N/100`). A
-signal to `jnext.sh` is passed on to JNEXT.
+`JNEXT_TIMEOUT` (wall-clock guard in seconds, default `60 + N/100`),
+`JNEXT_COVERAGE` (`1`: add `--coverage --export-skoolkit DIR/coverage`, for
+P-04; task 44). A signal to `jnext.sh` is passed on to JNEXT.
 
 - **Binary**: `$JNEXT`, else `jnext` on `PATH`. The version used for the
   references is pinned in `tests/Makefile` (`JNEXT_VERSION`); a different
@@ -1290,6 +1291,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
+| T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run. Each check reacts to a mutated copy of its script |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
 deliberate code write, IV-table write, jump to 0 and panic) before the
@@ -2744,7 +2746,84 @@ copy them). The run, with no wait on game state:
   the tracker (host: 534, 1195, and within 1 % with the tracker).
 - Wall time: see §9 "`test-full` as built".
 
----
+**As built (task 44, #167): P-03, P-04.** Reports, not verdicts: neither
+adds a case. Both are opt-in modes of the existing runners, which
+`make test-full` and the nightly turn on.
+- **P-03**: `PROFILE=1 make test-perf` gives tier P's run of every game
+  (`perf.jds`, above) `--profile`, then runs the same script once more with
+  one rule added, `on execute @main do exit 0 end`, also profiled
+  (`<game>/base/`). `tests/perf/profile.pl` subtracts the base profile key
+  by key (a key is the 8K page and the PC's offset in it): that removes the
+  loader, the SUBs and the ROM time before `main`; a key with less time in
+  the run than in the base run is an error (the two runs were not
+  identical). The rest goes by page to a map: RAM below 0xC000 and bank 0
+  to `main.map`, the engine's code bank (`ENGINE_CODE_MEMORY_BANK`) to the
+  banked code map, a codeset's bank (`bank_bins.cfg`) to its map, a key
+  whose last PC is below 0x4000 to ROM; in a map, to the closest code label
+  at or below the address (type `addr`, a code section, public or with a
+  leading underscore: C functions and the SP1/z88dk library entries), time
+  below the first label in one entry (the code SP1 keeps in its sprite
+  structures on the heap). Per game `tests/results/perf/<game>/profile.txt`
+  (every function), and the top 10 of every game in
+  `tests/results/perf/profile.txt`, each headed with the toolchain of the
+  build. A failure to profile is a runner error (the run fails), not a case.
+  The subtraction matters on the 128K games: ROM 0 and RAM bank 0 share
+  pages 0–1 (ROM 1 and bank 1 pages 2–3), and SP1 lives in bank 0 at
+  0xD1ED and above, so 64–160 keys per 128K game hold both ROM time
+  before `main` and SP1 time after it (none on the 48K games, whose code
+  at 0xC000 and above never shares a key with ROM time).
+- **P-04**: `JNEXT_COVERAGE=1` makes `tests/lib/jnext.sh` add `--coverage
+  --export-skoolkit <run dir>/coverage` to every JNEXT run, so tiers U and I
+  record coverage in their normal runs (no run is repeated). `make
+  test-coverage` (`tests/perf/coverage.pl`) then finds the runs in the
+  result trees, whatever their number: tier U
+  `tests/results/<program>/<variant>@<target>/`, tier I
+  `tests/results/integration/I-*/` (not `perf/`, `build/` nor the tier I
+  caches); each run's build is the directory of the tape it loaded
+  (`jnext.out`). Engine functions are the `code_compiler` symbols with a
+  leading underscore whose source is under `engine/`, up to the next
+  function; one is covered in a run when a `c` block of the control file of
+  its page overlaps it (home 0x4000–0x7FFF pages 10–11, 0x8000–0xBFFF pages
+  4–5, 0xC000–0xFFFF pages 0–1; banked code pages 2N, 2N+1 of its bank).
+  Exclusion: the loader (`asmloader.map`, `__head`..`__tail`) and every SUB
+  (from its `ORG_ADDRESS`, else `LOAD_ADDRESS`, for the size of
+  `build/generated/sub_<name>.bin`; SUBs are built without a map, so both
+  addresses are read from the `Load SUB`/`Run SUB` blocks of the generated
+  `asmloader.asm`) are address ranges at home addresses; their executed
+  blocks do not count, and a function executed only inside
+  one is listed as not covered, marked "loader/SUB range only". The report,
+  `tests/results/coverage/report.txt`, gives the runs counted (and those
+  without coverage), the toolchains (tier I caches record theirs; tier U
+  builds record none, `unknown`), each run's count, the blocks dropped by
+  the exclusion, and the engine functions not covered in any run, with the
+  number of runs whose build has them. Unexecuted code is not a defect by
+  itself: the list is where tests are missing, or where code is dead in
+  the games and programs as built.
+- **Deviation**: the exclusion only drops blocks, it cannot restore
+  coverage hidden under them: coverage is a set of bytes, not a time
+  series, so engine code that later runs at an address where the loader or
+  a SUB ran is not seen. In today's builds no engine function overlaps
+  those ranges (the loaders end below the code, the SUBs run in the SP1
+  and dataset buffers), so no function is affected; T-lib-06 shows the
+  marking on a synthetic one. SUBs are assumed to run with the home banks
+  paged (the loader runs them so).
+- **Measured** (development host, z88dk v23854, JNEXT 1.5.1; the reports
+  of the CI container's builds differ, see D-54): `PROFILE=1` adds one
+  run of about 1 s per game and no measurable time to the 13-game tier P
+  run (134–175 s with or without it, the spread being the host's load);
+  `JNEXT_COVERAGE=1` adds 4 % to the 25 primary tier U runs (127 → 131 s)
+  and nothing measurable to tier I; `make test-coverage` takes 1 s; the
+  exports are about 150 KB per run (60 KB of control files; the nightly
+  does not upload the `.bin` images). Over the 25 primary tier U runs and
+  `I-minimal-boot`: 206 engine functions in the builds, 13 never executed
+  (the banked copies of `btile_get/set_tile_type`,
+  `dataset_get_banked_btile_ptr`, `cell_to_pixel_coord`,
+  `pixel_to_cell_coord`, `arkos2_wrapper`; `debug.c`'s six functions and
+  `show_heartbeat`). Each report reacts to a mutant: a 300-step busy loop
+  in `check_game_pause` moves it from 40th (0.42 %) to 1st (56.6 %) in
+  `minimal`'s profile; with its call removed from the game loop,
+  `check_game_pause` and `controller_pause_key_pressed`, covered in
+  `controller` `base@48:sp1`, are listed as not covered.
 
 ## 9. CI
 
@@ -2944,6 +3023,12 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     the JNEXT runs on the host 382 s (17–60 s each, JNEXT 1.5.0; 1.5.1
     gives the same figures); host builds and runs (z88dk v23854, the
     container building alongside) 3438 s, the runs alone 337 s (12–62 s).
+  - P-03 and P-04 (task 44, #167): the `emu` job's tier U and tier I steps
+    run with `JNEXT_COVERAGE=1` and its tier P step with `PROFILE=1`; a
+    last step, `make test-coverage`, writes the P-04 report. Both reports
+    (`tests/results/perf/profile.txt`, `tests/results/coverage/report.txt`)
+    are in `test-full-results`, without the coverage `.bin` images. `make
+    test-full` does the same.
   - A `schedule` runs only on the default branch, so the nightly starts
     when the epic reaches `main`; it also shares `main`'s SD-card cache.
     Measured locally (podman, pinned image, then host JNEXT 1.5.0), the
@@ -3174,7 +3259,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 42. (M) P-01, P-02, P-06. As built (#165): §8 "As built (task 42)"; `tests/perf/` (`run.sh`, `perf.jds`, `check.pl`, `budgets.txt`, `test.conf`), `make test-perf`, tier P steps in `test-full` (§9); deviation: a screen tour (forced warps, `MUTATES=1`) instead of a walk; P-01 budgets from the CI container, `SKIP #199` on builds whose D-54 probe shows the miscompile (every host build today); each check shown to react to a mutant (P-01: +100-step busy loop per iteration in `game_loop.c`, container build of `minimal`, FAIL avg +829.8 %; P-06: datagen's heap 40 bytes short, FAIL on an allocation failure; P-02: a 20-step loop in `do_timer_tick`, recorded 534 → 2083 T-states); no new defect.
 43. (M) P-05 soak.
-44. (M) Optional: P-03, P-04 reports.
+44. (M) Optional: P-03, P-04 reports. As built (#167): §8 "As built (task 44)"; `PROFILE=1 make test-perf` (`tests/perf/profile.pl`), `JNEXT_COVERAGE=1` in `tests/lib/jnext.sh` and `make test-coverage` (`tests/perf/coverage.pl`), both turned on in `make test-full` and the nightly (§9); T-lib-06 (§5.6).
 
 **Optional**
 
@@ -3419,6 +3504,7 @@ sections named in each heading.
 - [ ] T-lib-03 `jdspp.pl` symbol, page and range resolution
 - [ ] T-lib-04 `audiocmp.pl`
 - [ ] T-lib-05 `buildcheck.pl` checks fail on doctored builds
+- [ ] T-lib-06 P-03/P-04 report scripts on synthetic inputs
 
 ### Tier U — subsystem test programs (§6)
 
