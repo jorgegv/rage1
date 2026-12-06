@@ -284,6 +284,30 @@ on execute @@my_game_end_screen@@ do
     if warps != 5 then set ok_screens = 0 end
 end
 
+; D-101 (engine/src/00bswitch.c:86, game_loop.h:37): an interrupt that falls
+; into memory_switch_bank's DI window is lost; current_time.frame then stays
+; still, every RUN_ONLY_ONCE_PER_FRAME function returns at once, the idle game
+; loop can settle into a period of exactly one frame, and every later
+; interrupt is lost too: the game is frozen while the loop runs. Seen in this
+; scenario on the pinned container build (with the host's z88dk, #199 runs
+; the per-frame functions every iteration and hides it). The probe: the ISR
+; not entered for 100 frames while the game loop iterates.
+var isr_f = 0
+var isr_it = 0
+on execute @@service_interrupt@@ do
+    set isr_f = FRAME
+    set isr_it = ev_iter
+end
+on frame when drv_live and isr_f > 0 and FRAME > isr_f + 100 and ev_iter > isr_it + 100 do
+    log "D-101 no interrupt since frame ${isr_f} (${ev_iter - isr_it} game loop iterations since), step ${st}, hero ${hx},${hy}, IFF1 ${IFF1}"
+    log "CASE I-default-win FAIL D-101 the game froze at step ${st}"
+    log "CASE I-default-win-kills FAIL D-101 the game froze at step ${st}"
+    log "CASE I-default-win-items FAIL D-101 the game froze at step ${st}"
+    log "CASE I-default-win-exit FAIL D-101 the game froze at step ${st}"
+    log "CASE I-default-win-screens FAIL D-101 the game froze at step ${st}"
+    exit 0
+end
+
 on execute @@my_game_over_screen@@ do
     log "CASE I-default-win FAIL game over at step ${st}"
     exit 3
