@@ -2089,7 +2089,7 @@ SCR, the PNG drawn from it, with black PAPER and one INK per cell so that
 `png2scr.pl` converts it back exactly and D-40 cannot apply, and the
 references); the script's U-loading-03: `init_program()` runs only after
 SPACE, pressed 55 frames after `main`'s entry, and the game then reaches
-`rt_done`. U-loading-04 (`bindata`): six items of `bindata.bin` (256
+`rt_done`. U-loading-04 (`bindata`): six items of `bindata.dat` (256
 bytes, byte i = ((i >> 2) · 13 + 7) & 0xFF): the whole file, OFFSET 37
 SIZE 50, OFFSET 100 SIZE 64 compressed, the whole file compressed, and in
 codeset 0 OFFSET 11 SIZE 40 and OFFSET 150 SIZE 48 compressed. The guest
@@ -2102,9 +2102,16 @@ the addresses of the codeset items into `game_state.custom_data`
 (`CUSTOM_STATE_DATA SIZE=4`), and the home code checks them at or above
 0xC000 and reads them with the codeset's bank paged in; on 48K, where
 CODESET is ignored and `game_src/codeset_0/` is not compiled (D-32), the
-test defines that function in home code. 128K top of home (`_sprite_free`,
-host build): `sub128` 0xA5EB, `scr` 0xA5F1, `bindata` 0xAB38, `png` as
-`scr`.
+test defines that function in home code. 128K top of home
+(`_sprite_free`, CI container / host z88dk): `sub128` 0xA652 / 0xA5EB, `scr`
+and `png` 0xA658 / 0xA5F1, `bindata` 0xABB8 / 0xAB38. Each case was shown
+to fail under a mutated scratch copy aimed at it: loadertool not calling
+the SUB, calling ORG instead of RUN_ADDRESS, loading at LOAD_ADDRESS + 1,
+not decompressing, not swapping back (also built in the CI container), the
+asm loader's stack inside the 0x5B00 SUB's area (U-loading-02), a `CLS`
+after `LOAD "" SCREEN$` in the 128K BASIC loader (`U-loading-03.scr`),
+`main()` not waiting for the key (U-loading-03), and datagen ignoring
+`OFFSET`, ignoring `COMPRESS` or altering a byte (U-loading-04).
 
 ### 6.17 `gfx`
 
