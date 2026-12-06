@@ -2213,8 +2213,9 @@ in; by game 3 the codeset MENU, INTRO, GAME_END and GAME_OVER functions ran
 tracker's (`init_main_shared_data`, through `init_banked_code()` with the
 data of `init_program()`, the four beeper ones, `animation_reset_state`,
 `animation_sequence_tick`, hero, enemy and bullet movement, `bullet_add`);
-call *i* is made with bank *i* & 1 paged in, which must be paged in again on
-return, and is followed by `rt_mark(0x50 + i)`, at which the script checks
+call *i* is made with bank 1 (*i* even) or 3 (*i* odd) paged in, never 0
+(a trampoline restoring bank 0 would pass) nor 4 (the banked code's),
+which must be paged in again on return, and is followed by `rt_mark(0x50 + i)`, at which the script checks
 that banked function *i* was entered (an execute rule with its page filter)
 since the previous mark; the a16 argument (`beeper_request_fx` sets
 `beeper_fx`) and the a16_a8_r8 arguments and result (`animation.h`
@@ -2252,9 +2253,9 @@ static (staging has no generation step), so once D-01 is fixed `maxds`
 stops building (`B-01@maxds` FAIL, not XPASS) until `MaxdsPad.gdata` is
 cut to the new limit; the adaptive tier B `maxds` build (§4) is kept for
 that reason. Top of home code (`_sprite_free`, 128K LOWMEM), container /
-host z88dk: base@128:sp1 0xAE5B / 0xADD0, base@128:jsp 0xB069 / 0xAFB5
+host z88dk: base@128:sp1 0xAE69 / 0xADDC, base@128:jsp 0xB077 / 0xAFC1
 (JSP's library code continues above 0xC000, as in every JSP build),
-maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS.
+maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` or the `_a16_a8_r8` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS.
 
 ### 6.16 `loading`
 

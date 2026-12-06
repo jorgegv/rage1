@@ -251,17 +251,21 @@ static void case06( void ) {
 ////////////////////////////////////////////////////////////////////////////////
 // U-banking-05: every banked trampoline of this build but the tracker's
 // (owned by sound): the script checks that the banked function is reached
-// (rt_mark( M_CALL + i ) after call i); call i is made with bank i & 1 paged
-// in, which must be paged in again on return; the a16 argument, the
-// a16_a8_r8 arguments and return value arrive (animation.h, beeper.c)
+// (rt_mark( M_CALL + i ) after call i); call i is made with bank 1 (i even)
+// or 3 (i odd) paged in, which must be paged in again on return (never
+// bank 0, where a wrong restore to bank 0 would pass, nor 4, the banked
+// code's); the a16 argument, the a16_a8_r8 arguments and return value
+// arrive (animation.h, beeper.c)
 ////////////////////////////////////////////////////////////////////////////////
 
+#define CALL_BANK( i ) ( ( ( i ) & 1 ) ? 3 : 1 )
+
 static void call_bank( uint8_t i ) __z88dk_fastcall {
-    memory_switch_bank( i & 1 );
+    memory_switch_bank( CALL_BANK( i ) );
 }
 
 static void call_end( uint8_t i ) __z88dk_fastcall {
-    chk( memory_current_memory_bank == ( i & 1 ), i + 1 );
+    chk( memory_current_memory_bank == CALL_BANK( i ), i + 1 );
     memory_switch_bank( 0 );
     rt_mark( M_CALL + i );
 }
