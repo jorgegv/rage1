@@ -95,8 +95,8 @@ is( $out, "plain 48:sp1\nknown 48:sp1\nhang 48:sp1\n--\nplain 48:sp1\nplain 128:
     'pairs: PRIMARY and full matrix' );
 ( $out ) = tl( 'tl_conf_load "$1"; tl_conf_cases plain 48:sp1 | tr "\n" " "; echo; tl_conf_cases plain 128:sp1 | tr "\n" " "', "$fixdir/test.conf" );
 is( $out, "U-x-01 U-x-02.scr U-x-07 \nU-x-01 U-x-02.scr U-x-07 U-x-03 ", 'cases: @target suffix' );
-( $out ) = tl( 'tl_conf_load "$1"; echo "$FRAMES $MUTATES"', "$fixdir/test.conf" );
-is( $out, "3000 0\n", 'FRAMES and MUTATES' );
+( $out ) = tl( 'tl_conf_load "$1"; echo "$FRAMES $MUTATES $AUDIO_LOG"', "$fixdir/test.conf" );
+is( $out, "3000 0 0\n", 'FRAMES, MUTATES and AUDIO_LOG (default 0)' );
 
 my @xfail_keys = (
     [ 'U-x-04', 'known', '48:sp1',  '#901' ],    # <case>@<variant>
@@ -134,6 +134,7 @@ my @bad = (
     [ 'XFAIL with bad issue',       qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nXFAIL="U-x-01:#nnn"\n} ],
     [ 'FRAMES not a number',        qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nFRAMES=3k\n} ],
     [ 'MUTATES not 0/1',            qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nMUTATES=2\n} ],
+    [ 'AUDIO_LOG not 0/1',          qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nAUDIO_LOG=yes\n} ],
     [ 'empty VARIANTS target list', qq{VARIANTS="a\@"\nCASES_a="U-x-01"\n} ],
     [ 'empty PRIMARY target list',  qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01"\nPRIMARY="a\@"\n} ],
     [ 'empty case target list',     qq{VARIANTS="a\@48:sp1"\nCASES_a="U-x-01\@"\n} ],

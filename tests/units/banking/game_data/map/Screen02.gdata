@@ -1,0 +1,10 @@
+// Screen02 (dataset 1) and Screen03 (dataset 2): never visited; they make
+// the datasets that U-banking-02 and U-banking-06 activate from home code.
+BEGIN_SCREEN
+	NAME		Screen02
+	DATASET		1
+
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Wall	BTILE=Wall1x1	ROW=1 COL=1 ACTIVE=1
+	DECORATION	NAME=M2		BTILE=Mark2	ROW=10 COL=10 ACTIVE=1
+END_SCREEN

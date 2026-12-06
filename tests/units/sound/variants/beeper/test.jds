@@ -1,0 +1,30 @@
+; sound, beeper variant: logs one AUD section per beeper effect for
+; postcheck.pl (tests/lib/audiocmp.pl): BEGIN at bit_beepfx_fastcall (the
+; z88dk player entry; bit_beepfx is a macro) with the section tag the guest
+; set (snd_tag), the effect pointer (HL) and game_state.beeper_fx; INT at
+; every interrupt taken during the effect (the ISR stretches that edge
+; interval); END at asm_bit_close (the player's exit). MARK lines show the
+; PLAY_SOUND path: beeper_request_fx, then beeper_play_pending_fx. On 128K
+; the beeper code is banked (@@banked:). U-sound-03 is reported by the
+; guest, which ends at rt_done.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var inbeep = 0
+
+on execute @@banked:beeper_request_fx@@ do log "AUD MARK req" end
+on execute @@banked:beeper_play_pending_fx@@ do log "AUD MARK pending" end
+
+on execute @@banked:_bit_beepfx_fastcall@@ do
+    log "AUD BEGIN ${mem[@snd_tag]} HL=${HL:x4} FX=${mem16[@game_state + OFF_BEEPER_FX]:x4}"
+    set inbeep = 1
+end
+on execute @@banked:asm_bit_close@@ when inbeep do
+    log "AUD END"
+    set inbeep = 0
+end
+on interrupt when inbeep do log "AUD INT" end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end
