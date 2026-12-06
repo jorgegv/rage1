@@ -17,8 +17,11 @@
 #            GRAPH: datagen reads DIGRAPH)
 #   owner    the test that exercises it: T-<tool>-<nn> (tests/tools/<owner>.t)
 #            or a tier U case listed in a tests/units/*/test.conf; UNOWNED
-#            if no test does yet (T-cov-01 lists those; task 38 makes them
-#            fail)
+#            if no test does yet (T-cov-01 fails on those); ALLOWED, followed
+#            by "# <reason>" on the same line, for what datagen accepts and
+#            nothing reads (datagen.pl stores it in a hash no code looks
+#            up): there is no behaviour to test, so T-cov-01 does not
+#            require it to appear anywhere
 #
 # T-datagen-01 owns what its fixtures (tests/tools/fixtures/datagen/) use:
 # they produce its golden outputs.
@@ -36,9 +39,9 @@ BTILE        PNG_DATA           XPOS                     T-datagen-01
 BTILE        PNG_DATA           YPOS                     T-datagen-01
 BTILE        PNG_DATA           WIDTH                    T-datagen-01
 BTILE        PNG_DATA           HEIGHT                   T-datagen-01
-BTILE        PNG_DATA           PNG_HMIRROR              UNOWNED
-BTILE        PNG_DATA           PNG_VMIRROR              UNOWNED
-BTILE        PNG_DATA           PNG_ROTATE               UNOWNED
+BTILE        PNG_DATA           PNG_HMIRROR              T-datagen-07
+BTILE        PNG_DATA           PNG_VMIRROR              T-datagen-07
+BTILE        PNG_DATA           PNG_ROTATE               T-datagen-07
 BTILE        ROWS               -                        T-datagen-01
 BTILE        SEQUENCE           -                        T-datagen-01
 BTILE        SEQUENCE           NAME                     T-datagen-01
@@ -59,7 +62,7 @@ GAME_CONFIG  CRUMB_TYPE         NAME                     T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         BTILE                    T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         REQUIRED_ITEMS           T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         ACTION_FUNCTION          T-datagen-01
-GAME_CONFIG  CRUMB_TYPE         FILE                     UNOWNED
+GAME_CONFIG  CRUMB_TYPE         FILE                     ALLOWED  # stored, never read: the build compiles every game_src/*.c, FILE locates nothing
 GAME_CONFIG  CRUMB_TYPE         CODESET                  T-datagen-11
 GAME_CONFIG  CUSTOM_CHARSET     -                        T-datagen-01
 GAME_CONFIG  CUSTOM_CHARSET     FILE                     T-datagen-01
@@ -83,7 +86,7 @@ GAME_CONFIG  GAME_FUNCTION      TYPE                     T-datagen-01
 GAME_CONFIG  GAME_FUNCTION      NAME                     T-datagen-01
 GAME_CONFIG  GAME_FUNCTION      FILE                     T-datagen-01
 GAME_CONFIG  GAME_FUNCTION      CODESET                  T-datagen-01
-GAME_CONFIG  HERO               -                        UNOWNED
+GAME_CONFIG  HERO               -                        ALLOWED  # stored in game_config, never read: the hero is BEGIN_HERO
 GAME_CONFIG  INVENTORY_AREA     -                        T-datagen-01
 GAME_CONFIG  INVENTORY_AREA     TOP                      T-datagen-01
 GAME_CONFIG  INVENTORY_AREA     LEFT                     T-datagen-01
@@ -204,8 +207,8 @@ SCREEN       DECORATION         NAME                     T-datagen-01
 SCREEN       DECORATION         BTILE                    T-datagen-01
 SCREEN       DECORATION         ROW                      T-datagen-01
 SCREEN       DECORATION         COL                      T-datagen-01
-SCREEN       DECORATION         ACTIVE                   UNOWNED
-SCREEN       DECORATION         CAN_CHANGE_STATE         UNOWNED
+SCREEN       DECORATION         ACTIVE                   U-btile-04
+SCREEN       DECORATION         CAN_CHANGE_STATE         U-btile-04
 SCREEN       DECORATION         SEQUENCE                 T-datagen-01
 SCREEN       DECORATION         SEQUENCE_DELAY           T-datagen-01
 SCREEN       DECORATION         ANIMATION_DELAY          T-datagen-01
@@ -245,9 +248,9 @@ SCREEN       HARMFUL            ROW                      T-datagen-01
 SCREEN       HARMFUL            COL                      T-datagen-01
 SCREEN       HARMFUL            ACTIVE                   T-datagen-01
 SCREEN       HARMFUL            CAN_CHANGE_STATE         T-datagen-01
-SCREEN       HARMFUL            SEQUENCE                 UNOWNED
-SCREEN       HARMFUL            SEQUENCE_DELAY           UNOWNED
-SCREEN       HARMFUL            ANIMATION_DELAY          UNOWNED
+SCREEN       HARMFUL            SEQUENCE                 T-datagen-07
+SCREEN       HARMFUL            SEQUENCE_DELAY           T-datagen-07
+SCREEN       HARMFUL            ANIMATION_DELAY          T-datagen-07
 SCREEN       HERO               -                        T-datagen-01
 SCREEN       HERO               STARTUP_XPOS             T-datagen-01
 SCREEN       HERO               STARTUP_YPOS             T-datagen-01
@@ -276,13 +279,13 @@ SCREEN       OBSTACLE           ROW                      T-datagen-01
 SCREEN       OBSTACLE           COL                      T-datagen-01
 SCREEN       OBSTACLE           ACTIVE                   T-datagen-01
 SCREEN       OBSTACLE           CAN_CHANGE_STATE         T-datagen-01
-SCREEN       OBSTACLE           SEQUENCE                 UNOWNED
-SCREEN       OBSTACLE           SEQUENCE_DELAY           UNOWNED
-SCREEN       OBSTACLE           ANIMATION_DELAY          UNOWNED
+SCREEN       OBSTACLE           SEQUENCE                 T-datagen-07
+SCREEN       OBSTACLE           SEQUENCE_DELAY           T-datagen-07
+SCREEN       OBSTACLE           ANIMATION_DELAY          T-datagen-07
 SCREEN       SCREEN_DATA        -                        T-datagen-01
 SCREEN       TITLE              -                        T-datagen-01
 
-SPRITE       ATTR               -                        UNOWNED
+SPRITE       ATTR               -                        ALLOWED  # stored, never read: sprites have no attributes (the check is commented out)
 SPRITE       COLS               -                        T-datagen-01
 SPRITE       END_SPRITE         -                        T-datagen-01
 SPRITE       FRAMES             -                        T-datagen-01
@@ -296,8 +299,8 @@ SPRITE       PNG_DATA           YPOS                     T-datagen-01
 SPRITE       PNG_DATA           WIDTH                    T-datagen-01
 SPRITE       PNG_DATA           HEIGHT                   T-datagen-01
 SPRITE       PNG_DATA           FGCOLOR                  T-datagen-01
-SPRITE       PNG_DATA           HMIRROR                  UNOWNED
-SPRITE       PNG_DATA           VMIRROR                  UNOWNED
+SPRITE       PNG_DATA           HMIRROR                  T-datagen-07
+SPRITE       PNG_DATA           VMIRROR                  T-datagen-07
 SPRITE       PNG_MASK           -                        T-datagen-01
 SPRITE       PNG_MASK           FILE                     T-datagen-01
 SPRITE       PNG_MASK           XPOS                     T-datagen-01
@@ -305,8 +308,8 @@ SPRITE       PNG_MASK           YPOS                     T-datagen-01
 SPRITE       PNG_MASK           WIDTH                    T-datagen-01
 SPRITE       PNG_MASK           HEIGHT                   T-datagen-01
 SPRITE       PNG_MASK           MASKCOLOR                T-datagen-01
-SPRITE       PNG_MASK           HMIRROR                  UNOWNED
-SPRITE       PNG_MASK           VMIRROR                  UNOWNED
+SPRITE       PNG_MASK           HMIRROR                  T-datagen-07
+SPRITE       PNG_MASK           VMIRROR                  T-datagen-07
 SPRITE       REAL_PIXEL_HEIGHT  -                        T-datagen-01
 SPRITE       REAL_PIXEL_WIDTH   -                        T-datagen-01
 SPRITE       ROWS               -                        T-datagen-01
