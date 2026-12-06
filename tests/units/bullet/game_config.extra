@@ -1,0 +1,5 @@
+	// test hooks (game_src/bullet_tests.c)
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=bullet_user_game_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=bullet_user_game_loop
+	// the arena has an item (the weapon of the weapon_item variant)
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30

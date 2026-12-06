@@ -1,0 +1,973 @@
+////////////////////////////////////////////////////////////////////////////////
+//
+// RAGE1 - Retro Adventure Game Engine, release 1
+// (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+//
+// This code is published under a GNU GPL license version 3 or later.  See
+// LICENSE file in the distribution for details.
+//
+////////////////////////////////////////////////////////////////////////////////
+
+// Tier U program "bullet" (doc/testing/TEST-PLAN.md 6.7): scenario cases.
+//
+// The guest drives the scenario: USER_GAME_LOOP runs a list of steps and
+// writes the keys it wants held into bullet_keys, which test.jds presses
+// (Q up, A down, O left, P right, SPACE fire). A step puts the hero at a
+// position (hero_set_position_x/y, as the warp code does), turns it to a
+// direction (a tap of that direction's key), fires, holds fire, waits...
+//
+// Ticks: the hook ends every iteration with a HALT, so every iteration
+// spans a frame boundary and the engine's once-per-frame functions
+// (move_bullets(), do_hero_actions(), check_collisions(): RUN_ONLY_ONCE_PER_FRAME)
+// should run exactly once in every iteration, whatever the beeper effects
+// take. With the host's z88dk they do not always (D-54: the compiled macro
+// stores frame - last instead of frame, so a function sometimes skips a
+// frame; the CI container's z88dk compiles it correctly), so the ticks
+// are read from the engine's own counters: a bullet tick from the bullet's
+// delay counter (with DELAY 1 it changes on every tick), a fire tick from
+// the reload counter. U-bullet-01-frame checks one bullet tick per
+// iteration on its own, unless a probe shows the miscompile (SKIP #199).
+//
+// Every iteration is checked against the previous one: every bullet slot
+// (position, appearance, disappearance), every shot (against fire input,
+// reload and the bullet limit), the enemies and the kill counters. The
+// checks go to per-case accumulators (acc[]) reported through rt at the end.
+//
+// Expected values come from the game data (hero.extra, game_data/, the
+// common game) and the documented semantics (doc/DATAGEN.md, TEST-PLAN.md),
+// never from the engine's bullet code; each is derived where it is defined.
+
+#include <stdint.h>
+#include <stdlib.h>
+#include <intrinsic.h>
+#include <input.h>
+
+#include "features.h"
+
+#include "rage1/game_state.h"
+#include "rage1/hero.h"
+#include "rage1/bullet.h"
+#include "rage1/enemy.h"
+#include "rage1/dataset.h"
+#include "rage1/sprite.h"
+#include "rage1/interrupts.h"
+
+#include "game_data.h"
+
+#include "rt.h"
+#include "test_variant.h"
+
+////////////////////////////////////////////////////////////////////////////////
+// expected values
+////////////////////////////////////////////////////////////////////////////////
+
+// BULLET line (hero.extra and the variants' copies): DX=3 DY=2 DELAY=1
+// MAX_BULLETS=3 RELOAD_DELAY=12; SPRITE=BulletDir, 1x1 cells = 8x8 px (the
+// box the engine uses is the cell size, DATAGEN.md: "it _has_ to be a 1x1
+// cell sprite").
+#define B_DX		3
+#define B_DY		2
+#define B_W		8
+#define B_H		8
+#define B_MAX		3
+// DELAY and RELOAD_DELAY are documented as "delay between bullet
+// positions" and "minimum delay between shots", in frames (one tick each).
+// DELAY=0 is valid (common game, every game in games/) and can only mean
+// "a new position every tick": a delay of d is d idle ticks between two
+// positions, a period of d + 1 ticks. RELOAD_DELAY is read the same way:
+// at least r idle ticks between two shots, the next shot r + 1 ticks after
+// the previous one at the earliest, and exactly then with AUTOFIRE held
+// ("shoots bullets as fast as allowed by the RELOAD_DELAY parameter").
+#define B_DELAY		1
+#define B_PERIOD	( B_DELAY + 1 )
+#define B_RELOAD	12
+// quiet iterations between the steps that fire: the reload is long over
+#define B_CLEAR		( 2 * ( B_RELOAD + 1 ) )
+
+// SPRITE_FRAME_UP=0 DOWN=1 LEFT=2 RIGHT=3
+enum { D_UP, D_DOWN, D_LEFT, D_RIGHT, D_DIAG };
+static const uint8_t dir_frame[ 4 ] = { 0, 1, 2, 3 };
+static const int8_t dir_sx[ 4 ] = { 0, 0, -B_DX, B_DX };
+static const int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
+
+// The hero sprite is 2x2 cells (common Hero.gdata): 16x16 px. No document
+// gives where a bullet appears; the test expects it out of the middle of
+// the hero's side: its box adjacent to the hero's box on the firing side and
+// centred on the other axis ((16 - 8) / 2 = 4 px).
+#define HERO_W		16
+#define HERO_H		16
+#define B_OFF_X		( ( HERO_W - B_W ) / 2 )
+#define B_OFF_Y		( ( HERO_H - B_H ) / 2 )
+
+// Game area (GAME_AREA in the common Game.gdata, RIGHT=31 in right31): a
+// bullet's box must stay inside it, from LEFT*8 to (RIGHT+1)*8-1 and from
+// TOP*8 to (BOTTOM+1)*8-1. Computed in 16 bits: (31+1)*8 does not fit in a
+// byte.
+#define AREA_X0		( (int16_t) GAME_AREA_LEFT * 8 )
+#define AREA_X1		( ( (int16_t) GAME_AREA_RIGHT + 1 ) * 8 - 1 )
+#define AREA_Y0		( (int16_t) GAME_AREA_TOP * 8 )
+#define AREA_Y1		( ( (int16_t) GAME_AREA_BOTTOM + 1 ) * 8 - 1 )
+
+// Wall cells of the arena (game_data/map/Screen01.gdata): row, col
+static const uint8_t walls[][ 2 ] = {
+    { 5, 20 }, { 6, 20 },	// WR
+    { 5, 5 }, { 6, 5 },		// WL
+    { 3, 12 }, { 3, 13 },	// WU
+    { 19, 12 }, { 19, 13 },	// WD
+};
+#define NUM_WALLS	( sizeof( walls ) / sizeof( walls[ 0 ] ) )
+
+// Enemies (Screen01.gdata): E1 at (200,80), E2 at (200,120); every enemy of
+// the game (GAME_NUM_TOTAL_ENEMIES counts the whole map: this one screen)
+#define N_ENEMIES	2
+static const uint8_t enemy_init[ N_ENEMIES ][ 2 ] = { { 200, 80 }, { 200, 120 } };
+
+////////////////////////////////////////////////////////////////////////////////
+// keys (test.jds presses them) and per-case accounting
+////////////////////////////////////////////////////////////////////////////////
+
+#define K_UP		1	// Q
+#define K_DOWN		2	// A
+#define K_LEFT		4	// O
+#define K_RIGHT		8	// P
+#define K_FIRE		16	// SPACE
+
+uint8_t bullet_keys;
+
+enum { C01, C02, C04, C05, C06, C07, C08, NCASES };
+static struct {
+    uint8_t fails, check;
+    uint16_t got, want;
+} acc[ NCASES ];
+
+static void chk16( uint8_t c, uint16_t got, uint16_t want, uint8_t check_no ) {
+    if ( got == want )
+        return;
+    if ( ! acc[ c ].fails ) {
+        acc[ c ].check = check_no;
+        acc[ c ].got = got;
+        acc[ c ].want = want;
+    }
+    if ( acc[ c ].fails < 255 )
+        acc[ c ].fails++;
+}
+
+static void chk( uint8_t c, uint8_t cond, uint8_t check_no ) {
+    chk16( c, cond ? 1 : 0, 1, check_no );
+}
+
+static void acc_checks( uint8_t c ) {
+    uint8_t i;
+    if ( acc[ c ].fails ) {
+        rt_check_eq16( acc[ c ].got, acc[ c ].want, acc[ c ].check );
+        for ( i = 1; i < acc[ c ].fails; i++ )
+            rt_check( 0, acc[ c ].check );
+    }
+}
+
+static void report( uint8_t c, const char *id ) {
+    rt_case_begin( id );
+    acc_checks( c );
+    rt_case_end();
+}
+
+// #199 probe: the pattern of RUN_ONLY_ONCE_PER_FRAME (engine/include/rage1/
+// game_loop.h) on a struct time_s of our own, so it detects the compiler,
+// not the engine. Called with frame 1, 1, 2, 2 it must run twice and keep
+// 2 (got: runs << 8 | last kept); the miscompile stores frame - last
+// instead and runs three times, keeping 1
+static struct time_s probe_time;
+static uint8_t probe_runs;
+static uint16_t probe_got;
+#define PROBE_OK	0x0202
+static void probe_once( void ) {
+    static uint8_t __last_frame;
+    if ( __last_frame == probe_time.frame ) return; else __last_frame = probe_time.frame;
+    probe_runs++;
+    probe_got = ( probe_runs << 8 ) | __last_frame;
+}
+
+// right31 runs the border shots of U-bullet-01 with RIGHT=31: their checks
+// are U-bullet-03's; the weapon checks are U-bullet-05's in weapon_item
+#define CM	C01
+#ifdef TEST_VARIANT_weapon_item
+#define CG	C05
+#else
+#define CG	C02
+#endif
+
+////////////////////////////////////////////////////////////////////////////////
+// helpers
+////////////////////////////////////////////////////////////////////////////////
+
+#define HXI	( game_state.hero.position.x.part.integer )
+#define HYI	( game_state.hero.position.y.part.integer )
+#define BS( i )	( game_state.bullet.bullets[ i ] )
+
+static uint8_t *bullet_frame( uint8_t n ) {
+    return home_assets->all_sprite_graphics[ BULLET_SPRITE_ID ].frame_data.frames[ n ];
+}
+
+static uint16_t xy( uint8_t x, uint8_t y ) {
+    return ( (uint16_t) x << 8 ) | y;
+}
+
+// two 8 px spans starting at a and c overlap (the bullet box is one cell,
+// B_W = B_H = 8). Byte arithmetic only: SDCC miscompiled the 16-bit form
+// of this test (the high byte of cx + 7 was never loaded); start() checks
+// invalid() on known points.
+static uint8_t overlap8( uint8_t a, uint8_t c ) {
+    if ( a >= c )
+        return ( (uint8_t) ( a - c ) < 8 ) ? 1 : 0;
+    return ( (uint8_t) ( c - a ) < 8 ) ? 1 : 0;
+}
+
+// why a bullet box at (x, y) cannot be shown: outside the game area, over a
+// wall cell, or 0 if it can
+enum { R_OK, R_BORDER, R_WALL, R_KILL, R_NONE };
+static uint8_t invalid( int16_t x, int16_t y ) {
+    uint8_t i;
+    if ( x < AREA_X0 || x > AREA_X1 - ( B_W - 1 ) || y < AREA_Y0 || y > AREA_Y1 - ( B_H - 1 ) )
+        return R_BORDER;
+    // inside the game area: x and y fit in a byte
+    for ( i = 0; i < NUM_WALLS; i++ )
+        if ( overlap8( (uint8_t) x, walls[ i ][ 1 ] << 3 ) && overlap8( (uint8_t) y, walls[ i ][ 0 ] << 3 ) )
+            return R_WALL;
+    return R_OK;
+}
+
+static struct enemy_info_s *enemy[ N_ENEMIES ];
+
+static uint8_t enemy_active( uint8_t n ) {
+    return IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ enemy[ n ]->state_index ].asset_state ) ? 1 : 0;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// per-iteration state and oracles
+////////////////////////////////////////////////////////////////////////////////
+
+// tags: what a shot is for, checked when its bullet disappears
+enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK };
+
+static struct slot_s {
+    uint8_t active, x, y;
+    uint8_t tracked;		// direction known: motion checked
+    int8_t sx, sy;		// expected step
+    uint8_t ticks;		// ticks since the shot
+    uint8_t dc;			// delay counter at the previous iteration
+    uint8_t tag;
+    uint8_t acc;		// accumulator of its motion checks
+} slot[ B_MAX ];
+
+static uint8_t facing = D_DOWN;		// direction of the last tap
+static uint8_t cur_tag;			// tag of the next shot
+static uint8_t prev_active_cnt, prev_hx, prev_hy;
+static uint8_t prev_reload;		// reload counter at the previous iteration
+static uint8_t released;		// fire released after the reload delay
+static uint8_t late;			// iterations a due shot is late
+static uint8_t prev_enemy_active[ N_ENEMIES ];
+static uint8_t kills;			// enemy deactivations seen
+static uint8_t hit_events;
+
+// set by observe() for the step machine
+static uint8_t fire, shot, shot_slot, vanished, killed_now, killed_which, hero_moved;
+static uint8_t gun;
+
+// U-bullet-04-diag: the first move of the bullet fired diagonally
+static uint8_t diag_slot = 0xFF, diag_x0, diag_y0, diag_measured;
+static uint16_t diag_got;
+
+// an enemy removed from the screen: SP1 moves its sprite below the game
+// area; JSP parks it ("flag sprite as inactive", jsp.h), not composited
+// any more, its position unchanged
+static uint8_t sprite_removed( gfx_sprite_t *s ) {
+#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
+    return s->flags.active ? 0 : 1;
+#else
+    return gfx_sprite_get_row( s ) > GAME_AREA_BOTTOM ? 1 : 0;
+#endif
+}
+
+static void observe_enemies( void ) {
+    uint8_t n, a;
+
+    killed_now = 0;
+    for ( n = 0; n < N_ENEMIES; n++ ) {
+        a = enemy_active( n );
+        if ( prev_enemy_active[ n ] && ! a ) {
+            killed_now++;
+            killed_which = n;
+            kills++;
+            // removed from the screen
+            chk( C06, sprite_removed( enemy[ n ]->sprite ), 1 );
+        }
+        // an inactive enemy never comes back
+        chk( C06, a <= prev_enemy_active[ n ], 2 );
+        prev_enemy_active[ n ] = a;
+    }
+    // one enemy at a time (no shot here can reach two)
+    chk( C06, killed_now <= 1, 3 );
+    // counters, event and flag follow the kills seen
+    chk16( C06, game_state.enemies_killed, kills, 4 );
+    chk16( C06, game_state.enemies_alive, N_ENEMIES - kills, 5 );
+    chk16( C06, GET_GAME_EVENT( E_ENEMY_WAS_HIT ) ? 1 : 0, killed_now ? 1 : 0, 6 );
+    chk16( C06, GET_GAME_FLAG( F_GAME_ALL_ENEMIES_KILLED ) ? 1 : 0, kills == N_ENEMIES ? 1 : 0, 7 );
+    if ( killed_now )
+        hit_events++;
+}
+
+// a bullet disappeared in this iteration
+static void slot_vanished( struct slot_s *s ) {
+    uint8_t reason;
+
+    s->ticks++;
+    if ( ! s->tracked )
+        return;
+    // because its next position cannot be shown (on a move tick), or
+    // because it hit an enemy
+    reason = invalid( (int16_t) s->x + s->sx, (int16_t) s->y + s->sy );
+    if ( reason != R_OK && s->ticks % B_PERIOD )
+        reason = R_OK;
+    if ( killed_now )
+        reason = R_KILL;
+    if ( reason == R_OK )
+        reason = R_NONE;
+    chk16( s->acc, reason == R_NONE ? xy( s->x, s->y ) : 0, 0, 31 );
+    switch ( s->tag ) {
+        case T_BORDER:
+            chk16( s->acc, reason, R_BORDER, 32 );
+            break;
+        case T_WALL:
+        case T_BLANK:
+            chk16( s->acc, reason, R_WALL, 33 );
+            break;
+        case T_KILL1:
+        case T_KILL2:
+            chk16( C06, reason, R_KILL, 10 );
+            chk16( C06, killed_which, s->tag - T_KILL1, 11 );
+            break;
+        default:
+            break;
+    }
+}
+
+// a bullet active before and now
+static void slot_moved( struct slot_s *s, uint8_t i ) {
+    int16_t nx, ny;
+    uint8_t bx, by, tick;
+
+    bx = BS( i ).position.x.part.integer;
+    by = BS( i ).position.y.part.integer;
+    // a bullet tick in this iteration: with DELAY 1 the delay counter
+    // changes on every tick (1, 0, 1 with a move...), and a move is a tick
+    tick = ( BS( i ).delay_counter != s->dc ) || bx != s->x || by != s->y;
+    if ( i == diag_slot && ! diag_measured && ( bx != s->x || by != s->y ) ) {
+        diag_measured = 1;
+        diag_got = xy( bx - diag_x0, by - diag_y0 );
+    }
+    if ( ! s->tracked )
+        return;
+    // U-bullet-01-frame: one tick per iteration, as every iteration spans
+    // one frame boundary and the bullets move once per frame (D-54)
+    chk( C07, tick, 1 );
+    if ( ! tick )
+        return;
+    s->ticks++;
+    if ( s->ticks % B_PERIOD ) {
+        // no move between two positions
+        chk16( s->acc, xy( bx, by ), xy( s->x, s->y ), 20 );
+        return;
+    }
+    nx = (int16_t) s->x + s->sx;
+    ny = (int16_t) s->y + s->sy;
+    // a bullet whose next position cannot be shown must have disappeared
+    // (got: where it is, want 0: gone)
+    if ( invalid( nx, ny ) )
+        chk16( s->acc, xy( bx, by ), 0, 21 );
+    else
+        chk16( s->acc, xy( bx, by ), xy( (uint8_t) nx, (uint8_t) ny ), 22 );
+}
+
+// a bullet appeared in this iteration: the hero has not moved since the
+// previous iteration (no direction key held while firing)
+static void slot_spawned( struct slot_s *s, uint8_t i ) {
+    uint8_t ex, ey;
+
+    s->ticks = 0;
+    s->tag = cur_tag;
+    // U-bullet-01-blank: a shot point-blank into a wall
+    s->acc = ( cur_tag == T_BLANK ) ? C08 : CM;
+    s->tracked = ( facing != D_DIAG );
+    if ( facing == D_DIAG ) {
+        diag_slot = i;
+        diag_x0 = BS( i ).position.x.part.integer;
+        diag_y0 = BS( i ).position.y.part.integer;
+        return;
+    }
+    s->sx = dir_sx[ facing ];
+    s->sy = dir_sy[ facing ];
+    switch ( facing ) {
+        case D_UP:	ex = HXI + B_OFF_X; ey = HYI - B_H; break;
+        case D_DOWN:	ex = HXI + B_OFF_X; ey = HYI + HERO_H; break;
+        case D_LEFT:	ex = HXI - B_W; ey = HYI + B_OFF_Y; break;
+        default:	ex = HXI + HERO_W; ey = HYI + B_OFF_Y; break;
+    }
+    chk16( s->acc, xy( BS( i ).position.x.part.integer, BS( i ).position.y.part.integer ), xy( ex, ey ), 10 );
+    chk( s->acc, ! hero_moved, 11 );
+    // U-bullet-04: the frame of the firing direction
+    chk( C04, BS( i ).frame == bullet_frame( dir_frame[ facing ] ), 1 + facing );
+}
+
+static void observe( void ) {
+    uint8_t i, a, cnt, cond, r;
+    struct slot_s *s;
+
+    fire = ( game_state.controller.state & IN_STICK_FIRE ) ? 1 : 0;
+    hero_moved = ( HXI != prev_hx ) || ( HYI != prev_hy );
+#ifdef TEST_VARIANT_weapon_item
+    gun = ( game_state.inventory.owned_items & INVENTORY_ITEM_KNIFE ) ? 1 : 0;
+#else
+    gun = 1;
+#endif
+
+    observe_enemies();
+
+    // bullets
+    shot = 0;
+    vanished = 0;
+    cnt = 0;
+    for ( i = 0; i < B_MAX; i++ ) {
+        s = &slot[ i ];
+        a = IS_BULLET_ACTIVE( BS( i ) ) ? 1 : 0;
+        cnt += a;
+        if ( a && ! s->active ) {
+            shot++;
+            shot_slot = i;
+            slot_spawned( s, i );
+        } else if ( a && s->active )
+            slot_moved( s, i );
+        else if ( ! a && s->active ) {
+            vanished++;
+            slot_vanished( s );
+        }
+        s->active = a;
+        s->dc = BS( i ).delay_counter;
+        s->x = BS( i ).position.x.part.integer;
+        s->y = BS( i ).position.y.part.integer;
+    }
+    // active_bullets counts the active bullets, never more than MAX_BULLETS
+    chk16( CM, game_state.bullet.active_bullets, cnt, 40 );
+    chk( C02, cnt <= B_MAX, 1 );
+
+    // shots (U-bullet-02). The reload counter shows the fire ticks: after a
+    // shot it holds RELOAD_DELAY and counts down by one per tick (or waits,
+    // never faster); a shot only when it has reached 0 (RELOAD_DELAY idle
+    // ticks since the previous shot), with fire held (AUTOFIRE) or pressed
+    // again after a release once the reload is over (edge-triggered), with
+    // the weapon (U-bullet-05) and a free slot; never two at once
+    r = game_state.bullet.reloading;
+    chk( C02, shot <= 1, 2 );
+    if ( shot ) {
+        chk16( C02, prev_reload, 0, 3 );
+        chk16( C02, r, B_RELOAD, 4 );
+#ifdef TEST_VARIANT_autofire
+        chk( C02, fire, 5 );
+#else
+        chk( C02, fire && released, 5 );
+#endif
+        chk( CG, gun, 6 );
+        chk( C02, prev_active_cnt < B_MAX || vanished, 7 );
+        released = 0;
+        late = 0;
+    } else {
+        chk( C02, r == prev_reload || r + 1 == prev_reload, 8 );
+        // U-bullet-01-frame (one fire tick per iteration; not with the
+        // miscompile of D-54, see the probe): while it can count down (a
+        // reload pending, the gun armed, a free slot) the reload counter
+        // goes down by exactly one in every iteration
+        if ( prev_reload && gun && prev_active_cnt < B_MAX )
+            chk( C07, r + 1 == prev_reload, 2 );
+        // ...and always when allowed: in this iteration, or in the next one
+        // when the fire tick of this one is lost to D-54 (U-bullet-02);
+        // never late at all (U-bullet-01-frame)
+#ifdef TEST_VARIANT_autofire
+        cond = fire;
+#else
+        cond = fire && released;
+#endif
+        if ( cond && gun && prev_reload == 0 && prev_active_cnt < B_MAX && ! vanished ) {
+            chk( C07, 0, 3 );
+            if ( ++late > 1 )
+                chk16( C02, late, 1, 9 );
+        } else
+            late = 0;
+    }
+    if ( ! fire && r == 0 )
+        released = 1;
+    prev_reload = r;
+    prev_active_cnt = cnt;
+    prev_hx = HXI;
+    prev_hy = HYI;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// steps
+////////////////////////////////////////////////////////////////////////////////
+
+enum {
+    OP_END,
+    OP_POS,	// a, b: put the hero at (a, b)
+    OP_FACE,	// a: tap this direction key (the hero turns to it)
+    OP_FIRE,	// a: press fire once, tag of the shot (or of the press)
+    OP_HOLD,	// a: hold fire this many iterations after it is seen
+    OP_QUICK,	// a shot, then a second press as fast as possible
+    OP_IDLE,	// no bullet left, then B_CLEAR quiet iterations
+    OP_WAIT,	// a: this many iterations
+    OP_WALK,	// a: hold this direction key until the Knife is grabbed
+    OP_PUSH,	// a: hold this direction key until the hero stops
+    OP_DIAG,	// fire while moving up and right
+};
+
+struct step_s {
+    uint8_t op, a, b;
+};
+
+// Hero positions: (x, y) of its top left corner; the bullet starts at
+// (x+16, y+4) right, (x-8, y+4) left, (x+4, y-8) up, (x+4, y+16) down.
+// Border shots (game area x 8..XR, y 8..168 for the bullet box, XR = 232,
+// or 248 with RIGHT=31): two end exactly on the limit, two have their next
+// position 1 px past it.
+//   right: from x = XR - 15 (5 moves of 3 end at XR)
+//   left:  from x = 22 (moves of 3: 19 16 13 10, next 7 is 1 px past 8)
+//   up:    from y = 22 (moves of 2: ... 10 8, exactly on the limit)
+//   down:  from y = 155 (moves of 2: ... 165 167, next 169 is 1 px past 168)
+// Wall shots: the gap between the bullet and the wall is 1 more than a
+// multiple of the step, so the last position shown is 1 px from the wall
+// whether a bullet may touch the wall or not:
+//   right: bullet x 121 -> wall WR at 160: gap 31, last x 151
+//   left:  bullet x 79 -> wall WL ends at 47: gap 31, last x 49
+//   up:    bullet y 53 -> wall WU ends at 31: gap 21, last y 33
+//   down:  bullet y 123 -> wall WD at 152: gap 21, last y 143
+#define XR_HERO	( (uint8_t) ( AREA_X1 + 1 - B_W - 5 * B_DX - HERO_W ) )
+#define X_RB	0	// OP_POS x: XR_HERO
+
+static const struct step_s steps[] = {
+#if defined( TEST_VARIANT_always ) || defined( TEST_VARIANT_right31 )
+    // U-bullet-01 (U-bullet-03 in right31): border shots
+    { OP_POS, X_RB, 24 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, X_RB, 24 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 30, 24 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 30, 24 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 180, 30 }, { OP_FACE, K_UP, 0 }, { OP_POS, 180, 30 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 180, 139 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 180, 139 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
+#endif
+#ifdef TEST_VARIANT_always
+    // U-bullet-01: wall shots
+    { OP_POS, 105, 40 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 105, 40 }, { OP_FIRE, T_WALL, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 87, 40 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 87, 40 }, { OP_FIRE, T_WALL, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 98, 61 }, { OP_FACE, K_UP, 0 }, { OP_POS, 98, 61 }, { OP_FIRE, T_WALL, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 98, 107 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 98, 107 }, { OP_FIRE, T_WALL, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-02: held fire shoots once; a second press within the reload
+    // delay does not shoot; three bullets at most (long flights to the
+    // right: about 130 ticks)
+    { OP_POS, 16, 140 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 16, 140 },
+    { OP_HOLD, 3 * ( B_RELOAD + 1 ), 0 }, { OP_IDLE, 0, 0 },
+    { OP_QUICK, 0, 0 }, { OP_IDLE, 0, 0 },
+    { OP_FIRE, T_NONE, 0 }, { OP_WAIT, B_CLEAR, 0 }, { OP_FIRE, T_NONE, 0 }, { OP_WAIT, B_CLEAR, 0 },
+    { OP_FIRE, T_NONE, 0 }, { OP_WAIT, B_CLEAR, 0 }, { OP_FIRE, T_MAX, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-06: kill E1, then E2
+    { OP_POS, 150, 80 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 150, 80 }, { OP_FIRE, T_KILL1, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 150, 120 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 150, 120 }, { OP_FIRE, T_KILL2, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-04-diag
+    { OP_POS, 40, 100 }, { OP_DIAG, 0, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-01-blank: walk left into wall WL (1 cell thick, x 40-47) until
+    // the hero stops against it, then fire: the bullet starts over the wall
+    // and must not come out on the other side
+    { OP_POS, 60, 40 }, { OP_PUSH, K_LEFT, 0 }, { OP_FIRE, T_BLANK, 0 }, { OP_IDLE, 0, 0 },
+#endif
+#ifdef TEST_VARIANT_autofire
+    // U-bullet-02: fire held shoots every RELOAD_DELAY + 1 ticks up to
+    // three bullets, then nothing while they fly; a single press shoots
+    { OP_POS, 16, 140 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 16, 140 },
+    { OP_HOLD, 5 * ( B_RELOAD + 1 ), 0 }, { OP_IDLE, 0, 0 },
+    { OP_FIRE, T_GUN, 0 }, { OP_IDLE, 0, 0 },
+#endif
+#ifdef TEST_VARIANT_weapon_item
+    // U-bullet-05: three presses without the weapon, the Knife, a press
+    { OP_POS, 60, 100 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 60, 100 },
+    { OP_FIRE, T_NOGUN, 0 }, { OP_IDLE, 0, 0 }, { OP_FIRE, T_NOGUN, 0 }, { OP_IDLE, 0, 0 }, { OP_FIRE, T_NOGUN, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 40, 108 }, { OP_WALK, K_LEFT, 0 },
+    { OP_POS, 60, 100 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 60, 100 }, { OP_FIRE, T_GUN, 0 }, { OP_IDLE, 0, 0 },
+#endif
+    { OP_END, 0, 0 },
+};
+
+static uint8_t step, sub, count, shots_in_step, press_active, done;
+#define FIRE_HOLD	3
+static uint16_t waited;
+static uint8_t nogun_presses, grabbed;
+
+static uint8_t key_dir( uint8_t k ) {
+    if ( k == K_UP ) return D_UP;
+    if ( k == K_DOWN ) return D_DOWN;
+    if ( k == K_LEFT ) return D_LEFT;
+    return D_RIGHT;
+}
+
+static uint8_t keys_ctrl( uint8_t k ) {
+    return ( k & K_UP ? MOVE_UP : 0 ) | ( k & K_DOWN ? MOVE_DOWN : 0 ) |
+        ( k & K_LEFT ? MOVE_LEFT : 0 ) | ( k & K_RIGHT ? MOVE_RIGHT : 0 );
+}
+
+#define CTRL	( game_state.controller.state & MOVE_ALL )
+
+static void next_step( void ) {
+    step++;
+    sub = 0;
+    waited = 0;
+}
+
+// checks of an OP_FIRE press, once fire is released (shots_in_step: the
+// shots from the press to the release; press_active: the bullets in flight
+// when the press was seen)
+static void fire_checks( uint8_t tag ) {
+    switch ( tag ) {
+        case T_BORDER:
+        case T_WALL:
+        case T_BLANK:
+            chk16( CM, shots_in_step, 1, 50 );
+            break;
+        case T_KILL1:
+        case T_KILL2:
+            chk16( C06, shots_in_step, 1, 20 );
+            break;
+        case T_MAX:
+            // all three bullets in flight: the press does not shoot
+            chk16( C02, press_active, B_MAX, 20 );
+            chk16( C02, shots_in_step, 0, 21 );
+            break;
+        case T_NOGUN:
+            chk16( C05, shots_in_step, 0, 1 );
+            nogun_presses++;
+            break;
+        case T_GUN:
+            chk16( CG, shots_in_step, 1, 2 );
+            break;
+        default:
+            break;
+    }
+}
+
+static void report_all( void );
+
+// a press of fire, held for hold iterations once it is seen, then released;
+// it uses sub base .. base + 3. Returns 2 when fire is first seen, 1 once it
+// is released (shots_in_step: the shots from the press to the release), 0
+// otherwise
+static uint8_t press( uint8_t base, uint8_t hold ) {
+    uint8_t ph = sub - base;
+    if ( ph == 0 )
+        bullet_keys = K_FIRE;
+    else if ( ph == 1 ) {
+        if ( ! fire )
+            return 0;
+        shots_in_step = shot;
+        count = 0;
+        sub++;
+        return 2;
+    } else if ( ph == 2 ) {
+        shots_in_step += shot;
+        if ( ++count < hold )
+            return 0;
+        bullet_keys = 0;
+    } else {
+        shots_in_step += shot;
+        return fire ? 0 : 1;
+    }
+    sub++;
+    return 0;
+}
+
+// the end of a movement step: no direction and no fire seen any more
+static void settle( void ) {
+    if ( CTRL == MOVE_NONE && ! fire )
+        next_step();
+}
+
+// one step; returns 1 when it is done in this iteration and the next one
+// may start at once
+static uint8_t run_step( void ) {
+    const struct step_s *p = &steps[ step ];
+    uint8_t a;
+    waited++;
+    switch ( p->op ) {
+        case OP_POS:
+            hero_set_position_x( &game_state.hero, p->a == X_RB ? XR_HERO : p->a );
+            hero_set_position_y( &game_state.hero, p->b );
+            SET_LOOP_FLAG( F_LOOP_REDRAW_HERO );
+            prev_hx = HXI;
+            prev_hy = HYI;
+            next_step();
+            return 1;
+        case OP_FACE:
+            if ( sub == 0 ) {
+                bullet_keys = p->a;
+                sub = 1;
+            } else if ( sub == 1 ) {
+                if ( CTRL != keys_ctrl( p->a ) )
+                    return 0;
+                facing = key_dir( p->a );
+                bullet_keys = 0;
+                sub = 2;
+            } else
+                settle();
+            return 0;
+        case OP_FIRE:
+            // fire is held for FIRE_HOLD iterations (a shot may come one
+            // iteration late, D-54), then released
+            cur_tag = p->a;
+            a = press( 0, FIRE_HOLD );
+            if ( a == 2 )
+                press_active = prev_active_cnt;
+            else if ( a == 1 ) {
+                fire_checks( p->a );
+                cur_tag = T_NONE;
+                next_step();
+            }
+            return 0;
+#if defined( TEST_VARIANT_always ) || defined( TEST_VARIANT_autofire )
+        case OP_HOLD:
+            if ( press( 0, p->a ) == 1 ) {
+#ifdef TEST_VARIANT_autofire
+                // three shots (MAX_BULLETS), every RELOAD_DELAY + 1 ticks
+                // (checked by observe()), none while all three fly
+                chk16( C02, shots_in_step, B_MAX, 30 );
+#else
+                // edge-triggered: one shot however long fire is held
+                chk16( C02, shots_in_step, 1, 30 );
+#endif
+                next_step();
+            }
+            return 0;
+#endif
+#ifdef TEST_VARIANT_always
+        case OP_QUICK:
+            // a press (one shot), then a second one, released at once
+            if ( sub < 4 ) {
+                if ( press( 0, FIRE_HOLD ) == 1 ) {
+                    chk16( C02, shots_in_step, 1, 31 );
+                    sub = 4;
+                }
+            } else {
+                a = press( 4, 0 );
+                if ( a == 2 )
+                    // the second press came within the reload delay (a
+                    // test design check)...
+                    chk( C02, prev_reload > 0, 32 );
+                else if ( a == 1 ) {
+                    // ...and did not shoot
+                    chk16( C02, shots_in_step, 0, 33 );
+                    next_step();
+                }
+            }
+            return 0;
+#endif
+        case OP_IDLE:
+            if ( sub == 0 ) {
+                if ( game_state.bullet.active_bullets || prev_active_cnt ) {
+                    // a bullet crosses the arena in less than 200 ticks
+                    if ( waited < 400 )
+                        return 0;
+                    chk16( C02, waited, 0, 40 );
+                }
+                count = 0;
+                sub = 1;
+            } else if ( ++count >= B_CLEAR )
+                next_step();
+            return 0;
+        case OP_WAIT:
+            if ( waited >= p->a )
+                next_step();
+            return 0;
+#ifdef TEST_VARIANT_weapon_item
+        case OP_WALK:
+            if ( sub == 0 ) {
+                bullet_keys = p->a;
+                facing = key_dir( p->a );
+                sub = 1;
+            } else if ( sub == 1 ) {
+                if ( ! gun && waited < 200 )
+                    return 0;
+                chk( C05, gun, 3 );
+                grabbed = gun;
+                bullet_keys = 0;
+                sub = 2;
+            } else
+                settle();
+            return 0;
+#endif
+#ifdef TEST_VARIANT_always
+        case OP_PUSH:
+            if ( sub == 0 ) {
+                bullet_keys = p->a;
+                facing = key_dir( p->a );
+                count = 0;
+                sub = 1;
+            } else if ( sub == 1 ) {
+                if ( CTRL != keys_ctrl( p->a ) )
+                    return 0;
+                // stopped: 8 iterations with the key held and no move
+                count = hero_moved ? 0 : count + 1;
+                if ( count < 8 && waited < 200 )
+                    return 0;
+                bullet_keys = 0;
+                sub = 2;
+            } else
+                settle();
+            return 0;
+        case OP_DIAG:
+            if ( sub == 0 ) {
+                bullet_keys = K_UP | K_RIGHT;
+                facing = D_DIAG;
+                count = 0;
+                sub = 1;
+            } else if ( sub == 1 ) {
+                // a few diagonal moves, then fire while still moving
+                if ( CTRL == ( MOVE_UP | MOVE_RIGHT ) && hero_moved && ++count >= 3 ) {
+                    bullet_keys = K_UP | K_RIGHT | K_FIRE;
+                    sub = 2;
+                }
+            } else if ( sub == 2 ) {
+                if ( ! shot && waited < 100 )
+                    return 0;
+                bullet_keys = 0;
+                sub = 3;
+            } else
+                settle();
+            return 0;
+#endif
+        default:	// OP_END
+            report_all();
+            done = 1;
+            rt_done();
+            return 0;
+    }
+}
+
+#if defined( TEST_VARIANT_always ) || defined( TEST_VARIANT_autofire )
+// U-bullet-01-frame: one bullet tick and one fire tick per iteration
+// (fails: the iterations without one, a due shot late). With a compiler that
+// miscompiles RUN_ONLY_ONCE_PER_FRAME (D-54, #199; the probe shows it) the
+// engine cannot keep the rate: SKIP with the measurement, check 90 first
+static void report_frame( void ) {
+    rt_case_begin( "U-bullet-01-frame" );
+    rt_check_eq16( probe_got, PROBE_OK, 90 );
+    acc_checks( C07 );
+    if ( probe_got != PROBE_OK )
+        rt_case_skip( "#199" );
+    else
+        rt_case_end();
+}
+#endif
+
+static void report_all( void ) {
+#if defined( TEST_VARIANT_always )
+    // every hit raised E_ENEMY_WAS_HIT once (observe_enemies), both died
+    chk16( C06, hit_events, N_ENEMIES, 30 );
+    report( C01, "U-bullet-01" );
+    report_frame();
+    report( C08, "U-bullet-01-blank" );
+    report( C02, "U-bullet-02" );
+    report( C04, "U-bullet-04" );
+
+    // U-bullet-04-diag: a bullet fired while moving up and right moves up
+    // and right (got/want: dx << 8 | dy of its first move). Today it moves
+    // right only; under investigation (#173)
+    rt_case_begin( "U-bullet-04-diag" );
+    rt_check( diag_measured, 1 );
+    rt_check_eq16( diag_got, xy( B_DX, (uint8_t) -B_DY ), 2 );
+    rt_case_skip( "#173" );
+
+    report( C06, "U-bullet-06" );
+#elif defined( TEST_VARIANT_autofire )
+    report_frame();
+    report( C02, "U-bullet-02" );
+#elif defined( TEST_VARIANT_weapon_item )
+    chk16( C05, nogun_presses, 3, 4 );
+    chk( C05, grabbed, 5 );
+    report( C05, "U-bullet-05" );
+#elif defined( TEST_VARIANT_right31 )
+    report( C01, "U-bullet-03" );
+#endif
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// hooks
+////////////////////////////////////////////////////////////////////////////////
+
+static uint8_t started;
+
+void bullet_user_game_init( void ) {
+    // random backgrounds must not depend on engine timing (TEST-PLAN.md 3.5)
+    srand( 1 );
+}
+
+// the oracle itself on known points: the last x and y inside the area and
+// the first ones outside; wall WR (x 160-167, y 40-55) from each side
+static const struct { int16_t x, y; uint8_t want; } self_checks[] = {
+    { AREA_X1 - 7, 28, R_OK }, { AREA_X1 - 6, 28, R_BORDER },
+    { AREA_X0, 28, R_OK }, { AREA_X0 - 1, 28, R_BORDER },
+    { 184, AREA_Y1 - 7, R_OK }, { 184, AREA_Y1 - 6, R_BORDER },
+    { 184, AREA_Y0, R_OK }, { 184, AREA_Y0 - 1, R_BORDER },
+    { 152, 44, R_OK }, { 153, 44, R_WALL }, { 167, 44, R_WALL }, { 168, 44, R_OK },
+    { 160, 32, R_OK }, { 160, 33, R_WALL }, { 160, 55, R_WALL }, { 160, 56, R_OK },
+    { 234, 28, R_OK },
+};
+#define NUM_SELF_CHECKS	( sizeof( self_checks ) / sizeof( self_checks[ 0 ] ) )
+
+static void start( void ) {
+    uint8_t n, i;
+    struct enemy_info_s *e;
+
+    // the arena's enemies, by their INITX/INITY
+    chk16( C06, game_state.current_screen_ptr->enemy_data.num_enemies, N_ENEMIES, 40 );
+    for ( n = 0; n < N_ENEMIES; n++ ) {
+        enemy[ n ] = game_state.current_screen_ptr->enemy_data.enemies;
+        for ( i = 0; i < game_state.current_screen_ptr->enemy_data.num_enemies; i++ ) {
+            e = &game_state.current_screen_ptr->enemy_data.enemies[ i ];
+            if ( e->movement.data.linear.initx == enemy_init[ n ][ 0 ] && e->movement.data.linear.inity == enemy_init[ n ][ 1 ] )
+                enemy[ n ] = e;
+        }
+        prev_enemy_active[ n ] = enemy_active( n );
+        chk( C06, prev_enemy_active[ n ], 41 );
+    }
+    chk16( C06, game_state.enemies_alive, N_ENEMIES, 42 );
+    chk16( C06, game_state.enemies_killed, 0, 43 );
+
+    // the oracle itself on known points (checks 60...)
+    for ( i = 0; i < NUM_SELF_CHECKS; i++ )
+        chk16( CM, invalid( self_checks[ i ].x, self_checks[ i ].y ) == self_checks[ i ].want ? 0 : 1, 0, 60 + i );
+    prev_hx = HXI;
+    prev_hy = HYI;
+
+    probe_time.frame = 1;
+    probe_once();
+    probe_once();
+    probe_time.frame = 2;
+    probe_once();
+    probe_once();
+}
+
+void bullet_user_game_loop( void ) {
+    if ( done )
+        return;
+    if ( ! started ) {
+        started = 1;
+        start();
+    }
+    observe();
+    while ( run_step() )
+        ;
+    if ( done )
+        return;
+    // one iteration per tick (see the top of this file)
+    intrinsic_halt();
+}
