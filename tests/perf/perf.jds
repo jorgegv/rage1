@@ -1,0 +1,205 @@
+; tests/perf/perf.jds - tier P measurement script (TEST-PLAN.md 8: P-01,
+; P-02, P-06), one run per game of games/, preprocessed by tests/lib/jdspp.pl
+; (--guards i) and run by tests/perf/run.sh, which judges the PERF lines with
+; tests/perf/check.pl.
+;
+; Input (no wait on any game's state): "1" is held for 4 of every 64 frames
+; from frame 200 on (it selects the keyboard in the menus, and is the "any
+; key" of the loading screens and SUBs); once the first game has started,
+; one of P, A, O, Q (right, down, left, up) is held for 50 of each 64 frames,
+; in turn, with SPACE (fire) held for 4 in the middle. No other key is down
+; while "1" is, so in_inkey() in the menus reads it alone; Y (pause) and 2,
+; 3, 4 (the other menu options) are never pressed.
+;
+; Screen tour: from the start of the measurement window, every WARP_EVERY
+; frames the next check_flow_rules call is made to warp to the next screen
+; (0, 1, ..., MAP_NUM_SCREENS - 1, 0, ...), as a WARP_TO_SCREEN action does,
+; keeping the hero's position; so every game crosses all its screens (and, on
+; 128K, its datasets) within the window. This writes game_state: MUTATES=1.
+;
+; Measurement window: from WARMUP frames after the first game started, for
+; WINDOW frames; then the PERF lines are logged and the run exits 0. Games
+; that end in the window restart through the menu ("1").
+;
+; P-01: T-states between consecutive check_flow_rules calls of one game
+;   ((CYCLE difference) / 8; the span ending a game is not one), worst and
+;   sum. The sum of a long run overflows the script's 32-bit integers, so a
+;   partial sum is logged every PARTIAL iterations and check.pl adds them up.
+;   D-54 probe (#199): at every entry of hero_animate_and_move, which only
+;   do_hero_actions calls after its RUN_ONLY_ONCE_PER_FRAME guard, a correct
+;   build has just stored current_time.frame into the guard's static; the
+;   host z88dk's miscompile stores frame - last instead, so it almost never
+;   matches. The static's map name (with SDCC's numeric suffix) is passed by
+;   run.sh as D54_LAST.
+; P-02: every ISR from the first interrupt_enable_periodic_isr_tasks call
+;   (end of init, before the menu) to the end of the window: T-states from
+;   service_interrupt to its RETI (@@isr_reti@@), in two classes: with the
+;   tracker (tracker_specific_do_periodic_tasks ran in that ISR) and without.
+; P-06: every heap block the z88dk allocator creates (__heap_allocate_block:
+;   DE = new block, BC = gross size, header included) moves the high-water
+;   mark DE + BC up; every allocation failure (error_enomem_zc, reached by
+;   both failure exits of asm_heap_alloc_unlocked) is counted. The heap start
+;   is read from _malloc_heap at the end.
+;
+; PERF lines (check.pl):
+;   PERF P01 PART <iterations> <sum>
+;   PERF P01 MAX <worst>
+;   PERF P01 D54 <checks> <mismatches>
+;   PERF P02 TRK|NOTRK <isrs> <sum> <worst>
+;   PERF P06 HEAP <start> <top> <allocations> <failures>
+;   PERF END <frame>
+
+#include "perfgame.jds"
+
+var WARMUP = 100
+var WINDOW = 3000
+var WARP_EVERY = 150
+var PARTIAL = 1000
+
+var started = 0
+var t_start = 0
+var t_end = 0
+var measuring = 0
+var d = 0
+
+; P-01
+var p01_have = 0
+var p01_prev = 0
+var p01_n = 0
+var p01_sum = 0
+var p01_max = 0
+var d54_n = 0
+var d54_bad = 0
+
+; screen tour
+var warp_pending = 0
+var warp_next = 0
+
+; P-02
+var isr_armed = 0
+var isr_on = 0
+var isr_t0 = 0
+var isr_trk = 0
+var trk_n = 0
+var trk_sum = 0
+var trk_max = 0
+var notrk_n = 0
+var notrk_sum = 0
+var notrk_max = 0
+
+; P-06
+var heap_top = 0
+var heap_allocs = 0
+var heap_fails = 0
+
+; input (press/release: pulses would queue behind each other)
+on frame when FRAME >= 200 and FRAME % 64 == 0 do press "1" end
+on frame when FRAME >= 200 and FRAME % 64 == 4 do release "1" end
+on frame when started and FRAME % 64 == 8 do
+    if ( FRAME / 64 ) % 4 == 0 then press "p" end
+    if ( FRAME / 64 ) % 4 == 1 then press "a" end
+    if ( FRAME / 64 ) % 4 == 2 then press "o" end
+    if ( FRAME / 64 ) % 4 == 3 then press "q" end
+end
+on frame when started and FRAME % 64 == 30 do press "space" end
+on frame when started and FRAME % 64 == 34 do release "space" end
+on frame when started and FRAME % 64 == 58 do
+    release "p"
+    release "a"
+    release "o"
+    release "q"
+end
+
+; game start: the first span of a game starts at its first iteration
+on execute @@run_main_game_loop@@ do
+    set p01_have = 0
+    if not started then
+        set started = 1
+        set t_start = FRAME + WARMUP
+        set t_end = t_start + WINDOW
+        log "PERF game started at frame ${FRAME}, window ${t_start}..${t_end}"
+    end
+end
+
+on frame when started and not measuring and FRAME >= t_start and FRAME < t_end do
+    set measuring = 1
+end
+
+on frame when measuring and ( FRAME - t_start ) % WARP_EVERY == 0 and FRAME > t_start do
+    set warp_pending = 1
+end
+
+; P-01 span, then the screen tour's warp (both at the start of an iteration)
+on execute @@check_flow_rules@@ do
+    if measuring and p01_have then
+        set d = ( CYCLE - p01_prev ) / 8
+        set p01_sum = p01_sum + d
+        set p01_n = p01_n + 1
+        if d > p01_max then set p01_max = d end
+        if p01_n == PARTIAL then
+            log "PERF P01 PART ${p01_n} ${p01_sum}"
+            set p01_n = 0
+            set p01_sum = 0
+        end
+    end
+    set p01_prev = CYCLE
+    set p01_have = 1
+    if warp_pending then
+        set warp_pending = 0
+        set warp_next = ( warp_next + 1 ) % MAP_NUM_SCREENS
+        set mem[@game_state + OFF_WARP_NEXT_SCREEN] = warp_next
+        set mem[@game_state + OFF_WARP_NEXT_SCREEN + 1] = mem[@game_state + OFF_HERO_X]
+        set mem[@game_state + OFF_WARP_NEXT_SCREEN + 2] = mem[@game_state + OFF_HERO_Y]
+        set mem[@game_state + OFF_LOOP_FLAGS] = mem[@game_state + OFF_LOOP_FLAGS] | 0x04
+    end
+end
+
+; D-54 probe; current_time is struct time_s { hour, min, sec, frame, ... }
+on execute @@banked:hero_animate_and_move@@ when measuring do
+    set d54_n = d54_n + 1
+    if mem[D54_LAST] != mem[@@_current_time@@ + 3] then set d54_bad = d54_bad + 1 end
+end
+
+; P-02
+on execute @@interrupt_enable_periodic_isr_tasks@@ once do set isr_armed = 1 end
+on execute @@service_interrupt@@ when isr_armed do
+    set isr_on = 1
+    set isr_t0 = CYCLE
+    set isr_trk = 0
+end
+on execute @@opt:banked:tracker_specific_do_periodic_tasks@@ when isr_on do set isr_trk = 1 end
+on execute @@isr_reti@@ when isr_on do
+    set isr_on = 0
+    set d = ( CYCLE - isr_t0 ) / 8
+    if isr_trk then
+        set trk_n = trk_n + 1
+        set trk_sum = trk_sum + d
+        if d > trk_max then set trk_max = d end
+    else
+        set notrk_n = notrk_n + 1
+        set notrk_sum = notrk_sum + d
+        if d > notrk_max then set notrk_max = d end
+    end
+end
+
+; P-06
+on execute @@opt:__heap_allocate_block@@ do
+    set heap_allocs = heap_allocs + 1
+    if DE + BC > heap_top then set heap_top = DE + BC end
+end
+on execute @@opt:error_enomem_zc@@ do
+    set heap_fails = heap_fails + 1
+    log "PERF P06 allocation failed at frame ${FRAME}, return to ${stack[0]:x4}"
+end
+
+; end of the window
+on frame when started and FRAME >= t_end do
+    if p01_n > 0 then log "PERF P01 PART ${p01_n} ${p01_sum}" end
+    log "PERF P01 MAX ${p01_max}"
+    log "PERF P01 D54 ${d54_n} ${d54_bad}"
+    log "PERF P02 TRK ${trk_n} ${trk_sum} ${trk_max}"
+    log "PERF P02 NOTRK ${notrk_n} ${notrk_sum} ${notrk_max}"
+    log "PERF P06 HEAP ${mem16[@@_malloc_heap@@]} ${heap_top} ${heap_allocs} ${heap_fails}"
+    log "PERF END ${FRAME}"
+    exit 0
+end
