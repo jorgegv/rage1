@@ -2045,6 +2045,67 @@ to fail on a mutated scratch copy of the engine or datagen.
 | U-loading-03 | P2 | scr | `scr`/`png`: `LOADING_SCREEN` (`SCR=` and `PNG=`) shown while loading; `WAIT_ANY_KEY` waits |
 | U-loading-04 | P2 | rt | `bindata`: `BINARY_DATA` (compressed and uncompressed, `OFFSET`/`SIZE`, home and codeset): bytes at the symbol equal the source file slice, or its ZX0-compressed form when `COMPRESS=1` (read through the codeset page when in a codeset) |
 
+As built (task 36): variants `sub48` (48:sp1), `sub128` (128:sp1), `scr`
+(128:sp1), `png` (48:sp1 and 128:sp1: on 48:sp1 the BASIC loader stops
+before the screen loads, D-89, so 128:sp1 is the only run of the PNG path)
+and `bindata` (48:sp1, 128:sp1). Every run loads the tape in real time: a
+new tier U `test.conf` key, `JNEXT_ARGS="--tape-realtime"`, adds JNEXT
+options to every run of a program (`tests/lib/run-units.sh`,
+`tests/lib/testlib.sh`); with JNEXT's default fast loading the ROM's
+`LD_BYTES` never runs, so U-loading-02 could not fail, and the loading
+screen would be up for no time. The runs take about 6300 to 8950 frames
+(the program never asserts a frame number). The SUBs are assembler
+programs of the test (`variants/<variant>/game_src/sub_<name>/`), each
+waiting for a key press and release (the script presses SPACE 10 frames
+after the SUB's entry): `sub48` has `ld48a` (LOAD_ADDRESS 0xD1ED) and
+`ld48b` (LOAD 0xE000, ORG 0xF000, RUN_ADDRESS 0xF008: swapped, with 8 data
+bytes before the entry); `sub128` has `ld5b00` (0x5B00, loaded and run
+first), `ldswap` (LOAD 0x6000, ORG 0xD200, RUN 0xD208) and `ldzx0` (LOAD
+0x6800, ORG 0xE000, `COMPRESS=1`). The variant's script enables its rules
+at the asm loader's entry (0x5E00 / 0x8000: 0x5B00 holds the 128K ROM's
+paging routines until then) and logs every SUB entry (PC, IFF1, whether
+the previous SUB's key was pressed), any execution of a swapped SUB's ORG
+bytes, and `dump_mem` dumps: at the first SUB entry every LOAD_ADDRESS and
+the swapped SUB's ORG, at each entry its ORG, at `main` the swapped SUB's
+LOAD and ORG. `postcheck.pl` (POSTCHECK) reports U-loading-01 and
+U-loading-02 from them, with expected values from the SUB lines of the
+staged `Game.gdata` (DATAGEN.md defaults) and the SUB binaries assembled
+from the test's sources (`build/generated/sub_<name>.bin`; for
+`COMPRESS=1` the `.zx0` block the build puts on the tape is what must be at
+LOAD_ADDRESS, and the uncompressed binary what must be at ORG). U-loading-01:
+every SUB entered once, in GAME_CONFIG order, at its RUN_ADDRESS, with
+interrupts disabled, after the previous SUB's key; no ORG bytes executed;
+the bytes at every LOAD_ADDRESS, then at each ORG at its entry, as
+expected; a swapped SUB swapped back (LOAD holds it again, ORG what it held
+before). U-loading-02: the first SUB is the one at 0x5B00, the loads after
+it are right (the ROM loader ran with 0x5B00 overwritten), it ran at
+0x5B00 with its bytes there, and the game starts (`main`, `rt_done`).
+U-loading-03 (`scr`, `png`, `WAIT_ANY_KEY=1`): two captures,
+`U-loading-03.1.scr` at the asm loader's `LD_BYTES` call for the main
+binary (IX = `__CODE_head`) and `U-loading-03.2.scr` 50 frames after
+`main`'s entry, both compared with `game_data/loading/loading.scr` itself
+(`ref/U-loading-03.{1,2}.scr`; `tests/units/loading/mkdata.pl` writes the
+SCR, the PNG drawn from it, with black PAPER and one INK per cell so that
+`png2scr.pl` converts it back exactly and D-40 cannot apply, and the
+references); the script's U-loading-03: `init_program()` runs only after
+SPACE, pressed 55 frames after `main`'s entry, and the game then reaches
+`rt_done`. U-loading-04 (`bindata`): six items of `bindata.bin` (256
+bytes, byte i = ((i >> 2) · 13 + 7) & 0xFF): the whole file, OFFSET 37
+SIZE 50, OFFSET 100 SIZE 64 compressed, the whole file compressed, and in
+codeset 0 OFFSET 11 SIZE 40 and OFFSET 150 SIZE 48 compressed. The guest
+compares each uncompressed item with the slice and its length with the
+distance to the next item (datagen defines the items in order in one
+source file), and decompresses each compressed one with `dzx0_standard()`
+into a buffer that must then hold the slice and nothing more (guard bytes
+after it). On 128K a codeset function (`TYPE=CUSTOM`, codeset 0) writes
+the addresses of the codeset items into `game_state.custom_data`
+(`CUSTOM_STATE_DATA SIZE=4`), and the home code checks them at or above
+0xC000 and reads them with the codeset's bank paged in; on 48K, where
+CODESET is ignored and `game_src/codeset_0/` is not compiled (D-32), the
+test defines that function in home code. 128K top of home (`_sprite_free`,
+host build): `sub128` 0xA5EB, `scr` 0xA5F1, `bindata` 0xAB38, `png` as
+`scr`.
+
 ### 6.17 `gfx`
 
 | ID | Pri | Kind | Test |
@@ -2412,6 +2473,7 @@ D-53 (§1).
 | D-61 | docs / crumbs | `doc/DATAGEN.md` (`CRUMB_TYPE ACTION_FUNCTION`, lines 711-714) says the function receives a pointer to the `struct crumb_location_s` the hero walked over; datagen declares it `void f( struct crumb_info_s *c )` (`tools/datagen.pl:3759`) and the engine passes the crumb type's entry, `&all_crumb_types[ type ]` (`engine/src/crumb.c:29`), so the function cannot tell which crumb was grabbed; a function written as documented does not compile against the generated prototype; found by task 30 | code | none (U-inventory-03 declares the generated prototype) |
 | D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change; #204 | run (U-map-06-static on 48:sp1, 128:sp1, 128:jsp) | U-map-06-static |
 | D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker) | U-flow-03-hex |
+| D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one) | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading) | U-loading-03 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -2486,7 +2548,7 @@ days. Definition of done for every task that adds tests: the tests run in
 33. (S) `controller`
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04
 35. (M) `banking`
-36. (M) `loading`
+36. (M) `loading`. As built (#159): §6.16 "As built"; the tape loads in real time, through a new tier U `test.conf` key `JNEXT_ARGS`; U-loading-01/02 reported by `tests/units/loading/postcheck.pl` from the script's logs and memory dumps; variant `png` also on 128:sp1; defect found: D-89 (the 48K BASIC loader with a loading screen runs out of memory; `U-loading-03` and `U-loading-03.scr` XFAIL on `png@48:sp1`).
 37. (M) `gfx`
 38. (S) T-cov-01 switched to enforcing; fill remaining gaps.
 
