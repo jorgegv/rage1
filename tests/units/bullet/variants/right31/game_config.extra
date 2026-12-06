@@ -1,0 +1,2 @@
+	// the game area reaches the right edge of the screen (D-12)
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=31
