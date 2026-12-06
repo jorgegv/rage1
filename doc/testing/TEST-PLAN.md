@@ -2677,7 +2677,7 @@ run under `tests/integration/`; all use the boot capture and verdict of
 | P-02 | P2 | ISR cost per game with and without tracker: recorded (the budget itself is owned by U-sound-06). As built: below |
 | P-03 | P3 | optional: per-function profile (`--profile`), joined with the bank table and per-bank maps; ROM time shares page keys with RAM, so the profile of an identical run that exits at `@main` is subtracted |
 | P-04 | P3 | optional: engine code coverage (`--coverage --export-skoolkit`; block starts are marked `c`): functions with no executed block over all U and I runs. Coverage counts from power-on, so loader/SUB code that ran at addresses later used by the engine is excluded by address range |
-| P-05 | P2 | soak: 30 000+ frames of deterministic pseudo-random input (fixed-seed generated script; the alphabet excludes `Y` (pause) and, in menus, the redefine-keys option) on every game in `games/`, with the standard guards and script assertions each iteration through the offsets (lives ≤ max, `active_bullets` ≤ max, hero inside the game area, `enemies_alive + enemies_killed` ≤ total) |
+| P-05 | P2 | soak: 30 000+ frames of deterministic pseudo-random input (fixed-seed generated script; the alphabet excludes `Y` (pause) and, in menus, the redefine-keys option) on every game in `games/`, with the standard guards and script assertions each iteration through the offsets (lives ≤ max, `active_bullets` ≤ max, hero inside the game area, `enemies_alive + enemies_killed` ≤ total). As built: below |
 | P-06 | P3 | heap high-water mark per game against `BUILD_MAX_HEAP_SPRITE_USAGE`. As built: below |
 
 **As built (task 42, #165): P-01, P-02, P-06.** `make test-perf [ONLY=game,...]`
@@ -2745,6 +2745,82 @@ copy them). The run, with no wait on game state:
   the menus of tracker games, 4334–4968 average and 7622–8942 worst with
   the tracker (host: 534, 1195, and within 1 % with the tracker).
 - Wall time: see §9 "`test-full` as built".
+
+**As built (task 43, #166): P-05.** `make test-soak [ONLY=game,...]` runs
+`tests/soak/run.sh`; `make test-full` runs it last, after `test-perf` and
+`test-coverage`, with `JNEXT_COVERAGE=0` (no coverage export). In the
+nightly CI its games build in the `build` job (`BUILD_ONLY=1`) and it runs
+in its own `soak` job (`NOBUILD=1`, 300-minute limit), in parallel with
+`emu` (§9 "`test-full` as built"). Files: `tests/soak/run.sh`, `soak.jds`,
+`gen-input.pl` and `test.conf` (`SEED=1`, `START=1`, `FRAMES=30000`,
+`XFAIL`). The runner sources `tests/lib/run-integration.sh` and reuses the
+tier I build cache (same key, same `BUILD_ONLY`/`NOBUILD`); the script
+includes `tests/lib/tier-i.jds` (seed fix, `EV` trace) and gets the tier I
+guards (`jdspp.pl --guards i`). The limits come from each game's generated
+`game_data.h`. Results go to `tests/results/soak/<game>/` (`run.log`,
+`trace.ev`, the generated includes, `time`). Cases per game, with the game
+as the variant (XFAIL keys `<case>@<game>`): `P-05` (the last input frame
+reached with no guard hit; its line gives games played, game ends and game
+overs), `P-05-lives`, `P-05-bullets`, `P-05-area` and `P-05-enemies`. The
+four invariants are checked at every `check_flow_rules` hit, in one combined
+`on execute` rule. Each one FAILs once, at its first violation, with the
+seed and the frame. Frames count from power-on, so `SOAK_SEED=` and
+`SOAK_FRAMES=` reproduce a failure. No case passes unless it was
+evaluated: if no game started or the invariants were checked fewer than
+100 times in all, all five cases report FAIL ("not evaluated", with the
+counts). That is a few seconds of gameplay at P-01's slowest average
+iteration; 3000 frames give 20 491 checks on `minimal` and 1230 on
+`blobs`; on `minimal` 100 frames give none and 150 frames 5, and both
+fail.
+
+- **Input held back until the program runs**: input starts at the first
+  instruction run in RAM at or above `0x5D00`, the loaded program (frames
+  77-125). Before that, JNEXT types `LOAD ""` through the keyboard, and
+  random keys garble it.
+- **One stream drives every controller**: QAOP/SPACE, Sinclair 1 (`6`-`0`)
+  and Kempston at once, so the controller chosen in the menu does not matter.
+- **Menu keys pressed alone**: `1`, `2` and `3` come one step in 16, with
+  every other key up, because the menus read `in_inkey()`, which reports no
+  key while several are down. `4` (redefine) and `Y` (pause) never occur:
+  `gen-input.pl` dies if they would.
+- **Lives**: the bound is `HERO_NUM_LIVES` plus, for each `INC_LIVES` action
+  run in the current game, the largest `INC_LIVES` value in the game's flow
+  rules. It is not a fixed maximum because `INC_LIVES` has no cap (#175);
+  the bound holds whatever #175 decides.
+- **Hero area**: the limits are datagen's `HERO_MOVE_XMIN..XMAX` and
+  `YMIN..YMAX`. The engine's right and bottom limits are one pixel inside
+  them (D-07, #169), so that question cannot trip this check.
+- **No #199 gate**: the invariants do not depend on loop timing. The
+  counts (games, game overs) differ between toolchains; the verdicts do
+  not (below).
+
+Seed 1, 30 000 frames, on 2026-12-06: every game passes all five cases on
+the host toolchain (z88dk v23854: 65 PASS, 12 688 s wall) and on the CI
+container's builds run with `NOBUILD=1` (v22110: 65 PASS, 12 029 s), with
+identical verdicts. No defect found. `blobs`, `crumbs`, `default`,
+`default_jsp`, `get_weapon`, `monochrome` and `vortex2` played 2 to 11
+games each, ended by game over; `damage_mode`, `mapgen`, `minimal`,
+`minimal_jsp` and `sub_bufs_*` played one game for the whole run; no game
+reached its end. Wall time per game was 487 to 1734 s on a host shared
+with other test runs, and about 700 s once the load dropped: the soak runs
+slightly slower than real time (30 000 frames = 600 s), so the 13 games
+take 3.3 to 3.5 h in sequence. That fits a nightly job but not a pull
+request job; per-game parallel runs would cut it. Its own CI job keeps it
+out of `emu`'s 6 h budget; the soak's time on a runner has not been
+measured.
+
+Mutants, each in a scratch copy, seed 1: `active_bullets += 3` in
+`bullet.c:105` fails `P-05-bullets` on `minimal` at frame 267
+(`active_bullets=5`). The hero's top and left clamps moved 2 pixels out
+(`hero.c:168`, `:210`, banked) fail `P-05-area` on `minimal` at frame 357
+(`x=6`). `num_lives += 2` instead of `--num_lives` (`src/hero.c:382`) fails
+`P-05-lives` on `blobs` at frame 1870 (`lives=5 max=3`).
+`enemies_killed += 2` (`collision.c:84`) fails `P-05-enemies` on `blobs` at
+frame 3657 (`alive=5 killed=2 total=6`).
+
+Cost: every persistent `on execute` rule makes JNEXT check each emulated
+instruction, which dominates the run. On `minimal`, 3000 frames take 117G
+host instructions with the script and 57.7G without one.
 
 **As built (task 44, #167): P-03, P-04.** Reports, not verdicts: neither
 adds a case. Both are opt-in modes of the existing runners, which
@@ -2824,6 +2900,8 @@ adds a case. Both are opt-in modes of the existing runners, which
   `minimal`'s profile; with its call removed from the game loop,
   `check_game_pause` and `controller_pause_key_pressed`, covered in
   `controller` `base@48:sp1`, are listed as not covered.
+
+---
 
 ## 9. CI
 
@@ -2982,14 +3060,15 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   the test with a `(uint8_t)` cast on `p / 8` (#145).
 - **`test-full` as built** (task 23, #146): `.github/workflows/test-full.yaml`,
   triggered by `schedule` (daily at 03:17 UTC) and `workflow_dispatch`,
-  `permissions: contents: read`, no `timeout-minutes` (GitHub's 6 h job
-  limit applies). It runs the tiers of `make test-full` split into the two
-  jobs of `test-emu`, with the same container digest, JNEXT `.deb`, SD-card
+  `permissions: contents: read`, no `timeout-minutes` except on `soak`
+  (GitHub's 6 h job limit applies). It runs the tiers of `make test-full`
+  split into the two jobs of `test-emu`, plus a third for P-05, with the same container digest, JNEXT `.deb`, SD-card
   cache key and SHA-256 pins:
   - `build` (container): `BUILD_ONLY=1 FULL=1 make test-build`, `make
     test-tools`, `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and
-    `BUILD_ONLY=1 make test-integration` and `BUILD_ONLY=1 make test-perf`
-    (task 42), each after the previous one even
+    `BUILD_ONLY=1 make test-integration`, `BUILD_ONLY=1 make test-perf`
+    (task 42) and `BUILD_ONLY=1 make test-soak` (task 43, all its games
+    already built by then), each after the previous one even
     if it failed (`success() || failure()`); uploads `tests/results/`
     (tier B and T results included) as `test-full-builds` (kept 1 day).
   - `emu` (host, runs unless cancelled): card as in `test-emu`, the
@@ -3001,6 +3080,13 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     make test-perf` (task 42), each even if
     the previous one failed; uploads `tests/results/` minus every `jnext/`
     as `test-full-results`.
+  - `soak` (host, task 43, #166; runs unless cancelled, in parallel with
+    `emu`, `timeout-minutes: 300`): the same setup as `emu` except that it
+    does not save the card to the cache (`emu` does; two saves of one key
+    would race), then `NOBUILD=1 make test-soak`; uploads
+    `tests/results/soak/` minus every `jnext/` as `test-full-soak-results`.
+    The 13 games took 3.3–3.5 h locally (§8 "As built (task 43)"), too long
+    to add to `emu`.
   - B-21 is split like tiers U and I, because its "build" entries boot in
     JNEXT (`tests/build/run.sh`, `BUILD_ONLY`/`NOBUILD` added by #146).
     With `BUILD_ONLY=1 FULL=1` tier B runs as usual, except that a forced
@@ -3258,7 +3344,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 5 — nightly, performance, soak (tier P)**
 
 42. (M) P-01, P-02, P-06. As built (#165): §8 "As built (task 42)"; `tests/perf/` (`run.sh`, `perf.jds`, `check.pl`, `budgets.txt`, `test.conf`), `make test-perf`, tier P steps in `test-full` (§9); deviation: a screen tour (forced warps, `MUTATES=1`) instead of a walk; P-01 budgets from the CI container, `SKIP #199` on builds whose D-54 probe shows the miscompile (every host build today); each check shown to react to a mutant (P-01: +100-step busy loop per iteration in `game_loop.c`, container build of `minimal`, FAIL avg +829.8 %; P-06: datagen's heap 40 bytes short, FAIL on an allocation failure; P-02: a 20-step loop in `do_timer_tick`, recorded 534 → 2083 T-states); no new defect.
-43. (M) P-05 soak.
+43. (M) P-05 soak. As built (#166): §8 "As built (task 43)"; `make test-soak`, in `make test-full` and its own CI job (§9); 65 PASS on both toolchains, about 3.5 h for the 13 games.
 44. (M) Optional: P-03, P-04 reports. As built (#167): §8 "As built (task 44)"; `PROFILE=1 make test-perf` (`tests/perf/profile.pl`), `JNEXT_COVERAGE=1` in `tests/lib/jnext.sh` and `make test-coverage` (`tests/perf/coverage.pl`), both turned on in `make test-full` and the nightly (§9); T-lib-06 (§5.6).
 
 **Optional**

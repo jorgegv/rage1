@@ -21,6 +21,7 @@ Run these from the repository root, always with `LANG=C`:
 | `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |
 | `make test-perf [ONLY=game,...]` | tier P, performance (`tests/perf/run.sh`: P-01, P-02, P-06; budgets in `tests/perf/budgets.txt`, figures in `tests/results/perf/report.txt`; with `PROFILE=1` also the P-03 per-function profile, `tests/results/perf/profile.txt`) |
 | `make test-coverage` | P-04 report (`tests/perf/coverage.pl`): engine functions never executed in the tier U and I runs made with `JNEXT_COVERAGE=1`, in `tests/results/coverage/report.txt` |
+| `make test-soak [ONLY=game,...]` | tier P, P-05 random-input soak on every game (`tests/soak/run.sh`) |
 | `make test-update-refs ONLY=...` | regenerates the reference files of the named tests |
 
 A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.
