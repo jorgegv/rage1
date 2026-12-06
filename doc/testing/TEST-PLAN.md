@@ -1079,8 +1079,9 @@ verdict. Release builds are staged in `tests/results/build/<game>@release/game/`
 (a copy of `games/<game>` with the `DEBUG_AREA` line removed from
 `Game.gdata`; if there is none to remove, `B-01@<game>@release` fails), the template in
 `tests/results/build/template/game/` (`make new-game`). The `mapgen` run
-also reports B-15. `maxds` (B-04 and B-08 with D-01; built in tier B until
-the tier U `banking` program exists, §3.2) is a copy of `sub_bufs_128` in
+also reports B-15. `maxds` (B-04 and B-08 with D-01; kept in tier B next
+to the tier U `banking` variant `maxds`, whose padding is static, because this
+one follows a fix of D-01, §6.15) is a copy of `sub_bufs_128` in
 `tests/results/build/maxds/game/` whose dataset 0 is padded with distinct
 btile cells placed in `DATASET 0` (`tests/build/maxds_pad.pl`) up to the
 largest size not above datagen's `BUILD_MAX_DATASET_SIZE`: two datagen and
@@ -1296,7 +1297,7 @@ guards are relied on.
 | `loading` | SUBs (incl. `RUN_ADDRESS`, compressed), loading screen, BINARY_DATA | sub48 @ 48:sp1 (uncompressed; datagen requires `LOAD_ADDRESS` ≥ 0xC000 on 48K, e.g. the SP1 data area as in `sub_bufs_48`); sub128 @ 128:sp1; scr @ 128:sp1; png @ 48:sp1; bindata @ 48:sp1 128:sp1 | sub128@128:sp1 |
 | `gfx` | backend parity, clipping, charset, mono | full @ 48:sp1 48:jsp 128:jsp; mono @ 48:sp1 48:jsp; charset, charset255 @ 48:sp1 | full@48:sp1, full@48:jsp |
 
-That is 15 programs: 25 builds per push and 66 for the full matrix.
+That is 15 programs: 25 builds per push and 67 for the full matrix.
 Variants named after a defect (`maxds`, `lost_warp`, `nostate`,
 `stale_map`, `charset255`) isolate a case whose defect can hang, crash or
 corrupt memory, or (`lost_warp`) leave the game on the wrong screen
@@ -2260,6 +2261,89 @@ the engine (U-sound-03 and U-sound-06 on container builds).
 | U-banking-05 | P1 | rt | every banked-function trampoline generated in this build (tracker trampolines exist only with a tracker and are owned by `sound`) is reached and returns with the bank restored; functions with side effects (e.g. `init_*`) are only called where that is safe |
 | U-banking-06 | P2 | scn | interrupts during dataset decompression and banked calls with a tracker running: no corruption over a long run — standard guards clean, a `save_snapshot "end.szx"` at `rt_done` (§3.5), in which the POSTCHECK compares each dataset's byte range in its bank (bank, offset and size from `build/generated/dataset_info.asm`) with the loaded `bank_N.bin` (`dump_mem` sees only the paged-in bank; bank 4's banked code, with its bss and the self-modifying tracker player, and codeset regions are excluded), and the AY write sequence matches the reference (§3.8) |
 
+As built (task 35): `tests/units/banking/` (`game_src/banking_tests.c`,
+`game_src/codeset_0/bk_codeset.c`, `test.jds`, `postcheck.pl`). The base
+game adds two never-visited screens, `Screen02` (dataset 1) and `Screen03`
+(dataset 2), an Arkos2 tracker (the menu song of `games/default`),
+`CUSTOM_STATE_DATA` and six codeset 0 functions (MENU, INTRO, GAME_END,
+GAME_OVER and two CUSTOM, each leaving a marker in `custom_data`); the
+three datasets (66, 99 and 132 bytes) are in bank 1 at offsets 0, 41 and
+115, the codeset in bank 6 (`bank_bins.cfg`). Port 0x7FFD, the paged bank
+and IFF1 are seen only by the script: the guest frames each call under
+test with `rt_mark(2)` / `rt_mark(3)` after a `halt` and writes into
+`bk_want`, `bk_nwr` and `bk_iff` what the script must find at the closing
+mark: the number of 0x7FFD writes (`on io_write mask 0x8002 value 0`), the
+last value `0x10 | bank`, the bank paged in (`mmu[6]` = page 2·bank) and
+IFF1. The script reports U-banking-01; `postcheck.pl` reports U-banking-02,
+-02-init, -05 and -06 from the script's `BKnn` log lines and `dump_mem`
+dumps, the build and the snapshot; the guest reports -03 and -04 through
+`rt`. USER_INIT runs U-banking-01 (banks 1–7 then 0, each switched to from
+the previous one: one write of `0x10 | n`, bank n paged, IFF1 set, the
+previous bank returned, `memory_current_memory_bank`, nesting level 0; then
+one switch under `di` with `interrupt_nesting_level` 1: IFF1 stays 0 and
+the level is 1 afterwards), U-banking-02 (datasets 1, 2, 0, each after
+clearing 256 bytes at 0x5B00: two 0x7FFD writes ending with bank 0,
+`active_dataset`, and a 4096-byte dump that `postcheck.pl` compares with
+`dataset_N.bin.save` for every dataset of `bank_bins.cfg`; with dataset 0
+active, a byte changed at 0x5B00 survives `dataset_activate(0)`, which
+writes 0x7FFD zero times, and `dataset_activate_force(0)` restores it), and
+U-banking-06. New case **U-banking-02-init**: at USER_INIT entry 0x5B00
+must hold dataset 0, which `init_datasets()` says it activates; it holds
+what the ROM left there (XFAIL D-85, #209, new). The USER_GAME_INIT hook of game 1
+runs U-banking-05 and starts U-banking-04, which goes on over three games:
+game 1 sets `F_GAME_END` before its first iteration, game 2 `F_GAME_OVER`,
+game 3 reports and calls `rt_done`. U-banking-04: the two CUSTOM functions
+through `CALL_CODESET_FUNCTION_*` (`codeset_call_function()`) from bank 0
+and from bank 1 set only their own marker and leave the caller's bank paged
+in; by game 3 the codeset MENU, INTRO, GAME_END and GAME_OVER functions ran
+3, 3, 1 and 1 times. U-banking-05: the 11 trampolines of the build but the
+tracker's (`init_main_shared_data`, through `init_banked_code()` with the
+data of `init_program()`, the four beeper ones, `animation_reset_state`,
+`animation_sequence_tick`, hero, enemy and bullet movement, `bullet_add`);
+call *i* is made with bank 1 (*i* even) or 3 (*i* odd) paged in, never 0
+(a trampoline restoring bank 0 would pass) nor 4 (the banked code's),
+which must be paged in again on return, and is followed by `rt_mark(0x50 + i)`, at which the script checks
+that banked function *i* was entered (an execute rule with its page filter)
+since the previous mark; the a16 argument (`beeper_request_fx` sets
+`beeper_fx`) and the a16_a8_r8 arguments and result (`animation.h`
+semantics) arrive; `postcheck.pl` checks that the 11 are exactly the
+non-tracker functions of `banked_function_defs.h`. U-banking-06: the AY
+sequence is compared within the run instead of with a checked-in reference
+(`audiocmp.pl`, task 34, does not exist yet, and a reference would be
+recorded engine output): the AY register writes (count and a running hash)
+of the first 100 tracker ticks, a tick being an ISR call of the banked
+`tracker_do_periodic_tasks`, after a `tracker_rewind()` with the main
+program halted (window A) equal those after a second rewind (window B)
+taken during 200 ticks in which the main program reloads the three
+datasets in a loop (each after clearing the 256 bytes, whose sum must be
+the one of U-banking-02), calls `animation_reset_state()` and, every 16
+rounds, `beeper_play_fx()` (bank 4 paged in, interrupts enabled); the
+script counts the interrupts taken with a dataset bank paged in (`mmu[6]`
+neither 0 nor 8) and with bank 4 paged in by the main program, each at
+least 10 (27 and 36 on the host builds, 31 and 38 on the container builds,
+both targets); and in the `save_snapshot "end.szx"` taken at `rt_done`
+each dataset's compressed bytes in its bank (bank, size and offset from
+`dataset_info.asm`) equal `bank_N.bin`. Every wait and bound counts ISR
+ticks or events, never loop iterations (#199). Variant `maxds` (128:sp1):
+`Screen02` is replaced by one with 24 enemies, which raise the heap
+(`BUILD_MAX_HEAP_SPRITE_USAGE`) from 900 to 8004 bytes so that the largest
+dataset datagen allows is small, and dataset 1 is padded with 63 distinct
+cells (`MaxdsPad.gdata`, output of `tests/build/maxds_pad.pl` as its header
+says): `dataset_1.bin` is 1853 bytes, 3 below datagen's limit (1856) and
+385 above the true one (1468), with both toolchains. U-banking-03: the sum
+of the heap (`BUILD_MAX_HEAP_SPRITE_USAGE` bytes from `_malloc_heap`, which
+must end at the IV table) must not change when dataset 1 is activated; it
+does (XFAIL D-01), and the corrupted heap later hits `guard_iv`, so the run
+ends with exit 3, accounted as XFAIL since the case is alone in its
+variant; `B-04@maxds` and `B-08@maxds` are XFAIL D-01. The padding is
+static (staging has no generation step), so once D-01 is fixed `maxds`
+stops building (`B-01@maxds` FAIL, not XPASS) until `MaxdsPad.gdata` is
+cut to the new limit; the adaptive tier B `maxds` build (§4) is kept for
+that reason. Top of home code (`_sprite_free`, 128K LOWMEM), container /
+host z88dk: base@128:sp1 0xAE69 / 0xADDC, base@128:jsp 0xB077 / 0xAFC1
+(JSP's library code continues above 0xC000, as in every JSP build),
+maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` or the `_a16_a8_r8` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS.
+
 ### 6.16 `loading`
 
 | ID | Pri | Kind | Test |
@@ -2732,6 +2816,7 @@ D-53 (§1).
 | D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change; #204 | run (U-map-06-static on 48:sp1, 128:sp1, 128:jsp) | U-map-06-static |
 | D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker) | U-flow-03-hex |
 | D-81 | tracker / arkos2 | `TRACKER_PLAY_FX` and `tracker_play_fx()` play an Arkos2 effect on the wrong channel: the stub `_ply_akg_playsoundeffect` (`engine/banked_code/128/arkos2-stubs_asm.inc:61-66`) loads the channel into C (`pop de` / `ld c,e`) and then overwrites it with the inverted volume (`pop bc` / `ld b,c`), so the player gets channel `16 - FX_VOLUME` instead of `FX_CHANNEL` (`tracker_arkos2.c:69`). With the default `FX_VOLUME=16` of every game that uses Arkos2 (`default`, `default_jsp`, `get_weapon`, `monochrome`) the effect plays on channel 0 instead of `FX_CHANNEL=1`; with `FX_VOLUME` below 14 the channel number is above 2 and `PLY_AKG_PLAYSOUNDEFFECT` writes its 5 bytes at `PLY_AKG_CHANNEL1_SOUNDEFFECTDATA + 8 * channel`, past the three 8-byte channel blocks over the player code that follows them (`PLY_AKG_INIT` starts right after the third block, `arkos2-player_asm.inc:224-252`), and no effect is heard; what the overwritten code then does was not tested (the run selects no song after its effects). Found by task 34; #210 | run (`U-sound-04-fx`, arkos2@128:sp1, `FX_CHANNEL=2 FX_VOLUME=10`: `effect 0: A=2 C=6 B=6, want A=2 C=2 B=6`; the reference generator, which calls the player directly, plays the effect on channel 2) | U-sound-04-fx |
+| D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B) | U-banking-02-init |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -2805,7 +2890,7 @@ days. Definition of done for every task that adds tests: the tests run in
 32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turns into SKIP #199 on builds whose z88dk miscompiles `timer_update_all_timers()` (the host's; PASS in the CI container); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) XFAIL D-30, both reproduced; D-37 not reproduced by U-game_state-02.
 33. (S) `controller`. As built (#156): §6.13 "As built"; all five cases pass (no defect found); U-controller-04 redefines the keys from the game-loop code, not the menu.
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81, #210 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel); U-sound-03 is toolchain-independent (no #199 probe).
-35. (M) `banking`
+35. (M) `banking`. As built (#158): §6.15 "As built"; the script reports U-banking-01 (0x7FFD writes, paged bank, IFF1) and `postcheck.pl` U-banking-02, -05 and -06 (dataset dumps, banked function list, snapshot); U-banking-06 compares the AY writes of two windows of the same run instead of a reference; new case `U-banking-02-init` XFAIL D-85, #209 (new: `init_datasets()` does not load dataset 0); U-banking-03 (`maxds`, a static padding of dataset 1 under a heap enlarged by 24 enemies) XFAIL D-01 with `B-04@maxds`, `B-08@maxds`; the tier B `maxds` build is kept (§4).
 36. (M) `loading`
 37. (M) `gfx`. As built (#160): §6.17 "As built"; U-gfx-01 compared with a hand-written event trace by `postcheck.sh`, XFAIL D-19 on 48:sp1 (reproduced); U-gfx-02, -03 and -04 checked in the guest instead of `scr` captures; U-gfx-05 checked in the guest and as `U-gfx-05.scr` against one reference for SP1 and JSP; U-gfx-06 and `B-02@charset255` XFAIL D-20 (reproduced); U-gfx-01 no longer listed for D-42 (gfx prints at the screen origin).
 38. (S) T-cov-01 switched to enforcing; fill remaining gaps.
