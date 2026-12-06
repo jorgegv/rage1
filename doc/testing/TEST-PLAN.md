@@ -1347,6 +1347,20 @@ collision check, the active-enemy test removed from the hero and from the
 bullet loop), and a `break` after the kill (the fix of D-04) turns
 U-collision-03 into XPASS.
 
+As built (#207): the `USER_GAME_LOOP` hook ends with a `HALT`, in the
+lockstep model of `damage` (§6.5), so one iteration is one movement tick on
+both toolchains. Before, U-collision-02 took "the hero's position did not
+change in one iteration" as "walked past the enemy without a hit" once the
+position passed 120. With the CI container's z88dk (v22110, correct
+`RUN_ONLY_ONCE_PER_FRAME`) the base@48:sp1 and base@128:sp1 loops run about
+13 iterations per hero step, so the walk down stopped at y 122, before the
+hit at 126 (`check=20 got=0 want=1`); the host z88dk (v23854) moved the
+hero in nearly every iteration only because of its miscompiled guard (#199,
+D-54), and JSP's slower loop ran about one iteration per frame. The no-hit
+condition is now 25 ticks without a move (the hero blocked at the edge of
+the game area), with no position threshold. A mutant that skips the hero
+hit on enemies below y 100 fails check 20.
+
 ### 6.4 `hero`
 
 | ID | Pri | Kind | Test |
