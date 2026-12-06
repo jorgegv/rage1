@@ -16,6 +16,7 @@
 
 #include <stdint.h>
 #include <stdlib.h>
+#include <intrinsic.h>
 
 #include "features.h"
 
@@ -218,6 +219,13 @@ void collision_user_init( void ) {
 // runs after check_collisions()). The arena is game_data/map/Screen01.gdata.
 // U-collision-03 (D-04) runs last: it leaves active_bullets wrong.
 //
+// Lockstep: the hook ends with a HALT, so every iteration starts in a new
+// frame and runs each once-per-frame step (hero move, enemy and bullet
+// moves, collisions) exactly once: one iteration is one movement tick, on
+// every toolchain (#207: without it, a correct once-per-frame guard runs
+// many iterations per hero step, while the host z88dk's miscompiled guard,
+// #199, moves the hero in nearly every iteration).
+//
 // Expected values come from the screen data and from the collision rule
 // U-collision-01 checks: two boxes collide with at least 5 px of overlap on
 // both axes. The hero (16x16, HSTEP = VSTEP = 2 px) walks from x 40 towards
@@ -296,7 +304,11 @@ enum {
     ST_FLY03, ST_DONE
 };
 static uint8_t state, next_state, lives_before, prev_xy, wait_n, killed0, bullet_xmax;
-static uint8_t step_x;
+static uint8_t step_x, stall_n;
+
+// the hero has stopped (blocked at the game-area edge) after this many
+// ticks without a move: generous, a held key moves it in every tick
+#define STALL_TICKS	25
 
 static void set_hero( uint8_t x, uint8_t y ) {
     hero_set_position_x( &game_state.hero, x );
@@ -366,10 +378,12 @@ static void run_scenario( void ) {
             } else if ( state == ST_HIT1 ) {
                 set_hero( START_X, START_Y );
                 prev_xy = START_X;
+                stall_n = 0;
                 lives_before = LIVES;
                 coll_keys = K_RIGHT;
             } else if ( state == ST_HIT2 ) {
                 prev_xy = HYI;
+                stall_n = 0;
                 lives_before = LIVES;
                 coll_keys = K_DOWN;
             } else if ( state == ST_SETTLE ) {
@@ -420,8 +434,10 @@ static void run_scenario( void ) {
             // (down, both at once): one hit each time, at the position
             // where the overlap reaches 5 px
             if ( LIVES == lives_before ) {
-                if ( ( state == ST_HIT1 ? HXI : HYI ) == prev_xy && prev_xy > START_X + 80 ) {
-                    // walked past the enemy without a hit
+                if ( ( state == ST_HIT1 ? HXI : HYI ) != prev_xy )
+                    stall_n = 0;
+                else if ( ++stall_n == STALL_TICKS ) {
+                    // walked past the enemy to the edge without a hit
                     chk( C02, 0, state == ST_HIT1 ? 10 : 20 );
                     release_then( state == ST_HIT1 ? ST_HIT2 : ST_SETTLE );
                 }
@@ -474,6 +490,9 @@ void collision_user_game_init( void ) {
 void collision_user_game_loop( void ) {
 #ifdef TEST_VARIANT_base
     run_scenario();
+    // lockstep: the next iteration starts in a new frame
+    if ( state != ST_DONE )
+        intrinsic_halt();
 #else
     static uint8_t done;
     if ( ! done ) {
