@@ -17,7 +17,7 @@ TEST_RESULTS_DIR	= $(TESTS_DIR)/results
 FULL			?= 0
 ONLY			?=
 
-.PHONY: test test-full test-build test-tools test-units test-integration test-perf test-update-refs
+.PHONY: test test-full test-build test-tools test-units test-integration test-perf test-soak test-update-refs
 
 # tiers B (native targets) + T + U (primary targets) + I; every tier runs even if one fails
 test:
@@ -35,6 +35,8 @@ test-full:
 	$(MYMAKE) test FULL=1 ONLY=$(ONLY) || failed="$$failed test"; \
 	echo "===== make test-perf"; \
 	$(MYMAKE) test-perf || failed="$$failed test-perf"; \
+	echo "===== make test-soak"; \
+	$(MYMAKE) test-soak || failed="$$failed test-soak"; \
 	if [ -n "$$failed" ]; then echo "===== make test-full: FAILED:$$failed"; exit 1; fi; \
 	echo "===== make test-full: all tiers passed"
 
@@ -75,6 +77,10 @@ test-integration:
 # tier P: performance, coverage and soak
 test-perf:
 	echo "NOT IMPLEMENTED: tier P (tasks 42-44)"; exit 1
+
+# tier P: P-05 random-input soak on every game of games/ (ONLY=game,...)
+test-soak:
+	ONLY=$(ONLY) $(TESTS_DIR)/soak/run.sh
 
 # regenerate the reference files of the named tests (ONLY= required); review before committing
 # a tier T test (tests/tools/<ID>.t) is run with UPDATE_REFS=1; U-* names go to the tier U

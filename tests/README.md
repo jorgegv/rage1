@@ -20,6 +20,7 @@ Run these from the repository root, always with `LANG=C`:
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, subsystem programs (`tests/lib/run-units.sh`) |
 | `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |
 | `make test-perf` | tier P, performance, coverage and soak |
+| `make test-soak [ONLY=game,...]` | tier P, P-05 random-input soak on every game (`tests/soak/run.sh`) |
 | `make test-update-refs ONLY=...` | regenerates the reference files of the named tests |
 
 A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.

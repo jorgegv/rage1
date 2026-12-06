@@ -329,6 +329,9 @@ ti_run() {
     tl_account "" "" "$status" "$run" "$run/scr.cases" "$run/postcheck.cases"
 }
 
+# sourced (tests/soak/run.sh reuses ti_build and the build cache): stop here
+(return 0 2>/dev/null) && return 0
+
 # the selected tests
 declare -a sel=()
 for d in "$TESTS"/*/; do

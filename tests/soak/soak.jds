@@ -1,0 +1,91 @@
+; tests/soak/soak.jds - P-05 random-input soak (doc/testing/TEST-PLAN.md §8)
+;
+; Run by tests/soak/run.sh on every game of games/, built as shipped (the tier
+; I build cache), with the tier I guards (jdspp.pl --guards i), the seed fix
+; and EV trace of tier-i.jds, and two generated includes from the run
+; directory:
+;   soak-game.jds   the game's limits, from its generated game_data.h:
+;                   SOAK_LIVES (HERO_NUM_LIVES), SOAK_INC (the largest
+;                   INC_LIVES value of its flow rules, 0 if none),
+;                   SOAK_BULLETS (BULLET_MAX_BULLETS), SOAK_ENEMIES
+;                   (GAME_NUM_TOTAL_ENEMIES), SOAK_XMIN/XMAX/YMIN/YMAX
+;                   (HERO_MOVE_*), SOAK_SEED and SOAK_END (the last input frame)
+;   soak-input.jds  the pseudo-random input (tests/soak/gen-input.pl)
+;
+; Invariants, checked at every game-loop iteration (check_flow_rules hit),
+; each a case that reports FAIL once, at its first violation, with the seed
+; and the frame (frames count from power-on, as the input does, so the pair
+; reproduces it), and PASS at SOAK_END if it never failed:
+;   P-05-lives    lives <= HERO_NUM_LIVES + what the INC_LIVES actions run in
+;                 this game may have added (SOAK_INC per call): an upper bound
+;                 that holds whatever limit #175 decides for INC_LIVES
+;   P-05-bullets  active_bullets <= BULLET_MAX_BULLETS
+;   P-05-area     hero inside HERO_MOVE_XMIN..XMAX, YMIN..YMAX (datagen's
+;                 limits; the engine's right/bottom limits are one pixel
+;                 inside them, D-07 / #169, so that question cannot trip it)
+;   P-05-enemies  enemies_alive + enemies_killed <= GAME_NUM_TOTAL_ENEMIES
+; and P-05 itself: SOAK_END reached with no guard hit (a guard stops the run:
+; exit 3, every case unreported). Its line carries the run's counts.
+
+#include "tier-i.jds"
+#include "soak-game.jds"
+
+; The input starts at the first instruction run in RAM above the system
+; area: the loaded program (a SUB, the bank loader or the game). Before that
+; JNEXT types LOAD "" itself (its PhantomTypist, through the keyboard), and
+; random keys would garble it. Input frames still count from power-on.
+var soak_input = 0
+on execute 0x5D00..0xFFFF once do
+    set soak_input = 1
+    log "SOAK input from frame ${FRAME} (PC ${PC:x4})"
+end
+
+#include "soak-input.jds"
+
+var soak_inc = 0
+var soak_iters = 0
+var soak_bad_lives = 0
+var soak_bad_bullets = 0
+var soak_bad_area = 0
+var soak_bad_enemies = 0
+var soak_max_lives = 0
+var soak_max_bullets = 0
+
+on execute @@run_main_game_loop@@ do set soak_inc = 0 end
+
+on execute @@opt:do_rule_action_inc_lives@@ do set soak_inc = soak_inc + SOAK_INC end
+
+on execute @@check_flow_rules@@ do
+    set soak_iters = soak_iters + 1
+    if mem[@game_state + OFF_HERO_LIVES] > soak_max_lives then
+        set soak_max_lives = mem[@game_state + OFF_HERO_LIVES]
+    end
+    if mem[@game_state + OFF_ACTIVE_BULLETS] > soak_max_bullets then
+        set soak_max_bullets = mem[@game_state + OFF_ACTIVE_BULLETS]
+    end
+    if soak_bad_lives == 0 and mem[@game_state + OFF_HERO_LIVES] > SOAK_LIVES + soak_inc then
+        log "CASE P-05-lives FAIL seed=${SOAK_SEED} frame=${FRAME} lives=${mem[@game_state + OFF_HERO_LIVES]} max=${SOAK_LIVES + soak_inc} game=${ev_games} iter=${ev_iter}"
+        set soak_bad_lives = 1
+    end
+    if soak_bad_bullets == 0 and mem[@game_state + OFF_ACTIVE_BULLETS] > SOAK_BULLETS then
+        log "CASE P-05-bullets FAIL seed=${SOAK_SEED} frame=${FRAME} active_bullets=${mem[@game_state + OFF_ACTIVE_BULLETS]} max=${SOAK_BULLETS} game=${ev_games} iter=${ev_iter}"
+        set soak_bad_bullets = 1
+    end
+    if soak_bad_area == 0 and (mem[@game_state + OFF_HERO_X] < SOAK_XMIN or mem[@game_state + OFF_HERO_X] > SOAK_XMAX or mem[@game_state + OFF_HERO_Y] < SOAK_YMIN or mem[@game_state + OFF_HERO_Y] > SOAK_YMAX) then
+        log "CASE P-05-area FAIL seed=${SOAK_SEED} frame=${FRAME} x=${mem[@game_state + OFF_HERO_X]} y=${mem[@game_state + OFF_HERO_Y]} area=${SOAK_XMIN}..${SOAK_XMAX},${SOAK_YMIN}..${SOAK_YMAX} screen=${mem[@game_state + OFF_CURRENT_SCREEN]} game=${ev_games} iter=${ev_iter}"
+        set soak_bad_area = 1
+    end
+    if soak_bad_enemies == 0 and mem16[@game_state + OFF_ENEMIES_ALIVE] + mem16[@game_state + OFF_ENEMIES_KILLED] > SOAK_ENEMIES then
+        log "CASE P-05-enemies FAIL seed=${SOAK_SEED} frame=${FRAME} alive=${mem16[@game_state + OFF_ENEMIES_ALIVE]} killed=${mem16[@game_state + OFF_ENEMIES_KILLED]} total=${SOAK_ENEMIES} game=${ev_games} iter=${ev_iter}"
+        set soak_bad_enemies = 1
+    end
+end
+
+on frame when FRAME == SOAK_END do
+    if soak_bad_lives == 0 then log "CASE P-05-lives PASS max_lives=${soak_max_lives}" end
+    if soak_bad_bullets == 0 then log "CASE P-05-bullets PASS max_active=${soak_max_bullets}" end
+    if soak_bad_area == 0 then log "CASE P-05-area PASS" end
+    if soak_bad_enemies == 0 then log "CASE P-05-enemies PASS" end
+    log "CASE P-05 PASS seed=${SOAK_SEED} frames=${FRAME} games=${ev_games} iterations=${soak_iters} game_end=${ev_game_end} game_over=${ev_game_over} killed=${mem16[@game_state + OFF_ENEMIES_KILLED]}"
+    exit 0
+end
