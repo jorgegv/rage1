@@ -111,11 +111,20 @@ write_file( "$u/main.map", fn( '_eng_a', 0x8000, 'engine/src/a.c' ) . fn( '_eng_
     . fn( '_game_fn', 0x8020, 'game_src/x.c' ) . fn( '_eng_sub', 0x9000, 'engine/src/s.c' )
     . fn( '_eng_c000', 0xDFF0, 'engine/src/c.c' ) . cst( '__code_compiler_tail', 0xE010 ) );
 write_file( "$u/build/generated/asmloader/asmloader.map", cst( '__head', 0x5E00 ) . cst( '__tail', 0x5E40 ) );
-write_file( "$u/build/generated/subs/sub_s.src/sub.map", cst( '__head', 0x9000 ) . cst( '__tail', 0x9010 ) );
+# a SUB loaded at 0x6000 and swapped to its ORG_ADDRESS 0x9000 to run, 16
+# bytes; another one run where it is loaded (0x5000, below every function)
+write_file( "$u/build/generated/asmloader/asmloader.asm", join( '',
+    "    ;; Load SUB 's'\n    ld a,0xff\n    ld de,16\n    ld ix,0x6000\n    call LD_BYTES\n",
+    "    ;; Load SUB 't'\n    ld de,4\n    ld ix,0x5000\n    call LD_BYTES\n",
+    "    ;; Run SUB 's' with ints disabled\n    ld hl,0x6000\n    ld de,0x9000\n    ld bc,16\n    call memswap\n\n",
+    "    di\n    call 0x9000\n    ld hl,0x6000\n    ld de,0x9000\n    ld bc,16\n    call memswap\n",
+    "    ;; Run SUB 't' with ints disabled\n    di\n    call 0x5000\n" ) );
+write_file( "$u/build/generated/sub_s.bin", 'x' x 16 );
+write_file( "$u/build/generated/sub_t.bin", 'x' x 4 );
 # executed: _eng_a, the SUB range (= all of _eng_sub's executed bytes), the
 # loader, the game function, the second page of _eng_c000
 write_file( "$u/coverage/8000-P04.ctl", "# jnext space P04\nc \$8000\nu \$8008\nc \$8020\nu \$8024\nc \$9000\nu \$9010\n" );
-write_file( "$u/coverage/4000-P0A.ctl", "# jnext space P0A\nu \$4000\nc \$5E00\nu \$5E40\n" );
+write_file( "$u/coverage/4000-P0A.ctl", "# jnext space P0A\nu \$4000\nc \$5000\nu \$5004\nc \$5E00\nu \$5E40\n" );
 write_file( "$u/coverage/E000-P01.ctl", "# jnext space P01\nc \$E000\nu \$E002\n" );
 write_file( "$u/coverage/0000-ROM0.ctl", "c \$0000\n" );
 
@@ -145,7 +154,7 @@ like( $c, qr/^# runs: 2 \(tier U 1, tier I 1\); 1 U\/I run\(s\) without coverage
 like( $c, qr/^# toolchain: unknown \(1 U\)$/m, 'tier U toolchain unknown' );
 like( $c, qr/^# toolchain: zcc container \(1 I\)$/m, 'tier I toolchain from the cache' );
 like( $c, qr/^# engine functions: 6 in the builds, 3 covered, 3 not covered$/m, 'counts (game function ignored)' );
-like( $c, qr/^# loader\/SUB exclusion: 2 executed block\(s\) dropped in 1 run\(s\)$/m, 'loader and SUB blocks dropped' );
+like( $c, qr/^# loader\/SUB exclusion: 3 executed block\(s\) dropped in 1 run\(s\)$/m, 'loader and SUB blocks dropped' );
 my @unc = map { /^\s+(\S+)\s+(\S+)\s+in (\d+) run\(s\)(.*)$/ ? "$1 $2 $3$4" : () }
     split( /\n/, ( split( /^## engine functions with no executed block/m, $c ) )[1] // '' );
 is_deeply( \@unc, [

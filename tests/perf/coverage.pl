@@ -32,10 +32,14 @@
 # 0); banked code is in pages 2N, 2N+1 of its bank N.
 #
 # Coverage counts from power-on, so the loader (build/generated/asmloader,
-# its map's __head..__tail) and every SUB (build/generated/subs/*/*.map,
-# __head..__tail), which run before main at home addresses the engine may use
-# later, are excluded by address range: executed blocks inside them do not
-# count. A function whose only executed bytes are in such a range is listed
+# its map's __head..__tail) and every SUB, which run before main at home
+# addresses the engine may use later, are excluded by address range:
+# executed blocks inside them do not count. A SUB runs at its ORG_ADDRESS
+# (else its LOAD_ADDRESS), for the size of build/generated/sub_<name>.bin;
+# both addresses are read from the loader tools/loadertool.pl generates
+# (asmloader.asm: "Load SUB '<name>'" ... "ld ix,<load>", "Run SUB
+# '<name>'" ... "ld de,<org>" before the first call), because SUBs are
+# built without a map. A function whose only executed bytes are in such a range is listed
 # as not covered, marked "loader/SUB range only".
 #
 # The report (--out, default DIR/coverage/report.txt) lists the runs and the
@@ -96,6 +100,29 @@ sub map_range {
     close $fh;
     defined( $c{'__head'} ) and defined( $c{'__tail'} ) or fatal( "no __head/__tail in $file" );
     return [ $c{'__head'}, $c{'__tail'} ];
+}
+
+# the [lo, hi) ranges where the SUBs of a build run (see the header)
+sub sub_ranges {
+    my $gen = shift;
+    my $asm = "$gen/asmloader/asmloader.asm";
+    return () unless -f $asm;
+    open( my $fh, '<', $asm ) or fatal( "cannot open $asm: $!" );
+    my ( %load, %org, $sec, $name, @r );
+    while ( my $line = <$fh> ) {
+        if ( $line =~ /;;\s*(Load|Run) SUB '([^']+)'/ ) { ( $sec, $name ) = ( $1, $2 ); next }
+        next unless defined $sec;
+        if ( $sec eq 'Load' and $line =~ /^\s*ld\s+ix,(0x[0-9a-fA-F]+)/ ) { $load{ $name } = hex( $1 ); undef $sec }
+        elsif ( $sec eq 'Run' and $line =~ /^\s*ld\s+de,(0x[0-9a-fA-F]+)/ ) { $org{ $name } = hex( $1 ) }
+        elsif ( $sec eq 'Run' and $line =~ /^\s*call\b/ ) { undef $sec }
+    }
+    close $fh;
+    foreach my $n ( sort keys %load ) {
+        my $size = -s "$gen/sub_$n.bin" or fatal( "SUB '$n' in $asm has no $gen/sub_$n.bin" );
+        my $a = $org{ $n } // $load{ $n };
+        push @r, [ $a, $a + $size ];
+    }
+    return @r;
 }
 
 # executed intervals [lo, hi) by page number, from the WWWW-Pnn.ctl files
@@ -180,7 +207,8 @@ foreach my $r ( @runs ) {
     $toolchains{ $tc }{ $tier }++;
 
     my @excl;
-    push @excl, map { map_range( $_ ) } grep { -f } ( "$build/build/generated/asmloader/asmloader.map", glob( "$build/build/generated/subs/*/*.map" ) );
+    push @excl, map_range( "$build/build/generated/asmloader/asmloader.map" ) if ( -f "$build/build/generated/asmloader/asmloader.map" );
+    push @excl, sub_ranges( "$build/build/generated" );
 
     my $x = read_coverage( "$run/coverage" );
     my %xe = %$x;    # the same, minus the excluded ranges on the home pages
