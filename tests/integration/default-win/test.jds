@@ -73,7 +73,8 @@ on execute @@hero_handle_hit@@ do
     set SP = SP + 2
 end
 
-; per-iteration invariants (check_flow_rules runs at the start of every iteration)
+; per-iteration invariants (check_flow_rules runs at the start of every
+; iteration)
 on execute @check_flow_rules when ev_games == 1 and ev_iter >= 2 do
     set k = mem16[@game_state + OFF_ENEMIES_KILLED]
     set a = mem16[@game_state + OFF_ENEMIES_ALIVE]
@@ -110,7 +111,8 @@ on execute @check_flow_rules when ev_games == 1 and ev_iter >= 2 do
     end
 end
 
-; warp landings: at the move_enemies that follows the switch the hero has not moved yet
+; warp landings: at the move_enemies that follows the switch the hero has
+; not moved yet
 on execute @move_enemies when ev_games == 1 and mem[@game_state + OFF_CURRENT_SCREEN] != scr_seen do
     set scr = mem[@game_state + OFF_CURRENT_SCREEN]
     if scr_seen != 255 then

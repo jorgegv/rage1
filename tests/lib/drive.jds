@@ -22,23 +22,22 @@
 ;    is within drv_tol of the target on both axes. A hero that does not move
 ;    in 25 frames with game-loop iterations (a screen switch has none) while
 ;    it is not there is blocked: the axis order is swapped (1 <-> 2; 0
-;    becomes 1), which walks round a single obstacle. With drv_wall 1 the
-;    target lies inside an obstacle on purpose: 8 such frames count as
-;    arrival (drv_at 1), which puts the hero exactly against it. drv_man holds extra
-;    keys (bit 0 Q, 1 A, 2 O, 3 P, 4 SPACE) and drv_fire 1 holds SPACE.
+;    becomes 1), which walks round a single obstacle. drv_fire 1 holds SPACE
+;    (also while steering is off).
 ;    Steering only runs between run_main_game_loop and the game's own
 ;    GAME_END / GAME_OVER function (drv_live; tier-i.jds's endgame.jds
 ;    counters), then every key is released.
 ;
 ; 3. Hunting, while hunt_on is 1 (instead of steering): enemy hunt_k of the
-;    current screen. The hero lines up with it on X (within 3 px), then moves
+;    current screen. The hero lines up with it on X (within 2 px), then moves
 ;    vertically towards it until 18 px away, facing it (X is aimed 4 px
 ;    ahead of the enemy's motion), and holds fire while the enemy is in line
 ;    with the way the hero faces (bullets fly in the last direction moved).
-;    hunt_alive is the enemy's F_ENEMY_ACTIVE flag. With hunt_lane != 0 the hero stays
-;    on the row hunt_lane (it only turns to face the enemy, which moves it a
-;    step), so it can be kept in a lane free of obstacles. This walks into
-;    the enemy: use it only with a hero that cannot be hit (I-default-win).
+;    hunt_alive is the enemy's F_ENEMY_ACTIVE flag. With hunt_lane != 0 the
+;    hero stays on the row hunt_lane (it only turns to face the enemy, which
+;    moves it a step), so it can be kept in a lane free of obstacles. This
+;    walks into the enemy: use it only with a hero that cannot be hit
+;    (I-default-win).
 ;
 ; Hero position: hx, hy (integer pixels, updated every frame).
 
@@ -49,7 +48,6 @@ var drv_x = 0
 var drv_y = 0
 var drv_tol = 2
 var drv_axis = 0
-var drv_man = 0
 var drv_fire = 0
 var drv_at = 0
 var drv_want = 0
@@ -61,7 +59,6 @@ var drv_sx = 0
 var drv_sy = 0
 var drv_stuck = 0
 var drv_iters = 0
-var drv_wall = 0
 var drv_lx = 0
 var drv_ly = 0
 var hx = 0
@@ -97,8 +94,8 @@ on execute @@check_flow_rules@@ do set drv_iters = drv_iters + 1 end
 on frame when drv_live do
     set hx = mem[@game_state + OFF_HERO_X]
     set hy = mem[@game_state + OFF_HERO_Y]
-    set drv_want = drv_man
-    if drv_fire then set drv_want = drv_want | 16 end
+    set drv_want = 0
+    if drv_fire then set drv_want = 16 end
     if drv_on then
         set drv_mx = 0
         set drv_my = 0
@@ -126,8 +123,7 @@ on frame when drv_live do
             set drv_sx = hx
             set drv_sy = hy
         end
-        if drv_wall and drv_stuck >= 8 then set drv_at = 1 end
-        if drv_wall == 0 and drv_stuck >= 25 then
+        if drv_stuck >= 25 then
             if drv_axis == 1 then set drv_axis = 2 else set drv_axis = 1 end
             set drv_stuck = 0
             log "DRIVE stuck at ${hx},${hy} going to ${drv_x},${drv_y}: axis ${drv_axis}"
