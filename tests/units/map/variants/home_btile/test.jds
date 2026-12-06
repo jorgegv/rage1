@@ -1,0 +1,8 @@
+; map, variant home_btile: the guest checks the home btile on Screen02
+; (game_src/map_tests.c), reports U-map-08-home and ends at rt_done.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end
