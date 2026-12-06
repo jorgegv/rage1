@@ -1,0 +1,14 @@
+// Screen02 (dataset 1: on 128K every switch with Screen01 changes the
+// dataset, U-map-04). Warp arrivals: (64,64), (136,72), (112,88), (40,32),
+// (176,32); the guest draws the home btile at row 18, col 4 (U-map-08);
+// marker Mark02 at row 20, col 6 (a screen needs a btile); enemy E2 on
+// x 200-224, y 152.
+BEGIN_SCREEN
+	NAME		Screen02
+	DATASET		1
+
+	HERO		STARTUP_XPOS=200 STARTUP_YPOS=24
+	DECORATION	NAME=Mark02	BTILE=Wall1x1	ROW=20 COL=6 ACTIVE=1
+
+	ENEMY		NAME=E2	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=200 YMIN=152 XMAX=224 YMAX=152 INITX=200 INITY=152 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=0 SEQUENCE_A=Right SEQUENCE_B=Left INITIAL_SEQUENCE=Right SEQUENCE_DELAY=1 COLOR=INK_WHITE
+END_SCREEN
