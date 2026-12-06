@@ -27,7 +27,9 @@
 #   SOAK_FRAMES=N  use this many frames instead of test.conf's FRAMES
 #   BUILD_ONLY=1, NOBUILD=1, JNEXT, JNEXT_SD_CARD, JNEXT_SD_SHA256: as in
 #                  tests/lib/run-integration.sh
-#   JNEXT_TIMEOUT  wall-clock guard per game (default here 600 + frames/50 s)
+#   JNEXT_TIMEOUT  wall-clock guard per game, only against a hung emulator
+#                  (default here 600 + frames/10 s, 53 min for 30 000 frames:
+#                  a loaded host runs the soak slower than real time)
 #
 # Usage (from the repository root): tests/soak/run.sh  (or make test-soak)
 
@@ -50,7 +52,7 @@ for v in SEED START FRAMES; do
 done
 end=$((START + FRAMES))
 bound=$((end + 50))
-export JNEXT_TIMEOUT=${JNEXT_TIMEOUT:-$((600 + bound / 50))}
+export JNEXT_TIMEOUT=${JNEXT_TIMEOUT:-$((600 + bound / 10))}
 
 # soak_def <header> <name>: the numeric value of a #define, or an error
 soak_def() {
@@ -79,18 +81,18 @@ soak_run() {
     rm -rf "$run"
     mkdir -p "$run"
     echo "===== P-05 $game"
+    printf -v "CASES_$game" '%s' "P-05 P-05-lives P-05-bullets P-05-area P-05-enemies"
+    target=$(ti_target "games/$game")
 
     if ! ti_build "$game" 0; then
         echo "CASE B-01 FAIL games/$game: $TI_BUILD_ERR" >"$run/build.cases"
-        printf -v "CASES_$game" '%s' "P-05 P-05-lives P-05-bullets P-05-area P-05-enemies"
-        tl_account "$game" "" - "$run" "$run/build.cases"
+        tl_account "$game" "$target" - "$run" "$run/build.cases"
         rc=1
         return
     fi
     cache=$TI_CACHE
     [ "$BUILD_ONLY" = 1 ] && return
     target=$(cat "$cache/target")
-    printf -v "CASES_$game" '%s' "P-05 P-05-lives P-05-bullets P-05-area P-05-enemies"
 
     h="$cache/build/generated/game_data.h"
     {

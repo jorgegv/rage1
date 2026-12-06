@@ -21,11 +21,11 @@
 # on the seed (its own 31-bit LCG, not Perl's rand), so a soak finding is
 # reproduced by its seed and frame.
 #
-# The input is a sequence of steps. Each step holds one of 9 directions (none,
-# the 4 axes, the 4 diagonals), fire with probability 1/4, and with
-# probability 1/16 one menu key (1 keyboard, 2 Kempston, 3 Sinclair), for 1 to
-# 24 frames (one step in four: 25 to 100 frames, so that the hero crosses
-# screens). The same direction and fire are given to every controller the
+# The input is a sequence of steps. Each step holds, for 1 to 24 frames (one
+# step in four: 25 to 100 frames, so that the hero crosses screens), one of 9
+# directions (none, the 4 axes, the 4 diagonals) and fire with probability
+# 1/4; or, with probability 1/16, one menu key alone (1 keyboard, 2 Kempston,
+# 3 Sinclair). The same direction and fire are given to every controller the
 # menus can select, so that the game is played whichever one was picked:
 # keyboard (Q A O P SPACE), Sinclair 1 (9 8 6 7 0) and Kempston (joystick 1).
 # Never in the alphabet: Y (pause) and 4 (redefine keys, in the menus of
@@ -75,6 +75,9 @@ while ( $f < $end ) {
     my $fire = ( rnd( 4 ) == 0 );
     my $menu = ( rnd( 16 ) == 0 ) ? $menu_keys[ rnd( 3 ) ] : '';
     my $hold = ( rnd( 4 ) == 0 ) ? 25 + rnd( 76 ) : 1 + rnd( 24 );
+    # a menu key is pressed alone: the menus read it with in_inkey(), which
+    # sees no key while several are down
+    if ( $menu ne '' ) { $dir = ''; $fire = 0; }
 
     my %want;
     my $bits = 0;
