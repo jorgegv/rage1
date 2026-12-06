@@ -182,6 +182,11 @@ line (a bash syntax error in it stops the runner with bash's own message).
   `#include "capture.jds"` (`jdspp.pl -I tests/lib`; usage in the file),
   and compared by `tests/lib/scrcmp.pl`, which masks the sprites logged at
   the capture (TEST-PLAN.md §3.6, §3.8).
+- Tier I start sequences: `#include "start-menu.jds"` drives a game with a
+  loading screen, a menu and an intro (declare `var st_option = N` first),
+  and `#include "start-subs.jds"` sends the loading key presses of a game
+  with SUBs; both set `st_ready` when the game runs with every key up
+  (usage in the files; the `I-<game>-boot` scripts are the examples).
 - T-lib-01 (`tests/tools/T-lib-01.t`) tests the accounting. When you change
   `testlib.sh`, add a fixture scenario under
   `tests/tools/fixtures/lib-01/sNN-<name>/`: `args`, `run.log` /

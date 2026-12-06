@@ -1,0 +1,95 @@
+; tests/lib/start-menu.jds - drives the start sequence of the games with a
+; loading screen, a menu and an intro (TEST-PLAN.md 7, Appendix B: blobs,
+; crumbs, damage_mode, default, default_jsp, get_weapon, monochrome,
+; vortex2): main waits for a key and its release at the loading screen ->
+; my_menu_screen waits for an option key (in_inkey) -> my_intro_screen waits
+; for a key (in_wait_key, without waiting for a release first: an option key
+; still held there would skip it) -> run_main_game_loop.
+;
+; Declare before the #include:
+;     var st_option = 1     the menu option pressed: 1 keyboard, 2 Kempston,
+;                           3 Sinclair; 0: the scenario drives the menu itself
+;                           and sets st_option (and st_frame = FRAME) when the
+;                           sequence must press an option
+;
+; Every wait is entered from game state, never from a frame number:
+;   st_at 1   loading screen (main entered; it waits for a key)
+;   st_at 2   menu drawn (first in_inkey of my_menu_screen)
+;   st_at 3   intro drawn (first in_wait_key of my_intro_screen)
+;   st_at 4   run_main_game_loop entered with the intro passed
+; st_frame is the FRAME at which the wait was reached. The sequence presses
+; its key at FRAME >= st_frame + 4, so a scenario may request a screenshot at
+; st_frame + 1 (written after the rules of st_frame + 2). The loading-screen
+; and intro key is X (no game uses it); the option key is released once the
+; menu has stored the controller type (OFF_CONTROLLER_TYPE), so it is up again
+; before the intro waits. st_ready becomes 1 one frame after every key is up
+; (st_at 4): from then on the scenario may press keys and anchor captures.
+; Reaching the game without the intro having waited stops the run.
+
+var st_at = 0
+var st_frame = 0
+var st_done = 0
+var st_ready = 0
+
+on execute @@main@@ once do
+    set st_at = 1
+    set st_frame = FRAME
+    log "START loading screen at frame ${FRAME}"
+end
+
+on frame when st_at == 1 and st_done == 0 and FRAME >= st_frame + 4 do
+    press "x"
+    set st_done = 1
+end
+
+on execute @@_in_wait_nokey@@ when st_at == 1 and st_done == 1 do
+    release "x"
+    set st_at = 10
+end
+
+on execute @@my_menu_screen@@ when st_at == 10 do set st_at = 11 end
+
+on execute @@_in_inkey@@ when st_at == 11 do
+    set st_at = 2
+    set st_frame = FRAME
+    set st_done = 0
+    log "START menu at frame ${FRAME}"
+end
+
+on frame when st_at == 2 and st_done == 0 and st_option > 0 and FRAME >= st_frame + 4 do
+    if st_option == 1 then press "1" end
+    if st_option == 2 then press "2" end
+    if st_option == 3 then press "3" end
+    set st_done = 1
+end
+
+on frame when st_at == 2 and st_done == 1 and mem[@game_state + OFF_CONTROLLER_TYPE] != 0 do
+    release "1"
+    release "2"
+    release "3"
+    log "START controller type ${mem[@game_state + OFF_CONTROLLER_TYPE]}"
+    set st_at = 20
+end
+
+on execute @@my_intro_screen@@ when st_at == 20 do set st_at = 21 end
+
+on execute @@_in_wait_key@@ when st_at == 21 do
+    set st_at = 3
+    set st_frame = FRAME
+    set st_done = 0
+    log "START intro at frame ${FRAME}"
+end
+
+on frame when st_at == 3 and st_done == 0 and FRAME >= st_frame + 4 do
+    press "x"
+    set st_done = 1
+end
+
+on execute @@run_main_game_loop@@ when st_at < 4 do
+    if st_at != 3 then stop "start: the game began before the intro waited for a key" end
+    release "x"
+    set st_at = 4
+    set st_frame = FRAME
+end
+
+on frame when st_at == 4 and st_ready == 0 and FRAME > st_frame + 1 do set st_ready = 1 end
