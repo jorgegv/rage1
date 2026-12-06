@@ -2111,6 +2111,45 @@ to fail on a mutated scratch copy of the engine or datagen.
 | U-controller-04 | P2 | scn | redefined keys (`controller.keys` set by the test's menu code) |
 | U-controller-05 | P2 | scn | controller type UNDEFINED returns no input |
 
+As built (task 33): one variant, `base`, on 48:sp1, on the base game of
+`common/` with only the two hooks added (`game_config.extra`); every case
+is a scenario driven by the guest
+(`tests/units/controller/game_src/controller_tests.c`). Its
+`USER_GAME_LOOP` hook, which runs after `check_controller()` in the same
+iteration, walks a table of steps: each sets `game_state.controller.type`
+(UNDEFINED through `controller_reset_all()`) and, for U-controller-04,
+`controller.keys`, and writes the input it wants held into `ctl_kb1`,
+`ctl_kb2` (15 keys) and `ctl_joy` (joystick 1 bits), which `test.jds`
+presses with `press`/`release` and `joystick 1` at the next frame edge.
+A positive step waits until `controller.state` is non-zero in two
+consecutive iterations (a keyboard change lands at an interrupt, which can
+split one `in_stick_keyboard()` read), checks it against the expected
+`IN_STICK_*` value, then releases everything and waits for a zero state;
+a negative step checks for a zero state in every iteration for 10
+interrupts and holds its input into the next step, which reads it with a
+working controller (so the input is shown to be there). Waits count
+interrupts (`current_time.ticks`, at most 25) and iterations, never a
+once-per-frame engine path: the verdicts are the same with the host's
+z88dk (D-54, #199) and the CI container's. Expected values: QAOP-SP
+(`doc/DATAGEN.md`), Sinclair 1 = keys 6 left, 7 right, 8 down, 9 up,
+0 fire, Kempston = bits 0 right, 1 left, 2 down, 3 up, 4 fire (also the
+bit order of JNEXT's `joystick` action; connector 1 is in Kempston 1 mode
+after reset: NextREG 0x05 reads 0x41, which the script logs).
+U-controller-01: Q, A, O, P, SPACE one by one, Q+P, A+O+SPACE, all five.
+U-controller-02 and -03: the five directions one by one, up+right,
+down+left+fire. U-controller-04: the keys are redefined to W, S, K, L,
+ENTER from the test's game-loop code (not from the menu, as the table
+says: the menu runs before any input can be checked), each one and all
+five; then QAOP-SP held gives no input, and with the keys
+`init_controllers()` set (saved at `USER_GAME_INIT`) the same held keys
+give all five. U-controller-05: QAOP-SP, 6-0 and the joystick (all five
+bits) held with the type UNDEFINED give no input; then, still held, the
+keyboard, Kempston and Sinclair 1 types each read all five. Each case was
+shown to fail on a mutated scratch copy of the engine (`KBD_UP` changed;
+Kempston read as Sinclair 1; Sinclair 1 read as Sinclair 2; the keyboard
+read with the default keys instead of `controller.keys`; UNDEFINED read as
+the keyboard).
+
 ### 6.14 `sound`
 
 | ID | Pri | Kind | Test |
@@ -2676,7 +2715,7 @@ days. Definition of done for every task that adds tests: the tests run in
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
 32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turns into SKIP #199 on builds whose z88dk miscompiles `timer_update_all_timers()` (the host's; PASS in the CI container); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) XFAIL D-30, both reproduced; D-37 not reproduced by U-game_state-02.
-33. (S) `controller`
+33. (S) `controller`. As built (#156): §6.13 "As built"; all five cases pass (no defect found); U-controller-04 redefines the keys from the game-loop code, not the menu.
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04
 35. (M) `banking`
 36. (M) `loading`

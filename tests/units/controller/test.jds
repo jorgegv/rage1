@@ -1,0 +1,46 @@
+; controller: every case is a scenario driven by the guest
+; (game_src/controller_tests.c): its USER_GAME_LOOP hook writes the input it
+; wants held into ctl_kb1, ctl_kb2 (keyboard keys) and ctl_joy (joystick 1
+; bits), and this script presses them. All keys of one change land on the
+; same frame edge. The guest reports every case and ends at rt_done.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var kb1 = 0
+var kb2 = 0
+var joy = 0
+var armed = 0
+
+; the ctl_* bytes are only meaningful once the game runs (the ROM RAM test
+; and the tape load write everywhere before)
+on execute @ctl_user_game_init once do
+    log "NR 0x05 (joystick modes) ${nextreg[0x05]:x2}"
+    set armed = 1
+end
+
+on frame when armed and (mem[@ctl_kb1] != kb1 or mem[@ctl_kb2] != kb2 or mem[@ctl_joy] != joy) do
+    set kb1 = mem[@ctl_kb1]
+    set kb2 = mem[@ctl_kb2]
+    set joy = mem[@ctl_joy]
+    log "INPUT kb1=${kb1:x2} kb2=${kb2:x2} joy=${joy:x2}"
+    if kb1 & 0x01 then press "q" else release "q" end
+    if kb1 & 0x02 then press "a" else release "a" end
+    if kb1 & 0x04 then press "o" else release "o" end
+    if kb1 & 0x08 then press "p" else release "p" end
+    if kb1 & 0x10 then press "space" else release "space" end
+    if kb1 & 0x20 then press "6" else release "6" end
+    if kb1 & 0x40 then press "7" else release "7" end
+    if kb1 & 0x80 then press "8" else release "8" end
+    if kb2 & 0x01 then press "9" else release "9" end
+    if kb2 & 0x02 then press "0" else release "0" end
+    if kb2 & 0x04 then press "w" else release "w" end
+    if kb2 & 0x08 then press "s" else release "s" end
+    if kb2 & 0x10 then press "k" else release "k" end
+    if kb2 & 0x20 then press "l" else release "l" end
+    if kb2 & 0x40 then press "enter" else release "enter" end
+    joystick 1 joy
+end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end
