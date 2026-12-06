@@ -2563,12 +2563,78 @@ checked-in reference.
 
 | ID | Pri | Test |
 |---|---|---|
-| P-01 | P2 | game-loop iteration cost: T-states between consecutive `check_flow_rules` calls (span check, each difference `/ 8`), after a warm-up, worst and average per game over a scripted run; the script logs partial sums every N iterations and the runner adds them up (32-bit script integers overflow on long runs); recorded in `tests/perf/budgets.txt`, regressions beyond a threshold reported |
-| P-02 | P2 | ISR cost per game with and without tracker: recorded (the budget itself is owned by U-sound-06) |
+| P-01 | P2 | game-loop iteration cost: T-states between consecutive `check_flow_rules` calls (span check, each difference `/ 8`), after a warm-up, worst and average per game over a scripted run; the script logs partial sums every N iterations and the runner adds them up (32-bit script integers overflow on long runs); recorded in `tests/perf/budgets.txt`, regressions beyond a threshold reported. As built: below |
+| P-02 | P2 | ISR cost per game with and without tracker: recorded (the budget itself is owned by U-sound-06). As built: below |
 | P-03 | P3 | optional: per-function profile (`--profile`), joined with the bank table and per-bank maps; ROM time shares page keys with RAM, so the profile of an identical run that exits at `@main` is subtracted |
 | P-04 | P3 | optional: engine code coverage (`--coverage --export-skoolkit`; block starts are marked `c`): functions with no executed block over all U and I runs. Coverage counts from power-on, so loader/SUB code that ran at addresses later used by the engine is excluded by address range |
 | P-05 | P2 | soak: 30 000+ frames of deterministic pseudo-random input (fixed-seed generated script; the alphabet excludes `Y` (pause) and, in menus, the redefine-keys option) on every game in `games/`, with the standard guards and script assertions each iteration through the offsets (lives ≤ max, `active_bullets` ≤ max, hero inside the game area, `enemies_alive + enemies_killed` ≤ total) |
-| P-06 | P3 | heap high-water mark per game against `BUILD_MAX_HEAP_SPRITE_USAGE` |
+| P-06 | P3 | heap high-water mark per game against `BUILD_MAX_HEAP_SPRITE_USAGE`. As built: below |
+
+**As built (task 42, #165): P-01, P-02, P-06.** `make test-perf [ONLY=game,...]`
+runs `tests/perf/run.sh`: for every game of `games/` (13), built as shipped
+through tier I's build cache (`run-integration.sh` stops after its
+functions when sourced, so the two tiers share
+`tests/results/integration/<game>/`, `BUILD_ONLY`/`NOBUILD` included), one
+JNEXT run of `tests/perf/perf.jds` (`jdspp.pl --guards i`, 6000-frame bound)
+in `tests/results/perf/<game>/`, judged by `tests/perf/check.pl` against
+`tests/perf/budgets.txt`; cases `P-01-<game>`, `P-02-<game>`,
+`P-06-<game>`, accounted with `tests/perf/test.conf`. The figures of every
+game go to `tests/results/perf/report.txt` and the run's budget lines to
+`tests/results/perf/budgets.measured` (to update the budgets, review and
+copy them). The run, with no wait on game state:
+- Input: `1` held 4 of every 64 frames from frame 200 (menu keyboard
+  option, the "any key" of loading screens and SUBs); after the first game
+  start one of P, A, O, Q held 50 of each 64 frames in turn, SPACE 4 in the
+  middle; never Y, 2, 3, 4. Press/release, not pulses: pulses queue behind
+  each other. Games that end restart through the menu.
+- **Deviation, screen tour**: a scripted walk would see one or two screens,
+  so every 150 frames of the window the next `check_flow_rules` call is made
+  to warp to the next screen (0, 1, …, `MAP_NUM_SCREENS` − 1), as a
+  `WARP_TO_SCREEN` action does, keeping the hero's position: every game
+  crosses all its screens and datasets, which P-01's worst case and P-06's
+  high-water mark need. It writes `game_state` (`MUTATES=1`).
+- Window: 3000 frames from 100 frames after the first game start (the
+  warm-up); then the PERF lines, exit 0.
+- P-01: `(CYCLE` difference`) / 8` between consecutive `check_flow_rules`
+  calls of one game (the span that ends a game is not one); worst, and the
+  average from partial sums logged every 1000 iterations and added up by
+  `check.pl`. FAIL when the worst or the average is more than the threshold
+  (15 %) above the budget, or the game has no budget; a figure more than
+  15 % below its budget passes with "lower the budget". The loop does not
+  `HALT`, so the average mixes iterations that run the per-frame steps and
+  idle ones, and it depends on D-54: **the budgets come from the CI
+  container's builds** (z88dk v22110; JNEXT 1.5.1 and 1.5.0 give the same
+  figures), and a build whose **D-54 probe** shows the host z88dk's
+  miscompile reports `P-01 SKIP #199` with its figures. The probe, on the
+  game's own code (no guest code can be added to a shipped game): at every
+  entry of `hero_animate_and_move`, which only `do_hero_actions` calls past
+  its `RUN_ONLY_ONCE_PER_FRAME` guard, the guard's static
+  (`_do_hero_actions___last_frame_<n>`, from `main.map`) must equal
+  `current_time.frame`; more than half mismatched means D-54 (host: all, or all
+  but one, of 980–15 000 checks; container: 0–7 of 980–2900, an ISR between
+  the store and the call).
+- P-02: every ISR from the first `interrupt_enable_periodic_isr_tasks` to
+  the end of the window, `service_interrupt` to `@@isr_reti@@`, in two
+  classes: with the tracker (`tracker_specific_do_periodic_tasks` ran in it)
+  and without (48K and tracker-less games; the menus of tracker games).
+  Recorded only: PASS when ISRs were measured.
+- P-06: every block the z88dk allocator creates (`__heap_allocate_block`,
+  DE + BC = its end) moves the high-water mark; every allocation failure
+  (`error_enomem_zc`) is counted; FAIL on a failure or a mark past the
+  heap's end marker (`BUILD_MAX_HEAP_SPRITE_USAGE` − 2 bytes from the heap
+  start, `_malloc_heap`). On every SP1 game the mark is exactly the size
+  minus 14 (the 6-byte mutex is inside the size, datagen's 20-byte margin
+  is not used): datagen's formula is exact for the largest screen. JSP
+  games allocate nothing (their sprites come from a static pool), yet
+  reserve the heap.
+- Figures (container budgets; host v23854 in brackets where it differs by
+  more than 2 %): worst iteration 0.55 M (`minimal`, `sub_bufs_*`) to 5.8 M
+  T-states (`default_jsp`; a screen switch with a dataset change), average
+  2.7 k–210 k (host 14 k–216 k: D-54 runs the steps in most iterations);
+  ISR 547 T-states average (648 worst) in games without a tracker, 1190 in
+  the menus of tracker games, 4334–4968 average and 7622–8942 worst with
+  the tracker (host: 534, 1195, and within 1 % with the tracker).
+- Wall time: see §9 "`test-full` as built".
 
 ---
 
@@ -2717,7 +2783,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   cache key and SHA-256 pins:
   - `build` (container): `BUILD_ONLY=1 FULL=1 make test-build`, `make
     test-tools`, `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and
-    `BUILD_ONLY=1 make test-integration`, each after the previous one even
+    `BUILD_ONLY=1 make test-integration` and `BUILD_ONLY=1 make test-perf`
+    (task 42), each after the previous one even
     if it failed (`success() || failure()`); uploads `tests/results/`
     (tier B and T results included) as `test-full-builds` (kept 1 day).
   - `emu` (host, runs unless cancelled): card as in `test-emu`, the
@@ -2725,7 +2792,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     for 128K targets; YAML is the only non-core Perl module the host side
     uses; `test-emu`, 48K primary targets only, does not need it yet), then
     `NOBUILD=1 FULL=1 make test-build` (B-21's boots), `NOBUILD=1 FULL=1
-    make test-units` and `NOBUILD=1 make test-integration`, each even if
+    make test-units`, `NOBUILD=1 make test-integration` and `NOBUILD=1
+    make test-perf` (task 42), each even if
     the previous one failed; uploads `tests/results/` minus every `jnext/`
     as `test-full-results`.
   - B-21 is split like tiers U and I, because its "build" entries boot in
@@ -2743,10 +2811,13 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   - Any failed tier fails its step and the workflow. `make test-full` itself
     is not called (it would build and run in one environment); the steps
     are its tiers in the same order.
-  - Not yet in it: tier P (`make test-perf` is `NOT IMPLEMENTED`, and a
-    step running it would fail every night; tasks 42–44 add it, split like
-    tiers U and I since its games are built in the container and run in
-    JNEXT).
+  - Tier P (task 42, #165): its 13 games share tier I's build cache, so
+    `BUILD_ONLY=1 make test-perf` builds the games tier I did not; the
+    figures are in `tests/results/perf/report.txt` in `test-full-results`.
+    Measured locally: the 13 container builds 2041 s (88–250 s each), then
+    the JNEXT runs on the host 382 s (17–60 s each, JNEXT 1.5.0; 1.5.1
+    gives the same figures); host builds and runs (z88dk v23854, the
+    container building alongside) 3438 s, the runs alone 337 s (12–62 s).
   - A `schedule` runs only on the default branch, so the nightly starts
     when the epic reaches `main`; it also shares `main`'s SD-card cache.
     Measured locally (podman, pinned image, then host JNEXT 1.5.0), the
@@ -2973,7 +3044,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Phase 5 — nightly, performance, soak (tier P)**
 
-42. (M) P-01, P-02, P-06.
+42. (M) P-01, P-02, P-06. As built (#165): §8 "As built (task 42)"; `tests/perf/` (`run.sh`, `perf.jds`, `check.pl`, `budgets.txt`, `test.conf`), `make test-perf`, tier P steps in `test-full` (§9); deviation: a screen tour (forced warps, `MUTATES=1`) instead of a walk; P-01 budgets from the CI container, `SKIP #199` on builds whose D-54 probe shows the miscompile (every host build today); each check shown to react to a mutant (P-01: +100-step busy loop per iteration in `game_loop.c`, container build of `minimal`, FAIL avg +829.8 %; P-06: datagen's heap 40 bytes short, FAIL on an allocation failure; P-02: a 20-step loop in `do_timer_tick`, recorded 534 → 2083 T-states); no new defect.
 43. (M) P-05 soak.
 44. (M) Optional: P-03, P-04 reports.
 
