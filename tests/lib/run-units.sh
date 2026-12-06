@@ -24,7 +24,8 @@
 #      tests/lib/offsets.c (offsets.sh) and runs tests/lib/buildcheck.pl -u -l
 #   3. preprocesses test.jds (variants/<variant>/test.jds if it exists) with
 #      jdspp.pl --guards u (-I <program dir> -I tests/lib)
-#   4. runs it in JNEXT (tests/lib/jnext.sh, FRAMES frames)
+#   4. runs it in JNEXT (tests/lib/jnext.sh, FRAMES frames; with AUDIO_LOG=1
+#      in test.conf, JNEXT also writes the run's audio writes to audio.csv)
 #   5. extracts the .pos blocks, compares the captures of every <id>.scr case
 #      (scrcmp.pl), runs POSTCHECK (<program dir>/<POSTCHECK> <variant>
 #      <target> <run dir>, printing CASE lines), and accounts the run
@@ -247,10 +248,15 @@ tu_run() {
     # run
     t0=$SECONDS
     status=0
+    jnext_extra=()
+    if [ "$AUDIO_LOG" = 1 ]; then
+        rm -f "$dir/audio.csv"
+        jnext_extra=(-- --audio-log "$dir/audio.csv")
+    fi
     if perl tests/lib/jdspp.pl "${jdspp_args[@]}" "$jds" >"$dir/jdspp.log" 2>&1; then
         tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" \
             --map "$dir/main.map" --script "$dir/test.jds.out" --frames "$FRAMES" \
-            >>"$dir/jnext.log" 2>&1 || status=$?
+            "${jnext_extra[@]}" >>"$dir/jnext.log" 2>&1 || status=$?
     else
         cat "$dir/jdspp.log" >&2
         tl_err "$prog $v@$t: jdspp.pl failed, the program was not run"
