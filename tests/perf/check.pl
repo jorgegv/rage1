@@ -19,7 +19,10 @@
 # and its budgets.txt line to --measured.
 #
 #   P-01  FAIL if the worst or the average iteration is more than the
-#         threshold above the game's budget, or the game has no budget
+#         threshold above the game's budget, or the game has no budget;
+#         SKIP #199 when the D-54 probe shows the miscompiled
+#         RUN_ONLY_ONCE_PER_FRAME (mismatches in more than half of its checks):
+#         the budgets come from a correct build (the CI container)
 #   P-02  recorded only (U-sound-06 owns the ISR budget): PASS when ISRs
 #         were measured
 #   P-06  FAIL on an allocation failure, or a high-water mark past the
@@ -84,19 +87,28 @@ if ( not defined $end or not defined $max or not defined $d54n or scalar( keys %
 my $avg = $n ? int( $sum / $n ) : 0;
 my $d54 = ( $d54n and $d54bad * 2 > $d54n ) ? 1 : 0;
 my $p01 = sprintf( "worst=%d avg=%d iterations=%d d54probe=%d/%d", $max, $avg, $n, $d54bad, $d54n );
-if ( not $n ) {
-    print "CASE $ids[0] FAIL no iteration measured ($p01)\n";
+if ( not $n or not $d54n ) {
+    print "CASE $ids[0] FAIL no iteration or no D-54 probe measured ($p01)\n";
+} elsif ( $d54 ) {
+    # the build has the host z88dk's RUN_ONLY_ONCE_PER_FRAME miscompile: the
+    # guarded steps run in most iterations, so the figures are not comparable
+    print "CASE $ids[0] SKIP #199 probe: D-54 build, not judged ($p01)\n";
 } elsif ( not $budget{ $game } ) {
     print "CASE $ids[0] FAIL no budget for $game in $budgets ($p01)\n";
 } else {
     my ( $bw, $ba ) = @{ $budget{ $game } };
-    my @over;
-    push @over, sprintf( "worst %+.1f%%", 100 * ( $max - $bw ) / $bw ) if $max > $bw * ( 100 + $threshold ) / 100;
-    push @over, sprintf( "avg %+.1f%%", 100 * ( $avg - $ba ) / $ba ) if $avg > $ba * ( 100 + $threshold ) / 100;
+    my ( @over, @under );
+    foreach my $f ( [ 'worst', $max, $bw ], [ 'avg', $avg, $ba ] ) {
+        my ( $what, $got, $want ) = @$f;
+        my $pct = sprintf( "%s %+.1f%%", $what, 100 * ( $got - $want ) / $want );
+        push @over, $pct if $got > $want * ( 100 + $threshold ) / 100;
+        push @under, $pct if $got < $want * ( 100 - $threshold ) / 100;
+    }
     if ( @over ) {
         print "CASE $ids[0] FAIL regression over $threshold%: " . join( ', ', @over ) . " ($p01; budget worst=$bw avg=$ba)\n";
     } else {
-        print "CASE $ids[0] PASS $p01 (budget worst=$bw avg=$ba)\n";
+        print "CASE $ids[0] PASS $p01 (budget worst=$bw avg=$ba"
+            . ( @under ? '; ' . join( ', ', @under ) . ': lower the budget' : '' ) . ")\n";
     }
 }
 
