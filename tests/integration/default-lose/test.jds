@@ -1,0 +1,248 @@
+; I-default-lose (TEST-PLAN.md 7): games/default lost: all lives lost, the
+; game's GAME_OVER function, back to the menu, a second game started; the
+; second game starts in the same state as the first.
+;
+; The game as shipped: basic damage mode (a hit kills), 3 lives; the hero
+; starts on Screen02 at (20,20); Screen02's ghost starts at (50,108) and four
+; RedPill crumbs lie on row 5. The hero is not immune here.
+;
+; Game 1: the hero first walks along row 5 over the crumbs (dirtying the
+; crumb counter and the asset states), then chases the ghost (steering to its
+; position every frame, never firing, above y 112 so as not to step on the
+; Stairs hotzones) until it has died 3 times. The keys are then left to
+; drive.jds's start-up handling: a key at my_game_over_screen's in_wait_key,
+; '1' at the menu, a key at the intro. Game 2 is not played.
+;
+; I-default-lose passes when
+;   - every hit (hero_handle_hit) takes one life; after the first two the
+;     hero is back at (20,20) and the ghost at (50,108); the third sets
+;     F_GAME_OVER (0x01) and the game ends through my_game_over_screen, never
+;     through my_game_end_screen;
+;   - run_main_game_loop is entered a second time with F_GAME_OVER still set
+;     (the result of game 1, TEST-PLAN.md 3.8);
+;   - at the second check_flow_rules hit of each game the state is the same:
+;     lives, game flags, user flags, items, enemies killed and alive, current
+;     screen, hero position and flags, active bullets, the position of the
+;     current screen's first enemy, the RedPill counter, flow var 0, and the
+;     asset states from screen_Screen01_asset_state on (36 bytes: Screen01's,
+;     Screen02's and the start of Screen03's tables; a sum and a
+;     position-weighted sum). game_time is not compared (it counts frames,
+;     #199).
+
+#include "tier-i.jds"
+#include "drive.jds"
+
+var st = 0
+var nh = 0
+var l0 = 0
+var pend = 0
+var en = 0
+var as1 = 0
+var as2 = 0
+var v0 = 0
+var v1 = 0
+var v2 = 0
+var v3 = 0
+var v4 = 0
+var v5 = 0
+var v6 = 0
+var v7 = 0
+var v8 = 0
+var v9 = 0
+var v10 = 0
+var v11 = 0
+var v12 = 0
+var v13 = 0
+var v14 = 0
+var v15 = 0
+var v16 = 0
+var s0 = 0
+var s1 = 0
+var s2 = 0
+var s3 = 0
+var s4 = 0
+var s5 = 0
+var s6 = 0
+var s7 = 0
+var s8 = 0
+var s9 = 0
+var s10 = 0
+var s11 = 0
+var s12 = 0
+var s13 = 0
+var s14 = 0
+var s15 = 0
+var s16 = 0
+var diff = 0
+
+on execute @@hero_handle_hit@@ when ev_games == 1 do
+    set nh = nh + 1
+    set l0 = mem[@game_state + OFF_HERO_LIVES]
+    log "HIT ${nh}: lives ${l0} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]}"
+    set pend = 1
+end
+
+on execute @@check_flow_rules@@ when pend and ev_games == 1 do
+    set pend = 0
+    set en = mem16[mem16[@game_state + OFF_CURRENT_SCREEN_PTR] + OFF_SCREEN_ENEMIES]
+    log "AFTER HIT ${nh}: lives ${mem[@game_state + OFF_HERO_LIVES]} flags 0x${mem[@game_state + OFF_FLAGS]:x2} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]} ghost ${mem[en + OFF_ENEMY_X]},${mem[en + OFF_ENEMY_Y]}"
+    if mem[@game_state + OFF_HERO_LIVES] != l0 - 1 or mem[@game_state + OFF_HERO_X] != 20 or mem[@game_state + OFF_HERO_Y] != 20 or mem[en + OFF_ENEMY_X] != 50 or mem[en + OFF_ENEMY_Y] != 108 or mem[@game_state + OFF_FLAGS] & 0x01 then
+        log "CASE I-default-lose FAIL after hit ${nh}: expected lives ${l0 - 1}, hero at 20,20, ghost at 50,108, no F_GAME_OVER"
+        exit 0
+    end
+end
+
+on execute @@my_game_over_screen@@ do
+    log "GAME OVER after ${nh} hits: lives ${mem[@game_state + OFF_HERO_LIVES]} flags 0x${mem[@game_state + OFF_FLAGS]:x2}"
+    set drv_on = 0
+    if nh != 3 or mem[@game_state + OFF_HERO_LIVES] != 0 or (mem[@game_state + OFF_FLAGS] & 0x01) == 0 then
+        log "CASE I-default-lose FAIL game over after ${nh} hits with lives ${mem[@game_state + OFF_HERO_LIVES]}, flags 0x${mem[@game_state + OFF_FLAGS]:x2} (expected 3 hits, 0 lives, F_GAME_OVER)"
+        exit 0
+    end
+end
+
+on execute @@my_game_end_screen@@ do
+    log "CASE I-default-lose FAIL the game ended through my_game_end_screen"
+    exit 0
+end
+
+on execute @@run_main_game_loop@@ when ev_games == 2 do
+    log "GAME 2 starts: game flags 0x${mem[@game_state + OFF_FLAGS]:x2}, game over functions ${ev_game_over}"
+    if (mem[@game_state + OFF_FLAGS] & 0x01) == 0 or ev_game_over != 1 then
+        log "CASE I-default-lose FAIL the second game starts without F_GAME_OVER set or without a game over"
+        exit 0
+    end
+end
+
+; the state at the second check_flow_rules hit of each game
+on execute @@check_flow_rules@@ when ev_iter == 2 do
+    set en = mem16[mem16[@game_state + OFF_CURRENT_SCREEN_PTR] + OFF_SCREEN_ENEMIES]
+    set v0 = mem[@game_state + OFF_HERO_LIVES]
+    set v1 = mem[@game_state + OFF_FLAGS]
+    set v2 = mem[@game_state + OFF_USER_FLAGS]
+    set v3 = mem16[@game_state + OFF_OWNED_ITEMS]
+    set v4 = mem16[@game_state + OFF_ENEMIES_KILLED]
+    set v5 = mem16[@game_state + OFF_ENEMIES_ALIVE]
+    set v6 = mem[@game_state + OFF_CURRENT_SCREEN]
+    set v7 = mem[@game_state + OFF_HERO_X]
+    set v8 = mem[@game_state + OFF_HERO_Y]
+    set v9 = mem[@game_state + OFF_HERO_FLAGS]
+    set v10 = mem[@game_state + OFF_ACTIVE_BULLETS]
+    set v11 = mem[en + OFF_ENEMY_X]
+    set v12 = mem[en + OFF_ENEMY_Y]
+    set v13 = mem16[@all_crumb_types + OFF_CRUMB_COUNTER]
+    set v14 = mem[@all_flow_vars]
+    set as1 = 0
+    set as2 = 0
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 0]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 0] * 1
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 1]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 1] * 2
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 2]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 2] * 3
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 3]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 3] * 4
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 4]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 4] * 5
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 5]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 5] * 6
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 6]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 6] * 7
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 7]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 7] * 8
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 8]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 8] * 9
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 9]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 9] * 10
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 10]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 10] * 11
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 11]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 11] * 12
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 12]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 12] * 13
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 13]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 13] * 14
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 14]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 14] * 15
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 15]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 15] * 16
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 16]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 16] * 17
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 17]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 17] * 18
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 18]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 18] * 19
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 19]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 19] * 20
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 20]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 20] * 21
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 21]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 21] * 22
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 22]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 22] * 23
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 23]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 23] * 24
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 24]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 24] * 25
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 25]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 25] * 26
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 26]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 26] * 27
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 27]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 27] * 28
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 28]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 28] * 29
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 29]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 29] * 30
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 30]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 30] * 31
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 31]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 31] * 32
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 32]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 32] * 33
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 33]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 33] * 34
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 34]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 34] * 35
+    set as1 = as1 + mem[@screen_Screen01_asset_state + 35]
+    set as2 = as2 + mem[@screen_Screen01_asset_state + 35] * 36
+    set v15 = as1
+    set v16 = as2
+    log "STATE game ${ev_games}: lives ${v0} flags 0x${v1:x2} user 0x${v2:x2} items 0x${v3:x4} killed ${v4} alive ${v5} screen ${v6} hero ${v7},${v8} flags 0x${v9:x2} bullets ${v10} enemy ${v11},${v12} crumbs ${v13} var0 ${v14} assets ${v15}/${v16}"
+    if ev_games == 1 then
+        set s0 = v0 set s1 = v1 set s2 = v2 set s3 = v3 set s4 = v4 set s5 = v5
+        set s6 = v6 set s7 = v7 set s8 = v8 set s9 = v9 set s10 = v10 set s11 = v11
+        set s12 = v12 set s13 = v13 set s14 = v14 set s15 = v15 set s16 = v16
+    end
+    if ev_games == 2 then
+        set diff = 0
+        if v0 != s0 or v1 != s1 or v2 != s2 or v3 != s3 or v4 != s4 or v5 != s5 then set diff = 1 end
+        if v6 != s6 or v7 != s7 or v8 != s8 or v9 != s9 or v10 != s10 or v11 != s11 then set diff = 1 end
+        if v12 != s12 or v13 != s13 or v14 != s14 or v15 != s15 or v16 != s16 then set diff = 1 end
+        if diff then
+            log "CASE I-default-lose FAIL the second game does not start in the state of the first (see the STATE lines)"
+        else
+            log "CASE I-default-lose PASS"
+        end
+        exit 0
+    end
+end
+
+; a check that game 1 dirtied the state the comparison covers
+on execute @@my_game_over_screen@@ do
+    log "DIRT at game over: crumbs ${mem16[@all_crumb_types + OFF_CRUMB_COUNTER]} lives ${mem[@game_state + OFF_HERO_LIVES]}"
+end
+
+; ---- game 1 ------------------------------------------------------------
+on execute @check_flow_rules when st == 0 and ev_iter >= 2 do
+    set drv_x = 200 set drv_y = 40 set drv_tol = 0 set drv_axis = 2 set drv_on = 1
+    set st = 1
+end
+on frame when st == 1 and drv_at do set st = 2 end
+on frame when st == 2 and ev_games == 1 and ev_game_over == 0 do
+    set en = mem16[mem16[@game_state + OFF_CURRENT_SCREEN_PTR] + OFF_SCREEN_ENEMIES]
+    set drv_x = mem[en + OFF_ENEMY_X]
+    set drv_y = mem[en + OFF_ENEMY_Y]
+    set drv_axis = 0
+    if drv_y > 112 then set drv_y = 112 end
+end
