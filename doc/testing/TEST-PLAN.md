@@ -2193,6 +2193,99 @@ the keyboard).
 | U-gfx-05 | P2 | scr | a sprite-free scene (btiles drawn, removed, clipped; text printed) gives an identical `.scr` on SP1 and JSP |
 | U-gfx-06 | P2 | scn | `charset255`: `CUSTOM_CHARSET` with `RANGE` up to 255 does not hang in `init_program()` (D-20) |
 
+As built (task 37, #160): `tests/units/gfx/game_src/gfx_tests.c`, in the
+lockstep model of `map` (§6.8): the `USER_GAME_LOOP` hook runs a list of
+phases and ends with a `HALT`, screen contents are read from screen memory
+an iteration after they were drawn, checks go to per-case accumulators
+reported through `rt` at the end. Screens are switched by the guest itself
+(`game_state.warp_next_screen`, then `game_state_switch_to_next_screen()`,
+which draws the new screen as a warp does), not by flow rules. Expected
+values come from the game data and the docs: the 2x2 btile `Pat` (used by
+`Screen01`), `PatH` (the same in the home dataset, drawn by the guest: a
+home btile cannot be a decoration of a dataset screen on 128K, D-57) and
+the 16x16 sprite `Box` have pixel row k of cell n equal to
+`0x81 | n << 5 | k << 1`, `Pat` a different attribute per cell; game area
+and `DEFAULT_BG_ATTR` from the common `Game.gdata`; text in the ROM font
+(SP1 and JSP map characters 32-127 to it); custom glyphs from the formula
+the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
+48:jsp, 128:jsp), `mono` (48:sp1, 48:jsp), `charset` and `charset255`
+(48:sp1).
+
+- U-gfx-05 (`full`): `Screen01` with `Pat` drawn by the map, a second
+  `Pat` removed with `btile_remove`, `PatH` drawn with `btile_draw` across
+  the top, left, right and bottom game-area edges, and a text printed with
+  a print context over `full_screen` on row 22; every cell of these (and
+  an empty spot) is checked in the guest: drawn cells inside the game area,
+  blank `DEFAULT_BG_ATTR` cells for the removed btile and the clipped-off
+  parts, ROM glyph and attribute for each character. Then a paused capture
+  (`capture.jds`), **U-gfx-05.scr**, compared with `ref/U-gfx-05.scr`, one
+  file for all three targets. The hero is on the screen (placed at
+  (120,96) with a frame, D-08) and masked by its `.pos`, so the scene is
+  free of sprites only in what is compared. The reference was made with
+  `make test-update-refs` from the 48:sp1 run of builds in the CI
+  container, in which the guest checks of U-gfx-05 passed; the cells the
+  guest does not check (lives area, item, HARMFUL tile, the rest blank)
+  were checked by eye on its PNG against the game data. A JSP capture that
+  equals it is therefore right where the guest checks and equal to SP1
+  elsewhere; both backends being wrong the same way is left possible only
+  outside the checked cells, where it would have to be wrong in the
+  reference too. The three captures (host and container builds) are
+  byte-identical even unmasked. The print context is at the screen origin,
+  so D-42 (JSP prints at absolute coordinates, #183), owned by U-map-05, is
+  not exercised here.
+- U-gfx-02 (`full`) is checked in the guest, not with per-backend `scr`
+  captures (deviation, as U-btile-02): `Screen02` has six still `Box`
+  enemies (one frame, DX=DY=0, `INK_YELLOW`) at aligned positions, four
+  across the top, bottom, left and right game-area edges and two wholly
+  inside in opposite corners; each enemy's 2x2 cells are compared with the
+  sprite definition. Per backend (doc/ADDING-JSP-SPRITES.md 3.7): SP1 shows
+  the cells inside the game area (pixel rows of `Box`, attribute
+  `DEFAULT_BG_ATTR` with the ink replaced) and leaves those outside blank
+  in `DEFAULT_BG_ATTR`; JSP culls a sprite that is not wholly inside the
+  clip rectangle (option B there, a documented limitation, so not a
+  defect: the JSP library's own per-cell clipping, `jsp_sprite_s.clip`, is
+  not used by RAGE1), so the four across the edges are not drawn at all and
+  the two inside are. The extra column and row of SP1 sprites (§3.8) are
+  not checked: their attributes differ between backends.
+- U-gfx-01 (`full`, run last): after U-gfx-02 the guest goes back to
+  `Screen01` and walks the hero with keys (test.jds presses those the guest
+  writes into `gfx_keys`): down at x 64 past the item one column to its
+  right, right at y 136 past the `HARMFUL` cell one row below it, then onto
+  the item and onto the `HARMFUL` cell; each walk ends at a coordinate 15 px
+  past the first touch. The guest writes the game-event trace with
+  `rt_event` (`EV 0 <step>` at each walk, `EV <game_events> <lives>` in
+  every iteration with events) and `postcheck.sh` compares it with
+  `ref/U-gfx-01.ev`, written by hand from the data (no event while walking
+  past; `E_ITEM_WAS_GRABBED` with 3 lives on the item, `E_HERO_DIED` with 2
+  on the tile). JSP gives it on 48:jsp and 128:jsp; SP1 grabs the item and
+  dies while walking past (`EV 0 1, EV 4 3, EV 0 2, EV 16 2, ...`):
+  XFAIL D-19 on 48:sp1 (reproduced). No verdict counts iterations or
+  frames: walks end on positions, and the trace has no timing.
+- U-gfx-04 (`mono`, `COLOR MODE=MONO GAMEAREA_ATTR=INK_WHITE|PAPER_BLUE`):
+  the same scene and enemy checks, with `GAMEAREA_ATTR` expected for the
+  cells of map and guest-drawn btiles, `DEFAULT_BG_ATTR` for removed and
+  empty cells (the background the map draw clears to) and the sprite
+  colour unchanged by mono (DATAGEN.md gives `COLOR` for map btiles only).
+- U-gfx-03 (`charset`, `CUSTOM_CHARSET` `RANGE=32-90`; a later start
+  reads the wrong glyphs, D-25, owned by T-datagen-09): characters 32-127
+  printed through a print context, 32 per row; 32-90 show their custom
+  glyph (32 blank), 91-127 the ROM font.
+- U-gfx-06 (`charset255`, alone in its variant): `RANGE=32-255` needs a
+  1792-byte font file, not a 768-byte CH8 one (datagen reads
+  `(MAX - MIN + 1) * 8` bytes from the start of the file); the guest puts
+  characters 33, 127, 128, 200, 254 and 255 with `gfx_tile_put` and checks
+  their glyphs. `init_custom_charset()` never returns (the script logs
+  "init_custom_charset entered" and never "game started"), so the run ends
+  at the frame bound with the case unreported: XFAIL D-20 by the §3.3 rule
+  for a case alone in its variant, and `B-02@charset255` XFAIL D-20 (SDCC:
+  "comparison is always true due to limited range of data type"). With the
+  loop counter made 16-bit on a scratch copy both turn XPASS.
+
+Each case was shown to fail on a mutated scratch copy of the engine
+(U-gfx-05 and U-gfx-05.scr in a CI-container build). On 128:jsp the
+program leaves plenty of room: `_sprite_free` at 0xB33D in the container
+build, 0xB25F with the host's z88dk.
+
 ---
 
 ## 7. Tier I — integration tests
@@ -2506,8 +2599,8 @@ D-53 (§1).
 | D-16 | loadertool | SUB overlap check treats touching ranges as overlapping; SUBs not checked against loader, main binary or banks | code | T-loader-02 |
 | D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run | T-datagen-12 |
 | D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update) | U-game_state-06 |
-| D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code (runtime effect not reproduced) | U-gfx-01 |
-| D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code | U-gfx-06, B-02 |
+| D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not) | U-gfx-01 |
+| D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true") | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0; the old runner removed with `tests/00regression/` (task 10, #133) |
 | D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | run (B-16b: six z88dk sections on every build) | B-16b, B-16a |
 | D-23 | docs | `doc/GAME-EVENTS.md` names the check `EVENT_HAS_HAPPENED`; the engine uses `GAME_EVENT_HAPPENED`, which `doc/DATAGEN.md` does not document; `DATAGEN.md` also omits `SPRITE_ENGINE` and `REAL_PIXEL_WIDTH/HEIGHT` | code; fixed (doc, task 10, #133) | task 10 |
@@ -2529,7 +2622,7 @@ D-53 (§1).
 | D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code | T-btile-02 |
 | D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code | T-png-01 |
 | D-41 | tools | `attr_data_from_png` hmirror/vmirror (`lib/RAGE/PNGFileUtils.pm:219`, `:229`) use descending ranges, which are empty, and also loop columns outside rows: no attributes for regions over 1 cell; no caller passes the flags today; #182 | code | T-png-01 |
-| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | U-gfx-01, I-default_jsp-trace, U-map-05 and U-map-05.scr on 128:jsp |
+| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | I-default_jsp-trace, U-map-05 and U-map-05.scr on 128:jsp |
 | D-43 | datagen | Undefined name references are accepted and resolve to index 0 or to an undefined C symbol: hero, enemy and bullet `SPRITE`, hero `SEQUENCE_*`, `LIVES BTILE`, `WEAPON_ITEM`, `SCREEN INITIAL`, `WARP_TO_SCREEN DEST_SCREEN`, `HERO_OVER_HOTZONE` (`check_screen_sprites_are_valid`, `tools/datagen.pl:2604`, walks `$screen->{sprites}`, which is never filled; `generate_hero`, `:1857`; `MAP_INITIAL_SCREEN`, `:3308`); #184 | code | T-datagen-04 |
 | D-44 | datagen | Duplicate btile, sprite, screen and item names are accepted: the name-to-index maps are overwritten (`tools/datagen.pl:362`, `:455`, `:585`, `:661`); #185 | code | T-datagen-04 |
 | D-45 | datagen | A block left open at the end of a file is not reported: the parser state carries into the next file, so the error appears at that file's line 1, and at the end of the input the open block is dropped with exit 0 (`read_input_data`, `tools/datagen.pl:1173`, no state check after each file); #186 | code | T-datagen-04 |
@@ -2626,7 +2719,7 @@ days. Definition of done for every task that adds tests: the tests run in
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04
 35. (M) `banking`
 36. (M) `loading`
-37. (M) `gfx`
+37. (M) `gfx`. As built (#160): §6.17 "As built"; U-gfx-01 compared with a hand-written event trace by `postcheck.sh`, XFAIL D-19 on 48:sp1 (reproduced); U-gfx-02, -03 and -04 checked in the guest instead of `scr` captures; U-gfx-05 checked in the guest and as `U-gfx-05.scr` against one reference for SP1 and JSP; U-gfx-06 and `B-02@charset255` XFAIL D-20 (reproduced); U-gfx-01 no longer listed for D-42 (gfx prints at the screen origin).
 38. (S) T-cov-01 switched to enforcing; fill remaining gaps.
 
 **Phase 4 — integration (tier I)**
