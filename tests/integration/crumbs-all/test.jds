@@ -1,0 +1,105 @@
+; I-crumbs-all (TEST-PLAN.md 7): games/crumbs' crumbs are all collected and
+; the crumb type's counter matches.
+;
+; The game as shipped: one crumb type (RedPill, type 0, no required items)
+; and 4 RedPill crumbs, all on Screen02 (the initial screen), at row 5,
+; cols 13, 16, 19 and 22: pixels x 104, 128, 152, 176, y 40, 8x8 each.
+;
+; The hero walks down to y 40 and then right along row 5 to x 210, over the
+; 4 crumbs, and back to x 80 over the places where they were. Each leg moves
+; Y first, so a hero killed by the ghost (basic damage mode; lives are not
+; asserted) restarts at (20,20), walks down to the row again and goes on.
+;
+; I-crumbs-all passes when
+;   - every crumb_was_grabbed call is for type 0 and happens with the hero
+;     over one of the 4 crumbs, a different one each time;
+;   - at every iteration the RedPill counter equals the number of grabs;
+;   - after the walk back there were exactly 4 grabs (one per crumb, the
+;     walk back over their places grabs nothing) and the counter is 4; a
+;     walk back cut short by a hit is walked again.
+
+#include "tier-i.jds"
+#include "drive.jds"
+
+var st = 0
+var n = 0
+var got = 0
+var k = 0
+var b = 0
+var redo = 0
+var ey = 0
+var pey = 0
+var gx = 0
+var gy = 0
+
+on execute @@crumb_was_grabbed@@ do
+    set n = n + 1
+    set gx = mem[@game_state + OFF_HERO_X]
+    set gy = mem[@game_state + OFF_HERO_Y]
+    ; the crumb under the hero (crumbs 24 px apart: at most one overlaps)
+    set k = 255
+    if gx + 15 >= 104 and gx <= 111 then set k = 0 set b = 1 end
+    if gx + 15 >= 128 and gx <= 135 then set k = 1 set b = 2 end
+    if gx + 15 >= 152 and gx <= 159 then set k = 2 set b = 4 end
+    if gx + 15 >= 176 and gx <= 183 then set k = 3 set b = 8 end
+    if gy + 15 < 40 or gy > 47 then set k = 255 end
+    log "GRAB ${n} type ${L} hero ${gx},${gy} crumb ${k}"
+    if L != 0 or k == 255 then
+        log "CASE I-crumbs-all FAIL grab ${n} of type ${L} with the hero at ${gx},${gy}, not over a crumb"
+        exit 0
+    end
+    if got & b then
+        log "CASE I-crumbs-all FAIL crumb ${k} grabbed twice"
+        exit 0
+    end
+    set got = got | b
+end
+
+on execute @@check_flow_rules@@ when ev_iter >= 2 and mem16[@all_crumb_types + OFF_CRUMB_COUNTER] != n do
+    log "CASE I-crumbs-all FAIL RedPill counter ${mem16[@all_crumb_types + OFF_CRUMB_COUNTER]} after ${n} grabs"
+    exit 0
+end
+
+on frame when ev_game_over do
+    log "CASE I-crumbs-all FAIL game over at step ${st}"
+    exit 0
+end
+
+; ---- the route ----------------------------------------------------------
+on execute @check_flow_rules when st == 0 and ev_iter >= 2 do
+    log "START screen ${mem[@game_state + OFF_CURRENT_SCREEN]} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]} counter ${mem16[@all_crumb_types + OFF_CRUMB_COUNTER]}"
+    set drv_x = 210 set drv_y = 40 set drv_axis = 2 set drv_tol = 0 set drv_on = 1
+    set st = 1
+end
+on frame when st == 1 and drv_at do
+    log "STEP 1 at ${hx},${hy}: ${n} grabs, got 0x${got:x2}"
+    set st = 101
+end
+; the ghost bounces over the whole screen: the walk back starts when it is
+; low on the screen and going down, so it is away from row 5 meanwhile
+on frame when st == 101 do
+    set ey = mem[mem16[mem16[@game_state + OFF_CURRENT_SCREEN_PTR] + OFF_SCREEN_ENEMIES] + OFF_ENEMY_Y]
+    if ey >= 96 and ey > pey then
+        set drv_x = 80 set drv_at = 0 set st = 2
+    end
+    set pey = ey
+end
+; a hit sends the hero back to (20,20): the walk back is only complete if
+; no hit cut it short, otherwise it is walked again from x 210 (a hit while
+; waiting there walks to x 210 again)
+on execute @@hero_handle_hit@@ when st == 2 do set redo = 1 end
+on execute @@hero_handle_hit@@ when st == 101 do set drv_at = 0 set st = 1 end
+on frame when st == 2 and drv_at and redo do
+    log "STEP 2 hit on the way back: again"
+    set redo = 0
+    set drv_x = 210 set drv_at = 0 set st = 1
+end
+on frame when st == 2 and drv_at do
+    log "STEP 2 back at ${hx},${hy}: ${n} grabs, got 0x${got:x2}, counter ${mem16[@all_crumb_types + OFF_CRUMB_COUNTER]}"
+    if n == 4 and got == 15 and mem16[@all_crumb_types + OFF_CRUMB_COUNTER] == 4 then
+        log "CASE I-crumbs-all PASS"
+    else
+        log "CASE I-crumbs-all FAIL ${n} grabs, crumbs 0x${got:x2}, counter ${mem16[@all_crumb_types + OFF_CRUMB_COUNTER]} (expected 4, 0x0f, 4)"
+    end
+    exit 0
+end

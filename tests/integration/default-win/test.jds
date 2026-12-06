@@ -1,0 +1,390 @@
+; I-default-win (TEST-PLAN.md 7): scripted play-through of games/default to
+; the end: every enemy killed, every item grabbed, the END_OF_GAME rule of
+; Screen01's ExitGame hotzone, the game's GAME_END function, back to the menu.
+;
+; The game as shipped (games/default/game_data, patches included): screens
+; Screen01 (index 0; Ghost1, Ghost2, Ghost3, items Heart and MagicKey, the
+; ExitGame hotzone), Screen02 (index 1, the initial one; Ghost1, four crumbs)
+; and Screen03 (index 2; Ghost1, Ghost2): 6 enemies, 2 items
+; (INVENTORY_ALL_ITEMS_MASK 0x0003).
+;
+; The hero is kept immune (MUTATES=1, allowed by the plan): every entry of
+; hero_handle_hit returns at once (PC and SP set as a RET would). The
+; diagonal ghosts bounce over the whole game area, so no route avoids them;
+; the scenario is about the end-of-game logic, not about dying (that is
+; I-default-lose). The hero hunts each enemy (drive.jds) from a lane free of
+; obstacles and walks between waypoints; no frame number is used, the frame
+; bound is a watchdog.
+;
+; Cases (all reported at the end: back at the menu, a game over, or the
+; D-101 freeze; on a build with the #199 miscompile every case is SKIP #199,
+; see the probe below):
+;   I-default-win-probe    the #199 probe measured at least 20 calls (always
+;                          judged; it tells the builds apart)
+;   I-default-win-isr      the ISR keeps running (D-101 freeze probe)
+;   I-default-win          the game ends through my_game_end_screen (and never
+;                          through my_game_over_screen) with F_GAME_END,
+;                          F_GAME_GOT_ALL_ITEMS and F_GAME_ALL_ENEMIES_KILLED
+;                          set, 6 enemies killed, 0 alive, items 0x0003; a key
+;                          then leads back to my_menu_screen
+;   I-default-win-kills    at every iteration enemies_killed + enemies_alive
+;                          is 6, enemies_killed only grows by 1, and
+;                          F_GAME_ALL_ENEMIES_KILLED is set iff it is 6
+;   I-default-win-items    at every iteration F_GAME_GOT_ALL_ITEMS is set iff
+;                          the items owned are 0x0003; on Screen01, one
+;                          iteration after that, the ExitGame hotzone is
+;                          active, Wall1 and Wall2 inactive and user flag 0x02
+;                          set; before it the hotzone is inactive
+;   I-default-win-exit     with all items and Screen03's two enemies alive, 20
+;                          iterations over ExitGame do not end the game
+;   I-default-win-screens  each of the 5 warps lands on its DEST_SCREEN at
+;                          DEST_HERO_X/Y (checked at the move_enemies after
+;                          the switch, before the hero moves); leaving
+;                          Screen03 sets Screen01's screen flag 0x01, and
+;                          entering Screen01 then enables HiddenTree and adds
+;                          3 to flow var 0
+;
+; Not asserted: lives (Screen01's rules on E_ENEMY_WAS_HIT are GAME_LOOP rules,
+; which cannot see game events, TEST-PLAN.md U-flow-06; Screen03's
+; GAME_TIME_LESS_THAN 10 rule is avoided by entering Screen03 only when
+; game_time >= 10, whatever the toolchain's timer, #199).
+
+#include "tier-i.jds"
+#include "drive.jds"
+
+var st = 0
+var fin = 0
+var scr = 0
+var scr_seen = 255
+var k = 0
+var a = 0
+var it = 0
+var ok_win = 1
+var ok_kills = 1
+var ok_items = 1
+var ok_exit = 1
+var ok_screens = 1
+var prev_k = 0
+var items_iter = 0
+var exit_iters = 0
+var warps = 0
+var exp_scr = 255
+var exp_x = 0
+var exp_y = 0
+var menus = 0
+
+; immunity: hero_handle_hit returns at once
+on execute @@hero_handle_hit@@ do
+    set PC = mem16[SP]
+    set SP = SP + 2
+end
+
+; per-iteration invariants (check_flow_rules runs at the start of every
+; iteration)
+on execute @check_flow_rules when ev_games == 1 and ev_iter >= 2 do
+    set k = mem16[@game_state + OFF_ENEMIES_KILLED]
+    set a = mem16[@game_state + OFF_ENEMIES_ALIVE]
+    if k + a != 6 then
+        if ok_kills then log "BAD kills: killed ${k} + alive ${a} != 6" end
+        set ok_kills = 0
+    end
+    if k != prev_k and k != prev_k + 1 then
+        if ok_kills then log "BAD kills: enemies_killed went from ${prev_k} to ${k}" end
+        set ok_kills = 0
+    end
+    set prev_k = k
+    if (k == 6) != ((mem[@game_state + OFF_FLAGS] & 0x08) != 0) then
+        if ok_kills then log "BAD kills: killed ${k} with flags 0x${mem[@game_state + OFF_FLAGS]:x2}" end
+        set ok_kills = 0
+    end
+    if (mem16[@game_state + OFF_OWNED_ITEMS] == 3) != ((mem[@game_state + OFF_FLAGS] & 0x04) != 0) then
+        if ok_items then log "BAD items: owned 0x${mem16[@game_state + OFF_OWNED_ITEMS]:x4} with flags 0x${mem[@game_state + OFF_FLAGS]:x2}" end
+        set ok_items = 0
+    end
+    ; Screen01's all-items rule: one iteration after the flag (on Screen01)
+    if mem[@game_state + OFF_CURRENT_SCREEN] == 0 and (mem[@game_state + OFF_FLAGS] & 0x04) then
+        set items_iter = items_iter + 1
+    end
+    if items_iter >= 2 then
+        if (mem[@screen_Screen01_asset_state + 2 * SIZE_ASSET_STATE] & 1) == 0 or (mem[@screen_Screen01_asset_state + 3 * SIZE_ASSET_STATE] & 1) or (mem[@screen_Screen01_asset_state + 4 * SIZE_ASSET_STATE] & 1) or (mem[@game_state + OFF_USER_FLAGS] & 0x02) == 0 then
+            if ok_items then log "BAD items: after all items: ExitGame ${mem[@screen_Screen01_asset_state + 2 * SIZE_ASSET_STATE]} Wall1 ${mem[@screen_Screen01_asset_state + 3 * SIZE_ASSET_STATE]} Wall2 ${mem[@screen_Screen01_asset_state + 4 * SIZE_ASSET_STATE]} user_flags 0x${mem[@game_state + OFF_USER_FLAGS]:x2}" end
+            set ok_items = 0
+        end
+    end
+    if (mem[@game_state + OFF_FLAGS] & 0x04) == 0 and (mem[@screen_Screen01_asset_state + 2 * SIZE_ASSET_STATE] & 1) then
+        if ok_items then log "BAD items: ExitGame active without all items" end
+        set ok_items = 0
+    end
+end
+
+; warp landings: at the move_enemies that follows the switch the hero has
+; not moved yet
+on execute @move_enemies when ev_games == 1 and mem[@game_state + OFF_CURRENT_SCREEN] != scr_seen do
+    set scr = mem[@game_state + OFF_CURRENT_SCREEN]
+    if scr_seen != 255 then
+        set warps = warps + 1
+        log "WARP ${warps} to screen ${scr} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]} (expected screen ${exp_scr} at ${exp_x},${exp_y})"
+        if scr != exp_scr or mem[@game_state + OFF_HERO_X] != exp_x or mem[@game_state + OFF_HERO_Y] != exp_y then
+            set ok_screens = 0
+        end
+        if scr == 0 and warps == 5 then
+            ; second entry into Screen01 after leaving Screen03: HiddenTree, flow var 0
+            log "SCREEN01 again: Screen01 flags 0x${mem[@screen_Screen01_asset_state]:x2} HiddenTree ${mem[@screen_Screen01_asset_state + 1 * SIZE_ASSET_STATE]} flow var 0 = ${mem[@all_flow_vars]}"
+            if (mem[@screen_Screen01_asset_state] & 1) == 0 or (mem[@screen_Screen01_asset_state + 1 * SIZE_ASSET_STATE] & 1) == 0 or mem[@all_flow_vars] != 3 then
+                set ok_screens = 0
+            end
+        end
+    end
+    set scr_seen = scr
+    set exp_scr = 255
+end
+
+; ---- the route -------------------------------------------------------------
+
+; Screen02: hunt its ghost from wherever the game starts
+on execute @check_flow_rules when st == 0 and ev_iter >= 2 do
+    log "START hero ${hx},${hy} screen ${mem[@game_state + OFF_CURRENT_SCREEN]} alive ${mem16[@game_state + OFF_ENEMIES_ALIVE]}"
+    set hunt_k = 0
+    set hunt_lane = 0
+    set hunt_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 1
+end
+
+; Screen02 -> Stairs -> Screen01 (100,136)
+on frame when st == 1 and hunt_alive == 0 do
+    set hunt_on = 0
+    log "STEP 1 Screen02 ghost killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]} hero ${hx},${hy}"
+    set drv_x = 84 set drv_y = 136 set drv_axis = 2 set drv_tol = 1 set drv_on = 1
+    set exp_scr = 0 set exp_x = 100 set exp_y = 136
+    set drv_at = 0 set hunt_alive = 1 set st = 2
+end
+
+; Screen01: up the free column x=128 to the lane under Ghost1 (y=8)
+on frame when st == 2 and scr_seen == 0 do
+    set drv_x = 130 set drv_y = 136 set drv_axis = 1 set drv_tol = 2
+    set drv_at = 0 set hunt_alive = 1 set st = 3
+end
+on frame when st == 3 and drv_at do set drv_x = 130 set drv_y = 26 set drv_at = 0 set hunt_alive = 1 set st = 4 end
+on frame when st == 4 and drv_at do
+    set drv_on = 0
+    set hunt_k = 0 set hunt_lane = 26 set hunt_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 5
+end
+; Ghost2 and Ghost3 from the free lane y=48
+on frame when st == 5 and hunt_alive == 0 do
+    log "STEP 5 Screen01 Ghost1 killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]}"
+    set hunt_on = 0
+    set hunt_k = 1 set hunt_lane = 46 set hunt_px = 0 set hunt_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 6
+end
+on frame when st == 6 and hunt_alive == 0 do
+    log "STEP 6 Screen01 Ghost2 killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]}"
+    set hunt_on = 0
+    set hunt_k = 2 set hunt_lane = 46 set hunt_px = 0 set hunt_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 7
+end
+; the items: Heart (row 3, col 6), MagicKey (row 3, col 16)
+on frame when st == 7 and hunt_alive == 0 do
+    log "STEP 7 Screen01 Ghost3 killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]} hero ${hx},${hy}"
+    set hunt_on = 0
+    set drv_x = 44 set drv_y = 46 set drv_axis = 2 set drv_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 8
+end
+on frame when st == 8 and drv_at do set drv_x = 44 set drv_y = 20 set drv_at = 0 set hunt_alive = 1 set st = 9 end
+on frame when st == 9 and drv_at do set drv_x = 124 set drv_y = 20 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 10 end
+; the exit refused: all items, Screen03's enemies alive
+on frame when st == 10 and drv_at do
+    log "STEP 10 items 0x${mem16[@game_state + OFF_OWNED_ITEMS]:x4} flags 0x${mem[@game_state + OFF_FLAGS]:x2}"
+    set drv_x = 124 set drv_y = 6 set drv_axis = 2
+    set drv_at = 0 set hunt_alive = 1 set st = 11
+end
+on frame when st == 11 and drv_at do set drv_x = 233 set drv_y = 6 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 12 end
+on frame when st == 12 and drv_at do set exit_iters = 0 set drv_at = 0 set hunt_alive = 1 set st = 13 end
+on execute @check_flow_rules when st == 13 do
+    set exit_iters = exit_iters + 1
+    if mem[@game_state + OFF_FLAGS] & 0x02 then set ok_exit = 0 end
+    if exit_iters >= 20 then
+        log "STEP 13 20 iterations over ExitGame at ${hx},${hy}: flags 0x${mem[@game_state + OFF_FLAGS]:x2} killed ${mem16[@game_state + OFF_ENEMIES_KILLED]}"
+        if mem16[@game_state + OFF_ENEMIES_KILLED] != 4 or (mem[@game_state + OFF_FLAGS] & 0x04) == 0 or hx < 229 or hy > 10 then
+            log "BAD exit: the precondition does not hold (4 killed, all items, hero over ExitGame)"
+            set ok_exit = 0
+        end
+        set drv_at = 0 set hunt_alive = 1 set st = 14
+    end
+end
+; Screen01 -> Stairs -> Screen02 (100,136), down the free column x=64
+on frame when st == 14 do set drv_x = 64 set drv_y = 6 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 15 end
+on frame when st == 15 and drv_at do set drv_x = 64 set drv_y = 136 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 16 end
+on frame when st == 16 and drv_at do
+    set drv_x = 84 set drv_y = 136
+    set exp_scr = 1 set exp_x = 100 set exp_y = 136
+    set drv_at = 0 set hunt_alive = 1 set st = 17
+end
+; Screen02 -> Stairs2 -> Screen03 (100,136), once game_time >= 10
+on frame when st == 17 and scr_seen == 1 do set drv_on = 0 set drv_at = 0 set hunt_alive = 1 set st = 18 end
+on frame when st == 18 and mem16[@game_state + OFF_GAME_TIME] >= 10 do
+    log "STEP 18 game_time ${mem16[@game_state + OFF_GAME_TIME]}"
+    set drv_x = 148 set drv_y = 136 set drv_axis = 1 set drv_on = 1
+    set exp_scr = 2 set exp_x = 100 set exp_y = 136
+    set drv_at = 0 set hunt_alive = 1 set st = 19
+end
+; Screen03: to the lane under Ghost1 (x 24..80, y=26). Only x=64 leads up
+; there (rows 10-12 need x >= 64, rows 6-7 x <= 64): walking left at y=96
+; stops against the tree at x=64
+on frame when st == 19 and scr_seen == 2 do set drv_x = 100 set drv_y = 94 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 20 end
+on frame when st == 20 and drv_at do set drv_x = 62 set drv_y = 96 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 21 end
+on frame when st == 21 and drv_at do set drv_x = 62 set drv_y = 26 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 22 end
+on frame when st == 22 and drv_at do
+    set drv_on = 0
+    set hunt_k = 0 set hunt_lane = 26 set hunt_px = 0 set hunt_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 23
+end
+; Ghost2 from the free lane y=96 (x 64..231): down at x 60..64 to y=64 (x=64
+; goes on, x < 64 stops on the tree at row 10), right to x 68..72, down
+on frame when st == 23 and hunt_alive == 0 do
+    log "STEP 23 Screen03 Ghost1 killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]}"
+    set hunt_on = 0
+    set drv_x = 62 set drv_y = 26 set drv_axis = 1 set drv_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 24
+end
+on frame when st == 24 and drv_at do set drv_x = 62 set drv_y = 66 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 124 end
+on frame when st == 124 and drv_at do set drv_x = 70 set drv_y = 64 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 224 end
+on frame when st == 224 and drv_at do set drv_x = 70 set drv_y = 96 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 324 end
+on frame when st == 324 and drv_at do
+    set drv_on = 0
+    set hunt_k = 1 set hunt_lane = 96 set hunt_px = 0 set hunt_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 25
+end
+; Screen03 -> Stairs -> Screen02 (180,136)
+on frame when st == 25 and hunt_alive == 0 do
+    log "STEP 25 Screen03 Ghost2 killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]} hero ${hx},${hy}"
+    set hunt_on = 0
+    set drv_x = 84 set drv_y = 98 set drv_axis = 2 set drv_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 26
+end
+on frame when st == 26 and drv_at do
+    set drv_x = 84 set drv_y = 136 set drv_axis = 2
+    set exp_scr = 1 set exp_x = 180 set exp_y = 136
+    set drv_at = 0 set hunt_alive = 1 set st = 27
+end
+; Screen02 -> Stairs -> Screen01 (100,136), round Stairs2
+on frame when st == 27 and scr_seen == 1 do set drv_x = 180 set drv_y = 110 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 28 end
+on frame when st == 28 and drv_at do set drv_x = 84 set drv_y = 110 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 29 end
+on frame when st == 29 and drv_at do
+    set drv_x = 84 set drv_y = 136 set drv_axis = 2
+    set exp_scr = 0 set exp_x = 100 set exp_y = 136
+    set drv_at = 0 set hunt_alive = 1 set st = 30
+end
+; Screen01: up x=128 and right along the top to ExitGame
+on frame when st == 30 and scr_seen == 0 do set drv_x = 130 set drv_y = 136 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 31 end
+on frame when st == 31 and drv_at do set drv_x = 130 set drv_y = 6 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 32 end
+on frame when st == 32 and drv_at do set drv_x = 233 set drv_y = 6 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 33 end
+
+; ---- the end ---------------------------------------------------------------
+
+on execute @@my_game_end_screen@@ do
+    log "GAME END at step ${st}: flags 0x${mem[@game_state + OFF_FLAGS]:x2} killed ${mem16[@game_state + OFF_ENEMIES_KILLED]} alive ${mem16[@game_state + OFF_ENEMIES_ALIVE]} items 0x${mem16[@game_state + OFF_OWNED_ITEMS]:x4} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]} warps ${warps}"
+    if (mem[@game_state + OFF_FLAGS] & 0x0E) != 0x0E or mem16[@game_state + OFF_ENEMIES_KILLED] != 6 or mem16[@game_state + OFF_ENEMIES_ALIVE] != 0 or mem16[@game_state + OFF_OWNED_ITEMS] != 3 or st != 33 or ev_game_over != 0 then
+        set ok_win = 0
+    end
+    if warps != 5 then set ok_screens = 0 end
+end
+
+; D-101 (#214; engine/src/00bswitch.c:86, game_loop.h:37): an interrupt
+; that falls into memory_switch_bank's DI window is lost; current_time.frame
+; then stays still, every RUN_ONLY_ONCE_PER_FRAME function returns at once,
+; the idle game loop can settle into a period of exactly one frame, and every
+; later interrupt is lost too: the game is frozen while the loop runs. It
+; happens in this scenario on the pinned container build. Case
+; I-default-win-isr is the freeze probe: it fails when the ISR is not entered
+; for 100 frames while the game loop iterates; the other cases are then
+; blocked and fail too (all six are XFAIL #214 in test.conf).
+var isr_f = 0
+var isr_it = 0
+on execute @@service_interrupt@@ do
+    set isr_f = FRAME
+    set isr_it = ev_iter
+end
+on frame when fin == 0 and drv_live and isr_f > 0 and FRAME > isr_f + 100 and ev_iter > isr_it + 100 do
+    log "D-101 no interrupt since frame ${isr_f} (${ev_iter - isr_it} game loop iterations since), step ${st}, hero ${hx},${hy}, IFF1 ${IFF1}"
+    set fin = 2
+end
+
+; #199 probe: hero_animate_and_move is only called by do_hero_actions after
+; its RUN_ONLY_ONCE_PER_FRAME guard, so on a correct build it never runs twice
+; with the same current_time.frame (struct time_s: hour, min, sec, frame,
+; ...), bar a stray repeat (seen once in ~2000 calls on a correct build). The
+; host z88dk's miscompile (#199) repeats in ~17% of the calls; a build is
+; judged miscompiled above 1 in 20: such a build runs the per-frame steps without the
+; ISR, so it cannot show D-101, and every case reports SKIP #199 instead of a
+; verdict (an in-guest SKIP overrides the XFAIL listing).
+var p199_n = 0
+var p199_rep = 0
+var p199_f = 255
+on execute @@banked:hero_animate_and_move@@ do
+    set p199_n = p199_n + 1
+    if mem[@_current_time + 3] == p199_f then set p199_rep = p199_rep + 1 end
+    set p199_f = mem[@_current_time + 3]
+end
+
+on execute @@my_game_over_screen@@ do
+    log "GAME OVER at step ${st}"
+    set fin = 3
+end
+
+on execute @@my_menu_screen@@ do
+    set menus = menus + 1
+    if menus == 2 then set fin = 1 end
+end
+
+; the verdicts: fin 1 = back at the menu, 2 = D-101 freeze, 3 = game over
+var done = 0
+on frame when fin != 0 and done == 0 do
+    set done = 1
+    log "PROBE #199: hero_animate_and_move ran ${p199_n} times, ${p199_rep} of them in an already handled frame"
+    ; the probe is a case of its own: the run needs one judged case (testlib
+    ; fails a run whose cases are all SKIP), and it fails if it measured too
+    ; little to tell the builds apart
+    if p199_n >= 20 then
+        if p199_rep * 20 > p199_n then
+            log "CASE I-default-win-probe PASS #199 build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+        else
+            log "CASE I-default-win-probe PASS correct build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+        end
+    else
+        log "CASE I-default-win-probe FAIL only ${p199_n} guarded calls measured"
+    end
+    if p199_n >= 20 and p199_rep * 20 > p199_n then
+        log "CASE I-default-win-isr SKIP #199 probe: per-frame guard miscompiled (${p199_rep} of ${p199_n} repeats), the ISR-dependent timing of D-101 is not exercised"
+        log "CASE I-default-win SKIP #199 probe: per-frame guard miscompiled, see I-default-win-isr (play-through result fin ${fin}, ok ${ok_win})"
+        log "CASE I-default-win-kills SKIP #199 probe: per-frame guard miscompiled (ok ${ok_kills})"
+        log "CASE I-default-win-items SKIP #199 probe: per-frame guard miscompiled (ok ${ok_items})"
+        log "CASE I-default-win-exit SKIP #199 probe: per-frame guard miscompiled (ok ${ok_exit})"
+        log "CASE I-default-win-screens SKIP #199 probe: per-frame guard miscompiled (ok ${ok_screens})"
+    else
+        if fin == 2 then
+            log "CASE I-default-win-isr FAIL D-101 the game froze at step ${st}: no interrupt since frame ${isr_f}"
+            log "CASE I-default-win FAIL blocked by the D-101 freeze at step ${st}"
+            log "CASE I-default-win-kills FAIL blocked by the D-101 freeze at step ${st}"
+            log "CASE I-default-win-items FAIL blocked by the D-101 freeze at step ${st}"
+            log "CASE I-default-win-exit FAIL blocked by the D-101 freeze at step ${st}"
+            log "CASE I-default-win-screens FAIL blocked by the D-101 freeze at step ${st}"
+        else
+            log "CASE I-default-win-isr PASS"
+            if fin == 3 then
+                log "CASE I-default-win FAIL game over at step ${st}"
+                log "CASE I-default-win-kills FAIL game over at step ${st}"
+                log "CASE I-default-win-items FAIL game over at step ${st}"
+                log "CASE I-default-win-exit FAIL game over at step ${st}"
+                log "CASE I-default-win-screens FAIL game over at step ${st}"
+            else
+                if ok_win then log "CASE I-default-win PASS" else log "CASE I-default-win FAIL the game ended with the wrong state (GAME END line)" end
+                if ok_kills then log "CASE I-default-win-kills PASS" else log "CASE I-default-win-kills FAIL see the BAD kills line" end
+                if ok_items then log "CASE I-default-win-items PASS" else log "CASE I-default-win-items FAIL see the BAD items line" end
+                if ok_exit then log "CASE I-default-win-exit PASS" else log "CASE I-default-win-exit FAIL the game ended or the precondition failed (STEP 13)" end
+                if ok_screens then log "CASE I-default-win-screens PASS" else log "CASE I-default-win-screens FAIL see the WARP and SCREEN01 lines" end
+            end
+        end
+    end
+    exit 0
+end

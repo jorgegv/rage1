@@ -1,0 +1,162 @@
+; I-mapgen-warps (TEST-PLAN.md 7): games/mapgen's auto-hotzone warps land on
+; the expected screen at the expected position.
+;
+; games/mapgen is the 3x2 map of game_data/png/test-map-3x2-screens-24x16.png
+; cut by tools/mapgen.pl --auto-hotzones; every warp rule is
+; "HERO_OVER_HOTZONE GeneratedHotzone_N -> WARP_TO_SCREEN DEST_SCREEN=S
+; DEST_HERO_X=x" (or DEST_HERO_Y=y): the other coordinate is kept. Screen
+; indexes (game_data.c, sorted by name): AutoScreen_001_000 0,
+; AutoScreen_001_002 1, Corridor 2, Dungeon 3, Screen01 4, Stairs 5,
+; StartScreen 6 (the initial one).
+;
+; The hero walks this route, which takes each of the 10 warps that can be
+; reached from where the hero enters each screen once (an Euler path), with
+; the expected landing from the .gdata rules:
+;
+;   1 StartScreen -> Corridor            screen 2, x 16, y kept
+;   2 Corridor -> Stairs (bottom)        screen 5, y 16, x kept
+;   3 Stairs -> AutoScreen_001_000       screen 0, x 176, y kept
+;   4 AutoScreen_001_000 -> Stairs       screen 5, x 16, y kept
+;   5 Stairs -> AutoScreen_001_002       screen 1, x 16, y kept
+;   6 AutoScreen_001_002 -> Stairs       screen 5, x 176, y kept
+;   7 Stairs -> Corridor (top)           screen 2, y 112, x kept
+;   8 Corridor -> Dungeon                screen 3, x 16, y kept
+;   9 Dungeon -> Corridor                screen 2, x 176, y kept
+;  10 Corridor -> StartScreen            screen 6, x 176, y kept
+;
+; The other 4 rules (StartScreen <-> AutoScreen_001_000,
+; AutoScreen_001_002 -> Dungeon, Dungeon -> AutoScreen_001_002) cannot be
+; reached by walking: their hotzones lie on borders walled on one side (D-51,
+; #192), and Dungeon's bottom opening is cut off from its left openings by its
+; own walls. They are not taken.
+;
+; A warp is checked at the first move_enemies after the screen switch (the
+; hero has not moved yet): the screen and the given coordinate must be the
+; expected ones, and the kept coordinate must be the hero's at the
+; check_flow_rules that warped. The verdict (CASE I-mapgen-warps) is taken at
+; warp 10, the last expected screen switch (mapgen cannot end, §3.8); any
+; other warp, or a wrong landing, fails the case at once.
+
+#include "tier-i.jds"
+#include "drive.jds"
+
+var st = 0
+var warps = 0
+var scr_seen = 255
+var pre_x = 0
+var pre_y = 0
+var exp_n = 0
+var exp_scr = 0
+var exp_x = 0
+var exp_y = 0
+var keep = 0
+var lx = 0
+var ly = 0
+
+; the hero's position at each iteration's start: the kept coordinate of a warp
+on execute @check_flow_rules when ev_iter >= 2 do
+    set pre_x = mem[@game_state + OFF_HERO_X]
+    set pre_y = mem[@game_state + OFF_HERO_Y]
+end
+
+on execute @move_enemies when ev_iter >= 2 and mem[@game_state + OFF_CURRENT_SCREEN] != scr_seen do
+    if scr_seen != 255 then
+        set warps = warps + 1
+        set lx = mem[@game_state + OFF_HERO_X]
+        set ly = mem[@game_state + OFF_HERO_Y]
+        ; keep 1: X given, Y kept; keep 2: Y given, X kept
+        if keep == 1 then set exp_y = pre_y end
+        if keep == 2 then set exp_x = pre_x end
+        log "WARP ${warps} to screen ${mem[@game_state + OFF_CURRENT_SCREEN]} hero ${lx},${ly} (expected screen ${exp_scr} at ${exp_x},${exp_y})"
+        if warps != exp_n or mem[@game_state + OFF_CURRENT_SCREEN] != exp_scr or lx != exp_x or ly != exp_y then
+            log "CASE I-mapgen-warps FAIL warp ${warps} (expected warp ${exp_n}) landed on screen ${mem[@game_state + OFF_CURRENT_SCREEN]} at ${lx},${ly}, expected screen ${exp_scr} at ${exp_x},${exp_y}"
+            exit 0
+        end
+        if warps == 10 then
+            log "CASE I-mapgen-warps PASS"
+            exit 0
+        end
+    end
+    set scr_seen = mem[@game_state + OFF_CURRENT_SCREEN]
+end
+
+; ---- the route ----------------------------------------------------------
+; The hero moves 2 px a step (HSTEP/VSTEP 2) from even positions, so the
+; waypoints are exact (drv_tol 0) and even: the corridors between the
+; obstacles are only as wide as the hero. Each leg sets the expected landing
+; and its first waypoint; ly is the hero's Y on landing.
+
+on execute @check_flow_rules when st == 0 and ev_iter >= 2 do
+    log "START screen ${mem[@game_state + OFF_CURRENT_SCREEN]} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]}"
+    set exp_n = 1 set exp_scr = 2 set exp_x = 16 set keep = 1
+    set drv_x = 190 set drv_y = 28 set drv_axis = 1 set drv_tol = 0 set drv_on = 1
+    set st = 1
+end
+; 2: Corridor (16,28) -> (16,36) -> (168,36) -> bottom-right opening
+on frame when st == 1 and warps == 1 do
+    set exp_n = 2 set exp_scr = 5 set exp_y = 16 set keep = 2
+    set drv_x = 16 set drv_y = 36 set drv_axis = 2 set drv_at = 0 set st = 102
+end
+on frame when st == 102 and drv_at do set drv_x = 168 set drv_y = 36 set drv_axis = 1 set drv_at = 0 set st = 202 end
+on frame when st == 202 and drv_at do set drv_x = 168 set drv_y = 140 set drv_axis = 2 set drv_at = 0 set st = 302 end
+on frame when st > 100 and st % 100 == 2 and warps == 2 do set st = 2 end
+; 3: Stairs (168,16) -> (168,84) -> (40,84) -> (40,100) -> left opening
+on frame when st == 2 do
+    set exp_n = 3 set exp_scr = 0 set exp_x = 176 set keep = 1
+    set drv_x = 168 set drv_y = 84 set drv_axis = 2 set drv_at = 0 set st = 103
+end
+on frame when st == 103 and drv_at do set drv_x = 40 set drv_y = 84 set drv_axis = 1 set drv_at = 0 set st = 203 end
+on frame when st == 203 and drv_at do set drv_x = 40 set drv_y = 100 set drv_axis = 2 set drv_at = 0 set st = 303 end
+on frame when st == 303 and drv_at do set drv_x = 0 set drv_y = 100 set drv_axis = 1 set drv_at = 0 set st = 403 end
+on frame when st > 100 and st % 100 == 3 and warps == 3 do set st = 3 end
+; 4: AutoScreen_001_000 (176,y) -> right opening
+on frame when st == 3 do
+    set exp_n = 4 set exp_scr = 5 set exp_x = 16 set keep = 1
+    set drv_x = 210 set drv_y = ly set drv_axis = 1 set drv_at = 0 set st = 104
+end
+on frame when st > 100 and st % 100 == 4 and warps == 4 do set st = 4 end
+; 5: Stairs (16,y) -> (72,y) -> (72,84) -> (168,84) -> (168,48) -> right opening
+on frame when st == 4 do
+    set exp_n = 5 set exp_scr = 1 set exp_x = 16 set keep = 1
+    set drv_x = 72 set drv_y = ly set drv_axis = 1 set drv_at = 0 set st = 105
+end
+on frame when st == 105 and drv_at do set drv_x = 72 set drv_y = 84 set drv_axis = 2 set drv_at = 0 set st = 205 end
+on frame when st == 205 and drv_at do set drv_x = 168 set drv_y = 84 set drv_axis = 1 set drv_at = 0 set st = 305 end
+on frame when st == 305 and drv_at do set drv_x = 168 set drv_y = 48 set drv_axis = 2 set drv_at = 0 set st = 405 end
+on frame when st == 405 and drv_at do set drv_x = 210 set drv_y = 48 set drv_axis = 1 set drv_at = 0 set st = 505 end
+on frame when st > 100 and st % 100 == 5 and warps == 5 do set st = 5 end
+; 6: AutoScreen_001_002 (16,y) -> left opening
+on frame when st == 5 do
+    set exp_n = 6 set exp_scr = 5 set exp_x = 176 set keep = 1
+    set drv_x = 0 set drv_y = ly set drv_axis = 1 set drv_at = 0 set st = 106
+end
+on frame when st > 100 and st % 100 == 6 and warps == 6 do set st = 6 end
+; 7: Stairs (176,y) -> (168,y) -> up through the top-right opening
+on frame when st == 6 do
+    set exp_n = 7 set exp_scr = 2 set exp_y = 112 set keep = 2
+    set drv_x = 168 set drv_y = ly set drv_axis = 1 set drv_at = 0 set st = 107
+end
+on frame when st == 107 and drv_at do set drv_x = 168 set drv_y = 0 set drv_axis = 2 set drv_at = 0 set st = 207 end
+on frame when st > 100 and st % 100 == 7 and warps == 7 do set st = 7 end
+; 8: Corridor (x,112) -> (168,112) -> (168,64) -> right opening
+on frame when st == 7 do
+    set exp_n = 8 set exp_scr = 3 set exp_x = 16 set keep = 1
+    set drv_x = 168 set drv_y = 112 set drv_axis = 1 set drv_at = 0 set st = 108
+end
+on frame when st == 108 and drv_at do set drv_x = 168 set drv_y = 64 set drv_axis = 2 set drv_at = 0 set st = 208 end
+on frame when st == 208 and drv_at do set drv_x = 210 set drv_y = 64 set drv_axis = 1 set drv_at = 0 set st = 308 end
+on frame when st > 100 and st % 100 == 8 and warps == 8 do set st = 8 end
+; 9: Dungeon (16,y) -> left opening
+on frame when st == 8 do
+    set exp_n = 9 set exp_scr = 2 set exp_x = 176 set keep = 1
+    set drv_x = 0 set drv_y = ly set drv_axis = 1 set drv_at = 0 set st = 109
+end
+on frame when st > 100 and st % 100 == 9 and warps == 9 do set st = 9 end
+; 10: Corridor (176,y) -> (168,y) -> (168,32) -> left opening (StartScreen)
+on frame when st == 9 do
+    set exp_n = 10 set exp_scr = 6 set exp_x = 176 set keep = 1
+    set drv_x = 168 set drv_y = ly set drv_axis = 1 set drv_at = 0 set st = 110
+end
+on frame when st == 110 and drv_at do set drv_x = 168 set drv_y = 32 set drv_axis = 2 set drv_at = 0 set st = 210 end
+on frame when st == 210 and drv_at do set drv_x = 0 set drv_y = 32 set drv_axis = 1 set drv_at = 0 set st = 310 end
+on frame when st > 100 and st % 100 == 10 and warps == 10 do set st = 10 end
