@@ -242,6 +242,7 @@ VARIANTS="always@48:sp1,48:jsp,128:sp1 autofire@48:sp1 weapon_item@48:sp1 right3
 PRIMARY="always@48:sp1 autofire@48:sp1 weapon_item@48:sp1 right31@48:sp1"
 FRAMES=3000                              # exit bound (frames)
 MUTATES=0                                # 1 = script changes machine state on purpose (reason in a comment)
+AUDIO_LOG=0                              # 1 = JNEXT writes audio.csv in the run directory (--audio-log; task 34)
 # cases each variant must report (MISSING if one does not); a case that runs
 # on some targets only carries a suffix: U-x-nn@48:sp1 or U-x-nn@48:sp1,48:jsp;
 # a case reported but not listed for that variant/target is a runner error
@@ -885,6 +886,27 @@ any engine change. The suite is designed so that none of this breaks it:
     `audiocmp.pl` drops the intervals containing those times. MIC-only rows
     are ignored.
   - Absolute frame and T-state columns are never compared.
+  - As built (task 34): anchors are located by the master cycle instead of
+    (frame, T-state). Every script log line starts with
+    `[jds F:<frame> C:<cycle>]`, where `C` is the same 64-bit master-cycle
+    count as the CSV's `cycle` column (it does not go negative), so the
+    script logs `AUD BEGIN|END|TICK|INT|MARK` lines and `audiocmp.pl`
+    places them in the CSV by that number. The script's own `${CYCLE}` is
+    only used in differences (ISR durations), which 32-bit wrapping keeps
+    right. Only rows with `reason` `none` (applied writes) of target
+    `beeper` or `ay` are read. An AY tick is the writes from one `TICK` to
+    the next (tick 0: from `BEGIN` to the first `TICK`); a section ends at
+    its `END` or at the next `BEGIN`. Beeper intervals are in T-states
+    (cycles / 8, rounded) and must have the reference's edge count; each
+    interval not dropped must be within 8 % + 6 T of the reference (ULA
+    contention moves an edge by up to about 5 % between runs: 6 T per
+    `OUT` over a player loop of at least 76 T), and at least half of them
+    must be compared. A test enables the CSV with `AUDIO_LOG=1` in its
+    `test.conf` (§3.2); the runner passes `--audio-log <run dir>/audio.csv`.
+    References are written by `audiocmp.pl --write-ref` (one
+    `BEEPER <tag> <edges> <intervals...>` or `AY <tag> <tick> <writes...>`
+    line per section or tick, after `#` comment lines saying how they were
+    made).
 - **Tier I state access** uses the same generated offsets (§3.6). Event
   traces are taken at home-memory engine functions: `run_main_game_loop`,
   `check_flow_rules` (iteration counter), `game_state_switch_to_next_screen`,
@@ -1243,7 +1265,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → run FAIL even when XFAIL-listed if the variant has other runtime cases (every XFAIL case reported, task 7), XFAIL when another XFAIL case is unreported or when the case is alone in its variant; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract` |
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
-| T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping |
+| T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
@@ -2123,6 +2145,71 @@ to fail on a mutated scratch copy of the engine or datagen.
 | U-sound-06 | P1 | scn | ISR duration with a tracker playing stays below one frame (worst case over a song; span from ISR entry to its `RETI`, today at `@service_interrupt + 10`; `jdspp.pl` takes the offset from the ISR's listing, not a constant). Owner of the ISR budget; P-02 only records the figures |
 | U-sound-07 | P3 | scn | `beeper`: edge-interval sequence matches the reference, intervals containing an interrupt dropped (§3.8) |
 
+**As built (task 34, #157).** Variants `beeper` (48:sp1, 128:sp1; cases
+01, 02, 03, 07), `arkos2` (128:sp1; 04, 04-fx, 06) and `vortex2` (128:sp1;
+05, 06); `AUDIO_LOG=1`, `FRAMES=7000`; the comparisons are made by
+`postcheck.pl` with `audiocmp.pl` (§3.8). *Oracle.* The references in
+`ref/<variant>.ref` are captured from reference generators
+(`refgen/refgen.sh <variant>`, run by `make test-update-refs`): small
+z88dk programs, without any RAGE1 code, that play the same effects (z88dk's
+`bit_beepfx_di` with the `BEEPFX_*` of the common `Game.gdata`) or the same
+songs and effect table through the players' own register interface
+(Arkos2 `PLY_AKG_INIT`/`PLAY`/`STOP`/`PLAYSOUNDEFFECT` with A, C, B as the
+player documents them, `C = FX_CHANNEL`, `B = 16 - FX_VOLUME` taken from
+the variant's `TRACKER` line; Vortex2 `ay_vt2_*`), in the same order and
+for the same number of ticks as the guest, under JNEXT with the same
+`--audio-log`. So a reference is what the player produces for the game
+data, and an engine bug in how RAGE1 drives the player shows as a
+difference; the first version called RAGE1's Arkos2 stub and reproduced
+D-81. The player keeps state across a song change (the envelope period),
+so guest and generator play each section for the same number of ticks
+(the compared ticks plus `SECT_GAP`, `game_src/sound_ref.h`). *Beeper.*
+The guest (from `USER_GAME_LOOP`) makes a rule play `SOUND_ITEM_GRABBED`
+(section 1), then plays `SOUND_GAME_WON` from code (2) and from a rule (3),
+then `SOUND_GAME_OVER` back to back for at least 150 ticks within one
+iteration (4); the script logs a section at each `_bit_beepfx_fastcall`
+entry with HL and `game_state.beeper_fx`, ends it at `asm_bit_close`, and
+logs the interrupts in between. U-sound-01/02 check the path
+(`beeper_request_fx`, then `beeper_play_pending_fx`, for the rules), that
+HL is the effect bound by `SOUND` (address of `_bfx_<n>` for the
+`BEEPFX_*` name, from `main.map` and the dataset maps: on 128K a dataset
+links its own copy of an effect named by its rules), `beeper_fx` equal to
+HL, and the edge count within ±10 % of the reference. U-sound-07 compares
+the intervals of every section. U-sound-03: the effects take at least 150
+ticks while `game_time` moves by 1 or 2 across that iteration, the
+intended drift (Q6c). `game_time` is updated once per iteration, so the
+check holds on both toolchains (with #199 it counts iterations; the step
+across one iteration is still 1) and needs no probe. *Trackers.* From
+`USER_GAME_INIT` (every HALT is one interrupt and one player tick; the
+script logs a `TICK` at each `service_interrupt`): section 1 is
+`IN_GAME_SONG` from the engine's own `tracker_start` for the whole song
+(`SONG_TICKS`: 2497 ticks for Arkos2 `game_song`, 5383 for Vortex2
+`music1.pt3`, both measured from the generators' output); section 2 is
+`tracker_stop()`: at its first tick the mixer is 0x3F and volumes 0 (both
+players' documented stop state), then no AY writes for 50 ticks; section 3
+is `tracker_select_song(menu_song)` while stopped plus `tracker_start()`,
+100 ticks; Arkos2 section 4 is `tracker_select_song(game_song)` while
+playing, with `tracker_play_fx(2)` after 10 ticks, 100 ticks. Then a
+`TRACKER_PLAY_FX 3` rule. U-sound-04/05 compare the AY writes tick by tick.
+The Arkos2 effect checks are case U-sound-04-fx, XFAIL D-81: the player
+entry must get A = 2 then 3, C = `FX_CHANNEL`, B = `16 - FX_VOLUME` (the
+variant uses `FX_CHANNEL=2 FX_VOLUME=10`), and the ticks after the effect
+must match. For Vortex2 the rule must fire once inside section 3's
+compared ticks without changing them (the no-op). U-sound-06 is decided by
+the script: at least `SONG_TICKS` ISRs with the tracker playing, and the
+longest ISR span (entry to `RETI`) under one 128K frame (70908 T-states);
+measured 8436 T (Arkos2) and 9140 T (Vortex2). The ISR runs with interrupts
+enabled after its first banked call (`memory_switch_bank` executes `EI`
+when its nesting count returns to 0; doc/BANKED-FUNCTIONS.md
+"Interrupts", case a), so an ISR longer than a frame is re-entered: the
+script measures from the outermost entry to its `RETI` and fails the case
+on any nested entry (a first version reset its start time at every entry
+and passed a mutated ISR of about 513000 T, reporting 16582 T). D-22 (B-16b) as in the
+other programs. Top of home code (`_sprite_free`), host / CI container:
+beeper@128 0xA77A / 0xA7E3, arkos2@128 0xA74D / 0xA7B9, vortex2@128 0xA6FD /
+0xA769. Each reported case was shown to fail on a mutated scratch copy of
+the engine (U-sound-03 and U-sound-06 on container builds).
+
 ### 6.15 `banking` (128K)
 
 | ID | Pri | Kind | Test |
@@ -2512,6 +2599,7 @@ D-53 (§1).
 | D-61 | docs / crumbs | `doc/DATAGEN.md` (`CRUMB_TYPE ACTION_FUNCTION`, lines 711-714) says the function receives a pointer to the `struct crumb_location_s` the hero walked over; datagen declares it `void f( struct crumb_info_s *c )` (`tools/datagen.pl:3759`) and the engine passes the crumb type's entry, `&all_crumb_types[ type ]` (`engine/src/crumb.c:29`), so the function cannot tell which crumb was grabbed; a function written as documented does not compile against the generated prototype; found by task 30 | code | none (U-inventory-03 declares the generated prototype) |
 | D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change; #204 | run (U-map-06-static on 48:sp1, 128:sp1, 128:jsp) | U-map-06-static |
 | D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker) | U-flow-03-hex |
+| D-81 | tracker / arkos2 | `TRACKER_PLAY_FX` and `tracker_play_fx()` play an Arkos2 effect on the wrong channel: the stub `_ply_akg_playsoundeffect` (`engine/banked_code/128/arkos2-stubs_asm.inc:61-66`) loads the channel into C (`pop de` / `ld c,e`) and then overwrites it with the inverted volume (`pop bc` / `ld b,c`), so the player gets channel `16 - FX_VOLUME` instead of `FX_CHANNEL` (`tracker_arkos2.c:69`). With the default `FX_VOLUME=16` of every game that uses Arkos2 (`default`, `default_jsp`, `get_weapon`, `monochrome`) the effect plays on channel 0 instead of `FX_CHANNEL=1`; with `FX_VOLUME` below 14 the channel number is above 2 and `PLY_AKG_PLAYSOUNDEFFECT` writes its 5 bytes at `PLY_AKG_CHANNEL1_SOUNDEFFECTDATA + 8 * channel`, past the three 8-byte channel blocks over the player code that follows them (`PLY_AKG_INIT` starts right after the third block, `arkos2-player_asm.inc:224-252`), and no effect is heard; what the overwritten code then does was not tested (the run selects no song after its effects). Found by task 34 | run (`U-sound-04-fx`, arkos2@128:sp1, `FX_CHANNEL=2 FX_VOLUME=10`: `effect 0: A=2 C=6 B=6, want A=2 C=2 B=6`; the reference generator, which calls the player directly, plays the effect on channel 2) | U-sound-04-fx |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -2584,7 +2672,7 @@ days. Definition of done for every task that adds tests: the tests run in
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
 32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turns into SKIP #199 on builds whose z88dk miscompiles `timer_update_all_timers()` (the host's; PASS in the CI container); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) XFAIL D-30, both reproduced; D-37 not reproduced by U-game_state-02.
 33. (S) `controller`
-34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04
+34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel); U-sound-03 is toolchain-independent (no #199 probe).
 35. (M) `banking`
 36. (M) `loading`
 37. (M) `gfx`
