@@ -1,0 +1,20 @@
+; btile, variant nostate: U-btile-06 (D-11). ENABLE_BTILE and DISABLE_BTILE
+; on a btile without state (variants/nostate/game_data) must not write the
+; state table: the stateless index (ASSET_NO_STATE, 0xFF) of 2-byte entries
+; is byte 0x1FE after the screen's table. Other code writes that byte
+; legitimately (SP1, the game reset), so only a write from the two action
+; functions counts. The guest triggers both rules, then calls rt_done.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var oob = 0
+
+on write @@screen_Screen01_asset_state+0x1FE:addr@@ once when (PC >= @@do_rule_action_enable_btile:addr@@ and PC <= @@do_rule_action_enable_btile:end@@) or (PC >= @@do_rule_action_disable_btile:addr@@ and PC <= @@do_rule_action_disable_btile:end@@) do
+    log "CASE U-btile-06 FAIL write ${VALUE:x2} (was ${PREV:x2}) at ${ADDR:x4} PC=${PC:x4}"
+    set oob = 1
+end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    if oob == 0 then log "CASE U-btile-06 PASS" end
+    exit 0
+end
