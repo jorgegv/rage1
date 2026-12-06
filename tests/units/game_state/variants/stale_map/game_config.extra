@@ -1,0 +1,2 @@
+	// the item of Screen02 needs an inventory area
+	INVENTORY_AREA	TOP=22 LEFT=6 BOTTOM=22 RIGHT=25

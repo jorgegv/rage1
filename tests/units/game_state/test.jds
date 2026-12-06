@@ -1,0 +1,57 @@
+; game_state: the guest drives every scenario (game_src/game_state_tests.c)
+; and reports U-game_state-01..06; this script presses the pause key when
+; the guest asks (U-game_state-04) and checks U-game_state-07. The guest
+; ends at rt_done (third menu).
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var armed = 0
+var pst = 0
+var pframe = 0
+var n7 = 0
+var bad7 = 0
+
+; gs_pause is only meaningful once the game runs (the ROM RAM test and the
+; tape load write everywhere before)
+on execute @gs_user_game_init once do set armed = 1 end
+
+; U-game_state-04: Y pauses the game; it is released once the pause has
+; been entered (in_wait_nokey, TEST-PLAN.md 3.6), and pressed again for 3
+; frames 150 frames later to resume
+on frame when armed and pst == 0 and mem[@gs_pause] != 0 do
+    log "PAUSE press at frame ${FRAME} game_time=${mem16[@game_state + OFF_GAME_TIME]}"
+    press "y"
+    set pst = 1
+end
+
+on execute @_in_wait_nokey when pst == 1 do
+    release "y"
+    set pframe = FRAME
+    set pst = 2
+end
+
+on frame when pst == 2 and FRAME >= pframe + 150 do
+    press "y" for 3
+    set pst = 3
+end
+
+on execute @check_flow_rules when pst == 3 do
+    log "PAUSE resumed at frame ${FRAME} game_time=${mem16[@game_state + OFF_GAME_TIME]}"
+    set pst = 4
+end
+
+; U-game_state-07: interrupt_nesting_level is 0 at the start of every
+; game-loop iteration (check_game_pause is called once per iteration)
+on execute @check_game_pause when armed do
+    set n7 = n7 + 1
+    if mem[@_interrupt_nesting_level] != 0 then set bad7 = bad7 + 1 end
+end
+
+on execute @rt_done do
+    if n7 >= 100 and bad7 == 0 then
+        log "CASE U-game_state-07 PASS"
+    else
+        log "CASE U-game_state-07 FAIL check=1 got=${bad7} want=0 iterations=${n7}"
+    end
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end

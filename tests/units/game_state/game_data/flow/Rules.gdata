@@ -1,0 +1,52 @@
+// Rules of the game_state program.
+//
+// Every screen has a GAME_LOOP rule without checks that calls gs_tick: the
+// flow rules run once per game-loop iteration, so U-game_state-05 compares
+// its calls with the USER_GAME_LOOP hook's.
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	DO	CALL_CUSTOM_FUNCTION NAME=gs_tick PARAM=1
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen02
+	WHEN	GAME_LOOP
+	DO	CALL_CUSTOM_FUNCTION NAME=gs_tick PARAM=2
+END_RULE
+
+// The test sets user flag 0x01 to go to Screen02 (game 1), which also
+// stores 7 in flow var 2, and 0x02 to end the game (END_OF_GAME). A warp
+// asked from the USER_GAME_LOOP hook would be lost (TEST-PLAN.md D-03), so
+// GAME_LOOP rules do it.
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x01
+	DO	RESET_USER_FLAG 0x01
+	DO	FLOW_VAR_STORE VAR_ID=2 VALUE=7
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen02 DEST_HERO_X=216 DEST_HERO_Y=144
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x02
+	DO	END_OF_GAME
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen02
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x02
+	DO	END_OF_GAME
+END_RULE
+
+// Only here to enable game_time (BUILD_FEATURE_GAME_TIME, U-game_state-04
+// and -06); no run lasts 250 seconds.
+BEGIN_RULE
+	SCREEN	Screen02
+	WHEN	GAME_LOOP
+	CHECK	GAME_TIME_MORE_THAN 250
+	DO	SET_USER_FLAG 0x80
+END_RULE

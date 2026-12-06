@@ -1,0 +1,12 @@
+	// test hooks (game_src/game_state_tests.c); this MENU replaces the
+	// base game's (the last GAME_FUNCTION of a TYPE wins)
+	GAME_FUNCTION	TYPE=MENU		NAME=gs_menu
+	GAME_FUNCTION	TYPE=INTRO		NAME=gs_intro
+	GAME_FUNCTION	TYPE=GAME_OVER		NAME=gs_game_over
+	GAME_FUNCTION	TYPE=GAME_END		NAME=gs_game_end
+	GAME_FUNCTION	TYPE=USER_INIT		NAME=gs_user_init
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=gs_user_game_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=gs_user_game_loop
+	GAME_FUNCTION	TYPE=CUSTOM		NAME=gs_custom
+	// U-game_state-05: 8 bytes of custom data in game_state
+	CUSTOM_STATE_DATA	SIZE=8
