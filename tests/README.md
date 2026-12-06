@@ -110,6 +110,7 @@ CASES_always="U-bullet-01 U-bullet-02 U-bullet-04@128:sp1" # @target[,target]: o
 CASES_right31="U-bullet-03"
 XFAIL="U-bullet-03@right31:#123"                          # <case>[@<variant>][@<target>]:#<issue> (or :D-nn)
 POSTCHECK="postcheck.sh"                                  # optional host-side checks, print CASE lines
+JNEXT_ARGS="--tape-realtime"                              # optional extra JNEXT options for every run
 ```
 
 Targets are `48:sp1`, `48:jsp`, `128:sp1` and `128:jsp` (written `48-sp1`

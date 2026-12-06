@@ -37,14 +37,14 @@ tl_err() {
 
 # tl_conf_load <test.conf>
 # Sources a test.conf and validates it. Keys: VARIANTS, PRIMARY, CASES_<variant>,
-# XFAIL, FRAMES, MUTATES, POSTCHECK (tier U); CASES, GAME, RELEASE, SHARED
-# (tier I, no variants). Returns 1 with a message on any error.
+# XFAIL, FRAMES, MUTATES, POSTCHECK, JNEXT_ARGS (tier U); CASES, GAME, RELEASE,
+# SHARED (tier I, no variants). Returns 1 with a message on any error.
 tl_conf_load() {
     local conf="$1" v e var id t rc=0
     local -A tl_vt=()
 
     for v in $(compgen -v CASES_ || true); do unset "$v"; done
-    unset VARIANTS PRIMARY CASES XFAIL FRAMES MUTATES POSTCHECK GAME RELEASE SHARED
+    unset VARIANTS PRIMARY CASES XFAIL FRAMES MUTATES POSTCHECK JNEXT_ARGS GAME RELEASE SHARED
 
     if [ ! -f "$conf" ]; then tl_err "$conf: no such file"; return 1; fi
     # shellcheck source=/dev/null
@@ -56,6 +56,7 @@ tl_conf_load() {
     FRAMES=${FRAMES-}
     MUTATES=${MUTATES:-0}
     POSTCHECK=${POSTCHECK-}
+    JNEXT_ARGS=${JNEXT_ARGS-}
 
     if [ -n "$FRAMES" ] && ! [[ "$FRAMES" =~ ^[1-9][0-9]*$ ]]; then
         tl_err "$conf: FRAMES must be a positive integer: '$FRAMES'"; rc=1

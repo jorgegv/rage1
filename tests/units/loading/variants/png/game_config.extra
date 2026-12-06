@@ -1,0 +1,3 @@
+	// U-loading-03: loading screen from a PNG file (written by mkdata.pl:
+	// the PNG of loading.scr)
+	LOADING_SCREEN	PNG=game_data/loading/loading.png WAIT_ANY_KEY=1

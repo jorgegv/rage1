@@ -24,7 +24,8 @@
 #      tests/lib/offsets.c (offsets.sh) and runs tests/lib/buildcheck.pl -u -l
 #   3. preprocesses test.jds (variants/<variant>/test.jds if it exists) with
 #      jdspp.pl --guards u (-I <program dir> -I tests/lib)
-#   4. runs it in JNEXT (tests/lib/jnext.sh, FRAMES frames)
+#   4. runs it in JNEXT (tests/lib/jnext.sh, FRAMES frames, plus the
+#      test.conf's JNEXT_ARGS options, e.g. --tape-realtime)
 #   5. extracts the .pos blocks, compares the captures of every <id>.scr case
 #      (scrcmp.pl), runs POSTCHECK (<program dir>/<POSTCHECK> <variant>
 #      <target> <run dir>, printing CASE lines), and accounts the run
@@ -248,9 +249,10 @@ tu_run() {
     t0=$SECONDS
     status=0
     if perl tests/lib/jdspp.pl "${jdspp_args[@]}" "$jds" >"$dir/jdspp.log" 2>&1; then
+        # shellcheck disable=SC2086  # JNEXT_ARGS is a list of options
         tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" \
             --map "$dir/main.map" --script "$dir/test.jds.out" --frames "$FRAMES" \
-            >>"$dir/jnext.log" 2>&1 || status=$?
+            -- $JNEXT_ARGS >>"$dir/jnext.log" 2>&1 || status=$?
     else
         cat "$dir/jdspp.log" >&2
         tl_err "$prog $v@$t: jdspp.pl failed, the program was not run"
