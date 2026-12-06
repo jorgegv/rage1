@@ -29,6 +29,17 @@
 ; hotzones. Case I-monochrome-screens: the three switches went to screens 0,
 ; 1 and 2 in that order, and hero_handle_hit never ran. No frame number is
 ; used; the frame bound is a watchdog.
+;
+; D-101 (#214) and #199, as in the I-default-trace pair: case
+; I-monochrome-screens-probe reports the #199 probe (always judged);
+; I-monochrome-screens-isr is the D-101 freeze probe (no ISR entry for 100
+; frames while the game loop runs). Whether a correct build freezes depends on
+; its code layout, so the freeze is not XFAIL-listed: when the probe fires,
+; the walk ends and -isr, I-monochrome-screens and I-monochrome-screens.scr
+; report the in-guest verdict XFAIL #214 (TEST-PLAN.md 3.3; a .scr case the
+; script reports is not compared by scrcmp.pl). On a build the #199 probe
+; judges miscompiled (which cannot show D-101) -isr is SKIP #199, and so would
+; be the blocked cases; the others are judged.
 
 #include "tier-i.jds"
 #include "capture.jds"
@@ -38,6 +49,7 @@ var st = 0
 var sw = 0
 var want = 255
 var ok = 1
+var fin = 0
 
 ; frozen enemies
 on execute @@banked:enemy_animate_and_move_all@@ do
@@ -105,12 +117,73 @@ on frame when st == 4 and drv_at do
     set want = 2 set drv_at = 0 set st = 5
 end
 
-; the verdict, once the third capture has been taken and the game resumed
+; the end of the walk, once the third capture has been taken and the game
+; resumed
 on execute @@check_flow_rules@@ when st == 5 and cap_count == 3 do
-    if ok and sw == 3 then
-        log "CASE I-monochrome-screens PASS"
+    set fin = 1
+end
+
+; D-101 freeze probe (as in I-default-win)
+var isr_f = 0
+var isr_it = 0
+on execute @@service_interrupt@@ do
+    set isr_f = FRAME
+    set isr_it = ev_iter
+end
+on frame when fin == 0 and drv_live and isr_f > 0 and FRAME > isr_f + 100 and ev_iter > isr_it + 100 do
+    log "D-101 no interrupt since frame ${isr_f} (${ev_iter - isr_it} game loop iterations since), step ${st}, captures ${cap_count}, hero ${hx},${hy}, IFF1 ${IFF1}"
+    set fin = 2
+end
+
+; #199 probe (as in I-default-win): hero_animate_and_move runs only after
+; do_hero_actions' RUN_ONLY_ONCE_PER_FRAME guard; a build is judged
+; miscompiled when more than 1 call in 20 comes in an already handled frame
+var p199_n = 0
+var p199_rep = 0
+var p199_f = 255
+on execute @@banked:hero_animate_and_move@@ do
+    set p199_n = p199_n + 1
+    if mem[@_current_time + 3] == p199_f then set p199_rep = p199_rep + 1 end
+    set p199_f = mem[@_current_time + 3]
+end
+
+; the verdicts
+var done = 0
+var m199 = 0
+on frame when fin != 0 and done == 0 do
+    set done = 1
+    log "PROBE #199: hero_animate_and_move ran ${p199_n} times, ${p199_rep} of them in an already handled frame"
+    if p199_n >= 20 then
+        if p199_rep * 20 > p199_n then
+            set m199 = 1
+            log "CASE I-monochrome-screens-probe PASS #199 build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+        else
+            log "CASE I-monochrome-screens-probe PASS correct build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+        end
     else
-        log "CASE I-monochrome-screens FAIL switches ${sw} (want 3 to screens 0, 1, 2; see the SWITCH and BAD lines)"
+        log "CASE I-monochrome-screens-probe FAIL only ${p199_n} guarded calls measured"
+    end
+    if fin == 2 then
+        if m199 then
+            log "CASE I-monochrome-screens-isr SKIP #199 probe: per-frame guard miscompiled (${p199_rep} of ${p199_n} repeats), yet no interrupt since frame ${isr_f} (step ${st})"
+            log "CASE I-monochrome-screens SKIP #199 probe: per-frame guard miscompiled, blocked at step ${st} (see I-monochrome-screens-isr)"
+            log "CASE I-monochrome-screens.scr SKIP #199 probe: per-frame guard miscompiled, blocked after ${cap_count} captures"
+        else
+            log "CASE I-monochrome-screens-isr XFAIL #214 D-101: the game froze at step ${st}, no interrupt since frame ${isr_f}"
+            log "CASE I-monochrome-screens XFAIL #214 blocked by the D-101 freeze at step ${st}"
+            log "CASE I-monochrome-screens.scr XFAIL #214 blocked by the D-101 freeze after ${cap_count} captures (not compared)"
+        end
+    else
+        if m199 then
+            log "CASE I-monochrome-screens-isr SKIP #199 probe: per-frame guard miscompiled (${p199_rep} of ${p199_n} repeats), the ISR-dependent timing of D-101 is not exercised"
+        else
+            log "CASE I-monochrome-screens-isr PASS"
+        end
+        if ok and sw == 3 then
+            log "CASE I-monochrome-screens PASS"
+        else
+            log "CASE I-monochrome-screens FAIL switches ${sw} (want 3 to screens 0, 1, 2; see the SWITCH and BAD lines)"
+        end
     end
     exit 0
 end

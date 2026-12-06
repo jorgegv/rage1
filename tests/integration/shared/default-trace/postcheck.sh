@@ -13,18 +13,22 @@
 #
 #   postcheck.sh <run dir>      (the test ID is the run directory's name)
 #
-# Three cases, as I-default-win reports them (D-101, #214; #199): trace.jds
-# ends with the line "TRACE verdict fin F step S probe N R isr I" (fin 1: the
-# walk is done, 2: the D-101 freeze probe fired; N calls of the #199 probe, R
-# of them in an already handled frame):
+# Three cases (D-101, #214; #199): trace.jds ends with the line "TRACE
+# verdict fin F step S probe N R isr I" (fin 1: the walk is done, 2: the
+# D-101 freeze probe fired; N calls of the #199 probe, R of them in an
+# already handled frame):
 #   <id>-probe  the #199 probe measured at least 20 calls (always judged)
 #   <id>-isr    the ISR keeps running (the D-101 freeze probe)
 #   <id>        the run's game-event trace (trace.ev, the EV lines of
 #               tests/lib/tier-i.jds) equals trace.ref, the pair's one
 #               reference, line by line ("#" comment lines skipped); the
-#               first difference is the detail. A frozen walk is not compared
-#               (the trace is truncated): the case fails, blocked by D-101.
-# On a build the probe judges miscompiled (#199) the last two are SKIP #199.
+#               first difference is the detail.
+# Whether a correct build freezes depends on its code layout (D-101 is a lost
+# interrupt), so the freeze is not XFAIL-listed in test.conf: when the freeze
+# probe fired, <id>-isr and <id> (a truncated trace is not compared) report
+# the in-guest verdict XFAIL #214 (TEST-PLAN.md 3.3). A build the #199 probe
+# judges miscompiled cannot show D-101: there <id>-isr is SKIP #199 (and so
+# would be a blocked <id>); <id> is still judged.
 
 set -euo pipefail
 
@@ -48,18 +52,24 @@ else
     echo "CASE $id-probe FAIL only $n guarded calls measured"
 fi
 
-if [ "$n" -ge 20 ] && [ $((rep * 20)) -gt "$n" ]; then
-    echo "CASE $id-isr SKIP #199 probe: per-frame guard miscompiled ($rep of $n repeats), the ISR-dependent timing of D-101 is not exercised"
-    echo "CASE $id SKIP #199 probe: per-frame guard miscompiled, see $id-isr"
-    exit 0
-fi
+m199=0
+if [ "$n" -ge 20 ] && [ $((rep * 20)) -gt "$n" ]; then m199=1; fi
 
 if [ "$fin" = 2 ]; then
-    echo "CASE $id-isr FAIL D-101 the game froze at step $step: no interrupt since frame $isr"
-    echo "CASE $id FAIL blocked by the D-101 freeze at step $step (trace not compared)"
+    if [ "$m199" = 1 ]; then
+        echo "CASE $id-isr SKIP #199 probe: per-frame guard miscompiled ($rep of $n repeats), yet no interrupt since frame $isr (step $step)"
+        echo "CASE $id SKIP #199 probe: per-frame guard miscompiled, blocked at step $step (see $id-isr)"
+    else
+        echo "CASE $id-isr XFAIL #214 D-101: the game froze at step $step, no interrupt since frame $isr"
+        echo "CASE $id XFAIL #214 blocked by the D-101 freeze at step $step (trace not compared)"
+    fi
     exit 0
 fi
-echo "CASE $id-isr PASS"
+if [ "$m199" = 1 ]; then
+    echo "CASE $id-isr SKIP #199 probe: per-frame guard miscompiled ($rep of $n repeats), the ISR-dependent timing of D-101 is not exercised"
+else
+    echo "CASE $id-isr PASS"
+fi
 
 if [ ! -f "$run/trace.ev" ]; then
     echo "CASE $id FAIL no trace.ev in $run"

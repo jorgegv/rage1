@@ -69,6 +69,10 @@ like( $out, qr/^SUMMARY: 7 PASS, 0 FAIL, 1 XFAIL, 0 XPASS, 0 MISSING, 0 SKIP, 0 
 ( $out, $st ) = tl( $two_runs . 'tl_account known 48:sp1 0 "$d/s04-xpass" >/dev/null; tl_summary', "$fixdir/test.conf", $fixdir );
 is( $st, 1, 'summary: one failed run makes it exit 1' );
 like( $out, qr/runs: 2 ok, 1 failed\nRESULT: FAIL$/, 'summary: failed run counted' );
+( $out, $st ) = tl( 'tl_conf_load "$1"; tl_account plain 48:sp1 0 "$2/s39-guest-xfail" >/dev/null; tl_summary', "$fixdir/test.conf", $fixdir );
+is( $st, 0, 'summary: a run with an in-guest XFAIL exits 0' );
+like( $out, qr/^SUMMARY: 2 PASS, 0 FAIL, 1 XFAIL, 0 XPASS, 0 MISSING, 0 SKIP, 0 ERROR; runs: 1 ok, 0 failed$/m,
+    'summary: an in-guest XFAIL counted as XFAIL' );
 ( $out, $st ) = tl( 'tl_summary' );
 is( $st, 1, 'summary: nothing run exits 1' );
 ( $out, $st ) = tl( 'tl_conf_load "$1"; tl_account plain 48:sp1 0 "$2/s09-skip" >/dev/null; echo "$TL_LAST_RUN"', "$fixdir/test.conf", $fixdir );

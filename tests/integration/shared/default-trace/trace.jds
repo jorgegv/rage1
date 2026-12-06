@@ -34,6 +34,11 @@
 ;   iteration late), then the run ends with exit 0.
 ; Screen03 is not entered: its ENTER_SCREEN rule GAME_TIME_LESS_THAN 10
 ; depends on the build's timer (#199).
+;
+; Some correct builds freeze on the way (D-101, #214; which ones depends on
+; the code layout): the freeze probe then ends the run early. The
+; last line, "TRACE verdict ...", carries the outcome and the #199 probe's
+; counts to postcheck.sh, which reports the cases.
 
 #include "tier-i.jds"
 #include "drive.jds"

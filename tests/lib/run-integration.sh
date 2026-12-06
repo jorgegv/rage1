@@ -21,7 +21,9 @@
 #   FRAMES=N            JNEXT exit bound
 #   CASES="..."         cases the run must report; a case <id>.scr is the
 #                       screen comparison of the captures <id>.scr / <id>.<n>.scr
-#                       with ref/, made by tests/lib/scrcmp.pl after the run
+#                       with ref/, made by tests/lib/scrcmp.pl after the run,
+#                       unless the script reported it itself (an in-guest
+#                       XFAIL or SKIP, when a probe saw the run blocked, §3.3)
 #   XFAIL, MUTATES      as in tier U (§3.2, §3.3)
 #   POSTCHECK=script    optional, in the scenario directory; run after the run
 #                       as "script <run-dir>" from the repository root, with
@@ -314,6 +316,8 @@ ti_run() {
     : >"$run/scr.cases"
     for c in $(tl_conf_cases "" ""); do
         [[ "$c" == *.scr ]] || continue
+        # (grep without -q reads all its input: no SIGPIPE under pipefail)
+        tl_case_lines "$run/run.log" "$run/magic.out" | cut -d' ' -f2 | grep -xF "$c" >/dev/null && continue
         if [ "$UPDATE_REFS" = 1 ]; then
             if [ "$status" = 0 ]; then
                 ti_update_refs "$tdir" "$run" "${c%.scr}"

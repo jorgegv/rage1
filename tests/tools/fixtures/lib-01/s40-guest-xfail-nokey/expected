@@ -1,0 +1,4 @@
+PASS    U-x-01 [plain@48:sp1]
+ERROR   U-x-07 [plain@48:sp1] malformed CASE line: 'CASE U-x-07 XFAIL froze at step 9'
+PASS    U-x-02.scr [plain@48:sp1]
+RUN     [plain@48:sp1] FAIL
