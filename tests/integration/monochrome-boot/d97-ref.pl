@@ -17,14 +17,18 @@
 # game_state_reset_initial(), engine/src/game_state.c:97-99), so those cells
 # get attribute 0x00, black on black. The intended screen has the game's
 # GAMEAREA_ATTR (INK_WHITE|PAPER_BLACK, 0x07) in them, the attribute every
-# other btile of the game gets. In the captures, those are exactly the cells
-# with attribute 0x00 and any pixel set (no other cell is drawn black on
-# black); this script sets them to 0x07, in place.
+# other btile of the game gets. In the gameplay, menu and intro captures,
+# those are exactly the cells with attribute 0x00 and any pixel set (106
+# border cells; 144 in the intro, with the box border); this script sets
+# them to 0x07, in place. Not for the loading screen (capture 1 of
+# I-monochrome-menu): it is a picture, with pixels under black-on-black
+# attributes of its own.
 #
 # usage: d97-ref.pl file.scr ...
 #   after "make test-update-refs ONLY=I-monochrome-boot,I-monochrome-menu",
-#   on tests/integration/monochrome-boot/ref/*.scr and
-#   tests/integration/monochrome-menu/ref/*.scr (review the result)
+#   on tests/integration/monochrome-boot/ref/I-monochrome-boot.scr and
+#   tests/integration/monochrome-menu/ref/I-monochrome-menu.{2,3}.scr
+#   (review the result)
 
 use strict;
 use warnings;
