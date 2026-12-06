@@ -382,6 +382,17 @@ runner checks each case against `test.conf`:
   `CASE <id> SKIP #<issue>` until it is decided), always with the reason; a
   run in which every runtime case (not `B-nn`, which always report) is
   skipped, or with no case listed or reported, fails.
+- An **in-guest XFAIL**, `CASE <id> XFAIL #<issue> <detail>`, is accounted
+  XFAIL whether or not `XFAIL=` lists the case (once; a case listed and
+  reported so is not counted twice); without a `#<issue>` key it is a
+  malformed line (ERROR, as a SKIP without a reason). It is only for a known
+  defect whose appearance depends on the build's layout, so that a static
+  `XFAIL=` listing would XPASS on the builds that do not show it: the
+  script reports it only when a probe has seen the defect's signature in
+  that run (since task 41: D-101's freeze, no ISR entry for 100 frames while
+  the game loop runs, in `I-default-trace`, `I-default_jsp-trace`,
+  `I-monochrome-screens`), and otherwise judges the case. A defect that
+  shows on every correct build stays `XFAIL=`-listed (`I-default-win`).
 - A part of a case whose expected verdict differs from the rest (an
   undecided behaviour that reports SKIP, a known defect that is XFAIL) is a
   case of its own, `<id>-<aspect>` (e.g. `U-hero-03-rb`, `B-03-zxtarget`),
@@ -1084,7 +1095,11 @@ each file below has the details.
   reports it `SKIP #199` when its in-guest probe finds the miscompile: a SKIP
   verdict is never matched against the XFAIL list, so no XPASS. testlib fails
   a run whose cases are all SKIP, so such a scenario keeps one judged case
-  (`I-default-win-probe`).
+  (`I-default-win-probe`). Where whether a correct build shows such a
+  defect depends on its layout (D-101 in the task 41 tests), the case is not
+  listed: the script reports the in-guest verdict `XFAIL #<issue>` when its
+  probe saw the defect (§3.3), and a `<id>.scr` case it reports itself is not
+  compared by `scrcmp.pl`.
 
 ---
 
@@ -1286,7 +1301,7 @@ D-21). Fixture-driven, no emulator:
 
 | ID | Pri | Test |
 |---|---|---|
-| T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → run FAIL even when XFAIL-listed if the variant has other runtime cases (every XFAIL case reported, task 7), XFAIL when another XFAIL case is unreported or when the case is alone in its variant; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL. Grows with tasks 2, 5, 7 and 8 |
+| T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → run FAIL even when XFAIL-listed if the variant has other runtime cases (every XFAIL case reported, task 7), XFAIL when another XFAIL case is unreported or when the case is alone in its variant; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL; an in-guest `XFAIL #<issue>` → XFAIL, unlisted or listed (counted once), and without the key → ERROR (task 41). Grows with tasks 2, 5, 7 and 8 |
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract` |
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
@@ -2710,7 +2725,16 @@ directory's name.
   equal it line by line. Screen03 is not entered (its `GAME_TIME_LESS_THAN 10`
   rule depends on the build's timer, #199). D-42 (#183) does not touch the
   trace (game events do not depend on where text is printed): no XFAIL, and
-  I-default_jsp-trace was taken off D-42's test list (§10).
+  I-default_jsp-trace was taken off D-42's test list (§10). D-101 (#214)
+  does: some correct builds of `default` freeze on the way back (route step
+  9), which ones depending on the code layout (table below). The pair
+  carries `I-default-win`'s two probes, and `postcheck.sh` reports three
+  cases per game: `<id>-probe` (the #199 probe, always judged), `<id>-isr`
+  (the freeze probe) and `<id>` (the trace). A frozen walk reports `-isr`
+  and the trace as the in-guest verdict `XFAIL #214` (§3.3; a truncated
+  trace is not compared), an unfrozen one judges both; on a build the #199
+  probe judges miscompiled `-isr` is `SKIP #199` and the trace is judged.
+  SP1/JSP parity is thus judged wherever both halves run to the end.
 - **I-monochrome-screens**: the same frozen enemies; a walk Screen02 →
   Screen01 → Screen02 → Screen03 (entered once `game_time` ≥ 10, for the
   same rule), each warp entered from above. Every
@@ -2727,7 +2751,14 @@ directory's name.
   FAIL; on `.3` also Screen03's animated Fire and Clock btiles (`monochrome`
   builds with `BUILD_FEATURE_ANIMATED_BTILES`, contrary to §3.8's note that
   no game has animated btiles). References: the container captures (§3.10),
-  each looked at as a PNG.
+  each looked at as a PNG. The same two probes as the trace pair
+  (`monochrome` is 128K and uses `memory_switch_bank`): cases
+  `I-monochrome-screens-probe` and `-isr`; a frozen walk reports `-isr`,
+  `I-monochrome-screens` and `I-monochrome-screens.scr` `XFAIL #214` from the
+  script (the runner then does not run `scrcmp.pl` for that `.scr` case). No
+  build measured froze here; the frozen path was checked with a scratch
+  script whose probe fires after the first capture (three XFAIL #214, no
+  comparison).
 - **I-blobs-bindata** (`postcheck.pl`): at the first entry of
   `@@codeset0:my_user_init@@` (codeset 0 is paged in; called before the
   menu) the script checks that the 0xC000 slot maps the page of
@@ -2740,12 +2771,29 @@ directory's name.
   source, not datagen's own bytes (which would only compare datagen with
   itself), and no z88dk tool is needed on the JNEXT host (CI's JNEXT job has
   none).
-- **Host and container**: a clean copy of the branch (`git archive` of HEAD
-  and of `external/jsp`) built in the pinned container, then run on the host
-  with `NOBUILD=1`, gives the same verdicts as the host's own builds (7 PASS);
-  the three `I-monochrome-screens` captures are byte-identical in both, and
-  the two traces are identical. No verdict depends on #199 (game state and
-  tick counts only; Screen03 waits for `game_time` ≥ 10, whatever its rate).
+- **Host and container**: clean copies of the branch (`git archive` of HEAD
+  and of `external/jsp`) built in the pinned container at different paths
+  (the builds differ, so does the layout), then run on the host with
+  `NOBUILD=1`. The audio, bindata and screens verdicts equal the host's;
+  the three `I-monochrome-screens` captures are byte-identical everywhere,
+  and every trace that ran to the end is identical. The verdicts differ only
+  by the probes: SKIP #199 on the host, PASS or XFAIL #214 on correct builds.
+  Freeze probe (`-isr`) per build:
+
+  | build | `I-default-trace` | `I-default_jsp-trace` | `I-monochrome-screens` |
+  |---|---|---|---|
+  | host z88dk v23854 | #199 build (≈250 of 883 repeats): SKIP #199, trace PASS | correct (≈10 of 867): PASS, trace PASS | #199 build (80 of 208): SKIP #199, PASS |
+  | container, copy 1 | correct, no freeze: PASS, trace PASS | PASS | PASS |
+  | container, copy 2 | correct, frozen at step 9 (frame 957): XFAIL #214 | PASS | PASS |
+  | container, copy 3 (longer path) | frozen at step 9 (frame 959): XFAIL #214 | not built | not built |
+  | container, copy 4 | frozen at step 9 (frame 970): XFAIL #214 | PASS | PASS |
+  | container, copy 5 (longer path) | frozen at step 9 (frame 959): XFAIL #214 | PASS | PASS |
+
+  Copies 4 and 5 also ran `I-default-win`: frozen at step 10 (frames 1190
+  and 1285), its six cases XFAIL #214 as listed. Summaries of copies 4 and 5
+  (the six tests plus `I-default-win`): 12 PASS, 8 XFAIL each. A static
+  `XFAIL=` listing would XPASS on copy 1 and on every `default_jsp` build,
+  hence the in-guest XFAIL (§3.3).
 - **Times**: no new game build (the five games already had tier I runs); the
   six runs take about 25 s of JNEXT in all. Verdict frames (container
   builds): 141 (`bindata`), 259 (`vortex2-audio`), 738 (`monochrome-screens`),
@@ -2759,7 +2807,12 @@ directory's name.
   background test `rand() <= probability` made `<` (`map.c`):
   `I-monochrome-screens.scr` FAIL (captures 1 and 2); one byte of the
   compressed blob flipped after compression (`datagen.pl`):
-  `I-blobs-bindata` FAIL (6912 bytes that are not the source).
+  `I-blobs-bindata` FAIL (6912 bytes that are not the source). The trace and
+  screens mutants were run again with the probes in place: same FAILs (the
+  traces and the `.scr` are judged on host builds; `-isr` SKIP #199 there).
+  In `I-blobs-bindata` a wrong page now logs no dump (the dump is in the
+  `else` branch of the page check; with the page off by one: FAIL, no
+  dump).
 
 ---
 
@@ -3181,7 +3234,7 @@ D-53 (§1).
 | D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B) | U-banking-02-init |
 | D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading) | U-loading-03 |
 | D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1) | I-monochrome-boot.scr, I-monochrome-menu.scr |
-| D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214 | run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS) | I-default-win |
+| D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214 | run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -3264,7 +3317,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42); found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213).
 40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`. As built (#163): §7 rows and §3.10 "As built"; shared helper `tests/lib/drive.jds`; `I-default-win` keeps the hero immune (`MUTATES=1`); `I-mapgen-warps` takes the 10 reachable warps of 14 (D-51); found D-101 (#214: `I-default-win` freezes on correct builds, XFAIL #214 there, SKIP #199 by an in-guest probe on builds with the #199 miscompile; checked: host SKIP, container XFAIL, container with a curing `halt` mutant XPASS); D-37 not reproduced by `I-default-lose`.
-41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`. As built (#164): §7 "As built (task 41)"; new tier I `test.conf` key `AUDIO_LOG`; the audio runs compare against the sound program's generator references (`tests/units/sound/ref/`); the trace pair and `I-monochrome-screens` freeze the enemies (`MUTATES=1`); `I-monochrome-screens` masks the D-97 menu border; `I-blobs-bindata` decompresses the dump in its POSTCHECK; no new defect; D-42 no longer lists `I-default_jsp-trace`.
+41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`. As built (#164): §7 "As built (task 41)"; new tier I `test.conf` key `AUDIO_LOG`; the audio runs compare against the sound program's generator references (`tests/units/sound/ref/`); the trace pair and `I-monochrome-screens` freeze the enemies (`MUTATES=1`); `I-monochrome-screens` masks the D-97 menu border; `I-blobs-bindata` decompresses the dump in its POSTCHECK; no new defect; D-42 no longer lists `I-default_jsp-trace`; D-101 (#214) freezes some container builds of `default` in the trace walk, depending on the layout: testlib accepts an in-guest `XFAIL #<issue>` (§3.3, T-lib-01 s39–s41), which the trace pair and `I-monochrome-screens` report when their freeze probe fires (cases `-probe`, `-isr`; SKIP #199 for `-isr` on builds with the miscompile).
 
 **Phase 5 — nightly, performance, soak (tier P)**
 
