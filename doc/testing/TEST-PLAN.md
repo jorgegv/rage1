@@ -2860,7 +2860,7 @@ copy them). The run, with no wait on game state:
   average from partial sums logged every 1000 iterations and added up by
   `check.pl`. FAIL when the worst or the average is more than the threshold
   (15 %) above the budget, or the game has no budget; a figure more than
-  15 % below its budget passes with "lower the budget". The loop does not
+  15 % below its budget passes with "under budget". The loop does not
   `HALT`, so the average mixes iterations that run the per-frame steps and
   idle ones, and it depends on D-54: **the budgets come from the CI
   container's builds** (z88dk v22110; JNEXT 1.5.1 and 1.5.0 give the same
@@ -2873,6 +2873,36 @@ copy them). The run, with no wait on game state:
   `current_time.frame`; more than half mismatched means D-54 (host: all, or all
   but one, of 980–15 000 checks; container: 0–7 of 980–2900, an ISR between
   the store and the call).
+- **P-01 budgets are maxima over builds (#216).** Container builds of one
+  commit differ in data layout (datagen's output order, D-02); the layout
+  changes the run's timing and, it seems, the run's events (`srand` is
+  seeded from `current_time` at game start; the event behind the worst's
+  upper values was not identified). Over 12 independent container builds
+  of the same commit (2026-12-06) the worst iteration spread
+  (max − min) / min was 55–80 % on `blobs` (2.77–4.52 M), `crumbs`,
+  `default` (2.68–4.82 M), `monochrome` and `vortex2`, 0–3 % on the others;
+  the average 85 % on `blobs` (21.9–40.5 k), 34–62 % on `crumbs`,
+  `damage_mode`, `default`, `monochrome`, 10–16 % on `get_weapon` and
+  `vortex2`, ≤ 1 % on the rest. The worst takes a few discrete values per
+  game, so a single build is not a budget (the first budgets were, and the
+  nightly failed `blobs` +63 %, `monochrome` +58 %). Each budget is the
+  maximum of each column over those 12 builds' `budgets.measured`
+  (per-game table in `tests/perf/budgets.txt`), the threshold stays 15 %;
+  to re-record, take at least 8 fresh container builds. Checked on 4
+  further container builds: P-01 passed on all 13 games each time, the
+  highest figure +1.1 % over its budget (`default` average). Fixing the
+  seed and anchoring the input to the game start (as tier I does) was tried
+  and rejected: on 4 builds the worst still spread 38–55 % (`monochrome`,
+  `vortex2`, `default_jsp`) and the average 16–25 % (`blobs`,
+  `damage_mode`, `get_weapon`, `monochrome`, `vortex2`). Cost: on a game
+  with a spread, a regression is caught only when it lifts that build's
+  figure 15 % above the largest layout's (task 42's +100-step loop mutant
+  added about 26 k T-states to `minimal`'s average: by arithmetic, not
+  re-run, that is over 15 % of every average budget but `default_jsp`'s,
+  even on the lowest `blobs` layout); on the games without a spread the
+  rule is as tight as before. On the games with a spread a figure more
+  than 15 % under budget is normal, so it passes with "under budget", not
+  a request to lower the budget.
 - P-02: every ISR from the first `interrupt_enable_periodic_isr_tasks` to
   the end of the window, `service_interrupt` to `@@isr_reti@@`, in two
   classes: with the tracker (`tracker_specific_do_periodic_tasks` ran in it)
@@ -2887,9 +2917,10 @@ copy them). The run, with no wait on game state:
   is not used): datagen's formula is exact for the largest screen. JSP
   games allocate nothing (their sprites come from a static pool), yet
   reserve the heap.
-- Figures (container budgets; host v23854 in brackets where it differs by
-  more than 2 %): worst iteration 0.55 M (`minimal`, `sub_bufs_*`) to 5.8 M
-  T-states (`default_jsp`; a screen switch with a dataset change), average
+- Figures (container builds of the first budgets, task 42; host v23854 in
+  brackets where it differs by more than 2 %): worst iteration 0.55 M
+  (`minimal`, `sub_bufs_*`) to 5.8 M T-states (`default_jsp`; a screen
+  switch with a dataset change), average
   2.7 k–210 k (host 14 k–216 k: D-54 runs the steps in most iterations);
   ISR 547 T-states average (648 worst) in games without a tracker, 1190 in
   the menus of tracker games, 4334–4968 average and 7622–8942 worst with
