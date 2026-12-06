@@ -1,0 +1,189 @@
+; tests/lib/drive.jds - keyboard driving of a game for tier I gameplay
+; scenarios (TEST-PLAN.md 3.8, 7). Include it after tier-i.jds:
+;
+;     #include "tier-i.jds"
+;     #include "drive.jds"
+;
+; Scenarios are driven by state, never by frame numbers (#199 changes the
+; frame timing of a build): every frame this file compares the hero's position
+; with a target and holds the keys that bring it there. The games use the
+; default keyboard controller (Q A O P, SPACE fire); the menu and the "press a
+; key" waits are answered here too.
+;
+; 1. Start-up: every entry of in_wait_key (loading screen, intro, game end,
+;    game over) gets an "m" pulse (a key no game uses), at most one every
+;    20 frames; every in_inkey loop (the menus that wait for '1') gets a "1"
+;    pulse while drv_menu is 1 (the default). Games whose menu does not wait
+;    are not affected.
+;
+; 2. Steering, while drv_on is 1: towards (drv_x, drv_y), holding the keys of
+;    the axes that are more than drv_tol pixels away; drv_axis 0 moves both
+;    axes at once, 1 moves X first, 2 moves Y first. drv_at is 1 when the hero
+;    is within drv_tol of the target on both axes. A hero that does not move
+;    in 25 frames with game-loop iterations (a screen switch has none) while
+;    it is not there is blocked: the axis order is swapped (1 <-> 2; 0
+;    becomes 1), which walks round a single obstacle. With drv_wall 1 the
+;    target lies inside an obstacle on purpose: 8 such frames count as
+;    arrival (drv_at 1), which puts the hero exactly against it. drv_man holds extra
+;    keys (bit 0 Q, 1 A, 2 O, 3 P, 4 SPACE) and drv_fire 1 holds SPACE.
+;    Steering only runs between run_main_game_loop and the game's own
+;    GAME_END / GAME_OVER function (drv_live; tier-i.jds's endgame.jds
+;    counters), then every key is released.
+;
+; 3. Hunting, while hunt_on is 1 (instead of steering): enemy hunt_k of the
+;    current screen. The hero lines up with it on X (within 3 px), then moves
+;    vertically towards it until 18 px away, facing it (X is aimed 4 px
+;    ahead of the enemy's motion), and holds fire while the enemy is in line
+;    with the way the hero faces (bullets fly in the last direction moved).
+;    hunt_alive is the enemy's F_ENEMY_ACTIVE flag. With hunt_lane != 0 the hero stays
+;    on the row hunt_lane (it only turns to face the enemy, which moves it a
+;    step), so it can be kept in a lane free of obstacles. This walks into
+;    the enemy: use it only with a hero that cannot be hit (I-default-win).
+;
+; Hero position: hx, hy (integer pixels, updated every frame).
+
+var drv_live = 0
+var drv_menu = 1
+var drv_on = 0
+var drv_x = 0
+var drv_y = 0
+var drv_tol = 2
+var drv_axis = 0
+var drv_man = 0
+var drv_fire = 0
+var drv_at = 0
+var drv_want = 0
+var drv_held = 0
+var drv_mx = 0
+var drv_my = 0
+var drv_wk = 0
+var drv_sx = 0
+var drv_sy = 0
+var drv_stuck = 0
+var drv_iters = 0
+var drv_wall = 0
+var drv_lx = 0
+var drv_ly = 0
+var hx = 0
+var hy = 0
+
+var hunt_on = 0
+var hunt_k = 0
+var hunt_e = 0
+var hunt_x = 0
+var hunt_y = 0
+var hunt_alive = 0
+var hunt_dir = 0
+var hunt_lane = 0
+var hunt_px = 0
+var hunt_lead = 0
+var hunt_tx = 0
+var hunt_ld = 0
+var hunt_fire = 0
+
+on execute @@opt:asm_in_wait_key@@ when FRAME > drv_wk + 20 do
+    press "m" for 5
+    set drv_wk = FRAME
+end
+
+on execute @@opt:asm_in_inkey@@ when drv_menu and FRAME > drv_wk + 20 do
+    press "1" for 5
+    set drv_wk = FRAME
+end
+
+on execute @@run_main_game_loop@@ do set drv_live = 1 end
+on execute @@check_flow_rules@@ do set drv_iters = drv_iters + 1 end
+
+on frame when drv_live do
+    set hx = mem[@game_state + OFF_HERO_X]
+    set hy = mem[@game_state + OFF_HERO_Y]
+    set drv_want = drv_man
+    if drv_fire then set drv_want = drv_want | 16 end
+    if drv_on then
+        set drv_mx = 0
+        set drv_my = 0
+        if hx + drv_tol < drv_x then set drv_mx = 8 end
+        if hx > drv_x + drv_tol then set drv_mx = 4 end
+        if hy + drv_tol < drv_y then set drv_my = 2 end
+        if hy > drv_y + drv_tol then set drv_my = 1 end
+        if drv_axis == 1 and drv_mx != 0 then set drv_my = 0 end
+        if drv_axis == 2 and drv_my != 0 then set drv_mx = 0 end
+        set drv_want = drv_want | drv_mx | drv_my
+        if drv_mx == 0 and drv_my == 0 then set drv_at = 1 else set drv_at = 0 end
+        ; blocked by an obstacle: no move for 25 frames with keys held swaps
+        ; the order of the axes
+        if drv_x != drv_lx or drv_y != drv_ly then
+            set drv_stuck = 0
+            set drv_lx = drv_x
+            set drv_ly = drv_y
+        end
+        if drv_iters != 0 then
+            if drv_at == 0 and hx == drv_sx and hy == drv_sy then
+                set drv_stuck = drv_stuck + 1
+            else
+                set drv_stuck = 0
+            end
+            set drv_sx = hx
+            set drv_sy = hy
+        end
+        if drv_wall and drv_stuck >= 8 then set drv_at = 1 end
+        if drv_wall == 0 and drv_stuck >= 25 then
+            if drv_axis == 1 then set drv_axis = 2 else set drv_axis = 1 end
+            set drv_stuck = 0
+            log "DRIVE stuck at ${hx},${hy} going to ${drv_x},${drv_y}: axis ${drv_axis}"
+        end
+    end
+    if hunt_on then
+        set hunt_e = mem16[mem16[@game_state + OFF_CURRENT_SCREEN_PTR] + OFF_SCREEN_ENEMIES] + hunt_k * SIZE_ENEMY_INFO
+        set hunt_x = mem[hunt_e + OFF_ENEMY_X]
+        set hunt_y = mem[hunt_e + OFF_ENEMY_Y]
+        set hunt_alive = mem[mem16[@game_state + OFF_ASSET_STATE_TABLE_PTR] + mem[hunt_e + OFF_ENEMY_STATE_INDEX] * SIZE_ASSET_STATE] & 1
+        if hunt_x > hunt_px then set hunt_lead = 4 end
+        if hunt_x < hunt_px then set hunt_lead = -4 end
+        set hunt_px = hunt_x
+        set hunt_tx = hunt_x + hunt_lead
+        if hunt_tx > hx + 2 or hx > hunt_tx + 2 then
+            if hunt_tx > hx + 2 then set drv_want = drv_want | 8 else set drv_want = drv_want | 4 end
+            if hunt_lane and hy + 2 < hunt_lane then set drv_want = drv_want | 2 end
+            if hunt_lane and hy > hunt_lane + 2 then set drv_want = drv_want | 1 end
+        else
+            if hunt_y < hy then set hunt_dir = 1 else set hunt_dir = 2 end
+            if hunt_lane == 0 and hunt_dir == 1 and hy > hunt_y + 18 then set drv_want = drv_want | 1 end
+            if hunt_lane == 0 and hunt_dir == 2 and hunt_y > hy + 18 then set drv_want = drv_want | 2 end
+            if mem[@game_state + OFF_HERO_LAST_DIR] != hunt_dir then set drv_want = drv_want | hunt_dir end
+        end
+        ; fire when the enemy is in line with the way the hero faces
+        set hunt_ld = mem[@game_state + OFF_HERO_LAST_DIR]
+        set hunt_fire = 0
+        if hunt_x + 6 >= hx and hunt_x <= hx + 6 then
+            if hunt_ld == 1 and hunt_y < hy then set hunt_fire = 1 end
+            if hunt_ld == 2 and hunt_y > hy then set hunt_fire = 1 end
+        end
+        if hunt_y + 6 >= hy and hunt_y <= hy + 6 then
+            if hunt_ld == 4 and hunt_x < hx then set hunt_fire = 1 end
+            if hunt_ld == 8 and hunt_x > hx then set hunt_fire = 1 end
+        end
+        if hunt_fire then set drv_want = drv_want | 16 end
+    end
+    set drv_iters = 0
+    if (drv_want ^ drv_held) & 1 then if drv_want & 1 then press "q" else release "q" end end
+    if (drv_want ^ drv_held) & 2 then if drv_want & 2 then press "a" else release "a" end end
+    if (drv_want ^ drv_held) & 4 then if drv_want & 4 then press "o" else release "o" end end
+    if (drv_want ^ drv_held) & 8 then if drv_want & 8 then press "p" else release "p" end end
+    if (drv_want ^ drv_held) & 16 then if drv_want & 16 then press "space" else release "space" end end
+    set drv_held = drv_want
+end
+
+; the end of a game (the GAME_END / GAME_OVER function, endgame.jds): every
+; key up, steering and hunting off
+var drv_ends = 0
+on frame when ev_game_end + ev_game_over != drv_ends do
+    set drv_ends = ev_game_end + ev_game_over
+    set drv_live = 0
+end
+on frame when drv_live == 0 and drv_held != 0 do
+    release "q" release "a" release "o" release "p" release "space"
+    set drv_held = 0
+    set drv_on = 0
+    set hunt_on = 0
+end
