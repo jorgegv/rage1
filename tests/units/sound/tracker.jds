@@ -1,0 +1,46 @@
+; sound, tracker variants (included by variants/arkos2 and variants/vortex2
+; test.jds): one AUD TICK per ISR entry once the song has started (the
+; tracker ticks once per interrupt, in the ISR); BEGIN 1 at the engine's
+; first tracker_start (game start, IN_GAME_SONG), BEGIN n at the guest's
+; rt_mark( n ); MARK rulefx when the TRACKER_PLAY_FX rule action runs.
+; U-sound-06: the ISR's span from its entry to its RETI (@@isr_reti@@, from
+; the ISR's listing), worst case over the run, which plays the whole of
+; game_song (SONG_TICKS ticks, read from the guest's snd_song_ticks) with the
+; player running (muted == 0, banked); it must stay below one 128K frame,
+; 228 x 311 = 70908 T-states (567264 master cycles; CYCLE differences are
+; exact across its 32-bit wrap).
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var t_isr = 0
+var isr_max = 0
+var isr_n = 0
+var started = 0
+
+on execute @service_interrupt do
+    set t_isr = CYCLE
+    if started then log "AUD TICK" end
+end
+
+on execute @@isr_reti@@ do
+    if CYCLE - t_isr > isr_max then set isr_max = CYCLE - t_isr end
+    if started and phys[@@banked:muted:page@@, @@banked:muted:addr@@ & 0x1FFF] == 0 then set isr_n = isr_n + 1 end
+end
+
+on execute @@banked:tracker_start@@ once do
+    log "AUD BEGIN 1"
+    set started = 1
+end
+
+on execute @rt_mark do log "AUD BEGIN ${L}" end
+
+on execute @do_rule_action_tracker_play_fx do log "AUD MARK rulefx" end
+
+on execute @rt_done do
+    if isr_n >= mem16[@snd_song_ticks] and isr_max < 567264 then
+        log "CASE U-sound-06 PASS"
+    else
+        log "CASE U-sound-06 FAIL check=1 got=${isr_max / 8} want=70908 ticks=${isr_n} song=${mem16[@snd_song_ticks]}"
+    end
+    log "rt_done at frame ${FRAME}, ISR max ${isr_max / 8} T-states"
+    exit 0
+end
