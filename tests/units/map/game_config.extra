@@ -1,0 +1,7 @@
+	// test hooks (game_src/map_tests.c)
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=map_user_game_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=map_user_game_loop
+	// Screen03 (U-map-05, U-map-07): its title, item and crumb
+	TITLE_AREA	TOP=22 LEFT=8 BOTTOM=22 RIGHT=23
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
+	CRUMB_TYPE	NAME=Pill BTILE=Pill

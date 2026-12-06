@@ -1,0 +1,24 @@
+; map, variant base: the guest drives every scenario
+; (game_src/map_tests.c), reports every case and ends at rt_done. At
+; rt_mark 5 Screen03 is drawn and stays still for 30 iterations: the
+; script pauses the game there and captures U-map-05.scr (capture.jds).
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+#include "capture.jds"
+
+on execute @rt_mark when L == 5 and cap_state == 0 and cap_count == 0 do
+    press "y"
+    set cap_state = 1
+end
+
+on frame when cap_state == 3 do
+    screenshot "U-map-05.scr"
+    screenshot "U-map-05.png"
+    log "POS U-map-05 BEGIN"
+    set cap_state = 4
+end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME} captures=${cap_count}"
+    exit 0
+end
