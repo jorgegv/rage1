@@ -1,0 +1,3 @@
+	// test hook (game_src/loading_tests.c): U-loading-04 (variant bindata),
+	// then rt_done
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=ld_user_game_init
