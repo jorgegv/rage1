@@ -1,0 +1,198 @@
+; I-damage_mode-health (TEST-PLAN.md 7): games/damage_mode's advanced damage
+; mode: the health display follows the health, a hit makes the hero immune
+; for a while, and the hero dies when the health reaches 0.
+;
+; The game as shipped: DAMAGE_MODE HEALTH_MAX=10 ENEMY_DAMAGE=2
+; IMMUNITY_PERIOD=100, 3 lives; HEALTH_DISPLAY_FUNCTION my_hero_display_health
+; prints "H:" and i8toa(health) (3 digits) at the start of the DEBUG_AREA
+; (character row 0, columns 1-15, custom charset game_data/png/cinema.ch8);
+; one ghost on Screen02 (the initial screen), starting at (50,108).
+;
+; The hero chases the ghost (steering to its position every frame, never
+; firing) and keeps chasing it while immune, so it runs into it then too. It
+; stays above y 112, away from the Stairs hotzones (rows 17-18), which would
+; warp it to another screen.
+; Expected, from the .gdata values: hits 1-4 take the health 10 -> 8 -> 6 ->
+; 4 -> 2; hit 5 (health 2 - 2 = 0) kills the hero.
+;
+; I-damage_mode-health passes when
+;   - at the start health is 10 and lives 3;
+;   - every hit (hero_handle_hit) comes with F_HERO_IMMUNE (0x04) clear;
+;   - after a hit that leaves health > 0: health is 2 less, lives the same,
+;     F_HERO_IMMUNE set and immunity_timer 100;
+;   - after the hit that takes it to 0: lives 1 less, health 10 again, the
+;     hero back at its start (20,20) and the ghost at (50,108);
+;   - at every iteration F_HERO_IMMUNE is set iff immunity_timer is not 0,
+;     and the hero overlapped the ghost while immune at least once;
+;   - my_hero_display_health is called at the start and after each hit with
+;     the new health, and within 5 iterations character cells 3-5 of row 0
+;     show its 3 digits: each cell's 8 pixel bytes are compared, through a
+;     hash (b0*3^7 + b1*3^6 + ... + b7), with the glyph of the digit in
+;     cinema.ch8 (byte (code - 32) * 8 on).
+
+#include "tier-i.jds"
+#include "drive.jds"
+
+; glyph hashes of '0' '1' '2' '4' '6' '8' in cinema.ch8
+var g0 = 275766
+var g1 = 230484
+var g2 = 383658
+var g4 = 147162
+var g6 = 287472
+var g8 = 510708
+
+var st = 0
+var nh = 0
+var h0 = 0
+var l0 = 0
+var pend = 0
+var dead = 0
+var ov_imm = 0
+var en = 0
+var ex = 0
+var ey = 0
+var hp = 0
+var lv = 0
+var fl = 0
+var tm = 0
+var px = 0
+var py = 0
+var calls = 0
+var dv = 0
+var dchk = 0
+var shown = 0
+var c3 = 0
+var c4 = 0
+var c5 = 0
+var x4 = 0
+var x5 = 0
+
+on execute @@my_hero_display_health@@ do
+    set calls = calls + 1
+    set dv = mem[@game_state + OFF_HERO_HEALTH]
+    set dchk = 5
+end
+
+on execute @@hero_handle_hit@@ do
+    set nh = nh + 1
+    set h0 = mem[@game_state + OFF_HERO_HEALTH]
+    set l0 = mem[@game_state + OFF_HERO_LIVES]
+    log "HIT ${nh}: health ${h0} lives ${l0} hero flags 0x${mem[@game_state + OFF_HERO_FLAGS]:x2} at ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]}"
+    if mem[@game_state + OFF_HERO_FLAGS] & 0x04 then
+        log "CASE I-damage_mode-health FAIL hit ${nh} while F_HERO_IMMUNE is set"
+        exit 0
+    end
+    set pend = 1
+end
+
+on frame when ev_game_over do
+    log "CASE I-damage_mode-health FAIL game over"
+    exit 0
+end
+
+; per iteration: the state after a hit, the immunity flag and timer, overlaps
+on execute @@check_flow_rules@@ when ev_iter >= 2 do
+    set hp = mem[@game_state + OFF_HERO_HEALTH]
+    set lv = mem[@game_state + OFF_HERO_LIVES]
+    set fl = mem[@game_state + OFF_HERO_FLAGS]
+    set tm = mem[@game_state + OFF_HERO_IMMUNITY_TIMER]
+    set px = mem[@game_state + OFF_HERO_X]
+    set py = mem[@game_state + OFF_HERO_Y]
+    set en = mem16[mem16[@game_state + OFF_CURRENT_SCREEN_PTR] + OFF_SCREEN_ENEMIES]
+    set ex = mem[en + OFF_ENEMY_X]
+    set ey = mem[en + OFF_ENEMY_Y]
+    if (fl & 0x04 and tm == 0) or ((fl & 0x04) == 0 and tm != 0) then
+        log "CASE I-damage_mode-health FAIL hero flags 0x${fl:x2} with immunity_timer ${tm}"
+        exit 0
+    end
+    if fl & 0x04 and ex + 12 > px and px + 12 > ex and ey + 12 > py and py + 12 > ey then
+        set ov_imm = ov_imm + 1
+    end
+    if pend then
+        set pend = 0
+        log "AFTER HIT ${nh}: health ${hp} lives ${lv} hero flags 0x${fl:x2} timer ${tm} hero ${px},${py} ghost ${ex},${ey} display calls ${calls} value ${dv}"
+        if h0 > 2 then
+            if hp != h0 - 2 or lv != l0 or (fl & 0x04) == 0 or tm != 100 or dv != h0 - 2 then
+                log "CASE I-damage_mode-health FAIL after hit ${nh} (health ${h0}): expected health ${h0 - 2}, lives ${l0}, F_HERO_IMMUNE, timer 100, display ${h0 - 2}"
+                exit 0
+            end
+        else
+            if lv != l0 - 1 or hp != 10 or px != 20 or py != 20 or ex != 50 or ey != 108 or dv != 10 then
+                log "CASE I-damage_mode-health FAIL after the fatal hit ${nh} (health ${h0}): expected lives ${l0 - 1}, health 10, hero at 20,20, ghost at 50,108, display 10"
+                exit 0
+            end
+            set dead = 1
+        end
+    end
+end
+
+; the health display: cells 3-5 of character row 0 against cinema.ch8
+on execute @@check_flow_rules@@ when dchk > 0 and ev_iter >= 2 do
+    set c3 = mem[0x4003]
+    set c3 = c3 * 3 + mem[0x4103]
+    set c3 = c3 * 3 + mem[0x4203]
+    set c3 = c3 * 3 + mem[0x4303]
+    set c3 = c3 * 3 + mem[0x4403]
+    set c3 = c3 * 3 + mem[0x4503]
+    set c3 = c3 * 3 + mem[0x4603]
+    set c3 = c3 * 3 + mem[0x4703]
+    set c4 = mem[0x4004]
+    set c4 = c4 * 3 + mem[0x4104]
+    set c4 = c4 * 3 + mem[0x4204]
+    set c4 = c4 * 3 + mem[0x4304]
+    set c4 = c4 * 3 + mem[0x4404]
+    set c4 = c4 * 3 + mem[0x4504]
+    set c4 = c4 * 3 + mem[0x4604]
+    set c4 = c4 * 3 + mem[0x4704]
+    set c5 = mem[0x4005]
+    set c5 = c5 * 3 + mem[0x4105]
+    set c5 = c5 * 3 + mem[0x4205]
+    set c5 = c5 * 3 + mem[0x4305]
+    set c5 = c5 * 3 + mem[0x4405]
+    set c5 = c5 * 3 + mem[0x4505]
+    set c5 = c5 * 3 + mem[0x4605]
+    set c5 = c5 * 3 + mem[0x4705]
+    if dv >= 10 then set x4 = g1 else set x4 = g0 end
+    set x5 = g0
+    if dv % 10 == 2 then set x5 = g2 end
+    if dv % 10 == 4 then set x5 = g4 end
+    if dv % 10 == 6 then set x5 = g6 end
+    if dv % 10 == 8 then set x5 = g8 end
+    if c3 == g0 and c4 == x4 and c5 == x5 then
+        log "DISPLAY shows health ${dv}"
+        set dchk = 0
+        set shown = shown + 1
+    else
+        set dchk = dchk - 1
+        if dchk == 0 then
+            log "CASE I-damage_mode-health FAIL the display does not show health ${dv} (cell hashes ${c3} ${c4} ${c5}, expected ${g0} ${x4} ${x5})"
+            exit 0
+        end
+    end
+end
+
+; ---- the chase ----------------------------------------------------------
+on execute @check_flow_rules when st == 0 and ev_iter >= 2 do
+    log "START screen ${mem[@game_state + OFF_CURRENT_SCREEN]} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]} health ${mem[@game_state + OFF_HERO_HEALTH]} lives ${mem[@game_state + OFF_HERO_LIVES]} display calls ${calls}"
+    if mem[@game_state + OFF_HERO_HEALTH] != 10 or mem[@game_state + OFF_HERO_LIVES] != 3 or calls != 1 then
+        log "CASE I-damage_mode-health FAIL the game does not start with health 10, 3 lives and one health display call"
+        exit 0
+    end
+    set drv_tol = 0 set drv_axis = 0 set drv_on = 1
+    set st = 1
+end
+on frame when st == 1 do
+    set en = mem16[mem16[@game_state + OFF_CURRENT_SCREEN_PTR] + OFF_SCREEN_ENEMIES]
+    set drv_x = mem[en + OFF_ENEMY_X]
+    set drv_y = mem[en + OFF_ENEMY_Y]
+    if drv_y > 112 then set drv_y = 112 end
+end
+on frame when st == 1 and dead and pend == 0 and dchk == 0 do
+    log "STEP dead after ${nh} hits; ${shown} display updates checked; ${ov_imm} iterations overlapping the ghost while immune"
+    if nh == 5 and shown == 6 and ov_imm >= 1 then
+        log "CASE I-damage_mode-health PASS"
+    else
+        log "CASE I-damage_mode-health FAIL ${nh} hits (expected 5), ${shown} displays (expected 6), ${ov_imm} immune overlaps (expected >= 1)"
+    end
+    exit 0
+end

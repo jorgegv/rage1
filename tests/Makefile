@@ -17,7 +17,7 @@ TEST_RESULTS_DIR	= $(TESTS_DIR)/results
 FULL			?= 0
 ONLY			?=
 
-.PHONY: test test-full test-build test-tools test-units test-integration test-perf test-soak test-update-refs
+.PHONY: test test-full test-build test-tools test-units test-integration test-perf test-soak test-coverage test-update-refs
 
 # tiers B (native targets) + T + U (primary targets) + I; every tier runs even if one fails
 test:
@@ -29,14 +29,18 @@ test:
 	if [ -n "$$failed" ]; then echo "===== make test: FAILED:$$failed"; exit 1; fi; \
 	echo "===== make test: all tiers passed"
 
-# make test with FULL=1 everywhere, plus tier P (the nightly job)
+# make test with FULL=1 everywhere, plus tier P (the nightly job); the runs
+# record coverage (JNEXT_COVERAGE=1) and tier P the profile (PROFILE=1) for
+# the P-03 and P-04 reports; the P-05 soak runs last, without coverage
 test-full:
 	failed=""; \
-	$(MYMAKE) test FULL=1 ONLY=$(ONLY) || failed="$$failed test"; \
+	$(MYMAKE) test FULL=1 ONLY=$(ONLY) JNEXT_COVERAGE=1 || failed="$$failed test"; \
 	echo "===== make test-perf"; \
-	$(MYMAKE) test-perf || failed="$$failed test-perf"; \
+	$(MYMAKE) test-perf PROFILE=1 || failed="$$failed test-perf"; \
+	echo "===== make test-coverage"; \
+	$(MYMAKE) test-coverage || failed="$$failed test-coverage"; \
 	echo "===== make test-soak"; \
-	$(MYMAKE) test-soak || failed="$$failed test-soak"; \
+	$(MYMAKE) test-soak JNEXT_COVERAGE=0 || failed="$$failed test-soak"; \
 	if [ -n "$$failed" ]; then echo "===== make test-full: FAILED:$$failed"; exit 1; fi; \
 	echo "===== make test-full: all tiers passed"
 
@@ -74,13 +78,19 @@ test-integration:
 		echo "NOT IMPLEMENTED: tier I ($(TESTS_DIR)/lib/run-integration.sh does not exist yet)"; exit 1; \
 	fi
 
-# tier P: performance (P-01, P-02, P-06) on every game (ONLY=game,...)
+# tier P: performance (P-01, P-02, P-06) on every game (ONLY=game,...); with
+# PROFILE=1 also the P-03 per-function profile (tests/results/perf/profile.txt)
 test-perf:
 	ONLY=$(ONLY) $(TESTS_DIR)/perf/run.sh
 
 # tier P: P-05 random-input soak on every game of games/ (ONLY=game,...)
 test-soak:
 	ONLY=$(ONLY) $(TESTS_DIR)/soak/run.sh
+
+# tier P, P-04 report: engine functions with no executed block over the tier U
+# and tier I runs made with JNEXT_COVERAGE=1 (tests/results/coverage/report.txt)
+test-coverage:
+	perl $(TESTS_DIR)/perf/coverage.pl --results $(TEST_RESULTS_DIR)
 
 # regenerate the reference files of the named tests (ONLY= required); review before committing
 # a tier T test (tests/tools/<ID>.t) is run with UPDATE_REFS=1; U-* names go to the tier U

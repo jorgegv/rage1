@@ -29,6 +29,7 @@
 #include "rage1/map.h"
 #include "rage1/enemy.h"
 #include "rage1/bullet.h"
+#include "rage1/crumb.h"
 
 #include "game_data.h"
 
@@ -36,12 +37,15 @@
 const uint16_t OFF_CURRENT_SCREEN	= offsetof( struct game_state_s, current_screen );
 const uint16_t OFF_WARP_NEXT_SCREEN	= offsetof( struct game_state_s, warp_next_screen.num_screen );
 const uint16_t OFF_CURRENT_SCREEN_PTR	= offsetof( struct game_state_s, current_screen_ptr );
+const uint16_t OFF_ASSET_STATE_TABLE_PTR	= offsetof( struct game_state_s, current_screen_asset_state_table_ptr );
 const uint16_t OFF_ACTIVE_DATASET	= offsetof( struct game_state_s, active_dataset );
 const uint16_t OFF_HERO_X		= offsetof( struct game_state_s, hero.position.x.part.integer );
 const uint16_t OFF_HERO_Y		= offsetof( struct game_state_s, hero.position.y.part.integer );
 const uint16_t OFF_HERO_LIVES		= offsetof( struct game_state_s, hero.health.num_lives );
 const uint16_t OFF_HERO_HEALTH		= offsetof( struct game_state_s, hero.health.health_amount );
 const uint16_t OFF_HERO_FLAGS		= offsetof( struct game_state_s, hero.flags );
+const uint16_t OFF_HERO_LAST_DIR	= offsetof( struct game_state_s, hero.movement.last_direction );
+const uint16_t OFF_HERO_IMMUNITY_TIMER	= offsetof( struct game_state_s, hero.health.immunity_timer );
 const uint16_t OFF_HERO_SPRITE		= offsetof( struct game_state_s, hero.sprite );
 const uint16_t OFF_ACTIVE_BULLETS	= offsetof( struct game_state_s, bullet.active_bullets );
 const uint16_t OFF_FLAGS		= offsetof( struct game_state_s, flags );
@@ -91,4 +95,13 @@ const uint16_t SIZE_BULLET_STATE_DATA	= sizeof( struct bullet_state_data_s );
 const uint16_t SIZE_BULLETS		= BULLET_MAX_BULLETS * sizeof( struct bullet_state_data_s );
 #else
 const uint16_t SIZE_BULLETS		= 0;
+#endif
+
+// struct asset_state_s, array current_screen_asset_state_table_ptr[]
+const uint16_t SIZE_ASSET_STATE		= sizeof( struct asset_state_s );
+
+// struct crumb_info_s, array all_crumb_types[]
+#ifdef BUILD_FEATURE_CRUMBS
+const uint16_t OFF_CRUMB_COUNTER	= offsetof( struct crumb_info_s, counter );
+const uint16_t SIZE_CRUMB_INFO		= sizeof( struct crumb_info_s );
 #endif

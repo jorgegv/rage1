@@ -16,7 +16,10 @@
 #
 # Every tier runs even if another failed, and any failure fails the workflow.
 # Tier P (make test-perf) is P-01, P-02 and P-06 (task 42); its figures are in
-# tests/results/perf/report.txt, uploaded with the results.
+# tests/results/perf/report.txt, uploaded with the results. The tier U and I
+# runs record coverage (JNEXT_COVERAGE=1) and tier P a profile (PROFILE=1):
+# the P-03 report is tests/results/perf/profile.txt, the P-04 report
+# (make test-coverage) tests/results/coverage/report.txt (task 44).
 #
 # No time limit beyond GitHub's 6 h default, except soak (300 min); results
 # go to artifacts.
@@ -178,25 +181,30 @@ jobs:
           NOBUILD=1 FULL=1 make test-build
 
       # tier U runs even if the B-21 boots failed
-      - name: Tier U (NOBUILD=1 FULL=1 make test-units)
+      - name: Tier U (NOBUILD=1 FULL=1 JNEXT_COVERAGE=1 make test-units)
         if: success() || failure()
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
-          NOBUILD=1 FULL=1 make test-units
+          JNEXT_COVERAGE=1 NOBUILD=1 FULL=1 make test-units
 
       # tier I runs even if tier U failed
-      - name: Tier I (NOBUILD=1 make test-integration)
+      - name: Tier I (NOBUILD=1 JNEXT_COVERAGE=1 make test-integration)
         if: success() || failure()
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
-          NOBUILD=1 make test-integration
+          JNEXT_COVERAGE=1 NOBUILD=1 make test-integration
 
       # tier P runs even if tier I failed
-      - name: Tier P (NOBUILD=1 make test-perf)
+      - name: Tier P (NOBUILD=1 PROFILE=1 make test-perf)
         if: success() || failure()
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
-          NOBUILD=1 make test-perf
+          NOBUILD=1 PROFILE=1 make test-perf
+
+      # P-04 report over the tier U and I runs above (a report, not a verdict)
+      - name: P-04 coverage report (make test-coverage)
+        if: success() || failure()
+        run: make test-coverage
 
       - name: Upload test results (never the card)
         if: always()
@@ -206,6 +214,7 @@ jobs:
           path: |
             tests/results/
             !tests/results/**/jnext/**
+            !tests/results/**/coverage/*.bin
           if-no-files-found: warn
 
   soak:

@@ -453,8 +453,9 @@ tests/lib/jnext.sh --out DIR --machine 48k|128k --tap FILE --map FILE \
 ```
 
 Environment: `JNEXT`, `JNEXT_SD_CARD`, `JNEXT_SD_SHA256`, `JNEXT_VERSION`,
-`JNEXT_TIMEOUT` (wall-clock guard in seconds, default `60 + N/100`). A
-signal to `jnext.sh` is passed on to JNEXT.
+`JNEXT_TIMEOUT` (wall-clock guard in seconds, default `60 + N/100`),
+`JNEXT_COVERAGE` (`1`: add `--coverage --export-skoolkit DIR/coverage`, for
+P-04; task 44). A signal to `jnext.sh` is passed on to JNEXT.
 
 - **Binary**: `$JNEXT`, else `jnext` on `PATH`. The version used for the
   references is pinned in `tests/Makefile` (`JNEXT_VERSION`); a different
@@ -1062,6 +1063,28 @@ each file below has the details.
   I-minimal-boot.scr"`, `FRAMES=1500`. Its reference was made from the
   container build (the same 16826-byte tape as the CI spike); the host
   toolchain's tape (16722 bytes) gives a byte-identical capture.
+- **Gameplay scenarios (task 40, #163)**: `tests/lib/drive.jds` plays a
+  game from the keyboard, by state, never by frame number (#199): it
+  answers `in_wait_key` (an `m` pulse) and the menus' `in_inkey` loops (a
+  `1` pulse), steers the hero to a target pixel position (X first, Y first
+  or both; a hero blocked for 25 frames with game-loop iterations swaps the
+  axis order) and hunts an enemy of the current screen (lines up, faces
+  it, fires when it is in line; optionally from a fixed row), until the
+  game's GAME_END / GAME_OVER function. `offsets.c` gained
+  `OFF_ASSET_STATE_TABLE_PTR`, `OFF_HERO_LAST_DIR`,
+  `OFF_HERO_IMMUNITY_TIMER`, `SIZE_ASSET_STATE` and, with crumbs,
+  `OFF_CRUMB_COUNTER` and `SIZE_CRUMB_INFO`. Scenarios that cannot end
+  (`I-crumbs-all`, `I-get_weapon-knife`, `I-damage_mode-health`,
+  `I-mapgen-warps`) take the verdict at their last expected event, and fail
+  at once on a wrong one; the frame bound is a watchdog. Expected values
+  come from the games' `.gdata` (positions, damage, warp destinations) and,
+  for the health display, from the charset file. A case that is XFAIL on
+  correct builds but cannot be exercised on builds with the #199 miscompile
+  (`I-default-win`, D-101) stays XFAIL-listed in `test.conf`, and the script
+  reports it `SKIP #199` when its in-guest probe finds the miscompile: a SKIP
+  verdict is never matched against the XFAIL list, so no XPASS. testlib fails
+  a run whose cases are all SKIP, so such a scenario keeps one judged case
+  (`I-default-win-probe`).
 
 ---
 
@@ -1268,6 +1291,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
+| T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run. Each check reacts to a mutated copy of its script |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
 deliberate code write, IV-table write, jump to 0 and panic) before the
@@ -2546,12 +2570,12 @@ checked-in reference.
 | I-&lt;game&gt;-boot | P1 | every game boots to gameplay: `run_main_game_loop` reached within its frame bound, guards clean, `.scr` of the first gameplay screen (§3.8) (replaces `tests/00regression/minimal`; `tests/00regression/` removed by task 10, #133); `sub_bufs_*` with their loading key presses |
 | I-&lt;game&gt;-menu | P2 | `default`, `default_jsp`, `monochrome`, `vortex2`: `.scr` of loading screen, menu, intro; menu options 2 (Kempston), 3 (Sinclair) and 4 (redefine, default/default_jsp only) lead to a playable game: `run_main_game_loop` reached and the hero moves under the selected controller |
 | I-minimal-release | P2 | the release build of `minimal` (no DEBUG_AREA, §4.1) boots to gameplay |
-| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune |
-| I-default-lose | P1 | lose all lives → game over → menu → start again; second game state equals the first |
-| I-get_weapon-knife | P1 | cannot shoot before the Knife is grabbed, can afterwards |
-| I-damage_mode-health | P1 | health display updates, immunity, death at 0 health |
-| I-crumbs-all | P2 | all crumbs collected, counter matches |
-| I-mapgen-warps | P2 | every auto-hotzone warp arrives on the expected screen |
+| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune. As built (#163): `MUTATES=1`, `hero_handle_hit` returns at once (the diagonal ghosts cover the whole game area, no route avoids them); the hero hunts the 6 enemies and walks a fixed route of waypoints. Cases `I-default-win` (end through `my_game_end_screen` with `F_GAME_END`, all items, all enemies, then the menu), `-kills` (killed + alive = 6, kills grow by 1, the flag iff 6), `-items` (the flag iff items 0x0003; `ExitGame` active, `Wall1`/`Wall2` gone and user flag 0x02 one iteration later), `-exit` (with all items and 2 enemies alive, 20 iterations over `ExitGame` do not end the game), `-screens` (5 warps land on their `DEST_*`; leaving Screen03 enables `HiddenTree` and adds 3 to flow var 0 on entering Screen01). Lives are not asserted: Screen01's `E_ENEMY_WAS_HIT` rules are GAME_LOOP rules, which cannot see events (U-flow-06); Screen03 is entered only once `game_time` ≥ 10, so its `GAME_TIME_LESS_THAN 10` rule never fires on either toolchain (#199). Found D-101 (#214): on the pinned container build the game freezes on the way (route step 15). Case `I-default-win-isr` is the freeze probe (no ISR entry for 100 frames while the loop runs); on a correct build it and the five cases it blocks fail and are listed XFAIL #214 (they XPASS once D-101 is fixed). A #199 probe in the guest (`hero_animate_and_move`, called only after `do_hero_actions`' per-frame guard, running again in an already handled `current_time.frame` in more than 1 of 20 calls: 334 of 1945 on the host, at most 1 of ~2000 on correct builds) marks builds with the miscompile, which never freeze: there the script reports those six cases SKIP #199, which overrides the XFAIL listing (§3.10). `I-default-win-probe` reports the probe itself and is always judged (a run whose cases are all SKIP fails) |
+| I-default-lose | P1 | lose all lives → game over → menu → start again; second game state equals the first. As built (#163): game 1 walks over the 4 crumbs (state to reset), then chases Screen02's ghost until 3 deaths; after each death lives − 1, hero at (20,20), ghost at (50,108); the 3rd sets `F_GAME_OVER` and ends through `my_game_over_screen`; the second `run_main_game_loop` entry still sees `F_GAME_OVER`; at the second `check_flow_rules` hit of each game 17 values must be equal (lives, game and user flags, items, killed, alive, screen, hero position and flags, bullets, first enemy's position, crumb counter, flow var 0, two sums over 36 bytes of asset states); `game_time` is not compared (#199). D-37 not reproduced (no hang, correct second game) |
+| I-get_weapon-knife | P1 | cannot shoot before the Knife is grabbed, can afterwards. As built (#163): SPACE pulsed (4 frames down, 6 up) all along; at least 6 pulses before the grab give no shot (an increase of `active_bullets` between `check_flow_rules` hits) with `F_HERO_CAN_SHOOT` clear; `F_HERO_CAN_SHOOT` is set at the iteration after `inventory_add_item`, and a shot follows |
+| I-damage_mode-health | P1 | health display updates, immunity, death at 0 health. As built (#163): the hero chases the ghost (also while immune) until it dies: hits 1-4 take health 10 → 2 by 2 with `F_HERO_IMMUNE` set and `immunity_timer` 100; at every iteration `F_HERO_IMMUNE` iff the timer is not 0; no hit while immune although the hero overlaps the ghost then; hit 5 takes a life and resets health to 10, hero and ghost; `my_hero_display_health` runs at the start and after each hit with the new health, and character cells 3-5 of row 0 show its 3 digits (pixel bytes against `cinema.ch8`, in the guest) |
+| I-crumbs-all | P2 | all crumbs collected, counter matches. As built (#163): each `crumb_was_grabbed` is for type 0 with the hero over a different one of the 4 crumbs; the RedPill counter equals the grabs at every iteration; after a walk back over the emptied row (redone if a hit cuts it short; it starts when the ghost is low and going down) there were 4 grabs and the counter is 4 |
+| I-mapgen-warps | P2 | every auto-hotzone warp arrives on the expected screen. As built (#163), deviation: 10 of the 14 warp rules, the ones a walking hero can reach, taken along one route (an Euler path); `StartScreen` ↔ `AutoScreen_001_000` and `AutoScreen_001_002` ↔ `Dungeon` cannot be reached (hotzones on borders walled on one side, D-51 #192, and `Dungeon`'s walls). Each landing is checked before the hero moves: the screen, the `DEST_HERO_X`/`Y` given, and the kept coordinate equal to the hero's at the iteration that warped |
 | I-default-audio, I-vortex2-audio | P2 | menu song: AY writes of a fixed number of player ticks after song start match the reference (§3.8) |
 | I-default-trace, I-default_jsp-trace | P1 | one shared input script (`SHARED=`, §3.10); each run's game-event sequence equals the pair's checked-in reference trace (SP1/JSP parity) |
 | I-monochrome-screens | P2 | every screen of `monochrome`, reached along the route of a scripted walk and captured paused right after each `game_state_switch_to_next_screen`, matches its reference (§3.8) |
@@ -2723,7 +2747,8 @@ copy them). The run, with no wait on game state:
 - Wall time: see §9 "`test-full` as built".
 
 **As built (task 43, #166): P-05.** `make test-soak [ONLY=game,...]` runs
-`tests/soak/run.sh`; `make test-full` runs it after `test-perf`. In the
+`tests/soak/run.sh`; `make test-full` runs it last, after `test-perf` and
+`test-coverage`, with `JNEXT_COVERAGE=0` (no coverage export). In the
 nightly CI its games build in the `build` job (`BUILD_ONLY=1`) and it runs
 in its own `soak` job (`NOBUILD=1`, 300-minute limit), in parallel with
 `emu` (§9 "`test-full` as built"). Files: `tests/soak/run.sh`, `soak.jds`,
@@ -2796,6 +2821,85 @@ frame 3657 (`alive=5 killed=2 total=6`).
 Cost: every persistent `on execute` rule makes JNEXT check each emulated
 instruction, which dominates the run. On `minimal`, 3000 frames take 117G
 host instructions with the script and 57.7G without one.
+
+**As built (task 44, #167): P-03, P-04.** Reports, not verdicts: neither
+adds a case. Both are opt-in modes of the existing runners, which
+`make test-full` and the nightly turn on.
+- **P-03**: `PROFILE=1 make test-perf` gives tier P's run of every game
+  (`perf.jds`, above) `--profile`, then runs the same script once more with
+  one rule added, `on execute @main do exit 0 end`, also profiled
+  (`<game>/base/`). `tests/perf/profile.pl` subtracts the base profile key
+  by key (a key is the 8K page and the PC's offset in it): that removes the
+  loader, the SUBs and the ROM time before `main`; a key with less time in
+  the run than in the base run is an error (the two runs were not
+  identical). The rest goes by page to a map: RAM below 0xC000 and bank 0
+  to `main.map`, the engine's code bank (`ENGINE_CODE_MEMORY_BANK`) to the
+  banked code map, a codeset's bank (`bank_bins.cfg`) to its map, a key
+  whose last PC is below 0x4000 to ROM; in a map, to the closest code label
+  at or below the address (type `addr`, a code section, public or with a
+  leading underscore: C functions and the SP1/z88dk library entries), time
+  below the first label in one entry (the code SP1 keeps in its sprite
+  structures on the heap). Per game `tests/results/perf/<game>/profile.txt`
+  (every function), and the top 10 of every game in
+  `tests/results/perf/profile.txt`, each headed with the toolchain of the
+  build. A failure to profile is a runner error (the run fails), not a case.
+  The subtraction matters on the 128K games: ROM 0 and RAM bank 0 share
+  pages 0–1 (ROM 1 and bank 1 pages 2–3), and SP1 lives in bank 0 at
+  0xD1ED and above, so 64–160 keys per 128K game hold both ROM time
+  before `main` and SP1 time after it (none on the 48K games, whose code
+  at 0xC000 and above never shares a key with ROM time).
+- **P-04**: `JNEXT_COVERAGE=1` makes `tests/lib/jnext.sh` add `--coverage
+  --export-skoolkit <run dir>/coverage` to every JNEXT run, so tiers U and I
+  record coverage in their normal runs (no run is repeated). `make
+  test-coverage` (`tests/perf/coverage.pl`) then finds the runs in the
+  result trees, whatever their number: tier U
+  `tests/results/<program>/<variant>@<target>/`, tier I
+  `tests/results/integration/I-*/` (not `perf/`, `build/` nor the tier I
+  caches); each run's build is the directory of the tape it loaded
+  (`jnext.out`). Engine functions are the `code_compiler` symbols with a
+  leading underscore whose source is under `engine/`, up to the next
+  function; one is covered in a run when a `c` block of the control file of
+  its page overlaps it (home 0x4000–0x7FFF pages 10–11, 0x8000–0xBFFF pages
+  4–5, 0xC000–0xFFFF pages 0–1; banked code pages 2N, 2N+1 of its bank).
+  Exclusion: the loader (`asmloader.map`, `__head`..`__tail`) and every SUB
+  (from its `ORG_ADDRESS`, else `LOAD_ADDRESS`, for the size of
+  `build/generated/sub_<name>.bin`; SUBs are built without a map, so both
+  addresses are read from the `Load SUB`/`Run SUB` blocks of the generated
+  `asmloader.asm`) are address ranges at home addresses; their executed
+  blocks do not count, and a function executed only inside
+  one is listed as not covered, marked "loader/SUB range only". The report,
+  `tests/results/coverage/report.txt`, gives the runs counted (and those
+  without coverage), the toolchains (tier I caches record theirs; tier U
+  builds record none, `unknown`), each run's count, the blocks dropped by
+  the exclusion, and the engine functions not covered in any run, with the
+  number of runs whose build has them. Unexecuted code is not a defect by
+  itself: the list is where tests are missing, or where code is dead in
+  the games and programs as built.
+- **Deviation**: the exclusion only drops blocks, it cannot restore
+  coverage hidden under them: coverage is a set of bytes, not a time
+  series, so engine code that later runs at an address where the loader or
+  a SUB ran is not seen. In today's builds no engine function overlaps
+  those ranges (the loaders end below the code, the SUBs run in the SP1
+  and dataset buffers), so no function is affected; T-lib-06 shows the
+  marking on a synthetic one. SUBs are assumed to run with the home banks
+  paged (the loader runs them so).
+- **Measured** (development host, z88dk v23854, JNEXT 1.5.1; the reports
+  of the CI container's builds differ, see D-54): `PROFILE=1` adds one
+  run of about 1 s per game and no measurable time to the 13-game tier P
+  run (134–175 s with or without it, the spread being the host's load);
+  `JNEXT_COVERAGE=1` adds 4 % to the 25 primary tier U runs (127 → 131 s)
+  and nothing measurable to tier I; `make test-coverage` takes 1 s; the
+  exports are about 150 KB per run (60 KB of control files; the nightly
+  does not upload the `.bin` images). Over the 25 primary tier U runs and
+  `I-minimal-boot`: 206 engine functions in the builds, 13 never executed
+  (the banked copies of `btile_get/set_tile_type`,
+  `dataset_get_banked_btile_ptr`, `cell_to_pixel_coord`,
+  `pixel_to_cell_coord`, `arkos2_wrapper`; `debug.c`'s six functions and
+  `show_heartbeat`). Each report reacts to a mutant: a 300-step busy loop
+  in `check_game_pause` moves it from 40th (0.42 %) to 1st (56.6 %) in
+  `minimal`'s profile; with its call removed from the game loop,
+  `check_game_pause` and `controller_pause_key_pressed`, covered in
+  `controller` `base@48:sp1`, are listed as not covered.
 
 ---
 
@@ -3005,6 +3109,12 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     the JNEXT runs on the host 382 s (17–60 s each, JNEXT 1.5.0; 1.5.1
     gives the same figures); host builds and runs (z88dk v23854, the
     container building alongside) 3438 s, the runs alone 337 s (12–62 s).
+  - P-03 and P-04 (task 44, #167): the `emu` job's tier U and tier I steps
+    run with `JNEXT_COVERAGE=1` and its tier P step with `PROFILE=1`; a
+    last step, `make test-coverage`, writes the P-04 report. Both reports
+    (`tests/results/perf/profile.txt`, `tests/results/coverage/report.txt`)
+    are in `test-full-results`, without the coverage `.bin` images. `make
+    test-full` does the same.
   - A `schedule` runs only on the default branch, so the nightly starts
     when the epic reaches `main`; it also shares `main`'s SD-card cache.
     Measured locally (podman, pinned image, then host JNEXT 1.5.0), the
@@ -3146,6 +3256,7 @@ D-53 (§1).
 | D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B) | U-banking-02-init |
 | D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading) | U-loading-03 |
 | D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1) | I-monochrome-boot.scr, I-monochrome-menu.scr |
+| D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214 | run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS) | I-default-win |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -3227,14 +3338,14 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 4 — integration (tier I)**
 
 39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42); found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213).
-40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`.
+40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`. As built (#163): §7 rows and §3.10 "As built"; shared helper `tests/lib/drive.jds`; `I-default-win` keeps the hero immune (`MUTATES=1`); `I-mapgen-warps` takes the 10 reachable warps of 14 (D-51); found D-101 (#214: `I-default-win` freezes on correct builds, XFAIL #214 there, SKIP #199 by an in-guest probe on builds with the #199 miscompile; checked: host SKIP, container XFAIL, container with a curing `halt` mutant XPASS); D-37 not reproduced by `I-default-lose`.
 41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`.
 
 **Phase 5 — nightly, performance, soak (tier P)**
 
 42. (M) P-01, P-02, P-06. As built (#165): §8 "As built (task 42)"; `tests/perf/` (`run.sh`, `perf.jds`, `check.pl`, `budgets.txt`, `test.conf`), `make test-perf`, tier P steps in `test-full` (§9); deviation: a screen tour (forced warps, `MUTATES=1`) instead of a walk; P-01 budgets from the CI container, `SKIP #199` on builds whose D-54 probe shows the miscompile (every host build today); each check shown to react to a mutant (P-01: +100-step busy loop per iteration in `game_loop.c`, container build of `minimal`, FAIL avg +829.8 %; P-06: datagen's heap 40 bytes short, FAIL on an allocation failure; P-02: a 20-step loop in `do_timer_tick`, recorded 534 → 2083 T-states); no new defect.
-43. (M) P-05 soak. As built (#166): §8 "As built"; `make test-soak`, in `make test-full` and its own CI job (§9); 65 PASS on both toolchains, about 3.5 h for the 13 games.
-44. (M) Optional: P-03, P-04 reports.
+43. (M) P-05 soak. As built (#166): §8 "As built (task 43)"; `make test-soak`, in `make test-full` and its own CI job (§9); 65 PASS on both toolchains, about 3.5 h for the 13 games.
+44. (M) Optional: P-03, P-04 reports. As built (#167): §8 "As built (task 44)"; `PROFILE=1 make test-perf` (`tests/perf/profile.pl`), `JNEXT_COVERAGE=1` in `tests/lib/jnext.sh` and `make test-coverage` (`tests/perf/coverage.pl`), both turned on in `make test-full` and the nightly (§9); T-lib-06 (§5.6).
 
 **Optional**
 
@@ -3479,6 +3590,7 @@ sections named in each heading.
 - [ ] T-lib-03 `jdspp.pl` symbol, page and range resolution
 - [ ] T-lib-04 `audiocmp.pl`
 - [ ] T-lib-05 `buildcheck.pl` checks fail on doctored builds
+- [ ] T-lib-06 P-03/P-04 report scripts on synthetic inputs
 
 ### Tier U — subsystem test programs (§6)
 
