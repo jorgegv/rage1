@@ -108,7 +108,7 @@ if ( not $n or not $d54n ) {
         print "CASE $ids[0] FAIL regression over $threshold%: " . join( ', ', @over ) . " ($p01; budget worst=$bw avg=$ba)\n";
     } else {
         print "CASE $ids[0] PASS $p01 (budget worst=$bw avg=$ba"
-            . ( @under ? '; ' . join( ', ', @under ) . ': lower the budget' : '' ) . ")\n";
+            . ( @under ? '; ' . join( ', ', @under ) . ': under budget' : '' ) . ")\n";
     }
 }
 
