@@ -1,0 +1,17 @@
+	// test hooks (game_src/banking_tests.c)
+	GAME_FUNCTION	TYPE=USER_INIT		NAME=bk_user_init
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=bk_user_game_init
+	// codeset 0 (game_src/codeset_0/bk_codeset.c, U-banking-04): the four
+	// screen functions and two custom ones; each writes its marker into
+	// game_state.custom_data
+	GAME_FUNCTION	TYPE=MENU	NAME=bk_cs_menu		FILE=bk_codeset.c CODESET=0
+	GAME_FUNCTION	TYPE=INTRO	NAME=bk_cs_intro	FILE=bk_codeset.c CODESET=0
+	GAME_FUNCTION	TYPE=GAME_END	NAME=bk_cs_game_end	FILE=bk_codeset.c CODESET=0
+	GAME_FUNCTION	TYPE=GAME_OVER	NAME=bk_cs_game_over	FILE=bk_codeset.c CODESET=0
+	GAME_FUNCTION	TYPE=CUSTOM	NAME=bk_cs_f0		FILE=bk_codeset.c CODESET=0
+	GAME_FUNCTION	TYPE=CUSTOM	NAME=bk_cs_f1		FILE=bk_codeset.c CODESET=0
+	CUSTOM_STATE_DATA	SIZE=8
+	// Arkos2 tracker (U-banking-06: ISR banked calls); the song of
+	// games/default (menu_song)
+	TRACKER		TYPE=arkos2 IN_GAME_SONG=menu_song
+	TRACKER_SONG	NAME=menu_song FILE=game_data/music/song.asm

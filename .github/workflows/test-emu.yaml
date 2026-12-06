@@ -103,6 +103,11 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends "$RUNNER_TEMP/$JNEXT_DEB"
           QT_QPA_PLATFORM=offscreen jnext --version
 
+      # jdspp.pl reads etc/rage1-config.yml for 128K targets; YAML is the only
+      # non-core Perl module the host side uses (scrcmp.pl needs core only)
+      - name: Install Perl YAML
+        run: sudo apt-get install -y -q --no-install-recommends libyaml-perl
+
       - name: Restore SD card from cache
         id: card-cache
         uses: actions/cache/restore@v4

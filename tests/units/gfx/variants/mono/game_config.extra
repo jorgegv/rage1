@@ -1,0 +1,2 @@
+	// U-gfx-04: monochrome game area; map btiles take INK_WHITE | PAPER_BLUE
+	COLOR		MODE=MONO GAMEAREA_ATTR=INK_WHITE|PAPER_BLUE

@@ -1,0 +1,159 @@
+; banking (TEST-PLAN.md 6.15): the guest (game_src/banking_tests.c) frames
+; every call under test with rt_mark( 2 ) / rt_mark( 3 ) and says in bk_want,
+; bk_nwr and bk_iff what must hold at rt_mark( 3 ): this script counts the
+; 0x7FFD writes in between (io_write, mask 0x8002 value 0: also the port's
+; decode aliases), and checks the last value (0x10 | bank), the bank paged
+; in at 0xC000 (mmu[6] is page 2 * bank) and IFF1. It reports U-banking-01
+; and logs BK02, BK05 and BK06 lines and the 0x5B00 dumps (DUMP <tag>
+; before each) that postcheck.pl turns into the CASE lines of U-banking-02,
+; -02-init, -05 and -06. Variant maxds: only rt_done.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+; 0x7FFD windows
+var wn = 0
+var wv = 0
+var nwin = 0
+var wbad = 0
+
+disabled win: on io_write mask 0x8002 value 0 do
+    set wn = wn + 1
+    set wv = VALUE
+end
+
+on execute @rt_mark when L == 2 do
+    set wn = 0
+    set wv = 0
+    enable win
+end
+
+on execute @rt_mark when L == 3 do
+    disable win
+    set nwin = nwin + 1
+    if wn != mem[@bk_nwr] or (wn != 0 and wv != (0x10 | mem[@bk_want])) or mmu[6] != 2 * mem[@bk_want] or IFF1 != mem[@bk_iff] then
+        set wbad = wbad + 1
+        log "WINDOW ${nwin} FAIL writes=${wn} last=${wv:x2} mmu6=${mmu[6]} iff1=${IFF1} want: writes=${mem[@bk_nwr]} bank=${mem[@bk_want]} iff1=${mem[@bk_iff]}"
+    end
+end
+
+; U-banking-01: 8 switches and one inside a critical section
+on execute @rt_mark when L == 4 do
+    if nwin == 9 and wbad == 0 and mem[@bk_fails] == 0 then
+        log "CASE U-banking-01 PASS"
+    else
+        log "CASE U-banking-01 FAIL windows=${nwin} want=9 windows_failed=${wbad} guest_fails=${mem[@bk_fails]} first=${mem[@bk_first]}"
+    end
+    set nwin = 0
+    set wbad = 0
+end
+
+; U-banking-02: dumps at USER_INIT entry and after each activation
+on execute @rt_mark when L == 1 do
+    log "DUMP init"
+    dump_mem 0x5B00 4096
+end
+on execute @rt_mark when L >= 0x20 and L < 0x30 do
+    log "DUMP ds${L - 0x20}"
+    dump_mem 0x5B00 4096
+end
+on execute @rt_mark when L == 5 do
+    log "BK02 windows=${nwin} windows_failed=${wbad} guest_fails=${mem[@bk_fails]} first=${mem[@bk_first]}"
+    set nwin = 0
+    set wbad = 0
+end
+
+; U-banking-06: AY writes of AYK tracker ticks from the song's start
+; (window A: rt_mark( 6 ), main program idle; B: rt_mark( 7 ), stress); a
+; tick is a call of the banked tracker_do_periodic_tasks from the ISR
+var AYK = 100
+var ayph = 0
+var ayon = 0
+var ayk = 0
+var ayh = 0
+var ayn = 0
+var aha = 0
+var ana = 0
+var ahb = 0
+var anb = 0
+; interrupts taken during the stress phase with a dataset bank (decompression)
+; or the banked code bank (a banked call of the main program) paged in
+var st6 = 0
+var ids = 0
+var ibk = 0
+
+on execute @rt_mark when L == 6 do set ayph = 1 end
+on execute @rt_mark when L == 7 do
+    set ayph = 2
+    set st6 = 1
+end
+on execute @@banked:tracker_rewind@@ when ayph != 0 do
+    set ayon = ayph
+    set ayph = 0
+    set ayk = 0
+    set ayh = 0
+    set ayn = 0
+end
+on execute @@banked:tracker_do_periodic_tasks@@ when ayon != 0 do
+    set ayk = ayk + 1
+    if ayk > AYK then
+        if ayon == 1 then
+            set aha = ayh
+            set ana = ayn
+        else
+            set ahb = ayh
+            set anb = ayn
+        end
+        set ayon = 0
+    end
+end
+on ay_write when ayon != 0 and ayk >= 1 do
+    set ayh = ayh * 31 + REG * 256 + VALUE
+    set ayn = ayn + 1
+end
+on interrupt when st6 != 0 and mmu[6] == 8 do set ibk = ibk + 1 end
+on interrupt when st6 != 0 and mmu[6] != 0 and mmu[6] != 8 do set ids = ids + 1 end
+on execute @rt_mark when L == 8 do
+    set st6 = 0
+    log "BK06 guest_fails=${mem[@bk_fails]} first=${mem[@bk_first]} ints_dataset=${ids} ints_banked=${ibk} ay_a=${aha} ay_b=${ahb} ay_writes_a=${ana} ay_writes_b=${anb} ay_open=${ayon}"
+end
+
+; U-banking-05: banked function i reached between rt_mark( 0x50 + i - 1 )
+; (or rt_mark( 9 )) and rt_mark( 0x50 + i ); bits in the guest's call order
+var r5 = 0
+var m5 = 0
+var n5 = 0
+on execute @@banked:init_main_shared_data@@ do set r5 = r5 | 1 end
+on execute @@banked:beeper_request_fx@@ do set r5 = r5 | 2 end
+on execute @@banked:beeper_play_pending_fx@@ do set r5 = r5 | 4 end
+on execute @@banked:init_beeper@@ do set r5 = r5 | 8 end
+on execute @@banked:beeper_play_fx@@ do set r5 = r5 | 16 end
+on execute @@banked:animation_reset_state@@ do set r5 = r5 | 32 end
+on execute @@banked:animation_sequence_tick@@ do set r5 = r5 | 64 end
+on execute @@banked:hero_animate_and_move@@ do set r5 = r5 | 128 end
+on execute @@banked:enemy_animate_and_move_all@@ do set r5 = r5 | 256 end
+on execute @@banked:bullet_animate_and_move_all@@ do set r5 = r5 | 512 end
+on execute @@banked:bullet_add@@ do set r5 = r5 | 1024 end
+on execute @rt_mark when L == 9 do
+    set r5 = 0
+    set m5 = 0
+    set n5 = 0
+end
+on execute @rt_mark when L >= 0x50 and L < 0x60 do
+    if (r5 & (1 << (L - 0x50))) == 0 then set m5 = m5 | (1 << (L - 0x50)) end
+    set r5 = 0
+    set n5 = n5 + 1
+end
+on execute @rt_mark when L == 10 do
+    log "BK05 calls=${n5} missed=${m5:x4} guest_fails=${mem[@bk_fails]} first=${mem[@bk_first]}"
+end
+
+; end: snapshot for postcheck.pl (U-banking-06), written at the next frame
+; edge; exit two edges later (TEST-PLAN.md 3.5)
+var endf = 0
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    save_snapshot "end.szx"
+    set endf = FRAME + 3
+end
+on frame when endf != 0 and FRAME >= endf do
+    exit 0
+end

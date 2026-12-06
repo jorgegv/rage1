@@ -106,6 +106,7 @@ VARIANTS="always@48:sp1,48:jsp,128:sp1 right31@48:sp1"   # every variant with it
 PRIMARY="always@48:sp1 right31@48:sp1"                    # variant@target pairs run on every push
 FRAMES=3000                                               # JNEXT exit bound, in frames
 MUTATES=0                                                 # 1 = the script changes machine state on purpose (say why)
+AUDIO_LOG=0                                               # 1 = JNEXT writes the run's audio.csv (--audio-log)
 CASES_always="U-bullet-01 U-bullet-02 U-bullet-04@128:sp1" # @target[,target]: only on those targets
 CASES_right31="U-bullet-03"
 XFAIL="U-bullet-03@right31:#123"                          # <case>[@<variant>][@<target>]:#<issue> (or :D-nn)

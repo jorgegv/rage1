@@ -1,0 +1,6 @@
+; Reference generators (refgen.sh): one AUD line per hook, in the format
+; the sound program's scripts use (tests/lib/audiocmp.pl).
+on execute @rg_begin do log "AUD BEGIN ${L}" end
+on execute @rg_tick do log "AUD TICK" end
+on execute @rg_end do log "AUD END" end
+on execute @rg_done do exit 0 end

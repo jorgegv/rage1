@@ -1,0 +1,5 @@
+	// U-gfx-06: a charset up to character 255 (D-20). gfx255.ch8 holds
+	// characters 32-255 (1792 bytes, not the 768 of a CH8 file: datagen reads
+	// ( MAX - MIN + 1 ) * 8 bytes from the start of the file), with the
+	// glyphs of gfx.ch8 extended: row r of c is 0x80 | ( ( c * 7 + r * 13 ) & 0x7F )
+	CUSTOM_CHARSET	FILE=game_data/charset/gfx255.ch8 RANGE=32-255
