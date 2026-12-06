@@ -1,0 +1,10 @@
+; I-vortex2-audio (TEST-PLAN.md 7): games/vortex2's menu song, menu_song (music2.pt3, Vortex2).
+; The game waits at its menu (no option pressed) while 100 player ticks
+; and 2 more are logged from the menu's tracker_start (shared/audio/audio.jds);
+; shared/audio/postcheck.pl compares ticks 1..100 with the reference.
+
+#include "tier-i.jds"
+var st_option = 0
+#include "start-menu.jds"
+var aud_want = 100
+#include "audio.jds"

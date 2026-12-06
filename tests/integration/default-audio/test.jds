@@ -1,0 +1,10 @@
+; I-default-audio (TEST-PLAN.md 7): games/default's menu song, game_song (music1.asm, Arkos2).
+; The game waits at its menu (no option pressed) while 2497 player ticks
+; and 2 more are logged from the menu's tracker_start (shared/audio/audio.jds);
+; shared/audio/postcheck.pl compares ticks 1..2497 with the reference.
+
+#include "tier-i.jds"
+var st_option = 0
+#include "start-menu.jds"
+var aud_want = 2497
+#include "audio.jds"
