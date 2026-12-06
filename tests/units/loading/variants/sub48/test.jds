@@ -1,0 +1,63 @@
+; loading, variant sub48: U-loading-01 (TEST-PLAN.md 6.16). The SUBs of
+; game_config.extra, in load and run order:
+;   ld48a  LOAD_ADDRESS 0xD1ED (ORG and RUN the same)
+;   ld48b  LOAD_ADDRESS 0xE000, ORG_ADDRESS 0xF000, RUN_ADDRESS 0xF008
+; The script logs what happens (SUB entries with PC, IFF1 and the key
+; state, ORG executions, the main entry) and dumps memory; postcheck.pl
+; compares both with the SUB lines of the staged Game.gdata and the SUB
+; binaries assembled from game_src/sub_*/, and reports the case. Each SUB
+; waits for a key: the script presses SPACE 10 frames after its entry.
+; The SUB rules are enabled at the asm loader's entry (org 0x5E00,
+; tools/loadertool.pl) and disabled at main.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+#include "subs.jds"
+
+on execute 0x5E00 once do
+    log "LOADER entry"
+    enable sub_ld48a
+    enable sub_ld48b
+    enable org_ld48b
+end
+
+; first SUB entry: every SUB is loaded, and ld48b not yet swapped in
+disabled sub_ld48a: on execute 0xD1ED do
+    set nsub = nsub + 1
+    log "SUB ld48a entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst}"
+    if nsub == 1 then
+        log "DUMP pre ld48b 0xF000"
+        dump_mem 0xF000 256
+        log "DUMP load ld48a 0xD1ED"
+        dump_mem 0xD1ED 256
+        log "DUMP load ld48b 0xE000"
+        dump_mem 0xE000 256
+    end
+    log "DUMP run ld48a 0xD1ED"
+    dump_mem 0xD1ED 256
+    set kst = 1
+    set kframe = FRAME
+end
+
+disabled sub_ld48b: on execute 0xF008 do
+    set nsub = nsub + 1
+    log "SUB ld48b entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst}"
+    log "DUMP run ld48b 0xF000"
+    dump_mem 0xF000 256
+    set kst = 1
+    set kframe = FRAME
+end
+
+disabled org_ld48b: on execute 0xF000..0xF007 do
+    log "SUB ld48b ORG executed pc=${PC:x4}"
+end
+
+on execute @main once do
+    log "MAIN entry n=${nsub} key=${kst}"
+    log "DUMP main ld48b 0xE000"
+    dump_mem 0xE000 256
+    log "DUMP main ld48b 0xF000"
+    dump_mem 0xF000 256
+    disable sub_ld48a
+    disable sub_ld48b
+    disable org_ld48b
+end

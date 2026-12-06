@@ -1,0 +1,8 @@
+	// Arkos2 with an FX channel and volume other than the defaults (the
+	// songs and effects of games/default, as in the flow tracker variant;
+	// music1.asm defines game_song, music2.asm menu_song). refgen/refgen.sh
+	// reads FX_CHANNEL and FX_VOLUME from this line.
+	TRACKER		TYPE=arkos2 IN_GAME_SONG=game_song FX_CHANNEL=2 FX_VOLUME=10
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/music1.asm
+	TRACKER_SONG	NAME=menu_song FILE=game_data/music/music2.asm
+	TRACKER_FXTABLE	FILE=game_data/music/soundfx.asm

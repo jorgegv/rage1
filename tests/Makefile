@@ -74,9 +74,9 @@ test-integration:
 		echo "NOT IMPLEMENTED: tier I ($(TESTS_DIR)/lib/run-integration.sh does not exist yet)"; exit 1; \
 	fi
 
-# tier P: performance, coverage and soak
+# tier P: performance (P-01, P-02, P-06) on every game (ONLY=game,...)
 test-perf:
-	echo "NOT IMPLEMENTED: tier P (tasks 42-44)"; exit 1
+	ONLY=$(ONLY) $(TESTS_DIR)/perf/run.sh
 
 # tier P: P-05 random-input soak on every game of games/ (ONLY=game,...)
 test-soak:

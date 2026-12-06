@@ -3,19 +3,23 @@
 # cannot share an environment (the pinned container has no JNEXT package,
 # the ubuntu-24.04 host has no z88dk):
 #
-#   build: tier B with FULL=1 and tier T, then the full-matrix tier U builds
-#          and the tier I builds, in the rage1-z88dk container pinned by
-#          digest (BUILD_ONLY=1: B-21's forced builds are built here but
-#          booted in emu, as tiers U and I are);
-#   emu:   B-21's boots, tier U (full matrix) and tier I in JNEXT on the
-#          host (NOBUILD=1).
+#   build: tier B with FULL=1 and tier T, then the full-matrix tier U builds,
+#          the tier I builds and the tier P builds, in the rage1-z88dk
+#          container pinned by digest (BUILD_ONLY=1: B-21's forced builds
+#          are built here but booted in emu, as tiers U, I and P are);
+#   emu:   B-21's boots, tier U (full matrix), tier I and tier P in JNEXT on
+#          the host (NOBUILD=1);
+#   soak:  P-05, the random-input soak (make test-soak, task 43, about 3.5 h),
+#          in JNEXT on the host (NOBUILD=1), in parallel with emu so that emu
+#          stays well inside GitHub's 6 h job limit; its game builds are in
+#          build (BUILD_ONLY=1).
 #
 # Every tier runs even if another failed, and any failure fails the workflow.
-# Tier P (make test-perf) is not run yet: it does not exist (tasks 42-44 add
-# it, with steps split like tiers U and I). P-05, the soak (make test-soak),
-# is split the same way: its game builds in build, its runs in emu.
+# Tier P (make test-perf) is P-01, P-02 and P-06 (task 42); its figures are in
+# tests/results/perf/report.txt, uploaded with the results.
 #
-# No time limit beyond GitHub's 6 h default; results go to artifacts.
+# No time limit beyond GitHub's 6 h default, except soak (300 min); results
+# go to artifacts.
 # The SD card (NextZXOS, copyrighted) is handled as in test-emu.yaml: SHA-256
 # checked, cached with actions/cache, NEVER committed or uploaded (the results
 # upload excludes every jnext/ run directory).
@@ -47,7 +51,7 @@ defaults:
 
 jobs:
   build:
-    name: Tier B + tier T, tier U + tier I builds
+    name: Tier B + tier T, tier U + tier I + tier P builds
     runs-on: ubuntu-latest
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
@@ -85,6 +89,12 @@ jobs:
         if: success() || failure()
         run: BUILD_ONLY=1 make test-integration
 
+      # every game of games/, in tier I's build cache (games tier I built are reused)
+      - name: Tier P builds (BUILD_ONLY=1 make test-perf)
+        if: success() || failure()
+        run: BUILD_ONLY=1 make test-perf
+
+      # the soak's games, in the same cache (all built already by now)
       - name: P-05 soak builds (BUILD_ONLY=1 make test-soak)
         if: success() || failure()
         run: BUILD_ONLY=1 make test-soak
@@ -100,7 +110,7 @@ jobs:
           retention-days: 1
 
   emu:
-    name: Tier U + tier I in JNEXT
+    name: Tier U + tier I + tier P in JNEXT
     needs: build
     # also after a failed build: the JNEXT runs then account it as CASE B-01 FAIL
     if: ${{ !cancelled() }}
@@ -181,12 +191,12 @@ jobs:
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
           NOBUILD=1 make test-integration
 
-      # the soak runs even if tier I failed
-      - name: P-05 soak (NOBUILD=1 make test-soak)
+      # tier P runs even if tier I failed
+      - name: Tier P (NOBUILD=1 make test-perf)
         if: success() || failure()
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
-          NOBUILD=1 make test-soak
+          NOBUILD=1 make test-perf
 
       - name: Upload test results (never the card)
         if: always()
@@ -195,5 +205,79 @@ jobs:
           name: test-full-results
           path: |
             tests/results/
+            !tests/results/**/jnext/**
+          if-no-files-found: warn
+
+  soak:
+    name: P-05 soak in JNEXT
+    needs: build
+    # also after a failed build: the soak then accounts it as CASE B-01 FAIL
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    # 13 games x 30 000 frames took 3.3-3.5 h on a desktop host (TEST-PLAN.md §8)
+    timeout-minutes: 300
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Download builds
+        uses: actions/download-artifact@v4
+        with:
+          name: test-full-builds
+          path: tests/results
+
+      - name: Install JNEXT ${{ env.JNEXT_PKG_VERSION }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/$JNEXT_DEB" "$JNEXT_DEB_URL"
+          echo "$JNEXT_DEB_SHA256  $RUNNER_TEMP/$JNEXT_DEB" | sha256sum -c -
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends "$RUNNER_TEMP/$JNEXT_DEB"
+          QT_QPA_PLATFORM=offscreen jnext --version
+
+      # jdspp.pl reads etc/rage1-config.yml for 128K targets; YAML is the only
+      # non-core Perl module the host side uses (scrcmp.pl needs core only)
+      - name: Install Perl YAML
+        run: sudo apt-get install -y -q --no-install-recommends libyaml-perl
+
+      - name: Restore SD card from cache
+        id: card-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/jnext-card
+          key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
+
+      - name: Fetch SD card (cache miss)
+        if: steps.card-cache.outputs.cache-hit != 'true'
+        run: |
+          cfg="$RUNNER_TEMP/jnext-provision"
+          env QT_QPA_PLATFORM=offscreen JNEXT_CONFIG_DIR="$cfg" \
+              jnext --headless --sdcard-download-confirm --delayed-automatic-exit 2 2>&1 \
+              | tr '\r' '\n' | grep -v '^Downloading SD-card image'
+          mkdir -p ~/jnext-card
+          mv "$cfg/sdcard/jnext-sdcard.img" ~/jnext-card/
+          rm -rf "$cfg"
+
+      # never run on a card that is not the reference
+      - name: Check SD card SHA-256
+        run: |
+          echo "card cache hit: ${{ steps.card-cache.outputs.cache-hit }}"
+          echo "$JNEXT_SD_SHA256  $HOME/jnext-card/jnext-sdcard.img" | sha256sum -c -
+
+      # no cache save here: emu saves the card (two jobs saving one key would race)
+      - name: P-05 soak (NOBUILD=1 make test-soak)
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 make test-soak
+
+      - name: Upload soak results (never the card)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-full-soak-results
+          path: |
+            tests/results/soak/
             !tests/results/**/jnext/**
           if-no-files-found: warn

@@ -1,0 +1,33 @@
+; I-vortex2-boot (TEST-PLAN.md 7): games/vortex2 boots to gameplay through its
+; loading screen, menu (option 1, keyboard) and intro (start-menu.jds).
+; The first gameplay screen is drawn at the end of the first game-loop
+; iteration: the second check_flow_rules hit (with the start sequence over)
+; anchors a paused capture (capture.jds) of it, compared with
+; ref/I-vortex2-boot.scr by scrcmp.pl (case I-vortex2-boot.scr). The verdict is taken
+; at the first check_flow_rules hit after the capture's resume, when the
+; capture has been written. run_main_game_loop not reached, a guard hit or
+; the frame bound: exit 3 and I-vortex2-boot is unreported (MISSING).
+
+#include "tier-i.jds"
+#include "capture.jds"
+var st_option = 1
+#include "start-menu.jds"
+
+on execute @@run_main_game_loop@@ once do log "BOOT run_main_game_loop reached at frame ${FRAME}" end
+
+on execute @@check_flow_rules@@ when ev_iter >= 2 and st_ready == 1 and cap_state == 0 and cap_count == 0 do
+    press "y"
+    set cap_state = 1
+end
+
+on frame when cap_state == 3 do
+    screenshot "I-vortex2-boot.scr"
+    screenshot "I-vortex2-boot.png"
+    log "POS I-vortex2-boot BEGIN"
+    set cap_state = 4
+end
+
+on execute @@check_flow_rules@@ when cap_count == 1 do
+    log "CASE I-vortex2-boot PASS"
+    exit 0
+end
