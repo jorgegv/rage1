@@ -1,5 +1,5 @@
 	// bullets of the bullet program (game_src/bullet_tests.c has the
 	// expected values): one frame per direction, DX != DY so a swapped axis
-	// shows, DELAY 1 (moves every other tick), 3 bullets, reload 8 ticks.
+	// shows, DELAY 1 (moves every other tick), 3 bullets, reload 12 ticks.
 	// A variant's BULLET line replaces this one whole.
 	BULLET		SPRITE=BulletDir SPRITE_FRAME_UP=0 SPRITE_FRAME_DOWN=1 SPRITE_FRAME_LEFT=2 SPRITE_FRAME_RIGHT=3 DX=3 DY=2 DELAY=1 MAX_BULLETS=3 RELOAD_DELAY=12

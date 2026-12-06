@@ -1591,8 +1591,11 @@ U-bullet-01: from each direction, a shot at the border and one at a wall:
 spawn position, hero not moved by the shot, one step of `DX`/`DY` every
 second tick and none in between, vanishing only at the border or wall
 (and the reason matches the shot), `active_bullets` equal to the active
-slots and back to 0. `U-bullet-01-frame`: one bullet tick per iteration.
-D-54 depends on the toolchain (the host's z88dk v23854 miscompiles
+slots and back to 0. `U-bullet-01-frame` (`always`, `autofire`): the
+rates in real time, one tick per iteration: a bullet tick in every
+iteration; the reload counter down by exactly one in every iteration in
+which it can count down (a reload pending, the gun armed, a free slot);
+a due shot never late. D-54 depends on the toolchain (the host's z88dk v23854 miscompiles
 `RUN_ONLY_ONCE_PER_FRAME`, the CI container's v22110 does not), so the
 case is gated by an in-guest probe of the compiler, as in `game_state`
 (#155): the macro's pattern on a `struct time_s` of the test's own, called
@@ -1600,7 +1603,8 @@ with frames 1, 1, 2, 2, must run twice and keep 2 (check 90, got = runs
 << 8 | value kept; the miscompile gives 0x0301). When the probe shows the
 miscompile the case reports `SKIP #199` with the measurement; otherwise
 its checks run normally (PASS with the container's build; a mutant that
-moves the bullets every other frame makes it FAIL). `U-bullet-01-blank`: the hero pushed against a one-cell wall
+moves the bullets every other frame, or one that counts the reload down
+every other frame, makes it FAIL). `U-bullet-01-blank`: the hero pushed against a one-cell wall
 fires into it: the bullet must vanish, not appear over the wall (XFAIL
 D-58). U-bullet-02 (`always`, `autofire`): a shot only with the reload
 counter at 0, which is then set to `RELOAD_DELAY` and counts down one per
@@ -1608,8 +1612,10 @@ tick; never more than 3 bullets, and a press while 3 fly does not shoot;
 in `always` a shot needs fire released since the last one (holding fire
 for 3 reload periods gives one shot; a second press within the reload
 delay gives none); in `autofire` fire held for 5 reload periods gives 3
-shots, one every `RELOAD_DELAY` + 1 ticks, and none while they fly. A due
-shot may come one iteration late (D-54). U-bullet-03 (`right31`): the four border shots
+shots, and none while they fly. U-bullet-02 counts in ticks of the
+reload counter, which may pause, and lets a due shot come one iteration
+late, so that its verdict does not depend on D-54: the rate in real time
+(one shot every `RELOAD_DELAY` + 1 iterations) is `U-bullet-01-frame`'s. U-bullet-03 (`right31`): the four border shots
 of U-bullet-01 with `GAME_AREA RIGHT=31` (XFAIL D-12 on both targets).
 U-bullet-04: each new bullet shows the `BulletDir` frame of its
 direction. `U-bullet-04-diag`: fire while moving up+right; reports
@@ -1630,8 +1636,8 @@ removes the `-frame` measurement's failures). The program's
 code (about 5 KB) is close to the 128K limit: the home code must keep
 the engine's low-memory symbols below 0xC000 (B-16a), which is why the
 oracle's self-checks are a table and the fire steps share one press
-routine. `always@128:sp1` puts `sprite_free` at 0xBDF4 with the host's
-z88dk (v23854) and at 0xBEB6 with the CI container's (v22110), 330 bytes
+routine. `always@128:sp1` puts `sprite_free` at 0xBE39 with the host's
+z88dk (v23854) and at 0xBEF9 with the CI container's (v22110), 263 bytes
 below the limit; the verdicts are the same with both toolchains except
 `U-bullet-01-frame` (SKIP #199 on the host, PASS in the container).
 

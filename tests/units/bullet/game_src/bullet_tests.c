@@ -481,14 +481,22 @@ static void observe( void ) {
         late = 0;
     } else {
         chk( C02, r == prev_reload || r + 1 == prev_reload, 8 );
+        // U-bullet-01-frame (one fire tick per iteration; not with the
+        // miscompile of D-54, see the probe): while it can count down (a
+        // reload pending, the gun armed, a free slot) the reload counter
+        // goes down by exactly one in every iteration
+        if ( prev_reload && gun && prev_active_cnt < B_MAX )
+            chk( C07, r + 1 == prev_reload, 2 );
         // ...and always when allowed: in this iteration, or in the next one
-        // when the fire tick of this one is lost to D-54 (U-bullet-01-frame)
+        // when the fire tick of this one is lost to D-54 (U-bullet-02);
+        // never late at all (U-bullet-01-frame)
 #ifdef TEST_VARIANT_autofire
         cond = fire;
 #else
         cond = fire && released;
 #endif
         if ( cond && gun && prev_reload == 0 && prev_active_cnt < B_MAX && ! vanished ) {
+            chk( C07, 0, 3 );
             if ( ++late > 1 )
                 chk16( C02, late, 1, 9 );
         } else
@@ -844,15 +852,12 @@ static uint8_t run_step( void ) {
     }
 }
 
-static void report_all( void ) {
-#if defined( TEST_VARIANT_always )
-    // every hit raised E_ENEMY_WAS_HIT once (observe_enemies), both died
-    chk16( C06, hit_events, N_ENEMIES, 30 );
-    report( C01, "U-bullet-01" );
-    // U-bullet-01-frame: one bullet tick per iteration (fails: the
-    // iterations without one). With a compiler that miscompiles
-    // RUN_ONLY_ONCE_PER_FRAME (D-54, #199; the probe shows it) the engine
-    // cannot keep the rate: SKIP with the measurement, check 90 first
+#if defined( TEST_VARIANT_always ) || defined( TEST_VARIANT_autofire )
+// U-bullet-01-frame: one bullet tick and one fire tick per iteration
+// (fails: the iterations without one, a due shot late). With a compiler that
+// miscompiles RUN_ONLY_ONCE_PER_FRAME (D-54, #199; the probe shows it) the
+// engine cannot keep the rate: SKIP with the measurement, check 90 first
+static void report_frame( void ) {
     rt_case_begin( "U-bullet-01-frame" );
     rt_check_eq16( probe_got, PROBE_OK, 90 );
     acc_checks( C07 );
@@ -860,6 +865,15 @@ static void report_all( void ) {
         rt_case_skip( "#199" );
     else
         rt_case_end();
+}
+#endif
+
+static void report_all( void ) {
+#if defined( TEST_VARIANT_always )
+    // every hit raised E_ENEMY_WAS_HIT once (observe_enemies), both died
+    chk16( C06, hit_events, N_ENEMIES, 30 );
+    report( C01, "U-bullet-01" );
+    report_frame();
     report( C08, "U-bullet-01-blank" );
     report( C02, "U-bullet-02" );
     report( C04, "U-bullet-04" );
@@ -874,6 +888,7 @@ static void report_all( void ) {
 
     report( C06, "U-bullet-06" );
 #elif defined( TEST_VARIANT_autofire )
+    report_frame();
     report( C02, "U-bullet-02" );
 #elif defined( TEST_VARIANT_weapon_item )
     chk16( C05, nogun_presses, 3, 4 );
