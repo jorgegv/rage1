@@ -1,0 +1,54 @@
+// U-btile-03 (game_src/btile_tests.c): animated 1x1 btile, 4 frames. Pixel
+// row k of frame f is the byte (0x10 << f) | (k + 1); each frame has its own
+// attribute. Sequence First shows frames 0, 1, 2; sequence Second 0, 3.
+BEGIN_BTILE
+	NAME	Anim
+	ROWS	1
+	COLS	1
+	FRAMES	4
+
+	PIXELS	......##......##
+	PIXELS	......##....##..
+	PIXELS	......##....####
+	PIXELS	......##..##....
+	PIXELS	......##..##..##
+	PIXELS	......##..####..
+	PIXELS	......##..######
+	PIXELS	......####......
+
+	PIXELS	....##........##
+	PIXELS	....##......##..
+	PIXELS	....##......####
+	PIXELS	....##....##....
+	PIXELS	....##....##..##
+	PIXELS	....##....####..
+	PIXELS	....##....######
+	PIXELS	....##..##......
+
+	PIXELS	..##..........##
+	PIXELS	..##........##..
+	PIXELS	..##........####
+	PIXELS	..##......##....
+	PIXELS	..##......##..##
+	PIXELS	..##......####..
+	PIXELS	..##......######
+	PIXELS	..##....##......
+
+	PIXELS	##............##
+	PIXELS	##..........##..
+	PIXELS	##..........####
+	PIXELS	##........##....
+	PIXELS	##........##..##
+	PIXELS	##........####..
+	PIXELS	##........######
+	PIXELS	##......##......
+
+	// frames 0..3
+	ATTR	INK_WHITE | PAPER_BLUE
+	ATTR	INK_YELLOW | PAPER_RED
+	ATTR	INK_GREEN | PAPER_MAGENTA
+	ATTR	INK_BLACK | PAPER_CYAN
+
+	SEQUENCE	NAME=First	FRAMES=0,1,2
+	SEQUENCE	NAME=Second	FRAMES=0,3
+END_BTILE
