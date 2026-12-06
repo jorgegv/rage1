@@ -2740,7 +2740,13 @@ overs), `P-05-lives`, `P-05-bullets`, `P-05-area` and `P-05-enemies`. The
 four invariants are checked at every `check_flow_rules` hit, in one combined
 `on execute` rule. Each one FAILs once, at its first violation, with the
 seed and the frame. Frames count from power-on, so `SOAK_SEED=` and
-`SOAK_FRAMES=` reproduce a failure.
+`SOAK_FRAMES=` reproduce a failure. No case passes unless it was
+evaluated: if no game started or the invariants were checked fewer than
+100 times in all, all five cases report FAIL ("not evaluated", with the
+counts). That is a few seconds of gameplay at P-01's slowest average
+iteration; 3000 frames give 20 491 checks on `minimal` and 1230 on
+`blobs`; on `minimal` 100 frames give none and 150 frames 5, and both
+fail.
 
 - **Input held back until the program runs**: input starts at the first
   instruction run in RAM at or above `0x5D00`, the loaded program (frames

@@ -26,6 +26,12 @@
 ;   P-05-enemies  enemies_alive + enemies_killed <= GAME_NUM_TOTAL_ENEMIES
 ; and P-05 itself: SOAK_END reached with no guard hit (a guard stops the run:
 ; exit 3, every case unreported). Its line carries the run's counts.
+; No case passes vacuously: at SOAK_END, if no game started (ev_games 0) or
+; the invariants were checked fewer than SOAK_MIN_HITS times in all, P-05 and
+; every invariant case that has not failed report FAIL "not evaluated".
+; SOAK_MIN_HITS = 100 game-loop iterations: a few seconds of gameplay even
+; at the slowest average iteration measured by P-01 (about 210 k T-states,
+; three frames); a 30 000-frame soak checks tens of thousands.
 
 #include "tier-i.jds"
 #include "soak-game.jds"
@@ -43,6 +49,9 @@ end
 #include "soak-input.jds"
 
 var soak_inc = 0
+var soak_hits = 0
+var SOAK_MIN_HITS = 100
+var soak_vacuous = 0
 var soak_bad_lives = 0
 var soak_bad_bullets = 0
 var soak_bad_area = 0
@@ -52,9 +61,10 @@ on execute @@run_main_game_loop@@ do set soak_inc = 0 end
 
 on execute @@opt:do_rule_action_inc_lives@@ do set soak_inc = soak_inc + SOAK_INC end
 
-; One rule for the four checks; its condition is false until an invariant
-; that has not failed yet fails.
-on execute @@check_flow_rules@@ when (soak_bad_lives == 0 and mem[@game_state + OFF_HERO_LIVES] > SOAK_LIVES + soak_inc) or (soak_bad_bullets == 0 and mem[@game_state + OFF_ACTIVE_BULLETS] > SOAK_BULLETS) or (soak_bad_area == 0 and (mem[@game_state + OFF_HERO_X] < SOAK_XMIN or mem[@game_state + OFF_HERO_X] > SOAK_XMAX or mem[@game_state + OFF_HERO_Y] < SOAK_YMIN or mem[@game_state + OFF_HERO_Y] > SOAK_YMAX)) or (soak_bad_enemies == 0 and mem16[@game_state + OFF_ENEMIES_ALIVE] + mem16[@game_state + OFF_ENEMIES_KILLED] > SOAK_ENEMIES) do
+; One rule for the four checks: it counts the hits, then checks each
+; invariant that has not failed yet.
+on execute @@check_flow_rules@@ do
+    set soak_hits = soak_hits + 1
     if soak_bad_lives == 0 and mem[@game_state + OFF_HERO_LIVES] > SOAK_LIVES + soak_inc then
         log "CASE P-05-lives FAIL seed=${SOAK_SEED} frame=${FRAME} lives=${mem[@game_state + OFF_HERO_LIVES]} max=${SOAK_LIVES + soak_inc} game=${ev_games} iter=${ev_iter}"
         set soak_bad_lives = 1
@@ -74,10 +84,18 @@ on execute @@check_flow_rules@@ when (soak_bad_lives == 0 and mem[@game_state + 
 end
 
 on frame when FRAME == SOAK_END do
-    if soak_bad_lives == 0 then log "CASE P-05-lives PASS" end
-    if soak_bad_bullets == 0 then log "CASE P-05-bullets PASS" end
-    if soak_bad_area == 0 then log "CASE P-05-area PASS" end
-    if soak_bad_enemies == 0 then log "CASE P-05-enemies PASS" end
-    log "CASE P-05 PASS seed=${SOAK_SEED} frames=${FRAME} games=${ev_games} game_end=${ev_game_end} game_over=${ev_game_over} killed=${mem16[@game_state + OFF_ENEMIES_KILLED]}"
+    if ev_games == 0 or soak_hits < SOAK_MIN_HITS then
+        if soak_bad_lives == 0 then log "CASE P-05-lives FAIL not evaluated: games=${ev_games} checks=${soak_hits} min=${SOAK_MIN_HITS}" end
+        if soak_bad_bullets == 0 then log "CASE P-05-bullets FAIL not evaluated: games=${ev_games} checks=${soak_hits} min=${SOAK_MIN_HITS}" end
+        if soak_bad_area == 0 then log "CASE P-05-area FAIL not evaluated: games=${ev_games} checks=${soak_hits} min=${SOAK_MIN_HITS}" end
+        if soak_bad_enemies == 0 then log "CASE P-05-enemies FAIL not evaluated: games=${ev_games} checks=${soak_hits} min=${SOAK_MIN_HITS}" end
+        log "CASE P-05 FAIL no gameplay to check: seed=${SOAK_SEED} frames=${FRAME} games=${ev_games} checks=${soak_hits} min=${SOAK_MIN_HITS}"
+        set soak_vacuous = 1
+    end
+    if soak_vacuous == 0 and soak_bad_lives == 0 then log "CASE P-05-lives PASS" end
+    if soak_vacuous == 0 and soak_bad_bullets == 0 then log "CASE P-05-bullets PASS" end
+    if soak_vacuous == 0 and soak_bad_area == 0 then log "CASE P-05-area PASS" end
+    if soak_vacuous == 0 and soak_bad_enemies == 0 then log "CASE P-05-enemies PASS" end
+    if soak_vacuous == 0 then log "CASE P-05 PASS seed=${SOAK_SEED} frames=${FRAME} games=${ev_games} checks=${soak_hits} game_end=${ev_game_end} game_over=${ev_game_over} killed=${mem16[@game_state + OFF_ENEMIES_KILLED]}" end
     exit 0
 end

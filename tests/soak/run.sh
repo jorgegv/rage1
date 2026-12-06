@@ -28,7 +28,7 @@
 #   BUILD_ONLY=1, NOBUILD=1, JNEXT, JNEXT_SD_CARD, JNEXT_SD_SHA256: as in
 #                  tests/lib/run-integration.sh
 #   JNEXT_TIMEOUT  wall-clock guard per game, only against a hung emulator
-#                  (default here 600 + frames/10 s, 53 min for 30 000 frames:
+#                  (default here 600 + frames/10 s, about 60 min for 30 000 frames:
 #                  a loaded host runs the soak slower than real time)
 #
 # Usage (from the repository root): tests/soak/run.sh  (or make test-soak)
