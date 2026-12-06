@@ -1,0 +1,16 @@
+; shared part of the SUB scripts (variants sub48, sub128): key presses for
+; the SUB running, and the end of the program
+var nsub = 0        ; SUB entries so far
+var kst = 0         ; key for the SUB running: 1 to be pressed, 2 pressed
+var kframe = 0      ; frame of the last SUB entry
+
+on frame when kst == 1 and FRAME >= kframe + 10 do
+    press "space" for 5
+    set kst = 2
+    log "KEY pressed"
+end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end

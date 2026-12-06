@@ -19,20 +19,20 @@ Run these from the repository root, always with `LANG=C`:
 | `make test-tools` | tier T, tool tests (`prove -r tests/tools`) |
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, subsystem programs (`tests/lib/run-units.sh`) |
 | `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |
-| `make test-perf` | tier P, performance, coverage and soak |
+| `make test-perf [ONLY=game,...]` | tier P, performance (`tests/perf/run.sh`: P-01, P-02, P-06; budgets in `tests/perf/budgets.txt`, figures in `tests/results/perf/report.txt`) |
 | `make test-update-refs ONLY=...` | regenerates the reference files of the named tests |
 
 A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.
 `make test` runs every tier even when one fails, then lists the tiers that
 failed. Run output goes to `tests/results/`, which is gitignored.
 
-Tiers U and I need JNEXT and an SD-card image (`$JNEXT`, `$JNEXT_SD_CARD`;
+Tiers U, I and P need JNEXT and an SD-card image (`$JNEXT`, `$JNEXT_SD_CARD`;
 see TEST-PLAN.md §3.4).
-`BUILD_ONLY=1 make test-units|test-integration` only builds (for the pinned
+`BUILD_ONLY=1 make test-units|test-integration|test-perf` only builds (for the pinned
 container) and `NOBUILD=1` then runs those builds in JNEXT without building;
 the CI job `test-emu` (`.github/workflows/test-emu.yaml`) works so, and
 so does the nightly `test-full` (`.github/workflows/test-full.yaml`), which
-runs the tiers of `make test-full` that exist (tier P not yet) with `FULL=1`.
+runs the tiers of `make test-full` with `FULL=1`.
 B-21 splits the same way: `BUILD_ONLY=1 FULL=1 make test-build` leaves the
 forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
 
@@ -111,6 +111,7 @@ CASES_always="U-bullet-01 U-bullet-02 U-bullet-04@128:sp1" # @target[,target]: o
 CASES_right31="U-bullet-03"
 XFAIL="U-bullet-03@right31:#123"                          # <case>[@<variant>][@<target>]:#<issue> (or :D-nn)
 POSTCHECK="postcheck.sh"                                  # optional host-side checks, print CASE lines
+JNEXT_ARGS="--tape-realtime"                              # optional extra JNEXT options for every run
 ```
 
 Targets are `48:sp1`, `48:jsp`, `128:sp1` and `128:jsp` (written `48-sp1`

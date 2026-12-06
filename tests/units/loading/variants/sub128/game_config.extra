@@ -1,0 +1,6 @@
+	// U-loading-01, U-loading-02: SUBs, loaded and run in this order
+	// (game_src/sub_*/); ld5b00 is loaded first, at 0x5B00, so the two
+	// other loads run after it
+	SINGLE_USE_BLOB	NAME=ld5b00 LOAD_ADDRESS=0x5B00
+	SINGLE_USE_BLOB	NAME=ldswap LOAD_ADDRESS=0x6000 ORG_ADDRESS=0xD200 RUN_ADDRESS=0xD208
+	SINGLE_USE_BLOB	NAME=ldzx0 LOAD_ADDRESS=0x6800 ORG_ADDRESS=0xE000 COMPRESS=1

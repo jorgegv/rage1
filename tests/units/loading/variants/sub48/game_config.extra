@@ -1,0 +1,4 @@
+	// U-loading-01: SUBs, loaded and run in this order (game_src/sub_*/);
+	// LOAD_ADDRESS must be at least 0xC000 on 48K (datagen)
+	SINGLE_USE_BLOB	NAME=ld48a LOAD_ADDRESS=0xD1ED
+	SINGLE_USE_BLOB	NAME=ld48b LOAD_ADDRESS=0xE000 ORG_ADDRESS=0xF000 RUN_ADDRESS=0xF008

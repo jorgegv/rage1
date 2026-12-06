@@ -1294,10 +1294,10 @@ guards are relied on.
 | `controller` | keyboard, Kempston, Sinclair, redefined keys (one game; rt code sets `controller.type` and the keys between phases) | base @ 48:sp1 | base@48:sp1 |
 | `sound` | beeper FX, trackers | beeper @ 48:sp1 128:sp1; arkos2, vortex2 @ 128:sp1 | beeper@48:sp1, arkos2@128:sp1 |
 | `banking` | bank switching, datasets, codesets, banked functions, game functions in codesets | base @ 128:sp1 128:jsp; maxds @ 128:sp1 | base@128:sp1 |
-| `loading` | SUBs (incl. `RUN_ADDRESS`, compressed), loading screen, BINARY_DATA | sub48 @ 48:sp1 (uncompressed; datagen requires `LOAD_ADDRESS` ≥ 0xC000 on 48K, e.g. the SP1 data area as in `sub_bufs_48`); sub128 @ 128:sp1; scr @ 128:sp1; png @ 48:sp1; bindata @ 48:sp1 128:sp1 | sub128@128:sp1 |
+| `loading` | SUBs (incl. `RUN_ADDRESS`, compressed), loading screen, BINARY_DATA | sub48 @ 48:sp1 (uncompressed; datagen requires `LOAD_ADDRESS` ≥ 0xC000 on 48K, e.g. the SP1 data area as in `sub_bufs_48`); sub128 @ 128:sp1; scr @ 128:sp1; png @ 48:sp1 128:sp1; bindata @ 48:sp1 128:sp1 | sub128@128:sp1 |
 | `gfx` | backend parity, clipping, charset, mono | full @ 48:sp1 48:jsp 128:jsp; mono @ 48:sp1 48:jsp; charset, charset255 @ 48:sp1 | full@48:sp1, full@48:jsp |
 
-That is 15 programs: 25 builds per push and 67 for the full matrix.
+That is 15 programs: 25 builds per push and 68 for the full matrix.
 Variants named after a defect (`maxds`, `lost_warp`, `nostate`,
 `stale_map`, `charset255`) isolate a case whose defect can hang, crash or
 corrupt memory, or (`lost_warp`) leave the game on the wrong screen
@@ -2353,6 +2353,75 @@ maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each cas
 | U-loading-03 | P2 | scr | `scr`/`png`: `LOADING_SCREEN` (`SCR=` and `PNG=`) shown while loading; `WAIT_ANY_KEY` waits |
 | U-loading-04 | P2 | rt | `bindata`: `BINARY_DATA` (compressed and uncompressed, `OFFSET`/`SIZE`, home and codeset): bytes at the symbol equal the source file slice, or its ZX0-compressed form when `COMPRESS=1` (read through the codeset page when in a codeset) |
 
+As built (task 36): variants `sub48` (48:sp1), `sub128` (128:sp1), `scr`
+(128:sp1), `png` (48:sp1 and 128:sp1: on 48:sp1 the BASIC loader stops
+before the screen loads, D-89, #211, so 128:sp1 is the only run of the
+PNG path) and `bindata` (48:sp1, 128:sp1). Every run loads the tape in
+real time: a
+new tier U `test.conf` key, `JNEXT_ARGS="--tape-realtime"`, adds JNEXT
+options to every run of a program (`tests/lib/run-units.sh`,
+`tests/lib/testlib.sh`); with JNEXT's default fast loading the ROM's
+`LD_BYTES` never runs, so U-loading-02 could not fail, and the loading
+screen would be up for no time. The runs take about 6300 to 8950 frames
+(the program never asserts a frame number). The SUBs are assembler
+programs of the test (`variants/<variant>/game_src/sub_<name>/`), each
+waiting for a key press and release (the script presses SPACE 10 frames
+after the SUB's entry): `sub48` has `ld48a` (LOAD_ADDRESS 0xD1ED) and
+`ld48b` (LOAD 0xE000, ORG 0xF000, RUN_ADDRESS 0xF008: swapped, with 8 data
+bytes before the entry); `sub128` has `ld5b00` (0x5B00, loaded and run
+first), `ldswap` (LOAD 0x6000, ORG 0xD200, RUN 0xD208) and `ldzx0` (LOAD
+0x6800, ORG 0xE000, `COMPRESS=1`). The variant's script enables its rules
+at the asm loader's entry (0x5E00 / 0x8000: 0x5B00 holds the 128K ROM's
+paging routines until then) and logs every SUB entry (PC, IFF1, whether
+the previous SUB's key was pressed), any execution of a swapped SUB's ORG
+bytes, and `dump_mem` dumps: at the first SUB entry every LOAD_ADDRESS and
+the swapped SUB's ORG, at each entry its ORG, at `main` the swapped SUB's
+LOAD and ORG. `postcheck.pl` (POSTCHECK) reports U-loading-01 and
+U-loading-02 from them, with expected values from the SUB lines of the
+staged `Game.gdata` (DATAGEN.md defaults) and the SUB binaries assembled
+from the test's sources (`build/generated/sub_<name>.bin`; for
+`COMPRESS=1` the `.zx0` block the build puts on the tape is what must be at
+LOAD_ADDRESS, and the uncompressed binary what must be at ORG). U-loading-01:
+every SUB entered once, in GAME_CONFIG order, at its RUN_ADDRESS, with
+interrupts disabled, after the previous SUB's key; no ORG bytes executed;
+the bytes at every LOAD_ADDRESS, then at each ORG at its entry, as
+expected; a swapped SUB swapped back (LOAD holds it again, ORG what it held
+before). U-loading-02: the first SUB is the one at 0x5B00, the loads after
+it are right (the ROM loader ran with 0x5B00 overwritten), it ran at
+0x5B00 with its bytes there, and the game starts (`main`, `rt_done`).
+U-loading-03 (`scr`, `png`, `WAIT_ANY_KEY=1`): two captures,
+`U-loading-03.1.scr` at the asm loader's `LD_BYTES` call for the main
+binary (IX = `__CODE_head`) and `U-loading-03.2.scr` 50 frames after
+`main`'s entry, both compared with `game_data/loading/loading.scr` itself
+(`ref/U-loading-03.{1,2}.scr`; `tests/units/loading/mkdata.pl` writes the
+SCR, the PNG drawn from it, with black PAPER and one INK per cell so that
+`png2scr.pl` converts it back exactly and D-40 cannot apply, and the
+references); the script's U-loading-03: `init_program()` runs only after
+SPACE, pressed 55 frames after `main`'s entry, and the game then reaches
+`rt_done`. U-loading-04 (`bindata`): six items of `bindata.dat` (256
+bytes, byte i = ((i >> 2) · 13 + 7) & 0xFF): the whole file, OFFSET 37
+SIZE 50, OFFSET 100 SIZE 64 compressed, the whole file compressed, and in
+codeset 0 OFFSET 11 SIZE 40 and OFFSET 150 SIZE 48 compressed. The guest
+compares each uncompressed item with the slice and its length with the
+distance to the next item (datagen defines the items in order in one
+source file), and decompresses each compressed one with `dzx0_standard()`
+into a buffer that must then hold the slice and nothing more (guard bytes
+after it). On 128K a codeset function (`TYPE=CUSTOM`, codeset 0) writes
+the addresses of the codeset items into `game_state.custom_data`
+(`CUSTOM_STATE_DATA SIZE=4`), and the home code checks them at or above
+0xC000 and reads them with the codeset's bank paged in; on 48K, where
+CODESET is ignored and `game_src/codeset_0/` is not compiled (D-32), the
+test defines that function in home code. 128K top of home
+(`_sprite_free`, CI container / host z88dk): `sub128` 0xA652 / 0xA5EB, `scr`
+and `png` 0xA658 / 0xA5F1, `bindata` 0xABB8 / 0xAB38. Each case was shown
+to fail under a mutated scratch copy aimed at it: loadertool not calling
+the SUB, calling ORG instead of RUN_ADDRESS, loading at LOAD_ADDRESS + 1,
+not decompressing, not swapping back (also built in the CI container), the
+asm loader's stack inside the 0x5B00 SUB's area (U-loading-02), a `CLS`
+after `LOAD "" SCREEN$` in the 128K BASIC loader (`U-loading-03.scr`),
+`main()` not waiting for the key (U-loading-03), and datagen ignoring
+`OFFSET`, ignoring `COMPRESS` or altering a byte (U-loading-04).
+
 ### 6.17 `gfx`
 
 | ID | Pri | Kind | Test |
@@ -2580,12 +2649,78 @@ run under `tests/integration/`; all use the boot capture and verdict of
 
 | ID | Pri | Test |
 |---|---|---|
-| P-01 | P2 | game-loop iteration cost: T-states between consecutive `check_flow_rules` calls (span check, each difference `/ 8`), after a warm-up, worst and average per game over a scripted run; the script logs partial sums every N iterations and the runner adds them up (32-bit script integers overflow on long runs); recorded in `tests/perf/budgets.txt`, regressions beyond a threshold reported |
-| P-02 | P2 | ISR cost per game with and without tracker: recorded (the budget itself is owned by U-sound-06) |
+| P-01 | P2 | game-loop iteration cost: T-states between consecutive `check_flow_rules` calls (span check, each difference `/ 8`), after a warm-up, worst and average per game over a scripted run; the script logs partial sums every N iterations and the runner adds them up (32-bit script integers overflow on long runs); recorded in `tests/perf/budgets.txt`, regressions beyond a threshold reported. As built: below |
+| P-02 | P2 | ISR cost per game with and without tracker: recorded (the budget itself is owned by U-sound-06). As built: below |
 | P-03 | P3 | optional: per-function profile (`--profile`), joined with the bank table and per-bank maps; ROM time shares page keys with RAM, so the profile of an identical run that exits at `@main` is subtracted |
 | P-04 | P3 | optional: engine code coverage (`--coverage --export-skoolkit`; block starts are marked `c`): functions with no executed block over all U and I runs. Coverage counts from power-on, so loader/SUB code that ran at addresses later used by the engine is excluded by address range |
 | P-05 | P2 | soak: 30 000+ frames of deterministic pseudo-random input (fixed-seed generated script; the alphabet excludes `Y` (pause) and, in menus, the redefine-keys option) on every game in `games/`, with the standard guards and script assertions each iteration through the offsets (lives ≤ max, `active_bullets` ≤ max, hero inside the game area, `enemies_alive + enemies_killed` ≤ total) |
-| P-06 | P3 | heap high-water mark per game against `BUILD_MAX_HEAP_SPRITE_USAGE` |
+| P-06 | P3 | heap high-water mark per game against `BUILD_MAX_HEAP_SPRITE_USAGE`. As built: below |
+
+**As built (task 42, #165): P-01, P-02, P-06.** `make test-perf [ONLY=game,...]`
+runs `tests/perf/run.sh`: for every game of `games/` (13), built as shipped
+through tier I's build cache (`run-integration.sh` stops after its
+functions when sourced, so the two tiers share
+`tests/results/integration/<game>/`, `BUILD_ONLY`/`NOBUILD` included), one
+JNEXT run of `tests/perf/perf.jds` (`jdspp.pl --guards i`, 6000-frame bound)
+in `tests/results/perf/<game>/`, judged by `tests/perf/check.pl` against
+`tests/perf/budgets.txt`; cases `P-01-<game>`, `P-02-<game>`,
+`P-06-<game>`, accounted with `tests/perf/test.conf`. The figures of every
+game go to `tests/results/perf/report.txt` and the run's budget lines to
+`tests/results/perf/budgets.measured` (to update the budgets, review and
+copy them). The run, with no wait on game state:
+- Input: `1` held 4 of every 64 frames from frame 200 (menu keyboard
+  option, the "any key" of loading screens and SUBs); after the first game
+  start one of P, A, O, Q held 50 of each 64 frames in turn, SPACE 4 in the
+  middle; never Y, 2, 3, 4. Press/release, not pulses: pulses queue behind
+  each other. Games that end restart through the menu.
+- **Deviation, screen tour**: a scripted walk would see one or two screens,
+  so every 150 frames of the window the next `check_flow_rules` call is made
+  to warp to the next screen (0, 1, …, `MAP_NUM_SCREENS` − 1), as a
+  `WARP_TO_SCREEN` action does, keeping the hero's position: every game
+  crosses all its screens and datasets, which P-01's worst case and P-06's
+  high-water mark need. It writes `game_state` (`MUTATES=1`).
+- Window: 3000 frames from 100 frames after the first game start (the
+  warm-up); then the PERF lines, exit 0.
+- P-01: `(CYCLE` difference`) / 8` between consecutive `check_flow_rules`
+  calls of one game (the span that ends a game is not one); worst, and the
+  average from partial sums logged every 1000 iterations and added up by
+  `check.pl`. FAIL when the worst or the average is more than the threshold
+  (15 %) above the budget, or the game has no budget; a figure more than
+  15 % below its budget passes with "lower the budget". The loop does not
+  `HALT`, so the average mixes iterations that run the per-frame steps and
+  idle ones, and it depends on D-54: **the budgets come from the CI
+  container's builds** (z88dk v22110; JNEXT 1.5.1 and 1.5.0 give the same
+  figures), and a build whose **D-54 probe** shows the host z88dk's
+  miscompile reports `P-01 SKIP #199` with its figures. The probe, on the
+  game's own code (no guest code can be added to a shipped game): at every
+  entry of `hero_animate_and_move`, which only `do_hero_actions` calls past
+  its `RUN_ONLY_ONCE_PER_FRAME` guard, the guard's static
+  (`_do_hero_actions___last_frame_<n>`, from `main.map`) must equal
+  `current_time.frame`; more than half mismatched means D-54 (host: all, or all
+  but one, of 980–15 000 checks; container: 0–7 of 980–2900, an ISR between
+  the store and the call).
+- P-02: every ISR from the first `interrupt_enable_periodic_isr_tasks` to
+  the end of the window, `service_interrupt` to `@@isr_reti@@`, in two
+  classes: with the tracker (`tracker_specific_do_periodic_tasks` ran in it)
+  and without (48K and tracker-less games; the menus of tracker games).
+  Recorded only: PASS when ISRs were measured.
+- P-06: every block the z88dk allocator creates (`__heap_allocate_block`,
+  DE + BC = its end) moves the high-water mark; every allocation failure
+  (`error_enomem_zc`) is counted; FAIL on a failure or a mark past the
+  heap's end marker (`BUILD_MAX_HEAP_SPRITE_USAGE` − 2 bytes from the heap
+  start, `_malloc_heap`). On every SP1 game the mark is exactly the size
+  minus 14 (the 6-byte mutex is inside the size, datagen's 20-byte margin
+  is not used): datagen's formula is exact for the largest screen. JSP
+  games allocate nothing (their sprites come from a static pool), yet
+  reserve the heap.
+- Figures (container budgets; host v23854 in brackets where it differs by
+  more than 2 %): worst iteration 0.55 M (`minimal`, `sub_bufs_*`) to 5.8 M
+  T-states (`default_jsp`; a screen switch with a dataset change), average
+  2.7 k–210 k (host 14 k–216 k: D-54 runs the steps in most iterations);
+  ISR 547 T-states average (648 worst) in games without a tracker, 1190 in
+  the menus of tracker games, 4334–4968 average and 7622–8942 worst with
+  the tracker (host: 534, 1195, and within 1 % with the tracker).
+- Wall time: see §9 "`test-full` as built".
 
 ---
 
@@ -2601,7 +2736,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
 | `test-fast` | every push and PR, all branches | tier B (native targets) + tier T; replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
-| `test-emu` | every push and PR | tier U primary targets + tier I | ≤ 45 min (estimate from the spike: about 40) |
+| `test-emu` | every push and PR | tier U primary targets + tier I (built in two parallel jobs, #215) | ≤ 45 min (estimate from the spike: about 40) |
 | `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
 
 - **Phase 0 spike** (task 3, done): a throw-away boot test of `minimal`
@@ -2630,7 +2765,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   builds since task 13, see "`test-fast` as built"). `test-emu` makes 23
   tier U builds (small, like `minimal`: about 50 s each, about 19 min) and
   the 13 games of
-  tier I (about 18 min), plus JNEXT setup and runs (a few minutes): about
+  tier I (about 18 min; measured on CI, #162's 14 tier I builds took about
+  9 min, see "`test-emu` as built"), plus JNEXT setup and runs (a few minutes): about
   40 min, ≤ 45 min. If task 22 measures more, tier U and tier I go in two
   parallel jobs (each job has its own checkout and `build/`, so this needs
   no task 45); only if that is not enough is task 45 brought forward or the
@@ -2694,17 +2830,34 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   pinned container is Fedora 40, for which JNEXT has no package, and the
   `ubuntu-24.04` host where the pinned `.deb` installs has no z88dk (and
   references need container builds anyway).
-  - `build` (`ubuntu-latest`, the container pinned by the same digest as
-    `test-fast`): `BUILD_ONLY=1 make test-units` (primary targets) then,
-    even if that failed, `BUILD_ONLY=1 make test-integration`; it uploads
-    `tests/results/` (staged games, builds, build checks, tier I caches)
-    as the `test-emu-builds` artifact (kept 1 day). The checkout is
-    marked `safe.directory` because tier I's cache key runs `git
-    ls-files` as the container's root on a checkout owned by the runner
-    user.
-  - `emu` (`ubuntu-24.04`, `needs: build`, runs unless cancelled, so a
-    failed build is accounted as `CASE B-01 FAIL` by the JNEXT runs):
-    downloads that artifact into `tests/results/`, installs the pinned
+  - `build-units` and `build-integration` (#215), two parallel jobs, each
+    on `ubuntu-latest` in the container pinned by the same digest as
+    `test-fast`, with `timeout-minutes: 60`: `BUILD_ONLY=1 make
+    test-units` (primary targets) and `BUILD_ONLY=1 make
+    test-integration`. Each uploads its own `tests/results/` (staged
+    games, builds, build checks; tier I caches) as `test-emu-builds-units`
+    and `test-emu-builds-integration` (kept 1 day). Until #215 one `build`
+    job ran both tiers one after the other, and it neared its 60-minute
+    limit: 35 min 39 s with the tier U primaries and I-minimal-boot (run
+    47627857627), 44 min 41 s with 14 more tier I builds (run
+    47637535985). The two trees cannot collide: tier U writes
+    `tests/results/<program>/`, tier I `tests/results/integration/`, and
+    no tier U program is called `integration`. Both checkouts are marked
+    `safe.directory`, because tier I's cache key runs `git ls-files` as
+    the container's root on a checkout owned by the runner user.
+    Measured on CI, run 47646260720 (fb0e8fd, with #157 and #158): tier U
+    builds 31 min 31 s, tier I builds 1 min 57 s (I-minimal-boot only),
+    `emu` 2 min 14 s, whole workflow 33 min 51 s (tier U 340 PASS, 45
+    XFAIL, 8 SKIP over 24 runs; tier I 2 PASS). The wall time is now
+    bounded by the tier U job. The tier I job grows with #162 and #163:
+    #162's 14 builds took about 9 min of the old single job (44 min 41 s
+    minus 35 min 39 s).
+  - `emu` (`ubuntu-24.04`, `needs` both build jobs, runs unless cancelled,
+    so a failed build is accounted as `CASE B-01 FAIL` by the JNEXT runs):
+    downloads both artifacts into `tests/results/` (each download with
+    `continue-on-error`, so that a missing artifact leaves its builds
+    missing, which the NOBUILD=1 runs account as `CASE B-01 FAIL`, instead
+    of skipping both tiers), installs the pinned
     JNEXT 1.5.0 `.deb` (SHA-256 checked), restores the SD card from
     `actions/cache` (key `jnext-sdcard-<SHA-256>`) or fetches it with
     `jnext --sdcard-download-confirm`, checks its SHA-256 before it is
@@ -2734,7 +2887,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   cache key and SHA-256 pins:
   - `build` (container): `BUILD_ONLY=1 FULL=1 make test-build`, `make
     test-tools`, `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and
-    `BUILD_ONLY=1 make test-integration`, each after the previous one even
+    `BUILD_ONLY=1 make test-integration` and `BUILD_ONLY=1 make test-perf`
+    (task 42), each after the previous one even
     if it failed (`success() || failure()`); uploads `tests/results/`
     (tier B and T results included) as `test-full-builds` (kept 1 day).
   - `emu` (host, runs unless cancelled): card as in `test-emu`, the
@@ -2742,7 +2896,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     for 128K targets; YAML is the only non-core Perl module the host side
     uses; `test-emu`, 48K primary targets only, does not need it yet), then
     `NOBUILD=1 FULL=1 make test-build` (B-21's boots), `NOBUILD=1 FULL=1
-    make test-units` and `NOBUILD=1 make test-integration`, each even if
+    make test-units`, `NOBUILD=1 make test-integration` and `NOBUILD=1
+    make test-perf` (task 42), each even if
     the previous one failed; uploads `tests/results/` minus every `jnext/`
     as `test-full-results`.
   - B-21 is split like tiers U and I, because its "build" entries boot in
@@ -2760,10 +2915,13 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   - Any failed tier fails its step and the workflow. `make test-full` itself
     is not called (it would build and run in one environment); the steps
     are its tiers in the same order.
-  - Not yet in it: tier P (`make test-perf` is `NOT IMPLEMENTED`, and a
-    step running it would fail every night; tasks 42–44 add it, split like
-    tiers U and I since its games are built in the container and run in
-    JNEXT).
+  - Tier P (task 42, #165): its 13 games share tier I's build cache, so
+    `BUILD_ONLY=1 make test-perf` builds the games tier I did not; the
+    figures are in `tests/results/perf/report.txt` in `test-full-results`.
+    Measured locally: the 13 container builds 2041 s (88–250 s each), then
+    the JNEXT runs on the host 382 s (17–60 s each, JNEXT 1.5.0; 1.5.1
+    gives the same figures); host builds and runs (z88dk v23854, the
+    container building alongside) 3438 s, the runs alone 337 s (12–62 s).
   - A `schedule` runs only on the default branch, so the nightly starts
     when the epic reaches `main`; it also shares `main`'s SD-card cache.
     Measured locally (podman, pinned image, then host JNEXT 1.5.0), the
@@ -2903,6 +3061,7 @@ D-53 (§1).
 | D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker) | U-flow-03-hex |
 | D-81 | tracker / arkos2 | `TRACKER_PLAY_FX` and `tracker_play_fx()` play an Arkos2 effect on the wrong channel: the stub `_ply_akg_playsoundeffect` (`engine/banked_code/128/arkos2-stubs_asm.inc:61-66`) loads the channel into C (`pop de` / `ld c,e`) and then overwrites it with the inverted volume (`pop bc` / `ld b,c`), so the player gets channel `16 - FX_VOLUME` instead of `FX_CHANNEL` (`tracker_arkos2.c:69`). With the default `FX_VOLUME=16` of every game that uses Arkos2 (`default`, `default_jsp`, `get_weapon`, `monochrome`) the effect plays on channel 0 instead of `FX_CHANNEL=1`; with `FX_VOLUME` below 14 the channel number is above 2 and `PLY_AKG_PLAYSOUNDEFFECT` writes its 5 bytes at `PLY_AKG_CHANNEL1_SOUNDEFFECTDATA + 8 * channel`, past the three 8-byte channel blocks over the player code that follows them (`PLY_AKG_INIT` starts right after the third block, `arkos2-player_asm.inc:224-252`), and no effect is heard; what the overwritten code then does was not tested (the run selects no song after its effects). Found by task 34; #210 | run (`U-sound-04-fx`, arkos2@128:sp1, `FX_CHANNEL=2 FX_VOLUME=10`: `effect 0: A=2 C=6 B=6, want A=2 C=2 B=6`; the reference generator, which calls the player directly, plays the effect on channel 2) | U-sound-04-fx |
 | D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B) | U-banking-02-init |
+| D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading) | U-loading-03 |
 | D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1) | I-monochrome-boot.scr, I-monochrome-menu.scr |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
@@ -2978,7 +3137,7 @@ days. Definition of done for every task that adds tests: the tests run in
 33. (S) `controller`. As built (#156): §6.13 "As built"; all five cases pass (no defect found); U-controller-04 redefines the keys from the game-loop code, not the menu.
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81, #210 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel); U-sound-03 is toolchain-independent (no #199 probe).
 35. (M) `banking`. As built (#158): §6.15 "As built"; the script reports U-banking-01 (0x7FFD writes, paged bank, IFF1) and `postcheck.pl` U-banking-02, -05 and -06 (dataset dumps, banked function list, snapshot); U-banking-06 compares the AY writes of two windows of the same run instead of a reference; new case `U-banking-02-init` XFAIL D-85, #209 (new: `init_datasets()` does not load dataset 0); U-banking-03 (`maxds`, a static padding of dataset 1 under a heap enlarged by 24 enemies) XFAIL D-01 with `B-04@maxds`, `B-08@maxds`; the tier B `maxds` build is kept (§4).
-36. (M) `loading`
+36. (M) `loading`. As built (#159): §6.16 "As built"; the tape loads in real time, through a new tier U `test.conf` key `JNEXT_ARGS`; U-loading-01/02 reported by `tests/units/loading/postcheck.pl` from the script's logs and memory dumps; variant `png` also on 128:sp1; defect found: D-89, #211 (the 48K BASIC loader with a loading screen runs out of memory; `U-loading-03` and `U-loading-03.scr` XFAIL on `png@48:sp1`).
 37. (M) `gfx`. As built (#160): §6.17 "As built"; U-gfx-01 compared with a hand-written event trace by `postcheck.sh`, XFAIL D-19 on 48:sp1 (reproduced); U-gfx-02, -03 and -04 checked in the guest instead of `scr` captures; U-gfx-05 checked in the guest and as `U-gfx-05.scr` against one reference for SP1 and JSP; U-gfx-06 and `B-02@charset255` XFAIL D-20 (reproduced); U-gfx-01 no longer listed for D-42 (gfx prints at the screen origin).
 38. (S) T-cov-01 switched to enforcing; fill remaining gaps.
 
@@ -2990,7 +3149,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Phase 5 — nightly, performance, soak (tier P)**
 
-42. (M) P-01, P-02, P-06.
+42. (M) P-01, P-02, P-06. As built (#165): §8 "As built (task 42)"; `tests/perf/` (`run.sh`, `perf.jds`, `check.pl`, `budgets.txt`, `test.conf`), `make test-perf`, tier P steps in `test-full` (§9); deviation: a screen tour (forced warps, `MUTATES=1`) instead of a walk; P-01 budgets from the CI container, `SKIP #199` on builds whose D-54 probe shows the miscompile (every host build today); each check shown to react to a mutant (P-01: +100-step busy loop per iteration in `game_loop.c`, container build of `minimal`, FAIL avg +829.8 %; P-06: datagen's heap 40 bytes short, FAIL on an allocation failure; P-02: a 20-step loop in `do_timer_tick`, recorded 534 → 2083 T-states); no new defect.
 43. (M) P-05 soak.
 44. (M) Optional: P-03, P-04 reports.
 

@@ -2,12 +2,13 @@
 # targets, make test-units) and tier I (make test-integration) on every push
 # and PR. Replaces the phase 0 spike (ci-spike.yaml).
 #
-# Two jobs, as in the spike: the games are built in the rage1-z88dk container
+# Separate jobs, as in the spike: the games are built in the rage1-z88dk container
 # pinned by digest (the reference files are made from its builds), and run in
 # JNEXT on the ubuntu-24.04 runner host, where the pinned JNEXT .deb installs
-# (the container is Fedora 40, for which there is no JNEXT package). The
-# build job runs both tiers with BUILD_ONLY=1 and passes tests/results/ to
-# the JNEXT job, which runs them with NOBUILD=1.
+# (the container is Fedora 40, for which there is no JNEXT package). Two
+# build jobs run in parallel, one per tier, with BUILD_ONLY=1 (#215: one job
+# for both was near its time limit); each passes its tests/results/ to the
+# JNEXT job, which runs both tiers with NOBUILD=1.
 #
 # The SD card (NextZXOS, copyrighted) is downloaded by JNEXT, checked against
 # its SHA-256 and cached with actions/cache; it is NEVER committed or uploaded
@@ -39,8 +40,41 @@ defaults:
     shell: bash
 
 jobs:
-  build:
-    name: Tier U + tier I builds
+  # tier U writes tests/results/<program>/, tier I tests/results/integration/
+  # (no tier U program is called "integration"): the two artifacts are
+  # disjoint trees and are downloaded into the same tests/results/
+  build-units:
+    name: Tier U builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # the checkout belongs to the runner user, not to the container's root
+      - name: Trust the checkout for git
+        run: git config --global --add safe.directory '*'
+
+      - name: Tier U builds (BUILD_ONLY=1 make test-units)
+        run: BUILD_ONLY=1 make test-units
+
+      - name: Upload builds
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-emu-builds-units
+          path: tests/results/
+          if-no-files-found: error
+          retention-days: 1
+
+  build-integration:
+    name: Tier I builds
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
@@ -58,26 +92,21 @@ jobs:
       - name: Trust the checkout for git
         run: git config --global --add safe.directory '*'
 
-      - name: Tier U builds (BUILD_ONLY=1 make test-units)
-        run: BUILD_ONLY=1 make test-units
-
-      # tier I builds even if a tier U build failed
       - name: Tier I builds (BUILD_ONLY=1 make test-integration)
-        if: success() || failure()
         run: BUILD_ONLY=1 make test-integration
 
       - name: Upload builds
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-emu-builds
+          name: test-emu-builds-integration
           path: tests/results/
           if-no-files-found: error
           retention-days: 1
 
   emu:
     name: Tier U + tier I in JNEXT
-    needs: build
+    needs: [build-units, build-integration]
     # also after a failed build: the JNEXT runs then account it as CASE B-01 FAIL
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
@@ -89,10 +118,20 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Download builds
+      # a missing artifact (its build job failed before the upload) must not
+      # stop the runs: each missing build is then a CASE B-01 FAIL
+      - name: Download tier U builds
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
-          name: test-emu-builds
+          name: test-emu-builds-units
+          path: tests/results
+
+      - name: Download tier I builds
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: test-emu-builds-integration
           path: tests/results
 
       - name: Install JNEXT ${{ env.JNEXT_PKG_VERSION }}

@@ -3,16 +3,16 @@
 # cannot share an environment (the pinned container has no JNEXT package,
 # the ubuntu-24.04 host has no z88dk):
 #
-#   build: tier B with FULL=1 and tier T, then the full-matrix tier U builds
-#          and the tier I builds, in the rage1-z88dk container pinned by
-#          digest (BUILD_ONLY=1: B-21's forced builds are built here but
-#          booted in emu, as tiers U and I are);
-#   emu:   B-21's boots, tier U (full matrix) and tier I in JNEXT on the
-#          host (NOBUILD=1).
+#   build: tier B with FULL=1 and tier T, then the full-matrix tier U builds,
+#          the tier I builds and the tier P builds, in the rage1-z88dk
+#          container pinned by digest (BUILD_ONLY=1: B-21's forced builds
+#          are built here but booted in emu, as tiers U, I and P are);
+#   emu:   B-21's boots, tier U (full matrix), tier I and tier P in JNEXT on
+#          the host (NOBUILD=1).
 #
 # Every tier runs even if another failed, and any failure fails the workflow.
-# Tier P (make test-perf) is not run yet: it does not exist (tasks 42-44 add
-# it, with steps split like tiers U and I).
+# Tier P (make test-perf) is P-01, P-02 and P-06 (task 42); its figures are in
+# tests/results/perf/report.txt, uploaded with the results.
 #
 # No time limit beyond GitHub's 6 h default; results go to artifacts.
 # The SD card (NextZXOS, copyrighted) is handled as in test-emu.yaml: SHA-256
@@ -46,7 +46,7 @@ defaults:
 
 jobs:
   build:
-    name: Tier B + tier T, tier U + tier I builds
+    name: Tier B + tier T, tier U + tier I + tier P builds
     runs-on: ubuntu-latest
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
@@ -84,6 +84,11 @@ jobs:
         if: success() || failure()
         run: BUILD_ONLY=1 make test-integration
 
+      # every game of games/, in tier I's build cache (games tier I built are reused)
+      - name: Tier P builds (BUILD_ONLY=1 make test-perf)
+        if: success() || failure()
+        run: BUILD_ONLY=1 make test-perf
+
       # tiers B and T results ride along and end up in test-full-results too
       - name: Upload builds
         if: always()
@@ -95,7 +100,7 @@ jobs:
           retention-days: 1
 
   emu:
-    name: Tier U + tier I in JNEXT
+    name: Tier U + tier I + tier P in JNEXT
     needs: build
     # also after a failed build: the JNEXT runs then account it as CASE B-01 FAIL
     if: ${{ !cancelled() }}
@@ -175,6 +180,13 @@ jobs:
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
           NOBUILD=1 make test-integration
+
+      # tier P runs even if tier I failed
+      - name: Tier P (NOBUILD=1 make test-perf)
+        if: success() || failure()
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 make test-perf
 
       - name: Upload test results (never the card)
         if: always()

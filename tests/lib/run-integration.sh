@@ -329,6 +329,9 @@ ti_run() {
     tl_account "" "" "$status" "$run" "$run/scr.cases" "$run/postcheck.cases"
 }
 
+# tests/perf/run.sh (tier P) sources this file for the build cache (ti_build): stop here
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
+
 # the selected tests
 declare -a sel=()
 for d in "$TESTS"/*/; do

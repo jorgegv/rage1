@@ -1,0 +1,8 @@
+; loading, variant bindata: U-loading-04 is reported by the guest
+; (game_src/loading_tests.c), which then ends at rt_done.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end
