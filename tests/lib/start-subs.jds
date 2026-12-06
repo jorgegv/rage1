@@ -1,0 +1,30 @@
+; tests/lib/start-subs.jds - the loading key presses of the games with
+; single-use binaries (TEST-PLAN.md 7, Appendix B: sub_bufs_48 has 1 SUB,
+; sub_bufs_128 has 4). Each SUB runs during loading, before the program, and
+; waits for no key, a key and no key again; its code has no symbols in
+; main.map, so this file pulses X (5 frames down, then up) every 50 frames,
+; from frame 200 (past the ROM's start and the auto-load, TEST-PLAN.md
+; Appendix A; a pulse while a tape block loads is harmless) until main is
+; entered, and logs how many pulses were sent. st_ready becomes
+; 1 ten frames after main is entered (the last pulse is up by then): from
+; then on the scenario may press keys and anchor captures.
+
+var st_ready = 0
+var st_loading = 1
+var st_pulses = 0
+var st_next = 200
+var st_frame = 0
+
+on frame when st_loading == 1 and FRAME >= st_next do
+    press "x" for 5
+    set st_pulses = st_pulses + 1
+    set st_next = FRAME + 50
+end
+
+on execute @@main@@ once do
+    set st_loading = 0
+    set st_frame = FRAME
+    log "START main at frame ${FRAME} after ${st_pulses} key pulses"
+end
+
+on frame when st_loading == 0 and st_ready == 0 and FRAME >= st_frame + 10 do set st_ready = 1 end

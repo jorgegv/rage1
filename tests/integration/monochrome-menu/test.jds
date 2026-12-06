@@ -1,0 +1,57 @@
+; I-monochrome-menu (TEST-PLAN.md 7): the loading screen, the menu and the intro of
+; games/monochrome, captured while the game waits for a key at each of them
+; (start-menu.jds), are compared with ref/I-monochrome-menu.1.scr, .2.scr and .3.scr
+; (case I-monochrome-menu.scr, unmasked: no sprite is drawn yet); then menu option 2
+; (Kempston) leads to a playable game: run_main_game_loop is reached with
+; the Kempston controller selected and the hero moves under the joystick
+; (case I-monochrome-menu-kempston; JNEXT's joystick 1 is a Kempston joystick after
+; reset, TEST-PLAN.md 6.13).
+
+#include "tier-i.jds"
+var st_option = 2
+#include "start-menu.jds"
+
+on frame when st_at == 1 and FRAME == st_frame + 1 do
+    screenshot "I-monochrome-menu.1.scr"
+    screenshot "I-monochrome-menu.1.png"
+end
+
+on frame when st_at == 2 and FRAME == st_frame + 1 do
+    screenshot "I-monochrome-menu.2.scr"
+    screenshot "I-monochrome-menu.2.png"
+end
+
+on frame when st_at == 3 and FRAME == st_frame + 1 do
+    screenshot "I-monochrome-menu.3.scr"
+    screenshot "I-monochrome-menu.3.png"
+end
+
+; the game is playable: once the start sequence is over and the game loop
+; runs, hold RIGHT (joystick right) until the hero's x changes. The bound of the
+; hold (150 frames, many times what one step takes with either toolchain)
+; only turns a hero that never moves into a FAIL line.
+var mv_state = 0
+var mv_x = 0
+var mv_frame = 0
+
+on execute @@check_flow_rules@@ when mv_state == 0 and st_ready == 1 and ev_iter >= 2 do
+    if mem[@game_state + OFF_CONTROLLER_TYPE] != 2 then
+        log "CASE I-monochrome-menu-kempston FAIL controller type ${mem[@game_state + OFF_CONTROLLER_TYPE]}, expected 2"
+        exit 0
+    end
+    set mv_x = mem[@game_state + OFF_HERO_X]
+    set mv_frame = FRAME
+    joystick 1 1
+    set mv_state = 1
+end
+
+on execute @@check_flow_rules@@ when mv_state == 1 and mem[@game_state + OFF_HERO_X] != mv_x do
+    joystick 1 0
+    log "CASE I-monochrome-menu-kempston PASS hero x ${mv_x} -> ${mem[@game_state + OFF_HERO_X]} in ${FRAME - mv_frame} frames"
+    exit 0
+end
+
+on frame when mv_state == 1 and FRAME > mv_frame + 150 do
+    log "CASE I-monochrome-menu-kempston FAIL hero x stayed ${mv_x} for 150 frames"
+    exit 0
+end

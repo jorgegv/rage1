@@ -2557,6 +2557,92 @@ checked-in reference.
 | I-monochrome-screens | P2 | every screen of `monochrome`, reached along the route of a scripted walk and captured paused right after each `game_state_switch_to_next_screen`, matches its reference (§3.8) |
 | I-blobs-bindata | P2 | `binary_stored_screen` (`COMPRESS=1 CODESET=0`) holds the ZX0-compressed source, read through `@@codeset0:binary_stored_screen@@` and its page |
 
+**As built (task 39, #162): boot, release and menu.** One directory per
+run under `tests/integration/`; all use the boot capture and verdict of
+`I-minimal-boot` (§3.8, §3.10).
+
+- **I-&lt;game&gt;-boot** for the 12 other games (`<game>-boot`, cases
+  `I-<game>-boot` and `I-<game>-boot.scr`). The start sequences of Appendix B
+  are driven by game state, never by frame numbers, in two includes of
+  `tests/lib`: `start-menu.jds` (the 8 games with a loading screen, a menu and
+  an intro: X at `main`'s key wait, the option key at the menu's first
+  `in_inkey`, released once `game_state.controller.type` is set so the intro
+  is not skipped, X at the intro's `in_wait_key`; a game that starts before the
+  intro waited stops the run) and `start-subs.jds` (`sub_bufs_*`: the SUBs have
+  no symbols, so X is pulsed for 5 frames every 50 from frame 200 until
+  `main`; `sub_bufs_48` took 2 pulses, `sub_bufs_128` 8). Both set `st_ready`
+  when the game runs with every key up; the capture is anchored at the first
+  `check_flow_rules` hit with `ev_iter >= 2` and `st_ready`. Offsets
+  `OFF_CONTROLLER_TYPE` and `OFF_CONTROLLER_KEYS_*` were added to
+  `tests/lib/offsets.c`.
+- **I-minimal-release** (`minimal-release`, `RELEASE=1`): same script as
+  `I-minimal-boot`; its capture is byte-identical to `I-minimal-boot`'s
+  reference (the debug area is blank in a build without `RAGE1_DEBUG`).
+- **I-&lt;game&gt;-menu**, three runs per game instead of one test (JNEXT
+  cannot restore the machine to the menu, and a second game would need a game
+  over): `<game>-menu` (`default`, `default_jsp`, `monochrome`, `vortex2`)
+  captures the loading screen, the menu and the intro while the game waits
+  for a key at each (`I-<game>-menu.scr`, captures 1-3, unmasked: no sprite
+  is drawn yet) and selects option 2, case `I-<game>-menu-kempston`;
+  `<game>-menu-sinclair` selects option 3, case `I-<game>-menu-sinclair`;
+  `<game>-menu-redefine` (`default`, `default_jsp`) selects option 4 and
+  answers the game's own key reader with W, S, K, L, ENTER, case
+  `I-<game>-menu-redefine`, which first checks that the stored scancodes
+  are those of the keyboard matrix (W 0x02FB, S 0x02FD, K 0x04BF, L 0x02BF,
+  ENTER 0x01BF), then selects 1. "Playable" is checked in each: at the game
+  loop `controller.type` is the selected one, and holding RIGHT through that
+  controller only (`joystick 1` bit 0; key 7; key L, which the default keys
+  do not use) changes the hero's x within 150 frames (it took 1-3 frames).
+  Keys 1-5 are not used for the redefinition: the game's
+  `capture_key_scancode()` (`games/default*/game_src/kbd.c`, game code, not
+  engine) indexes its row table with 0 for that row and its `djnz` then loops
+  256 times. Each key is released at the `beeper_play_fx()` that follows it,
+  4 frames before the next `in_pause()`, which would return at once with a
+  key still down.
+- **References**: made from container builds (§3.10). `default_jsp` uses the
+  captures of `default` (the two games differ only in `SPRITE_ENGINE`), as
+  U-gfx-05 does for SP1 and JSP: `I-default_jsp-boot.scr` and
+  `I-default_jsp-menu.scr` XFAIL #183 (D-42: title, menu and intro text at
+  row 0; the loading screen matches). `monochrome` draws its menu border and
+  intro boxes black on black (D-97, #213, new): its references are the container
+  captures with those cells given the game's GAMEAREA_ATTR by
+  `tests/integration/monochrome-boot/d97-ref.pl` (run after
+  `make test-update-refs`), and `I-monochrome-boot.scr` and
+  `I-monochrome-menu.scr` are XFAIL #213 (D-97; not on the loading screen, capture
+  1, which is a picture with black-on-black cells of its own). The other
+  references are the container captures, each looked at as a PNG; as a
+  cross-check, the references of `minimal_jsp`, `sub_bufs_48` and
+  `sub_bufs_128` match `I-minimal-boot`'s with sprites masked, and
+  `I-minimal-release`'s is byte-identical to it.
+- **Host and container**: a clean copy of the branch (`git archive` of HEAD
+  and of `external/jsp`) built in the pinned container, then run on the host
+  with `NOBUILD=1`, gives the same verdicts as the host's own builds (38 PASS,
+  4 XFAIL). The captures are byte-identical except `I-vortex2-boot`, where an
+  enemy is one sprite row lower in the container build (masked; its `.pos`
+  differs). No verdict depends on #199: every wait is on game state, and the
+  hero's move is checked as "x changed", not by a step count or rate.
+- **Times** (development host, shared with other jobs, load about 17):
+  the 14 tier I builds (13 games and `minimal@release`) took 35 min with the
+  host z88dk (93-233 s each) and 40 min in the container, about twice the
+  §9 estimate of 18 min for 13 games; a `make test-integration` with every
+  cache up to date ran the 24 scenarios in 60 s. Verdict frames (host
+  builds, bound 1500 or 3000): 161-185 for the 48K games without SUBs,
+  240-334 for the menu games, 407 and 492 for the `-menu-redefine` runs, 287
+  and 586 for `sub_bufs_48` and `sub_bufs_128`.
+- **Mutants** (each in a clean scratch copy, host build, one change):
+  `main.c` loading-screen wait made `in_wait_nokey(); in_wait_nokey();`:
+  `I-default-boot` and `I-crumbs-boot` MISSING (exit 3); `btile_draw()` row
+  clip one short (`brmax = brmin + box->height - 2`): `I-mapgen-boot.scr` and
+  `I-default-boot.scr` FAIL (lives row); column clip one short:
+  `I-default-menu.scr` FAIL (captures 2 and 3); Kempston read as Sinclair 1:
+  `I-default-menu-kempston` FAIL (`I-default-boot` PASS); Sinclair 1 read as
+  Sinclair 2: `I-default-menu-sinclair` FAIL; the keyboard read with the
+  default keys instead of `controller.keys`: `I-default-menu-redefine` FAIL
+  (`I-default-boot` PASS); `debug.c` compiled without its
+  `BUILD_FEATURE_SCREEN_AREA_DEBUG_AREA` guard: `B-01` FAIL for
+  `I-minimal-release` (the release build does not compile), `I-minimal-boot`
+  PASS.
+
 ---
 
 ## 8. Tier P — performance, coverage and soak
@@ -2679,7 +2765,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   builds since task 13, see "`test-fast` as built"). `test-emu` makes 23
   tier U builds (small, like `minimal`: about 50 s each, about 19 min) and
   the 13 games of
-  tier I (about 18 min), plus JNEXT setup and runs (a few minutes): about
+  tier I (about 18 min; measured on CI, #162's 14 tier I builds took about
+  9 min, see "`test-emu` as built"), plus JNEXT setup and runs (a few minutes): about
   40 min, ≤ 45 min. If task 22 measures more, tier U and tier I go in two
   parallel jobs (each job has its own checkout and `build/`, so this needs
   no task 45); only if that is not enough is task 45 brought forward or the
@@ -2950,7 +3037,7 @@ D-53 (§1).
 | D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code | T-btile-02 |
 | D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code | T-png-01 |
 | D-41 | tools | `attr_data_from_png` hmirror/vmirror (`lib/RAGE/PNGFileUtils.pm:219`, `:229`) use descending ranges, which are empty, and also loop columns outside rows: no attributes for regions over 1 cell; no caller passes the flags today; #182 | code | T-png-01 |
-| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | I-default_jsp-trace, U-map-05 and U-map-05.scr on 128:jsp |
+| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | I-default_jsp-trace, U-map-05 and U-map-05.scr on 128:jsp, I-default_jsp-boot.scr, I-default_jsp-menu.scr |
 | D-43 | datagen | Undefined name references are accepted and resolve to index 0 or to an undefined C symbol: hero, enemy and bullet `SPRITE`, hero `SEQUENCE_*`, `LIVES BTILE`, `WEAPON_ITEM`, `SCREEN INITIAL`, `WARP_TO_SCREEN DEST_SCREEN`, `HERO_OVER_HOTZONE` (`check_screen_sprites_are_valid`, `tools/datagen.pl:2604`, walks `$screen->{sprites}`, which is never filled; `generate_hero`, `:1857`; `MAP_INITIAL_SCREEN`, `:3308`); #184 | code | T-datagen-04 |
 | D-44 | datagen | Duplicate btile, sprite, screen and item names are accepted: the name-to-index maps are overwritten (`tools/datagen.pl:362`, `:455`, `:585`, `:661`); #185 | code | T-datagen-04 |
 | D-45 | datagen | A block left open at the end of a file is not reported: the parser state carries into the next file, so the error appears at that file's line 1, and at the end of the input the open block is dropped with exit 0 (`read_input_data`, `tools/datagen.pl:1173`, no state check after each file); #186 | code | T-datagen-04 |
@@ -2975,6 +3062,7 @@ D-53 (§1).
 | D-81 | tracker / arkos2 | `TRACKER_PLAY_FX` and `tracker_play_fx()` play an Arkos2 effect on the wrong channel: the stub `_ply_akg_playsoundeffect` (`engine/banked_code/128/arkos2-stubs_asm.inc:61-66`) loads the channel into C (`pop de` / `ld c,e`) and then overwrites it with the inverted volume (`pop bc` / `ld b,c`), so the player gets channel `16 - FX_VOLUME` instead of `FX_CHANNEL` (`tracker_arkos2.c:69`). With the default `FX_VOLUME=16` of every game that uses Arkos2 (`default`, `default_jsp`, `get_weapon`, `monochrome`) the effect plays on channel 0 instead of `FX_CHANNEL=1`; with `FX_VOLUME` below 14 the channel number is above 2 and `PLY_AKG_PLAYSOUNDEFFECT` writes its 5 bytes at `PLY_AKG_CHANNEL1_SOUNDEFFECTDATA + 8 * channel`, past the three 8-byte channel blocks over the player code that follows them (`PLY_AKG_INIT` starts right after the third block, `arkos2-player_asm.inc:224-252`), and no effect is heard; what the overwritten code then does was not tested (the run selects no song after its effects). Found by task 34; #210 | run (`U-sound-04-fx`, arkos2@128:sp1, `FX_CHANNEL=2 FX_VOLUME=10`: `effect 0: A=2 C=6 B=6, want A=2 C=2 B=6`; the reference generator, which calls the player directly, plays the effect on channel 2) | U-sound-04-fx |
 | D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B) | U-banking-02-init |
 | D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading) | U-loading-03 |
+| D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1) | I-monochrome-boot.scr, I-monochrome-menu.scr |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -3055,7 +3143,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Phase 4 — integration (tier I)**
 
-39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`.
+39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42); found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213).
 40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`.
 41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`.
 

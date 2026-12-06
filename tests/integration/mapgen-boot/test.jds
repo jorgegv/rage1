@@ -1,0 +1,32 @@
+; I-mapgen-boot (TEST-PLAN.md 7): games/mapgen boots to gameplay.
+;
+; The menu selects the keyboard without waiting, so no input is needed.
+; The first gameplay screen is drawn at the end of the first game-loop
+; iteration: the second check_flow_rules hit (with the start sequence over)
+; anchors a paused capture (capture.jds) of it, compared with
+; ref/I-mapgen-boot.scr by scrcmp.pl (case I-mapgen-boot.scr). The verdict is taken
+; at the first check_flow_rules hit after the capture's resume, when the
+; capture has been written. run_main_game_loop not reached, a guard hit or
+; the frame bound: exit 3 and I-mapgen-boot is unreported (MISSING).
+
+#include "tier-i.jds"
+#include "capture.jds"
+
+on execute @@run_main_game_loop@@ once do log "BOOT run_main_game_loop reached at frame ${FRAME}" end
+
+on execute @@check_flow_rules@@ when ev_iter >= 2 and cap_state == 0 and cap_count == 0 do
+    press "y"
+    set cap_state = 1
+end
+
+on frame when cap_state == 3 do
+    screenshot "I-mapgen-boot.scr"
+    screenshot "I-mapgen-boot.png"
+    log "POS I-mapgen-boot BEGIN"
+    set cap_state = 4
+end
+
+on execute @@check_flow_rules@@ when cap_count == 1 do
+    log "CASE I-mapgen-boot PASS"
+    exit 0
+end
