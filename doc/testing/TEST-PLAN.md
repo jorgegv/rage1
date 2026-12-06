@@ -1040,6 +1040,22 @@ each file below has the details.
   I-minimal-boot.scr"`, `FRAMES=1500`. Its reference was made from the
   container build (the same 16826-byte tape as the CI spike); the host
   toolchain's tape (16722 bytes) gives a byte-identical capture.
+- **Gameplay scenarios (task 40, #163)**: `tests/lib/drive.jds` plays a
+  game from the keyboard, by state, never by frame number (#199): it
+  answers `in_wait_key` (an `m` pulse) and the menus' `in_inkey` loops (a
+  `1` pulse), steers the hero to a target pixel position (X first, Y first
+  or both; a hero blocked for 25 frames with game-loop iterations swaps the
+  axis order) and hunts an enemy of the current screen (lines up, faces
+  it, fires when it is in line; optionally from a fixed row), until the
+  game's GAME_END / GAME_OVER function. `offsets.c` gained
+  `OFF_ASSET_STATE_TABLE_PTR`, `OFF_HERO_LAST_DIR`,
+  `OFF_HERO_IMMUNITY_TIMER`, `SIZE_ASSET_STATE` and, with crumbs,
+  `OFF_CRUMB_COUNTER` and `SIZE_CRUMB_INFO`. Scenarios that cannot end
+  (`I-crumbs-all`, `I-get_weapon-knife`, `I-damage_mode-health`,
+  `I-mapgen-warps`) take the verdict at their last expected event, and fail
+  at once on a wrong one; the frame bound is a watchdog. Expected values
+  come from the games' `.gdata` (positions, damage, warp destinations) and,
+  for the health display, from the charset file.
 
 ---
 
@@ -2306,12 +2322,12 @@ checked-in reference.
 | I-&lt;game&gt;-boot | P1 | every game boots to gameplay: `run_main_game_loop` reached within its frame bound, guards clean, `.scr` of the first gameplay screen (§3.8) (replaces `tests/00regression/minimal`; `tests/00regression/` removed by task 10, #133); `sub_bufs_*` with their loading key presses |
 | I-&lt;game&gt;-menu | P2 | `default`, `default_jsp`, `monochrome`, `vortex2`: `.scr` of loading screen, menu, intro; menu options 2 (Kempston), 3 (Sinclair) and 4 (redefine, default/default_jsp only) lead to a playable game: `run_main_game_loop` reached and the hero moves under the selected controller |
 | I-minimal-release | P2 | the release build of `minimal` (no DEBUG_AREA, §4.1) boots to gameplay |
-| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune |
-| I-default-lose | P1 | lose all lives → game over → menu → start again; second game state equals the first |
-| I-get_weapon-knife | P1 | cannot shoot before the Knife is grabbed, can afterwards |
-| I-damage_mode-health | P1 | health display updates, immunity, death at 0 health |
-| I-crumbs-all | P2 | all crumbs collected, counter matches |
-| I-mapgen-warps | P2 | every auto-hotzone warp arrives on the expected screen |
+| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune. As built (#163): `MUTATES=1`, `hero_handle_hit` returns at once (the diagonal ghosts cover the whole game area, no route avoids them); the hero hunts the 6 enemies and walks a fixed route of waypoints. Cases `I-default-win` (end through `my_game_end_screen` with `F_GAME_END`, all items, all enemies, then the menu), `-kills` (killed + alive = 6, kills grow by 1, the flag iff 6), `-items` (the flag iff items 0x0003; `ExitGame` active, `Wall1`/`Wall2` gone and user flag 0x02 one iteration later), `-exit` (with all items and 2 enemies alive, 20 iterations over `ExitGame` do not end the game), `-screens` (5 warps land on their `DEST_*`; leaving Screen03 enables `HiddenTree` and adds 3 to flow var 0 on entering Screen01). Lives are not asserted: Screen01's `E_ENEMY_WAS_HIT` rules are GAME_LOOP rules, which cannot see events (U-flow-06); Screen03 is entered only once `game_time` ≥ 10, so its `GAME_TIME_LESS_THAN 10` rule never fires on either toolchain (#199) |
+| I-default-lose | P1 | lose all lives → game over → menu → start again; second game state equals the first. As built (#163): game 1 walks over the 4 crumbs (state to reset), then chases Screen02's ghost until 3 deaths; after each death lives − 1, hero at (20,20), ghost at (50,108); the 3rd sets `F_GAME_OVER` and ends through `my_game_over_screen`; the second `run_main_game_loop` entry still sees `F_GAME_OVER`; at the second `check_flow_rules` hit of each game 17 values must be equal (lives, game and user flags, items, killed, alive, screen, hero position and flags, bullets, first enemy's position, crumb counter, flow var 0, two sums over 36 bytes of asset states); `game_time` is not compared (#199). D-37 not reproduced (no hang, correct second game) |
+| I-get_weapon-knife | P1 | cannot shoot before the Knife is grabbed, can afterwards. As built (#163): SPACE pulsed (4 frames down, 6 up) all along; at least 6 pulses before the grab give no shot (an increase of `active_bullets` between `check_flow_rules` hits) with `F_HERO_CAN_SHOOT` clear; `F_HERO_CAN_SHOOT` is set at the iteration after `inventory_add_item`, and a shot follows |
+| I-damage_mode-health | P1 | health display updates, immunity, death at 0 health. As built (#163): the hero chases the ghost (also while immune) until it dies: hits 1-4 take health 10 → 2 by 2 with `F_HERO_IMMUNE` set and `immunity_timer` 100; at every iteration `F_HERO_IMMUNE` iff the timer is not 0; no hit while immune although the hero overlaps the ghost then; hit 5 takes a life and resets health to 10, hero and ghost; `my_hero_display_health` runs at the start and after each hit with the new health, and character cells 3-5 of row 0 show its 3 digits (pixel bytes against `cinema.ch8`, in the guest) |
+| I-crumbs-all | P2 | all crumbs collected, counter matches. As built (#163): each `crumb_was_grabbed` is for type 0 with the hero over a different one of the 4 crumbs; the RedPill counter equals the grabs at every iteration; after a walk back over the emptied row (redone if a hit cuts it short; it starts when the ghost is low and going down) there were 4 grabs and the counter is 4 |
+| I-mapgen-warps | P2 | every auto-hotzone warp arrives on the expected screen. As built (#163), deviation: 10 of the 14 warp rules, the ones a walking hero can reach, taken along one route (an Euler path); `StartScreen` ↔ `AutoScreen_001_000` and `AutoScreen_001_002` ↔ `Dungeon` cannot be reached (hotzones on borders walled on one side, D-51 #192, and `Dungeon`'s walls). Each landing is checked before the hero moves: the screen, the `DEST_HERO_X`/`Y` given, and the kept coordinate equal to the hero's at the iteration that warped |
 | I-default-audio, I-vortex2-audio | P2 | menu song: AY writes of a fixed number of player ticks after song start match the reference (§3.8) |
 | I-default-trace, I-default_jsp-trace | P1 | one shared input script (`SHARED=`, §3.10); each run's game-event sequence equals the pair's checked-in reference trace (SP1/JSP parity) |
 | I-monochrome-screens | P2 | every screen of `monochrome`, reached along the route of a scripted walk and captured paused right after each `game_state_switch_to_next_screen`, matches its reference (§3.8) |
@@ -2725,7 +2741,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 4 — integration (tier I)**
 
 39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`.
-40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`.
+40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`. As built (#163): §7 rows and §3.10 "As built"; shared helper `tests/lib/drive.jds`; `I-default-win` keeps the hero immune (`MUTATES=1`); `I-mapgen-warps` takes the 10 reachable warps of 14 (D-51); no new defect found; D-37 not reproduced by `I-default-lose`.
 41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`.
 
 **Phase 5 — nightly, performance, soak (tier P)**
