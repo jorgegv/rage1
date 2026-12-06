@@ -14,7 +14,7 @@
 // USER_GAME_INIT hook, after U-loading-04 in variant bindata.
 //
 // U-loading-04: the BINARY_DATA items of variants/bindata/game_config.extra
-// are slices of bindata.bin, whose byte i is BD_BYTE(i) (the formula
+// are slices of bindata.dat, whose byte i is BD_BYTE(i) (the formula
 // mkdata.pl writes the file with). For each item the expected bytes are the
 // slice the directive names (doc/DATAGEN.md: the whole file without
 // OFFSET/SIZE); a COMPRESS=1 item is ZX0 data, so it is decompressed with
@@ -45,13 +45,13 @@
 
 #ifdef TEST_VARIANT_bindata
 
-// byte i of bindata.bin
+// byte i of bindata.dat
 #define BD_BYTE(i)	( ( uint8_t ) ( ( ( ( i ) >> 2 ) * 13 + 7 ) & 0xFF ) )
 
 #define GUARD_BYTE	0xEE
 static uint8_t buf[ 256 + 4 ];
 
-// p[0..n-1] is the slice of n bytes at offset off of bindata.bin
+// p[0..n-1] is the slice of n bytes at offset off of bindata.dat
 static uint8_t slice_eq( const uint8_t *p, uint16_t off, uint16_t n ) {
     uint16_t i;
     for ( i = 0; i < n; i++ )

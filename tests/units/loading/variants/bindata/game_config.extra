@@ -1,12 +1,12 @@
-	// U-loading-04: slices of bin/bindata.bin (256 bytes, byte i is
+	// U-loading-04: slices of bin/bindata.dat (256 bytes, byte i is
 	// ((i >> 2) * 13 + 7) & 0xFF, written by mkdata.pl), in home memory and
 	// in codeset 0 (on 48K CODESET is ignored and they are in home memory too)
-	BINARY_DATA	FILE=game_data/bin/bindata.bin SYMBOL=bd_whole
-	BINARY_DATA	FILE=game_data/bin/bindata.bin SYMBOL=bd_slice OFFSET=37 SIZE=50
-	BINARY_DATA	FILE=game_data/bin/bindata.bin SYMBOL=bd_zx0 OFFSET=100 SIZE=64 COMPRESS=1
-	BINARY_DATA	FILE=game_data/bin/bindata.bin SYMBOL=bd_zx0_whole COMPRESS=1
-	BINARY_DATA	FILE=game_data/bin/bindata.bin SYMBOL=bd_cs OFFSET=11 SIZE=40 CODESET=0
-	BINARY_DATA	FILE=game_data/bin/bindata.bin SYMBOL=bd_cs_zx0 OFFSET=150 SIZE=48 COMPRESS=1 CODESET=0
+	BINARY_DATA	FILE=game_data/bin/bindata.dat SYMBOL=bd_whole
+	BINARY_DATA	FILE=game_data/bin/bindata.dat SYMBOL=bd_slice OFFSET=37 SIZE=50
+	BINARY_DATA	FILE=game_data/bin/bindata.dat SYMBOL=bd_zx0 OFFSET=100 SIZE=64 COMPRESS=1
+	BINARY_DATA	FILE=game_data/bin/bindata.dat SYMBOL=bd_zx0_whole COMPRESS=1
+	BINARY_DATA	FILE=game_data/bin/bindata.dat SYMBOL=bd_cs OFFSET=11 SIZE=40 CODESET=0
+	BINARY_DATA	FILE=game_data/bin/bindata.dat SYMBOL=bd_cs_zx0 OFFSET=150 SIZE=48 COMPRESS=1 CODESET=0
 	// codeset code that tells home code where bd_cs and bd_cs_zx0 are
 	// (game_src/codeset_0/ld_cs_addrs.c), through 4 bytes of custom data
 	GAME_FUNCTION	TYPE=CUSTOM	NAME=ld_cs_addrs	CODESET=0

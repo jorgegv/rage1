@@ -16,7 +16,7 @@
 #   ref/U-loading-03.1.scr, ref/U-loading-03.2.scr
 #                                   references of the two captures of
 #                                   U-loading-03.scr: loading.scr itself
-#   variants/bindata/game_data/bin/bindata.bin
+#   variants/bindata/game_data/bin/bindata.dat
 #                                   256 bytes, byte i = ((i >> 2) * 13 + 7) & 0xFF
 #                                   (the formula game_src/loading_tests.c checks)
 #
@@ -88,4 +88,4 @@ mkdir "$dir/variants";
 mkdir "$dir/variants/bindata";
 mkdir "$dir/variants/bindata/game_data";
 mkdir "$dir/variants/bindata/game_data/bin";
-write_file( 'variants/bindata/game_data/bin/bindata.bin', [ map { ( ( $_ >> 2 ) * 13 + 7 ) & 0xFF } ( 0 .. 255 ) ] );
+write_file( 'variants/bindata/game_data/bin/bindata.dat', [ map { ( ( $_ >> 2 ) * 13 + 7 ) & 0xFF } ( 0 .. 255 ) ] );
