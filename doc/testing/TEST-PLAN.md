@@ -2215,7 +2215,7 @@ cut to the new limit; the adaptive tier B `maxds` build (§4) is kept for
 that reason. Top of home code (`_sprite_free`, 128K LOWMEM), container /
 host z88dk: base@128:sp1 0xAE5B / 0xADD0, base@128:jsp 0xB069 / 0xAFB5
 (JSP's library code continues above 0xC000, as in every JSP build),
-maxds@128:sp1 0xA84B / 0xA7D8. MUTANTS_PLACEHOLDER
+maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS.
 
 ### 6.16 `loading`
 
