@@ -57,6 +57,12 @@ const uint16_t OFF_ENEMIES_ALIVE	= offsetof( struct game_state_s, enemies_alive 
 const uint16_t OFF_ENEMIES_KILLED	= offsetof( struct game_state_s, enemies_killed );
 const uint16_t OFF_BEEPER_FX		= offsetof( struct game_state_s, beeper_fx );
 const uint16_t OFF_TRACKER_FX		= offsetof( struct game_state_s, tracker_fx );
+const uint16_t OFF_CONTROLLER_TYPE	= offsetof( struct game_state_s, controller.type );
+const uint16_t OFF_CONTROLLER_KEYS_UP	= offsetof( struct game_state_s, controller.keys.up );
+const uint16_t OFF_CONTROLLER_KEYS_DOWN	= offsetof( struct game_state_s, controller.keys.down );
+const uint16_t OFF_CONTROLLER_KEYS_LEFT	= offsetof( struct game_state_s, controller.keys.left );
+const uint16_t OFF_CONTROLLER_KEYS_RIGHT	= offsetof( struct game_state_s, controller.keys.right );
+const uint16_t OFF_CONTROLLER_KEYS_FIRE	= offsetof( struct game_state_s, controller.keys.fire );
 #ifdef BUILD_FEATURE_GAME_TIME
 const uint16_t OFF_GAME_TIME		= offsetof( struct game_state_s, game_time );
 #endif

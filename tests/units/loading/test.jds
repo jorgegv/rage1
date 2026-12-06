@@ -1,0 +1,56 @@
+; loading, variants scr and png: U-loading-03 (TEST-PLAN.md 6.16), with
+; LOADING_SCREEN ... WAIT_ANY_KEY=1 (variants/<variant>/game_config.extra).
+; The tape loads in real time (JNEXT_ARGS in test.conf), so the screen
+; stays up while the main binary loads:
+;   U-loading-03.1.scr  captured while the main binary loads (the asm
+;                       loader's LD_BYTES call with IX = __CODE_head)
+;   U-loading-03.2.scr  captured while main waits for the key, 50 frames
+;                       after main's entry
+; both compared (scrcmp.pl) with ref/U-loading-03.<n>.scr, which are
+; game_data/loading/loading.scr itself (mkdata.pl). U-loading-03: main waits
+; for the key: init_program() runs only after the script presses SPACE, 55
+; frames after main's entry, and the game then starts (rt_done).
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var cap1 = 0        ; frame of the capture while loading
+var mframe = 0      ; frame of main's entry
+var pressed = 0     ; SPACE pressed
+var init_ok = 0     ; init_program entered: 1 after the key, 2 before it
+
+on execute 0x0556 when IX == @__CODE_head and cap1 == 0 do
+    log "main binary load starts: DE=${DE}"
+    screenshot "U-loading-03.1.scr"
+    screenshot "U-loading-03.1.png"
+    set cap1 = FRAME
+end
+
+on execute @main once do
+    log "main entry"
+    set mframe = FRAME
+end
+
+on frame when mframe > 0 and FRAME == mframe + 50 do
+    screenshot "U-loading-03.2.scr"
+    screenshot "U-loading-03.2.png"
+end
+
+on frame when mframe > 0 and FRAME == mframe + 55 do
+    press "space" for 5
+    set pressed = 1
+    log "KEY pressed"
+end
+
+on execute @init_program once do
+    if pressed then set init_ok = 1 else set init_ok = 2 end
+    log "init_program entered pressed=${pressed}"
+end
+
+on execute @rt_done do
+    if cap1 > 0 and mframe > 0 and init_ok == 1 then
+        log "CASE U-loading-03 PASS"
+    else
+        log "CASE U-loading-03 FAIL check=1 got=${init_ok} want=1 capture_while_loading=${cap1} main=${mframe}"
+    end
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end

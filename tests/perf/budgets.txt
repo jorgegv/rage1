@@ -1,0 +1,29 @@
+# tier P budgets (TEST-PLAN.md 8, P-01): game-loop iteration cost in
+# T-states, worst and average over the perf.jds run, per game.
+#
+# Recorded from the CI toolchain: builds of the pinned container
+# zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+# (z88dk v22110), run in JNEXT 1.5.1 (1.5.0 gives the same figures), 2026-12-06.
+# Builds whose D-54 probe shows the host z88dk's RUN_ONLY_ONCE_PER_FRAME
+# miscompile (#199) report P-01 SKIP, so these budgets bind correct builds only.
+#
+# P-01 fails when the worst or the average is more than <threshold> percent
+# above its budget, and suggests lowering a budget that is more than
+# <threshold> percent above the figure. tests/results/perf/budgets.measured
+# holds the lines of the last run.
+threshold 15
+
+# game         worst     avg
+blobs        2775077   23182
+crumbs       2640342   29241
+damage_mode  2602556   26801
+default      2684375   54868
+default_jsp  5821690  210361
+get_weapon   4057636   38466
+mapgen       1225606    6189
+minimal       561733    3153
+minimal_jsp  1792268   62485
+monochrome   2618960   35090
+sub_bufs_128  551055    2719
+sub_bufs_48   562201    3130
+vortex2      4343212   38775

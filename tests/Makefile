@@ -72,9 +72,9 @@ test-integration:
 		echo "NOT IMPLEMENTED: tier I ($(TESTS_DIR)/lib/run-integration.sh does not exist yet)"; exit 1; \
 	fi
 
-# tier P: performance, coverage and soak
+# tier P: performance (P-01, P-02, P-06) on every game (ONLY=game,...)
 test-perf:
-	echo "NOT IMPLEMENTED: tier P (tasks 42-44)"; exit 1
+	ONLY=$(ONLY) $(TESTS_DIR)/perf/run.sh
 
 # regenerate the reference files of the named tests (ONLY= required); review before committing
 # a tier T test (tests/tools/<ID>.t) is run with UPDATE_REFS=1; U-* names go to the tier U
