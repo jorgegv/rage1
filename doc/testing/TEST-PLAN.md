@@ -1266,7 +1266,7 @@ guards are relied on.
 | `map` | screens, hotzones, warps, titles, background, per-screen state, datasets per screen | base @ 48:sp1 128:sp1 128:jsp; lost_warp @ 48:sp1; home_btile @ 128:sp1 (D-57, task 28) | base@128:sp1 |
 | `btile` | tile-type map, draw/remove, animated, enable/disable, harmful | map2bit @ 48:sp1 48:jsp 128:sp1; map8bit (with CRUMBS) @ 48:sp1 128:sp1; nostate @ 48:sp1 | map2bit@48:sp1, map8bit@48:sp1 |
 | `inventory` | items, inventory area, crumbs | base @ 48:sp1 128:sp1 | base@48:sp1 |
-| `flow` | every check/action function (unit), dispatch, rule timing, events | base @ 48:sp1 128:sp1; tracker @ 128:sp1 | base@48:sp1, tracker@128:sp1 |
+| `flow` | every check/action function (unit), dispatch, rule timing, events | checks, actions @ 48:sp1 128:sp1; scn @ 48:sp1; tracker @ 128:sp1 (as built, §6.11) | checks, actions, scn @48:sp1, tracker@128:sp1 |
 | `game_state` | reset, game cycle, pause, user hooks, timer, `CUSTOM_STATE_DATA` | base @ 48:sp1 128:sp1; stale_map @ 48:sp1 | base@48:sp1 |
 | `controller` | keyboard, Kempston, Sinclair, redefined keys (one game; rt code sets `controller.type` and the keys between phases) | base @ 48:sp1 | base@48:sp1 |
 | `sound` | beeper FX, trackers | beeper @ 48:sp1 128:sp1; arkos2, vortex2 @ 128:sp1 | beeper@48:sp1, arkos2@128:sp1 |
@@ -1274,15 +1274,16 @@ guards are relied on.
 | `loading` | SUBs (incl. `RUN_ADDRESS`, compressed), loading screen, BINARY_DATA | sub48 @ 48:sp1 (uncompressed; datagen requires `LOAD_ADDRESS` ≥ 0xC000 on 48K, e.g. the SP1 data area as in `sub_bufs_48`); sub128 @ 128:sp1; scr @ 128:sp1; png @ 48:sp1; bindata @ 48:sp1 128:sp1 | sub128@128:sp1 |
 | `gfx` | backend parity, clipping, charset, mono | full @ 48:sp1 48:jsp 128:jsp; mono @ 48:sp1 48:jsp; charset, charset255 @ 48:sp1 | full@48:sp1, full@48:jsp |
 
-That is 15 programs: 23 builds per push and 63 for the full matrix.
+That is 15 programs: 25 builds per push and 66 for the full matrix.
 Variants named after a defect (`maxds`, `lost_warp`, `nostate`,
 `stale_map`, `charset255`) isolate a case whose defect can hang, crash or
 corrupt memory, or (`lost_warp`) leave the game on the wrong screen
 (§3.3); they run nightly.
 Feature × backend combinations not built in tier U: charset and Arkos2 on
 JSP are exercised only by `default_jsp` in tier I; Vortex2 on JSP is built
-nowhere. If the `flow` base variant does not fit in 48K memory, it is split
-into two variants of the same program (`checks`, `actions`).
+nowhere. The `flow` base variant did not fit in memory, so it is split
+into variants of the same program (`checks`, `actions`, `scn`; §6.11 as
+built).
 Interrupt integrity, stack depth and code writes are not a separate program:
 the standard guards (§3.7) check them in **every** run, and P-05 runs them
 long.
@@ -1841,6 +1842,81 @@ Scenario part (scn), for what needs the real game loop:
 | U-flow-06 | P1 | scn | `LOOP_FLAG_IS_SET/RESET` and `GAME_EVENT_HAPPENED` evaluated where they can be true: in `__EVENTS__` rules and after an earlier action in the same table (e.g. `PLAY_SOUND` sets `F_LOOP_PLAY_BEEPER_FX`) — loop flags and events are cleared before `check_flow_rules`, so they cannot be set up from the `USER_GAME_LOOP` hook |
 | U-flow-07 | P2 | scn | several checks in a rule are ANDed with short-circuit (a custom check counts its calls); several actions run in order; rules run in file order; datagen's rule deduplication does not change behaviour |
 
+As built (task 31): four variants of one program
+(`tests/units/flow/game_src/flow_tests.c`, one part per variant), because
+the base variant did not fit: on 48K its 7.8 KB of test code ended the main
+binary at 0xD898, above the IV table (0xD000), and on 128K all test code is
+home code that must end below 0xC000 (B-22; B-16a for the engine's LOWMEM
+symbols after it): the unit part alone (4.5 KB) put `_sprite_free` at
+0xC5A6. `checks` (U-flow-01) and `actions` (U-flow-02) run @ 48:sp1 and
+128:sp1; `scn` (U-flow-03..07, 4.3 KB) runs @ 48:sp1 only, as it does not
+fit in 128K home memory; `tracker` (128:sp1, Arkos2) holds only the 4
+tracker actions: U-flow-02-`TRACKER_*` by direct calls and U-flow-03-tracker
+through their rules (`variants/tracker/game_data/flow/Tracker.gdata`, the
+dispatch slots checked too). The effect of `TRACKER_MUSIC_STOP`, `_START`
+and `TRACKER_SELECT_SONG` is in banked memory (`muted`, `current_song`,
+`engine/banked_code/128/tracker.c`): the guest calls `rt_mark( n )` around
+each call and `variants/tracker/test.jds` reads them with `phys[]` at the
+banked address (jdspp `@@banked:` placeholders) and reports those cases.
+The game (`game_data/`, used by every variant so that every check and
+action function is compiled): `Screen01` with a btile with state (`Deco`),
+a hotzone with a state (`HzS`) and one without (`HzN`), item `I0`, crumb
+`C0` (type `Dot`), two static enemies (`E1`, `E2`); an empty `Screen02`;
+advanced damage mode (`ENEMY_DAMAGE=1 HEALTH_MAX=2`), so that one hit gives
+`E_HERO_WAS_HIT` and the next `E_HERO_DIED`. The unit cases call each
+function with a crafted structure, table-driven, and expected values come
+from the data and `doc/DATAGEN.md`. Checks: flags with masks 0x01 and 0x80,
+true with the target holding the mask and false with every other bit set
+(and the reverse for `_RESET`); `GAME_EVENT_HAPPENED` with three bits;
+items 0x0001, 0x0100, 0x8000; comparisons at value−1, value, value+1 for
+1, 5, 254 (lives), 1, 256, 300, 0xFFFE (enemies, game time) and 1, 100, 254
+(flow vars); the custom check with parameters 2 and 3, its result and one
+call per evaluation; `HERO_OVER_HOTZONE` over `HzS` active and inactive,
+away from it, and over `HzN` (always active). Actions: the target before
+and after each row, and a byte sum of everything else an action may change
+(`game_state`, the flow vars, both screens' asset states) that must change
+by exactly the target's change; flow var arithmetic is asserted modulo 256
+(255+1=0, 250+10=4, 0−1=255, 5−10=251: an assumption, the docs only say
+values are 0-255); `WARP_TO_SCREEN` with the 4 `KEEP_HERO_X/Y`
+combinations; `END_OF_GAME` sets `F_GAME_END` only; the custom action gets
+its parameter. The SKIP cases keep only the undecided check and report its
+measurement: U-flow-02-INC_LIVES-max (254+3 lives: `got=0 want=1` for
+"≥254", the count wraps to 1), U-flow-02-ADD_TO_INVENTORY-all
+(`got=0 want=1`), U-flow-02-DISABLE_ENEMY-alive (`got=2 want=1`),
+U-flow-04-order (the first log entry is the GAME_LOOP rule's, `got=3
+want=1`). The scenario uses a selector (flow var 0) that the hook sets to
+the rule it wants to run in the next iteration; check rules store their
+number in a marker; ENTER/EXIT and the order rules log through a custom
+action (`fl_log`). Every iteration is checked against a model: the
+GAME_LOOP table of exactly one screen ran (the one the iteration started
+on), the log grew only as the current step expects, the loop flag and
+event counters, the custom check calls, the marker. U-flow-04 switches
+screens with two GAME_LOOP rules on user flags carrying `WARP_TO_SCREEN`
+(unlike the design above, these warp rules fire; the warp's effect stays
+owned by U-flow-02 and the `map` program): the old screen's EXIT_SCREEN and
+the new one's ENTER_SCREEN run in the warp iteration, in that order, and
+the first iteration runs ENTER_SCREEN and GAME_LOOP once each. U-flow-05:
+grabbing `I0` and `C0`, shooting `E2`, the hero put on `E1` until hit and
+dead, and every event bit set at the end of an iteration (all cleared in
+the next). U-flow-06: `PLAY_SOUND` and then the loop flag rules, in the
+GAME_LOOP table and in `__EVENTS__` (on `E_ITEM_WAS_GRABBED`). U-flow-07:
+short-circuit with call counts (rule 200), three actions and three rules in
+order (201, 202), and two identical rules (deduplicated by datagen) that
+run twice on `Screen01` and once on `Screen02` (203). U-flow-03-hex
+(XFAIL #206, D-64): `LIVES_EQUAL 0x03` never fires with 3 lives. Waits count
+iterations and events; the hook ends with a `HALT`. The host's z88dk
+miscompiles `timer_update_all_timers()` (`engine/src/timer.c:33-35`) the
+way #199 describes (`last_sec` gets `sec − last_sec`), so with it
+`game_time` grows in every iteration, not every second: the GAME_TIME rows
+of U-flow-03 set the value again less what it changed by between the hook
+and the rules, so no verdict depends on it. Each case was shown to fail on
+a mutated scratch copy of the engine (one mutation per check and action
+function; for the scenarios, the dispatch tables, the EXIT_SCREEN call,
+the event reset, the loop flags seen by later rules and the AND of the
+checks), and a datagen using `%s` for `LIVES_EQUAL` makes U-flow-03-hex
+XPASS. 128K top of home (`_sprite_free`, host / CI container z88dk):
+`checks` 0xBCE5 / 0xBDB2, `actions` 0xBDEE / 0xBEBB (325 bytes below 0xC000), `tracker` 0xB60D / 0xB69D.
+
 ### 6.12 `game_state`
 
 | ID | Pri | Kind | Test |
@@ -2335,6 +2411,7 @@ D-53 (§1).
 | D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first); #202 | U-btile-03-first |
 | D-61 | docs / crumbs | `doc/DATAGEN.md` (`CRUMB_TYPE ACTION_FUNCTION`, lines 711-714) says the function receives a pointer to the `struct crumb_location_s` the hero walked over; datagen declares it `void f( struct crumb_info_s *c )` (`tools/datagen.pl:3759`) and the engine passes the crumb type's entry, `&all_crumb_types[ type ]` (`engine/src/crumb.c:29`), so the function cannot tell which crumb was grabbed; a function written as documented does not compile against the generated prototype; found by task 30 | code | none (U-inventory-03 declares the generated prototype) |
 | D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change; #204 | run (U-map-06-static on 48:sp1, 128:sp1, 128:jsp) | U-map-06-static |
+| D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker) | U-flow-03-hex |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -2404,7 +2481,7 @@ days. Definition of done for every task that adds tests: the tests run in
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
-31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios)
+31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
 32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turns into SKIP #199 on builds whose z88dk miscompiles `timer_update_all_timers()` (the host's; PASS in the CI container); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) XFAIL D-30, both reproduced; D-37 not reproduced by U-game_state-02.
 33. (S) `controller`
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04
