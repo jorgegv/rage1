@@ -1,0 +1,31 @@
+// gfx: a 2x2 btile, used by Screen01 (PatH is the same in the home dataset). Pixel
+// row k of cell n (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right)
+// is 0x81 | n << 5 | k << 1 (game_src/gfx_tests.c, px()); every cell has
+// its own attribute (0x0E, 0x17, 0x28, 0x5C)
+BEGIN_BTILE
+	NAME	Pat
+	ROWS	2
+	COLS	2
+
+	PIXELS	##............####..##........##
+	PIXELS	##..........######..##......####
+	PIXELS	##........##..####..##....##..##
+	PIXELS	##........########..##....######
+	PIXELS	##......##....####..##..##....##
+	PIXELS	##......##..######..##..##..####
+	PIXELS	##......####..####..##..####..##
+	PIXELS	##......##########..##..########
+	PIXELS	####..........########........##
+	PIXELS	####........##########......####
+	PIXELS	####......##..########....##..##
+	PIXELS	####......############....######
+	PIXELS	####....##....########..##....##
+	PIXELS	####....##..##########..##..####
+	PIXELS	####....####..########..####..##
+	PIXELS	####....##############..########
+
+	ATTR	INK_YELLOW | PAPER_BLUE
+	ATTR	INK_WHITE | PAPER_RED
+	ATTR	INK_BLACK | PAPER_CYAN
+	ATTR	INK_GREEN | PAPER_MAGENTA | BRIGHT
+END_BTILE

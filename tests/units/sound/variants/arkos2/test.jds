@@ -1,0 +1,6 @@
+; sound, arkos2 variant: tracker.jds, plus a MARK at every sound effect the
+; Arkos player starts, with its arguments (PlayerAkg_SoundEffects.asm: A =
+; effect number, C = channel, B = inverted volume), for postcheck.pl
+#include "tracker.jds"
+
+on execute @@banked:PLY_AKG_PLAYSOUNDEFFECT@@ do log "AUD MARK fx A=${A} C=${C} B=${B}" end

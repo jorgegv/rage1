@@ -1,0 +1,5 @@
+	// test hooks (game_src/gfx_tests.c)
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=gfx_user_game_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=gfx_user_game_loop
+	// U-gfx-01: the item
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30

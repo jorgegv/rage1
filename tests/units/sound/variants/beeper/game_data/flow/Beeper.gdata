@@ -1,0 +1,30 @@
+// beeper variant: the PLAY_SOUND rules the guest selects with flow var 0
+// (game_src/sound_tests.c). The sounds are bound in the common Game.gdata:
+// SOUND ITEM_GRABBED=BEEPFX_JUMP_2, SOUND GAME_WON=BEEPFX_SELECT_7.
+
+// U-sound-01
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	FLOW_VAR_EQUAL VAR_ID=0 VALUE=1
+	DO	PLAY_SOUND SOUND_ITEM_GRABBED
+	DO	FLOW_VAR_STORE VAR_ID=0 VALUE=0
+END_RULE
+
+// U-sound-02 (rule side)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	FLOW_VAR_EQUAL VAR_ID=0 VALUE=2
+	DO	PLAY_SOUND SOUND_GAME_WON
+	DO	FLOW_VAR_STORE VAR_ID=0 VALUE=0
+END_RULE
+
+// U-sound-03 needs game_time (BUILD_FEATURE_GAME_TIME): a GAME_TIME check
+// that never holds in the run (it ends within 60 seconds)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	GAME_TIME_MORE_THAN 200
+	DO	FLOW_VAR_STORE VAR_ID=1 VALUE=1
+END_RULE
