@@ -2623,8 +2623,13 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     no tier U program is called `integration`. Both checkouts are marked
     `safe.directory`, because tier I's cache key runs `git ls-files` as
     the container's root on a checkout owned by the runner user.
-    Measured on CI: MEASURED-TIMES-PLACEHOLDER (filled in after the first
-    run of the split jobs).
+    Measured on CI, run 47646260720 (fb0e8fd, with #157 and #158): tier U
+    builds 31 min 31 s, tier I builds 1 min 57 s (I-minimal-boot only),
+    `emu` 2 min 14 s, whole workflow 33 min 51 s (tier U 340 PASS, 45
+    XFAIL, 8 SKIP over 24 runs; tier I 2 PASS). The wall time is now
+    bounded by the tier U job. The tier I job grows with #162 and #163:
+    #162's 14 builds took about 9 min of the old single job (44 min 41 s
+    minus 35 min 39 s).
   - `emu` (`ubuntu-24.04`, `needs` both build jobs, runs unless cancelled,
     so a failed build is accounted as `CASE B-01 FAIL` by the JNEXT runs):
     downloads both artifacts into `tests/results/` (each download with
