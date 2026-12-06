@@ -36,7 +36,7 @@ run=$1
 id=$(basename "$run")
 ref="$(dirname "$0")/trace.ref"
 
-v=$(sed -nE 's/^.*\] TRACE verdict (fin [0-9]+ step [0-9]+ probe [0-9]+ [0-9]+ isr [0-9]+).*$/\1/p' "$run/run.log" 2>/dev/null | tail -1)
+v=$(sed -nE 's/^.*\] TRACE verdict (fin [0-9]+ step [0-9]+ probe [0-9]+ [0-9]+ isr [0-9]+).*$/\1/p' "$run/run.log" 2>/dev/null | tail -1 || true)
 if [ -z "$v" ]; then
     echo "CASE $id-probe FAIL no TRACE verdict line in run.log"
     echo "CASE $id-isr FAIL no TRACE verdict line in run.log"
