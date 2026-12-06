@@ -42,7 +42,11 @@ sub make_game {
 # "make data" (game_config, btiles, sprites, map, heroes, flow, patches/map,
 # patches/flow, sorted within each directory) unless files gives the list
 # (paths relative to $tmp); dump => 1 adds -c (build/generated/internal_state.dmp),
-# seed => N sets PERL_HASH_SEED (default 0); returns { status, out, err, gen }
+# seed => N sets PERL_HASH_SEED (default 0); returns { status, out, err, gen }.
+# With T_COV_CAPTURE set (T-cov-01, §5.5), the .gdata files of each run are
+# also copied to $T_COV_CAPTURE/<pid>-<n>/, so T-cov-01 can parse the gdata
+# an owning test really feeds datagen
+my $capture_n = 0;
 sub run_datagen {
     my ( $tmp, %opt ) = @_;
     my @files;
@@ -56,6 +60,14 @@ sub run_datagen {
     my @args = ( '-d', 'build/generated' );
     push @args, '-t', $opt{'target'} if defined $opt{'target'};
     push @args, '-c' if $opt{'dump'};
+
+    if ( $ENV{'T_COV_CAPTURE'} ) {
+        my $dir = sprintf( '%s/%d-%d', $ENV{'T_COV_CAPTURE'}, $$, $capture_n++ );
+        for my $f ( grep { /\.gdata$/ } @files ) {
+            make_path( dirname( "$dir/$f" ) );
+            system( 'cp', "$tmp/$f", "$dir/$f" ) == 0 or die "cp $tmp/$f failed\n";
+        }
+    }
 
     my $pid = fork() // die "fork: $!";
     if ( $pid == 0 ) {

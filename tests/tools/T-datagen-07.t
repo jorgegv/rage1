@@ -34,12 +34,23 @@
 #             the screens of that dataset in definition order (128K); on 48K
 #             (forced, -t 48) everything is in the home dataset, so the local
 #             index is the global one (dataset_num is not used on 48K)
+#   -anim     a HARMFUL and an OBSTACLE with ANIMATION_DELAY, SEQUENCE_DELAY
+#             and SEQUENCE get an animated btile record like a DECORATION:
+#             their position in the screen's btile table, the two delays and
+#             the index of the sequence in the btile's SEQUENCE order
+#   -png      PNG transformations: a btile's PNG_HMIRROR=1, PNG_VMIRROR=1 and
+#             PNG_ROTATE=1 (90 degrees counter-clockwise, doc/DATAGEN.md), a
+#             sprite's PNG_DATA and PNG_MASK HMIRROR=1 / VMIRROR=1: the game
+#             gives the same output as a reference that reads, without the
+#             option, a PNG transformed here pixel by pixel (control: without
+#             the option the output differs, so the images are not symmetric)
 
 use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff );
+use GD;
 use Test::More;
 
 my $GC   = 'game_config/Game.gdata';
@@ -183,6 +194,102 @@ for my $g ( @games ) {
     my ( $map ) = $c =~ /^struct screen_dataset_map_s screen_dataset_map\[ \d+ \] = \{\n(.*?)^\};/ms;
     my @local = map { /\.dataset_local_screen_num = (\d+) \},\t\/\/ Screen '(\w+)'$/ ? "$2=$1" : $_ } split( /\n/, $map // '' );
     is_deeply( \@local, [ map { "$screens[ $_ ][0]=$_" } 0 .. $#screens ], 'T-datagen-07-dsmap: 48K local screen indexes are the global ones' );
+}
+
+# animated HARMFUL and OBSTACLE btiles
+{
+    my $t = make_game();
+    write_file( $t, 'btiles/Anim.gdata', join( '', "BEGIN_BTILE\n", map( { "\t$_\n" }
+        'NAME Anim', 'ROWS 1', 'COLS 1', 'FRAMES 3', ( 'PIXELS ' . ( '##..' x 4 ) ) x 24, ( 'ATTR INK_GREEN | PAPER_BLACK' ) x 3,
+        'SEQUENCE NAME=S0 FRAMES=0,1', 'SEQUENCE NAME=S1 FRAMES=2,1,0' ), "END_BTILE\n" ) );
+    # [ type, animation delay, sequence delay, sequence, its index ]; the base
+    # screen's DECORATION Deco is entry 0 of the btile table
+    my @anim = ( [ 'HARMFUL', 3, 5, 'S1', 1 ], [ 'OBSTACLE', 4, 6, 'S0', 0 ] );
+    add_lines( $t, 'map/Main.gdata', 'END_SCREEN', map {
+        my ( $type, $ad, $sd, $seq ) = @$_;
+        "$type NAME=A$type BTILE=Anim ROW=8 COL=" . ( 8 + 4 * length( $type ) ) . " ANIMATION_DELAY=$ad SEQUENCE_DELAY=$sd SEQUENCE=$seq"
+    } @anim );
+    my $res = run_datagen( $t );
+    is( $res->{status}, 0, 'anim: datagen exits 0' ) or diag( $res->{err} );
+    my ( $tab ) = slurp( "$res->{gen}/game_data.c" ) =~ /^struct animated_btile_s screen_Main_animated_btiles\[ \d+ \] = \{\n(.*?)^\};/ms;
+    my @got = map { /^\t\{ \.btile_id = \d+, (.*) \},$/ ? $1 : $_ } split( /\n/, $tab // '' );
+    is_deeply( \@got, [ map { sprintf( '.btile_pos_id = %d, .anim.delay_data.frame_delay = %d, .anim.delay_data.sequence_delay = %d, .anim.current.sequence = %d',
+        1 + $_, @{ $anim[ $_ ] }[ 1, 2, 4 ] ) } 0 .. $#anim ], 'T-datagen-07-anim: HARMFUL and OBSTACLE animated btile records' );
+}
+
+# PNG transformations.  An image is a list of rows of '.' (black), 'W'
+# (white) and 'R' (red); png() writes it to the game as game_data/png/<name>.png
+sub png {
+    my ( $t, $name, @rows ) = @_;
+    my $img = GD::Image->new( length( $rows[0] ), scalar( @rows ), 1 );
+    my %c = ( '.' => $img->colorAllocate( 0, 0, 0 ), W => $img->colorAllocate( 255, 255, 255 ), R => $img->colorAllocate( 255, 0, 0 ) );
+    for my $y ( 0 .. $#rows ) { $img->setPixel( $_, $y, $c{ substr( $rows[ $y ], $_, 1 ) } ) for 0 .. length( $rows[ $y ] ) - 1 }
+    write_file( $t, "png/$name.png", $img->png );
+}
+sub hmirror { return map { scalar reverse } @_ }
+sub vmirror { return reverse @_ }
+# 90 degrees counter-clockwise: pixel (x, y) of a w-wide image goes to (y, w - 1 - x)
+sub rotate1 {
+    my @in = @_;
+    my $w = length( $in[0] );
+    return map { my $x = $w - 1 - $_; join( '', map { substr( $_, $x, 1 ) } @in ) } 0 .. $w - 1;
+}
+
+# btile: 16x8, a white F in the left cell and a red mark in the right one
+my @tile = (
+    'WWWWWWWWR.......', 'W.......RR......', 'W.......R.R.....', 'WWWWWW..R..R....',
+    'W...............', 'W...............', 'W...............', '................' );
+# (control: the same image untransformed, or for the rotation, rotated the
+# other way)
+for my $c ( [ 'PNG_HMIRROR=1', [ hmirror( @tile ) ], '' ], [ 'PNG_VMIRROR=1', [ vmirror( @tile ) ], '' ],
+            [ 'PNG_ROTATE=1', [ rotate1( @tile ) ], ' PNG_ROTATE=3' ] ) {
+    my ( $opt, $want, $control ) = @$c;
+    my ( $w, $h ) = ( length( $want->[0] ), scalar( @$want ) );
+    my %out;
+    for my $v ( [ ref => 'Want', '' ], [ var => 'Tile', " $opt" ], [ control => 'Tile', $control ] ) {
+        my ( $id, $file, $extra ) = @$v;
+        my $t = make_game();
+        png( $t, 'Tile', @tile );
+        png( $t, 'Want', @$want );
+        write_file( $t, 'btiles/Png.gdata', join( '', "BEGIN_BTILE\n", map( { "\t$_\n" } 'NAME Png', 'ROWS ' . ( $h / 8 ), 'COLS ' . ( $w / 8 ),
+            "PNG_DATA FILE=game_data/png/$file.png XPOS=0 YPOS=0 WIDTH=$w HEIGHT=$h$extra" ), "END_BTILE\n" ) );
+        add_lines( $t, 'map/Main.gdata', 'END_SCREEN', 'DECORATION NAME=P BTILE=Png ROW=8 COL=8' );
+        my $res = run_datagen( $t );
+        is( $res->{status}, 0, "png $opt $id: datagen exits 0" ) or diag( $res->{err} );
+        $out{ $id } = $res->{gen};
+    }
+    my $diff = gen_diff( $out{ref}, $out{var} );
+    ok( !defined( $diff ), "T-datagen-07-png: btile $opt: same output as the transformed PNG" ) or diag( $diff );
+    ok( defined( gen_diff( $out{ref}, $out{control} ) ), "T-datagen-07-png: btile $opt: control: the PNG transformed otherwise differs" );
+}
+
+# sprite: 8x8, white pixels (FGCOLOR) and red pixels (MASKCOLOR); one of
+# PNG_DATA / PNG_MASK mirrored at a time
+my @spr = ( 'WWWWWWWW', 'W.......', 'W.......', 'WWWWWW..', 'W.......', 'W..R.RR.', 'W...R...', '.....RRR' );
+for my $c ( [ PNG_DATA => 'HMIRROR=1', [ hmirror( @spr ) ] ], [ PNG_DATA => 'VMIRROR=1', [ vmirror( @spr ) ] ],
+            [ PNG_MASK => 'HMIRROR=1', [ hmirror( @spr ) ] ], [ PNG_MASK => 'VMIRROR=1', [ vmirror( @spr ) ] ] ) {
+    my ( $kw, $opt, $want ) = @$c;
+    my %out;
+    for my $v ( [ ref => 'Want', '' ], [ var => 'Spr', " $opt" ], [ control => 'Spr', '' ] ) {
+        my ( $id, $file, $extra ) = @$v;
+        my $t = make_game();
+        png( $t, 'Spr', @spr );
+        png( $t, 'Want', @$want );
+        my %line = (
+            PNG_DATA => 'PNG_DATA FILE=game_data/png/Spr.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8 FGCOLOR=FFFFFF',
+            PNG_MASK => 'PNG_MASK FILE=game_data/png/Spr.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF0000' );
+        $line{ $kw } =~ s/Spr\.png/$file.png/;
+        $line{ $kw } .= $extra;
+        write_file( $t, 'sprites/Png.gdata', join( '', "BEGIN_SPRITE\n", map( { "\t$_\n" } 'NAME Png', 'ROWS 1', 'COLS 1', 'FRAMES 1',
+            @line{ qw( PNG_DATA PNG_MASK ) } ), "END_SPRITE\n" ) );
+        add_lines( $t, 'map/Main.gdata', 'END_SCREEN', "ENEMY NAME=E SPRITE=Png $enemy" );
+        my $res = run_datagen( $t );
+        is( $res->{status}, 0, "png $kw $opt $id: datagen exits 0" ) or diag( $res->{err} );
+        $out{ $id } = $res->{gen};
+    }
+    my $diff = gen_diff( $out{ref}, $out{var} );
+    ok( !defined( $diff ), "T-datagen-07-png: sprite $kw $opt: same output as the transformed PNG" ) or diag( $diff );
+    ok( defined( gen_diff( $out{ref}, $out{control} ) ), "T-datagen-07-png: sprite $kw $opt: control: the untransformed PNG differs" );
 }
 
 done_testing();
