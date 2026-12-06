@@ -44,7 +44,8 @@
 #   BUILD_ONLY=1      steps 1-2 only (stage, build, build checks), leaving each
 #                     run directory for a later NOBUILD=1 run: for the builds
 #                     in the pinned container (TEST-PLAN.md 9); exits non-zero
-#                     if a build failed, no accounting
+#                     if a build failed (unless B-01 is XFAIL-listed for that
+#                     pair), no accounting
 #   NOBUILD=1         steps 3-5 only, on the run directories of an earlier
 #                     BUILD_ONLY=1 run as they are (no source check, unlike
 #                     tier I); a failed or missing build is CASE B-01 FAIL
@@ -215,7 +216,9 @@ tu_run() {
         if grep -q '^CASE B-01 FAIL' "$dir/build.cases"; then
             if [ "$BUILD_ONLY" = 1 ]; then
                 n_build_failed=$((n_build_failed + 1))
-                rc=1
+                # a build failure XFAIL-listed for this pair is accounted by
+                # the NOBUILD=1 run (XFAIL, or XPASS once it builds)
+                tl_xfail_issue B-01 "$v" "$t" >/dev/null || rc=1
             else
                 tl_account "$v" "$t" - "$dir" "$dir/build.cases"
             fi

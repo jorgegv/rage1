@@ -1,0 +1,21 @@
+// U-map-08: a btile in the home dataset, drawn by the guest while each
+// dataset is active (game_src/map_tests.c checks its pixel rows 0x80 0x40
+// ... 0x01 and its attribute INK_MAGENTA | PAPER_YELLOW = 0x33); variant
+// home_btile also uses it on a screen of dataset 1
+BEGIN_BTILE
+	NAME	HomeTile
+	DATASET	home
+	ROWS	1
+	COLS	1
+
+	PIXELS	##..............
+	PIXELS	..##............
+	PIXELS	....##..........
+	PIXELS	......##........
+	PIXELS	........##......
+	PIXELS	..........##....
+	PIXELS	............##..
+	PIXELS	..............##
+
+	ATTR	INK_MAGENTA | PAPER_YELLOW
+END_BTILE

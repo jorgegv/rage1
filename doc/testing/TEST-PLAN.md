@@ -285,7 +285,8 @@ tests/lib`, with the banked map, `bank_bins.cfg` and codeset maps on 128K.
 `FRAMES` is required in a tier U `test.conf`. Each run prints its build and
 run times. For the CI split (§9, task 22, #145), `BUILD_ONLY=1` does steps
 1–2 and the build checks only (no accounting; exit status non-zero if a
-build failed), and `NOBUILD=1` does the rest on the run directories as an
+build failed, unless `B-01` is XFAIL-listed for that variant and target,
+which the `NOBUILD=1` run then accounts as XFAIL or XPASS; task 28), and `NOBUILD=1` does the rest on the run directories as an
 earlier `BUILD_ONLY=1` run left them, accounting a failed or missing build as
 `CASE B-01 FAIL`. Unlike tier I there is no source key: `NOBUILD=1` trusts
 the run directory.
@@ -1262,7 +1263,7 @@ guards are relied on.
 | `damage` | lives, LIVES_AREA, simple and advanced damage, health display, harmful tiles | simple, advanced @ 48:sp1 128:sp1 | both @48:sp1 |
 | `enemy` | LINEAR movement, bounce, sequences, active/inactive, colour | base @ all four | base@48:sp1 |
 | `bullet` | firing, bullets, weapon gating | always @ 48:sp1 48:jsp 128:sp1; right31 @ 48:sp1 128:sp1; autofire, weapon_item @ 48:sp1 | all four variants @48:sp1 |
-| `map` | screens, hotzones, warps, titles, background, per-screen state, datasets per screen | base @ 48:sp1 128:sp1 128:jsp; lost_warp @ 48:sp1 | base@128:sp1 |
+| `map` | screens, hotzones, warps, titles, background, per-screen state, datasets per screen | base @ 48:sp1 128:sp1 128:jsp; lost_warp @ 48:sp1; home_btile @ 128:sp1 (D-57, task 28) | base@128:sp1 |
 | `btile` | tile-type map, draw/remove, animated, enable/disable, harmful | map2bit @ 48:sp1 48:jsp 128:sp1; map8bit (with CRUMBS) @ 48:sp1 128:sp1; nostate @ 48:sp1 | map2bit@48:sp1, map8bit@48:sp1 |
 | `inventory` | items, inventory area, crumbs | base @ 48:sp1 128:sp1 | base@48:sp1 |
 | `flow` | every check/action function (unit), dispatch, rule timing, events | base @ 48:sp1 128:sp1; tracker @ 128:sp1 | base@48:sp1, tracker@128:sp1 |
@@ -1569,6 +1570,88 @@ first frame) turns its case into XPASS.
 | U-map-06 | P2 | scn | pixel-positioned hotzones; disabled hotzones do not trigger; hotzone `CAN_CHANGE_STATE` + enable/disable |
 | U-map-07 | P2 | scn | per-screen state (screen flags, btile/item/crumb/enemy state) persists when leaving and re-entering a screen |
 | U-map-08 | P2 | scn | `SCREEN INITIAL` is the first screen; BTILEs declared with `DATASET home` are usable from every dataset on 128K |
+
+As built (task 28): `tests/units/map/game_src/map_tests.c`. As in `damage`,
+the `USER_GAME_LOOP` hook runs a list of phases, places the hero with
+`hero_set_position_x/y` and a redraw, ends with a `HALT` (one iteration per
+frame) and reports per-case accumulators at the end. Screen changes and
+state changes are asked through user flags that `GAME_LOOP` rules of
+`game_data/flow/Map.gdata` react to (a warp asked from the hook would be
+lost, D-03). Every rule of interest calls the custom action `map_trace(code)`
+(`CALL_CUSTOM_FUNCTION`); the hook takes the codes of its iteration, so it
+sees which rules ran and in which order, and recognises a screen by the
+code of its ENTER_SCREEN rule. Screen contents are read from screen memory
+an iteration after the redraw. Expected values come from the game data and
+DATAGEN.md (`SCREEN`, `HOTZONE`, `BACKGROUND`, `TITLE`, `WARP_TO_SCREEN`
+with an omitted `DEST_HERO_X/Y` keeping that coordinate): btile pixels and
+attributes from the `.gdata`, ROM glyphs for the title (SP1 maps character
+codes to the ROM font), hotzone and warp coordinates from the screens and
+rules. The hero never moves by input, so its frame pointer would stay NULL
+(D-08) and JSP would park its sprite and pick up nothing; the program gives
+it the frame `hero_reset_position()` draws before placing it. Variant
+`base` (48:sp1, 128:sp1, 128:jsp): U-map-08 at game start (initial screen
+`Screen01`, not `Screen00`, the first defined one: hero position and
+markers); U-map-02 (switch iteration: Screen01's GAME_LOOP rule that asked
+for it, EXIT_SCREEN of Screen01, ENTER_SCREEN of Screen02; next iteration
+Screen02's GAME_LOOP); U-map-01 (four warp hotzones: explicit X/Y, keep X,
+keep Y, keep both); U-map-06 (a 6×6 pixel hotzone at a non-cell position:
+the hero over it triggers, 1 px off on each side does not, though it
+overlaps the same cells; an `ACTIVE=0 CAN_CHANGE_STATE=1` hotzone does not
+trigger until `ENABLE_HOTZONE`, and not after `DISABLE_HOTZONE`); case
+**U-map-06-static** (new): an `ACTIVE=0` hotzone without `CAN_CHANGE_STATE`
+must not trigger; it does (XFAIL D-63, #204); U-map-05 (`Screen03` with `srand(5)`
+before the switch: overlapping btiles in definition order, item, crumb,
+title in TITLE_AREA, every background cell a `Dot` or empty with both
+present, the row below the background box empty; then a paused capture,
+**U-map-05.scr**, compared with `ref/U-map-05.scr`; both XFAIL #183 on
+128:jsp, where JSP prints the title at row 0, D-42); U-map-07 (screen flag,
+`DISABLE_BTILE`, `DISABLE_ENEMY`, item and crumb grabbed, then out to
+`Screen01` and back: the ENTER_SCREEN rule checking the screen flag runs,
+door, item and crumb not drawn, item still owned, enemy inactive and still);
+U-map-04 last (1000 switches between `Screen01`, dataset 0, and `Screen02`,
+dataset 1: alternation, `current_screen_ptr->global_screen_num`,
+`active_dataset` on 128K, and at every arrival the free heap, the sum of
+the free blocks `heap_info(_malloc_heap, …)` reports, and on JSP the free
+pool slots, counted by allocating with `jsp_sprite_alloc` until it fails and
+freeing them, equal to those at the first arrival on that screen; each
+screen has an enemy, so every switch frees and allocates a sprite; the
+never-visited `Screen00` has two, which sizes the JSP pool, hero and
+bullets included, one slot above what `Screen01` and `Screen02` use, so
+the pool probe sees a free slot and a leaked one is measured rather than a
+failed allocation). The
+`HomeTile` btile (`DATASET home`) is drawn from home code with `btile_draw`
+on a screen of each dataset (U-map-08): used as a `DECORATION` of a screen
+of dataset 1 the game does not build on 128K (D-57), which variant
+`home_btile` (128:sp1) reproduces: `B-01@home_btile` XFAIL D-57 (#203), and once it
+builds the guest reports `U-map-08-home` (drawn there), which must then be
+listed. The XFAIL cannot tell D-57 from another build failure of that
+variant: XFAIL keys name only case, variant and target, and `POSTCHECK`
+runs only after a JNEXT run, so no existing mechanism looks into
+`build.log`; any build failure of `home_btile` is XFAIL until D-57 is
+fixed (its message is "macro 'BTILE_HOMETILE' redefined unidentically"). Variant `lost_warp` (48:sp1; `Screen04`-`06` and the rules in
+`variants/lost_warp/`): U-map-03 fires (the script presses SPACE when the
+guest asks) so that an `__EVENTS__` rule on `E_BULLET_WAS_SHOT` warps to
+`Screen04`, then, after `rt_reset_game()`, goes to `Screen05`, whose
+ENTER_SCREEN rule warps to `Screen04`; each must end on `Screen04` at
+(120,120), in the same iteration or a later one (within 50); today both
+are lost (XFAIL D-03). `rt_reset_game()` sets
+`F_GAME_START` from the hook, which is cleared at the end of that
+iteration, so `Screen01`'s ENTER_SCREEN rule does not run after it (the
+reset is checked by the hero position instead). U-map-03-exit (`SKIP #171`):
+leaving `Screen06` for `Screen02` while its EXIT_SCREEN rule asks for
+`Screen04` is checked as two warps, `Screen02` entered and then `Screen04`
+(today the warp in progress is redirected and `Screen02` is never
+entered); the checks run and the case reports SKIP until #171 is decided.
+The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp the
+home code ends close to 0xC000 and a larger program pushes the engine's
+LOWMEM symbols over it (B-02, B-16a). From a clean checkout built in the
+container `_sprite_free` is at 0xBF39 (199 bytes to spare when this was
+written); the host's z88dk links it lower. `make clean` does not remove
+`external/jsp/lib/*.o`, so a checkout that has built JSP with one
+toolchain links those objects into builds made with the other: measure in
+a clean copy. Each case was shown to fail on a mutated scratch copy of the engine
+or datagen, and fixes of D-03, D-57 and D-63 there turn their XFAILs into
+XPASS.
 
 ### 6.9 `btile`
 
@@ -2194,7 +2277,7 @@ D-53 (§1).
 |---|---|---|---|---|
 | D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code; run (`B-04@maxds`: a dataset of 8955 bytes passes datagen and the Makefile with a true limit of 8572) | T-datagen-08, B-04, B-08, U-banking-03 |
 | D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values) | run | B-14a, T-datagen-01, T-btile-01, T-datagen-10 |
-| D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code | U-map-03 |
+| D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code; run (U-map-03 on 48:sp1: both warps lost; U-map-03-exit: the EXIT_SCREEN warp redirects) | U-map-03 |
 | D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets) | U-collision-03 |
 | D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick) | U-damage-02 |
 | D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
@@ -2233,7 +2316,7 @@ D-53 (§1).
 | D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code | T-btile-02 |
 | D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code | T-png-01 |
 | D-41 | tools | `attr_data_from_png` hmirror/vmirror (`lib/RAGE/PNGFileUtils.pm:219`, `:229`) use descending ranges, which are empty, and also loop columns outside rows: no attributes for regions over 1 cell; no caller passes the flags today; #182 | code | T-png-01 |
-| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code | U-gfx-01, I-default_jsp-trace |
+| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | U-gfx-01, I-default_jsp-trace, U-map-05 and U-map-05.scr on 128:jsp |
 | D-43 | datagen | Undefined name references are accepted and resolve to index 0 or to an undefined C symbol: hero, enemy and bullet `SPRITE`, hero `SEQUENCE_*`, `LIVES BTILE`, `WEAPON_ITEM`, `SCREEN INITIAL`, `WARP_TO_SCREEN DEST_SCREEN`, `HERO_OVER_HOTZONE` (`check_screen_sprites_are_valid`, `tools/datagen.pl:2604`, walks `$screen->{sprites}`, which is never filled; `generate_hero`, `:1857`; `MAP_INITIAL_SCREEN`, `:3308`); #184 | code | T-datagen-04 |
 | D-44 | datagen | Duplicate btile, sprite, screen and item names are accepted: the name-to-index maps are overwritten (`tools/datagen.pl:362`, `:455`, `:585`, `:661`); #185 | code | T-datagen-04 |
 | D-45 | datagen | A block left open at the end of a file is not reported: the parser state carries into the next file, so the error appears at that file's line 1, and at the end of the input the open block is dropped with exit 0 (`read_input_data`, `tools/datagen.pl:1173`, no state check after each file); #186 | code | T-datagen-04 |
@@ -2247,9 +2330,11 @@ D-53 (§1).
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
 | D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197 | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets) | U-enemy-01-bounds |
 | D-56 | enemy | `enemy_reset_position_all()` (`engine/src/enemy.c:56`) draws sprite frame 0, not the first frame of the enemy's `INITIAL_SEQUENCE`, at game start and after a hero death: an enemy whose initial sequence does not start at frame 0 shows the wrong frame until its first redraw (a static one for `ANIMATION_DELAY` ticks); found by task 26; #198 | run (`U-enemy-05-frame`, all four targets) | U-enemy-05-frame |
+| D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile`; #203 | run (B-01@home_btile on 128:sp1) | B-01@home_btile, U-map-08-home |
 | D-59 | datagen / btile | An animated btile whose `SEQUENCE` is not its btile's first sequence is animated with sequence 0: datagen emits `.anim.current.sequence` but not `.anim.sequence_data.initial_sequence` (`tools/datagen.pl:1662`), and `map_draw_screen()` calls `animation_reset_state()` on every draw, the first included (`engine/src/map.c:83`), which sets the sequence to `initial_sequence`, 0 (`engine/banked_code/common/animation.c:66`). DATAGEN.md: `SEQUENCE` is the sequence to use for animation | run (U-btile-03-seq on all five map pairs: sequence `Second` = 0, 3 shows 0, 1, 2); #201 | U-btile-03-seq |
 | D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first); #202 | U-btile-03-first |
 | D-61 | docs / crumbs | `doc/DATAGEN.md` (`CRUMB_TYPE ACTION_FUNCTION`, lines 711-714) says the function receives a pointer to the `struct crumb_location_s` the hero walked over; datagen declares it `void f( struct crumb_info_s *c )` (`tools/datagen.pl:3759`) and the engine passes the crumb type's entry, `&all_crumb_types[ type ]` (`engine/src/crumb.c:29`), so the function cannot tell which crumb was grabbed; a function written as documented does not compile against the generated prototype; found by task 30 | code | none (U-inventory-03 declares the generated prototype) |
+| D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change; #204 | run (U-map-06-static on 48:sp1, 128:sp1, 128:jsp) | U-map-06-static |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -2316,7 +2401,7 @@ days. Definition of done for every task that adds tests: the tests run in
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`
-28. (M) `map`
+28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios)

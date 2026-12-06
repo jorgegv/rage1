@@ -1,0 +1,10 @@
+// lost_warp (U-map-03): Screen05, empty but for its ENTER_SCREEN trace
+// rule (flow/LostWarp.gdata) and a marker (a screen needs a btile);
+// arrivals at (120,120).
+BEGIN_SCREEN
+	NAME		Screen05
+	DATASET		0
+
+	HERO		STARTUP_XPOS=120 STARTUP_YPOS=120
+	DECORATION	NAME=Mark05	BTILE=Wall1x1	ROW=20 COL=2 ACTIVE=1
+END_SCREEN
