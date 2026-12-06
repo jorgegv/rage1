@@ -1770,6 +1770,80 @@ Scenario part (scn), for what needs the real game loop:
 | U-game_state-06 | P1 | scn | `current_time` advances one frame per interrupt and one second every 50 frames; `game_time` +1 per second of play, 0 at game start, first increment one second later (D-18) |
 | U-game_state-07 | P2 | scn | `interrupt_nesting_level` is 0 at every iteration start |
 
+As built (task 32): variants `base` on 48:sp1 and 128:sp1 and `stale_map`
+on 48:sp1. Every game function is a hook of the test
+(`tests/units/game_state/game_src/game_state_tests.c`, game functions in
+`game_config.extra`) that appends a letter to a trace. Two screens: the
+initial `Screen01` (hero start (24,24), two obstacles with state, one
+active and one not, a static enemy) and `Screen02` (two static enemies);
+both screens have a GAME_LOOP rule without checks whose
+`CALL_CUSTOM_FUNCTION` counts iterations. `base` plays two games and stops
+at the third menu; no input except the pause key. U-game_state-01: in
+game 1's `USER_GAME_INIT`, the state as the engine reset it, then every
+listed part changed (screen, hero position, lives, enemy tallies, flags,
+loop flags, user flags, the 3 flow vars, every asset state inverted) and
+reset again by `rt_reset_game()`; expected: `MAP_INITIAL_SCREEN` and
+Screen01's hero start, 3 lives, 3 enemies alive, 0 killed, flags exactly
+`F_GAME_START`, loop and user flags 0, flow vars 0, every asset state equal
+to its `asset_initial_state`. U-game_state-02: the trace is exactly
+`UMIGOMIGEM` (user_init, menu, intro, game, game over, menu, intro, game,
+game end, menu: the intro runs on every cycle, as `main()` and
+DATAGEN.md's INTRO say), `F_GAME_OVER` / `F_GAME_END` in the matching
+hooks, and game 2's state at its `USER_GAME_INIT` equals game 1's byte for
+byte (screen, hero position, lives, flags, loop and user flags, enemy
+tallies, `game_time`, flow vars, every asset state) after game 1 changed
+them all (a warp rule that also stores flow var 2, user flag, tallies and
+Screen01's asset states set by hand, lives lost on enemy E2 until game
+over). Game 1 ends with a game over with two enemies on the screen, through
+the D-37 cleanup (#178): no guard fired and game 2 starts right on 48:sp1
+and 128:sp1, so this case does not reproduce D-37 (the freed sprites are
+not reused before they are moved). U-game_state-04: the guest sets
+`gs_pause`; the script presses Y, releases it at the first
+`in_wait_nokey`, and presses it for 3 frames 150 frames later; the guest
+sees one iteration spanning at least 150 ticks (the loop froze and
+resumed) and `game_time` moving by at most 1 across it (Q6b). Without
+the freeze it fails after 250 iterations. U-game_state-05: the rule's
+counter equals the `USER_GAME_LOOP` calls at every iteration;
+`user_init` once, `user_game_init` once per game (trace and count); a
+`GAME_FUNCTION TYPE=CUSTOM` (home) called through its
+`CALL_CODESET_FUNCTION_<NAME>()` macro runs once per call;
+`sizeof( game_state.custom_data )` is `SIZE=8`, and what the hook wrote is
+there at the next iteration. U-game_state-06: `game_time` 0 at every
+game's start, moving only by +1; 60 HALTs move `current_time.ticks` by 60
+and `(min, sec, frame)` by 60 frames (the frame count wraps at 50).
+U-game_state-06-first (XFAIL D-18): `game_time` is still 0 after the first
+iteration of each game; game 2 starts more than a second after game 1's
+last timer update (the GAME_OVER and GAME_END hooks wait 60 frames) and
+gets 1 there. U-game_state-06-rate: over the first 300 ticks of game 1,
+`game_time` minus its value at the first iteration is within 1 of
+ticks / 50. The z88dk of the development host miscompiles
+`timer_update_all_timers()` (`engine/src/timer.c`) the way it miscompiles
+`RUN_ONLY_ONCE_PER_FRAME` (D-54, #199: it stores `sec - last_sec`), so on
+host builds `game_time` counts iterations from the second second on; the
+CI container's z88dk compiles it right. The guest therefore runs a probe
+of the same shape (a struct field compared with a static last value,
+stored when different) on the sequence 1, 1, 2, 2: if it runs 3 times or
+keeps 1, the build has the #199 miscompile and the case reports
+`SKIP #199 probe: stored diff` with what it measured; otherwise its
+verdict stands (container builds: PASS). The probe tests the compiler, not
+the engine. The pause, the 60 HALTs and the 300-tick window must all have
+taken place in game 1 (a game cut short fails U-game_state-04, -06 and
+-06-rate instead of passing them). U-game_state-07 is checked by the script at every
+`check_game_pause` entry and reported at `rt_done` (at least 100
+iterations seen). Waits count iterations or events; times are engine
+ticks with a tolerance; the hook ends with a HALT. `stale_map`
+(U-game_state-03, XFAIL D-30): `Screen02` also has item `Stale` at (4,4),
+under the hero at Screen01's start; game 1 warps to Screen02 (hero at
+(216,144)) and ends there with an END_OF_GAME rule; the script reports the
+case at the first `USER_GAME_LOOP` of game 2 (no `E_ITEM_WAS_GRABBED`, no
+item owned), or FAIL inconclusive without a `hero_check_tiles_below` before
+game 2's first `map_draw_screen`. Today the precondition holds (frame 231,
+both toolchains) and the stray writes stop the run on `guard_code` (an
+SP1 print routine writing into `code_compiler`), so the case is XFAILed
+unreported (alone in its variant, §3.3); clearing the tile-type map in
+`game_state_reset_initial()` makes it PASS. Each reported case was shown
+to fail on a mutated scratch copy of the engine or datagen.
+
 ### 6.13 `controller`
 
 | ID | Pri | Kind | Test |
@@ -2135,7 +2209,7 @@ D-53 (§1).
 | D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code | T-banktool-03 |
 | D-16 | loadertool | SUB overlap check treats touching ranges as overlapping; SUBs not checked against loader, main binary or banks | code | T-loader-02 |
 | D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run | T-datagen-12 |
-| D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code | U-game_state-06 |
+| D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update) | U-game_state-06 |
 | D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code (runtime effect not reproduced) | U-gfx-01 |
 | D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0; the old runner removed with `tests/00regression/` (task 10, #133) |
@@ -2147,14 +2221,14 @@ D-53 (§1).
 | D-27 | build | `Makefile.game`: stray `]`, `git co` alias, failed checkout ignored, targets that do not exist, non-optional `include Makefile.custom` (which `new-game` does not create), `git checkout main && git pull` in `../rage1` on every build | code | B-18 |
 | D-28 | tools | `mem-summary-*-128.sh` place the dataset buffer at 0x5830 instead of 0x5B00 | code | B-20 |
 | D-29 | banking | Valid codeset banks are defined in three places that disagree (datagen `(6)` and `codeset.c` `{6}` agree; banktool has `(6,1,3,7)`); latent today because datagen allows only codeset 0 | code, latent | B-13 |
-| D-30 | game loop | The first iteration of the second and later games reads the previous game's tile-type map; a stale ITEM cell leads to a NULL dereference | code | U-game_state-03 |
+| D-30 | game loop | The first iteration of the second and later games reads the previous game's tile-type map; a stale ITEM cell leads to a NULL dereference | code; run (U-game_state-03, `stale_map@48:sp1`: the hero's tile check runs before game 2's first screen draw and the stray writes of the NULL item location stop the run on `guard_code`) | U-game_state-03 |
 | D-31 | build | Forced builds use the wrong loader: `loadertool.pl` reads `ZX_TARGET` from `Game.gdata` and ignores the forced target, so `build128` of a 48K game puts a 48K loader (org 0x5E00, main at 0x5F00, no bank loads) into a 128K tape while make exits 0 (the reverse case is not reachable with the current games, which all stop earlier) | code | B-21 |
 | D-32 | build | Forced 48K of a game with codeset functions that passes datagen (`blobs`, `crumbs`, `damage_mode`) fails to link: the codeset sources stay in `game_src/codeset_0/`, which the 48K build does not compile, while the generated code calls them directly | run (datagen) + code | B-21 |
 | D-33 | datagen | `CRUMB_TYPE ... CODESET=0` is treated as "home" (`'0'` is false in Perl), so a crumb action cannot be placed in codeset 0 | run | T-datagen-11 |
 | D-34 | datagen | `BINARY_DATA` accepts any `CODESET` value without validation | code | T-datagen-04 |
 | D-35 | tools | `generate_banked_function_defs.pl` does not validate signatures; an unsupported one fails only at compile time | code | T-bfgen-01 |
 | D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run | B-03-zxtarget |
-| D-37 | game loop / SP1 | Game-over cleanup (`engine/src/game_loop.c:285-292`) calls `map_exit_screen()`, which frees the enemy sprites, before moving hero, enemies and bullets off-screen: the same SP1 contract violation (`sp1_DeleteSpr()` on displayed sprites) that hung `default` when `rt_reset_game()` did it (task 4 review); #178 | code | U-game_state-02, I-default-lose |
+| D-37 | game loop / SP1 | Game-over cleanup (`engine/src/game_loop.c:285-292`) calls `map_exit_screen()`, which frees the enemy sprites, before moving hero, enemies and bullets off-screen: the same SP1 contract violation (`sp1_DeleteSpr()` on displayed sprites) that hung `default` when `rt_reset_game()` did it (task 4 review); #178. U-game_state-02 goes through this cleanup after a game over with two enemies on the screen, on 48:sp1 and 128:sp1, with no guard hit and a correct second game: not reproduced there (the freed sprites are not reused before they are moved) | code | U-game_state-02, I-default-lose |
 | D-38 | tools | `btile_read_png_tiledefs` (`lib/RAGE/BTileUtils.pm:66`) accepts any BTILE type: `grep { $default_type } qw(...)` is always true; #179 | code | T-btile-02 |
 | D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code | T-btile-02 |
 | D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code | T-png-01 |
@@ -2246,7 +2320,7 @@ days. Definition of done for every task that adds tests: the tests run in
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios)
-32. (M) `game_state`
+32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turns into SKIP #199 on builds whose z88dk miscompiles `timer_update_all_timers()` (the host's; PASS in the CI container); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) XFAIL D-30, both reproduced; D-37 not reproduced by U-game_state-02.
 33. (S) `controller`
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04
 35. (M) `banking`
