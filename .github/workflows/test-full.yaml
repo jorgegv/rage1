@@ -12,7 +12,8 @@
 #
 # Every tier runs even if another failed, and any failure fails the workflow.
 # Tier P (make test-perf) is not run yet: it does not exist (tasks 42-44 add
-# it, with steps split like tiers U and I).
+# it, with steps split like tiers U and I). P-05, the soak (make test-soak),
+# is split the same way: its game builds in build, its runs in emu.
 #
 # No time limit beyond GitHub's 6 h default; results go to artifacts.
 # The SD card (NextZXOS, copyrighted) is handled as in test-emu.yaml: SHA-256
@@ -83,6 +84,10 @@ jobs:
       - name: Tier I builds (BUILD_ONLY=1 make test-integration)
         if: success() || failure()
         run: BUILD_ONLY=1 make test-integration
+
+      - name: P-05 soak builds (BUILD_ONLY=1 make test-soak)
+        if: success() || failure()
+        run: BUILD_ONLY=1 make test-soak
 
       # tiers B and T results ride along and end up in test-full-results too
       - name: Upload builds
@@ -175,6 +180,13 @@ jobs:
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
           NOBUILD=1 make test-integration
+
+      # the soak runs even if tier I failed
+      - name: P-05 soak (NOBUILD=1 make test-soak)
+        if: success() || failure()
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 make test-soak
 
       - name: Upload test results (never the card)
         if: always()
