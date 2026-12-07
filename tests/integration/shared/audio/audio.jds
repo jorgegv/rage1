@@ -1,0 +1,41 @@
+; tests/integration/shared/audio/audio.jds - menu song capture of
+; I-default-audio and I-vortex2-audio (TEST-PLAN.md 3.8, 7). The scenario's
+; test.jds is:
+;
+;     #include "tier-i.jds"
+;     var st_option = 0
+;     #include "start-menu.jds"
+;     var aud_want = <N>
+;     #include "audio.jds"
+;
+; start-menu.jds passes the loading screen and stops at the menu, where no
+; option is ever pressed (st_option 0): the game keeps playing its menu song.
+; The song section starts at the first tracker_start (banked), which must come
+; from my_menu_screen (start-menu.jds's st_at 11: the menu entered, its key
+; wait not reached yet); every ISR entry after it is one player tick ("AUD
+; TICK", tests/lib/audiocmp.pl). The run ends when aud_want + 2 ticks have
+; been logged with the game still waiting at the menu; ../audio/postcheck.pl
+; then compares ticks 1..N of the section with the reference (JNEXT's
+; --audio-log, AUDIO_LOG=1). Ticks are counted, never frames: a build's
+; timing (#199) does not matter.
+
+var aud_on = 0
+var aud_ticks = 0
+
+on execute @@banked:tracker_start@@ once do
+    if st_at != 11 then stop "audio: the first tracker_start is not in my_menu_screen" end
+    log "AUD BEGIN menu"
+    set aud_on = 1
+end
+
+on execute @@service_interrupt@@ when aud_on do
+    log "AUD TICK"
+    set aud_ticks = aud_ticks + 1
+end
+
+on frame when aud_on and aud_ticks >= aud_want + 2 do
+    if st_at != 2 then stop "audio: the game left the menu" end
+    log "AUD END"
+    log "audio: ${aud_ticks} ticks logged at the menu"
+    exit 0
+end

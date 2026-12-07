@@ -1,0 +1,18 @@
+// Screens of the map program (game_src/map_tests.c has the coordinates).
+// Game area: rows 1-21, cols 1-30 (x 8-247, y 8-175).
+// Screen00 is never visited: it precedes the initial screen Screen01
+// (U-map-08: the game must start on SCREEN INITIAL, not on the first
+// screen). Its marker (row 20, col 4) and start position (200,40) differ
+// from Screen01's. Its two enemies (never drawn) size the JSP sprite pool
+// one slot above what Screen01 and Screen02 (one enemy each) use, so
+// U-map-04's pool probe sees a free slot: a leaked slot is then measured,
+// not a failed allocation.
+BEGIN_SCREEN
+	NAME		Screen00
+	DATASET		0
+
+	HERO		STARTUP_XPOS=200 STARTUP_YPOS=40
+	DECORATION	NAME=Mark00	BTILE=Wall1x1	ROW=20 COL=4 ACTIVE=1
+	ENEMY		NAME=E0a	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=200 YMIN=152 XMAX=224 YMAX=152 INITX=200 INITY=152 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=0 SEQUENCE_A=Right SEQUENCE_B=Left INITIAL_SEQUENCE=Right SEQUENCE_DELAY=1 COLOR=INK_WHITE
+	ENEMY		NAME=E0b	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=200 YMIN=152 XMAX=224 YMAX=152 INITX=200 INITY=152 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=0 SEQUENCE_A=Right SEQUENCE_B=Left INITIAL_SEQUENCE=Right SEQUENCE_DELAY=1 COLOR=INK_WHITE
+END_SCREEN

@@ -1,0 +1,70 @@
+; flow, tracker variant: test.jds of the program (the fire key), plus the
+; three tracker actions whose effect is in banked memory (muted,
+; current_song in engine/banked_code/128/tracker.c): the guest calls them
+; between rt_mark( 1..4 ) (U-flow-02), resets the game (the in-game song
+; again) and runs the rules 52-55 before rt_mark( 53..55 ) (U-flow-03); this
+; script checks the state at each mark and reports the cases. fl_trk_song is
+; the song the guest selects (TRACKER_SONG_MENU_SONG); fl_trk_ok holds the
+; guest's checks of U-flow-03-tracker (dispatch slots, rule 52), 0x1F if
+; right.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var keys = 0
+var armed = 0
+var ok1 = 0
+var ok53 = 0
+var ok54 = 0
+
+on execute @fl_user_game_init once do set armed = 1 end
+
+on frame when armed and mem[@fl_keys] != keys do
+    set keys = mem[@fl_keys]
+    log "KEYS ${keys}"
+    if keys & 16 then press "space" else release "space" end
+end
+
+; before: the in-game song plays (not muted, not the song to select)
+on execute @rt_mark when L == 1 do
+    set ok1 = phys[@@banked:muted:page@@, @@banked:muted:addr@@ & 0x1FFF] == 0 and phys[@@banked:current_song:page@@, @@banked:current_song:addr@@ & 0x1FFF] != mem[@fl_trk_song]
+end
+on execute @rt_mark when L == 2 do
+    if ok1 and phys[@@banked:muted:page@@, @@banked:muted:addr@@ & 0x1FFF] == 1 then
+        log "CASE U-flow-02-TRACKER_MUSIC_STOP PASS"
+    else
+        log "CASE U-flow-02-TRACKER_MUSIC_STOP FAIL check=1 got=${phys[@@banked:muted:page@@, @@banked:muted:addr@@ & 0x1FFF]} want=1 fails=1 before=${ok1}"
+    end
+end
+on execute @rt_mark when L == 3 do
+    if phys[@@banked:muted:page@@, @@banked:muted:addr@@ & 0x1FFF] == 0 then
+        log "CASE U-flow-02-TRACKER_MUSIC_START PASS"
+    else
+        log "CASE U-flow-02-TRACKER_MUSIC_START FAIL check=1 got=1 want=0 fails=1"
+    end
+end
+on execute @rt_mark when L == 4 do
+    if phys[@@banked:current_song:page@@, @@banked:current_song:addr@@ & 0x1FFF] == mem[@fl_trk_song] then
+        log "CASE U-flow-02-TRACKER_SELECT_SONG PASS"
+    else
+        log "CASE U-flow-02-TRACKER_SELECT_SONG FAIL check=1 got=${phys[@@banked:current_song:page@@, @@banked:current_song:addr@@ & 0x1FFF]} want=${mem[@fl_trk_song]} fails=1"
+    end
+end
+
+; U-flow-03: the same through the rules (53 stop, 54 start, 55 select)
+on execute @rt_mark when L == 53 do
+    set ok53 = phys[@@banked:muted:page@@, @@banked:muted:addr@@ & 0x1FFF] == 1 and phys[@@banked:current_song:page@@, @@banked:current_song:addr@@ & 0x1FFF] != mem[@fl_trk_song]
+end
+on execute @rt_mark when L == 54 do
+    set ok54 = phys[@@banked:muted:page@@, @@banked:muted:addr@@ & 0x1FFF] == 0
+end
+on execute @rt_mark when L == 55 do
+    if ok53 and ok54 and phys[@@banked:current_song:page@@, @@banked:current_song:addr@@ & 0x1FFF] == mem[@fl_trk_song] and mem[@fl_trk_ok] == 0x1F then
+        log "CASE U-flow-03-tracker PASS"
+    else
+        log "CASE U-flow-03-tracker FAIL check=1 got=${ok53 + 2 * ok54 + 4 * mem[@fl_trk_ok]} want=127 fails=1"
+    end
+end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end

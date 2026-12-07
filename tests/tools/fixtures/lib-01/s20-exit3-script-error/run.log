@@ -1,0 +1,1 @@
+[2026-12-05 10:00:00.000] [debugger] [error] SCRIPT ERROR test.jds.out:9:5: `set` at 0000: 0 of 1 byte(s) landed (the rest is read-only) - rule at 9:1 disabled

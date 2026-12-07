@@ -1,0 +1,4 @@
+[2026-12-05 10:00:00.000] [debugger] [info] ATTACH client 2 "script engine" kind=4
+[2026-12-05 10:00:00.000] [debugger] [info] SCRIPT loaded test.jds.out: 9 rules [client 2]
+[2026-12-05 10:00:00.000] [debugger] [info] [jds F:812 C:454720000] CASE U-x-01 PASS [client 2]
+[2026-12-05 10:00:00.000] [debugger] [info] [jds F:900 C:504000000] SCRIPT EXIT 0 [client 2]

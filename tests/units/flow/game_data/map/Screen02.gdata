@@ -1,0 +1,10 @@
+// Screen02 of the flow program: empty; only its rules matter (U-flow-04,
+// U-flow-07 dedupe).
+BEGIN_SCREEN
+	NAME		Screen02
+	DATASET		0
+
+	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
+	// datagen needs a btile on every screen: the base game's corner wall
+	OBSTACLE	NAME=Wall	BTILE=Wall1x1	ROW=1 COL=1 ACTIVE=1
+END_SCREEN

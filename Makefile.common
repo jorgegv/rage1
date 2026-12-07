@@ -157,7 +157,7 @@ endif
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(CFLAGS_TO_ASM) -c $*.c
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help final taps main tests
+.PHONY: data all build clean clean-config data_depend build-data help final taps main
 
 final: $(FINAL_TAP)
 
@@ -247,31 +247,6 @@ run-jnext:
 	$(JNEXT) --sd-card $(JNEXT_SD_CARD) --machine $(ZX_TARGET)k --load $(FINAL_TAP)
 
 ##
-## Tests
-##
-
-# target to build all tests
-tests: test1 test2 beeptest
-
-# individual tests
-
-TEST1_OBJS=memory.o sp1engine.o map.o
-test1: tests/test1.c $(TEST1_OBJS)
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) tests/test1.c $(TEST1_OBJS) -startup=31 -create-app -o test1.bin
-
-TEST2_OBJS=beeper.o
-test2: tests/test2.c $(TEST2_OBJS)
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) tests/test2.c $(TEST2_OBJS) -startup=31 -create-app -o test2.bin
-
-BEEPTEST_OBJS=beeper.o
-beeptest: tests/beeptest.c $(BEEPTEST_OBJS)
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) tests/beeptest.c $(BEEPTEST_OBJS) -startup=31 -create-app -o beeptest.bin
-
-TEXTBOX_OBJS=$(OBJS)
-textbox: tests/textbox.c $(TEXTBOX_OBJS)
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) tests/textbox.c $(TEXTBOX_OBJS) -startup=31 -create-app -o textbox.bin
-
-##
 ## Update and sync targets for games using the library. See USAGE-OVERVIEW.md document
 ##
 
@@ -321,11 +296,11 @@ mem-compare:
 
 linecount: clean
 	echo -n "Lines of Code (C):         "
-	find . -type f |grep -v -E '^./.git'|grep -v tests/|xargs -l file|grep -E 'C source'|cut -f1 -d:|xargs -l cat|wc -l
+	find . -type f |grep -v -E '^./.git'|grep -v -E 'tests/|misc/experiments/'|xargs -l file|grep -E 'C source'|cut -f1 -d:|xargs -l cat|wc -l
 	echo -n "Lines of Code (Perl):      "
-	find . -type f |grep -v -E '^./.git'|grep -v tests/|xargs -l file|grep -E 'Perl'|cut -f1 -d:|xargs -l cat|wc -l
+	find . -type f |grep -v -E '^./.git'|grep -v -E 'tests/|misc/experiments/'|xargs -l file|grep -E 'Perl'|cut -f1 -d:|xargs -l cat|wc -l
 	echo -n "Lines of Code (Assembler): "
-	find . -type f -iname "*.asm"|grep -v -E '^./.git'|grep -v tests/|xargs -l cat|wc -l
+	find . -type f -iname "*.asm"|grep -v -E '^./.git'|grep -v -E 'tests/|misc/experiments/'|xargs -l cat|wc -l
 	echo -n "Lines of Docs:             "
 	find doc/ -type f|xargs cat|wc -l
 	echo -n "Lines of Test Games:       "

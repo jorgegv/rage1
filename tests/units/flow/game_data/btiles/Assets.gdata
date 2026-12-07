@@ -1,0 +1,37 @@
+// Item and crumb btiles of the flow program (items and crumb types have
+// their btiles in the home dataset, so they cannot share the screens'
+// Wall1x1 on 128K)
+
+BEGIN_BTILE
+	NAME	ItemTile
+	ROWS	1
+	COLS	1
+
+	PIXELS	....########....
+	PIXELS	..##........##..
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	..##........##..
+	PIXELS	....########....
+
+	ATTR	INK_YELLOW | PAPER_BLACK | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	DotTile
+	ROWS	1
+	COLS	1
+
+	PIXELS	................
+	PIXELS	................
+	PIXELS	......####......
+	PIXELS	....########....
+	PIXELS	....########....
+	PIXELS	......####......
+	PIXELS	................
+	PIXELS	................
+
+	ATTR	INK_GREEN | PAPER_BLACK | BRIGHT
+END_BTILE

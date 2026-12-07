@@ -1,0 +1,23 @@
+; the script that made the real captures of T-lib-02 (A1=60, A2=100), preprocessed
+; with jdspp.pl --guards u --offsets ... -I tests/lib
+; pause-freeze capture proof (#128): two paused captures on the first screen,
+; a second screenshot during the first pause, sprite positions dumped
+#include "capture.jds"
+var last_press = 0
+var iters = 0
+var late = 0
+on execute @@opt:_in_inkey@@ when FRAME > last_press + 10 do set last_press = FRAME press "1" for 5 end
+on execute @@opt:_in_wait_key@@ when iters == 0 and FRAME > last_press + 10 do set last_press = FRAME press "space" for 3 end
+on execute @check_flow_rules do set iters = iters + 1 end
+; play: right + fire held from iteration 20
+on execute @check_flow_rules when iters == 20 do press "p" press "space" end
+; anchors
+on execute @check_flow_rules when cap_state == 0 and ((cap_count == 0 and iters == A1) or (cap_count == 1 and iters >= A2)) do
+    press "y" release "p" release "space" set cap_state = 1
+end
+on frame when cap_state == 3 and cap_count == 0 do screenshot "cap.1.scr" screenshot "cap.1.png" log "POS cap.1 BEGIN" set cap_state = 4 end
+on frame when cap_state == 3 and cap_count == 1 do screenshot "cap.2.scr" screenshot "cap.2.png" log "POS cap.2 BEGIN" set cap_state = 4 end
+on frame when cap_state >= 5 and cap_state <= 7 and late == 0 do screenshot "late.1.scr" set late = 1 end
+; resume the scenario keys after the first capture
+on execute @check_flow_rules when cap_count == 1 and late == 1 do press "p" press "space" set late = 2 end
+on frame when cap_count == 2 do log "CAP DONE iters=${iters} redraws=${cap_redraws}" exit 0 end

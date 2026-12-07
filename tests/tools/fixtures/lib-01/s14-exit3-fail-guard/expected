@@ -1,0 +1,4 @@
+PASS    U-x-01 [hang@48:sp1]
+XFAIL   U-x-05 [hang@48:sp1] #902 check=3 got=9 want=8
+PROBLEM [hang@48:sp1] jnext exit 3 (stop, failed assert or frame bound) after every XFAIL case reported, in a variant with other cases
+RUN     [hang@48:sp1] FAIL

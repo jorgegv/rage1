@@ -1,0 +1,45 @@
+; gfx: the guest drives every case (game_src/gfx_tests.c). Its
+; USER_GAME_LOOP hook writes into gfx_keys the keys it wants held (bit 1: A,
+; down; bit 2: O, left; bit 3: P, right) and this script presses them. In
+; variant full, at rt_mark 5 the scene of Screen01 is drawn and stays still
+; until the capture is done: the script pauses the game and captures
+; U-gfx-05.scr (capture.jds). The guest reports every case and ends at
+; rt_done.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+#include "capture.jds"
+
+var keys = 0
+var armed = 0
+
+; gfx_keys is only meaningful once the game runs (the ROM RAM test and the
+; tape load write everywhere before)
+on execute @gfx_user_game_init once do set armed = 1 log "game started" end
+
+on frame when armed and mem[@gfx_keys] != keys do
+    set keys = mem[@gfx_keys]
+    log "KEYS ${keys} hero x=${mem[@game_state + OFF_HERO_X]} y=${mem[@game_state + OFF_HERO_Y]}"
+    if keys & 2 then press "a" else release "a" end
+    if keys & 4 then press "o" else release "o" end
+    if keys & 8 then press "p" else release "p" end
+end
+
+; charset255 (D-20): shows whether init_program() gets past the charset
+on execute @@opt:init_custom_charset@@ once do log "init_custom_charset entered" end
+
+on execute @rt_mark when L == 5 and cap_state == 0 and cap_count == 0 do
+    press "y"
+    set cap_state = 1
+end
+
+on frame when cap_state == 3 do
+    screenshot "U-gfx-05.scr"
+    screenshot "U-gfx-05.png"
+    log "POS U-gfx-05 BEGIN"
+    set cap_state = 4
+end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME} captures=${cap_count}"
+    exit 0
+end

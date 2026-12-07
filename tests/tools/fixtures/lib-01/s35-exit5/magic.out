@@ -1,0 +1,2 @@
+CASE U-x-01 PASS
+CASE U-x-05 FAIL check=1 got=0 want=1

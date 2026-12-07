@@ -1,0 +1,4 @@
+MISSING U-x-01 [known@48:sp1] listed but not reported
+MISSING U-x-04 [known@48:sp1] listed but not reported
+PROBLEM [known@48:sp1] jnext exit 3 (stop, failed assert or frame bound) with a non-XFAIL case failed or unreported
+RUN     [known@48:sp1] FAIL

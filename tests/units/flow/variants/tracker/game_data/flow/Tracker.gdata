@@ -1,0 +1,30 @@
+// tracker variant: one rule per tracker action, run by the selector
+// (U-flow-03; Rules.gdata explains the selector). 53-55 are checked by
+// variants/tracker/test.jds at the guest's rt_mark( 53..55 ).
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	FLOW_VAR_EQUAL VAR_ID=0 VALUE=52
+	DO	TRACKER_PLAY_FX 2
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	FLOW_VAR_EQUAL VAR_ID=0 VALUE=53
+	DO	TRACKER_MUSIC_STOP
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	FLOW_VAR_EQUAL VAR_ID=0 VALUE=54
+	DO	TRACKER_MUSIC_START
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	FLOW_VAR_EQUAL VAR_ID=0 VALUE=55
+	DO	TRACKER_SELECT_SONG menu_song
+END_RULE

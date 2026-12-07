@@ -1,0 +1,7 @@
+[2026-12-05 10:00:00.000] [debugger] [info] MUTATE key matrix [2,0] pressed at the next frame edge by 2
+[2026-12-05 10:00:00.000] [debugger] [info] MUTATE key pulse [5,0] for 5 frames, queued by 2
+[2026-12-05 10:00:00.000] [debugger] [info] MUTATE joystick left = 0x010 by 2
+[2026-12-05 10:00:00.000] [debugger] [info] [jds F:130 C:72800000] SRAND HL=1234 [client 2]
+[2026-12-05 10:00:00.000] [debugger] [info] MUTATE reg HL 0x1234 -> 0x0001 by 2
+[2026-12-05 10:00:00.000] [debugger] [info] MUTATE reg HL 0x0001 -> 0x0002 by 2
+[2026-12-05 10:00:00.000] [debugger] [info] MUTATE mem cpu:0x5C78 2 bytes by 2

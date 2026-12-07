@@ -1,0 +1,318 @@
+# tests/coverage/keywords.txt - datagen keywords and options and their owning
+# test (T-cov-01, doc/testing/TEST-PLAN.md §5.5)
+#
+# One entry per line: <block> <keyword> <option|-> <owner>
+#
+#   block    datagen's parser state the keyword is read in: NONE (outside any
+#            block), BTILE, SPRITE, SCREEN, HERO, GAME_CONFIG, RULE
+#   keyword  every keyword T-cov-01 extracts from datagen.pl's line regexes
+#            must have an entry with option "-"
+#   option   OPTION=value arguments of the keyword, maintained by hand from
+#            doc/DATAGEN.md, the games and the keys datagen.pl reads (datagen
+#            parses options generically, so they cannot be extracted).  Not
+#            listed: arguments of flow CHECK/DO (part (c) of T-cov-01), SOUND
+#            events other than the 7 documented ones (SOUND accepts any
+#            name), and options the games use but datagen never reads
+#            (HOTZONE TYPE, ITEM ITEM_ID, ENEMY ANIMATION_SEQUENCE, DEFINE
+#            GRAPH: datagen reads DIGRAPH)
+#   owner    the test that exercises it: T-<tool>-<nn> (tests/tools/<owner>.t)
+#            or a tier U case listed in a tests/units/*/test.conf; UNOWNED
+#            if no test does yet (T-cov-01 fails on those); ALLOWED, followed
+#            by "# <reason>" on the same line, for what datagen accepts and
+#            nothing reads (datagen.pl stores it in a hash no code looks
+#            up): there is no behaviour to test, so T-cov-01 does not
+#            require it to appear anywhere
+#
+# T-datagen-01 owns what its fixtures (tests/tools/fixtures/datagen/) use:
+# they produce its golden outputs.
+
+BTILE        ATTR               -                        T-datagen-01
+BTILE        COLS               -                        T-datagen-01
+BTILE        DATASET            -                        T-datagen-01
+BTILE        END_BTILE          -                        T-datagen-01
+BTILE        FRAMES             -                        T-datagen-01
+BTILE        NAME               -                        T-datagen-01
+BTILE        PIXELS             -                        T-datagen-01
+BTILE        PNG_DATA           -                        T-datagen-01
+BTILE        PNG_DATA           FILE                     T-datagen-01
+BTILE        PNG_DATA           XPOS                     T-datagen-01
+BTILE        PNG_DATA           YPOS                     T-datagen-01
+BTILE        PNG_DATA           WIDTH                    T-datagen-01
+BTILE        PNG_DATA           HEIGHT                   T-datagen-01
+BTILE        PNG_DATA           PNG_HMIRROR              T-datagen-07
+BTILE        PNG_DATA           PNG_VMIRROR              T-datagen-07
+BTILE        PNG_DATA           PNG_ROTATE               T-datagen-07
+BTILE        ROWS               -                        T-datagen-01
+BTILE        SEQUENCE           -                        T-datagen-01
+BTILE        SEQUENCE           NAME                     T-datagen-01
+BTILE        SEQUENCE           FRAMES                   T-datagen-01
+
+GAME_CONFIG  BINARY_DATA        -                        T-datagen-01
+GAME_CONFIG  BINARY_DATA        FILE                     T-datagen-01
+GAME_CONFIG  BINARY_DATA        OFFSET                   T-datagen-01
+GAME_CONFIG  BINARY_DATA        SIZE                     T-datagen-01
+GAME_CONFIG  BINARY_DATA        SYMBOL                   T-datagen-01
+GAME_CONFIG  BINARY_DATA        CODESET                  T-datagen-01
+GAME_CONFIG  BINARY_DATA        COMPRESS                 T-datagen-01
+GAME_CONFIG  COLOR              -                        T-datagen-01
+GAME_CONFIG  COLOR              MODE                     T-datagen-01
+GAME_CONFIG  COLOR              GAMEAREA_ATTR            T-datagen-01
+GAME_CONFIG  CRUMB_TYPE         -                        T-datagen-01
+GAME_CONFIG  CRUMB_TYPE         NAME                     T-datagen-01
+GAME_CONFIG  CRUMB_TYPE         BTILE                    T-datagen-01
+GAME_CONFIG  CRUMB_TYPE         REQUIRED_ITEMS           T-datagen-01
+GAME_CONFIG  CRUMB_TYPE         ACTION_FUNCTION          T-datagen-01
+GAME_CONFIG  CRUMB_TYPE         FILE                     ALLOWED  # stored, never read: the build compiles every game_src/*.c, FILE locates nothing
+GAME_CONFIG  CRUMB_TYPE         CODESET                  T-datagen-11
+GAME_CONFIG  CUSTOM_CHARSET     -                        T-datagen-01
+GAME_CONFIG  CUSTOM_CHARSET     FILE                     T-datagen-01
+GAME_CONFIG  CUSTOM_CHARSET     RANGE                    T-datagen-09
+GAME_CONFIG  CUSTOM_STATE_DATA  -                        T-datagen-01
+GAME_CONFIG  CUSTOM_STATE_DATA  SIZE                     T-datagen-01
+GAME_CONFIG  DEBUG_AREA         -                        T-datagen-01
+GAME_CONFIG  DEBUG_AREA         TOP                      T-datagen-01
+GAME_CONFIG  DEBUG_AREA         LEFT                     T-datagen-01
+GAME_CONFIG  DEBUG_AREA         BOTTOM                   T-datagen-01
+GAME_CONFIG  DEBUG_AREA         RIGHT                    T-datagen-01
+GAME_CONFIG  DEFAULT_BG_ATTR    -                        T-datagen-01
+GAME_CONFIG  END_GAME_CONFIG    -                        T-datagen-01
+GAME_CONFIG  GAME_AREA          -                        T-datagen-01
+GAME_CONFIG  GAME_AREA          TOP                      T-datagen-01
+GAME_CONFIG  GAME_AREA          LEFT                     T-datagen-01
+GAME_CONFIG  GAME_AREA          BOTTOM                   T-datagen-01
+GAME_CONFIG  GAME_AREA          RIGHT                    T-datagen-01
+GAME_CONFIG  GAME_FUNCTION      -                        T-datagen-01
+GAME_CONFIG  GAME_FUNCTION      TYPE                     T-datagen-01
+GAME_CONFIG  GAME_FUNCTION      NAME                     T-datagen-01
+GAME_CONFIG  GAME_FUNCTION      FILE                     T-datagen-01
+GAME_CONFIG  GAME_FUNCTION      CODESET                  T-datagen-01
+GAME_CONFIG  HERO               -                        ALLOWED  # stored in game_config, never read: the hero is BEGIN_HERO
+GAME_CONFIG  INVENTORY_AREA     -                        T-datagen-01
+GAME_CONFIG  INVENTORY_AREA     TOP                      T-datagen-01
+GAME_CONFIG  INVENTORY_AREA     LEFT                     T-datagen-01
+GAME_CONFIG  INVENTORY_AREA     BOTTOM                   T-datagen-01
+GAME_CONFIG  INVENTORY_AREA     RIGHT                    T-datagen-01
+GAME_CONFIG  LIVES_AREA         -                        T-datagen-01
+GAME_CONFIG  LIVES_AREA         TOP                      T-datagen-01
+GAME_CONFIG  LIVES_AREA         LEFT                     T-datagen-01
+GAME_CONFIG  LIVES_AREA         BOTTOM                   T-datagen-01
+GAME_CONFIG  LIVES_AREA         RIGHT                    T-datagen-01
+GAME_CONFIG  LOADING_SCREEN     -                        T-datagen-01
+GAME_CONFIG  LOADING_SCREEN     PNG                      T-datagen-02
+GAME_CONFIG  LOADING_SCREEN     SCR                      T-datagen-01
+GAME_CONFIG  LOADING_SCREEN     WAIT_ANY_KEY             T-datagen-01
+GAME_CONFIG  NAME               -                        T-datagen-01
+GAME_CONFIG  SCREEN             -                        T-datagen-01
+GAME_CONFIG  SCREEN             INITIAL                  T-datagen-01
+GAME_CONFIG  SINGLE_USE_BLOB    -                        T-datagen-01
+GAME_CONFIG  SINGLE_USE_BLOB    NAME                     T-datagen-01
+GAME_CONFIG  SINGLE_USE_BLOB    LOAD_ADDRESS             T-datagen-01
+GAME_CONFIG  SINGLE_USE_BLOB    ORG_ADDRESS              T-datagen-12
+GAME_CONFIG  SINGLE_USE_BLOB    RUN_ADDRESS              T-datagen-01
+GAME_CONFIG  SINGLE_USE_BLOB    COMPRESS                 T-datagen-12
+GAME_CONFIG  SOUND              -                        T-datagen-11
+GAME_CONFIG  SOUND              ENEMY_KILLED             T-datagen-11
+GAME_CONFIG  SOUND              BULLET_SHOT              T-datagen-11
+GAME_CONFIG  SOUND              HERO_DIED                T-datagen-11
+GAME_CONFIG  SOUND              ITEM_GRABBED             T-datagen-11
+GAME_CONFIG  SOUND              CONTROLLER_SELECTED      T-datagen-11
+GAME_CONFIG  SOUND              GAME_WON                 T-datagen-11
+GAME_CONFIG  SOUND              GAME_OVER                T-datagen-11
+GAME_CONFIG  SPRITE_ENGINE      -                        T-datagen-01
+GAME_CONFIG  TITLE_AREA         -                        T-datagen-01
+GAME_CONFIG  TITLE_AREA         TOP                      T-datagen-01
+GAME_CONFIG  TITLE_AREA         LEFT                     T-datagen-01
+GAME_CONFIG  TITLE_AREA         BOTTOM                   T-datagen-01
+GAME_CONFIG  TITLE_AREA         RIGHT                    T-datagen-01
+GAME_CONFIG  TRACKER            -                        T-datagen-01
+GAME_CONFIG  TRACKER            TYPE                     T-datagen-01
+GAME_CONFIG  TRACKER            IN_GAME_SONG             T-datagen-01
+GAME_CONFIG  TRACKER            FX_CHANNEL               T-datagen-01
+GAME_CONFIG  TRACKER            FX_VOLUME                T-datagen-01
+GAME_CONFIG  TRACKER_FXTABLE    -                        T-datagen-01
+GAME_CONFIG  TRACKER_FXTABLE    FILE                     T-datagen-01
+GAME_CONFIG  TRACKER_SONG       -                        T-datagen-01
+GAME_CONFIG  TRACKER_SONG       NAME                     T-datagen-01
+GAME_CONFIG  TRACKER_SONG       FILE                     T-datagen-01
+GAME_CONFIG  ZX_TARGET          -                        T-datagen-01
+
+HERO         ANIMATION_DELAY    -                        T-datagen-01
+HERO         BULLET             -                        T-datagen-01
+HERO         BULLET             SPRITE                   T-datagen-01
+HERO         BULLET             DX                       T-datagen-01
+HERO         BULLET             DY                       T-datagen-01
+HERO         BULLET             DELAY                    T-datagen-01
+HERO         BULLET             MAX_BULLETS              T-datagen-01
+HERO         BULLET             RELOAD_DELAY             T-datagen-01
+HERO         BULLET             SPRITE_FRAME_UP          T-datagen-01
+HERO         BULLET             SPRITE_FRAME_DOWN        T-datagen-01
+HERO         BULLET             SPRITE_FRAME_LEFT        T-datagen-01
+HERO         BULLET             SPRITE_FRAME_RIGHT       T-datagen-01
+HERO         BULLET             INITIALLY_ENABLED        T-datagen-01
+HERO         BULLET             WEAPON_ITEM              T-datagen-01
+HERO         BULLET             AUTOFIRE                 T-datagen-01
+HERO         DAMAGE_MODE        -                        T-datagen-01
+HERO         DAMAGE_MODE        HEALTH_MAX               T-datagen-01
+HERO         DAMAGE_MODE        ENEMY_DAMAGE             T-datagen-01
+HERO         DAMAGE_MODE        IMMUNITY_PERIOD          T-datagen-01
+HERO         DAMAGE_MODE        HEALTH_DISPLAY_FUNCTION  T-datagen-01
+HERO         END_HERO           -                        T-datagen-01
+HERO         HSTEP              -                        T-datagen-01
+HERO         LIVES              -                        T-datagen-01
+HERO         LIVES              NUM_LIVES                T-datagen-01
+HERO         LIVES              BTILE                    T-datagen-01
+HERO         NAME               -                        T-datagen-01
+HERO         SEQUENCE_DOWN      -                        T-datagen-01
+HERO         SEQUENCE_LEFT      -                        T-datagen-01
+HERO         SEQUENCE_RIGHT     -                        T-datagen-01
+HERO         SEQUENCE_UP        -                        T-datagen-01
+HERO         SPRITE             -                        T-datagen-01
+HERO         STEADY_FRAMES      -                        T-datagen-01
+HERO         STEADY_FRAMES      UP                       T-datagen-01
+HERO         STEADY_FRAMES      DOWN                     T-datagen-01
+HERO         STEADY_FRAMES      LEFT                     T-datagen-01
+HERO         STEADY_FRAMES      RIGHT                    T-datagen-01
+HERO         VSTEP              -                        T-datagen-01
+
+NONE         BEGIN_BTILE        -                        T-datagen-01
+NONE         BEGIN_GAME_CONFIG  -                        T-datagen-01
+NONE         BEGIN_HERO         -                        T-datagen-01
+NONE         BEGIN_RULE         -                        T-datagen-01
+NONE         BEGIN_SCREEN       -                        T-datagen-01
+NONE         BEGIN_SPRITE       -                        T-datagen-01
+NONE         PATCH_SCREEN       -                        T-datagen-06
+NONE         PATCH_SCREEN       NAME                     T-datagen-06
+
+RULE         CHECK              -                        T-datagen-01
+RULE         DO                 -                        T-datagen-01
+RULE         END_RULE           -                        T-datagen-01
+RULE         SCREEN             -                        T-datagen-01
+RULE         WHEN               -                        T-datagen-01
+
+SCREEN       BACKGROUND         -                        T-datagen-01
+SCREEN       BACKGROUND         BTILE                    T-datagen-01
+SCREEN       BACKGROUND         ROW                      T-datagen-01
+SCREEN       BACKGROUND         COL                      T-datagen-01
+SCREEN       BACKGROUND         WIDTH                    T-datagen-01
+SCREEN       BACKGROUND         HEIGHT                   T-datagen-01
+SCREEN       BACKGROUND         PROBABILITY              T-datagen-01
+SCREEN       CRUMB              -                        T-datagen-01
+SCREEN       CRUMB              NAME                     T-datagen-01
+SCREEN       CRUMB              TYPE                     T-datagen-01
+SCREEN       CRUMB              ROW                      T-datagen-01
+SCREEN       CRUMB              COL                      T-datagen-01
+SCREEN       DATASET            -                        T-datagen-01
+SCREEN       DECORATION         -                        T-datagen-01
+SCREEN       DECORATION         NAME                     T-datagen-01
+SCREEN       DECORATION         BTILE                    T-datagen-01
+SCREEN       DECORATION         ROW                      T-datagen-01
+SCREEN       DECORATION         COL                      T-datagen-01
+SCREEN       DECORATION         ACTIVE                   U-btile-04
+SCREEN       DECORATION         CAN_CHANGE_STATE         U-btile-04
+SCREEN       DECORATION         SEQUENCE                 T-datagen-01
+SCREEN       DECORATION         SEQUENCE_DELAY           T-datagen-01
+SCREEN       DECORATION         ANIMATION_DELAY          T-datagen-01
+SCREEN       DEFINE             -                        T-datagen-01
+SCREEN       DEFINE             DIGRAPH                  T-datagen-01
+SCREEN       DEFINE             BTILE                    T-datagen-01
+SCREEN       DEFINE             TYPE                     T-datagen-01
+SCREEN       DEFINE             NAME                     T-datagen-01
+SCREEN       END_SCREEN         -                        T-datagen-01
+SCREEN       ENEMY              -                        T-datagen-01
+SCREEN       ENEMY              NAME                     T-datagen-01
+SCREEN       ENEMY              SPRITE                   T-datagen-01
+SCREEN       ENEMY              ACTIVE                   T-datagen-01
+SCREEN       ENEMY              MOVEMENT                 T-datagen-01
+SCREEN       ENEMY              XMIN                     T-datagen-01
+SCREEN       ENEMY              YMIN                     T-datagen-01
+SCREEN       ENEMY              XMAX                     T-datagen-01
+SCREEN       ENEMY              YMAX                     T-datagen-01
+SCREEN       ENEMY              INITX                    T-datagen-01
+SCREEN       ENEMY              INITY                    T-datagen-01
+SCREEN       ENEMY              DX                       T-datagen-01
+SCREEN       ENEMY              DY                       T-datagen-01
+SCREEN       ENEMY              SPEED_DELAY              T-datagen-01
+SCREEN       ENEMY              ANIMATION_DELAY          T-datagen-01
+SCREEN       ENEMY              BOUNCE                   T-datagen-01
+SCREEN       ENEMY              COLOR                    T-datagen-01
+SCREEN       ENEMY              SEQUENCE_A               T-datagen-01
+SCREEN       ENEMY              SEQUENCE_B               T-datagen-01
+SCREEN       ENEMY              INITIAL_SEQUENCE         T-datagen-01
+SCREEN       ENEMY              SEQUENCE_DELAY           T-datagen-01
+SCREEN       ENEMY              CHANGE_SEQUENCE_HORIZ    T-datagen-01
+SCREEN       ENEMY              CHANGE_SEQUENCE_VERT     U-enemy-03
+SCREEN       HARMFUL            -                        T-datagen-01
+SCREEN       HARMFUL            NAME                     T-datagen-01
+SCREEN       HARMFUL            BTILE                    T-datagen-01
+SCREEN       HARMFUL            ROW                      T-datagen-01
+SCREEN       HARMFUL            COL                      T-datagen-01
+SCREEN       HARMFUL            ACTIVE                   T-datagen-01
+SCREEN       HARMFUL            CAN_CHANGE_STATE         T-datagen-01
+SCREEN       HARMFUL            SEQUENCE                 T-datagen-07
+SCREEN       HARMFUL            SEQUENCE_DELAY           T-datagen-07
+SCREEN       HARMFUL            ANIMATION_DELAY          T-datagen-07
+SCREEN       HERO               -                        T-datagen-01
+SCREEN       HERO               STARTUP_XPOS             T-datagen-01
+SCREEN       HERO               STARTUP_YPOS             T-datagen-01
+SCREEN       HOTZONE            -                        T-datagen-01
+SCREEN       HOTZONE            NAME                     T-datagen-01
+SCREEN       HOTZONE            ROW                      T-datagen-01
+SCREEN       HOTZONE            COL                      T-datagen-01
+SCREEN       HOTZONE            WIDTH                    T-datagen-01
+SCREEN       HOTZONE            HEIGHT                   T-datagen-01
+SCREEN       HOTZONE            X                        T-datagen-01
+SCREEN       HOTZONE            Y                        T-datagen-01
+SCREEN       HOTZONE            PIX_WIDTH                T-datagen-01
+SCREEN       HOTZONE            PIX_HEIGHT               T-datagen-01
+SCREEN       HOTZONE            ACTIVE                   T-datagen-01
+SCREEN       HOTZONE            CAN_CHANGE_STATE         T-datagen-01
+SCREEN       ITEM               -                        T-datagen-01
+SCREEN       ITEM               NAME                     T-datagen-01
+SCREEN       ITEM               BTILE                    T-datagen-01
+SCREEN       ITEM               ROW                      T-datagen-01
+SCREEN       ITEM               COL                      T-datagen-01
+SCREEN       NAME               -                        T-datagen-01
+SCREEN       OBSTACLE           -                        T-datagen-01
+SCREEN       OBSTACLE           NAME                     T-datagen-01
+SCREEN       OBSTACLE           BTILE                    T-datagen-01
+SCREEN       OBSTACLE           ROW                      T-datagen-01
+SCREEN       OBSTACLE           COL                      T-datagen-01
+SCREEN       OBSTACLE           ACTIVE                   T-datagen-01
+SCREEN       OBSTACLE           CAN_CHANGE_STATE         T-datagen-01
+SCREEN       OBSTACLE           SEQUENCE                 T-datagen-07
+SCREEN       OBSTACLE           SEQUENCE_DELAY           T-datagen-07
+SCREEN       OBSTACLE           ANIMATION_DELAY          T-datagen-07
+SCREEN       SCREEN_DATA        -                        T-datagen-01
+SCREEN       TITLE              -                        T-datagen-01
+
+SPRITE       ATTR               -                        ALLOWED  # stored, never read: sprites have no attributes (the check is commented out)
+SPRITE       COLS               -                        T-datagen-01
+SPRITE       END_SPRITE         -                        T-datagen-01
+SPRITE       FRAMES             -                        T-datagen-01
+SPRITE       MASK               -                        T-datagen-01
+SPRITE       NAME               -                        T-datagen-01
+SPRITE       PIXELS             -                        T-datagen-01
+SPRITE       PNG_DATA           -                        T-datagen-01
+SPRITE       PNG_DATA           FILE                     T-datagen-01
+SPRITE       PNG_DATA           XPOS                     T-datagen-01
+SPRITE       PNG_DATA           YPOS                     T-datagen-01
+SPRITE       PNG_DATA           WIDTH                    T-datagen-01
+SPRITE       PNG_DATA           HEIGHT                   T-datagen-01
+SPRITE       PNG_DATA           FGCOLOR                  T-datagen-01
+SPRITE       PNG_DATA           HMIRROR                  T-datagen-07
+SPRITE       PNG_DATA           VMIRROR                  T-datagen-07
+SPRITE       PNG_MASK           -                        T-datagen-01
+SPRITE       PNG_MASK           FILE                     T-datagen-01
+SPRITE       PNG_MASK           XPOS                     T-datagen-01
+SPRITE       PNG_MASK           YPOS                     T-datagen-01
+SPRITE       PNG_MASK           WIDTH                    T-datagen-01
+SPRITE       PNG_MASK           HEIGHT                   T-datagen-01
+SPRITE       PNG_MASK           MASKCOLOR                T-datagen-01
+SPRITE       PNG_MASK           HMIRROR                  T-datagen-07
+SPRITE       PNG_MASK           VMIRROR                  T-datagen-07
+SPRITE       REAL_PIXEL_HEIGHT  -                        T-datagen-01
+SPRITE       REAL_PIXEL_WIDTH   -                        T-datagen-01
+SPRITE       ROWS               -                        T-datagen-01
+SPRITE       SEQUENCE           -                        T-datagen-01
+SPRITE       SEQUENCE           NAME                     T-datagen-01
+SPRITE       SEQUENCE           FRAMES                   T-datagen-01

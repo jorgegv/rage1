@@ -1,0 +1,45 @@
+// One marker btile per numbered dataset, so that every dataset has its own
+// contents (U-banking-02 compares each one with its dataset_N.bin.save)
+BEGIN_BTILE
+	NAME	Mark2
+	ROWS	1
+	COLS	2
+
+	PIXELS	################################
+	PIXELS	##..........................####
+	PIXELS	##..######......######......####
+	PIXELS	##..##..##......##..##......####
+	PIXELS	##..######......######......####
+	PIXELS	##..........................####
+	PIXELS	##..........................####
+	PIXELS	################################
+
+	ATTR	INK_YELLOW | PAPER_BLUE
+	ATTR	INK_GREEN | PAPER_BLUE | BRIGHT
+END_BTILE
+
+BEGIN_BTILE
+	NAME	Mark3
+	ROWS	2
+	COLS	1
+
+	PIXELS	..############..
+	PIXELS	##............##
+	PIXELS	##..########..##
+	PIXELS	##..##....##..##
+	PIXELS	##..##....##..##
+	PIXELS	##..########..##
+	PIXELS	##............##
+	PIXELS	..############..
+	PIXELS	......####......
+	PIXELS	....########....
+	PIXELS	..############..
+	PIXELS	################
+	PIXELS	..############..
+	PIXELS	....########....
+	PIXELS	......####......
+	PIXELS	................
+
+	ATTR	INK_MAGENTA | PAPER_BLACK | BRIGHT
+	ATTR	INK_CYAN | PAPER_RED
+END_BTILE

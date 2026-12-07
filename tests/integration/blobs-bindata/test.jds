@@ -1,0 +1,36 @@
+; I-blobs-bindata (TEST-PLAN.md 7): games/blobs stores its loading screen as
+; BINARY_DATA SYMBOL=binary_stored_screen COMPRESS=1 CODESET=0. The symbol
+; is read where codeset 0 runs: at the first entry of my_user_init (a
+; CODESET=0 game function, called by main() after the loading screen and
+; before the menu; start-menu.jds passes the loading screen), with
+; @@codeset0:binary_stored_screen@@ and its page. The page the 0xC000 slot
+; maps there (page[6] for 0xC000-0xDFFF, page[7] above) must be the symbol's;
+; then 8 KB from the symbol (two dump_mem of 4096 bytes, at most up to
+; 0xFFFF) are logged between BINDATA BEGIN and BINDATA END. postcheck.pl
+; decompresses them (ZX0) and compares the result with the source file; it
+; prints the case. No frame number is used.
+
+#include "tier-i.jds"
+var st_option = 0
+#include "start-menu.jds"
+
+var bd_a = @@codeset0:binary_stored_screen:addr@@
+var bd_p = @@codeset0:binary_stored_screen:page@@
+
+on execute @@codeset0:my_user_init@@ once do
+    ; stop does not end the rule: the dump goes in the else branch, so that a
+    ; wrong page logs no BINDATA lines (postcheck.pl: no dump, FAIL)
+    if (bd_a < 0xE000 and page[6] != bd_p) or (bd_a >= 0xE000 and page[7] != bd_p) then
+        stop "bindata: slots 6 and 7 map pages ${page[6]} ${page[7]}, the symbol at 0x${bd_a:x4} is on page ${bd_p}"
+    else
+        log "BINDATA BEGIN 0x${bd_a:x4} page ${bd_p} slots ${page[6]} ${page[7]}"
+        dump_mem bd_a 4096
+        if bd_a + 8192 <= 0x10000 then
+            dump_mem bd_a + 4096 4096
+        else
+            if bd_a + 4096 < 0x10000 then dump_mem bd_a + 4096 0x10000 - bd_a - 4096 end
+        end
+        log "BINDATA END"
+        exit 0
+    end
+end

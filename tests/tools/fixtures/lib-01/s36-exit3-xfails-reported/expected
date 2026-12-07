@@ -1,0 +1,5 @@
+PASS    U-x-01 [two@48:sp1]
+XFAIL   U-x-08 [two@48:sp1] #904 check=1 got=0 want=256 fails=1
+XFAIL   U-x-09 [two@48:sp1] #905 check=2 got=1 want=0 fails=1
+PROBLEM [two@48:sp1] jnext exit 3 (stop, failed assert or frame bound) after every XFAIL case reported, in a variant with other cases
+RUN     [two@48:sp1] FAIL

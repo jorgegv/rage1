@@ -1,0 +1,292 @@
+# CI test-full job (doc/testing/TEST-PLAN.md §9, task 23): the nightly
+# `make test-full`, split as in test-emu.yaml because the builds and JNEXT
+# cannot share an environment (the pinned container has no JNEXT package,
+# the ubuntu-24.04 host has no z88dk):
+#
+#   build: tier B with FULL=1 and tier T, then the full-matrix tier U builds,
+#          the tier I builds and the tier P builds, in the rage1-z88dk
+#          container pinned by digest (BUILD_ONLY=1: B-21's forced builds
+#          are built here but booted in emu, as tiers U, I and P are);
+#   emu:   B-21's boots, tier U (full matrix), tier I and tier P in JNEXT on
+#          the host (NOBUILD=1);
+#   soak:  P-05, the random-input soak (make test-soak, task 43, about 3.5 h),
+#          in JNEXT on the host (NOBUILD=1), in parallel with emu so that emu
+#          stays well inside GitHub's 6 h job limit; its game builds are in
+#          build (BUILD_ONLY=1).
+#
+# Every tier runs even if another failed, and any failure fails the workflow.
+# Tier P (make test-perf) is P-01, P-02 and P-06 (task 42); its figures are in
+# tests/results/perf/report.txt, uploaded with the results. The tier U and I
+# runs record coverage (JNEXT_COVERAGE=1) and tier P a profile (PROFILE=1):
+# the P-03 report is tests/results/perf/profile.txt, the P-04 report
+# (make test-coverage) tests/results/coverage/report.txt (task 44).
+#
+# No time limit beyond GitHub's 6 h default, except soak (300 min); results
+# go to artifacts.
+# The SD card (NextZXOS, copyrighted) is handled as in test-emu.yaml: SHA-256
+# checked, cached with actions/cache, NEVER committed or uploaded (the results
+# upload excludes every jnext/ run directory).
+
+name: test-full
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+# the jobs build and run the repository's code: the token only needs to read it
+permissions:
+  contents: read
+
+env:
+  LANG: C
+  JNEXT_PKG_VERSION: "1.5.0"
+  JNEXT_DEB: jnext_1.5.0_ubuntu24.04_amd64.deb
+  JNEXT_DEB_URL: https://github.com/jorgegv/jnext/releases/download/v1.5.0/jnext_1.5.0_ubuntu24.04_amd64.deb
+  JNEXT_DEB_SHA256: adcf78ff31e9f415abacb82577e689e5fb9b70273184afdc5aae405cdd1e25b7
+  # jnext-sdcard.img as made by `jnext --sdcard-download-confirm` (1.5.0 and
+  # 1.5.1 both fetch sn-emulator-26.11a.zip and give this same image)
+  JNEXT_SD_SHA256: 5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Tier B + tier T, tier U + tier I + tier P builds
+    runs-on: ubuntu-latest
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # the pinned image has no rsync, which `make new-game` (tier B's template build) needs
+      - name: Install rsync
+        run: dnf install -y -q rsync
+
+      # tier I's build cache key lists the sources with git ls-files; the
+      # checkout belongs to the runner user, not to the container's root
+      - name: Trust the checkout for git
+        run: git config --global --add safe.directory '*'
+
+      # B-21's forced builds that build are booted in the emu job
+      - name: Tier B (BUILD_ONLY=1 FULL=1 make test-build)
+        run: BUILD_ONLY=1 FULL=1 make test-build
+
+      # every later step runs even if an earlier one failed, one at a time (shared build/)
+      - name: Tier T (make test-tools)
+        if: success() || failure()
+        run: make test-tools
+
+      - name: Tier U builds (BUILD_ONLY=1 FULL=1 make test-units)
+        if: success() || failure()
+        run: BUILD_ONLY=1 FULL=1 make test-units
+
+      - name: Tier I builds (BUILD_ONLY=1 make test-integration)
+        if: success() || failure()
+        run: BUILD_ONLY=1 make test-integration
+
+      # every game of games/, in tier I's build cache (games tier I built are reused)
+      - name: Tier P builds (BUILD_ONLY=1 make test-perf)
+        if: success() || failure()
+        run: BUILD_ONLY=1 make test-perf
+
+      # the soak's games, in the same cache (all built already by now)
+      - name: P-05 soak builds (BUILD_ONLY=1 make test-soak)
+        if: success() || failure()
+        run: BUILD_ONLY=1 make test-soak
+
+      # tiers B and T results ride along and end up in test-full-results too
+      - name: Upload builds
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-full-builds
+          path: tests/results/
+          if-no-files-found: error
+          retention-days: 1
+
+  emu:
+    name: Tier U + tier I + tier P in JNEXT
+    needs: build
+    # also after a failed build: the JNEXT runs then account it as CASE B-01 FAIL
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Download builds
+        uses: actions/download-artifact@v4
+        with:
+          name: test-full-builds
+          path: tests/results
+
+      - name: Install JNEXT ${{ env.JNEXT_PKG_VERSION }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/$JNEXT_DEB" "$JNEXT_DEB_URL"
+          echo "$JNEXT_DEB_SHA256  $RUNNER_TEMP/$JNEXT_DEB" | sha256sum -c -
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends "$RUNNER_TEMP/$JNEXT_DEB"
+          QT_QPA_PLATFORM=offscreen jnext --version
+
+      # jdspp.pl reads etc/rage1-config.yml for 128K targets; YAML is the only
+      # non-core Perl module the host side uses (scrcmp.pl needs core only)
+      - name: Install Perl YAML
+        run: sudo apt-get install -y -q --no-install-recommends libyaml-perl
+
+      - name: Restore SD card from cache
+        id: card-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/jnext-card
+          key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
+
+      - name: Fetch SD card (cache miss)
+        if: steps.card-cache.outputs.cache-hit != 'true'
+        run: |
+          cfg="$RUNNER_TEMP/jnext-provision"
+          env QT_QPA_PLATFORM=offscreen JNEXT_CONFIG_DIR="$cfg" \
+              jnext --headless --sdcard-download-confirm --delayed-automatic-exit 2 2>&1 \
+              | tr '\r' '\n' | grep -v '^Downloading SD-card image'
+          mkdir -p ~/jnext-card
+          mv "$cfg/sdcard/jnext-sdcard.img" ~/jnext-card/
+          rm -rf "$cfg"
+
+      # never cache a card that is not the reference
+      - name: Check SD card SHA-256
+        run: |
+          echo "card cache hit: ${{ steps.card-cache.outputs.cache-hit }}"
+          echo "$JNEXT_SD_SHA256  $HOME/jnext-card/jnext-sdcard.img" | sha256sum -c -
+
+      - name: Save SD card to cache
+        if: steps.card-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/jnext-card
+          key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
+
+      - name: Tier B, B-21 boots (NOBUILD=1 FULL=1 make test-build)
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 FULL=1 make test-build
+
+      # tier U runs even if the B-21 boots failed
+      - name: Tier U (NOBUILD=1 FULL=1 JNEXT_COVERAGE=1 make test-units)
+        if: success() || failure()
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          JNEXT_COVERAGE=1 NOBUILD=1 FULL=1 make test-units
+
+      # tier I runs even if tier U failed
+      - name: Tier I (NOBUILD=1 JNEXT_COVERAGE=1 make test-integration)
+        if: success() || failure()
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          JNEXT_COVERAGE=1 NOBUILD=1 make test-integration
+
+      # tier P runs even if tier I failed
+      - name: Tier P (NOBUILD=1 PROFILE=1 make test-perf)
+        if: success() || failure()
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 PROFILE=1 make test-perf
+
+      # P-04 report over the tier U and I runs above (a report, not a verdict)
+      - name: P-04 coverage report (make test-coverage)
+        if: success() || failure()
+        run: make test-coverage
+
+      - name: Upload test results (never the card)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-full-results
+          path: |
+            tests/results/
+            !tests/results/**/jnext/**
+            !tests/results/**/coverage/*.bin
+          if-no-files-found: warn
+
+  soak:
+    name: P-05 soak in JNEXT
+    needs: build
+    # also after a failed build: the soak then accounts it as CASE B-01 FAIL
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    # 13 games x 30 000 frames took 3.3-3.5 h on a desktop host (TEST-PLAN.md §8)
+    timeout-minutes: 300
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Download builds
+        uses: actions/download-artifact@v4
+        with:
+          name: test-full-builds
+          path: tests/results
+
+      - name: Install JNEXT ${{ env.JNEXT_PKG_VERSION }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/$JNEXT_DEB" "$JNEXT_DEB_URL"
+          echo "$JNEXT_DEB_SHA256  $RUNNER_TEMP/$JNEXT_DEB" | sha256sum -c -
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends "$RUNNER_TEMP/$JNEXT_DEB"
+          QT_QPA_PLATFORM=offscreen jnext --version
+
+      # jdspp.pl reads etc/rage1-config.yml for 128K targets; YAML is the only
+      # non-core Perl module the host side uses (scrcmp.pl needs core only)
+      - name: Install Perl YAML
+        run: sudo apt-get install -y -q --no-install-recommends libyaml-perl
+
+      - name: Restore SD card from cache
+        id: card-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/jnext-card
+          key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
+
+      - name: Fetch SD card (cache miss)
+        if: steps.card-cache.outputs.cache-hit != 'true'
+        run: |
+          cfg="$RUNNER_TEMP/jnext-provision"
+          env QT_QPA_PLATFORM=offscreen JNEXT_CONFIG_DIR="$cfg" \
+              jnext --headless --sdcard-download-confirm --delayed-automatic-exit 2 2>&1 \
+              | tr '\r' '\n' | grep -v '^Downloading SD-card image'
+          mkdir -p ~/jnext-card
+          mv "$cfg/sdcard/jnext-sdcard.img" ~/jnext-card/
+          rm -rf "$cfg"
+
+      # never run on a card that is not the reference
+      - name: Check SD card SHA-256
+        run: |
+          echo "card cache hit: ${{ steps.card-cache.outputs.cache-hit }}"
+          echo "$JNEXT_SD_SHA256  $HOME/jnext-card/jnext-sdcard.img" | sha256sum -c -
+
+      # no cache save here: emu saves the card (two jobs saving one key would race)
+      - name: P-05 soak (NOBUILD=1 make test-soak)
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 make test-soak
+
+      - name: Upload soak results (never the card)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-full-soak-results
+          path: |
+            tests/results/soak/
+            !tests/results/**/jnext/**
+          if-no-files-found: warn

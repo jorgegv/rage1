@@ -1,0 +1,21 @@
+// Screen01 (dataset 0, initial): the sprite-free scene of U-gfx-05 (U-gfx-04
+// in variant mono) and the walks of U-gfx-01. Game area rows 1-21, cols
+// 1-30 (common Game.gdata). Pat at (3,20) stays; Pat at (3,24) is removed by
+// the guest; the guest also draws Pat across each game-area edge and prints
+// a text on row 22 (game_src/gfx_tests.c). U-gfx-01: the item at (10,10)
+// is one cell right of the hero's walk down at x 64 (cols 8-9), the
+// HARMFUL cell at (19,18) one cell below its walk right at y 136 (rows
+// 17-18). The hero is placed at (120,96) (rows 12-13, cols 15-16) for the
+// capture.
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
+
+	DECORATION	NAME=Keep	BTILE=Pat	ROW=3 COL=20
+	DECORATION	NAME=Gone	BTILE=Pat	ROW=3 COL=24
+
+	ITEM		NAME=Gem	BTILE=Gem	ROW=10 COL=10
+	HARMFUL		NAME=Bad	BTILE=Wall1x1	ROW=19 COL=18
+END_SCREEN

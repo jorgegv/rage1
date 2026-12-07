@@ -1,0 +1,7 @@
+// The warp before the hero's first move (U-hero-06); WARP_TO_SCREEN from an
+// ENTER_SCREEN rule works at game start (TEST-PLAN.md D-03)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	ENTER_SCREEN
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen02 DEST_HERO_X=140 DEST_HERO_Y=40
+END_RULE

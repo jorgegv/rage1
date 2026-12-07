@@ -1,0 +1,30 @@
+// U-btile-04 (game_src/btile_tests.c): the 2x2 stateful obstacle. Cell n =
+// row * 2 + col; its pixel row k is the byte (n << 6) | 0x20 | k.
+BEGIN_BTILE
+	NAME	Block2
+	ROWS	2
+	COLS	2
+
+	PIXELS	....##............####..........
+	PIXELS	....##........##..####........##
+	PIXELS	....##......##....####......##..
+	PIXELS	....##......####..####......####
+	PIXELS	....##....##......####....##....
+	PIXELS	....##....##..##..####....##..##
+	PIXELS	....##....####....####....####..
+	PIXELS	....##....######..####....######
+	PIXELS	##..##..........######..........
+	PIXELS	##..##........########........##
+	PIXELS	##..##......##..######......##..
+	PIXELS	##..##......##########......####
+	PIXELS	##..##....##....######....##....
+	PIXELS	##..##....##..########....##..##
+	PIXELS	##..##....####..######....####..
+	PIXELS	##..##....############....######
+
+	// cells 0..3
+	ATTR	INK_RED | PAPER_YELLOW
+	ATTR	INK_BLUE | PAPER_YELLOW
+	ATTR	INK_BLACK | PAPER_YELLOW
+	ATTR	INK_MAGENTA | PAPER_YELLOW
+END_BTILE

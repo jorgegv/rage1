@@ -1,0 +1,201 @@
+# CI test-emu job (doc/testing/TEST-PLAN.md §9, task 22): tier U (primary
+# targets, make test-units) and tier I (make test-integration) on every push
+# and PR. Replaces the phase 0 spike (ci-spike.yaml).
+#
+# Separate jobs, as in the spike: the games are built in the rage1-z88dk container
+# pinned by digest (the reference files are made from its builds), and run in
+# JNEXT on the ubuntu-24.04 runner host, where the pinned JNEXT .deb installs
+# (the container is Fedora 40, for which there is no JNEXT package). Two
+# build jobs run in parallel, one per tier, with BUILD_ONLY=1 (#215: one job
+# for both was near its time limit); each passes its tests/results/ to the
+# JNEXT job, which runs both tiers with NOBUILD=1.
+#
+# The SD card (NextZXOS, copyrighted) is downloaded by JNEXT, checked against
+# its SHA-256 and cached with actions/cache; it is NEVER committed or uploaded
+# as an artifact (the uploads exclude every jnext/ run directory).
+
+name: test-emu
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# the jobs build and run pushed and PR code: the token only needs to read the repository
+permissions:
+  contents: read
+
+env:
+  LANG: C
+  JNEXT_PKG_VERSION: "1.5.0"
+  JNEXT_DEB: jnext_1.5.0_ubuntu24.04_amd64.deb
+  JNEXT_DEB_URL: https://github.com/jorgegv/jnext/releases/download/v1.5.0/jnext_1.5.0_ubuntu24.04_amd64.deb
+  JNEXT_DEB_SHA256: adcf78ff31e9f415abacb82577e689e5fb9b70273184afdc5aae405cdd1e25b7
+  # jnext-sdcard.img as made by `jnext --sdcard-download-confirm` (1.5.0 and
+  # 1.5.1 both fetch sn-emulator-26.11a.zip and give this same image)
+  JNEXT_SD_SHA256: 5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # tier U writes tests/results/<program>/, tier I tests/results/integration/
+  # (no tier U program is called "integration"): the two artifacts are
+  # disjoint trees and are downloaded into the same tests/results/
+  build-units:
+    name: Tier U builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # the checkout belongs to the runner user, not to the container's root
+      - name: Trust the checkout for git
+        run: git config --global --add safe.directory '*'
+
+      - name: Tier U builds (BUILD_ONLY=1 make test-units)
+        run: BUILD_ONLY=1 make test-units
+
+      - name: Upload builds
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-emu-builds-units
+          path: tests/results/
+          if-no-files-found: error
+          retention-days: 1
+
+  build-integration:
+    name: Tier I builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # tier I's build cache key lists the sources with git ls-files; the
+      # checkout belongs to the runner user, not to the container's root
+      - name: Trust the checkout for git
+        run: git config --global --add safe.directory '*'
+
+      - name: Tier I builds (BUILD_ONLY=1 make test-integration)
+        run: BUILD_ONLY=1 make test-integration
+
+      - name: Upload builds
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-emu-builds-integration
+          path: tests/results/
+          if-no-files-found: error
+          retention-days: 1
+
+  emu:
+    name: Tier U + tier I in JNEXT
+    needs: [build-units, build-integration]
+    # also after a failed build: the JNEXT runs then account it as CASE B-01 FAIL
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # a missing artifact (its build job failed before the upload) must not
+      # stop the runs: each missing build is then a CASE B-01 FAIL
+      - name: Download tier U builds
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: test-emu-builds-units
+          path: tests/results
+
+      - name: Download tier I builds
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: test-emu-builds-integration
+          path: tests/results
+
+      - name: Install JNEXT ${{ env.JNEXT_PKG_VERSION }}
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/$JNEXT_DEB" "$JNEXT_DEB_URL"
+          echo "$JNEXT_DEB_SHA256  $RUNNER_TEMP/$JNEXT_DEB" | sha256sum -c -
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends "$RUNNER_TEMP/$JNEXT_DEB"
+          QT_QPA_PLATFORM=offscreen jnext --version
+
+      # jdspp.pl reads etc/rage1-config.yml for 128K targets; YAML is the only
+      # non-core Perl module the host side uses (scrcmp.pl needs core only)
+      - name: Install Perl YAML
+        run: sudo apt-get install -y -q --no-install-recommends libyaml-perl
+
+      - name: Restore SD card from cache
+        id: card-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/jnext-card
+          key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
+
+      - name: Fetch SD card (cache miss)
+        if: steps.card-cache.outputs.cache-hit != 'true'
+        run: |
+          cfg="$RUNNER_TEMP/jnext-provision"
+          env QT_QPA_PLATFORM=offscreen JNEXT_CONFIG_DIR="$cfg" \
+              jnext --headless --sdcard-download-confirm --delayed-automatic-exit 2 2>&1 \
+              | tr '\r' '\n' | grep -v '^Downloading SD-card image'
+          mkdir -p ~/jnext-card
+          mv "$cfg/sdcard/jnext-sdcard.img" ~/jnext-card/
+          rm -rf "$cfg"
+
+      # never cache a card that is not the reference
+      - name: Check SD card SHA-256
+        run: |
+          echo "card cache hit: ${{ steps.card-cache.outputs.cache-hit }}"
+          echo "$JNEXT_SD_SHA256  $HOME/jnext-card/jnext-sdcard.img" | sha256sum -c -
+
+      - name: Save SD card to cache
+        if: steps.card-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/jnext-card
+          key: jnext-sdcard-${{ env.JNEXT_SD_SHA256 }}
+
+      - name: Tier U (NOBUILD=1 make test-units)
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 make test-units
+
+      # tier I runs even if tier U failed
+      - name: Tier I (NOBUILD=1 make test-integration)
+        if: success() || failure()
+        run: |
+          export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
+          NOBUILD=1 make test-integration
+
+      - name: Upload test results (never the card)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-emu-results
+          path: |
+            tests/results/
+            !tests/results/**/jnext/**
+          if-no-files-found: warn

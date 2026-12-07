@@ -1,0 +1,100 @@
+; I-get_weapon-knife (TEST-PLAN.md 7): in games/get_weapon the hero cannot
+; shoot before the Knife is grabbed, and can afterwards.
+;
+; The game as shipped: the hero's BULLET has INITIALLY_ENABLED=0 and
+; WEAPON_ITEM=Knife; the Knife is an item on Screen02 (the initial screen)
+; at row 8, col 6 (pixels x 48, y 64), just above the tree at rows 10-12.
+;
+; The fire key (SPACE) is pulsed all along (held 4 frames, released 6: the
+; weapon fires on the press edge, without autofire). The hero first stands
+; at its start position for 6 pulses, then walks to (48,20) and down onto the
+; Knife, then up to (48,24) to fire upwards, into free space. A shot is an
+; increase of bullet.active_bullets between two check_flow_rules hits.
+; Each leg moves X first: a hero killed by the ghost (basic damage mode;
+; lives are not asserted) restarts at (20,20), left of the tree, and goes
+; on; hero flags and inventory survive a death.
+;
+; I-get_weapon-knife passes when
+;   - before the Knife is grabbed (inventory_add_item), at least 6 pulses
+;     gave no shot and F_HERO_CAN_SHOOT (0x08) was never set;
+;   - from the iteration after the grab F_HERO_CAN_SHOOT is set, and the
+;     pulses give at least one shot before the hero is at (48,24) with 6
+;     pulses done after the grab.
+
+#include "tier-i.jds"
+#include "drive.jds"
+
+var st = 0
+var got = 0
+var pf = 0
+var pulses = 0
+var pre_pulses = 0
+var post_pulses = 0
+var pre_shots = 0
+var post_shots = 0
+var ab = 0
+var pre_flag = 0
+
+; fire pulses: 4 frames down, 6 up, while the game runs
+on frame when drv_live and st >= 1 do
+    set pf = pf + 1
+    if pf == 1 then set drv_fire = 1 end
+    if pf == 5 then set drv_fire = 0 end
+    if pf == 10 then
+        set pf = 0
+        set pulses = pulses + 1
+        if got then set post_pulses = post_pulses + 1 else set pre_pulses = pre_pulses + 1 end
+    end
+end
+
+on execute @@inventory_add_item@@ do
+    set got = 1
+    log "GRAB Knife: hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]} after ${pre_pulses} pulses, ${pre_shots} shots"
+end
+
+on execute @@check_flow_rules@@ when ev_iter >= 2 do
+    if mem[@game_state + OFF_ACTIVE_BULLETS] > ab then
+        if got then set post_shots = post_shots + 1 else set pre_shots = pre_shots + 1 end
+        log "SHOT (bullets ${mem[@game_state + OFF_ACTIVE_BULLETS]}) knife ${got} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]} last dir ${mem[@game_state + OFF_HERO_LAST_DIR]}"
+    end
+    set ab = mem[@game_state + OFF_ACTIVE_BULLETS]
+    if got == 0 and mem[@game_state + OFF_HERO_FLAGS] & 0x08 then set pre_flag = 1 end
+    if got == 1 then
+        set got = 2
+        if (mem[@game_state + OFF_HERO_FLAGS] & 0x08) == 0 then
+            log "CASE I-get_weapon-knife FAIL F_HERO_CAN_SHOOT not set after the Knife was grabbed (hero flags 0x${mem[@game_state + OFF_HERO_FLAGS]:x2})"
+            exit 0
+        end
+    end
+end
+
+on frame when ev_game_over do
+    log "CASE I-get_weapon-knife FAIL game over at step ${st}"
+    exit 0
+end
+
+; ---- the route ----------------------------------------------------------
+on execute @check_flow_rules when st == 0 and ev_iter >= 2 do
+    log "START screen ${mem[@game_state + OFF_CURRENT_SCREEN]} hero ${mem[@game_state + OFF_HERO_X]},${mem[@game_state + OFF_HERO_Y]} flags 0x${mem[@game_state + OFF_HERO_FLAGS]:x2} items 0x${mem16[@game_state + OFF_OWNED_ITEMS]:x4}"
+    set drv_tol = 0 set drv_axis = 1
+    set st = 1
+end
+on frame when st == 1 and pre_pulses >= 6 do
+    log "STEP 1 ${pre_pulses} pulses at the start: ${pre_shots} shots"
+    set drv_x = 48 set drv_y = 20 set drv_on = 1 set drv_at = 0 set st = 2
+end
+on frame when st == 2 and drv_at do set drv_x = 48 set drv_y = 60 set drv_at = 0 set st = 3 end
+on frame when st == 3 and got do set drv_x = 48 set drv_y = 24 set drv_at = 0 set st = 4 end
+on frame when st == 3 and drv_at and got == 0 do
+    log "CASE I-get_weapon-knife FAIL the hero is at ${hx},${hy} and has not grabbed the Knife"
+    exit 0
+end
+on frame when st == 4 and (post_shots >= 1 or (drv_at and post_pulses >= 6)) do
+    log "STEP 4 hero ${hx},${hy}: ${pre_pulses} pulses and ${pre_shots} shots before the Knife, ${post_pulses} pulses and ${post_shots} shots after"
+    if pre_pulses >= 6 and pre_shots == 0 and pre_flag == 0 and post_shots >= 1 then
+        log "CASE I-get_weapon-knife PASS"
+    else
+        log "CASE I-get_weapon-knife FAIL before the Knife ${pre_pulses} pulses, ${pre_shots} shots, CAN_SHOOT seen ${pre_flag}; after it ${post_pulses} pulses, ${post_shots} shots"
+    end
+    exit 0
+end

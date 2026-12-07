@@ -1,0 +1,23 @@
+; flow: the guest drives every case (game_src/flow_tests.c): its
+; USER_GAME_LOOP hook writes into fl_keys the keys it wants held (bit 4:
+; SPACE, fire) and this script presses them. The guest reports every case
+; and ends at rt_done.
+; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
+
+var keys = 0
+var armed = 0
+
+; fl_keys is only meaningful once the game runs (the ROM RAM test and the
+; tape load write everywhere before)
+on execute @fl_user_game_init once do set armed = 1 end
+
+on frame when armed and mem[@fl_keys] != keys do
+    set keys = mem[@fl_keys]
+    log "KEYS ${keys}"
+    if keys & 16 then press "space" else release "space" end
+end
+
+on execute @rt_done do
+    log "rt_done at frame ${FRAME}"
+    exit 0
+end

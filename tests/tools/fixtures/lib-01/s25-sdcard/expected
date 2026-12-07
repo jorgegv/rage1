@@ -1,0 +1,5 @@
+PASS    U-x-01 [plain@48:sp1]
+PASS    U-x-07 [plain@48:sp1]
+PASS    U-x-02.scr [plain@48:sp1]
+PROBLEM [plain@48:sp1] SD card problem: [2026-12-05 10:00:00.000] [emulator] [warning] no SD card image: the machine will not boot
+RUN     [plain@48:sp1] FAIL

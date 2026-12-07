@@ -1,0 +1,2 @@
+[2026-12-05 10:00:00.000] [debugger] [error] ASSERT FAILED test.jds.out:20:9 [client 2]
+[2026-12-05 10:00:00.000] [debugger] [warning] SCRIPT STOP: jump to 0 at PC=0000 FRAME=700 CYCLE=392000000

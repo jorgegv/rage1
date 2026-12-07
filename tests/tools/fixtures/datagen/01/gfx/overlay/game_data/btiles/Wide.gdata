@@ -1,0 +1,16 @@
+// two cells: left rows 0xF0 (first row 0xFF), right rows 0x0F (first row 0x00)
+BEGIN_BTILE
+	NAME	Wide
+	ROWS	1
+	COLS	2
+	PIXELS	################................
+	PIXELS	########................########
+	PIXELS	########................########
+	PIXELS	########................########
+	PIXELS	########................########
+	PIXELS	########................########
+	PIXELS	########................########
+	PIXELS	########................########
+	ATTR	INK_CYAN | PAPER_BLUE
+	ATTR	INK_MAGENTA | PAPER_BLUE
+END_BTILE

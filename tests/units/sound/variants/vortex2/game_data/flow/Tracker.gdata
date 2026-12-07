@@ -1,0 +1,10 @@
+// vortex2 variant: TRACKER_PLAY_FX through a rule while menu_song plays
+// (U-sound-05: a no-op without sound effects), selected by the guest with
+// flow var 0 (game_src/sound_tests.c)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	FLOW_VAR_EQUAL VAR_ID=0 VALUE=1
+	DO	TRACKER_PLAY_FX 3
+	DO	FLOW_VAR_STORE VAR_ID=0 VALUE=0
+END_RULE

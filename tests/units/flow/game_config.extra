@@ -1,0 +1,7 @@
+	// test hooks (game_src/flow_tests.c)
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=fl_user_game_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=fl_user_game_loop
+	// one item (I0): its area
+	INVENTORY_AREA	TOP=22 LEFT=20 BOTTOM=22 RIGHT=25
+	// one crumb type, for E_CRUMB_WAS_GRABBED (U-flow-05)
+	CRUMB_TYPE	NAME=Dot BTILE=DotTile

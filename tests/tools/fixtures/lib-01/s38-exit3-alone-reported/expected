@@ -1,0 +1,3 @@
+XFAIL   U-x-10 [alone@48:sp1] #906 check=1 got=255 want=0 fails=1
+PASS    B-05 [alone@48:sp1]
+RUN     [alone@48:sp1] XFAIL

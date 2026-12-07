@@ -1,0 +1,47 @@
+// Flow rules of the btile program, variants map2bit and map8bit: the test
+// (game_src/btile_tests.c) sets a user flag, the rule resets it and acts in
+// the next iteration's check_flow_rules. A warp asked from the
+// USER_GAME_LOOP hook itself would be lost (TEST-PLAN.md D-03).
+
+// U-btile-03: redraw the screen (warp to the same screen)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x01
+	DO	RESET_USER_FLAG 0x01
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen01 DEST_HERO_X=24 DEST_HERO_Y=24
+END_RULE
+
+// U-btile-04
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x02
+	DO	RESET_USER_FLAG 0x02
+	DO	ENABLE_BTILE D1
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x04
+	DO	RESET_USER_FLAG 0x04
+	DO	DISABLE_BTILE O1
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x08
+	DO	RESET_USER_FLAG 0x08
+	DO	ENABLE_BTILE O1
+END_RULE
+
+// U-btile-03: an animated stateful btile stops animating when disabled
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x10
+	DO	RESET_USER_FLAG 0x10
+	DO	DISABLE_BTILE A3
+END_RULE

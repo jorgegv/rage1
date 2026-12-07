@@ -1,0 +1,3 @@
+PASS    I-x-boot [s28-tier-i]
+XFAIL   I-x-boot.scr [s28-tier-i] #905 unreported, jnext exit 3
+RUN     [s28-tier-i] XFAIL

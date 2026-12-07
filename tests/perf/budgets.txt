@@ -1,0 +1,50 @@
+# tier P budgets (TEST-PLAN.md 8, P-01): game-loop iteration cost in
+# T-states, worst and average over the perf.jds run, per game.
+#
+# Recorded from the CI toolchain: builds of the pinned container
+# zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+# (z88dk v22110), run in JNEXT 1.5.1, 2026-12-06 (#216).
+# Builds whose D-54 probe shows the host z88dk's RUN_ONLY_ONCE_PER_FRAME
+# miscompile (#199) report P-01 SKIP, so these budgets bind correct builds only.
+#
+# Each budget is the MAXIMUM over 12 independent container builds of the same
+# commit: every build gets a different data layout (datagen output order,
+# D-02), which changes the run's timing and, it seems, its events (srand is
+# seeded from current_time at game start). Measured spread over those 12
+# builds, (max - min) / min:
+#   game          worst                     avg
+#   blobs         2773018-4524066  63%      21871-40481  85%
+#   crumbs        2415960-3834621  59%      22105-29534  34%
+#   damage_mode   2598676-2611324   0%      21046-28712  36%
+#   default       2678664-4815481  80%      35121-56831  62%
+#   default_jsp   5815416-5826839   0%     209736-212034  1%
+#   get_weapon    3928156-4057063   3%      37213-40916  10%
+#   monochrome    2611347-4140895  59%      27132-38561  42%
+#   vortex2       2798396-4346268  55%      33787-39298  16%
+#   mapgen, minimal, minimal_jsp, sub_bufs_128, sub_bufs_48: no spread
+#   (avg +-1 T-state)
+# The worst iteration takes a few discrete values per game (e.g. blobs
+# 2.77M, 2.89M, 3.0M, 3.15M or 4.52M), so one build is not a budget. To
+# re-record: take tests/results/perf/budgets.measured of at least 8 fresh
+# container builds and keep the maximum of each column.
+#
+# P-01 fails when the worst or the average is more than <threshold> percent
+# above its budget. A figure more than <threshold> percent below its budget
+# passes with "under budget": on the games with a spread that is the normal
+# case, not a reason to lower the budget from one run.
+threshold 15
+
+# game         worst     avg
+blobs        4524066   40481
+crumbs       3834621   29534
+damage_mode  2611324   28712
+default      4815481   56831
+default_jsp  5826839  212034
+get_weapon   4057063   40916
+mapgen       1225606    6189
+minimal       561733    3153
+minimal_jsp  1792268   62485
+monochrome   4140895   38561
+sub_bufs_128  551055    2719
+sub_bufs_48   562201    3130
+vortex2      4346268   39298

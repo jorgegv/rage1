@@ -1,0 +1,4 @@
+	// Vortex2 (no sound effects): the songs of games/vortex2
+	TRACKER		TYPE=vortex2 IN_GAME_SONG=game_song
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/music1.pt3
+	TRACKER_SONG	NAME=menu_song FILE=game_data/music/music2.pt3

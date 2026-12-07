@@ -1,0 +1,30 @@
+   948                          ;engine/src/interrupts.c:67: IM2_DEFINE_ISR(service_interrupt)
+   949                          ;	---------------------------------
+   950                          ; Function service_interrupt
+   951                          ; ---------------------------------
+   952                          _service_interrupt:
+   953                          	EXTERN	asm_im2_push_registers
+   954                          	EXTERN	asm_im2_pop_registers
+   955  0046  cd0000            	call	asm_im2_push_registers
+   956  0049  cd5200            	call	__im2_isr_service_interrupt
+   957  004c  cd0000            	call	asm_im2_pop_registers
+   958  004f  fb                	ei
+   959  0050  ed4d              	reti
+   960                          ;engine/src/interrupts.c:67: {
+   961                          ;	---------------------------------
+   962                          ; Function _im2_isr_service_interrupt
+   963                          ; ---------------------------------
+   964                          __im2_isr_service_interrupt:
+   965                          ;engine/src/interrupts.c:69: do_timer_tick();
+   966  0052  cd0000            	call	_do_timer_tick
+   967                          ;engine/src/interrupts.c:70: if ( periodic_tasks_enabled )
+   968  0055  3a0000            	ld	a,(_periodic_tasks_enabled)
+   969  0058  b7                	or	a, a
+   970                          ;engine/src/interrupts.c:71: do_periodic_isr_tasks();
+   971  0059  c23800            	jp	NZ,_do_periodic_isr_tasks
+   972                          ;engine/src/interrupts.c:72: }
+   973  005c  c9                	ret
+   974                          ;engine/src/interrupts.c:109: void init_interrupts(void) {
+   975                          ;	---------------------------------
+   976                          ; Function init_interrupts
+   977                          ; ---------------------------------

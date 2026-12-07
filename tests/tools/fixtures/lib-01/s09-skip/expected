@@ -1,0 +1,4 @@
+PASS    U-x-01 [plain@48:sp1]
+SKIP    U-x-07 [plain@48:sp1] #171
+SKIP    U-x-02.scr [plain@48:sp1] no arkos tracker
+RUN     [plain@48:sp1] PASS

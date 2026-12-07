@@ -1,0 +1,38 @@
+; I-default-menu-sinclair (TEST-PLAN.md 7, I-<game>-menu): menu option 3 (Sinclair) of
+; games/default leads to a playable game: run_main_game_loop is reached with
+; the Sinclair 1 controller selected and the hero moves under key 7
+; (Sinclair 1 right, TEST-PLAN.md 6.13). Start sequence: start-menu.jds.
+
+#include "tier-i.jds"
+var st_option = 3
+#include "start-menu.jds"
+
+; the game is playable: once the start sequence is over and the game loop
+; runs, hold RIGHT (key 7, Sinclair 1 right) until the hero's x changes. The bound of the
+; hold (150 frames, many times what one step takes with either toolchain)
+; only turns a hero that never moves into a FAIL line.
+var mv_state = 0
+var mv_x = 0
+var mv_frame = 0
+
+on execute @@check_flow_rules@@ when mv_state == 0 and st_ready == 1 and ev_iter >= 2 do
+    if mem[@game_state + OFF_CONTROLLER_TYPE] != 3 then
+        log "CASE I-default-menu-sinclair FAIL controller type ${mem[@game_state + OFF_CONTROLLER_TYPE]}, expected 3"
+        exit 0
+    end
+    set mv_x = mem[@game_state + OFF_HERO_X]
+    set mv_frame = FRAME
+    press "7"
+    set mv_state = 1
+end
+
+on execute @@check_flow_rules@@ when mv_state == 1 and mem[@game_state + OFF_HERO_X] != mv_x do
+    release "7"
+    log "CASE I-default-menu-sinclair PASS hero x ${mv_x} -> ${mem[@game_state + OFF_HERO_X]} in ${FRAME - mv_frame} frames"
+    exit 0
+end
+
+on frame when mv_state == 1 and FRAME > mv_frame + 150 do
+    log "CASE I-default-menu-sinclair FAIL hero x stayed ${mv_x} for 150 frames"
+    exit 0
+end

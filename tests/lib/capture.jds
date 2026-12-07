@@ -1,0 +1,102 @@
+; tests/lib/capture.jds - paused, event-anchored screen capture with sprite
+; positions (TEST-PLAN.md 3.6, 3.8). Include it at the top level of a script
+; (#include "capture.jds", jdspp.pl -I tests/lib) built with --offsets.
+;
+; The game is frozen with its own pause key, Y (check_game_pause(), at the
+; start of every game-loop iteration, before that iteration's redraw):
+;
+;   1. at the anchor event the script presses "y", releases every key the
+;      scenario holds and sets cap_state = 1:
+;          on execute <anchor> do press "y" release "p" set cap_state = 1 end
+;   2. at the first in_wait_nokey after that (the pause has been entered)
+;      this file releases Y and records the redraw count (cap_state 2);
+;   3. a frame later it checks that no redraw happened and sets cap_state = 3:
+;      the script captures and opens the position block in its own rule:
+;          on frame when cap_state == 3 do
+;              screenshot "U-x-01.scr"
+;              log "POS U-x-01 BEGIN"
+;              set cap_state = 4
+;          end
+;   4. this file then logs the backend (ENGINE sp1|jsp) and one SPR line per
+;      sprite, one sprite per frame while the game stays paused: the hero, every
+;      enemy of the current screen (dead ones included: that only over-masks)
+;      and every bullet; then "POS END" (the runner writes the block to
+;      <name>.pos for scrcmp.pl);
+;   5. two frames later it checks again that nothing was redrawn, resumes with
+;      a Y pulse and, at the next check_flow_rules, sets cap_state = 0 and
+;      increments cap_count: only then may the scenario press its keys again
+;      (the second in_wait_nokey of the pause waits for all keys up).
+;
+; A redraw while paused stops the run ("capture: ..."). The only MUTATE lines
+; are key presses. SPR lines hold the first 5 bytes of the sprite struct
+; (struct sp1_ss: row col width height; struct jsp_sprite_s: rows cols xpos
+; ypos flags), decoded by scrcmp.pl.
+
+var cap_state = 0
+var cap_count = 0
+var cap_redraws = 0
+var cap_redraws_at = 0
+var cap_frame = 0
+var cap_i = 0
+var cap_p = 0
+var cap_scr = 0
+
+on execute @@opt:_sp1_UpdateNow@@ do set cap_redraws = cap_redraws + 1 end
+on execute @@opt:_jsp_redraw@@ do set cap_redraws = cap_redraws + 1 end
+
+on execute @_in_wait_nokey when cap_state == 1 do
+    release "y"
+    set cap_redraws_at = cap_redraws
+    set cap_frame = FRAME
+    set cap_state = 2
+end
+
+on frame when cap_state == 2 and FRAME > cap_frame do
+    if cap_redraws != cap_redraws_at then stop "capture: the game redrew the screen while paused" end
+    set cap_state = 3
+end
+
+on frame when cap_state == 4 and @@opt:_sp1_UpdateNow:addr@@ > 0 do log "ENGINE sp1" set cap_state = 5 end
+on frame when cap_state == 4 and @@opt:_jsp_redraw:addr@@ > 0 do log "ENGINE jsp" set cap_state = 5 end
+
+on frame when cap_state == 5 do
+    set cap_p = mem16[@game_state + OFF_HERO_SPRITE]
+    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" end
+    set cap_scr = mem16[@game_state + OFF_CURRENT_SCREEN_PTR]
+    set cap_i = 0
+    set cap_state = 6
+end
+
+on frame when cap_state == 6 and cap_i < mem[cap_scr + OFF_SCREEN_NUM_ENEMIES] do
+    set cap_p = mem16[mem16[cap_scr + OFF_SCREEN_ENEMIES] + cap_i * SIZE_ENEMY_INFO + OFF_ENEMY_SPRITE]
+    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" end
+    set cap_i = cap_i + 1
+end
+
+on frame when cap_state == 6 and cap_i >= mem[cap_scr + OFF_SCREEN_NUM_ENEMIES] do
+    set cap_i = 0
+    set cap_state = 7
+end
+
+on frame when cap_state == 7 and cap_i < SIZE_BULLETS and @@opt:bullet_state_data:addr@@ > 0 do
+    set cap_p = mem16[@@opt:bullet_state_data:addr@@ + cap_i + OFF_BULLET_SPRITE]
+    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" end
+    set cap_i = cap_i + SIZE_BULLET_STATE_DATA
+end
+
+on frame when cap_state == 7 and cap_i >= SIZE_BULLETS do
+    log "POS END"
+    set cap_frame = FRAME
+    set cap_state = 8
+end
+
+on frame when cap_state == 8 and FRAME >= cap_frame + 2 do
+    if cap_redraws != cap_redraws_at then stop "capture: the game redrew the screen while paused" end
+    press "y" for 3
+    set cap_state = 9
+end
+
+on execute @check_flow_rules when cap_state == 9 do
+    set cap_state = 0
+    set cap_count = cap_count + 1
+end

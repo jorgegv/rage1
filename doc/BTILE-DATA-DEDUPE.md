@@ -111,7 +111,7 @@ arranged in that way.
 
 Some solutions to the deduplication issue have then been explored and are
 descrobed below (there are test programs and data in directory
-`tests/cbd_compress`):
+`misc/experiments/cbd_compress`):
 
 - Iteration 1 (`test1.pl`): keeps track of all 8-byte sequences in the
   arena, and just reuses whole tiles if duplicated at the 8-byte boundary

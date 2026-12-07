@@ -1,0 +1,5 @@
+PASS    U-x-01 [plain@48:sp1]
+PASS    U-x-07 [plain@48:sp1]
+PASS    U-x-02.scr [plain@48:sp1]
+PROBLEM [plain@48:sp1] jnext exit 3 (stop, failed assert or frame bound) with no failed runtime case
+RUN     [plain@48:sp1] FAIL

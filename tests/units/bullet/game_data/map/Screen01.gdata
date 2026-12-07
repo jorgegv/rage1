@@ -1,0 +1,30 @@
+// Arena of the bullet program (game_src/bullet_tests.c has the coordinates).
+// Game area: rows 1-21, cols 1-30 (x 8-247, y 8-175); 1-31 in right31.
+// Walls hit by the obstacle shots of U-bullet-01:
+//   WR col 20 rows 5-6 (x 160-167, y 40-55), shot from the left
+//   WL col 5 rows 5-6 (x 40-47, y 40-55), shot from the right
+//   WU row 3 cols 12-13 (x 96-111, y 24-31), shot from below
+//   WD row 19 cols 12-13 (x 96-111, y 152-159), shot from above
+// Two still enemies for U-bullet-06 (16x16): E1 at (200,80), E2 at (200,120).
+// The Knife (row 14, col 3: x 24-31, y 112-119) is the weapon of the
+// weapon_item variant. Every other path of the program stays clear of them.
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=60 STARTUP_YPOS=100
+
+	OBSTACLE	NAME=WR1	BTILE=Wall1x1	ROW=5 COL=20 ACTIVE=1
+	OBSTACLE	NAME=WR2	BTILE=Wall1x1	ROW=6 COL=20 ACTIVE=1
+	OBSTACLE	NAME=WL1	BTILE=Wall1x1	ROW=5 COL=5 ACTIVE=1
+	OBSTACLE	NAME=WL2	BTILE=Wall1x1	ROW=6 COL=5 ACTIVE=1
+	OBSTACLE	NAME=WU1	BTILE=Wall1x1	ROW=3 COL=12 ACTIVE=1
+	OBSTACLE	NAME=WU2	BTILE=Wall1x1	ROW=3 COL=13 ACTIVE=1
+	OBSTACLE	NAME=WD1	BTILE=Wall1x1	ROW=19 COL=12 ACTIVE=1
+	OBSTACLE	NAME=WD2	BTILE=Wall1x1	ROW=19 COL=13 ACTIVE=1
+
+	ENEMY		NAME=E1	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=200 YMIN=80 XMAX=200 YMAX=80 INITX=200 INITY=80 DX=0 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 COLOR=INK_GREEN SEQUENCE_A=Right SEQUENCE_B=Right INITIAL_SEQUENCE=Right
+	ENEMY		NAME=E2	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=200 YMIN=120 XMAX=200 YMAX=120 INITX=200 INITY=120 DX=0 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 COLOR=INK_GREEN SEQUENCE_A=Right SEQUENCE_B=Right INITIAL_SEQUENCE=Right
+
+	ITEM		NAME=Knife	BTILE=Live	ROW=14 COL=3
+END_SCREEN

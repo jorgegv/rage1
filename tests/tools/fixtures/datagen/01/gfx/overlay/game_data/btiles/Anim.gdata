@@ -1,0 +1,26 @@
+// two frames (rows 0xAA, then rows 0x55) and an animation sequence
+BEGIN_BTILE
+	NAME	Anim
+	ROWS	1
+	COLS	1
+	FRAMES	2
+	PIXELS	##..##..##..##..
+	PIXELS	##..##..##..##..
+	PIXELS	##..##..##..##..
+	PIXELS	##..##..##..##..
+	PIXELS	##..##..##..##..
+	PIXELS	##..##..##..##..
+	PIXELS	##..##..##..##..
+	PIXELS	##..##..##..##..
+	PIXELS	..##..##..##..##
+	PIXELS	..##..##..##..##
+	PIXELS	..##..##..##..##
+	PIXELS	..##..##..##..##
+	PIXELS	..##..##..##..##
+	PIXELS	..##..##..##..##
+	PIXELS	..##..##..##..##
+	PIXELS	..##..##..##..##
+	ATTR	INK_GREEN | PAPER_BLACK
+	ATTR	INK_GREEN | PAPER_BLACK | BRIGHT
+	SEQUENCE	NAME=Blink FRAMES=0,1
+END_BTILE

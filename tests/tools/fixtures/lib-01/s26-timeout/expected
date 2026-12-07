@@ -1,0 +1,5 @@
+PASS    U-x-01 [plain@48:sp1]
+MISSING U-x-02.scr [plain@48:sp1] listed but not reported
+MISSING U-x-07 [plain@48:sp1] listed but not reported
+PROBLEM [plain@48:sp1] jnext exit 124 (wall-clock timeout)
+RUN     [plain@48:sp1] FAIL

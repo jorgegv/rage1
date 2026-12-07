@@ -1,0 +1,39 @@
+// Screen01 of the inventory program (game_src/inventory_tests.c has the
+// coordinates). Game area: rows 1-21, cols 1-30. Every asset is a 1x1
+// btile, 4 cells away from the next, so the hero (16x16; the tile check
+// covers 2x2 cells, 3x3 on SP1, D-19) put on one touches no other, except
+// the Locked crumb and its two Ctl crumbs (U-inventory-04), which the hero
+// touches together on purpose. Hero start (216,144): rows 18-20, cols
+// 27-29, clear of everything (the parking spot).
+// Items I00-I13: rows 2 and 6, cols 2, 6, ..., 26.
+// Crumbs: Pill P1 (10,2), P2 (10,6); Locked L (14,14), Ctl C1 (14,15),
+// C2 (14,13).
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=216 STARTUP_YPOS=144
+	// datagen needs a btile on every screen: the base game's corner wall
+	OBSTACLE	NAME=Wall	BTILE=Wall1x1	ROW=1 COL=1 ACTIVE=1
+
+	ITEM		NAME=I00	BTILE=ItemTile00	ROW=2 COL=2
+	ITEM		NAME=I01	BTILE=ItemTile01	ROW=2 COL=6
+	ITEM		NAME=I02	BTILE=ItemTile02	ROW=2 COL=10
+	ITEM		NAME=I03	BTILE=ItemTile03	ROW=2 COL=14
+	ITEM		NAME=I04	BTILE=ItemTile04	ROW=2 COL=18
+	ITEM		NAME=I05	BTILE=ItemTile05	ROW=2 COL=22
+	ITEM		NAME=I06	BTILE=ItemTile06	ROW=2 COL=26
+	ITEM		NAME=I07	BTILE=ItemTile07	ROW=6 COL=2
+	ITEM		NAME=I08	BTILE=ItemTile08	ROW=6 COL=6
+	ITEM		NAME=I09	BTILE=ItemTile09	ROW=6 COL=10
+	ITEM		NAME=I10	BTILE=ItemTile10	ROW=6 COL=14
+	ITEM		NAME=I11	BTILE=ItemTile11	ROW=6 COL=18
+	ITEM		NAME=I12	BTILE=ItemTile12	ROW=6 COL=22
+	ITEM		NAME=I13	BTILE=ItemTile13	ROW=6 COL=26
+
+	CRUMB		NAME=P1		TYPE=Pill	ROW=10 COL=2
+	CRUMB		NAME=P2		TYPE=Pill	ROW=10 COL=6
+	CRUMB		NAME=L		TYPE=Locked	ROW=14 COL=14
+	CRUMB		NAME=C1		TYPE=Ctl	ROW=14 COL=15
+	CRUMB		NAME=C2		TYPE=Ctl	ROW=14 COL=13
+END_SCREEN

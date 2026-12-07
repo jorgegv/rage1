@@ -1,0 +1,99 @@
+; I-default-menu-redefine (TEST-PLAN.md 7, I-<game>-menu): menu option 4 of games/default
+; redefines the keys, and the game played with them is playable.
+;
+; At the menu (start-menu.jds, st_option 0: this script drives the menu) the
+; script presses 4, releases it at the menu's in_wait_nokey, then answers each
+; capture_key_scancode (the game's own key reader: UP, DOWN, LEFT, RIGHT,
+; FIRE) with W, S, K, L, ENTER, released at the beeper_play_fx that follows
+; each one. Keys 1-5 are avoided: the game's capture_key_scancode cannot
+; store them (games/default/game_src/kbd.c indexes its row table with 0 for
+; that row, and djnz then loops 256 times). Back in the selection loop it
+; selects 1 (keyboard). At run_main_game_loop the stored scancodes must be
+; the ones the Spectrum keyboard matrix gives (low byte the row's port high
+; byte, high byte the key's bit): W 0x02FB, S 0x02FD, K 0x04BF, L 0x02BF,
+; ENTER 0x01BF; then the hero must move under L (redefined RIGHT), which the
+; default keys (QAOP-SP) would not.
+
+#include "tier-i.jds"
+var st_option = 0
+#include "start-menu.jds"
+
+var rd_state = 0
+var rd_n = 0
+
+on frame when st_at == 2 and rd_state == 0 and FRAME >= st_frame + 4 do
+    press "4"
+    set rd_state = 1
+end
+
+on execute @@_in_wait_nokey@@ when rd_state == 1 do
+    release "4"
+    set rd_state = 2
+end
+
+on execute @@capture_key_scancode@@ when rd_state == 2 do
+    if rd_n == 0 then press "w" end
+    if rd_n == 1 then press "s" end
+    if rd_n == 2 then press "k" end
+    if rd_n == 3 then press "l" end
+    if rd_n == 4 then press "enter" end
+    log "REDEFINE key ${rd_n} pressed at frame ${FRAME}"
+    set rd_state = 3
+end
+
+on execute @@banked:beeper_play_fx@@ when rd_state == 3 do
+    release "w"
+    release "s"
+    release "k"
+    release "l"
+    release "enter"
+    log "REDEFINE key ${rd_n} released at frame ${FRAME}"
+    set rd_n = rd_n + 1
+    set rd_state = 2
+    if rd_n == 5 then set rd_state = 4 end
+end
+
+on execute @@_in_pause_fastcall@@ when rd_state == 2 or rd_state == 4 do log "REDEFINE in_pause at frame ${FRAME}" end
+
+on execute @@_in_inkey@@ when rd_state == 4 do
+    set rd_state = 5
+    set st_option = 1
+    set st_frame = FRAME
+end
+
+on execute @@run_main_game_loop@@ once do
+    if mem16[@game_state + OFF_CONTROLLER_KEYS_UP] != 0x02FB or mem16[@game_state + OFF_CONTROLLER_KEYS_DOWN] != 0x02FD or mem16[@game_state + OFF_CONTROLLER_KEYS_LEFT] != 0x04BF or mem16[@game_state + OFF_CONTROLLER_KEYS_RIGHT] != 0x02BF or mem16[@game_state + OFF_CONTROLLER_KEYS_FIRE] != 0x01BF then
+        log "CASE I-default-menu-redefine FAIL keys up=${mem16[@game_state + OFF_CONTROLLER_KEYS_UP]:x4} down=${mem16[@game_state + OFF_CONTROLLER_KEYS_DOWN]:x4} left=${mem16[@game_state + OFF_CONTROLLER_KEYS_LEFT]:x4} right=${mem16[@game_state + OFF_CONTROLLER_KEYS_RIGHT]:x4} fire=${mem16[@game_state + OFF_CONTROLLER_KEYS_FIRE]:x4}"
+        exit 0
+    end
+end
+
+; the game is playable: once the start sequence is over and the game loop
+; runs, hold RIGHT (key L, the redefined right) until the hero's x changes. The bound of the
+; hold (150 frames, many times what one step takes with either toolchain)
+; only turns a hero that never moves into a FAIL line.
+var mv_state = 0
+var mv_x = 0
+var mv_frame = 0
+
+on execute @@check_flow_rules@@ when mv_state == 0 and st_ready == 1 and ev_iter >= 2 do
+    if mem[@game_state + OFF_CONTROLLER_TYPE] != 1 then
+        log "CASE I-default-menu-redefine FAIL controller type ${mem[@game_state + OFF_CONTROLLER_TYPE]}, expected 1"
+        exit 0
+    end
+    set mv_x = mem[@game_state + OFF_HERO_X]
+    set mv_frame = FRAME
+    press "l"
+    set mv_state = 1
+end
+
+on execute @@check_flow_rules@@ when mv_state == 1 and mem[@game_state + OFF_HERO_X] != mv_x do
+    release "l"
+    log "CASE I-default-menu-redefine PASS hero x ${mv_x} -> ${mem[@game_state + OFF_HERO_X]} in ${FRAME - mv_frame} frames"
+    exit 0
+end
+
+on frame when mv_state == 1 and FRAME > mv_frame + 150 do
+    log "CASE I-default-menu-redefine FAIL hero x stayed ${mv_x} for 150 frames"
+    exit 0
+end

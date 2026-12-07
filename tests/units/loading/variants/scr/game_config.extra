@@ -1,0 +1,2 @@
+	// U-loading-03: loading screen from an SCR file (written by mkdata.pl)
+	LOADING_SCREEN	SCR=game_data/loading/loading.scr WAIT_ANY_KEY=1

@@ -1,0 +1,21 @@
+// Second screen of the damage program, variant simple (U-damage-02): the
+// hero's start position (160,96) is on a harmful block (HS: rows 12-13,
+// cols 20-21), and a second harmful block (HC: rows 4-5, cols 8-9: x 64-79,
+// y 32-47) is where the hero is put first. The warp from Screen01 lands at
+// (24,24), clear of both (and the hero's cells on Screen01 before the warp,
+// rows 3-5, cols 3-5, are clear here too).
+BEGIN_SCREEN
+	NAME		Screen02
+	DATASET		0
+
+	HERO		STARTUP_XPOS=160 STARTUP_YPOS=96
+
+	HARMFUL		NAME=HS1	BTILE=Wall1x1	ROW=12 COL=20 ACTIVE=1
+	HARMFUL		NAME=HS2	BTILE=Wall1x1	ROW=12 COL=21 ACTIVE=1
+	HARMFUL		NAME=HS3	BTILE=Wall1x1	ROW=13 COL=20 ACTIVE=1
+	HARMFUL		NAME=HS4	BTILE=Wall1x1	ROW=13 COL=21 ACTIVE=1
+	HARMFUL		NAME=HC1	BTILE=Wall1x1	ROW=4 COL=8 ACTIVE=1
+	HARMFUL		NAME=HC2	BTILE=Wall1x1	ROW=4 COL=9 ACTIVE=1
+	HARMFUL		NAME=HC3	BTILE=Wall1x1	ROW=5 COL=8 ACTIVE=1
+	HARMFUL		NAME=HC4	BTILE=Wall1x1	ROW=5 COL=9 ACTIVE=1
+END_SCREEN

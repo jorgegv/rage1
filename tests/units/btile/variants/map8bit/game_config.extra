@@ -1,0 +1,2 @@
+	// a crumb type: CRUMBS make datagen use the 8-bit tile-type map
+	CRUMB_TYPE	NAME=Pill BTILE=Live

@@ -1,0 +1,17 @@
+// Screen01 of the game_state program (the initial screen). Game area: rows
+// 1-21, cols 1-30. Hero start (24,24): cells rows 3-5, cols 3-5.
+// E1 never moves (DX=DY=0) and is far from the start, so the hero only
+// touches it if the test puts it there (it never does). Two obstacles with
+// state (CAN_CHANGE_STATE=1), one active and one not: assets whose state
+// U-game_state-01/02 check.
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
+
+	OBSTACLE	NAME=Wall	BTILE=Wall1x1	ROW=1 COL=1 ACTIVE=1 CAN_CHANGE_STATE=1
+	OBSTACLE	NAME=Hidden	BTILE=Wall1x1	ROW=1 COL=30 ACTIVE=0 CAN_CHANGE_STATE=1
+
+	ENEMY		NAME=E1	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=200 YMIN=144 XMAX=200 YMAX=144 INITX=200 INITY=144 DX=0 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=0 SEQUENCE_A=Right SEQUENCE_B=Left INITIAL_SEQUENCE=Right SEQUENCE_DELAY=1 COLOR=INK_WHITE
+END_SCREEN
