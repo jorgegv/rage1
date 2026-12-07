@@ -190,6 +190,24 @@ CHILD
         is( $inverted, 0, 'cell 1,1 (32 cyan, 32 yellow): renders right in 10 tries for each of seeds 0-3' );
     }
 }
+
+# palette mapping of colours at the same distance from several ZX colours (a
+# component of 0x60 is halfway between 0x00 and 0xC0): the same for any hash
+# seed (D-02, #217: the nearest colour was the first of the tie in hash order)
+{
+    my %results;
+    foreach my $seed ( 0 .. 5 ) {
+        local $ENV{PERL_HASH_SEED} = $seed;
+        local $ENV{PERL_PERTURB_KEYS} = 2;
+        open( my $fh, '-|', $^X, "-I$FindBin::Bin/../../lib", '-MRAGE::PNGFileUtils', '-e',
+            'print join( " ", map { zx_colors_best_fit( $_ ) } qw( 600000 606060 006000 000060 ) ), "\n"' ) or die "fork: $!";
+        my $out = <$fh> // '';
+        close( $fh );
+        like( $out, qr/^(\w{6} ){3}\w{6}$/, "best fit ties: child perl with PERL_HASH_SEED=$seed runs" );
+        $results{ $out }++;
+    }
+    is( scalar( keys %results ), 1, 'best fit ties: the same ZX colours for hash seeds 0-5' );
+}
 like( attr_data_from_png( $syn, 0, 0, 8, 8 )->[0], qr/^INK_(BLUE \| PAPER_RED|RED \| PAPER_BLUE)$/, 'cell 0,0: blue and red' );
 
 # a region of several cells: pixel lines join the cells of a cell row; attributes left-right, top-bottom
