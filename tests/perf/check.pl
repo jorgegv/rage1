@@ -20,9 +20,9 @@
 #
 #   P-01  FAIL if the worst or the average iteration is more than the
 #         threshold above the game's budget, or the game has no budget;
-#         SKIP #199 when the D-54 probe shows the miscompiled
-#         RUN_ONLY_ONCE_PER_FRAME (mismatches in more than half of its checks):
-#         the budgets come from a correct build (the CI container)
+#         also FAIL when the D-54 probe shows a miscompiled
+#         RUN_ONLY_ONCE_PER_FRAME (mismatches in more than half of its checks:
+#         a regression of the #199 workaround), whose figures are not comparable
 #   P-02  recorded only (U-sound-06 owns the ISR budget): PASS when ISRs
 #         were measured
 #   P-06  FAIL on an allocation failure, or a high-water mark past the
@@ -90,9 +90,9 @@ my $p01 = sprintf( "worst=%d avg=%d iterations=%d d54probe=%d/%d", $max, $avg, $
 if ( not $n or not $d54n ) {
     print "CASE $ids[0] FAIL no iteration or no D-54 probe measured ($p01)\n";
 } elsif ( $d54 ) {
-    # the build has the host z88dk's RUN_ONLY_ONCE_PER_FRAME miscompile: the
-    # guarded steps run in most iterations, so the figures are not comparable
-    print "CASE $ids[0] SKIP #199 probe: D-54 build, not judged ($p01)\n";
+    # RUN_ONLY_ONCE_PER_FRAME is miscompiled again (D-54): the guarded steps
+    # run in most iterations, so the figures are not comparable
+    print "CASE $ids[0] FAIL D-54 (#199) regression: the per-frame guard stores the wrong value ($p01)\n";
 } elsif ( not $budget{ $game } ) {
     print "CASE $ids[0] FAIL no budget for $game in $budgets ($p01)\n";
 } else {

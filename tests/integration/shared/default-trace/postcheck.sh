@@ -17,7 +17,8 @@
 # verdict fin F step S probe N R isr I" (fin 1: the walk is done, 2: the
 # D-101 freeze probe fired; N calls of the #199 probe, R of them in an
 # already handled frame):
-#   <id>-probe  the #199 probe measured at least 20 calls (always judged)
+#   <id>-probe  the #199 probe measured at least 20 calls, at most 1 in 20
+#               of them in an already handled frame (FAIL: a D-54 regression)
 #   <id>-isr    the ISR keeps running (the D-101 freeze probe)
 #   <id>        the run's game-event trace (trace.ev, the EV lines of
 #               tests/lib/tier-i.jds) equals trace.ref, the pair's one
@@ -46,8 +47,11 @@ fi
 read -r _ fin _ step _ n rep _ isr <<<"$v"
 
 if [ "$n" -ge 20 ]; then
-    if [ $((rep * 20)) -gt "$n" ]; then kind="#199 build"; else kind="correct build"; fi
-    echo "CASE $id-probe PASS $kind: $rep of $n guarded calls in an already handled frame"
+    if [ $((rep * 20)) -gt "$n" ]; then
+        echo "CASE $id-probe FAIL D-54 (#199) regression: $rep of $n guarded calls in an already handled frame"
+    else
+        echo "CASE $id-probe PASS $rep of $n guarded calls in an already handled frame"
+    fi
 else
     echo "CASE $id-probe FAIL only $n guarded calls measured"
 fi
