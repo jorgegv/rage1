@@ -57,7 +57,7 @@ typedef struct jsp_print_ctx     gfx_print_ctx_t;
 //--- Text printing ---
 // As in SP1, the print position is relative to the context's clip rect
 // (gfx_jsp_print_string adds the rect origin and clips to the rect)
-#define gfx_print_set_pos(ctx,r,c)          jsp_print_set_pos((ctx),(r),(c))
+#define gfx_print_set_pos(ctx,r,c)          ((ctx)->row = (r), (ctx)->col = (c))
 #define gfx_print_set_clip(ctx,rect)        ((ctx)->clip = (rect))
 #define gfx_print_string(ctx,str)           gfx_jsp_print_string((ctx),(str))
 
