@@ -1496,8 +1496,8 @@ every 3 moves (the first change after a restart within 3), does not change
 while blocked; at each release the steady frame of the last direction
 (`STEADY_FRAMES` set to frames outside each walk sequence) is set with a
 redraw, once. U-hero-06 (`int_step`): at the warp, `last_frame_ptr` (what
-`hero_draw()` drew) is one of the hero's frames: NULL, XFAIL D-08 on all
-four targets. U-hero-07 (`int_step`): the iterations between the first
+`hero_draw()` drew) is one of the hero's frames: before #224 it was NULL,
+XFAIL D-08 on all four targets; it passes on all four since the fix. U-hero-07 (`int_step`): the iterations between the first
 overlap of the item cell (approached from below, so the extra SP1 row and
 column of D-19 do not matter) and the pickup; reports `SKIP #170` with the
 measurement (today 1 iteration). U-hero-08 (`int_step`): the hero starts at
@@ -1761,9 +1761,10 @@ DATAGEN.md (`SCREEN`, `HOTZONE`, `BACKGROUND`, `TITLE`, `WARP_TO_SCREEN`
 with an omitted `DEST_HERO_X/Y` keeping that coordinate): btile pixels and
 attributes from the `.gdata`, ROM glyphs for the title (SP1 maps character
 codes to the ROM font), hotzone and warp coordinates from the screens and
-rules. The hero never moves by input, so its frame pointer would stay NULL
-(D-08) and JSP would park its sprite and pick up nothing; the program gives
-it the frame `hero_reset_position()` draws before placing it. Variant
+rules. The hero never moves by input, so before #224 its frame pointer
+stayed NULL (D-08) and JSP would park its sprite and pick up nothing; the
+program gives it the frame `hero_reset_position()` draws before placing it
+(a no-op since the fix). Variant
 `base` (48:sp1, 128:sp1, 128:jsp): U-map-08 at game start (initial screen
 `Screen01`, not `Screen00`, the first defined one: hero position and
 markers); U-map-02 (switch iteration: Screen01's GAME_LOOP rule that asked
@@ -3442,7 +3443,7 @@ D-53 (§1).
 | D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick); fixed (#222: the cell loop only notes a HARMFUL cell, one `hero_handle_hit()` after the loop) | U-damage-02 |
 | D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
 | D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
-| D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code | U-hero-06 |
+| D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code; fixed (#224: `hero_reset_position()` sets `last_frame_ptr` to the steady down frame it draws) | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets) | U-enemy-03 |
 | D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`) | U-btile-06 |
