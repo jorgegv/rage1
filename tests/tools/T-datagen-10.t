@@ -8,9 +8,8 @@
 #
 #   -loads    the dump evals back to a hash with the parsed screens, items
 #             and sounds
-#   (no aspect) the dump is the same for PERL_HASH_SEED 0..5: XFAIL D-02
-#             (Data::Dumper writes hash keys in hash order; sorted keys would
-#             make it stable)
+#   (no aspect) the dump is the same for PERL_HASH_SEED 0..5 (D-02, fixed
+#             in #217: the dump is written with Data::Dumper's Sortkeys)
 
 use strict;
 use warnings;
@@ -48,9 +47,6 @@ for my $seed ( 0 .. 5 ) {
     is_deeply( $all_state->{'game_config'}{'sounds'}, { enemy_killed => 1, hero_died => 2, game_over => 3 }, 'T-datagen-10-loads: sounds' );
 }
 
-TODO: {
-    local $TODO = 'D-02: the -c state dump depends on Perl hash order';
-    is( scalar( keys %dumps ), 1, 'T-datagen-10: the dump is the same for PERL_HASH_SEED 0..5' );
-}
+is( scalar( keys %dumps ), 1, 'T-datagen-10: the dump is the same for PERL_HASH_SEED 0..5' );
 
 done_testing();

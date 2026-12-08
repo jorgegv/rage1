@@ -10,7 +10,7 @@
 #   template        make new-game, then make build of the new game
 #   maxds           sub_bufs_128 with dataset 0 grown to the size datagen
 #                   allows (B-04, B-08; D-01), built with PERL_HASH_SEED=0
-#   <game>@repro    B-14a/b for minimal and default: three more clean builds
+#   <game>@repro    B-14a/b/c for minimal and default: four more clean builds
 #                   (no build checks)
 #   invalid         B-03: staged invalid configurations must fail with their
 #                   message and leave no game.tap (they stop in datagen or
@@ -173,32 +173,34 @@ tb_stage_maxds() {
     perl tests/build/maxds_pad.pl "$n" >"$game/game_data/btiles/MaxdsPad.gdata"
 }
 
-# tb_repro <game>: B-14a/b, run <game>@repro. Three clean builds: two with
-# PERL_HASH_SEED=0 must give the same game.tap (B-14b), and one with
+# tb_repro <game>: B-14a/b/c, run <game>@repro. Four clean builds: two with
+# PERL_HASH_SEED=0 must give the same game.tap (B-14b), one with
 # PERL_HASH_SEED=1 must give that game.tap too (B-14a: the output does not
-# depend on Perl's hash order; fixed seeds make the outcome deterministic,
-# while unseeded builds would differ only by chance).
+# depend on Perl's hash order; fixed seeds make the outcome deterministic),
+# and so must one with no PERL_HASH_SEED in the environment (B-14c: the
+# build as users run it; D-02, #217).
 tb_repro() {
-    local game="$1" tag="$1@repro" dir="$RESULTS/$1@repro" n seed id out
+    local game="$1" tag="$1@repro" dir="$RESULTS/$1@repro" n id out
+    local -a envs=( '' 'PERL_HASH_SEED=0' 'PERL_HASH_SEED=0' 'PERL_HASH_SEED=1' '-u PERL_HASH_SEED' )
+    local -a ids=( '' '' B-14b B-14a B-14c )
     rm -rf "$dir"
     mkdir -p "$dir"
     : >"$dir/build.cases"
     echo "===== build $tag"
-    for n in 1 2 3; do
-        seed=0
-        if [ "$n" = 3 ]; then seed=1; fi
-        if PERL_HASH_SEED=$seed LANG=C make -s "build-$game" >"$dir/build-$n.log" 2>&1; then
+    for n in 1 2 3 4; do
+        # shellcheck disable=SC2086 # envs[n] is one or two env(1) arguments
+        if env ${envs[n]} LANG=C make -s "build-$game" >"$dir/build-$n.log" 2>&1; then
             cp game.tap "$dir/game-$n.tap"
         fi
     done
-    for n in 2 3; do
-        if [ "$n" = 2 ]; then id=B-14b; else id=B-14a; fi
+    for n in 2 3 4; do
+        id=${ids[n]}
         if [ ! -f "$dir/game-1.tap" ] || [ ! -f "$dir/game-$n.tap" ]; then
             echo "CASE $id@$game FAIL a build failed, see $dir/build-1.log and $dir/build-$n.log"
         elif out=$(cmp "$dir/game-1.tap" "$dir/game-$n.tap" 2>&1); then
             echo "CASE $id@$game PASS"
         else
-            echo "CASE $id@$game FAIL game.tap of build 1 (PERL_HASH_SEED=0) and build $n (PERL_HASH_SEED=$((n - 2))) differ: $out"
+            echo "CASE $id@$game FAIL game.tap of build 1 (${envs[1]}) and build $n (env ${envs[n]}) differ: $out"
         fi
     done >>"$dir/build.cases"
 }

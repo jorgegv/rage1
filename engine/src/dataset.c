@@ -65,8 +65,8 @@ void init_datasets(void) {
 #ifdef BUILD_FEATURE_ZX_TARGET_128
     // setup banked dataset; it is always at the same address
     banked_assets = (struct dataset_assets_s *) BANKED_DATASET_BASE_ADDRESS;
-    // activate dataset
-    dataset_activate( 0 );
+    // activate dataset; forced, since active_dataset is still 0 from BSS here
+    dataset_activate_force( 0 );
 #endif
 
 #ifdef BUILD_FEATURE_ZX_TARGET_48

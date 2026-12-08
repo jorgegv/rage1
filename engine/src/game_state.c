@@ -82,6 +82,11 @@ void game_state_reset_initial(void) {
 
    game_state_assets_reset_all();
 
+   // clear the tile type map: the initial screen is drawn at the end of the
+   // first iteration of the game loop, and until then the map would still
+   // hold the previous game's last screen
+   btile_clear_type_all_screen();
+
 #ifdef BUILD_FEATURE_FLOW_VARS
    game_state_flow_vars_reset_all();
 #endif
