@@ -360,7 +360,7 @@ runner checks each case against `test.conf`:
   `MISSING`. So a case whose known defect can **hang, crash or corrupt
   memory** runs alone in a variant of its own — today U-banking-03 (D-01),
   U-map-03 (D-03, kept alone because a lost warp leaves the game on the
-  wrong screen), U-btile-06 (D-11), U-gfx-06 (D-20), U-game_state-03
+  wrong screen), U-btile-06 (D-11, fixed by #226), U-gfx-06 (D-20), U-game_state-03
   (D-30, fixed by #245) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, fixed by #227, U-collision-03 D-04,
   fixed by #221, U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
@@ -1835,7 +1835,7 @@ XPASS.
 | U-btile-03 | P2 | scn | animated btiles: frame sequence over time; inactive ones do not animate; animation restarts on screen redraw |
 | U-btile-04 | P1 | scn | `ENABLE_BTILE`/`DISABLE_BTILE` on stateful btiles and OBSTACLE `CAN_CHANGE_STATE` |
 | U-btile-05 | P2 | scn | HARMFUL via the `HARMFUL` screen directive and via `DEFINE … TYPE=HARMFUL`, with both map variants (harmful + 2-bit map is never built by any game today) |
-| U-btile-06 | P1 | scn | `nostate`: `ENABLE_BTILE`/`DISABLE_BTILE` on a stateless btile makes no out-of-bounds write: a one-byte `on write` at `@screen_<name>_asset_state + 0x1FE` (index 0xFF × 2-byte entries; the table is a global data symbol in `main.map`) with `when` PC inside `do_rule_action_enable_btile` / `do_rule_action_disable_btile` (z88dk maps give no sizes: `jdspp.pl` ends each range at the next function symbol of `code_compiler`, skipping local `l_` labels) (other code writes that byte legitimately: SP1, the game reset), `once`, that logs the case's FAIL and sets a script variable (the `rt_done` rule logs PASS only if it is unset; conditions are written with `and`, not `&&`); the address may be in a guarded code section, so the run may also stop, which is why the case runs alone (D-11) |
+| U-btile-06 | P1 | scn | `nostate`: `ENABLE_BTILE`/`DISABLE_BTILE` on a stateless btile makes no out-of-bounds write: a one-byte `on write` at `@screen_<name>_asset_state + 0x1FE` (index 0xFF × 2-byte entries; the table is a global data symbol in `main.map`) with `when` PC inside `do_rule_action_enable_btile` / `do_rule_action_disable_btile` (z88dk maps give no sizes: `jdspp.pl` ends each range at the next function symbol of `code_compiler`, skipping local `l_` labels) (other code writes that byte legitimately: SP1, the game reset), `once`, that logs the case's FAIL and sets a script variable (the `rt_done` rule logs PASS only if it is unset; conditions are written with `and`, not `&&`); the address may be in a guarded code section, so the run may also stop, which is why the case runs alone (D-11; fixed by #226: the actions ignore a btile without state, PASS) |
 
 As built (task 29, #152): `tests/units/btile/game_src/btile_tests.c`, in
 the lockstep model of `damage` (§6.5): the `USER_GAME_LOOP` hook ends with
@@ -1902,7 +1902,7 @@ guest tells exactly which cell or frame a screen cell shows; positions from
   works, though DATAGEN.md names only OBSTACLE and DECORATION for `DEFINE`.
 - U-btile-06 as specified, in variant `nostate` (`N1`, a `DECORATION`
   without state; the hook asks for `ENABLE_BTILE`, then `DISABLE_BTILE`,
-  then ends) — XFAIL D-11.
+  then ends) — was XFAIL D-11 (fixed by #226: PASS).
 
 The 128K builds have little room left: the home code of the program must
 stay below 0xC000 (B-16a), so `btile_tests.c` is kept small (no screen
@@ -3470,7 +3470,7 @@ D-53 (§1).
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code; fixed (#224: `hero_reset_position()` sets `last_frame_ptr` to the steady down frame it draws) | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets) | U-enemy-03 |
-| D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`) | U-btile-06 |
+| D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`); fixed (#226: `do_rule_action_enable_btile()` / `do_rule_action_disable_btile()` ignore a btile whose `state_index` is `ASSET_NO_STATE`, as the hotzone actions do) | U-btile-06 |
 | D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets; fixed (#227: `cell_to_pixel_coord` returns `int16_t`, home and banked copies) | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
 | D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code | T-datagen-03 |
 | D-14 | tools | `file_to_compressed_bytes` runs the compressor through a shell and ignores its non-zero exit status: a missing compressor dies later with a misleading "Could not open ….zx0", and a compressor that fails but leaves an output file goes unnoticed; it also leaves temp files | code | T-file-01 |
@@ -3596,7 +3596,7 @@ days. Definition of done for every task that adds tests: the tests run in
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
-29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
+29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 was XFAIL D-11 (reproduced on 48:sp1; fixed by #226: PASS); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
 32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turned into SKIP #199 on builds whose z88dk miscompiled `timer_update_all_timers()` (the host's; PASS in the CI container; the probe removed by #199); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02; U-game_state-08 (#178) does, fixed by #178.
@@ -3931,7 +3931,7 @@ sections named in each heading.
 - [ ] U-btile-03 Animated btiles (`-seq` D-59 fixed in #201, `-first` XFAIL #202)
 - [ ] U-btile-04 Enable/disable stateful btiles
 - [ ] U-btile-05 HARMFUL btiles, both map variants
-- [ ] U-btile-06 `nostate`: no out-of-bounds write (D-11)
+- [ ] U-btile-06 `nostate`: no out-of-bounds write (D-11, fixed by #226)
 
 #### inventory
 
