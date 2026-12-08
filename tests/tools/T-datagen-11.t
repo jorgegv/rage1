@@ -4,7 +4,8 @@
 #   -sound    every SOUND <KEY>=<value> (the 7 events of doc/DATAGEN.md, over
 #             two SOUND lines, numbers and beeper symbols) gives exactly one
 #             "#define SOUND_<KEY> <value>" and there are no other SOUND_
-#             defines (their order is hash order, D-02, and is not checked)
+#             defines; they come in key order (D-02, fixed in #217: they
+#             followed Perl's hash order)
 #   -crumb-home  a 128K crumb type with ACTION_FUNCTION and no CODESET keeps its
 #             action in the home bank: home prototype, no codeset sources
 #   -crumb-codeset  the same with CODESET=0 places the action in codeset 0:
@@ -31,8 +32,10 @@ my $GC = 'game_config/Game.gdata';
         'SOUND ' . join( ' ', map { "$_=$sounds{ $_ }" } @keys[ 4 .. $#keys ] ) );
     my $res = run_datagen( $t );
     is( $res->{status}, 0, 'SOUND: datagen exits 0' ) or diag( $res->{err} );
-    my @defs = sort grep { /^#define SOUND_/ } split( /\n/, slurp( "$res->{gen}/game_data.h" ) );
+    my @order = grep { /^#define SOUND_/ } split( /\n/, slurp( "$res->{gen}/game_data.h" ) );
+    my @defs = sort @order;
     is_deeply( \@defs, [ map { "#define SOUND_$_ $sounds{ $_ }" } @keys ], 'T-datagen-11-sound: one #define SOUND_<KEY> <value> per key' );
+    is_deeply( \@order, \@defs, 'T-datagen-11-sound: the defines are in key order (D-02)' );
 }
 
 # crumb type with an action function, in a 128K game

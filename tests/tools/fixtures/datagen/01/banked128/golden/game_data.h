@@ -18,15 +18,15 @@ extern struct dataset_assets_s all_assets_dataset_home;
 // Big Tile definitions
 ////////////////////////////
 
-#define BTILE_BLOCK	( &home_assets->all_btiles[ 0 ] )
-#define BTILE_ID_BLOCK	0
-#define BTILE_ROCK	( &home_assets->all_btiles[ 1 ] )
-#define BTILE_ID_ROCK	1
 
 ////////////////////////////
 // Big Tile definitions
 ////////////////////////////
 
+#define BTILE_BLOCK	( &home_assets->all_btiles[ 0 ] )
+#define BTILE_ID_BLOCK	0
+#define BTILE_ROCK	( &home_assets->all_btiles[ 1 ] )
+#define BTILE_ID_ROCK	1
 
 /////////////////////////////
 // Hero definition

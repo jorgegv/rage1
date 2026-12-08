@@ -10,7 +10,7 @@
 #     holds at most 8 bytes per distinct cell (a duplicate cell costs
 #     nothing; jigsaw alone does not promise that: on 10 identical cells it
 #     keeps a 15-byte arena, and best then picks algo2's 8 bytes);
-#   - the result is the same for any Perl hash seed: XFAIL D-02.
+#   - the result is the same for any Perl hash seed (D-02, fixed in #217).
 #
 # Inputs: synthetic cell sets, and the cells of every btile of the two
 # datagen state dumps in misc/experiments/cbd_compress/ (copied, as 8 hex bytes per cell,
@@ -116,7 +116,7 @@ is( $size{'chain'}{'best'}, 27, 'chain: best is the 27-byte minimum' );
 
 # same result for any hash seed (D-02): best is run in fresh perls with fixed
 # seeds and deterministic key order (PERL_PERTURB_KEYS=2), so the outcome does
-# not depend on the environment.  On Perl 5.44 seeds 0-3 already give 4
+# not depend on the environment.  Before #217, on Perl 5.44 seeds 0-3 gave 4
 # different results for each fixture; seeds 0-5 leave a margin for other Perl
 # versions, where a different hash function could make some seeds agree
 my $child = <<'EOF';
@@ -143,10 +143,7 @@ foreach my $game ( qw( default mapgen ) ) {
         is( $?, 0, "$game: best runs with PERL_HASH_SEED=$seed" );
         $results{ $out }++;
     }
-    TODO: {
-        local $TODO = 'D-02: dedupe output depends on Perl hash order';
-        is( scalar( keys %results ), 1, "$game: best gives the same offsets and arena for hash seeds 0-5" );
-    }
+    is( scalar( keys %results ), 1, "$game: best gives the same offsets and arena for hash seeds 0-5" );
 }
 
 done_testing();

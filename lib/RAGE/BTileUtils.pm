@@ -611,7 +611,7 @@ sub jigsaw_dedupe {
             foreach my $element ( keys %{ $prefix_cells{ $length } }, keys %{ $suffix_cells{ $length } } ) { 
                 $seen{ $element }++;
             }
-            my @common_sequences =  grep { $seen{ $_ } == 2 } keys %seen;
+            my @common_sequences =  grep { $seen{ $_ } == 2 } sort keys %seen;
 
             # just match among the common sequences
             foreach my $common_seq ( @common_sequences ) {
