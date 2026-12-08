@@ -391,8 +391,10 @@ runner checks each case against `test.conf`:
   script reports it only when a probe has seen the defect's signature in
   that run (since task 41: D-101's freeze, no ISR entry for 100 frames while
   the game loop runs, in `I-default-trace`, `I-default_jsp-trace`,
-  `I-monochrome-screens`), and otherwise judges the case. A defect that
-  shows on every correct build stays `XFAIL=`-listed (`I-default-win`).
+  `I-monochrome-screens`; D-101 is fixed by #214, so these probes must not
+  fire any more), and otherwise judges the case. A defect that
+  shows on every correct build stays `XFAIL=`-listed (`I-default-win` until
+  #214).
 - A part of a case whose expected verdict differs from the rest (an
   undecided behaviour that reports SKIP, a known defect that is XFAIL) is a
   case of its own, `<id>-<aspect>` (e.g. `U-hero-03-rb`, `B-03-zxtarget`),
@@ -1092,7 +1094,7 @@ each file below has the details.
   come from the games' `.gdata` (positions, damage, warp destinations) and,
   for the health display, from the charset file. A case that is XFAIL on
   correct builds but cannot be exercised on builds with the #199 miscompile
-  (`I-default-win`, D-101) stays XFAIL-listed in `test.conf`, and the script
+  (`I-default-win`, D-101, until #214 fixed it) stays XFAIL-listed in `test.conf`, and the script
   reports it `SKIP #199` when its in-guest probe finds the miscompile: a SKIP
   verdict is never matched against the XFAIL list, so no XPASS. testlib fails
   a run whose cases are all SKIP, so such a scenario keeps one judged case
@@ -2592,7 +2594,7 @@ checked-in reference.
 | I-&lt;game&gt;-boot | P1 | every game boots to gameplay: `run_main_game_loop` reached within its frame bound, guards clean, `.scr` of the first gameplay screen (§3.8) (replaces `tests/00regression/minimal`; `tests/00regression/` removed by task 10, #133); `sub_bufs_*` with their loading key presses |
 | I-&lt;game&gt;-menu | P2 | `default`, `default_jsp`, `monochrome`, `vortex2`: `.scr` of loading screen, menu, intro; menu options 2 (Kempston), 3 (Sinclair) and 4 (redefine, default/default_jsp only) lead to a playable game: `run_main_game_loop` reached and the hero moves under the selected controller |
 | I-minimal-release | P2 | the release build of `minimal` (no DEBUG_AREA, §4.1) boots to gameplay |
-| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune. As built (#163): `MUTATES=1`, `hero_handle_hit` returns at once (the diagonal ghosts cover the whole game area, no route avoids them); the hero hunts the 6 enemies and walks a fixed route of waypoints. Cases `I-default-win` (end through `my_game_end_screen` with `F_GAME_END`, all items, all enemies, then the menu), `-kills` (killed + alive = 6, kills grow by 1, the flag iff 6), `-items` (the flag iff items 0x0003; `ExitGame` active, `Wall1`/`Wall2` gone and user flag 0x02 one iteration later), `-exit` (with all items and 2 enemies alive, 20 iterations over `ExitGame` do not end the game), `-screens` (5 warps land on their `DEST_*`; leaving Screen03 enables `HiddenTree` and adds 3 to flow var 0 on entering Screen01). Lives are not asserted: Screen01's `E_ENEMY_WAS_HIT` rules are GAME_LOOP rules, which cannot see events (U-flow-06); Screen03 is entered only once `game_time` ≥ 10, so its `GAME_TIME_LESS_THAN 10` rule never fires on either toolchain (#199). Found D-101 (#214): on the pinned container build the game freezes on the way (route step 15). Case `I-default-win-isr` is the freeze probe (no ISR entry for 100 frames while the loop runs); on a correct build it and the five cases it blocks fail and are listed XFAIL #214 (they XPASS once D-101 is fixed). A #199 probe in the guest (`hero_animate_and_move`, called only after `do_hero_actions`' per-frame guard, running again in an already handled `current_time.frame` in more than 1 of 20 calls: 334 of 1945 on the host, at most 1 of ~2000 on correct builds) marks builds with the miscompile, which never freeze: there the script reports those six cases SKIP #199, which overrides the XFAIL listing (§3.10). `I-default-win-probe` reports the probe itself and is always judged (a run whose cases are all SKIP fails) |
+| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune. As built (#163): `MUTATES=1`, `hero_handle_hit` returns at once (the diagonal ghosts cover the whole game area, no route avoids them); the hero hunts the 6 enemies and walks a fixed route of waypoints. Cases `I-default-win` (end through `my_game_end_screen` with `F_GAME_END`, all items, all enemies, then the menu), `-kills` (killed + alive = 6, kills grow by 1, the flag iff 6), `-items` (the flag iff items 0x0003; `ExitGame` active, `Wall1`/`Wall2` gone and user flag 0x02 one iteration later), `-exit` (with all items and 2 enemies alive, 20 iterations over `ExitGame` do not end the game), `-screens` (5 warps land on their `DEST_*`; leaving Screen03 enables `HiddenTree` and adds 3 to flow var 0 on entering Screen01). Lives are not asserted: Screen01's `E_ENEMY_WAS_HIT` rules are GAME_LOOP rules, which cannot see events (U-flow-06); Screen03 is entered only once `game_time` ≥ 10, so its `GAME_TIME_LESS_THAN 10` rule never fires on either toolchain (#199). Found D-101 (#214): on the pinned container build the game freezes on the way (route step 15). Case `I-default-win-isr` is the freeze probe (no ISR entry for 100 frames while the loop runs); on a correct build it and the five cases it blocks fail and are listed XFAIL #214 (they XPASS once D-101 is fixed). A #199 probe in the guest (`hero_animate_and_move`, called only after `do_hero_actions`' per-frame guard, running again in an already handled `current_time.frame` in more than 1 of 20 calls: 334 of 1945 on the host, at most 1 of ~2000 on correct builds) marks builds with the miscompile, which never freeze: there the script reports those six cases SKIP #199, which overrides the XFAIL listing (§3.10). `I-default-win-probe` reports the probe itself and is always judged (a run whose cases are all SKIP fails). Since #214 (the game loop halts until the next frame when an iteration did not cross one) the six cases PASS on container builds and the XFAIL entries are gone; the loop runs about one iteration per frame, so the host's miscompiled guard rarely repeats a frame either (host: 2 of 1948 calls), the probe judges host builds correct, and their six cases PASS too. The repeat probes of `I-default-trace`, `I-default_jsp-trace` and `I-monochrome-screens` behave the same |
 | I-default-lose | P1 | lose all lives → game over → menu → start again; second game state equals the first. As built (#163): game 1 walks over the 4 crumbs (state to reset), then chases Screen02's ghost until 3 deaths; after each death lives − 1, hero at (20,20), ghost at (50,108); the 3rd sets `F_GAME_OVER` and ends through `my_game_over_screen`; the second `run_main_game_loop` entry still sees `F_GAME_OVER`; at the second `check_flow_rules` hit of each game 17 values must be equal (lives, game and user flags, items, killed, alive, screen, hero position and flags, bullets, first enemy's position, crumb counter, flow var 0, two sums over 36 bytes of asset states); `game_time` is not compared (#199). D-37 not reproduced (no hang, correct second game) |
 | I-get_weapon-knife | P1 | cannot shoot before the Knife is grabbed, can afterwards. As built (#163): SPACE pulsed (4 frames down, 6 up) all along; at least 6 pulses before the grab give no shot (an increase of `active_bullets` between `check_flow_rules` hits) with `F_HERO_CAN_SHOOT` clear; `F_HERO_CAN_SHOOT` is set at the iteration after `inventory_add_item`, and a shot follows |
 | I-damage_mode-health | P1 | health display updates, immunity, death at 0 health. As built (#163): the hero chases the ghost (also while immune) until it dies: hits 1-4 take health 10 → 2 by 2 with `F_HERO_IMMUNE` set and `immunity_timer` 100; at every iteration `F_HERO_IMMUNE` iff the timer is not 0; no hit while immune although the hero overlaps the ghost then; hit 5 takes a life and resets health to 10, hero and ghost; `my_hero_display_health` runs at the start and after each hit with the new health, and character cells 3-5 of row 0 show its 3 digits (pixel bytes against `cinema.ch8`, in the guest) |
@@ -2806,6 +2808,12 @@ directory's name.
   (the six tests plus `I-default-win`): 12 PASS, 8 XFAIL each. A static
   `XFAIL=` listing would XPASS on copy 1 and on every `default_jsp` build,
   hence the in-guest XFAIL (§3.3).
+  Since the fix (#214) the four tests (`I-default-win`, the trace pair,
+  `I-monochrome-screens`) pass on 11 independent container builds and on
+  the host build: the freeze probe never fired (no in-guest XFAIL #214), and
+  with one iteration per frame the repeat probes judge the host build
+  correct too (0–3 repeats), so its cases are judged and PASS instead of
+  SKIP #199.
 - **Times**: no new game build (the five games already had tier I runs); the
   six runs take about 25 s of JNEXT in all. Verdict frames (container
   builds): 141 (`bindata`), 259 (`vortex2-audio`), 738 (`monochrome-screens`),
@@ -2832,7 +2840,7 @@ directory's name.
 
 | ID | Pri | Test |
 |---|---|---|
-| P-01 | P2 | game-loop iteration cost: T-states between consecutive `check_flow_rules` calls (span check, each difference `/ 8`), after a warm-up, worst and average per game over a scripted run; the script logs partial sums every N iterations and the runner adds them up (32-bit script integers overflow on long runs); recorded in `tests/perf/budgets.txt`, regressions beyond a threshold reported. As built: below |
+| P-01 | P2 | game-loop iteration cost: T-states between consecutive `check_flow_rules` calls (span check, each difference `/ 8`; since #214 minus the time the loop spends halted waiting for the next frame), after a warm-up, worst and average per game over a scripted run; the script logs partial sums every N iterations and the runner adds them up (32-bit script integers overflow on long runs); recorded in `tests/perf/budgets.txt`, regressions beyond a threshold reported. As built: below |
 | P-02 | P2 | ISR cost per game with and without tracker: recorded (the budget itself is owned by U-sound-06). As built: below |
 | P-03 | P3 | optional: per-function profile (`--profile`), joined with the bank table and per-bank maps; ROM time shares page keys with RAM, so the profile of an identical run that exits at `@main` is subtracted |
 | P-04 | P3 | optional: engine code coverage (`--coverage --export-skoolkit`; block starts are marked `c`): functions with no executed block over all U and I runs. Coverage counts from power-on, so loader/SUB code that ran at addresses later used by the engine is excluded by address range |
@@ -2864,14 +2872,27 @@ copy them). The run, with no wait on game state:
   high-water mark need. It writes `game_state` (`MUTATES=1`).
 - Window: 3000 frames from 100 frames after the first game start (the
   warm-up); then the PERF lines, exit 0.
-- P-01: `(CYCLE` difference`) / 8` between consecutive `check_flow_rules`
-  calls of one game (the span that ends a game is not one); worst, and the
+- P-01: the engine work of one game-loop iteration: `(CYCLE` difference`)
+  / 8` between consecutive `check_flow_rules` calls of one game (the span
+  that ends a game is not one), minus the time the CPU spent halted in it.
+  Since #214 the loop executes `halt` when an iteration did not cross a
+  frame, so a span is about one frame or more; the script times each halt
+  from its execution (an `on execute` over `run_main_game_loop`'s range,
+  opcode 0x76 at `PC`) to the `on interrupt` that ends it. Worst, and the
   average from partial sums logged every 1000 iterations and added up by
   `check.pl`. FAIL when the worst or the average is more than the threshold
   (15 %) above the budget, or the game has no budget; a figure more than
-  15 % below its budget passes with "under budget". The loop does not
-  `HALT`, so the average mixes iterations that run the per-frame steps and
-  idle ones, and it depends on D-54: **the budgets come from the CI
+  15 % below its budget passes with "under budget". **Busy-loop check**
+  (#214): every iteration either halts until an interrupt or crosses a
+  frame, so a game runs at most one iteration per frame; P-01 FAILs when
+  the window (3000 frames) had more iterations than frames (`PERF P01 LOOP
+  <frames> <halts>`), as a loop without the halt would on every game whose
+  iteration takes less than a frame. Before #214 the loop did not `HALT`,
+  so the average mixed iterations that ran the per-frame steps with idle
+  ones (about 4 per frame); it now counts only iterations that run them, so
+  the averages are 1.02 (`default_jsp`, whose iterations already took
+  about 3 frames) to 13 times the old ones while the worst is
+  unchanged. The figures depend on D-54: **the budgets come from the CI
   container's builds** (z88dk v22110; JNEXT 1.5.1 and 1.5.0 give the same
   figures), and a build whose **D-54 probe** shows the host z88dk's
   miscompile reports `P-01 SKIP #199` with its figures. The probe, on the
@@ -2915,6 +2936,29 @@ copy them). The run, with no wait on game state:
   rule is as tight as before. On the games with a spread a figure more
   than 15 % under budget is normal, so it passes with "under budget", not
   a request to lower the budget.
+- **P-01 budgets re-recorded for #214.** With the halt an iteration's
+  average counts only the per-frame work, so the averages changed: they are
+  the maxima over 8 fresh container builds of one commit (2026-12-08), and
+  their spread shrank, since the idle iterations whose number depended on
+  the layout are gone: 26 % on `blobs` (81.9–103.5 k), 3–4 % on `default`
+  and `vortex2`, at most 1 % on the rest (it was up to 85 %). The worst
+  iteration is unchanged by the halt (a screen switch, which never halts):
+  where the 8 builds saw the same discrete value as #216's 12, they agree
+  within 0.25 %, but none of the 8 hit the upper values of `crumbs`
+  (3.83 M) or `monochrome` (4.14 M), so each worst budget is the maximum
+  over both sets (20 builds): #216's figure where it is higher (those two,
+  and by at most 0.25 % `damage_mode`, `default`, `minimal`,
+  `minimal_jsp`, `sub_bufs_48`, `vortex2`). New averages: 30 k (`mapgen`), 35–36 k
+  (`minimal`, `sub_bufs_*`), 82–108 k (the SP1 games with enemies), 86 k
+  (`minimal_jsp`), 215 k (`default_jsp`). Validated on 3 further container
+  builds: P-01 passed on all 13 games each time (39 PASS per build), the
+  highest figure +0.23 % over its budget (`vortex2` average). Busy-loop check: a mutant without the halt fails
+  `P-01-minimal` (14 843 iterations in 3000 frames, 0 halts; host build,
+  the check comes before the D-54 SKIP); on a correct container build
+  every game runs fewer iterations than frames (`default_jsp` 988 with 24
+  halts, `minimal` 2883 with 2851). On a game whose iterations take more
+  than a frame anyway (the host's `default`) a missing halt is not seen,
+  and does not matter there.
 - P-02: every ISR from the first `interrupt_enable_periodic_isr_tasks` to
   the end of the window, `service_interrupt` to `@@isr_reti@@`, in two
   classes: with the tracker (`tracker_specific_do_periodic_tasks` ran in it)
@@ -2933,7 +2977,8 @@ copy them). The run, with no wait on game state:
   brackets where it differs by more than 2 %): worst iteration 0.55 M
   (`minimal`, `sub_bufs_*`) to 5.8 M T-states (`default_jsp`; a screen
   switch with a dataset change), average
-  2.7 k–210 k (host 14 k–216 k: D-54 runs the steps in most iterations);
+  2.7 k–210 k (host 14 k–216 k: D-54 runs the steps in most iterations;
+  since #214 30 k–215 k, see above);
   ISR 547 T-states average (648 worst) in games without a tracker, 1190 in
   the menus of tracker games, 4334–4968 average and 7622–8942 worst with
   the tracker (host: 534, 1195, and within 1 % with the tracker).
@@ -3450,7 +3495,7 @@ D-53 (§1).
 | D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading); fixed (#211: line 30 removed; line 20 sets BORDCR (23624) to 0 before `CLS`, which clears the bottom two lines with it, and `BORDER VAL "0"` after `CLS` sets it back to 7) | U-loading-03 |
 | D-90 | build / 128K SUBs | `Makefile-128:112` (`sub_%.bin`) and `:120` (`sub_%.tap`) decide whether a SUB is compressed with `grep -i 'SINGLE_USE_BLOB' .../game_config/*.gdata \| grep -i 'NAME=$*' \| grep -qi 'COMPRESS=1'`: `NAME=ab` also matches `NAME=abc`, and commented-out lines match too, so a SUB whose name is a prefix of a compressed SUB's name, or that has a commented-out `COMPRESS=1` line, is packaged as its `.zx0` while the asm loader (loadertool, from the parsed gdata) loads it uncompressed; #212 | code; run (T-make-01: `ab` and `cd` packaged from `.bin.zx0`) | T-make-01 |
 | D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1); fixed (#213: `init_program()` sets `default_mono_attr` too) | I-monochrome-boot.scr, I-monochrome-menu.scr, I-monochrome-screens.scr |
-| D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214 | run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
+| D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214. Fixed (#214): `run_main_game_loop` executes `halt` when `current_time.frame` has not changed during an iteration, so a lost interrupt costs one frame and the loop no longer locks to the frame; the steps without a per-frame guard (`check_flow_rules`, `check_controller`, `gfx_update`, ...) now run once per frame instead of about 4 times | fixed (#214); run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS; with the fix they PASS on host and container builds and their XFAIL entries are gone) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
