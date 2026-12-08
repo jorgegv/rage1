@@ -210,6 +210,10 @@ void hero_check_tiles_below(void) {
     struct crumb_location_s *crumb_loc;
 #endif
 
+#ifdef BUILD_FEATURE_HARMFUL_BTILES
+    uint8_t harmful = 0;
+#endif
+
     // run all chars and search for items
 
     i = gfx_sprite_get_height(game_state.hero.sprite);
@@ -282,12 +286,19 @@ void hero_check_tiles_below(void) {
 
 #ifdef BUILD_FEATURE_HARMFUL_BTILES
             if ( tile_type == TT_HARMFUL ) {
-                hero_handle_hit();
+                harmful = 1;
             }
 #endif // BUILD_FEATURE_HARMFUL_BTILES
 
         }
     }
+
+#ifdef BUILD_FEATURE_HARMFUL_BTILES
+    // at most one hit per tick, after all cells under the hero have been
+    // checked: a hit may move the hero
+    if ( harmful )
+        hero_handle_hit();
+#endif // BUILD_FEATURE_HARMFUL_BTILES
 }
 #endif // BUILD_FEATURE_HERO_CHECK_TILES_BELOW
 
