@@ -363,7 +363,7 @@ runner checks each case against `test.conf`:
   wrong screen), U-btile-06 (D-11), U-gfx-06 (D-20), U-game_state-03
   (D-30, fixed by #245) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, fixed by #227, U-collision-03 D-04,
-  fixed by #221, U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
+  fixed by #221, U-damage-04 D-06, fixed by #223, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
   variant (at most one such case per variant). A case alone in its
   variant (its `CASES_<variant>` lists nothing else) is XFAILed by the
   exception even when it reports its FAIL before the stop (U-btile-06,
@@ -1566,8 +1566,8 @@ the impact). U-damage-04 (last; D-06): after an enemy hit the hero is put
 on the 2×2 HARMFUL block; no damage may come before `IMMUNITY_PERIOD` ticks
 from the hit, and the first must come at `IMMUNITY_PERIOD` or one tick later
 (the order of the tile check and the countdown within a tick is not
-specified); today it comes one tick after the hit. XFAIL `U-damage-04:D-06` on
-both targets (`U-damage-02:D-05` until #222, now PASS). No case touches `INC_LIVES` (#175).
+specified); before #223 it came one tick after the hit. XFAIL `U-damage-04:D-06`
+and `U-damage-02:D-05` on both targets until #223 and #222, now PASS. No case touches `INC_LIVES` (#175).
 Each case was shown to fail on a mutated scratch copy of the engine, and a
 fix of D-05 / D-06 there turns its XFAIL into XPASS.
 
@@ -3467,7 +3467,7 @@ D-53 (§1).
 | D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code; run (U-map-03 on 48:sp1: both warps lost; U-map-03-exit: the EXIT_SCREEN warp redirects) | U-map-03 |
 | D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets); fixed (#221: `collision_check_bullets_with_sprites()` stops the enemy loop after the bullet's first kill) | U-collision-03 |
 | D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick); fixed (#222: the cell loop only notes a HARMFUL cell, one `hero_handle_hit()` after the loop) | U-damage-02 |
-| D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
+| D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`); fixed (#223: in advanced mode `hero_check_tiles_below` makes no hit while the hero is immune) | U-damage-04 |
 | D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code; fixed (#224: `hero_reset_position()` sets `last_frame_ptr` to the steady down frame it draws) | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
@@ -3594,7 +3594,7 @@ days. Definition of done for every task that adds tests: the tests run in
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
-25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
+25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
