@@ -1253,6 +1253,7 @@ its internals.
 | T-datagen-10 | P3 | `-c` state dump is stable (sorted keys). As built: the dump is identical for `PERL_HASH_SEED` 0..5 (D-02, fixed in #217 with `Data::Dumper`'s `Sortkeys`); `-loads`: it evals back with the parsed screens, items and sounds |
 | T-datagen-11 | P2 | `SOUND <KEY>=<value>` emits `#define SOUND_<KEY>`; a crumb type with `CODESET=0` places its action function in the codeset — XFAIL D-33 (today `'0'` is treated as "home"). As built: `-sound` (the 7 documented events over two lines; in key order since #217 fixed D-02), `-crumb-home` (no CODESET: home), `-crumb-codeset` (in codeset 0's function table and `CODESETS` enabled, XFAIL D-33). Fixing `'0'` alone is not enough: the crumb `CODESET` path never enables `CODESETS`, and the home `all_crumb_types[]` still names the action directly (`.do_action = <fn>`), which a codeset function cannot satisfy |
 | T-datagen-12 | P2 | 48K SUB with `COMPRESS=1` is rejected by datagen with a clear message (or supported end to end) — XFAIL D-17. As built: the rejection (message naming the SUB and `COMPRESS`); `-controls`: the same SUB without COMPRESS on 48K, and with COMPRESS=1 on 128K, are accepted. End-to-end support would need a build and would replace this test |
+| T-datagen-13 | P2 | a `DATASET home` btile used on a screen of a numbered dataset (D-57, fixed in #203): the dataset source does not define `BTILE_<name>`/`BTILE_ID_<name>` again (`game_data.h` has them, with the home index), a btile only in that dataset keeps its definitions, and the screen's background with the home btile names it by its dataset index (the one its `DECORATION` has, which differs from the home index in the fixture) |
 
 **Layout** (task 16, as built). `tests/tools/lib/DatagenTest.pm` holds the
 helpers: a fresh temporary game made of `tests/tools/fixtures/datagen/base/`
@@ -1263,7 +1264,7 @@ comparison. T-datagen-01 keeps one directory per family,
 through a negation in `.gitignore` (`game_data*.c/.h` are ignored
 elsewhere) and are rewritten only by `make test-update-refs
 ONLY=T-datagen-01` (a tier T name runs `tests/tools/<ID>.t` with
-`UPDATE_REFS=1`). T-datagen-02 … 12 build their cases from the base fixture
+`UPDATE_REFS=1`). T-datagen-02 … 13 build their cases from the base fixture
 with small in-test edits (`run_datagen` also takes `dump => 1`, for `-c`, and
 `seed => N`, for `PERL_HASH_SEED`, used by T-datagen-10). The defects these
 tests found are D-43 … D-46.
@@ -1795,15 +1796,11 @@ bullets included, one slot above what `Screen01` and `Screen02` use, so
 the pool probe sees a free slot and a leaked one is measured rather than a
 failed allocation). The
 `HomeTile` btile (`DATASET home`) is drawn from home code with `btile_draw`
-on a screen of each dataset (U-map-08): used as a `DECORATION` of a screen
-of dataset 1 the game does not build on 128K (D-57), which variant
-`home_btile` (128:sp1) reproduces: `B-01@home_btile` XFAIL D-57 (#203), and once it
-builds the guest reports `U-map-08-home` (drawn there), which must then be
-listed. The XFAIL cannot tell D-57 from another build failure of that
-variant: XFAIL keys name only case, variant and target, and `POSTCHECK`
-runs only after a JNEXT run, so no existing mechanism looks into
-`build.log`; any build failure of `home_btile` is XFAIL until D-57 is
-fixed (its message is "macro 'BTILE_HOMETILE' redefined unidentically"). Variant `lost_warp` (48:sp1; `Screen04`-`06` and the rules in
+on a screen of each dataset (U-map-08). Used as a `DECORATION` of a screen
+of dataset 1 the game did not build on 128K (D-57, "macro 'BTILE_HOMETILE'
+redefined unidentically"), which variant `home_btile` (128:sp1)
+reproduces: fixed in #203, `B-01@home_btile` passes and the guest reports
+`U-map-08-home` (the btile drawn there, from dataset 1's copy). Variant `lost_warp` (48:sp1; `Screen04`-`06` and the rules in
 `variants/lost_warp/`): U-map-03 fires (the script presses SPACE when the
 guest asks) so that an `__EVENTS__` rule on `E_BULLET_WAS_SHOT` warps to
 `Screen04`, then, after `rt_reset_game()`, goes to `Screen05`, whose
@@ -2496,7 +2493,7 @@ reported through `rt` at the end. Screens are switched by the guest itself
 which draws the new screen as a warp does), not by flow rules. Expected
 values come from the game data and the docs: the 2x2 btile `Pat` (used by
 `Screen01`), `PatH` (the same in the home dataset, drawn by the guest: a
-home btile cannot be a decoration of a dataset screen on 128K, D-57) and
+home btile could not be a decoration of a dataset screen on 128K before D-57 was fixed in #203) and
 the 16x16 sprite `Box` have pixel row k of cell n equal to
 `0x81 | n << 5 | k << 1`, `Pat` a different attribute per cell; game area
 and `DEFAULT_BG_ATTR` from the common `Game.gdata`; text in the ROM font
@@ -3491,7 +3488,7 @@ D-53 (§1).
 | D-54 | game loop | `RUN_ONLY_ONCE_PER_FRAME` (`engine/include/rage1/game_loop.h:37`) is compiled by the host's z88dk (v23854, SDCC 4.5.0 #15242, with and without `-SO3`) as `ld a,(_current_time+3); ld hl,_last; sub a,(hl); ret z; ld (_last),a`: it stores frame − last instead of the frame, so `move_enemies`, `move_bullets`, `do_hero_actions`, `check_collisions` and `animate_btiles` (`engine/src/game_loop.c`) run twice in one frame or skip one; written as `(uint8_t)(last ^ frame) == 0` it compiles correctly. The CI container's z88dk (v22110) compiles the macro correctly; U-bullet-01-frame probes the compiler in the guest and reports `SKIP #199` only when the probe shows the miscompile; found by task 27; #199 | run | U-bullet-01-frame (SKIP) |
 | D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197 | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets) | U-enemy-01-bounds |
 | D-56 | enemy | `enemy_reset_position_all()` (`engine/src/enemy.c:56`) draws sprite frame 0, not the first frame of the enemy's `INITIAL_SEQUENCE`, at game start and after a hero death: an enemy whose initial sequence does not start at frame 0 shows the wrong frame until its first redraw (a static one for `ANIMATION_DELAY` ticks); found by task 26; #198 | run (`U-enemy-05-frame`, all four targets) | U-enemy-05-frame |
-| D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile`; #203 | run (B-01@home_btile on 128:sp1) | B-01@home_btile, U-map-08-home |
+| D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile`. Fixed in #203: a dataset source no longer defines the macros of a btile that is also in the home dataset (they stay in `game_data.h`), and a screen background with such a btile is written as its dataset index, since `map.c` draws backgrounds and screen btiles from the active dataset's table (`dataset_get_banked_btile_ptr`), which holds the dataset's own copy; the home `BTILE_<name>`/`BTILE_ID_<name>` keep naming the home table, as home code (items, crumbs, lives, `btile_draw` from game code) uses them | fixed (#203) | B-01@home_btile, U-map-08-home, T-datagen-13, T-datagen-01 (banked128) |
 | D-58 | bullet | A bullet that starts over an obstacle passes through it: `move_bullets()` (`engine/banked_code/common/bullet.c:66-77`) checks only the cells beyond the new box's leading edge, never the cells under it, and `bullet_add()` places the bullet next to the hero without a check, so a hero standing against a one-cell wall shoots through it; found by task 27; #200 | run | U-bullet-01-blank |
 | D-59 | datagen / btile | An animated btile whose `SEQUENCE` is not its btile's first sequence is animated with sequence 0: datagen emits `.anim.current.sequence` but not `.anim.sequence_data.initial_sequence` (`tools/datagen.pl:1662`), and `map_draw_screen()` calls `animation_reset_state()` on every draw, the first included (`engine/src/map.c:83`), which sets the sequence to `initial_sequence`, 0 (`engine/banked_code/common/animation.c:66`). DATAGEN.md: `SEQUENCE` is the sequence to use for animation | run (U-btile-03-seq on all five map pairs: sequence `Second` = 0, 3 shows 0, 1, 2); #201 | U-btile-03-seq |
 | D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first); #202 | U-btile-03-first |
@@ -3803,6 +3800,7 @@ sections named in each heading.
 - [ ] T-datagen-10 Stable `-c` state dump
 - [ ] T-datagen-11 `SOUND` defines; crumb action with `CODESET=0` (XFAIL D-33)
 - [ ] T-datagen-12 48K compressed SUB rejected (XFAIL D-17)
+- [ ] T-datagen-13 Home btile on a numbered-dataset screen (D-57, #203)
 
 #### lib/RAGE modules
 
