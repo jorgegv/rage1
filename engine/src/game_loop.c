@@ -162,6 +162,7 @@ void show_heartbeat(void) {
 //}
 
 void run_main_game_loop(void) {
+   uint8_t loop_frame;
 
    // seed PRNG. It is important that this is done here, after the menu has been run
    // and the controller has been selected. This involves the human user, and so
@@ -195,6 +196,9 @@ void run_main_game_loop(void) {
 
    // run main game loop
    while ( ! ( GET_GAME_FLAG( F_GAME_OVER ) || GET_GAME_FLAG( F_GAME_END ) ) ) {
+
+      // frame in which this iteration starts (see the halt at the end)
+      loop_frame = current_time.frame;
 
 #ifdef BUILD_FEATURE_GAME_TIME
       // update timers
@@ -262,11 +266,17 @@ void run_main_game_loop(void) {
       // update screen
       gfx_update();
 
-      // do not add an intrinsic_halt() here - It will waste cycles.
-      // if some of these previous functions do not need to be executed
-      // continuously but e.g.  just once every frame, please use the
-      // RUN_ONLY_ONCE_PER_FRAME macro at the very beginning of the
-      // function.  See how it has been done e.g.  in move_sprites()
+      // if the frame has not changed during this iteration, everything
+      // has been done for it: wait for the next one.  A halt with
+      // interrupts enabled cannot miss the interrupt, so a lost one (e.g.
+      // in memory_switch_bank's DI window) costs one frame only, and the
+      // loop cannot lock its period to the frame (#214).  If the iteration
+      // took longer than a frame, the next one starts at once.  Functions
+      // that need to run just once per frame should still use the
+      // RUN_ONLY_ONCE_PER_FRAME macro at their very beginning.  See how it
+      // has been done e.g.  in move_sprites()
+      if ( current_time.frame == loop_frame )
+         intrinsic_halt();
 
       // test light just to be sure we did not hang
 //      show_heartbeat();

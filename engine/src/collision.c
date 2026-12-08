@@ -83,6 +83,8 @@ void collision_check_bullets_with_sprites( void ) {
                             SET_GAME_FLAG( F_GAME_ALL_ENEMIES_KILLED );
                         ++game_state.enemies_killed;
                         SET_GAME_EVENT( E_ENEMY_WAS_HIT );
+                        // the bullet is spent: it cannot hit other enemies
+                        break;
                     }
                 }
             }

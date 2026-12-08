@@ -33,7 +33,10 @@ void run_main_game_loop(void);
 // background via interrupts.  If the function has already been called in
 // this frame, it will return immediately; otherwise, it will update the
 // current frame number and continue with the rest of the function code
+//
+// The frame is stored before the comparison on purpose: SDCC miscompiles
+// the compare-then-store form (it stores frame - last), see #199.
 
-#define RUN_ONLY_ONCE_PER_FRAME		static uint8_t __last_frame; if ( __last_frame == current_time.frame ) return; else __last_frame = current_time.frame
+#define RUN_ONLY_ONCE_PER_FRAME		static uint8_t __last_frame; uint8_t __prev_frame = __last_frame; __last_frame = current_time.frame; if ( __prev_frame == __last_frame ) return
 
 #endif // _GAME_LOOP_H

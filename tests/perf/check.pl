@@ -18,11 +18,14 @@
 # lines of P-01-G, P-02-G and P-06-G; appends the game's figures to --report
 # and its budgets.txt line to --measured.
 #
-#   P-01  FAIL if the worst or the average iteration is more than the
-#         threshold above the game's budget, or the game has no budget;
-#         SKIP #199 when the D-54 probe shows the miscompiled
-#         RUN_ONLY_ONCE_PER_FRAME (mismatches in more than half of its checks):
-#         the budgets come from a correct build (the CI container)
+#   P-01  engine work per game-loop iteration (time halted waiting for the
+#         next frame excluded). FAIL if the worst or the average is more
+#         than the threshold above the game's budget, or the game has no
+#         budget, or the loop ran more iterations than the window had
+#         frames (a busy loop: the loop halts until the next frame, #214);
+#         also FAIL when the D-54 probe shows a miscompiled
+#         RUN_ONLY_ONCE_PER_FRAME (mismatches in more than half of its checks:
+#         a regression of the #199 workaround), whose figures are not comparable
 #   P-02  recorded only (U-sound-06 owns the ISR budget): PASS when ISRs
 #         were measured
 #   P-06  FAIL on an allocation failure, or a high-water mark past the
@@ -62,7 +65,7 @@ close $bf;
 defined( $threshold ) or die "check.pl: $budgets: no threshold line\n";
 
 # PERF lines
-my ( $n, $sum, $max, $d54n, $d54bad, %isr, @heap, $end ) = ( 0, 0 );
+my ( $n, $sum, $max, $frames, $halts, $d54n, $d54bad, %isr, @heap, $end ) = ( 0, 0 );
 open( my $lf, '<', $log ) or die "check.pl: cannot open $log: $!\n";
 while ( my $line = <$lf> ) {
     $line =~ s/^.*\[jds F:\d+ C:\d+\] //;
@@ -70,6 +73,7 @@ while ( my $line = <$lf> ) {
     $line =~ s/\s+$//;
     if    ( $line =~ /^PERF P01 PART (\d+) (\d+)$/ )   { $n += $1; $sum += $2 }
     elsif ( $line =~ /^PERF P01 MAX (\d+)$/ )          { $max = $1 }
+    elsif ( $line =~ /^PERF P01 LOOP (\d+) (\d+)$/ )   { ( $frames, $halts ) = ( $1, $2 ) }
     elsif ( $line =~ /^PERF P01 D54 (\d+) (\d+)$/ )    { ( $d54n, $d54bad ) = ( $1, $2 ) }
     elsif ( $line =~ /^PERF P02 (TRK|NOTRK) (\d+) (\d+) (\d+)$/ ) { $isr{ $1 } = [ $2, $3, $4 ] }
     elsif ( $line =~ /^PERF P06 HEAP (\d+) (\d+) (\d+) (\d+)$/ )  { @heap = ( $1, $2, $3, $4 ) }
@@ -78,7 +82,7 @@ while ( my $line = <$lf> ) {
 close $lf;
 
 my @ids = map { "P-$_-$game" } qw( 01 02 06 );
-if ( not defined $end or not defined $max or not defined $d54n or scalar( keys %isr ) != 2 or not @heap ) {
+if ( not defined $end or not defined $max or not defined $frames or not defined $d54n or scalar( keys %isr ) != 2 or not @heap ) {
     print "CASE $_ FAIL incomplete run: no PERF END line or PERF lines missing in $log\n" foreach @ids;
     exit 0;
 }
@@ -86,13 +90,16 @@ if ( not defined $end or not defined $max or not defined $d54n or scalar( keys %
 # P-01
 my $avg = $n ? int( $sum / $n ) : 0;
 my $d54 = ( $d54n and $d54bad * 2 > $d54n ) ? 1 : 0;
-my $p01 = sprintf( "worst=%d avg=%d iterations=%d d54probe=%d/%d", $max, $avg, $n, $d54bad, $d54n );
+my $p01 = sprintf( "worst=%d avg=%d iterations=%d halts=%d frames=%d d54probe=%d/%d",
+    $max, $avg, $n, $halts, $frames, $d54bad, $d54n );
 if ( not $n or not $d54n ) {
     print "CASE $ids[0] FAIL no iteration or no D-54 probe measured ($p01)\n";
+} elsif ( $n > $frames ) {
+    print "CASE $ids[0] FAIL busy loop: more iterations than frames ($p01)\n";
 } elsif ( $d54 ) {
-    # the build has the host z88dk's RUN_ONLY_ONCE_PER_FRAME miscompile: the
-    # guarded steps run in most iterations, so the figures are not comparable
-    print "CASE $ids[0] SKIP #199 probe: D-54 build, not judged ($p01)\n";
+    # RUN_ONLY_ONCE_PER_FRAME is miscompiled again (D-54): the guarded steps
+    # run in most iterations, so the figures are not comparable
+    print "CASE $ids[0] FAIL D-54 (#199) regression: the per-frame guard stores the wrong value ($p01)\n";
 } elsif ( not $budget{ $game } ) {
     print "CASE $ids[0] FAIL no budget for $game in $budgets ($p01)\n";
 } else {

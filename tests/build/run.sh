@@ -7,6 +7,8 @@
 #   <game>          native target: make build-<game>, for every games/<game>
 #                   (mapgen also reports B-15: games/mapgen left unchanged)
 #   <game>@release  minimal and default staged without the DEBUG_AREA line
+#   <game>@noweapon default (SP1) and default_jsp (JSP), 128K, staged without
+#                   the hero's BULLET line (D-52, #193: they must link)
 #   template        make new-game, then make build of the new game
 #   maxds           sub_bufs_128 with dataset 0 grown to the size datagen
 #                   allows (B-04, B-08; D-01), built with PERL_HASH_SEED=0
@@ -57,6 +59,7 @@ BUILD_ONLY=${BUILD_ONLY:-0}
 NOBUILD=${NOBUILD:-0}
 BOOT_FRAMES=3000    # B-21: JNEXT frame bound for reaching main()
 RELEASE_GAMES="minimal default"
+NOWEAPON_GAMES="default default_jsp"
 REPRO_GAMES="minimal default"
 MAXDS_GAME=sub_bufs_128
 
@@ -113,6 +116,22 @@ tb_stage_release() {
         return 1
     fi
     sed -i -E '/^[[:space:]]*DEBUG_AREA[[:space:]]/d' "$dir/game_data/game_config/Game.gdata"
+}
+
+# tb_stage_noweapon <game>: copy of games/<game> without the hero's BULLET line
+tb_stage_noweapon() {
+    local game="$1" dir="$RESULTS/$1@noweapon/game"
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    if ! cp -r "games/$game/game_data" "games/$game/game_src" "$dir/"; then
+        tl_err "cannot copy games/$game to $dir"
+        return 1
+    fi
+    if ! grep -rqE '^[[:space:]]*BULLET[[:space:]]' "$dir/game_data/heroes"; then
+        tl_err "games/$game has no hero BULLET line: the build would equal the native one"
+        return 1
+    fi
+    find "$dir/game_data/heroes" -name '*.gdata' -exec sed -i -E '/^[[:space:]]*BULLET[[:space:]]/d' {} +
 }
 
 # tb_git_state <path>: changed, untracked and ignored files under <path>
@@ -385,6 +404,21 @@ for game in $RELEASE_GAMES; do
         rc=1
     fi
     tb_account "$game@release"
+done
+
+for game in $NOWEAPON_GAMES; do
+    if tb_stage_noweapon "$game"; then
+        tb_build "$game@noweapon" make -s build target_game="$RESULTS/$game@noweapon/game"
+        # the case proves nothing if the staged hero still has a weapon
+        if grep -q 'BUILD_FEATURE_HERO_HAS_WEAPON' build/generated/features.h 2>/dev/null; then
+            tl_err "$game@noweapon: features.h still defines BUILD_FEATURE_HERO_HAS_WEAPON"
+            rc=1
+        fi
+    else
+        echo "CASE B-01@$game@noweapon FAIL staging failed (copy of games/$game, or no hero BULLET line to remove): see the ERROR line above" >"$RESULTS/$game@noweapon/build.cases"
+        rc=1
+    fi
+    tb_account "$game@noweapon"
 done
 
 rm -rf "$RESULTS/template"
