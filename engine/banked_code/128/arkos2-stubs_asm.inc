@@ -62,8 +62,8 @@ _ply_akg_playsoundeffect:
 	ld a,e		; A = sound effect number
 	pop de
 	ld c,e		; C = num channel
-	pop bc
-	ld b,c		; B = inv volume
+	pop de
+	ld b,e		; B = inv volume
 
 	push hl		; restore retaddr
 	jp PLY_AKG_PLAYSOUNDEFFECT
