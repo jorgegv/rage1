@@ -2341,7 +2341,7 @@ sub validate_and_compile_rule {
                 push @flag_list, 'ACTION_WARP_TO_SCREEN_KEEP_HERO_Y';
             }
             my $flags = ( scalar( @flag_list ) ? join( " | ", @flag_list ) : 0 );
-            $action_data = sprintf( "{ .num_screen = %d, .hero_x = %d, .hero_y = %d, .flags = %s }",
+            $action_data = sprintf( "{ .num_screen = %d, .hero_x = %s, .hero_y = %s, .flags = %s }",
                 $screen_name_to_index{ $vars->{'dest_screen'} },
                 ( $vars->{'dest_hero_x'} || 0 ), ( $vars->{'dest_hero_y'} || 0 ),
                 $flags,

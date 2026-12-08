@@ -10,8 +10,8 @@
 # (index 1), so an unresolved name (which becomes 0) cannot pass; the
 # TRACKER_SELECT_SONG song is the third one (index 2).
 #
-# Hexadecimal values of the LIVES_*/ENEMIES_* checks and TRACKER_PLAY_FX must
-# reach the tables as written (D-64, #206).
+# Hexadecimal values of the LIVES_*/ENEMIES_* checks, TRACKER_PLAY_FX and the
+# WARP_TO_SCREEN hero position must reach the tables as written (D-64, #206).
 #
 # An unknown CHECK or DO name must be rejected by datagen with the file and
 # line: XFAIL D-13 (today datagen accepts it and the C compiler fails later).
@@ -138,8 +138,9 @@ sub rule_text {
         'screen GAME_LOOP rule table points to the rule' );
 }
 
-# hexadecimal values of the LIVES_*/ENEMIES_* checks and TRACKER_PLAY_FX are
-# written as given (D-64, #206: a %d format compiled them as 0)
+# hexadecimal values of the LIVES_*/ENEMIES_* checks, TRACKER_PLAY_FX and the
+# WARP_TO_SCREEN hero position are written as given (D-64, #206: a %d format
+# compiled them as 0)
 {
     my @hex_checks = map { [ "$_->[0] 0x$_->[1]", "$_->[2] = 0x$_->[1]" ] } (
         [ 'LIVES_EQUAL', '03', '.data.lives.count' ],
@@ -153,7 +154,8 @@ sub rule_text {
         [ 'ENEMIES_KILLED_LESS_THAN', '09', '.data.enemies.count' ],
     );
     my $tmp = flow_game();
-    write_file( $tmp, 'flow/Rules.gdata', rule_text( ( map { "CHECK $_->[0]" } @hex_checks ), 'DO TRACKER_PLAY_FX 0x0C' ) );
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( ( map { "CHECK $_->[0]" } @hex_checks ), 'DO TRACKER_PLAY_FX 0x0C',
+        'DO WARP_TO_SCREEN DEST_SCREEN=Other DEST_HERO_X=0x40 DEST_HERO_Y=0x20' ) );
     my $res = run_datagen( $tmp );
     is( $res->{status}, 0, 'hex values: datagen exits 0' ) or diag( $res->{err} );
     unlike( $res->{err}, qr/isn't numeric/, 'hex values: no "isn\'t numeric" warning' );
@@ -165,7 +167,11 @@ sub rule_text {
         my ( $name ) = $hex_checks[ $i ][0] =~ /^(\w+)/;
         is( $clines[ $i ], "\t{ .type = RULE_CHECK_$name, $hex_checks[ $i ][1] },", "CHECK $hex_checks[ $i ][0]: table entry" );
     }
-    is( $atab, "\t{ .type = RULE_ACTION_TRACKER_PLAY_FX, .data.tracker_fx.num_effect = 0x0C },\n", 'DO TRACKER_PLAY_FX 0x0C: table entry' );
+    my @alines = split( /\n/, $atab // '' );
+    is( $alines[0], "\t{ .type = RULE_ACTION_TRACKER_PLAY_FX, .data.tracker_fx.num_effect = 0x0C },", 'DO TRACKER_PLAY_FX 0x0C: table entry' );
+    is( $alines[1], "\t{ .type = RULE_ACTION_WARP_TO_SCREEN, .data.warp_to_screen = { .num_screen = 1, .hero_x = 0x40, .hero_y = 0x20, .flags = 0 } },",
+        'DO WARP_TO_SCREEN DEST_HERO_X=0x40 DEST_HERO_Y=0x20: table entry' );
+    is( scalar @alines, 2, 'hex values: action table has two entries' );
 }
 
 # unknown names: rejected with file and line (D-13)
