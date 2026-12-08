@@ -2647,13 +2647,16 @@ run under `tests/integration/`; all use the boot capture and verdict of
   captures of `default` (the two games differ only in `SPRITE_ENGINE`), as
   U-gfx-05 does for SP1 and JSP: `I-default_jsp-boot.scr` and
   `I-default_jsp-menu.scr` XFAIL #183 (D-42: title, menu and intro text at
-  row 0; the loading screen matches). `monochrome` draws its menu border and
-  intro boxes black on black (D-97, #213, new): its references are the container
-  captures with those cells given the game's GAMEAREA_ATTR by
-  `tests/integration/monochrome-boot/d97-ref.pl` (run after
-  `make test-update-refs`), and `I-monochrome-boot.scr` and
-  `I-monochrome-menu.scr` are XFAIL #213 (D-97; not on the loading screen, capture
-  1, which is a picture with black-on-black cells of its own). The other
+  row 0; the loading screen matches). `monochrome` drew its menu border and
+  intro boxes black on black (D-97, found here, fixed by #213): its references
+  were made as the container captures with those cells given the game's
+  GAMEAREA_ATTR by `tests/integration/monochrome-boot/d97-ref.pl` (run after
+  `make test-update-refs`; not on the loading screen, capture 1, which is a
+  picture with black-on-black cells of its own), and `I-monochrome-boot.scr`
+  and `I-monochrome-menu.scr` were XFAIL #213. Since #213 both PASS on host
+  and container builds with those references unchanged: the menu and intro
+  captures are byte-identical to them, the boot capture differs only under
+  masked sprites. The other
   references are the container captures, each looked at as a PNG; as a
   cross-check, the references of `minimal_jsp`, `sub_bufs_48` and
   `sub_bufs_128` match `I-minimal-boot`'s with sprites masked, and
@@ -2750,14 +2753,15 @@ directory's name.
   initial screen as first drawn is `I-monochrome-boot`'s. Case
   `I-monochrome-screens`: the three switches go to screens 0, 1, 2 and
   `hero_handle_hit` never runs. Masks: the sprites (`capture.jds`) and,
-  through `BTILE` lines the script adds to each `.pos` block, the menu border
-  (rows 0 and 22, columns 0 and 31), which D-97 (#213) leaves black on black
-  and `I-monochrome-boot.scr` already judges (XFAIL #213): masked here, the
-  case judges the screens and is not an XFAIL that no mutant could turn into a
-  FAIL; on `.3` also Screen03's animated Fire and Clock btiles (`monochrome`
+  on `.3`, through `BTILE` lines the script adds to its `.pos` block,
+  Screen03's animated Fire and Clock btiles (`monochrome`
   builds with `BUILD_FEATURE_ANIMATED_BTILES`, contrary to §3.8's note that
   no game has animated btiles). References: the container captures (§3.10),
-  each looked at as a PNG. The same two probes as the trace pair
+  each looked at as a PNG. Until #213 the menu border (rows 0 and 22,
+  columns 0 and 31) was masked too, black on black under D-97; #213
+  re-recorded the three references, which changed only in those 106
+  attribute bytes (0x00 to 0x07) and in the four border `BTILE` lines of
+  each `.pos`. The same two probes as the trace pair
   (`monochrome` is 128K and uses `memory_switch_bank`): cases
   `I-monochrome-screens-probe` and `-isr`; a frozen walk reports `-isr`,
   `I-monochrome-screens` and `I-monochrome-screens.scr` `XFAIL #214` from the
@@ -3440,7 +3444,7 @@ D-53 (§1).
 | D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B); fixed (#209: `init_datasets()` calls `dataset_activate_force( 0 )`) | U-banking-02-init |
 | D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading) | U-loading-03 |
 | D-90 | build / 128K SUBs | `Makefile-128:112` (`sub_%.bin`) and `:120` (`sub_%.tap`) decide whether a SUB is compressed with `grep -i 'SINGLE_USE_BLOB' .../game_config/*.gdata \| grep -i 'NAME=$*' \| grep -qi 'COMPRESS=1'`: `NAME=ab` also matches `NAME=abc`, and commented-out lines match too, so a SUB whose name is a prefix of a compressed SUB's name, or that has a commented-out `COMPRESS=1` line, is packaged as its `.zx0` while the asm loader (loadertool, from the parsed gdata) loads it uncompressed; #212 | code; run (T-make-01: `ab` and `cd` packaged from `.bin.zx0`) | T-make-01 |
-| D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1) | I-monochrome-boot.scr, I-monochrome-menu.scr |
+| D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1); fixed (#213: `init_program()` sets `default_mono_attr` too) | I-monochrome-boot.scr, I-monochrome-menu.scr, I-monochrome-screens.scr |
 | D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214 | run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
@@ -3522,9 +3526,9 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Phase 4 — integration (tier I)**
 
-39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42); found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213).
+39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42); found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213 until #213 fixed it).
 40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`. As built (#163): §7 rows and §3.10 "As built"; shared helper `tests/lib/drive.jds`; `I-default-win` keeps the hero immune (`MUTATES=1`); `I-mapgen-warps` takes the 10 reachable warps of 14 (D-51); found D-101 (#214: `I-default-win` freezes on correct builds, XFAIL #214 there, SKIP #199 by an in-guest probe on builds with the #199 miscompile; checked: host SKIP, container XFAIL, container with a curing `halt` mutant XPASS); D-37 not reproduced by `I-default-lose`.
-41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`. As built (#164): §7 "As built (task 41)"; new tier I `test.conf` key `AUDIO_LOG`; the audio runs compare against the sound program's generator references (`tests/units/sound/ref/`); the trace pair and `I-monochrome-screens` freeze the enemies (`MUTATES=1`); `I-monochrome-screens` masks the D-97 menu border; `I-blobs-bindata` decompresses the dump in its POSTCHECK; no new defect; D-42 no longer lists `I-default_jsp-trace`; D-101 (#214) freezes some container builds of `default` in the trace walk, depending on the layout: testlib accepts an in-guest `XFAIL #<issue>` (§3.3, T-lib-01 s39–s41), which the trace pair and `I-monochrome-screens` report when their freeze probe fires (cases `-probe`, `-isr`; SKIP #199 for `-isr` on builds with the miscompile).
+41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`. As built (#164): §7 "As built (task 41)"; new tier I `test.conf` key `AUDIO_LOG`; the audio runs compare against the sound program's generator references (`tests/units/sound/ref/`); the trace pair and `I-monochrome-screens` freeze the enemies (`MUTATES=1`); `I-monochrome-screens` masks the D-97 menu border (judged since #213); `I-blobs-bindata` decompresses the dump in its POSTCHECK; no new defect; D-42 no longer lists `I-default_jsp-trace`; D-101 (#214) freezes some container builds of `default` in the trace walk, depending on the layout: testlib accepts an in-guest `XFAIL #<issue>` (§3.3, T-lib-01 s39–s41), which the trace pair and `I-monochrome-screens` report when their freeze probe fires (cases `-probe`, `-isr`; SKIP #199 for `-isr` on builds with the miscompile).
 
 **Phase 5 — nightly, performance, soak (tier P)**
 
