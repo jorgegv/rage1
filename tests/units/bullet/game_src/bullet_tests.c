@@ -20,13 +20,12 @@
 // spans a frame boundary and the engine's once-per-frame functions
 // (move_bullets(), do_hero_actions(), check_collisions(): RUN_ONLY_ONCE_PER_FRAME)
 // should run exactly once in every iteration, whatever the beeper effects
-// take. With the host's z88dk they do not always (D-54: the compiled macro
-// stores frame - last instead of frame, so a function sometimes skips a
-// frame; the CI container's z88dk compiles it correctly), so the ticks
-// are read from the engine's own counters: a bullet tick from the bullet's
-// delay counter (with DELAY 1 it changes on every tick), a fire tick from
-// the reload counter. U-bullet-01-frame checks one bullet tick per
-// iteration on its own, unless a probe shows the miscompile (SKIP #199).
+// take. Before #199 the host's z88dk miscompiled the macro (D-54: it
+// stored frame - last instead of frame, so a function sometimes skipped a
+// frame), so the ticks are read from the engine's own counters: a bullet
+// tick from the bullet's delay counter (with DELAY 1 it changes on every
+// tick), a fire tick from the reload counter. U-bullet-01-frame checks one
+// bullet tick per iteration on its own.
 //
 // Every iteration is checked against the previous one: every bullet slot
 // (position, appearance, disappearance), every shot (against fire input,
@@ -169,22 +168,6 @@ static void report( uint8_t c, const char *id ) {
     rt_case_begin( id );
     acc_checks( c );
     rt_case_end();
-}
-
-// #199 probe: the pattern of RUN_ONLY_ONCE_PER_FRAME (engine/include/rage1/
-// game_loop.h) on a struct time_s of our own, so it detects the compiler,
-// not the engine. Called with frame 1, 1, 2, 2 it must run twice and keep
-// 2 (got: runs << 8 | last kept); the miscompile stores frame - last
-// instead and runs three times, keeping 1
-static struct time_s probe_time;
-static uint8_t probe_runs;
-static uint16_t probe_got;
-#define PROBE_OK	0x0202
-static void probe_once( void ) {
-    static uint8_t __last_frame;
-    if ( __last_frame == probe_time.frame ) return; else __last_frame = probe_time.frame;
-    probe_runs++;
-    probe_got = ( probe_runs << 8 ) | __last_frame;
 }
 
 // right31 runs the border shots of U-bullet-01 with RIGHT=31: their checks
@@ -481,9 +464,8 @@ static void observe( void ) {
         late = 0;
     } else {
         chk( C02, r == prev_reload || r + 1 == prev_reload, 8 );
-        // U-bullet-01-frame (one fire tick per iteration; not with the
-        // miscompile of D-54, see the probe): while it can count down (a
-        // reload pending, the gun armed, a free slot) the reload counter
+        // U-bullet-01-frame (one fire tick per iteration): while it can
+        // count down (a reload pending, the gun armed, a free slot) the reload counter
         // goes down by exactly one in every iteration
         if ( prev_reload && gun && prev_active_cnt < B_MAX )
             chk( C07, r + 1 == prev_reload, 2 );
@@ -854,17 +836,9 @@ static uint8_t run_step( void ) {
 
 #if defined( TEST_VARIANT_always ) || defined( TEST_VARIANT_autofire )
 // U-bullet-01-frame: one bullet tick and one fire tick per iteration
-// (fails: the iterations without one, a due shot late). With a compiler that
-// miscompiles RUN_ONLY_ONCE_PER_FRAME (D-54, #199; the probe shows it) the
-// engine cannot keep the rate: SKIP with the measurement, check 90 first
+// (fails: the iterations without one, a due shot late)
 static void report_frame( void ) {
-    rt_case_begin( "U-bullet-01-frame" );
-    rt_check_eq16( probe_got, PROBE_OK, 90 );
-    acc_checks( C07 );
-    if ( probe_got != PROBE_OK )
-        rt_case_skip( "#199" );
-    else
-        rt_case_end();
+    report( C07, "U-bullet-01-frame" );
 }
 #endif
 
@@ -947,13 +921,6 @@ static void start( void ) {
         chk16( CM, invalid( self_checks[ i ].x, self_checks[ i ].y ) == self_checks[ i ].want ? 0 : 1, 0, 60 + i );
     prev_hx = HXI;
     prev_hy = HYI;
-
-    probe_time.frame = 1;
-    probe_once();
-    probe_once();
-    probe_time.frame = 2;
-    probe_once();
-    probe_once();
 }
 
 void bullet_user_game_loop( void ) {

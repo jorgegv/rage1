@@ -28,7 +28,7 @@
 ; used; the frame bound is a watchdog.
 ;
 ; D-101 (#214) and #199, as in the I-default-trace pair: case
-; I-monochrome-screens-probe reports the #199 probe (always judged);
+; I-monochrome-screens-probe reports the #199 probe (FAIL: a D-54 regression);
 ; I-monochrome-screens-isr is the D-101 freeze probe (no ISR entry for 100
 ; frames while the game loop runs). Whether a correct build freezes depends on
 ; its code layout, so the freeze is not XFAIL-listed: when the probe fires,
@@ -149,9 +149,9 @@ on frame when fin != 0 and done == 0 do
     if p199_n >= 20 then
         if p199_rep * 20 > p199_n then
             set m199 = 1
-            log "CASE I-monochrome-screens-probe PASS #199 build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+            log "CASE I-monochrome-screens-probe FAIL D-54 (#199) regression: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
         else
-            log "CASE I-monochrome-screens-probe PASS correct build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+            log "CASE I-monochrome-screens-probe PASS ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
         end
     else
         log "CASE I-monochrome-screens-probe FAIL only ${p199_n} guarded calls measured"

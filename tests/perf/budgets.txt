@@ -5,8 +5,8 @@
 # Recorded from the CI toolchain: builds of the pinned container
 # zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
 # (z88dk v22110), run in JNEXT 1.5.1, 2026-12-08 (#214).
-# Builds whose D-54 probe shows the host z88dk's RUN_ONLY_ONCE_PER_FRAME
-# miscompile (#199) report P-01 SKIP, so these budgets bind correct builds only.
+# A build whose D-54 probe shows a miscompiled RUN_ONLY_ONCE_PER_FRAME (a
+# regression of #199) reports P-01 FAIL without comparing its figures.
 #
 # Each budget is the MAXIMUM over 8 independent container builds of the same
 # commit: every build gets a different data layout (datagen output order,

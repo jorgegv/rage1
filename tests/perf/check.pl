@@ -23,9 +23,9 @@
 #         than the threshold above the game's budget, or the game has no
 #         budget, or the loop ran more iterations than the window had
 #         frames (a busy loop: the loop halts until the next frame, #214);
-#         SKIP #199 when the D-54 probe shows the miscompiled
-#         RUN_ONLY_ONCE_PER_FRAME (mismatches in more than half of its checks):
-#         the budgets come from a correct build (the CI container)
+#         also FAIL when the D-54 probe shows a miscompiled
+#         RUN_ONLY_ONCE_PER_FRAME (mismatches in more than half of its checks:
+#         a regression of the #199 workaround), whose figures are not comparable
 #   P-02  recorded only (U-sound-06 owns the ISR budget): PASS when ISRs
 #         were measured
 #   P-06  FAIL on an allocation failure, or a high-water mark past the
@@ -97,9 +97,9 @@ if ( not $n or not $d54n ) {
 } elsif ( $n > $frames ) {
     print "CASE $ids[0] FAIL busy loop: more iterations than frames ($p01)\n";
 } elsif ( $d54 ) {
-    # the build has the host z88dk's RUN_ONLY_ONCE_PER_FRAME miscompile: the
-    # guarded steps run in most iterations, so the figures are not comparable
-    print "CASE $ids[0] SKIP #199 probe: D-54 build, not judged ($p01)\n";
+    # RUN_ONLY_ONCE_PER_FRAME is miscompiled again (D-54): the guarded steps
+    # run in most iterations, so the figures are not comparable
+    print "CASE $ids[0] FAIL D-54 (#199) regression: the per-frame guard stores the wrong value ($p01)\n";
 } elsif ( not $budget{ $game } ) {
     print "CASE $ids[0] FAIL no budget for $game in $budgets ($p01)\n";
 } else {
