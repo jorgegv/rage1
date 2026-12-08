@@ -94,6 +94,7 @@ void bullet_add( void ) {
     static struct bullet_state_data_s *bs;
     uint8_t i;
     uint8_t h_dy, v_dx;
+    uint8_t r0, c0, r1, c1;
 
     if ( game_state.bullet.active_bullets == BULLET_MAX_BULLETS )
         return;
@@ -142,10 +143,14 @@ void bullet_add( void ) {
 
             // the move checks only the cells beyond the box: check the cells
             // under the spawn box here
-            if ( ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer ),	PIXEL_TO_CELL_COORD( bs->position.x.part.integer ) ) == TT_OBSTACLE ) ||
-                    ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer ),	PIXEL_TO_CELL_COORD( bs->position.xmax ) ) == TT_OBSTACLE ) ||
-                    ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.ymax ),		PIXEL_TO_CELL_COORD( bs->position.x.part.integer ) ) == TT_OBSTACLE ) ||
-                    ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.ymax ),		PIXEL_TO_CELL_COORD( bs->position.xmax ) ) == TT_OBSTACLE ) )
+            r0 = PIXEL_TO_CELL_COORD( bs->position.y.part.integer );
+            c0 = PIXEL_TO_CELL_COORD( bs->position.x.part.integer );
+            r1 = PIXEL_TO_CELL_COORD( bs->position.ymax );
+            c1 = PIXEL_TO_CELL_COORD( bs->position.xmax );
+            if ( ( GET_TILE_TYPE_AT( r0, c0 ) == TT_OBSTACLE ) ||
+                    ( GET_TILE_TYPE_AT( r0, c1 ) == TT_OBSTACLE ) ||
+                    ( GET_TILE_TYPE_AT( r1, c0 ) == TT_OBSTACLE ) ||
+                    ( GET_TILE_TYPE_AT( r1, c1 ) == TT_OBSTACLE ) )
                 SET_BULLET_FLAG( *bs, F_BULLET_BLOCKED );
 
             // slot found, set game event and return
