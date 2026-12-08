@@ -263,9 +263,10 @@ with `FULL=1`), and accounts each case per variant and target.
 `common/` holds a minimal working game (one screen, hero, one enemy sprite,
 basic btiles, a DEBUG_AREA, a menu that selects the keyboard without
 waiting), so a program only adds what its subsystem needs. The hero has a
-weapon (`BULLET`, as in `minimal`): a 128K game whose hero has none does
-not link (D-52, #193), so no program can drop it; a program changes it with a
-`BULLET` line in `hero.extra`.
+weapon (`BULLET`, as in `minimal`): it was added because a 128K game whose
+hero had none did not link (D-52, fixed in #193; tier B's `<game>@noweapon`
+builds cover it), and staging cannot drop a line, so no program can drop it;
+a program changes it with a `BULLET` line in `hero.extra`.
 
 **As built (task 7).** `tests/lib/stage.sh <program> <variant> <target>
 <outdir>` does steps 1–3; the fragments are `game_config.extra` and
@@ -401,7 +402,8 @@ runner checks each case against `test.conf`:
   programs that play more than one game the `rt` cases there are guarded by
   a run-once flag; a case reported twice is a runner error.
 - Tier B checks run per game: their case IDs are `B-nn@<game>` (the release
-  builds `B-nn@<game>@release`, the template `B-nn@template`, the forced
+  builds `B-nn@<game>@release`, the no-weapon builds `B-nn@<game>@noweapon`,
+  the template `B-nn@template`, the forced
   targets `B-21@<game>@48|128`), and their known failures are
   listed with those keys in `tests/build/test.conf` (`XFAIL=` only).
 - Tier T uses Perl `TODO` blocks for known failures; the runner fails the
@@ -1109,14 +1111,19 @@ each file below has the details.
 Run by `tests/build/run.sh` (tasks 12 and 13, as built): it builds every
 configuration of §4.1 except the tier U programs, one at a time in the
 shared `build/`, each into `tests/results/build/<tag>/build.log` (`<tag>`
-is `<game>`, `<game>@release`, `template` or `maxds`); a build reports `CASE
+is `<game>`, `<game>@release`, `<game>@noweapon`, `template` or `maxds`); a build reports `CASE
 B-01@<tag> PASS|FAIL` and, if it built, the `buildcheck.pl -t <tag> -l
 <log>` checks (if `buildcheck.pl` itself fails, also `CASE B-checks@<tag>
 FAIL`); each build is accounted as one run with `tl_account` (jnext
 status `-`) against `tests/build/test.conf`, and `tl_summary` gives the
 verdict. Release builds are staged in `tests/results/build/<game>@release/game/`
 (a copy of `games/<game>` with the `DEBUG_AREA` line removed from
-`Game.gdata`; if there is none to remove, `B-01@<game>@release` fails), the template in
+`Game.gdata`; if there is none to remove, `B-01@<game>@release` fails),
+the no-weapon builds of `default` (SP1) and `default_jsp` (JSP), both 128K, in
+`tests/results/build/<game>@noweapon/game/` (a copy of `games/<game>` with
+the hero's `BULLET` line removed; if there is none, `B-01@<game>@noweapon`
+fails, and a build whose `features.h` still defines
+`BUILD_FEATURE_HERO_HAS_WEAPON` is a runner error; D-52, #193), the template in
 `tests/results/build/template/game/` (`make new-game`). The `mapgen` run
 also reports B-15. `maxds` (B-04 and B-08 with D-01; kept in tier B next
 to the tier U `banking` variant `maxds`, whose padding is static, because this
@@ -1175,6 +1182,7 @@ codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 | native target (`make build-<game>`) | all 13 games in `games/` |
 | forced targets (`build48`/`build128`) | B-21 only, with per-game expected outcomes in `tests/build/forced.txt`. Today: `build128` of the 48K games builds a 48K loader into a 128K tape (D-31); `build48` is rejected by datagen for the tracker games (`default`, `default_jsp`, `get_weapon`, `monochrome`, `vortex2`) and for `sub_bufs_128`, and fails to link for `blobs`, `crumbs`, `damage_mode` (D-32) |
 | release configuration | `minimal` and `default` without DEBUG_AREA (the shipping configuration with debug code compiled out; every test game defines a DEBUG_AREA today) |
+| no-weapon configuration | `default` (SP1) and `default_jsp` (JSP), 128K, without the hero's `BULLET` line (every test game's hero has a weapon; D-52, #193) |
 | new-game template | `make new-game target=<tmp>`, then `make build target_game=<tmp>` |
 | tier U programs | built by the tier U runner; `buildcheck.pl` applied to each |
 
@@ -1182,7 +1190,7 @@ codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 
 | ID | Pri | Check |
 |---|---|---|
-| B-01 | P1 | every native, release, template and tier U build exits 0 |
+| B-01 | P1 | every native, release, no-weapon, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
 | B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@tracker48` (`vortex2` with `ZX_TARGET 48`: TRACKER), `B-03@sub48` (`sub_bufs_128` with `ZX_TARGET 48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `ZX_TARGET`: `make build`'s own check) and `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it; XFAIL #177). Each passes if make fails, the log has the expected message (case matters: `B-03-zxtarget` needs `ZX_TARGET` as written in `Game.gdata`, so today's lowercase `zx_target` warning does not count) and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
 | B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4; later also the `banking` program's `maxds` variant, §3.2) |
@@ -3433,7 +3441,7 @@ D-53 (§1).
 | D-49 | loadertool | The decompression overlap check (`tools/loadertool.pl:151-153`) only tests whether a compressed SUB's ORG start lies inside another SUB: a decompressed range that starts below a later in-place SUB and covers it is accepted; #190 | run | T-loader-02 |
 | D-50 | tools | `mapgen.pl` silently drops map cells that match no BTILE: the cell is marked checked (`tools/mapgen.pl:802`) before the BTILE index lookup (`:814`), so the unchecked-cells error (`:1206`) never fires and mapgen exits 0; MAPGEN-DESIGN.md says unidentified cells are reported (a fix must still accept hotzone-colour cells); #191 | run | T-mapgen-02 |
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
-| D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
+| D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run (`B-01@default@noweapon`, `B-01@default_jsp@noweapon`); fixed (#193: the `.bullet_state_data` initializer in `init_banked_code()` is guarded by `BUILD_FEATURE_HERO_HAS_WEAPON`, as the banked bullet code that reads it already is) | B-01 (`<game>@noweapon`, §4) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
 | D-54 | game loop | `RUN_ONLY_ONCE_PER_FRAME` (`engine/include/rage1/game_loop.h:37`) is compiled by the host's z88dk (v23854, SDCC 4.5.0 #15242, with and without `-SO3`) as `ld a,(_current_time+3); ld hl,_last; sub a,(hl); ret z; ld (_last),a`: it stores frame − last instead of the frame, so `move_enemies`, `move_bullets`, `do_hero_actions`, `check_collisions` and `animate_btiles` (`engine/src/game_loop.c`) run twice in one frame or skip one; written as `(uint8_t)(last ^ frame) == 0` it compiles correctly. The CI container's z88dk (v22110) compiles the macro correctly; U-bullet-01-frame probes the compiler in the guest and reports `SKIP #199` only when the probe shows the miscompile; found by task 27; #199 | run | U-bullet-01-frame (SKIP) |
 | D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197 | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets) | U-enemy-01-bounds |
