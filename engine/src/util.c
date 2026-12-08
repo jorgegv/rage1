@@ -18,6 +18,7 @@ uint8_t pixel_to_cell_coord( uint8_t a ) __z88dk_fastcall {
     return a >> 3;
 }
 
-uint8_t cell_to_pixel_coord( uint8_t a ) __z88dk_fastcall {
-    return a << 3;
+// 16-bit result: cell 32 (right of a GAME_AREA with RIGHT=31) is pixel 256
+int16_t cell_to_pixel_coord( uint8_t a ) __z88dk_fastcall {
+    return (int16_t) a << 3;
 }
