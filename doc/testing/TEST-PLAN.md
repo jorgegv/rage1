@@ -227,8 +227,8 @@ from a staged copy:
    (warnings in the build log); they are accounted per variant and target like the
    program's other cases, are exempt from `CASES_*`, and are XFAILed with
    the usual keys (`XFAIL="B-04@maxds:#nnn B-08@maxds:#nnn"` in `banking`, D-01;
-   `XFAIL="B-02@charset255:#nnn"` in `gfx`, D-20, whose loop makes SDCC
-   warn "comparison is always true"; and `B-16b:D-22` in every program while
+   `XFAIL="B-02@charset255:#nnn"` in `gfx`, D-20, whose loop made SDCC
+   warn "comparison is always true" (fixed, #235); and `B-16b:D-22` in every program while
    D-22 is open, as in `collision`); a failed
    build check does not stop the run. In `test.conf` and in `CASE` lines a
    target is written `48:sp1`; only file and directory names use `48-sp1`.
@@ -2561,7 +2561,9 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   at the frame bound with the case unreported: XFAIL D-20 by the §3.3 rule
   for a case alone in its variant, and `B-02@charset255` XFAIL D-20 (SDCC:
   "comparison is always true due to limited range of data type"). With the
-  loop counter made 16-bit on a scratch copy both turn XPASS.
+  loop counter made 16-bit on a scratch copy both turn XPASS. Fixed by
+  #235 (the loop counter is now 16-bit): both XFAILs removed, both cases
+  pass.
 
 Each case was shown to fail on a mutated scratch copy of the engine
 (U-gfx-05 and U-gfx-05.scr in a CI-container build). On 128:jsp the
@@ -3390,7 +3392,7 @@ D-53 (§1).
 | D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run | T-datagen-12 |
 | D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update) | U-game_state-06 |
 | D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not) | U-gfx-01 |
-| D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true") | U-gfx-06, B-02 |
+| D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true"); fixed (#235: 16-bit loop counter) | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0; the old runner removed with `tests/00regression/` (task 10, #133) |
 | D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | run (B-16b: six z88dk sections on every build) | B-16b, B-16a |
 | D-23 | docs | `doc/GAME-EVENTS.md` names the check `EVENT_HAS_HAPPENED`; the engine uses `GAME_EVENT_HAPPENED`, which `doc/DATAGEN.md` does not document; `DATAGEN.md` also omits `SPRITE_ENGINE` and `REAL_PIXEL_WIDTH/HEIGHT` | code; fixed (doc, task 10, #133) | task 10 |
