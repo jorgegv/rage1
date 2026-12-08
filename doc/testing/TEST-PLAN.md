@@ -1817,10 +1817,12 @@ leaving `Screen06` for `Screen02` while its EXIT_SCREEN rule asks for
 `Screen04` is checked as two warps, `Screen02` entered and then `Screen04`
 (today the warp in progress is redirected and `Screen02` is never
 entered); the checks run and the case reports SKIP until #171 is decided.
-The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp the
-home code ends close to 0xC000 and a larger program pushes the engine's
-LOWMEM symbols over it (B-02, B-16a). From a clean checkout built in the
-container `_sprite_free` is at 0xBF39 (199 bytes to spare when this was
+The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp a
+larger program pushed `_sprite_free` over 0xC000, which B-02 and B-16a
+reported until #258; `_sprite_free` is an alias of the JSP library's
+`_jsp_sprite_free`, linked after the home code (§6.10, D-102), so the home
+code itself ends below it. From a clean checkout built in the container
+`_sprite_free` was at 0xBF39 (199 bytes below 0xC000 when this was
 written); the host's z88dk links it lower. `make clean` does not remove
 `external/jsp/lib/*.o`, so a checkout that has built JSP with one
 toolchain links those objects into builds made with the other: measure in
@@ -1977,12 +1979,18 @@ documented argument (D-61), which no case checks. Each case was shown to
 fail on a mutated scratch copy of the engine (U-inventory-01 also with the
 flag never set by a grab), and a fix of #172 (the flag set by
 `ADD_TO_INVENTORY`) makes U-inventory-01-all report a clean SKIP. On 128K
-all the test code is home code, and the engine's LOWMEM symbols must stay
-below 0xC000 (`lowmemsym.pl`, B-16a): the first version (4 KB of test code)
-put `_sprite_free` at 0xC007 with the CI container's z88dk (0xBFD3 on the
-host), so the program is table-driven and its checks take one id byte
-(case × 50 + check) through a callee-cleaned function (3.1 KB); the
-container's `_sprite_free` is now at 0xBCCF.
+(`128:sp1`) all the test code is home code, and the engine's LOWMEM symbols
+must stay below 0xC000 (`lowmemsym.pl`, B-16a). With the first version (4 KB
+of test code) B-16a reported `_sprite_free` at 0xC007 with the CI
+container's z88dk (0xBFD3 on the host). `_sprite_free` is a tail-call alias
+on every build with both toolchains (`defc _sprite_free =
+_sp1_DeleteSpr_fastcall` on SP1, `= _jsp_sprite_free` on JSP), so these are
+addresses of the SP1 library function, which is linked after the home code
+and may sit above 0xC000, not of home code crossing 0xC000; B-16a counted
+the alias until #258 (D-102). The program was made table-driven anyway: its
+checks take one id byte (case × 50 + check) through a callee-cleaned
+function (3.1 KB), and the container's `_sprite_free` (the SP1 library
+function) is now at 0xBCCF.
 
 ### 6.11 `flow`
 
@@ -2022,7 +2030,8 @@ the base variant did not fit: on 48K its 7.8 KB of test code ended the main
 binary at 0xD898, above the IV table (0xD000), and on 128K all test code is
 home code that must end below 0xC000 (B-22; B-16a for the engine's LOWMEM
 symbols after it): the unit part alone (4.5 KB) put `_sprite_free` at
-0xC5A6. `checks` (U-flow-01) and `actions` (U-flow-02) run @ 48:sp1 and
+0xC5A6 (an alias of the SP1 library function linked after the home code,
+§6.10, D-102: the home code ends below it). `checks` (U-flow-01) and `actions` (U-flow-02) run @ 48:sp1 and
 128:sp1; `scn` (U-flow-03..07, 4.3 KB) runs @ 48:sp1 only, as it does not
 fit in 128K home memory; `tracker` (128:sp1, Arkos2) holds only the 4
 tracker actions: U-flow-02-`TRACKER_*` by direct calls and U-flow-03-tracker
@@ -2088,8 +2097,10 @@ a mutated scratch copy of the engine (one mutation per check and action
 function; for the scenarios, the dispatch tables, the EXIT_SCREEN call,
 the event reset, the loop flags seen by later rules and the AND of the
 checks), and a datagen using `%s` for `LIVES_EQUAL` makes U-flow-03-hex
-XPASS. 128K top of home (`_sprite_free`, host / CI container z88dk):
-`checks` 0xBCE5 / 0xBDB2, `actions` 0xBDEE / 0xBEBB (325 bytes below 0xC000), `tracker` 0xB60D / 0xB69D.
+XPASS. 128K address of `_sprite_free` (an alias of the SP1 library
+function linked after the home code, §6.10, D-102: the top of home code is
+below it), host / CI container z88dk: `checks` 0xBCE5 / 0xBDB2, `actions`
+0xBDEE / 0xBEBB (325 bytes below 0xC000), `tracker` 0xB60D / 0xB69D.
 
 ### 6.12 `game_state`
 
@@ -2308,7 +2319,9 @@ when its nesting count returns to 0; doc/BANKED-FUNCTIONS.md
 script measures from the outermost entry to its `RETI` and fails the case
 on any nested entry (a first version reset its start time at every entry
 and passed a mutated ISR of about 513000 T, reporting 16582 T). D-22 (B-16b) as in the
-other programs. Top of home code (`_sprite_free`), host / CI container:
+other programs. Address of `_sprite_free` (an alias of the SP1 library
+function linked after the home code, §6.10, D-102: the top of home code is
+below it), host / CI container:
 beeper@128 0xA77A / 0xA7E3, arkos2@128 0xA74D / 0xA7B9, vortex2@128 0xA6FD /
 0xA769. Each reported case was shown to fail on a mutated scratch copy of
 the engine (U-sound-03 and U-sound-06 on container builds).
@@ -2403,8 +2416,9 @@ variant; `B-04@maxds` and `B-08@maxds` are XFAIL D-01. The padding is
 static (staging has no generation step), so once D-01 is fixed `maxds`
 stops building (`B-01@maxds` FAIL, not XPASS) until `MaxdsPad.gdata` is
 cut to the new limit; the adaptive tier B `maxds` build (§4) is kept for
-that reason. Top of home code (`_sprite_free`, 128K LOWMEM), container /
-host z88dk: base@128:sp1 0xAE69 / 0xADDC, base@128:jsp 0xB077 / 0xAFC1
+that reason. Address of `_sprite_free` (an alias of the sprite library's
+free function, SP1 or JSP, linked after the home code, §6.10, D-102: the
+top of home code is below it), container / host z88dk: base@128:sp1 0xAE69 / 0xADDC, base@128:jsp 0xB077 / 0xAFC1
 (JSP's library code continues above 0xC000, as in every JSP build),
 maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` or the `_a16_a8_r8` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS.
 
@@ -2475,8 +2489,9 @@ the addresses of the codeset items into `game_state.custom_data`
 (`CUSTOM_STATE_DATA SIZE=4`), and the home code checks them at or above
 0xC000 and reads them with the codeset's bank paged in; on 48K, where
 CODESET is ignored and `game_src/codeset_0/` is not compiled (D-32), the
-test defines that function in home code. 128K top of home
-(`_sprite_free`, CI container / host z88dk): `sub128` 0xA652 / 0xA5EB, `scr`
+test defines that function in home code. 128K address of `_sprite_free`
+(an alias of the SP1 library function linked after the home code, §6.10,
+D-102: the top of home code is below it), CI container / host z88dk: `sub128` 0xA652 / 0xA5EB, `scr`
 and `png` 0xA658 / 0xA5F1, `bindata` 0xABB8 / 0xAB38. Each case was shown
 to fail under a mutated scratch copy aimed at it: loadertool not calling
 the SUB, calling ORG instead of RUN_ADDRESS, loading at LOAD_ADDRESS + 1,
@@ -2589,8 +2604,10 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
 
 Each case was shown to fail on a mutated scratch copy of the engine
 (U-gfx-05 and U-gfx-05.scr in a CI-container build). On 128:jsp the
-program leaves plenty of room: `_sprite_free` at 0xB33D in the container
-build, 0xB25F with the host's z88dk.
+program leaves plenty of room: `_sprite_free` (an alias of the JSP
+library's `_jsp_sprite_free`, linked after the home code, §6.10, D-102: the
+top of home code is below it) at 0xB33D in the container build, 0xB25F with
+the host's z88dk.
 
 ---
 
@@ -3531,6 +3548,7 @@ D-53 (§1).
 | D-90 | build / 128K SUBs | `Makefile-128:112` (`sub_%.bin`) and `:120` (`sub_%.tap`) decide whether a SUB is compressed with `grep -i 'SINGLE_USE_BLOB' .../game_config/*.gdata \| grep -i 'NAME=$*' \| grep -qi 'COMPRESS=1'`: `NAME=ab` also matches `NAME=abc`, and commented-out lines match too, so a SUB whose name is a prefix of a compressed SUB's name, or that has a commented-out `COMPRESS=1` line, is packaged as its `.zx0` while the asm loader (loadertool, from the parsed gdata) loads it uncompressed; #212 | code; run (T-make-01: `ab` and `cd` packaged from `.bin.zx0`) | T-make-01 |
 | D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1); fixed (#213: `init_program()` sets `default_mono_attr` too) | I-monochrome-boot.scr, I-monochrome-menu.scr, I-monochrome-screens.scr |
 | D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214. Fixed (#214): `run_main_game_loop` executes `halt` when `current_time.frame` has not changed during an iteration, so a lost interrupt costs one frame and the loop no longer locks to the frame; the steps without a per-frame guard (`check_flow_rules`, `check_controller`, `gfx_update`, ...) now run once per frame instead of about 4 times | fixed (#214); run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS; with the fix they PASS on host and container builds and their XFAIL entries are gone) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
+| D-102 | build / 128K lowmemcheck | `lowmemcheck` (`Makefile-128`, `tools/lowmemsym.pl`) checks every symbol of `engine/src/*.o` against 0xC000, tail-call aliases included: SDCC compiles `sprite_free()` to a tail-call alias, `defc _sprite_free = _jsp_sprite_free` on JSP and `defc _sprite_free = _sp1_DeleteSpr_fastcall` on SP1 (both toolchains; `z88dk-z80nm` type `=`, not `A`), so the check reports the sprite library's address, and library code (JSP, SP1, z88dk) is linked above 0xC000 in bank 0 by design. Growth of the engine since #222 moved `_jsp_sprite_free` to 0xC003-0xC079 in container builds of `default_jsp` (CI, 0ccce7d to c17c289), while its own home code still ends at 0xBCDB (805 bytes to spare at 7e8c66c); #258 | run (container `make test-build` at 7e8c66c: `B-02@default_jsp` and `B-16a@default_jsp` fail, `** Warning: symbol '_sprite_free' linked at address $C022`); fixed (#258: `CODE_LOWMEM_SYMBOLS` keeps address symbols only, `awk '$$2 == "A"'`; the targets of engine aliases are checked in their own modules) | B-02@default_jsp, B-16a@default_jsp |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
