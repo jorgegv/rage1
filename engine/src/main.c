@@ -49,6 +49,11 @@ void init_program(void) {
    init_controllers();
    init_hero();
 
+#ifndef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+   // btiles drawn before the first game (menu, intro) need it too
+   game_state.default_mono_attr = GAMEAREA_COLOR_MONO_ATTR;
+#endif
+
 #ifdef BUILD_FEATURE_HERO_HAS_WEAPON
    init_bullets();
 #endif

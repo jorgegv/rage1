@@ -3309,7 +3309,7 @@ sub generate_game_config {
     push @h_game_data_lines, sprintf( "#define DEFAULT_BG_ATTR ( %s )\n", $game_config->{'default_bg_attr'} );
 
     push @h_game_data_lines, "\n// sound effect constants\n";
-    foreach my $effect ( keys %{$game_config->{'sounds'}} ) {
+    foreach my $effect ( sort keys %{$game_config->{'sounds'}} ) {
         push @h_game_data_lines, sprintf( "#define SOUND_%s %s\n", uc( $effect ), $game_config->{'sounds'}{ $effect } );
     }
 
@@ -3996,7 +3996,7 @@ sub generate_game_data {
 
     # dataset items. All dataset are generated, including 'home'
     # 'home' dataset will be treated specially at output
-    for my $dataset ( keys %dataset_dependency ) {
+    for my $dataset ( sort keys %dataset_dependency ) {
         generate_c_banked_header( $dataset );
         generate_btiles( $dataset );
         generate_sprites( $dataset );
@@ -4347,6 +4347,7 @@ sub dump_internal_data {
         game_events_rule_table		=> \@game_events_rule_table,
     };
 
+    local $Data::Dumper::Sortkeys = 1;
     print DUMP Data::Dumper->Dump( [ $all_state ], [ 'all_state' ] );
     close DUMP;
 }

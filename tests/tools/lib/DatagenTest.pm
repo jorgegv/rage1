@@ -74,7 +74,7 @@ sub run_datagen {
         chdir( $tmp ) or die "chdir $tmp: $!";
         open( STDOUT, '>', 'datagen.out' ) or die "datagen.out: $!";
         open( STDERR, '>', 'datagen.err' ) or die "datagen.err: $!";
-        $ENV{'PERL_HASH_SEED'} = $opt{'seed'} // 0;	# 0 until D-02 is fixed (§5.1)
+        $ENV{'PERL_HASH_SEED'} = $opt{'seed'} // 0;	# fixed, so runs are comparable (§5.1)
         exec( $^X, $datagen, @args, @files ) or die "exec: $!";
     }
     waitpid( $pid, 0 );

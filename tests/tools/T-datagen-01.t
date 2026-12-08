@@ -44,8 +44,8 @@
 # The BUILD_MAX_DATASET_SIZE value is masked in
 # the comparison: it is D-01's subject (T-datagen-08).  Enemies set
 # SEQUENCE_DELAY and CUSTOM_CHARSET's range starts at 32, so D-10 and D-25 are
-# not recorded.  Outputs are identical for PERL_HASH_SEED 0..9 except the order
-# of the per-dataset sections of banked128's game_data.h (D-02).
+# not recorded.  Outputs are identical for PERL_HASH_SEED 0..9 (D-02, fixed in
+# #217: the per-dataset sections of banked128's game_data.h followed hash order).
 #
 # Regenerate (then review every change before committing):
 #   make test-update-refs ONLY=T-datagen-01

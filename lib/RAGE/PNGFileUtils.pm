@@ -294,7 +294,7 @@ sub zx_colors_best_fit {
             my ( $zx_r, $zx_g, $zx_b ) = map { hex } ( $1, $2, $3 );
             ( $zxc => ( ( $zx_r - $color_r )**2 + ( $zx_g - $color_g )**2 + ( $zx_b - $color_b )**2 ) );
         } keys %zx_colors;
-        my @sorted = sort { $distance{ $a } <=> $distance{ $b } } keys %zx_colors;
+        my @sorted = sort { $distance{ $a } <=> $distance{ $b } or $a cmp $b } keys %zx_colors;
         $color_map_cache{ $color } = $sorted[0];
     }
 
