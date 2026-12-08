@@ -618,8 +618,9 @@ sub read_input_data {
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive hotzone also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Hotzone '$item->{name}'" };
                     } else {
@@ -1659,8 +1660,11 @@ sub generate_screen {
                     push @{ $c_dataset_lines->{ $dataset } }, sprintf( ".anim.delay_data.sequence_delay = %d, ",
                         $btile->{'sequence_delay'}
                     );
-                    push @{ $c_dataset_lines->{ $dataset } }, sprintf( ".anim.current.sequence = %d },\n",
-                        $all_btiles[ $btile_name_to_index{ $btile->{'btile'} } ]{'sequence_name_to_index'}{ $btile->{'sequence'} }
+                    # animation_reset_state() sets current.sequence from
+                    # initial_sequence on every screen draw (#201)
+                    my $sequence = $all_btiles[ $btile_name_to_index{ $btile->{'btile'} } ]{'sequence_name_to_index'}{ $btile->{'sequence'} };
+                    push @{ $c_dataset_lines->{ $dataset } }, sprintf( ".anim.sequence_data.initial_sequence = %d, .anim.current.sequence = %d },\n",
+                        $sequence, $sequence
                     );
                 }
                 $btile_pos_index++;
