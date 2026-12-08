@@ -58,4 +58,42 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
     jsp_move_sprite_mask2_frame( s, frame, x, y );
 }
 
+// Prints like sp1_PrintString with the flags of GFX_PRINT_CTX_INIT: ctx->row
+// and ctx->col are relative to ctx->clip (never NULL), characters outside the
+// rect are not drawn (no wrap), and the SP1 control codes used by RAGE1 and
+// its games are handled: 13 (carriage return), 16 n (ink), 19 n (bright),
+// 22 r c (AT, relative to the rect).  Other codes < 32 are ignored.
+void gfx_jsp_print_string( gfx_print_ctx_t *ctx, char *str ) {
+    uint8_t ch;
+
+    while ( ( ch = *str++ ) ) {
+        switch ( ch ) {
+            case 13:
+                ctx->col = 0;
+                ctx->row++;
+                break;
+            case 16:
+                ctx->attr = ( ctx->attr & 0xF8 ) | ( *str++ & 0x07 );
+                break;
+            case 19:
+                if ( *str++ & 0x01 )
+                    ctx->attr |= BRIGHT;
+                else
+                    ctx->attr &= ~BRIGHT;
+                break;
+            case 22:
+                ctx->row = *str++;
+                ctx->col = *str++;
+                break;
+            default:
+                if ( ch < 32 )
+                    break;
+                if ( ( ctx->row < ctx->clip->height ) && ( ctx->col < ctx->clip->width ) )
+                    jsp_tile_put( ctx->clip->row + ctx->row, ctx->clip->col + ctx->col, ctx->attr, ch );
+                ctx->col++;
+                break;
+        }
+    }
+}
+
 #endif // BUILD_FEATURE_SPRITE_ENGINE_JSP
