@@ -38,8 +38,6 @@ uint8_t *btile_Rock_frame_0_tiles[ 1 ] = {
 uint8_t btile_Rock_frame_0_attrs[ 1 ] = {
 	INK_WHITE | PAPER_RED
 };
-#define BTILE_ROCK	( &home_assets->all_btiles[ 0 ] )
-#define BTILE_ID_ROCK	0
 
 // End of Big tile 'Rock'
 
