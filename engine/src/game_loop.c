@@ -282,10 +282,8 @@ void run_main_game_loop(void) {
    tracker_stop();
 #endif
 
-   // free sprites in the current screen
-   map_exit_screen( game_state.current_screen_ptr );
-
-   // move all moving things off-screen:
+   // move all moving things off-screen (before freeing them: sprites
+   // must not be displayed when they are freed)
    hero_move_offscreen();
    enemy_move_offscreen_all(
       game_state.current_screen_ptr->enemy_data.num_enemies,
@@ -295,5 +293,8 @@ void run_main_game_loop(void) {
 #ifdef BUILD_FEATURE_HERO_HAS_WEAPON
    bullet_move_offscreen_all();
 #endif // BUILD_FEATURE_HERO_HAS_WEAPON
+
+   // free sprites in the current screen
+   map_exit_screen( game_state.current_screen_ptr );
 
 }
