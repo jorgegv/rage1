@@ -2881,7 +2881,8 @@ copy them). The run, with no wait on game state:
   iteration takes less than a frame. Before #214 the loop did not `HALT`,
   so the average mixed iterations that ran the per-frame steps with idle
   ones (about 4 per frame); it now counts only iterations that run them, so
-  the averages are 1.4 to 13 times the old ones while the worst is
+  the averages are 1.02 (`default_jsp`, whose iterations already took
+  about 3 frames) to 13 times the old ones while the worst is
   unchanged. The figures depend on D-54: **the budgets come from the CI
   container's builds** (z88dk v22110; JNEXT 1.5.1 and 1.5.0 give the same
   figures), and a build whose **D-54 probe** shows the host z88dk's
@@ -2933,7 +2934,9 @@ copy them). The run, with no wait on game state:
   where the 8 builds saw the same discrete value as #216's 12, they agree
   within 0.25 %, but none of the 8 hit the upper values of `crumbs`
   (3.83 M) or `monochrome` (4.14 M), so each worst budget is the maximum
-  over both sets (20 builds). New averages: 30 k (`mapgen`), 35–36 k
+  over both sets (20 builds): #216's figure where it is higher (those two,
+  and by at most 0.25 % `damage_mode`, `default`, `minimal`,
+  `minimal_jsp`, `sub_bufs_48`, `vortex2`). New averages: 30 k (`mapgen`), 35–36 k
   (`minimal`, `sub_bufs_*`), 82–108 k (the SP1 games with enemies), 86 k
   (`minimal_jsp`), 215 k (`default_jsp`). Validated on 3 further container
   builds: P-01 passed on all 13 games each time (39 PASS per build), the

@@ -28,8 +28,10 @@
 # worst iteration (a screen switch, which never halts): the 8 builds' worst
 # figures are within 0.25% of the #216 budgets (12 builds, 2026-12-06) where
 # they saw the same value, so each worst budget is the maximum over both sets.
-# That keeps #216's upper values that these 8 builds did not hit: crumbs
-# 3834621 and monochrome 4140895. The averages are new (#214 removed the idle
+# #216's figure is kept wherever it is higher: crumbs 3834621 and monochrome
+# 4140895 (upper values these 8 builds did not hit), and by at most 0.25 %
+# damage_mode, default, minimal, minimal_jsp, sub_bufs_48 and vortex2. The
+# averages are new (#214 removed the idle
 # iterations they used to include) and come from the 8 builds only.
 # To re-record: take tests/results/perf/budgets.measured of at least 8 fresh
 # container builds and keep the maximum of each column.
@@ -43,14 +45,14 @@ threshold 15
 # game         worst     avg
 blobs         4525470  103452
 crumbs        3834621   92234
-damage_mode   2610296   82318
-default       4809393  108668
+damage_mode   2611324   82318
+default       4815481  108668
 default_jsp   5827253  215443
 get_weapon    4057277   97157
 mapgen        1225866   30002
-minimal        560350   35617
-minimal_jsp   1791387   85573
+minimal        561733   35617
+minimal_jsp   1792268   85573
 monochrome    4140895   93502
 sub_bufs_128   551180   35688
-sub_bufs_48    561473   34901
-vortex2       4345412  101665
+sub_bufs_48    562201   34901
+vortex2       4346268  101665
