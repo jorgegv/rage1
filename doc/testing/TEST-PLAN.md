@@ -361,7 +361,7 @@ runner checks each case against `test.conf`:
   U-map-03 (D-03, kept alone because a lost warp leaves the game on the
   wrong screen), U-btile-06 (D-11), U-gfx-06 (D-20), U-game_state-03
   (D-30, fixed by #245) — and a case whose defect only loses an event or leaves state
-  that blocks later cases (e.g. U-bullet-03 D-12, U-collision-03 D-04,
+  that blocks later cases (e.g. U-bullet-03 D-12, fixed by #227, U-collision-03 D-04,
   U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
   variant (at most one such case per variant). A case alone in its
   variant (its `CASES_<variant>` lists nothing else) is XFAILed by the
@@ -1379,7 +1379,7 @@ subsystem programs own the end-to-end effect (for example `map` owns
 | U-collision-03 | P1 | scn | a bullet overlapping two enemies kills one enemy and `active_bullets` decrements once (D-04) |
 | U-collision-04 | P2 | scn | inactive enemies never collide |
 | U-collision-05 | P2 | rt | pure helpers: `pixel_to_cell_coord` / `cell_to_pixel_coord` over their whole range (including cell 32, the D-12 oracle) and `hotzone_is_inside`. This is the home copy; on 128K the bullet code uses the banked copy in `engine/banked_code/128/util.c`, covered by U-bullet-03 @128:sp1 |
-| U-collision-05-cell32 | P2 | rt | the D-12 oracle of U-collision-05 as a case of its own (§3.3): `cell_to_pixel_coord(32)` is 256; XFAIL D-12 |
+| U-collision-05-cell32 | P2 | rt | the D-12 oracle of U-collision-05 as a case of its own (§3.3): `cell_to_pixel_coord(32)` is 256; was XFAIL D-12 (fixed by #227: PASS) |
 
 As built (task 7): U-collision-01 and U-collision-05 (with -cell32) are `rt`
 cases run in `USER_INIT` (they need no game state); the program ends at the
@@ -1698,7 +1698,7 @@ shots, and none while they fly. U-bullet-02 counts in ticks of the
 reload counter, which may pause, and lets a due shot come one iteration
 late, so that its verdict does not depend on D-54: the rate in real time
 (one shot every `RELOAD_DELAY` + 1 iterations) is `U-bullet-01-frame`'s. U-bullet-03 (`right31`): the four border shots
-of U-bullet-01 with `GAME_AREA RIGHT=31` (XFAIL D-12 on both targets).
+of U-bullet-01 with `GAME_AREA RIGHT=31` (was XFAIL D-12 on both targets; D-12 fixed by #227: PASS).
 U-bullet-04: each new bullet shows the `BulletDir` frame of its
 direction. `U-bullet-04-diag`: fire while moving up+right; reports
 `SKIP #173` with the first move's delta (today `got=768`, dx 3 dy 0).
@@ -3389,7 +3389,7 @@ D-53 (§1).
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets) | U-enemy-03 |
 | D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`) | U-btile-06 |
-| D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
+| D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets; fixed (#227: `cell_to_pixel_coord` returns `int16_t`, home and banked copies) | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
 | D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code | T-datagen-03 |
 | D-14 | tools | `file_to_compressed_bytes` runs the compressor through a shell and ignores its non-zero exit status: a missing compressor dies later with a misleading "Could not open ….zx0", and a compressor that fails but leaves an output file goes unnoticed; it also leaves temp files | code | T-file-01 |
 | D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code | T-banktool-03 |
@@ -3512,7 +3512,7 @@ days. Definition of done for every task that adds tests: the tests run in
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
-27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 XFAIL D-12; `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54) and `U-bullet-01-blank` (XFAIL #200, D-58); defects found: D-54, D-58 (§10).
+27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54) and `U-bullet-01-blank` (XFAIL #200, D-58); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
@@ -3792,7 +3792,7 @@ sections named in each heading.
 - [ ] U-collision-02 Hero–enemy hit handled once
 - [ ] U-collision-03 Bullet over two enemies kills one (D-04)
 - [ ] U-collision-04 Inactive enemies never collide
-- [ ] U-collision-05 Coordinate and hotzone helpers (`-cell32` XFAIL D-12)
+- [ ] U-collision-05 Coordinate and hotzone helpers (`-cell32` D-12, fixed by #227)
 
 #### hero
 
@@ -3825,7 +3825,7 @@ sections named in each heading.
 
 - [ ] U-bullet-01 Fire in each direction; border and obstacles
 - [ ] U-bullet-02 Max bullets, reload, autofire
-- [ ] U-bullet-03 `right31`: bullets reach the border (D-12)
+- [ ] U-bullet-03 `right31`: bullets reach the border (D-12, fixed by #227)
 - [ ] U-bullet-04 Per-direction sprites; diagonal fire (`-diag` SKIP #173)
 - [ ] U-bullet-05 Weapon item required
 - [ ] U-bullet-06 Bullet kills enemy; counters, events, flag

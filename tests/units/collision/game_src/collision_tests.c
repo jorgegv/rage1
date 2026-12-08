@@ -192,8 +192,8 @@ static void case_collision_05( void ) {
 }
 
 // U-collision-05-cell32: cell 32, the column right of a GAME_AREA with
-// RIGHT=31, is pixel 256; cell_to_pixel_coord() returns uint8_t and wraps it
-// to 0 (D-12)
+// RIGHT=31, is pixel 256 (D-12, fixed by #227: it wrapped to 0 when
+// cell_to_pixel_coord() returned uint8_t)
 static void case_collision_05_cell32( void ) {
     rt_case_begin( "U-collision-05-cell32" );
     rt_check_eq16( cell_to_pixel_coord( 32 ), 256, 1 );
