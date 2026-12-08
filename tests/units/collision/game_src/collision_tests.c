@@ -217,7 +217,8 @@ void collision_user_init( void ) {
 // writes the keys it wants held into coll_keys, which test.jds presses (Q
 // up, A down, O left, P right, SPACE fire), and checks every iteration (it
 // runs after check_collisions()). The arena is game_data/map/Screen01.gdata.
-// U-collision-03 (D-04) runs last: it leaves active_bullets wrong.
+// U-collision-03 (D-04, fixed by #221) runs last: before the fix it left
+// active_bullets wrong.
 //
 // Lockstep: the hook ends with a HALT, so every iteration starts in a new
 // frame and runs each once-per-frame step (hero move, enemy and bullet
@@ -462,7 +463,8 @@ static void run_scenario( void ) {
 
         case ST_FLY03:
             // U-collision-03: the bullet reaches K1/K2 (same place): it
-            // kills one of them and active_bullets goes from 1 to 0 (D-04)
+            // kills one of them and active_bullets goes from 1 to 0 (D-04,
+            // fixed by #221)
             if ( game_state.enemies_killed == killed0 && game_state.bullet.active_bullets )
                 return;
             chk16( C03, game_state.enemies_killed - killed0, 1, 1 );
