@@ -295,10 +295,10 @@ end
 ; then stays still, every RUN_ONLY_ONCE_PER_FRAME function returns at once,
 ; the idle game loop can settle into a period of exactly one frame, and every
 ; later interrupt is lost too: the game is frozen while the loop runs. It
-; happens in this scenario on the pinned container build. Case
-; I-default-win-isr is the freeze probe: it fails when the ISR is not entered
-; for 100 frames while the game loop iterates; the other cases are then
-; blocked and fail too (all six are XFAIL #214 in test.conf).
+; happened in this scenario on the pinned container build, until the game
+; loop halted for the next frame (#214). Case I-default-win-isr is the
+; freeze probe: it fails when the ISR is not entered for 100 frames while the
+; game loop iterates; the other cases are then blocked and fail too.
 var isr_f = 0
 var isr_it = 0
 on execute @@service_interrupt@@ do
