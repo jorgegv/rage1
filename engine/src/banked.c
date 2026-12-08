@@ -16,7 +16,9 @@ void init_banked_code( void ) {
         .home_assets			= home_assets,
         .banked_assets			= banked_assets,
         .screen_pos_tile_type_data	= screen_pos_tile_type_data,
+#ifdef BUILD_FEATURE_HERO_HAS_WEAPON
         .bullet_state_data		= bullet_state_data,
+#endif
     };
     init_main_shared_data( &data );
 }
