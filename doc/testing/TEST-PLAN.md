@@ -2669,8 +2669,8 @@ run under `tests/integration/`; all use the boot capture and verdict of
   row 0; the loading screen matches). `monochrome` drew its menu border and
   intro boxes black on black (D-97, found here, fixed by #213): its references
   were made as the container captures with those cells given the game's
-  GAMEAREA_ATTR by `tests/integration/monochrome-boot/d97-ref.pl` (run after
-  `make test-update-refs`; not on the loading screen, capture 1, which is a
+  GAMEAREA_ATTR by a one-off script (run after `make test-update-refs`,
+  removed after #213; not on the loading screen, capture 1, which is a
   picture with black-on-black cells of its own), and `I-monochrome-boot.scr`
   and `I-monochrome-menu.scr` were XFAIL #213. Since #213 both PASS on host
   and container builds with those references unchanged: the menu and intro
