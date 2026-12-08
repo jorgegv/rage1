@@ -21,10 +21,16 @@
 ; WINDOW frames; then the PERF lines are logged and the run exits 0. Games
 ; that end in the window restart through the menu ("1").
 ;
-; P-01: T-states between consecutive check_flow_rules calls of one game
-;   ((CYCLE difference) / 8; the span ending a game is not one), worst and
-;   sum. The sum of a long run overflows the script's 32-bit integers, so a
-;   partial sum is logged every PARTIAL iterations and check.pl adds them up.
+; P-01: engine work per game-loop iteration: T-states between consecutive
+;   check_flow_rules calls of one game ((CYCLE difference) / 8; the span
+;   ending a game is not one), minus the time the loop spent halted waiting
+;   for the next frame (#214): from the HALT in run_main_game_loop (an
+;   instruction whose opcode is 0x76) to the interrupt that ends it. Worst
+;   and sum. The sum of a long run overflows the script's 32-bit integers, so
+;   a partial sum is logged every PARTIAL iterations and check.pl adds them
+;   up. Also the number of halts and of window frames: the loop runs at most
+;   one iteration per frame, so check.pl fails more iterations than frames
+;   (a busy loop).
 ;   D-54 probe (#199): at every entry of hero_animate_and_move, which only
 ;   do_hero_actions calls after its RUN_ONLY_ONCE_PER_FRAME guard, a correct
 ;   build has just stored current_time.frame into the guard's static; the
@@ -44,6 +50,7 @@
 ; PERF lines (check.pl):
 ;   PERF P01 PART <iterations> <sum>
 ;   PERF P01 MAX <worst>
+;   PERF P01 LOOP <window frames> <halts>
 ;   PERF P01 D54 <checks> <mismatches>
 ;   PERF P02 TRK|NOTRK <isrs> <sum> <worst>
 ;   PERF P06 HEAP <start> <top> <allocations> <failures>
@@ -68,6 +75,9 @@ var p01_prev = 0
 var p01_n = 0
 var p01_sum = 0
 var p01_max = 0
+var p01_halt = 0
+var p01_idle = 0
+var p01_halts = 0
 var d54_n = 0
 var d54_bad = 0
 
@@ -113,6 +123,8 @@ end
 ; game start: the first span of a game starts at its first iteration
 on execute @@run_main_game_loop@@ do
     set p01_have = 0
+    set p01_halt = 0
+    set p01_idle = 0
     if not started then
         set started = 1
         set t_start = FRAME + WARMUP
@@ -129,10 +141,20 @@ on frame when measuring and ( FRAME - t_start ) % WARP_EVERY == 0 and FRAME > t_
     set warp_pending = 1
 end
 
+; P-01 halted time: from the HALT to the interrupt that wakes the CPU
+on execute @@run_main_game_loop:range@@ when mem[PC] == 0x76 and not p01_halt do
+    set p01_halt = CYCLE
+    if measuring then set p01_halts = p01_halts + 1 end
+end
+on interrupt when p01_halt do
+    set p01_idle = p01_idle + CYCLE - p01_halt
+    set p01_halt = 0
+end
+
 ; P-01 span, then the screen tour's warp (both at the start of an iteration)
 on execute @@check_flow_rules@@ do
     if measuring and p01_have then
-        set d = ( CYCLE - p01_prev ) / 8
+        set d = ( CYCLE - p01_prev - p01_idle ) / 8
         set p01_sum = p01_sum + d
         set p01_n = p01_n + 1
         if d > p01_max then set p01_max = d end
@@ -143,6 +165,7 @@ on execute @@check_flow_rules@@ do
         end
     end
     set p01_prev = CYCLE
+    set p01_idle = 0
     set p01_have = 1
     if warp_pending then
         set warp_pending = 0
@@ -196,6 +219,7 @@ end
 on frame when started and FRAME >= t_end do
     if p01_n > 0 then log "PERF P01 PART ${p01_n} ${p01_sum}" end
     log "PERF P01 MAX ${p01_max}"
+    log "PERF P01 LOOP ${t_end - t_start} ${p01_halts}"
     log "PERF P01 D54 ${d54_n} ${d54_bad}"
     log "PERF P02 TRK ${trk_n} ${trk_sum} ${trk_max}"
     log "PERF P02 NOTRK ${notrk_n} ${notrk_sum} ${notrk_max}"
