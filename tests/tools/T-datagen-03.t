@@ -10,6 +10,9 @@
 # (index 1), so an unresolved name (which becomes 0) cannot pass; the
 # TRACKER_SELECT_SONG song is the third one (index 2).
 #
+# Hexadecimal values of the LIVES_*/ENEMIES_* checks and TRACKER_PLAY_FX must
+# reach the tables as written (D-64, #206).
+#
 # An unknown CHECK or DO name must be rejected by datagen with the file and
 # line: XFAIL D-13 (today datagen accepts it and the C compiler fails later).
 
@@ -133,6 +136,36 @@ sub rule_text {
         'rule table entry' );
     like( $c, qr/^struct flow_rule_s \*screen_Main_game_loop_rules\[ 1 \] = \{\n\t&all_flow_rules\[ 0 \]\n\};$/m,
         'screen GAME_LOOP rule table points to the rule' );
+}
+
+# hexadecimal values of the LIVES_*/ENEMIES_* checks and TRACKER_PLAY_FX are
+# written as given (D-64, #206: a %d format compiled them as 0)
+{
+    my @hex_checks = map { [ "$_->[0] 0x$_->[1]", "$_->[2] = 0x$_->[1]" ] } (
+        [ 'LIVES_EQUAL', '03', '.data.lives.count' ],
+        [ 'LIVES_MORE_THAN', '0A', '.data.lives.count' ],
+        [ 'LIVES_LESS_THAN', '0b', '.data.lives.count' ],
+        [ 'ENEMIES_ALIVE_EQUAL', '04', '.data.enemies.count' ],
+        [ 'ENEMIES_ALIVE_MORE_THAN', '05', '.data.enemies.count' ],
+        [ 'ENEMIES_ALIVE_LESS_THAN', '06', '.data.enemies.count' ],
+        [ 'ENEMIES_KILLED_EQUAL', '07', '.data.enemies.count' ],
+        [ 'ENEMIES_KILLED_MORE_THAN', '08', '.data.enemies.count' ],
+        [ 'ENEMIES_KILLED_LESS_THAN', '09', '.data.enemies.count' ],
+    );
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( ( map { "CHECK $_->[0]" } @hex_checks ), 'DO TRACKER_PLAY_FX 0x0C' ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'hex values: datagen exits 0' ) or diag( $res->{err} );
+    unlike( $res->{err}, qr/isn't numeric/, 'hex values: no "isn\'t numeric" warning' );
+    my $c = slurp( "$res->{gen}/datasets/dataset_0.src/main.c" );
+    my ( $ctab ) = $c =~ /^struct flow_rule_check_s flow_rule_checks_00000\[\d+\] = \{\n(.*?)^\};/ms;
+    my ( $atab ) = $c =~ /^struct flow_rule_action_s flow_rule_actions_00000\[\d+\] = \{\n(.*?)^\};/ms;
+    my @clines = split( /\n/, $ctab // '' );
+    for my $i ( 0 .. $#hex_checks ) {
+        my ( $name ) = $hex_checks[ $i ][0] =~ /^(\w+)/;
+        is( $clines[ $i ], "\t{ .type = RULE_CHECK_$name, $hex_checks[ $i ][1] },", "CHECK $hex_checks[ $i ][0]: table entry" );
+    }
+    is( $atab, "\t{ .type = RULE_ACTION_TRACKER_PLAY_FX, .data.tracker_fx.num_effect = 0x0C },\n", 'DO TRACKER_PLAY_FX 0x0C: table entry' );
 }
 
 # unknown names: rejected with file and line (D-13)
