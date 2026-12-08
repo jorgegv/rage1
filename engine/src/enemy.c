@@ -52,8 +52,11 @@ void enemy_reset_position_all( uint8_t num_enemies, struct enemy_info_s *enemies
         enemies[n].movement.data.linear.dy = enemies[n].movement.data.linear.initdy;
 
         // move enemy to initial position, only if it is active
+        // draw the first frame of the initial sequence (sequence_counter is 0 after reset)
         if ( IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state ) )
-            gfx_sprite_move_pixel( enemies[n].sprite, &game_area, g->frame_data.frames[0], enemies[n].position.x.part.integer, enemies[n].position.y.part.integer );
+            gfx_sprite_move_pixel( enemies[n].sprite, &game_area,
+                g->frame_data.frames[ g->sequence_data.sequences[ enemies[n].animation.current.sequence ].frame_numbers[0] ],
+                enemies[n].position.x.part.integer, enemies[n].position.y.part.integer );
     }
 }
 

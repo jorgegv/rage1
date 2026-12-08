@@ -62,8 +62,10 @@ void bullet_animate_and_move_all(void) {
             continue;
         }
 
-        // check for obstacles
+        // check for obstacles (a bullet spawned over one is removed at its
+        // first move, as one that moves into it)
         if (
+                GET_BULLET_FLAG( *bs, F_BULLET_BLOCKED ) ||
                 // moving right:
                 ( ( bs->dx > 0 ) && ( ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer ), 			PIXEL_TO_CELL_COORD( bs->position.x.part.integer + bi->width ) ) == TT_OBSTACLE ) ||
                                       ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer + bi->height - 1 ),	PIXEL_TO_CELL_COORD( bs->position.x.part.integer + bi->width ) ) == TT_OBSTACLE ) ) ) ||
@@ -92,6 +94,7 @@ void bullet_add( void ) {
     static struct bullet_state_data_s *bs;
     uint8_t i;
     uint8_t h_dy, v_dx;
+    uint8_t r0, c0, r1, c1;
 
     if ( game_state.bullet.active_bullets == BULLET_MAX_BULLETS )
         return;
@@ -101,7 +104,7 @@ void bullet_add( void ) {
     while ( i-- ) {
         bs = &game_state.bullet.bullets[ i ];
         if ( ! GET_BULLET_FLAG( *bs, F_BULLET_ACTIVE ) ) {
-            SET_BULLET_FLAG( *bs, F_BULLET_ACTIVE );
+            bs->flags = F_BULLET_ACTIVE;
             game_state.bullet.active_bullets++;
             h_dy = ( HERO_SPRITE_HEIGHT - game_state.bullet.height ) / 2;
             v_dx = ( HERO_SPRITE_WIDTH - game_state.bullet.width ) / 2;
@@ -137,6 +140,18 @@ void bullet_add( void ) {
             bs->position.xmax = bs->position.x.part.integer + game_state.bullet.width - 1;
             bs->position.ymax = bs->position.y.part.integer + game_state.bullet.height - 1;
             bs->delay_counter = game_state.bullet.movement.delay;
+
+            // the move checks only the cells beyond the box: check the cells
+            // under the spawn box here
+            r0 = PIXEL_TO_CELL_COORD( bs->position.y.part.integer );
+            c0 = PIXEL_TO_CELL_COORD( bs->position.x.part.integer );
+            r1 = PIXEL_TO_CELL_COORD( bs->position.ymax );
+            c1 = PIXEL_TO_CELL_COORD( bs->position.xmax );
+            if ( ( GET_TILE_TYPE_AT( r0, c0 ) == TT_OBSTACLE ) ||
+                    ( GET_TILE_TYPE_AT( r0, c1 ) == TT_OBSTACLE ) ||
+                    ( GET_TILE_TYPE_AT( r1, c0 ) == TT_OBSTACLE ) ||
+                    ( GET_TILE_TYPE_AT( r1, c1 ) == TT_OBSTACLE ) )
+                SET_BULLET_FLAG( *bs, F_BULLET_BLOCKED );
 
             // slot found, set game event and return
             SET_GAME_EVENT( E_BULLET_WAS_SHOT );
