@@ -37,7 +37,9 @@
 #   -anim     a HARMFUL and an OBSTACLE with ANIMATION_DELAY, SEQUENCE_DELAY
 #             and SEQUENCE get an animated btile record like a DECORATION:
 #             their position in the screen's btile table, the two delays and
-#             the index of the sequence in the btile's SEQUENCE order
+#             the index of the sequence in the btile's SEQUENCE order, as both
+#             initial_sequence and current sequence (map_draw_screen() resets
+#             the animation to initial_sequence: D-59, fixed in #201)
 #   -png      PNG transformations: a btile's PNG_HMIRROR=1, PNG_VMIRROR=1 and
 #             PNG_ROTATE=1 (90 degrees counter-clockwise, doc/DATAGEN.md), a
 #             sprite's PNG_DATA and PNG_MASK HMIRROR=1 / VMIRROR=1: the game
@@ -213,8 +215,8 @@ for my $g ( @games ) {
     is( $res->{status}, 0, 'anim: datagen exits 0' ) or diag( $res->{err} );
     my ( $tab ) = slurp( "$res->{gen}/game_data.c" ) =~ /^struct animated_btile_s screen_Main_animated_btiles\[ \d+ \] = \{\n(.*?)^\};/ms;
     my @got = map { /^\t\{ \.btile_id = \d+, (.*) \},$/ ? $1 : $_ } split( /\n/, $tab // '' );
-    is_deeply( \@got, [ map { sprintf( '.btile_pos_id = %d, .anim.delay_data.frame_delay = %d, .anim.delay_data.sequence_delay = %d, .anim.current.sequence = %d',
-        1 + $_, @{ $anim[ $_ ] }[ 1, 2, 4 ] ) } 0 .. $#anim ], 'T-datagen-07-anim: HARMFUL and OBSTACLE animated btile records' );
+    is_deeply( \@got, [ map { sprintf( '.btile_pos_id = %d, .anim.delay_data.frame_delay = %d, .anim.delay_data.sequence_delay = %d, .anim.sequence_data.initial_sequence = %d, .anim.current.sequence = %d',
+        1 + $_, @{ $anim[ $_ ] }[ 1, 2, 4, 4 ] ) } 0 .. $#anim ], 'T-datagen-07-anim: HARMFUL and OBSTACLE animated btile records' );
 }
 
 # PNG transformations.  An image is a list of rows of '.' (black), 'W'
