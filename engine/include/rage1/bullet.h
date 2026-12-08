@@ -66,6 +66,7 @@ void bullet_redraw_all( void );
 #define F_BULLET_ACTIVE		0x01
 #define F_BULLET_NEEDS_REDRAW	0x02
 #define F_BULLET_MOVE_OFFSCREEN	0x04
+#define F_BULLET_BLOCKED	0x08	// spawned over an obstacle, removed at its first move
 
 #define IS_BULLET_ACTIVE(s)		(GET_BULLET_FLAG((s),F_BULLET_ACTIVE))
 #define BULLET_NEEDS_REDRAW(s)		(GET_BULLET_FLAG((s),F_BULLET_NEEDS_REDRAW))
