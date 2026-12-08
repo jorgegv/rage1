@@ -1100,7 +1100,8 @@ each file below has the details.
   reports it `SKIP #199` when its in-guest probe finds the miscompile: a SKIP
   verdict is never matched against the XFAIL list, so no XPASS. testlib fails
   a run whose cases are all SKIP, so such a scenario keeps one judged case
-  (`I-default-win-probe`). Where whether a correct build shows such a
+  (`I-default-win-probe`), which since the engine workaround of #199 FAILs
+  on such a build (a D-54 regression). Where whether a correct build shows such a
   defect depends on its layout (D-101 in the task 41 tests), the case is not
   listed: the script reports the in-guest verdict `XFAIL #<issue>` when its
   probe saw the defect (§3.3), and a `<id>.scr` case it reports itself is not
@@ -1496,8 +1497,8 @@ every 3 moves (the first change after a restart within 3), does not change
 while blocked; at each release the steady frame of the last direction
 (`STEADY_FRAMES` set to frames outside each walk sequence) is set with a
 redraw, once. U-hero-06 (`int_step`): at the warp, `last_frame_ptr` (what
-`hero_draw()` drew) is one of the hero's frames: NULL, XFAIL D-08 on all
-four targets. U-hero-07 (`int_step`): the iterations between the first
+`hero_draw()` drew) is one of the hero's frames: before #224 it was NULL,
+XFAIL D-08 on all four targets; it passes on all four since the fix. U-hero-07 (`int_step`): the iterations between the first
 overlap of the item cell (approached from below, so the extra SP1 row and
 column of D-19 do not matter) and the pickup; reports `SKIP #170` with the
 measurement (today 1 iteration). U-hero-08 (`int_step`): the hero starts at
@@ -1687,16 +1688,14 @@ slots and back to 0. `U-bullet-01-frame` (`always`, `autofire`): the
 rates in real time, one tick per iteration: a bullet tick in every
 iteration; the reload counter down by exactly one in every iteration in
 which it can count down (a reload pending, the gun armed, a free slot);
-a due shot never late. D-54 depends on the toolchain (the host's z88dk v23854 miscompiles
-`RUN_ONLY_ONCE_PER_FRAME`, the CI container's v22110 does not), so the
-case is gated by an in-guest probe of the compiler, as in `game_state`
-(#155): the macro's pattern on a `struct time_s` of the test's own, called
-with frames 1, 1, 2, 2, must run twice and keep 2 (check 90, got = runs
-<< 8 | value kept; the miscompile gives 0x0301). When the probe shows the
-miscompile the case reports `SKIP #199` with the measurement; otherwise
-its checks run normally (PASS with the container's build; a mutant that
-moves the bullets every other frame, or one that counts the reload down
-every other frame, makes it FAIL). `U-bullet-01-blank`: the hero pushed against a one-cell wall
+a due shot never late (a mutant that moves the bullets every other
+frame, or one that counts the reload down every other frame, makes it
+FAIL). D-54 depended on the toolchain (the host's z88dk v23854
+miscompiled the original `RUN_ONLY_ONCE_PER_FRAME`, the CI container's
+v22110 did not), so the case was first gated by an in-guest probe of the
+compiler (`SKIP #199` on the host); #199 rewrote the macro so that both
+compile it right, and removed the probe: the case is judged on every
+build. `U-bullet-01-blank`: the hero pushed against a one-cell wall
 fires into it: the bullet must vanish, not appear over the wall (XFAIL
 D-58). U-bullet-02 (`always`, `autofire`): a shot only with the reload
 counter at 0, which is then set to `RELOAD_DELAY` and counts down one per
@@ -1730,8 +1729,8 @@ the engine's low-memory symbols below 0xC000 (B-16a), which is why the
 oracle's self-checks are a table and the fire steps share one press
 routine. `always@128:sp1` puts `sprite_free` at 0xBE39 with the host's
 z88dk (v23854) and at 0xBEF9 with the CI container's (v22110), 263 bytes
-below the limit; the verdicts are the same with both toolchains except
-`U-bullet-01-frame` (SKIP #199 on the host, PASS in the container).
+below the limit; the verdicts are the same with both toolchains (before
+#199, `U-bullet-01-frame` was SKIP #199 on the host).
 
 ### 6.8 `map`
 
@@ -1761,9 +1760,10 @@ DATAGEN.md (`SCREEN`, `HOTZONE`, `BACKGROUND`, `TITLE`, `WARP_TO_SCREEN`
 with an omitted `DEST_HERO_X/Y` keeping that coordinate): btile pixels and
 attributes from the `.gdata`, ROM glyphs for the title (SP1 maps character
 codes to the ROM font), hotzone and warp coordinates from the screens and
-rules. The hero never moves by input, so its frame pointer would stay NULL
-(D-08) and JSP would park its sprite and pick up nothing; the program gives
-it the frame `hero_reset_position()` draws before placing it. Variant
+rules. The hero never moves by input, so before #224 its frame pointer
+stayed NULL (D-08) and JSP would park its sprite and pick up nothing; the
+program gives it the frame `hero_reset_position()` draws before placing it
+(a no-op since the fix). Variant
 `base` (48:sp1, 128:sp1, 128:jsp): U-map-08 at game start (initial screen
 `Screen01`, not `Screen00`, the first defined one: hero position and
 markers); U-map-02 (switch iteration: Screen01's GAME_LOOP rule that asked
@@ -1910,11 +1910,11 @@ The 128K builds have little room left: the home code of the program must
 stay below 0xC000 (B-16a), so `btile_tests.c` is kept small (no screen
 snapshots; one generic cell comparison).
 
-Toolchain note: the host z88dk v23854 miscompiles
-`RUN_ONLY_ONCE_PER_FRAME`, so a once-per-frame step is sometimes skipped
-(#199, D-54); the CI container's v22110 compiles it right. Counting the
-animation schedule in animation ticks makes U-btile-03 give the same
-verdict on both.
+Toolchain note: the host z88dk v23854 miscompiled the original
+`RUN_ONLY_ONCE_PER_FRAME`, so a once-per-frame step was sometimes skipped
+(D-54, fixed by #199); the CI container's v22110 compiled it right.
+Counting the animation schedule in animation ticks makes U-btile-03 give
+the same verdict on both regardless.
 
 ### 6.10 `inventory`
 
@@ -1941,8 +1941,8 @@ screen 3 iterations later; GAME_LOOP rules on user flags warp between the
 screens. Waits count events, not ticks (D-54, #199; pickup timing is not
 asserted, D-09, #170); the hook ends with a `HALT`, so the iteration bounds
 (100 for a grab) are bounds in time too; no verdict depends on how many
-times a per-frame step runs in a frame, so it is the same with the host's
-z88dk (miscompiles D-54) and the CI container's. Every iteration is checked against
+times a per-frame step runs in a frame, so it was the same with the host's
+z88dk (which miscompiled D-54 before #199) and the CI container's. Every iteration is checked against
 a model: the owned mask changes only in an item step, by exactly the item's
 `INVENTORY_ITEM_<NAME>` bit (the documented way to name an item; the
 program checks that the 16 are different single bits covering 0xFFFF), with
@@ -2078,10 +2078,10 @@ short-circuit with call counts (rule 200), three actions and three rules in
 order (201, 202), and two identical rules (deduplicated by datagen) that
 run twice on `Screen01` and once on `Screen02` (203). U-flow-03-hex
 (XFAIL #206, D-64): `LIVES_EQUAL 0x03` never fires with 3 lives. Waits count
-iterations and events; the hook ends with a `HALT`. The host's z88dk
-miscompiles `timer_update_all_timers()` (`engine/src/timer.c:33-35`) the
-way #199 describes (`last_sec` gets `sec − last_sec`), so with it
-`game_time` grows in every iteration, not every second: the GAME_TIME rows
+iterations and events; the hook ends with a `HALT`. Before #199 the
+host's z88dk miscompiled `timer_update_all_timers()` (`engine/src/timer.c`)
+the way #199 describes (`last_sec` got `sec − last_sec`), so with it
+`game_time` grew in every iteration, not every second: the GAME_TIME rows
 of U-flow-03 set the value again less what it changed by between the hook
 and the rules, so no verdict depends on it. Each case was shown to fail on
 a mutated scratch copy of the engine (one mutation per check and action
@@ -2149,17 +2149,15 @@ iteration of each game; game 2 starts more than a second after game 1's
 last timer update (the GAME_OVER and GAME_END hooks wait 60 frames) and
 gets 1 there. U-game_state-06-rate: over the first 300 ticks of game 1,
 `game_time` minus its value at the first iteration is within 1 of
-ticks / 50. The z88dk of the development host miscompiles
-`timer_update_all_timers()` (`engine/src/timer.c`) the way it miscompiles
-`RUN_ONLY_ONCE_PER_FRAME` (D-54, #199: it stores `sec - last_sec`), so on
-host builds `game_time` counts iterations from the second second on; the
-CI container's z88dk compiles it right. The guest therefore runs a probe
-of the same shape (a struct field compared with a static last value,
-stored when different) on the sequence 1, 1, 2, 2: if it runs 3 times or
-keeps 1, the build has the #199 miscompile and the case reports
-`SKIP #199 probe: stored diff` with what it measured; otherwise its
-verdict stands (container builds: PASS). The probe tests the compiler, not
-the engine. The pause, the 60 HALTs and the 300-tick window must all have
+ticks / 50. The z88dk of the development host miscompiled
+`timer_update_all_timers()` (`engine/src/timer.c`) the way it miscompiled
+`RUN_ONLY_ONCE_PER_FRAME` (D-54: it stored `sec - last_sec`), so on host
+builds `game_time` counted iterations from the second second on; the CI
+container's z88dk compiled it right. The case was first gated by a guest
+probe of the compiler (`SKIP #199 probe: stored diff` on the host); #199
+rewrote both engine functions to store the value before comparing, which
+both toolchains compile right, and removed the probe: the case is judged
+on every build. The pause, the 60 HALTs and the 300-tick window must all have
 taken place in game 1 (a game cut short fails U-game_state-04, -06 and
 -06-rate instead of passing them). U-game_state-07 is checked by the script at every
 `check_game_pause` entry and reported at `rt_done` (at least 100
@@ -2271,8 +2269,9 @@ HL, and the edge count within ±10 % of the reference. U-sound-07 compares
 the intervals of every section. U-sound-03: the effects take at least 150
 ticks while `game_time` moves by 1 or 2 across that iteration, the
 intended drift (Q6c). `game_time` is updated once per iteration, so the
-check holds on both toolchains (with #199 it counts iterations; the step
-across one iteration is still 1) and needs no probe. *Trackers.* From
+check holds on both toolchains (with the D-54 miscompile, before #199, it
+counted iterations; the step across one iteration is still 1) and needs no
+probe. *Trackers.* From
 `USER_GAME_INIT` (every HALT is one interrupt and one player tick; the
 script logs a `TICK` at each `service_interrupt`): section 1 is
 `IN_GAME_SONG` from the engine's own `tracker_start` for the whole song
@@ -2602,7 +2601,7 @@ checked-in reference.
 | I-&lt;game&gt;-boot | P1 | every game boots to gameplay: `run_main_game_loop` reached within its frame bound, guards clean, `.scr` of the first gameplay screen (§3.8) (replaces `tests/00regression/minimal`; `tests/00regression/` removed by task 10, #133); `sub_bufs_*` with their loading key presses |
 | I-&lt;game&gt;-menu | P2 | `default`, `default_jsp`, `monochrome`, `vortex2`: `.scr` of loading screen, menu, intro; menu options 2 (Kempston), 3 (Sinclair) and 4 (redefine, default/default_jsp only) lead to a playable game: `run_main_game_loop` reached and the hero moves under the selected controller |
 | I-minimal-release | P2 | the release build of `minimal` (no DEBUG_AREA, §4.1) boots to gameplay |
-| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune. As built (#163): `MUTATES=1`, `hero_handle_hit` returns at once (the diagonal ghosts cover the whole game area, no route avoids them); the hero hunts the 6 enemies and walks a fixed route of waypoints. Cases `I-default-win` (end through `my_game_end_screen` with `F_GAME_END`, all items, all enemies, then the menu), `-kills` (killed + alive = 6, kills grow by 1, the flag iff 6), `-items` (the flag iff items 0x0003; `ExitGame` active, `Wall1`/`Wall2` gone and user flag 0x02 one iteration later), `-exit` (with all items and 2 enemies alive, 20 iterations over `ExitGame` do not end the game), `-screens` (5 warps land on their `DEST_*`; leaving Screen03 enables `HiddenTree` and adds 3 to flow var 0 on entering Screen01). Lives are not asserted: Screen01's `E_ENEMY_WAS_HIT` rules are GAME_LOOP rules, which cannot see events (U-flow-06); Screen03 is entered only once `game_time` ≥ 10, so its `GAME_TIME_LESS_THAN 10` rule never fires on either toolchain (#199). Found D-101 (#214): on the pinned container build the game freezes on the way (route step 15). Case `I-default-win-isr` is the freeze probe (no ISR entry for 100 frames while the loop runs); on a correct build it and the five cases it blocks fail and are listed XFAIL #214 (they XPASS once D-101 is fixed). A #199 probe in the guest (`hero_animate_and_move`, called only after `do_hero_actions`' per-frame guard, running again in an already handled `current_time.frame` in more than 1 of 20 calls: 334 of 1945 on the host, at most 1 of ~2000 on correct builds) marks builds with the miscompile, which never freeze: there the script reports those six cases SKIP #199, which overrides the XFAIL listing (§3.10). `I-default-win-probe` reports the probe itself and is always judged (a run whose cases are all SKIP fails). Since #214 (the game loop halts until the next frame when an iteration did not cross one) the six cases PASS on container builds and the XFAIL entries are gone; the loop runs about one iteration per frame, so the host's miscompiled guard rarely repeats a frame either (host: 2 of 1948 calls), the probe judges host builds correct, and their six cases PASS too. The repeat probes of `I-default-trace`, `I-default_jsp-trace` and `I-monochrome-screens` behave the same |
+| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune. As built (#163): `MUTATES=1`, `hero_handle_hit` returns at once (the diagonal ghosts cover the whole game area, no route avoids them); the hero hunts the 6 enemies and walks a fixed route of waypoints. Cases `I-default-win` (end through `my_game_end_screen` with `F_GAME_END`, all items, all enemies, then the menu), `-kills` (killed + alive = 6, kills grow by 1, the flag iff 6), `-items` (the flag iff items 0x0003; `ExitGame` active, `Wall1`/`Wall2` gone and user flag 0x02 one iteration later), `-exit` (with all items and 2 enemies alive, 20 iterations over `ExitGame` do not end the game), `-screens` (5 warps land on their `DEST_*`; leaving Screen03 enables `HiddenTree` and adds 3 to flow var 0 on entering Screen01). Lives are not asserted: Screen01's `E_ENEMY_WAS_HIT` rules are GAME_LOOP rules, which cannot see events (U-flow-06); Screen03 is entered only once `game_time` ≥ 10, so its `GAME_TIME_LESS_THAN 10` rule never fires on either toolchain (#199). Found D-101 (#214): on the pinned container build the game freezes on the way (route step 15). Case `I-default-win-isr` is the freeze probe (no ISR entry for 100 frames while the loop runs); on a correct build it and the five cases it blocks fail and are listed XFAIL #214 (they XPASS once D-101 is fixed). A #199 probe in the guest (`hero_animate_and_move`, called only after `do_hero_actions`' per-frame guard, running again in an already handled `current_time.frame` in more than 1 of 20 calls: 334 of 1945 on the host, at most 1 of ~2000 on correct builds) marks builds with the miscompile, which never freeze: there the script reports those six cases SKIP #199, which overrides the XFAIL listing (§3.10). `I-default-win-probe` reports the probe itself and is always judged (a run whose cases are all SKIP fails). Since #214 (the game loop halts until the next frame when an iteration did not cross one) the six cases PASS on container builds and the XFAIL entries are gone; the loop runs about one iteration per frame, so the host's miscompiled guard rarely repeats a frame either (host: 2 of 1948 calls), the probe judges host builds correct, and their six cases PASS too. The repeat probes of `I-default-trace`, `I-default_jsp-trace` and `I-monochrome-screens` behave the same. Since #199 (the engine workaround of D-54) the host's guard is compiled right as well, and a probe that finds more than 1 repeat in 20 FAILs as a D-54 regression; with one iteration per frame these repeat probes would hardly catch one, so the regression check that counts is P-01's D-54 probe (§8), which checks the value the guard stores |
 | I-default-lose | P1 | lose all lives → game over → menu → start again; second game state equals the first. As built (#163): game 1 walks over the 4 crumbs (state to reset), then chases Screen02's ghost until 3 deaths; after each death lives − 1, hero at (20,20), ghost at (50,108); the 3rd sets `F_GAME_OVER` and ends through `my_game_over_screen`; the second `run_main_game_loop` entry still sees `F_GAME_OVER`; at the second `check_flow_rules` hit of each game 17 values must be equal (lives, game and user flags, items, killed, alive, screen, hero position and flags, bullets, first enemy's position, crumb counter, flow var 0, two sums over 36 bytes of asset states); `game_time` is not compared (#199). D-37 not reproduced (no hang, correct second game) |
 | I-get_weapon-knife | P1 | cannot shoot before the Knife is grabbed, can afterwards. As built (#163): SPACE pulsed (4 frames down, 6 up) all along; at least 6 pulses before the grab give no shot (an increase of `active_bullets` between `check_flow_rules` hits) with `F_HERO_CAN_SHOOT` clear; `F_HERO_CAN_SHOOT` is set at the iteration after `inventory_add_item`, and a shot follows |
 | I-damage_mode-health | P1 | health display updates, immunity, death at 0 health. As built (#163): the hero chases the ghost (also while immune) until it dies: hits 1-4 take health 10 → 2 by 2 with `F_HERO_IMMUNE` set and `immunity_timer` 100; at every iteration `F_HERO_IMMUNE` iff the timer is not 0; no hit while immune although the hero overlaps the ghost then; hit 5 takes a life and resets health to 10, hero and ghost; `my_hero_display_health` runs at the start and after each hit with the new health, and character cells 3-5 of row 0 show its 3 digits (pixel bytes against `cinema.ch8`, in the guest) |
@@ -2750,7 +2749,8 @@ directory's name.
   does: some correct builds of `default` freeze on the way back (route step
   9), which ones depending on the code layout (table below). The pair
   carries `I-default-win`'s two probes, and `postcheck.sh` reports three
-  cases per game: `<id>-probe` (the #199 probe, always judged), `<id>-isr`
+  cases per game: `<id>-probe` (the #199 probe, always judged; since #199
+  it FAILs when it finds the miscompile, a D-54 regression), `<id>-isr`
   (the freeze probe) and `<id>` (the trace). A frozen walk reports `-isr`
   and the trace as the in-guest verdict `XFAIL #214` (§3.3; a truncated
   trace is not compared), an unfrozen one judges both; on a build the #199
@@ -2799,8 +2799,9 @@ directory's name.
   `NOBUILD=1`. The audio, bindata and screens verdicts equal the host's;
   the three `I-monochrome-screens` captures are byte-identical everywhere,
   and every trace that ran to the end is identical. The verdicts differ only
-  by the probes: SKIP #199 on the host, PASS or XFAIL #214 on correct builds.
-  Freeze probe (`-isr`) per build:
+  by the probes: SKIP #199 on the host, PASS or XFAIL #214 on correct builds
+  (measured before #199; since its engine workaround host builds are correct
+  builds too). Freeze probe (`-isr`) per build:
 
   | build | `I-default-trace` | `I-default_jsp-trace` | `I-monochrome-screens` |
   |---|---|---|---|
@@ -2900,17 +2901,18 @@ copy them). The run, with no wait on game state:
   ones (about 4 per frame); it now counts only iterations that run them, so
   the averages are 1.02 (`default_jsp`, whose iterations already took
   about 3 frames) to 13 times the old ones while the worst is
-  unchanged. The figures depend on D-54: **the budgets come from the CI
+  unchanged. The figures depended on D-54: **the budgets come from the CI
   container's builds** (z88dk v22110; JNEXT 1.5.1 and 1.5.0 give the same
-  figures), and a build whose **D-54 probe** shows the host z88dk's
-  miscompile reports `P-01 SKIP #199` with its figures. The probe, on the
+  figures), and a build whose **D-54 probe** shows the miscompile reports
+  `P-01 FAIL` (a regression of the #199 engine workaround; before #199 the
+  host's builds reported `P-01 SKIP #199`) with its figures. The probe, on the
   game's own code (no guest code can be added to a shipped game): at every
   entry of `hero_animate_and_move`, which only `do_hero_actions` calls past
   its `RUN_ONLY_ONCE_PER_FRAME` guard, the guard's static
   (`_do_hero_actions___last_frame_<n>`, from `main.map`) must equal
-  `current_time.frame`; more than half mismatched means D-54 (host: all, or all
-  but one, of 980–15 000 checks; container: 0–7 of 980–2900, an ISR between
-  the store and the call).
+  `current_time.frame`; more than half mismatched means D-54 (host before
+  #199: all, or all but one, of 980–15 000 checks; container: 0–7 of
+  980–2900, an ISR between the store and the call).
 - **P-01 budgets are maxima over builds (#216).** Until #217 fixed D-02,
   container builds of one commit differed in data layout (datagen's output
   order); since #217 every clean build of a commit gives the same `game.tap`,
@@ -2962,7 +2964,7 @@ copy them). The run, with no wait on game state:
   builds: P-01 passed on all 13 games each time (39 PASS per build), the
   highest figure +0.23 % over its budget (`vortex2` average). Busy-loop check: a mutant without the halt fails
   `P-01-minimal` (14 843 iterations in 3000 frames, 0 halts; host build,
-  the check comes before the D-54 SKIP); on a correct container build
+  the check comes before the D-54 check); on a correct container build
   every game runs fewer iterations than frames (`default_jsp` 988 with 24
   halts, `minimal` 2883 with 2851). On a game whose iterations take more
   than a frame anyway (the host's `default`) a missing halt is not seen,
@@ -3442,7 +3444,7 @@ D-53 (§1).
 | D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick); fixed (#222: the cell loop only notes a HARMFUL cell, one `hero_handle_hit()` after the loop) | U-damage-02 |
 | D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
 | D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
-| D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code | U-hero-06 |
+| D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code; fixed (#224: `hero_reset_position()` sets `last_frame_ptr` to the steady down frame it draws) | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets) | U-enemy-03 |
 | D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`) | U-btile-06 |
@@ -3488,7 +3490,7 @@ D-53 (§1).
 | D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
 | D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run (`B-01@default@noweapon`, `B-01@default_jsp@noweapon`); fixed (#193: the `.bullet_state_data` initializer in `init_banked_code()` is guarded by `BUILD_FEATURE_HERO_HAS_WEAPON`, as the banked bullet code that reads it already is) | B-01 (`<game>@noweapon`, §4) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
-| D-54 | game loop | `RUN_ONLY_ONCE_PER_FRAME` (`engine/include/rage1/game_loop.h:37`) is compiled by the host's z88dk (v23854, SDCC 4.5.0 #15242, with and without `-SO3`) as `ld a,(_current_time+3); ld hl,_last; sub a,(hl); ret z; ld (_last),a`: it stores frame − last instead of the frame, so `move_enemies`, `move_bullets`, `do_hero_actions`, `check_collisions` and `animate_btiles` (`engine/src/game_loop.c`) run twice in one frame or skip one; written as `(uint8_t)(last ^ frame) == 0` it compiles correctly. The CI container's z88dk (v22110) compiles the macro correctly; U-bullet-01-frame probes the compiler in the guest and reports `SKIP #199` only when the probe shows the miscompile; found by task 27; #199 | run | U-bullet-01-frame (SKIP) |
+| D-54 | game loop | `RUN_ONLY_ONCE_PER_FRAME` (`engine/include/rage1/game_loop.h:37`) is compiled by the host's z88dk (v23854, SDCC 4.5.0 #15242, with and without `-SO3`) as `ld a,(_current_time+3); ld hl,_last; sub a,(hl); ret z; ld (_last),a`: it stores frame − last instead of the frame, so `move_enemies`, `move_bullets`, `do_hero_actions`, `check_collisions` and `animate_btiles` (`engine/src/game_loop.c`) run twice in one frame or skip one; written as `(uint8_t)(last ^ frame) == 0` it compiles correctly. The CI container's z88dk (v22110) compiles the macro correctly. The host's v23854 also miscompiles the "read into a local first" form, `volatile`, and `timer_update_all_timers()` (`engine/src/timer.c`, same shape: it stores `sec - last_sec`). Found by task 27. **Fixed (#199)**: the macro and `timer_update_all_timers()` store the value before comparing (`prev = last; last = frame; if ( prev == last ) return;`), which both toolchains compile right (checked in the generated asm); the compiler probes of `bullet` and `game_state` removed, and the tier I and P-01 probes FAIL on a regression (since #214's halt the loop runs about one iteration per frame, so the tier I repeat probes hardly see a miscompiled guard; P-01's D-54 probe, which checks the stored value, is the one that catches it) | run; fixed (#199) | U-bullet-01-frame, U-game_state-06-rate, P-01 (D-54 probe), the tier I `-probe` cases |
 | D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197 | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets) | U-enemy-01-bounds |
 | D-56 | enemy | `enemy_reset_position_all()` (`engine/src/enemy.c:56`) draws sprite frame 0, not the first frame of the enemy's `INITIAL_SEQUENCE`, at game start and after a hero death: an enemy whose initial sequence does not start at frame 0 shows the wrong frame until its first redraw (a static one for `ANIMATION_DELAY` ticks); found by task 26; #198 | run (`U-enemy-05-frame`, all four targets) | U-enemy-05-frame |
 | D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile`; #203 | run (B-01@home_btile on 128:sp1) | B-01@home_btile, U-map-08-home |
@@ -3569,12 +3571,12 @@ days. Definition of done for every task that adds tests: the tests run in
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
-27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54) and `U-bullet-01-blank` (XFAIL #200, D-58); defects found: D-54, D-58 (§10).
+27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (XFAIL #200, D-58); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp (until #183 fixed it); defects found: D-57 (#203), D-63 (#204) (§10).
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
-32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turns into SKIP #199 on builds whose z88dk miscompiles `timer_update_all_timers()` (the host's; PASS in the CI container); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02.
+32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turned into SKIP #199 on builds whose z88dk miscompiled `timer_update_all_timers()` (the host's; PASS in the CI container; the probe removed by #199); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02.
 33. (S) `controller`. As built (#156): §6.13 "As built"; all five cases pass (no defect found); U-controller-04 redefines the keys from the game-loop code, not the menu.
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81, #210 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel; fixed in #210, the XFAIL removed); U-sound-03 is toolchain-independent (no #199 probe).
 35. (M) `banking`. As built (#158): §6.15 "As built"; the script reports U-banking-01 (0x7FFD writes, paged bank, IFF1) and `postcheck.pl` U-banking-02, -05 and -06 (dataset dumps, banked function list, snapshot); U-banking-06 compares the AY writes of two windows of the same run instead of a reference; new case `U-banking-02-init` XFAIL D-85, #209 (new: `init_datasets()` does not load dataset 0); U-banking-03 (`maxds`, a static padding of dataset 1 under a heap enlarged by 24 enemies) XFAIL D-01 with `B-04@maxds`, `B-08@maxds`; the tier B `maxds` build is kept (§4).

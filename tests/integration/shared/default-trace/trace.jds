@@ -117,7 +117,8 @@ end
 ; #199 probe, as in I-default-win: hero_animate_and_move runs only after
 ; do_hero_actions' RUN_ONLY_ONCE_PER_FRAME guard, so a correct build never
 ; runs it twice in one current_time.frame (bar a stray repeat); the host
-; z88dk's miscompile repeats in ~17% of the calls (judged above 1 in 20)
+; z88dk's miscompile (D-54, before #199) repeated in ~17% of the calls
+; (judged a regression above 1 in 20)
 var p199_n = 0
 var p199_rep = 0
 var p199_f = 255

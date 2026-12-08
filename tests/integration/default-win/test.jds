@@ -19,8 +19,8 @@
 ; Cases (all reported at the end: back at the menu, a game over, or the
 ; D-101 freeze; on a build with the #199 miscompile every case is SKIP #199,
 ; see the probe below):
-;   I-default-win-probe    the #199 probe measured at least 20 calls (always
-;                          judged; it tells the builds apart)
+;   I-default-win-probe    the #199 probe measured at least 20 calls, at
+;                          most 1 in 20 repeats (FAIL: a D-54 regression)
 ;   I-default-win-isr      the ISR keeps running (D-101 freeze probe)
 ;   I-default-win          the game ends through my_game_end_screen (and never
 ;                          through my_game_over_screen) with F_GAME_END,
@@ -314,10 +314,11 @@ end
 ; its RUN_ONLY_ONCE_PER_FRAME guard, so on a correct build it never runs twice
 ; with the same current_time.frame (struct time_s: hour, min, sec, frame,
 ; ...), bar a stray repeat (seen once in ~2000 calls on a correct build). The
-; host z88dk's miscompile (#199) repeats in ~17% of the calls; a build is
-; judged miscompiled above 1 in 20: such a build runs the per-frame steps without the
-; ISR, so it cannot show D-101, and every case reports SKIP #199 instead of a
-; verdict (an in-guest SKIP overrides the XFAIL listing).
+; host z88dk's miscompile (D-54, before the #199 workaround) repeated in ~17%
+; of the calls; a build is judged miscompiled above 1 in 20: -probe FAILs (a
+; D-54 regression), and as such a build runs the per-frame steps without the
+; ISR, so it cannot show D-101, every other case reports SKIP #199 instead of
+; a verdict (an in-guest SKIP overrides the XFAIL listing).
 var p199_n = 0
 var p199_rep = 0
 var p199_f = 255
@@ -347,9 +348,9 @@ on frame when fin != 0 and done == 0 do
     ; little to tell the builds apart
     if p199_n >= 20 then
         if p199_rep * 20 > p199_n then
-            log "CASE I-default-win-probe PASS #199 build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+            log "CASE I-default-win-probe FAIL D-54 (#199) regression: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
         else
-            log "CASE I-default-win-probe PASS correct build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+            log "CASE I-default-win-probe PASS ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
         end
     else
         log "CASE I-default-win-probe FAIL only ${p199_n} guarded calls measured"

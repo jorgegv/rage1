@@ -90,6 +90,7 @@ void hero_reset_position(void) {
     game_state.hero.animation.current_frame = 0;
 
     // set pointer to steady frame down
+    game_state.hero.animation.last_frame_ptr = home_assets->all_sprite_graphics[ HERO_SPRITE_ID ].frame_data.frames[ HERO_SPRITE_STEADY_FRAME_DOWN ];
     SET_HERO_FLAG( game_state.hero, F_HERO_STEADY );
     game_state.hero.movement.last_direction = MOVE_DOWN;
 
@@ -99,7 +100,7 @@ void hero_reset_position(void) {
     gfx_sprite_move_pixel(
         game_state.hero.sprite,
         &game_area,
-        home_assets->all_sprite_graphics[ HERO_SPRITE_ID ].frame_data.frames[ HERO_SPRITE_STEADY_FRAME_DOWN ],
+        game_state.hero.animation.last_frame_ptr,
         game_state.hero.position.x.part.integer,
         game_state.hero.position.y.part.integer
     );
