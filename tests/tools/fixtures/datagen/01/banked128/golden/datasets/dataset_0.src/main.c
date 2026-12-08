@@ -38,8 +38,6 @@ uint8_t *btile_Block_frame_0_tiles[ 1 ] = {
 uint8_t btile_Block_frame_0_attrs[ 1 ] = {
 	INK_YELLOW | PAPER_BLACK
 };
-#define BTILE_BLOCK	( &home_assets->all_btiles[ 0 ] )
-#define BTILE_ID_BLOCK	0
 
 // End of Big tile 'Block'
 
