@@ -14,8 +14,8 @@
 // list of phases, puts the hero where a phase needs it
 // (hero_set_position_x/y and a redraw, as the warp code does), and asks the
 // flow rules of game_data/flow/ for screen changes and state changes
-// through user flags (a warp asked from the hook itself would be lost,
-// TEST-PLAN.md D-03). Every rule of interest calls the custom action
+// through user flags (a warp asked from the hook itself was lost before
+// #220, TEST-PLAN.md D-03). Every rule of interest calls the custom action
 // map_trace(code), which records the code; the hook takes the codes of its
 // iteration (the flow rules run before it) and clears the buffer, so each
 // iteration sees exactly the rules that ran in it. A screen is recognised
@@ -738,7 +738,8 @@ static void phase_base( void ) {
 #ifdef TEST_VARIANT_lost_warp
 // U-map-03: WARP_TO_SCREEN from an __EVENTS__ rule (on E_BULLET_WAS_SHOT)
 // and from Screen05's ENTER_SCREEN rule after a screen switch must take
-// effect: the game ends up on Screen04 at (120,120) (D-03). U-map-03-exit:
+// effect: the game ends up on Screen04 at (120,120) (D-03, fixed in #220).
+// U-map-03-exit:
 // a warp asked by Screen06's EXIT_SCREEN rule while leaving for Screen02
 // (under investigation, #171): checked here as two warps, Screen02 entered
 // and then Screen04; today the warp in progress is redirected to Screen04

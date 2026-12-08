@@ -208,8 +208,11 @@ void run_main_game_loop(void) {
       // check if game has been paused (press 'y')
       check_game_pause();
 
-      // reset all loop flags and game events for a clear iteration
-      RESET_ALL_LOOP_FLAGS();
+      // reset all loop flags and game events for a clear iteration, but
+      // keep a pending warp: it may have been asked after check_flow_rules()
+      // in the previous iteration (__EVENTS__ rules, ENTER_SCREEN rules after
+      // a switch), and check_flow_rules() below consumes it
+      game_state.loop_flags &= F_LOOP_WARP_TO_SCREEN;
       RESET_ALL_GAME_EVENTS();
 
       // check flow rules before the regular ones. We trust the user :-)
