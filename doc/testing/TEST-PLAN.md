@@ -2921,11 +2921,26 @@ copy them). The run, with no wait on game state:
   `current_time.frame`; more than half mismatched means D-54 (host before
   #199: all, or all but one, of 980–15 000 checks; container: 0–7 of
   980–2900, an ISR between the store and the call).
-- **P-01 budgets are maxima over builds (#216).** Until #217 fixed D-02,
-  container builds of one commit differed in data layout (datagen's output
-  order); since #217 every clean build of a commit gives the same `game.tap`,
-  so a single build is a valid budget again and the maxima below can be
-  re-recorded from one build. The layout
+- **P-01 budgets from one build (#257).** Since #217 fixed D-02 every
+  clean build of a commit gives the same `game.tap` (two container builds
+  of 4b345ca, 2026-12-08: all 13 identical; their `main.map` symbols too),
+  and two JNEXT runs of one build gave the same figures, so the budgets
+  are the `budgets.measured` of one container build (4b345ca, JNEXT 1.5.1),
+  threshold 15 %, except the jumpy figures below. The worst loop pass of
+  some games still takes one of two values depending on the code layout,
+  which changes between commits and between toolchains: on the host's
+  z88dk v23854 `default` (4.80 M) and `monochrome` (4.12 M) hit the upper
+  value, 79 % and 48 % above this build's 2.68 M and 2.78 M. Those figures
+  keep the previous upper value (the maximum over the #216 and #214
+  builds) until the event behind it is identified: `blobs` worst and
+  average (its average varied 26 % over layouts), `crumbs`, `default`,
+  `monochrome` and `vortex2` worst. To re-record, copy that file from one
+  container build, except the kept figures. Against the old budgets the
+  other averages moved by −10.7 % (`default`) to +0.3 %, the other worst
+  figures by at most 0.2 %.
+- **History: P-01 budgets were maxima over builds (#216).** Until #217
+  fixed D-02, container builds of one commit differed in data layout
+  (datagen's output order). The layout
   changes the run's timing and, it seems, the run's events (`srand` is
   seeded from `current_time` at game start; the event behind the worst's
   upper values was not identified). Over 12 independent container builds
@@ -2935,11 +2950,10 @@ copy them). The run, with no wait on game state:
   the average 85 % on `blobs` (21.9–40.5 k), 34–62 % on `crumbs`,
   `damage_mode`, `default`, `monochrome`, 10–16 % on `get_weapon` and
   `vortex2`, ≤ 1 % on the rest. The worst takes a few discrete values per
-  game, so a single build is not a budget (the first budgets were, and the
-  nightly failed `blobs` +63 %, `monochrome` +58 %). Each budget is the
-  maximum of each column over those 12 builds' `budgets.measured`
-  (per-game table in `tests/perf/budgets.txt`), the threshold stays 15 %;
-  to re-record, take at least 8 fresh container builds. Checked on 4
+  game, so a single build was not a budget then (the first budgets were,
+  and the nightly failed `blobs` +63 %, `monochrome` +58 %). Each budget
+  was the maximum of each column over those 12 builds' `budgets.measured`,
+  the threshold 15 %. Checked on 4
   further container builds: P-01 passed on all 13 games each time, the
   highest figure +1.1 % over its budget (`default` average). Fixing the
   seed and anchoring the input to the game start (as tier I does) was tried
@@ -2951,11 +2965,11 @@ copy them). The run, with no wait on game state:
   added about 26 k T-states to `minimal`'s average: by arithmetic, not
   re-run, that is over 15 % of every average budget but `default_jsp`'s,
   even on the lowest `blobs` layout); on the games without a spread the
-  rule is as tight as before. On the games with a spread a figure more
-  than 15 % under budget is normal, so it passes with "under budget", not
+  rule was as tight as before. On the games with a spread a figure more
+  than 15 % under budget was normal, so it passes with "under budget", not
   a request to lower the budget.
-- **P-01 budgets re-recorded for #214.** With the halt an iteration's
-  average counts only the per-frame work, so the averages changed: they are
+- **History: P-01 budgets re-recorded for #214.** With the halt an iteration's
+  average counts only the per-frame work, so the averages changed: they were
   the maxima over 8 fresh container builds of one commit (2026-12-08), and
   their spread shrank, since the idle iterations whose number depended on
   the layout are gone: 26 % on `blobs` (81.9–103.5 k), 3–4 % on `default`
@@ -2963,7 +2977,7 @@ copy them). The run, with no wait on game state:
   iteration is unchanged by the halt (a screen switch, which never halts):
   where the 8 builds saw the same discrete value as #216's 12, they agree
   within 0.25 %, but none of the 8 hit the upper values of `crumbs`
-  (3.83 M) or `monochrome` (4.14 M), so each worst budget is the maximum
+  (3.83 M) or `monochrome` (4.14 M), so each worst budget was the maximum
   over both sets (20 builds): #216's figure where it is higher (those two,
   and by at most 0.25 % `damage_mode`, `default`, `minimal`,
   `minimal_jsp`, `sub_bufs_48`, `vortex2`). New averages: 30 k (`mapgen`), 35–36 k
