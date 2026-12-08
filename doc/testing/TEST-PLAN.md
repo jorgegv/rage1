@@ -311,7 +311,7 @@ build-system change (task 45; a version exists on `cpc_banked_bringup`,
 | `make test-integration [ONLY=...]` | tier I |
 | `make test-perf` | tier P |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (the nightly job) |
-| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner and a `U-*` name to the tier U runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
+| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19 until #234) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner and a `U-*` name to the tier U runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
 
 Results are accounted **per test case**, not per program: a program run
 produces lines `CASE <id> PASS` / `CASE <id> FAIL <details>` (§3.5), and the
@@ -363,7 +363,7 @@ runner checks each case against `test.conf`:
   wrong screen), U-btile-06 (D-11), U-gfx-06 (D-20), U-game_state-03
   (D-30, fixed by #245) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, fixed by #227, U-collision-03 D-04,
-  fixed by #221, U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
+  fixed by #221, U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19, fixed by #234) runs **last** in its
   variant (at most one such case per variant). A case alone in its
   variant (its `CASES_<variant>` lists nothing else) is XFAILed by the
   exception even when it reports its FAIL before the stop (U-btile-06,
@@ -1502,7 +1502,7 @@ redraw, once. U-hero-06 (`int_step`): at the warp, `last_frame_ptr` (what
 `hero_draw()` drew) is one of the hero's frames: before #224 it was NULL,
 XFAIL D-08 on all four targets; it passes on all four since the fix. U-hero-07 (`int_step`): the iterations between the first
 overlap of the item cell (approached from below, so the extra SP1 row and
-column of D-19 do not matter) and the pickup; reports `SKIP #170` with the
+column of D-19, fixed by #234, never mattered) and the pickup; reports `SKIP #170` with the
 measurement (today 1 iteration). U-hero-08 (`int_step`): the hero starts at
 `Screen01`'s position, and after `hero_handle_hit()` on `Screen02` it is at
 `Screen02`'s (both differ from the warp destination). Each case family was
@@ -2490,7 +2490,7 @@ after `LOAD "" SCREEN$` in the 128K BASIC loader (`U-loading-03.scr`),
 
 | ID | Pri | Kind | Test |
 |---|---|---|---|
-| U-gfx-01 | P1 | scn | the same scripted scenario on SP1 and JSP produces the same game-event sequence (§3.8) — detects backend differences such as D-19: the scenario walks the hero with an item and a harmful tile one cell to its right and one cell below it (where SP1's extra column and row are), without touching them |
+| U-gfx-01 | P1 | scn | the same scripted scenario on SP1 and JSP produces the same game-event sequence (§3.8) — detects backend differences such as D-19 (fixed by #234): the scenario walks the hero with an item and a harmful tile one cell to its right and one cell below it (where SP1's extra column and row are), without touching them |
 | U-gfx-02 | P2 | scr | partly clipped sprites at the game-area edges, per backend |
 | U-gfx-03 | P2 | scr | `charset`: custom charset glyphs MIN..MAX render |
 | U-gfx-04 | P2 | scr | `mono`: `COLOR MODE=MONO` attributes for the game area, btile removal and sprites |
@@ -2563,7 +2563,10 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   past; `E_ITEM_WAS_GRABBED` with 3 lives on the item, `E_HERO_DIED` with 2
   on the tile). JSP gives it on 48:jsp and 128:jsp; SP1 grabs the item and
   dies while walking past (`EV 0 1, EV 4 3, EV 0 2, EV 16 2, ...`):
-  XFAIL D-19 on 48:sp1 (reproduced). No verdict counts iterations or
+  XFAIL D-19 on 48:sp1 (reproduced) until #234, which takes the hero's
+  tile-check footprint from its pixel size (`HERO_SPRITE_HEIGHT >> 3` ×
+  `HERO_SPRITE_WIDTH >> 3` cells) instead of the backend's sprite size;
+  since then it passes on all three targets. No verdict counts iterations or
   frames: walks end on positions, and the trace has no timing.
 - U-gfx-04 (`mono`, `COLOR MODE=MONO GAMEAREA_ATTR=INK_WHITE|PAPER_BLUE`):
   the same scene and enemy checks, with `GAMEAREA_ATTR` expected for the
@@ -3480,7 +3483,7 @@ D-53 (§1).
 | D-16 | loadertool | SUB overlap check treats touching ranges as overlapping; SUBs not checked against loader, main binary or banks | code | T-loader-02 |
 | D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run | T-datagen-12 |
 | D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update) | U-game_state-06 |
-| D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not) | U-gfx-01 |
+| D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not); fixed (#234: `hero_check_tiles_below()` takes the hero's footprint from `HERO_SPRITE_HEIGHT`/`WIDTH`, not from the SP1 sprite's drawn size, which keeps its extra row and column) | U-gfx-01 |
 | D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true"); fixed (#235: 16-bit loop counter) | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0; the old runner removed with `tests/00regression/` (task 10, #133) |
 | D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | run (B-16b: six z88dk sections on every build) | B-16b, B-16a |

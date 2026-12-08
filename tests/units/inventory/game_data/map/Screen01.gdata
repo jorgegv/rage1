@@ -1,7 +1,7 @@
 // Screen01 of the inventory program (game_src/inventory_tests.c has the
 // coordinates). Game area: rows 1-21, cols 1-30. Every asset is a 1x1
 // btile, 4 cells away from the next, so the hero (16x16; the tile check
-// covers 2x2 cells, 3x3 on SP1, D-19) put on one touches no other, except
+// covers 2x2 cells, 3x3 on SP1 before #234) put on one touches no other, except
 // the Locked crumb and its two Ctl crumbs (U-inventory-04), which the hero
 // touches together on purpose. Hero start (216,144): rows 18-20, cols
 // 27-29, clear of everything (the parking spot).
