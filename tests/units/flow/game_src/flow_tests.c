@@ -28,7 +28,8 @@
 // tracker (128K): the 4 tracker actions, called directly (U-flow-02) and
 // through their rules (U-flow-03-tracker, variants/tracker/Tracker.gdata);
 // the effect of 3 of them is in banked memory, which variants/tracker/test.jds
-// checks at the guest's rt_mark() calls.
+// checks at the guest's rt_mark() calls.  Also INC_LIVES with the hero's MAX_LIVES
+// set (U-flow-02-INC_LIVES-maxcfg, variants/tracker/hero.extra).
 //
 // Waits count iterations and events, never frames (D-54, #199); the hook
 // ends with a HALT, so every iteration takes at least one frame.
@@ -635,14 +636,21 @@ static void unit_actions( void ) {
         }
         rt_case_end();
 
-        // behaviours under investigation: only the undecided checks
+        // behaviours decided after the investigations of Q6 (#172, #174, #175)
         if ( a == RULE_ACTION_INC_LIVES ) {
-            // no upper limit (Q6j): at least, no wrap past 255
+            // lives saturate at the hero's MAX_LIVES, by default 255: they
+            // never wrap (#175, Q6j); a configured MAX_LIVES is
+            // U-flow-02-INC_LIVES-maxcfg (tracker variant)
             ucase( a, "-max" );
             tw( T_LIVES, 0xFF, 254 );
             run_action( a, 3 );
-            uchk( game_state.hero.health.num_lives >= 254, 1 );
-            rt_case_skip( "#175" );
+            uchk( tr( T_LIVES ), 255 );
+            run_action( a, 255 );
+            uchk( tr( T_LIVES ), 255 );
+            tw( T_LIVES, 0xFF, 250 );
+            run_action( a, 5 );
+            uchk( tr( T_LIVES ), 255 );
+            rt_case_end();
         }
         if ( a == RULE_ACTION_ADD_TO_INVENTORY ) {
             // completing the inventory sets F_GAME_GOT_ALL_ITEMS (Q6g,
@@ -694,6 +702,23 @@ static void unit_tracker( void ) {
     do_rule_action_tracker_play_fx( &ac );
     rt_check_eq16( game_state.tracker_fx, 2, 1 );
     rt_check_eq16( game_state.loop_flags, F_LOOP_PLAY_TRACKER_FX, 2 );
+    rt_case_end();
+
+    // U-flow-02-INC_LIVES-maxcfg: lives saturate at the hero's MAX_LIVES,
+    // 9 in this variant (variants/tracker/hero.extra; #175)
+    rt_case_begin( "U-flow-02-INC_LIVES-maxcfg" );
+    game_state.hero.health.num_lives = 7;
+    ac.data.unused = 1;
+    do_rule_action_inc_lives( &ac );
+    rt_check_eq16( game_state.hero.health.num_lives, 8, 1 );
+    do_rule_action_inc_lives( &ac );
+    rt_check_eq16( game_state.hero.health.num_lives, 9, 2 );
+    do_rule_action_inc_lives( &ac );
+    rt_check_eq16( game_state.hero.health.num_lives, 9, 3 );
+    game_state.hero.health.num_lives = 8;
+    ac.data.unused = 255;
+    do_rule_action_inc_lives( &ac );
+    rt_check_eq16( game_state.hero.health.num_lives, 9, 4 );
     rt_case_end();
 
     // TRACKER_MUSIC_STOP, TRACKER_MUSIC_START, TRACKER_SELECT_SONG: their

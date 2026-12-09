@@ -504,7 +504,12 @@ END_HERO
 * `HSTEP`, `VSTEP`: movement increments for the hero on each game loop
   cycle.  Can be fractional (e.g.  1.2 ), so this is a coarse measure of the
   movement speed.
-* `LIVES`: number of lives
+* `LIVES`: the hero's lives. Arguments:
+  * `NUM_LIVES`: number of lives at the start of the game. It must not be
+  greater than `MAX_LIVES`
+  * `BTILE`: the BTILE drawn once per life in the `LIVES_AREA`
+  * `MAX_LIVES`: (optional) the maximum number of lives, 1-255, defaults to
+  255.  `INC_LIVES` never takes the lives above it (nor wraps them past 255)
 * `DAMAGE_MODE`: defines advanced configuration for the hero lives system.
   This setting is optional; if it is not specified, the simple schema of N
   lives and "enemy touch kills one life" is implemented.  Arguments:
@@ -892,7 +897,7 @@ check is successful. Options:
 * ACTION_TO_EXECUTE:
   - [x] SET_USER_FLAG <flag>
   - [x] RESET_USER_FLAG <flag>
-  - [x] INC_LIVES <num_lives>
+  - [x] INC_LIVES <num_lives> - lives stop at the hero's `MAX_LIVES` (default 255)
   - [x] PLAY_SOUND <fxid> - IDs are the ones available in sound.h for bit_beepfx
   - [x] CALL_CUSTOM_FUNCTION NAME=<function_name> PARAM=<byte_param> - function prototype: `void my_custom_action(uint8_t param)`
   - [x] END_OF_GAME
