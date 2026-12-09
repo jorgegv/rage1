@@ -1,5 +1,6 @@
 // lost_warp (U-map-03), on top of the program's rules (game_data/flow/Map.gdata).
-// Every warp of the case ends on Screen04 (ENTER_SCREEN code 0x44).
+// Every warp of the case ends on Screen04 (ENTER_SCREEN code 0x44;
+// Screen06's EXIT_SCREEN code 0x61).
 
 // a warp from an __EVENTS__ rule: the hook asks for a shot
 BEGIN_RULE
@@ -25,14 +26,15 @@ BEGIN_RULE
 	DO	WARP_TO_SCREEN DEST_SCREEN=Screen04 DEST_HERO_X=120 DEST_HERO_Y=120
 END_RULE
 
-// U-map-03-exit: Screen01 -> Screen06; leaving Screen06 for Screen02, its
-// EXIT_SCREEN rule asks for Screen04
+// U-map-03-exit: Screen01 -> Screen06 (100,120); leaving Screen06 for
+// Screen02 (64,64), its EXIT_SCREEN rule redirects the warp to Screen04,
+// keeping the hero's X: the hero ends at (100,100)
 BEGIN_RULE
 	SCREEN	Screen01
 	WHEN	GAME_LOOP
 	CHECK	USER_FLAG_IS_SET 0x40
 	DO	RESET_USER_FLAG 0x40
-	DO	WARP_TO_SCREEN DEST_SCREEN=Screen06 DEST_HERO_X=120 DEST_HERO_Y=120
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen06 DEST_HERO_X=100 DEST_HERO_Y=120
 END_RULE
 
 BEGIN_RULE
@@ -52,7 +54,8 @@ END_RULE
 BEGIN_RULE
 	SCREEN	Screen06
 	WHEN	EXIT_SCREEN
-	DO	WARP_TO_SCREEN DEST_SCREEN=Screen04 DEST_HERO_X=120 DEST_HERO_Y=120
+	DO	CALL_CUSTOM_FUNCTION NAME=map_trace PARAM=0x61
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen04 DEST_HERO_Y=100
 END_RULE
 
 BEGIN_RULE

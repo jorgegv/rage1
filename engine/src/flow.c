@@ -393,6 +393,10 @@ void do_rule_action_enable_btile( struct flow_rule_action_s *action ) __z88dk_fa
     if ( t->state_index != ASSET_NO_STATE ) {
         SET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
         btile_draw( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) , t->type, &game_area);
+#ifdef BUILD_FEATURE_ANIMATED_BTILES
+        // an animated btile shows the current frame of its animation, not frame 0
+        btile_animate_all( 1 );
+#endif
     }
 }
 #endif

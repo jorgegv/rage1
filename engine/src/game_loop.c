@@ -143,7 +143,7 @@ void check_collisions(void) {
 #ifdef BUILD_FEATURE_ANIMATED_BTILES
 void animate_btiles( void ) {
     RUN_ONLY_ONCE_PER_FRAME;
-    btile_animate_all();
+    btile_animate_all( 0 );
 }
 #endif
 

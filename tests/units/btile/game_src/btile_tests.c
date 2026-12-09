@@ -105,12 +105,13 @@ static uint16_t tick;			// hook calls (= ticks)
 #define BT_CLK		9	// after H1
 #define CLIPREF_ROW	12
 #define CLIPREF_COL	12
-#define A_ROW		6	// A1..A5: row 6, cols 20, 22, 24, 26, 28
+#define A_ROW		6	// A1..A6: row 6, cols 20, 22, 24, 26, 28, 30
 #define A1_COL		20
 #define A2_COL		22
 #define A3_COL		24
 #define A4_COL		26
 #define A5_COL		28
+#define A6_COL		30
 #define D1_ROW		4
 #define D1_COL		24
 #define O1_ROW		10
@@ -614,6 +615,11 @@ static void phase_04( void ) {
                 break;
             }
             chk( cell_is( D1_ROW, D1_COL, 0x50, 0, STAT_ATTR ), 8 );
+            // U-btile-03-first: A6, enabled by the same rule, shows the
+            // first frame of its sequence (Late = 2, 3)
+            cc = C03F;
+            chk16( anim_frame( A_ROW, A6_COL ), 2, 5 );
+            cc = C04;
             SET_USER_FLAG( 0x04 );	// DISABLE_BTILE O1
             go( ST_04_O1_OFF );
             break;
@@ -736,6 +742,9 @@ static void check_start( void ) {
     chk16( anim_frame( A_ROW, A4_COL ), BLANK, 6 );
     seq_track( 0, 1 );
     seq_track( 1, 1 );
+    // A6 (Anim2, Late, inactive) is not drawn until ENABLE_BTILE
+    cc = C03F;
+    chk16( anim_frame( A_ROW, A6_COL ), BLANK, 4 );
     a1_prev = a1;
     check_04_initial();
     // both harmful cells have the HARMFUL type in the tile-type map

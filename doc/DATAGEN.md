@@ -727,8 +727,17 @@ including different data pieces.  Arguments:
     `INVENTORY_ITEM_ITEM1|INVENTORY_ITEM_ITEM2`
   * `ACTION_FUNCTION`: (optional) specifies an additional function that will
     be called every time a crumb of this type is grabbed by the hero.  The
-    function receives as a parameter a pointer to the `struct
-    crumb_location_s` data structure that the hero walked over.
+    function receives as a parameter a pointer to the crumb TYPE's entry in
+    the global crumb types table (`&all_crumb_types[ type ]`), a `struct
+    crumb_info_s` (see `engine/include/rage1/crumb.h`).  Datagen declares
+    it in `game_data.h` as
+    `extern void my_function( struct crumb_info_s *c );`
+    so it must be defined with that signature.  Useful fields of
+    `struct crumb_info_s`: `btile_num` (the BTILE of the crumb type),
+    `counter` (how many crumbs of this type have been grabbed in this game,
+    already including the current one) and `required_items`.  The function
+    gets no information about the crumb instance that was grabbed: it
+    cannot tell which crumb (screen, position) the hero walked over.
   * `FILE`: (optional) the file name where the function is.  If not
     specified, the name of the file will be assumed the same as the function
     name, plus a `.c` extension
@@ -848,6 +857,22 @@ function which is part of the main game loop.
   a pending WARP_TO_SCREEN, which survives until check_flow_rules() consumes
   it.  So a warp asked from an `__EVENTS__` rule, or from an ENTER_SCREEN
   rule after a screen switch, takes effect in the next iteration.
+
+* A WARP_TO_SCREEN asked from an EXIT_SCREEN rule redirects the screen
+  switch in progress.  The EXIT_SCREEN rules of the screen being left run
+  after the warp was asked (by a hotzone, a GAME_LOOP rule, etc.) but
+  before the switch, and the action replaces its destination: the game
+  goes straight to the EXIT_SCREEN rule's DEST_SCREEN, with its
+  DEST_HERO_X/DEST_HERO_Y; an omitted coordinate keeps the hero's current
+  one on the screen being left, not the one of the original warp.  The
+  original destination is never entered (its ENTER_SCREEN rules do not
+  run); the new destination's ENTER_SCREEN rules run as usual.  There is
+  still a single switch: the EXIT_SCREEN rules run once and do not run
+  again for the redirected switch, so a redirect cannot loop.  If several
+  EXIT_SCREEN rules warp, the last WARP_TO_SCREEN executed wins.  Use it to
+  send every exit of a screen to one place, or, with a CHECK, to divert
+  the hero elsewhere when a condition holds, without touching the
+  hotzones.
 
 * FLOWGEN rules can check game flags and loop flags (but can not modify
   them), and can check and modify user flags.
