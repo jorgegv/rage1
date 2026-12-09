@@ -9,8 +9,7 @@
 #             (§5.1), computed as h*h/sqrt(h*h+v*v) and v*v/sqrt(h*h+v*v)
 #   -limits   HERO_MOVE_XMIN/YMIN = GAME_AREA LEFT*8, TOP*8
 #   -xymax    HERO_MOVE_XMAX/YMAX = ( RIGHT + 1 ) * 8 - width, ( BOTTOM + 1 ) * 8
-#             - height: SKIP #169 (D-07, which side of the one-pixel difference
-#             is right is under investigation)
+#             - height (D-07, #169: the hero stops flush with the last pixel)
 #   -thresh   BULLET_SPRITE_XTHRESH/YTHRESH: SP1's sprite threshold is "hrot
 #             must be at least this number of pixels for the last column of
 #             the sprite to be drawn" (z88dk sp1.h, default 1), so with
@@ -136,11 +135,9 @@ for my $g ( @games ) {
 
     is( define( $h, 'HERO_MOVE_XMIN' ), $area{left} * 8, "T-datagen-07-limits: $id: HERO_MOVE_XMIN" );
     is( define( $h, 'HERO_MOVE_YMIN' ), $area{top} * 8, "T-datagen-07-limits: $id: HERO_MOVE_YMIN" );
-    SKIP: {	# (the hero sprite is 1x1: 8 pixels wide and high)
-        skip( '#169: hero right/bottom limit (D-07) under investigation', 2 );
-        is( define( $h, 'HERO_MOVE_XMAX' ), ( $area{right} + 1 ) * 8 - 8, "T-datagen-07-xymax: $id: HERO_MOVE_XMAX" );
-        is( define( $h, 'HERO_MOVE_YMAX' ), ( $area{bottom} + 1 ) * 8 - 8, "T-datagen-07-xymax: $id: HERO_MOVE_YMAX" );
-    }
+    # (the hero sprite is 1x1: 8 pixels wide and high)
+    is( define( $h, 'HERO_MOVE_XMAX' ), ( $area{right} + 1 ) * 8 - 8, "T-datagen-07-xymax: $id: HERO_MOVE_XMAX" );
+    is( define( $h, 'HERO_MOVE_YMAX' ), ( $area{bottom} + 1 ) * 8 - 8, "T-datagen-07-xymax: $id: HERO_MOVE_YMAX" );
 
     my ( $sr, $sc, $sw, $sh ) = @$shot;
     is( define( $h, 'BULLET_SPRITE_XTHRESH' ), thresh( $sc, $sw ), "T-datagen-07-thresh: $id: BULLET_SPRITE_XTHRESH" );
