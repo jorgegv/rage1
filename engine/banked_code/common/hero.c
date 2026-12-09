@@ -184,8 +184,8 @@ void hero_animate_and_move( void ) {
             newy_ffp = pos->y.value + move->dy.value;
 
         // check if can move to new coordinate
-        // coordinate of the bottommost pixel
-        allowed = CELL_TO_PIXEL_COORD( GAME_AREA_BOTTOM + 1 ) - 1 - HERO_SPRITE_HEIGHT;
+        // bottommost position (HERO_MOVE_YMAX): the hero's last row on the game area's last row
+        allowed = CELL_TO_PIXEL_COORD( GAME_AREA_BOTTOM + 1 ) - HERO_SPRITE_HEIGHT;
         if ( newy_ffp >= 256 * allowed )
             pos->y.value = 256 * allowed;
         else
@@ -226,8 +226,8 @@ void hero_animate_and_move( void ) {
             newx_ffp = pos->x.value + move->dx.value;
 
         // check if can move to new coordinate
-        // coordinate of the rightmost pixel
-        allowed = CELL_TO_PIXEL_COORD( GAME_AREA_RIGHT + 1 ) - 1 - HERO_SPRITE_WIDTH;
+        // rightmost position (HERO_MOVE_XMAX): the hero's last column on the game area's last column
+        allowed = CELL_TO_PIXEL_COORD( GAME_AREA_RIGHT + 1 ) - HERO_SPRITE_WIDTH;
         if ( newx_ffp >= 256 * allowed )
             pos->x.value = 256 * allowed;
         else

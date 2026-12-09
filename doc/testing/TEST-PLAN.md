@@ -364,7 +364,7 @@ runner checks each case against `test.conf`:
   game on the wrong screen), U-btile-06 (D-11, fixed by #226), U-gfx-06 (D-20), U-game_state-03
   (D-30, fixed by #245) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, fixed by #227, U-collision-03 D-04,
-  fixed by #221, U-damage-04 D-06, fixed by #223, `U-hero-03-rb` D-07, U-gfx-01 D-19, fixed by #234) runs **last** in its
+  fixed by #221, U-damage-04 D-06, fixed by #223, `U-hero-03-rb` D-07, fixed by #169, U-gfx-01 D-19, fixed by #234) runs **last** in its
   variant (at most one such case per variant). A case alone in its
   variant (its `CASES_<variant>` lists nothing else) is XFAILed by the
   exception even when it reports its FAIL before the stop (U-btile-06,
@@ -1251,7 +1251,7 @@ its internals.
 | T-datagen-04 | P1 | negative tests, one per error class: syntax error, undefined screen/btile/sprite/item reference, duplicate names, out-of-range values, missing mandatory arguments, SUB validation rules, BINARY_DATA COMPRESS validation, BINARY_DATA invalid CODESET (XFAIL D-34), more than 16 items (XFAIL D-26) → non-zero exit and a message naming the offending object; parse errors also name file and line (many semantic and consistency errors — undefined screen, missing hero parts, `TRACKER` without TYPE — name neither today, and the test does not expect it). As built, also TODO: undefined sprite/sequence/btile/item/screen/hotzone names that resolve to index 0 (D-43), duplicate btile/sprite/screen/item names (D-44), a block left open at the end of the input (D-45); positive controls for the limits (16 items, SUB placement, TRACKER FX) |
 | T-datagen-05 | P2 | parser edge cases: values containing `//`, `=`, spaces; CRLF line endings; comment-only files; rules/patches before the screens they reference give a clear error. As built: `//` always starts a comment (doc/DATAGEN.md), so inside a quoted `TITLE` it cuts the line and gives a syntax error with file and line; `=` and spaces inside a quoted `TITLE` are kept; a `KEY=VALUE` value containing `=` must be kept or rejected — XFAIL D-46 (cut silently today); also `\` line continuation and odd whitespace; variants are compared with a plainly written reference |
 | T-datagen-06 | P2 | `PATCH_SCREEN` applies to the right screen; patching an undefined screen fails |
-| T-datagen-07 | P2 | computed values: hero diagonal steps (`hstep·cos(atan2(v,h))`), `HERO_MOVE_XMAX/YMAX`, `REAL_PIXEL_WIDTH/HEIGHT` thresholds, heap size, `GAME_NUM_TOTAL_ENEMIES`, item ids/bitmasks, screen→dataset map. As built: three hero step pairs (FFP `int(256·x)`), `XMIN/YMIN` = `LEFT·8`/`TOP·8`; `XMAX/YMAX` is written as `T-datagen-07-xymax` and reports SKIP #169 (D-07 under investigation); bullet thresholds from SP1's definition (`8·cols − w + 1`, 1 without `REAL_PIXEL_*`; `w % 8 == 1`, where datagen emits 0 = "always draw", is not tested); heap `20 + 26·sprites + 30·spritechars` with SP1's extra row and column; screen→dataset map on 128K and 48K (forced); every expected value is computed in the test from the fixture's inputs. Added by task 38 (#161): `-anim` (animated HARMFUL and OBSTACLE btiles get the same `animated_btile_s` record as a DECORATION; since #201 (D-59) the record's `initial_sequence` must equal its `current.sequence`, the index of `SEQUENCE`, which is 1 for the HARMFUL one), `-png` (btile `PNG_HMIRROR`, `PNG_VMIRROR`, `PNG_ROTATE=1`, sprite `PNG_DATA`/`PNG_MASK` `HMIRROR`/`VMIRROR`: same output as a reference that reads a PNG transformed in the test, with controls; shown to fail on mutated `PNGFileUtils.pm`/`datagen.pl`: each mirror a no-op, clockwise rotation, sprite mirror flags dropped, animation only for DECORATION, the sequence delay replaced by the animation delay). Added by #225: `-seqdelay` (enemies with `SEQUENCE_DELAY=5`, `=0` and none get `sequence_delay` 5, 0 and the documented default 1, D-10) |
+| T-datagen-07 | P2 | computed values: hero diagonal steps (`hstep·cos(atan2(v,h))`), `HERO_MOVE_XMAX/YMAX`, `REAL_PIXEL_WIDTH/HEIGHT` thresholds, heap size, `GAME_NUM_TOTAL_ENEMIES`, item ids/bitmasks, screen→dataset map. As built: three hero step pairs (FFP `int(256·x)`), `XMIN/YMIN` = `LEFT·8`/`TOP·8`; `XMAX/YMAX` is written as `T-datagen-07-xymax`, `(RIGHT+1)·8 − w` and `(BOTTOM+1)·8 − h` (D-07 decided for datagen's value, fixed by #169); bullet thresholds from SP1's definition (`8·cols − w + 1`, 1 without `REAL_PIXEL_*`; `w % 8 == 1`, where datagen emits 0 = "always draw", is not tested); heap `20 + 26·sprites + 30·spritechars` with SP1's extra row and column; screen→dataset map on 128K and 48K (forced); every expected value is computed in the test from the fixture's inputs. Added by task 38 (#161): `-anim` (animated HARMFUL and OBSTACLE btiles get the same `animated_btile_s` record as a DECORATION; since #201 (D-59) the record's `initial_sequence` must equal its `current.sequence`, the index of `SEQUENCE`, which is 1 for the HARMFUL one), `-png` (btile `PNG_HMIRROR`, `PNG_VMIRROR`, `PNG_ROTATE=1`, sprite `PNG_DATA`/`PNG_MASK` `HMIRROR`/`VMIRROR`: same output as a reference that reads a PNG transformed in the test, with controls; shown to fail on mutated `PNGFileUtils.pm`/`datagen.pl`: each mirror a no-op, clockwise rotation, sprite mirror flags dropped, animation only for DECORATION, the sequence delay replaced by the animation delay). Added by #225: `-seqdelay` (enemies with `SEQUENCE_DELAY=5`, `=0` and none get `sequence_delay` 5, 0 and the documented default 1, D-10) |
 | T-datagen-08 | P2 | the dataset size limit datagen computes equals the B-04 limit — was XFAIL D-01, fixed (#219), passes. As built (before B-04 exists): the limit is derived as §4 says B-04 will, `interrupts_128.iv_table_addr` (`etc/rage1-config.yml`) − `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`) − the heap size computed from the fixture; `T-datagen-08-heap` also checks `BUILD_MAX_HEAP_SPRITE_USAGE` equals that heap size (B-08) |
 | T-datagen-09 | P2 | `CUSTOM_CHARSET` with `RANGE` not starting at 32 emits the right glyphs and the declared array size — XFAIL D-25. As built: ranges none, 32-40 (pass), 48-57 and 65-90 (`-size`, `-glyphs` XFAIL D-25); the MIN/MAX defines (`-defines`) pass for all |
 | T-datagen-10 | P3 | `-c` state dump is stable (sorted keys). As built: the dump is identical for `PERL_HASH_SEED` 0..5 (D-02, fixed in #217 with `Data::Dumper`'s `Sortkeys`); `-loads`: it evals back with the parsed screens, items and sounds |
@@ -1455,7 +1455,7 @@ hit on enemies below y 100 fails check 20.
 |---|---|---|---|
 | U-hero-01 | P1 | scn | each direction: every position change equals the configured step (integer, and 8.8 fixed point for `frac_step`, e.g. 1.5 px), or a shorter step ending exactly at the game-area limit — in-guest per-iteration oracle |
 | U-hero-02 | P1 | scn | diagonal moves use the diagonal steps (`HSTEP_DIAG/VSTEP_DIAG`); over a long run the speed magnitude equals the single-axis speed within 1 px |
-| U-hero-03 | P1 | scn | game-area clamping: the hero reaches exactly `LEFT*8` and `TOP*8`, and right/bottom limits that match datagen's `HERO_MOVE_XMAX/YMAX` (D-07; case `U-hero-03-rb`, `SKIP #169` until decided, Q6d) |
+| U-hero-03 | P1 | scn | game-area clamping: the hero reaches exactly `LEFT*8` and `TOP*8`, and exactly datagen's `HERO_MOVE_XMAX/YMAX` on the right and bottom, the hero flush with the area's last pixel (D-07, fixed by #169; case `U-hero-03-rb`, Q6d) |
 | U-hero-04 | P1 | scn | obstacles block movement on each side and diagonally into corners |
 | U-hero-05 | P2 | scn | animation: the visible frame (`last_frame_ptr`) advances every `delay` moves and does not change while blocked (the internal `current_frame` keeps counting with input, by design); sequence restarts on direction change; steady frame set once when input stops |
 | U-hero-06 | P2 | scn | a warp before the hero's first move still draws a valid hero frame (D-08) |
@@ -1485,7 +1485,7 @@ from datagen's documented formula `H²/√(H²+V²)`, `V²/√(H²+V²)` truncat
 the screen cells. Details:
 U-hero-01: per move, each axis with input changes by exactly the step, or
 by less only when it ends at the limit (left/top `LEFT*8`/`TOP*8`;
-right/bottom either side of D-07, 231/232 and 159/160), and nothing moves
+right/bottom 232 and 160, D-07 fixed by #169), and nothing moves
 without an engine move; `xmax`/`ymax` follow the position; the four
 single-axis phases stop at their limits. U-hero-02: the same per move with
 the diagonal steps (up+right, down+left); each diagonal phase has at least
@@ -1494,8 +1494,9 @@ the diagonal steps (up+right, down+left); each diagonal phase has at least
 VSTEP, where datagen's diagonal speed equals neither step, so `frac_step`
 checks the steps only). U-hero-03: x = 8 and y = 8 exactly after the left,
 up and diagonal phases. `U-hero-03-rb`: the stop positions of the right and
-down phases against datagen's `HERO_MOVE_XMAX/YMAX` (232, 160); reports
-`SKIP #169` with the measurement (today `got=59295` = 231 << 8 | 159).
+down phases equal 232 and 160, computed from `GAME_AREA`, and datagen's
+`HERO_MOVE_XMAX/YMAX` equal them too (D-07, fixed by #169; before the fix
+the engine stopped at `got=59295` = 231 << 8 | 159).
 U-hero-04: a 2×2-cell block approached from each side and a concave
 corner (the block and a second one) entered diagonally; the hero never
 overlaps an obstacle, and stops with a gap of 0 px or more and less than
@@ -3127,8 +3128,8 @@ fail.
   rules. It is not a fixed maximum because `INC_LIVES` has no cap (#175);
   the bound holds whatever #175 decides.
 - **Hero area**: the limits are datagen's `HERO_MOVE_XMIN..XMAX` and
-  `YMIN..YMAX`. The engine's right and bottom limits are one pixel inside
-  them (D-07, #169), so that question cannot trip this check.
+  `YMIN..YMAX`. Since D-07 was fixed (#169) the engine stops the hero
+  exactly at them.
 - **No #199 gate**: the invariants do not depend on loop timing. The
   counts (games, game overs) differ between toolchains; the verdicts do
   not (below).
@@ -3534,7 +3535,7 @@ D-53 (§1).
 | D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets); fixed (#221: `collision_check_bullets_with_sprites()` stops the enemy loop after the bullet's first kill) | U-collision-03 |
 | D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick); fixed (#222: the cell loop only notes a HARMFUL cell, one `hero_handle_hit()` after the loop) | U-damage-02 |
 | D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`); fixed (#223: in advanced mode `hero_check_tiles_below` makes no hit while the hero is immune) | U-damage-04 |
-| D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
+| D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`). Owner decision (2026-12-07): the hero may touch the last pixel of the game area | code; run (`U-hero-03-rb`: 231/159 against 232/160); fixed (#169: `hero_animate_and_move()` clamps at `(R+1)*8-w`, datagen's `HERO_MOVE_XMAX/YMAX`) | U-hero-03, T-datagen-07-xymax |
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code; fixed (#224: `hero_reset_position()` sets `last_frame_ptr` to the steady down frame it draws) | U-hero-06 |
 | D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; run (U-hero-07: the pickup one iteration after the first overlap); fixed (#170: `hero_check_tiles_below()` takes the hero's cell from its position, set by `hero_animate_and_move()` in this iteration, not from the sprite, which `hero_draw()` moves there at the end of the loop) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets); fixed (#225: `datagen.pl` writes 1 for an enemy without `SEQUENCE_DELAY`; U-enemy-03-default passes; the pause and the skipped frame 0 remain for an explicit 0: D-104) | U-enemy-03, T-datagen-07-seqdelay |
@@ -3652,7 +3653,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 2 — tool tests (tier T)**
 
 16. (M) T-datagen-01 … 06 (fixtures per directive family; as built: base fixture plus overlays, `tests/tools/lib/DatagenTest.pm`, §5.1).
-17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01 (fixed, #219), D-02, D-25, D-33, D-17; `T-datagen-07-xymax` SKIP #169).
+17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01 (fixed, #219), D-02, D-25, D-33, D-17; `T-datagen-07-xymax` SKIP #169, a real check since #169).
 18. (M) T-btile, T-png, T-file, T-config, T-arkos. As built (#141): `tests/tools/T-btile-01.t`, `T-btile-02.t`, `T-png-01.t`, `T-file-01.t`, `T-config-01.t`, `T-arkos-01.t`; each property shown to catch a mutated copy of its module; defects found: D-38 … D-41 (§10).
 19. (M) T-banktool, T-loader, T-bfgen. As built (#142): `tests/tools/T-banktool-01.t` … `-03.t`, `T-loader-01.t`, `T-loader-02.t`, `T-bfgen-01.t`, shared helpers in `tests/tools/lib/BankTest.pm` (temporary trees laid out as the tools read them, tool runs with a time limit); each property shown to catch a mutated copy of its tool; XFAIL D-15, D-16, D-35; defects found: D-47 … D-49 (§10). banktool's header lists the dataset bank preference as (1, 3, 7, 6, 4), but it fills banks in sorted order (1, 3, 4, 6, 7); the tests do not depend on either order.
 20. (S) T-mapgen, T-btilegen, T-png2scr. As built (#143): `tests/tools/T-mapgen-01.t`, `T-mapgen-02.t`, `T-btilegen-01.t`, `T-png2scr-01.t` (§5.4); each property shown to catch a mutated copy of its tool; XFAIL D-40 (#181); defects found: D-50, D-51 (§10).
@@ -3662,7 +3663,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
-24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
+24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements (`U-hero-03-rb` a real check since #169).
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix.
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
@@ -3711,7 +3712,7 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 | Q6a | Missing `ZX_TARGET` (B-03). | A build error with a clear message. `make build` stops with one today; datagen defaults to 48K with a warning (D-36), so the case `B-03-zxtarget` (only) is XFAIL D-36. | Settled |
 | Q6b | `game_time` across pauses (U-game_state-04). | Pause time is not counted: intended. The test asserts today's behaviour within a tolerance. | Settled |
 | Q6c | `game_time` drift while beeper effects play (U-sound-03). | Intended. The test asserts today's behaviour within a tolerance. | Settled |
-| Q6d | D-07: hero right/bottom limit one pixel short of `HERO_MOVE_XMAX/YMAX`. | Under investigation; `U-hero-03-rb` reports `SKIP #169`. | Open, #169 |
+| Q6d | D-07: hero right/bottom limit one pixel short of `HERO_MOVE_XMAX/YMAX`. | The hero may touch the last pixel of the game area: it stops at datagen's `HERO_MOVE_XMAX/YMAX` (owner, 2026-12-07); the engine is fixed (#169) and `U-hero-03-rb` asserts it. | Settled (#169) |
 | Q6e | D-09: tile checks use the hero cell from the previous iteration. | The checks must use the current cell (owner, 2026-12-07); the engine is fixed and U-hero-07 asserts it. | Settled: fixed by #170 |
 | Q6f | D-03: `WARP_TO_SCREEN` from an EXIT_SCREEN rule redirects the warp in progress. | Under investigation; `U-map-03-exit` reports `SKIP #171`. | Open, #171 |
 | Q6g | `ADD_TO_INVENTORY` does not set `F_GAME_GOT_ALL_ITEMS`. | Completing the inventory by any means sets the flag (owner, 2026-12-07). Fixed by #172: `ADD_TO_INVENTORY` calls `inventory_add_item()`, the grab path's helper, which sets the flag when the owned mask is complete; `U-flow-02-ADD_TO_INVENTORY-all` and `U-inventory-01-all` assert it. Removing an item does not clear the flag (undocumented; unchanged). | Settled, fixed by #172 |
@@ -3953,7 +3954,7 @@ sections named in each heading.
 
 - [ ] U-hero-01 Step per direction, integer and fixed point
 - [ ] U-hero-02 Diagonal steps and speed
-- [ ] U-hero-03 Game-area clamping (D-07; `-rb` SKIP #169)
+- [ ] U-hero-03 Game-area clamping (D-07, fixed by #169)
 - [ ] U-hero-04 Obstacles block movement
 - [ ] U-hero-05 Animation frames and sequences
 - [ ] U-hero-06 Warp before first move draws a frame (D-08)

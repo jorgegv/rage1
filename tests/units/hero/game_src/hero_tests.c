@@ -80,16 +80,13 @@
 // GAME_AREA TOP=1 LEFT=1 BOTTOM=21 RIGHT=30). Left and top: the first pixel
 // of the area, LEFT*8 and TOP*8. Right and bottom: the hero must stay inside
 // the area, whose last pixel column is (RIGHT+1)*8-1 = 247 and last row
-// (BOTTOM+1)*8-1 = 175; datagen's HERO_MOVE_XMAX/YMAX put the corner at
-// (RIGHT+1)*8-W = 232 and (BOTTOM+1)*8-H = 160 (hero flush with the last
-// pixel), the engine stops one pixel earlier (D-07, under investigation:
-// #169). U-hero-01 accepts either; U-hero-03-rb measures which.
+// (BOTTOM+1)*8-1 = 175; the hero stops flush with them, its corner at
+// datagen's HERO_MOVE_XMAX/YMAX = (RIGHT+1)*8-W = 232 and (BOTTOM+1)*8-H =
+// 160 (D-07, fixed by #169: the engine stopped one pixel earlier).
 #define XMIN		( GAME_AREA_LEFT * 8 )
 #define YMIN		( GAME_AREA_TOP * 8 )
 #define XMAX_A		( ( GAME_AREA_RIGHT + 1 ) * 8 - HERO_W )
 #define YMAX_A		( ( GAME_AREA_BOTTOM + 1 ) * 8 - HERO_H )
-#define XMAX_B		( XMAX_A - 1 )
-#define YMAX_B		( YMAX_A - 1 )
 
 // Arena (game_data/map/Screen02.gdata), pixel boxes, inclusive
 #define B_X0		200	// block B: cols 25-26, rows 17-18
@@ -201,11 +198,11 @@ static uint8_t boxes_overlap( uint8_t x, uint8_t y, uint8_t x0, uint8_t y0, uint
 // zero delta is accepted here (blocked, at a limit); whether the hero
 // stopped where it should is checked at the end of each phase.
 static void check_axis( uint8_t c, uint16_t old, uint16_t new, int8_t dir, uint16_t step,
-                        uint16_t lo, uint16_t hi_a, uint16_t hi_b, uint8_t check_no ) {
+                        uint16_t lo, uint16_t hi, uint8_t check_no ) {
     if ( new == old )
         return;
     if ( dir > 0 ) {
-        if ( new > old && ( new - old == step || ( new - old < step && ( new == hi_a || new == hi_b ) ) ) )
+        if ( new > old && ( new - old == step || ( new - old < step && new == hi ) ) )
             return;
     } else if ( dir < 0 ) {
         if ( new < old && ( old - new == step || ( old - new < step && new == lo ) ) )
@@ -345,9 +342,9 @@ static void observe( void ) {
     dx_dir = ( ctrl & MOVE_RIGHT ) ? 1 : ( ( ctrl & MOVE_LEFT ) ? -1 : 0 );
     dy_dir = ( ctrl & MOVE_DOWN ) ? 1 : ( ( ctrl & MOVE_UP ) ? -1 : 0 );
     check_axis( c, prev_x, x, dx_dir, diag ? DIAG_X : STEP_X,
-        XMIN * 256U, XMAX_A * 256U, XMAX_B * 256U, 10 );
+        XMIN * 256U, XMAX_A * 256U, 10 );
     check_axis( c, prev_y, y, dy_dir, diag ? DIAG_Y : STEP_Y,
-        YMIN * 256U, YMAX_A * 256U, YMAX_B * 256U, 11 );
+        YMIN * 256U, YMAX_A * 256U, 11 );
 
     // diagonal speed: full diagonal steps on both axes, up to the first
     // move that is not one
@@ -420,7 +417,7 @@ static void check_gap( int16_t gap, uint16_t step, uint8_t check_no ) {
 static void phase_end( void ) {
     switch ( phases[ phase ].kind ) {
         case P_RIGHT_LIMIT:
-            chk( C01, HXI == XMAX_A || HXI == XMAX_B, 20 );
+            chk16( C01, HXI, XMAX_A, 20 );
             chk16( C01, HYI, 41, 21 );
             rb_x = HXI;
             break;
@@ -433,7 +430,7 @@ static void phase_end( void ) {
             chk16( C01, HX, XMIN * 256U, 23 );
             break;
         case P_DOWN_LIMIT:
-            chk( C01, HYI == YMAX_A || HYI == YMAX_B, 24 );
+            chk16( C01, HYI, YMAX_A, 24 );
             chk16( C01, HX, XMIN * 256U, 25 );
             rb_y = HYI;
             break;
@@ -441,10 +438,10 @@ static void phase_end( void ) {
         case P_DIAG_DL:
             if ( phases[ phase ].kind == P_DIAG_UR ) {
                 chk16( C03, HY, YMIN * 256U, 3 );
-                chk( C02, HXI == XMAX_A || HXI == XMAX_B, 20 );
+                chk16( C02, HXI, XMAX_A, 20 );
             } else {
                 chk16( C03, HX, XMIN * 256U, 4 );
-                chk( C02, HYI == YMAX_A || HYI == YMAX_B, 21 );
+                chk16( C02, HYI, YMAX_A, 21 );
             }
             // a long run of full diagonal steps...
             chk( C02, diag_n >= 50, 22 );
@@ -518,11 +515,13 @@ static void report_all( void ) {
     report( C02, "U-hero-02" );
     report( C03, "U-hero-03" );
 
-    // U-hero-03-rb: right and bottom limits equal to datagen's
-    // HERO_MOVE_XMAX/YMAX (got/want: x << 8 | y). D-07, under investigation
+    // U-hero-03-rb: the right and bottom phases stop exactly at datagen's
+    // HERO_MOVE_XMAX/YMAX (got/want: x << 8 | y), the hero flush with the
+    // game area's last pixel (D-07, fixed by #169)
     rt_case_begin( "U-hero-03-rb" );
     rt_check_eq16( ( (uint16_t) rb_x << 8 ) | rb_y, ( (uint16_t) XMAX_A << 8 ) | YMAX_A, 1 );
-    rt_case_skip( "#169" );
+    rt_check_eq16( ( (uint16_t) HERO_MOVE_XMAX << 8 ) | HERO_MOVE_YMAX, ( (uint16_t) XMAX_A << 8 ) | YMAX_A, 2 );
+    rt_case_end();
 
     report( C04, "U-hero-04" );
 #ifdef TEST_VARIANT_int_step
