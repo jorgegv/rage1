@@ -618,8 +618,9 @@ sub read_input_data {
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive hotzone also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Hotzone '$item->{name}'" };
                     } else {
@@ -2344,7 +2345,7 @@ sub validate_and_compile_rule {
                 push @flag_list, 'ACTION_WARP_TO_SCREEN_KEEP_HERO_Y';
             }
             my $flags = ( scalar( @flag_list ) ? join( " | ", @flag_list ) : 0 );
-            $action_data = sprintf( "{ .num_screen = %d, .hero_x = %d, .hero_y = %d, .flags = %s }",
+            $action_data = sprintf( "{ .num_screen = %d, .hero_x = %s, .hero_y = %s, .flags = %s }",
                 $screen_name_to_index{ $vars->{'dest_screen'} },
                 ( $vars->{'dest_hero_x'} || 0 ), ( $vars->{'dest_hero_y'} || 0 ),
                 $flags,
@@ -2447,15 +2448,15 @@ my $check_data_output_format = {
     LOOP_FLAG_IS_RESET		=> ".data.flag_state.flag = %s",
     USER_FLAG_IS_SET		=> ".data.flag_state.flag = %s",
     USER_FLAG_IS_RESET		=> ".data.flag_state.flag = %s",
-    LIVES_EQUAL			=> ".data.lives.count = %d",
-    LIVES_MORE_THAN		=> ".data.lives.count = %d",
-    LIVES_LESS_THAN		=> ".data.lives.count = %d",
-    ENEMIES_ALIVE_EQUAL		=> ".data.enemies.count = %d",
-    ENEMIES_ALIVE_MORE_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_ALIVE_LESS_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_EQUAL	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_MORE_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_LESS_THAN	=> ".data.enemies.count = %d",
+    LIVES_EQUAL			=> ".data.lives.count = %s",
+    LIVES_MORE_THAN		=> ".data.lives.count = %s",
+    LIVES_LESS_THAN		=> ".data.lives.count = %s",
+    ENEMIES_ALIVE_EQUAL		=> ".data.enemies.count = %s",
+    ENEMIES_ALIVE_MORE_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_ALIVE_LESS_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_EQUAL	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_MORE_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_LESS_THAN	=> ".data.enemies.count = %s",
     CALL_CUSTOM_FUNCTION	=> ".data.custom = %s",
     ITEM_IS_OWNED		=> ".data.item.item_id = %s",
     HERO_OVER_HOTZONE		=> ".data.hotzone.num_hotzone = %s",
@@ -2495,7 +2496,7 @@ my $action_data_output_format = {
     TRACKER_SELECT_SONG		=> ".data.tracker_song.num_song = %s",
     TRACKER_MUSIC_STOP		=> ".data.unused = %d",
     TRACKER_MUSIC_START		=> ".data.unused = %d",
-    TRACKER_PLAY_FX		=> ".data.tracker_fx.num_effect = %d",
+    TRACKER_PLAY_FX		=> ".data.tracker_fx.num_effect = %s",
     HERO_ENABLE_WEAPON		=> ".data.unused = %d",
     HERO_DISABLE_WEAPON		=> ".data.unused = %d",
     ENABLE_ENEMY		=> ".data.enemy.num_enemy = %d",

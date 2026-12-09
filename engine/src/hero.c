@@ -297,6 +297,11 @@ void hero_check_tiles_below(void) {
 #ifdef BUILD_FEATURE_HARMFUL_BTILES
     // at most one hit per tick, after all cells under the hero have been
     // checked: a hit may move the hero
+#ifdef BUILD_FEATURE_HERO_ADVANCED_DAMAGE_MODE
+    // no damage while the hero is immune
+    if ( IS_HERO_IMMUNE( game_state.hero ) )
+        harmful = 0;
+#endif
     if ( harmful )
         hero_handle_hit();
 #endif // BUILD_FEATURE_HARMFUL_BTILES

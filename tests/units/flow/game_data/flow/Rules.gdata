@@ -484,7 +484,7 @@ BEGIN_RULE
 END_RULE
 
 // U-flow-03-hex: a hexadecimal value, as in the examples of DATAGEN.md
-// (lives are 3 then); datagen turns it into 0 (D-64)
+// (lives are 3 then); datagen turned it into 0 before #206 (D-64)
 BEGIN_RULE
 	SCREEN	Screen01
 	WHEN	GAME_LOOP
