@@ -74,22 +74,16 @@ void btile_draw( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_
     btile_draw_frame( row, col, b, type, box, 0 );	// frame number 0 always exists
 }
 
-// draw an animated btile of the current screen with the current frame of
-// its animation: the first frame of its sequence after a reset
-void btile_draw_animated( struct animated_btile_s *ab ) __z88dk_fastcall {
-    struct btile_pos_s *t = &game_state.current_screen_ptr->btile_data.btiles_pos[ ab->btile_pos_id ];
-    struct btile_s *b = dataset_get_banked_btile_ptr( ab->btile_id );
-    btile_draw_frame( t->row, t->col, b, t->type, &game_area,
-        b->sequences[ ab->anim.current.sequence ].frame_numbers[ ab->anim.current.sequence_counter ] );
-}
-
 // we could move this function to the upper bank: we would then need to
 // handle it like sprite animation, with a new flag BTILE_NEED_REDRAW so
 // that animation calculations happen in upper memory and redrawing happens
 // afterwards in low memory.  This function is small so for now it's not too
 // interesting to do it, but may be it is in the future
 
-void btile_animate_all( void ) {
+// redraw != 0: draw every active animated btile with its current frame,
+// without advancing the animation (not one waiting for its next sequence
+// run, which still shows the last frame of its sequence)
+void btile_animate_all( uint8_t redraw ) __z88dk_fastcall {
     uint8_t btile_pos_id;
     uint16_t btile_id;
     uint8_t max_frames,num_frame;
@@ -114,7 +108,7 @@ void btile_animate_all( void ) {
         max_frames = dataset_get_banked_btile_ptr( btile_id )->sequences[ anim->current.sequence ].num_frames;
 
         // animation_sequence_tick returns 1 if a frame change is needed, 0 if not
-        if ( animation_sequence_tick( anim, max_frames ) ) {
+        if ( redraw ? ! anim->current.sequence_delay_counter : animation_sequence_tick( anim, max_frames ) ) {
             btile = dataset_get_banked_btile_ptr( btile_id );
             num_frame = btile->sequences[ anim->current.sequence ].frame_numbers[ anim->current.sequence_counter ];
             btile_draw_frame( btile_pos->row, btile_pos->col, btile, btile_pos->type, &game_area, num_frame );
