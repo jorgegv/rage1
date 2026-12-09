@@ -1698,7 +1698,8 @@ sub generate_screen {
                     $_->{'color'},
 
                     # animation_data: delay_data values
-                    $_->{'animation_delay'}, ( $_->{'sequence_delay'} || 0 ),
+                    # SEQUENCE_DELAY: if not specified, default is 1 (0 means 256)
+                    $_->{'animation_delay'}, ( $_->{'sequence_delay'} // 1 ),
                     # animation_data: sequence_data values
                     $all_sprites[ $sprite_name_to_index{ $_->{'sprite'} } ]{'sequence_name_to_index'}{ $_->{'initial_sequence'} },
                     # animation_data: current values
@@ -3374,13 +3375,14 @@ EOF_JSP_POOL
     # bytes per sprite, plus 24 bytes per sprite char
     my $max_heap_usage = 20 + $max_sprites * (20 + 6) + $max_spritechars * (24 + 6);
 
-    # max dataset size: memory from $5B00->$7FFF minus the heap
+    # max dataset size: memory from $5B00 up to the IV table minus the heap,
+    # which ends just below the IV table (engine/src/memory.c)
     # 128K interrupt config is the same for both sprite engines
     my $int_key = 'interrupts_128';
     my $max_dataset_size = (
-        ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
-            hex( $cfg->{ $int_key }{'base_code_address'} ) :
-            $cfg->{ $int_key }{'base_code_address'} )
+        ( $cfg->{ $int_key }{'iv_table_addr'} =~ /^0x/ ?
+            hex( $cfg->{ $int_key }{'iv_table_addr'} ) :
+            $cfg->{ $int_key }{'iv_table_addr'} )
          - 0x5B00 ) - $max_heap_usage;
 
     push @h_game_data_lines, <<EOF_BLDCFG1
@@ -3499,12 +3501,13 @@ sub generate_global_screen_data {
 # generate data that does not logically fit elsewhere
 sub generate_misc_data {
 
-    # number of enemies at game reset
+    # number of enemies alive at game reset: the active ones (ACTIVE=0
+    # enemies count when they are enabled)
     my $count = 0;
     foreach my $screen ( @all_screens ) {
-        $count += scalar( @{ $screen->{'enemies'} } );
+        $count += scalar( grep { ! defined( $_->{'active'} ) || $_->{'active'} } @{ $screen->{'enemies'} } );
     }
-    push @h_game_data_lines, "\n// Total number of enemies in the game\n";
+    push @h_game_data_lines, "\n// Number of enemies alive at game start (the active ones)\n";
     push @h_game_data_lines, sprintf( "#define\tGAME_NUM_TOTAL_ENEMIES\t%d\n\n", $count );
 
     # number of flow vars

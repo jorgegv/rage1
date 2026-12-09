@@ -354,7 +354,8 @@ animated (see below for details). Arguments:
   * `COLOR`: the color of the enemy sprite. Must be an INK_* Spectrum
   constant
   * `ACTIVE`: (optional) defines the state for the enemy at game start
-  (0=disabled/1=enabled). If not specified, it is set to 1.
+  (0=disabled/1=enabled). If not specified, it is set to 1. A disabled
+  enemy does not count as alive until it is enabled (`ENABLE_ENEMY`).
   * `MOVEMENT`: how the enemy moves. For the moment, this can be only
   `LINEAR`, and the following arguments refer to this movement type.
     * `XMIN`,`YMIN`,`XMAX`,`YMAX`: bounds for the enemy movement, in pixel
@@ -900,7 +901,7 @@ check is successful. Options:
   - [x] DISABLE_HOTZONE <hotzone_name>
   - [x] ENABLE_BTILE <tile_name>
   - [x] DISABLE_BTILE <tile_name>
-  - [x] ADD_TO_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file)
+  - [x] ADD_TO_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file); if this completes the inventory, F_GAME_GOT_ALL_ITEMS is set, as when the last item is grabbed
   - [x] REMOVE_FROM_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file)
   - [x] SET_SCREEN_FLAG SCREEN=<screen_name> FLAG=<flag>
   - [x] RESET_SCREEN_FLAG SCREEN=<screen_name> FLAG=<flag>
@@ -915,8 +916,8 @@ check is successful. Options:
   - [x] TRACKER_PLAY_FX  <fxid> - The number of the effect in your FX sound track (starts at 1!)
   - [x] HERO_ENABLE_WEAPON
   - [x] HERO_DISABLE_WEAPON
-  - [x] ENABLE_ENEMY <enemy_name>
-  - [x] DISABLE_ENEMY <enemy_name>
+  - [x] ENABLE_ENEMY <enemy_name> - a disabled enemy counts as alive again (and `F_GAME_ALL_ENEMIES_KILLED` is reset); a killed enemy stays dead
+  - [x] DISABLE_ENEMY <enemy_name> - the enemy no longer counts as alive; disabling the last alive enemy sets `F_GAME_ALL_ENEMIES_KILLED`, as killing it does
 
 A rule may have no CHECK directives, in which case its DO actions will
 always be run at proper moment specified in the WHEN directive. This can be

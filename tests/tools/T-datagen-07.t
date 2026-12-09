@@ -25,7 +25,8 @@
 #             per SP1 sprite (one extra row and column), summed the same way.
 #             The fixture's screen Second has both the most enemies and the
 #             most sprite chars, so per-screen and independent maxima agree.
-#   -enemies  GAME_NUM_TOTAL_ENEMIES = enemies on all screens
+#   -enemies  GAME_NUM_TOTAL_ENEMIES = active enemies on all screens (all of
+#             them here; ACTIVE=0 ones do not count: the screen golden, #174)
 #   -items    items are numbered in definition order (map files in name
 #             order): INVENTORY_ITEM_<NAME> = 1 << n, _NUM = n,
 #             INVENTORY_MAX_ITEMS, INVENTORY_ALL_ITEMS_MASK = 2^items - 1, and
@@ -40,6 +41,8 @@
 #             the index of the sequence in the btile's SEQUENCE order, as both
 #             initial_sequence and current sequence (map_draw_screen() resets
 #             the animation to initial_sequence: D-59, fixed in #201)
+#   -seqdelay enemies with SEQUENCE_DELAY=5, =0 and none get sequence_delay 5,
+#             0 and the documented default 1 (D-10, fixed in #225)
 #   -png      PNG transformations: a btile's PNG_HMIRROR=1, PNG_VMIRROR=1 and
 #             PNG_ROTATE=1 (90 degrees counter-clockwise, doc/DATAGEN.md), a
 #             sprite's PNG_DATA and PNG_MASK HMIRROR=1 / VMIRROR=1: the game
@@ -217,6 +220,21 @@ for my $g ( @games ) {
     my @got = map { /^\t\{ \.btile_id = \d+, (.*) \},$/ ? $1 : $_ } split( /\n/, $tab // '' );
     is_deeply( \@got, [ map { sprintf( '.btile_pos_id = %d, .anim.delay_data.frame_delay = %d, .anim.delay_data.sequence_delay = %d, .anim.sequence_data.initial_sequence = %d, .anim.current.sequence = %d',
         1 + $_, @{ $anim[ $_ ] }[ 1, 2, 4, 4 ] ) } 0 .. $#anim ], 'T-datagen-07-anim: HARMFUL and OBSTACLE animated btile records' );
+}
+
+# enemy SEQUENCE_DELAY: as written, and the documented default 1 when it is
+# omitted (D-10, fixed in #225)
+{
+    my $t = make_game();
+    ( my $nodelay = $enemy ) =~ s/ SEQUENCE_DELAY=\d+//;
+    # [ name, SEQUENCE_DELAY option, expected sequence_delay ]
+    my @seq = ( [ 'Five', ' SEQUENCE_DELAY=5', 5 ], [ 'Zero', ' SEQUENCE_DELAY=0', 0 ], [ 'Dflt', '', 1 ] );
+    add_lines( $t, 'map/Main.gdata', 'END_SCREEN', map { "ENEMY NAME=$_->[0] SPRITE=Hero $nodelay$_->[1]" } @seq );
+    my $res = run_datagen( $t );
+    is( $res->{status}, 0, 'seqdelay: datagen exits 0' ) or diag( $res->{err} );
+    my ( $tab ) = slurp( "$res->{gen}/game_data.c" ) =~ /^struct enemy_info_s screen_Main_enemies\[ \d+ \] = \{\n(.*?)^\};/ms;
+    my @got = ( $tab // '' ) =~ /\.sequence_delay = (\d+) \}/g;
+    is_deeply( \@got, [ map { $_->[2] } @seq ], 'T-datagen-07-seqdelay: enemy sequence_delay as written, 1 when omitted' );
 }
 
 # PNG transformations.  An image is a list of rows of '.' (black), 'W'

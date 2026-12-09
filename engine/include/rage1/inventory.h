@@ -54,7 +54,7 @@ struct inventory_info_s {
 
 void inventory_reset_all(void);
 void inventory_show(void);
-void inventory_add_item( struct inventory_info_s *inv, uint8_t item );
+void inventory_add_item( struct inventory_info_s *inv, uint16_t item_id );
 
 // inventory management macros
 #define INVENTORY_HAS_ITEM(inv,item)		( (inv)->owned_items & (item) )

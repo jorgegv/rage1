@@ -68,9 +68,9 @@ void inventory_show(void) {
 #endif
 }
 
-void inventory_add_item( struct inventory_info_s *inv, uint8_t item ) {
+void inventory_add_item( struct inventory_info_s *inv, uint16_t item_id ) {
     // add item to inventory
-    ADD_TO_INVENTORY( inv, all_items[ item ].item_id );
+    ADD_TO_INVENTORY( inv, item_id );
 
     // check if we have all items and set flag if so
     if ( game_state.inventory.owned_items == INVENTORY_ALL_ITEMS_MASK )

@@ -41,8 +41,8 @@
 #              z88dk-dzx0), mono attrs, JSP constants, game functions
 #   banked128  dataset/codeset split, codeset bank, tracker defines and songs,
 #              screen-to-dataset map
-# The BUILD_MAX_DATASET_SIZE value is masked in
-# the comparison: it is D-01's subject (T-datagen-08).  Enemies set
+# BUILD_MAX_DATASET_SIZE was masked in the comparison while D-01 was open
+# (fixed in #219; T-datagen-08 checks its value).  Enemies set
 # SEQUENCE_DELAY and CUSTOM_CHARSET's range starts at 32, so D-10 and D-25 are
 # not recorded.  Outputs are identical for PERL_HASH_SEED 0..9 (D-02, fixed in
 # #217: the per-dataset sections of banked128's game_data.h followed hash order).
@@ -60,12 +60,6 @@ use Test::More;
 
 my @families = qw( base gfx hero screen flow config banked128 );
 my $update = ( $ENV{'UPDATE_REFS'} // '' ) eq '1';
-
-sub masked {
-    my $text = shift;
-    $text =~ s/^(#define\tBUILD_MAX_DATASET_SIZE\t+)\d+$/${1}<masked: D-01>/mg;
-    return $text;
-}
 
 for my $fam ( @families ) {
     my $dir = "$FIXDIR/01/$fam";
@@ -85,8 +79,8 @@ for my $fam ( @families ) {
     is_deeply( $got, $want, "$fam: same file list as the golden" );
     for my $f ( @$want ) {
         next unless -f "$res->{gen}/$f";
-        my @g = split( /\n/, masked( slurp( "$res->{gen}/$f" ) ), -1 );
-        my @w = split( /\n/, masked( slurp( "$dir/golden/$f" ) ), -1 );
+        my @g = split( /\n/, slurp( "$res->{gen}/$f" ), -1 );
+        my @w = split( /\n/, slurp( "$dir/golden/$f" ), -1 );
         my ( $i ) = grep { ( $g[ $_ ] // '<EOF>' ) ne ( $w[ $_ ] // '<EOF>' ) } 0 .. ( @g > @w ? $#g : $#w );
         ok( !defined $i, "$fam: $f equals the golden" )
             or diag( sprintf( "first difference at line %d:\n  got:  %s\n  want: %s",

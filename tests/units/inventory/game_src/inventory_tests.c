@@ -29,7 +29,7 @@
 // the step that grabs one of its crumbs, by one, with E_CRUMB_WAS_GRABBED
 // and (Pill, Locked) one ACTION_FUNCTION call; F_GAME_GOT_ALL_ITEMS only
 // once the inventory is complete (U-inventory-01 for the grabs; from the
-// ADD_TO_INVENTORY step on, U-inventory-01-all, SKIP #172). Checks go to
+// ADD_TO_INVENTORY step on, U-inventory-01-all, #172). Checks go to
 // per-case accumulators, reported through rt at the end. The code is kept
 // small: on 128K all of it is home code, which must end below 0xC000.
 //
@@ -483,7 +483,7 @@ static uint8_t wait_done( void ) {
     if ( op == OP_WARP || op == OP_ADD ) {
         if ( op == OP_WARP ? game_state.current_screen != base : OWNED == ALL_ITEMS ) {
             // OP_ADD: completing the inventory with ADD_TO_INVENTORY sets
-            // the flag too (#172, under investigation)
+            // the flag too (#172)
             if ( op == OP_ADD )
                 chk16( ID( C01ALL, 6 ), ALL_FLAG, 1 );
             return 1;
@@ -538,10 +538,8 @@ static void report_and_finish( void ) {
     chk16( ID( C04, 35 ), COUNT( CRUMB_TYPE_CTL ), 2 );
 
     report( C01, "U-inventory-01" );
-    // the all-items flag set by ADD_TO_INVENTORY: under investigation (#172)
-    rt_case_begin( "U-inventory-01-all" );
-    replay( C01ALL );
-    rt_case_skip( "#172" );
+    // the all-items flag set by ADD_TO_INVENTORY (#172)
+    report( C01ALL, "U-inventory-01-all" );
     report( C02, "U-inventory-02" );
     report( C03, "U-inventory-03" );
     report( C04, "U-inventory-04" );

@@ -24,6 +24,7 @@
 #include "rage1/collision.h"
 #include "rage1/hotzone.h"
 #include "rage1/util.h"
+#include "rage1/flow.h"
 
 #include "game_data.h"
 
@@ -299,6 +300,14 @@ static void report( uint8_t c, const char *id ) {
 #define LIVES		( game_state.hero.health.num_lives )
 #define EACTIVE( i )	IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ \
 				game_state.current_screen_ptr->enemy_data.enemies[ i ].state_index ].asset_state )
+#define EKSTATE( i )	( game_state.current_screen_asset_state_table_ptr[ \
+				game_state.current_screen_ptr->enemy_data.enemies[ i ].state_index ].asset_state \
+				& ( F_ENEMY_ACTIVE | F_ENEMY_KILLED ) )
+
+// compiled for the rule in game_data/flow/Rules.gdata, which never runs
+void do_rule_action_enable_enemy( struct flow_rule_action_s *action ) __z88dk_fastcall;
+static struct flow_rule_action_s en_action;
+static uint16_t alive0;
 
 enum {
     ST_START, ST_UP, ST_REL, ST_STEP, ST_FIRE, ST_FLY04, ST_HIT1, ST_HIT2, ST_SETTLE,
@@ -470,6 +479,14 @@ static void run_scenario( void ) {
             chk16( C03, game_state.enemies_killed - killed0, 1, 1 );
             chk16( C03, ( EACTIVE( E_K1 ) ? 1 : 0 ) + ( EACTIVE( E_K2 ) ? 1 : 0 ), 1, 2 );
             chk16( C03, game_state.bullet.active_bullets, 0, 3 );
+            // the killed one is marked killed: ENABLE_ENEMY leaves it dead
+            // and enemies_alive as it is (#174)
+            en_action.data.enemy.num_enemy = EACTIVE( E_K1 ) ? E_K2 : E_K1;
+            chk16( C03, EKSTATE( en_action.data.enemy.num_enemy ), F_ENEMY_KILLED, 4 );
+            alive0 = game_state.enemies_alive;
+            do_rule_action_enable_enemy( &en_action );
+            chk16( C03, EKSTATE( en_action.data.enemy.num_enemy ), F_ENEMY_KILLED, 5 );
+            chk16( C03, game_state.enemies_alive, alive0, 6 );
             state = ST_DONE;
             report( C02, "U-collision-02" );
             report( C04, "U-collision-04" );
