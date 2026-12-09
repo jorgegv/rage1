@@ -215,12 +215,14 @@ void hero_check_tiles_below(void) {
     uint8_t harmful = 0;
 #endif
 
-    // run all chars and search for items
+    // run all chars and search for items: the hero's footprint in cells
+    // comes from its pixel size, not from the sprite's drawn size (SP1
+    // sprites have an extra row and column)
 
-    i = gfx_sprite_get_height(game_state.hero.sprite);
+    i = HERO_SPRITE_HEIGHT >> 3;
     while ( i-- ) {
         r = gfx_sprite_get_row(game_state.hero.sprite) + i;
-        j = gfx_sprite_get_width(game_state.hero.sprite);
+        j = HERO_SPRITE_WIDTH >> 3;
         while ( j-- ) {
             c = gfx_sprite_get_col(game_state.hero.sprite) + j;
             tile_type = GET_TILE_TYPE_AT( r, c );

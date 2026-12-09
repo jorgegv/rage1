@@ -135,7 +135,7 @@ static const struct ecfg_s ecfg[ NUM_ENEMIES ] = {
 #define INK_OF_BG	5	// INK_CYAN
 
 // phase lengths, in ticks: phase A must see a whole 256-tick pause of Zero
-// (3 + 3 + 256 ticks), should D-10 be fixed
+// (3 + 3 + 256 ticks), should D-104 be fixed
 #define TICKS_A		400
 #define TICKS_B		40
 #define TICKS_D		100
