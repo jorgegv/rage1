@@ -1,7 +1,7 @@
 // Flow rules of the btile program, variants map2bit and map8bit: the test
 // (game_src/btile_tests.c) sets a user flag, the rule resets it and acts in
 // the next iteration's check_flow_rules. A warp asked from the
-// USER_GAME_LOOP hook itself would be lost (TEST-PLAN.md D-03).
+// USER_GAME_LOOP hook itself was lost before #220 (TEST-PLAN.md D-03).
 
 // U-btile-03: redraw the screen (warp to the same screen)
 BEGIN_RULE

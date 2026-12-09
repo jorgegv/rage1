@@ -127,8 +127,9 @@ INC			= -I$(ENGINE_DIR)/include -I$(GENERATED_DIR)
 # JSP sprite engine: add library sources and include path
 # JSP is vendored as a git submodule at external/jsp
 JSP_DIR			= external/jsp
+# (not jsp_print.c: RAGE1 prints with gfx_jsp_print_string(), gfx_jsp.c, #183)
 ifeq ($(BUILD_SPRITE_ENGINE),jsp)
-    CSRC		+= $(wildcard $(JSP_DIR)/lib/*.c)
+    CSRC		+= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(wildcard $(JSP_DIR)/lib/*.c))
     ASMSRC		+= $(wildcard $(JSP_DIR)/lib/*.asm)
     INC			+= -I$(JSP_DIR)/include
 endif
