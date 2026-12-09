@@ -215,12 +215,14 @@ void hero_check_tiles_below(void) {
     uint8_t harmful = 0;
 #endif
 
-    // run all chars and search for items
+    // run all chars and search for items: the hero's footprint in cells
+    // comes from its pixel size, not from the sprite's drawn size (SP1
+    // sprites have an extra row and column)
 
-    i = gfx_sprite_get_height(game_state.hero.sprite);
+    i = HERO_SPRITE_HEIGHT >> 3;
     while ( i-- ) {
         r = gfx_sprite_get_row(game_state.hero.sprite) + i;
-        j = gfx_sprite_get_width(game_state.hero.sprite);
+        j = HERO_SPRITE_WIDTH >> 3;
         while ( j-- ) {
             c = gfx_sprite_get_col(game_state.hero.sprite) + j;
             tile_type = GET_TILE_TYPE_AT( r, c );
@@ -241,7 +243,7 @@ void hero_check_tiles_below(void) {
 #endif
 
                 // add item to inventory
-                inventory_add_item( &game_state.inventory, item );
+                inventory_add_item( &game_state.inventory, all_items[ item ].item_id );
 
                 // mark the item as inactive
                 RESET_ITEM_FLAG( all_items[ item ], F_ITEM_ACTIVE );
@@ -347,6 +349,11 @@ void hero_handle_hit ( void ) {
     // health < 0
     int16_t health_amount = game_state.hero.health.health_amount;
 
+    // the game is already over (another hit in this game-loop pass): no
+    // more damage, or lives would wrap from 0 to 255
+    if ( GET_GAME_FLAG( F_GAME_OVER ) )
+        return;
+
     health_amount -= game_state.hero.damage_mode.enemy_damage;
     if ( health_amount <= 0 ) {
         SET_GAME_EVENT( E_HERO_DIED );
@@ -395,6 +402,11 @@ void hero_do_immunity_expiration( void ) {
 
 // simple hit handling with default damage mode
 void hero_handle_hit ( void ) {
+    // the game is already over (another hit in this game-loop pass): no
+    // more damage, or lives would wrap from 0 to 255
+    if ( GET_GAME_FLAG( F_GAME_OVER ) )
+        return;
+
     SET_GAME_EVENT( E_HERO_DIED );
     if ( ! --game_state.hero.health.num_lives )
         SET_GAME_FLAG( F_GAME_OVER );

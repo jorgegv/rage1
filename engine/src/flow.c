@@ -382,22 +382,28 @@ void do_rule_action_disable_hotzone( struct flow_rule_action_s *action ) __z88dk
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_ENABLE_BTILE
 void do_rule_action_enable_btile( struct flow_rule_action_s *action ) __z88dk_fastcall {
     struct btile_pos_s *t = &game_state.current_screen_ptr->btile_data.btiles_pos[ action->data.btile.num_btile ];
-    SET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
-    btile_draw( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) , t->type, &game_area);
+    // only do it if there is a state, ignore if there is not
+    if ( t->state_index != ASSET_NO_STATE ) {
+        SET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
+        btile_draw( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) , t->type, &game_area);
+    }
 }
 #endif
 
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_DISABLE_BTILE
 void do_rule_action_disable_btile( struct flow_rule_action_s *action ) __z88dk_fastcall {
     struct btile_pos_s *t = &game_state.current_screen_ptr->btile_data.btiles_pos[ action->data.btile.num_btile ];
-    RESET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
-    btile_remove( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) );
+    // only do it if there is a state, ignore if there is not
+    if ( t->state_index != ASSET_NO_STATE ) {
+        RESET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
+        btile_remove( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) );
+    }
 }
 #endif
 
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_ADD_TO_INVENTORY
 void do_rule_action_add_to_inventory( struct flow_rule_action_s *action ) __z88dk_fastcall {
-    ADD_TO_INVENTORY( &game_state.inventory, action->data.item.item_id );
+    inventory_add_item( &game_state.inventory, action->data.item.item_id );
     inventory_show();
 }
 #endif

@@ -101,7 +101,7 @@
 
 uint8_t dmg_keys;
 
-enum { C01, C02, C03, C04, C05, NCASES };
+enum { C01, C02, C03, C04, C05, C06, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -150,6 +150,15 @@ static void place_hero( uint8_t x, uint8_t y ) {
     hero_set_position_x( &game_state.hero, x );
     hero_set_position_y( &game_state.hero, y );
     SET_LOOP_FLAG( F_LOOP_REDRAW_HERO );
+}
+
+// the enemy keeps its size (xmax, ymax move with it); its next move
+// redraws it
+static void place_enemy( uint8_t x, uint8_t y ) {
+    ENEMY.position.xmax += x - EXI;
+    ENEMY.position.ymax += y - EYI;
+    EXI = x;
+    EYI = y;
 }
 
 #ifdef TEST_VARIANT_simple
@@ -258,7 +267,7 @@ static void case_05( void ) {
 ////////////////////////////////////////////////////////////////////////////////
 
 enum {
-    ST_START,
+    ST_START, ST_06_HIT, ST_06_NEXT,
 #ifdef TEST_VARIANT_simple
     ST_02A_HIT, ST_02B_WARP, ST_02B_HITS, ST_01_FIRE, ST_01_AIM, ST_01_HIT, ST_01_SHOW, ST_01_OVER,
 #endif
@@ -272,6 +281,47 @@ static void report_and_finish( void );
 static uint8_t state, wait;
 static uint16_t t_hit;
 static uint8_t hits, ran_once;
+
+// U-damage-06 (#256, D-103): with 1 life, a HARMFUL-tile hit and an enemy
+// hit in the same tick. The tile hit (hero actions) ends the game; the
+// enemy hit (collisions, later in the same iteration) must not take a
+// life again: lives would wrap from 0 to 255 and the "lives left" branch
+// would put the hero and the enemy back at their start. Both variants; in
+// advanced the health is below ENEMY_DAMAGE, so each hit is a death.
+static void start_06( void ) {
+    LIVES = 1;
+#ifdef TEST_VARIANT_advanced
+    HEALTH = ENEMY_DAMAGE - 1;
+#endif
+    place_hero( HB_X, HB_Y );
+    place_enemy( HB_X, HB_Y );
+    wait = 0;
+    state = ST_06_HIT;
+}
+
+static void phase_06( void ) {
+    if ( ! ( lives_changed || GET_GAME_FLAG( F_GAME_OVER ) ) ) {
+        if ( ++wait > TIMEOUT ) {
+            chk( C06, 0, 1 );	// no hit at all
+            rt_reset_game();
+            state = ST_06_NEXT;
+        }
+        return;
+    }
+    chk16( C06, LIVES, 0, 2 );
+    chk( C06, GET_GAME_FLAG( F_GAME_OVER ), 3 );
+    // E_HERO_DIED, never E_HERO_WAS_HIT (an event bit cannot count the
+    // hits: the checks below catch the second one by what it does)
+    chk16( C06, ev, E_HERO_DIED, 4 );
+    // hero still on the block, enemy still on its row next to it
+    chk16( C06, HXI, HB_X, 5 );
+    chk16( C06, HYI, HB_Y, 6 );
+    chk16( C06, EYI, HB_Y, 7 );
+    // back to the initial state; the next case starts in the next
+    // iteration, after this one has redrawn the screen and reset the enemy
+    rt_reset_game();
+    state = ST_06_NEXT;
+}
 
 #ifdef TEST_VARIANT_simple
 static uint8_t bullet_before_hit, hit_no, over_tick_seen;
@@ -528,6 +578,7 @@ static void report_and_finish( void ) {
     report( C03, "U-damage-03" );
     report( C04, "U-damage-04" );
 #endif
+    report( C06, "U-damage-06" );
     rt_done();
 }
 
@@ -557,7 +608,7 @@ void dmg_user_game_loop( void ) {
 
 #ifdef TEST_VARIANT_simple
     // simple mode never raises E_HERO_WAS_HIT (doc/GAME-EVENTS.md)
-    chk( state < ST_01_FIRE ? C02 : C01, ! GET_GAME_EVENT( E_HERO_WAS_HIT ), 30 );
+    chk( state < ST_02A_HIT ? C06 : state < ST_01_FIRE ? C02 : C01, ! GET_GAME_EVENT( E_HERO_WAS_HIT ), 30 );
 #endif
 
     switch ( state ) {
@@ -565,6 +616,12 @@ void dmg_user_game_loop( void ) {
             // the first iteration draws the screen (F_GAME_START)
             if ( tick < 3 )
                 break;
+            start_06();
+            break;
+        case ST_06_HIT:
+            phase_06();
+            break;
+        case ST_06_NEXT:
 #ifdef TEST_VARIANT_simple
             start_02a();
 #endif
