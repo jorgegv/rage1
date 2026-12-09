@@ -17,8 +17,8 @@ END_RULE
 
 // The test sets user flag 0x01 to go to Screen02 (game 1), which also
 // stores 7 in flow var 2, and 0x02 to end the game (END_OF_GAME). A warp
-// asked from the USER_GAME_LOOP hook would be lost (TEST-PLAN.md D-03), so
-// GAME_LOOP rules do it.
+// asked from the USER_GAME_LOOP hook was lost before #220 (TEST-PLAN.md
+// D-03), so GAME_LOOP rules do it.
 BEGIN_RULE
 	SCREEN	Screen01
 	WHEN	GAME_LOOP

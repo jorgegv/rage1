@@ -1,6 +1,6 @@
 // Warps: the test code sets user flag 0x01 to go to Screen02 and 0x02 to come
-// back to Screen01. A warp asked from the USER_GAME_LOOP hook would be lost
-// (TEST-PLAN.md D-03), so GAME_LOOP rules do it.
+// back to Screen01. A warp asked from the USER_GAME_LOOP hook was lost before
+// #220 (TEST-PLAN.md D-03), so GAME_LOOP rules do it.
 BEGIN_RULE
 	SCREEN	Screen01
 	WHEN	GAME_LOOP

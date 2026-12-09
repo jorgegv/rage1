@@ -93,6 +93,10 @@ void check_flow_rules( void ) {
         // game_state.current_screen_ptr is updated here!
         game_state_switch_to_next_screen();
 
+        // the warp is done; a warp asked by the ENTER_SCREEN rules below
+        // is consumed in the next iteration
+        RESET_LOOP_FLAG( F_LOOP_WARP_TO_SCREEN );
+
         // run ENTER_SCREEN rules
         if ( game_state.current_screen_ptr->flow_data.rule_tables.enter_screen.num_rules )
             run_flow_rule_table( &game_state.current_screen_ptr->flow_data.rule_tables.enter_screen );
@@ -378,16 +382,22 @@ void do_rule_action_disable_hotzone( struct flow_rule_action_s *action ) __z88dk
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_ENABLE_BTILE
 void do_rule_action_enable_btile( struct flow_rule_action_s *action ) __z88dk_fastcall {
     struct btile_pos_s *t = &game_state.current_screen_ptr->btile_data.btiles_pos[ action->data.btile.num_btile ];
-    SET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
-    btile_draw( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) , t->type, &game_area);
+    // only do it if there is a state, ignore if there is not
+    if ( t->state_index != ASSET_NO_STATE ) {
+        SET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
+        btile_draw( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) , t->type, &game_area);
+    }
 }
 #endif
 
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_DISABLE_BTILE
 void do_rule_action_disable_btile( struct flow_rule_action_s *action ) __z88dk_fastcall {
     struct btile_pos_s *t = &game_state.current_screen_ptr->btile_data.btiles_pos[ action->data.btile.num_btile ];
-    RESET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
-    btile_remove( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) );
+    // only do it if there is a state, ignore if there is not
+    if ( t->state_index != ASSET_NO_STATE ) {
+        RESET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
+        btile_remove( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) );
+    }
 }
 #endif
 
