@@ -636,7 +636,7 @@ static void unit_actions( void ) {
         }
         rt_case_end();
 
-        // behaviours under investigation: only the undecided checks
+        // behaviours decided after the investigations of Q6 (#172, #174, #175)
         if ( a == RULE_ACTION_INC_LIVES ) {
             // lives saturate at the hero's MAX_LIVES, by default 255: they
             // never wrap (#175, Q6j); a configured MAX_LIVES is
@@ -1158,7 +1158,7 @@ static void finish( void ) {
     report( C03, "U-flow-03", NULL );
     report( C03HEX, "U-flow-03-hex", NULL );
     report( C04, "U-flow-04", NULL );
-    report( C04ORD, "U-flow-04-order", "#176" );
+    report( C04ORD, "U-flow-04-order", NULL );
     report( C05, "U-flow-05", NULL );
     report( C06, "U-flow-06", NULL );
     report( C07, "U-flow-07", NULL );
@@ -1233,7 +1233,7 @@ void fl_user_game_loop( void ) {
         // and its GAME_LOOP rules ran once each
         chk16( ID( C04, 7 ), lg_len, 2 );
         chk16( ID( C04, 8 ), XY( lg[ 0 ], lg[ 1 ] ) == XY( 0x01, 0x03 ) || XY( lg[ 0 ], lg[ 1 ] ) == XY( 0x03, 0x01 ), 1 );
-        // ENTER_SCREEN before the first GAME_LOOP (Q6k, #176)
+        // ENTER_SCREEN before the first GAME_LOOP (Q6k, fixed by #176)
         chk16( ID( C04ORD, 1 ), lg[ 0 ], 0x01 );
         exp_len = lg_len;
     }

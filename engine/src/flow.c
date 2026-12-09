@@ -66,6 +66,13 @@ void run_flow_rule_table( struct flow_rule_table_s *t ) __z88dk_fastcall {
 // screen.  See documentation for implementation details
 void check_flow_rules( void ) {
 
+    // run ENTER_SCREEN rules for the initial screen at game start, before
+    // its first GAME_LOOP rules, as after a screen switch (#176)
+    if ( GET_GAME_FLAG( F_GAME_START ) ) {
+        if ( game_state.current_screen_ptr->flow_data.rule_tables.enter_screen.num_rules )
+            run_flow_rule_table( &game_state.current_screen_ptr->flow_data.rule_tables.enter_screen );
+    }
+
     ////////////////////////////////////////////////////////
     // WHEN_GAME_LOOP rules
     ////////////////////////////////////////////////////////
@@ -77,12 +84,6 @@ void check_flow_rules( void ) {
     // WHEN_ENTER_SCREEN and WHEN_EXIT_SCREEN rules
     ////////////////////////////////////////////////////////
     
-    // run ENTER_SCREEN rules for the initial screen at game start
-    if ( GET_GAME_FLAG( F_GAME_START ) ) {
-        if ( game_state.current_screen_ptr->flow_data.rule_tables.enter_screen.num_rules )
-            run_flow_rule_table( &game_state.current_screen_ptr->flow_data.rule_tables.enter_screen );
-    }
-
     // run rules when switching screens
     if ( GET_LOOP_FLAG( F_LOOP_WARP_TO_SCREEN ) ) {
         // run EXIT_SCREEN rules for the previous screen
