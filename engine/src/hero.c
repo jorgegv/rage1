@@ -217,14 +217,16 @@ void hero_check_tiles_below(void) {
 
     // run all chars and search for items: the hero's footprint in cells
     // comes from its pixel size, not from the sprite's drawn size (SP1
-    // sprites have an extra row and column)
+    // sprites have an extra row and column), and its top left cell from
+    // its current position, not from the sprite's: the sprite is moved
+    // there at the end of the game loop (#170)
 
     i = HERO_SPRITE_HEIGHT >> 3;
     while ( i-- ) {
-        r = gfx_sprite_get_row(game_state.hero.sprite) + i;
+        r = ( game_state.hero.position.y.part.integer >> 3 ) + i;
         j = HERO_SPRITE_WIDTH >> 3;
         while ( j-- ) {
-            c = gfx_sprite_get_col(game_state.hero.sprite) + j;
+            c = ( game_state.hero.position.x.part.integer >> 3 ) + j;
             tile_type = GET_TILE_TYPE_AT( r, c );
 
 #ifdef BUILD_FEATURE_INVENTORY

@@ -20,7 +20,7 @@
 //
 // Waits count events, not ticks: the per-frame steps may run twice or not
 // at all in a frame (D-54, #199), and the pickup may come one iteration late
-// (D-09, #170). The hook ends with a HALT so that every iteration takes at
+// (D-09, before #170). The hook ends with a HALT so that every iteration takes at
 // least one frame and the iteration bounds below are bounds in time too.
 //
 // Every iteration is also checked against the model of what may change:
