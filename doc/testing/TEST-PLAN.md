@@ -2436,8 +2436,9 @@ and 385 above the true one (1468), with both toolchains; the sum changed
 ended with exit 3; `B-04@maxds` and `B-08@maxds` were XFAIL D-01. The
 padding is static (staging has no generation step), so with the fix
 `maxds` stopped building (the `Makefile-128` size check) and
-`MaxdsPad.gdata` was cut to 28 cells: `dataset_1.bin` is 1462 bytes (host
-build), 6 below datagen's limit, now the true one (1468), and U-banking-03,
+`MaxdsPad.gdata` was cut to 24 cells: `dataset_1.bin` is 1418 bytes with
+both toolchains, 50 below datagen's limit, now the true one (1468), to leave
+room for engine growth (28 cells left 6), and U-banking-03,
 `B-04@maxds` and `B-08@maxds` pass. The adaptive tier B `maxds` build (§4)
 is kept, as it follows any later change of the limit. Address of `_sprite_free` (an alias of the sprite library's
 free function, SP1 or JSP, linked after the home code, §6.10, D-102: the
