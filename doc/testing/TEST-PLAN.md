@@ -1672,7 +1672,7 @@ first frame) turns its case into XPASS.
 |---|---|---|---|
 | U-bullet-01 | P1 | scn | fire in each direction: bullet spawns at the documented offset, moves `dx/dy` every `delay` ticks, disappears at the game-area border and on obstacles, `active_bullets` back to 0 |
 | U-bullet-02 | P1 | scn | max simultaneous bullets and reload delay; edge-triggered fire (`always`) vs `AUTOFIRE=1` (`autofire`) |
-| U-bullet-03 | P1 | scn | `right31` (`GAME_AREA LEFT=0 RIGHT=31`): bullets in every direction travel until the border (D-12); `U-bullet-03-edge`: a bullet flush with the left or right screen edge is not stopped by a wall at the other end of its row (D-105) |
+| U-bullet-03 | P1 | scn | `right31` (`GAME_AREA LEFT=0 RIGHT=31`): bullets in every direction travel until the border (D-12); `U-bullet-03-edge`: a bullet flush with the left or right screen edge is not stopped by a wall at the other end of its row (D-105); `U-bullet-03-wrap`: a bullet whose step reaches past the screen edge vanishes instead of wrapping around to the other side (D-106) |
 | U-bullet-04 | P2 | scn | per-direction bullet sprites; firing while moving diagonally (shoots horizontally today; case `U-bullet-04-diag`, `SKIP #173` until decided, Q6h) |
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
@@ -1742,7 +1742,15 @@ area only (`btile_draw()` clips the others' to theirs). `U-bullet-03-edge`
 with the right edge, and one to the left on row 18 that ends at x 0: each
 must be drawn there and vanish at the border on its next move, not one move
 early on the wall at the other end of its row (was FAIL on both targets
-before #254's fix).
+before #254's fix). `U-bullet-03-wrap` (D-106): the guest sets the bullet
+steps to DX 10 and DY 100 (`game_state.bullet.movement`, what a `BULLET`
+line with those values gives; no game in `games/` has a step larger than
+the bullet) and fires in each direction so that the last position is
+close enough to the edge for the next step to wrap around in a byte back
+into the game area: right to x 248 (next 258 = 2), left to x 0 (next
+−10 = 246), up to y 10 (next −90 = 166), down to y 166 (next 266 = 10);
+each must vanish at the border (was FAIL on both targets before #255's
+fix: `check=21 got=540`, the right shot drawn at x 2, y 28).
 U-bullet-04: each new bullet shows the `BulletDir` frame of its
 direction. `U-bullet-04-diag`: fire while moving up+right; reports
 `SKIP #173` with the first move's delta (today `got=768`, dx 3 dy 0).
@@ -3600,6 +3608,7 @@ D-53 (§1).
 | D-103 | hero / game loop | With 1 life, a HARMFUL-tile hit and an enemy hit in the same game-loop pass both call `hero_handle_hit()`: `do_hero_actions()` (`hero_check_tiles_below`) takes lives to 0 and sets `F_GAME_OVER` without moving the hero, then `check_collisions()` finds the enemy still on the hero and decrements again (`F_GAME_OVER` is tested only at the loop head): lives wrap from 0 to 255 and the "lives left" branch resets hero, enemies and bullets, draws the lives display and raises `E_HERO_DIED` again (the game still ends). Advanced mode the same (the death branch sets no immunity and keeps the health). Found in the review of #222 | code; run (U-damage-06 on simple and advanced, 48:sp1 and 128:sp1: lives 255, hero and enemy back at their start); fixed (#256: `hero_handle_hit()` returns at once when `F_GAME_OVER` is already set) | U-damage-06 |
 | D-104 | animation | An explicit `SEQUENCE_DELAY=0` (enemy, or animated btile: both use `animation_sequence_tick()`, `engine/banked_code/common/animation.c`) never enters the pause state: at the end of the last frame the tick sets `sequence_counter` to 0 and `sequence_delay_counter` to 0 and reports no frame change, then `frame_delay_counter`, already 0, wraps, so the pause of ~256 ticks is counted as frame 0's delay, and the sequence goes on to frame 1. Frame 0 is never drawn by the animation (a moving enemy is redrawn with it, a static one keeps its last frame for the pause). The pause state's exit, which draws frame 0, is only reached with a delay of 1..255. Split from D-10 (#225), which made 0 the result of an explicit 0 only | code; run (U-enemy-03-zero: last frame to `sequence_counter` 0 without the pause state, `check=22 got=0 want=255`, all four targets) | U-enemy-03 |
 | D-105 | bullet | With a game area as wide as the screen (`GAME_AREA LEFT=0 RIGHT=31`), a bullet flush with a screen edge checks the cell at the other end of its row for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes x + width = 256 (moving right) or x − 1 = −1 (moving left) to `pixel_to_cell_coord()`, whose `uint8_t` argument wraps them to column 0 and column 31, so a wall there removes the bullet one move early, before it is drawn at the edge. With `LEFT` ≥ 1 or `RIGHT` ≤ 30 the cell read is outside the game area, where `btile_draw()` never puts an obstacle; reachable since D-12 was fixed (#227). The vertical analogues (`TOP=0`: y − 1 wraps to row 31; `BOTTOM=23`: row 24) read past the 24-row tile type map instead, and are not fixed here; #254 | run (`U-bullet-03-edge`, right31@48:sp1: `check=31 got=62880`, the right shot gone at x 245, y 160, one move before x 248, and the left one gone one move before x 0); fixed (#254: no obstacle check to the right when x + width is 256, nor to the left when x is 0; the border check removes the bullet at its next move) | U-bullet-03-edge |
+| D-106 | bullet | A bullet step that reaches past a screen edge wraps the position around: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) added `dx`/`dy` to the `uint8_t` position before the border check, so with `GAME_AREA LEFT=0 RIGHT=31` a bullet moving right from x ≥ 256 − DX (possible when DX ≥ its width) came back at a small x, one moving left from x ≤ DX − width came back at the right, and the border check passed; vertically the same with a step that takes y past 255 or below 0 back into the area (DY ≥ 64 + the bullet height). No game in `games/` has a step as large as its bullet; #255 | run (`U-bullet-03-wrap`, right31@48:sp1 and @128:sp1: `check=21 got=540`, the right shot drawn at x 2); fixed (#255: the new position is computed and checked against the game area in 16 bits) | U-bullet-03-wrap |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).

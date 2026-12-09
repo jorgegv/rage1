@@ -86,8 +86,9 @@
 // SPRITE_FRAME_UP=0 DOWN=1 LEFT=2 RIGHT=3
 enum { D_UP, D_DOWN, D_LEFT, D_RIGHT, D_DIAG };
 static const uint8_t dir_frame[ 4 ] = { 0, 1, 2, 3 };
-static const int8_t dir_sx[ 4 ] = { 0, 0, -B_DX, B_DX };
-static const int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
+// the steps of U-bullet-03-wrap change them (OP_STEP)
+static int8_t dir_sx[ 4 ] = { 0, 0, -B_DX, B_DX };
+static int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
 
 // The hero sprite is 2x2 cells (common Hero.gdata): 16x16 px. No document
 // gives where a bullet appears; the test expects it out of the middle of
@@ -134,7 +135,7 @@ static const uint8_t enemy_init[ N_ENEMIES ][ 2 ] = { { 200, 80 }, { 200, 120 } 
 
 uint8_t bullet_keys;
 
-enum { C01, C02, C04, C05, C06, C07, C08, C09, NCASES };
+enum { C01, C02, C04, C05, C06, C07, C08, C09, C10, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -231,7 +232,7 @@ static uint8_t enemy_active( uint8_t n ) {
 ////////////////////////////////////////////////////////////////////////////////
 
 // tags: what a shot is for, checked when its bullet disappears
-enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK, T_EDGE };
+enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK, T_EDGE, T_WRAP };
 
 static struct slot_s {
     uint8_t active, x, y;
@@ -320,6 +321,7 @@ static void slot_vanished( struct slot_s *s ) {
     switch ( s->tag ) {
         case T_BORDER:
         case T_EDGE:
+        case T_WRAP:
             chk16( s->acc, reason, R_BORDER, 32 );
             break;
         case T_WALL:
@@ -380,8 +382,9 @@ static void slot_spawned( struct slot_s *s, uint8_t i ) {
 
     s->ticks = 0;
     s->tag = cur_tag;
-    // U-bullet-01-blank: a shot point-blank into a wall; U-bullet-03-edge
-    s->acc = ( cur_tag == T_BLANK ) ? C08 : ( cur_tag == T_EDGE ) ? C09 : CM;
+    // U-bullet-01-blank: a shot point-blank into a wall; U-bullet-03-edge,
+    // U-bullet-03-wrap
+    s->acc = ( cur_tag == T_BLANK ) ? C08 : ( cur_tag == T_EDGE ) ? C09 : ( cur_tag == T_WRAP ) ? C10 : CM;
     s->tracked = ( facing != D_DIAG );
     if ( facing == D_DIAG ) {
         diag_slot = i;
@@ -510,6 +513,7 @@ enum {
     OP_WALK,	// a: hold this direction key until the Knife is grabbed
     OP_PUSH,	// a: hold this direction key until the hero stops
     OP_DIAG,	// fire while moving up and right
+    OP_STEP,	// a, b: bullets move a px horizontally, b px vertically
 };
 
 struct step_s {
@@ -551,6 +555,19 @@ static const struct step_s steps[] = {
     // row 18 (moves of 3: ... 3 0, wall ER in column 31)
     { OP_POS, X_RB, 156 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, X_RB, 156 }, { OP_FIRE, T_EDGE, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 32, 140 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 32, 140 }, { OP_FIRE, T_EDGE, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-03-wrap (#255): steps larger than the bullet, DX 10 and DY
+    // 100 (game_state.bullet.movement, as a BULLET line with those values
+    // sets it). Each shot's last position is close enough to the screen
+    // edge (or, vertically, to the area border) for the next one to wrap
+    // around in a byte back into the game area: right from x 218 (228 238
+    // 248, next 258 = 2), left from x 30 (20 10 0, next -10 = 246), up from
+    // y 110 (10, next -90 = 166), down from y 66 (166, next 266 = 10). Each
+    // must vanish at the border, never reappear at the other side.
+    { OP_STEP, 10, 100 },
+    { OP_POS, 202, 24 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 202, 24 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 38, 24 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 38, 24 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 60, 118 }, { OP_FACE, K_UP, 0 }, { OP_POS, 60, 118 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 60, 50 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 60, 50 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
 #endif
 #ifdef TEST_VARIANT_always
     // U-bullet-01: wall shots
@@ -630,6 +647,9 @@ static void fire_checks( uint8_t tag ) {
             break;
         case T_EDGE:
             chk16( C09, shots_in_step, 1, 50 );
+            break;
+        case T_WRAP:
+            chk16( C10, shots_in_step, 1, 50 );
             break;
         case T_KILL1:
         case T_KILL2:
@@ -800,6 +820,17 @@ static uint8_t run_step( void ) {
                 settle();
             return 0;
 #endif
+#ifdef TEST_VARIANT_right31
+        case OP_STEP:
+            game_state.bullet.movement.dx = p->a;
+            game_state.bullet.movement.dy = p->b;
+            dir_sx[ D_LEFT ] = - (int8_t) p->a;
+            dir_sx[ D_RIGHT ] = p->a;
+            dir_sy[ D_UP ] = - (int8_t) p->b;
+            dir_sy[ D_DOWN ] = p->b;
+            next_step();
+            return 1;
+#endif
 #ifdef TEST_VARIANT_always
         case OP_PUSH:
             if ( sub == 0 ) {
@@ -885,6 +916,7 @@ static void report_all( void ) {
 #elif defined( TEST_VARIANT_right31 )
     report( C01, "U-bullet-03" );
     report( C09, "U-bullet-03-edge" );
+    report( C10, "U-bullet-03-wrap" );
 #endif
 }
 
