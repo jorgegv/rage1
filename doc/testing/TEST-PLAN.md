@@ -1244,7 +1244,7 @@ its internals.
 |---|---|---|
 | T-datagen-01 | P1 | golden: one small fixture game per directive family; generated `features.h`, `game_data.h`, `game_data.c`, `asm_game_data.asm` and dataset/codeset sources equal checked-in goldens (`PERL_HASH_SEED=0`; since #217 fixed D-02 they are the same for any seed). Full games are not golden-tested (too much churn); they are covered by tier B. As built: families `base`, `gfx`, `hero`, `screen`, `flow`, `config`, `banked128`; the `BUILD_MAX_DATASET_SIZE` value is masked in the comparison (D-01, T-datagen-08); the banked128 `game_data.h` had a hash-order dependence even with the seed fixed at 0 (per-dataset section order, D-02): fixed in #217, the sections now come in sorted dataset order and all goldens are the same for seeds 0..9 |
 | T-datagen-02 | P1 | feature derivation (table-driven): each keyword/option produces exactly the expected `BUILD_FEATURE_*` set, including dependency rules (CRUMBS removes `BTILE_2BIT_TYPE_MAP`; 48K removes `CODESETS` and maps codeset assets to home) |
-| T-datagen-03 | P1 | every flow CHECK/ACTION name produces its `FLOW_RULE_CHECK_*`/`ACTION_*` feature and a correct rule table entry; an unknown name is rejected by datagen with file and line — XFAIL D-13 (today it is a C compile error) |
+| T-datagen-03 | P1 | every flow CHECK/ACTION name produces its `FLOW_RULE_CHECK_*`/`ACTION_*` feature and a correct rule table entry; hexadecimal values of the `LIVES_*`/`ENEMIES_*` checks, `TRACKER_PLAY_FX` and the `WARP_TO_SCREEN` `DEST_HERO_X`/`DEST_HERO_Y` reach the table as written (D-64); an unknown name is rejected by datagen with file and line — XFAIL D-13 (today it is a C compile error) |
 | T-datagen-04 | P1 | negative tests, one per error class: syntax error, undefined screen/btile/sprite/item reference, duplicate names, out-of-range values, missing mandatory arguments, SUB validation rules, BINARY_DATA COMPRESS validation, BINARY_DATA invalid CODESET (XFAIL D-34), more than 16 items (XFAIL D-26) → non-zero exit and a message naming the offending object; parse errors also name file and line (many semantic and consistency errors — undefined screen, missing hero parts, `TRACKER` without TYPE — name neither today, and the test does not expect it). As built, also TODO: undefined sprite/sequence/btile/item/screen/hotzone names that resolve to index 0 (D-43), duplicate btile/sprite/screen/item names (D-44), a block left open at the end of the input (D-45); positive controls for the limits (16 items, SUB placement, TRACKER FX) |
 | T-datagen-05 | P2 | parser edge cases: values containing `//`, `=`, spaces; CRLF line endings; comment-only files; rules/patches before the screens they reference give a clear error. As built: `//` always starts a comment (doc/DATAGEN.md), so inside a quoted `TITLE` it cuts the line and gives a syntax error with file and line; `=` and spaces inside a quoted `TITLE` are kept; a `KEY=VALUE` value containing `=` must be kept or rejected — XFAIL D-46 (cut silently today); also `\` line continuation and odd whitespace; variants are compared with a plainly written reference |
 | T-datagen-06 | P2 | `PATCH_SCREEN` applies to the right screen; patching an undefined screen fails |
@@ -1796,8 +1796,8 @@ that starts inactive); U-map-05 (`Screen03` with `srand(5)`
 before the switch: overlapping btiles in definition order, item, crumb,
 title in TITLE_AREA, every background cell a `Dot` or empty with both
 present, the row below the background box empty; then a paused capture,
-**U-map-05.scr**, compared with `ref/U-map-05.scr`; both XFAIL #183 on
-128:jsp, where JSP prints the title at row 0, D-42); U-map-07 (screen flag,
+**U-map-05.scr**, compared with `ref/U-map-05.scr`; both were XFAIL #183 on
+128:jsp, where JSP printed the title at row 0, until #183 fixed D-42); U-map-07 (screen flag,
 `DISABLE_BTILE`, `DISABLE_ENEMY`, item and crumb grabbed, then out to
 `Screen01` and back: the ENTER_SCREEN rule checking the screen flag runs,
 door, item and crumb not drawn, item still owned, enemy inactive and still);
@@ -1831,10 +1831,12 @@ leaving `Screen06` for `Screen02` while its EXIT_SCREEN rule asks for
 `Screen04` is checked as two warps, `Screen02` entered and then `Screen04`
 (today the warp in progress is redirected and `Screen02` is never
 entered); the checks run and the case reports SKIP until #171 is decided.
-The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp the
-home code ends close to 0xC000 and a larger program pushes the engine's
-LOWMEM symbols over it (B-02, B-16a). From a clean checkout built in the
-container `_sprite_free` is at 0xBF39 (199 bytes to spare when this was
+The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp a
+larger program pushed `_sprite_free` over 0xC000, which B-02 and B-16a
+reported until #258; `_sprite_free` is an alias of the JSP library's
+`_jsp_sprite_free`, linked after the home code (§6.10, D-102), so the home
+code itself ends below it. From a clean checkout built in the container
+`_sprite_free` was at 0xBF39 (199 bytes below 0xC000 when this was
 written); the host's z88dk links it lower. `make clean` does not remove
 `external/jsp/lib/*.o`, so a checkout that has built JSP with one
 toolchain links those objects into builds made with the other: measure in
@@ -1991,12 +1993,18 @@ documented argument (D-61), which no case checks. Each case was shown to
 fail on a mutated scratch copy of the engine (U-inventory-01 also with the
 flag never set by a grab), and a fix of #172 (the flag set by
 `ADD_TO_INVENTORY`) makes U-inventory-01-all report a clean SKIP. On 128K
-all the test code is home code, and the engine's LOWMEM symbols must stay
-below 0xC000 (`lowmemsym.pl`, B-16a): the first version (4 KB of test code)
-put `_sprite_free` at 0xC007 with the CI container's z88dk (0xBFD3 on the
-host), so the program is table-driven and its checks take one id byte
-(case × 50 + check) through a callee-cleaned function (3.1 KB); the
-container's `_sprite_free` is now at 0xBCCF.
+(`128:sp1`) all the test code is home code, and the engine's LOWMEM symbols
+must stay below 0xC000 (`lowmemsym.pl`, B-16a). With the first version (4 KB
+of test code) B-16a reported `_sprite_free` at 0xC007 with the CI
+container's z88dk (0xBFD3 on the host). `_sprite_free` is a tail-call alias
+on every build with both toolchains (`defc _sprite_free =
+_sp1_DeleteSpr_fastcall` on SP1, `= _jsp_sprite_free` on JSP), so these are
+addresses of the SP1 library function, which is linked after the home code
+and may sit above 0xC000, not of home code crossing 0xC000; B-16a counted
+the alias until #258 (D-102). The program was made table-driven anyway: its
+checks take one id byte (case × 50 + check) through a callee-cleaned
+function (3.1 KB), and the container's `_sprite_free` (the SP1 library
+function) is now at 0xBCCF.
 
 ### 6.11 `flow`
 
@@ -2036,7 +2044,8 @@ the base variant did not fit: on 48K its 7.8 KB of test code ended the main
 binary at 0xD898, above the IV table (0xD000), and on 128K all test code is
 home code that must end below 0xC000 (B-22; B-16a for the engine's LOWMEM
 symbols after it): the unit part alone (4.5 KB) put `_sprite_free` at
-0xC5A6. `checks` (U-flow-01) and `actions` (U-flow-02) run @ 48:sp1 and
+0xC5A6 (an alias of the SP1 library function linked after the home code,
+§6.10, D-102: the home code ends below it). `checks` (U-flow-01) and `actions` (U-flow-02) run @ 48:sp1 and
 128:sp1; `scn` (U-flow-03..07, 4.3 KB) runs @ 48:sp1 only, as it does not
 fit in 128K home memory; `tracker` (128:sp1, Arkos2) holds only the 4
 tracker actions: U-flow-02-`TRACKER_*` by direct calls and U-flow-03-tracker
@@ -2091,7 +2100,7 @@ GAME_LOOP table and in `__EVENTS__` (on `E_ITEM_WAS_GRABBED`). U-flow-07:
 short-circuit with call counts (rule 200), three actions and three rules in
 order (201, 202), and two identical rules (deduplicated by datagen) that
 run twice on `Screen01` and once on `Screen02` (203). U-flow-03-hex
-(XFAIL #206, D-64): `LIVES_EQUAL 0x03` never fires with 3 lives. Waits count
+(D-64, fixed in #206): `LIVES_EQUAL 0x03` fires with 3 lives. Waits count
 iterations and events; the hook ends with a `HALT`. Before #199 the
 host's z88dk miscompiled `timer_update_all_timers()` (`engine/src/timer.c`)
 the way #199 describes (`last_sec` got `sec − last_sec`), so with it
@@ -2102,8 +2111,10 @@ a mutated scratch copy of the engine (one mutation per check and action
 function; for the scenarios, the dispatch tables, the EXIT_SCREEN call,
 the event reset, the loop flags seen by later rules and the AND of the
 checks), and a datagen using `%s` for `LIVES_EQUAL` makes U-flow-03-hex
-XPASS. 128K top of home (`_sprite_free`, host / CI container z88dk):
-`checks` 0xBCE5 / 0xBDB2, `actions` 0xBDEE / 0xBEBB (325 bytes below 0xC000), `tracker` 0xB60D / 0xB69D.
+XPASS (the #206 fix). 128K address of `_sprite_free` (an alias of the SP1 library
+function linked after the home code, §6.10, D-102: the top of home code is
+below it), host / CI container z88dk: `checks` 0xBCE5 / 0xBDB2, `actions`
+0xBDEE / 0xBEBB (325 bytes below 0xC000), `tracker` 0xB60D / 0xB69D.
 
 ### 6.12 `game_state`
 
@@ -2114,7 +2125,7 @@ XPASS. 128K top of home (`_sprite_free`, host / CI container z88dk):
 | U-game_state-03 | P1 | scn | `stale_map`: the first iteration of the second game does not use the previous game's tile-type map: game 2 starts with the hero on cells that were ITEM in game 1's last screen, and its first iteration grabs no item (no `E_ITEM_WAS_GRABBED`, inventory unchanged). Precondition, else the case FAILs as inconclusive: `@hero_check_tiles_below` runs in game 2 before the first `@map_draw_screen` (`do_hero_actions` is once-per-frame and could skip that iteration). The stray writes (`all_items[mem[0]]`, an out-of-range `btile_remove`) may land anywhere, code included, so the run may also stop on a guard; the case runs alone and the event is the oracle (D-30) |
 | U-game_state-04 | P2 | scn | pause key (Y) freezes the loop, Y again resumes; `game_time` does not count the pause (intended, Q6b), asserted within a tolerance |
 | U-game_state-05 | P2 | scn | hooks: `user_init` once, `user_game_init` once per game, `user_game_loop` once per iteration; `GAME_FUNCTION TYPE=CUSTOM`; `CUSTOM_STATE_DATA` preserved across iterations |
-| U-game_state-06 | P1 | scn | `current_time` advances one frame per interrupt and one second every 50 frames; `game_time` +1 per second of play, 0 at game start, first increment one second later (D-18) |
+| U-game_state-06 | P1 | scn | `current_time` advances one frame per interrupt and one second every 50 frames; `game_time` +1 per second of play, 0 at game start, first increment at the first change of `current_time.sec` after game start (D-18, fixed by #233) |
 | U-game_state-07 | P2 | scn | `interrupt_nesting_level` is 0 at every iteration start |
 | U-game_state-08 | P1 | scn | no sprite is moved after it was deleted: every sprite is moved off-screen before `sp1_DeleteSpr()` (screen switch, game over, game end) (D-37) |
 
@@ -2160,10 +2171,11 @@ counter equals the `USER_GAME_LOOP` calls at every iteration;
 there at the next iteration. U-game_state-06: `game_time` 0 at every
 game's start, moving only by +1; 60 HALTs move `current_time.ticks` by 60
 and `(min, sec, frame)` by 60 frames (the frame count wraps at 50).
-U-game_state-06-first (XFAIL D-18): `game_time` is still 0 after the first
+U-game_state-06-first: `game_time` is still 0 after the first
 iteration of each game; game 2 starts more than a second after game 1's
-last timer update (the GAME_OVER and GAME_END hooks wait 60 frames) and
-gets 1 there. U-game_state-06-rate: over the first 300 ticks of game 1,
+last timer update (the GAME_OVER and GAME_END hooks wait 60 frames), and
+got 1 there until D-18 was fixed (#233: `timer_reset_all_timers()` sets
+`last_sec` to the current second; was XFAIL D-18, now PASS). U-game_state-06-rate: over the first 300 ticks of game 1,
 `game_time` minus its value at the first iteration is within 1 of
 ticks / 50. The z88dk of the development host miscompiled
 `timer_update_all_timers()` (`engine/src/timer.c`) the way it miscompiled
@@ -2322,7 +2334,9 @@ when its nesting count returns to 0; doc/BANKED-FUNCTIONS.md
 script measures from the outermost entry to its `RETI` and fails the case
 on any nested entry (a first version reset its start time at every entry
 and passed a mutated ISR of about 513000 T, reporting 16582 T). D-22 (B-16b) as in the
-other programs. Top of home code (`_sprite_free`), host / CI container:
+other programs. Address of `_sprite_free` (an alias of the SP1 library
+function linked after the home code, §6.10, D-102: the top of home code is
+below it), host / CI container:
 beeper@128 0xA77A / 0xA7E3, arkos2@128 0xA74D / 0xA7B9, vortex2@128 0xA6FD /
 0xA769. Each reported case was shown to fail on a mutated scratch copy of
 the engine (U-sound-03 and U-sound-06 on container builds).
@@ -2417,8 +2431,9 @@ variant; `B-04@maxds` and `B-08@maxds` are XFAIL D-01. The padding is
 static (staging has no generation step), so once D-01 is fixed `maxds`
 stops building (`B-01@maxds` FAIL, not XPASS) until `MaxdsPad.gdata` is
 cut to the new limit; the adaptive tier B `maxds` build (§4) is kept for
-that reason. Top of home code (`_sprite_free`, 128K LOWMEM), container /
-host z88dk: base@128:sp1 0xAE69 / 0xADDC, base@128:jsp 0xB077 / 0xAFC1
+that reason. Address of `_sprite_free` (an alias of the sprite library's
+free function, SP1 or JSP, linked after the home code, §6.10, D-102: the
+top of home code is below it), container / host z88dk: base@128:sp1 0xAE69 / 0xADDC, base@128:jsp 0xB077 / 0xAFC1
 (JSP's library code continues above 0xC000, as in every JSP build),
 maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` or the `_a16_a8_r8` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS.
 
@@ -2489,8 +2504,9 @@ the addresses of the codeset items into `game_state.custom_data`
 (`CUSTOM_STATE_DATA SIZE=4`), and the home code checks them at or above
 0xC000 and reads them with the codeset's bank paged in; on 48K, where
 CODESET is ignored and `game_src/codeset_0/` is not compiled (D-32), the
-test defines that function in home code. 128K top of home
-(`_sprite_free`, CI container / host z88dk): `sub128` 0xA652 / 0xA5EB, `scr`
+test defines that function in home code. 128K address of `_sprite_free`
+(an alias of the SP1 library function linked after the home code, §6.10,
+D-102: the top of home code is below it), CI container / host z88dk: `sub128` 0xA652 / 0xA5EB, `scr`
 and `png` 0xA658 / 0xA5F1, `bindata` 0xABB8 / 0xAB38. Each case was shown
 to fail under a mutated scratch copy aimed at it: loadertool not calling
 the SUB, calling ORG instead of RUN_ADDRESS, loading at LOAD_ADDRESS + 1,
@@ -2549,8 +2565,8 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   outside the checked cells, where it would have to be wrong in the
   reference too. The three captures (host and container builds) are
   byte-identical even unmasked. The print context is at the screen origin,
-  so D-42 (JSP prints at absolute coordinates, #183), owned by U-map-05, is
-  not exercised here.
+  so D-42 (JSP printed at absolute coordinates, fixed by #183), owned by
+  U-map-05, is not exercised here.
 - U-gfx-02 (`full`) is checked in the guest, not with per-backend `scr`
   captures (deviation, as U-btile-02): `Screen02` has six still `Box`
   enemies (one frame, DX=DY=0, `INK_YELLOW`) at aligned positions, four
@@ -2603,8 +2619,10 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
 
 Each case was shown to fail on a mutated scratch copy of the engine
 (U-gfx-05 and U-gfx-05.scr in a CI-container build). On 128:jsp the
-program leaves plenty of room: `_sprite_free` at 0xB33D in the container
-build, 0xB25F with the host's z88dk.
+program leaves plenty of room: `_sprite_free` (an alias of the JSP
+library's `_jsp_sprite_free`, linked after the home code, §6.10, D-102: the
+top of home code is below it) at 0xB33D in the container build, 0xB25F with
+the host's z88dk.
 
 ---
 
@@ -2682,8 +2700,8 @@ run under `tests/integration/`; all use the boot capture and verdict of
 - **References**: made from container builds (§3.10). `default_jsp` uses the
   captures of `default` (the two games differ only in `SPRITE_ENGINE`), as
   U-gfx-05 does for SP1 and JSP: `I-default_jsp-boot.scr` and
-  `I-default_jsp-menu.scr` XFAIL #183 (D-42: title, menu and intro text at
-  row 0; the loading screen matches). `monochrome` drew its menu border and
+  `I-default_jsp-menu.scr` were XFAIL #183 (D-42: title, menu and intro text
+  at row 0; the loading screen matched) until #183 fixed it; they now match. `monochrome` drew its menu border and
   intro boxes black on black (D-97, found here, fixed by #213): its references
   were made as the container captures with those cells given the game's
   GAMEAREA_ATTR by a one-off script (run after `make test-update-refs`,
@@ -3493,7 +3511,7 @@ D-53 (§1).
 | D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code | T-banktool-03 |
 | D-16 | loadertool | SUB overlap check treats touching ranges as overlapping; SUBs not checked against loader, main binary or banks | code | T-loader-02 |
 | D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run | T-datagen-12 |
-| D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update) | U-game_state-06 |
+| D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update); fixed (#233: `timer_reset_all_timers()` sets `last_sec` to `current_time.sec`) | U-game_state-06 |
 | D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not) | U-gfx-01 |
 | D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true"); fixed (#235: 16-bit loop counter) | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0; the old runner removed with `tests/00regression/` (task 10, #133) |
@@ -3517,7 +3535,7 @@ D-53 (§1).
 | D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code | T-btile-02 |
 | D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code | T-png-01 |
 | D-41 | tools | `attr_data_from_png` hmirror/vmirror (`lib/RAGE/PNGFileUtils.pm:219`, `:229`) use descending ranges, which are empty, and also loop columns outside rows: no attributes for regions over 1 cell; no caller passes the flags today; #182 | code | T-png-01 |
-| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | U-map-05 and U-map-05.scr on 128:jsp, I-default_jsp-boot.scr, I-default_jsp-menu.scr (I-default_jsp-trace, task 41: not exercised, game events do not depend on where text is printed) |
+| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA); fixed (#183: RAGE1's JSP backend prints through `gfx_jsp_print_string()` in `engine/src/gfx_jsp.c` (inline asm, 157 bytes: in C, 403 bytes with the container's z88dk, it pushed `sprite_free` of U-map's base@128:jsp over 0xC000, B-16a), as SP1: position relative to the context's rect, clipped to it, codes 13, 16 INK, 19 BRIGHT, 22 AT; `external/jsp` unchanged, its now unused `lib/jsp_print.c` left out of the build in `Makefile.common`) | U-map-05 and U-map-05.scr on 128:jsp, I-default_jsp-boot.scr, I-default_jsp-menu.scr (I-default_jsp-trace, task 41: not exercised, game events do not depend on where text is printed) |
 | D-43 | datagen | Undefined name references are accepted and resolve to index 0 or to an undefined C symbol: hero, enemy and bullet `SPRITE`, hero `SEQUENCE_*`, `LIVES BTILE`, `WEAPON_ITEM`, `SCREEN INITIAL`, `WARP_TO_SCREEN DEST_SCREEN`, `HERO_OVER_HOTZONE` (`check_screen_sprites_are_valid`, `tools/datagen.pl:2604`, walks `$screen->{sprites}`, which is never filled; `generate_hero`, `:1857`; `MAP_INITIAL_SCREEN`, `:3308`); #184 | code | T-datagen-04 |
 | D-44 | datagen | Duplicate btile, sprite, screen and item names are accepted: the name-to-index maps are overwritten (`tools/datagen.pl:362`, `:455`, `:585`, `:661`); #185 | code | T-datagen-04 |
 | D-45 | datagen | A block left open at the end of a file is not reported: the parser state carries into the next file, so the error appears at that file's line 1, and at the end of the input the open block is dropped with exit 0 (`read_input_data`, `tools/datagen.pl:1173`, no state check after each file); #186 | code | T-datagen-04 |
@@ -3538,13 +3556,14 @@ D-53 (§1).
 | D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first); #202 | U-btile-03-first |
 | D-61 | docs / crumbs | `doc/DATAGEN.md` (`CRUMB_TYPE ACTION_FUNCTION`, lines 711-714) says the function receives a pointer to the `struct crumb_location_s` the hero walked over; datagen declares it `void f( struct crumb_info_s *c )` (`tools/datagen.pl:3759`) and the engine passes the crumb type's entry, `&all_crumb_types[ type ]` (`engine/src/crumb.c:29`), so the function cannot tell which crumb was grabbed; a function written as documented does not compile against the generated prototype; found by task 30 | code | none (U-inventory-03 declares the generated prototype) |
 | D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change. Fixed in #204: a hotzone with `ACTIVE=0` gets a state slot (initial state 0) even without `CAN_CHANGE_STATE`, as one with `CAN_CHANGE_STATE=1` does; the engine already honours the slot (`do_rule_check_hero_over_hotzone`), and hotzones with `ACTIVE=1` or without `ACTIVE` keep `ASSET_NO_STATE`, so other games generate the same output | fixed (#204) | U-map-06-static, T-datagen-14 |
-| D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker) | U-flow-03-hex |
+| D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker); fixed (#206: the nine `LIVES_*`/`ENEMIES_*` check formats, `TRACKER_PLAY_FX` and the `.hero_x`/`.hero_y` of `WARP_TO_SCREEN` (whose `DEST_HERO_X=0x40` was compiled as 0 too) use `%s`, so the value reaches the C source as written, like the other numeric formats; the remaining `%d` formats take an index datagen computes (hotzone, btile, enemy) or a constant 0 (`.data.unused`)) | U-flow-03-hex, T-datagen-03 |
 | D-81 | tracker / arkos2 | `TRACKER_PLAY_FX` and `tracker_play_fx()` play an Arkos2 effect on the wrong channel: the stub `_ply_akg_playsoundeffect` (`engine/banked_code/128/arkos2-stubs_asm.inc:61-66`) loads the channel into C (`pop de` / `ld c,e`) and then overwrites it with the inverted volume (`pop bc` / `ld b,c`), so the player gets channel `16 - FX_VOLUME` instead of `FX_CHANNEL` (`tracker_arkos2.c:69`). With the default `FX_VOLUME=16` of every game that uses Arkos2 (`default`, `default_jsp`, `get_weapon`, `monochrome`) the effect plays on channel 0 instead of `FX_CHANNEL=1`; with `FX_VOLUME` below 14 the channel number is above 2 and `PLY_AKG_PLAYSOUNDEFFECT` writes its 5 bytes at `PLY_AKG_CHANNEL1_SOUNDEFFECTDATA + 8 * channel`, past the three 8-byte channel blocks over the player code that follows them (`PLY_AKG_INIT` starts right after the third block, `arkos2-player_asm.inc:224-252`), and no effect is heard; what the overwritten code then does was not tested (the run selects no song after its effects). Found by task 34; #210 | run (`U-sound-04-fx`, arkos2@128:sp1, `FX_CHANNEL=2 FX_VOLUME=10`: `effect 0: A=2 C=6 B=6, want A=2 C=2 B=6`; the reference generator, which calls the player directly, plays the effect on channel 2); fixed (#210: the stub loads the volume with `pop de` / `ld b,e`, C keeps the channel) | U-sound-04-fx |
 | D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B); fixed (#209: `init_datasets()` calls `dataset_activate_force( 0 )`) | U-banking-02-init |
 | D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading); fixed (#211: line 30 removed; line 20 sets BORDCR (23624) to 0 before `CLS`, which clears the bottom two lines with it, and `BORDER VAL "0"` after `CLS` sets it back to 7) | U-loading-03 |
 | D-90 | build / 128K SUBs | `Makefile-128:112` (`sub_%.bin`) and `:120` (`sub_%.tap`) decide whether a SUB is compressed with `grep -i 'SINGLE_USE_BLOB' .../game_config/*.gdata \| grep -i 'NAME=$*' \| grep -qi 'COMPRESS=1'`: `NAME=ab` also matches `NAME=abc`, and commented-out lines match too, so a SUB whose name is a prefix of a compressed SUB's name, or that has a commented-out `COMPRESS=1` line, is packaged as its `.zx0` while the asm loader (loadertool, from the parsed gdata) loads it uncompressed; #212 | code; run (T-make-01: `ab` and `cd` packaged from `.bin.zx0`) | T-make-01 |
 | D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1); fixed (#213: `init_program()` sets `default_mono_attr` too) | I-monochrome-boot.scr, I-monochrome-menu.scr, I-monochrome-screens.scr |
 | D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214. Fixed (#214): `run_main_game_loop` executes `halt` when `current_time.frame` has not changed during an iteration, so a lost interrupt costs one frame and the loop no longer locks to the frame; the steps without a per-frame guard (`check_flow_rules`, `check_controller`, `gfx_update`, ...) now run once per frame instead of about 4 times | fixed (#214); run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS; with the fix they PASS on host and container builds and their XFAIL entries are gone) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
+| D-102 | build / 128K lowmemcheck | `lowmemcheck` (`Makefile-128`, `tools/lowmemsym.pl`) checks every symbol of `engine/src/*.o` against 0xC000, tail-call aliases included: SDCC compiles `sprite_free()` to a tail-call alias, `defc _sprite_free = _jsp_sprite_free` on JSP and `defc _sprite_free = _sp1_DeleteSpr_fastcall` on SP1 (both toolchains; `z88dk-z80nm` type `=`, not `A`), so the check reports the sprite library's address, and library code (JSP, SP1, z88dk) is linked above 0xC000 in bank 0 by design. Growth of the engine since #222 moved `_jsp_sprite_free` to 0xC003-0xC079 in container builds of `default_jsp` (CI, 0ccce7d to c17c289), while its own home code still ends at 0xBCDB (805 bytes to spare at 7e8c66c); #258 | run (container `make test-build` at 7e8c66c: `B-02@default_jsp` and `B-16a@default_jsp` fail, `** Warning: symbol '_sprite_free' linked at address $C022`); fixed (#258: `CODE_LOWMEM_SYMBOLS` keeps address symbols only, `awk '$$2 == "A"'`; the targets of engine aliases are checked in their own modules) | B-02@default_jsp, B-16a@default_jsp |
 | D-103 | hero / game loop | With 1 life, a HARMFUL-tile hit and an enemy hit in the same game-loop pass both call `hero_handle_hit()`: `do_hero_actions()` (`hero_check_tiles_below`) takes lives to 0 and sets `F_GAME_OVER` without moving the hero, then `check_collisions()` finds the enemy still on the hero and decrements again (`F_GAME_OVER` is tested only at the loop head): lives wrap from 0 to 255 and the "lives left" branch resets hero, enemies and bullets, draws the lives display and raises `E_HERO_DIED` again (the game still ends). Advanced mode the same (the death branch sets no immunity and keeps the health). Found in the review of #222 | code; run (U-damage-06 on simple and advanced, 48:sp1 and 128:sp1: lives 255, hero and enemy back at their start); fixed (#256: `hero_handle_hit()` returns at once when `F_GAME_OVER` is already set) | U-damage-06 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
@@ -3612,11 +3631,11 @@ days. Definition of done for every task that adds tests: the tests run in
 25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix.
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
-28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
+28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp (until #183 fixed it); defects found: D-57 (#203), D-63 (#204) (§10).
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
-32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turned into SKIP #199 on builds whose z88dk miscompiled `timer_update_all_timers()` (the host's; PASS in the CI container; the probe removed by #199); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02; U-game_state-08 (#178) does, fixed by #178.
+32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turned into SKIP #199 on builds whose z88dk miscompiled `timer_update_all_timers()` (the host's; PASS in the CI container; the probe removed by #199); U-game_state-06-first was XFAIL D-18 (fixed by #233: PASS) and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02; U-game_state-08 (#178) does, fixed by #178.
 33. (S) `controller`. As built (#156): §6.13 "As built"; all five cases pass (no defect found); U-controller-04 redefines the keys from the game-loop code, not the menu.
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81, #210 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel; fixed in #210, the XFAIL removed); U-sound-03 is toolchain-independent (no #199 probe).
 35. (M) `banking`. As built (#158): §6.15 "As built"; the script reports U-banking-01 (0x7FFD writes, paged bank, IFF1) and `postcheck.pl` U-banking-02, -05 and -06 (dataset dumps, banked function list, snapshot); U-banking-06 compares the AY writes of two windows of the same run instead of a reference; new case `U-banking-02-init` XFAIL D-85, #209 (new: `init_datasets()` does not load dataset 0); U-banking-03 (`maxds`, a static padding of dataset 1 under a heap enlarged by 24 enemies) XFAIL D-01 with `B-04@maxds`, `B-08@maxds`; the tier B `maxds` build is kept (§4).
@@ -3626,7 +3645,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Phase 4 — integration (tier I)**
 
-39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42); found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213 until #213 fixed it).
+39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42) until #183 fixed it; found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213 until #213 fixed it).
 40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`. As built (#163): §7 rows and §3.10 "As built"; shared helper `tests/lib/drive.jds`; `I-default-win` keeps the hero immune (`MUTATES=1`); `I-mapgen-warps` takes the 10 reachable warps of 14 (D-51); found D-101 (#214: `I-default-win` freezes on correct builds, XFAIL #214 there, SKIP #199 by an in-guest probe on builds with the #199 miscompile; checked: host SKIP, container XFAIL, container with a curing `halt` mutant XPASS); D-37 not reproduced by `I-default-lose`.
 41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`. As built (#164): §7 "As built (task 41)"; new tier I `test.conf` key `AUDIO_LOG`; the audio runs compare against the sound program's generator references (`tests/units/sound/ref/`); the trace pair and `I-monochrome-screens` freeze the enemies (`MUTATES=1`); `I-monochrome-screens` masks the D-97 menu border (judged since #213); `I-blobs-bindata` decompresses the dump in its POSTCHECK; no new defect; D-42 no longer lists `I-default_jsp-trace`; D-101 (#214) freezes some container builds of `default` in the trace walk, depending on the layout: testlib accepts an in-guest `XFAIL #<issue>` (§3.3, T-lib-01 s39–s41), which the trace pair and `I-monochrome-screens` report when their freeze probe fires (cases `-probe`, `-isr`; SKIP #199 for `-isr` on builds with the miscompile).
 
