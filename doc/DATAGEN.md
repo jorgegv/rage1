@@ -548,13 +548,16 @@ END_HERO
   allowed by the `RELOAD_DELAY` parameter by just keeping the fire button
   pressed.  If it is 0 or not defined (the default), the user will have to
   release the fire button and press again in order to shoot the next bullet.
-  * Shot direction: a bullet travels in the direction the hero is moving or
-  last moved (down if it has not moved since the game started or since it
-  lost a life), horizontally or vertically only. When that direction is a
-  diagonal, the shot is horizontal, and this is intended: moving up+left or
-  down+left shoots left, up+right or down+right shoots right, exactly as a
-  plain left or right shot (same starting point, beside the hero and
-  vertically centred on it, `DX` steps, `SPRITE_FRAME_LEFT` or
+
+  Shot direction: a bullet travels, horizontally or vertically only, in the
+  direction the hero faces: the direction keys last held while it was
+  alive, even when an obstacle or the game area border stopped it (down at
+  game start and after losing a life, until a direction key is held). When
+  those keys are a diagonal, the shot is horizontal, and this is intended:
+  holding up+left or down+left shoots left, up+right or down+right shoots
+  right, even when an obstacle lets the hero move only vertically. Such a
+  shot is exactly a plain left or right shot (same starting point, beside
+  the hero and vertically centred on it, `DX` steps, `SPRITE_FRAME_LEFT` or
   `SPRITE_FRAME_RIGHT`).
 
 ### GAME_CONFIG data
