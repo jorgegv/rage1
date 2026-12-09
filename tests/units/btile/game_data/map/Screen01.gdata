@@ -39,6 +39,10 @@ BEGIN_SCREEN
 	// frame lasts 250 animation ticks; after H1, so it does not move the
 	// table entries above
 	DECORATION	NAME=Clk	BTILE=Anim2	ROW=4 COL=28 ANIMATION_DELAY=250 SEQUENCE_DELAY=7 SEQUENCE=Late
+
+	// U-btile-03-first: A5's btile and sequence, stateful and inactive;
+	// ENABLE_BTILE (with D1) must draw it with the sequence's first frame
+	DECORATION	NAME=A6	BTILE=Anim2	ROW=6 COL=30 ACTIVE=0 CAN_CHANGE_STATE=1 ANIMATION_DELAY=4 SEQUENCE_DELAY=7 SEQUENCE=Late
 	DEFINE		NAME=HD	DIGRAPH=HH	TYPE=HARMFUL	BTILE=Wall1x1
 	SCREEN_DATA	"                                                            "
 	SCREEN_DATA	"                                                            "
