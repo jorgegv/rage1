@@ -77,10 +77,17 @@ void map_draw_screen(struct map_screen_s *s) __z88dk_fastcall {
     }
 
 #ifdef BUILD_FEATURE_ANIMATED_BTILES
-    // reset animation sequence counters in animated btiles
+    // reset animation sequence counters in animated btiles, and draw the
+    // active ones with the first frame of their sequence (drawn above with
+    // frame 0)
     ti = s->animated_btile_data.num_btiles;
-    while ( ti-- )
+    while ( ti-- ) {
         animation_reset_state( &s->animated_btile_data.btiles[ ti ].anim );
+        t = &s->btile_data.btiles_pos[ s->animated_btile_data.btiles[ ti ].btile_pos_id ];
+        if ( ( t->state_index == ASSET_NO_STATE ) ||
+            IS_BTILE_ACTIVE( all_screen_asset_state_tables[ s->global_screen_num ].states[ t->state_index ].asset_state ) )
+            btile_draw_animated( &s->animated_btile_data.btiles[ ti ] );
+    }
 #endif // BUILD_FEATURE_ANIMATED_BTILES
 
 #ifdef BUILD_FEATURE_INVENTORY

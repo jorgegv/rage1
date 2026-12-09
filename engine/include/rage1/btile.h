@@ -62,6 +62,7 @@ struct animated_btile_s {
 
 #ifdef BUILD_FEATURE_ANIMATED_BTILES
 void btile_draw_frame( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_rect_t *box, uint8_t num_frame );
+void btile_draw_animated( struct animated_btile_s *ab ) __z88dk_fastcall;
 void btile_animate_all( void );
 #endif
 

@@ -74,6 +74,15 @@ void btile_draw( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_
     btile_draw_frame( row, col, b, type, box, 0 );	// frame number 0 always exists
 }
 
+// draw an animated btile of the current screen with the current frame of
+// its animation: the first frame of its sequence after a reset
+void btile_draw_animated( struct animated_btile_s *ab ) __z88dk_fastcall {
+    struct btile_pos_s *t = &game_state.current_screen_ptr->btile_data.btiles_pos[ ab->btile_pos_id ];
+    struct btile_s *b = dataset_get_banked_btile_ptr( ab->btile_id );
+    btile_draw_frame( t->row, t->col, b, t->type, &game_area,
+        b->sequences[ ab->anim.current.sequence ].frame_numbers[ ab->anim.current.sequence_counter ] );
+}
+
 // we could move this function to the upper bank: we would then need to
 // handle it like sprite animation, with a new flag BTILE_NEED_REDRAW so
 // that animation calculations happen in upper memory and redrawing happens
