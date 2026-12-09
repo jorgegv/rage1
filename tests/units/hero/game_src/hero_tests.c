@@ -529,12 +529,12 @@ static void report_all( void ) {
     report( C05, "U-hero-05" );
 
     // U-hero-07: the item is picked up in the iteration in which the hero
-    // first overlaps its cell (got: the delay in iterations). D-09, under
-    // investigation
+    // first overlaps its cell (got: the delay in iterations). D-09, fixed
+    // by #170
     rt_case_begin( "U-hero-07" );
     rt_check( item_overlap_seen && item_grabbed, 1 );
     rt_check_eq16( item_grab_iter - item_overlap_iter, 0, 2 );
-    rt_case_skip( "#170" );
+    rt_case_end();
 #endif
 }
 

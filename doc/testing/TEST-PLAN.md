@@ -1452,7 +1452,7 @@ hit on enemies below y 100 fails check 20.
 | U-hero-04 | P1 | scn | obstacles block movement on each side and diagonally into corners |
 | U-hero-05 | P2 | scn | animation: the visible frame (`last_frame_ptr`) advances every `delay` moves and does not change while blocked (the internal `current_frame` keeps counting with input, by design); sequence restarts on direction change; steady frame set once when input stops |
 | U-hero-06 | P2 | scn | a warp before the hero's first move still draws a valid hero frame (D-08) |
-| U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09; `SKIP #170` until decided, Q6e) |
+| U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09, fixed by #170; Q6e) |
 | U-hero-08 | P2 | scn | per-screen `HERO STARTUP_XPOS/YPOS` used on game start and after a death |
 
 As built (task 24): every case is a scenario driven by the guest
@@ -1502,8 +1502,9 @@ redraw, once. U-hero-06 (`int_step`): at the warp, `last_frame_ptr` (what
 `hero_draw()` drew) is one of the hero's frames: before #224 it was NULL,
 XFAIL D-08 on all four targets; it passes on all four since the fix. U-hero-07 (`int_step`): the iterations between the first
 overlap of the item cell (approached from below, so the extra SP1 row and
-column of D-19, fixed by #234, never mattered) and the pickup; reports `SKIP #170` with the
-measurement (today 1 iteration). U-hero-08 (`int_step`): the hero starts at
+column of D-19, fixed by #234, never mattered) and the pickup, which must
+be 0: before #170 it was 1 (`SKIP #170` with the measurement), since #170
+it PASSes on all four targets. U-hero-08 (`int_step`): the hero starts at
 `Screen01`'s position, and after `hero_handle_hit()` on `Screen02` it is at
 `Screen02`'s (both differ from the warp destination). Each case family was
 shown to fail on a mutated scratch copy of the engine.
@@ -3509,7 +3510,7 @@ D-53 (§1).
 | D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`); fixed (#223: in advanced mode `hero_check_tiles_below` makes no hit while the hero is immune) | U-damage-04 |
 | D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
 | D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code; fixed (#224: `hero_reset_position()` sets `last_frame_ptr` to the steady down frame it draws) | U-hero-06 |
-| D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
+| D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; run (U-hero-07: the pickup one iteration after the first overlap); fixed (#170: `hero_check_tiles_below()` takes the hero's cell from its position, set by `hero_animate_and_move()` in this iteration, not from the sprite, which `hero_draw()` moves there at the end of the loop) | U-hero-07 |
 | D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets) | U-enemy-03 |
 | D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`); fixed (#226: `do_rule_action_enable_btile()` / `do_rule_action_disable_btile()` ignore a btile whose `state_index` is `ASSET_NO_STATE`, as the hotzone actions do) | U-btile-06 |
 | D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets; fixed (#227: `cell_to_pixel_coord` returns `int16_t`, home and banked copies) | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
@@ -3684,7 +3685,7 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 | Q6b | `game_time` across pauses (U-game_state-04). | Pause time is not counted: intended. The test asserts today's behaviour within a tolerance. | Settled |
 | Q6c | `game_time` drift while beeper effects play (U-sound-03). | Intended. The test asserts today's behaviour within a tolerance. | Settled |
 | Q6d | D-07: hero right/bottom limit one pixel short of `HERO_MOVE_XMAX/YMAX`. | Under investigation; `U-hero-03-rb` reports `SKIP #169`. | Open, #169 |
-| Q6e | D-09: tile checks use the hero cell from the previous iteration. | Under investigation; U-hero-07 reports `SKIP #170`. | Open, #170 |
+| Q6e | D-09: tile checks use the hero cell from the previous iteration. | The checks must use the current cell (owner, 2026-12-07); the engine is fixed and U-hero-07 asserts it. | Settled: fixed by #170 |
 | Q6f | D-03: `WARP_TO_SCREEN` from an EXIT_SCREEN rule redirects the warp in progress. | Under investigation; `U-map-03-exit` reports `SKIP #171`. | Open, #171 |
 | Q6g | `ADD_TO_INVENTORY` does not set `F_GAME_GOT_ALL_ITEMS`. | Under investigation; `U-flow-02-ADD_TO_INVENTORY-all` reports `SKIP #172`. | Open, #172 |
 | Q6h | Firing while moving diagonally shoots horizontally. | Under investigation; `U-bullet-04-diag` reports `SKIP #173`. | Open, #173 |
@@ -3929,7 +3930,7 @@ sections named in each heading.
 - [ ] U-hero-04 Obstacles block movement
 - [ ] U-hero-05 Animation frames and sequences
 - [ ] U-hero-06 Warp before first move draws a frame (D-08)
-- [ ] U-hero-07 Tile checks at the current cell (D-09; SKIP #170)
+- [ ] U-hero-07 Tile checks at the current cell (D-09, fixed by #170)
 - [ ] U-hero-08 Per-screen start position
 
 #### damage
