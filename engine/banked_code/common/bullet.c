@@ -28,6 +28,7 @@ void bullet_animate_and_move_all(void) {
     uint8_t i;
     static struct bullet_info_s *bi;
     static struct bullet_state_data_s *bs;
+    static int16_t x, y;
 
     bi = &game_state.bullet;
 
@@ -46,16 +47,19 @@ void bullet_animate_and_move_all(void) {
         if ( bs->delay_counter-- )
             continue;
 
-        // reset delay counter and update coords
+        // reset delay counter and update coords (new ones in 16 bits: a
+        // step past a screen edge must not wrap around to the other side)
         bs->delay_counter = bi->movement.delay;
-        bs->position.x.part.integer += bs->dx;
-        bs->position.y.part.integer += bs->dy;
+        x = bs->position.x.part.integer + bs->dx;
+        y = bs->position.y.part.integer + bs->dy;
+        bs->position.x.part.integer = x;
+        bs->position.y.part.integer = y;
 
         // if we have reached game area borders, deactivate bullet and move it offscreen
-        if ( ( bs->position.x.part.integer > CELL_TO_PIXEL_COORD( GAME_AREA_RIGHT + 1 ) - bi->width ) ||
-                ( bs->position.x.part.integer < CELL_TO_PIXEL_COORD( GAME_AREA_LEFT ) ) ||
-                ( bs->position.y.part.integer > CELL_TO_PIXEL_COORD( GAME_AREA_BOTTOM + 1 ) - bi->height ) ||
-                ( bs->position.y.part.integer < CELL_TO_PIXEL_COORD( GAME_AREA_TOP ) )
+        if ( ( x > CELL_TO_PIXEL_COORD( GAME_AREA_RIGHT + 1 ) - bi->width ) ||
+                ( x < CELL_TO_PIXEL_COORD( GAME_AREA_LEFT ) ) ||
+                ( y > CELL_TO_PIXEL_COORD( GAME_AREA_BOTTOM + 1 ) - bi->height ) ||
+                ( y < CELL_TO_PIXEL_COORD( GAME_AREA_TOP ) )
             ) { // then
             // move bullet offscreen and deactivate
             SET_BULLET_FLAG( *bs, F_BULLET_MOVE_OFFSCREEN );
