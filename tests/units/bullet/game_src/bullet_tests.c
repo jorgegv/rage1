@@ -135,7 +135,7 @@ static const uint8_t enemy_init[ N_ENEMIES ][ 2 ] = { { 200, 80 }, { 200, 120 } 
 
 uint8_t bullet_keys;
 
-enum { C01, C02, C04, C05, C06, C07, C08, C09, C10, NCASES };
+enum { C01, C02, C04, C05, C06, C07, C08, C09, C10, C11, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -258,9 +258,9 @@ static uint8_t hit_events;
 static uint8_t fire, shot, shot_slot, vanished, killed_now, killed_which, hero_moved;
 static uint8_t gun;
 
-// U-bullet-04-diag: the first move of the bullet fired diagonally
-static uint8_t diag_slot = 0xFF, diag_x0, diag_y0, diag_measured;
-static uint16_t diag_got;
+// U-bullet-04-diag: the bullets fired while moving diagonally (diag_h: the
+// horizontal part of the diagonal, D_LEFT or D_RIGHT) and their first moves
+static uint8_t diag_h, diag_slot = 0xFF, diag_x0, diag_y0, diag_shots, diag_moves;
 
 // an enemy removed from the screen: SP1 moves its sprite below the game
 // area; JSP parks it ("flag sprite as inactive", jsp.h), not composited
@@ -348,9 +348,12 @@ static void slot_moved( struct slot_s *s, uint8_t i ) {
     // a bullet tick in this iteration: with DELAY 1 the delay counter
     // changes on every tick (1, 0, 1 with a move...), and a move is a tick
     tick = ( BS( i ).delay_counter != s->dc ) || bx != s->x || by != s->y;
-    if ( i == diag_slot && ! diag_measured && ( bx != s->x || by != s->y ) ) {
-        diag_measured = 1;
-        diag_got = xy( bx - diag_x0, by - diag_y0 );
+    // U-bullet-04-diag: the first move is DX horizontally, none vertically
+    // (got/want: dx << 8 | dy)
+    if ( i == diag_slot && ( bx != s->x || by != s->y ) ) {
+        diag_slot = 0xFF;
+        diag_moves++;
+        chk16( C11, xy( bx - diag_x0, by - diag_y0 ), xy( (uint8_t) dir_sx[ diag_h ], 0 ), 3 );
     }
     if ( ! s->tracked )
         return;
@@ -387,9 +390,16 @@ static void slot_spawned( struct slot_s *s, uint8_t i ) {
     s->acc = ( cur_tag == T_BLANK ) ? C08 : ( cur_tag == T_EDGE ) ? C09 : ( cur_tag == T_WRAP ) ? C10 : CM;
     s->tracked = ( facing != D_DIAG );
     if ( facing == D_DIAG ) {
+        // U-bullet-04-diag: fired while moving diagonally, a left or right
+        // shot (intended, #173): it starts where that shot starts, with its
+        // frame
         diag_slot = i;
         diag_x0 = BS( i ).position.x.part.integer;
         diag_y0 = BS( i ).position.y.part.integer;
+        diag_shots++;
+        ex = ( diag_h == D_LEFT ) ? HXI - B_W : HXI + HERO_W;
+        chk16( C11, xy( diag_x0, diag_y0 ), xy( ex, HYI + B_OFF_Y ), 1 );
+        chk( C11, BS( i ).frame == bullet_frame( dir_frame[ diag_h ] ), 2 );
         return;
     }
     s->sx = dir_sx[ facing ];
@@ -512,7 +522,7 @@ enum {
     OP_WAIT,	// a: this many iterations
     OP_WALK,	// a: hold this direction key until the Knife is grabbed
     OP_PUSH,	// a: hold this direction key until the hero stops
-    OP_DIAG,	// fire while moving up and right
+    OP_DIAG,	// a: fire while moving in this diagonal (two direction keys)
     OP_STEP,	// a, b: bullets move a px horizontally, b px vertically
 };
 
@@ -586,8 +596,11 @@ static const struct step_s steps[] = {
     // U-bullet-06: kill E1, then E2
     { OP_POS, 150, 80 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 150, 80 }, { OP_FIRE, T_KILL1, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 150, 120 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 150, 120 }, { OP_FIRE, T_KILL2, 0 }, { OP_IDLE, 0, 0 },
-    // U-bullet-04-diag
-    { OP_POS, 40, 100 }, { OP_DIAG, 0, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-04-diag: fire while moving in each diagonal
+    { OP_POS, 40, 100 }, { OP_DIAG, K_UP | K_RIGHT, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 40, 100 }, { OP_DIAG, K_DOWN | K_RIGHT, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 40, 100 }, { OP_DIAG, K_UP | K_LEFT, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 40, 100 }, { OP_DIAG, K_DOWN | K_LEFT, 0 }, { OP_IDLE, 0, 0 },
     // U-bullet-01-blank: walk left into wall WL (1 cell thick, x 40-47) until
     // the hero stops against it, then fire: the bullet starts over the wall
     // and must not come out on the other side
@@ -852,14 +865,15 @@ static uint8_t run_step( void ) {
             return 0;
         case OP_DIAG:
             if ( sub == 0 ) {
-                bullet_keys = K_UP | K_RIGHT;
+                bullet_keys = p->a;
                 facing = D_DIAG;
+                diag_h = ( p->a & K_LEFT ) ? D_LEFT : D_RIGHT;
                 count = 0;
                 sub = 1;
             } else if ( sub == 1 ) {
                 // a few diagonal moves, then fire while still moving
-                if ( CTRL == ( MOVE_UP | MOVE_RIGHT ) && hero_moved && ++count >= 3 ) {
-                    bullet_keys = K_UP | K_RIGHT | K_FIRE;
+                if ( CTRL == keys_ctrl( p->a ) && hero_moved && ++count >= 3 ) {
+                    bullet_keys = p->a | K_FIRE;
                     sub = 2;
                 }
             } else if ( sub == 2 ) {
@@ -897,13 +911,12 @@ static void report_all( void ) {
     report( C02, "U-bullet-02" );
     report( C04, "U-bullet-04" );
 
-    // U-bullet-04-diag: a bullet fired while moving up and right moves up
-    // and right (got/want: dx << 8 | dy of its first move). Today it moves
-    // right only; under investigation (#173)
-    rt_case_begin( "U-bullet-04-diag" );
-    rt_check( diag_measured, 1 );
-    rt_check_eq16( diag_got, xy( B_DX, (uint8_t) -B_DY ), 2 );
-    rt_case_skip( "#173" );
+    // U-bullet-04-diag: a bullet fired while moving diagonally is a
+    // horizontal shot (intended, #173, DATAGEN.md BULLET): one shot and one
+    // first move in each of the four diagonals
+    chk16( C11, diag_shots, 4, 4 );
+    chk16( C11, diag_moves, 4, 5 );
+    report( C11, "U-bullet-04-diag" );
 
     report( C06, "U-bullet-06" );
 #elif defined( TEST_VARIANT_autofire )
