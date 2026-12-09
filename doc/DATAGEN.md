@@ -827,7 +827,10 @@ function which is part of the main game loop.
 * An additional field `loop_flags` exists in `game_state` structure.  This
   field contains flags for checks that are run during each iteration of the
   game loop, and that must be processed later in the same loop run.  All
-  loop flags are reset at the beginning of each run of the game loop.
+  loop flags are reset at the beginning of each run of the game loop, except
+  a pending WARP_TO_SCREEN, which survives until check_flow_rules() consumes
+  it.  So a warp asked from an `__EVENTS__` rule, or from an ENTER_SCREEN
+  rule after a screen switch, takes effect in the next iteration.
 
 * FLOWGEN rules can check game flags and loop flags (but can not modify
   them), and can check and modify user flags.
