@@ -347,6 +347,11 @@ void hero_handle_hit ( void ) {
     // health < 0
     int16_t health_amount = game_state.hero.health.health_amount;
 
+    // the game is already over (another hit in this game-loop pass): no
+    // more damage, or lives would wrap from 0 to 255
+    if ( GET_GAME_FLAG( F_GAME_OVER ) )
+        return;
+
     health_amount -= game_state.hero.damage_mode.enemy_damage;
     if ( health_amount <= 0 ) {
         SET_GAME_EVENT( E_HERO_DIED );
@@ -395,6 +400,11 @@ void hero_do_immunity_expiration( void ) {
 
 // simple hit handling with default damage mode
 void hero_handle_hit ( void ) {
+    // the game is already over (another hit in this game-loop pass): no
+    // more damage, or lives would wrap from 0 to 255
+    if ( GET_GAME_FLAG( F_GAME_OVER ) )
+        return;
+
     SET_GAME_EVENT( E_HERO_DIED );
     if ( ! --game_state.hero.health.num_lives )
         SET_GAME_FLAG( F_GAME_OVER );

@@ -31,7 +31,7 @@
 // USER_GAME_LOOP hook ran the same number of times (-05), that the custom
 // state data kept what the hook last wrote (-05), and that game_time only
 // moves by +1 (-06); the first iteration of each game checks that game_time
-// is still 0 (-06-first, D-18). U-game_state-07 is checked by test.jds.
+// is still 0 (-06-first, D-18, fixed by #233). U-game_state-07 is checked by test.jds.
 //
 // Variant stale_map (U-game_state-03, D-30): game 1 warps to Screen02 and
 // ends there with an END_OF_GAME rule; the first USER_GAME_LOOP hook of game
