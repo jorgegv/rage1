@@ -1,2 +1,3 @@
-	// the game area reaches the right edge of the screen (D-12)
-	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=31
+	// the game area reaches the right edge of the screen (D-12), and the
+	// left one: obstacles in columns 0 and 31 (D-105)
+	GAME_AREA	TOP=1 LEFT=0 BOTTOM=21 RIGHT=31

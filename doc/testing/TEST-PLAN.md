@@ -1648,7 +1648,7 @@ first frame) turns its case into XPASS.
 |---|---|---|---|
 | U-bullet-01 | P1 | scn | fire in each direction: bullet spawns at the documented offset, moves `dx/dy` every `delay` ticks, disappears at the game-area border and on obstacles, `active_bullets` back to 0 |
 | U-bullet-02 | P1 | scn | max simultaneous bullets and reload delay; edge-triggered fire (`always`) vs `AUTOFIRE=1` (`autofire`) |
-| U-bullet-03 | P1 | scn | `right31` (`GAME_AREA RIGHT=31`): bullets in every direction travel until the border (D-12) |
+| U-bullet-03 | P1 | scn | `right31` (`GAME_AREA LEFT=0 RIGHT=31`): bullets in every direction travel until the border (D-12); `U-bullet-03-edge`: a bullet flush with the left or right screen edge is not stopped by a wall at the other end of its row (D-105) |
 | U-bullet-04 | P2 | scn | per-direction bullet sprites; firing while moving diagonally (shoots horizontally today; case `U-bullet-04-diag`, `SKIP #173` until decided, Q6h) |
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
@@ -1666,7 +1666,7 @@ enemies and the kill counters; the checks go to per-case accumulators
 reported through `rt`. The program's own `BULLET` line (`hero.extra`):
 `BulletDir` (1×1, one frame per direction), `DX=3 DY=2 DELAY=1
 MAX_BULLETS=3 RELOAD_DELAY=12`; variants `always` (the plan's base),
-`right31`, `autofire` (`AUTOFIRE=1`) and `weapon_item`
+`right31` (`LEFT=0 RIGHT=31`), `autofire` (`AUTOFIRE=1`) and `weapon_item`
 (`INITIALLY_ENABLED=0 WEAPON_ITEM=Knife`). The arena (`Screen01`) has
 one-cell walls for each direction, two still enemies and the knife.
 Expected values come from the game data and the docs, never from the
@@ -1711,6 +1711,14 @@ reload counter, which may pause, and lets a due shot come one iteration
 late, so that its verdict does not depend on D-54: the rate in real time
 (one shot every `RELOAD_DELAY` + 1 iterations) is `U-bullet-01-frame`'s. U-bullet-03 (`right31`): the four border shots
 of U-bullet-01 with `GAME_AREA RIGHT=31` (was XFAIL D-12 on both targets; D-12 fixed by #227: PASS).
+`right31` has `LEFT=0` too (since #254), the full screen width: the arena's
+walls EL (column 0, row 20) and ER (column 31, row 18) are inside its game
+area only (`btile_draw()` clips the others' to theirs). `U-bullet-03-edge`
+(D-105): a shot to the right on row 20 whose last position, x 248, is flush
+with the right edge, and one to the left on row 18 that ends at x 0: each
+must be drawn there and vanish at the border on its next move, not one move
+early on the wall at the other end of its row (was FAIL on both targets
+before #254's fix).
 U-bullet-04: each new bullet shows the `BulletDir` frame of its
 direction. `U-bullet-04-diag`: fire while moving up+right; reports
 `SKIP #173` with the first move's delta (today `got=768`, dx 3 dy 0).
@@ -3549,6 +3557,7 @@ D-53 (§1).
 | D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1); fixed (#213: `init_program()` sets `default_mono_attr` too) | I-monochrome-boot.scr, I-monochrome-menu.scr, I-monochrome-screens.scr |
 | D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214. Fixed (#214): `run_main_game_loop` executes `halt` when `current_time.frame` has not changed during an iteration, so a lost interrupt costs one frame and the loop no longer locks to the frame; the steps without a per-frame guard (`check_flow_rules`, `check_controller`, `gfx_update`, ...) now run once per frame instead of about 4 times | fixed (#214); run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS; with the fix they PASS on host and container builds and their XFAIL entries are gone) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
 | D-102 | build / 128K lowmemcheck | `lowmemcheck` (`Makefile-128`, `tools/lowmemsym.pl`) checks every symbol of `engine/src/*.o` against 0xC000, tail-call aliases included: SDCC compiles `sprite_free()` to a tail-call alias, `defc _sprite_free = _jsp_sprite_free` on JSP and `defc _sprite_free = _sp1_DeleteSpr_fastcall` on SP1 (both toolchains; `z88dk-z80nm` type `=`, not `A`), so the check reports the sprite library's address, and library code (JSP, SP1, z88dk) is linked above 0xC000 in bank 0 by design. Growth of the engine since #222 moved `_jsp_sprite_free` to 0xC003-0xC079 in container builds of `default_jsp` (CI, 0ccce7d to c17c289), while its own home code still ends at 0xBCDB (805 bytes to spare at 7e8c66c); #258 | run (container `make test-build` at 7e8c66c: `B-02@default_jsp` and `B-16a@default_jsp` fail, `** Warning: symbol '_sprite_free' linked at address $C022`); fixed (#258: `CODE_LOWMEM_SYMBOLS` keeps address symbols only, `awk '$$2 == "A"'`; the targets of engine aliases are checked in their own modules) | B-02@default_jsp, B-16a@default_jsp |
+| D-105 | bullet | With a game area as wide as the screen (`GAME_AREA LEFT=0 RIGHT=31`), a bullet flush with a screen edge checks the cell at the other end of its row for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes x + width = 256 (moving right) or x − 1 = −1 (moving left) to `pixel_to_cell_coord()`, whose `uint8_t` argument wraps them to column 0 and column 31, so a wall there removes the bullet one move early, before it is drawn at the edge. With `LEFT` ≥ 1 or `RIGHT` ≤ 30 the cell read is outside the game area, where `btile_draw()` never puts an obstacle; reachable since D-12 was fixed (#227). The vertical analogues (`TOP=0`: y − 1 wraps to row 31; `BOTTOM=23`: row 24) read past the 24-row tile type map instead, and are not fixed here; #254 | run (`U-bullet-03-edge`, right31@48:sp1: `check=31 got=62880`, the right shot gone at x 245, y 160, one move before x 248, and the left one gone one move before x 0); fixed (#254: no obstacle check to the right when x + width is 256, nor to the left when x is 0; the border check removes the bullet at its next move) | U-bullet-03-edge |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
@@ -3929,7 +3938,7 @@ sections named in each heading.
 
 - [ ] U-bullet-01 Fire in each direction; border and obstacles
 - [ ] U-bullet-02 Max bullets, reload, autofire
-- [ ] U-bullet-03 `right31`: bullets reach the border (D-12, fixed by #227)
+- [ ] U-bullet-03 `right31`: bullets reach the border (D-12, fixed by #227); `-edge` (D-105, fixed by #254)
 - [ ] U-bullet-04 Per-direction sprites; diagonal fire (`-diag` SKIP #173)
 - [ ] U-bullet-05 Weapon item required
 - [ ] U-bullet-06 Bullet kills enemy; counters, events, flag

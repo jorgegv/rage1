@@ -98,10 +98,10 @@ static const int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
 #define B_OFF_X		( ( HERO_W - B_W ) / 2 )
 #define B_OFF_Y		( ( HERO_H - B_H ) / 2 )
 
-// Game area (GAME_AREA in the common Game.gdata, RIGHT=31 in right31): a
-// bullet's box must stay inside it, from LEFT*8 to (RIGHT+1)*8-1 and from
-// TOP*8 to (BOTTOM+1)*8-1. Computed in 16 bits: (31+1)*8 does not fit in a
-// byte.
+// Game area (GAME_AREA in the common Game.gdata, LEFT=0 RIGHT=31 in
+// right31): a bullet's box must stay inside it, from LEFT*8 to
+// (RIGHT+1)*8-1 and from TOP*8 to (BOTTOM+1)*8-1. Computed in 16 bits:
+// (31+1)*8 does not fit in a byte.
 #define AREA_X0		( (int16_t) GAME_AREA_LEFT * 8 )
 #define AREA_X1		( ( (int16_t) GAME_AREA_RIGHT + 1 ) * 8 - 1 )
 #define AREA_Y0		( (int16_t) GAME_AREA_TOP * 8 )
@@ -113,6 +113,7 @@ static const uint8_t walls[][ 2 ] = {
     { 5, 5 }, { 6, 5 },		// WL
     { 3, 12 }, { 3, 13 },	// WU
     { 19, 12 }, { 19, 13 },	// WD
+    { 20, 0 }, { 18, 31 },	// EL, ER: only in right31 (outside the area elsewhere)
 };
 #define NUM_WALLS	( sizeof( walls ) / sizeof( walls[ 0 ] ) )
 
@@ -133,7 +134,7 @@ static const uint8_t enemy_init[ N_ENEMIES ][ 2 ] = { { 200, 80 }, { 200, 120 } 
 
 uint8_t bullet_keys;
 
-enum { C01, C02, C04, C05, C06, C07, C08, NCASES };
+enum { C01, C02, C04, C05, C06, C07, C08, C09, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -230,7 +231,7 @@ static uint8_t enemy_active( uint8_t n ) {
 ////////////////////////////////////////////////////////////////////////////////
 
 // tags: what a shot is for, checked when its bullet disappears
-enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK };
+enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK, T_EDGE };
 
 static struct slot_s {
     uint8_t active, x, y;
@@ -318,6 +319,7 @@ static void slot_vanished( struct slot_s *s ) {
     chk16( s->acc, reason == R_NONE ? xy( s->x, s->y ) : 0, 0, 31 );
     switch ( s->tag ) {
         case T_BORDER:
+        case T_EDGE:
             chk16( s->acc, reason, R_BORDER, 32 );
             break;
         case T_WALL:
@@ -378,8 +380,8 @@ static void slot_spawned( struct slot_s *s, uint8_t i ) {
 
     s->ticks = 0;
     s->tag = cur_tag;
-    // U-bullet-01-blank: a shot point-blank into a wall
-    s->acc = ( cur_tag == T_BLANK ) ? C08 : CM;
+    // U-bullet-01-blank: a shot point-blank into a wall; U-bullet-03-edge
+    s->acc = ( cur_tag == T_BLANK ) ? C08 : ( cur_tag == T_EDGE ) ? C09 : CM;
     s->tracked = ( facing != D_DIAG );
     if ( facing == D_DIAG ) {
         diag_slot = i;
@@ -517,10 +519,11 @@ struct step_s {
 // Hero positions: (x, y) of its top left corner; the bullet starts at
 // (x+16, y+4) right, (x-8, y+4) left, (x+4, y-8) up, (x+4, y+16) down.
 // Border shots (game area x 8..XR, y 8..168 for the bullet box, XR = 232,
-// or 248 with RIGHT=31): two end exactly on the limit, two have their next
-// position 1 px past it.
+// or x 0..248 in right31): two end exactly on the limit, two have their next
+// position 1 px past it (2 px for left in right31).
 //   right: from x = XR - 15 (5 moves of 3 end at XR)
-//   left:  from x = 22 (moves of 3: 19 16 13 10, next 7 is 1 px past 8)
+//   left:  from x = 22 (moves of 3: 19 16 13 10, next 7 is 1 px past 8;
+//          in right31 ... 4 1, next -2)
 //   up:    from y = 22 (moves of 2: ... 10 8, exactly on the limit)
 //   down:  from y = 155 (moves of 2: ... 165 167, next 169 is 1 px past 168)
 // Wall shots: the gap between the bullet and the wall is 1 more than a
@@ -540,6 +543,14 @@ static const struct step_s steps[] = {
     { OP_POS, 30, 24 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 30, 24 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 180, 30 }, { OP_FACE, K_UP, 0 }, { OP_POS, 180, 30 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 180, 139 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 180, 139 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
+#endif
+#ifdef TEST_VARIANT_right31
+    // U-bullet-03-edge: shots that end flush with the screen edge, a wall at
+    // the far end of their row (D-105): right from x = XR - 15 on row 20
+    // (5 moves of 3 end at 248, wall EL in column 0), left from x = 24 on
+    // row 18 (moves of 3: ... 3 0, wall ER in column 31)
+    { OP_POS, X_RB, 156 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, X_RB, 156 }, { OP_FIRE, T_EDGE, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 32, 140 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 32, 140 }, { OP_FIRE, T_EDGE, 0 }, { OP_IDLE, 0, 0 },
 #endif
 #ifdef TEST_VARIANT_always
     // U-bullet-01: wall shots
@@ -616,6 +627,9 @@ static void fire_checks( uint8_t tag ) {
         case T_WALL:
         case T_BLANK:
             chk16( CM, shots_in_step, 1, 50 );
+            break;
+        case T_EDGE:
+            chk16( C09, shots_in_step, 1, 50 );
             break;
         case T_KILL1:
         case T_KILL2:
@@ -870,6 +884,7 @@ static void report_all( void ) {
     report( C05, "U-bullet-05" );
 #elif defined( TEST_VARIANT_right31 )
     report( C01, "U-bullet-03" );
+    report( C09, "U-bullet-03-edge" );
 #endif
 }
 
