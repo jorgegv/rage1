@@ -55,12 +55,17 @@ typedef struct jsp_print_ctx     gfx_print_ctx_t;
 #define gfx_clear_rect(rect,attr,ch,flags)  jsp_clear_rect((rect),(attr),(ch),(flags))
 
 //--- Text printing ---
-#define gfx_print_set_pos(ctx,r,c)          jsp_print_set_pos((ctx),(r),(c))
+// As in SP1, the print position is relative to the context's clip rect
+// (gfx_jsp_print_string adds the rect origin and clips to the rect)
+#define gfx_print_set_pos(ctx,r,c)          ((ctx)->row = (r), (ctx)->col = (c))
 #define gfx_print_set_clip(ctx,rect)        ((ctx)->clip = (rect))
-#define gfx_print_string(ctx,str)           jsp_print_string((ctx),(str))
+#define gfx_print_string(ctx,str)           gfx_jsp_print_string((ctx),(str))
 
 // Forward declaration for the clipping wrapper (defined in gfx_jsp.c)
 void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
                                    uint8_t *frame, uint8_t x, uint8_t y );
+
+// SP1-compatible print (defined in gfx_jsp.c)
+void gfx_jsp_print_string( gfx_print_ctx_t *ctx, char *str );
 
 #endif // _GFX_JSP_H
