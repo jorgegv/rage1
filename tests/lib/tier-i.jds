@@ -20,7 +20,8 @@
 ;      EV game_start              run_main_game_loop entry (each game)
 ;      EV screen N                game_state_switch_to_next_screen, N = next screen
 ;      EV hit lives=L health=H    hero_handle_hit entry (values before the hit)
-;      EV item                    inventory_add_item (hero pickup)
+;      EV item                    inventory_add_item (every pickup; a flow
+;                                 pickup logs EV flow_item first)
 ;      EV crumb T                 crumb_was_grabbed, T = crumb type
 ;      EV flow_item               do_rule_action_add_to_inventory (flow pickup)
 ;      EV killed N                enemies_killed changed (N = new count)
