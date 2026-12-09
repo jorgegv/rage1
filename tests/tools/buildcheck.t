@@ -339,9 +339,9 @@ v128( 'B-08 heap start pushed after ld h, wrong', { 'engine/src/memory.c.lis' =>
 v128( 'B-08 heap_init call not found',{ 'engine/src/memory.c.lis' => sub { s/_heap_init_callee/_other/ } }, 'B-04', 'B-08' );
 
 # B-04: the dataset limit is iv_table_addr - 0x5B00 - heap size = 0x8000 -
-# 0x5B00 - 1788 = 7684 bytes; datagen's limit (D-01) uses base_code_address
-# 0x8184 instead: 8072 bytes.  ds0() gives dataset 0 new content, with its
-# compressed copy and dataset_info.asm to match.
+# 0x5B00 - 1788 = 7684 bytes; datagen's old limit (D-01, fixed in #219) used
+# base_code_address 0x8184 instead: 8072 bytes.  ds0() gives dataset 0 new
+# content, with its compressed copy and dataset_info.asm to match.
 sub ds0 {
     my @b = ( zx0( $_[0] ), $blob[1] );
     return { 'build/generated/datasets/dataset_0.bin.save' => $_[0], 'build/generated/bank_1.bin' => $b[0] . $b[1],
@@ -349,7 +349,7 @@ sub ds0 {
 }
 v128( 'B-04 dataset at the limit', ds0( "\x55" x 7684 ) );
 v128( 'B-04 dataset one byte over the limit', ds0( "\x55" x 7685 ), 'B-04', 'B-08' );
-v128( 'B-04 dataset at datagen\'s limit (D-01)', ds0( "\x55" x 8072 ), 'B-04', 'B-08' );
+v128( 'B-04 dataset at datagen\'s old limit (D-01)', ds0( "\x55" x 8072 ), 'B-04', 'B-08' );
 
 # B-12: dataset_info.asm against bank_1.bin and the dataset binaries
 my $off1 = length( $blob[0] );

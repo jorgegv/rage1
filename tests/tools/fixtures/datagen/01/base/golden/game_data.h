@@ -79,7 +79,7 @@ extern gfx_rect_t game_area;
 #define BUILD_MAX_HEAP_SPRITE_USAGE		166
 
 // max dataset size when uncompressed to $5B00
-#define	BUILD_MAX_DATASET_SIZE			9694
+#define	BUILD_MAX_DATASET_SIZE			9306
 
 
 // Total number of enemies in the game
