@@ -123,7 +123,7 @@ extern gfx_rect_t title_area;
 #define	BUILD_MAX_DATASET_SIZE			9548
 
 
-// Total number of enemies in the game
+// Number of enemies alive at game start (the active ones)
 #define	GAME_NUM_TOTAL_ENEMIES	0
 
 

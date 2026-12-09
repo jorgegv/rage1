@@ -1389,7 +1389,7 @@ subsystem programs own the end-to-end effect (for example `map` owns
 |---|---|---|---|
 | U-collision-01 | P1 | rt | `collision_check` truth table on crafted boxes: separated, touching, overlap of 1..6 px on each side — checks the `COLLISION_TOLERANCE` (2 px per side) boundary exactly |
 | U-collision-02 | P1 | scn | hero walks into an active enemy → `hero_handle_hit` reached exactly once per collision |
-| U-collision-03 | P1 | scn | a bullet overlapping two enemies kills one enemy and `active_bullets` decrements once (D-04) |
+| U-collision-03 | P1 | scn | a bullet overlapping two enemies kills one enemy and `active_bullets` decrements once (D-04); the killed enemy stays dead through `ENABLE_ENEMY` (#174) |
 | U-collision-04 | P2 | scn | inactive enemies never collide |
 | U-collision-05 | P2 | rt | pure helpers: `pixel_to_cell_coord` / `cell_to_pixel_coord` over their whole range (including cell 32, the D-12 oracle) and `hotzone_is_inside`. This is the home copy; on 128K the bullet code uses the banked copy in `engine/banked_code/128/util.c`, covered by U-bullet-03 @128:sp1 |
 | U-collision-05-cell32 | P2 | rt | the D-12 oracle of U-collision-05 as a case of its own (§3.3): `cell_to_pixel_coord(32)` is 256; was XFAIL D-12 (fixed by #227: PASS) |
@@ -1422,7 +1422,11 @@ first position where the overlap reaches 5 px by the U-collision-01 rule
 after. U-collision-03 runs last (§3.3): a bullet fired at two enemies at the
 same place must kill one, `enemies_killed` +1 and `active_bullets` 1 → 0;
 before #221 both died and `active_bullets` wrapped to 255 (`got=2`), XFAIL
-D-04 on all four targets; it passes on all four since the fix. Each case
+D-04 on all four targets; it passes on all four since the fix. Since #174
+it also checks that the killed enemy's state is `F_ENEMY_KILLED` and that
+`ENABLE_ENEMY` on it (called directly; a rule that never fires,
+`game_data/flow/Rules.gdata`, makes datagen compile it) leaves it dead and
+`enemies_alive` unchanged. Each case
 was shown to fail on a mutated scratch copy of the engine (a double
 `hero_handle_hit()` call, `COLLISION_TOLERANCE` 1, no hero collision check,
 the active-enemy test removed from the hero and from the bullet loop), and a
@@ -2904,7 +2908,7 @@ directory's name.
 | P-02 | P2 | ISR cost per game with and without tracker: recorded (the budget itself is owned by U-sound-06). As built: below |
 | P-03 | P3 | optional: per-function profile (`--profile`), joined with the bank table and per-bank maps; ROM time shares page keys with RAM, so the profile of an identical run that exits at `@main` is subtracted |
 | P-04 | P3 | optional: engine code coverage (`--coverage --export-skoolkit`; block starts are marked `c`): functions with no executed block over all U and I runs. Coverage counts from power-on, so loader/SUB code that ran at addresses later used by the engine is excluded by address range |
-| P-05 | P2 | soak: 30 000+ frames of deterministic pseudo-random input (fixed-seed generated script; the alphabet excludes `Y` (pause) and, in menus, the redefine-keys option) on every game in `games/`, with the standard guards and script assertions each iteration through the offsets (lives ≤ max, `active_bullets` ≤ max, hero inside the game area, `enemies_alive + enemies_killed` ≤ total). As built: below |
+| P-05 | P2 | soak: 30 000+ frames of deterministic pseudo-random input (fixed-seed generated script; the alphabet excludes `Y` (pause) and, in menus, the redefine-keys option) on every game in `games/`, with the standard guards and script assertions each iteration through the offsets (lives ≤ max, `active_bullets` ≤ max, hero inside the game area, `enemies_alive + enemies_killed` ≤ total, where the total is `GAME_NUM_TOTAL_ENEMIES`, the enemies active at game start since #174: the bound assumes no `ACTIVE=0` enemy gets enabled, true for every game in `games/`). As built: below |
 | P-06 | P3 | heap high-water mark per game against `BUILD_MAX_HEAP_SPRITE_USAGE`. As built: below |
 
 **As built (task 42, #165): P-01, P-02, P-06.** `make test-perf [ONLY=game,...]`
@@ -3688,7 +3692,7 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 | Q6f | D-03: `WARP_TO_SCREEN` from an EXIT_SCREEN rule redirects the warp in progress. | Under investigation; `U-map-03-exit` reports `SKIP #171`. | Open, #171 |
 | Q6g | `ADD_TO_INVENTORY` does not set `F_GAME_GOT_ALL_ITEMS`. | Under investigation; `U-flow-02-ADD_TO_INVENTORY-all` reports `SKIP #172`. | Open, #172 |
 | Q6h | Firing while moving diagonally shoots horizontally. | Under investigation; `U-bullet-04-diag` reports `SKIP #173`. | Open, #173 |
-| Q6i | `DISABLE_ENEMY` does not change `enemies_alive`. | Owner (2026-12-07): `DISABLE_ENEMY` counts an active enemy down (the last one sets `F_GAME_ALL_ENEMIES_KILLED`, as a kill does) and `ENABLE_ENEMY` counts a disabled one back up (and resets the flag); an enemy already in that state, or killed, is not counted again, and a killed enemy stays dead (`F_ENEMY_KILLED`); `ACTIVE=0` enemies are not alive at game start (`GAME_NUM_TOTAL_ENEMIES` counts the active ones). `U-flow-02-ENABLE_ENEMY-alive` and `U-flow-02-DISABLE_ENEMY-alive` PASS (was `SKIP #174`). | Settled: fixed by #174 |
+| Q6i | `DISABLE_ENEMY` does not change `enemies_alive`. | Owner (2026-12-07): `DISABLE_ENEMY` decrements `enemies_alive` and `ENABLE_ENEMY` adds the enemy back. Choices of the fix (#174), not the owner's: the count moves only when the enemy changes state (an enemy already enabled or disabled is not counted again); `DISABLE_ENEMY` on the last alive enemy sets `F_GAME_ALL_ENEMIES_KILLED`, as a kill does, and `ENABLE_ENEMY` resets it; a killed enemy is marked `F_ENEMY_KILLED` and stays dead through `ENABLE_ENEMY`; `ACTIVE=0` enemies are not alive at game start (`GAME_NUM_TOTAL_ENEMIES` counts the active ones). `U-flow-02-ENABLE_ENEMY-alive` and `U-flow-02-DISABLE_ENEMY-alive` PASS (was `SKIP #174`); U-collision-03 checks the killed enemy. | Settled: fixed by #174 |
 | Q6j | `INC_LIVES` has no upper limit. | Under investigation; `U-flow-02-INC_LIVES-max` reports `SKIP #175`. | Open, #175 |
 | Q6k | On game start, GAME_LOOP rules run before the first screen's ENTER_SCREEN rules (U-flow-04). | Under investigation; `U-flow-04-order` reports `SKIP #176`. | Open, #176 |
 | Q7 | Should the suite later extend to the multiplatform branch (`cpc_banked_bringup`, #120), or stay ZX-only? | ZX Spectrum only; the harness stays target-agnostic where that costs nothing (a CPC port may come later). | Settled |

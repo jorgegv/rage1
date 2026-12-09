@@ -3505,7 +3505,7 @@ sub generate_misc_data {
     foreach my $screen ( @all_screens ) {
         $count += scalar( grep { ! defined( $_->{'active'} ) || $_->{'active'} } @{ $screen->{'enemies'} } );
     }
-    push @h_game_data_lines, "\n// Total number of enemies in the game\n";
+    push @h_game_data_lines, "\n// Number of enemies alive at game start (the active ones)\n";
     push @h_game_data_lines, sprintf( "#define\tGAME_NUM_TOTAL_ENEMIES\t%d\n\n", $count );
 
     # number of flow vars
