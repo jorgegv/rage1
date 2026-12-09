@@ -25,7 +25,8 @@
 #             per SP1 sprite (one extra row and column), summed the same way.
 #             The fixture's screen Second has both the most enemies and the
 #             most sprite chars, so per-screen and independent maxima agree.
-#   -enemies  GAME_NUM_TOTAL_ENEMIES = enemies on all screens
+#   -enemies  GAME_NUM_TOTAL_ENEMIES = active enemies on all screens (all of
+#             them here; ACTIVE=0 ones do not count: the screen golden, #174)
 #   -items    items are numbered in definition order (map files in name
 #             order): INVENTORY_ITEM_<NAME> = 1 << n, _NUM = n,
 #             INVENTORY_MAX_ITEMS, INVENTORY_ALL_ITEMS_MASK = 2^items - 1, and

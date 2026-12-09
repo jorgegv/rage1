@@ -1,0 +1,9 @@
+// Never runs (user flag 0x80 is never set): it only makes datagen compile
+// do_rule_action_enable_enemy(), which U-collision-03 calls on the enemy the
+// bullet killed (#174)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_SET 0x80
+	DO	ENABLE_ENEMY K1
+END_RULE

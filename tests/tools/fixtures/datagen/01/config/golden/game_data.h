@@ -129,7 +129,7 @@ extern gfx_rect_t debug_area;
 #define CUSTOM_STATE_DATA_SIZE 8
 
 
-// Total number of enemies in the game
+// Number of enemies alive at game start (the active ones)
 #define	GAME_NUM_TOTAL_ENEMIES	0
 
 
