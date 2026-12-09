@@ -1,6 +1,6 @@
 // lost_warp (U-map-03): Screen06, empty but for its ENTER_SCREEN trace
 // rule (flow/LostWarp.gdata) and a marker (a screen needs a btile);
-// arrivals at (120,120).
+// arrival at (100,120).
 BEGIN_SCREEN
 	NAME		Screen06
 	DATASET		0

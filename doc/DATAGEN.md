@@ -838,6 +838,22 @@ function which is part of the main game loop.
   it.  So a warp asked from an `__EVENTS__` rule, or from an ENTER_SCREEN
   rule after a screen switch, takes effect in the next iteration.
 
+* A WARP_TO_SCREEN asked from an EXIT_SCREEN rule redirects the screen
+  switch in progress.  The EXIT_SCREEN rules of the screen being left run
+  after the warp was asked (by a hotzone, a GAME_LOOP rule, etc.) but
+  before the switch, and the action replaces its destination: the game
+  goes straight to the EXIT_SCREEN rule's DEST_SCREEN, with its
+  DEST_HERO_X/DEST_HERO_Y; an omitted coordinate keeps the hero's current
+  one on the screen being left, not the one of the original warp.  The
+  original destination is never entered (its ENTER_SCREEN rules do not
+  run); the new destination's ENTER_SCREEN rules run as usual.  There is
+  still a single switch: the EXIT_SCREEN rules run once and do not run
+  again for the redirected switch, so a redirect cannot loop.  If several
+  EXIT_SCREEN rules warp, the last WARP_TO_SCREEN executed wins.  Use it to
+  send every exit of a screen to one place, or, with a CHECK, to divert
+  the hero elsewhere when a condition holds, without touching the
+  hotzones.
+
 * FLOWGEN rules can check game flags and loop flags (but can not modify
   them), and can check and modify user flags.
 
