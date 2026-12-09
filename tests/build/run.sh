@@ -11,7 +11,7 @@
 #                   the hero's BULLET line (D-52, #193: they must link)
 #   template        make new-game, then make build of the new game
 #   maxds           sub_bufs_128 with dataset 0 grown to the size datagen
-#                   allows (B-04, B-08; D-01), built with PERL_HASH_SEED=0
+#                   allows (B-04, B-08; D-01, #219), with PERL_HASH_SEED=0
 #   <game>@repro    B-14a/b/c for minimal and default: four more clean builds
 #                   (no build checks)
 #   invalid         B-03: staged invalid configurations must fail with their

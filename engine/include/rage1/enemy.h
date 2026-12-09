@@ -51,6 +51,7 @@ struct enemy_info_s {
 
 #define F_ENEMY_ACTIVE			0x01
 #define F_ENEMY_NEEDS_REDRAW		0x02
+#define F_ENEMY_KILLED			0x04
 
 #define IS_ENEMY_ACTIVE(s)			(GET_ENEMY_FLAG((s),F_ENEMY_ACTIVE))
 #define ENEMY_NEEDS_REDRAW(s)			(GET_ENEMY_FLAG((s),F_ENEMY_NEEDS_REDRAW))

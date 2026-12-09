@@ -75,8 +75,8 @@ void collision_check_bullets_with_sprites( void ) {
                         RESET_BULLET_FLAG( game_state.bullet.bullets[ bi ], F_BULLET_ACTIVE );
                         game_state.bullet.active_bullets--;
                         sprite_move_offscreen( game_state.bullet.bullets[ bi ].sprite );
-                        // set sprite inactive and move away
-                        RESET_ENEMY_FLAG( game_state.current_screen_asset_state_table_ptr[ s->state_index ].asset_state, F_ENEMY_ACTIVE );
+                        // set sprite inactive (killed: ENABLE_ENEMY does not revive it) and move away
+                        game_state.current_screen_asset_state_table_ptr[ s->state_index ].asset_state = F_ENEMY_KILLED;
                         sprite_move_offscreen( s->sprite );
                         // TO DO: increment score, etc.
                         if ( ! --game_state.enemies_alive )

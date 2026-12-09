@@ -557,6 +557,23 @@ static const struct act_row act_rows[] = {
 };
 #define NACTROWS	( sizeof( act_rows ) / sizeof( act_rows[ 0 ] ) )
 
+// enemies_alive counts the active enemies (Q6i, #174): E1's state (ACTIVE,
+// KILLED bits), enemies_alive and F_GAME_ALL_ENEMIES_KILLED before (s0, n0,
+// f0) and after (s1, n1, f1) the action
+#define EK	F_ENEMY_KILLED
+#define AK	F_GAME_ALL_ENEMIES_KILLED
+static const struct { uint8_t a, s0, f0, s1, f1; uint16_t n0, n1; } alive_rows[] = {
+    { RULE_ACTION_ENABLE_ENEMY, 0, 0, F_ENEMY_ACTIVE, 0, 1, 2 },
+    { RULE_ACTION_ENABLE_ENEMY, 0, AK, F_ENEMY_ACTIVE, 0, 0, 1 },		// the flag goes
+    { RULE_ACTION_ENABLE_ENEMY, F_ENEMY_ACTIVE, 0, F_ENEMY_ACTIVE, 0, 2, 2 },	// already enabled
+    { RULE_ACTION_ENABLE_ENEMY, EK, AK, EK, AK, 0, 0 },			// killed: stays dead
+    { RULE_ACTION_DISABLE_ENEMY, F_ENEMY_ACTIVE, 0, 0, 0, 2, 1 },
+    { RULE_ACTION_DISABLE_ENEMY, F_ENEMY_ACTIVE, 0, 0, AK, 1, 0 },		// the last one
+    { RULE_ACTION_DISABLE_ENEMY, 0, 0, 0, 0, 1, 1 },			// already disabled
+    { RULE_ACTION_DISABLE_ENEMY, EK, 0, EK, 0, 1, 1 },			// killed
+};
+#define NALIVE	( sizeof( alive_rows ) / sizeof( alive_rows[ 0 ] ) )
+
 static void unit_actions( void ) {
     uint8_t a, i, t, n;
     uint16_t d, s0, b, got, m;
@@ -637,14 +654,21 @@ static void unit_actions( void ) {
             uchk( GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ) ? 1 : 0, 1 );
             rt_case_end();
         }
-        if ( a == RULE_ACTION_DISABLE_ENEMY ) {
-            // disabling an active enemy changes enemies_alive (Q6i)
+        // decided (#174): enemies_alive follows ENABLE/DISABLE_ENEMY
+        if ( a == RULE_ACTION_ENABLE_ENEMY || a == RULE_ACTION_DISABLE_ENEMY ) {
             ucase( a, "-alive" );
-            tw( T_E1S, 0xFF, F_ENEMY_ACTIVE );
-            game_state.enemies_alive = 2;
-            run_action( a, 0 );
-            uchk( game_state.enemies_alive, 1 );
-            rt_case_skip( "#174" );
+            for ( i = 0; i < NALIVE; i++ ) {
+                if ( alive_rows[ i ].a != a )
+                    continue;
+                tw( T_E1S, 0xFF, alive_rows[ i ].s0 );
+                tw( T_GF, AK, alive_rows[ i ].f0 );
+                game_state.enemies_alive = alive_rows[ i ].n0;
+                run_action( a, 0 );
+                uchk( tr( T_E1S ) & ( F_ENEMY_ACTIVE | EK ), alive_rows[ i ].s1 );
+                uchk( game_state.enemies_alive, alive_rows[ i ].n1 );
+                uchk( tr( T_GF ) & AK, alive_rows[ i ].f1 );
+            }
+            rt_case_end();
         }
     }
 }
