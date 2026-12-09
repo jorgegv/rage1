@@ -124,7 +124,7 @@ extern gfx_rect_t title_area;
 
 
 // Total number of enemies in the game
-#define	GAME_NUM_TOTAL_ENEMIES	1
+#define	GAME_NUM_TOTAL_ENEMIES	0
 
 
 //////////////////////////////////////////
