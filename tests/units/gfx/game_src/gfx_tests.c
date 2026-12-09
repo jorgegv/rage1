@@ -44,8 +44,8 @@
 // does not draw a sprite that is not wholly inside it (option B, a
 // documented limitation). A sprite's colour replaces only the ink
 // (attribute mask 0xF8, sprite.c and gfx_jsp.c; ENEMY COLOR in DATAGEN.md).
-// The extra column and row SP1 adds to every sprite (TEST-PLAN.md 3.8,
-// D-19) are not checked: their attributes differ between the backends.
+// The extra column and row SP1 draws for every sprite (TEST-PLAN.md 3.8)
+// are not checked: their attributes differ between the backends.
 //
 // The code is kept small: on 128K JSP the home code must stay below
 // 0xC000 (B-22).
