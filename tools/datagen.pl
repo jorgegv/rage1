@@ -1698,7 +1698,8 @@ sub generate_screen {
                     $_->{'color'},
 
                     # animation_data: delay_data values
-                    $_->{'animation_delay'}, ( $_->{'sequence_delay'} || 0 ),
+                    # SEQUENCE_DELAY: if not specified, default is 1 (0 means 256)
+                    $_->{'animation_delay'}, ( $_->{'sequence_delay'} // 1 ),
                     # animation_data: sequence_data values
                     $all_sprites[ $sprite_name_to_index{ $_->{'sprite'} } ]{'sequence_name_to_index'}{ $_->{'initial_sequence'} },
                     # animation_data: current values

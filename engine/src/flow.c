@@ -403,7 +403,7 @@ void do_rule_action_disable_btile( struct flow_rule_action_s *action ) __z88dk_f
 
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_ADD_TO_INVENTORY
 void do_rule_action_add_to_inventory( struct flow_rule_action_s *action ) __z88dk_fastcall {
-    ADD_TO_INVENTORY( &game_state.inventory, action->data.item.item_id );
+    inventory_add_item( &game_state.inventory, action->data.item.item_id );
     inventory_show();
 }
 #endif

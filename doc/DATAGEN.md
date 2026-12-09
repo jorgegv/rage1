@@ -901,7 +901,7 @@ check is successful. Options:
   - [x] DISABLE_HOTZONE <hotzone_name>
   - [x] ENABLE_BTILE <tile_name>
   - [x] DISABLE_BTILE <tile_name>
-  - [x] ADD_TO_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file)
+  - [x] ADD_TO_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file); if this completes the inventory, F_GAME_GOT_ALL_ITEMS is set, as when the last item is grabbed
   - [x] REMOVE_FROM_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file)
   - [x] SET_SCREEN_FLAG SCREEN=<screen_name> FLAG=<flag>
   - [x] RESET_SCREEN_FLAG SCREEN=<screen_name> FLAG=<flag>

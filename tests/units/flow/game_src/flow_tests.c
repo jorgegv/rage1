@@ -645,13 +645,14 @@ static void unit_actions( void ) {
             rt_case_skip( "#175" );
         }
         if ( a == RULE_ACTION_ADD_TO_INVENTORY ) {
-            // completing the inventory sets F_GAME_GOT_ALL_ITEMS (Q6g)
+            // completing the inventory sets F_GAME_GOT_ALL_ITEMS (Q6g,
+            // decided: #172)
             ucase( a, "-all" );
             game_state.inventory.owned_items = 0;
             RESET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS );
             run_action( a, INVENTORY_ITEM_I0 );
             uchk( GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ) ? 1 : 0, 1 );
-            rt_case_skip( "#172" );
+            rt_case_end();
         }
         // decided (#174): enemies_alive follows ENABLE/DISABLE_ENEMY
         if ( a == RULE_ACTION_ENABLE_ENEMY || a == RULE_ACTION_DISABLE_ENEMY ) {
