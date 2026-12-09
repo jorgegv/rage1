@@ -926,9 +926,11 @@ any engine change. The suite is designed so that none of this breaks it:
 - **Tier I state access** uses the same generated offsets (§3.6). Event
   traces are taken at home-memory engine functions: `run_main_game_loop`,
   `check_flow_rules` (iteration counter), `game_state_switch_to_next_screen`,
-  `hero_handle_hit`, `inventory_add_item` (hero pickups),
+  `hero_handle_hit`, `inventory_add_item` (every pickup: hero pickups, and
+  since #172 flow pickups too),
   `crumb_was_grabbed` and `do_rule_action_add_to_inventory` (flow pickups,
-  which bypass `inventory_add_item`; no game uses that action today, so
+  which then call `inventory_add_item`, so a flow pickup logs `EV
+  flow_item` then `EV item`; no game uses that action today, so
   only tier U exercises it). These rules use `@@opt:` (§3.6), since each
   function exists only with its feature. Kills and flag changes have no
   function to hook (kills are inline in `collision.c`): the script derives
@@ -1978,11 +1980,12 @@ stays blank and the hero kept on its cell grabs nothing; and the all-items
 flag on the grab path: `F_GAME_GOT_ALL_ITEMS` clear at the start, equal to
 "the owned mask is complete" in every iteration while items are only
 grabbed, and set by the grab of the last item (I15). U-inventory-01-all
-(SKIP #172) has only what depends on `ADD_TO_INVENTORY`: after the test
+has only what depends on `ADD_TO_INVENTORY`: after the test
 drops I15 from the mask and clears the flag, an `ADD_TO_INVENTORY` rule
 completes the inventory, and the flag must again equal "complete" in every
-iteration from that step on, and be set at the end; today it is not
-(`check=2 got=0 want=1`). U-inventory-02: all
+iteration from that step on, and be set at the end (Q6g, decided; it
+reported `SKIP #172` with `check=2 got=0 want=1` until #172 made
+`ADD_TO_INVENTORY` set the flag). U-inventory-02: all
 16 grabs happen, the final mask is 0xFFFF and the area shows all 16.
 U-inventory-03: two `Pill` crumbs: counter 1 then 2, the action called once
 per grab, the event, the crumb blank after the grab and after re-entering
@@ -1995,8 +1998,8 @@ iterations; with I00 and I01 owned it is grabbed. The `ACTION_FUNCTION`s
 are declared with datagen's prototype (`struct crumb_info_s *`), not the
 documented argument (D-61), which no case checks. Each case was shown to
 fail on a mutated scratch copy of the engine (U-inventory-01 also with the
-flag never set by a grab), and a fix of #172 (the flag set by
-`ADD_TO_INVENTORY`) makes U-inventory-01-all report a clean SKIP. On 128K
+flag never set by a grab); U-inventory-01-all fails with the #172 fix
+reverted. On 128K
 (`128:sp1`) all the test code is home code, and the engine's LOWMEM symbols
 must stay below 0xC000 (`lowmemsym.pl`, B-16a). With the first version (4 KB
 of test code) B-16a reported `_sprite_free` at 0xC007 with the CI
@@ -2030,7 +2033,7 @@ function is called directly with crafted structures, table-driven:
 | ID | Pri | Kind | Test |
 |---|---|---|---|
 | U-flow-01 | P1 | rt | each of the 28 checks returns true/false correctly, including boundary values for every comparison (value−1, value, value+1, u16 values above 255) and flags set/reset — one case per check, ID `U-flow-01-<check name>` |
-| U-flow-02 | P1 | rt | each of the 28 actions has its documented effect on state (flags, lives (`INC_LIVES` is a plain u8 add today; its upper limit is case `U-flow-02-INC_LIVES-max`, `SKIP #175`, Q6j), inventory (whether ADD sets `F_GAME_GOT_ALL_ITEMS` is case `U-flow-02-ADD_TO_INVENTORY-all`, `SKIP #172`, Q6g), hotzone/btile/enemy state (whether `DISABLE_ENEMY` changes `enemies_alive` is case `U-flow-02-DISABLE_ENEMY-alive`, `SKIP #174`, Q6i), flow vars incl. 8-bit limits, weapon flag, warp request, `END_OF_GAME`, custom function with its parameter; tracker actions in the `tracker` variant) — ID `U-flow-02-<action name>` |
+| U-flow-02 | P1 | rt | each of the 28 actions has its documented effect on state (flags, lives (`INC_LIVES` is a plain u8 add today; its upper limit is case `U-flow-02-INC_LIVES-max`, `SKIP #175`, Q6j), inventory (ADD completing the inventory sets `F_GAME_GOT_ALL_ITEMS`: case `U-flow-02-ADD_TO_INVENTORY-all`, Q6g, fixed by #172), hotzone/btile/enemy state (whether `DISABLE_ENEMY` changes `enemies_alive` is case `U-flow-02-DISABLE_ENEMY-alive`, `SKIP #174`, Q6i), flow vars incl. 8-bit limits, weapon flag, warp request, `END_OF_GAME`, custom function with its parameter; tracker actions in the `tracker` variant) — ID `U-flow-02-<action name>` |
 
 Scenario part (scn), for what needs the real game loop:
 
@@ -2082,8 +2085,7 @@ values are 0-255); `WARP_TO_SCREEN` with the 4 `KEEP_HERO_X/Y`
 combinations; `END_OF_GAME` sets `F_GAME_END` only; the custom action gets
 its parameter. The SKIP cases keep only the undecided check and report its
 measurement: U-flow-02-INC_LIVES-max (254+3 lives: `got=0 want=1` for
-"≥254", the count wraps to 1), U-flow-02-ADD_TO_INVENTORY-all
-(`got=0 want=1`), U-flow-02-DISABLE_ENEMY-alive (`got=2 want=1`),
+"≥254", the count wraps to 1), U-flow-02-DISABLE_ENEMY-alive (`got=2 want=1`),
 U-flow-04-order (the first log entry is the GAME_LOOP rule's, `got=3
 want=1`). The scenario uses a selector (flow var 0) that the hook sets to
 the rule it wants to run in the next iteration; check rules store their
@@ -3637,8 +3639,8 @@ days. Definition of done for every task that adds tests: the tests run in
 27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp (until #183 fixed it); defects found: D-57 (#203), D-63 (#204) (§10).
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
-30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
-31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
+30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`; a PASS since #172 fixed it); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
+31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements (-ADD_TO_INVENTORY-all a PASS since #172 fixed it); found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
 32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turned into SKIP #199 on builds whose z88dk miscompiled `timer_update_all_timers()` (the host's; PASS in the CI container; the probe removed by #199); U-game_state-06-first was XFAIL D-18 (fixed by #233: PASS) and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02; U-game_state-08 (#178) does, fixed by #178.
 33. (S) `controller`. As built (#156): §6.13 "As built"; all five cases pass (no defect found); U-controller-04 redefines the keys from the game-loop code, not the menu.
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81, #210 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel; fixed in #210, the XFAIL removed); U-sound-03 is toolchain-independent (no #199 probe).
@@ -3683,7 +3685,7 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 | Q6d | D-07: hero right/bottom limit one pixel short of `HERO_MOVE_XMAX/YMAX`. | Under investigation; `U-hero-03-rb` reports `SKIP #169`. | Open, #169 |
 | Q6e | D-09: tile checks use the hero cell from the previous iteration. | Under investigation; U-hero-07 reports `SKIP #170`. | Open, #170 |
 | Q6f | D-03: `WARP_TO_SCREEN` from an EXIT_SCREEN rule redirects the warp in progress. | Under investigation; `U-map-03-exit` reports `SKIP #171`. | Open, #171 |
-| Q6g | `ADD_TO_INVENTORY` does not set `F_GAME_GOT_ALL_ITEMS`. | Under investigation; `U-flow-02-ADD_TO_INVENTORY-all` reports `SKIP #172`. | Open, #172 |
+| Q6g | `ADD_TO_INVENTORY` does not set `F_GAME_GOT_ALL_ITEMS`. | Completing the inventory by any means sets the flag (owner, 2026-12-07). Fixed by #172: `ADD_TO_INVENTORY` calls `inventory_add_item()`, the grab path's helper, which sets the flag when the owned mask is complete; `U-flow-02-ADD_TO_INVENTORY-all` and `U-inventory-01-all` assert it. Removing an item does not clear the flag (undocumented; unchanged). | Settled, fixed by #172 |
 | Q6h | Firing while moving diagonally shoots horizontally. | Under investigation; `U-bullet-04-diag` reports `SKIP #173`. | Open, #173 |
 | Q6i | `DISABLE_ENEMY` does not change `enemies_alive`. | Under investigation; `U-flow-02-DISABLE_ENEMY-alive` reports `SKIP #174`. | Open, #174 |
 | Q6j | `INC_LIVES` has no upper limit. | Under investigation; `U-flow-02-INC_LIVES-max` reports `SKIP #175`. | Open, #175 |
@@ -3985,7 +3987,7 @@ sections named in each heading.
 #### flow
 
 - [ ] U-flow-01 Every check, boundary values (one case per check)
-- [ ] U-flow-02 Every action's effect (SKIP #172, #174, #175 for the undecided parts)
+- [ ] U-flow-02 Every action's effect (SKIP #174, #175 for the undecided parts)
 - [ ] U-flow-03 Dispatch through the real tables
 - [ ] U-flow-04 ENTER/EXIT_SCREEN and GAME_LOOP timing (`-order` SKIP #176)
 - [ ] U-flow-05 Event rules fire once per event

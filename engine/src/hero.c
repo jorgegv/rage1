@@ -241,7 +241,7 @@ void hero_check_tiles_below(void) {
 #endif
 
                 // add item to inventory
-                inventory_add_item( &game_state.inventory, item );
+                inventory_add_item( &game_state.inventory, all_items[ item ].item_id );
 
                 // mark the item as inactive
                 RESET_ITEM_FLAG( all_items[ item ], F_ITEM_ACTIVE );
