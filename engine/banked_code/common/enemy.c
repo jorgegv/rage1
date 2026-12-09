@@ -64,7 +64,15 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
 
                         // optimization: only calculate horizontal movement if dx != 0
                         if ( move->data.linear.dx ) {
-                            pos->x.part.integer += move->data.linear.dx;
+                            // never move past XMIN/XMAX: stop at the bound, and the check below
+                            // reverses the direction (the distance to the bound is compared,
+                            // so the position never wraps near 0/255)
+                            if ( ( move->data.linear.dx > 0 ) && ( ( uint8_t ) ( move->data.linear.xmax - pos->x.part.integer ) <= ( uint8_t ) move->data.linear.dx ) )
+                                pos->x.part.integer = move->data.linear.xmax;
+                            else if ( ( move->data.linear.dx < 0 ) && ( ( uint8_t ) ( pos->x.part.integer - move->data.linear.xmin ) <= ( uint8_t ) -move->data.linear.dx ) )
+                                pos->x.part.integer = move->data.linear.xmin;
+                            else
+                                pos->x.part.integer += move->data.linear.dx;
                             pos->xmax = pos->x.part.integer + g->width - 1;
                             if (
                                     ( pos->x.part.integer >= move->data.linear.xmax ) ||
@@ -92,7 +100,13 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
 
                         // optimization: only calculate vertical movement if dy != 0
                         if ( move->data.linear.dy ) {
-                            pos->y.part.integer += move->data.linear.dy;
+                            // never move past YMIN/YMAX (same as for x)
+                            if ( ( move->data.linear.dy > 0 ) && ( ( uint8_t ) ( move->data.linear.ymax - pos->y.part.integer ) <= ( uint8_t ) move->data.linear.dy ) )
+                                pos->y.part.integer = move->data.linear.ymax;
+                            else if ( ( move->data.linear.dy < 0 ) && ( ( uint8_t ) ( pos->y.part.integer - move->data.linear.ymin ) <= ( uint8_t ) -move->data.linear.dy ) )
+                                pos->y.part.integer = move->data.linear.ymin;
+                            else
+                                pos->y.part.integer += move->data.linear.dy;
                             pos->ymax = pos->y.part.integer + g->height - 1;
                             if (
                                     ( pos->y.part.integer >= move->data.linear.ymax ) ||
