@@ -359,8 +359,8 @@ runner checks each case against `test.conf`:
   completes runs into the frame bound (exit 3) and the remaining cases are
   `MISSING`. So a case whose known defect can **hang, crash or corrupt
   memory** runs alone in a variant of its own — today U-banking-03 (D-01),
-  U-map-03 (D-03, kept alone because a lost warp leaves the game on the
-  wrong screen), U-btile-06 (D-11, fixed by #226), U-gfx-06 (D-20), U-game_state-03
+  U-map-03 (D-03, fixed by #220, kept alone because a lost warp leaves the
+  game on the wrong screen), U-btile-06 (D-11, fixed by #226), U-gfx-06 (D-20), U-game_state-03
   (D-30, fixed by #245) — and a case whose defect only loses an event or leaves state
   that blocks later cases (e.g. U-bullet-03 D-12, fixed by #227, U-collision-03 D-04,
   fixed by #221, U-damage-04 D-06, fixed by #223, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
@@ -1535,7 +1535,7 @@ the screens. The LIVES_AREA is read from screen memory: one `Live` btile
 column 1, the rest of the area blank in `DEFAULT_BG_ATTR`.
 Variant `simple` (U-damage-01, -02; `Screen02` and a `GAME_LOOP` rule that
 warps there on user flag 0x01 are in `variants/simple/`; a warp asked from
-the hook would be lost, D-03): U-damage-02 first sets lives to 1 and puts
+the hook was lost before #220, D-03): U-damage-02 first sets lives to 1 and puts
 the hero on a 2×2 HARMFUL block (lives must end at 0 with `F_GAME_OVER`;
 255 before #222), then on `Screen02`, whose start position is on another 2×2
 HARMFUL block, puts the hero (3 lives) on a third one: each hit tick must
@@ -1741,7 +1741,7 @@ below the limit; the verdicts are the same with both toolchains (before
 |---|---|---|---|
 | U-map-01 | P1 | scn | hotzone → `WARP_TO_SCREEN`: destination screen and hero position for explicit X/Y, keep X, keep Y, keep both |
 | U-map-02 | P1 | scn | rule order on a screen change: EXIT_SCREEN of the old screen, then ENTER_SCREEN of the new one, then GAME_LOOP — recorded in a trace buffer by a custom action |
-| U-map-03 | P1 | scn | `lost_warp`: `WARP_TO_SCREEN` from an `__EVENTS__` rule and from an ENTER_SCREEN rule after a screen switch takes effect (D-03); from an EXIT_SCREEN rule it redirects the warp in progress (case `U-map-03-exit`, `SKIP #171` until decided, Q6f) |
+| U-map-03 | P1 | scn | `lost_warp`: `WARP_TO_SCREEN` from an `__EVENTS__` rule and from an ENTER_SCREEN rule after a screen switch takes effect (D-03, fixed by #220); from an EXIT_SCREEN rule it redirects the warp in progress (case `U-map-03-exit`, `SKIP #171` until decided, Q6f) |
 | U-map-04 | P1 | scn | 1000 ping-pong screen switches, crossing datasets on 128K: heap usage (free heap measured by an rt probe through z88dk's heap API, exact call chosen when implementing; JSP: free pool slots) returns to the same value every time, no panic, the right dataset is active on each screen |
 | U-map-05 | P2 | scr | screen drawing: btiles in definition order (later-defined btiles drawn over earlier ones; no sorting), items, crumbs, title in TITLE_AREA, random `BACKGROUND` with a constant seed, `DEFAULT_BG_ATTR` |
 | U-map-06 | P2 | scn | pixel-positioned hotzones; disabled hotzones do not trigger; hotzone `CAN_CHANGE_STATE` + enable/disable |
@@ -1753,8 +1753,8 @@ the `USER_GAME_LOOP` hook runs a list of phases, places the hero with
 `hero_set_position_x/y` and a redraw, ends with a `HALT` (one iteration per
 frame) and reports per-case accumulators at the end. Screen changes and
 state changes are asked through user flags that `GAME_LOOP` rules of
-`game_data/flow/Map.gdata` react to (a warp asked from the hook would be
-lost, D-03). Every rule of interest calls the custom action `map_trace(code)`
+`game_data/flow/Map.gdata` react to (a warp asked from the hook was lost
+before #220, D-03). Every rule of interest calls the custom action `map_trace(code)`
 (`CALL_CUSTOM_FUNCTION`); the hook takes the codes of its iteration, so it
 sees which rules ran and in which order, and recognises a screen by the
 code of its ENTER_SCREEN rule. Screen contents are read from screen memory
@@ -1808,8 +1808,12 @@ reproduces: fixed in #203, `B-01@home_btile` passes and the guest reports
 guest asks) so that an `__EVENTS__` rule on `E_BULLET_WAS_SHOT` warps to
 `Screen04`, then, after `rt_reset_game()`, goes to `Screen05`, whose
 ENTER_SCREEN rule warps to `Screen04`; each must end on `Screen04` at
-(120,120), in the same iteration or a later one (within 50); today both
-are lost (XFAIL D-03). `rt_reset_game()` sets
+(120,120), in the same iteration or a later one (within 50); both were
+lost before #220 (D-03): the loop flags were reset at the start of the
+next iteration, before `check_flow_rules()` consumed the warp. Since #220
+the reset keeps `F_LOOP_WARP_TO_SCREEN` and `check_flow_rules()` clears it
+right after the switch, before the new screen's ENTER_SCREEN rules run (an
+EXIT_SCREEN warp still redirects the warp in progress). `rt_reset_game()` sets
 `F_GAME_START` from the hook, which is cleared at the end of that
 iteration, so `Screen01`'s ENTER_SCREEN rule does not run after it (the
 reset is checked by the hero position instead). U-map-03-exit (`SKIP #171`):
@@ -2111,7 +2115,7 @@ below it), host / CI container z88dk: `checks` 0xBCE5 / 0xBDB2, `actions`
 | U-game_state-03 | P1 | scn | `stale_map`: the first iteration of the second game does not use the previous game's tile-type map: game 2 starts with the hero on cells that were ITEM in game 1's last screen, and its first iteration grabs no item (no `E_ITEM_WAS_GRABBED`, inventory unchanged). Precondition, else the case FAILs as inconclusive: `@hero_check_tiles_below` runs in game 2 before the first `@map_draw_screen` (`do_hero_actions` is once-per-frame and could skip that iteration). The stray writes (`all_items[mem[0]]`, an out-of-range `btile_remove`) may land anywhere, code included, so the run may also stop on a guard; the case runs alone and the event is the oracle (D-30) |
 | U-game_state-04 | P2 | scn | pause key (Y) freezes the loop, Y again resumes; `game_time` does not count the pause (intended, Q6b), asserted within a tolerance |
 | U-game_state-05 | P2 | scn | hooks: `user_init` once, `user_game_init` once per game, `user_game_loop` once per iteration; `GAME_FUNCTION TYPE=CUSTOM`; `CUSTOM_STATE_DATA` preserved across iterations |
-| U-game_state-06 | P1 | scn | `current_time` advances one frame per interrupt and one second every 50 frames; `game_time` +1 per second of play, 0 at game start, first increment one second later (D-18) |
+| U-game_state-06 | P1 | scn | `current_time` advances one frame per interrupt and one second every 50 frames; `game_time` +1 per second of play, 0 at game start, first increment at the first change of `current_time.sec` after game start (D-18, fixed by #233) |
 | U-game_state-07 | P2 | scn | `interrupt_nesting_level` is 0 at every iteration start |
 | U-game_state-08 | P1 | scn | no sprite is moved after it was deleted: every sprite is moved off-screen before `sp1_DeleteSpr()` (screen switch, game over, game end) (D-37) |
 
@@ -2157,10 +2161,11 @@ counter equals the `USER_GAME_LOOP` calls at every iteration;
 there at the next iteration. U-game_state-06: `game_time` 0 at every
 game's start, moving only by +1; 60 HALTs move `current_time.ticks` by 60
 and `(min, sec, frame)` by 60 frames (the frame count wraps at 50).
-U-game_state-06-first (XFAIL D-18): `game_time` is still 0 after the first
+U-game_state-06-first: `game_time` is still 0 after the first
 iteration of each game; game 2 starts more than a second after game 1's
-last timer update (the GAME_OVER and GAME_END hooks wait 60 frames) and
-gets 1 there. U-game_state-06-rate: over the first 300 ticks of game 1,
+last timer update (the GAME_OVER and GAME_END hooks wait 60 frames), and
+got 1 there until D-18 was fixed (#233: `timer_reset_all_timers()` sets
+`last_sec` to the current second; was XFAIL D-18, now PASS). U-game_state-06-rate: over the first 300 ticks of game 1,
 `game_time` minus its value at the first iteration is within 1 of
 ticks / 50. The z88dk of the development host miscompiled
 `timer_update_all_timers()` (`engine/src/timer.c`) the way it miscompiled
@@ -3481,7 +3486,7 @@ D-53 (§1).
 |---|---|---|---|---|
 | D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code; run (`B-04@maxds`: a dataset of 8955 bytes passes datagen and the Makefile with a true limit of 8572) | T-datagen-08, B-04, B-08, U-banking-03 |
 | D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values). A fixed `PERL_HASH_SEED` did not pin it: with a seed, Perl's key order still follows every earlier hash insert, and `Data::Compare` (rule dedupe) and `Data::Dumper` key their tables by reference addresses, which change from run to run (two datagen runs of `blobs` with seed 1 differed; with `PERL_PERTURB_KEYS=0`, or with an address-free `Data::Compare`, the C sources did not). Also `zx_colors_best_fit` (`PNGFileUtils.pm`) broke distance ties in hash order. Fixed in #217: sorted keys in `jigsaw_dedupe`, the `SOUND_*` defines and the per-dataset generation, `Sortkeys` in the dump, a tie-break by colour in the best fit | fixed (#217) | B-14a, B-14c, T-datagen-01, T-btile-01, T-datagen-10, T-datagen-11, T-png-01 |
-| D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code; run (U-map-03 on 48:sp1: both warps lost; U-map-03-exit: the EXIT_SCREEN warp redirects) | U-map-03 |
+| D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works. **Fixed (#220)**: the loop-flag reset keeps a pending warp, `check_flow_rules()` clears it after the switch; the EXIT_SCREEN redirect is unchanged | code; run (U-map-03 on 48:sp1: both warps lost; U-map-03-exit: the EXIT_SCREEN warp redirects); fixed (#220) | U-map-03 |
 | D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets); fixed (#221: `collision_check_bullets_with_sprites()` stops the enemy loop after the bullet's first kill) | U-collision-03 |
 | D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick); fixed (#222: the cell loop only notes a HARMFUL cell, one `hero_handle_hit()` after the loop) | U-damage-02 |
 | D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`); fixed (#223: in advanced mode `hero_check_tiles_below` makes no hit while the hero is immune) | U-damage-04 |
@@ -3496,7 +3501,7 @@ D-53 (§1).
 | D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code | T-banktool-03 |
 | D-16 | loadertool | SUB overlap check treats touching ranges as overlapping; SUBs not checked against loader, main binary or banks | code | T-loader-02 |
 | D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run | T-datagen-12 |
-| D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update) | U-game_state-06 |
+| D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update); fixed (#233: `timer_reset_all_timers()` sets `last_sec` to `current_time.sec`) | U-game_state-06 |
 | D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not) | U-gfx-01 |
 | D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true"); fixed (#235: 16-bit loop counter) | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0; the old runner removed with `tests/00regression/` (task 10, #133) |
@@ -3619,7 +3624,7 @@ days. Definition of done for every task that adds tests: the tests run in
 29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 was XFAIL D-11 (reproduced on 48:sp1; fixed by #226: PASS); U-btile-02 checked in the guest instead of a `scr` capture.
 30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
 31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
-32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turned into SKIP #199 on builds whose z88dk miscompiled `timer_update_all_timers()` (the host's; PASS in the CI container; the probe removed by #199); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02; U-game_state-08 (#178) does, fixed by #178.
+32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turned into SKIP #199 on builds whose z88dk miscompiled `timer_update_all_timers()` (the host's; PASS in the CI container; the probe removed by #199); U-game_state-06-first was XFAIL D-18 (fixed by #233: PASS) and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02; U-game_state-08 (#178) does, fixed by #178.
 33. (S) `controller`. As built (#156): §6.13 "As built"; all five cases pass (no defect found); U-controller-04 redefines the keys from the game-loop code, not the menu.
 34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81, #210 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel; fixed in #210, the XFAIL removed); U-sound-03 is toolchain-independent (no #199 probe).
 35. (M) `banking`. As built (#158): §6.15 "As built"; the script reports U-banking-01 (0x7FFD writes, paged bank, IFF1) and `postcheck.pl` U-banking-02, -05 and -06 (dataset dumps, banked function list, snapshot); U-banking-06 compares the AY writes of two windows of the same run instead of a reference; new case `U-banking-02-init` XFAIL D-85, #209 (new: `init_datasets()` does not load dataset 0); U-banking-03 (`maxds`, a static padding of dataset 1 under a heap enlarged by 24 enemies) XFAIL D-01 with `B-04@maxds`, `B-08@maxds`; the tier B `maxds` build is kept (§4).

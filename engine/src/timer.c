@@ -22,13 +22,16 @@ void init_timer( void ) {
     // for now, nothing needs to be initialized
 }
 
+uint8_t last_sec = 0;
+
 void timer_reset_all_timers( void ) {
     // reset main game timer
     game_state.game_time = 0;
+    // count seconds from now, not from the previous game's last update (D-18)
+    last_sec = current_time.sec;
     // user timers will be reset here when they exist
 }
 
-uint8_t last_sec = 0;
 void timer_update_all_timers( void ) {
     // store the second before comparing: SDCC miscompiles the
     // compare-then-store form (it stores sec - last_sec), see #199

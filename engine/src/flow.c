@@ -93,6 +93,10 @@ void check_flow_rules( void ) {
         // game_state.current_screen_ptr is updated here!
         game_state_switch_to_next_screen();
 
+        // the warp is done; a warp asked by the ENTER_SCREEN rules below
+        // is consumed in the next iteration
+        RESET_LOOP_FLAG( F_LOOP_WARP_TO_SCREEN );
+
         // run ENTER_SCREEN rules
         if ( game_state.current_screen_ptr->flow_data.rule_tables.enter_screen.num_rules )
             run_flow_rule_table( &game_state.current_screen_ptr->flow_data.rule_tables.enter_screen );
