@@ -89,7 +89,7 @@ static const uint8_t item_col[ NUM_ITEMS ] = { 2, 6, 10, 14, 18, 22, 26, 2, 6, 1
 
 // crumbs on Screen01: Pill P1, P2; Locked L with its controls C1 (right of
 // it) and C2 (left of it). The hero put at L's cell touches L and C1; put
-// one cell to the left, C2 and L (2x2 cells at least, 3x3 on SP1, D-19).
+// one cell to the left, C2 and L (2x2 cells; 3x3 on SP1 before #234).
 #define L_ROW		14
 #define L_COL		14
 #define C2_COL		13
