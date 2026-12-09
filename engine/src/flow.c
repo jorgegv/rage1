@@ -321,8 +321,14 @@ void do_rule_action_play_sound( struct flow_rule_action_s *action ) __z88dk_fast
 #endif
 
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_INC_LIVES
+// lives saturate at the hero's MAX_LIVES; datagen defines HERO_MAX_LIVES
+// only when it is below the default (#175)
+#ifndef HERO_MAX_LIVES
+#define HERO_MAX_LIVES 255
+#endif
 void do_rule_action_inc_lives( struct flow_rule_action_s *action ) __z88dk_fastcall {
-    game_state.hero.health.num_lives += action->data.lives.count;
+    uint16_t lives = game_state.hero.health.num_lives + action->data.lives.count;
+    game_state.hero.health.num_lives = ( lives > HERO_MAX_LIVES ? HERO_MAX_LIVES : lives );
 #ifdef BUILD_FEATURE_SCREEN_AREA_LIVES_AREA
     hero_update_lives_display();
 #endif

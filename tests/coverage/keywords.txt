@@ -161,6 +161,7 @@ HERO         HSTEP              -                        T-datagen-01
 HERO         LIVES              -                        T-datagen-01
 HERO         LIVES              NUM_LIVES                T-datagen-01
 HERO         LIVES              BTILE                    T-datagen-01
+HERO         LIVES              MAX_LIVES                T-datagen-15
 HERO         NAME               -                        T-datagen-01
 HERO         SEQUENCE_DOWN      -                        T-datagen-01
 HERO         SEQUENCE_LEFT      -                        T-datagen-01

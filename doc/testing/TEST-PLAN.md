@@ -1259,6 +1259,7 @@ its internals.
 | T-datagen-12 | P2 | 48K SUB with `COMPRESS=1` is rejected by datagen with a clear message (or supported end to end) — XFAIL D-17. As built: the rejection (message naming the SUB and `COMPRESS`); `-controls`: the same SUB without COMPRESS on 48K, and with COMPRESS=1 on 128K, are accepted. End-to-end support would need a build and would replace this test |
 | T-datagen-13 | P2 | a `DATASET home` btile used on a screen of a numbered dataset (D-57, fixed in #203): the dataset source does not define `BTILE_<name>`/`BTILE_ID_<name>` again (`game_data.h` has them, with the home index), a btile only in that dataset keeps its definitions, and the screen's background with the home btile names it by its dataset index (the one its `DECORATION` has, which differs from the home index in the fixture) |
 | T-datagen-14 | P2 | `HOTZONE` state slots (D-63, fixed in #204): a hotzone with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged |
+| T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
 
 **Layout** (task 16, as built). `tests/tools/lib/DatagenTest.pm` holds the
 helpers: a fresh temporary game made of `tests/tools/fixtures/datagen/base/`
@@ -2051,7 +2052,7 @@ function is called directly with crafted structures, table-driven:
 | ID | Pri | Kind | Test |
 |---|---|---|---|
 | U-flow-01 | P1 | rt | each of the 28 checks returns true/false correctly, including boundary values for every comparison (value−1, value, value+1, u16 values above 255) and flags set/reset — one case per check, ID `U-flow-01-<check name>` |
-| U-flow-02 | P1 | rt | each of the 28 actions has its documented effect on state (flags, lives (`INC_LIVES` is a plain u8 add today; its upper limit is case `U-flow-02-INC_LIVES-max`, `SKIP #175`, Q6j), inventory (ADD completing the inventory sets `F_GAME_GOT_ALL_ITEMS`: case `U-flow-02-ADD_TO_INVENTORY-all`, Q6g, fixed by #172), hotzone/btile/enemy state (`enemies_alive` follows `ENABLE_ENEMY`/`DISABLE_ENEMY` since #174, Q6i: cases `U-flow-02-ENABLE_ENEMY-alive` and `U-flow-02-DISABLE_ENEMY-alive`), flow vars incl. 8-bit limits, weapon flag, warp request, `END_OF_GAME`, custom function with its parameter; tracker actions in the `tracker` variant) — ID `U-flow-02-<action name>` |
+| U-flow-02 | P1 | rt | each of the 28 actions has its documented effect on state (flags, lives (`INC_LIVES` saturates at the hero's `MAX_LIVES`, default 255, never wrapping (#175, Q6j): case `U-flow-02-INC_LIVES-max` at the default, `U-flow-02-INC_LIVES-maxcfg` with `MAX_LIVES=9` in the `tracker` variant), inventory (ADD completing the inventory sets `F_GAME_GOT_ALL_ITEMS`: case `U-flow-02-ADD_TO_INVENTORY-all`, Q6g, fixed by #172), hotzone/btile/enemy state (`enemies_alive` follows `ENABLE_ENEMY`/`DISABLE_ENEMY` since #174, Q6i: cases `U-flow-02-ENABLE_ENEMY-alive` and `U-flow-02-DISABLE_ENEMY-alive`), flow vars incl. 8-bit limits, weapon flag, warp request, `END_OF_GAME`, custom function with its parameter; tracker actions in the `tracker` variant) — ID `U-flow-02-<action name>` |
 
 Scenario part (scn), for what needs the real game loop:
 
@@ -2075,7 +2076,10 @@ symbols after it): the unit part alone (4.5 KB) put `_sprite_free` at
 fit in 128K home memory; `tracker` (128:sp1, Arkos2) holds only the 4
 tracker actions: U-flow-02-`TRACKER_*` by direct calls and U-flow-03-tracker
 through their rules (`variants/tracker/game_data/flow/Tracker.gdata`, the
-dispatch slots checked too). The effect of `TRACKER_MUSIC_STOP`, `_START`
+dispatch slots checked too), plus U-flow-02-INC_LIVES-maxcfg (#175): its
+hero sets `MAX_LIVES=9` (`variants/tracker/hero.extra`), the cheapest
+build with a hero other than the default, and `INC_LIVES` called directly
+takes the lives 7→8→9→9 and 8+255→9. The effect of `TRACKER_MUSIC_STOP`, `_START`
 and `TRACKER_SELECT_SONG` is in banked memory (`muted`, `current_song`,
 `engine/banked_code/128/tracker.c`): the guest calls `rt_mark( n )` around
 each call and `variants/tracker/test.jds` reads them with `phys[]` at the
@@ -2106,9 +2110,10 @@ its parameter; `U-flow-02-ENABLE_ENEMY-alive` and `-DISABLE_ENEMY-alive`
 (`F_ENEMY_KILLED`) with `enemies_alive` 0, 1 or 2: the count moves only when
 the enemy changes state, a killed one stays dead, and
 `F_GAME_ALL_ENEMIES_KILLED` is set when the count reaches 0 and reset when
-it leaves it. The SKIP cases keep only the undecided check and report its
-measurement: U-flow-02-INC_LIVES-max (254+3 lives: `got=0 want=1` for
-"≥254", the count wraps to 1), U-flow-04-order (the first log entry is the GAME_LOOP rule's, `got=3
+it leaves it; U-flow-02-INC_LIVES-max (#175): with the default
+`MAX_LIVES` the lives saturate at 255 (254+3, then +255, and 250+5). The
+SKIP cases keep only the undecided check and report its measurement:
+U-flow-04-order (the first log entry is the GAME_LOOP rule's, `got=3
 want=1`). The scenario uses a selector (flow var 0) that the hook sets to
 the rule it wants to run in the next iteration; check rules store their
 number in a marker; ENTER/EXIT and the order rules log through a custom
@@ -3125,8 +3130,8 @@ fail.
   `gen-input.pl` dies if they would.
 - **Lives**: the bound is `HERO_NUM_LIVES` plus, for each `INC_LIVES` action
   run in the current game, the largest `INC_LIVES` value in the game's flow
-  rules. It is not a fixed maximum because `INC_LIVES` has no cap (#175);
-  the bound holds whatever #175 decides.
+  rules. It does not read the hero's `MAX_LIVES`, at which `INC_LIVES`
+  saturates (#175): the cap only lowers the count, so the bound holds.
 - **Hero area**: the limits are datagen's `HERO_MOVE_XMIN..XMAX` and
   `YMIN..YMAX`. Since D-07 was fixed (#169) the engine stops the hero
   exactly at them.
@@ -3718,7 +3723,7 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 | Q6g | `ADD_TO_INVENTORY` does not set `F_GAME_GOT_ALL_ITEMS`. | Completing the inventory by any means sets the flag (owner, 2026-12-07). Fixed by #172: `ADD_TO_INVENTORY` calls `inventory_add_item()`, the grab path's helper, which sets the flag when the owned mask is complete; `U-flow-02-ADD_TO_INVENTORY-all` and `U-inventory-01-all` assert it. Removing an item does not clear the flag (undocumented; unchanged). | Settled, fixed by #172 |
 | Q6h | Firing while moving diagonally shoots horizontally. | Under investigation; `U-bullet-04-diag` reports `SKIP #173`. | Open, #173 |
 | Q6i | `DISABLE_ENEMY` does not change `enemies_alive`. | Owner (2026-12-07): `DISABLE_ENEMY` decrements `enemies_alive` and `ENABLE_ENEMY` adds the enemy back. Choices of the fix (#174), not the owner's: the count moves only when the enemy changes state (an enemy already enabled or disabled is not counted again); `DISABLE_ENEMY` on the last alive enemy sets `F_GAME_ALL_ENEMIES_KILLED`, as a kill does, and `ENABLE_ENEMY` resets it; a killed enemy is marked `F_ENEMY_KILLED` and stays dead through `ENABLE_ENEMY`; `ACTIVE=0` enemies are not alive at game start (`GAME_NUM_TOTAL_ENEMIES` counts the active ones). `U-flow-02-ENABLE_ENEMY-alive` and `U-flow-02-DISABLE_ENEMY-alive` PASS (was `SKIP #174`); U-collision-03 checks the killed enemy. | Settled: fixed by #174 |
-| Q6j | `INC_LIVES` has no upper limit. | Under investigation; `U-flow-02-INC_LIVES-max` reports `SKIP #175`. | Open, #175 |
+| Q6j | `INC_LIVES` has no upper limit. | Lives saturate at a configurable maximum: hero `LIVES MAX_LIVES=<n>` (1-255, default 255; `NUM_LIVES` must not exceed it); `INC_LIVES` never takes them above it nor wraps them. `U-flow-02-INC_LIVES-max` (default) and `-maxcfg` (`MAX_LIVES=9`) assert it, T-datagen-15 the setting. | Settled: fixed by #175 |
 | Q6k | On game start, GAME_LOOP rules run before the first screen's ENTER_SCREEN rules (U-flow-04). | Under investigation; `U-flow-04-order` reports `SKIP #176`. | Open, #176 |
 | Q7 | Should the suite later extend to the multiplatform branch (`cpc_banked_bringup`, #120), or stay ZX-only? | ZX Spectrum only; the harness stays target-agnostic where that costs nothing (a CPC port may come later). | Settled |
 
@@ -3902,6 +3907,7 @@ sections named in each heading.
 - [ ] T-datagen-12 48K compressed SUB rejected (XFAIL D-17)
 - [ ] T-datagen-13 Home btile on a numbered-dataset screen (D-57, #203)
 - [ ] T-datagen-14 Hotzone state slots: `ACTIVE=0` starts inactive (D-63, #204)
+- [ ] T-datagen-15 Hero `LIVES MAX_LIVES`: define and validation (#175)
 
 #### lib/RAGE modules
 
@@ -4017,7 +4023,7 @@ sections named in each heading.
 #### flow
 
 - [ ] U-flow-01 Every check, boundary values (one case per check)
-- [ ] U-flow-02 Every action's effect (SKIP #175 for the undecided parts)
+- [ ] U-flow-02 Every action's effect
 - [ ] U-flow-03 Dispatch through the real tables
 - [ ] U-flow-04 ENTER/EXIT_SCREEN and GAME_LOOP timing (`-order` SKIP #176)
 - [ ] U-flow-05 Event rules fire once per event
