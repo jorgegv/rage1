@@ -85,7 +85,7 @@ extern gfx_rect_t game_area;
 #define BUILD_MAX_HEAP_SPRITE_USAGE		458
 
 // max dataset size when uncompressed to $5B00
-#define	BUILD_MAX_DATASET_SIZE			9402
+#define	BUILD_MAX_DATASET_SIZE			9014
 
 
 // Number of enemies alive at game start (the active ones)
