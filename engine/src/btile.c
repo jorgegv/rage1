@@ -80,7 +80,10 @@ void btile_draw( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_
 // afterwards in low memory.  This function is small so for now it's not too
 // interesting to do it, but may be it is in the future
 
-void btile_animate_all( void ) {
+// redraw != 0: draw every active animated btile with its current frame,
+// without advancing the animation (not one waiting for its next sequence
+// run, which still shows the last frame of its sequence)
+void btile_animate_all( uint8_t redraw ) __z88dk_fastcall {
     uint8_t btile_pos_id;
     uint16_t btile_id;
     uint8_t max_frames,num_frame;
@@ -105,7 +108,7 @@ void btile_animate_all( void ) {
         max_frames = dataset_get_banked_btile_ptr( btile_id )->sequences[ anim->current.sequence ].num_frames;
 
         // animation_sequence_tick returns 1 if a frame change is needed, 0 if not
-        if ( animation_sequence_tick( anim, max_frames ) ) {
+        if ( redraw ? ! anim->current.sequence_delay_counter : animation_sequence_tick( anim, max_frames ) ) {
             btile = dataset_get_banked_btile_ptr( btile_id );
             num_frame = btile->sequences[ anim->current.sequence ].frame_numbers[ anim->current.sequence_counter ];
             btile_draw_frame( btile_pos->row, btile_pos->col, btile, btile_pos->type, &game_area, num_frame );
