@@ -2690,8 +2690,8 @@ sub check_game_config_is_valid {
             $errors++;
         }
     } else {
-        $game_config->{'zx_target'} = '48';
-        warn "Game Config: 'zx_target' not defined - building for 48K mode\n";
+        warn "Game Config: ZX_TARGET not defined, it must be set to 48 or 128\n";
+        $errors++;
     }
     if ( is_build_feature_enabled( 'INVENTORY') and not defined( $game_config->{'inventory_area'} ) ) {
         warn "Game Config: using INVENTORY feature, but no INVENTORY_AREA defined\n";
