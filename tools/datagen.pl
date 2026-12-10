@@ -210,6 +210,10 @@ sub read_input_data {
     my $screen_patching = 0;
     my $pending_split_lines;
 
+    # where the current block was opened, to report it if it is left open
+    my $block_begin;
+    my $block_line;
+
     # after option processing, the remaining ags are the files to process
     my @files = @ARGV;
     my $num_files = scalar( @files );
@@ -249,6 +253,8 @@ sub read_input_data {
 
             # process the line
             if ( $state eq 'NONE' ) {
+                ( $block_begin ) = split( /\s+/, $line );
+                $block_line = $current_line;
                 if ( $line =~ /^BEGIN_BTILE$/ ) {
                     $state = 'BTILE';
                     $cur_btile = undef;
@@ -1195,6 +1201,14 @@ sub read_input_data {
 
         # close input file
         close GDATA;
+
+        # a block must be closed in the same file where it was opened
+        if ( $state ne 'NONE' ) {
+            warn "$state: $file, line $block_line: $block_begin without END_$state\n";
+            $input_errors++;
+            $state = 'NONE';
+            $screen_patching = 0;
+        }
 
         # do accounting and show progress
         $num_files_read++;
