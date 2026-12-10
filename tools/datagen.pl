@@ -2735,6 +2735,12 @@ sub check_screen_items_are_valid {
             }
         }
     }
+    # one bit per item in the inventory's uint16_t owned_items (rage1/inventory.h)
+    my $max_items = 16;
+    if ( scalar( @all_items ) > $max_items ) {
+        warn sprintf( "Items: %d items defined, the maximum is %d\n", scalar( @all_items ), $max_items );
+        $errors++;
+    }
     return $errors;
 }
 

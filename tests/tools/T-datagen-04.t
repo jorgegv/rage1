@@ -7,8 +7,7 @@
 # GAME_CONFIG option checks), the message must name them too.  Semantic and
 # consistency errors that name neither today are not required to.
 #
-# Known defects are TODO cases: D-26 (more than 16 items), D-34 (BINARY_DATA
-# CODESET not validated).
+# Known defects are TODO cases: D-34 (BINARY_DATA CODESET not validated).
 
 use strict;
 use warnings;
@@ -207,7 +206,10 @@ my @cases = (
         qr/BINARY_DATA: .*CODESET/, [ $GC, 7 ], 'D-34: BINARY_DATA accepts any CODESET value' ],
 
     # item limit
-    [ 'items-17', sub { $items->( $_[0], 17 ) }, qr/item/i, undef, 'D-26: more than 16 items not rejected' ],
+    [ 'items-17', sub { $items->( $_[0], 17 ) }, qr/^Items: 17 items defined, the maximum is 16$/m ],
+    # the limit is game-wide: an item added by a PATCH_SCREEN counts too
+    [ 'items-17-patch', sub { $items->( $_[0], 16 ); write_file( $_[0], 'patches/map/P.gdata', "PATCH_SCREEN NAME=Main\n\tITEM NAME=I17 BTILE=Block ROW=17 COL=12\nEND_SCREEN\n" ) },
+        qr/^Items: 17 items defined, the maximum is 16$/m ],
 );
 
 for my $case ( @cases ) {
