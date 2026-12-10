@@ -1,4 +1,4 @@
 	// U-gfx-03: glyph row r of character c (33-127) in gfx.ch8 is
 	// 0x80 | ( ( c * 7 + r * 13 ) & 0x7F ), space (32) is blank; RANGE
-	// starts at 32: a later start reads the wrong glyphs (D-25, T-datagen-09)
+	// starts at 32 (a later start read the wrong glyphs: D-25, fixed by #240)
 	CUSTOM_CHARSET	FILE=game_data/charset/gfx.ch8 RANGE=32-90
