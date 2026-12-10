@@ -72,8 +72,8 @@ ok( !defined( $res->{'banks'}{6} ), 'no codesets: no bank_6.bin' );
 
 dies_ok( 'codeset over 16384 bytes', qr/codeset_0\.bin is too big/,
     banked_code => 1000, codesets => { 0 => 16385 }, datasets => { 0 => 100 } );
-dies_ok( 'five codesets (4 codeset banks)', qr/too many codesets/,
-    banked_code => 1000, codesets => { map { $_ => 100 } 0 .. 4 }, datasets => { 0 => 100 } );
+dies_ok( 'two codesets (1 codeset bank)', qr/too many codesets/,
+    banked_code => 1000, codesets => { map { $_ => 100 } 0 .. 1 }, datasets => { 0 => 100 } );
 dies_ok( 'datasets over the free space', qr/no dataset layout possible/,
     banked_code => 3000, datasets => { map { $_ => 16000 } 0 .. 4 } );
 dies_ok( 'dataset over 16384 bytes', qr/no dataset layout possible/,

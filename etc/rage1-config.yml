@@ -43,6 +43,20 @@ interrupts_128:
 #  base_code_address: 0x8588
 
 ##
+## 128K memory banks for CODESETs: codeset N is stored at the start of the
+## Nth bank of the list, so the list also limits the number of codesets.
+## This is the only definition: datagen.pl (bank of each codeset function,
+## and CODESET_VALID_BANKS in game_data.h for the engine's
+## codeset_valid_banks[]) and banktool.pl (bank layout) both read it.
+##
+## Bank 4 holds the RAGE1 banked code and cannot be listed.  Bank 6 is
+## non-contended; the contended banks 1, 3, 7 (also used for DATASETs) may
+## be appended if more codesets are needed, but code there runs slower.
+##
+codeset_valid_banks:
+  - 6
+
+##
 ## banked functions database
 ##
 ## Fields:
