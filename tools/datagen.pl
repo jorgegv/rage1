@@ -1152,10 +1152,12 @@ sub read_input_data {
                 }
                 if ( $line =~ /^CHECK\s+(.+)$/ ) {
                     push @{$cur_rule->{'check'}}, $1;
+                    check_flow_rule_name_is_known( 'CHECK', $1, $file, $current_line );
                     next;
                 }
                 if ( $line =~ /^DO\s+(.+)$/ ) {
                     push @{$cur_rule->{'do'}}, $1;
+                    check_flow_rule_name_is_known( 'DO', $1, $file, $current_line );
                     next;
                 }
                 if ( $line =~ /^END_RULE$/ ) {
@@ -2575,6 +2577,19 @@ my $action_data_output_format = {
     ENABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
     DISABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
 };
+
+# reports a flow CHECK or DO name that has no entry in the tables above (the
+# names the engine implements, RULE_CHECK_* and RULE_ACTION_* in
+# engine/include/rage1/flow.h): it would only fail later, in the C compiler
+sub check_flow_rule_name_is_known {
+    my ( $keyword, $text, $file, $line ) = @_;
+    my $known = ( $keyword eq 'CHECK' ? $check_data_output_format : $action_data_output_format );
+    my ( $name ) = $text =~ m/^(\w+)/;
+    if ( not ( defined( $name ) and exists( $known->{ $name } ) ) ) {
+        warn "RULE: $file, line $line: unknown $keyword name '" . ( $name // $text ) . "'\n";
+        $input_errors++;
+    }
+}
 
 sub generate_rule_checks {
     my ( $rule, $index ) = @_;
