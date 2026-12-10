@@ -41,7 +41,7 @@ sub btile_read_png_tiledefs {
         $linecount++;
         chomp $line;
         $line =~ s/#.*$//g;		# remove comments
-        next if $line =~ m/^$/;		# skip line if empty
+        next if $line =~ m/^\s*$/;	# skip line if empty or blanks only
         $line =~ s/\s+/ /g;		# replace multiple spaces with one
 
         # get fields - type and metadata may be empty

@@ -5,7 +5,7 @@
 # The TILEDEF format (doc/MAPGEN.md, doc/BTILEGEN.md): one btile per line,
 # "name row col width height [type] [key=value...]", cell units, zero-based;
 # type is obstacle (default), item, decoration, crumb or harmful; '#' starts a comment
-# and blank lines are ignored.  Expected values below are read from those
+# and blank lines (also whitespace-only or CRLF ones) are ignored.  Expected values below are read from those
 # documents and from games/mapgen/game_data/png/test-tiles.tiledef.
 #
 # Transforms: mirror twice and rotate four times are the identity, and each
@@ -118,10 +118,25 @@ foreach my $type ( qw( obstacle item decoration crumb harmful ) ) {
         is( $t && $t->[0]{'default_type'}, $type, "type '$spelling': default type $type" );
     }
 }
-TODO: {
-    local $TODO = 'D-39 (#180): a whitespace-only line in a tiledef is not ignored';
-    ( $t, $err ) = parse( tiledef_file( 'wsline', "a 0 0 1 1\n  \t\nb 0 1 1 1\n" ) );
-    is( $err, '', 'whitespace-only line: ignored like a blank line' );
+# D-39 (#180): whitespace-only lines are ignored like blank ones
+my $plain = "a 0 0 1 1\nb 0 1 1 1 item k=v\n";
+my ( $want ) = parse( tiledef_file( 'plain', $plain ) );
+my %blank = (
+    'whitespace-only line'          => "a 0 0 1 1\n  \t \nb 0 1 1 1 item k=v\n",
+    'CRLF blank line'               => "a 0 0 1 1\n\r\nb 0 1 1 1 item k=v\n",
+    'indented comment, trailing ws' => "a 0 0 1 1\n \t# a comment  \t\nb 0 1 1 1 item k=v\n",
+    'CRLF file with a blank line'   => "a 0 0 1 1\r\n\r\nb 0 1 1 1 item k=v\r\n",
+);
+foreach my $case ( sort keys %blank ) {
+    ( my $file = $case ) =~ s/\W/_/g;
+    my $warnings;
+    ( $t, $err, $warnings ) = parse( tiledef_file( $file, $blank{ $case } ) );
+    $t ||= [];
+    is( $err, '', "$case: parses" );
+    is( scalar( @$warnings ), 0, "$case: no warnings" );
+    is_deeply( [ geometry( $t ), [ map { $_->{'metadata'} } @$t ] ],
+        [ geometry( $want ), [ map { $_->{'metadata'} } @$want ] ],
+        "$case: same btiles as the file without it" );
 }
 
 ######## validation against the PNG size
