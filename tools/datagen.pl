@@ -2952,6 +2952,11 @@ sub check_game_config_is_valid {
             $errors++;
         }
 
+        if ( $sub->{'compress'} and not is_build_feature_enabled( 'ZX_TARGET_128' ) ) {
+            warn "SINGLE_USE_BLOB: $sub->{'name'}: COMPRESS=1 can only be used in 128K mode games\n";
+            $errors++;
+        }
+
         if ( ( $sub->{'compress'} ) and ( $sub->{'load_address'} == $sub->{'org_address'} ) ) {
             warn "SINGLE_USE_BLOB: $sub->{'name'}: LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1\n";
             $errors++;
@@ -3597,7 +3602,9 @@ EOF_BLDCFG1
         my $data;
         my $data_offset = ( $char_min - 32 ) * 8;
         my $data_size = ( $char_max - $char_min + 1 ) * 8;
-        if ( read( CHAR_DATA, $data, $data_size, $data_offset ) != $data_size ) {
+        # the file starts at char 32: skip to char_min, then read the range
+        if ( not seek( CHAR_DATA, $data_offset, 0 ) or
+                read( CHAR_DATA, $data, $data_size ) != $data_size ) {
             die "CUSTOM_CHARSET: error reading $data_size bytes from $game_config->{'custom_charset'}{'file'}, offset $data_offset\n";
         }
         close CHAR_DATA;

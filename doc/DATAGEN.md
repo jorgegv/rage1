@@ -794,7 +794,8 @@ including different data pieces.  Arguments:
   * `COMPRESS`: (optional) if 1, the binary will be stored compresses, and
     will be decompressed to ORG_ADDRESS before being run. The data at
     ORG_ADDRESS will be overwritten, so make sure that area is free or
-    contains unused data (e.g. an already execuited SUB)
+    contains unused data (e.g. an already execuited SUB). Only allowed in
+    128K mode.
   * If LOAD_ADDRESS is different from ORG_ADDRESS, the block wil be
     exchanged temporarily from LOAD_ADDRESS to ORG_ADDRESS before running,
     and restored to the original location after it has finished.  See

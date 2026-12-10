@@ -9,9 +9,9 @@
 # exactly ( NN - MM + 1 ) * 8 values, the declared array size (-size), and
 # those values must be the glyphs of chars MM..NN (-glyphs).
 #
-# XFAIL D-25 for a RANGE not starting at 32: datagen passes the file offset
-# as read()'s buffer offset, so it emits ( MM - 32 ) * 8 zero bytes followed
-# by the glyphs of chars 32..NN-MM+32.
+# Was XFAIL D-25 for a RANGE not starting at 32 (fixed by #240): datagen
+# passed the file offset as read()'s buffer offset, so it emitted
+# ( MM - 32 ) * 8 zero bytes followed by the glyphs of chars 32..NN-MM+32.
 
 use strict;
 use warnings;
@@ -23,16 +23,17 @@ use Test::More;
 sub glyphs { my ( $min, $max ) = @_; return [ map { my $c = $_; map { ( $c * 8 + $_ ) & 0xFF } 0 .. 7 } $min .. $max ] }
 my $font = pack( 'C*', @{ glyphs( 32, 127 ) } );
 
-# [ RANGE option or undef, min, max, defect key when the range does not start at 32 ]
+# [ RANGE option or undef, min, max ]
 my @cases = (
-    [ undef,   32, 127 ],
-    [ '32-40', 32, 40 ],
-    [ '48-57', 48, 57, 'D-25' ],
-    [ '65-90', 65, 90, 'D-25' ],
+    [ undef,     32, 127 ],
+    [ '32-40',   32, 40 ],
+    [ '48-57',   48, 57 ],
+    [ '65-90',   65, 90 ],
+    [ '127-127', 127, 127 ],
 );
 
 for my $case ( @cases ) {
-    my ( $range, $min, $max, $todo ) = @$case;
+    my ( $range, $min, $max ) = @$case;
     my $id = 'RANGE ' . ( $range // 'none' );
     my $t = make_game();
     write_file( $t, 'font.ch8', $font );
@@ -48,11 +49,8 @@ for my $case ( @cases ) {
     my ( $body ) = $c =~ /^uint8_t custom_charset\[ \( CUSTOM_CHARSET_MAX_CHAR - CUSTOM_CHARSET_MIN_CHAR \+ 1 \) \* 8 \] = \{\n(.*?)^\};/ms;
     ok( defined $body, "$id: custom_charset[] declared with size ( MAX - MIN + 1 ) * 8" );
     my @bytes = map { hex } ( $body // '' ) =~ /0x([0-9a-f]{2})/g;
-    TODO: {
-        local $TODO = $todo ? "$todo: CUSTOM_CHARSET with a RANGE not starting at 32 reads the wrong glyphs" : undef;
-        is( scalar @bytes, ( $max - $min + 1 ) * 8, "T-datagen-09-size: $id: initialiser count equals the declared size" );
-        is_deeply( \@bytes, glyphs( $min, $max ), "T-datagen-09-glyphs: $id: glyphs of chars $min..$max" );
-    }
+    is( scalar @bytes, ( $max - $min + 1 ) * 8, "T-datagen-09-size: $id: initialiser count equals the declared size" );
+    is_deeply( \@bytes, glyphs( $min, $max ), "T-datagen-09-glyphs: $id: glyphs of chars $min..$max" );
 }
 
 done_testing();
