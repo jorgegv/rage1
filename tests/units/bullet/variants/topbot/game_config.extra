@@ -1,0 +1,2 @@
+	// the game area reaches the top and bottom edges of the screen (D-108)
+	GAME_AREA	TOP=0 LEFT=1 BOTTOM=23 RIGHT=30

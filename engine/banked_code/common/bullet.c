@@ -81,11 +81,15 @@ void bullet_animate_and_move_all(void) {
                 ( ( bs->dx < 0 ) && ( bs->position.x.part.integer != 0 ) &&
                                     ( ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer ),			PIXEL_TO_CELL_COORD( bs->position.x.part.integer - 1 ) ) == TT_OBSTACLE ) ||
                                       ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer + bi->height - 1 ),	PIXEL_TO_CELL_COORD( bs->position.x.part.integer - 1 ) ) == TT_OBSTACLE ) ) ) ||
-                // moving down:
-                ( ( bs->dy > 0 ) && ( ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer + bi->height ),		PIXEL_TO_CELL_COORD( bs->position.x.part.integer ) ) == TT_OBSTACLE ) ||
+                // moving down (flush with the bottom edge of the screen,
+                // y + height = 192 is row 24, past the tile type map):
+                ( ( bs->dy > 0 ) && ( bs->position.y.part.integer + bi->height < 192 ) &&
+                                    ( ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer + bi->height ),		PIXEL_TO_CELL_COORD( bs->position.x.part.integer ) ) == TT_OBSTACLE ) ||
                                       ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer + bi->height ),		PIXEL_TO_CELL_COORD( bs->position.x.part.integer + bi->width - 1 ) ) == TT_OBSTACLE ) ) ) ||
-                // moving up:
-                ( ( bs->dy < 0 ) && ( ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer - 1 ),			PIXEL_TO_CELL_COORD( bs->position.x.part.integer ) ) == TT_OBSTACLE ) ||
+                // moving up (same at the top edge: y - 1 = -1 would wrap
+                // to row 31):
+                ( ( bs->dy < 0 ) && ( bs->position.y.part.integer != 0 ) &&
+                                    ( ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer - 1 ),			PIXEL_TO_CELL_COORD( bs->position.x.part.integer ) ) == TT_OBSTACLE ) ||
                                       ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( bs->position.y.part.integer - 1 ),			PIXEL_TO_CELL_COORD( bs->position.x.part.integer + bi->width - 1 ) ) == TT_OBSTACLE ) ) )
             ) { // then
             // move bullet offscreen and deactivate
