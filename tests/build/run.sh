@@ -270,11 +270,18 @@ tb_invalid() {
 # copy of games/minimal with Makefile.game as its Makefile); ../rage1 is a
 # clone of this repository whose main is the commit under test (HEAD) and
 # whose origin is the clone itself, so Makefile.game's checkout and pull stay
-# local (git is limited to the file protocol). B-18 passes if make build in
-# the game directory exits 0, leaves its game.tap there and ../rage1 is still
-# at that commit. Staging failures report B-18-setup instead.
+# local (git is limited to the file protocol). Git runs without the user's
+# and the system's config, so a user alias cannot hide a git command that does
+# not exist (D-27, #242). B-18 passes if make build in the game directory
+# exits 0, leaves its game.tap there and ../rage1 is still at that commit.
+# B-18b: make rage1-checkout of a tag that does not exist fails with its
+# message. B-18c: in a game directory with no ../rage1, make rage1-clone
+# clones RAGE1REPO (here the clone above) at that commit. B-18d: every RAGE1
+# target that Makefile.game runs (cd ... && make <target>) exists in ../rage1
+# (make -n). Staging failures report B-18-setup instead.
 tb_external() {
-    local dir="$RESULTS/external" sha status=0
+    local dir="$RESULTS/external" sha status=0 t targets missing repo
+    local git_env=(env GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 LANG=C)
     rm -rf "$dir"
     mkdir -p "$dir"
     echo "===== build external"
@@ -289,7 +296,7 @@ tb_external() {
         return
     fi
     echo "CASE B-18-setup@external PASS" >"$dir/build.cases"
-    ( cd "$dir/game" && GIT_ALLOW_PROTOCOL=file LANG=C make build ) >"$dir/build.log" 2>&1 || status=$?
+    ( cd "$dir/game" && "${git_env[@]}" make build ) >"$dir/build.log" 2>&1 || status=$?
     if [ "$status" -ne 0 ]; then
         echo "CASE B-18@external FAIL make build in the game directory exit $status, see $dir/build.log"
     elif [ ! -s "$dir/game/game.tap" ]; then
@@ -298,6 +305,43 @@ tb_external() {
         echo "CASE B-18@external FAIL ../rage1 is no longer at the commit under test $sha"
     else
         echo "CASE B-18@external PASS"
+    fi >>"$dir/build.cases"
+
+    status=0
+    ( cd "$dir/game" && "${git_env[@]}" make rage1-checkout RAGE1_TAG=no-such-tag-d27 ) >"$dir/badtag.log" 2>&1 || status=$?
+    if [ "$status" -eq 0 ]; then
+        echo "CASE B-18b@external FAIL make rage1-checkout RAGE1_TAG=no-such-tag-d27 exited 0, see $dir/badtag.log"
+    elif ! grep -q 'Git: error checking out no-such-tag-d27' "$dir/badtag.log"; then
+        echo "CASE B-18b@external FAIL make rage1-checkout exit $status without its error message, see $dir/badtag.log"
+    else
+        echo "CASE B-18b@external PASS"
+    fi >>"$dir/build.cases"
+
+    status=0
+    mkdir -p "$dir/fresh/game"
+    cp "$dir/game/Makefile" "$dir/fresh/game/"
+    repo=$(realpath "$dir/rage1")
+    ( cd "$dir/fresh/game" && "${git_env[@]}" make rage1-clone RAGE1REPO="$repo" ) >"$dir/clone.log" 2>&1 || status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "CASE B-18c@external FAIL make rage1-clone exit $status, see $dir/clone.log"
+    elif [ "$(git -C "$dir/fresh/rage1" rev-parse HEAD 2>&1)" != "$sha" ]; then
+        echo "CASE B-18c@external FAIL the new ../rage1 is not at the commit under test $sha, see $dir/clone.log"
+    else
+        echo "CASE B-18c@external PASS"
+    fi >>"$dir/build.cases"
+    rm -rf "$dir/fresh"
+
+    targets=$(grep -oE '&& make [a-z0-9-]+' "$dir/game/Makefile" | awk '{print $3}' | sort -u)
+    missing=""
+    for t in $targets; do
+        LANG=C make -s -n -C "$dir/rage1" "$t" target_game="$(realpath "$dir/game")" >/dev/null 2>&1 || missing="$missing $t"
+    done
+    if [ -z "$targets" ]; then
+        echo "CASE B-18d@external FAIL no 'cd ... && make <target>' line found in Makefile.game"
+    elif [ -n "$missing" ]; then
+        echo "CASE B-18d@external FAIL Makefile.game runs RAGE1 targets that do not exist:$missing"
+    else
+        echo "CASE B-18d@external PASS"
     fi >>"$dir/build.cases"
 }
 
