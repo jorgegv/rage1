@@ -952,6 +952,15 @@ sub read_input_data {
                     if ( not defined( $blob_info->{'codeset'} ) ) {
                         $blob_info->{'codeset'} = 'home';
                     }
+                    # same range as GAME_FUNCTION and CRUMB_TYPE CODESET (a
+                    # copy is compared, the stored value stays a string)
+                    my $codeset = $blob_info->{'codeset'};
+                    if ( ( $codeset ne 'home' ) and
+                        ( ( $codeset !~ m/^\d+$/ ) or ( $codeset > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
+                        warn sprintf( "BINARY_DATA: $file, line $current_line: SYMBOL '%s': invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
+                            $blob_info->{'symbol'}, $codeset, scalar( @codeset_valid_banks ) - 1 );
+                        $input_errors++;
+                    }
                     # there can be more than one instance of BINARY_DATA for
                     # different pieces of data
                     push @{ $game_config->{'binary_data'} }, $blob_info;
