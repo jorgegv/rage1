@@ -149,46 +149,58 @@ foreach my $cell ( sort keys %expected_attr ) {
     is_deeply( [ $data->{'bytes'}, $data->{'attr'} ], [ $bytes, $value ], "cell $cell: bytes and attr" );
 }
 
-# rendering (in cell 0,0, without black, either colour may be INK)
-foreach my $cell ( '0,0', '0,1', '0,2', '0,3', '0,4' ) {
+# rendering (in cells 0,0 and 1,1, without black, either colour may be INK)
+foreach my $cell ( '0,0', '0,1', '0,2', '0,3', '0,4', '1,1' ) {
     my ( $r, $c ) = split( /,/, $cell );
     my $p = png_to_pixels_and_attrs( $syn, 8 * $c, 8 * $r, 8, 8 );
     my @bytes = map { compile_pixel_line( $_ ) } @{ $p->{'pixels'} };
     renders_as( $syn, 8 * $c, 8 * $r, $p->{'attrs'}[0], \@bytes, "cell $cell" );
 }
-# two non-black colours with equal counts (cell 1,1): the bitmap and the
-# attribute are chosen by two separate calls whose tie is broken by hash
-# order, so the cell may render with INK and PAPER swapped.  The tries run in
-# fresh perls with fixed seeds and deterministic key order, so the count does
-# not depend on the environment (seeds 0-3 give 5+4+3+7 inversions on Perl
-# 5.44; a correct module gives 0 for any seed)
+# two non-black colours with equal counts (D-40, #181): the colours were
+# sorted by count with no tie-break, so their order followed the hash order,
+# and the bitmap and the attribute were chosen by two separate calls: the
+# cell could render with INK and PAPER swapped, differently on each build.
+# Now equal counts are ordered by colour value and the pair is chosen once.
+# The tries run in fresh perls with fixed seeds and deterministic key order,
+# so the result does not depend on the environment (the old sort gave 5+4+3+7
+# inversions of the cyan/yellow cell for seeds 0-3 on Perl 5.44)
 {
     my $child = <<'CHILD';
 use strict; use warnings;
 require RAGE::PNGFileUtils;
-my $p = [ map { [ map { $_ < 4 ? '00C0C0' : 'C0C000' } 0 .. 7 ] } 0 .. 7 ];
+my %name = ( 'C00000' => 'RED', '0000C0' => 'BLUE', '00C0C0' => 'CYAN', 'C0C000' => 'YELLOW' );
 my $inverted = 0;
-foreach ( 1 .. 10 ) {
-    my $d = png_to_pixels_and_attrs( $p, 0, 0, 8, 8 );
-    my ( $ink ) = $d->{'attrs'}[0] =~ /INK_(\w+)/;
-    $inverted++ if $ink ne ( substr( $d->{'pixels'}[0], 0, 2 ) eq '##' ? 'CYAN' : 'YELLOW' );
+my @results;
+foreach my $pair ( [ 'C00000', '0000C0' ], [ '00C0C0', 'C0C000' ] ) {
+    my $p = [ map { [ map { $_ < 4 ? $pair->[0] : $pair->[1] } 0 .. 7 ] } 0 .. 7 ];
+    my %seen;
+    foreach ( 1 .. 10 ) {
+        my $d = png_to_pixels_and_attrs( $p, 0, 0, 8, 8 );
+        my ( $ink ) = $d->{'attrs'}[0] =~ /INK_(\w+)/;
+        $inverted++ if $ink ne $name{ substr( $d->{'pixels'}[0], 0, 2 ) eq '##' ? $pair->[0] : $pair->[1] };
+        $seen{ join( ',', @{ $d->{'pixels'} } ) . " $d->{'attrs'}[0]" }++;
+    }
+    push @results, join( ' / ', sort keys %seen );
 }
-print "$inverted\n";
+print join( ';', $inverted, @results ), "\n";
 CHILD
-    my $inverted = 0;
+    my ( $inverted, %results ) = ( 0 );
     foreach my $seed ( 0 .. 3 ) {
         local $ENV{PERL_HASH_SEED} = $seed;
         local $ENV{PERL_PERTURB_KEYS} = 2;
         open( my $fh, '-|', $^X, "-I$FindBin::Bin/../../lib", '-e', $child ) or die "fork: $!";
         my $out = <$fh> // '';
         close( $fh );
-        like( $out, qr/^\d+$/, "tie cell: child perl with PERL_HASH_SEED=$seed runs" );
-        $inverted += $out =~ /^(\d+)$/ ? $1 : 0;
+        chomp( $out );
+        like( $out, qr/^\d+;[^;]+;[^;]+$/, "tie cells: child perl with PERL_HASH_SEED=$seed runs" );
+        my ( $inv, @res ) = split( /;/, $out );
+        $inverted += $inv // 0;
+        $results{ join( ';', @res ) }++;
     }
-    TODO: {
-        local $TODO = 'D-40 (#181): equal-count colours: bitmap and attribute may disagree (PNGFileUtils.pm:161 sort)';
-        is( $inverted, 0, 'cell 1,1 (32 cyan, 32 yellow): renders right in 10 tries for each of seeds 0-3' );
-    }
+    is( $inverted, 0, 'tie cells (32 red / 32 blue, 32 cyan / 32 yellow): render right in 10 tries for each of seeds 0-3' );
+    my ( $right, $left ) = map { join( ',', ( $_ ) x 8 ) } ( ( '..' x 4 ) . ( '##' x 4 ), ( '##' x 4 ) . ( '..' x 4 ) );
+    is_deeply( [ keys %results ], [ "$right INK_BLUE | PAPER_RED;$left INK_CYAN | PAPER_YELLOW" ],
+        'tie cells: the same bitmap and attribute in every try and for seeds 0-3 (the lower colour value is INK)' );
 }
 
 # palette mapping of colours at the same distance from several ZX colours (a
@@ -233,11 +245,8 @@ TODO: {
     local $SIG{__WARN__} = sub { push @warnings, @_ };
     my $col = extract_colors_from_cell( $syn, 40, 0 );
     is( scalar( @warnings ), 1, '3 colours: one warning' );
-    TODO: {
-        local $TODO = 'D-40 (#181): more than 2 colours: the kept ones are not the 2 most frequent (PNGFileUtils.pm:161 sort)';
-        is_deeply( [ sort values %$col ], [ '0000C0', 'C00000' ], '3 colours: blue (40) and red (16) kept' );
-        like( $warnings[0] // '', qr/#00C000 \(GREEN\)\s+detected but ignored/, '3 colours: green (8) reported as ignored' );
-    }
+    is_deeply( [ sort values %$col ], [ '0000C0', 'C00000' ], '3 colours: blue (40) and red (16) kept' );
+    like( $warnings[0] // '', qr/#00C000 \(GREEN\)\s+detected but ignored/, '3 colours: green (8) reported as ignored' );
 }
 
 # sprite data and mask by colour (datagen PNG_DATA FGCOLOR / PNG_MASK MASKCOLOR, HMIRROR, VMIRROR)
