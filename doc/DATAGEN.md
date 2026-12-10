@@ -603,8 +603,9 @@ END_GAME_CONFIG
 
 * `NAME`: the name of the game (Imagine :-)
 
-* `ZX_TARGET`: set this to `48` or `128` to compile in those modes. `128`
-  mode includes automatic memory banking of assets.
+* `ZX_TARGET`: mandatory, set this to `48` or `128` to compile in those
+  modes. `128` mode includes automatic memory banking of assets. A game
+  without `ZX_TARGET` is a build error.
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
