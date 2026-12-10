@@ -1825,6 +1825,18 @@ sub validate_and_compile_hero {
     defined( $hero->{'vstep'} ) or
         die "Hero has no VSTEP\n";
 
+    # LIVES MAX_LIVES: optional, 1..255, default 255; INC_LIVES saturates at
+    # it, and the initial NUM_LIVES must not exceed it (#175)
+    my $max_raw = exists( $hero->{'lives'}{'max_lives'} ) ? ( $hero->{'lives'}{'max_lives'} // '' ) : 255;
+    my $max_lives = optional_hex_decode( $max_raw );
+    ( $max_lives =~ /^\d+$/ and $max_lives >= 1 and $max_lives <= 255 ) or
+        die "HERO: LIVES MAX_LIVES must be a number in 1..255, not '$max_raw'\n";
+    my $num_lives = optional_hex_decode( $hero->{'lives'}{'num_lives'} // '' );
+    ( $num_lives =~ /^\d+$/ and $num_lives <= $max_lives ) or
+        die "HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES ($max_lives), not '" .
+            ( $hero->{'lives'}{'num_lives'} // '' ) . "'\n";
+    $hero->{'lives'}{'max_lives'} = $max_lives + 0;
+
     # ensure DAMAGE_MODE is always defined
     # remember LIVES are handled separately for compatibility
     my $default_damage_mode = {
@@ -1933,6 +1945,11 @@ sub generate_hero {
 
 EOF_HERO1
 ;
+
+    # only below the default: the engine saturates at 255 without it (#175)
+    if ( $hero->{'lives'}{'max_lives'} < 255 ) {
+        push @h_game_data_lines, "#define\tHERO_MAX_LIVES\t\t\t$hero->{'lives'}{'max_lives'}\n\n";
+    }
 
     if ( $health_display_function ne '' ) {
         push @h_game_data_lines, "// external declaration for custom health display function\n";
@@ -2673,8 +2690,8 @@ sub check_game_config_is_valid {
             $errors++;
         }
     } else {
-        $game_config->{'zx_target'} = '48';
-        warn "Game Config: 'zx_target' not defined - building for 48K mode\n";
+        warn "Game Config: ZX_TARGET not defined, it must be set to 48 or 128\n";
+        $errors++;
     }
     if ( is_build_feature_enabled( 'INVENTORY') and not defined( $game_config->{'inventory_area'} ) ) {
         warn "Game Config: using INVENTORY feature, but no INVENTORY_AREA defined\n";

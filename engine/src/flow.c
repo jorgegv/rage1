@@ -66,6 +66,13 @@ void run_flow_rule_table( struct flow_rule_table_s *t ) __z88dk_fastcall {
 // screen.  See documentation for implementation details
 void check_flow_rules( void ) {
 
+    // run ENTER_SCREEN rules for the initial screen at game start, before
+    // its first GAME_LOOP rules, as after a screen switch (#176)
+    if ( GET_GAME_FLAG( F_GAME_START ) ) {
+        if ( game_state.current_screen_ptr->flow_data.rule_tables.enter_screen.num_rules )
+            run_flow_rule_table( &game_state.current_screen_ptr->flow_data.rule_tables.enter_screen );
+    }
+
     ////////////////////////////////////////////////////////
     // WHEN_GAME_LOOP rules
     ////////////////////////////////////////////////////////
@@ -77,12 +84,6 @@ void check_flow_rules( void ) {
     // WHEN_ENTER_SCREEN and WHEN_EXIT_SCREEN rules
     ////////////////////////////////////////////////////////
     
-    // run ENTER_SCREEN rules for the initial screen at game start
-    if ( GET_GAME_FLAG( F_GAME_START ) ) {
-        if ( game_state.current_screen_ptr->flow_data.rule_tables.enter_screen.num_rules )
-            run_flow_rule_table( &game_state.current_screen_ptr->flow_data.rule_tables.enter_screen );
-    }
-
     // run rules when switching screens
     if ( GET_LOOP_FLAG( F_LOOP_WARP_TO_SCREEN ) ) {
         // run EXIT_SCREEN rules for the previous screen
@@ -321,8 +322,14 @@ void do_rule_action_play_sound( struct flow_rule_action_s *action ) __z88dk_fast
 #endif
 
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_INC_LIVES
+// lives saturate at the hero's MAX_LIVES; datagen defines HERO_MAX_LIVES
+// only when it is below the default (#175)
+#ifndef HERO_MAX_LIVES
+#define HERO_MAX_LIVES 255
+#endif
 void do_rule_action_inc_lives( struct flow_rule_action_s *action ) __z88dk_fastcall {
-    game_state.hero.health.num_lives += action->data.lives.count;
+    uint16_t lives = game_state.hero.health.num_lives + action->data.lives.count;
+    game_state.hero.health.num_lives = ( lives > HERO_MAX_LIVES ? HERO_MAX_LIVES : lives );
 #ifdef BUILD_FEATURE_SCREEN_AREA_LIVES_AREA
     hero_update_lives_display();
 #endif
@@ -386,6 +393,10 @@ void do_rule_action_enable_btile( struct flow_rule_action_s *action ) __z88dk_fa
     if ( t->state_index != ASSET_NO_STATE ) {
         SET_BTILE_FLAG( game_state.current_screen_asset_state_table_ptr[ t->state_index ].asset_state, F_BTILE_ACTIVE );
         btile_draw( t->row, t->col, dataset_get_banked_btile_ptr( t->btile_id ) , t->type, &game_area);
+#ifdef BUILD_FEATURE_ANIMATED_BTILES
+        // an animated btile shows the current frame of its animation, not frame 0
+        btile_animate_all( 1 );
+#endif
     }
 }
 #endif

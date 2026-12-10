@@ -102,7 +102,7 @@ ISR_VECTOR_ADDRESS_128	= $(shell perl -MYAML -e \
 # Final game TAP
 FINAL_TAP		= game.tap
 
-# the default zx target matches the one in datagen.pl when no target is defined
+# the zx target is read from the game config; datagen.pl fails if it is not defined
 ZX_TARGET		= $(shell grep -E 'ZX_TARGET.+(48|128)$$' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|grep -vP '^\s*//'|head -1|awk '{print $$2}')
 
 # the TAP for the loading SCREEN$ if the game is configured for it

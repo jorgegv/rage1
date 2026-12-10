@@ -504,7 +504,12 @@ END_HERO
 * `HSTEP`, `VSTEP`: movement increments for the hero on each game loop
   cycle.  Can be fractional (e.g.  1.2 ), so this is a coarse measure of the
   movement speed.
-* `LIVES`: number of lives
+* `LIVES`: the hero's lives. Arguments:
+  * `NUM_LIVES`: number of lives at the start of the game. It must not be
+  greater than `MAX_LIVES`
+  * `BTILE`: the BTILE drawn once per life in the `LIVES_AREA`
+  * `MAX_LIVES`: (optional) the maximum number of lives, 1-255, defaults to
+  255.  `INC_LIVES` never takes the lives above it (nor wraps them past 255)
 * `DAMAGE_MODE`: defines advanced configuration for the hero lives system.
   This setting is optional; if it is not specified, the simple schema of N
   lives and "enemy touch kills one life" is implemented.  Arguments:
@@ -543,6 +548,17 @@ END_HERO
   allowed by the `RELOAD_DELAY` parameter by just keeping the fire button
   pressed.  If it is 0 or not defined (the default), the user will have to
   release the fire button and press again in order to shoot the next bullet.
+
+  Shot direction: a bullet travels, horizontally or vertically only, in the
+  direction the hero faces: the direction keys last held while it was
+  alive, even when an obstacle or the game area border stopped it (down at
+  game start and after losing a life, until a direction key is held). When
+  those keys are a diagonal, the shot is horizontal, and this is intended:
+  holding up+left or down+left shoots left, up+right or down+right shoots
+  right, even when an obstacle lets the hero move only vertically. Such a
+  shot is exactly a plain left or right shot (same starting point, beside
+  the hero and vertically centred on it, `DX` steps, `SPRITE_FRAME_LEFT` or
+  `SPRITE_FRAME_RIGHT`).
 
 ### GAME_CONFIG data
 
@@ -587,8 +603,9 @@ END_GAME_CONFIG
 
 * `NAME`: the name of the game (Imagine :-)
 
-* `ZX_TARGET`: set this to `48` or `128` to compile in those modes. `128`
-  mode includes automatic memory banking of assets.
+* `ZX_TARGET`: mandatory, set this to `48` or `128` to compile in those
+  modes. `128` mode includes automatic memory banking of assets. A game
+  without `ZX_TARGET` is a build error.
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
@@ -711,8 +728,17 @@ including different data pieces.  Arguments:
     `INVENTORY_ITEM_ITEM1|INVENTORY_ITEM_ITEM2`
   * `ACTION_FUNCTION`: (optional) specifies an additional function that will
     be called every time a crumb of this type is grabbed by the hero.  The
-    function receives as a parameter a pointer to the `struct
-    crumb_location_s` data structure that the hero walked over.
+    function receives as a parameter a pointer to the crumb TYPE's entry in
+    the global crumb types table (`&all_crumb_types[ type ]`), a `struct
+    crumb_info_s` (see `engine/include/rage1/crumb.h`).  Datagen declares
+    it in `game_data.h` as
+    `extern void my_function( struct crumb_info_s *c );`
+    so it must be defined with that signature.  Useful fields of
+    `struct crumb_info_s`: `btile_num` (the BTILE of the crumb type),
+    `counter` (how many crumbs of this type have been grabbed in this game,
+    already including the current one) and `required_items`.  The function
+    gets no information about the crumb instance that was grabbed: it
+    cannot tell which crumb (screen, position) the hero walked over.
   * `FILE`: (optional) the file name where the function is.  If not
     specified, the name of the file will be assumed the same as the function
     name, plus a `.c` extension
@@ -833,6 +859,22 @@ function which is part of the main game loop.
   it.  So a warp asked from an `__EVENTS__` rule, or from an ENTER_SCREEN
   rule after a screen switch, takes effect in the next iteration.
 
+* A WARP_TO_SCREEN asked from an EXIT_SCREEN rule redirects the screen
+  switch in progress.  The EXIT_SCREEN rules of the screen being left run
+  after the warp was asked (by a hotzone, a GAME_LOOP rule, etc.) but
+  before the switch, and the action replaces its destination: the game
+  goes straight to the EXIT_SCREEN rule's DEST_SCREEN, with its
+  DEST_HERO_X/DEST_HERO_Y; an omitted coordinate keeps the hero's current
+  one on the screen being left, not the one of the original warp.  The
+  original destination is never entered (its ENTER_SCREEN rules do not
+  run); the new destination's ENTER_SCREEN rules run as usual.  There is
+  still a single switch: the EXIT_SCREEN rules run once and do not run
+  again for the redirected switch, so a redirect cannot loop.  If several
+  EXIT_SCREEN rules warp, the last WARP_TO_SCREEN executed wins.  Use it to
+  send every exit of a screen to one place, or, with a CHECK, to divert
+  the hero elsewhere when a condition holds, without touching the
+  hotzones.
+
 * FLOWGEN rules can check game flags and loop flags (but can not modify
   them), and can check and modify user flags.
 
@@ -892,7 +934,7 @@ check is successful. Options:
 * ACTION_TO_EXECUTE:
   - [x] SET_USER_FLAG <flag>
   - [x] RESET_USER_FLAG <flag>
-  - [x] INC_LIVES <num_lives>
+  - [x] INC_LIVES <num_lives> - lives stop at the hero's `MAX_LIVES` (default 255)
   - [x] PLAY_SOUND <fxid> - IDs are the ones available in sound.h for bit_beepfx
   - [x] CALL_CUSTOM_FUNCTION NAME=<function_name> PARAM=<byte_param> - function prototype: `void my_custom_action(uint8_t param)`
   - [x] END_OF_GAME
