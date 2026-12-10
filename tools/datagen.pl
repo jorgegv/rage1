@@ -952,6 +952,15 @@ sub read_input_data {
                     if ( not defined( $blob_info->{'codeset'} ) ) {
                         $blob_info->{'codeset'} = 'home';
                     }
+                    # same range as GAME_FUNCTION and CRUMB_TYPE CODESET (a
+                    # copy is compared, the stored value stays a string)
+                    my $codeset = $blob_info->{'codeset'};
+                    if ( ( $codeset ne 'home' ) and
+                        ( ( $codeset !~ m/^\d+$/ ) or ( $codeset > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
+                        warn sprintf( "BINARY_DATA: $file, line $current_line: SYMBOL '%s': invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
+                            $blob_info->{'symbol'}, $codeset, scalar( @codeset_valid_banks ) - 1 );
+                        $input_errors++;
+                    }
                     # there can be more than one instance of BINARY_DATA for
                     # different pieces of data
                     push @{ $game_config->{'binary_data'} }, $blob_info;
@@ -979,7 +988,7 @@ sub read_input_data {
 
                         my $action_function = {
                             name	=> $item->{'action_function' },
-                            codeset	=> ( $item->{'codeset'} || 'home' ),
+                            codeset	=> ( $item->{'codeset'} // 'home' ),
                             type	=> 'crumb_action',
                         };
 
@@ -1000,6 +1009,10 @@ sub read_input_data {
                         push @all_codeset_functions, $action_function;
                         push @{ $codeset_functions_by_codeset{ $codeset } }, $action_function;
 
+                        # adjust build feature
+                        if ( $codeset ne 'home' ) {
+                            add_build_feature( 'CODESETS' );
+                        }
                     }
 
                     # if an inventory mask is defined keep it, otherwise set it to 0
@@ -2175,6 +2188,29 @@ GAME_DATA_H_2
     }
     push @h_game_data_lines, "\n";
 
+    # in 128K mode, an action function in a codeset is called through a home
+    # stub that pages its codeset in and passes the crumb type pointer on
+    my %action_stub;
+    if ( $game_config->{'zx_target'} ne '48' ) {
+        foreach my $function ( grep { ( $_->{'type'} eq 'crumb_action' ) and ( $_->{'codeset'} ne 'home' ) } @all_codeset_functions ) {
+            next if defined( $action_stub{ $function->{'name'} } );
+            $action_stub{ $function->{'name'} } = 'codeset_crumb_action_' . $function->{'name'};
+            if ( scalar( keys %action_stub ) == 1 ) {
+                push @c_game_data_lines, "\n#include \"rage1/memory.h\"\n";
+            }
+            push @c_game_data_lines, sprintf( <<EOF_CRUMB_STUB
+\n// home stub for crumb action function '%s' in codeset %d
+void %s( struct crumb_info_s *c ) {
+    uint8_t previous_memory_bank = memory_switch_bank( %d );
+    ( ( void (*)( struct crumb_info_s * ) ) codeset_assets->functions[ %d ] )( c );
+    memory_switch_bank( previous_memory_bank );
+}
+EOF_CRUMB_STUB
+                , $function->{'name'}, $function->{'codeset'}, $action_stub{ $function->{'name'} },
+                $codeset_valid_banks[ $function->{'codeset'} ], $function->{'local_index'} );
+        }
+    }
+
     push @c_game_data_lines, <<EOF_CRUMBS1
 
 /////////////////////////////////
@@ -2186,9 +2222,10 @@ EOF_CRUMBS1
 ;
     push @c_game_data_lines, join( ",\n",
         map {
+            my $action = $all_crumb_types[ $_ ]{'action_function'};
             sprintf( "\t{ .btile_num = BTILE_ID_%s, .counter = 0, .do_action = %s, .required_items = %s }",
                 uc( $all_crumb_types[ $_ ]{'btile'} ),
-                $all_crumb_types[ $_ ]{'action_function'} || 'NULL',
+                ( $action ? ( $action_stub{ $action } // $action ) : 'NULL' ),
                 $all_crumb_types[ $_ ]{'required_items'} || 0,
             )
         } ( 0 .. ( $crumb_num_types - 1 ) )
@@ -2924,6 +2961,11 @@ sub check_game_config_is_valid {
             $errors++;
         }
 
+        if ( $sub->{'compress'} and not is_build_feature_enabled( 'ZX_TARGET_128' ) ) {
+            warn "SINGLE_USE_BLOB: $sub->{'name'}: COMPRESS=1 can only be used in 128K mode games\n";
+            $errors++;
+        }
+
         if ( ( $sub->{'compress'} ) and ( $sub->{'load_address'} == $sub->{'org_address'} ) ) {
             warn "SINGLE_USE_BLOB: $sub->{'name'}: LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1\n";
             $errors++;
@@ -3569,7 +3611,9 @@ EOF_BLDCFG1
         my $data;
         my $data_offset = ( $char_min - 32 ) * 8;
         my $data_size = ( $char_max - $char_min + 1 ) * 8;
-        if ( read( CHAR_DATA, $data, $data_size, $data_offset ) != $data_size ) {
+        # the file starts at char 32: skip to char_min, then read the range
+        if ( not seek( CHAR_DATA, $data_offset, 0 ) or
+                read( CHAR_DATA, $data, $data_size ) != $data_size ) {
             die "CUSTOM_CHARSET: error reading $data_size bytes from $game_config->{'custom_charset'}{'file'}, offset $data_offset\n";
         }
         close CHAR_DATA;
@@ -3862,7 +3906,8 @@ sub generate_codeset_functions {
             # add extern codeset function declarations
             push @{ $c_codeset_lines->{ $codeset } }, "// codeset functions table\n";
             foreach my $function ( @{ $codeset_functions_by_codeset{ $codeset } } ) {
-                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "extern void %s( void );\n", $function->{'name'} );
+                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "extern void %s( %s );\n", $function->{'name'},
+                    ( $function->{'type'} eq 'crumb_action' ? 'struct crumb_info_s *c' : 'void' ) );
             }
 
             # add the codeset function table
@@ -3870,7 +3915,8 @@ sub generate_codeset_functions {
             push @{ $asm_codeset_lines->{ $codeset } }, "	dw	_codeset_functions	;; .functions\n";
             push @{ $c_codeset_lines->{ $codeset } }, "codeset_function_t codeset_functions[ $num_codeset_functions ] = {\n";
             foreach my $function ( @{ $codeset_functions_by_codeset{ $codeset } } ) {
-                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "\t&%s,\n", $function->{'name'} );
+                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "\t%s&%s,\n",
+                    ( $function->{'type'} eq 'crumb_action' ? '( codeset_function_t ) ' : '' ), $function->{'name'} );
             }
             push @{ $c_codeset_lines->{ $codeset } }, "};\n\n";
         }
@@ -3915,9 +3961,10 @@ sub generate_custom_function_tables {
         push @h_game_data_lines, "\n";
         push @c_game_data_lines, "};\n\n";
     }
-    # generate 'crumb_action' type function prototypes ('home' codeset)
+    # generate 'crumb_action' type function prototypes (all codesets: a
+    # codeset one is called through its home stub, see generate_crumb_types)
     push @h_game_data_lines, "// Crumb actions functions table\n";
-    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @{ $codeset_functions_by_codeset{'home'} } ) {
+    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @all_codeset_functions ) {
         push @h_game_data_lines, sprintf( "extern void %s(  struct crumb_info_s *c );\n", $function->{'name'} );
     }
 }
