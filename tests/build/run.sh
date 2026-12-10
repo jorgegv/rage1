@@ -296,12 +296,12 @@ tb_invalid() {
 #   B-18e  with ../rage1 on a local branch that is not main, make
 #          rage1-checkout RAGE1_TAG=<that branch> stays on it and leaves
 #          main where it was (no checkout of main, no pull)
-#   B-18f  with ../rage1's external/jsp moved to another commit, make
+#   B-18f  with ../rage1's external/jsp moved to a new commit, make
 #          rage1-checkout puts it back at the commit HEAD records
 #   B-18g  make rage1-update checks out main and pulls it (upstream's commit)
 # Staging failures report B-18-setup instead.
 tb_external() (
-    local dir="$RESULTS/external" abs root sha up rec status=0 t targets missing
+    local dir="$RESULTS/external" abs root sha up rec other status=0 t targets missing
     root=$(pwd)
     rm -rf "$dir"
     mkdir -p "$dir"
@@ -397,7 +397,10 @@ tb_external() (
     fi >>"$dir/build.cases"
 
     status=0
-    { git -C "$dir/rage1/external/jsp" checkout -q --detach "$rec~1" &&
+    # a new commit on top of the recorded one: CI checks submodules out with
+    # depth 1, so the recorded commit's parent may not exist
+    { other=$(git -C "$dir/rage1/external/jsp" commit-tree "$rec^{tree}" -p "$rec" -m "B-18f: other commit") &&
+      git -C "$dir/rage1/external/jsp" checkout -q --detach "$other" &&
       ( cd "$dir/game" && make rage1-checkout RAGE1_TAG=b18e ); } >"$dir/submodule.log" 2>&1 || status=$?
     if [ "$status" -ne 0 ]; then
         echo "CASE B-18f@external FAIL moving external/jsp or make rage1-checkout exit $status, see $dir/submodule.log"
