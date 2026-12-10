@@ -1528,6 +1528,7 @@ shown to fail on a mutated scratch copy of the engine.
 | U-damage-04 | P1 | scn | `advanced`: HARMFUL tiles respect immunity (D-06) |
 | U-damage-05 | P2 | rt | health arithmetic in `hero_handle_hit` (home code) at the boundaries (max health, health ≤ 0) |
 | U-damage-06 | P1 | scn | `simple` and `advanced`: with 1 life, a HARMFUL-tile hit and an enemy hit in the same tick end the game with lives at 0, never wrapping to 255, and the hero and the enemy are not reset (D-103) |
+| U-damage-07 | P1 | scn | `simple` and `advanced`: with 1 life, an `END_OF_GAME` action and a HARMFUL-tile hit in the same tick, in both orders (a `GAME_LOOP` rule before the hit, an `__EVENTS__` rule on its `E_HERO_DIED` after it), end the game through the `GAME_END` function, never the `GAME_OVER` one, with lives at 0 (D-107) |
 
 As built (task 25): `tests/units/damage/game_src/damage_tests.c`. The
 `USER_GAME_LOOP` hook runs a list of phases, puts the hero where a phase
@@ -1592,6 +1593,17 @@ enemy back at their start). An event bit cannot count the hits, so the
 Then `rt_reset_game()`, and the next case starts in the iteration after
 (the reset's `F_GAME_START` redraws the screen and resets the enemy at the
 end of the hook's own iteration).
+U-damage-07 (#262, D-107) runs last in both variants, after the others
+have been reported; it ends the game it starts in (`F_GAME_OVER`) and runs
+each order in a new game (third iteration). Lives 1 (in `advanced` also
+health `ENEMY_DAMAGE − 1`), the hero put on the HARMFUL block and a user
+flag set; in the next iteration a rule of `game_data/flow/Ends.gdata` sets
+`F_GAME_END`: order A (flag 0x02), a `Screen01` `GAME_LOOP` rule, before
+the tile check; order B (flag 0x04), an `__EVENTS__` rule on
+`E_HERO_DIED`, after it. The loop must end to the `GAME_END` hook
+(`dmg_game_end`), never the `GAME_OVER` one, with lives 0, `F_GAME_OVER`
+and `F_GAME_END` both set (the hit and the `END_OF_GAME` in one
+iteration). Reported from the hook of order B's game (or at a timeout).
 Each case was shown to fail on a mutated scratch copy of the engine, and a
 fix of D-05 / D-06 there turns its XFAIL into XPASS.
 
@@ -3633,6 +3645,7 @@ D-53 (§1).
 | D-104 | animation | An explicit `SEQUENCE_DELAY=0` (enemy, or animated btile: both use `animation_sequence_tick()`, `engine/banked_code/common/animation.c`) never enters the pause state: at the end of the last frame the tick sets `sequence_counter` to 0 and `sequence_delay_counter` to 0 and reports no frame change, then `frame_delay_counter`, already 0, wraps, so the pause of ~256 ticks is counted as frame 0's delay, and the sequence goes on to frame 1. Frame 0 is never drawn by the animation (a moving enemy is redrawn with it, a static one keeps its last frame for the pause). The pause state's exit, which draws frame 0, is only reached with a delay of 1..255. Split from D-10 (#225), which made 0 the result of an explicit 0 only | code; run (U-enemy-03-zero: last frame to `sequence_counter` 0 without the pause state, `check=22 got=0 want=255`, all four targets) | U-enemy-03 |
 | D-105 | bullet | With a game area as wide as the screen (`GAME_AREA LEFT=0 RIGHT=31`), a bullet flush with a screen edge checks the cell at the other end of its row for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes x + width = 256 (moving right) or x − 1 = −1 (moving left) to `pixel_to_cell_coord()`, whose `uint8_t` argument wraps them to column 0 and column 31, so a wall there removes the bullet one move early, before it is drawn at the edge. With `LEFT` ≥ 1 or `RIGHT` ≤ 30 the cell read is outside the game area, where `btile_draw()` never puts an obstacle; reachable since D-12 was fixed (#227). The vertical analogues (`TOP=0`: y − 1 wraps to row 31; `BOTTOM=23`: row 24) read past the 24-row tile type map instead, and are not fixed here; #254 | run (`U-bullet-03-edge`, right31@48:sp1: `check=31 got=62880`, the right shot gone at x 245, y 160, one move before x 248, and the left one gone one move before x 0); fixed (#254: no obstacle check to the right when x + width is 256, nor to the left when x is 0; the border check removes the bullet at its next move) | U-bullet-03-edge |
 | D-106 | bullet | A bullet step that reaches past a screen edge wraps the position around: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) added `dx`/`dy` to the `uint8_t` position before the border check, so with `GAME_AREA LEFT=0 RIGHT=31` a bullet moving right from x ≥ 256 − DX (possible when DX ≥ its width) came back at a small x, one moving left from x ≤ DX − width came back at the right, and the border check passed; vertically the same with a step that takes y past 255 or below 0 back into the area (DY ≥ 64 + the bullet height). No game in `games/` has a step as large as its bullet; #255 | run (`U-bullet-03-wrap`, right31@48:sp1 and @128:sp1: `check=21 got=540`, the right shot drawn at x 2); fixed (#255: the new position is computed and checked against the game area in 16 bits) | U-bullet-03-wrap |
+| D-107 | game loop / main | A last-life hit and an `END_OF_GAME` action in the same game-loop pass set both `F_GAME_OVER` and `F_GAME_END`, and `main()` (`engine/src/main.c`) tested `F_GAME_OVER` first: the game-over function ran instead of the game-end one. Both orders happen: `check_flow_rules()` (`GAME_LOOP` rules, `END_OF_GAME` hotzones) runs before the hits of `do_hero_actions()` (HARMFUL tiles) and `check_collisions()`, `check_game_event_rules()` and the `USER_GAME_LOOP` function after them, so a `hero_handle_hit()` guard on `F_GAME_END` alone (the issue's proposal) would cover only the first. Found in the review of #256; #262 | run (U-damage-07 on simple and advanced, 48:sp1 and 128:sp1: both orders end through `GAME_OVER`); fixed (#262: `main()` tests `F_GAME_END` first, the game end wins) | U-damage-07 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
@@ -3695,7 +3708,7 @@ days. Definition of done for every task that adds tests: the tests run in
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements (`U-hero-03-rb` a real check since #169).
-25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix.
+25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix. U-damage-07 (#262, D-107) the same.
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`; fixed, #197) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` was SKIP #173 with its measurement (#173: horizontal shot intended, documented; PASS, all four diagonals); extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1; PASS since #220); `U-map-03-exit` SKIP #171 with its checks (PASS since #171: the redirect is a feature); new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp (until #183 fixed it); defects found: D-57 (#203), D-63 (#204) (§10).
@@ -4001,6 +4014,7 @@ sections named in each heading.
 - [ ] U-damage-04 `advanced`: harmful tiles respect immunity (D-06)
 - [ ] U-damage-05 Health arithmetic at the boundaries
 - [ ] U-damage-06 `simple`, `advanced`: tile hit + enemy hit in one tick never wrap lives (D-103)
+- [ ] U-damage-07 `simple`, `advanced`: GAME_END + last-life hit in one tick end through GAME_END, both orders (D-107)
 
 #### enemy
 
