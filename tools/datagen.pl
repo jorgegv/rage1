@@ -979,7 +979,7 @@ sub read_input_data {
 
                         my $action_function = {
                             name	=> $item->{'action_function' },
-                            codeset	=> ( $item->{'codeset'} || 'home' ),
+                            codeset	=> ( $item->{'codeset'} // 'home' ),
                             type	=> 'crumb_action',
                         };
 
@@ -1000,6 +1000,10 @@ sub read_input_data {
                         push @all_codeset_functions, $action_function;
                         push @{ $codeset_functions_by_codeset{ $codeset } }, $action_function;
 
+                        # adjust build feature
+                        if ( $codeset ne 'home' ) {
+                            add_build_feature( 'CODESETS' );
+                        }
                     }
 
                     # if an inventory mask is defined keep it, otherwise set it to 0
@@ -2173,6 +2177,29 @@ GAME_DATA_H_2
     }
     push @h_game_data_lines, "\n";
 
+    # in 128K mode, an action function in a codeset is called through a home
+    # stub that pages its codeset in and passes the crumb type pointer on
+    my %action_stub;
+    if ( $game_config->{'zx_target'} ne '48' ) {
+        foreach my $function ( grep { ( $_->{'type'} eq 'crumb_action' ) and ( $_->{'codeset'} ne 'home' ) } @all_codeset_functions ) {
+            next if defined( $action_stub{ $function->{'name'} } );
+            $action_stub{ $function->{'name'} } = 'codeset_crumb_action_' . $function->{'name'};
+            if ( scalar( keys %action_stub ) == 1 ) {
+                push @c_game_data_lines, "\n#include \"rage1/memory.h\"\n";
+            }
+            push @c_game_data_lines, sprintf( <<EOF_CRUMB_STUB
+\n// home stub for crumb action function '%s' in codeset %d
+void %s( struct crumb_info_s *c ) {
+    uint8_t previous_memory_bank = memory_switch_bank( %d );
+    ( ( void (*)( struct crumb_info_s * ) ) codeset_assets->functions[ %d ] )( c );
+    memory_switch_bank( previous_memory_bank );
+}
+EOF_CRUMB_STUB
+                , $function->{'name'}, $function->{'codeset'}, $action_stub{ $function->{'name'} },
+                $codeset_valid_banks[ $function->{'codeset'} ], $function->{'local_index'} );
+        }
+    }
+
     push @c_game_data_lines, <<EOF_CRUMBS1
 
 /////////////////////////////////
@@ -2184,9 +2211,10 @@ EOF_CRUMBS1
 ;
     push @c_game_data_lines, join( ",\n",
         map {
+            my $action = $all_crumb_types[ $_ ]{'action_function'};
             sprintf( "\t{ .btile_num = BTILE_ID_%s, .counter = 0, .do_action = %s, .required_items = %s }",
                 uc( $all_crumb_types[ $_ ]{'btile'} ),
-                $all_crumb_types[ $_ ]{'action_function'} || 'NULL',
+                ( $action ? ( $action_stub{ $action } // $action ) : 'NULL' ),
                 $all_crumb_types[ $_ ]{'required_items'} || 0,
             )
         } ( 0 .. ( $crumb_num_types - 1 ) )
@@ -3841,7 +3869,8 @@ sub generate_codeset_functions {
             # add extern codeset function declarations
             push @{ $c_codeset_lines->{ $codeset } }, "// codeset functions table\n";
             foreach my $function ( @{ $codeset_functions_by_codeset{ $codeset } } ) {
-                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "extern void %s( void );\n", $function->{'name'} );
+                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "extern void %s( %s );\n", $function->{'name'},
+                    ( $function->{'type'} eq 'crumb_action' ? 'struct crumb_info_s *c' : 'void' ) );
             }
 
             # add the codeset function table
@@ -3849,7 +3878,8 @@ sub generate_codeset_functions {
             push @{ $asm_codeset_lines->{ $codeset } }, "	dw	_codeset_functions	;; .functions\n";
             push @{ $c_codeset_lines->{ $codeset } }, "codeset_function_t codeset_functions[ $num_codeset_functions ] = {\n";
             foreach my $function ( @{ $codeset_functions_by_codeset{ $codeset } } ) {
-                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "\t&%s,\n", $function->{'name'} );
+                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "\t%s&%s,\n",
+                    ( $function->{'type'} eq 'crumb_action' ? '( codeset_function_t ) ' : '' ), $function->{'name'} );
             }
             push @{ $c_codeset_lines->{ $codeset } }, "};\n\n";
         }
@@ -3894,9 +3924,10 @@ sub generate_custom_function_tables {
         push @h_game_data_lines, "\n";
         push @c_game_data_lines, "};\n\n";
     }
-    # generate 'crumb_action' type function prototypes ('home' codeset)
+    # generate 'crumb_action' type function prototypes (all codesets: a
+    # codeset one is called through its home stub, see generate_crumb_types)
     push @h_game_data_lines, "// Crumb actions functions table\n";
-    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @{ $codeset_functions_by_codeset{'home'} } ) {
+    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @all_codeset_functions ) {
         push @h_game_data_lines, sprintf( "extern void %s(  struct crumb_info_s *c );\n", $function->{'name'} );
     }
 }

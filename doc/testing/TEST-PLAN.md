@@ -1255,7 +1255,7 @@ its internals.
 | T-datagen-08 | P2 | the dataset size limit datagen computes equals the B-04 limit — was XFAIL D-01, fixed (#219), passes. As built (before B-04 exists): the limit is derived as §4 says B-04 will, `interrupts_128.iv_table_addr` (`etc/rage1-config.yml`) − `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`) − the heap size computed from the fixture; `T-datagen-08-heap` also checks `BUILD_MAX_HEAP_SPRITE_USAGE` equals that heap size (B-08) |
 | T-datagen-09 | P2 | `CUSTOM_CHARSET` with `RANGE` not starting at 32 emits the right glyphs and the declared array size — XFAIL D-25. As built: ranges none, 32-40 (pass), 48-57 and 65-90 (`-size`, `-glyphs` XFAIL D-25); the MIN/MAX defines (`-defines`) pass for all |
 | T-datagen-10 | P3 | `-c` state dump is stable (sorted keys). As built: the dump is identical for `PERL_HASH_SEED` 0..5 (D-02, fixed in #217 with `Data::Dumper`'s `Sortkeys`); `-loads`: it evals back with the parsed screens, items and sounds |
-| T-datagen-11 | P2 | `SOUND <KEY>=<value>` emits `#define SOUND_<KEY>`; a crumb type with `CODESET=0` places its action function in the codeset — XFAIL D-33 (today `'0'` is treated as "home"). As built: `-sound` (the 7 documented events over two lines; in key order since #217 fixed D-02), `-crumb-home` (no CODESET: home), `-crumb-codeset` (in codeset 0's function table and `CODESETS` enabled, XFAIL D-33). Fixing `'0'` alone is not enough: the crumb `CODESET` path never enables `CODESETS`, and the home `all_crumb_types[]` still names the action directly (`.do_action = <fn>`), which a codeset function cannot satisfy |
+| T-datagen-11 | P2 | `SOUND <KEY>=<value>` emits `#define SOUND_<KEY>`; a crumb type with `CODESET=0` places its action function in the codeset (D-33, fixed in #248: `'0'` was treated as "home"). As built: `-sound` (the 7 documented events over two lines; in key order since #217 fixed D-02), `-crumb-home` (no CODESET: home), `-crumb-codeset` (128K: in codeset 0's function table, declared there as `void f( struct crumb_info_s *c )`, `CODESETS` enabled, the home `all_crumb_types[]` names a generated home stub `codeset_crumb_action_<fn>` that pages bank 6 in, calls the function with the crumb type pointer and pages the caller's bank back, and `game_data.h` keeps the action's prototype), `-crumb-codeset-48` (48K: `CODESET` ignored, the table names the action, no stub, no `CODESETS`). The stub runs on the engine in U-banking-07 |
 | T-datagen-12 | P2 | 48K SUB with `COMPRESS=1` is rejected by datagen with a clear message (or supported end to end) — XFAIL D-17. As built: the rejection (message naming the SUB and `COMPRESS`); `-controls`: the same SUB without COMPRESS on 48K, and with COMPRESS=1 on 128K, are accepted. End-to-end support would need a build and would replace this test |
 | T-datagen-13 | P2 | a `DATASET home` btile used on a screen of a numbered dataset (D-57, fixed in #203): the dataset source does not define `BTILE_<name>`/`BTILE_ID_<name>` again (`game_data.h` has them, with the home index), a btile only in that dataset keeps its definitions, and the screen's background with the home btile names it by its dataset index (the one its `DECORATION` has, which differs from the home index in the fixture) |
 | T-datagen-14 | P2 | `HOTZONE` state slots (D-63, fixed in #204): a hotzone with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged |
@@ -1998,7 +1998,7 @@ the same verdict on both regardless.
 |---|---|---|---|
 | U-inventory-01 | P1 | scn | grabbing an item: owned mask bit set, item gone from all screens, inventory area shows exactly the owned items (scr at a stable point), `E_ITEM_WAS_GRABBED`; all items → `F_GAME_GOT_ALL_ITEMS` |
 | U-inventory-02 | P2 | scn | 16 items: all can be grabbed and the owned mask and inventory area are right (17 items: T-datagen-04) |
-| U-inventory-03 | P1 | scn | crumb grab: counter +1, `ACTION_FUNCTION` called, `E_CRUMB_WAS_GRABBED`, crumb not drawn again after re-entering the screen (crumb action in a codeset: T-datagen-11, D-33) |
+| U-inventory-03 | P1 | scn | crumb grab: counter +1, `ACTION_FUNCTION` called, `E_CRUMB_WAS_GRABBED`, crumb not drawn again after re-entering the screen (crumb action in a codeset: T-datagen-11 and U-banking-07, D-33, fixed in #248) |
 | U-inventory-04 | P2 | scn | crumb `REQUIRED_ITEMS`: cannot be grabbed until the items are owned |
 
 As built (task 30): one variant, `base`, on 48:sp1 and 128:sp1; every case
@@ -2421,6 +2421,7 @@ the engine (U-sound-03 and U-sound-06 on container builds).
 | U-banking-04 | P1 | rt | codesets: `codeset_call_function(n)` runs function *n* (each writes a distinct marker into `game_state`, since codeset code cannot call `rt`), the bank is restored; MENU/INTRO/GAME_END/GAME_OVER game functions placed in a codeset run |
 | U-banking-05 | P1 | rt | every banked-function trampoline generated in this build (tracker trampolines exist only with a tracker and are owned by `sound`) is reached and returns with the bank restored; functions with side effects (e.g. `init_*`) are only called where that is safe |
 | U-banking-06 | P2 | scn | interrupts during dataset decompression and banked calls with a tracker running: no corruption over a long run — standard guards clean, a `save_snapshot "end.szx"` at `rt_done` (§3.5), in which the POSTCHECK compares each dataset's byte range in its bank (bank, offset and size from `build/generated/dataset_info.asm`) with the loaded `bank_N.bin` (`dump_mem` sees only the paged-in bank; bank 4's banked code, with its bss and the self-modifying tracker player, and codeset regions are excluded), and the AY write sequence matches the reference (§3.8) |
+| U-banking-07 | P1 | rt | a crumb action function in codeset 0 (`CRUMB_TYPE ... CODESET=0`, D-33, fixed in #248): `crumb_was_grabbed()` called with bank 1 paged in runs it (through datagen's home stub) with `&all_crumb_types[ type ]` as its argument, which it stores in `game_state.custom_data[6..7]` since codeset code cannot call `rt`, the crumb type's counter is 1, and bank 1 is paged in again on return |
 
 As built (task 35): `tests/units/banking/` (`game_src/banking_tests.c`,
 `game_src/codeset_0/bk_codeset.c`, `test.jds`, `postcheck.pl`). The base
@@ -2458,7 +2459,13 @@ game 3 reports and calls `rt_done`. U-banking-04: the two CUSTOM functions
 through `CALL_CODESET_FUNCTION_*` (`codeset_call_function()`) from bank 0
 and from bank 1 set only their own marker and leave the caller's bank paged
 in; by game 3 the codeset MENU, INTRO, GAME_END and GAME_OVER functions ran
-3, 3, 1 and 1 times. U-banking-05: the 11 trampolines of the build but the
+3, 3, 1 and 1 times. Game 3 then runs U-banking-07 (#248) before
+`rt_done`: crumb type `CsPill` (`game_config.extra`, its crumb on
+`Screen03`, never visited) has its action `bk_cs_crumb` in codeset 0; with
+bank 1 paged in, the guest calls `crumb_was_grabbed( CRUMB_TYPE_CSPILL )`
+and checks that bank 1 is paged in again, that the action stored the
+address of `all_crumb_types[ CRUMB_TYPE_CSPILL ]` in `custom_data[6..7]`
+(0 before) and that the counter is 1. U-banking-05: the 11 trampolines of the build but the
 tracker's (`init_main_shared_data`, through `init_banked_code()` with the
 data of `init_program()`, the four beeper ones, `animation_reset_state`,
 `animation_sequence_tick`, hero, enemy and bullet movement, `bullet_add`);
@@ -2507,9 +2514,9 @@ room for engine growth (28 cells left 6), and U-banking-03,
 `B-04@maxds` and `B-08@maxds` pass. The adaptive tier B `maxds` build (§4)
 is kept, as it follows any later change of the limit. Address of `_sprite_free` (an alias of the sprite library's
 free function, SP1 or JSP, linked after the home code, §6.10, D-102: the
-top of home code is below it), container / host z88dk: base@128:sp1 0xAE69 / 0xADDC, base@128:jsp 0xB077 / 0xAFC1
+top of home code is below it), container / host z88dk: base@128:sp1 0xB3E5 / 0xB39A, base@128:jsp 0xB67F / 0xB648
 (JSP's library code continues above 0xC000, as in every JSP build),
-maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` or the `_a16_a8_r8` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS (while D-01 was open).
+maxds@128:sp1 0xAD39 / 0xAD13 (since #248: the crumb of U-banking-07 brings in the crumb code; before, 0xAE69 / 0xADDC, 0xB077 / 0xAFC1, 0xA84B / 0xA7D8). Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` or the `_a16_a8_r8` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS (while D-01 was open). #248: datagen's crumb stub passing `c + 1` and restoring bank 0, U-banking-07 FAIL (checks 2 and 3).
 
 ### 6.16 `loading`
 
@@ -3603,7 +3610,7 @@ D-53 (§1).
 | D-30 | game loop | The first iteration of the second and later games reads the previous game's tile-type map; a stale ITEM cell leads to a NULL dereference | code; run (U-game_state-03, `stale_map@48:sp1`: the hero's tile check runs before game 2's first screen draw and the stray writes of the NULL item location stop the run on `guard_code`); fixed (#245) | U-game_state-03 |
 | D-31 | build | Forced builds use the wrong loader: `loadertool.pl` reads `ZX_TARGET` from `Game.gdata` and ignores the forced target, so `build128` of a 48K game puts a 48K loader (org 0x5E00, main at 0x5F00, no bank loads) into a 128K tape while make exits 0 (the reverse case is not reachable with the current games, which all stop earlier) | code; fixed (#246: `loadertool.pl` takes the target from a required `-t <48\|128>` option, passed as a literal by `Makefile-48` and `Makefile-128`, the Makefile that builds the binaries, not from `Game.gdata`) | B-21, T-loader-01 |
 | D-32 | build | Forced 48K of a game with codeset functions that passes datagen (`blobs`, `crumbs`, `damage_mode`) fails to link: the codeset sources stay in `game_src/codeset_0/`, which the 48K build does not compile, while the generated code calls them directly | run (datagen) + code | B-21 |
-| D-33 | datagen | `CRUMB_TYPE ... CODESET=0` is treated as "home" (`'0'` is false in Perl), so a crumb action cannot be placed in codeset 0 | run | T-datagen-11 |
+| D-33 | datagen | `CRUMB_TYPE ... CODESET=0` is treated as "home" (`'0'` is false in Perl), so a crumb action cannot be placed in codeset 0. Widened (#248, from the #205 review): once `CODESET` is honoured, a codeset crumb action still cannot work: no `CODESETS` feature, no home prototype, the home `all_crumb_types[]` names a symbol of the codeset binary, `crumb.c` calls `do_action()` with no bank switch, and the codeset declares it `void f( void )`. Fixed in #248: `CODESET` is read with `//`; a crumb action outside home enables `CODESETS`, is declared in its codeset with its `struct crumb_info_s *` argument (its table entry cast to `codeset_function_t`) and keeps its `game_data.h` prototype; on 128K the home table points to a generated home stub that pages the codeset's bank in, calls the function with the crumb type pointer and restores the caller's bank (engine unchanged; on 48K `CODESET` is ignored, as documented). Games without a codeset crumb action generate the same output | fixed (#248) | T-datagen-11, U-banking-07 |
 | D-34 | datagen | `BINARY_DATA` accepts any `CODESET` value without validation | code | T-datagen-04 |
 | D-35 | tools | `generate_banked_function_defs.pl` does not validate signatures; an unsupported one fails only at compile time | code | T-bfgen-01 |
 | D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run; fixed (#177: datagen counts a missing `ZX_TARGET` as a configuration error, naming it and the values 48 and 128) | B-03-zxtarget, T-datagen-04 |
@@ -3697,7 +3704,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 2 — tool tests (tier T)**
 
 16. (M) T-datagen-01 … 06 (fixtures per directive family; as built: base fixture plus overlays, `tests/tools/lib/DatagenTest.pm`, §5.1).
-17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01 (fixed, #219), D-02, D-25, D-33, D-17; `T-datagen-07-xymax` SKIP #169, a real check since #169).
+17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01 (fixed, #219), D-02, D-25, D-33 (fixed, #248), D-17; `T-datagen-07-xymax` SKIP #169, a real check since #169).
 18. (M) T-btile, T-png, T-file, T-config, T-arkos. As built (#141): `tests/tools/T-btile-01.t`, `T-btile-02.t`, `T-png-01.t`, `T-file-01.t`, `T-config-01.t`, `T-arkos-01.t`; each property shown to catch a mutated copy of its module; defects found: D-38 … D-41 (§10).
 19. (M) T-banktool, T-loader, T-bfgen. As built (#142): `tests/tools/T-banktool-01.t` … `-03.t`, `T-loader-01.t`, `T-loader-02.t`, `T-bfgen-01.t`, shared helpers in `tests/tools/lib/BankTest.pm` (temporary trees laid out as the tools read them, tool runs with a time limit); each property shown to catch a mutated copy of its tool; XFAIL D-15, D-16 (fixed, #231), D-35; defects found: D-47 … D-49 (§10; D-47 fixed in #188; D-49 fixed, #190). banktool's header lists the dataset bank preference as (1, 3, 7, 6, 4), but it fills banks in sorted order (1, 3, 4, 6, 7); the tests do not depend on either order.
 20. (S) T-mapgen, T-btilegen, T-png2scr. As built (#143): `tests/tools/T-mapgen-01.t`, `T-mapgen-02.t`, `T-btilegen-01.t`, `T-png2scr-01.t` (§5.4); each property shown to catch a mutated copy of its tool; XFAIL D-40 (fixed by #181: PASS); defects found: D-50 (fixed, #191), D-51 (fixed, #192).
@@ -3942,7 +3949,7 @@ sections named in each heading.
 - [ ] T-datagen-08 Dataset limit equals B-04's (D-01 fixed, #219)
 - [ ] T-datagen-09 `CUSTOM_CHARSET` range not starting at 32 (XFAIL D-25)
 - [ ] T-datagen-10 Stable `-c` state dump
-- [ ] T-datagen-11 `SOUND` defines; crumb action with `CODESET=0` (XFAIL D-33)
+- [ ] T-datagen-11 `SOUND` defines; crumb action with `CODESET=0` (D-33 fixed, #248)
 - [ ] T-datagen-12 48K compressed SUB rejected (XFAIL D-17)
 - [ ] T-datagen-13 Home btile on a numbered-dataset screen (D-57, #203)
 - [ ] T-datagen-14 Hotzone state slots: `ACTIVE=0` starts inactive (D-63, #204)
@@ -4107,6 +4114,7 @@ sections named in each heading.
 - [ ] U-banking-04 Codeset calls; game functions in codesets
 - [ ] U-banking-05 Every banked trampoline
 - [ ] U-banking-06 No corruption under interrupts
+- [ ] U-banking-07 Crumb action in codeset 0 (D-33 fixed, #248)
 
 #### loading
 
