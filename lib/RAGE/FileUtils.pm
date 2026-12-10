@@ -10,7 +10,7 @@
 ## 
 ################################################################################
 
-use File::Temp qw( tempfile );
+use File::Temp;
 
 # reads a file and returns its bytes as a list of values 0-255.  Optionally,
 # an offset and size can be specified and the data extarcted from the file
@@ -44,21 +44,35 @@ sub file_to_bytes {
 sub file_to_compressed_bytes {
     my ( $f, $offset, $size ) = @_;
 
-    # get the bytes and write them to a temporary file
+    # get the bytes and write them to a file in a temporary directory, which
+    # is removed with all its files when $tmpdir goes out of scope (also on die)
     my @bytes = file_to_bytes( $f, $offset, $size );
-    my ( undef, $filename ) = tempfile();
+    my $tmpdir = File::Temp->newdir();
+    my $filename = "$tmpdir/data.bin";
     open( DATA, ">$filename" ) or
         die "Error: could not open temporary $filename for writing\n";
     binmode DATA;
     print DATA pack( "C*", @bytes );
     close DATA;
 
-    # compress the temporary, then return the compressed bytes
-    system( "z88dk-zx0 -f '$filename' >/dev/null 2>&1" );
-    if ( $? == -1 ) {
-        die "Could not execute z88dk-zx0\n";
-    } elsif ( $? & 127 ) {
-        die "Error executing z88dk-zx0 -f '$filename'\n";
+    # compress the temporary without a shell (stdout to /dev/null, stderr to
+    # a file shown on failure), then return the compressed bytes
+    open( my $saved_stdout, '>&', \*STDOUT ) or die "Error: could not dup STDOUT\n";
+    open( my $saved_stderr, '>&', \*STDERR ) or die "Error: could not dup STDERR\n";
+    open( STDOUT, '>', '/dev/null' ) or die "Error: could not redirect STDOUT\n";
+    open( STDERR, '>', "$filename.err" ) or die "Error: could not redirect STDERR\n";
+    system( 'z88dk-zx0', '-f', $filename );
+    my ( $status, $error ) = ( $?, $! );
+    open( STDOUT, '>&', $saved_stdout ) or die "Error: could not restore STDOUT\n";
+    open( STDERR, '>&', $saved_stderr ) or die "Error: could not restore STDERR\n";
+
+    if ( $status == -1 ) {
+        die "Error: could not execute z88dk-zx0: $error\n";
+    } elsif ( $status & 127 ) {
+        die sprintf( "Error: z88dk-zx0 killed by signal %d\n", $status & 127 );
+    } elsif ( $status ) {
+        die sprintf( "Error: z88dk-zx0 failed with exit status %d\n%s",
+            $status >> 8, pack( 'C*', file_to_bytes( "$filename.err" ) ) );
     }
     return file_to_bytes( "$filename.zx0" );
 }
