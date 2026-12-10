@@ -4,7 +4,7 @@
 #
 # The TILEDEF format (doc/MAPGEN.md, doc/BTILEGEN.md): one btile per line,
 # "name row col width height [type] [key=value...]", cell units, zero-based;
-# type is obstacle (default), item, decoration or crumb; '#' starts a comment
+# type is obstacle (default), item, decoration, crumb or harmful; '#' starts a comment
 # and blank lines are ignored.  Expected values below are read from those
 # documents and from games/mapgen/game_data/png/test-tiles.tiledef.
 #
@@ -107,11 +107,11 @@ foreach my $case ( sort keys %bad ) {
 ( $t, $err ) = parse( "$tmp/missing.png" );
 like( $err, qr/Could not open .*missing\.tiledef/, 'missing tiledef file: dies naming it' );
 
-# D-38 (#179): only the four documented types are accepted
+# D-38 (#179): only the five documented types are accepted
 ( $t, $err ) = parse( tiledef_file( 'badtype', "a 0 0 1 1 obstacle\nb 0 1 1 1 Wall\n" ) );
 like( $err, qr/\Q$tmp\/badtype.tiledef\E:2: 'Wall' is not a valid BTILE type/,
     'invalid type: dies with file, line and the type' );
-foreach my $type ( qw( obstacle item decoration crumb ) ) {
+foreach my $type ( qw( obstacle item decoration crumb harmful ) ) {
     foreach my $spelling ( $type, uc( $type ), ucfirst( $type ) ) {
         ( $t, $err ) = parse( tiledef_file( "type_$spelling", "a 0 0 1 1 $spelling\n" ) );
         is( $err, '', "type '$spelling': accepted" );
