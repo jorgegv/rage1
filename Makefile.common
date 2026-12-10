@@ -188,8 +188,8 @@ data:
 
 data_depend:
 	if [ ! -f $(GENERATED_DIR)/game_data.dep ]; then ls -1 $(GDATA_FILES) $(GDATA_PATCHES) | xargs -l stat -c '%n%Y' | sha256sum > $(GENERATED_DIR)/game_data.dep; fi
-	ls -1 $(GDATA_FILES) $(GDATA_PATCHES) | xargs -l stat -c '%n%Y' | sha256sum > /tmp/game_data.dep
-	if ( ! cmp -s $(GENERATED_DIR)/game_data.dep /tmp/game_data.dep ) then rm $(GENERATED_DIR)/game_data.dep; mv /tmp/game_data.dep $(GENERATED_DIR)/game_data.dep; fi
+	ls -1 $(GDATA_FILES) $(GDATA_PATCHES) | xargs -l stat -c '%n%Y' | sha256sum > $(GENERATED_DIR)/game_data.dep.new
+	if ( ! cmp -s $(GENERATED_DIR)/game_data.dep $(GENERATED_DIR)/game_data.dep.new ) then rm $(GENERATED_DIR)/game_data.dep; mv $(GENERATED_DIR)/game_data.dep.new $(GENERATED_DIR)/game_data.dep; else rm $(GENERATED_DIR)/game_data.dep.new; fi
 
 ## Taps
 
@@ -206,13 +206,13 @@ $(FINAL_TAP): $(TAPS)
 
 screen.tap:
 	echo "Adding loading SCREEN$$..."
-	-rm -f /tmp/screen.scr 2>/dev/null
+	-rm -f $(GENERATED_DIR)/screen.scr 2>/dev/null
 #	echo "PNG:" '"$(LOADING_SCREEN_PNG)"'
 #	echo "SCR:" '"$(LOADING_SCREEN_SCR)"'
 	if [ ! -z "$(LOADING_SCREEN_SCR)" ] && [ ! -z "$(LOADING_SCREEN_PNG)" ]; then echo "** Error: LOADING_SCREEN: PNG and SCR cannot de used at the same time"; exit 1; fi
-	if [ ! -z "$(LOADING_SCREEN_SCR)" ]; then cp "$(BUILD_DIR)/$(LOADING_SCREEN_SCR)" /tmp/screen.scr; else ./tools/png2scr.pl "$(BUILD_DIR)/$(LOADING_SCREEN_PNG)" /tmp/screen.scr; fi
-	if [ "$$(wc -c /tmp/screen.scr | awk '{print $$1}')" -ne 6912 ]; then echo "** Error: LOADING_SCREEN must be exactly 6912 bytes long"; exit 1 ; fi
-	z88dk-appmake +zx --noloader --org 16384 -b /tmp/screen.scr -o screen.tap
+	if [ ! -z "$(LOADING_SCREEN_SCR)" ]; then cp "$(BUILD_DIR)/$(LOADING_SCREEN_SCR)" $(GENERATED_DIR)/screen.scr; else ./tools/png2scr.pl "$(BUILD_DIR)/$(LOADING_SCREEN_PNG)" $(GENERATED_DIR)/screen.scr; fi
+	if [ "$$(wc -c $(GENERATED_DIR)/screen.scr | awk '{print $$1}')" -ne 6912 ]; then echo "** Error: LOADING_SCREEN must be exactly 6912 bytes long"; exit 1 ; fi
+	z88dk-appmake +zx --noloader --org 16384 -b $(GENERATED_DIR)/screen.scr -o screen.tap
 
 ## Main game
 
