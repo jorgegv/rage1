@@ -8,12 +8,9 @@
 # kept; '//' always starts a comment (doc/DATAGEN.md: "Comments start with //
 # and go through end of line"), so inside a TITLE it cuts the line and gives a
 # syntax error with file and line; a rule or a patch read before the screen it
-# names gives a clear error.
-#
-# Known defect, found by this test:
-#   D-46 (#187)  a KEY=VALUE value containing '=' is cut at the second '=' without
-#                any message (split( /=/ ) in every KEY=VALUE parser, e.g.
-#                tools/datagen.pl:316): BTILE=Block=junk is read as BTILE=Block
+# names gives a clear error.  A KEY=VALUE value is split on the first '=' only
+# (D-46, #187): BTILE=Block=junk names the btile 'Block=junk', and a
+# CALL_CUSTOM_FUNCTION PARAM with '=' reaches the generated code whole.
 
 use strict;
 use warnings;
@@ -95,14 +92,22 @@ same_output( 'T-datagen-05-comment-only-file', undef,
         'T-datagen-05-title-comment: message names file and line' );
 }
 
-# '=' inside a KEY=VALUE value: kept or rejected, never cut silently
-TODO: {
-    local $TODO = "D-46 (#187): a KEY=VALUE value containing '=' is cut silently";
+# '=' inside a KEY=VALUE value: the value is kept whole (D-46, #187), so a
+# wrong one is rejected by name and a right one reaches the output
+{
     my $t = make_game();
     add_lines( $t, $SCR, 'END_SCREEN', 'DECORATION NAME=D2 BTILE=Block=junk ROW=8 COL=8' );
     my $r = run_datagen( $t );
     isnt( $r->{status}, 0, 'T-datagen-05-value-equals: datagen fails' );
-    like( $r->{err}, qr/Block=junk/, 'T-datagen-05-value-equals: message names the value' );
+    like( $r->{err}, qr/^Screen 'Main': undefined btile 'Block=junk'$/m, 'T-datagen-05-value-equals: message names the value' );
+}
+{
+    my $t = make_game();
+    write_file( $t, 'flow/Rule.gdata', "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tDO CALL_CUSTOM_FUNCTION NAME=f PARAM=(1==1)\nEND_RULE\n" );
+    my $r = run_datagen( $t );
+    is( $r->{status}, 0, 'T-datagen-05-value-equals-kept: datagen exit status 0' ) or diag( $r->{err} );
+    like( slurp( "$r->{gen}/game_data.c" ), qr/\.data\.custom = \{ \.function_id = 0, \.param = \(1==1\) \}/,
+        'T-datagen-05-value-equals-kept: PARAM kept whole in the generated code' );
 }
 
 # a rule or a patch read before the screen it names

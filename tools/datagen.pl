@@ -210,6 +210,10 @@ sub read_input_data {
     my $screen_patching = 0;
     my $pending_split_lines;
 
+    # where the current block was opened, to report it if it is left open
+    my $block_begin;
+    my $block_line;
+
     # after option processing, the remaining ags are the files to process
     my @files = @ARGV;
     my $num_files = scalar( @files );
@@ -249,6 +253,8 @@ sub read_input_data {
 
             # process the line
             if ( $state eq 'NONE' ) {
+                ( $block_begin ) = split( /\s+/, $line );
+                $block_line = $current_line;
                 if ( $line =~ /^BEGIN_BTILE$/ ) {
                     $state = 'BTILE';
                     $cur_btile = undef;
@@ -329,7 +335,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_DATA\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $png = load_png_file( $build_dir . '/' . $vars->{'file'} ) or
@@ -363,7 +369,7 @@ sub read_input_data {
                 if ( $line =~ /^SEQUENCE\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $index = defined( $cur_btile->{'sequences'} ) ? scalar( @{ $cur_btile->{'sequences'} } ) : 0 ;
@@ -419,7 +425,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_DATA\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $fgcolor = uc( $vars->{'fgcolor'} );
@@ -437,7 +443,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_MASK\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $maskcolor = uc( $vars->{'maskcolor'} );
@@ -459,7 +465,7 @@ sub read_input_data {
                 if ( $line =~ /^SEQUENCE\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $index = defined( $cur_sprite->{'sequences'} ) ? scalar( @{ $cur_sprite->{'sequences'} } ) : 0 ;
@@ -497,7 +503,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=DECORATION";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -519,7 +525,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=HARMFUL";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -541,7 +547,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=OBSTACLE";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -563,7 +569,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -585,7 +591,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $cur_screen->{'hero'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -594,7 +600,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     check_name_is_new( 'ITEM', \%item_name_to_index, $item->{'name'}, $file, $current_line );
@@ -611,7 +617,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -633,7 +639,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -656,7 +662,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $cur_screen->{'background'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -665,7 +671,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     $cur_screen->{'digraphs'}{ $item->{'digraph'} } = $item;
@@ -699,7 +705,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $hero->{'lives'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -708,7 +714,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $hero->{'damage_mode'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     add_build_feature( 'HERO_ADVANCED_DAMAGE_MODE' );
@@ -752,7 +758,7 @@ sub read_input_data {
                 if ( $line =~ /^STEADY_FRAMES\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     $hero->{'steady_frames'} = $vars;
@@ -762,7 +768,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $hero->{'bullet'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -808,7 +814,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $game_config->{'hero'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -817,7 +823,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $game_config->{'screen'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -826,7 +832,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -873,7 +879,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     foreach my $k ( keys %$vars ) {
@@ -885,7 +891,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my ( $directive, $args ) = ( $1, $2 );
                     $game_config->{ lc( $directive ) } = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     add_build_feature( 'SCREEN_AREA_' . $directive );
@@ -895,7 +901,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $game_config->{'loading_screen'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( scalar( grep { defined } map { $game_config->{'loading_screen'}{ $_ } } qw( png scr ) ) != 1 ) {
@@ -911,7 +917,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $game_config->{'custom_charset'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $game_config->{'custom_charset'}{'file'} ) ) {
@@ -929,7 +935,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $blob_info = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $blob_info->{'file'} ) ) {
@@ -955,7 +961,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -1013,7 +1019,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -1053,7 +1059,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'name'} ) ) {
@@ -1074,7 +1080,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'file'} ) ) {
@@ -1087,7 +1093,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'mode'} ) ) {
@@ -1100,7 +1106,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'size'} ) ) {
@@ -1114,7 +1120,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'name'} ) ) {
@@ -1195,6 +1201,14 @@ sub read_input_data {
 
         # close input file
         close GDATA;
+
+        # a block must be closed in the same file where it was opened
+        if ( $state ne 'NONE' ) {
+            warn "$state: $file, line $block_line: $block_begin without END_$state\n";
+            $input_errors++;
+            $state = 'NONE';
+            $screen_patching = 0;
+        }
 
         # do accounting and show progress
         $num_files_read++;
@@ -2324,7 +2338,7 @@ sub validate_and_compile_rule {
         # check custom function filtering
         if ( $check =~ /^CALL_CUSTOM_FUNCTION/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $check_data )
             };
             defined( $vars->{'name'} ) or
@@ -2347,7 +2361,7 @@ sub validate_and_compile_rule {
         # flow_vars specifics
         if ( $check =~ /^FLOW_VAR/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $check_data )
             };
             if ( not defined( $max_flow_var_id ) or ( $vars->{'var_id'} > $max_flow_var_id ) ) {
@@ -2383,7 +2397,7 @@ sub validate_and_compile_rule {
         # warp_to_screen filtering
         if ( $action =~ /^WARP_TO_SCREEN$/ ) {
             my $vars = { 
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             my @flag_list;
@@ -2422,7 +2436,7 @@ sub validate_and_compile_rule {
         # set/reset screen flag filtering
         if ( $action =~ /^(SET|RESET)_SCREEN_FLAG$/ ) {
             my $vars = { 
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             defined( $vars->{'screen'} ) and exists( $screen_name_to_index{ $vars->{'screen'} } ) or
@@ -2436,7 +2450,7 @@ sub validate_and_compile_rule {
         # custom action function filtering
         if ( $action =~ /^CALL_CUSTOM_FUNCTION/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             defined( $vars->{'name'} ) or
@@ -2459,7 +2473,7 @@ sub validate_and_compile_rule {
         # flow_vars specifics
         if ( $action =~ /^FLOW_VAR/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             if ( not defined( $max_flow_var_id ) or ( $vars->{'var_id'} > $max_flow_var_id ) ) {

@@ -23,7 +23,11 @@
 #    ORG != LOAD is swapped from LOAD to ORG before and back after the call;
 #  - finally a jump, with interrupts disabled, to the main binary;
 #  - bswitch is present only on 128K, memswap only if a SUB is swapped,
-#    dzx0_standard only if a SUB is compressed; to_basic always.
+#    dzx0_standard only if a SUB is compressed; to_basic always;
+#  - the target is the -t option the Makefile passes (Makefile-48/-128), not
+#    the gdata's ZX_TARGET: a forced build (build48/build128) of a game that
+#    declares the other target gets the loader of the forced target (D-31,
+#    #246); without a valid -t, loadertool exits with its usage message.
 #
 # The generated file must also assemble (z88dk-z80asm, as the build does
 # through zcc); that part is SKIPped if z88dk-z80asm is not on PATH.
@@ -136,7 +140,7 @@ my $z80asm = grep { -x "$_/z88dk-z80asm" } split( /:/, $ENV{'PATH'} );
 sub loader_ok {
     my ( $name, %o ) = @_;
     my $dir = make_loader_tree( %o );
-    my $res = run_loadertool( $dir );
+    my $res = run_loadertool( $dir, $o{'target'} );
     is( $res->{'status'}, 0, "$name: exit 0" );
     is( $res->{'err'}, '', "$name: no warnings or errors" );
     ok( defined $res->{'asm'}, "$name: asmloader.asm written" ) or return;
@@ -175,5 +179,16 @@ loader_ok( '128K, compressed SUB only', target => 128, main => 1000, banks => { 
     subs => [ { name => 'zx', size => 900, zsize => 400, load => '0x6000', org => '0xD200', compress => 1 } ] );
 loader_ok( '48K', target => 48, main => 20000,
     subs => [ { name => 'sp1buf', size => 700, load => '0xD1ED' } ] );
+loader_ok( 'forced 128K, gdata 48K', target => 128, gdata_target => 48, main => 1000, banks => { 1 => 100, 3 => 200 },
+    subs => [ { name => 'sp1buf', size => 700, load => '0xD1ED' } ] );
+loader_ok( 'forced 48K, gdata 128K', target => 48, gdata_target => 128, main => 20000,
+    subs => [ { name => 'sp1buf', size => 700, load => '0xD1ED' } ] );
+
+for my $t ( undef, '64' ) {
+    my $name = 'target ' . ( $t // 'missing' );
+    my $res = run_loadertool( make_loader_tree( target => 48, main => 1000 ), $t );
+    isnt( $res->{'status'}, 0, "$name: rejected" );
+    like( $res->{'err'}, qr/^usage: .* -t <48\|128>/m, "$name: usage message" );
+}
 
 done_testing();

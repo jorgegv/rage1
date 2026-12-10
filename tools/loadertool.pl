@@ -125,6 +125,8 @@ sub sanity_check_sub_binaries {
     my $bins = shift;
 
     # check that SUBs do not overlap when loading
+    # ranges are half-open, [start, start + size): touching ranges do not
+    # overlap
     my $errors;
     foreach my $sub_name ( keys %$bins ) {
         my $sub = $bins->{ $sub_name };
@@ -132,7 +134,7 @@ sub sanity_check_sub_binaries {
             next if $sub_name eq $another_sub_name;
             my $another_sub = $bins->{ $another_sub_name };
             if ( ( $sub->{'load_address'} >= $another_sub->{'load_address'} ) and 
-                ( $sub->{'load_address'} <= $another_sub->{'load_address'} + ( $another_sub->{'compress'} ? $another_sub->{'compressed_size'} : $another_sub->{'size'} ) ) ) {
+                ( $sub->{'load_address'} < $another_sub->{'load_address'} + ( $another_sub->{'compress'} ? $another_sub->{'compressed_size'} : $another_sub->{'size'} ) ) ) {
                 warn "SINGLE_USE_BLOB: SUB '$sub_name' LOAD_ADDRESS overlaps with SUB '$another_sub_name'\n";
                 $errors++;
             }
@@ -143,9 +145,7 @@ sub sanity_check_sub_binaries {
     # it only matters if the compressed one is run before the other.  All
     # SUBs are loaded before any is run, so at decompression time a later SUB
     # is still at its LOAD_ADDRESS (as loaded: compressed or not); a swapped
-    # one is only moved to its ORG_ADDRESS (and back) when it runs.  The
-    # inclusive end of the other SUB's range is the same as in the load check
-    # above (touching ranges: D-16, #231)
+    # one is only moved to its ORG_ADDRESS (and back) when it runs
     foreach my $sub_name ( keys %$bins ) {
         my $sub = $bins->{ $sub_name };
         next if not $sub->{'compress'};		# ignore uncompressed SUBs
@@ -153,7 +153,7 @@ sub sanity_check_sub_binaries {
             next if $sub_name eq $another_sub_name;
             my $another_sub = $bins->{ $another_sub_name };
             if ( ( $sub->{'org_address'} + $sub->{'size'} > $another_sub->{'load_address'} ) and
-                ( $sub->{'org_address'} <= $another_sub->{'load_address'} + ( $another_sub->{'compress'} ? $another_sub->{'compressed_size'} : $another_sub->{'size'} ) ) and
+                ( $sub->{'org_address'} < $another_sub->{'load_address'} + ( $another_sub->{'compress'} ? $another_sub->{'compressed_size'} : $another_sub->{'size'} ) ) and
                 ( $sub->{'order'} < $another_sub->{'order'} ) ) {
                 warn "SINGLE_USE_BLOB: SUB '$sub_name' decompressed range overlaps with SUB '$another_sub_name' when decompressing\n";
                 $errors++;
@@ -161,25 +161,43 @@ sub sanity_check_sub_binaries {
         }
     }
 
+    # check that SUBs do not overwrite the loader or the main binary.  The
+    # loader runs from its ORG and loads the main binary right after itself
+    # (so the loader fits in [loader ORG, main start)), then loads all the
+    # SUBs and runs them before jumping to main: a SUB must not be loaded or
+    # decompressed over the loader or the main binary.  A swapped SUB is
+    # moved to its ORG range only while it runs: that range must not hit the
+    # running loader, but it may cover the main binary, which the swap back
+    # restores
+    my $loader_start = ( get_zx_target() eq '48' ? $loader_org_48 : $loader_org_128 );
+    my $main_start = get_main_code_start();
+    my $main_end = $main_start + get_main_bin_size();
+    foreach my $sub_name ( keys %$bins ) {
+        my $sub = $bins->{ $sub_name };
+        my $load_end = $sub->{'load_address'} + ( $sub->{'compress'} ? $sub->{'compressed_size'} : $sub->{'size'} );
+        my $org_end = $sub->{'org_address'} + $sub->{'size'};
+        if ( ( $sub->{'load_address'} < $main_start and $load_end > $loader_start ) or
+            ( $sub->{'org_address'} < $main_start and $org_end > $loader_start ) ) {
+            warn sprintf( "SINGLE_USE_BLOB: SUB '%s' overlaps with the loader at 0x%04X-0x%04X\n", $sub_name, $loader_start, $main_start - 1 );
+            $errors++;
+        }
+        if ( ( $sub->{'load_address'} < $main_end and $load_end > $main_start ) or
+            ( $sub->{'compress'} and $sub->{'org_address'} < $main_end and $org_end > $main_start ) ) {
+            warn sprintf( "SINGLE_USE_BLOB: SUB '%s' overlaps with the main binary at 0x%04X-0x%04X\n", $sub_name, $main_start, $main_end - 1 );
+            $errors++;
+        }
+    }
+
     # return
     return ( $errors ? undef : 1 );
 }
 
+# the build target comes from the -t option: the Makefile that builds the
+# game (Makefile-48 or Makefile-128) passes its own target, which may be a
+# forced one (build48/build128), not the ZX_TARGET of the game config
+my $zx_target;
 sub get_zx_target {
-    open GAME_CONFIG, $game_config_name or
-        die "** Error: could not open $game_config_name for reading\n";
-    while ( my $line = <GAME_CONFIG> ) {
-        chomp( $line );
-        $line =~ s/^\s*//g;         # remove leading blanks
-        $line =~ s/\/\/.*$//g;      # remove comments (//...)
-        $line =~ s/\s*$//g;         # remove trailing blanks
-        next if $line eq '';                # ignore blank lines
-        if ( $line =~ /^ZX_TARGET\s+(\w+)$/ ) {
-            # ARG1=val1 ARG2=va2 ARG3=val3...
-            return $1;
-        }
-    }
-    return '48'; # default
+    return $zx_target;
 }
 
 sub get_sprite_engine {
@@ -202,6 +220,20 @@ sub get_sprite_engine {
 sub get_main_bin_size {
     my @stat_results = stat( $main_bin_filename );
     return $stat_results[7];
+}
+
+# get the address where the main binary is loaded and run
+sub get_main_code_start {
+    if ( get_zx_target eq '128' ) {
+        # 128K interrupt config is the same for both sprite engines
+        my $int_key = 'interrupts_128';
+        return ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
+            hex( $cfg->{ $int_key }{'base_code_address'} ) :
+            $cfg->{ $int_key }{'base_code_address'}
+        );
+    } else {
+        return 0x5f00;
+    }
 }
 
 sub generate_assembler_loader {
@@ -253,17 +285,7 @@ EOF_BANK0
     }
 
     # load main program code at base code address and start execution
-    my $main_code_start;
-    if ( get_zx_target eq '128' ) {
-        # 128K interrupt config is the same for both sprite engines
-        my $int_key = 'interrupts_128';
-        $main_code_start = sprintf( '0x%04x', ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
-            hex( $cfg->{ $int_key }{'base_code_address'} ) :
-            $cfg->{ $int_key }{'base_code_address'}
-        ) );
-    } else {
-        $main_code_start = '0x5f00';
-    }
+    my $main_code_start = sprintf( '0x%04x', get_main_code_start );
     my $main_size = get_main_bin_size;
     push @lines, <<EOF_LOAD_MAIN
     ld a,0xff		;; load data operation
@@ -494,11 +516,14 @@ EOF_RETBAS
 
 # parse command options
 # -i and -o: input bin dir and output file
+# -t: build target, 48 or 128
 # -s: add instructions to load an initial SCREEN$ (optional)
-our( $opt_i, $opt_o, $opt_s );
-getopts("i:o:s");
-( defined( $opt_i ) and defined( $opt_o ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> [-s]\n";
+our( $opt_i, $opt_o, $opt_t, $opt_s );
+getopts("i:o:t:s");
+( defined( $opt_i ) and defined( $opt_o ) and defined( $opt_t ) and ( $opt_t eq '48' or $opt_t eq '128' ) ) or
+    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n";
+
+$zx_target = $opt_t;
 
 my $loading_screen = $opt_s;
 
