@@ -91,8 +91,12 @@ should be taken into account:
   - If no arguments are used, no aNN signature should be used
   - If no return value no rNN should be used
   - A function matching the protype `void f( void )` has no signature
-  - Example: `a16_a16_r8` is a signature for a function with the following
-    prototype: `uint8_t f( uint16_t arg1, uint16_t arg2 )`
+  - Example: `a16_a8_r8` is a signature for a function with the following
+    prototype: `uint8_t f( uint16_t arg1, uint8_t arg2 )`
+  - The supported signatures are `a16` and `a16_a8_r8` (or no signature),
+    the ones with a trampoline in `memory.h`; any other signature is
+    rejected by `tools/generate_banked_function_defs.pl`, and a new one must
+    be added both to `memory.h` and to the generator's list
 
 - The signature of the function to migrate (args plus return value) must
   have an associated `memory_banked_function_call...()` function (see

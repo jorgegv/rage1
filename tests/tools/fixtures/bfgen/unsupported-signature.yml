@@ -1,6 +1,6 @@
 # T-bfgen-01 fixture: a banked function whose signature has no trampoline
-# in engine/include/rage1/memory.h (a16_a16_r8 is the example signature of
-# doc/BANKED-FUNCTIONS.md).  The test also runs it with the signature
+# in engine/include/rage1/memory.h (a16_a16_r8 was the example signature of
+# doc/BANKED-FUNCTIONS.md until #250).  The test also runs it with the signature
 # replaced by each supported one and by other unsupported ones.
 build:
   generated_dir: 'build/generated'
