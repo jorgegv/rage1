@@ -3318,7 +3318,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
-| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T; replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
+| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T (in two parallel jobs, #251); replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
 | `test-emu` | every push and PR | tier U primary targets + tier I (built in two parallel jobs, #215) | ≤ 45 min (estimate from the spike: about 40) |
 | `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
 
@@ -3406,6 +3406,29 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   files in 1 min. These measurements predate task 13 (#136), which brought
   tier B to the 23 builds below; the first CI run with them gives the
   current time.
+  - **Split in two parallel jobs** (#251), each in the pinned container
+    with its own checkout and `build/`, `timeout-minutes: 60`, and the
+    trigger and permissions above. `native`: `PART=native make
+    test-build` (the 13 native-target builds of `games/`, with B-15),
+    then `make test-tools` as above; it uploads `test-fast-results-native`.
+    `variants`: installs rsync, then `PART=variants make test-build` (every
+    other tier B run: `@release`, `@noweapon`, `template`, `maxds`,
+    `invalid`, `external`, `@repro`); it uploads
+    `test-fast-results-variants`. Both mark the checkout `safe.directory`
+    (B-15 and B-18 run git as the container's root). Each job fails on
+    any failed case, so the workflow fails if either does. `PART` is read
+    by `tests/build/run.sh` (unset: every run, as `make test-build` and
+    `test-full` use it; with `FULL=1`, B-21 belongs to `variants`; any
+    other value is an error). Until #251 one job ran everything: 23-37
+    min over the 8 runs before #251 was filed, and later (runs
+    48574450173, 48596198312, 48600367454, 48601031789: job 38 min 16 s, 46 min 38 s, 41 min 20 s,
+    35 min 51 s; tier B 36 min 11 s, 44 min 10 s, 39 min 06 s, 34 min
+    01 s; tier T 48-74 s). The split follows those runs' per-build times:
+    the native builds took 966-1314 s and the other runs 1075-1336 s
+    (`default@repro` 396-497 s and `minimal@repro` 231-277 s are the
+    largest), so with tier T on the `native` side each job carries
+    about 17-23 min. Measured on CI: MEASURED-TIMES-PLACEHOLDER
+    (filled in after the first run of the split jobs).
 - **`test-emu` as built** (task 22, #145): `.github/workflows/test-emu.yaml`,
   triggered like `test-fast` (`push` and `pull_request` on all branches,
   `workflow_dispatch`), `permissions: contents: read`. Two jobs, as in
