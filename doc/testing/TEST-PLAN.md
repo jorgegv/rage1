@@ -1531,6 +1531,7 @@ shown to fail on a mutated scratch copy of the engine.
 | U-damage-05 | P2 | rt | health arithmetic in `hero_handle_hit` (home code) at the boundaries (max health, health ≤ 0) |
 | U-damage-06 | P1 | scn | `simple` and `advanced`: with 1 life, a HARMFUL-tile hit and an enemy hit in the same tick end the game with lives at 0, never wrapping to 255, and the hero and the enemy are not reset (D-103) |
 | U-damage-07 | P1 | scn | `simple` and `advanced`: with 1 life, an `END_OF_GAME` action and a HARMFUL-tile hit in the same tick, in both orders (a `GAME_LOOP` rule before the hit, an `__EVENTS__` rule on its `E_HERO_DIED` after it), end the game through the `GAME_END` function, never the `GAME_OVER` one, with lives at 0 (D-107) |
+| U-damage-08 | P2 | scn | `simple`: the LIVES_AREA display draws only the lives btiles that start inside the area, the last one clipped at the area's right edge; the screen shows what it showed before the fix (#266) |
 
 As built (task 25): `tests/units/damage/game_src/damage_tests.c`. The
 `USER_GAME_LOOP` hook runs a list of phases, puts the hero where a phase
@@ -1606,6 +1607,17 @@ the tile check; order B (flag 0x04), an `__EVENTS__` rule on
 (`dmg_game_end`), never the `GAME_OVER` one, with lives 0, `F_GAME_OVER`
 and `F_GAME_END` both set (the hit and the `END_OF_GAME` in one
 iteration). Reported from the hook of order B's game (or at a timeout).
+U-damage-08 (#266) runs first in `simple`, before U-damage-06, in the hook
+of the third iteration: `hero_update_lives_display()` with 3, 10 and 255
+lives with the 1×1 `Live` btile, then with 3 and 255 lives with a 3-column
+btile the hook puts in the `Live` slot of the home assets (the `Live` cell
+three times; the game's btile and 3 lives put back after). `test.jds`
+counts the `btile_draw()` calls between `rt_mark( 0x40 )` and
+`rt_mark( 0x41 )`: 3, 10, 10, 3 and 4 (3 whole 3-column btiles and one
+clipped to its first column fill the 10 cells; before #266, 255 for each
+255-lives display). After `gfx_update()` the area must show 3, 10, 10, 9
+and 10 `Live` cells, the rest blank. The script reports the case at
+`rt_mark( 0x42 )`, with the guest's display checks (`dmg08_fails`).
 Each case was shown to fail on a mutated scratch copy of the engine, and a
 fix of D-05 / D-06 there turns its XFAIL into XPASS.
 
@@ -3754,7 +3766,7 @@ days. Definition of done for every task that adds tests: the tests run in
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements (`U-hero-03-rb` a real check since #169).
-25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix. U-damage-07 (#262, D-107) the same.
+25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix. U-damage-07 (#262, D-107) the same. U-damage-08 (#266) added later, in `simple`; it failed on both targets before the fix.
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`; fixed, #197) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` was SKIP #173 with its measurement (#173: horizontal shot intended, documented; PASS, all four diagonals); extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1; PASS since #220); `U-map-03-exit` SKIP #171 with its checks (PASS since #171: the redirect is a feature); new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp (until #183 fixed it); defects found: D-57 (#203), D-63 (#204) (§10).
@@ -4061,6 +4073,7 @@ sections named in each heading.
 - [ ] U-damage-05 Health arithmetic at the boundaries
 - [ ] U-damage-06 `simple`, `advanced`: tile hit + enemy hit in one tick never wrap lives (D-103)
 - [ ] U-damage-07 `simple`, `advanced`: GAME_END + last-life hit in one tick end through GAME_END, both orders (D-107)
+- [ ] U-damage-08 `simple`: lives display draws only the btiles that start in the area (#266)
 
 #### enemy
 
