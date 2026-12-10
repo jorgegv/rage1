@@ -7,7 +7,9 @@
 # overlap are rejected, touching ones are accepted (XFAIL D-16 for touching).
 # A compressed SUB decompresses to [ORG, ORG + size) before the SUBs after it
 # have run (doc/SINGLE-USE-BLOBS.md: SUBs run in GAME_CONFIG order), so it
-# must not cover a later uncompressed SUB that runs in place.  A SUB loaded
+# must not intersect the load range of a later SUB (compressed or not: all
+# SUBs are loaded before any runs; a swapped SUB is moved to its ORG range
+# only while it runs, so that range does not count).  A SUB loaded
 # over the loader or over the main binary is rejected (XFAIL D-16).  On
 # 128K, banks are loaded into pages 1, 3, 4, 6 and 7 while SUBs are loaded
 # with page 0 at 0xC000, so a SUB cannot overlap a bank and there is no bank
@@ -60,12 +62,22 @@ TODO: {
 rejected( 'decompression starting inside a later SUB', 'z',
     { name => 'z', size => 1000, zsize => 100, load => '0x6000', org => '0xD200', compress => 1 },
     { name => 'p', size => 0x100, load => '0xD1ED' } );
-TODO: {
-    local $TODO = 'D-49 (#190): a decompressed range that starts below a later SUB and covers it is not detected';
-    rejected( 'decompression covering a later SUB', 'z',
+{
+    my $res = run_subs(
         { name => 'z', size => 0x1000, zsize => 100, load => '0x6000', org => '0xD000', compress => 1 },
         { name => 'p', size => 0x100, load => '0xD1ED' } );
+    isnt( $res->{'status'}, 0, 'decompression covering a later SUB: rejected' );
+    like( $res->{'err'}, qr/'z'.*'p'/, 'decompression covering a later SUB: message names SUBs \'z\' and \'p\'' );
 }
+rejected( 'decompression covering the load range of a later compressed SUB', 'z',
+    { name => 'z', size => 0x1000, zsize => 100, load => '0x6000', org => '0xD000', compress => 1 },
+    { name => 'c', size => 0x400, zsize => 0x100, load => '0xD100', org => '0xE000', compress => 1 } );
+accepted( 'decompression over the ORG range of a later swapped SUB',
+    { name => 'z', size => 0x1000, zsize => 100, load => '0x6000', org => '0xD000', compress => 1 },
+    { name => 's', size => 0x200, load => '0x7000', org => '0xCF00' } );
+accepted( 'decompression covering an earlier SUB',
+    { name => 'p', size => 0x100, load => '0xD1ED' },
+    { name => 'z', size => 0x1000, zsize => 100, load => '0x6000', org => '0xD000', compress => 1 } );
 TODO: {
     local $TODO = 'D-16: touching ranges are treated as overlapping';
     accepted( 'decompression touching a later SUB',

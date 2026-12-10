@@ -8,11 +8,7 @@
 # consistency errors that name neither today are not required to.
 #
 # Known defects are TODO cases: D-26 (more than 16 items), D-34 (BINARY_DATA
-# CODESET not validated), and three found by this test:
-#   D-43 (#184)  undefined name references accepted (hero/enemy/bullet SPRITE, hero
-#                SEQUENCE_*, LIVES BTILE, WEAPON_ITEM, SCREEN INITIAL, WARP_TO_SCREEN
-#                DEST_SCREEN, HERO_OVER_HOTZONE name): they resolve to index 0 or to
-#                an undefined C symbol
+# CODESET not validated), and two found by this test:
 #   D-44 (#185)  duplicate btile, sprite, screen and item names accepted
 #   D-45 (#186)  a block left open at the end of a file is not reported: parsing
 #                continues into the next file, and at the end of the input the open
@@ -73,23 +69,39 @@ my @cases = (
     [ 'undef-sequence-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Hero $enemy SEQUENCE_A=Nope" ) },
         qr/ENEMY E1: sequence specified with SEQUENCE_A is not defined/ ],
     [ 'undef-sprite-hero', sub { edit_file( $_[0], $HERO, qr/^\tSPRITE\t\tHero$/m, "\tSPRITE\t\tNope" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined hero SPRITE accepted (uses sprite 0)' ],
+        qr/Hero 'Hero': undefined SPRITE 'Nope'/ ],
     [ 'undef-sprite-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Nope $enemy" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined enemy SPRITE accepted (uses sprite 0)' ],
+        qr/Screen 'Main': undefined sprite 'Nope' for enemy 'E1'/ ],
+    [ 'undef-sprite-enemy-sequence', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Nope $enemy SEQUENCE_A=Walk" ) },
+        qr/Screen 'Main': undefined sprite 'Nope' for enemy 'E1'/ ],
     [ 'undef-sprite-bullet', sub { hero( $_[0], "$bullet SPRITE=Nope" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined BULLET SPRITE accepted' ],
+        qr/Hero 'Hero': BULLET: undefined SPRITE 'Nope'/ ],
     [ 'undef-sequence-hero', sub { edit_file( $_[0], $HERO, qr/^\tSEQUENCE_UP\tMain$/m, "\tSEQUENCE_UP\tNope" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined hero SEQUENCE_UP accepted (empty #define)' ],
+        qr/Hero 'Hero': SEQUENCE_UP: undefined sequence 'Nope' for sprite 'Hero'/ ],
+    [ 'undef-sequence-hero-right', sub { edit_file( $_[0], $HERO, qr/^\tSEQUENCE_RIGHT\tMain$/m, "\tSEQUENCE_RIGHT\tNope" ) },
+        qr/Hero 'Hero': SEQUENCE_RIGHT: undefined sequence 'Nope' for sprite 'Hero'/ ],
     [ 'undef-btile-lives', sub { edit_file( $_[0], $HERO, qr/BTILE=Block$/m, 'BTILE=Nope' ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined LIVES BTILE accepted (BTILE_ID_NOPE)' ],
+        qr/Hero 'Hero': LIVES: undefined BTILE 'Nope'/ ],
     [ 'undef-item-weapon', sub { inventory( $_[0] ); hero( $_[0], "$bullet SPRITE=Hero INITIALLY_ENABLED=0 WEAPON_ITEM=Nope" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined WEAPON_ITEM accepted (INVENTORY_ITEM_NOPE)' ],
+        qr/Hero 'Hero': BULLET: undefined WEAPON_ITEM 'Nope'/ ],
     [ 'undef-screen-initial', sub { edit_file( $_[0], $GC, qr/INITIAL=Main/, 'INITIAL=Nope' ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined SCREEN INITIAL accepted (screen 0)' ],
+        qr/SCREEN: undefined INITIAL screen 'Nope'/ ],
     [ 'undef-screen-warp', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO WARP_TO_SCREEN DEST_SCREEN=Nope' ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined WARP_TO_SCREEN DEST_SCREEN accepted (screen 0)' ],
+        qr/Rule for screen 'Main': WARP_TO_SCREEN: undefined DEST_SCREEN 'Nope'/ ],
     [ 'undef-hotzone-rule', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'CHECK HERO_OVER_HOTZONE Nope', 'DO END_OF_GAME' ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined HERO_OVER_HOTZONE name accepted (hotzone 0)' ],
+        qr/Rule for screen 'Main': HERO_OVER_HOTZONE: undefined hotzone 'Nope'/ ],
+    [ 'undef-hotzone-action', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO ENABLE_HOTZONE Nope' ) },
+        qr/Rule for screen 'Main': ENABLE_HOTZONE: undefined hotzone 'Nope'/ ],
+    [ 'undef-btile-action', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO DISABLE_BTILE Nope' ) },
+        qr/Rule for screen 'Main': DISABLE_BTILE: undefined btile 'Nope'/ ],
+    [ 'undef-enemy-action', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO DISABLE_ENEMY Nope' ) },
+        qr/Rule for screen 'Main': DISABLE_ENEMY: undefined enemy 'Nope'/ ],
+    [ 'undef-screen-flag', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO SET_SCREEN_FLAG SCREEN=Nope FLAG=0x01' ) },
+        qr/Rule for screen 'Main': SET_SCREEN_FLAG: undefined SCREEN 'Nope'/ ],
+    [ 'undef-btile-background', sub { screen( $_[0], 'BACKGROUND BTILE=Nope ROW=1 COL=1 WIDTH=4 HEIGHT=4' ) },
+        qr/Screen 'Main': undefined BACKGROUND btile 'Nope'/ ],
+    [ 'undef-btile-crumb-type', sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill BTILE=Nope' ) },
+        qr/CRUMB_TYPE 'Pill': undefined BTILE 'Nope'/ ],
 
     # duplicate names
     [ 'dup-hero', sub { copy_of( $_[0], $HERO, 'heroes/Hero2.gdata' ) },
@@ -137,6 +149,8 @@ my @cases = (
         qr/The screen name __EVENTS__ is reserved/ ],
 
     # missing mandatory values
+    [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
+        qr/Game Config: ZX_TARGET not defined, it must be set to 48 or 128/ ],
     [ 'missing-btile-rows', sub { edit_file( $_[0], 'btiles/Block.gdata', qr/^\tROWS\t1\n/m, '' ) },
         qr/Btile 'Block' has no ROWS/ ],
     [ 'missing-btile-pixels-count', sub { edit_file( $_[0], 'btiles/Block.gdata', qr/^\tPIXELS\t.*\n/m, '' ) },

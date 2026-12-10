@@ -1453,6 +1453,8 @@ sub validate_screen {
         # check that it has an associated sprite
         defined( $s->{'sprite'} ) or
             die "SCREEN $screen->{name}: ENEMY $s->{name} has no associated sprite\n";
+        # an undefined sprite is reported by check_screen_sprites_are_valid
+        next if not defined( $sprite_name_to_index{ $s->{'sprite'} } );
         # check that defined sequences exist for the given sprite
         foreach my $seq_param ( qw( sequence_a sequence_b initial_sequence ) ) {
             if ( defined( $s->{ $seq_param } ) and
@@ -2290,7 +2292,10 @@ sub validate_and_compile_rule {
 
         # hotzone filtering
         if ( $check =~ /^HERO_OVER_HOTZONE$/ ) {
+            my $name = $check_data;
             $check_data = $all_screens[ $screen_name_to_index{ $rule->{'screen'} } ]{'hotzone_name_to_index'}{ $check_data };
+            defined( $check_data ) or
+                die "Rule for screen '$rule->{screen}': $check: undefined hotzone '$name'\n";
         }
 
         # check custom function filtering
@@ -2346,7 +2351,10 @@ sub validate_and_compile_rule {
 
         # hotzone filtering
         if ( $action =~ /^(ENABLE|DISABLE)_HOTZONE$/ ) {
+            my $name = $action_data;
             $action_data = $all_screens[ $screen_name_to_index{ $rule->{'screen'} } ]{'hotzone_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined hotzone '$name'\n";
         }
 
         # warp_to_screen filtering
@@ -2363,6 +2371,8 @@ sub validate_and_compile_rule {
                 push @flag_list, 'ACTION_WARP_TO_SCREEN_KEEP_HERO_Y';
             }
             my $flags = ( scalar( @flag_list ) ? join( " | ", @flag_list ) : 0 );
+            defined( $vars->{'dest_screen'} ) and exists( $screen_name_to_index{ $vars->{'dest_screen'} } ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined DEST_SCREEN '" . ( $vars->{'dest_screen'} // '' ) . "'\n";
             $action_data = sprintf( "{ .num_screen = %d, .hero_x = %s, .hero_y = %s, .flags = %s }",
                 $screen_name_to_index{ $vars->{'dest_screen'} },
                 ( $vars->{'dest_hero_x'} || 0 ), ( $vars->{'dest_hero_y'} || 0 ),
@@ -2372,12 +2382,18 @@ sub validate_and_compile_rule {
 
         # btile filtering
         if ( $action =~ /^(ENABLE|DISABLE)_BTILE$/ ) {
+            my $name = $action_data;
             $action_data = $all_screens[ $screen_name_to_index{ $rule->{'screen'} } ]{'btile_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined btile '$name'\n";
         }
 
         # enemy filtering
         if ( $action =~ /^(ENABLE|DISABLE)_ENEMY$/ ) {
+            my $name = $action_data;
             $action_data = $all_screens[ $screen_name_to_index{ $rule->{'screen'} } ]{'enemy_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined enemy '$name'\n";
         }
 
         # set/reset screen flag filtering
@@ -2386,6 +2402,8 @@ sub validate_and_compile_rule {
                 map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
+            defined( $vars->{'screen'} ) and exists( $screen_name_to_index{ $vars->{'screen'} } ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined SCREEN '" . ( $vars->{'screen'} // '' ) . "'\n";
             $action_data = sprintf( "{ .num_screen = %d, .flag = %s }",
                 $screen_name_to_index{ $vars->{'screen'} },
                 ( $vars->{'flag'} || 0 ),
@@ -2627,9 +2645,13 @@ sub check_screen_sprites_are_valid {
     my $errors = 0;
     my %is_valid_sprite = map { $_->{'name'}, 1 } @all_sprites;
     foreach my $screen ( @all_screens ) {
-        foreach my $sprite ( @{ $screen->{'sprites'} } ) {
-            if ( not $is_valid_sprite{ $sprite->{'name'} } ) {
-                warn sprintf( "Screen '%s': undefined sprite '%s'\n", $screen->{'name'}, $sprite->{'name'} );
+        foreach my $enemy ( @{ $screen->{'enemies'} } ) {
+            if ( not $is_valid_sprite{ $enemy->{'sprite'} } ) {
+                warn sprintf( "Screen '%s': undefined sprite '%s' for enemy '%s'\n",
+                    $screen->{'name'},
+                    $enemy->{'sprite'},
+                    $enemy->{'name'},
+                );
                 $errors++;
             }
         }
@@ -2651,6 +2673,10 @@ sub check_screen_btiles_are_valid {
                 warn sprintf( "Screen '%s': undefined btile '%s'\n", $screen->{'name'}, $btile->{'btile'} );
                 $errors++;
             }
+        }
+        if ( defined( $screen->{'background'} ) and not $is_valid_btile{ $screen->{'background'}{'btile'} // '' } ) {
+            warn sprintf( "Screen '%s': undefined BACKGROUND btile '%s'\n", $screen->{'name'}, $screen->{'background'}{'btile'} // '' );
+            $errors++;
         }
     }
     return $errors;
@@ -2675,6 +2701,40 @@ sub check_screen_items_are_valid {
     return $errors;
 }
 
+sub check_hero_is_valid {
+    my $errors = 0;
+    return $errors if not defined( $hero );
+    my %is_valid_btile = map { $_->{'name'}, 1 } @all_btiles;
+    if ( not defined( $sprite_name_to_index{ $hero->{'sprite'} } ) ) {
+        warn "Hero '$hero->{name}': undefined SPRITE '$hero->{sprite}'\n";
+        $errors++;
+    } else {
+        my $sprite = $all_sprites[ $sprite_name_to_index{ $hero->{'sprite'} } ];
+        foreach my $seq ( qw( sequence_up sequence_down sequence_left sequence_right ) ) {
+            if ( not defined( $sprite->{'sequence_name_to_index'}{ $hero->{ $seq } } ) ) {
+                warn sprintf( "Hero '%s': %s: undefined sequence '%s' for sprite '%s'\n",
+                    $hero->{'name'}, uc( $seq ), $hero->{ $seq }, $hero->{'sprite'} );
+                $errors++;
+            }
+        }
+    }
+    if ( defined( $hero->{'lives'}{'btile'} ) and not $is_valid_btile{ $hero->{'lives'}{'btile'} } ) {
+        warn "Hero '$hero->{name}': LIVES: undefined BTILE '$hero->{lives}{btile}'\n";
+        $errors++;
+    }
+    if ( defined( $hero->{'bullet'} ) ) {
+        if ( defined( $hero->{'bullet'}{'sprite'} ) and not defined( $sprite_name_to_index{ $hero->{'bullet'}{'sprite'} } ) ) {
+            warn "Hero '$hero->{name}': BULLET: undefined SPRITE '$hero->{bullet}{sprite}'\n";
+            $errors++;
+        }
+        if ( defined( $hero->{'bullet'}{'weapon_item'} ) and not defined( $item_name_to_index{ $hero->{'bullet'}{'weapon_item'} } ) ) {
+            warn "Hero '$hero->{name}': BULLET: undefined WEAPON_ITEM '$hero->{bullet}{weapon_item}'\n";
+            $errors++;
+        }
+    }
+    return $errors;
+}
+
 sub integer_in_range {
     my ( $value, $min, $max ) = @_;
     return ( ( $value >= $min ) and ( $value <= $max ) );
@@ -2690,9 +2750,21 @@ sub check_game_config_is_valid {
             $errors++;
         }
     } else {
-        $game_config->{'zx_target'} = '48';
-        warn "Game Config: 'zx_target' not defined - building for 48K mode\n";
+        warn "Game Config: ZX_TARGET not defined, it must be set to 48 or 128\n";
+        $errors++;
     }
+    if ( defined( $game_config->{'screen'} ) and defined( $game_config->{'screen'}{'initial'} ) and not exists( $screen_name_to_index{ $game_config->{'screen'}{'initial'} } ) ) {
+        warn "Game Config: SCREEN: undefined INITIAL screen '$game_config->{screen}{initial}'\n";
+        $errors++;
+    }
+    my %is_valid_btile = map { $_->{'name'}, 1 } @all_btiles;
+    foreach my $crumb_type ( @all_crumb_types ) {
+        if ( not $is_valid_btile{ $crumb_type->{'btile'} } ) {
+            warn "Game Config: CRUMB_TYPE '$crumb_type->{name}': undefined BTILE '$crumb_type->{btile}'\n";
+            $errors++;
+        }
+    }
+
     if ( is_build_feature_enabled( 'INVENTORY') and not defined( $game_config->{'inventory_area'} ) ) {
         warn "Game Config: using INVENTORY feature, but no INVENTORY_AREA defined\n";
         $errors++;
@@ -2810,6 +2882,7 @@ sub run_consistency_checks {
     $errors += check_screen_sprites_are_valid;
     $errors += check_screen_btiles_are_valid;
     $errors += check_screen_items_are_valid;
+    $errors += check_hero_is_valid;
     die sprintf( "*** %d errors were found in configuration\n", $errors )
         if ( $errors );
 }
