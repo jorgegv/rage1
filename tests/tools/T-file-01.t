@@ -5,10 +5,11 @@
 #
 #  - ZX0 round trip: the returned bytes, decompressed with z88dk-dzx0, are the
 #    input file (or its OFFSET/SIZE slice);
-#  - a compressor that exits non-zero, or is missing, makes it die with a
-#    message naming the compressor: XFAIL D-14 for the message and for the
-#    case where the failing compressor leaves an output file;
-#  - no temporary files are left behind: XFAIL D-14.
+#  - a compressor that exits non-zero (with or without leaving an output
+#    file), or is missing, makes it die with a message naming the compressor
+#    and the exit status (or that it could not be executed), showing its
+#    stderr (D-14, fixed in #229);
+#  - no temporary files are left behind, on success or failure (D-14).
 #
 # Needs z88dk-zx0 and z88dk-dzx0 on PATH (the build needs them too).
 
@@ -102,10 +103,7 @@ mkdir( $tmpd ) or die "$tmpd: $!";
     like( $@, qr/Could not open .*missing\.bin/, 'missing input file: message names it' );
 }
 
-TODO: {
-    local $TODO = 'D-14: file_to_compressed_bytes leaves temporary files';
-    is( join( ' ', dir_entries( $tmpd ) ), '', 'no temporary files left' );
-}
+is( join( ' ', dir_entries( $tmpd ) ), '', 'no temporary files left' );
 
 # fake compressors
 my $bin = "$tmp/bin";
@@ -120,29 +118,24 @@ sub fake {
     return "$bin/$name";
 }
 # argument 2 is the input file (z88dk-zx0 -f <file>)
-my $fails_no_output   = fake( 'fail', 'exit 1' );
-my $fails_with_output = fake( 'fail-output', 'printf "\\377\\377" > "$2.zx0"; exit 1' );
+my $fails_no_output   = fake( 'fail', 'echo zx0-oops >&2; exit 1' );
+my $fails_with_output = fake( 'fail-output', 'printf "\\377\\377" > "$2.zx0"; exit 3' );
 my $empty_path        = "$bin/none";
 mkdir( $empty_path ) or die;
 
 foreach my $case (
-    [ 'compressor exits 1 without output', $fails_no_output,   undef ],
-    [ 'compressor exits 1 leaving output', $fails_with_output, 'D-14: a failing compressor that leaves output goes unnoticed' ],
-    [ 'compressor missing from PATH',      $empty_path,        undef ],
+    [ 'compressor exits 1 without output', $fails_no_output,   qr/z88dk-zx0 failed with exit status 1\nzx0-oops/ ],
+    [ 'compressor exits 3 leaving output', $fails_with_output, qr/z88dk-zx0 failed with exit status 3/ ],
+    [ 'compressor missing from PATH',      $empty_path,        qr/could not execute z88dk-zx0: No such file/ ],
 ) {
-    my ( $what, $path, $todo_dies ) = @$case;
+    my ( $what, $path, $message ) = @$case;
     local $ENV{TMPDIR} = $tmpd;
     local $ENV{PATH} = $path;
     my $ok = eval { file_to_compressed_bytes( $file ); 1 };
     my $err = $@;
-    TODO: {
-        local $TODO = $todo_dies;
-        ok( !$ok, "$what: dies" );
-    }
-    TODO: {
-        local $TODO = 'D-14: the message does not name the compressor';
-        like( $err, qr/z88dk-zx0/, "$what: message names z88dk-zx0" );
-    }
+    ok( !$ok, "$what: dies" );
+    like( $err, $message, "$what: message names z88dk-zx0 and the failure" );
+    is( join( ' ', dir_entries( $tmpd ) ), '', "$what: no temporary files left" );
 }
 
 done_testing();
