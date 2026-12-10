@@ -1,6 +1,19 @@
 ; B-21 (tests/build/run.sh, FULL=1): passes (exit 0) when the program
 ; reaches main(). If it never does, the frame bound given to jnext.sh fires
 ; and JNEXT exits 3 (declared verdict never reached).
+;
+; A game's SUBs run during loading, before main(), and may wait for a key
+; (sub_bufs_48's SUB waits for no key, a key and no key again): as
+; tests/lib/start-subs.jds does, X is pulsed (5 frames down) every 50
+; frames from frame 200 until main() is reached. Harmless for a game
+; without SUBs (the loader reads no keys).
+
+var bt_next = 200
+
+on frame when FRAME >= bt_next do
+    press "x" for 5
+    set bt_next = FRAME + 50
+end
 
 on execute @main once do
     log "BOOT main reached at frame ${FRAME}"
