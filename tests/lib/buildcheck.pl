@@ -829,8 +829,8 @@ b02() if defined $opt{'l'};
 ##
 ## B-16a (128K): no tools/lowmemsym.pl warnings in the build log (lowmemcheck)
 ## B-16b: no tools/check_mmap_sections.sh findings in the build log
-## (section-check).  Neither tool fails the build, so the log is all there is;
-## each check also fails if its tool did not run.
+## (section-check).  Since #237 (D-22) a finding of either tool also fails
+## the build; each check also fails if its tool did not run.
 ##
 
 if ( defined $opt{'l'} ) {
