@@ -1464,6 +1464,7 @@ hit on enemies below y 100 fails check 20.
 | U-hero-06 | P2 | scn | a warp before the hero's first move still draws a valid hero frame (D-08) |
 | U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09, fixed by #170; Q6e) |
 | U-hero-08 | P2 | scn | per-screen `HERO STARTUP_XPOS/YPOS` used on game start and after a death |
+| U-hero-09 | P2 | scn | tile checks (item pickup) cover every cell the hero overlaps: an item first overlapped by 1 px of the hero's right side, and one by its bottom side, off the cell grid, is picked up in that iteration (D-109, fixed by #264) |
 
 As built (task 24): every case is a scenario driven by the guest
 (`tests/units/hero/game_src/hero_tests.c`): the `USER_GAME_LOOP` hook runs
@@ -1517,8 +1518,18 @@ column of D-19, fixed by #234, never mattered) and the pickup, which must
 be 0: before #170 it was 1 (`SKIP #170` with the measurement), since #170
 it PASSes on all four targets. U-hero-08 (`int_step`): the hero starts at
 `Screen01`'s position, and after `hero_handle_hit()` on `Screen02` it is at
-`Screen02`'s (both differ from the warp destination). Each case family was
-shown to fail on a mutated scratch copy of the engine.
+`Screen02`'s (both differ from the warp destination). U-hero-09
+(`int_step`, #264): as U-hero-07, with two more items on `Screen02`: GemR
+(row 2, col 14) approached from the left from x 81, y 12, and GemD (row 10,
+col 4) from above from x 28, y 49; the odd starts make the first overlap
+1 px of the hero's right (x 97) and bottom (y 65) side, a cell the old
+`HEIGHT >> 3` × `WIDTH >> 3` footprint from the top left cell did not
+reach. Both delays must be 0; on the engine before #264 the case failed
+on both checks, `check=2 got=4` (48:sp1, host build: the pickup came 8 px
+later, when the hero's top left cell moved on). Every
+other path of the program, on both variants, stays clear of the three
+items. Each case family was shown to fail on a mutated scratch copy of the
+engine.
 
 ### 6.5 `damage`
 
@@ -3669,6 +3680,7 @@ D-53 (§1).
 | D-106 | bullet | A bullet step that reaches past a screen edge wraps the position around: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) added `dx`/`dy` to the `uint8_t` position before the border check, so with `GAME_AREA LEFT=0 RIGHT=31` a bullet moving right from x ≥ 256 − DX (possible when DX ≥ its width) came back at a small x, one moving left from x ≤ DX − width came back at the right, and the border check passed; vertically the same with a step that takes y past 255 or below 0 back into the area (DY ≥ 64 + the bullet height). No game in `games/` has a step as large as its bullet; #255 | run (`U-bullet-03-wrap`, right31@48:sp1 and @128:sp1: `check=21 got=540`, the right shot drawn at x 2); fixed (#255: the new position is computed and checked against the game area in 16 bits) | U-bullet-03-wrap |
 | D-107 | game loop / main | A last-life hit and an `END_OF_GAME` action in the same game-loop pass set both `F_GAME_OVER` and `F_GAME_END`, and `main()` (`engine/src/main.c`) tested `F_GAME_OVER` first: the game-over function ran instead of the game-end one. Both orders happen: `check_flow_rules()` (`GAME_LOOP` rules, `END_OF_GAME` hotzones) runs before the hits of `do_hero_actions()` (HARMFUL tiles) and `check_collisions()`, `check_game_event_rules()` and the `USER_GAME_LOOP` function after them, so a `hero_handle_hit()` guard on `F_GAME_END` alone (the issue's proposal) would cover only the first. Found in the review of #256; #262 | run (U-damage-07 on simple and advanced, 48:sp1 and 128:sp1: both orders end through `GAME_OVER`); fixed (#262: `main()` tests `F_GAME_END` first, the game end wins) | U-damage-07 |
 | D-108 | bullet | With `GAME_AREA TOP=0` or `BOTTOM=23`, a bullet flush with the top or bottom screen edge checks a cell past the 24-row tile type map for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes y − 1 = −1 (moving up at y 0) or y + height = 192 (moving down at the bottom edge) to `pixel_to_cell_coord()`, which gives row 31 (its `uint8_t` argument wraps) or row 24, and reads whatever memory follows the map (in topbot@48:sp1, host build: `btile_draw()`'s static locals for row 24 and `game_state` for row 31); if the bits read look like `TT_OBSTACLE`, the bullet is removed one move early, before it is drawn at the edge. No game in `games/` has `TOP=0` or `BOTTOM=23`; datagen accepts them; found while fixing D-105; #263 | run (`U-bullet-03-topbot`, topbot@48:sp1, with the obstacle planted past the map, host and container builds, @48:sp1 and @128:sp1: `check=31 got=30722`, the up shot gone at x 120, y 2, one move before y 0; with only the up check fixed, `check=31 got=30902`, the down shot gone at y 182, one move before y 184); fixed (#263: no obstacle check up when y is 0, nor down when y + height is 192; the border check removes the bullet at its next move) | U-bullet-03-topbot |
+| D-109 | hero | The tile checks (items, crumbs, HARMFUL cells) miss a partial overlap on the hero's right and bottom sides: `hero_check_tiles_below()` checks `HERO_SPRITE_HEIGHT >> 3` × `HERO_SPRITE_WIDTH >> 3` cells from the hero's top left cell (2×2 for a 16×16 hero), while a hero off the cell grid overlaps one more column and row, so it can move up to 7 px into an item or HARMFUL cell with no contact; SP1 and JSP the same since #234 | code; run (U-hero-09 on 48:sp1, host build: the right-side pickup 4 iterations after the first 1 px overlap, `check=2 got=4`, and the bottom-side check failed too); fixed (#264: the cell range is the hero's pixel extent, first cell `x >> 3`, last `(x + w - 1) >> 3`, up to 3×3 cells for a 16×16 hero) | U-hero-09 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
@@ -4028,6 +4040,7 @@ sections named in each heading.
 - [ ] U-hero-06 Warp before first move draws a frame (D-08)
 - [ ] U-hero-07 Tile checks at the current cell (D-09, fixed by #170)
 - [ ] U-hero-08 Per-screen start position
+- [ ] U-hero-09 Tile checks cover the right and bottom partial overlap (D-109, fixed by #264)
 
 #### damage
 
