@@ -712,7 +712,8 @@ including different data pieces.  Arguments:
     in your game.  If it is specified, the data will be available only from
     the functions that live in the same CODESET as the data. If compiling in
     48K mode, this setting is ignored and the data goes into the the main
-    codeset.
+    codeset.  In both modes the value must be `home` or a valid CODESET
+    number, as for `GAME_FUNCTION`; any other value is an error.
   * `COMPRESS`: optional, if set to 1 the data will be stored compressed in
     the generated variable, ready to decompress with one of the ZX0
     decompression functions.
