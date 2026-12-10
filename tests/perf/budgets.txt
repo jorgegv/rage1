@@ -23,6 +23,12 @@
 # passes with "under budget".
 threshold 15
 
+# The budgets' toolchain: the last word of the pinned container's zcc version
+# line (tests/results/integration/<game>/toolchain). On a build of any other
+# toolchain (a host build) a figure over the threshold is SKIP, not FAIL
+# (#265): code layout alone moves it. Change it with the container.
+toolchain v22110-51889e5300-20240428
+
 # game         worst     avg
 blobs         4525470  103452
 crumbs        3834621   92024

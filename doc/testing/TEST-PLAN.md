@@ -1333,7 +1333,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
-| T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run. Each check reacts to a mutated copy of its script |
+| T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run; `check.pl` (#265) FAILs a P-01 figure over the threshold on a build of the budgets' toolchain or of an unnamed one, reports it SKIP on a build of another toolchain, and fails on budgets without a `toolchain` line. Each check reacts to a mutated copy of its script |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
 deliberate code write, IV-table write, jump to 0 and panic) before the
@@ -3076,6 +3076,22 @@ copy them). The run, with no wait on game state:
   container build, except the kept figures. Against the old budgets the
   other averages moved by −10.7 % (`default`) to +0.3 %, the other worst
   figures by at most 0.2 %.
+- **Host builds: P-01 over budget is SKIP (#265).** The budgets come from
+  the pinned container's toolchain; on a host build (z88dk 2.4, v23854)
+  code layout alone puts `default`'s figures 8–14 % over its budget
+  (container: +6.6 %), close enough to the threshold that a host run could
+  fail with no engine change. The build's toolchain is the zcc version line
+  that tier I's build cache records (`tests/results/integration/<game>/toolchain`,
+  passed to `check.pl --toolchain`); `budgets.txt` names the budgets' own
+  (`toolchain v22110-51889e5300-20240428`, the line's last word). When the
+  two differ, a figure over the threshold reports `P-01 SKIP not judged,
+  toolchain <v> is not the budgets' <v> (#265): over 15 %: …` with the
+  figures, and does not fail the run; every other P-01 FAIL (busy loop,
+  D-54 probe, no budget) still fails. Builds of the budgets' toolchain (CI,
+  and `NOBUILD=1` runs of container `BUILD_ONLY` caches) are judged as
+  before. P-02 and P-06 are not affected: P-02 has no budget, and P-06
+  compares the heap's high-water mark with the same build's
+  `BUILD_MAX_HEAP_SPRITE_USAGE`. T-lib-06 checks both sides.
 - **History: P-01 budgets were maxima over builds (#216).** Until #217
   fixed D-02, container builds of one commit differed in data layout
   (datagen's output order). The layout
