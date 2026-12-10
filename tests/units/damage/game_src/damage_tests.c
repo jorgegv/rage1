@@ -23,8 +23,10 @@
 // one iteration is one game-loop movement tick, and the hook counts ticks
 // by counting its own calls.
 //
-// Checks go to per-case accumulators, reported through rt at the end (from
-// the GAME_OVER hook in variant simple, whose last phase ends the game).
+// Checks go to per-case accumulators, reported through rt at the end of
+// the first part (from the GAME_OVER hook in variant simple, whose last
+// phase ends the game). U-damage-07 comes last: it ends two more games and
+// is reported from the GAME_OVER / GAME_END hooks.
 //
 // Expected values come from the game data and the documented semantics
 // (doc/DATAGEN.md HERO LIVES/DAMAGE_MODE, doc/GAME-EVENTS.md, TEST-PLAN.md
@@ -101,7 +103,7 @@
 
 uint8_t dmg_keys;
 
-enum { C01, C02, C03, C04, C05, C06, NCASES };
+enum { C01, C02, C03, C04, C05, C06, C07, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -274,11 +276,13 @@ enum {
 #ifdef TEST_VARIANT_advanced
     ST_03, ST_04_AIM, ST_04_WAIT,
 #endif
+    ST_07A_GO, ST_07A_HIT, ST_07B_GO, ST_07B_HIT,
     ST_DONE
 };
 static void report_and_finish( void );
 
 static uint8_t state, wait;
+static uint16_t gtick;			// hook calls in this game
 static uint16_t t_hit;
 static uint8_t hits, ran_once;
 
@@ -437,7 +441,6 @@ static void phase_01( void ) {
             if ( ! lives_changed ) {
                 if ( ++wait > TIMEOUT ) {
                     chk16( C01, hit_no, 0, 4 );	// no hit
-                    state = ST_DONE;
                     report_and_finish();
                 }
                 return;
@@ -476,7 +479,6 @@ static void phase_01( void ) {
         case ST_01_OVER:
             // the loop went on after F_GAME_OVER
             chk( C01, 0, 18 );
-            state = ST_DONE;
             report_and_finish();
             return;
     }
@@ -531,7 +533,6 @@ static void phase_04( void ) {
         if ( ! any ) {
             if ( ++wait > TIMEOUT ) {
                 chk( C04, 0, 1 );	// no enemy hit
-                state = ST_DONE;
                 report_and_finish();
                 return;
             }
@@ -548,7 +549,6 @@ static void phase_04( void ) {
     if ( ! any ) {
         if ( tick - t_hit > IMMUNITY + 1 ) {
             chk( C04, 0, 3 );	// never hurt by the harmful cells
-            state = ST_DONE;
             report_and_finish();
         }
         return;
@@ -559,10 +559,61 @@ static void phase_04( void ) {
     // ticks after the enemy hit); got: the tick of the damage
     if ( tick - t_hit < IMMUNITY || tick - t_hit > IMMUNITY + 1 )
         chk16( C04, tick - t_hit, IMMUNITY, 4 );
-    state = ST_DONE;
     report_and_finish();
 }
 #endif // TEST_VARIANT_advanced
+
+// U-damage-07 (#262): with 1 life, a GAME_END and a hit on the HARMFUL
+// block in the same tick, in both orders, each in a new game: A, the
+// GAME_LOOP rule ends the game before the hit (user flag 0x02); B, the
+// event rule ends it after the hit, on its E_HERO_DIED (user flag 0x04;
+// rules in game_data/flow/Ends.gdata). The game end wins: the loop ends to
+// the GAME_END hook, never the GAME_OVER one, with lives at 0 (never 255)
+// and both flags set (the hit and the GAME_END were in the same tick).
+static void finish_07( void ) {
+    report( C07, "U-damage-07" );
+    state = ST_DONE;
+    rt_done();
+}
+
+static void phase_07( void ) {
+    if ( state == ST_07A_GO || state == ST_07B_GO ) {
+        // the first iteration of a game draws the screen (F_GAME_START)
+        if ( gtick < 3 )
+            return;
+        LIVES = 1;
+#ifdef TEST_VARIANT_advanced
+        HEALTH = ENEMY_DAMAGE - 1;
+#endif
+        place_hero( HB_X, HB_Y );
+        SET_USER_FLAG( state == ST_07A_GO ? 0x02 : 0x04 );
+        wait = 0;
+        state++;	// ST_07x_GO -> ST_07x_HIT
+        return;
+    }
+    // the game went on: no hit, or no GAME_END
+    if ( ++wait > TIMEOUT ) {
+        chk( C07, 0, state == ST_07A_HIT ? 5 : 15 );
+        finish_07();
+    }
+}
+
+// the loop of an U-damage-07 game has ended (over: from the GAME_OVER hook)
+static void end_07( uint8_t over ) {
+    uint8_t base;
+
+    if ( state != ST_07A_HIT && state != ST_07B_HIT )
+        return;
+    base = ( state == ST_07A_HIT ? 0 : 10 );
+    chk( C07, ! over, base + 1 );
+    chk16( C07, LIVES, 0, base + 2 );
+    chk( C07, GET_GAME_FLAG( F_GAME_OVER ), base + 3 );
+    chk( C07, GET_GAME_FLAG( F_GAME_END ), base + 4 );
+    if ( state == ST_07A_HIT )
+        state = ST_07B_GO;
+    else
+        finish_07();
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // report and hooks
@@ -579,12 +630,16 @@ static void report_and_finish( void ) {
     report( C04, "U-damage-04" );
 #endif
     report( C06, "U-damage-06" );
-    rt_done();
+    // U-damage-07 starts each order in a new game: end this one (in
+    // variant simple it has usually ended already)
+    SET_GAME_FLAG( F_GAME_OVER );
+    state = ST_07A_GO;
 }
 
 void dmg_user_game_init( void ) {
     // random backgrounds must not depend on engine timing (TEST-PLAN.md 3.5)
     srand( 1 );
+    gtick = 0;
 
     // USER_GAME_INIT runs once per game: only the first game is tested
     if ( ran_once )
@@ -602,13 +657,14 @@ void dmg_user_game_loop( void ) {
         return;
 
     tick++;
+    gtick++;
     ev = game_state.game_events & ( E_HERO_WAS_HIT | E_HERO_DIED );
     lives_changed = ( LIVES != prev_lives );
     health_changed = ( HEALTH != prev_health );
 
 #ifdef TEST_VARIANT_simple
     // simple mode never raises E_HERO_WAS_HIT (doc/GAME-EVENTS.md)
-    chk( state < ST_02A_HIT ? C06 : state < ST_01_FIRE ? C02 : C01, ! GET_GAME_EVENT( E_HERO_WAS_HIT ), 30 );
+    chk( state < ST_02A_HIT ? C06 : state < ST_01_FIRE ? C02 : state < ST_07A_GO ? C01 : C07, ! GET_GAME_EVENT( E_HERO_WAS_HIT ), 30 );
 #endif
 
     switch ( state ) {
@@ -630,6 +686,12 @@ void dmg_user_game_loop( void ) {
             state = ST_03;
             place_hero( EXI, EYI );
 #endif
+            break;
+        case ST_07A_GO:
+        case ST_07A_HIT:
+        case ST_07B_GO:
+        case ST_07B_HIT:
+            phase_07();
             break;
 #ifdef TEST_VARIANT_simple
         case ST_02A_HIT:
@@ -660,14 +722,21 @@ void dmg_user_game_loop( void ) {
         intrinsic_halt();
 }
 
-// the game is over: the loop has ended (variant simple, U-damage-01)
+// the game is over: the loop has ended (variant simple, U-damage-01; or
+// U-damage-07)
 void dmg_game_over( void ) {
-    if ( state == ST_DONE )
+    if ( state >= ST_07A_GO ) {
+        end_07( 1 );
         return;
+    }
 #ifdef TEST_VARIANT_simple
     // the game ended right after the iteration of the last hit
     chk( C01, state == ST_01_OVER && over_tick_seen, 19 );
 #endif
-    state = ST_DONE;
     report_and_finish();
+}
+
+// the game has ended (U-damage-07)
+void dmg_game_end( void ) {
+    end_07( 0 );
 }

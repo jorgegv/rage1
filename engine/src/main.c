@@ -97,10 +97,12 @@ void main(void)
       run_game_function_menu();
       run_game_function_intro();
       run_main_game_loop();
-      if ( GET_GAME_FLAG( F_GAME_OVER ) ) {
-         run_game_function_game_over();
-      } else {
+      // game end wins: a last-life hit and a GAME_END in the same
+      // game-loop pass set both flags (#262)
+      if ( GET_GAME_FLAG( F_GAME_END ) ) {
          run_game_function_game_end();
+      } else {
+         run_game_function_game_over();
       }
    }
 }
