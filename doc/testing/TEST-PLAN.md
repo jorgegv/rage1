@@ -1258,7 +1258,7 @@ its internals.
 | T-datagen-09 | P2 | `CUSTOM_CHARSET` with `RANGE` not starting at 32 emits the right glyphs and the declared array size (was XFAIL D-25, fixed by #240). As built: ranges none, 32-40, 48-57, 65-90 and 127-127 (the file's last glyph); the MIN/MAX defines (`-defines`), the initialiser count (`-size`) and the glyphs of chars MM..NN (`-glyphs`) pass for all |
 | T-datagen-10 | P3 | `-c` state dump is stable (sorted keys). As built: the dump is identical for `PERL_HASH_SEED` 0..5 (D-02, fixed in #217 with `Data::Dumper`'s `Sortkeys`); `-loads`: it evals back with the parsed screens, items and sounds |
 | T-datagen-11 | P2 | `SOUND <KEY>=<value>` emits `#define SOUND_<KEY>`; a crumb type with `CODESET=0` places its action function in the codeset — XFAIL D-33 (today `'0'` is treated as "home"). As built: `-sound` (the 7 documented events over two lines; in key order since #217 fixed D-02), `-crumb-home` (no CODESET: home), `-crumb-codeset` (in codeset 0's function table and `CODESETS` enabled, XFAIL D-33). Fixing `'0'` alone is not enough: the crumb `CODESET` path never enables `CODESETS`, and the home `all_crumb_types[]` still names the action directly (`.do_action = <fn>`), which a codeset function cannot satisfy |
-| T-datagen-12 | P2 | 48K SUB with `COMPRESS=1` is rejected by datagen with a clear message (or supported end to end) — XFAIL D-17. As built: the rejection (message naming the SUB and `COMPRESS`); `-controls`: the same SUB without COMPRESS on 48K, and with COMPRESS=1 on 128K, are accepted. End-to-end support would need a build and would replace this test |
+| T-datagen-12 | P2 | 48K SUB with `COMPRESS=1` is rejected by datagen with a clear message (or supported end to end) — was XFAIL D-17, fixed (#232: rejected), passes. As built: the rejection (message naming the SUB and `COMPRESS`); `-controls`: the same SUB without COMPRESS on 48K, and with COMPRESS=1 on 128K, are accepted |
 | T-datagen-13 | P2 | a `DATASET home` btile used on a screen of a numbered dataset (D-57, fixed in #203): the dataset source does not define `BTILE_<name>`/`BTILE_ID_<name>` again (`game_data.h` has them, with the home index), a btile only in that dataset keeps its definitions, and the screen's background with the home btile names it by its dataset index (the one its `DECORATION` has, which differs from the home index in the fixture) |
 | T-datagen-14 | P2 | `HOTZONE` state slots (D-63, fixed in #204): a hotzone with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged |
 | T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
@@ -2530,7 +2530,7 @@ maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each cas
 
 | ID | Pri | Kind | Test |
 |---|---|---|---|
-| U-loading-01 | P1 | scn | `sub48`, `sub128`: every SUB runs once at its ORG (or at `RUN_ADDRESS`), with its "press any key" (key injected); compressed SUB decompressed correctly (`sub128` only; D-17); memory at LOAD_ADDRESS/ORG after loading equals the expected bytes (`dump_mem`) |
+| U-loading-01 | P1 | scn | `sub48`, `sub128`: every SUB runs once at its ORG (or at `RUN_ADDRESS`), with its "press any key" (key injected); compressed SUB decompressed correctly (`sub128` only: 48K rejects `COMPRESS=1`, D-17, #232); memory at LOAD_ADDRESS/ORG after loading equals the expected bytes (`dump_mem`) |
 | U-loading-02 | P2 | scn | `sub128`: a SUB loaded at 0x5B00 does not break the ROM loader on 128K (datagen rejects it on 48K) |
 | U-loading-03 | P2 | scr | `scr`/`png`: `LOADING_SCREEN` (`SCR=` and `PNG=`) shown while loading; `WAIT_ANY_KEY` waits |
 | U-loading-04 | P2 | rt | `bindata`: `BINARY_DATA` (compressed and uncompressed, `OFFSET`/`SIZE`, home and codeset): bytes at the symbol equal the source file slice, or its ZX0-compressed form when `COMPRESS=1` (read through the codeset page when in a codeset) |
@@ -3602,7 +3602,7 @@ D-53 (§1).
 | D-14 | tools | `file_to_compressed_bytes` runs the compressor through a shell and ignores its non-zero exit status: a missing compressor dies later with a misleading "Could not open ….zx0", and a compressor that fails but leaves an output file goes unnoticed; it also leaves temp files | code; fixed (#229: the compressor runs without a shell, a non-zero exit dies naming `z88dk-zx0`, the exit status and its stderr, a missing one dies with "could not execute z88dk-zx0", and the temp files live in a `File::Temp->newdir` removed on every return or die) | T-file-01 |
 | D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code | T-banktool-03 |
 | D-16 | loadertool | SUB overlap check treats touching ranges as overlapping; SUBs not checked against loader, main binary or banks | code; fixed (#231: ranges are half-open in both SUB checks; every SUB's load range, and a compressed SUB's decompressed range, must miss the loader [loader ORG, main start) and the main binary, which the loader loads before any SUB; a swapped SUB's ORG range must miss the loader only, the swap back restores main; banks need no check: they are loaded into pages 1, 3, 4, 6, 7, SUBs with page 0 at 0xC000) | T-loader-02 |
-| D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run | T-datagen-12 |
+| D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run; fixed (#232: datagen rejects `COMPRESS=1` on a 48K game, `SINGLE_USE_BLOB: <name>: COMPRESS=1 can only be used in 128K mode games`; `Makefile-48` never compresses SUBs) | T-datagen-12 |
 | D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update); fixed (#233: `timer_reset_all_timers()` sets `last_sec` to `current_time.sec`) | U-game_state-06 |
 | D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not); fixed (#234: `hero_check_tiles_below()` takes the hero's footprint from `HERO_SPRITE_HEIGHT`/`WIDTH`, not from the SP1 sprite's drawn size, which keeps its extra row and column) | U-gfx-01 |
 | D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true"); fixed (#235: 16-bit loop counter) | U-gfx-06, B-02 |
@@ -3713,7 +3713,7 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 2 — tool tests (tier T)**
 
 16. (M) T-datagen-01 … 06 (fixtures per directive family; as built: base fixture plus overlays, `tests/tools/lib/DatagenTest.pm`, §5.1).
-17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01 (fixed, #219), D-02, D-25 (fixed, #240), D-33, D-17; `T-datagen-07-xymax` SKIP #169, a real check since #169).
+17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01 (fixed, #219), D-02, D-25 (fixed, #240), D-33, D-17 (fixed, #232); `T-datagen-07-xymax` SKIP #169, a real check since #169).
 18. (M) T-btile, T-png, T-file, T-config, T-arkos. As built (#141): `tests/tools/T-btile-01.t`, `T-btile-02.t`, `T-png-01.t`, `T-file-01.t`, `T-config-01.t`, `T-arkos-01.t`; each property shown to catch a mutated copy of its module; defects found: D-38 … D-41 (§10).
 19. (M) T-banktool, T-loader, T-bfgen. As built (#142): `tests/tools/T-banktool-01.t` … `-03.t`, `T-loader-01.t`, `T-loader-02.t`, `T-bfgen-01.t`, shared helpers in `tests/tools/lib/BankTest.pm` (temporary trees laid out as the tools read them, tool runs with a time limit); each property shown to catch a mutated copy of its tool; XFAIL D-15, D-16 (fixed, #231), D-35; defects found: D-47 … D-49 (§10; D-47 fixed in #188; D-48 fixed, #189; D-49 fixed, #190). banktool's header lists the dataset bank preference as (1, 3, 7, 6, 4), but it fills banks in sorted order (1, 3, 4, 6, 7); the tests do not depend on either order.
 20. (S) T-mapgen, T-btilegen, T-png2scr. As built (#143): `tests/tools/T-mapgen-01.t`, `T-mapgen-02.t`, `T-btilegen-01.t`, `T-png2scr-01.t` (§5.4); each property shown to catch a mutated copy of its tool; XFAIL D-40 (fixed by #181: PASS); defects found: D-50 (fixed, #191), D-51 (fixed, #192).
@@ -3959,7 +3959,7 @@ sections named in each heading.
 - [ ] T-datagen-09 `CUSTOM_CHARSET` range not starting at 32 (D-25, fixed by #240)
 - [ ] T-datagen-10 Stable `-c` state dump
 - [ ] T-datagen-11 `SOUND` defines; crumb action with `CODESET=0` (XFAIL D-33)
-- [ ] T-datagen-12 48K compressed SUB rejected (XFAIL D-17)
+- [ ] T-datagen-12 48K compressed SUB rejected (D-17 fixed, #232)
 - [ ] T-datagen-13 Home btile on a numbered-dataset screen (D-57, #203)
 - [ ] T-datagen-14 Hotzone state slots: `ACTIVE=0` starts inactive (D-63, #204)
 - [ ] T-datagen-15 Hero `LIVES MAX_LIVES`: define and validation (#175)
@@ -4126,7 +4126,7 @@ sections named in each heading.
 
 #### loading
 
-- [ ] U-loading-01 SUBs run; compressed SUB (D-17)
+- [ ] U-loading-01 SUBs run; compressed SUB (128K only, D-17 fixed, #232)
 - [ ] U-loading-02 SUB at 0x5B00 on 128K
 - [ ] U-loading-03 Loading screen; wait for key
 - [ ] U-loading-04 `BINARY_DATA` contents
