@@ -296,10 +296,12 @@ the run directory.
 
 Builds are serial (the build system uses one shared `build/` directory and
 writes artifacts to the repository root). Parallel builds need per-build
-output directories and no fixed `/tmp` paths (`/tmp/screen.scr`,
-`/tmp/game_data.dep` in `Makefile.common`); that is an optional
-build-system change (task 45; a version exists on `cpc_banked_bringup`,
-"Task 7").
+output directories; that is an optional build-system change (task 45; a
+version exists on `cpc_banked_bringup`, "Task 7"). The fixed `/tmp` paths
+builds used to write (`/tmp/screen.scr`, `/tmp/game_data.dep`,
+`/tmp/build-<game>.log`, `/tmp/all-test-builds.log`) are gone since #268:
+they are now under `build/generated/` and `build/`, so builds in separate
+trees no longer share files.
 
 ### 3.3 Entry points and result accounting
 
