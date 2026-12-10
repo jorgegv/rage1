@@ -43,7 +43,9 @@ SPRITE_END=$( echo FFFF | hex2dec )
 INT_KEY=interrupts_128
 INT_START=$( perl -MYAML -e "my \$c=YAML::LoadFile('etc/rage1-config.yml'); my \$v=\$c->{'$INT_KEY'}{'iv_table_addr'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" )
 INT_END=$(( $( perl -MYAML -e "my \$c=YAML::LoadFile('etc/rage1-config.yml'); my \$v=\$c->{'$INT_KEY'}{'base_code_address'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" ) - 1 ))
-HEAP_START=$(( 22576 + DATASET_MAX_SIZE ))
+# dataset buffer: where the engine decompresses datasets (dataset.h)
+DATASET_BASE=$( printf "%d" "$( awk '$1 == "#define" && $2 == "BANKED_DATASET_BASE_ADDRESS" { print $3 }' engine/include/rage1/dataset.h )" )
+HEAP_START=$(( DATASET_BASE + DATASET_MAX_SIZE ))
 HEAP_END=$(( INT_START - 1 ))
 
 echo "BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]"
@@ -51,7 +53,7 @@ echo
 printf "  %-12s  %-5s  %-5s  %5s\n" SECTION START END SIZE
 
 printf "  %-12s  \$%04x  \$%04x  %5d\n" screen 16384 23295 6912
-printf "  %-12s  \$%04x  \$%04x  %5d\n" databuf 22576 $(( 22576 + DATASET_MAX_SIZE - 1 )) $DATASET_MAX_SIZE
+printf "  %-12s  \$%04x  \$%04x  %5d\n" databuf $DATASET_BASE $(( DATASET_BASE + DATASET_MAX_SIZE - 1 )) $DATASET_MAX_SIZE
 printf "  %-12s  \$%04x  \$%04x  %5d\n" heap $HEAP_START $HEAP_END $(( HEAP_END - HEAP_START + 1 ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" intstk $INT_START $INT_END $(( INT_END - INT_START + 1 ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" startup $STARTUP_START $STARTUP_END $(( STARTUP_END - STARTUP_START + 1 ))
