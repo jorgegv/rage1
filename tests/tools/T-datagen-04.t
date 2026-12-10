@@ -149,6 +149,8 @@ my @cases = (
         qr/The screen name __EVENTS__ is reserved/ ],
 
     # missing mandatory values
+    [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
+        qr/Game Config: ZX_TARGET not defined, it must be set to 48 or 128/ ],
     [ 'missing-btile-rows', sub { edit_file( $_[0], 'btiles/Block.gdata', qr/^\tROWS\t1\n/m, '' ) },
         qr/Btile 'Block' has no ROWS/ ],
     [ 'missing-btile-pixels-count', sub { edit_file( $_[0], 'btiles/Block.gdata', qr/^\tPIXELS\t.*\n/m, '' ) },

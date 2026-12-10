@@ -450,7 +450,7 @@ tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*ZX_TARGET[[:space:]]+)128$/\
 tb_invalid B-03@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' build \
     'ZX_TARGET must be configured'
 tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' data \
-    'ZX_TARGET'
+    'Game Config: ZX_TARGET not defined, it must be set to 48 or 128'
 tb_account invalid
 
 tb_external

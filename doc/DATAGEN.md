@@ -549,6 +549,17 @@ END_HERO
   pressed.  If it is 0 or not defined (the default), the user will have to
   release the fire button and press again in order to shoot the next bullet.
 
+  Shot direction: a bullet travels, horizontally or vertically only, in the
+  direction the hero faces: the direction keys last held while it was
+  alive, even when an obstacle or the game area border stopped it (down at
+  game start and after losing a life, until a direction key is held). When
+  those keys are a diagonal, the shot is horizontal, and this is intended:
+  holding up+left or down+left shoots left, up+right or down+right shoots
+  right, even when an obstacle lets the hero move only vertically. Such a
+  shot is exactly a plain left or right shot (same starting point, beside
+  the hero and vertically centred on it, `DX` steps, `SPRITE_FRAME_LEFT` or
+  `SPRITE_FRAME_RIGHT`).
+
 ### GAME_CONFIG data
 
 * This element contains miscelaneous game configuration which is related to
@@ -592,8 +603,9 @@ END_GAME_CONFIG
 
 * `NAME`: the name of the game (Imagine :-)
 
-* `ZX_TARGET`: set this to `48` or `128` to compile in those modes. `128`
-  mode includes automatic memory banking of assets.
+* `ZX_TARGET`: mandatory, set this to `48` or `128` to compile in those
+  modes. `128` mode includes automatic memory banking of assets. A game
+  without `ZX_TARGET` is a build error.
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.

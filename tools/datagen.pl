@@ -2750,8 +2750,8 @@ sub check_game_config_is_valid {
             $errors++;
         }
     } else {
-        $game_config->{'zx_target'} = '48';
-        warn "Game Config: 'zx_target' not defined - building for 48K mode\n";
+        warn "Game Config: ZX_TARGET not defined, it must be set to 48 or 128\n";
+        $errors++;
     }
     if ( defined( $game_config->{'screen'} ) and defined( $game_config->{'screen'}{'initial'} ) and not exists( $screen_name_to_index{ $game_config->{'screen'}{'initial'} } ) ) {
         warn "Game Config: SCREEN: undefined INITIAL screen '$game_config->{screen}{initial}'\n";
