@@ -41,7 +41,7 @@ sub btile_read_png_tiledefs {
         $linecount++;
         chomp $line;
         $line =~ s/#.*$//g;		# remove comments
-        next if $line =~ m/^$/;		# skip line if empty
+        next if $line =~ m/^\s*$/;	# skip line if empty or blanks only
         $line =~ s/\s+/ /g;		# replace multiple spaces with one
 
         # get fields - type and metadata may be empty
@@ -63,7 +63,7 @@ sub btile_read_png_tiledefs {
             die "$tiledef_file:$linecount: height must be an integer value\n";
 
         my $default_type = lc( $type || 'obstacle' );
-        grep { $default_type } qw( obstacle item decoration crumb ) or
+        grep { $_ eq $default_type } qw( obstacle item decoration crumb harmful ) or
             die "$tiledef_file:$linecount: '$type' is not a valid BTILE type\n";
 
         # validate and process the metadata

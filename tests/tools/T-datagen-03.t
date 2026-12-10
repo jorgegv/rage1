@@ -13,8 +13,9 @@
 # Hexadecimal values of the LIVES_*/ENEMIES_* checks, TRACKER_PLAY_FX and the
 # WARP_TO_SCREEN hero position must reach the tables as written (D-64, #206).
 #
-# An unknown CHECK or DO name must be rejected by datagen with the file and
-# line: XFAIL D-13 (today datagen accepts it and the C compiler fails later).
+# An unknown CHECK or DO name, in a screen rule or a game events (__EVENTS__)
+# rule, must be rejected by datagen with the file and line (D-13, fixed by
+# #228: datagen accepted it and the C compiler failed later).
 
 use strict;
 use warnings;
@@ -174,18 +175,23 @@ sub rule_text {
     is( scalar @alines, 2, 'hex values: action table has two entries' );
 }
 
-# unknown names: rejected with file and line (D-13)
-for my $case ( [ 'check', 'CHECK NO_SUCH_CHECK 1', 'DO END_OF_GAME' ], [ 'action', 'DO NO_SUCH_ACTION 1' ] ) {
-    my ( $what, @lines ) = @$case;
+# unknown names: rejected with file and line (D-13, #228), in a screen rule and
+# in a game events rule; the unknown name is on line 4 of the rule file
+my @events = ( 'SCREEN __EVENTS__', 'CHECK GAME_EVENT_HAPPENED 1' );
+for my $case (
+    [ 'screen', 'CHECK', 'NO_SUCH_CHECK', rule_text( 'CHECK NO_SUCH_CHECK 1', 'DO END_OF_GAME' ) ],
+    [ 'screen', 'DO', 'NO_SUCH_ACTION', rule_text( 'DO NO_SUCH_ACTION 1' ) ],
+    [ 'game events', 'CHECK', 'NO_SUCH_CHECK', join( '', "BEGIN_RULE\n", map( { "\t$_\n" } @events, 'CHECK NO_SUCH_CHECK 1', 'DO END_OF_GAME' ), "END_RULE\n" ) ],
+    [ 'game events', 'DO', 'NO_SUCH_ACTION', join( '', "BEGIN_RULE\n", map( { "\t$_\n" } @events, 'DO NO_SUCH_ACTION 1' ), "END_RULE\n" ) ],
+) {
+    my ( $where, $keyword, $name, $text ) = @$case;
     my $tmp = flow_game();
-    write_file( $tmp, 'flow/Rules.gdata', rule_text( @lines ) );
+    write_file( $tmp, 'flow/Rules.gdata', $text );
     my $res = run_datagen( $tmp );
-    TODO: {
-        local $TODO = 'D-13: unknown flow CHECK/ACTION names are not rejected by datagen';
-        isnt( $res->{status}, 0, "unknown $what name: datagen fails" );
-        like( $res->{err}, qr/NO_SUCH_\U$what\E/, "unknown $what name: message names it" );
-        like( $res->{err}, qr{flow/Rules\.gdata, line 4\b}, "unknown $what name: message names file and line" );
-    }
+    isnt( $res->{status}, 0, "unknown $keyword name in a $where rule: datagen fails" );
+    like( $res->{err}, qr{^RULE: \S*flow/Rules\.gdata, line 4: unknown $keyword name '$name'$}m,
+        "unknown $keyword name in a $where rule: message names it, the file and the line" );
+    like( $res->{err}, qr/^\*\*\* 1 errors were found in configuration$/m, "unknown $keyword name in a $where rule: one error" );
 }
 
 done_testing();
