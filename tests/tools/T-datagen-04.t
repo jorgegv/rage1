@@ -8,8 +8,7 @@
 # consistency errors that name neither today are not required to.
 #
 # Known defects are TODO cases: D-26 (more than 16 items), D-34 (BINARY_DATA
-# CODESET not validated), and two found by this test:
-#   D-44 (#185)  duplicate btile, sprite, screen and item names accepted
+# CODESET not validated), and one found by this test:
 #   D-45 (#186)  a block left open at the end of a file is not reported: parsing
 #                continues into the next file, and at the end of the input the open
 #                block is dropped silently
@@ -111,13 +110,17 @@ my @cases = (
     [ 'dup-sub', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000', 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xD000' ) },
         qr/SINGLE_USE_BLOB: s1: duplicate SUB name/ ],
     [ 'dup-btile', sub { copy_of( $_[0], 'btiles/Block.gdata', 'btiles/Block2.gdata' ) },
-        qr/Block/, undef, 'D-44 (#185): duplicate btile name accepted' ],
+        qr/BTILE: .*duplicate BTILE name 'Block'/, [ 'btiles/Block2.gdata', 2 ] ],
     [ 'dup-sprite', sub { copy_of( $_[0], 'sprites/Hero.gdata', 'sprites/Hero2.gdata' ) },
-        qr/Hero/, undef, 'D-44 (#185): duplicate sprite name accepted' ],
+        qr/SPRITE: .*duplicate SPRITE name 'Hero'/, [ 'sprites/Hero2.gdata', 2 ] ],
     [ 'dup-screen', sub { copy_of( $_[0], $SCR, 'map/Main2.gdata' ) },
-        qr/Main/, undef, 'D-44 (#185): duplicate screen name accepted' ],
+        qr/SCREEN: .*duplicate SCREEN name 'Main'/, [ 'map/Main2.gdata', 2 ] ],
     [ 'dup-item', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Key BTILE=Block ROW=8 COL=8', 'ITEM NAME=Key BTILE=Block ROW=9 COL=9' ) },
-        qr/Key/, undef, 'D-44 (#185): duplicate item name accepted' ],
+        qr/ITEM: .*duplicate ITEM name 'Key'/, [ $SCR, 7 ] ],
+    [ 'dup-crumb-type', sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill BTILE=Block', 'CRUMB_TYPE NAME=Pill BTILE=Block' ) },
+        qr/CRUMB_TYPE: .*duplicate CRUMB_TYPE name 'Pill'/, [ $GC, 8 ] ],
+    [ 'dup-tracker-song', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', song( $_[0] ), song( $_[0] ) ) },
+        qr/TRACKER_SONG: .*duplicate TRACKER_SONG name 's'/, [ $GC, 9 ] ],
 
     # out-of-range values
     [ 'range-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t64" ) },

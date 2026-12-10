@@ -19,9 +19,11 @@
 #  - options: --game-area-top/left offset ROW/COL (cells; the HOTZONE X/Y
 #    offset is checked by T-mapgen-01); --generate-check-map; without --auto-hotzones only drawn
 #    hotzones exist, a drawn one across a border is split in two with warp
-#    rules; --hotzone-color; --auto-hotzone-width; --auto-hotzones on a border
-#    with no background hole gives no hotzone ("tries to find holes between
-#    screens", MAPGEN.md: XFAIL D-51 (#192): the border is never checked).
+#    rules; --hotzone-color; --auto-hotzone-width; --auto-hotzones puts
+#    hotzones only over holes of the background colour in a border ("tries to
+#    find holes between screens", MAPGEN.md): none on a walled border, one
+#    over the gap only on a border with one gap, none when
+#    --auto-hotzone-bgcolor is a colour the gap is not.
 
 use strict;
 use warnings;
@@ -219,11 +221,31 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     draw_map( "$dir/map.png", 128, 48, map { [ $_, 7, @WALL ], [ $_, 8, @WALL ] } 0 .. 5 );
     my $res = mapgen( $dir, @STD, '--auto-hotzones', 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, 'walled border: exit 0' ) or diag( $res->{'all'} );
-    TODO: {
-        local $TODO = 'D-51 (#192): --auto-hotzones never looks for background holes (mapgen.pl:1393-1424 adds the whole border; --auto-hotzone-bgcolor unused)';
-        unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/HOTZONE/, 'walled border: no HOTZONE' );
-        unlike( gdata( $dir, 'flow/AutoScreen_000_000.gdata' ), qr/WARP_TO_SCREEN/, 'walled border: no warp rule' );
-    }
+    unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ) . gdata( $dir, 'map/AutoScreen_000_001.gdata' ), qr/HOTZONE/, 'walled border: no HOTZONE' );
+    unlike( gdata( $dir, 'flow/AutoScreen_000_000.gdata' ) . gdata( $dir, 'flow/AutoScreen_000_001.gdata' ), qr/WARP_TO_SCREEN/, 'walled border: no warp rule' );
+}
+
+# --auto-hotzones on a border walled but for a gap at cell rows 2-3 (y 16-31):
+# one hotzone each side, over the gap only, with its warp rule
+{
+    my $dir = new_dir();
+    draw_map( "$dir/map.png", 128, 48, map { [ $_, 7, @WALL ], [ $_, 8, @WALL ] } 0, 1, 4, 5 );
+    my $res = mapgen( $dir, @STD, '--auto-hotzones', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'border with a gap: exit 0' ) or diag( $res->{'all'} );
+    my @hz0 = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+(X=\d+ Y=\d+ PIX_WIDTH=\d+ PIX_HEIGHT=\d+)/mg;
+    my @hz1 = gdata( $dir, 'map/AutoScreen_000_001.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+(X=\d+ Y=\d+ PIX_WIDTH=\d+ PIX_HEIGHT=\d+)/mg;
+    is( join( ' / ', @hz0, @hz1 ), 'X=56 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16 / X=0 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16',
+        'border with a gap: one hotzone each side, over the gap only' );
+    my @warp0 = gdata( $dir, 'flow/AutoScreen_000_000.gdata' ) =~ /WARP_TO_SCREEN (DEST_SCREEN=\S+ DEST_HERO_X=\d+)/g;
+    my @warp1 = gdata( $dir, 'flow/AutoScreen_000_001.gdata' ) =~ /WARP_TO_SCREEN (DEST_SCREEN=\S+ DEST_HERO_X=\d+)/g;
+    is( join( ' / ', @warp0, @warp1 ), 'DEST_SCREEN=AutoScreen_000_001 DEST_HERO_X=8 / DEST_SCREEN=AutoScreen_000_000 DEST_HERO_X=40',
+        'border with a gap: one warp rule each side' );
+
+    # the gap is black: with another background colour it is no hole
+    $res = mapgen( $dir, @STD, '--auto-hotzones', '--auto-hotzone-bgcolor', '0000FF', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, '--auto-hotzone-bgcolor 0000FF: exit 0' ) or diag( $res->{'all'} );
+    unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ) . gdata( $dir, 'map/AutoScreen_000_001.gdata' ), qr/HOTZONE/,
+        '--auto-hotzone-bgcolor 0000FF: a black gap is no hole, no HOTZONE' );
 }
 
 done_testing();

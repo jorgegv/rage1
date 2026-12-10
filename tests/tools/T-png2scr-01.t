@@ -22,10 +22,10 @@
 #    PAPER) and comparing with the image read with GD; a cell with black is
 #    expected with PAPER black (black is preferred as PAPER, PNGFileUtils).
 #    It runs with PERL_HASH_SEED 0 and 1 (PERL_PERTURB_KEYS=2, so the
-#    result does not depend on the environment): outside the tie cells the
-#    outputs must be equal; tie cells render right: XFAIL D-40 (#181) (the
-#    bitmap and the attribute break the tie separately; 8 of the 16 tie-cell
-#    renders are wrong on Perl 5.44, a correct png2scr gives 0 for any seed).
+#    result does not depend on the environment): every cell, tie cells
+#    included, must render right and the outputs must be equal (D-40, #181:
+#    the bitmap and the attribute broke the tie separately, by hash order; 8
+#    of the 16 tie-cell renders were wrong on Perl 5.44).
 
 use strict;
 use warnings;
@@ -150,7 +150,7 @@ sub render_problems {
     return ( [ sort keys %wrong ], [ sort keys %paper ] );
 }
 
-my ( %out, $tie_wrong );
+my %out;
 foreach my $seed ( 0 .. 1 ) {
     unlink( "$tmp/dense.scr" );
     my $res = png2scr( { PERL_HASH_SEED => $seed, PERL_PERTURB_KEYS => 2 }, 'dense.png', 'dense.scr' );
@@ -159,22 +159,11 @@ foreach my $seed ( 0 .. 1 ) {
     is( length( $scr ), 6912, "dense, seed $seed: 6912 bytes" );
     $scr .= "\0" x ( 6912 - length( $scr ) ) if length( $scr ) < 6912;
     my ( $wrong, $paper ) = render_problems( $scr );
-    is( join( ' ', grep { !$tie{ $_ } } @$wrong ), '', "dense, seed $seed: every cell but the ties renders as the image" );
+    is( join( ' ', @$wrong ), '', "dense, seed $seed: every cell, the 8 ties included, renders as the image" );
     is( join( ' ', @$paper ), '', "dense, seed $seed: cells with black have PAPER black" );
-    $tie_wrong += grep { $tie{ $_ } } @$wrong;
-    # the output with the tie cells blanked
-    foreach my $cell ( keys %tie ) {
-        my ( $r, $c ) = split( /,/, $cell );
-        substr( $scr, scr_offset( 8 * $r + $_, $c ), 1 ) = "\0" for 0 .. 7;
-        substr( $scr, 6144 + 32 * $r + $c, 1 ) = "\0";
-    }
     $out{ $scr }++;
 }
-is( scalar( keys %out ), 1, 'dense: outside the tie cells, the same output for hash seeds 0 and 1' );
-TODO: {
-    local $TODO = 'D-40 (#181): equal-count colours: bitmap and attribute may disagree (PNGFileUtils.pm:161 sort)';
-    is( $tie_wrong, 0, 'dense: the 8 tie cells render right for hash seeds 0 and 1' );
-}
+is( scalar( keys %out ), 1, 'dense: the same output for hash seeds 0 and 1' );
 
 ######## errors
 

@@ -125,6 +125,10 @@ my @c_banked_data_128_lines;
 my $forced_build_target;
 my %conditional_build_features;
 
+# errors found while reading the input (duplicate names), counted by
+# run_consistency_checks
+my $input_errors = 0;
+
 ######################################################
 ## Configuration syntax definitions and lists
 ######################################################
@@ -180,6 +184,17 @@ sub optional_hex_decode {
         return hex( $1 );
     }
     return $value;
+}
+
+# reports a name that is already in a name-to-index map: the map would be
+# silently overwritten
+sub check_name_is_new {
+    my ( $kind, $name_to_index, $name, $file, $line ) = @_;
+    return if not defined( $name );
+    if ( exists( $name_to_index->{ $name } ) ) {
+        warn "$kind: $file, line $line: duplicate $kind name '$name'\n";
+        $input_errors++;
+    }
 }
 
 sub read_input_data {
@@ -287,6 +302,7 @@ sub read_input_data {
             } elsif ( $state eq 'BTILE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( 'BTILE', \%btile_name_to_index, $1, $file, $current_line );
                     $cur_btile->{'name'} = $1;
                     next;
                 }
@@ -368,6 +384,7 @@ sub read_input_data {
             } elsif ( $state eq 'SPRITE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( 'SPRITE', \%sprite_name_to_index, $1, $file, $current_line );
                     $cur_sprite->{'name'} = $1;
                     next;
                 }
@@ -462,6 +479,8 @@ sub read_input_data {
             } elsif ( $state eq 'SCREEN' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( 'SCREEN', \%screen_name_to_index, $1, $file, $current_line )
+                        if not $screen_patching;
                     $cur_screen->{'name'} = $1;
                     next;
                 }
@@ -578,6 +597,7 @@ sub read_input_data {
                         map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
                         split( /\s+/, $args )
                     };
+                    check_name_is_new( 'ITEM', \%item_name_to_index, $item->{'name'}, $file, $current_line );
                     $item->{'screen'} = $cur_screen->{'name'};
                     my $item_index = scalar( @all_items );
                     push @all_items, $item;
@@ -981,6 +1001,8 @@ sub read_input_data {
                         $item->{'required_items'} = 0;
                     }
 
+                    check_name_is_new( 'CRUMB_TYPE', \%crumb_type_name_to_index, $item->{'name'}, $file, $current_line );
+
                     # add the crumb type to the global list
                     my $index = scalar( @all_crumb_types );
                     push @all_crumb_types, $item;
@@ -1040,6 +1062,7 @@ sub read_input_data {
                     if ( not defined( $item->{'file'} ) ) {
                         die "TRACKER_SONG: $file, line $current_line: missing FILE argument\n";
                     }
+                    check_name_is_new( 'TRACKER_SONG', $game_config->{'tracker'}{'song_index'} // {}, $item->{'name'}, $file, $current_line );
                     my $index = defined( $game_config->{'tracker'}{'songs'} ) ?
                         scalar( @{ $game_config->{'tracker'}{'songs'} } ) : 0;
                     $item->{'song_index'} = $index;
@@ -2878,6 +2901,7 @@ sub check_game_config_is_valid {
 # this function is called from main
 sub run_consistency_checks {
     my $errors = 0;
+    $errors += $input_errors;
     $errors += check_game_config_is_valid;
     $errors += check_screen_sprites_are_valid;
     $errors += check_screen_btiles_are_valid;
