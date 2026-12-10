@@ -71,7 +71,8 @@ RUN_ADDRESS.
   SUB will be allowed in both modes.
 
 - If COMPRESS is 1, then the binary will be stored compressed with ZX0, and
-  decompressed to ORG_ADDRESS before being executed.
+  decompressed to ORG_ADDRESS before being executed.  COMPRESS=1 is only
+  allowed in 128K mode.
 
 ## Loadertool changes
 

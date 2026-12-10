@@ -10,6 +10,10 @@
 	GAME_FUNCTION	TYPE=GAME_OVER	NAME=bk_cs_game_over	FILE=bk_codeset.c CODESET=0
 	GAME_FUNCTION	TYPE=CUSTOM	NAME=bk_cs_f0		FILE=bk_codeset.c CODESET=0
 	GAME_FUNCTION	TYPE=CUSTOM	NAME=bk_cs_f1		FILE=bk_codeset.c CODESET=0
+	// crumb type with its action in codeset 0 (U-banking-07, #248); its
+	// crumb is on Screen03, never visited (the guest calls the engine's
+	// crumb_was_grabbed() itself)
+	CRUMB_TYPE	NAME=CsPill BTILE=Mark2 ACTION_FUNCTION=bk_cs_crumb FILE=bk_codeset.c CODESET=0
 	CUSTOM_STATE_DATA	SIZE=8
 	// Arkos2 tracker (U-banking-06: ISR banked calls); the song of
 	// games/default (menu_song)
