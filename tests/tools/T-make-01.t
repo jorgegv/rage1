@@ -13,10 +13,10 @@
 #   -compress  abc (COMPRESS=1) gets its .zx0
 #   -plain     ef (no COMPRESS) gets its .bin
 #   -prefix    ab (no COMPRESS), whose name is a prefix of abc's, gets its
-#              .bin — XFAIL #212 (D-90: 'NAME=ab' also matches 'NAME=abc')
+#              .bin (#212, D-90: the grep matched name prefixes)
 #   -comment   cd (no COMPRESS), with a commented-out SINGLE_USE_BLOB line
-#              for the same name that has COMPRESS=1, gets its .bin — XFAIL
-#              #212 (D-90: comment lines match too)
+#              for the same name that has COMPRESS=1, gets its .bin (#212,
+#              D-90: the grep matched comment lines)
 # SKIP if z88dk-appmake is not on PATH.
 
 use strict;
@@ -81,10 +81,7 @@ sub tap_data {
 
 is( tap_data( "$tmp/sub_abc.tap" ), 'zx0 abc', 'T-make-01-compress: abc (COMPRESS=1) is packaged compressed' );
 is( tap_data( "$tmp/sub_ef.tap" ), 'uncompressed sub ef', 'T-make-01-plain: ef (no COMPRESS) is packaged uncompressed' );
-TODO: {
-    local $TODO = '#212 (D-90): the COMPRESS grep matches name prefixes and comment lines';
-    is( tap_data( "$tmp/sub_ab.tap" ), 'uncompressed sub ab', 'T-make-01-prefix: ab (no COMPRESS, prefix of abc) is packaged uncompressed' );
-    is( tap_data( "$tmp/sub_cd.tap" ), 'uncompressed sub cd', 'T-make-01-comment: cd (no COMPRESS, a commented-out COMPRESS=1 line) is packaged uncompressed' );
-}
+is( tap_data( "$tmp/sub_ab.tap" ), 'uncompressed sub ab', 'T-make-01-prefix: ab (no COMPRESS, prefix of abc) is packaged uncompressed' );
+is( tap_data( "$tmp/sub_cd.tap" ), 'uncompressed sub cd', 'T-make-01-comment: cd (no COMPRESS, a commented-out COMPRESS=1 line) is packaged uncompressed' );
 
 done_testing();
