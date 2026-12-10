@@ -18,8 +18,9 @@
 # "f()" calling memory_call_banked_function(ID), one with signature S gets
 # one argument per aNN component (a8: uint8_t, a16: uint16_t) and calls
 # memory_call_banked_function_S.  Supported signatures are those with a
-# trampoline in engine/include/rage1/memory.h; an unsupported one must be
-# rejected at generation time — XFAIL D-35.
+# trampoline in engine/include/rage1/memory.h; an unsupported one is
+# rejected at generation time, even for a function whose build_dependency is
+# not met (D-35, fixed in #250).
 
 use strict;
 use warnings;
@@ -120,18 +121,38 @@ my $fixture = "$FindBin::Bin/fixtures/bfgen/unsupported-signature.yml";
 my @fx = entries( $fixture );
 ok( ( grep { defined $_->{'signature'} and !$supported{ $_->{'signature'} } } @fx ), 'fixture: has an unsupported signature' );
 
-# the same fixture with the signature replaced by a supported one is accepted
-my $ok_cfg = File::Temp->new( TMPDIR => 1 );
-print $ok_cfg slurp( $fixture ) =~ s/signature: a16_a16_r8/signature: a16/r;
-close( $ok_cfg );
-my $res = generate( "$ok_cfg" );
-is( $res->{'status'}, 0, 'fixture with a16: accepted' );
-
-$res = generate( $fixture );
-TODO: {
-    local $TODO = 'D-35: generate_banked_function_defs.pl does not validate signatures';
-    isnt( $res->{'status'}, 0, 'unsupported signature: rejected at generation time' );
-    like( $res->{'err'}, qr/two_args_function|a16_a16_r8/, 'unsupported signature: message names the function or signature' );
+# the fixture with its signature replaced by $sig (and an optional
+# build_dependency line added after it), as a temporary file
+sub fixture_with {
+    my ( $sig, $dep ) = @_;
+    my $tmp = File::Temp->new( TMPDIR => 1 );
+    my $line = "signature: $sig" . ( defined $dep ? "\n    build_dependency: $dep" : '' );
+    print $tmp slurp( $fixture ) =~ s/signature: a16_a16_r8/$line/r;
+    close( $tmp );
+    return $tmp;
 }
+
+# every signature with a trampoline in memory.h is accepted
+for my $sig ( sort keys %supported ) {
+    my $res = generate( fixture_with( $sig ) );
+    is( $res->{'status'}, 0, "fixture with $sig: accepted" );
+    is( $res->{'err'}, '', "fixture with $sig: no warnings or errors" );
+}
+
+# an unsupported signature is rejected at generation time (D-35), with a
+# message naming the function and the signature, and nothing is written
+sub rejected {
+    my ( $name, $res, $sig ) = @_;
+    isnt( $res->{'status'}, 0, "$name: rejected at generation time" );
+    like( $res->{'err'}, qr/two_args_function.*'\Q$sig\E'/, "$name: message names the function and the signature" );
+    ok( !defined $res->{'asm'} && !defined $res->{'h'}, "$name: no table or header written" );
+}
+rejected( 'unsupported signature a16_a16_r8', generate( $fixture ), 'a16_a16_r8' );
+rejected( "unsupported signature $_", generate( fixture_with( $_ ) ), $_ ) for qw( a8 a16_r8 a16_a8 r8 A16 );
+
+# also when the function is not generated for this build (its
+# build_dependency is not in features.h): the config is wrong either way
+rejected( 'unsupported signature with an unmet build_dependency',
+    generate( fixture_with( 'a16_a16_r8', 'BUILD_FEATURE_TRACKER' ) ), 'a16_a16_r8' );
 
 done_testing();

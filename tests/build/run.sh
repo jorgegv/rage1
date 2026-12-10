@@ -47,6 +47,12 @@
 #   NOBUILD=1 FULL=1     no builds: boots and accounts only the forced builds
 #                        an earlier BUILD_ONLY=1 run left unaccounted; a
 #                        missing build is CASE B-21-run@<tag> FAIL
+#
+# test-fast (TEST-PLAN.md §9) runs tier B in two parallel jobs, #251:
+#   PART=native          only the native-target builds of games/
+#   PART=variants        only the other runs (release, noweapon, template,
+#                        maxds, invalid, external, repro; with FULL=1 B-21)
+#   PART unset           every run, as above
 
 set -euo pipefail
 
@@ -57,6 +63,7 @@ RESULTS=tests/results/build
 FULL=${FULL:-0}
 BUILD_ONLY=${BUILD_ONLY:-0}
 NOBUILD=${NOBUILD:-0}
+PART=${PART:-}
 BOOT_FRAMES=3000    # B-21: JNEXT frame bound for reaching main()
 RELEASE_GAMES="minimal default"
 NOWEAPON_GAMES="default default_jsp"
@@ -490,6 +497,11 @@ tb_forced_nobuild() {
 
 rc=0
 
+case "$PART" in
+    ''|native|variants) ;;
+    *) tl_err "PART must be native or variants (or unset for every run): '$PART'"; exit 1 ;;
+esac
+
 if [ "$NOBUILD" = 1 ]; then
     if [ "$FULL" != 1 ]; then
         tl_err "NOBUILD=1 only boots B-21's forced builds: it needs FULL=1"
@@ -500,12 +512,19 @@ if [ "$NOBUILD" = 1 ]; then
     exit $rc
 fi
 
-for game in $(ls -1 games); do
-    if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
-    tb_build "$game" make -s "build-$game"
-    if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi
-    tb_account "$game"
-done
+if [ "$PART" != variants ]; then
+    for game in $(ls -1 games); do
+        if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
+        tb_build "$game" make -s "build-$game"
+        if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi
+        tb_account "$game"
+    done
+fi
+
+if [ "$PART" = native ]; then
+    tl_summary || rc=1
+    exit $rc
+fi
 
 for game in $RELEASE_GAMES; do
     if tb_stage_release "$game"; then

@@ -36,6 +36,20 @@ my %typecast = (
     'a16'	=> 'uint16_t',
 );
 
+# signatures with a memory_call_banked_function_<signature>() trampoline in
+# engine/include/rage1/memory.h; a function without signature uses
+# memory_call_banked_function()
+my @supported_signatures = qw( a16 a16_a8_r8 );
+
+# reject unsupported signatures here instead of at compile time
+foreach my $f ( @{ $cfg->{'banked_functions'} } ) {
+    next if not defined( $f->{'signature'} );
+    if ( not grep { $_ eq $f->{'signature'} } @supported_signatures ) {
+        die sprintf( "Banked function '%s': unsupported signature '%s' (supported: %s, or no signature)\n",
+            $f->{'name'}, $f->{'signature'}, join( ', ', @supported_signatures ) );
+    }
+}
+
 # filter out the functions that need to be generated
 my @functions = grep { 
     not defined( $_->{'build_dependency'} ) or
