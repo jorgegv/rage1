@@ -50,6 +50,7 @@
 #include "rage1/dataset.h"
 #include "rage1/sprite.h"
 #include "rage1/interrupts.h"
+#include "rage1/btile.h"
 
 #include "game_data.h"
 
@@ -100,9 +101,9 @@ static int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
 #define B_OFF_Y		( ( HERO_H - B_H ) / 2 )
 
 // Game area (GAME_AREA in the common Game.gdata, LEFT=0 RIGHT=31 in
-// right31): a bullet's box must stay inside it, from LEFT*8 to
-// (RIGHT+1)*8-1 and from TOP*8 to (BOTTOM+1)*8-1. Computed in 16 bits:
-// (31+1)*8 does not fit in a byte.
+// right31, TOP=0 BOTTOM=23 in topbot): a bullet's box must stay inside it,
+// from LEFT*8 to (RIGHT+1)*8-1 and from TOP*8 to (BOTTOM+1)*8-1. Computed
+// in 16 bits: (31+1)*8 does not fit in a byte.
 #define AREA_X0		( (int16_t) GAME_AREA_LEFT * 8 )
 #define AREA_X1		( ( (int16_t) GAME_AREA_RIGHT + 1 ) * 8 - 1 )
 #define AREA_Y0		( (int16_t) GAME_AREA_TOP * 8 )
@@ -173,7 +174,8 @@ static void report( uint8_t c, const char *id ) {
 }
 
 // right31 runs the border shots of U-bullet-01 with RIGHT=31: their checks
-// are U-bullet-03's; the weapon checks are U-bullet-05's in weapon_item
+// are U-bullet-03's (U-bullet-03-topbot's in topbot); the weapon checks
+// are U-bullet-05's in weapon_item
 #define CM	C01
 #ifdef TEST_VARIANT_weapon_item
 #define CG	C05
@@ -524,6 +526,8 @@ enum {
     OP_PUSH,	// a: hold this direction key until the hero stops
     OP_DIAG,	// a: fire while moving in this diagonal (two direction keys)
     OP_STEP,	// a, b: bullets move a px horizontally, b px vertically
+    OP_PLANT,	// a, b: an obstacle at row a (past the map), column b
+    OP_UNPLANT,	// no bullet left, then the planted cell back as it was
 };
 
 struct step_s {
@@ -579,6 +583,18 @@ static const struct step_s steps[] = {
     { OP_POS, 60, 118 }, { OP_FACE, K_UP, 0 }, { OP_POS, 60, 118 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 60, 50 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 60, 50 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
 #endif
+#ifdef TEST_VARIANT_topbot
+    // U-bullet-03-topbot (D-108): shots that end flush with the top and the
+    // bottom screen edge, with an obstacle in the row past the tile type map
+    // that the cell above or below would be: up from y 8 (moves of 2: ... 2
+    // 0, row 31 as y - 1 wraps), down from y 176 (... 182 184, row 24). Each
+    // must be drawn at the edge and vanish at the border on its next move.
+    // The obstacle is there only while the shot flies.
+    { OP_POS, 116, 16 }, { OP_FACE, K_UP, 0 }, { OP_POS, 116, 16 },
+    { OP_PLANT, 31, 15 }, { OP_FIRE, T_BORDER, 0 }, { OP_UNPLANT, 0, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 116, 160 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 116, 160 },
+    { OP_PLANT, 24, 15 }, { OP_FIRE, T_BORDER, 0 }, { OP_UNPLANT, 0, 0 }, { OP_IDLE, 0, 0 },
+#endif
 #ifdef TEST_VARIANT_always
     // U-bullet-01: wall shots
     { OP_POS, 105, 40 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 105, 40 }, { OP_FIRE, T_WALL, 0 }, { OP_IDLE, 0, 0 },
@@ -627,6 +643,9 @@ static uint8_t step, sub, count, shots_in_step, press_active, done;
 #define FIRE_HOLD	3
 static uint16_t waited;
 static uint8_t nogun_presses, grabbed;
+#ifdef TEST_VARIANT_topbot
+static uint8_t planted_row, planted_col, planted_old;
+#endif
 
 static uint8_t key_dir( uint8_t k ) {
     if ( k == K_UP ) return D_UP;
@@ -844,6 +863,24 @@ static uint8_t run_step( void ) {
             next_step();
             return 1;
 #endif
+#ifdef TEST_VARIANT_topbot
+        case OP_PLANT:
+            // the tile type map has 24 rows: rows 24 and 31 are whatever
+            // memory follows it, so the obstacle is put there as briefly as
+            // the shot allows and the bits it replaced are put back
+            planted_row = p->a;
+            planted_col = p->b;
+            planted_old = GET_TILE_TYPE_AT( planted_row, planted_col );
+            SET_TILE_TYPE_AT( planted_row, planted_col, TT_OBSTACLE );
+            next_step();
+            return 1;
+        case OP_UNPLANT:
+            if ( ( game_state.bullet.active_bullets || prev_active_cnt ) && waited < 400 )
+                return 0;
+            SET_TILE_TYPE_AT( planted_row, planted_col, planted_old );
+            next_step();
+            return 1;
+#endif
 #ifdef TEST_VARIANT_always
         case OP_PUSH:
             if ( sub == 0 ) {
@@ -930,6 +967,8 @@ static void report_all( void ) {
     report( C01, "U-bullet-03" );
     report( C09, "U-bullet-03-edge" );
     report( C10, "U-bullet-03-wrap" );
+#elif defined( TEST_VARIANT_topbot )
+    report( C01, "U-bullet-03-topbot" );
 #endif
 }
 

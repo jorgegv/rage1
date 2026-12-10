@@ -160,7 +160,9 @@ my @dataset_sizes = map { defined( $_ ) ? $_->{'size'} : 0 } @all_datasets;
 # the full list of permutations of datasets until we find one permutation
 # that fills in the banks with the proper restrictions.  For 10 datasets,
 # it's 3.6M permutations (10!).  It can take a bit to check, but it's
-# definitely within the capabilities of current hosts.
+# definitely within the capabilities of current hosts.  The search stops at
+# the first permutation that fits, so it is only that long when no layout is
+# possible and the quick checks below do not see it.
 
 my @sorted_banks = sort { $a <=> $b } keys %$bank_layout;
 my %bucket_to_bank;
@@ -198,15 +200,38 @@ my $dataset_layout;
 # datagen names datasets after their DATASET= values, so the numbering may
 # have gaps: only the datasets present are laid out
 my @indexes = grep { defined( $all_datasets[ $_ ] ) } ( 0 .. scalar( @all_datasets ) - 1 );
-permute {
-    if ( not scalar( @dataset_indexes ) ) {
-        my $layout = do_dataset_layout( \@indexes );
-        if ( scalar( @$layout ) <= scalar( keys %$bank_layout ) ) {
-            @dataset_indexes = @indexes;	# found
-            $dataset_layout = $layout;
-        }
-    }
-} @indexes;
+
+# no layout is possible if the datasets do not fit in the free bank space,
+# or one of them does not fit in any bank: skip the n! search then
+my ( $free, $max_free, $total, $max_ds ) = ( 0, 0, 0, 0 );
+foreach my $bank ( @sorted_banks ) {
+    my $room = $max_bank_size - $bank_layout->{ $bank }{'size'};
+    $free += $room if ( $room > 0 );
+    $max_free = $room if ( $room > $max_free );
+}
+foreach my $ds ( @indexes ) {
+    $total += $dataset_sizes[ $ds ];
+    $max_ds = $dataset_sizes[ $ds ] if ( $dataset_sizes[ $ds ] > $max_ds );
+}
+
+# the first permutation that fits is the one selected: stop there instead of
+# visiting the rest of the n! permutations.  permute's block can not be left
+# with last or return, so it dies and the eval catches it
+if ( ( $total <= $free ) and ( $max_ds <= $max_free ) ) {
+    eval {
+        permute {
+            my $layout = do_dataset_layout( \@indexes );
+            if ( scalar( @$layout ) <= scalar( keys %$bank_layout ) ) {
+                @dataset_indexes = @indexes;	# found
+                $dataset_layout = $layout;
+                die "found\n";
+            }
+        } @indexes;
+        1;
+    } or do {
+        die $@ if ( $@ ne "found\n" );
+    };
+}
 
 scalar( @dataset_indexes ) or
     die "There is no dataset layout possible with the available memory banks\n";
