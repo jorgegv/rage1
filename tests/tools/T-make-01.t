@@ -13,10 +13,16 @@
 #   -compress  abc (COMPRESS=1) gets its .zx0
 #   -plain     ef (no COMPRESS) gets its .bin
 #   -prefix    ab (no COMPRESS), whose name is a prefix of abc's, gets its
-#              .bin — XFAIL #212 (D-90: 'NAME=ab' also matches 'NAME=abc')
+#              .bin (#212, D-90: the grep matched name prefixes)
 #   -comment   cd (no COMPRESS), with a commented-out SINGLE_USE_BLOB line
-#              for the same name that has COMPRESS=1, gets its .bin — XFAIL
-#              #212 (D-90: comment lines match too)
+#              for the same name that has COMPRESS=1, gets its .bin (#212,
+#              D-90: the grep matched comment lines)
+#   -trailing  gh (no COMPRESS), with a trailing `// COMPRESS=1` comment,
+#              gets its .bin (datagen and loadertool strip `//...` anywhere
+#              on a line)
+#   -trailing-flag  ij (`COMPRESS=1// was NAME=yy`) gets its .zx0
+#   -trailing-name  yy (no COMPRESS), named only in ij's trailing comment,
+#              gets its .bin
 # SKIP if z88dk-appmake is not on PATH.
 
 use strict;
@@ -50,9 +56,12 @@ BEGIN_GAME_CONFIG
 //	SINGLE_USE_BLOB	NAME=cd LOAD_ADDRESS=0x6800 ORG_ADDRESS=0xD200 COMPRESS=1
 	SINGLE_USE_BLOB	NAME=cd LOAD_ADDRESS=0x6800
 	SINGLE_USE_BLOB	NAME=ef LOAD_ADDRESS=0x7000
+	SINGLE_USE_BLOB	NAME=gh LOAD_ADDRESS=0x7400 ORG_ADDRESS=0xD200 // COMPRESS=1
+	SINGLE_USE_BLOB	NAME=ij LOAD_ADDRESS=0x7800 ORG_ADDRESS=0xD200 COMPRESS=1// was NAME=yy
+	SINGLE_USE_BLOB	NAME=yy LOAD_ADDRESS=0x7C00
 END_GAME_CONFIG
 END
-my @subs = qw( ab abc cd ef );
+my @subs = qw( ab abc cd ef gh ij yy );
 for my $s ( @subs ) {
     write_file( "$tmp/build/generated/sub_$s.bin",     "uncompressed sub $s" );
     write_file( "$tmp/build/generated/sub_$s.bin.zx0", "zx0 $s" );
@@ -81,10 +90,10 @@ sub tap_data {
 
 is( tap_data( "$tmp/sub_abc.tap" ), 'zx0 abc', 'T-make-01-compress: abc (COMPRESS=1) is packaged compressed' );
 is( tap_data( "$tmp/sub_ef.tap" ), 'uncompressed sub ef', 'T-make-01-plain: ef (no COMPRESS) is packaged uncompressed' );
-TODO: {
-    local $TODO = '#212 (D-90): the COMPRESS grep matches name prefixes and comment lines';
-    is( tap_data( "$tmp/sub_ab.tap" ), 'uncompressed sub ab', 'T-make-01-prefix: ab (no COMPRESS, prefix of abc) is packaged uncompressed' );
-    is( tap_data( "$tmp/sub_cd.tap" ), 'uncompressed sub cd', 'T-make-01-comment: cd (no COMPRESS, a commented-out COMPRESS=1 line) is packaged uncompressed' );
-}
+is( tap_data( "$tmp/sub_ab.tap" ), 'uncompressed sub ab', 'T-make-01-prefix: ab (no COMPRESS, prefix of abc) is packaged uncompressed' );
+is( tap_data( "$tmp/sub_cd.tap" ), 'uncompressed sub cd', 'T-make-01-comment: cd (no COMPRESS, a commented-out COMPRESS=1 line) is packaged uncompressed' );
+is( tap_data( "$tmp/sub_gh.tap" ), 'uncompressed sub gh', 'T-make-01-trailing: gh (no COMPRESS, a trailing "// COMPRESS=1" comment) is packaged uncompressed' );
+is( tap_data( "$tmp/sub_ij.tap" ), 'zx0 ij', 'T-make-01-trailing-flag: ij ("COMPRESS=1// ...") is packaged compressed' );
+is( tap_data( "$tmp/sub_yy.tap" ), 'uncompressed sub yy', 'T-make-01-trailing-name: yy (no COMPRESS, named in a trailing comment of a compressed SUB) is packaged uncompressed' );
 
 done_testing();

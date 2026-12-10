@@ -8,10 +8,7 @@
 # consistency errors that name neither today are not required to.
 #
 # Known defects are TODO cases: D-26 (more than 16 items), D-34 (BINARY_DATA
-# CODESET not validated), and one found by this test:
-#   D-45 (#186)  a block left open at the end of a file is not reported: parsing
-#                continues into the next file, and at the end of the input the open
-#                block is dropped silently
+# CODESET not validated).
 
 use strict;
 use warnings;
@@ -53,8 +50,10 @@ my @cases = (
         qr/Syntax error: .*'GARBAGE' not recognized \(global section\)/, [ 'map/Junk.gdata', 2 ] ],
     [ 'syntax-hero', sub { hero( $_[0], 'JUMP 3' ) },
         qr/Syntax error: .*'JUMP 3' not recognized \(HERO section\)/, [ $HERO, 12 ] ],
-    [ 'syntax-unterminated-block', sub { write_file( $_[0], 'flow/Rule.gdata', "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tDO END_OF_GAME\n" ) },
-        qr{flow/Rule\.gdata.*END_RULE|END_RULE.*flow/Rule\.gdata}, undef, 'D-45 (#186): a block left open at the end of the input is dropped silently' ],
+    [ 'syntax-unterminated-block', sub { write_file( $_[0], 'flow/Rule.gdata', "// rule\nBEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tDO END_OF_GAME\n" ) },
+        qr/RULE: .*BEGIN_RULE without END_RULE/, [ 'flow/Rule.gdata', 2 ] ],
+    [ 'syntax-unterminated-block-not-last', sub { write_file( $_[0], 'btiles/Open.gdata', "// open\n\nBEGIN_BTILE\n\tNAME\tOpen\n" ) },
+        qr/^BTILE: .*BEGIN_BTILE without END_BTILE$/m, [ 'btiles/Open.gdata', 3 ] ],
 
     # undefined references
     [ 'undef-screen-rule', sub { rule( $_[0], 'SCREEN Nope', 'WHEN GAME_LOOP', 'DO END_OF_GAME' ) },
@@ -223,6 +222,14 @@ for my $case ( @cases ) {
         like( $res->{err}, qr{\Q$where->[0]\E, line $where->[1]\b}, "T-datagen-04-$id: message names file and line" )
             if $where;
     }
+}
+
+# a block left open is reported against its own file, not the next one (D-45, #186)
+{
+    my $tmp = make_game();
+    write_file( $tmp, 'btiles/Open.gdata', "BEGIN_BTILE\n\tNAME\tOpen\n" );
+    my $res = run_datagen( $tmp );
+    unlike( $res->{err}, qr{sprites/Hero\.gdata}, 'T-datagen-04-syntax-unterminated-block-not-last: the next file is not blamed' );
 }
 
 # positive controls: the limits just inside the rules above are accepted

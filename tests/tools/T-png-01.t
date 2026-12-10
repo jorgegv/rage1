@@ -233,11 +233,11 @@ is_deeply( [ @{ $p->{'attrs'} }[ 0, 1, 3 ] ], [ 'INK_RED | PAPER_BLACK | BRIGHT'
 # mirrored attributes, on cells 0,3 0,4 / 1,3 1,4 (four different attributes, no tie cell)
 my @k_r_m_y = ( 'INK_BLACK | PAPER_BLACK', 'INK_RED | PAPER_BLACK', 'INK_MAGENTA | PAPER_BLACK', 'INK_YELLOW | PAPER_BLACK' );
 is_deeply( attr_data_from_png( $syn, 24, 0, 16, 16 ), \@k_r_m_y, 'region 0,3-1,4: attributes in cell order' );
-TODO: {
-    local $TODO = 'D-41 (#182): attr_data_from_png hmirror/vmirror return no attributes for regions over 1 cell';
-    is_deeply( attr_data_from_png( $syn, 24, 0, 16, 16, 1, 0 ), [ @k_r_m_y[ 1, 0, 3, 2 ] ], 'attributes, hmirror' );
-    is_deeply( attr_data_from_png( $syn, 24, 0, 16, 16, 0, 1 ), [ @k_r_m_y[ 2, 3, 0, 1 ] ], 'attributes, vmirror' );
-}
+# D-41 (#182): the mirrors keep the row-major order (hmirror reverses the
+# columns of each row, vmirror the rows), as png_hmirror/png_vmirror do
+is_deeply( attr_data_from_png( $syn, 24, 0, 16, 16, 1, 0 ), [ @k_r_m_y[ 1, 0, 3, 2 ] ], 'attributes, hmirror' );
+is_deeply( attr_data_from_png( $syn, 24, 0, 16, 16, 0, 1 ), [ @k_r_m_y[ 2, 3, 0, 1 ] ], 'attributes, vmirror' );
+is_deeply( attr_data_from_png( $syn, 24, 0, 16, 16, 1, 1 ), [ @k_r_m_y[ 3, 2, 1, 0 ] ], 'attributes, hmirror and vmirror' );
 
 # more than 2 colours: the two most frequent are kept, the third is reported
 {
