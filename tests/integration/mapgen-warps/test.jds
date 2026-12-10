@@ -24,11 +24,11 @@
 ;   9 Dungeon -> Corridor                screen 2, x 176, y kept
 ;  10 Corridor -> StartScreen            screen 6, x 176, y kept
 ;
-; The other 4 rules (StartScreen <-> AutoScreen_001_000,
-; AutoScreen_001_002 -> Dungeon, Dungeon -> AutoScreen_001_002) cannot be
-; reached by walking: their hotzones lie on borders walled on one side (D-51,
-; #192), and Dungeon's bottom opening is cut off from its left openings by its
-; own walls. They are not taken.
+; mapgen puts auto hotzones only over holes in the borders, so the
+; StartScreen-AutoScreen_001_000 and Dungeon-AutoScreen_001_002 borders,
+; walled end to end, have none. The Corridor-Stairs border has two holes; the
+; route takes warps 2 and 7 through the right one (game area x 160-175),
+; and the other 2 rules, over the left hole, are not taken.
 ;
 ; A warp is checked at the first move_enemies after the screen switch (the
 ; hero has not moved yet): the screen and the given coordinate must be the
