@@ -152,9 +152,7 @@ if ( $laid_out_codesets != scalar( @all_codesets ) ) {
 
 #print Dumper( $bank_layout );
 
-# precalculate some data
-# datagen names datasets after their DATASET= values, so the numbering may
-# have gaps: only the datasets present are laid out
+# precalculate some data (0 for a gap in the dataset numbering)
 my @dataset_sizes = map { defined( $_ ) ? $_->{'size'} : 0 } @all_datasets;
 
 # layout dataset binaries
@@ -198,6 +196,8 @@ sub do_dataset_layout {
 
 my @dataset_indexes;
 my $dataset_layout;
+# datagen names datasets after their DATASET= values, so the numbering may
+# have gaps: only the datasets present are laid out
 my @indexes = grep { defined( $all_datasets[ $_ ] ) } ( 0 .. scalar( @all_datasets ) - 1 );
 permute {
     if ( not scalar( @dataset_indexes ) ) {
@@ -353,19 +353,21 @@ _dataset_info:
 EOF_DSMAP_3
 ;
 
+# a gap in the dataset numbering gets the entry of the lowest dataset
+# present: the table stays indexable by dataset number, and activating the
+# missing number (init_datasets() always activates dataset 0) decompresses a
+# valid dataset
+my ( $first_ds ) = grep { defined( $all_datasets[ $_ ] ) } ( 0 .. scalar( @all_datasets ) - 1 );
 foreach my $ds ( 0 .. scalar( @all_datasets ) - 1 ) {
-    # gap in the dataset numbering: placeholder entry, so that the table
-    # stays indexable by dataset number
-    if ( not defined( $all_datasets[ $ds ] ) ) {
-        printf $dsmap_h "\t\t;; dataset %d\n\t\tdb\t0\t;; bank number (no dataset %d: placeholder)\n\t\tdw\t0\t;; size\n\t\tdw\t0\t;; offset into bank\n",
-                $ds, $ds;
-        next;
-    }
-    printf $dsmap_h "\t\t;; dataset %d\n\t\tdb\t%d\t;; bank number\n\t\tdw\t%d\t;; size\n\t\tdw\t%d\t;; offset into bank\n",
+    my $info = $all_datasets[ $ds ] // $all_datasets[ $first_ds ];
+    my $bank_comment = defined( $all_datasets[ $ds ] ) ? 'bank number' :
+        "bank number (no dataset $ds: entry of dataset $first_ds)";
+    printf $dsmap_h "\t\t;; dataset %d\n\t\tdb\t%d\t;; %s\n\t\tdw\t%d\t;; size\n\t\tdw\t%d\t;; offset into bank\n",
                 $ds,
-                $all_datasets[ $ds ]{'bank'},
-                $all_datasets[ $ds ]{'size'},
-                $all_datasets[ $ds ]{'offset'};
+                $info->{'bank'},
+                $bank_comment,
+                $info->{'size'},
+                $info->{'offset'};
 }
 
 close $dsmap_h;
