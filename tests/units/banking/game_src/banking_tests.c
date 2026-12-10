@@ -54,6 +54,7 @@
 #include "rage1/dataset.h"
 #include "rage1/codeset.h"
 #include "rage1/banked.h"
+#include "rage1/crumb.h"
 
 #include "game_data.h"
 
@@ -348,6 +349,29 @@ void bk_user_init( void ) {
 // game_src/codeset_0/bk_codeset.c)
 ////////////////////////////////////////////////////////////////////////////////
 
+////////////////////////////////////////////////////////////////////////////////
+// U-banking-07: a crumb action function in codeset 0 (CRUMB_TYPE CsPill,
+// CODESET=0, #248): crumb_was_grabbed() runs it with the crumb type's
+// entry of all_crumb_types as its argument (custom_data[6]/[7],
+// game_src/codeset_0/bk_codeset.c) and pages the caller's bank in again
+////////////////////////////////////////////////////////////////////////////////
+
+#ifdef TEST_VARIANT_base
+static void case07( void ) {
+    uint8_t *m = game_state.custom_data;
+
+    rt_case_begin( "U-banking-07" );
+    rt_check_eq16( m[ 6 ] | ( m[ 7 ] << 8 ), 0, 1 );
+    memory_switch_bank( 1 );
+    crumb_was_grabbed( CRUMB_TYPE_CSPILL );
+    rt_check_eq16( memory_current_memory_bank, 1, 2 );
+    memory_switch_bank( 0 );
+    rt_check_eq16( m[ 6 ] | ( m[ 7 ] << 8 ), ( uint16_t ) &all_crumb_types[ CRUMB_TYPE_CSPILL ], 3 );
+    rt_check_eq16( all_crumb_types[ CRUMB_TYPE_CSPILL ].counter, 1, 4 );
+    rt_case_end();
+}
+#endif
+
 void bk_user_game_init( void ) {
 #ifdef TEST_VARIANT_base
     uint8_t *m = game_state.custom_data;
@@ -380,6 +404,7 @@ void bk_user_game_init( void ) {
         rt_check_eq16( m[ 3 ], 3, 14 );
         rt_check_eq16( memory_current_memory_bank, 0, 15 );
         rt_case_end();
+        case07();
         rt_done();
     }
 #endif

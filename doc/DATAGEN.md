@@ -589,7 +589,7 @@ BEGIN_GAME_CONFIG
         DEBUG_AREA      TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
 	TITLE_AREA	TOP=23 LEFT=10 BOTTOM=23 RIGHT=19
 	BINARY_DATA     FILE=game_data/png/loading_screen.scr SYMBOL=binary_stored_screen COMPRESS=1 CODESET=0
-	CRUMB_TYPE	NAME=RedPill BTILE=RedPill ACTION_FUNCTION=redpill_grabbed FILE=crumb_functions.c CODESET=1 REQUIRED_ITEMS=INVENTORY_ITEM_ITEM1
+	CRUMB_TYPE	NAME=RedPill BTILE=RedPill ACTION_FUNCTION=redpill_grabbed FILE=crumb_functions.c CODESET=0 REQUIRED_ITEMS=INVENTORY_ITEM_ITEM1
         TRACKER         TYPE=arkos2 IN_GAME_SONG=in_game_song FX_CHANNEL=0 FX_VOLUME=10
         TRACKER_SONG    NAME=menu_song FILE=game_data/music/music1.aks
         TRACKER_SONG    NAME=in_game_song FILE=game_data/music/music2.aks
@@ -744,7 +744,9 @@ including different data pieces.  Arguments:
     name, plus a `.c` extension
   * `CODESET`: (optional) the codeset where the function must reside.  If
     not specified, or we are compiling for 48K model, it will go into lowmem
-    area
+    area.  In a codeset, the engine calls it through a home stub generated
+    by datagen, which pages the codeset in, passes the `struct crumb_info_s *`
+    on and pages the previous bank back
 
 * `TRACKER`: enables a music tracker in your game.  Currently Arkos 2 and
   Vortex trackers are supported, but other trackers can be easily integrated
