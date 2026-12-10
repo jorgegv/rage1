@@ -35,10 +35,7 @@ for my $seed ( 0 .. 5 ) {
 my $same = sub { my $l = shift; return scalar( grep { $_ ne $l->[0] } @$l ) == 0 };
 ok( $same->( $out{'banks'} ), 'bank binaries: the same for every hash seed' );
 ok( $same->( $out{'info'} ), 'dataset_info.asm: the same for every hash seed' );
-TODO: {
-    local $TODO = 'D-47 (#188): bank_bins.cfg line order follows Perl hash order (banktool.pl "keys %$bank_layout")';
-    ok( $same->( $out{'cfg'} ), 'bank_bins.cfg: the same for every hash seed' );
-}
+ok( $same->( $out{'cfg'} ), 'bank_bins.cfg: the same for every hash seed' );
 
 ######## gap in the dataset numbering
 

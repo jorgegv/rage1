@@ -308,7 +308,7 @@ my $bankcfg = $output_dir . '/' . $bank_config_name;
 open my $bankcfg_h, ">", $bankcfg
     or die "\n** Error: could not open $bankcfg for writing\n";
 print $bankcfg_h "# <type> <bank_num> <path> <codesets/datasets>\n";
-foreach my $bank ( keys %$bank_layout ) {
+foreach my $bank ( @sorted_banks ) {
     # report codeset mappings
     my $codesets = $bank_layout->{ $bank }{'codesets'} || undef;
     if ( defined( $codesets ) and scalar( @$codesets ) ) {
