@@ -156,7 +156,7 @@ banks:
 
 loader:
 	echo "Creating custom loader..."
-	./tools/loadertool.pl -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) $(LOADING_SCREEN_FLAG)
+	./tools/loadertool.pl -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 128 $(LOADING_SCREEN_FLAG)
 
 asmloader: $(ASMLOADER_BIN)
 

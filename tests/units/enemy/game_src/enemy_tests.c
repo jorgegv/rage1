@@ -102,8 +102,9 @@ static const struct ecfg_s ecfg[ NUM_ENEMIES ] = {
     { 24, 96, 1, 0,      16, 48, 96, 96,    0, NONE,   50, 1, NONE, NONE, SEQ( seq_right ) },
     // Horiz
     { 24, 16, 2, 0,      16, 64, 16, 16,    1, C01,    3, 2, C01, C03, SEQ( seq_walk ) },
-    // Bounds: no move lands on a bound (17 + 4n); only "inside the box"
-    { 17, 32, 4, 0,      16, 60, 32, 32,    1, NONE,   3, 1, NONE, NONE, SEQ( seq_right ) },
+    // Bounds: no move from the start lands on a bound (17 + 4n, 32 + 3n):
+    // the step that would cross one stops at it
+    { 17, 32, 4, 3,      16, 60, 24, 46,    1, C01B,   3, 1, NONE, NONE, SEQ( seq_right ) },
     // Diag
     { 120, 60, -1, 2,    100, 140, 40, 90,  3, C01,    2, 7, C01, C03, SEQ( seq_walk ) },
     // Vert
@@ -288,16 +289,21 @@ static void move_tick( uint8_t i, uint8_t c ) {
     m[ i ].first = 0;
 
     // the model: one step on each moving axis; at a bound, the direction
-    // reverses before the step
+    // reverses before the step; a step that would cross a bound stops at
+    // it (the sprite never leaves the rectangle)
     if ( m[ i ].mdx ) {
         if ( ( m[ i ].mdx > 0 && m[ i ].mx >= e->xhi ) || ( m[ i ].mdx < 0 && m[ i ].mx <= e->xlo ) )
             m[ i ].mdx = -m[ i ].mdx;
         m[ i ].mx += m[ i ].mdx;
+        if ( m[ i ].mx > e->xhi ) m[ i ].mx = e->xhi;
+        if ( m[ i ].mx < e->xlo ) m[ i ].mx = e->xlo;
     }
     if ( m[ i ].mdy ) {
         if ( ( m[ i ].mdy > 0 && m[ i ].my >= e->yhi ) || ( m[ i ].mdy < 0 && m[ i ].my <= e->ylo ) )
             m[ i ].mdy = -m[ i ].mdy;
         m[ i ].my += m[ i ].mdy;
+        if ( m[ i ].my > e->yhi ) m[ i ].my = e->yhi;
+        if ( m[ i ].my < e->ylo ) m[ i ].my = e->ylo;
     }
     chk16( c, x, m[ i ].mx, 13 );
     chk16( c, y, m[ i ].my, 14 );
@@ -478,10 +484,11 @@ static void tick( void ) {
             anim_tick( i );
     }
 
-    // Bounds: the position never leaves XMIN..XMAX (got: x)
+    // Bounds: the position never leaves XMIN..XMAX, YMIN..YMAX (got: x, y)
     chk16( C01B, ( EX( E_BOUNDS ) >= ecfg[ E_BOUNDS ].xlo && EX( E_BOUNDS ) <= ecfg[ E_BOUNDS ].xhi ) ?
         0 : EX( E_BOUNDS ), 0, 1 );
-    chk16( C01B, EY( E_BOUNDS ), ecfg[ E_BOUNDS ].inity, 2 );
+    chk16( C01B, ( EY( E_BOUNDS ) >= ecfg[ E_BOUNDS ].ylo && EY( E_BOUNDS ) <= ecfg[ E_BOUNDS ].yhi ) ?
+        0 : EY( E_BOUNDS ), 0, 2 );
 
     // SeqH, SeqV: INITIAL_SEQUENCE until the first bound, then the
     // sequence of the direction

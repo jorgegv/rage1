@@ -282,7 +282,8 @@ sub layout_problems {
 }
 
 # make_loader_tree( target => 48|128, banks => { N => size }, main => $size,
-# subs => [ { name, size, zsize, load, org, run, compress } ] ): a temporary
+# subs => [ { name, size, zsize, load, org, run, compress } ],
+# gdata_target => 48|128 ): a temporary
 # tree for loadertool.pl, laid out as it reads it from its working directory
 # (Makefile-128/-48 "-i build/generated -o build/generated/asmloader"):
 #
@@ -290,6 +291,8 @@ sub layout_problems {
 #   <tmp>/main_CODE.bin                            main binary
 #   <tmp>/build/generated/bank_N.bin, sub_<name>.bin[.zx0]
 #
+# The gdata's ZX_TARGET is gdata_target if given, else target (a forced build
+# runs loadertool with a target the gdata does not declare).
 # load/org/run are written to the SINGLE_USE_BLOB line as given (strings, so
 # a case can use decimal, 0x or $ notation); org/run/compress only if
 # defined.  A commented-out SINGLE_USE_BLOB line is added: it must be ignored.
@@ -298,7 +301,7 @@ sub make_loader_tree {
     my $dir = tempdir( 'loadertool-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my $gen = "$dir/build/generated";
     make_path( "$gen/asmloader" );
-    my $gdata = "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t$o{target}\n"
+    my $gdata = "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t" . ( $o{'gdata_target'} // $o{'target'} ) . "\n"
         . "//\tSINGLE_USE_BLOB\tNAME=ghost LOAD_ADDRESS=0x6000\n";
     for my $s ( @{ $o{'subs'} || [] } ) {
         $gdata .= "\tSINGLE_USE_BLOB\tNAME=$s->{name} LOAD_ADDRESS=$s->{load}";
@@ -316,12 +319,14 @@ sub make_loader_tree {
     return $dir;
 }
 
-# run_loadertool( $dir ): runs loadertool.pl like the Makefiles; returns
+# run_loadertool( $dir, $target ): runs loadertool.pl like the Makefiles
+# (Makefile-<target> passes -t <target>; no -t if $target is undef); returns
 # run_tool's result plus asm (the text of asmloader.asm, or undef)
 sub run_loadertool {
-    my $dir = shift;
+    my ( $dir, $target ) = @_;
     my $res = run_tool( cwd => $dir,
-        cmd => [ $^X, "$ROOT/tools/loadertool.pl", '-i', 'build/generated', '-o', 'build/generated/asmloader' ] );
+        cmd => [ $^X, "$ROOT/tools/loadertool.pl", '-i', 'build/generated', '-o', 'build/generated/asmloader',
+            ( defined $target ? ( '-t', $target ) : () ) ] );
     my $asm = "$dir/build/generated/asmloader/asmloader.asm";
     $res->{'asm'} = -f $asm ? slurp( $asm ) : undef;
     return $res;

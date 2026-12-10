@@ -224,8 +224,8 @@ sub attr_data_from_png {
     my $c_height = $height / 8;
     if ( $hmirror ) {
         my @tmp;
-        foreach my $c ( ( $c_width - 1 ) .. 0 ) {	# columns: reverse order
-            foreach my $r ( 0 .. ( $c_height - 1 ) ) {	# rows: direct order
+        foreach my $r ( 0 .. ( $c_height - 1 ) ) {	# rows: direct order
+            foreach my $c ( reverse( 0 .. ( $c_width - 1 ) ) ) {	# columns: reverse order
                 push @tmp, $attrs[ $r * $c_width + $c ];
             }
         }
@@ -233,8 +233,8 @@ sub attr_data_from_png {
     }
     if ( $vmirror ) {
         my @tmp;
-        foreach my $c ( 0 .. ( $c_width - 1 ) ) {	# columns: direct order
-            foreach my $r ( ( $c_height - 1 ) .. 0 ) {	# rows: reverse order
+        foreach my $r ( reverse( 0 .. ( $c_height - 1 ) ) ) {	# rows: reverse order
+            foreach my $c ( 0 .. ( $c_width - 1 ) ) {	# columns: direct order
                 push @tmp, $attrs[ $r * $c_width + $c ];
             }
         }

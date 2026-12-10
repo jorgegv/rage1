@@ -165,21 +165,12 @@ sub sanity_check_sub_binaries {
     return ( $errors ? undef : 1 );
 }
 
+# the build target comes from the -t option: the Makefile that builds the
+# game (Makefile-48 or Makefile-128) passes its own target, which may be a
+# forced one (build48/build128), not the ZX_TARGET of the game config
+my $zx_target;
 sub get_zx_target {
-    open GAME_CONFIG, $game_config_name or
-        die "** Error: could not open $game_config_name for reading\n";
-    while ( my $line = <GAME_CONFIG> ) {
-        chomp( $line );
-        $line =~ s/^\s*//g;         # remove leading blanks
-        $line =~ s/\/\/.*$//g;      # remove comments (//...)
-        $line =~ s/\s*$//g;         # remove trailing blanks
-        next if $line eq '';                # ignore blank lines
-        if ( $line =~ /^ZX_TARGET\s+(\w+)$/ ) {
-            # ARG1=val1 ARG2=va2 ARG3=val3...
-            return $1;
-        }
-    }
-    return '48'; # default
+    return $zx_target;
 }
 
 sub get_sprite_engine {
@@ -494,11 +485,14 @@ EOF_RETBAS
 
 # parse command options
 # -i and -o: input bin dir and output file
+# -t: build target, 48 or 128
 # -s: add instructions to load an initial SCREEN$ (optional)
-our( $opt_i, $opt_o, $opt_s );
-getopts("i:o:s");
-( defined( $opt_i ) and defined( $opt_o ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> [-s]\n";
+our( $opt_i, $opt_o, $opt_t, $opt_s );
+getopts("i:o:t:s");
+( defined( $opt_i ) and defined( $opt_o ) and defined( $opt_t ) and ( $opt_t eq '48' or $opt_t eq '128' ) ) or
+    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n";
+
+$zx_target = $opt_t;
 
 my $loading_screen = $opt_s;
 
