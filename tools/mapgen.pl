@@ -764,6 +764,19 @@ sub match_btile_in_map {
     return 1;
 }
 
+# returns true if all pixels of the map cell at (row,col) are of the hotzone
+# color or black (a cell covered by a drawn hotzone)
+sub is_hotzone_cell {
+    my ( $png, $row, $col ) = @_;
+    foreach my $y ( $row * 8 .. $row * 8 + 7 ) {
+        foreach my $x ( $col * 8 .. $col * 8 + 7 ) {
+            return undef
+                if ( ( $png->[ $y ][ $x ] ne $hotzone_color ) and ( $png->[ $y ][ $x ] ne '000000' ) );
+        }
+    }
+    return 1;
+}
+
 print "Identifying BTILEs in Main Map...\n";
 
 # walk the screen array
@@ -798,11 +811,16 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
 #                $debug and printf( "++   MATCHED:%d\n", $matched_cells->[ $global_cell_row ][ $global_cell_col ] || 0 );
                 next if $matched_cells->[ $global_cell_row ][ $global_cell_col ];
 
-                # ...otherwise mark the cell as checked and continue
-                $checked_cells->[ $global_cell_row ][ $global_cell_col ]++;
-
                 # get the hash of the top-left cell
                 my $top_left_cell_hash = $main_map_cell_data->[ $global_cell_row ][ $global_cell_col ]{'hexdump'};
+
+                # background cells and cells drawn only in the hotzone color
+                # (drawn hotzones are not BTILEs, they are identified later)
+                # are marked as checked here; any other cell is marked as
+                # checked only when a BTILE matches it
+                $checked_cells->[ $global_cell_row ][ $global_cell_col ]++
+                    if ( ( $top_left_cell_hash eq '000000000000000000' ) or
+                        is_hotzone_cell( $main_map_png, $global_cell_row, $global_cell_col ) );
 
                 # skip if it is a background tile
 #                $debug and printf( "++   TOP_LEFT_HASH:%s\n", $top_left_cell_hash );
@@ -1198,12 +1216,12 @@ my @non_checked_cells;
 foreach my $r ( 0 .. ( $map_rows - 1 ) ) {
     foreach my $c ( 0 .. ( $map_cols - 1 ) ) {
         if ( not $checked_cells->[ $r ][ $c ] ) {
-            push @non_checked_cells, "  Cell ($r,$c) was not checked";
+            push @non_checked_cells, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d) matches no BTILE", $r, $c, $c * 8, $r * 8 );
         }
     }
 }
 if ( scalar( @non_checked_cells ) ) {
-    die "** Error: The following main map cells were not checked for BTILEs:" .
+    die "** Error: The following main map cells (row,col) could not be identified as BTILEs:\n" .
         join( "\n", @non_checked_cells ) . "\n";
 }
 

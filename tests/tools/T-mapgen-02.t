@@ -14,7 +14,8 @@
 #    BTILE PNG without its .tiledef, or missing; map pixel size not a multiple
 #    of 8, cell size not a multiple of the screen size; a MAPDEF screen outside
 #    the map; a map cell that is no BTILE ("report that some of the BTILEs
-#    could not be identified", MAPGEN-DESIGN.md: XFAIL D-50 (#191));
+#    could not be identified", MAPGEN-DESIGN.md), while a cell drawn only in
+#    the hotzone colour (and black) is accepted;
 #  - options: --game-area-top/left offset ROW/COL (cells; the HOTZONE X/Y
 #    offset is checked by T-mapgen-01); --generate-check-map; without --auto-hotzones only drawn
 #    hotzones exist, a drawn one across a border is split in two with warp
@@ -144,12 +145,16 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     $img->setPixel( 40 + $_, 32 + $_, $img->colorAllocate( 255, 0, 0 ) ) for 0 .. 7;	# cell 4,5: a red diagonal
     write_file( "$dir/map.png", $img->png );
     my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
-    TODO: {
-        # (a fix must still accept cells of the hotzone colour: drawn hotzones are no BTILEs either)
-        local $TODO = 'D-50 (#191): a map cell matching no BTILE is dropped without a message (mapgen.pl:802 marks it checked before the lookup at :814)';
-        isnt( $res->{'status'}, 0, 'unknown cell: non-zero exit' );
-        like( $res->{'all'}, qr/\(4,\s*5\)|row 4.*col(umn)? 5/i, 'unknown cell: reported with its position' );
-    }
+    isnt( $res->{'status'}, 0, 'unknown cell: non-zero exit' );
+    like( $res->{'all'}, qr/\(4,5\) \(pixel x=40,y=32\) matches no BTILE/, 'unknown cell: reported with its cell and pixel position' );
+
+    # the same cell half covered by a drawn hotzone (4x8 pixels): accepted, the hotzone found
+    $img = draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    fill_rect( "$dir/map.png", $img, 40, 32, 43, 39, '00FF00' );
+    $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'hotzone-colour cell: exit 0' ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=40 Y=32 PIX_WIDTH=4 PIX_HEIGHT=8\b/m,
+        'hotzone-colour cell: hotzone found' );
 }
 
 ######## options
