@@ -23,7 +23,7 @@ use Test::More;
 use BankTest qw( make_loader_tree run_loadertool );
 
 sub run_subs {
-    return run_loadertool( make_loader_tree( target => 128, main => 18000, banks => { 1 => 100 }, subs => [ @_ ] ) );
+    return run_loadertool( make_loader_tree( target => 128, main => 18000, banks => { 1 => 100 }, subs => [ @_ ] ), 128 );
 }
 
 sub rejected {
