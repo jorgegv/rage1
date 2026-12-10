@@ -1262,6 +1262,7 @@ its internals.
 | T-datagen-13 | P2 | a `DATASET home` btile used on a screen of a numbered dataset (D-57, fixed in #203): the dataset source does not define `BTILE_<name>`/`BTILE_ID_<name>` again (`game_data.h` has them, with the home index), a btile only in that dataset keeps its definitions, and the screen's background with the home btile names it by its dataset index (the one its `DECORATION` has, which differs from the home index in the fixture) |
 | T-datagen-14 | P2 | `HOTZONE` state slots (D-63, fixed in #204): a hotzone with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged |
 | T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
+| T-datagen-16 | P2 | btile state slots (#260): an `OBSTACLE`, `HARMFUL` or `DECORATION` with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`; without `CAN_CHANGE_STATE` it had none and was always drawn, blocking or harming like an active one); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged. The engine already honours the slot: `map_draw_screen()` and `btile_animate_all()` skip an inactive btile, and the tile type map, which collisions read, is written only when a btile is drawn |
 
 **Layout** (task 16, as built). `tests/tools/lib/DatagenTest.pm` holds the
 helpers: a fresh temporary game made of `tests/tools/fixtures/datagen/base/`
@@ -1272,7 +1273,7 @@ comparison. T-datagen-01 keeps one directory per family,
 through a negation in `.gitignore` (`game_data*.c/.h` are ignored
 elsewhere) and are rewritten only by `make test-update-refs
 ONLY=T-datagen-01` (a tier T name runs `tests/tools/<ID>.t` with
-`UPDATE_REFS=1`). T-datagen-02 … 14 build their cases from the base fixture
+`UPDATE_REFS=1`). T-datagen-02 … 16 build their cases from the base fixture
 with small in-test edits (`run_datagen` also takes `dump => 1`, for `-c`, and
 `seed => N`, for `PERL_HASH_SEED`, used by T-datagen-10). The defects these
 tests found are D-43 … D-46.
@@ -3970,6 +3971,7 @@ sections named in each heading.
 - [ ] T-datagen-13 Home btile on a numbered-dataset screen (D-57, #203)
 - [ ] T-datagen-14 Hotzone state slots: `ACTIVE=0` starts inactive (D-63, #204)
 - [ ] T-datagen-15 Hero `LIVES MAX_LIVES`: define and validation (#175)
+- [ ] T-datagen-16 Btile state slots: `ACTIVE=0` starts inactive (#260)
 
 #### lib/RAGE modules
 
