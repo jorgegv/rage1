@@ -311,14 +311,19 @@ tb_external() (
     printf '[protocol "file"]\n\tallow = always\n[url "%s"]\n\tinsteadOf = https://github.com/jorgegv/jsp.git\n[user]\n\tname = B-18\n\temail = b18@localhost\n' \
         "$abs/jsp.git" >"$dir/gitconfig"
     # the repository under test is read with the default git config, as any
-    # other test; the rest only with the test's own
+    # other test; the rest only with the test's own. --update-shallow: CI
+    # checks out depth 1, and a fetch from a shallow repository otherwise
+    # rejects the ref (and still exits 0: the checks after each fetch make
+    # an incomplete staging fail)
     if ! { make -s new-game target="$dir/game" &&
            git init -q --bare "$dir/upstream.git" &&
-           git -C "$dir/upstream.git" fetch -q "$root" HEAD:refs/heads/main &&
+           git -C "$dir/upstream.git" fetch -q --update-shallow "$root" HEAD:refs/heads/main &&
+           [ "$(git -C "$dir/upstream.git" rev-parse --verify -q refs/heads/main)" = "$sha" ] &&
            rec=$(git rev-parse "HEAD:external/jsp") &&
            git init -q --bare "$dir/jsp.git" &&
-           git -C "$dir/jsp.git" fetch -q "$root/external/jsp" '+refs/*:refs/src/*' &&
-           git -C "$dir/jsp.git" fetch -q "$root/external/jsp" HEAD:refs/src/HEAD &&
+           git -C "$dir/jsp.git" fetch -q --update-shallow "$root/external/jsp" '+refs/*:refs/src/*' &&
+           git -C "$dir/jsp.git" fetch -q --update-shallow "$root/external/jsp" HEAD:refs/src/HEAD &&
+           git -C "$dir/jsp.git" cat-file -e "$rec^{commit}" &&
            git -C "$dir/jsp.git" update-ref refs/heads/main "$rec" &&
            export GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL="$abs/gitconfig" GIT_CONFIG_NOSYSTEM=1 LANG=C &&
            git -C "$dir/upstream.git" symbolic-ref HEAD refs/heads/main &&

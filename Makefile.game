@@ -31,7 +31,7 @@ rage1-clone:
 
 # update the RAGE1 clone: check out main and pull it (builds do not pull)
 rage1-update: rage1-clone
-	cd "$(RAGE1DIR)" && git checkout main && git pull --all
+	cd "$(RAGE1DIR)" && git checkout main && git pull --all && git submodule update --init --recursive
 
 rage1-checkout: rage1-clone
 	bash -c "( cd '$(RAGE1DIR)' && git checkout $(RAGE1_TAG) >/dev/null 2>&1 ) || { echo 'Git: error checking out $(RAGE1_TAG)'; exit 1; }"
