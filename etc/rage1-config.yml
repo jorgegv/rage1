@@ -47,7 +47,7 @@ interrupts_128:
 ##
 ## Fields:
 ##   name (mandatory)
-##   signature (optional): a16, a16_r8, etc.
+##   signature (optional): a16 or a16_a8_r8 (none for void f( void ))
 ##   build_dependency (optional): BUILD_FEATURE_xx
 ##
 ## Definitions for the given functions will only be output if
