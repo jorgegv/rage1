@@ -41,8 +41,9 @@ my $cfg;
 my $dataset_base_address = 0x5B00;
 my $codeset_base_address = 0xC000;
 
-# banks reserved for codesets. Bank 4 is reserved for engine code
-my @codeset_valid_banks = ( 6, );	# non-contended
+# banks for codesets: codeset N goes in bank $codeset_valid_banks[ N ]
+# (codeset_valid_banks in etc/rage1-config.yml, set after reading it)
+my @codeset_valid_banks;
 
 # global program state
 # if you add any global variable here, don't forget to add a reference to it
@@ -3723,6 +3724,8 @@ EOF_CODESET_3
     my @non_home_codeset_functions = grep { $_->{'codeset'} ne 'home' } @all_codeset_functions;
 
     if ( scalar( @non_home_codeset_functions ) and ( $game_config->{'zx_target'} ne '48' ) ) {
+        push @h_game_data_lines, "// bank of each codeset (codeset_valid_banks in etc/rage1-config.yml)\n";
+        push @h_game_data_lines, sprintf( "#define CODESET_VALID_BANKS	{ %s }\n\n", join( ', ', @codeset_valid_banks ) );
         push @c_game_data_lines, "// global codeset functions table\n";
         push @h_game_data_lines, "// global indexes of codeset functions\n";
 
@@ -4523,6 +4526,7 @@ sub dump_internal_data {
 # get tool configuration
 print "Reading configuration...\n";
 $cfg = rage1_get_config();
+@codeset_valid_banks = @{ $cfg->{'codeset_valid_banks'} };
 
 our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s );
 getopts("b:d:ct:s:");

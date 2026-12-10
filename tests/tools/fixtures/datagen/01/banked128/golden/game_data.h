@@ -114,6 +114,9 @@ extern gfx_rect_t game_area;
 
 #define	NUM_CODESETS	1
 
+// bank of each codeset (codeset_valid_banks in etc/rage1-config.yml)
+#define CODESET_VALID_BANKS	{ 6 }
+
 // global indexes of codeset functions
 #define CODESET_FUNCTION_MENU_FN	(0)
 

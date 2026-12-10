@@ -51,9 +51,10 @@ The regular mapping of banks 5,2,0 is used at program startup.
 - Banks 1,3,7 can be used for DATASETs (user data assets: sprites, tiles,
   screens and rules; contended)
 
-- If needed, some of the DATASET banks can be used for CODESETs (change
-  DATAGEN source for that), but keeping in mind that the code will live in
-  contended memory, so it will run a bit slower.
+- If needed, some of the DATASET banks can be used for CODESETs (append
+  them to `codeset_valid_banks` in `etc/rage1-config.yml`), but keeping in
+  mind that the code will live in contended memory, so it will run a bit
+  slower.
 
 - As a rule of thumb, even banks should be used for code, odd banks for
   data.

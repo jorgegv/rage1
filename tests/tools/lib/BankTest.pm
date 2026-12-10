@@ -20,7 +20,7 @@ package BankTest;
 # The expected layout comes from the tool's contract: banks are 16 KB
 # (banktool.pl header, Makefile-128 BANK_MAXSIZE); bank 4 starts with the
 # RAGE1 banked code (doc/BANKED-FUNCTIONS.md, doc/MEMORY-MAP.md); codeset 0
-# goes to bank 6 (doc/MEMORY-MAP.md, engine/src/codeset.c); datasets go to
+# goes to bank 6 (codeset_valid_banks in etc/rage1-config.yml); datasets go to
 # the banks listed in banktool.pl (1, 3, 7, 6, 4); dataset_info[] gives bank,
 # size and offset from 0xC000 (engine/include/rage1/dataset.h) and is read by
 # dataset_activate(), which decompresses from 0xC000 + offset in that bank;
@@ -136,15 +136,16 @@ sub make_bank_tree {
     return { dir => $dir, data => \%data };
 }
 
-# run_banktool( $tree, env => { ... }, timeout => $secs ): runs banktool.pl
-# like Makefile-128 in the tree; returns run_tool's result plus info (the
-# dataset_info entries, [ { bank, size, offset } ] by dataset number), cfg
-# (the bank_bins.cfg text) and banks ({ N => bytes of out/bank_N.bin })
+# run_banktool( $tree, env => { ... }, timeout => $secs, banktool => path ):
+# runs banktool.pl (or the given script) like Makefile-128 in the tree;
+# returns run_tool's result plus info (the dataset_info entries, [ { bank,
+# size, offset } ] by dataset number), cfg (the bank_bins.cfg text) and banks
+# ({ N => bytes of out/bank_N.bin })
 sub run_banktool {
     my ( $tree, %o ) = @_;
     my $dir = $tree->{'dir'};
     my $res = run_tool( cwd => $dir, env => $o{'env'}, timeout => $o{'timeout'},
-        cmd => [ $^X, "$ROOT/tools/banktool.pl", '-i', 'ds', '-c', 'cs', '-o', 'out' ] );
+        cmd => [ $^X, $o{'banktool'} // "$ROOT/tools/banktool.pl", '-i', 'ds', '-c', 'cs', '-o', 'out' ] );
     $res->{'banks'} = {};
     opendir( my $dh, "$dir/out" ) or die "$dir/out: $!";
     for my $f ( readdir( $dh ) ) {

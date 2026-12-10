@@ -121,6 +121,7 @@ my %t128 = (
     %banked,
     'build/generated/features.h' => "#define BUILD_FEATURE_ZX_TARGET_128\n#define BUILD_FEATURE_SPRITE_ENGINE_SP1\n",
     'build/generated/game_data.h' => "#define BUILD_MAX_HEAP_SPRITE_USAGE\t\t1788\n"
+        . "#define CODESET_VALID_BANKS\t{ 6 }\n"
         . "#define CODESET_FUNCTION_MY_FN\t(0)\n"
         . "#define CALL_CODESET_FUNCTION_MY_FN()  (codeset_call_function( CODESET_FUNCTION_MY_FN ))\n",
     'build/generated/game_data.c' => "struct codeset_function_info_s all_codeset_functions[ 1 ] = { \n"
@@ -363,8 +364,9 @@ v128( 'B-12 entry missing', { 'build/generated/dataset_info.asm' => sub { $_ = d
 v128( 'B-12 malformed entry', { 'build/generated/dataset_info.asm' => sub { s/^.*offset into bank\n//m } }, 'B-12' );
 v128( 'B-12 dataset_info.asm missing', { 'build/generated/dataset_info.asm' => undef }, 'B-12' );
 
-# B-13: codeset 0 in bank 6 (bank_bins.cfg), codeset_valid_banks[] = { 6 }
-# (engine/src/codeset.c), my_fn (codeset_0.map) with .bank_num 6
+# B-13: codeset 0 in bank 6 (bank_bins.cfg), codeset_valid_banks[] =
+# CODESET_VALID_BANKS (engine/src/codeset.c) = { 6 } (game_data.h), my_fn
+# (codeset_0.map) with .bank_num 6
 v128( 'B-13 .bank_num differs', { 'build/generated/game_data.c' => sub { s/bank_num = 6/bank_num = 7/ } }, 'B-13' );
 # only the engine's codeset_valid_banks[] (6) disagrees: bank_bins.cfg and .bank_num say 3
 v128( 'B-13 codeset bank differs from codeset_valid_banks', { 'build/generated/bank_bins.cfg' => sub { s/^codeset 6 /codeset 3 /m },
@@ -372,15 +374,21 @@ v128( 'B-13 codeset bank differs from codeset_valid_banks', { 'build/generated/b
 v128( 'B-13 index missing from game_data.h', { 'build/generated/game_data.h' => sub { s/^#define CODESET_FUNCTION_MY_FN\t\(0\)\n//m } }, 'B-13' );
 v128( 'B-13 extra table entry', { 'build/generated/game_data.c' => sub { s/(\t\{ .bank_num = 6.*\n)/$1$1/ } }, 'B-13' );
 v128( 'B-13 no codesets', { 'build/generated/bank_bins.cfg' => sub { s/^codeset.*\n//m },
-        'build/generated/game_data.c' => "// No codesets defined\n", 'build/generated/game_data.h' => sub { s/^.*CODESET_FUNCTION.*\n//mg } } );
-# D-29 if datagen allowed codeset 1: banktool puts it in bank 1, datagen
-# writes .bank_num 0 (its list has no entry 1), codeset.c has no entry 1
-v128( 'B-13 second codeset (D-29)', {
-        'build/generated/bank_bins.cfg' => sub { $_ .= "codeset 1 build/generated/bank_1.bin 1\n" },
-        'build/generated/codesets/codeset_1.map' => addr( '_all_codeset_assets', 0xC000, 'codeset_data_asm', 'code_compiler', 'codeset_data.asm:14' )
-            . addr( '_my_fn2', 0xC009, 'user_functions_c', 'code_compiler', 'user_functions.c:747' ),
-        'build/generated/game_data.h' => sub { $_ .= "#define CODESET_FUNCTION_MY_FN2\t(1)\n" },
-        'build/generated/game_data.c' => sub { s/(\n\};)/\n\t{ .bank_num = 0, .local_function_num = 0 },$1/ } }, 'B-13' );
+        'build/generated/game_data.c' => "// No codesets defined\n", 'build/generated/game_data.h' => sub { s/^.*CODESET_(?:FUNCTION|VALID_BANKS).*\n//mg } } );
+v128( 'B-13 CODESET_VALID_BANKS missing from game_data.h', { 'build/generated/game_data.h' => sub { s/^#define CODESET_VALID_BANKS.*\n//m } }, 'B-13' );
+# a second codeset (D-29, fixed in #244: the banks of all three come from
+# codeset_valid_banks in etc/rage1-config.yml): codeset 1 in bank 1 in
+# bank_bins.cfg, CODESET_VALID_BANKS and .bank_num
+my %cs1 = (
+    'build/generated/bank_bins.cfg' => sub { $_ .= "codeset 1 build/generated/bank_1.bin 1\n" },
+    'build/generated/codesets/codeset_1.map' => addr( '_all_codeset_assets', 0xC000, 'codeset_data_asm', 'code_compiler', 'codeset_data.asm:14' )
+        . addr( '_my_fn2', 0xC009, 'user_functions_c', 'code_compiler', 'user_functions.c:747' ),
+    'build/generated/game_data.h' => sub { s/\{ 6 \}/{ 6, 1 }/; $_ .= "#define CODESET_FUNCTION_MY_FN2\t(1)\n" },
+    'build/generated/game_data.c' => sub { s/(\n\};)/\n\t{ .bank_num = 1, .local_function_num = 0 },$1/ } );
+v128( 'B-13 second codeset (D-29 fixed, #244)', \%cs1 );
+# the same with CODESET_VALID_BANKS of one bank, as with the per-tool lists before #244
+v128( 'B-13 second codeset, no bank 1 in CODESET_VALID_BANKS', { %cs1,
+        'build/generated/game_data.h' => sub { $_ .= "#define CODESET_FUNCTION_MY_FN2\t(1)\n" } }, 'B-13' );
 
 # B-22
 verdicts( 'B-22 not run without -u', tree( \%t128 ), [], want( \@c128 ) );
