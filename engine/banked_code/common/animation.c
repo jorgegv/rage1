@@ -17,43 +17,32 @@
 #include "rage1/banked.h"
 
 // animation can be in 2 states: animating frames or waiting for the next sequence run
-// logic: if sequence_delay_counter is 0, we are animating frames, so do the frame_delay_counter logic
-// if it is != 0, we are waiting to the next sequence run, so do the sequence_delay_counter logic
-// the animation is constantly switching from counting with sequence_delay_counter to counting with frame_delay_counter and back
+// logic: frame_delay_counter counts the ticks of the current state: the delay of the
+// current frame while animating, or the delay before the next sequence run while
+// waiting. sequence_delay_counter is != 0 while waiting (it is only a flag)
+// the counter is decremented before it is tested, so a delay of 0 lasts 256 ticks
 
 uint8_t animation_sequence_tick( struct animation_data_s *anim, uint8_t max_frames ) {
-    uint8_t frame_changed = 0;
-    if ( anim->current.sequence_delay_counter ) {
-        // sequence_delay_counter is active, animation is waiting for next cycle
-        if ( ! --anim->current.sequence_delay_counter ) {
-            // if it reaches 0, we have finished the wait period, so
-            // reload the frame_delay_counter so that on the next
-            // iteration we do the frame animation logic, and reset
-            // animation to initial frame index
-            anim->current.frame_delay_counter = anim->delay_data.frame_delay;
-            anim->current.sequence_counter = 0;
-            frame_changed = 1;
-        }
-    } else {
-        // sequence_delay_counter is 0, so frame_delay_counter must be
-        // active, animation is animating frames
-        if ( ! --anim->current.frame_delay_counter ) {
+    if ( --anim->current.frame_delay_counter )
+        return 0;
 
-            // if it reaches 0, we have finished wait period between
-            // animation frames, get next frame if possible
-            if ( ++anim->current.sequence_counter == max_frames ) {
-                // there were no more frames, so restart sequence and go to sequence_delay loop
-                anim->current.sequence_delay_counter = anim->delay_data.sequence_delay;
-                anim->current.sequence_counter = 0;	// initial frame index
-            } else {
-                // reload frame_delay_counter.  sequence_counter holds the
-                // current frame index into the sequence
-                anim->current.frame_delay_counter = anim->delay_data.frame_delay;
-                frame_changed = 1;
-            }
-        }
+    // the wait period of the current state has finished
+    if ( ! anim->current.sequence_delay_counter && ( ++anim->current.sequence_counter == max_frames ) ) {
+        // animating and there were no more frames, so restart sequence and
+        // wait for the next sequence run
+        anim->current.sequence_delay_counter = 1;
+        anim->current.sequence_counter = 0;	// initial frame index
+        anim->current.frame_delay_counter = anim->delay_data.sequence_delay;
+        return 0;
     }
-    return frame_changed;
+
+    // either the next frame of the sequence, or the end of the wait for the
+    // next sequence run (sequence_counter is 0 then, the initial frame):
+    // reload frame_delay_counter. sequence_counter holds the current frame
+    // index into the sequence
+    anim->current.sequence_delay_counter = 0;
+    anim->current.frame_delay_counter = anim->delay_data.frame_delay;
+    return 1;
 }
 
 void animation_set_sequence( struct animation_data_s *anim, uint8_t sequence ) {
