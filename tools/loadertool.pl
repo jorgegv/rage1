@@ -139,19 +139,23 @@ sub sanity_check_sub_binaries {
         }
     }
 
-    # check that compressed SUBs do not decompress over another uncompressed SUBs before those others have been run
-    # it only matters if the compressed one is run before the other
+    # check that compressed SUBs do not decompress over other SUBs before those others have been run
+    # it only matters if the compressed one is run before the other.  All
+    # SUBs are loaded before any is run, so at decompression time a later SUB
+    # is still at its LOAD_ADDRESS (as loaded: compressed or not); a swapped
+    # one is only moved to its ORG_ADDRESS (and back) when it runs.  The
+    # inclusive end of the other SUB's range is the same as in the load check
+    # above (touching ranges: D-16, #231)
     foreach my $sub_name ( keys %$bins ) {
         my $sub = $bins->{ $sub_name };
         next if not $sub->{'compress'};		# ignore uncompressed SUBs
         foreach my $another_sub_name ( keys %$bins ) {
             next if $sub_name eq $another_sub_name;
             my $another_sub = $bins->{ $another_sub_name };
-            next if $another_sub->{'compress'};		# ignore compressed SUBs
-            if ( ( $sub->{'org_address'} >= $another_sub->{'org_address'} ) and 
-                ( $sub->{'org_address'} <= ( $another_sub->{'org_address'} + $another_sub->{'size'} ) ) and
+            if ( ( $sub->{'org_address'} + $sub->{'size'} > $another_sub->{'load_address'} ) and
+                ( $sub->{'org_address'} <= $another_sub->{'load_address'} + ( $another_sub->{'compress'} ? $another_sub->{'compressed_size'} : $another_sub->{'size'} ) ) and
                 ( $sub->{'order'} < $another_sub->{'order'} ) ) {
-                warn "SINGLE_USE_BLOB: SUB '$sub_name' ORG_ADDRESS overlaps with SUB '$another_sub_name' when decompressing\n";
+                warn "SINGLE_USE_BLOB: SUB '$sub_name' decompressed range overlaps with SUB '$another_sub_name' when decompressing\n";
                 $errors++;
             }
         }
