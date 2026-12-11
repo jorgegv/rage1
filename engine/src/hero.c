@@ -323,10 +323,11 @@ void hero_update_lives_display(void) {
     // clear the area
     gfx_clear_rect( &lives_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
 
-    // draw one tile per live
+    // draw one tile per live, while the tile starts inside the area (one
+    // that only partly fits is clipped by btile_draw)
     col = LIVES_AREA_LEFT;
     n = game_state.hero.health.num_lives;
-    while ( n-- ) {
+    while ( n-- && ( col <= LIVES_AREA_RIGHT ) ) {
         btile_draw( LIVES_AREA_TOP, col, &home_assets->all_btiles[ HERO_LIVES_BTILE_NUM ], TT_DECORATION, &lives_area );
         col += home_assets->all_btiles[ HERO_LIVES_BTILE_NUM ].num_cols;
     }

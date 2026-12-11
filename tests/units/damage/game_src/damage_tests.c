@@ -43,6 +43,9 @@
 #include "rage1/enemy.h"
 #include "rage1/bullet.h"
 #include "rage1/map.h"
+#include "rage1/btile.h"
+#include "rage1/gfx.h"
+#include "rage1/dataset.h"
 
 #include "game_data.h"
 
@@ -103,7 +106,11 @@
 
 uint8_t dmg_keys;
 
-enum { C01, C02, C03, C04, C05, C06, C07, NCASES };
+// U-damage-08 (test.jds reads them; in both variants, so that the script's
+// symbols resolve)
+uint8_t dmg08_draws, dmg08_fails, dmg08_first;
+
+enum { C01, C02, C03, C04, C05, C06, C07, C08, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -186,6 +193,85 @@ static void check_lives_display( uint8_t c, uint8_t n, uint8_t check_no ) {
             break;
         }
     chk16( c, shown, n, check_no );
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// U-damage-08 (#266): the LIVES_AREA display draws only the lives btiles
+// that start inside the area; the last one may be clipped at its right edge
+////////////////////////////////////////////////////////////////////////////////
+
+#ifdef BUILD_FEATURE_ANIMATED_BTILES
+#error "U-damage-08 builds its 3-column btile with the non-animated struct btile_s"
+#endif
+
+// a 3-column btile made of the Live btile's cell three times: 3 whole
+// ones fit in the 10 cells, a 4th is clipped to its first column
+#define WIDE_COLS	3
+#define WIDE_DRAWS	4
+static uint8_t *wide_tiles[ WIDE_COLS ];
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+static uint8_t wide_attrs[ WIDE_COLS ];
+#endif
+
+// one display of l lives: test.jds counts the btile_draw() calls between
+// rt_mark( 0x40 ) and rt_mark( 0x41 ) against dmg08_draws, then the
+// screen must show want_shown Live cells
+static void lives_window( uint8_t l, uint8_t want_draws, uint8_t want_shown, uint8_t check_no ) {
+    LIVES = l;
+    dmg08_draws = want_draws;
+    rt_mark( 0x40 );
+    hero_update_lives_display();
+    rt_mark( 0x41 );
+    gfx_update();
+    check_lives_display( C08, want_shown, check_no );
+}
+
+// test.jds reports the case at rt_mark( 0x42 ), with the display checks
+// failed here (dmg08_fails, the first one in dmg08_first)
+static void case_08( void ) {
+    struct btile_s *b = &home_assets->all_btiles[ HERO_LIVES_BTILE_NUM ];
+    // the fields changed below (the old SDCC of the pinned container
+    // cannot initialize a struct from another)
+    uint8_t cols = b->num_cols;
+    uint8_t **tiles = b->tiles;
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+    uint8_t *attrs = b->attrs;
+#endif
+    uint8_t i;
+
+    // the 1x1 Live btile: fewer lives than cells, as many, and the most
+    lives_window( NUM_LIVES, NUM_LIVES, NUM_LIVES, 1 );
+    lives_window( LIVES_CELLS, LIVES_CELLS, LIVES_CELLS, 2 );
+    lives_window( 255, LIVES_CELLS, LIVES_CELLS, 3 );
+
+    // the 3-column btile
+    for ( i = 0; i < WIDE_COLS; i++ ) {
+        wide_tiles[ i ] = tiles[ 0 ];
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+        wide_attrs[ i ] = attrs[ 0 ];
+#endif
+    }
+    b->num_cols = WIDE_COLS;
+    b->tiles = wide_tiles;
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+    b->attrs = wide_attrs;
+#endif
+    lives_window( NUM_LIVES, NUM_LIVES, NUM_LIVES * WIDE_COLS, 4 );
+    lives_window( 255, WIDE_DRAWS, LIVES_CELLS, 5 );
+
+    // back to the game's btile and lives
+    b->num_cols = cols;
+    b->tiles = tiles;
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+    b->attrs = attrs;
+#endif
+    LIVES = NUM_LIVES;
+    hero_update_lives_display();
+    gfx_update();
+
+    dmg08_fails = acc[ C08 ].fails;
+    dmg08_first = acc[ C08 ].check;
+    rt_mark( 0x42 );
 }
 #endif
 
@@ -672,6 +758,9 @@ void dmg_user_game_loop( void ) {
             // the first iteration draws the screen (F_GAME_START)
             if ( tick < 3 )
                 break;
+#ifdef TEST_VARIANT_simple
+            case_08();
+#endif
             start_06();
             break;
         case ST_06_HIT:
