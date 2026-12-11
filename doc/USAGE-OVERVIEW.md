@@ -53,6 +53,9 @@ Just update your RAGE1 installation, and then do a `make build
 target_game=<new_game_directory>` just as when building the game for the
 first time. Your game will be compiled with the new version of the library!
 
+If your game uses the Makefile created by `make new-game`, run `make rage1-update` in the game
+directory to update `../rage1`: `make build` there only checks out `RAGE1_TAG`, it never pulls.
+
 ## Game Entities
 
 * GAME_CONFIG: general game configuration: number of lives, sound effects

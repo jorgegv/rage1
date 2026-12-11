@@ -42,7 +42,8 @@ sub make_game {
 # "make data" (game_config, btiles, sprites, map, heroes, flow, patches/map,
 # patches/flow, sorted within each directory) unless files gives the list
 # (paths relative to $tmp); dump => 1 adds -c (build/generated/internal_state.dmp),
-# seed => N sets PERL_HASH_SEED (default 0); returns { status, out, err, gen }.
+# seed => N sets PERL_HASH_SEED (default 0), datagen => path runs that script
+# instead of tools/datagen.pl; returns { status, out, err, gen }.
 # With T_COV_CAPTURE set (T-cov-01, §5.5), the .gdata files of each run are
 # also copied to $T_COV_CAPTURE/<pid>-<n>/, so T-cov-01 can parse the gdata
 # an owning test really feeds datagen
@@ -75,7 +76,7 @@ sub run_datagen {
         open( STDOUT, '>', 'datagen.out' ) or die "datagen.out: $!";
         open( STDERR, '>', 'datagen.err' ) or die "datagen.err: $!";
         $ENV{'PERL_HASH_SEED'} = $opt{'seed'} // 0;	# fixed, so runs are comparable (§5.1)
-        exec( $^X, $datagen, @args, @files ) or die "exec: $!";
+        exec( $^X, $opt{'datagen'} // $datagen, @args, @files ) or die "exec: $!";
     }
     waitpid( $pid, 0 );
     return {

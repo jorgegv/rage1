@@ -25,7 +25,13 @@
 #         frames (a busy loop: the loop halts until the next frame, #214);
 #         also FAIL when the D-54 probe shows a miscompiled
 #         RUN_ONLY_ONCE_PER_FRAME (mismatches in more than half of its checks:
-#         a regression of the #199 workaround), whose figures are not comparable
+#         a regression of the #199 workaround), whose figures are not comparable.
+#         Over the threshold on a build of another toolchain than the
+#         budgets' (--toolchain's last word is not budgets.txt's "toolchain"
+#         line: a host build, #265) is SKIP, not FAIL: the budgets come from
+#         the pinned container, and code layout alone moves the host's
+#         figures. Without --toolchain (or an empty one) the build is
+#         judged as the budgets'
 #   P-02  recorded only (U-sound-06 owns the ISR budget): PASS when ISRs
 #         were measured
 #   P-06  FAIL on an allocation failure, or a high-water mark past the
@@ -51,18 +57,25 @@ GetOptions(
 defined( $_ ) or die "check.pl: --game, --log, --budgets and --heap-size are required\n"
     foreach ( $game, $log, $budgets, $heap_size );
 
-# budgets.txt: "threshold <percent>", "<game> <worst> <average>", # comments
-my ( $threshold, %budget );
+# budgets.txt: "threshold <percent>", "toolchain <zcc version>" (the last
+# word of the zcc version line of the budgets' builds),
+# "<game> <worst> <average>", # comments
+my ( $threshold, $btoolchain, %budget );
 open( my $bf, '<', $budgets ) or die "check.pl: cannot open $budgets: $!\n";
 while ( my $line = <$bf> ) {
     $line =~ s/#.*//;
     next if $line =~ /^\s*$/;
     if ( $line =~ /^\s*threshold\s+(\d+)\s*$/ ) { $threshold = $1; next }
+    if ( $line =~ /^\s*toolchain\s+(\S+)\s*$/ ) { $btoolchain = $1; next }
     if ( $line =~ /^\s*(\w+)\s+(\d+)\s+(\d+)\s*$/ ) { $budget{ $1 } = [ $2, $3 ]; next }
     die "check.pl: $budgets:$.: malformed line: $line";
 }
 close $bf;
 defined( $threshold ) or die "check.pl: $budgets: no threshold line\n";
+defined( $btoolchain ) or die "check.pl: $budgets: no toolchain line\n";
+# a build of another toolchain than the budgets' (#265)
+my $tc = ( split( ' ', $toolchain // '' ) )[-1] // $btoolchain;
+my $other_tc = ( $tc ne $btoolchain );
 
 # PERF lines
 my ( $n, $sum, $max, $frames, $halts, $d54n, $d54bad, %isr, @heap, $end ) = ( 0, 0 );
@@ -111,7 +124,10 @@ if ( not $n or not $d54n ) {
         push @over, $pct if $got > $want * ( 100 + $threshold ) / 100;
         push @under, $pct if $got < $want * ( 100 - $threshold ) / 100;
     }
-    if ( @over ) {
+    if ( @over and $other_tc ) {
+        print "CASE $ids[0] SKIP not judged, toolchain $tc is not the budgets' $btoolchain (#265): over $threshold%: "
+            . join( ', ', @over ) . " ($p01; budget worst=$bw avg=$ba)\n";
+    } elsif ( @over ) {
         print "CASE $ids[0] FAIL regression over $threshold%: " . join( ', ', @over ) . " ($p01; budget worst=$bw avg=$ba)\n";
     } else {
         print "CASE $ids[0] PASS $p01 (budget worst=$bw avg=$ba"

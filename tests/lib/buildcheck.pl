@@ -680,7 +680,8 @@ if ( $target == 128 ) {
 
 ##
 ## B-13: 128K: codeset banks agree: bank_bins.cfg (banktool), the engine's
-## codeset_valid_banks[] (engine/src/codeset.c) and the .bank_num of each
+## codeset_valid_banks[] (engine/src/codeset.c, initialized from game_data.h's
+## CODESET_VALID_BANKS since #244) and the .bank_num of each
 ## all_codeset_functions entry (datagen, game_data.c)
 ##
 
@@ -691,9 +692,14 @@ if ( $target == 128 ) {
     } else {
         # the engine pages codeset N in from codeset_valid_banks[ N ]
         my $src = slurp( "$engine/src/codeset.c" ) // '';
-        my ( $list ) = $src =~ /^\s*uint8_t\s+codeset_valid_banks\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}/m;
+        my ( $list ) = $src =~ /^\s*uint8_t\s+codeset_valid_banks\s*\[[^\]]*\]\s*=\s*(\{[^}]*\}|\w+)/m;
+        # the initializer may be a macro of game_data.h (CODESET_VALID_BANKS, #244)
+        ( $list ) = ( slurp( "$gen/game_data.h" ) // '' ) =~ /^\s*#define\s+\Q$list\E\s+(\{[^}]*\})/m
+            if defined $list and $list =~ /^\w+$/;
+        # (datagen writes CODESET_VALID_BANKS only for a game with codesets)
         if ( not defined $list ) {
-            push @fails, "codeset_valid_banks[] not found in $engine/src/codeset.c";
+            push @fails, "codeset_valid_banks[] initializer not found in $engine/src/codeset.c or $gen/game_data.h"
+                if @$codesets;
         } else {
             my @valid = map { asm_num( $_ ) } $list =~ /(\w+)/g;
             foreach my $c ( @$codesets ) {

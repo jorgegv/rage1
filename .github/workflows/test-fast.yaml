@@ -2,6 +2,10 @@
 # targets, make test-build) and tier T (make test-tools) on every push and PR,
 # in the rage1-z88dk container pinned by digest (tests/README.md). Replaces
 # the old build-test-games job; `make all-test-builds` is still a make target.
+#
+# Two parallel jobs, each with its own checkout and build/ (#251: one job
+# took 23-46 min against the 35 min budget): the native-target builds of
+# games/ plus tier T, and the other tier B runs (PART=, tests/build/run.sh).
 
 name: test-fast
 
@@ -15,8 +19,8 @@ permissions:
   contents: read
 
 jobs:
-  test-fast:
-    name: Tier B + tier T
+  native:
+    name: Tier B native builds + tier T
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
@@ -34,17 +38,13 @@ jobs:
         with:
           submodules: recursive
 
-      # the pinned image has no rsync, which `make new-game` (tier B's template build) needs
-      - name: Install rsync
-        run: dnf install -y -q rsync
-
       # B-15 runs git status on the build tree; the checkout belongs to the
       # runner user, not to the container's root
       - name: Trust the checkout for git
         run: git config --global --add safe.directory '*'
 
-      - name: Tier B (make test-build)
-        run: make test-build
+      - name: Tier B native builds (PART=native make test-build)
+        run: PART=native make test-build
 
       # tier T runs even if tier B failed, never at the same time (T-cov-01 uses build/)
       - name: Tier T (make test-tools)
@@ -55,6 +55,45 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-fast-results
+          name: test-fast-results-native
+          path: tests/results/
+          if-no-files-found: warn
+
+  variants:
+    name: Tier B other runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+    env:
+      LANG: C
+    defaults:
+      run:
+        shell: bash
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      # the pinned image has no rsync, which `make new-game` (B-01@template, B-18) needs
+      - name: Install rsync
+        run: dnf install -y -q rsync
+
+      # B-18 clones the checkout; the checkout belongs to the runner user,
+      # not to the container's root
+      - name: Trust the checkout for git
+        run: git config --global --add safe.directory '*'
+
+      - name: Tier B other runs (PART=variants make test-build)
+        run: PART=variants make test-build
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-fast-results-variants
           path: tests/results/
           if-no-files-found: warn
