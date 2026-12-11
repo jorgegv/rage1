@@ -741,9 +741,10 @@ including different data pieces.  Arguments:
     already including the current one) and `required_items`.  The function
     gets no information about the crumb instance that was grabbed: it
     cannot tell which crumb (screen, position) the hero walked over.
-  * `FILE`: (optional) the file name where the function is.  If not
-    specified, the name of the file will be assumed the same as the function
-    name, plus a `.c` extension
+  * `FILE`: (optional) the file name where the function is.  It is
+    accepted but not used: the build compiles the `.c` and `.asm` files in
+    `game_src`, and for a function in CODESET N all the files in
+    `game_src/codeset_N` (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside.  If
     not specified, or we are compiling for 48K model, it will go into lowmem
     area.  In a codeset, the engine calls it through a home stub generated
