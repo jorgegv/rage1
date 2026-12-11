@@ -200,6 +200,9 @@ my @cases = (
         qr/SINGLE_USE_BLOB: .*missing LOAD_ADDRESS argument/, [ $GC, 7 ] ],
     [ 'sub-missing-name', sub { gc( $_[0], 'SINGLE_USE_BLOB LOAD_ADDRESS=0xC000' ) },
         qr/SINGLE_USE_BLOB: .*missing NAME argument/, [ $GC, 7 ] ],
+    # the Makefile collects SUB names with NAME=\w+ (#291)
+    [ 'sub-name-chars', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=my-sub LOAD_ADDRESS=0xC000' ) },
+        qr/SINGLE_USE_BLOB: .*invalid NAME 'my-sub', only letters, digits and '_' are allowed/, [ $GC, 7 ] ],
     [ 'sub-low-address-48k', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x8000' ) },
         qr/SINGLE_USE_BLOB: s1: LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games/ ],
     [ 'sub-compress-same-address', sub { zx128( $_[0] ); gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000 COMPRESS=1' ) },

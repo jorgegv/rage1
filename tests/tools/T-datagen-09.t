@@ -2,8 +2,11 @@
 # T-datagen-09: CUSTOM_CHARSET RANGE (doc/testing/TEST-PLAN.md §5.1)
 #
 # The font file is 768 bytes (chars 32..127, 8 bytes each, doc/DATAGEN.md);
-# byte j of char c is ( c * 8 + j ) & 0xFF, so every glyph in a range is
-# different and a glyph read from the wrong offset is caught.  For each RANGE
+# byte j of char c is ( c * 13 + j * 7 ) & 0xFF: 13 is odd, so no two of the
+# 96 glyphs share a first byte and a glyph read from the wrong offset is
+# caught (with ( c * 8 + j ) & 0xFF, chars c and c + 32 had the same glyph
+# and a seek to MIN * 8, without the - 32, passed for 32-40, 48-57, 65-90;
+# #286).  For each RANGE
 # MM-NN (and none: 32-127) datagen must emit CUSTOM_CHARSET_MIN_CHAR MM and
 # CUSTOM_CHARSET_MAX_CHAR NN (-defines), a custom_charset[] initialiser with
 # exactly ( NN - MM + 1 ) * 8 values, the declared array size (-size), and
@@ -20,7 +23,7 @@ use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines write_file slurp );
 use Test::More;
 
-sub glyphs { my ( $min, $max ) = @_; return [ map { my $c = $_; map { ( $c * 8 + $_ ) & 0xFF } 0 .. 7 } $min .. $max ] }
+sub glyphs { my ( $min, $max ) = @_; return [ map { my $c = $_; map { ( $c * 13 + $_ * 7 ) & 0xFF } 0 .. 7 } $min .. $max ] }
 my $font = pack( 'C*', @{ glyphs( 32, 127 ) } );
 
 # [ RANGE option or undef, min, max ]

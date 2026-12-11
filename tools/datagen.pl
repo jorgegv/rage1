@@ -1166,6 +1166,9 @@ sub read_input_data {
                     if ( not defined( $item->{'name'} ) ) {
                         die "SINGLE_USE_BLOB: $file, line $current_line: missing NAME argument\n";
                     }
+                    if ( $item->{'name'} !~ /^[A-Za-z0-9_]+$/ ) {
+                        die "SINGLE_USE_BLOB: $file, line $current_line: invalid NAME '$item->{'name'}', only letters, digits and '_' are allowed\n";
+                    }
                     if ( not defined( $item->{'load_address'} ) ) {
                         die "SINGLE_USE_BLOB: $file, line $current_line: missing LOAD_ADDRESS argument\n";
                     }
