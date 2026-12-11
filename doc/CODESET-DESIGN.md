@@ -66,6 +66,12 @@ so they can't be called from any CODESET!
   low memory data from the CODESET functions has to be done via the pointers
   set up in its assets structure.
 
+- CODESET code reaches its assets structure through the symbol
+  `all_codeset_assets` (`extern struct codeset_assets_s
+  all_codeset_assets;`), and home code reaches the one of the CODESET that
+  is paged in through the `codeset_assets` pointer.  The same CODESET source
+  builds and gets the same view in 48K mode (see Case 2 below).
+
 - A global table `all_codeset_functions`is generated in low memory with data
   for all the CODESET functions in all CODESETS.  A global index is assigned
   to each function.  The function data includes the CODESET where it lives,
@@ -197,6 +203,17 @@ So, 4 different cases:
 - All codeset function call macros must be resolved to regular function calls
 
 - No loss of efficiency, everything is resolved at C macro level
+
+- The codeset code is compiled into the main program, and reaches home data
+  as in 128K mode: DATAGEN generates `all_codeset_assets` in home memory
+  (`game_data.c`, build feature `CODESETS_48`), and `codeset_assets` points
+  at it from program startup.  `game_state` and `home_assets` point at the
+  home data, and `banked_assets` also points at the home assets, as the
+  engine's `banked_assets` does in 48K mode (all assets are home ones).
+  `num_functions` is 0 and `functions` is NULL: the functions are called
+  directly, so codeset code calls them by name or through their call
+  macros, never through that table.  The structure and its startup
+  assignment take a few bytes, only in 48K builds with codeset functions
 
 ### Cases 3 and 4: 128K MODE + CODESET/NO CODESET in GAME_FUNCTION
 

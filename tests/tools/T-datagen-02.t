@@ -5,9 +5,9 @@
 # (tests/tools/fixtures/datagen/base) and lists the BUILD_FEATURE_* names it
 # adds to, and removes from, the base set; features.h must contain exactly
 # that set.  The dependency rules are rows too: CRUMBS removes
-# BTILE_2BIT_TYPE_MAP, a 48K target removes CODESETS.  The last case checks
-# that a 128K game forced to 48K (-t 48) maps its dataset and codeset assets
-# to the home bank.
+# BTILE_2BIT_TYPE_MAP, a 48K target replaces CODESETS with CODESETS_48.  The
+# last case checks that a 128K game forced to 48K (-t 48) maps its dataset
+# and codeset assets to the home bank.
 
 use strict;
 use warnings;
@@ -97,9 +97,10 @@ my @rows = (
         [ 'ZX_TARGET_128' ], [ 'ZX_TARGET_48' ] ],
     [ 'GAME_FUNCTION CODESET=0 (128K)', sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) },
         [ 'ZX_TARGET_128', 'CODESETS' ], [ 'ZX_TARGET_48' ] ],
-    [ 'GAME_FUNCTION CODESET=0 (48K: no CODESETS)', sub { gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) }, [], [] ],
-    [ 'GAME_FUNCTION CODESET=0 (128K forced to 48: no CODESETS)',
-        sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) }, [], [], { target => 48 } ],
+    [ 'GAME_FUNCTION CODESET=0 (48K: CODESETS_48, no CODESETS)', sub { gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) },
+        [ 'CODESETS_48' ], [] ],
+    [ 'GAME_FUNCTION CODESET=0 (128K forced to 48: CODESETS_48, no CODESETS)',
+        sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) }, [ 'CODESETS_48' ], [], { target => 48 } ],
     [ 'flow FLOW_VAR check and action', sub { rule( $_[0], 'CHECK FLOW_VAR_EQUAL VAR_ID=1 VALUE=2', 'DO FLOW_VAR_STORE VAR_ID=1 VALUE=3' ) },
         [ 'FLOW_VARS', 'FLOW_RULE_CHECK_FLOW_VAR_EQUAL', 'FLOW_RULE_ACTION_FLOW_VAR_STORE' ], [] ],
     [ 'flow GAME_TIME check', sub { rule( $_[0], 'CHECK GAME_TIME_MORE_THAN 10', 'DO END_OF_GAME' ) },
@@ -135,6 +136,11 @@ for my $row ( @rows ) {
     my $h = slurp( "$res->{gen}/game_data.h" );
     my $c = slurp( "$res->{gen}/game_data.c" );
     like( $h, qr/^#define CALL_CODESET_FUNCTION_MENU_FN\(\)\s+\(menu_fn\(\)\)$/m, 'forced 48K: codeset function called directly' );
+    # the codeset code's assets structure is home data pointing at the home
+    # data, with no function table (#289)
+    like( $h, qr/^extern struct codeset_assets_s all_codeset_assets;$/m, 'forced 48K: game_data.h declares all_codeset_assets' );
+    like( $c, qr/^struct codeset_assets_s all_codeset_assets = \{\n\t\.game_state\t= &game_state,\n\t\.banked_assets\t= &all_assets_dataset_home,\n\t\.home_assets\t= &all_assets_dataset_home,\n\t\.num_functions\t= 0,\n\t\.functions\t= 0,\n\};$/m,
+        'forced 48K: all_codeset_assets in game_data.c points at the home data' );
     like( $c, qr/^uint8_t blob\[ 4 \] = \{\n\t0x61, 0x62, 0x63, 0x64\n\};$/m, 'forced 48K: codeset binary data in game_data.c' );
     like( $c, qr/^struct map_screen_s all_screens\[ 2 \] = \{$/m, 'forced 48K: both screens in the home bank' );
 }
