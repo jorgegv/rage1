@@ -63,6 +63,13 @@
 // 1 / sqrt( 3.25 )    = 0.554700 -> int( 142.003 ) = 142
 #define DIAG_X		319
 #define DIAG_Y		142
+#elif defined( TEST_VARIANT_wide )
+// HSTEP 24, VSTEP 24 (variants/wide/hero.extra): steps wider than the hero,
+// and diagonal ones too: 24 * cos( 45 ) = 16.970563 -> int( 4344.46 ) = 4344
+#define STEP_X		0x1800
+#define STEP_Y		0x1800
+#define DIAG_X		4344
+#define DIAG_Y		4344
 #else
 // HSTEP 2, VSTEP 2 (tests/units/common/game_data/heroes/Hero01.gdata)
 #define STEP_X		0x0200
@@ -162,14 +169,18 @@ static void chk( uint8_t c, uint8_t cond, uint8_t check_no ) {
 
 // replays a case's accumulated checks through rt: the first failed check,
 // and the number of failures
-static void report( uint8_t c, const char *id ) {
+static void acc_checks( uint8_t c ) {
     uint8_t i;
-    rt_case_begin( id );
     if ( acc[ c ].fails ) {
         rt_check_eq16( acc[ c ].got, acc[ c ].want, acc[ c ].check );
         for ( i = 1; i < acc[ c ].fails; i++ )
             rt_check( 0, acc[ c ].check );
     }
+}
+
+static void report( uint8_t c, const char *id ) {
+    rt_case_begin( id );
+    acc_checks( c );
     rt_case_end();
 }
 
@@ -355,6 +366,23 @@ static void observe( void ) {
     check_axis( c, prev_y, y, dy_dir, diag ? DIAG_Y : STEP_Y,
         YMIN * 256U, YMAX_A * 256U, 11 );
 
+#ifdef TEST_VARIANT_wide
+    // U-hero-03-wrap: a move the wrong way on an axis with input is a wrap
+    // (check_axis() may miss it: its old +- step wraps in 16 bits too). Got:
+    // the new position, want: the old one. The hero is put back before it
+    // is drawn there (past the screen edge, where SP1 writes outside the
+    // screen), so that the run goes on to the end of the phase
+    if ( ( dx_dir > 0 && x < prev_x ) || ( dx_dir < 0 && x > prev_x ) ||
+            ( dy_dir > 0 && y < prev_y ) || ( dy_dir < 0 && y > prev_y ) ) {
+        chk16( C03, x, prev_x, 40 );
+        chk16( C03, y, prev_y, 41 );
+        HX = prev_x;
+        HY = prev_y;
+        game_state.hero.position.xmax = HXI + HERO_W - 1;
+        game_state.hero.position.ymax = HYI + HERO_H - 1;
+    }
+#endif
+
     // diagonal speed: full diagonal steps on both axes, up to the first
     // move that is not one
     if ( diag && diag_counting ) {
@@ -378,7 +406,8 @@ static void observe( void ) {
 enum {
     P_RIGHT_LIMIT, P_LEFT_LIMIT, P_UP_LIMIT, P_DOWN_LIMIT, P_DIAG_UR, P_DIAG_DL,
     P_OBST_R, P_OBST_L, P_OBST_D, P_OBST_U, P_CORNER,
-    P_ITEM, P_ITEM_R, P_ITEM_D	// in the order of item[]
+    P_WRAP_R, P_WRAP_L, P_WRAP_U, P_WRAP_UL, P_DIAG_W31,
+    P_ITEM, P_ITEM_R, P_ITEM_D	// in the order of item[], last
 };
 
 struct phase_s {
@@ -389,6 +418,23 @@ struct phase_s {
 };
 
 static const struct phase_s phases[] = {
+#ifdef TEST_VARIANT_wide
+    // U-hero-03-wrap (D-110): GAME_AREA TOP=0 LEFT=0 RIGHT=31 and steps
+    // wider than the hero (24 px, diagonal 16.97 px). Each phase starts one
+    // step short of a limit (8.8 arithmetic: past x or y 255, or below 0,
+    // the new position wraps around in 16 bits) and must stop at the limit:
+    // right from x 237 (237 + 24 = 261 -> 5), left from x 3 (3 - 24 -> 235),
+    // up from (60, 3), up+left from (3, 3); every path clear of the items
+    { P_WRAP_R,		K_RIGHT,		1, 237, 40 },
+    { P_WRAP_L,		K_LEFT,			1, 3, 40 },
+    { P_WRAP_U,		K_UP,			1, 60, 3 },
+    { P_WRAP_UL,	K_UP | K_LEFT,		1, 3, 3 },
+    // U-hero-04-wrap (D-123): down+left from (20, 156), x between the
+    // diagonal step (16.97 px) and the straight one (24 px), its rows next
+    // to wall W31 at the other side of the screen: it moves to (3.03, 160),
+    // then to (0, 160)
+    { P_DIAG_W31,	K_DOWN | K_LEFT,	1, 20, 156 },
+#else
     { P_RIGHT_LIMIT,	K_RIGHT,		1, 101, 41 },
     { P_LEFT_LIMIT,	K_LEFT,			0, 0, 0 },	// direct switch
     { P_UP_LIMIT,	K_UP,			1, 0, 0 },
@@ -407,11 +453,15 @@ static const struct phase_s phases[] = {
     { P_ITEM_R,		K_RIGHT,		1, 81, 12 },	// GemR from the left
     { P_ITEM_D,		K_DOWN,			1, 28, 49 },	// GemD from above
 #endif
+#endif
 };
 #define NUM_PHASES	( sizeof( phases ) / sizeof( phases[ 0 ] ) )
 
 enum { ST_WAIT_WARP, ST_RELEASE, ST_MOVE, ST_DONE };
 static uint8_t state, phase, phase_ctrl, still, quiet, steady_seen, steady_dir;
+#ifdef TEST_VARIANT_wide
+static uint8_t moves;	// moves in the phase: a wrapping hero may never stop
+#endif
 static uint8_t rb_x, rb_y;
 static uint16_t start_x, start_y;
 
@@ -494,6 +544,40 @@ static void phase_end( void ) {
             check_gap( B_X0 - ( HXI + HERO_W ), STEP_X, 18 );
             check_gap( C_Y0 - ( HYI + HERO_H ), STEP_Y, 19 );
             break;
+#ifdef TEST_VARIANT_wide
+        // U-hero-03-wrap: stopped at the limit (got: where it is), the
+        // other axis unchanged, after one move: each phase starts one step
+        // or less short of its limit (a hero that wraps keeps moving, up
+        // to the 40-move cap)
+        case P_WRAP_R:
+            chk16( C03, HX, XMAX_A * 256U, 30 );
+            chk16( C03, HY, 40 * 256U, 31 );
+            chk16( C03, moves, 1, 38 );
+            break;
+        case P_WRAP_L:
+            chk16( C03, HX, XMIN * 256U, 32 );
+            chk16( C03, HY, 40 * 256U, 33 );
+            chk16( C03, moves, 1, 38 );
+            break;
+        case P_WRAP_U:
+            chk16( C03, HY, YMIN * 256U, 34 );
+            chk16( C03, HX, 60 * 256U, 35 );
+            chk16( C03, moves, 1, 38 );
+            break;
+        case P_WRAP_UL:
+            chk16( C03, HX, XMIN * 256U, 36 );
+            chk16( C03, HY, YMIN * 256U, 37 );
+            chk16( C03, moves, 1, 38 );
+            break;
+        // U-hero-04-wrap: the left part of the move is checked where the
+        // diagonal step takes the hero (column 0), not past x 0 (column 31,
+        // wall W31): it reaches the left limit in two moves
+        case P_DIAG_W31:
+            chk16( C04, HX, XMIN * 256U, 30 );
+            chk16( C04, HY, YMAX_A * 256U, 31 );
+            chk16( C04, moves, 2, 32 );
+            break;
+#endif
         default:
             break;
     }
@@ -510,6 +594,9 @@ static void phase_start( void ) {
     diag_n = 0;
     diag_sx = diag_sy = 0;
     still = 0;
+#ifdef TEST_VARIANT_wide
+    moves = 0;
+#endif
     hero_keys = p->keys;
     phase_ctrl = keys_ctrl( p->keys );
     state = ST_MOVE;
@@ -525,6 +612,19 @@ static void release_keys( void ) {
 }
 
 static void report_all( void ) {
+#ifdef TEST_VARIANT_wide
+    // U-hero-03-wrap: every move is a full step or a shorter one that ends
+    // at the limit (C01, diagonal C02: a wrap shows as a move the wrong way)
+    // and each phase stops at its limit (C03)
+    rt_case_begin( "U-hero-03-wrap" );
+    acc_checks( C01 );
+    acc_checks( C02 );
+    acc_checks( C03 );
+    rt_case_end();
+    // U-hero-04-wrap: the diagonal phase (C04), and the hero never
+    // overlaps an obstacle
+    report( C04, "U-hero-04-wrap" );
+#else
     report( C01, "U-hero-01" );
     report( C02, "U-hero-02" );
     report( C03, "U-hero-03" );
@@ -559,6 +659,7 @@ static void report_all( void ) {
     rt_check( item_overlap_seen[ 2 ] && item_grabbed[ 2 ], 3 );
     rt_check_eq16( item_grab_iter[ 2 ] - item_overlap_iter[ 2 ], 0, 4 );
     rt_case_end();
+#endif
 #endif
 }
 
@@ -652,6 +753,14 @@ static void run_scenario( void ) {
             }
             if ( moved ) {
                 still = 0;
+#ifdef TEST_VARIANT_wide
+                // more moves than any phase needs: a hero that wraps
+                // around keeps moving; end the phase (its checks fail)
+                if ( ++moves >= 40 ) {
+                    phase_end();
+                    next_phase();
+                }
+#endif
                 return;
             }
             if ( ++still < STILL_N )
