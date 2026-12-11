@@ -20,6 +20,9 @@
 # 128K, banks are loaded into pages 1, 3, 4, 6 and 7 while SUBs are loaded
 # with page 0 at 0xC000, so a SUB cannot overlap a bank and there is no bank
 # case.  A rejection is a non-zero exit with a message naming the SUB.
+# A SUB whose range ends exactly at the loader ORG touches the loader and is
+# accepted: the BASIC stack sits right below the loader, so the loader moves
+# SP to the main start before its first load (D-112, fixed: #275).
 
 use strict;
 use warnings;
@@ -106,6 +109,21 @@ rejected( 'compressed SUB decompressed over the main binary', 'z',
     { name => 'z', size => 0x1000, zsize => 100, load => '0x6000', org => '0xC000', compress => 1 } );
 rejected( 'swapped SUB run over the loader', 's', { name => 's', size => 0x100, load => '0x6000', org => '0x8100' } );
 accepted( 'swapped SUB run over the main binary', { name => 's', size => 0x100, load => '0x6000', org => '0x9000' } );
+
+# a SUB ending exactly at the loader ORG: accepted, and the stack is moved
+# out of its way, to the main start, before the first load (D-112, #275)
+sub ends_at_loader {
+    my ( $name, $res, $main ) = @_;
+    is( $res->{'status'}, 0, "$name: accepted" );
+    like( $res->{'asm'} // '', qr/^\s*di\s*\n(?:\s*(?:;[^\n]*)?\n)*\s*ld \(to_basic_sp\),sp\s*\n\s*ld sp,$main\s*$/mi,
+        "$name: SP set to the main start before the first load" );
+}
+ends_at_loader( 'SUB loaded ending at the loader (0x8000)', run_subs( { name => 's', size => 0x100, load => '0x7F00' } ), '0x8184' );
+ends_at_loader( 'compressed SUB decompressed ending at the loader (0x8000)',
+    run_subs( { name => 'z', size => 0x2500, zsize => 100, load => '0xD1ED', org => '0x5B00', compress => 1 } ), '0x8184' );
+ends_at_loader( 'swapped SUB run ending at the loader (0x8000)',
+    run_subs( { name => 's', size => 0x100, load => '0x6000', org => '0x7F00' } ), '0x8184' );
+ends_at_loader( '48K: SUB loaded ending at the loader (0x5E00)', run_subs_48( { name => 's', size => 0x300, load => '0x5B00' } ), '0x5f00' );
 {
     my $res = run_subs_48( { name => 's', size => 0x100, load => '0x5E80' } );
     isnt( $res->{'status'}, 0, '48K: SUB loaded over the loader (0x5E00): rejected' );
