@@ -645,7 +645,7 @@ if ( -e $mapdef_file ) {
 
         # process and save screen metadata at the proper position
         foreach my $meta ( @rest ) {
-            my ( $key, $value ) = split( /=/, $meta );	# split into key=value
+            my ( $key, $value ) = split( /=/, $meta, 2 );	# split into key=value
             $key = lc( $key );				# canonicalize key
 
             $value =~ s/_/ /g
@@ -2181,7 +2181,7 @@ if ( scalar( keys %map_crumb_types ) ) {
                 # ARG1=val1 ARG2=va2 ARG3=val3...
                 my $args = $1;
                 my $item = {
-                    map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                    map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                     split( /\s+/, $args )
                 };
                 if ( not defined( $item->{'name'} ) ) {
