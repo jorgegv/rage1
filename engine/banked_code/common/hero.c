@@ -46,21 +46,23 @@ uint8_t hero_can_move_horizontal( uint8_t y, uint8_t r, uint8_t c ) {
     return 1;
 }
 
+// the new hero position computed by hero_animate_and_move(), with the step
+// it applies (straight or diagonal): hero_can_move_in_direction() checks it
+static uint16_t newx_ffp, newy_ffp;
+
 uint8_t hero_can_move_in_direction( uint8_t direction ) __z88dk_fastcall {
     static uint8_t r,c;
-    static ffp16_t x,y,dx,dy;
+    static ffp16_t x,y;
 
     x.value = game_state.hero.position.x.value;
     y.value = game_state.hero.position.y.value;
-    dx.value = game_state.hero.movement.dx.value;
-    dy.value = game_state.hero.movement.dy.value;
 
     // hero can move in one direction if there are no obstacles in the new position
     switch (direction ) {
         case MOVE_UP:
             if ( y.value <= HERO_MOVE_YMIN * 256 )
                 return 0;
-            r = PIXEL_TO_CELL_COORD( ( y.value - dy.value ) / 256 );
+            r = PIXEL_TO_CELL_COORD( newy_ffp / 256 );
             c = PIXEL_TO_CELL_COORD( x.part.integer + HERO_SPRITE_WIDTH - 1 );
             return hero_can_move_vertical( x.part.integer, r, c );
             break;
@@ -69,7 +71,7 @@ uint8_t hero_can_move_in_direction( uint8_t direction ) __z88dk_fastcall {
 #pragma disable_warning 165
             if ( y.value >= HERO_MOVE_YMAX * 256 )
                 return 0;
-            r = PIXEL_TO_CELL_COORD( ( y.value + dy.value ) / 256 + HERO_SPRITE_HEIGHT - 1 );
+            r = PIXEL_TO_CELL_COORD( newy_ffp / 256 + HERO_SPRITE_HEIGHT - 1 );
             c = PIXEL_TO_CELL_COORD( x.part.integer + HERO_SPRITE_WIDTH - 1 );
             return hero_can_move_vertical( x.part.integer, r, c );
             break;
@@ -77,7 +79,7 @@ uint8_t hero_can_move_in_direction( uint8_t direction ) __z88dk_fastcall {
             if ( x.value <= HERO_MOVE_XMIN * 256 )
                 return 0;
             r = PIXEL_TO_CELL_COORD( y.part.integer + HERO_SPRITE_HEIGHT - 1 );
-            c = PIXEL_TO_CELL_COORD( ( x.value - dx.value ) / 256 );
+            c = PIXEL_TO_CELL_COORD( newx_ffp / 256 );
             return hero_can_move_horizontal( y.part.integer, r, c );
             break;
         case MOVE_RIGHT:
@@ -86,7 +88,7 @@ uint8_t hero_can_move_in_direction( uint8_t direction ) __z88dk_fastcall {
             if ( x.value >= HERO_MOVE_XMAX * 256 )
                 return 0;
             r = PIXEL_TO_CELL_COORD( y.part.integer + HERO_SPRITE_HEIGHT - 1 );
-            c = PIXEL_TO_CELL_COORD( ( x.value + dx.value ) / 256 + HERO_SPRITE_WIDTH - 1 );
+            c = PIXEL_TO_CELL_COORD( newx_ffp / 256 + HERO_SPRITE_WIDTH - 1 );
             return hero_can_move_horizontal( y.part.integer, r, c );
             break;
     }
@@ -99,7 +101,6 @@ void hero_animate_and_move( void ) {
     static struct position_data_s *pos;
     static struct hero_movement_data_s *move;
     static uint8_t controller;
-    static uint16_t newx_ffp, newy_ffp;
     static uint8_t oldx,oldy;
     static uint8_t *animation_frame;
     static uint8_t allowed;
@@ -163,8 +164,13 @@ void hero_animate_and_move( void ) {
             newy_ffp = pos->y.value - move->dy_diag.value;
         else
             newy_ffp = pos->y.value - move->dy.value;
-        // check if can move to new coordinate
-        if ( newy_ffp <= 256 * CELL_TO_PIXEL_COORD( GAME_AREA_TOP ) )
+        // check if can move to new coordinate (a step past y 0 wraps
+        // around: only possible when the step is larger than the top limit)
+        if ( ( newy_ffp <= 256 * CELL_TO_PIXEL_COORD( GAME_AREA_TOP ) )
+#if HERO_MOVE_VSTEP > HERO_MOVE_YMIN * 256
+                || ( newy_ffp > pos->y.value )
+#endif
+            )
             pos->y.value  = 256 * CELL_TO_PIXEL_COORD( GAME_AREA_TOP );
         else
             if ( hero_can_move_in_direction( MOVE_UP ) )
@@ -186,7 +192,13 @@ void hero_animate_and_move( void ) {
         // check if can move to new coordinate
         // bottommost position (HERO_MOVE_YMAX): the hero's last row on the game area's last row
         allowed = CELL_TO_PIXEL_COORD( GAME_AREA_BOTTOM + 1 ) - HERO_SPRITE_HEIGHT;
-        if ( newy_ffp >= 256 * allowed )
+        // (a step past y 255 wraps around: only possible when the step is
+        // larger than 256 - HERO_MOVE_YMAX)
+        if ( ( newy_ffp >= 256 * allowed )
+#if HERO_MOVE_YMAX * 256 + HERO_MOVE_VSTEP > 65536
+                || ( newy_ffp < pos->y.value )
+#endif
+            )
             pos->y.value = 256 * allowed;
         else
             if ( hero_can_move_in_direction( MOVE_DOWN ) )
@@ -205,8 +217,13 @@ void hero_animate_and_move( void ) {
         else
             newx_ffp = pos->x.value - move->dx.value;
 
-        // check if can move to new coordinate
-        if ( newx_ffp <= 256 * CELL_TO_PIXEL_COORD( GAME_AREA_LEFT ) )
+        // check if can move to new coordinate (a step past x 0 wraps
+        // around: only possible when the step is larger than the left limit)
+        if ( ( newx_ffp <= 256 * CELL_TO_PIXEL_COORD( GAME_AREA_LEFT ) )
+#if HERO_MOVE_HSTEP > HERO_MOVE_XMIN * 256
+                || ( newx_ffp > pos->x.value )
+#endif
+            )
             pos->x.value = 256 * CELL_TO_PIXEL_COORD( GAME_AREA_LEFT );
         else
             if ( hero_can_move_in_direction( MOVE_LEFT ) )
@@ -228,7 +245,14 @@ void hero_animate_and_move( void ) {
         // check if can move to new coordinate
         // rightmost position (HERO_MOVE_XMAX): the hero's last column on the game area's last column
         allowed = CELL_TO_PIXEL_COORD( GAME_AREA_RIGHT + 1 ) - HERO_SPRITE_WIDTH;
-        if ( newx_ffp >= 256 * allowed )
+        // (a step past x 255 wraps around: only possible when the step is
+        // larger than 256 - HERO_MOVE_XMAX, e.g. RIGHT=31 and a step wider
+        // than the hero)
+        if ( ( newx_ffp >= 256 * allowed )
+#if HERO_MOVE_XMAX * 256 + HERO_MOVE_HSTEP > 65536
+                || ( newx_ffp < pos->x.value )
+#endif
+            )
             pos->x.value = 256 * allowed;
         else
             if ( hero_can_move_in_direction( MOVE_RIGHT ) )

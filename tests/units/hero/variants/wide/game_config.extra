@@ -1,0 +1,4 @@
+	// the game area reaches the top, left and right edges of the screen
+	// (D-110): the hero's 8.8 position can wrap around past x or y 255 or
+	// below 0
+	GAME_AREA	TOP=0 LEFT=0 BOTTOM=21 RIGHT=31
