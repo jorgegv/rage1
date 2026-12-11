@@ -930,8 +930,15 @@ sub read_input_data {
                         die "CUSTOM_CHARSET: $file, line $current_line: FILE must be specified\n";
                     }
                     if ( defined( $game_config->{'custom_charset'}{'range'} ) ) {
-                        if ( $game_config->{'custom_charset'}{'range'} !~ m/^\d+\-\d+$/ ) {
+                        my $range = $game_config->{'custom_charset'}{'range'};
+                        if ( $range !~ m/^\d+\-\d+$/ ) {
                             die "CUSTOM_CHARSET: $file, line $current_line: RANGE option must be integers MM-NN\n";
+                        }
+                        # the file's first glyph is char 32, and the engine
+                        # registers chars as 8-bit tile codes (#283)
+                        my ( $min, $max ) = split( /-/, $range );
+                        if ( ( $min < 32 ) or ( $min > $max ) or ( $max > 255 ) ) {
+                            die "CUSTOM_CHARSET: $file, line $current_line: invalid RANGE '$range', it must be MIN-MAX with 32 <= MIN <= MAX <= 255\n";
                         }
                     }
                     add_build_feature( "CUSTOM_CHARSET" );

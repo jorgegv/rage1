@@ -53,4 +53,27 @@ for my $case ( @cases ) {
     is_deeply( \@bytes, glyphs( $min, $max ), "T-datagen-09-glyphs: $id: glyphs of chars $min..$max" );
 }
 
+# RANGE bounds (#283): MIN below 32 (the file's first glyph), MIN above MAX,
+# and MAX above 255 (the engine registers chars as 8-bit tile codes) are
+# rejected at parse time, naming the file, line and range; a 255 MAX is
+# accepted with a file long enough for it (chars 32..255)
+for my $range ( '16-40', '50-40', '32-256' ) {
+    my $id = "T-datagen-09-bounds: RANGE $range";
+    my $t = make_game();
+    write_file( $t, 'font.ch8', $font );
+    add_lines( $t, 'game_config/Game.gdata', 'END_GAME_CONFIG', "CUSTOM_CHARSET FILE=game_data/font.ch8 RANGE=$range" );
+    my $res = run_datagen( $t );
+    isnt( $res->{status}, 0, "$id: datagen fails" );
+    like( $res->{err}, qr{^CUSTOM_CHARSET: \S*game_config/Game\.gdata, line 7: invalid RANGE '\Q$range\E', it must be MIN-MAX with 32 <= MIN <= MAX <= 255$}m,
+        "$id: message names the file, line and range" );
+}
+{
+    my $id = 'T-datagen-09-bounds: RANGE 32-255';
+    my $t = make_game();
+    write_file( $t, 'font.ch8', pack( 'C*', @{ glyphs( 32, 255 ) } ) );
+    add_lines( $t, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'CUSTOM_CHARSET FILE=game_data/font.ch8 RANGE=32-255' );
+    my $res = run_datagen( $t );
+    is( $res->{status}, 0, "$id: accepted with a 1792-byte file" ) or diag( $res->{err} );
+}
+
 done_testing();

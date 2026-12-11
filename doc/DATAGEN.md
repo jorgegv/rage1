@@ -632,13 +632,16 @@ END_GAME_CONFIG
 
 * `CUSTOM_CHARSET`: allows to specify a custom character set for the game.
   Arguments:
-  * `FILE`: the file with character data, 8 bytes per character.  It must be
-  exactly 768 bytes long (CH8 format)
+  * `FILE`: the file with character data, 8 bytes per character.  It is
+  usually 768 bytes long (CH8 format, chars 32 to 127; see `RANGE`)
   * `RANGE`: (optional) two integer values seperated by a dash (e.g. 
   32-90).  Restricts the character range that will be replaced by the custom
   character set.  Only the data for the replaced chars will be included in
   the final game, so this is a way for reducing memory usage for the font if
-  you are not using all characters in your game texts.
+  you are not using all characters in your game texts.  The file's first
+  glyph is char 32, so the range must be MIN-MAX with 32 <= MIN <= MAX <=
+  255.  A MAX above 127 needs a file longer than 768 bytes: 8 bytes per char
+  from 32 to MAX.
 
 * `SCREEN`: screen related settings. Arguments:
   * `INITIAL`: sets the initial screen for the game
