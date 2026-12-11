@@ -25,6 +25,8 @@ struct  enemy_movement_data_s {
         struct {
             uint8_t xmin,xmax;			// enemy moves bouncing in a rectangle
             uint8_t ymin,ymax;			// (xmin,ymin)-(xmax,ymax)
+            // keep xmin,xmax and ymin,ymax adjacent: linear_step() (banked_code/common/enemy.c)
+            // reads the max bound right after the min one
             int8_t dx,dy;			// current position increments
             uint8_t initx,inity;		// reset positions
             int8_t initdx,initdy;		// reset increments
@@ -51,6 +53,7 @@ struct enemy_info_s {
 
 #define F_ENEMY_ACTIVE			0x01
 #define F_ENEMY_NEEDS_REDRAW		0x02
+#define F_ENEMY_KILLED			0x04
 
 #define IS_ENEMY_ACTIVE(s)			(GET_ENEMY_FLAG((s),F_ENEMY_ACTIVE))
 #define ENEMY_NEEDS_REDRAW(s)			(GET_ENEMY_FLAG((s),F_ENEMY_NEEDS_REDRAW))

@@ -25,7 +25,7 @@
 // custom character set initialization function
 void init_custom_charset( void ) {
     uint16_t offset = 0;
-    uint8_t i = CUSTOM_CHARSET_MIN_CHAR;
+    uint16_t i = CUSTOM_CHARSET_MIN_CHAR;	// 16-bit: with uint8_t, i <= 255 never ends
     while( i <= CUSTOM_CHARSET_MAX_CHAR ) {
         gfx_tile_register( i, &custom_charset[ offset ] );
         offset += 8;

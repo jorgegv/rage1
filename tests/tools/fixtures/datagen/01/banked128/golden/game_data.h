@@ -18,15 +18,15 @@ extern struct dataset_assets_s all_assets_dataset_home;
 // Big Tile definitions
 ////////////////////////////
 
-#define BTILE_BLOCK	( &home_assets->all_btiles[ 0 ] )
-#define BTILE_ID_BLOCK	0
-#define BTILE_ROCK	( &home_assets->all_btiles[ 1 ] )
-#define BTILE_ID_ROCK	1
 
 ////////////////////////////
 // Big Tile definitions
 ////////////////////////////
 
+#define BTILE_BLOCK	( &home_assets->all_btiles[ 0 ] )
+#define BTILE_ID_BLOCK	0
+#define BTILE_ROCK	( &home_assets->all_btiles[ 1 ] )
+#define BTILE_ID_ROCK	1
 
 /////////////////////////////
 // Hero definition
@@ -91,10 +91,10 @@ extern gfx_rect_t game_area;
 #define BUILD_MAX_HEAP_SPRITE_USAGE		312
 
 // max dataset size when uncompressed to $5B00
-#define	BUILD_MAX_DATASET_SIZE			9548
+#define	BUILD_MAX_DATASET_SIZE			9160
 
 
-// Total number of enemies in the game
+// Number of enemies alive at game start (the active ones)
 #define	GAME_NUM_TOTAL_ENEMIES	1
 
 /////////////////////
@@ -113,6 +113,9 @@ extern gfx_rect_t game_area;
 //////////////////////////////////////////
 
 #define	NUM_CODESETS	1
+
+// bank of each codeset (codeset_valid_banks in etc/rage1-config.yml)
+#define CODESET_VALID_BANKS	{ 6 }
 
 // global indexes of codeset functions
 #define CODESET_FUNCTION_MENU_FN	(0)

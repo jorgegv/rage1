@@ -140,15 +140,15 @@ build-default: build
 # generic rule for test builds
 test-build-%:
 	printf 'Building test game %.15s...' "'$*'..............."
-	if ( ! $(MYMAKE) build-$* >/tmp/build-$*.log 2>&1 ) then echo " Errors - see /tmp/build-$*.log"; else echo " Build OK"; fi
+	if ( ! $(MYMAKE) build-$* >$(BUILD_DIR)/build-$*.log 2>&1 ) then echo " Errors - see $(BUILD_DIR)/build-$*.log"; else echo " Build OK"; fi
 
 all-test-builds:
 	echo -n "START: "
 	date
-	for i in $(ALL_TEST_GAMES); do $(MYMAKE) test-build-$$i; done | tee /tmp/all-test-builds.log
+	for i in $(ALL_TEST_GAMES); do $(MYMAKE) test-build-$$i; done | tee $(BUILD_DIR)/all-test-builds.log
 	echo -n "END: "
 	date
-	if ( grep -i Errors /tmp/all-test-builds.log ) then \
+	if ( grep -i Errors $(BUILD_DIR)/all-test-builds.log ) then \
 		echo "*** Some tests failed ***"; \
 		exit 1; \
 	else \

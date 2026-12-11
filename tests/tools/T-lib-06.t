@@ -18,6 +18,10 @@
 # non-engine functions ignored, the page of a banked function (bank 4, not
 # bank 0), the loader/SUB exclusion, the discovery of U and I runs only, a
 # run without coverage counted apart, and no run at all an error.
+# tests/perf/check.pl (P-01, #265): a figure over the threshold FAILs on a
+# build of the budgets' toolchain (or of an unnamed one) and is SKIP on a
+# build of another toolchain (a host build); budgets without a toolchain
+# line are an error.
 
 use strict;
 use warnings;
@@ -30,6 +34,7 @@ use FindBin;
 
 my $profile  = "$FindBin::Bin/../perf/profile.pl";
 my $coverage = "$FindBin::Bin/../perf/coverage.pl";
+my $check    = "$FindBin::Bin/../perf/check.pl";
 my $tmp = tempdir( CLEANUP => 1 );
 
 sub write_file {
@@ -165,5 +170,26 @@ is_deeply( \@unc, [
 unlike( $c, qr/_eng_a|_eng_c000|_bk1 |_game_fn/, 'covered functions (one across 0xE000) and the game function not listed' );
 
 isnt( system( "perl $coverage --results $tmp/empty --out $tmp/e.txt 2>/dev/null" ), 0, 'no run with coverage: error' );
+
+########################################################################
+# P-01: check.pl, host builds (#265)
+########################################################################
+
+my $kd = "$tmp/check";
+# worst 5 000 000 (+25 % over its budget), avg 100 000 (on budget)
+write_file( "$kd/run.log", join( '', map { "[jds F:1 C:1] $_\n" }
+    'PERF P01 PART 100 10000000', 'PERF P01 MAX 5000000', 'PERF P01 LOOP 3000 2900', 'PERF P01 D54 1000 0',
+    'PERF P02 TRK 10 1000 200', 'PERF P02 NOTRK 10 1000 200', 'PERF P06 HEAP 1000 1100 5 0', 'PERF END 6000' ) );
+write_file( "$kd/budgets.txt", "threshold 15\ntoolchain v1-ctr\ng 4000000 100000\n" );
+my @kargs = ( '--game', 'g', '--log', "$kd/run.log", '--budgets', "$kd/budgets.txt", '--heap-size', '200' );
+sub p01 { my $o = `perl $check @_ 2>&1`; return $o =~ /^(CASE P-01-g \S+.*)$/m ? $1 : $o }
+like( p01( @kargs, '--toolchain', "'zcc - Frontend - v1-ctr'" ), qr/^CASE P-01-g FAIL regression over 15%: worst \+25\.0%/,
+    'over budget, the budgets\' toolchain: FAIL' );
+like( p01( @kargs ), qr/^CASE P-01-g FAIL regression over 15%/, 'over budget, no --toolchain: FAIL' );
+like( p01( @kargs, '--toolchain', "'zcc - Frontend - v2-host'" ),
+    qr/^CASE P-01-g SKIP not judged, toolchain v2-host is not the budgets' v1-ctr \(#265\): over 15%: worst \+25\.0%/,
+    'over budget, another toolchain: SKIP with the figures' );
+write_file( "$kd/budgets2.txt", "threshold 15\ng 4000000 100000\n" );
+isnt( system( "perl $check @kargs --budgets $kd/budgets2.txt >/dev/null 2>&1" ), 0, 'budgets without a toolchain line: error' );
 
 done_testing();

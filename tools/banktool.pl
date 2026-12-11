@@ -16,13 +16,19 @@ use utf8;
 use Data::Dumper;
 use Getopt::Std;
 use Algorithm::FastPermute qw( permute );
+use FindBin;
+use lib "$FindBin::Bin/../lib";
+
+require RAGE::Config;
 
 # The following two lists show the preference for storing elements in them. 
 # Data/code is stored in each bank starting by the first one on the relevant
 # list
 
-# banks allowed for codesets. All allowed, but non-contended are listed first
-my @codeset_valid_banks = ( 6, 1, 3, 7 );
+# banks for codesets: codeset N goes at the start of bank
+# $codeset_valid_banks[ N ] (codeset_valid_banks in etc/rage1-config.yml,
+# also read by datagen.pl)
+my @codeset_valid_banks = @{ rage1_get_config()->{'codeset_valid_banks'} };
 
 # banks allowed for datasets. All allowed, but contended are listed first
 my @dataset_valid_banks = ( 1, 3, 7, 6, 4 );
@@ -122,7 +128,6 @@ my $bank_layout = {
 
 # layout codeset binaries
 # a codeset is directly assigned to the start of a bank
-my $laid_out_codesets = 0;
 foreach my $bk ( 0 .. scalar( @all_codesets ) - 1 ) {
     my $bin = $all_codesets[ $bk ];
 
@@ -131,29 +136,23 @@ foreach my $bk ( 0 .. scalar( @all_codesets ) - 1 ) {
         die "** Error: codeset $bin->{name} is too big ($bin->{size}), it does not fit in a bank ($max_bank_size)\n";
     }
 
-    # try to put it in a bank
-    foreach my $bank ( @codeset_valid_banks ) {
-        # ignore the bank if there is already something at the start
-        next if ( $bank_layout->{ $bank }{'size'} > 0 );
-        # add the bank info to the codeset and update the bank layout
-        $bin->{'bank'} = $bank;
-        push @{ $bank_layout->{ $bank }{'binaries'} }, $bin;
-        push @{ $bank_layout->{ $bank }{'codesets'} }, $bk;
-        $bank_layout->{ $bank }{'size'} += $bin->{'size'};
-        # update success counter
-        $laid_out_codesets++;
-        last;
-    }
-}
-
-if ( $laid_out_codesets != scalar( @all_codesets ) ) {
-    die "** Error: no more banks to fill, too many codesets\n";
+    # put it in its bank, the one datagen gave its functions
+    my $bank = $codeset_valid_banks[ $bk ];
+    defined( $bank ) or
+        die "** Error: no more banks to fill, too many codesets\n";
+    ( defined( $bank_layout->{ $bank } ) and ( $bank_layout->{ $bank }{'size'} == 0 ) ) or
+        die "** Error: codeset $bk: bank $bank (codeset_valid_banks) is not a free bank\n";
+    # add the bank info to the codeset and update the bank layout
+    $bin->{'bank'} = $bank;
+    push @{ $bank_layout->{ $bank }{'binaries'} }, $bin;
+    push @{ $bank_layout->{ $bank }{'codesets'} }, $bk;
+    $bank_layout->{ $bank }{'size'} += $bin->{'size'};
 }
 
 #print Dumper( $bank_layout );
 
-# precalculate some data
-my @dataset_sizes = map { $_->{'size'} } @all_datasets;
+# precalculate some data (0 for a gap in the dataset numbering)
+my @dataset_sizes = map { defined( $_ ) ? $_->{'size'} : 0 } @all_datasets;
 
 # layout dataset binaries
 
@@ -161,7 +160,9 @@ my @dataset_sizes = map { $_->{'size'} } @all_datasets;
 # the full list of permutations of datasets until we find one permutation
 # that fills in the banks with the proper restrictions.  For 10 datasets,
 # it's 3.6M permutations (10!).  It can take a bit to check, but it's
-# definitely within the capabilities of current hosts.
+# definitely within the capabilities of current hosts.  The search stops at
+# the first permutation that fits, so it is only that long when no layout is
+# possible and the quick checks below do not see it.
 
 my @sorted_banks = sort { $a <=> $b } keys %$bank_layout;
 my %bucket_to_bank;
@@ -196,16 +197,41 @@ sub do_dataset_layout {
 
 my @dataset_indexes;
 my $dataset_layout;
-my @indexes = ( 0 .. scalar( @all_datasets ) - 1 );
-permute {
-    if ( not scalar( @dataset_indexes ) ) {
-        my $layout = do_dataset_layout( \@indexes );
-        if ( scalar( @$layout ) <= scalar( keys %$bank_layout ) ) {
-            @dataset_indexes = @indexes;	# found
-            $dataset_layout = $layout;
-        }
-    }
-} @indexes;
+# datagen names datasets after their DATASET= values, so the numbering may
+# have gaps: only the datasets present are laid out
+my @indexes = grep { defined( $all_datasets[ $_ ] ) } ( 0 .. scalar( @all_datasets ) - 1 );
+
+# no layout is possible if the datasets do not fit in the free bank space,
+# or one of them does not fit in any bank: skip the n! search then
+my ( $free, $max_free, $total, $max_ds ) = ( 0, 0, 0, 0 );
+foreach my $bank ( @sorted_banks ) {
+    my $room = $max_bank_size - $bank_layout->{ $bank }{'size'};
+    $free += $room if ( $room > 0 );
+    $max_free = $room if ( $room > $max_free );
+}
+foreach my $ds ( @indexes ) {
+    $total += $dataset_sizes[ $ds ];
+    $max_ds = $dataset_sizes[ $ds ] if ( $dataset_sizes[ $ds ] > $max_ds );
+}
+
+# the first permutation that fits is the one selected: stop there instead of
+# visiting the rest of the n! permutations.  permute's block can not be left
+# with last or return, so it dies and the eval catches it
+if ( ( $total <= $free ) and ( $max_ds <= $max_free ) ) {
+    eval {
+        permute {
+            my $layout = do_dataset_layout( \@indexes );
+            if ( scalar( @$layout ) <= scalar( keys %$bank_layout ) ) {
+                @dataset_indexes = @indexes;	# found
+                $dataset_layout = $layout;
+                die "found\n";
+            }
+        } @indexes;
+        1;
+    } or do {
+        die $@ if ( $@ ne "found\n" );
+    };
+}
 
 scalar( @dataset_indexes ) or
     die "There is no dataset layout possible with the available memory banks\n";
@@ -308,7 +334,7 @@ my $bankcfg = $output_dir . '/' . $bank_config_name;
 open my $bankcfg_h, ">", $bankcfg
     or die "\n** Error: could not open $bankcfg for writing\n";
 print $bankcfg_h "# <type> <bank_num> <path> <codesets/datasets>\n";
-foreach my $bank ( keys %$bank_layout ) {
+foreach my $bank ( @sorted_banks ) {
     # report codeset mappings
     my $codesets = $bank_layout->{ $bank }{'codesets'} || undef;
     if ( defined( $codesets ) and scalar( @$codesets ) ) {
@@ -351,12 +377,21 @@ _dataset_info:
 EOF_DSMAP_3
 ;
 
+# a gap in the dataset numbering gets the entry of the lowest dataset
+# present: the table stays indexable by dataset number, and activating the
+# missing number (init_datasets() always activates dataset 0) decompresses a
+# valid dataset
+my ( $first_ds ) = grep { defined( $all_datasets[ $_ ] ) } ( 0 .. scalar( @all_datasets ) - 1 );
 foreach my $ds ( 0 .. scalar( @all_datasets ) - 1 ) {
-    printf $dsmap_h "\t\t;; dataset %d\n\t\tdb\t%d\t;; bank number\n\t\tdw\t%d\t;; size\n\t\tdw\t%d\t;; offset into bank\n",
+    my $info = $all_datasets[ $ds ] // $all_datasets[ $first_ds ];
+    my $bank_comment = defined( $all_datasets[ $ds ] ) ? 'bank number' :
+        "bank number (no dataset $ds: entry of dataset $first_ds)";
+    printf $dsmap_h "\t\t;; dataset %d\n\t\tdb\t%d\t;; %s\n\t\tdw\t%d\t;; size\n\t\tdw\t%d\t;; offset into bank\n",
                 $ds,
-                $all_datasets[ $ds ]{'bank'},
-                $all_datasets[ $ds ]{'size'},
-                $all_datasets[ $ds ]{'offset'};
+                $info->{'bank'},
+                $bank_comment,
+                $info->{'size'},
+                $info->{'offset'};
 }
 
 close $dsmap_h;

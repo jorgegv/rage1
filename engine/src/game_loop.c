@@ -143,7 +143,7 @@ void check_collisions(void) {
 #ifdef BUILD_FEATURE_ANIMATED_BTILES
 void animate_btiles( void ) {
     RUN_ONLY_ONCE_PER_FRAME;
-    btile_animate_all();
+    btile_animate_all( 0 );
 }
 #endif
 
@@ -162,6 +162,7 @@ void show_heartbeat(void) {
 //}
 
 void run_main_game_loop(void) {
+   uint8_t loop_frame;
 
    // seed PRNG. It is important that this is done here, after the menu has been run
    // and the controller has been selected. This involves the human user, and so
@@ -196,6 +197,9 @@ void run_main_game_loop(void) {
    // run main game loop
    while ( ! ( GET_GAME_FLAG( F_GAME_OVER ) || GET_GAME_FLAG( F_GAME_END ) ) ) {
 
+      // frame in which this iteration starts (see the halt at the end)
+      loop_frame = current_time.frame;
+
 #ifdef BUILD_FEATURE_GAME_TIME
       // update timers
       timer_update_all_timers();
@@ -204,8 +208,11 @@ void run_main_game_loop(void) {
       // check if game has been paused (press 'y')
       check_game_pause();
 
-      // reset all loop flags and game events for a clear iteration
-      RESET_ALL_LOOP_FLAGS();
+      // reset all loop flags and game events for a clear iteration, but
+      // keep a pending warp: it may have been asked after check_flow_rules()
+      // in the previous iteration (__EVENTS__ rules, ENTER_SCREEN rules after
+      // a switch), and check_flow_rules() below consumes it
+      game_state.loop_flags &= F_LOOP_WARP_TO_SCREEN;
       RESET_ALL_GAME_EVENTS();
 
       // check flow rules before the regular ones. We trust the user :-)
@@ -262,11 +269,17 @@ void run_main_game_loop(void) {
       // update screen
       gfx_update();
 
-      // do not add an intrinsic_halt() here - It will waste cycles.
-      // if some of these previous functions do not need to be executed
-      // continuously but e.g.  just once every frame, please use the
-      // RUN_ONLY_ONCE_PER_FRAME macro at the very beginning of the
-      // function.  See how it has been done e.g.  in move_sprites()
+      // if the frame has not changed during this iteration, everything
+      // has been done for it: wait for the next one.  A halt with
+      // interrupts enabled cannot miss the interrupt, so a lost one (e.g.
+      // in memory_switch_bank's DI window) costs one frame only, and the
+      // loop cannot lock its period to the frame (#214).  If the iteration
+      // took longer than a frame, the next one starts at once.  Functions
+      // that need to run just once per frame should still use the
+      // RUN_ONLY_ONCE_PER_FRAME macro at their very beginning.  See how it
+      // has been done e.g.  in move_sprites()
+      if ( current_time.frame == loop_frame )
+         intrinsic_halt();
 
       // test light just to be sure we did not hang
 //      show_heartbeat();
@@ -282,10 +295,8 @@ void run_main_game_loop(void) {
    tracker_stop();
 #endif
 
-   // free sprites in the current screen
-   map_exit_screen( game_state.current_screen_ptr );
-
-   // move all moving things off-screen:
+   // move all moving things off-screen (before freeing them: sprites
+   // must not be displayed when they are freed)
    hero_move_offscreen();
    enemy_move_offscreen_all(
       game_state.current_screen_ptr->enemy_data.num_enemies,
@@ -295,5 +306,8 @@ void run_main_game_loop(void) {
 #ifdef BUILD_FEATURE_HERO_HAS_WEAPON
    bullet_move_offscreen_all();
 #endif // BUILD_FEATURE_HERO_HAS_WEAPON
+
+   // free sprites in the current screen
+   map_exit_screen( game_state.current_screen_ptr );
 
 }

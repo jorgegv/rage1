@@ -90,6 +90,7 @@ void hero_reset_position(void) {
     game_state.hero.animation.current_frame = 0;
 
     // set pointer to steady frame down
+    game_state.hero.animation.last_frame_ptr = home_assets->all_sprite_graphics[ HERO_SPRITE_ID ].frame_data.frames[ HERO_SPRITE_STEADY_FRAME_DOWN ];
     SET_HERO_FLAG( game_state.hero, F_HERO_STEADY );
     game_state.hero.movement.last_direction = MOVE_DOWN;
 
@@ -99,7 +100,7 @@ void hero_reset_position(void) {
     gfx_sprite_move_pixel(
         game_state.hero.sprite,
         &game_area,
-        home_assets->all_sprite_graphics[ HERO_SPRITE_ID ].frame_data.frames[ HERO_SPRITE_STEADY_FRAME_DOWN ],
+        game_state.hero.animation.last_frame_ptr,
         game_state.hero.position.x.part.integer,
         game_state.hero.position.y.part.integer
     );
@@ -210,14 +211,25 @@ void hero_check_tiles_below(void) {
     struct crumb_location_s *crumb_loc;
 #endif
 
-    // run all chars and search for items
+#ifdef BUILD_FEATURE_HARMFUL_BTILES
+    uint8_t harmful = 0;
+#endif
 
-    i = gfx_sprite_get_height(game_state.hero.sprite);
+    // run all chars and search for items: the hero's footprint in cells
+    // comes from its pixel size, not from the sprite's drawn size (SP1
+    // sprites have an extra row and column), and its top left cell from
+    // its current position, not from the sprite's: the sprite is moved
+    // there at the end of the game loop (#170). The footprint is every
+    // cell the hero overlaps, from x >> 3 to ( x + width - 1 ) >> 3 (and
+    // the same for y): one more column and row when it is not on a cell
+    // boundary (#264)
+
+    i = (uint8_t) ( ( game_state.hero.position.y.part.integer & 7 ) + ( HERO_SPRITE_HEIGHT + 7 ) ) >> 3;
     while ( i-- ) {
-        r = gfx_sprite_get_row(game_state.hero.sprite) + i;
-        j = gfx_sprite_get_width(game_state.hero.sprite);
+        r = ( game_state.hero.position.y.part.integer >> 3 ) + i;
+        j = (uint8_t) ( ( game_state.hero.position.x.part.integer & 7 ) + ( HERO_SPRITE_WIDTH + 7 ) ) >> 3;
         while ( j-- ) {
-            c = gfx_sprite_get_col(game_state.hero.sprite) + j;
+            c = ( game_state.hero.position.x.part.integer >> 3 ) + j;
             tile_type = GET_TILE_TYPE_AT( r, c );
 
 #ifdef BUILD_FEATURE_INVENTORY
@@ -236,7 +248,7 @@ void hero_check_tiles_below(void) {
 #endif
 
                 // add item to inventory
-                inventory_add_item( &game_state.inventory, item );
+                inventory_add_item( &game_state.inventory, all_items[ item ].item_id );
 
                 // mark the item as inactive
                 RESET_ITEM_FLAG( all_items[ item ], F_ITEM_ACTIVE );
@@ -282,12 +294,24 @@ void hero_check_tiles_below(void) {
 
 #ifdef BUILD_FEATURE_HARMFUL_BTILES
             if ( tile_type == TT_HARMFUL ) {
-                hero_handle_hit();
+                harmful = 1;
             }
 #endif // BUILD_FEATURE_HARMFUL_BTILES
 
         }
     }
+
+#ifdef BUILD_FEATURE_HARMFUL_BTILES
+    // at most one hit per tick, after all cells under the hero have been
+    // checked: a hit may move the hero
+#ifdef BUILD_FEATURE_HERO_ADVANCED_DAMAGE_MODE
+    // no damage while the hero is immune
+    if ( IS_HERO_IMMUNE( game_state.hero ) )
+        harmful = 0;
+#endif
+    if ( harmful )
+        hero_handle_hit();
+#endif // BUILD_FEATURE_HARMFUL_BTILES
 }
 #endif // BUILD_FEATURE_HERO_CHECK_TILES_BELOW
 
@@ -302,10 +326,11 @@ void hero_update_lives_display(void) {
     // clear the area
     gfx_clear_rect( &lives_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
 
-    // draw one tile per live
+    // draw one tile per live, while the tile starts inside the area (one
+    // that only partly fits is clipped by btile_draw)
     col = LIVES_AREA_LEFT;
     n = game_state.hero.health.num_lives;
-    while ( n-- ) {
+    while ( n-- && ( col <= LIVES_AREA_RIGHT ) ) {
         btile_draw( LIVES_AREA_TOP, col, &home_assets->all_btiles[ HERO_LIVES_BTILE_NUM ], TT_DECORATION, &lives_area );
         col += home_assets->all_btiles[ HERO_LIVES_BTILE_NUM ].num_cols;
     }
@@ -329,6 +354,11 @@ void hero_handle_hit ( void ) {
     // do the damage calculation in signed 16 bits, so that we can check if
     // health < 0
     int16_t health_amount = game_state.hero.health.health_amount;
+
+    // the game is already over (another hit in this game-loop pass): no
+    // more damage, or lives would wrap from 0 to 255
+    if ( GET_GAME_FLAG( F_GAME_OVER ) )
+        return;
 
     health_amount -= game_state.hero.damage_mode.enemy_damage;
     if ( health_amount <= 0 ) {
@@ -378,6 +408,11 @@ void hero_do_immunity_expiration( void ) {
 
 // simple hit handling with default damage mode
 void hero_handle_hit ( void ) {
+    // the game is already over (another hit in this game-loop pass): no
+    // more damage, or lives would wrap from 0 to 255
+    if ( GET_GAME_FLAG( F_GAME_OVER ) )
+        return;
+
     SET_GAME_EVENT( E_HERO_DIED );
     if ( ! --game_state.hero.health.num_lives )
         SET_GAME_FLAG( F_GAME_OVER );

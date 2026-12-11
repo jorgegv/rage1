@@ -16,7 +16,7 @@
 // (and wait for the steady frame), then put the hero at a start position
 // (hero_set_position_x/y, as the warp code does), then holds its keys until
 // the hero has stopped (STILL_N moves of the engine without a position
-// change) or, for the item phase, until the item is grabbed.
+// change) or, for the item phases, until the phase's item is grabbed.
 //
 // Every iteration is checked against the previous one (TEST-PLAN.md 3.8):
 // the hook runs after do_hero_actions(), and hero_animate_and_move() ran in
@@ -63,6 +63,13 @@
 // 1 / sqrt( 3.25 )    = 0.554700 -> int( 142.003 ) = 142
 #define DIAG_X		319
 #define DIAG_Y		142
+#elif defined( TEST_VARIANT_wide )
+// HSTEP 24, VSTEP 24 (variants/wide/hero.extra): steps wider than the hero,
+// and diagonal ones too: 24 * cos( 45 ) = 16.970563 -> int( 4344.46 ) = 4344
+#define STEP_X		0x1800
+#define STEP_Y		0x1800
+#define DIAG_X		4344
+#define DIAG_Y		4344
 #else
 // HSTEP 2, VSTEP 2 (tests/units/common/game_data/heroes/Hero01.gdata)
 #define STEP_X		0x0200
@@ -80,16 +87,13 @@
 // GAME_AREA TOP=1 LEFT=1 BOTTOM=21 RIGHT=30). Left and top: the first pixel
 // of the area, LEFT*8 and TOP*8. Right and bottom: the hero must stay inside
 // the area, whose last pixel column is (RIGHT+1)*8-1 = 247 and last row
-// (BOTTOM+1)*8-1 = 175; datagen's HERO_MOVE_XMAX/YMAX put the corner at
-// (RIGHT+1)*8-W = 232 and (BOTTOM+1)*8-H = 160 (hero flush with the last
-// pixel), the engine stops one pixel earlier (D-07, under investigation:
-// #169). U-hero-01 accepts either; U-hero-03-rb measures which.
+// (BOTTOM+1)*8-1 = 175; the hero stops flush with them, its corner at
+// datagen's HERO_MOVE_XMAX/YMAX = (RIGHT+1)*8-W = 232 and (BOTTOM+1)*8-H =
+// 160 (D-07, fixed by #169: the engine stopped one pixel earlier).
 #define XMIN		( GAME_AREA_LEFT * 8 )
 #define YMIN		( GAME_AREA_TOP * 8 )
 #define XMAX_A		( ( GAME_AREA_RIGHT + 1 ) * 8 - HERO_W )
 #define YMAX_A		( ( GAME_AREA_BOTTOM + 1 ) * 8 - HERO_H )
-#define XMAX_B		( XMAX_A - 1 )
-#define YMAX_B		( YMAX_A - 1 )
 
 // Arena (game_data/map/Screen02.gdata), pixel boxes, inclusive
 #define B_X0		200	// block B: cols 25-26, rows 17-18
@@ -100,10 +104,17 @@
 #define C_X1		199
 #define C_Y0		152
 #define C_Y1		167
-#define ITEM_X0		224	// item: col 28, row 14
-#define ITEM_X1		231
-#define ITEM_Y0		112
-#define ITEM_Y1		119
+// items, 1x1 cells: top left corner and inventory mask (U-hero-07: Gem;
+// U-hero-09: GemR and GemD)
+#define NUM_ITEMS	3
+static const struct {
+    uint16_t mask;
+    uint8_t x0, y0;
+} item[ NUM_ITEMS ] = {
+    { INVENTORY_ITEM_GEM, 224, 112 },	// col 28, row 14
+    { INVENTORY_ITEM_GEMR, 112, 16 },	// col 14, row 2
+    { INVENTORY_ITEM_GEMD, 32, 80 },	// col 4, row 10
+};
 
 // Start positions (game_data/map/*.gdata, flow/Screen01.gdata)
 #define S1_X		40	// Screen01 STARTUP_XPOS/YPOS
@@ -158,14 +169,18 @@ static void chk( uint8_t c, uint8_t cond, uint8_t check_no ) {
 
 // replays a case's accumulated checks through rt: the first failed check,
 // and the number of failures
-static void report( uint8_t c, const char *id ) {
+static void acc_checks( uint8_t c ) {
     uint8_t i;
-    rt_case_begin( id );
     if ( acc[ c ].fails ) {
         rt_check_eq16( acc[ c ].got, acc[ c ].want, acc[ c ].check );
         for ( i = 1; i < acc[ c ].fails; i++ )
             rt_check( 0, acc[ c ].check );
     }
+}
+
+static void report( uint8_t c, const char *id ) {
+    rt_case_begin( id );
+    acc_checks( c );
     rt_case_end();
 }
 
@@ -201,11 +216,11 @@ static uint8_t boxes_overlap( uint8_t x, uint8_t y, uint8_t x0, uint8_t y0, uint
 // zero delta is accepted here (blocked, at a limit); whether the hero
 // stopped where it should is checked at the end of each phase.
 static void check_axis( uint8_t c, uint16_t old, uint16_t new, int8_t dir, uint16_t step,
-                        uint16_t lo, uint16_t hi_a, uint16_t hi_b, uint8_t check_no ) {
+                        uint16_t lo, uint16_t hi, uint8_t check_no ) {
     if ( new == old )
         return;
     if ( dir > 0 ) {
-        if ( new > old && ( new - old == step || ( new - old < step && ( new == hi_a || new == hi_b ) ) ) )
+        if ( new > old && ( new - old == step || ( new - old < step && new == hi ) ) )
             return;
     } else if ( dir < 0 ) {
         if ( new < old && ( old - new == step || ( old - new < step && new == lo ) ) )
@@ -238,9 +253,9 @@ static uint8_t *vis;
 static uint8_t diag_counting, diag_n;
 static uint32_t diag_sx, diag_sy;
 
-// item (U-hero-07)
-static uint8_t item_overlap_seen, item_grabbed;
-static uint16_t item_overlap_iter, item_grab_iter;
+// items (U-hero-07, U-hero-09)
+static uint8_t item_overlap_seen[ NUM_ITEMS ], item_grabbed[ NUM_ITEMS ];
+static uint16_t item_overlap_iter[ NUM_ITEMS ], item_grab_iter[ NUM_ITEMS ];
 
 static void snapshot( void ) {
     prev_x = HX;
@@ -301,7 +316,7 @@ static void check_animation( void ) {
 static void observe( void ) {
     uint16_t x, y, n;
     int8_t dx_dir, dy_dir;
-    uint8_t diag, c;
+    uint8_t diag, c, i;
 
     iter++;
     x = HX;
@@ -318,15 +333,17 @@ static void observe( void ) {
     chk16( C01, game_state.hero.position.xmax, HXI + HERO_W - 1, 1 );
     chk16( C01, game_state.hero.position.ymax, HYI + HERO_H - 1, 2 );
 
-    // item (U-hero-07): first iteration whose position overlaps the item
-    // cell, and the iteration of the pickup
-    if ( ! item_overlap_seen && boxes_overlap( HXI, HYI, ITEM_X0, ITEM_Y0, ITEM_X1, ITEM_Y1 ) ) {
-        item_overlap_seen = 1;
-        item_overlap_iter = iter;
-    }
-    if ( ! item_grabbed && game_state.inventory.owned_items ) {
-        item_grabbed = 1;
-        item_grab_iter = iter;
+    // items (U-hero-07, U-hero-09): first iteration whose position
+    // overlaps the item cell, and the iteration of the pickup
+    for ( i = 0; i < NUM_ITEMS; i++ ) {
+        if ( ! item_overlap_seen[ i ] && boxes_overlap( HXI, HYI, item[ i ].x0, item[ i ].y0, item[ i ].x0 + 7, item[ i ].y0 + 7 ) ) {
+            item_overlap_seen[ i ] = 1;
+            item_overlap_iter[ i ] = iter;
+        }
+        if ( ! item_grabbed[ i ] && ( game_state.inventory.owned_items & item[ i ].mask ) ) {
+            item_grabbed[ i ] = 1;
+            item_grab_iter[ i ] = iter;
+        }
     }
 
     // a screen switch (the warp) moves the hero without input
@@ -345,9 +362,26 @@ static void observe( void ) {
     dx_dir = ( ctrl & MOVE_RIGHT ) ? 1 : ( ( ctrl & MOVE_LEFT ) ? -1 : 0 );
     dy_dir = ( ctrl & MOVE_DOWN ) ? 1 : ( ( ctrl & MOVE_UP ) ? -1 : 0 );
     check_axis( c, prev_x, x, dx_dir, diag ? DIAG_X : STEP_X,
-        XMIN * 256U, XMAX_A * 256U, XMAX_B * 256U, 10 );
+        XMIN * 256U, XMAX_A * 256U, 10 );
     check_axis( c, prev_y, y, dy_dir, diag ? DIAG_Y : STEP_Y,
-        YMIN * 256U, YMAX_A * 256U, YMAX_B * 256U, 11 );
+        YMIN * 256U, YMAX_A * 256U, 11 );
+
+#ifdef TEST_VARIANT_wide
+    // U-hero-03-wrap: a move the wrong way on an axis with input is a wrap
+    // (check_axis() may miss it: its old +- step wraps in 16 bits too). Got:
+    // the new position, want: the old one. The hero is put back before it
+    // is drawn there (past the screen edge, where SP1 writes outside the
+    // screen), so that the run goes on to the end of the phase
+    if ( ( dx_dir > 0 && x < prev_x ) || ( dx_dir < 0 && x > prev_x ) ||
+            ( dy_dir > 0 && y < prev_y ) || ( dy_dir < 0 && y > prev_y ) ) {
+        chk16( C03, x, prev_x, 40 );
+        chk16( C03, y, prev_y, 41 );
+        HX = prev_x;
+        HY = prev_y;
+        game_state.hero.position.xmax = HXI + HERO_W - 1;
+        game_state.hero.position.ymax = HYI + HERO_H - 1;
+    }
+#endif
 
     // diagonal speed: full diagonal steps on both axes, up to the first
     // move that is not one
@@ -371,7 +405,9 @@ static void observe( void ) {
 
 enum {
     P_RIGHT_LIMIT, P_LEFT_LIMIT, P_UP_LIMIT, P_DOWN_LIMIT, P_DIAG_UR, P_DIAG_DL,
-    P_OBST_R, P_OBST_L, P_OBST_D, P_OBST_U, P_CORNER, P_ITEM
+    P_OBST_R, P_OBST_L, P_OBST_D, P_OBST_U, P_CORNER,
+    P_WRAP_R, P_WRAP_L, P_WRAP_U, P_WRAP_UL, P_DIAG_W31,
+    P_ITEM, P_ITEM_R, P_ITEM_D	// in the order of item[], last
 };
 
 struct phase_s {
@@ -382,6 +418,23 @@ struct phase_s {
 };
 
 static const struct phase_s phases[] = {
+#ifdef TEST_VARIANT_wide
+    // U-hero-03-wrap (D-110): GAME_AREA TOP=0 LEFT=0 RIGHT=31 and steps
+    // wider than the hero (24 px, diagonal 16.97 px). Each phase starts one
+    // step short of a limit (8.8 arithmetic: past x or y 255, or below 0,
+    // the new position wraps around in 16 bits) and must stop at the limit:
+    // right from x 237 (237 + 24 = 261 -> 5), left from x 3 (3 - 24 -> 235),
+    // up from (60, 3), up+left from (3, 3); every path clear of the items
+    { P_WRAP_R,		K_RIGHT,		1, 237, 40 },
+    { P_WRAP_L,		K_LEFT,			1, 3, 40 },
+    { P_WRAP_U,		K_UP,			1, 60, 3 },
+    { P_WRAP_UL,	K_UP | K_LEFT,		1, 3, 3 },
+    // U-hero-04-wrap (D-123): down+left from (20, 156), x between the
+    // diagonal step (16.97 px) and the straight one (24 px), its rows next
+    // to wall W31 at the other side of the screen: it moves to (3.03, 160),
+    // then to (0, 160)
+    { P_DIAG_W31,	K_DOWN | K_LEFT,	1, 20, 156 },
+#else
     { P_RIGHT_LIMIT,	K_RIGHT,		1, 101, 41 },
     { P_LEFT_LIMIT,	K_LEFT,			0, 0, 0 },	// direct switch
     { P_UP_LIMIT,	K_UP,			1, 0, 0 },
@@ -394,13 +447,21 @@ static const struct phase_s phases[] = {
     { P_OBST_U,		K_UP,			1, 200, 159 },	// B from below
     { P_CORNER,		K_DOWN | K_RIGHT,	1, 160, 120 },	// corner of B and C
 #ifdef TEST_VARIANT_int_step
-    { P_ITEM,		K_UP,			1, 220, 136 },	// item from below
+    { P_ITEM,		K_UP,			1, 220, 136 },	// Gem from below
+    // odd start positions, so that the first overlap is 1 px, off the cell
+    // grid: x 97 (right side over x 112), y 65 (bottom side over y 80)
+    { P_ITEM_R,		K_RIGHT,		1, 81, 12 },	// GemR from the left
+    { P_ITEM_D,		K_DOWN,			1, 28, 49 },	// GemD from above
+#endif
 #endif
 };
 #define NUM_PHASES	( sizeof( phases ) / sizeof( phases[ 0 ] ) )
 
 enum { ST_WAIT_WARP, ST_RELEASE, ST_MOVE, ST_DONE };
 static uint8_t state, phase, phase_ctrl, still, quiet, steady_seen, steady_dir;
+#ifdef TEST_VARIANT_wide
+static uint8_t moves;	// moves in the phase: a wrapping hero may never stop
+#endif
 static uint8_t rb_x, rb_y;
 static uint16_t start_x, start_y;
 
@@ -420,7 +481,7 @@ static void check_gap( int16_t gap, uint16_t step, uint8_t check_no ) {
 static void phase_end( void ) {
     switch ( phases[ phase ].kind ) {
         case P_RIGHT_LIMIT:
-            chk( C01, HXI == XMAX_A || HXI == XMAX_B, 20 );
+            chk16( C01, HXI, XMAX_A, 20 );
             chk16( C01, HYI, 41, 21 );
             rb_x = HXI;
             break;
@@ -433,7 +494,7 @@ static void phase_end( void ) {
             chk16( C01, HX, XMIN * 256U, 23 );
             break;
         case P_DOWN_LIMIT:
-            chk( C01, HYI == YMAX_A || HYI == YMAX_B, 24 );
+            chk16( C01, HYI, YMAX_A, 24 );
             chk16( C01, HX, XMIN * 256U, 25 );
             rb_y = HYI;
             break;
@@ -441,10 +502,10 @@ static void phase_end( void ) {
         case P_DIAG_DL:
             if ( phases[ phase ].kind == P_DIAG_UR ) {
                 chk16( C03, HY, YMIN * 256U, 3 );
-                chk( C02, HXI == XMAX_A || HXI == XMAX_B, 20 );
+                chk16( C02, HXI, XMAX_A, 20 );
             } else {
                 chk16( C03, HX, XMIN * 256U, 4 );
-                chk( C02, HYI == YMAX_A || HYI == YMAX_B, 21 );
+                chk16( C02, HYI, YMAX_A, 21 );
             }
             // a long run of full diagonal steps...
             chk( C02, diag_n >= 50, 22 );
@@ -483,6 +544,40 @@ static void phase_end( void ) {
             check_gap( B_X0 - ( HXI + HERO_W ), STEP_X, 18 );
             check_gap( C_Y0 - ( HYI + HERO_H ), STEP_Y, 19 );
             break;
+#ifdef TEST_VARIANT_wide
+        // U-hero-03-wrap: stopped at the limit (got: where it is), the
+        // other axis unchanged, after one move: each phase starts one step
+        // or less short of its limit (a hero that wraps keeps moving, up
+        // to the 40-move cap)
+        case P_WRAP_R:
+            chk16( C03, HX, XMAX_A * 256U, 30 );
+            chk16( C03, HY, 40 * 256U, 31 );
+            chk16( C03, moves, 1, 38 );
+            break;
+        case P_WRAP_L:
+            chk16( C03, HX, XMIN * 256U, 32 );
+            chk16( C03, HY, 40 * 256U, 33 );
+            chk16( C03, moves, 1, 38 );
+            break;
+        case P_WRAP_U:
+            chk16( C03, HY, YMIN * 256U, 34 );
+            chk16( C03, HX, 60 * 256U, 35 );
+            chk16( C03, moves, 1, 38 );
+            break;
+        case P_WRAP_UL:
+            chk16( C03, HX, XMIN * 256U, 36 );
+            chk16( C03, HY, YMIN * 256U, 37 );
+            chk16( C03, moves, 1, 38 );
+            break;
+        // U-hero-04-wrap: the left part of the move is checked where the
+        // diagonal step takes the hero (column 0), not past x 0 (column 31,
+        // wall W31): it reaches the left limit in two moves
+        case P_DIAG_W31:
+            chk16( C04, HX, XMIN * 256U, 30 );
+            chk16( C04, HY, YMAX_A * 256U, 31 );
+            chk16( C04, moves, 2, 32 );
+            break;
+#endif
         default:
             break;
     }
@@ -499,6 +594,9 @@ static void phase_start( void ) {
     diag_n = 0;
     diag_sx = diag_sy = 0;
     still = 0;
+#ifdef TEST_VARIANT_wide
+    moves = 0;
+#endif
     hero_keys = p->keys;
     phase_ctrl = keys_ctrl( p->keys );
     state = ST_MOVE;
@@ -514,27 +612,54 @@ static void release_keys( void ) {
 }
 
 static void report_all( void ) {
+#ifdef TEST_VARIANT_wide
+    // U-hero-03-wrap: every move is a full step or a shorter one that ends
+    // at the limit (C01, diagonal C02: a wrap shows as a move the wrong way)
+    // and each phase stops at its limit (C03)
+    rt_case_begin( "U-hero-03-wrap" );
+    acc_checks( C01 );
+    acc_checks( C02 );
+    acc_checks( C03 );
+    rt_case_end();
+    // U-hero-04-wrap: the diagonal phase (C04), and the hero never
+    // overlaps an obstacle
+    report( C04, "U-hero-04-wrap" );
+#else
     report( C01, "U-hero-01" );
     report( C02, "U-hero-02" );
     report( C03, "U-hero-03" );
 
-    // U-hero-03-rb: right and bottom limits equal to datagen's
-    // HERO_MOVE_XMAX/YMAX (got/want: x << 8 | y). D-07, under investigation
+    // U-hero-03-rb: the right and bottom phases stop exactly at datagen's
+    // HERO_MOVE_XMAX/YMAX (got/want: x << 8 | y), the hero flush with the
+    // game area's last pixel (D-07, fixed by #169)
     rt_case_begin( "U-hero-03-rb" );
     rt_check_eq16( ( (uint16_t) rb_x << 8 ) | rb_y, ( (uint16_t) XMAX_A << 8 ) | YMAX_A, 1 );
-    rt_case_skip( "#169" );
+    rt_check_eq16( ( (uint16_t) HERO_MOVE_XMAX << 8 ) | HERO_MOVE_YMAX, ( (uint16_t) XMAX_A << 8 ) | YMAX_A, 2 );
+    rt_case_end();
 
     report( C04, "U-hero-04" );
 #ifdef TEST_VARIANT_int_step
     report( C05, "U-hero-05" );
 
     // U-hero-07: the item is picked up in the iteration in which the hero
-    // first overlaps its cell (got: the delay in iterations). D-09, under
-    // investigation
+    // first overlaps its cell (got: the delay in iterations). D-09, fixed
+    // by #170
     rt_case_begin( "U-hero-07" );
-    rt_check( item_overlap_seen && item_grabbed, 1 );
-    rt_check_eq16( item_grab_iter - item_overlap_iter, 0, 2 );
-    rt_case_skip( "#170" );
+    rt_check( item_overlap_seen[ 0 ] && item_grabbed[ 0 ], 1 );
+    rt_check_eq16( item_grab_iter[ 0 ] - item_overlap_iter[ 0 ], 0, 2 );
+    rt_case_end();
+
+    // U-hero-09: the same when the hero's right side (GemR, approached
+    // from the left) and its bottom side (GemD, from above) first overlap
+    // the item by 1 px, off the cell grid: the hero's cells are its pixel
+    // extent, not its size from its top left cell (#264)
+    rt_case_begin( "U-hero-09" );
+    rt_check( item_overlap_seen[ 1 ] && item_grabbed[ 1 ], 1 );
+    rt_check_eq16( item_grab_iter[ 1 ] - item_overlap_iter[ 1 ], 0, 2 );
+    rt_check( item_overlap_seen[ 2 ] && item_grabbed[ 2 ], 3 );
+    rt_check_eq16( item_grab_iter[ 2 ] - item_overlap_iter[ 2 ], 0, 4 );
+    rt_case_end();
+#endif
 #endif
 }
 
@@ -622,12 +747,20 @@ static void run_scenario( void ) {
             // switch the old keys may still be seen for a frame)
             if ( ctrl != phase_ctrl || ! executed )
                 return;
-            if ( phases[ phase ].kind == P_ITEM && item_grabbed ) {
+            if ( phases[ phase ].kind >= P_ITEM && item_grabbed[ phases[ phase ].kind - P_ITEM ] ) {
                 next_phase();
                 return;
             }
             if ( moved ) {
                 still = 0;
+#ifdef TEST_VARIANT_wide
+                // more moves than any phase needs: a hero that wraps
+                // around keeps moving; end the phase (its checks fail)
+                if ( ++moves >= 40 ) {
+                    phase_end();
+                    next_phase();
+                }
+#endif
                 return;
             }
             if ( ++still < STILL_N )

@@ -41,6 +41,11 @@ void init_program(void) {
    init_codesets();
 #endif
 
+#ifdef	BUILD_FEATURE_CODESETS_48
+   // 48K: the codeset assets structure is home data (datagen)
+   codeset_assets = &all_codeset_assets;
+#endif
+
 #ifdef BUILD_FEATURE_ZX_TARGET_128
    // this must be called after datasets have been initialized
    init_banked_code();
@@ -48,6 +53,11 @@ void init_program(void) {
 
    init_controllers();
    init_hero();
+
+#ifndef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+   // btiles drawn before the first game (menu, intro) need it too
+   game_state.default_mono_attr = GAMEAREA_COLOR_MONO_ATTR;
+#endif
 
 #ifdef BUILD_FEATURE_HERO_HAS_WEAPON
    init_bullets();
@@ -92,10 +102,12 @@ void main(void)
       run_game_function_menu();
       run_game_function_intro();
       run_main_game_loop();
-      if ( GET_GAME_FLAG( F_GAME_OVER ) ) {
-         run_game_function_game_over();
-      } else {
+      // game end wins: a last-life hit and a GAME_END in the same
+      // game-loop pass set both flags (#262)
+      if ( GET_GAME_FLAG( F_GAME_END ) ) {
          run_game_function_game_end();
+      } else {
+         run_game_function_game_over();
       }
    }
 }

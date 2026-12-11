@@ -18,16 +18,39 @@
 
 on execute 0x8000 once do
     log "LOADER entry"
+    enable ld_bytes
     enable sub_ld5b00
     enable sub_ldswap
     enable org_ldswap
     enable sub_ldzx0
 end
 
+; the asm loader's stack (D-112, #275): SP at each of its tape loads, and
+; the lowest byte written in [0x8000, main start 0x8184) from its first
+; load (after it saved the BASIC SP) until main's start, where the crt
+; sets its own stack
+var stk_low = 0xFFFF
+
+; 0x0562: the ROM's LD_BYTES past its prologue, where the loader's
+; LD_BYTES routine enters it (D-128, #297)
+disabled ld_bytes: on execute 0x0562 do
+    log "LD_BYTES sp=${SP:x4}"
+    enable stk
+end
+
+disabled stk: on write 0x8000..0x8183 when ADDR < stk_low do
+    set stk_low = ADDR
+end
+
+on execute 0x8184 once do
+    disable stk
+    log "STACK low=${stk_low:x4}"
+end
+
 ; first SUB entry: every SUB is loaded, and ldswap not yet swapped in
 disabled sub_ld5b00: on execute 0x5B00 do
     set nsub = nsub + 1
-    log "SUB ld5b00 entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst}"
+    log "SUB ld5b00 entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst} sp=${SP:x4}"
     if nsub == 1 then
         log "DUMP pre ldswap 0xD200"
         dump_mem 0xD200 256
@@ -46,7 +69,7 @@ end
 
 disabled sub_ldswap: on execute 0xD208 page 0 do
     set nsub = nsub + 1
-    log "SUB ldswap entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst}"
+    log "SUB ldswap entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst} sp=${SP:x4}"
     log "DUMP run ldswap 0xD200"
     dump_mem 0xD200 256
     set kst = 1
@@ -59,7 +82,7 @@ end
 
 disabled sub_ldzx0: on execute 0xE000 page 1 do
     set nsub = nsub + 1
-    log "SUB ldzx0 entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst}"
+    log "SUB ldzx0 entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst} sp=${SP:x4}"
     log "DUMP run ldzx0 0xE000"
     dump_mem 0xE000 256
     set kst = 1
@@ -76,4 +99,5 @@ on execute @main once do
     disable sub_ldswap
     disable org_ldswap
     disable sub_ldzx0
+    disable ld_bytes
 end

@@ -12,8 +12,8 @@
 # 30 * sprite chars; hero 1x1 and one 1x1 enemy: 2 sprites, 8 chars).  B-08
 # also requires that size to equal BUILD_MAX_HEAP_SPRITE_USAGE: checked too.
 #
-# XFAIL D-01: datagen uses base_code_address (0x8184) instead of the IV table
-# (0x8000) as the top of the free area, so its limit is 388 bytes too large.
+# D-01 (fixed, #219): datagen used base_code_address (0x8184) instead of the
+# IV table (0x8000) as the top of the free area, a limit 388 bytes too large.
 
 use strict;
 use warnings;
@@ -43,9 +43,6 @@ my ( $max_got )  = $h =~ /^#define\s+BUILD_MAX_DATASET_SIZE\s+(\d+)\s*$/m;
 
 my $heap = 20 + 26 * 2 + 30 * 8;
 is( $heap_got, $heap, 'T-datagen-08-heap: BUILD_MAX_HEAP_SPRITE_USAGE is the heap size' );
-TODO: {
-    local $TODO = 'D-01: datagen limits datasets with base_code_address instead of the IV table';
-    is( $max_got, $iv - $base - $heap, sprintf( 'T-datagen-08: BUILD_MAX_DATASET_SIZE = 0x%04X - 0x%04X - %d', $iv, $base // 0, $heap ) );
-}
+is( $max_got, $iv - $base - $heap, sprintf( 'T-datagen-08: BUILD_MAX_DATASET_SIZE = 0x%04X - 0x%04X - %d', $iv, $base // 0, $heap ) );
 
 done_testing();

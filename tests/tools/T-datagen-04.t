@@ -7,16 +7,8 @@
 # GAME_CONFIG option checks), the message must name them too.  Semantic and
 # consistency errors that name neither today are not required to.
 #
-# Known defects are TODO cases: D-26 (more than 16 items), D-34 (BINARY_DATA
-# CODESET not validated), and three found by this test:
-#   D-43 (#184)  undefined name references accepted (hero/enemy/bullet SPRITE, hero
-#                SEQUENCE_*, LIVES BTILE, WEAPON_ITEM, SCREEN INITIAL, WARP_TO_SCREEN
-#                DEST_SCREEN, HERO_OVER_HOTZONE name): they resolve to index 0 or to
-#                an undefined C symbol
-#   D-44 (#185)  duplicate btile, sprite, screen and item names accepted
-#   D-45 (#186)  a block left open at the end of a file is not reported: parsing
-#                continues into the next file, and at the end of the input the open
-#                block is dropped silently
+# No known defect is open here: D-26 (more than 16 items) was fixed by #241,
+# D-34 (BINARY_DATA CODESET not validated) by #249.
 
 use strict;
 use warnings;
@@ -58,8 +50,15 @@ my @cases = (
         qr/Syntax error: .*'GARBAGE' not recognized \(global section\)/, [ 'map/Junk.gdata', 2 ] ],
     [ 'syntax-hero', sub { hero( $_[0], 'JUMP 3' ) },
         qr/Syntax error: .*'JUMP 3' not recognized \(HERO section\)/, [ $HERO, 12 ] ],
-    [ 'syntax-unterminated-block', sub { write_file( $_[0], 'flow/Rule.gdata', "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tDO END_OF_GAME\n" ) },
-        qr{flow/Rule\.gdata.*END_RULE|END_RULE.*flow/Rule\.gdata}, undef, 'D-45 (#186): a block left open at the end of the input is dropped silently' ],
+    [ 'syntax-unterminated-block', sub { write_file( $_[0], 'flow/Rule.gdata', "// rule\nBEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tDO END_OF_GAME\n" ) },
+        qr/RULE: .*BEGIN_RULE without END_RULE/, [ 'flow/Rule.gdata', 2 ] ],
+    [ 'syntax-unterminated-block-not-last', sub { write_file( $_[0], 'btiles/Open.gdata', "// open\n\nBEGIN_BTILE\n\tNAME\tOpen\n" ) },
+        qr/^BTILE: .*BEGIN_BTILE without END_BTILE$/m, [ 'btiles/Open.gdata', 3 ] ],
+    # a '\' continuation left pending at the end of a file (#270)
+    [ 'syntax-continuation-not-last', sub { write_file( $_[0], 'btiles/Cont.gdata', "// cont\nBEGIN_BTILE \\\n\n" ) },
+        qr/^Syntax error: .*'\\' line continuation at the end of the file$/m, [ 'btiles/Cont.gdata', 2 ] ],
+    [ 'syntax-continuation-last', sub { write_file( $_[0], 'flow/Rule.gdata', "// rule\nBEGIN_RULE \\\n" ) },
+        qr/^Syntax error: .*'\\' line continuation at the end of the file$/m, [ 'flow/Rule.gdata', 2 ] ],
 
     # undefined references
     [ 'undef-screen-rule', sub { rule( $_[0], 'SCREEN Nope', 'WHEN GAME_LOOP', 'DO END_OF_GAME' ) },
@@ -73,23 +72,39 @@ my @cases = (
     [ 'undef-sequence-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Hero $enemy SEQUENCE_A=Nope" ) },
         qr/ENEMY E1: sequence specified with SEQUENCE_A is not defined/ ],
     [ 'undef-sprite-hero', sub { edit_file( $_[0], $HERO, qr/^\tSPRITE\t\tHero$/m, "\tSPRITE\t\tNope" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined hero SPRITE accepted (uses sprite 0)' ],
+        qr/Hero 'Hero': undefined SPRITE 'Nope'/ ],
     [ 'undef-sprite-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Nope $enemy" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined enemy SPRITE accepted (uses sprite 0)' ],
+        qr/Screen 'Main': undefined sprite 'Nope' for enemy 'E1'/ ],
+    [ 'undef-sprite-enemy-sequence', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Nope $enemy SEQUENCE_A=Walk" ) },
+        qr/Screen 'Main': undefined sprite 'Nope' for enemy 'E1'/ ],
     [ 'undef-sprite-bullet', sub { hero( $_[0], "$bullet SPRITE=Nope" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined BULLET SPRITE accepted' ],
+        qr/Hero 'Hero': BULLET: undefined SPRITE 'Nope'/ ],
     [ 'undef-sequence-hero', sub { edit_file( $_[0], $HERO, qr/^\tSEQUENCE_UP\tMain$/m, "\tSEQUENCE_UP\tNope" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined hero SEQUENCE_UP accepted (empty #define)' ],
+        qr/Hero 'Hero': SEQUENCE_UP: undefined sequence 'Nope' for sprite 'Hero'/ ],
+    [ 'undef-sequence-hero-right', sub { edit_file( $_[0], $HERO, qr/^\tSEQUENCE_RIGHT\tMain$/m, "\tSEQUENCE_RIGHT\tNope" ) },
+        qr/Hero 'Hero': SEQUENCE_RIGHT: undefined sequence 'Nope' for sprite 'Hero'/ ],
     [ 'undef-btile-lives', sub { edit_file( $_[0], $HERO, qr/BTILE=Block$/m, 'BTILE=Nope' ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined LIVES BTILE accepted (BTILE_ID_NOPE)' ],
+        qr/Hero 'Hero': LIVES: undefined BTILE 'Nope'/ ],
     [ 'undef-item-weapon', sub { inventory( $_[0] ); hero( $_[0], "$bullet SPRITE=Hero INITIALLY_ENABLED=0 WEAPON_ITEM=Nope" ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined WEAPON_ITEM accepted (INVENTORY_ITEM_NOPE)' ],
+        qr/Hero 'Hero': BULLET: undefined WEAPON_ITEM 'Nope'/ ],
     [ 'undef-screen-initial', sub { edit_file( $_[0], $GC, qr/INITIAL=Main/, 'INITIAL=Nope' ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined SCREEN INITIAL accepted (screen 0)' ],
+        qr/SCREEN: undefined INITIAL screen 'Nope'/ ],
     [ 'undef-screen-warp', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO WARP_TO_SCREEN DEST_SCREEN=Nope' ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined WARP_TO_SCREEN DEST_SCREEN accepted (screen 0)' ],
+        qr/Rule for screen 'Main': WARP_TO_SCREEN: undefined DEST_SCREEN 'Nope'/ ],
     [ 'undef-hotzone-rule', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'CHECK HERO_OVER_HOTZONE Nope', 'DO END_OF_GAME' ) },
-        qr/Nope/, undef, 'D-43 (#184): undefined HERO_OVER_HOTZONE name accepted (hotzone 0)' ],
+        qr/Rule for screen 'Main': HERO_OVER_HOTZONE: undefined hotzone 'Nope'/ ],
+    [ 'undef-hotzone-action', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO ENABLE_HOTZONE Nope' ) },
+        qr/Rule for screen 'Main': ENABLE_HOTZONE: undefined hotzone 'Nope'/ ],
+    [ 'undef-btile-action', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO DISABLE_BTILE Nope' ) },
+        qr/Rule for screen 'Main': DISABLE_BTILE: undefined btile 'Nope'/ ],
+    [ 'undef-enemy-action', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO DISABLE_ENEMY Nope' ) },
+        qr/Rule for screen 'Main': DISABLE_ENEMY: undefined enemy 'Nope'/ ],
+    [ 'undef-screen-flag', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO SET_SCREEN_FLAG SCREEN=Nope FLAG=0x01' ) },
+        qr/Rule for screen 'Main': SET_SCREEN_FLAG: undefined SCREEN 'Nope'/ ],
+    [ 'undef-btile-background', sub { screen( $_[0], 'BACKGROUND BTILE=Nope ROW=1 COL=1 WIDTH=4 HEIGHT=4' ) },
+        qr/Screen 'Main': undefined BACKGROUND btile 'Nope'/ ],
+    [ 'undef-btile-crumb-type', sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill BTILE=Nope' ) },
+        qr/CRUMB_TYPE 'Pill': undefined BTILE 'Nope'/ ],
 
     # duplicate names
     [ 'dup-hero', sub { copy_of( $_[0], $HERO, 'heroes/Hero2.gdata' ) },
@@ -99,13 +114,17 @@ my @cases = (
     [ 'dup-sub', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000', 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xD000' ) },
         qr/SINGLE_USE_BLOB: s1: duplicate SUB name/ ],
     [ 'dup-btile', sub { copy_of( $_[0], 'btiles/Block.gdata', 'btiles/Block2.gdata' ) },
-        qr/Block/, undef, 'D-44 (#185): duplicate btile name accepted' ],
+        qr/BTILE: .*duplicate BTILE name 'Block'/, [ 'btiles/Block2.gdata', 2 ] ],
     [ 'dup-sprite', sub { copy_of( $_[0], 'sprites/Hero.gdata', 'sprites/Hero2.gdata' ) },
-        qr/Hero/, undef, 'D-44 (#185): duplicate sprite name accepted' ],
+        qr/SPRITE: .*duplicate SPRITE name 'Hero'/, [ 'sprites/Hero2.gdata', 2 ] ],
     [ 'dup-screen', sub { copy_of( $_[0], $SCR, 'map/Main2.gdata' ) },
-        qr/Main/, undef, 'D-44 (#185): duplicate screen name accepted' ],
+        qr/SCREEN: .*duplicate SCREEN name 'Main'/, [ 'map/Main2.gdata', 2 ] ],
     [ 'dup-item', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Key BTILE=Block ROW=8 COL=8', 'ITEM NAME=Key BTILE=Block ROW=9 COL=9' ) },
-        qr/Key/, undef, 'D-44 (#185): duplicate item name accepted' ],
+        qr/ITEM: .*duplicate ITEM name 'Key'/, [ $SCR, 7 ] ],
+    [ 'dup-crumb-type', sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill BTILE=Block', 'CRUMB_TYPE NAME=Pill BTILE=Block' ) },
+        qr/CRUMB_TYPE: .*duplicate CRUMB_TYPE name 'Pill'/, [ $GC, 8 ] ],
+    [ 'dup-tracker-song', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', song( $_[0] ), song( $_[0] ) ) },
+        qr/TRACKER_SONG: .*duplicate TRACKER_SONG name 's'/, [ $GC, 9 ] ],
 
     # out-of-range values
     [ 'range-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t64" ) },
@@ -137,6 +156,8 @@ my @cases = (
         qr/The screen name __EVENTS__ is reserved/ ],
 
     # missing mandatory values
+    [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
+        qr/Game Config: ZX_TARGET not defined, it must be set to 48 or 128/ ],
     [ 'missing-btile-rows', sub { edit_file( $_[0], 'btiles/Block.gdata', qr/^\tROWS\t1\n/m, '' ) },
         qr/Btile 'Block' has no ROWS/ ],
     [ 'missing-btile-pixels-count', sub { edit_file( $_[0], 'btiles/Block.gdata', qr/^\tPIXELS\t.*\n/m, '' ) },
@@ -179,19 +200,30 @@ my @cases = (
         qr/SINGLE_USE_BLOB: .*missing LOAD_ADDRESS argument/, [ $GC, 7 ] ],
     [ 'sub-missing-name', sub { gc( $_[0], 'SINGLE_USE_BLOB LOAD_ADDRESS=0xC000' ) },
         qr/SINGLE_USE_BLOB: .*missing NAME argument/, [ $GC, 7 ] ],
+    # the Makefile collects SUB names with NAME=\w+ (#291)
+    [ 'sub-name-chars', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=my-sub LOAD_ADDRESS=0xC000' ) },
+        qr/SINGLE_USE_BLOB: .*invalid NAME 'my-sub', only letters, digits and '_' are allowed/, [ $GC, 7 ] ],
     [ 'sub-low-address-48k', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x8000' ) },
         qr/SINGLE_USE_BLOB: s1: LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games/ ],
-    [ 'sub-compress-same-address', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000 COMPRESS=1' ) },
+    [ 'sub-compress-same-address', sub { zx128( $_[0] ); gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000 COMPRESS=1' ) },
         qr/SINGLE_USE_BLOB: s1: LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1/ ],
 
     # BINARY_DATA validation
     [ 'bindata-compress', sub { write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b COMPRESS=2' ) },
         qr/BINARY_DATA: .*COMPRESS option must be 0 or 1/, [ $GC, 7 ] ],
+    # CODESET: 'home' or a configured codeset, as for GAME_FUNCTION and CRUMB_TYPE (D-34, #249)
     [ 'bindata-codeset', sub { zx128( $_[0] ); write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=5' ) },
-        qr/BINARY_DATA: .*CODESET/, [ $GC, 7 ], 'D-34: BINARY_DATA accepts any CODESET value' ],
+        qr/^BINARY_DATA: .*, line 7: SYMBOL 'b': invalid CODESET '5', it must be 'home' or in range 0\.\.0$/m, [ $GC, 7 ] ],
+    [ 'bindata-codeset-nonnumeric', sub { zx128( $_[0] ); write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=foo' ) },
+        qr/^BINARY_DATA: .*, line 7: SYMBOL 'b': invalid CODESET 'foo', it must be 'home' or in range 0\.\.0$/m, [ $GC, 7 ] ],
+    [ 'bindata-codeset-48k', sub { write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=1' ) },
+        qr/^BINARY_DATA: .*, line 7: SYMBOL 'b': invalid CODESET '1', it must be 'home' or in range 0\.\.0$/m, [ $GC, 7 ] ],
 
     # item limit
-    [ 'items-17', sub { $items->( $_[0], 17 ) }, qr/item/i, undef, 'D-26: more than 16 items not rejected' ],
+    [ 'items-17', sub { $items->( $_[0], 17 ) }, qr/^Items: 17 items defined, the maximum is 16$/m ],
+    # the limit is game-wide: an item added by a PATCH_SCREEN counts too
+    [ 'items-17-patch', sub { $items->( $_[0], 16 ); write_file( $_[0], 'patches/map/P.gdata', "PATCH_SCREEN NAME=Main\n\tITEM NAME=I17 BTILE=Block ROW=17 COL=12\nEND_SCREEN\n" ) },
+        qr/^Items: 17 items defined, the maximum is 16$/m ],
 );
 
 for my $case ( @cases ) {
@@ -208,13 +240,42 @@ for my $case ( @cases ) {
     }
 }
 
+# a block left open is reported against its own file, not the next one (D-45, #186)
+{
+    my $tmp = make_game();
+    write_file( $tmp, 'btiles/Open.gdata', "BEGIN_BTILE\n\tNAME\tOpen\n" );
+    my $res = run_datagen( $tmp );
+    unlike( $res->{err}, qr{sprites/Hero\.gdata}, 'T-datagen-04-syntax-unterminated-block-not-last: the next file is not blamed' );
+}
+
+# a '\' continuation left at the end of a file is not joined to the next file;
+# inside a block left open only the block is reported (#270)
+{
+    my $tmp = make_game();
+    write_file( $tmp, 'btiles/Cont.gdata', "BEGIN_BTILE \\\n" );
+    my $res = run_datagen( $tmp );
+    unlike( $res->{err}, qr{sprites/Hero\.gdata}, 'T-datagen-04-syntax-continuation-not-last: the next file is not blamed' );
+}
+{
+    my $tmp = make_game();
+    write_file( $tmp, 'btiles/Open.gdata', "// open\nBEGIN_BTILE\n\tNAME\tOpen \\\n" );
+    my $res = run_datagen( $tmp );
+    my $id = 'T-datagen-04-syntax-continuation-in-block';
+    isnt( $res->{status}, 0, "$id: datagen fails" );
+    like( $res->{err}, qr{^BTILE: .*btiles/Open\.gdata, line 2: BEGIN_BTILE without END_BTILE$}m, "$id: the open block is reported" );
+    like( $res->{err}, qr/^\*\*\* 1 errors were found/m, "$id: reported once" );
+    unlike( $res->{err}, qr{line continuation|sprites/Hero\.gdata}, "$id: no second report" );
+}
+
 # positive controls: the limits just inside the rules above are accepted
 my @accepted = (
     [ '16 items', sub { $items->( $_[0], 16 ) } ],
     [ 'SUB at 0xC000 (48K)', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000' ) } ],
     [ 'SUB below 0xC000 (128K)', sub { zx128( $_[0] ); gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x8000' ) } ],
-    [ 'SUB COMPRESS=1 with ORG_ADDRESS', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000 ORG_ADDRESS=0xD000 COMPRESS=1' ) } ],
+    [ 'SUB COMPRESS=1 with ORG_ADDRESS (128K)', sub { zx128( $_[0] ); gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000 ORG_ADDRESS=0xD000 COMPRESS=1' ) } ],
     [ 'BINARY_DATA CODESET=0 (128K)', sub { zx128( $_[0] ); write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=0' ) } ],
+    [ 'BINARY_DATA CODESET=home (128K)', sub { zx128( $_[0] ); write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=home' ) } ],
+    [ 'BINARY_DATA CODESET=0 (48K)', sub { write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=0' ) } ],
     [ 'TRACKER FX_CHANNEL=2 FX_VOLUME=16', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2 FX_VOLUME=16', song( $_[0] ) ) } ],
 );
 for my $case ( @accepted ) {

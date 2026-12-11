@@ -77,10 +77,13 @@ void map_draw_screen(struct map_screen_s *s) __z88dk_fastcall {
     }
 
 #ifdef BUILD_FEATURE_ANIMATED_BTILES
-    // reset animation sequence counters in animated btiles
+    // reset animation sequence counters in animated btiles, and draw the
+    // active ones with the first frame of their sequence (drawn above with
+    // frame 0)
     ti = s->animated_btile_data.num_btiles;
     while ( ti-- )
         animation_reset_state( &s->animated_btile_data.btiles[ ti ].anim );
+    btile_animate_all( 1 );
 #endif // BUILD_FEATURE_ANIMATED_BTILES
 
 #ifdef BUILD_FEATURE_INVENTORY

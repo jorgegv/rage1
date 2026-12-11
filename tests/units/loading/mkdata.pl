@@ -24,8 +24,9 @@
 # cell has PAPER black, no FLASH, an INK that is not black, and pixels that
 # are neither all clear nor all set, so each cell of the PNG has black and
 # one other colour, and png2scr.pl (lib/RAGE/PNGFileUtils.pm) takes black as
-# PAPER and the other colour as INK, BRIGHT for the 0xFF palette (a cell
-# with two non-black colours would hit D-40, #181).
+# PAPER and the other colour as INK, BRIGHT for the 0xFF palette (with two
+# non-black colours, the more frequent one, or the lower colour value on a
+# tie, would be INK, so the SCR would not always convert back exactly).
 
 use strict;
 use warnings;

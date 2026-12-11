@@ -41,8 +41,9 @@ my $cfg;
 my $dataset_base_address = 0x5B00;
 my $codeset_base_address = 0xC000;
 
-# banks reserved for codesets. Bank 4 is reserved for engine code
-my @codeset_valid_banks = ( 6, );	# non-contended
+# banks for codesets: codeset N goes in bank $codeset_valid_banks[ N ]
+# (codeset_valid_banks in etc/rage1-config.yml, set after reading it)
+my @codeset_valid_banks;
 
 # global program state
 # if you add any global variable here, don't forget to add a reference to it
@@ -53,6 +54,7 @@ my %btile_name_to_index;
 
 my @all_screens;
 my %screen_name_to_index = ( '__NO_SCREEN__', 0 );
+my %screen_location;	# screen name => "file, line N" of its BEGIN_SCREEN
 
 my @all_sprites;
 my %sprite_name_to_index;
@@ -125,6 +127,10 @@ my @c_banked_data_128_lines;
 my $forced_build_target;
 my %conditional_build_features;
 
+# errors found while reading the input (duplicate names), counted by
+# run_consistency_checks
+my $input_errors = 0;
+
 ######################################################
 ## Configuration syntax definitions and lists
 ######################################################
@@ -182,6 +188,25 @@ sub optional_hex_decode {
     return $value;
 }
 
+# reports a name that is already in a name-to-index map: the map would be
+# silently overwritten
+sub check_name_is_new {
+    my ( $kind, $name_to_index, $name, $file, $line ) = @_;
+    return if not defined( $name );
+    if ( exists( $name_to_index->{ $name } ) ) {
+        warn "$kind: $file, line $line: duplicate $kind name '$name'\n";
+        $input_errors++;
+    }
+}
+
+# a numeric CODESET, once validated, is kept as its integer's decimal string,
+# so '00' and '0' are the same codeset in hash keys and generated names
+# (GAME_FUNCTION, CRUMB_TYPE, BINARY_DATA; #285)
+sub normalise_codeset {
+    my $codeset = shift;
+    return ( $codeset =~ m/^\d+$/ ? sprintf( '%d', $codeset ) : $codeset );
+}
+
 sub read_input_data {
     # possible states: NONE, BTILE, SCREEN, SPRITE, HERO, GAME_CONFIG, RULE
     # initial state
@@ -194,6 +219,11 @@ sub read_input_data {
     # read and process input
     my $screen_patching = 0;
     my $pending_split_lines;
+    my $pending_line;		# line of the last '\' continuation
+
+    # where the current block was opened, to report it if it is left open
+    my $block_begin;
+    my $block_line;
 
     # after option processing, the remaining ags are the files to process
     my @files = @ARGV;
@@ -229,11 +259,14 @@ sub read_input_data {
             if ( $line =~ /\\$/ ) {
                 $line =~ s/\\$//g;	# remove trailing '\' char
                 $pending_split_lines = $line;
+                $pending_line = $current_line;
                 next;
             }
 
             # process the line
             if ( $state eq 'NONE' ) {
+                ( $block_begin ) = split( /\s+/, $line );
+                $block_line = $current_line;
                 if ( $line =~ /^BEGIN_BTILE$/ ) {
                     $state = 'BTILE';
                     $cur_btile = undef;
@@ -287,6 +320,7 @@ sub read_input_data {
             } elsif ( $state eq 'BTILE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( 'BTILE', \%btile_name_to_index, $1, $file, $current_line );
                     $cur_btile->{'name'} = $1;
                     next;
                 }
@@ -313,7 +347,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_DATA\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $png = load_png_file( $build_dir . '/' . $vars->{'file'} ) or
@@ -347,7 +381,7 @@ sub read_input_data {
                 if ( $line =~ /^SEQUENCE\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $index = defined( $cur_btile->{'sequences'} ) ? scalar( @{ $cur_btile->{'sequences'} } ) : 0 ;
@@ -368,6 +402,7 @@ sub read_input_data {
             } elsif ( $state eq 'SPRITE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( 'SPRITE', \%sprite_name_to_index, $1, $file, $current_line );
                     $cur_sprite->{'name'} = $1;
                     next;
                 }
@@ -402,7 +437,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_DATA\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $fgcolor = uc( $vars->{'fgcolor'} );
@@ -420,7 +455,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_MASK\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $maskcolor = uc( $vars->{'maskcolor'} );
@@ -442,7 +477,7 @@ sub read_input_data {
                 if ( $line =~ /^SEQUENCE\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $index = defined( $cur_sprite->{'sequences'} ) ? scalar( @{ $cur_sprite->{'sequences'} } ) : 0 ;
@@ -462,6 +497,8 @@ sub read_input_data {
             } elsif ( $state eq 'SCREEN' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( 'SCREEN', \%screen_name_to_index, $1, $file, $current_line )
+                        if not $screen_patching;
                     $cur_screen->{'name'} = $1;
                     next;
                 }
@@ -478,13 +515,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=DECORATION";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive btile also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Decoration '$item->{name}'" } ;
                     } else {
@@ -500,13 +538,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=HARMFUL";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive btile also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Harmful '$item->{name}'" } ;
                     } else {
@@ -522,13 +561,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=OBSTACLE";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive btile also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Obstacle '$item->{name}'" };
                     } else {
@@ -544,7 +584,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -566,7 +606,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $cur_screen->{'hero'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -575,9 +615,10 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
+                    check_name_is_new( 'ITEM', \%item_name_to_index, $item->{'name'}, $file, $current_line );
                     $item->{'screen'} = $cur_screen->{'name'};
                     my $item_index = scalar( @all_items );
                     push @all_items, $item;
@@ -591,7 +632,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -613,13 +654,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive hotzone also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Hotzone '$item->{name}'" };
                     } else {
@@ -635,7 +677,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $cur_screen->{'background'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -644,7 +686,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     $cur_screen->{'digraphs'}{ $item->{'digraph'} } = $item;
@@ -658,6 +700,7 @@ sub read_input_data {
                     validate_screen( $cur_screen );
                     if ( not $screen_patching ) {
                         compile_screen( $cur_screen );
+                        $screen_location{ $cur_screen->{'name'} } = "$file, line $block_line";
                         $screen_name_to_index{ $cur_screen->{'name'}} = scalar( @all_screens );
                         push @all_screens, $cur_screen;
                     } else {
@@ -678,7 +721,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $hero->{'lives'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -687,7 +730,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $hero->{'damage_mode'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     add_build_feature( 'HERO_ADVANCED_DAMAGE_MODE' );
@@ -731,7 +774,7 @@ sub read_input_data {
                 if ( $line =~ /^STEADY_FRAMES\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     $hero->{'steady_frames'} = $vars;
@@ -741,7 +784,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $hero->{'bullet'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -787,7 +830,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $game_config->{'hero'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -796,7 +839,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $game_config->{'screen'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -805,15 +848,18 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check that codeset is a valid value
+                    # ('home' or digits in range, as for BINARY_DATA; #296)
                     if ( defined( $item->{'codeset'} ) ) {
-                        if ( $item->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) {
+                        if ( ( $item->{'codeset'} ne 'home' ) and
+                            ( ( $item->{'codeset'} !~ m/^\d+$/ ) or ( $item->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
                             die sprintf( "CODESET: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@codeset_valid_banks ) - 1 );
                         }
+                        $item->{'codeset'} = normalise_codeset( $item->{'codeset'} );
                     } else {
                         $item->{'codeset'} = 'home';
                     }
@@ -852,7 +898,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     foreach my $k ( keys %$vars ) {
@@ -864,7 +910,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my ( $directive, $args ) = ( $1, $2 );
                     $game_config->{ lc( $directive ) } = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     add_build_feature( 'SCREEN_AREA_' . $directive );
@@ -874,7 +920,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $game_config->{'loading_screen'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( scalar( grep { defined } map { $game_config->{'loading_screen'}{ $_ } } qw( png scr ) ) != 1 ) {
@@ -890,15 +936,22 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $game_config->{'custom_charset'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $game_config->{'custom_charset'}{'file'} ) ) {
                         die "CUSTOM_CHARSET: $file, line $current_line: FILE must be specified\n";
                     }
                     if ( defined( $game_config->{'custom_charset'}{'range'} ) ) {
-                        if ( $game_config->{'custom_charset'}{'range'} !~ m/^\d+\-\d+$/ ) {
+                        my $range = $game_config->{'custom_charset'}{'range'};
+                        if ( $range !~ m/^\d+\-\d+$/ ) {
                             die "CUSTOM_CHARSET: $file, line $current_line: RANGE option must be integers MM-NN\n";
+                        }
+                        # the file's first glyph is char 32, and the engine
+                        # registers chars as 8-bit tile codes (#283)
+                        my ( $min, $max ) = split( /-/, $range );
+                        if ( ( $min < 32 ) or ( $min > $max ) or ( $max > 255 ) ) {
+                            die "CUSTOM_CHARSET: $file, line $current_line: invalid RANGE '$range', it must be MIN-MAX with 32 <= MIN <= MAX <= 255\n";
                         }
                     }
                     add_build_feature( "CUSTOM_CHARSET" );
@@ -908,7 +961,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $blob_info = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $blob_info->{'file'} ) ) {
@@ -925,6 +978,15 @@ sub read_input_data {
                     if ( not defined( $blob_info->{'codeset'} ) ) {
                         $blob_info->{'codeset'} = 'home';
                     }
+                    # same range as GAME_FUNCTION and CRUMB_TYPE CODESET
+                    my $codeset = $blob_info->{'codeset'};
+                    if ( ( $codeset ne 'home' ) and
+                        ( ( $codeset !~ m/^\d+$/ ) or ( $codeset > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
+                        warn sprintf( "BINARY_DATA: $file, line $current_line: SYMBOL '%s': invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
+                            $blob_info->{'symbol'}, $codeset, scalar( @codeset_valid_banks ) - 1 );
+                        $input_errors++;
+                    }
+                    $blob_info->{'codeset'} = normalise_codeset( $codeset );
                     # there can be more than one instance of BINARY_DATA for
                     # different pieces of data
                     push @{ $game_config->{'binary_data'} }, $blob_info;
@@ -934,7 +996,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -952,14 +1014,17 @@ sub read_input_data {
 
                         my $action_function = {
                             name	=> $item->{'action_function' },
-                            codeset	=> ( $item->{'codeset'} || 'home' ),
+                            codeset	=> ( $item->{'codeset'} // 'home' ),
                             type	=> 'crumb_action',
                         };
 
                         # check that codeset is a valid value
-                        if ( ( $action_function->{'codeset'} ne 'home' ) and ( $action_function->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) {
+                        # ('home' or digits in range, as for BINARY_DATA; #296)
+                        if ( ( $action_function->{'codeset'} ne 'home' ) and
+                            ( ( $action_function->{'codeset'} !~ m/^\d+$/ ) or ( $action_function->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
                             die sprintf( "CRUMB_TYPE: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@codeset_valid_banks ) - 1 );
                         }
+                        $action_function->{'codeset'} = normalise_codeset( $action_function->{'codeset'} );
 
                         # add the needed codeset-related fields.  if a function has
                         # no codeset directive, it goes to the 'home' codeset
@@ -973,12 +1038,18 @@ sub read_input_data {
                         push @all_codeset_functions, $action_function;
                         push @{ $codeset_functions_by_codeset{ $codeset } }, $action_function;
 
+                        # adjust build feature
+                        if ( $codeset ne 'home' ) {
+                            add_build_feature( 'CODESETS' );
+                        }
                     }
 
                     # if an inventory mask is defined keep it, otherwise set it to 0
                     if ( not defined( $item->{'required_items'} ) ) {
                         $item->{'required_items'} = 0;
                     }
+
+                    check_name_is_new( 'CRUMB_TYPE', \%crumb_type_name_to_index, $item->{'name'}, $file, $current_line );
 
                     # add the crumb type to the global list
                     my $index = scalar( @all_crumb_types );
@@ -990,7 +1061,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -1030,7 +1101,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'name'} ) ) {
@@ -1039,6 +1110,7 @@ sub read_input_data {
                     if ( not defined( $item->{'file'} ) ) {
                         die "TRACKER_SONG: $file, line $current_line: missing FILE argument\n";
                     }
+                    check_name_is_new( 'TRACKER_SONG', $game_config->{'tracker'}{'song_index'} // {}, $item->{'name'}, $file, $current_line );
                     my $index = defined( $game_config->{'tracker'}{'songs'} ) ?
                         scalar( @{ $game_config->{'tracker'}{'songs'} } ) : 0;
                     $item->{'song_index'} = $index;
@@ -1050,7 +1122,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'file'} ) ) {
@@ -1063,7 +1135,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'mode'} ) ) {
@@ -1076,7 +1148,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'size'} ) ) {
@@ -1090,11 +1162,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'name'} ) ) {
                         die "SINGLE_USE_BLOB: $file, line $current_line: missing NAME argument\n";
+                    }
+                    if ( $item->{'name'} !~ /^[A-Za-z0-9_]+$/ ) {
+                        die "SINGLE_USE_BLOB: $file, line $current_line: invalid NAME '$item->{'name'}', only letters, digits and '_' are allowed\n";
                     }
                     if ( not defined( $item->{'load_address'} ) ) {
                         die "SINGLE_USE_BLOB: $file, line $current_line: missing LOAD_ADDRESS argument\n";
@@ -1122,10 +1197,12 @@ sub read_input_data {
                 }
                 if ( $line =~ /^CHECK\s+(.+)$/ ) {
                     push @{$cur_rule->{'check'}}, $1;
+                    check_flow_rule_name_is_known( 'CHECK', $1, $file, $current_line );
                     next;
                 }
                 if ( $line =~ /^DO\s+(.+)$/ ) {
                     push @{$cur_rule->{'do'}}, $1;
+                    check_flow_rule_name_is_known( 'DO', $1, $file, $current_line );
                     next;
                 }
                 if ( $line =~ /^END_RULE$/ ) {
@@ -1171,6 +1248,19 @@ sub read_input_data {
 
         # close input file
         close GDATA;
+
+        # a block must be closed in the same file where it was opened
+        if ( $state ne 'NONE' ) {
+            warn "$state: $file, line $block_line: $block_begin without END_$state\n";
+            $input_errors++;
+            $state = 'NONE';
+            $screen_patching = 0;
+        } elsif ( defined( $pending_split_lines ) ) {
+            # and so must a '\' continuation (inside a block, the error above covers it)
+            warn "Syntax error: $file, line $pending_line: '\\' line continuation at the end of the file\n";
+            $input_errors++;
+        }
+        $pending_split_lines = undef;
 
         # do accounting and show progress
         $num_files_read++;
@@ -1452,6 +1542,8 @@ sub validate_screen {
         # check that it has an associated sprite
         defined( $s->{'sprite'} ) or
             die "SCREEN $screen->{name}: ENEMY $s->{name} has no associated sprite\n";
+        # an undefined sprite is reported by check_screen_sprites_are_valid
+        next if not defined( $sprite_name_to_index{ $s->{'sprite'} } );
         # check that defined sequences exist for the given sprite
         foreach my $seq_param ( qw( sequence_a sequence_b initial_sequence ) ) {
             if ( defined( $s->{ $seq_param } ) and
@@ -1659,8 +1751,11 @@ sub generate_screen {
                     push @{ $c_dataset_lines->{ $dataset } }, sprintf( ".anim.delay_data.sequence_delay = %d, ",
                         $btile->{'sequence_delay'}
                     );
-                    push @{ $c_dataset_lines->{ $dataset } }, sprintf( ".anim.current.sequence = %d },\n",
-                        $all_btiles[ $btile_name_to_index{ $btile->{'btile'} } ]{'sequence_name_to_index'}{ $btile->{'sequence'} }
+                    # animation_reset_state() sets current.sequence from
+                    # initial_sequence on every screen draw (#201)
+                    my $sequence = $all_btiles[ $btile_name_to_index{ $btile->{'btile'} } ]{'sequence_name_to_index'}{ $btile->{'sequence'} };
+                    push @{ $c_dataset_lines->{ $dataset } }, sprintf( ".anim.sequence_data.initial_sequence = %d, .anim.current.sequence = %d },\n",
+                        $sequence, $sequence
                     );
                 }
                 $btile_pos_index++;
@@ -1694,7 +1789,8 @@ sub generate_screen {
                     $_->{'color'},
 
                     # animation_data: delay_data values
-                    $_->{'animation_delay'}, ( $_->{'sequence_delay'} || 0 ),
+                    # SEQUENCE_DELAY: if not specified, default is 1 (0 means 256)
+                    $_->{'animation_delay'}, ( $_->{'sequence_delay'} // 1 ),
                     # animation_data: sequence_data values
                     $all_sprites[ $sprite_name_to_index{ $_->{'sprite'} } ]{'sequence_name_to_index'}{ $_->{'initial_sequence'} },
                     # animation_data: current values
@@ -1820,6 +1916,18 @@ sub validate_and_compile_hero {
     defined( $hero->{'vstep'} ) or
         die "Hero has no VSTEP\n";
 
+    # LIVES MAX_LIVES: optional, 1..255, default 255; INC_LIVES saturates at
+    # it, and the initial NUM_LIVES must not exceed it (#175)
+    my $max_raw = exists( $hero->{'lives'}{'max_lives'} ) ? ( $hero->{'lives'}{'max_lives'} // '' ) : 255;
+    my $max_lives = optional_hex_decode( $max_raw );
+    ( $max_lives =~ /^\d+$/ and $max_lives >= 1 and $max_lives <= 255 ) or
+        die "HERO: LIVES MAX_LIVES must be a number in 1..255, not '$max_raw'\n";
+    my $num_lives = optional_hex_decode( $hero->{'lives'}{'num_lives'} // '' );
+    ( $num_lives =~ /^\d+$/ and $num_lives <= $max_lives ) or
+        die "HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES ($max_lives), not '" .
+            ( $hero->{'lives'}{'num_lives'} // '' ) . "'\n";
+    $hero->{'lives'}{'max_lives'} = $max_lives + 0;
+
     # ensure DAMAGE_MODE is always defined
     # remember LIVES are handled separately for compatibility
     my $default_damage_mode = {
@@ -1928,6 +2036,11 @@ sub generate_hero {
 
 EOF_HERO1
 ;
+
+    # only below the default: the engine saturates at 255 without it (#175)
+    if ( $hero->{'lives'}{'max_lives'} < 255 ) {
+        push @h_game_data_lines, "#define\tHERO_MAX_LIVES\t\t\t$hero->{'lives'}{'max_lives'}\n\n";
+    }
 
     if ( $health_display_function ne '' ) {
         push @h_game_data_lines, "// external declaration for custom health display function\n";
@@ -2112,6 +2225,29 @@ GAME_DATA_H_2
     }
     push @h_game_data_lines, "\n";
 
+    # in 128K mode, an action function in a codeset is called through a home
+    # stub that pages its codeset in and passes the crumb type pointer on
+    my %action_stub;
+    if ( $game_config->{'zx_target'} ne '48' ) {
+        foreach my $function ( grep { ( $_->{'type'} eq 'crumb_action' ) and ( $_->{'codeset'} ne 'home' ) } @all_codeset_functions ) {
+            next if defined( $action_stub{ $function->{'name'} } );
+            $action_stub{ $function->{'name'} } = 'codeset_crumb_action_' . $function->{'name'};
+            if ( scalar( keys %action_stub ) == 1 ) {
+                push @c_game_data_lines, "\n#include \"rage1/memory.h\"\n";
+            }
+            push @c_game_data_lines, sprintf( <<EOF_CRUMB_STUB
+\n// home stub for crumb action function '%s' in codeset %d
+void %s( struct crumb_info_s *c ) {
+    uint8_t previous_memory_bank = memory_switch_bank( %d );
+    ( ( void (*)( struct crumb_info_s * ) ) codeset_assets->functions[ %d ] )( c );
+    memory_switch_bank( previous_memory_bank );
+}
+EOF_CRUMB_STUB
+                , $function->{'name'}, $function->{'codeset'}, $action_stub{ $function->{'name'} },
+                $codeset_valid_banks[ $function->{'codeset'} ], $function->{'local_index'} );
+        }
+    }
+
     push @c_game_data_lines, <<EOF_CRUMBS1
 
 /////////////////////////////////
@@ -2123,9 +2259,10 @@ EOF_CRUMBS1
 ;
     push @c_game_data_lines, join( ",\n",
         map {
+            my $action = $all_crumb_types[ $_ ]{'action_function'};
             sprintf( "\t{ .btile_num = BTILE_ID_%s, .counter = 0, .do_action = %s, .required_items = %s }",
                 uc( $all_crumb_types[ $_ ]{'btile'} ),
-                $all_crumb_types[ $_ ]{'action_function'} || 'NULL',
+                ( $action ? ( $action_stub{ $action } // $action ) : 'NULL' ),
                 $all_crumb_types[ $_ ]{'required_items'} || 0,
             )
         } ( 0 .. ( $crumb_num_types - 1 ) )
@@ -2268,13 +2405,16 @@ sub validate_and_compile_rule {
 
         # hotzone filtering
         if ( $check =~ /^HERO_OVER_HOTZONE$/ ) {
+            my $name = $check_data;
             $check_data = $all_screens[ $screen_name_to_index{ $rule->{'screen'} } ]{'hotzone_name_to_index'}{ $check_data };
+            defined( $check_data ) or
+                die "Rule for screen '$rule->{screen}': $check: undefined hotzone '$name'\n";
         }
 
         # check custom function filtering
         if ( $check =~ /^CALL_CUSTOM_FUNCTION/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $check_data )
             };
             defined( $vars->{'name'} ) or
@@ -2297,7 +2437,7 @@ sub validate_and_compile_rule {
         # flow_vars specifics
         if ( $check =~ /^FLOW_VAR/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $check_data )
             };
             if ( not defined( $max_flow_var_id ) or ( $vars->{'var_id'} > $max_flow_var_id ) ) {
@@ -2324,13 +2464,16 @@ sub validate_and_compile_rule {
 
         # hotzone filtering
         if ( $action =~ /^(ENABLE|DISABLE)_HOTZONE$/ ) {
+            my $name = $action_data;
             $action_data = $all_screens[ $screen_name_to_index{ $rule->{'screen'} } ]{'hotzone_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined hotzone '$name'\n";
         }
 
         # warp_to_screen filtering
         if ( $action =~ /^WARP_TO_SCREEN$/ ) {
             my $vars = { 
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             my @flag_list;
@@ -2341,7 +2484,9 @@ sub validate_and_compile_rule {
                 push @flag_list, 'ACTION_WARP_TO_SCREEN_KEEP_HERO_Y';
             }
             my $flags = ( scalar( @flag_list ) ? join( " | ", @flag_list ) : 0 );
-            $action_data = sprintf( "{ .num_screen = %d, .hero_x = %d, .hero_y = %d, .flags = %s }",
+            defined( $vars->{'dest_screen'} ) and exists( $screen_name_to_index{ $vars->{'dest_screen'} } ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined DEST_SCREEN '" . ( $vars->{'dest_screen'} // '' ) . "'\n";
+            $action_data = sprintf( "{ .num_screen = %d, .hero_x = %s, .hero_y = %s, .flags = %s }",
                 $screen_name_to_index{ $vars->{'dest_screen'} },
                 ( $vars->{'dest_hero_x'} || 0 ), ( $vars->{'dest_hero_y'} || 0 ),
                 $flags,
@@ -2350,20 +2495,28 @@ sub validate_and_compile_rule {
 
         # btile filtering
         if ( $action =~ /^(ENABLE|DISABLE)_BTILE$/ ) {
+            my $name = $action_data;
             $action_data = $all_screens[ $screen_name_to_index{ $rule->{'screen'} } ]{'btile_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined btile '$name'\n";
         }
 
         # enemy filtering
         if ( $action =~ /^(ENABLE|DISABLE)_ENEMY$/ ) {
+            my $name = $action_data;
             $action_data = $all_screens[ $screen_name_to_index{ $rule->{'screen'} } ]{'enemy_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined enemy '$name'\n";
         }
 
         # set/reset screen flag filtering
         if ( $action =~ /^(SET|RESET)_SCREEN_FLAG$/ ) {
             my $vars = { 
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
+            defined( $vars->{'screen'} ) and exists( $screen_name_to_index{ $vars->{'screen'} } ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined SCREEN '" . ( $vars->{'screen'} // '' ) . "'\n";
             $action_data = sprintf( "{ .num_screen = %d, .flag = %s }",
                 $screen_name_to_index{ $vars->{'screen'} },
                 ( $vars->{'flag'} || 0 ),
@@ -2373,7 +2526,7 @@ sub validate_and_compile_rule {
         # custom action function filtering
         if ( $action =~ /^CALL_CUSTOM_FUNCTION/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             defined( $vars->{'name'} ) or
@@ -2396,7 +2549,7 @@ sub validate_and_compile_rule {
         # flow_vars specifics
         if ( $action =~ /^FLOW_VAR/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             if ( not defined( $max_flow_var_id ) or ( $vars->{'var_id'} > $max_flow_var_id ) ) {
@@ -2444,15 +2597,15 @@ my $check_data_output_format = {
     LOOP_FLAG_IS_RESET		=> ".data.flag_state.flag = %s",
     USER_FLAG_IS_SET		=> ".data.flag_state.flag = %s",
     USER_FLAG_IS_RESET		=> ".data.flag_state.flag = %s",
-    LIVES_EQUAL			=> ".data.lives.count = %d",
-    LIVES_MORE_THAN		=> ".data.lives.count = %d",
-    LIVES_LESS_THAN		=> ".data.lives.count = %d",
-    ENEMIES_ALIVE_EQUAL		=> ".data.enemies.count = %d",
-    ENEMIES_ALIVE_MORE_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_ALIVE_LESS_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_EQUAL	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_MORE_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_LESS_THAN	=> ".data.enemies.count = %d",
+    LIVES_EQUAL			=> ".data.lives.count = %s",
+    LIVES_MORE_THAN		=> ".data.lives.count = %s",
+    LIVES_LESS_THAN		=> ".data.lives.count = %s",
+    ENEMIES_ALIVE_EQUAL		=> ".data.enemies.count = %s",
+    ENEMIES_ALIVE_MORE_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_ALIVE_LESS_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_EQUAL	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_MORE_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_LESS_THAN	=> ".data.enemies.count = %s",
     CALL_CUSTOM_FUNCTION	=> ".data.custom = %s",
     ITEM_IS_OWNED		=> ".data.item.item_id = %s",
     HERO_OVER_HOTZONE		=> ".data.hotzone.num_hotzone = %s",
@@ -2492,12 +2645,25 @@ my $action_data_output_format = {
     TRACKER_SELECT_SONG		=> ".data.tracker_song.num_song = %s",
     TRACKER_MUSIC_STOP		=> ".data.unused = %d",
     TRACKER_MUSIC_START		=> ".data.unused = %d",
-    TRACKER_PLAY_FX		=> ".data.tracker_fx.num_effect = %d",
+    TRACKER_PLAY_FX		=> ".data.tracker_fx.num_effect = %s",
     HERO_ENABLE_WEAPON		=> ".data.unused = %d",
     HERO_DISABLE_WEAPON		=> ".data.unused = %d",
     ENABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
     DISABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
 };
+
+# reports a flow CHECK or DO name that has no entry in the tables above (the
+# names the engine implements, RULE_CHECK_* and RULE_ACTION_* in
+# engine/include/rage1/flow.h): it would only fail later, in the C compiler
+sub check_flow_rule_name_is_known {
+    my ( $keyword, $text, $file, $line ) = @_;
+    my $known = ( $keyword eq 'CHECK' ? $check_data_output_format : $action_data_output_format );
+    my ( $name ) = $text =~ m/^(\w+)/;
+    if ( not ( defined( $name ) and exists( $known->{ $name } ) ) ) {
+        warn "RULE: $file, line $line: unknown $keyword name '" . ( $name // $text ) . "'\n";
+        $input_errors++;
+    }
+}
 
 sub generate_rule_checks {
     my ( $rule, $index ) = @_;
@@ -2605,9 +2771,13 @@ sub check_screen_sprites_are_valid {
     my $errors = 0;
     my %is_valid_sprite = map { $_->{'name'}, 1 } @all_sprites;
     foreach my $screen ( @all_screens ) {
-        foreach my $sprite ( @{ $screen->{'sprites'} } ) {
-            if ( not $is_valid_sprite{ $sprite->{'name'} } ) {
-                warn sprintf( "Screen '%s': undefined sprite '%s'\n", $screen->{'name'}, $sprite->{'name'} );
+        foreach my $enemy ( @{ $screen->{'enemies'} } ) {
+            if ( not $is_valid_sprite{ $enemy->{'sprite'} } ) {
+                warn sprintf( "Screen '%s': undefined sprite '%s' for enemy '%s'\n",
+                    $screen->{'name'},
+                    $enemy->{'sprite'},
+                    $enemy->{'name'},
+                );
                 $errors++;
             }
         }
@@ -2630,6 +2800,27 @@ sub check_screen_btiles_are_valid {
                 $errors++;
             }
         }
+        if ( defined( $screen->{'background'} ) and not $is_valid_btile{ $screen->{'background'}{'btile'} // '' } ) {
+            warn sprintf( "Screen '%s': undefined BACKGROUND btile '%s'\n", $screen->{'name'}, $screen->{'background'}{'btile'} // '' );
+            $errors++;
+        }
+    }
+    return $errors;
+}
+
+# on 128K the engine only reads screens from the banked dataset at 0x5B00
+# (screen_dataset_map, map_enter_screen), so a screen in the 'home' dataset
+# (no DATASET, the 48K default) would be read from the wrong dataset (#278).
+# Checked after all files are read, since a PATCH_SCREEN may set DATASET
+sub check_screen_datasets_are_valid {
+    my $errors = 0;
+    return 0 if not is_build_feature_enabled( 'ZX_TARGET_128' );
+    foreach my $screen ( @all_screens ) {
+        if ( $screen->{'dataset'} !~ /^\d+$/ ) {
+            warn sprintf( "SCREEN: %s: screen '%s' has no numeric DATASET ('%s'): on 128K every SCREEN needs DATASET <n>, the 'home' default only applies on 48K\n",
+                $screen_location{ $screen->{'name'} }, $screen->{'name'}, $screen->{'dataset'} );
+            $errors++;
+        }
     }
     return $errors;
 }
@@ -2650,6 +2841,46 @@ sub check_screen_items_are_valid {
             }
         }
     }
+    # one bit per item in the inventory's uint16_t owned_items (rage1/inventory.h)
+    my $max_items = 16;
+    if ( scalar( @all_items ) > $max_items ) {
+        warn sprintf( "Items: %d items defined, the maximum is %d\n", scalar( @all_items ), $max_items );
+        $errors++;
+    }
+    return $errors;
+}
+
+sub check_hero_is_valid {
+    my $errors = 0;
+    return $errors if not defined( $hero );
+    my %is_valid_btile = map { $_->{'name'}, 1 } @all_btiles;
+    if ( not defined( $sprite_name_to_index{ $hero->{'sprite'} } ) ) {
+        warn "Hero '$hero->{name}': undefined SPRITE '$hero->{sprite}'\n";
+        $errors++;
+    } else {
+        my $sprite = $all_sprites[ $sprite_name_to_index{ $hero->{'sprite'} } ];
+        foreach my $seq ( qw( sequence_up sequence_down sequence_left sequence_right ) ) {
+            if ( not defined( $sprite->{'sequence_name_to_index'}{ $hero->{ $seq } } ) ) {
+                warn sprintf( "Hero '%s': %s: undefined sequence '%s' for sprite '%s'\n",
+                    $hero->{'name'}, uc( $seq ), $hero->{ $seq }, $hero->{'sprite'} );
+                $errors++;
+            }
+        }
+    }
+    if ( defined( $hero->{'lives'}{'btile'} ) and not $is_valid_btile{ $hero->{'lives'}{'btile'} } ) {
+        warn "Hero '$hero->{name}': LIVES: undefined BTILE '$hero->{lives}{btile}'\n";
+        $errors++;
+    }
+    if ( defined( $hero->{'bullet'} ) ) {
+        if ( defined( $hero->{'bullet'}{'sprite'} ) and not defined( $sprite_name_to_index{ $hero->{'bullet'}{'sprite'} } ) ) {
+            warn "Hero '$hero->{name}': BULLET: undefined SPRITE '$hero->{bullet}{sprite}'\n";
+            $errors++;
+        }
+        if ( defined( $hero->{'bullet'}{'weapon_item'} ) and not defined( $item_name_to_index{ $hero->{'bullet'}{'weapon_item'} } ) ) {
+            warn "Hero '$hero->{name}': BULLET: undefined WEAPON_ITEM '$hero->{bullet}{weapon_item}'\n";
+            $errors++;
+        }
+    }
     return $errors;
 }
 
@@ -2668,9 +2899,21 @@ sub check_game_config_is_valid {
             $errors++;
         }
     } else {
-        $game_config->{'zx_target'} = '48';
-        warn "Game Config: 'zx_target' not defined - building for 48K mode\n";
+        warn "Game Config: ZX_TARGET not defined, it must be set to 48 or 128\n";
+        $errors++;
     }
+    if ( defined( $game_config->{'screen'} ) and defined( $game_config->{'screen'}{'initial'} ) and not exists( $screen_name_to_index{ $game_config->{'screen'}{'initial'} } ) ) {
+        warn "Game Config: SCREEN: undefined INITIAL screen '$game_config->{screen}{initial}'\n";
+        $errors++;
+    }
+    my %is_valid_btile = map { $_->{'name'}, 1 } @all_btiles;
+    foreach my $crumb_type ( @all_crumb_types ) {
+        if ( not $is_valid_btile{ $crumb_type->{'btile'} } ) {
+            warn "Game Config: CRUMB_TYPE '$crumb_type->{name}': undefined BTILE '$crumb_type->{btile}'\n";
+            $errors++;
+        }
+    }
+
     if ( is_build_feature_enabled( 'INVENTORY') and not defined( $game_config->{'inventory_area'} ) ) {
         warn "Game Config: using INVENTORY feature, but no INVENTORY_AREA defined\n";
         $errors++;
@@ -2772,6 +3015,11 @@ sub check_game_config_is_valid {
             $errors++;
         }
 
+        if ( $sub->{'compress'} and not is_build_feature_enabled( 'ZX_TARGET_128' ) ) {
+            warn "SINGLE_USE_BLOB: $sub->{'name'}: COMPRESS=1 can only be used in 128K mode games\n";
+            $errors++;
+        }
+
         if ( ( $sub->{'compress'} ) and ( $sub->{'load_address'} == $sub->{'org_address'} ) ) {
             warn "SINGLE_USE_BLOB: $sub->{'name'}: LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1\n";
             $errors++;
@@ -2784,10 +3032,13 @@ sub check_game_config_is_valid {
 # this function is called from main
 sub run_consistency_checks {
     my $errors = 0;
+    $errors += $input_errors;
     $errors += check_game_config_is_valid;
     $errors += check_screen_sprites_are_valid;
     $errors += check_screen_btiles_are_valid;
+    $errors += check_screen_datasets_are_valid;
     $errors += check_screen_items_are_valid;
+    $errors += check_hero_is_valid;
     die sprintf( "*** %d errors were found in configuration\n", $errors )
         if ( $errors );
 }
@@ -3064,7 +3315,9 @@ EOF_TILES
                 uc( $tile->{'name'} ),
                 $dataset_dependency{ $dataset }{'btile_global_to_dataset_index'}{ $btile_name_to_index{ $tile->{'name'} } },
             );
-        } else {
+        # a btile also in the home dataset keeps the home definitions from
+        # game_data.h, which the dataset source includes (D-57)
+        } elsif ( not exists( $dataset_dependency{'home'}{'btile_global_to_dataset_index'}{ $btile_name_to_index{ $tile->{'name'} } } ) ) {
             push @{ $c_dataset_lines->{ $dataset } }, sprintf( "#define BTILE_%s\t( &home_assets->all_btiles[ %d ] )\n",
                 uc( $tile->{'name'} ),
                 $dataset_dependency{ $dataset }{'btile_global_to_dataset_index'}{ $btile_name_to_index{ $tile->{'name'} } },
@@ -3262,7 +3515,11 @@ EOF_MAP
 
             ( defined( $_->{'background'} ) ?
                 sprintf( "\t\t.background_data = { %s, %d, { %d, %d, %d, %d } }\t// background_data\n",
-                    sprintf( "BTILE_ID_%s", uc( $_->{'background'}{'btile'} ) ),
+                    # the background is drawn from the dataset's btile table; a
+                    # btile also in the home dataset has only the home BTILE_ID_ (D-57)
+                    ( ( $dataset ne 'home' ) && exists( $dataset_dependency{'home'}{'btile_global_to_dataset_index'}{ $btile_name_to_index{ $_->{'background'}{'btile'} } } ) ?
+                        $dataset_dependency{ $dataset }{'btile_global_to_dataset_index'}{ $btile_name_to_index{ $_->{'background'}{'btile'} } } :
+                        sprintf( "BTILE_ID_%s", uc( $_->{'background'}{'btile'} ) ) ),
                     ( defined( $_->{'background'}{'probability'} ) ? $_->{'background'}{'probability'} : 255 ),
                     $_->{'background'}{'row'}, $_->{'background'}{'col'},
                     $_->{'background'}{'width'}, $_->{'background'}{'height'}
@@ -3309,7 +3566,7 @@ sub generate_game_config {
     push @h_game_data_lines, sprintf( "#define DEFAULT_BG_ATTR ( %s )\n", $game_config->{'default_bg_attr'} );
 
     push @h_game_data_lines, "\n// sound effect constants\n";
-    foreach my $effect ( keys %{$game_config->{'sounds'}} ) {
+    foreach my $effect ( sort keys %{$game_config->{'sounds'}} ) {
         push @h_game_data_lines, sprintf( "#define SOUND_%s %s\n", uc( $effect ), $game_config->{'sounds'}{ $effect } );
     }
 
@@ -3364,13 +3621,14 @@ EOF_JSP_POOL
     # bytes per sprite, plus 24 bytes per sprite char
     my $max_heap_usage = 20 + $max_sprites * (20 + 6) + $max_spritechars * (24 + 6);
 
-    # max dataset size: memory from $5B00->$7FFF minus the heap
+    # max dataset size: memory from $5B00 up to the IV table minus the heap,
+    # which ends just below the IV table (engine/src/memory.c)
     # 128K interrupt config is the same for both sprite engines
     my $int_key = 'interrupts_128';
     my $max_dataset_size = (
-        ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
-            hex( $cfg->{ $int_key }{'base_code_address'} ) :
-            $cfg->{ $int_key }{'base_code_address'} )
+        ( $cfg->{ $int_key }{'iv_table_addr'} =~ /^0x/ ?
+            hex( $cfg->{ $int_key }{'iv_table_addr'} ) :
+            $cfg->{ $int_key }{'iv_table_addr'} )
          - 0x5B00 ) - $max_heap_usage;
 
     push @h_game_data_lines, <<EOF_BLDCFG1
@@ -3408,7 +3666,9 @@ EOF_BLDCFG1
         my $data;
         my $data_offset = ( $char_min - 32 ) * 8;
         my $data_size = ( $char_max - $char_min + 1 ) * 8;
-        if ( read( CHAR_DATA, $data, $data_size, $data_offset ) != $data_size ) {
+        # the file starts at char 32: skip to char_min, then read the range
+        if ( not seek( CHAR_DATA, $data_offset, 0 ) or
+                read( CHAR_DATA, $data, $data_size ) != $data_size ) {
             die "CUSTOM_CHARSET: error reading $data_size bytes from $game_config->{'custom_charset'}{'file'}, offset $data_offset\n";
         }
         close CHAR_DATA;
@@ -3489,12 +3749,13 @@ sub generate_global_screen_data {
 # generate data that does not logically fit elsewhere
 sub generate_misc_data {
 
-    # number of enemies at game reset
+    # number of enemies alive at game reset: the active ones (ACTIVE=0
+    # enemies count when they are enabled)
     my $count = 0;
     foreach my $screen ( @all_screens ) {
-        $count += scalar( @{ $screen->{'enemies'} } );
+        $count += scalar( grep { ! defined( $_->{'active'} ) || $_->{'active'} } @{ $screen->{'enemies'} } );
     }
-    push @h_game_data_lines, "\n// Total number of enemies in the game\n";
+    push @h_game_data_lines, "\n// Number of enemies alive at game start (the active ones)\n";
     push @h_game_data_lines, sprintf( "#define\tGAME_NUM_TOTAL_ENEMIES\t%d\n\n", $count );
 
     # number of flow vars
@@ -3559,6 +3820,8 @@ EOF_CODESET_3
     my @non_home_codeset_functions = grep { $_->{'codeset'} ne 'home' } @all_codeset_functions;
 
     if ( scalar( @non_home_codeset_functions ) and ( $game_config->{'zx_target'} ne '48' ) ) {
+        push @h_game_data_lines, "// bank of each codeset (codeset_valid_banks in etc/rage1-config.yml)\n";
+        push @h_game_data_lines, sprintf( "#define CODESET_VALID_BANKS	{ %s }\n\n", join( ', ', @codeset_valid_banks ) );
         push @c_game_data_lines, "// global codeset functions table\n";
         push @h_game_data_lines, "// global indexes of codeset functions\n";
 
@@ -3579,6 +3842,24 @@ EOF_CODESET_3
         }
         push @c_game_data_lines, "};\n";
         push @h_game_data_lines, "\n";
+    } elsif ( is_build_feature_enabled( 'CODESETS_48' ) ) {
+        # 48K: the codeset code is compiled into the main program, and
+        # reaches home data through this structure, as on 128K.  All assets
+        # are home ones (banked_assets is home_assets on 48K), and the
+        # codeset functions are called directly, so the table is empty
+        push @h_game_data_lines, "// codeset assets structure, in home memory on 48K\n";
+        push @h_game_data_lines, "extern struct codeset_assets_s all_codeset_assets;\n\n";
+        push @c_game_data_lines, <<EOF_CODESET_48
+// codeset assets structure, in home memory on 48K
+struct codeset_assets_s all_codeset_assets = {
+	.game_state	= &game_state,
+	.banked_assets	= &all_assets_dataset_home,
+	.home_assets	= &all_assets_dataset_home,
+	.num_functions	= 0,
+	.functions	= 0,
+};
+EOF_CODESET_48
+;
     } else {
         push @c_game_data_lines, "// No codesets defined\n";
         push @h_game_data_lines, "// No codesets defined\n";
@@ -3589,8 +3870,10 @@ EOF_CODESET_3
     # mode, they will generate a call to codeset_call_function(), and if in
     # 48K mode they will be resolved to a regular function call
 
+    # (not for crumb actions: the engine calls them through the crumb types
+    # table, with their crumb_info_s argument, which a macro would drop; #285)
     push @h_game_data_lines, "// codeset function call macros for each function\n";
-    foreach my $function ( @all_codeset_functions ) {
+    foreach my $function ( grep { $_->{'type'} ne 'crumb_action' } @all_codeset_functions ) {
         my $macro;
         if ( ( $game_config->{'zx_target'} eq '48' ) or ( $function->{'codeset'} eq 'home' ) ) {
             # macros for 48K mode
@@ -3700,7 +3983,8 @@ sub generate_codeset_functions {
             # add extern codeset function declarations
             push @{ $c_codeset_lines->{ $codeset } }, "// codeset functions table\n";
             foreach my $function ( @{ $codeset_functions_by_codeset{ $codeset } } ) {
-                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "extern void %s( void );\n", $function->{'name'} );
+                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "extern void %s( %s );\n", $function->{'name'},
+                    ( $function->{'type'} eq 'crumb_action' ? 'struct crumb_info_s *c' : 'void' ) );
             }
 
             # add the codeset function table
@@ -3708,7 +3992,8 @@ sub generate_codeset_functions {
             push @{ $asm_codeset_lines->{ $codeset } }, "	dw	_codeset_functions	;; .functions\n";
             push @{ $c_codeset_lines->{ $codeset } }, "codeset_function_t codeset_functions[ $num_codeset_functions ] = {\n";
             foreach my $function ( @{ $codeset_functions_by_codeset{ $codeset } } ) {
-                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "\t&%s,\n", $function->{'name'} );
+                push @{ $c_codeset_lines->{ $codeset } }, sprintf( "\t%s&%s,\n",
+                    ( $function->{'type'} eq 'crumb_action' ? '( codeset_function_t ) ' : '' ), $function->{'name'} );
             }
             push @{ $c_codeset_lines->{ $codeset } }, "};\n\n";
         }
@@ -3753,9 +4038,10 @@ sub generate_custom_function_tables {
         push @h_game_data_lines, "\n";
         push @c_game_data_lines, "};\n\n";
     }
-    # generate 'crumb_action' type function prototypes ('home' codeset)
+    # generate 'crumb_action' type function prototypes (all codesets: a
+    # codeset one is called through its home stub, see generate_crumb_types)
     push @h_game_data_lines, "// Crumb actions functions table\n";
-    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @{ $codeset_functions_by_codeset{'home'} } ) {
+    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @all_codeset_functions ) {
         push @h_game_data_lines, sprintf( "extern void %s(  struct crumb_info_s *c );\n", $function->{'name'} );
     }
 }
@@ -3862,7 +4148,7 @@ sub generate_tracker_data {
                 if ( $song->{'file'} =~ m/\.asm$/i ) {
                     $asm_file = "$build_dir/$song->{'file'}";
                 } elsif ( $song->{'file'} =~ m/\.aks$/i ) {
-                    $asm_file = arkos2_convert_song_to_asm( "$build_dir/$song->{'file'}", $symbol_name );
+                    $asm_file = arkos2_convert_song_to_asm( "$build_dir/$song->{'file'}", $symbol_name, "$build_dir/generated" );
                 } else {
                     die "Arkos songs can only be in AKS or ASM format\n";
                 }
@@ -3905,7 +4191,7 @@ sub generate_tracker_data {
             if ( $game_config->{'tracker'}{'fxtable'}{'file'} =~ m/\.asm$/i ) {
                 $asm_file = "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}";
             } elsif ( $game_config->{'tracker'}{'fxtable'}{'file'} =~ m/\.aks$/i ) {
-                $asm_file = arkos2_convert_effects_to_asm( "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects' );
+                $asm_file = arkos2_convert_effects_to_asm( "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects', "$build_dir/generated" );
             } else {
                 die "Arkos sound FX can only be in AKS or ASM format\n";
             }
@@ -3996,7 +4282,7 @@ sub generate_game_data {
 
     # dataset items. All dataset are generated, including 'home'
     # 'home' dataset will be treated specially at output
-    for my $dataset ( keys %dataset_dependency ) {
+    for my $dataset ( sort keys %dataset_dependency ) {
         generate_c_banked_header( $dataset );
         generate_btiles( $dataset );
         generate_sprites( $dataset );
@@ -4136,6 +4422,17 @@ sub output_game_data {
         foreach my $file ( @files_to_copy ) {
             my $src_file = $file->{'src'};
             my $dst_file = $file->{'dst'};
+            move( $src_file, $dst_file ) or
+                die "** Could not move $src_file to $dst_file\n";
+        }
+    } else {
+        # in 48K mode CODESET is ignored: move them to the game source dir,
+        # so that they are compiled into the main program
+        foreach my $file ( @files_to_copy ) {
+            my $src_file = $file->{'src'};
+            my $dst_file = $game_src_dir . '/' . basename( $src_file );
+            die "** Could not move $src_file to $dst_file: file exists\n"
+                if ( -e $dst_file );
             move( $src_file, $dst_file ) or
                 die "** Could not move $src_file to $dst_file\n";
         }
@@ -4308,10 +4605,13 @@ sub fix_feature_dependencies {
         delete $conditional_build_features{ 'BTILE_2BIT_TYPE_MAP' };
     }
 
-    # if ZX_TARGET is 48, CODESETs make no sense
+    # if ZX_TARGET is 48, CODESETs make no sense: the codeset code is
+    # compiled into the main program, and CODESETS_48 gives it a codeset
+    # assets structure in home memory
     if ( defined( $conditional_build_features{ 'ZX_TARGET_48' } ) and
         defined( $conditional_build_features{ 'CODESETS' }) ) {
         delete $conditional_build_features{ 'CODESETS' };
+        add_build_feature( 'CODESETS_48' );
     }
 
     # additional fixes here...
@@ -4347,6 +4647,7 @@ sub dump_internal_data {
         game_events_rule_table		=> \@game_events_rule_table,
     };
 
+    local $Data::Dumper::Sortkeys = 1;
     print DUMP Data::Dumper->Dump( [ $all_state ], [ 'all_state' ] );
     close DUMP;
 }
@@ -4358,6 +4659,7 @@ sub dump_internal_data {
 # get tool configuration
 print "Reading configuration...\n";
 $cfg = rage1_get_config();
+@codeset_valid_banks = @{ $cfg->{'codeset_valid_banks'} };
 
 our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s );
 getopts("b:d:ct:s:");

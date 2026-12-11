@@ -1,0 +1,2 @@
+	// MAX_LIVES below the default 255, for U-flow-02-INC_LIVES-maxcfg (#175)
+	LIVES		NUM_LIVES=3 MAX_LIVES=9 BTILE=Live

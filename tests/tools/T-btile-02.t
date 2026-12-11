@@ -4,8 +4,8 @@
 #
 # The TILEDEF format (doc/MAPGEN.md, doc/BTILEGEN.md): one btile per line,
 # "name row col width height [type] [key=value...]", cell units, zero-based;
-# type is obstacle (default), item, decoration or crumb; '#' starts a comment
-# and blank lines are ignored.  Expected values below are read from those
+# type is obstacle (default), item, decoration, crumb or harmful; '#' starts a comment
+# and blank lines (also whitespace-only or CRLF ones) are ignored.  Expected values below are read from those
 # documents and from games/mapgen/game_data/png/test-tiles.tiledef.
 #
 # Transforms: mirror twice and rotate four times are the identity, and each
@@ -13,6 +13,10 @@
 # (png_rotate is 90 degrees counter-clockwise, doc/DATAGEN.md): the cells
 # of a btile in the transformed PNG, at its transformed tiledef, are the
 # transformed cells of the btile in the original PNG.
+#
+# tools/tiledef-mirror.pl and tools/tiledef-rotate.pl: an indented data line
+# is transformed like the unindented one (#290), and the type and metadata
+# after its geometry are kept (#294).
 
 use strict;
 use warnings;
@@ -107,16 +111,44 @@ foreach my $case ( sort keys %bad ) {
 ( $t, $err ) = parse( "$tmp/missing.png" );
 like( $err, qr/Could not open .*missing\.tiledef/, 'missing tiledef file: dies naming it' );
 
-TODO: {
-    local $TODO = 'D-38 (#179): btile_read_png_tiledefs accepts any BTILE type';
-    ( $t, $err ) = parse( tiledef_file( 'badtype', "a 0 0 1 1 wall\n" ) );
-    like( $err, qr/:1: 'wall' is not a valid BTILE type/, 'invalid type: dies with file and line' );
+# D-38 (#179): only the five documented types are accepted
+( $t, $err ) = parse( tiledef_file( 'badtype', "a 0 0 1 1 obstacle\nb 0 1 1 1 Wall\n" ) );
+like( $err, qr/\Q$tmp\/badtype.tiledef\E:2: 'Wall' is not a valid BTILE type/,
+    'invalid type: dies with file, line and the type' );
+foreach my $type ( qw( obstacle item decoration crumb harmful ) ) {
+    foreach my $spelling ( $type, uc( $type ), ucfirst( $type ) ) {
+        ( $t, $err ) = parse( tiledef_file( "type_$spelling", "a 0 0 1 1 $spelling\n" ) );
+        is( $err, '', "type '$spelling': accepted" );
+        is( $t && $t->[0]{'default_type'}, $type, "type '$spelling': default type $type" );
+    }
 }
-TODO: {
-    local $TODO = 'D-39 (#180): a whitespace-only line in a tiledef is not ignored';
-    ( $t, $err ) = parse( tiledef_file( 'wsline', "a 0 0 1 1\n  \t\nb 0 1 1 1\n" ) );
-    is( $err, '', 'whitespace-only line: ignored like a blank line' );
+# D-39 (#180): whitespace-only lines are ignored like blank ones
+my $plain = "a 0 0 1 1\nb 0 1 1 1 item k=v\n";
+my ( $want ) = parse( tiledef_file( 'plain', $plain ) );
+my %blank = (
+    'whitespace-only line'          => "a 0 0 1 1\n  \t \nb 0 1 1 1 item k=v\n",
+    'CRLF blank line'               => "a 0 0 1 1\n\r\nb 0 1 1 1 item k=v\n",
+    'indented comment, trailing ws' => "a 0 0 1 1\n \t# a comment  \t\nb 0 1 1 1 item k=v\n",
+    'CRLF file with a blank line'   => "a 0 0 1 1\r\n\r\nb 0 1 1 1 item k=v\r\n",
+);
+foreach my $case ( sort keys %blank ) {
+    ( my $file = $case ) =~ s/\W/_/g;
+    my $warnings;
+    ( $t, $err, $warnings ) = parse( tiledef_file( $file, $blank{ $case } ) );
+    $t ||= [];
+    is( $err, '', "$case: parses" );
+    is( scalar( @$warnings ), 0, "$case: no warnings" );
+    is_deeply( [ geometry( $t ), [ map { $_->{'metadata'} } @$t ] ],
+        [ geometry( $want ), [ map { $_->{'metadata'} } @$want ] ],
+        "$case: same btiles as the file without it" );
 }
+# #276: a data line indented with spaces or tabs parses as the unindented one
+( $t, $err ) = parse( tiledef_file( 'indented', "  a 0 0 1 1\n\t \tb 0 1 1 1 item k=v\n" ) );
+$t ||= [];
+is( $err, '', 'indented data lines: parse' );
+is_deeply( [ geometry( $t ), [ map { $_->{'metadata'} } @$t ], [ map { $_->{'tiledef_line'} } @$t ] ],
+    [ geometry( $want ), [ map { $_->{'metadata'} } @$want ], [ map { $_->{'tiledef_line'} } @$want ] ],
+    'indented data lines: same btiles and tiledef lines as the unindented file' );
 
 ######## validation against the PNG size
 
@@ -179,6 +211,32 @@ foreach my $x ( @xforms ) {
         is_deeply( region( $png_t, $tx->[ $i ] ), $pngx->( region( $png, $t->[ $i ] ) ),
             "$what: btile $t->[ $i ]{'name'} at its new tiledef is the transformed btile" );
     }
+}
+
+######## tools/tiledef-mirror.pl and tools/tiledef-rotate.pl
+
+# #290: an indented data line is transformed like the unindented one (as
+# BTileUtils parses it since #276)
+sub run_tiledef_tool {
+    my ( $tool, $opt, $text ) = @_;
+    my $file = "$tmp/tool-in.tiledef";
+    open( my $fh, '>', $file ) or die "$file: $!";
+    print $fh $text;
+    close( $fh );
+    open( my $out, '-|', $^X, "$root/tools/$tool", $opt, '-W', $WC, '-H', $HC, $file ) or die "$tool: $!";
+    local $/;
+    my $res = <$out>;
+    close( $out );
+    return $res;
+}
+foreach my $x ( [ 'tiledef-mirror.pl', '-h' ], [ 'tiledef-mirror.pl', '-v' ], [ 'tiledef-rotate.pl', '-l' ], [ 'tiledef-rotate.pl', '-r' ] ) {
+    my $plain_out = run_tiledef_tool( @$x, "a 0 0 1 1\nb 0 1 3 2\n" );
+    is( run_tiledef_tool( @$x, "  a 0 0 1 1\n\t \tb 0 1 3 2\n" ), $plain_out,
+        "$x->[0] $x->[1]: indented data lines give the output of the unindented ones" );
+    # #294: the type and metadata after the geometry are kept
+    my @plain = split( /\n/, $plain_out );
+    is( run_tiledef_tool( @$x, "a 0 0 1 1 decoration\nb 0 1 3 2\titem k=v\n" ), "$plain[0] decoration\n$plain[1]\titem k=v\n",
+        "$x->[0] $x->[1]: the type and metadata of a data line are kept" );
 }
 
 done_testing();

@@ -101,7 +101,7 @@ Input data:
 
 - PNG file(s) with BTILE graphic data.  Each PNG BTILE file has an
   associated TILEDEF (.tiledef) file which indicates the name, position,
-  size and default tile type (OBSTACLE, ITEM, DECORATION, CRUMB) for each of
+  size and default tile type (OBSTACLE, ITEM, DECORATION, CRUMB, HARMFUL) for each of
   the BTILEs included in a given PNG file.
 
   TILEDEF files should be very easy to generate by hand when opening the PNG

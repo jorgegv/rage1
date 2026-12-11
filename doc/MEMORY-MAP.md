@@ -31,6 +31,11 @@ In 128K mode, the additional banks are mapped into $C000 address range in
 the usual way.  Also, the ROM page mapped at address $0000 is the 48K ROM,
 since this is required for correct SP1 library initialization.
 
+While the game loads, the ASM loader runs at 0x5E00 (48K) or 0x8000 (128K),
+with its stack between its own end and the start of the C program code
+(0x5F00 or 0x8184), which it loads right after itself; see
+[SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md) for the stack room left to a SUB.
+
 The memory layout for 128K mode may be changed in the RAGE1 config file,
 please refer to the [BANKING-DESIGN.md](BANKING-DESIGN.md) document for a
 full reference on the memory banking implementation in RAGE1.
@@ -51,9 +56,10 @@ The regular mapping of banks 5,2,0 is used at program startup.
 - Banks 1,3,7 can be used for DATASETs (user data assets: sprites, tiles,
   screens and rules; contended)
 
-- If needed, some of the DATASET banks can be used for CODESETs (change
-  DATAGEN source for that), but keeping in mind that the code will live in
-  contended memory, so it will run a bit slower.
+- If needed, some of the DATASET banks can be used for CODESETs (append
+  them to `codeset_valid_banks` in `etc/rage1-config.yml`), but keeping in
+  mind that the code will live in contended memory, so it will run a bit
+  slower.
 
 - As a rule of thumb, even banks should be used for code, odd banks for
   data.

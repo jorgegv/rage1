@@ -71,7 +71,8 @@ RUN_ADDRESS.
   SUB will be allowed in both modes.
 
 - If COMPRESS is 1, then the binary will be stored compressed with ZX0, and
-  decompressed to ORG_ADDRESS before being executed.
+  decompressed to ORG_ADDRESS before being executed.  COMPRESS=1 is only
+  allowed in 128K mode.
 
 ## Loadertool changes
 
@@ -92,6 +93,65 @@ RUN_ADDRESS.
   variables in the SYSVARS area (0x5B00 and above, or BANK 7 at 0xD200) will
   be updated by the ROM ISR, and will corrupt the data we just loaded at
   that address, with catastrophic consequences.
+
+- The ASM loader itself runs with interrupts disabled from its first
+  instruction to its jump to the main program (#297), so the ROM ISR never
+  runs while SUBs are loaded, swapped, decompressed or run.  The ROM's
+  `LD_BYTES` (0x0556) returns through SA/LD-RET (0x053F), which enables
+  interrupts (`EI` at 0x054F) and restores the border; so the loader does
+  not call it, but has its own `LD_BYTES` routine: it runs the ROM's
+  prologue (0x0556-0x055C) and jumps into the ROM at 0x0562, past the push
+  of SA/LD-RET, so the ROM returns straight to the loader.  The loader
+  restores the border from BORDCR (0x5C48) once, after its last load.
+  BREAK during a load still aborts it: the loader returns to BASIC
+  (`to_basic`), without the "D BREAK - CONT repeats" report.
+  Before, the ISR could run after every load, and for the whole swap or
+  decompression of the first SUB, which ran before the first `di`: on 128K
+  it then wrote FRAMES (0x5C78) into a SUB loaded at 0x5B00 and covering
+  it, before that SUB ran (#274).  48K is not affected: there SUBs are
+  loaded at 0xC000 or above, away from the system variables.
+
+- The stack (#275).  The BASIC loader's `CLEAR` (24063 on 48K, 32768 on
+  128K) leaves the BASIC stack right below the ASM loader (0x5E00 on 48K,
+  0x8000 on 128K), where a SUB may be loaded.  So the ASM loader saves the
+  BASIC stack pointer (it is used again only to return to BASIC after a
+  tape loading error) and sets SP to the start of the main binary (0x5F00
+  on 48K; `base_code_address` of `interrupts_128` in
+  `etc/rage1-config.yml`, 0x8184 by default, on 128K) before it loads
+  anything.  The stack then lives between the end of the loader and the
+  start of the main binary, a range that no SUB may be loaded, decompressed
+  or swapped into (loadertool rejects such a SUB).
+
+- A SUB runs on that stack, and its own code has `main start - loader end -
+  2` bytes of stack room (the 2 bytes are the return address of the
+  loader's `call` to the SUB).  The loader itself needs at most 6 bytes of
+  it, the call frames of a tape load or of the ZX0 decompressor: no ROM ISR
+  runs on it (see above; `tools/loadertool.pl` gives the derivation).  The
+  size of the loader depends on the number of banks and SUBs (see the
+  table below); the main start does not change.  Keep the SUB's stack use
+  below the room left: its stack writes go down into the loader's code.
+
+  Loader sizes of the test games (z88dk 2.4 host build), and the stack
+  room left:
+
+  | Game           | Target | Banks | SUBs | Loader          | Stack area      | Room for a SUB |
+  |----------------|--------|-------|------|-----------------|-----------------|----------------|
+  | `minimal`      | 48K    | -     | 0    | 56 bytes        | 0x5E38-0x5EFF   | 198 bytes      |
+  | `sub_bufs_48`  | 48K    | -     | 1    | 76 bytes        | 0x5E4C-0x5EFF   | 178 bytes      |
+  | `default`      | 128K   | 3     | 0    | 133 bytes       | 0x8085-0x8183   | 253 bytes      |
+  | `sub_bufs_128` | 128K   | 2     | 4    | 304 bytes       | 0x8130-0x8183   | 82 bytes       |
+
+  Each bank adds 21 bytes to the loader and each SUB 20 (load and call),
+  plus 9 for a compressed SUB and 24 for a swapped one; the first
+  compressed SUB adds the 69-byte ZX0 decompressor and the first swapped
+  one a 10-byte swap routine.  The loader must still leave its own 6
+  bytes of stack below the main start (#273).
+
+- The loader and its own stack must fit below the main start (#273): the
+  build fails, after assembling the loader, if the loader size plus 6
+  bytes is larger than main start - loader ORG (256 bytes on 48K, 388 on
+  128K with the default `base_code_address`), with a message giving the
+  sizes.  On 48K this limits a game to 9 plain SUBs (#281).
 
 ## Build changes
 

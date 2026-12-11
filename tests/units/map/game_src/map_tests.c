@@ -14,8 +14,8 @@
 // list of phases, puts the hero where a phase needs it
 // (hero_set_position_x/y and a redraw, as the warp code does), and asks the
 // flow rules of game_data/flow/ for screen changes and state changes
-// through user flags (a warp asked from the hook itself would be lost,
-// TEST-PLAN.md D-03). Every rule of interest calls the custom action
+// through user flags (a warp asked from the hook itself was lost before
+// #220, TEST-PLAN.md D-03). Every rule of interest calls the custom action
 // map_trace(code), which records the code; the hook takes the codes of its
 // iteration (the flow rules run before it) and clears the buffer, so each
 // iteration sees exactly the rules that ran in it. A screen is recognised
@@ -91,6 +91,7 @@ static uint8_t seen( uint8_t code ) {
 #define T_ENTER4	0x44
 #define T_ENTER5	0x55
 #define T_ENTER6	0x66
+#define T_EXIT6		0x61
 
 // user flags the rules react to
 #define U_LEAVE		0x01	// Screen01 -> Screen02 (64,64); 02, 03 -> 01 (24,24)
@@ -738,11 +739,13 @@ static void phase_base( void ) {
 #ifdef TEST_VARIANT_lost_warp
 // U-map-03: WARP_TO_SCREEN from an __EVENTS__ rule (on E_BULLET_WAS_SHOT)
 // and from Screen05's ENTER_SCREEN rule after a screen switch must take
-// effect: the game ends up on Screen04 at (120,120) (D-03). U-map-03-exit:
-// a warp asked by Screen06's EXIT_SCREEN rule while leaving for Screen02
-// (under investigation, #171): checked here as two warps, Screen02 entered
-// and then Screen04; today the warp in progress is redirected to Screen04
-static uint8_t entered2, entered4_after2, next_state;
+// effect: the game ends up on Screen04 at (120,120) (D-03, fixed in #220).
+// U-map-03-exit: a warp asked by Screen06's EXIT_SCREEN rule while leaving
+// for Screen02 (64,64) redirects the warp in progress (a feature, #171):
+// Screen02 is never entered, Screen04 is entered once, Screen06's
+// EXIT_SCREEN rule runs once, and the hero is at the EXIT_SCREEN rule's
+// position: X kept from Screen06 (100), Y 100
+static uint8_t n_enter2, n_enter4, n_exit6, next_state;
 
 static void phase_lost_warp( void ) {
     switch ( state ) {
@@ -802,14 +805,17 @@ static void phase_lost_warp( void ) {
             state = ST_EX_WAIT;
             break;
         case ST_EX_WAIT:
-            if ( seen( T_ENTER2 ) )
-                entered2 = 1;
-            if ( seen( T_ENTER4 ) && entered2 )
-                entered4_after2 = 1;
+            // count the rule codes for TIMEOUT iterations: one switch,
+            // no loop
+            n_enter2 += seen( T_ENTER2 );
+            n_enter4 += seen( T_ENTER4 );
+            n_exit6 += seen( T_EXIT6 );
             if ( ++wait <= TIMEOUT )
                 break;
-            chk( entered2, 2 );
-            chk( entered4_after2, 3 );
+            chk16( n_enter2, 0, 2 );
+            chk16( n_enter4, 1, 3 );
+            chk16( n_exit6, 1, 4 );
+            hero_at( 100, 100, 5 );
             acc[ C03X ].parts++;
             finish();
             break;
@@ -874,13 +880,6 @@ static void finish( void ) {
             for ( i = 1; i < a->fails; i++ )
                 rt_check( 0, a->check );
         }
-#ifdef TEST_VARIANT_lost_warp
-        // the EXIT_SCREEN warp redirect is under investigation
-        if ( cc == C03X ) {
-            rt_case_skip( "#171" );
-            continue;
-        }
-#endif
         rt_case_end();
     }
     rt_done();

@@ -14,13 +14,19 @@
 #    BTILE PNG without its .tiledef, or missing; map pixel size not a multiple
 #    of 8, cell size not a multiple of the screen size; a MAPDEF screen outside
 #    the map; a map cell that is no BTILE ("report that some of the BTILEs
-#    could not be identified", MAPGEN-DESIGN.md: XFAIL D-50 (#191));
+#    could not be identified", MAPGEN-DESIGN.md), while a cell drawn only in
+#    the hotzone colour (and black) is accepted;
 #  - options: --game-area-top/left offset ROW/COL (cells; the HOTZONE X/Y
 #    offset is checked by T-mapgen-01); --generate-check-map; without --auto-hotzones only drawn
 #    hotzones exist, a drawn one across a border is split in two with warp
-#    rules; --hotzone-color; --auto-hotzone-width; --auto-hotzones on a border
-#    with no background hole gives no hotzone ("tries to find holes between
-#    screens", MAPGEN.md: XFAIL D-51 (#192): the border is never checked).
+#    rules; --hotzone-color; --auto-hotzone-width; --auto-hotzones puts
+#    hotzones only over holes of the background colour in a border ("tries to
+#    find holes between screens", MAPGEN.md): none on a walled border, one
+#    over the gap only on a border with one gap, none when
+#    --auto-hotzone-bgcolor is a colour the gap is not;
+#  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
+#    #272): a MAPDEF title=a=b gives TITLE "a=b", and a GAME_CONFIG
+#    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b.
 
 use strict;
 use warnings;
@@ -144,12 +150,16 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     $img->setPixel( 40 + $_, 32 + $_, $img->colorAllocate( 255, 0, 0 ) ) for 0 .. 7;	# cell 4,5: a red diagonal
     write_file( "$dir/map.png", $img->png );
     my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
-    TODO: {
-        # (a fix must still accept cells of the hotzone colour: drawn hotzones are no BTILEs either)
-        local $TODO = 'D-50 (#191): a map cell matching no BTILE is dropped without a message (mapgen.pl:802 marks it checked before the lookup at :814)';
-        isnt( $res->{'status'}, 0, 'unknown cell: non-zero exit' );
-        like( $res->{'all'}, qr/\(4,\s*5\)|row 4.*col(umn)? 5/i, 'unknown cell: reported with its position' );
-    }
+    isnt( $res->{'status'}, 0, 'unknown cell: non-zero exit' );
+    like( $res->{'all'}, qr/\(4,5\) \(pixel x=40,y=32\) matches no BTILE/, 'unknown cell: reported with its cell and pixel position' );
+
+    # the same cell half covered by a drawn hotzone (4x8 pixels): accepted, the hotzone found
+    $img = draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    fill_rect( "$dir/map.png", $img, 40, 32, 43, 39, '00FF00' );
+    $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'hotzone-colour cell: exit 0' ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=40 Y=32 PIX_WIDTH=4 PIX_HEIGHT=8\b/m,
+        'hotzone-colour cell: hotzone found' );
 }
 
 ######## options
@@ -214,11 +224,57 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     draw_map( "$dir/map.png", 128, 48, map { [ $_, 7, @WALL ], [ $_, 8, @WALL ] } 0 .. 5 );
     my $res = mapgen( $dir, @STD, '--auto-hotzones', 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, 'walled border: exit 0' ) or diag( $res->{'all'} );
-    TODO: {
-        local $TODO = 'D-51 (#192): --auto-hotzones never looks for background holes (mapgen.pl:1393-1424 adds the whole border; --auto-hotzone-bgcolor unused)';
-        unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/HOTZONE/, 'walled border: no HOTZONE' );
-        unlike( gdata( $dir, 'flow/AutoScreen_000_000.gdata' ), qr/WARP_TO_SCREEN/, 'walled border: no warp rule' );
-    }
+    unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ) . gdata( $dir, 'map/AutoScreen_000_001.gdata' ), qr/HOTZONE/, 'walled border: no HOTZONE' );
+    unlike( gdata( $dir, 'flow/AutoScreen_000_000.gdata' ) . gdata( $dir, 'flow/AutoScreen_000_001.gdata' ), qr/WARP_TO_SCREEN/, 'walled border: no warp rule' );
+}
+
+# --auto-hotzones on a border walled but for a gap at cell rows 2-3 (y 16-31):
+# one hotzone each side, over the gap only, with its warp rule
+{
+    my $dir = new_dir();
+    draw_map( "$dir/map.png", 128, 48, map { [ $_, 7, @WALL ], [ $_, 8, @WALL ] } 0, 1, 4, 5 );
+    my $res = mapgen( $dir, @STD, '--auto-hotzones', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'border with a gap: exit 0' ) or diag( $res->{'all'} );
+    my @hz0 = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+(X=\d+ Y=\d+ PIX_WIDTH=\d+ PIX_HEIGHT=\d+)/mg;
+    my @hz1 = gdata( $dir, 'map/AutoScreen_000_001.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+(X=\d+ Y=\d+ PIX_WIDTH=\d+ PIX_HEIGHT=\d+)/mg;
+    is( join( ' / ', @hz0, @hz1 ), 'X=56 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16 / X=0 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16',
+        'border with a gap: one hotzone each side, over the gap only' );
+    my @warp0 = gdata( $dir, 'flow/AutoScreen_000_000.gdata' ) =~ /WARP_TO_SCREEN (DEST_SCREEN=\S+ DEST_HERO_X=\d+)/g;
+    my @warp1 = gdata( $dir, 'flow/AutoScreen_000_001.gdata' ) =~ /WARP_TO_SCREEN (DEST_SCREEN=\S+ DEST_HERO_X=\d+)/g;
+    is( join( ' / ', @warp0, @warp1 ), 'DEST_SCREEN=AutoScreen_000_001 DEST_HERO_X=8 / DEST_SCREEN=AutoScreen_000_000 DEST_HERO_X=40',
+        'border with a gap: one warp rule each side' );
+
+    # the gap is black: with another background colour it is no hole
+    $res = mapgen( $dir, @STD, '--auto-hotzones', '--auto-hotzone-bgcolor', '0000FF', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, '--auto-hotzone-bgcolor 0000FF: exit 0' ) or diag( $res->{'all'} );
+    unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ) . gdata( $dir, 'map/AutoScreen_000_001.gdata' ), qr/HOTZONE/,
+        '--auto-hotzone-bgcolor 0000FF: a black gap is no hole, no HOTZONE' );
+}
+
+######## KEY=VALUE values containing '='
+
+# MAPDEF screen metadata
+{
+    my $dir = new_dir();
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );	# wall_4x2
+    write_file( "$dir/map.mapdef", "0 0 title=a=b\n" );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, "MAPDEF title=a=b: exit 0" ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\tTITLE\t"a=b"$/m, "MAPDEF title=a=b: TITLE \"a=b\"" );
+}
+
+# GAME_CONFIG CRUMB_TYPE, checked against the crumbs found on the map
+{
+    my $dir = new_dir();
+    write_file( "$dir/tiles.tiledef", "wall_4x2 0 0 4 2 crumb type=a=b\n" );
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    write_file( "$dir/gd/game_config/Game.gdata",
+        "BEGIN_GAME_CONFIG\n\tCRUMB_TYPE\tNAME=a=b BTILE=tiles_r0_wall_4x2\nEND_GAME_CONFIG\n" );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, "CRUMB_TYPE NAME=a=b: exit 0" ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\tCRUMB\tNAME=\S+\tTYPE=a=b ROW=1 COL=1$/m, "CRUMB_TYPE NAME=a=b: crumb of type a=b on the map" );
+    like( $res->{'out'}, qr/^-- All needed CRUMB_TYPE definitions are present in GAME_CONFIG$/m,
+        "CRUMB_TYPE NAME=a=b: the definition matches the crumb" );
 }
 
 done_testing();

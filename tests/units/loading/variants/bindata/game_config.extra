@@ -10,4 +10,7 @@
 	// codeset code that tells home code where bd_cs and bd_cs_zx0 are
 	// (game_src/codeset_0/ld_cs_addrs.c), through 4 bytes of custom data
 	GAME_FUNCTION	TYPE=CUSTOM	NAME=ld_cs_addrs	CODESET=0
-	CUSTOM_STATE_DATA	SIZE=4
+	// U-loading-05: codeset code that reads home data through its assets
+	// structure (game_src/codeset_0/ld_cs_assets.c), through 8 more bytes
+	GAME_FUNCTION	TYPE=CUSTOM	NAME=ld_cs_assets	CODESET=0
+	CUSTOM_STATE_DATA	SIZE=12

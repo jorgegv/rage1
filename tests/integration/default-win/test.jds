@@ -19,8 +19,8 @@
 ; Cases (all reported at the end: back at the menu, a game over, or the
 ; D-101 freeze; on a build with the #199 miscompile every case is SKIP #199,
 ; see the probe below):
-;   I-default-win-probe    the #199 probe measured at least 20 calls (always
-;                          judged; it tells the builds apart)
+;   I-default-win-probe    the #199 probe measured at least 20 calls, at
+;                          most 1 in 20 repeats (FAIL: a D-54 regression)
 ;   I-default-win-isr      the ISR keeps running (D-101 freeze probe)
 ;   I-default-win          the game ends through my_game_end_screen (and never
 ;                          through my_game_over_screen) with F_GAME_END,
@@ -170,26 +170,38 @@ on frame when st == 4 and drv_at do
     set hunt_k = 0 set hunt_lane = 26 set hunt_on = 1
     set drv_at = 0 set hunt_alive = 1 set st = 5
 end
-; Ghost2 and Ghost3 from the free lane y=48
+; Ghost2 from the free lane y=46
 on frame when st == 5 and hunt_alive == 0 do
     log "STEP 5 Screen01 Ghost1 killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]}"
     set hunt_on = 0
     set hunt_k = 1 set hunt_lane = 46 set hunt_px = 0 set hunt_on = 1
     set drv_at = 0 set hunt_alive = 1 set st = 6
 end
+; Ghost3 never leaves the area under the row of trees and rocks (rows
+; 10-11; since #197 clamps enemies to their bounds): down the free column
+; x=70 (between Tree2 and Rock1, left of the Stairs hotzone) to the bottom
+; lane y=160, hunt it from there, and back up the same column
 on frame when st == 6 and hunt_alive == 0 do
     log "STEP 6 Screen01 Ghost2 killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]}"
     set hunt_on = 0
-    set hunt_k = 2 set hunt_lane = 46 set hunt_px = 0 set hunt_on = 1
+    set drv_x = 70 set drv_y = 46 set drv_axis = 1 set drv_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 106
+end
+on frame when st == 106 and drv_at do set drv_x = 70 set drv_y = 160 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 206 end
+on frame when st == 206 and drv_at do
+    set drv_on = 0
+    set hunt_k = 2 set hunt_lane = 160 set hunt_px = 0 set hunt_on = 1
     set drv_at = 0 set hunt_alive = 1 set st = 7
 end
 ; the items: Heart (row 3, col 6), MagicKey (row 3, col 16)
 on frame when st == 7 and hunt_alive == 0 do
     log "STEP 7 Screen01 Ghost3 killed: killed ${mem16[@game_state + OFF_ENEMIES_KILLED]} hero ${hx},${hy}"
     set hunt_on = 0
-    set drv_x = 44 set drv_y = 46 set drv_axis = 2 set drv_on = 1
-    set drv_at = 0 set hunt_alive = 1 set st = 8
+    set drv_x = 70 set drv_y = 160 set drv_axis = 1 set drv_on = 1
+    set drv_at = 0 set hunt_alive = 1 set st = 107
 end
+on frame when st == 107 and drv_at do set drv_x = 70 set drv_y = 46 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 207 end
+on frame when st == 207 and drv_at do set drv_x = 44 set drv_y = 46 set drv_axis = 2 set drv_at = 0 set hunt_alive = 1 set st = 8 end
 on frame when st == 8 and drv_at do set drv_x = 44 set drv_y = 20 set drv_at = 0 set hunt_alive = 1 set st = 9 end
 on frame when st == 9 and drv_at do set drv_x = 124 set drv_y = 20 set drv_axis = 1 set drv_at = 0 set hunt_alive = 1 set st = 10 end
 ; the exit refused: all items, Screen03's enemies alive
@@ -295,10 +307,10 @@ end
 ; then stays still, every RUN_ONLY_ONCE_PER_FRAME function returns at once,
 ; the idle game loop can settle into a period of exactly one frame, and every
 ; later interrupt is lost too: the game is frozen while the loop runs. It
-; happens in this scenario on the pinned container build. Case
-; I-default-win-isr is the freeze probe: it fails when the ISR is not entered
-; for 100 frames while the game loop iterates; the other cases are then
-; blocked and fail too (all six are XFAIL #214 in test.conf).
+; happened in this scenario on the pinned container build, until the game
+; loop halted for the next frame (#214). Case I-default-win-isr is the
+; freeze probe: it fails when the ISR is not entered for 100 frames while the
+; game loop iterates; the other cases are then blocked and fail too.
 var isr_f = 0
 var isr_it = 0
 on execute @@service_interrupt@@ do
@@ -314,10 +326,11 @@ end
 ; its RUN_ONLY_ONCE_PER_FRAME guard, so on a correct build it never runs twice
 ; with the same current_time.frame (struct time_s: hour, min, sec, frame,
 ; ...), bar a stray repeat (seen once in ~2000 calls on a correct build). The
-; host z88dk's miscompile (#199) repeats in ~17% of the calls; a build is
-; judged miscompiled above 1 in 20: such a build runs the per-frame steps without the
-; ISR, so it cannot show D-101, and every case reports SKIP #199 instead of a
-; verdict (an in-guest SKIP overrides the XFAIL listing).
+; host z88dk's miscompile (D-54, before the #199 workaround) repeated in ~17%
+; of the calls; a build is judged miscompiled above 1 in 20: -probe FAILs (a
+; D-54 regression), and as such a build runs the per-frame steps without the
+; ISR, so it cannot show D-101, every other case reports SKIP #199 instead of
+; a verdict (an in-guest SKIP overrides the XFAIL listing).
 var p199_n = 0
 var p199_rep = 0
 var p199_f = 255
@@ -347,9 +360,9 @@ on frame when fin != 0 and done == 0 do
     ; little to tell the builds apart
     if p199_n >= 20 then
         if p199_rep * 20 > p199_n then
-            log "CASE I-default-win-probe PASS #199 build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+            log "CASE I-default-win-probe FAIL D-54 (#199) regression: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
         else
-            log "CASE I-default-win-probe PASS correct build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+            log "CASE I-default-win-probe PASS ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
         end
     else
         log "CASE I-default-win-probe FAIL only ${p199_n} guarded calls measured"

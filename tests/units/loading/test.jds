@@ -17,7 +17,9 @@ var mframe = 0      ; frame of main's entry
 var pressed = 0     ; SPACE pressed
 var init_ok = 0     ; init_program entered: 1 after the key, 2 before it
 
-on execute 0x0556 when IX == @__CODE_head and cap1 == 0 do
+; 0x0562: the ROM's LD_BYTES past its prologue, where the loader's
+; LD_BYTES routine enters it (D-128, #297)
+on execute 0x0562 when IX == @__CODE_head and cap1 == 0 do
     log "main binary load starts: DE=${DE}"
     screenshot "U-loading-03.1.scr"
     screenshot "U-loading-03.1.png"

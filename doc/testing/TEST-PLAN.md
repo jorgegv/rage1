@@ -226,10 +226,11 @@ from a staged copy:
    `CASE B-nn` lines, including B-02
    (warnings in the build log); they are accounted per variant and target like the
    program's other cases, are exempt from `CASES_*`, and are XFAILed with
-   the usual keys (`XFAIL="B-04@maxds:#nnn B-08@maxds:#nnn"` in `banking`, D-01;
-   `XFAIL="B-02@charset255:#nnn"` in `gfx`, D-20, whose loop makes SDCC
-   warn "comparison is always true"; and `B-16b:D-22` in every program while
-   D-22 is open, as in `collision`); a failed
+   the usual keys (`XFAIL="B-04@maxds:#nnn B-08@maxds:#nnn"` in `banking`
+   while D-01 was open, fixed, #219;
+   `XFAIL="B-02@charset255:#nnn"` in `gfx`, D-20, whose loop made SDCC
+   warn "comparison is always true" (fixed, #235); and `B-16b:D-22` in every program while
+   D-22 was open (fixed, #237)); a failed
    build check does not stop the run. In `test.conf` and in `CASE` lines a
    target is written `48:sp1`; only file and directory names use `48-sp1`.
 
@@ -263,9 +264,10 @@ with `FULL=1`), and accounts each case per variant and target.
 `common/` holds a minimal working game (one screen, hero, one enemy sprite,
 basic btiles, a DEBUG_AREA, a menu that selects the keyboard without
 waiting), so a program only adds what its subsystem needs. The hero has a
-weapon (`BULLET`, as in `minimal`): a 128K game whose hero has none does
-not link (D-52, #193), so no program can drop it; a program changes it with a
-`BULLET` line in `hero.extra`.
+weapon (`BULLET`, as in `minimal`): it was added because a 128K game whose
+hero had none did not link (D-52, fixed in #193; tier B's `<game>@noweapon`
+builds cover it), and staging cannot drop a line, so no program can drop it;
+a program changes it with a `BULLET` line in `hero.extra`.
 
 **As built (task 7).** `tests/lib/stage.sh <program> <variant> <target>
 <outdir>` does steps 1–3; the fragments are `game_config.extra` and
@@ -294,10 +296,15 @@ the run directory.
 
 Builds are serial (the build system uses one shared `build/` directory and
 writes artifacts to the repository root). Parallel builds need per-build
-output directories and no fixed `/tmp` paths (`/tmp/screen.scr`,
-`/tmp/game_data.dep` in `Makefile.common`); that is an optional
-build-system change (task 45; a version exists on `cpc_banked_bringup`,
-"Task 7").
+output directories; that is an optional build-system change (task 45; a
+version exists on `cpc_banked_bringup`, "Task 7"). The fixed `/tmp` paths
+builds used to write (`/tmp/screen.scr`, `/tmp/game_data.dep`,
+`/tmp/build-<game>.log`, `/tmp/all-test-builds.log`) are gone since #268:
+they are now under `build/generated/` and `build/`, so builds in separate
+trees no longer share files. The same holds for the `.aks` conversions of
+`lib/RAGE/Arkos2.pm` (`/tmp/song-<pid>.asm`, `/tmp/song_<symbol>.asm`,
+`/tmp/fxtable_all_sound_effects.asm`) since #277/#280: datagen passes
+`build/generated/` and the temporary file is removed.
 
 ### 3.3 Entry points and result accounting
 
@@ -310,7 +317,7 @@ build-system change (task 45; a version exists on `cpc_banked_bringup`,
 | `make test-integration [ONLY=...]` | tier I |
 | `make test-perf` | tier P |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (the nightly job) |
-| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner and a `U-*` name to the tier U runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
+| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19 until #234) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner and a `U-*` name to the tier U runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
 
 Results are accounted **per test case**, not per program: a program run
 produces lines `CASE <id> PASS` / `CASE <id> FAIL <details>` (§3.5), and the
@@ -357,12 +364,12 @@ runner checks each case against `test.conf`:
 - Waits are state-driven with no per-case timeout: a wait that never
   completes runs into the frame bound (exit 3) and the remaining cases are
   `MISSING`. So a case whose known defect can **hang, crash or corrupt
-  memory** runs alone in a variant of its own — today U-banking-03 (D-01),
-  U-map-03 (D-03, kept alone because a lost warp leaves the game on the
-  wrong screen), U-btile-06 (D-11), U-gfx-06 (D-20), U-game_state-03
-  (D-30) — and a case whose defect only loses an event or leaves state
-  that blocks later cases (e.g. U-bullet-03 D-12, U-collision-03 D-04,
-  U-damage-04 D-06, `U-hero-03-rb` D-07, U-gfx-01 D-19) runs **last** in its
+  memory** runs alone in a variant of its own — today U-banking-03 (D-01, fixed by #219),
+  U-map-03 (D-03, fixed by #220, kept alone because a lost warp leaves the
+  game on the wrong screen), U-btile-06 (D-11, fixed by #226), U-gfx-06 (D-20), U-game_state-03
+  (D-30, fixed by #245) — and a case whose defect only loses an event or leaves state
+  that blocks later cases (e.g. U-bullet-03 D-12, fixed by #227, U-collision-03 D-04,
+  fixed by #221, U-damage-04 D-06, fixed by #223, `U-hero-03-rb` D-07, fixed by #169, U-gfx-01 D-19, fixed by #234) runs **last** in its
   variant (at most one such case per variant). A case alone in its
   variant (its `CASES_<variant>` lists nothing else) is XFAILed by the
   exception even when it reports its FAIL before the stop (U-btile-06,
@@ -391,8 +398,10 @@ runner checks each case against `test.conf`:
   script reports it only when a probe has seen the defect's signature in
   that run (since task 41: D-101's freeze, no ISR entry for 100 frames while
   the game loop runs, in `I-default-trace`, `I-default_jsp-trace`,
-  `I-monochrome-screens`), and otherwise judges the case. A defect that
-  shows on every correct build stays `XFAIL=`-listed (`I-default-win`).
+  `I-monochrome-screens`; D-101 is fixed by #214, so these probes must not
+  fire any more), and otherwise judges the case. A defect that
+  shows on every correct build stays `XFAIL=`-listed (`I-default-win` until
+  #214).
 - A part of a case whose expected verdict differs from the rest (an
   undecided behaviour that reports SKIP, a known defect that is XFAIL) is a
   case of its own, `<id>-<aspect>` (e.g. `U-hero-03-rb`, `B-03-zxtarget`),
@@ -401,7 +410,8 @@ runner checks each case against `test.conf`:
   programs that play more than one game the `rt` cases there are guarded by
   a run-once flag; a case reported twice is a runner error.
 - Tier B checks run per game: their case IDs are `B-nn@<game>` (the release
-  builds `B-nn@<game>@release`, the template `B-nn@template`, the forced
+  builds `B-nn@<game>@release`, the no-weapon builds `B-nn@<game>@noweapon`,
+  the template `B-nn@template`, the forced
   targets `B-21@<game>@48|128`), and their known failures are
   listed with those keys in `tests/build/test.conf` (`XFAIL=` only).
 - Tier T uses Perl `TODO` blocks for known failures; the runner fails the
@@ -922,9 +932,11 @@ any engine change. The suite is designed so that none of this breaks it:
 - **Tier I state access** uses the same generated offsets (§3.6). Event
   traces are taken at home-memory engine functions: `run_main_game_loop`,
   `check_flow_rules` (iteration counter), `game_state_switch_to_next_screen`,
-  `hero_handle_hit`, `inventory_add_item` (hero pickups),
+  `hero_handle_hit`, `inventory_add_item` (every pickup: hero pickups, and
+  since #172 flow pickups too),
   `crumb_was_grabbed` and `do_rule_action_add_to_inventory` (flow pickups,
-  which bypass `inventory_add_item`; no game uses that action today, so
+  which then call `inventory_add_item`, so a flow pickup logs `EV
+  flow_item` then `EV item`; no game uses that action today, so
   only tier U exercises it). These rules use `@@opt:` (§3.6), since each
   function exists only with its feature. Kills and flag changes have no
   function to hook (kills are inline in `collision.c`): the script derives
@@ -969,7 +981,7 @@ any engine change. The suite is designed so that none of this breaks it:
   is corrected. Only the defect's designated reproducer — the first test in
   its §10 test column — confirms or clears it; the others may pass when the
   defect is not triggered (e.g. B-04 on today's games, whose datasets do not
-  reach the 388-byte window of D-01). Defects marked **latent** in §10 are
+  reach the 388-byte window of D-01, fixed by #219). Defects marked **latent** in §10 are
   not cleared by a passing test. Filing the issues is part of the
   definition of done of the task that adds the test. The "XFAIL D-nn" notes in the tables below mean
   "expected to become XFAIL under this rule".
@@ -1092,11 +1104,12 @@ each file below has the details.
   come from the games' `.gdata` (positions, damage, warp destinations) and,
   for the health display, from the charset file. A case that is XFAIL on
   correct builds but cannot be exercised on builds with the #199 miscompile
-  (`I-default-win`, D-101) stays XFAIL-listed in `test.conf`, and the script
+  (`I-default-win`, D-101, until #214 fixed it) stays XFAIL-listed in `test.conf`, and the script
   reports it `SKIP #199` when its in-guest probe finds the miscompile: a SKIP
   verdict is never matched against the XFAIL list, so no XPASS. testlib fails
   a run whose cases are all SKIP, so such a scenario keeps one judged case
-  (`I-default-win-probe`). Where whether a correct build shows such a
+  (`I-default-win-probe`), which since the engine workaround of #199 FAILs
+  on such a build (a D-54 regression). Where whether a correct build shows such a
   defect depends on its layout (D-101 in the task 41 tests), the case is not
   listed: the script reports the in-guest verdict `XFAIL #<issue>` when its
   probe saw the defect (§3.3), and a `<id>.scr` case it reports itself is not
@@ -1109,26 +1122,32 @@ each file below has the details.
 Run by `tests/build/run.sh` (tasks 12 and 13, as built): it builds every
 configuration of §4.1 except the tier U programs, one at a time in the
 shared `build/`, each into `tests/results/build/<tag>/build.log` (`<tag>`
-is `<game>`, `<game>@release`, `template` or `maxds`); a build reports `CASE
+is `<game>`, `<game>@release`, `<game>@noweapon`, `template` or `maxds`); a build reports `CASE
 B-01@<tag> PASS|FAIL` and, if it built, the `buildcheck.pl -t <tag> -l
 <log>` checks (if `buildcheck.pl` itself fails, also `CASE B-checks@<tag>
 FAIL`); each build is accounted as one run with `tl_account` (jnext
 status `-`) against `tests/build/test.conf`, and `tl_summary` gives the
 verdict. Release builds are staged in `tests/results/build/<game>@release/game/`
 (a copy of `games/<game>` with the `DEBUG_AREA` line removed from
-`Game.gdata`; if there is none to remove, `B-01@<game>@release` fails), the template in
+`Game.gdata`; if there is none to remove, `B-01@<game>@release` fails),
+the no-weapon builds of `default` (SP1) and `default_jsp` (JSP), both 128K, in
+`tests/results/build/<game>@noweapon/game/` (a copy of `games/<game>` with
+the hero's `BULLET` line removed; if there is none, `B-01@<game>@noweapon`
+fails, and a build whose `features.h` still defines
+`BUILD_FEATURE_HERO_HAS_WEAPON` is a runner error; D-52, #193), the template in
 `tests/results/build/template/game/` (`make new-game`). The `mapgen` run
-also reports B-15. `maxds` (B-04 and B-08 with D-01; kept in tier B next
+also reports B-15. `maxds` (B-04 and B-08, D-01, fixed by #219; kept in tier B next
 to the tier U `banking` variant `maxds`, whose padding is static, because this
-one follows a fix of D-01, §6.15) is a copy of `sub_bufs_128` in
+one follows datagen's limit, §6.15) is a copy of `sub_bufs_128` in
 `tests/results/build/maxds/game/` whose dataset 0 is padded with distinct
 btile cells placed in `DATASET 0` (`tests/build/maxds_pad.pl`) up to the
 largest size not above datagen's `BUILD_MAX_DATASET_SIZE`: two datagen and
 dataset builds (33 and 65 cells) give the growth per cell, and all its
-builds use `PERL_HASH_SEED=0`. If D-01 is fixed the padding follows the
-new limit and `B-04@maxds` passes (XPASS). B-14a/b are the runs
-`minimal@repro` and `default@repro`: three more clean builds of the game
-(`PERL_HASH_SEED=0` twice, `PERL_HASH_SEED=1` once) whose `game.tap` files
+builds use `PERL_HASH_SEED=0`. Since D-01 was fixed (#219) the padding
+follows the new limit and `B-04@maxds` and `B-08@maxds` pass. B-14a/b/c are the runs
+`minimal@repro` and `default@repro`: four more clean builds of the game
+(`PERL_HASH_SEED=0` twice, `PERL_HASH_SEED=1` once, and once with no
+`PERL_HASH_SEED` in the environment) whose `game.tap` files
 are compared with `cmp`; they run no build checks. Every build except
 the B-14 rebuilds also runs `make mem` (B-20: exit 0 and nothing on
 stderr, checked by the runner; the report itself by `buildcheck.pl -m`).
@@ -1138,7 +1157,8 @@ and runs `make build` on them (`make data` for `B-03-zxtarget`); they stop
 in datagen or before it, so no compiler runs. The run `external` (B-18)
 makes the game with `make new-game` in `tests/results/build/external/game/`
 next to a clone of the repository at `../rage1` and runs `make build` in
-the game directory. Only with `FULL=1` (`make test-full`), the runs
+the game directory, then the other `Makefile.game` targets (B-18b to
+B-18g). Only with `FULL=1` (`make test-full`), the runs
 `<game>@build48`/`<game>@build128` make the forced builds of
 `tests/build/forced.txt` (B-21); `test-fast` (`make test-build`) prints a
 line saying B-21 was not run. In CI the forced builds are made in the
@@ -1165,15 +1185,17 @@ engine source: the 48K IV table address (`engine/src/interrupts.c`, the
 `IV_ADDR` paired with the `ISR_ADDR` that equals the map's `REGISTER_SP`),
 the dataset base address (`BANKED_DATASET_BASE_ADDRESS`,
 `engine/include/rage1/dataset.h`) and the bank the engine pages each
-codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
+codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13; since #244 its
+initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 
 ### 4.1 Build matrix
 
 | Configuration | Games |
 |---|---|
 | native target (`make build-<game>`) | all 13 games in `games/` |
-| forced targets (`build48`/`build128`) | B-21 only, with per-game expected outcomes in `tests/build/forced.txt`. Today: `build128` of the 48K games builds a 48K loader into a 128K tape (D-31); `build48` is rejected by datagen for the tracker games (`default`, `default_jsp`, `get_weapon`, `monochrome`, `vortex2`) and for `sub_bufs_128`, and fails to link for `blobs`, `crumbs`, `damage_mode` (D-32) |
+| forced targets (`build48`/`build128`) | B-21 only, with per-game expected outcomes in `tests/build/forced.txt`. Today: `build128` of the 48K games builds and reaches `main` on the 128K machine (D-31, a 48K loader in the 128K tape, fixed: #246); `build48` is rejected by datagen for the tracker games (`default`, `default_jsp`, `get_weapon`, `monochrome`, `vortex2`) and for `sub_bufs_128` (checked on its `COMPRESS=1` SUB, #232, #286; its `LOAD_ADDRESS` rejection is B-03@sub48's); `build48` of `blobs`, `crumbs`, `damage_mode` builds and reaches `main` on the 48K machine (D-32, codeset sources not compiled on 48K, fixed: #247) |
 | release configuration | `minimal` and `default` without DEBUG_AREA (the shipping configuration with debug code compiled out; every test game defines a DEBUG_AREA today) |
+| no-weapon configuration | `default` (SP1) and `default_jsp` (JSP), 128K, without the hero's `BULLET` line (every test game's hero has a weapon; D-52, #193) |
 | new-game template | `make new-game target=<tmp>`, then `make build target_game=<tmp>` |
 | tier U programs | built by the tier U runner; `buildcheck.pl` applied to each |
 
@@ -1181,10 +1203,10 @@ codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 
 | ID | Pri | Check |
 |---|---|---|
-| B-01 | P1 | every native, release, template and tier U build exits 0 |
+| B-01 | P1 | every native, release, no-weapon, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
-| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message today; datagen defaults to 48K with a warning — XFAIL D-36 on `B-03-zxtarget` only). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@tracker48` (`vortex2` with `ZX_TARGET 48`: TRACKER), `B-03@sub48` (`sub_bufs_128` with `ZX_TARGET 48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `ZX_TARGET`: `make build`'s own check) and `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it; XFAIL #177). Each passes if make fails, the log has the expected message (case matters: `B-03-zxtarget` needs `ZX_TARGET` as written in `Game.gdata`, so today's lowercase `zx_target` warning does not count) and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
-| B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4; later also the `banking` program's `maxds` variant, §3.2) |
+| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; missing `ZX_TARGET` is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message; datagen itself rejects it since #177, D-36). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@tracker48` (`vortex2` with `ZX_TARGET 48`: TRACKER), `B-03@sub48` (`sub_bufs_128` with `ZX_TARGET 48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `ZX_TARGET`: `make build`'s own check) and `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it, with `Game Config: ZX_TARGET not defined, it must be set to 48 or 128`). Each passes if make fails, the log has the expected message and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
+| B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; was XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4, and the `banking` program's `maxds` variant, §3.2): D-01 fixed (#219), they pass |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
 | B-07 | P1 | main binary + BSS end below the next fixed structure: 48K SP1 → IV table 0xD000 (and SP1 data 0xD1ED); 48K JSP → IV table 0xE000 (and JSP data start, taken from the JSP build); 128K SP1 → SP1 data 0xD1ED; 128K JSP → JSP data start (0xE840 today). The end is the highest `__<section>_tail` in `main.map`; SP1 data is the lowest `SP1V_*` data address and JSP data the lowest `_jsp_*` constant in `main.map`; the 48K IV table comes from engine source (§4). Nothing checks this today. |
@@ -1193,17 +1215,18 @@ codeset in from (`codeset_valid_banks[]`, `engine/src/codeset.c`, B-13).
 | B-10 | P1 | loader fits: assembled asm loader size (`asmloader.bin`) ≤ main org (`__CODE_head`) − loader org (`org` in `asmloader.asm`) (48K: 256 bytes; 128K: 388 bytes; sub_bufs_128 uses 271 today) |
 | B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs): the blocks fill the file; the first is a PROGRAM header; every header is followed by a data block of its length, and all headers come before the headerless blocks; one CODE header at the loader org, of `asmloader.bin`'s size; the headerless blocks equal the loader's `LD_BYTES` calls in number, order, size and flag; every `bank_N.bin` is loaded once, into bank N, with its size (a load is into bank N when it goes to 0xC000 with bank N ≠ 0 paged in; a load to 0xC000 with bank 0 paged in is a SUB's); main is loaded once at `__CODE_head` (128K: with bank 0 paged in); one other load per `sub_*.bin` |
 | B-12 | P1 | `dataset_info` (bank, size and offset of each dataset, `dataset_info.asm` from banktool) has one entry per dataset of `bank_bins.cfg`, in the same bank; each ZX0 blob lies inside its `bank_N.bin` and decompresses (host `z88dk-dzx0`) byte-identical to `dataset_N.bin.save` |
-| B-13 | P2 | codeset bank consistency: bank of codeset N in `bank_bins.cfg` == `codeset_valid_banks[N]` in `engine/src/codeset.c` == `.bank_num` of every `all_codeset_functions` entry (`game_data.c`) whose function (index from `CODESET_FUNCTION_<NAME>` in `game_data.h`) `codeset_N.map` defines (they agree only by coincidence today, D-29; latent: datagen allows only codeset 0, so no build reproduces it, and a `buildcheck.t` fixture with a second codeset shows B-13 catches it) |
-| B-14a | P1 | reproducibility: clean builds of `minimal` and of `default` with `PERL_HASH_SEED=0` and with `PERL_HASH_SEED=1` give byte-identical `game.tap` — XFAIL D-02 on `default` (two fixed seeds: two unseeded builds would differ only by chance, so the case could pass at random); `minimal` passes: with seeds 0 to 7 its datagen output differs only in the order of the `SOUND_*` defines |
-| B-14b | P1 | the same, both builds with `PERL_HASH_SEED=0` (must pass while D-02 is open) |
+| B-13 | P2 | codeset bank consistency: bank of codeset N in `bank_bins.cfg` == `codeset_valid_banks[N]` in `engine/src/codeset.c` (its initializer, `CODESET_VALID_BANKS`, from `game_data.h`) == `.bank_num` of every `all_codeset_functions` entry (`game_data.c`) whose function (index from `CODESET_FUNCTION_<NAME>` in `game_data.h`) `codeset_N.map` defines. D-29 fixed (#244): all three come from `codeset_valid_banks` in `etc/rage1-config.yml`; `buildcheck.t` passes a consistent second codeset and fails one whose bank is not in `CODESET_VALID_BANKS`; T-config-02 checks the tools follow the config |
+| B-14a | P1 | reproducibility: clean builds of `minimal` and of `default` with `PERL_HASH_SEED=0` and with `PERL_HASH_SEED=1` give byte-identical `game.tap` (two fixed seeds: a hash-order dependence makes the case fail every time, not at random). Was XFAIL D-02 on `default` until #217 |
+| B-14b | P1 | the same, both builds with `PERL_HASH_SEED=0` |
+| B-14c | P1 | the same, the second build with no `PERL_HASH_SEED` in the environment (the build as users run it; D-02, #217) |
 | B-15 | P2 | `make build-mapgen` leaves `games/mapgen/` unchanged: `git status --porcelain --untracked-files=all --ignored games/mapgen` is empty after the build (it must be before it too: a dirty `games/mapgen` fails the case, since the check would prove nothing) |
-| B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target), or does not show it ran (`Checking LOWMEM symbols...`) |
-| B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings, or does not show it ran (`Checking all compiler sections in MMAP.INC...`) — XFAIL D-22 (false positives: it does not follow `include`; every build reports z88dk sections such as `code_alloc_malloc` that `mmap.inc` declares through its `include "../../clib_*.inc"` files) |
+| B-16a | P2 | the test fails if a 128K build log contains `lowmemsym.pl` warnings (it runs only in 128K builds, `lowmemcheck` target), or does not show it ran (`Checking LOWMEM symbols...`). Since #237 (D-22) a warning also fails the build (`lowmemsym.pl` exits 1; T-make-02) |
+| B-16b | P2 | the test fails if a build log contains `check_mmap_sections.sh` findings, or does not show it ran (`Checking all compiler sections in MMAP.INC...`) — was XFAIL D-22 (false positives: it did not follow `include`; every build reported z88dk sections such as `code_alloc_malloc` that `mmap.inc` declares through its `include "../../clib_*.inc"` files); fixed (#237): the script follows `include` as z80asm does (from `<z88dk>/libsrc/_DEVELOPMENT/target/zx`, `<z88dk>` from `ZCCCFG`, else `<zcc's directory>/..` or, after `make install`, `<zcc's directory>/../share/z88dk`, whichever has that directory; neither is a loud failure), sections match by whole name, and a finding fails the build (exit 1; T-make-02) |
 | B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed): `buildcheck.pl` runs it in the build directory, on every build (both targets generate the files it reads) |
-| B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout, because `Makefile.game` runs `git checkout main && git pull` in it; the clone's `main` is first set to the commit under test), builds without network access — XFAIL D-27 (it fails today on the non-optional `include Makefile.custom`). As built (run `external`): the game is made by `make new-game`; the clone's origin is the clone itself and `make` runs with `GIT_ALLOW_PROTOCOL=file`; `B-18@external` passes if `make build` exits 0, the game directory has its `game.tap` and the clone is still at the commit under test (`HEAD`: uncommitted changes are not built); a failed `new-game` or clone reports `B-18-setup@external` (not XFAIL-listed). In `test-fast`; it costs seconds while D-27 stops it at parse time, and one `minimal` build once D-27 is fixed |
+| B-18 | P3 | external game: a copy of `games/minimal` in a temporary directory, with `Makefile.game` and a **clone** of the local RAGE1 repository at `<gamedir>/../rage1` (never the working checkout: `Makefile.game` checks out branches in it, and `make rage1-update` pulls), builds without network access (D-27, fixed in #242). As built (run `external`): the game is made by `make new-game`; the clone's origin is `upstream.git`, a local bare repository whose `main` is one empty commit ahead of the commit under test (`HEAD`: uncommitted changes are not built), and the clone's `main` is set to `HEAD`, so a pull would move it; JSP comes from `jsp.git`, a local bare copy of this checkout's `external/jsp` whose `main` is the commit `HEAD` records (the checkout's `external/jsp` must be populated). Git runs with the test's own config (`GIT_CONFIG_GLOBAL=<run dir>/gitconfig`: `protocol.file.allow=always`, the JSP URL of `.gitmodules` mapped to `jsp.git` with `url.<jsp.git>.insteadOf`), `GIT_CONFIG_NOSYSTEM=1` and `GIT_ALLOW_PROTOCOL=file`: nothing reaches the network, and a user alias such as `co` cannot hide a git command that does not exist; the repository under test itself is only read, with the default config, and its fetches into `upstream.git` and `jsp.git` use `--update-shallow` (CI checks out depth 1, and a fetch from a shallow repository otherwise rejects the ref while exiting 0); the setup checks that `upstream.git`'s `main` is `HEAD` and that `jsp.git` has the recorded commit, so an incomplete staging fails `B-18-setup`. Cases: `B-18@external`, `make build` exits 0, the game directory has its `game.tap`, and the clone and its `main` are still at `HEAD` (not pulled); `B-18b@external`, `make rage1-checkout RAGE1_TAG=no-such-tag-d27` fails with `Git: error checking out no-such-tag-d27`; `B-18c@external`, in a game directory with no `../rage1`, `make rage1-checkout RAGE1REPO=<the clone>` clones it at `HEAD` with `external/jsp` at the recorded commit; `B-18d@external`, every RAGE1 target that `Makefile.game` runs (`cd ... && make <target>`) exists in the clone (`make -n` exits 0); `B-18e@external`, with the clone on a local branch `b18e`, `make rage1-checkout RAGE1_TAG=b18e` stays on it and leaves `main` at `HEAD` (no checkout of `main`, no pull); `B-18f@external`, with the clone's `external/jsp` moved to a new commit on top of the recorded one (not its parent: CI checks submodules out with depth 1), `make rage1-checkout` puts it back; `B-18g@external`, `make rage1-update` leaves the clone on `main` at upstream's commit. A failed `new-game`, staging of the repositories or clone reports `B-18-setup@external` (not XFAIL-listed). In `test-fast`; it costs one `minimal` build |
 | B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning). Not built (task 14 left it out: a warning-only check with baselines that depend on the toolchain, §9) |
-| B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 — XFAIL D-28. As built: after every tier B build but the B-14 rebuilds, `make mem` must exit 0 with an empty stderr (runner), and `buildcheck.pl -m <mem.log>` checks the report: its header, its `code` row starting at `__code_compiler_head` (`main.map`), and on 128K its `databuf` row starting at `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`); XFAIL D-28 on the 128K tags. No build of its own |
-| B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`) — XFAIL D-31, D-32. As built: one run `<game>@build<48\|128>` per entry, each game forced to the target it does not declare (13 entries: 4 `build128` that build and must reach `main()` in JNEXT, `tests/build/boot.jds`, 3000 frames: XFAIL D-31, `main()` is never reached; 6 datagen rejections that pass; 3 `build48` that fail to link: XFAIL D-32). Only a clean JNEXT run decides B-21 (exit 0, or 3 = `main()` not reached, with no `run.log` problem); any other JNEXT outcome (no card or binary, script or load error, timeout) reports `B-21-run@<tag> FAIL`, which is never XFAIL-listed. About 7.5 min locally |
+| B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 (was XFAIL D-28, fixed in #243: PASS). As built: after every tier B build but the B-14 rebuilds, `make mem` must exit 0 with an empty stderr (runner), and `buildcheck.pl -m <mem.log>` checks the report: its header, its `code` row starting at `__code_compiler_head` (`main.map`), and on 128K its `databuf` row starting at `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`). No build of its own |
+| B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`). As built: one run `<game>@build<48\|128>` per entry, each game forced to the target it does not declare (13 entries: 4 `build128` and 3 `build48` that build and must reach `main()` in JNEXT, `tests/build/boot.jds`, 3000 frames, which pulses X every 50 frames from frame 200 until `main()`, as `tests/lib/start-subs.jds` does, because `sub_bufs_48`'s SUB waits for a key while loading: they pass since #246, before it `main()` was never reached, D-31; the 3 `build48` (`blobs`, `crumbs`, `damage_mode`) pass since #247, before it they failed to link, D-32; 6 datagen rejections that pass; `sub_bufs_128@build48` expects `SINGLE_USE_BLOB: dsbuf3: COMPRESS=1 can only be used in 128K mode games`, #232, since #286: its log also has the `LOAD_ADDRESS` rejection, which B-03@sub48 checks, and with that one expected a datagen that dropped the `COMPRESS=1` check still passed). Only a clean JNEXT run decides B-21 (exit 0, or 3 = `main()` not reached, with no `run.log` problem); any other JNEXT outcome (no card or binary, script or load error, timeout) reports `B-21-run@<tag> FAIL`, which is never XFAIL-listed. About 7.5 min locally |
 | B-22 | P1 | tier U builds, 128K: all `rt` and top-level test `game_src` code, and its data and BSS (every section of those modules: code that pages a bank in must not lose its own variables either), ends below 0xC000 (§3.5; `game_src/codeset_N/` is at 0xC000 by design). A module's part of a section ends at the next symbol of another module in that section, or at the section tail (and at least one byte past its own last symbol) |
 
 ---
@@ -1229,18 +1252,23 @@ its internals.
 
 | ID | Pri | Test |
 |---|---|---|
-| T-datagen-01 | P1 | golden: one small fixture game per directive family; generated `features.h`, `game_data.h`, `game_data.c`, `asm_game_data.asm` and dataset/codeset sources equal checked-in goldens (`PERL_HASH_SEED=0` until D-02 is fixed). Full games are not golden-tested (too much churn); they are covered by tier B. As built: families `base`, `gfx`, `hero`, `screen`, `flow`, `config`, `banked128`; the `BUILD_MAX_DATASET_SIZE` value is masked in the comparison (D-01, T-datagen-08); the banked128 `game_data.h` keeps a hash-order dependence even with the seed fixed at 0 (per-dataset section order, D-02), so its golden is valid only for seed 0 with the Perl that made it: the order also depends on the interpreter's hash function, which may differ between the host Perl (5.44) and the CI container's |
-| T-datagen-02 | P1 | feature derivation (table-driven): each keyword/option produces exactly the expected `BUILD_FEATURE_*` set, including dependency rules (CRUMBS removes `BTILE_2BIT_TYPE_MAP`; 48K removes `CODESETS` and maps codeset assets to home) |
-| T-datagen-03 | P1 | every flow CHECK/ACTION name produces its `FLOW_RULE_CHECK_*`/`ACTION_*` feature and a correct rule table entry; an unknown name is rejected by datagen with file and line — XFAIL D-13 (today it is a C compile error) |
-| T-datagen-04 | P1 | negative tests, one per error class: syntax error, undefined screen/btile/sprite/item reference, duplicate names, out-of-range values, missing mandatory arguments, SUB validation rules, BINARY_DATA COMPRESS validation, BINARY_DATA invalid CODESET (XFAIL D-34), more than 16 items (XFAIL D-26) → non-zero exit and a message naming the offending object; parse errors also name file and line (many semantic and consistency errors — undefined screen, missing hero parts, `TRACKER` without TYPE — name neither today, and the test does not expect it). As built, also TODO: undefined sprite/sequence/btile/item/screen/hotzone names that resolve to index 0 (D-43), duplicate btile/sprite/screen/item names (D-44), a block left open at the end of the input (D-45); positive controls for the limits (16 items, SUB placement, TRACKER FX) |
-| T-datagen-05 | P2 | parser edge cases: values containing `//`, `=`, spaces; CRLF line endings; comment-only files; rules/patches before the screens they reference give a clear error. As built: `//` always starts a comment (doc/DATAGEN.md), so inside a quoted `TITLE` it cuts the line and gives a syntax error with file and line; `=` and spaces inside a quoted `TITLE` are kept; a `KEY=VALUE` value containing `=` must be kept or rejected — XFAIL D-46 (cut silently today); also `\` line continuation and odd whitespace; variants are compared with a plainly written reference |
+| T-datagen-01 | P1 | golden: one small fixture game per directive family; generated `features.h`, `game_data.h`, `game_data.c`, `asm_game_data.asm` and dataset/codeset sources equal checked-in goldens (`PERL_HASH_SEED=0`; since #217 fixed D-02 they are the same for any seed). Full games are not golden-tested (too much churn); they are covered by tier B. As built: families `base`, `gfx`, `hero`, `screen`, `flow`, `config`, `banked128`; the `BUILD_MAX_DATASET_SIZE` value was masked in the comparison while D-01 was open (fixed in #219: compared again, goldens updated); the banked128 `game_data.h` had a hash-order dependence even with the seed fixed at 0 (per-dataset section order, D-02): fixed in #217, the sections now come in sorted dataset order and all goldens are the same for seeds 0..9 |
+| T-datagen-02 | P1 | feature derivation (table-driven): each keyword/option produces exactly the expected `BUILD_FEATURE_*` set, including dependency rules (CRUMBS removes `BTILE_2BIT_TYPE_MAP`; 48K replaces `CODESETS` with `CODESETS_48` and maps codeset assets to home, with `all_codeset_assets` in `game_data.c` pointing at `game_state` and the home assets, D-119, #289) |
+| T-datagen-03 | P1 | every flow CHECK/ACTION name produces its `FLOW_RULE_CHECK_*`/`ACTION_*` feature and a correct rule table entry; hexadecimal values of the `LIVES_*`/`ENEMIES_*` checks, `TRACKER_PLAY_FX` and the `WARP_TO_SCREEN` `DEST_HERO_X`/`DEST_HERO_Y` reach the table as written (D-64); an unknown name is rejected by datagen with file and line (was XFAIL D-13, fixed by #228: it passes; an unknown CHECK and an unknown DO name, each in a screen rule and in a game events (`__EVENTS__`) rule, give exit non-zero and the message `RULE: <file>, line <n>: unknown CHECK name '<name>'` / `unknown DO name '<name>'`) |
+| T-datagen-04 | P1 | negative tests, one per error class: syntax error, undefined screen/btile/sprite/item reference, duplicate names, out-of-range values, missing mandatory arguments, missing `ZX_TARGET` (D-36, fixed, #177), SUB validation rules (a NAME with a character other than letters, digits and `_`, `NAME=my-sub`, was accepted: D-118, fixed by #291), BINARY_DATA COMPRESS validation, BINARY_DATA invalid CODESET (D-34, fixed, #249: out of range on 128K and 48K and non-numeric rejected; `0` and `home` accepted), more than 16 items (D-26, fixed, #241) → non-zero exit and a message naming the offending object; parse errors also name file and line (many semantic and consistency errors — undefined screen, missing hero parts, `TRACKER` without TYPE — name neither today, and the test does not expect it). As built, also undefined sprite/sequence/btile/item/screen/hotzone/enemy names that resolved to index 0 or an undefined C symbol (was TODO D-43, fixed by #184: they pass, the message names the referencing object and the undefined name, not file and line); duplicate btile, sprite, screen, item, crumb type and tracker song names (was TODO D-44, fixed by #185: they pass, the message names the kind, the duplicate name, and the file and line of the second definition); a block left open at the end of a file, the last one or not (was TODO D-45, fixed by #186: they pass, the message names the block kind, the `BEGIN_` keyword, and the file and line where the block was opened); a `\` continuation left pending at the end of a file, the last one or not (#270, found in #186's review: it was joined to the next file's first line, or dropped at the end of the input; now `Syntax error: <file>, line <n>: '\' line continuation at the end of the file`, with the line of the last `\`; inside a block left open only the block is reported, once); more than 16 items game-wide, 17 on one screen or 16 plus one added by a `PATCH_SCREEN` (was TODO D-26, fixed by #241: they pass, the message is `Items: 17 items defined, the maximum is 16`, anchored, no file and line); positive controls for the limits (16 items, SUB placement, TRACKER FX) |
+| T-datagen-05 | P2 | parser edge cases: values containing `//`, `=`, spaces; CRLF line endings; comment-only files; rules/patches before the screens they reference give a clear error. As built: `//` always starts a comment (doc/DATAGEN.md), so inside a quoted `TITLE` it cuts the line and gives a syntax error with file and line; `=` and spaces inside a quoted `TITLE` are kept; a `KEY=VALUE` value containing `=` must be kept or rejected (was TODO D-46, fixed by #187: the value is split on the first `=` only, so `BTILE=Block=junk` fails naming the btile `Block=junk`, and a `CALL_CUSTOM_FUNCTION` `PARAM=(1==1)` reaches the generated code whole); also `\` line continuation and odd whitespace; variants are compared with a plainly written reference |
 | T-datagen-06 | P2 | `PATCH_SCREEN` applies to the right screen; patching an undefined screen fails |
-| T-datagen-07 | P2 | computed values: hero diagonal steps (`hstep·cos(atan2(v,h))`), `HERO_MOVE_XMAX/YMAX`, `REAL_PIXEL_WIDTH/HEIGHT` thresholds, heap size, `GAME_NUM_TOTAL_ENEMIES`, item ids/bitmasks, screen→dataset map. As built: three hero step pairs (FFP `int(256·x)`), `XMIN/YMIN` = `LEFT·8`/`TOP·8`; `XMAX/YMAX` is written as `T-datagen-07-xymax` and reports SKIP #169 (D-07 under investigation); bullet thresholds from SP1's definition (`8·cols − w + 1`, 1 without `REAL_PIXEL_*`; `w % 8 == 1`, where datagen emits 0 = "always draw", is not tested); heap `20 + 26·sprites + 30·spritechars` with SP1's extra row and column; screen→dataset map on 128K and 48K (forced); every expected value is computed in the test from the fixture's inputs. Added by task 38 (#161): `-anim` (animated HARMFUL and OBSTACLE btiles get the same `animated_btile_s` record as a DECORATION) and `-png` (btile `PNG_HMIRROR`, `PNG_VMIRROR`, `PNG_ROTATE=1`, sprite `PNG_DATA`/`PNG_MASK` `HMIRROR`/`VMIRROR`: same output as a reference that reads a PNG transformed in the test, with controls; shown to fail on mutated `PNGFileUtils.pm`/`datagen.pl`: each mirror a no-op, clockwise rotation, sprite mirror flags dropped, animation only for DECORATION, the sequence delay replaced by the animation delay) |
-| T-datagen-08 | P2 | the dataset size limit datagen computes equals the B-04 limit — XFAIL D-01. As built (before B-04 exists): the limit is derived as §4 says B-04 will, `interrupts_128.iv_table_addr` (`etc/rage1-config.yml`) − `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`) − the heap size computed from the fixture; `T-datagen-08-heap` also checks `BUILD_MAX_HEAP_SPRITE_USAGE` equals that heap size (B-08) |
-| T-datagen-09 | P2 | `CUSTOM_CHARSET` with `RANGE` not starting at 32 emits the right glyphs and the declared array size — XFAIL D-25. As built: ranges none, 32-40 (pass), 48-57 and 65-90 (`-size`, `-glyphs` XFAIL D-25); the MIN/MAX defines (`-defines`) pass for all |
-| T-datagen-10 | P3 | `-c` state dump is stable (sorted keys). As built: the dump is identical for `PERL_HASH_SEED` 0..5 — XFAIL D-02 (`Data::Dumper` without `Sortkeys`); `-loads`: it evals back with the parsed screens, items and sounds |
-| T-datagen-11 | P2 | `SOUND <KEY>=<value>` emits `#define SOUND_<KEY>`; a crumb type with `CODESET=0` places its action function in the codeset — XFAIL D-33 (today `'0'` is treated as "home"). As built: `-sound` (the 7 documented events over two lines; order not checked, D-02), `-crumb-home` (no CODESET: home), `-crumb-codeset` (in codeset 0's function table and `CODESETS` enabled, XFAIL D-33). Fixing `'0'` alone is not enough: the crumb `CODESET` path never enables `CODESETS`, and the home `all_crumb_types[]` still names the action directly (`.do_action = <fn>`), which a codeset function cannot satisfy |
-| T-datagen-12 | P2 | 48K SUB with `COMPRESS=1` is rejected by datagen with a clear message (or supported end to end) — XFAIL D-17. As built: the rejection (message naming the SUB and `COMPRESS`); `-controls`: the same SUB without COMPRESS on 48K, and with COMPRESS=1 on 128K, are accepted. End-to-end support would need a build and would replace this test |
+| T-datagen-07 | P2 | computed values: hero diagonal steps (`hstep·cos(atan2(v,h))`), `HERO_MOVE_XMAX/YMAX`, `REAL_PIXEL_WIDTH/HEIGHT` thresholds, heap size, `GAME_NUM_TOTAL_ENEMIES`, item ids/bitmasks, screen→dataset map. As built: three hero step pairs (FFP `int(256·x)`), `XMIN/YMIN` = `LEFT·8`/`TOP·8`; `XMAX/YMAX` is written as `T-datagen-07-xymax`, `(RIGHT+1)·8 − w` and `(BOTTOM+1)·8 − h` (D-07 decided for datagen's value, fixed by #169); bullet thresholds from SP1's definition (`8·cols − w + 1`, 1 without `REAL_PIXEL_*`; `w % 8 == 1`, where datagen emits 0 = "always draw", is not tested); heap `20 + 26·sprites + 30·spritechars` with SP1's extra row and column; screen→dataset map on 128K and 48K (forced); every expected value is computed in the test from the fixture's inputs. Added by task 38 (#161): `-anim` (animated HARMFUL and OBSTACLE btiles get the same `animated_btile_s` record as a DECORATION; since #201 (D-59) the record's `initial_sequence` must equal its `current.sequence`, the index of `SEQUENCE`, which is 1 for the HARMFUL one), `-png` (btile `PNG_HMIRROR`, `PNG_VMIRROR`, `PNG_ROTATE=1`, sprite `PNG_DATA`/`PNG_MASK` `HMIRROR`/`VMIRROR`: same output as a reference that reads a PNG transformed in the test, with controls; shown to fail on mutated `PNGFileUtils.pm`/`datagen.pl`: each mirror a no-op, clockwise rotation, sprite mirror flags dropped, animation only for DECORATION, the sequence delay replaced by the animation delay). Added by #225: `-seqdelay` (enemies with `SEQUENCE_DELAY=5`, `=0` and none get `sequence_delay` 5, 0 and the documented default 1, D-10) |
+| T-datagen-08 | P2 | the dataset size limit datagen computes equals the B-04 limit — was XFAIL D-01, fixed (#219), passes. As built (before B-04 exists): the limit is derived as §4 says B-04 will, `interrupts_128.iv_table_addr` (`etc/rage1-config.yml`) − `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`) − the heap size computed from the fixture; `T-datagen-08-heap` also checks `BUILD_MAX_HEAP_SPRITE_USAGE` equals that heap size (B-08) |
+| T-datagen-09 | P2 | `CUSTOM_CHARSET` with `RANGE` not starting at 32 emits the right glyphs and the declared array size (was XFAIL D-25, fixed by #240). As built: ranges none, 32-40, 48-57, 65-90 and 127-127 (the file's last glyph); the MIN/MAX defines (`-defines`), the initialiser count (`-size`) and the glyphs of chars MM..NN (`-glyphs`) pass for all. Added by #283 (D-115): `-bounds`, `RANGE` 16-40 (MIN below 32), 50-40 (MIN above MAX) and 32-256 (MAX above 255) are rejected with a message naming the file, line and range; 32-255 with a 1792-byte file is accepted. The fixture font's byte j of char c is `( c * 13 + j * 7 ) & 0xFF`, so no two glyphs are alike (#286: with `( c * 8 + j ) & 0xFF`, chars c and c + 32 had the same glyph, and a seek to `MIN * 8` without the `- 32` passed `-glyphs` for 32-40, 48-57 and 65-90; with the new font that mutant fails those three, and the none and 127-127 cases fail on the short read) |
+| T-datagen-10 | P3 | `-c` state dump is stable (sorted keys). As built: the dump is identical for `PERL_HASH_SEED` 0..5 (D-02, fixed in #217 with `Data::Dumper`'s `Sortkeys`); `-loads`: it evals back with the parsed screens, items and sounds |
+| T-datagen-11 | P2 | `SOUND <KEY>=<value>` emits `#define SOUND_<KEY>`; a crumb type with `CODESET=0` places its action function in the codeset (D-33, fixed in #248: `'0'` was treated as "home"). As built: `-sound` (the 7 documented events over two lines; in key order since #217 fixed D-02), `-crumb-home` (no CODESET: home), `-crumb-codeset` (128K: in codeset 0's function table, declared there as `void f( struct crumb_info_s *c )`, `CODESETS` enabled, the home `all_crumb_types[]` names a generated home stub `codeset_crumb_action_<fn>` that pages bank 6 in, calls the function with the crumb type pointer and pages the caller's bank back, and `game_data.h` keeps the action's prototype), `-crumb-codeset-48` (48K: `CODESET` ignored, the table names the action, no stub, no `CODESETS`). The stub runs on the engine in U-banking-07. Added by #285 (D-116): `-crumb-macro` (no `CALL_CODESET_FUNCTION_<fn>()` for a crumb action, home or codeset 0 on 128K, and on 48K), `-codeset-zeros` (`GAME_FUNCTION`, `CRUMB_TYPE` and `BINARY_DATA` with `CODESET=00` give the same output as with `CODESET=0`, in a 128K game with another function in codeset 0). Added by #296 (D-122): `-codeset-nonnumeric` (`GAME_FUNCTION` and `CRUMB_TYPE` with `CODESET=foo` are rejected with the file and line; `CODESET=home` is accepted) |
+| T-datagen-12 | P2 | 48K SUB with `COMPRESS=1` is rejected by datagen with a clear message (or supported end to end) — was XFAIL D-17, fixed (#232: rejected), passes. As built: the rejection (message naming the SUB and `COMPRESS`); `-controls`: the same SUB without COMPRESS on 48K, and with COMPRESS=1 on 128K, are accepted |
+| T-datagen-13 | P2 | a `DATASET home` btile used on a screen of a numbered dataset (D-57, fixed in #203): the dataset source does not define `BTILE_<name>`/`BTILE_ID_<name>` again (`game_data.h` has them, with the home index), a btile only in that dataset keeps its definitions, and the screen's background with the home btile names it by its dataset index (the one its `DECORATION` has, which differs from the home index in the fixture) |
+| T-datagen-14 | P2 | `HOTZONE` state slots (D-63, fixed in #204): a hotzone with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged |
+| T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
+| T-datagen-16 | P2 | btile state slots (#260): an `OBSTACLE`, `HARMFUL` or `DECORATION` with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`; without `CAN_CHANGE_STATE` it had none and was always drawn, blocking or harming like an active one); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged. The engine already honours the slot: `map_draw_screen()` and `btile_animate_all()` skip an inactive btile, and the tile type map, which collisions read, is written only when a btile is drawn |
+| T-datagen-17 | P2 | 128K screen without a numeric `DATASET` (D-127, fixed in #278): a screen with no `DATASET`, or `DATASET home`, in a 128K game stops datagen with a message naming the screen, its file and the line of its `BEGIN_SCREEN`; `-controls`: a 128K screen with `DATASET 0`, a 48K screen without `DATASET` or with `DATASET home`, and a 128K screen without `DATASET` whose `PATCH_SCREEN` sets `DATASET 0`, are accepted (the check runs after the patches) |
 
 **Layout** (task 16, as built). `tests/tools/lib/DatagenTest.pm` holds the
 helpers: a fresh temporary game made of `tests/tools/fixtures/datagen/base/`
@@ -1251,7 +1279,7 @@ comparison. T-datagen-01 keeps one directory per family,
 through a negation in `.gitignore` (`game_data*.c/.h` are ignored
 elsewhere) and are rewritten only by `make test-update-refs
 ONLY=T-datagen-01` (a tier T name runs `tests/tools/<ID>.t` with
-`UPDATE_REFS=1`). T-datagen-02 … 12 build their cases from the base fixture
+`UPDATE_REFS=1`). T-datagen-02 … 17 build their cases from the base fixture
 with small in-test edits (`run_datagen` also takes `dump => 1`, for `-c`, and
 `seed => N`, for `PERL_HASH_SEED`, used by T-datagen-10). The defects these
 tests found are D-43 … D-46.
@@ -1260,33 +1288,36 @@ tests found are D-43 … D-46.
 
 | ID | Pri | Test |
 |---|---|---|
-| T-btile-01 | P1 | dedupe property, on `btile_deduplicate_arena_best` (what datagen uses) and on algo2 and jigsaw: for every original cell *i*, `arena[off[i]..off[i]+7]` equals the original bytes; arena never larger than the input; for best and algo2 at most 8 bytes per distinct cell (jigsaw alone does not promise it); exact sizes where the input fixes them (identical cells, no possible overlap, a 7-byte-overlap chain); same result for hash seeds 0–5 (XFAIL D-02 for the last part). Inputs: synthetic sets and the cells of the `.dmp` dumps from `tests/cbd_compress/` (now `misc/experiments/cbd_compress/`), copied as `tests/tools/fixtures/btile/<game>.cells` |
-| T-btile-02 | P2 | tiledef parsing (`games/mapgen` tiledef, synthetic files, every error message with file and line; an invalid type is rejected — XFAIL D-38; a whitespace-only line is ignored like a blank one — XFAIL D-39); `btile_validate_png_tiledefs`; rotate/mirror identities (mirror∘mirror = id, 4 × rotate = id) and each tiledef transform agrees with the PNG transform mapgen applies with it |
-| T-png-01 | P2 | PNGFileUtils: attribute and bitmap extraction on `tests/test.png` (the call of `tests/test_attr_extract.pl`; both now in `misc/experiments/`; the image copied as `tests/tools/fixtures/png/test.png`) and on a synthetic PNG drawn with GD: mono/colour cells, black preferred as PAPER, BRIGHT, palette mapping, multi-cell regions, sprite data and masks by colour with mirrors, `PNG_HMIRROR/VMIRROR/ROTATE` (by hand and as identities). A cell's attribute + bitmap are checked by rendering them. XFAIL D-40: with 2 non-black colours of equal count the bitmap and the attribute may disagree (tried in child perls with fixed hash seeds), and with more than 2 colours the 2 most frequent are not the ones kept; XFAIL D-41: `attr_data_from_png` hmirror/vmirror (on a region without a D-40 tie cell) |
-| T-file-01 | P2 | `file_to_compressed_bytes`: ZX0 round trip through `z88dk-dzx0`, OFFSET/SIZE slices, a slice past the end and a missing input die; a compressor exiting non-zero (with and without output) or missing from `PATH` makes it die naming the compressor, and no temp files are left — XFAIL D-14 (the message, the failing compressor that leaves output, and the temp files) |
+| T-btile-01 | P1 | dedupe property, on `btile_deduplicate_arena_best` (what datagen uses) and on algo2 and jigsaw: for every original cell *i*, `arena[off[i]..off[i]+7]` equals the original bytes; arena never larger than the input; for best and algo2 at most 8 bytes per distinct cell (jigsaw alone does not promise it); exact sizes where the input fixes them (identical cells, no possible overlap, a 7-byte-overlap chain); same result for hash seeds 0–5 (D-02, fixed in #217). Inputs: synthetic sets and the cells of the `.dmp` dumps from `tests/cbd_compress/` (now `misc/experiments/cbd_compress/`), copied as `tests/tools/fixtures/btile/<game>.cells` |
+| T-btile-02 | P2 | tiledef parsing (`games/mapgen` tiledef, synthetic files, every error message with file and line; an invalid type is rejected, naming file, line and type, and each of the five documented types is accepted in any case — was XFAIL D-38, fixed by #179; whitespace-only lines (spaces and tabs, a CRLF blank line, an indented comment with trailing blanks, a CRLF file) are ignored like blank ones: the btiles equal those of the file without them, with no warnings — was XFAIL D-39, fixed by #180; a data line indented with spaces or tabs gives the btiles and tiledef lines of the unindented file — was D-113, fixed by #276); `btile_validate_png_tiledefs`; rotate/mirror identities (mirror∘mirror = id, 4 × rotate = id) and each tiledef transform agrees with the PNG transform mapgen applies with it; `tools/tiledef-mirror.pl` (`-h`, `-v`) and `tools/tiledef-rotate.pl` (`-l`, `-r`) give for data lines indented with spaces or tabs the output of the unindented ones — was D-117, fixed by #290 — and keep the type and metadata after a data line's geometry — was D-120, fixed by #294 |
+| T-png-01 | P2 | PNGFileUtils: attribute and bitmap extraction on `tests/test.png` (the call of `tests/test_attr_extract.pl`; both now in `misc/experiments/`; the image copied as `tests/tools/fixtures/png/test.png`) and on a synthetic PNG drawn with GD: mono/colour cells, black preferred as PAPER, BRIGHT, palette mapping, multi-cell regions, sprite data and masks by colour with mirrors, `PNG_HMIRROR/VMIRROR/ROTATE` (by hand and as identities). A cell's attribute + bitmap are checked by rendering them. D-40 (was XFAIL; fixed by #181): with 2 non-black colours of equal count (32 red / 32 blue, 32 cyan / 32 yellow) the bitmap and the attribute agree and are the same in every try for hash seeds 0–3 (tried in child perls with fixed hash seeds; the lower colour value is INK), and with more than 2 colours the 2 most frequent are kept and the warning names the third; D-41 (was XFAIL; fixed by #182): `attr_data_from_png` hmirror, vmirror and both, on a 2x2-cell region of 4 different attributes without a D-40 tie cell, come out in row-major order (hmirror reverses the columns of each row, vmirror the rows, as `png_hmirror`/`png_vmirror` do); palette mapping of colours equidistant from several ZX colours is the same for hash seeds 0–5 (D-02, #217) |
+| T-file-01 | P2 | `file_to_compressed_bytes`: ZX0 round trip through `z88dk-dzx0`, OFFSET/SIZE slices, a slice past the end and a missing input die; a compressor exiting non-zero (with and without output) or missing from `PATH` makes it die naming the compressor, and no temp files are left — was XFAIL D-14 (the message, the failing compressor that leaves output, and the temp files), fixed (#229), passes. As built: the message names the exit status (or that `z88dk-zx0` could not be executed) and shows the compressor's stderr; the temp directory (`TMPDIR`, private to the test) is empty after the successful calls and after each failure |
 | T-config-01 | P2 | `etc/rage1-config.yml` loading (values read by hand from the file, `banked_functions` against its `- name:` lines, caching), `BuildFeatures.pm` parsing of a features.h in a temporary tree (only `#define BUILD_FEATURE_*` lines, missing file dies, caching) |
-| T-arkos-01 | P3 | Arkos2 helper (`arkos2_count_sound_effects`) on the converted songs in `games/default` and on a synthetic file; `.aks` conversion of the `games/default` songs and effects must equal the converted `.asm` files next to them; it needs Arkos Tracker at the host path in `etc/rage1-config.yml` and each conversion is SKIPped where its tool is absent |
+| T-config-02 | P2 | codeset banks from one source (D-29, #244): datagen and banktool run from a temporary root whose `etc/rage1-config.yml` has `codeset_valid_banks` ( 7, 3 ); codesets 0 and 1 must be in banks 7 and 3 in `.bank_num` (`game_data.c`), `CODESET_VALID_BANKS` (`game_data.h`, the initializer of `codeset_valid_banks[]` in `engine/src/codeset.c`) and `bank_bins.cfg`; fails on the pre-#244 tools (datagen rejects codeset 1) |
+| T-arkos-01 | P3 | Arkos2 helper (`arkos2_count_sound_effects`) on the converted songs in `games/default` and on a synthetic file; `.aks` conversion of the `games/default` songs and effects must equal the converted `.asm` files next to them; it needs Arkos Tracker at the host path in `etc/rage1-config.yml` and each conversion is SKIPped where its tool is absent. The conversions write into the output directory they are given (a private temporary one here; `build/generated/` in datagen), the returned paths are there, no temporary file is left there after each conversion (also after a failed one), and nothing is written to `/tmp/song-<pid>.asm`, the per-process temporary name they used before (#277, #280; the shared fixed names `/tmp/song_<symbol>.asm` and `/tmp/fxtable_all_sound_effects.asm` are not checked, other processes may write them) |
 
 ### 5.3 banktool, loadertool, banked function generator
 
 | ID | Pri | Test |
 |---|---|---|
-| T-banktool-01 | P1 | synthetic datasets/codesets in a temp dir: banks ≤ 16384, no overlapping offsets, offsets match bytes in `bank_N.bin`, codesets in the expected bank, impossible layouts die with a message. As built: bank 4 starts with `banked_code.bin`, codeset 0 starts bank 6, only banks 1, 3, 4, 6, 7, no stray bytes, `bank_bins.cfg` lists each dataset/codeset once in its bank; a layout that fits only in a non-input order; codeset over 16 KB, 5 codesets, datasets over the free space, one dataset over 16 KB die |
-| T-banktool-02 | P2 | deterministic `bank_bins.cfg`; gaps in dataset numbering handled or rejected. As built: `PERL_HASH_SEED` 0–5 give the same bank binaries and `dataset_info.asm`, and the same `bank_bins.cfg` — XFAIL D-47 (line order follows hash order); datasets 0, 1, 3: handled (exit 0, no warnings, correct layout, `bank_bins.cfg` lists only them) or rejected with a message — XFAIL D-48 (laid out with Perl warnings, dataset 2 listed and given a 0-byte entry) |
-| T-banktool-03 | P2 | 12 datasets (sizes from `tests/dataset_bank_optimizer`, now `misc/experiments/dataset_bank_optimizer`, copied to `tests/tools/fixtures/banktool/dataset-sizes.txt`) complete within a time limit (5 s; the run is killed at the limit, so the test takes 5 s while D-15 is open) — XFAIL D-15. As built (#194): the 12 fixture sizes plus 4 datasets of 1000 bytes, limit 3 s: they fit in the input order, so a search that stops at the first valid layout takes about 0.1 s, while the full search is 16! orders (days; 12! takes about 5 s, which made the 12-dataset run race the limit), so the verdict does not depend on machine speed or load; the run is killed at the limit, so the test takes 3 s while D-15 is open |
-| T-loader-01 | P1 | asm loader for synthetic bank/SUB sets: load order matches TAP order, sizes, swap vs compress code paths. As built: the generated asm's main flow is interpreted into a trace (bank switches, `LD_BYTES` loads with size/address/A/carry and the `jp nc,to_basic` check, swaps, decompressions, SUB calls with interrupts disabled, final jump) and compared with the trace expected from the inputs; org 0x8000/0x5E00; helper routines only when needed; the file assembles with `z88dk-z80asm` (SKIP if absent); 128K with every SUB kind (decimal, `0x`, `$` addresses), no SUBs, swap only, compress only; 48K |
-| T-loader-02 | P2 | SUB overlap checks: touching ranges accepted, overlapping rejected, SUBs checked against loader/main/banks — XFAIL D-16. As built: no bank case (on 128K, banks are loaded into pages 1, 3, 4, 6, 7 and SUBs with page 0 at 0xC000, so they cannot overlap); a compressed SUB whose decompressed range starts below a later SUB and covers it is not rejected — XFAIL D-49 |
-| T-make-01 | P2 | `Makefile-128` packages each SUB compressed exactly when its own `SINGLE_USE_BLOB` line has `COMPRESS=1` — XFAIL #212 (D-90). As built (task 38, #161): the `sub_%.tap` rule runs alone in a temporary directory (`Makefile-128` and `Makefile.common` linked from the repository, a `Game.gdata` and fake `sub_<name>.bin`/`.bin.zx0`), and each one-block TAP's data is compared with the two files: `abc` (`COMPRESS=1`) and `ef` (plain) pass; `ab` (a prefix of `abc`) and `cd` (plain, with a commented-out `COMPRESS=1` line for the same name) are XFAIL #212; with the issue's fix applied to a scratch copy (`grep -hiE '^[[:space:]]*SINGLE_USE_BLOB'` and `grep -iE 'NAME=$*([[:space:]]\|$$)'`) all four pass. The `sub_%.bin` rule makes the same decision (an extra `.zx0`, harmless alone) and is not run (it builds the SUB). SKIP without `z88dk-appmake` |
-| T-bfgen-01 | P2 | `generate_banked_function_defs.pl`: table and IDs for `etc/rage1-config.yml`; an unsupported signature in a fixture YAML is rejected at generation time — XFAIL D-35 (the script takes no arguments and reads its config from a fixed path, so the test runs it in a temporary copy of the tree). As built: three feature sets (none, all build dependencies, `TRACKER` only); externs, table order, IDs, `BANKED_FUNCTION_MAX_ID` and call macros; supported signatures are those with a trampoline in `memory.h`; fixture `tests/tools/fixtures/bfgen/unsupported-signature.yml` (`a16_a16_r8`), accepted with `a16` |
+| T-banktool-01 | P1 | synthetic datasets/codesets in a temp dir: banks ≤ 16384, no overlapping offsets, offsets match bytes in `bank_N.bin`, codesets in the expected bank, impossible layouts die with a message. As built: bank 4 starts with `banked_code.bin`, codeset 0 starts bank 6, only banks 1, 3, 4, 6, 7, no stray bytes, `bank_bins.cfg` lists each dataset/codeset once in its bank; a layout that fits only in a non-input order; codeset over 16 KB, 2 codesets (one bank in `codeset_valid_banks`, #244), datasets over the free space, one dataset over 16 KB die |
+| T-banktool-02 | P2 | deterministic `bank_bins.cfg`; gaps in dataset numbering handled. As built: `PERL_HASH_SEED` 0–5 give the same bank binaries and `dataset_info.asm`, and the same `bank_bins.cfg` (was XFAIL D-47, fixed in #188: passes); datasets 0, 1, 3 and 1, 2 are handled (was XFAIL D-48, fixed in #189: passes): exit 0, nothing on stderr, correct layout and `dataset_info` entries for the datasets present, `bank_bins.cfg` lists only them, and `dataset_info` keeps one entry per number up to the highest, because the engine indexes it by dataset number; the missing number (2, or 0) has the entry of the lowest dataset present (0, or 1), because `init_datasets()` always activates dataset 0 and must decompress a valid dataset |
+| T-banktool-03 | P2 | 12 datasets (sizes from `tests/dataset_bank_optimizer`, now `misc/experiments/dataset_bank_optimizer`, copied to `tests/tools/fixtures/banktool/dataset-sizes.txt`) complete within a time limit (5 s; the run is killed at the limit, so the test takes 5 s while D-15 is open) — XFAIL D-15. As built (#194): the 12 fixture sizes plus 4 datasets of 1000 bytes, limit 3 s: they fit in the input order, so a search that stops at the first valid layout takes about 0.1 s, while the full search is 16! orders (days; 12! takes about 5 s, which made the 12-dataset run race the limit), so the verdict does not depend on machine speed or load; the run is killed at the limit. D-15 fixed in #230: the run passes in about 0.1 s; two sets of 16 datasets with no layout (16 x 5000 bytes, over the 73920 bytes free; one dataset of 16500 bytes, bigger than a bank, and 15 of 1000) must fail with "no dataset layout possible" within the same limit |
+| T-loader-01 | P1 | asm loader for synthetic bank/SUB sets: load order matches TAP order, sizes, swap vs compress code paths. As built: the generated asm's main flow is interpreted into a trace (bank switches, `LD_BYTES` loads with size/address/A/carry and the `jp nc,to_basic` check, swaps, decompressions, SUB calls with interrupts disabled, final jump) and compared with the trace expected from the inputs; org 0x8000/0x5E00; helper routines only when needed; the file assembles with `z88dk-z80asm` (SKIP if absent); 128K with every SUB kind (decimal, `0x`, `$` addresses), no SUBs, swap only, compress only; 48K; the target is loadertool's `-t` option, not the gdata's `ZX_TARGET`: forced 128K over a 48K gdata and forced 48K over a 128K gdata (D-31, #246); a missing or invalid `-t` exits with the usage message; a `SINGLE_USE_BLOB` value containing `=` is kept whole (D-111, fixed by #272: a SUB `NAME=a=b` is the one in `sub_a=b.bin`); the loader's first acts after `di` save BASIC's SP in `to_basic_sp` and set SP to the main start, and `to_basic` restores the saved SP before its `ret` (D-112, #275); the loads call the loader's own `LD_BYTES` routine, the ROM prologue (`inc d`, `ex af,af'`, `dec d`, `ld a,0x0f`, `out (0xfe),a`) and `jp 0x0562`, nothing refers to the ROM entry 0x0556, the first instruction is `di` and no load re-enables interrupts, and the border is restored from BORDCR after the last load (D-128, #297); interrupts are disabled at every swap, decompression and SUB call, checked on its own (D-126, #274) |
+| T-loader-02 | P2 | SUB overlap checks: touching ranges accepted, overlapping rejected, SUBs checked against loader/main/banks — was XFAIL D-16, fixed (#231), passes. As built: touching load ranges and a decompressed range touching a later SUB are accepted; a SUB loaded or decompressed over the loader ([loader ORG, main start): 0x8000 on 128K, 0x5E00 on 48K) or over the main binary is rejected, a swapped SUB's ORG range is rejected over the loader and accepted over main (the loader loads main first, then loads and runs the SUBs; the swap back restores main); no bank case (on 128K, banks are loaded into pages 1, 3, 4, 6, 7 and SUBs with page 0 at 0xC000, so they cannot overlap); a compressed SUB whose decompressed range starts below a later SUB and covers it was not rejected (D-49), fixed (#190): it is rejected with a message naming both SUBs, also over a later compressed SUB's load range; decompression over an earlier SUB or over the ORG range of a later swapped SUB is accepted; a SUB whose load range, decompressed range or swapped ORG range ends exactly at the loader ORG (0x8000), and a 48K one loaded up to 0x5E00, is accepted, and the loader sets SP to the main start before its first load: the BASIC stack right below the loader is left behind (D-112, fixed: #275) |
+| T-loader-03 | P1 | the asm loader fits below the main binary (D-124, #273): `loadertool.pl -c <asmloader.bin> -t <48\|128>` accepts a loader of main start - loader ORG - stack reserve bytes and rejects one byte more, on 48K (0x5E00, main 0x5F00) and 128K (0x8000, main at `base_code_address` of `interrupts_128` in `etc/rage1-config.yml`), reserve 6 on both (20 and 38 until D-128 was fixed, #297), with a message giving loader size, ORG, reserve, main start, room and bytes over; a missing binary and a missing `-t` are rejected; `Makefile-48` and `Makefile-128` run the check right after assembling the loader; 48K loaders generated for 1 to 14 SUBs and assembled with `z88dk-z80asm` (SKIP if absent) are accepted exactly when they fit, with the size in the message, and enough SUBs do not fit (D-125, #281) |
+| T-make-01 | P2 | `Makefile-128` packages each SUB compressed exactly when its own `SINGLE_USE_BLOB` line has `COMPRESS=1`; D-90 fixed (#212). As built (task 38, #161): the `sub_%.tap` rule runs alone in a temporary directory (`Makefile-128` and `Makefile.common` linked from the repository, a `Game.gdata` and fake `sub_<name>.bin`/`.bin.zx0`), and each one-block TAP's data is compared with the two files: `abc` (`COMPRESS=1`) and `ef` (plain) pass; `ab` (a prefix of `abc`) and `cd` (plain, with a commented-out `COMPRESS=1` line for the same name) were XFAIL #212 (D-90) and pass since its fix (`grep -hiE '^[[:space:]]*SINGLE_USE_BLOB'`, then `sed 's://.*$$::'`, then `grep -iE 'NAME=$*([[:space:]]\|$$)'`, in both rules); trailing `//` comments, which datagen and loadertool strip anywhere on a line: `gh` (plain, with a trailing `// COMPRESS=1`) and `yy` (plain, named only in the trailing comment of compressed `ij`) are packaged plain, `ij` (`COMPRESS=1// ...`) compressed; `SUB_DIRS` and `SUB_BINS` (`Makefile.common`) list each SUB once, in `Game.gdata` order, without the `NAME=yy` of `ij`'s trailing comment — was D-121 (a second `sub_yy`), fixed by #295. The `sub_%.bin` rule makes the same decision with the same grep (an extra `.zx0`, harmless alone) and is not run (it builds the SUB). SKIP without `z88dk-appmake` |
+| T-make-02 | P2 | `section-check` (`tools/check_mmap_sections.sh`) and `lowmemcheck` (`tools/lowmemsym.pl`) fail the build on a finding, and `section-check` follows `mmap.inc`'s `include` files; D-22 fixed (#237). As built: the two rules run alone in a temporary directory (`Makefile-128`, `Makefile.common`, `mmap.inc` and `tools/` linked from the repository) on a fake `main.map`: `-include` (sections of `mmap.inc` and of its z88dk `clib_*.inc` files, such as `code_alloc_malloc`, `code_arch`) exits 0 without findings; `-section` (plus an undeclared `code_planted`) exits non-zero and names it; `-prefix` (plus `code_l_s`, a prefix of the declared `code_l_sdcc`) is a finding too (whole-name match); `-install` runs the script with `ZCCCFG` unset and `zcc` in `<prefix>/bin`, z88dk's files in `<prefix>/share/z88dk` (the `make install` layout, fake `clib_*.inc`): exit 0, no finding; `-nolib`, the same without `<prefix>/share/z88dk`, exits 1 naming the missing directory; `-lowmem` (`ALL_LOWMEM_SYMBOLS` below 0xC000) exits 0 with `OK`; `-lowmem-high` (one at 0xC012) exits non-zero and names it. Before #237 `-include` and both failure cases failed. SKIP without `zcc` |
+| T-bfgen-01 | P2 | `generate_banked_function_defs.pl`: table and IDs for `etc/rage1-config.yml`; an unsupported signature in a fixture YAML is rejected at generation time — was XFAIL D-35, fixed (#250), passes (the script takes no arguments and reads its config from a fixed path, so the test runs it in a temporary copy of the tree). As built: three feature sets (none, all build dependencies, `TRACKER` only); externs, table order, IDs, `BANKED_FUNCTION_MAX_ID` and call macros; supported signatures are those with a trampoline in `memory.h`; fixture `tests/tools/fixtures/bfgen/unsupported-signature.yml` (`a16_a16_r8`), accepted with each `memory.h` signature (`a16`, `a16_a8_r8`) with nothing on stderr; rejected (exit non-zero, a message naming the function and the signature, no table or header written) as it is and with `a8`, `a16_r8`, `a16_a8`, `r8`, `A16`, and also when the function has a `build_dependency` not in `features.h` |
 
 ### 5.4 mapgen, btilegen, png2scr, tapdump
 
 | ID | Pri | Test |
 |---|---|---|
-| T-mapgen-01 | P1 | golden: `games/mapgen` inputs → outputs equal the checked-in `.gdata` and check-map PNG. As built: `btilegen.pl` + `mapgen.pl` run with the `build-mapgen` command lines in a temporary `game_data` holding only the inputs (demo map + tileset); the set of written files and their bytes must equal the checked-in ones (the other two check maps in `games/mapgen/game_data/check/` are not what the current mapgen writes for their maps, with or without `--auto-hotzones`, and are not compared). The golden is validated with GD and the documented formats only: each screen rebuilt from its BTILE placements equals the map, the rest is black or the hotzone colour; BTILE definitions match the `.tiledef`; MAPDEF metadata; hotzone pairs across borders with warp rules putting the hero just outside the linked hotzone; the check map recomputed from the gdata. Auto hotzones covering only background is not asserted (T-mapgen-02); the golden and the count of 14 border hotzones encode D-51 (4 of them are on the 2 walled demo borders), so fixing D-51 changes both. Deviation from §3.3: `UPDATE_REFS=1` does not apply; the golden is `games/mapgen/game_data` itself, regenerated in place by `make build-mapgen` (also run by `make all-test-builds`), then reviewed and committed |
-| T-mapgen-02 | P2 | option handling and errors (missing tileset, map size not a multiple of the screen size, unknown tile). As built: a small tileset cut from `test-tiles.png` and maps drawn with GD; usage and range errors, `.tiledef` or PNG missing, map size errors, MAPDEF screen outside the map; `--game-area-top/left`, `--generate-check-map`, drawn hotzone split across a border with warp rules, `--hotzone-color`, `--auto-hotzone-width`. XFAIL D-50 (#191): an unknown cell is dropped silently (exit 0); XFAIL D-51 (#192): `--auto-hotzones` adds hotzones on a fully walled border (the background is never checked) |
+| T-mapgen-01 | P1 | golden: `games/mapgen` inputs → outputs equal the checked-in `.gdata` and check-map PNG. As built: `btilegen.pl` + `mapgen.pl` run with the `build-mapgen` command lines in a temporary `game_data` holding only the inputs (demo map + tileset); the set of written files and their bytes must equal the checked-in ones (the other two check maps in `games/mapgen/game_data/check/` are not what the current mapgen writes for their maps, with or without `--auto-hotzones`, and are not compared). The golden is validated with GD and the documented formats only: each screen rebuilt from its BTILE placements equals the map, the rest is black or the hotzone colour; BTILE definitions match the `.tiledef`; MAPDEF metadata; hotzone pairs across borders with warp rules putting the hero just outside the linked hotzone; the check map recomputed from the gdata. Auto hotzones lie only over holes: 12 border hotzones, one on each side of the 6 holes of the 7 shared borders (the 2 demo borders walled end to end get none since D-51 was fixed (#192), which removed 4 of the former 14); that they cover only background is asserted in T-mapgen-02. Deviation from §3.3: `UPDATE_REFS=1` does not apply; the golden is `games/mapgen/game_data` itself, regenerated in place by `make build-mapgen` (also run by `make all-test-builds`), then reviewed and committed |
+| T-mapgen-02 | P2 | option handling and errors (missing tileset, map size not a multiple of the screen size, unknown tile). As built: a small tileset cut from `test-tiles.png` and maps drawn with GD; usage and range errors, `.tiledef` or PNG missing, map size errors, MAPDEF screen outside the map; `--game-area-top/left`, `--generate-check-map`, drawn hotzone split across a border with warp rules, `--hotzone-color`, `--auto-hotzone-width`; an unknown cell is an error naming its cell and pixel position (non-zero exit), a cell half covered by a drawn hotzone is accepted (was XFAIL D-50, fixed (#191), passes); `--auto-hotzones` puts hotzones only over holes of the background colour: none on a fully walled border, one each side over the gap only on a border with one gap (with its warp rules), none when `--auto-hotzone-bgcolor` is not the gap's colour (was XFAIL D-51, fixed (#192), passes); `KEY=VALUE` values containing `=` are kept whole (D-111, fixed by #272): a MAPDEF `title=a=b` gives `TITLE "a=b"`, and a `GAME_CONFIG` `CRUMB_TYPE NAME=a=b` matches a crumb BTILE of tiledef `type=a=b` |
 | T-btilegen-01 | P2 | golden on `test-tiles.png`. As built: the golden is the checked-in `games/mapgen/game_data/btiles/autobtiles.gdata` (written by `build-mapgen`); each block is checked against the `.tiledef` parsed by the test (cells × 8, region inside the PNG); two PNG arguments, usage and missing `.tiledef` errors. Deviation from §3.3: `UPDATE_REFS=1` does not apply; `make build-mapgen` rewrites the golden in place, then it is reviewed and committed |
-| T-png2scr-01 | P2 | output is 6912 bytes with correct pixel/attribute layout for a synthetic image. As built: a sparse image whose whole SCR is computed by hand from the screen address arithmetic, and a dense 768-cell image whose SCR is rendered back pixel by pixel and compared with the image (cells with black have PAPER black); run with hash seeds 0 and 1, equal outside 8 tie cells; tie cells XFAIL D-40 (#181); size and missing-file errors |
+| T-png2scr-01 | P2 | output is 6912 bytes with correct pixel/attribute layout for a synthetic image. As built: a sparse image whose whole SCR is computed by hand from the screen address arithmetic, and a dense 768-cell image whose SCR is rendered back pixel by pixel and compared with the image (cells with black have PAPER black); run with hash seeds 0 and 1: every cell, the 8 tie cells included, renders right and the outputs are equal (tie cells were XFAIL D-40; fixed by #181); size and missing-file errors |
 | T-tapdump-01 | P3 | parses a checked-in fixture TAP correctly (B-11 depends on it) |
 
 ### 5.5 Coverage checker
@@ -1308,7 +1339,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
-| T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run. Each check reacts to a mutated copy of its script |
+| T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run; `check.pl` (#265) FAILs a P-01 figure over the threshold on a build of the budgets' toolchain or of an unnamed one, reports it SKIP on a build of another toolchain, and fails on budgets without a `toolchain` line. Each check reacts to a mutated copy of its script |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
 deliberate code write, IV-table write, jump to 0 and panic) before the
@@ -1326,7 +1357,7 @@ guards are relied on.
 | `hero` | movement, steps, clamping, obstacles, animation, steady frame, startup position | int_step @ all four; frac_step @ 48:sp1 | int_step@48:sp1 |
 | `damage` | lives, LIVES_AREA, simple and advanced damage, health display, harmful tiles | simple, advanced @ 48:sp1 128:sp1 | both @48:sp1 |
 | `enemy` | LINEAR movement, bounce, sequences, active/inactive, colour | base @ all four | base@48:sp1 |
-| `bullet` | firing, bullets, weapon gating | always @ 48:sp1 48:jsp 128:sp1; right31 @ 48:sp1 128:sp1; autofire, weapon_item @ 48:sp1 | all four variants @48:sp1 |
+| `bullet` | firing, bullets, weapon gating | always @ 48:sp1 48:jsp 128:sp1; right31, topbot @ 48:sp1 128:sp1; autofire, weapon_item @ 48:sp1 | all five variants @48:sp1 |
 | `map` | screens, hotzones, warps, titles, background, per-screen state, datasets per screen | base @ 48:sp1 128:sp1 128:jsp; lost_warp @ 48:sp1; home_btile @ 128:sp1 (D-57, task 28) | base@128:sp1 |
 | `btile` | tile-type map, draw/remove, animated, enable/disable, harmful | map2bit @ 48:sp1 48:jsp 128:sp1; map8bit (with CRUMBS) @ 48:sp1 128:sp1; nostate @ 48:sp1 | map2bit@48:sp1, map8bit@48:sp1 |
 | `inventory` | items, inventory area, crumbs | base @ 48:sp1 128:sp1 | base@48:sp1 |
@@ -1374,10 +1405,10 @@ subsystem programs own the end-to-end effect (for example `map` owns
 |---|---|---|---|
 | U-collision-01 | P1 | rt | `collision_check` truth table on crafted boxes: separated, touching, overlap of 1..6 px on each side — checks the `COLLISION_TOLERANCE` (2 px per side) boundary exactly |
 | U-collision-02 | P1 | scn | hero walks into an active enemy → `hero_handle_hit` reached exactly once per collision |
-| U-collision-03 | P1 | scn | a bullet overlapping two enemies kills one enemy and `active_bullets` decrements once (D-04) |
+| U-collision-03 | P1 | scn | a bullet overlapping two enemies kills one enemy and `active_bullets` decrements once (D-04); the killed enemy stays dead through `ENABLE_ENEMY` (#174) |
 | U-collision-04 | P2 | scn | inactive enemies never collide |
 | U-collision-05 | P2 | rt | pure helpers: `pixel_to_cell_coord` / `cell_to_pixel_coord` over their whole range (including cell 32, the D-12 oracle) and `hotzone_is_inside`. This is the home copy; on 128K the bullet code uses the banked copy in `engine/banked_code/128/util.c`, covered by U-bullet-03 @128:sp1 |
-| U-collision-05-cell32 | P2 | rt | the D-12 oracle of U-collision-05 as a case of its own (§3.3): `cell_to_pixel_coord(32)` is 256; XFAIL D-12 |
+| U-collision-05-cell32 | P2 | rt | the D-12 oracle of U-collision-05 as a case of its own (§3.3): `cell_to_pixel_coord(32)` is 256; was XFAIL D-12 (fixed by #227: PASS) |
 
 As built (task 7): U-collision-01 and U-collision-05 (with -cell32) are `rt`
 cases run in `USER_INIT` (they need no game state); the program ends at the
@@ -1406,12 +1437,16 @@ first position where the overlap reaches 5 px by the U-collision-01 rule
 (x 86, from 84; y 126, from 124); no life is lost in the 100 iterations
 after. U-collision-03 runs last (§3.3): a bullet fired at two enemies at the
 same place must kill one, `enemies_killed` +1 and `active_bullets` 1 → 0;
-both die and `active_bullets` wraps to 255 (`got=2`), XFAIL D-04 on all four
-targets. Each case was shown to fail on a mutated scratch copy of the engine
-(a double `hero_handle_hit()` call, `COLLISION_TOLERANCE` 1, no hero
-collision check, the active-enemy test removed from the hero and from the
-bullet loop), and a `break` after the kill (the fix of D-04) turns
-U-collision-03 into XPASS.
+before #221 both died and `active_bullets` wrapped to 255 (`got=2`), XFAIL
+D-04 on all four targets; it passes on all four since the fix. Since #174
+it also checks that the killed enemy's state is `F_ENEMY_KILLED` and that
+`ENABLE_ENEMY` on it (called directly; a rule that never fires,
+`game_data/flow/Rules.gdata`, makes datagen compile it) leaves it dead and
+`enemies_alive` unchanged. Each case
+was shown to fail on a mutated scratch copy of the engine (a double
+`hero_handle_hit()` call, `COLLISION_TOLERANCE` 1, no hero collision check,
+the active-enemy test removed from the hero and from the bullet loop), and a
+`break` after the kill (the fix of D-04) turns U-collision-03 into XPASS.
 
 As built (#207): the `USER_GAME_LOOP` hook ends with a `HALT`, in the
 lockstep model of `damage` (§6.5), so one iteration is one movement tick on
@@ -1433,12 +1468,13 @@ hit on enemies below y 100 fails check 20.
 |---|---|---|---|
 | U-hero-01 | P1 | scn | each direction: every position change equals the configured step (integer, and 8.8 fixed point for `frac_step`, e.g. 1.5 px), or a shorter step ending exactly at the game-area limit — in-guest per-iteration oracle |
 | U-hero-02 | P1 | scn | diagonal moves use the diagonal steps (`HSTEP_DIAG/VSTEP_DIAG`); over a long run the speed magnitude equals the single-axis speed within 1 px |
-| U-hero-03 | P1 | scn | game-area clamping: the hero reaches exactly `LEFT*8` and `TOP*8`, and right/bottom limits that match datagen's `HERO_MOVE_XMAX/YMAX` (D-07; case `U-hero-03-rb`, `SKIP #169` until decided, Q6d) |
-| U-hero-04 | P1 | scn | obstacles block movement on each side and diagonally into corners |
+| U-hero-03 | P1 | scn | game-area clamping: the hero reaches exactly `LEFT*8` and `TOP*8`, and exactly datagen's `HERO_MOVE_XMAX/YMAX` on the right and bottom, the hero flush with the area's last pixel (D-07, fixed by #169; case `U-hero-03-rb`, Q6d); `U-hero-03-wrap` (`wide`: `GAME_AREA TOP=0 LEFT=0 RIGHT=31`, steps wider than the hero): a step that would take the hero past a screen edge stops it at the limit instead of wrapping it around to the other side (D-110) |
+| U-hero-04 | P1 | scn | obstacles block movement on each side and diagonally into corners; `U-hero-04-wrap` (`wide`): a diagonal move is checked for obstacles where its diagonal step takes the hero, not one straight step away, past the screen edge at the other side of the row (D-123) |
 | U-hero-05 | P2 | scn | animation: the visible frame (`last_frame_ptr`) advances every `delay` moves and does not change while blocked (the internal `current_frame` keeps counting with input, by design); sequence restarts on direction change; steady frame set once when input stops |
 | U-hero-06 | P2 | scn | a warp before the hero's first move still draws a valid hero frame (D-08) |
-| U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09; `SKIP #170` until decided, Q6e) |
+| U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09, fixed by #170; Q6e) |
 | U-hero-08 | P2 | scn | per-screen `HERO STARTUP_XPOS/YPOS` used on game start and after a death |
+| U-hero-09 | P2 | scn | tile checks (item pickup) cover every cell the hero overlaps: an item first overlapped by 1 px of the hero's right side, and one by its bottom side, off the cell grid, is picked up in that iteration (D-109, fixed by #264) |
 
 As built (task 24): every case is a scenario driven by the guest
 (`tests/units/hero/game_src/hero_tests.c`): the `USER_GAME_LOOP` hook runs
@@ -1463,7 +1499,7 @@ from datagen's documented formula `H²/√(H²+V²)`, `V²/√(H²+V²)` truncat
 the screen cells. Details:
 U-hero-01: per move, each axis with input changes by exactly the step, or
 by less only when it ends at the limit (left/top `LEFT*8`/`TOP*8`;
-right/bottom either side of D-07, 231/232 and 159/160), and nothing moves
+right/bottom 232 and 160, D-07 fixed by #169), and nothing moves
 without an engine move; `xmax`/`ymax` follow the position; the four
 single-axis phases stop at their limits. U-hero-02: the same per move with
 the diagonal steps (up+right, down+left); each diagonal phase has at least
@@ -1472,8 +1508,9 @@ the diagonal steps (up+right, down+left); each diagonal phase has at least
 VSTEP, where datagen's diagonal speed equals neither step, so `frac_step`
 checks the steps only). U-hero-03: x = 8 and y = 8 exactly after the left,
 up and diagonal phases. `U-hero-03-rb`: the stop positions of the right and
-down phases against datagen's `HERO_MOVE_XMAX/YMAX` (232, 160); reports
-`SKIP #169` with the measurement (today `got=59295` = 231 << 8 | 159).
+down phases equal 232 and 160, computed from `GAME_AREA`, and datagen's
+`HERO_MOVE_XMAX/YMAX` equal them too (D-07, fixed by #169; before the fix
+the engine stopped at `got=59295` = 231 << 8 | 159).
 U-hero-04: a 2×2-cell block approached from each side and a concave
 corner (the block and a second one) entered diagonally; the hero never
 overlaps an obstacle, and stops with a gap of 0 px or more and less than
@@ -1484,14 +1521,52 @@ every 3 moves (the first change after a restart within 3), does not change
 while blocked; at each release the steady frame of the last direction
 (`STEADY_FRAMES` set to frames outside each walk sequence) is set with a
 redraw, once. U-hero-06 (`int_step`): at the warp, `last_frame_ptr` (what
-`hero_draw()` drew) is one of the hero's frames: NULL, XFAIL D-08 on all
-four targets. U-hero-07 (`int_step`): the iterations between the first
+`hero_draw()` drew) is one of the hero's frames: before #224 it was NULL,
+XFAIL D-08 on all four targets; it passes on all four since the fix. U-hero-07 (`int_step`): the iterations between the first
 overlap of the item cell (approached from below, so the extra SP1 row and
-column of D-19 do not matter) and the pickup; reports `SKIP #170` with the
-measurement (today 1 iteration). U-hero-08 (`int_step`): the hero starts at
+column of D-19, fixed by #234, never mattered) and the pickup, which must
+be 0: before #170 it was 1 (`SKIP #170` with the measurement), since #170
+it PASSes on all four targets. U-hero-08 (`int_step`): the hero starts at
 `Screen01`'s position, and after `hero_handle_hit()` on `Screen02` it is at
-`Screen02`'s (both differ from the warp destination). Each case family was
-shown to fail on a mutated scratch copy of the engine.
+`Screen02`'s (both differ from the warp destination). U-hero-09
+(`int_step`, #264): as U-hero-07, with two more items on `Screen02`: GemR
+(row 2, col 14) approached from the left from x 81, y 12, and GemD (row 10,
+col 4) from above from x 28, y 49; the odd starts make the first overlap
+1 px of the hero's right (x 97) and bottom (y 65) side, a cell the old
+`HEIGHT >> 3` × `WIDTH >> 3` footprint from the top left cell did not
+reach. Both delays must be 0; on the engine before #264 the case failed
+on both checks, `check=2 got=4` (48:sp1, host build: the pickup came 8 px
+later, when the hero's top left cell moved on). Every
+other path of the program, on both variants, stays clear of the three
+items. Each case family was shown to fail on a mutated scratch copy of the
+engine.
+`U-hero-03-wrap` (`wide`, @48:sp1 and @128:sp1; D-110): `GAME_AREA TOP=0
+LEFT=0 BOTTOM=21 RIGHT=31` and `HSTEP 24`, `VSTEP 24` (wider than the
+16 px hero; diagonal 16.97 px, 4344 in 8.8), its own four phases only:
+right from x 237 (237 + 24 is past x 255), left from x 3, up from (60, 3),
+up+left from (3, 3). Every move is checked as in U-hero-01/-02 (a full
+step, or a shorter one ending at the limit; `xmax`/`ymax` follow the
+position). Those checks miss a right or down wrap (the old position plus
+the step wraps in 16 bits as the engine's does), so a move the wrong way
+on an axis with input also fails (checks 40, 41), and the hero is put
+back before it is drawn past the screen edge. Each phase must stop at the
+limit (x 240, x 0, y 0, (0, 0)) after one move (each starts one step or
+less short of it); a hero that wraps keeps moving, so a phase also ends
+after 40 moves. Before #267's fix (wide@48:sp1, host build) the case
+failed, `check=1 got=1 want=257` (255 failures; the first one reported:
+up+left from x 3 the hero wrapped to x 242, its `xmax` to 1). Each of the
+three wrap checks disabled alone in a scratch copy of the fixed engine
+fails the case too: right `check=40 got=1280 want=60672` (a step from
+x 237 to x 5), left `check=1 got=1 want=257` (as above), up `check=2
+got=1 want=257` (the same on y).
+`U-hero-04-wrap` (`wide`, @48:sp1 and @128:sp1; D-123): a fifth phase,
+down+left from (20, 156), x between the diagonal step (16.97 px) and the
+straight one (24 px), its rows (20-21 after the first move) next to wall
+W31 (row 20, column 31, inside `wide`'s game area only): the hero must
+reach (0, 160) in two moves (3.03, then 0); the hero never overlaps an
+obstacle (as U-hero-04). Before #292's fix (wide@48:sp1, host build)
+the case failed, `check=30 got=5120` (2 checks failed): the hero did not
+leave x 20, the straight step's check having read W31 at column 31.
 
 ### 6.5 `damage`
 
@@ -1502,6 +1577,9 @@ shown to fail on a mutated scratch copy of the engine.
 | U-damage-03 | P1 | scn | `advanced`: health −`ENEMY_DAMAGE` per hit, `E_HERO_WAS_HIT`, no further enemy hits for `IMMUNITY_PERIOD` immunity ticks (counted in game-loop movement ticks), health display function called |
 | U-damage-04 | P1 | scn | `advanced`: HARMFUL tiles respect immunity (D-06) |
 | U-damage-05 | P2 | rt | health arithmetic in `hero_handle_hit` (home code) at the boundaries (max health, health ≤ 0) |
+| U-damage-06 | P1 | scn | `simple` and `advanced`: with 1 life, a HARMFUL-tile hit and an enemy hit in the same tick end the game with lives at 0, never wrapping to 255, and the hero and the enemy are not reset (D-103) |
+| U-damage-07 | P1 | scn | `simple` and `advanced`: with 1 life, an `END_OF_GAME` action and a HARMFUL-tile hit in the same tick, in both orders (a `GAME_LOOP` rule before the hit, an `__EVENTS__` rule on its `E_HERO_DIED` after it), end the game through the `GAME_END` function, never the `GAME_OVER` one, with lives at 0 (D-107) |
+| U-damage-08 | P2 | scn | `simple`: the LIVES_AREA display draws only the lives btiles that start inside the area, the last one clipped at the area's right edge; the screen shows what it showed before the fix (#266) |
 
 As built (task 25): `tests/units/damage/game_src/damage_tests.c`. The
 `USER_GAME_LOOP` hook runs a list of phases, puts the hero where a phase
@@ -1520,12 +1598,12 @@ the screens. The LIVES_AREA is read from screen memory: one `Live` btile
 column 1, the rest of the area blank in `DEFAULT_BG_ATTR`.
 Variant `simple` (U-damage-01, -02; `Screen02` and a `GAME_LOOP` rule that
 warps there on user flag 0x01 are in `variants/simple/`; a warp asked from
-the hook would be lost, D-03): U-damage-02 first sets lives to 1 and puts
+the hook was lost before #220, D-03): U-damage-02 first sets lives to 1 and puts
 the hero on a 2×2 HARMFUL block (lives must end at 0 with `F_GAME_OVER`;
-today 255), then on `Screen02`, whose start position is on another 2×2
+255 before #222), then on `Screen02`, whose start position is on another 2×2
 HARMFUL block, puts the hero (3 lives) on a third one: each hit tick must
 cost exactly one life, with the hero at the start after the hits it
-survives, and the game must end after 3 hit ticks (today all three lives go
+survives, and the game must end after 3 hit ticks (before #222 all three lives went
 in the first tick: after a hit `hero_reset_position()` moves the sprite and
 the cell loop goes on reading the cells under the new position). Each part
 ends in a game over, after which the hook calls `rt_reset_game()` (it
@@ -1551,8 +1629,43 @@ the impact). U-damage-04 (last; D-06): after an enemy hit the hero is put
 on the 2×2 HARMFUL block; no damage may come before `IMMUNITY_PERIOD` ticks
 from the hit, and the first must come at `IMMUNITY_PERIOD` or one tick later
 (the order of the tile check and the countdown within a tick is not
-specified); today it comes one tick after the hit. XFAIL `U-damage-02:D-05`
-and `U-damage-04:D-06` on both targets. No case touches `INC_LIVES` (#175).
+specified); before #223 it came one tick after the hit. XFAIL `U-damage-04:D-06`
+and `U-damage-02:D-05` on both targets until #223 and #222, now PASS. No case touches `INC_LIVES` (#175).
+U-damage-06 (#256, D-103) runs first in both variants: lives 1 (in
+`advanced` also health `ENEMY_DAMAGE − 1`, so each hit is a death), the hero
+put on the 2×2 HARMFUL block and the enemy put on the hero (the hook moves
+its position, `xmax`/`ymax` with it). In the next iteration the tile check
+(hero actions) ends the game and the collision check then finds the enemy
+on the hero. The iteration must end with lives 0, `F_GAME_OVER`, only
+`E_HERO_DIED`, the hero still on the block and the enemy still on the
+block's row (a second hit would take the "lives left" branch: hero and
+enemy back at their start). An event bit cannot count the hits, so the
+"one `E_HERO_DIED`" of the issue is checked by what a second hit does.
+Then `rt_reset_game()`, and the next case starts in the iteration after
+(the reset's `F_GAME_START` redraws the screen and resets the enemy at the
+end of the hook's own iteration).
+U-damage-07 (#262, D-107) runs last in both variants, after the others
+have been reported; it ends the game it starts in (`F_GAME_OVER`) and runs
+each order in a new game (third iteration). Lives 1 (in `advanced` also
+health `ENEMY_DAMAGE − 1`), the hero put on the HARMFUL block and a user
+flag set; in the next iteration a rule of `game_data/flow/Ends.gdata` sets
+`F_GAME_END`: order A (flag 0x02), a `Screen01` `GAME_LOOP` rule, before
+the tile check; order B (flag 0x04), an `__EVENTS__` rule on
+`E_HERO_DIED`, after it. The loop must end to the `GAME_END` hook
+(`dmg_game_end`), never the `GAME_OVER` one, with lives 0, `F_GAME_OVER`
+and `F_GAME_END` both set (the hit and the `END_OF_GAME` in one
+iteration). Reported from the hook of order B's game (or at a timeout).
+U-damage-08 (#266) runs first in `simple`, before U-damage-06, in the hook
+of the third iteration: `hero_update_lives_display()` with 3, 10 and 255
+lives with the 1×1 `Live` btile, then with 3 and 255 lives with a 3-column
+btile the hook puts in the `Live` slot of the home assets (the `Live` cell
+three times; the game's btile and 3 lives put back after). `test.jds`
+counts the `btile_draw()` calls between `rt_mark( 0x40 )` and
+`rt_mark( 0x41 )`: 3, 10, 10, 3 and 4 (3 whole 3-column btiles and one
+clipped to its first column fill the 10 cells; before #266, 255 for each
+255-lives display). After `gfx_update()` the area must show 3, 10, 10, 9
+and 10 `Live` cells, the rest blank. The script reports the case at
+`rt_mark( 0x42 )`, with the guest's display checks (`dmg08_fails`).
 Each case was shown to fail on a mutated scratch copy of the engine, and a
 fix of D-05 / D-06 there turns its XFAIL into XPASS.
 
@@ -1562,7 +1675,7 @@ fix of D-05 / D-06 there turns its XFAIL into XPASS.
 |---|---|---|---|
 | U-enemy-01 | P1 | scn | LINEAR movement: the sequence of positions (one per enemy move, sampled in-guest) equals the analytic sequence from `xmin/xmax/ymin/ymax/dx/dy`, including the behaviour at the bounds; `SPEED_DELAY` and `ANIMATION_DELAY` respected (moves and frame changes counted per frame) |
 | U-enemy-02 | P1 | scn | `BOUNCE` reverses at obstacles |
-| U-enemy-03 | P1 | scn | `CHANGE_SEQUENCE_HORIZ/VERT` switch sequences on reversal; `INITIAL_SEQUENCE` used at start; `SEQUENCE_DELAY` respected; omitted `SEQUENCE_DELAY` behaves as the documented default 1 (D-10), and `0` as the documented 256 |
+| U-enemy-03 | P1 | scn | `CHANGE_SEQUENCE_HORIZ/VERT` switch sequences on reversal; `INITIAL_SEQUENCE` used at start; `SEQUENCE_DELAY` respected; omitted `SEQUENCE_DELAY` behaves as the documented default 1 (D-10, fixed #225), and `0` as the documented 256 (D-104, fixed #261) |
 | U-enemy-04 | P2 | scn | `ACTIVE=0` enemies are not drawn, moved or collidable; enabling them later (owner of the end-to-end effect of `ENABLE_ENEMY`) |
 | U-enemy-05 | P2 | scn | after a hero death enemies are back at their start positions with the right first frame; sprite `COLOR` applied |
 
@@ -1595,9 +1708,14 @@ U-enemy-01: a horizontal (`DX=2`), a vertical (`DY=-3`, starting
 upwards) and a diagonal enemy (`DX=-1 DY=2`, `SPEED_DELAY=3`), whose bounds
 are reached exactly; each reaches both bounds of each axis and shows whole
 frames and pauses (`ANIMATION_DELAY` 3, 5, 2). `U-enemy-01-bounds` (a case
-of its own, §3.3): an enemy with `XMIN=16 XMAX=60 INITX=17 DX=4`, so no move
-lands on a bound, must stay inside 16..60 (the documented "the sprite will
-never move outside this rectangle"): it reaches 61 and 13, XFAIL D-55.
+of its own, §3.3): an enemy with `XMIN=16 XMAX=60 INITX=17 DX=4` and
+`YMIN=24 YMAX=46 INITY=32 DY=3`, so no move from the start lands on a bound,
+must stay inside the rectangle (the documented "the sprite will never move
+outside this rectangle"): the step that would cross a bound stops at it, so
+the model (shared with U-enemy-01) checks every position and that both
+bounds of each axis are reached exactly. Before #197 it reached 61 and 13
+(x only then), XFAIL D-55; it passes on all four targets since the fix
+(the engine clamps the position to the bound it crosses, then reverses).
 U-enemy-02: `BOUNCE=1` enemies between two obstacles in a row and in a
 column reverse when they touch them (x 32..72, y 48..104) and never reach
 their own far bounds; a `BOUNCE=0` enemy goes through an obstacle to both of
@@ -1609,8 +1727,13 @@ compared by their frame lists); `SEQUENCE_DELAY=20` (a static enemy) and
 the movers' explicit delays give pauses of exactly that many ticks.
 `U-enemy-03-default` (no `SEQUENCE_DELAY`, documented default 1) and
 `U-enemy-03-zero` (`SEQUENCE_DELAY=0`, documented 256) are cases of their
-own: today both pass from the last frame straight to frame 0 for 256 ticks
-without a pause (`check=22 got=0 want=255`), XFAIL D-10. U-enemy-04: an
+own: before #225 both passed from the last frame straight to frame 0 for
+256 ticks without a pause (`check=22 got=0 want=255`), XFAIL D-10. Since
+#225 (datagen writes the default 1) `U-enemy-03-default` passes on all four
+targets; `U-enemy-03-zero` still failed that way, XFAIL D-104 (the engine
+never entered the pause state for a delay of 0), until #261 (the pause
+counts down in `frame_delay_counter`, decremented before it is tested); it
+passes on all four targets since. U-enemy-04: an
 `ACTIVE=0` enemy keeps its start position and frame and its row band of
 the screen stays empty for 400 ticks; after `ENABLE_ENEMY` it moves as its
 line says and is on the screen. That inactive enemies never collide is
@@ -1620,10 +1743,11 @@ the death every enemy is at `INITX`/`INITY` with `xmax`/`ymax`, its initial
 the attribute INK of three static enemies' cells is their `COLOR` (yellow,
 green, magenta; cyan around). `U-enemy-05-frame` (a case of its own): the
 static enemy with `INITIAL_SEQUENCE=Left` (frames 2, 3) shows frame 2 on the
-screen after the death; the reset draws sprite frame 0 (`got=129`, 0x81),
-XFAIL D-56. Each case family was shown to fail on a mutated scratch copy of
-the engine, and a fix of D-10 (datagen default and the 256-tick pause), of
-D-55 (clamping at the bound) and of D-56 (drawing the initial sequence's
+screen after the death; before #198 the reset drew sprite frame 0
+(`got=129`, 0x81), XFAIL D-56; it passes on all four targets since the
+fix. Each case family was shown to fail on a mutated scratch copy of
+the engine, and a fix of D-10 (datagen default; the 256-tick pause is now D-104), of
+D-55 (clamping at the bound; fixed, #197) and of D-56 (drawing the initial sequence's
 first frame) turns its case into XPASS.
 
 ### 6.7 `bullet`
@@ -1632,8 +1756,8 @@ first frame) turns its case into XPASS.
 |---|---|---|---|
 | U-bullet-01 | P1 | scn | fire in each direction: bullet spawns at the documented offset, moves `dx/dy` every `delay` ticks, disappears at the game-area border and on obstacles, `active_bullets` back to 0 |
 | U-bullet-02 | P1 | scn | max simultaneous bullets and reload delay; edge-triggered fire (`always`) vs `AUTOFIRE=1` (`autofire`) |
-| U-bullet-03 | P1 | scn | `right31` (`GAME_AREA RIGHT=31`): bullets in every direction travel until the border (D-12) |
-| U-bullet-04 | P2 | scn | per-direction bullet sprites; firing while moving diagonally (shoots horizontally today; case `U-bullet-04-diag`, `SKIP #173` until decided, Q6h) |
+| U-bullet-03 | P1 | scn | `right31` (`GAME_AREA LEFT=0 RIGHT=31`): bullets in every direction travel until the border (D-12); `U-bullet-03-edge`: a bullet flush with the left or right screen edge is not stopped by a wall at the other end of its row (D-105); `U-bullet-03-wrap`: a bullet whose step reaches past the screen edge vanishes instead of wrapping around to the other side (D-106); `U-bullet-03-topbot` (`topbot`, `GAME_AREA TOP=0 BOTTOM=23`): a bullet flush with the top or bottom screen edge is not stopped by an obstacle read past the tile type map (D-108); `U-bullet-03-start` (`right31` and `topbot`): a shot from the hero at the right, left, top or bottom limit, whose bullet would start past the screen edge, shoots no bullet but is fired (D-110) |
+| U-bullet-04 | P2 | scn | per-direction bullet sprites; firing while moving diagonally shoots horizontally, as a left or right shot (intended, documented in DATAGEN.md `BULLET`; case `U-bullet-04-diag`, #173, Q6h) |
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
 
@@ -1650,7 +1774,8 @@ enemies and the kill counters; the checks go to per-case accumulators
 reported through `rt`. The program's own `BULLET` line (`hero.extra`):
 `BulletDir` (1×1, one frame per direction), `DX=3 DY=2 DELAY=1
 MAX_BULLETS=3 RELOAD_DELAY=12`; variants `always` (the plan's base),
-`right31`, `autofire` (`AUTOFIRE=1`) and `weapon_item`
+`right31` (`LEFT=0 RIGHT=31`), `topbot` (`TOP=0 BOTTOM=23`), `autofire`
+(`AUTOFIRE=1`) and `weapon_item`
 (`INITIALLY_ENABLED=0 WEAPON_ITEM=Knife`). The arena (`Screen01`) has
 one-cell walls for each direction, two still enemies and the knife.
 Expected values come from the game data and the docs, never from the
@@ -1675,18 +1800,16 @@ slots and back to 0. `U-bullet-01-frame` (`always`, `autofire`): the
 rates in real time, one tick per iteration: a bullet tick in every
 iteration; the reload counter down by exactly one in every iteration in
 which it can count down (a reload pending, the gun armed, a free slot);
-a due shot never late. D-54 depends on the toolchain (the host's z88dk v23854 miscompiles
-`RUN_ONLY_ONCE_PER_FRAME`, the CI container's v22110 does not), so the
-case is gated by an in-guest probe of the compiler, as in `game_state`
-(#155): the macro's pattern on a `struct time_s` of the test's own, called
-with frames 1, 1, 2, 2, must run twice and keep 2 (check 90, got = runs
-<< 8 | value kept; the miscompile gives 0x0301). When the probe shows the
-miscompile the case reports `SKIP #199` with the measurement; otherwise
-its checks run normally (PASS with the container's build; a mutant that
-moves the bullets every other frame, or one that counts the reload down
-every other frame, makes it FAIL). `U-bullet-01-blank`: the hero pushed against a one-cell wall
-fires into it: the bullet must vanish, not appear over the wall (XFAIL
-D-58). U-bullet-02 (`always`, `autofire`): a shot only with the reload
+a due shot never late (a mutant that moves the bullets every other
+frame, or one that counts the reload down every other frame, makes it
+FAIL). D-54 depended on the toolchain (the host's z88dk v23854
+miscompiled the original `RUN_ONLY_ONCE_PER_FRAME`, the CI container's
+v22110 did not), so the case was first gated by an in-guest probe of the
+compiler (`SKIP #199` on the host); #199 rewrote the macro so that both
+compile it right, and removed the probe: the case is judged on every
+build. `U-bullet-01-blank`: the hero pushed against a one-cell wall
+fires into it: the shot counts and the bullet vanishes at its first move,
+never drawn over the wall or past it (was XFAIL D-58; fixed by #200: PASS). U-bullet-02 (`always`, `autofire`): a shot only with the reload
 counter at 0, which is then set to `RELOAD_DELAY` and counts down one per
 tick; never more than 3 bullets, and a press while 3 fly does not shoot;
 in `always` a shot needs fire released since the last one (holding fire
@@ -1696,10 +1819,56 @@ shots, and none while they fly. U-bullet-02 counts in ticks of the
 reload counter, which may pause, and lets a due shot come one iteration
 late, so that its verdict does not depend on D-54: the rate in real time
 (one shot every `RELOAD_DELAY` + 1 iterations) is `U-bullet-01-frame`'s. U-bullet-03 (`right31`): the four border shots
-of U-bullet-01 with `GAME_AREA RIGHT=31` (XFAIL D-12 on both targets).
+of U-bullet-01 with `GAME_AREA RIGHT=31` (was XFAIL D-12 on both targets; D-12 fixed by #227: PASS).
+`right31` has `LEFT=0` too (since #254), the full screen width: the arena's
+walls EL (column 0, row 20) and ER (column 31, row 18) are inside its game
+area only (`btile_draw()` clips the others' to theirs). `U-bullet-03-edge`
+(D-105): a shot to the right on row 20 whose last position, x 248, is flush
+with the right edge, and one to the left on row 18 that ends at x 0: each
+must be drawn there and vanish at the border on its next move, not one move
+early on the wall at the other end of its row (was FAIL on both targets
+before #254's fix). `U-bullet-03-wrap` (D-106): the guest sets the bullet
+steps to DX 10 and DY 100 (`game_state.bullet.movement`, what a `BULLET`
+line with those values gives; no game in `games/` has a step larger than
+the bullet) and fires in each direction so that the last position is
+close enough to the edge for the next step to wrap around in a byte back
+into the game area: right to x 248 (next 258 = 2), left to x 0 (next
+−10 = 246), up to y 10 (next −90 = 166), down to y 166 (next 266 = 10);
+each must vanish at the border (was FAIL on both targets before #255's
+fix: `check=21 got=540`, the right shot drawn at x 2, y 28).
+`U-bullet-03-topbot` (`topbot`, `GAME_AREA TOP=0 LEFT=1 BOTTOM=23
+RIGHT=30`; D-108): a shot up from y 8 whose last position, y 0, is flush
+with the top edge, and one down from y 176 that ends at y 184, flush with
+the bottom edge, both in column 15; each must be drawn there and vanish
+at the border on its next move. The cell above the first (row 31, as
+y − 1 wraps) and below the second (row 24) lie past the 24-row tile type
+map: before each shot the guest makes that cell an obstacle with the
+engine's own `SET_TILE_TYPE_AT()` (in the memory after the map) and puts
+the old bits back after it, so that a check of that cell removes the
+bullet one move early; before putting them back it checks that the
+obstacle is still there (check 34, #286: memory past the map that the
+engine rewrote during the flight would make the shot prove nothing) (was FAIL before #263's fix on both targets: `check=31 got=30722`,
+the up shot gone at x 120, y 2, one move before y 0; the down shot, with
+only the up check fixed: `got=30902`, gone at y 182).
+`U-bullet-03-start` (`right31` and `topbot`; D-110): shots from the hero
+at a limit, whose bullet would start past the screen edge: right from x
+240 (the bullet at x 256) and left from x 0 (x −8) in `right31`, up from
+y 0 (y −8) and down from y 176 (y 192) in `topbot`. Each press must fire
+(`E_BULLET_WAS_SHOT` seen once, check 51) and shoot no bullet (check 50).
+Before #267's fix the bullet was shot at its byte position: in `right31`
+at x 0 or x 248, from where it flies across the screen; in `topbot` at y
+248 or y 192, its spawn obstacle check reading rows past the tile type
+map (row 31, row 24), removed at its first move. Was FAIL before the fix
+(right31@48:sp1 and topbot@48:sp1, host build): `check=50 got=1`, a
+bullet from each of the four shots.
 U-bullet-04: each new bullet shows the `BulletDir` frame of its
-direction. `U-bullet-04-diag`: fire while moving up+right; reports
-`SKIP #173` with the first move's delta (today `got=768`, dx 3 dy 0).
+direction. `U-bullet-04-diag` (#173: intended, Q6h): fire while moving
+in each diagonal (up+right, down+right, up+left, down+left, from x 40
+y 100, after 3 diagonal moves); each shot must start where a right or
+left shot starts (check 1), show the right or left frame (check 2), and
+move first by DX horizontally and 0 vertically (check 3: `got=dx<<8|dy`,
+768 for the right shots); 4 shots (check 4) and 4 first moves (check 5).
+It reported `SKIP #173` with `got=768` (up+right only) before #173.
 U-bullet-06: a bullet into each enemy: the enemy is removed from the
 screen (SP1: its sprite moved below the game area; JSP: parked, no longer
 drawn), `enemies_killed` and `enemies_alive` follow, `E_ENEMY_WAS_HIT` in
@@ -1708,8 +1877,8 @@ second. U-bullet-05 (`weapon_item`): three presses without the knife shoot
 nothing; after walking onto it, a press shoots. Deviations: the extra
 cases `-frame` and `-blank`; `RELOAD_DELAY` 12 (not a value from
 `games/`) so that 3 bullets are in flight at once with this `DELAY`; the
-plan matrix is kept (`always` @48:sp1 48:jsp 128:sp1, `right31` @48:sp1
-128:sp1, `autofire` and `weapon_item` @48:sp1). Each case family was shown
+plan matrix is kept (`always` @48:sp1 48:jsp 128:sp1, `right31` and
+`topbot` (#263) @48:sp1 128:sp1, `autofire` and `weapon_item` @48:sp1). Each case family was shown
 to fail on a mutated scratch copy of the engine, and fixing D-12 and D-58
 on a scratch copy turns their XFAILs into XPASS (and the D-54 fix
 removes the `-frame` measurement's failures). The program's
@@ -1718,8 +1887,8 @@ the engine's low-memory symbols below 0xC000 (B-16a), which is why the
 oracle's self-checks are a table and the fire steps share one press
 routine. `always@128:sp1` puts `sprite_free` at 0xBE39 with the host's
 z88dk (v23854) and at 0xBEF9 with the CI container's (v22110), 263 bytes
-below the limit; the verdicts are the same with both toolchains except
-`U-bullet-01-frame` (SKIP #199 on the host, PASS in the container).
+below the limit; the verdicts are the same with both toolchains (before
+#199, `U-bullet-01-frame` was SKIP #199 on the host).
 
 ### 6.8 `map`
 
@@ -1727,7 +1896,7 @@ below the limit; the verdicts are the same with both toolchains except
 |---|---|---|---|
 | U-map-01 | P1 | scn | hotzone → `WARP_TO_SCREEN`: destination screen and hero position for explicit X/Y, keep X, keep Y, keep both |
 | U-map-02 | P1 | scn | rule order on a screen change: EXIT_SCREEN of the old screen, then ENTER_SCREEN of the new one, then GAME_LOOP — recorded in a trace buffer by a custom action |
-| U-map-03 | P1 | scn | `lost_warp`: `WARP_TO_SCREEN` from an `__EVENTS__` rule and from an ENTER_SCREEN rule after a screen switch takes effect (D-03); from an EXIT_SCREEN rule it redirects the warp in progress (case `U-map-03-exit`, `SKIP #171` until decided, Q6f) |
+| U-map-03 | P1 | scn | `lost_warp`: `WARP_TO_SCREEN` from an `__EVENTS__` rule and from an ENTER_SCREEN rule after a screen switch takes effect (D-03, fixed by #220); from an EXIT_SCREEN rule it redirects the warp in progress, a feature (case `U-map-03-exit`, #171, Q6f) |
 | U-map-04 | P1 | scn | 1000 ping-pong screen switches, crossing datasets on 128K: heap usage (free heap measured by an rt probe through z88dk's heap API, exact call chosen when implementing; JSP: free pool slots) returns to the same value every time, no panic, the right dataset is active on each screen |
 | U-map-05 | P2 | scr | screen drawing: btiles in definition order (later-defined btiles drawn over earlier ones; no sorting), items, crumbs, title in TITLE_AREA, random `BACKGROUND` with a constant seed, `DEFAULT_BG_ATTR` |
 | U-map-06 | P2 | scn | pixel-positioned hotzones; disabled hotzones do not trigger; hotzone `CAN_CHANGE_STATE` + enable/disable |
@@ -1739,8 +1908,8 @@ the `USER_GAME_LOOP` hook runs a list of phases, places the hero with
 `hero_set_position_x/y` and a redraw, ends with a `HALT` (one iteration per
 frame) and reports per-case accumulators at the end. Screen changes and
 state changes are asked through user flags that `GAME_LOOP` rules of
-`game_data/flow/Map.gdata` react to (a warp asked from the hook would be
-lost, D-03). Every rule of interest calls the custom action `map_trace(code)`
+`game_data/flow/Map.gdata` react to (a warp asked from the hook was lost
+before #220, D-03). Every rule of interest calls the custom action `map_trace(code)`
 (`CALL_CUSTOM_FUNCTION`); the hook takes the codes of its iteration, so it
 sees which rules ran and in which order, and recognises a screen by the
 code of its ENTER_SCREEN rule. Screen contents are read from screen memory
@@ -1749,9 +1918,10 @@ DATAGEN.md (`SCREEN`, `HOTZONE`, `BACKGROUND`, `TITLE`, `WARP_TO_SCREEN`
 with an omitted `DEST_HERO_X/Y` keeping that coordinate): btile pixels and
 attributes from the `.gdata`, ROM glyphs for the title (SP1 maps character
 codes to the ROM font), hotzone and warp coordinates from the screens and
-rules. The hero never moves by input, so its frame pointer would stay NULL
-(D-08) and JSP would park its sprite and pick up nothing; the program gives
-it the frame `hero_reset_position()` draws before placing it. Variant
+rules. The hero never moves by input, so before #224 its frame pointer
+stayed NULL (D-08) and JSP would park its sprite and pick up nothing; the
+program gives it the frame `hero_reset_position()` draws before placing it
+(a no-op since the fix). Variant
 `base` (48:sp1, 128:sp1, 128:jsp): U-map-08 at game start (initial screen
 `Screen01`, not `Screen00`, the first defined one: hero position and
 markers); U-map-02 (switch iteration: Screen01's GAME_LOOP rule that asked
@@ -1762,12 +1932,13 @@ the hero over it triggers, 1 px off on each side does not, though it
 overlaps the same cells; an `ACTIVE=0 CAN_CHANGE_STATE=1` hotzone does not
 trigger until `ENABLE_HOTZONE`, and not after `DISABLE_HOTZONE`); case
 **U-map-06-static** (new): an `ACTIVE=0` hotzone without `CAN_CHANGE_STATE`
-must not trigger; it does (XFAIL D-63, #204); U-map-05 (`Screen03` with `srand(5)`
+must not trigger (it did, D-63; fixed in #204: datagen gives it a state slot
+that starts inactive); U-map-05 (`Screen03` with `srand(5)`
 before the switch: overlapping btiles in definition order, item, crumb,
 title in TITLE_AREA, every background cell a `Dot` or empty with both
 present, the row below the background box empty; then a paused capture,
-**U-map-05.scr**, compared with `ref/U-map-05.scr`; both XFAIL #183 on
-128:jsp, where JSP prints the title at row 0, D-42); U-map-07 (screen flag,
+**U-map-05.scr**, compared with `ref/U-map-05.scr`; both were XFAIL #183 on
+128:jsp, where JSP printed the title at row 0, until #183 fixed D-42); U-map-07 (screen flag,
 `DISABLE_BTILE`, `DISABLE_ENEMY`, item and crumb grabbed, then out to
 `Screen01` and back: the ENTER_SCREEN rule checking the screen flag runs,
 door, item and crumb not drawn, item still owned, enemy inactive and still);
@@ -1783,32 +1954,37 @@ bullets included, one slot above what `Screen01` and `Screen02` use, so
 the pool probe sees a free slot and a leaked one is measured rather than a
 failed allocation). The
 `HomeTile` btile (`DATASET home`) is drawn from home code with `btile_draw`
-on a screen of each dataset (U-map-08): used as a `DECORATION` of a screen
-of dataset 1 the game does not build on 128K (D-57), which variant
-`home_btile` (128:sp1) reproduces: `B-01@home_btile` XFAIL D-57 (#203), and once it
-builds the guest reports `U-map-08-home` (drawn there), which must then be
-listed. The XFAIL cannot tell D-57 from another build failure of that
-variant: XFAIL keys name only case, variant and target, and `POSTCHECK`
-runs only after a JNEXT run, so no existing mechanism looks into
-`build.log`; any build failure of `home_btile` is XFAIL until D-57 is
-fixed (its message is "macro 'BTILE_HOMETILE' redefined unidentically"). Variant `lost_warp` (48:sp1; `Screen04`-`06` and the rules in
+on a screen of each dataset (U-map-08). Used as a `DECORATION` of a screen
+of dataset 1 the game did not build on 128K (D-57, "macro 'BTILE_HOMETILE'
+redefined unidentically"), which variant `home_btile` (128:sp1)
+reproduces: fixed in #203, `B-01@home_btile` passes and the guest reports
+`U-map-08-home` (the btile drawn there, from dataset 1's copy). Variant `lost_warp` (48:sp1; `Screen04`-`06` and the rules in
 `variants/lost_warp/`): U-map-03 fires (the script presses SPACE when the
 guest asks) so that an `__EVENTS__` rule on `E_BULLET_WAS_SHOT` warps to
 `Screen04`, then, after `rt_reset_game()`, goes to `Screen05`, whose
 ENTER_SCREEN rule warps to `Screen04`; each must end on `Screen04` at
-(120,120), in the same iteration or a later one (within 50); today both
-are lost (XFAIL D-03). `rt_reset_game()` sets
+(120,120), in the same iteration or a later one (within 50); both were
+lost before #220 (D-03): the loop flags were reset at the start of the
+next iteration, before `check_flow_rules()` consumed the warp. Since #220
+the reset keeps `F_LOOP_WARP_TO_SCREEN` and `check_flow_rules()` clears it
+right after the switch, before the new screen's ENTER_SCREEN rules run (an
+EXIT_SCREEN warp still redirects the warp in progress). `rt_reset_game()` sets
 `F_GAME_START` from the hook, which is cleared at the end of that
 iteration, so `Screen01`'s ENTER_SCREEN rule does not run after it (the
-reset is checked by the hero position instead). U-map-03-exit (`SKIP #171`):
-leaving `Screen06` for `Screen02` while its EXIT_SCREEN rule asks for
-`Screen04` is checked as two warps, `Screen02` entered and then `Screen04`
-(today the warp in progress is redirected and `Screen02` is never
-entered); the checks run and the case reports SKIP until #171 is decided.
-The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp the
-home code ends close to 0xC000 and a larger program pushes the engine's
-LOWMEM symbols over it (B-02, B-16a). From a clean checkout built in the
-container `_sprite_free` is at 0xBF39 (199 bytes to spare when this was
+reset is checked by the hero position instead). U-map-03-exit (#171: the
+redirect is a feature, documented in DATAGEN.md): `Screen01` warps to
+`Screen06` (100,120); leaving `Screen06` for `Screen02` (64,64), its
+EXIT_SCREEN rule (trace code 0x61) asks for `Screen04` with only
+`DEST_HERO_Y=100`; over the next 50 iterations `Screen02`'s ENTER_SCREEN
+rule never runs, `Screen04`'s runs once, the EXIT_SCREEN rule runs once (no
+second switch), and the hero ends at (100,100): X kept from `Screen06`, Y
+from the EXIT_SCREEN rule.
+The test code is kept small (helpers with `__z88dk_callee`): on 128:jsp a
+larger program pushed `_sprite_free` over 0xC000, which B-02 and B-16a
+reported until #258; `_sprite_free` is an alias of the JSP library's
+`_jsp_sprite_free`, linked after the home code (§6.10, D-102), so the home
+code itself ends below it. From a clean checkout built in the container
+`_sprite_free` was at 0xBF39 (199 bytes below 0xC000 when this was
 written); the host's z88dk links it lower. `make clean` does not remove
 `external/jsp/lib/*.o`, so a checkout that has built JSP with one
 toolchain links those objects into builds made with the other: measure in
@@ -1825,7 +2001,7 @@ XPASS.
 | U-btile-03 | P2 | scn | animated btiles: frame sequence over time; inactive ones do not animate; animation restarts on screen redraw |
 | U-btile-04 | P1 | scn | `ENABLE_BTILE`/`DISABLE_BTILE` on stateful btiles and OBSTACLE `CAN_CHANGE_STATE` |
 | U-btile-05 | P2 | scn | HARMFUL via the `HARMFUL` screen directive and via `DEFINE … TYPE=HARMFUL`, with both map variants (harmful + 2-bit map is never built by any game today) |
-| U-btile-06 | P1 | scn | `nostate`: `ENABLE_BTILE`/`DISABLE_BTILE` on a stateless btile makes no out-of-bounds write: a one-byte `on write` at `@screen_<name>_asset_state + 0x1FE` (index 0xFF × 2-byte entries; the table is a global data symbol in `main.map`) with `when` PC inside `do_rule_action_enable_btile` / `do_rule_action_disable_btile` (z88dk maps give no sizes: `jdspp.pl` ends each range at the next function symbol of `code_compiler`, skipping local `l_` labels) (other code writes that byte legitimately: SP1, the game reset), `once`, that logs the case's FAIL and sets a script variable (the `rt_done` rule logs PASS only if it is unset; conditions are written with `and`, not `&&`); the address may be in a guarded code section, so the run may also stop, which is why the case runs alone (D-11) |
+| U-btile-06 | P1 | scn | `nostate`: `ENABLE_BTILE`/`DISABLE_BTILE` on a stateless btile makes no out-of-bounds write: a one-byte `on write` at `@screen_<name>_asset_state + 0x1FE` (index 0xFF × 2-byte entries; the table is a global data symbol in `main.map`) with `when` PC inside `do_rule_action_enable_btile` / `do_rule_action_disable_btile` (z88dk maps give no sizes: `jdspp.pl` ends each range at the next function symbol of `code_compiler`, skipping local `l_` labels) (other code writes that byte legitimately: SP1, the game reset), `once`, that logs the case's FAIL and sets a script variable (the `rt_done` rule logs PASS only if it is unset; conditions are written with `and`, not `&&`); the address may be in a guarded code section, so the run may also stop, which is why the case runs alone (D-11; fixed by #226: the actions ignore a btile without state, PASS) |
 
 As built (task 29, #152): `tests/units/btile/game_src/btile_tests.c`, in
 the lockstep model of `damage` (§6.5): the `USER_GAME_LOOP` hook ends with
@@ -1874,9 +2050,11 @@ guest tells exactly which cell or frame a screen cell shows; positions from
   frame 1 must show frame 0 and restart the clock (at most one tick since
   the draw) and the schedule. Two cases of their
   own: `U-btile-03-seq`, A2 with `Anim`'s second sequence `Second` = 0, 3
-  must show only 0 and 3, alternating — XFAIL #201 (D-59: it runs `First`);
+  must show only 0 and 3, alternating (D-59, fixed in #201: it ran `First`);
   `U-btile-03-first`, A5 with `Anim2`'s only sequence `Late` = 2, 3 must
-  show 2 first — XFAIL #202 (D-60: frame 0 is shown until the first change).
+  show 2 first, and A6 (the same, stateful, inactive at start: blank)
+  must show 2 when `ENABLE_BTILE` (U-btile-04's rule for D1) draws it
+  (D-60, fixed in #202: frame 0 was shown until the first change).
 - U-btile-04: D1 (`ACTIVE=0 CAN_CHANGE_STATE=1`) starts inactive and blank;
   `ENABLE_BTILE` makes it active, then drawn. O1 (a 2×2 OBSTACLE, active,
   `CAN_CHANGE_STATE=1`) starts drawn and `TT_OBSTACLE`; `DISABLE_BTILE`:
@@ -1892,25 +2070,25 @@ guest tells exactly which cell or frame a screen cell shows; positions from
   works, though DATAGEN.md names only OBSTACLE and DECORATION for `DEFINE`.
 - U-btile-06 as specified, in variant `nostate` (`N1`, a `DECORATION`
   without state; the hook asks for `ENABLE_BTILE`, then `DISABLE_BTILE`,
-  then ends) — XFAIL D-11.
+  then ends) — was XFAIL D-11 (fixed by #226: PASS).
 
 The 128K builds have little room left: the home code of the program must
 stay below 0xC000 (B-16a), so `btile_tests.c` is kept small (no screen
 snapshots; one generic cell comparison).
 
-Toolchain note: the host z88dk v23854 miscompiles
-`RUN_ONLY_ONCE_PER_FRAME`, so a once-per-frame step is sometimes skipped
-(#199, D-54); the CI container's v22110 compiles it right. Counting the
-animation schedule in animation ticks makes U-btile-03 give the same
-verdict on both.
+Toolchain note: the host z88dk v23854 miscompiled the original
+`RUN_ONLY_ONCE_PER_FRAME`, so a once-per-frame step was sometimes skipped
+(D-54, fixed by #199); the CI container's v22110 compiled it right.
+Counting the animation schedule in animation ticks makes U-btile-03 give
+the same verdict on both regardless.
 
 ### 6.10 `inventory`
 
 | ID | Pri | Kind | Test |
 |---|---|---|---|
 | U-inventory-01 | P1 | scn | grabbing an item: owned mask bit set, item gone from all screens, inventory area shows exactly the owned items (scr at a stable point), `E_ITEM_WAS_GRABBED`; all items → `F_GAME_GOT_ALL_ITEMS` |
-| U-inventory-02 | P2 | scn | 16 items: all can be grabbed and the owned mask and inventory area are right (17 items: T-datagen-04) |
-| U-inventory-03 | P1 | scn | crumb grab: counter +1, `ACTION_FUNCTION` called, `E_CRUMB_WAS_GRABBED`, crumb not drawn again after re-entering the screen (crumb action in a codeset: T-datagen-11, D-33) |
+| U-inventory-02 | P2 | scn | 16 items: all can be grabbed and the owned mask and inventory area are right (17 items are rejected by datagen since #241, T-datagen-04: this 16-item program is the largest game that builds, the boundary on target) |
+| U-inventory-03 | P1 | scn | crumb grab: counter +1, `ACTION_FUNCTION` called, `E_CRUMB_WAS_GRABBED`, crumb not drawn again after re-entering the screen (crumb action in a codeset: T-datagen-11 and U-banking-07, D-33, fixed in #248) |
 | U-inventory-04 | P2 | scn | crumb `REQUIRED_ITEMS`: cannot be grabbed until the items are owned |
 
 As built (task 30): one variant, `base`, on 48:sp1 and 128:sp1; every case
@@ -1929,8 +2107,8 @@ screen 3 iterations later; GAME_LOOP rules on user flags warp between the
 screens. Waits count events, not ticks (D-54, #199; pickup timing is not
 asserted, D-09, #170); the hook ends with a `HALT`, so the iteration bounds
 (100 for a grab) are bounds in time too; no verdict depends on how many
-times a per-frame step runs in a frame, so it is the same with the host's
-z88dk (miscompiles D-54) and the CI container's. Every iteration is checked against
+times a per-frame step runs in a frame, so it was the same with the host's
+z88dk (which miscompiled D-54 before #199) and the CI container's. Every iteration is checked against
 a model: the owned mask changes only in an item step, by exactly the item's
 `INVENTORY_ITEM_<NAME>` bit (the documented way to name an item; the
 program checks that the 16 are different single bits covering 0xFFFF), with
@@ -1946,11 +2124,12 @@ stays blank and the hero kept on its cell grabs nothing; and the all-items
 flag on the grab path: `F_GAME_GOT_ALL_ITEMS` clear at the start, equal to
 "the owned mask is complete" in every iteration while items are only
 grabbed, and set by the grab of the last item (I15). U-inventory-01-all
-(SKIP #172) has only what depends on `ADD_TO_INVENTORY`: after the test
+has only what depends on `ADD_TO_INVENTORY`: after the test
 drops I15 from the mask and clears the flag, an `ADD_TO_INVENTORY` rule
 completes the inventory, and the flag must again equal "complete" in every
-iteration from that step on, and be set at the end; today it is not
-(`check=2 got=0 want=1`). U-inventory-02: all
+iteration from that step on, and be set at the end (Q6g, decided; it
+reported `SKIP #172` with `check=2 got=0 want=1` until #172 made
+`ADD_TO_INVENTORY` set the flag). U-inventory-02: all
 16 grabs happen, the final mask is 0xFFFF and the area shows all 16.
 U-inventory-03: two `Pill` crumbs: counter 1 then 2, the action called once
 per grab, the event, the crumb blank after the grab and after re-entering
@@ -1960,17 +2139,24 @@ model says, is checked after each crumb step and on re-entry). U-inventory-04: t
 I00 only; the `Ctl` grab shows that the tile check ran over `Locked`, which
 then must stay (counter 0, no action call, still drawn) for 50 more
 iterations; with I00 and I01 owned it is grabbed. The `ACTION_FUNCTION`s
-are declared with datagen's prototype (`struct crumb_info_s *`), not the
-documented argument (D-61), which no case checks. Each case was shown to
+are declared with datagen's prototype (`struct crumb_info_s *`), which
+`doc/DATAGEN.md` documents since D-61 was fixed (docs, #205); no case
+checks the pointer's value. Each case was shown to
 fail on a mutated scratch copy of the engine (U-inventory-01 also with the
-flag never set by a grab), and a fix of #172 (the flag set by
-`ADD_TO_INVENTORY`) makes U-inventory-01-all report a clean SKIP. On 128K
-all the test code is home code, and the engine's LOWMEM symbols must stay
-below 0xC000 (`lowmemsym.pl`, B-16a): the first version (4 KB of test code)
-put `_sprite_free` at 0xC007 with the CI container's z88dk (0xBFD3 on the
-host), so the program is table-driven and its checks take one id byte
-(case × 50 + check) through a callee-cleaned function (3.1 KB); the
-container's `_sprite_free` is now at 0xBCCF.
+flag never set by a grab); U-inventory-01-all fails with the #172 fix
+reverted. On 128K
+(`128:sp1`) all the test code is home code, and the engine's LOWMEM symbols
+must stay below 0xC000 (`lowmemsym.pl`, B-16a). With the first version (4 KB
+of test code) B-16a reported `_sprite_free` at 0xC007 with the CI
+container's z88dk (0xBFD3 on the host). `_sprite_free` is a tail-call alias
+on every build with both toolchains (`defc _sprite_free =
+_sp1_DeleteSpr_fastcall` on SP1, `= _jsp_sprite_free` on JSP), so these are
+addresses of the SP1 library function, which is linked after the home code
+and may sit above 0xC000, not of home code crossing 0xC000; B-16a counted
+the alias until #258 (D-102). The program was made table-driven anyway: its
+checks take one id byte (case × 50 + check) through a callee-cleaned
+function (3.1 KB), and the container's `_sprite_free` (the SP1 library
+function) is now at 0xBCCF.
 
 ### 6.11 `flow`
 
@@ -1992,14 +2178,14 @@ function is called directly with crafted structures, table-driven:
 | ID | Pri | Kind | Test |
 |---|---|---|---|
 | U-flow-01 | P1 | rt | each of the 28 checks returns true/false correctly, including boundary values for every comparison (value−1, value, value+1, u16 values above 255) and flags set/reset — one case per check, ID `U-flow-01-<check name>` |
-| U-flow-02 | P1 | rt | each of the 28 actions has its documented effect on state (flags, lives (`INC_LIVES` is a plain u8 add today; its upper limit is case `U-flow-02-INC_LIVES-max`, `SKIP #175`, Q6j), inventory (whether ADD sets `F_GAME_GOT_ALL_ITEMS` is case `U-flow-02-ADD_TO_INVENTORY-all`, `SKIP #172`, Q6g), hotzone/btile/enemy state (whether `DISABLE_ENEMY` changes `enemies_alive` is case `U-flow-02-DISABLE_ENEMY-alive`, `SKIP #174`, Q6i), flow vars incl. 8-bit limits, weapon flag, warp request, `END_OF_GAME`, custom function with its parameter; tracker actions in the `tracker` variant) — ID `U-flow-02-<action name>` |
+| U-flow-02 | P1 | rt | each of the 28 actions has its documented effect on state (flags, lives (`INC_LIVES` saturates at the hero's `MAX_LIVES`, default 255, never wrapping (#175, Q6j): case `U-flow-02-INC_LIVES-max` at the default, `U-flow-02-INC_LIVES-maxcfg` with `MAX_LIVES=9` in the `tracker` variant), inventory (ADD completing the inventory sets `F_GAME_GOT_ALL_ITEMS`: case `U-flow-02-ADD_TO_INVENTORY-all`, Q6g, fixed by #172), hotzone/btile/enemy state (`enemies_alive` follows `ENABLE_ENEMY`/`DISABLE_ENEMY` since #174, Q6i: cases `U-flow-02-ENABLE_ENEMY-alive` and `U-flow-02-DISABLE_ENEMY-alive`), flow vars incl. 8-bit limits, weapon flag, warp request, `END_OF_GAME`, custom function with its parameter; tracker actions in the `tracker` variant) — ID `U-flow-02-<action name>` |
 
 Scenario part (scn), for what needs the real game loop:
 
 | ID | Pri | Kind | Test |
 |---|---|---|---|
 | U-flow-03 | P1 | scn | dispatch: a rule using each check/action (except `END_OF_GAME`, `WARP_TO_SCREEN`, `INC_LIVES`) through the real tables reaches the right function (no NULL slots for the used features) |
-| U-flow-04 | P1 | scn | `WHEN=ENTER_SCREEN`, `EXIT_SCREEN` (unused by every game today) and `GAME_LOOP` run at the right moments; first-frame order (today GAME_LOOP runs before the first screen's ENTER_SCREEN on game start; case `U-flow-04-order`, `SKIP #176` until decided, Q6k) |
+| U-flow-04 | P1 | scn | `WHEN=ENTER_SCREEN`, `EXIT_SCREEN` (unused by every game today) and `GAME_LOOP` run at the right moments; first-frame order: on game start the first screen's ENTER_SCREEN rules run before its first GAME_LOOP rules (case `U-flow-04-order`; Q6k, fixed by #176) |
 | U-flow-05 | P1 | scn | each game event (`E_HERO_WAS_HIT`, `E_ENEMY_WAS_HIT`, `E_ITEM_WAS_GRABBED`, `E_CRUMB_WAS_GRABBED`, `E_HERO_DIED`, `E_BULLET_WAS_SHOT`) triggers its `__EVENTS__` rule once per occurrence; events are cleared every iteration; event rules not run when no event happened |
 | U-flow-06 | P1 | scn | `LOOP_FLAG_IS_SET/RESET` and `GAME_EVENT_HAPPENED` evaluated where they can be true: in `__EVENTS__` rules and after an earlier action in the same table (e.g. `PLAY_SOUND` sets `F_LOOP_PLAY_BEEPER_FX`) — loop flags and events are cleared before `check_flow_rules`, so they cannot be set up from the `USER_GAME_LOOP` hook |
 | U-flow-07 | P2 | scn | several checks in a rule are ANDed with short-circuit (a custom check counts its calls); several actions run in order; rules run in file order; datagen's rule deduplication does not change behaviour |
@@ -2010,12 +2196,16 @@ the base variant did not fit: on 48K its 7.8 KB of test code ended the main
 binary at 0xD898, above the IV table (0xD000), and on 128K all test code is
 home code that must end below 0xC000 (B-22; B-16a for the engine's LOWMEM
 symbols after it): the unit part alone (4.5 KB) put `_sprite_free` at
-0xC5A6. `checks` (U-flow-01) and `actions` (U-flow-02) run @ 48:sp1 and
+0xC5A6 (an alias of the SP1 library function linked after the home code,
+§6.10, D-102: the home code ends below it). `checks` (U-flow-01) and `actions` (U-flow-02) run @ 48:sp1 and
 128:sp1; `scn` (U-flow-03..07, 4.3 KB) runs @ 48:sp1 only, as it does not
 fit in 128K home memory; `tracker` (128:sp1, Arkos2) holds only the 4
 tracker actions: U-flow-02-`TRACKER_*` by direct calls and U-flow-03-tracker
 through their rules (`variants/tracker/game_data/flow/Tracker.gdata`, the
-dispatch slots checked too). The effect of `TRACKER_MUSIC_STOP`, `_START`
+dispatch slots checked too), plus U-flow-02-INC_LIVES-maxcfg (#175): its
+hero sets `MAX_LIVES=9` (`variants/tracker/hero.extra`), the cheapest
+build with a hero other than the default, and `INC_LIVES` called directly
+takes the lives 7→8→9→9 and 8+255→9. The effect of `TRACKER_MUSIC_STOP`, `_START`
 and `TRACKER_SELECT_SONG` is in banked memory (`muted`, `current_song`,
 `engine/banked_code/128/tracker.c`): the guest calls `rt_mark( n )` around
 each call and `variants/tracker/test.jds` reads them with `phys[]` at the
@@ -2041,12 +2231,17 @@ by exactly the target's change; flow var arithmetic is asserted modulo 256
 (255+1=0, 250+10=4, 0−1=255, 5−10=251: an assumption, the docs only say
 values are 0-255); `WARP_TO_SCREEN` with the 4 `KEEP_HERO_X/Y`
 combinations; `END_OF_GAME` sets `F_GAME_END` only; the custom action gets
-its parameter. The SKIP cases keep only the undecided check and report its
-measurement: U-flow-02-INC_LIVES-max (254+3 lives: `got=0 want=1` for
-"≥254", the count wraps to 1), U-flow-02-ADD_TO_INVENTORY-all
-(`got=0 want=1`), U-flow-02-DISABLE_ENEMY-alive (`got=2 want=1`),
-U-flow-04-order (the first log entry is the GAME_LOOP rule's, `got=3
-want=1`). The scenario uses a selector (flow var 0) that the hook sets to
+its parameter; `U-flow-02-ENABLE_ENEMY-alive` and `-DISABLE_ENEMY-alive`
+(#174) run each action on `E1` active, inactive and killed
+(`F_ENEMY_KILLED`) with `enemies_alive` 0, 1 or 2: the count moves only when
+the enemy changes state, a killed one stays dead, and
+`F_GAME_ALL_ENEMIES_KILLED` is set when the count reaches 0 and reset when
+it leaves it; U-flow-02-INC_LIVES-max (#175): with the default
+`MAX_LIVES` the lives saturate at 255 (254+3, then +255, and 250+5).
+U-flow-04-order asserts that the first log entry of a game is the
+ENTER_SCREEN rule's (`0x01`); it reported `SKIP #176` with `got=3 want=1`
+(the GAME_LOOP rule's entry first) until #176 fixed the order. The
+scenario uses a selector (flow var 0) that the hook sets to
 the rule it wants to run in the next iteration; check rules store their
 number in a marker; ENTER/EXIT and the order rules log through a custom
 action (`fl_log`). Every iteration is checked against a model: the
@@ -2065,19 +2260,21 @@ GAME_LOOP table and in `__EVENTS__` (on `E_ITEM_WAS_GRABBED`). U-flow-07:
 short-circuit with call counts (rule 200), three actions and three rules in
 order (201, 202), and two identical rules (deduplicated by datagen) that
 run twice on `Screen01` and once on `Screen02` (203). U-flow-03-hex
-(XFAIL #206, D-64): `LIVES_EQUAL 0x03` never fires with 3 lives. Waits count
-iterations and events; the hook ends with a `HALT`. The host's z88dk
-miscompiles `timer_update_all_timers()` (`engine/src/timer.c:33-35`) the
-way #199 describes (`last_sec` gets `sec − last_sec`), so with it
-`game_time` grows in every iteration, not every second: the GAME_TIME rows
+(D-64, fixed in #206): `LIVES_EQUAL 0x03` fires with 3 lives. Waits count
+iterations and events; the hook ends with a `HALT`. Before #199 the
+host's z88dk miscompiled `timer_update_all_timers()` (`engine/src/timer.c`)
+the way #199 describes (`last_sec` got `sec − last_sec`), so with it
+`game_time` grew in every iteration, not every second: the GAME_TIME rows
 of U-flow-03 set the value again less what it changed by between the hook
 and the rules, so no verdict depends on it. Each case was shown to fail on
 a mutated scratch copy of the engine (one mutation per check and action
 function; for the scenarios, the dispatch tables, the EXIT_SCREEN call,
 the event reset, the loop flags seen by later rules and the AND of the
 checks), and a datagen using `%s` for `LIVES_EQUAL` makes U-flow-03-hex
-XPASS. 128K top of home (`_sprite_free`, host / CI container z88dk):
-`checks` 0xBCE5 / 0xBDB2, `actions` 0xBDEE / 0xBEBB (325 bytes below 0xC000), `tracker` 0xB60D / 0xB69D.
+XPASS (the #206 fix). 128K address of `_sprite_free` (an alias of the SP1 library
+function linked after the home code, §6.10, D-102: the top of home code is
+below it), host / CI container z88dk: `checks` 0xBCE5 / 0xBDB2, `actions`
+0xBDEE / 0xBEBB (325 bytes below 0xC000), `tracker` 0xB60D / 0xB69D.
 
 ### 6.12 `game_state`
 
@@ -2088,8 +2285,9 @@ XPASS. 128K top of home (`_sprite_free`, host / CI container z88dk):
 | U-game_state-03 | P1 | scn | `stale_map`: the first iteration of the second game does not use the previous game's tile-type map: game 2 starts with the hero on cells that were ITEM in game 1's last screen, and its first iteration grabs no item (no `E_ITEM_WAS_GRABBED`, inventory unchanged). Precondition, else the case FAILs as inconclusive: `@hero_check_tiles_below` runs in game 2 before the first `@map_draw_screen` (`do_hero_actions` is once-per-frame and could skip that iteration). The stray writes (`all_items[mem[0]]`, an out-of-range `btile_remove`) may land anywhere, code included, so the run may also stop on a guard; the case runs alone and the event is the oracle (D-30) |
 | U-game_state-04 | P2 | scn | pause key (Y) freezes the loop, Y again resumes; `game_time` does not count the pause (intended, Q6b), asserted within a tolerance |
 | U-game_state-05 | P2 | scn | hooks: `user_init` once, `user_game_init` once per game, `user_game_loop` once per iteration; `GAME_FUNCTION TYPE=CUSTOM`; `CUSTOM_STATE_DATA` preserved across iterations |
-| U-game_state-06 | P1 | scn | `current_time` advances one frame per interrupt and one second every 50 frames; `game_time` +1 per second of play, 0 at game start, first increment one second later (D-18) |
+| U-game_state-06 | P1 | scn | `current_time` advances one frame per interrupt and one second every 50 frames; `game_time` +1 per second of play, 0 at game start, first increment at the first change of `current_time.sec` after game start (D-18, fixed by #233) |
 | U-game_state-07 | P2 | scn | `interrupt_nesting_level` is 0 at every iteration start |
+| U-game_state-08 | P1 | scn | no sprite is moved after it was deleted: every sprite is moved off-screen before `sp1_DeleteSpr()` (screen switch, game over, game end) (D-37) |
 
 As built (task 32): variants `base` on 48:sp1 and 128:sp1 and `stale_map`
 on 48:sp1. Every game function is a hook of the test
@@ -2116,9 +2314,10 @@ tallies, `game_time`, flow vars, every asset state) after game 1 changed
 them all (a warp rule that also stores flow var 2, user flag, tallies and
 Screen01's asset states set by hand, lives lost on enemy E2 until game
 over). Game 1 ends with a game over with two enemies on the screen, through
-the D-37 cleanup (#178): no guard fired and game 2 starts right on 48:sp1
-and 128:sp1, so this case does not reproduce D-37 (the freed sprites are
-not reused before they are moved). U-game_state-04: the guest sets
+the D-37 cleanup (#178): no guard fired and game 2 started right on 48:sp1
+and 128:sp1 even before the fix, so this case does not reproduce D-37 (the
+freed sprites are not reused before they are moved); U-game_state-08
+does. U-game_state-04: the guest sets
 `gs_pause`; the script presses Y, releases it at the first
 `in_wait_nokey`, and presses it for 3 frames 150 frames later; the guest
 sees one iteration spanning at least 150 ticks (the loop froze and
@@ -2132,37 +2331,45 @@ counter equals the `USER_GAME_LOOP` calls at every iteration;
 there at the next iteration. U-game_state-06: `game_time` 0 at every
 game's start, moving only by +1; 60 HALTs move `current_time.ticks` by 60
 and `(min, sec, frame)` by 60 frames (the frame count wraps at 50).
-U-game_state-06-first (XFAIL D-18): `game_time` is still 0 after the first
+U-game_state-06-first: `game_time` is still 0 after the first
 iteration of each game; game 2 starts more than a second after game 1's
-last timer update (the GAME_OVER and GAME_END hooks wait 60 frames) and
-gets 1 there. U-game_state-06-rate: over the first 300 ticks of game 1,
+last timer update (the GAME_OVER and GAME_END hooks wait 60 frames), and
+got 1 there until D-18 was fixed (#233: `timer_reset_all_timers()` sets
+`last_sec` to the current second; was XFAIL D-18, now PASS). U-game_state-06-rate: over the first 300 ticks of game 1,
 `game_time` minus its value at the first iteration is within 1 of
-ticks / 50. The z88dk of the development host miscompiles
-`timer_update_all_timers()` (`engine/src/timer.c`) the way it miscompiles
-`RUN_ONLY_ONCE_PER_FRAME` (D-54, #199: it stores `sec - last_sec`), so on
-host builds `game_time` counts iterations from the second second on; the
-CI container's z88dk compiles it right. The guest therefore runs a probe
-of the same shape (a struct field compared with a static last value,
-stored when different) on the sequence 1, 1, 2, 2: if it runs 3 times or
-keeps 1, the build has the #199 miscompile and the case reports
-`SKIP #199 probe: stored diff` with what it measured; otherwise its
-verdict stands (container builds: PASS). The probe tests the compiler, not
-the engine. The pause, the 60 HALTs and the 300-tick window must all have
+ticks / 50. The z88dk of the development host miscompiled
+`timer_update_all_timers()` (`engine/src/timer.c`) the way it miscompiled
+`RUN_ONLY_ONCE_PER_FRAME` (D-54: it stored `sec - last_sec`), so on host
+builds `game_time` counted iterations from the second second on; the CI
+container's z88dk compiled it right. The case was first gated by a guest
+probe of the compiler (`SKIP #199 probe: stored diff` on the host); #199
+rewrote both engine functions to store the value before comparing, which
+both toolchains compile right, and removed the probe: the case is judged
+on every build. The pause, the 60 HALTs and the 300-tick window must all have
 taken place in game 1 (a game cut short fails U-game_state-04, -06 and
 -06-rate instead of passing them). U-game_state-07 is checked by the script at every
 `check_game_pause` entry and reported at `rt_done` (at least 100
-iterations seen). Waits count iterations or events; times are engine
+iterations seen). U-game_state-08 (D-37, fixed by #178) is checked by the
+script: it keeps the sprites passed to `asm_sp1_DeleteSpr` since the last
+`asm_sp1_CreateSpr` and fails on a `sprite_move_offscreen()` of one of them
+(HL at both entries); reported at `rt_done`, with at least the 5 deletes of
+the program seen (`rt_reset_game()`, the warp, two at the game over, one
+at the game end). Before #178 it fails on 48:sp1 and 128:sp1 with 3 moves
+of deleted sprites (the two enemies of game 1's game over, the one of game
+2's game end) and every other case passing; the run shows no other symptom, because
+the newlib heap's `free()` writes only block headers and nothing allocates
+between the delete and the move. Waits count iterations or events; times are engine
 ticks with a tolerance; the hook ends with a HALT. `stale_map`
-(U-game_state-03, XFAIL D-30): `Screen02` also has item `Stale` at (4,4),
+(U-game_state-03, D-30, fixed by #245): `Screen02` also has item `Stale` at (4,4),
 under the hero at Screen01's start; game 1 warps to Screen02 (hero at
 (216,144)) and ends there with an END_OF_GAME rule; the script reports the
 case at the first `USER_GAME_LOOP` of game 2 (no `E_ITEM_WAS_GRABBED`, no
 item owned), or FAIL inconclusive without a `hero_check_tiles_below` before
-game 2's first `map_draw_screen`. Today the precondition holds (frame 231,
-both toolchains) and the stray writes stop the run on `guard_code` (an
-SP1 print routine writing into `code_compiler`), so the case is XFAILed
-unreported (alone in its variant, §3.3); clearing the tile-type map in
-`game_state_reset_initial()` makes it PASS. Each reported case was shown
+game 2's first `map_draw_screen`. The precondition holds (frame 231,
+both toolchains). Before #245 the stray writes stopped the run on
+`guard_code` (an SP1 print routine writing into `code_compiler`) and the
+case was XFAIL D-30; `game_state_reset_initial()` now clears the tile-type
+map and the case PASSes. It still runs alone in its variant (§3.3). Each reported case was shown
 to fail on a mutated scratch copy of the engine or datagen.
 
 ### 6.13 `controller`
@@ -2242,7 +2449,7 @@ for the same number of ticks as the guest, under JNEXT with the same
 `--audio-log`. So a reference is what the player produces for the game
 data, and an engine bug in how RAGE1 drives the player shows as a
 difference; the first version called RAGE1's Arkos2 stub and reproduced
-D-81, #210. The player keeps state across a song change (the envelope period),
+D-81 (fixed, #210). The player keeps state across a song change (the envelope period),
 so guest and generator play each section for the same number of ticks
 (the compared ticks plus `SECT_GAP`, `game_src/sound_ref.h`). *Beeper.*
 The guest (from `USER_GAME_LOOP`) makes a rule play `SOUND_ITEM_GRABBED`
@@ -2259,8 +2466,9 @@ HL, and the edge count within ±10 % of the reference. U-sound-07 compares
 the intervals of every section. U-sound-03: the effects take at least 150
 ticks while `game_time` moves by 1 or 2 across that iteration, the
 intended drift (Q6c). `game_time` is updated once per iteration, so the
-check holds on both toolchains (with #199 it counts iterations; the step
-across one iteration is still 1) and needs no probe. *Trackers.* From
+check holds on both toolchains (with the D-54 miscompile, before #199, it
+counted iterations; the step across one iteration is still 1) and needs no
+probe. *Trackers.* From
 `USER_GAME_INIT` (every HALT is one interrupt and one player tick; the
 script logs a `TICK` at each `service_interrupt`): section 1 is
 `IN_GAME_SONG` from the engine's own `tracker_start` for the whole song
@@ -2272,7 +2480,7 @@ is `tracker_select_song(menu_song)` while stopped plus `tracker_start()`,
 100 ticks; Arkos2 section 4 is `tracker_select_song(game_song)` while
 playing, with `tracker_play_fx(2)` after 10 ticks, 100 ticks. Then a
 `TRACKER_PLAY_FX 3` rule. U-sound-04/05 compare the AY writes tick by tick.
-The Arkos2 effect checks are case U-sound-04-fx, XFAIL D-81, #210: the player
+The Arkos2 effect checks are case U-sound-04-fx (D-81, fixed in #210): the player
 entry must get A = 2 then 3, C = `FX_CHANNEL`, B = `16 - FX_VOLUME` (the
 variant uses `FX_CHANNEL=2 FX_VOLUME=10`), and the ticks after the effect
 must match. For Vortex2 the rule must fire once inside section 3's
@@ -2286,7 +2494,9 @@ when its nesting count returns to 0; doc/BANKED-FUNCTIONS.md
 script measures from the outermost entry to its `RETI` and fails the case
 on any nested entry (a first version reset its start time at every entry
 and passed a mutated ISR of about 513000 T, reporting 16582 T). D-22 (B-16b) as in the
-other programs. Top of home code (`_sprite_free`), host / CI container:
+other programs (fixed, #237). Address of `_sprite_free` (an alias of the SP1 library
+function linked after the home code, §6.10, D-102: the top of home code is
+below it), host / CI container:
 beeper@128 0xA77A / 0xA7E3, arkos2@128 0xA74D / 0xA7B9, vortex2@128 0xA6FD /
 0xA769. Each reported case was shown to fail on a mutated scratch copy of
 the engine (U-sound-03 and U-sound-06 on container builds).
@@ -2297,10 +2507,11 @@ the engine (U-sound-03 and U-sound-06 on container builds).
 |---|---|---|---|
 | U-banking-01 | P1 | rt+scn | `memory_switch_bank(n)`: port 0x7FFD written with `0x10 \| n` (`io_write` watch with `mask 0x8002 value 0`, which also catches writes through 0x7FFD's decode aliases; enabled only around the call under test, from `rt_mark`, because the engine writes 0x7FFD all the time, ISR included (banked tracker calls); the rt case executes `halt` just before the opening `rt_mark`, so no interrupt falls in the window), returns the previous bank, `memory_current_memory_bank` updated, interrupts re-enabled only when nesting returns to 0 |
 | U-banking-02 | P1 | rt+scn | for every dataset: test code calls `dataset_activate(d)` then `rt_mark(d)`; the script dumps 0x5B00..+len with `dump_mem` (immediate, ≤ 4096 bytes per call) and the runner compares it with `dataset_d.bin.save`; bank restored; re-activating the active dataset does nothing; `dataset_activate_force` reloads |
-| U-banking-03 | P1 | scn | `maxds` (own variant, so the base run is not corrupted): a dataset at the maximum size datagen allows does not overwrite the heap (canary at the heap start) (D-01 runtime effect) |
+| U-banking-03 | P1 | scn | `maxds` (own variant, so the base run is not corrupted): a dataset at the maximum size datagen allows does not overwrite the heap (canary at the heap start) (D-01 runtime effect; fixed, #219) |
 | U-banking-04 | P1 | rt | codesets: `codeset_call_function(n)` runs function *n* (each writes a distinct marker into `game_state`, since codeset code cannot call `rt`), the bank is restored; MENU/INTRO/GAME_END/GAME_OVER game functions placed in a codeset run |
 | U-banking-05 | P1 | rt | every banked-function trampoline generated in this build (tracker trampolines exist only with a tracker and are owned by `sound`) is reached and returns with the bank restored; functions with side effects (e.g. `init_*`) are only called where that is safe |
 | U-banking-06 | P2 | scn | interrupts during dataset decompression and banked calls with a tracker running: no corruption over a long run — standard guards clean, a `save_snapshot "end.szx"` at `rt_done` (§3.5), in which the POSTCHECK compares each dataset's byte range in its bank (bank, offset and size from `build/generated/dataset_info.asm`) with the loaded `bank_N.bin` (`dump_mem` sees only the paged-in bank; bank 4's banked code, with its bss and the self-modifying tracker player, and codeset regions are excluded), and the AY write sequence matches the reference (§3.8) |
+| U-banking-07 | P1 | rt | a crumb action function in codeset 0 (`CRUMB_TYPE ... CODESET=0`, D-33, fixed in #248): `crumb_was_grabbed()` called with bank 1 paged in runs it (through datagen's home stub) with `&all_crumb_types[ type ]` as its argument, which it stores in `game_state.custom_data[6..7]` since codeset code cannot call `rt`, the crumb type's counter is 1, and bank 1 is paged in again on return |
 
 As built (task 35): `tests/units/banking/` (`game_src/banking_tests.c`,
 `game_src/codeset_0/bk_codeset.c`, `test.jds`, `postcheck.pl`). The base
@@ -2330,14 +2541,21 @@ active, a byte changed at 0x5B00 survives `dataset_activate(0)`, which
 writes 0x7FFD zero times, and `dataset_activate_force(0)` restores it), and
 U-banking-06. New case **U-banking-02-init**: at USER_INIT entry 0x5B00
 must hold dataset 0, which `init_datasets()` says it activates; it holds
-what the ROM left there (XFAIL D-85, #209, new). The USER_GAME_INIT hook of game 1
+what the ROM left there (D-85, new; fixed by #209: `init_datasets()` now calls
+`dataset_activate_force( 0 )`, and the case passes). The USER_GAME_INIT hook of game 1
 runs U-banking-05 and starts U-banking-04, which goes on over three games:
 game 1 sets `F_GAME_END` before its first iteration, game 2 `F_GAME_OVER`,
 game 3 reports and calls `rt_done`. U-banking-04: the two CUSTOM functions
 through `CALL_CODESET_FUNCTION_*` (`codeset_call_function()`) from bank 0
 and from bank 1 set only their own marker and leave the caller's bank paged
 in; by game 3 the codeset MENU, INTRO, GAME_END and GAME_OVER functions ran
-3, 3, 1 and 1 times. U-banking-05: the 11 trampolines of the build but the
+3, 3, 1 and 1 times. Game 3 then runs U-banking-07 (#248) before
+`rt_done`: crumb type `CsPill` (`game_config.extra`, its crumb on
+`Screen03`, never visited) has its action `bk_cs_crumb` in codeset 0; with
+bank 1 paged in, the guest calls `crumb_was_grabbed( CRUMB_TYPE_CSPILL )`
+and checks that bank 1 is paged in again, that the action stored the
+address of `all_crumb_types[ CRUMB_TYPE_CSPILL ]` in `custom_data[6..7]`
+(0 before) and that the counter is 1. U-banking-05: the 11 trampolines of the build but the
 tracker's (`init_main_shared_data`, through `init_banked_code()` with the
 data of `init_program()`, the four beeper ones, `animation_reset_state`,
 `animation_sequence_tick`, hero, enemy and bullet movement, `bullet_add`);
@@ -2368,36 +2586,42 @@ each dataset's compressed bytes in its bank (bank, size and offset from
 ticks or events, never loop iterations (#199). Variant `maxds` (128:sp1):
 `Screen02` is replaced by one with 24 enemies, which raise the heap
 (`BUILD_MAX_HEAP_SPRITE_USAGE`) from 900 to 8004 bytes so that the largest
-dataset datagen allows is small, and dataset 1 is padded with 63 distinct
+dataset datagen allows is small, and dataset 1 is padded with distinct
 cells (`MaxdsPad.gdata`, output of `tests/build/maxds_pad.pl` as its header
-says): `dataset_1.bin` is 1853 bytes, 3 below datagen's limit (1856) and
-385 above the true one (1468), with both toolchains. U-banking-03: the sum
+says). U-banking-03: the sum
 of the heap (`BUILD_MAX_HEAP_SPRITE_USAGE` bytes from `_malloc_heap`, which
-must end at the IV table) must not change when dataset 1 is activated; it
-does (XFAIL D-01), and the corrupted heap later hits `guard_iv`, so the run
-ends with exit 3, accounted as XFAIL since the case is alone in its
-variant; `B-04@maxds` and `B-08@maxds` are XFAIL D-01. The padding is
-static (staging has no generation step), so once D-01 is fixed `maxds`
-stops building (`B-01@maxds` FAIL, not XPASS) until `MaxdsPad.gdata` is
-cut to the new limit; the adaptive tier B `maxds` build (§4) is kept for
-that reason. Top of home code (`_sprite_free`, 128K LOWMEM), container /
-host z88dk: base@128:sp1 0xAE69 / 0xADDC, base@128:jsp 0xB077 / 0xAFC1
+must end at the IV table) must not change when dataset 1 is activated.
+Until D-01 was fixed (#219) the padding was 63 cells: `dataset_1.bin` was
+1853 bytes, 3 below datagen's limit then (1856, up to `base_code_address`)
+and 385 above the true one (1468), with both toolchains; the sum changed
+(XFAIL D-01), and the corrupted heap later hit `guard_iv`, so the run
+ended with exit 3; `B-04@maxds` and `B-08@maxds` were XFAIL D-01. The
+padding is static (staging has no generation step), so with the fix
+`maxds` stopped building (the `Makefile-128` size check) and
+`MaxdsPad.gdata` was cut to 24 cells: `dataset_1.bin` is 1418 bytes with
+both toolchains, 50 below datagen's limit, now the true one (1468), to leave
+room for engine growth (28 cells left 6), and U-banking-03,
+`B-04@maxds` and `B-08@maxds` pass. The adaptive tier B `maxds` build (§4)
+is kept, as it follows any later change of the limit. Address of `_sprite_free` (an alias of the sprite library's
+free function, SP1 or JSP, linked after the home code, §6.10, D-102: the
+top of home code is below it), container / host z88dk: base@128:sp1 0xB3E5 / 0xB39A, base@128:jsp 0xB67F / 0xB648
 (JSP's library code continues above 0xC000, as in every JSP build),
-maxds@128:sp1 0xA84B / 0xA7D8. Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` or the `_a16_a8_r8` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS.
+maxds@128:sp1 0xAD39 / 0xAD13 (since #248: the crumb of U-banking-07 brings in the crumb code; before, 0xAE69 / 0xADDC, 0xB077 / 0xAFC1, 0xA84B / 0xA7D8). Mutants (scratch copies, `ONLY=banking`; each case fails under the mutant aimed at it): `memory_switch_bank` writing `0x18|bank`, U-banking-01 and -02 FAIL (windows); its `ei` made unconditional, U-banking-01 FAIL (the window under `di`); `dataset_activate` decompressing to 0x5B01, U-banking-02 FAIL; its early return removed, U-banking-02 FAIL (the re-activation window) and -02-init XPASS; `NO_DATASET` set before activating (a fix of D-85, #209), only -02-init XPASS; `codeset_call_function` restoring bank 0, U-banking-04 FAIL; the `_a16` or the `_a16_a8_r8` trampoline restoring bank 0, U-banking-05 FAIL; the ISR paging in bank 0 after its tasks, U-banking-01 FAIL (the guest's checks) and the run crashes before -04, -05 and -06 report; `dataset_activate` flipping a byte of the dataset in its bank, U-banking-06 FAIL (guest checks and `end.szx`) and -02 FAIL, also in a container build; `MaxdsPad.gdata` emptied, U-banking-03, `B-04` and `B-08` XPASS (while D-01 was open). #248: datagen's crumb stub passing `c + 1` and restoring bank 0, U-banking-07 FAIL (checks 2 and 3).
 
 ### 6.16 `loading`
 
 | ID | Pri | Kind | Test |
 |---|---|---|---|
-| U-loading-01 | P1 | scn | `sub48`, `sub128`: every SUB runs once at its ORG (or at `RUN_ADDRESS`), with its "press any key" (key injected); compressed SUB decompressed correctly (`sub128` only; D-17); memory at LOAD_ADDRESS/ORG after loading equals the expected bytes (`dump_mem`) |
+| U-loading-01 | P1 | scn | `sub48`, `sub128`: every SUB runs once at its ORG (or at `RUN_ADDRESS`), with its "press any key" (key injected); compressed SUB decompressed correctly (`sub128` only: 48K rejects `COMPRESS=1`, D-17, #232); memory at LOAD_ADDRESS/ORG after loading equals the expected bytes (`dump_mem`); the loader's stack stays between the loader's end and the main start (D-112, #275) |
 | U-loading-02 | P2 | scn | `sub128`: a SUB loaded at 0x5B00 does not break the ROM loader on 128K (datagen rejects it on 48K) |
 | U-loading-03 | P2 | scr | `scr`/`png`: `LOADING_SCREEN` (`SCR=` and `PNG=`) shown while loading; `WAIT_ANY_KEY` waits |
 | U-loading-04 | P2 | rt | `bindata`: `BINARY_DATA` (compressed and uncompressed, `OFFSET`/`SIZE`, home and codeset): bytes at the symbol equal the source file slice, or its ZX0-compressed form when `COMPRESS=1` (read through the codeset page when in a codeset) |
+| U-loading-05 | P2 | rt | `bindata`: codeset code reaches home data through its assets structure with the same source on 48K and 128K (D-119, #289): through `all_codeset_assets` it reads home data and writes it back, and through `codeset_assets` home code sees `game_state` and the current home and banked assets |
 
 As built (task 36): variants `sub48` (48:sp1), `sub128` (128:sp1), `scr`
-(128:sp1), `png` (48:sp1 and 128:sp1: on 48:sp1 the BASIC loader stops
-before the screen loads, D-89, #211, so 128:sp1 is the only run of the
-PNG path) and `bindata` (48:sp1, 128:sp1). Every run loads the tape in
+(128:sp1), `png` (48:sp1 and 128:sp1; on 48:sp1 the BASIC loader stopped
+before the screen loaded until D-89 was fixed, #211) and `bindata`
+(48:sp1, 128:sp1). Every run loads the tape in
 real time: a
 new tier U `test.conf` key, `JNEXT_ARGS="--tape-realtime"`, adds JNEXT
 options to every run of a program (`tests/lib/run-units.sh`,
@@ -2427,7 +2651,11 @@ every SUB entered once, in GAME_CONFIG order, at its RUN_ADDRESS, with
 interrupts disabled, after the previous SUB's key; no ORG bytes executed;
 the bytes at every LOAD_ADDRESS, then at each ORG at its entry, as
 expected; a swapped SUB swapped back (LOAD holds it again, ORG what it held
-before). U-loading-02: the first SUB is the one at 0x5B00, the loads after
+before); the loader's stack in [loader ORG + `asmloader.bin` size, main
+start) (check 10, D-112, #275): SP at each `LD_BYTES` entry after the
+loader's (at least one per SUB and one for main) and at each SUB entry,
+and the lowest byte written in [loader ORG, main start) from the loader's
+first load to the main start (a write data rule, `stk`). U-loading-02: the first SUB is the one at 0x5B00, the loads after
 it are right (the ROM loader ran with 0x5B00 overwritten), it ran at
 0x5B00 with its bytes there, and the game starts (`main`, `rt_done`).
 U-loading-03 (`scr`, `png`, `WAIT_ANY_KEY=1`): two captures,
@@ -2436,7 +2664,7 @@ binary (IX = `__CODE_head`) and `U-loading-03.2.scr` 50 frames after
 `main`'s entry, both compared with `game_data/loading/loading.scr` itself
 (`ref/U-loading-03.{1,2}.scr`; `tests/units/loading/mkdata.pl` writes the
 SCR, the PNG drawn from it, with black PAPER and one INK per cell so that
-`png2scr.pl` converts it back exactly and D-40 cannot apply, and the
+`png2scr.pl` converts it back exactly (black is always PAPER), and the
 references); the script's U-loading-03: `init_program()` runs only after
 SPACE, pressed 55 frames after `main`'s entry, and the game then reaches
 `rt_done`. U-loading-04 (`bindata`): six items of `bindata.dat` (256
@@ -2451,10 +2679,26 @@ after it). On 128K a codeset function (`TYPE=CUSTOM`, codeset 0) writes
 the addresses of the codeset items into `game_state.custom_data`
 (`CUSTOM_STATE_DATA SIZE=4`), and the home code checks them at or above
 0xC000 and reads them with the codeset's bank paged in; on 48K, where
-CODESET is ignored and `game_src/codeset_0/` is not compiled (D-32), the
-test defines that function in home code. 128K top of home
-(`_sprite_free`, CI container / host z88dk): `sub128` 0xA652 / 0xA5EB, `scr`
-and `png` 0xA658 / 0xA5F1, `bindata` 0xABB8 / 0xAB38. Each case was shown
+CODESET is ignored and `game_src/codeset_0/` is compiled into the main
+program (#247; before it, D-32, the test defined the function in home
+code), the same function, with the same source, reaches `game_state`
+through the codeset assets structure datagen generates in home memory
+(#289; before it, D-119, it reached `game_state` directly in a 48K-only
+branch). U-loading-05 (`bindata`, D-119): home code writes a marker into
+`game_state.custom_data` and calls a second codeset function
+(`ld_cs_assets`, codeset 0), which reads through `all_codeset_assets` the
+marker and the `num_btiles` of the home and banked assets and writes the
+marker's complement and both counts back (checks 1-3, against
+`home_assets` and `banked_assets`); then home code, with the codeset's
+bank paged in on 128K, checks that `codeset_assets` points at a structure
+whose `game_state`, `home_assets` and `banked_assets` are the engine's
+(checks 4-6). Before #289 `bindata@48:sp1` failed to link
+(`_all_codeset_assets` undefined: B-01 FAIL, U-loading-04 and -05
+MISSING); with the structure generated but the startup assignment of
+`codeset_assets` removed, checks 4-6 fail. 128K address of `_sprite_free`
+(an alias of the SP1 library function linked after the home code, §6.10,
+D-102: the top of home code is below it), CI container / host z88dk: `sub128` 0xA652 / 0xA5EB, `scr`
+and `png` 0xA658 / 0xA5F1, `bindata` 0xABB8 / 0xAB38 (before #289; since #289, with U-loading-05's guest code, host z88dk 0xACB3, container not measured). Each case was shown
 to fail under a mutated scratch copy aimed at it: loadertool not calling
 the SUB, calling ORG instead of RUN_ADDRESS, loading at LOAD_ADDRESS + 1,
 not decompressing, not swapping back (also built in the CI container), the
@@ -2467,7 +2711,7 @@ after `LOAD "" SCREEN$` in the 128K BASIC loader (`U-loading-03.scr`),
 
 | ID | Pri | Kind | Test |
 |---|---|---|---|
-| U-gfx-01 | P1 | scn | the same scripted scenario on SP1 and JSP produces the same game-event sequence (§3.8) — detects backend differences such as D-19: the scenario walks the hero with an item and a harmful tile one cell to its right and one cell below it (where SP1's extra column and row are), without touching them |
+| U-gfx-01 | P1 | scn | the same scripted scenario on SP1 and JSP produces the same game-event sequence (§3.8) — detects backend differences such as D-19 (fixed by #234): the scenario walks the hero with an item and a harmful tile one cell to its right and one cell below it (where SP1's extra column and row are), without touching them |
 | U-gfx-02 | P2 | scr | partly clipped sprites at the game-area edges, per backend |
 | U-gfx-03 | P2 | scr | `charset`: custom charset glyphs MIN..MAX render |
 | U-gfx-04 | P2 | scr | `mono`: `COLOR MODE=MONO` attributes for the game area, btile removal and sprites |
@@ -2483,7 +2727,7 @@ reported through `rt` at the end. Screens are switched by the guest itself
 which draws the new screen as a warp does), not by flow rules. Expected
 values come from the game data and the docs: the 2x2 btile `Pat` (used by
 `Screen01`), `PatH` (the same in the home dataset, drawn by the guest: a
-home btile cannot be a decoration of a dataset screen on 128K, D-57) and
+home btile could not be a decoration of a dataset screen on 128K before D-57 was fixed in #203) and
 the 16x16 sprite `Box` have pixel row k of cell n equal to
 `0x81 | n << 5 | k << 1`, `Pat` a different attribute per cell; game area
 and `DEFAULT_BG_ATTR` from the common `Game.gdata`; text in the ROM font
@@ -2512,8 +2756,8 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   outside the checked cells, where it would have to be wrong in the
   reference too. The three captures (host and container builds) are
   byte-identical even unmasked. The print context is at the screen origin,
-  so D-42 (JSP prints at absolute coordinates, #183), owned by U-map-05, is
-  not exercised here.
+  so D-42 (JSP printed at absolute coordinates, fixed by #183), owned by
+  U-map-05, is not exercised here.
 - U-gfx-02 (`full`) is checked in the guest, not with per-backend `scr`
   captures (deviation, as U-btile-02): `Screen02` has six still `Box`
   enemies (one frame, DX=DY=0, `INK_YELLOW`) at aligned positions, four
@@ -2540,7 +2784,10 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   past; `E_ITEM_WAS_GRABBED` with 3 lives on the item, `E_HERO_DIED` with 2
   on the tile). JSP gives it on 48:jsp and 128:jsp; SP1 grabs the item and
   dies while walking past (`EV 0 1, EV 4 3, EV 0 2, EV 16 2, ...`):
-  XFAIL D-19 on 48:sp1 (reproduced). No verdict counts iterations or
+  XFAIL D-19 on 48:sp1 (reproduced) until #234, which takes the hero's
+  tile-check footprint from its pixel size (`HERO_SPRITE_HEIGHT >> 3` ×
+  `HERO_SPRITE_WIDTH >> 3` cells) instead of the backend's sprite size;
+  since then it passes on all three targets. No verdict counts iterations or
   frames: walks end on positions, and the trace has no timing.
 - U-gfx-04 (`mono`, `COLOR MODE=MONO GAMEAREA_ATTR=INK_WHITE|PAPER_BLUE`):
   the same scene and enemy checks, with `GAMEAREA_ATTR` expected for the
@@ -2548,7 +2795,7 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   empty cells (the background the map draw clears to) and the sprite
   colour unchanged by mono (DATAGEN.md gives `COLOR` for map btiles only).
 - U-gfx-03 (`charset`, `CUSTOM_CHARSET` `RANGE=32-90`; a later start
-  reads the wrong glyphs, D-25, owned by T-datagen-09): characters 32-127
+  read the wrong glyphs, D-25, fixed by #240, owned by T-datagen-09): characters 32-127
   printed through a print context, 32 per row; 32-90 show their custom
   glyph (32 blank), 91-127 the ROM font.
 - U-gfx-06 (`charset255`, alone in its variant): `RANGE=32-255` needs a
@@ -2560,12 +2807,16 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   at the frame bound with the case unreported: XFAIL D-20 by the §3.3 rule
   for a case alone in its variant, and `B-02@charset255` XFAIL D-20 (SDCC:
   "comparison is always true due to limited range of data type"). With the
-  loop counter made 16-bit on a scratch copy both turn XPASS.
+  loop counter made 16-bit on a scratch copy both turn XPASS. Fixed by
+  #235 (the loop counter is now 16-bit): both XFAILs removed, both cases
+  pass.
 
 Each case was shown to fail on a mutated scratch copy of the engine
 (U-gfx-05 and U-gfx-05.scr in a CI-container build). On 128:jsp the
-program leaves plenty of room: `_sprite_free` at 0xB33D in the container
-build, 0xB25F with the host's z88dk.
+program leaves plenty of room: `_sprite_free` (an alias of the JSP
+library's `_jsp_sprite_free`, linked after the home code, §6.10, D-102: the
+top of home code is below it) at 0xB33D in the container build, 0xB25F with
+the host's z88dk.
 
 ---
 
@@ -2587,12 +2838,12 @@ checked-in reference.
 | I-&lt;game&gt;-boot | P1 | every game boots to gameplay: `run_main_game_loop` reached within its frame bound, guards clean, `.scr` of the first gameplay screen (§3.8) (replaces `tests/00regression/minimal`; `tests/00regression/` removed by task 10, #133); `sub_bufs_*` with their loading key presses |
 | I-&lt;game&gt;-menu | P2 | `default`, `default_jsp`, `monochrome`, `vortex2`: `.scr` of loading screen, menu, intro; menu options 2 (Kempston), 3 (Sinclair) and 4 (redefine, default/default_jsp only) lead to a playable game: `run_main_game_loop` reached and the hero moves under the selected controller |
 | I-minimal-release | P2 | the release build of `minimal` (no DEBUG_AREA, §4.1) boots to gameplay |
-| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune. As built (#163): `MUTATES=1`, `hero_handle_hit` returns at once (the diagonal ghosts cover the whole game area, no route avoids them); the hero hunts the 6 enemies and walks a fixed route of waypoints. Cases `I-default-win` (end through `my_game_end_screen` with `F_GAME_END`, all items, all enemies, then the menu), `-kills` (killed + alive = 6, kills grow by 1, the flag iff 6), `-items` (the flag iff items 0x0003; `ExitGame` active, `Wall1`/`Wall2` gone and user flag 0x02 one iteration later), `-exit` (with all items and 2 enemies alive, 20 iterations over `ExitGame` do not end the game), `-screens` (5 warps land on their `DEST_*`; leaving Screen03 enables `HiddenTree` and adds 3 to flow var 0 on entering Screen01). Lives are not asserted: Screen01's `E_ENEMY_WAS_HIT` rules are GAME_LOOP rules, which cannot see events (U-flow-06); Screen03 is entered only once `game_time` ≥ 10, so its `GAME_TIME_LESS_THAN 10` rule never fires on either toolchain (#199). Found D-101 (#214): on the pinned container build the game freezes on the way (route step 15). Case `I-default-win-isr` is the freeze probe (no ISR entry for 100 frames while the loop runs); on a correct build it and the five cases it blocks fail and are listed XFAIL #214 (they XPASS once D-101 is fixed). A #199 probe in the guest (`hero_animate_and_move`, called only after `do_hero_actions`' per-frame guard, running again in an already handled `current_time.frame` in more than 1 of 20 calls: 334 of 1945 on the host, at most 1 of ~2000 on correct builds) marks builds with the miscompile, which never freeze: there the script reports those six cases SKIP #199, which overrides the XFAIL listing (§3.10). `I-default-win-probe` reports the probe itself and is always judged (a run whose cases are all SKIP fails) |
+| I-default-win | P1 | scripted play-through of `default` to the end: all items, all enemies, END_OF_GAME hotzone → game end → back to menu; flags and counters asserted along the way. Uses state-driven waits to route around enemies; if that proves fragile, it may declare `MUTATES=1` and keep the hero immune. As built (#163): `MUTATES=1`, `hero_handle_hit` returns at once (the diagonal ghosts cover the whole game area, no route avoids them); the hero hunts the 6 enemies and walks a fixed route of waypoints. Cases `I-default-win` (end through `my_game_end_screen` with `F_GAME_END`, all items, all enemies, then the menu), `-kills` (killed + alive = 6, kills grow by 1, the flag iff 6), `-items` (the flag iff items 0x0003; `ExitGame` active, `Wall1`/`Wall2` gone and user flag 0x02 one iteration later), `-exit` (with all items and 2 enemies alive, 20 iterations over `ExitGame` do not end the game), `-screens` (5 warps land on their `DEST_*`; leaving Screen03 enables `HiddenTree` and adds 3 to flow var 0 on entering Screen01). Lives are not asserted: Screen01's `E_ENEMY_WAS_HIT` rules are GAME_LOOP rules, which cannot see events (U-flow-06); Screen03 is entered only once `game_time` ≥ 10, so its `GAME_TIME_LESS_THAN 10` rule never fires on either toolchain (#199). Found D-101 (#214): on the pinned container build the game freezes on the way (route step 15). Case `I-default-win-isr` is the freeze probe (no ISR entry for 100 frames while the loop runs); on a correct build it and the five cases it blocks fail and are listed XFAIL #214 (they XPASS once D-101 is fixed). A #199 probe in the guest (`hero_animate_and_move`, called only after `do_hero_actions`' per-frame guard, running again in an already handled `current_time.frame` in more than 1 of 20 calls: 334 of 1945 on the host, at most 1 of ~2000 on correct builds) marks builds with the miscompile, which never freeze: there the script reports those six cases SKIP #199, which overrides the XFAIL listing (§3.10). `I-default-win-probe` reports the probe itself and is always judged (a run whose cases are all SKIP fails). Since #214 (the game loop halts until the next frame when an iteration did not cross one) the six cases PASS on container builds and the XFAIL entries are gone; the loop runs about one iteration per frame, so the host's miscompiled guard rarely repeats a frame either (host: 2 of 1948 calls), the probe judges host builds correct, and their six cases PASS too. The repeat probes of `I-default-trace`, `I-default_jsp-trace` and `I-monochrome-screens` behave the same. Since #199 (the engine workaround of D-54) the host's guard is compiled right as well, and a probe that finds more than 1 repeat in 20 FAILs as a D-54 regression; with one iteration per frame these repeat probes would hardly catch one, so the regression check that counts is P-01's D-54 probe (§8), which checks the value the guard stores. Since #197 (LINEAR enemies stop at their bounds, D-55) Screen01's Ghost3 never leaves the area under the trees and rocks of rows 10-11: the hunt from the lane y=46 (bullets reach that area only through the gap between Tree2 and Rock1) never ended on the host build; the route hunts it from the bottom lane y=160, down and back up the free column x=70 |
 | I-default-lose | P1 | lose all lives → game over → menu → start again; second game state equals the first. As built (#163): game 1 walks over the 4 crumbs (state to reset), then chases Screen02's ghost until 3 deaths; after each death lives − 1, hero at (20,20), ghost at (50,108); the 3rd sets `F_GAME_OVER` and ends through `my_game_over_screen`; the second `run_main_game_loop` entry still sees `F_GAME_OVER`; at the second `check_flow_rules` hit of each game 17 values must be equal (lives, game and user flags, items, killed, alive, screen, hero position and flags, bullets, first enemy's position, crumb counter, flow var 0, two sums over 36 bytes of asset states); `game_time` is not compared (#199). D-37 not reproduced (no hang, correct second game) |
 | I-get_weapon-knife | P1 | cannot shoot before the Knife is grabbed, can afterwards. As built (#163): SPACE pulsed (4 frames down, 6 up) all along; at least 6 pulses before the grab give no shot (an increase of `active_bullets` between `check_flow_rules` hits) with `F_HERO_CAN_SHOOT` clear; `F_HERO_CAN_SHOOT` is set at the iteration after `inventory_add_item`, and a shot follows |
 | I-damage_mode-health | P1 | health display updates, immunity, death at 0 health. As built (#163): the hero chases the ghost (also while immune) until it dies: hits 1-4 take health 10 → 2 by 2 with `F_HERO_IMMUNE` set and `immunity_timer` 100; at every iteration `F_HERO_IMMUNE` iff the timer is not 0; no hit while immune although the hero overlaps the ghost then; hit 5 takes a life and resets health to 10, hero and ghost; `my_hero_display_health` runs at the start and after each hit with the new health, and character cells 3-5 of row 0 show its 3 digits (pixel bytes against `cinema.ch8`, in the guest) |
 | I-crumbs-all | P2 | all crumbs collected, counter matches. As built (#163): each `crumb_was_grabbed` is for type 0 with the hero over a different one of the 4 crumbs; the RedPill counter equals the grabs at every iteration; after a walk back over the emptied row (redone if a hit cuts it short; it starts when the ghost is low and going down) there were 4 grabs and the counter is 4 |
-| I-mapgen-warps | P2 | every auto-hotzone warp arrives on the expected screen. As built (#163), deviation: 10 of the 14 warp rules, the ones a walking hero can reach, taken along one route (an Euler path); `StartScreen` ↔ `AutoScreen_001_000` and `AutoScreen_001_002` ↔ `Dungeon` cannot be reached (hotzones on borders walled on one side, D-51 #192, and `Dungeon`'s walls). Each landing is checked before the hero moves: the screen, the `DEST_HERO_X`/`Y` given, and the kept coordinate equal to the hero's at the iteration that warped |
+| I-mapgen-warps | P2 | every auto-hotzone warp arrives on the expected screen. As built (#163), deviation: 10 of the 12 warp rules taken along one route (an Euler path); the `Corridor` ↔ `Stairs` border has two holes and the route crosses it through the right one, so the 2 rules over the left hole are not taken (until the D-51 fix, #192, there were 14 rules, 4 of them on the `StartScreen` ↔ `AutoScreen_001_000` and `AutoScreen_001_002` ↔ `Dungeon` borders, which are walled). Each landing is checked before the hero moves: the screen, the `DEST_HERO_X`/`Y` given, and the kept coordinate equal to the hero's at the iteration that warped |
 | I-default-audio, I-vortex2-audio | P2 | menu song: AY writes of a fixed number of player ticks after song start match the reference (§3.8) |
 | I-default-trace, I-default_jsp-trace | P1 | one shared input script (`SHARED=`, §3.10); each run's game-event sequence equals the pair's checked-in reference trace (SP1/JSP parity) |
 | I-monochrome-screens | P2 | every screen of `monochrome`, reached along the route of a scripted walk and captured paused right after each `game_state_switch_to_next_screen`, matches its reference (§3.8) |
@@ -2643,14 +2894,17 @@ run under `tests/integration/`; all use the boot capture and verdict of
 - **References**: made from container builds (§3.10). `default_jsp` uses the
   captures of `default` (the two games differ only in `SPRITE_ENGINE`), as
   U-gfx-05 does for SP1 and JSP: `I-default_jsp-boot.scr` and
-  `I-default_jsp-menu.scr` XFAIL #183 (D-42: title, menu and intro text at
-  row 0; the loading screen matches). `monochrome` draws its menu border and
-  intro boxes black on black (D-97, #213, new): its references are the container
-  captures with those cells given the game's GAMEAREA_ATTR by
-  `tests/integration/monochrome-boot/d97-ref.pl` (run after
-  `make test-update-refs`), and `I-monochrome-boot.scr` and
-  `I-monochrome-menu.scr` are XFAIL #213 (D-97; not on the loading screen, capture
-  1, which is a picture with black-on-black cells of its own). The other
+  `I-default_jsp-menu.scr` were XFAIL #183 (D-42: title, menu and intro text
+  at row 0; the loading screen matched) until #183 fixed it; they now match. `monochrome` drew its menu border and
+  intro boxes black on black (D-97, found here, fixed by #213): its references
+  were made as the container captures with those cells given the game's
+  GAMEAREA_ATTR by a one-off script (run after `make test-update-refs`,
+  removed after #213; not on the loading screen, capture 1, which is a
+  picture with black-on-black cells of its own), and `I-monochrome-boot.scr`
+  and `I-monochrome-menu.scr` were XFAIL #213. Since #213 both PASS on host
+  and container builds with those references unchanged: the menu and intro
+  captures are byte-identical to them, the boot capture differs only under
+  masked sprites. The other
   references are the container captures, each looked at as a PNG; as a
   cross-check, the references of `minimal_jsp`, `sub_bufs_48` and
   `sub_bufs_128` match `I-minimal-boot`'s with sprites masked, and
@@ -2732,7 +2986,8 @@ directory's name.
   does: some correct builds of `default` freeze on the way back (route step
   9), which ones depending on the code layout (table below). The pair
   carries `I-default-win`'s two probes, and `postcheck.sh` reports three
-  cases per game: `<id>-probe` (the #199 probe, always judged), `<id>-isr`
+  cases per game: `<id>-probe` (the #199 probe, always judged; since #199
+  it FAILs when it finds the miscompile, a D-54 regression), `<id>-isr`
   (the freeze probe) and `<id>` (the trace). A frozen walk reports `-isr`
   and the trace as the in-guest verdict `XFAIL #214` (§3.3; a truncated
   trace is not compared), an unfrozen one judges both; on a build the #199
@@ -2747,14 +3002,15 @@ directory's name.
   initial screen as first drawn is `I-monochrome-boot`'s. Case
   `I-monochrome-screens`: the three switches go to screens 0, 1, 2 and
   `hero_handle_hit` never runs. Masks: the sprites (`capture.jds`) and,
-  through `BTILE` lines the script adds to each `.pos` block, the menu border
-  (rows 0 and 22, columns 0 and 31), which D-97 (#213) leaves black on black
-  and `I-monochrome-boot.scr` already judges (XFAIL #213): masked here, the
-  case judges the screens and is not an XFAIL that no mutant could turn into a
-  FAIL; on `.3` also Screen03's animated Fire and Clock btiles (`monochrome`
+  on `.3`, through `BTILE` lines the script adds to its `.pos` block,
+  Screen03's animated Fire and Clock btiles (`monochrome`
   builds with `BUILD_FEATURE_ANIMATED_BTILES`, contrary to §3.8's note that
   no game has animated btiles). References: the container captures (§3.10),
-  each looked at as a PNG. The same two probes as the trace pair
+  each looked at as a PNG. Until #213 the menu border (rows 0 and 22,
+  columns 0 and 31) was masked too, black on black under D-97; #213
+  re-recorded the three references, which changed only in those 106
+  attribute bytes (0x00 to 0x07) and in the four border `BTILE` lines of
+  each `.pos`. The same two probes as the trace pair
   (`monochrome` is 128K and uses `memory_switch_bank`): cases
   `I-monochrome-screens-probe` and `-isr`; a frozen walk reports `-isr`,
   `I-monochrome-screens` and `I-monochrome-screens.scr` `XFAIL #214` from the
@@ -2780,8 +3036,9 @@ directory's name.
   `NOBUILD=1`. The audio, bindata and screens verdicts equal the host's;
   the three `I-monochrome-screens` captures are byte-identical everywhere,
   and every trace that ran to the end is identical. The verdicts differ only
-  by the probes: SKIP #199 on the host, PASS or XFAIL #214 on correct builds.
-  Freeze probe (`-isr`) per build:
+  by the probes: SKIP #199 on the host, PASS or XFAIL #214 on correct builds
+  (measured before #199; since its engine workaround host builds are correct
+  builds too). Freeze probe (`-isr`) per build:
 
   | build | `I-default-trace` | `I-default_jsp-trace` | `I-monochrome-screens` |
   |---|---|---|---|
@@ -2797,6 +3054,12 @@ directory's name.
   (the six tests plus `I-default-win`): 12 PASS, 8 XFAIL each. A static
   `XFAIL=` listing would XPASS on copy 1 and on every `default_jsp` build,
   hence the in-guest XFAIL (§3.3).
+  Since the fix (#214) the four tests (`I-default-win`, the trace pair,
+  `I-monochrome-screens`) pass on 11 independent container builds and on
+  the host build: the freeze probe never fired (no in-guest XFAIL #214), and
+  with one iteration per frame the repeat probes judge the host build
+  correct too (0–3 repeats), so its cases are judged and PASS instead of
+  SKIP #199.
 - **Times**: no new game build (the five games already had tier I runs); the
   six runs take about 25 s of JNEXT in all. Verdict frames (container
   builds): 141 (`bindata`), 259 (`vortex2-audio`), 738 (`monochrome-screens`),
@@ -2823,11 +3086,11 @@ directory's name.
 
 | ID | Pri | Test |
 |---|---|---|
-| P-01 | P2 | game-loop iteration cost: T-states between consecutive `check_flow_rules` calls (span check, each difference `/ 8`), after a warm-up, worst and average per game over a scripted run; the script logs partial sums every N iterations and the runner adds them up (32-bit script integers overflow on long runs); recorded in `tests/perf/budgets.txt`, regressions beyond a threshold reported. As built: below |
+| P-01 | P2 | game-loop iteration cost: T-states between consecutive `check_flow_rules` calls (span check, each difference `/ 8`; since #214 minus the time the loop spends halted waiting for the next frame), after a warm-up, worst and average per game over a scripted run; the script logs partial sums every N iterations and the runner adds them up (32-bit script integers overflow on long runs); recorded in `tests/perf/budgets.txt`, regressions beyond a threshold reported. As built: below |
 | P-02 | P2 | ISR cost per game with and without tracker: recorded (the budget itself is owned by U-sound-06). As built: below |
 | P-03 | P3 | optional: per-function profile (`--profile`), joined with the bank table and per-bank maps; ROM time shares page keys with RAM, so the profile of an identical run that exits at `@main` is subtracted |
 | P-04 | P3 | optional: engine code coverage (`--coverage --export-skoolkit`; block starts are marked `c`): functions with no executed block over all U and I runs. Coverage counts from power-on, so loader/SUB code that ran at addresses later used by the engine is excluded by address range |
-| P-05 | P2 | soak: 30 000+ frames of deterministic pseudo-random input (fixed-seed generated script; the alphabet excludes `Y` (pause) and, in menus, the redefine-keys option) on every game in `games/`, with the standard guards and script assertions each iteration through the offsets (lives ≤ max, `active_bullets` ≤ max, hero inside the game area, `enemies_alive + enemies_killed` ≤ total). As built: below |
+| P-05 | P2 | soak: 30 000+ frames of deterministic pseudo-random input (fixed-seed generated script; the alphabet excludes `Y` (pause) and, in menus, the redefine-keys option) on every game in `games/`, with the standard guards and script assertions each iteration through the offsets (lives ≤ max, `active_bullets` ≤ max, hero inside the game area, `enemies_alive + enemies_killed` ≤ total, where the total is `GAME_NUM_TOTAL_ENEMIES`, the enemies active at game start since #174: the bound assumes no `ACTIVE=0` enemy gets enabled, true for every game in `games/`). As built: below |
 | P-06 | P3 | heap high-water mark per game against `BUILD_MAX_HEAP_SPRITE_USAGE`. As built: below |
 
 **As built (task 42, #165): P-01, P-02, P-06.** `make test-perf [ONLY=game,...]`
@@ -2855,26 +3118,74 @@ copy them). The run, with no wait on game state:
   high-water mark need. It writes `game_state` (`MUTATES=1`).
 - Window: 3000 frames from 100 frames after the first game start (the
   warm-up); then the PERF lines, exit 0.
-- P-01: `(CYCLE` difference`) / 8` between consecutive `check_flow_rules`
-  calls of one game (the span that ends a game is not one); worst, and the
+- P-01: the engine work of one game-loop iteration: `(CYCLE` difference`)
+  / 8` between consecutive `check_flow_rules` calls of one game (the span
+  that ends a game is not one), minus the time the CPU spent halted in it.
+  Since #214 the loop executes `halt` when an iteration did not cross a
+  frame, so a span is about one frame or more; the script times each halt
+  from its execution (an `on execute` over `run_main_game_loop`'s range,
+  opcode 0x76 at `PC`) to the `on interrupt` that ends it. Worst, and the
   average from partial sums logged every 1000 iterations and added up by
   `check.pl`. FAIL when the worst or the average is more than the threshold
   (15 %) above the budget, or the game has no budget; a figure more than
-  15 % below its budget passes with "under budget". The loop does not
-  `HALT`, so the average mixes iterations that run the per-frame steps and
-  idle ones, and it depends on D-54: **the budgets come from the CI
+  15 % below its budget passes with "under budget". **Busy-loop check**
+  (#214): every iteration either halts until an interrupt or crosses a
+  frame, so a game runs at most one iteration per frame; P-01 FAILs when
+  the window (3000 frames) had more iterations than frames (`PERF P01 LOOP
+  <frames> <halts>`), as a loop without the halt would on every game whose
+  iteration takes less than a frame. Before #214 the loop did not `HALT`,
+  so the average mixed iterations that ran the per-frame steps with idle
+  ones (about 4 per frame); it now counts only iterations that run them, so
+  the averages are 1.02 (`default_jsp`, whose iterations already took
+  about 3 frames) to 13 times the old ones while the worst is
+  unchanged. The figures depended on D-54: **the budgets come from the CI
   container's builds** (z88dk v22110; JNEXT 1.5.1 and 1.5.0 give the same
-  figures), and a build whose **D-54 probe** shows the host z88dk's
-  miscompile reports `P-01 SKIP #199` with its figures. The probe, on the
+  figures), and a build whose **D-54 probe** shows the miscompile reports
+  `P-01 FAIL` (a regression of the #199 engine workaround; before #199 the
+  host's builds reported `P-01 SKIP #199`) with its figures. The probe, on the
   game's own code (no guest code can be added to a shipped game): at every
   entry of `hero_animate_and_move`, which only `do_hero_actions` calls past
   its `RUN_ONLY_ONCE_PER_FRAME` guard, the guard's static
   (`_do_hero_actions___last_frame_<n>`, from `main.map`) must equal
-  `current_time.frame`; more than half mismatched means D-54 (host: all, or all
-  but one, of 980–15 000 checks; container: 0–7 of 980–2900, an ISR between
-  the store and the call).
-- **P-01 budgets are maxima over builds (#216).** Container builds of one
-  commit differ in data layout (datagen's output order, D-02); the layout
+  `current_time.frame`; more than half mismatched means D-54 (host before
+  #199: all, or all but one, of 980–15 000 checks; container: 0–7 of
+  980–2900, an ISR between the store and the call).
+- **P-01 budgets from one build (#257).** Since #217 fixed D-02 every
+  clean build of a commit gives the same `game.tap` (two container builds
+  of 4b345ca, 2026-12-08: all 13 identical; their `main.map` symbols too),
+  and two JNEXT runs of one build gave the same figures, so the budgets
+  are the `budgets.measured` of one container build (4b345ca, JNEXT 1.5.1),
+  threshold 15 %, except the jumpy figures below. The worst loop pass of
+  some games still takes one of two values depending on the code layout,
+  which changes between commits and between toolchains: on the host's
+  z88dk v23854 `default` (4.80 M) and `monochrome` (4.12 M) hit the upper
+  value, 79 % and 48 % above this build's 2.68 M and 2.78 M. Those figures
+  keep the previous upper value (the maximum over the #216 and #214
+  builds) until the event behind it is identified: `blobs` worst and
+  average (its average varied 26 % over layouts), `crumbs`, `default`,
+  `monochrome` and `vortex2` worst. To re-record, copy that file from one
+  container build, except the kept figures. Against the old budgets the
+  other averages moved by −10.7 % (`default`) to +0.3 %, the other worst
+  figures by at most 0.2 %.
+- **Host builds: P-01 over budget is SKIP (#265).** The budgets come from
+  the pinned container's toolchain; on a host build (z88dk 2.4, v23854)
+  code layout alone puts `default`'s figures 8–14 % over its budget
+  (container: +6.6 %), close enough to the threshold that a host run could
+  fail with no engine change. The build's toolchain is the zcc version line
+  that tier I's build cache records (`tests/results/integration/<game>/toolchain`,
+  passed to `check.pl --toolchain`); `budgets.txt` names the budgets' own
+  (`toolchain v22110-51889e5300-20240428`, the line's last word). When the
+  two differ, a figure over the threshold reports `P-01 SKIP not judged,
+  toolchain <v> is not the budgets' <v> (#265): over 15 %: …` with the
+  figures, and does not fail the run; every other P-01 FAIL (busy loop,
+  D-54 probe, no budget) still fails. Builds of the budgets' toolchain (CI,
+  and `NOBUILD=1` runs of container `BUILD_ONLY` caches) are judged as
+  before. P-02 and P-06 are not affected: P-02 has no budget, and P-06
+  compares the heap's high-water mark with the same build's
+  `BUILD_MAX_HEAP_SPRITE_USAGE`. T-lib-06 checks both sides.
+- **History: P-01 budgets were maxima over builds (#216).** Until #217
+  fixed D-02, container builds of one commit differed in data layout
+  (datagen's output order). The layout
   changes the run's timing and, it seems, the run's events (`srand` is
   seeded from `current_time` at game start; the event behind the worst's
   upper values was not identified). Over 12 independent container builds
@@ -2884,11 +3195,10 @@ copy them). The run, with no wait on game state:
   the average 85 % on `blobs` (21.9–40.5 k), 34–62 % on `crumbs`,
   `damage_mode`, `default`, `monochrome`, 10–16 % on `get_weapon` and
   `vortex2`, ≤ 1 % on the rest. The worst takes a few discrete values per
-  game, so a single build is not a budget (the first budgets were, and the
-  nightly failed `blobs` +63 %, `monochrome` +58 %). Each budget is the
-  maximum of each column over those 12 builds' `budgets.measured`
-  (per-game table in `tests/perf/budgets.txt`), the threshold stays 15 %;
-  to re-record, take at least 8 fresh container builds. Checked on 4
+  game, so a single build was not a budget then (the first budgets were,
+  and the nightly failed `blobs` +63 %, `monochrome` +58 %). Each budget
+  was the maximum of each column over those 12 builds' `budgets.measured`,
+  the threshold 15 %. Checked on 4
   further container builds: P-01 passed on all 13 games each time, the
   highest figure +1.1 % over its budget (`default` average). Fixing the
   seed and anchoring the input to the game start (as tier I does) was tried
@@ -2900,9 +3210,32 @@ copy them). The run, with no wait on game state:
   added about 26 k T-states to `minimal`'s average: by arithmetic, not
   re-run, that is over 15 % of every average budget but `default_jsp`'s,
   even on the lowest `blobs` layout); on the games without a spread the
-  rule is as tight as before. On the games with a spread a figure more
-  than 15 % under budget is normal, so it passes with "under budget", not
+  rule was as tight as before. On the games with a spread a figure more
+  than 15 % under budget was normal, so it passes with "under budget", not
   a request to lower the budget.
+- **History: P-01 budgets re-recorded for #214.** With the halt an iteration's
+  average counts only the per-frame work, so the averages changed: they were
+  the maxima over 8 fresh container builds of one commit (2026-12-08), and
+  their spread shrank, since the idle iterations whose number depended on
+  the layout are gone: 26 % on `blobs` (81.9–103.5 k), 3–4 % on `default`
+  and `vortex2`, at most 1 % on the rest (it was up to 85 %). The worst
+  iteration is unchanged by the halt (a screen switch, which never halts):
+  where the 8 builds saw the same discrete value as #216's 12, they agree
+  within 0.25 %, but none of the 8 hit the upper values of `crumbs`
+  (3.83 M) or `monochrome` (4.14 M), so each worst budget was the maximum
+  over both sets (20 builds): #216's figure where it is higher (those two,
+  and by at most 0.25 % `damage_mode`, `default`, `minimal`,
+  `minimal_jsp`, `sub_bufs_48`, `vortex2`). New averages: 30 k (`mapgen`), 35–36 k
+  (`minimal`, `sub_bufs_*`), 82–108 k (the SP1 games with enemies), 86 k
+  (`minimal_jsp`), 215 k (`default_jsp`). Validated on 3 further container
+  builds: P-01 passed on all 13 games each time (39 PASS per build), the
+  highest figure +0.23 % over its budget (`vortex2` average). Busy-loop check: a mutant without the halt fails
+  `P-01-minimal` (14 843 iterations in 3000 frames, 0 halts; host build,
+  the check comes before the D-54 check); on a correct container build
+  every game runs fewer iterations than frames (`default_jsp` 988 with 24
+  halts, `minimal` 2883 with 2851). On a game whose iterations take more
+  than a frame anyway (the host's `default`) a missing halt is not seen,
+  and does not matter there.
 - P-02: every ISR from the first `interrupt_enable_periodic_isr_tasks` to
   the end of the window, `service_interrupt` to `@@isr_reti@@`, in two
   classes: with the tracker (`tracker_specific_do_periodic_tasks` ran in it)
@@ -2921,7 +3254,8 @@ copy them). The run, with no wait on game state:
   brackets where it differs by more than 2 %): worst iteration 0.55 M
   (`minimal`, `sub_bufs_*`) to 5.8 M T-states (`default_jsp`; a screen
   switch with a dataset change), average
-  2.7 k–210 k (host 14 k–216 k: D-54 runs the steps in most iterations);
+  2.7 k–210 k (host 14 k–216 k: D-54 runs the steps in most iterations;
+  since #214 30 k–215 k, see above);
   ISR 547 T-states average (648 worst) in games without a tracker, 1190 in
   the menus of tracker games, 4334–4968 average and 7622–8942 worst with
   the tracker (host: 534, 1195, and within 1 % with the tracker).
@@ -2966,11 +3300,11 @@ fail.
   `gen-input.pl` dies if they would.
 - **Lives**: the bound is `HERO_NUM_LIVES` plus, for each `INC_LIVES` action
   run in the current game, the largest `INC_LIVES` value in the game's flow
-  rules. It is not a fixed maximum because `INC_LIVES` has no cap (#175);
-  the bound holds whatever #175 decides.
+  rules. It does not read the hero's `MAX_LIVES`, at which `INC_LIVES`
+  saturates (#175): the cap only lowers the count, so the bound holds.
 - **Hero area**: the limits are datagen's `HERO_MOVE_XMIN..XMAX` and
-  `YMIN..YMAX`. The engine's right and bottom limits are one pixel inside
-  them (D-07, #169), so that question cannot trip this check.
+  `YMIN..YMAX`. Since D-07 was fixed (#169) the engine stops the hero
+  exactly at them.
 - **No #199 gate**: the invariants do not depend on loop timing. The
   counts (games, game overs) differ between toolchains; the verdicts do
   not (below).
@@ -2991,11 +3325,12 @@ out of `emu`'s 6 h budget; the soak's time on a runner has not been
 measured.
 
 Mutants, each in a scratch copy, seed 1: `active_bullets += 3` in
-`bullet.c:105` fails `P-05-bullets` on `minimal` at frame 267
-(`active_bullets=5`). The hero's top and left clamps moved 2 pixels out
-(`hero.c:168`, `:210`, banked) fail `P-05-area` on `minimal` at frame 357
-(`x=6`). `num_lives += 2` instead of `--num_lives` (`src/hero.c:382`) fails
-`P-05-lives` on `blobs` at frame 1870 (`lives=5 max=3`).
+`bullet_add()` (banked `bullet.c`) fails `P-05-bullets` on `minimal` at
+frame 267 (`active_bullets=5`). The hero's top and left clamps moved 2
+pixels out (`hero_animate_and_move()`, banked `hero.c`) fail `P-05-area`
+on `minimal` at frame 357 (`x=6`). `num_lives += 2` instead of
+`--num_lives` (`src/hero.c:382`) fails `P-05-lives` on `blobs` at frame
+1870 (`lives=5 max=3`).
 `enemies_killed += 2` (`collision.c:84`) fails `P-05-enemies` on `blobs` at
 frame 3657 (`alive=5 killed=2 total=6`).
 
@@ -3095,7 +3430,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
-| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T; replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
+| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T (in two parallel jobs, #251); replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
 | `test-emu` | every push and PR | tier U primary targets + tier I (built in two parallel jobs, #215) | ≤ 45 min (estimate from the spike: about 40) |
 | `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
 
@@ -3183,6 +3518,30 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   files in 1 min. These measurements predate task 13 (#136), which brought
   tier B to the 23 builds below; the first CI run with them gives the
   current time.
+  - **Split in two parallel jobs** (#251), each in the pinned container
+    with its own checkout and `build/`, `timeout-minutes: 60`, and the
+    trigger and permissions above. `native`: `PART=native make
+    test-build` (the 13 native-target builds of `games/`, with B-15),
+    then `make test-tools` as above; it uploads `test-fast-results-native`.
+    `variants`: installs rsync, then `PART=variants make test-build` (every
+    other tier B run: `@release`, `@noweapon`, `template`, `maxds`,
+    `invalid`, `external`, `@repro`); it uploads
+    `test-fast-results-variants`. Both mark the checkout `safe.directory`
+    (B-15 and B-18 run git as the container's root). Each job fails on
+    any failed case, so the workflow fails if either does. `PART` is read
+    by `tests/build/run.sh` (unset: every run, as `make test-build` and
+    `test-full` use it; with `FULL=1`, B-21 belongs to `variants`; any
+    other value is an error). Until #251 one job ran everything: 23-37
+    min over the 8 runs before #251 was filed, and later (runs
+    48574450173, 48596198312, 48600367454, 48601031789: job 38 min 16 s, 46 min 38 s, 41 min 20 s,
+    35 min 51 s; tier B 36 min 11 s, 44 min 10 s, 39 min 06 s, 34 min
+    01 s; tier T 48-74 s). The split follows those runs' per-build times:
+    the native builds took 966-1314 s and the other runs 1075-1336 s
+    (`default@repro` 396-497 s and `minimal@repro` 231-277 s are the
+    largest), so with tier T on the `native` side each job carries
+    about 17-23 min. Measured on CI, first run of the split jobs (run
+    48627960863, commit 7448379e, 2026-12-10; job wall times, setup
+    included): `native` 19 min 29 s, `variants` 23 min 58 s.
 - **`test-emu` as built** (task 22, #145): `.github/workflows/test-emu.yaml`,
   triggered like `test-fast` (`push` and `pull_request` on all branches,
   `workflow_dispatch`), `permissions: contents: read`. Two jobs, as in
@@ -3315,11 +3674,11 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     installed.
 - **Tier B per push**: the 13 games, the 2 release builds, the template,
   `maxds` (with two short datagen and dataset builds) and the B-14
-  rebuilds of `minimal` and `default` (3 each): 23 builds. Task 14 adds
+  rebuilds of `minimal` and `default` (4 each): 25 builds. Task 14 adds
   no compiling build: B-20 is a `make mem` after each build (seconds),
-  B-03's five cases stop in datagen or before it, and B-18 stops at
-  `Makefile.game`'s parse while D-27 is open (one more `minimal` build once
-  it is fixed); B-21's forced builds run only in `test-full`. Tier T's
+  B-03's five cases stop in datagen or before it, and B-18 is one more
+  `minimal` build (it stopped at `Makefile.game`'s parse until D-27 was
+  fixed, #242); B-21's forced builds run only in `test-full`. Tier T's
   T-cov-01 was planned to run datagen in the shared `build/`; as built
   (#144) it stages and runs datagen in a temporary directory, so it does
   not keep tier T from running concurrently with a build.
@@ -3370,79 +3729,104 @@ D-53 (§1).
 
 | ID | Area | Defect | Status | Test |
 |---|---|---|---|---|
-| D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code; run (`B-04@maxds`: a dataset of 8955 bytes passes datagen and the Makefile with a true limit of 8572) | T-datagen-08, B-04, B-08, U-banking-03 |
-| D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values) | run | B-14a, T-datagen-01, T-btile-01, T-datagen-10 |
-| D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (under investigation, #171); at game start it works | code; run (U-map-03 on 48:sp1: both warps lost; U-map-03-exit: the EXIT_SCREEN warp redirects) | U-map-03 |
-| D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets) | U-collision-03 |
-| D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick) | U-damage-02 |
-| D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`) | U-damage-04 |
-| D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`) | code; under investigation (#169) | U-hero-03 |
-| D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code | U-hero-06 |
-| D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; under investigation (#170) | U-hero-07 |
-| D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets) | U-enemy-03 |
-| D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`) | U-btile-06 |
-| D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
-| D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code | T-datagen-03 |
-| D-14 | tools | `file_to_compressed_bytes` runs the compressor through a shell and ignores its non-zero exit status: a missing compressor dies later with a misleading "Could not open ….zx0", and a compressor that fails but leaves an output file goes unnoticed; it also leaves temp files | code | T-file-01 |
-| D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code | T-banktool-03 |
-| D-16 | loadertool | SUB overlap check treats touching ranges as overlapping; SUBs not checked against loader, main binary or banks | code | T-loader-02 |
-| D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run | T-datagen-12 |
-| D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update) | U-game_state-06 |
-| D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not) | U-gfx-01 |
-| D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true") | U-gfx-06, B-02 |
+| D-01 | datagen / 128K memory | Max dataset size uses `base_code_address` (0x8184) instead of the IV table (0x8000) as the top of the free area: a dataset may be 388 bytes too large and overlap the heap (since a863ab1); the `Makefile-128` size check uses the same value | code; run (`B-04@maxds`: a dataset of 8955 bytes passes datagen and the Makefile with a true limit of 8572); fixed (#219: datagen's `BUILD_MAX_DATASET_SIZE`, which the `Makefile-128` size check reads from `game_data.h`, now stops at `interrupts_128.iv_table_addr`, where the heap ends) | T-datagen-08, B-04, B-08, U-banking-03 |
+| D-02 | datagen | Output depends on Perl hash order: dedupe arena size, arena layout and btile indexes (and so what lands in each bank; the screen→dataset mapping itself comes from the `.gdata`), `SOUND_*` define order, state dump (verified with several `PERL_HASH_SEED` values). A fixed `PERL_HASH_SEED` did not pin it: with a seed, Perl's key order still follows every earlier hash insert, and `Data::Compare` (rule dedupe) and `Data::Dumper` key their tables by reference addresses, which change from run to run (two datagen runs of `blobs` with seed 1 differed; with `PERL_PERTURB_KEYS=0`, or with an address-free `Data::Compare`, the C sources did not). Also `zx_colors_best_fit` (`PNGFileUtils.pm`) broke distance ties in hash order. Fixed in #217: sorted keys in `jigsaw_dedupe`, the `SOUND_*` defines and the per-dataset generation, `Sortkeys` in the dump, a tie-break by colour in the best fit | fixed (#217) | B-14a, B-14c, T-datagen-01, T-btile-01, T-datagen-10, T-datagen-11, T-png-01 |
+| D-03 | flow | `WARP_TO_SCREEN` requested from an `__EVENTS__` rule, or from an ENTER_SCREEN rule after a screen switch, is lost (loop flags are reset before it is consumed). From EXIT_SCREEN it redirects the warp in progress (a feature, documented in DATAGEN.md, #171); at game start it works. **Fixed (#220)**: the loop-flag reset keeps a pending warp, `check_flow_rules()` clears it after the switch; the EXIT_SCREEN redirect is unchanged | code; run (U-map-03 on 48:sp1: both warps lost; U-map-03-exit: the EXIT_SCREEN warp redirects); fixed (#220) | U-map-03 |
+| D-04 | collision | One bullet can kill several enemies in one frame; `active_bullets` (u8) underflows until the next reset (screen change, death or new game) | code; run (U-collision-03: two enemies killed, `active_bullets` 255, all four targets); fixed (#221: `collision_check_bullets_with_sprites()` stops the enemy loop after the bullet's first kill) | U-collision-03 |
+| D-05 | hero | `hero_check_tiles_below` keeps calling `hero_handle_hit` for every HARMFUL cell under the hero. With 1 life, the first hit sets `F_GAME_OVER` without moving the hero; the second harmful cell decrements again, wrapping lives from 0 to 255, and then takes the "lives left" branch, which moves the hero to the start position. With more lives the hero is moved to the start position after the first hit, so more lives are lost only if that position is harmful too (and then in the same tick: the cell loop reads the cells under the hero's new position) | code; run (U-damage-02 on 48:sp1 and 128:sp1: with 1 life lives end at 255; with 3 lives and a harmful start all three are lost in one tick); fixed (#222: the cell loop only notes a HARMFUL cell, one `hero_handle_hit()` after the loop) | U-damage-02 |
+| D-06 | hero | HARMFUL tiles ignore advanced-mode immunity | code; run (U-damage-04 on 48:sp1 and 128:sp1: harmful damage one tick after an enemy hit, with `IMMUNITY_PERIOD=20`); fixed (#223: in advanced mode `hero_check_tiles_below` makes no hit while the hero is immune) | U-damage-04 |
+| D-07 | hero | Right/bottom movement limits (`(R+1)*8-1-w`) differ by one pixel from datagen's `HERO_MOVE_XMAX/YMAX` (`(R+1)*8-w`). Owner decision (2026-12-07): the hero may touch the last pixel of the game area | code; run (`U-hero-03-rb`: 231/159 against 232/160); fixed (#169: `hero_animate_and_move()` clamps at `(R+1)*8-w`, datagen's `HERO_MOVE_XMAX/YMAX`) | U-hero-03, T-datagen-07-xymax |
+| D-08 | hero | `hero_reset_position` does not set the animation frame pointer; a warp before the first move draws a NULL frame (hero invisible on JSP) | code; fixed (#224: `hero_reset_position()` sets `last_frame_ptr` to the steady down frame it draws) | U-hero-06 |
+| D-09 | hero | Tile checks use the sprite cell from the previous iteration | code; run (U-hero-07: the pickup one iteration after the first overlap); fixed (#170: `hero_check_tiles_below()` takes the hero's cell from its position, set by `hero_animate_and_move()` in this iteration, not from the sprite, which `hero_draw()` moves there at the end of the loop) | U-hero-07 |
+| D-10 | datagen / animation | Enemies without `SEQUENCE_DELAY` get 0 instead of the documented default 1 (`datagen.pl` applies the default only to sprites), and 0 means a ~256-tick pause between sequence repeats (documented for an explicit 0); the restart also skips frame 0. Affects 40 of the 48 enemies in `games/` | code; run (U-enemy-03-default, U-enemy-03-zero: last frame to frame 0 without a pause, all four targets); fixed (#225: `datagen.pl` writes 1 for an enemy without `SEQUENCE_DELAY`; U-enemy-03-default passes; the pause and the skipped frame 0 remain for an explicit 0: D-104) | U-enemy-03, T-datagen-07-seqdelay |
+| D-11 | flow | `ENABLE_BTILE`/`DISABLE_BTILE` on a btile without state write at index 0xFF of the state table | code; run (U-btile-06 on 48:sp1: `do_rule_action_enable_btile` writes 01 at `screen_Screen01_asset_state + 0x1FE`); fixed (#226: `do_rule_action_enable_btile()` / `do_rule_action_disable_btile()` ignore a btile whose `state_index` is `ASSET_NO_STATE`, as the hotzone actions do) | U-btile-06 |
+| D-12 | bullet | `GAME_AREA RIGHT=31`: `cell_to_pixel_coord` returns `uint8_t`, 32·8 wraps to 0 and every bullet vanishes on its first move | code; the wrap (home copy) run in U-collision-05-cell32 on all four targets; fixed (#227: `cell_to_pixel_coord` returns `int16_t`, home and banked copies) | U-bullet-03 (48K and 128K copies), U-collision-05-cell32 |
+| D-13 | datagen | Unknown flow CHECK/ACTION names are not rejected by datagen; the error surfaces as a C compile error | code; fixed (#228: while parsing, each `CHECK` and `DO` name not in datagen's own check/action output format tables (`$check_data_output_format`, `$action_data_output_format` in `tools/datagen.pl`, the same 28 + 28 names as `RULE_CHECK_*`/`RULE_ACTION_*` in `engine/include/rage1/flow.h`; no name in them depends on a target or a build feature) is counted as a configuration error, reported by `run_consistency_checks` with the others; the message names the keyword, the name, and the file and line: `RULE: <file>, line <n>: unknown CHECK name '<name>'`) | T-datagen-03 |
+| D-14 | tools | `file_to_compressed_bytes` runs the compressor through a shell and ignores its non-zero exit status: a missing compressor dies later with a misleading "Could not open ….zx0", and a compressor that fails but leaves an output file goes unnoticed; it also leaves temp files | code; fixed (#229: the compressor runs without a shell, a non-zero exit dies naming `z88dk-zx0`, the exit status and its stderr, a missing one dies with "could not execute z88dk-zx0", and the temp files live in a `File::Temp->newdir` removed on every return or die) | T-file-01 |
+| D-15 | banktool | The permutation search has no early exit (n! for n datasets) | code; fixed (#230: the search stops at the first permutation that fits, the one it already selected, so every layout is unchanged (old and new outputs byte-identical on the 9 128K games of `games/`, on every T-banktool-01/02 tree and on 500 random trees of up to 8 datasets, 61 of them laid out in an order other than the input order); and it is skipped when the datasets cannot fit: their total size is over the free space of the 5 banks, or one of them is bigger than the largest free space. Still n! when no layout is possible and neither check sees it, or when the first permutation that fits comes late in the order) | T-banktool-03 |
+| D-16 | loadertool | SUB overlap check treats touching ranges as overlapping; SUBs not checked against loader, main binary or banks | code; fixed (#231: ranges are half-open in both SUB checks; every SUB's load range, and a compressed SUB's decompressed range, must miss the loader [loader ORG, main start) and the main binary, which the loader loads before any SUB; a swapped SUB's ORG range must miss the loader only, the swap back restores main; banks need no check: they are loaded into pages 1, 3, 4, 6, 7, SUBs with page 0 at 0xC000) | T-loader-02 |
+| D-17 | build | 48K SUB with `COMPRESS=1` is accepted by datagen; loadertool then emits an empty `ld de,` operand and the asm loader fails to assemble with a cryptic error | run; fixed (#232: datagen rejects `COMPRESS=1` on a 48K game, `SINGLE_USE_BLOB: <name>: COMPRESS=1 can only be used in 128K mode games`; `Makefile-48` never compresses SUBs) | T-datagen-12 |
+| D-18 | timer | `last_sec` is never reset: the first `game_time` increment can happen on the first frame of a game | code; run (`U-game_state-06-first` on 48:sp1 and 128:sp1: `game_time` is 1 after the first iteration of a game started more than a second after the previous one's last timer update); fixed (#233: `timer_reset_all_timers()` sets `last_sec` to `current_time.sec`) | U-game_state-06 |
+| D-19 | gfx | SP1 sprites report one extra row and column (`rows+1`, `cols+1`) compared to JSP, so tile checks may differ between backends | code; run (U-gfx-01 on 48:sp1: the hero at x 64 grabs an item at column 10 and at y 136 dies on a HARMFUL cell at row 19, one cell beyond its 16x16 sprite; JSP does not); fixed (#234: `hero_check_tiles_below()` takes the hero's footprint from `HERO_SPRITE_HEIGHT`/`WIDTH`, not from the SP1 sprite's drawn size, which keeps its extra row and column) | U-gfx-01 |
+| D-20 | charset | `CUSTOM_CHARSET` with max char 255 loops forever (`uint8_t i <= 255`) | code; run (U-gfx-06 on 48:sp1: `init_custom_charset()` never returns, the run ends at the frame bound; B-02@charset255: "comparison is always true"); fixed (#235: 16-bit loop counter) | U-gfx-06, B-02 |
 | D-21 | tests | `tests/00regression/regression.sh` can report PASS on a compare error, passes a suite where every test is skipped, ignores JNEXT's exit status, uses seconds for the exit bound, and points at an SD image that does not exist | code | replaced in phase 0; the old runner removed with `tests/00regression/` (task 10, #133) |
-| D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | run (B-16b: six z88dk sections on every build) | B-16b, B-16a |
+| D-22 | build | `lowmemsym.pl` and `check_mmap_sections.sh` never fail the build; the latter reports false positives (does not follow `include`) | run (B-16b: six z88dk sections on every build); fixed (#237: `check_mmap_sections.sh` follows `include` from z80asm's include directory for the zx target, and both tools exit 1 on a finding, which fails `make build`) | B-16b, B-16a, T-make-02 |
 | D-23 | docs | `doc/GAME-EVENTS.md` names the check `EVENT_HAS_HAPPENED`; the engine uses `GAME_EVENT_HAPPENED`, which `doc/DATAGEN.md` does not document; `DATAGEN.md` also omits `SPRITE_ENGINE` and `REAL_PIXEL_WIDTH/HEIGHT` | code; fixed (doc, task 10, #133) | task 10 |
 | D-24 | build | The `tests` targets in `Makefile.common` reference objects that no longer exist | code; fixed (targets removed, task 10, #133) | removed in phase 0 |
-| D-25 | datagen | `CUSTOM_CHARSET`: `read()`'s 4th argument is used as a file offset but is a buffer offset; with `RANGE` starting above 32 the wrong glyphs are read and too many initialisers emitted | code | T-datagen-09 |
-| D-26 | datagen | More than 16 items is not rejected (`owned_items` is `uint16_t`) | code | T-datagen-04, U-inventory-02 |
-| D-27 | build | `Makefile.game`: stray `]`, `git co` alias, failed checkout ignored, targets that do not exist, non-optional `include Makefile.custom` (which `new-game` does not create), `git checkout main && git pull` in `../rage1` on every build | code | B-18 |
-| D-28 | tools | `mem-summary-*-128.sh` place the dataset buffer at 0x5830 instead of 0x5B00 | code | B-20 |
-| D-29 | banking | Valid codeset banks are defined in three places that disagree (datagen `(6)` and `codeset.c` `{6}` agree; banktool has `(6,1,3,7)`); latent today because datagen allows only codeset 0 | code, latent | B-13 |
-| D-30 | game loop | The first iteration of the second and later games reads the previous game's tile-type map; a stale ITEM cell leads to a NULL dereference | code; run (U-game_state-03, `stale_map@48:sp1`: the hero's tile check runs before game 2's first screen draw and the stray writes of the NULL item location stop the run on `guard_code`) | U-game_state-03 |
-| D-31 | build | Forced builds use the wrong loader: `loadertool.pl` reads `ZX_TARGET` from `Game.gdata` and ignores the forced target, so `build128` of a 48K game puts a 48K loader (org 0x5E00, main at 0x5F00, no bank loads) into a 128K tape while make exits 0 (the reverse case is not reachable with the current games, which all stop earlier) | code | B-21 |
-| D-32 | build | Forced 48K of a game with codeset functions that passes datagen (`blobs`, `crumbs`, `damage_mode`) fails to link: the codeset sources stay in `game_src/codeset_0/`, which the 48K build does not compile, while the generated code calls them directly | run (datagen) + code | B-21 |
-| D-33 | datagen | `CRUMB_TYPE ... CODESET=0` is treated as "home" (`'0'` is false in Perl), so a crumb action cannot be placed in codeset 0 | run | T-datagen-11 |
-| D-34 | datagen | `BINARY_DATA` accepts any `CODESET` value without validation | code | T-datagen-04 |
-| D-35 | tools | `generate_banked_function_defs.pl` does not validate signatures; an unsupported one fails only at compile time | code | T-bfgen-01 |
-| D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run | B-03-zxtarget |
-| D-37 | game loop / SP1 | Game-over cleanup (`engine/src/game_loop.c:285-292`) calls `map_exit_screen()`, which frees the enemy sprites, before moving hero, enemies and bullets off-screen: the same SP1 contract violation (`sp1_DeleteSpr()` on displayed sprites) that hung `default` when `rt_reset_game()` did it (task 4 review); #178. U-game_state-02 goes through this cleanup after a game over with two enemies on the screen, on 48:sp1 and 128:sp1, with no guard hit and a correct second game: not reproduced there (the freed sprites are not reused before they are moved) | code | U-game_state-02, I-default-lose |
-| D-38 | tools | `btile_read_png_tiledefs` (`lib/RAGE/BTileUtils.pm:66`) accepts any BTILE type: `grep { $default_type } qw(...)` is always true; #179 | code | T-btile-02 |
-| D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code | T-btile-02 |
-| D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code | T-png-01 |
-| D-41 | tools | `attr_data_from_png` hmirror/vmirror (`lib/RAGE/PNGFileUtils.pm:219`, `:229`) use descending ranges, which are empty, and also loop columns outside rows: no attributes for regions over 1 cell; no caller passes the flags today; #182 | code | T-png-01 |
-| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA) | U-map-05 and U-map-05.scr on 128:jsp, I-default_jsp-boot.scr, I-default_jsp-menu.scr (I-default_jsp-trace, task 41: not exercised, game events do not depend on where text is printed) |
-| D-43 | datagen | Undefined name references are accepted and resolve to index 0 or to an undefined C symbol: hero, enemy and bullet `SPRITE`, hero `SEQUENCE_*`, `LIVES BTILE`, `WEAPON_ITEM`, `SCREEN INITIAL`, `WARP_TO_SCREEN DEST_SCREEN`, `HERO_OVER_HOTZONE` (`check_screen_sprites_are_valid`, `tools/datagen.pl:2604`, walks `$screen->{sprites}`, which is never filled; `generate_hero`, `:1857`; `MAP_INITIAL_SCREEN`, `:3308`); #184 | code | T-datagen-04 |
-| D-44 | datagen | Duplicate btile, sprite, screen and item names are accepted: the name-to-index maps are overwritten (`tools/datagen.pl:362`, `:455`, `:585`, `:661`); #185 | code | T-datagen-04 |
-| D-45 | datagen | A block left open at the end of a file is not reported: the parser state carries into the next file, so the error appears at that file's line 1, and at the end of the input the open block is dropped with exit 0 (`read_input_data`, `tools/datagen.pl:1173`, no state check after each file); #186 | code | T-datagen-04 |
-| D-46 | datagen | A `KEY=VALUE` value containing `=` is cut at the second `=` without a message: every `KEY=VALUE` parser uses `split( /=/ )` (e.g. `tools/datagen.pl:316`), so `BTILE=Block=junk` is read as `BTILE=Block`; #187 | code | T-datagen-05 |
-| D-47 | banktool | `bank_bins.cfg` is written in Perl hash order (`tools/banktool.pl:311`, `keys %$bank_layout`): its line order changes with `PERL_HASH_SEED`, while the bank binaries and `dataset_info.asm` do not; #188 | run | T-banktool-02 |
-| D-48 | banktool | A gap in the dataset numbering (datagen names datasets after the `DATASET=` values, e.g. 0, 1, 3) is neither handled nor rejected (`tools/banktool.pl:65`, `:156`): exit 0 with "Use of uninitialized value" warnings, the missing dataset listed in `bank_bins.cfg` and given a 0-byte `dataset_info` entry; #189 | run | T-banktool-02 |
-| D-49 | loadertool | The decompression overlap check (`tools/loadertool.pl:151-153`) only tests whether a compressed SUB's ORG start lies inside another SUB: a decompressed range that starts below a later in-place SUB and covers it is accepted; #190 | run | T-loader-02 |
-| D-50 | tools | `mapgen.pl` silently drops map cells that match no BTILE: the cell is marked checked (`tools/mapgen.pl:802`) before the BTILE index lookup (`:814`), so the unchecked-cells error (`:1206`) never fires and mapgen exits 0; MAPGEN-DESIGN.md says unidentified cells are reported (a fix must still accept hotzone-colour cells); #191 | run | T-mapgen-02 |
-| D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run | T-mapgen-02 |
-| D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run | none yet (found by task 7) |
+| D-25 | datagen | `CUSTOM_CHARSET`: `read()`'s 4th argument is used as a file offset but is a buffer offset; with `RANGE` starting above 32 the wrong glyphs are read and too many initialisers emitted | code; fixed (#240: datagen seeks to `( MIN - 32 ) * 8` in the file, whose first glyph is char 32 (CH8, doc/DATAGEN.md), and reads exactly `( MAX - MIN + 1 ) * 8` bytes, the size the engine registers from char MIN on (`init_custom_charset`). Every game and tier U variant uses a range from 32: generated output unchanged) | T-datagen-09 |
+| D-26 | datagen | More than 16 items is not rejected (`owned_items` is `uint16_t`) | code; fixed (#241: `check_screen_items_are_valid` counts every `ITEM` of the game, screens and `PATCH_SCREEN`s alike (all go into the one global items table), and more than 16 is a configuration error reported by `run_consistency_checks` with the others: `Items: <n> items defined, the maximum is 16`; 16 are accepted. U-inventory-02 already covered 16 items on target and is unchanged) | T-datagen-04, U-inventory-02 |
+| D-27 | build | `Makefile.game`: stray `]`, `git co` alias, failed checkout ignored, targets that do not exist, non-optional `include Makefile.custom` (which `new-game` does not create), `git checkout main && git pull` in `../rage1` on every build | code; fixed (#242: the stray `]` is gone from `rage1-clone`; `rage1-checkout` runs `git checkout`, not the `co` alias, and a failed checkout stops the build with `Git: error checking out <tag>`; `build-debug` runs RAGE1's `make build RAGE1_DEBUG=1` (RAGE1 has no `build-debug`); `mem-128` is removed (RAGE1's `mem-128` became `mem` in 31434d30, which `Makefile.game`'s `mem` already runs); `-include Makefile.custom`; owner decision 2026-12-10: builds no longer run `git checkout main && git pull`, which moved to an explicit `make rage1-update` (it also updates the submodules); `rage1-clone` clones with `--recurse-submodules` and `rage1-checkout` runs `git submodule update --init --recursive` after the checkout of `RAGE1_TAG`, so JSP is populated in a new clone and follows a tag switch; a failure stops the build) | B-18, B-18b to B-18g |
+| D-28 | tools | `mem-summary-*-128.sh` place the dataset buffer at 0x5830 instead of 0x5B00 | code; fixed (#243: the 128K scripts read the address from `BANKED_DATASET_BASE_ADDRESS` in `engine/include/rage1/dataset.h`, where the engine decompresses datasets, instead of a hard-coded 0x5830 (22576); the `databuf` and `heap` rows move by 0x2D0; the 48K scripts have no dataset buffer) | B-20 |
+| D-29 | banking | Valid codeset banks are defined in three places that disagree (datagen `(6)` and `codeset.c` `{6}` agree; banktool has `(6,1,3,7)`); latent today because datagen allows only codeset 0. banktool's list was the order it would fill banks with codesets 0, 1, 2, 3; datagen's one-entry list is the limit in force (one codeset, bank 6, doc/MEMORY-MAP.md) | code, latent; fixed (#244: the one list is `codeset_valid_banks` in `etc/rage1-config.yml`, ( 6 ), the value in force; datagen reads it for `.bank_num` and the CODESET range check and writes it to `game_data.h` as `CODESET_VALID_BANKS`, the initializer of `codeset_valid_banks[]` in `engine/src/codeset.c`; banktool puts codeset N in its Nth bank and dies if there is none or it is not a free bank; every 128K game's `game.tap`, bank binaries and `bank_bins.cfg` unchanged) | B-13, T-config-02 |
+| D-30 | game loop | The first iteration of the second and later games reads the previous game's tile-type map; a stale ITEM cell leads to a NULL dereference | code; run (U-game_state-03, `stale_map@48:sp1`: the hero's tile check runs before game 2's first screen draw and the stray writes of the NULL item location stop the run on `guard_code`); fixed (#245) | U-game_state-03 |
+| D-31 | build | Forced builds use the wrong loader: `loadertool.pl` reads `ZX_TARGET` from `Game.gdata` and ignores the forced target, so `build128` of a 48K game puts a 48K loader (org 0x5E00, main at 0x5F00, no bank loads) into a 128K tape while make exits 0 (the reverse case is not reachable with the current games, which all stop earlier) | code; fixed (#246: `loadertool.pl` takes the target from a required `-t <48\|128>` option, passed as a literal by `Makefile-48` and `Makefile-128`, the Makefile that builds the binaries, not from `Game.gdata`) | B-21, T-loader-01 |
+| D-32 | build | Forced 48K of a game with codeset functions that passes datagen (`blobs`, `crumbs`, `damage_mode`) fails to link: the codeset sources stay in `game_src/codeset_0/`, which the 48K build does not compile, while the generated code calls them directly | run (datagen) + code; fixed (#247: on 48K datagen moves the sources of each codeset with functions or data from `game_src/codeset_N/` into `game_src/`, where the main program build compiles them, as `doc/CODESET-DESIGN.md` says; it stops if a file of that name is already there; 128K output and 48K output of games without codesets unchanged) | B-21, U-loading-04 |
+| D-33 | datagen | `CRUMB_TYPE ... CODESET=0` is treated as "home" (`'0'` is false in Perl), so a crumb action cannot be placed in codeset 0. Widened (#248, from the #205 review): once `CODESET` is honoured, a codeset crumb action still cannot work: no `CODESETS` feature, no home prototype, the home `all_crumb_types[]` names a symbol of the codeset binary, `crumb.c` calls `do_action()` with no bank switch, and the codeset declares it `void f( void )`. Fixed in #248: `CODESET` is read with `//`; a crumb action outside home enables `CODESETS`, is declared in its codeset with its `struct crumb_info_s *` argument (its table entry cast to `codeset_function_t`) and keeps its `game_data.h` prototype; on 128K the home table points to a generated home stub that pages the codeset's bank in, calls the function with the crumb type pointer and restores the caller's bank (engine unchanged; on 48K `CODESET` is ignored, as documented). Games without a codeset crumb action generate the same output | fixed (#248) | T-datagen-11, U-banking-07 |
+| D-34 | datagen | `BINARY_DATA` accepts any `CODESET` value without validation | code; fixed (#249: `CODESET` must be `home` or a number in the configured codeset range, 0..0 today, the range `GAME_FUNCTION` and `CRUMB_TYPE` check, on 48K as on 128K; anything else is a configuration error with file and line, the `SYMBOL` and the bad value) | T-datagen-04 |
+| D-35 | tools | `generate_banked_function_defs.pl` does not validate signatures; an unsupported one fails only at compile time | code; fixed (#250: the script checks every `banked_functions` entry of the config, whether or not its `build_dependency` is met, before writing anything; a signature other than `a16` and `a16_a8_r8`, the ones with a trampoline in `memory.h`, stops it with `Banked function '<name>': unsupported signature '<signature>' (supported: a16, a16_a8_r8, or no signature)`; the generated table and header are unchanged for every set of build dependencies) | T-bfgen-01 |
+| D-36 | datagen | A game without `ZX_TARGET` is accepted: datagen warns and defaults to 48K (exit 0, no `BUILD_FEATURE_ZX_TARGET_*` emitted); only the top-level `make build` check rejects it. Intended: a build error (Q6a) | run; fixed (#177: datagen counts a missing `ZX_TARGET` as a configuration error, naming it and the values 48 and 128) | B-03-zxtarget, T-datagen-04 |
+| D-37 | game loop / SP1 | Game-over cleanup (`engine/src/game_loop.c:285-292`) calls `map_exit_screen()`, which frees the enemy sprites, before moving hero, enemies and bullets off-screen: the same SP1 contract violation (`sp1_DeleteSpr()` on displayed sprites) that hung `default` when `rt_reset_game()` did it (task 4 review); #178. U-game_state-02 goes through this cleanup after a game over with two enemies on the screen, on 48:sp1 and 128:sp1, with no guard hit and a correct second game: not reproduced there (the freed sprites are not reused before they are moved) | code; run (U-game_state-08 on 48:sp1 and 128:sp1: the two enemies of the game over and the one of the game end are moved off-screen after `sp1_DeleteSpr()`; no other symptom); fixed (#178: off-screen moves before `map_exit_screen()`, as in the screen switch) | U-game_state-08, U-game_state-02, I-default-lose |
+| D-38 | tools | `btile_read_png_tiledefs` (`lib/RAGE/BTileUtils.pm:66`) accepts any BTILE type: `grep { $default_type } qw(...)` is always true; #179 | code; fixed (#179: the type must be one of `obstacle`, `item`, `decoration`, `crumb`, `harmful`, any case, as `doc/MAPGEN.md` lists them; `harmful` added by owner decision, mapgen writes it as a screen `HARMFUL` line, which datagen accepts; the `games/mapgen` tiledef uses only the first four) | T-btile-02 |
+| D-39 | tools | A whitespace-only (or CRLF blank) line in a TILEDEF file is not skipped (`lib/RAGE/BTileUtils.pm:44`) and dies with "row must be an integer value"; the docs say blank lines are ignored; #180 | code; fixed (#180: a line that is empty or only blanks after the comment is stripped is skipped; CRLF data lines already parsed, the `\r` is a blank to the field split; the `games/mapgen` btilegen and mapgen output is unchanged) | T-btile-02 |
+| D-40 | tools | `extract_colors_from_cell` (`lib/RAGE/PNGFileUtils.pm:161`) sorts with `>` instead of `<=>` and no tie-break: with 2 non-black colours of equal count, `png_to_pixels_and_attrs` picks bitmap and attribute in two calls that may disagree, so the cell renders with INK and PAPER swapped at random per build (one such cell in the `loading_screen.png` of 8 games); with more than 2 colours the 2 most frequent are not the ones kept; #181 | code; fixed (#181: colours sorted by count, then by colour value; one colour pair per cell feeds both the bitmap and the attribute; no build output changes: the 8 games load the checked-in `loading_screen.scr`, not the PNG, and no btile or map cell has a tie or more than 2 colours; that `.scr` had its cell 21,23 inverted against the PNG until #269 regenerated it with `png2scr.pl` (the only visible change; the other 57 cells that changed differ only in invisible PAPER or black-on-black bitmap bytes) and re-baselined the tier I `*-menu.1.scr` references from container builds) | T-png-01, T-png2scr-01 |
+| D-41 | tools | `attr_data_from_png` hmirror/vmirror (`lib/RAGE/PNGFileUtils.pm:219`, `:229`) use descending ranges, which are empty, and also loop columns outside rows: no attributes for regions over 1 cell; no caller passes the flags today; #182 | code; fixed (#182: hmirror reverses the columns within each row, vmirror the order of the rows, both flags apply both; the result stays row-major; no build output changes: no caller passes the flags) | T-png-01 |
+| D-42 | gfx/JSP | JSP print backend uses absolute screen coordinates and drops control codes (<32): titles/menus print at row 0 (`engine/include/rage1/gfx_jsp.h:58-59`, `external/jsp/lib/jsp_print.c:16,26,31,38`); #183 | code; run (U-map-05 on 128:jsp: a screen title at row 0 instead of in TITLE_AREA); fixed (#183: RAGE1's JSP backend prints through `gfx_jsp_print_string()` in `engine/src/gfx_jsp.c` (inline asm, 157 bytes: in C, 403 bytes with the container's z88dk, it pushed `sprite_free` of U-map's base@128:jsp over 0xC000, B-16a), as SP1: position relative to the context's rect, clipped to it, codes 13, 16 INK, 19 BRIGHT, 22 AT; `external/jsp` unchanged, its now unused `lib/jsp_print.c` left out of the build in `Makefile.common`) | U-map-05 and U-map-05.scr on 128:jsp, I-default_jsp-boot.scr, I-default_jsp-menu.scr (I-default_jsp-trace, task 41: not exercised, game events do not depend on where text is printed) |
+| D-43 | datagen | Undefined name references are accepted and resolve to index 0 or to an undefined C symbol: hero, enemy and bullet `SPRITE`, hero `SEQUENCE_*`, `LIVES BTILE`, `WEAPON_ITEM`, `SCREEN INITIAL`, `WARP_TO_SCREEN DEST_SCREEN`, `HERO_OVER_HOTZONE` (`check_screen_sprites_are_valid`, `tools/datagen.pl:2604`, walks `$screen->{sprites}`, which is never filled; `generate_hero`, `:1857`; `MAP_INITIAL_SCREEN`, `:3308`); #184 | code; fixed (#184: datagen exits non-zero naming the referencing object and the undefined name: the hero, enemy and `CRUMB_TYPE` references and `INITIAL` and `BACKGROUND` in `run_consistency_checks` (`check_hero_is_valid`; `check_screen_sprites_are_valid` now walks the screen's enemies), the rule references (also `ENABLE/DISABLE_HOTZONE`, `_BTILE`, `_ENEMY`, `SET/RESET_SCREEN_FLAG SCREEN`) in `validate_and_compile_rule`; no file/line: datagen keeps none for these references) | T-datagen-04 |
+| D-44 | datagen | Duplicate btile, sprite, screen and item names are accepted: the name-to-index maps are overwritten (`tools/datagen.pl:362`, `:455`, `:585`, `:661`); #185 | code; fixed (#185: while parsing, datagen counts a name already defined as a configuration error, reported by `run_consistency_checks` with the others; the message names the kind, the name, and the file and line of the second `NAME`, `ITEM`, `CRUMB_TYPE` or `TRACKER_SONG` line. `CRUMB_TYPE` and `TRACKER_SONG` names had the same overwrite and are checked too. Not covered: names inside one screen (decorations/obstacles/harmful, enemies, hotzones), sequence names inside a btile or sprite, and screen `DEFINE` digraphs, which are overwritten the same way in their own scope) | T-datagen-04 |
+| D-45 | datagen | A block left open at the end of a file is not reported: the parser state carries into the next file, so the error appears at that file's line 1, and at the end of the input the open block is dropped with exit 0 (`read_input_data`, `tools/datagen.pl:1173`, no state check after each file); #186 | code; fixed (#186: at the end of each file, a block still open is counted as a configuration error, reported by `run_consistency_checks` with the others; the message names the kind, the `BEGIN_` (or `PATCH_SCREEN`) keyword and the file and line where it was opened, e.g. `RULE: <file>, line <n>: BEGIN_RULE without END_RULE`; the parser then starts the next file in the global section, so the next file is parsed normally. No block spans files in any game or fixture). The same held for a `\` continuation left pending at the end of a file (joined to the next file's first line, or dropped at the end of the input with exit 0): fixed by #270, it is reported the same way, as `Syntax error: <file>, line <n>: '\' line continuation at the end of the file`, and dropped (inside a block left open only the block is reported) | T-datagen-04 |
+| D-46 | datagen | A `KEY=VALUE` value containing `=` is cut at the second `=` without a message: every `KEY=VALUE` parser uses `split( /=/ )` (e.g. `tools/datagen.pl:316`), so `BTILE=Block=junk` is read as `BTILE=Block`; #187 | code; fixed (#187: every `KEY=VALUE` parser of datagen (40 sites) splits on the first `=` only, `split( /=/, $_, 2 )`, so the whole value is kept and a wrong one fails where it is validated, e.g. `undefined btile 'Block=junk'`. No game or fixture has a value with `=`; generated output of the 13 test games and the tier U variants is unchanged) | T-datagen-05 |
+| D-47 | banktool | `bank_bins.cfg` is written in Perl hash order (`tools/banktool.pl:311`, `keys %$bank_layout`): its line order changes with `PERL_HASH_SEED`, while the bank binaries and `dataset_info.asm` do not; #188 | run; fixed (#188: banktool writes `bank_bins.cfg` in sorted bank order) | T-banktool-02 |
+| D-48 | banktool | A gap in the dataset numbering (datagen names datasets after the `DATASET=` values, e.g. 0, 1, 3) is neither handled nor rejected (`tools/banktool.pl:65`, `:156`): exit 0 with "Use of uninitialized value" warnings, the missing dataset listed in `bank_bins.cfg` and given a 0-byte `dataset_info` entry; #189 | run; fixed (#189: banktool lays out only the datasets present; a missing number gets the `dataset_info` entry of the lowest dataset present, so the table stays indexable by dataset number and activating the missing number decompresses a valid dataset: datagen does not require dataset 0, and `init_datasets()` always activates it, `engine/src/dataset.c:69`) | T-banktool-02 |
+| D-49 | loadertool | The decompression overlap check (`tools/loadertool.pl:151-153`) only tests whether a compressed SUB's ORG start lies inside another SUB: a decompressed range that starts below a later in-place SUB and covers it is accepted; #190 | run; fixed (#190: every compressed SUB's decompressed range [ORG, ORG + size) is intersected with the load range of each SUB that runs after it, compressed or not, as loaded; the ORG range of a later swapped SUB does not count, it is moved there only while it runs; the end of the other range was inclusive until D-16 was fixed, #231) | T-loader-02 |
+| D-50 | tools | `mapgen.pl` silently drops map cells that match no BTILE: the cell is marked checked (`tools/mapgen.pl:802`) before the BTILE index lookup (`:814`), so the unchecked-cells error (`:1206`) never fires and mapgen exits 0; MAPGEN-DESIGN.md says unidentified cells are reported (a fix must still accept hotzone-colour cells); #191 | run; fixed (#191: a cell is marked checked only when a BTILE matches it, or when it is background or drawn only in the hotzone colour and black; an unmatched cell is an error naming its cell and pixel position, exit non-zero) | T-mapgen-02 |
+| D-51 | tools | `mapgen.pl --auto-hotzones` puts hotzones and warp rules on every shared screen border, also where it is walled top to bottom: it never looks for background holes, and `--auto-hotzone-bgcolor` is parsed but unused (`tools/mapgen.pl:1389-1424`); MAPGEN.md and MAPGEN-DESIGN.md say it matches holes of background colour; #192 | run; fixed (#192: hotzones and warp rules only over runs of `--auto-hotzone-bgcolor` pixels across the border strip, `--auto-hotzone-width` each side, at least 4 pixels long, `--auto-hotzone-width` left out at each end; `games/mapgen` lost the 4 hotzones and 4 rules of its 2 walled borders) | T-mapgen-02 |
+| D-52 | build / 128K | A 128K game whose hero has no `BULLET` does not link: `init_banked_code()` (`engine/src/banked.c:19`) takes the address of `bullet_state_data`, which datagen defines only for a hero with a weapon (`undefined symbol: _bullet_state_data`); 48K builds link. No game in `games/` is 128K without a weapon; the tier U base game has one for this reason (§3.2); #193 | run (`B-01@default@noweapon`, `B-01@default_jsp@noweapon`); fixed (#193: the `.bullet_state_data` initializer in `init_banked_code()` is guarded by `BUILD_FEATURE_HERO_HAS_WEAPON`, as the banked bullet code that reads it already is) | B-01 (`<game>@noweapon`, §4) |
 | D-53 | docs | `doc/DATAGEN.md` documents `DEFINE` with `GRAPH=`, but datagen reads `DIGRAPH=` (`tools/datagen.pl:650`), and omits its `NAME=` argument, which names the btiles generated from `SCREEN_DATA` (`:1576`); it lists a `SPRITE` attribute `COLOR` that datagen does not parse (`COLOR` is an `ENEMY` argument, which was undocumented); #195 | code; fixed (doc, task 10, #133) | none (docs) |
-| D-54 | game loop | `RUN_ONLY_ONCE_PER_FRAME` (`engine/include/rage1/game_loop.h:37`) is compiled by the host's z88dk (v23854, SDCC 4.5.0 #15242, with and without `-SO3`) as `ld a,(_current_time+3); ld hl,_last; sub a,(hl); ret z; ld (_last),a`: it stores frame − last instead of the frame, so `move_enemies`, `move_bullets`, `do_hero_actions`, `check_collisions` and `animate_btiles` (`engine/src/game_loop.c`) run twice in one frame or skip one; written as `(uint8_t)(last ^ frame) == 0` it compiles correctly. The CI container's z88dk (v22110) compiles the macro correctly; U-bullet-01-frame probes the compiler in the guest and reports `SKIP #199` only when the probe shows the miscompile; found by task 27; #199 | run | U-bullet-01-frame (SKIP) |
-| D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197 | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets) | U-enemy-01-bounds |
-| D-56 | enemy | `enemy_reset_position_all()` (`engine/src/enemy.c:56`) draws sprite frame 0, not the first frame of the enemy's `INITIAL_SEQUENCE`, at game start and after a hero death: an enemy whose initial sequence does not start at frame 0 shows the wrong frame until its first redraw (a static one for `ANIMATION_DELAY` ticks); found by task 26; #198 | run (`U-enemy-05-frame`, all four targets) | U-enemy-05-frame |
-| D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile`; #203 | run (B-01@home_btile on 128:sp1) | B-01@home_btile, U-map-08-home |
-| D-58 | bullet | A bullet that starts over an obstacle passes through it: `move_bullets()` (`engine/banked_code/common/bullet.c:66-77`) checks only the cells beyond the new box's leading edge, never the cells under it, and `bullet_add()` places the bullet next to the hero without a check, so a hero standing against a one-cell wall shoots through it; found by task 27; #200 | run | U-bullet-01-blank |
-| D-59 | datagen / btile | An animated btile whose `SEQUENCE` is not its btile's first sequence is animated with sequence 0: datagen emits `.anim.current.sequence` but not `.anim.sequence_data.initial_sequence` (`tools/datagen.pl:1662`), and `map_draw_screen()` calls `animation_reset_state()` on every draw, the first included (`engine/src/map.c:83`), which sets the sequence to `initial_sequence`, 0 (`engine/banked_code/common/animation.c:66`). DATAGEN.md: `SEQUENCE` is the sequence to use for animation | run (U-btile-03-seq on all five map pairs: sequence `Second` = 0, 3 shows 0, 1, 2); #201 | U-btile-03-seq |
-| D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first); #202 | U-btile-03-first |
-| D-61 | docs / crumbs | `doc/DATAGEN.md` (`CRUMB_TYPE ACTION_FUNCTION`, lines 711-714) says the function receives a pointer to the `struct crumb_location_s` the hero walked over; datagen declares it `void f( struct crumb_info_s *c )` (`tools/datagen.pl:3759`) and the engine passes the crumb type's entry, `&all_crumb_types[ type ]` (`engine/src/crumb.c:29`), so the function cannot tell which crumb was grabbed; a function written as documented does not compile against the generated prototype; found by task 30 | code | none (U-inventory-03 declares the generated prototype) |
-| D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change; #204 | run (U-map-06-static on 48:sp1, 128:sp1, 128:jsp) | U-map-06-static |
-| D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker) | U-flow-03-hex |
-| D-81 | tracker / arkos2 | `TRACKER_PLAY_FX` and `tracker_play_fx()` play an Arkos2 effect on the wrong channel: the stub `_ply_akg_playsoundeffect` (`engine/banked_code/128/arkos2-stubs_asm.inc:61-66`) loads the channel into C (`pop de` / `ld c,e`) and then overwrites it with the inverted volume (`pop bc` / `ld b,c`), so the player gets channel `16 - FX_VOLUME` instead of `FX_CHANNEL` (`tracker_arkos2.c:69`). With the default `FX_VOLUME=16` of every game that uses Arkos2 (`default`, `default_jsp`, `get_weapon`, `monochrome`) the effect plays on channel 0 instead of `FX_CHANNEL=1`; with `FX_VOLUME` below 14 the channel number is above 2 and `PLY_AKG_PLAYSOUNDEFFECT` writes its 5 bytes at `PLY_AKG_CHANNEL1_SOUNDEFFECTDATA + 8 * channel`, past the three 8-byte channel blocks over the player code that follows them (`PLY_AKG_INIT` starts right after the third block, `arkos2-player_asm.inc:224-252`), and no effect is heard; what the overwritten code then does was not tested (the run selects no song after its effects). Found by task 34; #210 | run (`U-sound-04-fx`, arkos2@128:sp1, `FX_CHANNEL=2 FX_VOLUME=10`: `effect 0: A=2 C=6 B=6, want A=2 C=2 B=6`; the reference generator, which calls the player directly, plays the effect on channel 2) | U-sound-04-fx |
-| D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B) | U-banking-02-init |
-| D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading) | U-loading-03 |
-| D-90 | build / 128K SUBs | `Makefile-128:112` (`sub_%.bin`) and `:120` (`sub_%.tap`) decide whether a SUB is compressed with `grep -i 'SINGLE_USE_BLOB' .../game_config/*.gdata \| grep -i 'NAME=$*' \| grep -qi 'COMPRESS=1'`: `NAME=ab` also matches `NAME=abc`, and commented-out lines match too, so a SUB whose name is a prefix of a compressed SUB's name, or that has a commented-out `COMPRESS=1` line, is packaged as its `.zx0` while the asm loader (loadertool, from the parsed gdata) loads it uncompressed; #212 | code; run (T-make-01: `ab` and `cd` packaged from `.bin.zx0`) | T-make-01 |
-| D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1) | I-monochrome-boot.scr, I-monochrome-menu.scr |
-| D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214 | run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
+| D-54 | game loop | `RUN_ONLY_ONCE_PER_FRAME` (`engine/include/rage1/game_loop.h:37`) is compiled by the host's z88dk (v23854, SDCC 4.5.0 #15242, with and without `-SO3`) as `ld a,(_current_time+3); ld hl,_last; sub a,(hl); ret z; ld (_last),a`: it stores frame − last instead of the frame, so `move_enemies`, `move_bullets`, `do_hero_actions`, `check_collisions` and `animate_btiles` (`engine/src/game_loop.c`) run twice in one frame or skip one; written as `(uint8_t)(last ^ frame) == 0` it compiles correctly. The CI container's z88dk (v22110) compiles the macro correctly. The host's v23854 also miscompiles the "read into a local first" form, `volatile`, and `timer_update_all_timers()` (`engine/src/timer.c`, same shape: it stores `sec - last_sec`). Found by task 27. **Fixed (#199)**: the macro and `timer_update_all_timers()` store the value before comparing (`prev = last; last = frame; if ( prev == last ) return;`), which both toolchains compile right (checked in the generated asm); the compiler probes of `bullet` and `game_state` removed, and the tier I and P-01 probes FAIL on a regression (since #214's halt the loop runs about one iteration per frame, so the tier I repeat probes hardly see a miscompiled guard; P-01's D-54 probe, which checks the stored value, is the one that catches it) | run; fixed (#199) | U-bullet-01-frame, U-game_state-06-rate, P-01 (D-54 probe), the tier I `-probe` cases |
+| D-55 | enemy | A LINEAR enemy moves up to \|DX\|−1 (\|DY\|−1) px past `XMAX`/`XMIN` (`YMAX`/`YMIN`) when its steps from `INITX` (`INITY`) do not land on the bound: the bound check (`engine/banked_code/common/enemy.c:70-71`, `:98-99`) reverses the direction after the move and does not clamp, while `doc/DATAGEN.md` says the sprite never moves outside the rectangle. In free space every `ENEMY` line of `games/` leaves its box by 1 px (e.g. `crumbs` Ghost1, `INITX=70 XMAX=233 DX=2`, reaches 234); found by task 26; #197. **Fixed (#197)**: when a step would reach or cross a bound, the position is set to that bound (`XMAX` moving right, `XMIN` moving left, and the same for y) and the existing check reverses the direction (one helper for both axes, `linear_step()` in `engine/banked_code/common/enemy.c`: +106 bytes on 128K `default_jsp`, +122 on 48K `minimal`, `game.tap` in the pinned container); the clamp compares the distance to the bound with \|DX\| before the move, so a bound near 0 or 255 no longer wraps the uint8 position (before, e.g. `XMIN=2`, x 3, `DX=-4` gave x 255 for one move); an enemy outside its box (e.g. `INITX` > `XMAX`) moves as before; the `BOUNCE` obstacle reversal is unchanged (it does not clamp). Enemy paths of `games/` whose steps did not land on their bounds now stop 1 px earlier | run (`U-enemy-01-bounds`: 61 with `XMAX=60`, all four targets); fixed (#197) | U-enemy-01-bounds |
+| D-56 | enemy | `enemy_reset_position_all()` (`engine/src/enemy.c:56`) draws sprite frame 0, not the first frame of the enemy's `INITIAL_SEQUENCE`, at game start and after a hero death: an enemy whose initial sequence does not start at frame 0 shows the wrong frame until its first redraw (a static one for `ANIMATION_DELAY` ticks); found by task 26; #198 | run (`U-enemy-05-frame`, all four targets); fixed (#198: the reset draws `frames[]` of the current sequence's first frame number) | U-enemy-05-frame |
+| D-57 | datagen / 128K | A btile declared `DATASET home` and used (e.g. as a `DECORATION`) on a screen of a numbered dataset does not build on 128K: `generate_btiles` generates it again for that dataset and writes `BTILE_<name>`/`BTILE_ID_<name>` with the dataset's index into the dataset source (`tools/datagen.pl:3068-3075`), which includes `game_data.h`, where the same macros are defined for home (`:3059-3066`): "macro 'BTILE_HOMETILE' redefined unidentically". DATAGEN.md (`BTILE` `DATASET`) says a btile is copied into every dataset with screens that use it and also into the one named. Reproducer: `make test-units ONLY=map FULL=1`, variant `home_btile`. Fixed in #203: a dataset source no longer defines the macros of a btile that is also in the home dataset (they stay in `game_data.h`), and a screen background with such a btile is written as its dataset index, since `map.c` draws backgrounds and screen btiles from the active dataset's table (`dataset_get_banked_btile_ptr`), which holds the dataset's own copy; the home `BTILE_<name>`/`BTILE_ID_<name>` keep naming the home table, as home code (items, crumbs, lives, `btile_draw` from game code) uses them | fixed (#203) | B-01@home_btile, U-map-08-home, T-datagen-13, T-datagen-01 (banked128) |
+| D-58 | bullet | A bullet that starts over an obstacle passes through it: `move_bullets()` (`engine/banked_code/common/bullet.c:66-77`) checks only the cells beyond the new box's leading edge, never the cells under it, and `bullet_add()` places the bullet next to the hero without a check, so a hero standing against a one-cell wall shoots through it; found by task 27; #200 | run; fixed (#200: `bullet_add()` flags a bullet whose spawn box overlaps an obstacle cell (`F_BULLET_BLOCKED`), and the move removes it at its first move, as one that moves into an obstacle) | U-bullet-01-blank |
+| D-59 | datagen / btile | An animated btile whose `SEQUENCE` is not its btile's first sequence is animated with sequence 0: datagen emits `.anim.current.sequence` but not `.anim.sequence_data.initial_sequence` (`tools/datagen.pl:1662`), and `map_draw_screen()` calls `animation_reset_state()` on every draw, the first included (`engine/src/map.c:83`), which sets the sequence to `initial_sequence`, 0 (`engine/banked_code/common/animation.c:66`). DATAGEN.md: `SEQUENCE` is the sequence to use for animation. Fixed in #201: datagen emits `.anim.sequence_data.initial_sequence` with the same value as `.anim.current.sequence` (the only place datagen writes `animated_btile_s` records; codesets hold none) | run (U-btile-03-seq on all five map pairs: sequence `Second` = 0, 3 shows 0, 1, 2); fixed (#201) | U-btile-03-seq, T-datagen-07-anim, T-datagen-01 (gfx) |
+| D-60 | btile | A screen draw shows an animated btile with frame 0 of the btile, not the first frame of its sequence: `map_draw_screen()` draws it with `btile_draw()` (`engine/src/map.c:76`), which draws frame 0 (`engine/src/btile.c:73-74`); the sequence's own frames appear only from the first frame change, `ANIMATION_DELAY` frames later. `ENABLE_BTILE` (`engine/src/flow.c`) drew an animated btile with frame 0 too. Fixed in #202: after the animation reset `map_draw_screen()` calls `btile_animate_all( 1 )` (`engine/src/btile.c`), which draws each active animated btile with the current frame of its animation without advancing it (the first of its sequence after the reset), and `ENABLE_BTILE` calls it after drawing the btile; the redraw skips a btile waiting for its next sequence run (`SEQUENCE_DELAY`), which still shows its last frame, so a btile disabled during that wait and enabled again shows frame 0 until the wait ends | run (U-btile-03-first on all five map pairs: sequence `Late` = 2, 3 shows 0 first); fixed (#202) | U-btile-03-first |
+| D-61 | docs / crumbs | `doc/DATAGEN.md` (`CRUMB_TYPE ACTION_FUNCTION`, lines 711-714) says the function receives a pointer to the `struct crumb_location_s` the hero walked over; datagen declares it `void f( struct crumb_info_s *c )` (`tools/datagen.pl:3759`) and the engine passes the crumb type's entry, `&all_crumb_types[ type ]` (`engine/src/crumb.c:29`), so the function cannot tell which crumb was grabbed; a function written as documented does not compile against the generated prototype; found by task 30 | code; fixed (docs, #205: `doc/DATAGEN.md` now says the function receives a `struct crumb_info_s *` to the crumb type's entry, gives datagen's prototype and its useful fields, and says it cannot tell which crumb was grabbed; engine and datagen unchanged) | none (U-inventory-03 declares the generated prototype) |
+| D-63 | datagen / flow | A hotzone with `ACTIVE=0` and no `CAN_CHANGE_STATE` always triggers: datagen gives it a state slot only when `CAN_CHANGE_STATE` is set (`tools/datagen.pl:620-626`), otherwise `ASSET_NO_STATE`, which the engine treats as always active, so `ACTIVE=0` is dropped without a message; DATAGEN.md: `ACTIVE` is the initial state and without `CAN_CHANGE_STATE` the state does not change. Fixed in #204: a hotzone with `ACTIVE=0` gets a state slot (initial state 0) even without `CAN_CHANGE_STATE`, as one with `CAN_CHANGE_STATE=1` does; the engine already honours the slot (`do_rule_check_hero_over_hotzone`), and hotzones with `ACTIVE=1` or without `ACTIVE` keep `ASSET_NO_STATE`, so other games generate the same output | fixed (#204) | U-map-06-static, T-datagen-14 |
+| D-64 | datagen / flow | A hexadecimal value of a `LIVES_*` or `ENEMIES_*` check, or of `TRACKER_PLAY_FX`, is compiled as 0: their output formats use `%d` (`tools/datagen.pl:2447-2455`, `:2495`; applied at `:2515` and `:2532`), and Perl converts the string `0x03` to 0 with only an "isn't numeric" warning in the build log, which B-02 (compiler warnings) does not read. `doc/DATAGEN.md` FLOWGEN writes values in hex (`SET_USER_FLAG 0x0001`, `INC_LIVES 0x0001`, lines 936-937), and the other numeric formats (`%s`) pass hex through. Reproducer: `CHECK LIVES_EQUAL 0x03` generates `.data.lives.count = 0` (the rule then fires with 0 lives, never with 3); found by task 31; #206 | run (`U-flow-03-hex`, 48:sp1: `got=0 want=60`, the rule's marker); fixed (#206: the nine `LIVES_*`/`ENEMIES_*` check formats, `TRACKER_PLAY_FX` and the `.hero_x`/`.hero_y` of `WARP_TO_SCREEN` (whose `DEST_HERO_X=0x40` was compiled as 0 too) use `%s`, so the value reaches the C source as written, like the other numeric formats; the remaining `%d` formats take an index datagen computes (hotzone, btile, enemy) or a constant 0 (`.data.unused`)) | U-flow-03-hex, T-datagen-03 |
+| D-81 | tracker / arkos2 | `TRACKER_PLAY_FX` and `tracker_play_fx()` play an Arkos2 effect on the wrong channel: the stub `_ply_akg_playsoundeffect` (`engine/banked_code/128/arkos2-stubs_asm.inc:61-66`) loads the channel into C (`pop de` / `ld c,e`) and then overwrites it with the inverted volume (`pop bc` / `ld b,c`), so the player gets channel `16 - FX_VOLUME` instead of `FX_CHANNEL` (`tracker_arkos2.c:69`). With the default `FX_VOLUME=16` of every game that uses Arkos2 (`default`, `default_jsp`, `get_weapon`, `monochrome`) the effect plays on channel 0 instead of `FX_CHANNEL=1`; with `FX_VOLUME` below 14 the channel number is above 2 and `PLY_AKG_PLAYSOUNDEFFECT` writes its 5 bytes at `PLY_AKG_CHANNEL1_SOUNDEFFECTDATA + 8 * channel`, past the three 8-byte channel blocks over the player code that follows them (`PLY_AKG_INIT` starts right after the third block, `arkos2-player_asm.inc:224-252`), and no effect is heard; what the overwritten code then does was not tested (the run selects no song after its effects). Found by task 34; #210 | run (`U-sound-04-fx`, arkos2@128:sp1, `FX_CHANNEL=2 FX_VOLUME=10`: `effect 0: A=2 C=6 B=6, want A=2 C=2 B=6`; the reference generator, which calls the player directly, plays the effect on channel 2); fixed (#210: the stub loads the volume with `pop de` / `ld b,e`, C keeps the channel) | U-sound-04-fx |
+| D-85 | datasets / 128K | `init_datasets()` does not load dataset 0, although it calls `dataset_activate( 0 )` ("activate dataset", `engine/src/dataset.c:68-69`): `game_state.active_dataset` is 0 then (bss), so `dataset_activate()` takes it for the active dataset and returns at once (`engine/src/dataset.c:32-33`). Until the first game loads its initial screen's dataset (`game_state_reset_initial()` sets `NO_DATASET` first), 0x5B00 holds what the 128K ROM left there and `banked_assets` points at it, while `active_dataset` says 0: a USER_INIT, MENU or INTRO function using dataset assets reads garbage, and `dataset_activate( 0 )` there does nothing; found by task 35; #209 | run (`U-banking-02-init` on 128:sp1 and 128:jsp: 0x5B00 at USER_INIT entry starts F5 C5 01 FD 7F, the ROM's paging routine, not `dataset_0.bin.save`'s 01 00 18 5B); fixed (#209: `init_datasets()` calls `dataset_activate_force( 0 )`) | U-banking-02-init |
+| D-89 | loader / 48K | The 48K BASIC loader for a game with `LOADING_SCREEN` (`engine/loader48/loader-with-screen.bas`) stops with `4 Out of memory, 30:2` before loading the screen: after `CLEAR VAL "24063"` (RAMTOP 0x5DFF, just below the asm loader at 0x5E00) the 137-byte program leaves too little free memory for line 30's `FOR` loop (added in dbfd2df), so a 48K game with a loading screen never loads (no game in `games/` has one); #211 | run (U-loading-03, `png@48:sp1`: same with JNEXT's fast and real-time tape loading); fixed (#211: line 30 removed; line 20 sets BORDCR (23624) to 0 before `CLS`, which clears the bottom two lines with it, and `BORDER VAL "0"` after `CLS` sets it back to 7) | U-loading-03 |
+| D-90 | build / 128K SUBs | `Makefile-128:112` (`sub_%.bin`) and `:120` (`sub_%.tap`) decide whether a SUB is compressed with `grep -i 'SINGLE_USE_BLOB' .../game_config/*.gdata \| grep -i 'NAME=$*' \| grep -qi 'COMPRESS=1'`: `NAME=ab` also matches `NAME=abc`, and commented-out lines match too, so a SUB whose name is a prefix of a compressed SUB's name, or that has a commented-out `COMPRESS=1` line, is packaged as its `.zx0` while the asm loader (loadertool, from the parsed gdata) loads it uncompressed; #212 | code; run (T-make-01: `ab` and `cd` packaged from `.bin.zx0`); fixed (#212: both rules grep only lines that start with `SINGLE_USE_BLOB` after optional whitespace, strip a trailing `//` comment as datagen and loadertool do (so a trailing `// COMPRESS=1` or `// ... NAME=<name>` no longer counts), and match `NAME=<name>` followed by whitespace or the end of the line) | T-make-01 |
+| D-97 | game state / btile (MONO colour mode) | `game_state.default_mono_attr`, the attribute every btile gets in `COLOR MODE=MONO` (`engine/src/btile.c:66`, `:138`), is set only by `game_state_reset_initial()` (`engine/src/game_state.c:97-99`), which `run_main_game_loop()` calls: the btiles a game draws before its first game (menu border, intro boxes) get attribute 0x00, black on black. Reproducer: `games/monochrome`, `ONLY=I-monochrome-menu make test-integration`: in capture 2 (menu) the 106 border cells have pixels and attribute 0x00 (GAMEAREA_ATTR is 0x07); the border stays invisible through the first game (I-monochrome-boot); found by task 39; #213 | run (I-monochrome-menu.scr, I-monochrome-boot.scr, 128:sp1); fixed (#213: `init_program()` sets `default_mono_attr` too) | I-monochrome-boot.scr, I-monochrome-menu.scr, I-monochrome-screens.scr |
+| D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214. Fixed (#214): `run_main_game_loop` executes `halt` when `current_time.frame` has not changed during an iteration, so a lost interrupt costs one frame and the loop no longer locks to the frame; the steps without a per-frame guard (`check_flow_rules`, `check_controller`, `gfx_update`, ...) now run once per frame instead of about 4 times | fixed (#214); run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS; with the fix they PASS on host and container builds and their XFAIL entries are gone) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
+| D-102 | build / 128K lowmemcheck | `lowmemcheck` (`Makefile-128`, `tools/lowmemsym.pl`) checks every symbol of `engine/src/*.o` against 0xC000, tail-call aliases included: SDCC compiles `sprite_free()` to a tail-call alias, `defc _sprite_free = _jsp_sprite_free` on JSP and `defc _sprite_free = _sp1_DeleteSpr_fastcall` on SP1 (both toolchains; `z88dk-z80nm` type `=`, not `A`), so the check reports the sprite library's address, and library code (JSP, SP1, z88dk) is linked above 0xC000 in bank 0 by design. Growth of the engine since #222 moved `_jsp_sprite_free` to 0xC003-0xC079 in container builds of `default_jsp` (CI, 0ccce7d to c17c289), while its own home code still ends at 0xBCDB (805 bytes to spare at 7e8c66c); #258 | run (container `make test-build` at 7e8c66c: `B-02@default_jsp` and `B-16a@default_jsp` fail, `** Warning: symbol '_sprite_free' linked at address $C022`); fixed (#258: `CODE_LOWMEM_SYMBOLS` keeps address symbols only, `awk '$$2 == "A"'`; the targets of engine aliases are checked in their own modules) | B-02@default_jsp, B-16a@default_jsp |
+| D-103 | hero / game loop | With 1 life, a HARMFUL-tile hit and an enemy hit in the same game-loop pass both call `hero_handle_hit()`: `do_hero_actions()` (`hero_check_tiles_below`) takes lives to 0 and sets `F_GAME_OVER` without moving the hero, then `check_collisions()` finds the enemy still on the hero and decrements again (`F_GAME_OVER` is tested only at the loop head): lives wrap from 0 to 255 and the "lives left" branch resets hero, enemies and bullets, draws the lives display and raises `E_HERO_DIED` again (the game still ends). Advanced mode the same (the death branch sets no immunity and keeps the health). Found in the review of #222 | code; run (U-damage-06 on simple and advanced, 48:sp1 and 128:sp1: lives 255, hero and enemy back at their start); fixed (#256: `hero_handle_hit()` returns at once when `F_GAME_OVER` is already set) | U-damage-06 |
+| D-104 | animation | An explicit `SEQUENCE_DELAY=0` (enemy, or animated btile: both use `animation_sequence_tick()`, `engine/banked_code/common/animation.c`) never enters the pause state: at the end of the last frame the tick sets `sequence_counter` to 0 and `sequence_delay_counter` to 0 and reports no frame change, then `frame_delay_counter`, already 0, wraps, so the pause of ~256 ticks is counted as frame 0's delay, and the sequence goes on to frame 1. Frame 0 is never drawn by the animation (a moving enemy is redrawn with it, a static one keeps its last frame for the pause). The pause state's exit, which draws frame 0, is only reached with a delay of 1..255. Split from D-10 (#225), which made 0 the result of an explicit 0 only | code; run (U-enemy-03-zero: last frame to `sequence_counter` 0 without the pause state, `check=22 got=0 want=255`, all four targets); fixed (#261: the pause counts down in `frame_delay_counter`, decremented before it is tested, so 0 lasts 256 ticks; `sequence_delay_counter` is only the pause flag; U-enemy-03-zero passes) | U-enemy-03 |
+| D-105 | bullet | With a game area as wide as the screen (`GAME_AREA LEFT=0 RIGHT=31`), a bullet flush with a screen edge checks the cell at the other end of its row for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes x + width = 256 (moving right) or x − 1 = −1 (moving left) to `pixel_to_cell_coord()`, whose `uint8_t` argument wraps them to column 0 and column 31, so a wall there removes the bullet one move early, before it is drawn at the edge. With `LEFT` ≥ 1 or `RIGHT` ≤ 30 the cell read is outside the game area, where `btile_draw()` never puts an obstacle; reachable since D-12 was fixed (#227). The vertical analogues (`TOP=0`: y − 1 wraps to row 31; `BOTTOM=23`: row 24) read past the 24-row tile type map instead, and are not fixed here (D-108, fixed by #263); #254 | run (`U-bullet-03-edge`, right31@48:sp1: `check=31 got=62880`, the right shot gone at x 245, y 160, one move before x 248, and the left one gone one move before x 0); fixed (#254: no obstacle check to the right when x + width is 256, nor to the left when x is 0; the border check removes the bullet at its next move) | U-bullet-03-edge |
+| D-106 | bullet | A bullet step that reaches past a screen edge wraps the position around: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) added `dx`/`dy` to the `uint8_t` position before the border check, so with `GAME_AREA LEFT=0 RIGHT=31` a bullet moving right from x ≥ 256 − DX (possible when DX ≥ its width) came back at a small x, one moving left from x ≤ DX − width came back at the right, and the border check passed; vertically the same with a step that takes y past 255 or below 0 back into the area (DY ≥ 64 + the bullet height). No game in `games/` has a step as large as its bullet; #255 | run (`U-bullet-03-wrap`, right31@48:sp1 and @128:sp1: `check=21 got=540`, the right shot drawn at x 2); fixed (#255: the new position is computed and checked against the game area in 16 bits) | U-bullet-03-wrap |
+| D-107 | game loop / main | A last-life hit and an `END_OF_GAME` action in the same game-loop pass set both `F_GAME_OVER` and `F_GAME_END`, and `main()` (`engine/src/main.c`) tested `F_GAME_OVER` first: the game-over function ran instead of the game-end one. Both orders happen: `check_flow_rules()` (`GAME_LOOP` rules, `END_OF_GAME` hotzones) runs before the hits of `do_hero_actions()` (HARMFUL tiles) and `check_collisions()`, `check_game_event_rules()` and the `USER_GAME_LOOP` function after them, so a `hero_handle_hit()` guard on `F_GAME_END` alone (the issue's proposal) would cover only the first. Found in the review of #256; #262 | run (U-damage-07 on simple and advanced, 48:sp1 and 128:sp1: both orders end through `GAME_OVER`); fixed (#262: `main()` tests `F_GAME_END` first, the game end wins) | U-damage-07 |
+| D-108 | bullet | With `GAME_AREA TOP=0` or `BOTTOM=23`, a bullet flush with the top or bottom screen edge checks a cell past the 24-row tile type map for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes y − 1 = −1 (moving up at y 0) or y + height = 192 (moving down at the bottom edge) to `pixel_to_cell_coord()`, which gives row 31 (its `uint8_t` argument wraps) or row 24, and reads whatever memory follows the map (in topbot@48:sp1, host build: `btile_draw()`'s static locals for row 24 and `game_state` for row 31); if the bits read look like `TT_OBSTACLE`, the bullet is removed one move early, before it is drawn at the edge. No game in `games/` has `TOP=0` or `BOTTOM=23`; datagen accepts them; found while fixing D-105; #263 | run (`U-bullet-03-topbot`, topbot@48:sp1, with the obstacle planted past the map, host and container builds, @48:sp1 and @128:sp1: `check=31 got=30722`, the up shot gone at x 120, y 2, one move before y 0; with only the up check fixed, `check=31 got=30902`, the down shot gone at y 182, one move before y 184); fixed (#263: no obstacle check up when y is 0, nor down when y + height is 192, each compiled only with `TOP=0` or `BOTTOM=23` (#284); the border check removes the bullet at its next move) | U-bullet-03-topbot |
+| D-109 | hero | The tile checks (items, crumbs, HARMFUL cells) miss a partial overlap on the hero's right and bottom sides: `hero_check_tiles_below()` checks `HERO_SPRITE_HEIGHT >> 3` × `HERO_SPRITE_WIDTH >> 3` cells from the hero's top left cell (2×2 for a 16×16 hero), while a hero off the cell grid overlaps one more column and row, so it can move up to 7 px into an item or HARMFUL cell with no contact; SP1 and JSP the same since #234 | code; run (U-hero-09 on 48:sp1, host build: the right-side pickup 4 iterations after the first 1 px overlap, `check=2 got=4`, and the bottom-side check failed too); fixed (#264: the cell range is the hero's pixel extent, first cell `x >> 3`, last `(x + w - 1) >> 3`, up to 3×3 cells for a 16×16 hero) | U-hero-09 |
+| D-110 | bullet / hero | With a game area that reaches a screen edge, two positions wrap around in a byte or in 8.8 fixed point. (1) `bullet_add()` (`engine/banked_code/common/bullet.c`) stored the start of a bullet in the `uint8_t` position: fired right from the hero at the right limit with `RIGHT=31` it started at x 256 = 0 and flew from the left edge; fired left at `LEFT=0` or up at `TOP=0` (hero at x or y below the bullet size) it started at 256 − 8 or so, at the other side (up: y 248, its spawn obstacle check reading row 31, past the 24-row tile type map); fired down at `BOTTOM=23` its spawn check read row 24. (2) `hero_animate_and_move()` (`engine/banked_code/common/hero.c`) computes the new position in 8.8 in `uint16_t`: with `RIGHT=31` and a step wider than the hero, a step from just short of the limit passed 0xFFFF, wrapped to a small x and passed the `>= 256 * allowed` check; with `LEFT=0` or `TOP=0` any step larger than the hero's x or y went below 0 and landed near 255. No game in `games/` has such an area (or such steps); datagen accepts them; found in the #169 review; #267 | run (`U-bullet-03-start`, right31@48:sp1 and topbot@48:sp1, host build: `check=50 got=1`, a bullet from each of the four shots; `U-hero-03-wrap`, wide@48:sp1: `check=1 got=1 want=257`, up+left from x 3 the hero wrapped to x 242, its `xmax` to 1; with only the right clamp's wrap check disabled, `check=40 got=1280 want=60672`, a step right from x 237 to x 5); fixed (#267: a bullet whose start box is outside the game area is not shot, the shot is still fired (`E_BULLET_WAS_SHOT`); the hero's new position is checked for a wrap (a right/down step that ends below the old position, a left/up one above it) and clamped at the limit. Both only when the game area and the steps make the wrap possible (`#if` on `GAME_AREA_*`, `BULLET_SPRITE_*`, `HERO_MOVE_*`), no code otherwise) | U-bullet-03-start, U-hero-03-wrap |
+| D-111 | loadertool / mapgen | A `KEY=VALUE` value containing `=` is cut at the second `=` without a message, as in datagen before #187 (D-46): `tools/loadertool.pl:106` (`SINGLE_USE_BLOB`), `tools/mapgen.pl:648` (MAPDEF screen metadata, e.g. `title=`) and `:2184` (`GAME_CONFIG` `CRUMB_TYPE`) use `split( /=/ )`, so `NAME=a=b` is read as `NAME=a`; loadertool and datagen read the same `SINGLE_USE_BLOB` line, so for such a value they disagreed; found reviewing #187; #272 | code; fixed (#272: the three sites split on the first `=` only, `split( /=/, $_, 2 )`, as datagen does. No game or fixture has a value with `=`; the 13 test games build to the same output) | T-loader-01, T-mapgen-02 |
+| D-112 | loader | The BASIC loaders' `CLEAR` (24063 on 48K, 32768 on 128K) leaves the machine stack right below the asm loader (0x5E00, 0x8000), and the asm loader ran on it: a SUB whose load, decompressed or swapped ORG range ends at the loader ORG (e.g. a DSBUF SUB filling 0x5B00-0x7FFF on 128K) overwrites the stack, including the return address of the `LD_BYTES` call that loads it; the D-16 check (#231) accepts it, as it only touches the loader; found reviewing #231; #275 (D-110 and D-111 are allocated to #267 and #272) | code; fixed (#275: the loader saves BASIC's SP, used only by `to_basic` after a tape error, and sets SP to the main start at its entry: its stack, and the stack of the SUBs it calls, lives in [loader end, main start), which the D-16 check keeps free of SUBs; doc/SINGLE-USE-BLOBS.md gives the stack room left to a SUB) | T-loader-01, T-loader-02, U-loading-01 |
+| D-113 | tools | A TILEDEF data line indented with spaces or tabs (e.g. `  a 0 0 1 1`) dies with "row must be an integer value": `btile_read_png_tiledefs` (`lib/RAGE/BTileUtils.pm:45-48`) collapsed blanks to one space and split on `/\s+/`, so the leading blank gave an empty first field, the name was empty and every field moved one place; found while fixing #180; #276 | code; fixed (#276: leading blanks are stripped before the split, so the line gives the btiles and tiledef line of the unindented one; the `games/mapgen` btilegen and mapgen output is unchanged) | T-btile-02 |
+| D-115 | datagen | `CUSTOM_CHARSET` `RANGE` bounds were not checked, only the `MM-NN` pattern: MIN below 32 died reading the file at a negative offset, MIN above MAX with Perl's `Negative length`, and MAX above 255 was accepted, though the engine registers chars as 8-bit tile codes (`init_custom_charset`; JSP's `jsp_tile_register` takes a `uint8_t`); found reviewing #240; #283 | code; fixed (#283: at parse time a `RANGE` must be MIN-MAX with 32 <= MIN <= MAX <= 255, otherwise datagen stops with the file, line and range; `doc/DATAGEN.md` says the file's first glyph is char 32 and a MAX above 127 needs 8 bytes per char from 32 to MAX. Every game uses a valid range: generated output unchanged) | T-datagen-09 |
+| D-116 | datagen | A numeric `CODESET` with leading zeros (`CODESET=00`) passed the range checks but was kept as a string, so `00` and `0` were different codesets (hash keys, `codesets/codeset_00.src`) for `GAME_FUNCTION`, `CRUMB_TYPE` and `BINARY_DATA`; and a `CALL_CODESET_FUNCTION_<fn>()` macro was emitted for a crumb action, which calls it without its `struct crumb_info_s *` argument (`codeset_call_function(N)` in a codeset since #248, `fn()` at home before); nothing used it; found fixing and reviewing #249 and #248; #285 | code; fixed (#285: after validation a numeric `CODESET` is kept as its integer's decimal string, in one helper (`normalise_codeset`) for the three directives; no call macro for crumb actions (T-datagen-01's `config` golden loses its `CALL_CODESET_FUNCTION_PILL_EATEN()` line). No game uses a leading-zero `CODESET` or a crumb action: generated output of the 13 test games unchanged) | T-datagen-11, T-datagen-01 |
+| D-117 | tools | `tools/tiledef-mirror.pl:16` and `tools/tiledef-rotate.pl:16` match data lines with `^([\w_]+)\s+…`: a data line indented with spaces or tabs does not match and is printed unchanged, so its btile comes out neither mirrored nor rotated, with no error, while `btile_read_png_tiledefs` accepts the line since #276 (D-113); found while fixing #276; #290 | code; run (T-btile-02 before the fix: the indented lines of `-h`, `-v`, `-l` and `-r` came out as input); fixed (#290: leading blanks allowed before the name, as the parser does) | T-btile-02 |
+| D-118 | datagen | A `SINGLE_USE_BLOB` NAME with any character other than a letter, digit or `_` (e.g. `NAME=my-sub`) is accepted by datagen (`tools/datagen.pl:1159-1176`) and loadertool, while `Makefile.common:79-80` collects SUB names with `grep -Po 'NAME=\w+'` and cuts the name at that character (`my`): the build then looks for files and targets of a SUB that does not exist and fails with a confusing error; found in the review of #272; #291 | code; run (T-datagen-04 before the fix: `NAME=my-sub` gave no datagen error); fixed (#291: datagen dies with `SINGLE_USE_BLOB: <file>, line <n>: invalid NAME 'my-sub', only letters, digits and '_' are allowed`; every SUB name in `games/` and `tests/` already fits) | T-datagen-04 |
+| D-119 | datagen / codesets | On 48K, codeset code cannot reach home data as `doc/CODESET-DESIGN.md` describes: `all_codeset_assets` is not generated, so codeset code that uses it fails to link, and `codeset_assets` stays 0 (`init_codesets()` does not run: `fix_feature_dependencies` drops `CODESETS`), so code that reads through it reads ROM; codeset code that builds for both targets needed a 48K-only branch (U-loading-04's `ld_cs_addrs.c`, #247); found while fixing #247; #289 | code; fixed (#289: on 48K, a game with codeset functions gets the build feature `CODESETS_48` instead of `CODESETS`; datagen defines `all_codeset_assets` in `game_data.c`, with `game_state` and `home_assets` pointing at the home data, `banked_assets` at the home assets as the engine's `banked_assets` on 48K, and an empty function table (the functions are called directly); `init_program()` points `codeset_assets` at it. 128K builds and 48K builds without codeset functions are byte-identical; 48K builds with them grow by 15 bytes) | T-datagen-02, U-loading-04, U-loading-05 |
+| D-120 | tools | `tools/tiledef-mirror.pl:17-27` and `tools/tiledef-rotate.pl:17-27` print only `name row col width height` for a data line: its type and `key=value` metadata are dropped, so a mirrored or rotated tiledef loses e.g. its decoration or item type (every btile becomes an obstacle) and its metadata; found while fixing #290; #294 | code; run (T-btile-02 before the fix: `a 0 0 1 1 decoration` and `b 0 1 3 2<TAB>item k=v` came out without type and metadata for `-h`, `-v`, `-l` and `-r`); fixed (#294: the rest of the line after the geometry is printed unchanged after the transformed geometry) | T-btile-02 |
+| D-121 | build | `SUB_DIRS` and `SUB_BINS` (`Makefile.common:79-80`) take SUB names with `grep -Po 'NAME=\w+'` over the raw `SINGLE_USE_BLOB` lines without stripping `//` comments, which datagen, loadertool and the `sub_%` rules of `Makefile-128` strip: a `NAME=` in a trailing comment (`... COMPRESS=1// was NAME=yy`) adds a `sub_yy` that datagen never generates, or a second one if `yy` is a SUB too (then `cat $(TAPS)` puts its TAP twice in `game.tap`); no game in `games/` or tier U variant has a trailing comment on a `SINGLE_USE_BLOB` line; found while fixing #291; #295 | code; run (T-make-01 before the fix: `SUB_DIRS` and `SUB_BINS` of its `Game.gdata` ended with `sub_yy sub_yy`); fixed (#295: `sed 's://.*$$::'` before the name grep, as in `Makefile-128`) | T-make-01 |
+| D-122 | datagen | `GAME_FUNCTION` and `CRUMB_TYPE` checked `CODESET` only with a numeric `>` comparison, so a non-numeric value such as `CODESET=foo` compared as 0, was accepted and reached the generated code as `foo`; `BINARY_DATA` already rejected it (D-34, #249); found in the #285 fix; #296 | code; fixed (#296: both accept only `home` or digits in the configured codeset range, as `BINARY_DATA` does; anything else stops datagen with the file and line. No game uses a non-numeric `CODESET`: generated output of the 13 test games unchanged) | T-datagen-11 |
+| D-123 | hero | `hero_can_move_in_direction()` (`engine/banked_code/common/hero.c`) checked a move for obstacles one straight step (`dx`/`dy`) away, also for a diagonal move, whose step (`dx_diag`/`dy_diag`) is shorter: a diagonal move next to an obstacle was refused although the diagonal step does not reach it. With `GAME_AREA LEFT=0` and the hero's x between the two steps, the straight step went below x 0 and the check read column 31, at the other side of the screen (`TOP=0` with an up diagonal: rows 29-31, past the tile type map). No game in `games/` has `LEFT=0` or `TOP=0`; found while fixing #267; #292 | run (`U-hero-04-wrap`, wide@48:sp1, host build: `check=30 got=5120`, the hero stayed at x 20); fixed (#292: `hero_can_move_in_direction()` checks the new position `hero_animate_and_move()` computed, with the step it applies) | U-hero-04-wrap |
+| D-124 | loadertool | Nothing checks that the asm loader, plus the stack it keeps below the main start (D-112, #275), fits between its ORG and the main start (256 bytes on 48K, 388 on 128K): the loader grows with each bank and SUB, and one that runs past the main start is overwritten by the main binary it loads right after itself, with no build error; on 128K the ROM 1 ISR pushes IX and scans the keypad (with FLAGS bit 4 set), up to 32 bytes of stack, so the #275 figure of at most 20 bytes holds only on 48K; found reviewing #231; #273 | code; fixed (#273: `Makefile-48`/`-128` run `loadertool.pl -c asmloader.bin -t <48\|128>` right after assembling the loader, which fails the build with the sizes when loader size + 20 bytes (48K) or + 38 bytes (128K) exceeds main start - loader ORG; the reserve's derivation from the ROM is in `tools/loadertool.pl`; doc/SINGLE-USE-BLOBS.md corrected) | T-loader-03 |
+| D-125 | loadertool | The 48K side of D-124: the 48K loader at 0x5E00 has 256 bytes below main (0x5F00), each SUB adds a load and a call (20 bytes for a plain SUB), and nothing fails the build when enough SUBs take it past main: a scratch copy of `sub_bufs_48` with 12 one-byte SUBs built with exit 0 and a 276-byte loader (0x5E00-0x5F13), so the main binary load overwrites the loader's own code; found fixing #232; #281 | code; fixed by the D-124 check (#273): the same build now fails with "276 bytes of loader at 0x5E00 plus 20 bytes of stack need 296 bytes, but the main binary starts at 0x5F00, 256 bytes after the loader ORG (40 bytes over)"; #281 adds the many-SUBs 48K case to T-loader-03 | T-loader-03 |
+| D-126 | loader | The asm loader ran with interrupts enabled after each tape load: the ROM's `LD_BYTES` returns through SA/LD-RET, which executes `EI` (0x054F), and the loader's first `di` came only before the first SUB call, so the gaps between loads and the whole swap or decompression of the first SUB (in `GAME_CONFIG` order) ran with the ROM ISR active; on 128K it writes FRAMES (0x5C78-79) on every interrupt, and depending on the data KSTATE (0x5C00+) and the keypad variables (0x5B86-0x5B8A), into a SUB loaded over them. Confirmed in JNEXT with a scratch copy of `sub_bufs_128` whose SUBs are `big` (4 KB, swapped from 0x6000 to 0xD200) then `dsbuf1` (0x5B00-0x5F0A): 4 ISRs ran during `big`'s swap, `dsbuf1`'s byte at 0x5C78 went from 0xC1 (`pop bc`) to 0xC5 (`push bc`), and `dsbuf1` crashed when it ran; 48K is not affected (SUBs load at 0xC000 or above); found reviewing #231; #274 | code; fixed by D-128 (#297): the loader runs under `di` from its first instruction to its jump to main; with the fix the same probe ran no ISR before main and `dsbuf1` held its bytes; #274 adds the T-loader-01 check that interrupts are off at every swap, decompression and SUB call | T-loader-01 |
+| D-127 | datagen / 128K | A screen with no `DATASET`, or `DATASET home` (the default documented in `doc/DATAGEN.md`), in a 128K game was written to `screen_dataset_map` with `%d`, so `home` became dataset 0 (Perl's `Argument "home" isn't numeric` warning), with its index in the home dataset's screen table as local index: `map_enter_screen()` then activated dataset 0 and read that dataset's screen at the index, another screen (out of bounds if the dataset has fewer). The engine has no home path for screens on 128K: `banked_assets` is fixed at 0x5B00, as `doc/BANKING-DESIGN.md` says ("Each screen is defined inside a DATASET"); found reviewing #189; #278 | run (a copy of `games/default` with Screen02, the start screen, without `DATASET`: JNEXT shows Screen01 at start, `screen_dataset_map[1]` = 0,0); fixed (#278, owner's choice: on 128K every `SCREEN` needs a numeric `DATASET`, checked after all files are read, so a `PATCH_SCREEN` may set it; otherwise datagen stops with the screen, file and line. `doc/DATAGEN.md` says the `home` default is 48K only. Every 128K test game sets a numeric `DATASET` on every screen: generated output unchanged) | T-datagen-17 |
+| D-128 | loader | Every tape load of the asm loader returned through the ROM's SA/LD-RET (0x053F), which enables interrupts (`EI` at 0x054F): on 128K the ROM 1 ISR (FRAMES at 0x5C78, and depending on the data KSTATE at 0x5C00 and the keypad variables at 0x5B86-0x5B8A) could run between two loads, after a SUB had been loaded over the system variables; a `di` right after each load (the fix first proposed for #274) would still leave the window of `JR C`, `POP AF`, `RET` after the `EI`, about 20 T plus the INT pulse; it also made the loader's stack reserve 20 bytes (48K) and 38 (128K, ROM 1's ISR with the keypad scan); 48K is not affected (SUBs load at 0xC000 or above); found fixing #274; #297 | code; fixed (#297, owner's option 2: the loader calls its own `LD_BYTES` routine, which runs the ROM prologue 0x0556-0x055C without its `DI` and jumps to 0x0562, past the push of SA/LD-RET, so the ROM returns to the loader with interrupts still disabled from the loader's first `di` to its jump to main; the border is restored from BORDCR once, after the last load; BREAK still aborts a load, to `to_basic`, without the "D BREAK" report; the stack reserve is 6 bytes on both targets) | T-loader-01, T-loader-03, U-loading-01 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
-`IS_HERO_ALIVE` is dead code); `DISABLE_ENEMY` does not change
-`enemies_alive` (under investigation, #174); the background seed depends on menu timing (§3.8).
+`IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
 
 ---
 
@@ -3491,37 +3875,37 @@ days. Definition of done for every task that adds tests: the tests run in
 **Phase 2 — tool tests (tier T)**
 
 16. (M) T-datagen-01 … 06 (fixtures per directive family; as built: base fixture plus overlays, `tests/tools/lib/DatagenTest.pm`, §5.1).
-17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01, D-02, D-25, D-33, D-17; `T-datagen-07-xymax` SKIP #169).
+17. (M) T-datagen-07 … 12 (as built: same base fixture and `DatagenTest.pm`, §5.1; expected values computed in the tests; XFAILs D-01 (fixed, #219), D-02, D-25 (fixed, #240), D-33 (fixed, #248), D-17 (fixed, #232); `T-datagen-07-xymax` SKIP #169, a real check since #169).
 18. (M) T-btile, T-png, T-file, T-config, T-arkos. As built (#141): `tests/tools/T-btile-01.t`, `T-btile-02.t`, `T-png-01.t`, `T-file-01.t`, `T-config-01.t`, `T-arkos-01.t`; each property shown to catch a mutated copy of its module; defects found: D-38 … D-41 (§10).
-19. (M) T-banktool, T-loader, T-bfgen. As built (#142): `tests/tools/T-banktool-01.t` … `-03.t`, `T-loader-01.t`, `T-loader-02.t`, `T-bfgen-01.t`, shared helpers in `tests/tools/lib/BankTest.pm` (temporary trees laid out as the tools read them, tool runs with a time limit); each property shown to catch a mutated copy of its tool; XFAIL D-15, D-16, D-35; defects found: D-47 … D-49 (§10). banktool's header lists the dataset bank preference as (1, 3, 7, 6, 4), but it fills banks in sorted order (1, 3, 4, 6, 7); the tests do not depend on either order.
-20. (S) T-mapgen, T-btilegen, T-png2scr. As built (#143): `tests/tools/T-mapgen-01.t`, `T-mapgen-02.t`, `T-btilegen-01.t`, `T-png2scr-01.t` (§5.4); each property shown to catch a mutated copy of its tool; XFAIL D-40 (#181); defects found: D-50, D-51 (§10).
+19. (M) T-banktool, T-loader, T-bfgen. As built (#142): `tests/tools/T-banktool-01.t` … `-03.t`, `T-loader-01.t`, `T-loader-02.t`, `T-bfgen-01.t`, shared helpers in `tests/tools/lib/BankTest.pm` (temporary trees laid out as the tools read them, tool runs with a time limit); each property shown to catch a mutated copy of its tool; XFAIL D-15 (fixed, #230), D-16 (fixed, #231), D-35 (fixed, #250); defects found: D-47 … D-49 (§10; D-47 fixed in #188; D-48 fixed, #189; D-49 fixed, #190). banktool's header lists the dataset bank preference as (1, 3, 7, 6, 4), but it fills banks in sorted order (1, 3, 4, 6, 7); the tests do not depend on either order.
+20. (S) T-mapgen, T-btilegen, T-png2scr. As built (#143): `tests/tools/T-mapgen-01.t`, `T-mapgen-02.t`, `T-btilegen-01.t`, `T-png2scr-01.t` (§5.4); each property shown to catch a mutated copy of its tool; XFAIL D-40 (fixed by #181: PASS); defects found: D-50 (fixed, #191), D-51 (fixed, #192).
 21. (M) T-cov-01 and `tests/coverage/keywords.txt` (report-only until phase 3 is complete). As built (#144): `tests/tools/T-cov-01.t` and `tests/coverage/keywords.txt` (§5.5); each part and each own-error check shown to react to a mutated copy (fake keyword regexes and alternation in `datagen.pl`, fake `BUILD_FEATURE_` in `engine/`, fake flow check/action, malformed and unknown owners, staging and datagen failures).
 
 **Phase 3 — subsystem programs (tier U) and emulator CI**
 
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
-24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements.
-25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 and U-damage-04 XFAIL D-06 (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode).
-26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
-27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 XFAIL D-12; `U-bullet-04-diag` SKIP #173 with its measurement; extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54) and `U-bullet-01-blank` (XFAIL #200, D-58); defects found: D-54, D-58 (§10).
-28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1); `U-map-03-exit` SKIP #171 with its checks; new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp; defects found: D-57 (#203), D-63 (#204) (§10).
-29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new); its schedule counted in animation ticks (#199); U-btile-06 XFAIL D-11 (reproduced on 48:sp1); U-btile-02 checked in the guest instead of a `scr` capture.
-30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument).
-31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements; found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
-32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turns into SKIP #199 on builds whose z88dk miscompiles `timer_update_all_timers()` (the host's; PASS in the CI container); U-game_state-06-first is XFAIL D-18 and U-game_state-03 (`stale_map`) XFAIL D-30, both reproduced; D-37 not reproduced by U-game_state-02.
+24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements (`U-hero-03-rb` a real check since #169).
+25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix. U-damage-07 (#262, D-107) the same. U-damage-08 (#266) added later, in `simple`; it failed on both targets before the fix.
+26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`; fixed, #197) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
+27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` was SKIP #173 with its measurement (#173: horizontal shot intended, documented; PASS, all four diagonals); extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
+28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1; PASS since #220); `U-map-03-exit` SKIP #171 with its checks (PASS since #171: the redirect is a feature); new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp (until #183 fixed it); defects found: D-57 (#203), D-63 (#204) (§10).
+29. (M) `btile`. As built (#152): §6.9 "As built"; U-btile-03 split into `U-btile-03`, `-seq` (XFAIL #201, D-59, new) and `-first` (XFAIL #202, D-60, new; fixed by #202: PASS, and A6 added for `ENABLE_BTILE`); its schedule counted in animation ticks (#199); U-btile-06 was XFAIL D-11 (reproduced on 48:sp1; fixed by #226: PASS); U-btile-02 checked in the guest instead of a `scr` capture.
+30. (S) `inventory`. As built: §6.10 "As built"; U-inventory-01-all SKIP #172 with its measurement (`ADD_TO_INVENTORY` completing the inventory does not set `F_GAME_GOT_ALL_ITEMS`; a PASS since #172 fixed it); the grab path of the all-items flag is checked in U-inventory-01; the inventory area is checked from screen memory in the guest instead of an `.scr` capture; the test code is kept small for the 128K home limit (LOWMEM symbols below 0xC000 with the CI container's z88dk); found D-61 (docs: crumb `ACTION_FUNCTION` argument; fixed (docs, #205)).
+31. (L) `flow` (unit tables for 28 checks and 28 actions, scenarios). As built: §6.11 "As built"; variants `checks`, `actions` (48:sp1, 128:sp1), `scn` (48:sp1 only: it does not fit in 128K home memory) and `tracker` (128:sp1, the 4 tracker actions only) instead of `base` + `tracker`; the tracker actions whose effect is in banked memory are checked and reported by the variant's script; the `WARP_TO_SCREEN` rules fire in U-flow-04 to switch screens; flow var limits asserted as modulo 256; U-flow-02-INC_LIVES-max, -ADD_TO_INVENTORY-all, -DISABLE_ENEMY-alive and U-flow-04-order SKIP #175, #172, #174, #176 with their measurements (-ADD_TO_INVENTORY-all a PASS since #172 fixed it; -DISABLE_ENEMY-alive and the new -ENABLE_ENEMY-alive PASS since #174; -INC_LIVES-max a PASS since #175; U-flow-04-order a PASS since #176); found D-64 (datagen: hex values of `LIVES_*`/`ENEMIES_*` checks and `TRACKER_PLAY_FX` compiled as 0; U-flow-03-hex XFAIL #206); #199 also miscompiles `timer_update_all_timers()` with the host's z88dk (game time counted per iteration), which U-flow-03 compensates.
+32. (M) `game_state`. As built: §6.12 "As built"; the `game_time` rate is case U-game_state-06-rate, which a guest probe of the compiler turned into SKIP #199 on builds whose z88dk miscompiled `timer_update_all_timers()` (the host's; PASS in the CI container; the probe removed by #199); U-game_state-06-first was XFAIL D-18 (fixed by #233: PASS) and U-game_state-03 (`stale_map`) was XFAIL D-30, both reproduced (D-30 fixed by #245: PASS); D-37 not reproduced by U-game_state-02; U-game_state-08 (#178) does, fixed by #178.
 33. (S) `controller`. As built (#156): §6.13 "As built"; all five cases pass (no defect found); U-controller-04 redefines the keys from the game-loop code, not the menu.
-34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81, #210 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel); U-sound-03 is toolchain-independent (no #199 probe).
-35. (M) `banking`. As built (#158): §6.15 "As built"; the script reports U-banking-01 (0x7FFD writes, paged bank, IFF1) and `postcheck.pl` U-banking-02, -05 and -06 (dataset dumps, banked function list, snapshot); U-banking-06 compares the AY writes of two windows of the same run instead of a reference; new case `U-banking-02-init` XFAIL D-85, #209 (new: `init_datasets()` does not load dataset 0); U-banking-03 (`maxds`, a static padding of dataset 1 under a heap enlarged by 24 enemies) XFAIL D-01 with `B-04@maxds`, `B-08@maxds`; the tier B `maxds` build is kept (§4).
-36. (M) `loading`. As built (#159): §6.16 "As built"; the tape loads in real time, through a new tier U `test.conf` key `JNEXT_ARGS`; U-loading-01/02 reported by `tests/units/loading/postcheck.pl` from the script's logs and memory dumps; variant `png` also on 128:sp1; defect found: D-89, #211 (the 48K BASIC loader with a loading screen runs out of memory; `U-loading-03` and `U-loading-03.scr` XFAIL on `png@48:sp1`).
+34. (M) `sound`, including `tests/lib/audiocmp.pl` and T-lib-04. As built: §6.14 "As built", §3.8 (audio anchors by the 64-bit master cycle of the log prefix instead of frame and T-state), §5.6 T-lib-04; new `test.conf` key `AUDIO_LOG`; references from reference generators that drive the same players without RAGE1 (`tests/units/sound/refgen/`); the Arkos2 effect checks split into U-sound-04-fx, XFAIL D-81, #210 (found: the Arkos2 stub passes `16 - FX_VOLUME` as the effect channel; fixed in #210, the XFAIL removed); U-sound-03 is toolchain-independent (no #199 probe).
+35. (M) `banking`. As built (#158): §6.15 "As built"; the script reports U-banking-01 (0x7FFD writes, paged bank, IFF1) and `postcheck.pl` U-banking-02, -05 and -06 (dataset dumps, banked function list, snapshot); U-banking-06 compares the AY writes of two windows of the same run instead of a reference; new case `U-banking-02-init` XFAIL D-85, #209 (new: `init_datasets()` does not load dataset 0); U-banking-03 (`maxds`, a static padding of dataset 1 under a heap enlarged by 24 enemies) XFAIL D-01 with `B-04@maxds`, `B-08@maxds` (D-01 fixed in #219: the padding cut to the new limit, they pass); the tier B `maxds` build is kept (§4).
+36. (M) `loading`. As built (#159): §6.16 "As built"; the tape loads in real time, through a new tier U `test.conf` key `JNEXT_ARGS`; U-loading-01/02 reported by `tests/units/loading/postcheck.pl` from the script's logs and memory dumps; variant `png` also on 128:sp1; defect found: D-89, #211 (the 48K BASIC loader with a loading screen runs out of memory; `U-loading-03` and `U-loading-03.scr` were XFAIL on `png@48:sp1` until #211 fixed it).
 37. (M) `gfx`. As built (#160): §6.17 "As built"; U-gfx-01 compared with a hand-written event trace by `postcheck.sh`, XFAIL D-19 on 48:sp1 (reproduced); U-gfx-02, -03 and -04 checked in the guest instead of `scr` captures; U-gfx-05 checked in the guest and as `U-gfx-05.scr` against one reference for SP1 and JSP; U-gfx-06 and `B-02@charset255` XFAIL D-20 (reproduced); U-gfx-01 no longer listed for D-42 (gfx prints at the screen origin).
-38. (S) T-cov-01 switched to enforcing; fill remaining gaps. As built (#161): §5.5 T-cov-01 "As built (task 38)": enforcing; allow-list `ALLOWED` with a reason (3 entries datagen stores and never reads); the owner rule parses the `.gdata` the owning test feeds datagen (`T_COV_CAPTURE` in `DatagenTest.pm`) instead of its text; the keyword extractor reads `m/.../` forms and fails on any `^KEYWORD` match it cannot classify; gaps closed by T-datagen-07 `-anim` and `-png` and by naming U-btile-04; new T-make-01 for D-90 (#212, XFAIL).
+38. (S) T-cov-01 switched to enforcing; fill remaining gaps. As built (#161): §5.5 T-cov-01 "As built (task 38)": enforcing; allow-list `ALLOWED` with a reason (3 entries datagen stores and never reads); the owner rule parses the `.gdata` the owning test feeds datagen (`T_COV_CAPTURE` in `DatagenTest.pm`) instead of its text; the keyword extractor reads `m/.../` forms and fails on any `^KEYWORD` match it cannot classify; gaps closed by T-datagen-07 `-anim` and `-png` and by naming U-btile-04; new T-make-01 for D-90 (XFAIL until #212 fixed it).
 
 **Phase 4 — integration (tier I)**
 
-39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42); found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213).
-40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`. As built (#163): §7 rows and §3.10 "As built"; shared helper `tests/lib/drive.jds`; `I-default-win` keeps the hero immune (`MUTATES=1`); `I-mapgen-warps` takes the 10 reachable warps of 14 (D-51); found D-101 (#214: `I-default-win` freezes on correct builds, XFAIL #214 there, SKIP #199 by an in-guest probe on builds with the #199 miscompile; checked: host SKIP, container XFAIL, container with a curing `halt` mutant XPASS); D-37 not reproduced by `I-default-lose`.
-41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`. As built (#164): §7 "As built (task 41)"; new tier I `test.conf` key `AUDIO_LOG`; the audio runs compare against the sound program's generator references (`tests/units/sound/ref/`); the trace pair and `I-monochrome-screens` freeze the enemies (`MUTATES=1`); `I-monochrome-screens` masks the D-97 menu border; `I-blobs-bindata` decompresses the dump in its POSTCHECK; no new defect; D-42 no longer lists `I-default_jsp-trace`; D-101 (#214) freezes some container builds of `default` in the trace walk, depending on the layout: testlib accepts an in-guest `XFAIL #<issue>` (§3.3, T-lib-01 s39–s41), which the trace pair and `I-monochrome-screens` report when their freeze probe fires (cases `-probe`, `-isr`; SKIP #199 for `-isr` on builds with the miscompile).
+39. (M) `I-<game>-boot` for the remaining 12 games, `I-minimal-release`, `I-<game>-menu`. As built (#162): §7 "As built (task 39)"; `tests/lib/start-menu.jds` and `start-subs.jds` drive the start sequences; I-&lt;game&gt;-menu is three runs per game (`-menu`: screens and Kempston; `-menu-sinclair`; `-menu-redefine`, default/default_jsp); `I-default_jsp-boot.scr` and `I-default_jsp-menu.scr` XFAIL #183 (D-42) until #183 fixed it; found D-97, #213 (`I-monochrome-boot.scr`, `I-monochrome-menu.scr` XFAIL #213 until #213 fixed it).
+40. (L) `I-default-win`, `I-default-lose`, `I-get_weapon-knife`, `I-damage_mode-health`, `I-crumbs-all`, `I-mapgen-warps`. As built (#163): §7 rows and §3.10 "As built"; shared helper `tests/lib/drive.jds`; `I-default-win` keeps the hero immune (`MUTATES=1`); `I-mapgen-warps` takes 10 warps of 12 (14 before the D-51 fix, #192); found D-101 (#214: `I-default-win` freezes on correct builds, XFAIL #214 there, SKIP #199 by an in-guest probe on builds with the #199 miscompile; checked: host SKIP, container XFAIL, container with a curing `halt` mutant XPASS); D-37 not reproduced by `I-default-lose`.
+41. (M) `I-*-audio`, `I-*-trace`, `I-monochrome-screens`, `I-blobs-bindata`. As built (#164): §7 "As built (task 41)"; new tier I `test.conf` key `AUDIO_LOG`; the audio runs compare against the sound program's generator references (`tests/units/sound/ref/`); the trace pair and `I-monochrome-screens` freeze the enemies (`MUTATES=1`); `I-monochrome-screens` masks the D-97 menu border (judged since #213); `I-blobs-bindata` decompresses the dump in its POSTCHECK; no new defect; D-42 no longer lists `I-default_jsp-trace`; D-101 (#214) freezes some container builds of `default` in the trace walk, depending on the layout: testlib accepts an in-guest `XFAIL #<issue>` (§3.3, T-lib-01 s39–s41), which the trace pair and `I-monochrome-screens` report when their freeze probe fires (cases `-probe`, `-isr`; SKIP #199 for `-isr` on builds with the miscompile).
 
 **Phase 5 — nightly, performance, soak (tier P)**
 
@@ -3547,17 +3931,17 @@ Answers from the owner, 2026-12-05 (task 9) unless noted.
 | Q4 | JNEXT page size and bank mapping. | JNEXT pages are 8K; 128K bank *N* at 0xC000 is page 2N (0xC000–0xDFFF) and 2N+1 (0xE000–0xFFFF) (§3.6). | Settled |
 | Q5 | Historical experiments in `tests/` (§11): move to `misc/experiments/`, or delete? | Move to `misc/experiments/` (task 10). | Settled |
 | Q6 | Intended behaviour where the code is ambiguous rather than clearly wrong (items Q6a–Q6k). | Tests assert the decided behaviour. An undecided item is an investigation issue: its case is written but reports `CASE <id> SKIP #<issue>` until it is decided (§3.3); where only part of a case is undecided, that part is a case of its own, `<id>-<aspect>` (plan convention, §3.3), so the rest keeps running. | Per item |
-| Q6a | Missing `ZX_TARGET` (B-03). | A build error with a clear message. `make build` stops with one today; datagen defaults to 48K with a warning (D-36), so the case `B-03-zxtarget` (only) is XFAIL D-36. | Settled |
+| Q6a | Missing `ZX_TARGET` (B-03). | A build error with a clear message. `make build` stops with one; datagen rejects it too since #177 (D-36), checked by `B-03-zxtarget` and T-datagen-04. | Settled |
 | Q6b | `game_time` across pauses (U-game_state-04). | Pause time is not counted: intended. The test asserts today's behaviour within a tolerance. | Settled |
 | Q6c | `game_time` drift while beeper effects play (U-sound-03). | Intended. The test asserts today's behaviour within a tolerance. | Settled |
-| Q6d | D-07: hero right/bottom limit one pixel short of `HERO_MOVE_XMAX/YMAX`. | Under investigation; `U-hero-03-rb` reports `SKIP #169`. | Open, #169 |
-| Q6e | D-09: tile checks use the hero cell from the previous iteration. | Under investigation; U-hero-07 reports `SKIP #170`. | Open, #170 |
-| Q6f | D-03: `WARP_TO_SCREEN` from an EXIT_SCREEN rule redirects the warp in progress. | Under investigation; `U-map-03-exit` reports `SKIP #171`. | Open, #171 |
-| Q6g | `ADD_TO_INVENTORY` does not set `F_GAME_GOT_ALL_ITEMS`. | Under investigation; `U-flow-02-ADD_TO_INVENTORY-all` reports `SKIP #172`. | Open, #172 |
-| Q6h | Firing while moving diagonally shoots horizontally. | Under investigation; `U-bullet-04-diag` reports `SKIP #173`. | Open, #173 |
-| Q6i | `DISABLE_ENEMY` does not change `enemies_alive`. | Under investigation; `U-flow-02-DISABLE_ENEMY-alive` reports `SKIP #174`. | Open, #174 |
-| Q6j | `INC_LIVES` has no upper limit. | Under investigation; `U-flow-02-INC_LIVES-max` reports `SKIP #175`. | Open, #175 |
-| Q6k | On game start, GAME_LOOP rules run before the first screen's ENTER_SCREEN rules (U-flow-04). | Under investigation; `U-flow-04-order` reports `SKIP #176`. | Open, #176 |
+| Q6d | D-07: hero right/bottom limit one pixel short of `HERO_MOVE_XMAX/YMAX`. | The hero may touch the last pixel of the game area: it stops at datagen's `HERO_MOVE_XMAX/YMAX` (owner, 2026-12-07); the engine is fixed (#169) and `U-hero-03-rb` asserts it. | Settled (#169) |
+| Q6e | D-09: tile checks use the hero cell from the previous iteration. | The checks must use the current cell (owner, 2026-12-07); the engine is fixed and U-hero-07 asserts it. | Settled: fixed by #170 |
+| Q6f | D-03: `WARP_TO_SCREEN` from an EXIT_SCREEN rule redirects the warp in progress. | A feature (owner, 2026-12-07), no engine change: the EXIT_SCREEN rule's destination and hero position replace the warp in progress, documented in DATAGEN.md; `U-map-03-exit` asserts it (was `SKIP #171`). | Settled: feature, documented (#171) |
+| Q6g | `ADD_TO_INVENTORY` does not set `F_GAME_GOT_ALL_ITEMS`. | Completing the inventory by any means sets the flag (owner, 2026-12-07). Fixed by #172: `ADD_TO_INVENTORY` calls `inventory_add_item()`, the grab path's helper, which sets the flag when the owned mask is complete; `U-flow-02-ADD_TO_INVENTORY-all` and `U-inventory-01-all` assert it. Removing an item does not clear the flag (undocumented; unchanged). | Settled, fixed by #172 |
+| Q6h | Firing while moving diagonally shoots horizontally. | Intended (owner, 2026-12-07): a diagonal shot is the left or right shot of its horizontal part (`bullet_add()`: the right and left tests come after the up and down ones and overwrite them), documented in DATAGEN.md `BULLET`; no engine change. `U-bullet-04-diag` asserts it in all four diagonals (was `SKIP #173`). | Settled: intended, documented (#173) |
+| Q6i | `DISABLE_ENEMY` does not change `enemies_alive`. | Owner (2026-12-07): `DISABLE_ENEMY` decrements `enemies_alive` and `ENABLE_ENEMY` adds the enemy back. Choices of the fix (#174), not the owner's: the count moves only when the enemy changes state (an enemy already enabled or disabled is not counted again); `DISABLE_ENEMY` on the last alive enemy sets `F_GAME_ALL_ENEMIES_KILLED`, as a kill does, and `ENABLE_ENEMY` resets it; a killed enemy is marked `F_ENEMY_KILLED` and stays dead through `ENABLE_ENEMY`; `ACTIVE=0` enemies are not alive at game start (`GAME_NUM_TOTAL_ENEMIES` counts the active ones). `U-flow-02-ENABLE_ENEMY-alive` and `U-flow-02-DISABLE_ENEMY-alive` PASS (was `SKIP #174`); U-collision-03 checks the killed enemy. | Settled: fixed by #174 |
+| Q6j | `INC_LIVES` has no upper limit. | Lives saturate at a configurable maximum: hero `LIVES MAX_LIVES=<n>` (1-255, default 255; `NUM_LIVES` must not exceed it); `INC_LIVES` never takes them above it nor wraps them. `U-flow-02-INC_LIVES-max` (default) and `-maxcfg` (`MAX_LIVES=9`) assert it, T-datagen-15 the setting. | Settled: fixed by #175 |
+| Q6k | On game start, GAME_LOOP rules run before the first screen's ENTER_SCREEN rules (U-flow-04). | The first screen's ENTER_SCREEN rules run before the first GAME_LOOP pass (owner, 2026-12-07), as after a screen switch. Fixed by #176: `check_flow_rules()` runs the game-start ENTER_SCREEN table before the GAME_LOOP table; `U-flow-04-order` PASS (was `SKIP #176`). | Settled: fixed by #176 |
 | Q7 | Should the suite later extend to the multiplatform branch (`cpc_banked_bringup`, #120), or stay ZX-only? | ZX Spectrum only; the harness stays target-agnostic where that costs nothing (a CPC port may come later). | Settled |
 
 ---
@@ -3683,7 +4067,9 @@ added later with one fixture if it becomes part of the build:
 - Tools not used by the build: `itemgen.pl`, `dsopt.pl`, `dsinfo.sh`,
   `map2cdef.pl`, `xorenc.pl`/`xordec.pl`, `inverse.pl`, `vmirror.pl`,
   `pasmo-to-z88dk.pl`, `tileset-*.sh`, `tiledef-mirror.pl`,
-  `tiledef-rotate.pl`, `r1datalink`.
+  `tiledef-rotate.pl` (except what T-btile-02 checks: indented data lines, #290;
+  type and metadata kept, #294),
+  `r1datalink`.
 - Make targets `run`, `runz`, `run-jnext`, `debug`, `lis-link`, `mem-compare`,
   `mem-old`, `linecount`, `show` and the SP1/JSP memory comparison
   (interactive or reporting only); `section-check` is covered by B-16b.
@@ -3698,8 +4084,8 @@ sections named in each heading.
 
 - [ ] B-01 All builds exit 0
 - [ ] B-02 No unexpected compiler warnings
-- [ ] B-03 Invalid configurations fail cleanly (`B-03-zxtarget` XFAIL D-36: missing `ZX_TARGET` in datagen)
-- [ ] B-04 128K dataset size limit (XFAIL D-01 in `maxds`)
+- [ ] B-03 Invalid configurations fail cleanly (`B-03-zxtarget`: missing `ZX_TARGET` in datagen, D-36 fixed, #177)
+- [ ] B-04 128K dataset size limit (D-01 fixed, #219)
 - [ ] B-05 Codeset, banked-code and bank binaries ≤ 16K
 - [ ] B-06 Section addresses from the map files
 - [ ] B-07 Main binary + BSS below the next fixed structure
@@ -3708,16 +4094,23 @@ sections named in each heading.
 - [ ] B-10 Asm loader fits its slot
 - [ ] B-11 TAP blocks match the loader sequence
 - [ ] B-12 `dataset_info` offsets; ZX0 blobs decompress correctly
-- [ ] B-13 Codeset bank numbers agree (D-29)
-- [ ] B-14a Byte-reproducible builds (XFAIL D-02)
+- [ ] B-13 Codeset bank numbers agree (D-29 fixed, #244)
+- [ ] B-14a Byte-reproducible builds (D-02 fixed, #217)
 - [ ] B-14b Reproducible with `PERL_HASH_SEED=0`
+- [ ] B-14c Reproducible with no `PERL_HASH_SEED`
 - [ ] B-15 `build-mapgen` leaves `games/mapgen` unchanged
 - [ ] B-16a No `lowmemsym.pl` warnings
-- [ ] B-16b No `check_mmap_sections.sh` findings (XFAIL D-22)
+- [ ] B-16b No `check_mmap_sections.sh` findings (D-22 fixed, #237)
 - [ ] B-17 Banked-code definitions check passes
 - [ ] B-18 External game build via `Makefile.game`
+- [ ] B-18b `Makefile.game`: a failed checkout stops the build
+- [ ] B-18c `Makefile.game`: `rage1-clone` clones a missing `../rage1`, with JSP
+- [ ] B-18d `Makefile.game`: every RAGE1 target it runs exists
+- [ ] B-18e `Makefile.game`: a build does not check out `main` nor pull
+- [ ] B-18f `Makefile.game`: `rage1-checkout` updates `external/jsp`
+- [ ] B-18g `Makefile.game`: `rage1-update` checks out `main` and pulls
 - [ ] B-19 Size baselines (optional, warning only)
-- [ ] B-20 `make mem` runs; dataset buffer at 0x5B00 (XFAIL D-28)
+- [ ] B-20 `make mem` runs; dataset buffer at 0x5B00 (was XFAIL D-28, fixed in #243)
 - [ ] B-21 Forced `build48`/`build128` outcomes
 - [ ] B-22 128K test code ends below 0xC000
 
@@ -3727,35 +4120,43 @@ sections named in each heading.
 
 - [ ] T-datagen-01 Golden output per directive family
 - [ ] T-datagen-02 Feature derivation
-- [ ] T-datagen-03 Flow check/action names; unknown name rejected (XFAIL D-13)
+- [ ] T-datagen-03 Flow check/action names; unknown name rejected (D-13, fixed by #228)
 - [ ] T-datagen-04 Negative tests, one per error class
 - [ ] T-datagen-05 Parser edge cases
 - [ ] T-datagen-06 `PATCH_SCREEN`
 - [ ] T-datagen-07 Computed values
-- [ ] T-datagen-08 Dataset limit equals B-04's (XFAIL D-01)
-- [ ] T-datagen-09 `CUSTOM_CHARSET` range not starting at 32 (XFAIL D-25)
+- [ ] T-datagen-08 Dataset limit equals B-04's (D-01 fixed, #219)
+- [ ] T-datagen-09 `CUSTOM_CHARSET` range not starting at 32 (D-25, fixed by #240)
 - [ ] T-datagen-10 Stable `-c` state dump
-- [ ] T-datagen-11 `SOUND` defines; crumb action with `CODESET=0` (XFAIL D-33)
-- [ ] T-datagen-12 48K compressed SUB rejected (XFAIL D-17)
+- [ ] T-datagen-11 `SOUND` defines; crumb action with `CODESET=0` (D-33 fixed, #248)
+- [ ] T-datagen-12 48K compressed SUB rejected (D-17 fixed, #232)
+- [ ] T-datagen-13 Home btile on a numbered-dataset screen (D-57, #203)
+- [ ] T-datagen-14 Hotzone state slots: `ACTIVE=0` starts inactive (D-63, #204)
+- [ ] T-datagen-15 Hero `LIVES MAX_LIVES`: define and validation (#175)
+- [ ] T-datagen-16 Btile state slots: `ACTIVE=0` starts inactive (#260)
+- [ ] T-datagen-17 128K screen without a numeric `DATASET` rejected (D-127, #278)
 
 #### lib/RAGE modules
 
 - [ ] T-btile-01 Btile dedupe correctness
 - [ ] T-btile-02 Tiledef parsing; rotate/mirror identities
 - [ ] T-png-01 PNG attribute extraction and transforms
-- [ ] T-file-01 `file_to_compressed_bytes` (XFAIL D-14)
+- [ ] T-file-01 `file_to_compressed_bytes` (D-14 fixed, #229)
 - [ ] T-config-01 Config and features parsing
+- [ ] T-config-02 Codeset banks from one config list (D-29 fixed, #244)
 - [ ] T-arkos-01 Arkos2 helper (SKIP without Arkos Tracker)
 
 #### banktool, loadertool, banked function generator
 
 - [ ] T-banktool-01 Bank layout of synthetic datasets/codesets
 - [ ] T-banktool-02 Deterministic `bank_bins.cfg`; dataset gaps
-- [ ] T-banktool-03 16-dataset run completes in time (XFAIL D-15)
+- [ ] T-banktool-03 16-dataset run completes in time (D-15 fixed, #230)
 - [ ] T-loader-01 Asm loader order, sizes, code paths
-- [ ] T-loader-02 SUB overlap checks (XFAIL D-16)
-- [ ] T-make-01 SUB compression packaging (XFAIL D-90, #212)
-- [ ] T-bfgen-01 Banked function table generation (XFAIL D-35)
+- [ ] T-loader-02 SUB overlap checks (D-16 fixed, #231)
+- [ ] T-loader-03 Asm loader fits below main (D-124 fixed, #273; D-125, #281)
+- [ ] T-make-01 SUB compression packaging (D-90 fixed, #212)
+- [ ] T-make-02 `section-check` and `lowmemcheck` fail the build on a finding (D-22 fixed, #237)
+- [ ] T-bfgen-01 Banked function table generation (D-35 fixed, #250)
 
 #### mapgen, btilegen, png2scr, tapdump
 
@@ -3783,18 +4184,19 @@ sections named in each heading.
 - [ ] U-collision-02 Hero–enemy hit handled once
 - [ ] U-collision-03 Bullet over two enemies kills one (D-04)
 - [ ] U-collision-04 Inactive enemies never collide
-- [ ] U-collision-05 Coordinate and hotzone helpers (`-cell32` XFAIL D-12)
+- [ ] U-collision-05 Coordinate and hotzone helpers (`-cell32` D-12, fixed by #227)
 
 #### hero
 
 - [ ] U-hero-01 Step per direction, integer and fixed point
 - [ ] U-hero-02 Diagonal steps and speed
-- [ ] U-hero-03 Game-area clamping (D-07; `-rb` SKIP #169)
-- [ ] U-hero-04 Obstacles block movement
+- [ ] U-hero-03 Game-area clamping (D-07, fixed by #169); `-wrap` (D-110, fixed by #267)
+- [ ] U-hero-04 Obstacles block movement; `-wrap` (D-123, fixed by #292)
 - [ ] U-hero-05 Animation frames and sequences
 - [ ] U-hero-06 Warp before first move draws a frame (D-08)
-- [ ] U-hero-07 Tile checks at the current cell (D-09; SKIP #170)
+- [ ] U-hero-07 Tile checks at the current cell (D-09, fixed by #170)
 - [ ] U-hero-08 Per-screen start position
+- [ ] U-hero-09 Tile checks cover the right and bottom partial overlap (D-109, fixed by #264)
 
 #### damage
 
@@ -3803,12 +4205,15 @@ sections named in each heading.
 - [ ] U-damage-03 `advanced`: health, hit event, immunity
 - [ ] U-damage-04 `advanced`: harmful tiles respect immunity (D-06)
 - [ ] U-damage-05 Health arithmetic at the boundaries
+- [ ] U-damage-06 `simple`, `advanced`: tile hit + enemy hit in one tick never wrap lives (D-103)
+- [ ] U-damage-07 `simple`, `advanced`: GAME_END + last-life hit in one tick end through GAME_END, both orders (D-107)
+- [ ] U-damage-08 `simple`: lives display draws only the btiles that start in the area (#266)
 
 #### enemy
 
 - [ ] U-enemy-01 LINEAR movement sequence and delays
 - [ ] U-enemy-02 BOUNCE at obstacles
-- [ ] U-enemy-03 Sequence changes and delays (D-10)
+- [ ] U-enemy-03 Sequence changes and delays (D-10, fixed #225; D-104, fixed #261)
 - [ ] U-enemy-04 Inactive enemies; enabling later
 - [ ] U-enemy-05 Enemy reset after hero death; colour
 
@@ -3816,8 +4221,8 @@ sections named in each heading.
 
 - [ ] U-bullet-01 Fire in each direction; border and obstacles
 - [ ] U-bullet-02 Max bullets, reload, autofire
-- [ ] U-bullet-03 `right31`: bullets reach the border (D-12)
-- [ ] U-bullet-04 Per-direction sprites; diagonal fire (`-diag` SKIP #173)
+- [ ] U-bullet-03 `right31`: bullets reach the border (D-12, fixed by #227); `-edge` (D-105, fixed by #254); `-topbot` (D-108, fixed by #263); `-start` (D-110, fixed by #267)
+- [ ] U-bullet-04 Per-direction sprites; diagonal fire shoots horizontally (`-diag`, intended, #173)
 - [ ] U-bullet-05 Weapon item required
 - [ ] U-bullet-06 Bullet kills enemy; counters, events, flag
 
@@ -3825,7 +4230,7 @@ sections named in each heading.
 
 - [ ] U-map-01 Hotzone warp destinations and positions
 - [ ] U-map-02 Rule order on screen change
-- [ ] U-map-03 `lost_warp`: warp from event/enter rules (D-03; EXIT_SCREEN `-exit` SKIP #171)
+- [ ] U-map-03 `lost_warp`: warp from event/enter rules (D-03; EXIT_SCREEN redirect `-exit`, a feature, #171)
 - [ ] U-map-04 1000 screen switches without heap leaks
 - [ ] U-map-05 Screen drawing contents
 - [ ] U-map-06 Pixel hotzones; enable/disable
@@ -3836,10 +4241,10 @@ sections named in each heading.
 
 - [ ] U-btile-01 Tile-type map get/set, all cells
 - [ ] U-btile-02 Draw clipping; removal restores background
-- [ ] U-btile-03 Animated btiles (`-seq` XFAIL #201, `-first` XFAIL #202)
+- [ ] U-btile-03 Animated btiles (`-seq` D-59 fixed in #201, `-first` D-60 fixed in #202)
 - [ ] U-btile-04 Enable/disable stateful btiles
 - [ ] U-btile-05 HARMFUL btiles, both map variants
-- [ ] U-btile-06 `nostate`: no out-of-bounds write (D-11)
+- [ ] U-btile-06 `nostate`: no out-of-bounds write (D-11, fixed by #226)
 
 #### inventory
 
@@ -3851,9 +4256,9 @@ sections named in each heading.
 #### flow
 
 - [ ] U-flow-01 Every check, boundary values (one case per check)
-- [ ] U-flow-02 Every action's effect (SKIP #172, #174, #175 for the undecided parts)
+- [ ] U-flow-02 Every action's effect
 - [ ] U-flow-03 Dispatch through the real tables
-- [ ] U-flow-04 ENTER/EXIT_SCREEN and GAME_LOOP timing (`-order` SKIP #176)
+- [ ] U-flow-04 ENTER/EXIT_SCREEN and GAME_LOOP timing (`-order` fixed by #176)
 - [ ] U-flow-05 Event rules fire once per event
 - [ ] U-flow-06 Loop flags and events within a table
 - [ ] U-flow-07 AND short-circuit; action and rule order
@@ -3867,6 +4272,7 @@ sections named in each heading.
 - [ ] U-game_state-05 User hooks; custom state data
 - [ ] U-game_state-06 Timers (D-18)
 - [ ] U-game_state-07 Interrupt nesting level 0
+- [ ] U-game_state-08 No sprite moved after it was deleted (D-37)
 
 #### controller
 
@@ -3890,17 +4296,19 @@ sections named in each heading.
 
 - [ ] U-banking-01 `memory_switch_bank`
 - [ ] U-banking-02 Every dataset activates correctly
-- [ ] U-banking-03 `maxds`: max dataset spares the heap (D-01)
+- [ ] U-banking-03 `maxds`: max dataset spares the heap (D-01 fixed, #219)
 - [ ] U-banking-04 Codeset calls; game functions in codesets
 - [ ] U-banking-05 Every banked trampoline
 - [ ] U-banking-06 No corruption under interrupts
+- [ ] U-banking-07 Crumb action in codeset 0 (D-33 fixed, #248)
 
 #### loading
 
-- [ ] U-loading-01 SUBs run; compressed SUB (D-17)
+- [ ] U-loading-01 SUBs run; compressed SUB (128K only, D-17 fixed, #232)
 - [ ] U-loading-02 SUB at 0x5B00 on 128K
 - [ ] U-loading-03 Loading screen; wait for key
 - [ ] U-loading-04 `BINARY_DATA` contents
+- [ ] U-loading-05 Codeset assets structure on 48K and 128K (D-119 fixed, #289)
 
 #### gfx
 

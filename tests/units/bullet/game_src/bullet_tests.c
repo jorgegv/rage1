@@ -20,13 +20,12 @@
 // spans a frame boundary and the engine's once-per-frame functions
 // (move_bullets(), do_hero_actions(), check_collisions(): RUN_ONLY_ONCE_PER_FRAME)
 // should run exactly once in every iteration, whatever the beeper effects
-// take. With the host's z88dk they do not always (D-54: the compiled macro
-// stores frame - last instead of frame, so a function sometimes skips a
-// frame; the CI container's z88dk compiles it correctly), so the ticks
-// are read from the engine's own counters: a bullet tick from the bullet's
-// delay counter (with DELAY 1 it changes on every tick), a fire tick from
-// the reload counter. U-bullet-01-frame checks one bullet tick per
-// iteration on its own, unless a probe shows the miscompile (SKIP #199).
+// take. Before #199 the host's z88dk miscompiled the macro (D-54: it
+// stored frame - last instead of frame, so a function sometimes skipped a
+// frame), so the ticks are read from the engine's own counters: a bullet
+// tick from the bullet's delay counter (with DELAY 1 it changes on every
+// tick), a fire tick from the reload counter. U-bullet-01-frame checks one
+// bullet tick per iteration on its own.
 //
 // Every iteration is checked against the previous one: every bullet slot
 // (position, appearance, disappearance), every shot (against fire input,
@@ -51,6 +50,7 @@
 #include "rage1/dataset.h"
 #include "rage1/sprite.h"
 #include "rage1/interrupts.h"
+#include "rage1/btile.h"
 
 #include "game_data.h"
 
@@ -87,8 +87,9 @@
 // SPRITE_FRAME_UP=0 DOWN=1 LEFT=2 RIGHT=3
 enum { D_UP, D_DOWN, D_LEFT, D_RIGHT, D_DIAG };
 static const uint8_t dir_frame[ 4 ] = { 0, 1, 2, 3 };
-static const int8_t dir_sx[ 4 ] = { 0, 0, -B_DX, B_DX };
-static const int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
+// the steps of U-bullet-03-wrap change them (OP_STEP)
+static int8_t dir_sx[ 4 ] = { 0, 0, -B_DX, B_DX };
+static int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
 
 // The hero sprite is 2x2 cells (common Hero.gdata): 16x16 px. No document
 // gives where a bullet appears; the test expects it out of the middle of
@@ -99,10 +100,10 @@ static const int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
 #define B_OFF_X		( ( HERO_W - B_W ) / 2 )
 #define B_OFF_Y		( ( HERO_H - B_H ) / 2 )
 
-// Game area (GAME_AREA in the common Game.gdata, RIGHT=31 in right31): a
-// bullet's box must stay inside it, from LEFT*8 to (RIGHT+1)*8-1 and from
-// TOP*8 to (BOTTOM+1)*8-1. Computed in 16 bits: (31+1)*8 does not fit in a
-// byte.
+// Game area (GAME_AREA in the common Game.gdata, LEFT=0 RIGHT=31 in
+// right31, TOP=0 BOTTOM=23 in topbot): a bullet's box must stay inside it,
+// from LEFT*8 to (RIGHT+1)*8-1 and from TOP*8 to (BOTTOM+1)*8-1. Computed
+// in 16 bits: (31+1)*8 does not fit in a byte.
 #define AREA_X0		( (int16_t) GAME_AREA_LEFT * 8 )
 #define AREA_X1		( ( (int16_t) GAME_AREA_RIGHT + 1 ) * 8 - 1 )
 #define AREA_Y0		( (int16_t) GAME_AREA_TOP * 8 )
@@ -114,6 +115,7 @@ static const uint8_t walls[][ 2 ] = {
     { 5, 5 }, { 6, 5 },		// WL
     { 3, 12 }, { 3, 13 },	// WU
     { 19, 12 }, { 19, 13 },	// WD
+    { 20, 0 }, { 18, 31 },	// EL, ER: only in right31 (outside the area elsewhere)
 };
 #define NUM_WALLS	( sizeof( walls ) / sizeof( walls[ 0 ] ) )
 
@@ -134,7 +136,7 @@ static const uint8_t enemy_init[ N_ENEMIES ][ 2 ] = { { 200, 80 }, { 200, 120 } 
 
 uint8_t bullet_keys;
 
-enum { C01, C02, C04, C05, C06, C07, C08, NCASES };
+enum { C01, C02, C04, C05, C06, C07, C08, C09, C10, C11, C12, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -171,24 +173,9 @@ static void report( uint8_t c, const char *id ) {
     rt_case_end();
 }
 
-// #199 probe: the pattern of RUN_ONLY_ONCE_PER_FRAME (engine/include/rage1/
-// game_loop.h) on a struct time_s of our own, so it detects the compiler,
-// not the engine. Called with frame 1, 1, 2, 2 it must run twice and keep
-// 2 (got: runs << 8 | last kept); the miscompile stores frame - last
-// instead and runs three times, keeping 1
-static struct time_s probe_time;
-static uint8_t probe_runs;
-static uint16_t probe_got;
-#define PROBE_OK	0x0202
-static void probe_once( void ) {
-    static uint8_t __last_frame;
-    if ( __last_frame == probe_time.frame ) return; else __last_frame = probe_time.frame;
-    probe_runs++;
-    probe_got = ( probe_runs << 8 ) | __last_frame;
-}
-
 // right31 runs the border shots of U-bullet-01 with RIGHT=31: their checks
-// are U-bullet-03's; the weapon checks are U-bullet-05's in weapon_item
+// are U-bullet-03's (U-bullet-03-topbot's in topbot); the weapon checks
+// are U-bullet-05's in weapon_item
 #define CM	C01
 #ifdef TEST_VARIANT_weapon_item
 #define CG	C05
@@ -247,7 +234,7 @@ static uint8_t enemy_active( uint8_t n ) {
 ////////////////////////////////////////////////////////////////////////////////
 
 // tags: what a shot is for, checked when its bullet disappears
-enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK };
+enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK, T_EDGE, T_WRAP, T_START };
 
 static struct slot_s {
     uint8_t active, x, y;
@@ -272,10 +259,13 @@ static uint8_t hit_events;
 // set by observe() for the step machine
 static uint8_t fire, shot, shot_slot, vanished, killed_now, killed_which, hero_moved;
 static uint8_t gun;
+#if defined( TEST_VARIANT_right31 ) || defined( TEST_VARIANT_topbot )
+static uint8_t shot_events;	// E_BULLET_WAS_SHOT seen since the fire step began
+#endif
 
-// U-bullet-04-diag: the first move of the bullet fired diagonally
-static uint8_t diag_slot = 0xFF, diag_x0, diag_y0, diag_measured;
-static uint16_t diag_got;
+// U-bullet-04-diag: the bullets fired while moving diagonally (diag_h: the
+// horizontal part of the diagonal, D_LEFT or D_RIGHT) and their first moves
+static uint8_t diag_h, diag_slot = 0xFF, diag_x0, diag_y0, diag_shots, diag_moves;
 
 // an enemy removed from the screen: SP1 moves its sprite below the game
 // area; JSP parks it ("flag sprite as inactive", jsp.h), not composited
@@ -335,6 +325,8 @@ static void slot_vanished( struct slot_s *s ) {
     chk16( s->acc, reason == R_NONE ? xy( s->x, s->y ) : 0, 0, 31 );
     switch ( s->tag ) {
         case T_BORDER:
+        case T_EDGE:
+        case T_WRAP:
             chk16( s->acc, reason, R_BORDER, 32 );
             break;
         case T_WALL:
@@ -361,9 +353,12 @@ static void slot_moved( struct slot_s *s, uint8_t i ) {
     // a bullet tick in this iteration: with DELAY 1 the delay counter
     // changes on every tick (1, 0, 1 with a move...), and a move is a tick
     tick = ( BS( i ).delay_counter != s->dc ) || bx != s->x || by != s->y;
-    if ( i == diag_slot && ! diag_measured && ( bx != s->x || by != s->y ) ) {
-        diag_measured = 1;
-        diag_got = xy( bx - diag_x0, by - diag_y0 );
+    // U-bullet-04-diag: the first move is DX horizontally, none vertically
+    // (got/want: dx << 8 | dy)
+    if ( i == diag_slot && ( bx != s->x || by != s->y ) ) {
+        diag_slot = 0xFF;
+        diag_moves++;
+        chk16( C11, xy( bx - diag_x0, by - diag_y0 ), xy( (uint8_t) dir_sx[ diag_h ], 0 ), 3 );
     }
     if ( ! s->tracked )
         return;
@@ -395,13 +390,21 @@ static void slot_spawned( struct slot_s *s, uint8_t i ) {
 
     s->ticks = 0;
     s->tag = cur_tag;
-    // U-bullet-01-blank: a shot point-blank into a wall
-    s->acc = ( cur_tag == T_BLANK ) ? C08 : CM;
+    // U-bullet-01-blank: a shot point-blank into a wall; U-bullet-03-edge,
+    // U-bullet-03-wrap
+    s->acc = ( cur_tag == T_BLANK ) ? C08 : ( cur_tag == T_EDGE ) ? C09 : ( cur_tag == T_WRAP ) ? C10 : CM;
     s->tracked = ( facing != D_DIAG );
     if ( facing == D_DIAG ) {
+        // U-bullet-04-diag: fired while moving diagonally, a left or right
+        // shot (intended, #173): it starts where that shot starts, with its
+        // frame
         diag_slot = i;
         diag_x0 = BS( i ).position.x.part.integer;
         diag_y0 = BS( i ).position.y.part.integer;
+        diag_shots++;
+        ex = ( diag_h == D_LEFT ) ? HXI - B_W : HXI + HERO_W;
+        chk16( C11, xy( diag_x0, diag_y0 ), xy( ex, HYI + B_OFF_Y ), 1 );
+        chk( C11, BS( i ).frame == bullet_frame( dir_frame[ diag_h ] ), 2 );
         return;
     }
     s->sx = dir_sx[ facing ];
@@ -431,6 +434,10 @@ static void observe( void ) {
 #endif
 
     observe_enemies();
+#if defined( TEST_VARIANT_right31 ) || defined( TEST_VARIANT_topbot )
+    if ( GET_GAME_EVENT( E_BULLET_WAS_SHOT ) )
+        shot_events++;
+#endif
 
     // bullets
     shot = 0;
@@ -481,9 +488,8 @@ static void observe( void ) {
         late = 0;
     } else {
         chk( C02, r == prev_reload || r + 1 == prev_reload, 8 );
-        // U-bullet-01-frame (one fire tick per iteration; not with the
-        // miscompile of D-54, see the probe): while it can count down (a
-        // reload pending, the gun armed, a free slot) the reload counter
+        // U-bullet-01-frame (one fire tick per iteration): while it can
+        // count down (a reload pending, the gun armed, a free slot) the reload counter
         // goes down by exactly one in every iteration
         if ( prev_reload && gun && prev_active_cnt < B_MAX )
             chk( C07, r + 1 == prev_reload, 2 );
@@ -525,7 +531,10 @@ enum {
     OP_WAIT,	// a: this many iterations
     OP_WALK,	// a: hold this direction key until the Knife is grabbed
     OP_PUSH,	// a: hold this direction key until the hero stops
-    OP_DIAG,	// fire while moving up and right
+    OP_DIAG,	// a: fire while moving in this diagonal (two direction keys)
+    OP_STEP,	// a, b: bullets move a px horizontally, b px vertically
+    OP_PLANT,	// a, b: an obstacle at row a (past the map), column b
+    OP_UNPLANT,	// no bullet left, then the planted cell back as it was
 };
 
 struct step_s {
@@ -535,10 +544,11 @@ struct step_s {
 // Hero positions: (x, y) of its top left corner; the bullet starts at
 // (x+16, y+4) right, (x-8, y+4) left, (x+4, y-8) up, (x+4, y+16) down.
 // Border shots (game area x 8..XR, y 8..168 for the bullet box, XR = 232,
-// or 248 with RIGHT=31): two end exactly on the limit, two have their next
-// position 1 px past it.
+// or x 0..248 in right31): two end exactly on the limit, two have their next
+// position 1 px past it (2 px for left in right31).
 //   right: from x = XR - 15 (5 moves of 3 end at XR)
-//   left:  from x = 22 (moves of 3: 19 16 13 10, next 7 is 1 px past 8)
+//   left:  from x = 22 (moves of 3: 19 16 13 10, next 7 is 1 px past 8;
+//          in right31 ... 4 1, next -2)
 //   up:    from y = 22 (moves of 2: ... 10 8, exactly on the limit)
 //   down:  from y = 155 (moves of 2: ... 165 167, next 169 is 1 px past 168)
 // Wall shots: the gap between the bullet and the wall is 1 more than a
@@ -549,7 +559,7 @@ struct step_s {
 //   up:    bullet y 53 -> wall WU ends at 31: gap 21, last y 33
 //   down:  bullet y 123 -> wall WD at 152: gap 21, last y 143
 #define XR_HERO	( (uint8_t) ( AREA_X1 + 1 - B_W - 5 * B_DX - HERO_W ) )
-#define X_RB	0	// OP_POS x: XR_HERO
+#define X_RB	255	// OP_POS x: XR_HERO (no 16 px hero fits at x 255; x 0 is a position)
 
 static const struct step_s steps[] = {
 #if defined( TEST_VARIANT_always ) || defined( TEST_VARIANT_right31 )
@@ -558,6 +568,49 @@ static const struct step_s steps[] = {
     { OP_POS, 30, 24 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 30, 24 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 180, 30 }, { OP_FACE, K_UP, 0 }, { OP_POS, 180, 30 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 180, 139 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 180, 139 }, { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
+#endif
+#ifdef TEST_VARIANT_right31
+    // U-bullet-03-edge: shots that end flush with the screen edge, a wall at
+    // the far end of their row (D-105): right from x = XR - 15 on row 20
+    // (5 moves of 3 end at 248, wall EL in column 0), left from x = 24 on
+    // row 18 (moves of 3: ... 3 0, wall ER in column 31)
+    { OP_POS, X_RB, 156 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, X_RB, 156 }, { OP_FIRE, T_EDGE, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 32, 140 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 32, 140 }, { OP_FIRE, T_EDGE, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-03-start (D-110): shots from the hero at the right limit
+    // (x 240, the bullet would start at x 256) and at the left one (x 0,
+    // the bullet at x -8): no bullet, the shot still fired
+    { OP_POS, 240, 24 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 240, 24 }, { OP_FIRE, T_START, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 0, 24 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 0, 24 }, { OP_FIRE, T_START, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-03-wrap (#255): steps larger than the bullet, DX 10 and DY
+    // 100 (game_state.bullet.movement, as a BULLET line with those values
+    // sets it). Each shot's last position is close enough to the screen
+    // edge (or, vertically, to the area border) for the next one to wrap
+    // around in a byte back into the game area: right from x 218 (228 238
+    // 248, next 258 = 2), left from x 30 (20 10 0, next -10 = 246), up from
+    // y 110 (10, next -90 = 166), down from y 66 (166, next 266 = 10). Each
+    // must vanish at the border, never reappear at the other side.
+    { OP_STEP, 10, 100 },
+    { OP_POS, 202, 24 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 202, 24 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 38, 24 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 38, 24 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 60, 118 }, { OP_FACE, K_UP, 0 }, { OP_POS, 60, 118 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 60, 50 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 60, 50 }, { OP_FIRE, T_WRAP, 0 }, { OP_IDLE, 0, 0 },
+#endif
+#ifdef TEST_VARIANT_topbot
+    // U-bullet-03-topbot (D-108): shots that end flush with the top and the
+    // bottom screen edge, with an obstacle in the row past the tile type map
+    // that the cell above or below would be: up from y 8 (moves of 2: ... 2
+    // 0, row 31 as y - 1 wraps), down from y 176 (... 182 184, row 24). Each
+    // must be drawn at the edge and vanish at the border on its next move.
+    // The obstacle is there only while the shot flies.
+    { OP_POS, 116, 16 }, { OP_FACE, K_UP, 0 }, { OP_POS, 116, 16 },
+    { OP_PLANT, 31, 15 }, { OP_FIRE, T_BORDER, 0 }, { OP_UNPLANT, 0, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 116, 160 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 116, 160 },
+    { OP_PLANT, 24, 15 }, { OP_FIRE, T_BORDER, 0 }, { OP_UNPLANT, 0, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-03-start (D-110): shots from the hero at the top limit (y 0,
+    // the bullet would start at y -8) and at the bottom one (y 176, the
+    // bullet at y 192): no bullet, the shot still fired
+    { OP_POS, 116, 0 }, { OP_FACE, K_UP, 0 }, { OP_POS, 116, 0 }, { OP_FIRE, T_START, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 116, 176 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 116, 176 }, { OP_FIRE, T_START, 0 }, { OP_IDLE, 0, 0 },
 #endif
 #ifdef TEST_VARIANT_always
     // U-bullet-01: wall shots
@@ -576,8 +629,11 @@ static const struct step_s steps[] = {
     // U-bullet-06: kill E1, then E2
     { OP_POS, 150, 80 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 150, 80 }, { OP_FIRE, T_KILL1, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 150, 120 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 150, 120 }, { OP_FIRE, T_KILL2, 0 }, { OP_IDLE, 0, 0 },
-    // U-bullet-04-diag
-    { OP_POS, 40, 100 }, { OP_DIAG, 0, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-04-diag: fire while moving in each diagonal
+    { OP_POS, 40, 100 }, { OP_DIAG, K_UP | K_RIGHT, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 40, 100 }, { OP_DIAG, K_DOWN | K_RIGHT, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 40, 100 }, { OP_DIAG, K_UP | K_LEFT, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 40, 100 }, { OP_DIAG, K_DOWN | K_LEFT, 0 }, { OP_IDLE, 0, 0 },
     // U-bullet-01-blank: walk left into wall WL (1 cell thick, x 40-47) until
     // the hero stops against it, then fire: the bullet starts over the wall
     // and must not come out on the other side
@@ -604,6 +660,9 @@ static uint8_t step, sub, count, shots_in_step, press_active, done;
 #define FIRE_HOLD	3
 static uint16_t waited;
 static uint8_t nogun_presses, grabbed;
+#ifdef TEST_VARIANT_topbot
+static uint8_t planted_row, planted_col, planted_old;
+#endif
 
 static uint8_t key_dir( uint8_t k ) {
     if ( k == K_UP ) return D_UP;
@@ -635,6 +694,21 @@ static void fire_checks( uint8_t tag ) {
         case T_BLANK:
             chk16( CM, shots_in_step, 1, 50 );
             break;
+        case T_EDGE:
+            chk16( C09, shots_in_step, 1, 50 );
+            break;
+        case T_WRAP:
+            chk16( C10, shots_in_step, 1, 50 );
+            break;
+#if defined( TEST_VARIANT_right31 ) || defined( TEST_VARIANT_topbot )
+        case T_START:
+            // U-bullet-03-start: a bullet that would start past the game
+            // area border (and past the screen edge, where its byte
+            // position wraps around) is not shot; the shot is (the event)
+            chk16( C12, shots_in_step, 0, 50 );
+            chk16( C12, shot_events, 1, 51 );
+            break;
+#endif
         case T_KILL1:
         case T_KILL2:
             chk16( C06, shots_in_step, 1, 20 );
@@ -724,6 +798,10 @@ static uint8_t run_step( void ) {
             // fire is held for FIRE_HOLD iterations (a shot may come one
             // iteration late, D-54), then released
             cur_tag = p->a;
+#if defined( TEST_VARIANT_right31 ) || defined( TEST_VARIANT_topbot )
+            if ( sub == 0 )
+                shot_events = 0;
+#endif
             a = press( 0, FIRE_HOLD );
             if ( a == 2 )
                 press_active = prev_active_cnt;
@@ -804,6 +882,39 @@ static uint8_t run_step( void ) {
                 settle();
             return 0;
 #endif
+#ifdef TEST_VARIANT_right31
+        case OP_STEP:
+            game_state.bullet.movement.dx = p->a;
+            game_state.bullet.movement.dy = p->b;
+            dir_sx[ D_LEFT ] = - (int8_t) p->a;
+            dir_sx[ D_RIGHT ] = p->a;
+            dir_sy[ D_UP ] = - (int8_t) p->b;
+            dir_sy[ D_DOWN ] = p->b;
+            next_step();
+            return 1;
+#endif
+#ifdef TEST_VARIANT_topbot
+        case OP_PLANT:
+            // the tile type map has 24 rows: rows 24 and 31 are whatever
+            // memory follows it, so the obstacle is put there as briefly as
+            // the shot allows and the bits it replaced are put back
+            planted_row = p->a;
+            planted_col = p->b;
+            planted_old = GET_TILE_TYPE_AT( planted_row, planted_col );
+            SET_TILE_TYPE_AT( planted_row, planted_col, TT_OBSTACLE );
+            next_step();
+            return 1;
+        case OP_UNPLANT:
+            if ( ( game_state.bullet.active_bullets || prev_active_cnt ) && waited < 400 )
+                return 0;
+            // guard (#286): the obstacle must still be there after the
+            // flight, or memory past the map was rewritten and the shot
+            // proved nothing
+            chk16( CM, GET_TILE_TYPE_AT( planted_row, planted_col ), TT_OBSTACLE, 34 );
+            SET_TILE_TYPE_AT( planted_row, planted_col, planted_old );
+            next_step();
+            return 1;
+#endif
 #ifdef TEST_VARIANT_always
         case OP_PUSH:
             if ( sub == 0 ) {
@@ -825,14 +936,15 @@ static uint8_t run_step( void ) {
             return 0;
         case OP_DIAG:
             if ( sub == 0 ) {
-                bullet_keys = K_UP | K_RIGHT;
+                bullet_keys = p->a;
                 facing = D_DIAG;
+                diag_h = ( p->a & K_LEFT ) ? D_LEFT : D_RIGHT;
                 count = 0;
                 sub = 1;
             } else if ( sub == 1 ) {
                 // a few diagonal moves, then fire while still moving
-                if ( CTRL == ( MOVE_UP | MOVE_RIGHT ) && hero_moved && ++count >= 3 ) {
-                    bullet_keys = K_UP | K_RIGHT | K_FIRE;
+                if ( CTRL == keys_ctrl( p->a ) && hero_moved && ++count >= 3 ) {
+                    bullet_keys = p->a | K_FIRE;
                     sub = 2;
                 }
             } else if ( sub == 2 ) {
@@ -854,17 +966,9 @@ static uint8_t run_step( void ) {
 
 #if defined( TEST_VARIANT_always ) || defined( TEST_VARIANT_autofire )
 // U-bullet-01-frame: one bullet tick and one fire tick per iteration
-// (fails: the iterations without one, a due shot late). With a compiler that
-// miscompiles RUN_ONLY_ONCE_PER_FRAME (D-54, #199; the probe shows it) the
-// engine cannot keep the rate: SKIP with the measurement, check 90 first
+// (fails: the iterations without one, a due shot late)
 static void report_frame( void ) {
-    rt_case_begin( "U-bullet-01-frame" );
-    rt_check_eq16( probe_got, PROBE_OK, 90 );
-    acc_checks( C07 );
-    if ( probe_got != PROBE_OK )
-        rt_case_skip( "#199" );
-    else
-        rt_case_end();
+    report( C07, "U-bullet-01-frame" );
 }
 #endif
 
@@ -878,13 +982,12 @@ static void report_all( void ) {
     report( C02, "U-bullet-02" );
     report( C04, "U-bullet-04" );
 
-    // U-bullet-04-diag: a bullet fired while moving up and right moves up
-    // and right (got/want: dx << 8 | dy of its first move). Today it moves
-    // right only; under investigation (#173)
-    rt_case_begin( "U-bullet-04-diag" );
-    rt_check( diag_measured, 1 );
-    rt_check_eq16( diag_got, xy( B_DX, (uint8_t) -B_DY ), 2 );
-    rt_case_skip( "#173" );
+    // U-bullet-04-diag: a bullet fired while moving diagonally is a
+    // horizontal shot (intended, #173, DATAGEN.md BULLET): one shot and one
+    // first move in each of the four diagonals
+    chk16( C11, diag_shots, 4, 4 );
+    chk16( C11, diag_moves, 4, 5 );
+    report( C11, "U-bullet-04-diag" );
 
     report( C06, "U-bullet-06" );
 #elif defined( TEST_VARIANT_autofire )
@@ -896,6 +999,12 @@ static void report_all( void ) {
     report( C05, "U-bullet-05" );
 #elif defined( TEST_VARIANT_right31 )
     report( C01, "U-bullet-03" );
+    report( C09, "U-bullet-03-edge" );
+    report( C10, "U-bullet-03-wrap" );
+    report( C12, "U-bullet-03-start" );
+#elif defined( TEST_VARIANT_topbot )
+    report( C01, "U-bullet-03-topbot" );
+    report( C12, "U-bullet-03-start" );
 #endif
 }
 
@@ -947,13 +1056,6 @@ static void start( void ) {
         chk16( CM, invalid( self_checks[ i ].x, self_checks[ i ].y ) == self_checks[ i ].want ? 0 : 1, 0, 60 + i );
     prev_hx = HXI;
     prev_hy = HYI;
-
-    probe_time.frame = 1;
-    probe_once();
-    probe_once();
-    probe_time.frame = 2;
-    probe_once();
-    probe_once();
 }
 
 void bullet_user_game_loop( void ) {

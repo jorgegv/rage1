@@ -28,7 +28,8 @@
 // tracker (128K): the 4 tracker actions, called directly (U-flow-02) and
 // through their rules (U-flow-03-tracker, variants/tracker/Tracker.gdata);
 // the effect of 3 of them is in banked memory, which variants/tracker/test.jds
-// checks at the guest's rt_mark() calls.
+// checks at the guest's rt_mark() calls.  Also INC_LIVES with the hero's MAX_LIVES
+// set (U-flow-02-INC_LIVES-maxcfg, variants/tracker/hero.extra).
 //
 // Waits count iterations and events, never frames (D-54, #199); the hook
 // ends with a HALT, so every iteration takes at least one frame.
@@ -557,6 +558,23 @@ static const struct act_row act_rows[] = {
 };
 #define NACTROWS	( sizeof( act_rows ) / sizeof( act_rows[ 0 ] ) )
 
+// enemies_alive counts the active enemies (Q6i, #174): E1's state (ACTIVE,
+// KILLED bits), enemies_alive and F_GAME_ALL_ENEMIES_KILLED before (s0, n0,
+// f0) and after (s1, n1, f1) the action
+#define EK	F_ENEMY_KILLED
+#define AK	F_GAME_ALL_ENEMIES_KILLED
+static const struct { uint8_t a, s0, f0, s1, f1; uint16_t n0, n1; } alive_rows[] = {
+    { RULE_ACTION_ENABLE_ENEMY, 0, 0, F_ENEMY_ACTIVE, 0, 1, 2 },
+    { RULE_ACTION_ENABLE_ENEMY, 0, AK, F_ENEMY_ACTIVE, 0, 0, 1 },		// the flag goes
+    { RULE_ACTION_ENABLE_ENEMY, F_ENEMY_ACTIVE, 0, F_ENEMY_ACTIVE, 0, 2, 2 },	// already enabled
+    { RULE_ACTION_ENABLE_ENEMY, EK, AK, EK, AK, 0, 0 },			// killed: stays dead
+    { RULE_ACTION_DISABLE_ENEMY, F_ENEMY_ACTIVE, 0, 0, 0, 2, 1 },
+    { RULE_ACTION_DISABLE_ENEMY, F_ENEMY_ACTIVE, 0, 0, AK, 1, 0 },		// the last one
+    { RULE_ACTION_DISABLE_ENEMY, 0, 0, 0, 0, 1, 1 },			// already disabled
+    { RULE_ACTION_DISABLE_ENEMY, EK, 0, EK, 0, 1, 1 },			// killed
+};
+#define NALIVE	( sizeof( alive_rows ) / sizeof( alive_rows[ 0 ] ) )
+
 static void unit_actions( void ) {
     uint8_t a, i, t, n;
     uint16_t d, s0, b, got, m;
@@ -618,32 +636,47 @@ static void unit_actions( void ) {
         }
         rt_case_end();
 
-        // behaviours under investigation: only the undecided checks
+        // behaviours decided after the investigations of Q6 (#172, #174, #175)
         if ( a == RULE_ACTION_INC_LIVES ) {
-            // no upper limit (Q6j): at least, no wrap past 255
+            // lives saturate at the hero's MAX_LIVES, by default 255: they
+            // never wrap (#175, Q6j); a configured MAX_LIVES is
+            // U-flow-02-INC_LIVES-maxcfg (tracker variant)
             ucase( a, "-max" );
             tw( T_LIVES, 0xFF, 254 );
             run_action( a, 3 );
-            uchk( game_state.hero.health.num_lives >= 254, 1 );
-            rt_case_skip( "#175" );
+            uchk( tr( T_LIVES ), 255 );
+            run_action( a, 255 );
+            uchk( tr( T_LIVES ), 255 );
+            tw( T_LIVES, 0xFF, 250 );
+            run_action( a, 5 );
+            uchk( tr( T_LIVES ), 255 );
+            rt_case_end();
         }
         if ( a == RULE_ACTION_ADD_TO_INVENTORY ) {
-            // completing the inventory sets F_GAME_GOT_ALL_ITEMS (Q6g)
+            // completing the inventory sets F_GAME_GOT_ALL_ITEMS (Q6g,
+            // decided: #172)
             ucase( a, "-all" );
             game_state.inventory.owned_items = 0;
             RESET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS );
             run_action( a, INVENTORY_ITEM_I0 );
             uchk( GET_GAME_FLAG( F_GAME_GOT_ALL_ITEMS ) ? 1 : 0, 1 );
-            rt_case_skip( "#172" );
+            rt_case_end();
         }
-        if ( a == RULE_ACTION_DISABLE_ENEMY ) {
-            // disabling an active enemy changes enemies_alive (Q6i)
+        // decided (#174): enemies_alive follows ENABLE/DISABLE_ENEMY
+        if ( a == RULE_ACTION_ENABLE_ENEMY || a == RULE_ACTION_DISABLE_ENEMY ) {
             ucase( a, "-alive" );
-            tw( T_E1S, 0xFF, F_ENEMY_ACTIVE );
-            game_state.enemies_alive = 2;
-            run_action( a, 0 );
-            uchk( game_state.enemies_alive, 1 );
-            rt_case_skip( "#174" );
+            for ( i = 0; i < NALIVE; i++ ) {
+                if ( alive_rows[ i ].a != a )
+                    continue;
+                tw( T_E1S, 0xFF, alive_rows[ i ].s0 );
+                tw( T_GF, AK, alive_rows[ i ].f0 );
+                game_state.enemies_alive = alive_rows[ i ].n0;
+                run_action( a, 0 );
+                uchk( tr( T_E1S ) & ( F_ENEMY_ACTIVE | EK ), alive_rows[ i ].s1 );
+                uchk( game_state.enemies_alive, alive_rows[ i ].n1 );
+                uchk( tr( T_GF ) & AK, alive_rows[ i ].f1 );
+            }
+            rt_case_end();
         }
     }
 }
@@ -669,6 +702,23 @@ static void unit_tracker( void ) {
     do_rule_action_tracker_play_fx( &ac );
     rt_check_eq16( game_state.tracker_fx, 2, 1 );
     rt_check_eq16( game_state.loop_flags, F_LOOP_PLAY_TRACKER_FX, 2 );
+    rt_case_end();
+
+    // U-flow-02-INC_LIVES-maxcfg: lives saturate at the hero's MAX_LIVES,
+    // 9 in this variant (variants/tracker/hero.extra; #175)
+    rt_case_begin( "U-flow-02-INC_LIVES-maxcfg" );
+    game_state.hero.health.num_lives = 7;
+    ac.data.unused = 1;
+    do_rule_action_inc_lives( &ac );
+    rt_check_eq16( game_state.hero.health.num_lives, 8, 1 );
+    do_rule_action_inc_lives( &ac );
+    rt_check_eq16( game_state.hero.health.num_lives, 9, 2 );
+    do_rule_action_inc_lives( &ac );
+    rt_check_eq16( game_state.hero.health.num_lives, 9, 3 );
+    game_state.hero.health.num_lives = 8;
+    ac.data.unused = 255;
+    do_rule_action_inc_lives( &ac );
+    rt_check_eq16( game_state.hero.health.num_lives, 9, 4 );
     rt_case_end();
 
     // TRACKER_MUSIC_STOP, TRACKER_MUSIC_START, TRACKER_SELECT_SONG: their
@@ -1108,7 +1158,7 @@ static void finish( void ) {
     report( C03, "U-flow-03", NULL );
     report( C03HEX, "U-flow-03-hex", NULL );
     report( C04, "U-flow-04", NULL );
-    report( C04ORD, "U-flow-04-order", "#176" );
+    report( C04ORD, "U-flow-04-order", NULL );
     report( C05, "U-flow-05", NULL );
     report( C06, "U-flow-06", NULL );
     report( C07, "U-flow-07", NULL );
@@ -1183,7 +1233,7 @@ void fl_user_game_loop( void ) {
         // and its GAME_LOOP rules ran once each
         chk16( ID( C04, 7 ), lg_len, 2 );
         chk16( ID( C04, 8 ), XY( lg[ 0 ], lg[ 1 ] ) == XY( 0x01, 0x03 ) || XY( lg[ 0 ], lg[ 1 ] ) == XY( 0x03, 0x01 ), 1 );
-        // ENTER_SCREEN before the first GAME_LOOP (Q6k, #176)
+        // ENTER_SCREEN before the first GAME_LOOP (Q6k, fixed by #176)
         chk16( ID( C04ORD, 1 ), lg[ 0 ], 0x01 );
         exp_len = lg_len;
     }

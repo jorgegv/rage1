@@ -63,7 +63,7 @@ GAME_CONFIG  CRUMB_TYPE         BTILE                    T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         REQUIRED_ITEMS           T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         ACTION_FUNCTION          T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         FILE                     ALLOWED  # stored, never read: the build compiles every game_src/*.c, FILE locates nothing
-GAME_CONFIG  CRUMB_TYPE         CODESET                  T-datagen-11
+GAME_CONFIG  CRUMB_TYPE         CODESET                  T-datagen-11  # also covered at runtime by U-banking-07 (#248)
 GAME_CONFIG  CUSTOM_CHARSET     -                        T-datagen-01
 GAME_CONFIG  CUSTOM_CHARSET     FILE                     T-datagen-01
 GAME_CONFIG  CUSTOM_CHARSET     RANGE                    T-datagen-09
@@ -161,6 +161,7 @@ HERO         HSTEP              -                        T-datagen-01
 HERO         LIVES              -                        T-datagen-01
 HERO         LIVES              NUM_LIVES                T-datagen-01
 HERO         LIVES              BTILE                    T-datagen-01
+HERO         LIVES              MAX_LIVES                T-datagen-15
 HERO         NAME               -                        T-datagen-01
 HERO         SEQUENCE_DOWN      -                        T-datagen-01
 HERO         SEQUENCE_LEFT      -                        T-datagen-01

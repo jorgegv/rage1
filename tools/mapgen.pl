@@ -645,7 +645,7 @@ if ( -e $mapdef_file ) {
 
         # process and save screen metadata at the proper position
         foreach my $meta ( @rest ) {
-            my ( $key, $value ) = split( /=/, $meta );	# split into key=value
+            my ( $key, $value ) = split( /=/, $meta, 2 );	# split into key=value
             $key = lc( $key );				# canonicalize key
 
             $value =~ s/_/ /g
@@ -764,6 +764,19 @@ sub match_btile_in_map {
     return 1;
 }
 
+# returns true if all pixels of the map cell at (row,col) are of the hotzone
+# color or black (a cell covered by a drawn hotzone)
+sub is_hotzone_cell {
+    my ( $png, $row, $col ) = @_;
+    foreach my $y ( $row * 8 .. $row * 8 + 7 ) {
+        foreach my $x ( $col * 8 .. $col * 8 + 7 ) {
+            return undef
+                if ( ( $png->[ $y ][ $x ] ne $hotzone_color ) and ( $png->[ $y ][ $x ] ne '000000' ) );
+        }
+    }
+    return 1;
+}
+
 print "Identifying BTILEs in Main Map...\n";
 
 # walk the screen array
@@ -798,11 +811,16 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
 #                $debug and printf( "++   MATCHED:%d\n", $matched_cells->[ $global_cell_row ][ $global_cell_col ] || 0 );
                 next if $matched_cells->[ $global_cell_row ][ $global_cell_col ];
 
-                # ...otherwise mark the cell as checked and continue
-                $checked_cells->[ $global_cell_row ][ $global_cell_col ]++;
-
                 # get the hash of the top-left cell
                 my $top_left_cell_hash = $main_map_cell_data->[ $global_cell_row ][ $global_cell_col ]{'hexdump'};
+
+                # background cells and cells drawn only in the hotzone color
+                # (drawn hotzones are not BTILEs, they are identified later)
+                # are marked as checked here; any other cell is marked as
+                # checked only when a BTILE matches it
+                $checked_cells->[ $global_cell_row ][ $global_cell_col ]++
+                    if ( ( $top_left_cell_hash eq '000000000000000000' ) or
+                        is_hotzone_cell( $main_map_png, $global_cell_row, $global_cell_col ) );
 
                 # skip if it is a background tile
 #                $debug and printf( "++   TOP_LEFT_HASH:%s\n", $top_left_cell_hash );
@@ -1198,12 +1216,12 @@ my @non_checked_cells;
 foreach my $r ( 0 .. ( $map_rows - 1 ) ) {
     foreach my $c ( 0 .. ( $map_cols - 1 ) ) {
         if ( not $checked_cells->[ $r ][ $c ] ) {
-            push @non_checked_cells, "  Cell ($r,$c) was not checked";
+            push @non_checked_cells, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d) matches no BTILE", $r, $c, $c * 8, $r * 8 );
         }
     }
 }
 if ( scalar( @non_checked_cells ) ) {
-    die "** Error: The following main map cells were not checked for BTILEs:" .
+    die "** Error: The following main map cells (row,col) could not be identified as BTILEs:\n" .
         join( "\n", @non_checked_cells ) . "\n";
 }
 
@@ -1350,6 +1368,53 @@ my $checked_pixels;
 # this will contain the list of matched hotzones
 my @matched_hotzones;
 
+# add_auto_hotzones_on_border (auxiliary function for --auto-hotzones):
+# walks a border between two screens and adds a hotzone over each run of
+# lines across the border whose pixels are all of the background color, for
+# auto_hotzone_width pixels on each side (a "hole" that communicates both
+# screens).  If $vertical is true, the border is at global pixel x=$border
+# and is walked from y=$start to y=$end; else it is at global pixel
+# y=$border and is walked from x=$start to x=$end.  Runs shorter than the
+# minimum HOTZONE dimension are skipped
+sub add_auto_hotzones_on_border {
+    my ( $vertical, $border, $start, $end ) = @_;
+    my $min_length = ( $vertical ? $hotzone_min_height : $hotzone_min_width );
+    my ( $across_min, $across_max ) = ( $border - $auto_hotzone_width, $border + $auto_hotzone_width - 1 );
+    my $run_start;
+    # $end + 1 is a sentinel position that closes the last run
+    foreach my $pos ( $start .. ( $end + 1 ) ) {
+        my $open = ( $pos <= $end );
+        if ( $open ) {
+            foreach my $across ( $across_min .. $across_max ) {
+                my $pixel = ( $vertical ? $main_map_png->[ $pos ][ $across ] : $main_map_png->[ $across ][ $pos ] );
+                if ( $pixel ne $auto_hotzone_bgcolor ) {
+                    $open = 0;
+                    last;
+                }
+            }
+        }
+        if ( $open ) {
+            $run_start = $pos if not defined( $run_start );
+            next;
+        }
+        next if not defined( $run_start );
+        if ( ( $pos - $run_start ) >= $min_length ) {
+            my ( $x_min, $x_max, $y_min, $y_max ) = ( $vertical ?
+                ( $across_min, $across_max, $run_start, $pos - 1 ) :
+                ( $run_start, $pos - 1, $across_min, $across_max ) );
+            push @matched_hotzones, {
+                x_min	=> $x_min,
+                x_max	=> $x_max,
+                y_min	=> $y_min,
+                y_max	=> $y_max,
+                width	=> $x_max - $x_min + 1,
+                height	=> $y_max - $y_min + 1,
+            };
+        }
+        undef $run_start;
+    }
+}
+
 # Try to automatically create HOTZONEs if requested
 # (The regular ones will be matched later)
 if ( $auto_hotzones ) {
@@ -1364,64 +1429,39 @@ if ( $auto_hotzones ) {
     #
     # Steps:
     #
-    # - Walk the screen list checking vertical right borders:
+    # - Walk the screen list checking the vertical right border and the
+    #   horizontal bottom border of each screen that has a neighbour there
     #
-    #   - Match rectangles of background color starting at
-    #     x=right_border-auto_hotzone_width, y=top_border+auto_hotzone_width,
-    #     origin top-left (match to the right-down)
+    # - Each border is checked as a strip 2*auto_hotzone_width pixels thick,
+    #   auto_hotzone_width on each side, and auto_hotzone_width pixels are
+    #   left out at each end of it (the screen corners, where the strips of
+    #   the perpendicular borders are)
     #
-    #   - Match rectangles in the same way, starting at
-    #     x=right_border+auto_hotzone_width, same y as before, origin top-right
-    #     (match to the left-down)
-    #
-    # - Walk the screen list checking horizontal bottom borders:
-    #
-    #   - Match rectangles of background color starting at x=left_border+auto_hotzone_width,
-    #     y=bottom_border-auto_hotzone_width, origin top-left (match to the right-down)
-    #
-    #   - Match rectangles in the same way, starting at same x as before,
-    #     y=bottom_border+auto_hotzone_width, origin bottom-left (match to the
-    #     right-up)
-
+    # - A hotzone is added over each run of lines across the strip that are
+    #   all of the background color (a hole between the two screens) and at
+    #   least the minimum HOTZONE dimension long (4 pixels).  A border with no
+    #   hole gets no hotzone
 
     print "Adding automatic HOTZONEs...\n";
 
-    # walk the list of screens - TESTS PENDING!
+    # walk the list of screens
     foreach my $map_screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
         foreach my $map_screen_col ( 0 .. ( $map_screen_cols - 1 ) ) {
+            my $screen_x = $map_screen_col * $screen_width;
+            my $screen_y = $map_screen_row * $screen_height;
 
             # if we are not on the last column of screens in the map, locate
             # vertical hotzones on the right border
             if ( $map_screen_col < ( $map_screen_cols - 1 ) ) {
-                my $x_min = $map_screen_col * $screen_cols * 8 + $screen_width - $auto_hotzone_width;
-                my $x_max = $x_min + 2 * $auto_hotzone_width - 1;
-                my $y_min = $map_screen_row * $screen_rows * 8 + $auto_hotzone_width;
-                my $y_max = $map_screen_row * $screen_rows * 8 + $screen_height - $auto_hotzone_width - 1;
-                push @matched_hotzones, {
-                    x_min	=> $x_min,
-                    x_max	=> $x_max,
-                    y_min	=> $y_min,
-                    y_max	=> $y_max,
-                    width	=> $x_max - $x_min + 1,
-                    height	=> $y_max - $y_min + 1,
-                };
+                add_auto_hotzones_on_border( 1, $screen_x + $screen_width,
+                    $screen_y + $auto_hotzone_width, $screen_y + $screen_height - $auto_hotzone_width - 1 );
             }
 
             # if we are not on the last row of screens in the map, locate
             # horizontal hotzones on the bottom border
             if ( $map_screen_row < ( $map_screen_rows - 1 ) ) {
-                my $x_min = $map_screen_col * $screen_cols * 8 + $auto_hotzone_width;
-                my $x_max = $map_screen_col * $screen_cols * 8 + $screen_width - $auto_hotzone_width - 1;
-                my $y_min = $map_screen_row * $screen_rows * 8 + $screen_height - $auto_hotzone_width;
-                my $y_max = $y_min + 2 * $auto_hotzone_width - 1;
-                push @matched_hotzones, {
-                    x_min	=> $x_min,
-                    x_max	=> $x_max,
-                    y_min	=> $y_min,
-                    y_max	=> $y_max,
-                    width	=> $x_max - $x_min + 1,
-                    height	=> $y_max - $y_min + 1,
-                };
+                add_auto_hotzones_on_border( 0, $screen_y + $screen_height,
+                    $screen_x + $auto_hotzone_width, $screen_x + $screen_width - $auto_hotzone_width - 1 );
             }
         }
     }
@@ -2141,7 +2181,7 @@ if ( scalar( keys %map_crumb_types ) ) {
                 # ARG1=val1 ARG2=va2 ARG3=val3...
                 my $args = $1;
                 my $item = {
-                    map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                    map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                     split( /\s+/, $args )
                 };
                 if ( not defined( $item->{'name'} ) ) {

@@ -157,8 +157,10 @@ sub extract_colors_from_cell {
 
     my %histogram = frequency map { @$_[ $xpos .. ($xpos + 7) ] } @$png[ $ypos .. ($ypos + 7) ];
 
-    # get list of colors sorted by frequency
-    my @l = sort { $histogram{ $a } > $histogram{ $b } } keys %histogram;
+    # get list of colors sorted by frequency, most frequent first; equal
+    # counts are ordered by color value, so the result never depends on hash
+    # order
+    my @l = sort { $histogram{ $b } <=> $histogram{ $a } || $a cmp $b } keys %histogram;
 
     # if more than 2 colors detected, warn the user
     if ( scalar( @l ) > 2 ) {
@@ -168,8 +170,9 @@ sub extract_colors_from_cell {
         }
     }
 
-    my $bg = $l[0];
-    my $fg = $l[1] || $l[0];	# just in case there is only 1 color
+    # the most frequent color is fg, the second one bg
+    my $fg = $l[0];
+    my $bg = $l[1] || $l[0];	# just in case there is only 1 color
 
     # if fg and bg are equal, set bg to black
     if ( $fg eq $bg ) {
@@ -189,7 +192,12 @@ sub extract_colors_from_cell {
 # returns: attribute text representation - 'INK_xxx | PAPER_yyy | BRIGHT'
 sub extract_attr_from_cell {
     my ( $png, $xpos, $ypos ) = @_;
-    my $colors = extract_colors_from_cell( $png, $xpos, $ypos );
+    return attr_from_colors( extract_colors_from_cell( $png, $xpos, $ypos ) );
+}
+
+# returns: attribute text representation for a { fg => ..., bg => ... } pair
+sub attr_from_colors {
+    my $colors = shift;
     my ( $bg, $fg ) = map { $colors->{$_} } qw( bg fg );
     my $attr = sprintf "INK_%s | PAPER_%s", $zx_colors{ $fg }, $zx_colors{ $bg };
     if ( ( $fg =~ /FF/ ) or ( $bg =~ /FF/ ) ) { $attr .= " | BRIGHT"; }
@@ -216,8 +224,8 @@ sub attr_data_from_png {
     my $c_height = $height / 8;
     if ( $hmirror ) {
         my @tmp;
-        foreach my $c ( ( $c_width - 1 ) .. 0 ) {	# columns: reverse order
-            foreach my $r ( 0 .. ( $c_height - 1 ) ) {	# rows: direct order
+        foreach my $r ( 0 .. ( $c_height - 1 ) ) {	# rows: direct order
+            foreach my $c ( reverse( 0 .. ( $c_width - 1 ) ) ) {	# columns: reverse order
                 push @tmp, $attrs[ $r * $c_width + $c ];
             }
         }
@@ -225,8 +233,8 @@ sub attr_data_from_png {
     }
     if ( $vmirror ) {
         my @tmp;
-        foreach my $c ( 0 .. ( $c_width - 1 ) ) {	# columns: direct order
-            foreach my $r ( ( $c_height - 1 ) .. 0 ) {	# rows: reverse order
+        foreach my $r ( reverse( 0 .. ( $c_height - 1 ) ) ) {	# rows: reverse order
+            foreach my $c ( 0 .. ( $c_width - 1 ) ) {	# columns: direct order
                 push @tmp, $attrs[ $r * $c_width + $c ];
             }
         }
@@ -272,7 +280,7 @@ sub png_to_pixels_and_attrs {
 
     return {
             'pixels'	=> \@pixel_data_lines,
-            'attrs'	=> attr_data_from_png( $png, $xpos, $ypos, $width, $height ),
+            'attrs'	=> [ map { attr_from_colors( $_ ) } @colors ],	# same colors as the pixels
     };
 }
 
@@ -294,7 +302,7 @@ sub zx_colors_best_fit {
             my ( $zx_r, $zx_g, $zx_b ) = map { hex } ( $1, $2, $3 );
             ( $zxc => ( ( $zx_r - $color_r )**2 + ( $zx_g - $color_g )**2 + ( $zx_b - $color_b )**2 ) );
         } keys %zx_colors;
-        my @sorted = sort { $distance{ $a } <=> $distance{ $b } } keys %zx_colors;
+        my @sorted = sort { $distance{ $a } <=> $distance{ $b } or $a cmp $b } keys %zx_colors;
         $color_map_cache{ $color } = $sorted[0];
     }
 

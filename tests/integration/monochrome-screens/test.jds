@@ -12,14 +12,11 @@
 ; enemy_animate_and_move_all returns at once), so the walk never meets one:
 ; a hit would change the lives row in the captures, and moving enemies make
 ; contact a matter of timing (#199). The captures mask every sprite (.pos
-; SPR lines, capture.jds) and, through .pos BTILE lines logged here:
-; - the menu border (rows 0 and 22, columns 0 and 31): the game draws it in
-;   its menu, before the first game, where D-97 (#213) gives it attribute 0
-;   (black on black). I-monochrome-boot.scr already judges it (XFAIL #213);
-;   masked here, so this case judges the screens and can fail while #213
-;   stands;
-; - Screen03's animated btiles, Fire (row 18, col 2) and Clock (row 18,
-;   col 5), 1x1 cells that change on their own clock.
+; SPR lines, capture.jds) and, through .pos BTILE lines logged here,
+; Screen03's animated btiles, Fire (row 18, col 2) and Clock (row 18,
+; col 5), 1x1 cells that change on their own clock. The menu border (rows 0
+; and 22, columns 0 and 31), drawn in the menu before the first game, is
+; judged (black on black before #213, D-97).
 ; Screen03 is entered only once game_time >= 10: its ENTER_SCREEN rule
 ; GAME_TIME_LESS_THAN 10 would add 2 lives (the lives row), at a time that
 ; depends on the build's timer (#199).
@@ -31,7 +28,7 @@
 ; used; the frame bound is a watchdog.
 ;
 ; D-101 (#214) and #199, as in the I-default-trace pair: case
-; I-monochrome-screens-probe reports the #199 probe (always judged);
+; I-monochrome-screens-probe reports the #199 probe (FAIL: a D-54 regression);
 ; I-monochrome-screens-isr is the D-101 freeze probe (no ISR entry for 100
 ; frames while the game loop runs). Whether a correct build freezes depends on
 ; its code layout, so the freeze is not XFAIL-listed: when the probe fires,
@@ -79,10 +76,6 @@ on frame when cap_state == 3 do
     if sw == 1 then screenshot "I-monochrome-screens.1.scr" screenshot "I-monochrome-screens.1.png" log "POS I-monochrome-screens.1 BEGIN" end
     if sw == 2 then screenshot "I-monochrome-screens.2.scr" screenshot "I-monochrome-screens.2.png" log "POS I-monochrome-screens.2 BEGIN" end
     if sw == 3 then screenshot "I-monochrome-screens.3.scr" screenshot "I-monochrome-screens.3.png" log "POS I-monochrome-screens.3 BEGIN" end
-    log "BTILE 0 0 1 32"
-    log "BTILE 22 0 1 32"
-    log "BTILE 1 0 21 1"
-    log "BTILE 1 31 21 1"
     if sw == 3 then
         log "BTILE 18 2 1 1"
         log "BTILE 18 5 1 1"
@@ -156,9 +149,9 @@ on frame when fin != 0 and done == 0 do
     if p199_n >= 20 then
         if p199_rep * 20 > p199_n then
             set m199 = 1
-            log "CASE I-monochrome-screens-probe PASS #199 build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+            log "CASE I-monochrome-screens-probe FAIL D-54 (#199) regression: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
         else
-            log "CASE I-monochrome-screens-probe PASS correct build: ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
+            log "CASE I-monochrome-screens-probe PASS ${p199_rep} of ${p199_n} guarded calls in an already handled frame"
         end
     else
         log "CASE I-monochrome-screens-probe FAIL only ${p199_n} guarded calls measured"

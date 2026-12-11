@@ -31,10 +31,7 @@
 // USER_GAME_LOOP hook ran the same number of times (-05), that the custom
 // state data kept what the hook last wrote (-05), and that game_time only
 // moves by +1 (-06); the first iteration of each game checks that game_time
-// is still 0 (-06-first, D-18). The rate of game_time (-06-rate) needs a
-// correctly compiled timer: where a probe shows the host z88dk's #199
-// miscompile, the case reports SKIP #199. U-game_state-07 is checked by
-// test.jds.
+// is still 0 (-06-first, D-18, fixed by #233). U-game_state-07 is checked by test.jds.
 //
 // Variant stale_map (U-game_state-03, D-30): game 1 warps to Screen02 and
 // ends there with an END_OF_GAME rule; the first USER_GAME_LOOP hook of game
@@ -359,34 +356,6 @@ void gs_user_game_init( void ) {
     wait = 0;
 }
 
-// Toolchain probe for U-game_state-06-rate: probe() has the shape of
-// timer_update_all_timers() (engine/src/timer.c), a static last value
-// compared with a struct field, stored when different. The z88dk of the
-// development host miscompiles that shape (#199): it stores the difference
-// instead of the value, and the engine's game_time then counts iterations,
-// not seconds. Fed 1, 1, 2, 2, a correct build runs it twice and keeps 2;
-// the miscompiled one runs 3 times and keeps 1. This detects the compiler,
-// not the engine.
-static struct { uint8_t a, b, src; } probe_in;
-static uint8_t probe_last, probe_runs;
-
-static void probe( void ) {
-    if ( probe_in.src != probe_last ) {
-        probe_last = probe_in.src;
-        probe_runs++;
-    }
-}
-
-static uint8_t probe_miscompiled( void ) {
-    probe_in.src = 1;
-    probe();
-    probe();
-    probe_in.src = 2;
-    probe();
-    probe();
-    return probe_runs != 2 || probe_last != 2;
-}
-
 static void report_and_finish( void ) {
     static const char want_trace[] = "UMIGOMIGEM";
     uint8_t i;
@@ -414,13 +383,7 @@ static void report_and_finish( void ) {
     report( C05, "U-game_state-05" );
     report( C06, "U-game_state-06" );
     report( C06F, "U-game_state-06-first" );
-    if ( probe_miscompiled() ) {
-        // game_time is broken by the compiler, not by the engine: SKIP,
-        // with what the rate check measured
-        replay( C06R, "U-game_state-06-rate" );
-        rt_case_skip( "#199 probe: stored diff" );
-    } else
-        report( C06R, "U-game_state-06-rate" );
+    report( C06R, "U-game_state-06-rate" );
     done = 1;
     rt_done();
 }

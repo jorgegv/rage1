@@ -53,8 +53,11 @@ ENGINE_LOWMEM_SYMBOLS	+= init_datasets init_codesets memory_switch_bank dataset_
 # all data generated in the home bank
 GAME_LOWMEM_SYMBOLS	= $(shell $(NM) $(GENERATED_DIR)/game_data.o | sed '1,/  Symbols:/d' | awk '{print $$4}' )
 
-# all code generated in the home bank
-CODE_LOWMEM_SYMBOLS	= $(shell for i in $(ENGINE_DIR)/src/*.o; do $(NM) $$i | sed '1,/  Symbols:/d' | awk '{print $$4}' ; done )
+# all code generated in the home bank: address symbols only ('A').  A tail
+# call compiles to an alias ('='), e.g. "defc _sprite_free = _jsp_sprite_free",
+# which generates no code here: its target is checked in its own module, or
+# is library code (SP1/JSP/z88dk), which may be linked above 0xC000
+CODE_LOWMEM_SYMBOLS	= $(shell for i in $(ENGINE_DIR)/src/*.o; do $(NM) $$i | sed '1,/  Symbols:/d' | awk '$$2 == "A" {print $$4}' ; done )
 
 # sum it all
 ALL_LOWMEM_SYMBOLS	= $(ENGINE_LOWMEM_SYMBOLS) $(GAME_LOWMEM_SYMBOLS) $(CODE_LOWMEM_SYMBOLS)
@@ -109,7 +112,7 @@ sub_%.bin:
 	mv $(GAME_SRC_DIR)/sub_$* $(GENERATED_DIR_SUBS)/sub_$*.src
 	$(MAKE) -s -C $(GENERATED_DIR_SUBS)/sub_$*.src
 	cp $(GENERATED_DIR_SUBS)/sub_$*.src/sub.bin  $(GENERATED_DIR)/sub_$*.bin
-	if ( grep -i 'SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | grep -i 'NAME=$*' | grep -qi 'COMPRESS=1' ) then \
+	if ( grep -hiE '^[[:space:]]*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | sed 's://.*$$::' | grep -iE 'NAME=$*([[:space:]]|$$)' | grep -qi 'COMPRESS=1' ) then \
 		echo "Compressing SUB $@ ..." ; \
 		$(ZX0) -f $(GENERATED_DIR)/sub_$*.bin >/dev/null 2>&1 ; \
 	fi
@@ -117,7 +120,7 @@ sub_%.bin:
 # we set org at 0x0000 for the subs (unused)
 sub_%.tap:
 	echo "Creating TAP $@..."
-	if ( grep -i 'SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | grep -i 'NAME=$*' | grep -qi 'COMPRESS=1' ) then \
+	if ( grep -hiE '^[[:space:]]*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | sed 's://.*$$::' | grep -iE 'NAME=$*([[:space:]]|$$)' | grep -qi 'COMPRESS=1' ) then \
 		z88dk-appmake +zx --noloader --noheader --org 0x0000 -b $(GENERATED_DIR)/sub_$*.bin.zx0 -o sub_$*.tap ; \
 	else \
 		z88dk-appmake +zx --noloader --noheader --org 0x0000 -b $(GENERATED_DIR)/sub_$*.bin -o sub_$*.tap ; \
@@ -153,13 +156,14 @@ banks:
 
 loader:
 	echo "Creating custom loader..."
-	./tools/loadertool.pl -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) $(LOADING_SCREEN_FLAG)
+	./tools/loadertool.pl -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 128 $(LOADING_SCREEN_FLAG)
 
 asmloader: $(ASMLOADER_BIN)
 
 $(ASMLOADER_BIN):
 	echo "Assembling loader routine..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --list --no-crt $(ASMLOADER_SRC) -o $(ASMLOADER_BIN)
+	./tools/loadertool.pl -c $(ASMLOADER_BIN) -t 128 || { rm -f $(ASMLOADER_BIN); exit 1; }
 
 ##
 ## Taps

@@ -66,6 +66,12 @@ so they can't be called from any CODESET!
   low memory data from the CODESET functions has to be done via the pointers
   set up in its assets structure.
 
+- CODESET code reaches its assets structure through the symbol
+  `all_codeset_assets` (`extern struct codeset_assets_s
+  all_codeset_assets;`), and home code reaches the one of the CODESET that
+  is paged in through the `codeset_assets` pointer.  The same CODESET source
+  builds and gets the same view in 48K mode (see Case 2 below).
+
 - A global table `all_codeset_functions`is generated in low memory with data
   for all the CODESET functions in all CODESETS.  A global index is assigned
   to each function.  The function data includes the CODESET where it lives,
@@ -114,9 +120,9 @@ so they can't be called from any CODESET!
 - Parts of the RAGE1 Engine code can be moved to CODESETs, and also game
   functions specified as GAME_FUNCTIONS in GDATA files
 
-- CODESET #0 is reserved for engine code and is mapped to memory bank 4
-  (uncontended, for speed reasons), the other 4 memory banks (1,3,5,7) can
-  be used for other CODESETS or DATASETs (Temporary: to be revisited)
+- CODESET N is mapped to memory bank `codeset_valid_banks[N]` from
+  `etc/rage1-config.yml` (currently only CODESET 0, in bank 6).  Bank 4
+  holds the RAGE1 banked code and cannot be used for a CODESET
 
 DATAGEN Changes:
 
@@ -128,9 +134,10 @@ DATAGEN Changes:
 - New syntax: GAME_FUNCTION NAME=function_name TYPE=MENU,INTRO,GAME_END,GAME_OVER
   CODESET=1 FILE=function_name.c
 
-- The FILE component is optional.  If it exists, it will be associated to
-  the function; if it is not, it will be assumed that the function lives in
-  a file called function_name.c in the `game_src` directory for your game
+- The FILE component is accepted but not used.  The functions with no
+  CODESET are compiled from the `.c` and `.asm` files in the `game_src`
+  directory for your game, and the files of CODESET N are all the files in
+  `game_src/codeset_N` (see [CODESET-TIPS.md](CODESET-TIPS.md))
 
 - With the above changes, the DATAGEN tool can generate a list of functions
   with their names, types, codeset and filenames for each one.  This list
@@ -141,9 +148,11 @@ DATAGEN Changes:
   dedicated directories under directory
   `build/generated/codesets/codeset_XX.src`, being `XX` the codeset number.
 
-- It uses the new function list to layout the functions in CODESETs: for
-  each function it copies the associated file to the directory belonging to
-  the associated codeset for that function
+- For each CODESET used by a GAME_FUNCTION, CRUMB_TYPE or BINARY_DATA, in
+  128K mode it moves all the files in `game_src/codeset_N` to the
+  `codeset_N.src` directory, next to the generated CODESET files, and the
+  Makefile compiles them into the CODESET binary.  In 48K mode it moves
+  them to `game_src` instead, so they are compiled into the main program
 
 BANKTOOL Changes:
 
@@ -194,6 +203,17 @@ So, 4 different cases:
 - All codeset function call macros must be resolved to regular function calls
 
 - No loss of efficiency, everything is resolved at C macro level
+
+- The codeset code is compiled into the main program, and reaches home data
+  as in 128K mode: DATAGEN generates `all_codeset_assets` in home memory
+  (`game_data.c`, build feature `CODESETS_48`), and `codeset_assets` points
+  at it from program startup.  `game_state` and `home_assets` point at the
+  home data, and `banked_assets` also points at the home assets, as the
+  engine's `banked_assets` does in 48K mode (all assets are home ones).
+  `num_functions` is 0 and `functions` is NULL: the functions are called
+  directly, so codeset code calls them by name or through their call
+  macros, never through that table.  The structure and its startup
+  assignment take a few bytes, only in 48K builds with codeset functions
 
 ### Cases 3 and 4: 128K MODE + CODESET/NO CODESET in GAME_FUNCTION
 

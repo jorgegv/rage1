@@ -36,6 +36,16 @@
 #   9  a swapped SUB (LOAD_ADDRESS != ORG_ADDRESS, not compressed) is swapped
 #      back: at main, LOAD_ADDRESS holds the SUB again and ORG_ADDRESS what it
 #      held at the first SUB entry (all SUBs loaded, none swapped in yet)
+#  10  the loader's stack is between its end and the main start (D-112,
+#      #275): at each tape load of the loader (the ROM's LD_BYTES at
+#      0x0562, where the loader enters it, D-128, #297; at least one per SUB
+#      and one for main) and at each SUB entry, the return address
+#      [SP, SP + 2) is inside [loader ORG + asmloader.bin size, main start);
+#      and the lowest byte the loader wrote below main start, from its first
+#      tape load to main's start (its stack and the SUBs'),
+#      is in that range too; main start is 0x5F00 (48K) or base_code_address
+#      of interrupts_128 in etc/rage1-config.yml (128K), the loader ORG
+#      0x5E00 or 0x8000
 # U-loading-02 (sub128): the SUB at 0x5B00 is loaded first, and every load
 # after it works:
 #   1  a SUB with LOAD_ADDRESS 0x5B00 is the first of GAME_CONFIG
@@ -45,6 +55,7 @@
 
 use strict;
 use warnings;
+use FindBin;
 
 my ( $variant, $target, $dir ) = @ARGV;
 defined( $dir ) or die "usage: $0 <variant> <target> <run dir>\n";
@@ -83,9 +94,24 @@ while ( my $line = <$gfh> ) {
 }
 close( $gfh );
 
+# the loader's stack range: [loader end, main start)
+my $main_start = 0x5F00;
+if ( $target =~ /^128/ ) {
+    my $cfg = "$FindBin::Bin/../../../etc/rage1-config.yml";
+    open( my $cfh, '<', $cfg ) or die "$cfg: $!\n";
+    my $in = 0;
+    while ( my $line = <$cfh> ) {
+        $in = 1, next if ( $line =~ /^interrupts_128:/ );
+        $in = 0 if ( $line =~ /^\S/ );
+        $main_start = hex( $1 ) if ( $in and $line =~ /^\s+base_code_address:\s*0x([0-9a-f]+)/i );
+    }
+    close( $cfh );
+}
+my $loader_end = ( $target =~ /^128/ ? 0x8000 : 0x5E00 ) + ( ( -s "$dir/build/generated/asmloader/asmloader.bin" ) // 0x10000 );
+
 # what the script logged: facts and dumps
-my ( %entries, @entry_order, %org_exec, %dumps, %seen );
-my ( $main_n, $main_key );
+my ( %entries, @entry_order, %org_exec, %dumps, %seen, @ld_sp );
+my ( $main_n, $main_key, $stk_low );
 my $dump;
 open( my $lfh, '<', "$dir/run.log" ) or die "$dir/run.log: $!\n";
 while ( my $line = <$lfh> ) {
@@ -100,9 +126,13 @@ while ( my $line = <$lfh> ) {
     $dump = undef;
     if ( $msg =~ /^DUMP (\w+) (\w+) (0x[0-9A-F]+)$/i ) {
         $dump = $dumps{"$1 $2 " . hex( $3 )} = { bytes => [] };
-    } elsif ( $msg =~ /^SUB (\w+) entry n=(\d+) pc=([0-9A-F]+) iff1=(\d+) key=(\d+)$/i ) {
-        push @{ $entries{ $1 } }, { n => $2, pc => hex( $3 ), iff1 => $4, key => $5 };
+    } elsif ( $msg =~ /^SUB (\w+) entry n=(\d+) pc=([0-9A-F]+) iff1=(\d+) key=(\d+) sp=([0-9A-F]+)$/i ) {
+        push @{ $entries{ $1 } }, { n => $2, pc => hex( $3 ), iff1 => $4, key => $5, sp => hex( $6 ) };
         push @entry_order, $1;
+    } elsif ( $msg =~ /^STACK low=([0-9A-F]+)$/i ) {
+        $stk_low = hex( $1 );
+    } elsif ( $msg =~ /^LD_BYTES sp=([0-9A-F]+)$/i ) {
+        push @ld_sp, hex( $1 );
     } elsif ( $msg =~ /^SUB (\w+) ORG executed/ ) {
         $org_exec{ $1 }++;
     } elsif ( $msg =~ /^MAIN entry n=(\d+) key=(\d+)$/ ) {
@@ -175,6 +205,18 @@ foreach my $s ( grep { not $_->{'compress'} and $_->{'load'} != $_->{'org'} } @s
     $why = $pre ? dump_differs( 'main', $s->{'name'}, $s->{'org'}, [ @{ $pre->{'bytes'} }[ 0 .. scalar( @{ $s->{'bin'} // [] } ) - 1 ] ] )
                 : sprintf( "no dump 'pre %s 0x%04X'", $s->{'name'}, $s->{'org'} );
     $chk->( \@f1, 9, $why eq '', $why );
+}
+my $in_stack = sub { my $sp = shift; return ( $sp >= $loader_end and $sp + 2 <= $main_start ); };
+$chk->( \@f1, 10, scalar( @ld_sp ) >= scalar( @subs ) + 1, sprintf( '%d loader tape loads seen, want at least %d', scalar( @ld_sp ), scalar( @subs ) + 1 ) );
+foreach my $sp ( @ld_sp ) {
+    $chk->( \@f1, 10, $in_stack->( $sp ), sprintf( 'LD_BYTES called with SP 0x%04X, outside [0x%04X, 0x%04X)', $sp, $loader_end, $main_start ) );
+}
+$chk->( \@f1, 10, ( defined( $stk_low ) and $stk_low >= $loader_end and $stk_low < $main_start ),
+    sprintf( 'lowest loader stack byte %s, outside [0x%04X, 0x%04X)', defined( $stk_low ) ? sprintf( '0x%04X', $stk_low ) : 'not logged', $loader_end, $main_start ) );
+foreach my $s ( @subs ) {
+    foreach my $e ( @{ $entries{ $s->{'name'} } // [] } ) {
+        $chk->( \@f1, 10, $in_stack->( $e->{'sp'} ), sprintf( 'SUB %s entered with SP 0x%04X, outside [0x%04X, 0x%04X)', $s->{'name'}, $e->{'sp'}, $loader_end, $main_start ) );
+    }
 }
 report( 'U-loading-01', \@f1 );
 

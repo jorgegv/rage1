@@ -14,7 +14,8 @@
 // game_state.custom_data, reached through the codeset assets struct at
 // 0xC000 (doc/DATAGEN.md CUSTOM_STATE_DATA), which home code checks:
 // custom_data[0]/[1] are set by the custom functions, [2]..[5] count the
-// MENU, INTRO, GAME_END and GAME_OVER calls.
+// MENU, INTRO, GAME_END and GAME_OVER calls, [6]/[7] get the argument of
+// the crumb action (U-banking-07).
 
 #include <stdint.h>
 
@@ -22,6 +23,7 @@
 
 #include "rage1/codeset.h"
 #include "rage1/controller.h"
+#include "rage1/crumb.h"
 #include "rage1/game_state.h"
 
 #define CS_DATA		( ( ( struct codeset_assets_s * ) 0xC000 )->game_state->custom_data )
@@ -50,4 +52,11 @@ void bk_cs_game_end( void ) {
 
 void bk_cs_game_over( void ) {
     CS_DATA[ 5 ]++;
+}
+
+// crumb action of crumb type CsPill (CRUMB_TYPE ... CODESET=0): keeps the
+// crumb type pointer it is called with
+void bk_cs_crumb( struct crumb_info_s *c ) {
+    CS_DATA[ 6 ] = ( uint16_t ) c & 0xFF;
+    CS_DATA[ 7 ] = ( uint16_t ) c >> 8;
 }

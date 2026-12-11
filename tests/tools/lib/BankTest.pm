@@ -20,7 +20,7 @@ package BankTest;
 # The expected layout comes from the tool's contract: banks are 16 KB
 # (banktool.pl header, Makefile-128 BANK_MAXSIZE); bank 4 starts with the
 # RAGE1 banked code (doc/BANKED-FUNCTIONS.md, doc/MEMORY-MAP.md); codeset 0
-# goes to bank 6 (doc/MEMORY-MAP.md, engine/src/codeset.c); datasets go to
+# goes to bank 6 (codeset_valid_banks in etc/rage1-config.yml); datasets go to
 # the banks listed in banktool.pl (1, 3, 7, 6, 4); dataset_info[] gives bank,
 # size and offset from 0xC000 (engine/include/rage1/dataset.h) and is read by
 # dataset_activate(), which decompresses from 0xC000 + offset in that bank;
@@ -136,15 +136,16 @@ sub make_bank_tree {
     return { dir => $dir, data => \%data };
 }
 
-# run_banktool( $tree, env => { ... }, timeout => $secs ): runs banktool.pl
-# like Makefile-128 in the tree; returns run_tool's result plus info (the
-# dataset_info entries, [ { bank, size, offset } ] by dataset number), cfg
-# (the bank_bins.cfg text) and banks ({ N => bytes of out/bank_N.bin })
+# run_banktool( $tree, env => { ... }, timeout => $secs, banktool => path ):
+# runs banktool.pl (or the given script) like Makefile-128 in the tree;
+# returns run_tool's result plus info (the dataset_info entries, [ { bank,
+# size, offset } ] by dataset number), cfg (the bank_bins.cfg text) and banks
+# ({ N => bytes of out/bank_N.bin })
 sub run_banktool {
     my ( $tree, %o ) = @_;
     my $dir = $tree->{'dir'};
     my $res = run_tool( cwd => $dir, env => $o{'env'}, timeout => $o{'timeout'},
-        cmd => [ $^X, "$ROOT/tools/banktool.pl", '-i', 'ds', '-c', 'cs', '-o', 'out' ] );
+        cmd => [ $^X, $o{'banktool'} // "$ROOT/tools/banktool.pl", '-i', 'ds', '-c', 'cs', '-o', 'out' ] );
     $res->{'banks'} = {};
     opendir( my $dh, "$dir/out" ) or die "$dir/out: $!";
     for my $f ( readdir( $dh ) ) {
@@ -282,7 +283,8 @@ sub layout_problems {
 }
 
 # make_loader_tree( target => 48|128, banks => { N => size }, main => $size,
-# subs => [ { name, size, zsize, load, org, run, compress } ] ): a temporary
+# subs => [ { name, size, zsize, load, org, run, compress } ],
+# gdata_target => 48|128 ): a temporary
 # tree for loadertool.pl, laid out as it reads it from its working directory
 # (Makefile-128/-48 "-i build/generated -o build/generated/asmloader"):
 #
@@ -290,6 +292,8 @@ sub layout_problems {
 #   <tmp>/main_CODE.bin                            main binary
 #   <tmp>/build/generated/bank_N.bin, sub_<name>.bin[.zx0]
 #
+# The gdata's ZX_TARGET is gdata_target if given, else target (a forced build
+# runs loadertool with a target the gdata does not declare).
 # load/org/run are written to the SINGLE_USE_BLOB line as given (strings, so
 # a case can use decimal, 0x or $ notation); org/run/compress only if
 # defined.  A commented-out SINGLE_USE_BLOB line is added: it must be ignored.
@@ -298,7 +302,7 @@ sub make_loader_tree {
     my $dir = tempdir( 'loadertool-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my $gen = "$dir/build/generated";
     make_path( "$gen/asmloader" );
-    my $gdata = "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t$o{target}\n"
+    my $gdata = "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t" . ( $o{'gdata_target'} // $o{'target'} ) . "\n"
         . "//\tSINGLE_USE_BLOB\tNAME=ghost LOAD_ADDRESS=0x6000\n";
     for my $s ( @{ $o{'subs'} || [] } ) {
         $gdata .= "\tSINGLE_USE_BLOB\tNAME=$s->{name} LOAD_ADDRESS=$s->{load}";
@@ -316,12 +320,14 @@ sub make_loader_tree {
     return $dir;
 }
 
-# run_loadertool( $dir ): runs loadertool.pl like the Makefiles; returns
+# run_loadertool( $dir, $target ): runs loadertool.pl like the Makefiles
+# (Makefile-<target> passes -t <target>; no -t if $target is undef); returns
 # run_tool's result plus asm (the text of asmloader.asm, or undef)
 sub run_loadertool {
-    my $dir = shift;
+    my ( $dir, $target ) = @_;
     my $res = run_tool( cwd => $dir,
-        cmd => [ $^X, "$ROOT/tools/loadertool.pl", '-i', 'build/generated', '-o', 'build/generated/asmloader' ] );
+        cmd => [ $^X, "$ROOT/tools/loadertool.pl", '-i', 'build/generated', '-o', 'build/generated/asmloader',
+            ( defined $target ? ( '-t', $target ) : () ) ] );
     my $asm = "$dir/build/generated/asmloader/asmloader.asm";
     $res->{'asm'} = -f $asm ? slurp( $asm ) : undef;
     return $res;

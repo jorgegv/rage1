@@ -1,7 +1,7 @@
 ; damage: the guest drives every scenario (game_src/damage_tests.c): its
 ; USER_GAME_LOOP hook writes into dmg_keys the keys it wants held (bit 4:
 ; SPACE, fire) and this script presses them. The guest reports every case
-; and ends at rt_done.
+; but U-damage-08, which this script reports, and ends at rt_done.
 ; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
 
 var keys = 0
@@ -15,6 +15,37 @@ on frame when armed and mem[@dmg_keys] != keys do
     set keys = mem[@dmg_keys]
     log "KEYS ${keys} lives=${mem[@game_state + OFF_HERO_LIVES]}"
     if keys & 16 then press "space" else release "space" end
+end
+
+; U-damage-08 (#266, variant simple): the btile_draw() calls of each lives
+; display (rt_mark( 0x40 ) .. rt_mark( 0x41 )) must be dmg08_draws; the
+; case is reported at rt_mark( 0x42 ), with the guest's display checks
+var draws = 0
+var nwin = 0
+var wbad = 0
+
+disabled count8: on execute @btile_draw do set draws = draws + 1 end
+
+on execute @rt_mark when L == 0x40 do
+    set draws = 0
+    enable count8
+end
+
+on execute @rt_mark when L == 0x41 do
+    disable count8
+    set nwin = nwin + 1
+    if draws != mem[@dmg08_draws] then
+        set wbad = wbad + 1
+        log "LIVES WINDOW ${nwin} FAIL draws=${draws} want=${mem[@dmg08_draws]}"
+    end
+end
+
+on execute @rt_mark when L == 0x42 do
+    if nwin == 5 and wbad == 0 and mem[@dmg08_fails] == 0 then
+        log "CASE U-damage-08 PASS"
+    else
+        log "CASE U-damage-08 FAIL windows=${nwin} want=5 windows_failed=${wbad} guest_fails=${mem[@dmg08_fails]} first=${mem[@dmg08_first]}"
+    end
 end
 
 on execute @rt_done do

@@ -227,7 +227,7 @@ struct btile_pos_s screen_Main_btile_pos[ 4 ] = {
 
 // Screen 'Main' animated btile records
 struct animated_btile_s screen_Main_animated_btiles[ 1 ] = {
-	{ .btile_id = 0, .btile_pos_id = 1, .anim.delay_data.frame_delay = 5, .anim.delay_data.sequence_delay = 10, .anim.current.sequence = 0 },
+	{ .btile_id = 0, .btile_pos_id = 1, .anim.delay_data.frame_delay = 5, .anim.delay_data.sequence_delay = 10, .anim.sequence_data.initial_sequence = 0, .anim.current.sequence = 0 },
 };
 
 // Screen 'Main' enemy data

@@ -24,6 +24,7 @@
 #include "rage1/collision.h"
 #include "rage1/hotzone.h"
 #include "rage1/util.h"
+#include "rage1/flow.h"
 
 #include "game_data.h"
 
@@ -192,8 +193,8 @@ static void case_collision_05( void ) {
 }
 
 // U-collision-05-cell32: cell 32, the column right of a GAME_AREA with
-// RIGHT=31, is pixel 256; cell_to_pixel_coord() returns uint8_t and wraps it
-// to 0 (D-12)
+// RIGHT=31, is pixel 256 (D-12, fixed by #227: it wrapped to 0 when
+// cell_to_pixel_coord() returned uint8_t)
 static void case_collision_05_cell32( void ) {
     rt_case_begin( "U-collision-05-cell32" );
     rt_check_eq16( cell_to_pixel_coord( 32 ), 256, 1 );
@@ -217,7 +218,8 @@ void collision_user_init( void ) {
 // writes the keys it wants held into coll_keys, which test.jds presses (Q
 // up, A down, O left, P right, SPACE fire), and checks every iteration (it
 // runs after check_collisions()). The arena is game_data/map/Screen01.gdata.
-// U-collision-03 (D-04) runs last: it leaves active_bullets wrong.
+// U-collision-03 (D-04, fixed by #221) runs last: before the fix it left
+// active_bullets wrong.
 //
 // Lockstep: the hook ends with a HALT, so every iteration starts in a new
 // frame and runs each once-per-frame step (hero move, enemy and bullet
@@ -298,6 +300,14 @@ static void report( uint8_t c, const char *id ) {
 #define LIVES		( game_state.hero.health.num_lives )
 #define EACTIVE( i )	IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ \
 				game_state.current_screen_ptr->enemy_data.enemies[ i ].state_index ].asset_state )
+#define EKSTATE( i )	( game_state.current_screen_asset_state_table_ptr[ \
+				game_state.current_screen_ptr->enemy_data.enemies[ i ].state_index ].asset_state \
+				& ( F_ENEMY_ACTIVE | F_ENEMY_KILLED ) )
+
+// compiled for the rule in game_data/flow/Rules.gdata, which never runs
+void do_rule_action_enable_enemy( struct flow_rule_action_s *action ) __z88dk_fastcall;
+static struct flow_rule_action_s en_action;
+static uint16_t alive0;
 
 enum {
     ST_START, ST_UP, ST_REL, ST_STEP, ST_FIRE, ST_FLY04, ST_HIT1, ST_HIT2, ST_SETTLE,
@@ -462,12 +472,21 @@ static void run_scenario( void ) {
 
         case ST_FLY03:
             // U-collision-03: the bullet reaches K1/K2 (same place): it
-            // kills one of them and active_bullets goes from 1 to 0 (D-04)
+            // kills one of them and active_bullets goes from 1 to 0 (D-04,
+            // fixed by #221)
             if ( game_state.enemies_killed == killed0 && game_state.bullet.active_bullets )
                 return;
             chk16( C03, game_state.enemies_killed - killed0, 1, 1 );
             chk16( C03, ( EACTIVE( E_K1 ) ? 1 : 0 ) + ( EACTIVE( E_K2 ) ? 1 : 0 ), 1, 2 );
             chk16( C03, game_state.bullet.active_bullets, 0, 3 );
+            // the killed one is marked killed: ENABLE_ENEMY leaves it dead
+            // and enemies_alive as it is (#174)
+            en_action.data.enemy.num_enemy = EACTIVE( E_K1 ) ? E_K2 : E_K1;
+            chk16( C03, EKSTATE( en_action.data.enemy.num_enemy ), F_ENEMY_KILLED, 4 );
+            alive0 = game_state.enemies_alive;
+            do_rule_action_enable_enemy( &en_action );
+            chk16( C03, EKSTATE( en_action.data.enemy.num_enemy ), F_ENEMY_KILLED, 5 );
+            chk16( C03, game_state.enemies_alive, alive0, 6 );
             state = ST_DONE;
             report( C02, "U-collision-02" );
             report( C04, "U-collision-04" );

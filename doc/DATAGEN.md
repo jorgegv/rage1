@@ -291,7 +291,10 @@ END_SCREEN
 
 * `DATASET`: the number of the dataset where the screen should go.  It can
 be an integer number starting at 0, or the special name `home`. If no
-dataset is defined for a screen, the default value `home` is used.
+dataset is defined for a screen, the default value `home` is used.  This
+default (and `home`) only applies to 48K games, where all screens go to the
+home dataset anyway: in a 128K game every `SCREEN` needs a numeric
+`DATASET`, and datagen stops with an error if one has none or has `home`.
 
 * `TITLE`: an optional title for the screen that can be used in the game.
 The title must be enclosed between double quotes ("")
@@ -302,8 +305,11 @@ animated (see below for details). Arguments:
   * `NAME`: the name of this obstacle
   * `BTILE`: the Btile that will be used to draw this obstacle
   * `ROW`, `COL`: position of the obstacle on the screen
-  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not.  If it is
-  ommited, its state will not change during the game.
+  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not.  An obstacle
+  that has `ACTIVE` and either `CAN_CHANGE_STATE=1` or `ACTIVE=0` has a
+  state, which the `ENABLE_BTILE` and `DISABLE_BTILE` flow actions change. 
+  Otherwise (`ACTIVE=1` without `CAN_CHANGE_STATE=1`, or no `ACTIVE`) it
+  has no state: it is always active and those actions ignore it.
   * `ACTIVE`: 1 if this obstacle is active at game start, 0 if not. 
   Obstacles can be activated and deactivated during the game, this setting
   defines the initial state.
@@ -330,8 +336,11 @@ animated (see below for details). Arguments:
   * `ACTIVE`: 1 if this hotzone is active, 0 if not. Hot zones can be
   activated and deactivated during the game, this setting defined the
   initial state.
-  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not. If it is ommited,
-  its state will not change during the game.
+  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not. A hotzone that
+  has `ACTIVE` and either `CAN_CHANGE_STATE=1` or `ACTIVE=0` has a state,
+  which the `ENABLE_HOTZONE` and `DISABLE_HOTZONE` flow actions change.
+  Otherwise (`ACTIVE=1` without `CAN_CHANGE_STATE=1`, or no `ACTIVE`) it has
+  no state: it is always active and those actions ignore it.
 
 * `HERO`: defines hero properties in this screen. Arguments:
   * `STARTUP_XPOS`,`STARTUP_YPOS`: startup hero coordinates in this screen,
@@ -354,7 +363,8 @@ animated (see below for details). Arguments:
   * `COLOR`: the color of the enemy sprite. Must be an INK_* Spectrum
   constant
   * `ACTIVE`: (optional) defines the state for the enemy at game start
-  (0=disabled/1=enabled). If not specified, it is set to 1.
+  (0=disabled/1=enabled). If not specified, it is set to 1. A disabled
+  enemy does not count as alive until it is enabled (`ENABLE_ENEMY`).
   * `MOVEMENT`: how the enemy moves. For the moment, this can be only
   `LINEAR`, and the following arguments refer to this movement type.
     * `XMIN`,`YMIN`,`XMAX`,`YMAX`: bounds for the enemy movement, in pixel
@@ -503,7 +513,12 @@ END_HERO
 * `HSTEP`, `VSTEP`: movement increments for the hero on each game loop
   cycle.  Can be fractional (e.g.  1.2 ), so this is a coarse measure of the
   movement speed.
-* `LIVES`: number of lives
+* `LIVES`: the hero's lives. Arguments:
+  * `NUM_LIVES`: number of lives at the start of the game. It must not be
+  greater than `MAX_LIVES`
+  * `BTILE`: the BTILE drawn once per life in the `LIVES_AREA`
+  * `MAX_LIVES`: (optional) the maximum number of lives, 1-255, defaults to
+  255.  `INC_LIVES` never takes the lives above it (nor wraps them past 255)
 * `DAMAGE_MODE`: defines advanced configuration for the hero lives system.
   This setting is optional; if it is not specified, the simple schema of N
   lives and "enemy touch kills one life" is implemented.  Arguments:
@@ -543,6 +558,17 @@ END_HERO
   pressed.  If it is 0 or not defined (the default), the user will have to
   release the fire button and press again in order to shoot the next bullet.
 
+  Shot direction: a bullet travels, horizontally or vertically only, in the
+  direction the hero faces: the direction keys last held while it was
+  alive, even when an obstacle or the game area border stopped it (down at
+  game start and after losing a life, until a direction key is held). When
+  those keys are a diagonal, the shot is horizontal, and this is intended:
+  holding up+left or down+left shoots left, up+right or down+right shoots
+  right, even when an obstacle lets the hero move only vertically. Such a
+  shot is exactly a plain left or right shot (same starting point, beside
+  the hero and vertically centred on it, `DX` steps, `SPRITE_FRAME_LEFT` or
+  `SPRITE_FRAME_RIGHT`).
+
 ### GAME_CONFIG data
 
 * This element contains miscelaneous game configuration which is related to
@@ -572,7 +598,7 @@ BEGIN_GAME_CONFIG
         DEBUG_AREA      TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
 	TITLE_AREA	TOP=23 LEFT=10 BOTTOM=23 RIGHT=19
 	BINARY_DATA     FILE=game_data/png/loading_screen.scr SYMBOL=binary_stored_screen COMPRESS=1 CODESET=0
-	CRUMB_TYPE	NAME=RedPill BTILE=RedPill ACTION_FUNCTION=redpill_grabbed FILE=crumb_functions.c CODESET=1 REQUIRED_ITEMS=INVENTORY_ITEM_ITEM1
+	CRUMB_TYPE	NAME=RedPill BTILE=RedPill ACTION_FUNCTION=redpill_grabbed FILE=crumb_functions.c CODESET=0 REQUIRED_ITEMS=INVENTORY_ITEM_ITEM1
         TRACKER         TYPE=arkos2 IN_GAME_SONG=in_game_song FX_CHANNEL=0 FX_VOLUME=10
         TRACKER_SONG    NAME=menu_song FILE=game_data/music/music1.aks
         TRACKER_SONG    NAME=in_game_song FILE=game_data/music/music2.aks
@@ -586,8 +612,9 @@ END_GAME_CONFIG
 
 * `NAME`: the name of the game (Imagine :-)
 
-* `ZX_TARGET`: set this to `48` or `128` to compile in those modes. `128`
-  mode includes automatic memory banking of assets.
+* `ZX_TARGET`: mandatory, set this to `48` or `128` to compile in those
+  modes. `128` mode includes automatic memory banking of assets. A game
+  without `ZX_TARGET` is a build error.
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
@@ -614,13 +641,16 @@ END_GAME_CONFIG
 
 * `CUSTOM_CHARSET`: allows to specify a custom character set for the game.
   Arguments:
-  * `FILE`: the file with character data, 8 bytes per character.  It must be
-  exactly 768 bytes long (CH8 format)
+  * `FILE`: the file with character data, 8 bytes per character.  It is
+  usually 768 bytes long (CH8 format, chars 32 to 127; see `RANGE`)
   * `RANGE`: (optional) two integer values seperated by a dash (e.g. 
   32-90).  Restricts the character range that will be replaced by the custom
   character set.  Only the data for the replaced chars will be included in
   the final game, so this is a way for reducing memory usage for the font if
-  you are not using all characters in your game texts.
+  you are not using all characters in your game texts.  The file's first
+  glyph is char 32, so the range must be MIN-MAX with 32 <= MIN <= MAX <=
+  255.  A MAX above 127 needs a file longer than 768 bytes: 8 bytes per char
+  from 32 to MAX.
 
 * `SCREEN`: screen related settings. Arguments:
   * `INITIAL`: sets the initial screen for the game
@@ -663,12 +693,14 @@ END_GAME_CONFIG
     binary. Mainly used to include it in a specific CODE SET with the
     relevant directive (see below)
   * `NAME`: the function name. Must follow C function naming conventions
-  * `FILE`: (optional) the file name where the function is. If not
-    specified, the name of the file will be assumed the same as the function
-    name, plus a `.c` extension
+  * `FILE`: (optional) the file name where the function is. It is accepted
+    but not used: the build compiles the `.c` and `.asm` files in `game_src`,
+    and for a function in CODESET N all the files in `game_src/codeset_N`
+    (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside. If not
     specified, or we are compiling for 48K model, all GAME_FUNCTIONs will go
-    into lowmem area
+    into lowmem area.  The value must be `home` or a valid CODESET number;
+    any other value is an error
 
 * `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`:
 definitions for the different screen areas used by the game.  All of then
@@ -694,7 +726,8 @@ including different data pieces.  Arguments:
     in your game.  If it is specified, the data will be available only from
     the functions that live in the same CODESET as the data. If compiling in
     48K mode, this setting is ignored and the data goes into the the main
-    codeset.
+    codeset.  In both modes the value must be `home` or a valid CODESET
+    number, as for `GAME_FUNCTION`; any other value is an error.
   * `COMPRESS`: optional, if set to 1 the data will be stored compressed in
     the generated variable, ready to decompress with one of the ZX0
     decompression functions.
@@ -710,14 +743,27 @@ including different data pieces.  Arguments:
     `INVENTORY_ITEM_ITEM1|INVENTORY_ITEM_ITEM2`
   * `ACTION_FUNCTION`: (optional) specifies an additional function that will
     be called every time a crumb of this type is grabbed by the hero.  The
-    function receives as a parameter a pointer to the `struct
-    crumb_location_s` data structure that the hero walked over.
-  * `FILE`: (optional) the file name where the function is.  If not
-    specified, the name of the file will be assumed the same as the function
-    name, plus a `.c` extension
+    function receives as a parameter a pointer to the crumb TYPE's entry in
+    the global crumb types table (`&all_crumb_types[ type ]`), a `struct
+    crumb_info_s` (see `engine/include/rage1/crumb.h`).  Datagen declares
+    it in `game_data.h` as
+    `extern void my_function( struct crumb_info_s *c );`
+    so it must be defined with that signature.  Useful fields of
+    `struct crumb_info_s`: `btile_num` (the BTILE of the crumb type),
+    `counter` (how many crumbs of this type have been grabbed in this game,
+    already including the current one) and `required_items`.  The function
+    gets no information about the crumb instance that was grabbed: it
+    cannot tell which crumb (screen, position) the hero walked over.
+  * `FILE`: (optional) the file name where the function is.  It is
+    accepted but not used: the build compiles the `.c` and `.asm` files in
+    `game_src`, and for a function in CODESET N all the files in
+    `game_src/codeset_N` (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside.  If
     not specified, or we are compiling for 48K model, it will go into lowmem
-    area
+    area.  In a codeset, the engine calls it through a home stub generated
+    by datagen, which pages the codeset in, passes the `struct crumb_info_s *`
+    on and pages the previous bank back.  The value must be `home` or a
+    valid CODESET number, as for `GAME_FUNCTION`; any other value is an error
 
 * `TRACKER`: enables a music tracker in your game.  Currently Arkos 2 and
   Vortex trackers are supported, but other trackers can be easily integrated
@@ -765,7 +811,8 @@ including different data pieces.  Arguments:
   * `COMPRESS`: (optional) if 1, the binary will be stored compresses, and
     will be decompressed to ORG_ADDRESS before being run. The data at
     ORG_ADDRESS will be overwritten, so make sure that area is free or
-    contains unused data (e.g. an already execuited SUB)
+    contains unused data (e.g. an already execuited SUB). Only allowed in
+    128K mode.
   * If LOAD_ADDRESS is different from ORG_ADDRESS, the block wil be
     exchanged temporarily from LOAD_ADDRESS to ORG_ADDRESS before running,
     and restored to the original location after it has finished.  See
@@ -827,7 +874,26 @@ function which is part of the main game loop.
 * An additional field `loop_flags` exists in `game_state` structure.  This
   field contains flags for checks that are run during each iteration of the
   game loop, and that must be processed later in the same loop run.  All
-  loop flags are reset at the beginning of each run of the game loop.
+  loop flags are reset at the beginning of each run of the game loop, except
+  a pending WARP_TO_SCREEN, which survives until check_flow_rules() consumes
+  it.  So a warp asked from an `__EVENTS__` rule, or from an ENTER_SCREEN
+  rule after a screen switch, takes effect in the next iteration.
+
+* A WARP_TO_SCREEN asked from an EXIT_SCREEN rule redirects the screen
+  switch in progress.  The EXIT_SCREEN rules of the screen being left run
+  after the warp was asked (by a hotzone, a GAME_LOOP rule, etc.) but
+  before the switch, and the action replaces its destination: the game
+  goes straight to the EXIT_SCREEN rule's DEST_SCREEN, with its
+  DEST_HERO_X/DEST_HERO_Y; an omitted coordinate keeps the hero's current
+  one on the screen being left, not the one of the original warp.  The
+  original destination is never entered (its ENTER_SCREEN rules do not
+  run); the new destination's ENTER_SCREEN rules run as usual.  There is
+  still a single switch: the EXIT_SCREEN rules run once and do not run
+  again for the redirected switch, so a redirect cannot loop.  If several
+  EXIT_SCREEN rules warp, the last WARP_TO_SCREEN executed wins.  Use it to
+  send every exit of a screen to one place, or, with a CHECK, to divert
+  the hero elsewhere when a condition holds, without touching the
+  hotzones.
 
 * FLOWGEN rules can check game flags and loop flags (but can not modify
   them), and can check and modify user flags.
@@ -888,7 +954,7 @@ check is successful. Options:
 * ACTION_TO_EXECUTE:
   - [x] SET_USER_FLAG <flag>
   - [x] RESET_USER_FLAG <flag>
-  - [x] INC_LIVES <num_lives>
+  - [x] INC_LIVES <num_lives> - lives stop at the hero's `MAX_LIVES` (default 255)
   - [x] PLAY_SOUND <fxid> - IDs are the ones available in sound.h for bit_beepfx
   - [x] CALL_CUSTOM_FUNCTION NAME=<function_name> PARAM=<byte_param> - function prototype: `void my_custom_action(uint8_t param)`
   - [x] END_OF_GAME
@@ -897,7 +963,7 @@ check is successful. Options:
   - [x] DISABLE_HOTZONE <hotzone_name>
   - [x] ENABLE_BTILE <tile_name>
   - [x] DISABLE_BTILE <tile_name>
-  - [x] ADD_TO_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file)
+  - [x] ADD_TO_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file); if this completes the inventory, F_GAME_GOT_ALL_ITEMS is set, as when the last item is grabbed
   - [x] REMOVE_FROM_INVENTORY <item_id> - item_id = 2^ITEM_NUMBER (in GDATA file)
   - [x] SET_SCREEN_FLAG SCREEN=<screen_name> FLAG=<flag>
   - [x] RESET_SCREEN_FLAG SCREEN=<screen_name> FLAG=<flag>
@@ -912,8 +978,8 @@ check is successful. Options:
   - [x] TRACKER_PLAY_FX  <fxid> - The number of the effect in your FX sound track (starts at 1!)
   - [x] HERO_ENABLE_WEAPON
   - [x] HERO_DISABLE_WEAPON
-  - [x] ENABLE_ENEMY <enemy_name>
-  - [x] DISABLE_ENEMY <enemy_name>
+  - [x] ENABLE_ENEMY <enemy_name> - a disabled enemy counts as alive again (and `F_GAME_ALL_ENEMIES_KILLED` is reset); a killed enemy stays dead
+  - [x] DISABLE_ENEMY <enemy_name> - the enemy no longer counts as alive; disabling the last alive enemy sets `F_GAME_ALL_ENEMIES_KILLED`, as killing it does
 
 A rule may have no CHECK directives, in which case its DO actions will
 always be run at proper moment specified in the WHEN directive. This can be

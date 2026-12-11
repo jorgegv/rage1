@@ -24,6 +24,23 @@
 
 #include "rage1/banked.h"
 
+// move *p by d (!= 0), but never past the bounds lo = b[0] / hi = b[1]
+// (b points to xmin or ymin: needs xmin,xmax / ymin,ymax adjacent in
+// struct enemy_movement_data_s); the distance to the bound is compared,
+// so the position never wraps near 0/255
+static void linear_step( uint8_t *p, uint8_t *b, int8_t d ) {
+    if ( d < 0 ) {
+        if ( ( uint8_t ) ( *p - b[0] ) <= ( uint8_t ) -d ) {
+            *p = b[0];
+            return;
+        }
+    } else if ( ( uint8_t ) ( b[1] - *p ) <= ( uint8_t ) d ) {
+        *p = b[1];
+        return;
+    }
+    *p += d;
+}
+
 void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies ) {
     static struct animation_data_s *anim;
     static struct position_data_s *pos;
@@ -64,7 +81,9 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
 
                         // optimization: only calculate horizontal movement if dx != 0
                         if ( move->data.linear.dx ) {
-                            pos->x.part.integer += move->data.linear.dx;
+                            // never move past XMIN/XMAX: stop at the bound, and the check below
+                            // reverses the direction
+                            linear_step( &pos->x.part.integer, &move->data.linear.xmin, move->data.linear.dx );
                             pos->xmax = pos->x.part.integer + g->width - 1;
                             if (
                                     ( pos->x.part.integer >= move->data.linear.xmax ) ||
@@ -92,7 +111,8 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
 
                         // optimization: only calculate vertical movement if dy != 0
                         if ( move->data.linear.dy ) {
-                            pos->y.part.integer += move->data.linear.dy;
+                            // never move past YMIN/YMAX (same as for x)
+                            linear_step( &pos->y.part.integer, &move->data.linear.ymin, move->data.linear.dy );
                             pos->ymax = pos->y.part.integer + g->height - 1;
                             if (
                                     ( pos->y.part.integer >= move->data.linear.ymax ) ||

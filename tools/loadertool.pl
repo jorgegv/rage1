@@ -33,6 +33,24 @@ my $cfg = rage1_get_config();
 my $loader_org_48	= 0x5E00;
 my $loader_org_128	= 0x8000;
 
+# stack bytes the loader needs below the main start, where it sets SP
+# (#275, #273).  The loader runs with interrupts disabled from its first
+# instruction to its jump to main, and its tape loads do not return through
+# the ROM's SA/LD-RET, which enables them (#297), so no ROM ISR runs on this
+# stack, only the loader's own call frames (ROM addresses of the 48K ROM,
+# the same in the 128K ROM 1):
+#
+# - a tape load: 2 (call LD_BYTES, the loader's routine, which jumps into
+#   the ROM at 0x0562) + 2 (call LD-EDGE-2 0x05E3, from LD-8-BITS 0x05CA or
+#   from 0x057B/0x0582) + 2 (its call LD-EDGE-1 0x05E7) = 6 bytes;
+# - a decompression: 2 (call dzx0_standard) + 2 (the pushed offset) + 2
+#   (the call to dzx0s_elias, or the pushed HL in dzx0s_copy) = 6 bytes;
+# - a bank switch or a swap: 2 (call bswitch, call memswap).
+#
+# 48K and 128K: 6.  (A SUB's own calls use the room left below that.)
+my $loader_stack_48	= 6;
+my $loader_stack_128	= 6;
+
 # auxiliary functions
 
 # bank binaries are files under build/generated/ with names bank_N.bin
@@ -103,7 +121,7 @@ sub gather_sub_binaries {
             # ARG1=val1 ARG2=va2 ARG3=val3...
             my $args = $1;
             my $item = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $args )
             };
             my $org_address = $item->{'org_address'} || $item->{'load_address'};
@@ -125,6 +143,8 @@ sub sanity_check_sub_binaries {
     my $bins = shift;
 
     # check that SUBs do not overlap when loading
+    # ranges are half-open, [start, start + size): touching ranges do not
+    # overlap
     my $errors;
     foreach my $sub_name ( keys %$bins ) {
         my $sub = $bins->{ $sub_name };
@@ -132,28 +152,58 @@ sub sanity_check_sub_binaries {
             next if $sub_name eq $another_sub_name;
             my $another_sub = $bins->{ $another_sub_name };
             if ( ( $sub->{'load_address'} >= $another_sub->{'load_address'} ) and 
-                ( $sub->{'load_address'} <= $another_sub->{'load_address'} + ( $another_sub->{'compress'} ? $another_sub->{'compressed_size'} : $another_sub->{'size'} ) ) ) {
+                ( $sub->{'load_address'} < $another_sub->{'load_address'} + ( $another_sub->{'compress'} ? $another_sub->{'compressed_size'} : $another_sub->{'size'} ) ) ) {
                 warn "SINGLE_USE_BLOB: SUB '$sub_name' LOAD_ADDRESS overlaps with SUB '$another_sub_name'\n";
                 $errors++;
             }
         }
     }
 
-    # check that compressed SUBs do not decompress over another uncompressed SUBs before those others have been run
-    # it only matters if the compressed one is run before the other
+    # check that compressed SUBs do not decompress over other SUBs before those others have been run
+    # it only matters if the compressed one is run before the other.  All
+    # SUBs are loaded before any is run, so at decompression time a later SUB
+    # is still at its LOAD_ADDRESS (as loaded: compressed or not); a swapped
+    # one is only moved to its ORG_ADDRESS (and back) when it runs
     foreach my $sub_name ( keys %$bins ) {
         my $sub = $bins->{ $sub_name };
         next if not $sub->{'compress'};		# ignore uncompressed SUBs
         foreach my $another_sub_name ( keys %$bins ) {
             next if $sub_name eq $another_sub_name;
             my $another_sub = $bins->{ $another_sub_name };
-            next if $another_sub->{'compress'};		# ignore compressed SUBs
-            if ( ( $sub->{'org_address'} >= $another_sub->{'org_address'} ) and 
-                ( $sub->{'org_address'} <= ( $another_sub->{'org_address'} + $another_sub->{'size'} ) ) and
+            if ( ( $sub->{'org_address'} + $sub->{'size'} > $another_sub->{'load_address'} ) and
+                ( $sub->{'org_address'} < $another_sub->{'load_address'} + ( $another_sub->{'compress'} ? $another_sub->{'compressed_size'} : $another_sub->{'size'} ) ) and
                 ( $sub->{'order'} < $another_sub->{'order'} ) ) {
-                warn "SINGLE_USE_BLOB: SUB '$sub_name' ORG_ADDRESS overlaps with SUB '$another_sub_name' when decompressing\n";
+                warn "SINGLE_USE_BLOB: SUB '$sub_name' decompressed range overlaps with SUB '$another_sub_name' when decompressing\n";
                 $errors++;
             }
+        }
+    }
+
+    # check that SUBs do not overwrite the loader or the main binary.  The
+    # loader runs from its ORG and loads the main binary right after itself
+    # (so the loader, and the stack it sets at main start, fit in [loader
+    # ORG, main start)), then loads all the
+    # SUBs and runs them before jumping to main: a SUB must not be loaded or
+    # decompressed over the loader or the main binary.  A swapped SUB is
+    # moved to its ORG range only while it runs: that range must not hit the
+    # running loader, but it may cover the main binary, which the swap back
+    # restores
+    my $loader_start = ( get_zx_target() eq '48' ? $loader_org_48 : $loader_org_128 );
+    my $main_start = get_main_code_start();
+    my $main_end = $main_start + get_main_bin_size();
+    foreach my $sub_name ( keys %$bins ) {
+        my $sub = $bins->{ $sub_name };
+        my $load_end = $sub->{'load_address'} + ( $sub->{'compress'} ? $sub->{'compressed_size'} : $sub->{'size'} );
+        my $org_end = $sub->{'org_address'} + $sub->{'size'};
+        if ( ( $sub->{'load_address'} < $main_start and $load_end > $loader_start ) or
+            ( $sub->{'org_address'} < $main_start and $org_end > $loader_start ) ) {
+            warn sprintf( "SINGLE_USE_BLOB: SUB '%s' overlaps with the loader at 0x%04X-0x%04X\n", $sub_name, $loader_start, $main_start - 1 );
+            $errors++;
+        }
+        if ( ( $sub->{'load_address'} < $main_end and $load_end > $main_start ) or
+            ( $sub->{'compress'} and $sub->{'org_address'} < $main_end and $org_end > $main_start ) ) {
+            warn sprintf( "SINGLE_USE_BLOB: SUB '%s' overlaps with the main binary at 0x%04X-0x%04X\n", $sub_name, $main_start, $main_end - 1 );
+            $errors++;
         }
     }
 
@@ -161,21 +211,12 @@ sub sanity_check_sub_binaries {
     return ( $errors ? undef : 1 );
 }
 
+# the build target comes from the -t option: the Makefile that builds the
+# game (Makefile-48 or Makefile-128) passes its own target, which may be a
+# forced one (build48/build128), not the ZX_TARGET of the game config
+my $zx_target;
 sub get_zx_target {
-    open GAME_CONFIG, $game_config_name or
-        die "** Error: could not open $game_config_name for reading\n";
-    while ( my $line = <GAME_CONFIG> ) {
-        chomp( $line );
-        $line =~ s/^\s*//g;         # remove leading blanks
-        $line =~ s/\/\/.*$//g;      # remove comments (//...)
-        $line =~ s/\s*$//g;         # remove trailing blanks
-        next if $line eq '';                # ignore blank lines
-        if ( $line =~ /^ZX_TARGET\s+(\w+)$/ ) {
-            # ARG1=val1 ARG2=va2 ARG3=val3...
-            return $1;
-        }
-    }
-    return '48'; # default
+    return $zx_target;
 }
 
 sub get_sprite_engine {
@@ -200,6 +241,39 @@ sub get_main_bin_size {
     return $stat_results[7];
 }
 
+# get the address where the main binary is loaded and run
+sub get_main_code_start {
+    if ( get_zx_target eq '128' ) {
+        # 128K interrupt config is the same for both sprite engines
+        my $int_key = 'interrupts_128';
+        return ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
+            hex( $cfg->{ $int_key }{'base_code_address'} ) :
+            $cfg->{ $int_key }{'base_code_address'}
+        );
+    } else {
+        return 0x5f00;
+    }
+}
+
+# check that the assembled loader, and the stack it keeps below the main
+# start, fit between the loader ORG and the main start: the loader loads
+# the main binary right after itself (#273)
+sub check_loader_size {
+    my $bin = shift;
+    my $size = ( stat( $bin ) )[7];
+    defined( $size ) or
+        die "** Error: could not stat $bin\n";
+    my $org = ( get_zx_target() eq '48' ? $loader_org_48 : $loader_org_128 );
+    my $stack = ( get_zx_target() eq '48' ? $loader_stack_48 : $loader_stack_128 );
+    my $main_start = get_main_code_start();
+    my $room = $main_start - $org;
+    if ( $size + $stack > $room ) {
+        die sprintf( "** Error: the ASM loader does not fit below the main binary: %d bytes of loader at 0x%04X plus %d bytes of stack need %d bytes, but the main binary starts at 0x%04X, %d bytes after the loader ORG (%d bytes over)\n",
+            $size, $org, $stack, $size + $stack, $main_start, $room, $size + $stack - $room );
+    }
+    return 1;
+}
+
 sub generate_assembler_loader {
     my ( $bank_bins, $sub_bins, $outdir ) = @_;
     my $asm_loader = $outdir . '/' . $asm_loader_name;
@@ -207,6 +281,7 @@ sub generate_assembler_loader {
     my @lines;
 
     my $loader_org = sprintf( '0x%04x', ( get_zx_target eq '48' ? $loader_org_48 : $loader_org_128 ) );
+    my $main_code_start = sprintf( '0x%04x', get_main_code_start );
 
     push @lines, <<EOF_HEADER
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -214,11 +289,18 @@ sub generate_assembler_loader {
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
     org $loader_org
-    defc LD_BYTES = 1366	;; ROM routine at 0x0556
 
-    ;; do all loads with interrupts disabled so that bank 7 is not
-    ;; corrupted by +3DOS at address 0xD200
+    ;; the loader runs with interrupts disabled from here to its jump to
+    ;; main, so that bank 7 is not corrupted by +3DOS at address 0xD200
+    ;; and the ROM ISR does not write the system variables into a SUB
+    ;; loaded over them (LD_BYTES below does not enable them, #297)
     di
+
+    ;; the BASIC stack is right below the loader, where a SUB may be
+    ;; loaded: keep it only for to_basic and move the stack between the
+    ;; loader and the main binary, a range no SUB may use
+    ld (to_basic_sp),sp
+    ld sp,$main_code_start
 EOF_HEADER
 ;
 
@@ -249,17 +331,6 @@ EOF_BANK0
     }
 
     # load main program code at base code address and start execution
-    my $main_code_start;
-    if ( get_zx_target eq '128' ) {
-        # 128K interrupt config is the same for both sprite engines
-        my $int_key = 'interrupts_128';
-        $main_code_start = sprintf( '0x%04x', ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
-            hex( $cfg->{ $int_key }{'base_code_address'} ) :
-            $cfg->{ $int_key }{'base_code_address'}
-        ) );
-    } else {
-        $main_code_start = '0x5f00';
-    }
     my $main_size = get_main_bin_size;
     push @lines, <<EOF_LOAD_MAIN
     ld a,0xff		;; load data operation
@@ -294,6 +365,19 @@ EOF_LOAD_MAIN
 EOF_LOAD_SUB
 ;
     }
+
+    # restore the border after the last load, as the ROM's SA/LD-RET did
+    # after each load (#297)
+    push @lines, <<EOF_BORDER
+    ;; restore the border colour from BORDCR
+    ld a,(0x5c48)
+    and 0x38
+    rrca
+    rrca
+    rrca
+    out (0xfe),a
+EOF_BORDER
+;
 
     # run each SUB in order
     # this sort must be according to the order in which the SUBs were
@@ -467,12 +551,36 @@ EOF_COMPRESS
 ;
     }
 
+    # tape load routine: the ROM's LD_BYTES without its exit through
+    # SA/LD-RET, which enables interrupts (#297)
+    push @lines, <<'EOF_LDBYTES'
+;; Load a tape block with the ROM's LD_BYTES (0x0556) but not through its
+;; exit SA/LD-RET (0x053F), which enables interrupts (EI at 0x054F): run its
+;; prologue (0x0556-0x055C, less its DI: interrupts are already disabled)
+;; and enter it at 0x0562, after its PUSH of SA/LD-RET, so that the ROM
+;; returns here with interrupts still disabled.  Arguments as LD_BYTES:
+;; A = flag byte, DE = length, IX = destination, carry set = load.  Returns
+;; carry set if the block loaded, reset on a tape error or BREAK.
+    defc LD_BYTES_ROM = 0x0562	;; ROM LD_BYTES past its prologue
+LD_BYTES:
+    inc d
+    ex af,af'
+    dec d
+    ld a,0x0f
+    out (0xfe),a
+    jp LD_BYTES_ROM
+EOF_LDBYTES
+;
+
     # output auxiliary function for 128 mode
     push @lines, <<EOF_RETBAS
 ;; Return to BASIC, only in case of loading errors
 to_basic:
+    ld sp,(to_basic_sp)
     ei
     ret
+to_basic_sp:
+    defw 0
 EOF_RETBAS
 ;
 
@@ -490,11 +598,22 @@ EOF_RETBAS
 
 # parse command options
 # -i and -o: input bin dir and output file
+# -t: build target, 48 or 128
 # -s: add instructions to load an initial SCREEN$ (optional)
-our( $opt_i, $opt_o, $opt_s );
-getopts("i:o:s");
-( defined( $opt_i ) and defined( $opt_o ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> [-s]\n";
+# -c: check that the assembled loader fits below the main binary, instead of
+#     generating it (#273)
+our( $opt_i, $opt_o, $opt_t, $opt_s, $opt_c );
+getopts("i:o:t:sc:");
+( ( defined( $opt_c ) or ( defined( $opt_i ) and defined( $opt_o ) ) ) and defined( $opt_t ) and ( $opt_t eq '48' or $opt_t eq '128' ) ) or
+    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n" .
+        "       $0 -c <asm_loader_bin> -t <48|128>\n";
+
+$zx_target = $opt_t;
+
+if ( defined( $opt_c ) ) {
+    check_loader_size( $opt_c );
+    exit 0;
+}
 
 my $loading_screen = $opt_s;
 

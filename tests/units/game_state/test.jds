@@ -1,7 +1,7 @@
 ; game_state: the guest drives every scenario (game_src/game_state_tests.c)
 ; and reports U-game_state-01..06; this script presses the pause key when
-; the guest asks (U-game_state-04) and checks U-game_state-07. The guest
-; ends at rt_done (third menu).
+; the guest asks (U-game_state-04) and checks U-game_state-07 and
+; U-game_state-08. The guest ends at rt_done (third menu).
 ; The standard guards (TEST-PLAN.md 3.7) are prepended by jdspp.pl.
 
 var armed = 0
@@ -46,7 +46,50 @@ on execute @check_game_pause when armed do
     if mem[@_interrupt_nesting_level] != 0 then set bad7 = bad7 + 1 end
 end
 
+; U-game_state-08 (D-37, #178): no sprite is moved after it was deleted.
+; sp1_DeleteSpr() needs a sprite that is not displayed, so a sprite is
+; moved off-screen before it is deleted; sprite_move_offscreen() on a
+; sprite deleted since the last sp1_CreateSpr() (HL is the sprite at both
+; entries) means it was deleted while displayed. Deletes in this program:
+; Screen01's enemy in rt_reset_game() and at the warp, Screen02's two at
+; game 1's game over, Screen01's at game 2's game end (at most 2 between
+; two creations; d0..d3 keep them).
+var nd = 0
+var d0 = 0
+var d1 = 0
+var d2 = 0
+var d3 = 0
+var n8 = 0
+var bad8 = 0
+
+on execute @asm_sp1_CreateSpr do set nd = 0 end
+
+on execute @asm_sp1_DeleteSpr do
+    if nd == 0 then set d0 = HL end
+    if nd == 1 then set d1 = HL end
+    if nd == 2 then set d2 = HL end
+    if nd == 3 then set d3 = HL end
+    if nd >= 4 then
+        log "D37 more than 4 deletes without a create: ${HL:x4} not tracked"
+        set bad8 = bad8 + 1
+    end
+    set nd = nd + 1
+    set n8 = n8 + 1
+end
+
+on execute @sprite_move_offscreen when nd > 0 do
+    if HL == d0 or (nd > 1 and HL == d1) or (nd > 2 and HL == d2) or (nd > 3 and HL == d3) then
+        log "D37 deleted sprite ${HL:x4} moved off-screen at frame ${FRAME}"
+        set bad8 = bad8 + 1
+    end
+end
+
 on execute @rt_done do
+    if n8 >= 5 and bad8 == 0 then
+        log "CASE U-game_state-08 PASS"
+    else
+        log "CASE U-game_state-08 FAIL check=1 got=${bad8} want=0 deletes=${n8}"
+    end
     if n7 >= 100 and bad7 == 0 then
         log "CASE U-game_state-07 PASS"
     else

@@ -7,10 +7,12 @@
 #   <game>          native target: make build-<game>, for every games/<game>
 #                   (mapgen also reports B-15: games/mapgen left unchanged)
 #   <game>@release  minimal and default staged without the DEBUG_AREA line
+#   <game>@noweapon default (SP1) and default_jsp (JSP), 128K, staged without
+#                   the hero's BULLET line (D-52, #193: they must link)
 #   template        make new-game, then make build of the new game
 #   maxds           sub_bufs_128 with dataset 0 grown to the size datagen
-#                   allows (B-04, B-08; D-01), built with PERL_HASH_SEED=0
-#   <game>@repro    B-14a/b for minimal and default: three more clean builds
+#                   allows (B-04, B-08; D-01, #219), with PERL_HASH_SEED=0
+#   <game>@repro    B-14a/b/c for minimal and default: four more clean builds
 #                   (no build checks)
 #   invalid         B-03: staged invalid configurations must fail with their
 #                   message and leave no game.tap (they stop in datagen or
@@ -45,6 +47,12 @@
 #   NOBUILD=1 FULL=1     no builds: boots and accounts only the forced builds
 #                        an earlier BUILD_ONLY=1 run left unaccounted; a
 #                        missing build is CASE B-21-run@<tag> FAIL
+#
+# test-fast (TEST-PLAN.md §9) runs tier B in two parallel jobs, #251:
+#   PART=native          only the native-target builds of games/
+#   PART=variants        only the other runs (release, noweapon, template,
+#                        maxds, invalid, external, repro; with FULL=1 B-21)
+#   PART unset           every run, as above
 
 set -euo pipefail
 
@@ -55,8 +63,10 @@ RESULTS=tests/results/build
 FULL=${FULL:-0}
 BUILD_ONLY=${BUILD_ONLY:-0}
 NOBUILD=${NOBUILD:-0}
+PART=${PART:-}
 BOOT_FRAMES=3000    # B-21: JNEXT frame bound for reaching main()
 RELEASE_GAMES="minimal default"
+NOWEAPON_GAMES="default default_jsp"
 REPRO_GAMES="minimal default"
 MAXDS_GAME=sub_bufs_128
 
@@ -113,6 +123,22 @@ tb_stage_release() {
         return 1
     fi
     sed -i -E '/^[[:space:]]*DEBUG_AREA[[:space:]]/d' "$dir/game_data/game_config/Game.gdata"
+}
+
+# tb_stage_noweapon <game>: copy of games/<game> without the hero's BULLET line
+tb_stage_noweapon() {
+    local game="$1" dir="$RESULTS/$1@noweapon/game"
+    rm -rf "$dir"
+    mkdir -p "$dir"
+    if ! cp -r "games/$game/game_data" "games/$game/game_src" "$dir/"; then
+        tl_err "cannot copy games/$game to $dir"
+        return 1
+    fi
+    if ! grep -rqE '^[[:space:]]*BULLET[[:space:]]' "$dir/game_data/heroes"; then
+        tl_err "games/$game has no hero BULLET line: the build would equal the native one"
+        return 1
+    fi
+    find "$dir/game_data/heroes" -name '*.gdata' -exec sed -i -E '/^[[:space:]]*BULLET[[:space:]]/d' {} +
 }
 
 # tb_git_state <path>: changed, untracked and ignored files under <path>
@@ -173,32 +199,34 @@ tb_stage_maxds() {
     perl tests/build/maxds_pad.pl "$n" >"$game/game_data/btiles/MaxdsPad.gdata"
 }
 
-# tb_repro <game>: B-14a/b, run <game>@repro. Three clean builds: two with
-# PERL_HASH_SEED=0 must give the same game.tap (B-14b), and one with
+# tb_repro <game>: B-14a/b/c, run <game>@repro. Four clean builds: two with
+# PERL_HASH_SEED=0 must give the same game.tap (B-14b), one with
 # PERL_HASH_SEED=1 must give that game.tap too (B-14a: the output does not
-# depend on Perl's hash order; fixed seeds make the outcome deterministic,
-# while unseeded builds would differ only by chance).
+# depend on Perl's hash order; fixed seeds make the outcome deterministic),
+# and so must one with no PERL_HASH_SEED in the environment (B-14c: the
+# build as users run it; D-02, #217).
 tb_repro() {
-    local game="$1" tag="$1@repro" dir="$RESULTS/$1@repro" n seed id out
+    local game="$1" tag="$1@repro" dir="$RESULTS/$1@repro" n id out
+    local -a envs=( '' 'PERL_HASH_SEED=0' 'PERL_HASH_SEED=0' 'PERL_HASH_SEED=1' '-u PERL_HASH_SEED' )
+    local -a ids=( '' '' B-14b B-14a B-14c )
     rm -rf "$dir"
     mkdir -p "$dir"
     : >"$dir/build.cases"
     echo "===== build $tag"
-    for n in 1 2 3; do
-        seed=0
-        if [ "$n" = 3 ]; then seed=1; fi
-        if PERL_HASH_SEED=$seed LANG=C make -s "build-$game" >"$dir/build-$n.log" 2>&1; then
+    for n in 1 2 3 4; do
+        # shellcheck disable=SC2086 # envs[n] is one or two env(1) arguments
+        if env ${envs[n]} LANG=C make -s "build-$game" >"$dir/build-$n.log" 2>&1; then
             cp game.tap "$dir/game-$n.tap"
         fi
     done
-    for n in 2 3; do
-        if [ "$n" = 2 ]; then id=B-14b; else id=B-14a; fi
+    for n in 2 3 4; do
+        id=${ids[n]}
         if [ ! -f "$dir/game-1.tap" ] || [ ! -f "$dir/game-$n.tap" ]; then
             echo "CASE $id@$game FAIL a build failed, see $dir/build-1.log and $dir/build-$n.log"
         elif out=$(cmp "$dir/game-1.tap" "$dir/game-$n.tap" 2>&1); then
             echo "CASE $id@$game PASS"
         else
-            echo "CASE $id@$game FAIL game.tap of build 1 (PERL_HASH_SEED=0) and build $n (PERL_HASH_SEED=$((n - 2))) differ: $out"
+            echo "CASE $id@$game FAIL game.tap of build 1 (${envs[1]}) and build $n (env ${envs[n]}) differ: $out"
         fi
     done >>"$dir/build.cases"
 }
@@ -247,38 +275,157 @@ tb_invalid() {
 
 # tb_external: B-18, run external. The game is made by make new-game (a
 # copy of games/minimal with Makefile.game as its Makefile); ../rage1 is a
-# clone of this repository whose main is the commit under test (HEAD) and
-# whose origin is the clone itself, so Makefile.game's checkout and pull stay
-# local (git is limited to the file protocol). B-18 passes if make build in
-# the game directory exits 0, leaves its game.tap there and ../rage1 is still
-# at that commit. Staging failures report B-18-setup instead.
-tb_external() {
-    local dir="$RESULTS/external" sha status=0
+# clone of upstream.git, a local bare repository whose main is one commit
+# (empty) ahead of the commit under test (HEAD). The clone's main is set to
+# HEAD, so a pull would move it. JSP (external/jsp) comes from jsp.git, a
+# local bare copy of this checkout's external/jsp whose main is the commit
+# HEAD records. Everything stays local: git runs with the test's own config
+# (gitconfig: file protocol allowed, the JSP URL of .gitmodules mapped to
+# jsp.git) instead of the user's and the system's, so a user alias cannot
+# hide a git command that does not exist (D-27, #242), and only the file
+# protocol is allowed. Cases:
+#   B-18   make build in the game directory exits 0, leaves its game.tap
+#          there, and ../rage1 is still at HEAD with main not pulled
+#   B-18b  make rage1-checkout of a tag that does not exist fails with its
+#          message
+#   B-18c  in a game directory with no ../rage1, make rage1-checkout clones
+#          RAGE1REPO (here the clone above) at HEAD, with external/jsp at
+#          the commit HEAD records
+#   B-18d  every RAGE1 target that Makefile.game runs (cd ... && make
+#          <target>) exists in ../rage1 (make -n)
+#   B-18e  with ../rage1 on a local branch that is not main, make
+#          rage1-checkout RAGE1_TAG=<that branch> stays on it and leaves
+#          main where it was (no checkout of main, no pull)
+#   B-18f  with ../rage1's external/jsp moved to a new commit, make
+#          rage1-checkout puts it back at the commit HEAD records
+#   B-18g  make rage1-update checks out main and pulls it (upstream's commit)
+# Staging failures report B-18-setup instead.
+tb_external() (
+    local dir="$RESULTS/external" abs root sha up rec other status=0 t targets missing
+    root=$(pwd)
     rm -rf "$dir"
     mkdir -p "$dir"
+    abs=$(realpath "$dir")
     echo "===== build external"
     sha=$(git rev-parse HEAD)
+    printf '[protocol "file"]\n\tallow = always\n[url "%s"]\n\tinsteadOf = https://github.com/jorgegv/jsp.git\n[user]\n\tname = B-18\n\temail = b18@localhost\n' \
+        "$abs/jsp.git" >"$dir/gitconfig"
+    # the repository under test is read with the default git config, as any
+    # other test; the rest only with the test's own. --update-shallow: CI
+    # checks out depth 1, and a fetch from a shallow repository otherwise
+    # rejects the ref (and still exits 0: the checks after each fetch make
+    # an incomplete staging fail)
     if ! { make -s new-game target="$dir/game" &&
-           git clone -q --no-checkout . "$dir/rage1" &&
+           git init -q --bare "$dir/upstream.git" &&
+           git -C "$dir/upstream.git" fetch -q --update-shallow "$root" HEAD:refs/heads/main &&
+           [ "$(git -C "$dir/upstream.git" rev-parse --verify -q refs/heads/main)" = "$sha" ] &&
+           rec=$(git rev-parse "HEAD:external/jsp") &&
+           git init -q --bare "$dir/jsp.git" &&
+           git -C "$dir/jsp.git" fetch -q --update-shallow "$root/external/jsp" '+refs/*:refs/src/*' &&
+           git -C "$dir/jsp.git" fetch -q --update-shallow "$root/external/jsp" HEAD:refs/src/HEAD &&
+           git -C "$dir/jsp.git" cat-file -e "$rec^{commit}" &&
+           git -C "$dir/jsp.git" update-ref refs/heads/main "$rec" &&
+           export GIT_ALLOW_PROTOCOL=file GIT_CONFIG_GLOBAL="$abs/gitconfig" GIT_CONFIG_NOSYSTEM=1 LANG=C &&
+           git -C "$dir/upstream.git" symbolic-ref HEAD refs/heads/main &&
+           git -C "$dir/jsp.git" symbolic-ref HEAD refs/heads/main &&
+           up=$(git -C "$dir/upstream.git" commit-tree "$sha^{tree}" -p "$sha" -m "B-18: upstream commit") &&
+           git -C "$dir/upstream.git" update-ref refs/heads/main "$up" &&
+           git clone -q --no-checkout "$abs/upstream.git" "$dir/rage1" &&
            git -C "$dir/rage1" checkout -q -B main "$sha" &&
-           git -C "$dir/rage1" remote set-url origin "$(realpath "$dir/rage1")" &&
-           git -C "$dir/rage1" fetch -q origin &&
            git -C "$dir/rage1" branch -q -u origin/main main; } >"$dir/setup.log" 2>&1; then
-        echo "CASE B-18-setup@external FAIL new-game or clone failed, see $dir/setup.log" >"$dir/build.cases"
+        echo "CASE B-18-setup@external FAIL new-game, staging repositories or clone failed, see $dir/setup.log" >"$dir/build.cases"
         return
     fi
     echo "CASE B-18-setup@external PASS" >"$dir/build.cases"
-    ( cd "$dir/game" && GIT_ALLOW_PROTOCOL=file LANG=C make build ) >"$dir/build.log" 2>&1 || status=$?
+
+    ( cd "$dir/game" && make build ) >"$dir/build.log" 2>&1 || status=$?
     if [ "$status" -ne 0 ]; then
         echo "CASE B-18@external FAIL make build in the game directory exit $status, see $dir/build.log"
     elif [ ! -s "$dir/game/game.tap" ]; then
         echo "CASE B-18@external FAIL make build exited 0 but left no game.tap in the game directory"
-    elif [ "$(git -C "$dir/rage1" rev-parse HEAD 2>&1)" != "$sha" ]; then
-        echo "CASE B-18@external FAIL ../rage1 is no longer at the commit under test $sha"
+    elif [ "$(git -C "$dir/rage1" rev-parse HEAD 2>&1)" != "$sha" ] ||
+         [ "$(git -C "$dir/rage1" rev-parse main 2>&1)" != "$sha" ]; then
+        echo "CASE B-18@external FAIL ../rage1 or its main is no longer at the commit under test $sha (pulled?)"
     else
         echo "CASE B-18@external PASS"
     fi >>"$dir/build.cases"
-}
+
+    status=0
+    ( cd "$dir/game" && make rage1-checkout RAGE1_TAG=no-such-tag-d27 ) >"$dir/badtag.log" 2>&1 || status=$?
+    if [ "$status" -eq 0 ]; then
+        echo "CASE B-18b@external FAIL make rage1-checkout RAGE1_TAG=no-such-tag-d27 exited 0, see $dir/badtag.log"
+    elif ! grep -q 'Git: error checking out no-such-tag-d27' "$dir/badtag.log"; then
+        echo "CASE B-18b@external FAIL make rage1-checkout exit $status without its error message, see $dir/badtag.log"
+    else
+        echo "CASE B-18b@external PASS"
+    fi >>"$dir/build.cases"
+
+    status=0
+    mkdir -p "$dir/fresh/game"
+    cp "$dir/game/Makefile" "$dir/fresh/game/"
+    ( cd "$dir/fresh/game" && make rage1-checkout RAGE1REPO="$abs/rage1" ) >"$dir/clone.log" 2>&1 || status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "CASE B-18c@external FAIL make rage1-checkout (clone) exit $status, see $dir/clone.log"
+    elif [ "$(git -C "$dir/fresh/rage1" rev-parse HEAD 2>&1)" != "$sha" ]; then
+        echo "CASE B-18c@external FAIL the new ../rage1 is not at the commit under test $sha, see $dir/clone.log"
+    elif [ ! -e "$dir/fresh/rage1/external/jsp/.git" ] ||
+         [ "$(git -C "$dir/fresh/rage1/external/jsp" rev-parse HEAD 2>&1)" != "$rec" ]; then
+        echo "CASE B-18c@external FAIL the new ../rage1's external/jsp is not at the recorded commit $rec, see $dir/clone.log"
+    else
+        echo "CASE B-18c@external PASS"
+    fi >>"$dir/build.cases"
+    rm -rf "$dir/fresh"
+
+    targets=$(grep -oE '&& make [a-z0-9-]+' "$dir/game/Makefile" | awk '{print $3}' | sort -u) || true
+    missing=""
+    for t in $targets; do
+        make -s -n -C "$dir/rage1" "$t" target_game="$abs/game" >/dev/null 2>&1 || missing="$missing $t"
+    done
+    if [ -z "$targets" ]; then
+        echo "CASE B-18d@external FAIL no 'cd ... && make <target>' line found in Makefile.game"
+    elif [ -n "$missing" ]; then
+        echo "CASE B-18d@external FAIL Makefile.game runs RAGE1 targets that do not exist:$missing"
+    else
+        echo "CASE B-18d@external PASS"
+    fi >>"$dir/build.cases"
+
+    status=0
+    { git -C "$dir/rage1" checkout -q -b b18e "$sha" &&
+      ( cd "$dir/game" && make rage1-checkout RAGE1_TAG=b18e ); } >"$dir/branch.log" 2>&1 || status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "CASE B-18e@external FAIL make rage1-checkout RAGE1_TAG=b18e exit $status, see $dir/branch.log"
+    elif [ "$(git -C "$dir/rage1" symbolic-ref -q HEAD 2>&1)" != refs/heads/b18e ] ||
+         [ "$(git -C "$dir/rage1" rev-parse main 2>&1)" != "$sha" ]; then
+        echo "CASE B-18e@external FAIL ../rage1 left branch b18e, or its main moved from $sha (checkout of main or pull)"
+    else
+        echo "CASE B-18e@external PASS"
+    fi >>"$dir/build.cases"
+
+    status=0
+    # a new commit on top of the recorded one: CI checks submodules out with
+    # depth 1, so the recorded commit's parent may not exist
+    { other=$(git -C "$dir/rage1/external/jsp" commit-tree "$rec^{tree}" -p "$rec" -m "B-18f: other commit") &&
+      git -C "$dir/rage1/external/jsp" checkout -q --detach "$other" &&
+      ( cd "$dir/game" && make rage1-checkout RAGE1_TAG=b18e ); } >"$dir/submodule.log" 2>&1 || status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "CASE B-18f@external FAIL moving external/jsp or make rage1-checkout exit $status, see $dir/submodule.log"
+    elif [ "$(git -C "$dir/rage1/external/jsp" rev-parse HEAD 2>&1)" != "$rec" ]; then
+        echo "CASE B-18f@external FAIL make rage1-checkout left external/jsp off the recorded commit $rec"
+    else
+        echo "CASE B-18f@external PASS"
+    fi >>"$dir/build.cases"
+
+    status=0
+    ( cd "$dir/game" && make rage1-update ) >"$dir/update.log" 2>&1 || status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "CASE B-18g@external FAIL make rage1-update exit $status, see $dir/update.log"
+    elif [ "$(git -C "$dir/rage1" symbolic-ref -q HEAD 2>&1)" != refs/heads/main ] ||
+         [ "$(git -C "$dir/rage1" rev-parse HEAD 2>&1)" != "$up" ]; then
+        echo "CASE B-18g@external FAIL make rage1-update did not leave ../rage1 on main at upstream's $up"
+    else
+        echo "CASE B-18g@external PASS"
+    fi >>"$dir/build.cases"
+)
 
 # tb_forced <game> <48|128> <build|reject> [regex]: B-21, run
 # <game>@build<target>: make build<target> of games/<game>. "reject": make
@@ -358,6 +505,11 @@ tb_forced_nobuild() {
 
 rc=0
 
+case "$PART" in
+    ''|native|variants) ;;
+    *) tl_err "PART must be native or variants (or unset for every run): '$PART'"; exit 1 ;;
+esac
+
 if [ "$NOBUILD" = 1 ]; then
     if [ "$FULL" != 1 ]; then
         tl_err "NOBUILD=1 only boots B-21's forced builds: it needs FULL=1"
@@ -368,12 +520,19 @@ if [ "$NOBUILD" = 1 ]; then
     exit $rc
 fi
 
-for game in $(ls -1 games); do
-    if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
-    tb_build "$game" make -s "build-$game"
-    if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi
-    tb_account "$game"
-done
+if [ "$PART" != variants ]; then
+    for game in $(ls -1 games); do
+        if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
+        tb_build "$game" make -s "build-$game"
+        if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi
+        tb_account "$game"
+    done
+fi
+
+if [ "$PART" = native ]; then
+    tl_summary || rc=1
+    exit $rc
+fi
 
 for game in $RELEASE_GAMES; do
     if tb_stage_release "$game"; then
@@ -383,6 +542,21 @@ for game in $RELEASE_GAMES; do
         rc=1
     fi
     tb_account "$game@release"
+done
+
+for game in $NOWEAPON_GAMES; do
+    if tb_stage_noweapon "$game"; then
+        tb_build "$game@noweapon" make -s build target_game="$RESULTS/$game@noweapon/game"
+        # the case proves nothing if the staged hero still has a weapon
+        if grep -q 'BUILD_FEATURE_HERO_HAS_WEAPON' build/generated/features.h 2>/dev/null; then
+            tl_err "$game@noweapon: features.h still defines BUILD_FEATURE_HERO_HAS_WEAPON"
+            rc=1
+        fi
+    else
+        echo "CASE B-01@$game@noweapon FAIL staging failed (copy of games/$game, or no hero BULLET line to remove): see the ERROR line above" >"$RESULTS/$game@noweapon/build.cases"
+        rc=1
+    fi
+    tb_account "$game@noweapon"
 done
 
 rm -rf "$RESULTS/template"
@@ -414,7 +588,7 @@ tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*ZX_TARGET[[:space:]]+)128$/\
 tb_invalid B-03@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' build \
     'ZX_TARGET must be configured'
 tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' data \
-    'ZX_TARGET'
+    'Game Config: ZX_TARGET not defined, it must be set to 48 or 128'
 tb_account invalid
 
 tb_external

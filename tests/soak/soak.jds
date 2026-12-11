@@ -21,9 +21,12 @@
 ;                 that holds whatever limit #175 decides for INC_LIVES
 ;   P-05-bullets  active_bullets <= BULLET_MAX_BULLETS
 ;   P-05-area     hero inside HERO_MOVE_XMIN..XMAX, YMIN..YMAX (datagen's
-;                 limits; the engine's right/bottom limits are one pixel
-;                 inside them, D-07 / #169, so that question cannot trip it)
+;                 limits; the engine stops the hero exactly at them since
+;                 D-07 was fixed by #169)
 ;   P-05-enemies  enemies_alive + enemies_killed <= GAME_NUM_TOTAL_ENEMIES
+;                 (the enemies active at game start since #174: the bound
+;                 assumes no ACTIVE=0 enemy gets enabled, true for every
+;                 game in games/)
 ; and P-05 itself: SOAK_END reached with no guard hit (a guard stops the run:
 ; exit 3, every case unreported). Its line carries the run's counts.
 ; No case passes vacuously: at SOAK_END, if no game started (ev_games 0) or
