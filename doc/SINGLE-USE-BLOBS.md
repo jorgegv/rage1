@@ -105,6 +105,11 @@ RUN_ADDRESS.
   restores the border from BORDCR (0x5C48) once, after its last load.
   BREAK during a load still aborts it: the loader returns to BASIC
   (`to_basic`), without the "D BREAK - CONT repeats" report.
+  Before, the ISR could run after every load, and for the whole swap or
+  decompression of the first SUB, which ran before the first `di`: on 128K
+  it then wrote FRAMES (0x5C78) into a SUB loaded at 0x5B00 and covering
+  it, before that SUB ran (#274).  48K is not affected: there SUBs are
+  loaded at 0xC000 or above, away from the system variables.
 
 - The stack (#275).  The BASIC loader's `CLEAR` (24063 on 48K, 32768 on
   128K) leaves the BASIC stack right below the ASM loader (0x5E00 on 48K,

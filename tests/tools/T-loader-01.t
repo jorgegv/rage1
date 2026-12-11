@@ -32,6 +32,10 @@
 #    RUN_ADDRESS (default ORG_ADDRESS, default LOAD_ADDRESS): a compressed
 #    SUB is first decompressed from LOAD to ORG; an uncompressed SUB with
 #    ORG != LOAD is swapped from LOAD to ORG before and back after the call;
+#    interrupts are disabled at every swap and decompression too, so the
+#    ROM ISR cannot write the system variables into a SUB loaded over them
+#    (128K: 0x5B00-0x5C7A) before it runs (D-126, #274: the first SUB's swap
+#    or decompression ran with the interrupts the last load had enabled);
 #  - finally a jump, with interrupts disabled, to the main binary;
 #  - bswitch is present only on 128K, memswap only if a SUB is swapped,
 #    dzx0_standard only if a SUB is compressed; to_basic always;
@@ -109,8 +113,8 @@ sub trace {
             $check = 1;
             $di = 0 if defined $ld_bytes;	# the ROM's LD_BYTES returns with interrupts enabled
         }
-        elsif ( $line eq 'call memswap' )                { push @t, [ 'swap', $r{'hl'}, $r{'de'}, $r{'bc'} ] }
-        elsif ( $line eq 'call dzx0_standard' )          { push @t, [ 'dzx0', $r{'hl'}, $r{'de'} ] }
+        elsif ( $line eq 'call memswap' )                { push @t, [ 'swap', $r{'hl'}, $r{'de'}, $r{'bc'}, $di ] }
+        elsif ( $line eq 'call dzx0_standard' )          { push @t, [ 'dzx0', $r{'hl'}, $r{'de'}, $di ] }
         elsif ( $line =~ /^call (\S+)$/ )                { push @t, [ 'run', num( $1 ), $di ] }
         elsif ( $line =~ /^jp (\S+)$/ )                  { push @t, [ 'jp', num( $1 ), $di ]; $done = 1 }
         else                                             { push @t, [ 'unexpected', $line ] }
@@ -143,9 +147,9 @@ sub expected {
         my $org = num( $s->{'org'} // $s->{'load'} );
         my $run = num( $s->{'run'} // $s->{'org'} // $s->{'load'} );
         if ( $s->{'compress'} ) {
-            push @t, [ 'dzx0', $load, $org ], [ 'run', $run, 1 ];
+            push @t, [ 'dzx0', $load, $org, 1 ], [ 'run', $run, 1 ];
         } elsif ( $load != $org ) {
-            push @t, [ 'swap', $load, $org, $s->{'size'} ], [ 'run', $run, 1 ], [ 'swap', $load, $org, $s->{'size'} ];
+            push @t, [ 'swap', $load, $org, $s->{'size'}, 1 ], [ 'run', $run, 1 ], [ 'swap', $load, $org, $s->{'size'}, 1 ];
         } else {
             push @t, [ 'run', $run, 1 ];
         }
@@ -166,6 +170,8 @@ sub loader_ok {
     my ( $org, $trace, $labels ) = trace( $res->{'asm'} );
     is( $org, $o{'target'} == 128 ? 0x8000 : 0x5E00, "$name: org" );
     is_deeply( $trace, expected( %o ), "$name: load order, sizes, addresses and SUB code paths" );
+    is_deeply( [ grep { $_->[0] =~ /^(?:swap|dzx0|run)$/ and not $_->[-1] } @$trace ], [],
+        "$name: interrupts disabled at every swap, decompression and SUB call (D-126, #274)" );
     my @subs = @{ $o{'subs'} || [] };
     my %want = (
         bswitch		=> $o{'target'} == 128,
