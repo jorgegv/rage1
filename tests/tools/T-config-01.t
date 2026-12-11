@@ -42,6 +42,8 @@ is_deeply( $cfg->{'interrupts_128'},
     { iv_table_addr => '0x8000', isr_vector_byte => '0x81', isr_vector_address => '0x8181', base_code_address => '0x8184' },
     'interrupts_128: the active block, values as written' );
 
+is_deeply( $cfg->{'codeset_valid_banks'}, [ 6 ], 'codeset_valid_banks: bank 6 (codeset 0 only)' );
+
 # banked_functions: compared with the "- name:" lines of the file itself
 open( my $fh, '<', "$root/etc/rage1-config.yml" ) or die "rage1-config.yml: $!";
 my @names = map { /^\s+- name:\s+(\w+)\s*$/ ? $1 : () } <$fh>;
