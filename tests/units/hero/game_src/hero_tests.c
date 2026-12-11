@@ -406,7 +406,7 @@ static void observe( void ) {
 enum {
     P_RIGHT_LIMIT, P_LEFT_LIMIT, P_UP_LIMIT, P_DOWN_LIMIT, P_DIAG_UR, P_DIAG_DL,
     P_OBST_R, P_OBST_L, P_OBST_D, P_OBST_U, P_CORNER,
-    P_WRAP_R, P_WRAP_L, P_WRAP_U, P_WRAP_UL,
+    P_WRAP_R, P_WRAP_L, P_WRAP_U, P_WRAP_UL, P_DIAG_W31,
     P_ITEM, P_ITEM_R, P_ITEM_D	// in the order of item[], last
 };
 
@@ -429,6 +429,11 @@ static const struct phase_s phases[] = {
     { P_WRAP_L,		K_LEFT,			1, 3, 40 },
     { P_WRAP_U,		K_UP,			1, 60, 3 },
     { P_WRAP_UL,	K_UP | K_LEFT,		1, 3, 3 },
+    // U-hero-04-wrap (D-123): down+left from (20, 156), x between the
+    // diagonal step (16.97 px) and the straight one (24 px), its rows next
+    // to wall W31 at the other side of the screen: it moves to (3.03, 160),
+    // then to (0, 160)
+    { P_DIAG_W31,	K_DOWN | K_LEFT,	1, 20, 156 },
 #else
     { P_RIGHT_LIMIT,	K_RIGHT,		1, 101, 41 },
     { P_LEFT_LIMIT,	K_LEFT,			0, 0, 0 },	// direct switch
@@ -564,6 +569,14 @@ static void phase_end( void ) {
             chk16( C03, HY, YMIN * 256U, 37 );
             chk16( C03, moves, 1, 38 );
             break;
+        // U-hero-04-wrap: the left part of the move is checked where the
+        // diagonal step takes the hero (column 0), not past x 0 (column 31,
+        // wall W31): it reaches the left limit in two moves
+        case P_DIAG_W31:
+            chk16( C04, HX, XMIN * 256U, 30 );
+            chk16( C04, HY, YMAX_A * 256U, 31 );
+            chk16( C04, moves, 2, 32 );
+            break;
 #endif
         default:
             break;
@@ -608,6 +621,9 @@ static void report_all( void ) {
     acc_checks( C02 );
     acc_checks( C03 );
     rt_case_end();
+    // U-hero-04-wrap: the diagonal phase (C04), and the hero never
+    // overlaps an obstacle
+    report( C04, "U-hero-04-wrap" );
 #else
     report( C01, "U-hero-01" );
     report( C02, "U-hero-02" );

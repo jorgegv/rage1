@@ -1463,7 +1463,7 @@ hit on enemies below y 100 fails check 20.
 | U-hero-01 | P1 | scn | each direction: every position change equals the configured step (integer, and 8.8 fixed point for `frac_step`, e.g. 1.5 px), or a shorter step ending exactly at the game-area limit — in-guest per-iteration oracle |
 | U-hero-02 | P1 | scn | diagonal moves use the diagonal steps (`HSTEP_DIAG/VSTEP_DIAG`); over a long run the speed magnitude equals the single-axis speed within 1 px |
 | U-hero-03 | P1 | scn | game-area clamping: the hero reaches exactly `LEFT*8` and `TOP*8`, and exactly datagen's `HERO_MOVE_XMAX/YMAX` on the right and bottom, the hero flush with the area's last pixel (D-07, fixed by #169; case `U-hero-03-rb`, Q6d); `U-hero-03-wrap` (`wide`: `GAME_AREA TOP=0 LEFT=0 RIGHT=31`, steps wider than the hero): a step that would take the hero past a screen edge stops it at the limit instead of wrapping it around to the other side (D-110) |
-| U-hero-04 | P1 | scn | obstacles block movement on each side and diagonally into corners |
+| U-hero-04 | P1 | scn | obstacles block movement on each side and diagonally into corners; `U-hero-04-wrap` (`wide`): a diagonal move is checked for obstacles where its diagonal step takes the hero, not one straight step away, past the screen edge at the other side of the row (D-123) |
 | U-hero-05 | P2 | scn | animation: the visible frame (`last_frame_ptr`) advances every `delay` moves and does not change while blocked (the internal `current_frame` keeps counting with input, by design); sequence restarts on direction change; steady frame set once when input stops |
 | U-hero-06 | P2 | scn | a warp before the hero's first move still draws a valid hero frame (D-08) |
 | U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09, fixed by #170; Q6e) |
@@ -1546,6 +1546,14 @@ stops. Before #267's fix (wide@48:sp1, host build) the run stopped at
 frame 229 on the code-write guard (§3.7: an SP1 write into
 `code_compiler` at 0x6D6B, PC 0xB289), so the case was not reported
 (MISSING).
+`U-hero-04-wrap` (`wide`, @48:sp1 and @128:sp1; D-123): a fifth phase,
+down+left from (20, 156), x between the diagonal step (16.97 px) and the
+straight one (24 px), its rows (20-21 after the first move) next to wall
+W31 (row 20, column 31, inside `wide`'s game area only): the hero must
+reach (0, 160) in two moves (3.03, then 0); the hero never overlaps an
+obstacle (as U-hero-04). Before #292's fix (wide@48:sp1, host build)
+the case failed, `check=30 got=5120` (2 checks failed): the hero did not
+leave x 20, the straight step's check having read W31 at column 31.
 
 ### 6.5 `damage`
 
@@ -3763,6 +3771,7 @@ D-53 (§1).
 | D-109 | hero | The tile checks (items, crumbs, HARMFUL cells) miss a partial overlap on the hero's right and bottom sides: `hero_check_tiles_below()` checks `HERO_SPRITE_HEIGHT >> 3` × `HERO_SPRITE_WIDTH >> 3` cells from the hero's top left cell (2×2 for a 16×16 hero), while a hero off the cell grid overlaps one more column and row, so it can move up to 7 px into an item or HARMFUL cell with no contact; SP1 and JSP the same since #234 | code; run (U-hero-09 on 48:sp1, host build: the right-side pickup 4 iterations after the first 1 px overlap, `check=2 got=4`, and the bottom-side check failed too); fixed (#264: the cell range is the hero's pixel extent, first cell `x >> 3`, last `(x + w - 1) >> 3`, up to 3×3 cells for a 16×16 hero) | U-hero-09 |
 | D-110 | bullet / hero | With a game area that reaches a screen edge, two positions wrap around in a byte or in 8.8 fixed point. (1) `bullet_add()` (`engine/banked_code/common/bullet.c`) stored the start of a bullet in the `uint8_t` position: fired right from the hero at the right limit with `RIGHT=31` it started at x 256 = 0 and flew from the left edge; fired left at `LEFT=0` or up at `TOP=0` (hero at x or y below the bullet size) it started at 256 − 8 or so, at the other side (up: y 248, its spawn obstacle check reading row 31, past the 24-row tile type map); fired down at `BOTTOM=23` its spawn check read row 24. (2) `hero_animate_and_move()` (`engine/banked_code/common/hero.c`) computes the new position in 8.8 in `uint16_t`: with `RIGHT=31` and a step wider than the hero, a step from just short of the limit passed 0xFFFF, wrapped to a small x and passed the `>= 256 * allowed` check; with `LEFT=0` or `TOP=0` any step larger than the hero's x or y went below 0 and landed near 255. No game in `games/` has such an area (or such steps); datagen accepts them; found in the #169 review; #267 | run (`U-bullet-03-start`, right31@48:sp1 and topbot@48:sp1, host build: `check=50 got=1`, a bullet from each of the four shots; `U-hero-03-wrap`, wide@48:sp1: the run stopped at frame 229 on the code-write guard, an SP1 write into `code_compiler`); fixed (#267: a bullet whose start box is outside the game area is not shot, the shot is still fired (`E_BULLET_WAS_SHOT`); the hero's new position is checked for a wrap (a right/down step that ends below the old position, a left/up one above it) and clamped at the limit. Both only when the game area and the steps make the wrap possible (`#if` on `GAME_AREA_*`, `BULLET_SPRITE_*`, `HERO_MOVE_*`), no code otherwise) | U-bullet-03-start, U-hero-03-wrap |
 | D-111 | loadertool / mapgen | A `KEY=VALUE` value containing `=` is cut at the second `=` without a message, as in datagen before #187 (D-46): `tools/loadertool.pl:106` (`SINGLE_USE_BLOB`), `tools/mapgen.pl:648` (MAPDEF screen metadata, e.g. `title=`) and `:2184` (`GAME_CONFIG` `CRUMB_TYPE`) use `split( /=/ )`, so `NAME=a=b` is read as `NAME=a`; loadertool and datagen read the same `SINGLE_USE_BLOB` line, so for such a value they disagreed; found reviewing #187; #272 | code; fixed (#272: the three sites split on the first `=` only, `split( /=/, $_, 2 )`, as datagen does. No game or fixture has a value with `=`; the 13 test games build to the same output) | T-loader-01, T-mapgen-02 |
+| D-123 | hero | `hero_can_move_in_direction()` (`engine/banked_code/common/hero.c`) checked a move for obstacles one straight step (`dx`/`dy`) away, also for a diagonal move, whose step (`dx_diag`/`dy_diag`) is shorter: a diagonal move next to an obstacle was refused although the diagonal step does not reach it. With `GAME_AREA LEFT=0` and the hero's x between the two steps, the straight step went below x 0 and the check read column 31, at the other side of the screen (`TOP=0` with an up diagonal: rows 29-31, past the tile type map). No game in `games/` has `LEFT=0` or `TOP=0`; found while fixing #267; #292 | run (`U-hero-04-wrap`, wide@48:sp1, host build: `check=30 got=5120`, the hero stayed at x 20); fixed (#292: `hero_can_move_in_direction()` checks the new position `hero_animate_and_move()` computed, with the step it applies) | U-hero-04-wrap |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
@@ -4125,7 +4134,7 @@ sections named in each heading.
 - [ ] U-hero-01 Step per direction, integer and fixed point
 - [ ] U-hero-02 Diagonal steps and speed
 - [ ] U-hero-03 Game-area clamping (D-07, fixed by #169); `-wrap` (D-110, fixed by #267)
-- [ ] U-hero-04 Obstacles block movement
+- [ ] U-hero-04 Obstacles block movement; `-wrap` (D-123, fixed by #292)
 - [ ] U-hero-05 Animation frames and sequences
 - [ ] U-hero-06 Warp before first move draws a frame (D-08)
 - [ ] U-hero-07 Tile checks at the current cell (D-09, fixed by #170)
