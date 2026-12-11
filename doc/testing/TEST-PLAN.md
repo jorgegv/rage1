@@ -3472,8 +3472,9 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     the native builds took 966-1314 s and the other runs 1075-1336 s
     (`default@repro` 396-497 s and `minimal@repro` 231-277 s are the
     largest), so with tier T on the `native` side each job carries
-    about 17-23 min. Measured on CI: MEASURED-TIMES-PLACEHOLDER
-    (filled in after the first run of the split jobs).
+    about 17-23 min. Measured on CI, first run of the split jobs (run
+    48627960863, commit 7448379e, 2026-12-10; job wall times, setup
+    included): `native` 19 min 29 s, `variants` 23 min 58 s.
 - **`test-emu` as built** (task 22, #145): `.github/workflows/test-emu.yaml`,
   triggered like `test-fast` (`push` and `pull_request` on all branches,
   `workflow_dispatch`), `permissions: contents: read`. Two jobs, as in
