@@ -41,6 +41,11 @@ void init_program(void) {
    init_codesets();
 #endif
 
+#ifdef	BUILD_FEATURE_CODESETS_48
+   // 48K: the codeset assets structure is home data (datagen)
+   codeset_assets = &all_codeset_assets;
+#endif
+
 #ifdef BUILD_FEATURE_ZX_TARGET_128
    // this must be called after datasets have been initialized
    init_banked_code();

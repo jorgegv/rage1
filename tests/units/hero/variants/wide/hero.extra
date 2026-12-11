@@ -1,0 +1,4 @@
+	// U-hero-03-wrap (D-110): steps wider than the hero (16 px), the
+	// diagonal ones too (24 * cos 45 = 16.97 px)
+	HSTEP		24
+	VSTEP		24
