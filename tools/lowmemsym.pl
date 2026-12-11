@@ -48,3 +48,6 @@ foreach my $sym ( @symbols ) {
 }
 
 print ( $errors ? "\n" : "OK\n" );
+
+# a symbol above 0xC000 fails the build
+exit( $errors ? 1 : 0 );

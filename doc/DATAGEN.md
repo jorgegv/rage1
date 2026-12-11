@@ -291,7 +291,10 @@ END_SCREEN
 
 * `DATASET`: the number of the dataset where the screen should go.  It can
 be an integer number starting at 0, or the special name `home`. If no
-dataset is defined for a screen, the default value `home` is used.
+dataset is defined for a screen, the default value `home` is used.  This
+default (and `home`) only applies to 48K games, where all screens go to the
+home dataset anyway: in a 128K game every `SCREEN` needs a numeric
+`DATASET`, and datagen stops with an error if one has none or has `home`.
 
 * `TITLE`: an optional title for the screen that can be used in the game.
 The title must be enclosed between double quotes ("")
@@ -638,13 +641,16 @@ END_GAME_CONFIG
 
 * `CUSTOM_CHARSET`: allows to specify a custom character set for the game.
   Arguments:
-  * `FILE`: the file with character data, 8 bytes per character.  It must be
-  exactly 768 bytes long (CH8 format)
+  * `FILE`: the file with character data, 8 bytes per character.  It is
+  usually 768 bytes long (CH8 format, chars 32 to 127; see `RANGE`)
   * `RANGE`: (optional) two integer values seperated by a dash (e.g. 
   32-90).  Restricts the character range that will be replaced by the custom
   character set.  Only the data for the replaced chars will be included in
   the final game, so this is a way for reducing memory usage for the font if
-  you are not using all characters in your game texts.
+  you are not using all characters in your game texts.  The file's first
+  glyph is char 32, so the range must be MIN-MAX with 32 <= MIN <= MAX <=
+  255.  A MAX above 127 needs a file longer than 768 bytes: 8 bytes per char
+  from 32 to MAX.
 
 * `SCREEN`: screen related settings. Arguments:
   * `INITIAL`: sets the initial screen for the game
@@ -693,7 +699,8 @@ END_GAME_CONFIG
     (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside. If not
     specified, or we are compiling for 48K model, all GAME_FUNCTIONs will go
-    into lowmem area
+    into lowmem area.  The value must be `home` or a valid CODESET number;
+    any other value is an error
 
 * `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`:
 definitions for the different screen areas used by the game.  All of then
@@ -755,7 +762,8 @@ including different data pieces.  Arguments:
     not specified, or we are compiling for 48K model, it will go into lowmem
     area.  In a codeset, the engine calls it through a home stub generated
     by datagen, which pages the codeset in, passes the `struct crumb_info_s *`
-    on and pages the previous bank back
+    on and pages the previous bank back.  The value must be `home` or a
+    valid CODESET number, as for `GAME_FUNCTION`; any other value is an error
 
 * `TRACKER`: enables a music tracker in your game.  Currently Arkos 2 and
   Vortex trackers are supported, but other trackers can be easily integrated
