@@ -366,6 +366,23 @@ static void observe( void ) {
     check_axis( c, prev_y, y, dy_dir, diag ? DIAG_Y : STEP_Y,
         YMIN * 256U, YMAX_A * 256U, 11 );
 
+#ifdef TEST_VARIANT_wide
+    // U-hero-03-wrap: a move the wrong way on an axis with input is a wrap
+    // (check_axis() may miss it: its old +- step wraps in 16 bits too). Got:
+    // the new position, want: the old one. The hero is put back before it
+    // is drawn there (past the screen edge, where SP1 writes outside the
+    // screen), so that the run goes on to the end of the phase
+    if ( ( dx_dir > 0 && x < prev_x ) || ( dx_dir < 0 && x > prev_x ) ||
+            ( dy_dir > 0 && y < prev_y ) || ( dy_dir < 0 && y > prev_y ) ) {
+        chk16( C03, x, prev_x, 40 );
+        chk16( C03, y, prev_y, 41 );
+        HX = prev_x;
+        HY = prev_y;
+        game_state.hero.position.xmax = HXI + HERO_W - 1;
+        game_state.hero.position.ymax = HYI + HERO_H - 1;
+    }
+#endif
+
     // diagonal speed: full diagonal steps on both axes, up to the first
     // move that is not one
     if ( diag && diag_counting ) {
@@ -524,22 +541,28 @@ static void phase_end( void ) {
             break;
 #ifdef TEST_VARIANT_wide
         // U-hero-03-wrap: stopped at the limit (got: where it is), the
-        // other axis unchanged
+        // other axis unchanged, after one move: each phase starts one step
+        // or less short of its limit (a hero that wraps keeps moving, up
+        // to the 40-move cap)
         case P_WRAP_R:
             chk16( C03, HX, XMAX_A * 256U, 30 );
             chk16( C03, HY, 40 * 256U, 31 );
+            chk16( C03, moves, 1, 38 );
             break;
         case P_WRAP_L:
             chk16( C03, HX, XMIN * 256U, 32 );
             chk16( C03, HY, 40 * 256U, 33 );
+            chk16( C03, moves, 1, 38 );
             break;
         case P_WRAP_U:
             chk16( C03, HY, YMIN * 256U, 34 );
             chk16( C03, HX, 60 * 256U, 35 );
+            chk16( C03, moves, 1, 38 );
             break;
         case P_WRAP_UL:
             chk16( C03, HX, XMIN * 256U, 36 );
             chk16( C03, HY, YMIN * 256U, 37 );
+            chk16( C03, moves, 1, 38 );
             break;
 #endif
         default:
