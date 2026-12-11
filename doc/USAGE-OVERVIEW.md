@@ -84,7 +84,15 @@ add https://github.com/jorgegv/rage1.git rage1`: git turns the existing
   `make RAGE1DIR=../rage1 build` (or `export RAGE1DIR=../rage1`).
 
 Builds never clone, check out or pull RAGE1: they build the RAGE1 that is
-there.
+there. Whichever RAGE1 it is, it must be a version with this game build
+schema: the merge of issue #287 or later. Every release up to and including
+RELEASE_0_6_0 is older: its `Makefile.game` is the old file that was copied
+into each game. With the two-line `Makefile` it stops ("No rule to make
+target 'Makefile.custom'") or, if the game has a `Makefile.custom`, ignores
+`rage1` and checks out, clones or builds in `../rage1` instead (see the
+migration note below).
+
+Paths with spaces in the game or RAGE1 directory are not supported.
 
 ### z88dk version
 
@@ -110,13 +118,21 @@ Then `make build` in the game directory, just as when building the game for
 the first time. Your game will be compiled with the new version of the
 library!
 
+The `<tag-or-commit>` must have this game build schema (the merge of #287 or
+later): checking out RELEASE_0_6_0 or an older tag breaks the build with the
+two-line `Makefile`.
+
 You can also build any game from inside RAGE1 with `make build
 target_game=<game_directory>`; that is how RAGE1's own test games are built.
 
 ### Migrating a game created with an older RAGE1
 
 Games created before this schema have a copy of an old `Makefile.game` as
-their `Makefile`, and use a shared `../rage1` clone. To migrate one:
+their `Makefile`, and use a shared `../rage1` clone. The two-line `Makefile`
+only works with a RAGE1 version that has this schema (the merge of #287 or
+later), so migrate a game only when it moves to such a version. A game that
+must stay on an older RAGE1 version (RELEASE_0_6_0 or older) keeps its old
+`Makefile` and its `../rage1` layout. To migrate one:
 
 1. Replace the game's `Makefile` with the two lines above (`RAGE1DIR ?=
    rage1` and `include $(RAGE1DIR)/Makefile.game`). Keep your
@@ -124,8 +140,8 @@ their `Makefile`, and use a shared `../rage1` clone. To migrate one:
    `rage1-clone`, `rage1-checkout` and `rage1-update` targets are gone: the
    submodule's commit is the pin.
 
-2. Add RAGE1 as a submodule of the game, and check out the version you
-   were using:
+2. Add RAGE1 as a submodule of the game, and check out a version with this
+   schema (the merge of #287 or later; not RELEASE_0_6_0 or an older tag):
 
    ```
    git submodule add https://github.com/jorgegv/rage1.git rage1
@@ -135,7 +151,8 @@ their `Makefile`, and use a shared `../rage1` clone. To migrate one:
    ```
 
 Or keep using the shared `../rage1` clone with `make RAGE1DIR=../rage1
-build`.
+build`, after step 1: that clone must also be at a version with this schema
+(the merge of #287 or later).
 
 ## Game Entities
 
