@@ -210,6 +210,7 @@ sub read_input_data {
     # read and process input
     my $screen_patching = 0;
     my $pending_split_lines;
+    my $pending_line;		# line of the last '\' continuation
 
     # where the current block was opened, to report it if it is left open
     my $block_begin;
@@ -249,6 +250,7 @@ sub read_input_data {
             if ( $line =~ /\\$/ ) {
                 $line =~ s/\\$//g;	# remove trailing '\' char
                 $pending_split_lines = $line;
+                $pending_line = $current_line;
                 next;
             }
 
@@ -1227,7 +1229,12 @@ sub read_input_data {
             $input_errors++;
             $state = 'NONE';
             $screen_patching = 0;
+        } elsif ( defined( $pending_split_lines ) ) {
+            # and so must a '\' continuation (inside a block, the error above covers it)
+            warn "Syntax error: $file, line $pending_line: '\\' line continuation at the end of the file\n";
+            $input_errors++;
         }
+        $pending_split_lines = undef;
 
         # do accounting and show progress
         $num_files_read++;

@@ -16,7 +16,7 @@
 // (and wait for the steady frame), then put the hero at a start position
 // (hero_set_position_x/y, as the warp code does), then holds its keys until
 // the hero has stopped (STILL_N moves of the engine without a position
-// change) or, for the item phase, until the item is grabbed.
+// change) or, for the item phases, until the phase's item is grabbed.
 //
 // Every iteration is checked against the previous one (TEST-PLAN.md 3.8):
 // the hook runs after do_hero_actions(), and hero_animate_and_move() ran in
@@ -97,10 +97,17 @@
 #define C_X1		199
 #define C_Y0		152
 #define C_Y1		167
-#define ITEM_X0		224	// item: col 28, row 14
-#define ITEM_X1		231
-#define ITEM_Y0		112
-#define ITEM_Y1		119
+// items, 1x1 cells: top left corner and inventory mask (U-hero-07: Gem;
+// U-hero-09: GemR and GemD)
+#define NUM_ITEMS	3
+static const struct {
+    uint16_t mask;
+    uint8_t x0, y0;
+} item[ NUM_ITEMS ] = {
+    { INVENTORY_ITEM_GEM, 224, 112 },	// col 28, row 14
+    { INVENTORY_ITEM_GEMR, 112, 16 },	// col 14, row 2
+    { INVENTORY_ITEM_GEMD, 32, 80 },	// col 4, row 10
+};
 
 // Start positions (game_data/map/*.gdata, flow/Screen01.gdata)
 #define S1_X		40	// Screen01 STARTUP_XPOS/YPOS
@@ -235,9 +242,9 @@ static uint8_t *vis;
 static uint8_t diag_counting, diag_n;
 static uint32_t diag_sx, diag_sy;
 
-// item (U-hero-07)
-static uint8_t item_overlap_seen, item_grabbed;
-static uint16_t item_overlap_iter, item_grab_iter;
+// items (U-hero-07, U-hero-09)
+static uint8_t item_overlap_seen[ NUM_ITEMS ], item_grabbed[ NUM_ITEMS ];
+static uint16_t item_overlap_iter[ NUM_ITEMS ], item_grab_iter[ NUM_ITEMS ];
 
 static void snapshot( void ) {
     prev_x = HX;
@@ -298,7 +305,7 @@ static void check_animation( void ) {
 static void observe( void ) {
     uint16_t x, y, n;
     int8_t dx_dir, dy_dir;
-    uint8_t diag, c;
+    uint8_t diag, c, i;
 
     iter++;
     x = HX;
@@ -315,15 +322,17 @@ static void observe( void ) {
     chk16( C01, game_state.hero.position.xmax, HXI + HERO_W - 1, 1 );
     chk16( C01, game_state.hero.position.ymax, HYI + HERO_H - 1, 2 );
 
-    // item (U-hero-07): first iteration whose position overlaps the item
-    // cell, and the iteration of the pickup
-    if ( ! item_overlap_seen && boxes_overlap( HXI, HYI, ITEM_X0, ITEM_Y0, ITEM_X1, ITEM_Y1 ) ) {
-        item_overlap_seen = 1;
-        item_overlap_iter = iter;
-    }
-    if ( ! item_grabbed && game_state.inventory.owned_items ) {
-        item_grabbed = 1;
-        item_grab_iter = iter;
+    // items (U-hero-07, U-hero-09): first iteration whose position
+    // overlaps the item cell, and the iteration of the pickup
+    for ( i = 0; i < NUM_ITEMS; i++ ) {
+        if ( ! item_overlap_seen[ i ] && boxes_overlap( HXI, HYI, item[ i ].x0, item[ i ].y0, item[ i ].x0 + 7, item[ i ].y0 + 7 ) ) {
+            item_overlap_seen[ i ] = 1;
+            item_overlap_iter[ i ] = iter;
+        }
+        if ( ! item_grabbed[ i ] && ( game_state.inventory.owned_items & item[ i ].mask ) ) {
+            item_grabbed[ i ] = 1;
+            item_grab_iter[ i ] = iter;
+        }
     }
 
     // a screen switch (the warp) moves the hero without input
@@ -368,7 +377,8 @@ static void observe( void ) {
 
 enum {
     P_RIGHT_LIMIT, P_LEFT_LIMIT, P_UP_LIMIT, P_DOWN_LIMIT, P_DIAG_UR, P_DIAG_DL,
-    P_OBST_R, P_OBST_L, P_OBST_D, P_OBST_U, P_CORNER, P_ITEM
+    P_OBST_R, P_OBST_L, P_OBST_D, P_OBST_U, P_CORNER,
+    P_ITEM, P_ITEM_R, P_ITEM_D	// in the order of item[]
 };
 
 struct phase_s {
@@ -391,7 +401,11 @@ static const struct phase_s phases[] = {
     { P_OBST_U,		K_UP,			1, 200, 159 },	// B from below
     { P_CORNER,		K_DOWN | K_RIGHT,	1, 160, 120 },	// corner of B and C
 #ifdef TEST_VARIANT_int_step
-    { P_ITEM,		K_UP,			1, 220, 136 },	// item from below
+    { P_ITEM,		K_UP,			1, 220, 136 },	// Gem from below
+    // odd start positions, so that the first overlap is 1 px, off the cell
+    // grid: x 97 (right side over x 112), y 65 (bottom side over y 80)
+    { P_ITEM_R,		K_RIGHT,		1, 81, 12 },	// GemR from the left
+    { P_ITEM_D,		K_DOWN,			1, 28, 49 },	// GemD from above
 #endif
 };
 #define NUM_PHASES	( sizeof( phases ) / sizeof( phases[ 0 ] ) )
@@ -531,8 +545,19 @@ static void report_all( void ) {
     // first overlaps its cell (got: the delay in iterations). D-09, fixed
     // by #170
     rt_case_begin( "U-hero-07" );
-    rt_check( item_overlap_seen && item_grabbed, 1 );
-    rt_check_eq16( item_grab_iter - item_overlap_iter, 0, 2 );
+    rt_check( item_overlap_seen[ 0 ] && item_grabbed[ 0 ], 1 );
+    rt_check_eq16( item_grab_iter[ 0 ] - item_overlap_iter[ 0 ], 0, 2 );
+    rt_case_end();
+
+    // U-hero-09: the same when the hero's right side (GemR, approached
+    // from the left) and its bottom side (GemD, from above) first overlap
+    // the item by 1 px, off the cell grid: the hero's cells are its pixel
+    // extent, not its size from its top left cell (#264)
+    rt_case_begin( "U-hero-09" );
+    rt_check( item_overlap_seen[ 1 ] && item_grabbed[ 1 ], 1 );
+    rt_check_eq16( item_grab_iter[ 1 ] - item_overlap_iter[ 1 ], 0, 2 );
+    rt_check( item_overlap_seen[ 2 ] && item_grabbed[ 2 ], 3 );
+    rt_check_eq16( item_grab_iter[ 2 ] - item_overlap_iter[ 2 ], 0, 4 );
     rt_case_end();
 #endif
 }
@@ -621,7 +646,7 @@ static void run_scenario( void ) {
             // switch the old keys may still be seen for a frame)
             if ( ctrl != phase_ctrl || ! executed )
                 return;
-            if ( phases[ phase ].kind == P_ITEM && item_grabbed ) {
+            if ( phases[ phase ].kind >= P_ITEM && item_grabbed[ phases[ phase ].kind - P_ITEM ] ) {
                 next_phase();
                 return;
             }
