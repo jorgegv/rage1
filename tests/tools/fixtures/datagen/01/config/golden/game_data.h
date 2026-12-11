@@ -141,7 +141,6 @@ extern gfx_rect_t debug_area;
 
 // No codesets defined
 // codeset function call macros for each function
-#define CALL_CODESET_FUNCTION_PILL_EATEN()                    (pill_eaten())
 #define CALL_CODESET_FUNCTION_MY_MENU()                       (my_menu())
 #define CALL_CODESET_FUNCTION_MY_INTRO()                      (my_intro())
 #define CALL_CODESET_FUNCTION_MY_GAME_END()                   (my_game_end())
