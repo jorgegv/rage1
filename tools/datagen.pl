@@ -198,6 +198,14 @@ sub check_name_is_new {
     }
 }
 
+# a numeric CODESET, once validated, is kept as its integer's decimal string,
+# so '00' and '0' are the same codeset in hash keys and generated names
+# (GAME_FUNCTION, CRUMB_TYPE, BINARY_DATA; #285)
+sub normalise_codeset {
+    my $codeset = shift;
+    return ( $codeset =~ m/^\d+$/ ? sprintf( '%d', $codeset ) : $codeset );
+}
+
 sub read_input_data {
     # possible states: NONE, BTILE, SCREEN, SPRITE, HERO, GAME_CONFIG, RULE
     # initial state
@@ -847,6 +855,7 @@ sub read_input_data {
                         if ( $item->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) {
                             die sprintf( "CODESET: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@codeset_valid_banks ) - 1 );
                         }
+                        $item->{'codeset'} = normalise_codeset( $item->{'codeset'} );
                     } else {
                         $item->{'codeset'} = 'home';
                     }
@@ -965,8 +974,7 @@ sub read_input_data {
                     if ( not defined( $blob_info->{'codeset'} ) ) {
                         $blob_info->{'codeset'} = 'home';
                     }
-                    # same range as GAME_FUNCTION and CRUMB_TYPE CODESET (a
-                    # copy is compared, the stored value stays a string)
+                    # same range as GAME_FUNCTION and CRUMB_TYPE CODESET
                     my $codeset = $blob_info->{'codeset'};
                     if ( ( $codeset ne 'home' ) and
                         ( ( $codeset !~ m/^\d+$/ ) or ( $codeset > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
@@ -974,6 +982,7 @@ sub read_input_data {
                             $blob_info->{'symbol'}, $codeset, scalar( @codeset_valid_banks ) - 1 );
                         $input_errors++;
                     }
+                    $blob_info->{'codeset'} = normalise_codeset( $codeset );
                     # there can be more than one instance of BINARY_DATA for
                     # different pieces of data
                     push @{ $game_config->{'binary_data'} }, $blob_info;
@@ -1009,6 +1018,7 @@ sub read_input_data {
                         if ( ( $action_function->{'codeset'} ne 'home' ) and ( $action_function->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) {
                             die sprintf( "CRUMB_TYPE: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@codeset_valid_banks ) - 1 );
                         }
+                        $action_function->{'codeset'} = normalise_codeset( $action_function->{'codeset'} );
 
                         # add the needed codeset-related fields.  if a function has
                         # no codeset directive, it goes to the 'home' codeset
@@ -3815,8 +3825,10 @@ EOF_CODESET_3
     # mode, they will generate a call to codeset_call_function(), and if in
     # 48K mode they will be resolved to a regular function call
 
+    # (not for crumb actions: the engine calls them through the crumb types
+    # table, with their crumb_info_s argument, which a macro would drop; #285)
     push @h_game_data_lines, "// codeset function call macros for each function\n";
-    foreach my $function ( @all_codeset_functions ) {
+    foreach my $function ( grep { $_->{'type'} ne 'crumb_action' } @all_codeset_functions ) {
         my $macro;
         if ( ( $game_config->{'zx_target'} eq '48' ) or ( $function->{'codeset'} eq 'home' ) ) {
             # macros for 48K mode
