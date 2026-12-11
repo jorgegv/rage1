@@ -15,17 +15,17 @@ use utf8;
 
 require RAGE::Config;
 
-# arkos2_convert_song_to_asm: receives a file name (an song in AKS format)
-# and a C symbol name which will be the name of the song during the game. 
-# Returns a file name under /tmp which is the AKS song exported in ASM
-# format.
+# arkos2_convert_song_to_asm: receives a file name (an song in AKS format),
+# a C symbol name which will be the name of the song during the game, and
+# an output directory (in the build tree).  Returns a file name under the
+# output directory which is the AKS song exported in ASM format.
 sub arkos2_convert_song_to_asm {
-    my ( $song_file, $song_symbol ) = @_;
+    my ( $song_file, $song_symbol, $out_dir ) = @_;
 
     # for arkos tools location
     my $cfg = rage1_get_config();
 
-    my $tmp_file = "/tmp/song-$$.asm";
+    my $tmp_file = "$out_dir/song-$$.asm";
 
     my $command = sprintf( '"%s" "%s" "%s" "%s" "%s" >/dev/null 2>&1',
         $cfg->{'tools'}{'arkos'}{'dir'} ."/tools/SongToAkg",
@@ -35,12 +35,13 @@ sub arkos2_convert_song_to_asm {
         $tmp_file,
     );
     if ( system( $command ) != 0 ) {
+        unlink( $tmp_file );
         die "Error running command: $command\n";
     }
     open TMPIN, $tmp_file or
         die "Could not open file $tmp_file for reading\n";
 
-    my $asm_file = sprintf( "/tmp/song_%s.asm", $song_symbol );
+    my $asm_file = sprintf( "%s/song_%s.asm", $out_dir, $song_symbol );
     open ASMOUT, ">$asm_file" or
         die "Could not open file $asm_file for writing\n";
 
@@ -56,22 +57,24 @@ sub arkos2_convert_song_to_asm {
 
     close TMPIN;
     close ASMOUT;
+    unlink( $tmp_file );
 
     return $asm_file;
 }
 
 # arkos2_convert_effects_to_asm: receives a file name (an song with effects
-# in AKS format) and a C symbol name which will be the name of the effects
-# table during the game.  Returns a file name under /tmp which is the AKS
-# effects table exported in ASM format.
+# in AKS format), a C symbol name which will be the name of the effects
+# table during the game, and an output directory (in the build tree).
+# Returns a file name under the output directory which is the AKS effects
+# table exported in ASM format.
 
 sub arkos2_convert_effects_to_asm {
-    my ( $song_file, $song_symbol ) = @_;
+    my ( $song_file, $song_symbol, $out_dir ) = @_;
 
     # for arkos tools location
     my $cfg = rage1_get_config();
 
-    my $tmp_file = "/tmp/song-$$.asm";
+    my $tmp_file = "$out_dir/song-$$.asm";
 
     my $command = sprintf( '"%s" "%s" "%s" "%s" "%s" >/dev/null 2>&1',
         $cfg->{'tools'}{'arkos'}{'dir'} ."/tools/SongToSoundEffects",
@@ -81,12 +84,13 @@ sub arkos2_convert_effects_to_asm {
         $tmp_file,
     );
     if ( system( $command ) != 0 ) {
+        unlink( $tmp_file );
         die "Error running command: $command\n";
     }
     open TMPIN, $tmp_file or
         die "Could not open file $tmp_file for reading\n";
 
-    my $asm_file = sprintf( "/tmp/fxtable_%s.asm", $song_symbol );
+    my $asm_file = sprintf( "%s/fxtable_%s.asm", $out_dir, $song_symbol );
     open ASMOUT, ">$asm_file" or
         die "Could not open file $asm_file for writing\n";
 
@@ -102,6 +106,7 @@ sub arkos2_convert_effects_to_asm {
 
     close TMPIN;
     close ASMOUT;
+    unlink( $tmp_file );
 
     return $asm_file;
 }

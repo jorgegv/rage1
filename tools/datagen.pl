@@ -4084,7 +4084,7 @@ sub generate_tracker_data {
                 if ( $song->{'file'} =~ m/\.asm$/i ) {
                     $asm_file = "$build_dir/$song->{'file'}";
                 } elsif ( $song->{'file'} =~ m/\.aks$/i ) {
-                    $asm_file = arkos2_convert_song_to_asm( "$build_dir/$song->{'file'}", $symbol_name );
+                    $asm_file = arkos2_convert_song_to_asm( "$build_dir/$song->{'file'}", $symbol_name, "$build_dir/generated" );
                 } else {
                     die "Arkos songs can only be in AKS or ASM format\n";
                 }
@@ -4127,7 +4127,7 @@ sub generate_tracker_data {
             if ( $game_config->{'tracker'}{'fxtable'}{'file'} =~ m/\.asm$/i ) {
                 $asm_file = "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}";
             } elsif ( $game_config->{'tracker'}{'fxtable'}{'file'} =~ m/\.aks$/i ) {
-                $asm_file = arkos2_convert_effects_to_asm( "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects' );
+                $asm_file = arkos2_convert_effects_to_asm( "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects', "$build_dir/generated" );
             } else {
                 die "Arkos sound FX can only be in AKS or ASM format\n";
             }
@@ -4358,6 +4358,17 @@ sub output_game_data {
         foreach my $file ( @files_to_copy ) {
             my $src_file = $file->{'src'};
             my $dst_file = $file->{'dst'};
+            move( $src_file, $dst_file ) or
+                die "** Could not move $src_file to $dst_file\n";
+        }
+    } else {
+        # in 48K mode CODESET is ignored: move them to the game source dir,
+        # so that they are compiled into the main program
+        foreach my $file ( @files_to_copy ) {
+            my $src_file = $file->{'src'};
+            my $dst_file = $game_src_dir . '/' . basename( $src_file );
+            die "** Could not move $src_file to $dst_file: file exists\n"
+                if ( -e $dst_file );
             move( $src_file, $dst_file ) or
                 die "** Could not move $src_file to $dst_file\n";
         }

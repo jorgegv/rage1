@@ -138,6 +138,13 @@ foreach my $case ( sort keys %blank ) {
         [ geometry( $want ), [ map { $_->{'metadata'} } @$want ] ],
         "$case: same btiles as the file without it" );
 }
+# #276: a data line indented with spaces or tabs parses as the unindented one
+( $t, $err ) = parse( tiledef_file( 'indented', "  a 0 0 1 1\n\t \tb 0 1 1 1 item k=v\n" ) );
+$t ||= [];
+is( $err, '', 'indented data lines: parse' );
+is_deeply( [ geometry( $t ), [ map { $_->{'metadata'} } @$t ], [ map { $_->{'tiledef_line'} } @$t ] ],
+    [ geometry( $want ), [ map { $_->{'metadata'} } @$want ], [ map { $_->{'tiledef_line'} } @$want ] ],
+    'indented data lines: same btiles and tiledef lines as the unindented file' );
 
 ######## validation against the PNG size
 
