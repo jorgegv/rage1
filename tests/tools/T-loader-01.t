@@ -25,9 +25,11 @@
 #  - LD_BYTES is the ROM's LD_BYTES (0x0556) without its exit through
 #    SA/LD-RET (0x053F), which enables interrupts: it runs the ROM prologue
 #    (inc d, ex af,af', dec d, ld a,0x0f, out (0xfe),a) and jumps into the
-#    ROM at 0x0562, and nothing calls 0x0556, so interrupts stay disabled
-#    from the loader's first "di" to its jump to main (D-128, #297); the
-#    border is restored from BORDCR (0x5C48) after the last load;
+#    ROM at 0x0562 through the symbol LD_BYTES_ROM (the only "jp 0xNNNN"
+#    of the loader is the jump to main, which buildcheck B-06 reads), and
+#    nothing calls 0x0556, so interrupts stay disabled from the loader's
+#    first "di" to its jump to main (D-128, #297); the border is restored
+#    from BORDCR (0x5C48) after the last load;
 #  - then each SUB runs in GAME_CONFIG order, with interrupts disabled, at
 #    RUN_ADDRESS (default ORG_ADDRESS, default LOAD_ADDRESS): a compressed
 #    SUB is first decompressed from LOAD to ORG; an uncompressed SUB with
@@ -182,8 +184,9 @@ sub loader_ok {
     );
     is_deeply( { map { $_ => !!$labels->{ $_ } } keys %want }, { map { $_ => !!$want{ $_ } } keys %want },
         "$name: helper routines present only when needed" );
-    like( $res->{'asm'}, qr/^LD_BYTES:\s*\n\s*inc\s+d\s*\n\s*ex\s+af,af'\s*\n\s*dec\s+d\s*\n\s*ld\s+a,0x0f\s*\n\s*out\s+\(0xfe\),a\s*\n\s*jp\s+0x0562\s*$/mi,
+    like( $res->{'asm'}, qr/^LD_BYTES:\s*\n\s*inc\s+d\s*\n\s*ex\s+af,af'\s*\n\s*dec\s+d\s*\n\s*ld\s+a,0x0f\s*\n\s*out\s+\(0xfe\),a\s*\n\s*jp\s+LD_BYTES_ROM\s*$/mi,
         "$name: LD_BYTES runs the ROM prologue and enters the ROM at 0x0562, past SA/LD-RET" );
+    like( $res->{'asm'}, qr/^\s*defc\s+LD_BYTES_ROM\s*=\s*0x0562\b/mi, "$name: LD_BYTES_ROM is 0x0562" );
     unlike( $res->{'asm'}, qr/^[^;\n]*\b(?:1366|0x0556)\b/mi, "$name: nothing refers to the ROM's LD_BYTES entry 0x0556" );
     like( $res->{'asm'}, qr/^\s*org\s+\S+\s*\n(?:\s*(?:;[^\n]*)?\n)*\s*di\s*$/mi, "$name: the first instruction is di" );
     like( $res->{'asm'}, qr/^to_basic:\s*\n\s*ld\s+sp,\(to_basic_sp\)\s*\n\s*ei\s*\n\s*ret\s*\n\s*to_basic_sp:\s*\n\s*defw\s+0\s*$/mi,

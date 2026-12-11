@@ -561,13 +561,14 @@ EOF_COMPRESS
 ;; returns here with interrupts still disabled.  Arguments as LD_BYTES:
 ;; A = flag byte, DE = length, IX = destination, carry set = load.  Returns
 ;; carry set if the block loaded, reset on a tape error or BREAK.
+    defc LD_BYTES_ROM = 0x0562	;; ROM LD_BYTES past its prologue
 LD_BYTES:
     inc d
     ex af,af'
     dec d
     ld a,0x0f
     out (0xfe),a
-    jp 0x0562
+    jp LD_BYTES_ROM
 EOF_LDBYTES
 ;
 
