@@ -27,7 +27,9 @@
 #  - the target is the -t option the Makefile passes (Makefile-48/-128), not
 #    the gdata's ZX_TARGET: a forced build (build48/build128) of a game that
 #    declares the other target gets the loader of the forced target (D-31,
-#    #246); without a valid -t, loadertool exits with its usage message.
+#    #246); without a valid -t, loadertool exits with its usage message;
+#  - a SINGLE_USE_BLOB KEY=VALUE value is split on the first '=' only, as
+#    datagen does (#187, #272): a SUB named a=b is the one in sub_a=b.bin.
 #
 # The generated file must also assemble (z88dk-z80asm, as the build does
 # through zcc); that part is SKIPped if z88dk-z80asm is not on PATH.
@@ -179,6 +181,8 @@ loader_ok( '128K, compressed SUB only', target => 128, main => 1000, banks => { 
     subs => [ { name => 'zx', size => 900, zsize => 400, load => '0x6000', org => '0xD200', compress => 1 } ] );
 loader_ok( '48K', target => 48, main => 20000,
     subs => [ { name => 'sp1buf', size => 700, load => '0xD1ED' } ] );
+loader_ok( "SUB NAME containing '='", target => 128, main => 1000, banks => { 1 => 100 },
+    subs => [ { name => 'a=b', size => 500, load => '0x6000' } ] );
 loader_ok( 'forced 128K, gdata 48K', target => 128, gdata_target => 48, main => 1000, banks => { 1 => 100, 3 => 200 },
     subs => [ { name => 'sp1buf', size => 700, load => '0xD1ED' } ] );
 loader_ok( 'forced 48K, gdata 128K', target => 48, gdata_target => 128, main => 20000,

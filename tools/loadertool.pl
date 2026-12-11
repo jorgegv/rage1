@@ -103,7 +103,7 @@ sub gather_sub_binaries {
             # ARG1=val1 ARG2=va2 ARG3=val3...
             my $args = $1;
             my $item = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $args )
             };
             my $org_address = $item->{'org_address'} || $item->{'load_address'};

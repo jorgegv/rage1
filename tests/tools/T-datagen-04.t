@@ -54,6 +54,11 @@ my @cases = (
         qr/RULE: .*BEGIN_RULE without END_RULE/, [ 'flow/Rule.gdata', 2 ] ],
     [ 'syntax-unterminated-block-not-last', sub { write_file( $_[0], 'btiles/Open.gdata', "// open\n\nBEGIN_BTILE\n\tNAME\tOpen\n" ) },
         qr/^BTILE: .*BEGIN_BTILE without END_BTILE$/m, [ 'btiles/Open.gdata', 3 ] ],
+    # a '\' continuation left pending at the end of a file (#270)
+    [ 'syntax-continuation-not-last', sub { write_file( $_[0], 'btiles/Cont.gdata', "// cont\nBEGIN_BTILE \\\n\n" ) },
+        qr/^Syntax error: .*'\\' line continuation at the end of the file$/m, [ 'btiles/Cont.gdata', 2 ] ],
+    [ 'syntax-continuation-last', sub { write_file( $_[0], 'flow/Rule.gdata', "// rule\nBEGIN_RULE \\\n" ) },
+        qr/^Syntax error: .*'\\' line continuation at the end of the file$/m, [ 'flow/Rule.gdata', 2 ] ],
 
     # undefined references
     [ 'undef-screen-rule', sub { rule( $_[0], 'SCREEN Nope', 'WHEN GAME_LOOP', 'DO END_OF_GAME' ) },
@@ -238,6 +243,25 @@ for my $case ( @cases ) {
     write_file( $tmp, 'btiles/Open.gdata', "BEGIN_BTILE\n\tNAME\tOpen\n" );
     my $res = run_datagen( $tmp );
     unlike( $res->{err}, qr{sprites/Hero\.gdata}, 'T-datagen-04-syntax-unterminated-block-not-last: the next file is not blamed' );
+}
+
+# a '\' continuation left at the end of a file is not joined to the next file;
+# inside a block left open only the block is reported (#270)
+{
+    my $tmp = make_game();
+    write_file( $tmp, 'btiles/Cont.gdata', "BEGIN_BTILE \\\n" );
+    my $res = run_datagen( $tmp );
+    unlike( $res->{err}, qr{sprites/Hero\.gdata}, 'T-datagen-04-syntax-continuation-not-last: the next file is not blamed' );
+}
+{
+    my $tmp = make_game();
+    write_file( $tmp, 'btiles/Open.gdata', "// open\nBEGIN_BTILE\n\tNAME\tOpen \\\n" );
+    my $res = run_datagen( $tmp );
+    my $id = 'T-datagen-04-syntax-continuation-in-block';
+    isnt( $res->{status}, 0, "$id: datagen fails" );
+    like( $res->{err}, qr{^BTILE: .*btiles/Open\.gdata, line 2: BEGIN_BTILE without END_BTILE$}m, "$id: the open block is reported" );
+    like( $res->{err}, qr/^\*\*\* 1 errors were found/m, "$id: reported once" );
+    unlike( $res->{err}, qr{line continuation|sprites/Hero\.gdata}, "$id: no second report" );
 }
 
 # positive controls: the limits just inside the rules above are accepted

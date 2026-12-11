@@ -23,7 +23,10 @@
 #    hotzones only over holes of the background colour in a border ("tries to
 #    find holes between screens", MAPGEN.md): none on a walled border, one
 #    over the gap only on a border with one gap, none when
-#    --auto-hotzone-bgcolor is a colour the gap is not.
+#    --auto-hotzone-bgcolor is a colour the gap is not;
+#  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
+#    #272): a MAPDEF title=a=b gives TITLE "a=b", and a GAME_CONFIG
+#    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b.
 
 use strict;
 use warnings;
@@ -246,6 +249,32 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     is( $res->{'status'}, 0, '--auto-hotzone-bgcolor 0000FF: exit 0' ) or diag( $res->{'all'} );
     unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ) . gdata( $dir, 'map/AutoScreen_000_001.gdata' ), qr/HOTZONE/,
         '--auto-hotzone-bgcolor 0000FF: a black gap is no hole, no HOTZONE' );
+}
+
+######## KEY=VALUE values containing '='
+
+# MAPDEF screen metadata
+{
+    my $dir = new_dir();
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );	# wall_4x2
+    write_file( "$dir/map.mapdef", "0 0 title=a=b\n" );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, "MAPDEF title=a=b: exit 0" ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\tTITLE\t"a=b"$/m, "MAPDEF title=a=b: TITLE \"a=b\"" );
+}
+
+# GAME_CONFIG CRUMB_TYPE, checked against the crumbs found on the map
+{
+    my $dir = new_dir();
+    write_file( "$dir/tiles.tiledef", "wall_4x2 0 0 4 2 crumb type=a=b\n" );
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    write_file( "$dir/gd/game_config/Game.gdata",
+        "BEGIN_GAME_CONFIG\n\tCRUMB_TYPE\tNAME=a=b BTILE=tiles_r0_wall_4x2\nEND_GAME_CONFIG\n" );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, "CRUMB_TYPE NAME=a=b: exit 0" ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\tCRUMB\tNAME=\S+\tTYPE=a=b ROW=1 COL=1$/m, "CRUMB_TYPE NAME=a=b: crumb of type a=b on the map" );
+    like( $res->{'out'}, qr/^-- All needed CRUMB_TYPE definitions are present in GAME_CONFIG$/m,
+        "CRUMB_TYPE NAME=a=b: the definition matches the crumb" );
 }
 
 done_testing();
