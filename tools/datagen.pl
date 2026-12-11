@@ -3798,6 +3798,24 @@ EOF_CODESET_3
         }
         push @c_game_data_lines, "};\n";
         push @h_game_data_lines, "\n";
+    } elsif ( is_build_feature_enabled( 'CODESETS_48' ) ) {
+        # 48K: the codeset code is compiled into the main program, and
+        # reaches home data through this structure, as on 128K.  All assets
+        # are home ones (banked_assets is home_assets on 48K), and the
+        # codeset functions are called directly, so the table is empty
+        push @h_game_data_lines, "// codeset assets structure, in home memory on 48K\n";
+        push @h_game_data_lines, "extern struct codeset_assets_s all_codeset_assets;\n\n";
+        push @c_game_data_lines, <<EOF_CODESET_48
+// codeset assets structure, in home memory on 48K
+struct codeset_assets_s all_codeset_assets = {
+	.game_state	= &game_state,
+	.banked_assets	= &all_assets_dataset_home,
+	.home_assets	= &all_assets_dataset_home,
+	.num_functions	= 0,
+	.functions	= 0,
+};
+EOF_CODESET_48
+;
     } else {
         push @c_game_data_lines, "// No codesets defined\n";
         push @h_game_data_lines, "// No codesets defined\n";
@@ -4541,10 +4559,13 @@ sub fix_feature_dependencies {
         delete $conditional_build_features{ 'BTILE_2BIT_TYPE_MAP' };
     }
 
-    # if ZX_TARGET is 48, CODESETs make no sense
+    # if ZX_TARGET is 48, CODESETs make no sense: the codeset code is
+    # compiled into the main program, and CODESETS_48 gives it a codeset
+    # assets structure in home memory
     if ( defined( $conditional_build_features{ 'ZX_TARGET_48' } ) and
         defined( $conditional_build_features{ 'CODESETS' }) ) {
         delete $conditional_build_features{ 'CODESETS' };
+        add_build_feature( 'CODESETS_48' );
     }
 
     # additional fixes here...
