@@ -9,6 +9,10 @@
 #
 #  - the loader is assembled at 0x8000 (128K) or 0x5E00 (48K), where the
 #    BASIC loaders (engine/loader*/loader.bas) call it;
+#  - its first acts, after "di", save the BASIC stack pointer in to_basic_sp
+#    and set SP to the main binary's start, so the stack lives between the
+#    loader and main, where no SUB may be loaded (D-112, #275); to_basic
+#    restores the saved SP before returning to BASIC;
 #  - tape blocks are loaded in the order of the final TAP (Makefile-128/-48
 #    TAPS): bank_N.bin in $(wildcard) order (sorted names), each with bank N
 #    paged in and loaded at 0xC000 with its file size; then bank 0 is paged
@@ -82,6 +86,8 @@ sub trace {
         if    ( $line =~ /^org (\S+)$/ )                 { $org = num( $1 ) }
         elsif ( $line =~ /^defc ld_bytes ?= ?(\S+)$/ )   { $ld_bytes = num( $1 ) }
         elsif ( $line =~ /^ld (a|bc|de|hl|ix),(\S+)$/ )  { $r{ $1 } = num( $2 ) }
+        elsif ( $line =~ /^ld \((\w+)\),sp$/ )           { push @t, [ 'save sp', $1 ] }
+        elsif ( $line =~ /^ld sp,([^(]\S*)$/ )           { push @t, [ 'sp', num( $1 ) ] }
         elsif ( $line eq 'xor a' )                       { $r{'a'} = 0; $carry = 0 }
         elsif ( $line eq 'scf' )                         { $carry = 1 }
         elsif ( $line eq 'di' )                          { $di = 1 }
@@ -109,6 +115,7 @@ sub expected {
     my %o = @_;
     my @t;
     my $main = $o{'target'} == 128 ? $base_128 : 0x5F00;
+    push @t, [ 'save sp', 'to_basic_sp' ], [ 'sp', $main ];
     if ( $o{'target'} == 128 ) {
         for my $f ( sort map { "bank_$_.bin" } keys %{ $o{'banks'} } ) {	# $(wildcard) order
             my ( $n ) = $f =~ /(\d+)/;
@@ -156,6 +163,8 @@ sub loader_ok {
     );
     is_deeply( { map { $_ => !!$labels->{ $_ } } keys %want }, { map { $_ => !!$want{ $_ } } keys %want },
         "$name: helper routines present only when needed" );
+    like( $res->{'asm'}, qr/^to_basic:\s*\n\s*ld\s+sp,\(to_basic_sp\)\s*\n\s*ei\s*\n\s*ret\s*\n\s*to_basic_sp:\s*\n\s*defw\s+0\s*$/mi,
+        "$name: to_basic restores the BASIC stack pointer" );
     SKIP: {
         skip( 'z88dk-z80asm not on PATH', 1 ) if not $z80asm;
         my $a = run_tool( cwd => "$dir/build/generated/asmloader", cmd => [ 'z88dk-z80asm', '-b', 'asmloader.asm' ] );

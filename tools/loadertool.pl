@@ -163,7 +163,8 @@ sub sanity_check_sub_binaries {
 
     # check that SUBs do not overwrite the loader or the main binary.  The
     # loader runs from its ORG and loads the main binary right after itself
-    # (so the loader fits in [loader ORG, main start)), then loads all the
+    # (so the loader, and the stack it sets at main start, fit in [loader
+    # ORG, main start)), then loads all the
     # SUBs and runs them before jumping to main: a SUB must not be loaded or
     # decompressed over the loader or the main binary.  A swapped SUB is
     # moved to its ORG range only while it runs: that range must not hit the
@@ -243,6 +244,7 @@ sub generate_assembler_loader {
     my @lines;
 
     my $loader_org = sprintf( '0x%04x', ( get_zx_target eq '48' ? $loader_org_48 : $loader_org_128 ) );
+    my $main_code_start = sprintf( '0x%04x', get_main_code_start );
 
     push @lines, <<EOF_HEADER
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -255,6 +257,12 @@ sub generate_assembler_loader {
     ;; do all loads with interrupts disabled so that bank 7 is not
     ;; corrupted by +3DOS at address 0xD200
     di
+
+    ;; the BASIC stack is right below the loader, where a SUB may be
+    ;; loaded: keep it only for to_basic and move the stack between the
+    ;; loader and the main binary, a range no SUB may use
+    ld (to_basic_sp),sp
+    ld sp,$main_code_start
 EOF_HEADER
 ;
 
@@ -285,7 +293,6 @@ EOF_BANK0
     }
 
     # load main program code at base code address and start execution
-    my $main_code_start = sprintf( '0x%04x', get_main_code_start );
     my $main_size = get_main_bin_size;
     push @lines, <<EOF_LOAD_MAIN
     ld a,0xff		;; load data operation
@@ -497,8 +504,11 @@ EOF_COMPRESS
     push @lines, <<EOF_RETBAS
 ;; Return to BASIC, only in case of loading errors
 to_basic:
+    ld sp,(to_basic_sp)
     ei
     ret
+to_basic_sp:
+    defw 0
 EOF_RETBAS
 ;
 
