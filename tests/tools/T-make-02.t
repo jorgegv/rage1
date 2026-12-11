@@ -14,6 +14,12 @@
 #                 (code_alloc_malloc, code_arch, ...): make exits 0, no finding
 #   -section      plus a section mmap.inc does not declare: make exits non-zero
 #                 and names it
+#   -prefix       plus code_l_s, a prefix of the declared code_l_sdcc: a
+#                 finding (sections match by whole name)
+#   -install      the script alone, ZCCCFG unset, with zcc in <prefix>/bin
+#                 and z88dk's files in <prefix>/share/z88dk (make install
+#                 layout; fake clib_*.inc files): exit 0, no finding
+#   -nolib        the same without <prefix>/share/z88dk: exit 1 and says so
 #   -lowmem       LOWMEM symbols below 0xC000: make exits 0, "OK"
 #   -lowmem-high  one LOWMEM symbol at 0xC012: make exits non-zero and names it
 # SKIP if zcc is not on PATH (the include files are z88dk's).
@@ -22,6 +28,7 @@ use strict;
 use warnings;
 use FindBin;
 use Cwd qw( abs_path );
+use File::Path qw( make_path );
 use File::Temp qw( tempdir );
 use Test::More;
 
@@ -77,6 +84,34 @@ ok( $st == 0 && $out !~ /\*\* Section/, 'T-make-02-include: sections declared th
 write_map( @good, [ '_planted', 0x8900, 'code_planted' ] );
 ( $st, $out ) = make( 'section-check' );
 ok( $st != 0 && $out =~ /\*\* Section 'code_planted' is not present in mmap\.inc/, 'T-make-02-section: an undeclared section fails the build' ) or diag( $out );
+
+write_map( @good, [ '_prefix', 0x8900, 'code_l_s' ] );
+( $st, $out ) = make( 'section-check' );
+ok( $st != 0 && $out =~ /\*\* Section 'code_l_s' is not present in mmap\.inc/, 'T-make-02-prefix: a section that is only a prefix of a declared one fails the build' ) or diag( $out );
+
+# make install layout: <prefix>/bin/zcc, <prefix>/share/z88dk/libsrc/...
+# (fake include files declaring the sections of @good that mmap.inc does
+# not), ZCCCFG unset
+{
+    my $prefix = "$tmp/install";
+    make_path( "$prefix/bin", "$prefix/share/z88dk/libsrc/_DEVELOPMENT/target/zx" );
+    write_file( "$prefix/bin/zcc", "#!/bin/sh\nexit 0\n" );
+    chmod( 0755, "$prefix/bin/zcc" ) or die "chmod: $!\n";
+    my %inc = ( code => 'code_alloc_malloc code_arch', data => 'data_alloc_malloc', rodata => 'rodata_fcntl', smc => '', bss => '' );
+    for my $k ( keys %inc ) {
+        write_file( "$prefix/share/z88dk/libsrc/_DEVELOPMENT/clib_$k.inc", join( '', map { "section $_\n" } split( ' ', $inc{ $k } ) ) );
+    }
+    local %ENV = %ENV;
+    delete $ENV{'ZCCCFG'};
+    $ENV{'PATH'} = "$prefix/bin:$ENV{'PATH'}";
+    write_map( @good );
+    $out = `cd '$tmp' && ./tools/check_mmap_sections.sh main.map mmap.inc 2>&1`;
+    ok( $? == 0 && $out eq '', 'T-make-02-install: ZCCCFG unset, z88dk in <prefix>/share/z88dk' ) or diag( $out );
+
+    rename( "$prefix/share", "$prefix/share.off" ) or die "rename: $!\n";
+    $out = `cd '$tmp' && ./tools/check_mmap_sections.sh main.map mmap.inc 2>&1`;
+    ok( $? != 0 && $out =~ /Cannot find z88dk's libsrc\/_DEVELOPMENT\/target\/zx/, 'T-make-02-nolib: no z88dk include directory fails loudly' ) or diag( $out );
+}
 
 write_map( @good );
 ( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym lowdata"' );

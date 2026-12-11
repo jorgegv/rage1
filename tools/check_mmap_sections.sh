@@ -13,13 +13,26 @@ MMAP_INC="$2"
 # z80asm finds the files mmap.inc includes ("../../clib_code.inc", etc.) in
 # the include path zcc gives it for the zx target (-clib=sdcc_iy):
 # <z88dk>/libsrc/_DEVELOPMENT/target/zx.  zcc takes <z88dk> from ZCCCFG
-# (<z88dk>/lib/config) if it is set, else from where it is installed
+# (<z88dk>/lib/config) if it is set; else it is the source tree zcc runs
+# from (<bin>/..) or the installed one (<bin>/../share/z88dk after
+# make install), whichever has the include directory
 if [ -n "${ZCCCFG:-}" ]; then
-	Z88DK_DIR="$ZCCCFG/../.."
+	CANDIDATES=( "$ZCCCFG/../.." )
 else
-	Z88DK_DIR="$( dirname "$( command -v zcc )" )/.."
+	ZCC_BIN_DIR="$( dirname "$( command -v zcc || echo . )" )"
+	CANDIDATES=( "$ZCC_BIN_DIR/.." "$ZCC_BIN_DIR/../share/z88dk" )
 fi
-INCLUDE_DIR="$Z88DK_DIR/libsrc/_DEVELOPMENT/target/zx"
+INCLUDE_DIR=
+for dir in "${CANDIDATES[@]}"; do
+	if [ -d "$dir/libsrc/_DEVELOPMENT/target/zx" ]; then
+		INCLUDE_DIR="$dir/libsrc/_DEVELOPMENT/target/zx"
+		break
+	fi
+done
+if [ -z "$INCLUDE_DIR" ]; then
+	echo "** Cannot find z88dk's libsrc/_DEVELOPMENT/target/zx in: ${CANDIDATES[*]}" >&2
+	exit 1
+fi
 
 # prints the sections declared in a memory map file and in the files it
 # includes
