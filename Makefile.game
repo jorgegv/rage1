@@ -1,56 +1,58 @@
-# This Makefile should be run from the game base directory
-
-# Do not modify this Makefile, use it as is!  If you want to add new targets
-# or rules, add them to Makefile.custom in your game directory, and they
-# will be automatically included from this Makefile
+# Makefile for games using RAGE1 (see doc/USAGE-OVERVIEW.md)
 #
-# The RAGE1 clone lives in ../rage1 (it is cloned there if missing).  Builds
-# only check out RAGE1_TAG there and update its submodules; they never pull.
-# Run 'make rage1-update' to check out main in ../rage1 and pull it.
+# Do not copy this Makefile into your game: the game's own Makefile is just
+# these two lines (make new-game writes them), so this file stays versioned
+# with the engine:
+#
+#   RAGE1DIR ?= rage1
+#   include $(RAGE1DIR)/Makefile.game
+#
+# RAGE1 lives in the game's 'rage1' directory, a git submodule (or a plain
+# clone) pinned by the game's own commit.  Use 'make RAGE1DIR=<path> ...' to
+# build with another RAGE1 checkout, e.g. RAGE1DIR=../rage1.  Builds never
+# check out, clone or pull anything.
+#
+# If you want to add new targets or rules, add them to Makefile.custom in
+# your game directory, and they will be automatically included from here.
 
 .SILENT:
 
-# You can pin any RAGE1 tag or commit here so that your game always will be
-# built with a given RAGE1 version.  By default use main
-RAGE1_TAG = main
-
 # setup some config vars
 # no need to change these
-GAMEDIR := $(shell pwd)
-RAGE1DIR := $(shell realpath "$(GAMEDIR)/../rage1")
-RAGE1REPO = https://github.com/jorgegv/rage1.git
+GAMEDIR := $(CURDIR)
+RAGE1_PATH := $(realpath $(RAGE1DIR))
 
 # game targets
 info:
 	echo "Game Directory: $(GAMEDIR)"
-	echo "RAGE1 Directory: $(RAGE1DIR)"
-	echo "RAGE1 Tag: $(RAGE1_TAG)"
+	echo "RAGE1 Directory: $(RAGE1_PATH)"
+	echo "RAGE1 Version: $$(git -C '$(RAGE1_PATH)' describe --tags --always --dirty 2>/dev/null || echo unknown)"
 
-rage1-clone:
-	if [ ! -d "$(RAGE1DIR)" ]; then git clone --recurse-submodules "$(RAGE1REPO)" "$(RAGE1DIR)"; fi
+# warn (never fail) if the installed z88dk is not one that this RAGE1 version
+# declares in etc/z88dk-version: zcc's banner carries the z88dk build number
+z88dk-check:
+	expected=$$(grep -oE '^v[0-9]+' '$(RAGE1_PATH)/etc/z88dk-version' | tr '\n' ' '); \
+	installed=$$(zcc 2>&1 | grep -oE 'Compiler - v[0-9]+' | grep -oE 'v[0-9]+' | head -1); \
+	if [ -z "$$installed" ]; then \
+		echo "WARNING: cannot read the z88dk version (no 'zcc' on PATH, or no version in its banner); this RAGE1 version expects z88dk $$expected(etc/z88dk-version)"; \
+	elif ! echo " $$expected" | grep -q " $$installed "; then \
+		echo "WARNING: z88dk $$installed is installed, but this RAGE1 version expects z88dk $$expected(etc/z88dk-version): the build may fail or differ"; \
+	fi
 
-# update the RAGE1 clone: check out main and pull it (builds do not pull)
-rage1-update: rage1-clone
-	cd "$(RAGE1DIR)" && git checkout main && git pull --all && git submodule update --init --recursive
-
-rage1-checkout: rage1-clone
-	bash -c "( cd '$(RAGE1DIR)' && git checkout $(RAGE1_TAG) >/dev/null 2>&1 ) || { echo 'Git: error checking out $(RAGE1_TAG)'; exit 1; }"
-	cd "$(RAGE1DIR)" && git submodule update --init --recursive
-
-build: info rage1-checkout
-	set -o pipefail && bash -c "cd $(RAGE1DIR) && make build target_game=$(GAMEDIR)" | tee build.log
-	cp "$(RAGE1DIR)/game.tap" .
+build: info z88dk-check
+	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build target_game='$(GAMEDIR)'" | tee build.log
+	cp "$(RAGE1_PATH)/game.tap" .
 
 # debug build: RAGE1 has no build-debug target, RAGE1_DEBUG=1 enables the debug code
-build-debug: info rage1-checkout
-	set -o pipefail && bash -c "cd $(RAGE1DIR) && make build RAGE1_DEBUG=1 target_game=$(GAMEDIR)" | tee build.log
-	cp "$(RAGE1DIR)/game.tap" .
+build-debug: info z88dk-check
+	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build RAGE1_DEBUG=1 target_game='$(GAMEDIR)'" | tee build.log
+	cp "$(RAGE1_PATH)/game.tap" .
 
 run:
-	bash -c "cd $(RAGE1DIR) && make run"
+	bash -c "cd '$(RAGE1_PATH)' && make run"
 
 mem:
-	bash -c "cd $(RAGE1DIR) && make mem"
+	bash -c "cd '$(RAGE1_PATH)' && make mem"
 
 # include additional rules specified in the game, if any
 -include Makefile.custom
