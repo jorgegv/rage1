@@ -54,6 +54,7 @@ my %btile_name_to_index;
 
 my @all_screens;
 my %screen_name_to_index = ( '__NO_SCREEN__', 0 );
+my %screen_location;	# screen name => "file, line N" of its BEGIN_SCREEN
 
 my @all_sprites;
 my %sprite_name_to_index;
@@ -699,6 +700,7 @@ sub read_input_data {
                     validate_screen( $cur_screen );
                     if ( not $screen_patching ) {
                         compile_screen( $cur_screen );
+                        $screen_location{ $cur_screen->{'name'} } = "$file, line $block_line";
                         $screen_name_to_index{ $cur_screen->{'name'}} = scalar( @all_screens );
                         push @all_screens, $cur_screen;
                     } else {
@@ -1165,6 +1167,9 @@ sub read_input_data {
                     };
                     if ( not defined( $item->{'name'} ) ) {
                         die "SINGLE_USE_BLOB: $file, line $current_line: missing NAME argument\n";
+                    }
+                    if ( $item->{'name'} !~ /^[A-Za-z0-9_]+$/ ) {
+                        die "SINGLE_USE_BLOB: $file, line $current_line: invalid NAME '$item->{'name'}', only letters, digits and '_' are allowed\n";
                     }
                     if ( not defined( $item->{'load_address'} ) ) {
                         die "SINGLE_USE_BLOB: $file, line $current_line: missing LOAD_ADDRESS argument\n";
@@ -2803,6 +2808,23 @@ sub check_screen_btiles_are_valid {
     return $errors;
 }
 
+# on 128K the engine only reads screens from the banked dataset at 0x5B00
+# (screen_dataset_map, map_enter_screen), so a screen in the 'home' dataset
+# (no DATASET, the 48K default) would be read from the wrong dataset (#278).
+# Checked after all files are read, since a PATCH_SCREEN may set DATASET
+sub check_screen_datasets_are_valid {
+    my $errors = 0;
+    return 0 if not is_build_feature_enabled( 'ZX_TARGET_128' );
+    foreach my $screen ( @all_screens ) {
+        if ( $screen->{'dataset'} !~ /^\d+$/ ) {
+            warn sprintf( "SCREEN: %s: screen '%s' has no numeric DATASET ('%s'): on 128K every SCREEN needs DATASET <n>, the 'home' default only applies on 48K\n",
+                $screen_location{ $screen->{'name'} }, $screen->{'name'}, $screen->{'dataset'} );
+            $errors++;
+        }
+    }
+    return $errors;
+}
+
 # items are btiles
 sub check_screen_items_are_valid {
     my $errors = 0;
@@ -3014,6 +3036,7 @@ sub run_consistency_checks {
     $errors += check_game_config_is_valid;
     $errors += check_screen_sprites_are_valid;
     $errors += check_screen_btiles_are_valid;
+    $errors += check_screen_datasets_are_valid;
     $errors += check_screen_items_are_valid;
     $errors += check_hero_is_valid;
     die sprintf( "*** %d errors were found in configuration\n", $errors )

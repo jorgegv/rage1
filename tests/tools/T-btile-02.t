@@ -13,6 +13,10 @@
 # (png_rotate is 90 degrees counter-clockwise, doc/DATAGEN.md): the cells
 # of a btile in the transformed PNG, at its transformed tiledef, are the
 # transformed cells of the btile in the original PNG.
+#
+# tools/tiledef-mirror.pl and tools/tiledef-rotate.pl: an indented data line
+# is transformed like the unindented one (#290), and the type and metadata
+# after its geometry are kept (#294).
 
 use strict;
 use warnings;
@@ -207,6 +211,32 @@ foreach my $x ( @xforms ) {
         is_deeply( region( $png_t, $tx->[ $i ] ), $pngx->( region( $png, $t->[ $i ] ) ),
             "$what: btile $t->[ $i ]{'name'} at its new tiledef is the transformed btile" );
     }
+}
+
+######## tools/tiledef-mirror.pl and tools/tiledef-rotate.pl
+
+# #290: an indented data line is transformed like the unindented one (as
+# BTileUtils parses it since #276)
+sub run_tiledef_tool {
+    my ( $tool, $opt, $text ) = @_;
+    my $file = "$tmp/tool-in.tiledef";
+    open( my $fh, '>', $file ) or die "$file: $!";
+    print $fh $text;
+    close( $fh );
+    open( my $out, '-|', $^X, "$root/tools/$tool", $opt, '-W', $WC, '-H', $HC, $file ) or die "$tool: $!";
+    local $/;
+    my $res = <$out>;
+    close( $out );
+    return $res;
+}
+foreach my $x ( [ 'tiledef-mirror.pl', '-h' ], [ 'tiledef-mirror.pl', '-v' ], [ 'tiledef-rotate.pl', '-l' ], [ 'tiledef-rotate.pl', '-r' ] ) {
+    my $plain_out = run_tiledef_tool( @$x, "a 0 0 1 1\nb 0 1 3 2\n" );
+    is( run_tiledef_tool( @$x, "  a 0 0 1 1\n\t \tb 0 1 3 2\n" ), $plain_out,
+        "$x->[0] $x->[1]: indented data lines give the output of the unindented ones" );
+    # #294: the type and metadata after the geometry are kept
+    my @plain = split( /\n/, $plain_out );
+    is( run_tiledef_tool( @$x, "a 0 0 1 1 decoration\nb 0 1 3 2\titem k=v\n" ), "$plain[0] decoration\n$plain[1]\titem k=v\n",
+        "$x->[0] $x->[1]: the type and metadata of a data line are kept" );
 }
 
 done_testing();

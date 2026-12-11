@@ -291,7 +291,10 @@ END_SCREEN
 
 * `DATASET`: the number of the dataset where the screen should go.  It can
 be an integer number starting at 0, or the special name `home`. If no
-dataset is defined for a screen, the default value `home` is used.
+dataset is defined for a screen, the default value `home` is used.  This
+default (and `home`) only applies to 48K games, where all screens go to the
+home dataset anyway: in a 128K game every `SCREEN` needs a numeric
+`DATASET`, and datagen stops with an error if one has none or has `home`.
 
 * `TITLE`: an optional title for the screen that can be used in the game.
 The title must be enclosed between double quotes ("")

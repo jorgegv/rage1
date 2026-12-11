@@ -907,6 +907,10 @@ static uint8_t run_step( void ) {
         case OP_UNPLANT:
             if ( ( game_state.bullet.active_bullets || prev_active_cnt ) && waited < 400 )
                 return 0;
+            // guard (#286): the obstacle must still be there after the
+            // flight, or memory past the map was rewritten and the shot
+            // proved nothing
+            chk16( CM, GET_TILE_TYPE_AT( planted_row, planted_col ), TT_OBSTACLE, 34 );
             SET_TILE_TYPE_AT( planted_row, planted_col, planted_old );
             next_step();
             return 1;
