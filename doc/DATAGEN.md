@@ -302,8 +302,11 @@ animated (see below for details). Arguments:
   * `NAME`: the name of this obstacle
   * `BTILE`: the Btile that will be used to draw this obstacle
   * `ROW`, `COL`: position of the obstacle on the screen
-  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not.  If it is
-  ommited, its state will not change during the game.
+  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not.  An obstacle
+  that has `ACTIVE` and either `CAN_CHANGE_STATE=1` or `ACTIVE=0` has a
+  state, which the `ENABLE_BTILE` and `DISABLE_BTILE` flow actions change. 
+  Otherwise (`ACTIVE=1` without `CAN_CHANGE_STATE=1`, or no `ACTIVE`) it
+  has no state: it is always active and those actions ignore it.
   * `ACTIVE`: 1 if this obstacle is active at game start, 0 if not. 
   Obstacles can be activated and deactivated during the game, this setting
   defines the initial state.
@@ -330,8 +333,11 @@ animated (see below for details). Arguments:
   * `ACTIVE`: 1 if this hotzone is active, 0 if not. Hot zones can be
   activated and deactivated during the game, this setting defined the
   initial state.
-  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not. If it is ommited,
-  its state will not change during the game.
+  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not. A hotzone that
+  has `ACTIVE` and either `CAN_CHANGE_STATE=1` or `ACTIVE=0` has a state,
+  which the `ENABLE_HOTZONE` and `DISABLE_HOTZONE` flow actions change.
+  Otherwise (`ACTIVE=1` without `CAN_CHANGE_STATE=1`, or no `ACTIVE`) it has
+  no state: it is always active and those actions ignore it.
 
 * `HERO`: defines hero properties in this screen. Arguments:
   * `STARTUP_XPOS`,`STARTUP_YPOS`: startup hero coordinates in this screen,
@@ -684,9 +690,10 @@ END_GAME_CONFIG
     binary. Mainly used to include it in a specific CODE SET with the
     relevant directive (see below)
   * `NAME`: the function name. Must follow C function naming conventions
-  * `FILE`: (optional) the file name where the function is. If not
-    specified, the name of the file will be assumed the same as the function
-    name, plus a `.c` extension
+  * `FILE`: (optional) the file name where the function is. It is accepted
+    but not used: the build compiles the `.c` and `.asm` files in `game_src`,
+    and for a function in CODESET N all the files in `game_src/codeset_N`
+    (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside. If not
     specified, or we are compiling for 48K model, all GAME_FUNCTIONs will go
     into lowmem area
@@ -743,9 +750,10 @@ including different data pieces.  Arguments:
     already including the current one) and `required_items`.  The function
     gets no information about the crumb instance that was grabbed: it
     cannot tell which crumb (screen, position) the hero walked over.
-  * `FILE`: (optional) the file name where the function is.  If not
-    specified, the name of the file will be assumed the same as the function
-    name, plus a `.c` extension
+  * `FILE`: (optional) the file name where the function is.  It is
+    accepted but not used: the build compiles the `.c` and `.asm` files in
+    `game_src`, and for a function in CODESET N all the files in
+    `game_src/codeset_N` (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside.  If
     not specified, or we are compiling for 48K model, it will go into lowmem
     area.  In a codeset, the engine calls it through a home stub generated

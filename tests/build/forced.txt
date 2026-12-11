@@ -8,9 +8,9 @@
 #                                     extended regex (a datagen rejection)
 #
 # Each game is forced to the target it does not declare (the forced native
-# target is the native build). Known failures are in tests/build/test.conf:
-# D-32 (build48 of a game with codeset functions does not link). D-31
-# (build128 of a 48K game put a 48K loader in the tape) is fixed (#246).
+# target is the native build). Known failures are in tests/build/test.conf.
+# D-31 (build128 of a 48K game put a 48K loader in the tape) is fixed (#246);
+# D-32 (build48 of a game with codeset functions did not link) is fixed (#247).
 
 minimal         128 build
 minimal_jsp     128 build
