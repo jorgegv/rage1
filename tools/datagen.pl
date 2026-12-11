@@ -198,6 +198,14 @@ sub check_name_is_new {
     }
 }
 
+# a numeric CODESET, once validated, is kept as its integer's decimal string,
+# so '00' and '0' are the same codeset in hash keys and generated names
+# (GAME_FUNCTION, CRUMB_TYPE, BINARY_DATA; #285)
+sub normalise_codeset {
+    my $codeset = shift;
+    return ( $codeset =~ m/^\d+$/ ? sprintf( '%d', $codeset ) : $codeset );
+}
+
 sub read_input_data {
     # possible states: NONE, BTILE, SCREEN, SPRITE, HERO, GAME_CONFIG, RULE
     # initial state
@@ -843,10 +851,13 @@ sub read_input_data {
                     };
 
                     # check that codeset is a valid value
+                    # ('home' or digits in range, as for BINARY_DATA; #296)
                     if ( defined( $item->{'codeset'} ) ) {
-                        if ( $item->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) {
+                        if ( ( $item->{'codeset'} ne 'home' ) and
+                            ( ( $item->{'codeset'} !~ m/^\d+$/ ) or ( $item->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
                             die sprintf( "CODESET: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@codeset_valid_banks ) - 1 );
                         }
+                        $item->{'codeset'} = normalise_codeset( $item->{'codeset'} );
                     } else {
                         $item->{'codeset'} = 'home';
                     }
@@ -930,8 +941,15 @@ sub read_input_data {
                         die "CUSTOM_CHARSET: $file, line $current_line: FILE must be specified\n";
                     }
                     if ( defined( $game_config->{'custom_charset'}{'range'} ) ) {
-                        if ( $game_config->{'custom_charset'}{'range'} !~ m/^\d+\-\d+$/ ) {
+                        my $range = $game_config->{'custom_charset'}{'range'};
+                        if ( $range !~ m/^\d+\-\d+$/ ) {
                             die "CUSTOM_CHARSET: $file, line $current_line: RANGE option must be integers MM-NN\n";
+                        }
+                        # the file's first glyph is char 32, and the engine
+                        # registers chars as 8-bit tile codes (#283)
+                        my ( $min, $max ) = split( /-/, $range );
+                        if ( ( $min < 32 ) or ( $min > $max ) or ( $max > 255 ) ) {
+                            die "CUSTOM_CHARSET: $file, line $current_line: invalid RANGE '$range', it must be MIN-MAX with 32 <= MIN <= MAX <= 255\n";
                         }
                     }
                     add_build_feature( "CUSTOM_CHARSET" );
@@ -958,8 +976,7 @@ sub read_input_data {
                     if ( not defined( $blob_info->{'codeset'} ) ) {
                         $blob_info->{'codeset'} = 'home';
                     }
-                    # same range as GAME_FUNCTION and CRUMB_TYPE CODESET (a
-                    # copy is compared, the stored value stays a string)
+                    # same range as GAME_FUNCTION and CRUMB_TYPE CODESET
                     my $codeset = $blob_info->{'codeset'};
                     if ( ( $codeset ne 'home' ) and
                         ( ( $codeset !~ m/^\d+$/ ) or ( $codeset > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
@@ -967,6 +984,7 @@ sub read_input_data {
                             $blob_info->{'symbol'}, $codeset, scalar( @codeset_valid_banks ) - 1 );
                         $input_errors++;
                     }
+                    $blob_info->{'codeset'} = normalise_codeset( $codeset );
                     # there can be more than one instance of BINARY_DATA for
                     # different pieces of data
                     push @{ $game_config->{'binary_data'} }, $blob_info;
@@ -999,9 +1017,12 @@ sub read_input_data {
                         };
 
                         # check that codeset is a valid value
-                        if ( ( $action_function->{'codeset'} ne 'home' ) and ( $action_function->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) {
+                        # ('home' or digits in range, as for BINARY_DATA; #296)
+                        if ( ( $action_function->{'codeset'} ne 'home' ) and
+                            ( ( $action_function->{'codeset'} !~ m/^\d+$/ ) or ( $action_function->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
                             die sprintf( "CRUMB_TYPE: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@codeset_valid_banks ) - 1 );
                         }
+                        $action_function->{'codeset'} = normalise_codeset( $action_function->{'codeset'} );
 
                         # add the needed codeset-related fields.  if a function has
                         # no codeset directive, it goes to the 'home' codeset
@@ -3826,8 +3847,10 @@ EOF_CODESET_48
     # mode, they will generate a call to codeset_call_function(), and if in
     # 48K mode they will be resolved to a regular function call
 
+    # (not for crumb actions: the engine calls them through the crumb types
+    # table, with their crumb_info_s argument, which a macro would drop; #285)
     push @h_game_data_lines, "// codeset function call macros for each function\n";
-    foreach my $function ( @all_codeset_functions ) {
+    foreach my $function ( grep { $_->{'type'} ne 'crumb_action' } @all_codeset_functions ) {
         my $macro;
         if ( ( $game_config->{'zx_target'} eq '48' ) or ( $function->{'codeset'} eq 'home' ) ) {
             # macros for 48K mode
@@ -4102,7 +4125,7 @@ sub generate_tracker_data {
                 if ( $song->{'file'} =~ m/\.asm$/i ) {
                     $asm_file = "$build_dir/$song->{'file'}";
                 } elsif ( $song->{'file'} =~ m/\.aks$/i ) {
-                    $asm_file = arkos2_convert_song_to_asm( "$build_dir/$song->{'file'}", $symbol_name );
+                    $asm_file = arkos2_convert_song_to_asm( "$build_dir/$song->{'file'}", $symbol_name, "$build_dir/generated" );
                 } else {
                     die "Arkos songs can only be in AKS or ASM format\n";
                 }
@@ -4145,7 +4168,7 @@ sub generate_tracker_data {
             if ( $game_config->{'tracker'}{'fxtable'}{'file'} =~ m/\.asm$/i ) {
                 $asm_file = "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}";
             } elsif ( $game_config->{'tracker'}{'fxtable'}{'file'} =~ m/\.aks$/i ) {
-                $asm_file = arkos2_convert_effects_to_asm( "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects' );
+                $asm_file = arkos2_convert_effects_to_asm( "$build_dir/$game_config->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects', "$build_dir/generated" );
             } else {
                 die "Arkos sound FX can only be in AKS or ASM format\n";
             }

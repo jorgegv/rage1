@@ -15,15 +15,36 @@
 
 on execute 0x5E00 once do
     log "LOADER entry"
+    enable ld_bytes
     enable sub_ld48a
     enable sub_ld48b
     enable org_ld48b
 end
 
+; the asm loader's stack (D-112, #275): SP at each of its tape loads, and
+; the lowest byte written in [0x5E00, main start 0x5F00) from its first
+; load (after it saved the BASIC SP) until main's start, where the crt
+; sets its own stack
+var stk_low = 0xFFFF
+
+disabled ld_bytes: on execute 0x0556 do
+    log "LD_BYTES sp=${SP:x4}"
+    enable stk
+end
+
+disabled stk: on write 0x5E00..0x5EFF when ADDR < stk_low do
+    set stk_low = ADDR
+end
+
+on execute 0x5F00 once do
+    disable stk
+    log "STACK low=${stk_low:x4}"
+end
+
 ; first SUB entry: every SUB is loaded, and ld48b not yet swapped in
 disabled sub_ld48a: on execute 0xD1ED do
     set nsub = nsub + 1
-    log "SUB ld48a entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst}"
+    log "SUB ld48a entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst} sp=${SP:x4}"
     if nsub == 1 then
         log "DUMP pre ld48b 0xF000"
         dump_mem 0xF000 256
@@ -40,7 +61,7 @@ end
 
 disabled sub_ld48b: on execute 0xF008 do
     set nsub = nsub + 1
-    log "SUB ld48b entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst}"
+    log "SUB ld48b entry n=${nsub} pc=${PC:x4} iff1=${IFF1} key=${kst} sp=${SP:x4}"
     log "DUMP run ld48b 0xF000"
     dump_mem 0xF000 256
     set kst = 1
@@ -60,4 +81,5 @@ on execute @main once do
     disable sub_ld48a
     disable sub_ld48b
     disable org_ld48b
+    disable ld_bytes
 end
