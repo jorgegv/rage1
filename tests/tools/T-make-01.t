@@ -23,6 +23,9 @@
 #   -trailing-flag  ij (`COMPRESS=1// was NAME=yy`) gets its .zx0
 #   -trailing-name  yy (no COMPRESS), named only in ij's trailing comment,
 #              gets its .bin
+# and SUB_DIRS / SUB_BINS of Makefile.common list every SUB once, in the
+# order of Game.gdata: the NAME=yy in ij's trailing comment is not a SUB
+# (#295: it added a second sub_yy)
 # SKIP if z88dk-appmake is not on PATH.
 
 use strict;
@@ -74,6 +77,10 @@ for my $s ( @subs ) {
     $ENV{'LANG'} = 'C';
     my $out = `cd '$tmp' && make -f Makefile-128 @{[ map { "sub_$_.tap" } @subs ]} 2>&1`;
     is( $?, 0, 'make sub_<name>.tap exits 0' ) or diag( $out );
+    $out = `cd '$tmp' && make -f Makefile-128 --eval 'show-subs: ; \@echo "SUB_DIRS=\$(SUB_DIRS)"; echo "SUB_BINS=\$(SUB_BINS)"' show-subs 2>&1`;
+    my %var = $out =~ /^(SUB_DIRS|SUB_BINS)=(.*)$/mg;
+    is( $var{'SUB_DIRS'}, join( ' ', map { "sub_$_" } @subs ), 'T-make-01-sub-names: SUB_DIRS has every SUB once, a NAME= in a trailing comment is not one' ) or diag( $out );
+    is( $var{'SUB_BINS'}, join( ' ', map { "sub_$_.bin" } @subs ), 'T-make-01-sub-names: SUB_BINS has every SUB once, a NAME= in a trailing comment is not one' ) or diag( $out );
 }
 
 # the data of a TAP made of one headerless block (length, flag, data, checksum)

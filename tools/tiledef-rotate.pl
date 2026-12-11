@@ -13,16 +13,16 @@ getopts('lrW:H:');
     die "usage: $0 <-l|-r> -W <width> -H <height>\n  -l: rotate tiledef counterclockwise\n  -r: rotate tiledef clockwise\n";
 
 while (my $line = <>) {
-    if ( $line =~ m/^([\w_]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/ ) {
-        my ( $id, $r, $c, $w, $h ) = ( $1, $2, $3, $4, $5 );
+    if ( $line =~ m/^\s*([\w_]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)(.*)/ ) {
+        my ( $id, $r, $c, $w, $h, $rest ) = ( $1, $2, $3, $4, $5, $6 );
         if ( $opt_l ) {
             # for rotating left (counterclockwise), top-right corner will
             # become top-left, and we exchange width and height. Name is suffixed with _l_rot
-            printf "%-40s %d %d %d %d\n", $id.'_l_rot', $opt_W - $c - $w, $r, $h, $w;
+            printf "%-40s %d %d %d %d%s\n", $id.'_l_rot', $opt_W - $c - $w, $r, $h, $w, $rest;
         } else {
             # for rotating right (clockwise), bottom-left corner will become
             # top-left, and we exchange width and height. Name is suffixed with _r_rot
-            printf "%-40s %d %d %d %d\n", $id.'_r_rot', $c, $opt_H - $r - $h, $h, $w;
+            printf "%-40s %d %d %d %d%s\n", $id.'_r_rot', $c, $opt_H - $r - $h, $h, $w, $rest;
         }
     } else {
         print $line;
