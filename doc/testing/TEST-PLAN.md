@@ -301,7 +301,10 @@ version exists on `cpc_banked_bringup`, "Task 7"). The fixed `/tmp` paths
 builds used to write (`/tmp/screen.scr`, `/tmp/game_data.dep`,
 `/tmp/build-<game>.log`, `/tmp/all-test-builds.log`) are gone since #268:
 they are now under `build/generated/` and `build/`, so builds in separate
-trees no longer share files.
+trees no longer share files. The same holds for the `.aks` conversions of
+`lib/RAGE/Arkos2.pm` (`/tmp/song-<pid>.asm`, `/tmp/song_<symbol>.asm`,
+`/tmp/fxtable_all_sound_effects.asm`) since #277/#280: datagen passes
+`build/generated/` and the temporary file is removed.
 
 ### 3.3 Entry points and result accounting
 
@@ -1290,7 +1293,7 @@ tests found are D-43 … D-46.
 | T-file-01 | P2 | `file_to_compressed_bytes`: ZX0 round trip through `z88dk-dzx0`, OFFSET/SIZE slices, a slice past the end and a missing input die; a compressor exiting non-zero (with and without output) or missing from `PATH` makes it die naming the compressor, and no temp files are left — was XFAIL D-14 (the message, the failing compressor that leaves output, and the temp files), fixed (#229), passes. As built: the message names the exit status (or that `z88dk-zx0` could not be executed) and shows the compressor's stderr; the temp directory (`TMPDIR`, private to the test) is empty after the successful calls and after each failure |
 | T-config-01 | P2 | `etc/rage1-config.yml` loading (values read by hand from the file, `banked_functions` against its `- name:` lines, caching), `BuildFeatures.pm` parsing of a features.h in a temporary tree (only `#define BUILD_FEATURE_*` lines, missing file dies, caching) |
 | T-config-02 | P2 | codeset banks from one source (D-29, #244): datagen and banktool run from a temporary root whose `etc/rage1-config.yml` has `codeset_valid_banks` ( 7, 3 ); codesets 0 and 1 must be in banks 7 and 3 in `.bank_num` (`game_data.c`), `CODESET_VALID_BANKS` (`game_data.h`, the initializer of `codeset_valid_banks[]` in `engine/src/codeset.c`) and `bank_bins.cfg`; fails on the pre-#244 tools (datagen rejects codeset 1) |
-| T-arkos-01 | P3 | Arkos2 helper (`arkos2_count_sound_effects`) on the converted songs in `games/default` and on a synthetic file; `.aks` conversion of the `games/default` songs and effects must equal the converted `.asm` files next to them; it needs Arkos Tracker at the host path in `etc/rage1-config.yml` and each conversion is SKIPped where its tool is absent |
+| T-arkos-01 | P3 | Arkos2 helper (`arkos2_count_sound_effects`) on the converted songs in `games/default` and on a synthetic file; `.aks` conversion of the `games/default` songs and effects must equal the converted `.asm` files next to them; it needs Arkos Tracker at the host path in `etc/rage1-config.yml` and each conversion is SKIPped where its tool is absent. The conversions write into the output directory they are given (a private temporary one here; `build/generated/` in datagen), the returned paths are there, no temporary file is left there after each conversion (also after a failed one), and nothing is written to `/tmp/song-<pid>.asm`, the per-process temporary name they used before (#277, #280; the shared fixed names `/tmp/song_<symbol>.asm` and `/tmp/fxtable_all_sound_effects.asm` are not checked, other processes may write them) |
 
 ### 5.3 banktool, loadertool, banked function generator
 
