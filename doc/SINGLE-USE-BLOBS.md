@@ -108,11 +108,12 @@ RUN_ADDRESS.
 - A SUB runs on that stack, and its own code has `main start - loader end -
   2` bytes of stack room (the 2 bytes are the return address of the
   loader's `call` to the SUB).  The loader itself needs at most 20 bytes of
-  it, while it is loading or decompressing (with the ROM ISR running,
-  between tape blocks).  The size of the loader depends on the number of
-  banks and SUBs (see the table below); the main start does not change.
-  Keep the SUB's stack use below the room left: its stack writes go down
-  into the loader's code.
+  it on 48K and 38 on 128K, while it is loading, swapping or decompressing
+  with the ROM ISR running (the 128K ROM 1 ISR also pushes IX and scans the
+  keypad; `tools/loadertool.pl` gives the derivation from the ROM).  The
+  size of the loader depends on the number of banks and SUBs (see the
+  table below); the main start does not change.  Keep the SUB's stack use
+  below the room left: its stack writes go down into the loader's code.
 
   Loader sizes of the test games (z88dk 2.4 host build), and the stack
   room left:
@@ -128,7 +129,13 @@ RUN_ADDRESS.
   plus 9 for a compressed SUB and 24 for a swapped one; the first
   compressed SUB adds the 69-byte ZX0 decompressor and the first swapped
   one a 10-byte swap routine.  The loader must still leave its own 20
-  bytes of stack below the main start (#273).
+  (48K) or 38 (128K) bytes of stack below the main start (#273).
+
+- The loader and its own stack must fit below the main start (#273): the
+  build fails, after assembling the loader, if the loader size plus 20
+  bytes (48K) or 38 bytes (128K) is larger than main start - loader ORG
+  (256 bytes on 48K, 388 on 128K with the default `base_code_address`),
+  with a message giving the sizes.
 
 ## Build changes
 

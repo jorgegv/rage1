@@ -33,6 +33,32 @@ my $cfg = rage1_get_config();
 my $loader_org_48	= 0x5E00;
 my $loader_org_128	= 0x8000;
 
+# stack bytes the loader needs below the main start, where it sets SP
+# (#275, #273), worst case (ROM addresses of the 48K ROM, the same in the
+# 128K ROM 1 unless noted):
+#
+# - LD_BYTES (0x0556) runs with interrupts disabled and returns through
+#   SA/LD-RET (0x053F), which pushes AF and enables interrupts (EI at
+#   0x054F) before its POP AF / RET: 2 (call LD_BYTES) + 2 (AF) = 4 bytes,
+#   plus the ROM IM 1 ISR if an interrupt is taken there.
+# - The first SUB's swap (memswap: 2) or decompression (dzx0_standard: 2
+#   for the call, 2 for the pushed offset, 2 for the call to dzx0s_elias or
+#   for the pushed HL in dzx0s_copy: 6) runs with interrupts still enabled
+#   after the last load, plus the ISR.
+# - The ISR (0x0038) on 48K: 2 (PC) + 8 (AF, HL, BC, DE) + 2 (call
+#   KEYBOARD 0x02BF) + 2 (HL pushed at 0x0302) + 2 (call K-DECODE 0x0333)
+#   = 16 bytes.  On 128K, ROM 1's ISR calls 0x386E instead, which pushes IX
+#   and, with FLAGS (0x5C3B) bit 4 set, as after 128 BASIC, calls the
+#   keypad scan 0x3A42: 2 (PC) + 8 (AF, HL, BC, DE) + 2 (call 0x386E) + 2
+#   (IX) + 2 (call 0x3A42) + 2 (call 0x39A0) + 2 (call 0x3938) + 2 (call
+#   0x38DF) + 4 (BC, AF) + 2 (call 0x38C0) + 2 (BC) + 2 (call 0x389F) = 32
+#   bytes.
+#
+# 48K: 4 + 16 = 20 (COMPRESS=1 is not allowed on 48K; a swap needs 2 + 16).
+# 128K: 6 (dzx0) + 32 = 38.
+my $loader_stack_48	= 20;
+my $loader_stack_128	= 38;
+
 # auxiliary functions
 
 # bank binaries are files under build/generated/ with names bank_N.bin
@@ -235,6 +261,25 @@ sub get_main_code_start {
     } else {
         return 0x5f00;
     }
+}
+
+# check that the assembled loader, and the stack it keeps below the main
+# start, fit between the loader ORG and the main start: the loader loads
+# the main binary right after itself (#273)
+sub check_loader_size {
+    my $bin = shift;
+    my $size = ( stat( $bin ) )[7];
+    defined( $size ) or
+        die "** Error: could not stat $bin\n";
+    my $org = ( get_zx_target() eq '48' ? $loader_org_48 : $loader_org_128 );
+    my $stack = ( get_zx_target() eq '48' ? $loader_stack_48 : $loader_stack_128 );
+    my $main_start = get_main_code_start();
+    my $room = $main_start - $org;
+    if ( $size + $stack > $room ) {
+        die sprintf( "** Error: the ASM loader does not fit below the main binary: %d bytes of loader at 0x%04X plus %d bytes of stack need %d bytes, but the main binary starts at 0x%04X, %d bytes after the loader ORG (%d bytes over)\n",
+            $size, $org, $stack, $size + $stack, $main_start, $room, $size + $stack - $room );
+    }
+    return 1;
 }
 
 sub generate_assembler_loader {
@@ -528,12 +573,20 @@ EOF_RETBAS
 # -i and -o: input bin dir and output file
 # -t: build target, 48 or 128
 # -s: add instructions to load an initial SCREEN$ (optional)
-our( $opt_i, $opt_o, $opt_t, $opt_s );
-getopts("i:o:t:s");
-( defined( $opt_i ) and defined( $opt_o ) and defined( $opt_t ) and ( $opt_t eq '48' or $opt_t eq '128' ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n";
+# -c: check that the assembled loader fits below the main binary, instead of
+#     generating it (#273)
+our( $opt_i, $opt_o, $opt_t, $opt_s, $opt_c );
+getopts("i:o:t:sc:");
+( ( defined( $opt_c ) or ( defined( $opt_i ) and defined( $opt_o ) ) ) and defined( $opt_t ) and ( $opt_t eq '48' or $opt_t eq '128' ) ) or
+    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n" .
+        "       $0 -c <asm_loader_bin> -t <48|128>\n";
 
 $zx_target = $opt_t;
+
+if ( defined( $opt_c ) ) {
+    check_loader_size( $opt_c );
+    exit 0;
+}
 
 my $loading_screen = $opt_s;
 
