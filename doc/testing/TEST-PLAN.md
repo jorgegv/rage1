@@ -1469,6 +1469,7 @@ hit on enemies below y 100 fails check 20.
 | U-hero-06 | P2 | scn | a warp before the hero's first move still draws a valid hero frame (D-08) |
 | U-hero-07 | P2 | scn | tile checks (item pickup) happen at the hero's current cell, not one iteration late (D-09, fixed by #170; Q6e) |
 | U-hero-08 | P2 | scn | per-screen `HERO STARTUP_XPOS/YPOS` used on game start and after a death |
+| U-hero-09 | P2 | scn | tile checks (item pickup) cover every cell the hero overlaps: an item first overlapped by 1 px of the hero's right side, and one by its bottom side, off the cell grid, is picked up in that iteration (D-109, fixed by #264) |
 
 As built (task 24): every case is a scenario driven by the guest
 (`tests/units/hero/game_src/hero_tests.c`): the `USER_GAME_LOOP` hook runs
@@ -1522,8 +1523,18 @@ column of D-19, fixed by #234, never mattered) and the pickup, which must
 be 0: before #170 it was 1 (`SKIP #170` with the measurement), since #170
 it PASSes on all four targets. U-hero-08 (`int_step`): the hero starts at
 `Screen01`'s position, and after `hero_handle_hit()` on `Screen02` it is at
-`Screen02`'s (both differ from the warp destination). Each case family was
-shown to fail on a mutated scratch copy of the engine.
+`Screen02`'s (both differ from the warp destination). U-hero-09
+(`int_step`, #264): as U-hero-07, with two more items on `Screen02`: GemR
+(row 2, col 14) approached from the left from x 81, y 12, and GemD (row 10,
+col 4) from above from x 28, y 49; the odd starts make the first overlap
+1 px of the hero's right (x 97) and bottom (y 65) side, a cell the old
+`HEIGHT >> 3` × `WIDTH >> 3` footprint from the top left cell did not
+reach. Both delays must be 0; on the engine before #264 the case failed
+on both checks, `check=2 got=4` (48:sp1, host build: the pickup came 8 px
+later, when the hero's top left cell moved on). Every
+other path of the program, on both variants, stays clear of the three
+items. Each case family was shown to fail on a mutated scratch copy of the
+engine.
 
 ### 6.5 `damage`
 
@@ -1536,6 +1547,7 @@ shown to fail on a mutated scratch copy of the engine.
 | U-damage-05 | P2 | rt | health arithmetic in `hero_handle_hit` (home code) at the boundaries (max health, health ≤ 0) |
 | U-damage-06 | P1 | scn | `simple` and `advanced`: with 1 life, a HARMFUL-tile hit and an enemy hit in the same tick end the game with lives at 0, never wrapping to 255, and the hero and the enemy are not reset (D-103) |
 | U-damage-07 | P1 | scn | `simple` and `advanced`: with 1 life, an `END_OF_GAME` action and a HARMFUL-tile hit in the same tick, in both orders (a `GAME_LOOP` rule before the hit, an `__EVENTS__` rule on its `E_HERO_DIED` after it), end the game through the `GAME_END` function, never the `GAME_OVER` one, with lives at 0 (D-107) |
+| U-damage-08 | P2 | scn | `simple`: the LIVES_AREA display draws only the lives btiles that start inside the area, the last one clipped at the area's right edge; the screen shows what it showed before the fix (#266) |
 
 As built (task 25): `tests/units/damage/game_src/damage_tests.c`. The
 `USER_GAME_LOOP` hook runs a list of phases, puts the hero where a phase
@@ -1611,6 +1623,17 @@ the tile check; order B (flag 0x04), an `__EVENTS__` rule on
 (`dmg_game_end`), never the `GAME_OVER` one, with lives 0, `F_GAME_OVER`
 and `F_GAME_END` both set (the hit and the `END_OF_GAME` in one
 iteration). Reported from the hook of order B's game (or at a timeout).
+U-damage-08 (#266) runs first in `simple`, before U-damage-06, in the hook
+of the third iteration: `hero_update_lives_display()` with 3, 10 and 255
+lives with the 1×1 `Live` btile, then with 3 and 255 lives with a 3-column
+btile the hook puts in the `Live` slot of the home assets (the `Live` cell
+three times; the game's btile and 3 lives put back after). `test.jds`
+counts the `btile_draw()` calls between `rt_mark( 0x40 )` and
+`rt_mark( 0x41 )`: 3, 10, 10, 3 and 4 (3 whole 3-column btiles and one
+clipped to its first column fill the 10 cells; before #266, 255 for each
+255-lives display). After `gfx_update()` the area must show 3, 10, 10, 9
+and 10 `Live` cells, the rest blank. The script reports the case at
+`rt_mark( 0x42 )`, with the guest's display checks (`dmg08_fails`).
 Each case was shown to fail on a mutated scratch copy of the engine, and a
 fix of D-05 / D-06 there turns its XFAIL into XPASS.
 
@@ -1620,7 +1643,7 @@ fix of D-05 / D-06 there turns its XFAIL into XPASS.
 |---|---|---|---|
 | U-enemy-01 | P1 | scn | LINEAR movement: the sequence of positions (one per enemy move, sampled in-guest) equals the analytic sequence from `xmin/xmax/ymin/ymax/dx/dy`, including the behaviour at the bounds; `SPEED_DELAY` and `ANIMATION_DELAY` respected (moves and frame changes counted per frame) |
 | U-enemy-02 | P1 | scn | `BOUNCE` reverses at obstacles |
-| U-enemy-03 | P1 | scn | `CHANGE_SEQUENCE_HORIZ/VERT` switch sequences on reversal; `INITIAL_SEQUENCE` used at start; `SEQUENCE_DELAY` respected; omitted `SEQUENCE_DELAY` behaves as the documented default 1 (D-10, fixed #225), and `0` as the documented 256 (D-104) |
+| U-enemy-03 | P1 | scn | `CHANGE_SEQUENCE_HORIZ/VERT` switch sequences on reversal; `INITIAL_SEQUENCE` used at start; `SEQUENCE_DELAY` respected; omitted `SEQUENCE_DELAY` behaves as the documented default 1 (D-10, fixed #225), and `0` as the documented 256 (D-104, fixed #261) |
 | U-enemy-04 | P2 | scn | `ACTIVE=0` enemies are not drawn, moved or collidable; enabling them later (owner of the end-to-end effect of `ENABLE_ENEMY`) |
 | U-enemy-05 | P2 | scn | after a hero death enemies are back at their start positions with the right first frame; sprite `COLOR` applied |
 
@@ -1675,8 +1698,10 @@ the movers' explicit delays give pauses of exactly that many ticks.
 own: before #225 both passed from the last frame straight to frame 0 for
 256 ticks without a pause (`check=22 got=0 want=255`), XFAIL D-10. Since
 #225 (datagen writes the default 1) `U-enemy-03-default` passes on all four
-targets; `U-enemy-03-zero` still fails that way, XFAIL D-104 (the engine
-never enters the pause state for a delay of 0). U-enemy-04: an
+targets; `U-enemy-03-zero` still failed that way, XFAIL D-104 (the engine
+never entered the pause state for a delay of 0), until #261 (the pause
+counts down in `frame_delay_counter`, decremented before it is tested); it
+passes on all four targets since. U-enemy-04: an
 `ACTIVE=0` enemy keeps its start position and frame and its row band of
 the screen stays empty for 400 ticks; after `ENABLE_ENEMY` it moves as its
 line says and is on the screen. That inactive enemies never collide is
@@ -3708,11 +3733,12 @@ D-53 (§1).
 | D-101 | interrupts / game loop (128K) | One lost interrupt freezes the game: an interrupt that falls into `memory_switch_bank`'s DI window (`engine/src/00bswitch.c:86-99`) is lost, `current_time.frame` stays still, every `RUN_ONLY_ONCE_PER_FRAME` step (`engine/include/rage1/game_loop.h:37`) returns at once, and the idle loop settles into a period of exactly one frame (4 iterations = 70908 T-states in `default`), so every later interrupt falls into the same window and the ISR never runs again although IFF1 = 1 and IM 2; the hero stops while the loop runs. Hidden on builds with the #199 miscompile, which run those steps every iteration; real hardware not checked; #214. Fixed (#214): `run_main_game_loop` executes `halt` when `current_time.frame` has not changed during an iteration, so a lost interrupt costs one frame and the loop no longer locks to the frame; the steps without a per-frame guard (`check_flow_rules`, `check_controller`, `gfx_update`, ...) now run once per frame instead of about 4 times | fixed (#214); run (`I-default-win-isr` on the pinned container build: no ISR entry while the loop runs from a frame that varies by build (e.g. step 15, frame 1536, hero frozen at (72,8); another build froze at step 10, frame 1190), IFF1 = 1; a scratch mutant that executes `halt` in the game loop when `current_time.frame` has not changed cures it: the play-through then ends and the six cases XPASS; with the fix they PASS on host and container builds and their XFAIL entries are gone) | I-default-win; `I-default-trace-isr` and `I-default-trace` (task 41: some container builds freeze at route step 9, in-guest XFAIL #214 there, §3.3); probes without a freeze seen so far in `I-default_jsp-trace-isr`, `I-monochrome-screens-isr` |
 | D-102 | build / 128K lowmemcheck | `lowmemcheck` (`Makefile-128`, `tools/lowmemsym.pl`) checks every symbol of `engine/src/*.o` against 0xC000, tail-call aliases included: SDCC compiles `sprite_free()` to a tail-call alias, `defc _sprite_free = _jsp_sprite_free` on JSP and `defc _sprite_free = _sp1_DeleteSpr_fastcall` on SP1 (both toolchains; `z88dk-z80nm` type `=`, not `A`), so the check reports the sprite library's address, and library code (JSP, SP1, z88dk) is linked above 0xC000 in bank 0 by design. Growth of the engine since #222 moved `_jsp_sprite_free` to 0xC003-0xC079 in container builds of `default_jsp` (CI, 0ccce7d to c17c289), while its own home code still ends at 0xBCDB (805 bytes to spare at 7e8c66c); #258 | run (container `make test-build` at 7e8c66c: `B-02@default_jsp` and `B-16a@default_jsp` fail, `** Warning: symbol '_sprite_free' linked at address $C022`); fixed (#258: `CODE_LOWMEM_SYMBOLS` keeps address symbols only, `awk '$$2 == "A"'`; the targets of engine aliases are checked in their own modules) | B-02@default_jsp, B-16a@default_jsp |
 | D-103 | hero / game loop | With 1 life, a HARMFUL-tile hit and an enemy hit in the same game-loop pass both call `hero_handle_hit()`: `do_hero_actions()` (`hero_check_tiles_below`) takes lives to 0 and sets `F_GAME_OVER` without moving the hero, then `check_collisions()` finds the enemy still on the hero and decrements again (`F_GAME_OVER` is tested only at the loop head): lives wrap from 0 to 255 and the "lives left" branch resets hero, enemies and bullets, draws the lives display and raises `E_HERO_DIED` again (the game still ends). Advanced mode the same (the death branch sets no immunity and keeps the health). Found in the review of #222 | code; run (U-damage-06 on simple and advanced, 48:sp1 and 128:sp1: lives 255, hero and enemy back at their start); fixed (#256: `hero_handle_hit()` returns at once when `F_GAME_OVER` is already set) | U-damage-06 |
-| D-104 | animation | An explicit `SEQUENCE_DELAY=0` (enemy, or animated btile: both use `animation_sequence_tick()`, `engine/banked_code/common/animation.c`) never enters the pause state: at the end of the last frame the tick sets `sequence_counter` to 0 and `sequence_delay_counter` to 0 and reports no frame change, then `frame_delay_counter`, already 0, wraps, so the pause of ~256 ticks is counted as frame 0's delay, and the sequence goes on to frame 1. Frame 0 is never drawn by the animation (a moving enemy is redrawn with it, a static one keeps its last frame for the pause). The pause state's exit, which draws frame 0, is only reached with a delay of 1..255. Split from D-10 (#225), which made 0 the result of an explicit 0 only | code; run (U-enemy-03-zero: last frame to `sequence_counter` 0 without the pause state, `check=22 got=0 want=255`, all four targets) | U-enemy-03 |
+| D-104 | animation | An explicit `SEQUENCE_DELAY=0` (enemy, or animated btile: both use `animation_sequence_tick()`, `engine/banked_code/common/animation.c`) never enters the pause state: at the end of the last frame the tick sets `sequence_counter` to 0 and `sequence_delay_counter` to 0 and reports no frame change, then `frame_delay_counter`, already 0, wraps, so the pause of ~256 ticks is counted as frame 0's delay, and the sequence goes on to frame 1. Frame 0 is never drawn by the animation (a moving enemy is redrawn with it, a static one keeps its last frame for the pause). The pause state's exit, which draws frame 0, is only reached with a delay of 1..255. Split from D-10 (#225), which made 0 the result of an explicit 0 only | code; run (U-enemy-03-zero: last frame to `sequence_counter` 0 without the pause state, `check=22 got=0 want=255`, all four targets); fixed (#261: the pause counts down in `frame_delay_counter`, decremented before it is tested, so 0 lasts 256 ticks; `sequence_delay_counter` is only the pause flag; U-enemy-03-zero passes) | U-enemy-03 |
 | D-105 | bullet | With a game area as wide as the screen (`GAME_AREA LEFT=0 RIGHT=31`), a bullet flush with a screen edge checks the cell at the other end of its row for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes x + width = 256 (moving right) or x − 1 = −1 (moving left) to `pixel_to_cell_coord()`, whose `uint8_t` argument wraps them to column 0 and column 31, so a wall there removes the bullet one move early, before it is drawn at the edge. With `LEFT` ≥ 1 or `RIGHT` ≤ 30 the cell read is outside the game area, where `btile_draw()` never puts an obstacle; reachable since D-12 was fixed (#227). The vertical analogues (`TOP=0`: y − 1 wraps to row 31; `BOTTOM=23`: row 24) read past the 24-row tile type map instead, and are not fixed here (D-108, fixed by #263); #254 | run (`U-bullet-03-edge`, right31@48:sp1: `check=31 got=62880`, the right shot gone at x 245, y 160, one move before x 248, and the left one gone one move before x 0); fixed (#254: no obstacle check to the right when x + width is 256, nor to the left when x is 0; the border check removes the bullet at its next move) | U-bullet-03-edge |
 | D-106 | bullet | A bullet step that reaches past a screen edge wraps the position around: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) added `dx`/`dy` to the `uint8_t` position before the border check, so with `GAME_AREA LEFT=0 RIGHT=31` a bullet moving right from x ≥ 256 − DX (possible when DX ≥ its width) came back at a small x, one moving left from x ≤ DX − width came back at the right, and the border check passed; vertically the same with a step that takes y past 255 or below 0 back into the area (DY ≥ 64 + the bullet height). No game in `games/` has a step as large as its bullet; #255 | run (`U-bullet-03-wrap`, right31@48:sp1 and @128:sp1: `check=21 got=540`, the right shot drawn at x 2); fixed (#255: the new position is computed and checked against the game area in 16 bits) | U-bullet-03-wrap |
 | D-107 | game loop / main | A last-life hit and an `END_OF_GAME` action in the same game-loop pass set both `F_GAME_OVER` and `F_GAME_END`, and `main()` (`engine/src/main.c`) tested `F_GAME_OVER` first: the game-over function ran instead of the game-end one. Both orders happen: `check_flow_rules()` (`GAME_LOOP` rules, `END_OF_GAME` hotzones) runs before the hits of `do_hero_actions()` (HARMFUL tiles) and `check_collisions()`, `check_game_event_rules()` and the `USER_GAME_LOOP` function after them, so a `hero_handle_hit()` guard on `F_GAME_END` alone (the issue's proposal) would cover only the first. Found in the review of #256; #262 | run (U-damage-07 on simple and advanced, 48:sp1 and 128:sp1: both orders end through `GAME_OVER`); fixed (#262: `main()` tests `F_GAME_END` first, the game end wins) | U-damage-07 |
 | D-108 | bullet | With `GAME_AREA TOP=0` or `BOTTOM=23`, a bullet flush with the top or bottom screen edge checks a cell past the 24-row tile type map for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes y − 1 = −1 (moving up at y 0) or y + height = 192 (moving down at the bottom edge) to `pixel_to_cell_coord()`, which gives row 31 (its `uint8_t` argument wraps) or row 24, and reads whatever memory follows the map (in topbot@48:sp1, host build: `btile_draw()`'s static locals for row 24 and `game_state` for row 31); if the bits read look like `TT_OBSTACLE`, the bullet is removed one move early, before it is drawn at the edge. No game in `games/` has `TOP=0` or `BOTTOM=23`; datagen accepts them; found while fixing D-105; #263 | run (`U-bullet-03-topbot`, topbot@48:sp1, with the obstacle planted past the map, host and container builds, @48:sp1 and @128:sp1: `check=31 got=30722`, the up shot gone at x 120, y 2, one move before y 0; with only the up check fixed, `check=31 got=30902`, the down shot gone at y 182, one move before y 184); fixed (#263: no obstacle check up when y is 0, nor down when y + height is 192; the border check removes the bullet at its next move) | U-bullet-03-topbot |
+| D-109 | hero | The tile checks (items, crumbs, HARMFUL cells) miss a partial overlap on the hero's right and bottom sides: `hero_check_tiles_below()` checks `HERO_SPRITE_HEIGHT >> 3` × `HERO_SPRITE_WIDTH >> 3` cells from the hero's top left cell (2×2 for a 16×16 hero), while a hero off the cell grid overlaps one more column and row, so it can move up to 7 px into an item or HARMFUL cell with no contact; SP1 and JSP the same since #234 | code; run (U-hero-09 on 48:sp1, host build: the right-side pickup 4 iterations after the first 1 px overlap, `check=2 got=4`, and the bottom-side check failed too); fixed (#264: the cell range is the hero's pixel extent, first cell `x >> 3`, last `(x + w - 1) >> 3`, up to 3×3 cells for a 16×16 hero) | U-hero-09 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
@@ -3775,7 +3801,7 @@ days. Definition of done for every task that adds tests: the tests run in
 22. (M) CI `test-emu` job (U primary targets + I as they exist) with pinned JNEXT and cached SD card. As built (#145): `.github/workflows/test-emu.yaml`, §9 "`test-emu` as built"; `BUILD_ONLY`/`NOBUILD` in `tests/lib/run-units.sh` (§3.2); the CI spike (`ci-spike.yaml`, `.github/ci-spike/`) removed.
 23. (S) CI `test-full` nightly job (grows as the full-matrix variants, B-21 and tier P arrive). As built (#146): `.github/workflows/test-full.yaml`, §9 "`test-full` as built"; `BUILD_ONLY`/`NOBUILD` for B-21 in `tests/build/run.sh`; tier P left to tasks 42–44.
 24. (M) `hero`. As built (#147): §6.4 "As built"; `rt_case_skip()` added to `rt` (§3.5); U-hero-06 XFAIL D-08; `U-hero-03-rb` and U-hero-07 SKIP #169/#170 with their measurements (`U-hero-03-rb` a real check since #169).
-25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix. U-damage-07 (#262, D-107) the same.
+25. (M) `damage`. As built (#148): §6.5 "As built"; U-damage-02 XFAIL D-05 (PASS since #222) and U-damage-04 XFAIL D-06 (PASS since #223) (both reproduced on 48:sp1 and 128:sp1); U-damage-05 runs in `advanced` only (health exists only in advanced mode). U-damage-06 (#256, D-103) added later, in both variants; reproduced on all four targets before the fix. U-damage-07 (#262, D-107) the same. U-damage-08 (#266) added later, in `simple`; it failed on both targets before the fix.
 26. (M) `enemy` + remaining `collision` cases. As built: §6.6 and §6.3 "As built"; XFAIL D-10 (`U-enemy-03-default`, `-zero`), D-04 (U-collision-03); found D-55 (`U-enemy-01-bounds`; fixed, #197) and D-56 (`U-enemy-05-frame`); `CHANGE_SEQUENCE_VERT` owned by U-enemy-03 in `tests/coverage/keywords.txt`; `buildcheck.pl` (B-04, B-08) follows HL through `ld h`/`ld l` when it reads the `heap_init()` arguments: the 128K `enemy` builds (heap 0x7480, size 0x0B80) load the start with `ld h,0x74` only, which the parser read as a heap of 0x7480 bytes at 0x0B80 (fixture cases in T-lib-05).
 27. (M) `bullet`. As built (#150): §6.7 "As built"; U-bullet-03 was XFAIL D-12 (fixed by #227: PASS); `U-bullet-04-diag` was SKIP #173 with its measurement (#173: horizontal shot intended, documented; PASS, all four diagonals); extra cases `U-bullet-01-frame` (gated by a compiler probe: SKIP #199 with the host's z88dk, run with the container's; D-54; the probe removed by #199) and `U-bullet-01-blank` (was XFAIL #200, D-58; fixed by #200: PASS); defects found: D-54, D-58 (§10).
 28. (M) `map`. As built (#151): §6.8 "As built"; U-map-03 XFAIL D-03 (variant `lost_warp`, 48:sp1; PASS since #220); `U-map-03-exit` SKIP #171 with its checks (PASS since #171: the redirect is a feature); new case `U-map-06-static` XFAIL D-63 (#204); U-map-05 also as `U-map-05.scr` (paused capture); new variant `home_btile` (128:sp1), `B-01@home_btile` XFAIL D-57 (#203); U-map-05 and `U-map-05.scr` XFAIL #183 (D-42) on 128:jsp (until #183 fixed it); defects found: D-57 (#203), D-63 (#204) (§10).
@@ -4081,6 +4107,7 @@ sections named in each heading.
 - [ ] U-hero-06 Warp before first move draws a frame (D-08)
 - [ ] U-hero-07 Tile checks at the current cell (D-09, fixed by #170)
 - [ ] U-hero-08 Per-screen start position
+- [ ] U-hero-09 Tile checks cover the right and bottom partial overlap (D-109, fixed by #264)
 
 #### damage
 
@@ -4091,12 +4118,13 @@ sections named in each heading.
 - [ ] U-damage-05 Health arithmetic at the boundaries
 - [ ] U-damage-06 `simple`, `advanced`: tile hit + enemy hit in one tick never wrap lives (D-103)
 - [ ] U-damage-07 `simple`, `advanced`: GAME_END + last-life hit in one tick end through GAME_END, both orders (D-107)
+- [ ] U-damage-08 `simple`: lives display draws only the btiles that start in the area (#266)
 
 #### enemy
 
 - [ ] U-enemy-01 LINEAR movement sequence and delays
 - [ ] U-enemy-02 BOUNCE at obstacles
-- [ ] U-enemy-03 Sequence changes and delays (D-10, fixed #225; D-104)
+- [ ] U-enemy-03 Sequence changes and delays (D-10, fixed #225; D-104, fixed #261)
 - [ ] U-enemy-04 Inactive enemies; enabling later
 - [ ] U-enemy-05 Enemy reset after hero death; colour
 

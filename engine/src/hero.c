@@ -219,12 +219,15 @@ void hero_check_tiles_below(void) {
     // comes from its pixel size, not from the sprite's drawn size (SP1
     // sprites have an extra row and column), and its top left cell from
     // its current position, not from the sprite's: the sprite is moved
-    // there at the end of the game loop (#170)
+    // there at the end of the game loop (#170). The footprint is every
+    // cell the hero overlaps, from x >> 3 to ( x + width - 1 ) >> 3 (and
+    // the same for y): one more column and row when it is not on a cell
+    // boundary (#264)
 
-    i = HERO_SPRITE_HEIGHT >> 3;
+    i = (uint8_t) ( ( game_state.hero.position.y.part.integer & 7 ) + ( HERO_SPRITE_HEIGHT + 7 ) ) >> 3;
     while ( i-- ) {
         r = ( game_state.hero.position.y.part.integer >> 3 ) + i;
-        j = HERO_SPRITE_WIDTH >> 3;
+        j = (uint8_t) ( ( game_state.hero.position.x.part.integer & 7 ) + ( HERO_SPRITE_WIDTH + 7 ) ) >> 3;
         while ( j-- ) {
             c = ( game_state.hero.position.x.part.integer >> 3 ) + j;
             tile_type = GET_TILE_TYPE_AT( r, c );
@@ -323,10 +326,11 @@ void hero_update_lives_display(void) {
     // clear the area
     gfx_clear_rect( &lives_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
 
-    // draw one tile per live
+    // draw one tile per live, while the tile starts inside the area (one
+    // that only partly fits is clipped by btile_draw)
     col = LIVES_AREA_LEFT;
     n = game_state.hero.health.num_lives;
-    while ( n-- ) {
+    while ( n-- && ( col <= LIVES_AREA_RIGHT ) ) {
         btile_draw( LIVES_AREA_TOP, col, &home_assets->all_btiles[ HERO_LIVES_BTILE_NUM ], TT_DECORATION, &lives_area );
         col += home_assets->all_btiles[ HERO_LIVES_BTILE_NUM ].num_cols;
     }

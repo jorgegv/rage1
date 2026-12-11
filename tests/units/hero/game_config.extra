@@ -1,5 +1,5 @@
 	// test hooks (game_src/hero_tests.c)
 	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=hero_user_game_init
 	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=hero_user_game_loop
-	// the item of U-hero-07 enables the inventory
+	// the items of U-hero-07 and U-hero-09 enable the inventory
 	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30

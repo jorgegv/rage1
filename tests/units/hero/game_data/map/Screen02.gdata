@@ -3,7 +3,9 @@
 // Block B (rows 17-18, cols 25-26: x 200-215, y 136-151) is approached from
 // each side; block C (rows 19-20, cols 23-24: x 184-199, y 152-167) forms
 // a concave corner with B. Every other path of the program stays clear of
-// them and of the item (row 14, col 28: x 224-231, y 112-119).
+// them and of the items: Gem (row 14, col 28: x 224-231, y 112-119), GemR
+// (row 2, col 14: x 112-119, y 16-23) and GemD (row 10, col 4: x 32-39,
+// y 80-87), on both variants' paths.
 BEGIN_SCREEN
 	NAME		Screen02
 	DATASET		0
@@ -20,4 +22,6 @@ BEGIN_SCREEN
 	OBSTACLE	NAME=C4	BTILE=Wall1x1	ROW=20 COL=24 ACTIVE=1
 
 	ITEM		NAME=Gem	BTILE=Live	ROW=14 COL=28
+	ITEM		NAME=GemR	BTILE=Live	ROW=2 COL=14
+	ITEM		NAME=GemD	BTILE=Live	ROW=10 COL=4
 END_SCREEN
