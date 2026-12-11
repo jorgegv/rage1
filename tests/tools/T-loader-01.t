@@ -19,8 +19,15 @@
 #    back (128K); then main_CODE.bin at base_code_address of interrupts_128
 #    in etc/rage1-config.yml (128K) or 0x5F00 (48K); then the SUBs in
 #    GAME_CONFIG order (doc/SINGLE-USE-BLOBS.md), at LOAD_ADDRESS, with the
-#    size of the .zx0 file when COMPRESS=1; every load is LD_BYTES (0x0556)
-#    with A=0xFF and carry set, followed by "jp nc,to_basic";
+#    size of the .zx0 file when COMPRESS=1; every load is a call to the
+#    loader's own LD_BYTES routine with A=0xFF and carry set, followed by
+#    "jp nc,to_basic";
+#  - LD_BYTES is the ROM's LD_BYTES (0x0556) without its exit through
+#    SA/LD-RET (0x053F), which enables interrupts: it runs the ROM prologue
+#    (inc d, ex af,af', dec d, ld a,0x0f, out (0xfe),a) and jumps into the
+#    ROM at 0x0562, and nothing calls 0x0556, so interrupts stay disabled
+#    from the loader's first "di" to its jump to main (D-128, #297); the
+#    border is restored from BORDCR (0x5C48) after the last load;
 #  - then each SUB runs in GAME_CONFIG order, with interrupts disabled, at
 #    RUN_ADDRESS (default ORG_ADDRESS, default LOAD_ADDRESS): a compressed
 #    SUB is first decompressed from LOAD to ORG; an uncompressed SUB with
@@ -67,7 +74,7 @@ sub trace {
     my $asm = shift;
     my ( $org, %r, %labels, @t );
     my ( $carry, $di, $check, $done ) = ( 0, 0, 0, 0 );
-    my $ld_bytes;
+    my ( $ld_bytes, @border );
     for my $line ( split( /\n/, $asm ) ) {
         $line =~ s/;.*//;
         $line =~ s/^\s+|\s+$//g;
@@ -87,6 +94,8 @@ sub trace {
         }
         if    ( $line =~ /^org (\S+)$/ )                 { $org = num( $1 ) }
         elsif ( $line =~ /^defc ld_bytes ?= ?(\S+)$/ )   { $ld_bytes = num( $1 ) }
+        elsif ( $line eq 'ld a,(0x5c48)' )               { push @t, [ 'border' ]; @border = ( 'and 0x38', 'rrca', 'rrca', 'rrca', 'out (0xfe),a' ) }
+        elsif ( @border and $line eq $border[0] )        { shift @border }
         elsif ( $line =~ /^ld (a|bc|de|hl|ix),(\S+)$/ )  { $r{ $1 } = num( $2 ) }
         elsif ( $line =~ /^ld \((\w+)\),sp$/ )           { push @t, [ 'save sp', $1 ] }
         elsif ( $line =~ /^ld sp,([^(]\S*)$/ )           { push @t, [ 'sp', num( $1 ) ] }
@@ -98,7 +107,7 @@ sub trace {
         elsif ( $line eq 'call ld_bytes' ) {
             push @t, [ 'load', $r{'de'}, $r{'ix'}, $r{'a'}, $carry ];
             $check = 1;
-            $di = 0;	# the ROM loader returns with interrupts enabled
+            $di = 0 if defined $ld_bytes;	# the ROM's LD_BYTES returns with interrupts enabled
         }
         elsif ( $line eq 'call memswap' )                { push @t, [ 'swap', $r{'hl'}, $r{'de'}, $r{'bc'} ] }
         elsif ( $line eq 'call dzx0_standard' )          { push @t, [ 'dzx0', $r{'hl'}, $r{'de'} ] }
@@ -108,7 +117,7 @@ sub trace {
         # a called routine leaves no register value behind
         %r = () if $line =~ /^call /;
     }
-    push @t, [ 'LD_BYTES is not 0x0556' ] if ( $ld_bytes // -1 ) != 0x0556;
+    push @t, [ 'border restore incomplete' ] if @border;
     return ( $org, \@t, \%labels );
 }
 
@@ -128,6 +137,7 @@ sub expected {
     push @t, [ 'load', $o{'main'}, $main, 0xFF, 1 ];
     my @subs = @{ $o{'subs'} || [] };
     push @t, [ 'load', ( $_->{'compress'} ? $_->{'zsize'} : $_->{'size'} ), num( $_->{'load'} ), 0xFF, 1 ] for @subs;
+    push @t, [ 'border' ];
     for my $s ( @subs ) {
         my $load = num( $s->{'load'} );
         my $org = num( $s->{'org'} // $s->{'load'} );
@@ -162,9 +172,14 @@ sub loader_ok {
         memswap		=> scalar( grep { !$_->{'compress'} and num( $_->{'org'} // $_->{'load'} ) != num( $_->{'load'} ) } @subs ),
         dzx0_standard	=> scalar( grep { $_->{'compress'} } @subs ),
         to_basic	=> 1,
+        ld_bytes	=> 1,
     );
     is_deeply( { map { $_ => !!$labels->{ $_ } } keys %want }, { map { $_ => !!$want{ $_ } } keys %want },
         "$name: helper routines present only when needed" );
+    like( $res->{'asm'}, qr/^LD_BYTES:\s*\n\s*inc\s+d\s*\n\s*ex\s+af,af'\s*\n\s*dec\s+d\s*\n\s*ld\s+a,0x0f\s*\n\s*out\s+\(0xfe\),a\s*\n\s*jp\s+0x0562\s*$/mi,
+        "$name: LD_BYTES runs the ROM prologue and enters the ROM at 0x0562, past SA/LD-RET" );
+    unlike( $res->{'asm'}, qr/^[^;\n]*\b(?:1366|0x0556)\b/mi, "$name: nothing refers to the ROM's LD_BYTES entry 0x0556" );
+    like( $res->{'asm'}, qr/^\s*org\s+\S+\s*\n(?:\s*(?:;[^\n]*)?\n)*\s*di\s*$/mi, "$name: the first instruction is di" );
     like( $res->{'asm'}, qr/^to_basic:\s*\n\s*ld\s+sp,\(to_basic_sp\)\s*\n\s*ei\s*\n\s*ret\s*\n\s*to_basic_sp:\s*\n\s*defw\s+0\s*$/mi,
         "$name: to_basic restores the BASIC stack pointer" );
     SKIP: {

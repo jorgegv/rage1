@@ -27,7 +27,9 @@ end
 ; sets its own stack
 var stk_low = 0xFFFF
 
-disabled ld_bytes: on execute 0x0556 do
+; 0x0562: the ROM's LD_BYTES past its prologue, where the loader's
+; LD_BYTES routine enters it (D-128, #297)
+disabled ld_bytes: on execute 0x0562 do
     log "LD_BYTES sp=${SP:x4}"
     enable stk
 end

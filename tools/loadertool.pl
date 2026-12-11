@@ -34,30 +34,22 @@ my $loader_org_48	= 0x5E00;
 my $loader_org_128	= 0x8000;
 
 # stack bytes the loader needs below the main start, where it sets SP
-# (#275, #273), worst case (ROM addresses of the 48K ROM, the same in the
-# 128K ROM 1 unless noted):
+# (#275, #273).  The loader runs with interrupts disabled from its first
+# instruction to its jump to main, and its tape loads do not return through
+# the ROM's SA/LD-RET, which enables them (#297), so no ROM ISR runs on this
+# stack, only the loader's own call frames (ROM addresses of the 48K ROM,
+# the same in the 128K ROM 1):
 #
-# - LD_BYTES (0x0556) runs with interrupts disabled and returns through
-#   SA/LD-RET (0x053F), which pushes AF and enables interrupts (EI at
-#   0x054F) before its POP AF / RET: 2 (call LD_BYTES) + 2 (AF) = 4 bytes,
-#   plus the ROM IM 1 ISR if an interrupt is taken there.
-# - The first SUB's swap (memswap: 2) or decompression (dzx0_standard: 2
-#   for the call, 2 for the pushed offset, 2 for the call to dzx0s_elias or
-#   for the pushed HL in dzx0s_copy: 6) runs with interrupts still enabled
-#   after the last load, plus the ISR.
-# - The ISR (0x0038) on 48K: 2 (PC) + 8 (AF, HL, BC, DE) + 2 (call
-#   KEYBOARD 0x02BF) + 2 (HL pushed at 0x0302) + 2 (call K-DECODE 0x0333)
-#   = 16 bytes.  On 128K, ROM 1's ISR calls 0x386E instead, which pushes IX
-#   and, with FLAGS (0x5C3B) bit 4 set, as after 128 BASIC, calls the
-#   keypad scan 0x3A42: 2 (PC) + 8 (AF, HL, BC, DE) + 2 (call 0x386E) + 2
-#   (IX) + 2 (call 0x3A42) + 2 (call 0x39A0) + 2 (call 0x3938) + 2 (call
-#   0x38DF) + 4 (BC, AF) + 2 (call 0x38C0) + 2 (BC) + 2 (call 0x389F) = 32
-#   bytes.
+# - a tape load: 2 (call LD_BYTES, the loader's routine, which jumps into
+#   the ROM at 0x0562) + 2 (call LD-EDGE-2 0x05E3, from LD-8-BITS 0x05CA or
+#   from 0x057B/0x0582) + 2 (its call LD-EDGE-1 0x05E7) = 6 bytes;
+# - a decompression: 2 (call dzx0_standard) + 2 (the pushed offset) + 2
+#   (the call to dzx0s_elias, or the pushed HL in dzx0s_copy) = 6 bytes;
+# - a bank switch or a swap: 2 (call bswitch, call memswap).
 #
-# 48K: 4 + 16 = 20 (COMPRESS=1 is not allowed on 48K; a swap needs 2 + 16).
-# 128K: 6 (dzx0) + 32 = 38.
-my $loader_stack_48	= 20;
-my $loader_stack_128	= 38;
+# 48K and 128K: 6.  (A SUB's own calls use the room left below that.)
+my $loader_stack_48	= 6;
+my $loader_stack_128	= 6;
 
 # auxiliary functions
 
@@ -297,10 +289,11 @@ sub generate_assembler_loader {
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
     org $loader_org
-    defc LD_BYTES = 1366	;; ROM routine at 0x0556
 
-    ;; do all loads with interrupts disabled so that bank 7 is not
-    ;; corrupted by +3DOS at address 0xD200
+    ;; the loader runs with interrupts disabled from here to its jump to
+    ;; main, so that bank 7 is not corrupted by +3DOS at address 0xD200
+    ;; and the ROM ISR does not write the system variables into a SUB
+    ;; loaded over them (LD_BYTES below does not enable them, #297)
     di
 
     ;; the BASIC stack is right below the loader, where a SUB may be
@@ -372,6 +365,19 @@ EOF_LOAD_MAIN
 EOF_LOAD_SUB
 ;
     }
+
+    # restore the border after the last load, as the ROM's SA/LD-RET did
+    # after each load (#297)
+    push @lines, <<EOF_BORDER
+    ;; restore the border colour from BORDCR
+    ld a,(0x5c48)
+    and 0x38
+    rrca
+    rrca
+    rrca
+    out (0xfe),a
+EOF_BORDER
+;
 
     # run each SUB in order
     # this sort must be according to the order in which the SUBs were
@@ -544,6 +550,26 @@ dzx0s_elias_backtrack:
 EOF_COMPRESS
 ;
     }
+
+    # tape load routine: the ROM's LD_BYTES without its exit through
+    # SA/LD-RET, which enables interrupts (#297)
+    push @lines, <<'EOF_LDBYTES'
+;; Load a tape block with the ROM's LD_BYTES (0x0556) but not through its
+;; exit SA/LD-RET (0x053F), which enables interrupts (EI at 0x054F): run its
+;; prologue (0x0556-0x055C, less its DI: interrupts are already disabled)
+;; and enter it at 0x0562, after its PUSH of SA/LD-RET, so that the ROM
+;; returns here with interrupts still disabled.  Arguments as LD_BYTES:
+;; A = flag byte, DE = length, IX = destination, carry set = load.  Returns
+;; carry set if the block loaded, reset on a tape error or BREAK.
+LD_BYTES:
+    inc d
+    ex af,af'
+    dec d
+    ld a,0x0f
+    out (0xfe),a
+    jp 0x0562
+EOF_LDBYTES
+;
 
     # output auxiliary function for 128 mode
     push @lines, <<EOF_RETBAS

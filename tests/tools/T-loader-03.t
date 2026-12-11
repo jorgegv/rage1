@@ -6,8 +6,9 @@
 # the main start (#275) and loads the main binary right after itself (0x5F00
 # on 48K, base_code_address of interrupts_128 in etc/rage1-config.yml on
 # 128K), so its code plus the stack it uses below the main start must fit in
-# [loader ORG, main start).  The stack reserve is 20 bytes on 48K and 38 on
-# 128K (tools/loadertool.pl, with its derivation from the ROM).  The build
+# [loader ORG, main start).  The stack reserve is 6 bytes on 48K and 128K:
+# the loader runs with interrupts disabled, so only its own call frames use
+# it (D-128, #297; tools/loadertool.pl gives the derivation).  The build
 # (Makefile-48/-128) runs "loadertool.pl -c asmloader.bin -t <48|128>" after
 # assembling the loader: a loader that does not fit exits non-zero with a
 # message giving the loader size, the stack reserve, the main start and the
@@ -36,7 +37,7 @@ my $base_128;
 
 my %org   = ( 48 => 0x5E00, 128 => 0x8000 );
 my %main  = ( 48 => 0x5F00, 128 => $base_128 );
-my %stack = ( 48 => 20,     128 => 38 );
+my %stack = ( 48 => 6,      128 => 6 );
 
 # runs the check on a file of $size bytes
 sub check_size {
