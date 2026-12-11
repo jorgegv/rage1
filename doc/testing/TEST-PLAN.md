@@ -1268,6 +1268,7 @@ its internals.
 | T-datagen-14 | P2 | `HOTZONE` state slots (D-63, fixed in #204): a hotzone with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged |
 | T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
 | T-datagen-16 | P2 | btile state slots (#260): an `OBSTACLE`, `HARMFUL` or `DECORATION` with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`; without `CAN_CHANGE_STATE` it had none and was always drawn, blocking or harming like an active one); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged. The engine already honours the slot: `map_draw_screen()` and `btile_animate_all()` skip an inactive btile, and the tile type map, which collisions read, is written only when a btile is drawn |
+| T-datagen-17 | P2 | 128K screen without a numeric `DATASET` (D-127, fixed in #278): a screen with no `DATASET`, or `DATASET home`, in a 128K game stops datagen with a message naming the screen, its file and the line of its `BEGIN_SCREEN`; `-controls`: a 128K screen with `DATASET 0`, a 48K screen without `DATASET` or with `DATASET home`, and a 128K screen without `DATASET` whose `PATCH_SCREEN` sets `DATASET 0`, are accepted (the check runs after the patches) |
 
 **Layout** (task 16, as built). `tests/tools/lib/DatagenTest.pm` holds the
 helpers: a fresh temporary game made of `tests/tools/fixtures/datagen/base/`
@@ -1278,7 +1279,7 @@ comparison. T-datagen-01 keeps one directory per family,
 through a negation in `.gitignore` (`game_data*.c/.h` are ignored
 elsewhere) and are rewritten only by `make test-update-refs
 ONLY=T-datagen-01` (a tier T name runs `tests/tools/<ID>.t` with
-`UPDATE_REFS=1`). T-datagen-02 … 16 build their cases from the base fixture
+`UPDATE_REFS=1`). T-datagen-02 … 17 build their cases from the base fixture
 with small in-test edits (`run_datagen` also takes `dump => 1`, for `-c`, and
 `seed => N`, for `PERL_HASH_SEED`, used by T-datagen-10). The defects these
 tests found are D-43 … D-46.
@@ -3761,6 +3762,7 @@ D-53 (§1).
 | D-120 | tools | `tools/tiledef-mirror.pl:17-27` and `tools/tiledef-rotate.pl:17-27` print only `name row col width height` for a data line: its type and `key=value` metadata are dropped, so a mirrored or rotated tiledef loses e.g. its decoration or item type (every btile becomes an obstacle) and its metadata; found while fixing #290; #294 | code; run (T-btile-02 before the fix: `a 0 0 1 1 decoration` and `b 0 1 3 2<TAB>item k=v` came out without type and metadata for `-h`, `-v`, `-l` and `-r`); fixed (#294: the rest of the line after the geometry is printed unchanged after the transformed geometry) | T-btile-02 |
 | D-121 | build | `SUB_DIRS` and `SUB_BINS` (`Makefile.common:79-80`) take SUB names with `grep -Po 'NAME=\w+'` over the raw `SINGLE_USE_BLOB` lines without stripping `//` comments, which datagen, loadertool and the `sub_%` rules of `Makefile-128` strip: a `NAME=` in a trailing comment (`... COMPRESS=1// was NAME=yy`) adds a `sub_yy` that datagen never generates, or a second one if `yy` is a SUB too (then `cat $(TAPS)` puts its TAP twice in `game.tap`); no game in `games/` or tier U variant has a trailing comment on a `SINGLE_USE_BLOB` line; found while fixing #291; #295 | code; run (T-make-01 before the fix: `SUB_DIRS` and `SUB_BINS` of its `Game.gdata` ended with `sub_yy sub_yy`); fixed (#295: `sed 's://.*$$::'` before the name grep, as in `Makefile-128`) | T-make-01 |
 | D-122 | datagen | `GAME_FUNCTION` and `CRUMB_TYPE` checked `CODESET` only with a numeric `>` comparison, so a non-numeric value such as `CODESET=foo` compared as 0, was accepted and reached the generated code as `foo`; `BINARY_DATA` already rejected it (D-34, #249); found in the #285 fix; #296 | code; fixed (#296: both accept only `home` or digits in the configured codeset range, as `BINARY_DATA` does; anything else stops datagen with the file and line. No game uses a non-numeric `CODESET`: generated output of the 13 test games unchanged) | T-datagen-11 |
+| D-127 | datagen / 128K | A screen with no `DATASET`, or `DATASET home` (the default documented in `doc/DATAGEN.md`), in a 128K game was written to `screen_dataset_map` with `%d`, so `home` became dataset 0 (Perl's `Argument "home" isn't numeric` warning), with its index in the home dataset's screen table as local index: `map_enter_screen()` then activated dataset 0 and read that dataset's screen at the index, another screen (out of bounds if the dataset has fewer). The engine has no home path for screens on 128K: `banked_assets` is fixed at 0x5B00, as `doc/BANKING-DESIGN.md` says ("Each screen is defined inside a DATASET"); found reviewing #189; #278 | run (a copy of `games/default` with Screen02, the start screen, without `DATASET`: JNEXT shows Screen01 at start, `screen_dataset_map[1]` = 0,0); fixed (#278, owner's choice: on 128K every `SCREEN` needs a numeric `DATASET`, checked after all files are read, so a `PATCH_SCREEN` may set it; otherwise datagen stops with the screen, file and line. `doc/DATAGEN.md` says the `home` default is 48K only. Every 128K test game sets a numeric `DATASET` on every screen: generated output unchanged) | T-datagen-17 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
@@ -4071,6 +4073,7 @@ sections named in each heading.
 - [ ] T-datagen-14 Hotzone state slots: `ACTIVE=0` starts inactive (D-63, #204)
 - [ ] T-datagen-15 Hero `LIVES MAX_LIVES`: define and validation (#175)
 - [ ] T-datagen-16 Btile state slots: `ACTIVE=0` starts inactive (#260)
+- [ ] T-datagen-17 128K screen without a numeric `DATASET` rejected (D-127, #278)
 
 #### lib/RAGE modules
 
