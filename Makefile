@@ -12,6 +12,45 @@
 
 MYMAKE	= make -s
 
+# RAGE1_OUT_DIR=<dir> (#168): build in <dir> instead of in this tree, so that
+# builds with different directories run at the same time, e.g.
+#   make build target_game=games/minimal RAGE1_OUT_DIR=/tmp/out-minimal
+# Every call copies what a build reads (RAGE1_OUT_SOURCES, without the
+# objects and listings an in-tree build leaves there) into <dir> and runs
+# the goals there, so every output (build/, game.tap, main.map, engine
+# objects and listings, make mem/run) is in <dir>, at the path it has in
+# this tree after an in-tree build.  A relative target_game is taken from
+# where make runs.  A file deleted from this tree stays in <dir>: remove
+# <dir> then.  The test-suite goals (tests/Makefile) do not take it.
+# Empty (the default): build in this tree, as always.
+ifneq ($(RAGE1_OUT_DIR),)
+
+RAGE1_OUT_PATH		:= $(abspath $(RAGE1_OUT_DIR))
+RAGE1_OUT_SOURCES	= Makefile Makefile.common Makefile-48 Makefile-128 mmap.inc $(wildcard zpragma*.inc) \
+			  engine etc external games lib tools tests/Makefile
+# what builds write next to the sources (see 'clean'), and git metadata
+RAGE1_OUT_EXCLUDE	= .git '*.o' '*.lis' '*.sym' '*.map' '*.bin' '*.linked' '*.c.asm'
+RAGE1_OUT_TEST_GOALS	= test test-full test-build test-tools test-units test-integration test-perf test-soak test-coverage test-update-refs
+
+ifeq ($(RAGE1_OUT_PATH),$(CURDIR))
+$(error RAGE1_OUT_DIR must not be the RAGE1 tree itself)
+endif
+ifneq ($(filter $(addprefix $(CURDIR)/,$(addsuffix /%,$(filter-out tests/Makefile,$(RAGE1_OUT_SOURCES)))),$(RAGE1_OUT_PATH)),)
+$(error RAGE1_OUT_DIR must not be inside a directory it copies ($(RAGE1_OUT_PATH)))
+endif
+ifneq ($(filter $(RAGE1_OUT_TEST_GOALS),$(MAKECMDGOALS)),)
+$(error RAGE1_OUT_DIR is for build goals: the test-suite goals ($(filter $(RAGE1_OUT_TEST_GOALS),$(MAKECMDGOALS))) do not take it)
+endif
+
+rage1-out-dir:
+	mkdir -p "$(RAGE1_OUT_PATH)"
+	set -o pipefail && tar -cf - $(addprefix --exclude=,$(RAGE1_OUT_EXCLUDE)) $(RAGE1_OUT_SOURCES) | tar -C "$(RAGE1_OUT_PATH)" -xf -
+	$(MAKE) --no-print-directory -C "$(RAGE1_OUT_PATH)" RAGE1_OUT_DIR= $(if $(target_game),target_game="$(abspath $(target_game))") $(MAKECMDGOALS)
+
+$(filter-out rage1-out-dir,$(MAKECMDGOALS)): rage1-out-dir ; @:
+
+else
+
 -include Makefile.common
 
 # build targets
@@ -163,3 +202,5 @@ all-test-builds:
 ###############################################
 
 include tests/Makefile
+
+endif

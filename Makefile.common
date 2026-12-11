@@ -10,6 +10,11 @@
 
 .SILENT:
 
+# RAGE1_OUT_DIR is the top Makefile's (#168): here it would build in this tree
+ifneq ($(RAGE1_OUT_DIR),)
+$(error RAGE1_OUT_DIR=$(RAGE1_OUT_DIR) is honoured by the top Makefile only: make <goal> RAGE1_OUT_DIR=...)
+endif
+
 # directory configurations
 ENGINE_DIR			= engine
 BUILD_DIR			= build

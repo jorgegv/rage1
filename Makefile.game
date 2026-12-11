@@ -21,6 +21,9 @@
 # no need to change these
 GAMEDIR := $(CURDIR)
 RAGE1_PATH := $(realpath $(RAGE1DIR))
+# RAGE1_OUT_DIR=<dir>: build in <dir> instead of in RAGE1 (#168); relative to the game
+OUT_PATH := $(if $(RAGE1_OUT_DIR),$(abspath $(RAGE1_OUT_DIR)),$(RAGE1_PATH))
+OUT_ARG := $(if $(RAGE1_OUT_DIR), RAGE1_OUT_DIR='$(OUT_PATH)')
 
 # game targets
 info:
@@ -40,19 +43,19 @@ z88dk-check:
 	fi
 
 build: info z88dk-check
-	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build target_game='$(GAMEDIR)'" | tee build.log
-	cp "$(RAGE1_PATH)/game.tap" .
+	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build target_game='$(GAMEDIR)'$(OUT_ARG)" | tee build.log
+	cp "$(OUT_PATH)/game.tap" .
 
 # debug build: RAGE1 has no build-debug target, RAGE1_DEBUG=1 enables the debug code
 build-debug: info z88dk-check
-	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build RAGE1_DEBUG=1 target_game='$(GAMEDIR)'" | tee build.log
-	cp "$(RAGE1_PATH)/game.tap" .
+	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build RAGE1_DEBUG=1 target_game='$(GAMEDIR)'$(OUT_ARG)" | tee build.log
+	cp "$(OUT_PATH)/game.tap" .
 
 run:
-	bash -c "cd '$(RAGE1_PATH)' && make run"
+	bash -c "cd '$(RAGE1_PATH)' && make run$(OUT_ARG)"
 
 mem:
-	bash -c "cd '$(RAGE1_PATH)' && make mem"
+	bash -c "cd '$(RAGE1_PATH)' && make mem$(OUT_ARG)"
 
 # include additional rules specified in the game, if any
 -include Makefile.custom
