@@ -69,17 +69,9 @@ static uint8_t zx0_eq( const uint8_t *src, uint16_t off, uint16_t n ) {
         ( buf[ n + 2 ] == GUARD_BYTE ) && ( buf[ n + 3 ] == GUARD_BYTE );
 }
 
-#ifdef BUILD_FEATURE_ZX_TARGET_48
-// 48K: CODESET is ignored, and game_src/codeset_0/ is not compiled (D-32)
-void ld_cs_addrs( void ) {
-    uint16_t *p = ( uint16_t * ) game_state.custom_data;
-    p[ 0 ] = ( uint16_t ) bd_cs;
-    p[ 1 ] = ( uint16_t ) bd_cs_zx0;
-}
-#else
-// not declared by game_data.h: TYPE=CUSTOM, in codeset 0
+// not declared by game_data.h: TYPE=CUSTOM, in codeset 0 (game_src/codeset_0/,
+// compiled into the main program on 48K)
 void ld_cs_addrs( void );
-#endif
 
 static void ld_bindata_case( void ) {
     uint16_t cs, cs_zx0;
