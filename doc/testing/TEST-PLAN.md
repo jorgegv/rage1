@@ -1250,7 +1250,7 @@ its internals.
 | ID | Pri | Test |
 |---|---|---|
 | T-datagen-01 | P1 | golden: one small fixture game per directive family; generated `features.h`, `game_data.h`, `game_data.c`, `asm_game_data.asm` and dataset/codeset sources equal checked-in goldens (`PERL_HASH_SEED=0`; since #217 fixed D-02 they are the same for any seed). Full games are not golden-tested (too much churn); they are covered by tier B. As built: families `base`, `gfx`, `hero`, `screen`, `flow`, `config`, `banked128`; the `BUILD_MAX_DATASET_SIZE` value was masked in the comparison while D-01 was open (fixed in #219: compared again, goldens updated); the banked128 `game_data.h` had a hash-order dependence even with the seed fixed at 0 (per-dataset section order, D-02): fixed in #217, the sections now come in sorted dataset order and all goldens are the same for seeds 0..9 |
-| T-datagen-02 | P1 | feature derivation (table-driven): each keyword/option produces exactly the expected `BUILD_FEATURE_*` set, including dependency rules (CRUMBS removes `BTILE_2BIT_TYPE_MAP`; 48K removes `CODESETS` and maps codeset assets to home) |
+| T-datagen-02 | P1 | feature derivation (table-driven): each keyword/option produces exactly the expected `BUILD_FEATURE_*` set, including dependency rules (CRUMBS removes `BTILE_2BIT_TYPE_MAP`; 48K replaces `CODESETS` with `CODESETS_48` and maps codeset assets to home, with `all_codeset_assets` in `game_data.c` pointing at `game_state` and the home assets, D-119, #289) |
 | T-datagen-03 | P1 | every flow CHECK/ACTION name produces its `FLOW_RULE_CHECK_*`/`ACTION_*` feature and a correct rule table entry; hexadecimal values of the `LIVES_*`/`ENEMIES_*` checks, `TRACKER_PLAY_FX` and the `WARP_TO_SCREEN` `DEST_HERO_X`/`DEST_HERO_Y` reach the table as written (D-64); an unknown name is rejected by datagen with file and line (was XFAIL D-13, fixed by #228: it passes; an unknown CHECK and an unknown DO name, each in a screen rule and in a game events (`__EVENTS__`) rule, give exit non-zero and the message `RULE: <file>, line <n>: unknown CHECK name '<name>'` / `unknown DO name '<name>'`) |
 | T-datagen-04 | P1 | negative tests, one per error class: syntax error, undefined screen/btile/sprite/item reference, duplicate names, out-of-range values, missing mandatory arguments, missing `ZX_TARGET` (D-36, fixed, #177), SUB validation rules, BINARY_DATA COMPRESS validation, BINARY_DATA invalid CODESET (D-34, fixed, #249: out of range on 128K and 48K and non-numeric rejected; `0` and `home` accepted), more than 16 items (D-26, fixed, #241) → non-zero exit and a message naming the offending object; parse errors also name file and line (many semantic and consistency errors — undefined screen, missing hero parts, `TRACKER` without TYPE — name neither today, and the test does not expect it). As built, also undefined sprite/sequence/btile/item/screen/hotzone/enemy names that resolved to index 0 or an undefined C symbol (was TODO D-43, fixed by #184: they pass, the message names the referencing object and the undefined name, not file and line); duplicate btile, sprite, screen, item, crumb type and tracker song names (was TODO D-44, fixed by #185: they pass, the message names the kind, the duplicate name, and the file and line of the second definition); a block left open at the end of a file, the last one or not (was TODO D-45, fixed by #186: they pass, the message names the block kind, the `BEGIN_` keyword, and the file and line where the block was opened); a `\` continuation left pending at the end of a file, the last one or not (#270, found in #186's review: it was joined to the next file's first line, or dropped at the end of the input; now `Syntax error: <file>, line <n>: '\' line continuation at the end of the file`, with the line of the last `\`; inside a block left open only the block is reported, once); more than 16 items game-wide, 17 on one screen or 16 plus one added by a `PATCH_SCREEN` (was TODO D-26, fixed by #241: they pass, the message is `Items: 17 items defined, the maximum is 16`, anchored, no file and line); positive controls for the limits (16 items, SUB placement, TRACKER FX) |
 | T-datagen-05 | P2 | parser edge cases: values containing `//`, `=`, spaces; CRLF line endings; comment-only files; rules/patches before the screens they reference give a clear error. As built: `//` always starts a comment (doc/DATAGEN.md), so inside a quoted `TITLE` it cuts the line and gives a syntax error with file and line; `=` and spaces inside a quoted `TITLE` are kept; a `KEY=VALUE` value containing `=` must be kept or rejected (was TODO D-46, fixed by #187: the value is split on the first `=` only, so `BTILE=Block=junk` fails naming the btile `Block=junk`, and a `CALL_CUSTOM_FUNCTION` `PARAM=(1==1)` reaches the generated code whole); also `\` line continuation and odd whitespace; variants are compared with a plainly written reference |
@@ -2570,6 +2570,7 @@ maxds@128:sp1 0xAD39 / 0xAD13 (since #248: the crumb of U-banking-07 brings in t
 | U-loading-02 | P2 | scn | `sub128`: a SUB loaded at 0x5B00 does not break the ROM loader on 128K (datagen rejects it on 48K) |
 | U-loading-03 | P2 | scr | `scr`/`png`: `LOADING_SCREEN` (`SCR=` and `PNG=`) shown while loading; `WAIT_ANY_KEY` waits |
 | U-loading-04 | P2 | rt | `bindata`: `BINARY_DATA` (compressed and uncompressed, `OFFSET`/`SIZE`, home and codeset): bytes at the symbol equal the source file slice, or its ZX0-compressed form when `COMPRESS=1` (read through the codeset page when in a codeset) |
+| U-loading-05 | P2 | rt | `bindata`: codeset code reaches home data through its assets structure with the same source on 48K and 128K (D-119, #289): through `all_codeset_assets` it reads home data and writes it back, and through `codeset_assets` home code sees `game_state` and the current home and banked assets |
 
 As built (task 36): variants `sub48` (48:sp1), `sub128` (128:sp1), `scr`
 (128:sp1), `png` (48:sp1 and 128:sp1; on 48:sp1 the BASIC loader stopped
@@ -2630,11 +2631,24 @@ the addresses of the codeset items into `game_state.custom_data`
 0xC000 and reads them with the codeset's bank paged in; on 48K, where
 CODESET is ignored and `game_src/codeset_0/` is compiled into the main
 program (#247; before it, D-32, the test defined the function in home
-code), the same function reaches `game_state` directly, as there is no
-codeset assets structure. 128K address of `_sprite_free`
+code), the same function, with the same source, reaches `game_state`
+through the codeset assets structure datagen generates in home memory
+(#289; before it, D-119, it reached `game_state` directly in a 48K-only
+branch). U-loading-05 (`bindata`, D-119): home code writes a marker into
+`game_state.custom_data` and calls a second codeset function
+(`ld_cs_assets`, codeset 0), which reads through `all_codeset_assets` the
+marker and the `num_btiles` of the home and banked assets and writes the
+marker's complement and both counts back (checks 1-3, against
+`home_assets` and `banked_assets`); then home code, with the codeset's
+bank paged in on 128K, checks that `codeset_assets` points at a structure
+whose `game_state`, `home_assets` and `banked_assets` are the engine's
+(checks 4-6). Before #289 `bindata@48:sp1` failed to link
+(`_all_codeset_assets` undefined: B-01 FAIL, U-loading-04 and -05
+MISSING); with the structure generated but the startup assignment of
+`codeset_assets` removed, checks 4-6 fail. 128K address of `_sprite_free`
 (an alias of the SP1 library function linked after the home code, §6.10,
 D-102: the top of home code is below it), CI container / host z88dk: `sub128` 0xA652 / 0xA5EB, `scr`
-and `png` 0xA658 / 0xA5F1, `bindata` 0xABB8 / 0xAB38. Each case was shown
+and `png` 0xA658 / 0xA5F1, `bindata` 0xABB8 / 0xAB38 (before #289; since #289, with U-loading-05's guest code, host z88dk 0xACB3, container not measured). Each case was shown
 to fail under a mutated scratch copy aimed at it: loadertool not calling
 the SUB, calling ORG instead of RUN_ADDRESS, loading at LOAD_ADDRESS + 1,
 not decompressing, not swapping back (also built in the CI container), the
@@ -3743,6 +3757,7 @@ D-53 (§1).
 | D-109 | hero | The tile checks (items, crumbs, HARMFUL cells) miss a partial overlap on the hero's right and bottom sides: `hero_check_tiles_below()` checks `HERO_SPRITE_HEIGHT >> 3` × `HERO_SPRITE_WIDTH >> 3` cells from the hero's top left cell (2×2 for a 16×16 hero), while a hero off the cell grid overlaps one more column and row, so it can move up to 7 px into an item or HARMFUL cell with no contact; SP1 and JSP the same since #234 | code; run (U-hero-09 on 48:sp1, host build: the right-side pickup 4 iterations after the first 1 px overlap, `check=2 got=4`, and the bottom-side check failed too); fixed (#264: the cell range is the hero's pixel extent, first cell `x >> 3`, last `(x + w - 1) >> 3`, up to 3×3 cells for a 16×16 hero) | U-hero-09 |
 | D-111 | loadertool / mapgen | A `KEY=VALUE` value containing `=` is cut at the second `=` without a message, as in datagen before #187 (D-46): `tools/loadertool.pl:106` (`SINGLE_USE_BLOB`), `tools/mapgen.pl:648` (MAPDEF screen metadata, e.g. `title=`) and `:2184` (`GAME_CONFIG` `CRUMB_TYPE`) use `split( /=/ )`, so `NAME=a=b` is read as `NAME=a`; loadertool and datagen read the same `SINGLE_USE_BLOB` line, so for such a value they disagreed; found reviewing #187; #272 | code; fixed (#272: the three sites split on the first `=` only, `split( /=/, $_, 2 )`, as datagen does. No game or fixture has a value with `=`; the 13 test games build to the same output) | T-loader-01, T-mapgen-02 |
 | D-113 | tools | A TILEDEF data line indented with spaces or tabs (e.g. `  a 0 0 1 1`) dies with "row must be an integer value": `btile_read_png_tiledefs` (`lib/RAGE/BTileUtils.pm:45-48`) collapsed blanks to one space and split on `/\s+/`, so the leading blank gave an empty first field, the name was empty and every field moved one place; found while fixing #180; #276 | code; fixed (#276: leading blanks are stripped before the split, so the line gives the btiles and tiledef line of the unindented one; the `games/mapgen` btilegen and mapgen output is unchanged) | T-btile-02 |
+| D-119 | datagen / codesets | On 48K, codeset code cannot reach home data as `doc/CODESET-DESIGN.md` describes: `all_codeset_assets` is not generated, so codeset code that uses it fails to link, and `codeset_assets` stays 0 (`init_codesets()` does not run: `fix_feature_dependencies` drops `CODESETS`), so code that reads through it reads ROM; codeset code that builds for both targets needed a 48K-only branch (U-loading-04's `ld_cs_addrs.c`, #247); found while fixing #247; #289 | code; fixed (#289: on 48K, a game with codeset functions gets the build feature `CODESETS_48` instead of `CODESETS`; datagen defines `all_codeset_assets` in `game_data.c`, with `game_state` and `home_assets` pointing at the home data, `banked_assets` at the home assets as the engine's `banked_assets` on 48K, and an empty function table (the functions are called directly); `init_program()` points `codeset_assets` at it. 128K builds and 48K builds without codeset functions are byte-identical; 48K builds with them grow by 15 bytes) | T-datagen-02, U-loading-04, U-loading-05 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
@@ -4222,6 +4237,7 @@ sections named in each heading.
 - [ ] U-loading-02 SUB at 0x5B00 on 128K
 - [ ] U-loading-03 Loading screen; wait for key
 - [ ] U-loading-04 `BINARY_DATA` contents
+- [ ] U-loading-05 Codeset assets structure on 48K and 128K (D-119 fixed, #289)
 
 #### gfx
 

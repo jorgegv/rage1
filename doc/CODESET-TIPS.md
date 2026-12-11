@@ -22,7 +22,10 @@
   `game_src/codeset_N` into `game_src`, so they are compiled into the main
   program and the functions are called directly.  A file in
   `game_src/codeset_N` must not have the same name as a file in `game_src`,
-  or datagen stops with an error.
+  or datagen stops with an error.  CODESET code reaches home data through
+  `all_codeset_assets` as in 128K mode: datagen generates that structure in
+  home memory, pointing at the home data, so the same source builds and
+  runs on both targets (see CODESET-DESIGN.md).
 
 - See [CODESET-DESIGN.md](CODESET-DESIGN.md) for the restrictions on CODESET
   code and how CODESET functions are called.
