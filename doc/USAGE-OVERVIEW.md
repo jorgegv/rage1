@@ -37,24 +37,105 @@ command, after cloning the library repository:
 make new-game target=<path-to-new-game-dir>
 ```
 
-The `path-to-new-game-dir` will be created if it does not exist and all
-library and auxiliary files needed to get a fully working game will be
-copied there.
+The `path-to-new-game-dir` must not exist, or it must be empty but for a
+`.git` directory (e.g. a new `git init` or a clone of an empty repository).
+The template game's `game_data` and `game_src` directories are copied there,
+and the game gets:
 
-When this command is finished, you can just `make build
-target_game=<new_game_directory>` to build the new game.
+- its own copy of RAGE1 in its `rage1` directory: a git submodule of the game
+  if the game directory is a git repository, or a plain clone of RAGE1
+  otherwise (`RAGE1REPO=<url>` selects another repository to clone);
+
+- a `Makefile` with just these two lines:
+
+  ```
+  RAGE1DIR ?= rage1
+  include $(RAGE1DIR)/Makefile.game
+  ```
+
+  The build rules live in RAGE1's `Makefile.game`, so they are versioned with
+  the engine. If you want to add new targets or rules, add them to a
+  `Makefile.custom` file in your game directory (optional): it is included
+  automatically.
+
+When this command is finished, run `make build` in the new game directory to
+build it: the game's `game.tap` and `build.log` are left there. `make run`
+and `make mem` run the game in FUSE and show its memory report. The build
+itself runs in the game's `rage1` directory, so each game has its own build
+directory.
 
 After you have compiled and tested the new game, you can commit it to your
-game repo and start customizing it to your design.
+game repo (with its `rage1` submodule) and start customizing it to your
+design. Clone your game with `git clone --recursive`, which also brings
+RAGE1 and the JSP library it includes (or run `git submodule update --init
+--recursive` after a plain clone). If the game directory was not a git
+repository when you created it, run `git init` there and then `git submodule
+add https://github.com/jorgegv/rage1.git rage1`: git turns the existing
+`rage1` clone into the game's submodule.
+
+### Which RAGE1 builds the game
+
+- By default, the game's `rage1` submodule, pinned by the game's own commit.
+
+- Any other RAGE1 checkout, e.g. a live one for engine development: `make
+  RAGE1DIR=<path-to-rage1> build`.
+
+- The shared layout where several games use one RAGE1 clone beside them:
+  `make RAGE1DIR=../rage1 build` (or `export RAGE1DIR=../rage1`).
+
+Builds never clone, check out or pull RAGE1: they build the RAGE1 that is
+there.
+
+### z88dk version
+
+Each RAGE1 version lists the z88dk versions it is built and tested with in
+`etc/z88dk-version` (the build number that `zcc` prints in its banner, e.g.
+`v22110`). `make build` in a game prints a warning if the installed z88dk is
+not one of them, or if its version cannot be read; the build goes on anyway.
 
 ## Building an already created game with an updated library version
 
-Just update your RAGE1 installation, and then do a `make build
-target_game=<new_game_directory>` just as when building the game for the
-first time. Your game will be compiled with the new version of the library!
+Move the game's `rage1` submodule to the RAGE1 version you want, and commit
+that in your game:
 
-If your game uses the Makefile created by `make new-game`, run `make rage1-update` in the game
-directory to update `../rage1`: `make build` there only checks out `RAGE1_TAG`, it never pulls.
+```
+git -C rage1 fetch
+git -C rage1 checkout <tag-or-commit>
+git -C rage1 submodule update --init --recursive
+git add rage1
+git commit -m "Build with RAGE1 <tag-or-commit>"
+```
+
+Then `make build` in the game directory, just as when building the game for
+the first time. Your game will be compiled with the new version of the
+library!
+
+You can also build any game from inside RAGE1 with `make build
+target_game=<game_directory>`; that is how RAGE1's own test games are built.
+
+### Migrating a game created with an older RAGE1
+
+Games created before this schema have a copy of an old `Makefile.game` as
+their `Makefile`, and use a shared `../rage1` clone. To migrate one:
+
+1. Replace the game's `Makefile` with the two lines above (`RAGE1DIR ?=
+   rage1` and `include $(RAGE1DIR)/Makefile.game`). Keep your
+   `Makefile.custom`, if you have one. The old `RAGE1_TAG` setting and the
+   `rage1-clone`, `rage1-checkout` and `rage1-update` targets are gone: the
+   submodule's commit is the pin.
+
+2. Add RAGE1 as a submodule of the game, and check out the version you
+   were using:
+
+   ```
+   git submodule add https://github.com/jorgegv/rage1.git rage1
+   git -C rage1 checkout <tag-or-commit>
+   git -C rage1 submodule update --init --recursive
+   git add rage1
+   ```
+
+Or keep using the shared `../rage1` clone with `make RAGE1DIR=../rage1
+build`.
 
 ## Game Entities
 
