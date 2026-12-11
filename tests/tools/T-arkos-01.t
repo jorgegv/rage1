@@ -11,8 +11,11 @@
 #
 # The conversion functions write into the output directory they are given
 # (datagen passes build/generated/, #277, #280): the converted file is there,
-# their temporary file is removed, and nothing is written to the fixed /tmp
-# names they used before (checked by name, before and after).
+# no temporary file is left there, and nothing is written to
+# /tmp/song-<pid>.asm, the temporary name they used before (checked before
+# and after; the other fixed /tmp names, /tmp/song_<symbol>.asm and
+# /tmp/fxtable_<symbol>.asm, are shared with other processes and are not
+# checked: the returned paths show the outputs are no longer there).
 
 use strict;
 use warnings;
@@ -33,10 +36,10 @@ my $tmp   = tempdir( CLEANUP => 1 );
 my $out   = "$tmp/out";
 mkdir( $out ) or die "$out: $!";
 
-# the fixed /tmp names the conversions wrote before #277/#280
-my @tmp_names = map { "/tmp/$_" } ( "song-$$.asm", 'song_tracker_song_game_song.asm',
-    'song_tracker_song_menu_song.asm', 'fxtable_all_sound_effects.asm', 'song_x.asm' );
-my %tmp_before = map { $_ => ( -e $_ ? ( stat( $_ ) )[9] : undef ) } @tmp_names;
+# the temporary file the conversions wrote in /tmp before #277/#280 (this
+# process's own name)
+my $tmp_own        = "/tmp/song-$$.asm";
+my $tmp_own_before = -e $tmp_own ? ( stat( $tmp_own ) )[9] : undef;
 
 is( arkos2_count_sound_effects( "$music/soundfx.asm" ), 5, 'games/default soundfx.asm: 5 sound effects' );
 is( arkos2_count_sound_effects( "$music/music1.asm" ), 0, 'games/default music1.asm: no sound effects' );
@@ -87,14 +90,12 @@ SKIP: {
     skip( "Arkos Tracker SongToAkg not found in $arkos", 3 ) unless -x "$arkos/SongToAkg";
     ok( !eval { arkos2_convert_song_to_asm( "$tmp/missing.aks", 'x', $out ); 1 }, 'missing .aks: dies' );
     like( $@, qr/Error running command: .*SongToAkg/, 'missing .aks: message names the command' );
-    ok( !-e "$out/song-$$.asm", 'missing .aks: temporary file removed' );
+    ok( !-e "$out/song-$$.asm", 'missing .aks: no temporary file left' );
 }
 
-# nothing written to the fixed /tmp names (#277, #280); any the test made are removed
-foreach my $f ( @tmp_names ) {
-    my $now = -e $f ? ( stat( $f ) )[9] : undef;
-    ok( !defined( $now ) || ( defined( $tmp_before{ $f } ) && $now == $tmp_before{ $f } ), "nothing written to $f" );
-    unlink( $f ) if defined( $now ) && !defined( $tmp_before{ $f } );
-}
+# nothing written to /tmp/song-<pid>.asm (#277, #280); removed if the test made it
+my $tmp_own_now = -e $tmp_own ? ( stat( $tmp_own ) )[9] : undef;
+ok( !defined( $tmp_own_now ) || ( defined( $tmp_own_before ) && $tmp_own_now == $tmp_own_before ), "nothing written to $tmp_own" );
+unlink( $tmp_own ) if defined( $tmp_own_now ) && !defined( $tmp_own_before );
 
 done_testing();
