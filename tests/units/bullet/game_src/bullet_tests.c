@@ -559,7 +559,7 @@ struct step_s {
 //   up:    bullet y 53 -> wall WU ends at 31: gap 21, last y 33
 //   down:  bullet y 123 -> wall WD at 152: gap 21, last y 143
 #define XR_HERO	( (uint8_t) ( AREA_X1 + 1 - B_W - 5 * B_DX - HERO_W ) )
-#define X_RB	0	// OP_POS x: XR_HERO
+#define X_RB	255	// OP_POS x: XR_HERO (no 16 px hero fits at x 255; x 0 is a position)
 
 static const struct step_s steps[] = {
 #if defined( TEST_VARIANT_always ) || defined( TEST_VARIANT_right31 )
