@@ -135,7 +135,8 @@ RUN_ADDRESS.
   build fails, after assembling the loader, if the loader size plus 20
   bytes (48K) or 38 bytes (128K) is larger than main start - loader ORG
   (256 bytes on 48K, 388 on 128K with the default `base_code_address`),
-  with a message giving the sizes.
+  with a message giving the sizes.  On 48K this limits a game to about 10
+  plain SUBs (#281).
 
 ## Build changes
 

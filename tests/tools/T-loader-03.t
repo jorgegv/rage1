@@ -11,7 +11,8 @@
 # (Makefile-48/-128) runs "loadertool.pl -c asmloader.bin -t <48|128>" after
 # assembling the loader: a loader that does not fit exits non-zero with a
 # message giving the loader size, the stack reserve, the main start and the
-# bytes over; one that fits exits 0 without output.
+# bytes over; one that fits exits 0 without output.  A 48K loader with
+# enough SUBs does not fit (D-125, #281).
 
 use strict;
 use warnings;
@@ -69,6 +70,39 @@ for my $t ( 48, 128 ) {
 for my $t ( 48, 128 ) {
     like( slurp( "$ROOT/Makefile-$t" ), qr/^\$\(ASMLOADER_BIN\):\n(?:\t.*\n)*?\t\$\(ZCC\)[^\n]*-o \$\(ASMLOADER_BIN\)\n\t\.\/tools\/loadertool\.pl -c \$\(ASMLOADER_BIN\) -t $t /m,
         "Makefile-$t: the loader size is checked right after it is assembled" );
+}
+
+# 48K with many SUBs (D-125, #281): each SUB adds a load and a call to the
+# loader, so enough of them take it past 0x5F00 - 0x5E00 bytes minus the
+# stack reserve.  For 1 to 14 SUBs (loaded at 0xC000 or above, datagen's
+# 48K rule), the generated loader is assembled and checked: it is accepted
+# exactly when its size plus the stack reserve fit in 256 bytes, the
+# message gives its size, and both verdicts occur
+my $z80asm = grep { -x "$_/z88dk-z80asm" } split( /:/, $ENV{'PATH'} );
+SKIP: {
+    skip( 'z88dk-z80asm not on PATH', 3 ) if not $z80asm;
+    my ( %seen, @wrong, $last_fit );
+    my $reserve = $stack{48};
+    for my $n ( 1 .. 14 ) {
+        my $dir = make_loader_tree( target => 48, main => 20000,
+            subs => [ map { { name => "s$_", size => 16, load => sprintf( '0x%04X', 0xC000 + 0x100 * $_ ) } } 1 .. $n ] );
+        my $gen = run_loadertool( $dir, 48 );
+        $gen->{'status'} == 0 or BAIL_OUT( "$n SUBs: loadertool failed: $gen->{err}" );
+        my $a = run_tool( cwd => "$dir/build/generated/asmloader", cmd => [ 'z88dk-z80asm', '-b', 'asmloader.asm' ] );
+        $a->{'status'} == 0 or BAIL_OUT( "$n SUBs: loader does not assemble: $a->{out}$a->{err}" );
+        my $size = -s "$dir/build/generated/asmloader/asmloader.bin";
+        my $res = run_tool( cwd => "$dir/build/generated/asmloader",
+            cmd => [ $^X, "$ROOT/tools/loadertool.pl", '-c', 'asmloader.bin', '-t', 48 ] );
+        my $fits = ( $size + $stack{48} <= 256 );
+        $seen{ $fits }++;
+        $last_fit = $n if $fits;
+        push @wrong, "$n SUBs ($size bytes): exit $res->{status}" if ( $res->{'status'} == 0 ) != $fits;
+        push @wrong, "$n SUBs ($size bytes): no message with the sizes"
+            if not $fits and $res->{'err'} !~ /$size bytes of loader at 0x5E00 plus $reserve bytes of stack/;
+    }
+    is_deeply( \@wrong, [], "48K, 1 to 14 SUBs: accepted exactly when loader + $stack{48} bytes fit in 256 bytes" );
+    ok( $seen{ 1 }, '48K: some SUB counts fit' . ( defined $last_fit ? " (up to $last_fit)" : '' ) );
+    ok( $seen{ '' }, '48K: enough SUBs do not fit' );
 }
 
 done_testing();
