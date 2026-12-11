@@ -1,0 +1,6 @@
+# z88dk versions this RAGE1 version is built and tested with, one per line:
+# the build number that zcc prints in its banner ("zcc - Frontend for the
+# z88dk Cross-C Compiler - v22110-51889e5300-20240419").  A game build
+# (Makefile.game) warns if the installed z88dk is none of them.
+v22110 z88dk 2.3: the pinned CI container (zxjogv/rage1-z88dk)
+v23854 z88dk 2.4

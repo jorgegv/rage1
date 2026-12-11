@@ -259,16 +259,30 @@ run-jnext:
 # a new game
 LIB_GAME_DATA_DIRS	= $(TEST_GAMES_DIR)/minimal/game_data $(TEST_GAMES_DIR)/minimal/game_src
 
-# create a minimal game using the library
+# the RAGE1 repository that new games get as their 'rage1' directory
+RAGE1REPO		= https://github.com/jorgegv/rage1.git
+
+# create a minimal game using the library: the target directory must not
+# exist, or be empty but for a .git directory.  If the target is a git
+# repository, RAGE1 is added to it as the submodule 'rage1'; otherwise
+# 'rage1' is a plain clone.  The game's Makefile includes rage1/Makefile.game.
 new-game:
 	if [ -z "$(target)" ]; then echo "Usage: make new-game target=<game-directory>"; exit 1; fi
-	if [ -d "$(target)" ]; then echo "Existing game directory $(target) found, won't overwrite!"; exit 2; fi
+	if [ -e "$(target)" ] && [ -n "$$(ls -A "$(target)" | grep -vx '\.git')" ]; then echo "Existing game directory $(target) found, won't overwrite!"; exit 2; fi
 	echo "Creating game directory $(target)..."
 	mkdir -p "$(target)/"
 	echo -n "Syncing library and game template files... "
 	rsync -ap $(LIB_GAME_DATA_DIRS) "$(target)"
-	rsync -ap Makefile.game "$(target)/Makefile"
+	printf 'RAGE1DIR ?= rage1\ninclude $$(RAGE1DIR)/Makefile.game\n' >"$(target)/Makefile"
 	echo "Done!"
+	if [ "$$(git -C "$(target)" rev-parse --show-toplevel 2>/dev/null)" = "$$(realpath "$(target)")" ]; then \
+		echo "Adding RAGE1 as the submodule 'rage1' of $(target)..."; \
+		git -C "$(target)" submodule add -q "$(RAGE1REPO)" rage1 && \
+		git -C "$(target)" submodule update -q --init --recursive; \
+	else \
+		echo "$(target) is not a git repository: cloning RAGE1 into $(target)/rage1..."; \
+		git clone -q --recurse-submodules "$(RAGE1REPO)" "$(target)/rage1"; \
+	fi
 
 # tools
 mem_obj:
