@@ -136,7 +136,7 @@ static const uint8_t enemy_init[ N_ENEMIES ][ 2 ] = { { 200, 80 }, { 200, 120 } 
 
 uint8_t bullet_keys;
 
-enum { C01, C02, C04, C05, C06, C07, C08, C09, C10, C11, NCASES };
+enum { C01, C02, C04, C05, C06, C07, C08, C09, C10, C11, C12, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -234,7 +234,7 @@ static uint8_t enemy_active( uint8_t n ) {
 ////////////////////////////////////////////////////////////////////////////////
 
 // tags: what a shot is for, checked when its bullet disappears
-enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK, T_EDGE, T_WRAP };
+enum { T_NONE, T_BORDER, T_WALL, T_KILL1, T_KILL2, T_MAX, T_NOGUN, T_GUN, T_BLANK, T_EDGE, T_WRAP, T_START };
 
 static struct slot_s {
     uint8_t active, x, y;
@@ -259,6 +259,9 @@ static uint8_t hit_events;
 // set by observe() for the step machine
 static uint8_t fire, shot, shot_slot, vanished, killed_now, killed_which, hero_moved;
 static uint8_t gun;
+#if defined( TEST_VARIANT_right31 ) || defined( TEST_VARIANT_topbot )
+static uint8_t shot_events;	// E_BULLET_WAS_SHOT seen since the fire step began
+#endif
 
 // U-bullet-04-diag: the bullets fired while moving diagonally (diag_h: the
 // horizontal part of the diagonal, D_LEFT or D_RIGHT) and their first moves
@@ -431,6 +434,10 @@ static void observe( void ) {
 #endif
 
     observe_enemies();
+#if defined( TEST_VARIANT_right31 ) || defined( TEST_VARIANT_topbot )
+    if ( GET_GAME_EVENT( E_BULLET_WAS_SHOT ) )
+        shot_events++;
+#endif
 
     // bullets
     shot = 0;
@@ -569,6 +576,11 @@ static const struct step_s steps[] = {
     // row 18 (moves of 3: ... 3 0, wall ER in column 31)
     { OP_POS, X_RB, 156 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, X_RB, 156 }, { OP_FIRE, T_EDGE, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 32, 140 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 32, 140 }, { OP_FIRE, T_EDGE, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-03-start (D-110): shots from the hero at the right limit
+    // (x 240, the bullet would start at x 256) and at the left one (x 0,
+    // the bullet at x -8): no bullet, the shot still fired
+    { OP_POS, 240, 24 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 240, 24 }, { OP_FIRE, T_START, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 0, 24 }, { OP_FACE, K_LEFT, 0 }, { OP_POS, 0, 24 }, { OP_FIRE, T_START, 0 }, { OP_IDLE, 0, 0 },
     // U-bullet-03-wrap (#255): steps larger than the bullet, DX 10 and DY
     // 100 (game_state.bullet.movement, as a BULLET line with those values
     // sets it). Each shot's last position is close enough to the screen
@@ -594,6 +606,11 @@ static const struct step_s steps[] = {
     { OP_PLANT, 31, 15 }, { OP_FIRE, T_BORDER, 0 }, { OP_UNPLANT, 0, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 116, 160 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 116, 160 },
     { OP_PLANT, 24, 15 }, { OP_FIRE, T_BORDER, 0 }, { OP_UNPLANT, 0, 0 }, { OP_IDLE, 0, 0 },
+    // U-bullet-03-start (D-110): shots from the hero at the top limit (y 0,
+    // the bullet would start at y -8) and at the bottom one (y 176, the
+    // bullet at y 192): no bullet, the shot still fired
+    { OP_POS, 116, 0 }, { OP_FACE, K_UP, 0 }, { OP_POS, 116, 0 }, { OP_FIRE, T_START, 0 }, { OP_IDLE, 0, 0 },
+    { OP_POS, 116, 176 }, { OP_FACE, K_DOWN, 0 }, { OP_POS, 116, 176 }, { OP_FIRE, T_START, 0 }, { OP_IDLE, 0, 0 },
 #endif
 #ifdef TEST_VARIANT_always
     // U-bullet-01: wall shots
@@ -683,6 +700,15 @@ static void fire_checks( uint8_t tag ) {
         case T_WRAP:
             chk16( C10, shots_in_step, 1, 50 );
             break;
+#if defined( TEST_VARIANT_right31 ) || defined( TEST_VARIANT_topbot )
+        case T_START:
+            // U-bullet-03-start: a bullet that would start past the game
+            // area border (and past the screen edge, where its byte
+            // position wraps around) is not shot; the shot is (the event)
+            chk16( C12, shots_in_step, 0, 50 );
+            chk16( C12, shot_events, 1, 51 );
+            break;
+#endif
         case T_KILL1:
         case T_KILL2:
             chk16( C06, shots_in_step, 1, 20 );
@@ -772,6 +798,10 @@ static uint8_t run_step( void ) {
             // fire is held for FIRE_HOLD iterations (a shot may come one
             // iteration late, D-54), then released
             cur_tag = p->a;
+#if defined( TEST_VARIANT_right31 ) || defined( TEST_VARIANT_topbot )
+            if ( sub == 0 )
+                shot_events = 0;
+#endif
             a = press( 0, FIRE_HOLD );
             if ( a == 2 )
                 press_active = prev_active_cnt;
@@ -967,8 +997,10 @@ static void report_all( void ) {
     report( C01, "U-bullet-03" );
     report( C09, "U-bullet-03-edge" );
     report( C10, "U-bullet-03-wrap" );
+    report( C12, "U-bullet-03-start" );
 #elif defined( TEST_VARIANT_topbot )
     report( C01, "U-bullet-03-topbot" );
+    report( C12, "U-bullet-03-start" );
 #endif
 }
 

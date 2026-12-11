@@ -1460,7 +1460,7 @@ hit on enemies below y 100 fails check 20.
 |---|---|---|---|
 | U-hero-01 | P1 | scn | each direction: every position change equals the configured step (integer, and 8.8 fixed point for `frac_step`, e.g. 1.5 px), or a shorter step ending exactly at the game-area limit — in-guest per-iteration oracle |
 | U-hero-02 | P1 | scn | diagonal moves use the diagonal steps (`HSTEP_DIAG/VSTEP_DIAG`); over a long run the speed magnitude equals the single-axis speed within 1 px |
-| U-hero-03 | P1 | scn | game-area clamping: the hero reaches exactly `LEFT*8` and `TOP*8`, and exactly datagen's `HERO_MOVE_XMAX/YMAX` on the right and bottom, the hero flush with the area's last pixel (D-07, fixed by #169; case `U-hero-03-rb`, Q6d) |
+| U-hero-03 | P1 | scn | game-area clamping: the hero reaches exactly `LEFT*8` and `TOP*8`, and exactly datagen's `HERO_MOVE_XMAX/YMAX` on the right and bottom, the hero flush with the area's last pixel (D-07, fixed by #169; case `U-hero-03-rb`, Q6d); `U-hero-03-wrap` (`wide`: `GAME_AREA TOP=0 LEFT=0 RIGHT=31`, steps wider than the hero): a step that would take the hero past a screen edge stops it at the limit instead of wrapping it around to the other side (D-110) |
 | U-hero-04 | P1 | scn | obstacles block movement on each side and diagonally into corners |
 | U-hero-05 | P2 | scn | animation: the visible frame (`last_frame_ptr`) advances every `delay` moves and does not change while blocked (the internal `current_frame` keeps counting with input, by design); sequence restarts on direction change; steady frame set once when input stops |
 | U-hero-06 | P2 | scn | a warp before the hero's first move still draws a valid hero frame (D-08) |
@@ -1521,6 +1521,15 @@ it PASSes on all four targets. U-hero-08 (`int_step`): the hero starts at
 `Screen01`'s position, and after `hero_handle_hit()` on `Screen02` it is at
 `Screen02`'s (both differ from the warp destination). Each case family was
 shown to fail on a mutated scratch copy of the engine.
+`U-hero-03-wrap` (`wide`, @48:sp1 and @128:sp1; D-110): `GAME_AREA TOP=0
+LEFT=0 BOTTOM=21 RIGHT=31` and `HSTEP 24`, `VSTEP 24` (wider than the
+16 px hero; diagonal 16.97 px, 4344 in 8.8), its own four phases only:
+right from x 237 (237 + 24 is past x 255), left from x 3, up from y 3,
+up+left from (3, 3). Every move is checked as in U-hero-01/-02 (a full
+step, or a shorter one ending at the limit: a wrap shows as a move the
+wrong way) and each phase must stop at the limit (x 240, x 0, y 0, (0, 0));
+a phase also ends after 40 moves, since a hero that wraps around never
+stops. Was FAIL before #267's fix: @@HEROFAIL@@
 
 ### 6.5 `damage`
 
@@ -1696,7 +1705,7 @@ first frame) turns its case into XPASS.
 |---|---|---|---|
 | U-bullet-01 | P1 | scn | fire in each direction: bullet spawns at the documented offset, moves `dx/dy` every `delay` ticks, disappears at the game-area border and on obstacles, `active_bullets` back to 0 |
 | U-bullet-02 | P1 | scn | max simultaneous bullets and reload delay; edge-triggered fire (`always`) vs `AUTOFIRE=1` (`autofire`) |
-| U-bullet-03 | P1 | scn | `right31` (`GAME_AREA LEFT=0 RIGHT=31`): bullets in every direction travel until the border (D-12); `U-bullet-03-edge`: a bullet flush with the left or right screen edge is not stopped by a wall at the other end of its row (D-105); `U-bullet-03-wrap`: a bullet whose step reaches past the screen edge vanishes instead of wrapping around to the other side (D-106); `U-bullet-03-topbot` (`topbot`, `GAME_AREA TOP=0 BOTTOM=23`): a bullet flush with the top or bottom screen edge is not stopped by an obstacle read past the tile type map (D-108) |
+| U-bullet-03 | P1 | scn | `right31` (`GAME_AREA LEFT=0 RIGHT=31`): bullets in every direction travel until the border (D-12); `U-bullet-03-edge`: a bullet flush with the left or right screen edge is not stopped by a wall at the other end of its row (D-105); `U-bullet-03-wrap`: a bullet whose step reaches past the screen edge vanishes instead of wrapping around to the other side (D-106); `U-bullet-03-topbot` (`topbot`, `GAME_AREA TOP=0 BOTTOM=23`): a bullet flush with the top or bottom screen edge is not stopped by an obstacle read past the tile type map (D-108); `U-bullet-03-start` (`right31` and `topbot`): a shot from the hero at the right, left, top or bottom limit, whose bullet would start past the screen edge, shoots no bullet but is fired (D-110) |
 | U-bullet-04 | P2 | scn | per-direction bullet sprites; firing while moving diagonally shoots horizontally, as a left or right shot (intended, documented in DATAGEN.md `BULLET`; case `U-bullet-04-diag`, #173, Q6h) |
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
@@ -1788,6 +1797,16 @@ the old bits back after it, so that a check of that cell removes the
 bullet one move early (was FAIL before #263's fix on both targets: `check=31 got=30722`,
 the up shot gone at x 120, y 2, one move before y 0; the down shot, with
 only the up check fixed: `got=30902`, gone at y 182).
+`U-bullet-03-start` (`right31` and `topbot`; D-110): shots from the hero
+at a limit, whose bullet would start past the screen edge: right from x
+240 (the bullet at x 256) and left from x 0 (x −8) in `right31`, up from
+y 0 (y −8) and down from y 176 (y 192) in `topbot`. Each press must fire
+(`E_BULLET_WAS_SHOT` seen once, check 51) and shoot no bullet (check 50).
+Before #267's fix the bullet was shot at its byte position: in `right31`
+at x 0 or x 248, from where it flew across the screen; in `topbot` at y
+248 or y 192, its spawn obstacle check reading rows past the tile type
+map (row 31, row 24), removed at its first move. Was FAIL before the fix:
+@@BULLETFAIL@@
 U-bullet-04: each new bullet shows the `BulletDir` frame of its
 direction. `U-bullet-04-diag` (#173: intended, Q6h): fire while moving
 in each diagonal (up+right, down+right, up+left, down+left, from x 40
@@ -3694,6 +3713,7 @@ D-53 (§1).
 | D-106 | bullet | A bullet step that reaches past a screen edge wraps the position around: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) added `dx`/`dy` to the `uint8_t` position before the border check, so with `GAME_AREA LEFT=0 RIGHT=31` a bullet moving right from x ≥ 256 − DX (possible when DX ≥ its width) came back at a small x, one moving left from x ≤ DX − width came back at the right, and the border check passed; vertically the same with a step that takes y past 255 or below 0 back into the area (DY ≥ 64 + the bullet height). No game in `games/` has a step as large as its bullet; #255 | run (`U-bullet-03-wrap`, right31@48:sp1 and @128:sp1: `check=21 got=540`, the right shot drawn at x 2); fixed (#255: the new position is computed and checked against the game area in 16 bits) | U-bullet-03-wrap |
 | D-107 | game loop / main | A last-life hit and an `END_OF_GAME` action in the same game-loop pass set both `F_GAME_OVER` and `F_GAME_END`, and `main()` (`engine/src/main.c`) tested `F_GAME_OVER` first: the game-over function ran instead of the game-end one. Both orders happen: `check_flow_rules()` (`GAME_LOOP` rules, `END_OF_GAME` hotzones) runs before the hits of `do_hero_actions()` (HARMFUL tiles) and `check_collisions()`, `check_game_event_rules()` and the `USER_GAME_LOOP` function after them, so a `hero_handle_hit()` guard on `F_GAME_END` alone (the issue's proposal) would cover only the first. Found in the review of #256; #262 | run (U-damage-07 on simple and advanced, 48:sp1 and 128:sp1: both orders end through `GAME_OVER`); fixed (#262: `main()` tests `F_GAME_END` first, the game end wins) | U-damage-07 |
 | D-108 | bullet | With `GAME_AREA TOP=0` or `BOTTOM=23`, a bullet flush with the top or bottom screen edge checks a cell past the 24-row tile type map for an obstacle: `bullet_animate_and_move_all()` (`engine/banked_code/common/bullet.c`) passes y − 1 = −1 (moving up at y 0) or y + height = 192 (moving down at the bottom edge) to `pixel_to_cell_coord()`, which gives row 31 (its `uint8_t` argument wraps) or row 24, and reads whatever memory follows the map (in topbot@48:sp1, host build: `btile_draw()`'s static locals for row 24 and `game_state` for row 31); if the bits read look like `TT_OBSTACLE`, the bullet is removed one move early, before it is drawn at the edge. No game in `games/` has `TOP=0` or `BOTTOM=23`; datagen accepts them; found while fixing D-105; #263 | run (`U-bullet-03-topbot`, topbot@48:sp1, with the obstacle planted past the map, host and container builds, @48:sp1 and @128:sp1: `check=31 got=30722`, the up shot gone at x 120, y 2, one move before y 0; with only the up check fixed, `check=31 got=30902`, the down shot gone at y 182, one move before y 184); fixed (#263: no obstacle check up when y is 0, nor down when y + height is 192; the border check removes the bullet at its next move) | U-bullet-03-topbot |
+| D-110 | bullet / hero | With a game area that reaches a screen edge, two positions wrap around in a byte or in 8.8 fixed point. (1) `bullet_add()` (`engine/banked_code/common/bullet.c`) stored the start of a bullet in the `uint8_t` position: fired right from the hero at the right limit with `RIGHT=31` it started at x 256 = 0 and flew from the left edge; fired left at `LEFT=0` or up at `TOP=0` (hero at x or y below the bullet size) it started at 256 − 8 or so, at the other side (up: y 248, its spawn obstacle check reading row 31, past the 24-row tile type map); fired down at `BOTTOM=23` its spawn check read row 24. (2) `hero_animate_and_move()` (`engine/banked_code/common/hero.c`) computes the new position in 8.8 in `uint16_t`: with `RIGHT=31` and a step wider than the hero, a step from just short of the limit passed 0xFFFF, wrapped to a small x and passed the `>= 256 * allowed` check; with `LEFT=0` or `TOP=0` any step larger than the hero's x or y went below 0 and landed near 255. No game in `games/` has such an area (or such steps); datagen accepts them; found in the #169 review; #267 | run (@@D110RUN@@); fixed (#267: a bullet whose start box is outside the game area is not shot, the shot is still fired (`E_BULLET_WAS_SHOT`); the hero's new position is checked for a wrap (a right/down step that ends below the old position, a left/up one above it) and clamped at the limit. Both only when the game area and the steps make the wrap possible (`#if` on `GAME_AREA_*`, `BULLET_SPRITE_*`, `HERO_MOVE_*`), no code otherwise) | U-bullet-03-start, U-hero-03-wrap |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
@@ -4054,7 +4074,7 @@ sections named in each heading.
 
 - [ ] U-hero-01 Step per direction, integer and fixed point
 - [ ] U-hero-02 Diagonal steps and speed
-- [ ] U-hero-03 Game-area clamping (D-07, fixed by #169)
+- [ ] U-hero-03 Game-area clamping (D-07, fixed by #169); `-wrap` (D-110, fixed by #267)
 - [ ] U-hero-04 Obstacles block movement
 - [ ] U-hero-05 Animation frames and sequences
 - [ ] U-hero-06 Warp before first move draws a frame (D-08)
@@ -4083,7 +4103,7 @@ sections named in each heading.
 
 - [ ] U-bullet-01 Fire in each direction; border and obstacles
 - [ ] U-bullet-02 Max bullets, reload, autofire
-- [ ] U-bullet-03 `right31`: bullets reach the border (D-12, fixed by #227); `-edge` (D-105, fixed by #254); `-topbot` (D-108, fixed by #263)
+- [ ] U-bullet-03 `right31`: bullets reach the border (D-12, fixed by #227); `-edge` (D-105, fixed by #254); `-topbot` (D-108, fixed by #263); `-start` (D-110, fixed by #267)
 - [ ] U-bullet-04 Per-direction sprites; diagonal fire shoots horizontally (`-diag`, intended, #173)
 - [ ] U-bullet-05 Weapon item required
 - [ ] U-bullet-06 Bullet kills enemy; counters, events, flag
