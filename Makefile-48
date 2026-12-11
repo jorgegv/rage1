@@ -74,6 +74,7 @@ asmloader: $(ASMLOADER_BIN)
 $(ASMLOADER_BIN):
 	echo "Assembling loader routine..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --list --no-crt $(ASMLOADER_SRC) -o $(ASMLOADER_BIN)
+	./tools/loadertool.pl -c $(ASMLOADER_BIN) -t 48 || { rm -f $(ASMLOADER_BIN); exit 1; }
 
 # we set org at 0x5E00 for loader
 $(ASMLOADER_TAP): $(ASMLOADER_BIN)

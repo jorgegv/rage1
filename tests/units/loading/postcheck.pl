@@ -37,11 +37,12 @@
 #      back: at main, LOAD_ADDRESS holds the SUB again and ORG_ADDRESS what it
 #      held at the first SUB entry (all SUBs loaded, none swapped in yet)
 #  10  the loader's stack is between its end and the main start (D-112,
-#      #275): at each tape load of the loader (LD_BYTES entry, at least one
-#      per SUB and one for main) and at each SUB entry, the return address
+#      #275): at each tape load of the loader (the ROM's LD_BYTES at
+#      0x0562, where the loader enters it, D-128, #297; at least one per SUB
+#      and one for main) and at each SUB entry, the return address
 #      [SP, SP + 2) is inside [loader ORG + asmloader.bin size, main start);
 #      and the lowest byte the loader wrote below main start, from its first
-#      tape load to main's start (its stack, the ROM ISR's and the SUBs'),
+#      tape load to main's start (its stack and the SUBs'),
 #      is in that range too; main start is 0x5F00 (48K) or base_code_address
 #      of interrupts_128 in etc/rage1-config.yml (128K), the loader ORG
 #      0x5E00 or 0x8000
