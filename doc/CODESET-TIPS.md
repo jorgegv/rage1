@@ -3,11 +3,24 @@
 - For custom game functions which reside in low memory, just drop them in
   `game_src` directory, and define them in the GAME_CONFIG section.
 
-- If you want to pur custom game functions in a CODESET, you must do the
+- If you want to put custom game functions in a CODESET, you must do the
   following:
-  - Create a low memory stub that will just call the CODESET function. Drop
-    this function in `game_src`
-  - Create the codeset function and drop it into `game_src/codeset_0.src`
-    directory
-  - Define both functions in the GAME_CONFIG section. Don't forget to add
-    the CODESET parameter and the PARAM signature for the CODESET function.
+  - Drop the source files for CODESET N into the `game_src/codeset_N`
+    directory (e.g. `game_src/codeset_0/user_functions.c` in the `blobs`
+    test game).  All the files in that directory go into the CODESET.
+  - Define each function in the GAME_CONFIG section with a GAME_FUNCTION
+    line with the CODESET parameter, e.g. `GAME_FUNCTION TYPE=USER_INIT
+    NAME=my_user_init FILE=user_functions.c CODESET=0` (see `GAME_FUNCTION`
+    in [DATAGEN.md](DATAGEN.md)).
+  - No low memory stub is needed: datagen generates the calls to the
+    function.  In 128K mode they go through `codeset_call_function`, which
+    switches to the CODESET bank.
+
+- In 48K mode CODESETs are not used: datagen moves the files in
+  `game_src/codeset_N` into `game_src`, so they are compiled into the main
+  program and the functions are called directly.  A file in
+  `game_src/codeset_N` must not have the same name as a file in `game_src`,
+  or datagen stops with an error.
+
+- See [CODESET-DESIGN.md](CODESET-DESIGN.md) for the restrictions on CODESET
+  code and how CODESET functions are called.
