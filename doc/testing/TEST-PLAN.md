@@ -3307,11 +3307,12 @@ out of `emu`'s 6 h budget; the soak's time on a runner has not been
 measured.
 
 Mutants, each in a scratch copy, seed 1: `active_bullets += 3` in
-`bullet.c:105` fails `P-05-bullets` on `minimal` at frame 267
-(`active_bullets=5`). The hero's top and left clamps moved 2 pixels out
-(`hero.c:168`, `:210`, banked) fail `P-05-area` on `minimal` at frame 357
-(`x=6`). `num_lives += 2` instead of `--num_lives` (`src/hero.c:382`) fails
-`P-05-lives` on `blobs` at frame 1870 (`lives=5 max=3`).
+`bullet_add()` (banked `bullet.c`) fails `P-05-bullets` on `minimal` at
+frame 267 (`active_bullets=5`). The hero's top and left clamps moved 2
+pixels out (`hero_animate_and_move()`, banked `hero.c`) fail `P-05-area`
+on `minimal` at frame 357 (`x=6`). `num_lives += 2` instead of
+`--num_lives` (`src/hero.c:382`) fails `P-05-lives` on `blobs` at frame
+1870 (`lives=5 max=3`).
 `enemies_killed += 2` (`collision.c:84`) fails `P-05-enemies` on `blobs` at
 frame 3657 (`alive=5 killed=2 total=6`).
 
