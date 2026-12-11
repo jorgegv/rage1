@@ -15,7 +15,8 @@
 # transformed cells of the btile in the original PNG.
 #
 # tools/tiledef-mirror.pl and tools/tiledef-rotate.pl: an indented data line
-# is transformed like the unindented one (#290).
+# is transformed like the unindented one (#290), and the type and metadata
+# after its geometry are kept (#294).
 
 use strict;
 use warnings;
@@ -232,6 +233,10 @@ foreach my $x ( [ 'tiledef-mirror.pl', '-h' ], [ 'tiledef-mirror.pl', '-v' ], [ 
     my $plain_out = run_tiledef_tool( @$x, "a 0 0 1 1\nb 0 1 3 2\n" );
     is( run_tiledef_tool( @$x, "  a 0 0 1 1\n\t \tb 0 1 3 2\n" ), $plain_out,
         "$x->[0] $x->[1]: indented data lines give the output of the unindented ones" );
+    # #294: the type and metadata after the geometry are kept
+    my @plain = split( /\n/, $plain_out );
+    is( run_tiledef_tool( @$x, "a 0 0 1 1 decoration\nb 0 1 3 2\titem k=v\n" ), "$plain[0] decoration\n$plain[1]\titem k=v\n",
+        "$x->[0] $x->[1]: the type and metadata of a data line are kept" );
 }
 
 done_testing();
