@@ -11,6 +11,8 @@
 # target is the native build). Known failures are in tests/build/test.conf.
 # D-31 (build128 of a 48K game put a 48K loader in the tape) is fixed (#246);
 # D-32 (build48 of a game with codeset functions did not link) is fixed (#247).
+# sub_bufs_128 build48 expects the COMPRESS=1 rejection of its SUB dsbuf3 (#232,
+# #286); the LOAD_ADDRESS rejection in the same log is checked by B-03@sub48.
 
 minimal         128 build
 minimal_jsp     128 build
@@ -24,4 +26,4 @@ default_jsp     48  reject TRACKER: must be used together with ZX_TARGET = 128
 get_weapon      48  reject TRACKER: must be used together with ZX_TARGET = 128
 monochrome      48  reject TRACKER: must be used together with ZX_TARGET = 128
 vortex2         48  reject TRACKER: must be used together with ZX_TARGET = 128
-sub_bufs_128    48  reject SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games
+sub_bufs_128    48  reject SINGLE_USE_BLOB: dsbuf3: COMPRESS=1 can only be used in 128K mode games
