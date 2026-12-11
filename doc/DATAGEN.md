@@ -681,9 +681,10 @@ END_GAME_CONFIG
     binary. Mainly used to include it in a specific CODE SET with the
     relevant directive (see below)
   * `NAME`: the function name. Must follow C function naming conventions
-  * `FILE`: (optional) the file name where the function is. If not
-    specified, the name of the file will be assumed the same as the function
-    name, plus a `.c` extension
+  * `FILE`: (optional) the file name where the function is. It is accepted
+    but not used: the build compiles the `.c` and `.asm` files in `game_src`,
+    and for a function in CODESET N all the files in `game_src/codeset_N`
+    (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside. If not
     specified, or we are compiling for 48K model, all GAME_FUNCTIONs will go
     into lowmem area
