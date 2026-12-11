@@ -851,8 +851,10 @@ sub read_input_data {
                     };
 
                     # check that codeset is a valid value
+                    # ('home' or digits in range, as for BINARY_DATA; #296)
                     if ( defined( $item->{'codeset'} ) ) {
-                        if ( $item->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) {
+                        if ( ( $item->{'codeset'} ne 'home' ) and
+                            ( ( $item->{'codeset'} !~ m/^\d+$/ ) or ( $item->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
                             die sprintf( "CODESET: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@codeset_valid_banks ) - 1 );
                         }
                         $item->{'codeset'} = normalise_codeset( $item->{'codeset'} );
@@ -1015,7 +1017,9 @@ sub read_input_data {
                         };
 
                         # check that codeset is a valid value
-                        if ( ( $action_function->{'codeset'} ne 'home' ) and ( $action_function->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) {
+                        # ('home' or digits in range, as for BINARY_DATA; #296)
+                        if ( ( $action_function->{'codeset'} ne 'home' ) and
+                            ( ( $action_function->{'codeset'} !~ m/^\d+$/ ) or ( $action_function->{'codeset'} > ( scalar( @codeset_valid_banks ) - 1 ) ) ) ) {
                             die sprintf( "CRUMB_TYPE: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@codeset_valid_banks ) - 1 );
                         }
                         $action_function->{'codeset'} = normalise_codeset( $action_function->{'codeset'} );

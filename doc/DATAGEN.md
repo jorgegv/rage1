@@ -696,7 +696,8 @@ END_GAME_CONFIG
     (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside. If not
     specified, or we are compiling for 48K model, all GAME_FUNCTIONs will go
-    into lowmem area
+    into lowmem area.  The value must be `home` or a valid CODESET number;
+    any other value is an error
 
 * `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`:
 definitions for the different screen areas used by the game.  All of then
@@ -758,7 +759,8 @@ including different data pieces.  Arguments:
     not specified, or we are compiling for 48K model, it will go into lowmem
     area.  In a codeset, the engine calls it through a home stub generated
     by datagen, which pages the codeset in, passes the `struct crumb_info_s *`
-    on and pages the previous bank back
+    on and pages the previous bank back.  The value must be `home` or a
+    valid CODESET number, as for `GAME_FUNCTION`; any other value is an error
 
 * `TRACKER`: enables a music tracker in your game.  Currently Arkos 2 and
   Vortex trackers are supported, but other trackers can be easily integrated

@@ -24,6 +24,10 @@
 #             BINARY_DATA: the output equals the CODESET=0 one, in a 128K game
 #             with another function in codeset 0 (#285: '00' was a second
 #             codeset, codesets/codeset_00.src)
+#   -codeset-nonnumeric  GAME_FUNCTION and CRUMB_TYPE reject a non-numeric
+#             CODESET (foo) with the file and line, as BINARY_DATA does (#296:
+#             it compared as 0 and reached the generated code); 'home' stays
+#             accepted
 
 use strict;
 use warnings;
@@ -123,6 +127,25 @@ for my $line ( 'GAME_FUNCTION TYPE=MENU NAME=menu_fn CODESET=%s',
     my ( $directive ) = $line =~ /^(\w+)/;
     my ( $zeros, $zero ) = ( codeset_game( $line, '00' ), codeset_game( $line, '0' ) );
     is( gen_diff( $zeros->{gen}, $zero->{gen} ), undef, "T-datagen-11-codeset-zeros: $directive CODESET=00: same output as CODESET=0" );
+}
+
+# non-numeric CODESET (#296); lines added before END_GAME_CONFIG land on line 7
+for my $case ( [ 'GAME_FUNCTION TYPE=MENU NAME=menu_fn', qr/^CODESET: \S*game_config\/Game\.gdata, line 7: CODESET must be in range 0\.\.0$/m ],
+        [ 'CRUMB_TYPE NAME=Pill BTILE=Block ACTION_FUNCTION=pill_grabbed', qr/^CRUMB_TYPE: \S*game_config\/Game\.gdata, line 7: CODESET must be in range 0\.\.0$/m ] ) {
+    my ( $line, $msg ) = @$case;
+    my ( $directive ) = $line =~ /^(\w+)/;
+    for my $codeset ( 'foo', 'home' ) {
+        my $t = make_game();
+        edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t128" );
+        add_lines( $t, $GC, 'END_GAME_CONFIG', "$line CODESET=$codeset" );
+        my $res = run_datagen( $t );
+        if ( $codeset eq 'foo' ) {
+            isnt( $res->{status}, 0, "T-datagen-11-codeset-nonnumeric: $directive CODESET=foo: datagen fails" );
+            like( $res->{err}, $msg, "T-datagen-11-codeset-nonnumeric: $directive CODESET=foo: message names the file and line" );
+        } else {
+            is( $res->{status}, 0, "T-datagen-11-codeset-nonnumeric: $directive CODESET=home: accepted" ) or diag( $res->{err} );
+        }
+    }
 }
 
 done_testing();
