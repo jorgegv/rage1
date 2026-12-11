@@ -13,7 +13,7 @@ getopts('lrW:H:');
     die "usage: $0 <-l|-r> -W <width> -H <height>\n  -l: rotate tiledef counterclockwise\n  -r: rotate tiledef clockwise\n";
 
 while (my $line = <>) {
-    if ( $line =~ m/^([\w_]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/ ) {
+    if ( $line =~ m/^\s*([\w_]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/ ) {
         my ( $id, $r, $c, $w, $h ) = ( $1, $2, $3, $4, $5 );
         if ( $opt_l ) {
             # for rotating left (counterclockwise), top-right corner will

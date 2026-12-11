@@ -13,7 +13,7 @@ getopts('hvW:H:');
     die "usage: $0 <-h|-v> -W <width> -H <height>\n  -h: mirror tiledef horizontally\n  -v: mirror tiledef vertically\n";
 
 while (my $line = <>) {
-    if ( $line =~ m/^([\w_]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/ ) {
+    if ( $line =~ m/^\s*([\w_]+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)/ ) {
         my ( $id, $r, $c, $w, $h ) = ( $1, $2, $3, $4, $5 );
         if ( $opt_h ) {
             # for horizontal mirror, top-right corner becomes top-left, and
