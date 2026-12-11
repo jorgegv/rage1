@@ -94,6 +94,42 @@ RUN_ADDRESS.
   be updated by the ROM ISR, and will corrupt the data we just loaded at
   that address, with catastrophic consequences.
 
+- The stack (#275).  The BASIC loader's `CLEAR` (24063 on 48K, 32768 on
+  128K) leaves the BASIC stack right below the ASM loader (0x5E00 on 48K,
+  0x8000 on 128K), where a SUB may be loaded.  So the ASM loader saves the
+  BASIC stack pointer (it is used again only to return to BASIC after a
+  tape loading error) and sets SP to the start of the main binary (0x5F00
+  on 48K; `base_code_address` of `interrupts_128` in
+  `etc/rage1-config.yml`, 0x8184 by default, on 128K) before it loads
+  anything.  The stack then lives between the end of the loader and the
+  start of the main binary, a range that no SUB may be loaded, decompressed
+  or swapped into (loadertool rejects such a SUB).
+
+- A SUB runs on that stack, and its own code has `main start - loader end -
+  2` bytes of stack room (the 2 bytes are the return address of the
+  loader's `call` to the SUB).  The loader itself needs at most 20 bytes of
+  it, while it is loading or decompressing (with the ROM ISR running,
+  between tape blocks).  The size of the loader depends on the number of
+  banks and SUBs (see the table below); the main start does not change.
+  Keep the SUB's stack use below the room left: its stack writes go down
+  into the loader's code.
+
+  Loader sizes of the test games (z88dk 2.4 host build), and the stack
+  room left:
+
+  | Game           | Target | Banks | SUBs | Loader          | Stack area      | Room for a SUB |
+  |----------------|--------|-------|------|-----------------|-----------------|----------------|
+  | `minimal`      | 48K    | -     | 0    | 36 bytes        | 0x5E24-0x5EFF   | 218 bytes      |
+  | `sub_bufs_48`  | 48K    | -     | 1    | 56 bytes        | 0x5E38-0x5EFF   | 198 bytes      |
+  | `default`      | 128K   | 3     | 0    | 113 bytes       | 0x8071-0x8183   | 273 bytes      |
+  | `sub_bufs_128` | 128K   | 2     | 4    | 284 bytes       | 0x811C-0x8183   | 102 bytes      |
+
+  Each bank adds 21 bytes to the loader and each SUB 20 (load and call),
+  plus 9 for a compressed SUB and 24 for a swapped one; the first
+  compressed SUB adds the 69-byte ZX0 decompressor and the first swapped
+  one a 10-byte swap routine.  The loader must still leave its own 20
+  bytes of stack below the main start (#273).
+
 ## Build changes
 
 - For each SUB there will be a directory under `game_src` called
