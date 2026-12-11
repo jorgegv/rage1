@@ -1812,7 +1812,9 @@ y − 1 wraps) and below the second (row 24) lie past the 24-row tile type
 map: before each shot the guest makes that cell an obstacle with the
 engine's own `SET_TILE_TYPE_AT()` (in the memory after the map) and puts
 the old bits back after it, so that a check of that cell removes the
-bullet one move early (was FAIL before #263's fix on both targets: `check=31 got=30722`,
+bullet one move early; before putting them back it checks that the
+obstacle is still there (check 34, #286: memory past the map that the
+engine rewrote during the flight would make the shot prove nothing) (was FAIL before #263's fix on both targets: `check=31 got=30722`,
 the up shot gone at x 120, y 2, one move before y 0; the down shot, with
 only the up check fixed: `got=30902`, gone at y 182).
 U-bullet-04: each new bullet shows the `BulletDir` frame of its
