@@ -81,8 +81,8 @@ BANK_TAPS		= $(BANK_BINS:.bin=.tap)
 
 # SUB binaries and taps
 # The order of the SUBs must be _always_ the one of the GAME_CONFIG file
-SUB_DIRS		= $(shell grep -P '^\s*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/Game.gdata |sed 's://.*$$::' |grep -Po 'NAME=\w+'|cut -f2 -d=|sed 's/^/sub_/g')
-SUB_BINS		= $(shell grep -P '^\s*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/Game.gdata |sed 's://.*$$::' |grep -Po 'NAME=\w+'|cut -f2 -d=|sed 's/^/sub_/g'|sed 's/$$/.bin/g')
+SUB_DIRS		= $(shell grep -P '^\s*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/Game.gdata |sed 's://.*$$::' |grep -Poi 'NAME=\w+'|cut -f2 -d=|sed 's/^/sub_/g')
+SUB_BINS		= $(shell grep -P '^\s*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/Game.gdata |sed 's://.*$$::' |grep -Poi 'NAME=\w+'|cut -f2 -d=|sed 's/^/sub_/g'|sed 's/$$/.bin/g')
 SUB_TAPS		= $(SUB_BINS:.bin=.tap)
 
 # Loader routine and tap
