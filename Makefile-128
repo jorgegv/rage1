@@ -62,9 +62,15 @@ CODE_LOWMEM_SYMBOLS	= $(shell for i in $(ENGINE_DIR)/src/*.o; do $(NM) $$i | sed
 # sum it all
 ALL_LOWMEM_SYMBOLS	= $(ENGINE_LOWMEM_SYMBOLS) $(GAME_LOWMEM_SYMBOLS) $(CODE_LOWMEM_SYMBOLS)
 
+# maps of the code that runs in a bank paged in at 0xC000 (CODESETs, banked
+# code): it must not contain SP1 code, whose data are at 0xD1ED-0xFFFF in
+# bank 0 (doc/CODESET-DESIGN.md, "Library code, home code and memory above
+# 0xC000")
+BANKED_MAPS		= $(wildcard $(GENERATED_DIR_CODESETS)/codeset_*.map) $(BANKED_CODE_DIR)/banked_code.map
+
 # target for doing the real check
 lowmemcheck:
-	./tools/lowmemsym.pl -m main.map $(ALL_LOWMEM_SYMBOLS)
+	./tools/lowmemsym.pl -m main.map -b "$(BANKED_MAPS)" $(ALL_LOWMEM_SYMBOLS)
 
 ##
 ## Dataset compilation to standalone binaries org'ed at 0x5C00

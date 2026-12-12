@@ -44,7 +44,76 @@ The design constraints for a CODESET are:
   infrastructure should not be compiled in.
 
 Beware: SP1 code and data (for example) are stored in low memory + bank 0,
-so they can't be called from any CODESET!
+so they can't be called from any CODESET!  See the next section for the
+full rules.
+
+## Library code, home code and memory above 0xC000 (128K)
+
+These rules apply to CODESET code and to the engine's banked code (bank 4,
+see [BANKED-FUNCTIONS.md](BANKED-FUNCTIONS.md)).  Both run with their own
+bank paged in at 0xC000, so while they run nothing of bank 0 above 0xC000
+can be seen.  In 128K builds that part of bank 0 holds the end of
+`main.bin` (library code is linked after the engine code: SP1 code, JSP
+code, z88dk runtime) and the sprite library's data.
+
+Each `codeset_N.bin` and `banked_code.bin` is linked on its own (`zcc
+--no-crt`), before `main.bin`.  So:
+
+- **Home functions cannot be called by name.**  The link has no home
+  symbols: a call to an engine function such as `btile_draw()`, a sprite or
+  gfx wrapper, or any other home function stops the build with `undefined
+  symbol: _btile_draw`.  Home data are reached through the pointers in
+  `all_codeset_assets` (CODESETs) or `main_shared_data` (banked code).
+
+- **A z88dk library function is linked again into the bank.**  The CODESET
+  or banked code gets its own private copy of every library function it
+  calls, in its own bank.  That copy runs correctly unless it uses memory
+  of bank 0 above 0xC000, or state shared with the home copy:
+
+  - **SP1 must not be used from a CODESET or banked code.**  SP1's data
+    live at fixed addresses, 0xD1ED-0xFFFF in bank 0: the update list
+    (`SP1V_UPDATELISTH`, `SP1V_UPDATELISTT`), the pixel and attribute
+    buffers, the update array (0xD200), the tile array and rotation tables
+    (0xF000-0xFFFF).  They are the `SP1V_*` values of z88dk's
+    `libsrc/_DEVELOPMENT/target/zx/config/config_sp1.m4`, fixed when the
+    z88dk zx library is built; RAGE1 uses z88dk's library as shipped, with
+    these defaults.  An SP1 function called from a bank works on whatever
+    that bank has at those addresses, and corrupts it.  **The 128K build
+    checks this**: `lowmemcheck` (`Makefile-128`, `tools/lowmemsym.pl -b`)
+    fails if a CODESET map (`build/generated/codesets/codeset_N.map`) or
+    the banked code map (`engine/banked_code/banked_code.map`) contains
+    SP1 library code (section `code_temp_sp1` or a module under
+    `temp/sp1/`).
+
+  - **The rest of the z88dk runtime** (the SDCC helpers, `memcpy`,
+    `memset`, the beeper fx routines...) is fine as a private copy, with
+    one catch: a function with static state gets its own copy of that
+    state.  Changes made from home code are not seen from the bank, nor
+    the other way round (e.g. `_GLOBAL_ZX_PORT_FE`, the border colour that
+    the beeper fx routine uses, has a copy in `banked_code.bin`; `rand()`'s
+    seed and the heap would too).  The build does not check this.
+
+- **JSP cannot be called from a CODESET or banked code.**  RAGE1 compiles
+  the JSP sources (`external/jsp/lib`) into `main.bin` only, so a `jsp_*`
+  call from a bank stops the build with an undefined symbol, as home
+  functions do.  JSP's data block (`external/jsp/README.md`) is at
+  0xE840-0xFFFF in bank 0 by default (`JSPDATA_SLOT3`); built with
+  `-DJSPDATA_SLOT2` it would be at 0xA840-0xBFFF instead.  RAGE1 builds
+  JSP with the default, so its data are above 0xC000 too.
+
+- **Home functions reached through a pointer.**  A CODESET that calls a
+  home function through a function pointer (e.g. one found through its
+  assets) runs it with the CODESET bank still paged in: the function, and
+  everything it calls or touches, must be below 0xC000.  The home engine
+  wrappers over the sprite library (`btile_draw()`, the sprite and gfx
+  functions) always end in SP1 or JSP code or data above 0xC000, so they
+  must never be called that way.  The build cannot check calls through
+  pointers.
+
+Display work must therefore stay in home code: a CODESET or banked
+function can set a flag (e.g. in `game_state.loop_flags`) for home code to
+act on, as suggested in "Design of engine code migration to CODESET 0"
+below.
 
 ## Data structures and memory layout
 
