@@ -623,7 +623,11 @@ directly through the tile table, unifying all character/tile lookup in one place
 
 This function is implemented in C for simplicity. If profiling shows it is a bottleneck
 (e.g., large screens with frequent clears), it can be rewritten in Z80 assembly using the
-same LDIR-based patterns already present in `jsp_util.asm`.
+same LDIR-based patterns already present in `jsp_util.asm` (`jsp_mem.asm` since JSP v0.2.0).
+
+> **Superseded (#307).** Since JSP v0.2.0 (jorgegv/jsp#3) `jsp_clear_rect` takes the
+> tile for `ch` from `jsp_tile_table`, as SP1 does; the table starts with a blank cell
+> for 0 and `' '`. The backend contract is in `engine/include/rage1/gfx.h`.
 
 ---
 
@@ -801,6 +805,11 @@ void jsp_invalidate_rect( struct jsp_rect *rect );
 void jsp_print_set_pos( struct jsp_print_ctx *ctx, uint8_t row, uint8_t col );
 void jsp_print_string( struct jsp_print_ctx *ctx, const char *str );
 ```
+
+> **Since JSP v0.2.0 (#307).** Every draw/move function, the `_frame` ones included,
+> returns `uint8_t`: nonzero when the sprite is in the redraw registry, 0 when it is not
+> (registry full, jorgegv/jsp#2). RAGE1 does not check it: datagen keeps a JSP game within
+> `JSP_SPRITE_REGISTRY_SIZE` (D-133).
 
 **Modified functions** (signature or behaviour changed):
 - `jsp_init`: gains `default_attr` parameter → `void jsp_init(uint8_t *default_bg_tile, uint8_t default_attr)`. Pre-fills BAT with `default_attr`; pre-fills tile table entries 32–127 with ROM font pointers.

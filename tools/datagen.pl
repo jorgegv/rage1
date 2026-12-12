@@ -3617,8 +3617,8 @@ sub generate_game_config {
 
     # JSP pool-sizing constants (only emitted when sprite engine is JSP)
     if ( get_sprite_engine() eq 'jsp' ) {
-        # JSP composites at most JSP_SPRITE_REGISTRY_SIZE sprites (jsp.h; the
-        # per-row set in jsp_covered.asm has room for 16): a sprite past it
+        # JSP composites at most JSP_SPRITE_REGISTRY_SIZE sprites (jsp.h, which
+        # also sizes its per-row set since JSP v0.2.0): a sprite past it
         # is never drawn, so the pool must not be larger (D-133)
         my $jsp_h = "$FindBin::Bin/../external/jsp/include/jsp.h";
         open( my $jh, '<', $jsp_h ) or die "** Error: could not open $jsp_h for reading\n";

@@ -116,8 +116,9 @@ foreach my $t ( [ 5, 10, 1 ], [ 7, 12, 1 ], [ 7, 10, 1 ], [ 8, 10, 0 ], [ 5, 13,
 }
 
 ######################################################################
-# JSP footprint: struct jsp_sprite_s rows cols xpos ypos flags; rows+1 rows,
-# cols+1 columns when xpos is not a multiple of 8, else cols
+# JSP footprint: struct jsp_sprite_s rows cols xpos ypos flags; rows+1 rows
+# when ypos is not a multiple of 8, else rows (JSP v0.2.0, D-134), cols+1
+# columns when xpos is not a multiple of 8, else cols
 ######################################################################
 
 {
@@ -132,6 +133,23 @@ foreach my $t ( [ 5, 10, 1 ], [ 7, 12, 1 ], [ 7, 10, 1 ], [ 8, 10, 0 ], [ 5, 13,
         poke_pixel( \$s, $r, $c );
         my $got = scrcmp( { 'run/U-x-01.scr' => $s, 'ref/U-x-01.scr' => $base, 'run/U-x-01.pos' => $pos } );
         my $what = ( $pos eq $aligned ? 'x aligned' : 'x shifted' ) . ": r${r}c$c";
+        if ( $masked ) {
+            like( $got, qr/ PASS /, "JSP footprint, $what masked" );
+        } else {
+            like( $got, qr/ FAIL capture: 1 cells differ, first r${r}c$c$/, "JSP footprint, $what not masked" );
+        }
+    }
+
+    # y aligned: at y=40 (row 5) the same sprite covers rows 5-6 only, at
+    # y=43 rows 5-7 (D-134: JSP before v0.2.0 inked row 7 at y=40 too)
+    my $yaligned = "ENGINE jsp\nSPR 2 2 80 40 3\n";
+    foreach my $t ( [ 6, 11, $yaligned, 1 ], [ 5, 10, $yaligned, 1 ], [ 7, 10, $yaligned, 0 ], [ 7, 11, $yaligned, 0 ],
+                    [ 4, 10, $yaligned, 0 ], [ 7, 10, $aligned, 1 ] ) {
+        my ( $r, $c, $pos, $masked ) = @$t;
+        my $s = screen();
+        poke_pixel( \$s, $r, $c );
+        my $got = scrcmp( { 'run/U-x-01.scr' => $s, 'ref/U-x-01.scr' => $base, 'run/U-x-01.pos' => $pos } );
+        my $what = ( $pos eq $yaligned ? 'y aligned' : 'y shifted' ) . ": r${r}c$c";
         if ( $masked ) {
             like( $got, qr/ PASS /, "JSP footprint, $what masked" );
         } else {
@@ -301,7 +319,10 @@ foreach my $t ( '128-sp1', '128-jsp' ) {
     # two bullets in flight in capture 1 have ended in capture 2: their cells
     # are masked, the pairing fails on them
     my $out = `$^X $scrcmp --case cap --run-dir $d/run --ref-dir $d/ref`;
-    is( $out, "CASE cap.scr FAIL capture: sprite 2 drawn in the reference only, at r3c16..r4c17; capture: sprite 3 drawn in the reference only, at r3c17..r4c18\n",
+    # (on 128-sp1 the bullets cover 2x2 cells, SP1's extra row and column; on
+    # 128-jsp, at y 24, one row: JSP v0.2.0, D-134)
+    my $r1 = ( $t eq '128-sp1' ? 4 : 3 );
+    is( $out, "CASE cap.scr FAIL capture: sprite 2 drawn in the reference only, at r3c16..r${r1}c17; capture: sprite 3 drawn in the reference only, at r3c17..r${r1}c18\n",
         "$t real captures: sprites moved, masked by both .pos; the two ended bullets fail the pairing" );
     # the same with capture 2 against itself as reference: pass
     copy( "$fix/$t/cap.2.scr", "$d/ref/cap.scr" ) or die;

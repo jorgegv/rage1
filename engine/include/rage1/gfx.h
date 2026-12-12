@@ -89,10 +89,15 @@
 //   move it with a NULL frame first (sprite_move_offscreen()).
 //
 // gfx_sprite_set_color( s, color ): the ink of color replaces the ink
-//   of the cells the sprite's graphic covers (attribute mask 0xF8: paper,
-//   bright and flash stay).  Backend difference: SP1 also colours the
-//   extra column and row it allocates (see the size queries), JSP only
-//   the cells its graphic is drawn in.  Tested by U-gfx-02.
+//   of the cells the sprite is drawn in (attribute mask 0xF8: paper,
+//   bright and flash stay): its rows x cols cells, plus the column to
+//   the right when x is not a multiple of 8 and the row below when y is
+//   not.  SP1 draws its extra column and row (see the size queries) only
+//   then (threshold 1), JSP the same since JSP v0.2.0 (D-134, #307).
+//   Backend difference: with a larger threshold (gfx_sprite_set_threshold,
+//   RAGE1's bullets) SP1 neither draws nor colours a shifted extra column
+//   or row the threshold excludes; JSP draws and colours it.  Tested by
+//   U-gfx-02.
 //
 // gfx_sprite_set_threshold( s, xt, yt ): SP1's threshold for drawing the
 //   sprite's last column and row; JSP has no such mechanism and ignores
@@ -145,14 +150,16 @@
 //   below 256, or else a pointer to 8 bytes of graphic) with attribute
 //   attr from the next gfx_update().  Tested by U-gfx-05.
 //
-// gfx_clear_rect( rect, attr, ch, flags ): every cell of rect gets a
-//   blank tile when ch is ' ' (GFX_CLEAR_TILE) and/or attribute attr
-//   (GFX_CLEAR_COLOUR).  Backend difference: SP1 fills the cells with tile
-//   ch from the tile table (gfx_tile_register and CUSTOM_CHARSET apply);
-//   JSP gives a blank cell for ch 0 or ' ' and otherwise the ROM font
-//   glyph of ch (0x3D00 + (ch - 32) * 8), ignoring the tile table (and
-//   reading outside the font for ch < 32 or > 127).  So code must pass
-//   ' ' with GFX_CLEAR_TILE (RAGE1 does); ch is ignored without it.
+// gfx_clear_rect( rect, attr, ch, flags ): every cell of rect gets tile
+//   ch from the tile table (GFX_CLEAR_TILE) and/or attribute attr
+//   (GFX_CLEAR_COLOUR); gfx_tile_register and CUSTOM_CHARSET apply, so
+//   ' ' is blank unless a custom charset redefines it.  ch is ignored
+//   without GFX_CLEAR_TILE.  Backend difference in the starting table:
+//   for an index never registered SP1 has the ROM bytes at 0x3C00 +
+//   ch * 8 (the ROM font for 32-127), JSP a blank cell for 0 and ' ',
+//   the ROM font for 33-127 and no tile for the others (since JSP
+//   v0.2.0, #307; before, JSP ignored the tile table).  So code must pass
+//   ' ' or a registered index with GFX_CLEAR_TILE (RAGE1 passes ' ').
 //   Exercised by every screen draw (U-gfx-05, ' ' only).
 //
 // gfx_invalidate( rect ): the cells of rect are redrawn by the next

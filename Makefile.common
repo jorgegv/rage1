@@ -135,7 +135,7 @@ JSP_DIR			= external/jsp
 # (not jsp_print.c: RAGE1 prints with gfx_jsp_print_string(), gfx_jsp.c, #183)
 ifeq ($(BUILD_SPRITE_ENGINE),jsp)
     CSRC		+= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(wildcard $(JSP_DIR)/lib/*.c))
-    ASMSRC		+= $(wildcard $(JSP_DIR)/lib/*.asm)
+    ASMSRC		+= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/zx/*.asm)
     INC			+= -I$(JSP_DIR)/include
 endif
 

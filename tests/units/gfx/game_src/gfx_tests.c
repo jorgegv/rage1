@@ -49,8 +49,9 @@
 // inside the clip rectangle and not those outside (#303). A sprite's colour
 // replaces only the ink (attribute mask 0xF8, sprite.c and gfx_jsp.c; ENEMY
 // COLOR in DATAGEN.md).
-// The extra column and row SP1 draws for every sprite (TEST-PLAN.md 3.8)
-// are not checked: their attributes differ between the backends.
+// The extra column and row of SP1 sprites (TEST-PLAN.md 3.8) are not
+// checked: their attributes differed between the backends until JSP v0.2.0
+// (#307, D-134).
 //
 // The code is kept small: on 128K JSP the home code must stay below
 // 0xC000 (B-22).

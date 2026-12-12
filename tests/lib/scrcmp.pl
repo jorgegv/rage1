@@ -38,9 +38,11 @@
 #                              column: rows+1 x cols+1 from (y/8, x/8))
 #                            jsp (struct jsp_sprite_s): rows cols xpos ypos flags;
 #                              only an initialized and active sprite (flags bits 0
-#                              and 1) is drawn; it covers rows+1 rows from ypos/8
-#                              and, from xpos/8, cols+1 columns when xpos is not a
-#                              multiple of 8, else cols (jsp_redraw_begin)
+#                              and 1) is drawn; from ypos/8 it covers rows+1 rows
+#                              when ypos is not a multiple of 8, else rows, and
+#                              from xpos/8 cols+1 columns when xpos is not a
+#                              multiple of 8, else cols (jsp_redraw_begin, JSP
+#                              v0.2.0; before it, rows+1 rows always: D-134)
 #   SPR NULL                 a sprite slot whose sprite pointer is NULL
 #   BTILE row col rows cols  an animated btile: rows x cols cells from (row,col)
 #
@@ -152,7 +154,7 @@ sub read_pos {
             } elsif ( $engine eq 'sp1' ) {
                 push @$sprites, $mark->( $b[0], $b[1], $b[3], $b[2] );
             } elsif ( ( $b[4] & 3 ) == 3 ) {
-                push @$sprites, $mark->( $b[3] >> 3, $b[2] >> 3, $b[0] + 1, ( $b[2] & 7 ) ? $b[1] + 1 : $b[1] );
+                push @$sprites, $mark->( $b[3] >> 3, $b[2] >> 3, ( $b[3] & 7 ) ? $b[0] + 1 : $b[0], ( $b[2] & 7 ) ? $b[1] + 1 : $b[1] );
             } else {
                 push @$sprites, '';
             }
