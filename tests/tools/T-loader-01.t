@@ -28,7 +28,8 @@
 #    ROM at 0x0562 through the symbol LD_BYTES_ROM (the only "jp 0xNNNN"
 #    of the loader is the jump to main, which buildcheck B-06 reads), and
 #    nothing calls 0x0556, so interrupts stay disabled from the loader's
-#    first "di" to its jump to main (D-128, #297); the border is restored
+#    first "di" to its jump to main (D-128, #297); no routine but to_basic
+#    has an "ei", the helpers included (#300); the border is restored
 #    from BORDCR (0x5C48) after the last load;
 #  - then each SUB runs in GAME_CONFIG order, with interrupts disabled, at
 #    RUN_ADDRESS (default ORG_ADDRESS, default LOAD_ADDRESS): a compressed
@@ -189,6 +190,16 @@ sub loader_ok {
     like( $res->{'asm'}, qr/^\s*defc\s+LD_BYTES_ROM\s*=\s*0x0562\b/mi, "$name: LD_BYTES_ROM is 0x0562" );
     unlike( $res->{'asm'}, qr/^[^;\n]*\b(?:1366|0x0556)\b/mi, "$name: nothing refers to the ROM's LD_BYTES entry 0x0556" );
     like( $res->{'asm'}, qr/^\s*org\s+\S+\s*\n(?:\s*(?:;[^\n]*)?\n)*\s*di\s*$/mi, "$name: the first instruction is di" );
+    # the trace stops at the jump to main: an "ei" in a helper it calls
+    # (bswitch, memswap, dzx0_standard, LD_BYTES) is found by label; to_basic,
+    # the exit to BASIC on a load error, is the only routine with one (#300)
+    my ( $label, @ei ) = ( '' );
+    for ( split( /\n/, $res->{'asm'} ) ) {
+        s/;.*//;
+        $label = lc( $1 ) if /^\s*(\w+):/;
+        push @ei, $label if /^\s*(?:\w+:)?\s*ei\s*$/i;
+    }
+    is_deeply( \@ei, [ 'to_basic' ], "$name: no ei but to_basic's, in the main flow and the helper routines" );
     like( $res->{'asm'}, qr/^to_basic:\s*\n\s*ld\s+sp,\(to_basic_sp\)\s*\n\s*ei\s*\n\s*ret\s*\n\s*to_basic_sp:\s*\n\s*defw\s+0\s*$/mi,
         "$name: to_basic restores the BASIC stack pointer" );
     SKIP: {
