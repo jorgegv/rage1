@@ -207,7 +207,6 @@ taps: $(TAPS)
 $(FINAL_TAP): $(TAPS)
 	echo "Building final TAP $(FINAL_TAP)..."
 	cat $(TAPS) > $(FINAL_TAP)
-	echo "Build completed SUCCESSFULLY"
 
 screen.tap:
 	echo "Adding loading SCREEN$$..."
