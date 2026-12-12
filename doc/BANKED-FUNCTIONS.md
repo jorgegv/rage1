@@ -82,6 +82,14 @@ should be taken into account:
 
 - Use `make mem` to ensure that no data section is above 0xC000
 
+- The banked code is linked on its own, as a CODESET is: it cannot call
+  home functions by name (the link stops with an undefined symbol), it gets
+  its own copy of the z88dk library functions it calls, and it must not use
+  SP1 (its data are at 0xD1ED-0xFFFF in bank 0) nor JSP.  The 128K build
+  fails if `banked_code.map` contains SP1 library code.  See "Library code,
+  home code and memory above 0xC000 (128K)" in
+  [CODESET-DESIGN.md](CODESET-DESIGN.md) for the full rules
+
 ## Steps for migration of an engine function to banked code
 
 - Function signatures are constructed as follows:
