@@ -10,15 +10,25 @@
 #   -own       after both calls each directory has its own game: config's
 #              build/game_data (kept by the second call, which copies the
 #              tree again), datagen's features.h (BUILD_FEATURE_ZX_TARGET_48
-#              in a, _128 in b) and game_data.c, and the copied tree
-#   -tree      nothing in the repository is newer than the start of the
-#              test (.git and tests/results excepted)
+#              in a, _128 in b) and game_data.c, the copied tree and the
+#              marker .rage1-out-dir (so the second call was taken)
+#   -nonempty  make clean into a directory with the user's files and no
+#              marker is refused, the files untouched (make clean deletes
+#              *.tap, *.log... at its top)
+#   -empty     an existing empty directory is taken and marked
 #   -self      RAGE1_OUT_DIR naming the tree itself is refused
+#   -symlink   a symlink to the tree, and games/t168 through it, are refused
+#   -subdir    tests/ (not empty, no marker) and engine/ (copied) are
+#              refused; tests/Makefile untouched
 #   -inside    one inside a directory it copies (games/t168) is refused
 #   -tests     the test-suite goals (make test-tools ...) are refused
 #   -sub       Makefile-48 refuses RAGE1_OUT_DIR (it would build in the tree)
 #   -game      Makefile.game passes RAGE1_OUT_DIR on as an absolute path
 #              and copies game.tap from it; without it, from RAGE1 (make -n)
+#   -gamedir   make mem RAGE1_OUT_DIR=. in a game (the game directory) is
+#              refused, the game untouched
+#   -tree      last: nothing in the repository is newer than the start of
+#              the test (.git and tests/results excepted)
 # Every make runs in its own process group with a time limit; one still
 # running at its limit is killed with its whole group (tar, make...) and
 # fails its test with a TIMEOUT line, instead of hanging the run.
@@ -160,17 +170,45 @@ for my $d ( sort keys %game ) {
     ok( $feat =~ /^#define BUILD_FEATURE_ZX_TARGET_$zx{ $d }\b/m && $feat !~ /^#define BUILD_FEATURE_ZX_TARGET_(?!$zx{ $d }\b)/m,
         "T-make-03-own: <tmp>/$d/build/generated/features.h is $zx{ $d }K" ) or diag( $feat );
     ok( -s "$tmp/$d/build/generated/game_data.c", "T-make-03-own: <tmp>/$d/build/generated/game_data.c generated" );
-    ok( -f "$tmp/$d/Makefile" && -d "$tmp/$d/engine/src" && -d "$tmp/$d/tools",
-        "T-make-03-own: <tmp>/$d has the copied tree" );
+    ok( -f "$tmp/$d/Makefile" && -d "$tmp/$d/engine/src" && -d "$tmp/$d/tools" && -f "$tmp/$d/.rage1-out-dir",
+        "T-make-03-own: <tmp>/$d has the copied tree and the marker" );
 }
 
-# -tree
-my @new = newer_than( $stamp );
-ok( !@new, 'T-make-03-tree: the repository is not written to' ) or diag( join( "\n", @new ) );
+# -nonempty: a directory with the user's files and no marker
+make_path( "$tmp/user" );
+my %mine = ( 'mygame.tap' => "my tape\n", 'notes.log' => "my notes\n", 'Makefile' => "# my Makefile\n" );
+write_file( "$tmp/user/$_", $mine{ $_ } ) for keys %mine;
+my ( $st, $out ) = run_in( $root, "make -s clean RAGE1_OUT_DIR='$tmp/user'" );
+ok( $st != 0 && $out =~ /RAGE1_OUT_DIR \S+ is not empty and was not made by RAGE1_OUT_DIR/
+    && !grep( { read_file( "$tmp/user/$_" ) ne $mine{ $_ } } keys %mine )
+    && !-e "$tmp/user/engine" && !-e "$tmp/user/.rage1-out-dir",
+    'T-make-03-nonempty: make clean into a non-empty directory without the marker is refused, its files untouched' ) or diag( $out );
 
-# -self, -tests, -sub
-my ( $st, $out ) = run_in( $root, "make -s RAGE1_OUT_DIR='$root' show" );
+# -empty: an existing empty directory is taken
+make_path( "$tmp/empty" );
+( $st, $out ) = run_in( $root, "make -s show RAGE1_OUT_DIR='$tmp/empty'" );
+ok( $st == 0 && -f "$tmp/empty/.rage1-out-dir" && -f "$tmp/empty/Makefile",
+    'T-make-03-empty: an existing empty directory is taken and marked' ) or diag( $out );
+
+# -self, -symlink, -subdir, -inside, -tests, -sub
+( $st, $out ) = run_in( $root, "make -s RAGE1_OUT_DIR='$root' show" );
 ok( $st != 0 && $out =~ /RAGE1_OUT_DIR must not be the RAGE1 tree/, 'T-make-03-self: the tree itself is refused' ) or diag( $out );
+
+symlink( $root, "$tmp/link" ) or die "symlink: $!\n";
+( $st, $out ) = run_in( $root, "make -s RAGE1_OUT_DIR='$tmp/link' show" );
+ok( $st != 0 && $out =~ /RAGE1_OUT_DIR must not be the RAGE1 tree/, 'T-make-03-symlink: a symlink to the tree is refused' ) or diag( $out );
+( $st, $out ) = run_in( $root, "make -s RAGE1_OUT_DIR='$tmp/link/games/t168' show" );
+ok( $st != 0 && $out =~ /RAGE1_OUT_DIR must not be inside a directory it copies/ && !-e "$root/games/t168",
+    'T-make-03-symlink: games/<dir> through a symlink to the tree is refused, nothing created' ) or diag( $out );
+
+my $tests_mk = read_file( "$root/tests/Makefile" );
+( $st, $out ) = run_in( $root, "make -s RAGE1_OUT_DIR=tests show" );
+ok( $st != 0 && $out =~ /is not empty and was not made by RAGE1_OUT_DIR/
+    && read_file( "$root/tests/Makefile" ) eq $tests_mk && !-e "$root/tests/tests" && !-e "$root/tests/.rage1-out-dir",
+    'T-make-03-subdir: tests/ is refused, tests/Makefile untouched' ) or diag( $out );
+( $st, $out ) = run_in( $root, "make -s RAGE1_OUT_DIR=engine show" );
+ok( $st != 0 && $out =~ /RAGE1_OUT_DIR must not be inside a directory it copies/ && !-e "$root/engine/.rage1-out-dir",
+    'T-make-03-subdir: engine/ (a directory it copies) is refused' ) or diag( $out );
 
 ( $st, $out ) = run_in( $root, "make -s RAGE1_OUT_DIR=games/t168 show" );
 ok( $st != 0 && $out =~ /RAGE1_OUT_DIR must not be inside a directory it copies/ && !-e "$root/games/t168",
@@ -196,5 +234,15 @@ ok( $st == 0
     && $out !~ /RAGE1_OUT_DIR/
     && index( $out, "cp \"$root/game.tap\" ." ) >= 0,
     'T-make-03-game: without RAGE1_OUT_DIR, Makefile.game builds in RAGE1 and copies its game.tap' ) or diag( $out );
+
+# -gamedir: RAGE1_OUT_DIR=. from the game directory is the game itself: refused
+( $st, $out ) = run_in( "$tmp/game", "make RAGE1DIR='$root' mem RAGE1_OUT_DIR=." );
+ok( $st != 0 && $out =~ /RAGE1_OUT_DIR \Q$tmp\E\/game is not empty and was not made by RAGE1_OUT_DIR/
+    && read_file( "$tmp/game/Makefile" ) eq "RAGE1DIR ?= rage1\ninclude \$(RAGE1DIR)/Makefile.game\n" && !-e "$tmp/game/engine",
+    'T-make-03-gamedir: make mem RAGE1_OUT_DIR=. in a game is refused, the game untouched' ) or diag( $out );
+
+# -tree, last: no run above wrote to the repository
+my @new = newer_than( $stamp );
+ok( !@new, 'T-make-03-tree: the repository is not written to' ) or diag( join( "\n", @new ) );
 
 done_testing();

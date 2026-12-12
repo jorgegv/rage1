@@ -131,7 +131,10 @@ RAGE1's sources are copied there on every call and every output
 (`game.tap`, `main.map`, `build/`...) is written there, so several builds
 can run at the same time in one RAGE1 tree. `make build RAGE1_OUT_DIR=<dir>`
 in a game directory does the same (`<dir>` relative to the game) and copies
-`game.tap` from there.
+`game.tap` from there. `<dir>` must be a new or empty directory, or one an
+earlier `RAGE1_OUT_DIR` build made (it leaves a `.rage1-out-dir` file
+there): a build starts by deleting build products such as `*.tap` and
+`*.log` at the top of `<dir>`, so any other directory is refused.
 
 ### Migrating a game created with an older RAGE1
 
