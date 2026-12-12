@@ -623,7 +623,7 @@ directly through the tile table, unifying all character/tile lookup in one place
 
 This function is implemented in C for simplicity. If profiling shows it is a bottleneck
 (e.g., large screens with frequent clears), it can be rewritten in Z80 assembly using the
-same LDIR-based patterns already present in `jsp_util.asm`.
+same LDIR-based patterns already present in `jsp_util.asm` (`jsp_mem.asm` since JSP v0.2.0).
 
 > **Superseded (#307).** Since JSP v0.2.0 (jorgegv/jsp#3) `jsp_clear_rect` takes the
 > tile for `ch` from `jsp_tile_table`, as SP1 does; the table starts with a blank cell

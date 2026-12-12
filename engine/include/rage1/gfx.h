@@ -96,7 +96,8 @@
 //   then (threshold 1), JSP the same since JSP v0.2.0 (D-134, #307).
 //   Backend difference: with a larger threshold (gfx_sprite_set_threshold,
 //   RAGE1's bullets) SP1 neither draws nor colours a shifted extra column
-//   or row the threshold excludes; JSP colours it.  Tested by U-gfx-02.
+//   or row the threshold excludes; JSP draws and colours it.  Tested by
+//   U-gfx-02.
 //
 // gfx_sprite_set_threshold( s, xt, yt ): SP1's threshold for drawing the
 //   sprite's last column and row; JSP has no such mechanism and ignores
