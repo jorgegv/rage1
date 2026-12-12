@@ -23,9 +23,12 @@
 #   -trailing-flag  ij (`COMPRESS=1// was NAME=yy`) gets its .zx0
 #   -trailing-name  yy (no COMPRESS), named only in ij's trailing comment,
 #              gets its .bin
+#   -lower-key  kl (`name=kl ... compress=1`, lowercase keys, which datagen
+#              and loadertool accept) gets its .zx0
 # and SUB_DIRS / SUB_BINS of Makefile.common list every SUB once, in the
 # order of Game.gdata: the NAME=yy in ij's trailing comment is not a SUB
-# (#295: it added a second sub_yy)
+# (#295: it added a second sub_yy), and kl, named with a lowercase `name=`
+# key, is one (#298: the name grep was case-sensitive)
 # SKIP if z88dk-appmake is not on PATH.
 
 use strict;
@@ -62,9 +65,10 @@ BEGIN_GAME_CONFIG
 	SINGLE_USE_BLOB	NAME=gh LOAD_ADDRESS=0x7400 ORG_ADDRESS=0xD200 // COMPRESS=1
 	SINGLE_USE_BLOB	NAME=ij LOAD_ADDRESS=0x7800 ORG_ADDRESS=0xD200 COMPRESS=1// was NAME=yy
 	SINGLE_USE_BLOB	NAME=yy LOAD_ADDRESS=0x7C00
+	SINGLE_USE_BLOB	name=kl load_address=0x8000 org_address=0xD200 compress=1
 END_GAME_CONFIG
 END
-my @subs = qw( ab abc cd ef gh ij yy );
+my @subs = qw( ab abc cd ef gh ij yy kl );
 for my $s ( @subs ) {
     write_file( "$tmp/build/generated/sub_$s.bin",     "uncompressed sub $s" );
     write_file( "$tmp/build/generated/sub_$s.bin.zx0", "zx0 $s" );
@@ -79,8 +83,8 @@ for my $s ( @subs ) {
     is( $?, 0, 'make sub_<name>.tap exits 0' ) or diag( $out );
     $out = `cd '$tmp' && make -f Makefile-128 --eval 'show-subs: ; \@echo "SUB_DIRS=\$(SUB_DIRS)"; echo "SUB_BINS=\$(SUB_BINS)"' show-subs 2>&1`;
     my %var = $out =~ /^(SUB_DIRS|SUB_BINS)=(.*)$/mg;
-    is( $var{'SUB_DIRS'}, join( ' ', map { "sub_$_" } @subs ), 'T-make-01-sub-names: SUB_DIRS has every SUB once, a NAME= in a trailing comment is not one' ) or diag( $out );
-    is( $var{'SUB_BINS'}, join( ' ', map { "sub_$_.bin" } @subs ), 'T-make-01-sub-names: SUB_BINS has every SUB once, a NAME= in a trailing comment is not one' ) or diag( $out );
+    is( $var{'SUB_DIRS'}, join( ' ', map { "sub_$_" } @subs ), 'T-make-01-sub-names: SUB_DIRS has every SUB once, a NAME= in a trailing comment is not one, a name= key is one' ) or diag( $out );
+    is( $var{'SUB_BINS'}, join( ' ', map { "sub_$_.bin" } @subs ), 'T-make-01-sub-names: SUB_BINS has every SUB once, a NAME= in a trailing comment is not one, a name= key is one' ) or diag( $out );
 }
 
 # the data of a TAP made of one headerless block (length, flag, data, checksum)
@@ -102,5 +106,6 @@ is( tap_data( "$tmp/sub_cd.tap" ), 'uncompressed sub cd', 'T-make-01-comment: cd
 is( tap_data( "$tmp/sub_gh.tap" ), 'uncompressed sub gh', 'T-make-01-trailing: gh (no COMPRESS, a trailing "// COMPRESS=1" comment) is packaged uncompressed' );
 is( tap_data( "$tmp/sub_ij.tap" ), 'zx0 ij', 'T-make-01-trailing-flag: ij ("COMPRESS=1// ...") is packaged compressed' );
 is( tap_data( "$tmp/sub_yy.tap" ), 'uncompressed sub yy', 'T-make-01-trailing-name: yy (no COMPRESS, named in a trailing comment of a compressed SUB) is packaged uncompressed' );
+is( tap_data( "$tmp/sub_kl.tap" ), 'zx0 kl', 'T-make-01-lower-key: kl (lowercase name= and compress=1 keys) is packaged compressed' );
 
 done_testing();
