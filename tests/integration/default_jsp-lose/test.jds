@@ -31,8 +31,15 @@
 ;     Screen02's and the start of Screen03's tables; a sum and a
 ;     position-weighted sum). game_time is not compared (it counts frames,
 ;     #199).
+;
+; I-default_jsp-lose.scr (#306): the lose screen (my_game_over_screen's box),
+; frozen in its in_wait_nokey (capture.jds; no pause key needed), matches
+; ref/I-default_jsp-lose.scr, sprite slots paired (scrcmp.pl); a JSP
+; reference, checked against the same capture of games/default. drive.jds
+; keeps its key for in_wait_key back until the capture has resumed the game.
 
 #include "tier-i.jds"
+#include "capture.jds"
 #include "drive.jds"
 
 var st = 0
@@ -229,6 +236,18 @@ on execute @@check_flow_rules@@ when ev_iter == 2 do
         end
         exit 0
     end
+end
+
+; the lose screen capture
+on execute @@my_game_over_screen@@ when ev_games == 1 do
+    set drv_wk = FRAME + 40
+    set cap_state = 1
+end
+on frame when cap_state == 3 do
+    screenshot "I-default_jsp-lose.scr"
+    screenshot "I-default_jsp-lose.png"
+    log "POS I-default_jsp-lose BEGIN"
+    set cap_state = 4
 end
 
 ; a check that game 1 dirtied the state the comparison covers

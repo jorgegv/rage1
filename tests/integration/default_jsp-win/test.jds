@@ -46,6 +46,26 @@
 ;                              Screen03 sets Screen01's screen flag 0x01, and
 ;                              entering Screen01 then enables HiddenTree and adds
 ;                              3 to flow var 0
+;   I-default_jsp-win.scr      the captures (capture.jds, #306) match ref/,
+;                              sprite slots paired (scrcmp.pl):
+;                              .1 paused right after the first warp (Screen02 ->
+;                                 Screen01): Screen01 as first drawn, the hero
+;                                 and its 3 ghosts;
+;                              .2 paused while Screen03's Ghost2 is hunted
+;                                 (step 25), at the first iteration with 3
+;                                 bullets in flight: Ghost2, dead Ghost1's
+;                                 slot and the bullets; Screen03's animated
+;                                 btiles Fire (18,2) and Clock (18,5) masked
+;                                 (.pos BTILE lines, as I-monochrome-screens);
+;                              .3 the win screen (my_game_end_screen's box),
+;                                 frozen in its in_wait_nokey (no pause key
+;                                 needed); the sprites are parked and the
+;                                 enemies' freed
+;                              JSP's own references, checked against the same
+;                              captures of games/default. At each pause the
+;                              drive keys are released and steering and hunting
+;                              stopped, and restored once the game runs again
+;                              (cap_count); the route waits meanwhile.
 ;
 ; Not asserted: lives (Screen01's rules on E_ENEMY_WAS_HIT are GAME_LOOP rules,
 ; which cannot see game events, TEST-PLAN.md U-flow-06; Screen03's
@@ -53,6 +73,7 @@
 ; game_time >= 10, whatever the toolchain's timer, #199).
 
 #include "tier-i.jds"
+#include "capture.jds"
 #include "drive.jds"
 
 var st = 0
@@ -140,6 +161,65 @@ on execute @move_enemies when ev_games == 1 and mem[@game_state + OFF_CURRENT_SC
     end
     set scr_seen = scr
     set exp_scr = 255
+end
+
+; ---- the captures (#306) ----------------------------------------------------
+
+var caps = 0
+var cap_rest = 0
+var sv_drv = 0
+var sv_hunt = 0
+
+; .1: the first warp, Screen02 -> Screen01
+on execute @@game_state_switch_to_next_screen@@ when ev_games == 1 and st == 2 and caps == 0 do
+    set sv_drv = drv_on set sv_hunt = hunt_on
+    set drv_on = 0 set hunt_on = 0
+    release "q" release "a" release "o" release "p" release "space"
+    set drv_held = 0
+    press "y"
+    set cap_state = 1
+    set caps = 1
+end
+
+; .2: Screen03's Ghost2 hunted (step 25), at the first iteration with 3
+; bullets in flight (on Screen01 the hero fires at a ghost close enough for
+; the bullet to hit it within the iteration it is fired in: no bullet is ever
+; seen in flight there)
+on execute @check_flow_rules when ev_games == 1 and st == 25 and caps == 1 and cap_state == 0 and mem[@game_state + OFF_ACTIVE_BULLETS] >= 3 do
+    set sv_drv = drv_on set sv_hunt = hunt_on
+    set drv_on = 0 set hunt_on = 0
+    release "q" release "a" release "o" release "p" release "space"
+    set drv_held = 0
+    press "y"
+    set cap_state = 1
+    set caps = 2
+end
+
+; .3: the win screen, frozen in my_game_end_screen's in_wait_nokey (drive.jds
+; keeps its key for in_wait_key back until the capture has resumed it)
+on execute @@my_game_end_screen@@ do
+    set drv_wk = FRAME + 40
+    set cap_state = 1
+    set caps = 3
+end
+
+on frame when cap_state == 3 do
+    log "CAPTURE ${caps} at step ${st}: screen ${mem[@game_state + OFF_CURRENT_SCREEN]} hero ${hx},${hy} bullets ${mem[@game_state + OFF_ACTIVE_BULLETS]}"
+    if caps == 1 then screenshot "I-default_jsp-win.1.scr" screenshot "I-default_jsp-win.1.png" log "POS I-default_jsp-win.1 BEGIN" end
+    if caps == 2 then
+        screenshot "I-default_jsp-win.2.scr" screenshot "I-default_jsp-win.2.png" log "POS I-default_jsp-win.2 BEGIN"
+        ; Screen03's animated btiles, Fire and Clock (1x1), change on their own clock
+        log "BTILE 18 2 1 1"
+        log "BTILE 18 5 1 1"
+    end
+    if caps == 3 then screenshot "I-default_jsp-win.3.scr" screenshot "I-default_jsp-win.3.png" log "POS I-default_jsp-win.3 BEGIN" end
+    set cap_state = 4
+end
+
+; the game runs again: steering and hunting as before the pause
+on frame when cap_rest < cap_count do
+    set drv_on = sv_drv set hunt_on = sv_hunt
+    set cap_rest = cap_count
 end
 
 ; ---- the route -------------------------------------------------------------
@@ -377,6 +457,7 @@ on frame when fin != 0 and done == 0 do
         log "CASE I-default_jsp-win-items SKIP #199 probe: per-frame guard miscompiled (ok ${ok_items})"
         log "CASE I-default_jsp-win-exit SKIP #199 probe: per-frame guard miscompiled (ok ${ok_exit})"
         log "CASE I-default_jsp-win-screens SKIP #199 probe: per-frame guard miscompiled (ok ${ok_screens})"
+        log "CASE I-default_jsp-win.scr SKIP #199 probe: per-frame guard miscompiled (${caps} captures, not compared)"
     else
         if fin == 2 then
             log "CASE I-default_jsp-win-isr FAIL D-101 the game froze at step ${st}: no interrupt since frame ${isr_f}"

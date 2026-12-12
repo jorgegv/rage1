@@ -41,9 +41,20 @@
 #                              and 1) is drawn; it covers rows+1 rows from ypos/8
 #                              and, from xpos/8, cols+1 columns when xpos is not a
 #                              multiple of 8, else cols (jsp_redraw_begin)
+#   SPR NULL                 a sprite slot whose sprite pointer is NULL
 #   BTILE row col rows cols  an animated btile: rows x cols cells from (row,col)
 #
-# Cells outside the 32x24 screen are ignored.
+# Cells outside the 32x24 screen are ignored. A sprite is drawn when its
+# footprint has a cell on the screen (jsp: and it is initialized and active).
+#
+# When both the capture and the reference have a .pos, their SPR lines are
+# sprite slots in a fixed order (capture.jds: the hero, the enemies of the
+# screen, the bullets) and are paired by index (counted from 0): the capture
+# fails when the two have a different number of slots (another screen or
+# another bullet count: not paired), or when slot i is NULL on one side only,
+# or drawn on one side only (the message names the slot and the cells it is
+# drawn in). A sprite missing from the screen is masked by the other side's
+# footprint, so the pairing is what makes it fail. Masking is unchanged.
 
 use strict;
 use warnings;
@@ -104,35 +115,46 @@ foreach my $dir ( $run_dir, $ref_dir ) {
     closedir $dh;
 }
 
-# masked cells of a .pos file, as "row,col" keys; returns an error string on a
-# malformed file
+# masked cells of a .pos file, as "row,col" keys, and its sprite slots in
+# order, pushed onto @$sprites: undef for a NULL slot, else the on-screen
+# cells the sprite is drawn in, "r<row>c<col>..r<row>c<col>" ('' when it is
+# not drawn); returns an error string on a malformed file
 sub read_pos {
-    my ( $file, $mask ) = @_;
+    my ( $file, $mask, $sprites ) = @_;
     open( my $fh, '<', $file ) or return "cannot read $file";
     my $engine;
+    # marks the on-screen cells of a footprint; returns them as a range, or ''
     my $mark = sub {
         my ( $r0, $c0, $nr, $nc ) = @_;
-        for my $r ( $r0 .. $r0 + $nr - 1 ) {
-            next if ( $r > 23 );
-            for my $c ( $c0 .. $c0 + $nc - 1 ) {
-                $mask->{"$r,$c"} = 1 if ( $c <= 31 );
+        my ( $r1, $c1 ) = ( $r0 + $nr - 1, $c0 + $nc - 1 );
+        $r1 = 23 if ( $r1 > 23 );
+        $c1 = 31 if ( $c1 > 31 );
+        return '' if ( $r0 > $r1 or $c0 > $c1 );
+        for my $r ( $r0 .. $r1 ) {
+            for my $c ( $c0 .. $c1 ) {
+                $mask->{"$r,$c"} = 1;
             }
         }
+        return "r${r0}c$c0..r${r1}c$c1";
     };
     while ( my $line = <$fh> ) {
         $line =~ s/\s+$//;
         next if ( $line eq '' );
         if ( $line =~ /^ENGINE (sp1|jsp)$/ ) {
             $engine = $1;
-        } elsif ( $line =~ /^SPR (\d+) (\d+) (\d+) (\d+) (\d+)$/ ) {
+        } elsif ( $line =~ /^SPR (?:NULL|(\d+) (\d+) (\d+) (\d+) (\d+))$/ ) {
             my @b = ( $1, $2, $3, $4, $5 );
             if ( not defined $engine ) {
                 close $fh;
                 return "$file: SPR line before ENGINE";
+            } elsif ( not defined $b[0] ) {
+                push @$sprites, undef;
             } elsif ( $engine eq 'sp1' ) {
-                $mark->( $b[0], $b[1], $b[3], $b[2] );
+                push @$sprites, $mark->( $b[0], $b[1], $b[3], $b[2] );
             } elsif ( ( $b[4] & 3 ) == 3 ) {
-                $mark->( $b[3] >> 3, $b[2] >> 3, $b[0] + 1, ( $b[2] & 7 ) ? $b[1] + 1 : $b[1] );
+                push @$sprites, $mark->( $b[3] >> 3, $b[2] >> 3, $b[0] + 1, ( $b[2] & 7 ) ? $b[1] + 1 : $b[1] );
+            } else {
+                push @$sprites, '';
             }
         } elsif ( $line =~ /^BTILE (\d+) (\d+) (\d+) (\d+)$/ ) {
             $mark->( $1, $2, $3, $4 );
@@ -143,6 +165,24 @@ sub read_pos {
     }
     close $fh;
     return undef;
+}
+
+# sprite pairing of a capture with its reference (both .pos present): slot i
+# of one with slot i of the other; returns the failures
+sub pair_sprites {
+    my ( $cap, $ref ) = @_;
+    return ( sprintf( '%d sprites in the capture, %d in the reference', scalar( @$cap ), scalar( @$ref ) ) )
+        if ( @$cap != @$ref );
+    my @f;
+    for my $i ( 0 .. $#$cap ) {
+        my ( $c, $r ) = ( $cap->[ $i ], $ref->[ $i ] );
+        if ( defined( $c ) != defined( $r ) ) {
+            push @f, "sprite $i NULL in the " . ( defined( $c ) ? 'reference' : 'capture' ) . ' only';
+        } elsif ( defined( $c ) and ( $c ne '' ) != ( $r ne '' ) ) {
+            push @f, ( $c ne '' ) ? "sprite $i drawn in the capture only, at $c" : "sprite $i drawn in the reference only, at $r";
+        }
+    }
+    return @f;
 }
 
 # differing cells of two screens outside the mask, "r<row>c<col>" in screen order
@@ -185,14 +225,18 @@ foreach my $n ( sort keys %names ) {
     }
     my %mask;
     my $err;
+    my @spr;
     foreach my $p ( "$run_dir/$n.pos", "$base.pos" ) {
+        push @spr, undef;
         next unless -e $p;
-        $err //= read_pos( $p, \%mask );
+        $spr[ -1 ] = [];
+        $err //= read_pos( $p, \%mask, $spr[ -1 ] );
     }
     if ( defined $err ) {
         push @fails, "$label: $err";
         next;
     }
+    push @fails, map { "$label: $_" } pair_sprites( @spr ) if ( defined( $spr[ 0 ] ) and defined( $spr[ 1 ] ) );
     my @d = diff_cells( $cap, $ref, \%mask );
     push @fails, "$label: " . scalar( @d ) . " cells differ, first $d[0]" if @d;
     $compared++;
