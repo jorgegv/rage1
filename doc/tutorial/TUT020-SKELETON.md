@@ -33,35 +33,37 @@ structure below it would be similar to this:
 
 ```
 src
-├── famargon
-│   ├── doc
-│   ├── game_data
-│   │   ├── btiles
-│   │   ├── flow
-│   │   ├── game_config
-│   │   ├── heroes
-│   │   ├── map
-│   │   ├── png
-│   │   └── sprites
-│   ├── game_src
-│   └── misc
-└── rage1
+└── famargon
+    ├── Makefile
+    ├── doc
+    ├── game_data
+    │   ├── btiles
+    │   ├── flow
+    │   ├── game_config
+    │   ├── heroes
+    │   ├── map
+    │   ├── png
+    │   └── sprites
+    ├── game_src
+    ├── misc
+    └── rage1
 ```
 
 As you can see, under directory `src` we have a dedicated directory for our
 game (`famargon` for my game, you name yours :-) ), with some directories
-inside it.  At the same level, we have the `rage1` directory, which is just
-a clone of the RAGE1 GIT repository.
+inside it.  Inside the game directory, we have the `rage1` directory, which
+is the RAGE1 GIT repository added to the game as a git submodule: the game's
+own commit pins the RAGE1 version it is built with.  The game's `Makefile`
+is just two lines that include RAGE1's `Makefile.game`.
 
 With this directory layout, you would do the following steps for building your game:
 
-- Change to the `rage1` directory: `cd rage1`
+- Change to the game directory: `cd famargon`
 
-- Run the build command setting your game directory as a target: `make build
-  target_game=../famargon`
+- Run the build command: `make build`
 
-After a few minutes, your game will be compiled inside the `rage1` directory
-into a  TAP file called `game.tap` which you can then distribute or use as
+After a few minutes, your game will be compiled into a TAP file called
+`game.tap` in the game directory, which you can then distribute or use as
 you wish.  After the `game.tap` file is created you can also type `make run`
 and FUSE (the Free Unix Spectrum Emulator) will be used to load and run your
 game from the TAP file.
@@ -70,4 +72,6 @@ Don't worry about the directory structure, you won't need to create it
 manually: there are tools in RAGE1 that allow you to create a minimal but
 fully functional game that compiles out of the box and that you can use to
 build your game upon: you start with a minimal working game and starting
-adding features and elements.
+adding features and elements.  From a RAGE1 clone, `make new-game
+target=../famargon` creates it (see [USAGE-OVERVIEW.md](../USAGE-OVERVIEW.md)
+for the details, and for building with another RAGE1 checkout).
