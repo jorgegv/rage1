@@ -22,6 +22,13 @@
 #   -nolib        the same without <prefix>/share/z88dk: exit 1 and says so
 #   -lowmem       LOWMEM symbols below 0xC000: make exits 0, "OK"
 #   -lowmem-high  one LOWMEM symbol at 0xC012: make exits non-zero and names it
+#   -bank-runtime the codeset and banked code maps hold z88dk runtime copies
+#                 (SDCC helpers, beeper fx, _GLOBAL_ZX_PORT_FE) and no SP1
+#                 code: make exits 0, "OK" (#259)
+#   -bank-sp1-codeset  SP1 code (sp1_UpdateNow) in codeset_0.map: make exits
+#                 non-zero, naming the map, the SP1 symbol and the rule
+#   -bank-sp1-banked   the same in banked_code.map
+#   -bank-sp1-path     an SP1 module (temp/sp1/) in another section: a finding
 # SKIP if zcc is not on PATH (the include files are z88dk's).
 
 use strict;
@@ -45,6 +52,30 @@ sub write_file {
 
 my $tmp = tempdir( 'make-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
 symlink( "$root/$_", "$tmp/$_" ) or die "symlink $_: $!\n" for qw( Makefile-128 Makefile.common mmap.inc tools );
+make_path( "$tmp/build/generated/codesets", "$tmp/engine/banked_code" );
+
+# maps of the code linked to run in a bank (lowmemcheck's BANKED_MAPS):
+# lines as z88dk v23854 writes them (v22110 writes the same fields)
+my $codeset_map = "$tmp/build/generated/codesets/codeset_0.map";
+my $banked_map  = "$tmp/engine/banked_code/banked_code.map";
+my %bank_line = (
+    codeset_fn  => "_my_user_init                   = \$C009 ; addr, public, , user_functions_c, code_compiler, build/generated/codesets/codeset_0.src/user_functions.c:748\n",
+    table       => "_all_banked_functions           = \$C000 ; addr, public, , _00banked_function_table_asm, code_compiler, build/generated/banked/128/00banked_function_table.asm:28\n",
+    port_fe     => "_GLOBAL_ZX_PORT_FE              = \$F2CA ; addr, public, , _GLOBAL_ZX_PORT_FE, data_arch, arch/zx/globals/z80/_GLOBAL_ZX_PORT_FE.asm:5\n",
+    enter_ix    => "___sdcc_enter_ix                = \$F2D7 ; addr, public, , ___sdcc_enter_ix, code_l_sdcc, l/sdcc/___sdcc_enter_ix.asm:7\n",
+    beepfx      => "asm_bit_beepfx                  = \$F2E8 ; addr, public, , asm_bit_beepfx, code_sound_bit, sound/bit/z80/asm_bit_beepfx.asm:27\n",
+    sp1_c       => "_sp1_UpdateNow                  = \$C04D ; addr, public, , sp1_UpdateNow, code_temp_sp1, temp/sp1/zx/c/sdcc_iy/sp1_UpdateNow.asm:11\n",
+    sp1_asm     => "asm_sp1_UpdateNow               = \$C04D ; addr, public, , asm_sp1_UpdateNow, code_temp_sp1, temp/sp1/zx/updater/asm_sp1_UpdateNow.asm:21\n",
+    sp1_local   => "doneupdate                      = \$C07C ; addr, local, , asm_sp1_UpdateNow, code_temp_sp1, temp/sp1/zx/updater/asm_sp1_UpdateNow.asm:71\n",
+    sp1_path    => "asm_sp1_Moved                   = \$C100 ; addr, public, , asm_sp1_Moved, code_clib, temp/sp1/zx/updater/asm_sp1_Moved.asm:5\n",
+);
+sub write_bank_maps {
+    my ( $codeset, $banked ) = @_;
+    write_file( $codeset_map, join( '', @bank_line{ @$codeset } ) );
+    write_file( $banked_map,  join( '', @bank_line{ @$banked } ) );
+}
+my @runtime_codeset = qw( codeset_fn enter_ix );
+my @runtime_banked  = qw( table port_fe enter_ix beepfx );
 
 # a main.map with a symbol at <addr> in each <section>
 sub write_map {
@@ -113,6 +144,7 @@ ok( $st != 0 && $out =~ /\*\* Section 'code_l_s' is not present in mmap\.inc/, '
     ok( $? != 0 && $out =~ /Cannot find z88dk's libsrc\/_DEVELOPMENT\/target\/zx/, 'T-make-02-nolib: no z88dk include directory fails loudly' ) or diag( $out );
 }
 
+write_bank_maps( \@runtime_codeset, \@runtime_banked );
 write_map( @good );
 ( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym lowdata"' );
 ok( $st == 0 && $out =~ /Checking LOWMEM symbols\.\.\.OK/, 'T-make-02-lowmem: LOWMEM symbols below 0xC000 pass' ) or diag( $out );
@@ -120,5 +152,30 @@ ok( $st == 0 && $out =~ /Checking LOWMEM symbols\.\.\.OK/, 'T-make-02-lowmem: LO
 write_map( @good, [ '_highsym', 0xC012, 'code_compiler' ] );
 ( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym highsym lowdata"' );
 ok( $st != 0 && $out =~ /\*\* Warning: symbol 'highsym' linked at address \$C012/, 'T-make-02-lowmem-high: a LOWMEM symbol at 0xC012 fails the build' ) or diag( $out );
+
+# SP1 code in the maps of the code that runs in a bank (#259)
+my $rule = qr/linked into a bank: SP1 must not be used from a CODESET or banked code/;
+write_map( @good );
+write_bank_maps( \@runtime_codeset, \@runtime_banked );
+( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym lowdata"' );
+ok( $st == 0 && $out =~ /Checking banked maps for SP1 code\.\.\.OK/ && $out !~ /\*\* Error/,
+    'T-make-02-bank-runtime: z88dk runtime copies in the codeset and banked code maps pass' ) or diag( $out );
+
+write_bank_maps( [ @runtime_codeset, qw( sp1_c sp1_asm sp1_local ) ], \@runtime_banked );
+( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym lowdata"' );
+ok( $st != 0 && $out =~ /\*\* Error: build\/generated\/codesets\/codeset_0\.map: SP1 symbol '_sp1_UpdateNow' $rule/
+        && $out =~ /SP1 symbol 'asm_sp1_UpdateNow'/ && $out !~ /'doneupdate'/ && $out !~ /banked_code\.map/,
+    'T-make-02-bank-sp1-codeset: SP1 code in a codeset map fails the build' ) or diag( $out );
+
+write_bank_maps( \@runtime_codeset, [ @runtime_banked, qw( sp1_c sp1_asm sp1_local ) ] );
+( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym lowdata"' );
+ok( $st != 0 && $out =~ /\*\* Error: engine\/banked_code\/banked_code\.map: SP1 symbol '_sp1_UpdateNow' $rule/
+        && $out !~ /codeset_0\.map/,
+    'T-make-02-bank-sp1-banked: SP1 code in the banked code map fails the build' ) or diag( $out );
+
+write_bank_maps( [ @runtime_codeset, 'sp1_path' ], \@runtime_banked );
+( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym lowdata"' );
+ok( $st != 0 && $out =~ /\*\* Error: build\/generated\/codesets\/codeset_0\.map: SP1 symbol 'asm_sp1_Moved' $rule/,
+    'T-make-02-bank-sp1-path: an SP1 module (temp/sp1/) in another section fails the build' ) or diag( $out );
 
 done_testing();

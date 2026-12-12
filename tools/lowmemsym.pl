@@ -7,8 +7,8 @@ use utf8;
 use Getopt::Std;
 use Data::Dumper;
 
-our ( $opt_m, $opt_v );
-getopts("m:v");
+our ( $opt_m, $opt_v, $opt_b );
+getopts("m:vb:");
 
 my $map_file = $opt_m || 'main.map';
 my @symbols = @ARGV;
@@ -49,5 +49,43 @@ foreach my $sym ( @symbols ) {
 
 print ( $errors ? "\n" : "OK\n" );
 
-# a symbol above 0xC000 fails the build
-exit( $errors ? 1 : 0 );
+# -b "<map> ...": maps of code linked on its own to run in a bank paged in
+# at 0xC000 (CODESETs, banked code).  Such code gets its own copy of every
+# library function it calls, and SP1's copy works on SP1's data at fixed
+# addresses in bank 0 (0xD1ED-0xFFFF), which are not there while the bank
+# is paged in: SP1 code in one of these maps fails the build.  SP1 library
+# code is in section code_temp_sp1, from modules under temp/sp1/ (checked
+# in the maps of z88dk v22110 and v23854); either one is a match.
+my $bank_errors = 0;
+if ( defined( $opt_b ) ) {
+    print "Checking banked maps for SP1 code...";
+    foreach my $bank_map ( split( ' ', $opt_b ) ) {
+        open my $bm, "<", $bank_map or
+            die "\n** Could not open $bank_map for reading\n";
+        my @sp1_syms;
+        while ( my $line = <$bm> ) {
+            chomp $line;
+            # <name> = $<addr> ; addr, <scope>, , <module>, <section>, <file>:<line>
+            if ( $line =~ /^(\S+)\s+=\s+\$[A-Fa-f\d]+\s+;\s*addr,\s*(\w+),[^,]*,\s*([^,]*),\s*([^,]*),\s*(\S*)/ ) {
+                my ( $sym, $scope, $section, $file ) = ( $1, $2, $4, $5 );
+                if ( $section =~ /_temp_sp1$/ or $file =~ m{^temp/sp1/} ) {
+                    push @sp1_syms, { name => $sym, public => ( $scope eq 'public' ) };
+                }
+            }
+        }
+        close $bm;
+        next if not @sp1_syms;
+        # name the public symbols (the local labels add nothing)
+        my @named = grep { $_->{'public'} } @sp1_syms;
+        @named = ( $sp1_syms[0] ) if not @named;
+        foreach my $s ( @named ) {
+            $bank_errors++;
+            printf( "\n** Error: %s: SP1 symbol '%s' linked into a bank: SP1 must not be used from a CODESET or banked code (its data are at 0xD1ED-0xFFFF in bank 0)",
+                $bank_map, $s->{'name'} );
+        }
+    }
+    print ( $bank_errors ? "\n" : "OK\n" );
+}
+
+# a symbol above 0xC000, or SP1 code in a bank, fails the build
+exit( ( $errors or $bank_errors ) ? 1 : 0 );
