@@ -902,9 +902,11 @@ any engine change. The suite is designed so that none of this breaks it:
   RAGE1 sprite is `rows+1` × `cols+1` from `(y/8, x/8)`, all of them
   coloured; JSP (`struct jsp_sprite_s` rows, cols, xpos, ypos, flags; task
   5, from `jsp_redraw_begin()`): only an initialized and active sprite is
-  drawn, over `rows+1` rows from `ypos/8` and, from `xpos/8`, `cols+1`
-  columns when `xpos` is not a multiple of 8, else `cols` (the redraw also
-  colours exactly those cells, ink only). Masking alone cannot see a
+  drawn, from `ypos/8` over `rows+1` rows when `ypos` is not a multiple of
+  8, else `rows`, and from `xpos/8` over `cols+1` columns when `xpos` is
+  not a multiple of 8, else `cols` (the redraw also colours exactly those
+  cells, ink only; before JSP v0.2.0 the rows were always `rows+1`, D-134,
+  and so was the mask until #307). Masking alone cannot see a
   sprite missing from one run: the other run's footprint masks its cells
   (#306: a capture with the ghost's cells blanked and its `SPR` line gone
   passed). So when both the capture and the reference have a `.pos`,
