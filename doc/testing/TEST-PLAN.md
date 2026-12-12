@@ -294,10 +294,39 @@ earlier `BUILD_ONLY=1` run left them, accounting a failed or missing build as
 `CASE B-01 FAIL`. Unlike tier I there is no source key: `NOBUILD=1` trusts
 the run directory.
 
-Builds are serial (the build system uses one shared `build/` directory and
-writes artifacts to the repository root). Parallel builds need per-build
-output directories; that is an optional build-system change (task 45; a
-version exists on `cpc_banked_bringup`, "Task 7"). The fixed `/tmp` paths
+Builds are serial (an in-tree build uses one shared `build/` directory and
+writes artifacts to the repository root and next to the engine sources).
+Parallel builds need per-build output directories: since #168 (task 45),
+`make <goals> RAGE1_OUT_DIR=<dir>` copies what a build reads (the
+Makefiles, `mmap.inc`, `zpragma*.inc`, `engine/`, `etc/`, `external/`,
+`games/`, `lib/`, `tools/` and `tests/Makefile`, without `.git` and the
+objects and listings an in-tree build leaves there) into `<dir>` and runs
+the goals there, so every output, and every tool's (datagen, banktool,
+loadertool, mapgen... run with `<dir>` as their working directory), is in
+`<dir>` at the path it has in the tree after an in-tree build: `game.tap`,
+`main.map`, `build/generated/`, `engine/src/*.c.lis`... (the layout
+`buildcheck.pl -d` reads). Empty, the default, builds in the tree as
+before. A relative `target_game` is resolved where make runs. `<dir>`
+must be new, empty, or marked by an earlier call (`<dir>/.rage1-out-dir`):
+a build starts with `make clean`, which removes `*.tap`, `*.log`... at
+`<dir>`'s top, so an existing non-empty directory without the marker is
+refused (found in #168's review: `make clean RAGE1_OUT_DIR=<dir>` removed
+a user's files there, `RAGE1_OUT_DIR=.` in a game overwrote its
+`Makefile`, `RAGE1_OUT_DIR=tests` overwrote `tests/Makefile`). The tree
+itself and a directory that is copied or inside one are refused too,
+with symlinks resolved (`realpath -m`); so are the test-suite goals, and
+`Makefile-48`/`Makefile-128` refuse it (they would build in the tree). The runners still build in the tree, one at a time
+(the CI jobs build in parallel with one checkout each, §9); a runner that
+builds in parallel gives each build its own `RAGE1_OUT_DIR` and reads the
+artifacts there. Shown on the development host (#168): `make build` of
+`minimal` and `default` started together with two directories overlapped
+for 60 s (60 s and 103 s), left the tree unwritten, and their `game.tap`
+files, and that of `make build-minimal_jsp RAGE1_OUT_DIR=...`, equal those of
+in-tree builds before and after the change (`main.map` differs only in
+zcc's random `/tmp/tmpXX*` names, as between any two builds); `make mem`
+with the same directory reports that build. T-make-03 checks it with
+`config` and `data` (§5.3). (An earlier version exists on
+`cpc_banked_bringup`, "Task 7".) The fixed `/tmp` paths
 builds used to write (`/tmp/screen.scr`, `/tmp/game_data.dep`,
 `/tmp/build-<game>.log`, `/tmp/all-test-builds.log`) are gone since #268:
 they are now under `build/generated/` and `build/`, so builds in separate
@@ -1309,6 +1338,7 @@ tests found are D-43 … D-46.
 | T-loader-03 | P1 | the asm loader fits below the main binary (D-124, #273): `loadertool.pl -c <asmloader.bin> -t <48\|128>` accepts a loader of main start - loader ORG - stack reserve bytes and rejects one byte more, on 48K (0x5E00, main 0x5F00) and 128K (0x8000, main at `base_code_address` of `interrupts_128` in `etc/rage1-config.yml`), reserve 6 on both (20 and 38 until D-128 was fixed, #297), with a message giving loader size, ORG, reserve, main start, room and bytes over; a missing binary and a missing `-t` are rejected; `Makefile-48` and `Makefile-128` run the check right after assembling the loader; 48K loaders generated for 1 to 14 SUBs and assembled with `z88dk-z80asm` (SKIP if absent) are accepted exactly when they fit, with the size in the message, and enough SUBs do not fit (D-125, #281) |
 | T-make-01 | P2 | `Makefile-128` packages each SUB compressed exactly when its own `SINGLE_USE_BLOB` line has `COMPRESS=1`; D-90 fixed (#212). As built (task 38, #161): the `sub_%.tap` rule runs alone in a temporary directory (`Makefile-128` and `Makefile.common` linked from the repository, a `Game.gdata` and fake `sub_<name>.bin`/`.bin.zx0`), and each one-block TAP's data is compared with the two files: `abc` (`COMPRESS=1`) and `ef` (plain) pass; `ab` (a prefix of `abc`) and `cd` (plain, with a commented-out `COMPRESS=1` line for the same name) were XFAIL #212 (D-90) and pass since its fix (`grep -hiE '^[[:space:]]*SINGLE_USE_BLOB'`, then `sed 's://.*$$::'`, then `grep -iE 'NAME=$*([[:space:]]\|$$)'`, in both rules); trailing `//` comments, which datagen and loadertool strip anywhere on a line: `gh` (plain, with a trailing `// COMPRESS=1`) and `yy` (plain, named only in the trailing comment of compressed `ij`) are packaged plain, `ij` (`COMPRESS=1// ...`) compressed; `SUB_DIRS` and `SUB_BINS` (`Makefile.common`) list each SUB once, in `Game.gdata` order, without the `NAME=yy` of `ij`'s trailing comment — was D-121 (a second `sub_yy`), fixed by #295. The `sub_%.bin` rule makes the same decision with the same grep (an extra `.zx0`, harmless alone) and is not run (it builds the SUB). SKIP without `z88dk-appmake` |
 | T-make-02 | P2 | `section-check` (`tools/check_mmap_sections.sh`) and `lowmemcheck` (`tools/lowmemsym.pl`) fail the build on a finding, and `section-check` follows `mmap.inc`'s `include` files; D-22 fixed (#237). As built: the two rules run alone in a temporary directory (`Makefile-128`, `Makefile.common`, `mmap.inc` and `tools/` linked from the repository) on a fake `main.map`: `-include` (sections of `mmap.inc` and of its z88dk `clib_*.inc` files, such as `code_alloc_malloc`, `code_arch`) exits 0 without findings; `-section` (plus an undeclared `code_planted`) exits non-zero and names it; `-prefix` (plus `code_l_s`, a prefix of the declared `code_l_sdcc`) is a finding too (whole-name match); `-install` runs the script with `ZCCCFG` unset and `zcc` in `<prefix>/bin`, z88dk's files in `<prefix>/share/z88dk` (the `make install` layout, fake `clib_*.inc`): exit 0, no finding; `-nolib`, the same without `<prefix>/share/z88dk`, exits 1 naming the missing directory; `-lowmem` (`ALL_LOWMEM_SYMBOLS` below 0xC000) exits 0 with `OK`; `-lowmem-high` (one at 0xC012) exits non-zero and names it. Before #237 `-include` and both failure cases failed. SKIP without `zcc` |
+| T-make-03 | P2 | per-build output directories, `RAGE1_OUT_DIR` (#168, task 45; §3.2). As built: from the repository root, `make config` then `make data` of `minimal` (48K) into `<tmp>/a` and of `sub_bufs_128` (128K) into `<tmp>/b`, the two games at once: both exit 0 (`-parallel`); each directory has the copied tree, its own game's `Game.gdata` in `build/game_data` (kept by the second call, which copies the tree again), and a `features.h` with its own `BUILD_FEATURE_ZX_TARGET_*` and a `game_data.c` (`-own`); each has the marker `.rage1-out-dir`, so the second call into it was taken; an existing empty directory is taken and marked (`-empty`); refused with an error: `make clean` into a directory with a user's `mygame.tap`, `notes.log` and `Makefile` and no marker (`-nonempty`, the files untouched), the tree itself (`-self`), a symlink to the tree and `games/t168` through it (`-symlink`), `tests` (not empty, no marker; `tests/Makefile` untouched) and `engine` (copied) (`-subdir`), `games/t168` (`-inside`, nothing created), `make test-tools RAGE1_OUT_DIR=...` (`-tests`, nothing copied), `make -f Makefile-48 RAGE1_OUT_DIR=...` (`-sub`); `Makefile.game` (`make -n` in a game whose `RAGE1DIR` is this tree) passes `RAGE1_OUT_DIR=out` to RAGE1 as `<game>/out` and copies `game.tap` from there, and without it runs the same commands as before (`-game`); `make mem RAGE1_OUT_DIR=.` in that game is refused, its `Makefile` untouched (`-gamedir`); last, nothing in the repository but `.git` and `tests/results` is newer than the start of the test (`-tree`). Every make runs in its own process group with a time limit (300 s for the parallel pair, 120 s for the others): one still running at its limit is killed with its whole group and fails its check with a `TIMEOUT` line (in #168's review, a mutant without the `-inside` guard hung the test for 9.5 h in tar copying `games/` into itself; with the limit it fails in 2 min and leaves no process). Shown to fail on mutants of `Makefile`: without the marker check (`-nonempty`, `-subdir`, `-gamedir`, `-tree`), with `abspath` instead of `realpath` (`-symlink`, `-inside`, `-tree`), without the `-inside` guard (`-symlink`, `-subdir`, `-inside`, `-tree`). Whole builds are not run (zcc time); the parallel `make build` demonstration is in §3.2 |
 | T-bfgen-01 | P2 | `generate_banked_function_defs.pl`: table and IDs for `etc/rage1-config.yml`; an unsupported signature in a fixture YAML is rejected at generation time — was XFAIL D-35, fixed (#250), passes (the script takes no arguments and reads its config from a fixed path, so the test runs it in a temporary copy of the tree). As built: three feature sets (none, all build dependencies, `TRACKER` only); externs, table order, IDs, `BANKED_FUNCTION_MAX_ID` and call macros; supported signatures are those with a trampoline in `memory.h`; fixture `tests/tools/fixtures/bfgen/unsupported-signature.yml` (`a16_a16_r8`), accepted with each `memory.h` signature (`a16`, `a16_a8_r8`) with nothing on stderr; rejected (exit non-zero, a message naming the function and the signature, no table or header written) as it is and with `a8`, `a16_r8`, `a16_a8`, `r8`, `A16`, and also when the function has a `build_dependency` not in `features.h` |
 
 ### 5.4 mapgen, btilegen, png2scr, tapdump
@@ -3916,7 +3946,7 @@ days. Definition of done for every task that adds tests: the tests run in
 
 **Optional**
 
-45. (L) Per-build output directories so builds run in parallel (§3.2); brought forward if the §9 budgets cannot be met.
+45. (L) Per-build output directories so builds run in parallel (§3.2); brought forward if the §9 budgets cannot be met. As built (#168): `make <goals> RAGE1_OUT_DIR=<dir>` builds in a copy of the tree in `<dir>` (§3.2; `Makefile`, guard in `Makefile.common`, passed on by `Makefile.game`); default unchanged; no engine or tool change; T-make-03 (§5.3); the runners still build in the tree, one at a time.
 
 ---
 
@@ -4156,6 +4186,7 @@ sections named in each heading.
 - [ ] T-loader-03 Asm loader fits below main (D-124 fixed, #273; D-125, #281)
 - [ ] T-make-01 SUB compression packaging (D-90 fixed, #212)
 - [ ] T-make-02 `section-check` and `lowmemcheck` fail the build on a finding (D-22 fixed, #237)
+- [ ] T-make-03 Per-build output directories, `RAGE1_OUT_DIR` (#168)
 - [ ] T-bfgen-01 Banked function table generation (D-35 fixed, #250)
 
 #### mapgen, btilegen, png2scr, tapdump
