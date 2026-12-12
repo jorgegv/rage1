@@ -12,6 +12,57 @@
 
 MYMAKE	= make -s
 
+# RAGE1_OUT_DIR=<dir> (#168): build in <dir> instead of in this tree, so that
+# builds with different directories run at the same time, e.g.
+#   make build target_game=games/minimal RAGE1_OUT_DIR=/tmp/out-minimal
+# Every call copies what a build reads (RAGE1_OUT_SOURCES, without the
+# objects and listings an in-tree build leaves there) into <dir> and runs
+# the goals there, so every output (build/, game.tap, main.map, engine
+# objects and listings, make mem/run) is in <dir>, at the path it has in
+# this tree after an in-tree build.  A relative target_game is taken from
+# where make runs.  <dir> must be new, empty, or made by an earlier
+# RAGE1_OUT_DIR call (which leaves the marker file .rage1-out-dir there):
+# a build starts with 'make clean', which empties <dir>'s top of build
+# products (*.tap, *.log...).  The tree itself, symlinks to it and the
+# directories it copies (and their subdirectories) are refused.  A file
+# deleted from this tree stays in <dir>: remove <dir> then.  The
+# test-suite goals (tests/Makefile) do not take it.
+# Empty (the default): build in this tree, as always.
+ifneq ($(RAGE1_OUT_DIR),)
+
+# symlinks resolved; <dir> need not exist yet
+RAGE1_OUT_PATH		:= $(shell realpath -m -- '$(RAGE1_OUT_DIR)')
+RAGE1_TREE_PATH		:= $(realpath $(CURDIR))
+RAGE1_OUT_SOURCES	= Makefile Makefile.common Makefile-48 Makefile-128 mmap.inc $(wildcard zpragma*.inc) \
+			  engine etc external games lib tools tests/Makefile
+# what builds write next to the sources (see 'clean'), and git metadata
+RAGE1_OUT_EXCLUDE	= .git '*.o' '*.lis' '*.sym' '*.map' '*.bin' '*.linked' '*.c.asm'
+RAGE1_OUT_TEST_GOALS	= test test-full test-build test-tools test-units test-integration test-perf test-soak test-coverage test-update-refs
+
+ifeq ($(RAGE1_OUT_PATH),$(RAGE1_TREE_PATH))
+$(error RAGE1_OUT_DIR must not be the RAGE1 tree itself)
+endif
+ifneq ($(filter $(addprefix $(RAGE1_TREE_PATH)/,$(addsuffix /%,$(filter-out tests/Makefile,$(RAGE1_OUT_SOURCES)))),$(RAGE1_OUT_PATH)/),)
+$(error RAGE1_OUT_DIR must not be inside a directory it copies ($(RAGE1_OUT_PATH)))
+endif
+ifneq ($(filter $(RAGE1_OUT_TEST_GOALS),$(MAKECMDGOALS)),)
+$(error RAGE1_OUT_DIR is for build goals: the test-suite goals ($(filter $(RAGE1_OUT_TEST_GOALS),$(MAKECMDGOALS))) do not take it)
+endif
+
+rage1-out-dir:
+	if [ -e "$(RAGE1_OUT_PATH)" ] && [ ! -e "$(RAGE1_OUT_PATH)/.rage1-out-dir" ] && [ -n "$$(ls -A "$(RAGE1_OUT_PATH)" 2>&1)" ]; then \
+		echo "** Error: RAGE1_OUT_DIR $(RAGE1_OUT_PATH) is not empty and was not made by RAGE1_OUT_DIR (no .rage1-out-dir in it): give a new or empty directory"; \
+		exit 1; \
+	fi
+	mkdir -p "$(RAGE1_OUT_PATH)"
+	touch "$(RAGE1_OUT_PATH)/.rage1-out-dir"
+	set -o pipefail && tar -cf - $(addprefix --exclude=,$(RAGE1_OUT_EXCLUDE)) $(RAGE1_OUT_SOURCES) | tar -C "$(RAGE1_OUT_PATH)" -xf -
+	$(MAKE) --no-print-directory -C "$(RAGE1_OUT_PATH)" RAGE1_OUT_DIR= $(if $(target_game),target_game="$(abspath $(target_game))") $(MAKECMDGOALS)
+
+$(filter-out rage1-out-dir,$(MAKECMDGOALS)): rage1-out-dir ; @:
+
+else
+
 -include Makefile.common
 
 # build targets
@@ -163,3 +214,5 @@ all-test-builds:
 ###############################################
 
 include tests/Makefile
+
+endif
