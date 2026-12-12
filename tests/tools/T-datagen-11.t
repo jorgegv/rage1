@@ -26,8 +26,8 @@
 #             codeset, codesets/codeset_00.src)
 #   -codeset-nonnumeric  GAME_FUNCTION and CRUMB_TYPE reject a non-numeric
 #             CODESET (foo) with the file and line, as BINARY_DATA does (#296:
-#             it compared as 0 and reached the generated code); 'home' stays
-#             accepted
+#             it compared as 0 and reached the generated code), and the
+#             message shows the rejected value (#298); 'home' stays accepted
 
 use strict;
 use warnings;
@@ -130,8 +130,8 @@ for my $line ( 'GAME_FUNCTION TYPE=MENU NAME=menu_fn CODESET=%s',
 }
 
 # non-numeric CODESET (#296); lines added before END_GAME_CONFIG land on line 7
-for my $case ( [ 'GAME_FUNCTION TYPE=MENU NAME=menu_fn', qr/^CODESET: \S*game_config\/Game\.gdata, line 7: CODESET must be in range 0\.\.0$/m ],
-        [ 'CRUMB_TYPE NAME=Pill BTILE=Block ACTION_FUNCTION=pill_grabbed', qr/^CRUMB_TYPE: \S*game_config\/Game\.gdata, line 7: CODESET must be in range 0\.\.0$/m ] ) {
+for my $case ( [ 'GAME_FUNCTION TYPE=MENU NAME=menu_fn', qr/^CODESET: \S*game_config\/Game\.gdata, line 7: invalid CODESET 'foo', it must be 'home' or in range 0\.\.0$/m ],
+        [ 'CRUMB_TYPE NAME=Pill BTILE=Block ACTION_FUNCTION=pill_grabbed', qr/^CRUMB_TYPE: \S*game_config\/Game\.gdata, line 7: invalid CODESET 'foo', it must be 'home' or in range 0\.\.0$/m ] ) {
     my ( $line, $msg ) = @$case;
     my ( $directive ) = $line =~ /^(\w+)/;
     for my $codeset ( 'foo', 'home' ) {
@@ -141,7 +141,7 @@ for my $case ( [ 'GAME_FUNCTION TYPE=MENU NAME=menu_fn', qr/^CODESET: \S*game_co
         my $res = run_datagen( $t );
         if ( $codeset eq 'foo' ) {
             isnt( $res->{status}, 0, "T-datagen-11-codeset-nonnumeric: $directive CODESET=foo: datagen fails" );
-            like( $res->{err}, $msg, "T-datagen-11-codeset-nonnumeric: $directive CODESET=foo: message names the file and line" );
+            like( $res->{err}, $msg, "T-datagen-11-codeset-nonnumeric: $directive CODESET=foo: message names the file, line and value" );
         } else {
             is( $res->{status}, 0, "T-datagen-11-codeset-nonnumeric: $directive CODESET=home: accepted" ) or diag( $res->{err} );
         }
