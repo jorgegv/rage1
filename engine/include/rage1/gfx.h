@@ -105,7 +105,9 @@
 //   at (x, y), clipped per cell to clip: the cells of the sprite inside
 //   clip are drawn, those outside are not (the background stays).  clip
 //   must point to a rect (RAGE1 passes the game area, or full_screen);
-//   NULL is not part of the contract.  Tested by U-gfx-02 (clipping, and
+//   NULL is not part of the contract.  The rect must stay valid and
+//   unchanged while the sprite is shown: JSP keeps the pointer and reads
+//   it at every redraw, SP1 reads it only during the call.  Tested by U-gfx-02 (clipping, and
 //   absolute pixel coordinates) and U-gfx-08 (position).
 //
 // gfx_sprite_move_cell( s, clip, frame, row, col ): the same as
@@ -143,8 +145,15 @@
 //   below 256, or else a pointer to 8 bytes of graphic) with attribute
 //   attr from the next gfx_update().  Tested by U-gfx-05.
 //
-// gfx_clear_rect( rect, attr, ch, flags ): every cell of rect gets tile
-//   ch (GFX_CLEAR_TILE) and/or attribute attr (GFX_CLEAR_COLOUR).
+// gfx_clear_rect( rect, attr, ch, flags ): every cell of rect gets a
+//   blank tile when ch is ' ' (GFX_CLEAR_TILE) and/or attribute attr
+//   (GFX_CLEAR_COLOUR).  Backend difference: SP1 fills the cells with tile
+//   ch from the tile table (gfx_tile_register and CUSTOM_CHARSET apply);
+//   JSP gives a blank cell for ch 0 or ' ' and otherwise the ROM font
+//   glyph of ch (0x3D00 + (ch - 32) * 8), ignoring the tile table (and
+//   reading outside the font for ch < 32 or > 127).  So code must pass
+//   ' ' with GFX_CLEAR_TILE (RAGE1 does); ch is ignored without it.
+//   Exercised by every screen draw (U-gfx-05, ' ' only).
 //
 // gfx_invalidate( rect ): the cells of rect are redrawn by the next
 //   gfx_update().  gfx_update(): draws every pending change (tiles,
@@ -153,12 +162,13 @@
 // Printing.  GFX_PRINT_CTX_INIT( area, attr ) makes a print context over
 //   rect area with attribute attr.  The position (gfx_print_set_pos) is
 //   relative to the context's rect (gfx_print_set_clip changes it), and
-//   must be set with gfx_print_set_pos before the first gfx_print_string
-//   and after gfx_print_set_clip.  Backend difference: JSP starts at
-//   (0, 0) and keeps the position across gfx_print_set_clip; SP1 keeps a
-//   pointer to the position's cell, which GFX_PRINT_CTX_INIT leaves unset
-//   and gfx_print_set_clip does not update, so printing without
-//   gfx_print_set_pos draws at a wrong place.  gfx_print_string prints each
+//   must be set with gfx_print_set_pos (or code 22) before the first
+//   printable character, and again after gfx_print_set_clip (strings of
+//   control codes alone may come before it).  Backend difference: JSP
+//   starts at (0, 0) and keeps the position across gfx_print_set_clip;
+//   SP1 keeps a pointer to the position's cell, which GFX_PRINT_CTX_INIT
+//   leaves unset and gfx_print_set_clip does not update, so a character
+//   printed without setting the position lands at a wrong place.  gfx_print_string prints each
 //   character >= 32 as the tile of that index at the position, if the
 //   position is inside the rect (else it is not drawn: no wrap, no
 //   scroll), and advances the column.  The only control codes are 13

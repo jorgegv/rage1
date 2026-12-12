@@ -22,14 +22,16 @@
 // checked cell by cell (full: U-gfx-05; mono: U-gfx-04); in full the
 // script then captures it (U-gfx-05.scr, compared with the reference made
 // on 48:sp1, so SP1 and JSP must give the same screen). Then Screen02: its
-// still enemies, four across the game-area edges and two inside, are
-// checked cell by cell (full: U-gfx-02; mono: U-gfx-04). In full, also
-// on Screen02: the size (U-gfx-07) and position (U-gfx-08) queries of its
-// sprites; the bullet sprite moved by cell, then off the screen with a NULL
-// frame (U-gfx-09); a string with every print control code printed in a
-// rect (U-gfx-10). Last, in full, U-gfx-01: the hero walks (keys pressed
-// by test.jds through gfx_keys) past an item and a HARMFUL cell one cell to its right and below it, then
-// onto them; the guest writes the game-event trace (rt_event: "EV 0 <step>"
+// still enemies, four across the game-area edges and two inside at
+// aligned positions, two across the right and bottom edges at a pixel
+// offset, are checked cell by cell (full: U-gfx-02; mono: U-gfx-04). In
+// full, also on Screen02: the size (U-gfx-07) and position (U-gfx-08)
+// queries of its sprites; the bullet sprite moved by cell, then off the
+// screen with a NULL frame (U-gfx-09); a string with every print control
+// code printed in a rect (U-gfx-10). Last, in full, U-gfx-01: the hero
+// walks (keys pressed by test.jds through gfx_keys) past an item and a
+// HARMFUL cell one cell to its right and below it, then onto them; the
+// guest writes the game-event trace (rt_event: "EV 0 <step>"
 // at each step, "EV <game_events> <lives>" in every iteration with
 // events), which postcheck.sh compares with ref/U-gfx-01.ev.
 // Variant charset (U-gfx-03): the characters 32-127 printed; charset255
@@ -140,11 +142,15 @@ static const struct place_s {
 static const char text[] = "GFX 05 Az09!?~";
 #define TEXT_LEN	( sizeof( text ) - 1 )
 
-// Screen02 enemies (x, y): ET, EB, EL, ER across the edges, EI1, EI2 inside
+// Screen02 enemies (x, y), in .gdata order: ET, EB, EL, ER across the
+// edges and EI1, EI2 inside, at aligned positions (2x2 cells); ERS, EBS
+// across the right and bottom edges at a pixel offset (3x3 cells)
 static const uint8_t enemies[][ 2 ] = {
     { 160, 0 }, { 160, 168 }, { 0, 80 }, { 240, 80 }, { 8, 8 }, { 232, 160 },
+    { 236, 108 }, { 196, 164 },
 };
 #define NENEMIES	( sizeof( enemies ) / sizeof( enemies[ 0 ] ) )
+#define NALIGNED	6
 
 // screens: Screen01 is SCREEN INITIAL, Screen02 the next file in the
 // sorted list Makefile.common passes to datagen
@@ -308,6 +314,33 @@ static uint8_t in_ga_mask( uint8_t r, uint8_t c ) __z88dk_callee {
         if ( IN_GA( r + ( n >> 1 ), c + ( n & 1 ) ) )
             m |= 1 << n;
     return m;
+}
+
+// a Box sprite at pixel (x,y), not cell-aligned: its 16x16 pixels shifted
+// by (x & 7, y & 7) cover 3x3 cells from (y/8, x/8); the cells inside the
+// game area show the shifted pixel rows in SPR_ATTR (on a blank
+// background, so the mask does not matter), those outside are blank in
+// BG_ATTR; checks check_no..check_no + 8
+static void cells_shifted( uint8_t x, uint8_t y, uint8_t check_no ) __z88dk_callee {
+    uint8_t dr, dc, k, yy, l, rt, s = x & 7, r, c;
+    for ( dr = 0; dr < 3; dr++ )
+        for ( dc = 0; dc < 3; dc++ ) {
+            r = ( y >> 3 ) + dr;
+            c = ( x >> 3 ) + dc;
+            for ( k = 0; k < 8; k++ ) {
+                want[ k ] = 0;
+                // pixel row yy of the sprite, if this cell row shows one
+                yy = dr * 8 + k - ( y & 7 );
+                if ( yy >= 16 || ! IN_GA( r, c ) )
+                    continue;
+                l = px( ( yy >> 3 ) << 1, yy & 7 );		// left cell
+                rt = px( ( ( yy >> 3 ) << 1 ) + 1, yy & 7 );	// right cell
+                want[ k ] = dc == 0 ? l >> s :
+                    dc == 1 ? (uint8_t) ( l << ( 8 - s ) ) | ( rt >> s ) :
+                    (uint8_t) ( rt << ( 8 - s ) );
+            }
+            chk( cell_is( r, c, IN_GA( r, c ) ? SPR_ATTR : BG_ATTR ), check_no++ );
+        }
 }
 #endif
 
@@ -508,11 +541,13 @@ static void phase_scene_sprites( void ) {
             cc = C02;
             chk( game_state.current_screen == S2, 70 );
             shown_attr = SPR_ATTR;
-            for ( i = 0; i < NENEMIES; i++ ) {
+            for ( i = 0; i < NALIGNED; i++ ) {
                 r = enemies[ i ][ 1 ] >> 3;
                 c = enemies[ i ][ 0 ] >> 3;
                 cells_2x2( r, c, in_ga_mask( r, c ), 71 + i * 4 );
             }
+            for ( ; i < NENEMIES; i++ )
+                cells_shifted( enemies[ i ][ 0 ], enemies[ i ][ 1 ], 100 + ( i - NALIGNED ) * 9 );
             acc[ C02 ].ran++;
 #ifdef TEST_VARIANT_full
             phase_queries();

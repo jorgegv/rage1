@@ -2746,7 +2746,7 @@ after `LOAD "" SCREEN$` in the 128K BASIC loader (`U-loading-03.scr`),
 | ID | Pri | Kind | Test |
 |---|---|---|---|
 | U-gfx-01 | P1 | scn | the same scripted scenario on SP1 and JSP produces the same game-event sequence (§3.8) — detects backend differences such as D-19 (fixed by #234): the scenario walks the hero with an item and a harmful tile one cell to its right and one cell below it (where SP1's extra column and row are), without touching them |
-| U-gfx-02 | P2 | scr | partly clipped sprites at the game-area edges: the cells inside the clip rect are drawn and those outside are not, the same on SP1 and JSP (#303; JSP used to cull a sprite not wholly inside) |
+| U-gfx-02 | P2 | scr | partly clipped sprites at the game-area edges, cell-aligned and at a pixel offset: the cells inside the clip rect are drawn and those outside are not, the same on SP1 and JSP (#303; JSP used to cull a sprite not wholly inside) |
 | U-gfx-03 | P2 | scr | `charset`: custom charset glyphs MIN..MAX render |
 | U-gfx-04 | P2 | scr | `mono`: `COLOR MODE=MONO` attributes for the game area, btile removal and sprites |
 | U-gfx-05 | P2 | scr | a sprite-free scene (btiles drawn, removed, clipped; text printed) gives an identical `.scr` on SP1 and JSP |
@@ -2801,7 +2801,10 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   enemies (one frame, DX=DY=0, `INK_YELLOW`) at aligned positions, four
   across the top, bottom, left and right game-area edges and two wholly
   inside in opposite corners; each enemy's 2x2 cells are compared with the
-  sprite definition. Both backends show the cells inside the game area
+  sprite definition. Two more (#304 review), `ERS` at (236,108) and `EBS`
+  at (196,164), cross the right and the bottom edge at a pixel offset of
+  (4,4), so each covers 3x3 cells; each cell is compared with `Box`'s
+  pixel rows shifted by 4 and 4 (`cells_shifted()`). Both backends show the cells inside the game area
   (pixel rows of `Box`, attribute `DEFAULT_BG_ATTR` with the ink replaced)
   and leave those outside blank in `DEFAULT_BG_ATTR` (contract, `gfx.h`).
   Until #303 JSP culled a sprite that was not wholly inside the clip
@@ -2809,9 +2812,11 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   expected that on JSP; since #303 `gfx_jsp_move_sprite_clipped()` gives
   the sprite its clip rect (`jsp_sprite_set_clip`) and JSP clips per cell,
   and the same expectation holds for both. With the #303 change reverted on
-  a scratch copy, U-gfx-02 fails on 48:jsp (8 checks, the first 73: the
-  cell of the enemy across the top edge inside the game area, not drawn)
-  and so does U-gfx-08 (6 checks: a culled sprite keeps the position it
+  a scratch copy, U-gfx-02 fails on 48:jsp (14 checks, the first 73: the
+  cell of the enemy across the top edge inside the game area, not drawn;
+  6 of them are `ERS` and `EBS`, which the old bounding-box test, blind to
+  the pixel offset, took as inside: drawn unclipped, their third column or
+  row shows outside the game area) and so does U-gfx-08 (6 checks: a culled sprite keeps the position it
   had, here the pool's 0,0). The extra column and row of SP1 sprites (§3.8) are
   not checked: their attributes differ between backends.
 - U-gfx-07 to U-gfx-10 (`full`, #304) test the contract written in
@@ -2846,9 +2851,13 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   `GFX_PSS_INVALIDATE` and `gfx_init`'s `bg_char` (SP1 mechanisms JSP
   ignores; the engine passes `' '`, blank on both); printing without
   `gfx_print_set_pos`, a NULL clip rect and other print control codes (not
-  part of the contract). `gfx_clear_rect`, `gfx_invalidate`,
-  `gfx_update` and `gfx_tile_put` are used by every screen draw and
-  checked through U-gfx-05; `gfx_tile_register` by U-gfx-03 and U-gfx-06.
+  part of the contract); `gfx_clear_rect` with a tile other than `' '`
+  (an allowed difference: SP1 takes the tile from the tile table, JSP
+  draws the ROM glyph and ignores registered tiles, so the contract
+  requires `' '`, which RAGE1 always passes). `gfx_clear_rect` with `' '`,
+  `gfx_invalidate`, `gfx_update` and `gfx_tile_put` are used by every
+  screen draw and checked through U-gfx-05 (with the ROM font);
+  `gfx_tile_register` by U-gfx-03 and U-gfx-06.
 - U-gfx-01 (`full`, run last): after U-gfx-02 the guest goes back to
   `Screen01` and walks the hero with keys (test.jds presses those the guest
   writes into `gfx_keys`): down at x 64 past the item one column to its
@@ -2893,8 +2902,9 @@ Each case was shown to fail on a mutated scratch copy of the engine
 program leaves plenty of room: `_sprite_free` (an alias of the JSP
 library's `_jsp_sprite_free`, linked after the home code, §6.10, D-102: the
 top of home code is below it) at 0xB33D in the container build, 0xB25F with
-the host's z88dk; with U-gfx-07 to U-gfx-10 (#304) at 0xB638 with the
-host's z88dk (container build not measured).
+the host's z88dk; with U-gfx-07 to U-gfx-10 and the offset sprites of
+U-gfx-02 (#304) at 0xB806 with the host's z88dk (container build not
+measured).
 
 ---
 
