@@ -38,6 +38,7 @@ A RAGE1 game thus consists mainly of two directories: `game_data` and
 and code).
 
 The third component (the RAGE1 engine) is used directly from its GIT
-repository: just clone the repo and you are ready to create/compile your
-game.
+repository: clone the repo, create your game with `make new-game`, and you
+are ready to compile it.  Each game gets its own copy of RAGE1 as a git
+submodule, so the game pins the RAGE1 version it is built with.
 
