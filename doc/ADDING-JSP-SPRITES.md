@@ -524,6 +524,12 @@ Document the limitation: sprites partially crossing the game_area boundary are c
 entirely rather than pixel-clipped. This is only observable if game data has no wall
 tile at the game area boundary, which is a data authoring error.
 
+> **Superseded (#303).** JSP has had per-cell clipping since jsp 603f9e8
+> (`jsp_sprite_set_clip`, `struct jsp_sprite_s.clip`). `gfx_jsp_move_sprite_clipped`
+> now gives the sprite its clip rect and JSP draws only the cells inside it,
+> as SP1 does; Option B and its limitation are gone. The backend contract is
+> in `engine/include/rage1/gfx.h`.
+
 ---
 
 ### 3.8 Tile registration and 1-byte tile IDs
@@ -1231,6 +1237,7 @@ The recommended Option B for §3.7 culls sprites entirely at the game_area bound
 Sprites partially crossing the boundary disappear rather than being clipped. If this
 causes visual glitches during testing (e.g., an enemy appears to "teleport" at the edge
 of the game area), implement full cell-level clipping (Option A from §3.7) as a follow-up.
+*Done (#303): RAGE1 uses JSP's per-cell clip, see the note at the end of §3.7.*
 
 **5. `jsp_print_string` / `jsp_redraw` ordering.**
 `jsp_print_string` marks tiles dirty but does not call `jsp_redraw`. The RAGE1 main loop
