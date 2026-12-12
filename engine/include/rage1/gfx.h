@@ -52,6 +52,127 @@
 //
 /////////////////////////////////////////////////////////////////////
 
+/////////////////////////////////////////////////////////////////////
+// Contract (#304): what every backend must do behind these names.
+// Engine and game code may rely on what is written here and on nothing
+// else.  Where SP1 and JSP may differ by design, the clause says so
+// ("Backend difference") and code must not depend on either behaviour.
+// Each clause names its parity test in tier U 'gfx'
+// (doc/testing/TEST-PLAN.md 6.17), run on SP1 and JSP.
+//
+// Coordinates.  The screen is 32x24 character cells, 256x192 pixels.
+// Cell coordinates (row, col) and pixel coordinates (x, y) are absolute
+// screen coordinates, never relative to a clip rect; the only relative
+// coordinates are a print context's position (Printing).  A gfx_rect_t
+// gives row, col, width and height in cells.
+//
+// gfx_init( bg_attr, bg_char ): clears the screen to bg_attr and redraws
+//   it.  Backend difference: SP1 fills the cells with tile bg_char, JSP
+//   with a blank tile and ignores bg_char (RAGE1 passes ' ').
+//
+// gfx_sprite_create( rows, cols ): a sprite for a graphic of rows x cols
+//   cells (2-byte mask+graphic format, as datagen generates it), not
+//   displayed until it is moved with a frame.  When no sprite can be
+//   created it returns NULL (SP1: when sp1_CreateSpr finds no room; a
+//   column that cannot be added is not detected): a debug build (RAGE1_DEBUG) stops with
+//   PANIC_SPRITE_IS_NULL, a release build does not check and the NULL
+//   sprite gives undefined results.  Backend difference in the limit: SP1
+//   allocates from the heap; JSP takes sprites from a fixed pool of
+//   GFX_JSP_MAX_SPRITES, sized by datagen as the most enemies on one
+//   screen + the hero + MAX_BULLETS, and draws at most 16 sprites
+//   (JSP_SPRITE_REGISTRY_SIZE), so datagen rejects a JSP game that needs
+//   more (D-133).  The sprites the engine creates always fit; extra
+//   sprites created by game code do not.  Not tested in tier U: a debug
+//   build stops the run at the panic (T-datagen-18 tests the 16 limit).
+//
+// gfx_sprite_destroy( s ): frees the sprite.  It must not be displayed:
+//   move it with a NULL frame first (sprite_move_offscreen()).
+//
+// gfx_sprite_set_color( s, color ): the ink of color replaces the ink
+//   of the cells the sprite's graphic covers (attribute mask 0xF8: paper,
+//   bright and flash stay).  Backend difference: SP1 also colours the
+//   extra column and row it allocates (see the size queries), JSP only
+//   the cells its graphic is drawn in.  Tested by U-gfx-02.
+//
+// gfx_sprite_set_threshold( s, xt, yt ): SP1's threshold for drawing the
+//   sprite's last column and row; JSP has no such mechanism and ignores
+//   it.  RAGE1 sets it only for bullets, from REAL_PIXEL_WIDTH/HEIGHT, so
+//   that SP1 skips only columns and rows with no pixels: it does not
+//   change what shows.
+//
+// gfx_sprite_move_pixel( s, clip, frame, x, y ): from the next
+//   gfx_update(), the sprite shows graphic frame with its top-left pixel
+//   at (x, y), clipped per cell to clip: the cells of the sprite inside
+//   clip are drawn, those outside are not (the background stays).  clip
+//   must point to a rect (RAGE1 passes the game area, or full_screen);
+//   NULL is not part of the contract.  Tested by U-gfx-02 (clipping, and
+//   absolute pixel coordinates) and U-gfx-08 (position).
+//
+// gfx_sprite_move_cell( s, clip, frame, row, col ): the same as
+//   gfx_sprite_move_pixel( s, clip, frame, col * 8, row * 8 ).  Tested by
+//   U-gfx-09.
+//
+// A NULL frame hides the sprite: RAGE1 moves a sprite with a NULL frame
+//   only to take it off the screen (sprite_move_offscreen(), to
+//   OFF_SCREEN_ROW / OFF_SCREEN_COLUMN), and on both backends it is then
+//   not visible.  Backend difference: SP1 moves the sprite to the given
+//   position, keeping its last frame (so a NULL frame at a visible
+//   position would show it there), JSP hides it wherever the position
+//   is and keeps its old position.  Tested by U-gfx-09 (hidden after
+//   sprite_move_offscreen()).
+//
+// gfx_sprite_get_row( s ), gfx_sprite_get_col( s ): after a move with a
+//   frame, the cell of the sprite's top-left pixel: y / 8 and x / 8 (also
+//   for a sprite partly or wholly outside its clip rect).  Backend
+//   difference: after a move with a NULL frame, SP1 gives the new
+//   position, JSP the old one.  Tested by U-gfx-08 and U-gfx-09.
+//
+// gfx_sprite_get_width( s ), gfx_sprite_get_height( s ): backend
+//   difference: SP1 gives the size it allocated, one column and one row
+//   more than the graphic (cols + 1, rows + 1); JSP gives the graphic's
+//   size (cols, rows).  Code that needs the graphic size must not use
+//   them, or must compute it per backend (#ifdef
+//   BUILD_FEATURE_SPRITE_ENGINE_SP1 / _JSP); the engine does not use them
+//   (D-19, #234).  Tested by U-gfx-07 (each backend's value).
+//
+// gfx_tile_register( index, graphic ): tile index (0-255) draws the 8
+//   bytes at graphic.  Indexes 32-127 start as the ROM font.  Tested by
+//   U-gfx-03 and U-gfx-06 (custom charsets).
+//
+// gfx_tile_put( row, col, attr, tile ): the cell shows tile (an index
+//   below 256, or else a pointer to 8 bytes of graphic) with attribute
+//   attr from the next gfx_update().  Tested by U-gfx-05.
+//
+// gfx_clear_rect( rect, attr, ch, flags ): every cell of rect gets tile
+//   ch (GFX_CLEAR_TILE) and/or attribute attr (GFX_CLEAR_COLOUR).
+//
+// gfx_invalidate( rect ): the cells of rect are redrawn by the next
+//   gfx_update().  gfx_update(): draws every pending change (tiles,
+//   attributes, sprite moves) on the screen.
+//
+// Printing.  GFX_PRINT_CTX_INIT( area, attr ) makes a print context over
+//   rect area with attribute attr.  The position (gfx_print_set_pos) is
+//   relative to the context's rect (gfx_print_set_clip changes it), and
+//   must be set with gfx_print_set_pos before the first gfx_print_string
+//   and after gfx_print_set_clip.  Backend difference: JSP starts at
+//   (0, 0) and keeps the position across gfx_print_set_clip; SP1 keeps a
+//   pointer to the position's cell, which GFX_PRINT_CTX_INIT leaves unset
+//   and gfx_print_set_clip does not update, so printing without
+//   gfx_print_set_pos draws at a wrong place.  gfx_print_string prints each
+//   character >= 32 as the tile of that index at the position, if the
+//   position is inside the rect (else it is not drawn: no wrap, no
+//   scroll), and advances the column.  The only control codes are 13
+//   (column 0 of the next row), 16 n (ink n), 19 n (bright n: 0 or 1) and
+//   22 r c (position r, c in the rect); the attribute they set stays in
+//   the context for later strings.  Backend difference: SP1 handles every
+//   sp1_PrintString code, JSP ignores any other code below 32 (and then
+//   reads its argument bytes as characters), so code must use no others.
+//   GFX_PSS_INVALIDATE is SP1's "invalidate on print" flag, 0 on JSP,
+//   which always redraws printed cells.  Tested by U-gfx-10 (control codes, rect origin, clipping) and
+//   U-gfx-05 (text).
+//
+/////////////////////////////////////////////////////////////////////
+
 // Include the backend-specific header
 #ifdef BUILD_FEATURE_SPRITE_ENGINE_SP1
     #include "rage1/gfx_sp1.h"
