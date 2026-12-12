@@ -19,6 +19,9 @@
 #   -sub       Makefile-48 refuses RAGE1_OUT_DIR (it would build in the tree)
 #   -game      Makefile.game passes RAGE1_OUT_DIR on as an absolute path
 #              and copies game.tap from it; without it, from RAGE1 (make -n)
+# Every make runs in its own process group with a time limit; one still
+# running at its limit is killed with its whole group (tar, make...) and
+# fails its test with a TIMEOUT line, instead of hanging the run.
 
 use strict;
 use warnings;
@@ -27,10 +30,16 @@ use Cwd qw( abs_path );
 use File::Find;
 use File::Path qw( make_path );
 use File::Temp qw( tempdir );
-use Time::HiRes qw( sleep );
+use POSIX qw( setpgid WNOHANG );
+use Time::HiRes qw( sleep time stat lstat );    # sub-second mtimes
 use Test::More;
 
 my $root = abs_path( "$FindBin::Bin/../.." );
+
+# time limits (seconds), generous for a slow host: the parallel config and
+# data of a game take about a second here, the other calls less
+my $LIMIT_PARALLEL = 300;
+my $LIMIT          = 120;
 my $tmp  = abs_path( tempdir( 'make-XXXXXX', TMPDIR => 1, CLEANUP => 1 ) );
 
 sub write_file {
@@ -53,13 +62,52 @@ sub clean_env {
     $ENV{'LANG'} = 'C';
 }
 
-# runs a command line in <dir>: (exit status, output)
+# starts a shell command line in <dir>, in a clean make environment and in
+# its own process group, with stdout and stderr to <log>: its pid
+sub start_in {
+    my ( $dir, $cmd, $log ) = @_;
+    my $pid = fork();
+    die "fork: $!\n" unless defined( $pid );
+    if ( $pid == 0 ) {
+        # the child never returns into the test (no Test::More END block)
+        setpgid( 0, 0 );
+        clean_env();
+        open( STDOUT, '>', $log ) or POSIX::_exit( 127 );
+        open( STDERR, '>&', \*STDOUT ) or POSIX::_exit( 127 );
+        chdir( $dir ) or do { print "chdir $dir: $!\n"; POSIX::_exit( 127 ) };
+        exec( '/bin/sh', '-c', $cmd ) or do { print "exec: $!\n"; POSIX::_exit( 127 ) };
+    }
+    setpgid( $pid, $pid );    # also here: no race with a kill at the limit
+    return $pid;
+}
+
+# waits for <pid> (started by start_in) until <deadline> (time()); at the
+# deadline kills its whole process group: (exit status, timed out)
+sub wait_until {
+    my ( $pid, $deadline ) = @_;
+    while ( waitpid( $pid, WNOHANG ) == 0 ) {
+        if ( time() > $deadline ) {
+            kill( 'KILL', -$pid );
+            waitpid( $pid, 0 );
+            return ( -1, 1 );
+        }
+        sleep( 0.1 );
+    }
+    return ( $?, 0 );
+}
+
+# runs a command line in <dir> with the time limit: (exit status, output);
+# a timeout is a non-zero status and a TIMEOUT line in the output
+my $run_n = 0;
 sub run_in {
     my ( $dir, $cmd ) = @_;
-    local %ENV = %ENV;
-    clean_env();
-    my $out = `cd '$dir' && $cmd 2>&1`;
-    return ( $?, $out );
+    my $log = "$tmp/run-" . ++$run_n . '.log';
+    my ( $st, $timed_out ) = wait_until( start_in( $dir, $cmd, $log ), time() + $LIMIT );
+    my $out = read_file( $log );
+    if ( $timed_out ) {
+        $out = "TIMEOUT: '$cmd' still running after $LIMIT s, its process group was killed\n$out";
+    }
+    return ( $st, $out );
 }
 
 # files under the repository newer than <stamp>, .git and tests/results excepted
@@ -73,7 +121,7 @@ sub newer_than {
         wanted     => sub {
             if ( $File::Find::name eq "$root/tests/results" ) { $File::Find::prune = 1; return; }
             my @st = lstat( $_ );
-            push( @new, $File::Find::name ) if @st && $st[9] >= $t && -f _;
+            push( @new, $File::Find::name ) if @st && $st[9] > $t && -f _;
         },
     }, $root );
     return @new;
@@ -88,25 +136,18 @@ sleep( 1.1 );
 my %game = ( a => 'minimal', b => 'sub_bufs_128' );
 my %pid;
 for my $d ( sort keys %game ) {
-    my $pid = fork();
-    die "fork: $!\n" unless defined( $pid );
-    if ( $pid == 0 ) {
-        clean_env();
-        my $log = "$tmp/$d.log";
-        system( "cd '$root' && make -s RAGE1_OUT_DIR='$tmp/$d' config target_game=games/$game{ $d } >'$log' 2>&1"
-            . " && make -s RAGE1_OUT_DIR='$tmp/$d' data >>'$log' 2>&1" );
-        exit( $? == 0 ? 0 : 1 );
-    }
-    $pid{ $d } = $pid;
+    $pid{ $d } = start_in( $root, "make -s RAGE1_OUT_DIR='$tmp/$d' config target_game=games/$game{ $d }"
+        . " && make -s RAGE1_OUT_DIR='$tmp/$d' data", "$tmp/$d.log" );
 }
-my %status;
+my $deadline = time() + $LIMIT_PARALLEL;
+my ( %status, %timed_out );
 for my $d ( sort keys %pid ) {
-    waitpid( $pid{ $d }, 0 );
-    $status{ $d } = $?;
+    ( $status{ $d }, $timed_out{ $d } ) = wait_until( $pid{ $d }, $deadline );
 }
 for my $d ( sort keys %game ) {
-    is( $status{ $d }, 0, "T-make-03-parallel: config and data of $game{ $d } into <tmp>/$d exit 0" )
-        or diag( read_file( "$tmp/$d.log" ) );
+    ok( !$timed_out{ $d } && $status{ $d } == 0, "T-make-03-parallel: config and data of $game{ $d } into <tmp>/$d exit 0" )
+        or diag( ( $timed_out{ $d } ? "TIMEOUT: still running after $LIMIT_PARALLEL s, its process group was killed\n" : '' )
+        . read_file( "$tmp/$d.log" ) );
 }
 
 # -own
