@@ -1299,6 +1299,7 @@ its internals.
 | T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
 | T-datagen-16 | P2 | btile state slots (#260): an `OBSTACLE`, `HARMFUL` or `DECORATION` with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`; without `CAN_CHANGE_STATE` it had none and was always drawn, blocking or harming like an active one); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged. The engine already honours the slot: `map_draw_screen()` and `btile_animate_all()` skip an inactive btile, and the tile type map, which collisions read, is written only when a btile is drawn |
 | T-datagen-17 | P2 | 128K screen without a numeric `DATASET` (D-127, fixed in #278): a screen with no `DATASET`, or `DATASET home`, in a 128K game stops datagen with a message naming the screen, its file and the line of its `BEGIN_SCREEN`; `-controls`: a 128K screen with `DATASET 0`, a 48K screen without `DATASET` or with `DATASET home`, and a 128K screen without `DATASET` whose `PATCH_SCREEN` sets `DATASET 0`, are accepted (the check runs after the patches) |
+| T-datagen-18 | P2 | JSP sprite limit (D-133, #303): JSP draws at most 16 sprites (`JSP_SPRITE_REGISTRY_SIZE`, `external/jsp/include/jsp.h`), so a JSP game whose sprite pool (`GFX_JSP_MAX_SPRITES` = most enemies on one screen + hero + `MAX_BULLETS`) is larger stops datagen with a message naming the count, its parts and the limit: 12 enemies + hero + 4 bullets and 16 enemies + hero without a weapon (17 each) fail; `-ok`: 11 enemies + hero + 4 bullets builds with `GFX_JSP_MAX_SPRITES` 16; `-sp1`: the same 17 sprites with `SPRITE_ENGINE SP1` are accepted. Fails before the fix (4 of 7 checks: datagen exits 0 on the 17-sprite games) |
 
 **Layout** (task 16, as built). `tests/tools/lib/DatagenTest.pm` holds the
 helpers: a fresh temporary game made of `tests/tools/fixtures/datagen/base/`
@@ -2745,11 +2746,15 @@ after `LOAD "" SCREEN$` in the 128K BASIC loader (`U-loading-03.scr`),
 | ID | Pri | Kind | Test |
 |---|---|---|---|
 | U-gfx-01 | P1 | scn | the same scripted scenario on SP1 and JSP produces the same game-event sequence (§3.8) — detects backend differences such as D-19 (fixed by #234): the scenario walks the hero with an item and a harmful tile one cell to its right and one cell below it (where SP1's extra column and row are), without touching them |
-| U-gfx-02 | P2 | scr | partly clipped sprites at the game-area edges, per backend |
+| U-gfx-02 | P2 | scr | partly clipped sprites at the game-area edges, cell-aligned and at a pixel offset: the cells inside the clip rect are drawn and those outside are not, the same on SP1 and JSP (#303; JSP used to cull a sprite not wholly inside) |
 | U-gfx-03 | P2 | scr | `charset`: custom charset glyphs MIN..MAX render |
 | U-gfx-04 | P2 | scr | `mono`: `COLOR MODE=MONO` attributes for the game area, btile removal and sprites |
 | U-gfx-05 | P2 | scr | a sprite-free scene (btiles drawn, removed, clipped; text printed) gives an identical `.scr` on SP1 and JSP |
 | U-gfx-06 | P2 | scn | `charset255`: `CUSTOM_CHARSET` with `RANGE` up to 255 does not hang in `init_program()` (D-20) |
+| U-gfx-07 | P2 | scn | size queries (contract, `gfx.h`): `gfx_sprite_get_width/height` of the `Box` enemies, the hero and a bullet sprite give each backend's documented value, an allowed difference (#303): SP1 the graphic's cells plus its extra column and row, JSP the graphic's cells |
+| U-gfx-08 | P2 | scn | position queries: after a move with a frame, `gfx_sprite_get_row/col` give y/8 and x/8, for the `Box` enemies (those partly outside the clip rect too) and the hero |
+| U-gfx-09 | P2 | scr | `gfx_sprite_move_cell` with a frame draws the sprite at that cell and its position queries give the cell; a move off the screen with a NULL frame (`sprite_move_offscreen`) leaves the cell blank |
+| U-gfx-10 | P2 | scr | print control codes 13 (CR), 16 (ink), 19 (bright) and 22 (AT) in a print context over a rect away from the origin: AT relative to the rect, ink and bright kept for later characters, CR to column 0 of the next row, a character past the rect's right edge not drawn |
 
 As built (task 37, #160): `tests/units/gfx/game_src/gfx_tests.c`, in the
 lockstep model of `map` (§6.8): the `USER_GAME_LOOP` hook runs a list of
@@ -2796,15 +2801,63 @@ the `.ch8` files were made with. Variants as in §6.1: `full` (48:sp1,
   enemies (one frame, DX=DY=0, `INK_YELLOW`) at aligned positions, four
   across the top, bottom, left and right game-area edges and two wholly
   inside in opposite corners; each enemy's 2x2 cells are compared with the
-  sprite definition. Per backend (doc/ADDING-JSP-SPRITES.md 3.7): SP1 shows
-  the cells inside the game area (pixel rows of `Box`, attribute
-  `DEFAULT_BG_ATTR` with the ink replaced) and leaves those outside blank
-  in `DEFAULT_BG_ATTR`; JSP culls a sprite that is not wholly inside the
-  clip rectangle (option B there, a documented limitation, so not a
-  defect: the JSP library's own per-cell clipping, `jsp_sprite_s.clip`, is
-  not used by RAGE1), so the four across the edges are not drawn at all and
-  the two inside are. The extra column and row of SP1 sprites (§3.8) are
+  sprite definition. Two more (#304 review), `ERS` at (236,108) and `EBS`
+  at (196,164), cross the right and the bottom edge at a pixel offset of
+  (4,4), so each covers 3x3 cells; each cell is compared with `Box`'s
+  pixel rows shifted by 4 and 4 (`cells_shifted()`). Both backends show the cells inside the game area
+  (pixel rows of `Box`, attribute `DEFAULT_BG_ATTR` with the ink replaced)
+  and leave those outside blank in `DEFAULT_BG_ATTR` (contract, `gfx.h`).
+  Until #303 JSP culled a sprite that was not wholly inside the clip
+  rectangle (option B of doc/ADDING-JSP-SPRITES.md 3.7) and the case
+  expected that on JSP; since #303 `gfx_jsp_move_sprite_clipped()` gives
+  the sprite its clip rect (`jsp_sprite_set_clip`) and JSP clips per cell,
+  and the same expectation holds for both. With the #303 change reverted on
+  a scratch copy, U-gfx-02 fails on 48:jsp (14 checks, the first 73: the
+  cell of the enemy across the top edge inside the game area, not drawn;
+  6 of them are `ERS` and `EBS`, which the old bounding-box test, blind to
+  the pixel offset, took as inside: drawn unclipped, their third column or
+  row shows outside the game area) and so does U-gfx-08 (6 checks: a culled sprite keeps the position it
+  had, here the pool's 0,0). The extra column and row of SP1 sprites (§3.8) are
   not checked: their attributes differ between backends.
+- U-gfx-07 to U-gfx-10 (`full`, #304) test the contract written in
+  `engine/include/rage1/gfx.h`, one clause each, on `Screen02` after
+  U-gfx-02. U-gfx-07: `gfx_sprite_get_width/height` of the six `Box`
+  enemies (2x2), the hero (2x2) and bullet 0 (1x1) are the graphic's
+  cells plus 1 on SP1 (its extra column and row) and plus 0 on JSP: the
+  owner's decision in #303 keeps this backend difference, so the case
+  checks each backend's documented value, not equal values; a scratch
+  copy whose SP1 macros return the graphic size fails it on 48:sp1 (all
+  16 checks).
+  U-gfx-08: `gfx_sprite_get_row/col` of the enemies (in `.gdata` order)
+  and the hero are y/8 and x/8 of their positions. U-gfx-09: bullet 0
+  (no bullet is active) is moved with `gfx_sprite_move_cell(..., 10, 5)`
+  and the frame of `Bullet01`: in the next iteration cell (10,5) shows
+  `Bullet01`'s pixel rows in `DEFAULT_BG_ATTR` (the bullet has no colour)
+  and the position queries give (10,5); then `sprite_move_offscreen()`
+  (NULL frame) and in the next iteration the cell is blank again.
+  U-gfx-10: a context over the 3x2 rect at (22,16) with `TEXT_ATTR`,
+  positioned with `gfx_print_set_pos` (SP1 needs it: the contract),
+  prints `16 2`, `A`, `13`, `19 1`, `B`, `22 1 2`, `CD`: `A` at (22,16) in
+  ink 2, `B` at (23,16) and `C` at (23,18) in ink 2 and bright, and (23,19)
+  blank (`D` is past the right edge). Without the `gfx_print_set_pos` call
+  the case failed on 48:sp1 (`GFX_PRINT_CTX_INIT` leaves SP1's cell
+  pointer unset), which is why the contract requires it.
+  Clauses not tested in tier U, with the reason: a sprite that cannot be
+  created (a debug build stops at `PANIC_SPRITE_IS_NULL`, and the guard
+  ends the run; the JSP limit of 16 is T-datagen-18); a NULL frame at a
+  visible position and the position queries after a NULL-frame move (an
+  allowed difference, the engine passes a NULL frame only to move off the
+  screen, which U-gfx-09 tests); `gfx_sprite_set_threshold`,
+  `GFX_PSS_INVALIDATE` and `gfx_init`'s `bg_char` (SP1 mechanisms JSP
+  ignores; the engine passes `' '`, blank on both); printing without
+  `gfx_print_set_pos`, a NULL clip rect and other print control codes (not
+  part of the contract); `gfx_clear_rect` with a tile other than `' '`
+  (an allowed difference: SP1 takes the tile from the tile table, JSP
+  draws the ROM glyph and ignores registered tiles, so the contract
+  requires `' '`, which RAGE1 always passes). `gfx_clear_rect` with `' '`,
+  `gfx_invalidate`, `gfx_update` and `gfx_tile_put` are used by every
+  screen draw and checked through U-gfx-05 (with the ROM font);
+  `gfx_tile_register` by U-gfx-03 and U-gfx-06.
 - U-gfx-01 (`full`, run last): after U-gfx-02 the guest goes back to
   `Screen01` and walks the hero with keys (test.jds presses those the guest
   writes into `gfx_keys`): down at x 64 past the item one column to its
@@ -2849,7 +2902,9 @@ Each case was shown to fail on a mutated scratch copy of the engine
 program leaves plenty of room: `_sprite_free` (an alias of the JSP
 library's `_jsp_sprite_free`, linked after the home code, §6.10, D-102: the
 top of home code is below it) at 0xB33D in the container build, 0xB25F with
-the host's z88dk.
+the host's z88dk; with U-gfx-07 to U-gfx-10 and the offset sprites of
+U-gfx-02 (#304) at 0xB806 with the host's z88dk (container build not
+measured).
 
 ---
 
@@ -3860,6 +3915,7 @@ D-53 (§1).
 | D-128 | loader | Every tape load of the asm loader returned through the ROM's SA/LD-RET (0x053F), which enables interrupts (`EI` at 0x054F): on 128K the ROM 1 ISR (FRAMES at 0x5C78, and depending on the data KSTATE at 0x5C00 and the keypad variables at 0x5B86-0x5B8A) could run between two loads, after a SUB had been loaded over the system variables; a `di` right after each load (the fix first proposed for #274) would still leave the window of `JR C`, `POP AF`, `RET` after the `EI`, about 20 T plus the INT pulse; it also made the loader's stack reserve 20 bytes (48K) and 38 (128K, ROM 1's ISR with the keypad scan); 48K is not affected (SUBs load at 0xC000 or above); found fixing #274; #297 | code; fixed (#297, owner's option 2: the loader calls its own `LD_BYTES` routine, which runs the ROM prologue 0x0556-0x055C without its `DI` and jumps to 0x0562, past the push of SA/LD-RET, so the ROM returns to the loader with interrupts still disabled from the loader's first `di` to its jump to main; the border is restored from BORDCR once, after the last load; BREAK still aborts a load, to `to_basic`, without the "D BREAK" report; the stack reserve is 6 bytes on both targets) | T-loader-01, T-loader-03, U-loading-01 |
 | D-131 | build | `SUB_DIRS` and `SUB_BINS` (`Makefile.common:84-85`) took SUB names with a case-sensitive `grep -Po 'NAME=\w+'`, while datagen and loadertool lower-case argument keys and the `sub_%` rules of `Makefile-128` match `NAME=` with `grep -i`: a SUB written `SINGLE_USE_BLOB name=foo ...` passed datagen but was left out of `SUB_DIRS`, `SUB_BINS` and `SUB_TAPS`, so it was never built nor put in `game.tap` while the asm loader loads it; no game in `games/` uses lowercase keys; noted in the #283/#285/#291 reviews; #298 | code; run (T-make-01 before the fix: `SUB_DIRS` and `SUB_BINS` had no `sub_kl`); fixed (#298: `grep -Poi`, as `Makefile-128`. Rejecting lowercase keys in datagen instead was not chosen: datagen accepts lowercase keys everywhere, e.g. `load_address=`, and games using them would break) | T-make-01 |
 | D-132 | datagen | `GAME_FUNCTION TYPE=crumb_action` was accepted (`crumb_action` is in `@valid_game_functions`, the type datagen gives `CRUMB_TYPE ... ACTION_FUNCTION=` functions): in the home codeset, or on 48K, `game_data.h` got both `void f( void );` and `extern void f( struct crumb_info_s *c );`, which SDCC rejects (error 91); with `CODESET=N` on 128K the function was put in the codeset table and never called (nothing calls `run_game_function_crumb_action()`, and no crumb type names it); no game in the repository uses it; #298 | code; run (T-datagen-04 before the fix: datagen exited 0); fixed (#298: `GAME_FUNCTION` dies with `GAME_FUNCTION: <file>, line <n>: TYPE=<type> is not a game function type, declare a crumb action with CRUMB_TYPE ... ACTION_FUNCTION=<name>`; `crumb_action` stays in `@valid_game_functions`, which also makes the empty `run_game_function_crumb_action()` macro, so generated output is unchanged) | T-datagen-04 |
+| D-133 | datagen / JSP | JSP composites at most `JSP_SPRITE_REGISTRY_SIZE` (16) sprites: `jsp_register_sprite()` (`external/jsp/lib/jsp_sprite_c.c`) silently drops a sprite past it ("registry full — sprite will not be composited"), and the per-row set of `jsp_covered.asm` (`cc_row_active`, `ds 32`) has room for 16, so the define cannot simply be raised. datagen sized the pool `GFX_JSP_MAX_SPRITES` (most enemies on one screen + hero + `MAX_BULLETS`) without checking it against 16: a JSP game needing 17 built and one of its sprites was never drawn, with no panic even in a debug build. Tier U `enemy` (14 enemies + hero + 4 bullets = 19, on 48:jsp and 128:jsp) was such a game; it passed only because no bullet was ever moved, so at most 15 sprites were registered; found working on #303 | code; fixed (#303: for `SPRITE_ENGINE JSP` datagen reads `JSP_SPRITE_REGISTRY_SIZE` from `external/jsp/include/jsp.h` and stops with "SPRITE_ENGINE JSP: the game needs N sprites (GFX_JSP_MAX_SPRITES: E enemies on screen 'S', 1 hero, B bullets) but JSP draws at most 16 (JSP_SPRITE_REGISTRY_SIZE)"; tier U `enemy` gets one bullet (`hero.extra`, no case fires), 16 sprites; no game in `games/` is near the limit; JSP unchanged) | T-datagen-18 |
 
 Other notes, not defects by themselves: `F_HERO_ALIVE` is never cleared (so
 `IS_HERO_ALIVE` is dead code); the background seed depends on menu timing (§3.8).
@@ -4170,6 +4226,7 @@ sections named in each heading.
 - [ ] T-datagen-15 Hero `LIVES MAX_LIVES`: define and validation (#175)
 - [ ] T-datagen-16 Btile state slots: `ACTIVE=0` starts inactive (#260)
 - [ ] T-datagen-17 128K screen without a numeric `DATASET` rejected (D-127, #278)
+- [ ] T-datagen-18 JSP game needing more than 16 sprites rejected (D-133, #303)
 
 #### lib/RAGE modules
 
@@ -4349,11 +4406,15 @@ sections named in each heading.
 #### gfx
 
 - [ ] U-gfx-01 SP1/JSP event parity (D-19)
-- [ ] U-gfx-02 Clipped sprites per backend
+- [ ] U-gfx-02 Clipped sprites, the same on SP1 and JSP
 - [ ] U-gfx-03 Custom charset
 - [ ] U-gfx-04 Monochrome mode
 - [ ] U-gfx-05 Sprite-free scene identical on SP1/JSP
 - [ ] U-gfx-06 `charset255`: no hang (D-20)
+- [ ] U-gfx-07 Size queries: each backend's documented value (#304)
+- [ ] U-gfx-08 Position queries after a move (#304)
+- [ ] U-gfx-09 Move by cell; off the screen with a NULL frame (#304)
+- [ ] U-gfx-10 Print control codes 13, 16, 19, 22 (#304)
 
 ### Tier I — integration tests (§7)
 

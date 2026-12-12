@@ -44,6 +44,9 @@ void gfx_sprite_set_color( gfx_sprite_t *s, uint8_t color ) {
     jsp_sprite_set_color( s, color, 0xF8 );
 }
 
+// Moves like sp1_MoveSprPix: the cells of the sprite outside clip are not
+// drawn (JSP's per-cell clip, jsp_sprite_s.clip).  A NULL frame hides the
+// sprite (jsp_sprite_park), its position unchanged.
 void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
                                    uint8_t *frame, uint8_t x, uint8_t y )
 {
@@ -51,10 +54,7 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
         jsp_sprite_park( s );
         return;
     }
-    if ( clip && !jsp_sprite_in_rect( s, clip, x, y ) ) {
-        jsp_sprite_park( s );
-        return;
-    }
+    jsp_sprite_set_clip( s, clip );
     jsp_move_sprite_mask2_frame( s, frame, x, y );
 }
 

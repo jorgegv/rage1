@@ -22,11 +22,16 @@
 // checked cell by cell (full: U-gfx-05; mono: U-gfx-04); in full the
 // script then captures it (U-gfx-05.scr, compared with the reference made
 // on 48:sp1, so SP1 and JSP must give the same screen). Then Screen02: its
-// still enemies, four across the game-area edges and two inside, are
-// checked cell by cell (full: U-gfx-02; mono: U-gfx-04). Last, in full,
-// U-gfx-01: the hero walks (keys pressed by test.jds through gfx_keys)
-// past an item and a HARMFUL cell one cell to its right and below it, then
-// onto them; the guest writes the game-event trace (rt_event: "EV 0 <step>"
+// still enemies, four across the game-area edges and two inside at
+// aligned positions, two across the right and bottom edges at a pixel
+// offset, are checked cell by cell (full: U-gfx-02; mono: U-gfx-04). In
+// full, also on Screen02: the size (U-gfx-07) and position (U-gfx-08)
+// queries of its sprites; the bullet sprite moved by cell, then off the
+// screen with a NULL frame (U-gfx-09); a string with every print control
+// code printed in a rect (U-gfx-10). Last, in full, U-gfx-01: the hero
+// walks (keys pressed by test.jds through gfx_keys) past an item and a
+// HARMFUL cell one cell to its right and below it, then onto them; the
+// guest writes the game-event trace (rt_event: "EV 0 <step>"
 // at each step, "EV <game_events> <lives>" in every iteration with
 // events), which postcheck.sh compares with ref/U-gfx-01.ev.
 // Variant charset (U-gfx-03): the characters 32-127 printed; charset255
@@ -39,11 +44,11 @@
 // DEFAULT_BG_ATTR the common Game.gdata, GAMEAREA_ATTR the mono fragment,
 // the printed text the ROM font (SP1 and JSP map characters 32-127 to the
 // ROM font at 0x3C00), custom glyphs the formula the .ch8 files were made
-// with (variants/charset*/game_config.extra). Clipping (doc/ADDING-JSP-SPRITES.md
-// 3.7): SP1 draws the cells of a sprite inside the clip rectangle; JSP
-// does not draw a sprite that is not wholly inside it (option B, a
-// documented limitation). A sprite's colour replaces only the ink
-// (attribute mask 0xF8, sprite.c and gfx_jsp.c; ENEMY COLOR in DATAGEN.md).
+// with (variants/charset*/game_config.extra). The contract of the calls is
+// in engine/include/rage1/gfx.h: SP1 and JSP draw the cells of a sprite
+// inside the clip rectangle and not those outside (#303). A sprite's colour
+// replaces only the ink (attribute mask 0xF8, sprite.c and gfx_jsp.c; ENEMY
+// COLOR in DATAGEN.md).
 // The extra column and row SP1 draws for every sprite (TEST-PLAN.md 3.8)
 // are not checked: their attributes differ between the backends.
 //
@@ -53,6 +58,7 @@
 #include <stdint.h>
 #include <string.h>
 #include <intrinsic.h>
+#include <arch/spectrum.h>
 
 #include "features.h"
 
@@ -61,6 +67,7 @@
 #include "rage1/gfx.h"
 #include "rage1/btile.h"
 #include "rage1/screen.h"
+#include "rage1/sprite.h"
 #include "rage1/interrupts.h"
 
 #include "game_data.h"
@@ -135,11 +142,15 @@ static const struct place_s {
 static const char text[] = "GFX 05 Az09!?~";
 #define TEXT_LEN	( sizeof( text ) - 1 )
 
-// Screen02 enemies (x, y): ET, EB, EL, ER across the edges, EI1, EI2 inside
+// Screen02 enemies (x, y), in .gdata order: ET, EB, EL, ER across the
+// edges and EI1, EI2 inside, at aligned positions (2x2 cells); ERS, EBS
+// across the right and bottom edges at a pixel offset (3x3 cells)
 static const uint8_t enemies[][ 2 ] = {
     { 160, 0 }, { 160, 168 }, { 0, 80 }, { 240, 80 }, { 8, 8 }, { 232, 160 },
+    { 236, 108 }, { 196, 164 },
 };
 #define NENEMIES	( sizeof( enemies ) / sizeof( enemies[ 0 ] ) )
+#define NALIGNED	6
 
 // screens: Screen01 is SCREEN INITIAL, Screen02 the next file in the
 // sorted list Makefile.common passes to datagen
@@ -147,6 +158,43 @@ static const uint8_t enemies[][ 2 ] = {
 #define S2		1
 #define HERO_X		120	// hero during the scene and on Screen02
 #define HERO_Y		96
+#endif
+
+#ifdef TEST_VARIANT_full
+// U-gfx-07: sizes of the graphics (Box.gdata, common Hero.gdata and
+// Bullet01.gdata), and what each backend's size query adds to them
+// (gfx.h): SP1 its extra column and row, JSP nothing
+#define BOX_CELLS	2
+#define HERO_CELLS	2
+#define BULLET_CELLS	1
+#ifdef BUILD_FEATURE_SPRITE_ENGINE_SP1
+#define SIZE_EXTRA	1
+#else
+#define SIZE_EXTRA	0
+#endif
+
+// U-gfx-09: the cell the bullet sprite is moved to (empty on Screen02), and
+// Bullet01's pixel rows (common Bullet01.gdata; no colour: the cell keeps
+// DEFAULT_BG_ATTR)
+#define BUL_ROW		10
+#define BUL_COL		5
+static const uint8_t bullet_px[ 8 ] = { 0x70, 0x98, 0xB8, 0xF8, 0x70, 0, 0, 0 };
+
+// U-gfx-10: a 3x2 rect at (22,16), right of the U-gfx-05 text: ink 2, 'A'
+// at (0,0); CR, bright 1, 'B' at (1,0); AT 1,2, 'C' at (1,2) and 'D' at
+// (1,3), outside the rect (not drawn: (23,19) stays blank)
+static gfx_rect_t prt_rect = { 22, 16, 3, 2 };
+static gfx_print_ctx_t prt_ctx = GFX_PRINT_CTX_INIT( prt_rect, TEXT_ATTR );
+static const char prt_text[] = "\x10\x02" "A" "\r" "\x13\x01" "B" "\x16\x01\x02" "CD";
+static const struct prt_cell_s {
+    uint8_t r, c, ch, attr;
+} prt_cells[] = {
+    { 22, 16, 'A', ( TEXT_ATTR & 0xF8 ) | 2 },
+    { 23, 16, 'B', ( TEXT_ATTR & 0xF8 ) | 2 | BRIGHT },
+    { 23, 18, 'C', ( TEXT_ATTR & 0xF8 ) | 2 | BRIGHT },
+    { 23, 19, ' ', BG_ATTR },
+};
+#define NPRT		( sizeof( prt_cells ) / sizeof( prt_cells[ 0 ] ) )
 #endif
 
 #ifdef TEST_VARIANT_full
@@ -178,8 +226,8 @@ static const struct walk_s {
 uint8_t gfx_keys;
 
 #ifdef TEST_VARIANT_full
-enum { C02, C05, NCASES };
-static const char * const case_id[ NCASES ] = { "U-gfx-02", "U-gfx-05" };
+enum { C02, C05, C07, C08, C09, C10, NCASES };
+static const char * const case_id[ NCASES ] = { "U-gfx-02", "U-gfx-05", "U-gfx-07", "U-gfx-08", "U-gfx-09", "U-gfx-10" };
 #endif
 #ifdef TEST_VARIANT_mono
 enum { C04, NCASES };
@@ -267,6 +315,33 @@ static uint8_t in_ga_mask( uint8_t r, uint8_t c ) __z88dk_callee {
             m |= 1 << n;
     return m;
 }
+
+// a Box sprite at pixel (x,y), not cell-aligned: its 16x16 pixels shifted
+// by (x & 7, y & 7) cover 3x3 cells from (y/8, x/8); the cells inside the
+// game area show the shifted pixel rows in SPR_ATTR (on a blank
+// background, so the mask does not matter), those outside are blank in
+// BG_ATTR; checks check_no..check_no + 8
+static void cells_shifted( uint8_t x, uint8_t y, uint8_t check_no ) __z88dk_callee {
+    uint8_t dr, dc, k, yy, l, rt, s = x & 7, r, c;
+    for ( dr = 0; dr < 3; dr++ )
+        for ( dc = 0; dc < 3; dc++ ) {
+            r = ( y >> 3 ) + dr;
+            c = ( x >> 3 ) + dc;
+            for ( k = 0; k < 8; k++ ) {
+                want[ k ] = 0;
+                // pixel row yy of the sprite, if this cell row shows one
+                yy = dr * 8 + k - ( y & 7 );
+                if ( yy >= 16 || ! IN_GA( r, c ) )
+                    continue;
+                l = px( ( yy >> 3 ) << 1, yy & 7 );		// left cell
+                rt = px( ( ( yy >> 3 ) << 1 ) + 1, yy & 7 );	// right cell
+                want[ k ] = dc == 0 ? l >> s :
+                    dc == 1 ? (uint8_t) ( l << ( 8 - s ) ) | ( rt >> s ) :
+                    (uint8_t) ( rt << ( 8 - s ) );
+            }
+            chk( cell_is( r, c, IN_GA( r, c ) ? SPR_ATTR : BG_ATTR ), check_no++ );
+        }
+}
 #endif
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -279,6 +354,7 @@ enum {
     ST_SCENE_CHECK, ST_SCENE_IDLE, ST_SPR_WAIT, ST_SPR_CHECK,
 #endif
 #ifdef TEST_VARIANT_full
+    ST_CELL_CHECK, ST_HIDE_CHECK,
     ST_WALK_PLACE, ST_WALK_START, ST_WALK, ST_WALK_SETTLE,
 #endif
 #if defined( TEST_VARIANT_charset ) || defined( TEST_VARIANT_charset255 )
@@ -315,6 +391,84 @@ static void go_to( uint8_t screen, uint8_t x, uint8_t y ) __z88dk_callee {
 }
 
 static uint8_t last_frame;
+
+#ifdef TEST_VARIANT_full
+static gfx_sprite_t *bullet_spr;
+
+// a sprite's size queries give rows x cols plus the backend's extra
+static void size_is( gfx_sprite_t *s, uint8_t cells, uint8_t check_no ) __z88dk_callee {
+    chk( gfx_sprite_get_width( s ) == cells + SIZE_EXTRA, check_no );
+    chk( gfx_sprite_get_height( s ) == cells + SIZE_EXTRA, check_no + 1 );
+}
+
+// a sprite's position queries give the cell of (x,y)
+static void pos_is( gfx_sprite_t *s, uint8_t x, uint8_t y, uint8_t check_no ) __z88dk_callee {
+    chk( gfx_sprite_get_row( s ) == y >> 3, check_no );
+    chk( gfx_sprite_get_col( s ) == x >> 3, check_no + 1 );
+}
+
+// Screen02, after the U-gfx-02 checks: U-gfx-07 and U-gfx-08 on the sprites
+// of the screen, then the moves and the print U-gfx-09 and U-gfx-10 check
+// in the next iterations
+static void phase_queries( void ) {
+    uint8_t i;
+    gfx_sprite_t *s;
+
+    for ( i = 0; i < NENEMIES; i++ ) {
+        s = game_state.current_screen_ptr->enemy_data.enemies[ i ].sprite;
+        cc = C07;
+        size_is( s, BOX_CELLS, 1 + i * 2 );
+        cc = C08;
+        pos_is( s, enemies[ i ][ 0 ], enemies[ i ][ 1 ], 1 + i * 2 );
+    }
+    cc = C07;
+    size_is( game_state.hero.sprite, HERO_CELLS, 20 );
+    bullet_spr = game_state.bullet.bullets[ 0 ].sprite;
+    size_is( bullet_spr, BULLET_CELLS, 22 );
+    cc = C08;
+    pos_is( game_state.hero.sprite, HERO_X, HERO_Y, 20 );
+    acc[ C07 ].ran++;
+    acc[ C08 ].ran++;
+
+    gfx_sprite_move_cell( bullet_spr, &game_area, game_state.bullet.frames[ 0 ], BUL_ROW, BUL_COL );
+    // GFX_PRINT_CTX_INIT leaves SP1's position unset (gfx.h)
+    gfx_print_set_pos( &prt_ctx, 0, 0 );
+    gfx_print_string( &prt_ctx, (void *) prt_text );
+}
+
+static void phase_cell_hide( void ) {
+    uint8_t i;
+    const struct prt_cell_s *p;
+
+    if ( state == ST_CELL_CHECK ) {
+        // U-gfx-09: the bullet at the cell, its position queries
+        cc = C09;
+        memcpy( want, bullet_px, 8 );
+        chk( cell_is( BUL_ROW, BUL_COL, BG_ATTR ), 1 );
+        pos_is( bullet_spr, BUL_COL * 8, BUL_ROW * 8, 2 );
+        // U-gfx-10: the printed cells
+        cc = C10;
+        for ( i = 0; i < NPRT; i++ ) {
+            p = &prt_cells[ i ];
+            memcpy( want, ROM_GLYPH( p->ch ), 8 );
+            chk( cell_is( p->r, p->c, p->attr ), i + 1 );
+        }
+        acc[ C10 ].ran++;
+        // off the screen with a NULL frame, as the engine does
+        sprite_move_offscreen( bullet_spr );
+        state = ST_HIDE_CHECK;
+        return;
+    }
+    // U-gfx-09: the bullet's cell is blank again
+    cc = C09;
+    memset( want, 0, 8 );
+    chk( cell_is( BUL_ROW, BUL_COL, BG_ATTR ), 4 );
+    acc[ C09 ].ran++;
+    go_to( S1, HERO_X, HERO_Y );
+    n = 0;
+    state = ST_WALK_PLACE;
+}
+#endif
 
 static void phase_scene_sprites( void ) {
     uint8_t i, r, c, m;
@@ -381,27 +535,23 @@ static void phase_scene_sprites( void ) {
             state = ST_SPR_CHECK;
             break;
 
-        // the enemies: SP1 shows the cells inside the game area, JSP only
-        // the enemies wholly inside it
+        // the enemies: the cells inside the game area are drawn, those
+        // outside are not (gfx.h)
         case ST_SPR_CHECK:
             cc = C02;
             chk( game_state.current_screen == S2, 70 );
             shown_attr = SPR_ATTR;
-            for ( i = 0; i < NENEMIES; i++ ) {
+            for ( i = 0; i < NALIGNED; i++ ) {
                 r = enemies[ i ][ 1 ] >> 3;
                 c = enemies[ i ][ 0 ] >> 3;
-                m = in_ga_mask( r, c );
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
-                if ( m != 0x0F )
-                    m = 0;
-#endif
-                cells_2x2( r, c, m, 71 + i * 4 );
+                cells_2x2( r, c, in_ga_mask( r, c ), 71 + i * 4 );
             }
+            for ( ; i < NENEMIES; i++ )
+                cells_shifted( enemies[ i ][ 0 ], enemies[ i ][ 1 ], 100 + ( i - NALIGNED ) * 9 );
             acc[ C02 ].ran++;
 #ifdef TEST_VARIANT_full
-            go_to( S1, HERO_X, HERO_Y );
-            n = 0;
-            state = ST_WALK_PLACE;
+            phase_queries();
+            state = ST_CELL_CHECK;
 #else
             finish();
 #endif
@@ -588,6 +738,10 @@ void gfx_user_game_loop( void ) {
             }
 #endif
 #ifdef TEST_VARIANT_full
+            if ( state <= ST_HIDE_CHECK ) {
+                phase_cell_hide();
+                break;
+            }
             phase_walk();
 #endif
             break;
