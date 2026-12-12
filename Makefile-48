@@ -38,6 +38,7 @@ build:
 	$(MYMAKE) -j8 taps
 	$(MYMAKE) final
 	$(MYMAKE) section-check
+	echo "Build completed SUCCESSFULLY"
 
 ## Taps
 

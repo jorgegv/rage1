@@ -54,7 +54,8 @@ rage1-out-dir:
 		echo "** Error: RAGE1_OUT_DIR $(RAGE1_OUT_PATH) is not empty and was not made by RAGE1_OUT_DIR (no .rage1-out-dir in it): give a new or empty directory"; \
 		exit 1; \
 	fi
-	mkdir -p "$(RAGE1_OUT_PATH)"
+	# build/ as in the tree (build/README): test-build-% writes its logs there
+	mkdir -p "$(RAGE1_OUT_PATH)/build"
 	touch "$(RAGE1_OUT_PATH)/.rage1-out-dir"
 	set -o pipefail && tar -cf - $(addprefix --exclude=,$(RAGE1_OUT_EXCLUDE)) $(RAGE1_OUT_SOURCES) | tar -C "$(RAGE1_OUT_PATH)" -xf -
 	$(MAKE) --no-print-directory -C "$(RAGE1_OUT_PATH)" RAGE1_OUT_DIR= $(if $(target_game),target_game="$(abspath $(target_game))") $(MAKECMDGOALS)

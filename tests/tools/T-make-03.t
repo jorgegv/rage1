@@ -22,6 +22,9 @@
 #              refused; tests/Makefile untouched
 #   -inside    one inside a directory it copies (games/t168) is refused
 #   -tests     the test-suite goals (make test-tools ...) are refused
+#   -testbuilds  make all-test-builds (one game, a name with no build rule:
+#              no zcc) writes its logs in <dir>/build, which the copy has
+#              (#301): the game's error and the summary are there
 #   -sub       Makefile-48 refuses RAGE1_OUT_DIR (it would build in the tree)
 #   -game      Makefile.game passes RAGE1_OUT_DIR on as an absolute path
 #              and copies game.tap from it; without it, from RAGE1 (make -n)
@@ -216,6 +219,14 @@ ok( $st != 0 && $out =~ /RAGE1_OUT_DIR must not be inside a directory it copies/
 
 ( $st, $out ) = run_in( $root, "make -s RAGE1_OUT_DIR='$tmp/t' test-tools" );
 ok( $st != 0 && $out =~ /test-suite goals/ && !-e "$tmp/t", 'T-make-03-tests: make test-tools RAGE1_OUT_DIR=... is refused, nothing copied' ) or diag( $out );
+
+# -testbuilds: t301 has no build-t301 rule, so its test build fails at once
+( $st, $out ) = run_in( $root, "make -s all-test-builds RAGE1_OUT_DIR='$tmp/atb' ALL_TEST_GAMES=t301" );
+ok( $st != 0 && $out =~ /Building test game 't301'\.+ Errors - see build\/build-t301\.log/ && $out =~ /\*\*\* Some tests failed \*\*\*/
+    && $out !~ /No such file/
+    && read_file( "$tmp/atb/build/build-t301.log" ) =~ /No rule to make target 'build-t301'/
+    && read_file( "$tmp/atb/build/all-test-builds.log" ) =~ /Errors - see build\/build-t301\.log/,
+    'T-make-03-testbuilds: make all-test-builds RAGE1_OUT_DIR=... writes its logs in <dir>/build' ) or diag( $out );
 
 ( $st, $out ) = run_in( $root, "make -s -n -f Makefile-48 RAGE1_OUT_DIR='$tmp/s' build" );
 ok( $st != 0 && $out =~ /RAGE1_OUT_DIR.*top Makefile/, 'T-make-03-sub: Makefile-48 refuses RAGE1_OUT_DIR' ) or diag( $out );

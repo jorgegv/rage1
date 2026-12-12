@@ -29,6 +29,14 @@
 #                 non-zero, naming the map, the SP1 symbol and the rule
 #   -bank-sp1-banked   the same in banked_code.map
 #   -bank-sp1-path     an SP1 module (temp/sp1/) in another section: a finding
+#   -banner48     make -f Makefile-48 build with its steps stubbed (MYMAKE
+#                 a script that logs its goal): 'Build completed SUCCESSFULLY'
+#                 is printed last, after section-check (#302)
+#   -banner48-fail     section-check failing: no banner, make exits non-zero
+#   -banner128    the same with Makefile-128: the banner after lowmemcheck and
+#                 section-check; -banner128-lowmem and -banner128-section:
+#                 either failing, no banner
+#   -banner-final the final TAP rule (make final) prints no banner
 # SKIP if zcc is not on PATH (the include files are z88dk's).
 
 use strict;
@@ -177,5 +185,45 @@ write_bank_maps( [ @runtime_codeset, 'sp1_path' ], \@runtime_banked );
 ( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym lowdata"' );
 ok( $st != 0 && $out =~ /\*\* Error: build\/generated\/codesets\/codeset_0\.map: SP1 symbol 'asm_sp1_Moved' $rule/,
     'T-make-02-bank-sp1-path: an SP1 module (temp/sp1/) in another section fails the build' ) or diag( $out );
+
+# the success banner is the last step of 'build', after the checks (#302):
+# the steps run by $(MYMAKE) are stubbed by a script that logs its goal and
+# fails the one in FAIL_STEP; fake BASIC loaders for build's cp
+symlink( "$root/Makefile-48", "$tmp/Makefile-48" ) or die "symlink Makefile-48: $!\n";
+make_path( "$tmp/engine/loader48", "$tmp/engine/loader128" );
+write_file( "$tmp/engine/loader$_/loader.bas", "10 REM loader $_\n" ) for qw( 48 128 );
+write_file( "$tmp/step.sh", "echo \"step: \$*\"\nfor a in \"\$@\"; do [ \"\$a\" = \"\$FAIL_STEP\" ] && exit 1; done\nexit 0\n" );
+my $banner = 'Build completed SUCCESSFULLY';
+sub build_steps {
+    my ( $zx, $fail ) = @_;
+    local %ENV = %ENV;
+    delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL ) };
+    $ENV{'LANG'} = 'C';
+    $ENV{'FAIL_STEP'} = $fail;
+    my $out = `cd '$tmp' && make -s -f Makefile-$zx build MYMAKE='sh $tmp/step.sh' 2>&1`;
+    return ( $?, $out );
+}
+
+( $st, $out ) = build_steps( 48, '' );
+ok( $st == 0 && $out =~ /^step: final\nstep: section-check\n\Q$banner\E\n\z/m && $out =~ /^step: -j8 main$/m,
+    'T-make-02-banner48: the 48K build prints the banner last, after section-check' ) or diag( $out );
+( $st, $out ) = build_steps( 48, 'section-check' );
+ok( $st != 0 && $out =~ /^step: section-check$/m && $out !~ /\Q$banner\E/,
+    'T-make-02-banner48-fail: a failing section-check prints no banner' ) or diag( $out );
+
+( $st, $out ) = build_steps( 128, '' );
+ok( $st == 0 && $out =~ /^step: final\nstep: lowmemcheck\nstep: section-check\n\Q$banner\E\n\z/m && $out =~ /^step: main$/m,
+    'T-make-02-banner128: the 128K build prints the banner last, after lowmemcheck and section-check' ) or diag( $out );
+( $st, $out ) = build_steps( 128, 'lowmemcheck' );
+ok( $st != 0 && $out =~ /^step: lowmemcheck$/m && $out !~ /^step: section-check$/m && $out !~ /\Q$banner\E/,
+    'T-make-02-banner128-lowmem: a failing lowmemcheck prints no banner' ) or diag( $out );
+( $st, $out ) = build_steps( 128, 'section-check' );
+ok( $st != 0 && $out =~ /^step: section-check$/m && $out !~ /\Q$banner\E/,
+    'T-make-02-banner128-section: a failing section-check prints no banner' ) or diag( $out );
+
+write_file( "$tmp/a.tap", "tap a\n" );
+( $st, $out ) = make( 'final', 'TAPS=a.tap' );
+ok( $st == 0 && $out =~ /^Building final TAP game\.tap\.\.\.$/m && $out !~ /\Q$banner\E/,
+    'T-make-02-banner-final: the final TAP rule prints no banner' ) or diag( $out );
 
 done_testing();
