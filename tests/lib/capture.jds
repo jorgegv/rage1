@@ -20,8 +20,9 @@
 ;   4. this file then logs the backend (ENGINE sp1|jsp) and one SPR line per
 ;      sprite, one sprite per frame while the game stays paused: the hero, every
 ;      enemy of the current screen (dead ones included: that only over-masks)
-;      and every bullet; then "POS END" (the runner writes the block to
-;      <name>.pos for scrcmp.pl);
+;      and every bullet, in that order, a NULL sprite pointer as "SPR NULL"
+;      (scrcmp.pl pairs the slots with the reference's); then "POS END" (the
+;      runner writes the block to <name>.pos for scrcmp.pl);
 ;   5. two frames later it checks again that nothing was redrawn, resumes with
 ;      a Y pulse and, at the next check_flow_rules, sets cap_state = 0 and
 ;      increments cap_count: only then may the scenario press its keys again
@@ -61,7 +62,7 @@ on frame when cap_state == 4 and @@opt:_jsp_redraw:addr@@ > 0 do log "ENGINE jsp
 
 on frame when cap_state == 5 do
     set cap_p = mem16[@game_state + OFF_HERO_SPRITE]
-    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" end
+    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" else log "SPR NULL" end
     set cap_scr = mem16[@game_state + OFF_CURRENT_SCREEN_PTR]
     set cap_i = 0
     set cap_state = 6
@@ -69,7 +70,7 @@ end
 
 on frame when cap_state == 6 and cap_i < mem[cap_scr + OFF_SCREEN_NUM_ENEMIES] do
     set cap_p = mem16[mem16[cap_scr + OFF_SCREEN_ENEMIES] + cap_i * SIZE_ENEMY_INFO + OFF_ENEMY_SPRITE]
-    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" end
+    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" else log "SPR NULL" end
     set cap_i = cap_i + 1
 end
 
@@ -80,7 +81,7 @@ end
 
 on frame when cap_state == 7 and cap_i < SIZE_BULLETS and @@opt:bullet_state_data:addr@@ > 0 do
     set cap_p = mem16[@@opt:bullet_state_data:addr@@ + cap_i + OFF_BULLET_SPRITE]
-    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" end
+    if cap_p != 0 then log "SPR ${mem[cap_p]} ${mem[cap_p + 1]} ${mem[cap_p + 2]} ${mem[cap_p + 3]} ${mem[cap_p + 4]}" else log "SPR NULL" end
     set cap_i = cap_i + SIZE_BULLET_STATE_DATA
 end
 

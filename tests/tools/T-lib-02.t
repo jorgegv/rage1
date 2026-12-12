@@ -9,8 +9,9 @@
 ##
 ################################################################################
 
-# T-lib-02 (TEST-PLAN.md 5.6): tests/lib/scrcmp.pl masking and pairing, and
-# the .pos extraction of tests/lib/testlib.sh (tl_pos_extract).
+# T-lib-02 (TEST-PLAN.md 5.6): tests/lib/scrcmp.pl masking and pairing (of
+# captures with references, and of their sprite slots, #306), and the .pos
+# extraction of tests/lib/testlib.sh (tl_pos_extract).
 #
 # Synthetic screens are made here; fixtures/lib-02/<target>/ holds real
 # captures made with tests/lib/capture.jds (two paused captures of the first
@@ -178,6 +179,66 @@ foreach my $t ( [ 5, 10, 1 ], [ 7, 12, 1 ], [ 7, 10, 1 ], [ 8, 10, 0 ], [ 5, 13,
 }
 
 ######################################################################
+# sprite slots paired by index when both sides have a .pos (#306)
+######################################################################
+
+{
+    # slots: hero (SP1, r5c10), enemy (r12c3), bullet (off-screen: not drawn)
+    my $ref = screen();
+    poke_pixel( \$ref, 12, 3 );    # the enemy, in the reference only
+    my $refpos = "ENGINE sp1\nSPR 5 10 3 3 0\nSPR 12 3 3 3 0\nSPR 24 0 2 2 0\n";
+    my %f = ( 'run/U-x-01.scr' => $base, 'ref/U-x-01.scr' => $ref, 'ref/U-x-01.pos' => $refpos );
+    like( scrcmp( { %f, 'run/U-x-01.pos' => "ENGINE sp1\nSPR 6 11 3 3 0\nSPR 12 4 3 3 0\nSPR 24 0 2 2 0\n" } ),
+        qr/ PASS /, 'pairing: same slots drawn, sprites moved: pass' );
+    is( scrcmp( { %f, 'run/U-x-01.pos' => "ENGINE sp1\nSPR 6 11 3 3 0\nSPR 24 0 3 3 0\nSPR 24 0 2 2 0\n" } ),
+        'CASE U-x-01.scr FAIL capture: sprite 1 drawn in the reference only, at r12c3..r14c5',
+        'pairing: a sprite missing from the capture fails, though its cells are masked' );
+    is( scrcmp( { %f, 'run/U-x-01.pos' => "ENGINE sp1\nSPR 6 11 3 3 0\nSPR 12 4 3 3 0\nSPR 22 30 2 2 0\n" } ),
+        'CASE U-x-01.scr FAIL capture: sprite 2 drawn in the capture only, at r22c30..r23c31',
+        'pairing: a sprite missing from the reference fails (footprint clipped to the screen)' );
+    is( scrcmp( { %f, 'run/U-x-01.pos' => "ENGINE sp1\nSPR 6 11 3 3 0\nSPR NULL\nSPR 24 0 2 2 0\n" } ),
+        'CASE U-x-01.scr FAIL capture: sprite 1 NULL in the capture only',
+        'pairing: a NULL slot in the capture fails' );
+    is( scrcmp( { %f, 'run/U-x-01.pos' => "ENGINE sp1\nSPR 6 11 3 3 0\nSPR 12 4 3 3 0\nSPR NULL\n" } ),
+        'CASE U-x-01.scr FAIL capture: sprite 2 NULL in the capture only',
+        'pairing: a NULL slot fails even against a sprite not drawn' );
+    is( scrcmp( { 'run/U-x-01.scr' => $base, 'ref/U-x-01.scr' => $base, 'ref/U-x-01.pos' => "ENGINE jsp\nSPR NULL\nSPR 2 2 80 43 3\n",
+                  'run/U-x-01.pos' => "ENGINE jsp\nSPR 2 2 80 43 3\nSPR 2 2 80 43 3\n" } ),
+        'CASE U-x-01.scr FAIL capture: sprite 0 NULL in the reference only',
+        'pairing: a NULL slot in the reference fails' );
+    like( scrcmp( { 'run/U-x-01.scr' => $base, 'ref/U-x-01.scr' => $base, 'ref/U-x-01.pos' => "ENGINE jsp\nSPR NULL\n",
+                    'run/U-x-01.pos' => "ENGINE jsp\nSPR NULL\n" } ),
+        qr/ PASS /, 'pairing: NULL on both sides passes' );
+    is( scrcmp( { %f, 'run/U-x-01.pos' => "ENGINE sp1\nSPR 6 11 3 3 0\nSPR 12 4 3 3 0\n" } ),
+        'CASE U-x-01.scr FAIL capture: 2 sprites in the capture, 3 in the reference',
+        'pairing: different slot counts fail, unpaired' );
+    my $off = screen();
+    poke_pixel( \$off, 20, 20 );
+    is( scrcmp( { %f, 'run/U-x-01.scr' => $off, 'run/U-x-01.pos' => "ENGINE sp1\nSPR 24 0 3 3 0\nSPR 24 0 3 3 0\nSPR 24 0 2 2 0\nSPR 24 0 2 2 0\n" } ),
+        'CASE U-x-01.scr FAIL capture: 4 sprites in the capture, 3 in the reference; capture: 1 cells differ, first r20c20',
+        'pairing: a count mismatch and differing cells are both reported' );
+    # JSP: drawn means initialized and active; SP1 reference against a JSP capture
+    like( scrcmp( { %f, 'run/U-x-01.pos' => "ENGINE jsp\nSPR 2 2 80 43 3\nSPR 2 2 24 96 7\nSPR 1 1 0 0 1\n" } ),
+        qr/ PASS /, 'pairing: a JSP capture against an SP1 reference, parked bullet not drawn' );
+    is( scrcmp( { %f, 'run/U-x-01.pos' => "ENGINE jsp\nSPR 2 2 80 43 3\nSPR 2 2 24 96 5\nSPR 1 1 0 0 1\n" } ),
+        'CASE U-x-01.scr FAIL capture: sprite 1 drawn in the reference only, at r12c3..r14c5',
+        'pairing: a JSP sprite not active is not drawn' );
+    # only one side with a .pos: no pairing (as before)
+    like( scrcmp( { %f } ), qr/ PASS /, 'pairing: reference .pos only, not paired' );
+    like( scrcmp( { 'run/U-x-01.scr' => $base, 'ref/U-x-01.scr' => $base, 'run/U-x-01.pos' => "ENGINE sp1\nSPR NULL\n" } ),
+        qr/ PASS /, 'pairing: capture .pos only, not paired' );
+    like( scrcmp( { 'run/U-x-01.scr' => $base, 'ref/U-x-01.scr' => $base, 'run/U-x-01.pos' => "SPR NULL\n" } ),
+        qr/FAIL capture: .*SPR line before ENGINE/, 'SPR NULL before ENGINE fails' );
+    # several captures: failures named per capture
+    is( scrcmp( { 'run/U-x-01.1.scr' => $base, 'ref/U-x-01.1.scr' => $ref, 'ref/U-x-01.1.pos' => $refpos,
+                  'run/U-x-01.1.pos' => "ENGINE sp1\nSPR 6 11 3 3 0\nSPR 12 4 3 3 0\nSPR 24 0 2 2 0\n",
+                  'run/U-x-01.2.scr' => $base, 'ref/U-x-01.2.scr' => $ref, 'ref/U-x-01.2.pos' => $refpos,
+                  'run/U-x-01.2.pos' => "ENGINE sp1\nSPR 24 0 3 3 0\nSPR 12 4 3 3 0\nSPR 24 0 2 2 0\n" } ),
+        'CASE U-x-01.scr FAIL capture 2: sprite 0 drawn in the reference only, at r5c10..r7c12',
+        'pairing: several captures, the failing one named' );
+}
+
+######################################################################
 # capture without .pos is unmasked; pairing failures
 ######################################################################
 
@@ -237,8 +298,17 @@ foreach my $t ( '128-sp1', '128-jsp' ) {
     copy( "$fix/$t/cap.2.pos", "$d/run/cap.pos" ) or die;
     copy( "$fix/$t/cap.1.scr", "$d/ref/cap.scr" ) or die;
     copy( "$fix/$t/cap.1.pos", "$d/ref/cap.pos" ) or die;
+    # two bullets in flight in capture 1 have ended in capture 2: their cells
+    # are masked, the pairing fails on them
     my $out = `$^X $scrcmp --case cap --run-dir $d/run --ref-dir $d/ref`;
-    like( $out, qr/^CASE cap\.scr PASS 1 compared$/, "$t real captures: sprites moved, masked by both .pos" );
+    is( $out, "CASE cap.scr FAIL capture: sprite 2 drawn in the reference only, at r3c16..r4c17; capture: sprite 3 drawn in the reference only, at r3c17..r4c18\n",
+        "$t real captures: sprites moved, masked by both .pos; the two ended bullets fail the pairing" );
+    # the same with capture 2 against itself as reference: pass
+    copy( "$fix/$t/cap.2.scr", "$d/ref/cap.scr" ) or die;
+    copy( "$fix/$t/cap.2.pos", "$d/ref/cap.pos" ) or die;
+    $out = `$^X $scrcmp --case cap --run-dir $d/run --ref-dir $d/ref`;
+    like( $out, qr/^CASE cap\.scr PASS 1 compared$/, "$t real captures: a capture against itself passes" );
+    copy( "$fix/$t/cap.1.scr", "$d/ref/cap.scr" ) or die;
     isnt( read_file( "$fix/$t/cap.1.scr" ), read_file( "$fix/$t/cap.2.scr" ), "$t real captures differ" );
     unlink( "$d/run/cap.pos", "$d/ref/cap.pos" );
     $out = `$^X $scrcmp --case cap --run-dir $d/run --ref-dir $d/ref`;
@@ -276,6 +346,7 @@ foreach my $t ( '128-sp1', '128-jsp' ) {
         '[12:00:00.000] [debugger] [info] MUTATE key matrix [1,2] down',
         '[12:00:00.000] [debugger] [info] [jds F:101 C:7] something else [client 2]',
         '[12:00:00.000] [debugger] [info] [jds F:102 C:8] SPR 2 2 80 43 3 [client 2]',
+        '[12:00:00.000] [debugger] [info] [jds F:102 C:8] SPR NULL [client 2]',
         '[12:00:00.000] [debugger] [info] [jds F:102 C:8] BTILE 1 2 3 4 [client 2]',
         '[12:00:00.000] [debugger] [info] [jds F:103 C:9] POS END [client 2]',
         '[12:00:00.000] [debugger] [info] [jds F:104 C:9] SPR 9 9 9 9 9 [client 2]',
@@ -283,7 +354,7 @@ foreach my $t ( '128-sp1', '128-jsp' ) {
         '[12:00:00.000] [debugger] [info] [jds F:201 C:9] POS END [client 2]' ) );
     my ( $rc ) = pos_extract( "$tmp/pos.log", $d );
     is( $rc, 0, 'synthetic log: exit 0' );
-    is( read_file( "$d/a.1.pos" ), "ENGINE jsp\nSPR 2 2 80 43 3\nBTILE 1 2 3 4\n", 'only ENGINE/SPR/BTILE lines inside the block, prefix stripped' );
+    is( read_file( "$d/a.1.pos" ), "ENGINE jsp\nSPR 2 2 80 43 3\nSPR NULL\nBTILE 1 2 3 4\n", 'only ENGINE/SPR/BTILE lines inside the block, prefix stripped' );
     is( read_file( "$d/b.pos" ), '', 'empty block: empty .pos' );
 
     write_file( "$tmp/pos-bad.log", "[jds F:1 C:1] POS a BEGIN\n[jds F:1 C:1] SPR 1 1 1 1 1\n" );

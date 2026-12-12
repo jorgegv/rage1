@@ -890,7 +890,9 @@ any engine change. The suite is designed so that none of this breaks it:
   BEGIN"` and `POS END`, a line `ENGINE sp1|jsp` and one line `SPR b0 b1
   b2 b3 b4` per sprite: the first five bytes of the backend's own sprite
   struct, with `log` interpolations rather than `dump_mem` (no hex address
-  to strip, and the backend's struct is what was drawn). The runner
+  to strip, and the backend's struct is what was drawn); a NULL sprite
+  pointer is logged as a line `SPR NULL` (#306; it was skipped before), so
+  the lines are the sprite slots in a fixed order. The runner
   extracts each block into `<name>.pos` (`tl_pos_extract` in `testlib.sh`;
   `<name>` as in §3.2: case ID plus capture number); `test-update-refs`
   keeps the reference run's `.pos` next to the `.scr`. `scrcmp.pl`
@@ -902,7 +904,24 @@ any engine change. The suite is designed so that none of this breaks it:
   5, from `jsp_redraw_begin()`): only an initialized and active sprite is
   drawn, over `rows+1` rows from `ypos/8` and, from `xpos/8`, `cols+1`
   columns when `xpos` is not a multiple of 8, else `cols` (the redraw also
-  colours exactly those cells, ink only). Animated btiles are masked by
+  colours exactly those cells, ink only). Masking alone cannot see a
+  sprite missing from one run: the other run's footprint masks its cells
+  (#306: a capture with the ghost's cells blanked and its `SPR` line gone
+  passed). So when both the capture and the reference have a `.pos`,
+  `scrcmp.pl` also pairs their sprite slots by index (0 is the hero, then
+  the screen's enemies, then the bullets), a sprite being *drawn* when its
+  footprint above has a cell on the screen (SP1: not parked at row 24; JSP:
+  also initialized and active). The capture fails, naming the slot and the
+  cells, when slot *i* is drawn on one side only or NULL on one side only;
+  two `.pos` with different slot counts (another screen, another bullet
+  count) fail without pairing ("N sprites in the capture, M in the
+  reference"). Masking is unchanged, so the timing robustness of this
+  section holds: a sprite may still be anywhere within its masked cells;
+  it may not appear or vanish (a bullet that ended in one run and not in
+  the other fails, which within one build and toolchain does not happen).
+  A `.pos` on one side only is not paired. A sprite that is active in its
+  struct but never composited (a full JSP registry, D-133) is not seen.
+  Animated btiles are masked by
   `.pos` lines `BTILE row col rows cols`; no game in `games/` has animated
   btiles, so the script side that logs them (from the screen's
   `animated_btile_data` and the dataset btile table) is left to the `btile`
@@ -1367,7 +1386,7 @@ D-21). Fixture-driven, no emulator:
 | ID | Pri | Test |
 |---|---|---|
 | T-lib-01 | P1 | accounting: fake `run.log` / `magic.out` / build-check output plus a `test.conf` → the expected per-case verdicts: PASS, FAIL, XFAIL, XPASS, MISSING, duplicate case, unlisted case, the exit-3 XFAIL exception and its limits (exit 1, signal, `SCRIPT ERROR`), MUTATE rejection and the SRAND exception, log fail-safes; exit 3 with every case passed → run FAIL; exit 3 with only build-check XFAILs failed → run FAIL; a case that reports FAIL and then hits a guard → run FAIL even when XFAIL-listed if the variant has other runtime cases (every XFAIL case reported, task 7), XFAIL when another XFAIL case is unreported or when the case is alone in its variant; exit 3 with one unreported XFAIL case and one unreported non-XFAIL case → run FAIL; a capture pending at exit 3 → its `.scr` FAIL; an in-guest `XFAIL #<issue>` → XFAIL, unlisted or listed (counted once), and without the key → ERROR (task 41). Grows with tasks 2, 5, 7 and 8 |
-| T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract` |
+| T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract`. Sprite-slot pairing (#306, §3.8): same slots drawn (pass), a sprite drawn in the reference only (masked, fails), in the capture only, a NULL slot in the capture or in the reference, NULL on both sides (pass), different slot counts (fail, reported with the differing cells), a JSP capture against an SP1 reference, a JSP sprite not active, `.pos` on one side only (not paired), `SPR NULL` before `ENGINE`, several captures; the real `default` / `default_jsp` captures now fail the pairing on the two bullets that ended between them (a capture against itself passes); `tl_pos_extract` keeps `SPR NULL` lines |
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
