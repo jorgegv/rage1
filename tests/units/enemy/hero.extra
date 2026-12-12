@@ -1,0 +1,4 @@
+	// one bullet (the common hero has 4): the 14 enemies of Screen01, the
+	// hero and the bullets must stay within JSP's 16 sprites, or datagen
+	// rejects the JSP builds (D-133). No case fires.
+	BULLET		SPRITE=Bullet01 DX=3 DY=3 DELAY=0 MAX_BULLETS=1 RELOAD_DELAY=3

@@ -618,7 +618,19 @@ END_GAME_CONFIG
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
-  See `ADDING-JSP-SPRITES.md` for the JSP backend.
+  See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
+  the heap; JSP takes them from a fixed pool of `GFX_JSP_MAX_SPRITES`
+  sprites, which datagen sizes as the most enemies on one screen + the
+  hero + `MAX_BULLETS` (the same bound as the SP1 heap): the sprites the
+  engine creates always fit, since a screen's enemy sprites are freed
+  before the next screen's are created. JSP draws at most 16 sprites
+  (`JSP_SPRITE_REGISTRY_SIZE`), so datagen stops a JSP game that needs
+  more. Game code that creates sprites of its own past the pool gets
+  none: a debug build (`RAGE1_DEBUG`) stops with `PANIC_SPRITE_IS_NULL`,
+  and a release build does not check, so it goes on with a NULL sprite
+  and undefined results (garbage on the screen or a crash). See
+  `engine/include/rage1/gfx.h` for what else may differ between the
+  backends.
 
 * `LOADING_SCREEN`: allows to specify a 256x192 PNG/SCR image which will be used
   as a loading screen. One of `PNG` or `SCR` is mandatory, and only one can

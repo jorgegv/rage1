@@ -3582,6 +3582,7 @@ sub generate_game_config {
 
     # check maximum sprite usage
     my $max_sprites = 0;
+    my $max_sprites_screen;
     my $max_spritechars = 0;
 
     # start with the screens
@@ -3595,6 +3596,7 @@ sub generate_game_config {
         }
         if ( $screen_sprites > $max_sprites ) {
             $max_sprites = $screen_sprites;
+            $max_sprites_screen = $screen->{'name'};
         }
         if ( $screen_spritechars > $max_spritechars ) {
             $max_spritechars = $screen_spritechars;
@@ -3615,6 +3617,20 @@ sub generate_game_config {
 
     # JSP pool-sizing constants (only emitted when sprite engine is JSP)
     if ( get_sprite_engine() eq 'jsp' ) {
+        # JSP composites at most JSP_SPRITE_REGISTRY_SIZE sprites (jsp.h; the
+        # per-row set in jsp_covered.asm has room for 16): a sprite past it
+        # is never drawn, so the pool must not be larger (D-133)
+        my $jsp_h = "$FindBin::Bin/../external/jsp/include/jsp.h";
+        open( my $jh, '<', $jsp_h ) or die "** Error: could not open $jsp_h for reading\n";
+        my ( $jsp_max ) = map { /^\s*#define\s+JSP_SPRITE_REGISTRY_SIZE\s+(\d+)/ ? $1 : () } <$jh>;
+        close( $jh );
+        defined( $jsp_max ) or die "** Error: no JSP_SPRITE_REGISTRY_SIZE in $jsp_h\n";
+        if ( $max_sprites > $jsp_max ) {
+            my $enemies = $max_sprites - 1 - ( defined( $hero->{'bullet'} ) ? $hero->{'bullet'}{'max_bullets'} : 0 );
+            die sprintf( "SPRITE_ENGINE JSP: the game needs %d sprites (GFX_JSP_MAX_SPRITES: %d enemies on screen '%s', 1 hero, %d bullets) but JSP draws at most %d (JSP_SPRITE_REGISTRY_SIZE)\n",
+                $max_sprites, $enemies, $max_sprites_screen // '-', $max_sprites - 1 - $enemies, $jsp_max );
+        }
+
         my $max_sprite_rows = ( sort { $b <=> $a } map { $_->{'rows'} } @all_sprites )[0];
         my $max_sprite_cols = ( sort { $b <=> $a } map { $_->{'cols'} } @all_sprites )[0];
         push @h_game_data_lines, <<EOF_JSP_POOL
