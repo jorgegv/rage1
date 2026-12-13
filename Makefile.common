@@ -170,6 +170,16 @@ ifeq ($(RAGE1_DEBUG),1)
 	DEBUG_FLAGS := -DRAGE1_DEBUG
 endif
 
+# JSP: the sprite registry and the tables sized by it hold exactly the
+# game's sprites, GFX_JSP_MAX_SPRITES (datagen, game_data.h), not JSP's
+# default 16 (#313). Every compile that includes jsp.h (JSP, engine, game,
+# banked code, datasets, codesets) gets it from CFLAGS; "make clean"
+# removes JSP's objects, so every build compiles them with its game's size
+ifeq ($(BUILD_SPRITE_ENGINE),jsp)
+    JSP_REGISTRY_SIZE	= $(shell grep -oP 'define\s+GFX_JSP_MAX_SPRITES\s+\K\d+' $(GENERATED_DIR)/game_data.h 2>/dev/null)
+    CFLAGS		+= -DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE)
+endif
+
 # generic rules
 %.o: %.c
 	echo Compiling $*.c ...

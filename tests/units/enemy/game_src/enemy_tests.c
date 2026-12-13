@@ -25,6 +25,9 @@
 //     inactive enemy must not move, change frame or appear on the screen
 //   B (TICKS_B): user flag 0x01 makes the flow rule ENABLE_ENEMY Sleeper;
 //     Sleeper must then move and be drawn
+//   B also checks U-enemy-06 (#313): the hero and 17 enemies, 18 sprites,
+//     are drawn (with JSP, all in its sprite registry), more than JSP's
+//     default registry of 16
 //   C: hero_handle_hit() (a hero death): every enemy must be back at its
 //     start; in the next iteration, the first frame of Slow's initial
 //     sequence and the enemies' COLOR must be on the screen
@@ -60,7 +63,8 @@
 
 // enemy indexes: the order of the ENEMY lines
 enum { E_CLOCK, E_HORIZ, E_BOUNDS, E_DIAG, E_VERT, E_BOUNCEH, E_BOUNCEV, E_GHOST,
-       E_SEQH, E_SEQV, E_SLOW, E_DFLT, E_ZERO, E_SLEEPER, NUM_ENEMIES };
+       E_SEQH, E_SEQV, E_SLOW, E_DFLT, E_ZERO, E_SLEEPER, E_EXTRA1, E_EXTRA2, E_EXTRA3,
+       NUM_ENEMIES };
 
 // the Blob sprite is 8x8
 #define EW		8
@@ -77,7 +81,7 @@ static const uint8_t seq_idle[]  = { 1, 2 };
 static const uint8_t frame_byte[ 4 ] = { 0x81, 0xC3, 0xE7, 0xFF };
 
 // per-case accumulators
-enum { C01, C01B, C02, C03, C03D, C03Z, C04, C05, C05F, NCASES };
+enum { C01, C01B, C02, C03, C03D, C03Z, C04, C05, C05F, C06, NCASES };
 
 #define NONE		0xFF
 
@@ -126,6 +130,10 @@ static const struct ecfg_s ecfg[ NUM_ENEMIES ] = {
     { 64, 80, 0, 0,      64, 64, 80, 80,    1, NONE,   3, 256, C03Z, C03Z, SEQ( seq_right ) },
     // Sleeper: ACTIVE=0; model from its enabling on (phase B)
     { 104, 168, 2, 0,    104, 200, 168, 168, 1, NONE,  2, 1, NONE, NONE, SEQ( seq_walk ) },
+    // Extra1..3: static, no model (U-enemy-06)
+    { 152, 24, 0, 0,     152, 152, 24, 24,  1, NONE,   3, 1, NONE, NONE, SEQ( seq_right ) },
+    { 152, 40, 0, 0,     152, 152, 40, 40,  1, NONE,   3, 1, NONE, NONE, SEQ( seq_right ) },
+    { 152, 56, 0, 0,     152, 152, 56, 56,  1, NONE,   3, 1, NONE, NONE, SEQ( seq_right ) },
 };
 
 // COLOR of the static enemies (Spectrum INK values); the background is
@@ -397,6 +405,7 @@ static void report_all( void ) {
     report( C04, "U-enemy-04" );
     report( C05, "U-enemy-05" );
     report( C05F, "U-enemy-05-frame" );
+    report( C06, "U-enemy-06" );
 }
 
 // end of phase A: every model saw what it must have seen
@@ -428,6 +437,23 @@ static void end_of_a( void ) {
 
     // Sleeper (ACTIVE=0) was never drawn: its row band is empty (x 104..207)
     chk16( C04, scr_band( ecfg[ E_SLEEPER ].inity, 13, 25 ), 0, 40 );
+}
+
+// U-enemy-06, with Sleeper enabled: the hero and all 17 enemies are on the
+// screen, 18 sprites: Extra1..3 are drawn and, with JSP, every one of them
+// is in the sprite registry (GFX_JSP_MAX_SPRITES = 17 enemies + hero + 1
+// bullet = 19 entries, #313; with JSP's default of 16 two would be left out
+// and never drawn)
+static void many_sprites( void ) {
+    uint8_t i;
+    for ( i = E_EXTRA1; i <= E_EXTRA3; i++ )
+        chk( C06, scr_band( ecfg[ i ].inity, ecfg[ i ].initx / 8, ecfg[ i ].initx / 8 ) != 0, i - E_EXTRA1 + 1 );
+#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
+    for ( i = 0; i < NUM_ENEMIES; i++ )
+        chk( C06, EN( i ).sprite->flags.registered, 10 + i );
+    chk( C06, hero_sprite->flags.registered, 30 );
+    chk16( C06, jsp_sprite_registry_count, NUM_ENEMIES + 1, 31 );
+#endif
 }
 
 // a hero death: every enemy back at its start (U-enemy-05)
@@ -567,6 +593,7 @@ static void run_scenario( void ) {
             // Sleeper moved and is on the screen
             chk( C04, m[ E_SLEEPER ].px != ecfg[ E_SLEEPER ].initx, 41 );
             chk( C04, scr_band( ecfg[ E_SLEEPER ].inity, 13, 25 ) != 0, 42 );
+            many_sprites();
             death();
             state = ST_FRAME;
             return;

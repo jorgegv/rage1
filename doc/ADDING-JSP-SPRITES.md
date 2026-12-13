@@ -825,8 +825,9 @@ void jsp_print_string( struct jsp_print_ctx *ctx, const char *str );
 
 > **Since JSP v0.2.0 (#307).** Every draw/move function, the `_frame` ones included,
 > returns `uint8_t`: nonzero when the sprite is in the redraw registry, 0 when it is not
-> (registry full, jorgegv/jsp#2). RAGE1 does not check it: datagen keeps a JSP game within
-> `JSP_SPRITE_REGISTRY_SIZE` (D-133).
+> (registry full, jorgegv/jsp#2). RAGE1 does not check it: the build sets
+> `JSP_SPRITE_REGISTRY_SIZE` to the game's sprite pool, `GFX_JSP_MAX_SPRITES` (#313), so
+> every sprite RAGE1 creates fits in the registry.
 
 **Modified functions** (signature or behaviour changed):
 - `jsp_init`: gains `default_attr` parameter → `void jsp_init(uint8_t *default_bg_tile, uint8_t default_attr)`. Pre-fills BAT with `default_attr`; pre-fills tile table entries 32–127 with ROM font pointers.

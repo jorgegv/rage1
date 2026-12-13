@@ -623,9 +623,11 @@ END_GAME_CONFIG
   sprites, which datagen sizes as the most enemies on one screen + the
   hero + `MAX_BULLETS` (the same bound as the SP1 heap): the sprites the
   engine creates always fit, since a screen's enemy sprites are freed
-  before the next screen's are created. JSP draws at most 16 sprites
-  (`JSP_SPRITE_REGISTRY_SIZE`), so datagen stops a JSP game that needs
-  more. Game code that creates sprites of its own past the pool gets
+  before the next screen's are created. The JSP build sizes JSP's sprite
+  registry (`JSP_SPRITE_REGISTRY_SIZE`, the sprites it draws) to the same
+  `GFX_JSP_MAX_SPRITES`, so every sprite of the pool is drawn; the registry
+  count is 8-bit, so datagen stops a JSP game that needs more than 255
+  sprites. Game code that creates sprites of its own past the pool gets
   none: a debug build (`RAGE1_DEBUG`) stops with `PANIC_SPRITE_IS_NULL`,
   and a release build does not check, so it goes on with a NULL sprite
   and undefined results (garbage on the screen or a crash). See

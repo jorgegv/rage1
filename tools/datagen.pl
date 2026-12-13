@@ -3617,14 +3617,10 @@ sub generate_game_config {
 
     # JSP pool-sizing constants (only emitted when sprite engine is JSP)
     if ( get_sprite_engine() eq 'jsp' ) {
-        # JSP composites at most JSP_SPRITE_REGISTRY_SIZE sprites (jsp.h, which
-        # also sizes its per-row set since JSP v0.2.0): a sprite past it
-        # is never drawn, so the pool must not be larger (D-133)
-        my $jsp_h = "$FindBin::Bin/../external/jsp/include/jsp.h";
-        open( my $jh, '<', $jsp_h ) or die "** Error: could not open $jsp_h for reading\n";
-        my ( $jsp_max ) = map { /^\s*#define\s+JSP_SPRITE_REGISTRY_SIZE\s+(\d+)/ ? $1 : () } <$jh>;
-        close( $jh );
-        defined( $jsp_max ) or die "** Error: no JSP_SPRITE_REGISTRY_SIZE in $jsp_h\n";
+        # JSP composites at most JSP_SPRITE_REGISTRY_SIZE sprites, and
+        # Makefile.common sets it to GFX_JSP_MAX_SPRITES (#313); the registry
+        # count is 8-bit, so jsp.h accepts 1..255 (D-133)
+        my $jsp_max = 255;
         if ( $max_sprites > $jsp_max ) {
             my $enemies = $max_sprites - 1 - ( defined( $hero->{'bullet'} ) ? $hero->{'bullet'}{'max_bullets'} : 0 );
             die sprintf( "SPRITE_ENGINE JSP: the game needs %d sprites (GFX_JSP_MAX_SPRITES: %d enemies on screen '%s', 1 hero, %d bullets) but JSP draws at most %d (JSP_SPRITE_REGISTRY_SIZE)\n",
