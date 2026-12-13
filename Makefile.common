@@ -267,9 +267,10 @@ show:
 ## Run options
 ##
 
-# JNEXT emulator binary and SD-card image (override via env or command line)
-JNEXT		?= $(HOME)/src/spectrum/jnext/build/gui-release/jnext
-JNEXT_SD_CARD	?= $(HOME)/src/spectrum/jnext/roms/nextzxos-1gb-fat32fix.img
+# JNEXT emulator binary and optional SD-card image (override via env or command
+# line); with no card jnext uses its own (~/.jnext/sdcard/)
+JNEXT		?= jnext
+JNEXT_SD_CARD	?=
 
 run:
 	fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command ''
@@ -282,7 +283,7 @@ runz:
 
 # run the built game in the JNEXT emulator (GUI); --machine follows ZX_TARGET
 run-jnext:
-	$(JNEXT) --sd-card $(JNEXT_SD_CARD) --machine $(ZX_TARGET)k --load $(FINAL_TAP)
+	$(JNEXT) $(if $(JNEXT_SD_CARD),--sdcard $(JNEXT_SD_CARD) )--machine $(ZX_TARGET)k $(FINAL_TAP)
 
 ##
 ## Update and sync targets for games using the library. See USAGE-OVERVIEW.md document
