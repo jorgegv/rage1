@@ -49,9 +49,9 @@
 // inside the clip rectangle and not those outside (#303). A sprite's colour
 // replaces only the ink (attribute mask 0xF8, sprite.c and gfx_jsp.c; ENEMY
 // COLOR in DATAGEN.md).
-// The extra column and row of SP1 sprites (TEST-PLAN.md 3.8) are not
-// checked: their attributes differed between the backends until JSP v0.2.0
-// (#307, D-134).
+// The row under an aligned sprite is checked blank in DEFAULT_BG_ATTR:
+// JSP coloured it until JSP v0.2.0 (#307, D-134). The column right of it
+// (SP1's extra column, TEST-PLAN.md 3.8) is not checked.
 //
 // The code is kept small: on 128K JSP the home code must stay below
 // 0xC000 (B-22).
@@ -546,6 +546,12 @@ static void phase_scene_sprites( void ) {
                 r = enemies[ i ][ 1 ] >> 3;
                 c = enemies[ i ][ 0 ] >> 3;
                 cells_2x2( r, c, in_ga_mask( r, c ), 71 + i * 4 );
+                // the row under it, inside the game area: blank in BG_ATTR
+                // (neither backend draws nor colours it, D-134)
+                memset( want, 0, 8 );
+                for ( m = 0; m < 2; m++ )
+                    if ( IN_GA( r + 2, c + m ) )
+                        chk( cell_is( r + 2, c + m, BG_ATTR ), 120 + i * 2 + m );
             }
             for ( ; i < NENEMIES; i++ )
                 cells_shifted( enemies[ i ][ 0 ], enemies[ i ][ 1 ], 100 + ( i - NALIGNED ) * 9 );
