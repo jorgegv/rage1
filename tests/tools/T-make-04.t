@@ -1,5 +1,6 @@
 #!/usr/bin/env perl
-# T-make-04: the JSP sources are checked before a JSP build (doc/testing/TEST-PLAN.md §5.3)
+# T-make-04: the JSP sources are checked before a JSP build, and make clean
+# removes what the build leaves in external/jsp (doc/testing/TEST-PLAN.md §5.3)
 #
 # jsp-check (Makefile.common, the first step of 'build' in Makefile-48 and
 # Makefile-128, #308) fails a JSP build when external/jsp is not at the commit
@@ -23,6 +24,9 @@
 #              to run 'git submodule update --init'
 #   -uninit    the git tree with an empty external/jsp (never initialised):
 #              the same
+#   -clean     make clean removes the objects, listings and symbol files the
+#              build makes in external/jsp/lib and lib/zx (#311), and leaves
+#              the JSP sources
 
 use strict;
 use warnings;
@@ -135,7 +139,21 @@ make_path( "$nogit/external/jsp" );
 ( $st, $out ) = make_in( $nogit, 'jsp-check' );
 ok( $st != 0 && $out =~ $init_msg, 'T-make-04-missing: without git and without JSP sources it fails with the message' ) or diag( $out );
 
+# #311: what the build makes in external/jsp
+my @built = map { "$tree/external/jsp/$_" } qw(
+    lib/jsp_pool.o lib/jsp_pool.c.lis lib/jsp_pool.c.sym
+    lib/jsp_mem.o lib/jsp_mem.asm.lis lib/jsp_mem.asm.sym
+    lib/zx/jsp_frame.o lib/zx/jsp_frame.asm.lis lib/zx/jsp_frame.asm.sym );
+write_file( $_, '' ) for @built;
+( $st, $out ) = make_in( $tree, 'clean' );
+my @left = grep { -e } @built;
+ok( $st == 0 && !@left && -f "$tree/external/jsp/lib/zx/jsp_frame.asm" && -f "$tree/external/jsp/include/jsp.h",
+    'T-make-04-clean: make clean removes the JSP objects and keeps the sources' ) or diag( "$out\nleft: @left" );
+
 # last: the git tree with external/jsp never initialised (an empty directory)
+# (make clean above removed build/: the game data again)
+make_path( "$tree/build/game_data/game_config" );
+write_file( $gdata, $jsp_game );
 remove_tree( "$tree/external/jsp" );
 make_path( "$tree/external/jsp" );
 ( $st, $out ) = make_in( $tree, 'jsp-check' );

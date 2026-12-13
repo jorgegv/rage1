@@ -93,6 +93,8 @@ clean:
 		$(BANKED_CODE_DIR)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_COMMON)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_128)/*.{map,lis,linked,o,c.asm,,sym,bin} \
+		$(JSP_DIR)/lib/*.{lis,o,sym} \
+		$(JSP_DIR)/lib/zx/*.{lis,o,sym} \
 		2>/dev/null
 config:
 	-rm -rf $(GAME_SRC_DIR)/* $(GAME_DATA_DIR)/* $(GENERATED_DIR)/* 2>/dev/null
