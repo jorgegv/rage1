@@ -58,7 +58,8 @@ rage1-out-dir:
 	mkdir -p "$(RAGE1_OUT_PATH)/build"
 	touch "$(RAGE1_OUT_PATH)/.rage1-out-dir"
 	set -o pipefail && tar -cf - $(addprefix --exclude=,$(RAGE1_OUT_EXCLUDE)) $(RAGE1_OUT_SOURCES) | tar -C "$(RAGE1_OUT_PATH)" -xf -
-	$(MAKE) --no-print-directory -C "$(RAGE1_OUT_PATH)" RAGE1_OUT_DIR= $(if $(target_game),target_game="$(abspath $(target_game))") $(MAKECMDGOALS)
+	# RAGE1_GIT_TREE: jsp-check (Makefile.common) checks this tree's gitlink, the copy has no .git
+	$(MAKE) --no-print-directory -C "$(RAGE1_OUT_PATH)" RAGE1_OUT_DIR= RAGE1_GIT_TREE="$(RAGE1_TREE_PATH)" $(if $(target_game),target_game="$(abspath $(target_game))") $(MAKECMDGOALS)
 
 $(filter-out rage1-out-dir,$(MAKECMDGOALS)): rage1-out-dir ; @:
 
