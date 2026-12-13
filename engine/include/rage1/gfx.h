@@ -79,11 +79,12 @@
 //   sprite gives undefined results.  Backend difference in the limit: SP1
 //   allocates from the heap; JSP takes sprites from a fixed pool of
 //   GFX_JSP_MAX_SPRITES, sized by datagen as the most enemies on one
-//   screen + the hero + MAX_BULLETS, and draws at most 16 sprites
-//   (JSP_SPRITE_REGISTRY_SIZE), so datagen rejects a JSP game that needs
-//   more (D-133).  The sprites the engine creates always fit; extra
-//   sprites created by game code do not.  Not tested in tier U: a debug
-//   build stops the run at the panic (T-datagen-18 tests the 16 limit).
+//   screen + the hero + MAX_BULLETS, and draws as many: the build sets
+//   JSP's registry, JSP_SPRITE_REGISTRY_SIZE, to GFX_JSP_MAX_SPRITES
+//   (#313; at most 255, checked by datagen, D-133).  The sprites the
+//   engine creates always fit; extra sprites created by game code do not.
+//   Not tested in tier U: a debug build stops the run at the panic
+//   (T-datagen-18 tests the 255 limit, U-enemy-06 18 sprites drawn).
 //
 // gfx_sprite_destroy( s ): frees the sprite.  It must not be displayed:
 //   move it with a NULL frame first (sprite_move_offscreen()).
