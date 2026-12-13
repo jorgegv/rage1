@@ -58,7 +58,8 @@ rage1-out-dir:
 	mkdir -p "$(RAGE1_OUT_PATH)/build"
 	touch "$(RAGE1_OUT_PATH)/.rage1-out-dir"
 	set -o pipefail && tar -cf - $(addprefix --exclude=,$(RAGE1_OUT_EXCLUDE)) $(RAGE1_OUT_SOURCES) | tar -C "$(RAGE1_OUT_PATH)" -xf -
-	$(MAKE) --no-print-directory -C "$(RAGE1_OUT_PATH)" RAGE1_OUT_DIR= $(if $(target_game),target_game="$(abspath $(target_game))") $(MAKECMDGOALS)
+	# RAGE1_GIT_TREE: jsp-check (Makefile.common) checks this tree's gitlink, the copy has no .git
+	$(MAKE) --no-print-directory -C "$(RAGE1_OUT_PATH)" RAGE1_OUT_DIR= RAGE1_GIT_TREE="$(RAGE1_TREE_PATH)" $(if $(target_game),target_game="$(abspath $(target_game))") $(MAKECMDGOALS)
 
 $(filter-out rage1-out-dir,$(MAKECMDGOALS)): rage1-out-dir ; @:
 
@@ -92,7 +93,8 @@ clean:
 		$(BANKED_CODE_DIR)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_COMMON)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_128)/*.{map,lis,linked,o,c.asm,,sym,bin} \
-		$(JSP_DIR)/lib/*.{lis,o,sym} $(JSP_DIR)/lib/zx/*.{lis,o,sym} \
+		$(JSP_DIR)/lib/*.{lis,o,sym} \
+		$(JSP_DIR)/lib/zx/*.{lis,o,sym} \
 		2>/dev/null
 config:
 	-rm -rf $(GAME_SRC_DIR)/* $(GAME_DATA_DIR)/* $(GENERATED_DIR)/* 2>/dev/null

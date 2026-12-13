@@ -139,6 +139,29 @@ ifeq ($(BUILD_SPRITE_ENGINE),jsp)
     INC			+= -I$(JSP_DIR)/include
 endif
 
+# jsp-check (#308), the first step of 'build' (Makefile-48, Makefile-128): a
+# JSP build needs the JSP that this RAGE1 commit records.  In a git checkout
+# external/jsp must be at the commit of its gitlink (in the index, the one
+# 'git submodule update' checks out).  Where git cannot tell (no git, a
+# release tarball, a tree git refuses) external/jsp must only hold the JSP
+# sources.  RAGE1_GIT_TREE is the tree that holds the gitlink: this one, or
+# the one a RAGE1_OUT_DIR copy was made from (Makefile passes it).
+RAGE1_GIT_TREE		?= .
+.PHONY: jsp-check
+jsp-check:
+ifeq ($(BUILD_SPRITE_ENGINE),jsp)
+	if [ ! -f $(JSP_DIR)/lib/zx/jsp_frame.asm ]; then \
+		echo "** Error: no JSP sources in $(JSP_DIR) (no lib/zx/jsp_frame.asm): run 'git submodule update --init' in the RAGE1 tree"; \
+		exit 1; \
+	fi
+	want=$$(git -C '$(RAGE1_GIT_TREE)' ls-files -s -- $(JSP_DIR) 2>/dev/null | awk '$$1 == "160000" { print $$2 }'); \
+	have=$$(git -C '$(RAGE1_GIT_TREE)/$(JSP_DIR)' rev-parse -q --verify HEAD 2>/dev/null); \
+	if [ -n "$$want" ] && [ -n "$$have" ] && [ "$$have" != "$$want" ]; then \
+		echo "** Error: $(JSP_DIR) is at commit $$have, but this RAGE1 records JSP $$want: run 'git submodule update' in $(abspath $(RAGE1_GIT_TREE))"; \
+		exit 1; \
+	fi
+endif
+
 CFLAGS			= -vn -SO3 --opt-code-size -compiler=sdcc -clib=sdcc_iy --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) $(INC) $(DEBUG_FLAGS)
 #CFLAGS			= -v -SO3 --opt-code-size -compiler=sdcc -clib=sdcc_iy --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) $(INC) $(DEBUG_FLAGS)
 CFLAGS_TO_ASM		= -a

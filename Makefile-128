@@ -24,6 +24,7 @@ CFLAGS			+= -pragma-define:REGISTER_SP=$(ISR_VECTOR_ADDRESS_128)
 .PHONY: datasets codesets taps
 
 build:
+	$(MYMAKE) jsp-check
 	$(MYMAKE) banked_definitions
 	$(MYMAKE) datasets
 	$(MYMAKE) codesets
