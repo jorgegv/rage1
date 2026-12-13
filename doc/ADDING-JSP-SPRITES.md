@@ -5,6 +5,13 @@
 > a game's config. No further work planned under this plan. Retained as a
 > historical record of the integration. The JSP library itself is vendored as
 > a git submodule at `external/jsp`.
+>
+> **Historical design document (#312).** This is the original integration plan:
+> its code and API are as planned, not as JSP v0.2.x and RAGE1 have them now.
+> Statements known to no longer hold are marked **Superseded** where they
+> appear. The current references are `external/jsp/include/jsp.h` (JSP API),
+> `engine/include/rage1/gfx.h` (backend contract), `engine/include/rage1/gfx_jsp.h`
+> and `engine/src/gfx_jsp.c`.
 
 ## Table of Contents
 
@@ -111,6 +118,7 @@ Additionally, two safety concerns must be addressed regardless of the API mappin
 - **Sprite graphic data format**: SP1 requires `rows+1` cells per column in the frame
   data; JSP requires `rows` cells. The formats are otherwise byte-identical.
   `datagen.pl` must generate the correct variant for each backend.
+  (Superseded: both backends use SP1's format, §3.2.)
 
 ---
 
@@ -267,6 +275,12 @@ since `datagen.pl` runs at every build anyway.
 `datagen.pl` emits the correct column length based on the selected engine. No JSP assembly
 changes are needed. The per-pixel authoring source data is unchanged.
 
+> **Superseded (#312).** JSP takes SP1's format: `datagen.pl` emits the same frame data
+> for both backends, `rows+1` cells per column (a blank cell row before each column's
+> rows, and one after the data), each frame `(rows+1)*cols*16` bytes. JSP has no PDB:
+> its redraw composites sprites straight to the screen, reading the blank rows when a
+> sprite is shifted vertically (`base` and `rowstride` of `struct jsp_sprite_frame`).
+
 ---
 
 ### 3.3 Dynamic sprite allocation (pool)
@@ -323,6 +337,10 @@ void jsp_sprite_free( struct jsp_sprite_s *sp );
 `jsp_sprite_alloc` initialises the struct fields (`rows`, `cols`, `pdbuf` pointing into
 the PDB array at the correct stride), sets `type_ptr = JSP_TYPE_MASK2` as default, and
 zeroes `color`, `color_mask`, and `flags`.
+
+> **Superseded (#312).** JSP has no per-sprite drawing buffers (PDBs) any more: the call
+> is `jsp_sprite_pool_init( pool, pool_size )`, with no `pdbs`, `max_rows` or
+> `max_cols`, and `struct jsp_sprite_s` has no `pdbuf`.
 
 ---
 
@@ -768,9 +786,8 @@ struct jsp_print_ctx { ... };    // text print context
 void jsp_sprite_set_color( struct jsp_sprite_s *sp, uint8_t color, uint8_t color_mask );
 void jsp_apply_sprite_color( struct jsp_sprite_s *sp );
 
-// Pool allocation
-void jsp_sprite_pool_init( struct jsp_sprite_s *pool, uint8_t *pdbs,
-                           uint8_t pool_size, uint8_t max_rows, uint8_t max_cols );
+// Pool allocation (as built: no pdbs, max_rows, max_cols; §3.3)
+void jsp_sprite_pool_init( struct jsp_sprite_s *pool, uint8_t pool_size );
 struct jsp_sprite_s *jsp_sprite_alloc( uint8_t rows, uint8_t cols );
 void jsp_sprite_free( struct jsp_sprite_s *sp );
 
@@ -958,6 +975,10 @@ void gfx_sprite_set_color( gfx_sprite_t *s, uint8_t color ) {
 #endif // BUILD_FEATURE_SPRITE_ENGINE_JSP
 ```
 
+> **Superseded (#312).** The code as built is `engine/src/gfx_jsp.c`: no PDB array
+> (§3.3), `jsp_init` takes the background attribute, and the move wrapper gives the
+> sprite its clip rect instead of parking a sprite not wholly inside it (§3.7).
+
 ---
 
 ## 5. Phase 3 — RAGE1 Engine Changes
@@ -1014,6 +1035,8 @@ all `sprite_height` / `sprite_width` fields in sprite `.gdata` files.
 When `sprite_engine: jsp`, generate frame data with `rows` cells per column (not `rows+1`).
 The per-cell content is unchanged. The emitted C array for each frame has `rows*cols*16`
 bytes instead of `(rows+1)*cols*16` bytes.
+
+(Superseded: both backends use the same `rows+1` format, §3.2.)
 
 Items b)–d) are the only `datagen.pl` outputs. The Makefile reads `sprite_engine`
 directly from the `.gdata` config (see §5.4); no additional generated file is needed.
