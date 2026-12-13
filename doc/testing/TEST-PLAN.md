@@ -3304,6 +3304,16 @@ copy them). The run, with no wait on game state:
   container build, except the kept figures. Against the old budgets the
   other averages moved by −10.7 % (`default`) to +0.3 %, the other worst
   figures by at most 0.2 %.
+- **JSP budgets re-recorded (#310).** After JSP v0.2.0/v0.2.1 (#307, #314)
+  `default_jsp` and `minimal_jsp` come from one container build of
+  b569c16a (JNEXT 1.5.1, 2026-12-13), the other games' are unchanged:
+  `default_jsp` worst 5.82 → 5.73 M, average 215 k → 195 k (−9.4 %);
+  `minimal_jsp` 1.79 → 1.72 M, 85.7 k → 75.5 k (−11.9 %). `default_jsp`'s
+  worst is the upper of its two layout values (the hero hit twice on
+  Screen02, each hit a blocking beeper effect, as found in #314's review;
+  ~4.57 M without), so no
+  figure is kept. Host build (v23854) of the same commit: `default_jsp`
+  5.65 M / 194 k, `minimal_jsp` 1.65 M / 75.1 k.
 - **Host builds: P-01 over budget is SKIP (#265).** The budgets come from
   the pinned container's toolchain; on a host build (z88dk 2.4, v23854)
   code layout alone puts `default`'s figures 8–14 % over its budget
