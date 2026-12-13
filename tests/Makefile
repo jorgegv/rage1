@@ -8,8 +8,8 @@
 ##
 ################################################################################
 
-# JNEXT version the reference files were made with (§3.4); jnext.sh warns on a mismatch
-JNEXT_VERSION		= 1.5.1
+# JNEXT version the suite runs with, the installed jnext (§3.4, #316); jnext.sh warns on a mismatch
+JNEXT_VERSION		= 1.5.0
 export JNEXT_VERSION
 
 TESTS_DIR		= tests

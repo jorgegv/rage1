@@ -511,9 +511,11 @@ P-04; task 44). A signal to `jnext.sh` is passed on to JNEXT.
   references is pinned in `tests/Makefile` (`JNEXT_VERSION`); a different
   version produces a warning in the summary (results may legitimately
   differ): `jnext.sh` writes a `WARNING:` line to `jnext.out` when it
-  differs from `$JNEXT_VERSION`. Several versions may be installed (on the development host,
-  `/usr/bin/jnext` is 1.5.0 and the source build is 1.5.1), so the runner
-  always prints which binary and version it used.
+  differs from `$JNEXT_VERSION`. The pinned version is the installed
+  `jnext`, 1.5.0, the release CI installs (#316). Several versions may be
+  installed (on the development host, a JNEXT source build besides
+  `/usr/bin/jnext`), so the runner always prints which binary and version
+  it used.
 - **Environment**: run as `env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=offscreen
   jnext --headless ...` so nothing ever opens on the user's desktop.
 - **SD card**: every machine, 48K and 128K included, loads its ROMs from the
@@ -3314,6 +3316,11 @@ copy them). The run, with no wait on game state:
   ~4.57 M without), so no
   figure is kept. Host build (v23854) of the same commit: `default_jsp`
   5.65 M / 194 k, `minimal_jsp` 1.65 M / 75.1 k.
+- **Installed JNEXT 1.5.0 (#316).** The budgets were run in the 1.5.1
+  source build; the installed 1.5.0, now the suite's JNEXT, gives the
+  same figures to the T-state on container builds (2026-12-13):
+  `default_jsp` and `minimal_jsp` of d9dd57e5 (same sources as b569c16a),
+  and `minimal`, `mapgen`, `damage_mode` and `sub_bufs_48` of 4b345ca.
 - **Host builds: P-01 over budget is SKIP (#265).** The budgets come from
   the pinned container's toolchain; on a host build (z88dk 2.4, v23854)
   code layout alone puts `default`'s figures 8–14 % over its budget
@@ -3732,7 +3739,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     and `JNEXT_SD_SHA256` set. `tests/results/` minus every `jnext/`
     directory (the per-run `JNEXT_CONFIG_DIR`, where the card's hard link
     lives during a run) is uploaded as `test-emu-results` on every run.
-    jnext.sh prints the 1.5.0-vs-1.5.1 `WARNING:` (see **JNEXT** below).
+    1.5.0 is the pinned `JNEXT_VERSION` (#316), so jnext.sh prints no
+    version `WARNING:` (see **JNEXT** below).
   - Either tier failing fails its step and the workflow.
   Today's sets: tier U `collision` `base@48:sp1`, tier I `I-minimal-boot`
   (2 builds). Measured locally (podman, pinned image; host JNEXT 1.5.1 and
@@ -3838,12 +3846,14 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   `ubuntu-latest`, so the package keeps matching the OS). The game is built
   in the RAGE1 container (`fedora:latest`, no Fedora release guaranteed) by
   a separate job, and `game.tap` and the map files reach the JNEXT job as
-  an artifact. **Risk**: the plan's [V] facts and `JNEXT_VERSION` in
-  `tests/Makefile` are 1.5.1 (a local source build, unreleased); CI can
-  only pin a released version, so until 1.5.1 (or later) is released CI
-  runs 1.5.0 and `jnext.sh` prints the version-mismatch `WARNING:` (the
-  spike set `JNEXT_VERSION=1.5.0` itself). The boot of `minimal` is
-  identical on both (same frame and cycle for the same tape).
+  an artifact. The plan's [V] facts were verified with 1.5.1 (a local
+  source build, unreleased), and `JNEXT_VERSION` in `tests/Makefile` was
+  1.5.1 until #316 pinned it to 1.5.0, the installed `jnext` and the
+  version CI installs, so neither the host nor CI prints the
+  version-mismatch `WARNING:`.
+  The boot of `minimal` is identical on both (same frame and cycle for
+  the same tape), and every tier passes with 1.5.0 against the references
+  and budgets made with 1.5.1 (#316).
 - **SD card** (Q2): the reference is the image `jnext
   --sdcard-download-confirm` makes: JNEXT 1.5.0 and 1.5.1 both download
   `https://www.specnext.com/distro/26.11a/sn-emulator-26.11a.zip` and patch
