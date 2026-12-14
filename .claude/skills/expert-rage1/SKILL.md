@@ -52,13 +52,12 @@ A game is split into two trees:
 - **Banked function**: engine function whose body lives in a bank, invoked through a trampoline table — see `doc/BANKED-FUNCTIONS.md` and the `banked_functions:` list in `etc/rage1-config.yml`
 - **SUB** (Single Use Binary): one-shot loadable code blob, loaded into a fixed buffer, run once, discarded — see `doc/SINGLE-USE-BLOBS.md`
 
-### Sprite Engines (in flux — JSP refactor ongoing)
+### Sprite Engines
 
-- Historically SP1-only via `engine/src/gfx_sp1.*` and `engine/include/rage1/gfx_sp1.h`
-- The Generic Sprite Library refactor abstracts the sprite engine behind `gfx.h`; JSP is the second implementation (`gfx_jsp.h`)
+- A game picks its sprite engine in its game config (`games/default_jsp` sets `SPRITE_ENGINE JSP`). The engine reaches it through `gfx.h`, with `gfx_sp1.*` and `gfx_jsp.*` as the two implementations
 - JSP is designed to consume the **same sprite data format as SP1** — sprite assets are interchangeable between the two engines; do not assume conversion is required
-- When touching sprite code, check whether you are in the SP1 path, the JSP path, or the generic abstraction — they share the sprite data format but have different ISR vector layouts (see the `interrupts_128` vs `interrupts_128_jsp` blocks in `rage1-config.yml`) and different runtime APIs
-- The `minimal_jsp` test game is the canonical JSP-mode smoke test
+- When touching sprite code, check whether you are in the SP1 path, the JSP path, or the generic abstraction — they share the sprite data format and the 128K interrupt map (`interrupts_128` in `rage1-config.yml`), but differ in runtime APIs and in the top-of-memory sprite-data layout
+- `minimal_jsp` and `default_jsp` are the JSP-mode test games
 
 ## Build Pipeline (mental model)
 
@@ -103,7 +102,7 @@ Authoritative reference: `etc/rage1-config.yml` (numeric) and `doc/MEMORY-MAP.md
 - `0xC000–0xFFFF` bank-switched window (datasets and codesets paged here)
 - SP1 library data lives near the top end of resident memory
 
-128K mode (JSP path) shifts the IV table to `0xA000` and stack to `0xA1A1` to free `0xA240–0xBFFF` for JSP sprite tables — see the `interrupts_128_jsp` block in `rage1-config.yml`.
+128K mode (JSP path) uses the same interrupt map; only the top-of-memory sprite-data layout differs from SP1's (see the comment above `interrupts_128` in `rage1-config.yml`).
 
 When you touch memory placement, **always re-derive the layout from `rage1-config.yml`** instead of trusting the comments scattered through code — the config is the source of truth.
 
@@ -144,15 +143,3 @@ Pick the right Makefile when reading flags or rules — many things differ betwe
 - **Diagnose a memory overflow** → `make mem`, inspect the `.map` file in `build/`, check whether the offender belongs in `lowmem/`, a banked function, a codeset, or a SUB
 - **Touch the build system** → know that `Makefile.common` is shared; 48K-only or 128K-only rules belong in `Makefile-48` / `Makefile-128`
 - **Update game data format** → make the change backward-compatible with existing `.gdata` files in `games/` if at all possible; otherwise update every test game's data in the same change so `make all-test-builds` stays green
-
-## What to Avoid
-
-- Editing files under `build/` — they are generated
-- Adding engine code without a `BUILD_FEATURE_*` guard when the code is optional
-- Forgetting `#include "features.h"` first in custom `game_src/` code
-- Hardcoding bank numbers, dataset IDs, or codeset IDs — let `banktool.pl` and `datagen.pl` assign them
-- Bypassing `datagen.pl` by hand-writing the generated C — the next `make data` will overwrite it
-- Mixing SP1 and JSP sprite engine calls in the same build path
-- Committing without running `make all-test-builds` (or at least the games you touched)
-- Co-Authored-by trailers in commit messages — explicitly disallowed by project policy
-- Verbose commit messages — keep them terse but concise

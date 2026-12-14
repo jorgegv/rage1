@@ -3,7 +3,7 @@ name: jnext-regression
 description: Activates the RAGE1 screen-regression workflow driven by the JNEXT emulator (tier I integration tests). Use when running, updating, or adding screen-comparison tests of RAGE1 games under tests/integration/ (make test-integration, make test-update-refs ONLY=I-...).
 ---
 
-You are now working with the **RAGE1 tier I (integration) tests**: each test builds a game of `games/` as shipped, runs it headless in the JNEXT emulator under a JNEXT script, captures screens while the game is paused and compares them with checked-in references. (This replaces the old `tests/00regression/` PNG framework, removed in #133; its `minimal` test is now `I-minimal-boot`.)
+You are now working with the **RAGE1 tier I (integration) tests**: each test builds a game of `games/` as shipped, runs it headless in the JNEXT emulator under a JNEXT script, captures screens while the game is paused and compares them with checked-in references.
 
 Read before acting: `tests/README.md` (how to run, verdicts, adding a test, making references) and `doc/testing/TEST-PLAN.md` §3.8 (references), §3.10 (tier I harness) and §7 (tier I tests). They are the source of truth; this skill only summarises the workflow.
 

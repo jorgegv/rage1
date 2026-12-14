@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-RAGE1 (Retro Adventure Game Engine, release 1) is a ZX Spectrum game engine written in C and Z80 assembly, built on top of the SP1 sprite library. It targets both 48K and 128K Spectrum models. Games are defined via `.gdata` data files and compiled using z88dk with SDCC backend.
+RAGE1 (Retro Adventure Game Engine, release 1) is a ZX Spectrum game engine written in C and Z80 assembly, built on the SP1 or the JSP sprite library (chosen per game). It targets both 48K and 128K Spectrum models. Games are defined via `.gdata` data files and compiled using z88dk with SDCC backend.
 
 ## Build Commands
 
@@ -139,19 +139,14 @@ Configured in `etc/rage1-config.yml`. Key regions:
 - Commit messages should be terse but concise
 - Any changes should be tested before commit. Test games should build successfully.
 
-## Working with RAGE1
-
-- Always test the changes before commit
-- Always launch an independent reviewer before non-trivial changes
-
 ## Work method (owner, 2026-12-05)
 
-- `main` is the default branch (renamed from `master` on 2026-12-05). The owner's checkout (`~/src/spectrum/rage1`) stays on `main`: never switch it to another branch.
+- `main` is the default branch. The owner's checkout (`~/src/spectrum/rage1`) stays on `main`: never switch it to another branch.
 - Every issue gets its own branch, `gh<N>-<slug>`, and its own worktree, `~/tmp/worktrees/rage1/<branch>`. Never edit `main` directly; never create a worktree inside the repository.
 - An epic gets an `epic<E>-<slug>` branch off `main`. Its sub-issues branch off the epic branch and merge back into it; the epic reaches `main` in one merge when it is finished. Merge `main` into the epic branch from time to time.
-- Parallel work uses agent teams. The main session orchestrates and does not write code itself; at most **4** agents run at once (owner's budget, changed only by the owner). Agents never write to `main`: only to their own branch and worktree.
+- Parallel work uses agent teams: give an issue to its own agent when it is a sizeable piece of work that can run alongside others; do small sequential steps (a one-line doc fix, a merge, updating run files) directly. At most **7** agents and at most **3** build/test runs at once (owner's budget, changed only by the owner). Agents never write to `main`: only to their own branch and worktree.
 - Use `git -C /abs/path ...` for commands on a worktree, not `cd /abs/path && git ...`.
-- Tests on the branch: what the change touches, plus `LANG=C make all-test-builds` before landing (and `make test` once the test suite of #123 exists).
+- Tests on the branch: what the change touches, plus `LANG=C make all-test-builds` and `LANG=C make test` before landing.
 - Every change gets an independent review by an agent that did not write it, in its own worktree, with a binary APPROVE / REJECT verdict. On REJECT: fix and review again.
 - On APPROVE the main session merges the branch (`git -C ~/src/spectrum/rage1 merge --no-ff <branch>`, into `main`, or into the epic branch for a sub-issue), one branch at a time. A merge conflict is fixed by the branch being merged: it merges its target into itself and resolves the conflict on its own branch.
 - After the merge: close the issue with a one-line note naming the merge commit (owner, 2026-12-05: close it even while the commit is only local), and continue with the next item in the queue. Removing the issue's worktree and merged branch waits for the owner's OK (global rule).
