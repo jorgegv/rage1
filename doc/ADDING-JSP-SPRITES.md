@@ -1101,8 +1101,8 @@ Files to update:
 - `Makefile-48`: update `org`, `IVTABLE_BASE`, stack address (P3-5).
 - `Makefile-128`: same for 128K layout (JSP tables at `0xA240–0xBFFF`; program space
   becomes ~17 KB instead of ~29 KB — see risk §6.1) (P3-6).
-- `etc/rage1-config.yml`: add a JSP interrupt section and update all consumers (P3-7;
-  see §5.5 for details).
+- `etc/rage1-config.yml`: no JSP-specific section; both engines share `interrupts_128:`
+  (P3-7; see §5.5 for details).
 
 Guard all Makefile changes with `ifeq ($(BUILD_SPRITE_ENGINE),jsp)` so SP1 builds are unaffected.
 
@@ -1169,78 +1169,31 @@ region above `$C000` is not owned by the engine in 128K JSP mode).
 
 ### 5.5 `etc/rage1-config.yml` changes (P3-7)
 
-The YAML config currently holds only one `interrupts_128:` section, which carries the
-SP1 128K interrupt layout.  JSP shifts the interrupt vector table from `0xD000` to
-`0xA000` (128K), so a separate section is needed.
-
-**a) New YAML section**
-
-Add `interrupts_128_jsp:` alongside the existing `interrupts_128:` key:
+The 128K interrupt layout (IV table, ISR and stack at the bottom of memory) is the
+same for both sprite engines; only the sprite-data tables at the top of memory
+differ.  `etc/rage1-config.yml` therefore keeps a single `interrupts_128:` section,
+used by SP1 and JSP alike:
 
 ```yaml
-# JSP 128K interrupt layout (IV table moved up to make room for JSP tables)
-interrupts_128_jsp:
-  iv_table_addr:       0xA000
-  isr_vector_byte:     0xA1
-  isr_vector_address:  0xA1A1
-  base_code_address:   0x8000   # code below IV table; upper bound 0x9FFF (~8 KB)
+interrupts_128:
+  iv_table_addr: 0x8000
+  isr_vector_byte: 0x81
+  isr_vector_address: 0x8181
+  base_code_address: 0x8184
 ```
 
-`base_code_address` is set to `0x8000`: in JSP 128K the interrupt machinery moves
-to `0xA000+`, so the region `0x8000–0x9FFF` is now available for code (previously it
-was occupied by the IV table).  The exact value may need slight adjustment after
-measuring the actual binary size.
+Its consumers read that section whatever the sprite engine:
+
+- `datagen.pl`: the generated configuration values and the maximum dataset size;
+- `tools/loadertool.pl`: the load address of the main binary;
+- `Makefile.common`: `BASE_CODE_ADDRESS_128` and `ISR_VECTOR_ADDRESS_128`, read
+  with a `perl -MYAML` one-liner.
 
 The 48K interrupt layout is **not** in the YAML (it is hardcoded in `Makefile-48`)
 and is handled separately in P3-5.
 
-**b) `datagen.pl` — `generate_configuration_values`**
-
-The function (around line 3929) currently hardcodes the key `'interrupts_128'`.
-Conditionally select the key based on the `sprite_engine` game config value:
-
-```perl
-my $int_key = ( $sprite_engine eq 'jsp' ) ? 'interrupts_128_jsp' : 'interrupts_128';
-foreach my $k ( qw( iv_table_addr isr_vector_byte base_code_address ) ) {
-    my $value = $cfg->{ $int_key }{ $k };
-    ...
-}
-```
-
-**c) `tools/loadertool.pl` — load address for the main binary**
-
-Around line 238 the tool reads `$cfg->{'interrupts_128'}{'base_code_address'}` to
-know where to `LD IX` the main binary.  Apply the same conditional key selection:
-
-```perl
-my $int_key = ( get_sprite_engine() eq 'jsp' ) ? 'interrupts_128_jsp' : 'interrupts_128';
-$main_code_start = sprintf( '0x%04x',
-    hex_or_int( $cfg->{ $int_key }{'base_code_address'} ) );
-```
-
-**d) `Makefile.common` — `BASE_CODE_ADDRESS_128` and `ISR_VECTOR_ADDRESS_128`**
-
-The two existing `grep`-based shell assignments (lines 88–89) search for
-`base_code_address` / `isr_vector_address` by keyword.  When two YAML sections
-contain the same sub-keys, `grep` returns both matches and `head -1` picks the first
-one, which may be wrong depending on YAML ordering.
-
-Replace with a small `perl` one-liner (Perl is already a mandatory project
-dependency) that explicitly selects the correct section:
-
-```makefile
-_INT_KEY = $(if $(filter jsp,$(BUILD_SPRITE_ENGINE)),interrupts_128_jsp,interrupts_128)
-
-BASE_CODE_ADDRESS_128 = $(shell perl -MYAML -e \
-    'my $$c=YAML::LoadFile("etc/rage1-config.yml"); print $$c->{"$(_INT_KEY)"}{"base_code_address"}')
-
-ISR_VECTOR_ADDRESS_128 = $(shell perl -MYAML -e \
-    'my $$c=YAML::LoadFile("etc/rage1-config.yml"); print $$c->{"$(_INT_KEY)"}{"isr_vector_address"}')
-```
-
-This is more robust than the current `grep | awk` chain and handles two sections
-without ambiguity.  `mem-summary-128.sh` also reads these YAML keys but is treated
-separately in P3-8.
+An earlier version of this plan added a separate `interrupts_128_jsp:` section;
+it was removed in fec247ff.
 
 ---
 
@@ -1330,7 +1283,7 @@ is needed. Confirm this causes no visible difference at startup.
 | P3-4 | Add `BUILD_SPRITE_ENGINE` variable to `Makefile.common` (grep `sprite_engine` from `.gdata`, like `ZX_TARGET`; add JSP build, include path, `gfx_jsp.c`) | Small   |
 | P3-5 | Update `Makefile-48` with JSP memory map (guarded by `BUILD_SPRITE_ENGINE = jsp`)              | Medium  |
 | P3-6 | Update `Makefile-128` with JSP 128K memory map                                                 | Medium  |
-| P3-7 | Add `interrupts_128_jsp:` section to `rage1-config.yml`; update `datagen.pl`, `loadertool.pl`, and `Makefile.common` to select the correct section based on `sprite_engine` (see §5.5) | Small   |
+| P3-7 | Keep one `interrupts_128:` section in `rage1-config.yml` for both engines; `datagen.pl`, `loadertool.pl` and `Makefile.common` read it whatever `sprite_engine` is (see §5.5) | Small   |
 | P3-8 | Update `tools/mem-summary-48.sh` and `tools/mem-summary-128.sh`: detect JSP vs SP1 from `features.h`, replace `sp1data` row addresses and label with JSP values (`$E240–$FFFF` for 48K, `$A240–$BFFF` for 128K), fix TOTAL/FREE calculation in 128K script | Small |
 
 ### Phase 4 — Integration testing
@@ -1416,7 +1369,7 @@ one-expression macros unless noted.
 - [x] **P3-4** Add `BUILD_SPRITE_ENGINE` variable to `Makefile.common` (grep `sprite_engine` from `.gdata`, like `ZX_TARGET`; add JSP build, include path, `gfx_jsp.c`)
 - [x] **P3-5** Update `Makefile-48` with JSP memory map (guarded by `BUILD_SPRITE_ENGINE = jsp`)
 - [x] **P3-6** Update `Makefile-128` with JSP 128K memory map
-- [x] **P3-7** Add `interrupts_128_jsp:` section to `rage1-config.yml`; update `datagen.pl`, `loadertool.pl`, and `Makefile.common` to select the correct interrupt section based on `sprite_engine` (see §5.5)
+- [x] **P3-7** Keep one `interrupts_128:` section in `rage1-config.yml` for both engines; `datagen.pl`, `loadertool.pl` and `Makefile.common` read it whatever `sprite_engine` is (see §5.5)
 - [x] **P3-8** Update `tools/mem-summary-48.sh` and `tools/mem-summary-128.sh` for JSP memory map (detect JSP from `features.h`; replace `sp1data` row with `jspdata` at correct addresses; fix TOTAL/FREE in 128K script)
 
 ### Phase 4 — Integration testing
