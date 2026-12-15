@@ -327,7 +327,7 @@ checkpoint that ends the phase before them.
 - [x] 0.1 Route decided: integrate the old branch (owner, 2026-12-15)
 - [x] 0.2 Owner answered the decisions in section 7 (2026-12-15)
 - [x] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
-- [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336); phases 2 and 3 filed too (#338-#355)
+- [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336); phases 2 and 3 filed too (#338-#355), phase 4 too (#356-#368)
 - [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests
 
 ### Phase 1: integrate `cpc_banked_bringup` with `main` (L)
@@ -383,19 +383,19 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
 Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, with sound, and so does the 48K-style variant of `default_jsp`.
 
-- [ ] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines
-- [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared
-- [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`)
-- [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)*
-- [ ] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there
-- [ ] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident
-- [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table
-- [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only
-- [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC
-- [ ] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14)
-- [ ] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job
-- [ ] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464
-- [ ] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint
+- [ ] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines (#356)
+- [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357)
+- [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358)
+- [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359)
+- [ ] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there (#360)
+- [ ] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#361)
+- [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362)
+- [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363)
+- [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC (#364)
+- [ ] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14) (#365)
+- [ ] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job (#366)
+- [ ] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464 (#367)
+- [ ] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint (#368)
 
 ### Phase 5: CPC 6128 banking (L)
 
