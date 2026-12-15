@@ -260,6 +260,15 @@ For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
 
 Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space.
 
+Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
+
+- *(unverified)* An image loaded by AMSDOS probably cannot reach past about
+  `0xA6FB`, because loading would overwrite AMSDOS's own RAM. Above that, only
+  uninitialised data and the stack can live, not loaded code or data.
+- z88dk's CPC startup puts its floating-point accumulator at `0xA680` and caps
+  the heap at `0xA600`, both inside JSP's block, as with the old layout. A
+  program that uses floats or `malloc` together with JSP clashes with it.
+
 ### 5.2 128K (cpc6128)
 
 Hardware facts: extra RAM appears only at `0x4000-0x7FFF` (four banks); the
@@ -351,12 +360,13 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [ ] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint
 - [x] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13) (#336: 026639b6; CPC test games kept, owner)
 
-### Phase 2: 64K CPC running again on JSP v0.3.0, mode 1 (M)
+### Phase 2: 64K CPC running again on JSP v0.4.0, mode 1 (M)
 
 Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 
-- [ ] 2.1 `Makefile-cpc-flat` moved to JSP v0.3.0: `lib/cpc` sources, mode flags, stack at `0xA000` (#338)
-- [ ] 2.2 CPC part of `gfx_jsp` rewritten for v0.3.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init` (#339)
+- [ ] 2.0 JSP pin moved to v0.4.0 (data block packed for the built mode, jsp#29); ZX binaries unchanged, checked with `tools/binary-compare`; tasks 2.1-2.3 then use v0.4.0's layout and stack address (#369)
+- [ ] 2.1 `Makefile-cpc-flat` moved to JSP v0.4.0: `lib/cpc` sources, mode flags, stack at the start of v0.4.0's data block (#338)
+- [ ] 2.2 CPC part of `gfx_jsp` rewritten for v0.4.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init` (#339)
 - [ ] 2.3 Memory map F1 in the config file; link-map range check; `make mem` report for CPC (#340)
 - [ ] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use (#341)
 - [ ] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO` (#342)
