@@ -43,6 +43,7 @@ use Exporter 'import';
 our @EXPORT_OK = qw(
     find_existing_rule_index validate_and_compile_rule
     generate_flow_rules generate_game_events_rule_table
+    check_flow_rule_name_is_known
 );
 
 sub find_existing_rule_index {
@@ -338,6 +339,19 @@ my $action_data_output_format = {
     ENABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
     DISABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
 };
+
+# reports a flow CHECK or DO name that has no entry in the tables above (the
+# names the engine implements, RULE_CHECK_* and RULE_ACTION_* in
+# engine/include/rage1/flow.h): it would only fail later, in the C compiler
+sub check_flow_rule_name_is_known {
+    my ( $ctx, $keyword, $text, $file, $line ) = @_;
+    my $known = ( $keyword eq 'CHECK' ? $check_data_output_format : $action_data_output_format );
+    my ( $name ) = $text =~ m/^(\w+)/;
+    if ( not ( defined( $name ) and exists( $known->{ $name } ) ) ) {
+        warn "RULE: $file, line $line: unknown $keyword name '" . ( $name // $text ) . "'\n";
+        $ctx->{input_errors}++;
+    }
+}
 
 sub generate_rule_checks {
     my ( $ctx, $rule, $index ) = @_;

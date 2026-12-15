@@ -41,7 +41,7 @@ use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
 use RAGE::Datagen::Entities qw( validate_and_compile_hero );
 use RAGE::Datagen::Screens qw( validate_screen compile_screen );
-use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index );
+use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( read_input_data );
@@ -1245,10 +1245,12 @@ sub read_input_data {
                 }
                 if ( $line =~ /^CHECK\s+(.+)$/ ) {
                     push @{$cur_rule->{'check'}}, $1;
+                    check_flow_rule_name_is_known( $ctx, 'CHECK', $1, $file, $current_line );
                     next;
                 }
                 if ( $line =~ /^DO\s+(.+)$/ ) {
                     push @{$cur_rule->{'do'}}, $1;
+                    check_flow_rule_name_is_known( $ctx, 'DO', $1, $file, $current_line );
                     next;
                 }
                 if ( $line =~ /^END_RULE$/ ) {
