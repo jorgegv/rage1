@@ -8,7 +8,7 @@
 # canonical ZX 128 file `mmap.inc` so existing call sites that omit
 # --mmap keep working byte-identically.
 
-set -e
+set -euo pipefail
 
 usage() {
     cat <<EOF >&2
@@ -121,8 +121,9 @@ SECTIONS=$( grep '; addr,' "$MAP_FILE" | cut -f2 -d\; | awk 'BEGIN{ FS = "," }; 
 
 errors=0
 for section in $SECTIONS; do
-    if ! grep -qi "section $section" "$MMAP_INC" ; then
+    if ! grep -qixF "$section" <<< "$DECLARED" ; then
         echo "** Section '$section' is not present in $MMAP_INC"
+        errors=$(( errors + 1 ))
     fi
 done
 
