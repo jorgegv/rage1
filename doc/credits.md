@@ -47,10 +47,9 @@ Repository: <https://github.com/jorgegv/rage1>
   Amstrad CPC family. RAGE1 no longer vendors cpctelera as a submodule.
   A small set of its low-level hardware-I/O primitives was **hand-translated**
   from `sdas` to z88dk `z80asm` and lives permanently in-tree under
-  `engine/src/cpc/` (`cpct_video.asm`,
-  `cpct_keyboard.asm`). Those files compile standalone under z88dk with **no
-  cpctelera library dependency**; their cpctelera attribution / credit headers
-  are kept verbatim.
+  `engine/src/cpc/` (`cpct_keyboard.asm`). That file compiles standalone under
+  z88dk with **no cpctelera library dependency**; its cpctelera attribution /
+  credit header is kept verbatim.
 - **Status**: The `external/cpctelera/` git submodule was **removed in
   Phase 4J R10** (reference-only, never compiled), together with the interim
   `gfx_cpctel` graphics backend and the `cpct_img2tileset` host asset converter.
