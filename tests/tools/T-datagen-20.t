@@ -35,7 +35,7 @@ use Test::More;
 
 my $GC   = 'game_config/Game.gdata';
 my $HERO = 'heroes/Hero.gdata';
-my $TODO_COMPILE = 'PATCH_BTILE/PATCH_SPRITE: a patched SEQUENCE is not compiled (END_BTILE/END_SPRITE skip it in a patch)';
+my $TODO_COMPILE = '#337: PATCH_BTILE/PATCH_SPRITE: a patched SEQUENCE is not compiled (END_BTILE/END_SPRITE skip it in a patch)';
 
 sub run_ok {
     my ( $name, $t ) = @_;
