@@ -135,6 +135,9 @@ my $ctx = RAGE::Datagen::Context->new(
     dataset_base_address => 0x5B00,
     codeset_base_address => 0xC000,
     codeset_valid_banks  => [ 6 ],
+    # errors found while reading the input (duplicate names), counted by
+    # run_consistency_checks
+    input_errors         => 0,
 );
 
 ######################################################

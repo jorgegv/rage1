@@ -301,6 +301,7 @@ sub check_game_config_is_valid {
 sub run_consistency_checks {
     my $ctx = shift;
     my $errors = 0;
+    $errors += $ctx->{input_errors};
     $errors += check_game_config_is_valid( $ctx );
     $errors += check_screen_sprites_are_valid( $ctx );
     $errors += check_screen_btiles_are_valid( $ctx );

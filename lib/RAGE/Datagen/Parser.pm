@@ -46,6 +46,17 @@ use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_in
 use Exporter 'import';
 our @EXPORT_OK = qw( read_input_data );
 
+# reports a name that is already in a name-to-index map: the map would be
+# silently overwritten
+sub check_name_is_new {
+    my ( $ctx, $kind, $name_to_index, $name, $file, $line ) = @_;
+    return if not defined( $name );
+    if ( exists( $name_to_index->{ $name } ) ) {
+        warn "$kind: $file, line $line: duplicate $kind name '$name'\n";
+        $ctx->{input_errors}++;
+    }
+}
+
 sub read_input_data {
     my $ctx = shift;
     # possible states: NONE, BTILE, SCREEN, SPRITE, HERO, GAME_CONFIG, RULE
@@ -208,6 +219,8 @@ sub read_input_data {
             } elsif ( $state eq 'BTILE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( $ctx, 'BTILE', $ctx->{btile_name_to_index}, $1, $file, $current_line )
+                        if not $btile_patching;
                     $cur_btile->{'name'} = $1;
                     next;
                 }
@@ -305,6 +318,8 @@ sub read_input_data {
             } elsif ( $state eq 'SPRITE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( $ctx, 'SPRITE', $ctx->{sprite_name_to_index}, $1, $file, $current_line )
+                        if not $sprite_patching;
                     $cur_sprite->{'name'} = $1;
                     next;
                 }
@@ -420,6 +435,8 @@ sub read_input_data {
             } elsif ( $state eq 'SCREEN' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( $ctx, 'SCREEN', $ctx->{screen_name_to_index}, $1, $file, $current_line )
+                        if not $screen_patching;
                     $cur_screen->{'name'} = $1;
                     next;
                 }
@@ -536,6 +553,7 @@ sub read_input_data {
                         map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
                         split( /\s+/, $args )
                     };
+                    check_name_is_new( $ctx, 'ITEM', $ctx->{item_name_to_index}, $item->{'name'}, $file, $current_line );
                     $item->{'screen'} = $cur_screen->{'name'};
                     my $item_index = scalar( @{ $ctx->{all_items} } );
                     push @{ $ctx->{all_items} }, $item;
@@ -1023,6 +1041,8 @@ sub read_input_data {
                         $item->{'required_items'} = 0;
                     }
 
+                    check_name_is_new( $ctx, 'CRUMB_TYPE', $ctx->{crumb_type_name_to_index}, $item->{'name'}, $file, $current_line );
+
                     # add the crumb type to the global list
                     my $index = scalar( @{ $ctx->{all_crumb_types} } );
                     push @{ $ctx->{all_crumb_types} }, $item;
@@ -1082,6 +1102,7 @@ sub read_input_data {
                     if ( not defined( $item->{'file'} ) ) {
                         die "TRACKER_SONG: $file, line $current_line: missing FILE argument\n";
                     }
+                    check_name_is_new( $ctx, 'TRACKER_SONG', $ctx->{game_config}->{'tracker'}{'song_index'} // {}, $item->{'name'}, $file, $current_line );
                     my $index = defined( $ctx->{game_config}->{'tracker'}{'songs'} ) ?
                         scalar( @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) : 0;
                     $item->{'song_index'} = $index;
