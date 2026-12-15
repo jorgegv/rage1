@@ -6,7 +6,7 @@
 # `import -window root` reliably captures the emulator, and xdotool can drive
 # cap32's own F3 screen dump.
 #
-# Usage:  cd tools/cpc-poc && ../cap32-shot.sh [DISKFILE] [CPC_RUN_NAME]
+# Usage:  cd <dir with the .dsk> && <rage1>/tools/cap32-shot.sh [DISKFILE] [CPC_RUN_NAME]
 #   DISKFILE     defaults to poc.dsk
 #   CPC_RUN_NAME defaults to POC  (the AMSDOS binary on the disk)
 set -euo pipefail
