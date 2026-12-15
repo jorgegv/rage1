@@ -1,14 +1,14 @@
 # `engine/src/cpc/` — translated cpctelera primitives
 
 Per the cross-platform plan **Option (b)** decision
-(`doc/multiplatform-plan/cpc-renderer.md` §4.2 / §6, Phase R1-5):
+(`doc/obsolete/multiplatform-plan/cpc-renderer.md` §4.2 / §6, Phase R1-5):
 cpctelera is **all `sdas`-dialect Z80 assembly**, and z88dk ships no
 `sdasz80` (its `z80asm` cannot parse `sdas`). So the CPC primitives RAGE1
 needs are **hand-translated `sdas` → z88dk-`z80asm`** and committed here,
 then built as ordinary engine asm by `zcc +cpc -compiler=sdcc`. cpctelera
 was vendored as the `external/cpctelera/` submodule (reference only, never
 compiled); that submodule was **removed at R10** (see
-`doc/multiplatform-plan/cpc-renderer.md` §0), leaving these hand-translations
+`doc/obsolete/multiplatform-plan/cpc-renderer.md` §0), leaving these hand-translations
 as the engine's only CPC primitives.
 
 Each translation is an LGPL-3.0-derived work (cpctelera © ronaldo /
@@ -39,7 +39,7 @@ Visible output is byte-identical; only the inner copy strategy differs.
 This is the cpc-renderer.md R-1 mitigation ("hand-write the equivalent
 z80asm from cpctelera's API docs"). These primitives were written for the
 interim CPC gfx backend, which was retired at R10 (the CPC graphics engine is
-now JSP — see `doc/multiplatform-plan/cpc-renderer.md` §0); the video/palette/
+now JSP — see `doc/obsolete/multiplatform-plan/cpc-renderer.md` §0); the video/palette/
 border primitives are still used by the JSP CPC backend (`gfx_jsp.c` `gfx_init`).
 
 **Note on `cpct_keyboard.asm` (IN6):** faithful translations (no behavioural

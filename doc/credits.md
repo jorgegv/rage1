@@ -55,7 +55,7 @@ Repository: <https://github.com/jorgegv/rage1>
   Phase 4J R10** (reference-only, never compiled), together with the interim
   `gfx_cpctel` graphics backend and the `cpct_img2tileset` host asset converter.
   RAGE1's CPC graphics engine is now JSP (see
-  `doc/multiplatform-plan/cpc-renderer.md`): byte-aligned CPC sprite libraries
+  `doc/obsolete/multiplatform-plan/cpc-renderer.md`): byte-aligned CPC sprite libraries
   cannot do 1-px horizontal movement, which is why a realtime-shift engine (JSP)
   was chosen instead. Only the translated `engine/src/cpc/` primitives remain.
 - **Pinned commit (when vendored)**: `662fc885adc3301205c87d2cd89462d67a64d809`
@@ -113,5 +113,3 @@ When adding, removing, or bumping a vendored third-party component:
    commit / version).
 2. Confirm the upstream licence file is preserved in-tree
    (`external/<component>/LICENSE` or equivalent).
-3. Cross-reference the change in the relevant phase doc under
-   `doc/multiplatform-plan/`.

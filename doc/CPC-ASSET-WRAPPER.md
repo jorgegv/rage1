@@ -18,8 +18,8 @@ This document records the exact interface between `datagen.pl` and the wrapper,
 the output paths, and how cpctelera's variable-naming conventions feed into
 `build/generated/cpc/`.
 
-See also `doc/multiplatform-plan/README.md §5.1` and
-`doc/multiplatform-plan/assets.md Phase A5` for the architectural rationale.
+See also `doc/obsolete/multiplatform-plan/README.md §5.1` and
+`doc/obsolete/multiplatform-plan/assets.md Phase A5` for the architectural rationale.
 
 ---
 

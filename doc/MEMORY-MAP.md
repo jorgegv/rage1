@@ -71,7 +71,7 @@ Note: contended banks: 1,3,5,7; non-contended: 0,2,4,6.
 The z88dk link step is driven by `mmap.inc`, a `--mmap`-style file that
 lists every section the linker has to know about and the memory regions
 they belong to. Across the supported platforms RAGE1 follows this
-policy (see `doc/multiplatform-plan/banking.md` §B3 for the long form):
+policy (see `doc/obsolete/multiplatform-plan/banking.md` §B3 for the long form):
 
 - **ZX 128** keeps the canonical `mmap.inc` at the repo root verbatim.
   This file (248 lines, ~97 declared sections) encodes the resident /

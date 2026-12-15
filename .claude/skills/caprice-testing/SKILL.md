@@ -102,6 +102,6 @@ screen shows your output (ran) vs the banner (crashed/never ran).
 `tools/cpc-poc/` (`main.c` + `Makefile`) is the worked example from Phase 4 R2:
 mode-1 init + palette + 4 lines of text via the translated primitives. Committed
 evidence: `tools/cpc-poc/r2-poc-mode1-text.png`. Cross-refs:
-`doc/multiplatform-plan/cpc-renderer.md` (R2 outcome + §4.2/§6),
+`doc/obsolete/multiplatform-plan/cpc-renderer.md` (R2 outcome + §4.2/§6),
 `engine/src/cpc/README.md`. Durable facts also in the auto-memories
 `project_cpc_poc_findings` and `project_build_nondeterminism`.
