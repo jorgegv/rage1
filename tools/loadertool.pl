@@ -193,11 +193,12 @@ sub sanity_check_sub_binaries {
     # decompressed over the loader or the main binary.  A swapped SUB is
     # moved to its ORG range only while it runs: that range must not hit the
     # running loader, but it may cover the main binary, which the swap back
-    # restores
+    # restores.  (ZX targets: the CPC loaders load no SUBs yet)
+    my $is_zx = ( get_zx_target() eq '48' or get_zx_target() eq '128' );
     my $loader_start = ( get_zx_target() eq '48' ? $loader_org_48 : $loader_org_128 );
-    my $main_start = get_main_code_start();
-    my $main_end = $main_start + get_main_bin_size();
-    foreach my $sub_name ( keys %$bins ) {
+    my $main_start = $is_zx ? get_main_code_start() : 0;
+    my $main_end = $is_zx ? $main_start + get_main_bin_size() : 0;
+    foreach my $sub_name ( $is_zx ? keys %$bins : () ) {
         my $sub = $bins->{ $sub_name };
         my $load_end = $sub->{'load_address'} + ( $sub->{'compress'} ? $sub->{'compressed_size'} : $sub->{'size'} );
         my $org_end = $sub->{'org_address'} + $sub->{'size'};
@@ -218,49 +219,13 @@ sub sanity_check_sub_binaries {
 }
 
 # the build target comes from the -t option: the Makefile that builds the
-# game (Makefile-48 or Makefile-128) passes its own target, which may be a
-# forced one (build48/build128), not the ZX_TARGET of the game config
+# game (Makefile-zx48 or Makefile-zx128) passes its own target, which may be
+# a forced one (build48/build128), not the ZX_TARGET of the game config.
+# T1-10/T2-5/T3-6: --platform <zx48|zx128|cpc-flat|cpc-banked> is the same
+# choice by platform name (zx48 = -t 48, zx128 = -t 128)
 my $zx_target;
 sub get_zx_target {
-    # T1-10: --platform CLI override beats the game's declared default.
-    # T2-5: cpc-flat is a valid platform token; return it as-is.
-    if ( defined( $opt_platform ) ) {
-        my $p = lc( $opt_platform );
-        return '48'      if $p eq 'zx48';
-        return '128'     if $p eq 'zx128';
-        return 'cpc-flat' if $p eq 'cpc-flat';
-        return 'cpc-banked' if $p eq 'cpc-banked';
-        # Any other value would have died at option-parse time.
-    }
-    open GAME_CONFIG, $game_config_name or
-        die "** Error: could not open $game_config_name for reading\n";
-    while ( my $line = <GAME_CONFIG> ) {
-        chomp( $line );
-        $line =~ s/^\s*//g;         # remove leading blanks
-        $line =~ s/\/\/.*$//g;      # remove comments (//...)
-        $line =~ s/\s*$//g;         # remove trailing blanks
-        next if $line eq '';                # ignore blank lines
-        # T2-5: cpc464 maps to cpc-flat loader template.
-        if ( $line =~ /^PLATFORM\s+cpc464$/ ) {
-            return 'cpc-flat';
-        }
-        # T3-6: cpc6128 maps to the cpc-banked loader template.
-        if ( $line =~ /^PLATFORM\s+cpc6128$/ ) {
-            return 'cpc-banked';
-        }
-        # A1 follow-up: accept the new PLATFORM directive (zx48|zx128) and
-        # map it back to the legacy 48|128 internal token. Mirrors the
-        # Makefile.common resolution and datagen.pl's PLATFORM parser.
-        if ( $line =~ /^PLATFORM\s+zx(48|128)$/ ) {
-            return $1;
-        }
-        # ZX_TARGET is a permanent silent alias for PLATFORM (README §5.6).
-        if ( $line =~ /^ZX_TARGET\s+(\w+)$/ ) {
-            # ARG1=val1 ARG2=va2 ARG3=val3...
-            return $1;
-        }
-    }
-    return '48'; # default
+    return $zx_target;
 }
 
 sub get_gfx_backend {
@@ -286,6 +251,39 @@ sub get_gfx_backend {
 sub get_main_bin_size {
     my @stat_results = stat( $main_bin_filename );
     return $stat_results[7];
+}
+
+# get the address where the main binary is loaded and run (ZX targets)
+sub get_main_code_start {
+    if ( get_zx_target eq '128' ) {
+        # 128K interrupt config is the same for both sprite engines
+        my $int_key = 'interrupts_128';
+        return ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
+            hex( $cfg->{ $int_key }{'base_code_address'} ) :
+            $cfg->{ $int_key }{'base_code_address'}
+        );
+    } else {
+        return 0x5f00;
+    }
+}
+
+# check that the assembled loader, and the stack it keeps below the main
+# start, fit between the loader ORG and the main start: the loader loads
+# the main binary right after itself (#273)
+sub check_loader_size {
+    my $bin = shift;
+    my $size = ( stat( $bin ) )[7];
+    defined( $size ) or
+        die "** Error: could not stat $bin\n";
+    my $org = ( get_zx_target() eq '48' ? $loader_org_48 : $loader_org_128 );
+    my $stack = ( get_zx_target() eq '48' ? $loader_stack_48 : $loader_stack_128 );
+    my $main_start = get_main_code_start();
+    my $room = $main_start - $org;
+    if ( $size + $stack > $room ) {
+        die sprintf( "** Error: the ASM loader does not fit below the main binary: %d bytes of loader at 0x%04X plus %d bytes of stack need %d bytes, but the main binary starts at 0x%04X, %d bytes after the loader ORG (%d bytes over)\n",
+            $size, $org, $stack, $size + $stack, $main_start, $room, $size + $stack - $room );
+    }
+    return 1;
 }
 
 ###############################################################################
@@ -341,7 +339,8 @@ sub _template_path {
     my ( $zx_target, $stem ) = @_;
     my $dir = $loader_template_dir{ $zx_target }
         or die "** Error: no loader template directory for ZX target '$zx_target'\n";
-    return "$dir/$stem";
+    # relative to the RAGE1 tree this tool is in, not to the working directory
+    return "$FindBin::Bin/../$dir/$stem";
 }
 
 sub _load_template {
@@ -564,19 +563,7 @@ sub generate_assembler_loader {
         ( $zx_target eq '48' ? $loader_org_48 : $loader_org_128 ) );
 
     # main code start address
-    my $main_code_start;
-    if ( $zx_target eq '128' ) {
-        # 128K interrupt config is the same for both sprite engines
-        my $int_key = 'interrupts_128';
-        $main_code_start = sprintf( '0x%04x',
-            ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
-                hex( $cfg->{ $int_key }{'base_code_address'} ) :
-                $cfg->{ $int_key }{'base_code_address'}
-            )
-        );
-    } else {
-        $main_code_start = '0x5f00';
-    }
+    my $main_code_start = sprintf( '0x%04x', get_main_code_start );
     my $main_size = get_main_bin_size;
 
     # build dynamic blocks (each block ends '\n\n' so substituted output
@@ -619,29 +606,45 @@ sub generate_assembler_loader {
 # -i and -o: input bin dir and output file
 # -t: build target, 48 or 128
 # -s: add instructions to load an initial SCREEN$ (optional)
-# T1-10: --platform <zx48|zx128> (canonical CLI override). When absent,
-# the platform is resolved from the PLATFORM/ZX_TARGET directive in the
-# game's .gdata (the A1 follow-up flow, see get_zx_target). CPC values
-# are rejected with 'not yet implemented' (Phase T2 brings them up).
-# ($opt_platform declared file-level near top so subs can read it.)
+# -c: check that the assembled loader fits below the main binary, instead of
+#     generating it (#273)
+# T1-10: --platform <zx48|zx128|cpc-flat|cpc-banked>: the target by platform
+# name, instead of -t (zx48 = -t 48, zx128 = -t 128); -c is for ZX targets
+# only.  ($opt_platform declared file-level near top.)
+my $usage = "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n" .
+    "       $0 -c <asm_loader_bin> -t <48|128>\n" .
+    "       (--platform <zx48|zx128|cpc-flat|cpc-banked> may replace -t)\n";
+my %platform_target = ( 'zx48' => '48', 'zx128' => '128', 'cpc-flat' => 'cpc-flat', 'cpc-banked' => 'cpc-banked' );
+
 GetOptions( 'platform=s' => \$opt_platform ) or
-    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> [-s] [--platform <zx48|zx128|cpc-flat|cpc-banked>]\n";
+    die $usage;
+
+our( $opt_i, $opt_o, $opt_t, $opt_s, $opt_c );
+getopts("i:o:t:sc:");
+
+( not defined( $opt_t ) or $opt_t eq '48' or $opt_t eq '128' ) or
+    die $usage;
 
 if ( defined( $opt_platform ) ) {
     my $p = lc( $opt_platform );
-    # T2-5: cpc-flat supported.  T3-6/B7 step 9: cpc-banked supported.
-    if ( $p ne 'zx48' and $p ne 'zx128' and $p ne 'cpc-flat' and $p ne 'cpc-banked' ) {
-        if ( $p =~ /^cpc/ ) {
-            die "** Error: loadertool.pl --platform $opt_platform: accepted CPC platforms are 'cpc-flat' | 'cpc-banked'.\n";
-        }
+    defined( $platform_target{ $p } ) or
         die "** Error: loadertool.pl --platform $opt_platform: accepted values are zx48 | zx128 | cpc-flat | cpc-banked.\n";
-    }
+    ( not defined( $opt_t ) or $opt_t eq $platform_target{ $p } ) or
+        die "** Error: loadertool.pl: -t $opt_t and --platform $opt_platform name different targets\n";
+    $opt_t = $platform_target{ $p };
 }
 
-our( $opt_i, $opt_o, $opt_s );
-getopts("i:o:s");
-( defined( $opt_i ) and defined( $opt_o ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> [-s] [--platform <zx48|zx128|cpc-flat|cpc-banked>]\n";
+( defined( $opt_t ) and ( defined( $opt_c ) or ( defined( $opt_i ) and defined( $opt_o ) ) ) ) or
+    die $usage;
+( not defined( $opt_c ) or $opt_t eq '48' or $opt_t eq '128' ) or
+    die $usage;
+
+$zx_target = $opt_t;
+
+if ( defined( $opt_c ) ) {
+    check_loader_size( $opt_c );
+    exit 0;
+}
 
 my $loading_screen = $opt_s;
 
