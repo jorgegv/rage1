@@ -423,7 +423,7 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled
 - [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay
 - [ ] 6.4 Mode 0 imask
-- [ ] 6.5 Byte-aligned "fast" variants of modes 2, 1 and 0
+- [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
 - [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX
 - [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint
 
@@ -466,9 +466,12 @@ Numbers are kept from draft 1.
 | D10 | Old decisions the old code did not follow | All four still wanted: Vortex2 on CPC, tracker on a 48K ZX with AY, `input_inkey()` removed, controller types split per platform (tasks 4.5-4.8) |
 | D11 | Loading media | Disc only for now; tape is optional task 8.1 |
 | D12a | Engine speed pass | Kept as a full phase for both machines (phase 7) |
-| D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask, then the byte-aligned variants |
+| D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask (byte-aligned variants dropped, D15) |
 | D13 | Left-overs brought by the merge | Old plan documents moved to `doc/obsolete/`; dead code, proof-of-concept tools and spikes deleted |
 | D14 | `default_jsp` on CPC before banking | A 48K-style variant on `cpc464` in phase 4 (task 4.10); the full 128K game stays in phase 5 (task 5.11) |
+| D15 | 2.12 checkpoint, decided ahead (owner, 2026-12-15) | CPC should not be much slower than ZX: JSP's speeds on the two machines are in the same ballpark. RAGE1 uses the pixel-positioned modes only; the byte-aligned modes are dropped (negligible gain in JSP, and they complicate RAGE1's design). If CPC is slow, the lever is phase 7 |
+| D16 | 3.6 checkpoint, decided ahead (owner, 2026-12-15) | Maps F2 and F3 are not expected to be needed at first; F3's JSP change (per-mode table packing) is worth having anyway |
+| D17 | Map for 128K (owner, 2026-12-15) | Spike 5.1 ends with the owner's own assessment; the run stops there |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
@@ -485,7 +488,7 @@ packing for map F3, a fixed-palette option in the asset tool).
   catch them on ZX. Nothing catches them on CPC until phase 2 runs a game.
 - **Speed.** JSP's own numbers suggest a CPC game will update every 2 frames or
   slower with a handful of sprites. Task 2.12 measures a real game; if it is
-  too slow, the byte-aligned modes or the speed phase (7) are the levers.
+  too slow, the speed phase (7) is the lever (byte-aligned modes dropped, D15).
 - **JSP's CPC code is days old.** Expect to find JSP defects; each goes to JSP
   as an issue and comes back as a new tag.
 - **Memory with 4 colours.** Graphics double in size; the imask modes halve
