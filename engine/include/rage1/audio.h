@@ -35,8 +35,9 @@
 // All engine code is encouraged to use these audio_* names.  Each
 // backend-specific header (audio_zx_beeper.h, audio_zx_ay.h,
 // audio_cpc_ay.h) provides the backend-side declarations and the
-// inline static-redirect aliases over today's beeper_* / tracker_*
-// symbols (kept callable indefinitely per README §5.6).
+// audio_* aliases: on ZX, macros redirecting to today's beeper_* /
+// tracker_* symbols (kept callable indefinitely per README §5.6); on
+// CPC, mostly static inline functions.
 //
 // Two independent backend axes:
 //
