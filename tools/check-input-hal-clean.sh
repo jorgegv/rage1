@@ -3,7 +3,7 @@
 # tools/check-input-hal-clean.sh
 #
 # Phase IN3-5 of the cross-platform input HAL refactor
-# (doc/multiplatform-plan/input.md §5 Phase IN3).
+# (doc/obsolete/multiplatform-plan/input.md §5 Phase IN3).
 #
 # Purpose: enforce that the engine source under engine/src/,
 # engine/banked_code/, engine/lowmem/, and engine/include/ talks to

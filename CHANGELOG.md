@@ -8,7 +8,7 @@
   renamed to `GFX_BACKEND`. The old `SPRITE_ENGINE` spelling is
   **accepted indefinitely as a silent alias** — old `.gdata` files
   keep working forever with no warning, per
-  `doc/multiplatform-plan/gfx.md` §5.6. No removal is scheduled.
+  `doc/obsolete/multiplatform-plan/gfx.md` §5.6. No removal is scheduled.
 - The Makefile variable `BUILD_SPRITE_ENGINE` was renamed to
   `BUILD_GFX_BACKEND` and the engine `#ifdef` macro
   `BUILD_FEATURE_SPRITE_ENGINE_*` was renamed to

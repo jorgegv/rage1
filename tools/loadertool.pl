@@ -239,7 +239,7 @@ sub get_gfx_backend {
         next if $line eq '';
         # Accept both the new GFX_BACKEND keyword and the legacy
         # SPRITE_ENGINE alias (silent, indefinite — per
-        # doc/multiplatform-plan/gfx.md §5.6 / README §5.6).
+        # doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
         if ( $line =~ /^(?:GFX_BACKEND|SPRITE_ENGINE)\s+(\w+)$/i ) {
             return lc($1);
         }

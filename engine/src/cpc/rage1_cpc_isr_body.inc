@@ -9,7 +9,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; SHARED RAGE1-owned IM1 interrupt handler body — included by both CPC modes.
-;; Full design: doc/multiplatform-plan/cpc-interrupts.md.
+;; Full design: doc/obsolete/multiplatform-plan/cpc-interrupts.md.
 ;;
 ;; This file carries ONLY the handler code; the enclosing SECTION (i.e. where the
 ;; handler is placed in memory) is supplied by the per-target wrapper that

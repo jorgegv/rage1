@@ -4,8 +4,8 @@ CPC-6128-banked counterpart of `engine/banked_code/128/`.
 
 This directory holds the engine sources that compile into the cpc-banked
 **banked-code** binary (resident in RAM 4, mapped into the `0x4000` swap window
-on demand — see `doc/multiplatform-plan/banking.md` §6 and
-`doc/multiplatform-plan/management/cpc-banked-bringup.md` DC3-A).
+on demand — see `doc/obsolete/multiplatform-plan/banking.md` §6 and
+`doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md` DC3-A).
 
 Per DC3-A (measure-and-iterate) the ZX128 `lowmem`/`banked` split is mirrored
 here as the starting point: build, measure page-A usage, then offload more

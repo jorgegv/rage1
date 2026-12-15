@@ -1,6 +1,6 @@
 ;;
 ;; RAGE1 - Arkos2 AKG player — SHARED canonical copy (Phase AU4-4 of
-;; doc/multiplatform-plan/audio.md).
+;; doc/obsolete/multiplatform-plan/audio.md).
 ;;
 ;; This is the single, canonical copy of the Arkos2 AKG player asm, used by
 ;; both the ZX (audio_zx_ay) and — eventually (AU5) — the CPC (audio_cpc_ay)
@@ -1544,7 +1544,7 @@ ELSE
 ;; CPC PSG register output — Phase AU5 (real CPC audio).
 ;;
 ;; Translated BYTE-FOR-FUNCTION from the canonical Arkos Tracker 2 AKG player
-;; (PLY_AKG_HARDWARE_CPC branch of misc/au-spike/PlayerAkg.asm) into z88dk
+;; (PLY_AKG_HARDWARE_CPC branch of misc/experiments/arkos/binary-tests/PlayerAkg.asm) into z88dk
 ;; z80asm syntax. The CPC has no AY ports; the PSG is driven through the 8255
 ;; PPI:
 ;;   - PPI port A  (#F4xx) carries the register number / data byte.

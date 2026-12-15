@@ -15,7 +15,7 @@
 ## the +cpc toolchain to a bootable .dsk, proving the cpc6128 plumbing. The
 ## banking machinery (bank-switch primitive, datasets, codesets, banks, the
 ## bank-aware asmloader — modelled on Makefile-zx128) lands in Phase B6/B7; see
-## doc/multiplatform-plan/management/cpc-banked-bringup.md.
+## doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md.
 ##
 ## Key differences from the ZX builds:
 ##   - ZCC_TARGET=+cpc  (not +zx)
@@ -48,7 +48,7 @@ ZCC_TARGET		= +cpc
 
 # ---- Shape A memory map, sourced from etc/rage1-config.yml via yq -----------
 # Single source of truth for the cpc-banked resident map
-# (doc/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66).  These
+# (doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66).  These
 # vars are injected below as C (-D) / asm (-Ca-D) #defines that the consumers
 # (JSP jsp_data.c, the linker mmap) read.  MUST be set BEFORE `-include
 # Makefile.common` so JSP_CPC_CFLAGS picks up JSP_REGISTER_SP.
@@ -640,7 +640,7 @@ section-check-cpc:
 	## dataset bank may be paged into 0x4000-0x7FFF, so the WHOLE IRQ path MUST link
 	## below 0x4000 (page A, always mapped).  The ISR + state are pinned there by the
 	## custom mmap (code_crt_common); the C body + callees land in code_compiler by link
-	## order, so assert their addresses here (see doc/multiplatform-plan/cpc-interrupts.md).
+	## order, so assert their addresses here (see doc/obsolete/multiplatform-plan/cpc-interrupts.md).
 	## Only full-engine / ISR-linking builds carry these symbols; the no-banking smoke
 	## games (cpc-hello-banked, cpc-bswitch-test) do not link the ISR, so a symbol ABSENT
 	## from the map is skipped (a real engine build that linked the ISR always has it —
