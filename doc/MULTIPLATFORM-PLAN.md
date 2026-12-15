@@ -337,7 +337,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 
 - [x] 1.1 Merge `cpc_banked_bringup` into a sub-issue branch of the epic; resolve the 27 textual conflicts, taking `main`'s tests and JSP v0.3.0 (#322: afcc7232, 90e0062e)
 - [x] 1.2 Makefiles: `RAGE1_OUT_DIR`, `jsp-check`, registry size and the test-suite include carried into the per-platform Makefile family (#323: 65c5bd5b)
-- [ ] 1.3 Datagen: `main`'s fixes (62 commits, about 30 changes) re-applied in the `lib/RAGE/Datagen` modules, checked by the 18 datagen tool tests
+- [x] 1.3 Datagen: `main`'s fixes (62 commits, about 30 changes) re-applied in the `lib/RAGE/Datagen` modules, checked by the 18 datagen tool tests (#324: 342404a3)
 - [x] 1.4 `loadertool.pl`, `banktool.pl`, `lowmemsym.pl`, `check_mmap_sections.sh`: `main`'s changes re-applied in the branch's versions; one definition of the codeset banks in the config file (#325: 06f98513)
 - [ ] 1.5 Engine clashes settled one by one (`cell_to_pixel_coord` type, `hero.c`, `flow.c`, `game_loop.c`, `main.c`, `collision.c`, `enemy.h`)
 - [x] 1.6 `gfx_jsp` for ZX taken from `main` (per-cell clipping, written contract); its old CPC part removed until phase 2 (#327: 907a3ff2)
