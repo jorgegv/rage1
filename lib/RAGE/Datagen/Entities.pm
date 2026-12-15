@@ -35,9 +35,25 @@ use RAGE::Datagen::Util qw( optional_hex_decode );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
-    validate_and_compile_hero generate_hero generate_bullets
+    validate_and_compile_hero validate_hero_lives generate_hero generate_bullets
     generate_items generate_crumb_types
 );
+
+# LIVES checks, also run after a PATCH_HERO (which may replace LIVES)
+sub validate_hero_lives {
+    my ( $ctx, $hero ) = @_;
+    # LIVES MAX_LIVES: optional, 1..255, default 255; INC_LIVES saturates at
+    # it, and the initial NUM_LIVES must not exceed it (#175)
+    my $max_raw = exists( $hero->{'lives'}{'max_lives'} ) ? ( $hero->{'lives'}{'max_lives'} // '' ) : 255;
+    my $max_lives = optional_hex_decode( $max_raw );
+    ( $max_lives =~ /^\d+$/ and $max_lives >= 1 and $max_lives <= 255 ) or
+        die "HERO: LIVES MAX_LIVES must be a number in 1..255, not '$max_raw'\n";
+    my $num_lives = optional_hex_decode( $hero->{'lives'}{'num_lives'} // '' );
+    ( $num_lives =~ /^\d+$/ and $num_lives <= $max_lives ) or
+        die "HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES ($max_lives), not '" .
+            ( $hero->{'lives'}{'num_lives'} // '' ) . "'\n";
+    $hero->{'lives'}{'max_lives'} = $max_lives + 0;
+}
 
 sub validate_and_compile_hero {
     my $ctx = shift;
@@ -63,17 +79,7 @@ sub validate_and_compile_hero {
     defined( $hero->{'vstep'} ) or
         die "Hero has no VSTEP\n";
 
-    # LIVES MAX_LIVES: optional, 1..255, default 255; INC_LIVES saturates at
-    # it, and the initial NUM_LIVES must not exceed it (#175)
-    my $max_raw = exists( $hero->{'lives'}{'max_lives'} ) ? ( $hero->{'lives'}{'max_lives'} // '' ) : 255;
-    my $max_lives = optional_hex_decode( $max_raw );
-    ( $max_lives =~ /^\d+$/ and $max_lives >= 1 and $max_lives <= 255 ) or
-        die "HERO: LIVES MAX_LIVES must be a number in 1..255, not '$max_raw'\n";
-    my $num_lives = optional_hex_decode( $hero->{'lives'}{'num_lives'} // '' );
-    ( $num_lives =~ /^\d+$/ and $num_lives <= $max_lives ) or
-        die "HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES ($max_lives), not '" .
-            ( $hero->{'lives'}{'num_lives'} // '' ) . "'\n";
-    $hero->{'lives'}{'max_lives'} = $max_lives + 0;
+    validate_hero_lives( $ctx, $hero );
 
     # ensure DAMAGE_MODE is always defined
     # remember LIVES are handled separately for compatibility

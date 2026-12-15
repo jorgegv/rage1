@@ -39,7 +39,7 @@ use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
-use RAGE::Datagen::Entities qw( validate_and_compile_hero );
+use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
 use RAGE::Datagen::Screens qw( validate_screen compile_screen );
 use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known );
 
@@ -748,7 +748,9 @@ sub read_input_data {
                         validate_and_compile_hero( $ctx, $ctx->{hero} );
                     } else {
                         # A2-4: PATCH_HERO — hero already validated/compiled
-                        # at first load; skip re-validation.
+                        # at first load; skip re-validation, except LIVES,
+                        # which the patch may have replaced (#175)
+                        validate_hero_lives( $ctx, $ctx->{hero} );
                         $hero_patching = 0;
                     }
                     $state = 'NONE';
