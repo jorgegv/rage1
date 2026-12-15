@@ -121,9 +121,18 @@ ti_src_key() {
         sha256sum | cut -d' ' -f1
 }
 
-# ti_target <game dir>: 48 or 128, from the first ZX_TARGET line (as the Makefiles)
+# ti_target <game dir>: 48 or 128, as the Makefiles read it: the first
+# PLATFORM line (zx48 or zx128; nothing for another platform), else the first
+# ZX_TARGET line (the legacy alias)
 ti_target() {
-    grep -hE 'ZX_TARGET.+(48|128)$' "$1"/game_data/game_config/*.gdata 2>/dev/null | head -1 | awk '{print $2}'
+    local p
+    p=$(grep -hE '^[[:space:]]*PLATFORM[[:space:]]+[A-Za-z0-9_]+[[:space:]]*$' "$1"/game_data/game_config/*.gdata 2>/dev/null |
+        head -1 | awk '{print tolower($2)}') || true
+    if [ -n "$p" ]; then
+        case "$p" in zx48) echo 48 ;; zx128) echo 128 ;; esac
+        return 0
+    fi
+    grep -hE 'ZX_TARGET.+(48|128)$' "$1"/game_data/game_config/*.gdata 2>/dev/null | head -1 | awk '{print $2}' || true
 }
 
 # ti_endgame <game dir> <out>: endgame.jds, the verdict points of the game's
@@ -203,7 +212,7 @@ ti_build() {
     fi
     target=$(ti_target "$gdir")
     if [ "$target" != 48 ] && [ "$target" != 128 ]; then
-        ti_fail "$gdir: no ZX_TARGET 48|128 line"; return
+        ti_fail "$gdir: no PLATFORM zx48|zx128 (or ZX_TARGET 48|128) line"; return
     fi
     if ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL \
             tests/lib/offsets.sh "$target" "$cache" >>"$cache/build.log" 2>&1; then
