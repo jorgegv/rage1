@@ -6,8 +6,8 @@
 # of commit 4b345ca in the pinned container
 # zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
 # (z88dk v22110), run in JNEXT 1.5.1, 2026-12-08 (#257); default_jsp and
-# minimal_jsp from one build of b569c16a (JSP v0.2.1) there, run in
-# JNEXT 1.5.1, 2026-12-13 (#310).
+# minimal_jsp from one build of c7f9a45b (JSP v0.3.0) there, run in
+# JNEXT 1.5.0, 2026-12-15 (#320).
 # Except: the worst loop pass of some games still takes one of two values
 # depending on the code layout, which changes between commits and between
 # toolchains (the host's z88dk v23854 hits the upper value on default and
@@ -36,11 +36,11 @@ blobs         4525470  103452
 crumbs        3834621   92024
 damage_mode   2608227   81973
 default       4815481   97009
-default_jsp   5727588  194734
+default_jsp   5281000  111234
 get_weapon    4059018   96795
 mapgen        1226046   30061
 minimal        560366   35719
-minimal_jsp   1724452   75519
+minimal_jsp   1369637   40847
 monochrome    4140895   93729
 sub_bufs_128   551192   35781
 sub_bufs_48    561473   34997
