@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help regression check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_cpc build-minimal_audio_cpc build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_cpc build-minimal_audio_cpc build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -552,19 +552,9 @@ check-input-hal:
 
 ###############################################
 ##
-## SCREENSHOT REGRESSION
+## TEST SUITE (tests/Makefile, doc/testing/TEST-PLAN.md)
 ##
 ###############################################
-
-# Run the JNEXT-driven screenshot regression suite over every game under
-# tests/00regression/. Each <game>/test.conf is built (clean + make build
-# target_game=...) and compared against its checked-in reference.png.
-#
-# See tests/00regression/README.md for prerequisites (JNEXT binary, SD-card
-# image, ImageMagick `compare`) and for the workflow to add or refresh
-# baselines.
-regression:
-	bash tests/00regression/regression.sh
 
 include tests/Makefile
 
