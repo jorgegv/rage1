@@ -45,6 +45,9 @@ MAIN_BSS_START=$( map_data $MAIN_MAP | grep -E '^__bss_compiler_head' | awk '{pr
 MAIN_BSS_END=$( map_data $MAIN_MAP | grep -E '^__bss_stdlib_tail' | awk '{print $3}' | hex2dec)
 MAIN_CODE_START=$( map_data $MAIN_MAP | grep -E '^__code_compiler_head' | awk '{print $3}' | hex2dec )
 MAIN_CODE_END=$( map_data $MAIN_MAP | grep -E '^__code_user_tail' | awk '{print $3}' | hex2dec )
+# self-modifying code (smc_* sections, placed after the code; JSP v0.3.0 has some)
+MAIN_SMC_START=$( map_data $MAIN_MAP | grep -E '^__smc_jump_vectors_head' | awk '{print $3}' | hex2dec )
+MAIN_SMC_END=$( map_data $MAIN_MAP | grep -E '^__smc_user_tail' | awk '{print $3}' | hex2dec )
 STARTUP_START=$( map_data $MAIN_MAP | grep -E '^__Start' | awk '{print $3}' | hex2dec )
 STARTUP_END=$(( MAIN_DATA_START - 1 ))
 
@@ -72,10 +75,12 @@ printf "  %-12s  \$%04x  \$%04x  %5d\n" startup $STARTUP_START $STARTUP_END $(( 
 printf "  %-12s  \$%04x  \$%04x  %5d\n" data $MAIN_DATA_START $MAIN_DATA_END $(( MAIN_DATA_END - MAIN_DATA_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" bss $MAIN_BSS_START $MAIN_BSS_END $(( MAIN_BSS_END - MAIN_BSS_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" code $MAIN_CODE_START $MAIN_CODE_END $(( MAIN_CODE_END - MAIN_CODE_START ))
+printf "  %-12s  \$%04x  \$%04x  %5d\n" smc $MAIN_SMC_START $MAIN_SMC_END $(( MAIN_SMC_END - MAIN_SMC_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" $SPRITE_DATA_LABEL $SPRITE_START $SPRITE_END $(( SPRITE_END - SPRITE_START + 1 ))
 echo
 
-TOTAL=$(( MAIN_CODE_END - 16384 + 1 + SPRITE_END - SPRITE_START + 1))
+# the smc sections end the main binary
+TOTAL=$(( MAIN_SMC_END - 16384 + 1 + SPRITE_END - SPRITE_START + 1))
 # jspdata ends at 0xFFFF; UPPER_BOUND is the byte after SPRITE_END
 UPPER_BOUND=$(( SPRITE_END + 1 ))
 printf "$GREEN  TOTAL                      %6d  $RESET\n" $TOTAL
