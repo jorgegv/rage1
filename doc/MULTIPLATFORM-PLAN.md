@@ -327,7 +327,7 @@ checkpoint that ends the phase before them.
 - [x] 0.1 Route decided: integrate the old branch (owner, 2026-12-15)
 - [x] 0.2 Owner answered the decisions in section 7 (2026-12-15)
 - [x] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
-- [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336)
+- [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336); phases 2 and 3 filed too (#338-#355)
 - [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests
 
 ### Phase 1: integrate `cpc_banked_bringup` with `main` (L)
@@ -343,7 +343,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [x] 1.6 `gfx_jsp` for ZX taken from `main` (per-cell clipping, written contract); its old CPC part removed until phase 2 (#327: 907a3ff2)
 - [x] 1.7 The broken 6128 memory-map commits backed out to the last map that drew (a392d15c); CPC targets left out of `all-test-builds` for now (#328: 4d49bc65)
 - [x] 1.8 Old test framework `tests/00regression` and the old CI workflow removed in favour of `main`'s tiers; its Caprice32 script kept (#329: 65c5bd5b)
-- [ ] 1.9 Tool tests adapted: golden files regenerated and each difference reviewed; test sandboxes know the per-platform Makefile and linker-map names
+- [x] 1.9 Tool tests adapted: golden files regenerated and each difference reviewed; test sandboxes know the per-platform Makefile and linker-map names (#330: 5a15f4d9)
 - [x] 1.10 **Gate 1:** every ZX test game builds and tier T is green; report the number and kind of design clashes found; owner decides go or stop (#331: 5a15f4d9, owner go 2026-12-15)
 - [ ] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros
 - [ ] 1.12 Tiers B, U, I and P green on ZX
@@ -355,29 +355,29 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 
 Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 
-- [ ] 2.1 `Makefile-cpc-flat` moved to JSP v0.3.0: `lib/cpc` sources, mode flags, stack at `0xA000`
-- [ ] 2.2 CPC part of `gfx_jsp` rewritten for v0.3.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init`
-- [ ] 2.3 Memory map F1 in the config file; link-map range check; `make mem` report for CPC
-- [ ] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use
-- [ ] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO`
-- [ ] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged
-- [ ] 2.7 Text on CPC: firmware font copied from the lower ROM at boot (a font file if that proves impractical), glyph registration, print path with colour codes ignored
-- [ ] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC
-- [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired
-- [ ] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting
-- [ ] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check
-- [ ] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint
+- [ ] 2.1 `Makefile-cpc-flat` moved to JSP v0.3.0: `lib/cpc` sources, mode flags, stack at `0xA000` (#338)
+- [ ] 2.2 CPC part of `gfx_jsp` rewritten for v0.3.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init` (#339)
+- [ ] 2.3 Memory map F1 in the config file; link-map range check; `make mem` report for CPC (#340)
+- [ ] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use (#341)
+- [ ] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO` (#342)
+- [ ] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged (#343)
+- [ ] 2.7 Text on CPC: firmware font copied from the lower ROM at boot (a font file if that proves impractical), glyph registration, print path with colour codes ignored (#344)
+- [ ] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC (#345)
+- [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired (#346)
+- [ ] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting (#347)
+- [ ] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348)
+- [ ] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349)
 
 ### Phase 3: 4-colour mode 1 (M)
 
 Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
-- [ ] 3.1 The branch's mode 1 packer checked byte for byte against JSP v0.3.0's `gfxgen.pl --platform cpc --mode 1` (its old tests name a tool that no longer exists)
-- [ ] 3.2 Cell-size-aware btile dedupe for 16-byte cells
-- [ ] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper
-- [ ] 3.4 Character set expanded to 16-byte glyphs
-- [ ] 3.5 PNG art with more than two pens per cell, for btiles and sprites
-- [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint
+- [ ] 3.1 The branch's mode 1 packer checked byte for byte against JSP v0.3.0's `gfxgen.pl --platform cpc --mode 1` (its old tests name a tool that no longer exists) (#350)
+- [ ] 3.2 Cell-size-aware btile dedupe for 16-byte cells (#351)
+- [ ] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper (#352)
+- [ ] 3.4 Character set expanded to 16-byte glyphs (#353)
+- [ ] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354)
+- [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355)
 
 ### Phase 4: complete engine on 64K CPC (L)
 
