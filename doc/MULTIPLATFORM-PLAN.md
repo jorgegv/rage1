@@ -339,7 +339,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [x] 1.2 Makefiles: `RAGE1_OUT_DIR`, `jsp-check`, registry size and the test-suite include carried into the per-platform Makefile family (#323: 65c5bd5b)
 - [x] 1.3 Datagen: `main`'s fixes (62 commits, about 30 changes) re-applied in the `lib/RAGE/Datagen` modules, checked by the 18 datagen tool tests (#324: 342404a3)
 - [x] 1.4 `loadertool.pl`, `banktool.pl`, `lowmemsym.pl`, `check_mmap_sections.sh`: `main`'s changes re-applied in the branch's versions; one definition of the codeset banks in the config file (#325: 06f98513)
-- [ ] 1.5 Engine clashes settled one by one (`cell_to_pixel_coord` type, `hero.c`, `flow.c`, `game_loop.c`, `main.c`, `collision.c`, `enemy.h`)
+- [x] 1.5 Engine clashes settled one by one (`cell_to_pixel_coord` type, `hero.c`, `flow.c`, `game_loop.c`, `main.c`, `collision.c`, `enemy.h`) (#326: 2dd54795)
 - [x] 1.6 `gfx_jsp` for ZX taken from `main` (per-cell clipping, written contract); its old CPC part removed until phase 2 (#327: 907a3ff2)
 - [x] 1.7 The broken 6128 memory-map commits backed out to the last map that drew (a392d15c); CPC targets left out of `all-test-builds` for now (#328: 4d49bc65)
 - [x] 1.8 Old test framework `tests/00regression` and the old CI workflow removed in favour of `main`'s tiers; its Caprice32 script kept (#329: 65c5bd5b)
