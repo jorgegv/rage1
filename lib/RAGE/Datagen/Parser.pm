@@ -654,6 +654,7 @@ sub read_input_data {
                     validate_screen( $ctx, $cur_screen );
                     if ( not $screen_patching ) {
                         compile_screen( $ctx, $cur_screen );
+                        $ctx->{screen_location}{ $cur_screen->{'name'} } = "$file, line $block_line";
                         $ctx->{screen_name_to_index}{ $cur_screen->{'name'}} = scalar( @{ $ctx->{all_screens} } );
                         push @{ $ctx->{all_screens} }, $cur_screen;
                     } else {
