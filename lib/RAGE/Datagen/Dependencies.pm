@@ -219,10 +219,13 @@ sub fix_feature_dependencies {
         delete $ctx->{conditional_build_features}{ 'BTILE_2BIT_TYPE_MAP' };
     }
 
-    # if ZX_TARGET is 48, CODESETs make no sense
+    # if ZX_TARGET is 48, CODESETs make no sense: the codeset code is
+    # compiled into the main program, and CODESETS_48 gives it a codeset
+    # assets structure in home memory
     if ( defined( $ctx->{conditional_build_features}{ 'ZX_TARGET_48' } ) and
         defined( $ctx->{conditional_build_features}{ 'CODESETS' }) ) {
         delete $ctx->{conditional_build_features}{ 'CODESETS' };
+        add_build_feature( $ctx, 'CODESETS_48' );
     }
 
     # AU2-3: derive BUILD_FEATURE_AUDIO_*_BACKEND_* macros (Phase AU2 of

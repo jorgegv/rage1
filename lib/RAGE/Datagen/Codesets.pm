@@ -47,6 +47,7 @@ use utf8;
 use List::MoreUtils qw( uniq );
 use File::Basename;
 use File::Copy;
+use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
@@ -214,6 +215,24 @@ EOF_CODESET_3
         }
         push @{ $ctx->{c_game_data_lines} }, "};\n";
         push @{ $ctx->{h_game_data_lines} }, "\n";
+    } elsif ( is_build_feature_enabled( $ctx, 'CODESETS_48' ) ) {
+        # 48K: the codeset code is compiled into the main program, and
+        # reaches home data through this structure, as on 128K.  All assets
+        # are home ones (banked_assets is home_assets on 48K), and the
+        # codeset functions are called directly, so the table is empty
+        push @{ $ctx->{h_game_data_lines} }, "// codeset assets structure, in home memory on 48K\n";
+        push @{ $ctx->{h_game_data_lines} }, "extern struct codeset_assets_s all_codeset_assets;\n\n";
+        push @{ $ctx->{c_game_data_lines} }, <<EOF_CODESET_48
+// codeset assets structure, in home memory on 48K
+struct codeset_assets_s all_codeset_assets = {
+	.game_state	= &game_state,
+	.banked_assets	= &all_assets_dataset_home,
+	.home_assets	= &all_assets_dataset_home,
+	.num_functions	= 0,
+	.functions	= 0,
+};
+EOF_CODESET_48
+;
     } else {
         push @{ $ctx->{c_game_data_lines} }, "// No codesets defined\n";
         push @{ $ctx->{h_game_data_lines} }, "// No codesets defined\n";
