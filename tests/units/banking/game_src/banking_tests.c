@@ -256,7 +256,7 @@ static void case06( void ) {
 // or 3 (i odd) paged in, which must be paged in again on return (never
 // bank 0, where a wrong restore to bank 0 would pass, nor 4, the banked
 // code's); the a16 argument, the a16_a8_r8 arguments and return value
-// arrive (animation.h, beeper.c)
+// arrive (animation.h, audio_zx_beeper.c)
 ////////////////////////////////////////////////////////////////////////////////
 
 #define CALL_BANK( i ) ( ( ( i ) & 1 ) ? 3 : 1 )

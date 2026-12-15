@@ -89,13 +89,13 @@ DC( hero_over_hotzone ) DC( screen_flag_is_set ) DC( screen_flag_is_reset )
 DC( flow_var_equal ) DC( flow_var_more_than ) DC( flow_var_less_than ) DC( game_time_equal )
 DC( game_time_more_than ) DC( game_time_less_than ) DC( game_event_happened )
 DC( item_is_not_owned )
-DA( set_user_flag ) DA( reset_user_flag ) DA( play_sound ) DA( inc_lives )
+DA( set_user_flag ) DA( reset_user_flag ) DA( audio_sfx ) DA( inc_lives )
 DA( call_custom_function ) DA( end_of_game ) DA( warp_to_screen ) DA( enable_hotzone )
 DA( disable_hotzone ) DA( enable_btile ) DA( disable_btile ) DA( add_to_inventory )
 DA( remove_from_inventory ) DA( set_screen_flag ) DA( reset_screen_flag ) DA( flow_var_store )
 DA( flow_var_inc ) DA( flow_var_add ) DA( flow_var_dec ) DA( flow_var_sub )
 DA( hero_enable_weapon ) DA( hero_disable_weapon ) DA( enable_enemy ) DA( disable_enemy )
-DA( tracker_select_song ) DA( tracker_music_stop ) DA( tracker_music_start ) DA( tracker_play_fx )
+DA( audio_music_select_song ) DA( audio_music_stop ) DA( audio_music_start ) DA( audio_sfx_tracker )
 
 #define NCHK	( RULE_CHECK_MAX + 1 )
 #define NACT	( RULE_ACTION_MAX + 1 )
@@ -122,7 +122,7 @@ static const chk_fn ctab[ NCHK ] = {
 #endif
 #if defined( ACT_PART ) || defined( SCN_PART )
 static const act_fn atab[ NACT ] = {
-    do_rule_action_set_user_flag, do_rule_action_reset_user_flag, do_rule_action_play_sound,
+    do_rule_action_set_user_flag, do_rule_action_reset_user_flag, do_rule_action_audio_sfx,
     do_rule_action_inc_lives, do_rule_action_call_custom_function, do_rule_action_end_of_game,
     do_rule_action_warp_to_screen, do_rule_action_enable_hotzone, do_rule_action_disable_hotzone,
     do_rule_action_enable_btile, do_rule_action_disable_btile, do_rule_action_add_to_inventory,
@@ -699,7 +699,7 @@ static void unit_tracker( void ) {
     game_state.loop_flags = 0;
     ac.type = RULE_ACTION_TRACKER_PLAY_FX;
     ac.data.unused = 2;
-    do_rule_action_tracker_play_fx( &ac );
+    do_rule_action_audio_sfx_tracker( &ac );
     rt_check_eq16( game_state.tracker_fx, 2, 1 );
     rt_check_eq16( game_state.loop_flags, F_LOOP_PLAY_TRACKER_FX, 2 );
     rt_case_end();
@@ -726,20 +726,20 @@ static void unit_tracker( void ) {
     // reports the cases
     fl_trk_song = TRACKER_SONG_MENU_SONG;
     rt_mark( 1 );
-    do_rule_action_tracker_music_stop( &ac );
+    do_rule_action_audio_music_stop( &ac );
     rt_mark( 2 );
-    do_rule_action_tracker_music_start( &ac );
+    do_rule_action_audio_music_start( &ac );
     rt_mark( 3 );
     ac.data.unused = TRACKER_SONG_MENU_SONG;
-    do_rule_action_tracker_select_song( &ac );
+    do_rule_action_audio_music_select_song( &ac );
     rt_mark( 4 );
 
     // U-flow-03-tracker: the dispatch table holds each function at its
     // number
-    fl_trk_ok = ( rule_action_fn[ RULE_ACTION_TRACKER_SELECT_SONG ] == do_rule_action_tracker_select_song ) |
-        ( rule_action_fn[ RULE_ACTION_TRACKER_MUSIC_STOP ] == do_rule_action_tracker_music_stop ) << 1 |
-        ( rule_action_fn[ RULE_ACTION_TRACKER_MUSIC_START ] == do_rule_action_tracker_music_start ) << 2 |
-        ( rule_action_fn[ RULE_ACTION_TRACKER_PLAY_FX ] == do_rule_action_tracker_play_fx ) << 3;
+    fl_trk_ok = ( rule_action_fn[ RULE_ACTION_TRACKER_SELECT_SONG ] == do_rule_action_audio_music_select_song ) |
+        ( rule_action_fn[ RULE_ACTION_TRACKER_MUSIC_STOP ] == do_rule_action_audio_music_stop ) << 1 |
+        ( rule_action_fn[ RULE_ACTION_TRACKER_MUSIC_START ] == do_rule_action_audio_music_start ) << 2 |
+        ( rule_action_fn[ RULE_ACTION_TRACKER_PLAY_FX ] == do_rule_action_audio_sfx_tracker ) << 3;
 }
 
 // U-flow-03-tracker through the rules (52 PLAY_FX 2, 53 stop, 54 start, 55
