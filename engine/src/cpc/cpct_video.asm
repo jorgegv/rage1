@@ -6,6 +6,8 @@
 ;;   src/video/cpct_setPALColour.asm (+ _cbindings.s)
 ;;   src/video/videomode.s        (constants)
 ;;   src/firmware/cpc_mode_rom_status.s (mode/rom status byte)
+;;   src/video/cpct_setBorder / GA border-ink set (moved here from the deleted
+;;   cpct_gfx_m1.asm, #336)
 ;;
 ;; cpctelera is LGPL-3.0 (c) ronaldo / Fremos / Cheesetea / ByteRealms
 ;; (@FranGallegoBR). These translations are LGPL-derived works, built as
@@ -18,10 +20,10 @@
 
         defc GA_port_byte = 0x7F        ;; 8-bit port of the Gate Array
         defc PAL_INKR     = 0x40        ;; GA "set INK of selected PEN" command
+        defc PAL_BORDER   = 0x10        ;; "border" is PEN 16 on the Gate Array
 
 ;;-----------------------------------------------------------------------------
-;; Mode / ROM / interrupt-generator status byte. Shared with the strings
-;; module (which toggles lower-ROM to read the font). Default 0x8D matches
+;; Mode / ROM / interrupt-generator status byte. Default 0x8D matches
 ;; cpctelera's cpc_mode_rom_status.s (mode 1, upper+lower ROM disabled).
 ;;-----------------------------------------------------------------------------
         PUBLIC _cpct_mode_rom_status
@@ -57,4 +59,20 @@ _cpct_setPALColour:
         ld   a, PAL_INKR                ;; A = INKR command (0x40)
         or   h                          ;; A = 0x40 | hw_ink
         out  (c), a                     ;; GA: set INK of the selected PEN
+        ret
+
+;;-----------------------------------------------------------------------------
+;; void cpct_setBorder( u8 hw_ink ) __z88dk_fastcall
+;;   Sets the CPC border colour. fastcall: hw_ink in L (the 6-bit GA hardware
+;;   ink value, NOT firmware index).  Border is PEN 16 on the Gate Array.
+;;-----------------------------------------------------------------------------
+        PUBLIC _cpct_setBorder
+_cpct_setBorder:
+        ld   c, l                       ;; C = hw_ink
+        ld   b, GA_port_byte            ;; B = 0x7F
+        ld   a, PAL_BORDER              ;; select PEN 16 (border): cmd 0x00 | 16
+        out  (c), a
+        ld   a, PAL_INKR                ;; INKR command (0x40)
+        or   c                          ;; A = 0x40 | hw_ink
+        out  (c), a                     ;; set border ink
         ret
