@@ -169,6 +169,7 @@ sub generate_game_config {
 
     # check maximum sprite usage
     my $max_sprites = 0;
+    my $max_sprites_screen;
     my $max_spritechars = 0;
 
     # start with the screens
@@ -182,6 +183,7 @@ sub generate_game_config {
         }
         if ( $screen_sprites > $max_sprites ) {
             $max_sprites = $screen_sprites;
+            $max_sprites_screen = $screen->{'name'};
         }
         if ( $screen_spritechars > $max_spritechars ) {
             $max_spritechars = $screen_spritechars;
@@ -202,6 +204,16 @@ sub generate_game_config {
 
     # JSP pool-sizing constants (only emitted when gfx backend is JSP)
     if ( get_gfx_backend( $ctx ) eq 'jsp' ) {
+        # JSP composites at most JSP_SPRITE_REGISTRY_SIZE sprites, and
+        # Makefile.common sets it to GFX_JSP_MAX_SPRITES (#313); the registry
+        # count is 8-bit, so jsp.h accepts 1..255 (D-133)
+        my $jsp_max = 255;
+        if ( $max_sprites > $jsp_max ) {
+            my $enemies = $max_sprites - 1 - ( defined( $ctx->{hero}->{'bullet'} ) ? $ctx->{hero}->{'bullet'}{'max_bullets'} : 0 );
+            die sprintf( "SPRITE_ENGINE JSP: the game needs %d sprites (GFX_JSP_MAX_SPRITES: %d enemies on screen '%s', 1 hero, %d bullets) but JSP draws at most %d (JSP_SPRITE_REGISTRY_SIZE)\n",
+                $max_sprites, $enemies, $max_sprites_screen // '-', $max_sprites - 1 - $enemies, $jsp_max );
+        }
+
         my $max_sprite_rows = ( sort { $b <=> $a } map { $_->{'rows'} } @{ $ctx->{all_sprites} } )[0];
         my $max_sprite_cols = ( sort { $b <=> $a } map { $_->{'cols'} } @{ $ctx->{all_sprites} } )[0];
         push @{ $ctx->{h_game_data_lines} }, <<EOF_JSP_POOL
