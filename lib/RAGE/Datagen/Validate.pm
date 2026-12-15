@@ -42,9 +42,13 @@ sub check_screen_sprites_are_valid {
     my $errors = 0;
     my %is_valid_sprite = map { $_->{'name'}, 1 } @{ $ctx->{all_sprites} };
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
-        foreach my $sprite ( @{ $screen->{'sprites'} } ) {
-            if ( not $is_valid_sprite{ $sprite->{'name'} } ) {
-                warn sprintf( "Screen '%s': undefined sprite '%s'\n", $screen->{'name'}, $sprite->{'name'} );
+        foreach my $enemy ( @{ $screen->{'enemies'} } ) {
+            if ( not $is_valid_sprite{ $enemy->{'sprite'} } ) {
+                warn sprintf( "Screen '%s': undefined sprite '%s' for enemy '%s'\n",
+                    $screen->{'name'},
+                    $enemy->{'sprite'},
+                    $enemy->{'name'},
+                );
                 $errors++;
             }
         }
@@ -68,6 +72,10 @@ sub check_screen_btiles_are_valid {
                 $errors++;
             }
         }
+        if ( defined( $screen->{'background'} ) and not $is_valid_btile{ $screen->{'background'}{'btile'} // '' } ) {
+            warn sprintf( "Screen '%s': undefined BACKGROUND btile '%s'\n", $screen->{'name'}, $screen->{'background'}{'btile'} // '' );
+            $errors++;
+        }
     }
     return $errors;
 }
@@ -87,6 +95,42 @@ sub check_screen_items_are_valid {
                 );
                 $errors++;
             }
+        }
+    }
+    return $errors;
+}
+
+sub check_hero_is_valid {
+    my $ctx = shift;
+    my $errors = 0;
+    my $hero = $ctx->{hero};
+    return $errors if not defined( $hero );
+    my %is_valid_btile = map { $_->{'name'}, 1 } @{ $ctx->{all_btiles} };
+    if ( not defined( $ctx->{sprite_name_to_index}{ $hero->{'sprite'} } ) ) {
+        warn "Hero '$hero->{name}': undefined SPRITE '$hero->{sprite}'\n";
+        $errors++;
+    } else {
+        my $sprite = $ctx->{all_sprites}[ $ctx->{sprite_name_to_index}{ $hero->{'sprite'} } ];
+        foreach my $seq ( qw( sequence_up sequence_down sequence_left sequence_right ) ) {
+            if ( not defined( $sprite->{'sequence_name_to_index'}{ $hero->{ $seq } } ) ) {
+                warn sprintf( "Hero '%s': %s: undefined sequence '%s' for sprite '%s'\n",
+                    $hero->{'name'}, uc( $seq ), $hero->{ $seq }, $hero->{'sprite'} );
+                $errors++;
+            }
+        }
+    }
+    if ( defined( $hero->{'lives'}{'btile'} ) and not $is_valid_btile{ $hero->{'lives'}{'btile'} } ) {
+        warn "Hero '$hero->{name}': LIVES: undefined BTILE '$hero->{lives}{btile}'\n";
+        $errors++;
+    }
+    if ( defined( $hero->{'bullet'} ) ) {
+        if ( defined( $hero->{'bullet'}{'sprite'} ) and not defined( $ctx->{sprite_name_to_index}{ $hero->{'bullet'}{'sprite'} } ) ) {
+            warn "Hero '$hero->{name}': BULLET: undefined SPRITE '$hero->{bullet}{sprite}'\n";
+            $errors++;
+        }
+        if ( defined( $hero->{'bullet'}{'weapon_item'} ) and not defined( $ctx->{item_name_to_index}{ $hero->{'bullet'}{'weapon_item'} } ) ) {
+            warn "Hero '$hero->{name}': BULLET: undefined WEAPON_ITEM '$hero->{bullet}{weapon_item}'\n";
+            $errors++;
         }
     }
     return $errors;
@@ -122,6 +166,18 @@ sub check_game_config_is_valid {
         warn "Game Config: ZX_TARGET not defined, it must be set to 48 or 128\n";
         $errors++;
     }
+    if ( defined( $ctx->{game_config}->{'screen'} ) and defined( $ctx->{game_config}->{'screen'}{'initial'} ) and not exists( $ctx->{screen_name_to_index}{ $ctx->{game_config}->{'screen'}{'initial'} } ) ) {
+        warn "Game Config: SCREEN: undefined INITIAL screen '$ctx->{game_config}->{screen}{initial}'\n";
+        $errors++;
+    }
+    my %is_valid_btile = map { $_->{'name'}, 1 } @{ $ctx->{all_btiles} };
+    foreach my $crumb_type ( @{ $ctx->{all_crumb_types} } ) {
+        if ( not $is_valid_btile{ $crumb_type->{'btile'} } ) {
+            warn "Game Config: CRUMB_TYPE '$crumb_type->{name}': undefined BTILE '$crumb_type->{btile}'\n";
+            $errors++;
+        }
+    }
+
     if ( is_build_feature_enabled( $ctx, 'INVENTORY') and not defined( $ctx->{game_config}->{'inventory_area'} ) ) {
         warn "Game Config: using INVENTORY feature, but no INVENTORY_AREA defined\n";
         $errors++;
@@ -249,6 +305,7 @@ sub run_consistency_checks {
     $errors += check_screen_sprites_are_valid( $ctx );
     $errors += check_screen_btiles_are_valid( $ctx );
     $errors += check_screen_items_are_valid( $ctx );
+    $errors += check_hero_is_valid( $ctx );
     die sprintf( "*** %d errors were found in configuration\n", $errors )
         if ( $errors );
 }

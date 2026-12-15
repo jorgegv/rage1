@@ -92,7 +92,10 @@ sub validate_and_compile_rule {
 
         # hotzone filtering
         if ( $check =~ /^HERO_OVER_HOTZONE$/ ) {
+            my $name = $check_data;
             $check_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'hotzone_name_to_index'}{ $check_data };
+            defined( $check_data ) or
+                die "Rule for screen '$rule->{screen}': $check: undefined hotzone '$name'\n";
         }
 
         # check custom function filtering
@@ -148,7 +151,10 @@ sub validate_and_compile_rule {
 
         # hotzone filtering
         if ( $action =~ /^(ENABLE|DISABLE)_HOTZONE$/ ) {
+            my $name = $action_data;
             $action_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'hotzone_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined hotzone '$name'\n";
         }
 
         # warp_to_screen filtering
@@ -165,6 +171,8 @@ sub validate_and_compile_rule {
                 push @flag_list, 'ACTION_WARP_TO_SCREEN_KEEP_HERO_Y';
             }
             my $flags = ( scalar( @flag_list ) ? join( " | ", @flag_list ) : 0 );
+            defined( $vars->{'dest_screen'} ) and exists( $ctx->{screen_name_to_index}{ $vars->{'dest_screen'} } ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined DEST_SCREEN '" . ( $vars->{'dest_screen'} // '' ) . "'\n";
             $action_data = sprintf( "{ .num_screen = %d, .hero_x = %s, .hero_y = %s, .flags = %s }",
                 $ctx->{screen_name_to_index}{ $vars->{'dest_screen'} },
                 ( $vars->{'dest_hero_x'} || 0 ), ( $vars->{'dest_hero_y'} || 0 ),
@@ -174,12 +182,18 @@ sub validate_and_compile_rule {
 
         # btile filtering
         if ( $action =~ /^(ENABLE|DISABLE)_BTILE$/ ) {
+            my $name = $action_data;
             $action_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'btile_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined btile '$name'\n";
         }
 
         # enemy filtering
         if ( $action =~ /^(ENABLE|DISABLE)_ENEMY$/ ) {
+            my $name = $action_data;
             $action_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'enemy_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined enemy '$name'\n";
         }
 
         # set/reset screen flag filtering
@@ -188,6 +202,8 @@ sub validate_and_compile_rule {
                 map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
+            defined( $vars->{'screen'} ) and exists( $ctx->{screen_name_to_index}{ $vars->{'screen'} } ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined SCREEN '" . ( $vars->{'screen'} // '' ) . "'\n";
             $action_data = sprintf( "{ .num_screen = %d, .flag = %s }",
                 $ctx->{screen_name_to_index}{ $vars->{'screen'} },
                 ( $vars->{'flag'} || 0 ),

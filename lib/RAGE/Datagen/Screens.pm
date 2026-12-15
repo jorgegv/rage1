@@ -80,6 +80,8 @@ sub validate_screen {
         # check that it has an associated sprite
         defined( $s->{'sprite'} ) or
             die "SCREEN $screen->{name}: ENEMY $s->{name} has no associated sprite\n";
+        # an undefined sprite is reported by check_screen_sprites_are_valid
+        next if not defined( $ctx->{sprite_name_to_index}{ $s->{'sprite'} } );
         # check that defined sequences exist for the given sprite
         foreach my $seq_param ( qw( sequence_a sequence_b initial_sequence ) ) {
             if ( defined( $s->{ $seq_param } ) and
