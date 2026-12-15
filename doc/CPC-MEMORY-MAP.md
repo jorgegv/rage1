@@ -155,16 +155,18 @@ to datagen via the top-level `Makefile`).
   (`banked_dataset_base = 0x8000 .. page_c_data_base`), engine BSS above it from
   `page_c_data_base = 0x9800`, stack at the top (`REGISTER_SP = 0xBF00`).
   `page_c_data_base` caps DSBUF at 6 KB: a decompressed dataset larger than that
-  overruns BSS, so datagen's `BUILD_MAX_DATASET_SIZE_CPC6128` must stay <= 6 KB
+  overruns BSS, so datagen's `BUILD_MAX_DATASET_SIZE` must stay <= 6 KB
   (no build-time check yet). `page_c_data_base` / `banked_dataset_base` are
   tunable per game.
 - **`REGISTER_SP` is set in two places**: `memory_map.cpc_banked.register_sp`
   (passed as `-pragma-define:REGISTER_SP` through `JSP_CPC_CFLAGS`) and
   `#pragma output REGISTER_SP` in `zpragma-cpc-banked.inc`. Both are `0xBF00`;
-  change both together (per `20b8cafa`, the zpragma value wins).
+  change both together (the `-pragma-define` from the config wins when
+  `JSP_CPC_CFLAGS` is set; the zpragma value applies otherwise).
 - **Open point**: the stack (and BSS, if it grows past `0xA6FF`) lies inside the
-  firmware/AMSDOS reserved area `0xA700-0xBFFF` (HIMEM `&A6FB`). This map drew on cap32 regardless; the reorder
-  that moved them below it is the one that crashed (see Status above).
+  firmware/AMSDOS reserved area `0xA700-0xBFFF` (HIMEM `&A6FB`). This map drew
+  on cap32 regardless; the reorder that moved them below it is the one that
+  crashed (see Status above).
 - **`loadbanks` uses a 2 KB firmware CAS buffer at `0x8000-0x87FF`** at boot (z88dk
   `target/cpc/classic/loader.asm`). That is DSBUF, which is written only at
   runtime, after `loadbanks` returns.
