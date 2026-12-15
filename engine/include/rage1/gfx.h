@@ -38,10 +38,16 @@
 //     GFX_PRINT_CTX_INIT(area, attr) - static initializer for print ctx
 //     GFX_SCREEN_COLS    - screen width  in character cells (ZX: 32)
 //     GFX_SCREEN_ROWS    - screen height in character cells (ZX: 24)
+//     GFX_BLACK .. GFX_WHITE - colour indices 0-7 (ZX INK_* numeric values)
+//     GFX_ATTR(ink, paper, bright, flash) - attribute byte from its fields
+//     GFX_DEFAULT_BG_ATTR - the game's background attribute (DEFAULT_BG_ATTR)
+//     GFX_PARK_ROW, GFX_PARK_COL - backend-internal cell where
+//                          gfx_sprite_park() moves a sprite
 //
 //   Macros (mapping to library functions):
 //     gfx_invalidate(rect)
 //     gfx_update()
+//     gfx_set_border(color)
 //     gfx_sprite_destroy(s)
 //     gfx_sprite_set_threshold(s, xt, yt)
 //     gfx_sprite_move_pixel(s, clip, frame, x, y)
@@ -128,10 +134,11 @@
 //   U-gfx-09.
 //
 // A NULL frame hides the sprite: RAGE1 moves a sprite with a NULL frame
-//   only to take it off the screen (sprite_move_offscreen(), to
-//   OFF_SCREEN_ROW / OFF_SCREEN_COLUMN), and on both backends it is then
-//   not visible.  Backend difference: SP1 moves the sprite to the given
-//   position, keeping its last frame (so a NULL frame at a visible
+//   only to take it off the screen (gfx_sprite_park(), and its alias
+//   sprite_move_offscreen(), to GFX_PARK_ROW / GFX_PARK_COL: row 24,
+//   column 0 on ZX), and on both backends it is then not visible.
+//   Backend difference: SP1 moves the sprite to the given position,
+//   keeping its last frame (so a NULL frame at a visible
 //   position would show it there), JSP hides it wherever the position
 //   is and keeps its old position.  Tested by U-gfx-09 (hidden after
 //   sprite_move_offscreen()).
@@ -147,6 +154,7 @@
 //   more than the graphic (cols + 1, rows + 1); JSP gives the graphic's
 //   size (cols, rows).  Code that needs the graphic size must not use
 //   them, or must compute it per backend (#ifdef
+//   BUILD_FEATURE_GFX_BACKEND_SP1 / _JSP, or their aliases
 //   BUILD_FEATURE_SPRITE_ENGINE_SP1 / _JSP); the engine does not use them
 //   (D-19, #234).  Tested by U-gfx-07 (each backend's value).
 //
@@ -173,6 +181,18 @@
 // gfx_invalidate( rect ): the cells of rect are redrawn by the next
 //   gfx_update().  gfx_update(): draws every pending change (tiles,
 //   attributes, sprite moves) on the screen.
+//
+// gfx_sprite_park( s ): the same as gfx_sprite_move_cell( s,
+//   &full_screen, NULL, GFX_PARK_ROW, GFX_PARK_COL ): hides the sprite (see
+//   a NULL frame above).  One out-of-line function for all backends (body
+//   in sprite.c).  Tested by U-gfx-09 (through sprite_move_offscreen()).
+//
+// gfx_set_border( color ): sets the border to colour color (0-7; ZX:
+//   zx_border()).  Not tested in tier U.
+//
+// Colours.  GFX_ATTR( ink, paper, bright, flash ) and GFX_BLACK ..
+//   GFX_WHITE build the ZX attribute byte that gfx_attr_t holds and the
+//   attr / color arguments above take.
 //
 // Printing.  GFX_PRINT_CTX_INIT( area, attr ) makes a print context over
 //   rect area with attribute attr.  The position (gfx_print_set_pos) is
