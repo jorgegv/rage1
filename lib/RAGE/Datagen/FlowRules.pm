@@ -101,7 +101,7 @@ sub validate_and_compile_rule {
         # check custom function filtering
         if ( $check =~ /^CALL_CUSTOM_FUNCTION/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $check_data )
             };
             defined( $vars->{'name'} ) or
@@ -124,7 +124,7 @@ sub validate_and_compile_rule {
         # flow_vars specifics
         if ( $check =~ /^FLOW_VAR/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $check_data )
             };
             if ( not defined( $ctx->{max_flow_var_id} ) or ( $vars->{'var_id'} > $ctx->{max_flow_var_id} ) ) {
@@ -160,7 +160,7 @@ sub validate_and_compile_rule {
         # warp_to_screen filtering
         if ( $action =~ /^WARP_TO_SCREEN$/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             my @flag_list;
@@ -199,7 +199,7 @@ sub validate_and_compile_rule {
         # set/reset screen flag filtering
         if ( $action =~ /^(SET|RESET)_SCREEN_FLAG$/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             defined( $vars->{'screen'} ) and exists( $ctx->{screen_name_to_index}{ $vars->{'screen'} } ) or
@@ -213,7 +213,7 @@ sub validate_and_compile_rule {
         # custom action function filtering
         if ( $action =~ /^CALL_CUSTOM_FUNCTION/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             defined( $vars->{'name'} ) or
@@ -236,7 +236,7 @@ sub validate_and_compile_rule {
         # flow_vars specifics
         if ( $action =~ /^FLOW_VAR/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             if ( not defined( $ctx->{max_flow_var_id} ) or ( $vars->{'var_id'} > $ctx->{max_flow_var_id} ) ) {
