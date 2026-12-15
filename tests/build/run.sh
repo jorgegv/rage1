@@ -615,7 +615,7 @@ tb_invalid B-03@tracker48 vortex2 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\
 tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\148/' build \
     'SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games'
 tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' build \
-    'ZX_TARGET must be configured'
+    'does not declare a PLATFORM \(or legacy ZX_TARGET\) directive'
 tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' data \
     'Game Config: ZX_TARGET not defined, it must be set to 48 or 128'
 tb_account invalid
