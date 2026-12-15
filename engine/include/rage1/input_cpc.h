@@ -118,11 +118,11 @@ struct input_udk_s {
 // "H" for "halt", away from the cursor keys to avoid accidental triggers).
 //
 // INPUT_SCANCODE_DEFAULT_* are the real cpct_keyID movement defaults (same
-// physical keys as the ZX backend: Q/A/O/P + Space fire).
+// physical keys as the ZX backend: Q/A/O/P + Space fire), stored by
+// init_controllers() (via KBD_* in rage1/controller.h).
 //
-// KBD_DEFAULT_* are platform-portable ASCII defaults (same chars as ZX) fed
-// through input_lookup_key() by init_controllers(); on CPC the lookup resolves
-// each ASCII char to its cpct_keyID.
+// KBD_DEFAULT_* are the same keys as platform-portable ASCII chars, for
+// input_lookup_key(), which resolves each ASCII char to its cpct_keyID.
 ////////////////////////////////////////////////////////////////////////////////
 
 #define INPUT_SCANCODE_PAUSE          CPC_Key_H

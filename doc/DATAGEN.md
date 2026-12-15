@@ -773,8 +773,11 @@ END_GAME_CONFIG
       menu function in the example game `default`). To capture a raw key
       scancode in a custom redefine flow, call the input HAL helper
       `input_capture_scancode()` (declared in `rage1/input.h`); it blocks
-      until a single key is pressed and returns its backend scancode. This
-      replaces the former per-game `kbd.c` helper `capture_key_scancode()`.
+      until a single key is pressed and returns its backend scancode. On
+      ZX its body is not linked into every game: include
+      `rage1/input_capture_scancode.h` from exactly one `game_src` file (as
+      `games/default/game_src/kbd.c` does). This replaces the former
+      per-game `kbd.c` helper `capture_key_scancode()`.
     * `INTRO`: intro screen, shown just after the menu and before beginning
     gameplay
     * `GAME_END`: this function will run when the game is ended successfully,
