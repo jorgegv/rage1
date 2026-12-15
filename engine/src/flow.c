@@ -524,7 +524,13 @@ void do_rule_action_enable_enemy( struct flow_rule_action_s *action ) __z88dk_fa
 #ifdef BUILD_FEATURE_FLOW_RULE_ACTION_DISABLE_ENEMY
 void do_rule_action_disable_enemy( struct flow_rule_action_s *action ) __z88dk_fastcall {
     struct enemy_info_s *e = &game_state.current_screen_ptr->enemy_data.enemies[ action->data.enemy.num_enemy ];
-    RESET_ENEMY_FLAG( game_state.current_screen_asset_state_table_ptr[ e->state_index ].asset_state, F_ENEMY_ACTIVE );
+    uint8_t *s = &game_state.current_screen_asset_state_table_ptr[ e->state_index ].asset_state;
+    // a disabled enemy is not alive: only an active one is counted down
+    if ( IS_ENEMY_ACTIVE( *s ) ) {
+        RESET_ENEMY_FLAG( *s, F_ENEMY_ACTIVE );
+        if ( ! --game_state.enemies_alive )
+            SET_GAME_FLAG( F_GAME_ALL_ENEMIES_KILLED );
+    }
     gfx_sprite_park( e->sprite );
 }
 #endif

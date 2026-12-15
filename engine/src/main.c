@@ -42,6 +42,11 @@ void init_program(void) {
    init_codesets();
 #endif
 
+#ifdef	BUILD_FEATURE_CODESETS_48
+   // 48K: the codeset assets structure is home data (datagen)
+   codeset_assets = &all_codeset_assets;
+#endif
+
 // B7 step 9.3: init_banked_code() only matters when engine code runs BANKED.
 // The cpc-banked first-runnable build keeps the engine resident, so this stays
 // ZX-128-only (re-widened when banked engine code lands; DC3-A). ZX128 byte-id.

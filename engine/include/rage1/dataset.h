@@ -26,10 +26,8 @@
 // buffer (zx128).  cpc-banked Shape A places the buffer at 0x8000 (page C);
 // Shape B would use 0x0040 (buffer fills page A) — see banking.md §3.1.4 /
 // DC3-D.  B6-3/B6-4.
-// NOTE (cpc-banked reorder, 2026-06-12): buffer moved HIGH in page C, overlapping
-// the firmware/AMSDOS reserved 0xA700-0xBFFF; it is runtime-only (filled after the
-// firmware is seized), freeing low page C for stack + DATA + BSS, which must stay
-// below the reserved area for boot-time loadbanks.
+// (The later cpc-banked reorder that moved the buffer high in page C was backed
+// out with its memory map: the buffer is at 0x8000, as in the map of a392d15c.)
 //
 // Single source of truth: on cpc-banked the value is injected via -D from
 // etc/rage1-config.yml (memory_map.cpc_banked.banked_dataset_base) by
@@ -37,7 +35,9 @@
 // matches.  The values below are fallbacks for when it is not -D-defined.
 #ifndef BANKED_DATASET_BASE_ADDRESS
     #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
-        #define BANKED_DATASET_BASE_ADDRESS     0x9800
+        // "# define", not "#define": tools/mem-summary-*-128.sh read the ZX
+        // value from the only line that starts with "#define" and this name
+        # define BANKED_DATASET_BASE_ADDRESS     0x8000
     #else
         #define BANKED_DATASET_BASE_ADDRESS     0x5B00
     #endif
