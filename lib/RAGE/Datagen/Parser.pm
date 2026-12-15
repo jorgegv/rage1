@@ -885,7 +885,8 @@ sub read_input_data {
                     if ( defined( $item->{'codeset'} ) ) {
                         if ( ( $item->{'codeset'} ne 'home' ) and
                             ( ( $item->{'codeset'} !~ m/^\d+$/ ) or ( $item->{'codeset'} > ( scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 ) ) ) ) {
-                            die sprintf( "CODESET: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@{ $ctx->{codeset_valid_banks} } ) - 1 );
+                            die sprintf( "CODESET: $file, line $current_line: invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
+                                $item->{'codeset'}, scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 );
                         }
                         $item->{'codeset'} = normalise_codeset( $item->{'codeset'} );
                     } else {
@@ -903,6 +904,13 @@ sub read_input_data {
                     # add the function to the codeset lists
                     push @{ $ctx->{all_codeset_functions} }, $item;
                     push @{ $ctx->{codeset_functions_by_codeset}{ $codeset } }, $item;
+
+                    # crumb_action is a valid function type, but only for
+                    # CRUMB_TYPE ... ACTION_FUNCTION=, not here (#298)
+                    if ( lc( $item->{'type'} // '' ) eq 'crumb_action' ) {
+                        die sprintf( "GAME_FUNCTION: $file, line $current_line: TYPE=%s is not a game function type, declare a crumb action with CRUMB_TYPE ... ACTION_FUNCTION=%s\n",
+                            $item->{'type'}, $item->{'name'} // '<name>' );
+                    }
 
                     # check that the type is a valid function type
                     if ( not scalar( grep { lc( $item->{'type'} ) eq $_ } @{ $ctx->{valid_game_functions} } ) ) {
@@ -1060,7 +1068,8 @@ sub read_input_data {
                         # ('home' or digits in range, as for BINARY_DATA; #296)
                         if ( ( $action_function->{'codeset'} ne 'home' ) and
                             ( ( $action_function->{'codeset'} !~ m/^\d+$/ ) or ( $action_function->{'codeset'} > ( scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 ) ) ) ) {
-                            die sprintf( "CRUMB_TYPE: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@{ $ctx->{codeset_valid_banks} } ) - 1 );
+                            die sprintf( "CRUMB_TYPE: $file, line $current_line: invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
+                                $action_function->{'codeset'}, scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 );
                         }
                         $action_function->{'codeset'} = normalise_codeset( $action_function->{'codeset'} );
 

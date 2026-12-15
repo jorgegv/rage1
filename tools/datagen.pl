@@ -130,6 +130,7 @@ my $dump_file = 'internal_state.dmp';
 my $ctx = RAGE::Datagen::Context->new(
     screen_name_to_index => { '__NO_SCREEN__' => 0 },
     syntax               => { valid_whens => [ 'enter_screen', 'exit_screen', 'game_loop' ] },
+    # crumb_action is the type of CRUMB_TYPE action functions; GAME_FUNCTION rejects it (#298)
     valid_game_functions => [ qw( menu intro game_end game_over user_init user_game_init user_game_loop crumb_action custom ) ],
     valid_trackers       => [ qw( arkos2 vortex2 ) ],
     dataset_base_address => 0x5B00,
