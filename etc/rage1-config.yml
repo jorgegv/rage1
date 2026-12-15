@@ -83,7 +83,7 @@ banking:
     ## engine bank 4 excluded per the "Must NOT appear in codeset_valid_banks"
     ## invariant above (mirrors zx128, whose codeset list also omits bank 4);
     ## bank 4 is reserved for engine banked code so a codeset can never start
-    ## there anyway (banktool skips banks already occupied by the reserved code).
+    ## there anyway (if it were listed, banktool would die with "is not a free bank").
     codeset_valid_banks:     [ 5, 6, 7 ]
     engine_code_memory_bank: 4
     ## DC6 (B7 step 9.2b): cold-boot LOADER.BIN constants, read by

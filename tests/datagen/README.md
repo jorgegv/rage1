@@ -23,6 +23,6 @@ Run a single test:
 
     bash tests/datagen/test_patch_game_config.sh
 
-The 00regression suite (`tests/00regression/`) covers visual /
+Tier I (`tests/integration/`) covers visual /
 screenshot-level regressions. This directory covers datagen-internal
 behaviour that doesn't show up at the screenshot level.
