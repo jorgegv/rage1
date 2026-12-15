@@ -1544,7 +1544,7 @@ ELSE
 ;; CPC PSG register output — Phase AU5 (real CPC audio).
 ;;
 ;; Translated BYTE-FOR-FUNCTION from the canonical Arkos Tracker 2 AKG player
-;; (PLY_AKG_HARDWARE_CPC branch of misc/au-spike/PlayerAkg.asm) into z88dk
+;; (PLY_AKG_HARDWARE_CPC branch of misc/experiments/arkos/binary-tests/PlayerAkg.asm) into z88dk
 ;; z80asm syntax. The CPC has no AY ports; the PSG is driven through the 8255
 ;; PPI:
 ;;   - PPI port A  (#F4xx) carries the register number / data byte.
