@@ -359,6 +359,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [ ] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained
 - [ ] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint
 - [x] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13) (#336: 026639b6; CPC test games kept, owner)
+- [ ] 1.16 Stale comments and stray files left by the merge (old-plan paths, audio HAL wording, root `btile.c`, unused T-cov-01 allow entry) (#370)
 
 ### Phase 2: 64K CPC running again on JSP v0.4.0, mode 1 (M)
 
