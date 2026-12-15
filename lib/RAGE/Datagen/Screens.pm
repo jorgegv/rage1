@@ -523,7 +523,11 @@ EOF_MAP
 
             ( defined( $_->{'background'} ) ?
                 sprintf( "\t\t.background_data = { %s, %d, { %d, %d, %d, %d } }\t// background_data\n",
-                    sprintf( "BTILE_ID_%s", uc( $_->{'background'}{'btile'} ) ),
+                    # the background is drawn from the dataset's btile table; a
+                    # btile also in the home dataset has only the home BTILE_ID_ (D-57)
+                    ( ( $dataset ne 'home' ) && exists( $ctx->{dataset_dependency}{'home'}{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $_->{'background'}{'btile'} } } ) ?
+                        $ctx->{dataset_dependency}{ $dataset }{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $_->{'background'}{'btile'} } } :
+                        sprintf( "BTILE_ID_%s", uc( $_->{'background'}{'btile'} ) ) ),
                     ( defined( $_->{'background'}{'probability'} ) ? $_->{'background'}{'probability'} : 255 ),
                     $_->{'background'}{'row'}, $_->{'background'}{'col'},
                     $_->{'background'}{'width'}, $_->{'background'}{'height'}
