@@ -7,7 +7,7 @@
 > a git submodule at `external/jsp`.
 >
 > **Historical design document (#312).** This is the original integration plan:
-> its code and API are as planned, not as JSP v0.2.x and RAGE1 have them now.
+> its code and API are as planned, not as JSP and RAGE1 have them now.
 > Statements known to no longer hold are marked **Superseded** where they
 > appear. The current references are `external/jsp/include/jsp.h` (JSP API),
 > `engine/include/rage1/gfx.h` (backend contract), `engine/include/rage1/gfx_jsp.h`
