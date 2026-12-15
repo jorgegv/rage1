@@ -529,7 +529,7 @@ sub generate_tracker_data {
                 if ( $song->{'file'} =~ m/\.asm$/i ) {
                     $asm_file = "$ctx->{build_dir}/$song->{'file'}";
                 } elsif ( $song->{'file'} =~ m/\.aks$/i ) {
-                    $asm_file = main::arkos2_convert_song_to_asm( "$ctx->{build_dir}/$song->{'file'}", $symbol_name );
+                    $asm_file = main::arkos2_convert_song_to_asm( "$ctx->{build_dir}/$song->{'file'}", $symbol_name, "$ctx->{build_dir}/generated" );
                 } else {
                     die "Arkos songs can only be in AKS or ASM format\n";
                 }
@@ -573,7 +573,7 @@ sub generate_tracker_data {
             if ( $ctx->{game_config}->{'tracker'}{'fxtable'}{'file'} =~ m/\.asm$/i ) {
                 $asm_file = "$ctx->{build_dir}/$ctx->{game_config}->{'tracker'}{'fxtable'}{'file'}";
             } elsif ( $ctx->{game_config}->{'tracker'}{'fxtable'}{'file'} =~ m/\.aks$/i ) {
-                $asm_file = main::arkos2_convert_effects_to_asm( "$ctx->{build_dir}/$ctx->{game_config}->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects' );
+                $asm_file = main::arkos2_convert_effects_to_asm( "$ctx->{build_dir}/$ctx->{game_config}->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects', "$ctx->{build_dir}/generated" );
             } else {
                 die "Arkos sound FX can only be in AKS or ASM format\n";
             }
