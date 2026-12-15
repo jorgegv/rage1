@@ -292,12 +292,13 @@ EOF_BLDCFG1
 sub generate_misc_data {
     my $ctx = shift;
 
-    # number of enemies at game reset
+    # number of enemies alive at game reset: the active ones (ACTIVE=0
+    # enemies count when they are enabled)
     my $count = 0;
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
-        $count += scalar( @{ $screen->{'enemies'} } );
+        $count += scalar( grep { ! defined( $_->{'active'} ) || $_->{'active'} } @{ $screen->{'enemies'} } );
     }
-    push @{ $ctx->{h_game_data_lines} }, "\n// Total number of enemies in the game\n";
+    push @{ $ctx->{h_game_data_lines} }, "\n// Number of enemies alive at game start (the active ones)\n";
     push @{ $ctx->{h_game_data_lines} }, sprintf( "#define\tGAME_NUM_TOTAL_ENEMIES\t%d\n\n", $count );
 
     # number of flow vars
