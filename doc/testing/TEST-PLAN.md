@@ -3321,6 +3321,16 @@ copy them). The run, with no wait on game state:
   same figures to the T-state on container builds (2026-12-13):
   `default_jsp` and `minimal_jsp` of d9dd57e5 (same sources as b569c16a),
   and `minimal`, `mapgen`, `damage_mode` and `sub_bufs_48` of 4b345ca.
+- **JSP budgets re-recorded for JSP v0.3.0 (#320).** After the move to
+  JSP v0.3.0 (redraw optimizations) `default_jsp` and `minimal_jsp` come
+  from one container build of c7f9a45b (JNEXT 1.5.0, 2026-12-15), the
+  other games' are unchanged: `default_jsp` worst 5.73 → 5.28 M (−7.8 %),
+  average 195 k → 111 k (−42.9 %); `minimal_jsp` 1.72 → 1.37 M
+  (−20.6 %), 75.5 k → 40.8 k (−45.9 %). `default_jsp`'s worst is still
+  the upper of its two layout values: the pass (frames 807–881) holds a
+  hero hit (frame 847) and its blocking beeper effect, so no figure is
+  kept. Host build (v23854): `default_jsp` 5.65 M / 194 k → 5.20 M /
+  110 k, `minimal_jsp` 1.65 M / 75.1 k → 1.30 M / 41.7 k.
 - **Host builds: P-01 over budget is SKIP (#265).** The budgets come from
   the pinned container's toolchain; on a host build (z88dk 2.4, v23854)
   code layout alone puts `default`'s figures 8–14 % over its budget
