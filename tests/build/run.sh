@@ -4,7 +4,9 @@
 # Builds every tier B configuration, one at a time in the shared build/
 # directory, and accounts its checks with tests/lib/testlib.sh:
 #
-#   <game>          native target: make build-<game>, for every games/<game>
+#   <game>          native target: make build-<game>, for every ZX game of
+#                   games/ (tb_zx_game; the CPC games are skipped until
+#                   epic #120 phase 2)
 #                   (mapgen also reports B-15: games/mapgen left unchanged)
 #   <game>@release  minimal and default staged without the DEBUG_AREA line
 #   <game>@noweapon default (SP1) and default_jsp (JSP), 128K, staged without
@@ -103,6 +105,13 @@ tb_build() {
     else
         echo "CASE B-01@$tag FAIL make exit $status, see $dir/build.log" >"$dir/build.cases"
     fi
+}
+
+# tb_zx_game <game>: games/<game> declares a ZX platform (PLATFORM zx48 or
+# zx128, or the legacy ZX_TARGET 48 or 128), as tools/detect-platform.sh reads it
+tb_zx_game() {
+    grep -qE '^[[:space:]]*(PLATFORM[[:space:]]+[zZ][xX](48|128)|ZX_TARGET[[:space:]]+(48|128))[[:space:]]*$' \
+        "games/$1"/game_data/game_config/*.gdata 2>/dev/null
 }
 
 # tb_account <tag>: accounts $RESULTS/<tag>/build.cases as run <tag>
@@ -535,6 +544,10 @@ fi
 
 if [ "$PART" != variants ]; then
     for game in $(ls -1 games); do
+        if ! tb_zx_game "$game"; then
+            echo "===== skip $game: not a ZX game (CPC builds are parked until epic #120 phase 2)"
+            continue
+        fi
         if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
         tb_build "$game" make -s "build-$game"
         if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi

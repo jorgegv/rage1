@@ -11,7 +11,8 @@
 
 # tests/perf/run.sh - tier P runner, P-01, P-02 and P-06 (doc/testing/TEST-PLAN.md 8)
 #
-# For every game of games/ (built as shipped, through the tier I build cache
+# For every ZX game of games/ (the CPC games are skipped until epic #120
+# phase 2; built as shipped, through the tier I build cache
 # of tests/lib/run-integration.sh, tests/results/integration/<game>/), one
 # JNEXT run of tests/perf/perf.jds (jdspp.pl --guards i) in
 # tests/results/perf/<game>/, judged by tests/perf/check.pl against
@@ -151,6 +152,10 @@ if [ -n "$ONLY" ]; then
 else
     for g in games/*/; do
         g=${g%/}
+        if [ -z "$(ti_target "$g")" ]; then
+            echo "===== skip ${g#games/}: not a ZX game (CPC builds are parked until epic #120 phase 2)"
+            continue
+        fi
         games+=("${g#games/}")
     done
 fi
