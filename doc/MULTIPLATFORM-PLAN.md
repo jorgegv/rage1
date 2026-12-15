@@ -349,7 +349,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [ ] 1.12 Tiers B, U, I and P green on ZX
 - [ ] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained
 - [ ] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint
-- [ ] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13)
+- [x] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13) (#336: 026639b6; CPC test games kept, owner)
 
 ### Phase 2: 64K CPC running again on JSP v0.3.0, mode 1 (M)
 
@@ -381,7 +381,7 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
 ### Phase 4: complete engine on 64K CPC (L)
 
-Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, with sound.
+Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, with sound, and so does the 48K-style variant of `default_jsp`.
 
 - [ ] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines
 - [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared
@@ -392,9 +392,10 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table
 - [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only
 - [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC
-- [ ] 4.10 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job
-- [ ] 4.11 Memory map F2 (code from `0x0200`) verified on an emulated 464
-- [ ] 4.12 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint
+- [ ] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14)
+- [ ] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job
+- [ ] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464
+- [ ] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint
 
 ### Phase 5: CPC 6128 banking (L)
 
@@ -447,7 +448,7 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [ ] 8.2 Loading screen on CPC
 - [ ] 8.3 Memory map F3 (JSP tables packed per mode)
 
-## 7. Decisions (owner, 2026-12-15)
+## 7. Decisions (owner, 2026-12-15; D14 2026-12-15)
 
 Numbers are kept from draft 1.
 
@@ -467,6 +468,7 @@ Numbers are kept from draft 1.
 | D12a | Engine speed pass | Kept as a full phase for both machines (phase 7) |
 | D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask, then the byte-aligned variants |
 | D13 | Left-overs brought by the merge | Old plan documents moved to `doc/obsolete/`; dead code, proof-of-concept tools and spikes deleted |
+| D14 | `default_jsp` on CPC before banking | A 48K-style variant on `cpc464` in phase 4 (task 4.10); the full 128K game stays in phase 5 (task 5.11) |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
