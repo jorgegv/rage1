@@ -49,6 +49,8 @@ MAIN_CODE_END=$( map_data $MAIN_MAP | grep -E '^__code_user_tail' | awk '{print 
 MAIN_SMC_START=$( map_data $MAIN_MAP | grep -E '^__smc_jump_vectors_head' | awk '{print $3}' | hex2dec )
 MAIN_SMC_END=$( map_data $MAIN_MAP | grep -E '^__smc_user_tail' | awk '{print $3}' | hex2dec )
 STARTUP_START=$( map_data $MAIN_MAP | grep -E '^__Start' | awk '{print $3}' | hex2dec )
+# end of the main binary (exclusive): the main program occupies __Start .. MAIN_END - 1
+MAIN_END=$( map_data $MAIN_MAP | grep -E '^__BSS_END_tail' | awk '{print $3}' | hex2dec )
 STARTUP_END=$(( MAIN_DATA_START - 1 ))
 
 # JSP sprite-engine data — JSPDATA_SLOT3: topmost of the visible memory.
@@ -79,8 +81,7 @@ printf "  %-12s  \$%04x  \$%04x  %5d\n" smc $MAIN_SMC_START $MAIN_SMC_END $(( MA
 printf "  %-12s  \$%04x  \$%04x  %5d\n" $SPRITE_DATA_LABEL $SPRITE_START $SPRITE_END $(( SPRITE_END - SPRITE_START + 1 ))
 echo
 
-# the smc sections end the main binary
-TOTAL=$(( MAIN_SMC_END - 16384 + 1 + SPRITE_END - SPRITE_START + 1))
+TOTAL=$(( MAIN_END - 16384 + SPRITE_END - SPRITE_START + 1))
 # jspdata ends at 0xFFFF; UPPER_BOUND is the byte after SPRITE_END
 UPPER_BOUND=$(( SPRITE_END + 1 ))
 printf "$GREEN  TOTAL                      %6d  $RESET\n" $TOTAL

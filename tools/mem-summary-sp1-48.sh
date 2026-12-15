@@ -31,6 +31,8 @@ MAIN_BSS_END=$( map_data $MAIN_MAP | grep -E '^__bss_stdlib_tail' | awk '{print 
 MAIN_CODE_START=$( map_data $MAIN_MAP | grep -E '^__code_compiler_head' | awk '{print $3}' | hex2dec )
 MAIN_CODE_END=$( map_data $MAIN_MAP | grep -E '^__code_user_tail' | awk '{print $3}' | hex2dec )
 STARTUP_START=$( map_data $MAIN_MAP | grep -E '^__Start' | awk '{print $3}' | hex2dec )
+# end of the main binary (exclusive): the main program occupies __Start .. MAIN_END - 1
+MAIN_END=$( map_data $MAIN_MAP | grep -E '^__BSS_END_tail' | awk '{print $3}' | hex2dec )
 STARTUP_END=$MAIN_DATA_START
 
 # SP1 sprite engine — 48K fixed memory layout
@@ -51,7 +53,7 @@ printf "  %-12s  \$%04x  \$%04x  %5d\n" intstk $INT_START $INT_END $(( INT_END -
 printf "  %-12s  \$%04x  \$%04x  %5d\n" $SPRITE_DATA_LABEL $SPRITE_START $SPRITE_END $(( SPRITE_END - SPRITE_START + 1 ))
 echo
 
-TOTAL=$(( MAIN_DATA_END - MAIN_DATA_START + MAIN_BSS_END - MAIN_BSS_START + MAIN_CODE_END - MAIN_CODE_START + SPRITE_END - SPRITE_START + 1 + INT_END - INT_START + STARTUP_END - STARTUP_START ))
+TOTAL=$(( MAIN_END - STARTUP_START + INT_END - INT_START + 1 + SPRITE_END - SPRITE_START + 1 ))
 printf "$GREEN  TOTAL                      %6d  $RESET\n" $TOTAL
 # 41216 = 64k - $5F00 (__Start)
 printf "$RED  FREE                       %6d  $RESET\n" $(( 65536 - STARTUP_START - TOTAL ))

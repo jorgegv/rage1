@@ -32,6 +32,8 @@ MAIN_BSS_END=$( map_data $MAIN_MAP | grep -E '^__bss_stdlib_tail' | awk '{print 
 MAIN_CODE_START=$( map_data $MAIN_MAP | grep -E '^__code_compiler_head' | awk '{print $3}' | hex2dec )
 MAIN_CODE_END=$( map_data $MAIN_MAP | grep -E '^__code_user_tail' | awk '{print $3}' | hex2dec )
 STARTUP_START=$( map_data $MAIN_MAP | grep -E '^__Start' | awk '{print $3}' | hex2dec )
+# end of the main binary (exclusive): the main program occupies __Start .. MAIN_END - 1
+MAIN_END=$( map_data $MAIN_MAP | grep -E '^__BSS_END_tail' | awk '{print $3}' | hex2dec )
 STARTUP_END=$(( MAIN_DATA_START - 1 ))
 
 # SP1 sprite engine — 128K fixed memory layout.
@@ -63,7 +65,7 @@ printf "  %-12s  \$%04x  \$%04x  %5d\n" code $MAIN_CODE_START $MAIN_CODE_END $((
 printf "  %-12s  \$%04x  \$%04x  %5d\n" $SPRITE_DATA_LABEL $SPRITE_START $SPRITE_END $(( SPRITE_END - SPRITE_START + 1 ))
 echo
 
-TOTAL=$(( MAIN_CODE_END - 16384 + 1 + SPRITE_END - SPRITE_START + 1))
+TOTAL=$(( MAIN_END - 16384 + SPRITE_END - SPRITE_START + 1))
 # SP1 128K engine data ends at 0xFFFF; UPPER_BOUND is the byte after SPRITE_END
 UPPER_BOUND=$(( SPRITE_END + 1 ))
 printf "$GREEN  TOTAL                      %6d  $RESET\n" $TOTAL
