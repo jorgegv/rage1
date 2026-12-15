@@ -289,8 +289,11 @@ sub generate_screen {
                     push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( ".anim.delay_data.sequence_delay = %d, ",
                         $btile->{'sequence_delay'}
                     );
-                    push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( ".anim.current.sequence = %d },\n",
-                        $ctx->{all_btiles}[ $ctx->{btile_name_to_index}{ $btile->{'btile'} } ]{'sequence_name_to_index'}{ $btile->{'sequence'} }
+                    # animation_reset_state() sets current.sequence from
+                    # initial_sequence on every screen draw (#201)
+                    my $sequence = $ctx->{all_btiles}[ $ctx->{btile_name_to_index}{ $btile->{'btile'} } ]{'sequence_name_to_index'}{ $btile->{'sequence'} };
+                    push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( ".anim.sequence_data.initial_sequence = %d, .anim.current.sequence = %d },\n",
+                        $sequence, $sequence
                     );
                 }
                 $btile_pos_index++;
