@@ -336,13 +336,13 @@ Work on one sub-issue branch off the epic branch. CPC builds are parked until
 phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 
 - [x] 1.1 Merge `cpc_banked_bringup` into a sub-issue branch of the epic; resolve the 27 textual conflicts, taking `main`'s tests and JSP v0.3.0 (#322: afcc7232, 90e0062e)
-- [ ] 1.2 Makefiles: `RAGE1_OUT_DIR`, `jsp-check`, registry size and the test-suite include carried into the per-platform Makefile family
+- [x] 1.2 Makefiles: `RAGE1_OUT_DIR`, `jsp-check`, registry size and the test-suite include carried into the per-platform Makefile family (#323: 65c5bd5b)
 - [ ] 1.3 Datagen: `main`'s fixes (62 commits, about 30 changes) re-applied in the `lib/RAGE/Datagen` modules, checked by the 18 datagen tool tests
-- [ ] 1.4 `loadertool.pl`, `banktool.pl`, `lowmemsym.pl`, `check_mmap_sections.sh`: `main`'s changes re-applied in the branch's versions; one definition of the codeset banks in the config file
+- [x] 1.4 `loadertool.pl`, `banktool.pl`, `lowmemsym.pl`, `check_mmap_sections.sh`: `main`'s changes re-applied in the branch's versions; one definition of the codeset banks in the config file (#325: 06f98513)
 - [ ] 1.5 Engine clashes settled one by one (`cell_to_pixel_coord` type, `hero.c`, `flow.c`, `game_loop.c`, `main.c`, `collision.c`, `enemy.h`)
-- [ ] 1.6 `gfx_jsp` for ZX taken from `main` (per-cell clipping, written contract); its old CPC part removed until phase 2
-- [ ] 1.7 The broken 6128 memory-map commits backed out to the last map that drew (a392d15c); CPC targets left out of `all-test-builds` for now
-- [ ] 1.8 Old test framework `tests/00regression` and the old CI workflow removed in favour of `main`'s tiers; its Caprice32 script kept
+- [x] 1.6 `gfx_jsp` for ZX taken from `main` (per-cell clipping, written contract); its old CPC part removed until phase 2 (#327: 907a3ff2)
+- [x] 1.7 The broken 6128 memory-map commits backed out to the last map that drew (a392d15c); CPC targets left out of `all-test-builds` for now (#328: 4d49bc65)
+- [x] 1.8 Old test framework `tests/00regression` and the old CI workflow removed in favour of `main`'s tiers; its Caprice32 script kept (#329: 65c5bd5b)
 - [ ] 1.9 Tool tests adapted: golden files regenerated and each difference reviewed; test sandboxes know the per-platform Makefile and linker-map names
 - [ ] 1.10 **Gate 1:** every ZX test game builds and tier T is green; report the number and kind of design clashes found; owner decides go or stop
 - [ ] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros
