@@ -55,7 +55,7 @@ What it does, and **why each step is needed in this environment**:
 
 ```bash
 zcc +cpc -compiler=sdcc -create-app -subtype=dsk -o NAME \
-    main.c [engine/src/cpc/cpct_keyboard.asm]
+    main.c [engine/src/cpc/cpct_video.asm] [engine/src/cpc/cpct_keyboard.asm]
 ```
 - **`-compiler=sdcc`** is mandatory: cpctelera's C-binding ABI is SDCC's, and
   z88dk's SDCC `__z88dk_callee`/`__z88dk_fastcall` match it exactly.
@@ -67,7 +67,8 @@ zcc +cpc -compiler=sdcc -create-app -subtype=dsk -o NAME \
   to **minimise firmware use** and renders from its own charset/glyph data (not
   the firmware font), so this caveat generally won't apply — placement is
   whatever the memory map dictates.
-- For keyboard input, link the **translated** cpctelera keyboard scan
+- For video mode / palette / border and keyboard input, link the
+  **translated** cpctelera primitives `engine/src/cpc/cpct_video.asm` and
   `engine/src/cpc/cpct_keyboard.asm`. **Never compile cpctelera itself** — it
   is pure `sdas` asm and z88dk has no `sdasz80` (see
   `engine/src/cpc/README.md`).
