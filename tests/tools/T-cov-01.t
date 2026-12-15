@@ -7,22 +7,26 @@
 # tier U staging or datagen failure.
 #
 # (a) BUILD_FEATURE_* referenced in engine/ (*.c, *.h, *.asm, *.inc) that no
-#     tier U features.h defines (allow-list: SPRITE_ENGINE_ALT).  Every
+#     tier U features.h defines (allow-list: SPRITE_ENGINE_ALT and its
+#     GFX_BACKEND_ALT spelling; a name followed by { or *, as in a comment's
+#     BUILD_FEATURE_PLATFORM_ZX{48,128}, is a pattern, not a macro).  Every
 #     program x variant x target of tests/units/*/test.conf (VARIANTS, the
 #     full matrix) is staged with tests/lib/stage.sh into a temporary
 #     directory and datagen runs there as "make config data" would run it
 #     (same file order, -t <target>; no build, and the shared build/ is never
 #     touched, so this test can run concurrently with a build).
-# (b) keywords: extracted from the regexes datagen.pl's read_input_data
-#     matches $line against ($line =~ /^KEYWORD/, /^(A|B|...)/, also written
-#     m/.../, m{...}, m!...!), keyed by the parser state (block) they are in:
-#     NONE, BTILE, SPRITE, SCREEN, HERO, GAME_CONFIG, RULE.  Any other
-#     ^KEYWORD match in datagen.pl (another variable, a helper sub, outside a
-#     parser state) is an error unless it matches $check / $action (flow
-#     names: part (c)), so a keyword read some new way is never missed
-#     silently.  Options are listed by hand in keywords.txt (datagen parses
-#     them generically).  Fails on: keywords missing from keywords.txt,
-#     keyword entries datagen no longer has, entries without an owner
+# (b) keywords: extracted from the regexes datagen's read_input_data
+#     (lib/RAGE/Datagen/Parser.pm) matches $line against ($line =~
+#     /^KEYWORD/, /^(A|B|...)/, also written m/.../, m{...}, m!...!),
+#     keyed by the parser state (block) they are in: NONE, BTILE, SPRITE,
+#     SCREEN, HERO, GAME_CONFIG, CPC_COLOR_MAP, RULE.  Any other ^KEYWORD
+#     match in tools/datagen.pl or lib/RAGE/Datagen/*.pm (another variable,
+#     a helper sub, outside a parser state) is an error unless it matches
+#     $check / $action (flow names: part (c)), so a keyword read some new
+#     way is never missed silently.  Options are listed by hand in
+#     keywords.txt (datagen parses them generically).  Fails on: keywords
+#     missing from keywords.txt, keyword entries datagen no longer has,
+#     entries without an owner
 #     (UNOWNED), and entries that appear in no tier U .gdata (staged, as
 #     built), no tier T fixture (tests/tools/fixtures/**/*.gdata) and no
 #     .gdata the owning tier T test feeds datagen (the T-datagen tests write
@@ -49,7 +53,7 @@ use Test::More;
 
 my $root     = abs_path( "$FindBin::Bin/../.." );
 my $keywords = "$root/tests/coverage/keywords.txt";
-my @ALLOW    = qw( SPRITE_ENGINE_ALT );
+my @ALLOW    = qw( SPRITE_ENGINE_ALT GFX_BACKEND_ALT );
 
 sub slurp_lines {
     my $f = shift;
@@ -116,9 +120,14 @@ sub var_regexes {
 sub anchors { my $n = () = $_[0] =~ /\^(?:\\s[*+?]?)?\(?[A-Z][A-Z0-9_]/g; return $n }
 
 my ( %dg_kw, @dg_errors );
-{
-    my ( $in, $seen, $state, $n ) = ( 0, 0, undef, 0 );
-    for my $l ( slurp_lines( "$root/tools/datagen.pl" ) ) {
+my $seen = 0;
+# datagen's code: tools/datagen.pl and its modules, lib/RAGE/Datagen/*.pm
+# (read_input_data is in Parser.pm; ColorTokens.pm matches colour value
+# tokens, FG_*/BG_*, not gdata lines)
+for my $file ( "$root/tools/datagen.pl", grep { !m{/ColorTokens\.pm$} } find_files( "$root/lib/RAGE/Datagen", qr/\.pm$/ ) ) {
+    my $name = $file =~ s{^\Q$root\E/}{}r;
+    my ( $in, $state, $n ) = ( 0, undef, 0 );
+    for my $l ( slurp_lines( $file ) ) {
         $n++;
         next if $l =~ /^\s*#/;
         if ( $l =~ /^sub read_input_data\b/ ) { ( $in, $seen ) = ( 1, 1 ) } elsif ( $l =~ /^}/ ) { $in = 0 }
@@ -128,18 +137,20 @@ my ( %dg_kw, @dg_errors );
             for my $re ( var_regexes( $l, 'line' ) ) {
                 if ( $re =~ /^\^(?:\(([A-Z][A-Z0-9_]*(?:\|[A-Z][A-Z0-9_]*)*)\)|([A-Z][A-Z0-9_]*))(?:\\s|\$)/ ) {
                     $dg_kw{"$state $_"} = 1 for split( /\|/, $1 // $2 );
+                } elsif ( $state eq 'CPC_COLOR_MAP' and $re =~ /^\^\(\\w\+\)/ ) {
+                    # the block's entry lines, "<colour> FW=<n>": data, not a keyword
                 } else {
-                    push @dg_errors, "datagen.pl:$n: no keyword in line regex /$re/";
+                    push @dg_errors, "$name:$n: no keyword in line regex /$re/";
                 }
                 $classified += anchors( $re );
             }
         }
         $classified += anchors( $_ ) for var_regexes( $l, 'check' ), var_regexes( $l, 'action' );	# flow names: (c)
-        push @dg_errors, "datagen.pl:$n: ^KEYWORD match not classified (not \$line =~ /^KEYWORD/ in a parser state of read_input_data): $l"
+        push @dg_errors, "$name:$n: ^KEYWORD match not classified (not \$line =~ /^KEYWORD/ in a parser state of read_input_data): $l"
             if anchors( $l ) > $classified;
     }
-    push @dg_errors, 'datagen.pl: no sub read_input_data' unless $seen;
 }
+push @dg_errors, 'datagen: no sub read_input_data' unless $seen;
 ok( !@dg_errors && keys( %dg_kw ) > 50, sprintf( 'datagen.pl: %d keywords extracted from its line regexes', scalar( keys %dg_kw ) ) )
     or diag( join( "\n", @dg_errors ) );
 
@@ -233,7 +244,7 @@ for my $prog ( @programs ) {
 
 my %eng_feat;
 for my $f ( grep { !/\.c\.asm$/ } find_files( "$root/engine", qr/\.(c|h|asm|inc)$/ ) ) {
-    $eng_feat{ $_ } = 1 for map { /\bBUILD_FEATURE_(\w+)/g } slurp_lines( $f );
+    $eng_feat{ $_ } = 1 for map { /\bBUILD_FEATURE_(\w+)\b(?![{*])/g } slurp_lines( $f );
 }
 ok( keys( %eng_feat ) > 20, sprintf( 'engine/: %d BUILD_FEATURE_* referenced', scalar( keys %eng_feat ) ) );
 delete @eng_feat{ @ALLOW };
