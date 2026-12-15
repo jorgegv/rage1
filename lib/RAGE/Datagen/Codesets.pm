@@ -224,8 +224,10 @@ EOF_CODESET_3
     # mode, they will generate a call to codeset_call_function(), and if in
     # 48K mode they will be resolved to a regular function call
 
+    # (not for crumb actions: the engine calls them through the crumb types
+    # table, with their crumb_info_s argument, which a macro would drop; #285)
     push @{ $ctx->{h_game_data_lines} }, "// codeset function call macros for each function\n";
-    foreach my $function ( @{ $ctx->{all_codeset_functions} } ) {
+    foreach my $function ( grep { $_->{'type'} ne 'crumb_action' } @{ $ctx->{all_codeset_functions} } ) {
         my $macro;
         if ( ( $ctx->{game_config}->{'zx_target'} eq '48' ) or ( $function->{'codeset'} eq 'home' ) ) {
             # macros for 48K mode
