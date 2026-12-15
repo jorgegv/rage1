@@ -354,7 +354,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [x] 1.8 Old test framework `tests/00regression` and the old CI workflow removed in favour of `main`'s tiers; its Caprice32 script kept (#329: 65c5bd5b)
 - [x] 1.9 Tool tests adapted: golden files regenerated and each difference reviewed; test sandboxes know the per-platform Makefile and linker-map names (#330: 5a15f4d9)
 - [x] 1.10 **Gate 1:** every ZX test game builds and tier T is green; report the number and kind of design clashes found; owner decides go or stop (#331: 5a15f4d9, owner go 2026-12-15)
-- [ ] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros
+- [x] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros (#332: ff2373f7)
 - [ ] 1.12 Tiers B, U, I and P green on ZX
 - [ ] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained
 - [ ] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint
