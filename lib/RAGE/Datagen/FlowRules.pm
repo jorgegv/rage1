@@ -43,6 +43,7 @@ use Exporter 'import';
 our @EXPORT_OK = qw(
     find_existing_rule_index validate_and_compile_rule
     generate_flow_rules generate_game_events_rule_table
+    check_flow_rule_name_is_known
 );
 
 sub find_existing_rule_index {
@@ -92,13 +93,16 @@ sub validate_and_compile_rule {
 
         # hotzone filtering
         if ( $check =~ /^HERO_OVER_HOTZONE$/ ) {
+            my $name = $check_data;
             $check_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'hotzone_name_to_index'}{ $check_data };
+            defined( $check_data ) or
+                die "Rule for screen '$rule->{screen}': $check: undefined hotzone '$name'\n";
         }
 
         # check custom function filtering
         if ( $check =~ /^CALL_CUSTOM_FUNCTION/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $check_data )
             };
             defined( $vars->{'name'} ) or
@@ -121,7 +125,7 @@ sub validate_and_compile_rule {
         # flow_vars specifics
         if ( $check =~ /^FLOW_VAR/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $check_data )
             };
             if ( not defined( $ctx->{max_flow_var_id} ) or ( $vars->{'var_id'} > $ctx->{max_flow_var_id} ) ) {
@@ -148,13 +152,16 @@ sub validate_and_compile_rule {
 
         # hotzone filtering
         if ( $action =~ /^(ENABLE|DISABLE)_HOTZONE$/ ) {
+            my $name = $action_data;
             $action_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'hotzone_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined hotzone '$name'\n";
         }
 
         # warp_to_screen filtering
         if ( $action =~ /^WARP_TO_SCREEN$/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             my @flag_list;
@@ -165,7 +172,9 @@ sub validate_and_compile_rule {
                 push @flag_list, 'ACTION_WARP_TO_SCREEN_KEEP_HERO_Y';
             }
             my $flags = ( scalar( @flag_list ) ? join( " | ", @flag_list ) : 0 );
-            $action_data = sprintf( "{ .num_screen = %d, .hero_x = %d, .hero_y = %d, .flags = %s }",
+            defined( $vars->{'dest_screen'} ) and exists( $ctx->{screen_name_to_index}{ $vars->{'dest_screen'} } ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined DEST_SCREEN '" . ( $vars->{'dest_screen'} // '' ) . "'\n";
+            $action_data = sprintf( "{ .num_screen = %d, .hero_x = %s, .hero_y = %s, .flags = %s }",
                 $ctx->{screen_name_to_index}{ $vars->{'dest_screen'} },
                 ( $vars->{'dest_hero_x'} || 0 ), ( $vars->{'dest_hero_y'} || 0 ),
                 $flags,
@@ -174,20 +183,28 @@ sub validate_and_compile_rule {
 
         # btile filtering
         if ( $action =~ /^(ENABLE|DISABLE)_BTILE$/ ) {
+            my $name = $action_data;
             $action_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'btile_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined btile '$name'\n";
         }
 
         # enemy filtering
         if ( $action =~ /^(ENABLE|DISABLE)_ENEMY$/ ) {
+            my $name = $action_data;
             $action_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'enemy_name_to_index'}{ $action_data };
+            defined( $action_data ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined enemy '$name'\n";
         }
 
         # set/reset screen flag filtering
         if ( $action =~ /^(SET|RESET)_SCREEN_FLAG$/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
+            defined( $vars->{'screen'} ) and exists( $ctx->{screen_name_to_index}{ $vars->{'screen'} } ) or
+                die "Rule for screen '$rule->{screen}': $action: undefined SCREEN '" . ( $vars->{'screen'} // '' ) . "'\n";
             $action_data = sprintf( "{ .num_screen = %d, .flag = %s }",
                 $ctx->{screen_name_to_index}{ $vars->{'screen'} },
                 ( $vars->{'flag'} || 0 ),
@@ -197,7 +214,7 @@ sub validate_and_compile_rule {
         # custom action function filtering
         if ( $action =~ /^CALL_CUSTOM_FUNCTION/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             defined( $vars->{'name'} ) or
@@ -220,7 +237,7 @@ sub validate_and_compile_rule {
         # flow_vars specifics
         if ( $action =~ /^FLOW_VAR/ ) {
             my $vars = {
-                map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                 split( /\s+/, $action_data )
             };
             if ( not defined( $ctx->{max_flow_var_id} ) or ( $vars->{'var_id'} > $ctx->{max_flow_var_id} ) ) {
@@ -268,15 +285,15 @@ my $check_data_output_format = {
     LOOP_FLAG_IS_RESET		=> ".data.flag_state.flag = %s",
     USER_FLAG_IS_SET		=> ".data.flag_state.flag = %s",
     USER_FLAG_IS_RESET		=> ".data.flag_state.flag = %s",
-    LIVES_EQUAL			=> ".data.lives.count = %d",
-    LIVES_MORE_THAN		=> ".data.lives.count = %d",
-    LIVES_LESS_THAN		=> ".data.lives.count = %d",
-    ENEMIES_ALIVE_EQUAL		=> ".data.enemies.count = %d",
-    ENEMIES_ALIVE_MORE_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_ALIVE_LESS_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_EQUAL	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_MORE_THAN	=> ".data.enemies.count = %d",
-    ENEMIES_KILLED_LESS_THAN	=> ".data.enemies.count = %d",
+    LIVES_EQUAL			=> ".data.lives.count = %s",
+    LIVES_MORE_THAN		=> ".data.lives.count = %s",
+    LIVES_LESS_THAN		=> ".data.lives.count = %s",
+    ENEMIES_ALIVE_EQUAL		=> ".data.enemies.count = %s",
+    ENEMIES_ALIVE_MORE_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_ALIVE_LESS_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_EQUAL	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_MORE_THAN	=> ".data.enemies.count = %s",
+    ENEMIES_KILLED_LESS_THAN	=> ".data.enemies.count = %s",
     CALL_CUSTOM_FUNCTION	=> ".data.custom = %s",
     ITEM_IS_OWNED		=> ".data.item.item_id = %s",
     HERO_OVER_HOTZONE		=> ".data.hotzone.num_hotzone = %s",
@@ -316,12 +333,25 @@ my $action_data_output_format = {
     TRACKER_SELECT_SONG		=> ".data.tracker_song.num_song = %s",
     TRACKER_MUSIC_STOP		=> ".data.unused = %d",
     TRACKER_MUSIC_START		=> ".data.unused = %d",
-    TRACKER_PLAY_FX		=> ".data.tracker_fx.num_effect = %d",
+    TRACKER_PLAY_FX		=> ".data.tracker_fx.num_effect = %s",
     HERO_ENABLE_WEAPON		=> ".data.unused = %d",
     HERO_DISABLE_WEAPON		=> ".data.unused = %d",
     ENABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
     DISABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
 };
+
+# reports a flow CHECK or DO name that has no entry in the tables above (the
+# names the engine implements, RULE_CHECK_* and RULE_ACTION_* in
+# engine/include/rage1/flow.h): it would only fail later, in the C compiler
+sub check_flow_rule_name_is_known {
+    my ( $ctx, $keyword, $text, $file, $line ) = @_;
+    my $known = ( $keyword eq 'CHECK' ? $check_data_output_format : $action_data_output_format );
+    my ( $name ) = $text =~ m/^(\w+)/;
+    if ( not ( defined( $name ) and exists( $known->{ $name } ) ) ) {
+        warn "RULE: $file, line $line: unknown $keyword name '" . ( $name // $text ) . "'\n";
+        $ctx->{input_errors}++;
+    }
+}
 
 sub generate_rule_checks {
     my ( $ctx, $rule, $index ) = @_;

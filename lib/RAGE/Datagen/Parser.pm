@@ -39,12 +39,31 @@ use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
-use RAGE::Datagen::Entities qw( validate_and_compile_hero );
+use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
 use RAGE::Datagen::Screens qw( validate_screen compile_screen );
-use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index );
+use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( read_input_data );
+
+# reports a name that is already in a name-to-index map: the map would be
+# silently overwritten
+sub check_name_is_new {
+    my ( $ctx, $kind, $name_to_index, $name, $file, $line ) = @_;
+    return if not defined( $name );
+    if ( exists( $name_to_index->{ $name } ) ) {
+        warn "$kind: $file, line $line: duplicate $kind name '$name'\n";
+        $ctx->{input_errors}++;
+    }
+}
+
+# a numeric CODESET, once validated, is kept as its integer's decimal string,
+# so '00' and '0' are the same codeset in hash keys and generated names
+# (GAME_FUNCTION, CRUMB_TYPE, BINARY_DATA; #285)
+sub normalise_codeset {
+    my $codeset = shift;
+    return ( $codeset =~ m/^\d+$/ ? sprintf( '%d', $codeset ) : $codeset );
+}
 
 sub read_input_data {
     my $ctx = shift;
@@ -68,6 +87,11 @@ sub read_input_data {
     my $hero_patching       = 0;
     my $game_config_patching = 0;
     my $pending_split_lines;
+    my $pending_line;		# line of the last '\' continuation
+
+    # where the current block was opened, to report it if it is left open
+    my $block_begin;
+    my $block_line;
 
     # after option processing, the remaining ags are the files to process
     my @files = @ARGV;
@@ -103,11 +127,14 @@ sub read_input_data {
             if ( $line =~ /\\$/ ) {
                 $line =~ s/\\$//g;	# remove trailing '\' char
                 $pending_split_lines = $line;
+                $pending_line = $current_line;
                 next;
             }
 
             # process the line
             if ( $state eq 'NONE' ) {
+                ( $block_begin ) = split( /\s+/, $line );
+                $block_line = $current_line;
                 if ( $line =~ /^BEGIN_BTILE$/ ) {
                     $state = 'BTILE';
                     $cur_btile = undef;
@@ -208,6 +235,8 @@ sub read_input_data {
             } elsif ( $state eq 'BTILE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( $ctx, 'BTILE', $ctx->{btile_name_to_index}, $1, $file, $current_line )
+                        if not $btile_patching;
                     $cur_btile->{'name'} = $1;
                     next;
                 }
@@ -234,7 +263,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_DATA\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     # A3-2: route PNG asset handling through the
@@ -277,7 +306,7 @@ sub read_input_data {
                 if ( $line =~ /^SEQUENCE\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $index = defined( $cur_btile->{'sequences'} ) ? scalar( @{ $cur_btile->{'sequences'} } ) : 0 ;
@@ -305,6 +334,8 @@ sub read_input_data {
             } elsif ( $state eq 'SPRITE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( $ctx, 'SPRITE', $ctx->{sprite_name_to_index}, $1, $file, $current_line )
+                        if not $sprite_patching;
                     $cur_sprite->{'name'} = $1;
                     next;
                 }
@@ -339,7 +370,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_DATA\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     # A3-2: route PNG asset handling through the
@@ -364,7 +395,7 @@ sub read_input_data {
                 if ( $line =~ /^PNG_MASK\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     # A3-2: route PNG asset handling through the
@@ -393,7 +424,7 @@ sub read_input_data {
                 if ( $line =~ /^SEQUENCE\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     my $index = defined( $cur_sprite->{'sequences'} ) ? scalar( @{ $cur_sprite->{'sequences'} } ) : 0 ;
@@ -420,6 +451,8 @@ sub read_input_data {
             } elsif ( $state eq 'SCREEN' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_name_is_new( $ctx, 'SCREEN', $ctx->{screen_name_to_index}, $1, $file, $current_line )
+                        if not $screen_patching;
                     $cur_screen->{'name'} = $1;
                     next;
                 }
@@ -436,13 +469,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=DECORATION";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive btile also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Decoration '$item->{name}'" } ;
                     } else {
@@ -458,13 +492,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=HARMFUL";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive btile also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Harmful '$item->{name}'" } ;
                     } else {
@@ -480,13 +515,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = "$1 TYPE=OBSTACLE";
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive btile also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Obstacle '$item->{name}'" };
                     } else {
@@ -502,7 +538,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -524,7 +560,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $cur_screen->{'hero'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -533,9 +569,10 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
+                    check_name_is_new( $ctx, 'ITEM', $ctx->{item_name_to_index}, $item->{'name'}, $file, $current_line );
                     $item->{'screen'} = $cur_screen->{'name'};
                     my $item_index = scalar( @{ $ctx->{all_items} } );
                     push @{ $ctx->{all_items} }, $item;
@@ -549,7 +586,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -571,13 +608,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can
-                    if ( defined( $item->{'active'} ) and ( $item->{'can_change_state'} || 0 ) ) {
+                    # state slot if it can; an inactive hotzone also needs one,
+                    # since ASSET_NO_STATE means always active
+                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Hotzone '$item->{name}'" };
                     } else {
@@ -593,7 +631,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $cur_screen->{'background'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -602,7 +640,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     $cur_screen->{'digraphs'}{ $item->{'digraph'} } = $item;
@@ -616,6 +654,7 @@ sub read_input_data {
                     validate_screen( $ctx, $cur_screen );
                     if ( not $screen_patching ) {
                         compile_screen( $ctx, $cur_screen );
+                        $ctx->{screen_location}{ $cur_screen->{'name'} } = "$file, line $block_line";
                         $ctx->{screen_name_to_index}{ $cur_screen->{'name'}} = scalar( @{ $ctx->{all_screens} } );
                         push @{ $ctx->{all_screens} }, $cur_screen;
                     } else {
@@ -636,7 +675,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $ctx->{hero}->{'lives'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -645,7 +684,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $ctx->{hero}->{'damage_mode'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE' );
@@ -689,7 +728,7 @@ sub read_input_data {
                 if ( $line =~ /^STEADY_FRAMES\s+(.*)$/ ) {
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     $ctx->{hero}->{'steady_frames'} = $vars;
@@ -699,7 +738,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $ctx->{hero}->{'bullet'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -709,7 +748,9 @@ sub read_input_data {
                         validate_and_compile_hero( $ctx, $ctx->{hero} );
                     } else {
                         # A2-4: PATCH_HERO — hero already validated/compiled
-                        # at first load; skip re-validation.
+                        # at first load; skip re-validation, except LIVES,
+                        # which the patch may have replaced (#175)
+                        validate_hero_lives( $ctx, $ctx->{hero} );
                         $hero_patching = 0;
                     }
                     $state = 'NONE';
@@ -819,7 +860,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $ctx->{game_config}->{'hero'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -828,7 +869,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $ctx->{game_config}->{'screen'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     next;
@@ -837,15 +878,19 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
                     # check that codeset is a valid value
+                    # ('home' or digits in range, as for BINARY_DATA; #296)
                     if ( defined( $item->{'codeset'} ) ) {
-                        if ( $item->{'codeset'} > ( scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 ) ) {
-                            die sprintf( "CODESET: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@{ $ctx->{codeset_valid_banks} } ) - 1 );
+                        if ( ( $item->{'codeset'} ne 'home' ) and
+                            ( ( $item->{'codeset'} !~ m/^\d+$/ ) or ( $item->{'codeset'} > ( scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 ) ) ) ) {
+                            die sprintf( "CODESET: $file, line $current_line: invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
+                                $item->{'codeset'}, scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 );
                         }
+                        $item->{'codeset'} = normalise_codeset( $item->{'codeset'} );
                     } else {
                         $item->{'codeset'} = 'home';
                     }
@@ -861,6 +906,13 @@ sub read_input_data {
                     # add the function to the codeset lists
                     push @{ $ctx->{all_codeset_functions} }, $item;
                     push @{ $ctx->{codeset_functions_by_codeset}{ $codeset } }, $item;
+
+                    # crumb_action is a valid function type, but only for
+                    # CRUMB_TYPE ... ACTION_FUNCTION=, not here (#298)
+                    if ( lc( $item->{'type'} // '' ) eq 'crumb_action' ) {
+                        die sprintf( "GAME_FUNCTION: $file, line $current_line: TYPE=%s is not a game function type, declare a crumb action with CRUMB_TYPE ... ACTION_FUNCTION=%s\n",
+                            $item->{'type'}, $item->{'name'} // '<name>' );
+                    }
 
                     # check that the type is a valid function type
                     if ( not scalar( grep { lc( $item->{'type'} ) eq $_ } @{ $ctx->{valid_game_functions} } ) ) {
@@ -884,7 +936,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $vars = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     foreach my $k ( keys %$vars ) {
@@ -906,7 +958,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my ( $directive, $args ) = ( $1, $2 );
                     $ctx->{game_config}->{ lc( $directive ) } = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     add_build_feature( $ctx, 'SCREEN_AREA_' . $directive );
@@ -916,7 +968,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $ctx->{game_config}->{'loading_screen'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( scalar( grep { defined } map { $ctx->{game_config}->{'loading_screen'}{ $_ } } qw( png scr ) ) != 1 ) {
@@ -932,15 +984,22 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     $ctx->{game_config}->{'custom_charset'} = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $ctx->{game_config}->{'custom_charset'}{'file'} ) ) {
                         die "CUSTOM_CHARSET: $file, line $current_line: FILE must be specified\n";
                     }
                     if ( defined( $ctx->{game_config}->{'custom_charset'}{'range'} ) ) {
-                        if ( $ctx->{game_config}->{'custom_charset'}{'range'} !~ m/^\d+\-\d+$/ ) {
+                        my $range = $ctx->{game_config}->{'custom_charset'}{'range'};
+                        if ( $range !~ m/^\d+\-\d+$/ ) {
                             die "CUSTOM_CHARSET: $file, line $current_line: RANGE option must be integers MM-NN\n";
+                        }
+                        # the file's first glyph is char 32, and the engine
+                        # registers chars as 8-bit tile codes (#283)
+                        my ( $min, $max ) = split( /-/, $range );
+                        if ( ( $min < 32 ) or ( $min > $max ) or ( $max > 255 ) ) {
+                            die "CUSTOM_CHARSET: $file, line $current_line: invalid RANGE '$range', it must be MIN-MAX with 32 <= MIN <= MAX <= 255\n";
                         }
                     }
                     add_build_feature( $ctx, "CUSTOM_CHARSET" );
@@ -950,7 +1009,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $blob_info = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $blob_info->{'file'} ) ) {
@@ -967,6 +1026,15 @@ sub read_input_data {
                     if ( not defined( $blob_info->{'codeset'} ) ) {
                         $blob_info->{'codeset'} = 'home';
                     }
+                    # same range as GAME_FUNCTION and CRUMB_TYPE CODESET
+                    my $codeset = $blob_info->{'codeset'};
+                    if ( ( $codeset ne 'home' ) and
+                        ( ( $codeset !~ m/^\d+$/ ) or ( $codeset > ( scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 ) ) ) ) {
+                        warn sprintf( "BINARY_DATA: $file, line $current_line: SYMBOL '%s': invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
+                            $blob_info->{'symbol'}, $codeset, scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 );
+                        $ctx->{input_errors}++;
+                    }
+                    $blob_info->{'codeset'} = normalise_codeset( $codeset );
                     # there can be more than one instance of BINARY_DATA for
                     # different pieces of data
                     push @{ $ctx->{game_config}->{'binary_data'} }, $blob_info;
@@ -976,7 +1044,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -994,14 +1062,18 @@ sub read_input_data {
 
                         my $action_function = {
                             name	=> $item->{'action_function' },
-                            codeset	=> ( $item->{'codeset'} || 'home' ),
+                            codeset	=> ( $item->{'codeset'} // 'home' ),
                             type	=> 'crumb_action',
                         };
 
                         # check that codeset is a valid value
-                        if ( ( $action_function->{'codeset'} ne 'home' ) and ( $action_function->{'codeset'} > ( scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 ) ) ) {
-                            die sprintf( "CRUMB_TYPE: $file, line $current_line: CODESET must be in range 0..%d\n", scalar(@{ $ctx->{codeset_valid_banks} } ) - 1 );
+                        # ('home' or digits in range, as for BINARY_DATA; #296)
+                        if ( ( $action_function->{'codeset'} ne 'home' ) and
+                            ( ( $action_function->{'codeset'} !~ m/^\d+$/ ) or ( $action_function->{'codeset'} > ( scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 ) ) ) ) {
+                            die sprintf( "CRUMB_TYPE: $file, line $current_line: invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
+                                $action_function->{'codeset'}, scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 );
                         }
+                        $action_function->{'codeset'} = normalise_codeset( $action_function->{'codeset'} );
 
                         # add the needed codeset-related fields.  if a function has
                         # no codeset directive, it goes to the 'home' codeset
@@ -1015,12 +1087,18 @@ sub read_input_data {
                         push @{ $ctx->{all_codeset_functions} }, $action_function;
                         push @{ $ctx->{codeset_functions_by_codeset}{ $codeset } }, $action_function;
 
+                        # adjust build feature
+                        if ( $codeset ne 'home' ) {
+                            add_build_feature( $ctx, 'CODESETS' );
+                        }
                     }
 
                     # if an inventory mask is defined keep it, otherwise set it to 0
                     if ( not defined( $item->{'required_items'} ) ) {
                         $item->{'required_items'} = 0;
                     }
+
+                    check_name_is_new( $ctx, 'CRUMB_TYPE', $ctx->{crumb_type_name_to_index}, $item->{'name'}, $file, $current_line );
 
                     # add the crumb type to the global list
                     my $index = scalar( @{ $ctx->{all_crumb_types} } );
@@ -1032,7 +1110,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
 
@@ -1072,7 +1150,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'name'} ) ) {
@@ -1081,6 +1159,7 @@ sub read_input_data {
                     if ( not defined( $item->{'file'} ) ) {
                         die "TRACKER_SONG: $file, line $current_line: missing FILE argument\n";
                     }
+                    check_name_is_new( $ctx, 'TRACKER_SONG', $ctx->{game_config}->{'tracker'}{'song_index'} // {}, $item->{'name'}, $file, $current_line );
                     my $index = defined( $ctx->{game_config}->{'tracker'}{'songs'} ) ?
                         scalar( @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) : 0;
                     $item->{'song_index'} = $index;
@@ -1092,7 +1171,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'file'} ) ) {
@@ -1105,7 +1184,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'mode'} ) ) {
@@ -1125,7 +1204,7 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'size'} ) ) {
@@ -1139,11 +1218,14 @@ sub read_input_data {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my $args = $1;
                     my $item = {
-                        map { my ($k,$v) = split( /=/, $_ ); lc($k), $v }
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
                     if ( not defined( $item->{'name'} ) ) {
                         die "SINGLE_USE_BLOB: $file, line $current_line: missing NAME argument\n";
+                    }
+                    if ( $item->{'name'} !~ /^[A-Za-z0-9_]+$/ ) {
+                        die "SINGLE_USE_BLOB: $file, line $current_line: invalid NAME '$item->{'name'}', only letters, digits and '_' are allowed\n";
                     }
                     if ( not defined( $item->{'load_address'} ) ) {
                         die "SINGLE_USE_BLOB: $file, line $current_line: missing LOAD_ADDRESS argument\n";
@@ -1217,10 +1299,12 @@ sub read_input_data {
                 }
                 if ( $line =~ /^CHECK\s+(.+)$/ ) {
                     push @{$cur_rule->{'check'}}, $1;
+                    check_flow_rule_name_is_known( $ctx, 'CHECK', $1, $file, $current_line );
                     next;
                 }
                 if ( $line =~ /^DO\s+(.+)$/ ) {
                     push @{$cur_rule->{'do'}}, $1;
+                    check_flow_rule_name_is_known( $ctx, 'DO', $1, $file, $current_line );
                     next;
                 }
                 if ( $line =~ /^END_RULE$/ ) {
@@ -1266,6 +1350,23 @@ sub read_input_data {
 
         # close input file
         close GDATA;
+
+        # a block must be closed in the same file where it was opened
+        if ( $state ne 'NONE' ) {
+            warn "$state: $file, line $block_line: $block_begin without END_$state\n";
+            $ctx->{input_errors}++;
+            $state = 'NONE';
+            $screen_patching = 0;
+            $btile_patching = 0;
+            $sprite_patching = 0;
+            $hero_patching = 0;
+            $game_config_patching = 0;
+        } elsif ( defined( $pending_split_lines ) ) {
+            # and so must a '\' continuation (inside a block, the error above covers it)
+            warn "Syntax error: $file, line $pending_line: '\\' line continuation at the end of the file\n";
+            $ctx->{input_errors}++;
+        }
+        $pending_split_lines = undef;
 
         # do accounting and show progress
         $num_files_read++;

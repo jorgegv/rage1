@@ -80,6 +80,8 @@ sub validate_screen {
         # check that it has an associated sprite
         defined( $s->{'sprite'} ) or
             die "SCREEN $screen->{name}: ENEMY $s->{name} has no associated sprite\n";
+        # an undefined sprite is reported by check_screen_sprites_are_valid
+        next if not defined( $ctx->{sprite_name_to_index}{ $s->{'sprite'} } );
         # check that defined sequences exist for the given sprite
         foreach my $seq_param ( qw( sequence_a sequence_b initial_sequence ) ) {
             if ( defined( $s->{ $seq_param } ) and
@@ -289,8 +291,11 @@ sub generate_screen {
                     push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( ".anim.delay_data.sequence_delay = %d, ",
                         $btile->{'sequence_delay'}
                     );
-                    push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( ".anim.current.sequence = %d },\n",
-                        $ctx->{all_btiles}[ $ctx->{btile_name_to_index}{ $btile->{'btile'} } ]{'sequence_name_to_index'}{ $btile->{'sequence'} }
+                    # animation_reset_state() sets current.sequence from
+                    # initial_sequence on every screen draw (#201)
+                    my $sequence = $ctx->{all_btiles}[ $ctx->{btile_name_to_index}{ $btile->{'btile'} } ]{'sequence_name_to_index'}{ $btile->{'sequence'} };
+                    push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( ".anim.sequence_data.initial_sequence = %d, .anim.current.sequence = %d },\n",
+                        $sequence, $sequence
                     );
                 }
                 $btile_pos_index++;
@@ -324,7 +329,8 @@ sub generate_screen {
                     $_->{'color'},
 
                     # animation_data: delay_data values
-                    $_->{'animation_delay'}, ( $_->{'sequence_delay'} || 0 ),
+                    # SEQUENCE_DELAY: if not specified, default is 1 (0 means 256)
+                    $_->{'animation_delay'}, ( $_->{'sequence_delay'} // 1 ),
                     # animation_data: sequence_data values
                     $ctx->{all_sprites}[ $ctx->{sprite_name_to_index}{ $_->{'sprite'} } ]{'sequence_name_to_index'}{ $_->{'initial_sequence'} },
                     # animation_data: current values
@@ -523,7 +529,11 @@ EOF_MAP
 
             ( defined( $_->{'background'} ) ?
                 sprintf( "\t\t.background_data = { %s, %d, { %d, %d, %d, %d } }\t// background_data\n",
-                    sprintf( "BTILE_ID_%s", uc( $_->{'background'}{'btile'} ) ),
+                    # the background is drawn from the dataset's btile table; a
+                    # btile also in the home dataset has only the home BTILE_ID_ (D-57)
+                    ( ( $dataset ne 'home' ) && exists( $ctx->{dataset_dependency}{'home'}{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $_->{'background'}{'btile'} } } ) ?
+                        $ctx->{dataset_dependency}{ $dataset }{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $_->{'background'}{'btile'} } } :
+                        sprintf( "BTILE_ID_%s", uc( $_->{'background'}{'btile'} ) ) ),
                     ( defined( $_->{'background'}{'probability'} ) ? $_->{'background'}{'probability'} : 255 ),
                     $_->{'background'}{'row'}, $_->{'background'}{'col'},
                     $_->{'background'}{'width'}, $_->{'background'}{'height'}

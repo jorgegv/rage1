@@ -47,6 +47,7 @@ use utf8;
 use List::MoreUtils qw( uniq );
 use File::Basename;
 use File::Copy;
+use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
@@ -192,6 +193,8 @@ EOF_CODESET_3
     my @non_home_codeset_functions = grep { $_->{'codeset'} ne 'home' } @{ $ctx->{all_codeset_functions} };
 
     if ( scalar( @non_home_codeset_functions ) and ( $ctx->{game_config}->{'zx_target'} ne '48' ) ) {
+        push @{ $ctx->{h_game_data_lines} }, "// bank of each codeset (codeset_valid_banks in etc/rage1-config.yml)\n";
+        push @{ $ctx->{h_game_data_lines} }, sprintf( "#define CODESET_VALID_BANKS	{ %s }\n\n", join( ', ', @{ $ctx->{codeset_valid_banks} } ) );
         push @{ $ctx->{c_game_data_lines} }, "// global codeset functions table\n";
         push @{ $ctx->{h_game_data_lines} }, "// global indexes of codeset functions\n";
 
@@ -212,6 +215,24 @@ EOF_CODESET_3
         }
         push @{ $ctx->{c_game_data_lines} }, "};\n";
         push @{ $ctx->{h_game_data_lines} }, "\n";
+    } elsif ( is_build_feature_enabled( $ctx, 'CODESETS_48' ) ) {
+        # 48K: the codeset code is compiled into the main program, and
+        # reaches home data through this structure, as on 128K.  All assets
+        # are home ones (banked_assets is home_assets on 48K), and the
+        # codeset functions are called directly, so the table is empty
+        push @{ $ctx->{h_game_data_lines} }, "// codeset assets structure, in home memory on 48K\n";
+        push @{ $ctx->{h_game_data_lines} }, "extern struct codeset_assets_s all_codeset_assets;\n\n";
+        push @{ $ctx->{c_game_data_lines} }, <<EOF_CODESET_48
+// codeset assets structure, in home memory on 48K
+struct codeset_assets_s all_codeset_assets = {
+	.game_state	= &game_state,
+	.banked_assets	= &all_assets_dataset_home,
+	.home_assets	= &all_assets_dataset_home,
+	.num_functions	= 0,
+	.functions	= 0,
+};
+EOF_CODESET_48
+;
     } else {
         push @{ $ctx->{c_game_data_lines} }, "// No codesets defined\n";
         push @{ $ctx->{h_game_data_lines} }, "// No codesets defined\n";
@@ -222,8 +243,10 @@ EOF_CODESET_3
     # mode, they will generate a call to codeset_call_function(), and if in
     # 48K mode they will be resolved to a regular function call
 
+    # (not for crumb actions: the engine calls them through the crumb types
+    # table, with their crumb_info_s argument, which a macro would drop; #285)
     push @{ $ctx->{h_game_data_lines} }, "// codeset function call macros for each function\n";
-    foreach my $function ( @{ $ctx->{all_codeset_functions} } ) {
+    foreach my $function ( grep { $_->{'type'} ne 'crumb_action' } @{ $ctx->{all_codeset_functions} } ) {
         my $macro;
         if ( ( $ctx->{game_config}->{'zx_target'} eq '48' ) or ( $function->{'codeset'} eq 'home' ) ) {
             # macros for 48K mode
@@ -336,7 +359,8 @@ sub generate_codeset_functions {
             # add extern codeset function declarations
             push @{ $ctx->{c_codeset_lines}->{ $codeset } }, "// codeset functions table\n";
             foreach my $function ( @{ $ctx->{codeset_functions_by_codeset}{ $codeset } } ) {
-                push @{ $ctx->{c_codeset_lines}->{ $codeset } }, sprintf( "extern void %s( void );\n", $function->{'name'} );
+                push @{ $ctx->{c_codeset_lines}->{ $codeset } }, sprintf( "extern void %s( %s );\n", $function->{'name'},
+                    ( $function->{'type'} eq 'crumb_action' ? 'struct crumb_info_s *c' : 'void' ) );
             }
 
             # add the codeset function table
@@ -344,7 +368,8 @@ sub generate_codeset_functions {
             push @{ $ctx->{asm_codeset_lines}->{ $codeset } }, "	dw	_codeset_functions	;; .functions\n";
             push @{ $ctx->{c_codeset_lines}->{ $codeset } }, "codeset_function_t codeset_functions[ $num_codeset_functions ] = {\n";
             foreach my $function ( @{ $ctx->{codeset_functions_by_codeset}{ $codeset } } ) {
-                push @{ $ctx->{c_codeset_lines}->{ $codeset } }, sprintf( "\t&%s,\n", $function->{'name'} );
+                push @{ $ctx->{c_codeset_lines}->{ $codeset } }, sprintf( "\t%s&%s,\n",
+                    ( $function->{'type'} eq 'crumb_action' ? '( codeset_function_t ) ' : '' ), $function->{'name'} );
             }
             push @{ $ctx->{c_codeset_lines}->{ $codeset } }, "};\n\n";
         }
@@ -390,9 +415,10 @@ sub generate_custom_function_tables {
         push @{ $ctx->{h_game_data_lines} }, "\n";
         push @{ $ctx->{c_game_data_lines} }, "};\n\n";
     }
-    # generate 'crumb_action' type function prototypes ('home' codeset)
+    # generate 'crumb_action' type function prototypes (all codesets: a
+    # codeset one is called through its home stub, see generate_crumb_types)
     push @{ $ctx->{h_game_data_lines} }, "// Crumb actions functions table\n";
-    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @{ $ctx->{codeset_functions_by_codeset}{'home'} } ) {
+    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @{ $ctx->{all_codeset_functions} } ) {
         push @{ $ctx->{h_game_data_lines} }, sprintf( "extern void %s(  struct crumb_info_s *c );\n", $function->{'name'} );
     }
 }
@@ -524,7 +550,7 @@ sub generate_tracker_data {
                 if ( $song->{'file'} =~ m/\.asm$/i ) {
                     $asm_file = "$ctx->{build_dir}/$song->{'file'}";
                 } elsif ( $song->{'file'} =~ m/\.aks$/i ) {
-                    $asm_file = main::arkos2_convert_song_to_asm( "$ctx->{build_dir}/$song->{'file'}", $symbol_name );
+                    $asm_file = main::arkos2_convert_song_to_asm( "$ctx->{build_dir}/$song->{'file'}", $symbol_name, "$ctx->{build_dir}/generated" );
                 } else {
                     die "Arkos songs can only be in AKS or ASM format\n";
                 }
@@ -568,7 +594,7 @@ sub generate_tracker_data {
             if ( $ctx->{game_config}->{'tracker'}{'fxtable'}{'file'} =~ m/\.asm$/i ) {
                 $asm_file = "$ctx->{build_dir}/$ctx->{game_config}->{'tracker'}{'fxtable'}{'file'}";
             } elsif ( $ctx->{game_config}->{'tracker'}{'fxtable'}{'file'} =~ m/\.aks$/i ) {
-                $asm_file = main::arkos2_convert_effects_to_asm( "$ctx->{build_dir}/$ctx->{game_config}->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects' );
+                $asm_file = main::arkos2_convert_effects_to_asm( "$ctx->{build_dir}/$ctx->{game_config}->{'tracker'}{'fxtable'}{'file'}", 'all_sound_effects', "$ctx->{build_dir}/generated" );
             } else {
                 die "Arkos sound FX can only be in AKS or ASM format\n";
             }

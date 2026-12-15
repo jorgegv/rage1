@@ -283,7 +283,9 @@ EOF_TILES
                 uc( $tile->{'name'} ),
                 $ctx->{dataset_dependency}{ $dataset }{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $tile->{'name'} } },
             );
-        } else {
+        # a btile also in the home dataset keeps the home definitions from
+        # game_data.h, which the dataset source includes (D-57)
+        } elsif ( not exists( $ctx->{dataset_dependency}{'home'}{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $tile->{'name'} } } ) ) {
             push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "#define BTILE_%s\t( &home_assets->all_btiles[ %d ] )\n",
                 uc( $tile->{'name'} ),
                 $ctx->{dataset_dependency}{ $dataset }{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $tile->{'name'} } },

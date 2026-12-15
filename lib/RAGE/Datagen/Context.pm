@@ -41,13 +41,13 @@ my @HASH_FIELDS = qw(
     conditional_build_features dataset_dependency btile_name_to_index
     sprite_name_to_index screen_name_to_index item_name_to_index
     crumb_type_name_to_index check_custom_function_id action_custom_function_id
-    codeset_functions_by_codeset
+    codeset_functions_by_codeset screen_location
 );
 
 my @SCALAR_FIELDS = qw(
     game_config c_dataset_lines syntax max_flow_var_id hero cfg build_dir
     asm_dataset_lines c_codeset_lines asm_codeset_lines dataset_base_address
-    codeset_base_address forced_build_target
+    codeset_base_address forced_build_target input_errors
 );
 
 # build the context: every field gets its typed default (array->[], hash->{},

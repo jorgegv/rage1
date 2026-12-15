@@ -130,11 +130,18 @@ my $dump_file = 'internal_state.dmp';
 my $ctx = RAGE::Datagen::Context->new(
     screen_name_to_index => { '__NO_SCREEN__' => 0 },
     syntax               => { valid_whens => [ 'enter_screen', 'exit_screen', 'game_loop' ] },
+    # crumb_action is the type of CRUMB_TYPE action functions; GAME_FUNCTION rejects it (#298)
     valid_game_functions => [ qw( menu intro game_end game_over user_init user_game_init user_game_loop crumb_action custom ) ],
     valid_trackers       => [ qw( arkos2 vortex2 ) ],
     dataset_base_address => 0x5B00,
     codeset_base_address => 0xC000,
-    codeset_valid_banks  => [ 6 ],
+    # banks for codesets: codeset N goes in bank codeset_valid_banks[ N ]
+    # (banking.zx128.codeset_valid_banks in etc/rage1-config.yml, set after
+    # reading it; the CPC lists are not used yet)
+    codeset_valid_banks  => [],
+    # errors found while reading the input (duplicate names), counted by
+    # run_consistency_checks
+    input_errors         => 0,
 );
 
 ######################################################
@@ -360,7 +367,7 @@ sub generate_game_data {
 
     # dataset items. All dataset are generated, including 'home'
     # 'home' dataset will be treated specially at output
-    for my $dataset ( keys %{ $ctx->{dataset_dependency} } ) {
+    for my $dataset ( sort keys %{ $ctx->{dataset_dependency} } ) {
         generate_c_banked_header( $ctx, $dataset );
         generate_btiles( $ctx, $dataset );
         generate_sprites( $ctx, $dataset );
@@ -503,6 +510,17 @@ sub output_game_data {
             move( $src_file, $dst_file ) or
                 die "** Could not move $src_file to $dst_file\n";
         }
+    } else {
+        # in 48K mode CODESET is ignored: move them to the game source dir,
+        # so that they are compiled into the main program
+        foreach my $file ( @files_to_copy ) {
+            my $src_file = $file->{'src'};
+            my $dst_file = $game_src_dir . '/' . basename( $src_file );
+            die "** Could not move $src_file to $dst_file: file exists\n"
+                if ( -e $dst_file );
+            move( $src_file, $dst_file ) or
+                die "** Could not move $src_file to $dst_file\n";
+        }
     }
 
     # output generated banked data for 128 mode
@@ -604,6 +622,7 @@ sub dump_internal_data {
         game_events_rule_table		=> $ctx->{game_events_rule_table},
     };
 
+    local $Data::Dumper::Sortkeys = 1;
     print DUMP Data::Dumper->Dump( [ $all_state ], [ 'all_state' ] );
     close DUMP;
 }
@@ -615,6 +634,7 @@ sub dump_internal_data {
 # get tool configuration
 print "Reading configuration...\n";
 $ctx->{cfg} = rage1_get_config();
+$ctx->{codeset_valid_banks} = [ @{ $ctx->{cfg}->{'banking'}{'zx128'}{'codeset_valid_banks'} } ];
 
 our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C );
 getopts("b:d:ct:s:p:B:C:");
@@ -760,11 +780,12 @@ if ( $is_cpc_platform and not $has_screens ) {
     # rage1-config.yml (memory_map.cpc_banked.banked_dataset_base /
     # .codeset_assets_base), passed in via -B / -C by the Makefile (the SAME values
     # the engine gets as -DBANKED_DATASET_BASE_ADDRESS / -DCODESET_ASSETS_BASE).
-    # Fall back to the historic 0x9800 / 0x4000 if the options are omitted.
+    # Fall back to 0x8000 / 0x4000 (the Shape A map, a392d15c) if the options
+    # are omitted.
     if ( is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) ) {
         $ctx->{dataset_base_address} = defined( $opt_B )
             ? ( $opt_B =~ /^0x/i ? hex( $opt_B ) : $opt_B + 0 )
-            : 0x9800;
+            : 0x8000;
         $ctx->{codeset_base_address} = defined( $opt_C )
             ? ( $opt_C =~ /^0x/i ? hex( $opt_C ) : $opt_C + 0 )
             : 0x4000;

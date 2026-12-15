@@ -31,12 +31,29 @@ use warnings;
 use utf8;
 
 use RAGE::Datagen::BuildFeatures qw( add_build_feature );
+use RAGE::Datagen::Util qw( optional_hex_decode );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
-    validate_and_compile_hero generate_hero generate_bullets
+    validate_and_compile_hero validate_hero_lives generate_hero generate_bullets
     generate_items generate_crumb_types
 );
+
+# LIVES checks, also run after a PATCH_HERO (which may replace LIVES)
+sub validate_hero_lives {
+    my ( $ctx, $hero ) = @_;
+    # LIVES MAX_LIVES: optional, 1..255, default 255; INC_LIVES saturates at
+    # it, and the initial NUM_LIVES must not exceed it (#175)
+    my $max_raw = exists( $hero->{'lives'}{'max_lives'} ) ? ( $hero->{'lives'}{'max_lives'} // '' ) : 255;
+    my $max_lives = optional_hex_decode( $max_raw );
+    ( $max_lives =~ /^\d+$/ and $max_lives >= 1 and $max_lives <= 255 ) or
+        die "HERO: LIVES MAX_LIVES must be a number in 1..255, not '$max_raw'\n";
+    my $num_lives = optional_hex_decode( $hero->{'lives'}{'num_lives'} // '' );
+    ( $num_lives =~ /^\d+$/ and $num_lives <= $max_lives ) or
+        die "HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES ($max_lives), not '" .
+            ( $hero->{'lives'}{'num_lives'} // '' ) . "'\n";
+    $hero->{'lives'}{'max_lives'} = $max_lives + 0;
+}
 
 sub validate_and_compile_hero {
     my $ctx = shift;
@@ -61,6 +78,8 @@ sub validate_and_compile_hero {
         die "Hero has no HSTEP\n";
     defined( $hero->{'vstep'} ) or
         die "Hero has no VSTEP\n";
+
+    validate_hero_lives( $ctx, $hero );
 
     # ensure DAMAGE_MODE is always defined
     # remember LIVES are handled separately for compatibility
@@ -184,6 +203,11 @@ sub generate_hero {
 
 EOF_HERO1
 ;
+
+    # only below the default: the engine saturates at 255 without it (#175)
+    if ( $ctx->{hero}->{'lives'}{'max_lives'} < 255 ) {
+        push @{ $ctx->{h_game_data_lines} }, "#define\tHERO_MAX_LIVES\t\t\t$ctx->{hero}->{'lives'}{'max_lives'}\n\n";
+    }
 
     if ( $health_display_function ne '' ) {
         push @{ $ctx->{h_game_data_lines} }, "// external declaration for custom health display function\n";
@@ -363,6 +387,29 @@ GAME_DATA_H_2
     }
     push @{ $ctx->{h_game_data_lines} }, "\n";
 
+    # in 128K mode, an action function in a codeset is called through a home
+    # stub that pages its codeset in and passes the crumb type pointer on
+    my %action_stub;
+    if ( $ctx->{game_config}->{'zx_target'} ne '48' ) {
+        foreach my $function ( grep { ( $_->{'type'} eq 'crumb_action' ) and ( $_->{'codeset'} ne 'home' ) } @{ $ctx->{all_codeset_functions} } ) {
+            next if defined( $action_stub{ $function->{'name'} } );
+            $action_stub{ $function->{'name'} } = 'codeset_crumb_action_' . $function->{'name'};
+            if ( scalar( keys %action_stub ) == 1 ) {
+                push @{ $ctx->{c_game_data_lines} }, "\n#include \"rage1/memory.h\"\n";
+            }
+            push @{ $ctx->{c_game_data_lines} }, sprintf( <<EOF_CRUMB_STUB
+\n// home stub for crumb action function '%s' in codeset %d
+void %s( struct crumb_info_s *c ) {
+    uint8_t previous_memory_bank = memory_switch_bank( %d );
+    ( ( void (*)( struct crumb_info_s * ) ) codeset_assets->functions[ %d ] )( c );
+    memory_switch_bank( previous_memory_bank );
+}
+EOF_CRUMB_STUB
+                , $function->{'name'}, $function->{'codeset'}, $action_stub{ $function->{'name'} },
+                $ctx->{codeset_valid_banks}[ $function->{'codeset'} ], $function->{'local_index'} );
+        }
+    }
+
     push @{ $ctx->{c_game_data_lines} }, <<EOF_CRUMBS1
 
 /////////////////////////////////
@@ -374,9 +421,10 @@ EOF_CRUMBS1
 ;
     push @{ $ctx->{c_game_data_lines} }, join( ",\n",
         map {
+            my $action = $ctx->{all_crumb_types}[ $_ ]{'action_function'};
             sprintf( "\t{ .btile_num = BTILE_ID_%s, .counter = 0, .do_action = %s, .required_items = %s }",
                 uc( $ctx->{all_crumb_types}[ $_ ]{'btile'} ),
-                $ctx->{all_crumb_types}[ $_ ]{'action_function'} || 'NULL',
+                ( $action ? ( $action_stub{ $action } // $action ) : 'NULL' ),
                 $ctx->{all_crumb_types}[ $_ ]{'required_items'} || 0,
             )
         } ( 0 .. ( $crumb_num_types - 1 ) )

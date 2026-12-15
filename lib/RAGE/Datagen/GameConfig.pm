@@ -163,12 +163,13 @@ sub generate_game_config {
     push @{ $ctx->{h_game_data_lines} }, sprintf( "#define DEFAULT_BG_ATTR ( %s )\n", $ctx->{game_config}->{'default_bg_attr'} );
 
     push @{ $ctx->{h_game_data_lines} }, "\n// sound effect constants\n";
-    foreach my $effect ( keys %{$ctx->{game_config}->{'sounds'}} ) {
+    foreach my $effect ( sort keys %{$ctx->{game_config}->{'sounds'}} ) {
         push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s %s\n", uc( $effect ), $ctx->{game_config}->{'sounds'}{ $effect } );
     }
 
     # check maximum sprite usage
     my $max_sprites = 0;
+    my $max_sprites_screen;
     my $max_spritechars = 0;
 
     # start with the screens
@@ -182,6 +183,7 @@ sub generate_game_config {
         }
         if ( $screen_sprites > $max_sprites ) {
             $max_sprites = $screen_sprites;
+            $max_sprites_screen = $screen->{'name'};
         }
         if ( $screen_spritechars > $max_spritechars ) {
             $max_spritechars = $screen_spritechars;
@@ -202,6 +204,16 @@ sub generate_game_config {
 
     # JSP pool-sizing constants (only emitted when gfx backend is JSP)
     if ( get_gfx_backend( $ctx ) eq 'jsp' ) {
+        # JSP composites at most JSP_SPRITE_REGISTRY_SIZE sprites, and
+        # Makefile.common sets it to GFX_JSP_MAX_SPRITES (#313); the registry
+        # count is 8-bit, so jsp.h accepts 1..255 (D-133)
+        my $jsp_max = 255;
+        if ( $max_sprites > $jsp_max ) {
+            my $enemies = $max_sprites - 1 - ( defined( $ctx->{hero}->{'bullet'} ) ? $ctx->{hero}->{'bullet'}{'max_bullets'} : 0 );
+            die sprintf( "SPRITE_ENGINE JSP: the game needs %d sprites (GFX_JSP_MAX_SPRITES: %d enemies on screen '%s', 1 hero, %d bullets) but JSP draws at most %d (JSP_SPRITE_REGISTRY_SIZE)\n",
+                $max_sprites, $enemies, $max_sprites_screen // '-', $max_sprites - 1 - $enemies, $jsp_max );
+        }
+
         my $max_sprite_rows = ( sort { $b <=> $a } map { $_->{'rows'} } @{ $ctx->{all_sprites} } )[0];
         my $max_sprite_cols = ( sort { $b <=> $a } map { $_->{'cols'} } @{ $ctx->{all_sprites} } )[0];
         push @{ $ctx->{h_game_data_lines} }, <<EOF_JSP_POOL
@@ -218,13 +230,14 @@ EOF_JSP_POOL
     # bytes per sprite, plus 24 bytes per sprite char
     my $max_heap_usage = 20 + $max_sprites * (20 + 6) + $max_spritechars * (24 + 6);
 
-    # max dataset size: memory from $5B00->$7FFF minus the heap
+    # max dataset size: memory from $5B00 up to the IV table minus the heap,
+    # which ends just below the IV table (engine/src/memory.c)
     # 128K interrupt config is the same for both sprite engines
     my $int_key = 'interrupts_128';
     my $max_dataset_size = (
-        ( $ctx->{cfg}->{ $int_key }{'base_code_address'} =~ /^0x/ ?
-            hex( $ctx->{cfg}->{ $int_key }{'base_code_address'} ) :
-            $ctx->{cfg}->{ $int_key }{'base_code_address'} )
+        ( $ctx->{cfg}->{ $int_key }{'iv_table_addr'} =~ /^0x/ ?
+            hex( $ctx->{cfg}->{ $int_key }{'iv_table_addr'} ) :
+            $ctx->{cfg}->{ $int_key }{'iv_table_addr'} )
          - 0x5B00 ) - $max_heap_usage;
 
     push @{ $ctx->{h_game_data_lines} }, <<EOF_BLDCFG1
@@ -262,7 +275,9 @@ EOF_BLDCFG1
         my $data;
         my $data_offset = ( $char_min - 32 ) * 8;
         my $data_size = ( $char_max - $char_min + 1 ) * 8;
-        if ( read( CHAR_DATA, $data, $data_size, $data_offset ) != $data_size ) {
+        # the file starts at char 32: skip to char_min, then read the range
+        if ( not seek( CHAR_DATA, $data_offset, 0 ) or
+                read( CHAR_DATA, $data, $data_size ) != $data_size ) {
             die "CUSTOM_CHARSET: error reading $data_size bytes from $ctx->{game_config}->{'custom_charset'}{'file'}, offset $data_offset\n";
         }
         close CHAR_DATA;
@@ -291,12 +306,13 @@ EOF_BLDCFG1
 sub generate_misc_data {
     my $ctx = shift;
 
-    # number of enemies at game reset
+    # number of enemies alive at game reset: the active ones (ACTIVE=0
+    # enemies count when they are enabled)
     my $count = 0;
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
-        $count += scalar( @{ $screen->{'enemies'} } );
+        $count += scalar( grep { ! defined( $_->{'active'} ) || $_->{'active'} } @{ $screen->{'enemies'} } );
     }
-    push @{ $ctx->{h_game_data_lines} }, "\n// Total number of enemies in the game\n";
+    push @{ $ctx->{h_game_data_lines} }, "\n// Number of enemies alive at game start (the active ones)\n";
     push @{ $ctx->{h_game_data_lines} }, sprintf( "#define\tGAME_NUM_TOTAL_ENEMIES\t%d\n\n", $count );
 
     # number of flow vars
