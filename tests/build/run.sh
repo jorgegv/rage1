@@ -595,15 +595,15 @@ tb_account maxds
 rm -rf "$RESULTS/invalid"
 mkdir -p "$RESULTS/invalid"
 : >"$RESULTS/invalid/build.cases"
-tb_invalid B-03@engine minimal 's/^([[:space:]]*ZX_TARGET[[:space:]]+48)$/\1\n\tSPRITE_ENGINE\tFOO/' build \
+tb_invalid B-03@engine minimal 's/^([[:space:]]*PLATFORM[[:space:]]+zx48)$/\1\n\tSPRITE_ENGINE\tFOO/' build \
     "SPRITE_ENGINE: .*must be 'SP1' or 'JSP'"
-tb_invalid B-03@tracker48 vortex2 's/^([[:space:]]*ZX_TARGET[[:space:]]+)128$/\148/' build \
+tb_invalid B-03@tracker48 vortex2 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\148/' build \
     'TRACKER: must be used together with ZX_TARGET = 128'
-tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*ZX_TARGET[[:space:]]+)128$/\148/' build \
+tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\148/' build \
     'SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games'
-tb_invalid B-03@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' build \
+tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' build \
     'ZX_TARGET must be configured'
-tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' data \
+tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' data \
     'Game Config: ZX_TARGET not defined, it must be set to 48 or 128'
 tb_account invalid
 
