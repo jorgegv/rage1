@@ -344,7 +344,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [x] 1.7 The broken 6128 memory-map commits backed out to the last map that drew (a392d15c); CPC targets left out of `all-test-builds` for now (#328: 4d49bc65)
 - [x] 1.8 Old test framework `tests/00regression` and the old CI workflow removed in favour of `main`'s tiers; its Caprice32 script kept (#329: 65c5bd5b)
 - [ ] 1.9 Tool tests adapted: golden files regenerated and each difference reviewed; test sandboxes know the per-platform Makefile and linker-map names
-- [ ] 1.10 **Gate 1:** every ZX test game builds and tier T is green; report the number and kind of design clashes found; owner decides go or stop
+- [x] 1.10 **Gate 1:** every ZX test game builds and tier T is green; report the number and kind of design clashes found; owner decides go or stop (#331: 5a15f4d9, owner go 2026-12-15)
 - [ ] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros
 - [ ] 1.12 Tiers B, U, I and P green on ZX
 - [ ] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained
@@ -448,7 +448,7 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [ ] 8.2 Loading screen on CPC
 - [ ] 8.3 Memory map F3 (JSP tables packed per mode)
 
-## 7. Decisions (owner, 2026-12-15; D14 2026-12-15)
+## 7. Decisions (owner, 2026-12-15)
 
 Numbers are kept from draft 1.
 
