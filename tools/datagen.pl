@@ -573,7 +573,7 @@ sub output_game_data {
 # fixes dependencies between build features.  put here all exceptions and
 # mangling needed for build features that need/exclude others, etc.
 # AU4-3: derive CPC audio backend macros (Phase AU4 of
-# doc/multiplatform-plan/audio.md). CPC has only the AY backend (no
+# doc/obsolete/multiplatform-plan/audio.md). CPC has only the AY backend (no
 # beeper). On CPC, Arkos2 is the only tracker — vortex2 is a ZX-only
 # tracker and is rejected at validation time (check_game_config_is_valid).
 #

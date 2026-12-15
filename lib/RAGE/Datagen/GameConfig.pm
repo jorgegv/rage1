@@ -150,7 +150,7 @@ sub generate_game_config {
     # set in game config). The legacy BUILD_FEATURE_SPRITE_ENGINE_<X>
     # macro is also emitted as a silent, indefinite alias — old engine
     # code and external games can keep using either spelling forever
-    # (per doc/multiplatform-plan/gfx.md §5.6 / README §5.6). No removal
+    # (per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6). No removal
     # is scheduled.
     my $ctx = shift;
     my $engine_upper = uc( get_gfx_backend( $ctx ) );

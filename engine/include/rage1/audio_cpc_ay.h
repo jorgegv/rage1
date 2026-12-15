@@ -11,7 +11,7 @@
 #ifndef _AUDIO_CPC_AY_H
 #define _AUDIO_CPC_AY_H
 
-// Phase AU4 (cross-platform plan, doc/multiplatform-plan/audio.md):
+// Phase AU4 (cross-platform plan, doc/obsolete/multiplatform-plan/audio.md):
 // Amstrad CPC AY audio backend HAL header — STUB.
 //
 // This is the CPC counterpart of audio_zx_ay.h. It carries the full HAL

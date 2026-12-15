@@ -35,7 +35,8 @@
 // matches.  The values below are fallbacks for when it is not -D-defined.
 #ifndef BANKED_DATASET_BASE_ADDRESS
     #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
-        // "# define", not "#define": tools/mem-summary-*-128.sh read the ZX
+        // "# define", not "#define": tools/mem-summary-*-128.sh,
+        // tests/lib/buildcheck.pl and tests/tools/T-datagen-08.t read the ZX
         // value from the only line that starts with "#define" and this name
         # define BANKED_DATASET_BASE_ADDRESS     0x8000
     #else
