@@ -192,6 +192,8 @@ EOF_CODESET_3
     my @non_home_codeset_functions = grep { $_->{'codeset'} ne 'home' } @{ $ctx->{all_codeset_functions} };
 
     if ( scalar( @non_home_codeset_functions ) and ( $ctx->{game_config}->{'zx_target'} ne '48' ) ) {
+        push @{ $ctx->{h_game_data_lines} }, "// bank of each codeset (codeset_valid_banks in etc/rage1-config.yml)\n";
+        push @{ $ctx->{h_game_data_lines} }, sprintf( "#define CODESET_VALID_BANKS	{ %s }\n\n", join( ', ', @{ $ctx->{codeset_valid_banks} } ) );
         push @{ $ctx->{c_game_data_lines} }, "// global codeset functions table\n";
         push @{ $ctx->{h_game_data_lines} }, "// global indexes of codeset functions\n";
 

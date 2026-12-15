@@ -134,7 +134,9 @@ my $ctx = RAGE::Datagen::Context->new(
     valid_trackers       => [ qw( arkos2 vortex2 ) ],
     dataset_base_address => 0x5B00,
     codeset_base_address => 0xC000,
-    codeset_valid_banks  => [ 6 ],
+    # banks for codesets: codeset N goes in bank codeset_valid_banks[ N ]
+    # (codeset_valid_banks in etc/rage1-config.yml, set after reading it)
+    codeset_valid_banks  => [],
     # errors found while reading the input (duplicate names), counted by
     # run_consistency_checks
     input_errors         => 0,
@@ -619,6 +621,7 @@ sub dump_internal_data {
 # get tool configuration
 print "Reading configuration...\n";
 $ctx->{cfg} = rage1_get_config();
+$ctx->{codeset_valid_banks} = [ @{ $ctx->{cfg}->{'codeset_valid_banks'} } ];
 
 our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C );
 getopts("b:d:ct:s:p:B:C:");
