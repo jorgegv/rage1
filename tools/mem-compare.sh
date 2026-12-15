@@ -66,7 +66,7 @@ echo
 echo -e "${GREEN}   SP1 vs JSP MEMORY DIFFERENCE  (banks 5,2,0, 128K)   ${RESET}"
 echo
 printf "  %-14s %9s %9s %11s\n" SECTION SP1 JSP "SP1 - JSP"
-for s in screen databuf heap intstk startup data bss code; do
+for s in screen databuf heap intstk startup data bss code smc; do
     row "$s" "$( sect "$TMP/sp1.txt" "$s" )" "$( sect "$TMP/jsp.txt" "$s" )"
 done
 row "sprite data" "$( sect "$TMP/sp1.txt" sp1data )" "$( sect "$TMP/jsp.txt" jspdata )"
