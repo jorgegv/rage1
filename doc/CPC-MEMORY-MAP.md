@@ -76,6 +76,14 @@ page B under Gate-Array Config 4-7; the JSP renderer reads them out (datasets ar
 decompressed to DSBUF in page C). See `doc/multiplatform-plan/management/
 cpc-banked-bringup.md` (DC3/DC7) for the rationale.
 
+**Status:** this is the map of `a392d15c` ("Shape A memory map - fix JSP render
+crash"), the last cpc-banked map verified to draw on cap32. The later page-C
+reorder (stack + BSS low, DSBUF high; `bb85e027` / `20b8cafa`) crashed in
+`main()` and was backed out in #328. Its config plumbing stays: every banked
+base address below comes from `memory_map.cpc_banked` in
+`etc/rage1-config.yml` (`-D` to the engine via `Makefile-cpc-banked`, `-B`/`-C`
+to datagen via the top-level `Makefile`).
+
 ```
         page A (RAM0, always mapped)
 0x0000 ┌────────────────────────────────────────────────┐
@@ -101,15 +109,14 @@ cpc-banked-bringup.md` (DC3/DC7) for the rationale.
        │   RAM4 = engine banked code (reserved)         │
        │   RAM5/6/7 = datasets + codesets (at 0x4000)   │
 0x8000 ╞════════════════════════════════════════════════╡  page C (RAM2, always mapped)
-       │ STACK (grows DOWN from SP) 0x8000-0x807F       │
-0x8080 ├────────────────────────────────────────────────┤  REGISTER_SP / page_c_data_base
-       │ engine BSS (grows UP) 0x8080-~0x893F           │
+       │ DSBUF - dataset decompress buffer (6 KB):      │  banked_dataset_base
+       │   0x8000 .. 0x97FF (.. page_c_data_base)       │
+0x9800 ├────────────────────────────────────────────────┤  page_c_data_base
+       │ engine BSS (grows UP from 0x9800)              │
        │ - - - - free - - - -                           │
-0x9800 ├────────────────────────────────────────────────┤  banked_dataset_base
-       │ DSBUF - dataset decompress buffer (10 KB),     │
-       │ 0x9800-0xBFFF.  RUNTIME-ONLY, so it overlaps   │
-       │ the firmware/AMSDOS reserved 0xA700-0xBFFF      │
-       │ (HIMEM &A6FB) harmlessly (firmware is seized).  │
+       │ STACK (grows DOWN from SP)                     │
+0xBF00 ├────────────────────────────────────────────────┤  REGISTER_SP
+       │ not allocated                                  │
 0xC000 ╞════════════════════════════════════════════════╡  page D (RAM3)
        │ SCREEN RAM (CRTC)                              │
 0xFFFF └────────────────────────────────────────────────┘
@@ -124,10 +131,10 @@ cpc-banked-bringup.md` (DC3/DC7) for the rationale.
 | `~0x52A4-0x57FF` | Free.                                                              |
 | `0x5800-0x7FFF`  | **JSPBUF** (page-B home, Config 0). Shadowed when a bank is paged. |
 | `0x4000-0x7FFF`  | (Config 4-7) **swap window** — expansion bank RAM4-7.              |
-| `0x8000-0x807F`  | Stack (grows down from `REGISTER_SP = 0x8080`).                    |
-| `0x8080-~0x893F` | Engine BSS (relocated to page C; grows up). = `page_c_data_base`.  |
-| `~0x893F-0x97FF` | Free.                                                             |
-| `0x9800-0xBFFF`  | **DSBUF** — dataset decompress buffer (10 KB). `banked_dataset_base`. Runtime-only; overlaps the firmware/AMSDOS reserved `0xA700-0xBFFF`. |
+| `0x8000-0x97FF`  | **DSBUF** — dataset decompress buffer (6 KB). `banked_dataset_base`. |
+| `0x9800-…`       | Engine BSS (relocated to page C; grows up). = `page_c_data_base`.  |
+| `…-0xBEFF`       | Stack (grows down from `REGISTER_SP = 0xBF00`).                    |
+| `0xBF00-0xBFFF`  | Not allocated by this map.                                         |
 | `0xC000-0xFFFF`  | Screen RAM (page D, RAM3). No code/data.                           |
 
 ### Key constraints
@@ -144,16 +151,25 @@ cpc-banked-bringup.md` (DC3/DC7) for the rationale.
   contiguous with code in page B in the single RUN"-loaded image — org-jumping
   initialised data makes z88dk emit a separate binary that the single load would
   not pick up. (Moving DATA into page C alongside BSS is a planned step.)
-- **Page C is laid out persistent-LOW / DSBUF-HIGH**: stack at the bottom
-  (`0x8000-0x807F`, `REGISTER_SP = 0x8080`), engine BSS just above it from
-  `page_c_data_base`, then DSBUF fills the rest up to the screen
-  (`banked_dataset_base = 0x9800 .. 0xBFFF`). DSBUF is the only thing that may sit
-  above the firmware/AMSDOS reserved `0xA700-0xBFFF` (HIMEM `&A6FB`), because it is
-  written only at runtime after the firmware is seized; the persistent stack+BSS
-  must stay below it. `page_c_data_base` / `banked_dataset_base` are tunable per game.
+- **Page C is laid out DSBUF-LOW / persistent-HIGH**: DSBUF at the bottom
+  (`banked_dataset_base = 0x8000 .. page_c_data_base`), engine BSS above it from
+  `page_c_data_base = 0x9800`, stack at the top (`REGISTER_SP = 0xBF00`).
+  `page_c_data_base` caps DSBUF at 6 KB: a decompressed dataset larger than that
+  overruns BSS, so datagen's `BUILD_MAX_DATASET_SIZE` must stay <= 6 KB
+  (no build-time check yet). `page_c_data_base` / `banked_dataset_base` are
+  tunable per game.
+- **`REGISTER_SP` is set in two places**: `memory_map.cpc_banked.register_sp`
+  (passed as `-pragma-define:REGISTER_SP` through `JSP_CPC_CFLAGS`) and
+  `#pragma output REGISTER_SP` in `zpragma-cpc-banked.inc`. Both are `0xBF00`;
+  change both together (the `-pragma-define` from the config wins when
+  `JSP_CPC_CFLAGS` is set; the zpragma value applies otherwise).
+- **Open point**: the stack (and BSS, if it grows past `0xA6FF`) lies inside the
+  firmware/AMSDOS reserved area `0xA700-0xBFFF` (HIMEM `&A6FB`). This map drew
+  on cap32 regardless; the reorder that moved them below it is the one that
+  crashed (see Status above).
 - **`loadbanks` uses a 2 KB firmware CAS buffer at `0x8000-0x87FF`** at boot (z88dk
-  `target/cpc/classic/loader.asm`). The low stack shares that region, but only
-  AFTER `loadbanks` returns and SP is set, so there is no boot-time conflict.
+  `target/cpc/classic/loader.asm`). That is DSBUF, which is written only at
+  runtime, after `loadbanks` returns.
 
 ### Banks (expansion RAM, paged into page B under GA Config 4-7)
 
