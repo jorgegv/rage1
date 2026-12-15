@@ -46,12 +46,10 @@ struct input_udk_s {
 // Backend scancode / default-key constants (see input.md §3.4).
 //
 // INPUT_SCANCODE_PAUSE        -- the engine's "pause" key on ZX.
-// INPUT_SCANCODE_DEFAULT_*    -- legacy ZX-scancode defaults, kept for
-//                                ZX-only callers that have not yet been
-//                                migrated to the platform-portable
-//                                KBD_DEFAULT_* (ASCII) form.
-// KBD_DEFAULT_*               -- platform-portable ASCII defaults that
-//                                Phase IN3 will feed through
+// INPUT_SCANCODE_DEFAULT_*    -- the default keys as ZX scancodes
+//                                (init_controllers(), via KBD_* in
+//                                rage1/controller.h).
+// KBD_DEFAULT_*               -- the same keys as ASCII chars, for
 //                                input_lookup_key().
 //
 ////////////////////////////////////////////////////////////////////////////////

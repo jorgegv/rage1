@@ -104,7 +104,7 @@ void input_wait_nokey( void );
 // scan-point is in place even on backends that do not need it.
 void input_scan( void );
 
-// ASCII -> backend scancode lookup, used by init_controllers() and by
+// ASCII -> backend scancode lookup, used by
 // per-game key-redefine flows so they do not reference IN_KEY_SCANCODE_*
 // (ZX) or cpct_keyID (CPC) directly. ZX: macro for in_key_scancode.
 input_scancode_t input_lookup_key( uint8_t ascii );

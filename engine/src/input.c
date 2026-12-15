@@ -115,7 +115,7 @@ __endasm;
 ////////////////////////////////////////////////////////////////////////////////
 
 // ASCII <-> cpct_keyID lookup table, shared by input_lookup_key() (ASCII ->
-// keyID, used by init_controllers / key-redefine) and input_inkey() (keyID ->
+// keyID, used by key-redefine) and input_inkey() (keyID ->
 // ASCII).  Only the characters RAGE1's defaults / menus need are mapped; any
 // other key resolves to keyID 0 / ASCII 0.  keyID values come from cpctelera
 // keyboard.h (mirrored as CPC_Key_* in rage1/input_cpc.h).
