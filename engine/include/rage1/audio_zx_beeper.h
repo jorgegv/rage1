@@ -11,7 +11,7 @@
 #ifndef _AUDIO_ZX_BEEPER_H
 #define _AUDIO_ZX_BEEPER_H
 
-// Phase AU2 (cross-platform plan, doc/multiplatform-plan/audio.md):
+// Phase AU2 (cross-platform plan, doc/obsolete/multiplatform-plan/audio.md):
 // ZX beeper SFX backend HAL header.
 //
 // AU2-1 carves the file shape and exposes the audio_sfx_beeper_t

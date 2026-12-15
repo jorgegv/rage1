@@ -172,7 +172,7 @@ void init_interrupts(void) {
 // the 50 Hz tick by dividing the ~300 Hz CPC raster interrupt by six (the Gate
 // Array hardware-locks 6 interrupts/frame to the display — drift-free), runs the
 // tick body interruptible, and guards reentrancy with isr_busy.  Full design:
-// doc/multiplatform-plan/cpc-interrupts.md.
+// doc/obsolete/multiplatform-plan/cpc-interrupts.md.
 //
 // Only the ISR/state PLACEMENT differs per mode (handled by the two wrapper .asm
 // files): on cpc-banked the ISR + its state link <0x4000 (page A, always mapped)

@@ -11,7 +11,7 @@
 #ifndef _AUDIO_ZX_AY_H
 #define _AUDIO_ZX_AY_H
 
-// Phase AU2 (cross-platform plan, doc/multiplatform-plan/audio.md):
+// Phase AU2 (cross-platform plan, doc/obsolete/multiplatform-plan/audio.md):
 // ZX128 AY backend HAL header (Arkos2 or Vortex2 dispatcher).
 //
 // AU2-1 carves the file shape and exposes the audio_sfx_tracker_t

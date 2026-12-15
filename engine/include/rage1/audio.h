@@ -30,7 +30,7 @@
 #endif
 
 /////////////////////////////////////////////////////////////////////
-// Generic AUDIO API (Phase AU2 of doc/multiplatform-plan/audio.md)
+// Generic AUDIO API (Phase AU2 of doc/obsolete/multiplatform-plan/audio.md)
 //
 // All engine code is encouraged to use these audio_* names.  Each
 // backend-specific header (audio_zx_beeper.h, audio_zx_ay.h,

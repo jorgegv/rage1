@@ -10,7 +10,7 @@
 
 //
 // Amstrad CPC AY audio backend body (Phase AU4/AU5 of
-// doc/multiplatform-plan/audio.md).
+// doc/obsolete/multiplatform-plan/audio.md).
 //
 // At AU4 this TU carried no-op STUB bodies (audio_cpc_ay_music_* /
 // audio_cpc_ay_sfx_*). AU5 replaced them with REAL Arkos2 bindings, which now

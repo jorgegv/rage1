@@ -11,7 +11,7 @@
 // engine/src/input.c
 //
 // Cross-platform input HAL bodies (Phase IN3 of the multiplatform
-// plan; see doc/multiplatform-plan/input.md §3 and §5 phase IN3).
+// plan; see doc/obsolete/multiplatform-plan/input.md §3 and §5 phase IN3).
 //
 // On ZX the vast majority of the HAL is provided as preprocessor
 // macros by rage1/input_zx.h (preprocessor-resolved wrappers over
