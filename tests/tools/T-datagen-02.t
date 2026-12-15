@@ -8,6 +8,11 @@
 # BTILE_2BIT_TYPE_MAP, a 48K target replaces CODESETS with CODESETS_48.  The
 # last case checks that a 128K game forced to 48K (-t 48) maps its dataset
 # and codeset assets to the home bank.
+#
+# Every ZX game also gets the platform and backend features (PLATFORM_ZX48/128,
+# GFX_BACKEND_SP1/JSP, INPUT_BACKEND_ZX, AUDIO_SFX_BACKEND_ZX_BEEPER; with a
+# TRACKER, the AUDIO_MUSIC* and AUDIO_SFX_* ones): they follow the target,
+# the sprite engine and the tracker rows.
 
 use strict;
 use warnings;
@@ -16,7 +21,8 @@ use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp features gen_files );
 use Test::More;
 
-my @base = qw( BTILE_2BIT_TYPE_MAP GAMEAREA_COLOR_FULL GAME_TIME SCREEN_AREA_GAME_AREA SPRITE_ENGINE_SP1 ZX_TARGET_48 );
+my @base = qw( AUDIO_SFX_BACKEND_ZX_BEEPER BTILE_2BIT_TYPE_MAP GAMEAREA_COLOR_FULL GAME_TIME GFX_BACKEND_SP1 INPUT_BACKEND_ZX
+    PLATFORM_ZX48 SCREEN_AREA_GAME_AREA SPRITE_ENGINE_SP1 ZX_TARGET_48 );
 
 my $GC   = 'game_config/Game.gdata';
 my $SCR  = 'map/Main.gdata';
@@ -36,10 +42,10 @@ my $song   = sub { write_file( $_[0], 'music/song.asm', "; song stub\n" ) };
 # [ name, edit sub, added features, removed features, run options ]
 my @rows = (
     [ 'base game', sub { }, [], [] ],
-    [ 'ZX_TARGET 128', sub { zx128( $_[0] ) }, [ 'ZX_TARGET_128' ], [ 'ZX_TARGET_48' ] ],
+    [ 'ZX_TARGET 128', sub { zx128( $_[0] ) }, [ 'ZX_TARGET_128', 'PLATFORM_ZX128' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'ZX_TARGET 128 forced to 48 (-t 48)', sub { zx128( $_[0] ) }, [], [], { target => 48 } ],
-    [ 'ZX_TARGET 48 forced to 128 (-t 128)', sub { }, [ 'ZX_TARGET_128' ], [ 'ZX_TARGET_48' ], { target => 128 } ],
-    [ 'SPRITE_ENGINE JSP', sub { gc( $_[0], 'SPRITE_ENGINE JSP' ) }, [ 'SPRITE_ENGINE_JSP' ], [ 'SPRITE_ENGINE_SP1' ] ],
+    [ 'ZX_TARGET 48 forced to 128 (-t 128)', sub { }, [ 'ZX_TARGET_128', 'PLATFORM_ZX128' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ], { target => 128 } ],
+    [ 'SPRITE_ENGINE JSP', sub { gc( $_[0], 'SPRITE_ENGINE JSP' ) }, [ 'SPRITE_ENGINE_JSP', 'GFX_BACKEND_JSP' ], [ 'SPRITE_ENGINE_SP1', 'GFX_BACKEND_SP1' ] ],
     [ 'SPRITE_ENGINE SP1', sub { gc( $_[0], 'SPRITE_ENGINE SP1' ) }, [], [] ],
     [ 'LIVES_AREA', sub { gc( $_[0], 'LIVES_AREA TOP=23 LEFT=1 BOTTOM=23 RIGHT=10' ) }, [ 'SCREEN_AREA_LIVES_AREA' ], [] ],
     [ 'DEBUG_AREA', sub { gc( $_[0], 'DEBUG_AREA TOP=0 LEFT=1 BOTTOM=0 RIGHT=15' ) }, [ 'SCREEN_AREA_DEBUG_AREA' ], [] ],
@@ -85,18 +91,21 @@ my @rows = (
     [ 'COLOR MODE=FULL', sub { gc( $_[0], 'COLOR MODE=FULL' ) }, [], [] ],
     [ 'TRACKER arkos2 (128K)',
         sub { zx128( $_[0] ); $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' ) },
-        [ 'ZX_TARGET_128', 'TRACKER', 'TRACKER_ARKOS2' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_ARKOS2',
+            'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'TRACKER arkos2 FX_CHANNEL (128K)',
         sub { zx128( $_[0] ); $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' ) },
-        [ 'ZX_TARGET_128', 'TRACKER', 'TRACKER_ARKOS2', 'TRACKER_SOUNDFX' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_ARKOS2', 'TRACKER_SOUNDFX',
+            'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY', 'AUDIO_SFX_TRACKER', 'AUDIO_SFX_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'TRACKER vortex2 (128K)',
         sub { zx128( $_[0] ); write_file( $_[0], 'music/song.pt3', 'PT3' );
               gc( $_[0], 'TRACKER TYPE=vortex2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.pt3' ) },
-        [ 'ZX_TARGET_128', 'TRACKER', 'TRACKER_VORTEX2' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_VORTEX2',
+            'AUDIO_MUSIC', 'AUDIO_MUSIC_VORTEX2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'GAME_FUNCTION in home (128K)', sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu' ) },
-        [ 'ZX_TARGET_128' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'GAME_FUNCTION CODESET=0 (128K)', sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) },
-        [ 'ZX_TARGET_128', 'CODESETS' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'CODESETS' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'GAME_FUNCTION CODESET=0 (48K: CODESETS_48, no CODESETS)', sub { gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) },
         [ 'CODESETS_48' ], [] ],
     [ 'GAME_FUNCTION CODESET=0 (128K forced to 48: CODESETS_48, no CODESETS)',
