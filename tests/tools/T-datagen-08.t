@@ -27,7 +27,11 @@ my $root = "$FindBin::Bin/../..";
 my $cfg  = LoadFile( "$root/etc/rage1-config.yml" );
 my $iv   = $cfg->{'interrupts_128'}{'iv_table_addr'};
 $iv = hex( $iv ) if $iv =~ /^0x/i;
-my ( $base ) = slurp( "$root/engine/include/rage1/dataset.h" ) =~ /^#define\s+BANKED_DATASET_BASE_ADDRESS\s+(0x[0-9A-Fa-f]+|\d+)\s*$/m;
+# the ZX value: the cpc-banked fallback (in the #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+# branch, before its #else) is dropped first; defines may be indented
+my $dataset_h = slurp( "$root/engine/include/rage1/dataset.h" );
+$dataset_h =~ s/^\s*#\s*ifdef\s+BUILD_FEATURE_PLATFORM_CPC_BANKED\b.*?^\s*#\s*else\b[^\n]*\n//ms;
+my ( $base ) = $dataset_h =~ /^\s*#\s*define\s+BANKED_DATASET_BASE_ADDRESS\s+(0x[0-9A-Fa-f]+|\d+)\s*$/m;
 ok( defined $base, 'BANKED_DATASET_BASE_ADDRESS found in dataset.h' );
 $base = hex( $base ) if ( $base // '' ) =~ /^0x/i;
 
