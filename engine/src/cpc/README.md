@@ -21,11 +21,16 @@ below.
 All translations below derive from cpctelera commit **`662fc885`** — the pin
 of the former `external/cpctelera` submodule (removed at R10).
 
-## Translated primitives (IN6 input)
+## Translated primitives (R2 video + IN6 input)
 
 | File | C symbol(s) | Translated from (cpctelera `src/…`) |
 |---|---|---|
+| `cpct_video.asm` | `cpct_setVideoMode`, `cpct_setPALColour`, `cpct_setBorder`, data `_cpct_mode_rom_status` | `video/cpct_setVideoMode.asm`+`_cbindings.s`, `video/cpct_setPALColour.asm`+`_cbindings.s`, `video/videomode.s`, `firmware/cpc_mode_rom_status.s`, GA border-ink set (`cpct_setBorder`, formerly in the deleted `cpct_gfx_m1.asm`) |
 | `cpct_keyboard.asm` (IN6) | `cpct_scanKeyboard`, `cpct_scanKeyboard_f`, `cpct_isKeyPressed` (fastcall), `cpct_isAnyKeyPressed_f`, data `_cpct_keyboardStatusBuffer` (10 bytes) | `keyboard/cpct_scanKeyboard.s`, `keyboard/cpct_scanKeyboard_f.s`, `keyboard/cpct_isKeyPressed.s`, `keyboard/cpct_isAnyKeyPressed_f.s`, `keyboard/keyboard.s` |
+
+**Note on `cpct_video.asm`:** the video-mode, palette and border primitives
+have no caller while the CPC part of `gfx_jsp.c` is parked (task 1.6); they
+are used by `gfx_init` on CPC again from task 2.2.
 
 **Note on `cpct_keyboard.asm` (IN6):** faithful translations (no behavioural
 change) of cpctelera's keyboard primitives. They back the real CPC input HAL
@@ -45,5 +50,5 @@ main-loop call site (`input_scan()` in `check_controller()`).
   `adc h`→`adc a,h` (`sub`/`and`/`or`/`xor r` keep their single-operand form).
 - `ld a,(iy)` → `ld a,(iy+0)`.
 
-The C-callable ABI (`__z88dk_fastcall` / `void`) is preserved
+The C-callable ABI (`__z88dk_fastcall` / `__z88dk_callee`) is preserved
 exactly, so no symbol renaming is needed at the C boundary.
