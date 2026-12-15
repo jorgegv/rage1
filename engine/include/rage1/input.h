@@ -83,8 +83,12 @@ typedef struct input_udk_s input_udk_t;
 // return it as packed INPUT_STATE_* bits. `type` is one of the
 // CTRL_TYPE_* values (see rage1/controller.h); `udk` is the
 // user-defined-keys struct, used only for CTRL_TYPE_KEYBOARD; backends
-// ignore the `udk` argument for joystick types.
+// ignore the `udk` argument for joystick types.  Declared only on the
+// backends that define it (CPC, in engine/src/input.c); ZX has no such
+// function, use INPUT_RETURN_STATE_READ (rage1/input_zx.h) instead.
+#if defined( BUILD_FEATURE_INPUT_BACKEND_CPC )
 input_state_t input_state_read( uint8_t type, input_udk_t *udk );
+#endif
 
 // Non-blocking: is the key with the given backend scancode pressed
 // right now? (ZX: macro that calls in_key_pressed; CPC: macro that
