@@ -260,6 +260,15 @@ For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
 
 Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space.
 
+Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
+
+- *(unverified)* An image loaded by AMSDOS probably cannot reach past about
+  `0xA6FB`, because loading would overwrite AMSDOS's own RAM. Above that, only
+  uninitialised data and the stack can live, not loaded code or data.
+- z88dk's CPC startup puts its floating-point accumulator at `0xA680` and caps
+  the heap at `0xA600`, both inside JSP's block, as with the old layout. A
+  program that uses floats or `malloc` together with JSP clashes with it.
+
 ### 5.2 128K (cpc6128)
 
 Hardware facts: extra RAM appears only at `0x4000-0x7FFF` (four banks); the
@@ -327,7 +336,7 @@ checkpoint that ends the phase before them.
 - [x] 0.1 Route decided: integrate the old branch (owner, 2026-12-15)
 - [x] 0.2 Owner answered the decisions in section 7 (2026-12-15)
 - [x] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
-- [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336)
+- [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336); phases 2 and 3 filed too (#338-#355), phase 4 too (#356-#368)
 - [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests
 
 ### Phase 1: integrate `cpc_banked_bringup` with `main` (L)
@@ -343,59 +352,61 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [x] 1.6 `gfx_jsp` for ZX taken from `main` (per-cell clipping, written contract); its old CPC part removed until phase 2 (#327: 907a3ff2)
 - [x] 1.7 The broken 6128 memory-map commits backed out to the last map that drew (a392d15c); CPC targets left out of `all-test-builds` for now (#328: 4d49bc65)
 - [x] 1.8 Old test framework `tests/00regression` and the old CI workflow removed in favour of `main`'s tiers; its Caprice32 script kept (#329: 65c5bd5b)
-- [ ] 1.9 Tool tests adapted: golden files regenerated and each difference reviewed; test sandboxes know the per-platform Makefile and linker-map names
+- [x] 1.9 Tool tests adapted: golden files regenerated and each difference reviewed; test sandboxes know the per-platform Makefile and linker-map names (#330: 5a15f4d9)
 - [x] 1.10 **Gate 1:** every ZX test game builds and tier T is green; report the number and kind of design clashes found; owner decides go or stop (#331: 5a15f4d9, owner go 2026-12-15)
-- [ ] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros
+- [x] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros (#332: ff2373f7)
 - [ ] 1.12 Tiers B, U, I and P green on ZX
 - [ ] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained
 - [ ] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint
 - [x] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13) (#336: 026639b6; CPC test games kept, owner)
+- [ ] 1.16 Stale comments and stray files left by the merge (old-plan paths, audio HAL wording, root `btile.c`, unused T-cov-01 allow entry) (#370)
 
-### Phase 2: 64K CPC running again on JSP v0.3.0, mode 1 (M)
+### Phase 2: 64K CPC running again on JSP v0.4.0, mode 1 (M)
 
 Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 
-- [ ] 2.1 `Makefile-cpc-flat` moved to JSP v0.3.0: `lib/cpc` sources, mode flags, stack at `0xA000`
-- [ ] 2.2 CPC part of `gfx_jsp` rewritten for v0.3.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init`
-- [ ] 2.3 Memory map F1 in the config file; link-map range check; `make mem` report for CPC
-- [ ] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use
-- [ ] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO`
-- [ ] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged
-- [ ] 2.7 Text on CPC: firmware font copied from the lower ROM at boot (a font file if that proves impractical), glyph registration, print path with colour codes ignored
-- [ ] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC
-- [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired
-- [ ] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting
-- [ ] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check
-- [ ] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint
+- [ ] 2.0 JSP pin moved to v0.4.0 (data block packed for the built mode, jsp#29); ZX binaries unchanged, checked with `tools/binary-compare`; tasks 2.1-2.3 then use v0.4.0's layout and stack address (#369)
+- [ ] 2.1 `Makefile-cpc-flat` moved to JSP v0.4.0: `lib/cpc` sources, mode flags, stack at the start of v0.4.0's data block (#338)
+- [ ] 2.2 CPC part of `gfx_jsp` rewritten for v0.4.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init` (#339)
+- [ ] 2.3 Memory map F1 in the config file; link-map range check; `make mem` report for CPC (#340)
+- [ ] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use (#341)
+- [ ] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO` (#342)
+- [ ] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged (#343)
+- [ ] 2.7 Text on CPC: firmware font copied from the lower ROM at boot (a font file if that proves impractical), glyph registration, print path with colour codes ignored (#344)
+- [ ] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC (#345)
+- [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired (#346)
+- [ ] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting (#347)
+- [ ] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348)
+- [ ] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349)
 
 ### Phase 3: 4-colour mode 1 (M)
 
 Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
-- [ ] 3.1 The branch's mode 1 packer checked byte for byte against JSP v0.3.0's `gfxgen.pl --platform cpc --mode 1` (its old tests name a tool that no longer exists)
-- [ ] 3.2 Cell-size-aware btile dedupe for 16-byte cells
-- [ ] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper
-- [ ] 3.4 Character set expanded to 16-byte glyphs
-- [ ] 3.5 PNG art with more than two pens per cell, for btiles and sprites
-- [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint
+- [ ] 3.1 The branch's mode 1 packer checked byte for byte against JSP v0.3.0's `gfxgen.pl --platform cpc --mode 1` (its old tests name a tool that no longer exists) (#350)
+- [ ] 3.2 Cell-size-aware btile dedupe for 16-byte cells (#351)
+- [ ] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper (#352)
+- [ ] 3.4 Character set expanded to 16-byte glyphs (#353)
+- [ ] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354)
+- [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355)
 
 ### Phase 4: complete engine on 64K CPC (L)
 
 Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, with sound, and so does the 48K-style variant of `default_jsp`.
 
-- [ ] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines
-- [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared
-- [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`)
-- [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)*
-- [ ] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there
-- [ ] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident
-- [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table
-- [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only
-- [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC
-- [ ] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14)
-- [ ] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job
-- [ ] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464
-- [ ] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint
+- [ ] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines (#356)
+- [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357)
+- [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358)
+- [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359)
+- [ ] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there (#360)
+- [ ] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#361)
+- [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362)
+- [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363)
+- [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC (#364)
+- [ ] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14) (#365)
+- [ ] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job (#366)
+- [ ] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464 (#367)
+- [ ] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint (#368)
 
 ### Phase 5: CPC 6128 banking (L)
 
@@ -423,7 +434,7 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled
 - [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay
 - [ ] 6.4 Mode 0 imask
-- [ ] 6.5 Byte-aligned "fast" variants of modes 2, 1 and 0
+- [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
 - [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX
 - [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint
 
@@ -466,9 +477,12 @@ Numbers are kept from draft 1.
 | D10 | Old decisions the old code did not follow | All four still wanted: Vortex2 on CPC, tracker on a 48K ZX with AY, `input_inkey()` removed, controller types split per platform (tasks 4.5-4.8) |
 | D11 | Loading media | Disc only for now; tape is optional task 8.1 |
 | D12a | Engine speed pass | Kept as a full phase for both machines (phase 7) |
-| D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask, then the byte-aligned variants |
+| D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask (byte-aligned variants dropped, D15) |
 | D13 | Left-overs brought by the merge | Old plan documents moved to `doc/obsolete/`; dead code, proof-of-concept tools and spikes deleted |
 | D14 | `default_jsp` on CPC before banking | A 48K-style variant on `cpc464` in phase 4 (task 4.10); the full 128K game stays in phase 5 (task 5.11) |
+| D15 | 2.12 checkpoint, decided ahead (owner, 2026-12-15) | CPC should not be much slower than ZX: JSP's speeds on the two machines are in the same ballpark. RAGE1 uses the pixel-positioned modes only; the byte-aligned modes are dropped (negligible gain in JSP, and they complicate RAGE1's design). If CPC is slow, the lever is phase 7 |
+| D16 | 3.6 checkpoint, decided ahead (owner, 2026-12-15) | Maps F2 and F3 are not expected to be needed at first; F3's JSP change (per-mode table packing) is worth having anyway |
+| D17 | Map for 128K (owner, 2026-12-15) | Spike 5.1 ends with the owner's own assessment; the run stops there |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
@@ -485,7 +499,7 @@ packing for map F3, a fixed-palette option in the asset tool).
   catch them on ZX. Nothing catches them on CPC until phase 2 runs a game.
 - **Speed.** JSP's own numbers suggest a CPC game will update every 2 frames or
   slower with a handful of sprites. Task 2.12 measures a real game; if it is
-  too slow, the byte-aligned modes or the speed phase (7) are the levers.
+  too slow, the speed phase (7) is the lever (byte-aligned modes dropped, D15).
 - **JSP's CPC code is days old.** Expect to find JSP defects; each goes to JSP
   as an issue and comes back as a new tag.
 - **Memory with 4 colours.** Graphics double in size; the imask modes halve

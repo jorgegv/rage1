@@ -163,7 +163,7 @@ static const char *const case_ids[] = {
 // read by test.jds
 uint8_t ctl_kb1, ctl_kb2, ctl_joy;
 
-static struct udk_s default_keys;
+static input_udk_t default_keys;
 static uint8_t step, nstep, phase, t0, nz, ran_once, done;
 static const struct step_s *s;
 

@@ -97,15 +97,12 @@ close( $gfh );
 # the loader's stack range: [loader end, main start)
 my $main_start = 0x5F00;
 if ( $target =~ /^128/ ) {
+    # through YAML: interrupts_128 is an alias of interrupts.zx128
+    require YAML;
     my $cfg = "$FindBin::Bin/../../../etc/rage1-config.yml";
-    open( my $cfh, '<', $cfg ) or die "$cfg: $!\n";
-    my $in = 0;
-    while ( my $line = <$cfh> ) {
-        $in = 1, next if ( $line =~ /^interrupts_128:/ );
-        $in = 0 if ( $line =~ /^\S/ );
-        $main_start = hex( $1 ) if ( $in and $line =~ /^\s+base_code_address:\s*0x([0-9a-f]+)/i );
-    }
-    close( $cfh );
+    my $yml = eval { YAML::LoadFile( $cfg ) } or die "$cfg: $@\n";
+    my $bca = $yml->{'interrupts_128'}{'base_code_address'} // die "$cfg: no interrupts_128.base_code_address\n";
+    $main_start = ( $bca =~ /^0x/i ? hex( $bca ) : $bca );
 }
 my $loader_end = ( $target =~ /^128/ ? 0x8000 : 0x5E00 ) + ( ( -s "$dir/build/generated/asmloader/asmloader.bin" ) // 0x10000 );
 

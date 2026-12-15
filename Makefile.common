@@ -56,8 +56,11 @@ BUILD_GFX_BACKEND	:= $(shell grep -E '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
 			   grep -vP '^\s*//' | head -1 | awk '{print tolower($$2)}')
 BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),sp1)
 
-# Main sources and objs
-CSRC 			= $(wildcard $(ENGINE_DIR)/src/*.c) $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
+# Main sources and objs (the ZX list: the CPC Makefiles reassign CSRC/ASMSRC
+# from their own wildcards).  CPC-only engine sources hold no ZX code and
+# are left out, so ZX neither compiles them nor warns about them.
+ENGINE_CPC_ONLY_CSRC	= $(ENGINE_DIR)/src/audio_cpc_ay.c $(ENGINE_DIR)/src/audio_cpc_ay_arkos2.c
+CSRC 			= $(filter-out $(ENGINE_CPC_ONLY_CSRC),$(wildcard $(ENGINE_DIR)/src/*.c)) $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
 ASMSRC			= $(wildcard $(ENGINE_DIR)/src/*.asm) $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 SRC			= $(CSRC) $(ASMSRC)
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
