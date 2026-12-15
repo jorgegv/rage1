@@ -1,8 +1,8 @@
 # RAGE1 multiplatform plan: ZX Spectrum + Amstrad CPC (issue #120)
 
-Status: **DRAFT 2 for owner review, 2026-12-15.** Route decided by the owner
-the same day: keep the old branch and integrate `main` into it (decision D1).
-No code work starts before the open decisions in section 7 are answered.
+Status: **DRAFT 3, 2026-12-15: all decisions of section 7 answered by the
+owner.** Route: keep the old branch and integrate `main` into it (decision D1).
+Work starts when the owner gives the go for phase 1.
 
 This plan replaces the one in `doc/multiplatform-plan/` on branch
 `cpc_banked_bringup` (May-June 2026, called "the old plan" below). The code on
@@ -239,8 +239,7 @@ ROM at boot *(to verify: address and layout)*, or ship a font file. Glyphs are
 - Caprice32 gives screenshots at a frame count (the old branch has the
   script). It has no scripted debugger, no scripted held keys and no AY log,
   so scenarios with input (menu, win, lose) and audio comparison do not port
-  from the ZX tiers. Accepting this thinner tier or extending an emulator is
-  decision D8.
+  from the ZX tiers. This thinner tier is accepted for now (decision D8).
 
 ## 5. CPC memory maps
 
@@ -320,13 +319,13 @@ on the disc and loaded at boot by z88dk's own bank loader, as on the old branch.
 ## 6. Tasks
 
 One line per task. Sizes are rough: S = a day or less of agent work with
-review, M = a few days, L = a week or more. Phases 2-7 will be revised at the
+review, M = a few days, L = a week or more. Phases 2-8 will be revised at the
 checkpoint that ends the phase before them.
 
 ### Phase 0: decisions and set-up (S)
 
 - [x] 0.1 Route decided: integrate the old branch (owner, 2026-12-15)
-- [ ] 0.2 Owner answers the open decisions in section 7
+- [x] 0.2 Owner answered the decisions in section 7 (2026-12-15)
 - [ ] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
 - [ ] 0.4 File one sub-issue per task of phase 1 under #120
 - [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests
@@ -350,7 +349,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [ ] 1.12 Tiers B, U, I and P green on ZX
 - [ ] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained
 - [ ] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint
-- [ ] 1.15 Left-overs removed or moved (decision D13): dead cpctelera blit and string code, proof-of-concept tools, spikes, old plan documents
+- [ ] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13)
 
 ### Phase 2: 64K CPC running again on JSP v0.3.0, mode 1 (M)
 
@@ -360,9 +359,9 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [ ] 2.2 CPC part of `gfx_jsp` rewritten for v0.3.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init`
 - [ ] 2.3 Memory map F1 in the config file; link-map range check; `make mem` report for CPC
 - [ ] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use
-- [ ] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO` (decision D2)
+- [ ] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO`
 - [ ] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged
-- [ ] 2.7 Text on CPC: font source (decision D9), glyph registration, print path with colour codes ignored
+- [ ] 2.7 Text on CPC: firmware font copied from the lower ROM at boot (a font file if that proves impractical), glyph registration, print path with colour codes ignored
 - [ ] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC
 - [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired
 - [ ] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting
@@ -388,17 +387,20 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared
 - [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`)
 - [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)*
-- [ ] 4.5 Rule on the old audio and input decisions that the old code did not follow (decision D10)
-- [ ] 4.6 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC
-- [ ] 4.7 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job
-- [ ] 4.8 Memory map F2 (code from `0x0200`) verified on an emulated 464
-- [ ] 4.9 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint
+- [ ] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there
+- [ ] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident
+- [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table
+- [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only
+- [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC
+- [ ] 4.10 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job
+- [ ] 4.11 Memory map F2 (code from `0x0200`) verified on an emulated 464
+- [ ] 4.12 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint
 
 ### Phase 5: CPC 6128 banking (L)
 
 Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 
-- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.3.0; measure; owner picks (decision D5)
+- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.3.0; measure; owner picks the map
 - [ ] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved
 - [ ] 5.3 Hardcoded banking values left in engine and tools (`0xC000`, port `0x7FFD`, 16384, bank lists) replaced by the per-platform config values; ZX byte-identical
 - [ ] 5.4 Build check that nothing needed while a bank is paged lies inside the window
@@ -413,7 +415,8 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 
 ### Phase 6: other video modes (M-L)
 
-Exit: `CPC_MODE` accepts every JSP configuration, each with a demo and a reference screenshot.
+Cheapest first; the owner can stop after any of them. Exit: `CPC_MODE` accepts
+every JSP configuration, each with a demo and a reference screenshot.
 
 - [ ] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes
 - [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled
@@ -423,39 +426,52 @@ Exit: `CPC_MODE` accepts every JSP configuration, each with a demo and a referen
 - [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX
 - [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint
 
-### Phase 7: optional, each needs its own decision
+### Phase 7: engine speed, both machines (M-L)
 
-- [ ] 7.1 Tape (`.cdt`) loading for a 464 without disc
-- [ ] 7.2 Loading screen on CPC
-- [ ] 7.3 Engine speed work on CPC, measured with the phase 2 report's harness
-- [ ] 7.4 Memory map F3 (JSP tables packed per mode)
+Rules kept from the old plan's approved design: measure first; a change stays
+only on a measured win; the check is behaviour (test tiers) plus measured
+speed, not byte identity; no growth in total size; JSP is not touched here.
+Exit: per-game speed and size changes recorded, budgets updated.
 
-## 7. Decisions for the owner
+- [ ] 7.1 Baselines: per-game frame cost on ZX (`make test-perf`) and on CPC (`z88dk-ticks`) recorded
+- [ ] 7.2 Loop-invariant and repeated-dereference clean-ups in the per-frame paths (enemy, bullet and btile loops), each measured
+- [ ] 7.3 Local-to-static conversion on the hottest leaf functions, one function at a time
+- [ ] 7.4 Compiler flag and pragma tuning per hot source file
+- [ ] 7.5 Asm versions of the hottest loops (collision check, animation tick, pixel-to-cell helpers), C version kept as fallback, each independently reviewed
+- [ ] 7.6 Existing hot-path asm reviewed
+- [ ] 7.7 Optimisation log; performance budgets re-recorded; owner checkpoint
 
-Numbers are kept from draft 1. Settled ones are listed first.
+### Phase 8: optional, each needs its own decision
 
-| # | Settled | Outcome |
+- [ ] 8.1 Tape (`.cdt`) loading for a 464 without disc
+- [ ] 8.2 Loading screen on CPC
+- [ ] 8.3 Memory map F3 (JSP tables packed per mode)
+
+## 7. Decisions (owner, 2026-12-15)
+
+Numbers are kept from draft 1.
+
+| # | Question | Decision |
 |---|---|---|
-| D1 | Route | Integrate `cpc_banked_bringup` with `main`, with two gates (owner, 2026-12-15) |
+| D1 | Route | Integrate `cpc_banked_bringup` with `main`, with two gates |
+| D2 | First CPC mode | Mode 1 mono first, then 4 colours (phase 3) |
 | D3 | Geometry | Follows from D1: positions stay 16-bit on CPC as the branch has them; ZX maps run unchanged |
+| D4 | The branch's renames (`GFX_BACKEND`, `Makefile-zx48/-zx128`, `audio_*`, loader directories) | Keep them, with their permanent aliases; `main`'s tests are adapted |
+| D5 | 128K memory map, S or C | Decide after spike 5.1 |
 | D6 | Keyboard scan | Follows from D1: the branch's translation from cpctelera is kept, with its credit |
+| D7 | Mode 1 packer | Keep the copy inside RAGE1's datagen, tested byte for byte against JSP's tool |
+| D8 | CPC test depth | Thinner tier for now: builds, tool tests, `z88dk-ticks` unit programs, Caprice32 screenshots |
+| D9 | Font on CPC | Copy the firmware font from ROM at boot; a font file only if that proves impractical |
+| D10 | Old decisions the old code did not follow | All four still wanted: Vortex2 on CPC, tracker on a 48K ZX with AY, `input_inkey()` removed, controller types split per platform (tasks 4.5-4.8) |
+| D11 | Loading media | Disc only for now; tape is optional task 8.1 |
+| D12a | Engine speed pass | Kept as a full phase for both machines (phase 7) |
+| D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask, then the byte-aligned variants |
+| D13 | Left-overs brought by the merge | Old plan documents moved to `doc/obsolete/`; dead code, proof-of-concept tools and spikes deleted |
 
-| # | Open question | Recommendation |
-|---|---|---|
-| D2 | Bring the CPC build back in mode 1 **mono** first (ZX assets linked unchanged), then 4 colours? The branch's packer must be re-checked against JSP v0.3.0 before 4 colours can be trusted; mono does not need it. | Mono first |
-| D4 | The branch's renames come with the merge (`GFX_BACKEND`, `Makefile-zx48/-zx128`, `audio_*`, loader directories), each with a permanent alias for the old name. Keep them, or undo them during the integration? Keeping costs test changes (tasks 1.9, 1.11); undoing costs more. | Keep |
-| D5 | 128K memory map: S (screen moved under the bank window) or C (screen at `0xC000`, window in the middle)? S needs two small JSP changes and a boot stage. | Decide after spike 5.1; I expect S |
-| D7 | Mode 1 packer: keep the branch's copy inside RAGE1's datagen, tested against JSP's tool (the old decision), or have JSP expose one packer used by both? | Keep the copy; it exists and task 3.1 guards it |
-| D8 | CPC test depth: accept a thinner tier (`z88dk-ticks` unit programs plus Caprice32 screenshots, no scripted input), or plan emulator work for parity with the ZX tiers? | Accept the thinner tier for now |
-| D9 | Font on CPC when a game has no custom character set: copy the firmware font from ROM at boot, or ship a font file with RAGE1? | Copy from ROM if task 2.7 confirms it is practical |
-| D10 | Old decisions the old code did not follow: Vortex2 on CPC, tracker on a 48K ZX with AY, removing `input_inkey()`, splitting controller types per platform. Still wanted? | Decide when phase 4 starts |
-| D11 | Disc only for now, tape for the 464 as optional 7.1? | Yes |
-| D12 | The old plan's performance phase and its "all modes, nothing deferred" rule: replaced by phase 6 as written here and optional 7.3? | Yes |
-| D13 | What the merge brings that the new plan does not need: the old plan documents (860 KB), dead cpctelera blit and string routines, proof-of-concept tools, spikes. Move the documents to `doc/obsolete/` and delete the rest, or keep everything in place? | Move the documents, delete the rest |
-
-JSP changes this plan may ask for, each needing the owner's yes when it comes
-up: build-time screen base and settable table addresses (map S), per-mode
-table packing (map F3), a fixed-palette option in the asset tool.
+Still to come, each at its own point: the 128K map after spike 5.1; the go or
+stop at gate 1; and the owner's yes for any JSP change this plan asks for
+(build-time screen base and settable table addresses for map S, per-mode table
+packing for map F3, a fixed-palette option in the asset tool).
 
 ## 8. Risks
 
@@ -467,7 +483,7 @@ table packing (map F3), a fixed-palette option in the asset tool.
   catch them on ZX. Nothing catches them on CPC until phase 2 runs a game.
 - **Speed.** JSP's own numbers suggest a CPC game will update every 2 frames or
   slower with a handful of sprites. Task 2.12 measures a real game; if it is
-  too slow, the byte-aligned modes or engine work (7.3) are the levers.
+  too slow, the byte-aligned modes or the speed phase (7) are the levers.
 - **JSP's CPC code is days old.** Expect to find JSP defects; each goes to JSP
   as an issue and comes back as a new tag.
 - **Memory with 4 colours.** Graphics double in size; the imask modes halve
@@ -489,5 +505,5 @@ table packing (map F3), a fixed-palette option in the asset tool.
 - Rewritten: the CPC part of `gfx_jsp` (for JSP v0.3.0); the 6128 memory map.
 - Replaced by `main`'s: the test framework, the CI workflows, the ZX part of
   `gfx_jsp`.
-- Removed or moved, subject to D13: old plan documents, dead cpctelera
+- Moved to `doc/obsolete/`: the old plan documents. Deleted: dead cpctelera
   routines, proof-of-concept tools, spikes.
