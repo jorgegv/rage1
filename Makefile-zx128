@@ -32,6 +32,7 @@ CFLAGS			+= -pragma-define:REGISTER_SP=$(ISR_VECTOR_ADDRESS_128)
 .PHONY: datasets codesets taps
 
 build:
+	$(MYMAKE) jsp-check
 	$(MYMAKE) banked_definitions
 	$(MYMAKE) datasets
 	$(MYMAKE) codesets
@@ -46,6 +47,7 @@ build:
 	$(MYMAKE) final
 	$(MYMAKE) lowmemcheck
 	$(MYMAKE) section-check
+	echo "Build completed SUCCESSFULLY"
 
 ## Check that certain symbols are linked in low memory.  It is assumed that
 ## all symbols mentioned as "extern" in .h files will be accessed from
@@ -61,15 +63,24 @@ ENGINE_LOWMEM_SYMBOLS	+= init_datasets init_codesets memory_switch_bank dataset_
 # all data generated in the home bank
 GAME_LOWMEM_SYMBOLS	= $(shell $(NM) $(GENERATED_DIR)/game_data.o | sed '1,/  Symbols:/d' | awk '{print $$4}' )
 
-# all code generated in the home bank
-CODE_LOWMEM_SYMBOLS	= $(shell for i in $(ENGINE_DIR)/src/*.o; do $(NM) $$i | sed '1,/  Symbols:/d' | awk '{print $$4}' ; done )
+# all code generated in the home bank: address symbols only ('A').  A tail
+# call compiles to an alias ('='), e.g. "defc _sprite_free = _jsp_sprite_free",
+# which generates no code here: its target is checked in its own module, or
+# is library code (SP1/JSP/z88dk), which may be linked above 0xC000
+CODE_LOWMEM_SYMBOLS	= $(shell for i in $(ENGINE_DIR)/src/*.o; do $(NM) $$i | sed '1,/  Symbols:/d' | awk '$$2 == "A" {print $$4}' ; done )
 
 # sum it all
 ALL_LOWMEM_SYMBOLS	= $(ENGINE_LOWMEM_SYMBOLS) $(GAME_LOWMEM_SYMBOLS) $(CODE_LOWMEM_SYMBOLS)
 
+# maps of the code that runs in a bank paged in at 0xC000 (CODESETs, banked
+# code): it must not contain SP1 code, whose data are at 0xD1ED-0xFFFF in
+# bank 0 (doc/CODESET-DESIGN.md, "Library code, home code and memory above
+# 0xC000")
+BANKED_MAPS		= $(wildcard $(GENERATED_DIR_CODESETS)/codeset_*.map) $(BANKED_CODE_DIR)/banked_code.map
+
 # target for doing the real check (B3-1: pass platform-aware threshold)
 lowmemcheck:
-	./tools/lowmemsym.pl -m main.map --threshold $(SWAP_WINDOW_zx128) $(ALL_LOWMEM_SYMBOLS)
+	./tools/lowmemsym.pl -m main.map --threshold $(SWAP_WINDOW_zx128) -b "$(BANKED_MAPS)" $(ALL_LOWMEM_SYMBOLS)
 
 ##
 ## Dataset compilation to standalone binaries org'ed at 0x5C00
@@ -117,7 +128,7 @@ sub_%.bin:
 	mv $(GAME_SRC_DIR)/sub_$* $(GENERATED_DIR_SUBS)/sub_$*.src
 	$(MAKE) -s -C $(GENERATED_DIR_SUBS)/sub_$*.src
 	cp $(GENERATED_DIR_SUBS)/sub_$*.src/sub.bin  $(GENERATED_DIR)/sub_$*.bin
-	if ( grep -i 'SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | grep -i 'NAME=$*' | grep -qi 'COMPRESS=1' ) then \
+	if ( grep -hiE '^[[:space:]]*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | sed 's://.*$$::' | grep -iE 'NAME=$*([[:space:]]|$$)' | grep -qi 'COMPRESS=1' ) then \
 		echo "Compressing SUB $@ ..." ; \
 		$(ZX0) -f $(GENERATED_DIR)/sub_$*.bin >/dev/null 2>&1 ; \
 	fi
@@ -125,7 +136,7 @@ sub_%.bin:
 # we set org at 0x0000 for the subs (unused)
 sub_%.tap:
 	echo "Creating TAP $@..."
-	if ( grep -i 'SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | grep -i 'NAME=$*' | grep -qi 'COMPRESS=1' ) then \
+	if ( grep -hiE '^[[:space:]]*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | sed 's://.*$$::' | grep -iE 'NAME=$*([[:space:]]|$$)' | grep -qi 'COMPRESS=1' ) then \
 		$(APPMAKE) --noloader --noheader --org 0x0000 -b $(GENERATED_DIR)/sub_$*.bin.zx0 -o sub_$*.tap ; \
 	else \
 		$(APPMAKE) --noloader --noheader --org 0x0000 -b $(GENERATED_DIR)/sub_$*.bin -o sub_$*.tap ; \
@@ -161,13 +172,14 @@ banks:
 
 loader:
 	echo "Creating custom loader..."
-	./tools/loadertool.pl -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) $(LOADING_SCREEN_FLAG)
+	./tools/loadertool.pl -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 128 $(LOADING_SCREEN_FLAG)
 
 asmloader: $(ASMLOADER_BIN)
 
 $(ASMLOADER_BIN):
 	echo "Assembling loader routine..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --list --no-crt $(ASMLOADER_SRC) -o $(ASMLOADER_BIN)
+	./tools/loadertool.pl -c $(ASMLOADER_BIN) -t 128 || { rm -f $(ASMLOADER_BIN); exit 1; }
 
 ##
 ## Taps

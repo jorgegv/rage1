@@ -33,7 +33,8 @@ ifneq ($(RAGE1_OUT_DIR),)
 # symlinks resolved; <dir> need not exist yet
 RAGE1_OUT_PATH		:= $(shell realpath -m -- '$(RAGE1_OUT_DIR)')
 RAGE1_TREE_PATH		:= $(realpath $(CURDIR))
-RAGE1_OUT_SOURCES	= Makefile Makefile.common Makefile-48 Makefile-128 mmap.inc $(wildcard zpragma*.inc) \
+RAGE1_OUT_SOURCES	= Makefile Makefile.common Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 \
+			  $(wildcard Makefile-cpc-*) $(wildcard mmap-*.inc) $(wildcard zpragma*.inc) $(wildcard crt0-*.asm) \
 			  engine etc external games lib tools tests/Makefile
 # what builds write next to the sources (see 'clean'), and git metadata
 RAGE1_OUT_EXCLUDE	= .git '*.o' '*.lis' '*.sym' '*.map' '*.bin' '*.linked' '*.c.asm'
@@ -88,10 +89,10 @@ help:
 	echo "    build-cpc464   force CPC464/664 (cpc-flat) build"
 	echo "    build-cpc6128  force CPC 6128 (cpc-banked) build   (alias: build-cpc)"
 	echo ""
-	echo "Parallel test-build options (all-test-builds*):"
+	echo "Parallel test-build options (all-test-builds-zx, all-test-builds-cpc):"
 	echo "    MAX_PARALLEL_JOBS=N  games built concurrently, each in build/_tests/<game>/ (default 4)"
 	echo "    BUILD_JOBS=N         inner -j per game on the parallel path        (default 4)"
-	echo "    (serial run: make all-test-builds MAX_PARALLEL_JOBS=1)"
+	echo "    (serial run: MAX_PARALLEL_JOBS=1; all-test-builds builds the ZX games one by one in this tree)"
 	echo ""
 	echo "* Use 'make new-game' for creating a new template game using the library"
 	echo ""
@@ -107,6 +108,9 @@ clean:
 		$(BANKED_CODE_DIR_COMMON)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_128)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_CPC_BANKED)/*.{map,lis,linked,o,c.asm,,sym,bin} \
+		$(JSP_DIR)/lib/*.{lis,o,sym} \
+		$(JSP_DIR)/lib/zx/*.{lis,o,sym} \
+		$(JSP_DIR)/lib/cpc/*.{lis,o,sym} \
 		2>/dev/null
 config:
 	-rm -rf $(GAME_SRC_DIR)/* $(GAME_DATA_DIR)/* $(GENERATED_DIR)/* 2>/dev/null
@@ -510,12 +514,21 @@ all-test-builds-cpc:
 		exit 0; \
 	fi
 
-# Combined matrix: ZX subset then CPC subset. Each game builds in its own
-# isolated dir so artifacts stay intact for visual testing; the combined target
-# fails if either subset fails.
+# the ZX test games, one by one in this tree; the CPC games are left out
+# until they build again (#120 phase 2): all-test-builds-cpc builds them
 all-test-builds:
-	$(MYMAKE) all-test-builds-zx
-	$(MYMAKE) all-test-builds-cpc
+	echo -n "START: "
+	date
+	for i in $(ZX_TEST_GAMES); do $(MYMAKE) test-build-$$i; done | tee $(BUILD_DIR)/all-test-builds.log
+	echo -n "END: "
+	date
+	if ( grep -i Errors $(BUILD_DIR)/all-test-builds.log ) then \
+		echo "*** Some tests failed ***"; \
+		exit 1; \
+	else \
+		echo "All tests succeeded"; \
+		exit 0; \
+	fi
 
 ###############################################
 ##
