@@ -158,7 +158,7 @@ SWAP_WINDOW_zx128	= $(shell perl -MYAML -e \
 # Makefile-cpc-banked injects from the SAME key as -D) — single source of truth.
 BANKED_DATASET_BASE_CPC	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("etc/rage1-config.yml"); \
-			   print $$c->{"memory_map"}{"cpc_banked"}{"banked_dataset_base"} // "0x9800"')
+			   print $$c->{"memory_map"}{"cpc_banked"}{"banked_dataset_base"} // "0x8000"')
 
 # cpc-banked codeset base (the swap window a codeset is paged into / run from),
 # sourced from rage1-config.yml (memory_map.cpc_banked.codeset_assets_base).
@@ -215,6 +215,7 @@ INC			= -I$(ENGINE_DIR)/include -I$(GENERATED_DIR)
 # z88dk target ($(ZCC_TARGET), set by the including Makefile-* before this file
 # is -included). The shared C/asm and include path are common to both.
 JSP_DIR			= external/jsp
+# (not jsp_print.c: RAGE1 prints with gfx_jsp_print_string(), gfx_jsp.c, #183)
 # JSP_CSRC / JSP_ASMSRC: the JSP library sources for the active platform,
 # exposed as variables so a Makefile that REASSIGNS CSRC/ASMSRC (e.g.
 # Makefile-cpc-flat's full-engine link set) can pull them back in.
@@ -227,7 +228,7 @@ JSP_CSRC		=
 JSP_ASMSRC		=
 JSP_CPC_CFLAGS		=
 ifeq ($(BUILD_GFX_BACKEND),jsp)
-    JSP_CSRC		:= $(wildcard $(JSP_DIR)/lib/*.c)
+    JSP_CSRC		:= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(wildcard $(JSP_DIR)/lib/*.c))
     ifeq ($(ZCC_TARGET),+cpc)
         JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/cpc/*.asm)
         # JSP stack: cpc-flat keeps 0x9800 (stack below its 0x9800-0xBFFF JSP
@@ -246,7 +247,7 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
     INC			+= -I$(JSP_DIR)/include
 endif
 
-# jsp-check (#308), the first step of 'build' (Makefile-48, Makefile-128): a
+# jsp-check (#308), the first step of 'build' (Makefile-zx48, Makefile-zx128): a
 # JSP build needs the JSP that this RAGE1 commit records.  In a git checkout
 # external/jsp must be at the commit of its gitlink (in the index, the one
 # 'git submodule update' checks out).  Where git cannot tell (no git, a
@@ -256,7 +257,7 @@ endif
 RAGE1_GIT_TREE		?= .
 .PHONY: jsp-check
 jsp-check:
-ifeq ($(BUILD_SPRITE_ENGINE),jsp)
+ifeq ($(BUILD_GFX_BACKEND),jsp)
 	if [ ! -f $(JSP_DIR)/lib/zx/jsp_frame.asm ]; then \
 		echo "** Error: no JSP sources in $(JSP_DIR) (no lib/zx/jsp_frame.asm): run 'git submodule update --init' in the RAGE1 tree"; \
 		exit 1; \
@@ -282,7 +283,7 @@ endif
 # default 16 (#313). Every compile that includes jsp.h (JSP, engine, game,
 # banked code, datasets, codesets) gets it from CFLAGS; "make clean"
 # removes JSP's objects, so every build compiles them with its game's size
-ifeq ($(BUILD_SPRITE_ENGINE),jsp)
+ifeq ($(BUILD_GFX_BACKEND),jsp)
     JSP_REGISTRY_SIZE	= $(shell grep -oP 'define\s+GFX_JSP_MAX_SPRITES\s+\K\d+' $(GENERATED_DIR)/game_data.h 2>/dev/null)
     CFLAGS		+= -DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE)
 endif
@@ -358,19 +359,19 @@ $(FINAL_TAP): $(TAPS)
 	echo "Building final TAP $(FINAL_TAP)..."
 	cat $(TAPS) > $(FINAL_TAP)
 
-# Task 7: the intermediate SCR lives under $(BUILD_DIR) (per-game-isolated on the
+# Task 7: the intermediate SCR lives under $(GENERATED_DIR) (per-game-isolated on the
 # parallel test path), NOT a shared /tmp file — otherwise concurrent builds race
 # on it and, since every loading screen is exactly 6912 bytes, a collision could
 # silently pack the wrong screen and still pass the size check.
 screen.tap:
 	echo "Adding loading SCREEN$$..."
-	-rm -f $(BUILD_DIR)/screen.scr 2>/dev/null
+	-rm -f $(GENERATED_DIR)/screen.scr 2>/dev/null
 #	echo "PNG:" '"$(LOADING_SCREEN_PNG)"'
 #	echo "SCR:" '"$(LOADING_SCREEN_SCR)"'
 	if [ ! -z "$(LOADING_SCREEN_SCR)" ] && [ ! -z "$(LOADING_SCREEN_PNG)" ]; then echo "** Error: LOADING_SCREEN: PNG and SCR cannot de used at the same time"; exit 1; fi
-	if [ ! -z "$(LOADING_SCREEN_SCR)" ]; then cp "$(BUILD_DIR)/$(LOADING_SCREEN_SCR)" $(BUILD_DIR)/screen.scr; else ./tools/png2scr.pl "$(BUILD_DIR)/$(LOADING_SCREEN_PNG)" $(BUILD_DIR)/screen.scr; fi
-	if [ "$$(wc -c $(BUILD_DIR)/screen.scr | awk '{print $$1}')" -ne 6912 ]; then echo "** Error: LOADING_SCREEN must be exactly 6912 bytes long"; exit 1 ; fi
-	$(APPMAKE) --noloader --org 16384 -b $(BUILD_DIR)/screen.scr -o screen.tap
+	if [ ! -z "$(LOADING_SCREEN_SCR)" ]; then cp "$(BUILD_DIR)/$(LOADING_SCREEN_SCR)" $(GENERATED_DIR)/screen.scr; else ./tools/png2scr.pl "$(BUILD_DIR)/$(LOADING_SCREEN_PNG)" $(GENERATED_DIR)/screen.scr; fi
+	if [ "$$(wc -c $(GENERATED_DIR)/screen.scr | awk '{print $$1}')" -ne 6912 ]; then echo "** Error: LOADING_SCREEN must be exactly 6912 bytes long"; exit 1 ; fi
+	$(APPMAKE) --noloader --org 16384 -b $(GENERATED_DIR)/screen.scr -o screen.tap
 
 ## Main game
 
@@ -404,32 +405,7 @@ runz:
 
 # run the built game in the JNEXT emulator (GUI); --machine follows ZX_TARGET
 run-jnext:
-	$(JNEXT) --sd-card $(JNEXT_SD_CARD) --machine $(ZX_TARGET)k --load $(FINAL_TAP)
-
-##
-## Tests
-##
-
-# target to build all tests
-tests: test1 test2 beeptest
-
-# individual tests
-
-TEST1_OBJS=memory.o sp1engine.o map.o
-test1: tests/test1.c $(TEST1_OBJS)
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) tests/test1.c $(TEST1_OBJS) -startup=31 -create-app -o test1.bin
-
-TEST2_OBJS=audio_zx_beeper.o
-test2: tests/test2.c $(TEST2_OBJS)
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) tests/test2.c $(TEST2_OBJS) -startup=31 -create-app -o test2.bin
-
-BEEPTEST_OBJS=audio_zx_beeper.o
-beeptest: tests/beeptest.c $(BEEPTEST_OBJS)
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) tests/beeptest.c $(BEEPTEST_OBJS) -startup=31 -create-app -o beeptest.bin
-
-TEXTBOX_OBJS=$(OBJS)
-textbox: tests/textbox.c $(TEXTBOX_OBJS)
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) tests/textbox.c $(TEXTBOX_OBJS) -startup=31 -create-app -o textbox.bin
+	$(JNEXT) $(if $(JNEXT_SD_CARD),--sdcard $(JNEXT_SD_CARD) )--machine $(ZX_TARGET)k $(FINAL_TAP)
 
 ##
 ## Update and sync targets for games using the library. See USAGE-OVERVIEW.md document

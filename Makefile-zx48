@@ -39,6 +39,7 @@ SRC			+= $(BANKED_CODE_SRC_COMMON)
 OBJS			+= $(BANKED_CODE_OBJS_COMMON)
 
 build:
+	$(MYMAKE) jsp-check
 	cp $(ENGINE_DIR)/loader-zx48/$(BAS_LOADER_SRC) $(BAS_LOADER)
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) main
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) subs
@@ -47,6 +48,7 @@ build:
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) taps
 	$(MYMAKE) final
 	$(MYMAKE) section-check
+	echo "Build completed SUCCESSFULLY"
 
 ## Taps
 
@@ -76,13 +78,14 @@ sub_%.tap:
 # loader is loaded at 0x5E00 in 48 mode
 loader:
 	echo "Creating custom loader..."
-	./tools/loadertool.pl -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) $(LOADING_SCREEN_FLAG)
+	./tools/loadertool.pl -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 48 $(LOADING_SCREEN_FLAG)
 
 asmloader: $(ASMLOADER_BIN)
 
 $(ASMLOADER_BIN):
 	echo "Assembling loader routine..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --list --no-crt $(ASMLOADER_SRC) -o $(ASMLOADER_BIN)
+	./tools/loadertool.pl -c $(ASMLOADER_BIN) -t 48 || { rm -f $(ASMLOADER_BIN); exit 1; }
 
 # we set org at 0x5E00 for loader
 $(ASMLOADER_TAP): $(ASMLOADER_BIN)
