@@ -326,8 +326,8 @@ checkpoint that ends the phase before them.
 
 - [x] 0.1 Route decided: integrate the old branch (owner, 2026-12-15)
 - [x] 0.2 Owner answered the decisions in section 7 (2026-12-15)
-- [ ] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
-- [ ] 0.4 File one sub-issue per task of phase 1 under #120
+- [x] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
+- [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336)
 - [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests
 
 ### Phase 1: integrate `cpc_banked_bringup` with `main` (L)
@@ -335,7 +335,7 @@ checkpoint that ends the phase before them.
 Work on one sub-issue branch off the epic branch. CPC builds are parked until
 phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 
-- [ ] 1.1 Merge `cpc_banked_bringup` into a sub-issue branch of the epic; resolve the 27 textual conflicts, taking `main`'s tests and JSP v0.3.0
+- [x] 1.1 Merge `cpc_banked_bringup` into a sub-issue branch of the epic; resolve the 27 textual conflicts, taking `main`'s tests and JSP v0.3.0 (#322: afcc7232, 90e0062e)
 - [ ] 1.2 Makefiles: `RAGE1_OUT_DIR`, `jsp-check`, registry size and the test-suite include carried into the per-platform Makefile family
 - [ ] 1.3 Datagen: `main`'s fixes (62 commits, about 30 changes) re-applied in the `lib/RAGE/Datagen` modules, checked by the 18 datagen tool tests
 - [ ] 1.4 `loadertool.pl`, `banktool.pl`, `lowmemsym.pl`, `check_mmap_sections.sh`: `main`'s changes re-applied in the branch's versions; one definition of the codeset banks in the config file
