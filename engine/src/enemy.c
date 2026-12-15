@@ -8,7 +8,15 @@
 // 
 ////////////////////////////////////////////////////////////////////////////////
 
+// G7: <arch/zx.h> is ZX-only and unused on the CPC code path here; guard it
+// so this file compiles under +cpc (byte-identical on ZX). The CPC input/
+// bank HAL equivalents land in IN5 / B-phase.  features.h is included first so
+// the BUILD_FEATURE_PLATFORM_* macros are defined for the guard (on ZX the
+// branch is taken exactly as before — byte-identical).
+#include "features.h"
+#if defined( BUILD_FEATURE_PLATFORM_ZX48 ) || defined( BUILD_FEATURE_PLATFORM_ZX128 )
 #include <arch/zx.h>
+#endif
 
 #include "rage1/game_state.h"
 #include "rage1/sprite.h"
@@ -89,6 +97,6 @@ void enemy_redraw_all( uint8_t num_enemies, struct enemy_info_s *enemies ) {
 void enemy_move_offscreen_all( uint8_t num_enemies, struct enemy_info_s *enemies ) {
     uint8_t i;
     i = num_enemies;
-    while ( i-- ) sprite_move_offscreen( enemies[i].sprite );
+    while ( i-- ) gfx_sprite_park( enemies[i].sprite );
 }
 

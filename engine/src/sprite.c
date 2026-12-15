@@ -18,11 +18,15 @@
 
 #include "game_data.h"
 
-void sprite_move_offscreen( gfx_sprite_t *s ) __z88dk_fastcall {
-    gfx_sprite_move_cell( s, &full_screen, NULL, OFF_SCREEN_ROW, OFF_SCREEN_COLUMN );
+// Single out-of-line park function (Phase G5 — gfx.md §G5-4).  Renamed from the
+// former sprite_move_offscreen(); same __z88dk_fastcall convention (sprite ptr in
+// HL) and identical body, so codegen is byte-identical to baseline.  The legacy
+// sprite_move_offscreen() name is a macro alias in sprite.h (backwards-compat).
+void gfx_sprite_park( gfx_sprite_t *s ) __z88dk_fastcall {
+    gfx_sprite_move_cell( s, &full_screen, NULL, GFX_PARK_ROW, GFX_PARK_COL );
 }
 
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_SP1
+#ifdef BUILD_FEATURE_GFX_BACKEND_SP1
 
 // standard hook to set sprite attributes. This is a strange function,
 // its parameters must be passed through 2 global variables, defined below :-/
@@ -64,14 +68,14 @@ gfx_sprite_t *gfx_sprite_create( uint8_t rows, uint8_t cols ) {
     return s;
 }
 
-void gfx_sprite_set_color( gfx_sprite_t *s, uint8_t color ) {
+void gfx_sprite_set_color( gfx_sprite_t *s, gfx_attr_t color ) {
     // add color
     sprite_attr_param.attr = color;
     sprite_attr_param.attr_mask = 0xF8;
     sp1_IterateSprChar( s, sprite_set_cell_attributes );
 }
 
-#endif // BUILD_FEATURE_SPRITE_ENGINE_SP1
+#endif // BUILD_FEATURE_GFX_BACKEND_SP1
 
 void sprite_free( gfx_sprite_t *s ) __z88dk_fastcall {
     gfx_sprite_destroy( s );

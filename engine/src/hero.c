@@ -10,8 +10,10 @@
 
 // hero.c
 
-#include <input.h>
-#include <arch/spectrum.h>
+#include "rage1/input.h"
+// G7: ZX arch include routed through the platform shim (byte-identical on ZX,
+// compiles under +cpc — see rage1/platform.h).
+#include "rage1/platform.h"
 
 #include "rage1/hero.h"
 #include "rage1/game_state.h"
@@ -104,16 +106,29 @@ void hero_reset_position(void) {
         game_state.hero.position.x.part.integer,
         game_state.hero.position.y.part.integer
     );
+
+    // G8 (CPC direct-write renderer): cache the steady frame in last_frame_ptr
+    // so the deferred hero_draw() (requested by game_loop.c's F_GAME_START
+    // block on CPC, after map_draw_screen() clears the area) has a valid frame
+    // to draw.  On the ZX/SP1 backend the hero is a composited sprite LAYER and
+    // survives the tile-layer clear, so no deferred redraw happens and this
+    // cache is unnecessary — hence guarded out (ZX byte-identical).
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC6128 )
+    game_state.hero.animation.last_frame_ptr =
+        home_assets->all_sprite_graphics[ HERO_SPRITE_ID ].frame_data.frames[ HERO_SPRITE_STEADY_FRAME_DOWN ];
+#endif
 }
 
-// X and Y setting functions - take care of setting XMAX and YMAX also
-void hero_set_position_x( struct hero_info_s *h, uint8_t x ) {
-    h->position.x.value = 256 * x;
+// X and Y setting functions - take care of setting XMAX and YMAX also.
+// x/y are pos_int_t: uint8_t on ZX (byte-identical), uint16_t on CPC so the
+// hero can be placed across the full 320-px width (G8a).
+void hero_set_position_x( struct hero_info_s *h, pos_int_t x ) {
+    h->position.x.value = FFP_FROM_PIXEL( x );
     h->position.xmax = h->position.x.part.integer + HERO_SPRITE_WIDTH - 1;
 }
 
-void hero_set_position_y( struct hero_info_s *h, uint8_t y ) {
-    h->position.y.value = 256 * y;
+void hero_set_position_y( struct hero_info_s *h, pos_int_t y ) {
+    h->position.y.value = FFP_FROM_PIXEL( y );
     h->position.ymax = h->position.y.part.integer + HERO_SPRITE_HEIGHT - 1;
 }
 
@@ -168,7 +183,7 @@ void hero_shoot_bullet( void ) {
 #ifdef BUILD_FEATURE_HERO_WEAPON_AUTOFIRE
         // For Autofire, we just spit out the next bullet quickly as long as
         // the user keeps the FIRE button pressed
-        if ( game_state.controller.state & IN_STICK_FIRE ) {
+        if ( game_state.controller.state & INPUT_STATE_FIRE ) {
             bullet_add();
             game_state.bullet.reloading = game_state.bullet.reload_delay;
         }
@@ -181,14 +196,14 @@ void hero_shoot_bullet( void ) {
         // and are ignored
 
         // Case 1:
-        if ( ( game_state.controller.state & IN_STICK_FIRE ) && ( ! game_state.bullet.firing ) ) {
+        if ( ( game_state.controller.state & INPUT_STATE_FIRE ) && ( ! game_state.bullet.firing ) ) {
             game_state.bullet.firing++;
             bullet_add();
             game_state.bullet.reloading = game_state.bullet.reload_delay;
         }
 
         // Case 2:
-        if ( ( ! ( game_state.controller.state & IN_STICK_FIRE ) ) && game_state.bullet.firing ) {
+        if ( ( ! ( game_state.controller.state & INPUT_STATE_FIRE ) ) && game_state.bullet.firing ) {
             game_state.bullet.firing = 0;
         }
 #endif
@@ -317,14 +332,14 @@ void hero_check_tiles_below(void) {
 
 #ifdef BUILD_FEATURE_SCREEN_AREA_LIVES_AREA
 // printing context
-gfx_print_ctx_t lives_display_ctx = GFX_PRINT_CTX_INIT(lives_area, DEFAULT_BG_ATTR);
+gfx_print_ctx_t lives_display_ctx = GFX_PRINT_CTX_INIT(lives_area, GFX_DEFAULT_BG_ATTR);
 
 void hero_update_lives_display(void) {
     uint8_t col;
     uint8_t n;
 
     // clear the area
-    gfx_clear_rect( &lives_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
+    gfx_clear_rect( &lives_area, GFX_DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
 
     // draw one tile per live, while the tile starts inside the area (one
     // that only partly fits is clipped by btile_draw)
@@ -338,7 +353,7 @@ void hero_update_lives_display(void) {
 #endif
 
 void hero_move_offscreen(void) {
-    sprite_move_offscreen( game_state.hero.sprite );
+    gfx_sprite_park( game_state.hero.sprite );
 }
 
 // Hero Sprites initialization function

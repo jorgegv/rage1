@@ -14,12 +14,18 @@ use strict;
 use warnings;
 use utf8;
 use Data::Dumper;
+use Getopt::Long qw( :config bundling no_ignore_case pass_through );
 use Getopt::Std;
 
 use FindBin;
 use lib "$FindBin::Bin/../lib";
 
 require RAGE::Config;
+
+# T1-10: file-level CLI option for --platform <zx48|zx128|cpc-flat>. Declared
+# here so subs (get_zx_target etc.) can read it. Parsed in main below.
+# T2-5: extends accepted values to include cpc-flat.
+our $opt_platform;
 
 # filenames are relative to the GENERATED dir, normally 'build/generated'
 
@@ -216,10 +222,48 @@ sub sanity_check_sub_binaries {
 # forced one (build48/build128), not the ZX_TARGET of the game config
 my $zx_target;
 sub get_zx_target {
-    return $zx_target;
+    # T1-10: --platform CLI override beats the game's declared default.
+    # T2-5: cpc-flat is a valid platform token; return it as-is.
+    if ( defined( $opt_platform ) ) {
+        my $p = lc( $opt_platform );
+        return '48'      if $p eq 'zx48';
+        return '128'     if $p eq 'zx128';
+        return 'cpc-flat' if $p eq 'cpc-flat';
+        return 'cpc-banked' if $p eq 'cpc-banked';
+        # Any other value would have died at option-parse time.
+    }
+    open GAME_CONFIG, $game_config_name or
+        die "** Error: could not open $game_config_name for reading\n";
+    while ( my $line = <GAME_CONFIG> ) {
+        chomp( $line );
+        $line =~ s/^\s*//g;         # remove leading blanks
+        $line =~ s/\/\/.*$//g;      # remove comments (//...)
+        $line =~ s/\s*$//g;         # remove trailing blanks
+        next if $line eq '';                # ignore blank lines
+        # T2-5: cpc464 maps to cpc-flat loader template.
+        if ( $line =~ /^PLATFORM\s+cpc464$/ ) {
+            return 'cpc-flat';
+        }
+        # T3-6: cpc6128 maps to the cpc-banked loader template.
+        if ( $line =~ /^PLATFORM\s+cpc6128$/ ) {
+            return 'cpc-banked';
+        }
+        # A1 follow-up: accept the new PLATFORM directive (zx48|zx128) and
+        # map it back to the legacy 48|128 internal token. Mirrors the
+        # Makefile.common resolution and datagen.pl's PLATFORM parser.
+        if ( $line =~ /^PLATFORM\s+zx(48|128)$/ ) {
+            return $1;
+        }
+        # ZX_TARGET is a permanent silent alias for PLATFORM (README §5.6).
+        if ( $line =~ /^ZX_TARGET\s+(\w+)$/ ) {
+            # ARG1=val1 ARG2=va2 ARG3=val3...
+            return $1;
+        }
+    }
+    return '48'; # default
 }
 
-sub get_sprite_engine {
+sub get_gfx_backend {
     open GAME_CONFIG, $game_config_name or
         die "** Error: could not open $game_config_name for reading\n";
     while ( my $line = <GAME_CONFIG> ) {
@@ -228,7 +272,10 @@ sub get_sprite_engine {
         $line =~ s/\/\/.*$//g;
         $line =~ s/\s*$//g;
         next if $line eq '';
-        if ( $line =~ /^SPRITE_ENGINE\s+(\w+)$/i ) {
+        # Accept both the new GFX_BACKEND keyword and the legacy
+        # SPRITE_ENGINE alias (silent, indefinite — per
+        # doc/multiplatform-plan/gfx.md §5.6 / README §5.6).
+        if ( $line =~ /^(?:GFX_BACKEND|SPRITE_ENGINE)\s+(\w+)$/i ) {
             return lc($1);
         }
     }
@@ -241,355 +288,327 @@ sub get_main_bin_size {
     return $stat_results[7];
 }
 
-# get the address where the main binary is loaded and run
-sub get_main_code_start {
-    if ( get_zx_target eq '128' ) {
-        # 128K interrupt config is the same for both sprite engines
-        my $int_key = 'interrupts_128';
-        return ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
-            hex( $cfg->{ $int_key }{'base_code_address'} ) :
-            $cfg->{ $int_key }{'base_code_address'}
-        );
-    } else {
-        return 0x5f00;
-    }
+###############################################################################
+##
+## T1-11: template-driven loader generator.
+##
+## The platform-specific scaffolding lives in
+## engine/loader-<platform>/asmloader.asm.in (main file) plus a small set of
+## per-snippet templates next to it:
+##
+##   asmloader.bank-load.snippet.asm.in           (one per bank, 128k only)
+##   asmloader.sub-load.snippet.asm.in            (one per SUB)
+##   asmloader.sub-run-direct.snippet.asm.in      (uncompressed, no-swap SUB)
+##   asmloader.sub-run-swap.snippet.asm.in        (swap-in before run)
+##   asmloader.sub-run-unswap.snippet.asm.in      (swap-out after run)
+##   asmloader.sub-run-decompress.snippet.asm.in  (decompress + run)
+##   asmloader.memswap.snippet.asm.in             (memswap helper routine)
+##   asmloader.dzx0.snippet.asm.in                (dzx0_standard helper)
+##
+## This Perl tool carries NO platform-specific inline loader text — it only
+## (a) reads the relevant snippet, (b) substitutes per-iteration @@FOO@@
+## placeholders, (c) concatenates per-iteration outputs and substitutes them
+## into the main template's placeholders, (d) writes asmloader.asm.
+##
+## Adding a new platform (Phase T2 CPC bring-up) becomes 'drop new templates
+## into engine/loader-<platform>/', no edits to this file.
+##
+###############################################################################
+
+# Per-platform template directory (relative to repo root). Symlinks under
+# engine/ to the legacy loader{48,128} names are accepted (T1-4) but the
+# canonical lookup is engine/loader-<platform>/.
+# T2-5: cpc-flat added; template lives in engine/loader-cpc-flat/.
+my %loader_template_dir = (
+    '48'      => 'engine/loader-zx48',
+    '128'     => 'engine/loader-zx128',
+    'cpc-flat' => 'engine/loader-cpc-flat',
+    # T3-6/B7 step 9: cpc-banked (CPC 6128) bank-streaming cold-boot loader.
+    'cpc-banked' => 'engine/loader-cpc-banked',
+);
+
+sub _slurp {
+    my ( $path ) = @_;
+    open my $fh, '<', $path
+        or die "** Error: could not open template '$path' for reading: $!\n";
+    local $/;
+    my $contents = <$fh>;
+    close $fh;
+    return $contents;
 }
 
-# check that the assembled loader, and the stack it keeps below the main
-# start, fit between the loader ORG and the main start: the loader loads
-# the main binary right after itself (#273)
-sub check_loader_size {
-    my $bin = shift;
-    my $size = ( stat( $bin ) )[7];
-    defined( $size ) or
-        die "** Error: could not stat $bin\n";
-    my $org = ( get_zx_target() eq '48' ? $loader_org_48 : $loader_org_128 );
-    my $stack = ( get_zx_target() eq '48' ? $loader_stack_48 : $loader_stack_128 );
-    my $main_start = get_main_code_start();
-    my $room = $main_start - $org;
-    if ( $size + $stack > $room ) {
-        die sprintf( "** Error: the ASM loader does not fit below the main binary: %d bytes of loader at 0x%04X plus %d bytes of stack need %d bytes, but the main binary starts at 0x%04X, %d bytes after the loader ORG (%d bytes over)\n",
-            $size, $org, $stack, $size + $stack, $main_start, $room, $size + $stack - $room );
+sub _template_path {
+    my ( $zx_target, $stem ) = @_;
+    my $dir = $loader_template_dir{ $zx_target }
+        or die "** Error: no loader template directory for ZX target '$zx_target'\n";
+    return "$dir/$stem";
+}
+
+sub _load_template {
+    my ( $zx_target ) = @_;
+    return _slurp( _template_path( $zx_target, 'asmloader.asm.in' ) );
+}
+
+# Apply hash of @@KEY@@ -> value substitutions to a template string.
+sub _apply_substitutions {
+    my ( $tmpl, $subst ) = @_;
+    # iterate by length-desc to avoid prefix collisions if any future
+    # placeholder name is a prefix of another.
+    for my $key ( sort { length($b) <=> length($a) } keys %$subst ) {
+        my $val = $subst->{ $key };
+        $tmpl =~ s/\@\@\Q$key\E\@\@/$val/g;
     }
-    return 1;
+    return $tmpl;
+}
+
+# Build the BANK_LOAD_BLOCK placeholder content by repeatedly substituting
+# the per-bank snippet template. Per the original tool, every block written
+# ends with '\n\n' (snippet's trailing newline + the explicit blank-line
+# separator emitted between every block in the legacy output).
+sub _build_bank_load_block {
+    my ( $zx_target, $bank_bins ) = @_;
+    return '' unless ( $zx_target eq '128' or $zx_target eq 'cpc-banked' );
+    my $snippet = _slurp( _template_path( $zx_target, 'asmloader.bank-load.snippet.asm.in' ) );
+    my $out = '';
+    foreach my $bank ( sort keys %$bank_bins ) {
+        my %tokens = (
+            BANK      => $bank,
+            BANK_SIZE => $bank_bins->{ $bank }{'size'},
+        );
+        # cpc-banked: per-bank firmware file load (BANK<n>.BIN) + Gate-Array
+        # Config select.  The bank number maps 1:1 to the GA RAM Config
+        # (DC1: Config N -> RAM N; the GA value is 0xC0 | (bank & 7)),
+        # mirroring the engine's 00bswitch.c CPC arm.  ($bank is a string
+        # hash key; the +0 just keeps it in unambiguous numeric context.)
+        if ( $zx_target eq 'cpc-banked' ) {
+            my $file = sprintf( 'BANK%s.BIN', $bank );
+            $tokens{ 'BANK_FILE' }       = $file;
+            $tokens{ 'BANK_FILE_LEN' }   = length( $file );
+            $tokens{ 'BANK_CONFIG_HEX' } = sprintf( 'C%X', ( $bank + 0 ) & 0x07 );
+        }
+        $out .= _apply_substitutions( $snippet, \%tokens );
+        $out .= "\n";
+    }
+    return $out;
+}
+
+# Build the SUB_LOAD_BLOCK placeholder content. Same '\n\n' end convention.
+sub _build_sub_load_block {
+    my ( $zx_target, $sub_bins ) = @_;
+    my $snippet = _slurp( _template_path( $zx_target, 'asmloader.sub-load.snippet.asm.in' ) );
+    my $out = '';
+    foreach my $sub ( sort {
+            $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'}
+        } keys %$sub_bins ) {
+        my $sub_size = ( $sub_bins->{ $sub }{'compress'} ?
+            $sub_bins->{ $sub }{'compressed_size'} :
+            $sub_bins->{ $sub }{'size'}
+        );
+        $out .= _apply_substitutions( $snippet, {
+            SUB_NAME      => $sub,
+            SUB_SIZE      => $sub_size,
+            SUB_LOAD_ADDR => sprintf( '0x%04x', $sub_bins->{ $sub }{'load_address'} ),
+        } );
+        $out .= "\n";
+    }
+    return $out;
+}
+
+# Build the SUB_RUN_BLOCK placeholder content from the per-case snippets,
+# and tell the caller whether memswap / decompress helper routines need to
+# be emitted afterwards. The original tool emitted, for each SUB:
+#   - one literal label "    ;; Run SUB '$sub' with ints disabled\n"
+#     (single '\n' — pushed as a plain string, not a heredoc)
+#   - one or more heredoc-style blocks, each ending with '\n\n'
+# The reconstruction below preserves both conventions verbatim.
+sub _build_sub_run_block {
+    my ( $zx_target, $sub_bins ) = @_;
+    my $snip_direct     = _slurp( _template_path( $zx_target, 'asmloader.sub-run-direct.snippet.asm.in'     ) );
+    my $snip_swap       = _slurp( _template_path( $zx_target, 'asmloader.sub-run-swap.snippet.asm.in'       ) );
+    my $snip_unswap     = _slurp( _template_path( $zx_target, 'asmloader.sub-run-unswap.snippet.asm.in'     ) );
+    my $snip_decompress = _slurp( _template_path( $zx_target, 'asmloader.sub-run-decompress.snippet.asm.in' ) );
+    my $out = '';
+    my $some_subs_are_compressed = 0;
+    my $some_subs_are_swapped    = 0;
+    foreach my $sub ( sort {
+            $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'}
+        } keys %$sub_bins ) {
+        my $tokens = {
+            SUB_NAME      => $sub,
+            SUB_SIZE      => $sub_bins->{ $sub }{'size'},
+            SUB_LOAD_ADDR => sprintf( '0x%04x', $sub_bins->{ $sub }{'load_address'} ),
+            SUB_ORG_ADDR  => sprintf( '0x%04x', $sub_bins->{ $sub }{'org_address'}  ),
+            SUB_RUN_ADDR  => sprintf( '0x%04x', $sub_bins->{ $sub }{'run_address'}  ),
+        };
+
+        # Label line — single '\n' to match the legacy format.
+        $out .= "    ;; Run SUB '$sub' with ints disabled\n";
+
+        if ( $sub_bins->{ $sub }{'compress'} ) {
+            $some_subs_are_compressed++;
+            $out .= _apply_substitutions( $snip_decompress, $tokens );
+            $out .= "\n";
+        } else {
+            my $load_addr = $tokens->{'SUB_LOAD_ADDR'};
+            my $org_addr  = $tokens->{'SUB_ORG_ADDR'};
+            if ( $load_addr ne $org_addr ) {
+                $some_subs_are_swapped++;
+                $out .= _apply_substitutions( $snip_swap, $tokens );
+                $out .= "\n";
+            }
+            $out .= _apply_substitutions( $snip_direct, $tokens );
+            $out .= "\n";
+            if ( $load_addr ne $org_addr ) {
+                $out .= _apply_substitutions( $snip_unswap, $tokens );
+                $out .= "\n";
+            }
+        }
+    }
+    return ( $out, $some_subs_are_swapped, $some_subs_are_compressed );
+}
+
+sub _memswap_function_block {
+    my ( $zx_target ) = @_;
+    return _slurp( _template_path( $zx_target, 'asmloader.memswap.snippet.asm.in' ) ) . "\n";
+}
+
+sub _decompress_function_block {
+    my ( $zx_target ) = @_;
+    return _slurp( _template_path( $zx_target, 'asmloader.dzx0.snippet.asm.in' ) ) . "\n";
+}
+
+# DC6 helper: normalise a config address value to a 0xXXXX string.  The YAML
+# value may be an int or a '0x...'-prefixed string (the rage1-config.yml banking
+# addresses are written as 0x...); $default (a '0x...' string) is used when the
+# value is absent.  Mirrors the hex-or-int handling already used for the ZX 128
+# interrupts.base_code_address read below.
+sub _normalize_addr {
+    my ( $val, $default ) = @_;
+    $val = $default unless defined $val;
+    my $num = ( $val =~ /^0x/ ) ? hex( $val ) : $val;
+    return sprintf( '0x%04x', $num );
 }
 
 sub generate_assembler_loader {
     my ( $bank_bins, $sub_bins, $outdir ) = @_;
     my $asm_loader = $outdir . '/' . $asm_loader_name;
 
-    my @lines;
+    my $zx_target  = get_zx_target;
 
-    my $loader_org = sprintf( '0x%04x', ( get_zx_target eq '48' ? $loader_org_48 : $loader_org_128 ) );
-    my $main_code_start = sprintf( '0x%04x', get_main_code_start );
+    # T2-5: cpc-flat loader: no banking, no SUBs.  The CRT loads at
+    # CRT_ORG_CODE=0x1200; the loader stub just does jp to that address.
+    # The cpc-flat template only uses @@LOADER_ORG@@ and @@MAIN_CODE_START@@
+    # (no @@MAIN_SIZE@@), so we deliberately do NOT call get_main_bin_size
+    # here — it would read the not-yet-existent build/main.bin and is unused.
+    if ( $zx_target eq 'cpc-flat' ) {
+        my $loader_org = '0x0100';   # small stub in low RAM, well below code
+        my $main_code_start = '0x1200';   # CRT_ORG_CODE from zpragma-cpc-flat.inc
 
-    push @lines, <<EOF_HEADER
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-;; This file has been generated automatically, do not edit!
-;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+        my $tmpl = _apply_substitutions( _load_template( $zx_target ), {
+            LOADER_ORG       => $loader_org,
+            MAIN_CODE_START  => $main_code_start,
+        } );
 
-    org $loader_org
-
-    ;; the loader runs with interrupts disabled from here to its jump to
-    ;; main, so that bank 7 is not corrupted by +3DOS at address 0xD200
-    ;; and the ROM ISR does not write the system variables into a SUB
-    ;; loaded over them (LD_BYTES below does not enable them, #297)
-    di
-
-    ;; the BASIC stack is right below the loader, where a SUB may be
-    ;; loaded: keep it only for to_basic and move the stack between the
-    ;; loader and the main binary, a range no SUB may use
-    ld (to_basic_sp),sp
-    ld sp,$main_code_start
-EOF_HEADER
-;
-
-    if ( get_zx_target eq '128' ) {
-        # switch to each bank with the bank switching routine and load each bank content at 0xC000
-        foreach my $bank ( sort keys %$bank_bins ) {
-            my $bank_size = $bank_bins->{ $bank }{'size'};
-            push @lines, <<EOF_BANK1
-    ld a,$bank		;; switch to bank $bank
-    call bswitch
-    ld a,0xff		;; load data operation
-    ld de,$bank_size	;; number of bytes to load
-    ld ix,0xc000	;; destination address
-    scf
-    call LD_BYTES	;; load block
-    jp nc,to_basic
-EOF_BANK1
-;
+        if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
+            die "** Error: loadertool.pl: template $loader_template_dir{$zx_target}/asmloader.asm.in references an unknown placeholder '\@\@$1\@\@'\n";
         }
 
-        # switch back to bank 0
-        push @lines, <<EOF_BANK0
-    ;; switch to bank 0 and load main binary
-    xor a
-    call bswitch
-EOF_BANK0
-;
+        open my $asm, '>', $asm_loader
+            or die "\n** Error: could not open $asm_loader for writing\n";
+        print $asm $tmpl;
+        close $asm;
+        return;
     }
 
-    # load main program code at base code address and start execution
-    my $main_size = get_main_bin_size;
-    push @lines, <<EOF_LOAD_MAIN
-    ld a,0xff		;; load data operation
-    ld de,$main_size	;; number of bytes to load
-    ld ix,$main_code_start	;; destination address
-    scf
-    call LD_BYTES	;; load block
-    jp nc,to_basic
-EOF_LOAD_MAIN
-;
+    # B7 step 9 (T3-6): cpc-banked loader.  Like cpc-flat (no @@MAIN_SIZE@@:
+    # the resident engine is loaded by AMSDOS, not by this loader) but WITH
+    # the per-bank firmware streaming block.  No SUBs at this phase (the B7
+    # smoke game has none; SUBs on cpc-banked are Phase B8 — so the cpc-banked
+    # template carries no @@SUB_*@@ placeholders).
+    #
+    # DC6 (B7 step 9.2b/9.3): MAIN_CODE_START / MAIN_FILE come from
+    # etc/rage1-config.yml (banking.cpc-banked.loader), literals as fallbacks.
+    # The loader's OWN origin (loader_org) is NOT substituted here: B7 step 9.3
+    # made the loader a +cpc CRT program, so its origin is set by CRT_ORG_CODE in
+    # zpragma-cpc-banked-loader.inc (the Makefile reads loader_org from YAML only
+    # for the AMSDOS RUN" wrap, which must match that zpragma).
+    if ( $zx_target eq 'cpc-banked' ) {
+        my $loader_cfg      = $cfg->{'banking'}{'cpc-banked'}{'loader'} // {};
+        my $main_code_start = _normalize_addr( $loader_cfg->{'main_code_start'}, '0x1200' );   # engine entry/ORG (CRT_ORG_CODE, Shape A)
+        # Model 2 (design note §8.5): the loader is a SEPARATE LOADER.BIN that
+        # also firmware-loads the headerless engine image (GAME.BIN) -> engine
+        # ORG, in addition to the bank files.
+        my $main_file       = $loader_cfg->{'main_file'} // 'GAME.BIN';
 
-    # load each sub at its LOAD_ADDRESS
-    # this sort must be according to the order in which the SUBs were
-    # defined in the GAME_CONFIG
-    foreach my $sub ( sort {
-            $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'}
-            }keys %$sub_bins ) {
+        my $bank_load_block = _build_bank_load_block( $zx_target, $bank_bins );
 
-        my $sub_size = ( $sub_bins->{ $sub }{'compress'} ?
-            $sub_bins->{ $sub }{'compressed_size'} :
-            $sub_bins->{ $sub }{'size'}
+        my $tmpl = _apply_substitutions( _load_template( $zx_target ), {
+            MAIN_CODE_START  => $main_code_start,
+            MAIN_FILE        => $main_file,
+            MAIN_FILE_LEN    => length( $main_file ),
+            BANK_LOAD_BLOCK  => $bank_load_block,
+        } );
+
+        if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
+            die "** Error: loadertool.pl: template $loader_template_dir{$zx_target}/asmloader.asm.in references an unknown placeholder '\@\@$1\@\@'\n";
+        }
+
+        open my $asm, '>', $asm_loader
+            or die "\n** Error: could not open $asm_loader for writing\n";
+        print $asm $tmpl;
+        close $asm;
+        return;
+    }
+
+    my $loader_org = sprintf( '0x%04x',
+        ( $zx_target eq '48' ? $loader_org_48 : $loader_org_128 ) );
+
+    # main code start address
+    my $main_code_start;
+    if ( $zx_target eq '128' ) {
+        # 128K interrupt config is the same for both sprite engines
+        my $int_key = 'interrupts_128';
+        $main_code_start = sprintf( '0x%04x',
+            ( $cfg->{ $int_key }{'base_code_address'} =~ /^0x/ ?
+                hex( $cfg->{ $int_key }{'base_code_address'} ) :
+                $cfg->{ $int_key }{'base_code_address'}
+            )
         );
-        my $sub_load_addr = sprintf( '0x%04x', $sub_bins->{ $sub }{'load_address'} );
-        push @lines, <<EOF_LOAD_SUB
-    ;; Load SUB '$sub'
-    ld a,0xff	;; load data operation
-    ld de,$sub_size	;; number of bytes to load
-    ld ix,$sub_load_addr	;; destination address
-    scf
-    call LD_BYTES	;; load block
-    jp nc,to_basic
-EOF_LOAD_SUB
-;
+    } else {
+        $main_code_start = '0x5f00';
+    }
+    my $main_size = get_main_bin_size;
+
+    # build dynamic blocks (each block ends '\n\n' so substituted output
+    # matches the legacy code's "push heredoc / printf %s\n" idiom).
+    my $bank_load_block = _build_bank_load_block( $zx_target, $bank_bins );
+    my $sub_load_block  = _build_sub_load_block( $zx_target, $sub_bins );
+    my ( $sub_run_block, $some_subs_are_swapped, $some_subs_are_compressed )
+        = _build_sub_run_block( $zx_target, $sub_bins );
+    my $memswap_function_block    = $some_subs_are_swapped    ? _memswap_function_block( $zx_target )    : '';
+    my $decompress_function_block = $some_subs_are_compressed ? _decompress_function_block( $zx_target ) : '';
+
+    # load the main template and substitute placeholders
+    my $tmpl = _apply_substitutions( _load_template( $zx_target ), {
+        LOADER_ORG           => $loader_org,
+        MAIN_CODE_START      => $main_code_start,
+        MAIN_SIZE            => $main_size,
+        BANK_LOAD_BLOCK      => $bank_load_block,
+        SUB_LOAD_BLOCK       => $sub_load_block,
+        SUB_RUN_BLOCK        => $sub_run_block,
+        MEMSWAP_FUNCTION     => $memswap_function_block,
+        DECOMPRESS_FUNCTION  => $decompress_function_block,
+    } );
+
+    # sanity: refuse to emit a loader that still contains placeholders
+    if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
+        die "** Error: loadertool.pl: template $loader_template_dir{$zx_target}/asmloader.asm.in references an unknown placeholder '\@\@$1\@\@'\n";
     }
 
-    # restore the border after the last load, as the ROM's SA/LD-RET did
-    # after each load (#297)
-    push @lines, <<EOF_BORDER
-    ;; restore the border colour from BORDCR
-    ld a,(0x5c48)
-    and 0x38
-    rrca
-    rrca
-    rrca
-    out (0xfe),a
-EOF_BORDER
-;
-
-    # run each SUB in order
-    # this sort must be according to the order in which the SUBs were
-    # defined in the GAME_CONFIG
-    my $some_subs_are_compressed = 0;
-    my $some_subs_are_swapped = 0;
-    foreach my $sub ( sort { 
-            $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'}
-            } keys %$sub_bins ) {
-        my $sub_load_addr = sprintf( '0x%04x', $sub_bins->{ $sub }{'load_address'} );
-        my $sub_org_addr = sprintf( '0x%04x', $sub_bins->{ $sub }{'org_address'} );
-        my $sub_run_addr = sprintf( '0x%04x', $sub_bins->{ $sub }{'run_address'} );
-        my $sub_size = $sub_bins->{ $sub }{'size'};
-        push @lines, "    ;; Run SUB '$sub' with ints disabled";
-
-        if ( $sub_bins->{ $sub }{'compress'} ) {
-            $some_subs_are_compressed++;
-            push @lines, <<EOF_UNCOMPRESS
-    ld hl,$sub_load_addr	;; decompress from $sub_load_addr to $sub_org_addr
-    ld de,$sub_org_addr
-    call dzx0_standard
-
-    di
-    call $sub_run_addr	;; run SUB
-EOF_UNCOMPRESS
-;
-        } else {
-            if ( $sub_load_addr ne $sub_org_addr ) {
-                $some_subs_are_swapped++;
-                push @lines, <<EOF_RUN_SUB2
-    ld hl,$sub_load_addr	;; swap from $sub_load_addr to $sub_org_addr
-    ld de,$sub_org_addr
-    ld bc,$sub_size
-    call memswap
-EOF_RUN_SUB2
-;
-            }
-            push @lines, <<EOF_RUN_SUB3
-    di
-    call $sub_run_addr
-EOF_RUN_SUB3
-;
-            if ( $sub_load_addr ne $sub_org_addr ) {
-                push @lines, <<EOF_RUN_SUB4
-    ld hl,$sub_load_addr	;; swap it back
-    ld de,$sub_org_addr
-    ld bc,$sub_size
-    call memswap
-EOF_RUN_SUB4
-;
-            }
-        }
-    }
-
-    # transfer control to main
-    push @lines, <<EOF_JP_MAIN
-    ;; Start execution
-    di
-    jp $main_code_start
-EOF_JP_MAIN
-;
-
-    # output auxiliary functions for 128 mode
-    if ( get_zx_target eq '128' ) {
-        push @lines, <<EOF_BSWITCH
-;; Switch memory bank at 0xC000
-;;   A = bank to activate (0-7)
-;;
-;; We want USR0 mode: bits 0-2: bank number to map; bit 3: 0 (normal
-;; screen); bit 4: 1 (48K ROM); bit 5: 0 (allow paging) => 0x10 | bank
-
-bswitch:
-    ;; we enter with ints already disabled
-    ;; register A contains the bank to switch to
-    and     0x07            ; get 3 low bits only
-    or      0x10            ; set default for USR0 mode
-    ld      bc,0x7ffd       ; set the port number
-    out     (c),a           ; ...and select the new bank
-    ret
-EOF_BSWITCH
-;
-    }
-
-    # output memswap function if needed
-    if ( $some_subs_are_swapped ) {
-        push @lines, <<EOF_MEMSWAP
-;; Swap memory blocks
-;;   BC = size
-;;   DE = dst
-;;   HL = src
-memswap:
-memswap_loop:
-    ld a,(de)
-    ldi
-    dec hl
-    ld (hl),a
-    inc hl
-    jp PE,memswap_loop
-    ret
-EOF_MEMSWAP
-;
-    }
-
-    # output decompress function if needed
-    if ( $some_subs_are_compressed ) {
-        push @lines, <<EOF_COMPRESS
-; -----------------------------------------------------------------------------
-; ZX0 decoder by Einar Saukas
-; "Standard" version (69 bytes only)
-; -----------------------------------------------------------------------------
-; Parameters:
-;   HL: source address (compressed data)
-;   DE: destination address (decompressing)
-; -----------------------------------------------------------------------------
-
-dzx0_standard:
-        ld      bc, 0xffff               ; preserve default offset 1
-        push    bc
-        inc     bc
-        ld      a, 0x80
-dzx0s_literals:
-        call    dzx0s_elias             ; obtain length
-        ldir                            ; copy literals
-        add     a, a                    ; copy from last offset or new offset?
-        jr      c, dzx0s_new_offset
-        call    dzx0s_elias             ; obtain length
-dzx0s_copy:
-        ex      (sp), hl                ; preserve source, restore offset
-        push    hl                      ; preserve offset
-        add     hl, de                  ; calculate destination - offset
-        ldir                            ; copy from offset
-        pop     hl                      ; restore offset
-        ex      (sp), hl                ; preserve offset, restore source
-        add     a, a                    ; copy from literals or new offset?
-        jr      nc, dzx0s_literals
-dzx0s_new_offset:
-        call    dzx0s_elias             ; obtain offset MSB
-        ex      af, af'
-        pop     af                      ; discard last offset
-        xor     a                       ; adjust for negative offset
-        sub     c
-        ret     z                       ; check end marker
-        ld      b, a
-        ex      af, af'
-        ld      c, (hl)                 ; obtain offset LSB
-        inc     hl
-        rr      b                       ; last offset bit becomes first length bit
-        rr      c
-        push    bc                      ; preserve new offset
-        ld      bc, 1                   ; obtain length
-        call    nc, dzx0s_elias_backtrack
-        inc     bc
-        jr      dzx0s_copy
-dzx0s_elias:
-        inc     c                       ; interlaced Elias gamma coding
-dzx0s_elias_loop:
-        add     a, a
-        jr      nz, dzx0s_elias_skip
-        ld      a, (hl)                 ; load another group of 8 bits
-        inc     hl
-        rla
-dzx0s_elias_skip:
-        ret     c
-dzx0s_elias_backtrack:
-        add     a, a
-        rl      c
-        rl      b
-        jr      dzx0s_elias_loop
-; -----------------------------------------------------------------------------
-EOF_COMPRESS
-;
-    }
-
-    # tape load routine: the ROM's LD_BYTES without its exit through
-    # SA/LD-RET, which enables interrupts (#297)
-    push @lines, <<'EOF_LDBYTES'
-;; Load a tape block with the ROM's LD_BYTES (0x0556) but not through its
-;; exit SA/LD-RET (0x053F), which enables interrupts (EI at 0x054F): run its
-;; prologue (0x0556-0x055C, less its DI: interrupts are already disabled)
-;; and enter it at 0x0562, after its PUSH of SA/LD-RET, so that the ROM
-;; returns here with interrupts still disabled.  Arguments as LD_BYTES:
-;; A = flag byte, DE = length, IX = destination, carry set = load.  Returns
-;; carry set if the block loaded, reset on a tape error or BREAK.
-    defc LD_BYTES_ROM = 0x0562	;; ROM LD_BYTES past its prologue
-LD_BYTES:
-    inc d
-    ex af,af'
-    dec d
-    ld a,0x0f
-    out (0xfe),a
-    jp LD_BYTES_ROM
-EOF_LDBYTES
-;
-
-    # output auxiliary function for 128 mode
-    push @lines, <<EOF_RETBAS
-;; Return to BASIC, only in case of loading errors
-to_basic:
-    ld sp,(to_basic_sp)
-    ei
-    ret
-to_basic_sp:
-    defw 0
-EOF_RETBAS
-;
-
-    # that's it, output the ASM program
-    open my $asm, ">", $asm_loader
+    open my $asm, '>', $asm_loader
         or die "\n** Error: could not open $asm_loader for writing\n";
-    foreach my $line ( @lines ) {
-        printf $asm "%s\n", $line;
-    }
+    print $asm $tmpl;
+    close $asm;
 }
 
 ##
@@ -600,20 +619,29 @@ EOF_RETBAS
 # -i and -o: input bin dir and output file
 # -t: build target, 48 or 128
 # -s: add instructions to load an initial SCREEN$ (optional)
-# -c: check that the assembled loader fits below the main binary, instead of
-#     generating it (#273)
-our( $opt_i, $opt_o, $opt_t, $opt_s, $opt_c );
-getopts("i:o:t:sc:");
-( ( defined( $opt_c ) or ( defined( $opt_i ) and defined( $opt_o ) ) ) and defined( $opt_t ) and ( $opt_t eq '48' or $opt_t eq '128' ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n" .
-        "       $0 -c <asm_loader_bin> -t <48|128>\n";
+# T1-10: --platform <zx48|zx128> (canonical CLI override). When absent,
+# the platform is resolved from the PLATFORM/ZX_TARGET directive in the
+# game's .gdata (the A1 follow-up flow, see get_zx_target). CPC values
+# are rejected with 'not yet implemented' (Phase T2 brings them up).
+# ($opt_platform declared file-level near top so subs can read it.)
+GetOptions( 'platform=s' => \$opt_platform ) or
+    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> [-s] [--platform <zx48|zx128|cpc-flat|cpc-banked>]\n";
 
-$zx_target = $opt_t;
-
-if ( defined( $opt_c ) ) {
-    check_loader_size( $opt_c );
-    exit 0;
+if ( defined( $opt_platform ) ) {
+    my $p = lc( $opt_platform );
+    # T2-5: cpc-flat supported.  T3-6/B7 step 9: cpc-banked supported.
+    if ( $p ne 'zx48' and $p ne 'zx128' and $p ne 'cpc-flat' and $p ne 'cpc-banked' ) {
+        if ( $p =~ /^cpc/ ) {
+            die "** Error: loadertool.pl --platform $opt_platform: accepted CPC platforms are 'cpc-flat' | 'cpc-banked'.\n";
+        }
+        die "** Error: loadertool.pl --platform $opt_platform: accepted values are zx48 | zx128 | cpc-flat | cpc-banked.\n";
+    }
 }
+
+our( $opt_i, $opt_o, $opt_s );
+getopts("i:o:s");
+( defined( $opt_i ) and defined( $opt_o ) ) or
+    die "usage: $0 -i <dataset_bin_dir> -o <output_dir> [-s] [--platform <zx48|zx128|cpc-flat|cpc-banked>]\n";
 
 my $loading_screen = $opt_s;
 

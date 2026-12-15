@@ -8,7 +8,9 @@
 // 
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <arch/spectrum.h>
+// G7: ZX arch include routed through the platform shim (byte-identical on ZX,
+// compiles under +cpc — see rage1/platform.h).
+#include "rage1/platform.h"
 #include <stdlib.h>
 
 #include "rage1/map.h"
@@ -21,7 +23,7 @@
 #include "game_data.h"
 
 #ifdef BUILD_FEATURE_SCREEN_TITLES
-gfx_print_ctx_t title_ctx = GFX_PRINT_CTX_INIT(title_area, DEFAULT_BG_ATTR);
+gfx_print_ctx_t title_ctx = GFX_PRINT_CTX_INIT(title_area, GFX_DEFAULT_BG_ATTR);
 #endif // BUILD_FEATURE_SCREEN_TITLES
 
 // draw a given screen
@@ -32,7 +34,7 @@ void map_draw_screen(struct map_screen_s *s) __z88dk_fastcall {
     struct btile_s *bt;
 
     // clear screen
-    gfx_clear_rect( &game_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
+    gfx_clear_rect( &game_area, GFX_DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
 
     // clear btile types
     btile_clear_type_all_screen();
@@ -119,7 +121,7 @@ void map_draw_screen(struct map_screen_s *s) __z88dk_fastcall {
 #endif // BUILD_FEATURE_INVENTORY
 
 #ifdef BUILD_FEATURE_SCREEN_TITLES
-    gfx_clear_rect( &title_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
+    gfx_clear_rect( &title_area, GFX_DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
     if ( game_state.current_screen_ptr->title ) {
         gfx_print_set_pos( &title_ctx, 0, 0 );
         gfx_print_string( &title_ctx, game_state.current_screen_ptr->title );
@@ -169,7 +171,10 @@ void map_enter_screen( uint8_t screen_num ) __z88dk_fastcall {
     // screen resides.  If in 48 mode, this is not needed since everything
     // is in home dataset
 
-#ifdef BUILD_FEATURE_ZX_TARGET_128
+// B7 step 9.2: widen to the canonical banked-platform predicate so cpc-banked
+// activates the screen's dataset on entry too (byte-identical on ZX, compiled
+// out on ZX48/cpc-flat).
+#if defined( BUILD_FEATURE_PLATFORM_ZX128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
     // We can just call dataset_activate with the screen dataset number.
     // The function returns immediately if the current dataset is already
     // loaded and does not need to be changed
