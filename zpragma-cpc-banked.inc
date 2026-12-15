@@ -13,7 +13,7 @@
 // Phase T3a bring-up: at this phase Makefile-cpc-banked builds a no-banking CPC
 // programme (the cpc-hello-banked smoke game) through the +cpc toolchain, exactly
 // like cpc-flat. The bank-switch primitive, datasets, codesets and the cpc-banked
-// memory map land in Phase B6/B7 (see doc/multiplatform-plan/management/
+// memory map land in Phase B6/B7 (see doc/obsolete/multiplatform-plan/management/
 // cpc-banked-bringup.md). Until then this mirrors zpragma-cpc-flat.inc.
 //
 // cpc-banked memory map (Shape A, banking.md §3.1.4 / DC3):
@@ -55,7 +55,7 @@
 // B7 step 9.4: enable the custom linker memory map (mmap-cpc-banked.inc) so the
 // engine's swap-active globals + the dzx0 decompressor land BELOW 0x4000 (page
 // A), out of the 0x4000-0x7FFF Gate-Array swap window.  See that file's header
-// and doc/multiplatform-plan/management/cpc-banked-bringup.md (step 9.4).
+// and doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md (step 9.4).
 //
 // IMPORTANT: set MMAP (UN-prefixed), NOT __MMAP.  crt/classic/crt_rules.inc
 // (included by cpc_crt0.asm) derives `defc __MMAP = MMAP` when MMAP is defined,

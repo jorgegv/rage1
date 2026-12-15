@@ -478,7 +478,7 @@ above for a regular `BEGIN_SCREEN` section.
 In addition to `PATCH_SCREEN`, the parser supports the following
 generalised `PATCH_*` directives for the other top-level sections
 (introduced in Phase A2 of the multiplatform refactor — see
-`doc/multiplatform-plan/README.md` §5.11 for the design rationale):
+`doc/obsolete/multiplatform-plan/README.md` §5.11 for the design rationale):
 
 - `PATCH_GAME_CONFIG` — enters `GAME_CONFIG` state on the already-loaded
   `$game_config`; every directive is replace-by-key. Use it to surgically
@@ -510,7 +510,7 @@ game_data/patches/heroes/*.gdata
 These patch directories are also picked up under per-platform overlay
 subtrees (e.g. `cpc6128/game_data/patches/game_config/*.gdata`) thanks
 to the sibling-tree overlay copy in `make config` (see
-`doc/multiplatform-plan/assets.md` Phase A2-1).
+`doc/obsolete/multiplatform-plan/assets.md` Phase A2-1).
 
 Worked example — a per-platform overlay that adds a CPC colour map
 without restating the shared `GAME_CONFIG`:
@@ -680,7 +680,7 @@ END_GAME_CONFIG
   introduces CPC values).
 
   **Per-platform sibling overlay tree** (added in Phase A2 — see
-  `doc/multiplatform-plan/assets.md`): a game can ship an optional
+  `doc/obsolete/multiplatform-plan/assets.md`): a game can ship an optional
   `<game>/<platform>/game_data/` and `<game>/<platform>/game_src/`
   subtree alongside the shared `game_data/` and `game_src/`. During
   `make config`, after copying the shared trees into `build/`, the

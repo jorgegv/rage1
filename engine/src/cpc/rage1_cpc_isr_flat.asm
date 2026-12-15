@@ -12,7 +12,7 @@
 ;;
 ;; The handler code itself is shared with cpc-banked in
 ;; engine/src/cpc/rage1_cpc_isr_body.inc (full design rationale there and in
-;; doc/multiplatform-plan/cpc-interrupts.md).  This wrapper only fixes its
+;; doc/obsolete/multiplatform-plan/cpc-interrupts.md).  This wrapper only fixes its
 ;; PLACEMENT for cpc-flat: it uses the DEFAULT code section (no `section`
 ;; directive — exactly like the other engine/src/cpc/*.asm primitives), which the
 ;; +cpc default linker map places in the program area above CRT_ORG_CODE (0x1200).

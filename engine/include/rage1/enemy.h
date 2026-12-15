@@ -29,6 +29,8 @@ struct  enemy_movement_data_s {
             // small per-frame step increments and stay int8_t on both.
             pos_int_t xmin,xmax;		// enemy moves bouncing in a rectangle
             pos_int_t ymin,ymax;		// (xmin,ymin)-(xmax,ymax)
+            // keep xmin,xmax and ymin,ymax adjacent: linear_step() (banked_code/common/enemy.c)
+            // reads the max bound right after the min one
             int8_t dx,dy;			// current position increments
             pos_int_t initx,inity;		// reset positions
             int8_t initdx,initdy;		// reset increments

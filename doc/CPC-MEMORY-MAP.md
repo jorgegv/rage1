@@ -73,7 +73,7 @@ The screen is fixed at `0xC000`, so the bank-switch window is **page B**
 (`0x4000-0x7FFF`). Pages A and C are always mapped; only page B swaps. Datasets,
 codesets and engine banked-code live in expansion banks RAM4-7 and are paged into
 page B under Gate-Array Config 4-7; the JSP renderer reads them out (datasets are
-decompressed to DSBUF in page C). See `doc/multiplatform-plan/management/
+decompressed to DSBUF in page C). See `doc/obsolete/multiplatform-plan/management/
 cpc-banked-bringup.md` (DC3/DC7) for the rationale.
 
 **Status:** this is the map of `a392d15c` ("Shape A memory map - fix JSP render

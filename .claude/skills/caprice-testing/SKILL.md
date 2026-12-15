@@ -8,16 +8,15 @@ program with z88dk's `+cpc` target, run it headless in the `cap32` emulator,
 and capture a PNG of the emulated screen for eyeball / pixel verification.
 
 This is the CPC analogue of the JNEXT ZX workflow (the `jnext-regression`
-skill / `tests/00regression/`). It is currently an **interim driver** — the formal
-Caprice32+Xvfb/Docker regression harness is plan task **TS2** (`testing.md`),
-not yet built. Until then, `tools/cap32-shot.sh` is the way to get a CPC
-screenshot in this dev environment.
+skill / `tests/integration/`). It is currently an **interim driver**: there is
+no CPC screen-regression harness yet. Until there is, `tools/cap32-shot.sh` is
+the way to get a CPC screenshot in this dev environment.
 
 ## The screenshot driver: `tools/cap32-shot.sh`
 
 ```bash
-cd tools/cpc-poc            # or any dir containing the .dsk
-../cap32-shot.sh [DISKFILE] [CPC_RUN_NAME]
+cd <dir containing the .dsk>
+<rage1>/tools/cap32-shot.sh [DISKFILE] [CPC_RUN_NAME]
 #   DISKFILE     defaults to poc.dsk
 #   CPC_RUN_NAME defaults to POC (the AMSDOS binary name on the disk)
 # -> writes ./shot.png (full emulator framebuffer grab)
@@ -56,31 +55,30 @@ What it does, and **why each step is needed in this environment**:
 
 ```bash
 zcc +cpc -compiler=sdcc -create-app -subtype=dsk -o NAME \
-    main.c engine/src/cpc/*.asm
+    main.c [engine/src/cpc/cpct_video.asm] [engine/src/cpc/cpct_keyboard.asm]
 ```
 - **`-compiler=sdcc`** is mandatory: cpctelera's C-binding ABI is SDCC's, and
   z88dk's SDCC `__z88dk_callee`/`__z88dk_fastcall` match it exactly.
 - **Link org**: use the project's designed CPC memory map (the real engine
   build sets this via its Makefile / `banking.md` §3.1) — **don't hardcode an
   address.** *Caveat for the firmware ROM font only:* if a routine pages in the
-  **lower ROM (0x0000–0x3FFF)** to read the firmware font (as the R2 PoC's
-  `cpct_drawStringM1` does), any code/data it touches must live above that
-  masked window, so the PoC overrode z88dk's low `+cpc` default org with
-  `-zorg=0x4000`. RAGE1 aims to **minimise firmware use** and renders from its
-  own charset/glyph data (not the firmware font), so the engine renderer
-  (R4 `gfx_cpctel`) generally won't page the lower ROM and this caveat won't
-  apply — placement is whatever the memory map dictates.
-- Link the **translated** cpctelera primitives from `engine/src/cpc/*.asm`.
-  **Never compile cpctelera itself** — it is pure `sdas` asm and z88dk has no
-  `sdasz80` (the whole Option (b) translation model; see `cpc-renderer.md`
-  §4.2/§6 and `engine/src/cpc/README.md`).
+  **lower ROM (0x0000–0x3FFF)** to read the firmware font, any code/data it
+  touches must live above that masked window (e.g. `-zorg=0x4000`). RAGE1 aims
+  to **minimise firmware use** and renders from its own charset/glyph data (not
+  the firmware font), so this caveat generally won't apply — placement is
+  whatever the memory map dictates.
+- For video mode / palette / border and keyboard input, link the
+  **translated** cpctelera primitives `engine/src/cpc/cpct_video.asm` and
+  `engine/src/cpc/cpct_keyboard.asm`. **Never compile cpctelera itself** — it
+  is pure `sdas` asm and z88dk has no `sdasz80` (see
+  `engine/src/cpc/README.md`).
 - `-subtype=dsk` → `.dsk` (cap32-loadable). `-subtype=none` → tape/`.cpc`.
 
 ## Launch gotcha: AMSDOS blank extension
 
 z88dk writes the disk file with an **empty extension** (catalog shows
-`POC     .`). `RUN"POC` fails (AMSDOS auto-appends `.BAS`/`.BIN` and finds
-nothing) — launch with **`RUN"POC.`** (trailing dot = explicit empty ext).
+`NAME    .`). `RUN"NAME` fails (AMSDOS auto-appends `.BAS`/`.BIN` and finds
+nothing) — launch with **`RUN"NAME.`** (trailing dot = explicit empty ext).
 `cap32-shot.sh` already appends the dot.
 
 ## Analysing the capture (ImageMagick)
@@ -96,12 +94,3 @@ mistake a clean boot banner for your program's output. If you see the
 run** (or crashed back to firmware). To bisect a crash, build staged versions
 that end in `__asm di __endasm; for(;;){}` after each call and check whether the
 screen shows your output (ran) vs the banner (crashed/never ran).
-
-## Reference PoC
-
-`tools/cpc-poc/` (`main.c` + `Makefile`) is the worked example from Phase 4 R2:
-mode-1 init + palette + 4 lines of text via the translated primitives. Committed
-evidence: `tools/cpc-poc/r2-poc-mode1-text.png`. Cross-refs:
-`doc/multiplatform-plan/cpc-renderer.md` (R2 outcome + §4.2/§6),
-`engine/src/cpc/README.md`. Durable facts also in the auto-memories
-`project_cpc_poc_findings` and `project_build_nondeterminism`.

@@ -6,7 +6,7 @@
 #   detect-platform.sh <target_game_dir> [<cli_platform_override>]
 #
 # Resolves the build's target platform per the rule defined in
-# doc/multiplatform-plan/assets.md §2.1 and Phase A1 sub-task A1-6:
+# doc/obsolete/multiplatform-plan/assets.md §2.1 and Phase A1 sub-task A1-6:
 #
 #   resolved_platform = <CLI override> > <Game.gdata PLATFORM directive>
 #

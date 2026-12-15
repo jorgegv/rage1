@@ -463,7 +463,7 @@ Local source (verified directly):
   no sub-byte shift routine.
 - `~/src/spectrum/z88dk/libsrc/target/cpc/cpcrslib/sprites/` — CPCRSLib byte-aligned
   sprites; `…/graphics/` — plot/putsprite.
-- `doc/multiplatform-plan/gfx.md` (G8-5 functional bar), `cpc-renderer.md`.
+- `doc/obsolete/multiplatform-plan/gfx.md` (G8-5 functional bar), `cpc-renderer.md`.
 
 Wider CPC ecosystem:
 - [CPCWiki — Programming: Fast Sprites](https://www.cpcwiki.eu/index.php/Programming:Fast_Sprites)

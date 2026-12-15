@@ -62,7 +62,7 @@ uint8_t hero_can_move_horizontal( pos_int_t y, uint8_t r, uint8_t c ) {
 
 // the new hero position computed by hero_animate_and_move(), with the step
 // it applies (straight or diagonal): hero_can_move_in_direction() checks it
-static uint16_t newx_ffp, newy_ffp;
+static ffp_value_t newx_ffp, newy_ffp;
 
 uint8_t hero_can_move_in_direction( uint8_t direction ) __z88dk_fastcall {
     static uint8_t r,c;
@@ -115,7 +115,6 @@ void hero_animate_and_move( void ) {
     static struct position_data_s *pos;
     static struct hero_movement_data_s *move;
     static uint8_t controller;
-    static ffp_value_t newx_ffp, newy_ffp;
     static pos_int_t oldx,oldy;
     static uint8_t *animation_frame;
     static pos_int_t allowed;
@@ -179,8 +178,13 @@ void hero_animate_and_move( void ) {
             newy_ffp = pos->y.value - move->dy_diag.value;
         else
             newy_ffp = pos->y.value - move->dy.value;
-        // check if can move to new coordinate
-        if ( newy_ffp <= FFP_FROM_PIXEL( CELL_TO_PIXEL_COORD( GAME_AREA_TOP ) ) )
+        // check if can move to new coordinate (a step past y 0 wraps
+        // around: only possible when the step is larger than the top limit)
+        if ( ( newy_ffp <= FFP_FROM_PIXEL( CELL_TO_PIXEL_COORD( GAME_AREA_TOP ) ) )
+#if HERO_MOVE_VSTEP > HERO_MOVE_YMIN * 256
+                || ( newy_ffp > pos->y.value )
+#endif
+            )
             pos->y.value  = FFP_FROM_PIXEL( CELL_TO_PIXEL_COORD( GAME_AREA_TOP ) );
         else
             if ( hero_can_move_in_direction( MOVE_UP ) )
@@ -200,9 +204,15 @@ void hero_animate_and_move( void ) {
             newy_ffp = pos->y.value + move->dy.value;
 
         // check if can move to new coordinate
-        // coordinate of the bottommost pixel
-        allowed = CELL_TO_PIXEL_COORD( GAME_AREA_BOTTOM + 1 ) - 1 - HERO_SPRITE_HEIGHT;
-        if ( newy_ffp >= FFP_FROM_PIXEL( allowed ) )
+        // bottommost position (HERO_MOVE_YMAX): the hero's last row on the game area's last row
+        allowed = CELL_TO_PIXEL_COORD( GAME_AREA_BOTTOM + 1 ) - HERO_SPRITE_HEIGHT;
+        // (a step past y 255 wraps around: only possible when the step is
+        // larger than 256 - HERO_MOVE_YMAX)
+        if ( ( newy_ffp >= FFP_FROM_PIXEL( allowed ) )
+#if HERO_MOVE_YMAX * 256 + HERO_MOVE_VSTEP > 65536
+                || ( newy_ffp < pos->y.value )
+#endif
+            )
             pos->y.value = FFP_FROM_PIXEL( allowed );
         else
             if ( hero_can_move_in_direction( MOVE_DOWN ) )
@@ -221,8 +231,13 @@ void hero_animate_and_move( void ) {
         else
             newx_ffp = pos->x.value - move->dx.value;
 
-        // check if can move to new coordinate
-        if ( newx_ffp <= FFP_FROM_PIXEL( CELL_TO_PIXEL_COORD( GAME_AREA_LEFT ) ) )
+        // check if can move to new coordinate (a step past x 0 wraps
+        // around: only possible when the step is larger than the left limit)
+        if ( ( newx_ffp <= FFP_FROM_PIXEL( CELL_TO_PIXEL_COORD( GAME_AREA_LEFT ) ) )
+#if HERO_MOVE_HSTEP > HERO_MOVE_XMIN * 256
+                || ( newx_ffp > pos->x.value )
+#endif
+            )
             pos->x.value = FFP_FROM_PIXEL( CELL_TO_PIXEL_COORD( GAME_AREA_LEFT ) );
         else
             if ( hero_can_move_in_direction( MOVE_LEFT ) )
@@ -242,9 +257,16 @@ void hero_animate_and_move( void ) {
             newx_ffp = pos->x.value + move->dx.value;
 
         // check if can move to new coordinate
-        // coordinate of the rightmost pixel
-        allowed = CELL_TO_PIXEL_COORD( GAME_AREA_RIGHT + 1 ) - 1 - HERO_SPRITE_WIDTH;
-        if ( newx_ffp >= FFP_FROM_PIXEL( allowed ) )
+        // rightmost position (HERO_MOVE_XMAX): the hero's last column on the game area's last column
+        allowed = CELL_TO_PIXEL_COORD( GAME_AREA_RIGHT + 1 ) - HERO_SPRITE_WIDTH;
+        // (a step past x 255 wraps around: only possible when the step is
+        // larger than 256 - HERO_MOVE_XMAX, e.g. RIGHT=31 and a step wider
+        // than the hero)
+        if ( ( newx_ffp >= FFP_FROM_PIXEL( allowed ) )
+#if HERO_MOVE_XMAX * 256 + HERO_MOVE_HSTEP > 65536
+                || ( newx_ffp < pos->x.value )
+#endif
+            )
             pos->x.value = FFP_FROM_PIXEL( allowed );
         else
             if ( hero_can_move_in_direction( MOVE_RIGHT ) )

@@ -83,13 +83,13 @@ banking:
     ## engine bank 4 excluded per the "Must NOT appear in codeset_valid_banks"
     ## invariant above (mirrors zx128, whose codeset list also omits bank 4);
     ## bank 4 is reserved for engine banked code so a codeset can never start
-    ## there anyway (banktool skips banks already occupied by the reserved code).
+    ## there anyway (if it were listed, banktool would die with "is not a free bank").
     codeset_valid_banks:     [ 5, 6, 7 ]
     engine_code_memory_bank: 4
     ## DC6 (B7 step 9.2b): cold-boot LOADER.BIN constants, read by
     ## tools/loadertool.pl --platform=cpc-banked (lifted out of the hard-coded
     ## literals it used at step 9.1).  Packaging Model 2 (design note
-    ## doc/multiplatform-plan/cpc-banked-disk-loader.md §8.5): a standalone
+    ## doc/obsolete/multiplatform-plan/cpc-banked-disk-loader.md §8.5): a standalone
     ## LOADER.BIN firmware-loads the headerless engine image (main_file) to
     ## main_code_start, then each per-bank file, then `jp main_code_start`.
     ##   loader_org      LOADER.BIN origin = the loader's CRT_ORG_CODE; B7 step
@@ -108,7 +108,7 @@ banking:
 ## Resident memory map (per-platform addresses)
 ##
 ## Externalises the cpc-banked Shape A memory map
-## (doc/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66) so the
+## (doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66) so the
 ## build is the single source of truth.  Read in the Makefile with `yq`, turned
 ## into make vars, and injected as C (-D) / asm (-Ca-D) / pragma (-pragma-define)
 ## #defines that the consumers (zpragma, mmap, memory.h, JSP jsp_data.c) use.
