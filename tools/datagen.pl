@@ -778,11 +778,12 @@ if ( $is_cpc_platform and not $has_screens ) {
     # rage1-config.yml (memory_map.cpc_banked.banked_dataset_base /
     # .codeset_assets_base), passed in via -B / -C by the Makefile (the SAME values
     # the engine gets as -DBANKED_DATASET_BASE_ADDRESS / -DCODESET_ASSETS_BASE).
-    # Fall back to the historic 0x9800 / 0x4000 if the options are omitted.
+    # Fall back to 0x8000 / 0x4000 (the Shape A map, a392d15c) if the options
+    # are omitted.
     if ( is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) ) {
         $ctx->{dataset_base_address} = defined( $opt_B )
             ? ( $opt_B =~ /^0x/i ? hex( $opt_B ) : $opt_B + 0 )
-            : 0x9800;
+            : 0x8000;
         $ctx->{codeset_base_address} = defined( $opt_C )
             ? ( $opt_C =~ /^0x/i ? hex( $opt_C ) : $opt_C + 0 )
             : 0x4000;
