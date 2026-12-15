@@ -90,9 +90,9 @@ typedef uint8_t audio_sfx_tracker_t;
 #define audio_sfx_tracker_init()		init_tracker_sound_effects()
 
 // audio_sfx_tracker_request(sfx) — queue an AY SFX for the next
-// game-loop chokepoint drain. The legacy entry point takes a
-// uint16_t for ABI reasons; the HAL type is uint8_t.
-#define audio_sfx_tracker_request( sfx )	tracker_request_fx( (uint16_t)(audio_sfx_tracker_t)( sfx ) )
+// game-loop chokepoint drain. The argument goes to tracker_request_fx()
+// as given (uint16_t there): not narrowed to audio_sfx_tracker_t.
+#define audio_sfx_tracker_request( sfx )	tracker_request_fx( sfx )
 
 // audio_sfx_tracker_play(sfx) — play an AY SFX immediately.
 #define audio_sfx_tracker_play( sfx )		tracker_play_fx( sfx )
