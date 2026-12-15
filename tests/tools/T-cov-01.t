@@ -8,7 +8,8 @@
 #
 # (a) BUILD_FEATURE_* referenced in engine/ (*.c, *.h, *.asm, *.inc) that no
 #     tier U features.h defines (allow-list: SPRITE_ENGINE_ALT and its
-#     GFX_BACKEND_ALT spelling; a name followed by { or *, as in a comment's
+#     GFX_BACKEND_ALT spelling, and the CPC-only features while CPC is
+#     parked, @ALLOW_CPC; a name followed by { or *, as in a comment's
 #     BUILD_FEATURE_PLATFORM_ZX{48,128}, is a pattern, not a macro).  Every
 #     program x variant x target of tests/units/*/test.conf (VARIANTS, the
 #     full matrix) is staged with tests/lib/stage.sh into a temporary
@@ -53,7 +54,10 @@ use Test::More;
 
 my $root     = abs_path( "$FindBin::Bin/../.." );
 my $keywords = "$root/tests/coverage/keywords.txt";
-my @ALLOW    = qw( SPRITE_ENGINE_ALT GFX_BACKEND_ALT );
+# CPC: parked in phase 1; CPC tests come with task 2.11 (#120 phase 2)
+my @ALLOW_CPC = qw( AUDIO_MUSIC_BACKEND_CPC_AY AUDIO_SFX_BACKEND_CPC_AY INPUT_BACKEND_CPC
+    PLATFORM_CPC464 PLATFORM_CPC6128 PLATFORM_CPC_BANKED PLATFORM_CPC_FLAT );
+my @ALLOW    = ( qw( SPRITE_ENGINE_ALT GFX_BACKEND_ALT ), @ALLOW_CPC );
 
 sub slurp_lines {
     my $f = shift;
