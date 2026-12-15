@@ -107,14 +107,16 @@ ti_toolchain() {
     { zcc 2>&1 || true; } | grep -m1 -E '^zcc ' || true
 }
 
-# ti_src_key <game> <release>: SHA-256 of the build's inputs; returns 1 if
+# ti_src_key <game> <release>: SHA-256 of the build's inputs (a symlink to a
+# directory, e.g. engine/loader48 -> loader-zx48, is left out: its target is
+# listed itself); returns 1 if
 # git cannot list them or a listed file cannot be read (e.g. a tracked file
 # deleted from disk)
 ti_src_key() {
     local game="$1" release="$2" a b
     a=$(git ls-files -z -co --exclude-standard -- engine lib tools etc Makefile Makefile.common \
             Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 'zpragma*.inc' mmap-zx.inc "$game" tests/lib/offsets.c tests/lib/offsets.sh |
-        sort -z | xargs -0 -r sha256sum) || return 1
+        sort -z | perl -0 -ne 'chomp; print "$_\0" unless -l && -d' | xargs -0 -r sha256sum) || return 1
     b=$(git -C external/jsp ls-files -z -co --exclude-standard |
         sort -z | (cd external/jsp && xargs -0 -r sha256sum)) || return 1
     printf 'format=%s game=%s release=%s\n%s\n%s\n' "$TI_CACHE_FORMAT" "$game" "$release" "$a" "$b" |
