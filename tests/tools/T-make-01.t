@@ -1,10 +1,10 @@
 #!/usr/bin/env perl
-# T-make-01: Makefile-128 SUB packaging (doc/testing/TEST-PLAN.md §5.3)
+# T-make-01: Makefile-zx128 SUB packaging (doc/testing/TEST-PLAN.md §5.3)
 #
-# The sub_%.tap rule of Makefile-128 packages a SUB's .bin.zx0 when the SUB
+# The sub_%.tap rule of Makefile-zx128 packages a SUB's .bin.zx0 when the SUB
 # has COMPRESS=1 and its .bin otherwise; it decides by grepping the game's
 # SINGLE_USE_BLOB lines.  The rule runs here on its own, in a temporary
-# directory laid out like the repository during a build (Makefile-128 and
+# directory laid out like the repository during a build (Makefile-zx128 and
 # Makefile.common linked from the repository, build/game_data/game_config/
 # Game.gdata, build/generated/sub_<name>.bin and .bin.zx0 with different
 # contents), and the data of the one-block TAP it makes must be the right
@@ -51,7 +51,7 @@ sub write_file {
 }
 
 my $tmp = tempdir( 'make-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-symlink( "$root/$_", "$tmp/$_" ) or die "symlink $_: $!\n" for qw( Makefile-128 Makefile.common );
+symlink( "$root/$_", "$tmp/$_" ) or die "symlink $_: $!\n" for qw( Makefile-zx128 Makefile.common );
 make_path( "$tmp/build/game_data/game_config", "$tmp/build/generated" );
 write_file( "$tmp/build/game_data/game_config/Game.gdata", <<'END' );
 BEGIN_GAME_CONFIG
@@ -79,9 +79,9 @@ for my $s ( @subs ) {
     local %ENV = %ENV;
     delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL ) };
     $ENV{'LANG'} = 'C';
-    my $out = `cd '$tmp' && make -f Makefile-128 @{[ map { "sub_$_.tap" } @subs ]} 2>&1`;
+    my $out = `cd '$tmp' && make -f Makefile-zx128 @{[ map { "sub_$_.tap" } @subs ]} 2>&1`;
     is( $?, 0, 'make sub_<name>.tap exits 0' ) or diag( $out );
-    $out = `cd '$tmp' && make -f Makefile-128 --eval 'show-subs: ; \@echo "SUB_DIRS=\$(SUB_DIRS)"; echo "SUB_BINS=\$(SUB_BINS)"' show-subs 2>&1`;
+    $out = `cd '$tmp' && make -f Makefile-zx128 --eval 'show-subs: ; \@echo "SUB_DIRS=\$(SUB_DIRS)"; echo "SUB_BINS=\$(SUB_BINS)"' show-subs 2>&1`;
     my %var = $out =~ /^(SUB_DIRS|SUB_BINS)=(.*)$/mg;
     is( $var{'SUB_DIRS'}, join( ' ', map { "sub_$_" } @subs ), 'T-make-01-sub-names: SUB_DIRS has every SUB once, a NAME= in a trailing comment is not one, a name= key is one' ) or diag( $out );
     is( $var{'SUB_BINS'}, join( ' ', map { "sub_$_.bin" } @subs ), 'T-make-01-sub-names: SUB_BINS has every SUB once, a NAME= in a trailing comment is not one, a name= key is one' ) or diag( $out );

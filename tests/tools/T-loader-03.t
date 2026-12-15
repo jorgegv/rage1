@@ -70,9 +70,10 @@ for my $t ( 48, 128 ) {
 }
 
 # the build runs the check after assembling the loader, in both Makefiles
+# (Makefile-zx48/-zx128; Makefile-48/-128 are stubs that include them)
 for my $t ( 48, 128 ) {
-    like( slurp( "$ROOT/Makefile-$t" ), qr/^\$\(ASMLOADER_BIN\):\n(?:\t.*\n)*?\t\$\(ZCC\)[^\n]*-o \$\(ASMLOADER_BIN\)\n\t\.\/tools\/loadertool\.pl -c \$\(ASMLOADER_BIN\) -t $t /m,
-        "Makefile-$t: the loader size is checked right after it is assembled" );
+    like( slurp( "$ROOT/Makefile-zx$t" ), qr/^\$\(ASMLOADER_BIN\):\n(?:\t.*\n)*?\t\$\(ZCC\)[^\n]*-o \$\(ASMLOADER_BIN\)\n\t\.\/tools\/loadertool\.pl -c \$\(ASMLOADER_BIN\) -t $t /m,
+        "Makefile-zx$t: the loader size is checked right after it is assembled" );
 }
 
 # 48K with many SUBs (D-125, #281): each SUB adds a load and a call to the

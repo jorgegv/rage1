@@ -1,15 +1,15 @@
 #!/usr/bin/env perl
 # T-make-02: the build's memory map checks fail the build (doc/testing/TEST-PLAN.md §5.3)
 #
-# make build ends with two checks of main.map (Makefile-48, Makefile-128):
+# make build ends with two checks of main.map (Makefile-zx48, Makefile-zx128):
 # section-check (tools/check_mmap_sections.sh: every section in main.map is
-# declared in mmap.inc) and, 128K only, lowmemcheck (tools/lowmemsym.pl:
+# declared in mmap-zx.inc) and, 128K only, lowmemcheck (tools/lowmemsym.pl:
 # the LOWMEM symbols are linked below 0xC000).  Both only printed their
 # findings, and section-check reported sections that mmap.inc declares
 # through its include "../../clib_*.inc" files (D-22, #237).  The two rules
-# run here on their own, in a temporary directory (Makefile-128,
-# Makefile.common, mmap.inc and tools/ linked from the repository) with a
-# fake main.map:
+# run here on their own, in a temporary directory (Makefile-zx128,
+# Makefile.common, mmap-zx.inc, etc/ and tools/ linked from the repository)
+# with a fake main.map:
 #   -include      sections of mmap.inc and of its z88dk include files
 #                 (code_alloc_malloc, code_arch, ...): make exits 0, no finding
 #   -section      plus a section mmap.inc does not declare: make exits non-zero
@@ -29,11 +29,11 @@
 #                 non-zero, naming the map, the SP1 symbol and the rule
 #   -bank-sp1-banked   the same in banked_code.map
 #   -bank-sp1-path     an SP1 module (temp/sp1/) in another section: a finding
-#   -banner48     make -f Makefile-48 build with its steps stubbed (MYMAKE
+#   -banner48     make -f Makefile-zx48 build with its steps stubbed (MYMAKE
 #                 a script that logs its goal): 'Build completed SUCCESSFULLY'
 #                 is printed last, after section-check (#302)
 #   -banner48-fail     section-check failing: no banner, make exits non-zero
-#   -banner128    the same with Makefile-128: the banner after lowmemcheck and
+#   -banner128    the same with Makefile-zx128: the banner after lowmemcheck and
 #                 section-check; -banner128-lowmem and -banner128-section:
 #                 either failing, no banner
 #   -banner-final the final TAP rule (make final) prints no banner
@@ -59,7 +59,7 @@ sub write_file {
 }
 
 my $tmp = tempdir( 'make-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-symlink( "$root/$_", "$tmp/$_" ) or die "symlink $_: $!\n" for qw( Makefile-128 Makefile.common mmap.inc tools );
+symlink( "$root/$_", "$tmp/$_" ) or die "symlink $_: $!\n" for qw( Makefile-zx128 Makefile.common mmap-zx.inc etc tools );
 make_path( "$tmp/build/generated/codesets", "$tmp/engine/banked_code" );
 
 # maps of the code linked to run in a bank (lowmemcheck's BANKED_MAPS):
@@ -98,7 +98,7 @@ sub make {
     local %ENV = %ENV;
     delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL ) };
     $ENV{'LANG'} = 'C';
-    my $out = `cd '$tmp' && make -s -f Makefile-128 @_ 2>&1`;
+    my $out = `cd '$tmp' && make -s -f Makefile-zx128 @_ 2>&1`;
     return ( $?, $out );
 }
 
@@ -122,11 +122,11 @@ ok( $st == 0 && $out !~ /\*\* Section/, 'T-make-02-include: sections declared th
 
 write_map( @good, [ '_planted', 0x8900, 'code_planted' ] );
 ( $st, $out ) = make( 'section-check' );
-ok( $st != 0 && $out =~ /\*\* Section 'code_planted' is not present in mmap\.inc/, 'T-make-02-section: an undeclared section fails the build' ) or diag( $out );
+ok( $st != 0 && $out =~ /\*\* Section 'code_planted' is not present in mmap-zx\.inc/, 'T-make-02-section: an undeclared section fails the build' ) or diag( $out );
 
 write_map( @good, [ '_prefix', 0x8900, 'code_l_s' ] );
 ( $st, $out ) = make( 'section-check' );
-ok( $st != 0 && $out =~ /\*\* Section 'code_l_s' is not present in mmap\.inc/, 'T-make-02-prefix: a section that is only a prefix of a declared one fails the build' ) or diag( $out );
+ok( $st != 0 && $out =~ /\*\* Section 'code_l_s' is not present in mmap-zx\.inc/, 'T-make-02-prefix: a section that is only a prefix of a declared one fails the build' ) or diag( $out );
 
 # make install layout: <prefix>/bin/zcc, <prefix>/share/z88dk/libsrc/...
 # (fake include files declaring the sections of @good that mmap.inc does
@@ -144,11 +144,11 @@ ok( $st != 0 && $out =~ /\*\* Section 'code_l_s' is not present in mmap\.inc/, '
     delete $ENV{'ZCCCFG'};
     $ENV{'PATH'} = "$prefix/bin:$ENV{'PATH'}";
     write_map( @good );
-    $out = `cd '$tmp' && ./tools/check_mmap_sections.sh main.map mmap.inc 2>&1`;
+    $out = `cd '$tmp' && ./tools/check_mmap_sections.sh main.map mmap-zx.inc 2>&1`;
     ok( $? == 0 && $out eq '', 'T-make-02-install: ZCCCFG unset, z88dk in <prefix>/share/z88dk' ) or diag( $out );
 
     rename( "$prefix/share", "$prefix/share.off" ) or die "rename: $!\n";
-    $out = `cd '$tmp' && ./tools/check_mmap_sections.sh main.map mmap.inc 2>&1`;
+    $out = `cd '$tmp' && ./tools/check_mmap_sections.sh main.map mmap-zx.inc 2>&1`;
     ok( $? != 0 && $out =~ /Cannot find z88dk's libsrc\/_DEVELOPMENT\/target\/zx/, 'T-make-02-nolib: no z88dk include directory fails loudly' ) or diag( $out );
 }
 
@@ -189,9 +189,9 @@ ok( $st != 0 && $out =~ /\*\* Error: build\/generated\/codesets\/codeset_0\.map:
 # the success banner is the last step of 'build', after the checks (#302):
 # the steps run by $(MYMAKE) are stubbed by a script that logs its goal and
 # fails the one in FAIL_STEP; fake BASIC loaders for build's cp
-symlink( "$root/Makefile-48", "$tmp/Makefile-48" ) or die "symlink Makefile-48: $!\n";
-make_path( "$tmp/engine/loader48", "$tmp/engine/loader128" );
-write_file( "$tmp/engine/loader$_/loader.bas", "10 REM loader $_\n" ) for qw( 48 128 );
+symlink( "$root/Makefile-zx48", "$tmp/Makefile-zx48" ) or die "symlink Makefile-zx48: $!\n";
+make_path( "$tmp/engine/loader-zx48", "$tmp/engine/loader-zx128" );
+write_file( "$tmp/engine/loader-zx$_/loader.bas", "10 REM loader $_\n" ) for qw( 48 128 );
 write_file( "$tmp/step.sh", "echo \"step: \$*\"\nfor a in \"\$@\"; do [ \"\$a\" = \"\$FAIL_STEP\" ] && exit 1; done\nexit 0\n" );
 my $banner = 'Build completed SUCCESSFULLY';
 sub build_steps {
@@ -200,7 +200,7 @@ sub build_steps {
     delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL ) };
     $ENV{'LANG'} = 'C';
     $ENV{'FAIL_STEP'} = $fail;
-    my $out = `cd '$tmp' && make -s -f Makefile-$zx build MYMAKE='sh $tmp/step.sh' 2>&1`;
+    my $out = `cd '$tmp' && make -s -f Makefile-zx$zx build MYMAKE='sh $tmp/step.sh' 2>&1`;
     return ( $?, $out );
 }
 
