@@ -14,10 +14,15 @@
 ##     the contended banks come first so non-contended banks remain
 ##     available for code that benefits from no-wait-state access.
 ##   codeset_valid_banks
-##     Ordered list of physical RAM banks where codesets may be placed.
-##     Same ordering semantics as `dataset_valid_banks` but inverted:
-##     non-contended banks come first because codesets execute code and
-##     benefit most from being uncontended.
+##     Memory banks for CODESETs: codeset N is stored at the start of the
+##     Nth bank of the list, so the list also limits the number of
+##     codesets.  This is the only definition: datagen.pl (bank of each
+##     codeset function, and CODESET_VALID_BANKS in game_data.h for the
+##     engine's codeset_valid_banks[]) and banktool.pl (bank layout) both
+##     read it.  ZX 128: bank 4 holds the RAGE1 banked code and cannot be
+##     listed.  Bank 6 is non-contended; the contended banks 1, 3, 7 (also
+##     used for DATASETs) may be appended if more codesets are needed, but
+##     code there runs slower.
 ##   engine_code_memory_bank
 ##     RAM bank that holds the engine's banked-function table and the
 ##     engine banked code. Switched in at `swap_window` whenever the
@@ -51,7 +56,7 @@
 banking:
   zx128:
     dataset_valid_banks:    [ 1, 3, 7, 6, 4 ]
-    codeset_valid_banks:    [ 6, 1, 3, 7 ]
+    codeset_valid_banks:    [ 6 ]
     engine_code_memory_bank: 4
     swap_window:             0xC000
     bank_size:               16384
@@ -232,20 +237,6 @@ interrupts_128: *interrupts_zx128
 #    isr_vector_address: 0x8585
 #    base_code_address: 0x8588
 #interrupts_128: *interrupts_zx128
-
-##
-## 128K memory banks for CODESETs: codeset N is stored at the start of the
-## Nth bank of the list, so the list also limits the number of codesets.
-## This is the only definition: datagen.pl (bank of each codeset function,
-## and CODESET_VALID_BANKS in game_data.h for the engine's
-## codeset_valid_banks[]) and banktool.pl (bank layout) both read it.
-##
-## Bank 4 holds the RAGE1 banked code and cannot be listed.  Bank 6 is
-## non-contended; the contended banks 1, 3, 7 (also used for DATASETs) may
-## be appended if more codesets are needed, but code there runs slower.
-##
-codeset_valid_banks:
-  - 6
 
 ##
 ## banked functions database

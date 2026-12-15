@@ -16,28 +16,16 @@ use utf8;
 use Data::Dumper;
 use Getopt::Std;
 use Algorithm::FastPermute qw( permute );
-use FindBin;
-use lib "$FindBin::Bin/../lib";
-
-require RAGE::Config;
-
 use FindBin qw( $Bin );
 use lib "$Bin/../lib";
 require RAGE::Config;
 
-# The following two lists show the preference for storing elements in them.
-# Data/code is stored in each bank starting by the first one on the relevant
-# list.
-#
-# As of B1-2 the values are sourced from etc/rage1-config.yml under
-# banking.<platform>.{dataset_valid_banks,codeset_valid_banks}; the literal
-# arrays below remain as a fallback (with a deprecation warning) for
-# backwards compatibility if the YAML section is missing.
-
-# fallback values (used if the YAML banking section is missing)
-my @fallback_codeset_valid_banks = ( 6, 1, 3, 7 );
-my @fallback_dataset_valid_banks = ( 1, 3, 7, 6, 4 );
-my $fallback_engine_code_memory_bank = 4;
+# The bank lists come from etc/rage1-config.yml, banking.<platform>:
+# dataset_valid_banks shows the preference for storing datasets (data is
+# stored in each bank starting by the first one on the list);
+# codeset_valid_banks is the only definition of the codeset banks: codeset N
+# goes at the start of bank $codeset_valid_banks[ N ] (also read by
+# datagen.pl).
 
 # the actual lists, populated from YAML in the main block below
 my ( @codeset_valid_banks, @dataset_valid_banks );
@@ -82,26 +70,20 @@ if ( $platform eq 'cpc-flat' ) {
     exit 0;
 }
 
-# load banking config from etc/rage1-config.yml; fall back to legacy
-# hard-coded values with a deprecation warning if the section is missing.
+# load banking config from etc/rage1-config.yml
 {
     my $cfg = rage1_get_config();
     my $bank_cfg = $cfg->{'banking'}{ $platform };
-    if ( defined( $bank_cfg )
+    ( defined( $bank_cfg )
             and defined( $bank_cfg->{'dataset_valid_banks'} )
-            and defined( $bank_cfg->{'codeset_valid_banks'} ) ) {
-        @dataset_valid_banks = @{ $bank_cfg->{'dataset_valid_banks'} };
-        @codeset_valid_banks = @{ $bank_cfg->{'codeset_valid_banks'} };
-        # B7-1/T3-5: the reserved engine-code bank is per-platform too
-        # (zx128 and cpc-banked both use bank 4 by hardware convention).
-        $engine_code_memory_bank = $bank_cfg->{'engine_code_memory_bank'}
-            // $fallback_engine_code_memory_bank;
-    } else {
-        warn "** banktool.pl: banking.$platform missing from rage1-config.yml; using deprecated hard-coded fallback (will be removed in a future release)\n";
-        @dataset_valid_banks = @fallback_dataset_valid_banks;
-        @codeset_valid_banks = @fallback_codeset_valid_banks;
-        $engine_code_memory_bank = $fallback_engine_code_memory_bank;
-    }
+            and defined( $bank_cfg->{'codeset_valid_banks'} )
+            and defined( $bank_cfg->{'engine_code_memory_bank'} ) ) or
+        die "** Error: banking.$platform.{dataset_valid_banks,codeset_valid_banks,engine_code_memory_bank} missing from rage1-config.yml\n";
+    @dataset_valid_banks = @{ $bank_cfg->{'dataset_valid_banks'} };
+    @codeset_valid_banks = @{ $bank_cfg->{'codeset_valid_banks'} };
+    # B7-1/T3-5: the reserved engine-code bank is per-platform too
+    # (zx128 and cpc-banked both use bank 4 by hardware convention).
+    $engine_code_memory_bank = $bank_cfg->{'engine_code_memory_bank'};
 }
 
 # gather datasets
@@ -144,7 +126,7 @@ close BINDIR;
 # hard-coded to the ZX 128 set { 1, 3, 4, 6, 7 } with bank 4 reserved.  The
 # engine-code bank is preconfigured with the RAGE1 banked code binary.  For
 # zx128 this reproduces the historical set { 1, 3, 4, 6, 7 } byte-identically
-# (union of [1,3,7,6,4] + [6,1,3,7] + {4}); for cpc-banked it yields { 4, 5, 6, 7 }.
+# (union of [1,3,7,6,4] + [6] + {4}); for cpc-banked it yields { 4, 5, 6, 7 }.
 my $banked_code_bin = 'engine/banked_code/banked_code.bin';
 my $banked_code_size = ( stat( $banked_code_bin ) )[7];
 
