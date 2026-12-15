@@ -158,7 +158,7 @@ SWAP_WINDOW_zx128	= $(shell perl -MYAML -e \
 # Makefile-cpc-banked injects from the SAME key as -D) — single source of truth.
 BANKED_DATASET_BASE_CPC	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("etc/rage1-config.yml"); \
-			   print $$c->{"memory_map"}{"cpc_banked"}{"banked_dataset_base"} // "0x9800"')
+			   print $$c->{"memory_map"}{"cpc_banked"}{"banked_dataset_base"} // "0x8000"')
 
 # cpc-banked codeset base (the swap window a codeset is paged into / run from),
 # sourced from rage1-config.yml (memory_map.cpc_banked.codeset_assets_base).
