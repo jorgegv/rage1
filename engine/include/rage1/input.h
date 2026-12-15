@@ -68,8 +68,9 @@ typedef struct input_udk_s input_udk_t;
 // HAL prototypes (the bodies live in engine/src/input.c; on ZX the
 // macros defined in rage1/input_zx.h below replace most of them with
 // thin wrappers over z88dk's <input.h> entry points, so the prototypes
-// here describe the cross-platform contract but only `input_state_read`
-// turns into a real function call on ZX).
+// here describe the cross-platform contract; on ZX `input_state_read`
+// is not a function either: controller_read_state() expands its switch
+// in place, see INPUT_RETURN_STATE_READ in rage1/input_zx.h).
 //
 // These are declared BEFORE the backend wrapper is included so the
 // per-backend function-like macros in rage1/input_zx.h /

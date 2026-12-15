@@ -40,7 +40,11 @@ void init_controllers(void) {
 }
 
 uint8_t controller_read_state(void) {
+#if defined( BUILD_FEATURE_INPUT_BACKEND_ZX )
+   INPUT_RETURN_STATE_READ( game_state.controller.type, &game_state.controller.keys );
+#else
    return input_state_read( game_state.controller.type, &game_state.controller.keys );
+#endif
 }
 
 uint8_t controller_pause_key_pressed(void) {
