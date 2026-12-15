@@ -52,6 +52,10 @@ extern struct dataset_assets_s all_assets_dataset_home;
 #define	HERO_MOVE_HSTEP_DIAG		181
 // FFP value: 256 * 0.707106781186547
 #define	HERO_MOVE_VSTEP_DIAG		181
+// HERO_MOVE_X{MIN,MAX} / Y{MIN,MAX} are screen pixel coordinates with HAL
+// type gfx_xpos_t / gfx_ypos_t (uint8_t on ZX, uint16_t on CPC/Layer-2).
+// Emitted as bare #defines so they remain usable in compile-time arithmetic
+// (e.g. `HERO_MOVE_YMIN * 256` in banked hero.c).  See gfx.md Phase G4-4.
 #define	HERO_MOVE_XMIN			8
 #define	HERO_MOVE_XMAX			240
 #define	HERO_MOVE_YMIN			8

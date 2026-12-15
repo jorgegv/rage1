@@ -40,7 +40,8 @@ sub make_game {
 
 # run_datagen( $tmp, target => 48|128, files => [ ... ] ): runs datagen like
 # "make data" (game_config, btiles, sprites, map, heroes, flow, patches/map,
-# patches/flow, sorted within each directory) unless files gives the list
+# patches/flow, patches/game_config, patches/btiles, patches/sprites,
+# patches/heroes, sorted within each directory) unless files gives the list
 # (paths relative to $tmp); dump => 1 adds -c (build/generated/internal_state.dmp),
 # seed => N sets PERL_HASH_SEED (default 0), datagen => path runs that script
 # instead of tools/datagen.pl; returns { status, out, err, gen }.
@@ -54,7 +55,8 @@ sub run_datagen {
     if ( $opt{'files'} ) {
         @files = @{ $opt{'files'} };
     } else {
-        for my $d ( qw( game_config btiles sprites map heroes flow patches/map patches/flow ) ) {
+        for my $d ( qw( game_config btiles sprites map heroes flow
+                        patches/map patches/flow patches/game_config patches/btiles patches/sprites patches/heroes ) ) {
             push @files, map { s/^\Q$tmp\E\///r } sort glob( "$tmp/build/game_data/$d/*.gdata" );
         }
     }

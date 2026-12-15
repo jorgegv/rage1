@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-config-02: the bank of each codeset comes from one list,
-# codeset_valid_banks in etc/rage1-config.yml (D-29, fixed in #244;
+# banking.zx128.codeset_valid_banks in etc/rage1-config.yml (D-29, fixed in #244;
 # doc/testing/TEST-PLAN.md §5.2).
 #
 # datagen.pl and banktool.pl read the config next to themselves
@@ -34,8 +34,8 @@ make_path( "$alt/tools" );
 symlink( "$root/tools/$_", "$alt/tools/$_" ) or die "symlink $_: $!" for qw( datagen.pl banktool.pl );
 symlink( "$root/lib", "$alt/lib" ) or die "symlink lib: $!";
 my $cfg = slurp( "$root/etc/rage1-config.yml" );
-$cfg =~ s/^codeset_valid_banks:\n(?:[ \t]+- *\d+[ \t]*\n)+/codeset_valid_banks:\n  - 7\n  - 3\n/m
-    or die "no codeset_valid_banks list in etc/rage1-config.yml\n";
+$cfg =~ s/^(banking:\n  zx128:\n(?:    .*\n)*?    codeset_valid_banks:)[^\n]*\n/$1 [ 7, 3 ]\n/m
+    or die "no banking.zx128.codeset_valid_banks list in etc/rage1-config.yml\n";
 write_file( "$alt/etc/rage1-config.yml", $cfg );
 
 # datagen: the banked128 game with a second codeset function in codeset 1

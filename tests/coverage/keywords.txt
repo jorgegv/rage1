@@ -4,8 +4,8 @@
 # One entry per line: <block> <keyword> <option|-> <owner>
 #
 #   block    datagen's parser state the keyword is read in: NONE (outside any
-#            block), BTILE, SPRITE, SCREEN, HERO, GAME_CONFIG, RULE
-#   keyword  every keyword T-cov-01 extracts from datagen.pl's line regexes
+#            block), BTILE, SPRITE, SCREEN, HERO, GAME_CONFIG, CPC_COLOR_MAP, RULE
+#   keyword  every keyword T-cov-01 extracts from datagen's line regexes
 #            must have an entry with option "-"
 #   option   OPTION=value arguments of the keyword, maintained by hand from
 #            doc/DATAGEN.md, the games and the keys datagen.pl reads (datagen
@@ -47,6 +47,9 @@ BTILE        SEQUENCE           -                        T-datagen-01
 BTILE        SEQUENCE           NAME                     T-datagen-01
 BTILE        SEQUENCE           FRAMES                   T-datagen-01
 
+CPC_COLOR_MAP END_CPC_COLOR_MAP -                        ALLOWED  # CPC colour, used from task 3.3
+
+GAME_CONFIG  BEGIN_CPC_COLOR_MAP -                        ALLOWED  # CPC colour, used from task 3.3
 GAME_CONFIG  BINARY_DATA        -                        T-datagen-01
 GAME_CONFIG  BINARY_DATA        FILE                     T-datagen-01
 GAME_CONFIG  BINARY_DATA        OFFSET                   T-datagen-01
@@ -57,6 +60,7 @@ GAME_CONFIG  BINARY_DATA        COMPRESS                 T-datagen-01
 GAME_CONFIG  COLOR              -                        T-datagen-01
 GAME_CONFIG  COLOR              MODE                     T-datagen-01
 GAME_CONFIG  COLOR              GAMEAREA_ATTR            T-datagen-01
+GAME_CONFIG  CPC_PALETTE        -                        ALLOWED  # CPC colour, used from task 3.3
 GAME_CONFIG  CRUMB_TYPE         -                        T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         NAME                     T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         BTILE                    T-datagen-01
@@ -86,6 +90,7 @@ GAME_CONFIG  GAME_FUNCTION      TYPE                     T-datagen-01
 GAME_CONFIG  GAME_FUNCTION      NAME                     T-datagen-01
 GAME_CONFIG  GAME_FUNCTION      FILE                     T-datagen-01
 GAME_CONFIG  GAME_FUNCTION      CODESET                  T-datagen-01
+GAME_CONFIG  GFX_BACKEND        -                        T-datagen-19
 GAME_CONFIG  HERO               -                        ALLOWED  # stored in game_config, never read: the hero is BEGIN_HERO
 GAME_CONFIG  INVENTORY_AREA     -                        T-datagen-01
 GAME_CONFIG  INVENTORY_AREA     TOP                      T-datagen-01
@@ -102,6 +107,7 @@ GAME_CONFIG  LOADING_SCREEN     PNG                      T-datagen-02
 GAME_CONFIG  LOADING_SCREEN     SCR                      T-datagen-01
 GAME_CONFIG  LOADING_SCREEN     WAIT_ANY_KEY             T-datagen-01
 GAME_CONFIG  NAME               -                        T-datagen-01
+GAME_CONFIG  PLATFORM           -                        T-datagen-19
 GAME_CONFIG  SCREEN             -                        T-datagen-01
 GAME_CONFIG  SCREEN             INITIAL                  T-datagen-01
 GAME_CONFIG  SINGLE_USE_BLOB    -                        T-datagen-01
@@ -181,8 +187,15 @@ NONE         BEGIN_HERO         -                        T-datagen-01
 NONE         BEGIN_RULE         -                        T-datagen-01
 NONE         BEGIN_SCREEN       -                        T-datagen-01
 NONE         BEGIN_SPRITE       -                        T-datagen-01
+NONE         PATCH_BTILE        -                        T-datagen-20
+NONE         PATCH_BTILE        NAME                     T-datagen-20
+NONE         PATCH_GAME_CONFIG  -                        T-datagen-20
+NONE         PATCH_HERO         -                        T-datagen-20
+NONE         PATCH_HERO         NAME                     T-datagen-20
 NONE         PATCH_SCREEN       -                        T-datagen-06
 NONE         PATCH_SCREEN       NAME                     T-datagen-06
+NONE         PATCH_SPRITE       -                        T-datagen-20
+NONE         PATCH_SPRITE       NAME                     T-datagen-20
 
 RULE         CHECK              -                        T-datagen-01
 RULE         DO                 -                        T-datagen-01

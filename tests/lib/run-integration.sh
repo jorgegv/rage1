@@ -113,7 +113,7 @@ ti_toolchain() {
 ti_src_key() {
     local game="$1" release="$2" a b
     a=$(git ls-files -z -co --exclude-standard -- engine lib tools etc Makefile Makefile.common \
-            Makefile-48 Makefile-128 'zpragma*.inc' mmap.inc "$game" tests/lib/offsets.c tests/lib/offsets.sh |
+            Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 'zpragma*.inc' mmap-zx.inc "$game" tests/lib/offsets.c tests/lib/offsets.sh |
         sort -z | xargs -0 -r sha256sum) || return 1
     b=$(git -C external/jsp ls-files -z -co --exclude-standard |
         sort -z | (cd external/jsp && xargs -0 -r sha256sum)) || return 1
