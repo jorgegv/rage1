@@ -163,7 +163,7 @@ sub generate_game_config {
     push @{ $ctx->{h_game_data_lines} }, sprintf( "#define DEFAULT_BG_ATTR ( %s )\n", $ctx->{game_config}->{'default_bg_attr'} );
 
     push @{ $ctx->{h_game_data_lines} }, "\n// sound effect constants\n";
-    foreach my $effect ( keys %{$ctx->{game_config}->{'sounds'}} ) {
+    foreach my $effect ( sort keys %{$ctx->{game_config}->{'sounds'}} ) {
         push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s %s\n", uc( $effect ), $ctx->{game_config}->{'sounds'}{ $effect } );
     }
 

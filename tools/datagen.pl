@@ -360,7 +360,7 @@ sub generate_game_data {
 
     # dataset items. All dataset are generated, including 'home'
     # 'home' dataset will be treated specially at output
-    for my $dataset ( keys %{ $ctx->{dataset_dependency} } ) {
+    for my $dataset ( sort keys %{ $ctx->{dataset_dependency} } ) {
         generate_c_banked_header( $ctx, $dataset );
         generate_btiles( $ctx, $dataset );
         generate_sprites( $ctx, $dataset );
@@ -604,6 +604,7 @@ sub dump_internal_data {
         game_events_rule_table		=> $ctx->{game_events_rule_table},
     };
 
+    local $Data::Dumper::Sortkeys = 1;
     print DUMP Data::Dumper->Dump( [ $all_state ], [ 'all_state' ] );
     close DUMP;
 }
