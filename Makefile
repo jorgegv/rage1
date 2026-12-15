@@ -309,18 +309,19 @@ CPC_SPLIT_TARGETS	= $(addprefix test-build-split-,$(CPC_TEST_GAMES))
 # Build one game in its own isolated tree copy and record OK/ERR in a RESULT
 # file (scraped by the aggregate verdict). The recipe itself always succeeds so
 # one game's failure does not abort the parallel batch (mirrors test-build-%).
+# The log is beside the tree, not in it: the game's 'make clean' removes *.log
 test-build-split-%:
 	rm -rf $(SPLIT_TESTS_DIR)/$* 2>/dev/null; mkdir -p $(SPLIT_TESTS_DIR)/$*
 	cp -a $(SPLIT_COPY_ITEMS) $(SPLIT_TESTS_DIR)/$*/
 	# the top Makefile includes tests/Makefile
 	cp -a --parents tests/Makefile $(SPLIT_TESTS_DIR)/$*/
 	if $(MAKE) -s -C $(SPLIT_TESTS_DIR)/$* BUILD_JOBS=$(BUILD_JOBS) build-$* \
-			>$(SPLIT_TESTS_DIR)/$*/build.log 2>&1 ; then \
+			>$(SPLIT_TESTS_DIR)/$*.log 2>&1 ; then \
 		echo OK > $(SPLIT_TESTS_DIR)/$*/RESULT ; \
 		printf '  %-26s Build OK\n' "$*" ; \
 	else \
 		echo ERR > $(SPLIT_TESTS_DIR)/$*/RESULT ; \
-		printf '  %-26s ERRORS - see %s/build.log\n' "$*" "$(SPLIT_TESTS_DIR)/$*" ; \
+		printf '  %-26s ERRORS - see %s.log\n' "$*" "$(SPLIT_TESTS_DIR)/$*" ; \
 	fi
 
 # T2-10: CPC hello-world test game build target
