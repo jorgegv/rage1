@@ -312,6 +312,8 @@ CPC_SPLIT_TARGETS	= $(addprefix test-build-split-,$(CPC_TEST_GAMES))
 test-build-split-%:
 	rm -rf $(SPLIT_TESTS_DIR)/$* 2>/dev/null; mkdir -p $(SPLIT_TESTS_DIR)/$*
 	cp -a $(SPLIT_COPY_ITEMS) $(SPLIT_TESTS_DIR)/$*/
+	# the top Makefile includes tests/Makefile
+	cp -a --parents tests/Makefile $(SPLIT_TESTS_DIR)/$*/
 	if $(MAKE) -s -C $(SPLIT_TESTS_DIR)/$* BUILD_JOBS=$(BUILD_JOBS) build-$* \
 			>$(SPLIT_TESTS_DIR)/$*/build.log 2>&1 ; then \
 		echo OK > $(SPLIT_TESTS_DIR)/$*/RESULT ; \

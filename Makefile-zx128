@@ -55,7 +55,9 @@ build:
 ## should be always placed in lowmem (bank switching, game_startup, etc.)
 
 # all extern declarations in .h files
-ENGINE_LOWMEM_SYMBOLS	= $(shell grep -r extern engine/include/rage1/ | grep -Po '[\w\[\]]+;$$' | tr -d '[];' )
+# (names only: not the '__z88dk_fastcall' of a function declaration, nor
+# the empty match of an array declared with its size, e.g. "x[ 10 ];")
+ENGINE_LOWMEM_SYMBOLS	= $(shell grep -r extern engine/include/rage1/ | grep -Po '[\w\[\]]+;$$' | tr -d '[];' | grep -E '^[A-Za-z_][A-Za-z0-9_]*$$' | grep -v '^__z88dk_' )
 
 # some critical initialization and memory management functions
 ENGINE_LOWMEM_SYMBOLS	+= init_datasets init_codesets memory_switch_bank dataset_activate codeset_call_function memory_call_banked_function
