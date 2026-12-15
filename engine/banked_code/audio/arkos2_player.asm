@@ -1,6 +1,6 @@
 ;;
 ;; RAGE1 - Arkos2 AKG player — SHARED canonical copy (Phase AU4-4 of
-;; doc/multiplatform-plan/audio.md).
+;; doc/obsolete/multiplatform-plan/audio.md).
 ;;
 ;; This is the single, canonical copy of the Arkos2 AKG player asm, used by
 ;; both the ZX (audio_zx_ay) and — eventually (AU5) — the CPC (audio_cpc_ay)

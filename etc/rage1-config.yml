@@ -89,7 +89,7 @@ banking:
     ## DC6 (B7 step 9.2b): cold-boot LOADER.BIN constants, read by
     ## tools/loadertool.pl --platform=cpc-banked (lifted out of the hard-coded
     ## literals it used at step 9.1).  Packaging Model 2 (design note
-    ## doc/multiplatform-plan/cpc-banked-disk-loader.md §8.5): a standalone
+    ## doc/obsolete/multiplatform-plan/cpc-banked-disk-loader.md §8.5): a standalone
     ## LOADER.BIN firmware-loads the headerless engine image (main_file) to
     ## main_code_start, then each per-bank file, then `jp main_code_start`.
     ##   loader_org      LOADER.BIN origin = the loader's CRT_ORG_CODE; B7 step
@@ -108,7 +108,7 @@ banking:
 ## Resident memory map (per-platform addresses)
 ##
 ## Externalises the cpc-banked Shape A memory map
-## (doc/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66) so the
+## (doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66) so the
 ## build is the single source of truth.  Read in the Makefile with `yq`, turned
 ## into make vars, and injected as C (-D) / asm (-Ca-D) / pragma (-pragma-define)
 ## #defines that the consumers (zpragma, mmap, memory.h, JSP jsp_data.c) use.

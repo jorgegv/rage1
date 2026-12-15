@@ -49,7 +49,7 @@ TARGET_GAME		:= $(if $(target_game),$(target_game),$(DEFAULT_TARGET_GAME))
 
 # gfx backend selection: read from game config .gdata (same pattern as ZX_TARGET)
 # Accepts both the new GFX_BACKEND keyword and the legacy SPRITE_ENGINE alias
-# (silent, indefinite — per doc/multiplatform-plan/gfx.md §5.6 / README §5.6).
+# (silent, indefinite — per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
 # Defaults to 'sp1' when not specified.
 BUILD_GFX_BACKEND	:= $(shell grep -E '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
 			   $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null | \

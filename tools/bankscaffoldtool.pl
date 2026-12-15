@@ -27,7 +27,7 @@
 ## `<MAIN>.B<n>` into its physical RAM bank at 0x4000 via the firmware CAS
 ## routines.  This replaces the old hand-rolled LOADER.BIN + streaming
 ## asmloader, which could not coexist with a large CAS_IN_DIRECT (see
-## doc/multiplatform-plan/management/cpc-banked-bringup.md, step 10 redesign).
+## doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md, step 10 redesign).
 ##
 ## bank_<n>.bin offset 0 maps to address 0x4000 in bank <n> (banks 4-7 page
 ## into the 0x4000 swap window: CRT_ORG_BANK_4..7 = 0x4000), matching RAGE1's

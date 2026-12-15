@@ -9,7 +9,7 @@
 //
 // The RAGE1 engine is NOT included at this phase.  Full CPC engine
 // integration awaits the CPC gfx/audio/input HAL backends (Phase
-// G7 / IN5 / AU4).  See doc/multiplatform-plan/toolchain.md §T2-10.
+// G7 / IN5 / AU4).  See doc/obsolete/multiplatform-plan/toolchain.md §T2-10.
 //
 // Rendering: uses the z88dk +cpc CRT's built-in stdio (printk /
 // putchar_cons) which the +cpc CRT wires through the firmware

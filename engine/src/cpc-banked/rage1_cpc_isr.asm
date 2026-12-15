@@ -12,7 +12,7 @@
 ;;
 ;; The handler code itself is shared with cpc-flat in
 ;; engine/src/cpc/rage1_cpc_isr_body.inc (full design rationale there and in
-;; doc/multiplatform-plan/cpc-interrupts.md).  This wrapper only fixes its
+;; doc/obsolete/multiplatform-plan/cpc-interrupts.md).  This wrapper only fixes its
 ;; PLACEMENT for cpc-banked: it puts the handler (and so its whole IRQ path) in
 ;; the `code_crt_common` section, which the cpc-banked custom linker map
 ;; (mmap-cpc-banked.inc) orders EARLY in SECTION CODE — landing below 0x4000

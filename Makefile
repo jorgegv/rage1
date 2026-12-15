@@ -542,14 +542,14 @@ all-test-builds:
 # Phase IN1-3: guard that no NEW file under engine/banked_code/ pulls
 # z88dk's <input.h> directly. Allowed exceptions are frozen in
 # tools/check-input-include-guard.sh and documented in
-# doc/multiplatform-plan/input-baseline-coverage.md §IN1-3.
+# doc/obsolete/multiplatform-plan/input-baseline-coverage.md §IN1-3.
 check-input-includes:
 	bash tools/check-input-include-guard.sh
 
 # Phase IN3-5: stricter guard that no engine source outside the HAL
 # allowlist (rage1/input.h, rage1/input_zx.h, engine/src/input.c)
 # references any legacy z88dk-input symbol. This is the IN3-exit
-# invariant — see doc/multiplatform-plan/input.md §5 Phase IN3-5.
+# invariant — see doc/obsolete/multiplatform-plan/input.md §5 Phase IN3-5.
 check-input-hal:
 	bash tools/check-input-hal-clean.sh
 

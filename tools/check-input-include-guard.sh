@@ -3,7 +3,7 @@
 # tools/check-input-include-guard.sh
 #
 # Phase IN1-3 of the cross-platform input HAL refactor
-# (doc/multiplatform-plan/input.md §5 Phase IN1).
+# (doc/obsolete/multiplatform-plan/input.md §5 Phase IN1).
 #
 # Purpose: prevent new C files under engine/banked_code/ from
 # `#include <input.h>` (the z88dk-specific keyboard/joystick header).
@@ -42,7 +42,7 @@ fi
 
 # Allowed files (paths relative to repo root). Frozen at Phase IN1 exit.
 # Rationale and re-grep procedure: see
-# doc/multiplatform-plan/input-baseline-coverage.md §IN1-3.
+# doc/obsolete/multiplatform-plan/input-baseline-coverage.md §IN1-3.
 ALLOWED=(
     "engine/banked_code/common/hero.c"
 )
@@ -94,7 +94,7 @@ if [ "${#VIOLATIONS[@]}" -gt 0 ]; then
     echo "check-input-include-guard: FAIL" >&2
     echo "  The following file(s) under engine/banked_code/ #include <input.h>" >&2
     echo "  but are not in the allowed list (see tools/check-input-include-guard.sh" >&2
-    echo "  and doc/multiplatform-plan/input-baseline-coverage.md §IN1-3):" >&2
+    echo "  and doc/obsolete/multiplatform-plan/input-baseline-coverage.md §IN1-3):" >&2
     for v in "${VIOLATIONS[@]}"; do
         echo "    - $v" >&2
     done
