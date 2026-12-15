@@ -1028,7 +1028,7 @@ sub read_input_data {
 
                         my $action_function = {
                             name	=> $item->{'action_function' },
-                            codeset	=> ( $item->{'codeset'} || 'home' ),
+                            codeset	=> ( $item->{'codeset'} // 'home' ),
                             type	=> 'crumb_action',
                         };
 
@@ -1049,6 +1049,10 @@ sub read_input_data {
                         push @{ $ctx->{all_codeset_functions} }, $action_function;
                         push @{ $ctx->{codeset_functions_by_codeset}{ $codeset } }, $action_function;
 
+                        # adjust build feature
+                        if ( $codeset ne 'home' ) {
+                            add_build_feature( $ctx, 'CODESETS' );
+                        }
                     }
 
                     # if an inventory mask is defined keep it, otherwise set it to 0

@@ -336,7 +336,8 @@ sub generate_codeset_functions {
             # add extern codeset function declarations
             push @{ $ctx->{c_codeset_lines}->{ $codeset } }, "// codeset functions table\n";
             foreach my $function ( @{ $ctx->{codeset_functions_by_codeset}{ $codeset } } ) {
-                push @{ $ctx->{c_codeset_lines}->{ $codeset } }, sprintf( "extern void %s( void );\n", $function->{'name'} );
+                push @{ $ctx->{c_codeset_lines}->{ $codeset } }, sprintf( "extern void %s( %s );\n", $function->{'name'},
+                    ( $function->{'type'} eq 'crumb_action' ? 'struct crumb_info_s *c' : 'void' ) );
             }
 
             # add the codeset function table
@@ -344,7 +345,8 @@ sub generate_codeset_functions {
             push @{ $ctx->{asm_codeset_lines}->{ $codeset } }, "	dw	_codeset_functions	;; .functions\n";
             push @{ $ctx->{c_codeset_lines}->{ $codeset } }, "codeset_function_t codeset_functions[ $num_codeset_functions ] = {\n";
             foreach my $function ( @{ $ctx->{codeset_functions_by_codeset}{ $codeset } } ) {
-                push @{ $ctx->{c_codeset_lines}->{ $codeset } }, sprintf( "\t&%s,\n", $function->{'name'} );
+                push @{ $ctx->{c_codeset_lines}->{ $codeset } }, sprintf( "\t%s&%s,\n",
+                    ( $function->{'type'} eq 'crumb_action' ? '( codeset_function_t ) ' : '' ), $function->{'name'} );
             }
             push @{ $ctx->{c_codeset_lines}->{ $codeset } }, "};\n\n";
         }
@@ -390,9 +392,10 @@ sub generate_custom_function_tables {
         push @{ $ctx->{h_game_data_lines} }, "\n";
         push @{ $ctx->{c_game_data_lines} }, "};\n\n";
     }
-    # generate 'crumb_action' type function prototypes ('home' codeset)
+    # generate 'crumb_action' type function prototypes (all codesets: a
+    # codeset one is called through its home stub, see generate_crumb_types)
     push @{ $ctx->{h_game_data_lines} }, "// Crumb actions functions table\n";
-    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @{ $ctx->{codeset_functions_by_codeset}{'home'} } ) {
+    foreach my $function ( grep { lc( $_->{'type'} ) eq 'crumb_action' } @{ $ctx->{all_codeset_functions} } ) {
         push @{ $ctx->{h_game_data_lines} }, sprintf( "extern void %s(  struct crumb_info_s *c );\n", $function->{'name'} );
     }
 }

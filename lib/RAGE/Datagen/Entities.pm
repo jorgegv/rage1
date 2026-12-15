@@ -381,6 +381,29 @@ GAME_DATA_H_2
     }
     push @{ $ctx->{h_game_data_lines} }, "\n";
 
+    # in 128K mode, an action function in a codeset is called through a home
+    # stub that pages its codeset in and passes the crumb type pointer on
+    my %action_stub;
+    if ( $ctx->{game_config}->{'zx_target'} ne '48' ) {
+        foreach my $function ( grep { ( $_->{'type'} eq 'crumb_action' ) and ( $_->{'codeset'} ne 'home' ) } @{ $ctx->{all_codeset_functions} } ) {
+            next if defined( $action_stub{ $function->{'name'} } );
+            $action_stub{ $function->{'name'} } = 'codeset_crumb_action_' . $function->{'name'};
+            if ( scalar( keys %action_stub ) == 1 ) {
+                push @{ $ctx->{c_game_data_lines} }, "\n#include \"rage1/memory.h\"\n";
+            }
+            push @{ $ctx->{c_game_data_lines} }, sprintf( <<EOF_CRUMB_STUB
+\n// home stub for crumb action function '%s' in codeset %d
+void %s( struct crumb_info_s *c ) {
+    uint8_t previous_memory_bank = memory_switch_bank( %d );
+    ( ( void (*)( struct crumb_info_s * ) ) codeset_assets->functions[ %d ] )( c );
+    memory_switch_bank( previous_memory_bank );
+}
+EOF_CRUMB_STUB
+                , $function->{'name'}, $function->{'codeset'}, $action_stub{ $function->{'name'} },
+                $ctx->{codeset_valid_banks}[ $function->{'codeset'} ], $function->{'local_index'} );
+        }
+    }
+
     push @{ $ctx->{c_game_data_lines} }, <<EOF_CRUMBS1
 
 /////////////////////////////////
@@ -392,9 +415,10 @@ EOF_CRUMBS1
 ;
     push @{ $ctx->{c_game_data_lines} }, join( ",\n",
         map {
+            my $action = $ctx->{all_crumb_types}[ $_ ]{'action_function'};
             sprintf( "\t{ .btile_num = BTILE_ID_%s, .counter = 0, .do_action = %s, .required_items = %s }",
                 uc( $ctx->{all_crumb_types}[ $_ ]{'btile'} ),
-                $ctx->{all_crumb_types}[ $_ ]{'action_function'} || 'NULL',
+                ( $action ? ( $action_stub{ $action } // $action ) : 'NULL' ),
                 $ctx->{all_crumb_types}[ $_ ]{'required_items'} || 0,
             )
         } ( 0 .. ( $crumb_num_types - 1 ) )
