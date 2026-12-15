@@ -114,8 +114,9 @@ input_scancode_t input_lookup_key( uint8_t ascii );
 // keyboard-as-joystick reader (ZX: a krepress scancode, i.e. the same
 // encoding stored in controller_info_s.keys.* / struct input_udk_s).
 // Used by per-game key-redefine ("Redefine keys") menu flows. On ZX
-// this is a real function (engine/src/input.c) that scans the keyboard
-// matrix directly; CPC will implement it via cpctelera later. Unlike
+// the body is in rage1/input_capture_scancode.h, which the game includes
+// from one of its sources (it scans the keyboard matrix directly); on CPC
+// it is in engine/src/input.c. Unlike
 // input_lookup_key() (ASCII -> scancode), this reads the physical
 // keyboard and blocks until a key is detected.
 input_scancode_t input_capture_scancode( void ) __z88dk_fastcall;
