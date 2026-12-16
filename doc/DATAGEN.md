@@ -1055,6 +1055,13 @@ including different data pieces.  Arguments:
   letters, numbers and `_`)
   * `FILE`: the path of the song file
 
+  On the Amstrad CPC the same Arkos 2 song plays with the note periods of
+  the CPC's 1 MHz PSG clock, so its notes sound as on the ZX; its pitch
+  effects (slides, vibrato) are period offsets and come out about 1.77 times
+  wider. `tools/ay-music-check.sh <song.asm>` checks a song: the note
+  period table of each machine, and the AY register writes of the CPC
+  player against the ZX one, frame by frame (under `z88dk-ticks`).
+
 * `TRACKER_FXTABLE`: specifies a tracker sound effects table to be used for
   the game, in Arkos 2 format (`.aks`). Again, make sure you configure
   correctly your Arkos Tracker 2 directory. Arguments:
