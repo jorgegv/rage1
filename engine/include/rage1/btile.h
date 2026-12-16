@@ -86,12 +86,17 @@ void btile_remove( uint8_t row, uint8_t col, struct btile_s *b );
 // also, macro for getting the btile type at a given screen position
 extern uint8_t screen_pos_tile_type_data[];
 
+// its row stride: the screen's columns rounded up to a multiple of 4, so
+// that the packed map keeps whole rows in whole bytes (32 on ZX; on CPC the
+// columns depend on CPC_SCREEN_POSITION, #347)
+#define TILE_TYPE_MAP_COLS	( ( GFX_SCREEN_COLS + 3 ) & ~3 )
+
 #ifdef BUILD_FEATURE_BTILE_2BIT_TYPE_MAP
     #define GET_TILE_TYPE_AT(srow,scol)		( btile_get_tile_type( (srow), (scol) ) )
     #define SET_TILE_TYPE_AT(srow,scol,sval)	( btile_set_tile_type( (srow), (scol), (sval) ) )
 #else
-    #define GET_TILE_TYPE_AT(srow,scol)		( screen_pos_tile_type_data[ (srow) * GFX_SCREEN_COLS + (scol) ] )
-    #define SET_TILE_TYPE_AT(srow,scol,sval)	( screen_pos_tile_type_data[ (srow) * GFX_SCREEN_COLS + (scol) ] = (sval) )
+    #define GET_TILE_TYPE_AT(srow,scol)		( screen_pos_tile_type_data[ (srow) * TILE_TYPE_MAP_COLS + (scol) ] )
+    #define SET_TILE_TYPE_AT(srow,scol,sval)	( screen_pos_tile_type_data[ (srow) * TILE_TYPE_MAP_COLS + (scol) ] = (sval) )
 #endif
 
 // Accelerated functions for getting/setting tile types

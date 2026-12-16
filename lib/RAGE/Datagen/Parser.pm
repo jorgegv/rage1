@@ -970,6 +970,27 @@ sub read_input_data {
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
                 }
+                # CPC_SCREEN_POSITION (#347): the cell of the CPC screen
+                # where the game's row 0, column 0 goes: TOP and LEFT, both
+                # optional, default 0; ignored on ZX.  The 32x24 ZX screen
+                # must fit in mode 1's 40x25 cells: TOP 0..1, LEFT 0..8
+                if ( $line =~ /^CPC_SCREEN_POSITION\s+(\w.*)$/ ) {
+                    my $args = $1;
+                    my $pos = {
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
+                        split( /\s+/, $args )
+                    };
+                    my %max = ( top => 1, left => 8 );
+                    foreach my $k ( sort keys %$pos ) {
+                        exists( $max{ $k } ) or
+                            die sprintf( "CPC_SCREEN_POSITION: $file, line $current_line: unknown option %s\n", uc( $k ) );
+                        ( defined( $pos->{ $k } ) and $pos->{ $k } =~ /^\d+$/ and $pos->{ $k } <= $max{ $k } ) or
+                            die sprintf( "CPC_SCREEN_POSITION: $file, line $current_line: %s must be 0..%d\n", uc( $k ), $max{ $k } );
+                        $pos->{ $k } += 0;
+                    }
+                    $ctx->{game_config}->{'cpc_screen_position'} = $pos;
+                    next;
+                }
                 if ( $line =~ /^(GAME_AREA|LIVES_AREA|INVENTORY_AREA|DEBUG_AREA|TITLE_AREA)\s+(\w.*)$/ ) {
                     # ARG1=val1 ARG2=va2 ARG3=val3...
                     my ( $directive, $args ) = ( $1, $2 );

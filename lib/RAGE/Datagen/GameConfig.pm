@@ -342,6 +342,16 @@ EOF_FEATURES1
         push @{ $ctx->{h_build_features_lines} }, sprintf( "#define BUILD_FEATURE_%s\n", uc($f) );
     }
 
+    # CPC_SCREEN_POSITION (#347): on a CPC platform, the CPC screen cell of
+    # the game's row 0, column 0 (0, 0 when not given), here because
+    # gfx_jsp.h tests it before game_data.h is read
+    if ( ( $ctx->{game_config}->{'platform'} // '' ) =~ /^cpc/ ) {
+        my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
+        push @{ $ctx->{h_build_features_lines} },
+            sprintf( "\n#define CPC_SCREEN_POSITION_TOP\t%d\n#define CPC_SCREEN_POSITION_LEFT\t%d\n",
+                $pos->{'top'} // 0, $pos->{'left'} // 0 );
+    }
+
     push @{ $ctx->{h_build_features_lines} }, <<EOF_FEATURES2
 
 ////////////////////////////////////////////////////////////////

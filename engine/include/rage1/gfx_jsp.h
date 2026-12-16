@@ -68,9 +68,23 @@ typedef uint16_t                 gfx_tile_id_t;
 // Engine code must use these constants at every site that holds a screen-grid
 // dimension so the same source compiles unchanged on backends with a different
 // character-cell geometry.
+//
+// On CPC the game's row 0, column 0 is the cell GFX_JSP_ROW0, GFX_JSP_COL0
+// of the CPC screen (CPC_SCREEN_POSITION, #347): the engine's cell and pixel
+// coordinates count from there, and the game has the cells right and below
+// it.  When it is not the top left corner (GFX_JSP_SCREEN_MOVED), the macros
+// below and gfx_jsp.c add it to every position and rect given to JSP.
 #ifdef GFX_JSP_CPC
-#define GFX_SCREEN_COLS             JSP_GRID_COLS
-#define GFX_SCREEN_ROWS             JSP_GRID_ROWS
+#ifndef CPC_SCREEN_POSITION_TOP
+#error "gfx_jsp: features.h has no CPC_SCREEN_POSITION_TOP / _LEFT (datagen -p cpc...)"
+#endif
+#define GFX_JSP_ROW0                CPC_SCREEN_POSITION_TOP
+#define GFX_JSP_COL0                CPC_SCREEN_POSITION_LEFT
+#if GFX_JSP_ROW0 || GFX_JSP_COL0
+#define GFX_JSP_SCREEN_MOVED        1
+#endif
+#define GFX_SCREEN_COLS             ( JSP_GRID_COLS - GFX_JSP_COL0 )
+#define GFX_SCREEN_ROWS             ( JSP_GRID_ROWS - GFX_JSP_ROW0 )
 #else
 #define GFX_SCREEN_COLS             32
 #define GFX_SCREEN_ROWS             24
@@ -94,7 +108,12 @@ typedef uint16_t                 gfx_tile_id_t;
 
 //--- Initialization ---
 // gfx_init() is a real function defined in gfx_jsp.c
+#ifdef GFX_JSP_SCREEN_MOVED
+#define gfx_invalidate(rect)                gfx_jsp_invalidate(rect)
+void gfx_jsp_invalidate( gfx_rect_t *rect ) __z88dk_fastcall;
+#else
 #define gfx_invalidate(rect)                jsp_invalidate_rect(rect)
+#endif
 #define gfx_update()                        jsp_redraw()
 // gfx_set_border() — border colour is consumed on every backend (CPC too).
 // It is a Spectrum colour 0..7; on ZX the backend wraps zx_border(), on CPC
@@ -138,8 +157,13 @@ void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall;
 
 //--- Sprite query ---
 // width and height in 8x8 cells
+#ifdef GFX_JSP_SCREEN_MOVED
+#define gfx_sprite_get_row(s)               ((s)->ypos / 8 - GFX_JSP_ROW0)
+#define gfx_sprite_get_col(s)               ((s)->xpos / 8 - GFX_JSP_COL0)
+#else
 #define gfx_sprite_get_row(s)               ((s)->ypos / 8)
 #define gfx_sprite_get_col(s)               ((s)->xpos / 8)
+#endif
 #ifdef GFX_JSP_CPC
 #define gfx_sprite_get_width(s)             ((s)->cols / GFX_JSP_CELL_BYTECOLS)
 #else
@@ -148,11 +172,20 @@ void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall;
 #define gfx_sprite_get_height(s)            ((s)->rows)
 
 //--- Tile drawing ---
+#ifdef GFX_JSP_SCREEN_MOVED
+#define gfx_tile_put(r,c,attr,tile)         jsp_tile_put((r)+GFX_JSP_ROW0,(c)+GFX_JSP_COL0,(attr),(tile))
+#else
 #define gfx_tile_put(r,c,attr,tile)         jsp_tile_put((r),(c),(attr),(tile))
+#endif
 #define gfx_tile_register(idx,gfx)          jsp_tile_register((idx),(gfx))
 
 //--- Rectangle operations ---
+#ifdef GFX_JSP_SCREEN_MOVED
+#define gfx_clear_rect(rect,attr,ch,flags)  gfx_jsp_clear_rect((rect),(attr),(ch),(flags))
+void gfx_jsp_clear_rect( gfx_rect_t *rect, gfx_attr_t attr, uint8_t ch, uint8_t flags );
+#else
 #define gfx_clear_rect(rect,attr,ch,flags)  jsp_clear_rect((rect),(attr),(ch),(flags))
+#endif
 
 //--- Text printing ---
 // As in SP1, the print position is relative to the context's clip rect

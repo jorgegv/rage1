@@ -704,6 +704,19 @@ END_GAME_CONFIG
   on the ZX. A ZX build ignores it, so it can go in the shared
   `game_data/` or in a CPC overlay.
 
+* `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
+  cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode
+  1. Arguments, both optional, default 0:
+  * `TOP`: the CPC screen row of the game's row 0, 0 or 1
+  * `LEFT`: the CPC screen column of the game's column 0, 0 to 8 (4
+  centres a 32-column game)
+
+  All the game's positions (areas, BTiles, sprites, hotzones...) count from
+  that cell, and the rest of the CPC screen up and left of it stays blank.
+  The game can use the cells right and below its 32x24, up to the CPC
+  screen's edge: `40 - LEFT` columns and `25 - TOP` rows. The default is
+  the top left corner. A ZX build ignores it.
+
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
