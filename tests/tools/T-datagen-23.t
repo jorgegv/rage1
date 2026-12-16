@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-datagen-22: PNG assets on a CPC 1_MONO game (lib/RAGE/Datagen/PngDispatch.pm;
+# T-datagen-23: PNG assets on a CPC 1_MONO game (lib/RAGE/Datagen/PngDispatch.pm;
 # doc/DATAGEN.md; #343, #348)
 #
 # On a CPC platform with CPC_MODE 1_MONO, PNG assets take the ZX route of the
@@ -74,7 +74,7 @@ for my $opt ( 'PNG_HMIRROR=1', 'PNG_ROTATE=2' ) {
             add_lines( $t, 'map/Main.gdata', 'END_SCREEN', 'DECORATION NAME=P BTILE=Png ROW=8 COL=8' );
         };
     };
-    same_as_zx( "T-datagen-22-btile $opt", $btile->( @tile ), $btile->( @other ) );
+    same_as_zx( "T-datagen-23-btile $opt", $btile->( @tile ), $btile->( @other ) );
 }
 
 # sprite: 8x8, white pixels (FGCOLOR) and red pixels (MASKCOLOR)
@@ -93,7 +93,7 @@ for my $opt ( '', ' HMIRROR=1' ) {
             add_lines( $t, 'map/Main.gdata', 'END_SCREEN', "ENEMY NAME=E SPRITE=Png $enemy" );
         };
     };
-    same_as_zx( "T-datagen-22-sprite PNG_DATA/PNG_MASK$opt", $sprite->( @spr ), $sprite->( @spr2 ) );
+    same_as_zx( "T-datagen-23-sprite PNG_DATA/PNG_MASK$opt", $sprite->( @spr ), $sprite->( @spr2 ) );
 }
 
 done_testing();
