@@ -445,7 +445,7 @@ only on a measured win; the check is behaviour (test tiers) plus measured
 speed, not byte identity; no growth in total size; JSP is not touched here.
 Exit: per-game speed and size changes recorded, budgets updated.
 
-- [ ] 7.1 Baselines: per-game frame cost on ZX (`make test-perf`) and on CPC (`z88dk-ticks`) recorded
+- [ ] 7.1 Baselines: per-game frame cost on ZX (`make test-perf`) and on CPC (Caprice32 timing hook, D18) recorded
 - [ ] 7.2 Loop-invariant and repeated-dereference clean-ups in the per-frame paths (enemy, bullet and btile loops), each measured
 - [ ] 7.3 Local-to-static conversion on the hottest leaf functions, one function at a time
 - [ ] 7.4 Compiler flag and pragma tuning per hot source file
@@ -483,6 +483,11 @@ Numbers are kept from draft 1.
 | D15 | 2.12 checkpoint, decided ahead (owner, 2026-12-15) | CPC should not be much slower than ZX: JSP's speeds on the two machines are in the same ballpark. RAGE1 uses the pixel-positioned modes only; the byte-aligned modes are dropped (negligible gain in JSP, and they complicate RAGE1's design). If CPC is slow, the lever is phase 7 |
 | D16 | 3.6 checkpoint, decided ahead (owner, 2026-12-15) | Maps F2 and F3 are not expected to be needed at first; F3's JSP change (per-mode table packing) is worth having anyway |
 | D17 | Map for 128K (owner, 2026-12-15) | Spike 5.1 ends with the owner's own assessment; the run stops there |
+| D18 | CPC frame-cost measurement (owner, 2026-12-16) | z88dk-ticks cannot run a game (no CPC keyboard, no 300 Hz interrupts): 7.1 uses the Caprice32 timing hook from #349, its patch and scripts committed in the repo |
+| D19 | `CPC_SCREEN_POSITION` (owner, 2026-12-16) | Name kept; datagen fails if any `*_AREA` falls outside the game area |
+| D20 | Pixel set in both PIXELS and MASK on CPC (owner, 2026-12-16) | `1_MONO` follows ZX (drawn in ink: graphic bit packed too); `CPC_MODE 1` datagen rejects it (bg pen OR sprite pen would give a third colour) |
+| D21 | CPC colour defaults (owner, 2026-12-16) | Mono pens from `DEFAULT_BG_ATTR`; mode 1: automatic palette without `CPC_PALETTE`, one pen per sprite, text in `DEFAULT_BG_ATTR`, `CPC_COLOR_MAP` maps to firmware colours |
+| D22 | Mode 1 test game (owner, 2026-12-16) | A new game dir (`games/minimal_jsp_cpc_mode1`, PLATFORM cpc464, CPC_MODE 1, PNG art) with tier B and C coverage, in 3.6; tier C stays required in `make test` (cap32 + Xvfb) |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
