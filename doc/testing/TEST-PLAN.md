@@ -1239,7 +1239,7 @@ PLATFORM=<platform>` (the game with its `<platform>/` overlay), in
 `buildcheck.pl` sees `BUILD_FEATURE_PLATFORM_CPC_FLAT` in `features.h` and
 runs B-02 (the same allowlist), B-20 (the CPC report) and B-23 only: the
 ZX checks (banks, IM2 table, loader, TAP) do not apply. The CPC games of
-`games/` (`cpc-hello`, `minimal_cpc` and the others that declare no ZX
+`games/` (`cpc-hello`, `minimal_audio_cpc` and the others that declare no ZX
 platform) stay parked: the native loop skips them (`tb_zx_game`).
 
 `buildcheck.pl [-d build_dir] [-u] [-t tag] [-l build.log]` reads a

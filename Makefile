@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_cpc build-minimal_audio_cpc build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -261,8 +261,8 @@ ALL_TEST_GAMES		= $(shell cd $(TEST_GAMES_DIR)/ && ls -1 )
 # G7-4: CPC games are matched by the 'cpc-' name prefix OR the '00cpc'
 # compile-test prefix (the leading '00' keeps the synthetic compile-test
 # first in `ls`; it must land in the CPC subset, NOT the ZX one).
-# R4-4: also match the '*_cpc' suffix (e.g. minimal_cpc) — a CPC game named
-# after its ZX sibling (minimal -> minimal_cpc) must land in the CPC subset.
+# R4-4: also match the '*_cpc' suffix (e.g. minimal_audio_cpc) — a CPC game
+# named after its ZX sibling must land in the CPC subset.
 # MANUAL_TEST_GAMES are exercised by hand (e.g. `make data-cpc464`), NOT by the
 # automated all-test-builds matrix, and are excluded from BOTH subsets. Empty
 # since R10 retired the only entry (cpc-a5-png-test, the full-colour CPC PNG
@@ -354,19 +354,6 @@ build-cpc-isr-test:
 	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/cpc-isr-test
 	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-isr-test
 	$(MYMAKE) -f Makefile-cpc-banked CPC_LINK_ISR=1 build
-
-# G8: minimal_cpc — the first CPC game that runs the REAL RAGE1 ENGINE GAME
-# LOOP (gfx.md Phase G8).  It links the WHOLE engine (CPC_LINK_ENGINE_FULL=1):
-# engine/src/* + the platform-neutral banked_code/common game-loop sources +
-# the translated cpctelera primitives, with the engine's engine/src/main.c
-# entry (the game supplies NO main()).  The 50 Hz CPC frame interrupt drives
-# enemy movement; one screen of BTiles + hero + a moving enemy render under
-# Caprice32.  cpc-flat (cpc464) deviation per G8 scope; cpc6128/banked = T3/B6.
-build-minimal_cpc:
-	$(MYMAKE) clean
-	$(MYMAKE) PLATFORM=cpc464 config target_game=$(TEST_GAMES_DIR)/minimal_cpc
-	$(MYMAKE) PLATFORM=cpc464 data-cpc464 target_game=$(TEST_GAMES_DIR)/minimal_cpc
-	$(MYMAKE) -f Makefile-cpc-flat CPC_LINK_ENGINE_FULL=1 build
 
 # AU5: minimal_audio_cpc — minimal_cpc + a real CPC Arkos2 AY tracker song and
 # SFX table.  Links the AT2 AKG player for +cpc (CPC PSG output via the 8255
