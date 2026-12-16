@@ -215,7 +215,12 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
     }
 #ifdef GFX_JSP_SCREEN_MOVED
     {
-        struct jsp_rect *c = &_sprite_clip[ s - _sprite_pool ];
+        // the sprite's slot: s->clip once set, else (NULL: the first
+        // move since jsp_sprite_alloc, which clears it) found by its index,
+        // a 16-bit division done once per sprite
+        struct jsp_rect *c = s->clip;
+        if ( c == NULL )
+            c = &_sprite_clip[ s - _sprite_pool ];
         _cpc_rect( c, clip );
         clip = c;
         x += GFX_JSP_COL0 * 8;
