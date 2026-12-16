@@ -25,7 +25,7 @@
 ## single-file image (~2.7 KB: AMSDOS header + payload — small by design) is
 ## produced with `appmake +cpc -b <linked-bin>` (no --disk).
 ##
-## A game builds with the whole RAGE1 engine on JSP v0.3.0 (#338,
+## A game builds with the whole RAGE1 engine on JSP v0.4.0 (#338, #369,
 ## CPC_LINK_ENGINE_FULL=1, the default).  CPC_LINK_ENGINE_FULL=0 builds only
 ## the game's own sources (games/cpc-hello, which has its own main()).
 ##
@@ -40,15 +40,13 @@ ZPRAGMA_INC		= zpragma-cpc-flat.inc
 ZCC_TARGET		= +cpc
 
 # The memory map (F1, #340): etc/rage1-config.yml, memory_map.cpc_flat.  The
-# stack starts where JSP's tables do (external/jsp/doc/CPC-USAGE.md §4, §8);
-# JSP_REGISTER_SP is read by Makefile.common's JSP_CPC_CFLAGS, so it is set
-# before including it
+# stack starts where JSP's tables do (external/jsp/doc/CPC-USAGE.md §4, §8):
+# JSP v0.4.0 packs them for the built mode, and Makefile.common sets
+# JSP_REGISTER_SP to their start for the game's CPC_MODE (#369, #374)
 MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc_flat"}{$$ARGV[0]} // die "memory_map.cpc_flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
 MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_FLAT) crt_org_code)
-MM_JSP_DATA_START	:= $(shell $(MM_CPC_FLAT) jsp_data_start)
 MM_STACK_SIZE		:= $(shell $(MM_CPC_FLAT) stack_size)
 MM_LOAD_LIMIT		:= $(shell $(MM_CPC_FLAT) load_limit)
-JSP_REGISTER_SP		= $(MM_JSP_DATA_START)
 
 # CPC-flat builds produce a single memory image; no TAP/bank list.
 CPC_NAME		= game
@@ -282,14 +280,16 @@ final-cpc: dsk
 ## section-check-cpc: the link map against the memory map (#340).  The
 ## program (__head .. __BSS_END_tail, the image AMSDOS loads) must start at
 ## crt_org_code, end below load_limit and leave stack_size bytes below the
-## stack top; JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt, _jsp_rottbl) must
-## not be below jsp_data_start, the stack top.  Suffixed with '-cpc' to avoid
-## overriding Makefile.common's 'section-check:' target.
+## stack top, REGISTER_SP in the map; JSP's tables (_jsp_ftt, _jsp_dtt,
+## _jsp_btt, _jsp_rottbl) must not be below it; a build without JSP
+## (cpc-hello) has neither, and only its start and load_limit are checked
+## (#374).  Suffixed with '-cpc' to avoid overriding Makefile.common's
+## 'section-check:' target.
 ##
 
 section-check-cpc:
 	echo "Checking the link map against memory map F1 (cpc-flat)..."
-	./tools/check-cpc-flat-map.sh main.map $(MM_CRT_ORG_CODE) $(MM_JSP_DATA_START) $(MM_STACK_SIZE) $(MM_LOAD_LIMIT)
+	./tools/check-cpc-flat-map.sh main.map $(MM_CRT_ORG_CODE) $(MM_STACK_SIZE) $(MM_LOAD_LIMIT)
 
 ##
 ## CRT_ORG_CODE exposed for appmake and 2cdt

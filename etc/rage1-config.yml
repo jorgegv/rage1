@@ -111,20 +111,22 @@ banking:
 ## (doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66) so the
 ## build is the single source of truth.  Read in the Makefile with `yq`, turned
 ## into make vars, and injected as C (-D) / asm (-Ca-D) / pragma (-pragma-define)
-## #defines that the consumers (zpragma, mmap, memory.h, JSP jsp_data.c) use.
+## #defines that the consumers (zpragma, mmap, memory.h) use.
 ##
 ## Key names use snake_case for coherence with the other keys in this file.
 ##
 ## Shape A (cpc_banked):
 ##   RAM0 page A 0x0000-0x3FFF : vectors/ISR@0x0038; resident asm; engine C from
 ##                               crt_org_code; code may overflow into page-B low.
-##   RAM1 page B 0x4000-0x7FFF : Config-0 home.  jsp_data block at the TOP
-##                               (0x5800-0x7FFF) co-located with the JSP render
-##                               code [DC7]; Config 4-7 page the banks over it.
+##   RAM1 page B 0x4000-0x7FFF : Config-0 home; Config 4-7 page the banks
+##                               over it.
 ##   RAM2 page C 0x8000-0xBFFF : dataset decompress buffer at
-##                               banked_dataset_base; engine rodata/data/bss at
+##                               banked_dataset_base; engine bss at
 ##                               page_c_data_base (above the buffer); stack
-##                               top-down from register_sp.
+##                               top-down from the start of JSP's tables, which
+##                               JSP v0.4.0 packs for the built mode at the top
+##                               of page C (0xB0B3-0xBFFF in 1_MONO; the
+##                               Makefile takes the start from JSP, #374).
 ##   RAM3 page D 0xC000-0xFFFF : SCREEN — no code/data.
 ##
 memory_map:
@@ -134,17 +136,20 @@ memory_map:
   ##   0x0000-0x003F  restart vectors; 0x0038 = jp rage1_cpc_isr
   ##   crt_org_code   the program: code, data, bss; AMSDOS loads all of it
   ##   ...            free, then the stack (stack_size reserved), which grows
-  ##                  down from jsp_data_start
-  ##   jsp_data_start JSP v0.3.0's tables, up to 0xBFFF (their addresses are
-  ##                  JSP's own, lib/jsp_data.c: the build checks that none is
-  ##                  below jsp_data_start)
+  ##                  down from the start of JSP's tables
+  ##   (JSP)          JSP v0.4.0's tables, up to 0xBFFF, packed for the game's
+  ##                  CPC_MODE: they start at JSP_CPC_DATA_START
+  ##                  (external/jsp/include/jsp_config.h; 0xB0B3 in 1_MONO),
+  ##                  which Makefile-cpc-flat computes from JSP and builds with
+  ##                  as the stack top, REGISTER_SP in main.map (the build
+  ##                  checks that no table is below it)
   ##   0xC000-0xFFFF  screen
   ## The build fails if the program reaches stack_size bytes below the stack
   ## top, or load_limit: AMSDOS's own RAM, which the image must not reach
-  ## (0xA6FC is unverified).
+  ## (0xA6FC is unverified).  load_limit is below the stack in 1_MONO, so it
+  ## bounds the program there; the RAM from it to the stack holds only stack.
   cpc_flat:
     crt_org_code:               0x1200
-    jsp_data_start:             0xA000   # JSP v0.3.0; also the stack top
     stack_size:                 256
     load_limit:                 0xA6FC
   cpc_banked:
@@ -155,7 +160,6 @@ memory_map:
     ## (still RUN"-loads + loadbanks works).  Min is 0x0040 (above the RST/IM1
     ## vectors at 0x0000-0x003F).
     crt_org_code:               0x0200
-    register_sp:                0xBF00   # stack top (page C, grows down)
     ## datasets: compressed source read at dataset_load_base in the paged bank
     ## (= swap_window), decompressed to banked_dataset_base in page C.
     dataset_load_base:          0x4000
@@ -171,15 +175,6 @@ memory_map:
     ## BUILD_MAX_DATASET_SIZE must stay <= 6 KB (TODO: add a build-time
     ## assertion; the doc's old MAXDS~10KB estimate predates bss landing here).
     page_c_data_base:           0x9800
-    ## JSP data block at the top of the 0x4000 swap window (page-B home RAM1).
-    ## The cpc-flat 0x9800-0xBFFF block shifted down 0x4000.  ROTTBL is
-    ## 256-aligned and the block ends at 0x7FFF.
-    jsp_data:
-      bat:                      0x5800
-      ftt:                      0x6000
-      dtt:                      0x6100
-      btt:                      0x6200
-      rottbl:                   0x7200
 
 ##
 ## build configuration
