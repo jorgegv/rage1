@@ -41,7 +41,7 @@ my @HASH_FIELDS = qw(
     conditional_build_features dataset_dependency btile_name_to_index
     sprite_name_to_index screen_name_to_index item_name_to_index
     crumb_type_name_to_index check_custom_function_id action_custom_function_id
-    codeset_functions_by_codeset screen_location
+    codeset_functions_by_codeset screen_location area_location
 );
 
 my @SCALAR_FIELDS = qw(

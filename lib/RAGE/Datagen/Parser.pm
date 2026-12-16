@@ -1049,6 +1049,8 @@ sub read_input_data {
                         map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
+                    # where it was given, for the CPC fit check (#372)
+                    $ctx->{area_location}{ lc( $directive ) } = "$file, line $current_line";
                     add_build_feature( $ctx, 'SCREEN_AREA_' . $directive );
                     next;
                 }
