@@ -231,7 +231,9 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
 // rect are not drawn (no wrap), and the SP1 control codes used by RAGE1 and
 // its games are handled: 13 (carriage return), 16 n (ink), 19 n (bright),
 // 22 r c (AT, relative to the rect).  Other codes < 32 are ignored.
-// On CPC the rect is moved by CPC_SCREEN_POSITION (#347) as gfx_tile_put is.
+// On CPC the rect is moved by CPC_SCREEN_POSITION (#347) as gfx_tile_put is,
+// and the colour codes 16 and 19 are read and do nothing: they change
+// ctx->attr, which jsp_tile_put ignores there (#344).
 //
 // Implemented below in asm to keep it small (the 128K JSP build has little
 // room left below 0xC000).  Equivalent C:
