@@ -570,12 +570,17 @@ vcpc( 'B-23 cpc-flat program past load_limit', { 'main.map' => sub { s/\$66E3/\$
 vcpc( 'B-23 cpc-flat JSP table below the stack top', { 'main.map' => sub { s/\$BA00/\$9000/ } }, 'B-23' );
 vcpc( 'B-23 cpc-flat no REGISTER_SP', { 'main.map' => sub { s/^REGISTER_SP.*\n//m } }, 'B-20', 'B-23' );
 vcpc( 'B-23 cpc-flat no main.map', { 'main.map' => undef }, 'B-20', 'B-23' );
+vcpc( 'B-23 cpc-flat JSP build without REGISTER_SP nor JSP tables', { 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg } }, 'B-20', 'B-23' );
+vcpc( 'B-23 cpc-flat JSP build without a JSP table', { 'main.map' => sub { s/^_jsp_dtt.*\n//m } }, 'B-23' );
 {
-    # a build without JSP (cpc-hello, #374): no REGISTER_SP, no JSP tables
-    my $dir = tree( \%tcpc, 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg } );
-    verdicts( 'B-23 cpc-flat without JSP', $dir, [ '-l', "$dir/build.log" ], want( [ qw( B-02 B-23 ) ] ) );
-    $dir = tree( \%tcpc, 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg; s/\$66E3/\$A700/ } );
-    verdicts( 'B-23 cpc-flat without JSP past load_limit', $dir, [ '-l', "$dir/build.log" ], want( [ qw( B-02 B-23 ) ], 'B-23' ) );
+    # a build without JSP (cpc-hello, #374, #377): no JSP in features.h, no
+    # REGISTER_SP, no JSP tables, no jspdata row in the report
+    my %nojsp = ( 'build/generated/features.h' => sub { s/SPRITE_ENGINE_JSP/SPRITE_ENGINE_SP1/ },
+                  'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg },
+                  'mem.log' => sub { s/^  (noload|stack|jspdata) .*\n//mg; s/^(  free .*\n)/$1  firmware      \$a6fc  \$bfff   6404\n/m } );
+    vcpc( 'cpc-flat without JSP consistent', \%nojsp );
+    vcpc( 'B-23 cpc-flat without JSP past load_limit', { %nojsp, 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg; s/\$66E3/\$A700/ } }, 'B-23' );
+    vcpc( 'B-20 cpc-flat without JSP, a jspdata row', { %nojsp, 'mem.log' => sub { } }, 'B-20' );
 }
 vcpc( 'B-20 cpc-flat jspdata row elsewhere', { 'mem.log' => sub { s/\$b0b3/\$a000/ } }, 'B-20' );
 vcpc( 'B-20 cpc-flat ZX report', { 'mem.log' => $mem }, 'B-20' );
