@@ -372,10 +372,10 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [x] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use (#341: b35463a6)
 - [x] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO` (#342: b35463a6)
 - [x] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged (#343: b35463a6)
-- [ ] 2.7 Text on CPC: firmware font copied from the lower ROM at boot (a font file if that proves impractical), glyph registration, print path with colour codes ignored (#344)
+- [x] 2.7 Text on CPC: firmware font copied from the lower ROM at boot (a font file if that proves impractical), glyph registration, print path with colour codes ignored (#344: 372079da)
 - [x] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC (#345: b35463a6)
 - [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired (#346: minimal_jsp on cpc464 merged b35463a6; retiring `minimal_cpc` waits for the owner)
-- [ ] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting (#347)
+- [x] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting (#347: 372079da)
 - [ ] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348)
 - [ ] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349)
 
@@ -383,8 +383,8 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 
 Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
-- [ ] 3.1 The branch's mode 1 packer checked byte for byte against JSP v0.3.0's `gfxgen.pl --platform cpc --mode 1` (its old tests name a tool that no longer exists) (#350)
-- [ ] 3.2 Cell-size-aware btile dedupe for 16-byte cells (#351)
+- [x] 3.1 The branch's mode 1 packer checked byte for byte against JSP v0.3.0's `gfxgen.pl --platform cpc --mode 1` (its old tests name a tool that no longer exists) (#350: 0285b573)
+- [x] 3.2 Cell-size-aware btile dedupe for 16-byte cells (#351: 0285b573)
 - [ ] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper (#352)
 - [ ] 3.4 Character set expanded to 16-byte glyphs (#353)
 - [ ] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354)

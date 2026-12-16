@@ -273,15 +273,17 @@ sub lists_match {
 }
 
 # returns the number of overlap bytes between the end of @$left and the
-# beginning of @$right - @$left and @$right must both have 8 elements
+# beginning of @$right - @$left and @$right must both have $cs (the cell size,
+# default 8) elements
 sub max_length_match {
-    my ( $left, $right ) = @_;
-    if ( ( scalar( @$left ) != 8 ) or ( scalar( @$right ) != 8 ) ) {
-        die "should have length 8!\n";
+    my ( $left, $right, $cs ) = @_;
+    $cs //= 8;
+    if ( ( scalar( @$left ) != $cs ) or ( scalar( @$right ) != $cs ) ) {
+        die "should have length $cs!\n";
     }
-    foreach my $i ( 0 .. 7 ) {
-        if ( lists_match( [ @$left[ $i .. 7 ] ], [ @$right[ 0 .. ( 7 - $i ) ] ] ) ) {
-            return ( 8 - $i );
+    foreach my $i ( 0 .. $cs - 1 ) {
+        if ( lists_match( [ @$left[ $i .. $cs - 1 ] ], [ @$right[ 0 .. ( $cs - 1 - $i ) ] ] ) ) {
+            return ( $cs - $i );
         }
     }
     return 0;
@@ -290,12 +292,14 @@ sub max_length_match {
 # args:
 #   offsets: listref of offsets into the uncompressed arena (normally multiples of 8)
 #   arena: listref of cell byte data
+#   cs: cell size in bytes (optional, default 8)
 # returns: a 2 element list (offsets, arena)
 #   comp_offsets: listref of offsets into the compressed arena in the same order as the original ones
 #   comp_arena: listref of deduplicated cell byte data
 #
 sub btile_deduplicate_arena_algo2 {
-    my ( $offsets, $arena ) = @_;
+    my ( $offsets, $arena, $cs ) = @_;
+    $cs //= 8;
 
     my @new_arena;
     my @new_offsets;
@@ -304,7 +308,7 @@ sub btile_deduplicate_arena_algo2 {
     my %byte_sequence_pos;
 
     foreach my $offset ( @$offsets ) {
-        my $cell_bytes = [ @$arena[ $offset .. ( $offset + 7 ) ] ];
+        my $cell_bytes = [ @$arena[ $offset .. ( $offset + $cs - 1 ) ] ];
         my $cell_hash = cell_hash( $cell_bytes );
         if ( not defined( $byte_sequence_pos{ $cell_hash } ) ) {
             my $cur_index = scalar( @new_arena );	# save current pointer
@@ -320,8 +324,9 @@ sub btile_deduplicate_arena_algo2 {
 
             # see if some bytes match the end of the arena
             my $max_length_match = max_length_match(
-                [ @new_arena[ ( $cur_index - 8 ) .. ( $cur_index - 1 ) ] ],
-                [ @$cell_bytes ]
+                [ @new_arena[ ( $cur_index - $cs ) .. ( $cur_index - 1 ) ] ],
+                [ @$cell_bytes ],
+                $cs
             );
 
             # set pointer back as needed
@@ -334,17 +339,17 @@ sub btile_deduplicate_arena_algo2 {
             push @new_offsets, $pre_index;
 
             # emit bytes to the arena
-            if ( $max_length_match < 8 ) {
-                push @new_arena, @$cell_bytes[ $max_length_match .. 7 ];
+            if ( $max_length_match < $cs ) {
+                push @new_arena, @$cell_bytes[ $max_length_match .. $cs - 1 ];
             } else {
-                die "should never be greater than 8!\n";
+                die "should never be greater than $cs!\n";
             }
 
             # save all the new cell hashes that we have due to appending N
             # non-matched bytes to the arena
-            if ( $cur_index >= 8 ) {
-                foreach my $i ( ( $cur_index - 8 ) .. ( $cur_index - $max_length_match ) ) {
-                    my $hash = cell_hash( [ @new_arena[ $i .. ( $i + 7 ) ] ] );
+            if ( $cur_index >= $cs ) {
+                foreach my $i ( ( $cur_index - $cs ) .. ( $cur_index - $max_length_match ) ) {
+                    my $hash = cell_hash( [ @new_arena[ $i .. ( $i + $cs - 1 ) ] ] );
                     $byte_sequence_pos{ $hash } = $i;
                     }
             }
@@ -681,11 +686,12 @@ sub jigsaw_dedupe {
 #   comp_offsets: listref of offsets into the compressed arena in the same order as the original ones
 #   comp_arena: listref of deduplicated cell byte data
 sub btile_deduplicate_arena_jigsaw {
-    my ( $cell_offsets, $arena ) = @_;
+    my ( $cell_offsets, $arena, $cs ) = @_;
+    $cs //= 8;
 
-    # first, prepare all the initial 8-byte sequences
+    # first, prepare all the initial $cs-byte sequences
     # @sequences is a list of listrefs
-    my @sequences = map { [ @$arena[ $_ .. $_ + 7 ] ] } @$cell_offsets;
+    my @sequences = map { [ @$arena[ $_ .. $_ + $cs - 1 ] ] } @$cell_offsets;
 
     # apply algorithm until no changes (stage 2)
     my $new_sequences = \@sequences;
@@ -702,10 +708,10 @@ sub btile_deduplicate_arena_jigsaw {
     my @comp_arena;
     push @comp_arena, map { @$_ } @$new_sequences;
 
-    # now create the 8-byte sequence index
+    # now create the $cs-byte sequence index
     my %sequence_index;
-    foreach my $index ( 0 .. scalar( @comp_arena ) - 8 ) {
-        my $cell_hash = cell_hash( [ @comp_arena[ $index .. $index + 7 ] ] );
+    foreach my $index ( 0 .. scalar( @comp_arena ) - $cs ) {
+        my $cell_hash = cell_hash( [ @comp_arena[ $index .. $index + $cs - 1 ] ] );
         $sequence_index{ $cell_hash } = $index;
     }
 
@@ -722,6 +728,8 @@ sub btile_deduplicate_arena_jigsaw {
 # args:
 #   offsets: listref of offsets into the uncompressed arena (normally multiples of 8)
 #   arena: listref of cell byte data
+#   cs: cell size in bytes (optional, default 8: ZX and CPC mode 1 mono; 16
+#       in CPC mode 1)
 # returns: a 2 element list (offsets, arena)
 #   comp_offsets: listref of offsets into the compressed arena in the same order as the original ones
 #   comp_arena: listref of deduplicated cell byte data
@@ -729,17 +737,17 @@ sub btile_deduplicate_arena_jigsaw {
 # Applies all known algorithms and returns the data from the one with best results
 
 sub btile_deduplicate_arena_best {
-    my ( $offsets, $arena ) = @_;
+    my ( $offsets, $arena, $cs ) = @_;
 
     my @results;
 
-    my ( $algo2_offsets, $algo2_arena ) = btile_deduplicate_arena_algo2( $offsets, $arena );
+    my ( $algo2_offsets, $algo2_arena ) = btile_deduplicate_arena_algo2( $offsets, $arena, $cs );
     push @results, { 'offsets' => $algo2_offsets, 'arena' => $algo2_arena };
 
 #    my ( $algo4_offsets, $algo4_arena ) = btile_deduplicate_arena_algo4( $offsets, $arena );
 #    push @results, { 'offsets' => $algo4_offsets, 'arena' => $algo4_arena };
 
-    my ( $algo5_offsets, $algo5_arena ) = btile_deduplicate_arena_jigsaw( $offsets, $arena );
+    my ( $algo5_offsets, $algo5_arena ) = btile_deduplicate_arena_jigsaw( $offsets, $arena, $cs );
     push @results, { 'offsets' => $algo5_offsets, 'arena' => $algo5_arena };
 
     my @sorted = sort { scalar( @{ $a->{'arena'} } ) <=> scalar( @{ $b->{'arena'} } ) } @results;

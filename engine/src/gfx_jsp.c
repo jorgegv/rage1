@@ -54,22 +54,122 @@ void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall {
     cpct_setBorder( _cpc_ink[ color & 0x07 ] );
 }
 
+// The font (#344).  JSP has none on the CPC, so the firmware's is copied
+// from the lower ROM: 256 chars at 0x3800, 8 bytes each, top row first,
+// leftmost pixel in bit 7 (the same in the 464, 664 and 6128 ROMs), which
+// is a 1 bpp cell as CPC_MODE1_MONO draws it.  Chars 33-127 are copied to
+// RAM and registered, so that 32-127 start as a ROM font as on ZX (32 is
+// JSP's blank cell).
+#define CPC_FONT_FIRST          33
+#define CPC_FONT_CHARS          ( 128 - CPC_FONT_FIRST )
+static uint8_t _cpc_font[ CPC_FONT_CHARS * 8 ];
+
+// the gate array's mode and ROM byte, both ROMs off (cpct_video.asm)
+extern uint8_t cpct_mode_rom_status;
+
+// Copies the font with the lower ROM paged in and interrupts off.  While
+// the ROM is in, 0x0000-0x3FFF reads the ROM, where the code may be: the
+// copy runs from the stack, above 0x4000 in the CPC memory maps.
+// fastcall: L = cpct_mode_rom_status
+#pragma save
+// disable "unreferenced function argument" warning
+#pragma disable_warning 85
+static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
+    __asm
+    ld a,i                  ;; P/V = IFF2
+    push af
+    di
+    ld a,l                  ;; a = the mode byte, both ROMs off
+    ld hl,-cpcf_len
+    add hl,sp
+    ld sp,hl                ;; cpcf_len bytes on the stack
+    ex de,hl
+    push de
+    ld hl,cpcf_code
+    ld bc,cpcf_len
+    ldir                    ;; the copy code to them
+    pop hl                  ;; hl = the copy code on the stack
+    ld c,a
+    res 2,c                 ;; c = the mode byte, lower ROM on
+    ld de,__cpc_font
+    call cpcf_jphl
+    ld hl,cpcf_len
+    add hl,sp
+    ld sp,hl
+    pop af
+    ret po                  ;; interrupts were off
+    ei
+    ret
+cpcf_jphl:
+    jp (hl)
+cpcf_code:
+    ld b,0x7f
+    out (c),c               ;; lower ROM on
+    ld hl,0x3800 + 8 * CPC_FONT_FIRST
+    ld bc,8 * CPC_FONT_CHARS
+    ldir
+    ld b,0x7f
+    out (c),a               ;; lower ROM off
+    ret
+cpcf_end:
+    defc cpcf_len = cpcf_end - cpcf_code
+    __endasm;
+}
+#pragma restore
+
+// the whole CPC screen, in its own cells
+static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
+
 // Mode 1, and the two pens of CPC_MODE1_MONO from the game's default
 // attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
 // BRIGHT for both.  All set before the first redraw, which paints every cell
-// of the 40x25 grid (the whole visible screen).
+// of the 40x25 grid (the whole visible screen, also the cells outside the
+// game's when CPC_SCREEN_POSITION moves it).
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
+    uint8_t ch;
     (void) bg_char;
     cpct_setVideoMode( 1 );
     cpct_setPALColour( 0, _cpc_ink[ bright + ( ( bg_attr >> 3 ) & 0x07 ) ] );
     cpct_setPALColour( 1, _cpc_ink[ bright + ( bg_attr & 0x07 ) ] );
     gfx_set_border( GFX_BLACK );
     jsp_init( (uint8_t *)_blank_tile, bg_attr );
+    _cpc_copy_rom_font( cpct_mode_rom_status );
+    for ( ch = CPC_FONT_FIRST; ch < 128; ch++ )
+        jsp_tile_register( ch, &_cpc_font[ ( ch - CPC_FONT_FIRST ) * 8 ] );
     jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
-    gfx_invalidate( &full_screen );
+    jsp_invalidate_rect( &_cpc_screen );
     gfx_update();
 }
+
+#ifdef GFX_JSP_SCREEN_MOVED
+// CPC_SCREEN_POSITION (#347): rects and positions given to JSP in CPC
+// screen cells, the game's moved by GFX_JSP_ROW0, GFX_JSP_COL0 (gfx_jsp.h)
+
+// rect in CPC screen cells
+static void _cpc_rect( struct jsp_rect *dst, gfx_rect_t *src ) {
+    dst->row    = src->row + GFX_JSP_ROW0;
+    dst->col    = src->col + GFX_JSP_COL0;
+    dst->width  = src->width;
+    dst->height = src->height;
+}
+
+// for the calls that read the rect only while they run
+static struct jsp_rect _rect;
+
+void gfx_jsp_invalidate( gfx_rect_t *rect ) __z88dk_fastcall {
+    _cpc_rect( &_rect, rect );
+    jsp_invalidate_rect( &_rect );
+}
+
+void gfx_jsp_clear_rect( gfx_rect_t *rect, gfx_attr_t attr, uint8_t ch, uint8_t flags ) {
+    _cpc_rect( &_rect, rect );
+    jsp_clear_rect( &_rect, attr, ch, flags );
+}
+
+// JSP keeps a sprite's clip rect and reads it at every redraw: one per sprite
+static struct jsp_rect _sprite_clip[ GFX_JSP_MAX_SPRITES ];
+#endif // GFX_JSP_SCREEN_MOVED
 
 #else // ZX
 
@@ -113,6 +213,20 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
         jsp_sprite_park( s );
         return;
     }
+#ifdef GFX_JSP_SCREEN_MOVED
+    {
+        // the sprite's slot: s->clip once set, else (NULL: the first
+        // move since jsp_sprite_alloc, which clears it) found by its index,
+        // a 16-bit division done once per sprite
+        struct jsp_rect *c = s->clip;
+        if ( c == NULL )
+            c = &_sprite_clip[ s - _sprite_pool ];
+        _cpc_rect( c, clip );
+        clip = c;
+        x += GFX_JSP_COL0 * 8;
+        y += GFX_JSP_ROW0 * 8;
+    }
+#endif
     jsp_sprite_set_clip( s, clip );
     jsp_move_sprite_mask2_frame( s, frame, x, y );
 }
@@ -122,6 +236,9 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
 // rect are not drawn (no wrap), and the SP1 control codes used by RAGE1 and
 // its games are handled: 13 (carriage return), 16 n (ink), 19 n (bright),
 // 22 r c (AT, relative to the rect).  Other codes < 32 are ignored.
+// On CPC the rect is moved by CPC_SCREEN_POSITION (#347) as gfx_tile_put is,
+// and the colour codes 16 and 19 are read and do nothing: they change
+// ctx->attr, which jsp_tile_put ignores there (#344).
 //
 // Implemented below in asm to keep it small (the 128K JSP build has little
 // room left below 0xC000).  Equivalent C:
@@ -231,10 +348,16 @@ gjps_char:
     dec hl
     ld a,b
     add a,(hl)
+#ifdef GFX_JSP_SCREEN_MOVED
+    add a,GFX_JSP_ROW0
+#endif
     ld b,a                  ;; b = clip row + row
     inc hl
     ld a,e
     add a,(hl)
+#ifdef GFX_JSP_SCREEN_MOVED
+    add a,GFX_JSP_COL0
+#endif
     ld e,a                  ;; e = clip col + col
     ld l,d
     ld h,0

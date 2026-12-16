@@ -13,7 +13,8 @@ package RAGE::AssetBackend::CPCMode1;
 ## RAGE::AssetBackend::CPCMode1 — Amstrad CPC mode-1 asset-generation backend
 ## (Task 5).  Produces JSP-CPC mode-1 (2bpp, 16 bytes/cell) sprite frame bytes
 ## from a sprite's ASCII PIXELS/MASK, using the RAGE::CPCGfx packing core
-## (copied/adapted from JSP's cpcgfx.pl).  Byte format kept JSP-compatible.
+## (copied/adapted from JSP's gfxgen.pl --platform cpc).  Byte format kept
+## JSP-compatible: tests/tools/T-cpcgfx-01.t.
 ##
 ## NOTE: ZX-side correctness is verified now (byte-identical gate); the CPC
 ## frame layout / stride is verified end-to-end at R9 (build minimal_cpc on
@@ -74,7 +75,7 @@ sub _collapse {
 # Build the flat sprite data-byte array + per-frame start offsets.  Each frame
 # is packed independently (column-major, mask2 interleaved, 8 transparent
 # pre-rows + 8-line inter-column gap = the RAGE1/JSP sub-cell-Y layout); the
-# frame pointer points PAST the pre-rows (at the body), like cpcgfx.pl's label.
+# frame pointer points PAST the pre-rows (at the body), like gfxgen.pl's label.
 sub sprite_frame_data {
     my ( $self, $sprite ) = @_;
     my $rows   = $sprite->{'rows'};
