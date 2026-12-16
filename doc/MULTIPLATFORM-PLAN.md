@@ -392,6 +392,7 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 - [x] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354: ca0bb948; pixel in PIXELS+MASK follow-up #373)
 - [ ] 3.7 Follow-up (D19): datagen checks that every `*_AREA` fits inside the `CPC_SCREEN_POSITION` game area (#372)
 - [ ] 3.8 Follow-up (D20): a pixel set in both PIXELS and MASK is ink in `1_MONO` as on ZX, an error in `CPC_MODE 1` (#373)
+- [ ] 3.9 Follow-up (owner, 2026-12-16): CPC/ZX test-game lists chosen by each game's `PLATFORM`, not by name (#375)
 - [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355)
 
 ### Phase 4: complete engine on 64K CPC (L)
@@ -492,6 +493,7 @@ Numbers are kept from draft 1.
 | D20 | Pixel set in both PIXELS and MASK on CPC (owner, 2026-12-16) | `1_MONO` follows ZX (drawn in ink: graphic bit packed too); `CPC_MODE 1` datagen rejects it (bg pen OR sprite pen would give a third colour) |
 | D21 | CPC colour defaults (owner, 2026-12-16) | Mono pens from `DEFAULT_BG_ATTR`; mode 1: automatic palette without `CPC_PALETTE`, one pen per sprite, text in `DEFAULT_BG_ATTR`, `CPC_COLOR_MAP` maps to firmware colours |
 | D22 | Mode 1 test game (owner, 2026-12-16) | A new game dir (`games/minimal_jsp_cpc_mode1`, PLATFORM cpc464, CPC_MODE 1, PNG art) with tier B and C coverage, in 3.6; tier C stays required in `make test` (cap32 + Xvfb) |
+| D23 | Interim maps and defaults (owner, 2026-12-16) | cpc-banked keeps JSP's tables at the top of page C with the stack below them until spike 5.1 decides the 128K map; the RAM between `load_limit` and the stack stays stack-only (revisit in phase 7); the mode 1 test game prints a line of text so tier C covers the 4-colour font |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
