@@ -104,30 +104,35 @@ void my_menu_screen(void) {
             gfx_update();
             game_state.controller.keys.up = input_capture_scancode();
             audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key DOWN: " );
             gfx_update();
             game_state.controller.keys.down = input_capture_scancode();
             audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key LEFT: " );
             gfx_update();
             game_state.controller.keys.left = input_capture_scancode();
             audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key RIGHT:" );
             gfx_update();
             game_state.controller.keys.right = input_capture_scancode();
             audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key FIRE: " );
             gfx_update();
             game_state.controller.keys.fire = input_capture_scancode();
             audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx, "\x16\x13\x06 Selection: " );
