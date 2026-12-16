@@ -376,7 +376,7 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [x] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC (#345: b35463a6)
 - [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired (#346: minimal_jsp on cpc464 merged b35463a6; retiring `minimal_cpc` waits for the owner)
 - [x] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting (#347: 372079da)
-- [ ] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348)
+- [x] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348: e4a68dd7; tier C = `make test-cpc`)
 - [ ] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349)
 
 ### Phase 3: 4-colour mode 1 (M)
