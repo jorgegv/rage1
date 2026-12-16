@@ -3054,10 +3054,11 @@ run under `tests/integration/`; all use the boot capture and verdict of
   loop `controller.type` is the selected one, and holding RIGHT through that
   controller only (`joystick 1` bit 0; key 7; key L, which the default keys
   do not use) changes the hero's x within 150 frames (it took 1-3 frames).
-  Keys 1-5 are not used for the redefinition: the game's
+  Keys 1-5 were not used for the redefinition: the game's
   `capture_key_scancode()` (`games/default*/game_src/kbd.c`, game code, not
-  engine) indexes its row table with 0 for that row and its `djnz` then loops
-  256 times. Each key is released at the `beeper_play_fx()` that follows it,
+  engine) indexed its row table with 0 for that row and its `djnz` then looped
+  256 times (fixed by #362: `input_capture_scancode()` reads the row's port
+  where its scan stopped). Each key is released at the `beeper_play_fx()` that follows it,
   4 frames before the next `in_pause()`, which would return at once with a
   key still down.
 - **References**: made from container builds (§3.10). `default_jsp` uses the
