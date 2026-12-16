@@ -11,8 +11,8 @@ Both targets render with the **JSP** sprite library (not SP1) and run a
 RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR). All addresses below are
 sourced from the build: cpc-banked from `etc/rage1-config.yml`
 (`memory_map.cpc_banked`, injected via `yq`); cpc-flat from the same file
-(`memory_map.cpc_flat`) + `external/jsp/lib/jsp_data.c` (the `JSP_TARGET_CPC`
-table block).
+(`memory_map.cpc_flat`) + `external/jsp/include/jsp_config.h` (the
+`JSP_TARGET_CPC` table block, `JSP_CPC_*_ADDR`).
 
 Region names used throughout the CPC bring-up project:
 
@@ -28,13 +28,20 @@ Region names used throughout the CPC bring-up project:
 
 ## cpc-flat (CPC 464/664) — flat 64 KB, no banking: map F1
 
-Map F1 of `doc/MULTIPLATFORM-PLAN.md` §5.1 (#340), with JSP v0.3.0. Its numbers
-are in `etc/rage1-config.yml`, `memory_map.cpc_flat`: `Makefile-cpc-flat`
+Map F1 of `doc/MULTIPLATFORM-PLAN.md` §5.1 (#340), with JSP v0.4.0 (#369). Its
+numbers are in `etc/rage1-config.yml`, `memory_map.cpc_flat`, except the
+stack top: JSP packs its tables for the built mode, and `Makefile-cpc-flat`
+takes their start from JSP (`JSP_CPC_DATA_START`, evaluated for the game's
+`CPC_MODE` with the host preprocessor) as the stack top. `Makefile-cpc-flat`
 passes the code origin and the stack top to z88dk, and checks the link map
-against them (`tools/check-cpc-flat-map.sh`); `make mem` reports it
+against them (`tools/check-cpc-flat-map.sh`, which reads the stack top as
+`REGISTER_SP` in the map); `make mem` reports it
 (`tools/mem-summary-cpc464.sh`). Both ROMs off after boot; AMSDOS loads the
-whole program (code, data and bss) and no firmware call is made after
-`jsp_init()`.
+whole program (code, data and bss) and no firmware call is made after the
+startup moves the stack (z88dk's CPC startup makes its firmware calls before
+it).
+
+The map in `CPC_MODE` `1_MONO`, the only mode so far:
 
 ```
 0x0000 ┌────────────────────────────────────────────────┐
@@ -44,13 +51,14 @@ whole program (code, data and bss) and no firmware call is made after
 0x1200 ├────────────────────────────────────────────────┤  crt_org_code
        │ program: code + rodata + data + bss            │
        │  ... free ...                                  │
-       │  ... stack grows DOWN from 0xA000 ...          │  stack_size (256) kept
-0xA000 ├────────────────────────────────────────────────┤  jsp_data_start = stack top
-       │ JSP v0.3.0 tables (lib/jsp_data.c):            │
-       │   FTT    0xA000                                │
-       │   DTT    0xA100                                │
-       │   BTT    0xA200                                │
-       │   ROTTBL 0xB200-0xBFFF (Mode 2 size)           │
+0xA6FC ├────────────────────────────────────────────────┤  load_limit
+       │  ... stack grows DOWN from 0xB0B3 ...          │  stack_size (256) kept
+0xB0B3 ├────────────────────────────────────────────────┤  stack top = JSP block start
+       │ JSP v0.4.0 tables (include/jsp_config.h):      │
+       │   BTT    0xB0B3-0xB882                         │
+       │   FTT    0xB883-0xB8FF                         │
+       │   DTT    0xB983-0xB9FF                         │
+       │   ROTTBL 0xBA00-0xBFFF                         │
 0xC000 ├────────────────────────────────────────────────┤
        │ SCREEN RAM (CRTC)                              │
 0xFFFF └────────────────────────────────────────────────┘
@@ -61,16 +69,21 @@ whole program (code, data and bss) and no firmware call is made after
 | `0x0000-0x003F` | Z80 restart/IM1 vectors. `0x0038` = `jp rage1_cpc_isr`.        |
 | `0x0040-0x11FF` | Unused (z88dk's default gap; map F2 would use it).             |
 | `0x1200-…`      | The program, contiguous from `crt_org_code`.                   |
-| `…-0x9FFF`      | Free; the stack grows down into here from `0xA000`.            |
-| `0xA000-0xBFFF` | JSP's tables. In Mode 1 they use about 3.8 KB of the 8 KB.     |
+| `…-0xA6FB`      | Free, up to `load_limit`.                                      |
+| `0xA6FC-0xB0B2` | AMSDOS's RAM while loading: only the stack can use it.         |
+| `0xB0B3-0xBFFF` | JSP's tables, packed for Mode 1 (3,917 bytes).                 |
 | `0xC000-0xFFFF` | Screen RAM.                                                    |
 
 The build fails if the program reaches the 256 bytes kept for the stack, or
 `load_limit` (`0xA6FC`, unverified: where AMSDOS's own RAM is believed to
-start), or if a JSP table is below `jsp_data_start`. There is no heap:
-z88dk's classic CPC startup puts its heap limit (`0xA600`) and its floating
-point accumulator (`0xA680`) inside JSP's block, so a CPC game must not use
-`malloc` nor floats.
+start), or if a JSP table is below the stack top. In `1_MONO` `load_limit`
+is the bound: the program can grow up to it, and the RAM above it is left to
+the stack. There is no heap: z88dk's classic CPC startup puts its heap limit
+(`0xA600`) and its floating point accumulator (`0xA680`) at fixed addresses,
+in the program image or JSP's block depending on the mode and the program
+size, and its floats call the firmware, which JSP's block overwrites; so a
+CPC game must not use `malloc` nor floats, and neither links (no heap, no
+maths library).
 
 ---
 

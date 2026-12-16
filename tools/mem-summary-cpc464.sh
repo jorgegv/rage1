@@ -5,8 +5,10 @@
 # cpc464 build. Do NOT add detection logic here.
 #
 # The map is etc/rage1-config.yml, memory_map.cpc_flat: the program from
-# crt_org_code, free RAM, the stack down from jsp_data_start, JSP's tables
-# from jsp_data_start to 0xBFFF, the screen at 0xC000.
+# crt_org_code, free RAM up to load_limit or the stack, whichever is lower,
+# then (noload) RAM the loaded image cannot reach, which only the stack can
+# use, the stack down from REGISTER_SP (main.map), JSP's tables from
+# REGISTER_SP to 0xBFFF, the screen at 0xC000.
 
 MAIN_MAP=main.map
 
@@ -29,9 +31,11 @@ CODE_START=$( sym __CODE_head )
 DATA_START=$( sym __DATA_head )
 BSS_START=$( sym __BSS_head )
 END=$( sym __BSS_END_tail )
-JSP_START=$( cfg jsp_data_start )
+JSP_START=$( sym REGISTER_SP )
 STACK_SIZE=$( cfg stack_size )
 STACK_START=$(( JSP_START - STACK_SIZE ))
+LOAD_LIMIT=$( cfg load_limit )
+TOP=$(( LOAD_LIMIT < STACK_START ? LOAD_LIMIT : STACK_START ))
 JSP_END=$(( 0xC000 ))
 
 echo
@@ -45,11 +49,12 @@ row startup $START $CODE_START
 row code $CODE_START $DATA_START
 row data $DATA_START $BSS_START
 row bss $BSS_START $END
-row free $END $STACK_START
+row free $END $TOP
+[ $TOP -lt $STACK_START ] && row noload $TOP $STACK_START
 row stack $STACK_START $JSP_START
 row jspdata $JSP_START $JSP_END
 echo
 
 printf "$GREEN  PROGRAM (loaded image)     %6d  $RESET\n" $(( END - START ))
-printf "$RED  FREE                       %6d  $RESET\n" $(( STACK_START - END ))
+printf "$RED  FREE                       %6d  $RESET\n" $(( TOP - END ))
 echo

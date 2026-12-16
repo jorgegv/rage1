@@ -3,19 +3,20 @@
 # check-cpc-flat-map.sh: checks a cpc-flat link map against memory map F1
 # (etc/rage1-config.yml, memory_map.cpc_flat; #340)
 #
-# Usage: check-cpc-flat-map.sh <map> <crt_org_code> <jsp_data_start> <stack_size> <load_limit>
+# Usage: check-cpc-flat-map.sh <map> <crt_org_code> <stack_size> <load_limit>
 #
 # The program, __head .. __BSS_END_tail (code, data and bss: the image
 # AMSDOS loads), must start at crt_org_code, end below load_limit, and leave
-# stack_size bytes below the stack top, jsp_data_start.  JSP's tables
-# (_jsp_ftt, _jsp_dtt, _jsp_btt, _jsp_rottbl, at JSP's own addresses) must
-# not be below jsp_data_start.  Exits 1 on any failure.
+# stack_size bytes below the stack top, REGISTER_SP in the map (the start of
+# JSP's data block, #369).  JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt,
+# _jsp_rottbl, at JSP's own addresses) must not be below the stack top.
+# Exits 1 on any failure.
 
 set -uo pipefail
 
-[ $# -eq 5 ] || { echo "usage: $0 <map> <crt_org_code> <jsp_data_start> <stack_size> <load_limit>" >&2; exit 1; }
+[ $# -eq 4 ] || { echo "usage: $0 <map> <crt_org_code> <stack_size> <load_limit>" >&2; exit 1; }
 MAP="$1"
-ORG=$(( $2 )); JSP=$(( $3 )); STACK=$(( $4 )); LIMIT=$(( $5 ))
+ORG=$(( $2 )); STACK=$(( $3 )); LIMIT=$(( $4 ))
 
 [ -f "$MAP" ] || { echo "  ERROR: no map file $MAP"; exit 1; }
 
@@ -32,15 +33,17 @@ err() { echo "  ERROR: $*"; fail=1; }
 
 HEAD=$( sym __head ) || exit 1
 END=$( sym __BSS_END_tail ) || exit 1
+JSP=$( sym REGISTER_SP 2>/dev/null ) || { echo "  ERROR: no symbol REGISTER_SP (the stack top) in $MAP"; exit 1; }
 
 [ "$HEAD" -eq "$ORG" ] || err "$( printf 'the program starts at $%04X, not at crt_org_code $%04X' "$HEAD" "$ORG" )"
 [ "$END" -le "$LIMIT" ] || err "$( printf 'the program ends at $%04X, past load_limit $%04X' "$END" "$LIMIT" )"
 [ "$END" -le $(( JSP - STACK )) ] || err "$( printf 'the program ends at $%04X, inside the %d bytes of stack below $%04X' "$END" "$STACK" "$JSP" )"
 for t in _jsp_ftt _jsp_dtt _jsp_btt _jsp_rottbl; do
     A=$( sym "$t" ) || { fail=1; continue; }
-    [ "$A" -ge "$JSP" ] || err "$( printf '%s is at $%04X, below jsp_data_start $%04X' "$t" "$A" "$JSP" )"
+    [ "$A" -ge "$JSP" ] || err "$( printf '%s is at $%04X, below the stack top $%04X' "$t" "$A" "$JSP" )"
 done
 
 [ "$fail" -eq 0 ] || exit 1
-printf '  OK: program $%04X-$%04X, %d bytes free below the stack ($%04X down, %d bytes kept)\n' \
-    "$HEAD" $(( END - 1 )) $(( JSP - STACK - END )) "$JSP" "$STACK"
+TOP=$(( JSP - STACK < LIMIT ? JSP - STACK : LIMIT ))
+printf '  OK: program $%04X-$%04X, %d bytes free below $%04X (load_limit $%04X; stack $%04X down, %d bytes kept)\n' \
+    "$HEAD" $(( END - 1 )) $(( TOP - END )) "$TOP" "$LIMIT" "$JSP" "$STACK"

@@ -908,7 +908,7 @@ exit( $failed ? 1 : 0 );
 ## memory map F1 (etc/rage1-config.yml, memory_map.cpc_flat), checked by
 ## tools/check-cpc-flat-map.sh as the build's section-check-cpc does; B-20
 ## (-m): the report of tools/mem-summary-cpc464.sh, its header, its code row
-## at __CODE_head (main.map) and its jspdata row at jsp_data_start.  The ZX
+## at __CODE_head and its jspdata row at REGISTER_SP (main.map).  The ZX
 ## checks (banks, IM2 table, TAP, loader) do not apply.
 ##
 
@@ -916,7 +916,7 @@ sub cpc_flat_checks {
     b02() if defined $opt{'l'};
 
     my $mm = defined $cfg ? $cfg->{'memory_map'}{'cpc_flat'} : undef;
-    my @keys = qw( crt_org_code jsp_data_start stack_size load_limit );
+    my @keys = qw( crt_org_code stack_size load_limit );
     my @why = (
         ( defined $main_map ? () : "cannot read $dir/main.map" ),
         ( defined $cfg ? () : "cannot read $config" ),
@@ -946,7 +946,7 @@ sub cpc_flat_checks {
             $mem =~ s/\e\[[0-9;]*m//g;    # ANSI colours
             push @fails, "no 'MEMORY USAGE REPORT (CPC 464)' header" if $mem !~ /MEMORY USAGE REPORT \(CPC 464\)/;
             foreach my $r ( [ 'code', sym( $main_map, '__CODE_head' ), '__CODE_head (main.map)' ],
-                            [ 'jspdata', cfg_num( $mm->{'jsp_data_start'} ), 'memory_map.cpc_flat.jsp_data_start' ] ) {
+                            [ 'jspdata', sym( $main_map, 'REGISTER_SP' ), 'REGISTER_SP (main.map)' ] ) {
                 my ( $name, $want, $what ) = @$r;
                 my @start = map { hex } $mem =~ /^\s*$name\s+\$([0-9a-fA-F]{4})\s+\$[0-9a-fA-F]{4}\s+\d+\s*$/mg;
                 if ( @start != 1 ) {

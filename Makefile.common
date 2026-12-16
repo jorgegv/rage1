@@ -235,11 +235,11 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
     JSP_CSRC		:= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(wildcard $(JSP_DIR)/lib/*.c))
     ifeq ($(ZCC_TARGET),+cpc)
         JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/cpc/*.asm)
-        # JSP stack: each CPC Makefile sets JSP_REGISTER_SP from
-        # rage1-config.yml before including this file (cpc-flat:
-        # memory_map.cpc_flat.jsp_data_start, the start of JSP's data block;
-        # cpc-banked: memory_map.cpc_banked.register_sp). 0x9800 is only the
-        # fallback for a Makefile that sets none.
+        # JSP stack: each CPC Makefile sets JSP_REGISTER_SP before including
+        # this file (cpc-flat: the start of JSP's data block for the game's
+        # mode, from JSP's JSP_CPC_DATA_START; cpc-banked:
+        # memory_map.cpc_banked.register_sp in rage1-config.yml). 0x9800 is
+        # only the fallback for a Makefile that sets none.
         JSP_REGISTER_SP	?= 0x9800
         JSP_CPC_MODE	:= CPC_MODE$(shell sed -n 's/^\#define BUILD_FEATURE_CPC_MODE_\([0-9A-Z_]*\)$$/\1/p' $(GENERATED_DIR)/features.h 2>/dev/null)
         JSP_CPC_CFLAGS	:= -DJSP_TARGET_CPC -Ca-DJSP_TARGET_CPC \
