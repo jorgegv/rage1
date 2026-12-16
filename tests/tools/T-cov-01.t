@@ -106,7 +106,11 @@ sub gdata_scan {
             $seen->{"$state $kw $_"} = 1 for $rest =~ /(?:^|\s)([A-Z][A-Z0-9_]*)=/g;
         }
         if ( $state eq 'NONE' ) {
-            if ( $kw =~ /^BEGIN_(\w+)$/ ) { $state = $1 } elsif ( $kw eq 'PATCH_SCREEN' ) { $state = 'SCREEN' }
+            if ( $kw =~ /^(?:BEGIN|PATCH)_(\w+)$/ ) { $state = $1 }
+        } elsif ( $state eq 'GAME_CONFIG' and $kw eq 'BEGIN_CPC_COLOR_MAP' ) {
+            $state = 'CPC_COLOR_MAP';	# the one block inside another
+        } elsif ( $state eq 'CPC_COLOR_MAP' and $kw eq 'END_CPC_COLOR_MAP' ) {
+            $state = 'GAME_CONFIG';
         } elsif ( $kw =~ /^END_/ ) {
             $state = 'NONE';
         }
@@ -134,9 +138,9 @@ sub anchors { my $n = () = $_[0] =~ /\^(?:\\s[*+?]?)?\(?[A-Z][A-Z0-9_]/g; return
 my ( %dg_kw, @dg_errors );
 my $seen = 0;
 # datagen's code: tools/datagen.pl and its modules, lib/RAGE/Datagen/*.pm
-# (read_input_data is in Parser.pm; ColorTokens.pm matches colour value
-# tokens, FG_*/BG_*, not gdata lines)
-for my $file ( "$root/tools/datagen.pl", grep { !m{/ColorTokens\.pm$} } find_files( "$root/lib/RAGE/Datagen", qr/\.pm$/ ) ) {
+# (read_input_data is in Parser.pm; ColorTokens.pm and CpcColours.pm match
+# colour value tokens, FG_*/BG_* and INK_*/PAPER_*, not gdata lines)
+for my $file ( "$root/tools/datagen.pl", grep { !m{/(ColorTokens|CpcColours)\.pm$} } find_files( "$root/lib/RAGE/Datagen", qr/\.pm$/ ) ) {
     my $name = $file =~ s{^\Q$root\E/}{}r;
     my ( $in, $state, $n ) = ( 0, undef, 0 );
     for my $l ( slurp_lines( $file ) ) {

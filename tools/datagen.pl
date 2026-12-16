@@ -63,6 +63,7 @@ use RAGE::Datagen::Dependencies qw(
     derive_cpc_audio_backend_features
 );
 use RAGE::Datagen::Parser qw( read_input_data );
+use RAGE::Datagen::CpcColours qw( cpc_colours );
 
 use Data::Dumper;
 use List::MoreUtils qw( zip uniq );
@@ -176,8 +177,10 @@ my $ctx = RAGE::Datagen::Context->new(
 
 # Task 5: per-platform asset-generation backend (memoised). ZX is the default /
 # first backend (byte-identical to the pre-refactor output); CPC platforms get
-# the one of their CPC_MODE (1_MONO: the ZX one). Selected from the PLATFORM
-# build features.
+# the one of their CPC_MODE (1_MONO: the ZX one; 1: the mode 1 one, with the
+# game's colours, #352). Selected from the PLATFORM build features.  First
+# called when the BTiles are generated, after every .gdata file (overlays
+# included) is read, so CPC_MODE and the colours are final.
 my $_asset_backend;
 sub asset_backend {
     my $ctx = shift;
@@ -186,7 +189,8 @@ sub asset_backend {
               || is_build_feature_enabled( $ctx, 'PLATFORM_CPC464' )
               || is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' )
               || is_build_feature_enabled( $ctx, 'PLATFORM_CPC6128' );
-    $_asset_backend = RAGE::AssetBackend->create( platform => $is_cpc ? 'cpc' : 'zx', cpc_mode => cpc_mode( $ctx ) );
+    $_asset_backend = RAGE::AssetBackend->create( platform => $is_cpc ? 'cpc' : 'zx', cpc_mode => cpc_mode( $ctx ),
+        ( $is_cpc and cpc_mode( $ctx ) eq '1' ) ? ( colours => cpc_colours( $ctx ) ) : () );
     return $_asset_backend;
 }
 

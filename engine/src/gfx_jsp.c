@@ -26,9 +26,9 @@ static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 
 #ifdef GFX_JSP_CPC
 
-// CPC (JSP v0.3.0, #339).  Only CPC_MODE 1_MONO exists so far.
-#ifndef CPC_MODE1_MONO
-#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO only"
+// CPC (JSP v0.3.0, #339): CPC_MODE 1_MONO, and 1 (4 colours, #352)
+#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 )
+#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO and 1 only"
 #endif
 
 // JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them)
@@ -59,10 +59,12 @@ void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall {
 // leftmost pixel in bit 7 (the same in the 464, 664 and 6128 ROMs), which
 // is a 1 bpp cell as CPC_MODE1_MONO draws it.  Chars 33-127 are copied to
 // RAM and registered, so that 32-127 start as a ROM font as on ZX (32 is
-// JSP's blank cell).
+// JSP's blank cell).  CPC_MODE1 (#353) expands each glyph in place to a
+// 16-byte mode 1 cell, in the text pens datagen gives in features.h.
 #define CPC_FONT_FIRST          33
 #define CPC_FONT_CHARS          ( 128 - CPC_FONT_FIRST )
-static uint8_t _cpc_font[ CPC_FONT_CHARS * 8 ];
+#define CPC_GLYPH_BYTES         ( 8 * GFX_JSP_CELL_BYTECOLS )
+static uint8_t _cpc_font[ CPC_FONT_CHARS * CPC_GLYPH_BYTES ];
 
 // the gate array's mode and ROM byte, both ROMs off (cpct_video.asm)
 extern uint8_t cpct_mode_rom_status;
@@ -117,26 +119,68 @@ cpcf_end:
 }
 #pragma restore
 
+#ifdef CPC_MODE1
+// a mode 1 byte with the 4 pixels of nibble n (leftmost in bit 3) in pen p:
+// pen bit 0 of the pixels in bits 7-4, pen bit 1 in bits 3-0
+static uint8_t _m1_nibble( uint8_t n, uint8_t p ) {
+    return (uint8_t)( ( ( p & 1 ) ? ( n << 4 ) : 0 ) | ( ( p & 2 ) ? n : 0 ) );
+}
+
+// the 8-byte glyphs at the start of _cpc_font to 16-byte mode 1 cells
+// (left byte column, then right), the last glyph first so that none is
+// written over before it is read
+static void _cpc_font_expand( void ) {
+    uint8_t g[ 8 ];
+    uint8_t *dst;
+    uint8_t i, l, b;
+    i = CPC_FONT_CHARS;
+    while ( i-- ) {
+        for ( l = 0; l < 8; l++ )
+            g[ l ] = _cpc_font[ i * 8 + l ];
+        dst = &_cpc_font[ i * 16 ];
+        for ( l = 0; l < 8; l++ ) {
+            b = g[ l ];
+            dst[ l ]     = _m1_nibble( b >> 4, CPC_TEXT_INK_PEN ) | _m1_nibble( ( ~b >> 4 ) & 0x0F, CPC_TEXT_PAPER_PEN );
+            dst[ l + 8 ] = _m1_nibble( b & 0x0F, CPC_TEXT_INK_PEN ) | _m1_nibble( ~b & 0x0F, CPC_TEXT_PAPER_PEN );
+        }
+    }
+}
+
+// the gate array inks of pens 0-3 (CPC_PALETTE, or datagen's choice)
+static const uint8_t _cpc_palette[ 4 ] = { CPC_PALETTE_INKS };
+#endif
+
 // the whole CPC screen, in its own cells
 static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
 
-// Mode 1, and the two pens of CPC_MODE1_MONO from the game's default
+// Mode 1, and its pens: in CPC_MODE1_MONO the two from the game's default
 // attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
-// BRIGHT for both.  All set before the first redraw, which paints every cell
-// of the 40x25 grid (the whole visible screen, also the cells outside the
-// game's when CPC_SCREEN_POSITION moves it).
+// BRIGHT for both; in CPC_MODE1 the 4 of the game's palette.  All set
+// before the first redraw, which paints every cell of the 40x25 grid (the
+// whole visible screen, also the cells outside the game's when
+// CPC_SCREEN_POSITION moves it).
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
+#ifndef CPC_MODE1
     uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
+#endif
     uint8_t ch;
     (void) bg_char;
     cpct_setVideoMode( 1 );
+#ifdef CPC_MODE1
+    for ( ch = 0; ch < 4; ch++ )
+        cpct_setPALColour( ch, _cpc_palette[ ch ] );
+#else
     cpct_setPALColour( 0, _cpc_ink[ bright + ( ( bg_attr >> 3 ) & 0x07 ) ] );
     cpct_setPALColour( 1, _cpc_ink[ bright + ( bg_attr & 0x07 ) ] );
+#endif
     gfx_set_border( GFX_BLACK );
     jsp_init( (uint8_t *)_blank_tile, bg_attr );
     _cpc_copy_rom_font( cpct_mode_rom_status );
+#ifdef CPC_MODE1
+    _cpc_font_expand();
+#endif
     for ( ch = CPC_FONT_FIRST; ch < 128; ch++ )
-        jsp_tile_register( ch, &_cpc_font[ ( ch - CPC_FONT_FIRST ) * 8 ] );
+        jsp_tile_register( ch, &_cpc_font[ ( ch - CPC_FONT_FIRST ) * CPC_GLYPH_BYTES ] );
     jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
     jsp_invalidate_rect( &_cpc_screen );
     gfx_update();

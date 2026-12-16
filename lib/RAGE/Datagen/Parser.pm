@@ -36,6 +36,7 @@ use utf8;
 
 use RAGE::Datagen::ColorTokens qw( resolve_color_tokens );
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
+use RAGE::Datagen::CpcColours qw( load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
@@ -63,6 +64,35 @@ sub check_name_is_new {
 sub normalise_codeset {
     my $codeset = shift;
     return ( $codeset =~ m/^\d+$/ ? sprintf( '%d', $codeset ) : $codeset );
+}
+
+# CPC_PNG_DATA (#354) FILE=<png> XPOS=<x> YPOS=<y> WIDTH=<w> HEIGHT=<h>, and
+# MASKCOLOR=<rrggbb> for a sprite: { pixels => rows of 'rrggbb', mask =>
+# the mask colour in lower case }
+sub _cpc_png_region {
+    my ( $ctx, $args, $file, $line, $sprite ) = @_;
+    my $vars = { map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args ) };
+    my @need = ( qw( file xpos ypos width height ), $sprite ? ( 'maskcolor' ) : () );
+    foreach my $k ( @need ) {
+        defined( $vars->{ $k } ) or
+            die sprintf( "CPC_PNG_DATA: $file, line $line: missing %s argument\n", uc( $k ) );
+        $k eq 'file' or $k eq 'maskcolor' or $vars->{ $k } =~ /^\d+$/ or
+            die sprintf( "CPC_PNG_DATA: $file, line $line: %s must be a number\n", uc( $k ) );
+    }
+    foreach my $k ( keys %$vars ) {
+        grep { $_ eq $k } @need or
+            die sprintf( "CPC_PNG_DATA: $file, line $line: unknown argument %s\n", uc( $k ) );
+    }
+    ( not $sprite or $vars->{'maskcolor'} =~ /^[0-9a-f]{6}$/i ) or
+        die "CPC_PNG_DATA: $file, line $line: MASKCOLOR must be a colour RRGGBB in hex\n";
+    my $pixels = eval { load_cpc_png_region( "$ctx->{build_dir}/$vars->{'file'}", map { $vars->{ $_ } } qw( xpos ypos width height ) ) };
+    defined( $pixels ) or die "CPC_PNG_DATA: $file, line $line: $@";
+    # colours off the CPC levels are taken as the nearest CPC colour
+    my $mask = $sprite ? lc( $vars->{'maskcolor'} ) : '';
+    my %off = map { $_ => 1 } grep { $_ ne $mask and !is_cpc_rgb( $_ ) } map { @$_ } @$pixels;
+    warn sprintf( "CPC_PNG_DATA: $file, line $line: %s: colour %s is not a CPC colour (each component 00, 80 or FF), taken as firmware colour %d\n",
+        $vars->{'file'}, $_, fw_of_rgb( $_ ) ) foreach sort keys %off;
+    return { pixels => $pixels, file => $vars->{'file'}, mask => ( $sprite ? $mask : undef ) };
 }
 
 sub read_input_data {
@@ -299,6 +329,14 @@ sub read_input_data {
                     $cur_btile->{'png_attr'} = $data->{'attrs'};
                     next;
                 }
+                # CPC_PNG_DATA (#354): CPC art for CPC_MODE 1, in any of
+                # its 4 pens; ignored by the other modes and on ZX
+                if ( $line =~ /^CPC_PNG_DATA\s+(.*)$/ ) {
+                    my $r = _cpc_png_region( $ctx, $1, $file, $current_line, 0 );
+                    push @{ $cur_btile->{'cpc_png'} }, @{ $r->{'pixels'} };
+                    push @{ $cur_btile->{'cpc_png_file'} }, ( $r->{'file'} ) x scalar( @{ $r->{'pixels'} } );
+                    next;
+                }
                 if ( $line =~ /^FRAMES\s+(\d+)$/ ) {
                     $cur_btile->{'frames'} = $1;
                     next;
@@ -415,6 +453,18 @@ sub read_input_data {
                         ( $vars->{'hmirror'} || 0 ), ( $vars->{'vmirror'} || 0 )
                         );
                     push @{$cur_sprite->{'mask'}}, @{ $msk };
+                    next;
+                }
+                # CPC_PNG_DATA (#354): CPC art for CPC_MODE 1, in any of
+                # its 4 pens, MASKCOLOR transparent; ignored by the other
+                # modes and on ZX
+                if ( $line =~ /^CPC_PNG_DATA\s+(.*)$/ ) {
+                    my $r = _cpc_png_region( $ctx, $1, $file, $current_line, 1 );
+                    ( not defined( $cur_sprite->{'cpc_png_mask'} ) or $cur_sprite->{'cpc_png_mask'} eq $r->{'mask'} ) or
+                        die "CPC_PNG_DATA: $file, line $current_line: MASKCOLOR must be the same in all the CPC_PNG_DATA lines of a sprite\n";
+                    $cur_sprite->{'cpc_png_mask'} = $r->{'mask'};
+                    push @{ $cur_sprite->{'cpc_png'} }, @{ $r->{'pixels'} };
+                    push @{ $cur_sprite->{'cpc_png_file'} }, ( $r->{'file'} ) x scalar( @{ $r->{'pixels'} } );
                     next;
                 }
                 if ( $line =~ /^ATTR\s+(.+)$/ ) {
@@ -947,25 +997,26 @@ sub read_input_data {
                     }
                     next;
                 }
-                # CPC_PALETTE — comma-separated CPC firmware colour indices.
-                # Drove the (R10-retired) cpct_img2tileset full-colour converter
-                # palette; the keyword is still accepted (parsed and stored) for
-                # backward compatibility but is currently inert.  CPC-only;
-                # ignored on ZX builds.  Per assets.md Q5 / §5.10.
+                # CPC_PALETTE (#352): the 4 CPC firmware colours (0..26) of
+                # pens 0..3 in CPC_MODE 1, comma-separated; ignored by
+                # CPC_MODE 1_MONO and on ZX builds
                 if ( $line =~ /^CPC_PALETTE\s+([\d,\s]+)$/ ) {
                     ( my $pal = $1 ) =~ s/\s+//g;   # strip whitespace
-                    $ctx->{game_config}->{'cpc_palette'} = $pal;
+                    my @fw = split( /,/, $pal, -1 );
+                    ( scalar( @fw ) == 4 and not grep { !/^\d+$/ or $_ > 26 } @fw ) or
+                        die "CPC_PALETTE: $file, line $current_line: CPC_PALETTE must be 4 CPC firmware colours 0..26, separated by commas\n";
+                    $ctx->{game_config}->{'cpc_palette'} = join( ',', map { $_ + 0 } @fw );
                     next;
                 }
                 # CPC_MODE (#342): the CPC video mode the game is built in,
                 # which selects JSP's mode flag and datagen's cell format on a
                 # CPC platform (1_MONO when not given, BuildFeatures::cpc_mode);
-                # ignored on ZX.  Only 1_MONO for now: mode 1 in two colours,
-                # drawn from the ZX 1 bpp cells.
+                # ignored on ZX.  1_MONO: mode 1 in two colours, drawn from
+                # the ZX 1 bpp cells; 1: mode 1 in 4 colours (#352)
                 if ( $line =~ /^CPC_MODE\s+(\w+)$/ ) {
                     my $mode = uc( $1 );
-                    if ( $mode ne '1_MONO' ) {
-                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO\n";
+                    if ( $mode ne '1_MONO' and $mode ne '1' ) {
+                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO or 1\n";
                     }
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
@@ -1315,6 +1366,8 @@ sub read_input_data {
                 }
                 if ( $line =~ /^(\w+)\s+FW=(\d+)$/ ) {
                     my ( $tok, $fw ) = ( uc( $1 ), $2 + 0 );
+                    is_color_map_key( $tok ) or
+                        die "CPC_COLOR_MAP: $file, line $current_line: $tok is not a ZX colour (BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, with or without BRIGHT_)\n";
                     if ( $fw < 0 or $fw > 26 ) {
                         die "CPC_COLOR_MAP: $file, line $current_line: FW must be a CPC firmware-colour number 0..26 (got $fw)\n";
                     }
