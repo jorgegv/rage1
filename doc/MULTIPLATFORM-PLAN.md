@@ -394,10 +394,10 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 - [x] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper (#352: ca0bb948)
 - [x] 3.4 Character set expanded to 16-byte glyphs (#353: ca0bb948)
 - [x] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354: ca0bb948; pixel in PIXELS+MASK follow-up #373)
-- [ ] 3.7 Follow-up (D19): datagen checks that every `*_AREA` fits inside the `CPC_SCREEN_POSITION` game area (#372)
-- [ ] 3.8 Follow-up (D20): a pixel set in both PIXELS and MASK is ink in `1_MONO` as on ZX, an error in `CPC_MODE 1` (#373)
+- [x] 3.7 Follow-up (D19): datagen checks that every `*_AREA` fits inside the `CPC_SCREEN_POSITION` game area (#372)
+- [x] 3.8 Follow-up (D20): a pixel set in both PIXELS and MASK is ink in `1_MONO` as on ZX, an error in `CPC_MODE 1` (#373)
 - [ ] 3.9 Follow-up (owner, 2026-12-16): CPC/ZX test-game lists chosen by each game's `PLATFORM`, not by name (#375)
-- [ ] 3.10 Follow-up (found by 3.7): ZX builds check that every `*_AREA` fits on the 32x24 screen (#376)
+- [x] 3.10 Follow-up (found by 3.7): ZX builds check that every `*_AREA` fits on the 32x24 screen (#376)
 - [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355)
 
 ### Phase 4: complete engine on 64K CPC (L)
