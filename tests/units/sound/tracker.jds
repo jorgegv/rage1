@@ -21,6 +21,15 @@ var isr_n = 0
 var started = 0
 var isr_depth = 0
 var nested = 0
+; The 48K machine (MACHINE 0) has its AY ports off: the 48K variants play
+; on an external AY interface on the 128K ports (#107), so the script opens
+; them (JNEXT: NextREG 0x84 bit 0) when main() starts, before the engine's
+; first AY write (MUTATES=1 in test.conf)
+on execute @main once when MACHINE == 0 do
+    set nextreg[0x84] = nextreg[0x84] | 1
+    log "AY ports opened for the 48K machine: NR 0x84 ${nextreg[0x84]:x2}"
+end
+
 ; muted (audio_zx_ay.c), followed by its writes: the same rule on 128K
 ; (banked, a page filter) and 48K (resident, #107), where phys[] needs a page
 var muted = 1
