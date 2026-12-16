@@ -72,14 +72,58 @@ __ay_vt2_play_enabled:	defb	1
 
 ;; asm_vt2_hardware_out.asm
 
-; ZX Implementation of the hardware out for VortexTracker/z80
-
 	SECTION	code_psg
 
 	PUBLIC	asm_vt_hardware_out
 	PUBLIC	asm_vt_hardware_out_A0
 	EXTERN	asm_VT_AYREGS
 
+;; #360: VT2_HARDWARE_CPC = 1 (set by the C wrapper on a CPC build) selects
+;; the CPC output; without it, the ZX one, as before
+IFNDEF VT2_HARDWARE_CPC
+	defc VT2_HARDWARE_CPC = 0
+ENDIF
+
+IF VT2_HARDWARE_CPC
+
+; CPC Implementation of the hardware out for VortexTracker/z80 (#360): the
+; CPC has no AY ports, the PSG is driven through the 8255 PPI: port A
+; (#F4xx) carries the register number or the value, port C (#F6xx) the PSG
+; function (#F6C0 select register, #F680 write, #F600 inactive). Registers
+; 0-12 always, 13 only when its value has bit 7 clear, as the ZX version.
+; The tone, noise and envelope periods are written as the song gives them:
+; the CPC PSG runs at 1 MHz, not at 1.7734 MHz as the ZX AY.
+
+asm_vt_hardware_out:
+        XOR A
+asm_vt_hardware_out_A0:
+        LD HL,asm_VT_AYREGS
+        LD DE,$C080             ; D = #C0 select register, E = #80 write
+CPC_LOUT:
+        CALL CPC_PSG_WRITE
+        INC A
+        CP 13
+        JR NZ,CPC_LOUT
+        BIT 7,(HL)
+        RET NZ
+CPC_PSG_WRITE:                  ; PSG register A <- (HL), then HL+1
+        LD B,$F4
+        OUT (C),A               ; #F4xx: register number
+        LD B,$F6
+        OUT (C),D               ; #F6C0: select register
+        DEFB $ED,$71            ; out (c),0 -> #F600: inactive
+        LD B,$F4
+        LD C,(HL)
+        OUT (C),C               ; #F4xx: value
+        LD B,$F6
+        OUT (C),E               ; #F680: write
+        DEFB $ED,$71            ; out (c),0 -> #F600: inactive
+        INC HL
+        RET
+
+ELSE
+
+; ZX Implementation of the hardware out for VortexTracker/z80
 
 asm_vt_hardware_out:
         XOR A
@@ -104,6 +148,7 @@ LOUT:
         OUT (C),A
         RET
 
+ENDIF
 
 ;; PT3PROM.asm
 

@@ -127,6 +127,10 @@ CPC_ENGINE_FULL_ASMSRC	= $(filter-out %/00asmdata.asm, \
 CPC_BANKED_COMMON_CSRC	= $(filter-out %/audio_zx_beeper.c, \
 			    $(wildcard $(BANKED_CODE_DIR_COMMON)/*.c))
 CPC_BANKED_COMMON_ASMSRC = $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm)
+# #360: the Vortex2 bindings and player (an empty object without a vortex2
+# TRACKER); the rest of the ZX tracker code is engine/src/audio_cpc_ay_arkos2.c
+# on the CPC
+CPC_AUDIO_CSRC		= $(BANKED_CODE_DIR_AUDIO)/audio_zx_ay_vortex2.c
 
 CPC_LINK_ENGINE_FULL	?= 1
 ifeq ($(CPC_LINK_ENGINE_FULL),1)
@@ -136,7 +140,7 @@ ifeq ($(CPC_LINK_ENGINE_FULL),1)
 # jsp backend the active gfx body is gfx_jsp.c (gfx_sp1.c compiles to an empty
 # TU); the engine/src/cpc/*.asm HW-I/O primitives (mode/palette/keyboard) are
 # still linked via $(CPC_ENGINE_GFX_ASMSRC). README §5.13 / cpc-renderer R6.
-CSRC			= $(CPC_ENGINE_FULL_CSRC) $(CPC_BANKED_COMMON_CSRC) $(JSP_CSRC) \
+CSRC			= $(CPC_ENGINE_FULL_CSRC) $(CPC_BANKED_COMMON_CSRC) $(CPC_AUDIO_CSRC) $(JSP_CSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
 ASMSRC			= $(CPC_ENGINE_FULL_ASMSRC) $(CPC_BANKED_COMMON_ASMSRC) \
 			  $(CPC_ENGINE_GFX_ASMSRC) $(JSP_ASMSRC) \

@@ -40,6 +40,11 @@
 
 #include "game_data.h"
 
+// #360: with Vortex2 this file gives only the generic tracker_* layer below;
+// the Vortex2 tracker_specific_* bindings and player are those of the ZX,
+// engine/banked_code/audio/audio_zx_ay_vortex2.c, with the CPC PSG output.
+#ifdef BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
+
 ////////////////////////////////////////////////////////////////////////////////
 // AU5-2.1: cold-boot PSG silence.
 //
@@ -108,6 +113,8 @@ __asm
 __endasm;
 }
 
+#endif // BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
+
 ////////////////////////////////////////////////////////////////////////////////
 // Generic tracker_* orchestration (CPC-flat copy of the platform-neutral body
 // in engine/banked_code/audio/audio_zx_ay.c). Drives muted / current_song state
@@ -161,6 +168,8 @@ void tracker_do_periodic_tasks( void ) {
     if ( muted ) return;
     tracker_specific_do_periodic_tasks();
 }
+
+#ifdef BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
 ////////////////////////////////////////////////////////////////////////////////
 // Arkos2 tracker_specific_* bindings — IDENTICAL ply_akg_* calls to the ZX
@@ -258,5 +267,7 @@ __asm
     include "engine/banked_code/audio/audio_cpc_ay_arkos2_player_asm.inc"
 __endasm;
 }
+
+#endif // BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
 #endif // BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY
