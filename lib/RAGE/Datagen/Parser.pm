@@ -36,7 +36,7 @@ use utf8;
 
 use RAGE::Datagen::ColorTokens qw( resolve_color_tokens );
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
-use RAGE::Datagen::CpcColours qw( is_color_map_key );
+use RAGE::Datagen::CpcColours qw( load_cpc_png_region is_color_map_key );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
@@ -64,6 +64,30 @@ sub check_name_is_new {
 sub normalise_codeset {
     my $codeset = shift;
     return ( $codeset =~ m/^\d+$/ ? sprintf( '%d', $codeset ) : $codeset );
+}
+
+# CPC_PNG_DATA (#354) FILE=<png> XPOS=<x> YPOS=<y> WIDTH=<w> HEIGHT=<h>, and
+# MASKCOLOR=<rrggbb> for a sprite: { pixels => rows of 'rrggbb', mask =>
+# the mask colour in lower case }
+sub _cpc_png_region {
+    my ( $ctx, $args, $file, $line, $sprite ) = @_;
+    my $vars = { map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args ) };
+    my @need = ( qw( file xpos ypos width height ), $sprite ? ( 'maskcolor' ) : () );
+    foreach my $k ( @need ) {
+        defined( $vars->{ $k } ) or
+            die sprintf( "CPC_PNG_DATA: $file, line $line: missing %s argument\n", uc( $k ) );
+        $k eq 'file' or $k eq 'maskcolor' or $vars->{ $k } =~ /^\d+$/ or
+            die sprintf( "CPC_PNG_DATA: $file, line $line: %s must be a number\n", uc( $k ) );
+    }
+    foreach my $k ( keys %$vars ) {
+        grep { $_ eq $k } @need or
+            die sprintf( "CPC_PNG_DATA: $file, line $line: unknown argument %s\n", uc( $k ) );
+    }
+    ( not $sprite or $vars->{'maskcolor'} =~ /^[0-9a-f]{6}$/i ) or
+        die "CPC_PNG_DATA: $file, line $line: MASKCOLOR must be a colour RRGGBB in hex\n";
+    my $pixels = eval { load_cpc_png_region( "$ctx->{build_dir}/$vars->{'file'}", map { $vars->{ $_ } } qw( xpos ypos width height ) ) };
+    defined( $pixels ) or die "CPC_PNG_DATA: $file, line $line: $@";
+    return { pixels => $pixels, mask => ( $sprite ? lc( $vars->{'maskcolor'} ) : undef ) };
 }
 
 sub read_input_data {
@@ -300,6 +324,12 @@ sub read_input_data {
                     $cur_btile->{'png_attr'} = $data->{'attrs'};
                     next;
                 }
+                # CPC_PNG_DATA (#354): CPC art for CPC_MODE 1, in any of
+                # its 4 pens; ignored by the other modes and on ZX
+                if ( $line =~ /^CPC_PNG_DATA\s+(.*)$/ ) {
+                    push @{ $cur_btile->{'cpc_png'} }, @{ _cpc_png_region( $ctx, $1, $file, $current_line, 0 )->{'pixels'} };
+                    next;
+                }
                 if ( $line =~ /^FRAMES\s+(\d+)$/ ) {
                     $cur_btile->{'frames'} = $1;
                     next;
@@ -416,6 +446,17 @@ sub read_input_data {
                         ( $vars->{'hmirror'} || 0 ), ( $vars->{'vmirror'} || 0 )
                         );
                     push @{$cur_sprite->{'mask'}}, @{ $msk };
+                    next;
+                }
+                # CPC_PNG_DATA (#354): CPC art for CPC_MODE 1, in any of
+                # its 4 pens, MASKCOLOR transparent; ignored by the other
+                # modes and on ZX
+                if ( $line =~ /^CPC_PNG_DATA\s+(.*)$/ ) {
+                    my $r = _cpc_png_region( $ctx, $1, $file, $current_line, 1 );
+                    ( not defined( $cur_sprite->{'cpc_png_mask'} ) or $cur_sprite->{'cpc_png_mask'} eq $r->{'mask'} ) or
+                        die "CPC_PNG_DATA: $file, line $current_line: MASKCOLOR must be the same in all the CPC_PNG_DATA lines of a sprite\n";
+                    $cur_sprite->{'cpc_png_mask'} = $r->{'mask'};
+                    push @{ $cur_sprite->{'cpc_png'} }, @{ $r->{'pixels'} };
                     next;
                 }
                 if ( $line =~ /^ATTR\s+(.+)$/ ) {

@@ -1,8 +1,8 @@
 #!/usr/bin/env perl
 # T-datagen-23: CPC_MODE 1, 4-colour mode 1 on the CPC: the palette
 # (CPC_PALETTE, or datagen's choice), the ZX colour map (CPC_COLOR_MAP), the
-# pens of BTile cells and sprites, 16-byte glyphs of a custom charset
-# (doc/DATAGEN.md; #352, #353)
+# pens of BTile cells and sprites, 16-byte glyphs of a custom charset, and CPC
+# art in PNG (CPC_PNG_DATA) (doc/DATAGEN.md; #352, #353, #354)
 #
 # The base fixture says ZX_TARGET 48: DEFAULT_BG_ATTR white on black, BTile
 # Block yellow on black, sprite Hero (no enemy uses it).  The CPC cases
@@ -21,14 +21,19 @@
 #   -bad         CPC_PALETTE that is not 4 colours 0..26, a CPC_COLOR_MAP key
 #                that is not a ZX colour: fail with file and line
 #   -charset     CUSTOM_CHARSET glyphs are 16 bytes, in the text pens
-#   -ignored     ZX and CPC_MODE 1_MONO ignore CPC_PALETTE and CPC_COLOR_MAP:
-#                the same output as without them
+#   -png-btile   CPC_PNG_DATA in a PATCH_BTILE: the pens of the art's colours,
+#                which also count for the palette
+#   -png-sprite  CPC_PNG_DATA in a PATCH_SPRITE: MASKCOLOR transparent
+#   -png-bad     art of the wrong size, a missing MASKCOLOR or argument: fail
+#   -ignored     ZX and CPC_MODE 1_MONO ignore CPC_PALETTE, CPC_COLOR_MAP and
+#                CPC_PNG_DATA: the same output as without them
 
 use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file gen_diff slurp );
+use GD;
 use Test::More;
 
 my $GC = 'game_config/Game.gdata';
@@ -189,6 +194,66 @@ sub charset_game {
     like( slurp( "$mono->{gen}/game_data.c" ), qr{CUSTOM_CHARSET_MIN_CHAR \+ 1 \) \* 8 \]}, "$name: 1_MONO: 8 bytes per glyph" );
 }
 
+# a PNG of an ASCII picture, one char per pixel, colours from %rgb
+my %rgb = ( 'K' => [ 0, 0, 0 ], 'W' => [ 255, 255, 255 ], 'R' => [ 255, 0, 0 ], 'C' => [ 0, 255, 255 ],
+            'Y' => [ 255, 255, 0 ], 'M' => [ 255, 0, 255 ] );
+sub png {
+    my ( $t, $file, @rows ) = @_;
+    my $img = GD::Image->new( length( $rows[0] ), scalar( @rows ), 1 );
+    foreach my $y ( 0 .. $#rows ) {
+        my @c = split( //, $rows[ $y ] );
+        $img->setPixel( $_, $y, $img->colorAllocate( @{ $rgb{ $c[ $_ ] } } ) ) foreach 0 .. $#c;
+    }
+    write_file( $t, $file, $img->png );
+}
+# 16x8: an 8x8 picture in K, W, R, C left, one in K, W, R and the mask
+# colour M right
+my @art = ( 'KWWWWWWKMMMRRMMM', 'WRRRRRRWMMRRRRMM', 'WRCCCCRWMRRWWRRM', 'WRCKKCRWRRWKKWRR',
+            'WRCKKCRWRRWKKWRR', 'WRCCCCRWMRRWWRRM', 'WRRRRRRWMMRRRRMM', 'KWWWWWWKMMMRRMMM' );
+sub art_pens {
+    my ( $x0, %pen ) = @_;
+    return [ map { [ map { $pen{ $_ } } ( split( //, $_ ) )[ $x0 .. $x0 + 7 ] ] } @art ];
+}
+sub png_game {
+    my ( $cpc_mode, $btile_args, $sprite_args ) = @_;
+    my $t = game( 1, $cpc_mode ? ( "CPC_MODE $cpc_mode" ) : () );
+    png( $t, 'png/art.png', @art );
+    write_file( $t, 'patches/btiles/art.gdata', "PATCH_BTILE NAME=Block\n\tCPC_PNG_DATA\t$btile_args\nEND_BTILE\n" ) if defined $btile_args;
+    write_file( $t, 'patches/sprites/art.gdata', "PATCH_SPRITE NAME=Hero\n\tCPC_PNG_DATA\t$sprite_args\nEND_SPRITE\n" ) if defined $sprite_args;
+    return $t;
+}
+my $BT = 'FILE=game_data/png/art.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8';
+my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF00FF';
+
+{
+    my $name = 'T-datagen-23-png-btile';
+    my $r = run_ok( $name, png_game( 1, $BT ) );
+    # the art's colours count for the palette: black, white (DEFAULT_BG_ATTR),
+    # then bright red and bright cyan (1 cell each, as bright white and
+    # Hero's white: the lower numbers first); bright white takes white's pen
+    is_deeply( [ palette( $r ) ], [ '0,13,6,20', 1, 0 ], "$name: palette black, white, bright red, bright cyan" );
+    is_deeply( btile_bytes( $r ), m1_tile( art_pens( 0, K => 0, W => 1, R => 2, C => 3 ) ), "$name: Block in the art's 4 pens" );
+}
+
+{
+    my $name = 'T-datagen-23-png-sprite';
+    my $r = run_ok( $name, png_game( 1, undef, $SP ) );
+    is_deeply( [ palette( $r ) ], [ '0,13,6,12', 1, 0 ], "$name: palette black, white, bright red, yellow (Block)" );
+    is_deeply( sprite_bytes( $r ), m1_sprite( art_pens( 8, K => 0, W => 1, R => 2, M => undef ) ), "$name: Hero in the art's pens, magenta transparent" );
+}
+
+{
+    my $name = 'T-datagen-23-png-bad';
+    run_bad( "$name (size)", png_game( 1, 'FILE=game_data/png/art.png XPOS=0 YPOS=0 WIDTH=16 HEIGHT=8' ),
+        qr{BTile 'Block': CPC_PNG_DATA gives 16x8 pixels, it needs 8x8} );
+    run_bad( "$name (MASKCOLOR)", png_game( 1, undef, $BT ),
+        qr{CPC_PNG_DATA: build/game_data/patches/sprites/art\.gdata, line \d+: missing MASKCOLOR argument} );
+    run_bad( "$name (argument)", png_game( 1, "$BT FGCOLOR=000000" ),
+        qr{CPC_PNG_DATA: build/game_data/patches/btiles/art\.gdata, line \d+: unknown argument FGCOLOR} );
+    run_bad( "$name (region)", png_game( 1, 'FILE=game_data/png/art.png XPOS=12 YPOS=0 WIDTH=8 HEIGHT=8' ),
+        qr{CPC_PNG_DATA: build/game_data/patches/btiles/art\.gdata, line \d+: PNG file .* does not fit} );
+}
+
 {
     my $name = 'T-datagen-23-ignored';
     my @colour = ( 'CPC_PALETTE 1,2,3,4', 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'END_CPC_COLOR_MAP' );
@@ -196,7 +261,11 @@ sub charset_game {
         my ( $what, $cpc, $mode ) = @$c;
         my @mode = defined( $mode ) ? ( "CPC_MODE $mode" ) : ();
         my $plain = run_ok( "$name: $what", game( $cpc, @mode ) );
-        my $r = run_ok( "$name: $what with CPC colours", game( $cpc, @mode, @colour ) );
+        my $t = game( $cpc, @mode, @colour );
+        png( $t, 'png/art.png', @art );
+        write_file( $t, 'patches/btiles/art.gdata', "PATCH_BTILE NAME=Block\n\tCPC_PNG_DATA\t$BT\nEND_BTILE\n" );
+        write_file( $t, 'patches/sprites/art.gdata', "PATCH_SPRITE NAME=Hero\n\tCPC_PNG_DATA\t$SP\nEND_SPRITE\n" );
+        my $r = run_ok( "$name: $what with CPC colours and art", $t );
         my $diff = gen_diff( $plain->{gen}, $r->{gen} );
         ok( !defined( $diff ), "$name: $what: the same output" ) or diag( $diff );
     }

@@ -100,6 +100,24 @@ END_BTILE
   vertical mirroring as expected.  `PNG_ROTATE=n` rotates the PNG by `90*n`
   degrees counter-clockwise.  The previous `XPOS`, `YPOS`, `WIDTH`, `HEIGHT`
   values are relative to the transformed PNG.
+* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1` on the Amstrad CPC)
+  art for the CPC in up to 4 colours per cell, which replaces the BTile's
+  pixels and attributes in that mode. Arguments `FILE`, `XPOS`, `YPOS`,
+  `WIDTH`, `HEIGHT`, all mandatory, as in `PNG_DATA` (no transformations).
+  The art must cover the whole BTile with all its frames: `COLS * 8` pixels
+  wide and `ROWS * 8 * FRAMES` lines; several `CPC_PNG_DATA` lines are
+  stacked top to bottom. Each pixel takes the pen of the palette nearest to
+  its colour (see `CPC_PALETTE`): draw it in the CPC colours of the palette
+  (each RGB component 00, 80 or FF). ZX builds and `CPC_MODE 1_MONO` ignore
+  it, so it usually goes in a `PATCH_BTILE` of the CPC overlay:
+
+  ```
+  // games/<game>/cpc464/game_data/patches/btiles/cpc_art.gdata
+  PATCH_BTILE NAME=Live
+	CPC_PNG_DATA	FILE=game_data/png/cpc_art.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8
+  END_BTILE
+  ```
+
 ### SPRITE data
 
 * Sprites are defined in the same way as Btiles. The new component is MASK,
@@ -212,6 +230,13 @@ END_SPRITE
 * `PNG_MASK`: analogous to PNG_DATA, but selects sprite mask data instead.
   The new argument MASKCOLOR is used to specify the color that will be used
   as the mask. `HMIRROR` and `VMIRROR` can be used.
+* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1` on the Amstrad CPC)
+  as in BTiles: CPC art in up to 4 colours, which replaces the sprite's
+  `PIXELS` and `MASK` in that mode. Arguments `FILE`, `XPOS`, `YPOS`,
+  `WIDTH`, `HEIGHT` and `MASKCOLOR`, all mandatory: the pixels of colour
+  `MASKCOLOR` (`RRGGBB` in hex, the same in all the lines of a sprite) are
+  transparent. `COLS * 8` pixels wide and `ROWS * 8 * FRAMES` lines in
+  all, the frames one below the other.
 * `REAL_PIXEL_WIDTH`, `REAL_PIXEL_HEIGHT`: (optional) the real width and
   height in pixels of the sprite graphic, when smaller than `COLS * 8` and
   `ROWS * 8`. Only used for the hero's bullet sprite: DATAGEN computes from
@@ -715,7 +740,9 @@ END_GAME_CONFIG
   colour the pen of the palette nearest to it; when a cell's ink and paper
   are different colours that fall on the same pen, the ink takes the
   nearest other pen, so that the shape shows. Graphics take twice the
-  memory of `1_MONO` (16 bytes a cell), and so does the font.
+  memory of `1_MONO` (16 bytes a cell), and so does the font. For art with
+  more than two colours in a cell, see `CPC_PNG_DATA` in BTiles and
+  sprites.
 
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` only) the CPC firmware colours
   (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.
@@ -724,7 +751,7 @@ END_GAME_CONFIG
   the palette: pen 0 the paper and pen 1 the ink of `DEFAULT_BG_ATTR`, and
   pens 2 and 3 the other CPC colours used in most 8x8 cells of the
   BTiles and sprites (ink and paper of each BTile cell, the colour of each
-  sprite); a pen left over repeats pen
+  sprite, the colours of `CPC_PNG_DATA` art); a pen left over repeats pen
   0. The palette datagen chose is in a comment in `features.h`. Ignored by
   `CPC_MODE 1_MONO` and on ZX.
 
@@ -1020,7 +1047,7 @@ Dispatch keys:
 | Platform pattern | Behaviour |
 | --- | --- |
 | `/^zx/`  | Routes to the matching `RAGE::PNGFileUtils` sub (current ZX 48 / ZX 128 behaviour). |
-| `/^cpc/` | `CPC_MODE 1_MONO` and `1`: the same route as ZX, the ZX pixels and attributes; in mode 1, `RAGE::AssetBackend` packs them later in the pens of their colours. |
+| `/^cpc/` | `CPC_MODE 1_MONO` and `1`: the same route as ZX, the ZX pixels and attributes; in mode 1, `RAGE::AssetBackend` packs them later in the pens of their colours. (`CPC_PNG_DATA` art does not go through this seam.) |
 | default  | Hard error: `die "Unknown platform '<name>' in dispatch_png_asset_handling"`. |
 
 Architectural convention (R10, 2026-06-06): **CPC asset conversion is

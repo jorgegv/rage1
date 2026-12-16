@@ -98,7 +98,7 @@ sub gdata_scan {
             $seen->{"$state $kw $_"} = 1 for $rest =~ /(?:^|\s)([A-Z][A-Z0-9_]*)=/g;
         }
         if ( $state eq 'NONE' ) {
-            if ( $kw =~ /^BEGIN_(\w+)$/ ) { $state = $1 } elsif ( $kw eq 'PATCH_SCREEN' ) { $state = 'SCREEN' }
+            if ( $kw =~ /^(?:BEGIN|PATCH)_(\w+)$/ ) { $state = $1 }
         } elsif ( $state eq 'GAME_CONFIG' and $kw eq 'BEGIN_CPC_COLOR_MAP' ) {
             $state = 'CPC_COLOR_MAP';	# the one block inside another
         } elsif ( $state eq 'CPC_COLOR_MAP' and $kw eq 'END_CPC_COLOR_MAP' ) {

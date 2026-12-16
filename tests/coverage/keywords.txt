@@ -28,6 +28,12 @@
 
 BTILE        ATTR               -                        T-datagen-01
 BTILE        COLS               -                        T-datagen-01
+BTILE        CPC_PNG_DATA       -                        T-datagen-23
+BTILE        CPC_PNG_DATA       FILE                     T-datagen-23
+BTILE        CPC_PNG_DATA       XPOS                     T-datagen-23
+BTILE        CPC_PNG_DATA       YPOS                     T-datagen-23
+BTILE        CPC_PNG_DATA       WIDTH                    T-datagen-23
+BTILE        CPC_PNG_DATA       HEIGHT                   T-datagen-23
 BTILE        DATASET            -                        T-datagen-01
 BTILE        END_BTILE          -                        T-datagen-01
 BTILE        FRAMES             -                        T-datagen-01
@@ -305,6 +311,13 @@ SCREEN       TITLE              -                        T-datagen-01
 
 SPRITE       ATTR               -                        ALLOWED  # stored, never read: sprites have no attributes (the check is commented out)
 SPRITE       COLS               -                        T-datagen-01
+SPRITE       CPC_PNG_DATA       -                        T-datagen-23
+SPRITE       CPC_PNG_DATA       FILE                     T-datagen-23
+SPRITE       CPC_PNG_DATA       XPOS                     T-datagen-23
+SPRITE       CPC_PNG_DATA       YPOS                     T-datagen-23
+SPRITE       CPC_PNG_DATA       WIDTH                    T-datagen-23
+SPRITE       CPC_PNG_DATA       HEIGHT                   T-datagen-23
+SPRITE       CPC_PNG_DATA       MASKCOLOR                T-datagen-23
 SPRITE       END_SPRITE         -                        T-datagen-01
 SPRITE       FRAMES             -                        T-datagen-01
 SPRITE       MASK               -                        T-datagen-01

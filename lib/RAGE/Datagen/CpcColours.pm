@@ -29,11 +29,13 @@ use strict;
 use warnings;
 use utf8;
 
+use GD;
+
 use RAGE::CPCGfx;
 use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 
 use Exporter 'import';
-our @EXPORT_OK = qw( cpc_mode1 cpc_colours is_color_map_key );
+our @EXPORT_OK = qw( cpc_mode1 cpc_colours load_cpc_png_region fw_of_rgb is_color_map_key );
 
 my @zx_names = qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE );
 my %zx_index = map { $zx_names[ $_ ] => $_ } 0 .. 7;
@@ -60,6 +62,14 @@ sub is_color_map_key {
 sub _levels {
     my $fw = shift;
     return ( int( $fw / 3 ) % 3, int( $fw / 9 ), $fw % 3 );    # R, G, B
+}
+
+# the firmware colour nearest to a PNG colour 'rrggbb' (levels 0x00, 0x80, 0xFF)
+sub fw_of_rgb {
+    my $rgb = shift;
+    my ( $r, $g, $b ) = map { my $v = hex( $_ ); $v < 0x40 ? 0 : ( $v < 0xC0 ? 1 : 2 ) }
+        ( $rgb =~ /^(..)(..)(..)$/ );
+    return 9 * $g + 3 * $r + $b;
 }
 
 # ( ink, paper, bright ) of a ZX attribute written as in .gdata: INK_<colour>,
@@ -144,6 +154,10 @@ sub _auto_palette {
     my $mono_attr = ( lc( $ctx->{game_config}{'color'}{'mode'} // 'full' ) eq 'mono' )
         ? $ctx->{game_config}{'color'}{'gamearea_attr'} : undef;
     foreach my $t ( @{ $ctx->{all_btiles} } ) {
+        if ( $t->{'cpc_png'} ) {
+            $cells{ $_ }++ foreach map { @$_ } _png_cell_colours( $t->{'cpc_png'}, $t->{'cols'} );
+            next;
+        }
         foreach my $attr ( @{ $t->{'attr'} || $t->{'png_attr'} || [] } ) {
             my ( $i, $p, $b ) = zx_attr( $mono_attr // $attr );
             $cells{ $self->fw_of_zx( $i, $b ) }++;
@@ -151,6 +165,10 @@ sub _auto_palette {
         }
     }
     foreach my $s ( @{ $ctx->{all_sprites} } ) {
+        if ( $s->{'cpc_png'} ) {
+            $cells{ $_ }++ foreach map { @$_ } _png_cell_colours( $s->{'cpc_png'}, $s->{'cols'}, $s->{'cpc_png_mask'} );
+            next;
+        }
         $cells{ $s->{'cpc_ink_fw'} } += $s->{'rows'} * $s->{'cols'} * $s->{'frames'};
     }
     my @pal = ( $self->{'bg_paper_fw'} );
@@ -159,6 +177,21 @@ sub _auto_palette {
     }
     push @pal, $pal[0] while @pal < 4;
     return \@pal;
+}
+
+# the firmware colours in each 8x8 cell of a CPC PNG region (rows of 'rrggbb'),
+# the mask colour left out; a list of [ colours ] per cell
+sub _png_cell_colours {
+    my ( $png, $cols, $mask ) = @_;
+    my @cells;
+    foreach my $y ( 0 .. $#$png ) {
+        foreach my $x ( 0 .. $#{ $png->[ $y ] } ) {
+            my $rgb = $png->[ $y ][ $x ];
+            next if defined( $mask ) and $rgb eq $mask;
+            $cells[ int( $y / 8 ) * $cols + int( $x / 8 ) ]{ fw_of_rgb( $rgb ) } = 1;
+        }
+    }
+    return map { [ keys %{ $_ || {} } ] } @cells;
 }
 
 # the firmware colour of ZX colour 0..7, with BRIGHT if $bright
@@ -230,6 +263,24 @@ sub glyph_bytes {
     my ( $ip, $pp ) = $self->text_pens();
     my $pen = [ map { my $b = $_; [ map { ( ( $b >> ( 7 - $_ ) ) & 1 ) ? $ip : $pp } 0 .. 7 ] } @rows ];
     return @{ RAGE::CPCGfx::tile_bytes( $pen, [], 1, 1, 1 ) };
+}
+
+# the pen of each pixel of a CPC PNG region; undef for the mask colour
+sub png_pens {
+    my ( $self, $png, $mask ) = @_;
+    return [ map { [ map { ( defined( $mask ) and $_ eq $mask ) ? undef : $self->pen_of_fw( fw_of_rgb( $_ ) ) } @$_ ] } @$png ];
+}
+
+# load_cpc_png_region( $file, $x, $y, $w, $h ): the colours of a region of a
+# PNG file, rows of 'rrggbb' strings (its own loader: RAGE::PNGFileUtils
+# caches its images and maps them to ZX colours in place)
+sub load_cpc_png_region {
+    my ( $file, $x, $y, $w, $h ) = @_;
+    my $png = GD::Image->newFromPng( $file ) or die "could not load PNG file $file\n";
+    ( $x + $w <= $png->width and $y + $h <= $png->height ) or
+        die sprintf( "PNG file %s is %dx%d, the region %dx%d at %d,%d does not fit\n",
+            $file, $png->width, $png->height, $w, $h, $x, $y );
+    return [ map { my $row = $_; [ map { sprintf( '%02x%02x%02x', $png->rgb( $png->getPixel( $_, $row ) ) ) } $x .. $x + $w - 1 ] } $y .. $y + $h - 1 ];
 }
 
 1;

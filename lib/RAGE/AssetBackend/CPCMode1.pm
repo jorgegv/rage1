@@ -45,7 +45,7 @@ sub bytes_per_cell {
 # arrayref of per-cell byte arrays; btiles carry no mask.  Without colours
 # (new( colours => ... )), 2-colour: pen 0 = bg, pen 1 = fg.  With the game's
 # colours (CPC_MODE 1, #352): each cell's set pixels in the pen of its ink and
-# clear ones in the pen of its paper.
+# clear ones in the pen of its paper; or the pens of its CPC PNG art (#354).
 sub btile_cell_bytes {
     my ( $self, $tile ) = @_;
     my $rows   = $tile->{'rows'};
@@ -54,12 +54,15 @@ sub btile_cell_bytes {
     my $mode   = $self->{'mode'};
     my $colours = $self->{'colours'};
     my $cellbytes = $self->bytes_per_cell();
+    _check_cpc_png( $tile, 'BTile' ) if $colours and $tile->{'cpc_png'};
     my @pixel_bytes;
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
         my @lines = ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 );
         my @pix = map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
         my ( $pen, $transp );
-        if ( $colours ) {
+        if ( $colours and $tile->{'cpc_png'} ) {
+            ( $pen, $transp ) = ( $colours->png_pens( [ @{ $tile->{'cpc_png'} }[ @lines ] ] ), [] );
+        } elsif ( $colours ) {
             my @attrs = @{ $tile->{'attr'} || $tile->{'png_attr'} }[ ( $frm * $rows * $cols ) .. ( ( $frm + 1 ) * $rows * $cols - 1 ) ];
             my @cell_pens = map { [ $colours->attr_pens( $_ ) ] } @attrs;
             $pen = [ map {
@@ -77,6 +80,17 @@ sub btile_cell_bytes {
         }
     }
     return \@pixel_bytes;
+}
+
+# CPC PNG art (#354) must cover the whole BTile or sprite, all its frames:
+# COLS*8 pixels wide, ROWS*8*FRAMES lines
+sub _check_cpc_png {
+    my ( $obj, $what ) = @_;
+    my $png = $obj->{'cpc_png'};
+    my ( $w, $h ) = ( $obj->{'cols'} * 8, $obj->{'rows'} * 8 * ( $obj->{'frames'} || 1 ) );
+    ( scalar( @$png ) == $h and not grep { scalar( @$_ ) != $w } @$png ) or
+        die sprintf( "%s '%s': CPC_PNG_DATA gives %dx%d pixels, it needs %dx%d (COLS*8 x ROWS*8*FRAMES)\n",
+            $what, $obj->{'name'}, scalar( @{ $png->[0] || [] } ), scalar( @$png ), $w, $h );
 }
 
 # Collapse datagen's 2-char-per-pixel ASCII row ('..'=off, else=on) to a
@@ -98,6 +112,7 @@ sub sprite_frame_data {
     my $frames = $sprite->{'frames'};
     my $mode   = $self->{'mode'};
     my $colours = $self->{'colours'};
+    _check_cpc_png( $sprite, 'Sprite' ) if $colours and $sprite->{'cpc_png'};
 
     my @data;
     my @frame_offsets;
@@ -106,13 +121,20 @@ sub sprite_frame_data {
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
         # this frame's PIXELS/MASK rows (rows*8 lines), collapsed to 1 char/px
         my @lines = ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 );
-        my @pix = map { _collapse( $_ ) } @{ $sprite->{'pixels'} }[ @lines ];
-        my @msk = map { _collapse( $_ ) } @{ $sprite->{'mask'} }[ @lines ];
-        my ( $pen, $transp ) = RAGE::CPCGfx::grids_from_ascii( \@pix, \@msk );
-        # CPC_MODE 1 (#352): set pixels in the sprite's pen, clear ones pen 0
-        if ( $colours ) {
-            my $sp = $colours->sprite_pen( $sprite );
-            $pen = [ map { [ map { $_ ? $sp : 0 } @$_ ] } @$pen ];
+        my ( $pen, $transp );
+        if ( $colours and $sprite->{'cpc_png'} ) {
+            # CPC PNG art (#354): its pens, the mask colour transparent
+            $pen = $colours->png_pens( [ @{ $sprite->{'cpc_png'} }[ @lines ] ], $sprite->{'cpc_png_mask'} );
+            $transp = [ map { [ map { defined( $_ ) ? 0 : 1 } @$_ ] } @$pen ];
+        } else {
+            my @pix = map { _collapse( $_ ) } @{ $sprite->{'pixels'} }[ @lines ];
+            my @msk = map { _collapse( $_ ) } @{ $sprite->{'mask'} }[ @lines ];
+            ( $pen, $transp ) = RAGE::CPCGfx::grids_from_ascii( \@pix, \@msk );
+            # CPC_MODE 1 (#352): set pixels in the sprite's pen, clear ones pen 0
+            if ( $colours ) {
+                my $sp = $colours->sprite_pen( $sprite );
+                $pen = [ map { [ map { $_ ? $sp : 0 } @$_ ] } @$pen ];
+            }
         }
         my $bytes = RAGE::CPCGfx::sprite_frame_bytes(
             $pen, $transp, $cols, $rows, $mode,
