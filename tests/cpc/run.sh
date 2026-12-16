@@ -23,7 +23,7 @@
 #   GAME=games/<name>   the game
 #   PLATFORM=<name>     the CPC platform it is built for (cpc464)
 #   MAKEVARS="..."      optional: more make variables for the build, e.g.
-#                       CPC_CRT_ORG_CODE=0x0200 (memory map F2, #367)
+#                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
 #                       at least 100)
 #   CASES="..."         <ID> (built, booted and both ROMs off in the

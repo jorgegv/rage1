@@ -17,7 +17,8 @@
 // This avoids the lower-ROM-paging workaround used in the R2 PoC
 // (org 0x4000) and works correctly at the designed org 0x1200.
 //
-// PoC: org 0x1200 (CRT_ORG_CODE from zpragma-cpc-flat.inc).
+// Org: CRT_ORG_CODE, memory_map.cpc_flat.crt_org_code (0x0200, map F2, #367;
+// was 0x1200).
 
 #include <stdint.h>
 
@@ -55,7 +56,7 @@ int main(void) {
     printk("Phase T2 — cpc-flat bring-up\r\n");
     printk("\r\n");
     printk("PLATFORM: cpc464 (cpc-flat)\r\n");
-    printk("ORG:      0x1200 (CRT_ORG_CODE)\r\n");
+    printk("ORG:      0x0200 (CRT_ORG_CODE)\r\n");
     printk("STACK:    0xBF00 (below screen RAM)\r\n");
     printk("\r\n");
     printk("Toolchain OK — game.dsk produced.\r\n");
