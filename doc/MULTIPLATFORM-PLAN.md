@@ -339,7 +339,7 @@ checkpoint that ends the phase before them.
 - [x] 0.2 Owner answered the decisions in section 7 (2026-12-15)
 - [x] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
 - [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336); phases 2 and 3 filed too (#338-#355), phase 4 too (#356-#368)
-- [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests
+- [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests and RAGE1's CPC games (#383)
 
 ### Phase 1: integrate `cpc_banked_bringup` with `main` (L)
 
