@@ -10,7 +10,8 @@
 
 // In-guest test library (TEST-PLAN.md 3.5). Output goes to the JNEXT magic
 // port RT_MAGIC_PORT in line mode (jnext --magic-port 0xCAFF
-// --magic-port-mode line), one line per case or event:
+// --magic-port-mode line), one line per case or event (on the CPC, under
+// z88dk-ticks, into the buffer rt_out instead: TEST-PLAN.md §6a):
 //
 //   CASE <id> PASS
 //   CASE <id> FAIL check=<n> got=<x> want=<y> fails=<k>
@@ -32,12 +33,21 @@
 
 #define RT_MAGIC_PORT	0xCAFF
 
+// CPC programs run under z88dk-ticks: output buffer size (rt.c)
+#define RT_OUT_SIZE	2048
+
 void rt_case_begin( const char *case_id );
 void rt_check( uint8_t cond, uint8_t check_no );
 void rt_check_eq16( uint16_t got, uint16_t want, uint8_t check_no );
 void rt_case_end( void );
 void rt_case_skip( const char *reason );
 void rt_event( uint8_t code, uint8_t arg );
+
+#ifdef __CPC__
+// CPC programs (z88dk-ticks, TEST-PLAN.md §6a): a screen hash, which the
+// runner compares with the case's reference, as "HASH <id> <8 hex digits>"
+void rt_hash( const char *case_id, uint32_t hash );
+#endif
 
 // empty and never inlined: sync points for the JNEXT script
 // (on execute @rt_mark when L == n ... / on execute @rt_done ...)
