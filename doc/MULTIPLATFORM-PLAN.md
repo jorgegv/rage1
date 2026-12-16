@@ -481,7 +481,7 @@ Numbers are kept from draft 1.
 | D13 | Left-overs brought by the merge | Old plan documents moved to `doc/obsolete/`; dead code, proof-of-concept tools and spikes deleted |
 | D14 | `default_jsp` on CPC before banking | A 48K-style variant on `cpc464` in phase 4 (task 4.10); the full 128K game stays in phase 5 (task 5.11) |
 | D15 | 2.12 checkpoint, decided ahead (owner, 2026-12-15) | CPC should not be much slower than ZX: JSP's speeds on the two machines are in the same ballpark. RAGE1 uses the pixel-positioned modes only; the byte-aligned modes are dropped (negligible gain in JSP, and they complicate RAGE1's design). If CPC is slow, the lever is phase 7 |
-| D16 | 3.6 checkpoint, decided ahead (owner, 2026-12-15) | Maps F2 and F3 are not expected to be needed at first; F3's JSP change (per-mode table packing) is worth having anyway |
+| D16 | 3.6 checkpoint, decided ahead (owner, 2026-12-15) | Maps F2 and F3 are not expected to be needed at first; F3's JSP change (per-mode table packing) is worth having anyway ; at the checkpoint the owner sees the game running in 4 colours (owner, 2026-12-16) |
 | D17 | Map for 128K (owner, 2026-12-15) | Spike 5.1 ends with the owner's own assessment; the run stops there |
 | D18 | CPC frame-cost measurement (owner, 2026-12-16) | z88dk-ticks cannot run a game (no CPC keyboard, no 300 Hz interrupts): 7.1 uses the Caprice32 timing hook from #349, its patch and scripts committed in the repo |
 | D19 | `CPC_SCREEN_POSITION` (owner, 2026-12-16) | Name kept; datagen fails if any `*_AREA` falls outside the game area |
