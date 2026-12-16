@@ -13,11 +13,12 @@ Run these from the repository root, always with `LANG=C`:
 
 | Command | Runs |
 |---|---|
-| `make test` | tiers B (native targets) + T + U (primary targets) + I + C |
+| `make test` | tiers B (native targets) + T + U (primary targets, ZX and CPC) + I + C |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (nightly), with the P-03 and P-04 reports |
 | `make test-build [FULL=1]` | tier B, build tests (`tests/build/run.sh`) |
 | `make test-tools` | tier T, tool tests (`prove -r tests/tools`) |
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, subsystem programs (`tests/lib/run-units.sh`) |
+| `make test-cpc-units [ONLY=prog,...] [FULL=1]` | tier U on the CPC, programs under `z88dk-ticks` (`tests/lib/run-cpc-units.sh`, TEST-PLAN.md §6a) |
 | `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |
 | `make test-cpc [ONLY=...]` | tier C, CPC games in Caprice32 (`tests/cpc/run.sh`, TEST-PLAN.md §7a) |
 | `make test-perf [ONLY=game,...]` | tier P, performance (`tests/perf/run.sh`: P-01, P-02, P-06; budgets in `tests/perf/budgets.txt`, made with the pinned container's toolchain: on a build of another toolchain, such as the host's, a P-01 figure over budget is `SKIP`, not `FAIL` (#265); figures in `tests/results/perf/report.txt`; with `PROFILE=1` also the P-03 per-function profile, `tests/results/perf/profile.txt`) |
@@ -30,7 +31,8 @@ A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.
 failed. Run output goes to `tests/results/`, which is gitignored.
 
 Tiers U, I and P need JNEXT and an SD-card image (`$JNEXT`, `$JNEXT_SD_CARD`;
-see TEST-PLAN.md §3.4). Tier C needs Caprice32 (`$CAP32DIR`, default
+see TEST-PLAN.md §3.4); tier U on the CPC needs only z88dk's `z88dk-ticks`
+(`$TICKS`). Tier C needs Caprice32 (`$CAP32DIR`, default
 `~/src/cpc/caprice32`) and Xvfb; it runs Caprice32 on its own display
 (`$CAP32_DISPLAY`, default `:94`), never on the user's screen.
 `BUILD_ONLY=1 make test-units|test-integration|test-perf` only builds (for the pinned
@@ -153,6 +155,18 @@ line (a bash syntax error in it stops the runner with bash's own message).
   accounts each variant@target; everything of a run is in
   `tests/results/<program>/<variant>@<target>/` (`build.log`, `build.cases`,
   `test.jds.out`, `run.log`, `magic.out`, `jnext.out`, captures).
+- **Tier U on the CPC:** add the case to the program under
+  `tests/cpcunits/<program>/` (test IDs `UC-<program>-nn`) and list it in
+  `CASES_<variant>`; `tests/cpcunits/gfx/` is the example. The layout is a
+  tier U program's without `test.jds`: the guest decides every verdict,
+  and the program ends at `rt_done()`. Targets are `cpc464:mono` and
+  `cpc464:m1` (CPC_MODE `1_MONO` and `1`), staged by `tests/lib/stage.sh`
+  on `tests/units/common/`. Each program lists its run case
+  `UC-<program>-00`. A screen hash case (`rt_hash()`) has its reference in
+  `ref/<id>@<variant>@<target>.hash`, written by `LANG=C make
+  test-update-refs ONLY=<id>`. Everything of a run is in
+  `tests/results/cpcunits/<program>/<variant>@<target>/` (`build.log`,
+  `ticks.bin`, `ticks.map`, `ram.bin`, `magic.out`, `*.cases`).
 - **Tier I:** add `tests/integration/<game>-<scenario>/` (test ID
   `I-<game>-<scenario>`) with `test.conf`, `test.jds` and `ref/`; start
   `test.jds` with `#include "tier-i.jds"` (fixed rand seed, `EV` event
