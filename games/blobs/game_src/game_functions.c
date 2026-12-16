@@ -22,6 +22,7 @@
 #include "rage1/debug.h"
 
 #include "game_data.h"
+#include "menu_controllers.h"
 
 // External frame coordinates and dimensions
 #define BORDER_TOP		0
@@ -64,8 +65,8 @@ void my_menu_screen(void) {
    gfx_print_string( &print_ctx, "\x16\x09\x07 Test Adventure" );
    gfx_print_string( &print_ctx, "\x10\x05" );		// cyan color
    gfx_print_string( &print_ctx, "\x16\x0e\x09 1: KEYBOARD" );
-   gfx_print_string( &print_ctx, "\x16\x0f\x09 2: KEMPSTON" );
-   gfx_print_string( &print_ctx, "\x16\x10\x09 3: SINCLAIR" );
+   gfx_print_string( &print_ctx, "\x16\x0f\x09 " MENU_OPTION_2_TEXT );
+   gfx_print_string( &print_ctx, "\x16\x10\x09 " MENU_OPTION_3_TEXT );
 
    // draw full screen
    gfx_update();
@@ -82,12 +83,12 @@ void my_menu_screen(void) {
             gfx_print_string( &print_ctx, "Keyboard" );
             break;
          case INPUT_KEY_2:
-            game_state.controller.type = CTRL_TYPE_KEMPSTON;
-            gfx_print_string( &print_ctx, "Kempston" );
+            game_state.controller.type = MENU_OPTION_2_TYPE;
+            gfx_print_string( &print_ctx, MENU_OPTION_2_NAME );
             break;
          case INPUT_KEY_3:
-            game_state.controller.type = CTRL_TYPE_SINCLAIR1;
-            gfx_print_string( &print_ctx, "Sinclair" );
+            game_state.controller.type = MENU_OPTION_3_TYPE;
+            gfx_print_string( &print_ctx, MENU_OPTION_3_NAME );
             break;
       }
    }
