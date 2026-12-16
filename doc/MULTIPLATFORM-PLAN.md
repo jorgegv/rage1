@@ -396,9 +396,9 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 - [x] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354: ca0bb948; pixel in PIXELS+MASK follow-up #373)
 - [x] 3.7 Follow-up (D19): datagen checks that every `*_AREA` fits inside the `CPC_SCREEN_POSITION` game area (#372)
 - [x] 3.8 Follow-up (D20): a pixel set in both PIXELS and MASK is ink in `1_MONO` as on ZX, an error in `CPC_MODE 1` (#373)
-- [ ] 3.9 Follow-up (owner, 2026-12-16): CPC/ZX test-game lists chosen by each game's `PLATFORM`, not by name (#375)
+- [x] 3.9 Follow-up (owner, 2026-12-16): CPC/ZX test-game lists chosen by each game's `PLATFORM`, not by name (#375)
 - [x] 3.10 Follow-up (found by 3.7): ZX builds check that every `*_AREA` fits on the 32x24 screen (#376)
-- [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355)
+- [x] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355). *JSP v0.4.0, cpc464: free 15,546 B mono, 14,739 B 4-colour; 4 colours about 4% faster than mono; CPC 1.3-1.5x the ZX time per update. Owner saw both versions 2026-12-16.*
 
 ### Phase 4: complete engine on 64K CPC (L)
 
