@@ -235,13 +235,19 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
     JSP_CSRC		:= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(wildcard $(JSP_DIR)/lib/*.c))
     ifeq ($(ZCC_TARGET),+cpc)
         JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/cpc/*.asm)
-        # JSP stack: each CPC Makefile sets JSP_REGISTER_SP from
-        # rage1-config.yml before including this file (cpc-flat:
-        # memory_map.cpc_flat.jsp_data_start, the start of JSP's data block;
-        # cpc-banked: memory_map.cpc_banked.register_sp). 0x9800 is only the
-        # fallback for a Makefile that sets none.
-        JSP_REGISTER_SP	?= 0x9800
         JSP_CPC_MODE	:= CPC_MODE$(shell sed -n 's/^\#define BUILD_FEATURE_CPC_MODE_\([0-9A-Z_]*\)$$/\1/p' $(GENERATED_DIR)/features.h 2>/dev/null)
+        # JSP stack: just below JSP's data block, which JSP v0.4.0 packs for
+        # the built mode below the 0xC000 screen, on cpc-flat and cpc-banked
+        # alike (external/jsp/doc/CPC-USAGE.md §8).  Its start,
+        # JSP_CPC_DATA_START (external/jsp/include/jsp_config.h), is evaluated
+        # for the game's CPC_MODE and the pixel-cell model with the host
+        # preprocessor, as JSP's own Makefile does (#369, #374); the build
+        # stops if it cannot be computed
+        HASH		:= \#
+        JSP_CPC_DATA_START := $(shell e=$$(printf '$(HASH)include "jsp_config.h"\nJSP_CPC_DATA_START\n' \
+				   | cc -E -P -x c -I$(JSP_DIR)/include -DJSP_TARGET_CPC -D$(JSP_CPC_MODE) -DJSP_CELL_MODEL_PIXEL -) \
+				   && printf '0x%04X' $$(( $$(printf '%s\n' "$$e" | tail -n1) )))
+        JSP_REGISTER_SP	:= $(or $(JSP_CPC_DATA_START),$(error JSP's CPC data block start not computed (JSP_CPC_MODE '$(JSP_CPC_MODE)')))
         JSP_CPC_CFLAGS	:= -DJSP_TARGET_CPC -Ca-DJSP_TARGET_CPC \
 				   -D$(JSP_CPC_MODE) -Ca-D$(JSP_CPC_MODE) \
 				   -DJSP_CELL_MODEL_PIXEL -Ca-DJSP_CELL_MODEL_PIXEL \
