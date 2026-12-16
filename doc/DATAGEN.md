@@ -701,8 +701,9 @@ END_GAME_CONFIG
   built in on the Amstrad CPC. It selects JSP's mode and the byte format
   datagen gives the BTiles and sprites. The only value for now is `1_MONO`
   (the default): mode 1 in two colours, drawn from the same 1 bpp cells as
-  on the ZX. A ZX build ignores it, so it can go in the shared
-  `game_data/` or in a CPC overlay.
+  on the ZX. A ZX build checks the value (any other value fails it) but
+  otherwise ignores it, so it can go in the shared `game_data/` or in a CPC
+  overlay.
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
