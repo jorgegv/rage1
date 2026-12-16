@@ -701,8 +701,9 @@ END_GAME_CONFIG
   built in on the Amstrad CPC. It selects JSP's mode and the byte format
   datagen gives the BTiles and sprites. The only value for now is `1_MONO`
   (the default): mode 1 in two colours, drawn from the same 1 bpp cells as
-  on the ZX. A ZX build ignores it, so it can go in the shared
-  `game_data/` or in a CPC overlay.
+  on the ZX. A ZX build checks the value (any other value fails it) but
+  otherwise ignores it, so it can go in the shared `game_data/` or in a CPC
+  overlay.
 
 * `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
   cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode

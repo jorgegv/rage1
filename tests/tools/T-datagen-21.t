@@ -13,12 +13,20 @@
 #   -forced         -p cpc464 builds a PLATFORM zx48 game as if it said
 #                   PLATFORM cpc464 (#346)
 #   -forced-bad     -p cpc464 fails on a game with ZX_TARGET, not PLATFORM
+#   -platform       a CPC 464 game's features.h has PLATFORM_CPC464,
+#                   PLATFORM_CPC_FLAT and INPUT_BACKEND_CPC, and no ZX
+#                   feature (#348)
+#   -audio          an arkos2 TRACKER on a CPC game gives
+#                   AUDIO_MUSIC_BACKEND_CPC_AY, and AUDIO_SFX_BACKEND_CPC_AY
+#                   only with FX_CHANNEL; the songs table goes to
+#                   game_data_tracker_cpc.c and the song to generated/ (no
+#                   banks on cpc-flat); a vortex2 TRACKER fails (#348)
 
 use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file features gen_diff );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file features gen_diff );
 use Test::More;
 
 my $GC = 'game_config/Game.gdata';
@@ -59,6 +67,14 @@ ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
     'T-datagen-21-mode-default: features.h defines CPC_MODE_1_MONO' );
 
 {
+    my $name = 'T-datagen-21-platform';
+    my %f = map { $_ => 1 } @{ features( $cpc ) };
+    ok( $f{ $_ }, "$name: features.h defines $_" ) for qw( PLATFORM_CPC464 PLATFORM_CPC_FLAT INPUT_BACKEND_CPC );
+    my @zx = grep { /ZX/ } keys %f;
+    ok( !@zx, "$name: no ZX feature" ) or diag( "@zx" );
+}
+
+{
     my $name = 'T-datagen-21-mode-1mono';
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1_MONO' ) );
     my $diff = gen_diff( $cpc->{gen}, $r->{gen} );
@@ -83,6 +99,33 @@ ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
     unlink( "$zx->{gen}/features.h", "$cpc->{gen}/features.h" ) == 2 or die "unlink features.h: $!\n";
     $diff = gen_diff( $zx->{gen}, $cpc->{gen} );
     ok( !defined( $diff ), "$name: same output as the ZX game but for features.h" ) or diag( $diff );
+}
+
+# a CPC game with an arkos2 TRACKER (a song stub in .asm: datagen only moves
+# it), with @lines added to its GAME_CONFIG
+sub tracker_game {
+    my ( $type, @lines ) = @_;
+    my $t = game( 1, join( ' ', "TRACKER TYPE=$type", @lines ), 'TRACKER_SONG NAME=s FILE=game_data/music/s.asm' );
+    write_file( $t, 'music/s.asm', "; song stub\n" );
+    return $t;
+}
+{
+    my $name = 'T-datagen-21-audio';
+    my $r = run_ok( "$name (arkos2)", tracker_game( 'arkos2' ) );
+    my %f = map { $_ => 1 } @{ features( $r ) };
+    ok( $f{'AUDIO_MUSIC_BACKEND_CPC_AY'} && !$f{'AUDIO_SFX_BACKEND_CPC_AY'},
+        "$name: arkos2 gives AUDIO_MUSIC_BACKEND_CPC_AY, not AUDIO_SFX_BACKEND_CPC_AY" ) or diag( join( ' ', sort keys %f ) );
+    ok( -f "$r->{gen}/game_data_tracker_cpc.c" && -f "$r->{gen}/s.asm" && !-e "$r->{gen}/banked/128/s.asm",
+        "$name: songs table in game_data_tracker_cpc.c, song in generated/, not in banked/128" );
+
+    $r = run_ok( "$name (arkos2, FX_CHANNEL)", tracker_game( 'arkos2', 'FX_CHANNEL=1' ) );
+    %f = map { $_ => 1 } @{ features( $r ) };
+    ok( $f{'AUDIO_MUSIC_BACKEND_CPC_AY'} && $f{'AUDIO_SFX_BACKEND_CPC_AY'},
+        "$name: FX_CHANNEL adds AUDIO_SFX_BACKEND_CPC_AY" ) or diag( join( ' ', sort keys %f ) );
+
+    $r = run_datagen( tracker_game( 'vortex2' ) );
+    isnt( $r->{status}, 0, "$name: a vortex2 TRACKER fails" );
+    like( $r->{err}, qr{TRACKER: tracker type vortex2 is not supported on CPC}, "$name: message says why" );
 }
 
 done_testing();

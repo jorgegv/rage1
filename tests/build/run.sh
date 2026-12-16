@@ -5,9 +5,14 @@
 # directory, and accounts its checks with tests/lib/testlib.sh:
 #
 #   <game>          native target: make build-<game>, for every ZX game of
-#                   games/ (tb_zx_game; the CPC games are skipped until
-#                   epic #120 phase 2)
+#                   games/ (tb_zx_game; the CPC games of games/ are parked,
+#                   and skipped)
 #                   (mapgen also reports B-15: games/mapgen left unchanged)
+#   <game>@<platform>
+#                   the CPC builds of CPC_GAMES: make build
+#                   target_game=games/<game> PLATFORM=<platform> (the game
+#                   with its <platform>/ overlay; #348); buildcheck.pl gives
+#                   them B-02, B-20 and B-23 (link map against memory map F1)
 #   <game>@release  minimal and default staged without the DEBUG_AREA line
 #   <game>@noweapon default (SP1) and default_jsp (JSP), 128K, staged without
 #                   the hero's BULLET line (D-52, #193: they must link)
@@ -52,7 +57,8 @@
 #                        missing build is CASE B-21-run@<tag> FAIL
 #
 # test-fast (TEST-PLAN.md §9) runs tier B in two parallel jobs, #251:
-#   PART=native          only the native-target builds of games/
+#   PART=native          only the native-target builds of games/ and the
+#                        CPC builds
 #   PART=variants        only the other runs (release, noweapon, template,
 #                        maxds, invalid, external, repro; with FULL=1 B-21)
 #   PART unset           every run, as above
@@ -72,6 +78,8 @@ RELEASE_GAMES="minimal default"
 NOWEAPON_GAMES="default default_jsp"
 REPRO_GAMES="minimal default"
 MAXDS_GAME=sub_bufs_128
+# CPC builds, <game>@<platform> (#348); T-cov-01 reads this line
+CPC_GAMES="minimal_jsp@cpc464"
 
 tl_conf_load tests/build/test.conf
 
@@ -545,13 +553,17 @@ fi
 if [ "$PART" != variants ]; then
     for game in $(ls -1 games); do
         if ! tb_zx_game "$game"; then
-            echo "===== skip $game: not a ZX game (CPC builds are parked until epic #120 phase 2)"
+            echo "===== skip $game: not a ZX game (the CPC games of games/ are parked; CPC builds: CPC_GAMES)"
             continue
         fi
         if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
         tb_build "$game" make -s "build-$game"
         if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi
         tb_account "$game"
+    done
+    for b in $CPC_GAMES; do
+        tb_build "$b" make -s build target_game="games/${b%@*}" PLATFORM="${b#*@}"
+        tb_account "$b"
     done
 fi
 
