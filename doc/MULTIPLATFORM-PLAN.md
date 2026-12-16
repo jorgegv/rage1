@@ -374,7 +374,7 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [x] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged (#343: b35463a6)
 - [x] 2.7 Text on CPC: firmware font copied from the lower ROM at boot (a font file if that proves impractical), glyph registration, print path with colour codes ignored (#344: 372079da)
 - [x] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC (#345: b35463a6)
-- [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired (#346: minimal_jsp on cpc464 merged b35463a6; retiring `minimal_cpc` waits for the owner)
+- [x] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired (#346: minimal_jsp on cpc464 merged b35463a6; `minimal_cpc` retired d6a1c013, owner OK)
 - [x] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting (#347: 372079da)
 - [x] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348: e4a68dd7; tier C = `make test-cpc`)
 - [ ] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349)
