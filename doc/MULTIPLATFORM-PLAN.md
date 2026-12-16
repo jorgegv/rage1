@@ -355,7 +355,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [x] 1.9 Tool tests adapted: golden files regenerated and each difference reviewed; test sandboxes know the per-platform Makefile and linker-map names (#330: 5a15f4d9)
 - [x] 1.10 **Gate 1:** every ZX test game builds and tier T is green; report the number and kind of design clashes found; owner decides go or stop (#331: 5a15f4d9, owner go 2026-12-15)
 - [x] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros (#332: ff2373f7)
-- [ ] 1.12 Tiers B, U, I and P green on ZX
+- [x] 1.12 Tiers B, U, I and P green on ZX (#333: 6c43da29; full run on the integration branch at gate 2)
 - [x] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained (#334: f455a2b3; 8 of 13 identical, 5 differ only in bank_4 by link order)
 - [ ] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint
 - [x] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13) (#336: 026639b6; CPC test games kept, owner)
