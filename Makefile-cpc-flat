@@ -72,7 +72,7 @@ CSRC			= $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
 ASMSRC			= $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 
 # ---- Phase R4: real CPC gfx HAL link set -------------------------------
-# A CPC game that opts in (CPC_LINK_ENGINE_GFX=1, set by `make build-minimal_cpc`)
+# A CPC game that opts in (CPC_LINK_ENGINE_GFX=1)
 # links the REAL RAGE1 gfx HAL: the generic gfx.c/screen.c, the active CPC
 # backend gfx_jsp.c (gfx_sp1.c compiles to an EMPTY TU under jsp), and the
 # translated CPC HW-I/O asm primitives under engine/src/cpc/.  This is the
@@ -97,7 +97,7 @@ CPC_EXTRA_INC		= -I$(GAME_SRC_DIR) -I$(GAME_SRC_DIR)/assets
 endif
 
 # ---- Phase G8: full RAGE1 ENGINE LOOP link set (cpc-flat) --------------
-# A CPC game that opts in (CPC_LINK_ENGINE_FULL=1, set by `make build-minimal_cpc`)
+# A CPC game that opts in (CPC_LINK_ENGINE_FULL=1)
 # links the WHOLE RAGE1 engine so the interrupt-driven game loop runs on real
 # CPC hardware (gfx.md Phase G8).  This is the cpc-flat analogue of the zx48
 # link set (Makefile-zx48 adds BANKED_CODE_SRC_COMMON to a flat, no-banking
