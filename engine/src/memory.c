@@ -46,8 +46,11 @@
 // its pool and nothing else in RAGE1 allocates.  z88dk's classic CPC startup
 // makes none either (CLIB_MALLOC_HEAP_SIZE is 0 and CRT_STACK_SIZE is not
 // set, zpragma-cpc-flat.inc).  Its heap limit 0xA600 and floating point
-// accumulator 0xA680 are inside JSP's data block: a CPC game must not use
-// malloc nor floats.
+// accumulator 0xA680 are fixed addresses, inside the program image or JSP's
+// data block depending on the mode and the program size, and its floats call
+// the firmware, which JSP's block overwrites: a CPC game must not use malloc
+// nor floats.  Both fail to link (#369: no heap, so no _heap; no maths
+// library, so no ___fs* routines).
 #if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) || \
     defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
     #define RAGE1_NO_HEAP
