@@ -9,9 +9,8 @@ Reference for the two CPC targets RAGE1 builds:
 
 Both targets render with the **JSP** sprite library (not SP1) and run a
 RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR). All addresses below are
-sourced from the build: cpc-banked from `etc/rage1-config.yml`
-(`memory_map.cpc_banked`, read with Perl YAML, like cpc-flat); cpc-flat from the same file
-(`memory_map.cpc_flat`) + `external/jsp/include/jsp_config.h` (the
+sourced from the build: both from `etc/rage1-config.yml`, read with Perl YAML
+(cpc-banked: `memory_map.cpc_banked`; cpc-flat: `memory_map.cpc_flat`) + `external/jsp/include/jsp_config.h` (the
 `JSP_TARGET_CPC` table block, `JSP_CPC_*_ADDR`).
 
 Region names used throughout the CPC bring-up project:
