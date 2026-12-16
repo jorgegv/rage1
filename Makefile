@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -262,15 +262,16 @@ ALL_TEST_GAMES		= $(shell cd $(TEST_GAMES_DIR)/ && ls -1 )
 # compile-test prefix (the leading '00' keeps the synthetic compile-test
 # first in `ls`; it must land in the CPC subset, NOT the ZX one).
 # R4-4: also match the '*_cpc' suffix (e.g. minimal_audio_cpc) — a CPC game
-# named after its ZX sibling must land in the CPC subset.
+# named after its ZX sibling must land in the CPC subset; and the CPC mode 1
+# variant of a game, '*_cpc_mode1' (minimal_jsp_cpc_mode1, #355).
 # MANUAL_TEST_GAMES are exercised by hand (e.g. `make data-cpc464`), NOT by the
 # automated all-test-builds matrix, and are excluded from BOTH subsets. Empty
 # since R10 retired the only entry (cpc-a5-png-test, the full-colour CPC PNG
 # converter test) along with the converter itself. Kept as a hook for future
 # manual-only games.
 MANUAL_TEST_GAMES	=
-CPC_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter cpc-% 00cpc% %_cpc,$(ALL_TEST_GAMES)))
-ZX_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter-out cpc-% 00cpc% %_cpc,$(ALL_TEST_GAMES)))
+CPC_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter cpc-% 00cpc% %_cpc %_cpc_mode1,$(ALL_TEST_GAMES)))
+ZX_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter-out cpc-% 00cpc% %_cpc %_cpc_mode1,$(ALL_TEST_GAMES)))
 
 # ---------------------------------------------------------------------------
 # Task 7: PARALLEL SPLIT-DIR TEST BUILDS
@@ -365,6 +366,11 @@ build-minimal_audio_cpc:
 	$(MYMAKE) PLATFORM=cpc464 config target_game=$(TEST_GAMES_DIR)/minimal_audio_cpc
 	$(MYMAKE) PLATFORM=cpc464 data-cpc464 target_game=$(TEST_GAMES_DIR)/minimal_audio_cpc
 	$(MYMAKE) -f Makefile-cpc-flat CPC_LINK_ENGINE_FULL=1 build
+
+# minimal_jsp_cpc_mode1 (#355, D22): games/minimal_jsp as a cpc464 game in
+# CPC_MODE 1 (4 colours, CPC_PNG_DATA art); its PLATFORM selects build-cpc464
+build-minimal_jsp_cpc_mode1:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode1
 
 # B7 step 9.2c/9.3: cpc-banked-test — the first cpc-banked game that runs the
 # REAL banking pipeline.  Full RAGE1 engine RESIDENT (CPC_LINK_ENGINE_FULL=1,
