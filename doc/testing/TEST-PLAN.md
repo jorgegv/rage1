@@ -67,7 +67,9 @@ Appendices: [A. JNEXT facts the design relies on](#appendix-a-jnext-facts-the-de
   RAGE1's use of them.
 - Testing the multiplatform (CPC) work on `cpc_banked_bringup` (#120): the
   suite is ZX Spectrum only, with a harness kept target-agnostic where that
-  costs nothing (Q7).
+  costs nothing (Q7). Since epic #120 decision D8 (#348) a thinner CPC tier
+  is added: CPC builds in tier B, CPC datagen cases in tier T, and tier C,
+  Caprice32 screen checks (§7a).
 - Fixing the defects listed in §10, or any other engine change (no test
   hooks either, Q3). Tests that expose them are handled as
   described in §3.9; fixes are separate issues. The exceptions are D-21
@@ -84,6 +86,7 @@ Appendices: [A. JNEXT facts the design relies on](#appendix-a-jnext-facts-the-de
 | **T** — tools | unit, golden and negative tests of datagen, banktool, loadertool, mapgen, btilegen, `lib/RAGE/*.pm`; coverage checker | host (Perl) | `prove` |
 | **U** — subsystem programs | one small purpose-built RAGE1 game per subsystem, with in-guest test cases and scripted scenarios | JNEXT headless | per-case result lines + JNEXT exit status |
 | **I** — integration | the real games in `games/`, booted through loader, menu and gameplay with injected input; screen and audio regression | JNEXT headless | per-case result lines + JNEXT exit status |
+| **C** — CPC | games built for the Amstrad CPC, booted from their disc image; screen regression (§7a, #348) | Caprice32 headless | per-case result lines |
 | **P** — performance, coverage, soak | T-state budgets, engine code coverage, long pseudo-random-input runs | JNEXT headless | budgets + reports |
 
 Cost is dominated by **builds**, not by emulation (headless JNEXT runs a
@@ -98,7 +101,7 @@ Tiers B and T need no emulator. Tiers U and I need JNEXT and an SD-card image
 
 **IDs.** `B-nn`, `T-<tool>-nn`, `U-<program>-nn` (the prefix is always the
 program directory name, so `ONLY=` and XFAIL keys match), `I-<game>-<scenario>`,
-`P-nn`. Every test has a priority: **P1** protects core behaviour or targets
+`C-<game>-<platform>-<scenario>`, `P-nn`. Every test has a priority: **P1** protects core behaviour or targets
 a known defect (implement first); **P2** completes coverage of a documented
 feature; **P3** reports and rare options.
 
@@ -124,6 +127,8 @@ tests/
 │   ├── scrcmp.pl          # .scr comparison with sprite masks (3.8)
 │   ├── capture.jds        # paused capture and sprite positions, a jdspp include (3.6, 3.8)
 │   ├── buildcheck.pl      # build invariant checker (tier B, also run after every U build)
+│   ├── cap32.sh           # Caprice32 runner (tier C, §7a)
+│   ├── cpcscr.pl          # CPC screen state from a Caprice32 snapshot, and its comparison (§7a)
 │   └── rt/                # in-guest test library, C (3.5)
 ├── coverage/keywords.txt  # datagen keywords/options and their owning test IDs (T-cov-01)
 ├── build/                 # tier B: run.sh, test.conf (XFAIL only), forced.txt, warnings allowlist, size baselines
@@ -139,6 +144,7 @@ tests/
 │       └── ref/           # reference files, if any: <name>[@<variant>][@<target>].<ext> (§3.2)
 ├── integration/<game>-<scenario>/   # test.conf (references games/<game>), test.jds, ref/
 ├── integration/shared/<name>/       # input scripts and reference traces shared by parity pairs (§3.10)
+├── cpc/                   # tier C: run.sh, <game>-<platform>-<scenario>/ (test.conf, ref/) (§7a)
 ├── perf/                  # tier P budgets and baselines
 └── results/               # run output (gitignored)
 ```
@@ -339,14 +345,15 @@ trees no longer share files. The same holds for the `.aks` conversions of
 
 | Target | Runs |
 |---|---|
-| `make test` | tiers B (native targets) + T + U (primary targets) + I |
+| `make test` | tiers B (native targets) + T + U (primary targets) + I + C |
 | `make test-build [FULL=1]` | tier B on native targets; with `FULL=1` also B-21 (forced targets, with a JNEXT step) |
 | `make test-tools` | tier T (`prove -r tests/tools`) |
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, primary targets, or the full matrix with `FULL=1` |
 | `make test-integration [ONLY=...]` | tier I |
+| `make test-cpc [ONLY=...]` | tier C (§7a; needs Caprice32 and Xvfb) |
 | `make test-perf` | tier P |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (the nightly job) |
-| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19 until #234) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner and a `U-*` name to the tier U runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
+| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19 until #234) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner, a `U-*` name to the tier U runner and a `C-*` name to the tier C runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
 
 Results are accounted **per test case**, not per program: a program run
 produces lines `CASE <id> PASS` / `CASE <id> FAIL <details>` (§3.5), and the
@@ -1175,7 +1182,7 @@ each file below has the details.
 Run by `tests/build/run.sh` (tasks 12 and 13, as built): it builds every
 configuration of §4.1 except the tier U programs, one at a time in the
 shared `build/`, each into `tests/results/build/<tag>/build.log` (`<tag>`
-is `<game>`, `<game>@release`, `<game>@noweapon`, `template` or `maxds`); a build reports `CASE
+is `<game>`, `<game>@<platform>` (a CPC build), `<game>@release`, `<game>@noweapon`, `template` or `maxds`); a build reports `CASE
 B-01@<tag> PASS|FAIL` and, if it built, the `buildcheck.pl -t <tag> -l
 <log>` checks (if `buildcheck.pl` itself fails, also `CASE B-checks@<tag>
 FAIL`); each build is accounted as one run with `tl_account` (jnext
@@ -1224,6 +1231,17 @@ their own B-01 and build checks (§3.2 step 5). Invariants are checked by
 `bank_bins.cfg`, the TAP and `etc/rage1-config.yml`. `buildcheck.pl` also
 runs after every tier U build.
 
+CPC builds (#348): the runs `<game>@<platform>` of `CPC_GAMES` in
+`tests/build/run.sh` (today `minimal_jsp@cpc464`, the 64K CPC build of
+epic #120 phase 2) run `make build target_game=games/<game>
+PLATFORM=<platform>` (the game with its `<platform>/` overlay), in
+`PART=native`, then `make mem` and `buildcheck.pl` as every build.
+`buildcheck.pl` sees `BUILD_FEATURE_PLATFORM_CPC_FLAT` in `features.h` and
+runs B-02 (the same allowlist), B-20 (the CPC report) and B-23 only: the
+ZX checks (banks, IM2 table, loader, TAP) do not apply. The CPC games of
+`games/` (`cpc-hello`, `minimal_cpc` and the others that declare no ZX
+platform) stay parked: the native loop skips them (`tb_zx_game`).
+
 `buildcheck.pl [-d build_dir] [-u] [-t tag] [-l build.log]` reads a
 finished build laid out like the repository after `make build` (`-d`,
 default `.`), prints one `CASE B-nn[@tag] PASS|FAIL <details>` line per
@@ -1246,7 +1264,8 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 
 | Configuration | Games |
 |---|---|
-| native target (`make build-<game>`) | the 14 ZX games in `games/` (those declaring `PLATFORM zx48` or `zx128`, or the legacy `ZX_TARGET`); the CPC games are skipped until epic #120 phase 2 |
+| native target (`make build-<game>`) | the 14 ZX games in `games/` (those declaring `PLATFORM zx48` or `zx128`, or the legacy `ZX_TARGET`); the CPC games of `games/` are parked and skipped |
+| CPC builds (`CPC_GAMES`) | `minimal_jsp` for `cpc464` (#348) |
 | forced targets (`build48`/`build128`) | B-21 only, with per-game expected outcomes in `tests/build/forced.txt`. Today: `build128` of the 48K games builds and reaches `main` on the 128K machine (D-31, a 48K loader in the 128K tape, fixed: #246); `build48` is rejected by datagen for the tracker games (`default`, `default_jsp`, `get_weapon`, `monochrome`, `vortex2`) and for `sub_bufs_128` (checked on its `COMPRESS=1` SUB, #232, #286; its `LOAD_ADDRESS` rejection is B-03@sub48's); `build48` of `blobs`, `crumbs`, `damage_mode` builds and reaches `main` on the 48K machine (D-32, codeset sources not compiled on 48K, fixed: #247) |
 | release configuration | `minimal` and `default` without DEBUG_AREA (the shipping configuration with debug code compiled out; every test game defines a DEBUG_AREA today) |
 | no-weapon configuration | `default` (SP1) and `default_jsp` (JSP), 128K, without the hero's `BULLET` line (every test game's hero has a weapon; D-52, #193) |
@@ -1258,7 +1277,7 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 | ID | Pri | Check |
 |---|---|---|
 | B-01 | P1 | every native, release, no-weapon, template and tier U build exits 0 |
-| B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
+| B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number; the CPC build added `audio_cpc_ay.c` "warning 190", an empty file on purpose, #348); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
 | B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; a missing target (`PLATFORM`, or the legacy `ZX_TARGET`) is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message; datagen itself rejects it since #177, D-36). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@tracker48` (`vortex2` with `PLATFORM zx48`: TRACKER), `B-03@sub48` (`sub_bufs_128` with `PLATFORM zx48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `PLATFORM` and `ZX_TARGET`: `make build`'s own check, `tools/detect-platform.sh`: `does not declare a PLATFORM (or legacy ZX_TARGET) directive`) and `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it, with `Game Config: ZX_TARGET not defined, it must be set to 48 or 128`). Each passes if make fails, the log has the expected message and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
 | B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; was XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4, and the `banking` program's `maxds` variant, §3.2): D-01 fixed (#219), they pass |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
@@ -1279,9 +1298,10 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 | B-17 | P2 | `check_banked_code_definitions.pl` passes (already fatal; asserted so a removal is noticed): `buildcheck.pl` runs it in the build directory, on every build (both targets generate the files it reads) |
 | B-18 | P3 | external game, in the game build schema of #287: RAGE1 is the game's `rage1` directory, a git submodule (a plain clone if the game is not a git repository), and the game's `Makefile` is the two lines `RAGE1DIR ?= rage1` and `include $(RAGE1DIR)/Makefile.game`; builds without network access (D-27, fixed in #242; schema #287). As built (run `external`): games are made by `make new-game` with `RAGE1REPO` set to `upstream.git`, a local bare repository whose `main` is the commit under test (`HEAD`: uncommitted changes are not built); JSP comes from `jsp.git`, a local bare copy of this checkout's `external/jsp` whose `main` is the commit `HEAD` records (the checkout's `external/jsp` must be populated); the staging is `tb_stage_git`, which the template build also uses. Git runs with the test's own config (`GIT_CONFIG_GLOBAL=<run dir>/gitconfig`: `protocol.file.allow=always`, the JSP URL of `.gitmodules` mapped to `jsp.git` with `url.<jsp.git>.insteadOf`), `GIT_CONFIG_NOSYSTEM=1` and `GIT_ALLOW_PROTOCOL=file`: nothing reaches the network, and a user alias such as `co` cannot hide a git command that does not exist; the repository under test itself is only read, with the default config, and its fetches into `upstream.git` and `jsp.git` use `--update-shallow` (CI checks out depth 1, and a fetch from a shallow repository otherwise rejects the ref while exiting 0); the setup checks that `upstream.git`'s `main` is `HEAD` and that `jsp.git` has the recorded commit, so an incomplete staging fails `B-18-setup`. Cases: `B-18@external`, `make build` in the game made in an empty git repository (`git init`) exits 0 and the game directory has its `game.tap`; `B-18b@external`, that `make new-game` wrote the two-line `Makefile` and added RAGE1 as the submodule `rage1` (`.gitmodules` path and URL, gitlink staged at `HEAD`), with `rage1/external/jsp` at the recorded commit; `B-18c@external`, `make new-game` in a directory that is not a git repository (but inside this checkout's work tree) makes `rage1` a plain clone at `HEAD` with `external/jsp` at the recorded commit, and adds nothing to this checkout's `.gitmodules`; `B-18d@external`, every RAGE1 target that `Makefile.game` runs (`cd ... && make <target>`) exists in the game's `rage1` (`make -n` exits 0); `B-18e@external`, the shared sibling layout: in a game with no `rage1` directory, `make RAGE1DIR=../rage1 info` names `../rage1` and `make -n RAGE1DIR=../rage1 build` builds the game there; `B-18f@external`, `make z88dk-check` (run by `make build`) exits 0 in every case, warns when the version in `zcc`'s banner is not listed in `etc/z88dk-version` and when the banner has no version, and is silent when it is listed (a fake `zcc` first on `PATH`). A failed staging of the repositories or `new-game` reports `B-18-setup@external` (not XFAIL-listed). In `test-fast`; it costs one `minimal` build |
 | B-19 | P3 | optional: size baselines per game in `tests/build/sizes.txt`; growth beyond a threshold is reported (warning). Not built (task 14 left it out: a warning-only check with baselines that depend on the toolchain, §9) |
-| B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 (was XFAIL D-28, fixed in #243: PASS). As built: after every tier B build but the B-14 rebuilds, `make mem` must exit 0 with an empty stderr (runner), and `buildcheck.pl -m <mem.log>` checks the report: its header, its `code` row starting at `__code_compiler_head` (`main.map`), and on 128K its `databuf` row starting at `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`). No build of its own |
+| B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 (was XFAIL D-28, fixed in #243: PASS). As built: after every tier B build but the B-14 rebuilds, `make mem` must exit 0 with an empty stderr (runner), and `buildcheck.pl -m <mem.log>` checks the report: its header, its `code` row starting at `__code_compiler_head` (`main.map`), and on 128K its `databuf` row starting at `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`). CPC builds (`tools/mem-summary-cpc464.sh`, #348): the header `MEMORY USAGE REPORT (CPC 464)`, its `code` row at `__CODE_head` and its `jspdata` row at `memory_map.cpc_flat.jsp_data_start`. No build of its own |
 | B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`). As built: one run `<game>@build<48\|128>` per entry, each game forced to the target it does not declare (13 entries: 4 `build128` and 3 `build48` that build and must reach `main()` in JNEXT, `tests/build/boot.jds`, 3000 frames, which pulses X every 50 frames from frame 200 until `main()`, as `tests/lib/start-subs.jds` does, because `sub_bufs_48`'s SUB waits for a key while loading: they pass since #246, before it `main()` was never reached, D-31; the 3 `build48` (`blobs`, `crumbs`, `damage_mode`) pass since #247, before it they failed to link, D-32; 6 datagen rejections that pass; `sub_bufs_128@build48` expects `SINGLE_USE_BLOB: dsbuf3: COMPRESS=1 can only be used in 128K mode games`, #232, since #286: its log also has the `LOAD_ADDRESS` rejection, which B-03@sub48 checks, and with that one expected a datagen that dropped the `COMPRESS=1` check still passed). Only a clean JNEXT run decides B-21 (exit 0, or 3 = `main()` not reached, with no `run.log` problem); any other JNEXT outcome (no card or binary, script or load error, timeout) reports `B-21-run@<tag> FAIL`, which is never XFAIL-listed. About 7.5 min locally |
 | B-22 | P1 | tier U builds, 128K: all `rt` and top-level test `game_src` code, and its data and BSS (every section of those modules: code that pages a bank in must not lose its own variables either), ends below 0xC000 (§3.5; `game_src/codeset_N/` is at 0xC000 by design). A module's part of a section ends at the next symbol of another module in that section, or at the section tail (and at least one byte past its own last symbol) |
+| B-23 | P1 | CPC (cpc-flat) builds: the link map against memory map F1 (`etc/rage1-config.yml`, `memory_map.cpc_flat`), checked by `tools/check-cpc-flat-map.sh` as the build's own `section-check-cpc` does: the loaded image (`__head` .. `__BSS_END_tail`) starts at `crt_org_code`, ends below `load_limit` and leaves `stack_size` bytes below the stack top `jsp_data_start`; JSP's tables are not below `jsp_data_start`. As built (#348): `buildcheck.pl`, values from the config, not from the Makefile; fixture cases in T-lib-05 |
 
 ---
 
@@ -1323,6 +1343,8 @@ its internals.
 | T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
 | T-datagen-16 | P2 | btile state slots (#260): an `OBSTACLE`, `HARMFUL` or `DECORATION` with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`; without `CAN_CHANGE_STATE` it had none and was always drawn, blocking or harming like an active one); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged. The engine already honours the slot: `map_draw_screen()` and `btile_animate_all()` skip an inactive btile, and the tile type map, which collisions read, is written only when a btile is drawn |
 | T-datagen-17 | P2 | 128K screen without a numeric `DATASET` (D-127, fixed in #278): a screen with no `DATASET`, or `DATASET home`, in a 128K game stops datagen with a message naming the screen, its file and the line of its `BEGIN_SCREEN`; `-controls`: a 128K screen with `DATASET 0`, a 48K screen without `DATASET` or with `DATASET home`, and a 128K screen without `DATASET` whose `PATCH_SCREEN` sets `DATASET 0`, are accepted (the check runs after the patches) |
+| T-datagen-21 | P2 | CPC datagen paths (#342, #343, #346, #348): `CPC_MODE` (default and only value `1_MONO`, bad value fails with file and line, no effect on ZX), the 1_MONO cells equal the ZX ones, `-p cpc464` on a `PLATFORM zx48` game; `-platform`: a CPC 464 game's `features.h` has `PLATFORM_CPC464`, `PLATFORM_CPC_FLAT`, `INPUT_BACKEND_CPC` and no ZX feature; `-audio`: an arkos2 `TRACKER` gives `AUDIO_MUSIC_BACKEND_CPC_AY` (with `FX_CHANNEL` also `AUDIO_SFX_BACKEND_CPC_AY`), the songs table in `game_data_tracker_cpc.c` and the song in `generated/`, and a vortex2 `TRACKER` fails |
+| T-datagen-22 | P2 | PNG assets on a CPC 1_MONO game (`lib/RAGE/Datagen/PngDispatch.pm`, #348): a btile from `PNG_DATA` (with `PNG_HMIRROR=1`, `PNG_ROTATE=2`) and a sprite from `PNG_DATA`/`PNG_MASK` (plain and `HMIRROR=1`) give the ZX game's output but for `features.h`; control: another image gives another CPC output |
 | T-datagen-18 | P2 | JSP sprite limit (D-133, #303; #313): the JSP build sizes JSP's sprite registry (`JSP_SPRITE_REGISTRY_SIZE`) to the game's sprite pool (`GFX_JSP_MAX_SPRITES` = most enemies on one screen + hero + `MAX_BULLETS`), and the registry count is 8-bit (`external/jsp/include/jsp.h` accepts 1..255), so a JSP game needing more than 255 sprites stops datagen with a message naming the count, its parts and the limit: 251 enemies + hero + 4 bullets and 255 enemies + hero without a weapon (256 each) fail; `-ok`: 12 enemies + hero + 4 bullets (17, more than JSP's default 16) passes with `GFX_JSP_MAX_SPRITES` 17; `-255`: 250 enemies + hero + 4 bullets passes with 255; `-sp1`: 17 sprites with `SPRITE_ENGINE SP1` are accepted, without `GFX_JSP_MAX_SPRITES`. As built for #303 the limit was 16 read from `jsp.h`; that datagen fails `-ok` (exits 1: "the game needs 17 sprites ... at most 16") |
 
 **Layout** (task 16, as built). `tests/tools/lib/DatagenTest.pm` holds the
@@ -1381,7 +1403,7 @@ tests found are D-43 … D-46.
 
 | ID | Pri | Test |
 |---|---|---|
-| T-cov-01 | P1 | mechanical coverage: (a) the union of `features.h` over all tier U program variants contains every `BUILD_FEATURE_*` referenced in `engine/` (allow-list: `GFX_BACKEND_ALT`, never emitted by datagen, and the CPC-only features while CPC is parked, `@ALLOW_CPC`); (b) **keywords** are extracted from `datagen.pl`'s line regexes (`^KEYWORD`, including alternations such as `^(GAME_AREA\|LIVES_AREA\|...)`) and must all be listed in `tests/coverage/keywords.txt` with an owning test ID; **options** cannot be told apart from internal hash keys in the code (they are parsed generically), so the option list in `keywords.txt` is authoritative and maintained by hand from `doc/DATAGEN.md` and the games; every keyword and option entry must appear in a tier U `.gdata` or a tier T fixture; (c) every flow CHECK/ACTION appears in some tier U `.gdata`. Entries in `keywords.txt` are keyed by (block, keyword), since `NAME`, `SCREEN`, `COLOR`... occur in several blocks. Part (a) does not need tier U builds: T-cov-01 runs `stage.sh` and `make config data` (datagen only) for every variant × target itself. Prints the uncovered items. As built (#144, report-only until task 38): `tests/tools/T-cov-01.t`; it fails only on its own errors (a `datagen.pl` line regex with no extractable keyword, a `keywords.txt` line that is not `<block> <keyword> <option\|-> <owner>`, a duplicate, an option entry without its keyword entry, an owner that is not `UNOWNED`, an existing `tests/tools/<owner>.t` or a case listed in a tier U `test.conf`, a staging or datagen failure). (a) stages every program × VARIANTS pair (the full matrix) with `stage.sh` into a temporary directory and runs datagen there with the file order and `-t` of `make data`, instead of `make config data` in the shared `build/` (about 0.1 s per pair; the whole test takes under 1 s with one program); `engine/` references are read from `*.c`, `*.h`, `*.asm`, `*.inc`. (b) the block is datagen's parser state (`NONE`, `BTILE`, `SPRITE`, `SCREEN`, `HERO`, `GAME_CONFIG`, `RULE`); options are keyed (block, keyword, option); entries with no owner yet are marked `UNOWNED` and listed. Option names cannot be extracted, so only keywords are checked for being missing from `keywords.txt` (and keyword entries datagen no longer has are listed). "Appears" means: in a staged tier U `.gdata`, in a `.gdata` under `tests/tools/fixtures/` (both parsed block-aware), or, since the T-datagen tests write most gdata inline (some built from tables), the owning `tests/tools/<owner>.t` holds the keyword and the option as words. (c) names come from `RULE_CHECK_*` / `RULE_ACTION_*` in `engine/include/rage1/flow.h`. As built (task 38, #161): enforcing: every uncovered item of (a), (b) and (c) fails the test (one check per list: features, keywords missing from `keywords.txt`, keyword entries datagen no longer has, `UNOWNED` entries, entries that appear nowhere, flow names). Allow-list: owner `ALLOWED`, which needs a `# <reason>` on the same line, for what datagen stores and no code reads; such entries need not appear anywhere: `GAME_CONFIG HERO` (stored in `game_config`, never read), `GAME_CONFIG CRUMB_TYPE FILE` (stored, never read: the build compiles every `game_src/*.c`), `SPRITE ATTR` (stored, never read; the sprite ATTR check in datagen is commented out). The owner rule no longer reads the owner's `.t` text (a mention in a comment, or a keyword in another block, made a wrong owner look right): the owning tier T test runs with `T_COV_CAPTURE` set, `tests/tools/lib/DatagenTest.pm` copies every `.gdata` it feeds datagen there, and the copies are parsed block-aware like the fixtures (an owner that does not run datagen through `DatagenTest.pm` captures nothing, so its entries fail). Keyword extraction also reads `$line =~ m/.../`, `m{...}`, `m!...!`, and every other `^KEYWORD` anchor in `datagen.pl` (outside comment lines) must be one of those or a match on `$check`/`$action` (flow names, part (c)): a keyword matched in a helper sub, on another variable or outside a parser state fails the test with its line (keywords read without any `^KEYWORD` regex, e.g. through `index` or a hash, would still be missed). Gaps found and closed: `BTILE PNG_DATA PNG_HMIRROR/PNG_VMIRROR/PNG_ROTATE`, `SPRITE PNG_DATA/PNG_MASK HMIRROR/VMIRROR` and `SCREEN HARMFUL/OBSTACLE SEQUENCE/SEQUENCE_DELAY/ANIMATION_DELAY` (T-datagen-07 `-png`, `-anim`), `SCREEN DECORATION ACTIVE/CAN_CHANGE_STATE` (U-btile-04, already used there); (a) and (c) had none. Shown to fail on mutated copies: a new keyword regex, the `m/.../` and `m{...}` forms, a helper sub, an owner set to `UNOWNED`, a removed entry, a wrong owner, an owner whose only mention is a comment, `ALLOWED` without a reason. Takes about 9 s. |
+| T-cov-01 | P1 | mechanical coverage: (a) the union of `features.h` over all tier U program variants contains every `BUILD_FEATURE_*` referenced in `engine/` (allow-list: `GFX_BACKEND_ALT`, never emitted by datagen, and `@ALLOW_CPC`, the CPC features no CPC build of tier B makes yet: the AY audio backends, whose datagen part T-datagen-21 checks (CPC sound: plan phase 4), and the 6128 platform features (phase 5); since #348 the union also takes the `features.h` of tier B's CPC builds, `CPC_GAMES` read from `tests/build/run.sh`, each staged as `make config PLATFORM=<platform>` does and datagen run with `-p <platform>`); (b) **keywords** are extracted from `datagen.pl`'s line regexes (`^KEYWORD`, including alternations such as `^(GAME_AREA\|LIVES_AREA\|...)`) and must all be listed in `tests/coverage/keywords.txt` with an owning test ID; **options** cannot be told apart from internal hash keys in the code (they are parsed generically), so the option list in `keywords.txt` is authoritative and maintained by hand from `doc/DATAGEN.md` and the games; every keyword and option entry must appear in a tier U `.gdata` or a tier T fixture; (c) every flow CHECK/ACTION appears in some tier U `.gdata`. Entries in `keywords.txt` are keyed by (block, keyword), since `NAME`, `SCREEN`, `COLOR`... occur in several blocks. Part (a) does not need tier U builds: T-cov-01 runs `stage.sh` and `make config data` (datagen only) for every variant × target itself. Prints the uncovered items. As built (#144, report-only until task 38): `tests/tools/T-cov-01.t`; it fails only on its own errors (a `datagen.pl` line regex with no extractable keyword, a `keywords.txt` line that is not `<block> <keyword> <option\|-> <owner>`, a duplicate, an option entry without its keyword entry, an owner that is not `UNOWNED`, an existing `tests/tools/<owner>.t` or a case listed in a tier U `test.conf`, a staging or datagen failure). (a) stages every program × VARIANTS pair (the full matrix) with `stage.sh` into a temporary directory and runs datagen there with the file order and `-t` of `make data`, instead of `make config data` in the shared `build/` (about 0.1 s per pair; the whole test takes under 1 s with one program); `engine/` references are read from `*.c`, `*.h`, `*.asm`, `*.inc`. (b) the block is datagen's parser state (`NONE`, `BTILE`, `SPRITE`, `SCREEN`, `HERO`, `GAME_CONFIG`, `RULE`); options are keyed (block, keyword, option); entries with no owner yet are marked `UNOWNED` and listed. Option names cannot be extracted, so only keywords are checked for being missing from `keywords.txt` (and keyword entries datagen no longer has are listed). "Appears" means: in a staged tier U `.gdata`, in a `.gdata` under `tests/tools/fixtures/` (both parsed block-aware), or, since the T-datagen tests write most gdata inline (some built from tables), the owning `tests/tools/<owner>.t` holds the keyword and the option as words. (c) names come from `RULE_CHECK_*` / `RULE_ACTION_*` in `engine/include/rage1/flow.h`. As built (task 38, #161): enforcing: every uncovered item of (a), (b) and (c) fails the test (one check per list: features, keywords missing from `keywords.txt`, keyword entries datagen no longer has, `UNOWNED` entries, entries that appear nowhere, flow names). Allow-list: owner `ALLOWED`, which needs a `# <reason>` on the same line, for what datagen stores and no code reads; such entries need not appear anywhere: `GAME_CONFIG HERO` (stored in `game_config`, never read), `GAME_CONFIG CRUMB_TYPE FILE` (stored, never read: the build compiles every `game_src/*.c`), `SPRITE ATTR` (stored, never read; the sprite ATTR check in datagen is commented out). The owner rule no longer reads the owner's `.t` text (a mention in a comment, or a keyword in another block, made a wrong owner look right): the owning tier T test runs with `T_COV_CAPTURE` set, `tests/tools/lib/DatagenTest.pm` copies every `.gdata` it feeds datagen there, and the copies are parsed block-aware like the fixtures (an owner that does not run datagen through `DatagenTest.pm` captures nothing, so its entries fail). Keyword extraction also reads `$line =~ m/.../`, `m{...}`, `m!...!`, and every other `^KEYWORD` anchor in `datagen.pl` (outside comment lines) must be one of those or a match on `$check`/`$action` (flow names, part (c)): a keyword matched in a helper sub, on another variable or outside a parser state fails the test with its line (keywords read without any `^KEYWORD` regex, e.g. through `index` or a hash, would still be missed). Gaps found and closed: `BTILE PNG_DATA PNG_HMIRROR/PNG_VMIRROR/PNG_ROTATE`, `SPRITE PNG_DATA/PNG_MASK HMIRROR/VMIRROR` and `SCREEN HARMFUL/OBSTACLE SEQUENCE/SEQUENCE_DELAY/ANIMATION_DELAY` (T-datagen-07 `-png`, `-anim`), `SCREEN DECORATION ACTIVE/CAN_CHANGE_STATE` (U-btile-04, already used there); (a) and (c) had none. Shown to fail on mutated copies: a new keyword regex, the `m/.../` and `m{...}` forms, a helper sub, an owner set to `UNOWNED`, a removed entry, a wrong owner, an owner whose only mention is a comment, `ALLOWED` without a reason. Takes about 9 s. |
 
 ### 5.6 Harness self-tests
 
@@ -1395,7 +1417,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-02 | P1 | `scrcmp.pl`: identical, mismatching inside and outside a mask, SP1 footprint from `.pos`, union of reference and current positions, animated-btile cells, capture without `.pos` (unmasked), missing capture, capture without reference, case with neither; also (task 5) the JSP footprint, several captures, the reference lookup, malformed inputs, real paused captures of `default` and `default_jsp` (`tests/tools/T-lib-02.t`, fixtures in `tests/tools/fixtures/lib-02/`), and `tl_pos_extract`. Sprite-slot pairing (#306, §3.8): same slots drawn (pass), a sprite drawn in the reference only (masked, fails), in the capture only, a NULL slot in the capture or in the reference, NULL on both sides (pass), different slot counts (fail, reported with the differing cells), a JSP capture against an SP1 reference, a JSP sprite not active, `.pos` on one side only (not paired), `SPR NULL` before `ENGINE`, several captures; the real `default` / `default_jsp` captures now fail the pairing on the two bullets that ended between them (a capture against itself passes); `tl_pos_extract` keeps `SPR NULL` lines |
 | T-lib-03 | P1 | `jdspp.pl` on fixture maps (`tests/tools/T-lib-03.t`; trimmed real map/listing files of `minimal`, `minimal_jsp`, `default`, `default_jsp` in `tests/tools/fixtures/lib-03/`): page numbers (2N, 2N+1, P+1 above 0x2000), function address ranges (up to the next `code_compiler` function symbol, skipping `l_` and inline asm labels; the last one up to `__code_compiler_tail`), the ISR `RETI` offset from the listing, the offsets `var`s, `@@banked:`/`@@codeset:` on 48K and 128K, `@@opt:` dropping rules and their `enable`/`disable`, `#include` expansion and failure modes; standard guard rules and ranges per target (`--guards u|i`, SMC holes, 128K page split, failure modes; task 5) |
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
-| T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions) |
+| T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions; a cpc-flat tree gets B-02, B-20 and B-23 only, and B-23 fails on a program not at `crt_org_code`, reaching into the stack, a JSP table below `jsp_data_start` or no `main.map`, #348) |
 | T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run; `check.pl` (#265) FAILs a P-01 figure over the threshold on a build of the budgets' toolchain or of an unnamed one, reports it SKIP on a build of another toolchain, and fails on budgets without a `toolchain` line. Each check reacts to a mutated copy of its script |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
@@ -3221,6 +3243,70 @@ directory's name.
 
 ---
 
+## 7a. Tier C — CPC games in Caprice32
+
+Epic #120 decision D8 (a thinner CPC tier, #348): games built for the
+Amstrad CPC are booted in Caprice32 and their screen is compared with a
+reference. Caprice32 has no scripted debugger, no scripted held keys and
+no AY log, so the tier I scenarios with input (menu, win, lose) and the
+audio comparisons do not port: a tier C case boots the game, lets it run a
+fixed number of frames and checks the screen.
+
+Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
+`ONLY=C-...`). Each scenario is a directory
+`tests/cpc/<game>-<platform>-<scenario>/` (ID `C-<directory>`) with a
+`test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`) and `ref/`.
+For each:
+
+1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
+   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM>`;
+2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464),
+   types `RUN"GAME.`, lets `FRAMES` emulated frames pass (a multiple of
+   50, at least 100) and saves a machine snapshot (`run.sna`), with a
+   screenshot 50 frames before it (`shot.png`: Caprice32 writes a message
+   on its screen after each, which a later screenshot would show);
+3. `tests/lib/cpcscr.pl` takes the screen state from the snapshot: the
+   screen mode, the 17 gate array inks (16 pens and the border), the 18
+   CRTC registers and the 16K of RAM the CRTC shows. The case `<ID>.scr`
+   passes if it equals `ref/<ID>.cpcscr` byte for byte; a failure lists
+   what differs (mode, inks, registers, how many screen bytes and the
+   first). The case `<ID>` passes if the build, the run and the snapshot
+   worked and both ROMs are off in the snapshot (the game owns the
+   machine; a game that fell back to BASIC has the upper ROM on).
+
+Why the snapshot and not the screenshot (#348): the screen state is what
+the emulated machine holds, so it does not depend on how Caprice32 draws
+it (scale, filters, its video code, the X server), and the screenshot
+does. The capture point is a frame count, not wall-clock time: the whole
+run is driven by Caprice32's own command queue (`-a`; its `CAP32_DELAY`
+waits count emulated frames, and the snapshot and exit commands are queued
+after them), with the emulator at unlimited speed and sound off, so the
+result does not depend on the host's speed or load. Checked on
+`minimal_jsp`: two runs at 500 frames give the same state, and so do 300
+and 1000 frames (nothing on its screen moves). The screenshot is kept in
+the run directory and beside the reference (`ref/<ID>.png`) for people
+reviewing them: nothing compares it.
+
+Caprice32 runs in a private Xvfb, display `:94` by default
+(`CAP32_DISPLAY`), with `WAYLAND_DISPLAY` removed from its environment and
+SDL forced onto X11, so it never opens a window on the user's screen; a
+display in use makes the run fail (it is never taken over). `CAP32DIR` is
+the Caprice32 install (default `~/src/cpc/caprice32`): its `cap32.cfg`
+gives the ROM and resource paths, and every setting the run depends on is
+overridden with `-O`. Caprice32 is not in CI: tier C runs on hosts that
+have it. A run takes one CPC build and about 7 s of emulation.
+
+References: `make test-update-refs ONLY=C-<...>` reruns the case and copies
+its screen state and screenshot into `ref/`; look at the screenshot before
+committing. The reference of `C-minimal_jsp-cpc464-boot` changes when text
+on the CPC (#344) lands.
+
+| ID | Pri | Test |
+|---|---|---|
+| C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; no text before #344) |
+
+---
+
 ## 8. Tier P — performance, coverage and soak
 
 | ID | Pri | Test |
@@ -4284,6 +4370,7 @@ sections named in each heading.
 - [ ] B-20 `make mem` runs; dataset buffer at 0x5B00 (was XFAIL D-28, fixed in #243)
 - [ ] B-21 Forced `build48`/`build128` outcomes
 - [ ] B-22 128K test code ends below 0xC000
+- [ ] B-23 CPC link map against memory map F1 (#348)
 
 ### Tier T — tool tests (§5)
 
@@ -4307,6 +4394,8 @@ sections named in each heading.
 - [ ] T-datagen-16 Btile state slots: `ACTIVE=0` starts inactive (#260)
 - [ ] T-datagen-17 128K screen without a numeric `DATASET` rejected (D-127, #278)
 - [ ] T-datagen-18 JSP game needing more than 255 sprites rejected; 17 accepted (D-133, #303, #313)
+- [ ] T-datagen-21 CPC datagen paths: `CPC_MODE`, platform, input and audio features (#342, #346, #348)
+- [ ] T-datagen-22 PNG assets on a CPC 1_MONO game (#348)
 
 #### lib/RAGE modules
 
@@ -4517,6 +4606,10 @@ sections named in each heading.
 - [ ] I-default_jsp-trace JSP event trace (parity)
 - [ ] I-monochrome-screens Every screen matches its reference
 - [ ] I-blobs-bindata Compressed codeset binary data
+
+### Tier C — CPC games in Caprice32 (§7a)
+
+- [ ] C-minimal_jsp-cpc464-boot `minimal_jsp` on the CPC 464 boots to gameplay; screen state (#348)
 
 ### Tier P — performance, coverage and soak (§8)
 
