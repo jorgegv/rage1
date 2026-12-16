@@ -13,6 +13,18 @@
 # Environment:
 #   RUN        command prefix for every build, e.g. a slot wrapper
 #              (RUN=~/bin/host-run.sh); builds run one at a time
+#   BC_REF_CACHE  optional reference-build cache directory, outside the tree
+#              (#384): <dir>/<full ref sha>/<game>/ holds what a successful
+#              reference build of that game left in out/ref/<game>/.  When it
+#              is there, it is copied to out/ref/<game>/ and the game is not
+#              built at <ref>; otherwise the game is built as usual and, if
+#              the build succeeded, stored (copied to a temporary directory in
+#              <dir>/<sha>/, then renamed: a concurrent run sees a whole entry
+#              or none; when two runs store the same entry, the first stays).
+#              A failed build is not stored.  The key is the commit and the
+#              game only: empty the cache after a toolchain (z88dk) change.
+#              Hits are reported on stderr; stdout and cmp-<game>.txt are the
+#              same as without the cache.
 #
 # Both trees are copies in <workdir>: <ref> by 'git archive', this tree with
 # its tracked and untracked files (uncommitted changes included); each gets
@@ -37,6 +49,10 @@ REF_SHA=$( git -C "$TREE" rev-parse --verify -q "$REF^{commit}" ) || { echo "no 
 mkdir -p "$WD" && WD=$( cd "$WD" && pwd ) || exit 2
 case "$WD/" in "$TREE"/*) echo "workdir must be outside the tree" >&2; exit 2;; esac
 [ -z "$( ls -A "$WD" )" ] || { echo "workdir $WD is not empty" >&2; exit 2; }
+C=
+if [ -n "${BC_REF_CACHE:-}" ]; then
+    mkdir -p "$BC_REF_CACHE/$REF_SHA" && C=$( cd "$BC_REF_CACHE/$REF_SHA" && pwd ) || exit 2
+fi
 
 # jsp_copy <dest> <jsp-commit>: external/jsp sources at that commit
 jsp_copy() {
@@ -58,7 +74,16 @@ fi
 rc=0
 for g in "$@"; do
     for t in ref tree; do
+        if [ $t = ref ] && [ -n "$C" ] && [ -d "$C/$g" ]; then
+            mkdir -p "$WD/out/ref" && cp -a "$C/$g" "$WD/out/ref/$g" || exit 1
+            echo "$g: reference build from cache $C/$g" >&2
+            continue
+        fi
         ${RUN:-} env LANG=C "$HERE/build-collect.sh" "$WD/$t" "$g" "$WD/out/$t/$g" >/dev/null
+        if [ $t = ref ] && [ -n "$C" ] && [ "$( cat "$WD/out/ref/$g/rc" )" = rc=0 ]; then
+            n=$( mktemp -d "$C/.$g.XXXXXX" ) || exit 1
+            { cp -a "$WD/out/ref/$g/." "$n/" && mv -T "$n" "$C/$g" 2>/dev/null; } || rm -rf "$n"
+        fi
     done
     if [ "$( cat "$WD/out/ref/$g/rc" )" != rc=0 ] || [ "$( cat "$WD/out/tree/$g/rc" )" != rc=0 ]; then
         echo "$g: BUILD FAILED (ref $( cat "$WD/out/ref/$g/rc" ), tree $( cat "$WD/out/tree/$g/rc" ))"; rc=1; continue
