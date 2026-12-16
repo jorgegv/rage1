@@ -257,21 +257,24 @@ ALL_TEST_GAMES		= $(shell cd $(TEST_GAMES_DIR)/ && ls -1 )
 #   ZX_TEST_GAMES  — everything else (the ZX 48/128 subset).
 # The split keeps CPC binary output out of the ZX pass/fail log scrape and
 # lets `make all-test-builds-zx` (toolchain.md T2 phase-exit criterion) build
-# ONLY the ZX games. CPC games are matched by the 'cpc-' name prefix.
-# G7-4: CPC games are matched by the 'cpc-' name prefix OR the '00cpc'
-# compile-test prefix (the leading '00' keeps the synthetic compile-test
-# first in `ls`; it must land in the CPC subset, NOT the ZX one).
-# R4-4: also match the '*_cpc' suffix (e.g. minimal_audio_cpc) — a CPC game
-# named after its ZX sibling must land in the CPC subset; and the CPC mode 1
-# variant of a game, '*_cpc_mode1' (minimal_jsp_cpc_mode1, #355).
+# ONLY the ZX games.
+# #375: a game is a CPC game when the platform it declares (the first
+# PLATFORM line of its game_data/game_config/*.gdata, the rule of `make build`
+# above) is a CPC one, whatever its name; any other game (PLATFORM zx48 or
+# zx128, the legacy ZX_TARGET, or none) is in the ZX subset, as before.
 # MANUAL_TEST_GAMES are exercised by hand (e.g. `make data-cpc464`), NOT by the
 # automated all-test-builds matrix, and are excluded from BOTH subsets. Empty
 # since R10 retired the only entry (cpc-a5-png-test, the full-colour CPC PNG
 # converter test) along with the converter itself. Kept as a hook for future
 # manual-only games.
 MANUAL_TEST_GAMES	=
-CPC_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter cpc-% 00cpc% %_cpc %_cpc_mode1,$(ALL_TEST_GAMES)))
-ZX_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter-out cpc-% 00cpc% %_cpc %_cpc_mode1,$(ALL_TEST_GAMES)))
+CPC_DECLARED_GAMES	= $(shell cd $(TEST_GAMES_DIR)/ && for g in *; do \
+				p=$$(grep -hE '^\s*PLATFORM\s+\w+\s*$$' $$g/game_data/game_config/*.gdata 2>/dev/null \
+					| head -1 | awk '{print tolower($$2)}'); \
+				if [ "$${p#cpc}" != "$$p" ]; then echo $$g; fi; \
+			  done)
+CPC_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter $(CPC_DECLARED_GAMES),$(ALL_TEST_GAMES)))
+ZX_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter-out $(CPC_DECLARED_GAMES),$(ALL_TEST_GAMES)))
 
 # ---------------------------------------------------------------------------
 # Task 7: PARALLEL SPLIT-DIR TEST BUILDS
