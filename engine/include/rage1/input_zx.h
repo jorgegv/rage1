@@ -46,12 +46,10 @@ struct input_udk_s {
 // Backend scancode / default-key constants (see input.md §3.4).
 //
 // INPUT_SCANCODE_PAUSE        -- the engine's "pause" key on ZX.
-// INPUT_SCANCODE_DEFAULT_*    -- legacy ZX-scancode defaults, kept for
-//                                ZX-only callers that have not yet been
-//                                migrated to the platform-portable
-//                                KBD_DEFAULT_* (ASCII) form.
-// KBD_DEFAULT_*               -- platform-portable ASCII defaults that
-//                                Phase IN3 will feed through
+// INPUT_SCANCODE_DEFAULT_*    -- the default keys as ZX scancodes
+//                                (init_controllers(), via KBD_* in
+//                                rage1/controller.h).
+// KBD_DEFAULT_*               -- the same keys as ASCII chars, for
 //                                input_lookup_key().
 //
 ////////////////////////////////////////////////////////////////////////////////
@@ -79,8 +77,7 @@ struct input_udk_s {
 ////////////////////////////////////////////////////////////////////////////////
 //
 // HAL macros that resolve to z88dk entry points (preprocessor-only, no
-// runtime cost). input_state_read() is a real function (provided in
-// Phase IN3) and is intentionally NOT defined here.
+// runtime cost).
 //
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -92,5 +89,17 @@ struct input_udk_s {
 #define input_inkey()                 in_inkey()
 #define input_key_pressed( sc )       in_key_pressed( (sc) )
 #define input_lookup_key( c )         in_key_scancode( (c) )
+
+// input_state_read() on ZX: controller_read_state() expands this switch in
+// place and returns from it, so reading the controller costs no extra call
+// (the same code as before the input HAL).  It needs the CTRL_TYPE_*
+// constants (rage1/controller.h) where it is expanded.
+#define INPUT_RETURN_STATE_READ( type, udk ) \
+    switch ( type ) { \
+        case CTRL_TYPE_KEYBOARD:  return in_stick_keyboard( (struct udk_s *) (udk) ); \
+        case CTRL_TYPE_KEMPSTON:  return in_stick_kempston(); \
+        case CTRL_TYPE_SINCLAIR1: return in_stick_sinclair1(); \
+    } \
+    return INPUT_STATE_NONE
 
 #endif // _RAGE1_INPUT_ZX_H

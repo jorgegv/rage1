@@ -10,7 +10,7 @@
 
 //
 // Amstrad CPC AY audio backend body — REAL Arkos2 bindings (Phase AU5 of
-// doc/multiplatform-plan/audio.md).
+// doc/obsolete/multiplatform-plan/audio.md).
 //
 // This is the CPC counterpart of engine/banked_code/128/audio_zx_ay_arkos2.c.
 // The tracker_specific_* bodies are BYTE-FOR-BYTE the same ply_akg_* calls as

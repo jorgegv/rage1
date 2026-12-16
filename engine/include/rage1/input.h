@@ -68,8 +68,9 @@ typedef struct input_udk_s input_udk_t;
 // HAL prototypes (the bodies live in engine/src/input.c; on ZX the
 // macros defined in rage1/input_zx.h below replace most of them with
 // thin wrappers over z88dk's <input.h> entry points, so the prototypes
-// here describe the cross-platform contract but only `input_state_read`
-// turns into a real function call on ZX).
+// here describe the cross-platform contract; on ZX `input_state_read`
+// is not a function either: controller_read_state() expands its switch
+// in place, see INPUT_RETURN_STATE_READ in rage1/input_zx.h).
 //
 // These are declared BEFORE the backend wrapper is included so the
 // per-backend function-like macros in rage1/input_zx.h /
@@ -103,7 +104,7 @@ void input_wait_nokey( void );
 // scan-point is in place even on backends that do not need it.
 void input_scan( void );
 
-// ASCII -> backend scancode lookup, used by init_controllers() and by
+// ASCII -> backend scancode lookup, used by
 // per-game key-redefine flows so they do not reference IN_KEY_SCANCODE_*
 // (ZX) or cpct_keyID (CPC) directly. ZX: macro for in_key_scancode.
 input_scancode_t input_lookup_key( uint8_t ascii );
@@ -113,8 +114,9 @@ input_scancode_t input_lookup_key( uint8_t ascii );
 // keyboard-as-joystick reader (ZX: a krepress scancode, i.e. the same
 // encoding stored in controller_info_s.keys.* / struct input_udk_s).
 // Used by per-game key-redefine ("Redefine keys") menu flows. On ZX
-// this is a real function (engine/src/input.c) that scans the keyboard
-// matrix directly; CPC will implement it via cpctelera later. Unlike
+// the body is in rage1/input_capture_scancode.h, which the game includes
+// from one of its sources (it scans the keyboard matrix directly); on CPC
+// it is in engine/src/input.c. Unlike
 // input_lookup_key() (ASCII -> scancode), this reads the physical
 // keyboard and blocks until a key is detected.
 input_scancode_t input_capture_scancode( void ) __z88dk_fastcall;

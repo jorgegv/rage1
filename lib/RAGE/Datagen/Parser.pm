@@ -835,7 +835,7 @@ sub read_input_data {
                 }
                 # GFX_BACKEND is the canonical name; SPRITE_ENGINE is the
                 # legacy alias, accepted indefinitely as a silent synonym
-                # (per doc/multiplatform-plan/gfx.md §5.6 / README §5.6).
+                # (per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
                 if ( $line =~ /^(GFX_BACKEND|SPRITE_ENGINE)\s+(\w+)$/ ) {
                     my $keyword = $1;
                     my $engine = lc($2);

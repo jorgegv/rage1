@@ -128,7 +128,7 @@ void check_controller(void) {
    // read the port synchronously every call); on CPC this calls
    // cpct_scanKeyboard() once per frame. Keeping the call site in
    // engine code now (Phase IN3-4) avoids a sweep when the CPC backend
-   // lands. See doc/multiplatform-plan/input.md §3.3 input_scan.
+   // lands. See doc/obsolete/multiplatform-plan/input.md §3.3 input_scan.
    input_scan();
    game_state.controller.state = controller_read_state();
 }

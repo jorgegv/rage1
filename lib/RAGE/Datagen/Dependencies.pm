@@ -181,7 +181,7 @@ sub create_dataset_dependencies {
 # fixes dependencies between build features.  put here all exceptions and
 # mangling needed for build features that need/exclude others, etc.
 # AU4-3: derive CPC audio backend macros (Phase AU4 of
-# doc/multiplatform-plan/audio.md). CPC has only the AY backend (no
+# doc/obsolete/multiplatform-plan/audio.md). CPC has only the AY backend (no
 # beeper). On CPC, Arkos2 is the only tracker — vortex2 is a ZX-only
 # tracker and is rejected at validation time (check_game_config_is_valid).
 #
@@ -229,7 +229,7 @@ sub fix_feature_dependencies {
     }
 
     # AU2-3: derive BUILD_FEATURE_AUDIO_*_BACKEND_* macros (Phase AU2 of
-    # doc/multiplatform-plan/audio.md). These are emitted *alongside*
+    # doc/obsolete/multiplatform-plan/audio.md). These are emitted *alongside*
     # the legacy BUILD_FEATURE_TRACKER* macros — they do not replace
     # anything yet. Per §3.2 backend-split table:
     #
@@ -263,7 +263,7 @@ sub fix_feature_dependencies {
     derive_cpc_audio_backend_features( $ctx );
 
     # AU3-5: rename the legacy BUILD_FEATURE_TRACKER* capability macros to
-    # the BUILD_FEATURE_AUDIO_* family (doc/multiplatform-plan/audio.md
+    # the BUILD_FEATURE_AUDIO_* family (doc/obsolete/multiplatform-plan/audio.md
     # §3.2). The old names are emitted *in parallel indefinitely* as
     # permanent silent aliases per README §5.6 — external games that
     # #ifdef on the old macros keep building forever. Mapping:
