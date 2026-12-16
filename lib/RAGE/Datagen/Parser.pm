@@ -771,6 +771,9 @@ sub read_input_data {
                 # For cpc464 (T2-6) emits PLATFORM_CPC464 + PLATFORM_CPC_FLAT.
                 if ( $line =~ /^PLATFORM\s+(\w+)$/ ) {
                     my $platform = lc( $1 );
+                    # datagen -p cpc464|cpc6128 (#346): the game is built for
+                    # that CPC platform, whatever PLATFORM it declares
+                    $platform = $ctx->{forced_platform} if defined( $ctx->{forced_platform} );
                     if ( $platform ne 'zx48' and $platform ne 'zx128'
                          and $platform ne 'cpc464' and $platform ne 'cpc6128' ) {
                         die "PLATFORM: $file, line $current_line: PLATFORM must be one of: zx48, zx128, cpc464, cpc6128\n";

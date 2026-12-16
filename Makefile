@@ -178,11 +178,13 @@ _RESOLVED_PLATFORM	= $(shell \
 				fi)
 
 # build: starts a build of the target game in the mode specified in the game config
+# (or in PLATFORM=...); cpc464 builds with build-cpc464 (#346)
 build:
 	if [ "$(_DETECT_PLATFORM_RC)" != "0" ]; then ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM); exit 1; fi
-	$(MYMAKE) clean
-	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) PLATFORM=$(_RESOLVED_PLATFORM) config
-	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) data
+	if [ "$(_RESOLVED_PLATFORM)" = cpc464 ]; then $(MYMAKE) build-cpc464; exit $$?; fi; \
+	$(MYMAKE) clean && \
+	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) PLATFORM=$(_RESOLVED_PLATFORM) config && \
+	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) data && \
 	$(MYMAKE) -f Makefile-$(_RESOLVED_PLATFORM) build
 
 # T1-5: canonical per-platform forced-build targets.

@@ -1,5 +1,6 @@
 #!/usr/bin/env perl
-# T-datagen-21: CPC_MODE, the CPC video mode of a game (doc/DATAGEN.md; #342)
+# T-datagen-21: CPC_MODE, the CPC video mode of a game, and datagen -p cpc464
+# (doc/DATAGEN.md; #342, #346)
 #
 # The base fixture says ZX_TARGET 48; the CPC cases replace it with PLATFORM
 # cpc464:
@@ -9,6 +10,9 @@
 #   -mode-zx        CPC_MODE on a ZX game changes nothing
 #   -mono-cells     a CPC 1_MONO game has the ZX game's output but for
 #                   features.h: the same 1 bpp BTile and sprite cells (#343)
+#   -forced         -p cpc464 builds a PLATFORM zx48 game as if it said
+#                   PLATFORM cpc464 (#346)
+#   -forced-bad     -p cpc464 fails on a game with ZX_TARGET, not PLATFORM
 
 use strict;
 use warnings;
@@ -35,6 +39,22 @@ sub run_ok {
 }
 
 my $cpc = run_ok( 'T-datagen-21-mode-default', game( 1 ) );
+
+{
+    my $name = 'T-datagen-21-forced';
+    my $t = make_game();
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tzx48" );
+    my $r = run_ok( $name, $t, platform => 'cpc464' );
+    my $diff = gen_diff( $cpc->{gen}, $r->{gen} );
+    ok( !defined( $diff ), "$name: same output as PLATFORM cpc464" ) or diag( $diff );
+}
+
+{
+    my $r = run_datagen( game( 0 ), platform => 'cpc464' );
+    isnt( $r->{status}, 0, 'T-datagen-21-forced-bad: -p cpc464 on a ZX_TARGET game fails' );
+    like( $r->{err}, qr{-p cpc464: the game must declare its platform with PLATFORM},
+        'T-datagen-21-forced-bad: message says why' );
+}
 ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
     'T-datagen-21-mode-default: features.h defines CPC_MODE_1_MONO' );
 

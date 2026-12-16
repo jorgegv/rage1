@@ -663,15 +663,12 @@ if ( defined( $opt_p ) ) {
     my $p = lc( $opt_p );
     if    ( $p eq 'zx48'  ) { $ctx->{forced_build_target} = 48;  }
     elsif ( $p eq 'zx128' ) { $ctx->{forced_build_target} = 128; }
-    elsif ( $p eq 'cpc464' ) {
-        # T2-6: CPC464 — no ZX_TARGET; features are emitted from the PLATFORM
-        # directive in the game's .gdata.  $forced_build_target remains 0.
+    elsif ( $p eq 'cpc464' or $p eq 'cpc6128' ) {
+        # T2-6, T3-7: no ZX_TARGET, $forced_build_target remains 0.  The
+        # game's PLATFORM directive gives this platform, whatever it says
+        # (#346: a ZX game built for the CPC from its own game_data)
         $ctx->{forced_build_target} = 0;
-    }
-    elsif ( $p eq 'cpc6128' ) {
-        # T3-7: CPC6128 (cpc-banked) — same as cpc464: no ZX_TARGET; the PLATFORM
-        # directive drives feature emission. $forced_build_target stays 0.
-        $ctx->{forced_build_target} = 0;
+        $ctx->{forced_platform} = $p;
     }
     elsif ( $p =~ /^cpc/  ) {
         die "** Error: datagen.pl -p $opt_p: accepted CPC platforms are 'cpc464' | 'cpc6128'.\n";
@@ -698,6 +695,13 @@ read_input_data( $ctx );
 # skip straight to output_game_data (which only outputs features.h and the
 # minimal game_data.h stub).  The full engine integration — and a real
 # RAGE1-style gdata set for CPC — is deferred to Phase G7/IN5/AU4.
+# -p cpc464|cpc6128 (#346) takes the place of the game's PLATFORM directive,
+# which a game built for the CPC must have (ZX_TARGET is ZX only)
+if ( defined( $ctx->{forced_platform} ) and
+     ( $ctx->{game_config}->{'platform'} // '' ) ne $ctx->{forced_platform} ) {
+    die "** Error: datagen.pl -p $ctx->{forced_platform}: the game must declare its platform with PLATFORM, not ZX_TARGET\n";
+}
+
 my $is_cpc_platform = ( defined( $ctx->{game_config}->{'platform'} ) and
                         $ctx->{game_config}->{'platform'} =~ /^cpc/ );
 
