@@ -3,10 +3,10 @@
 ;
 ; At the menu (start-menu.jds, st_option 0: this script drives the menu) the
 ; script presses 4, releases it at the menu's in_wait_nokey, then answers each
-; input_capture_scancode (the engine's key reader for redefine flows: UP, DOWN, LEFT, RIGHT,
+; input_capture_scancode (the game's key reader, from rage1/input_capture_scancode.h: UP, DOWN, LEFT, RIGHT,
 ; FIRE) with W, S, K, L, ENTER, released at the beeper_play_fx that follows
 ; each one. Keys 1-5 are avoided: input_capture_scancode cannot
-; store them (engine/src/input.c indexes its row table with 0 for
+; store them (rage1/input_capture_scancode.h indexes its row table with 0 for
 ; that row, and djnz then loops 256 times). Back in the selection loop it
 ; selects 1 (keyboard). At run_main_game_loop the stored scancodes must be
 ; the ones the Spectrum keyboard matrix gives (low byte the row's port high
