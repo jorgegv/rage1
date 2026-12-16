@@ -107,23 +107,34 @@ ti_toolchain() {
     { zcc 2>&1 || true; } | grep -m1 -E '^zcc ' || true
 }
 
-# ti_src_key <game> <release>: SHA-256 of the build's inputs; returns 1 if
+# ti_src_key <game> <release>: SHA-256 of the build's inputs (a symlink to a
+# directory, e.g. engine/loader48 -> loader-zx48, is left out: its target is
+# listed itself); returns 1 if
 # git cannot list them or a listed file cannot be read (e.g. a tracked file
 # deleted from disk)
 ti_src_key() {
     local game="$1" release="$2" a b
     a=$(git ls-files -z -co --exclude-standard -- engine lib tools etc Makefile Makefile.common \
             Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 'zpragma*.inc' mmap-zx.inc "$game" tests/lib/offsets.c tests/lib/offsets.sh |
-        sort -z | xargs -0 -r sha256sum) || return 1
+        sort -z | perl -0 -ne 'chomp; print "$_\0" unless -l && -d' | xargs -0 -r sha256sum) || return 1
     b=$(git -C external/jsp ls-files -z -co --exclude-standard |
         sort -z | (cd external/jsp && xargs -0 -r sha256sum)) || return 1
     printf 'format=%s game=%s release=%s\n%s\n%s\n' "$TI_CACHE_FORMAT" "$game" "$release" "$a" "$b" |
         sha256sum | cut -d' ' -f1
 }
 
-# ti_target <game dir>: 48 or 128, from the first ZX_TARGET line (as the Makefiles)
+# ti_target <game dir>: 48 or 128, as the Makefiles read it: the first
+# PLATFORM line (zx48 or zx128; nothing for another platform), else the first
+# ZX_TARGET line (the legacy alias)
 ti_target() {
-    grep -hE 'ZX_TARGET.+(48|128)$' "$1"/game_data/game_config/*.gdata 2>/dev/null | head -1 | awk '{print $2}'
+    local p
+    p=$(grep -hE '^[[:space:]]*PLATFORM[[:space:]]+[A-Za-z0-9_]+[[:space:]]*$' "$1"/game_data/game_config/*.gdata 2>/dev/null |
+        head -1 | awk '{print tolower($2)}') || true
+    if [ -n "$p" ]; then
+        case "$p" in zx48) echo 48 ;; zx128) echo 128 ;; esac
+        return 0
+    fi
+    grep -hE 'ZX_TARGET.+(48|128)$' "$1"/game_data/game_config/*.gdata 2>/dev/null | head -1 | awk '{print $2}' || true
 }
 
 # ti_endgame <game dir> <out>: endgame.jds, the verdict points of the game's
@@ -203,7 +214,7 @@ ti_build() {
     fi
     target=$(ti_target "$gdir")
     if [ "$target" != 48 ] && [ "$target" != 128 ]; then
-        ti_fail "$gdir: no ZX_TARGET 48|128 line"; return
+        ti_fail "$gdir: no PLATFORM zx48|zx128 (or ZX_TARGET 48|128) line"; return
     fi
     if ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL \
             tests/lib/offsets.sh "$target" "$cache" >>"$cache/build.log" 2>&1; then

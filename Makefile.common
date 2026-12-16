@@ -342,7 +342,7 @@ GDATA_PATCHES =	$(wildcard $(GAME_DATA_DIR)/patches/map/*.gdata) \
 		$(wildcard $(GAME_DATA_DIR)/patches/heroes/*.gdata)
 
 data:
-	$(DATAGEN) -p zx$(ZX_TARGET) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
+	$(DATAGEN) $(if $(ZX_TARGET),-p zx$(ZX_TARGET)) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
 	./tools/generate_banked_function_defs.pl
 
 data_depend:
