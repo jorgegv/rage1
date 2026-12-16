@@ -106,10 +106,15 @@ END_BTILE
   `WIDTH`, `HEIGHT`, all mandatory, as in `PNG_DATA` (no transformations).
   The art must cover the whole BTile with all its frames: `COLS * 8` pixels
   wide and `ROWS * 8 * FRAMES` lines; several `CPC_PNG_DATA` lines are
-  stacked top to bottom. Each pixel takes the pen of the palette nearest to
-  its colour (see `CPC_PALETTE`): draw it in the CPC colours of the palette
-  (each RGB component 00, 80 or FF). ZX builds and `CPC_MODE 1_MONO` ignore
-  it, so it usually goes in a `PATCH_BTILE` of the CPC overlay:
+  stacked top to bottom. Draw it in CPC colours (each RGB component 00, 80
+  or FF): a colour off those levels is taken as the nearest CPC colour, with
+  a warning. Each pixel is drawn in the pen of its colour, which must be in
+  the palette (see `CPC_PALETTE`): a colour that is not is an error, never
+  drawn in a near pen. Without `CPC_PALETTE`, datagen's palette has room
+  for 2 colours besides `DEFAULT_BG_ATTR`'s, the ones used most in the
+  game: give a `CPC_PALETTE` when the art needs others. ZX builds and
+  `CPC_MODE 1_MONO` ignore it, so it usually goes in a `PATCH_BTILE` of the
+  CPC overlay:
 
   ```
   // games/<game>/cpc464/game_data/patches/btiles/cpc_art.gdata

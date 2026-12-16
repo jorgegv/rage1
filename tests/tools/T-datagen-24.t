@@ -25,6 +25,10 @@
 #                which also count for the palette
 #   -png-sprite  CPC_PNG_DATA in a PATCH_SPRITE: MASKCOLOR transparent
 #   -png-bad     art of the wrong size, a missing MASKCOLOR or argument: fail
+#   -png-palette art in a colour that is not in the palette (CPC_PALETTE, or
+#                datagen's when the colour did not fit): fail, naming the
+#                BTile or sprite, the file, the colour and the palette
+#   -png-level   a colour off the CPC levels: a warning, then the nearest
 #   -ignored     ZX and CPC_MODE 1_MONO ignore CPC_PALETTE, CPC_COLOR_MAP and
 #                CPC_PNG_DATA: the same output as without them
 
@@ -195,8 +199,8 @@ sub charset_game {
 }
 
 # a PNG of an ASCII picture, one char per pixel, colours from %rgb
-my %rgb = ( 'K' => [ 0, 0, 0 ], 'W' => [ 255, 255, 255 ], 'R' => [ 255, 0, 0 ], 'C' => [ 0, 255, 255 ],
-            'Y' => [ 255, 255, 0 ], 'M' => [ 255, 0, 255 ] );
+my %rgb = ( 'K' => [ 0, 0, 0 ], 'W' => [ 128, 128, 128 ], 'R' => [ 255, 0, 0 ], 'C' => [ 0, 255, 255 ],
+            'Y' => [ 255, 255, 0 ], 'M' => [ 255, 0, 255 ], 'O' => [ 255, 128, 0 ], 'G' => [ 64, 64, 64 ] );
 sub png {
     my ( $t, $file, @rows ) = @_;
     my $img = GD::Image->new( length( $rows[0] ), scalar( @rows ), 1 );
@@ -207,17 +211,19 @@ sub png {
     write_file( $t, $file, $img->png );
 }
 # 16x8: an 8x8 picture in K, W, R, C left, one in K, W, R and the mask
-# colour M right
+# colour M right (CPC colours 0, 13, 6, 20; M is 8)
 my @art = ( 'KWWWWWWKMMMRRMMM', 'WRRRRRRWMMRRRRMM', 'WRCCCCRWMRRWWRRM', 'WRCKKCRWRRWKKWRR',
             'WRCKKCRWRRWKKWRR', 'WRCCCCRWMRRWWRRM', 'WRRRRRRWMMRRRRMM', 'KWWWWWWKMMMRRMMM' );
 sub art_pens {
     my ( $x0, %pen ) = @_;
     return [ map { [ map { $pen{ $_ } } ( split( //, $_ ) )[ $x0 .. $x0 + 7 ] ] } @art ];
 }
+# a CPC game with the art in game_data/png/art.png (@art, or $opt{art}) and
+# the GAME_CONFIG lines in $opt{lines}, patching Block and Hero with it
 sub png_game {
-    my ( $cpc_mode, $btile_args, $sprite_args ) = @_;
-    my $t = game( 1, $cpc_mode ? ( "CPC_MODE $cpc_mode" ) : () );
-    png( $t, 'png/art.png', @art );
+    my ( $cpc_mode, $btile_args, $sprite_args, %opt ) = @_;
+    my $t = game( 1, $cpc_mode ? ( "CPC_MODE $cpc_mode" ) : (), @{ $opt{'lines'} || [] } );
+    png( $t, 'png/art.png', @{ $opt{'art'} || \@art } );
     write_file( $t, 'patches/btiles/art.gdata', "PATCH_BTILE NAME=Block\n\tCPC_PNG_DATA\t$btile_args\nEND_BTILE\n" ) if defined $btile_args;
     write_file( $t, 'patches/sprites/art.gdata', "PATCH_SPRITE NAME=Hero\n\tCPC_PNG_DATA\t$sprite_args\nEND_SPRITE\n" ) if defined $sprite_args;
     return $t;
@@ -229,8 +235,7 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
     my $name = 'T-datagen-24-png-btile';
     my $r = run_ok( $name, png_game( 1, $BT ) );
     # the art's colours count for the palette: black, white (DEFAULT_BG_ATTR),
-    # then bright red and bright cyan (1 cell each, as bright white and
-    # Hero's white: the lower numbers first); bright white takes white's pen
+    # then bright red and bright cyan (1 cell each: the lower numbers first)
     is_deeply( [ palette( $r ) ], [ '0,13,6,20', 1, 0 ], "$name: palette black, white, bright red, bright cyan" );
     is_deeply( btile_bytes( $r ), m1_tile( art_pens( 0, K => 0, W => 1, R => 2, C => 3 ) ), "$name: Block in the art's 4 pens" );
 }
@@ -252,6 +257,32 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
         qr{CPC_PNG_DATA: build/game_data/patches/btiles/art\.gdata, line \d+: unknown argument FGCOLOR} );
     run_bad( "$name (region)", png_game( 1, 'FILE=game_data/png/art.png XPOS=12 YPOS=0 WIDTH=8 HEIGHT=8' ),
         qr{CPC_PNG_DATA: build/game_data/patches/btiles/art\.gdata, line \d+: PNG file .* does not fit} );
+}
+
+{
+    my $name = 'T-datagen-24-png-palette';
+    # a fifth colour, bright yellow: datagen's palette keeps bright red and
+    # bright cyan, the lower numbers of the 3 extra colours
+    my @art5 = @art;
+    $art5[3] =~ s/^WRCKKCRW/WRCYYCRW/;
+    run_bad( "$name (datagen's palette)", png_game( 1, $BT, undef, art => \@art5 ),
+        qr{BTile 'Block': CPC_PNG_DATA game_data/png/art\.png: colour ffff00 \(firmware colour 24\) is not in the palette \(firmware colours 0,13,6,20\), chosen by datagen: give a CPC_PALETTE with it} );
+    my @art_o = @art;
+    $art_o[3] =~ s/RRWKKWRR$/RROKKWRR/;
+    run_bad( "$name (CPC_PALETTE)", png_game( 1, undef, $SP, art => \@art_o, lines => [ 'CPC_PALETTE 0,13,6,20' ] ),
+        qr{Sprite 'Hero': CPC_PNG_DATA game_data/png/art\.png: colour ff8000 \(firmware colour 15\) is not in the palette \(firmware colours 0,13,6,20\)\n} );
+}
+
+{
+    my $name = 'T-datagen-24-png-level';
+    my @art_g = @art;
+    $art_g[0] =~ s/^KWW/KGW/;
+    my $r = run_ok( $name, png_game( 1, $BT, undef, art => \@art_g ) );
+    like( $r->{err}, qr{CPC_PNG_DATA: build/game_data/patches/btiles/art\.gdata, line \d+: game_data/png/art\.png: colour 404040 is not a CPC colour \(each component 00, 80 or FF\), taken as firmware colour 13},
+        "$name: warning names the file and the colour" );
+    unlike( $r->{err}, qr{colour (?!404040)\w+ is not a CPC colour}, "$name: no warning for the CPC colours" );
+    # @art, where the grey pixel is white: the same bytes
+    is_deeply( btile_bytes( $r ), m1_tile( art_pens( 0, K => 0, W => 1, R => 2, C => 3 ) ), "$name: grey in white's pen" );
 }
 
 {

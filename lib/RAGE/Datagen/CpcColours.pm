@@ -35,7 +35,7 @@ use RAGE::CPCGfx;
 use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 
 use Exporter 'import';
-our @EXPORT_OK = qw( cpc_mode1 cpc_colours load_cpc_png_region fw_of_rgb is_color_map_key );
+our @EXPORT_OK = qw( cpc_mode1 cpc_colours load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
 
 my @zx_names = qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE );
 my %zx_index = map { $zx_names[ $_ ] => $_ } 0 .. 7;
@@ -62,6 +62,13 @@ sub is_color_map_key {
 sub _levels {
     my $fw = shift;
     return ( int( $fw / 3 ) % 3, int( $fw / 9 ), $fw % 3 );    # R, G, B
+}
+
+# true if each component of a PNG colour 'rrggbb' is a CPC level: 00, 80
+# (or 7f) or ff
+sub is_cpc_rgb {
+    my $rgb = lc( shift );
+    return $rgb =~ /^(?:00|7f|80|ff){3}$/;
 }
 
 # the firmware colour nearest to a PNG colour 'rrggbb' (levels 0x00, 0x80, 0xFF)
@@ -265,10 +272,31 @@ sub glyph_bytes {
     return @{ RAGE::CPCGfx::tile_bytes( $pen, [], 1, 1, 1 ) };
 }
 
-# the pen of each pixel of a CPC PNG region; undef for the mask colour
+# the pen of each pixel in rows @$lines of the CPC PNG art of $obj (a
+# $what: BTile or Sprite); undef for the mask colour.  Each colour must be in
+# the palette: CPC art is drawn as it is, never in a near pen
 sub png_pens {
-    my ( $self, $png, $mask ) = @_;
-    return [ map { [ map { ( defined( $mask ) and $_ eq $mask ) ? undef : $self->pen_of_fw( fw_of_rgb( $_ ) ) } @$_ ] } @$png ];
+    my ( $self, $obj, $what, $lines, $mask ) = @_;
+    my @pal = @{ $self->{'palette'} };
+    my %pen = map { $pal[ $_ ] => $_ } reverse 0 .. $#pal;    # the lowest pen of each colour
+    my @pens;
+    foreach my $y ( @$lines ) {
+        my @row;
+        foreach my $rgb ( @{ $obj->{'cpc_png'}[ $y ] } ) {
+            if ( defined( $mask ) and $rgb eq $mask ) {
+                push @row, undef;
+                next;
+            }
+            my $fw = fw_of_rgb( $rgb );
+            defined( $pen{ $fw } ) or
+                die sprintf( "%s '%s': CPC_PNG_DATA %s: colour %s (firmware colour %d) is not in the palette (firmware colours %s)%s\n",
+                    $what, $obj->{'name'}, $obj->{'cpc_png_file'}[ $y ], $rgb, $fw, join( ',', @pal ),
+                    defined( $self->{'ctx'}{game_config}{'cpc_palette'} ) ? '' : ', chosen by datagen: give a CPC_PALETTE with it' );
+            push @row, $pen{ $fw };
+        }
+        push @pens, \@row;
+    }
+    return \@pens;
 }
 
 # load_cpc_png_region( $file, $x, $y, $w, $h ): the colours of a region of a

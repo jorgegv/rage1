@@ -61,7 +61,7 @@ sub btile_cell_bytes {
         my @pix = map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
         my ( $pen, $transp );
         if ( $colours and $tile->{'cpc_png'} ) {
-            ( $pen, $transp ) = ( $colours->png_pens( [ @{ $tile->{'cpc_png'} }[ @lines ] ] ), [] );
+            ( $pen, $transp ) = ( $colours->png_pens( $tile, 'BTile', \@lines ), [] );
         } elsif ( $colours ) {
             my @attrs = @{ $tile->{'attr'} || $tile->{'png_attr'} }[ ( $frm * $rows * $cols ) .. ( ( $frm + 1 ) * $rows * $cols - 1 ) ];
             my @cell_pens = map { [ $colours->attr_pens( $_ ) ] } @attrs;
@@ -124,7 +124,7 @@ sub sprite_frame_data {
         my ( $pen, $transp );
         if ( $colours and $sprite->{'cpc_png'} ) {
             # CPC PNG art (#354): its pens, the mask colour transparent
-            $pen = $colours->png_pens( [ @{ $sprite->{'cpc_png'} }[ @lines ] ], $sprite->{'cpc_png_mask'} );
+            $pen = $colours->png_pens( $sprite, 'Sprite', \@lines, $sprite->{'cpc_png_mask'} );
             $transp = [ map { [ map { defined( $_ ) ? 0 : 1 } @$_ ] } @$pen ];
         } else {
             my @pix = map { _collapse( $_ ) } @{ $sprite->{'pixels'} }[ @lines ];
