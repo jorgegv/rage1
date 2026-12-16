@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Memory usage report — cpc464 (cpc-flat, JSP), memory map F1 (#340).
+# Memory usage report — cpc464 (cpc-flat, JSP), memory map F1 (#340) or F2 (#367).
 # Platform specific: the Makefile 'mem' target selects this script for a
 # cpc464 build. Do NOT add detection logic here.
 #
@@ -51,7 +51,13 @@ echo
 echo -e "${GREEN}    MEMORY USAGE REPORT (CPC 464)    ${RESET}"
 echo
 
-echo "64K RAM, map F1"
+# map F1 has the code from 0x1200, F2 from 0x0200 (CPC_CRT_ORG_CODE, #367)
+case $START in
+	$(( 0x1200 )) ) MAP=F1 ;;
+	$(( 0x0200 )) ) MAP=F2 ;;
+	* ) MAP=$( printf 'F1 with the code from $%04x' "$START" ) ;;
+esac
+echo "64K RAM, map $MAP"
 printf "  %-12s  %-5s  %-5s  %5s\n" SECTION START END SIZE
 row() { printf "  %-12s  \$%04x  \$%04x  %5d\n" "$1" "$2" $(( $3 - 1 )) $(( $3 - $2 )); }
 row startup $START $CODE_START
