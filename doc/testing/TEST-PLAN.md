@@ -3409,9 +3409,20 @@ waits count emulated frames, and the snapshot and exit commands are queued
 after them), with the emulator at unlimited speed and sound off, so the
 result does not depend on the host's speed or load. Checked on
 `minimal_jsp`: two runs at 500 frames give the same state, and so do 300
-and 1000 frames (nothing on its screen moves). The screenshot is kept in
+and 1000 frames (nothing on its screen moves); and on `minimal_audio_cpc`,
+whose enemy moves on its own: two runs at 500 and two at 1000 frames give
+the same state each (#366). The screenshot is kept in
 the run directory and beside the reference (`ref/<ID>.png`) for people
 reviewing them: nothing compares it.
+
+Without input, the only scenarios beyond a boot are later frames of a game
+whose screen changes on its own (#366): `minimal_audio_cpc`'s enemy moves
+(LINEAR), so its screen at 1000 frames differs from the one at 500 and
+shows the game loop still running. The other CPC test games show nothing
+that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `cpc-hello`) or are `cpc6128`
+games, which tier C does not run (it boots a CPC 464). Scenarios of one
+game and platform that follow each other (in directory order) share one
+build.
 
 Caprice32 runs in a private Xvfb, display `:94` by default
 (`CAP32_DISPLAY`), with `WAYLAND_DISPLAY` removed from its environment and
@@ -3431,6 +3442,8 @@ the same with and without the font.
 
 | ID | Pri | Test |
 |---|---|---|
+| C-minimal_audio_cpc-cpc464-boot | P1 | `games/minimal_audio_cpc` (the engine's game loop with Arkos 2 music and a tracker effect on the CPC 464; #366) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the bottom wall, the two `Live` decorations, the hero and the Blob enemy; the game's first `BACKGROUND`, the top wall, is replaced by its second, as `BACKGROUND` is one per screen) |
+| C-minimal_audio_cpc-cpc464-later | P2 | the same game 1000 frames after `RUN"GAME.` (the build of C-minimal_audio_cpc-cpc464-boot): the enemy has moved on, the rest is as at 500 frames, and the screen state equals its own reference (#366) |
 | C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; the game prints no text, so #344 did not change it) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
 
@@ -4759,6 +4772,8 @@ sections named in each heading.
 
 - [ ] C-minimal_jsp-cpc464-boot `minimal_jsp` on the CPC 464 boots to gameplay; screen state (#348)
 - [ ] C-minimal_jsp_cpc_mode1-cpc464-boot `minimal_jsp` in 4 colours (mode 1) on the CPC 464 boots to gameplay; screen state (#355)
+- [ ] C-minimal_audio_cpc-cpc464-boot `minimal_audio_cpc` boots to gameplay; screen state (#366)
+- [ ] C-minimal_audio_cpc-cpc464-later `minimal_audio_cpc` 500 frames later: its enemy has moved (#366)
 
 ### Tier P — performance, coverage and soak (§8)
 
