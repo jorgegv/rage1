@@ -18,12 +18,13 @@
 
 // JSP is the single cross-platform graphics backend (README §5.13): the same
 // `jsp` backend serves ZX and CPC, with the platform chosen by the PLATFORM
-// axis.  Only the ZX side exists for now: the CPC side targeted a JSP API that
-// no longer exists and is rewritten for JSP v0.3.0 in epic #120 phase 2 (task
-// 2.2).  Until then a CPC build stops here.
+// axis.  GFX_JSP_CPC selects the CPC parts (JSP v0.3.0, #339): pixel
+// coordinates wider than a byte, the 40x25 grid of mode 1, sprite widths in
+// screen bytes, video mode, palette and border set by gfx_jsp.c.  The JSP
+// mode flag (CPC_MODE1_MONO...) comes from the game's CPC_MODE (Makefile.common).
 #if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) \
  || defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
-#error "gfx_jsp: the CPC JSP backend is not ported to JSP v0.3.0 yet (epic #120 task 2.2)"
+#define GFX_JSP_CPC 1
 #endif
 
 //--- Types ---
@@ -36,9 +37,16 @@ typedef uint8_t                  gfx_attr_t;
 // On ZX backends 256x192 fits in a byte, so we stay at uint8_t to avoid the
 // 16-bit codegen cost.  Engine code must use these typedefs at every site that
 // holds an integer screen pixel coordinate so the same source compiles on
-// both byte- and word-coordinate backends.
+// both byte- and word-coordinate backends.  On CPC they are 16-bit (decision
+// D3 of doc/MULTIPLATFORM-PLAN.md), as the engine's positions are there
+// (rage1/types.h); JSP takes X in 16 bits and Y in 8.
+#ifdef GFX_JSP_CPC
+typedef uint16_t                 gfx_xpos_t;
+typedef uint16_t                 gfx_ypos_t;
+#else
 typedef uint8_t                  gfx_xpos_t;
 typedef uint8_t                  gfx_ypos_t;
+#endif
 
 // Tile / glyph identifier (Phase G6 — gfx.md §G6-1).
 // On JSP a tile id is the polysemic uint16_t passed to jsp_tile_put(): values
@@ -55,12 +63,18 @@ typedef uint16_t                 gfx_tile_id_t;
 #define GFX_PRINT_CTX_INIT(a,at)    JSP_PRINT_CTX_INIT((a),(at))
 
 // Screen geometry in cells (Phase G5 — gfx.md §G5-1).
-// JSP renders the standard ZX Spectrum 32x24 character grid.
+// JSP renders the standard ZX Spectrum 32x24 character grid; on CPC the grid
+// of 8x8-pixel cells of the mode (40x25 in mode 1).
 // Engine code must use these constants at every site that holds a screen-grid
 // dimension so the same source compiles unchanged on backends with a different
 // character-cell geometry.
+#ifdef GFX_JSP_CPC
+#define GFX_SCREEN_COLS             JSP_GRID_COLS
+#define GFX_SCREEN_ROWS             JSP_GRID_ROWS
+#else
 #define GFX_SCREEN_COLS             32
 #define GFX_SCREEN_ROWS             24
+#endif
 
 //--- Attribute layer (ZX-only — inert on CPC, see gfx.md §2.1) ---
 // ZX colour indices 0..7 (match arch/spectrum.h INK_*/PAPER_* numeric values)
@@ -83,8 +97,14 @@ typedef uint16_t                 gfx_tile_id_t;
 #define gfx_invalidate(rect)                jsp_invalidate_rect(rect)
 #define gfx_update()                        jsp_redraw()
 // gfx_set_border() — border colour is consumed on every backend (CPC too).
-// On ZX it is a Spectrum colour 0..7; the backend wraps zx_border().
+// It is a Spectrum colour 0..7; on ZX the backend wraps zx_border(), on CPC
+// gfx_jsp.c sets the CPC ink of that colour.
+#ifdef GFX_JSP_CPC
+#define gfx_set_border(color)               gfx_jsp_cpc_set_border((color))
+void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall;
+#else
 #define gfx_set_border(color)               zx_border((color))
+#endif
 
 //--- Sprite lifecycle ---
 // gfx_sprite_create() is a real function defined in gfx_jsp.c
@@ -107,10 +127,24 @@ typedef uint16_t                 gfx_tile_id_t;
 #define GFX_PARK_ROW                        GFX_SCREEN_ROWS
 #define GFX_PARK_COL                        0
 
+// Sprite width.  The engine counts it in 8-pixel cells; a JSP sprite counts
+// it in bytes of its graphic (JSP_SPRITE_COLS): one per cell on ZX, and on
+// CPC 8 / JSP_SPRITE_PPB per cell (1 in CPC_MODE1_MONO, whose graphics are
+// the ZX 1 bpp ones; 2 in mode 1).  gfx_sprite_create() and
+// gfx_sprite_get_width() convert with it.
+#ifdef GFX_JSP_CPC
+#define GFX_JSP_CELL_BYTECOLS               ( 8 / JSP_SPRITE_PPB )
+#endif
+
 //--- Sprite query ---
+// width and height in 8x8 cells
 #define gfx_sprite_get_row(s)               ((s)->ypos / 8)
 #define gfx_sprite_get_col(s)               ((s)->xpos / 8)
+#ifdef GFX_JSP_CPC
+#define gfx_sprite_get_width(s)             ((s)->cols / GFX_JSP_CELL_BYTECOLS)
+#else
 #define gfx_sprite_get_width(s)             ((s)->cols)
+#endif
 #define gfx_sprite_get_height(s)            ((s)->rows)
 
 //--- Tile drawing ---
