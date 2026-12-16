@@ -357,7 +357,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [x] 1.11 Tier U adapted to the renamed engine files; feature-coverage test taught the new `BUILD_FEATURE_*` macros (#332: ff2373f7)
 - [x] 1.12 Tiers B, U, I and P green on ZX (#333: 6c43da29; full run on the integration branch at gate 2)
 - [x] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained (#334: f455a2b3; 8 of 13 identical, 5 differ only in bank_4 by link order)
-- [ ] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint
+- [x] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint (#335: review APPROVE e3d16fc3; tiers B 297, T 2864, U 453, I 77, P 42 all pass; owner checkpoint decided ahead, D15-D17)
 - [x] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13) (#336: 026639b6; CPC test games kept, owner)
 - [ ] 1.16 Stale comments and stray files left by the merge (old-plan paths, audio HAL wording, root `btile.c`, unused T-cov-01 allow entry) (#370: comments merged d89e8cc5; deleting the root `btile.c` waits for the owner)
 
