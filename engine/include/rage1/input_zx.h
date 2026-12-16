@@ -133,7 +133,6 @@ struct input_udk_s {
 #define input_wait_nokey()            in_wait_nokey()
 #define input_test_key()              in_test_key()
 #define input_pause( ms )             in_pause( (ms) )
-#define input_inkey()                 in_inkey()
 #define input_key_pressed( sc )       in_key_pressed( (sc) )
 #define input_lookup_key( c )         in_key_scancode( (c) )
 

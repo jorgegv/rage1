@@ -1149,8 +1149,8 @@ each file below has the details.
   toolchain's tape (16722 bytes) gives a byte-identical capture.
 - **Gameplay scenarios (task 40, #163)**: `tests/lib/drive.jds` plays a
   game from the keyboard, by state, never by frame number (#199): it
-  answers `in_wait_key` (an `m` pulse) and the menus' `in_inkey` loops (a
-  `1` pulse), steers the hero to a target pixel position (X first, Y first
+  answers `in_wait_key` (an `m` pulse) and the menus'
+  `input_capture_scancode` loops (a `1` pulse; `in_inkey` until #362), steers the hero to a target pixel position (X first, Y first
   or both; a hero blocked for 25 frames with game-loop iterations swaps the
   axis order) and hunts an enemy of the current screen (lines up, faces
   it, fires when it is in line; optionally from a fixed row), until the
@@ -3027,7 +3027,7 @@ run under `tests/integration/`; all use the boot capture and verdict of
   are driven by game state, never by frame numbers, in two includes of
   `tests/lib`: `start-menu.jds` (the 8 games with a loading screen, a menu and
   an intro: X at `main`'s key wait, the option key at the menu's first
-  `in_inkey`, released once `game_state.controller.type` is set so the intro
+  `input_capture_scancode` (`in_inkey` until #362), released once `game_state.controller.type` is set so the intro
   is not skipped, X at the intro's `in_wait_key`; a game that starts before the
   intro waited stops the run) and `start-subs.jds` (`sub_bufs_*`: the SUBs have
   no symbols, so X is pulsed for 5 frames every 50 from frame 200 until
@@ -3557,8 +3557,9 @@ fail.
 - **One stream drives every controller**: QAOP/SPACE, Sinclair 1 (`6`-`0`)
   and Kempston at once, so the controller chosen in the menu does not matter.
 - **Menu keys pressed alone**: `1`, `2` and `3` come one step in 16, with
-  every other key up, because the menus read `in_inkey()`, which reports no
-  key while several are down. `4` (redefine) and `Y` (pause) never occur:
+  every other key up, because the menus read `input_capture_scancode()`,
+  which returns the first keyboard row with a key down (`in_inkey()`, which
+  reports no key while several are down, until #362). `4` (redefine) and `Y` (pause) never occur:
   `gen-input.pl` dies if they would.
 - **Lives**: the bound is `HERO_NUM_LIVES` plus, for each `INC_LIVES` action
   run in the current game, the largest `INC_LIVES` value in the game's flow

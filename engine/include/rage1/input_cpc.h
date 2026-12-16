@@ -20,7 +20,7 @@
 // (cpct_scanKeyboard / cpct_scanKeyboard_f / cpct_isKeyPressed /
 // cpct_isAnyKeyPressed_f + the 10-byte cpct_keyboardStatusBuffer).  The macros
 // below resolve to those symbols; the heavier HAL entry points (state read,
-// scancode capture, pause, inkey, key lookup) are real function bodies in
+// scancode capture, pause, key lookup) are real function bodies in
 // engine/src/input.c (BUILD_FEATURE_INPUT_BACKEND_CPC).  See input.md §3.2.
 //
 // Backend split mirrors the documented CPC design (input.md §3.2):
@@ -28,9 +28,8 @@
 //       input_scan(), input_test_key(), input_key_pressed()
 //   - real functions in input.c (no native cpctelera macro equivalent):
 //       input_state_read(), input_capture_scancode(), input_pause(),
-//       input_wait_key(), input_wait_nokey(), input_inkey(),
-//       input_lookup_key()
-// This differs from the ZX backend, where wait/pause/inkey/lookup are thin
+//       input_wait_key(), input_wait_nokey(), input_lookup_key()
+// This differs from the ZX backend, where wait/pause/lookup are thin
 // macros over z88dk's <input.h> entry points.
 //
 
@@ -207,7 +206,7 @@ extern uint8_t cpct_isAnyKeyPressed_f( void );
 // HAL macro family (preprocessor-resolved entry points).
 //
 // input_state_read(), input_capture_scancode(), input_pause(),
-// input_wait_key(), input_wait_nokey(), input_inkey() and input_lookup_key()
+// input_wait_key(), input_wait_nokey() and input_lookup_key()
 // are real functions (prototypes in input.h / below, bodies in input.c) and
 // are intentionally NOT defined here as macros.
 ////////////////////////////////////////////////////////////////////////////////
@@ -239,10 +238,5 @@ extern uint8_t cpct_isAnyKeyPressed_f( void );
 // ZX resolves this to z88dk's in_pause() via a macro; CPC implements a real
 // loop (cpct_scanKeyboard_f + cpct_isAnyKeyPressed_f) in input.c.
 uint16_t input_pause( uint16_t ms );
-
-// ASCII of the single key currently down (0 if none/ambiguous). ZX -> macro
-// over z88dk's in_inkey(); CPC walks the status buffer against a small
-// keyID->ASCII table in input.c.
-uint16_t input_inkey( void );
 
 #endif // _RAGE1_INPUT_CPC_H

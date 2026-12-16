@@ -8,7 +8,7 @@
 ; key" of the loading screens and SUBs); once the first game has started,
 ; one of P, A, O, Q (right, down, left, up) is held for 50 of each 64 frames,
 ; in turn, with SPACE (fire) held for 4 in the middle. No other key is down
-; while "1" is, so in_inkey() in the menus reads it alone; Y (pause) and 2,
+; while "1" is, so input_capture_scancode() in the menus reads it alone; Y (pause) and 2,
 ; 3, 4 (the other menu options) are never pressed.
 ;
 ; Screen tour: from the start of the measurement window, every WARP_EVERY

@@ -40,7 +40,6 @@ gfx_print_ctx_t print_ctx = GFX_PRINT_CTX_INIT( border_area, DEFAULT_BG_ATTR );
 void my_menu_screen(void) {
 
    uint8_t i;
-   uint16_t key_pressed;
 
    // clear screen
    gfx_clear_rect( &full_screen, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
@@ -81,18 +80,17 @@ void my_menu_screen(void) {
    // wait for selection
    gfx_print_string( &print_ctx, "\x16\x12\x06 Selection: " );
    while ( ! game_state.controller.type ) {
-      key_pressed = 0;
-      while ( ! key_pressed ) { key_pressed = in_inkey(); }
-      switch ( key_pressed ) {
-         case '1':
+      // the menu's keys, as scancodes (rage1/input.h key names)
+      switch ( input_capture_scancode() ) {
+         case INPUT_KEY_1:
             game_state.controller.type = CTRL_TYPE_KEYBOARD;
             gfx_print_string( &print_ctx, "Keyboard" );
             break;
-         case '2':
+         case INPUT_KEY_2:
             game_state.controller.type = CTRL_TYPE_KEMPSTON;
             gfx_print_string( &print_ctx, "Kempston" );
             break;
-         case '3':
+         case INPUT_KEY_3:
             game_state.controller.type = CTRL_TYPE_SINCLAIR1;
             gfx_print_string( &print_ctx, "Sinclair" );
             break;

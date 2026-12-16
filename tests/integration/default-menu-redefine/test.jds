@@ -53,7 +53,7 @@ end
 
 on execute @@_in_pause_fastcall@@ when rd_state == 2 or rd_state == 4 do log "REDEFINE in_pause at frame ${FRAME}" end
 
-on execute @@_in_inkey@@ when rd_state == 4 do
+on execute @@input_capture_scancode@@ when rd_state == 4 do
     set rd_state = 5
     set st_option = 1
     set st_frame = FRAME
