@@ -339,7 +339,7 @@ checkpoint that ends the phase before them.
 - [x] 0.2 Owner answered the decisions in section 7 (2026-12-15)
 - [x] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
 - [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336); phases 2 and 3 filed too (#338-#355), phase 4 too (#356-#368)
-- [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests and RAGE1's CPC games (#383)
+- [x] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests and RAGE1's CPC games (#383: a55e29da; `cpc-banked-test` gap accepted, D26)
   - Result (2026-12-16, pinned image, z88dk v22110 = tag v2.3, on 405a107c + c3f7069d): JSP CPC builds and host unit tests 32/32 OK (Caprice32 comparisons not run); `make test-build` 305 PASS, 0 FAIL (native 205, variants 100; both CPC rows pass); `make all-test-builds` 14/14 ZX; `make all-test-builds-cpc` 8/9: `cpc-banked-test` fails, because `crt0-cpc-banked.asm` (copied from z88dk 2.4's CPC crt0) INCLUDEs `crt/classic/*.inc` files that v22110 doesn't have. CI's `make test-build` doesn't build that game. The image also had no `yq`, and that broke all five cpc6128 games; c3f7069d fixes it (Perl YAML instead of yq)
 
 ### Phase 1: integrate `cpc_banked_bringup` with `main` (L)
