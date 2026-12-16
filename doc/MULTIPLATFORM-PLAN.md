@@ -378,6 +378,8 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [x] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting (#347: 372079da)
 - [x] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348: e4a68dd7; tier C = `make test-cpc`)
 - [x] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349: f25dcf38; CPC ~1.4x ZX per update, both 50 updates/s; checkpoint decided ahead by D15; found #371)
+- [ ] 2.13 Follow-up (found by 2.12): CPC main loop ran up to 6 times per frame under the 300 Hz interrupts; halt until the frame changes, CPC only (#371)
+- [ ] 2.14 Follow-up (found during 2.13): `all-test-builds-cpc` builds every CPC test game again (`cpc-hello`, `cpc-banked-test`), on JSP v0.4.0 (#374)
 
 ### Phase 3: 4-colour mode 1 (M)
 
@@ -388,6 +390,8 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 - [x] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper (#352: ca0bb948)
 - [x] 3.4 Character set expanded to 16-byte glyphs (#353: ca0bb948)
 - [x] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354: ca0bb948; pixel in PIXELS+MASK follow-up #373)
+- [ ] 3.7 Follow-up (D19): datagen checks that every `*_AREA` fits inside the `CPC_SCREEN_POSITION` game area (#372)
+- [ ] 3.8 Follow-up (D20): a pixel set in both PIXELS and MASK is ink in `1_MONO` as on ZX, an error in `CPC_MODE 1` (#373)
 - [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355)
 
 ### Phase 4: complete engine on 64K CPC (L)
