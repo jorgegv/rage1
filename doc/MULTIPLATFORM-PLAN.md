@@ -393,6 +393,7 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 - [ ] 3.7 Follow-up (D19): datagen checks that every `*_AREA` fits inside the `CPC_SCREEN_POSITION` game area (#372)
 - [ ] 3.8 Follow-up (D20): a pixel set in both PIXELS and MASK is ink in `1_MONO` as on ZX, an error in `CPC_MODE 1` (#373)
 - [ ] 3.9 Follow-up (owner, 2026-12-16): CPC/ZX test-game lists chosen by each game's `PLATFORM`, not by name (#375)
+- [ ] 3.10 Follow-up (found by 3.7): ZX builds check that every `*_AREA` fits on the 32x24 screen (#376)
 - [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355)
 
 ### Phase 4: complete engine on 64K CPC (L)
