@@ -54,18 +54,85 @@ void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall {
     cpct_setBorder( _cpc_ink[ color & 0x07 ] );
 }
 
+// The font (#344).  JSP has none on the CPC, so the firmware's is copied
+// from the lower ROM: 256 chars at 0x3800, 8 bytes each, top row first,
+// leftmost pixel in bit 7 (the same in the 464, 664 and 6128 ROMs), which
+// is a 1 bpp cell as CPC_MODE1_MONO draws it.  Chars 33-127 are copied to
+// RAM and registered, so that 32-127 start as a ROM font as on ZX (32 is
+// JSP's blank cell).
+#define CPC_FONT_FIRST          33
+#define CPC_FONT_CHARS          ( 128 - CPC_FONT_FIRST )
+static uint8_t _cpc_font[ CPC_FONT_CHARS * 8 ];
+
+// the gate array's mode and ROM byte, both ROMs off (cpct_video.asm)
+extern uint8_t cpct_mode_rom_status;
+
+// Copies the font with the lower ROM paged in and interrupts off.  While
+// the ROM is in, 0x0000-0x3FFF reads the ROM, where the code may be: the
+// copy runs from the stack, above 0x4000 in the CPC memory maps.
+// fastcall: L = cpct_mode_rom_status
+#pragma save
+// disable "unreferenced function argument" warning
+#pragma disable_warning 85
+static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
+    __asm
+    ld a,i                  ;; P/V = IFF2
+    push af
+    di
+    ld a,l                  ;; a = the mode byte, both ROMs off
+    ld hl,-cpcf_len
+    add hl,sp
+    ld sp,hl                ;; cpcf_len bytes on the stack
+    ex de,hl
+    push de
+    ld hl,cpcf_code
+    ld bc,cpcf_len
+    ldir                    ;; the copy code to them
+    pop hl                  ;; hl = the copy code on the stack
+    ld c,a
+    res 2,c                 ;; c = the mode byte, lower ROM on
+    ld de,__cpc_font
+    call cpcf_jphl
+    ld hl,cpcf_len
+    add hl,sp
+    ld sp,hl
+    pop af
+    ret po                  ;; interrupts were off
+    ei
+    ret
+cpcf_jphl:
+    jp (hl)
+cpcf_code:
+    ld b,0x7f
+    out (c),c               ;; lower ROM on
+    ld hl,0x3800 + 8 * CPC_FONT_FIRST
+    ld bc,8 * CPC_FONT_CHARS
+    ldir
+    ld b,0x7f
+    out (c),a               ;; lower ROM off
+    ret
+cpcf_end:
+    defc cpcf_len = cpcf_end - cpcf_code
+    __endasm;
+}
+#pragma restore
+
 // Mode 1, and the two pens of CPC_MODE1_MONO from the game's default
 // attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
 // BRIGHT for both.  All set before the first redraw, which paints every cell
 // of the 40x25 grid (the whole visible screen).
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
+    uint8_t ch;
     (void) bg_char;
     cpct_setVideoMode( 1 );
     cpct_setPALColour( 0, _cpc_ink[ bright + ( ( bg_attr >> 3 ) & 0x07 ) ] );
     cpct_setPALColour( 1, _cpc_ink[ bright + ( bg_attr & 0x07 ) ] );
     gfx_set_border( GFX_BLACK );
     jsp_init( (uint8_t *)_blank_tile, bg_attr );
+    _cpc_copy_rom_font( cpct_mode_rom_status );
+    for ( ch = CPC_FONT_FIRST; ch < 128; ch++ )
+        jsp_tile_register( ch, &_cpc_font[ ( ch - CPC_FONT_FIRST ) * 8 ] );
     jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
     gfx_invalidate( &full_screen );
     gfx_update();
