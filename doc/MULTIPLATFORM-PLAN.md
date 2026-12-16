@@ -423,7 +423,7 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 
 Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 
-- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.3.0; measure; owner picks the map
+- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.4.0; measure; owner picks the map. The smoke test replaces `cpc-banked-test`, which is redesigned here, crt0 included (owner, 2026-12-16)
 - [ ] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved
 - [ ] 5.3 Hardcoded banking values left in engine and tools (`0xC000`, port `0x7FFD`, 16384, bank lists) replaced by the per-platform config values; ZX byte-identical
 - [ ] 5.4 Build check that nothing needed while a bank is paged lies inside the window
@@ -435,7 +435,7 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.10 SUBs on banked CPC
 - [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music
 - [ ] 5.12 Tests and documentation for the banked build; owner checkpoint
-- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378)
+- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16)
 
 ### Phase 6: other video modes (M-L)
 
@@ -504,7 +504,7 @@ Numbers are kept from draft 1.
 | D23 | Interim maps and defaults (owner, 2026-12-16) | cpc-banked keeps JSP's tables at the top of page C with the stack below them until spike 5.1 decides the 128K map; the RAM between `load_limit` and the stack stays stack-only (revisit in phase 7); the mode 1 test game prints a line of text so tier C covers the 4-colour font |
 | D24 | Phase 8 (owner, 2026-12-16) | Not optional: 8.1 tape loading, 8.2 loading screen and 8.3 map F3 are all done in this epic |
 | D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 |
-| D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it) and revisited with #271 (newer z88dk in CI) (#383) |
+| D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it); the test and its crt0 are redesigned in spike 5.1, which must also build in the CI image or with #271 (#383) |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
