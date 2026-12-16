@@ -926,7 +926,7 @@ sub cpc_flat_checks {
 
     # a JSP build must have the stack top and JSP's tables in its map: the
     # map check takes the no-JSP path only when they are all absent (#377)
-    my $jsp = ( defined $sprite_engine and $sprite_engine eq 'JSP' );
+    my $jsp = grep { $_ eq 'JSP' } @engines;
     my @fails = @why;
     if ( not @fails and $jsp ) {
         push @fails, map { defined sym( $main_map, $_ ) ? () : "BUILD_FEATURE_SPRITE_ENGINE_JSP in features.h, but no $_ in $dir/main.map" }
