@@ -29,7 +29,7 @@ use RAGE::Datagen::Context;
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
 use RAGE::Datagen::BuildFeatures qw(
     add_build_feature is_build_feature_enabled add_default_build_features
-    input_backend_for_platform get_gfx_backend
+    input_backend_for_platform get_gfx_backend cpc_mode
 );
 use RAGE::Datagen::Validate qw( check_game_config_is_valid run_consistency_checks );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite generate_sprites );
@@ -699,6 +699,12 @@ read_input_data( $ctx );
 # RAGE1-style gdata set for CPC — is deferred to Phase G7/IN5/AU4.
 my $is_cpc_platform = ( defined( $ctx->{game_config}->{'platform'} ) and
                         $ctx->{game_config}->{'platform'} =~ /^cpc/ );
+
+# CPC_MODE (#342): on a CPC platform the video mode is a build feature
+# (CPC_MODE_1_MONO...): the CPC Makefiles take JSP's mode flag from it
+if ( $is_cpc_platform ) {
+    add_build_feature( $ctx, 'CPC_MODE_' . cpc_mode( $ctx ) );
+}
 my $has_screens     = scalar( @{ $ctx->{all_screens} } ) > 0;
 
 if ( $is_cpc_platform and not $has_screens ) {

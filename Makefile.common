@@ -223,10 +223,11 @@ JSP_DIR			= external/jsp
 # exposed as variables so a Makefile that REASSIGNS CSRC/ASMSRC (e.g.
 # Makefile-cpc-flat's full-engine link set) can pull them back in.
 # JSP_CPC_CFLAGS: extra flags the JSP CPC build requires (empty on ZX),
-# appended to CFLAGS by the CPC Makefile. CPC_MODE1 (regular, not mono) is the
-# Phase-1 mode (README §5.13a). Macros must reach both the C preprocessor (-D)
-# and the z80 assembler (-Ca-D); -Ca-I$(JSP_DIR) lets the CPC asm resolve its
-# JSP-root-relative includes (lib/cpc/jsp_cpc_geom.inc).
+# appended to CFLAGS by the CPC Makefile. The JSP mode flag is the game's
+# CPC_MODE (#342), from the CPC_MODE_<mode> feature datagen writes in
+# features.h: CPC_MODE_1_MONO gives CPC_MODE1_MONO. Macros must reach both the
+# C preprocessor (-D) and the z80 assembler (-Ca-D); -Ca-I$(JSP_DIR) lets the
+# CPC asm resolve its JSP-root-relative includes (lib/cpc/jsp_cpc_geom.inc).
 JSP_CSRC		=
 JSP_ASMSRC		=
 JSP_CPC_CFLAGS		=
@@ -238,8 +239,9 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
         # block). cpc-banked overrides JSP_REGISTER_SP from rage1-config.yml
         # (memory_map.cpc_banked.register_sp) — its JSP block moved to page B.
         JSP_REGISTER_SP	?= 0x9800
+        JSP_CPC_MODE	:= CPC_MODE$(shell sed -n 's/^\#define BUILD_FEATURE_CPC_MODE_\([0-9A-Z_]*\)$$/\1/p' $(GENERATED_DIR)/features.h 2>/dev/null)
         JSP_CPC_CFLAGS	:= -DJSP_TARGET_CPC -Ca-DJSP_TARGET_CPC \
-				   -DCPC_MODE1 -Ca-DCPC_MODE1 \
+				   -D$(JSP_CPC_MODE) -Ca-D$(JSP_CPC_MODE) \
 				   -DJSP_CELL_MODEL_PIXEL -Ca-DJSP_CELL_MODEL_PIXEL \
 				   -Ca-I$(JSP_DIR) -pragma-define:REGISTER_SP=$(JSP_REGISTER_SP)
     else

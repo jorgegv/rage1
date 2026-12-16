@@ -697,6 +697,13 @@ END_GAME_CONFIG
   existing tooling that still spell the directive `ZX_TARGET` continue to
   build without any warning. New games should prefer `PLATFORM`.
 
+* `CPC_MODE`: (optional, CPC platforms only) the video mode the game is
+  built in on the Amstrad CPC. It selects JSP's mode and the byte format
+  datagen gives the BTiles and sprites. The only value for now is `1_MONO`
+  (the default): mode 1 in two colours, drawn from the same 1 bpp cells as
+  on the ZX. A ZX build ignores it, so it can go in the shared
+  `game_data/` or in a CPC overlay.
+
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
