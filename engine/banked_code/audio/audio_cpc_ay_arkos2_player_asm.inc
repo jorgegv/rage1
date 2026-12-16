@@ -20,7 +20,7 @@
 ;; the ZX path — the C calling convention is identical; only the PSG output
 ;; hardware differs. The CPC C bindings (engine/src/audio_cpc_ay_arkos2.c)
 ;; pull this file in via an __asm include, mirroring the ZX wrapper
-;; (engine/banked_code/128/audio_zx_ay_arkos2.c -> arkos2-player_asm.inc).
+;; (engine/banked_code/audio/audio_zx_ay_arkos2.c -> arkos2-player_asm.inc).
 ;;
 
 defc PLY_AKG_HARDWARE_CPC = 1

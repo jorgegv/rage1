@@ -991,7 +991,12 @@ including different data pieces.  Arguments:
 
 * `TRACKER`: enables a music tracker in your game.  Currently Arkos 2 and
   Vortex trackers are supported, but other trackers can be easily integrated
-  (open an issue if you need another one!).  Arguments:
+  (open an issue if you need another one!).  It can be used on a 128K game
+  and on a 48K game: a 48K Spectrum plays the music only with an external
+  AY interface on the same ports as the 128K's internal AY (0xFFFD and
+  0xBFFD).  On 128K the player and the songs are in banked memory; on 48K
+  they are resident, in the main binary, so they take that much less free
+  memory (`make mem` shows it).  Arguments:
   * `TYPE`: (optional) currently only `arkos2` value is supported, and
     specified by default
   * `IN_GAME_SONG`: (optional) the song that will be played during the game.

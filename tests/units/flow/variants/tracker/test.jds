@@ -1,6 +1,6 @@
 ; flow, tracker variant: test.jds of the program (the fire key), plus the
 ; three tracker actions whose effect is in banked memory (muted,
-; current_song in engine/banked_code/128/audio_zx_ay.c): the guest calls them
+; current_song in engine/banked_code/audio/audio_zx_ay.c): the guest calls them
 ; between rt_mark( 1..4 ) (U-flow-02), resets the game (the in-game song
 ; again) and runs the rules 52-55 before rt_mark( 53..55 ) (U-flow-03); this
 ; script checks the state at each mark and reports the cases. fl_trk_song is

@@ -573,13 +573,17 @@ foreach my $item ( grep { $_->{kind} eq 'rule' and not $_->{dropped} } @items ) 
 ######################################################################
 
 # Self-modifying code allowed to write into code sections: [ module, label,
-# offset, length ] of the patched bytes. A listed module that is linked but
-# lacks the label is an error (the list is stale).
+# offset, length ] of the patched bytes; a label instead of a length ends the
+# range just before that label of the same module. A listed module that is
+# linked but lacks the label is an error (the list is stale).
 my @smc_allow = (
     [ 'jsp_dtt_asm', 'smc_bit_set_res_bit',     1, 1 ],    # add a,N: N selects SET/RES/BIT
     [ 'jsp_dtt_asm', 'smc_bit_number',          1, 1 ],    # set b,(hl): second opcode byte
     [ 'jsp_ftt_asm', 'ftt_smc_bit_set_res_bit', 1, 1 ],
     [ 'jsp_ftt_asm', 'ftt_smc_bit_number',      1, 1 ],
+    # the Arkos 2 player, resident on 48K (#107), patches operands all over
+    # its code (its period table, last, is read only)
+    [ 'audio_zx_ay_arkos2', 'PLY_AKG_START', 0, 'PLY_AKG_PERIODTABLE' ],
 );
 
 sub repo_file { return File::Spec->catfile( $FindBin::Bin, '..', '..', @_ ) }
@@ -689,6 +693,11 @@ sub guard_rules {
         next unless grep { $_->{module} eq $module } @{ $map->{all} };
         my ( $e ) = grep { $_->{module} eq $module and $_->{name} eq $label } @{ $map->{all} };
         defined( $e ) or fatal( "guards: SMC label $label of module $module not found in $main_map_file" );
+        if ( $len !~ /^\d+$/ ) {
+            my ( $end ) = grep { $_->{module} eq $module and $_->{name} eq $len } @{ $map->{all} };
+            defined( $end ) or fatal( "guards: SMC label $len of module $module not found in $main_map_file" );
+            $len = $end->{addr} - $e->{addr} - $off;
+        }
         push @allowed, map { $e->{addr} + $off + $_ } 0 .. $len - 1;
     }
 

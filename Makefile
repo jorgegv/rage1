@@ -107,6 +107,7 @@ clean:
 		$(BANKED_CODE_DIR)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_COMMON)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_128)/*.{map,lis,linked,o,c.asm,,sym,bin} \
+		$(BANKED_CODE_DIR_AUDIO)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_CPC_BANKED)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(JSP_DIR)/lib/*.{lis,o,sym} \
 		$(JSP_DIR)/lib/zx/*.{lis,o,sym} \

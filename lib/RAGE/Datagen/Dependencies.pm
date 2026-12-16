@@ -233,9 +233,8 @@ sub fix_feature_dependencies {
     # the legacy BUILD_FEATURE_TRACKER* macros — they do not replace
     # anything yet. Per §3.2 backend-split table:
     #
-    #   PLATFORM zx48                       -> SFX: ZX_BEEPER
-    #   PLATFORM zx128 (no TRACKER)         -> SFX: ZX_BEEPER
-    #   PLATFORM zx128 + TRACKER            -> MUSIC: ZX_AY
+    #   PLATFORM zx48/zx128 (no TRACKER)    -> SFX: ZX_BEEPER
+    #   PLATFORM zx48/zx128 + TRACKER       -> MUSIC: ZX_AY
     #                                          SFX:   ZX_BEEPER
     #                                          (+ ZX_AY if FX_CHANNEL set)
     #
@@ -246,9 +245,11 @@ sub fix_feature_dependencies {
         # SFX backend: beeper is always available on ZX (48 or 128).
         add_build_feature( $ctx, 'AUDIO_SFX_BACKEND_ZX_BEEPER' );
     }
-    if ( defined( $ctx->{conditional_build_features}{ 'ZX_TARGET_128' } ) and
+    if ( ( defined( $ctx->{conditional_build_features}{ 'ZX_TARGET_48' } ) or
+           defined( $ctx->{conditional_build_features}{ 'ZX_TARGET_128' } ) ) and
          defined( $ctx->{conditional_build_features}{ 'TRACKER' } ) ) {
-        # Music backend: AY music on ZX128 whenever a TRACKER is configured.
+        # Music backend: AY music on ZX whenever a TRACKER is configured
+        # (on 48K for an AY add-on on the 128K ports, #107).
         add_build_feature( $ctx, 'AUDIO_MUSIC_BACKEND_ZX_AY' );
         # Second SFX backend: AY SFX channel, only when FX_CHANNEL is set
         # (today's TRACKER_SOUNDFX gate; vortex2 forbids it at parse time).

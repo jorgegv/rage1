@@ -315,7 +315,7 @@ banked_functions:
   # tracker (audio music + AY SFX backend: zx_ay)
   #
   # AU3-6 note: same rationale as the beeper block above. These are the
-  # implementation symbols in engine/banked_code/128/audio_zx_ay.c; the
+  # implementation symbols in engine/banked_code/audio/audio_zx_ay.c; the
   # audio_music_* / audio_sfx_tracker_* HAL aliases redirect to them. They
   # keep their legacy names to avoid clashing with the kept AU2-2 alias
   # macros (AU3-7 dropped). build_dependency is left on the legacy

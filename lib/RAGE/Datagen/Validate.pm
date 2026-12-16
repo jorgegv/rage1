@@ -254,14 +254,10 @@ sub check_game_config_is_valid {
             warn "TRACKER: unknown song name in IN_GAME_SONG parameter\n";
             $errors++;
         }
-        # AU4-3: TRACKER is supported on ZX128 (AY) and on CPC (AY). It is
-        # NOT supported on ZX48 (no AY hardware exposed by the engine).
+        # TRACKER is supported on ZX128 (AY), on ZX48 with an AY add-on on
+        # the 128K ports (#107; the player is resident) and on CPC (AY).
         my $tracker_platform = $ctx->{game_config}->{'platform'} // '';
         my $is_cpc = ( $tracker_platform =~ /^cpc/ );
-        if ( ( not $is_cpc ) and ( ( $ctx->{game_config}->{'zx_target'} // '' ) ne '128' ) ) {
-            warn "TRACKER: must be used together with ZX_TARGET = 128 (or a CPC platform)\n";
-            $errors++;
-        }
         # AU4-3: vortex2 is a ZX-only tracker; CPC only supports arkos2.
         if ( $is_cpc and ( lc( $ctx->{game_config}->{'tracker'}{'type'} ) eq 'vortex2' ) ) {
             warn "TRACKER: tracker type vortex2 is not supported on CPC (use arkos2)\n";

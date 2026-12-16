@@ -80,8 +80,14 @@ CODESET_MAXSIZE		= 16384
 BANKED_CODE_DIR			= $(ENGINE_DIR)/banked_code
 BANKED_CODE_DIR_COMMON		= $(BANKED_CODE_DIR)/common
 BANKED_CODE_DIR_128		= $(BANKED_CODE_DIR)/128
+# #107: the ZX AY tracker (music) code, banked on 128K and resident on 48K
+# (Makefile-zx48 adds it to the main binary). On 128K it is linked between the
+# generated 128 sources and engine/banked_code/128, where it was before it
+# moved here, so the 128K banked code keeps its layout.
+BANKED_CODE_DIR_AUDIO		= $(BANKED_CODE_DIR)/audio
+BANKED_CODE_CSRC_AUDIO		= $(wildcard $(BANKED_CODE_DIR_AUDIO)/*.c )
 BANKED_CODE_ASMSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.asm ) $(wildcard $(BANKED_CODE_DIR_128)/*.asm )
-BANKED_CODE_CSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.c )   $(wildcard $(BANKED_CODE_DIR_128)/*.c )
+BANKED_CODE_CSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.c )   $(BANKED_CODE_CSRC_AUDIO) $(wildcard $(BANKED_CODE_DIR_128)/*.c )
 BANKED_CODE_SRC_128		= $(BANKED_CODE_ASMSRC_128) $(BANKED_CODE_CSRC_128)
 BANKED_CODE_OBJS_128		= $(BANKED_CODE_ASMSRC_128:.asm=.o) $(BANKED_CODE_CSRC_128:.c=.o)
 BANKED_CODE_ASMSRC_COMMON	= $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm ) $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.asm )

@@ -6,7 +6,7 @@
 ; U-sound-06: the ISR's span from its entry to its RETI (@@isr_reti@@, from
 ; the ISR's listing), worst case over the run, which plays the whole of
 ; game_song (SONG_TICKS ticks, read from the guest's snd_song_ticks) with the
-; player running (muted == 0, banked); it must stay below one 128K frame,
+; player running (muted == 0); it must stay below one 128K frame,
 ; 228 x 311 = 70908 T-states (567264 master cycles; CYCLE differences are
 ; exact across its 32-bit wrap). The ISR runs with interrupts enabled after
 ; its first banked call (memory_switch_bank's EI, doc/BANKED-FUNCTIONS.md
@@ -21,6 +21,11 @@ var isr_n = 0
 var started = 0
 var isr_depth = 0
 var nested = 0
+; muted (audio_zx_ay.c), followed by its writes: the same rule on 128K
+; (banked, a page filter) and 48K (resident, #107), where phys[] needs a page
+var muted = 1
+
+on write @@banked:muted@@ do set muted = VALUE end
 
 on execute @service_interrupt do
     if isr_depth == 0 then
@@ -37,7 +42,7 @@ on execute @@isr_reti@@ do
     if isr_depth == 0 then
         if CYCLE - t_isr > isr_max then set isr_max = CYCLE - t_isr end
     end
-    if started and phys[@@banked:muted:page@@, @@banked:muted:addr@@ & 0x1FFF] == 0 then set isr_n = isr_n + 1 end
+    if started and muted == 0 then set isr_n = isr_n + 1 end
 end
 
 on execute @@banked:tracker_start@@ once do

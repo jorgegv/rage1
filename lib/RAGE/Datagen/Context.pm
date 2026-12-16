@@ -34,6 +34,7 @@ my @ARRAY_FIELDS = qw(
     game_events_rule_table check_custom_functions action_custom_functions
     all_codeset_functions c_game_data_lines h_game_data_lines
     h_build_features_lines c_banked_data_128_lines c_tracker_cpc_lines
+    c_tracker_zx48_lines
     codeset_valid_banks valid_game_functions valid_trackers
 );
 
