@@ -409,7 +409,7 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358)
 - [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359)
 - [ ] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there (#360)
-- [ ] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#361)
+- [ ] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#107; #361 closed as its duplicate)
 - [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362)
 - [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363)
 - [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC (#364)
