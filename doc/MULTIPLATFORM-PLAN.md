@@ -385,9 +385,9 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
 - [x] 3.1 The branch's mode 1 packer checked byte for byte against JSP v0.3.0's `gfxgen.pl --platform cpc --mode 1` (its old tests name a tool that no longer exists) (#350: 0285b573)
 - [x] 3.2 Cell-size-aware btile dedupe for 16-byte cells (#351: 0285b573)
-- [ ] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper (#352)
-- [ ] 3.4 Character set expanded to 16-byte glyphs (#353)
-- [ ] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354)
+- [x] 3.3 `CPC_PALETTE` and `CPC_COLOR_MAP` put to use: palette set in `gfx_init`, pens chosen per cell from its ink and paper (#352: ca0bb948)
+- [x] 3.4 Character set expanded to 16-byte glyphs (#353: ca0bb948)
+- [x] 3.5 PNG art with more than two pens per cell, for btiles and sprites (#354: ca0bb948; pixel in PIXELS+MASK follow-up #373)
 - [ ] 3.6 Reference screenshots for mono and 4 colours; size and speed comparison; owner checkpoint (#355)
 
 ### Phase 4: complete engine on 64K CPC (L)
