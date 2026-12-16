@@ -3822,7 +3822,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
-| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T (in two parallel jobs, #251); replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
+| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T (in two parallel jobs, #251); replaces today's `build-test-games` job (`make all-test-builds` stays as a make target); a third job, `cpc-units`, runs tier U on the CPC (§6a, #366: it needs the pinned image's z88dk to build the CPC side, #383) | ≤ 35 min (estimate from the spike: about 30) |
 | `test-emu` | every push and PR | tier U primary targets + tier I (built in two parallel jobs, #215) | ≤ 45 min (estimate from the spike: about 40) |
 | `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
 
