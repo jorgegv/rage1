@@ -1,0 +1,55 @@
+#!/bin/bash
+#
+# Memory usage report — cpc464 (cpc-flat, JSP), memory map F1 (#340).
+# Platform specific: the Makefile 'mem' target selects this script for a
+# cpc464 build. Do NOT add detection logic here.
+#
+# The map is etc/rage1-config.yml, memory_map.cpc_flat: the program from
+# crt_org_code, free RAM, the stack down from jsp_data_start, JSP's tables
+# from jsp_data_start to 0xBFFF, the screen at 0xC000.
+
+MAIN_MAP=main.map
+
+# ansi color sequences
+RED='\e[41m\e[37;1m'
+GREEN='\e[42m\e[37;1m'
+RESET='\e[0m'
+
+# value of a map symbol, in decimal
+function sym {
+	printf "%d" "0x$( awk -v s="$1" '$1 == s && $2 == "=" { sub( /^\$/, "", $3 ); print $3; exit }' "$MAIN_MAP" )"
+}
+# value of a memory_map.cpc_flat key, in decimal
+function cfg {
+	printf "%d" "$( perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc_flat"}{$ARGV[0]}' "$1" )"
+}
+
+START=$( sym __head )
+CODE_START=$( sym __CODE_head )
+DATA_START=$( sym __DATA_head )
+BSS_START=$( sym __BSS_head )
+END=$( sym __BSS_END_tail )
+JSP_START=$( cfg jsp_data_start )
+STACK_SIZE=$( cfg stack_size )
+STACK_START=$(( JSP_START - STACK_SIZE ))
+JSP_END=$(( 0xC000 ))
+
+echo
+echo -e "${GREEN}    MEMORY USAGE REPORT (CPC 464)    ${RESET}"
+echo
+
+echo "64K RAM, map F1"
+printf "  %-12s  %-5s  %-5s  %5s\n" SECTION START END SIZE
+row() { printf "  %-12s  \$%04x  \$%04x  %5d\n" "$1" "$2" $(( $3 - 1 )) $(( $3 - $2 )); }
+row startup $START $CODE_START
+row code $CODE_START $DATA_START
+row data $DATA_START $BSS_START
+row bss $BSS_START $END
+row free $END $STACK_START
+row stack $STACK_START $JSP_START
+row jspdata $JSP_START $JSP_END
+echo
+
+printf "$GREEN  PROGRAM (loaded image)     %6d  $RESET\n" $(( END - START ))
+printf "$RED  FREE                       %6d  $RESET\n" $(( STACK_START - END ))
+echo
