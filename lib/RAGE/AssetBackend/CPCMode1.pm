@@ -132,6 +132,15 @@ sub sprite_frame_data {
             ( $pen, $transp ) = RAGE::CPCGfx::grids_from_ascii( \@pix, \@msk );
             # CPC_MODE 1 (#352): set pixels in the sprite's pen, clear ones pen 0
             if ( $colours ) {
+                # a pixel set in both PIXELS and MASK (#373): ZX draws it in
+                # ink, (background AND mask) OR graphic; here the background
+                # pen OR the sprite pen would give a third colour
+                foreach my $y ( 0 .. $#$pen ) {
+                    foreach my $x ( grep { $pen->[ $y ][ $_ ] and $transp->[ $y ][ $_ ] } 0 .. $#{ $pen->[ $y ] } ) {
+                        die sprintf( "Sprite '%s': frame %d, row %d, column %d: pixel set in both PIXELS and MASK, which CPC_MODE 1 cannot draw (the background pen OR the sprite pen would give a third colour): clear it in one of them\n",
+                            $sprite->{'name'}, $frm, $y, $x );
+                    }
+                }
                 my $sp = $colours->sprite_pen( $sprite );
                 $pen = [ map { [ map { $_ ? $sp : 0 } @$_ ] } @$pen ];
             }

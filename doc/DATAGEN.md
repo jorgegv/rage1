@@ -229,6 +229,12 @@ END_SPRITE
 * `FRAMES`: sprites can be animated, this is used to specify the number of
   animation frames that will be defined. There should be enough data and
   mask pixels for all frames
+* `MASK`: the transparent pixels, given like `PIXELS`. A pixel set in both
+  `PIXELS` and `MASK` is drawn in ink on the ZX ((background AND mask) OR
+  graphic), and the same in `CPC_MODE 1_MONO`. `CPC_MODE 1` cannot draw it
+  (the background's pen OR the sprite's pen would give a third colour):
+  datagen fails, naming the sprite, the frame, and the pixel's row and
+  column in the frame (all from 0).
 * `PNG_DATA`: as in Btiles, selects pixel data from a PNG image.  The
   BGCOLOR argument is not used, only the FGCOLOR is used to select ink
   pixels. `HMIRROR` and `VMIRROR` can be used.
@@ -799,6 +805,15 @@ END_GAME_CONFIG
   screen's edge: `40 - LEFT` columns and `25 - TOP` rows. The default is
   the top left corner. A ZX build ignores it.
 
+  On a CPC platform datagen checks that every `*_AREA` (`GAME_AREA`,
+  `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`) fits there:
+  its `TOP` and `BOTTOM` must be `0` to `24 - TOP` and its `LEFT` and
+  `RIGHT` `0` to `39 - LEFT`, with `TOP` and `LEFT` those of
+  `CPC_SCREEN_POSITION` (0 when not given), wherever it is in the game
+  config. An area that does not fit, or a value not given or not a number,
+  fails, naming the area, its `.gdata` file and line, and the limit. With
+  the default position every area that fits the ZX screen fits.
+
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
@@ -909,6 +924,12 @@ END_GAME_CONFIG
 definitions for the different screen areas used by the game.  All of then
 accept the following aguments:
   * `TOP`, `LEFT`, `BOTTOM`, `RIGHT`: (values are obvious)
+
+  Each area must fit on the screen: on ZX `TOP` and `BOTTOM` must be `0`
+  to `23` and `LEFT` and `RIGHT` `0` to `31`; on a CPC platform it must fit
+  on the CPC screen from the cell `CPC_SCREEN_POSITION` gives (see there).
+  An area that does not fit, or a value not given or not a number, fails,
+  naming the area, its `.gdata` file and line, and the limit.
 
 * `BINARY_DATA`: allows to include pieces of binary data from a given file
 in your game.  Useful for embedding data that can be generated with external
