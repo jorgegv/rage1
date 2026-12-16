@@ -1,6 +1,7 @@
 // games/minimal_jsp as a CPC 464 game in CPC_MODE 1, 4 colours (#355, D22):
 // the same map, hero and flow; the hero, its bullet and the Live btile have
-// 4-colour CPC_PNG_DATA art (game_data/png/), drawn from their own PIXELS
+// 4-colour CPC_PNG_DATA art (game_data/png/), drawn from their own PIXELS;
+// the screen title (TITLE_AREA, row 22) shows the 16-byte font in colour
 
 BEGIN_GAME_CONFIG
 	NAME		MinimalGame
@@ -22,5 +23,6 @@ BEGIN_GAME_CONFIG
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
 	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
 	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
+	TITLE_AREA	TOP=22 LEFT=1 BOTTOM=22 RIGHT=30
 	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
 END_GAME_CONFIG
