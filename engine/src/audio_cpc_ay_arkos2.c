@@ -37,6 +37,7 @@
 #include "rage1/tracker.h"
 #include "rage1/arkos2.h"
 #include "rage1/game_state.h"
+#include "rage1/audio_cpc_psg.h"
 
 #include "game_data.h"
 
@@ -60,53 +61,9 @@
 // the exact R7 value is not load-bearing for silence; we write 0 to all of
 // R7..R13 as the spec asks, matching a known, defined PSG state.
 //
-// cpc_ay_write_reg( reg, value ): write one AY register via the PPI.
-// (No apostrophes/quotes in the inline-asm comments below: the SDCC C
-//  pre-processor scans __asm blocks and an apostrophe would be read as an
-//  unterminated character constant.)
+// cpc_ay_write_reg( reg, value ) writes one AY register via the PPI; it lives
+// in engine/src/audio_cpc_psg.c, shared with the CPC sound effects (#358).
 ////////////////////////////////////////////////////////////////////////////////
-
-#pragma disable_warning 85      // unreferenced function argument (params used in asm)
-
-// cpc_ay_write_reg( reg, value ): write one AY register via the PPI.
-//
-// ABI: SDCC + __z88dk_callee PACKS the two uint8_t arguments into a SINGLE
-// 16-bit stack word (it does NOT push two separate words): the first arg (reg)
-// in the LOW byte (E) and the second arg (value) in the HIGH byte (D). So on
-// entry the stack is: SP -> retaddr, then ONE word (E=reg, D=value). The callee
-// (us) pops exactly that one arg word plus the return address. Popping a second
-// word — as a naive "one stack word per argument" translation would — corrupts
-// the stack and crashes on ret (verified against the SDCC .lis codegen, which
-// emits a single `ld e,reg / ld d,value / push de` per call).
-void cpc_ay_write_reg( uint8_t reg, uint8_t value ) __z88dk_callee __naked {
-__asm
-    pop  hl                 ; HL = retaddr
-    pop  de                 ; E = reg, D = value  (single packed arg word)
-    push hl                 ; restore retaddr
-    ld   l,e                ; L = reg
-    ld   h,d                ; H = value
-
-    ;; select register L on the PSG (PPI port A = 0xF4, function via port C)
-    ld   bc,0xf680          ; B=0xF6 (port C), C=0x80 (write-data, scratch)
-    ld   e,0xc0
-    out  (c),e              ; 0xF6C0 select-register (Madram trick, no relay)
-    ld   b,0xf4
-    out  (c),l              ; 0xF400 + register number
-    ld   b,0xf6
-    out  (c),c              ; 0xF680 latch the register number
-    out  (c),e              ; 0xF6C0 back to select state
-
-    ;; write value H to the selected register
-    ld   b,0xf6
-    out  (c),e              ; 0xF6C0 ensure select state
-    ld   b,0xf4
-    out  (c),h              ; 0xF400 + value
-    ld   b,0xf6
-    out  (c),c              ; 0xF680 write-data, commit the value
-    out  (c),e              ; 0xF6C0 back to inactive
-    ret
-__endasm;
-}
 
 ////////////////////////////////////////////////////////////////////////////////
 // Generic tracker_* orchestration (CPC-flat copy of the platform-neutral body
