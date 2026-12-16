@@ -24,10 +24,8 @@
 // z88dk +cpc default is 0x1200; keep it explicit for clarity.
 #pragma output CRT_ORG_CODE           = 0x1200
 
-// Stack at top of usable RAM, just below screen RAM at 0xC000.
-// 256 bytes is the initial budget per banking.md §3.1.3; exact size
-// is TBD after Phase B4-2 hand-walk of worst-case ISR+library nesting.
-#pragma output REGISTER_SP            = 0xBF00
+// The stack: REGISTER_SP comes from the Makefile (-pragma-define, JSP's
+// data block starts there); 256 bytes is the initial budget.
 #pragma output CRT_STACK_SIZE         = 256
 
 // Disable interrupts at startup (the CPC firmware is live until RAGE1's

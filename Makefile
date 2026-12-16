@@ -324,9 +324,9 @@ test-build-split-%:
 		printf '  %-26s ERRORS - see %s.log\n' "$*" "$(SPLIT_TESTS_DIR)/$*" ; \
 	fi
 
-# T2-10: CPC hello-world test game build target
+# T2-10: CPC hello-world test game build target (its own main(), no engine)
 build-cpc-hello:
-	$(MYMAKE) build-cpc464 target_game=$(TEST_GAMES_DIR)/cpc-hello
+	$(MYMAKE) build-cpc464 target_game=$(TEST_GAMES_DIR)/cpc-hello CPC_LINK_ENGINE_FULL=0
 
 # T3-9: CPC6128 (cpc-banked) hello-world smoke test game. Proves the cpc6128
 # toolchain end-to-end (datagen -p cpc6128 -> Makefile-cpc-banked -> .dsk).
