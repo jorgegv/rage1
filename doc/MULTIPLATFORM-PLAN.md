@@ -260,7 +260,7 @@ call is made after `jsp_init()`.
 For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
 `minimal_jsp` is 19,022 B there. 4-colour mode 1 doubles the size of graphics.
 
-Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space.
+Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369.)*
 
 Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
 
@@ -465,11 +465,11 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [ ] 7.7 Optimisation log; performance budgets re-recorded; owner checkpoint
 - [ ] 7.8 Follow-up (found by 3.6): CPC text costs about 1.9 ms per character; profile and fix the CPC text path (#379)
 
-### Phase 8: optional, each needs its own decision
+### Phase 8: CPC loading and map F3 (owner, 2026-12-16: all three are done, D24)
 
-- [ ] 8.1 Tape (`.cdt`) loading for a 464 without disc
-- [ ] 8.2 Loading screen on CPC
-- [ ] 8.3 Memory map F3 (JSP tables packed per mode)
+- [ ] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380)
+- [ ] 8.2 Loading screen on CPC (#381)
+- [ ] 8.3 Memory map F3 (JSP tables packed per mode; the JSP half is done by JSP v0.4.0, #369) (#382)
 
 ## 7. Decisions (owner, 2026-12-15)
 
@@ -487,7 +487,7 @@ Numbers are kept from draft 1.
 | D8 | CPC test depth | Thinner tier for now: builds, tool tests, `z88dk-ticks` unit programs, Caprice32 screenshots |
 | D9 | Font on CPC | Copy the firmware font from ROM at boot; a font file only if that proves impractical |
 | D10 | Old decisions the old code did not follow | All four still wanted: Vortex2 on CPC, tracker on a 48K ZX with AY, `input_inkey()` removed, controller types split per platform (tasks 4.5-4.8) |
-| D11 | Loading media | Disc only for now; tape is optional task 8.1 |
+| D11 | Loading media | Disc first; tape is task 8.1 (required since D24) |
 | D12a | Engine speed pass | Kept as a full phase for both machines (phase 7) |
 | D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask (byte-aligned variants dropped, D15) |
 | D13 | Left-overs brought by the merge | Old plan documents moved to `doc/obsolete/`; dead code, proof-of-concept tools and spikes deleted |
@@ -501,6 +501,7 @@ Numbers are kept from draft 1.
 | D21 | CPC colour defaults (owner, 2026-12-16) | Mono pens from `DEFAULT_BG_ATTR`; mode 1: automatic palette without `CPC_PALETTE`, one pen per sprite, text in `DEFAULT_BG_ATTR`, `CPC_COLOR_MAP` maps to firmware colours |
 | D22 | Mode 1 test game (owner, 2026-12-16) | A new game dir (`games/minimal_jsp_cpc_mode1`, PLATFORM cpc464, CPC_MODE 1, PNG art) with tier B and C coverage, in 3.6; tier C stays required in `make test` (cap32 + Xvfb) |
 | D23 | Interim maps and defaults (owner, 2026-12-16) | cpc-banked keeps JSP's tables at the top of page C with the stack below them until spike 5.1 decides the 128K map; the RAM between `load_limit` and the stack stays stack-only (revisit in phase 7); the mode 1 test game prints a line of text so tier C covers the 4-colour font |
+| D24 | Phase 8 (owner, 2026-12-16) | Not optional: 8.1 tape loading, 8.2 loading screen and 8.3 map F3 are all done in this epic |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
