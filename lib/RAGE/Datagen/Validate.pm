@@ -212,22 +212,27 @@ sub check_game_config_is_valid {
         $errors++;
     }
 
-    # CPC_SCREEN_POSITION (#372): on a CPC platform the *_AREA cells count
-    # from the CPC screen cell TOP, LEFT (row 0, column 0 when not given), so
-    # each area must fit on mode 1's 40x25 cells from there: rows 0..24-TOP,
-    # columns 0..39-LEFT
-    if ( $is_cpc ) {
-        my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
-        my ( $top, $left ) = ( $pos->{'top'} // 0, $pos->{'left'} // 0 );
-        my %max = ( top => 24 - $top, bottom => 24 - $top, left => 39 - $left, right => 39 - $left );
+    # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
+    # cells, rows 0..23 and columns 0..31; on a CPC platform the cells count
+    # from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row 0,
+    # column 0 when not given), so mode 1's 40x25 cells from there: rows
+    # 0..24-TOP, columns 0..39-LEFT
+    {
+        my ( $screen, $rows, $cols ) = ( 'ZX screen', 24, 32 );
+        if ( $is_cpc ) {
+            my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
+            my ( $top, $left ) = ( $pos->{'top'} // 0, $pos->{'left'} // 0 );
+            ( $screen, $rows, $cols ) = ( "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left", 25 - $top, 40 - $left );
+        }
+        my %max = ( top => $rows - 1, bottom => $rows - 1, left => $cols - 1, right => $cols - 1 );
         foreach my $area ( qw( game_area lives_area inventory_area debug_area title_area ) ) {
             my $rect = $ctx->{game_config}->{ $area };
             next if not defined( $rect );
             foreach my $k ( qw( top left bottom right ) ) {
                 my $v = $rect->{ $k };
                 next if defined( $v ) and $v =~ /^\d+$/ and $v <= $max{ $k };
-                warn sprintf( "%s: %s: %s=%s does not fit on the CPC screen: with CPC_SCREEN_POSITION TOP=%d LEFT=%d, %s must be 0..%d\n",
-                    uc( $area ), $ctx->{area_location}{ $area }, uc( $k ), $v // '(not given)', $top, $left, uc( $k ), $max{ $k } );
+                warn sprintf( "%s: %s: %s=%s does not fit on the %s, %s must be 0..%d\n",
+                    uc( $area ), $ctx->{area_location}{ $area }, uc( $k ), $v // '(not given)', $screen, uc( $k ), $max{ $k } );
                 $errors++;
             }
         }

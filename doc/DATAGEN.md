@@ -925,8 +925,11 @@ definitions for the different screen areas used by the game.  All of then
 accept the following aguments:
   * `TOP`, `LEFT`, `BOTTOM`, `RIGHT`: (values are obvious)
 
-  On a CPC platform each area must fit on the CPC screen from the cell
-  `CPC_SCREEN_POSITION` gives (see there).
+  Each area must fit on the screen: on ZX `TOP` and `BOTTOM` must be `0`
+  to `23` and `LEFT` and `RIGHT` `0` to `31`; on a CPC platform it must fit
+  on the CPC screen from the cell `CPC_SCREEN_POSITION` gives (see there).
+  An area that does not fit, or a value not given or not a number, fails,
+  naming the area, its `.gdata` file and line, and the limit.
 
 * `BINARY_DATA`: allows to include pieces of binary data from a given file
 in your game.  Useful for embedding data that can be generated with external

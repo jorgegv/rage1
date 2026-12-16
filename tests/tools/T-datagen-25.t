@@ -1,8 +1,10 @@
 #!/usr/bin/env perl
-# T-datagen-25: on a CPC platform every *_AREA must fit on the CPC screen
-# from the cell CPC_SCREEN_POSITION gives (doc/DATAGEN.md; #372)
+# T-datagen-25: every *_AREA must fit on the screen: the ZX one (#376), or
+# on a CPC platform the CPC one from the cell CPC_SCREEN_POSITION gives
+# (#372) (doc/DATAGEN.md)
 #
-# The *_AREA cells count from the CPC screen cell TOP, LEFT (CPC_SCREEN_POSITION,
+# On ZX TOP and BOTTOM must be 0..23, LEFT and RIGHT 0..31.  On CPC the
+# *_AREA cells count from the CPC screen cell TOP, LEFT (CPC_SCREEN_POSITION,
 # 0, 0 when not given), and mode 1 has 40x25 cells: TOP and BOTTOM must be
 # 0..24-TOP, LEFT and RIGHT 0..39-LEFT.  The base fixture says ZX_TARGET 48;
 # the CPC cases replace it with PLATFORM cpc464.  CPC_SCREEN_POSITION goes
@@ -13,7 +15,11 @@
 #             past the limit) of each area: fails, naming the setting, the
 #             file and line, and the limit
 #   -value    a value not given or not a number fails the same way
-#   -zx       a ZX game is not checked: an area past the CPC limits builds
+#   -zx-fits  ZX: every area at rows 0..23, columns 0..31 builds
+#   -zx-edge  ZX: one off on each edge of each area fails, naming the
+#             setting, the file and line, and the limit; CPC_SCREEN_POSITION
+#             (ignored on ZX) does not change the limits
+#   -zx-value ZX: a value not given or not a number fails the same way
 
 use strict;
 use warnings;
@@ -55,19 +61,23 @@ foreach my $p ( [ 0, 0 ], [ 1, 8 ], [ 0, 4 ] ) {
     is( $res->{status}, 0, "$name: every area at rows 0..$b, columns 0..$r: datagen exits 0" ) or diag( $res->{err} );
 }
 
-# -edge and -value: $area gets $args, the other areas fit; fails with $key's limit
+# -edge and -value: $area gets $args, the other areas fit; fails with $key's
+# limit.  $top, $left: the CPC screen position, or undef for a ZX game
 sub bad {
     my ( $name, $top, $left, $area, $args, $key, $shown ) = @_;
-    my %max = ( TOP => 24 - $top, BOTTOM => 24 - $top, LEFT => 39 - $left, RIGHT => 39 - $left );
+    my $cpc = defined( $top );
+    my ( $rows, $cols ) = $cpc ? ( 25 - $top, 40 - $left ) : ( 24, 32 );
+    my %max = ( TOP => $rows - 1, BOTTOM => $rows - 1, LEFT => $cols - 1, RIGHT => $cols - 1 );
+    my $screen = $cpc ? "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left" : 'ZX screen';
     my @lines = map { $_ eq $area ? "$_ $args" : "$_ TOP=0 LEFT=0 BOTTOM=1 RIGHT=1" } @AREAS;
-    my $t = game( 1, @lines, position( $top, $left ) );
+    my $t = game( $cpc, @lines, $cpc ? position( $top, $left ) : ( 'CPC_SCREEN_POSITION TOP=1 LEFT=8' ) );
     my $line = line_of( $t, $area );
     my $res = run_datagen( $t );
     isnt( $res->{status}, 0, "$name: datagen fails" );
     like( $res->{err},
-        qr{^\Q$area: build/game_data/$GC, line $line: $key=$shown does not fit on the CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left, $key must be 0..$max{ $key }\E$}m,
+        qr{^\Q$area: build/game_data/$GC, line $line: $key=$shown does not fit on the $screen, $key must be 0..$max{ $key }\E$}m,
         "$name: message names the setting, file, line and limit" ) or diag( $res->{err} );
-    is( scalar( () = $res->{err} =~ /does not fit on the CPC screen/g ), 1, "$name: only that value is reported" );
+    is( scalar( () = $res->{err} =~ /does not fit on the (?:ZX|CPC) screen/g ), 1, "$name: only that value is reported" );
 }
 foreach my $p ( [ 0, 0 ], [ 1, 8 ] ) {
     my ( $top, $left ) = @$p;
@@ -85,11 +95,22 @@ foreach my $p ( [ 0, 0 ], [ 1, 8 ] ) {
 bad( 'T-datagen-25-value: BOTTOM not given', 0, 0, 'GAME_AREA', 'TOP=0 LEFT=0 RIGHT=10', 'BOTTOM', '(not given)' );
 bad( 'T-datagen-25-value: RIGHT not a number', 1, 8, 'LIVES_AREA', 'TOP=0 LEFT=0 BOTTOM=1 RIGHT=x', 'RIGHT', 'x' );
 
-# -zx
+# -zx-fits, -zx-edge, -zx-value
 {
-    my $name = 'T-datagen-25-zx';
-    my $res = run_datagen( game( 0, ( map { "$_ TOP=0 LEFT=0 BOTTOM=25 RIGHT=40" } @AREAS ), position( 1, 8 ) ) );
-    is( $res->{status}, 0, "$name: areas past the CPC limits: datagen exits 0" ) or diag( $res->{err} );
+    my $name = 'T-datagen-25-zx-fits';
+    my $res = run_datagen( game( 0, map { "$_ TOP=0 LEFT=0 BOTTOM=23 RIGHT=31" } @AREAS ) );
+    is( $res->{status}, 0, "$name: every area at rows 0..23, columns 0..31: datagen exits 0" ) or diag( $res->{err} );
 }
+foreach my $area ( @AREAS ) {
+    foreach my $e ( [ 'TOP=-1 LEFT=0 BOTTOM=23 RIGHT=31', 'TOP', -1 ],
+                    [ 'TOP=0 LEFT=-1 BOTTOM=23 RIGHT=31', 'LEFT', -1 ],
+                    [ 'TOP=0 LEFT=0 BOTTOM=24 RIGHT=31', 'BOTTOM', 24 ],
+                    [ 'TOP=0 LEFT=0 BOTTOM=23 RIGHT=32', 'RIGHT', 32 ] ) {
+        my ( $args, $key, $shown ) = @$e;
+        bad( "T-datagen-25-zx-edge: $area $args", undef, undef, $area, $args, $key, $shown );
+    }
+}
+bad( 'T-datagen-25-zx-value: LEFT not given', undef, undef, 'DEBUG_AREA', 'TOP=0 BOTTOM=0 RIGHT=10', 'LEFT', '(not given)' );
+bad( 'T-datagen-25-zx-value: TOP not a number', undef, undef, 'TITLE_AREA', 'TOP=a LEFT=0 BOTTOM=1 RIGHT=1', 'TOP', 'a' );
 
 done_testing();
