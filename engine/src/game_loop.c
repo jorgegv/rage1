@@ -298,8 +298,19 @@ void run_main_game_loop(void) {
       // that need to run just once per frame should still use the
       // RUN_ONLY_ONCE_PER_FRAME macro at their very beginning.  See how it
       // has been done e.g.  in move_sprites()
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC6128 )
+      // CPC: the Gate Array interrupts 6 times per frame (300 Hz) and the
+      // ISR advances the frame on every 6th interrupt only, so one halt
+      // mostly ends inside the same frame: halt until the frame changes.
+      // The same properties hold: a lost tick costs one frame only, and
+      // the frame may change just before a halt that then ends at the
+      // next interrupt, 1/6 frame later (#371)
+      while ( current_time.frame == loop_frame )
+         intrinsic_halt();
+#else
       if ( current_time.frame == loop_frame )
          intrinsic_halt();
+#endif
 
       // test light just to be sure we did not hang
 //      show_heartbeat();
