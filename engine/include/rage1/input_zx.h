@@ -137,6 +137,11 @@ struct input_udk_s {
 #define input_key_pressed( sc )       in_key_pressed( (sc) )
 #define input_lookup_key( c )         in_key_scancode( (c) )
 
+// ZX joystick controller types (#363; the shared ones are in
+// rage1/controller.h)
+#define CTRL_TYPE_KEMPSTON            2
+#define CTRL_TYPE_SINCLAIR1           3
+
 // input_state_read() on ZX: controller_read_state() expands this switch in
 // place and returns from it, so reading the controller costs no extra call
 // (the same code as before the input HAL).  It needs the CTRL_TYPE_*
