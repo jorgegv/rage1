@@ -8,3 +8,7 @@ warning 110: conditional flow changed by optimizer
 
 # engine/src/map.c: unused loop variable in map_draw_screen
 ^engine/src/map\.c:\d+: warning 85: in function map_draw_screen unreferenced local variable : 'i'$
+
+# engine/src/audio_cpc_ay.c: an empty file on purpose (its header comment),
+# compiled by every CPC build (minimal_jsp on cpc464; #348)
+^engine/src/audio_cpc_ay\.c:\d+: warning 190: ISO C forbids an empty translation unit$

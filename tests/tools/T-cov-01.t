@@ -7,15 +7,20 @@
 # tier U staging or datagen failure.
 #
 # (a) BUILD_FEATURE_* referenced in engine/ (*.c, *.h, *.asm, *.inc) that no
-#     tier U features.h defines (allow-list: GFX_BACKEND_ALT, and the
-#     CPC-only features while CPC is parked, @ALLOW_CPC; a name followed by
+#     tier U features.h, and no features.h of a CPC build of tier B, defines
+#     (allow-list: GFX_BACKEND_ALT, and the CPC features no CPC build makes
+#     yet, @ALLOW_CPC; a name followed by
 #     { or *, as in a comment's BUILD_FEATURE_PLATFORM_ZX{48,128}, is a
 #     pattern, not a macro).  Every
 #     program x variant x target of tests/units/*/test.conf (VARIANTS, the
 #     full matrix) is staged with tests/lib/stage.sh into a temporary
 #     directory and datagen runs there as "make config data" would run it
 #     (same file order, -t <target>; no build, and the shared build/ is never
-#     touched, so this test can run concurrently with a build).
+#     touched, so this test can run concurrently with a build).  The CPC
+#     builds are tier B's CPC_GAMES (<game>@<platform>, read from
+#     tests/build/run.sh): games/<game> with its <platform>/ overlay, staged
+#     as "make config PLATFORM=<platform>" does, and datagen run as "make
+#     data-<platform>" runs it (-p <platform>).
 # (b) keywords: extracted from the regexes datagen's read_input_data
 #     (lib/RAGE/Datagen/Parser.pm) matches $line against ($line =~
 #     /^KEYWORD/, /^(A|B|...)/, also written m/.../, m{...}, m!...!),
@@ -54,9 +59,12 @@ use Test::More;
 
 my $root     = abs_path( "$FindBin::Bin/../.." );
 my $keywords = "$root/tests/coverage/keywords.txt";
-# CPC: parked in phase 1; CPC tests come with task 2.11 (#120 phase 2)
-my @ALLOW_CPC = qw( AUDIO_MUSIC_BACKEND_CPC_AY AUDIO_SFX_BACKEND_CPC_AY INPUT_BACKEND_CPC
-    PLATFORM_CPC464 PLATFORM_CPC6128 PLATFORM_CPC_BANKED PLATFORM_CPC_FLAT );
+# CPC features that no CPC build of tier B makes yet (#348): the AY audio
+# backends need a CPC game with a TRACKER (sound on CPC: plan phase 4, #358;
+# datagen's part is T-datagen-21-audio), the 6128 platform features a
+# cpc6128 build (plan phase 5)
+my @ALLOW_CPC = qw( AUDIO_MUSIC_BACKEND_CPC_AY AUDIO_SFX_BACKEND_CPC_AY
+    PLATFORM_CPC6128 PLATFORM_CPC_BANKED );
 my @ALLOW    = ( qw( GFX_BACKEND_ALT ), @ALLOW_CPC );
 
 sub slurp_lines {
@@ -246,6 +254,41 @@ for my $prog ( @programs ) {
         $u_feat{ $_ } = 1 for @feat;
         gdata_scan( $_, \%u_seen ) for find_files( "$dir/build/game_data", qr/\.gdata$/ );
     }
+}
+
+######## CPC builds of tier B: stage and run datagen as make config / data-<platform>
+
+my ( $cpc_line ) = grep { /^CPC_GAMES=/ } slurp_lines( "$root/tests/build/run.sh" );
+my @cpc_builds = defined( $cpc_line ) ? ( $cpc_line =~ /^CPC_GAMES="([^"]*)"/ ? split( ' ', $1 ) : () ) : ();
+ok( scalar( @cpc_builds ), 'tier B CPC builds (CPC_GAMES in tests/build/run.sh): ' . join( ' ', @cpc_builds ) );
+for my $b ( @cpc_builds ) {
+    my ( $game, $platform ) = split( /@/, $b );
+    my $dir = "$tmp/cpc-$game-$platform";
+    my $src = "$root/games/$game";
+    my $ok = defined( $platform ) && -d "$src/game_data";
+    if ( $ok ) {
+        system( 'mkdir', '-p', "$dir/build/game_data", "$dir/build/game_src",
+            map { "$dir/build/generated/$_" } qw( datasets codesets banked/128 banked/common asmloader subs ) );
+        for my $from ( "$src/game_data", ( -d "$src/$platform/game_data" ? "$src/$platform/game_data" : () ) ) {
+            system( 'cp', '-r', "$from/.", "$dir/build/game_data/" ) == 0 or $ok = 0;
+        }
+    }
+    if ( !$ok ) { fail( "CPC $b: staged" ); next; }
+    my @files;
+    for my $d ( qw( game_config btiles sprites map heroes flow
+                    patches/map patches/flow patches/game_config patches/btiles patches/sprites patches/heroes ) ) {
+        push @files, map { s/^\Q$dir\E\///r } sort glob( "$dir/build/game_data/$d/*.gdata" );
+    }
+    my $st = system( "cd '$dir' && '$^X' '$root/tools/datagen.pl' -p $platform -d build/generated @files >datagen.log 2>&1" );
+    my @feat = map { /^#define BUILD_FEATURE_(\w+)$/ ? $1 : () }
+        ( -f "$dir/build/generated/features.h" ? slurp_lines( "$dir/build/generated/features.h" ) : () );
+    if ( $st != 0 or !grep { $_ eq 'PLATFORM_' . uc( $platform ) } @feat ) {
+        fail( "CPC $b: datagen" );
+        diag( join( "\n", slurp_lines( "$dir/datagen.log" ) ) );
+        next;
+    }
+    pass( "CPC $b: staged, datagen ok" );
+    $u_feat{ $_ } = 1 for @feat;
 }
 
 ######## (a) features

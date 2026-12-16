@@ -728,8 +728,9 @@ END_GAME_CONFIG
 
 * `CPC_MODE`: (optional, CPC platforms only) the video mode the game is
   built in on the Amstrad CPC. It selects JSP's mode and the byte format
-  datagen gives the BTiles and sprites. A ZX build ignores it, so it can go
-  in the shared `game_data/` or in a CPC overlay. Values:
+  datagen gives the BTiles and sprites. A ZX build checks the value (any
+  other value fails it) but otherwise ignores it, so it can go in the shared
+  `game_data/` or in a CPC overlay. Values:
   * `1_MONO` (the default): mode 1 in two colours, drawn from the same 1 bpp
   cells as on the ZX: pen 0 the paper and pen 1 the ink of
   `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen.

@@ -538,6 +538,36 @@ v20( 'B-20 48K code row missing', \%t48, \@c48, $mem =~ s/^  code.*\n//mr, 'FAIL
     verdicts( 'B-20 __code_compiler_head missing', $dir, [ '-m', "$dir/mem.log" ], { %{ want( \@c128 ) }, 'B-20' => 'FAIL' } );
 }
 
+# cpc-flat (CPC 464, #348): B-02, B-20 and B-23 only; the tree follows the
+# real memory_map.cpc_flat (program from 0x1200, stack top and JSP tables
+# at 0xA000, 256 bytes of stack, load limit 0xA6FC)
+my $mem_cpc = "\e[42m\e[37;1m    MEMORY USAGE REPORT (CPC 464)    \e[0m\n\n64K RAM, map F1\n"
+    . "  SECTION       START  END     SIZE\n  startup       \$1200  \$14a5    678\n  code          \$14a6  \$5926  17537\n"
+    . "  free          \$66e3  \$9eff  14365\n  stack         \$9f00  \$9fff    256\n  jspdata       \$a000  \$bfff   8192\n";
+my %tcpc = (
+    'build/generated/features.h' => "#define BUILD_FEATURE_PLATFORM_CPC464\n#define BUILD_FEATURE_PLATFORM_CPC_FLAT\n"
+        . "#define BUILD_FEATURE_SPRITE_ENGINE_JSP\n",
+    'main.map' => const( '__head', 0x1200 ) . const( '__CODE_head', 0x14A6 ) . const( '__BSS_END_tail', 0x66E3 )
+        . join( '', map { const( $_->[0], $_->[1] ) } [ _jsp_ftt => 0xA000 ], [ _jsp_dtt => 0xA200 ], [ _jsp_btt => 0xA400 ], [ _jsp_rottbl => 0xA600 ] ),
+    'build.log' => "engine/src/audio_cpc_ay.c:35: warning 190: ISO C forbids an empty translation unit\n"
+        . "engine/src/btile.c:181: warning 110: conditional flow changed by optimizer: so said EVELYN the modified DOG\n"
+        . "Build completed SUCCESSFULLY (cpc-flat)\n",
+    'mem.log' => $mem_cpc,
+);
+sub vcpc {
+    my ( $name, $edit, @fail ) = @_;
+    my $dir = tree( \%tcpc, %$edit );
+    verdicts( $name, $dir, [ '-l', "$dir/build.log", '-m', "$dir/mem.log" ], want( [ qw( B-02 B-20 B-23 ) ], @fail ) );
+}
+vcpc( 'cpc-flat consistent', {} );
+vcpc( 'B-23 cpc-flat program not at crt_org_code', { 'main.map' => sub { s/^(__head\s+= )\$1200/$1\$1000/m } }, 'B-23' );
+vcpc( 'B-23 cpc-flat program into the stack', { 'main.map' => sub { s/\$66E3/\$9F80/ } }, 'B-23' );
+vcpc( 'B-23 cpc-flat JSP table below jsp_data_start', { 'main.map' => sub { s/\$A600/\$9000/ } }, 'B-23' );
+vcpc( 'B-23 cpc-flat no main.map', { 'main.map' => undef }, 'B-20', 'B-23' );
+vcpc( 'B-20 cpc-flat jspdata row elsewhere', { 'mem.log' => sub { s/\$a000/\$9800/ } }, 'B-20' );
+vcpc( 'B-20 cpc-flat ZX report', { 'mem.log' => $mem }, 'B-20' );
+vcpc( 'B-02 cpc-flat new warning', { 'build.log' => sub { $_ .= "engine/src/gfx_jsp.c:3: warning 158: overflow in implicit constant conversion\n" } }, 'B-02' );
+
 # unusable tree: the checks every target runs still report
 verdicts( 'no features.h', tree( \%t128, 'build/generated/features.h' => undef ), [], want( [], qw( B-06 B-07 B-10 B-11 B-17 ) ) );
 {

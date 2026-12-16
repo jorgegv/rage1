@@ -13,12 +13,13 @@ Run these from the repository root, always with `LANG=C`:
 
 | Command | Runs |
 |---|---|
-| `make test` | tiers B (native targets) + T + U (primary targets) + I |
+| `make test` | tiers B (native targets) + T + U (primary targets) + I + C |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (nightly), with the P-03 and P-04 reports |
 | `make test-build [FULL=1]` | tier B, build tests (`tests/build/run.sh`) |
 | `make test-tools` | tier T, tool tests (`prove -r tests/tools`) |
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, subsystem programs (`tests/lib/run-units.sh`) |
 | `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |
+| `make test-cpc [ONLY=...]` | tier C, CPC games in Caprice32 (`tests/cpc/run.sh`, TEST-PLAN.md §7a) |
 | `make test-perf [ONLY=game,...]` | tier P, performance (`tests/perf/run.sh`: P-01, P-02, P-06; budgets in `tests/perf/budgets.txt`, made with the pinned container's toolchain: on a build of another toolchain, such as the host's, a P-01 figure over budget is `SKIP`, not `FAIL` (#265); figures in `tests/results/perf/report.txt`; with `PROFILE=1` also the P-03 per-function profile, `tests/results/perf/profile.txt`) |
 | `make test-coverage` | P-04 report (`tests/perf/coverage.pl`): engine functions never executed in the tier U and I runs made with `JNEXT_COVERAGE=1`, in `tests/results/coverage/report.txt` |
 | `make test-soak [ONLY=game,...]` | tier P, P-05 random-input soak on every game (`tests/soak/run.sh`) |
@@ -29,7 +30,9 @@ A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.
 failed. Run output goes to `tests/results/`, which is gitignored.
 
 Tiers U, I and P need JNEXT and an SD-card image (`$JNEXT`, `$JNEXT_SD_CARD`;
-see TEST-PLAN.md §3.4).
+see TEST-PLAN.md §3.4). Tier C needs Caprice32 (`$CAP32DIR`, default
+`~/src/cpc/caprice32`) and Xvfb; it runs Caprice32 on its own display
+(`$CAP32_DISPLAY`, default `:94`), never on the user's screen.
 `BUILD_ONLY=1 make test-units|test-integration|test-perf` only builds (for the pinned
 container) and `NOBUILD=1` then runs those builds in JNEXT without building;
 the CI job `test-emu` (`.github/workflows/test-emu.yaml`) works so, and
@@ -169,6 +172,14 @@ line (a bash syntax error in it stops the runner with bash's own message).
   (`<main repo>/.git` only when `$PWD` is a git worktree; checked with
   podman, docker untested.) Then look at the run's PNG next to the `.scr`
   before committing.
+- **Tier C:** add `tests/cpc/<game>-<platform>-<scenario>/` (test ID
+  `C-<game>-<platform>-<scenario>`) with a `test.conf` (`GAME`, `PLATFORM`,
+  `FRAMES`, a multiple of 50 and at least 100, and `CASES="<ID> <ID>.scr"`;
+  `C-minimal_jsp-cpc464-boot` is the example), then make its reference with
+  `LANG=C make test-update-refs ONLY=<ID>` (a host build: Caprice32 is not in
+  the container) and look at `ref/<ID>.png` before committing. The
+  reference is the screen state of a Caprice32 snapshot (`.cpcscr`,
+  `tests/lib/cpcscr.pl`); the PNG is only for people.
 - Shell runners source `tests/lib/testlib.sh` and use its functions:
   `tl_conf_load`, `tl_conf_pairs`, `tl_conf_cases`, `tl_xfail_issue`,
   `tl_account <variant> <target> <jnext-exit|-> <run-dir> [extra CASE files...]`,

@@ -359,7 +359,7 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 - [x] 1.13 ZX binaries of every test game compared with `main`'s: identical, or each difference explained (#334: f455a2b3; 8 of 13 identical, 5 differ only in bank_4 by link order)
 - [x] 1.14 **Gate 2:** independent review of the whole integration; merge into the epic branch; owner checkpoint (#335: review APPROVE e3d16fc3; tiers B 297, T 2864, U 453, I 77, P 42 all pass; owner checkpoint decided ahead, D15-D17)
 - [x] 1.15 Old plan documents moved to `doc/obsolete/multiplatform-plan/`; dead cpctelera blit and string code, proof-of-concept tools and spikes deleted (decision D13) (#336: 026639b6; CPC test games kept, owner)
-- [ ] 1.16 Stale comments and stray files left by the merge (old-plan paths, audio HAL wording, root `btile.c`, unused T-cov-01 allow entry) (#370: comments merged d89e8cc5; deleting the root `btile.c` waits for the owner)
+- [x] 1.16 Stale comments and stray files left by the merge (old-plan paths, audio HAL wording, root `btile.c`, unused T-cov-01 allow entry) (#370: comments d89e8cc5; root `btile.c` removed 82c268d6, owner OK)
 
 ### Phase 2: 64K CPC running again on JSP v0.4.0, mode 1 (M)
 
@@ -376,7 +376,7 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [x] 2.8 `debug_panic` and other writes to fixed ZX addresses made safe on CPC (#345: b35463a6)
 - [ ] 2.9 `games/minimal_jsp` built for `cpc464` from its own unchanged `game_data`; the `minimal_cpc` stub retired (#346: minimal_jsp on cpc464 merged b35463a6; retiring `minimal_cpc` waits for the owner)
 - [x] 2.10 Position of the 32x24 game area inside the 40x25 screen as a setting (#347: 372079da)
-- [ ] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348)
+- [x] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348: e4a68dd7; tier C = `make test-cpc`)
 - [ ] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349)
 
 ### Phase 3: 4-colour mode 1 (M)
