@@ -504,6 +504,7 @@ Numbers are kept from draft 1.
 | D23 | Interim maps and defaults (owner, 2026-12-16) | cpc-banked keeps JSP's tables at the top of page C with the stack below them until spike 5.1 decides the 128K map; the RAM between `load_limit` and the stack stays stack-only (revisit in phase 7); the mode 1 test game prints a line of text so tier C covers the 4-colour font |
 | D24 | Phase 8 (owner, 2026-12-16) | Not optional: 8.1 tape loading, 8.2 loading screen and 8.3 map F3 are all done in this epic |
 | D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 |
+| D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it) and revisited with #271 (newer z88dk in CI) (#383) |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
