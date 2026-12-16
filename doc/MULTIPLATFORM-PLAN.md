@@ -264,7 +264,7 @@ Recommendation: F1 first, F2 once verified, F3 only if a real game needs the spa
 
 Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
 
-- *(unverified)* An image loaded by AMSDOS probably cannot reach past about
+- *(verified in cap32, #377)* An image loaded by AMSDOS probably cannot reach past about
   `0xA6FB`, because loading would overwrite AMSDOS's own RAM. Above that, only
   uninitialised data and the stack can live, not loaded code or data.
 - z88dk's CPC startup puts its floating-point accumulator at `0xA680` and caps
@@ -371,7 +371,7 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [x] 2.1 `Makefile-cpc-flat` moved to JSP v0.4.0: `lib/cpc` sources, mode flags, stack at the start of v0.4.0's data block (#338: b35463a6)
 - [x] 2.2 CPC part of `gfx_jsp` rewritten for v0.4.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init` (#339: b35463a6)
 - [x] 2.3 Memory map F1 in the config file; link-map range check; `make mem` report for CPC (#340: b35463a6)
-  *2.3 note after #369 (JSP v0.4.0): the cpc-flat stack top is JSP's block start for the game's mode, computed from `JSP_CPC_DATA_START` (0xB0B3 in 1_MONO and 1), not a config value. The AMSDOS `load_limit` 0xA6FC now bounds the program: minimal_jsp has 15,546 B free (was 13,502); 0xA6FC-0xAFB2 is stack-only. BSS is in the loaded image. Floats and malloc fail to link (no maths library, no heap). The 0xA6FC value itself is still unverified.*
+  *2.3 note after #369 (JSP v0.4.0): the cpc-flat stack top is JSP's block start for the game's mode, computed from `JSP_CPC_DATA_START` (0xB0B3 in 1_MONO and 1), not a config value. The AMSDOS `load_limit` 0xA6FC now bounds the program: minimal_jsp has 15,546 B free (was 13,502); 0xA6FC-0xAFB2 is stack-only. BSS is in the loaded image. Floats and malloc fail to link (no maths library, no heap). 0xA6FC was measured in cap32 by #377: 0xA6FC-0xA6FF and 0xA700+ hold live AMSDOS data; an image ending at 0xA740 is refused.*
 - [x] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use (#341: b35463a6)
 - [x] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO` (#342: b35463a6)
 - [x] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged (#343: b35463a6)
@@ -383,7 +383,7 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [x] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349: f25dcf38; CPC ~1.4x ZX per update, both 50 updates/s; checkpoint decided ahead by D15; found #371)
 - [x] 2.13 Follow-up (found by 2.12): CPC main loop ran up to 6 times per frame under the 300 Hz interrupts; halt until the frame changes, CPC only (#371: be1bc0e6)
 - [x] 2.14 Follow-up (found during 2.13): `all-test-builds-cpc` builds every CPC test game again (`cpc-hello`, `cpc-banked-test`), on JSP v0.4.0 (#374: 300f2401)
-- [ ] 2.15 Follow-up (review of 2.0/2.14): `make mem` and check B-23 for a cpc-flat build without JSP; stale CPC map texts (#377)
+- [x] 2.15 Follow-up (review of 2.0/2.14): `make mem` and check B-23 for a cpc-flat build without JSP; stale CPC map texts (#377)
 
 ### Phase 3: 4-colour mode 1 (M)
 
