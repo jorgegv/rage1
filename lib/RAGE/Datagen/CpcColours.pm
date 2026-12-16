@@ -148,6 +148,9 @@ sub _new {
     } else {
         $self->{'palette'} = $self->_auto_palette();
     }
+    my @pal = @{ $self->{'palette'} };
+    warn "CPC_MODE 1: every pen of the palette is firmware colour $pal[0], nothing drawn will show\n"
+        if not grep { $_ != $pal[0] } @pal;
     return $self;
 }
 

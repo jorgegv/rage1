@@ -757,7 +757,8 @@ END_GAME_CONFIG
   pens 2 and 3 the other CPC colours used in most 8x8 cells of the
   BTiles and sprites (ink and paper of each BTile cell, the colour of each
   sprite, the colours of `CPC_PNG_DATA` art); a pen left over repeats pen
-  0. The palette datagen chose is in a comment in `features.h`. Ignored by
+  0. The palette datagen chose is in a comment in `features.h`. A palette
+  whose 4 pens are all the same colour gets a warning. Ignored by
   `CPC_MODE 1_MONO` and on ZX.
 
 * `BEGIN_CPC_COLOR_MAP` ... `END_CPC_COLOR_MAP`: (optional, `CPC_MODE 1`

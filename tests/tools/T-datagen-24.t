@@ -29,6 +29,7 @@
 #                datagen's when the colour did not fit): fail, naming the
 #                BTile or sprite, the file, the colour and the palette
 #   -png-level   a colour off the CPC levels: a warning, then the nearest
+#   -one-colour  a palette of one colour only: a warning
 #   -ignored     ZX and CPC_MODE 1_MONO ignore CPC_PALETTE, CPC_COLOR_MAP and
 #                CPC_PNG_DATA: the same output as without them
 
@@ -283,6 +284,14 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
     unlike( $r->{err}, qr{colour (?!404040)\w+ is not a CPC colour}, "$name: no warning for the CPC colours" );
     # @art, where the grey pixel is white: the same bytes
     is_deeply( btile_bytes( $r ), m1_tile( art_pens( 0, K => 0, W => 1, R => 2, C => 3 ) ), "$name: grey in white's pen" );
+}
+
+{
+    my $name = 'T-datagen-24-one-colour';
+    my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'CPC_PALETTE 0,0,0,0' ) );
+    like( $r->{err}, qr{CPC_MODE 1: every pen of the palette is firmware colour 0, nothing drawn will show}, "$name: warning" );
+    my $ok = run_ok( "$name (two colours)", game( 1, 'CPC_MODE 1', 'CPC_PALETTE 0,0,0,13' ) );
+    unlike( $ok->{err}, qr{every pen of the palette}, "$name: no warning with two colours" );
 }
 
 {
