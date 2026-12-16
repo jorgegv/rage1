@@ -417,6 +417,7 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [ ] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job (#366)
 - [ ] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464 (#367)
 - [ ] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint (#368)
+- [ ] 4.14 Follow-up (owner, 2026-12-16: fewer test runs): binary-compare caches reference builds, one build per ref commit and game (#384)
 
 ### Phase 5: CPC 6128 banking (L)
 
