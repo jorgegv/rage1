@@ -10,25 +10,10 @@
 
 // COMPILE TIME CRT CONFIGURATION FOR CPC-FLAT (CPC464/664) BUILD
 //
-// Memory layout (banking.md §3.1.3):
-//   0x0000-0x3FFF  Lower RAM (firmware vectors / ISR / free RAM)
-//   0x4000-0xBEFF  C code + data + bss (~32 KB)
-//   0xBF00-0xBFFF  Stack (top-down, 256 bytes initial budget)
-//   0xC000-0xFFFF  Screen RAM (mode 1, 16 KB) — must NOT be used for code/data
-//
-// z88dk +cpc default CRT_ORG_CODE is 0x1200. T2-2 uses 0x1200 (inside
-// the lower-RAM free range 0x0400-0x3FFF).  The PoC used 0x4000 only
-// because it needed to page in the lower ROM for the firmware font;
-// the real engine renders from its own charset, so 0x1200 is correct.
-
-// z88dk +cpc default is 0x1200; keep it explicit for clarity.
-#pragma output CRT_ORG_CODE           = 0x1200
-
-// Stack at top of usable RAM, just below screen RAM at 0xC000.
-// 256 bytes is the initial budget per banking.md §3.1.3; exact size
-// is TBD after Phase B4-2 hand-walk of worst-case ISR+library nesting.
-#pragma output REGISTER_SP            = 0xBF00
-#pragma output CRT_STACK_SIZE         = 256
+// The memory map (code origin CRT_ORG_CODE, stack top REGISTER_SP) is in
+// etc/rage1-config.yml, memory_map.cpc_flat; Makefile-cpc-flat passes both
+// with -pragma-define.  CRT_STACK_SIZE is not set, so the classic startup
+// makes no heap (#340, engine/src/memory.c).
 
 // Disable interrupts at startup (the CPC firmware is live until RAGE1's
 // CPC HAL disables it; EIDI=1 ensures we start with interrupts off while

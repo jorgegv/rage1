@@ -1,0 +1,6 @@
+// The CPC 464 build of minimal_jsp (#346): the shared game_data, built with
+// "make build target_game=games/minimal_jsp PLATFORM=cpc464"; this overlay
+// only adds the CPC settings
+PATCH_GAME_CONFIG
+	CPC_MODE	1_MONO
+END_GAME_CONFIG

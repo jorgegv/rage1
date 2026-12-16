@@ -178,11 +178,13 @@ _RESOLVED_PLATFORM	= $(shell \
 				fi)
 
 # build: starts a build of the target game in the mode specified in the game config
+# (or in PLATFORM=...); cpc464 builds with build-cpc464 (#346)
 build:
 	if [ "$(_DETECT_PLATFORM_RC)" != "0" ]; then ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM); exit 1; fi
-	$(MYMAKE) clean
-	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) PLATFORM=$(_RESOLVED_PLATFORM) config
-	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) data
+	if [ "$(_RESOLVED_PLATFORM)" = cpc464 ]; then $(MYMAKE) build-cpc464; exit $$?; fi; \
+	$(MYMAKE) clean && \
+	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) PLATFORM=$(_RESOLVED_PLATFORM) config && \
+	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) data && \
 	$(MYMAKE) -f Makefile-$(_RESOLVED_PLATFORM) build
 
 # T1-5: canonical per-platform forced-build targets.
@@ -324,9 +326,9 @@ test-build-split-%:
 		printf '  %-26s ERRORS - see %s.log\n' "$*" "$(SPLIT_TESTS_DIR)/$*" ; \
 	fi
 
-# T2-10: CPC hello-world test game build target
+# T2-10: CPC hello-world test game build target (its own main(), no engine)
 build-cpc-hello:
-	$(MYMAKE) build-cpc464 target_game=$(TEST_GAMES_DIR)/cpc-hello
+	$(MYMAKE) build-cpc464 target_game=$(TEST_GAMES_DIR)/cpc-hello CPC_LINK_ENGINE_FULL=0
 
 # T3-9: CPC6128 (cpc-banked) hello-world smoke test game. Proves the cpc6128
 # toolchain end-to-end (datagen -p cpc6128 -> Makefile-cpc-banked -> .dsk).

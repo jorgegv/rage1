@@ -37,6 +37,14 @@
 ;; and cleared while DI (NEVER with interrupts enabled), so a tick that lands while
 ;; the body is still running is dropped (a missed tick — same as ZX), never
 ;; re-entering the body.
+;;
+;; JSP v0.3.0's register use (external/jsp/doc/ENGINE.md, "Registers and
+;; interrupts (CPC)"), re-checked for #341: jsp_redraw() uses BC'/DE'/HL' and
+;; expects an interrupt that can run during it to preserve them; it uses IX and
+;; IY; AF' is not used.  JSP's CPC code has no DI/EI and never moves SP, so
+;; interrupts run during a redraw.  The fast path below touches only AF (saved);
+;; the tick path saves AF, BC, DE, HL, IX, IY and AF', BC', DE', HL'.  The tick
+;; body (timer, music) calls no JSP function.  Nothing to change.
 
     public      _rage1_cpc_isr
 

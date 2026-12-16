@@ -20,13 +20,59 @@
 
 #ifdef BUILD_FEATURE_GFX_BACKEND_JSP
 
-// The CPC part of this backend targeted a JSP API that no longer exists; it is
-// rewritten for JSP v0.3.0 in epic #120 phase 2 (task 2.2).  gfx_jsp.h stops a
-// CPC build with #error before it gets here.
-
 // Pool storage.  The recompositing JSP model needs no per-sprite drawing
 // buffers — the pool is simply an array of sprite descriptors.
 static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
+
+#ifdef GFX_JSP_CPC
+
+// CPC (JSP v0.3.0, #339).  Only CPC_MODE 1_MONO exists so far.
+#ifndef CPC_MODE1_MONO
+#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO only"
+#endif
+
+// JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them)
+static const uint8_t _blank_tile[ JSP_CELL_BYTES ] = { 0 };
+
+// video mode, palette and border: the program's job on CPC (JSP's
+// doc/CPC-USAGE.md §5), with the primitives of engine/src/cpc/cpct_video.asm
+extern void cpct_setVideoMode( uint8_t mode )                __z88dk_fastcall;
+extern void cpct_setPALColour( uint8_t pen, uint8_t hw_ink ) __z88dk_callee;
+extern void cpct_setBorder( uint8_t hw_ink )                 __z88dk_fastcall;
+
+// CPC hardware inks of the ZX colours 0..7, then of the same colours with
+// BRIGHT: the firmware colours of the table in lib/RAGE/Datagen/ColorTokens.pm
+// (black 0, blue 1, red 3, magenta 4, green 9, cyan 10, yellow 12, white 13;
+// bright: 0, 2, 6, 8, 18, 20, 24, 26) as gate array ink numbers
+static const uint8_t _cpc_ink[ 16 ] = {
+    0x14, 0x04, 0x1C, 0x18, 0x16, 0x06, 0x1E, 0x00,
+    0x14, 0x15, 0x0C, 0x0D, 0x12, 0x13, 0x0A, 0x0B,
+};
+
+// the border in the CPC ink of ZX colour 0..7
+void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall {
+    cpct_setBorder( _cpc_ink[ color & 0x07 ] );
+}
+
+// Mode 1, and the two pens of CPC_MODE1_MONO from the game's default
+// attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
+// BRIGHT for both.  All set before the first redraw, which paints every cell
+// of the 40x25 grid (the whole visible screen).
+void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
+    uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
+    (void) bg_char;
+    cpct_setVideoMode( 1 );
+    cpct_setPALColour( 0, _cpc_ink[ bright + ( ( bg_attr >> 3 ) & 0x07 ) ] );
+    cpct_setPALColour( 1, _cpc_ink[ bright + ( bg_attr & 0x07 ) ] );
+    gfx_set_border( GFX_BLACK );
+    jsp_init( (uint8_t *)_blank_tile, bg_attr );
+    jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
+    gfx_invalidate( &full_screen );
+    gfx_update();
+}
+
+#else // ZX
+
 static const uint8_t _blank_tile[8] = {0,0,0,0,0,0,0,0};
 
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
@@ -38,7 +84,14 @@ void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     gfx_update();
 }
 
+#endif // GFX_JSP_CPC
+
+// rows and cols in 8x8 cells; a JSP sprite counts its width in bytes of its
+// graphic (GFX_JSP_CELL_BYTECOLS per cell on CPC, gfx_jsp.h)
 gfx_sprite_t *gfx_sprite_create( uint8_t rows, uint8_t cols ) {
+#ifdef GFX_JSP_CPC
+    cols = (uint8_t)( cols * GFX_JSP_CELL_BYTECOLS );
+#endif
     gfx_sprite_t *s = jsp_sprite_alloc( rows, cols );
     DEBUG_ASSERT( s, PANIC_SPRITE_IS_NULL );
     return s;

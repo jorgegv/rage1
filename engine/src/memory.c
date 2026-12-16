@@ -42,38 +42,24 @@
     unsigned char _rage1_heap[ MALLOC_HEAP_SIZE ];
 #endif
 
-// G7: cpc-flat (cpc464) is a flat 64K model with no banking — like ZX48, the
-// heap lives in the BSS segment.  This is the G7-stub memory map; the real CPC
-// memory layout (and cpc6128 banking) is finalised in Phase B/T3.
-// B6-3/B6-4: cpc-banked (cpc6128) reuses the same BSS heap reservation for
-// now so the file compiles; its final heap placement within page C (Shape A)
-// vs page A (Shape B) is a measure-and-iterate item of the memory-HAL work.
+// CPC (#340): no heap.  The heap is for SP1's sprites; JSP takes them from
+// its pool and nothing else in RAGE1 allocates.  z88dk's classic CPC startup
+// makes none either (CLIB_MALLOC_HEAP_SIZE is 0 and CRT_STACK_SIZE is not
+// set, zpragma-cpc-flat.inc).  Its heap limit 0xA600 and floating point
+// accumulator 0xA680 are inside JSP's data block: a CPC game must not use
+// malloc nor floats.
 #if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) || \
     defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
-    #ifndef MALLOC_HEAP_START
-    #define MALLOC_HEAP_START       (&_rage1_heap[0])
-    unsigned char _rage1_heap[ MALLOC_HEAP_SIZE ];
-    #endif
+    #define RAGE1_NO_HEAP
 #endif
 
 // memory initialization
+#ifndef RAGE1_NO_HEAP
 unsigned char *_malloc_heap;
+#endif
 void init_memory(void) {
+#ifndef RAGE1_NO_HEAP
     _malloc_heap = MALLOC_HEAP_START;
-    // G7: heap_init( heap, size ) is the z88dk new-lib (-clib=sdcc_iy)
-    // 2-argument API the ZX engine is written against.  The +cpc build uses a
-    // DIFFERENT default clib whose <alloc.h> does not expose that 2-arg form
-    // (SDCC error 101 "too many parameters").  Wiring the CPC heap/allocator
-    // is the memory-HAL's job in Phase B/T3 — out of scope for the G7 gfx
-    // stub.  On CPC the heap BSS array is still reserved above; we just skip
-    // the new-lib heap_init() call so the file compiles.  ZX path unchanged
-    // (byte-identical).
-    // B6-3/B6-4: cpc-banked uses the same +cpc default clib, so it must take
-    // the same skip path (the 2-arg heap_init is absent there too).
-#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) || \
-    defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
-    (void) _malloc_heap;    // G7 STUB: CPC allocator wired in Phase B/T3
-#else
     heap_init( MALLOC_HEAP_START, MALLOC_HEAP_SIZE );
 #endif
 

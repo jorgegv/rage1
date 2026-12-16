@@ -70,7 +70,15 @@ void debug_pause( uint16_t delay ) __z88dk_fastcall {
     while ( delay-- );
 }
 
+// the panic code: at $FFFF on ZX; on CPC $FFFF is screen RAM, so in
+// debug_panic_code (#345), whose address is in the link map
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) || \
+    defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
+uint8_t debug_panic_code;
+#define DEBUG_PANIC_CODE_ADDRESS	(&debug_panic_code)
+#else
 #define DEBUG_PANIC_CODE_ADDRESS	((uint8_t *)0xffff)
+#endif
 void debug_panic( uint8_t code ) {
     *DEBUG_PANIC_CODE_ADDRESS = code;
     while (1) {

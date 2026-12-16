@@ -60,6 +60,7 @@ GAME_CONFIG  BINARY_DATA        COMPRESS                 T-datagen-01
 GAME_CONFIG  COLOR              -                        T-datagen-01
 GAME_CONFIG  COLOR              MODE                     T-datagen-01
 GAME_CONFIG  COLOR              GAMEAREA_ATTR            T-datagen-01
+GAME_CONFIG  CPC_MODE           -                        T-datagen-21
 GAME_CONFIG  CPC_PALETTE        -                        ALLOWED  # CPC colour, used from task 3.3
 GAME_CONFIG  CRUMB_TYPE         -                        T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         NAME                     T-datagen-01

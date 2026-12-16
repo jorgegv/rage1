@@ -34,6 +34,7 @@ our @EXPORT_OK = qw(
     add_default_build_features
     input_backend_for_platform
     get_gfx_backend
+    cpc_mode
 );
 
 # build features that always selected no matter what
@@ -71,6 +72,12 @@ sub get_gfx_backend {
     my $ctx = shift;
     return ( defined( $ctx->{game_config} ) && defined( $ctx->{game_config}->{'gfx_backend'} ) )
         ? $ctx->{game_config}->{'gfx_backend'} : 'sp1';
+}
+
+# CPC_MODE (#342): the game's CPC video mode, 1_MONO when it gives none
+sub cpc_mode {
+    my $ctx = shift;
+    return $ctx->{game_config}->{'cpc_mode'} // '1_MONO';
 }
 
 sub add_default_build_features {

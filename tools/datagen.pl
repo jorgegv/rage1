@@ -29,7 +29,7 @@ use RAGE::Datagen::Context;
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
 use RAGE::Datagen::BuildFeatures qw(
     add_build_feature is_build_feature_enabled add_default_build_features
-    input_backend_for_platform get_gfx_backend
+    input_backend_for_platform get_gfx_backend cpc_mode
 );
 use RAGE::Datagen::Validate qw( check_game_config_is_valid run_consistency_checks );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite generate_sprites );
@@ -176,7 +176,8 @@ my $ctx = RAGE::Datagen::Context->new(
 
 # Task 5: per-platform asset-generation backend (memoised). ZX is the default /
 # first backend (byte-identical to the pre-refactor output); CPC platforms get
-# the CPC mode-1 backend. Selected from the PLATFORM build features.
+# the one of their CPC_MODE (1_MONO: the ZX one). Selected from the PLATFORM
+# build features.
 my $_asset_backend;
 sub asset_backend {
     my $ctx = shift;
@@ -185,7 +186,7 @@ sub asset_backend {
               || is_build_feature_enabled( $ctx, 'PLATFORM_CPC464' )
               || is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' )
               || is_build_feature_enabled( $ctx, 'PLATFORM_CPC6128' );
-    $_asset_backend = RAGE::AssetBackend->create( platform => $is_cpc ? 'cpc' : 'zx' );
+    $_asset_backend = RAGE::AssetBackend->create( platform => $is_cpc ? 'cpc' : 'zx', cpc_mode => cpc_mode( $ctx ) );
     return $_asset_backend;
 }
 
@@ -662,15 +663,12 @@ if ( defined( $opt_p ) ) {
     my $p = lc( $opt_p );
     if    ( $p eq 'zx48'  ) { $ctx->{forced_build_target} = 48;  }
     elsif ( $p eq 'zx128' ) { $ctx->{forced_build_target} = 128; }
-    elsif ( $p eq 'cpc464' ) {
-        # T2-6: CPC464 — no ZX_TARGET; features are emitted from the PLATFORM
-        # directive in the game's .gdata.  $forced_build_target remains 0.
+    elsif ( $p eq 'cpc464' or $p eq 'cpc6128' ) {
+        # T2-6, T3-7: no ZX_TARGET, $forced_build_target remains 0.  The
+        # game's PLATFORM directive gives this platform, whatever it says
+        # (#346: a ZX game built for the CPC from its own game_data)
         $ctx->{forced_build_target} = 0;
-    }
-    elsif ( $p eq 'cpc6128' ) {
-        # T3-7: CPC6128 (cpc-banked) — same as cpc464: no ZX_TARGET; the PLATFORM
-        # directive drives feature emission. $forced_build_target stays 0.
-        $ctx->{forced_build_target} = 0;
+        $ctx->{forced_platform} = $p;
     }
     elsif ( $p =~ /^cpc/  ) {
         die "** Error: datagen.pl -p $opt_p: accepted CPC platforms are 'cpc464' | 'cpc6128'.\n";
@@ -697,8 +695,21 @@ read_input_data( $ctx );
 # skip straight to output_game_data (which only outputs features.h and the
 # minimal game_data.h stub).  The full engine integration — and a real
 # RAGE1-style gdata set for CPC — is deferred to Phase G7/IN5/AU4.
+# -p cpc464|cpc6128 (#346) takes the place of the game's PLATFORM directive,
+# which a game built for the CPC must have (ZX_TARGET is ZX only)
+if ( defined( $ctx->{forced_platform} ) and
+     ( $ctx->{game_config}->{'platform'} // '' ) ne $ctx->{forced_platform} ) {
+    die "** Error: datagen.pl -p $ctx->{forced_platform}: the game must declare its platform with PLATFORM, not ZX_TARGET\n";
+}
+
 my $is_cpc_platform = ( defined( $ctx->{game_config}->{'platform'} ) and
                         $ctx->{game_config}->{'platform'} =~ /^cpc/ );
+
+# CPC_MODE (#342): on a CPC platform the video mode is a build feature
+# (CPC_MODE_1_MONO...): the CPC Makefiles take JSP's mode flag from it
+if ( $is_cpc_platform ) {
+    add_build_feature( $ctx, 'CPC_MODE_' . cpc_mode( $ctx ) );
+}
 my $has_screens     = scalar( @{ $ctx->{all_screens} } ) > 0;
 
 if ( $is_cpc_platform and not $has_screens ) {

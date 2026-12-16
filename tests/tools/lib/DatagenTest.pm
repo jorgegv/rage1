@@ -38,7 +38,7 @@ sub make_game {
     return $tmp;
 }
 
-# run_datagen( $tmp, target => 48|128, files => [ ... ] ): runs datagen like
+# run_datagen( $tmp, target => 48|128, platform => <-p>, files => [ ... ] ): runs datagen like
 # "make data" (game_config, btiles, sprites, map, heroes, flow, patches/map,
 # patches/flow, patches/game_config, patches/btiles, patches/sprites,
 # patches/heroes, sorted within each directory) unless files gives the list
@@ -62,6 +62,7 @@ sub run_datagen {
     }
     my @args = ( '-d', 'build/generated' );
     push @args, '-t', $opt{'target'} if defined $opt{'target'};
+    push @args, '-p', $opt{'platform'} if defined $opt{'platform'};
     push @args, '-c' if $opt{'dump'};
 
     if ( $ENV{'T_COV_CAPTURE'} ) {

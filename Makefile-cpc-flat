@@ -25,11 +25,9 @@
 ## single-file image (~2.7 KB: AMSDOS header + payload — small by design) is
 ## produced with `appmake +cpc -b <linked-bin>` (no --disk).
 ##
-## Phase T2: at this phase the RAGE1 engine itself (SP1, gfx_sp1, etc.)
-## is NOT compiled for CPC — the CPC gfx/audio/input HAL backends are
-## stubbed and will land in Phase G7/IN5/AU4.  The build target is the
-## games/cpc-hello hello-world C programme that runs through the
-## toolchain without pulling the full RAGE1 engine.
+## A game builds with the whole RAGE1 engine on JSP v0.3.0 (#338,
+## CPC_LINK_ENGINE_FULL=1, the default).  CPC_LINK_ENGINE_FULL=0 builds only
+## the game's own sources (games/cpc-hello, which has its own main()).
 ##
 ################################################################################
 
@@ -40,6 +38,17 @@ ZPRAGMA_INC		= zpragma-cpc-flat.inc
 
 # T2-1: CPC z88dk target
 ZCC_TARGET		= +cpc
+
+# The memory map (F1, #340): etc/rage1-config.yml, memory_map.cpc_flat.  The
+# stack starts where JSP's tables do (external/jsp/doc/CPC-USAGE.md §4, §8);
+# JSP_REGISTER_SP is read by Makefile.common's JSP_CPC_CFLAGS, so it is set
+# before including it
+MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc_flat"}{$$ARGV[0]} // die "memory_map.cpc_flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
+MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_FLAT) crt_org_code)
+MM_JSP_DATA_START	:= $(shell $(MM_CPC_FLAT) jsp_data_start)
+MM_STACK_SIZE		:= $(shell $(MM_CPC_FLAT) stack_size)
+MM_LOAD_LIMIT		:= $(shell $(MM_CPC_FLAT) load_limit)
+JSP_REGISTER_SP		= $(MM_JSP_DATA_START)
 
 # CPC-flat builds produce a single memory image; no TAP/bank list.
 CPC_NAME		= game
@@ -121,6 +130,7 @@ CPC_BANKED_COMMON_CSRC	= $(filter-out %/audio_zx_beeper.c, \
 			    $(wildcard $(BANKED_CODE_DIR_COMMON)/*.c))
 CPC_BANKED_COMMON_ASMSRC = $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm)
 
+CPC_LINK_ENGINE_FULL	?= 1
 ifeq ($(CPC_LINK_ENGINE_FULL),1)
 # CSRC/ASMSRC are REASSIGNED (=) here, which drops the JSP library sources that
 # Makefile.common added to CSRC/ASMSRC for GFX_BACKEND=jsp — so pull them back
@@ -140,14 +150,18 @@ OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 
 # Override CFLAGS: +cpc uses the default clib (NOT -clib=sdcc_iy, which is
 # ZX-specific). -SO2 instead of -SO3 for CPC (R2 PoC value). The pragma
-# include points to zpragma-cpc-flat.inc (CRT_ORG_CODE/stack/EIDI). At
+# include points to zpragma-cpc-flat.inc (EIDI, firmware ISR...); the code
+# origin comes from the memory map with -pragma-define. At
 # Phase T2 it deliberately does NOT set __MMAP=-1 — see the long note in
 # zpragma-cpc-flat.inc (the +cpc CRT pre-defines __MMAP=0 and rejects the
 # override). The +cpc CRT's built-in section layout is used.
 # $(JSP_CPC_CFLAGS) (from Makefile.common) carries the JSP CPC build flags
-# (JSP_TARGET_CPC + CPC_MODE1 + JSP_CELL_MODEL_PIXEL to C and asm, the asm
-# include root, and REGISTER_SP); empty unless GFX_BACKEND=jsp on +cpc.
-CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) $(INC) $(CPC_EXTRA_INC) $(JSP_CPC_CFLAGS) $(DEBUG_FLAGS)
+# (JSP_TARGET_CPC + the CPC_MODE flag + JSP_CELL_MODEL_PIXEL to C and asm, the
+# asm include root, and REGISTER_SP); empty unless GFX_BACKEND=jsp on +cpc.
+# JSP_REGISTRY_CFLAGS: the sprite registry size of the game (#313), which
+# Makefile.common adds to its own CFLAGS, replaced here.
+JSP_REGISTRY_CFLAGS	= $(if $(JSP_REGISTRY_SIZE),-DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE))
+CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) -pragma-define:CRT_ORG_CODE=$(MM_CRT_ORG_CODE) $(INC) $(CPC_EXTRA_INC) $(JSP_CPC_CFLAGS) $(JSP_REGISTRY_CFLAGS) $(DEBUG_FLAGS)
 
 # The custom mmap file for section-check
 CPC_MMAP_INC		= mmap-cpc-flat.inc
@@ -175,6 +189,7 @@ ENGINE_COMPILE_TEST_OBJS	= $(ENGINE_COMPILE_TEST_CSRC:.c=.o)
 .PHONY: build main loader asmloader cpc dsk cdt final-cpc section-check-cpc compile-test
 
 build:
+	$(MYMAKE) jsp-check
 	$(MYMAKE) loader
 	$(MYMAKE) asmloader
 	$(MYMAKE) dsk
@@ -264,26 +279,20 @@ $(CDT_FILE): $(CPC_FILE)
 final-cpc: dsk
 
 ##
-## section-check-cpc: validate that all sections land inside expected regions
-## (T2-3).  At Phase T2, the +cpc CRT uses its own built-in section
-## layout (__MMAP is NOT -1 — see zpragma-cpc-flat.inc comments).
-## The section-check is deferred to Phase T3/B5 when the custom mmap
-## hook is implemented.  We do a minimal sanity check instead: verify
-## that the .map file was produced and that no sections landed in the
-## screen RAM region (0xC000-0xFFFF).  Suffixed with '-cpc' to avoid
+## section-check-cpc: the link map against the memory map (#340).  The
+## program (__head .. __BSS_END_tail, the image AMSDOS loads) must start at
+## crt_org_code, end below load_limit and leave stack_size bytes below the
+## stack top; JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt, _jsp_rottbl) must
+## not be below jsp_data_start, the stack top.  Suffixed with '-cpc' to avoid
 ## overriding Makefile.common's 'section-check:' target.
 ##
 
 section-check-cpc:
-	echo "Section check (cpc-flat, Phase T2 minimal)..."
-	if [ ! -f main.map ]; then echo "  ERROR: main.map not produced"; exit 1; fi
-	if grep -E '^\s*[0-9A-Fa-f]{4}\s' main.map | awk '{print $$1}' | grep -qiE '^[Cc][0-9A-Fa-f]{3}'; then \
-		echo "  ERROR: section(s) in screen RAM region (0xC000-0xFFFF)!"; exit 1; \
-	fi
-	echo "  OK: no sections in screen RAM region."
+	echo "Checking the link map against memory map F1 (cpc-flat)..."
+	./tools/check-cpc-flat-map.sh main.map $(MM_CRT_ORG_CODE) $(MM_JSP_DATA_START) $(MM_STACK_SIZE) $(MM_LOAD_LIMIT)
 
 ##
-## CRT_ORG_CODE exposed for appmake (read from zpragma-cpc-flat.inc)
+## CRT_ORG_CODE exposed for appmake and 2cdt
 ##
 
-CRT_ORG_CODE		= 0x1200
+CRT_ORG_CODE		= $(MM_CRT_ORG_CODE)

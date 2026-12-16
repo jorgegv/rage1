@@ -771,6 +771,9 @@ sub read_input_data {
                 # For cpc464 (T2-6) emits PLATFORM_CPC464 + PLATFORM_CPC_FLAT.
                 if ( $line =~ /^PLATFORM\s+(\w+)$/ ) {
                     my $platform = lc( $1 );
+                    # datagen -p cpc464|cpc6128 (#346): the game is built for
+                    # that CPC platform, whatever PLATFORM it declares
+                    $platform = $ctx->{forced_platform} if defined( $ctx->{forced_platform} );
                     if ( $platform ne 'zx48' and $platform ne 'zx128'
                          and $platform ne 'cpc464' and $platform ne 'cpc6128' ) {
                         die "PLATFORM: $file, line $current_line: PLATFORM must be one of: zx48, zx128, cpc464, cpc6128\n";
@@ -952,6 +955,19 @@ sub read_input_data {
                 if ( $line =~ /^CPC_PALETTE\s+([\d,\s]+)$/ ) {
                     ( my $pal = $1 ) =~ s/\s+//g;   # strip whitespace
                     $ctx->{game_config}->{'cpc_palette'} = $pal;
+                    next;
+                }
+                # CPC_MODE (#342): the CPC video mode the game is built in,
+                # which selects JSP's mode flag and datagen's cell format on a
+                # CPC platform (1_MONO when not given, BuildFeatures::cpc_mode);
+                # ignored on ZX.  Only 1_MONO for now: mode 1 in two colours,
+                # drawn from the ZX 1 bpp cells.
+                if ( $line =~ /^CPC_MODE\s+(\w+)$/ ) {
+                    my $mode = uc( $1 );
+                    if ( $mode ne '1_MONO' ) {
+                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO\n";
+                    }
+                    $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
                 }
                 if ( $line =~ /^(GAME_AREA|LIVES_AREA|INVENTORY_AREA|DEBUG_AREA|TITLE_AREA)\s+(\w.*)$/ ) {
