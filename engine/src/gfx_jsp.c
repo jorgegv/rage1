@@ -117,10 +117,14 @@ cpcf_end:
 }
 #pragma restore
 
+// the whole CPC screen, in its own cells
+static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
+
 // Mode 1, and the two pens of CPC_MODE1_MONO from the game's default
 // attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
 // BRIGHT for both.  All set before the first redraw, which paints every cell
-// of the 40x25 grid (the whole visible screen).
+// of the 40x25 grid (the whole visible screen, also the cells outside the
+// game's when CPC_SCREEN_POSITION moves it).
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
     uint8_t ch;
@@ -134,9 +138,38 @@ void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     for ( ch = CPC_FONT_FIRST; ch < 128; ch++ )
         jsp_tile_register( ch, &_cpc_font[ ( ch - CPC_FONT_FIRST ) * 8 ] );
     jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
-    gfx_invalidate( &full_screen );
+    jsp_invalidate_rect( &_cpc_screen );
     gfx_update();
 }
+
+#ifdef GFX_JSP_SCREEN_MOVED
+// CPC_SCREEN_POSITION (#347): rects and positions given to JSP in CPC
+// screen cells, the game's moved by GFX_JSP_ROW0, GFX_JSP_COL0 (gfx_jsp.h)
+
+// rect in CPC screen cells
+static void _cpc_rect( struct jsp_rect *dst, gfx_rect_t *src ) {
+    dst->row    = src->row + GFX_JSP_ROW0;
+    dst->col    = src->col + GFX_JSP_COL0;
+    dst->width  = src->width;
+    dst->height = src->height;
+}
+
+// for the calls that read the rect only while they run
+static struct jsp_rect _rect;
+
+void gfx_jsp_invalidate( gfx_rect_t *rect ) __z88dk_fastcall {
+    _cpc_rect( &_rect, rect );
+    jsp_invalidate_rect( &_rect );
+}
+
+void gfx_jsp_clear_rect( gfx_rect_t *rect, gfx_attr_t attr, uint8_t ch, uint8_t flags ) {
+    _cpc_rect( &_rect, rect );
+    jsp_clear_rect( &_rect, attr, ch, flags );
+}
+
+// JSP keeps a sprite's clip rect and reads it at every redraw: one per sprite
+static struct jsp_rect _sprite_clip[ GFX_JSP_MAX_SPRITES ];
+#endif // GFX_JSP_SCREEN_MOVED
 
 #else // ZX
 
@@ -180,6 +213,15 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
         jsp_sprite_park( s );
         return;
     }
+#ifdef GFX_JSP_SCREEN_MOVED
+    {
+        struct jsp_rect *c = &_sprite_clip[ s - _sprite_pool ];
+        _cpc_rect( c, clip );
+        clip = c;
+        x += GFX_JSP_COL0 * 8;
+        y += GFX_JSP_ROW0 * 8;
+    }
+#endif
     jsp_sprite_set_clip( s, clip );
     jsp_move_sprite_mask2_frame( s, frame, x, y );
 }
@@ -189,6 +231,7 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
 // rect are not drawn (no wrap), and the SP1 control codes used by RAGE1 and
 // its games are handled: 13 (carriage return), 16 n (ink), 19 n (bright),
 // 22 r c (AT, relative to the rect).  Other codes < 32 are ignored.
+// On CPC the rect is moved by CPC_SCREEN_POSITION (#347) as gfx_tile_put is.
 //
 // Implemented below in asm to keep it small (the 128K JSP build has little
 // room left below 0xC000).  Equivalent C:
@@ -298,10 +341,16 @@ gjps_char:
     dec hl
     ld a,b
     add a,(hl)
+#ifdef GFX_JSP_SCREEN_MOVED
+    add a,GFX_JSP_ROW0
+#endif
     ld b,a                  ;; b = clip row + row
     inc hl
     ld a,e
     add a,(hl)
+#ifdef GFX_JSP_SCREEN_MOVED
+    add a,GFX_JSP_COL0
+#endif
     ld e,a                  ;; e = clip col + col
     ld l,d
     ld h,0
