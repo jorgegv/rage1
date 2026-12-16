@@ -31,7 +31,7 @@
 set -u
 HERE=$( cd "$( dirname "$0" )" && pwd )
 TREE=$( cd "$HERE/../.." && pwd )
-[ $# -ge 2 ] || { sed -n '5,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+[ $# -ge 2 ] || { sed -n '5,/^[^#]/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 REF=$1; WD=$2; shift 2
 REF_SHA=$( git -C "$TREE" rev-parse --verify -q "$REF^{commit}" ) || { echo "no commit $REF" >&2; exit 2; }
 mkdir -p "$WD" && WD=$( cd "$WD" && pwd ) || exit 2

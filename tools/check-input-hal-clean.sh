@@ -63,8 +63,12 @@ done
 #                                        to document the cross-platform
 #                                        mapping, and IN6 names cpctelera
 #                                        symbols here.
-#   - engine/src/input.c               : the dispatch body for
-#                                        input_state_read; calls the
+#   - engine/src/input.c               : the CPC HAL bodies (among them
+#                                        input_state_read, the dispatch
+#                                        over controller type); on ZX that
+#                                        dispatch is the
+#                                        INPUT_RETURN_STATE_READ macro in
+#                                        input_zx.h, which calls the
 #                                        z88dk `in_stick_*` primitives.
 # We also exempt engine/include/rage1/input.h itself: that header is
 # the HAL umbrella and its prose comments necessarily reference the
@@ -154,8 +158,9 @@ if [ "${#VIOLATIONS[@]}" -gt 0 ]; then
     done
     echo "" >&2
     echo "  Fix: replace direct z88dk-input usage with the HAL surface" >&2
-    echo "  declared in rage1/input.h (input_state_read, input_key_pressed," >&2
-    echo "  input_wait_key, input_wait_nokey, input_lookup_key, input_scan)." >&2
+    echo "  declared in rage1/input.h (input_key_pressed, input_wait_key," >&2
+    echo "  input_wait_nokey, input_lookup_key, input_scan; controller state:" >&2
+    echo "  input_state_read on CPC, INPUT_RETURN_STATE_READ on ZX)." >&2
     exit 1
 fi
 
