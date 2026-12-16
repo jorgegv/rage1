@@ -41,8 +41,9 @@
 ;; cpc-banked memory map (Shape A, banking.md §3.1.4):
 ;;   0x0000-0x11FF  Page A (RAM0): Z80 restart/IM1 vectors, firmware area
 ;;   0x1200-0x3FFF  Page A (RAM0): resident engine code + the LOWMEM globals
-;;   0x4000-0x7FFF  Page B: swap window (RAM1 home: JSP buffers; RAM4-7 banks)
-;;   0x8000-0xBFFF  Page C (RAM2): dataset buffer + home data; stack @0xBF00
+;;   0x4000-0x7FFF  Page B: swap window (RAM1 home; RAM4-7 banks)
+;;   0x8000-0xBFFF  Page C (RAM2): dataset buffer + bss; stack down from the
+;;                  start of JSP's tables, which end at 0xBFFF (#374)
 ;;   0xC000-0xFFFF  Screen RAM (RAM3) — code/data MUST NOT live here
 ;;
 ;; NOTE on includes: this file is staged AS `./mmap.inc` in the link cwd by the
@@ -76,11 +77,11 @@ IF !__crt_model
     INCLUDE "crt/classic/crt_section_data.inc"
 ENDIF
     ;; Shape A (cpc-banked): code+rodata+data stay contiguous with the program
-    ;; (single load image, no gap) and end below the page-B JSP block; only the
+    ;; (single load image, no gap); only the
     ;; (zero-initialised, NOT-in-binary) BSS is relocated to page C at
-    ;; CPC_BANKED_PAGE_C_DATA_BASE (above the 0x8000 dataset buffer).  This frees
-    ;; page B 0x6000-0x7FFF for the JSP data block (the __at jsp_* tables, whose
-    ;; addresses come from rage1-config.yml).  The org constant is injected by
+    ;; CPC_BANKED_PAGE_C_DATA_BASE (above the 0x8000 dataset buffer), below
+    ;; the stack and JSP's tables (the __at jsp_* tables, at the top of page C
+    ;; since JSP v0.4.0, #374).  The org constant is injected by
     ;; Makefile-cpc-banked via -Ca-D from yq.  (RODATA/DATA must NOT be org-jumped:
     ;; z88dk emits the post-jump initialised sections as a SEPARATE binary that the
     ;; single RUN" load would not pick up.)  See cpc-banked-bringup.md DC3/DC7.

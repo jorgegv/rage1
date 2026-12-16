@@ -10,7 +10,9 @@
 # stack_size bytes below the stack top, REGISTER_SP in the map (the start of
 # JSP's data block, #369).  JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt,
 # _jsp_rottbl, at JSP's own addresses) must not be below the stack top.
-# Exits 1 on any failure.
+# A build without JSP (no REGISTER_SP and none of those tables: cpc-hello,
+# #374) keeps the firmware's stack, so only its start and load_limit are
+# checked.  Exits 1 on any failure.
 
 set -uo pipefail
 
@@ -33,10 +35,19 @@ err() { echo "  ERROR: $*"; fail=1; }
 
 HEAD=$( sym __head ) || exit 1
 END=$( sym __BSS_END_tail ) || exit 1
-JSP=$( sym REGISTER_SP 2>/dev/null ) || { echo "  ERROR: no symbol REGISTER_SP (the stack top) in $MAP"; exit 1; }
 
 [ "$HEAD" -eq "$ORG" ] || err "$( printf 'the program starts at $%04X, not at crt_org_code $%04X' "$HEAD" "$ORG" )"
 [ "$END" -le "$LIMIT" ] || err "$( printf 'the program ends at $%04X, past load_limit $%04X' "$END" "$LIMIT" )"
+
+if ! JSP=$( sym REGISTER_SP 2>/dev/null ); then
+    for t in _jsp_ftt _jsp_dtt _jsp_btt _jsp_rottbl; do
+        sym "$t" >/dev/null 2>&1 && err "no symbol REGISTER_SP (the stack top) in $MAP, but JSP's $t is there"
+    done
+    [ "$fail" -eq 0 ] || exit 1
+    printf '  OK: program $%04X-$%04X, %d bytes free below load_limit $%04X (no JSP: the firmware stack)\n' \
+        "$HEAD" $(( END - 1 )) $(( LIMIT - END )) "$LIMIT"
+    exit 0
+fi
 [ "$END" -le $(( JSP - STACK )) ] || err "$( printf 'the program ends at $%04X, inside the %d bytes of stack below $%04X' "$END" "$STACK" "$JSP" )"
 for t in _jsp_ftt _jsp_dtt _jsp_btt _jsp_rottbl; do
     A=$( sym "$t" ) || { fail=1; continue; }

@@ -570,6 +570,13 @@ vcpc( 'B-23 cpc-flat program past load_limit', { 'main.map' => sub { s/\$66E3/\$
 vcpc( 'B-23 cpc-flat JSP table below the stack top', { 'main.map' => sub { s/\$BA00/\$9000/ } }, 'B-23' );
 vcpc( 'B-23 cpc-flat no REGISTER_SP', { 'main.map' => sub { s/^REGISTER_SP.*\n//m } }, 'B-20', 'B-23' );
 vcpc( 'B-23 cpc-flat no main.map', { 'main.map' => undef }, 'B-20', 'B-23' );
+{
+    # a build without JSP (cpc-hello, #374): no REGISTER_SP, no JSP tables
+    my $dir = tree( \%tcpc, 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg } );
+    verdicts( 'B-23 cpc-flat without JSP', $dir, [ '-l', "$dir/build.log" ], want( [ qw( B-02 B-23 ) ] ) );
+    $dir = tree( \%tcpc, 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg; s/\$66E3/\$A700/ } );
+    verdicts( 'B-23 cpc-flat without JSP past load_limit', $dir, [ '-l', "$dir/build.log" ], want( [ qw( B-02 B-23 ) ], 'B-23' ) );
+}
 vcpc( 'B-20 cpc-flat jspdata row elsewhere', { 'mem.log' => sub { s/\$b0b3/\$a000/ } }, 'B-20' );
 vcpc( 'B-20 cpc-flat ZX report', { 'mem.log' => $mem }, 'B-20' );
 vcpc( 'B-02 cpc-flat new warning', { 'build.log' => sub { $_ .= "engine/src/gfx_jsp.c:3: warning 158: overflow in implicit constant conversion\n" } }, 'B-02' );

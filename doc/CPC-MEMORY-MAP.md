@@ -104,6 +104,17 @@ base address below comes from `memory_map.cpc_banked` in
 `etc/rage1-config.yml` (`-D` to the engine via `Makefile-cpc-banked`, `-B`/`-C`
 to datagen via the top-level `Makefile`).
 
+**Since JSP v0.4.0 (#374)** the JSP tables are no longer in page B: JSP
+places them itself (its `lib/jsp_data.c` takes no address override since
+v0.3.0, so the `-D` overrides broke the link), packed for the built mode at
+the top of page C, `0xB0B3-0xBFFF` in `1_MONO`. A JSP build's stack top is
+their start (`JSP_REGISTER_SP`, `Makefile.common`, as on cpc-flat), not
+`0xBF00`; the `jsp_data` and `register_sp` keys are gone from
+`memory_map.cpc_banked`. Page C is then: DSBUF `0x8000-0x97FF`, BSS from
+`0x9800`, the stack down from `0xB0B3`, JSP's tables. This builds; it has not
+been run on cap32. The JSPBUF rows and the `0xBF00` stack below describe the
+older map.
+
 ```
         page A (RAM0, always mapped)
 0x0000 ┌────────────────────────────────────────────────┐
@@ -178,11 +189,11 @@ to datagen via the top-level `Makefile`).
   overruns BSS, so datagen's `BUILD_MAX_DATASET_SIZE` must stay <= 6 KB
   (no build-time check yet). `page_c_data_base` / `banked_dataset_base` are
   tunable per game.
-- **`REGISTER_SP` is set in two places**: `memory_map.cpc_banked.register_sp`
-  (passed as `-pragma-define:REGISTER_SP` through `JSP_CPC_CFLAGS`) and
-  `#pragma output REGISTER_SP` in `zpragma-cpc-banked.inc`. Both are `0xBF00`;
-  change both together (the `-pragma-define` from the config wins when
-  `JSP_CPC_CFLAGS` is set; the zpragma value applies otherwise).
+- **`REGISTER_SP` is set in two places**: the start of JSP's tables (passed
+  as `-pragma-define:REGISTER_SP` through `JSP_CPC_CFLAGS`, #374) and
+  `#pragma output REGISTER_SP` in `zpragma-cpc-banked.inc` (`0xBF00`). The
+  `-pragma-define` wins when `JSP_CPC_CFLAGS` is set (a JSP build); the
+  zpragma value applies otherwise (`cpc-hello-banked`).
 - **Open point**: the stack (and BSS, if it grows past `0xA6FF`) lies inside the
   firmware/AMSDOS reserved area `0xA700-0xBFFF` (HIMEM `&A6FB`). This map drew
   on cap32 regardless; the reorder that moved them below it is the one that
