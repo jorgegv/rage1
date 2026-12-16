@@ -57,6 +57,15 @@ UPDATE_REFS=${UPDATE_REFS:-0}
 
 rc=0
 n=0
+# what tests/lib/cap32.sh needs, checked before any build: a host without
+# Caprice32 or Xvfb fails now, not after a CPC build
+CAP32DIR="${CAP32DIR:-$HOME/src/cpc/caprice32}"
+for f in "$CAP32DIR/cap32" "$CAP32DIR/cap32.cfg"; do
+    if [ ! -e "$f" ]; then tl_err "missing $f (set CAP32DIR to the Caprice32 install)"; exit 1; fi
+done
+for bin in Xvfb xdotool; do
+    if ! command -v "$bin" >/dev/null; then tl_err "missing tool: $bin"; exit 1; fi
+done
 for id in ${ONLY//,/ }; do
     if [ ! -f "$TESTS/${id#C-}/test.conf" ]; then tl_err "ONLY: no tier C test $id"; rc=1; fi
 done
