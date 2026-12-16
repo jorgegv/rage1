@@ -30,6 +30,8 @@ use utf8;
 use Exporter 'import';
 our @EXPORT_OK = qw( dispatch_png_asset_handling );
 
+use RAGE::Datagen::BuildFeatures qw( cpc_mode );
+
 # A3-1: per-platform dispatch seam for PNG-driven BTile / sprite asset
 # handling.  Both ZX and CPC route the parse-time PNG work through the shared
 # RAGE::PNGFileUtils 1bpp pipeline; the platform-specific per-cell repacking
@@ -46,8 +48,9 @@ our @EXPORT_OK = qw( dispatch_png_asset_handling );
 #
 # Dispatch keys:
 #   /^zx/   — route to existing RAGE::PNGFileUtils:: subs.
-#   /^cpc/  — MONO: same route as ZX (shared 1bpp UDG bytes, §5.9).
-#             FULL-COLOR: unsupported (die) since R10.
+#   /^cpc/  — CPC_MODE 1_MONO: the ZX route.  Other modes: MONO colour mode,
+#             same route as ZX (shared 1bpp UDG bytes, §5.9); FULL-COLOR
+#             unsupported (die) since R10.
 #   default — die: "Unknown platform '<name>'".
 sub dispatch_png_asset_handling {
     my ( $ctx, $platform, $fn, @args ) = @_;
@@ -57,7 +60,9 @@ sub dispatch_png_asset_handling {
     defined( $fn ) or
         die "dispatch_png_asset_handling: function name is undefined\n";
 
-    if ( $platform =~ /^zx/ ) {
+    # CPC_MODE 1_MONO (#343): JSP draws the ZX 1 bpp cells, so the PNG
+    # assets take the ZX route
+    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) eq '1_MONO' ) ) {
         # ZX branch: thin pass-through to the PNG-utility subs
         # provided by RAGE::PNGFileUtils.  Note the module declares
         # no `package` of its own, so its subs are installed into

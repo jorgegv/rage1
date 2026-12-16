@@ -28,12 +28,13 @@ use utf8;
 use RAGE::AssetBackend::ZX;
 use RAGE::AssetBackend::CPCMode1;
 
-# create( platform => 'zx' | 'cpc' ) -> backend object.
-# (CPC currently = mode 1; when more CPC modes land this dispatches on mode.)
+# create( platform => 'zx' | 'cpc', cpc_mode => <CPC_MODE> ) -> backend object.
+# CPC_MODE 1_MONO (#343) draws the ZX 1 bpp cells on mode 1, so it gets the
+# ZX backend; any other CPC mode gets the mode 1 backend.
 sub create {
     my ( $class, %opt ) = @_;
     my $platform = $opt{'platform'} || 'zx';
-    if ( $platform eq 'cpc' ) {
+    if ( $platform eq 'cpc' and ( $opt{'cpc_mode'} // '' ) ne '1_MONO' ) {
         return RAGE::AssetBackend::CPCMode1->new( %opt );
     }
     return RAGE::AssetBackend::ZX->new( %opt );

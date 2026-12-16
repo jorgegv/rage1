@@ -7,6 +7,8 @@
 #   -mode-1mono     CPC_MODE 1_MONO gives the same output as no CPC_MODE
 #   -mode-bad       any other CPC_MODE fails with file and line
 #   -mode-zx        CPC_MODE on a ZX game changes nothing
+#   -mono-cells     a CPC 1_MONO game has the ZX game's output but for
+#                   features.h: the same 1 bpp BTile and sprite cells (#343)
 
 use strict;
 use warnings;
@@ -56,6 +58,11 @@ ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
     my $mode = run_ok( "$name (CPC_MODE 1_MONO)", game( 0, 'CPC_MODE 1_MONO' ) );
     my $diff = gen_diff( $zx->{gen}, $mode->{gen} );
     ok( !defined( $diff ), "$name: same output as no CPC_MODE" ) or diag( $diff );
+
+    $name = 'T-datagen-21-mono-cells';
+    unlink( "$zx->{gen}/features.h", "$cpc->{gen}/features.h" ) == 2 or die "unlink features.h: $!\n";
+    $diff = gen_diff( $zx->{gen}, $cpc->{gen} );
+    ok( !defined( $diff ), "$name: same output as the ZX game but for features.h" ) or diag( $diff );
 }
 
 done_testing();
