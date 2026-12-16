@@ -76,6 +76,53 @@ struct input_udk_s {
 
 ////////////////////////////////////////////////////////////////////////////////
 //
+// Key names for game code (#356): INPUT_KEY_* is the backend scancode of a
+// key, the same on every platform by name.  Compare it with the value of
+// input_capture_scancode() or pass it to input_key_pressed().
+//
+////////////////////////////////////////////////////////////////////////////////
+
+#define INPUT_KEY_0                   IN_KEY_SCANCODE_0
+#define INPUT_KEY_1                   IN_KEY_SCANCODE_1
+#define INPUT_KEY_2                   IN_KEY_SCANCODE_2
+#define INPUT_KEY_3                   IN_KEY_SCANCODE_3
+#define INPUT_KEY_4                   IN_KEY_SCANCODE_4
+#define INPUT_KEY_5                   IN_KEY_SCANCODE_5
+#define INPUT_KEY_6                   IN_KEY_SCANCODE_6
+#define INPUT_KEY_7                   IN_KEY_SCANCODE_7
+#define INPUT_KEY_8                   IN_KEY_SCANCODE_8
+#define INPUT_KEY_9                   IN_KEY_SCANCODE_9
+#define INPUT_KEY_A                   IN_KEY_SCANCODE_a
+#define INPUT_KEY_B                   IN_KEY_SCANCODE_b
+#define INPUT_KEY_C                   IN_KEY_SCANCODE_c
+#define INPUT_KEY_D                   IN_KEY_SCANCODE_d
+#define INPUT_KEY_E                   IN_KEY_SCANCODE_e
+#define INPUT_KEY_F                   IN_KEY_SCANCODE_f
+#define INPUT_KEY_G                   IN_KEY_SCANCODE_g
+#define INPUT_KEY_H                   IN_KEY_SCANCODE_h
+#define INPUT_KEY_I                   IN_KEY_SCANCODE_i
+#define INPUT_KEY_J                   IN_KEY_SCANCODE_j
+#define INPUT_KEY_K                   IN_KEY_SCANCODE_k
+#define INPUT_KEY_L                   IN_KEY_SCANCODE_l
+#define INPUT_KEY_M                   IN_KEY_SCANCODE_m
+#define INPUT_KEY_N                   IN_KEY_SCANCODE_n
+#define INPUT_KEY_O                   IN_KEY_SCANCODE_o
+#define INPUT_KEY_P                   IN_KEY_SCANCODE_p
+#define INPUT_KEY_Q                   IN_KEY_SCANCODE_q
+#define INPUT_KEY_R                   IN_KEY_SCANCODE_r
+#define INPUT_KEY_S                   IN_KEY_SCANCODE_s
+#define INPUT_KEY_T                   IN_KEY_SCANCODE_t
+#define INPUT_KEY_U                   IN_KEY_SCANCODE_u
+#define INPUT_KEY_V                   IN_KEY_SCANCODE_v
+#define INPUT_KEY_W                   IN_KEY_SCANCODE_w
+#define INPUT_KEY_X                   IN_KEY_SCANCODE_x
+#define INPUT_KEY_Y                   IN_KEY_SCANCODE_y
+#define INPUT_KEY_Z                   IN_KEY_SCANCODE_z
+#define INPUT_KEY_SPACE               IN_KEY_SCANCODE_SPACE
+#define INPUT_KEY_ENTER               IN_KEY_SCANCODE_ENTER
+
+////////////////////////////////////////////////////////////////////////////////
+//
 // HAL macros that resolve to z88dk entry points (preprocessor-only, no
 // runtime cost).
 //

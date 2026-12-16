@@ -125,6 +125,16 @@ input_scancode_t input_lookup_key( uint8_t ascii );
 // keyboard and blocks until a key is detected.
 input_scancode_t input_capture_scancode( void ) __z88dk_fastcall;
 
+// The seam for game code (#356): a game's own sources (menus, intro, end
+// screens) use only these, and so compile for ZX and CPC alike:
+//   - input_wait_key(), input_wait_nokey(), input_pause( ms ): waits (ZX:
+//     z88dk's in_wait_key / in_wait_nokey / in_pause);
+//   - INPUT_KEY_0..9, INPUT_KEY_A..Z, INPUT_KEY_SPACE, INPUT_KEY_ENTER: key
+//     names, as backend scancodes (rage1/input_zx.h, rage1/input_cpc.h);
+//   - gfx_set_border( colour ) (rage1/gfx.h) for the border;
+//   - rage1/platform.h instead of <arch/spectrum.h> for INK_* / PAPER_* /
+//     BRIGHT.
+
 ////////////////////////////////////////////////////////////////////////////////
 //
 // Per-backend wrapper headers. ZX is the only backend at IN3; the

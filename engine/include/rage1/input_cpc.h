@@ -140,6 +140,53 @@ struct input_udk_s {
 #define KBD_DEFAULT_FIRE              ' '
 
 ////////////////////////////////////////////////////////////////////////////////
+// Key names for game code (#356): INPUT_KEY_* is the cpct_keyID of a key, the
+// same on every platform by name (rage1/input_zx.h has the ZX ones).  Compare
+// it with the value of input_capture_scancode() or pass it to
+// input_key_pressed().  Values from cpctelera src/keyboard/keyboard.h;
+// INPUT_KEY_ENTER is the big Return key.
+////////////////////////////////////////////////////////////////////////////////
+
+#define INPUT_KEY_0                  0x0104
+#define INPUT_KEY_1                  0x0108
+#define INPUT_KEY_2                  0x0208
+#define INPUT_KEY_3                  0x0207
+#define INPUT_KEY_4                  0x0107
+#define INPUT_KEY_5                  0x0206
+#define INPUT_KEY_6                  0x0106
+#define INPUT_KEY_7                  0x0205
+#define INPUT_KEY_8                  0x0105
+#define INPUT_KEY_9                  0x0204
+#define INPUT_KEY_A                  0x2008
+#define INPUT_KEY_B                  0x4006
+#define INPUT_KEY_C                  0x4007
+#define INPUT_KEY_D                  0x2007
+#define INPUT_KEY_E                  0x0407
+#define INPUT_KEY_F                  0x2006
+#define INPUT_KEY_G                  0x1006
+#define INPUT_KEY_H                  0x1005
+#define INPUT_KEY_I                  0x0804
+#define INPUT_KEY_J                  0x2005
+#define INPUT_KEY_K                  0x2004
+#define INPUT_KEY_L                  0x1004
+#define INPUT_KEY_M                  0x4004
+#define INPUT_KEY_N                  0x4005
+#define INPUT_KEY_O                  0x0404
+#define INPUT_KEY_P                  0x0803
+#define INPUT_KEY_Q                  0x0808
+#define INPUT_KEY_R                  0x0406
+#define INPUT_KEY_S                  0x1007
+#define INPUT_KEY_T                  0x0806
+#define INPUT_KEY_U                  0x0405
+#define INPUT_KEY_V                  0x8006
+#define INPUT_KEY_W                  0x0807
+#define INPUT_KEY_X                  0x8007
+#define INPUT_KEY_Y                  0x0805
+#define INPUT_KEY_Z                  0x8008
+#define INPUT_KEY_SPACE              CPC_Key_Space
+#define INPUT_KEY_ENTER              CPC_Key_Return
+
+////////////////////////////////////////////////////////////////////////////////
 // Translated cpctelera keyboard primitives (engine/src/cpc/cpct_keyboard.asm).
 //
 // These are the real cpctelera C-ABI symbols, hand-translated sdas -> z80asm.

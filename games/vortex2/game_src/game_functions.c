@@ -8,14 +8,14 @@
 // 
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <arch/spectrum.h>
-#include <input.h>
+#include "rage1/platform.h"
 
 #include "rage1/screen.h"
 #include "rage1/map.h"
 #include "rage1/gfx.h"
 #include "rage1/game_state.h"
 #include "rage1/controller.h"
+#include "rage1/input.h"
 #include "rage1/audio.h"
 #include "rage1/btile.h"
 #include "rage1/flow.h"
@@ -99,9 +99,9 @@ void my_menu_screen(void) {
       }
    }
    gfx_update();
-   in_pause(100);
+   input_pause(100);
    audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
-   in_pause(500);
+   input_pause(500);
 
    // stop playing and reset the song
    audio_music_stop();
@@ -166,16 +166,16 @@ void my_intro_screen(void) {
 
    draw_text_box( &b1, "" );
    gfx_update();
-   in_pause( 100 );
+   input_pause( 100 );
 
    draw_text_box( &b2, "" );
    gfx_update();
-   in_pause( 100 );
+   input_pause( 100 );
 
    draw_text_box( &b3, "Get all items\r and kill all\r   enemies!" );
    gfx_update();
 
-   in_wait_key();
+   input_wait_key();
 
    // clear screen and exit
    gfx_clear_rect( &game_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
@@ -187,8 +187,8 @@ void my_game_end_screen(void) {
    gfx_update();
    audio_sfx_beeper_play( SOUND_GAME_WON );
 
-   in_wait_nokey();
-   in_wait_key();
+   input_wait_nokey();
+   input_wait_key();
 
    // clear screen and exit
    gfx_clear_rect( &game_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
@@ -200,8 +200,8 @@ void my_game_over_screen(void) {
    gfx_update();
    audio_sfx_beeper_play( SOUND_GAME_OVER );
 
-   in_wait_nokey();
-   in_wait_key();
+   input_wait_nokey();
+   input_wait_key();
 
    // clear screen and exit
    gfx_clear_rect( &game_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
