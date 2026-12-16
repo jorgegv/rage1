@@ -41,7 +41,7 @@ whole program (code, data and bss) and no firmware call is made after the
 startup moves the stack (z88dk's CPC startup makes its firmware calls before
 it).
 
-The map in `CPC_MODE` `1_MONO`, the only mode so far:
+The map in `CPC_MODE` `1_MONO` and `1` (JSP packs the same block for both):
 
 ```
 0x0000 ┌────────────────────────────────────────────────┐
@@ -84,6 +84,13 @@ in the program image or JSP's block depending on the mode and the program
 size, and its floats call the firmware, which JSP's block overwrites; so a
 CPC game must not use `malloc` nor floats, and neither links (no heap, no
 maths library).
+
+A build without JSP (`games/cpc-hello`) sets no stack top: z88dk's `+cpc`
+startup (`TAR__register_sp = -1`, `__register_sp` = `-1` in `main.map`)
+then keeps the stack the firmware's program start left, just below
+`0xC000` (SP `0xBFE8` in `main()`, measured in Caprice32, #377). The RAM
+from `load_limit` up stays the firmware's and AMSDOS's; `make mem` shows it
+as one `firmware` row, with no stack or JSP rows.
 
 ---
 

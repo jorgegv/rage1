@@ -140,7 +140,7 @@ memory_map:
   ##   (JSP)          JSP v0.4.0's tables, up to 0xBFFF, packed for the game's
   ##                  CPC_MODE: they start at JSP_CPC_DATA_START
   ##                  (external/jsp/include/jsp_config.h; 0xB0B3 in 1_MONO),
-  ##                  which Makefile-cpc-flat computes from JSP and builds with
+  ##                  which Makefile.common computes from JSP and builds with
   ##                  as the stack top, REGISTER_SP in main.map (the build
   ##                  checks that no table is below it)
   ##   0xC000-0xFFFF  screen
