@@ -6,7 +6,7 @@
 # cpc464:
 #   -mode-default   a CPC game without CPC_MODE defines CPC_MODE_1_MONO
 #   -mode-1mono     CPC_MODE 1_MONO gives the same output as no CPC_MODE
-#   -mode-bad       a CPC_MODE other than 1_MONO and 1 (T-datagen-23) fails
+#   -mode-bad       a CPC_MODE other than 1_MONO and 1 (T-datagen-24) fails
 #                   with file and line
 #   -mode-zx        CPC_MODE on a ZX game changes nothing
 #   -mono-cells     a CPC 1_MONO game has the ZX game's output but for

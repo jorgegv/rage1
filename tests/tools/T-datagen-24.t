@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-datagen-23: CPC_MODE 1, 4-colour mode 1 on the CPC: the palette
+# T-datagen-24: CPC_MODE 1, 4-colour mode 1 on the CPC: the palette
 # (CPC_PALETTE, or datagen's choice), the ZX colour map (CPC_COLOR_MAP), the
 # pens of BTile cells and sprites, 16-byte glyphs of a custom charset, and CPC
 # art in PNG (CPC_PNG_DATA) (doc/DATAGEN.md; #352, #353, #354)
@@ -122,7 +122,7 @@ my @block = ( '########', '#......#', '#.####.#', '#.#..#.#', '#.#..#.#', '#.###
 my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ###### ', '  ####  ', '   ##   ' );
 
 {
-    my $name = 'T-datagen-23-auto';
+    my $name = 'T-datagen-24-auto';
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1' ) );
     is_deeply( [ palette( $r ) ], [ '0,13,12,0', 1, 0 ], "$name: palette black, white, yellow, black; text pen 1 on 0" );
     is( inks( $r ), '0x14,0x00,0x1e,0x14', "$name: gate array inks of the palette" );
@@ -131,7 +131,7 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
 }
 
 {
-    my $name = 'T-datagen-23-enemy';
+    my $name = 'T-datagen-24-enemy';
     my $t = game( 1, 'CPC_MODE 1' );
     add_lines( $t, 'map/Main.gdata', 'END_SCREEN',
         map { "ENEMY NAME=E$_->[0] SPRITE=Hero MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=100 INITX=50 INITY=50 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=1 COLOR=$_->[1] BOUNCE=1" }
@@ -142,7 +142,7 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
 }
 
 {
-    my $name = 'T-datagen-23-palette';
+    my $name = 'T-datagen-24-palette';
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'CPC_PALETTE 1, 24,20,6' ) );
     # white and black text both nearest blue (pen 0): white takes the
     # nearest pen of another colour, the lowest of 3 as near
@@ -153,7 +153,7 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
 }
 
 {
-    my $name = 'T-datagen-23-same-pen';
+    my $name = 'T-datagen-24-same-pen';
     # Block's yellow is nearest black, its paper: it takes blue, the
     # nearest pen of another colour; white text is nearest blue already
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'CPC_PALETTE 0,0,1,0' ) );
@@ -162,13 +162,13 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
 }
 
 {
-    my $name = 'T-datagen-23-map';
+    my $name = 'T-datagen-24-map';
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'WHITE FW=26', 'END_CPC_COLOR_MAP' ) );
     is_deeply( [ palette( $r ) ], [ '0,26,15,0', 1, 0 ], "$name: white is 26, yellow is 15" );
 }
 
 {
-    my $name = 'T-datagen-23-bad';
+    my $name = 'T-datagen-24-bad';
     my $msg = qr{CPC_PALETTE: build/game_data/game_config/Game\.gdata, line \d+: CPC_PALETTE must be 4 CPC firmware colours 0\.\.26};
     run_bad( "$name (3 colours)", game( 1, 'CPC_PALETTE 0,1,2' ), $msg );
     run_bad( "$name (colour 27)", game( 1, 'CPC_PALETTE 0,1,2,27' ), $msg );
@@ -184,7 +184,7 @@ sub charset_game {
     return $t;
 }
 {
-    my $name = 'T-datagen-23-charset';
+    my $name = 'T-datagen-24-charset';
     my $r = run_ok( $name, charset_game( 'CPC_MODE 1', 'CPC_PALETTE 0,1,2,3' ) );
     like( slurp( "$r->{gen}/game_data.c" ), qr{custom_charset\[ \( CUSTOM_CHARSET_MAX_CHAR - CUSTOM_CHARSET_MIN_CHAR \+ 1 \) \* 16 \]},
         "$name: 16 bytes per glyph" );
@@ -226,7 +226,7 @@ my $BT = 'FILE=game_data/png/art.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8';
 my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF00FF';
 
 {
-    my $name = 'T-datagen-23-png-btile';
+    my $name = 'T-datagen-24-png-btile';
     my $r = run_ok( $name, png_game( 1, $BT ) );
     # the art's colours count for the palette: black, white (DEFAULT_BG_ATTR),
     # then bright red and bright cyan (1 cell each, as bright white and
@@ -236,14 +236,14 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
 }
 
 {
-    my $name = 'T-datagen-23-png-sprite';
+    my $name = 'T-datagen-24-png-sprite';
     my $r = run_ok( $name, png_game( 1, undef, $SP ) );
     is_deeply( [ palette( $r ) ], [ '0,13,6,12', 1, 0 ], "$name: palette black, white, bright red, yellow (Block)" );
     is_deeply( sprite_bytes( $r ), m1_sprite( art_pens( 8, K => 0, W => 1, R => 2, M => undef ) ), "$name: Hero in the art's pens, magenta transparent" );
 }
 
 {
-    my $name = 'T-datagen-23-png-bad';
+    my $name = 'T-datagen-24-png-bad';
     run_bad( "$name (size)", png_game( 1, 'FILE=game_data/png/art.png XPOS=0 YPOS=0 WIDTH=16 HEIGHT=8' ),
         qr{BTile 'Block': CPC_PNG_DATA gives 16x8 pixels, it needs 8x8} );
     run_bad( "$name (MASKCOLOR)", png_game( 1, undef, $BT ),
@@ -255,7 +255,7 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
 }
 
 {
-    my $name = 'T-datagen-23-ignored';
+    my $name = 'T-datagen-24-ignored';
     my @colour = ( 'CPC_PALETTE 1,2,3,4', 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'END_CPC_COLOR_MAP' );
     foreach my $c ( [ 'ZX', 0, undef ], [ 'CPC 1_MONO', 1, '1_MONO' ] ) {
         my ( $what, $cpc, $mode ) = @$c;
