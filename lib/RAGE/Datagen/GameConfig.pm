@@ -38,6 +38,7 @@ use warnings;
 use utf8;
 
 use RAGE::Datagen::BuildFeatures qw( get_gfx_backend add_build_feature is_build_feature_enabled );
+use RAGE::Datagen::CpcColours qw( cpc_mode1 cpc_colours );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
@@ -350,6 +351,15 @@ EOF_FEATURES1
         push @{ $ctx->{h_build_features_lines} },
             sprintf( "\n#define CPC_SCREEN_POSITION_TOP\t%d\n#define CPC_SCREEN_POSITION_LEFT\t%d\n",
                 $pos->{'top'} // 0, $pos->{'left'} // 0 );
+    }
+
+    # CPC_MODE 1 (#352): the palette, gate array inks of pens 0..3, set by
+    # gfx_init
+    if ( cpc_mode1( $ctx ) ) {
+        my $c = cpc_colours( $ctx );
+        push @{ $ctx->{h_build_features_lines} },
+            sprintf( "\n// CPC_MODE 1 palette: firmware colours %s\n#define CPC_PALETTE_INKS\t%s\n",
+                join( ',', $c->palette() ), join( ',', map { sprintf( '0x%02x', $_ ) } $c->palette_hw_inks() ) );
     }
 
     push @{ $ctx->{h_build_features_lines} }, <<EOF_FEATURES2

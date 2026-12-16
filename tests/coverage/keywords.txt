@@ -47,9 +47,9 @@ BTILE        SEQUENCE           -                        T-datagen-01
 BTILE        SEQUENCE           NAME                     T-datagen-01
 BTILE        SEQUENCE           FRAMES                   T-datagen-01
 
-CPC_COLOR_MAP END_CPC_COLOR_MAP -                        ALLOWED  # CPC colour, used from task 3.3
+CPC_COLOR_MAP END_CPC_COLOR_MAP -                        T-datagen-23
 
-GAME_CONFIG  BEGIN_CPC_COLOR_MAP -                        ALLOWED  # CPC colour, used from task 3.3
+GAME_CONFIG  BEGIN_CPC_COLOR_MAP -                        T-datagen-23
 GAME_CONFIG  BINARY_DATA        -                        T-datagen-01
 GAME_CONFIG  BINARY_DATA        FILE                     T-datagen-01
 GAME_CONFIG  BINARY_DATA        OFFSET                   T-datagen-01
@@ -61,7 +61,7 @@ GAME_CONFIG  COLOR              -                        T-datagen-01
 GAME_CONFIG  COLOR              MODE                     T-datagen-01
 GAME_CONFIG  COLOR              GAMEAREA_ATTR            T-datagen-01
 GAME_CONFIG  CPC_MODE           -                        T-datagen-21
-GAME_CONFIG  CPC_PALETTE        -                        ALLOWED  # CPC colour, used from task 3.3
+GAME_CONFIG  CPC_PALETTE        -                        T-datagen-23
 GAME_CONFIG  CPC_SCREEN_POSITION -                       T-datagen-22
 GAME_CONFIG  CPC_SCREEN_POSITION TOP                     T-datagen-22
 GAME_CONFIG  CPC_SCREEN_POSITION LEFT                    T-datagen-22

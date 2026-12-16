@@ -28,9 +28,11 @@ use utf8;
 use RAGE::AssetBackend::ZX;
 use RAGE::AssetBackend::CPCMode1;
 
-# create( platform => 'zx' | 'cpc', cpc_mode => <CPC_MODE> ) -> backend object.
-# CPC_MODE 1_MONO (#343) draws the ZX 1 bpp cells on mode 1, so it gets the
-# ZX backend; any other CPC mode gets the mode 1 backend.
+# create( platform => 'zx' | 'cpc', cpc_mode => <CPC_MODE>, colours => <obj> )
+# -> backend object.  CPC_MODE 1_MONO (#343) draws the ZX 1 bpp cells on
+# mode 1, so it gets the ZX backend; any other CPC mode gets the mode 1
+# backend, which packs the pens of the game's colours when given them
+# (RAGE::Datagen::CpcColours, CPC_MODE 1, #352).
 sub create {
     my ( $class, %opt ) = @_;
     my $platform = $opt{'platform'} || 'zx';

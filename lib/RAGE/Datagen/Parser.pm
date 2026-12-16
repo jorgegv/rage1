@@ -36,6 +36,7 @@ use utf8;
 
 use RAGE::Datagen::ColorTokens qw( resolve_color_tokens );
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
+use RAGE::Datagen::CpcColours qw( is_color_map_key );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
@@ -947,25 +948,26 @@ sub read_input_data {
                     }
                     next;
                 }
-                # CPC_PALETTE — comma-separated CPC firmware colour indices.
-                # Drove the (R10-retired) cpct_img2tileset full-colour converter
-                # palette; the keyword is still accepted (parsed and stored) for
-                # backward compatibility but is currently inert.  CPC-only;
-                # ignored on ZX builds.  Per assets.md Q5 / §5.10.
+                # CPC_PALETTE (#352): the 4 CPC firmware colours (0..26) of
+                # pens 0..3 in CPC_MODE 1, comma-separated; ignored by
+                # CPC_MODE 1_MONO and on ZX builds
                 if ( $line =~ /^CPC_PALETTE\s+([\d,\s]+)$/ ) {
                     ( my $pal = $1 ) =~ s/\s+//g;   # strip whitespace
-                    $ctx->{game_config}->{'cpc_palette'} = $pal;
+                    my @fw = split( /,/, $pal, -1 );
+                    ( scalar( @fw ) == 4 and not grep { !/^\d+$/ or $_ > 26 } @fw ) or
+                        die "CPC_PALETTE: $file, line $current_line: CPC_PALETTE must be 4 CPC firmware colours 0..26, separated by commas\n";
+                    $ctx->{game_config}->{'cpc_palette'} = join( ',', map { $_ + 0 } @fw );
                     next;
                 }
                 # CPC_MODE (#342): the CPC video mode the game is built in,
                 # which selects JSP's mode flag and datagen's cell format on a
                 # CPC platform (1_MONO when not given, BuildFeatures::cpc_mode);
-                # ignored on ZX.  Only 1_MONO for now: mode 1 in two colours,
-                # drawn from the ZX 1 bpp cells.
+                # ignored on ZX.  1_MONO: mode 1 in two colours, drawn from
+                # the ZX 1 bpp cells; 1: mode 1 in 4 colours (#352)
                 if ( $line =~ /^CPC_MODE\s+(\w+)$/ ) {
                     my $mode = uc( $1 );
-                    if ( $mode ne '1_MONO' ) {
-                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO\n";
+                    if ( $mode ne '1_MONO' and $mode ne '1' ) {
+                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO or 1\n";
                     }
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
@@ -1315,6 +1317,8 @@ sub read_input_data {
                 }
                 if ( $line =~ /^(\w+)\s+FW=(\d+)$/ ) {
                     my ( $tok, $fw ) = ( uc( $1 ), $2 + 0 );
+                    is_color_map_key( $tok ) or
+                        die "CPC_COLOR_MAP: $file, line $current_line: $tok is not a ZX colour (BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, with or without BRIGHT_)\n";
                     if ( $fw < 0 or $fw > 26 ) {
                         die "CPC_COLOR_MAP: $file, line $current_line: FW must be a CPC firmware-colour number 0..26 (got $fw)\n";
                     }

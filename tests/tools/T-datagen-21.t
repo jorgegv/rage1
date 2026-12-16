@@ -6,7 +6,8 @@
 # cpc464:
 #   -mode-default   a CPC game without CPC_MODE defines CPC_MODE_1_MONO
 #   -mode-1mono     CPC_MODE 1_MONO gives the same output as no CPC_MODE
-#   -mode-bad       any other CPC_MODE fails with file and line
+#   -mode-bad       a CPC_MODE other than 1_MONO and 1 (T-datagen-23) fails
+#                   with file and line
 #   -mode-zx        CPC_MODE on a ZX game changes nothing
 #   -mono-cells     a CPC 1_MONO game has the ZX game's output but for
 #                   features.h: the same 1 bpp BTile and sprite cells (#343)
@@ -66,9 +67,9 @@ ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
 }
 
 {
-    my $r = run_datagen( game( 1, 'CPC_MODE 1' ) );
-    isnt( $r->{status}, 0, 'T-datagen-21-mode-bad: CPC_MODE 1 fails' );
-    like( $r->{err}, qr{CPC_MODE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE must be 1_MONO},
+    my $r = run_datagen( game( 1, 'CPC_MODE 2' ) );
+    isnt( $r->{status}, 0, 'T-datagen-21-mode-bad: CPC_MODE 2 fails' );
+    like( $r->{err}, qr{CPC_MODE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE must be 1_MONO or 1},
         'T-datagen-21-mode-bad: message names the file and line' );
 }
 

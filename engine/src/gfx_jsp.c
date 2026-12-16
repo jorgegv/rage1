@@ -26,9 +26,9 @@ static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 
 #ifdef GFX_JSP_CPC
 
-// CPC (JSP v0.3.0, #339).  Only CPC_MODE 1_MONO exists so far.
-#ifndef CPC_MODE1_MONO
-#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO only"
+// CPC (JSP v0.3.0, #339): CPC_MODE 1_MONO, and 1 (4 colours, #352)
+#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 )
+#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO and 1 only"
 #endif
 
 // JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them)
@@ -117,21 +117,34 @@ cpcf_end:
 }
 #pragma restore
 
+#ifdef CPC_MODE1
+// the gate array inks of pens 0-3 (CPC_PALETTE, or datagen's choice)
+static const uint8_t _cpc_palette[ 4 ] = { CPC_PALETTE_INKS };
+#endif
+
 // the whole CPC screen, in its own cells
 static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
 
-// Mode 1, and the two pens of CPC_MODE1_MONO from the game's default
+// Mode 1, and its pens: in CPC_MODE1_MONO the two from the game's default
 // attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
-// BRIGHT for both.  All set before the first redraw, which paints every cell
-// of the 40x25 grid (the whole visible screen, also the cells outside the
-// game's when CPC_SCREEN_POSITION moves it).
+// BRIGHT for both; in CPC_MODE1 the 4 of the game's palette.  All set
+// before the first redraw, which paints every cell of the 40x25 grid (the
+// whole visible screen, also the cells outside the game's when
+// CPC_SCREEN_POSITION moves it).
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
+#ifndef CPC_MODE1
     uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
+#endif
     uint8_t ch;
     (void) bg_char;
     cpct_setVideoMode( 1 );
+#ifdef CPC_MODE1
+    for ( ch = 0; ch < 4; ch++ )
+        cpct_setPALColour( ch, _cpc_palette[ ch ] );
+#else
     cpct_setPALColour( 0, _cpc_ink[ bright + ( ( bg_attr >> 3 ) & 0x07 ) ] );
     cpct_setPALColour( 1, _cpc_ink[ bright + ( bg_attr & 0x07 ) ] );
+#endif
     gfx_set_border( GFX_BLACK );
     jsp_init( (uint8_t *)_blank_tile, bg_attr );
     _cpc_copy_rom_font( cpct_mode_rom_status );

@@ -48,7 +48,7 @@ use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 #
 # Dispatch keys:
 #   /^zx/   — route to existing RAGE::PNGFileUtils:: subs.
-#   /^cpc/  — CPC_MODE 1_MONO: the ZX route.  Other modes: MONO colour mode,
+#   /^cpc/  — CPC_MODE 1_MONO and 1: the ZX route.  Other modes: MONO colour mode,
 #             same route as ZX (shared 1bpp UDG bytes, §5.9); FULL-COLOR
 #             unsupported (die) since R10.
 #   default — die: "Unknown platform '<name>'".
@@ -61,8 +61,12 @@ sub dispatch_png_asset_handling {
         die "dispatch_png_asset_handling: function name is undefined\n";
 
     # CPC_MODE 1_MONO (#343): JSP draws the ZX 1 bpp cells, so the PNG
-    # assets take the ZX route
-    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) eq '1_MONO' ) ) {
+    # assets take the ZX route.  CPC_MODE 1 (#352) takes it too: the ZX
+    # pixels and attributes are packed in the pens of their colours later,
+    # by the mode 1 asset backend.  The mode is read here while the .gdata
+    # files are parsed, maybe before an overlay sets it: both modes route
+    # the same way, so that does not matter
+    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^1(_MONO)?$/ ) ) {
         # ZX branch: thin pass-through to the PNG-utility subs
         # provided by RAGE::PNGFileUtils.  Note the module declares
         # no `package` of its own, so its subs are installed into

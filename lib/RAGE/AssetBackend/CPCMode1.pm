@@ -42,20 +42,35 @@ sub bytes_per_cell {
 # Compile a BTile's ASCII PIXELS into per-cell CPC mode-1 byte arrays
 # (16 bytes/cell, graph-only, column-major pixel-cell), row-major per frame —
 # the JSP_CELL_BYTES layout jsp_draw_background_tile expects.  Returns an
-# arrayref of per-cell byte arrays.  2-colour (pen 0 = bg, pen 1 = fg); btiles
-# carry no mask.
+# arrayref of per-cell byte arrays; btiles carry no mask.  Without colours
+# (new( colours => ... )), 2-colour: pen 0 = bg, pen 1 = fg.  With the game's
+# colours (CPC_MODE 1, #352): each cell's set pixels in the pen of its ink and
+# clear ones in the pen of its paper.
 sub btile_cell_bytes {
     my ( $self, $tile ) = @_;
     my $rows   = $tile->{'rows'};
     my $cols   = $tile->{'cols'};
     my $frames = $tile->{'frames'} || 1;
     my $mode   = $self->{'mode'};
+    my $colours = $self->{'colours'};
     my $cellbytes = $self->bytes_per_cell();
     my @pixel_bytes;
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
-        my @pix = map { _collapse( $_ ) }
-            @{ $tile->{'pixels'} }[ ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 ) ];
-        my ( $pen, $transp ) = RAGE::CPCGfx::grids_from_ascii( \@pix, undef );
+        my @lines = ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 );
+        my @pix = map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
+        my ( $pen, $transp );
+        if ( $colours ) {
+            my @attrs = @{ $tile->{'attr'} || $tile->{'png_attr'} }[ ( $frm * $rows * $cols ) .. ( ( $frm + 1 ) * $rows * $cols - 1 ) ];
+            my @cell_pens = map { [ $colours->attr_pens( $_ ) ] } @attrs;
+            $pen = [ map {
+                my $y = $_;
+                my @pc = split( //, $pix[ $y ] );
+                [ map { $cell_pens[ int( $y / 8 ) * $cols + int( $_ / 8 ) ][ $pc[ $_ ] eq '#' ? 0 : 1 ] } 0 .. $#pc ]
+            } 0 .. $#pix ];
+            $transp = [];
+        } else {
+            ( $pen, $transp ) = RAGE::CPCGfx::grids_from_ascii( \@pix, undef );
+        }
         my $bytes = RAGE::CPCGfx::tile_bytes( $pen, $transp, $cols, $rows, $mode );
         foreach my $c ( 0 .. ( $rows * $cols - 1 ) ) {
             push @pixel_bytes, [ @{ $bytes }[ ( $c * $cellbytes ) .. ( ( $c + 1 ) * $cellbytes - 1 ) ] ];
@@ -82,6 +97,7 @@ sub sprite_frame_data {
     my $cols   = $sprite->{'cols'};
     my $frames = $sprite->{'frames'};
     my $mode   = $self->{'mode'};
+    my $colours = $self->{'colours'};
 
     my @data;
     my @frame_offsets;
@@ -89,11 +105,15 @@ sub sprite_frame_data {
 
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
         # this frame's PIXELS/MASK rows (rows*8 lines), collapsed to 1 char/px
-        my @pix = map { _collapse( $_ ) }
-            @{ $sprite->{'pixels'} }[ ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 ) ];
-        my @msk = map { _collapse( $_ ) }
-            @{ $sprite->{'mask'} }[ ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 ) ];
+        my @lines = ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 );
+        my @pix = map { _collapse( $_ ) } @{ $sprite->{'pixels'} }[ @lines ];
+        my @msk = map { _collapse( $_ ) } @{ $sprite->{'mask'} }[ @lines ];
         my ( $pen, $transp ) = RAGE::CPCGfx::grids_from_ascii( \@pix, \@msk );
+        # CPC_MODE 1 (#352): set pixels in the sprite's pen, clear ones pen 0
+        if ( $colours ) {
+            my $sp = $colours->sprite_pen( $sprite );
+            $pen = [ map { [ map { $_ ? $sp : 0 } @$_ ] } @$pen ];
+        }
         my $bytes = RAGE::CPCGfx::sprite_frame_bytes(
             $pen, $transp, $cols, $rows, $mode,
             mask => 1, extra_top => 1, extra_bottom => 1 );

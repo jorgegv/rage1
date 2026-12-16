@@ -1,0 +1,219 @@
+package RAGE::Datagen::CpcColours;
+
+################################################################################
+##
+## RAGE1 - Retro Adventure Game Engine, release 1
+## (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+##
+## This code is published under a GNU GPL license version 3 or later.  See
+## LICENSE file in the distribution for details.
+##
+################################################################################
+##
+## RAGE::Datagen::CpcColours — the colours of a CPC_MODE 1 game (#352): its
+## palette of 4 CPC firmware colours, and the pens the ZX colours of its
+## BTiles, sprites and text are drawn in (doc/DATAGEN.md, CPC_MODE).
+##
+##   my $c = cpc_colours( $ctx );          # built once, after parsing
+##   my ( $ink_pen, $paper_pen ) = $c->attr_pens( 'INK_RED | PAPER_BLACK' );
+##
+## ZX colour -> CPC firmware colour: the game's CPC_COLOR_MAP, else the table
+## below.  Firmware colour -> pen: its entry in the palette, else the nearest
+## palette colour.  The palette is CPC_PALETTE, else the automatic one: pen 0
+## the paper and pen 1 the ink of DEFAULT_BG_ATTR, pens 2 and 3 the other
+## colours the BTiles and sprites use most.
+##
+################################################################################
+
+use strict;
+use warnings;
+use utf8;
+
+use RAGE::Datagen::BuildFeatures qw( cpc_mode );
+
+use Exporter 'import';
+our @EXPORT_OK = qw( cpc_mode1 cpc_colours is_color_map_key );
+
+my @zx_names = qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE );
+my %zx_index = map { $zx_names[ $_ ] => $_ } 0 .. 7;
+
+# the firmware colours of the ZX colours 0..7, without and with BRIGHT
+my @fw_normal = ( 0, 1, 3, 4, 9, 10, 12, 13 );
+my @fw_bright = ( 0, 2, 6, 8, 18, 20, 24, 26 );
+
+# gate array (hardware) ink number of each firmware colour 0..26
+my @fw_to_hw = (
+    0x14, 0x04, 0x15, 0x1C, 0x18, 0x1D, 0x0C, 0x05, 0x0D,
+    0x16, 0x06, 0x17, 0x1E, 0x00, 0x1F, 0x0E, 0x07, 0x0F,
+    0x12, 0x02, 0x13, 0x1A, 0x19, 0x1B, 0x0A, 0x03, 0x0B,
+);
+
+# the CPC_COLOR_MAP keys: the ZX colour names, alone or with BRIGHT_
+sub is_color_map_key {
+    my $k = shift;
+    $k =~ s/^BRIGHT_//;
+    return exists( $zx_index{ $k } );
+}
+
+# firmware colour n is 9 G + 3 R + B, each level 0..2
+sub _levels {
+    my $fw = shift;
+    return ( int( $fw / 3 ) % 3, int( $fw / 9 ), $fw % 3 );    # R, G, B
+}
+
+# ( ink, paper, bright ) of a ZX attribute written as in .gdata: INK_<colour>,
+# PAPER_<colour>, BRIGHT and FLASH joined by '|', or a number
+sub zx_attr {
+    my $expr = shift;
+    my ( $ink, $paper, $bright ) = ( 0, 0, 0 );
+    foreach my $t ( split( /\|/, $expr ) ) {
+        $t =~ s/^\s+|\s+$//g;
+        if    ( $t =~ /^INK_(\w+)$/   and exists( $zx_index{ $1 } ) ) { $ink   = $zx_index{ $1 }; }
+        elsif ( $t =~ /^PAPER_(\w+)$/ and exists( $zx_index{ $1 } ) ) { $paper = $zx_index{ $1 }; }
+        elsif ( $t eq 'BRIGHT' ) { $bright = 1; }
+        elsif ( $t eq 'FLASH' or $t eq '' ) { }
+        elsif ( $t =~ /^(0x[0-9a-f]+|\d+)$/i ) {
+            my $v = ( $t =~ /^0x/i ) ? hex( $t ) : $t;
+            $ink   |= $v & 7;
+            $paper |= ( $v >> 3 ) & 7;
+            $bright = 1 if $v & 0x40;
+        }
+        else { die "CPC_MODE 1: cannot read the colours of the attribute '$expr' ('$t')\n"; }
+    }
+    return ( $ink, $paper, $bright );
+}
+
+# true for a game built for a CPC platform in CPC_MODE 1
+sub cpc_mode1 {
+    my $ctx = shift;
+    return ( ( $ctx->{game_config}{'platform'} // '' ) =~ /^cpc/ and cpc_mode( $ctx ) eq '1' );
+}
+
+# cpc_colours( $ctx ): the game's colours, built the first time it is called
+# (once all the .gdata files are read, so that overlays count)
+sub cpc_colours {
+    my $ctx = shift;
+    $ctx->{'cpc_colours'} //= __PACKAGE__->_new( $ctx );
+    return $ctx->{'cpc_colours'};
+}
+
+sub _new {
+    my ( $class, $ctx ) = @_;
+    my $self = bless { ctx => $ctx, map => $ctx->{game_config}{'cpc_color_map'} // {} }, $class;
+
+    my ( $ink, $paper, $bright ) = zx_attr( $ctx->{game_config}{'default_bg_attr'} // '0' );
+    $self->{'bg_ink_fw'}   = $self->fw_of_zx( $ink, $bright );
+    $self->{'bg_paper_fw'} = $self->fw_of_zx( $paper, $bright );
+
+    # each sprite's colour: the one most of the enemies drawn with it have
+    # (the first of them on a tie), else DEFAULT_BG_ATTR's ink
+    my ( %count, %first );
+    my $n = 0;
+    foreach my $screen ( @{ $ctx->{all_screens} } ) {
+        foreach my $e ( @{ $screen->{'enemies'} || [] } ) {
+            next if not defined( $e->{'color'} );
+            my ( $i, undef, $b ) = zx_attr( $e->{'color'} );
+            my $fw = $self->fw_of_zx( $i, $b );
+            $count{ $e->{'sprite'} }{ $fw }++;
+            $first{ $e->{'sprite'} }{ $fw } //= $n++;
+        }
+    }
+    foreach my $s ( @{ $ctx->{all_sprites} } ) {
+        my $c = $count{ $s->{'name'} };
+        $s->{'cpc_ink_fw'} = $c
+            ? ( sort { $c->{ $b } <=> $c->{ $a } or $first{ $s->{'name'} }{ $a } <=> $first{ $s->{'name'} }{ $b } } keys %$c )[0]
+            : $self->{'bg_ink_fw'};
+    }
+
+    if ( defined( $ctx->{game_config}{'cpc_palette'} ) ) {
+        $self->{'palette'} = [ split( /,/, $ctx->{game_config}{'cpc_palette'} ) ];
+    } else {
+        $self->{'palette'} = $self->_auto_palette();
+    }
+    return $self;
+}
+
+# pen 0 DEFAULT_BG_ATTR's paper, pen 1 its ink, then the colours used in most
+# 8x8 cells of BTiles and sprites (the lower firmware number on a tie); pens
+# left over repeat pen 0
+sub _auto_palette {
+    my $self = shift;
+    my $ctx = $self->{'ctx'};
+    my %cells;
+    my $mono_attr = ( lc( $ctx->{game_config}{'color'}{'mode'} // 'full' ) eq 'mono' )
+        ? $ctx->{game_config}{'color'}{'gamearea_attr'} : undef;
+    foreach my $t ( @{ $ctx->{all_btiles} } ) {
+        foreach my $attr ( @{ $t->{'attr'} || $t->{'png_attr'} || [] } ) {
+            my ( $i, $p, $b ) = zx_attr( $mono_attr // $attr );
+            $cells{ $self->fw_of_zx( $i, $b ) }++;
+            $cells{ $self->fw_of_zx( $p, $b ) }++;
+        }
+    }
+    foreach my $s ( @{ $ctx->{all_sprites} } ) {
+        $cells{ $s->{'cpc_ink_fw'} } += $s->{'rows'} * $s->{'cols'} * $s->{'frames'};
+    }
+    my @pal = ( $self->{'bg_paper_fw'} );
+    foreach my $fw ( $self->{'bg_ink_fw'}, sort { $cells{ $b } <=> $cells{ $a } or $a <=> $b } keys %cells ) {
+        push @pal, $fw if @pal < 4 and not grep { $_ == $fw } @pal;
+    }
+    push @pal, $pal[0] while @pal < 4;
+    return \@pal;
+}
+
+# the firmware colour of ZX colour 0..7, with BRIGHT if $bright
+sub fw_of_zx {
+    my ( $self, $c, $bright ) = @_;
+    my $key = ( $bright ? 'BRIGHT_' : '' ) . $zx_names[ $c ];
+    return $self->{'map'}{ $key } // ( $bright ? $fw_bright[ $c ] : $fw_normal[ $c ] );
+}
+
+sub palette { return @{ $_[0]->{'palette'} }; }
+
+# the gate array inks of the 4 pens
+sub palette_hw_inks { return map { $fw_to_hw[ $_ ] } @{ $_[0]->{'palette'} }; }
+
+# the pen of a firmware colour: its palette entry, else the nearest palette
+# colour (the lower pen on a tie), leaving out the pens of colour $not if
+# given (undef if every pen has that colour)
+sub pen_of_fw {
+    my ( $self, $fw, $not ) = @_;
+    my @pal = @{ $self->{'palette'} };
+    my ( $best, $bestd );
+    my @c = _levels( $fw );
+    foreach my $p ( 0 .. $#pal ) {
+        next if defined( $not ) and $pal[ $p ] == $not;
+        my @q = _levels( $pal[ $p ] );
+        my $d = ( $c[0] - $q[0] ) ** 2 + ( $c[1] - $q[1] ) ** 2 + ( $c[2] - $q[2] ) ** 2;
+        ( $best, $bestd ) = ( $p, $d ) if not defined( $bestd ) or $d < $bestd;
+    }
+    return $best;
+}
+
+# ( ink pen, paper pen ) of two firmware colours: when they are different
+# colours but fall on the same pen, the ink takes the nearest other pen, so
+# that the shape stays visible
+sub _pens {
+    my ( $self, $ink_fw, $paper_fw ) = @_;
+    my $pp = $self->pen_of_fw( $paper_fw );
+    my $ip = $self->pen_of_fw( $ink_fw );
+    $ip = $self->pen_of_fw( $ink_fw, $self->{'palette'}[ $pp ] ) // $ip if $ip == $pp and $ink_fw != $paper_fw;
+    return ( $ip, $pp );
+}
+
+# ( ink pen, paper pen ) of a BTile cell with ZX attribute $attr (in a game
+# with COLOR MODE=MONO, the GAMEAREA_ATTR)
+sub attr_pens {
+    my ( $self, $attr ) = @_;
+    my $gc = $self->{'ctx'}{game_config};
+    $attr = $gc->{'color'}{'gamearea_attr'} if lc( $gc->{'color'}{'mode'} // 'full' ) eq 'mono';
+    my ( $i, $p, $b ) = zx_attr( $attr );
+    return $self->_pens( $self->fw_of_zx( $i, $b ), $self->fw_of_zx( $p, $b ) );
+}
+
+# the pen of a sprite's set pixels (its clear pixels are pen 0)
+sub sprite_pen {
+    my ( $self, $sprite ) = @_;
+    return ( $self->_pens( $sprite->{'cpc_ink_fw'}, $self->{'palette'}[0] ) )[0];
+}
+
+1;

@@ -100,7 +100,6 @@ END_BTILE
   vertical mirroring as expected.  `PNG_ROTATE=n` rotates the PNG by `90*n`
   degrees counter-clockwise.  The previous `XPOS`, `YPOS`, `WIDTH`, `HEIGHT`
   values are relative to the transformed PNG.
-
 ### SPRITE data
 
 * Sprites are defined in the same way as Btiles. The new component is MASK,
@@ -699,10 +698,59 @@ END_GAME_CONFIG
 
 * `CPC_MODE`: (optional, CPC platforms only) the video mode the game is
   built in on the Amstrad CPC. It selects JSP's mode and the byte format
-  datagen gives the BTiles and sprites. The only value for now is `1_MONO`
-  (the default): mode 1 in two colours, drawn from the same 1 bpp cells as
-  on the ZX. A ZX build ignores it, so it can go in the shared
-  `game_data/` or in a CPC overlay.
+  datagen gives the BTiles and sprites. A ZX build ignores it, so it can go
+  in the shared `game_data/` or in a CPC overlay. Values:
+  * `1_MONO` (the default): mode 1 in two colours, drawn from the same 1 bpp
+  cells as on the ZX: pen 0 the paper and pen 1 the ink of
+  `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen.
+  * `1`: mode 1 in 4 colours (pens 0 to 3 of the palette, `CPC_PALETTE`).
+  The same `game_data` as on the ZX is drawn in colour: in each 8x8 cell
+  of a BTile the ink pixels take the pen of the cell's ink, and the paper
+  pixels the pen of its paper (with `COLOR MODE=MONO`, of
+  `GAMEAREA_ATTR`); a sprite is drawn in one pen, the colour that most of
+  the enemies using it have (`DEFAULT_BG_ATTR`'s ink for the hero, the
+  bullets and sprites no enemy uses), its clear pixels in pen 0; text in
+  `DEFAULT_BG_ATTR`'s ink on its paper, whatever colour the game prints it
+  in. Each ZX colour becomes a CPC colour (`CPC_COLOR_MAP`), and each CPC
+  colour the pen of the palette nearest to it; when a cell's ink and paper
+  are different colours that fall on the same pen, the ink takes the
+  nearest other pen, so that the shape shows. Graphics take twice the
+  memory of `1_MONO` (16 bytes a cell).
+
+* `CPC_PALETTE`: (optional, `CPC_MODE 1` only) the CPC firmware colours
+  (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.
+  `CPC_PALETTE 0,20,6,24`. Pen 0 is the background: the cells nothing is
+  drawn on, and the clear pixels of sprites. Without it, datagen chooses
+  the palette: pen 0 the paper and pen 1 the ink of `DEFAULT_BG_ATTR`, and
+  pens 2 and 3 the other CPC colours used in most 8x8 cells of the
+  BTiles and sprites (ink and paper of each BTile cell, the colour of each
+  sprite); a pen left over repeats pen
+  0. The palette datagen chose is in a comment in `features.h`. Ignored by
+  `CPC_MODE 1_MONO` and on ZX.
+
+* `BEGIN_CPC_COLOR_MAP` ... `END_CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
+  only) which CPC firmware colour (0 to 26) a ZX colour becomes, one line
+  per colour: `<COLOUR> FW=<n>`, where `<COLOUR>` is `BLACK`, `BLUE`,
+  `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` or `WHITE`, or one of them
+  with `BRIGHT_` before it for the colour with `BRIGHT` (e.g.
+  `BRIGHT_RED FW=15`). The colours not in the map take the CPC colours
+  nearest to the ZX ones:
+
+  | ZX colour | FW | with BRIGHT | FW |
+  |---|---|---|---|
+  | BLACK | 0 | BRIGHT_BLACK | 0 |
+  | BLUE | 1 | BRIGHT_BLUE | 2 |
+  | RED | 3 | BRIGHT_RED | 6 |
+  | MAGENTA | 4 | BRIGHT_MAGENTA | 8 |
+  | GREEN | 9 | BRIGHT_GREEN | 18 |
+  | CYAN | 10 | BRIGHT_CYAN | 20 |
+  | YELLOW | 12 | BRIGHT_YELLOW | 24 |
+  | WHITE | 13 | BRIGHT_WHITE | 26 |
+
+  The map decides the palette datagen chooses, and the pen of each ZX
+  colour: to draw a ZX colour in a pen of `CPC_PALETTE`, map it to that
+  pen's firmware colour. A ZX build reads the block and warns that it does
+  nothing there; `CPC_MODE 1_MONO` ignores it.
 
 * `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
   cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode
@@ -972,7 +1020,7 @@ Dispatch keys:
 | Platform pattern | Behaviour |
 | --- | --- |
 | `/^zx/`  | Routes to the matching `RAGE::PNGFileUtils` sub (current ZX 48 / ZX 128 behaviour). |
-| `/^cpc/` | MONO BTiles route through the ZX `RAGE::PNGFileUtils` pipeline (shared 1bpp UDG bytes, byte-identical to ZX); the per-cell mode-1 repack is done later by `RAGE::AssetBackend`. Full-colour CPC and CPC PNG *sprites* are a hard error (the `cpct_img2tileset` converter path was retired at R10). |
+| `/^cpc/` | `CPC_MODE 1_MONO` and `1`: the same route as ZX, the ZX pixels and attributes; in mode 1, `RAGE::AssetBackend` packs them later in the pens of their colours. |
 | default  | Hard error: `die "Unknown platform '<name>' in dispatch_png_asset_handling"`. |
 
 Architectural convention (R10, 2026-06-06): **CPC asset conversion is
