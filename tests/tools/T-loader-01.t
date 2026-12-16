@@ -59,16 +59,18 @@ use lib "$FindBin::Bin/lib";
 use Test::More;
 use BankTest qw( $ROOT make_loader_tree run_loadertool run_tool slurp );
 
-# 128K main binary address: base_code_address of the active interrupts_128 block
+# 128K main binary address: base_code_address of the active interrupts.zx128
+# block (interrupts_128 is a YAML alias of it)
 my $base_128;
 {
-    my $in = 0;
+    my ( $top, $sub ) = ( '', '' );
     for ( split( /\n/, slurp( "$ROOT/etc/rage1-config.yml" ) ) ) {
-        $in = 1, next if /^interrupts_128:/;
-        $in = 0 if /^\S/;
-        $base_128 = hex( $1 ) if $in and /^\s+base_code_address:\s*0x([0-9a-f]+)/i;
+        next if /^\s*#/;
+        ( $top, $sub ) = ( $1, '' ), next if /^(\S[^:]*):/;
+        $sub = $1, next if /^  (\S[^:]*):/;
+        $base_128 = hex( $1 ) if $top eq 'interrupts' and $sub eq 'zx128' and /^\s+base_code_address:\s*0x([0-9a-f]+)/i;
     }
-    defined $base_128 or die "no interrupts_128 base_code_address in etc/rage1-config.yml";
+    defined $base_128 or die "no interrupts.zx128 base_code_address in etc/rage1-config.yml";
 }
 
 sub num {

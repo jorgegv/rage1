@@ -473,6 +473,67 @@ which requires a `NAME=<some_name>` parameter.  Besides this, the elements
 that can be included in the patching section are the same ones as indicated
 above for a regular `BEGIN_SCREEN` section.
 
+### Generalised PATCH directives (cross-platform overlays)
+
+In addition to `PATCH_SCREEN`, the parser supports the following
+generalised `PATCH_*` directives for the other top-level sections
+(introduced in Phase A2 of the multiplatform refactor — see
+`doc/obsolete/multiplatform-plan/README.md` §5.11 for the design rationale):
+
+- `PATCH_GAME_CONFIG` — enters `GAME_CONFIG` state on the already-loaded
+  `$game_config`; every directive is replace-by-key. Use it to surgically
+  override individual `GAME_CONFIG` fields (e.g. a per-platform overlay
+  that adds a `BEGIN_CPC_COLOR_MAP` block without restating the rest
+  of the shared config).
+- `PATCH_BTILE  NAME=<name>` — enters `BTILE` state on the named BTile
+  (must already be loaded). Frame-list directives append; scalar
+  directives replace by key.
+- `PATCH_SPRITE NAME=<name>` — same shape for sprites.
+- `PATCH_HERO   NAME=<name>` — same shape for the loaded hero.
+
+All four die with a clear "name not found" (or "not loaded yet") error
+if the referenced entity hasn't been loaded yet. Load order is the
+existing `Makefile.common` contract: regular files first, then every
+file under `game_data/patches/<section>/`.
+
+The `Makefile.common` `GDATA_PATCHES` glob covers:
+
+```
+game_data/patches/map/*.gdata
+game_data/patches/flow/*.gdata
+game_data/patches/game_config/*.gdata
+game_data/patches/btiles/*.gdata
+game_data/patches/sprites/*.gdata
+game_data/patches/heroes/*.gdata
+```
+
+These patch directories are also picked up under per-platform overlay
+subtrees (e.g. `cpc6128/game_data/patches/game_config/*.gdata`) thanks
+to the sibling-tree overlay copy in `make config` (see
+`doc/obsolete/multiplatform-plan/assets.md` Phase A2-1).
+
+Worked example — a per-platform overlay that adds a CPC colour map
+without restating the shared `GAME_CONFIG`:
+
+```
+// games/<game>/cpc6128/game_data/patches/game_config/cpc_palette.gdata
+PATCH_GAME_CONFIG
+	BEGIN_CPC_COLOR_MAP
+		BLACK	FW=0
+		WHITE	FW=26
+		RED	FW=6
+	END_CPC_COLOR_MAP
+END_GAME_CONFIG
+```
+
+The shared `game_data/game_config/Game.gdata` keeps all the other
+`GAME_CONFIG` fields verbatim; only the CPC build sees the colour map.
+
+There is no `PATCH_RULE` and no removal syntax in Phase 1: flow rules
+already append via their normal `BEGIN_RULE` blocks, and removal of
+list elements is deferred (matches `PATCH_SCREEN`'s existing
+constraint).
+
 ### HERO data
 
 * This element contains the definitions for the game hero.
@@ -579,7 +640,7 @@ Example `GAME_CONFIG` definition:
 ```
 BEGIN_GAME_CONFIG
         NAME            TestGame
-	ZX_TARGET	48
+	PLATFORM	zx48
 	LOADING_SCREEN	PNG=loadscreen.png WAIT_ANY_KEY=1
 	CUSTOM_CHARSET	FILE=character_data.ch8 RANGE=32-90
         SCREEN          INITIAL=1
@@ -612,9 +673,29 @@ END_GAME_CONFIG
 
 * `NAME`: the name of the game (Imagine :-)
 
-* `ZX_TARGET`: mandatory, set this to `48` or `128` to compile in those
-  modes. `128` mode includes automatic memory banking of assets. A game
-  without `ZX_TARGET` is a build error.
+* `PLATFORM`: set this to `zx48` or `zx128` to compile for those ZX Spectrum
+  models. `zx128` mode includes automatic memory banking of assets. This is
+  the preferred multiplatform directive (added in the cross-platform
+  refactor); accepted values will be extended in later phases (Phase A5
+  introduces CPC values).
+
+  **Per-platform sibling overlay tree** (added in Phase A2 — see
+  `doc/obsolete/multiplatform-plan/assets.md`): a game can ship an optional
+  `<game>/<platform>/game_data/` and `<game>/<platform>/game_src/`
+  subtree alongside the shared `game_data/` and `game_src/`. During
+  `make config`, after copying the shared trees into `build/`, the
+  per-platform overlay is copied on top (later `cp -r` wins, so shared
+  files at the same relative path get shadowed). Combine with the
+  generalised `PATCH_*` directives (see the "Generalised PATCH
+  directives" section below) for surgical-merge semantics — the
+  overlay restates only what changes.
+
+* `ZX_TARGET`: **permanent silent alias** for `PLATFORM`; one of the two is
+  mandatory, a game without either is a build error. `ZX_TARGET` accepts `48` or
+  `128` and maps internally to `PLATFORM zx48` / `PLATFORM zx128`. Kept
+  forever (per cross-platform plan README §5.6) so external games and
+  existing tooling that still spell the directive `ZX_TARGET` continue to
+  build without any warning. New games should prefer `PLATFORM`.
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
@@ -689,8 +770,14 @@ END_GAME_CONFIG
   * `TYPE`: the type of function. Possible values:
     * `MENU`: the main menu, must end with the correct controller selected.
       It can also be used to redefine the default keys QAOP-SP (see the
-      menu function in the example game `default`, and the auxiliary
-      function in the `kbd.c` file in the same directory)
+      menu function in the example game `default`). To capture a raw key
+      scancode in a custom redefine flow, call the input HAL helper
+      `input_capture_scancode()` (declared in `rage1/input.h`); it blocks
+      until a single key is pressed and returns its backend scancode. On
+      ZX its body is not linked into every game: include
+      `rage1/input_capture_scancode.h` from exactly one `game_src` file (as
+      `games/default/game_src/kbd.c` does). This replaces the former
+      per-game `kbd.c` helper `capture_key_scancode()`.
     * `INTRO`: intro screen, shown just after the menu and before beginning
     gameplay
     * `GAME_END`: this function will run when the game is ended successfully,
@@ -835,6 +922,45 @@ including different data pieces.  Arguments:
     '$' prefixes
   * SUBs loaded at addresses below 0xC000 are only allowed in 128K mode. 
     SUBs at that address or above are allowed in both 48K and 128K modes.
+
+## Internals: per-platform PNG asset dispatcher
+
+PNG-driven BTile and sprite handling (the `PNG_DATA` / `PNG_MASK`
+directives above) is routed through a single dispatch seam so that
+each platform can plug in its own asset pipeline without having to
+edit the surrounding parser logic.
+
+The seam is a single helper sub in `tools/datagen.pl`:
+
+```perl
+dispatch_png_asset_handling( $platform, $function_name, @args )
+```
+
+* `$platform` is the value resolved from the `PLATFORM` directive in
+  `game_config/Game.gdata` (see the `PLATFORM` and `ZX_TARGET`
+  entries above); it is stored as `$game_config->{'platform'}` at
+  parse time.
+* `$function_name` is the bare name of one of the PNG utility subs
+  declared in `lib/RAGE/PNGFileUtils.pm` (`load_png_file`,
+  `png_rotate`, `png_hmirror`, `png_vmirror`,
+  `map_png_colors_to_zx_colors`, `png_to_pixels_and_attrs`,
+  `pick_pixel_data_by_color_from_png`).
+* `@args` are forwarded verbatim to the resolved sub.
+
+Dispatch keys:
+
+| Platform pattern | Behaviour |
+| --- | --- |
+| `/^zx/`  | Routes to the matching `RAGE::PNGFileUtils` sub (current ZX 48 / ZX 128 behaviour). |
+| `/^cpc/` | MONO BTiles route through the ZX `RAGE::PNGFileUtils` pipeline (shared 1bpp UDG bytes, byte-identical to ZX); the per-cell mode-1 repack is done later by `RAGE::AssetBackend`. Full-colour CPC and CPC PNG *sprites* are a hard error (the `cpct_img2tileset` converter path was retired at R10). |
+| default  | Hard error: `die "Unknown platform '<name>' in dispatch_png_asset_handling"`. |
+
+Architectural convention (R10, 2026-06-06): **CPC asset conversion is
+done in-process** by datagen's `RAGE::AssetBackend` (CPC Mode-1) — it no
+longer shells out to cpctelera's `cpct_img2tileset` (that converter, its
+`tools/cpc_asset_convert.pl` wrapper, and the `external/cpctelera`
+submodule were all removed). New per-platform encoders are *not* added
+inside `RAGE::PNGFileUtils`; the platform seam lives in `datagen.pl`.
 
 # FLOWGEN
 

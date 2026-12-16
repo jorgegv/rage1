@@ -8,16 +8,18 @@
 // 
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <arch/spectrum.h>
+// G7: ZX arch include routed through the platform shim (byte-identical on ZX,
+// compiles under +cpc — see rage1/platform.h).
+#include "rage1/platform.h"
 #include <intrinsic.h>
-#include <input.h>
 #include <stdlib.h>
 
+#include "rage1/input.h"
 #include "rage1/gfx.h"
 #include "rage1/game_state.h"
 #include "rage1/interrupts.h"
 #include "rage1/screen.h"
-#include "rage1/beeper.h"
+#include "rage1/audio.h"
 #include "rage1/controller.h"
 #include "rage1/sprite.h"
 #include "rage1/collision.h"
@@ -37,9 +39,9 @@
 
 void check_game_pause(void) {
    if ( controller_pause_key_pressed() ) {
-      in_wait_nokey();
+      input_wait_nokey();
       while ( ! controller_pause_key_pressed() ) ;
-      in_wait_nokey();
+      input_wait_nokey();
    }
 }
 
@@ -60,6 +62,18 @@ void check_loop_flags( void ) {
        bullet_reset_all();
 #endif // BUILD_FEATURE_HERO_HAS_WEAPON
 
+       // G8 (CPC direct-write renderer): map_draw_screen() just cleared the
+       // game area (wiping the hero that hero_reset_position() drew), and the
+       // hero is steady so the loop would not otherwise redraw it.  On the
+       // ZX/SP1 backend the hero is a composited sprite LAYER and survives the
+       // tile-layer clear, so no redraw is needed.  Request a hero redraw here
+       // (handled by the F_LOOP_REDRAW_HERO branch immediately below, in this
+       // same call — AFTER the screen has been drawn) so the hero is visible
+       // on the first frame.  ZX is unaffected (guarded out — byte-identical).
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC6128 )
+       SET_LOOP_FLAG( F_LOOP_REDRAW_HERO );
+#endif
+
        RESET_GAME_FLAG( F_GAME_START );
     }
 
@@ -71,14 +85,14 @@ void check_loop_flags( void ) {
 
     // check if sound fx needs to be played
     if ( GET_LOOP_FLAG( F_LOOP_PLAY_BEEPER_FX ) ) {
-        beeper_play_pending_fx();
+        audio_sfx_beeper_play_pending();
         // all loop flags are reset at the beginning of the game loop
     }
 
-#ifdef BUILD_FEATURE_TRACKER_SOUNDFX
+#ifdef BUILD_FEATURE_AUDIO_SFX_TRACKER
     // check if tracker sound fx needs to be played
     if ( GET_LOOP_FLAG( F_LOOP_PLAY_TRACKER_FX ) ) {
-        tracker_play_pending_fx();
+        audio_sfx_tracker_play_pending();
         // all loop flags are reset at the beginning of the game loop
     }
 #endif
@@ -110,6 +124,12 @@ void move_bullets(void) {
 #endif
 
 void check_controller(void) {
+   // Per-frame keyboard-state refresh. No-op on ZX (z88dk's in_stick_*
+   // read the port synchronously every call); on CPC this calls
+   // cpct_scanKeyboard() once per frame. Keeping the call site in
+   // engine code now (Phase IN3-4) avoids a sweep when the CPC backend
+   // lands. See doc/obsolete/multiplatform-plan/input.md §3.3 input_scan.
+   input_scan();
    game_state.controller.state = controller_read_state();
 }
 
@@ -147,18 +167,42 @@ void animate_btiles( void ) {
 }
 #endif
 
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC6128 )
+// CPC heartbeat: alternate a white filled-circle tile and a blank tile at the
+// bottom-right of the game area, toggling on current_time.frame bit 3 (~6 Hz).
+// On CPC there is no attribute RAM, so we can't blink by colour like the ZX does;
+// instead we swap the tile GRAPHIC.  These are direct CPC mode-1 tile graphics:
+// JSP_CELL_BYTES = 16 bytes per cell, COLUMN-MAJOR (the left byte-column's 8 pixel
+// lines, then the right byte-column's 8 lines — see external/jsp/lib/cpc/
+// jsp_screen.asm).  Each byte is mode-1 packed; a white pixel (pen 1, see
+// gfx_jsp.c palette) sets the plane-0 bit in bits 7..4 (4 px/byte).  gfx_tile_put
+// renders a tile id >= 256 — here the graphic's address — as a direct tile
+// pointer, bypassing the (ZX-only) font table.  attr is inert on CPC.
+static const uint8_t heartbeat_circle_tile[16] = {
+    0x30, 0x70, 0xF0, 0xF0, 0xF0, 0xF0, 0x70, 0x30,   // left  byte-column, lines 0..7
+    0xC0, 0xE0, 0xF0, 0xF0, 0xF0, 0xF0, 0xE0, 0xC0,   // right byte-column, lines 0..7
+};
+static const uint8_t heartbeat_blank_tile[16] = { 0 };
+
+void show_heartbeat(void) {
+    const uint8_t *tile = ( current_time.frame & 0x08 ) ? heartbeat_blank_tile
+                                                        : heartbeat_circle_tile;
+    gfx_tile_put( GAME_AREA_BOTTOM, GAME_AREA_RIGHT, GFX_DEFAULT_BG_ATTR, (gfx_tile_id_t) tile );
+}
+#else
 void show_heartbeat(void) {
     if ( current_time.frame & 0x08 ) {
-        gfx_tile_put(GAME_AREA_BOTTOM, GAME_AREA_RIGHT, DEFAULT_BG_ATTR, ' ');
+        gfx_tile_put(GAME_AREA_BOTTOM, GAME_AREA_RIGHT, GFX_DEFAULT_BG_ATTR, ' ');
     } else {
-        gfx_tile_put(GAME_AREA_BOTTOM, GAME_AREA_RIGHT, INK_YELLOW | PAPER_GREEN, ' ');
+        gfx_tile_put(GAME_AREA_BOTTOM, GAME_AREA_RIGHT, GFX_ATTR(GFX_YELLOW, GFX_GREEN, 0, 0), ' ');
     }
 }
+#endif
 
 // this one is not needed, this task is run from the ISR
-// void run_tracker_tasks( void ) {
+// void run_music_tasks( void ) {
 //    RUN_ONLY_ONCE_PER_FRAME;
-//    tracker_do_periodic_tasks();
+//    audio_music_tick();
 //}
 
 void run_main_game_loop(void) {
@@ -183,12 +227,12 @@ void run_main_game_loop(void) {
    inventory_show();
 #endif
 
-#ifdef BUILD_FEATURE_TRACKER
+#ifdef BUILD_FEATURE_AUDIO_MUSIC
    // start music
    // music is playing via interrupts
-   tracker_select_song( TRACKER_IN_GAME_SONG );
-   tracker_rewind();
-   tracker_start();
+   audio_music_select_song( TRACKER_IN_GAME_SONG );
+   audio_music_rewind();
+   audio_music_start();
 #endif
 
    // run user game initialization, if any
@@ -266,6 +310,13 @@ void run_main_game_loop(void) {
       animate_btiles();
 #endif
 
+      // CPC heartbeat indicator (debug liveness light): drawn just before the
+      // screen update so it appears the same frame.  CPC-only so ZX builds are
+      // byte-unchanged.
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC6128 )
+      show_heartbeat();
+#endif
+
       // update screen
       gfx_update();
 
@@ -290,9 +341,9 @@ void run_main_game_loop(void) {
 
    // cleanup
 
-#ifdef BUILD_FEATURE_TRACKER
+#ifdef BUILD_FEATURE_AUDIO_MUSIC
    // stop music
-   tracker_stop();
+   audio_music_stop();
 #endif
 
    // move all moving things off-screen (before freeing them: sprites

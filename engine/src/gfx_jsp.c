@@ -8,7 +8,9 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <arch/spectrum.h>
+// ZX arch include routed through the platform shim (byte-identical on ZX,
+// see rage1/platform.h).
+#include "rage1/platform.h"
 
 #include "rage1/gfx.h"
 #include "rage1/screen.h"
@@ -16,16 +18,20 @@
 
 #include "game_data.h"
 
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
+#ifdef BUILD_FEATURE_GFX_BACKEND_JSP
+
+// The CPC part of this backend targeted a JSP API that no longer exists; it is
+// rewritten for JSP v0.3.0 in epic #120 phase 2 (task 2.2).  gfx_jsp.h stops a
+// CPC build with #error before it gets here.
 
 // Pool storage.  The recompositing JSP model needs no per-sprite drawing
 // buffers — the pool is simply an array of sprite descriptors.
 static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 static const uint8_t _blank_tile[8] = {0,0,0,0,0,0,0,0};
 
-void gfx_init( uint8_t bg_attr, uint8_t bg_char ) {
+void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     (void) bg_char;
-    zx_border( INK_BLACK );
+    gfx_set_border( GFX_BLACK );
     jsp_init( (uint8_t *)_blank_tile, bg_attr );
     jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
     gfx_invalidate( &full_screen );
@@ -38,7 +44,7 @@ gfx_sprite_t *gfx_sprite_create( uint8_t rows, uint8_t cols ) {
     return s;
 }
 
-void gfx_sprite_set_color( gfx_sprite_t *s, uint8_t color ) {
+void gfx_sprite_set_color( gfx_sprite_t *s, gfx_attr_t color ) {
     // 0xF8 mask: preserve PAPER and BRIGHT bits, replace INK only
     // (matches SP1's attr_mask = 0xF8 used in sprite.c)
     jsp_sprite_set_color( s, color, 0xF8 );
@@ -48,7 +54,7 @@ void gfx_sprite_set_color( gfx_sprite_t *s, uint8_t color ) {
 // drawn (JSP's per-cell clip, jsp_sprite_s.clip).  A NULL frame hides the
 // sprite (jsp_sprite_park), its position unchanged.
 void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
-                                   uint8_t *frame, uint8_t x, uint8_t y )
+                                   uint8_t *frame, gfx_xpos_t x, gfx_ypos_t y )
 {
     if ( frame == NULL ) {
         jsp_sprite_park( s );
@@ -199,4 +205,4 @@ gjps_done:
 }
 #pragma restore
 
-#endif // BUILD_FEATURE_SPRITE_ENGINE_JSP
+#endif // BUILD_FEATURE_GFX_BACKEND_JSP

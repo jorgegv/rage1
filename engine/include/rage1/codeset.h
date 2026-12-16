@@ -49,6 +49,25 @@ struct codeset_assets_s {
 // mapped
 extern struct codeset_assets_s *codeset_assets;
 
+// B1-5: base address at which a bank-switched codeset is mapped. The
+// codeset_assets_s struct always lives at the very start of a codeset
+// bank, so this is also the value assigned to codeset_assets at init
+// time. Mirrors banking.<platform>.swap_window in etc/rage1-config.yml.
+#ifdef BUILD_FEATURE_PLATFORM_ZX128
+    #define CODESET_ASSETS_BASE		0xC000
+#endif
+// B6-3/B6-4: cpc-banked (CPC 6128) — Shape A. Codesets are paged into the
+// 0x4000 swap window. Mirrors banking.cpc-banked.swap_window in
+// etc/rage1-config.yml (DC3; banking.md §6).
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+    // sourced from etc/rage1-config.yml (memory_map.cpc_banked.codeset_assets_base)
+    // via -D from Makefile-cpc-banked; the fixed value is a fallback for direct
+    // builds.  datagen.pl reads the SAME key (via -C) for the codeset ORG.
+    #ifndef CODESET_ASSETS_BASE
+        #define CODESET_ASSETS_BASE		0x4000
+    #endif
+#endif
+
 ///////////////////////////////////////////////////////////
 //
 // Definitions for Global Data that goes into low memory

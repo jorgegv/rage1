@@ -8,7 +8,9 @@
 // 
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <arch/spectrum.h>
+// G7: ZX arch include routed through the platform shim (byte-identical on ZX,
+// compiles under +cpc — see rage1/platform.h).
+#include "rage1/platform.h"
 
 #include "rage1/btile.h"
 #include "rage1/memory.h"
@@ -17,9 +19,9 @@
 
 #include "game_data.h"
 
-#define SCREEN_MAX_ROW	23
-#define SCREEN_MAX_COL	31
-#define SCREEN_SIZE	( ( SCREEN_MAX_ROW + 1 ) * ( SCREEN_MAX_COL + 1 ) )
+#define SCREEN_MAX_ROW	( GFX_SCREEN_ROWS - 1 )
+#define SCREEN_MAX_COL	( GFX_SCREEN_COLS - 1 )
+#define SCREEN_SIZE	( GFX_SCREEN_ROWS * GFX_SCREEN_COLS )
 
 // when using a packed tile type map, we pack 4 tiles per byte
 // if not, we use 1 byte per tile
@@ -61,9 +63,9 @@ void btile_draw_frame( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type
             c = col + dc;
             if ( ( r >= brmin ) && ( r <= brmax ) && ( c >= bcmin ) && ( c <= bcmax ) )  {
 #ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
-                gfx_tile_put( r, c, b->frames[ num_frame ].attrs[ n ], (uint16_t)b->frames[ num_frame ].tiles[ n ] );
+                gfx_tile_put( r, c, b->frames[ num_frame ].attrs[ n ], (gfx_tile_id_t)b->frames[ num_frame ].tiles[ n ] );
 #else
-                gfx_tile_put( r, c, game_state.default_mono_attr, (uint16_t)b->frames[ num_frame ].tiles[ n ] );
+                gfx_tile_put( r, c, game_state.default_mono_attr, (gfx_tile_id_t)b->frames[ num_frame ].tiles[ n ] );
 #endif
                 SET_TILE_TYPE_AT( r, c, type );
             }
@@ -136,9 +138,9 @@ void btile_draw( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_
             c = col + dc;
             if ( ( r >= brmin ) && ( r <= brmax ) && ( c >= bcmin ) && ( c <= bcmax ) )  {
 #ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
-                gfx_tile_put( r, c, b->attrs[n], (uint16_t)b->tiles[n] );
+                gfx_tile_put( r, c, b->attrs[n], (gfx_tile_id_t)b->tiles[n] );
 #else
-                gfx_tile_put( r, c, game_state.default_mono_attr, (uint16_t)b->tiles[n] );
+                gfx_tile_put( r, c, game_state.default_mono_attr, (gfx_tile_id_t)b->tiles[n] );
 #endif
                 SET_TILE_TYPE_AT( r, c, type );
             }
@@ -154,7 +156,7 @@ void btile_remove( uint8_t row, uint8_t col, struct btile_s *b ) {
     cmax = b->num_cols;
     for ( dr = 0; dr < rmax; ++dr )
         for ( dc = 0; dc < cmax; ++dc ) {
-            gfx_tile_put( row + dr, col + dc, DEFAULT_BG_ATTR, ' ' );
+            gfx_tile_put( row + dr, col + dc, GFX_DEFAULT_BG_ATTR, ' ' );
             SET_TILE_TYPE_AT( row + dr, col + dc, TT_DECORATION );
         }
 }
@@ -176,13 +178,13 @@ void btile_clear_type_all_screen(void) {
 #ifdef BUILD_FEATURE_BTILE_2BIT_TYPE_MAP
 // Accelerated functions for getting/setting tile types
 uint8_t btile_get_tile_type( uint8_t row, uint8_t col ) {
-    uint8_t pos = ( row * 32 + col ) / TYPE_MAP_BTILES_PER_BYTE;
+    uint8_t pos = ( row * GFX_SCREEN_COLS + col ) / TYPE_MAP_BTILES_PER_BYTE;
     uint8_t rot = TYPE_MAP_BTILE_BITS * ( col & TYPE_MAP_BTILE_LOW_BITS_MASK );
     return ( ( screen_pos_tile_type_data[ pos ] >> rot ) & TYPE_MAP_BTILE_LOW_BITS_MASK );
 }
 
 void btile_set_tile_type( uint8_t row, uint8_t col, uint8_t type ) {
-    uint8_t pos = ( row * 32 + col ) / TYPE_MAP_BTILES_PER_BYTE;
+    uint8_t pos = ( row * GFX_SCREEN_COLS + col ) / TYPE_MAP_BTILES_PER_BYTE;
     uint8_t rot = TYPE_MAP_BTILE_BITS * ( col & TYPE_MAP_BTILE_LOW_BITS_MASK );
     screen_pos_tile_type_data[ pos ] = ( screen_pos_tile_type_data[ pos ] & ( ~( TYPE_MAP_BTILE_LOW_BITS_MASK << rot ) ) ) | ( type << rot );
 }

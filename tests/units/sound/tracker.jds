@@ -47,7 +47,7 @@ end
 
 on execute @rt_mark do log "AUD BEGIN ${L}" end
 
-on execute @do_rule_action_tracker_play_fx do log "AUD MARK rulefx" end
+on execute @do_rule_action_audio_sfx_tracker do log "AUD MARK rulefx" end
 
 on execute @rt_done do
     if isr_n >= mem16[@snd_song_ticks] and isr_max < 567264 and nested == 0 then

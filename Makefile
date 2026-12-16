@@ -33,7 +33,8 @@ ifneq ($(RAGE1_OUT_DIR),)
 # symlinks resolved; <dir> need not exist yet
 RAGE1_OUT_PATH		:= $(shell realpath -m -- '$(RAGE1_OUT_DIR)')
 RAGE1_TREE_PATH		:= $(realpath $(CURDIR))
-RAGE1_OUT_SOURCES	= Makefile Makefile.common Makefile-48 Makefile-128 mmap.inc $(wildcard zpragma*.inc) \
+RAGE1_OUT_SOURCES	= Makefile Makefile.common Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 \
+			  $(wildcard Makefile-cpc-*) $(wildcard mmap-*.inc) $(wildcard zpragma*.inc) $(wildcard crt0-*.asm) \
 			  engine etc external games lib tools tests/Makefile
 # what builds write next to the sources (see 'clean'), and git metadata
 RAGE1_OUT_EXCLUDE	= .git '*.o' '*.lis' '*.sym' '*.map' '*.bin' '*.linked' '*.c.asm'
@@ -68,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_cpc build-minimal_audio_cpc build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -79,6 +80,19 @@ help:
 	echo ""
 	echo "Available targets:"
 	grep -P '^[\w\-]+:' Makefile | grep -v ":=" | cut -f1 -d: | grep -v -E '^default' | sed 's/^/    /g'
+	echo ""
+	echo "Platform build targets:"
+	echo "    build-zx48     force ZX Spectrum 48K build"
+	echo "    build-zx128    force ZX Spectrum 128K build"
+	echo "    build48        legacy silent alias for build-zx48 (permanent, README §5.6)"
+	echo "    build128       legacy silent alias for build-zx128 (permanent, README §5.6)"
+	echo "    build-cpc464   force CPC464/664 (cpc-flat) build"
+	echo "    build-cpc6128  force CPC 6128 (cpc-banked) build   (alias: build-cpc)"
+	echo ""
+	echo "Parallel test-build options (all-test-builds-zx, all-test-builds-cpc):"
+	echo "    MAX_PARALLEL_JOBS=N  games built concurrently, each in build/_tests/<game>/ (default 4)"
+	echo "    BUILD_JOBS=N         inner -j per game on the parallel path        (default 4)"
+	echo "    (serial run: MAX_PARALLEL_JOBS=1; all-test-builds builds the ZX games one by one in this tree)"
 	echo ""
 	echo "* Use 'make new-game' for creating a new template game using the library"
 	echo ""
@@ -93,8 +107,10 @@ clean:
 		$(BANKED_CODE_DIR)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_COMMON)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_128)/*.{map,lis,linked,o,c.asm,,sym,bin} \
+		$(BANKED_CODE_DIR_CPC_BANKED)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(JSP_DIR)/lib/*.{lis,o,sym} \
 		$(JSP_DIR)/lib/zx/*.{lis,o,sym} \
+		$(JSP_DIR)/lib/cpc/*.{lis,o,sym} \
 		2>/dev/null
 config:
 	-rm -rf $(GAME_SRC_DIR)/* $(GAME_DATA_DIR)/* $(GENERATED_DIR)/* 2>/dev/null
@@ -109,29 +125,121 @@ config:
 		$(GENERATED_DIR_SUBS)/
 	cp -r $(TARGET_GAME)/game_data/* $(GAME_DATA_DIR)/
 	cp -r $(TARGET_GAME)/game_src/* $(GAME_SRC_DIR)/
+	# A2-1: per-platform sibling overlay copy. After the shared trees
+	# above land in build/, overlay any files from the per-platform
+	# sibling subtree at $(TARGET_GAME)/$(PLATFORM)/{game_data,game_src}/
+	# on top. Later `cp -r` wins by default, so shared files at the same
+	# relative path get shadowed. No-op when the overlay directory is
+	# absent (any game that has not opted into multi-platform yet).
+	if [ -n "$(PLATFORM)" ] && [ -d "$(TARGET_GAME)/$(PLATFORM)/game_data" ]; then \
+		cp -r $(TARGET_GAME)/$(PLATFORM)/game_data/* $(GAME_DATA_DIR)/ ; \
+	fi
+	if [ -n "$(PLATFORM)" ] && [ -d "$(TARGET_GAME)/$(PLATFORM)/game_src" ]; then \
+		cp -r $(TARGET_GAME)/$(PLATFORM)/game_src/* $(GAME_SRC_DIR)/ ; \
+	fi
 	$(MYMAKE) show	# shows game name and build configuration
 
-# build: starts a build of the 'default' game in the mode specified in the game config
+# A1-4 / T1-1: resolve target platform from the game's .gdata.
+#   - PLATFORM directive (preferred): zx48 / zx128
+#   - ZX_TARGET directive (permanent silent alias per README §5.6): 48 / 128
+# A1-6: tools/detect-platform.sh layers the platform-selection rule
+# (CLI override > declared default; rejection if resolved platform has
+# no overlay) on top of the same lookup. T1-1 makes it emit the canonical
+# platform name ('zx48' / 'zx128') consumed by `Makefile-$(_RESOLVED_PLATFORM)`.
+# The legacy ZX_TARGET internal token (48/128) is derived locally and passed
+# to sub-makes for backward-compat with every ZX_TARGET-keyed lookup.
+_RESOLVED_PLATFORM	= $(shell ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM) 2>/dev/null)
+_DETECT_PLATFORM_RC	= $(shell ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM) >/dev/null 2>&1; echo $$?)
+_RESOLVED_ZX_TARGET	= $(patsubst zx%,%,$(_RESOLVED_PLATFORM))
+
+# A2-1: full platform name (zx48/zx128/cpc6128/...) used to locate the
+# per-platform overlay subtree under $(TARGET_GAME)/<platform>/. Mirrors
+# the resolution logic in tools/detect-platform.sh but emits the canonical
+# platform token instead of the internal ZX_TARGET (48/128). Honours the
+# CLI override $(PLATFORM) first, then the game's declared default.
+_RESOLVED_PLATFORM	= $(shell \
+				if [ -n "$(PLATFORM)" ]; then \
+					echo "$(PLATFORM)" | tr '[:upper:]' '[:lower:]' ; \
+				else \
+					grep -hE '^\s*PLATFORM\s+\w+\s*$$' $(TARGET_GAME)/game_data/game_config/*.gdata 2>/dev/null \
+						| grep -vP '^\s*//' \
+						| head -1 \
+						| awk '{print tolower($$2)}' \
+						| { read p; \
+						    if [ -n "$$p" ]; then echo "$$p"; \
+						    else \
+						        z=$$(grep -hE '^\s*ZX_TARGET\s+(48|128)\s*$$' $(TARGET_GAME)/game_data/game_config/*.gdata 2>/dev/null \
+						                | grep -vP '^\s*//' | head -1 | awk '{print $$2}') ; \
+						        if [ "$$z" = "48" ]; then echo zx48 ; \
+						        elif [ "$$z" = "128" ]; then echo zx128 ; \
+						        fi ; \
+						    fi ; \
+						  } ; \
+				fi)
+
+# build: starts a build of the target game in the mode specified in the game config
 build:
-	if [ -z "$(shell grep -E 'ZX_TARGET.+(48|128)$$' $(TARGET_GAME)/game_data/game_config/*.gdata 2>/dev/null|head -1|awk '{print $$2}')" ]; then echo "** Error: ZX_TARGET must be configured in the game if using default build"; exit 1; fi
+	if [ "$(_DETECT_PLATFORM_RC)" != "0" ]; then ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM); exit 1; fi
 	$(MYMAKE) clean
-	$(MYMAKE) ZX_TARGET=$(shell grep -E 'ZX_TARGET.+(48|128)$$' $(TARGET_GAME)/game_data/game_config/*.gdata 2>/dev/null|head -1|awk '{print $$2}') config
-	$(MYMAKE) ZX_TARGET=$(shell grep -E 'ZX_TARGET.+(48|128)$$' $(TARGET_GAME)/game_data/game_config/*.gdata 2>/dev/null|head -1|awk '{print $$2}') data
-	$(MYMAKE) -f Makefile-$(shell grep -E 'ZX_TARGET.+(48|128)$$' $(TARGET_GAME)/game_data/game_config/*.gdata 2>/dev/null|head -1|awk '{print $$2}') build
+	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) PLATFORM=$(_RESOLVED_PLATFORM) config
+	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) data
+	$(MYMAKE) -f Makefile-$(_RESOLVED_PLATFORM) build
 
-# forced config build for 48 mode
-build48:
+# T1-5: canonical per-platform forced-build targets.
+build-zx48:
 	$(MYMAKE) clean
-	$(MYMAKE) ZX_TARGET=48 config
+	$(MYMAKE) ZX_TARGET=48 PLATFORM=zx48 config
 	$(MYMAKE) ZX_TARGET=48 data
-	$(MYMAKE) -f Makefile-48 build
+	$(MYMAKE) -f Makefile-zx48 build
 
-# forced config build for 128 mode
-build128:
+build-zx128:
 	$(MYMAKE) clean
-	$(MYMAKE) ZX_TARGET=128 config
+	$(MYMAKE) ZX_TARGET=128 PLATFORM=zx128 config
 	$(MYMAKE) ZX_TARGET=128 data
-	$(MYMAKE) -f Makefile-128 build
+	$(MYMAKE) -f Makefile-zx128 build
+
+# T1-5: legacy build48 / build128 stay as permanent silent aliases for
+# build-zx48 / build-zx128 (README §5.6).
+build48: build-zx48
+build128: build-zx128
+
+# T2-7: CPC464/664 flat build target (symmetric with build-zx48 / build-zx128).
+# CPC664 is a runtime target of the same cpc464 build; no build-cpc664 target.
+# 'data' step still uses datagen.pl with -p cpc464 (no ZX_TARGET for CPC).
+build-cpc464:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc464 config
+	$(MYMAKE) PLATFORM=cpc464 data-cpc464
+	$(MYMAKE) -f Makefile-cpc-flat build
+
+# T2-7: datagen invocation for CPC464 — uses -p cpc464 instead of -p zx$(ZX_TARGET).
+# Only emits game_data_home.c and features.h; no banked-function machinery.
+data-cpc464:
+	$(DATAGEN) -p cpc464 -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
+
+# T3a: CPC6128 (cpc-banked) forced build target, symmetric with build-cpc464.
+# Phase T3a bring-up — Makefile-cpc-banked currently builds a no-banking CPC
+# programme (proves the cpc6128 plumbing); banking machinery is Phase B6/B7.
+# 'build-cpc' is the alias for the most-capable CPC target (toolchain.md §T3).
+build-cpc6128:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc6128 config
+	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128
+	$(MYMAKE) -f Makefile-cpc-banked build
+
+build-cpc: build-cpc6128
+
+# T3-7: datagen invocation for CPC6128 — -p cpc6128 (emits PLATFORM_CPC6128 +
+# PLATFORM_CPC_BANKED). Same shape as data-cpc464.
+# B6-3/B6-4: cpc-banked is a BANKED platform, so (unlike cpc-flat) it also
+# needs the generated banked-function definitions header: memory.h includes
+# banked_function_defs.h under the banked-platform guard, and 00lowmem.c's
+# trampolines reference it.  Generate it with -p cpc-banked so the table org
+# comes from banking.cpc-banked.swap_window (0x4000), mirroring the generic
+# ZX `data:` target.
+data-cpc6128:
+	$(DATAGEN) -p cpc6128 -B $(BANKED_DATASET_BASE_CPC) -C $(CODESET_ASSETS_BASE_CPC) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
+	./tools/generate_banked_function_defs.pl -p cpc-banked
 
 ###############################################
 ##
@@ -141,6 +249,169 @@ build128:
 
 # contains all the test games
 ALL_TEST_GAMES		= $(shell cd $(TEST_GAMES_DIR)/ && ls -1 )
+
+# T2: split the test-game matrix by platform axis.
+#   CPC_TEST_GAMES — games that build for the Amstrad CPC (cpc-flat/...).
+#   ZX_TEST_GAMES  — everything else (the ZX 48/128 subset).
+# The split keeps CPC binary output out of the ZX pass/fail log scrape and
+# lets `make all-test-builds-zx` (toolchain.md T2 phase-exit criterion) build
+# ONLY the ZX games. CPC games are matched by the 'cpc-' name prefix.
+# G7-4: CPC games are matched by the 'cpc-' name prefix OR the '00cpc'
+# compile-test prefix (the leading '00' keeps the synthetic compile-test
+# first in `ls`; it must land in the CPC subset, NOT the ZX one).
+# R4-4: also match the '*_cpc' suffix (e.g. minimal_cpc) — a CPC game named
+# after its ZX sibling (minimal -> minimal_cpc) must land in the CPC subset.
+# MANUAL_TEST_GAMES are exercised by hand (e.g. `make data-cpc464`), NOT by the
+# automated all-test-builds matrix, and are excluded from BOTH subsets. Empty
+# since R10 retired the only entry (cpc-a5-png-test, the full-colour CPC PNG
+# converter test) along with the converter itself. Kept as a hook for future
+# manual-only games.
+MANUAL_TEST_GAMES	=
+CPC_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter cpc-% 00cpc% %_cpc,$(ALL_TEST_GAMES)))
+ZX_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter-out cpc-% 00cpc% %_cpc,$(ALL_TEST_GAMES)))
+
+# ---------------------------------------------------------------------------
+# Task 7: PARALLEL SPLIT-DIR TEST BUILDS
+#
+# The all-test-builds* targets build each game in its OWN isolated copy of the
+# source tree under build/_tests/<game>/, so several games build in parallel
+# without sharing object files (engine/**/*.o, external/jsp/**/*.o) or repo-root
+# artifacts (main.bin/.map, game.tap, CPC images). The tree is copied with
+# `cp -a` (modern coreutils default --reflink=auto: a near-instant, near-zero
+# disk CoW snapshot on btrfs; a plain copy elsewhere). Each game's artifacts
+# stay intact in build/_tests/<game>/ for later visual testing.
+#
+# The default `make build` path is UNCHANGED — only these targets use split
+# dirs. Two CLI-overridable knobs:
+#   MAX_PARALLEL_JOBS  games built concurrently            (default 4)
+#   BUILD_JOBS         inner -j per game on this path       (default 4)
+# Serial run (single code path, degenerate case): MAX_PARALLEL_JOBS=1
+#
+# Adding a new test game needs NO change here: the ALL_TEST_GAMES glob + the
+# ZX/CPC subset filters auto-discover it; it only needs its own build-<game>
+# target (the existing convention).
+# ---------------------------------------------------------------------------
+MAX_PARALLEL_JOBS	?= 4
+BUILD_JOBS		?= 4
+
+SPLIT_TESTS_DIR		= $(BUILD_DIR)/_tests
+
+# Top-level entries copied into each per-game snapshot: everything a build
+# touches. Excludes .git, build/, docs/tests and stale repo-root artifacts.
+SPLIT_COPY_ITEMS	= engine external tools lib etc games \
+			  Makefile Makefile.common Makefile-48 Makefile-128 \
+			  Makefile-zx48 Makefile-zx128 Makefile-cpc-flat Makefile-cpc-banked Makefile.game \
+			  $(wildcard *.inc) $(wildcard crt0-*.asm)
+
+ZX_SPLIT_TARGETS	= $(addprefix test-build-split-,$(ZX_TEST_GAMES))
+CPC_SPLIT_TARGETS	= $(addprefix test-build-split-,$(CPC_TEST_GAMES))
+
+# Build one game in its own isolated tree copy and record OK/ERR in a RESULT
+# file (scraped by the aggregate verdict). The recipe itself always succeeds so
+# one game's failure does not abort the parallel batch (mirrors test-build-%).
+# The log is beside the tree, not in it: the game's 'make clean' removes *.log
+test-build-split-%:
+	rm -rf $(SPLIT_TESTS_DIR)/$* 2>/dev/null; mkdir -p $(SPLIT_TESTS_DIR)/$*
+	cp -a $(SPLIT_COPY_ITEMS) $(SPLIT_TESTS_DIR)/$*/
+	# the top Makefile includes tests/Makefile
+	cp -a --parents tests/Makefile $(SPLIT_TESTS_DIR)/$*/
+	if $(MAKE) -s -C $(SPLIT_TESTS_DIR)/$* BUILD_JOBS=$(BUILD_JOBS) build-$* \
+			>$(SPLIT_TESTS_DIR)/$*.log 2>&1 ; then \
+		echo OK > $(SPLIT_TESTS_DIR)/$*/RESULT ; \
+		printf '  %-26s Build OK\n' "$*" ; \
+	else \
+		echo ERR > $(SPLIT_TESTS_DIR)/$*/RESULT ; \
+		printf '  %-26s ERRORS - see %s.log\n' "$*" "$(SPLIT_TESTS_DIR)/$*" ; \
+	fi
+
+# T2-10: CPC hello-world test game build target
+build-cpc-hello:
+	$(MYMAKE) build-cpc464 target_game=$(TEST_GAMES_DIR)/cpc-hello
+
+# T3-9: CPC6128 (cpc-banked) hello-world smoke test game. Proves the cpc6128
+# toolchain end-to-end (datagen -p cpc6128 -> Makefile-cpc-banked -> .dsk).
+build-cpc-hello-banked:
+	$(MYMAKE) build-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-hello-banked
+
+# B6-1/B6-2: cpc-banked bank-switch primitive validation game.  Same cpc6128
+# pipeline as build-cpc6128 but links the bank-switch primitive (00bswitch.c)
+# via CPC_LINK_BSWITCH=1 so games/cpc-bswitch-test can call memory_switch_bank()
+# and prove the Gate-Array RAM-config select on cap32 (128K 6128).
+build-cpc-bswitch-test:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/cpc-bswitch-test
+	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-bswitch-test
+	$(MYMAKE) -f Makefile-cpc-banked CPC_LINK_BSWITCH=1 build
+
+# B6-8: cpc-banked CPC IM1 ISR validation game.  Same cpc6128 pipeline but links
+# the interrupt path (interrupts.c + asmdata_cpc.c) via CPC_LINK_ISR=1 so
+# games/cpc-isr-test can call init_interrupts() and prove the 300->50 Hz tick
+# fires on cap32 (128K 6128).
+build-cpc-isr-test:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/cpc-isr-test
+	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-isr-test
+	$(MYMAKE) -f Makefile-cpc-banked CPC_LINK_ISR=1 build
+
+# G8: minimal_cpc — the first CPC game that runs the REAL RAGE1 ENGINE GAME
+# LOOP (gfx.md Phase G8).  It links the WHOLE engine (CPC_LINK_ENGINE_FULL=1):
+# engine/src/* + the platform-neutral banked_code/common game-loop sources +
+# the translated cpctelera primitives, with the engine's engine/src/main.c
+# entry (the game supplies NO main()).  The 50 Hz CPC frame interrupt drives
+# enemy movement; one screen of BTiles + hero + a moving enemy render under
+# Caprice32.  cpc-flat (cpc464) deviation per G8 scope; cpc6128/banked = T3/B6.
+build-minimal_cpc:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc464 config target_game=$(TEST_GAMES_DIR)/minimal_cpc
+	$(MYMAKE) PLATFORM=cpc464 data-cpc464 target_game=$(TEST_GAMES_DIR)/minimal_cpc
+	$(MYMAKE) -f Makefile-cpc-flat CPC_LINK_ENGINE_FULL=1 build
+
+# AU5: minimal_audio_cpc — minimal_cpc + a real CPC Arkos2 AY tracker song and
+# SFX table.  Links the AT2 AKG player for +cpc (CPC PSG output via the 8255
+# PPI), runs the music tick in the 50 Hz ISR, and plays a tracker SFX from a
+# flow rule.  cpc-flat (cpc464) per AU5 PLATFORM-scope deviation (README §5.12);
+# cpc6128 + games/default CPC SFX deferred to Phase T3/Phase 5.
+build-minimal_audio_cpc:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc464 config target_game=$(TEST_GAMES_DIR)/minimal_audio_cpc
+	$(MYMAKE) PLATFORM=cpc464 data-cpc464 target_game=$(TEST_GAMES_DIR)/minimal_audio_cpc
+	$(MYMAKE) -f Makefile-cpc-flat CPC_LINK_ENGINE_FULL=1 build
+
+# B7 step 9.2c/9.3: cpc-banked-test — the first cpc-banked game that runs the
+# REAL banking pipeline.  Full RAGE1 engine RESIDENT (CPC_LINK_ENGINE_FULL=1,
+# like minimal_cpc) PLUS the banking build (CPC_BANKED_BANKING=1): datasets +
+# the user codeset are compiled to banks (banktool -p cpc-banked), and a
+# cold-boot disc is packaged (headerless GAME.BIN + AMSDOS LOADER.BIN + per-bank
+# BANK<n>.BIN via appmake +cpmdisk).  Banked engine code is NOT used yet (bank 4
+# reserved/empty; DC3-A offload deferred).  cap32 visual gate = step 10.
+build-cpc-banked-test:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/cpc-banked-test
+	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-banked-test
+	$(MYMAKE) -f Makefile-cpc-banked CPC_LINK_ENGINE_FULL=1 CPC_BANKED_BANKING=1 build
+
+# G7-4: synthetic CPC engine compile-test. Configures + datagens the
+# 00cpc-compile-test game for cpc464, then COMPILE-ONLY type-checks the whole
+# RAGE1 engine (engine/src/*.c) under +cpc against the live JSP backend.
+# Linkage is intentionally not attempted (gfx.md Phase G7 phase-exit: "linkage
+# may fail; that is acceptable"). The point is C-level type-checking.
+build-00cpc-compile-test:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc464 config target_game=$(TEST_GAMES_DIR)/00cpc-compile-test
+	$(MYMAKE) PLATFORM=cpc464 data-cpc464 target_game=$(TEST_GAMES_DIR)/00cpc-compile-test
+	$(MYMAKE) -f Makefile-cpc-flat compile-test
+
+# B6-3/B6-4 (step 4): cpc6128 sibling of build-00cpc-compile-test.  Configures +
+# datagens the 00cpc-banked-compile-test game as cpc6128 (PLATFORM_CPC_BANKED),
+# then COMPILE-ONLY type-checks the engine under +cpc with the banking
+# codepaths ACTIVE (00lowmem.c / dataset.c / codeset.c).  The bank-switch
+# primitive 00bswitch.c is filtered out until its CPC arm lands (B6-1/B6-2);
+# see Makefile-cpc-banked. Linkage is intentionally not attempted.
+build-00cpc-banked-compile-test:
+	$(MYMAKE) clean
+	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/00cpc-banked-compile-test
+	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/00cpc-banked-compile-test
+	$(MYMAKE) -f Makefile-cpc-banked compile-test
 
 # detailed build rules for each test game
 build-minimal:
@@ -161,9 +432,9 @@ build-mapgen:
 		--generate-check-map \
 		game_data/png/test-tiles.png \
 		game_data/png/demo-map-3x2-screens-24x16.png
-	$(MYMAKE) ZX_TARGET=48 config target_game=$(TEST_GAMES_DIR)/mapgen
+	$(MYMAKE) ZX_TARGET=48 PLATFORM=zx48 config target_game=$(TEST_GAMES_DIR)/mapgen
 	$(MYMAKE) ZX_TARGET=48 data
-	$(MYMAKE) -f Makefile-48 build
+	$(MYMAKE) -f Makefile-zx48 build
 
 build-damage_mode:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/damage_mode
@@ -189,6 +460,11 @@ build-minimal_jsp:
 build-default_jsp:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/default_jsp
 
+# Phase A4: exercises the sibling-tree overlay mechanism end-to-end.
+# Shared game_data/ + a zx128/ overlay that recolours the Live BTile.
+build-overlay_shadow:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/overlay_shadow
+
 # just a target for the default game for completeness
 build-default: build
 
@@ -197,10 +473,56 @@ test-build-%:
 	printf 'Building test game %.15s...' "'$*'..............."
 	if ( ! $(MYMAKE) build-$* >$(BUILD_DIR)/build-$*.log 2>&1 ) then echo " Errors - see $(BUILD_DIR)/build-$*.log"; else echo " Build OK"; fi
 
+# T2/Task 7: ZX-only test build. Builds ONLY the ZX games, each in its own
+# isolated tree copy (test-build-split-%), MAX_PARALLEL_JOBS at a time. Verdict
+# is scraped from the per-game RESULT files (a missing RESULT counts as a
+# failure), so it is binary-safe and parallel-safe. -Otarget groups each game's
+# progress line atomically under -j.
+all-test-builds-zx:
+	echo -n "START (zx): "
+	date
+	$(MYMAKE) check-input-includes
+	$(MYMAKE) check-input-hal
+	$(MAKE) -s -Otarget -j$(MAX_PARALLEL_JOBS) $(ZX_SPLIT_TARGETS)
+	echo -n "END (zx): "
+	date
+	fail=0; for g in $(ZX_TEST_GAMES); do \
+		if [ "$$(cat $(SPLIT_TESTS_DIR)/$$g/RESULT 2>/dev/null)" != "OK" ]; then fail=1; fi; \
+	done; \
+	if [ $$fail -ne 0 ]; then \
+		echo "*** Some ZX tests failed ***"; \
+		exit 1; \
+	else \
+		echo "All ZX tests succeeded"; \
+		exit 0; \
+	fi
+
+# T2/Task 7: CPC-only test build. Builds the CPC games (cpc-flat/...), each in
+# its own isolated tree copy. Kept separate from the ZX target per toolchain.md's
+# per-platform matrix.
+all-test-builds-cpc:
+	echo -n "START (cpc): "
+	date
+	$(MAKE) -s -Otarget -j$(MAX_PARALLEL_JOBS) $(CPC_SPLIT_TARGETS)
+	echo -n "END (cpc): "
+	date
+	fail=0; for g in $(CPC_TEST_GAMES); do \
+		if [ "$$(cat $(SPLIT_TESTS_DIR)/$$g/RESULT 2>/dev/null)" != "OK" ]; then fail=1; fi; \
+	done; \
+	if [ $$fail -ne 0 ]; then \
+		echo "*** Some CPC tests failed ***"; \
+		exit 1; \
+	else \
+		echo "All CPC tests succeeded"; \
+		exit 0; \
+	fi
+
+# the ZX test games, one by one in this tree; the CPC games are left out
+# until they build again (#120 phase 2): all-test-builds-cpc builds them
 all-test-builds:
 	echo -n "START: "
 	date
-	for i in $(ALL_TEST_GAMES); do $(MYMAKE) test-build-$$i; done | tee $(BUILD_DIR)/all-test-builds.log
+	for i in $(ZX_TEST_GAMES); do $(MYMAKE) test-build-$$i; done | tee $(BUILD_DIR)/all-test-builds.log
 	echo -n "END: "
 	date
 	if ( grep -i Errors $(BUILD_DIR)/all-test-builds.log ) then \
@@ -210,6 +532,26 @@ all-test-builds:
 		echo "All tests succeeded"; \
 		exit 0; \
 	fi
+
+###############################################
+##
+## STATIC CHECKS (Phase IN1-3 onwards)
+##
+###############################################
+
+# Phase IN1-3: guard that no NEW file under engine/banked_code/ pulls
+# z88dk's <input.h> directly. Allowed exceptions are frozen in
+# tools/check-input-include-guard.sh and documented in
+# doc/obsolete/multiplatform-plan/input-baseline-coverage.md §IN1-3.
+check-input-includes:
+	bash tools/check-input-include-guard.sh
+
+# Phase IN3-5: stricter guard that no engine source outside the HAL
+# allowlist (rage1/input.h, rage1/input_zx.h, engine/src/input.c)
+# references any legacy z88dk-input symbol. This is the IN3-exit
+# invariant — see doc/obsolete/multiplatform-plan/input.md §5 Phase IN3-5.
+check-input-hal:
+	bash tools/check-input-hal-clean.sh
 
 ###############################################
 ##
