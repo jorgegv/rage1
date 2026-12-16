@@ -13,11 +13,13 @@ package RAGE::CPCGfx;
 ## RAGE::CPCGfx — Amstrad CPC pixel packing for datagen's CPC asset backend.
 ##
 ## The CPC mode-1/mode-0 byte format here is COPIED / ADAPTED from JSP's
-## external/jsp/tools/cpcgfx.pl (its cell_bytes / emit_cell + frame/tile
-## assembly).  Per Task 5 (README §5.1, reversed): cpcgfx.pl belongs to JSP and
-## stays in the submodule untouched; datagen owns this copy and MAY diverge as
-## long as the emitted BYTE SEQUENCES stay compatible with JSP's CPC runtime.
-## A byte-compat regression test guards that contract (t/cpcgfx_compat).
+## asset tool, now external/jsp/tools/gfxgen.pl --platform cpc
+## (tools/lib/JSPGfx/CPC.pm; it was tools/cpcgfx.pl): its cell_bytes /
+## emit_cell + frame/tile assembly.  The tool belongs to JSP and stays in the
+## submodule untouched; datagen owns this copy (plan decision D7) and MAY
+## diverge as long as the emitted BYTE SEQUENCES stay compatible with JSP's
+## CPC runtime.  tests/tools/T-cpcgfx-01.t checks them byte for byte against
+## gfxgen.pl.
 ##
 ## Mode geometry (mode-parametric, so Mode 0 drops in later):
 ##   ppc     = pixels per byte           (Mode 1 = 4, Mode 0 = 2)
@@ -43,7 +45,7 @@ sub _geom {
 }
 
 # Graphic + mask byte for the $ppc-pixel slice at (col,row,sub,line), built from
-# a per-pixel pen grid + transparency grid.  Mirrors cpcgfx.pl::cell_bytes.
+# a per-pixel pen grid + transparency grid.  Mirrors gfxgen.pl's cell_bytes.
 #   $pen->[y][x]    = pen index (0..)
 #   $transp->[y][x] = 1 if transparent (mask), else 0/undef
 sub cell_bytes {
@@ -87,7 +89,7 @@ sub grids_from_ascii {
 
 # Pack one background/foreground TILE: column-major pixel-cell, graph-only, no
 # sub-cell padding.  Returns a flat arrayref of bytes ($subcols*8 per cell,
-# row-major over cells).  Mirrors cpcgfx.pl is_tile path.
+# row-major over cells).  Mirrors gfxgen.pl's is_tile path.
 sub tile_bytes {
     my ( $pen, $transp, $wcells, $hcells, $mode ) = @_;
     my ( $ppc, $subcols, $nplanes ) = _geom( $mode );
@@ -109,7 +111,7 @@ sub tile_bytes {
 # mask,graph per line) or opaque (LOAD1: graph only).  Optional 8 transparent
 # pre-rows (extra_top) before the data and an 8-line blank gap after each column
 # (extra_bottom) — the JSP sub-cell-Y layout.  Returns a flat arrayref of bytes.
-# Mirrors cpcgfx.pl sprite path.
+# Mirrors gfxgen.pl's sprite path.
 #   %opt: mask => 1|0, extra_top => 1|0, extra_bottom => 1|0
 sub sprite_frame_bytes {
     my ( $pen, $transp, $wcells, $hcells, $mode, %opt ) = @_;
