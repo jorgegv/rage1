@@ -715,7 +715,7 @@ END_GAME_CONFIG
   colour the pen of the palette nearest to it; when a cell's ink and paper
   are different colours that fall on the same pen, the ink takes the
   nearest other pen, so that the shape shows. Graphics take twice the
-  memory of `1_MONO` (16 bytes a cell).
+  memory of `1_MONO` (16 bytes a cell), and so does the font.
 
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` only) the CPC firmware colours
   (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.

@@ -282,10 +282,18 @@ EOF_BLDCFG1
             die "CUSTOM_CHARSET: error reading $data_size bytes from $ctx->{game_config}->{'custom_charset'}{'file'}, offset $data_offset\n";
         }
         close CHAR_DATA;
+        my @bytes = unpack( 'C*', $data );
+        my $glyph_bytes = 8;
+        # CPC_MODE 1 (#353): 16-byte mode 1 glyphs, in the text pens
+        if ( cpc_mode1( $ctx ) ) {
+            my $c = cpc_colours( $ctx );
+            @bytes = map { $c->glyph_bytes( @bytes[ $_ * 8 .. $_ * 8 + 7 ] ) } 0 .. ( $char_max - $char_min );
+            $glyph_bytes = 16;
+        }
         push @{ $ctx->{c_game_data_lines} }, "\n// custom charset binary data\n";
         push @{ $ctx->{c_game_data_lines} }, sprintf( "// first char: %d ('%c'), last char: %d ('%c')\n", $char_min, $char_min, $char_max, $char_max );
-        push @{ $ctx->{c_game_data_lines} }, "uint8_t custom_charset[ ( CUSTOM_CHARSET_MAX_CHAR - CUSTOM_CHARSET_MIN_CHAR + 1 ) * 8 ] = {\n";
-        push @{ $ctx->{c_game_data_lines} }, "\t" . join( ", ", map { sprintf "0x%02x", $_ } unpack('C*', $data ) ) . "\n";
+        push @{ $ctx->{c_game_data_lines} }, "uint8_t custom_charset[ ( CUSTOM_CHARSET_MAX_CHAR - CUSTOM_CHARSET_MIN_CHAR + 1 ) * $glyph_bytes ] = {\n";
+        push @{ $ctx->{c_game_data_lines} }, "\t" . join( ", ", map { sprintf "0x%02x", $_ } @bytes ) . "\n";
         push @{ $ctx->{c_game_data_lines} }, "};\n\n";
     }
 
@@ -353,13 +361,14 @@ EOF_FEATURES1
                 $pos->{'top'} // 0, $pos->{'left'} // 0 );
     }
 
-    # CPC_MODE 1 (#352): the palette, gate array inks of pens 0..3, set by
-    # gfx_init
+    # CPC_MODE 1 (#352, #353): the palette, gate array inks of pens 0..3,
+    # set by gfx_init; and the pens of text, for the glyphs it expands
     if ( cpc_mode1( $ctx ) ) {
         my $c = cpc_colours( $ctx );
+        my ( $ip, $pp ) = $c->text_pens();
         push @{ $ctx->{h_build_features_lines} },
-            sprintf( "\n// CPC_MODE 1 palette: firmware colours %s\n#define CPC_PALETTE_INKS\t%s\n",
-                join( ',', $c->palette() ), join( ',', map { sprintf( '0x%02x', $_ ) } $c->palette_hw_inks() ) );
+            sprintf( "\n// CPC_MODE 1 palette: firmware colours %s\n#define CPC_PALETTE_INKS\t%s\n#define CPC_TEXT_INK_PEN\t%d\n#define CPC_TEXT_PAPER_PEN\t%d\n",
+                join( ',', $c->palette() ), join( ',', map { sprintf( '0x%02x', $_ ) } $c->palette_hw_inks() ), $ip, $pp );
     }
 
     push @{ $ctx->{h_build_features_lines} }, <<EOF_FEATURES2

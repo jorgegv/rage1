@@ -29,6 +29,7 @@ use strict;
 use warnings;
 use utf8;
 
+use RAGE::CPCGfx;
 use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 
 use Exporter 'import';
@@ -210,10 +211,25 @@ sub attr_pens {
     return $self->_pens( $self->fw_of_zx( $i, $b ), $self->fw_of_zx( $p, $b ) );
 }
 
+# ( ink pen, paper pen ) of text: DEFAULT_BG_ATTR's ink and paper
+sub text_pens {
+    my $self = shift;
+    return $self->_pens( $self->{'bg_ink_fw'}, $self->{'bg_paper_fw'} );
+}
+
 # the pen of a sprite's set pixels (its clear pixels are pen 0)
 sub sprite_pen {
     my ( $self, $sprite ) = @_;
     return ( $self->_pens( $sprite->{'cpc_ink_fw'}, $self->{'palette'}[0] ) )[0];
+}
+
+# a 1 bpp glyph (8 bytes, top row first, leftmost pixel in bit 7) as a mode 1
+# cell (16 bytes, column-major), in the text pens (#353)
+sub glyph_bytes {
+    my ( $self, @rows ) = @_;
+    my ( $ip, $pp ) = $self->text_pens();
+    my $pen = [ map { my $b = $_; [ map { ( ( $b >> ( 7 - $_ ) ) & 1 ) ? $ip : $pp } 0 .. 7 ] } @rows ];
+    return @{ RAGE::CPCGfx::tile_bytes( $pen, [], 1, 1, 1 ) };
 }
 
 1;

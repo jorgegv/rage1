@@ -1,14 +1,16 @@
 #!/usr/bin/env perl
 # T-datagen-23: CPC_MODE 1, 4-colour mode 1 on the CPC: the palette
 # (CPC_PALETTE, or datagen's choice), the ZX colour map (CPC_COLOR_MAP), the
-# pens of BTile cells and sprites (doc/DATAGEN.md; #352)
+# pens of BTile cells and sprites, 16-byte glyphs of a custom charset
+# (doc/DATAGEN.md; #352, #353)
 #
 # The base fixture says ZX_TARGET 48: DEFAULT_BG_ATTR white on black, BTile
 # Block yellow on black, sprite Hero (no enemy uses it).  The CPC cases
 # replace ZX_TARGET with PLATFORM cpc464 and add CPC_MODE 1:
 #   -auto        palette: pen 0 black (paper), 1 white (ink), 2 yellow
 #                (Block), 3 = pen 0; Block's set pixels in pen 2, clear in 0;
-#                Hero's set pixels in pen 1 (DEFAULT_BG_ATTR's ink)
+#                Hero's set pixels in pen 1 (DEFAULT_BG_ATTR's ink); text pens
+#                1 on 0
 #   -enemy       a sprite takes the colour most of its enemies have
 #   -palette     CPC_PALETTE gives the palette; a colour not in it takes the
 #                nearest pen (the lower one on a tie)
@@ -18,6 +20,7 @@
 #                the palette datagen chooses
 #   -bad         CPC_PALETTE that is not 4 colours 0..26, a CPC_COLOR_MAP key
 #                that is not a ZX colour: fail with file and line
+#   -charset     CUSTOM_CHARSET glyphs are 16 bytes, in the text pens
 #   -ignored     ZX and CPC_MODE 1_MONO ignore CPC_PALETTE and CPC_COLOR_MAP:
 #                the same output as without them
 
@@ -116,7 +119,7 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
 {
     my $name = 'T-datagen-23-auto';
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1' ) );
-    is_deeply( [ palette( $r ) ], [ '0,13,12,0', undef, undef ], "$name: palette black, white, yellow, black; text pen 1 on 0" );
+    is_deeply( [ palette( $r ) ], [ '0,13,12,0', 1, 0 ], "$name: palette black, white, yellow, black; text pen 1 on 0" );
     is( inks( $r ), '0x14,0x00,0x1e,0x14', "$name: gate array inks of the palette" );
     is_deeply( btile_bytes( $r ), m1_tile( grid( 2, 0, @block ) ), "$name: Block in pen 2 on pen 0" );
     is_deeply( sprite_bytes( $r ), m1_sprite( grid( 1, 0, @hero ) ), "$name: Hero in pen 1" );
@@ -129,7 +132,7 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
         map { "ENEMY NAME=E$_->[0] SPRITE=Hero MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=100 INITX=50 INITY=50 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=1 COLOR=$_->[1] BOUNCE=1" }
         ( [ 1, 'INK_GREEN' ], [ 2, 'INK_RED' ], [ 3, 'INK_RED' ] ) );
     my $r = run_ok( $name, $t );
-    is_deeply( [ palette( $r ) ], [ '0,13,3,12', undef, undef ], "$name: Hero red (2 enemies of 3), then yellow (Block): 1 cell each, the lower number first" );
+    is_deeply( [ palette( $r ) ], [ '0,13,3,12', 1, 0 ], "$name: Hero red (2 enemies of 3), then yellow (Block): 1 cell each, the lower number first" );
     is_deeply( sprite_bytes( $r ), m1_sprite( grid( 2, 0, @hero ) ), "$name: Hero in pen 2, red" );
 }
 
@@ -138,7 +141,7 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'CPC_PALETTE 1, 24,20,6' ) );
     # white and black text both nearest blue (pen 0): white takes the
     # nearest pen of another colour, the lowest of 3 as near
-    is_deeply( [ palette( $r ) ], [ '1,24,20,6', undef, undef ], "$name: CPC_PALETTE; text pen 1 on pen 0" );
+    is_deeply( [ palette( $r ) ], [ '1,24,20,6', 1, 0 ], "$name: CPC_PALETTE; text pen 1 on pen 0" );
     is( inks( $r ), '0x04,0x0a,0x13,0x0c', "$name: gate array inks" );
     # yellow (12): bright yellow (24) and bright red (6) are as near, pen 1 wins
     is_deeply( btile_bytes( $r ), m1_tile( grid( 1, 0, @block ) ), "$name: Block in pen 1 on pen 0" );
@@ -149,14 +152,14 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
     # Block's yellow is nearest black, its paper: it takes blue, the
     # nearest pen of another colour; white text is nearest blue already
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'CPC_PALETTE 0,0,1,0' ) );
-    is_deeply( [ palette( $r ) ], [ '0,0,1,0', undef, undef ], "$name: text pen 2 on 0" );
+    is_deeply( [ palette( $r ) ], [ '0,0,1,0', 2, 0 ], "$name: text pen 2 on 0" );
     is_deeply( btile_bytes( $r ), m1_tile( grid( 2, 0, @block ) ), "$name: Block in pen 2 on pen 0" );
 }
 
 {
     my $name = 'T-datagen-23-map';
     my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'WHITE FW=26', 'END_CPC_COLOR_MAP' ) );
-    is_deeply( [ palette( $r ) ], [ '0,26,15,0', undef, undef ], "$name: white is 26, yellow is 15" );
+    is_deeply( [ palette( $r ) ], [ '0,26,15,0', 1, 0 ], "$name: white is 26, yellow is 15" );
 }
 
 {
@@ -166,6 +169,24 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
     run_bad( "$name (colour 27)", game( 1, 'CPC_PALETTE 0,1,2,27' ), $msg );
     run_bad( "$name (map key)", game( 1, 'BEGIN_CPC_COLOR_MAP', 'PURPLE FW=7', 'END_CPC_COLOR_MAP' ),
         qr{CPC_COLOR_MAP: build/game_data/game_config/Game\.gdata, line \d+: PURPLE is not a ZX colour} );
+}
+
+# a charset file for chars 32..65, 'A' (65) a frame
+sub charset_game {
+    my @lines = @_;
+    my $t = game( 1, @lines, 'CUSTOM_CHARSET FILE=game_data/chars.bin RANGE=65-65' );
+    write_file( $t, 'chars.bin', pack( 'C*', ( 0 ) x ( 33 * 8 ), 0xff, 0x81, 0xbd, 0xa5, 0xa5, 0xbd, 0x81, 0xff ) );
+    return $t;
+}
+{
+    my $name = 'T-datagen-23-charset';
+    my $r = run_ok( $name, charset_game( 'CPC_MODE 1', 'CPC_PALETTE 0,1,2,3' ) );
+    like( slurp( "$r->{gen}/game_data.c" ), qr{custom_charset\[ \( CUSTOM_CHARSET_MAX_CHAR - CUSTOM_CHARSET_MIN_CHAR \+ 1 \) \* 16 \]},
+        "$name: 16 bytes per glyph" );
+    my ( undef, $ink, $pap ) = palette( $r );
+    is_deeply( array( $r, qr/custom_charset\[/ ), m1_tile( grid( $ink, $pap, @block ) ), "$name: 'A' in the text pens ($ink on $pap)" );
+    my $mono = run_ok( "$name (1_MONO)", charset_game() );
+    like( slurp( "$mono->{gen}/game_data.c" ), qr{CUSTOM_CHARSET_MIN_CHAR \+ 1 \) \* 8 \]}, "$name: 1_MONO: 8 bytes per glyph" );
 }
 
 {
