@@ -155,6 +155,8 @@ integration has two gates (section 6, phase 1).
   back buffer. The tables are at fixed addresses in `0xA000-0xBFFF` and the
   stack must start at `0xA000`. In mode 1 the tables use about 3.8 KB of those
   8 KB; the gaps (`0xA9D0-0xB1FF` and `0xB800-0xBFFF`) are not offered back.
+  *(JSP v0.3.0. Since v0.4.0, #369: the block is packed per mode; mode 1 and
+  1_MONO use `0xB0B3-0xBFFF` and the stack starts at `0xB0B3`.)*
 - JSP never calls the firmware and its tables overwrite firmware variables, so
   after `jsp_init()` the firmware cannot be used *(inferred)*: all disc loading
   must finish first. The old branch's own keyboard scan and interrupt handler
@@ -251,7 +253,7 @@ call is made after `jsp_init()`.
 
 | Map | Layout | Program area (code, data, bss, stack) | Needs |
 |---|---|---|---|
-| **F1** | Code from `0x1200` (z88dk default), stack down from `0xA000`, JSP tables `0xA000-0xBFFF`, screen `0xC000` | 36,352 B | Nothing: JSP as shipped. The old branch's map with the JSP block moved from `0x9800` |
+| **F1** | Code from `0x1200` (z88dk default), stack down from `0xA000`, JSP tables `0xA000-0xBFFF`, screen `0xC000` *(since #369 on JSP v0.4.0: stack down from the packed block start, `0xB0B3` in mode 1; the AMSDOS `load_limit` `0xA6FC` bounds the loaded program)* | 36,352 B | Nothing: JSP as shipped. The old branch's map with the JSP block moved from `0x9800` |
 | F2 | F1 with code from `0x0200` | 40,448 B | Check that the firmware loader tolerates it on a 464 (the old branch ran `0x0200` on an emulated 6128 only) |
 | F3 | F2 with the JSP tables packed for the mode in use (mode 1: about 3.8 KB instead of 8 KB) | about 44,700 B | A JSP change: per-mode table packing |
 
@@ -282,7 +284,7 @@ any of the four 16K pages of base RAM as the screen.
 | `0x0040-0x3FFF` | interrupt handler, bank switch, everything that runs while a bank is paged |
 | `0x4000-0x7FFF` | bank window; the base RAM here holds code and data usable only while no bank is paged |
 | `0x8000-0x9FFF` | dataset buffer, bss, stack (8 KB in all; about 5.5 KB left for the buffer) |
-| `0xA000-0xBFFF` | JSP tables |
+| `0xA000-0xBFFF` | JSP tables *(JSP v0.4.0: `0xB0B3-0xBFFF` in mode 1, stack below them; interim cpc-banked map until 5.1, D23)* |
 | `0xC000-0xFFFF` | screen |
 
 - No JSP change.
@@ -365,10 +367,11 @@ phase 2. Exit: gate 2 passed and the branch merged into the epic branch.
 
 Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 
-- [ ] 2.0 JSP pin moved to v0.4.0 (data block packed for the built mode, jsp#29); ZX binaries unchanged, checked with `tools/binary-compare`; tasks 2.1-2.3 then use v0.4.0's layout and stack address (#369)
+- [x] 2.0 JSP pin moved to v0.4.0 (data block packed for the built mode, jsp#29); ZX binaries unchanged, checked with `tools/binary-compare`; tasks 2.1-2.3 then use v0.4.0's layout and stack address (#369: 300f2401)
 - [x] 2.1 `Makefile-cpc-flat` moved to JSP v0.4.0: `lib/cpc` sources, mode flags, stack at the start of v0.4.0's data block (#338: b35463a6)
 - [x] 2.2 CPC part of `gfx_jsp` rewritten for v0.4.0: 14-byte sprite structure, widths in screen bytes, per-cell clipping, 40x25 grid, video mode, palette and border in `gfx_init` (#339: b35463a6)
 - [x] 2.3 Memory map F1 in the config file; link-map range check; `make mem` report for CPC (#340: b35463a6)
+  *2.3 note after #369 (JSP v0.4.0): the cpc-flat stack top is JSP's block start for the game's mode, computed from `JSP_CPC_DATA_START` (0xB0B3 in 1_MONO and 1), not a config value. The AMSDOS `load_limit` 0xA6FC now bounds the program: minimal_jsp has 15,546 B free (was 13,502); 0xA6FC-0xAFB2 is stack-only. BSS is in the loaded image. Floats and malloc fail to link (no maths library, no heap). The 0xA6FC value itself is still unverified.*
 - [x] 2.4 Interrupt handler re-checked against JSP v0.3.0's register use (#341: b35463a6)
 - [x] 2.5 `CPC_MODE` game setting selecting JSP flags and datagen cell format; first value `1_MONO` (#342: b35463a6)
 - [x] 2.6 Mono build of the minimal game: datagen's ZX 1 bpp output linked unchanged (#343: b35463a6)
@@ -379,7 +382,8 @@ Exit: the minimal game built for `cpc464`, playable in Caprice32 with keyboard.
 - [x] 2.11 Tests: CPC build in tier B; tier T cases for the CPC datagen paths; a Caprice32 screenshot check (#348: e4a68dd7; tier C = `make test-cpc`)
 - [x] 2.12 Report: sizes, free memory, frame cost on CPC, what broke; owner checkpoint (#349: f25dcf38; CPC ~1.4x ZX per update, both 50 updates/s; checkpoint decided ahead by D15; found #371)
 - [x] 2.13 Follow-up (found by 2.12): CPC main loop ran up to 6 times per frame under the 300 Hz interrupts; halt until the frame changes, CPC only (#371: be1bc0e6)
-- [ ] 2.14 Follow-up (found during 2.13): `all-test-builds-cpc` builds every CPC test game again (`cpc-hello`, `cpc-banked-test`), on JSP v0.4.0 (#374)
+- [x] 2.14 Follow-up (found during 2.13): `all-test-builds-cpc` builds every CPC test game again (`cpc-hello`, `cpc-banked-test`), on JSP v0.4.0 (#374: 300f2401)
+- [ ] 2.15 Follow-up (review of 2.0/2.14): `make mem` and check B-23 for a cpc-flat build without JSP; stale CPC map texts (#377)
 
 ### Phase 3: 4-colour mode 1 (M)
 
@@ -430,6 +434,7 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.10 SUBs on banked CPC
 - [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music
 - [ ] 5.12 Tests and documentation for the banked build; owner checkpoint
+- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378)
 
 ### Phase 6: other video modes (M-L)
 
