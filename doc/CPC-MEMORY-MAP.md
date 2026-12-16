@@ -30,7 +30,7 @@ Region names used throughout the CPC bring-up project:
 
 Map F1 of `doc/MULTIPLATFORM-PLAN.md` §5.1 (#340), with JSP v0.4.0 (#369). Its
 numbers are in `etc/rage1-config.yml`, `memory_map.cpc_flat`, except the
-stack top: JSP packs its tables for the built mode, and `Makefile-cpc-flat`
+stack top: JSP packs its tables for the built mode, and `Makefile.common`
 takes their start from JSP (`JSP_CPC_DATA_START`, evaluated for the game's
 `CPC_MODE` with the host preprocessor) as the stack top. `Makefile-cpc-flat`
 passes the code origin and the stack top to z88dk, and checks the link map
@@ -78,11 +78,12 @@ The build fails if the program reaches the 256 bytes kept for the stack, or
 `load_limit` (`0xA6FC`, where the firmware's and AMSDOS's RAM starts), or if
 a JSP table is below the stack top. `0xA6FC` was measured in Caprice32 (CPC
 464, AMSDOS, #377): `0xA6FC-0xA6FF` hold firmware data (AMSDOS's ROM
-number, 7, at `0xA6FE`), AMSDOS's workspace starts at `0xA700` (the pointer at
-`0xBE7D`), where z88dk's startup reads the drive number right after the
+number, 7, at `0xA6FE`), AMSDOS's workspace starts at `0xA700` (the pointer
+at `0xBE7D`), where z88dk's startup reads the drive number right after the
 load, and AMSDOS refuses an image ending at `0xA740` or above (`*** PROGRAM
-LOAD FAILED ***`). In `1_MONO` `load_limit` is the bound: the program can grow up to it, and the RAM above it is left to
-the stack. There is no heap: z88dk's classic CPC startup puts its heap limit
+LOAD FAILED ***`). In `1_MONO` and `1` `load_limit` is the bound: the
+program can grow up to it, and the RAM above it is left to the stack. There
+is no heap: z88dk's classic CPC startup puts its heap limit
 (`0xA600`) and its floating point accumulator (`0xA680`) at fixed addresses,
 in the program image or JSP's block depending on the mode and the program
 size, and its floats call the firmware, which JSP's block overwrites; so a
