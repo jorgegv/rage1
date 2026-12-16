@@ -260,7 +260,7 @@ call is made after `jsp_init()`.
 For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
 `minimal_jsp` is 19,022 B there. 4-colour mode 1 doubles the size of graphics.
 
-Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369.)*
+Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp has 19,642 B free under F2.)*
 
 Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
 
