@@ -229,6 +229,12 @@ END_SPRITE
 * `FRAMES`: sprites can be animated, this is used to specify the number of
   animation frames that will be defined. There should be enough data and
   mask pixels for all frames
+* `MASK`: the transparent pixels, given like `PIXELS`. A pixel set in both
+  `PIXELS` and `MASK` is drawn in ink on the ZX ((background AND mask) OR
+  graphic), and the same in `CPC_MODE 1_MONO`. `CPC_MODE 1` cannot draw it
+  (the background's pen OR the sprite's pen would give a third colour):
+  datagen fails, naming the sprite, the frame, and the pixel's row and
+  column in the frame (all from 0).
 * `PNG_DATA`: as in Btiles, selects pixel data from a PNG image.  The
   BGCOLOR argument is not used, only the FGCOLOR is used to select ink
   pixels. `HMIRROR` and `VMIRROR` can be used.
