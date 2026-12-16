@@ -136,9 +136,8 @@ EOF_TILES
     }
 
     # generate the offsets and byte arena for INLINE btiles only.  Cells are
-    # $bpc bytes (8 on ZX, 16 on CPC mode 1).  The dedupe schema works on the
-    # cell granularity it was built for (8-byte cells); for other cell sizes we
-    # emit the arena without dedup (a CPC memory optimisation can revisit this).
+    # $bpc bytes (8 on ZX and CPC mode 1 mono, 16 on CPC mode 1), and the
+    # dedupe works on cells of that size.
     my @orig_cell_offsets;
     my @orig_byte_arena;
     foreach my $tile ( @inline_btiles ) {
@@ -154,15 +153,7 @@ EOF_TILES
     # deduplication and arena output — only needed when there are inline tiles
     my @cell_offsets;
     if ( @inline_btiles ) {
-        my ( $new_cell_offsets, $new_arena );
-        if ( $bpc == 8 ) {
-            # ZX: 8-byte-cell deduplication (byte-identical to historical output)
-            ( $new_cell_offsets, $new_arena ) = main::btile_deduplicate_arena_best( \@orig_cell_offsets, \@orig_byte_arena );
-        } else {
-            # CPC (non-8-byte cells): no dedup — emit cells as-is
-            $new_cell_offsets = \@orig_cell_offsets;
-            $new_arena        = \@orig_byte_arena;
-        }
+        my ( $new_cell_offsets, $new_arena ) = main::btile_deduplicate_arena_best( \@orig_cell_offsets, \@orig_byte_arena, $bpc );
         @cell_offsets = @$new_cell_offsets;
         my @byte_arena = @$new_arena;
 
