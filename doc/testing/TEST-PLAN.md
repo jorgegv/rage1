@@ -3263,11 +3263,12 @@ fixed number of frames and checks the screen.
 Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
 `ONLY=C-...`). Each scenario is a directory
 `tests/cpc/<game>-<platform>-<scenario>/` (ID `C-<directory>`) with a
-`test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`) and `ref/`.
+`test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
+optionally `MAKEVARS`, more make variables for the build) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
-   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM>`;
+   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`;
 2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464),
    types `RUN"GAME.`, lets `FRAMES` emulated frames pass (a multiple of
    50, at least 100) and saves a machine snapshot (`run.sna`), with a
@@ -3315,6 +3316,7 @@ the same with and without the font.
 |---|---|---|
 | C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; the game prints no text, so #344 did not change it) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
+| C-minimal_jsp-cpc464-f2 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F2 (`MAKEVARS="CPC_CRT_ORG_CODE=0x0200"`: the program from `0x0200` instead of `0x1200`, #367; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
 
 ---
 
@@ -4629,6 +4631,7 @@ sections named in each heading.
 
 - [ ] C-minimal_jsp-cpc464-boot `minimal_jsp` on the CPC 464 boots to gameplay; screen state (#348)
 - [ ] C-minimal_jsp_cpc_mode1-cpc464-boot `minimal_jsp` in 4 colours (mode 1) on the CPC 464 boots to gameplay; screen state (#355)
+- [ ] C-minimal_jsp-cpc464-f2 `minimal_jsp` with memory map F2 (code from `0x0200`) loads and boots to gameplay on the CPC 464; screen state (#367)
 
 ### Tier P — performance, coverage and soak (§8)
 
