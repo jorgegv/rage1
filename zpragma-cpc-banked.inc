@@ -29,7 +29,10 @@
 // Makefile-cpc-banked via -pragma-define:CRT_ORG_CODE (single source of truth);
 // NOT set here, as a value here would conflict with the command-line override.
 
-// Stack at top of page C, just below screen RAM at 0xC000 (banking.md §3.1.4).
+// Stack at top of page C, just below screen RAM at 0xC000 (banking.md §3.1.4),
+// in builds without JSP only (cpc-hello-banked): a JSP build passes the start
+// of JSP's tables as -pragma-define:REGISTER_SP (JSP_CPC_CFLAGS,
+// Makefile.common, #374), which wins over this value.
 #pragma output REGISTER_SP            = 0xBF00
 #pragma output CRT_STACK_SIZE         = 256
 

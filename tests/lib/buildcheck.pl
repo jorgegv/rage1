@@ -908,8 +908,10 @@ exit( $failed ? 1 : 0 );
 ## memory map F1 (etc/rage1-config.yml, memory_map.cpc_flat), checked by
 ## tools/check-cpc-flat-map.sh as the build's section-check-cpc does; B-20
 ## (-m): the report of tools/mem-summary-cpc464.sh, its header, its code row
-## at __CODE_head and its jspdata row at REGISTER_SP (main.map).  The ZX
-## checks (banks, IM2 table, TAP, loader) do not apply.
+## at __CODE_head and its jspdata row at REGISTER_SP (main.map), none in a
+## build without JSP.  A JSP build (features.h) must have REGISTER_SP and
+## JSP's tables in its map (#377).  The ZX checks (banks, IM2 table, TAP,
+## loader) do not apply.
 ##
 
 sub cpc_flat_checks {
@@ -922,7 +924,14 @@ sub cpc_flat_checks {
         ( defined $cfg ? () : "cannot read $config" ),
         ( defined $mm ? map { defined $mm->{ $_ } ? () : "no memory_map.cpc_flat.$_ in $config" } @keys : "no memory_map.cpc_flat in $config" ) );
 
+    # a JSP build must have the stack top and JSP's tables in its map: the
+    # map check takes the no-JSP path only when they are all absent (#377)
+    my $jsp = grep { $_ eq 'JSP' } @engines;
     my @fails = @why;
+    if ( not @fails and $jsp ) {
+        push @fails, map { defined sym( $main_map, $_ ) ? () : "BUILD_FEATURE_SPRITE_ENGINE_JSP in features.h, but no $_ in $dir/main.map" }
+            qw( REGISTER_SP _jsp_ftt _jsp_dtt _jsp_btt _jsp_rottbl );
+    }
     if ( not @fails ) {
         if ( open( my $fh, '-|', "$repo/tools/check-cpc-flat-map.sh", "$dir/main.map", map { $mm->{ $_ } } @keys ) ) {
             my @out = <$fh>;
@@ -946,7 +955,7 @@ sub cpc_flat_checks {
             $mem =~ s/\e\[[0-9;]*m//g;    # ANSI colours
             push @fails, "no 'MEMORY USAGE REPORT (CPC 464)' header" if $mem !~ /MEMORY USAGE REPORT \(CPC 464\)/;
             foreach my $r ( [ 'code', sym( $main_map, '__CODE_head' ), '__CODE_head (main.map)' ],
-                            [ 'jspdata', sym( $main_map, 'REGISTER_SP' ), 'REGISTER_SP (main.map)' ] ) {
+                            ( $jsp ? [ 'jspdata', sym( $main_map, 'REGISTER_SP' ), 'REGISTER_SP (main.map)' ] : () ) ) {
                 my ( $name, $want, $what ) = @$r;
                 my @start = map { hex } $mem =~ /^\s*$name\s+\$([0-9a-fA-F]{4})\s+\$[0-9a-fA-F]{4}\s+\d+\s*$/mg;
                 if ( @start != 1 ) {
@@ -957,6 +966,7 @@ sub cpc_flat_checks {
                     push @fails, "$name starts at " . hex4( $start[0] ) . ", $what is " . hex4( $want );
                 }
             }
+            push @fails, "a 'jspdata' row in a build without JSP" if not $jsp and $mem =~ /^\s*jspdata\s/m;
         }
         report( 'B-20', @fails );
     }
