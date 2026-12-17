@@ -103,35 +103,35 @@ void my_menu_screen(void) {
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key UP:   " );
             gfx_update();
             game_state.controller.keys.up = input_capture_scancode();
-            audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            audio_sfx_play( SOUND_CONTROLLER_SELECTED );
             input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key DOWN: " );
             gfx_update();
             game_state.controller.keys.down = input_capture_scancode();
-            audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            audio_sfx_play( SOUND_CONTROLLER_SELECTED );
             input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key LEFT: " );
             gfx_update();
             game_state.controller.keys.left = input_capture_scancode();
-            audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            audio_sfx_play( SOUND_CONTROLLER_SELECTED );
             input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key RIGHT:" );
             gfx_update();
             game_state.controller.keys.right = input_capture_scancode();
-            audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            audio_sfx_play( SOUND_CONTROLLER_SELECTED );
             input_wait_nokey();
             input_pause( 500 );
 
             gfx_print_string( &print_ctx,"\x16\x13\x06 Key FIRE: " );
             gfx_update();
             game_state.controller.keys.fire = input_capture_scancode();
-            audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+            audio_sfx_play( SOUND_CONTROLLER_SELECTED );
             input_wait_nokey();
             input_pause( 500 );
 
@@ -142,7 +142,7 @@ void my_menu_screen(void) {
    }
    gfx_update();
    input_pause(100);
-   audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+   audio_sfx_play( SOUND_CONTROLLER_SELECTED );
    input_pause(500);
 
    // stop playing and reset the song
@@ -227,7 +227,7 @@ void my_intro_screen(void) {
 void my_game_end_screen(void) {
    draw_text_box( &b2, " You won!" );
    gfx_update();
-   audio_sfx_beeper_play( SOUND_GAME_WON );
+   audio_sfx_play( SOUND_GAME_WON );
 
    input_wait_nokey();
    input_wait_key();
@@ -240,7 +240,7 @@ void my_game_end_screen(void) {
 void my_game_over_screen(void) {
    draw_text_box( &b2, "GAME OVER!" );
    gfx_update();
-   audio_sfx_beeper_play( SOUND_GAME_OVER );
+   audio_sfx_play( SOUND_GAME_OVER );
 
    input_wait_nokey();
    input_wait_key();

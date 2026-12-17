@@ -287,7 +287,7 @@ banked_functions:
   # symbols exported by engine/banked_code/common/audio_zx_beeper.c and are
   # also used to generate the call-shim macros (#define beeper_play_fx(a)
   # ...). The audio_* HAL surface reaches them via the AU2-2 alias macros
-  # (audio_sfx_beeper_play -> beeper_play_fx). Because AU3-7 was
+  # (audio_sfx_play -> beeper_play_fx). Because AU3-7 was
   # DROPPED (README §5.6 — the audio_* alias macros stay forever), renaming
   # these entries to the audio_* names would clash with those same-named
   # macros. They therefore keep the legacy implementation-symbol

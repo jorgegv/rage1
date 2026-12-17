@@ -55,11 +55,12 @@
 ////////////////////////////////////////////////////////////////////////////////
 // Beeper-SFX compat shims — ALWAYS present on CPC.
 //
-// The engine calls audio_sfx_beeper_*() unconditionally. The CPC has no
-// beeper. When the game has SOUND events (BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND,
-// cpc464), SOUND_<EVENT> points to a built-in AY effect and these play it
-// (engine/src/audio_cpc_ay_sfx.c, #358): request and play both start it at once,
-// since it plays from the ISR and does not block. Otherwise they are no-ops.
+// The engine calls audio_sfx_beeper_*() unconditionally, and game code
+// audio_sfx_play(). The CPC has no beeper. When the game has SOUND events
+// (BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND, cpc464), SOUND_<EVENT> points to
+// a built-in AY effect and these play it (engine/src/audio_cpc_ay_sfx.c,
+// #358): request and play both start it at once, since it plays from the ISR
+// and does not block. Otherwise they are no-ops.
 ////////////////////////////////////////////////////////////////////////////////
 
 // SFX handle type (mirrors audio_zx_beeper.h: pointer to an FX byte stream).
@@ -76,7 +77,7 @@ void audio_cpc_sfx_tick( void );
 // this header (see audio_zx_beeper.h)
 #define audio_sfx_beeper_init()
 #define audio_sfx_beeper_request( sfx )		audio_cpc_sfx_play( sfx )
-#define audio_sfx_beeper_play( sfx )		audio_cpc_sfx_play( sfx )
+#define audio_sfx_play( sfx )			audio_cpc_sfx_play( sfx )
 #define audio_sfx_beeper_play_pending()
 
 #else
@@ -89,7 +90,7 @@ static inline void audio_sfx_beeper_request( audio_sfx_beeper_t sfx ) {
     (void) sfx;     // no-op (CPC stub)
 }
 
-static inline void audio_sfx_beeper_play( audio_sfx_beeper_t sfx ) {
+static inline void audio_sfx_play( audio_sfx_beeper_t sfx ) {
     (void) sfx;     // no-op (CPC stub)
 }
 
@@ -98,6 +99,9 @@ static inline void audio_sfx_beeper_play_pending( void ) {
 }
 
 #endif // BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
+
+// the old name of audio_sfx_play() (#403), kept as an alias
+#define audio_sfx_beeper_play( sfx )		audio_sfx_play( sfx )
 
 ////////////////////////////////////////////////////////////////////////////////
 // Music ops — CPC AY music backend (Arkos2 or, since #360, Vortex2).

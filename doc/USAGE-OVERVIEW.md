@@ -483,7 +483,8 @@ for both machines when they use only the engine's interfaces:
   `BUILD_FEATURE_PLATFORM_ZX48`, `BUILD_FEATURE_PLATFORM_ZX128`,
   `BUILD_FEATURE_PLATFORM_CPC464` (with `BUILD_FEATURE_PLATFORM_CPC_FLAT`),
   and `BUILD_FEATURE_CPC_MODE_1_MONO` or `BUILD_FEATURE_CPC_MODE_1`.
-- Sound effects with `audio_sfx_beeper_play( SOUND_<EVENT> )`: game code
+- Sound effects with `audio_sfx_play( SOUND_<EVENT> )` (or its old name,
+  `audio_sfx_beeper_play()`): game code
   that calls z88dk's `bit_beepfx()` directly does not build for the CPC.
 - No floats, no `malloc`, and no firmware calls: JSP's tables overwrite
   the firmware's RAM ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).

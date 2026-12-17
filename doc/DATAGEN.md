@@ -948,13 +948,14 @@ END_GAME_CONFIG
   ```
 
   On the CPC, `SOUND_<EVENT>` is a pointer to the effect, and the engine's
-  `audio_sfx_beeper_request()` / `audio_sfx_beeper_play()` (the `PLAY_SOUND`
+  `audio_sfx_beeper_request()` / `audio_sfx_play()` (the `PLAY_SOUND`
   flow action, game code) play it on AY channel C, from the 50 Hz
   interrupt: unlike the beeper, it does not stop the game while it plays,
   and a new effect cuts the one playing. With tracker music, the effect
   takes channel C (and the noise generator, if it uses noise) while it
   plays. Game code that calls z88dk's `bit_beepfx()` directly does not build
-  for the CPC: call `audio_sfx_beeper_play()` instead. A `CPC_SOUND_MAP` entry
+  for the CPC: call `audio_sfx_play()` instead (`audio_sfx_beeper_play()`,
+  its old name, still works). A `CPC_SOUND_MAP` entry
   for an event with no `SOUND`, or an effect that is not one of the above,
   is an error (on ZX too). On `cpc6128` the `SOUND` events are silent for
   now.

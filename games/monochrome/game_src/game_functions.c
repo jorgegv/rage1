@@ -99,7 +99,7 @@ void my_menu_screen(void) {
    }
    gfx_update();
    input_pause(100);
-   audio_sfx_beeper_play( SOUND_CONTROLLER_SELECTED );
+   audio_sfx_play( SOUND_CONTROLLER_SELECTED );
    input_pause(500);
 
    // stop playing and reset the song
@@ -184,7 +184,7 @@ void my_intro_screen(void) {
 void my_game_end_screen(void) {
    draw_text_box( &b2, " You won!" );
    gfx_update();
-   audio_sfx_beeper_play( SOUND_GAME_WON );
+   audio_sfx_play( SOUND_GAME_WON );
 
    input_wait_nokey();
    input_wait_key();
@@ -197,7 +197,7 @@ void my_game_end_screen(void) {
 void my_game_over_screen(void) {
    draw_text_box( &b2, "GAME OVER!" );
    gfx_update();
-   audio_sfx_beeper_play( SOUND_GAME_OVER );
+   audio_sfx_play( SOUND_GAME_OVER );
 
    input_wait_nokey();
    input_wait_key();
