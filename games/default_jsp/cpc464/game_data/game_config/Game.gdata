@@ -19,6 +19,8 @@ BEGIN_GAME_CONFIG
 	PLATFORM	cpc464
 	GFX_BACKEND	JSP
 	CPC_MODE	1_IMASK
+	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
+	CPC_SCREEN_POSITION	LEFT=4
 	// pens 0-3: black, bright cyan, bright green, bright red
 	CPC_PALETTE	0,20,18,6
 	BEGIN_CPC_COLOR_MAP
