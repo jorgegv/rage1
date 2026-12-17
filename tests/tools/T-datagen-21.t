@@ -33,8 +33,7 @@
 #   -gfx            a CPC 464 game with SP1 (GFX_BACKEND or SPRITE_ENGINE)
 #                   fails: the CPC sprite engine is JSP (#391); a CPC game
 #                   with screens and no GFX_BACKEND gets JSP, the CPC
-#                   default (#403); one without screens (cpc-hello: no
-#                   engine) and no GFX_BACKEND builds, with no JSP
+#                   default (#403); so does one without screens (#405)
 #   -loading        LOADING_SCREEN on a CPC game is a warning, not an error,
 #                   naming task 8.2 / #381 (and WAIT_ANY_KEY when given); the
 #                   output is that of the game without it; no warning on ZX
@@ -199,16 +198,16 @@ sub tracker_game {
     my $diff = gen_diff( $run{"\n\tGFX_BACKEND\tJSP"}->{gen}, $run{''}->{gen} );
     ok( !defined( $diff ), "$name: no GFX_BACKEND: the output of GFX_BACKEND JSP" ) or diag( $diff );
 
-    # no screens, no engine (games/cpc-hello), no GFX_BACKEND: builds, with no
-    # JSP (its build keeps the firmware's stack, #374)
+    # no screens, no GFX_BACKEND: JSP too, the default on every CPC game
+    # (#405; SP1 before, for games/cpc-hello, #374)
     my $t = make_game();
     edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" );
     edit_file( $t, $GC, qr/^\tSCREEN\s+INITIAL=Main\n/m, '' );
     unlink( "$t/build/game_data/map/Main.gdata" ) or die "unlink Main.gdata: $!\n";
     my $r = run_ok( "$name: a CPC 464 game without screens and no GFX_BACKEND", $t );
     %f = map { $_ => 1 } @{ features( $r ) };
-    ok( !$f{'GFX_BACKEND_JSP'} && !$f{'SPRITE_ENGINE_JSP'},
-        "$name: without screens and no GFX_BACKEND: features.h defines no JSP backend" ) or diag( join( ' ', sort keys %f ) );
+    ok( $f{'GFX_BACKEND_JSP'} && $f{'SPRITE_ENGINE_JSP'} && !$f{'GFX_BACKEND_SP1'} && !$f{'SPRITE_ENGINE_SP1'},
+        "$name: without screens and no GFX_BACKEND: features.h defines GFX_BACKEND_JSP and SPRITE_ENGINE_JSP, not SP1" ) or diag( join( ' ', sort keys %f ) );
 }
 
 {
