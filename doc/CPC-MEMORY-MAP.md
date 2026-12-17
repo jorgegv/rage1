@@ -25,9 +25,15 @@ Region names used throughout the CPC bring-up project:
 
 ---
 
-## cpc-flat (CPC 464/664) — flat 64 KB, no banking: map F1
+## cpc-flat (CPC 464/664) — flat 64 KB, no banking: map F2
 
-Map F1 of `doc/MULTIPLATFORM-PLAN.md` §5.1 (#340), with JSP v0.4.0 (#369). Its
+Map F2 of `doc/MULTIPLATFORM-PLAN.md` §5.1, the default since #367: map F1
+(#340) with the program from `0x0200` instead of z88dk's default `0x1200`,
+4 KB more for the program. AMSDOS loads it with `RUN"GAME.` on a CPC 464
+and a 6128 (checked in Caprice32, #367). Loading from tape at `0x0200` is
+unverified until task 8.1 (#380). `make ... CPC_CRT_ORG_CODE=0x1200`
+builds map F1, the same map with the program from `0x1200`; tier C keeps
+it tested (`C-minimal_jsp-cpc464-f1`). With JSP v0.4.0 (#369). Its
 numbers are in `etc/rage1-config.yml`, `memory_map.cpc_flat`, except the
 stack top: JSP packs its tables for the built mode, and `Makefile.common`
 takes their start from JSP (`JSP_CPC_DATA_START`, evaluated for the game's
@@ -47,7 +53,7 @@ The map in `CPC_MODE` `1_MONO` and `1` (JSP packs the same block for both):
        │ Z80 RST vectors; 0x0038 = IM1 -> rage1_cpc_isr │
 0x0040 ├────────────────────────────────────────────────┤
        │ free (unused)                                  │
-0x1200 ├────────────────────────────────────────────────┤  crt_org_code
+0x0200 ├────────────────────────────────────────────────┤  crt_org_code
        │ program: code + rodata + data + bss            │
        │  ... free ...                                  │
 0xA6FC ├────────────────────────────────────────────────┤  load_limit
@@ -66,8 +72,8 @@ The map in `CPC_MODE` `1_MONO` and `1` (JSP packs the same block for both):
 | Range           | Contents                                                       |
 |-----------------|----------------------------------------------------------------|
 | `0x0000-0x003F` | Z80 restart/IM1 vectors. `0x0038` = `jp rage1_cpc_isr`.        |
-| `0x0040-0x11FF` | Unused (z88dk's default gap; map F2 would use it).             |
-| `0x1200-…`      | The program, contiguous from `crt_org_code`.                   |
+| `0x0040-0x01FF` | Unused (map F1 leaves `0x0040-0x11FF` unused).                 |
+| `0x0200-…`      | The program, contiguous from `crt_org_code` (`0x1200` in F1).  |
 | `…-0xA6FB`      | Free, up to `load_limit`.                                      |
 | `0xA6FC-0xB0B2` | AMSDOS's RAM while loading: only the stack can use it.         |
 | `0xB0B3-0xBFFF` | JSP's tables, packed for Mode 1 (3,917 bytes).                 |
