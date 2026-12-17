@@ -100,8 +100,11 @@ write_file( "$tree/games/chg/data", "b\n" );
 sh( "$git -C '$tree' rm -q games/bad/fail && $git -C '$tree' commit -q -a -m tree" );
 $ENV{'BC_TEST_LOG'} = $log;
 
-# the stub zcc; key( <zcc path>, <banner> ): the toolchain level of the cache
-sub zcc { make_path( $_[0] ); write_file( "$_[0]/zcc", "#!/bin/sh\necho '$_[1]'\necho\necho 'Usage: zcc'\n" ); chmod( 0755, "$_[0]/zcc" ) }
+# the stub zcc, run without arguments as binary-compare does: like z88dk's,
+# the banner on stderr and an empty first stdout line; it exits non-zero
+# (the host's v23854 exits 0: the key must not depend on either)
+# key( <zcc path>, <banner> ): the toolchain level of the cache
+sub zcc { make_path( $_[0] ); write_file( "$_[0]/zcc", "#!/bin/sh\necho '$_[1]' >&2\necho\necho 'Options:'\nexit 1\n" ); chmod( 0755, "$_[0]/zcc" ) }
 sub key { substr( sha1_hex( "$_[0]\n$_[1]\n" ), 0, 12 ) }
 zcc( "$tmp/bin", 'zcc - fake v1' );
 $ENV{'PATH'} = "$tmp/bin:$ENV{'PATH'}";
@@ -193,9 +196,9 @@ my $cache2 = "$tmp/cache2";
 @entries = sort map { s#.*/##r } glob( "$cache2/$key/$sha/* $cache2/$key/$sha/.*[!.]" );
 ok( $st == 0 && $out =~ /\nsame: IDENTICAL\n\z/ && $ref eq 'same'
     && `diff -r '$tmp/w3/out/ref/same' '$tmp/w0/out/ref/same'` eq ''
-    && "@entries" eq 'same' && read_file( "$cache2/$key/$sha/same/x" ) eq "other\n"
-    && !-e "$cache2/$key/$sha/same/rc",
+    && "@entries" eq 'same' && `ls -A '$cache2/$key/$sha/same'` eq "x\n"
+    && read_file( "$cache2/$key/$sha/same/x" ) eq "other\n",
     'T-bincmp-01-race: an entry stored meanwhile by another run stays, no temporary left' )
-    or diag( "rc $st\n$out${err}\nentries: @entries" );
+    or diag( "rc $st\n$out${err}\nentries: @entries\nin same: " . `ls -A '$cache2/$key/$sha/same'` );
 
 done_testing();
