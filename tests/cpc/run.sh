@@ -15,13 +15,15 @@
 # Runs the scenarios under tests/cpc/<game>-<platform>-<scenario>/ (test ID
 # C-<game>-<platform>-<scenario>).  Each is built as shipped (RAGE1_DEBUG
 # forced off) in the shared build/ with "make build target_game=<GAME>
-# PLATFORM=<PLATFORM>", booted from its game.dsk in Caprice32
+# PLATFORM=<PLATFORM> [MAKEVARS]", booted from its game.dsk in Caprice32
 # (tests/lib/cap32.sh: RUN"GAME., then FRAMES emulated frames) and its
 # screen compared with the reference (tests/lib/cpcscr.pl).  test.conf keys
 # (tests/lib/testlib.sh, tl_conf_load):
 #
 #   GAME=games/<name>   the game
 #   PLATFORM=<name>     the CPC platform it is built for (cpc464)
+#   MAKEVARS="..."      optional: more make variables for the build, e.g.
+#                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
 #                       at least 100)
 #   CASES="..."         <ID> (built, booted and both ROMs off in the
@@ -36,8 +38,9 @@
 #
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
 # the snapshot), for people reviewing a reference: nothing compares it.
-# Scenarios run in directory order; one with the GAME and PLATFORM of the
-# one before it reuses that one's disc image instead of building again.
+# Scenarios run in directory order; one with the GAME, PLATFORM and
+# MAKEVARS of the one before it reuses that one's disc image instead of
+# building again.
 # Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
 # run.sna, got.cpcscr, shot.png, cap32.log).
 #
@@ -89,7 +92,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM FIRMWARE
+    unset PLATFORM MAKEVARS FIRMWARE
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -97,21 +100,22 @@ for dir in "$TESTS"/*/; do
         continue
     fi
 
-    # consecutive scenarios of one game and platform share its build: the
-    # disc image of the first is reused
+    # consecutive scenarios of one game, platform and MAKEVARS share its
+    # build: the disc image of the first is reused
+    key="$GAME|$PLATFORM|${MAKEVARS-}"
     built_ok=0
-    if [ "$GAME|$PLATFORM" = "$built" ] && cp "$built_dsk" "$out/game.dsk"; then
-        echo "the build of $GAME for $PLATFORM reused: $built_dsk" >"$out/build.log"
+    if [ "$key" = "$built" ] && cp "$built_dsk" "$out/game.dsk"; then
+        echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dsk" >"$out/build.log"
         built_ok=1
     elif ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
-            make -s RAGE1_DEBUG= build target_game="$GAME" PLATFORM="$PLATFORM" >"$out/build.log" 2>&1; then
+            make -s RAGE1_DEBUG= build target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
     elif ! cp game.dsk "$out/game.dsk"; then
         echo "CASE $id FAIL the build left no game.dsk" >>"$cases"
     else
         built_ok=1
     fi
-    if [ "$built_ok" = 1 ]; then built="$GAME|$PLATFORM"; built_dsk="$out/game.dsk"; else built=""; fi
+    if [ "$built_ok" = 1 ]; then built="$key"; built_dsk="$out/game.dsk"; else built=""; fi
 
     if [ "$built_ok" = 0 ]; then
         :
