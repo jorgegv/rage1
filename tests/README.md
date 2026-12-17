@@ -26,6 +26,11 @@ Run these from the repository root, always with `LANG=C`:
 | `make test-soak [ONLY=game,...]` | tier P, P-05 random-input soak on every game (`tests/soak/run.sh`) |
 | `make test-update-refs ONLY=...` | regenerates the reference files of the named tests |
 
+Tier B also builds the CPC games listed in `CPC_GAMES` of
+`tests/build/run.sh` (rows `<game>@<platform>`, no emulator). Every CPC
+game of `games/` is built by `make all-test-builds-cpc`, which `make test`
+does not run.
+
 A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.
 `make test` runs every tier even when one fails, then lists the tiers that
 failed. Run output goes to `tests/results/`, which is gitignored.
@@ -33,7 +38,7 @@ failed. Run output goes to `tests/results/`, which is gitignored.
 Tiers U, I and P need JNEXT and an SD-card image (`$JNEXT`, `$JNEXT_SD_CARD`;
 see TEST-PLAN.md §3.4); tier U on the CPC needs only z88dk's `z88dk-ticks`
 (`$TICKS`). Tier C needs Caprice32 (`$CAP32DIR`, default
-`~/src/cpc/caprice32`) and Xvfb; it runs Caprice32 on its own display
+`~/src/cpc/caprice32`), Xvfb and xdotool; it runs Caprice32 on its own display
 (`$CAP32_DISPLAY`, default `:94`), never on the user's screen.
 `BUILD_ONLY=1 make test-units|test-integration|test-perf` only builds (for the pinned
 container) and `NOBUILD=1` then runs those builds in JNEXT without building;
