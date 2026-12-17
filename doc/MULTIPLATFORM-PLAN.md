@@ -463,6 +463,7 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17)
 - [ ] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402)
 - [ ] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404)
+- [ ] 5.16 Follow-up (found by #407): binary-compare misses the CPC outputs (GAME.BIN, game.dsk), so a CPC difference reads IDENTICAL (#410)
 
 ### Phase 6: other video modes (M-L)
 
