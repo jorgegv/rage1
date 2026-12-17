@@ -834,7 +834,10 @@ END_GAME_CONFIG
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
   `GFX_BACKEND` is another name for it. SP1 is ZX only: a CPC game must say
-  `JSP`, on every CPC platform (nothing sets it for you).
+  `JSP`, on every CPC platform (nothing sets it for you). Datagen stops a
+  CPC game that says `SP1`, or that has screens and says nothing (#391); a
+  CPC game without screens (`cpc-hello`, which does not use the engine)
+  needs no setting.
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
   the heap; JSP takes them from a fixed pool of `GFX_JSP_MAX_SPRITES`
   sprites, which datagen sizes as the most enemies on one screen + the

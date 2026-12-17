@@ -4,7 +4,8 @@
 #
 # On a CPC platform with CPC_MODE 1_MONO, PNG assets take the ZX route of the
 # PNG dispatcher: the 1 bpp cells are the ZX ones.  The base fixture's
-# ZX_TARGET 48 is replaced with PLATFORM cpc464 for the CPC runs:
+# ZX_TARGET 48 is replaced with PLATFORM cpc464 for the CPC runs, and both games
+# say GFX_BACKEND JSP (the CPC sprite engine, #391):
 #   -btile    a btile read from a PNG (PNG_DATA, with PNG_HMIRROR=1 and
 #             PNG_ROTATE=2 at a time) gives the ZX game's output but for
 #             features.h
@@ -38,6 +39,8 @@ sub png {
 sub gen {
     my ( $name, $cpc, $setup ) = @_;
     my $t = make_game();
+    # JSP, the CPC sprite engine (#391), on both, so that the outputs compare
+    add_lines( $t, $GC, 'END_GAME_CONFIG', 'GFX_BACKEND JSP' );
     edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" ) if $cpc;
     $setup->( $t );
     my $r = run_datagen( $t );

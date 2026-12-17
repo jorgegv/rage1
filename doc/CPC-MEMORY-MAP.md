@@ -112,7 +112,7 @@ as one `firmware` row, with no stack or JSP rows.
 
 | Value | Source |
 |---|---|
-| Code origin `0x0200` (F2) | `memory_map.cpc_flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`) |
+| Code origin `0x0200` (F2) | `memory_map.cpc_flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0040` (`CPC_CRT_ORG_CODE_MIN`), or one that is not a number: the program would overwrite the RST vectors and the jump at `0x0038` (#393) |
 | Stack kept for the program, 256 bytes | `memory_map.cpc_flat.stack_size` |
 | `load_limit` `0xA6FC` | `memory_map.cpc_flat.load_limit` (measured in Caprice32, #377) |
 | Stack top `0xB0B3` (`1_MONO` and `1`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |

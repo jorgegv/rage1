@@ -50,7 +50,7 @@ sub game {
     my ( $mode, @frames ) = @_;
     my $t = make_game();
     if ( defined( $mode ) ) {
-        edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" );
+        edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464\n\tGFX_BACKEND\tJSP" );
         add_lines( $t, $GC, 'END_GAME_CONFIG', "CPC_MODE $mode" );
     }
     write_file( $t, 'sprites/Hero.gdata', hero( @frames ) );
