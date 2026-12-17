@@ -28,7 +28,7 @@ Spectrum models, with just a configuration setting `zx_target` (see
 details about how to configure it and the different memory layouts and
 possibilities in 48/128 modes.
 
-A game that uses JSP (`SPRITE_ENGINE JSP`) can also be built for the
+A game that uses JSP (`GFX_BACKEND JSP`) can also be built for the
 Amstrad CPC 464: a game made for it declares `PLATFORM cpc464`, a ZX game
 needs a `cpc464/game_data/` overlay. See "Building for the Amstrad CPC"
 below.
@@ -356,9 +356,9 @@ that are CPC-only or work differently on the CPC:
 
 - `PLATFORM`: `cpc464`. A game built for the CPC must use `PLATFORM`, not
   `ZX_TARGET`.
-- `SPRITE_ENGINE` (or `GFX_BACKEND`): must be `JSP`. SP1 is ZX only, and the
-  default is SP1: datagen stops a CPC game that does not say `JSP`. It can
-  go in a `PATCH_GAME_CONFIG` of the CPC overlay,
+- `GFX_BACKEND` (or its old name, `SPRITE_ENGINE`): must be `JSP`. SP1 is
+  ZX only, and the default is SP1: datagen stops a CPC game that does not
+  say `JSP`. It can go in a `PATCH_GAME_CONFIG` of the CPC overlay,
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.

@@ -255,7 +255,7 @@ END_SPRITE
   (`BULLET_SPRITE_XTHRESH`, `BULLET_SPRITE_YTHRESH`), so that SP1 draws the
   sprite's last column (row) only when the shifted graphic reaches it. If not
   specified, the threshold is 1 (SP1's default). No effect with
-  `SPRITE_ENGINE JSP`.
+  `GFX_BACKEND JSP`.
 * `SEQUENCE`: (optional) defines an animation sequence for a sprite. 
   Sequences can be changed at different times during the sprite lifecycle. 
   More than one sequence can be defined.  There is always a default 'Main'
@@ -719,7 +719,7 @@ END_GAME_CONFIG
   overlay for it (`<game>/<platform>/game_data/`, see below; without one
   the build stops). A game built for a CPC platform must declare its
   platform with `PLATFORM`, not with `ZX_TARGET`. On a CPC platform the
-  sprite engine must be JSP (`SPRITE_ENGINE`), and the settings `CPC_MODE`,
+  sprite engine must be JSP (`GFX_BACKEND`), and the settings `CPC_MODE`,
   `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_SCREEN_POSITION` below apply.
   See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
   CPC".
@@ -840,10 +840,11 @@ END_GAME_CONFIG
   fails, naming the area, its `.gdata` file and line, and the limit. With
   the default position every area that fits the ZX screen fits.
 
-* `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
+* `GFX_BACKEND`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
-  `GFX_BACKEND` is another name for it. SP1 is ZX only: a CPC game must say
-  `JSP`, on every CPC platform (nothing sets it for you). Datagen stops a
+  `SPRITE_ENGINE`, its old name, is still accepted. SP1 is ZX only: a CPC
+  game must say `JSP`, on every CPC platform (nothing sets it for you).
+  Datagen stops a
   CPC game that says `SP1`, or that has screens and says nothing (#391); a
   CPC game without screens (`cpc-hello`, which does not use the engine)
   needs no setting.
