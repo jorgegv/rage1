@@ -983,8 +983,10 @@ END_GAME_CONFIG
   these functions take and return no arguments, and must work over the
   global `game_state` variable. Arguments:
   * `TYPE`: the type of function. Possible values:
-    * `MENU`: the main menu, must end with the correct controller selected.
-      It can also be used to redefine the default keys QAOP-SP (see the
+    * `MENU`: the main menu, must end with the correct controller selected
+      (the game starts with `CTRL_TYPE_KEYBOARD` selected, on ZX and CPC,
+      so a game with no menu, or a menu that selects nothing, plays with
+      the keyboard). It can also be used to redefine the default keys QAOP-SP (see the
       menu function in the example game `default`). To capture a raw key
       scancode in a custom redefine flow, call the input HAL helper
       `input_capture_scancode()` (declared in `rage1/input.h`); it blocks

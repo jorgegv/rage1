@@ -491,5 +491,5 @@ for both machines when they use only the engine's interfaces:
   the firmware's RAM ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
 
 The default keys are Q, A, O, P and Space on both machines, and the pause
-key is Y on both. A CPC game starts with the keyboard
-selected; a ZX game has no controller until its menu selects one.
+key is Y on both. A game starts with the keyboard selected on both
+machines; its menu may select another controller.
