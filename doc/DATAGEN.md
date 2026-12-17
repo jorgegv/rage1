@@ -880,6 +880,51 @@ END_GAME_CONFIG
   * `GAME_WON`: game is ended successfully
   * `GAME_OVER`: game is over because lives=0
 
+* `SOUND_MAP`: (optional, CPC only; ZX builds ignore it) the AY effect a
+  `SOUND` event plays on the Amstrad CPC, which has no beeper. Arguments are
+  `EVENT=EFFECT` pairs, one or more per line, e.g. `SOUND_MAP
+  GAME_OVER=NOPE BULLET_SHOT=SHOT`. `EFFECT` is one of the built-in effects
+  (engine/src/audio_cpc_ay_sfx.c):
+  * `SHOT`: a falling tone over noise
+  * `HIT`: a short noise burst
+  * `BOOM`: a long, low noise burst
+  * `JUMP`: a rising tone
+  * `ITEM`: a short, high rising tone
+  * `BEEP`: a short beep
+  * `NOPE`: a falling low tone
+  * `ALARM`: a long, slowly falling tone
+
+  A `SOUND` event without a `SOUND_MAP` entry plays the effect of the kind
+  of beeper effect it names: `BEEPFX_SHOT_*` and `BEEPFX_ROBOBLIP` play
+  `SHOT`; `BEEPFX_HIT_*`, `BEEPFX_CLANG` and `BEEPFX_DROP_*` `HIT`;
+  `BEEPFX_BOOM_*`, `BEEPFX_JET_BURST`, `BEEPFX_POWER_OFF` and
+  `BEEPFX_WATER_TAP` `BOOM`; `BEEPFX_JUMP_*`, `BEEPFX_GULP` and `BEEPFX_EAT`
+  `JUMP`; `BEEPFX_ITEM_*`, `BEEPFX_PICK`, `BEEPFX_GRAB_*`, `BEEPFX_SCORE`,
+  `BEEPFX_YEAH` and `BEEPFX_UH_HUH` `ITEM`; `BEEPFX_NOPE` and `BEEPFX_AWW`
+  `NOPE`; `BEEPFX_ALARM_*` `ALARM`; any other value `BEEP`. So a game made
+  for the ZX plays sensible effects on the CPC with no `SOUND_MAP`; give one
+  only to change some. It usually goes in a `PATCH_GAME_CONFIG` of the CPC
+  overlay:
+
+  ```
+  // games/<game>/cpc464/game_data/patches/game_config/cpc_sound.gdata
+  PATCH_GAME_CONFIG
+	SOUND_MAP	GAME_OVER=NOPE
+  END_GAME_CONFIG
+  ```
+
+  On the CPC, `SOUND_<EVENT>` is a pointer to the effect, and the engine's
+  `audio_sfx_beeper_request()` / `audio_sfx_beeper_play()` (the `PLAY_SOUND`
+  flow action, game code) play it on AY channel C, from the 50 Hz
+  interrupt: unlike the beeper, it does not stop the game while it plays,
+  and a new effect cuts the one playing. With tracker music, the effect
+  takes channel C (and the noise generator, if it uses noise) while it
+  plays. Game code that calls z88dk's `bit_beepfx()` directly does not build
+  for the CPC: call `audio_sfx_beeper_play()` instead. A `SOUND_MAP` entry
+  for an event with no `SOUND`, or an effect that is not one of the above,
+  is an error (on ZX too). On `cpc6128` the `SOUND` events are silent for
+  now.
+
 * `GAME_FUNCTION`: defines a special game function. These
   functions must be included in sources under `game_src` directory. All
   these functions take and return no arguments, and must work over the
@@ -998,10 +1043,11 @@ including different data pieces.  Arguments:
   they are resident, in the main binary, so they take that much less free
   memory (`make mem` shows it).  On the Amstrad CPC (`cpc464`) both trackers
   play on the CPC's AY, which is driven through the 8255 PPI (Vortex2 since
-  #360).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz, and the
-  players write the tone, noise and envelope periods as the ZX versions do,
-  so on the CPC the songs play lower (about 10 semitones) and the hardware
-  envelopes slower.  Arguments:
+  #360).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
+  player uses note periods for the CPC's clock (see `TRACKER_SONG`); the
+  Vortex2 player writes the tone, noise and envelope periods as the ZX
+  version does, so on the CPC Vortex2 songs play lower (about 10 semitones)
+  and their hardware envelopes slower.  Arguments:
   * `TYPE`: (optional) currently only `arkos2` value is supported, and
     specified by default
   * `IN_GAME_SONG`: (optional) the song that will be played during the game.
@@ -1019,6 +1065,13 @@ including different data pieces.  Arguments:
   * `NAME`: the name of the song. It must be a valid C identifier (in short:
   letters, numbers and `_`)
   * `FILE`: the path of the song file
+
+  On the Amstrad CPC the same Arkos 2 song plays with the note periods of
+  the CPC's 1 MHz PSG clock, so its notes sound as on the ZX; its pitch
+  effects (slides, vibrato) are period offsets and come out about 1.77 times
+  wider. `tools/ay-music-check.sh <song.asm>` checks a song: the note
+  period table of each machine, and the AY register writes of the CPC
+  player against the ZX one, frame by frame (under `z88dk-ticks`).
 
 * `TRACKER_FXTABLE`: specifies a tracker sound effects table to be used for
   the game, in Arkos 2 format (`.aks`). Again, make sure you configure
