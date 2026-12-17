@@ -1043,10 +1043,11 @@ including different data pieces.  Arguments:
   they are resident, in the main binary, so they take that much less free
   memory (`make mem` shows it).  On the Amstrad CPC (`cpc464`) both trackers
   play on the CPC's AY, which is driven through the 8255 PPI (Vortex2 since
-  #360).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz, and the
-  players write the tone, noise and envelope periods as the ZX versions do,
-  so on the CPC the songs play lower (about 10 semitones) and the hardware
-  envelopes slower.  Arguments:
+  #360).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
+  player uses note periods for the CPC's clock (see `TRACKER_SONG`); the
+  Vortex2 player writes the tone, noise and envelope periods as the ZX
+  version does, so on the CPC Vortex2 songs play lower (about 10 semitones)
+  and their hardware envelopes slower.  Arguments:
   * `TYPE`: (optional) currently only `arkos2` value is supported, and
     specified by default
   * `IN_GAME_SONG`: (optional) the song that will be played during the game.

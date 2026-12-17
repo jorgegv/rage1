@@ -16,8 +16,9 @@
 // 0x80 write, 0x40 read, 0x00 inactive), 0xF7xx is the PPI control register.
 //
 // Like the other CPC audio files, this TU self-#ifdefs out to an empty
-// translation unit unless a CPC backend that writes the AY is selected, so ZX
-// builds and silent CPC games link nothing from it.
+// translation unit unless a CPC backend that uses it is selected (Arkos2 music
+// or the SOUND effects; Vortex2 has its own PSG output), so ZX builds and
+// silent CPC games link nothing from it.
 //
 // (No apostrophes/quotes in the inline-asm comments below: the SDCC C
 //  pre-processor scans __asm blocks and an apostrophe would be read as an
@@ -28,7 +29,8 @@
 
 #include "features.h"
 
-#if defined( BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY ) || defined( BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND )
+#if ( defined( BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY ) && defined( BUILD_FEATURE_AUDIO_MUSIC_ARKOS2 ) ) || \
+    defined( BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND )
 
 #include "rage1/audio_cpc_psg.h"
 
