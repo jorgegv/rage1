@@ -30,7 +30,7 @@ void init_custom_charset( void ) {
     uint16_t i = CUSTOM_CHARSET_MIN_CHAR;	// 16-bit: with uint8_t, i <= 255 never ends
     while( i <= CUSTOM_CHARSET_MAX_CHAR ) {
         gfx_tile_register( i, &custom_charset[ offset ] );
-#ifdef CPC_MODE1
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
         offset += 16;	// CPC mode 1: 16-byte glyphs, 2 bpp (#353)
 #else
         offset += 8;

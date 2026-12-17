@@ -26,9 +26,10 @@ static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 
 #ifdef GFX_JSP_CPC
 
-// CPC (JSP v0.3.0, #339): CPC_MODE 1_MONO, and 1 (4 colours, #352)
-#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 )
-#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO and 1 only"
+// CPC (JSP v0.3.0, #339): CPC_MODE 1_MONO, 1 (4 colours, #352) and
+// 1_IMASK (1 with graph-only sprites, pen 0 transparent, #399)
+#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK )
+#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO, 1 and 1_IMASK only"
 #endif
 
 // JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them)
@@ -119,7 +120,7 @@ cpcf_end:
 }
 #pragma restore
 
-#ifdef CPC_MODE1
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
 // a mode 1 byte with the 4 pixels of nibble n (leftmost in bit 3) in pen p:
 // pen bit 0 of the pixels in bits 7-4, pen bit 1 in bits 3-0
 static uint8_t _m1_nibble( uint8_t n, uint8_t p ) {
@@ -160,13 +161,13 @@ static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
 // whole visible screen, also the cells outside the game's when
 // CPC_SCREEN_POSITION moves it).
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
-#ifndef CPC_MODE1
+#if !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK )
     uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
 #endif
     uint8_t ch;
     (void) bg_char;
     cpct_setVideoMode( 1 );
-#ifdef CPC_MODE1
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
     for ( ch = 0; ch < 4; ch++ )
         cpct_setPALColour( ch, _cpc_palette[ ch ] );
 #else
@@ -176,7 +177,7 @@ void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     gfx_set_border( GFX_BLACK );
     jsp_init( (uint8_t *)_blank_tile, bg_attr );
     _cpc_copy_rom_font( cpct_mode_rom_status );
-#ifdef CPC_MODE1
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
     _cpc_font_expand();
 #endif
     for ( ch = CPC_FONT_FIRST; ch < 128; ch++ )
@@ -272,7 +273,11 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
     }
 #endif
     jsp_sprite_set_clip( s, clip );
+#ifdef CPC_MODE1_IMASK
+    jsp_move_sprite_imask_frame( s, frame, x, y );
+#else
     jsp_move_sprite_mask2_frame( s, frame, x, y );
+#endif
 }
 
 // Prints like sp1_PrintString with the flags of GFX_PRINT_CTX_INIT: ctx->row

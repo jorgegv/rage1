@@ -772,6 +772,15 @@ END_GAME_CONFIG
   memory of `1_MONO` (16 bytes a cell), and so does the font. For art with
   more than two colours in a cell, see `CPC_PNG_DATA` in BTiles and
   sprites.
+  * `1_IMASK`: `1`, with sprites that keep only their graphic bytes (JSP's
+  implicit mask, `external/jsp/doc/CPC-IMASK-DESIGN.md`): half the sprite
+  data of `1`. Pen 0 is transparent in a sprite: its pixels in pen 0, which
+  `1` draws in pen 0 where the mask does not keep the background, show the
+  background, and its mask is not used. JSP's 256-byte mask table moves the
+  stack top 256 bytes lower. Everything else is as in `1`, and the settings
+  of `1` below (`CPC_PALETTE`, `CPC_COLOR_MAP`, `CPC_PNG_DATA`) apply to
+  `1_IMASK` too. `games/default_jsp` uses it on the CPC 464, where `1` does
+  not fit (#399).
 
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` only) the CPC firmware colours
   (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.

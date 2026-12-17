@@ -30,6 +30,9 @@
 #                BTile or sprite, the file, the colour and the palette
 #   -png-level   a colour off the CPC levels: a warning, then the nearest
 #   -one-colour  a palette of one colour only: a warning
+#   -imask       CPC_MODE 1_IMASK (#399): the palette and BTiles of 1, the
+#                feature CPC_MODE_1_IMASK, and graph-only sprites: 8 blank
+#                pre-rows, each byte column's 8 lines and 8 blank lines
 #   -ignored     ZX and CPC_MODE 1_MONO ignore CPC_PALETTE, CPC_COLOR_MAP and
 #                CPC_PNG_DATA: the same output as without them
 
@@ -117,6 +120,16 @@ sub m1_sprite {
     }
     return \@b;
 }
+# the same frame in CPC_MODE 1_IMASK: graph bytes only, the blanks 0
+sub m1_imask_sprite {
+    my $g = shift;
+    my @b = ( 0 ) x 8;
+    foreach my $x0 ( 0, 4 ) {
+        push @b, map { ( m1_byte( $g, $_, $x0 ) )[0] } 0 .. 7;
+        push @b, ( 0 ) x 8;
+    }
+    return \@b;
+}
 # a pen grid from ASCII rows: '#' = $on, '.' = $off, ' ' = transparent
 sub grid {
     my ( $on, $off, @rows ) = @_;
@@ -133,6 +146,15 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
     is( inks( $r ), '0x14,0x00,0x1e,0x14', "$name: gate array inks of the palette" );
     is_deeply( btile_bytes( $r ), m1_tile( grid( 2, 0, @block ) ), "$name: Block in pen 2 on pen 0" );
     is_deeply( sprite_bytes( $r ), m1_sprite( grid( 1, 0, @hero ) ), "$name: Hero in pen 1" );
+}
+
+{
+    my $name = 'T-datagen-24-imask';
+    my $r = run_ok( $name, game( 1, 'CPC_MODE 1_IMASK' ) );
+    like( slurp( "$r->{gen}/features.h" ), qr/^#define BUILD_FEATURE_CPC_MODE_1_IMASK$/m, "$name: features.h defines CPC_MODE_1_IMASK" );
+    is_deeply( [ palette( $r ) ], [ '0,13,12,0', 1, 0 ], "$name: the palette of CPC_MODE 1" );
+    is_deeply( btile_bytes( $r ), m1_tile( grid( 2, 0, @block ) ), "$name: Block as in CPC_MODE 1" );
+    is_deeply( sprite_bytes( $r ), m1_imask_sprite( grid( 1, 0, @hero ) ), "$name: Hero in pen 1, graph bytes only" );
 }
 
 {

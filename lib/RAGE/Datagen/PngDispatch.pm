@@ -66,7 +66,7 @@ sub dispatch_png_asset_handling {
     # by the mode 1 asset backend.  The mode is read here while the .gdata
     # files are parsed, maybe before an overlay sets it: both modes route
     # the same way, so that does not matter
-    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^1(_MONO)?$/ ) ) {
+    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^1(_MONO|_IMASK)?$/ ) ) {
         # ZX branch: thin pass-through to the PNG-utility subs
         # provided by RAGE::PNGFileUtils.  Note the module declares
         # no `package` of its own, so its subs are installed into
