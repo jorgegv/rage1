@@ -206,3 +206,35 @@ RUN_ADDRESS.
 
 - See the SUBs in `game_src` directory inside the test games `sub_bufs_128`
   and `sub_bufs_48` for working examples of SUBs.
+
+## SUBs on the CPC 464 (cpc-flat, #364)
+
+On the CPC the main binary is loaded by AMSDOS, not by a RAGE1 loader, so
+a game with SUBs boots from a BASIC loader instead:
+
+- `tools/loadertool.pl --platform cpc-flat` writes it from
+  `engine/loader-cpc-flat/loader.bas.in` as an ASCII BASIC program:
+  `MEMORY` below the lowest SUB, a `LOAD` of every SUB at its
+  `LOAD_ADDRESS`, a `CALL` of every SUB at its `RUN_ADDRESS` (both in
+  `GAME_CONFIG` order), then `RUN"MAIN.`.
+
+- `Makefile-cpc-flat` builds each SUB with its own Makefile (target
+  `sub_bin`, as on ZX) and writes the disc: `GAME` (the BASIC loader, so
+  `RUN"GAME.` boots every CPC game), `MAIN` (the main binary) and
+  `SUB<n>.BIN` (n the SUB's order in `GAME_CONFIG`, with an AMSDOS header).
+  The `.cpc` and `.cdt` images hold the main binary only.
+
+- A SUB runs before the main binary is loaded, which is loaded over it, so
+  it may use any RAM BASIC leaves free: loadertool accepts a SUB in
+  `0x0800-0xA67B` (above the BASIC loader, up to HIMEM on a CPC with
+  AMSDOS). It runs where it is loaded: `ORG_ADDRESS` must be `LOAD_ADDRESS`
+  and `COMPRESS=1` is rejected.
+
+- A SUB runs with the firmware alive, called from BASIC: it may call the
+  firmware, must leave interrupts enabled, must keep the alternate register
+  set and the stack, and returns with `RET`.
+
+- A SUB is machine code for one machine: the game's `cpc464/` overlay gives
+  its own `game_src/sub_<name>/` (Makefile and source) and its own
+  `game_data/game_config/Game.gdata` (the SUB's CPC address), as
+  `games/sub_bufs_48` does. Tape (`.cdt`) loading of SUBs is not done yet.

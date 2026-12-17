@@ -323,7 +323,10 @@ sub check_game_config_is_valid {
             $errors++;
         }
 
-        if ( ( $sub->{'load_address'} < 0xC000 ) and not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' ) ) {
+        # cpc-flat SUBs go anywhere in the RAM BASIC leaves free: loadertool
+        # checks them, with their sizes (#364)
+        if ( ( $sub->{'load_address'} < 0xC000 ) and not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' )
+                and not is_build_feature_enabled( $ctx, 'PLATFORM_CPC_FLAT' ) ) {
             warn "SINGLE_USE_BLOB: $sub->{'name'}: LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games\n";
             $errors++;
         }
