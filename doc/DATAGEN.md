@@ -1139,7 +1139,9 @@ including different data pieces.  Arguments:
     '$' prefixes
   * SUBs loaded at addresses below 0xC000 are only allowed in 128K mode. 
     SUBs at that address or above are allowed in both 48K and 128K modes.
-  * TODO(#364): SUBs on the CPC 464.
+  * On the CPC 464 a SUB may be loaded anywhere in `0x1400-0xA67B`, runs
+    where it is loaded and cannot be compressed: see "SUBs on the CPC 464"
+    in [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
 
 ## Internals: per-platform PNG asset dispatcher
 

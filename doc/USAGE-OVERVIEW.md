@@ -286,8 +286,9 @@ banking (`PLATFORM cpc6128`) is not supported yet: it is phase 5 of
   (Vortex2 music) and `cpc-hello` (no engine). `default_jsp` on the CPC
   is its 48K-style variant (decision D14): no banking, all its screens in
   one resident dataset, its codeset functions and its music in the main
-  program, nothing trimmed. TODO(#364): `minimal`, `mapgen`,
-  `sub_bufs_48`.
+  program, nothing trimmed. `minimal`, `mapgen` and `sub_bufs_48` also
+  build for the CPC 464 through their `cpc464/` overlays (`sub_bufs_48`
+  with a CPC SUB of its own).
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
   its `make build` copies `game.tap` back to the game directory, which a
   CPC build does not make, so build a CPC game from inside RAGE1 with
@@ -315,8 +316,11 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
 - `game.cdt`: a tape image, only if `2cdt` is installed. Loading from tape
   is not verified yet (task 8.1 of the plan, #380).
 - `main.bin` and `main.map`: the binary and its link map.
-- TODO(#364): the disc of a game with SUBs (a BASIC loader `GAME`, the
-  program as `MAIN`, the SUBs).
+- A game with SUBs gets another disc: `GAME` is a BASIC loader
+  (`MEMORY`, `LOAD"SUB<n>.BIN",&<addr>` and `CALL` for each SUB, then
+  `RUN"MAIN.`), then `MAIN`, the program, then the SUBs, `SUB<n>.BIN`. So
+  `RUN"GAME.` boots every CPC game. Its `.cpc` and `.cdt` hold the program
+  only, so the SUBs of a game loaded from tape never run.
 
 `make mem` shows the memory used, and every build ends with a check of the
 link map against the memory map: both are explained in
@@ -349,9 +353,10 @@ that are CPC-only or work differently on the CPC:
 - `PLATFORM`: `cpc464`. A game built for the CPC must use `PLATFORM`, not
   `ZX_TARGET`.
 - `SPRITE_ENGINE` (or `GFX_BACKEND`): must be `JSP`. SP1 is ZX only, and the
-  default is SP1. The Makefiles read this setting from the files in
-  `game_data/game_config/` only, not from a `PATCH_GAME_CONFIG`.
-  TODO(#364): a patch counts too.
+  default is SP1. It can go in a `PATCH_GAME_CONFIG` of the CPC overlay,
+  as in `games/minimal/cpc464/`: the Makefiles read it from
+  `game_data/game_config/` and `game_data/patches/game_config/`, and the
+  last one they find wins, as in datagen.
 - `CPC_MODE`: `1_MONO` (default) or `1`.
 - `DEFAULT_BG_ATTR`: in `1_MONO` its paper and ink are the two colours of
   the whole screen; in `1`, the colours of text and, without
@@ -385,7 +390,13 @@ that are CPC-only or work differently on the CPC:
 - `LOADING_SCREEN`: ZX only, the CPC loads no loading screen yet (task
   8.2, #381). Leave it out of the CPC build: its `WAIT_ANY_KEY` would wait
   at a blank screen (the `cpc464/` overlay of `games/default_jsp` does).
-- `SINGLE_USE_BLOB`: TODO(#364).
+- `SINGLE_USE_BLOB`: SUBs run from the BASIC loader before the program is
+  loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
+  loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is
+  machine code for one machine, so the `cpc464/` overlay gives its own
+  source and its own `Game.gdata` with the CPC address, as
+  `games/sub_bufs_48` does. The rules: "SUBs on the CPC 464" in
+  [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
 
 What datagen rejects:
 
