@@ -1182,16 +1182,20 @@ directives above) is routed through a single dispatch seam so that
 each platform can plug in its own asset pipeline without having to
 edit the surrounding parser logic.
 
-The seam is a single helper sub in `tools/datagen.pl`:
+The seam is a single sub in `lib/RAGE/Datagen/PngDispatch.pm`, called
+by the `.gdata` parser (`lib/RAGE/Datagen/Parser.pm`) for the `PNG_DATA`
+/ `PNG_MASK` of BTiles and sprites:
 
 ```perl
-dispatch_png_asset_handling( $platform, $function_name, @args )
+dispatch_png_asset_handling( $ctx, $platform, $function_name, @args )
 ```
 
+* `$ctx` is datagen's state (`RAGE::Datagen::Context`); the dispatcher
+  reads the game's `CPC_MODE` and `COLOR` from `$ctx->{game_config}`.
 * `$platform` is the value resolved from the `PLATFORM` directive in
   `game_config/Game.gdata` (see the `PLATFORM` and `ZX_TARGET`
-  entries above); it is stored as `$game_config->{'platform'}` at
-  parse time.
+  entries above); the parser passes `$ctx->{game_config}->{'platform'}`
+  as it is at parse time.
 * `$function_name` is the bare name of one of the PNG utility subs
   declared in `lib/RAGE/PNGFileUtils.pm` (`load_png_file`,
   `png_rotate`, `png_hmirror`, `png_vmirror`,
@@ -1212,7 +1216,8 @@ done in-process** by datagen's `RAGE::AssetBackend` (CPC Mode-1) — it no
 longer shells out to cpctelera's `cpct_img2tileset` (that converter, its
 `tools/cpc_asset_convert.pl` wrapper, and the `external/cpctelera`
 submodule were all removed). New per-platform encoders are *not* added
-inside `RAGE::PNGFileUtils`; the platform seam lives in `datagen.pl`.
+inside `RAGE::PNGFileUtils`; the platform seam lives in
+`lib/RAGE/Datagen/PngDispatch.pm`.
 
 # FLOWGEN
 
