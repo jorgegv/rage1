@@ -219,7 +219,7 @@ compile-test: $(ENGINE_COMPILE_TEST_OBJS)
 ## a main.map alongside the binary, consumed by section-check.
 ##
 ## zcc -create-app -subtype=dsk -> $(DSK_FILE) (disc image, Caprice32-loadable)
-## appmake +cpc -b $(CPC_NAME)    -> $(CPC_FILE) (raw AMSDOS .cpc image)
+## cp $(CPC_NAME)                  -> $(CPC_FILE) (raw AMSDOS .cpc image)
 ##
 
 # Source list passed to zcc in one shot (CSRC/ASMSRC overridden above to
@@ -237,14 +237,16 @@ $(DSK_FILE): $(CPC_SRC)
 	cp $(CPC_NAME) $(MAIN_BIN)
 	cp $(CPC_NAME).map main.map
 
-# The raw .cpc AMSDOS image is built from the already-linked $(CPC_NAME)
-# binary via appmake (no --disk). Depends on the .dsk step having produced
-# the linked binary.
+# The raw .cpc AMSDOS image is the already-linked $(CPC_NAME), which
+# zcc -create-app -subtype=dsk leaves with its AMSDOS header (the MAIN of
+# the disc): copied as is, so it has exactly one header (#392; appmake
+# added a second one, and the program loaded 128 bytes off).  Depends on
+# the .dsk step having produced the linked binary.
 cpc: $(CPC_FILE)
 
 $(CPC_FILE): $(DSK_FILE)
 	echo "Packaging $(CPC_FILE) (cpc-flat AMSDOS image)..."
-	$(APPMAKE) --org $(CRT_ORG_CODE) -b $(CPC_NAME) -o $(CPC_FILE)
+	cp $(CPC_NAME) $(CPC_FILE)
 
 main: $(DSK_FILE)
 
@@ -282,8 +284,8 @@ $(ASMLOADER_BIN):
 ## one holding GAME (that loader, ASCII), MAIN (the main binary) and the
 ## SUBs, SUB<n>.BIN with AMSDOS headers, as loadertool lists them in
 ## $(CPC_SUB_LIST).  MAIN is $(CPC_NAME), which zcc -create-app
-## -subtype=dsk leaves with its AMSDOS header ($(CPC_FILE), made from it,
-## has two).  The .cpc and .cdt images stay the main binary alone.
+## -subtype=dsk leaves with its AMSDOS header ($(CPC_FILE) is a copy of
+## it).  The .cpc and .cdt images stay the main binary alone.
 ##
 
 CPC_SUB_LIST		= $(GENERATED_DIR_ASMLOADER)/subs.txt
@@ -312,14 +314,16 @@ sub-dsk:
 			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) ; \
 	fi
 
-# .cdt (tape image) via 2cdt (T2-8/T2-9)
+# .cdt (tape image) via 2cdt (T2-8/T2-9).  2cdt turns the AMSDOS header of
+# $(CPC_FILE) into the tape header (type, load and execution addresses) and
+# writes the program after it as the data (#392).  -n blanks the image, -r
+# names the file GAME on the tape
 cdt: $(CDT_FILE)
 
 $(CDT_FILE): $(CPC_FILE)
 	echo "Packaging $(CDT_FILE) (cpc-flat)..."
 	if command -v 2cdt >/dev/null 2>&1; then \
-		2cdt -n GAME -X $(CRT_ORG_CODE) -L $(CRT_ORG_CODE) $(CPC_FILE) $(CDT_FILE) 2>/dev/null \
-		  || 2cdt -n GAME $(CPC_FILE) $(CDT_FILE); \
+		2cdt -n -r GAME $(CPC_FILE) $(CDT_FILE); \
 	else \
 		echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)"; \
 	fi
