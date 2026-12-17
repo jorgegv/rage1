@@ -423,6 +423,7 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [ ] 4.16 Follow-up (found by 4.6): 48K builds fail when the main binary overlaps the SP1 data (#386)
 - [ ] 4.17 Follow-up (found by 4.6): Arkos 2 music without `FX_CHANNEL` probably fails to link on ZX (#387)
 - [ ] 4.18 Follow-up (found by 4.11): the CI `cpc-units` job runs green in the pinned z88dk 2.3 image before the epic lands (#388)
+- [ ] 4.19 Follow-up (found by the 4.3, 4.11 and 4.12 reviews): binary-compare picks ZX games by `PLATFORM`, not by name (#389)
 
 ### Phase 5: CPC 6128 banking (L)
 
