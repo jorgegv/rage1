@@ -24,7 +24,7 @@ my $GC = 'game_config/Game.gdata';
 sub game {
     my ( $cpc, @lines ) = @_;
     my $t = make_game();
-    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" ) if $cpc;
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464\n\tGFX_BACKEND\tJSP" ) if $cpc;
     add_lines( $t, $GC, 'END_GAME_CONFIG', @lines ) if @lines;
     return $t;
 }

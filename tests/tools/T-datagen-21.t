@@ -3,14 +3,15 @@
 # (doc/DATAGEN.md; #342, #346)
 #
 # The base fixture says ZX_TARGET 48; the CPC cases replace it with PLATFORM
-# cpc464:
+# cpc464 and GFX_BACKEND JSP (the CPC sprite engine, #391):
 #   -mode-default   a CPC game without CPC_MODE defines CPC_MODE_1_MONO
 #   -mode-1mono     CPC_MODE 1_MONO gives the same output as no CPC_MODE
 #   -mode-bad       a CPC_MODE other than 1_MONO and 1 (T-datagen-24) fails
 #                   with file and line
 #   -mode-zx        CPC_MODE on a ZX game changes nothing
-#   -mono-cells     a CPC 1_MONO game has the ZX game's output but for
-#                   features.h: the same 1 bpp BTile and sprite cells (#343)
+#   -mono-cells     a CPC 1_MONO game has the output of the ZX game (with
+#                   GFX_BACKEND JSP) but for features.h: the same 1 bpp BTile
+#                   and sprite cells (#343)
 #   -forced         -p cpc464 builds a PLATFORM zx48 game as if it said
 #                   PLATFORM cpc464 (#346)
 #   -forced-bad     -p cpc464 fails on a game with ZX_TARGET, not PLATFORM
@@ -28,6 +29,10 @@
 #                   CODESETS_48, not CODESETS (cpc-flat has no banks: the
 #                   function is in the main program, as on a 48K ZX), and
 #                   the 48K codeset assets structure (#365)
+#   -gfx            a CPC 464 game with screens and no GFX_BACKEND, or with
+#                   SP1 (GFX_BACKEND or SPRITE_ENGINE), fails: the CPC sprite
+#                   engine is JSP; a CPC game without screens (cpc-hello: no
+#                   engine) and no GFX_BACKEND builds (#391)
 
 use strict;
 use warnings;
@@ -42,7 +47,7 @@ my $GC = 'game_config/Game.gdata';
 sub game {
     my ( $cpc, @lines ) = @_;
     my $t = make_game();
-    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" ) if $cpc;
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464\n\tGFX_BACKEND\tJSP" ) if $cpc;
     add_lines( $t, $GC, 'END_GAME_CONFIG', @lines ) if @lines;
     return $t;
 }
@@ -58,7 +63,7 @@ my $cpc = run_ok( 'T-datagen-21-mode-default', game( 1 ) );
 {
     my $name = 'T-datagen-21-forced';
     my $t = make_game();
-    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tzx48" );
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tzx48\n\tGFX_BACKEND\tJSP" );
     my $r = run_ok( $name, $t, platform => 'cpc464' );
     my $diff = gen_diff( $cpc->{gen}, $r->{gen} );
     ok( !defined( $diff ), "$name: same output as PLATFORM cpc464" ) or diag( $diff );
@@ -113,8 +118,9 @@ ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
     ok( !defined( $diff ), "$name: same output as no CPC_MODE" ) or diag( $diff );
 
     $name = 'T-datagen-21-mono-cells';
-    unlink( "$zx->{gen}/features.h", "$cpc->{gen}/features.h" ) == 2 or die "unlink features.h: $!\n";
-    $diff = gen_diff( $zx->{gen}, $cpc->{gen} );
+    my $zxj = run_ok( "$name (ZX, GFX_BACKEND JSP)", game( 0, 'GFX_BACKEND JSP' ) );
+    unlink( "$zxj->{gen}/features.h", "$cpc->{gen}/features.h" ) == 2 or die "unlink features.h: $!\n";
+    $diff = gen_diff( $zxj->{gen}, $cpc->{gen} );
     ok( !defined( $diff ), "$name: same output as the ZX game but for features.h" ) or diag( $diff );
 }
 
@@ -150,6 +156,28 @@ sub tracker_game {
     ok( -f "$r->{gen}/game_data_tracker_cpc.c" && -f "$r->{gen}/s.pt3" && -f "$r->{gen}/vortex2_song_tracker_song_s.asm"
         && !-e "$r->{gen}/banked/128/s.pt3",
         "$name: vortex2 songs table in game_data_tracker_cpc.c, song and shim in generated/, not in banked/128" );
+}
+
+{
+    my $name = 'T-datagen-21-gfx';
+    foreach my $c ( [ 'no GFX_BACKEND', '', qr{and the game gives no GFX_BACKEND \(SP1 is the default\)} ],
+                    [ 'GFX_BACKEND SP1', "\n\tGFX_BACKEND\tSP1", qr{JSP, not SP1} ],
+                    [ 'SPRITE_ENGINE SP1', "\n\tSPRITE_ENGINE\tSP1", qr{JSP, not SP1} ] ) {
+        my ( $what, $line, $why ) = @$c;
+        my $t = make_game();
+        edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464$line" );
+        my $r = run_datagen( $t );
+        isnt( $r->{status}, 0, "$name: a CPC 464 game with screens and $what fails" );
+        like( $r->{err}, qr{^Game Config: PLATFORM cpc464: the CPC sprite engine is JSP, .*: add 'GFX_BACKEND JSP' to GAME_CONFIG}m,
+            "$name: $what: the message says to add GFX_BACKEND JSP" ) or diag( $r->{err} );
+        like( $r->{err}, $why, "$name: $what: the message says why" ) or diag( $r->{err} );
+    }
+    # no screens, no engine (games/cpc-hello): no GFX_BACKEND needed
+    my $t = make_game();
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" );
+    edit_file( $t, $GC, qr/^\tSCREEN\s+INITIAL=Main\n/m, '' );
+    unlink( "$t/build/game_data/map/Main.gdata" ) or die "unlink Main.gdata: $!\n";
+    run_ok( "$name: a CPC 464 game without screens and no GFX_BACKEND", $t );
 }
 
 done_testing();
