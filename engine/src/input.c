@@ -32,6 +32,8 @@
 
 #if defined( BUILD_FEATURE_INPUT_BACKEND_CPC )
 
+#include <intrinsic.h>        // intrinsic_halt(), for input_pause()
+
 ////////////////////////////////////////////////////////////////////////////////
 //
 // CPC backend (Phase IN6).
@@ -148,20 +150,30 @@ input_scancode_t input_capture_scancode( void ) __z88dk_fastcall {
     return keyid;
 }
 
-// Busy-wait `ms` milliseconds, early-out on keypress, return remaining ms.
-// The CPC runs at 4 MHz; the inner delay loop below is calibrated so the
-// per-millisecond cost (scan + any-key poll + spin) is ~1 ms.  cpct_scanKeyboard_f
-// is ~170 us, so we spend the remaining ~830 us in a tuned NOP spin.
+// Wait `ms` milliseconds or until a key is pressed; return the ms left (0 when
+// the time ran out), as z88dk's in_pause() does on ZX (but ms = 0 returns at
+// once here, while in_pause( 0 ) waits for a key).  Timed with the CPC
+// interrupt, not with a CPU loop, so the wait does not depend on the compiled
+// code (#400): the Gate Array interrupts 300 times a second, 10/3 ms apart
+// (engine/src/cpc/rage1_cpc_isr_body.inc), so each halt counts 3 ms and every
+// third one 4 ms (3 interrupts = 10 ms).  The keyboard is scanned once per
+// interrupt.  The first halt ends at the next interrupt, which may be closer
+// than 10/3 ms, so the wait is between ms - 10/3 and ms.  The halt needs
+// interrupts enabled: cpct_scanKeyboard_f() ends with EI, so they are.
 uint16_t input_pause( uint16_t ms ) {
+    uint8_t ints = 0;
+    uint8_t step;
     while ( ms ) {
-        volatile uint16_t spin;
         cpct_scanKeyboard_f();
         if ( cpct_isAnyKeyPressed_f() )
             break;                      // early-out: a key was pressed
-        // ~830 us spin at 4 MHz (calibrated NOP loop)
-        for ( spin = 0; spin < 360; spin++ )
-            ;
-        ms--;
+        intrinsic_halt();               // wait for the next interrupt
+        step = 3;
+        if ( ++ints == 3 ) {
+            ints = 0;
+            step = 4;
+        }
+        ms = ( ms > step ) ? ms - step : 0;
     }
     return ms;
 }
