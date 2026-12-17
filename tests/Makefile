@@ -17,12 +17,12 @@ TEST_RESULTS_DIR	= $(TESTS_DIR)/results
 FULL			?= 0
 ONLY			?=
 
-.PHONY: test test-full test-build test-tools test-units test-integration test-cpc test-perf test-soak test-coverage test-update-refs
+.PHONY: test test-full test-build test-tools test-units test-cpc-units test-integration test-cpc test-perf test-soak test-coverage test-update-refs
 
-# tiers B (native targets) + T + U (primary targets) + I + C; every tier runs even if one fails
+# tiers B (native targets) + T + U (primary targets, ZX and CPC) + I + C; every tier runs even if one fails
 test:
 	failed=""; \
-	for t in test-build test-tools test-units test-integration test-cpc; do \
+	for t in test-build test-tools test-units test-cpc-units test-integration test-cpc; do \
 		echo "===== make $$t"; \
 		$(MYMAKE) $$t FULL=$(FULL) ONLY=$(ONLY) || failed="$$failed $$t"; \
 	done; \
@@ -70,6 +70,10 @@ test-units:
 		echo "NOT IMPLEMENTED: tier U ($(TESTS_DIR)/lib/run-units.sh does not exist yet)"; exit 1; \
 	fi
 
+# tier U on the CPC: programs under z88dk-ticks (ONLY=prog,... FULL=1)
+test-cpc-units:
+	FULL=$(FULL) ONLY=$(ONLY) $(TESTS_DIR)/lib/run-cpc-units.sh
+
 # tier I: integration tests (ONLY=...)
 test-integration:
 	if [ -x $(TESTS_DIR)/lib/run-integration.sh ]; then \
@@ -98,21 +102,23 @@ test-coverage:
 
 # regenerate the reference files of the named tests (ONLY= required); review before committing
 # a tier T test (tests/tools/<ID>.t) is run with UPDATE_REFS=1; U-* names go to the tier U
-# runner, I-* names to the tier I runner, C-* names to the tier C runner; any other name is an error
+# runner, UC-* names to the CPC tier U runner, I-* names to the tier I runner, C-* names to the
+# tier C runner; any other name is an error
 test-update-refs:
 	if [ -z "$(ONLY)" ]; then echo "ERROR: make test-update-refs needs ONLY=<test>[,<test>...]"; exit 1; fi
-	failed=""; units=""; integ=""; cpc=""; \
+	failed=""; units=""; cunits=""; integ=""; cpc=""; \
 	for t in $$(echo "$(ONLY)" | tr ',' ' '); do \
 		if [ -f $(TESTS_DIR)/tools/$$t.t ]; then \
 			UPDATE_REFS=1 perl $(TESTS_DIR)/tools/$$t.t || failed="$$failed $$t"; \
 		else case "$$t" in \
 			U-*) units="$$units,$$t" ;; \
+			UC-*) cunits="$$cunits,$$t" ;; \
 			I-*) integ="$$integ,$$t" ;; \
 			C-*) cpc="$$cpc,$$t" ;; \
-			*)   echo "ERROR: $$t is not a tier T, U, I or C test name"; failed="$$failed $$t" ;; \
+			*)   echo "ERROR: $$t is not a tier T, U, UC, I or C test name"; failed="$$failed $$t" ;; \
 		esac; fi; \
 	done; \
-	for r in lib/run-units.sh:$${units#,} lib/run-integration.sh:$${integ#,} cpc/run.sh:$${cpc#,}; do \
+	for r in lib/run-units.sh:$${units#,} lib/run-cpc-units.sh:$${cunits#,} lib/run-integration.sh:$${integ#,} cpc/run.sh:$${cpc#,}; do \
 		names="$${r#*:}"; r="$${r%%:*}"; \
 		[ -n "$$names" ] || continue; \
 		if [ -x $(TESTS_DIR)/$$r ]; then \

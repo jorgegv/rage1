@@ -1,0 +1,2 @@
+	// the game's cell 0,0 at the CPC screen's cell 1,4 (#347)
+	CPC_SCREEN_POSITION	TOP=1 LEFT=4

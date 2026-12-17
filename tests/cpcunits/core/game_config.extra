@@ -1,0 +1,3 @@
+	// test hooks (game_src/core_tests.c)
+	GAME_FUNCTION	TYPE=USER_INIT		NAME=core_user_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=core_user_game_loop
