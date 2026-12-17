@@ -103,12 +103,8 @@ size, and its floats call the firmware, which JSP's block overwrites; so a
 CPC game must not use `malloc` nor floats, and neither links (no heap, no
 maths library).
 
-A build without JSP (`games/cpc-hello`) sets no stack top: z88dk's `+cpc`
-startup (`TAR__register_sp = -1`, `__register_sp` = `-1` in `main.map`)
-then keeps the stack the firmware's program start left, just below
-`0xC000` (SP `0xBFE8` in `main()`, measured in Caprice32, #377). The RAM
-from `load_limit` up stays the firmware's and AMSDOS's; `make mem` shows it
-as one `firmware` row, with no stack or JSP rows.
+Every CPC game has JSP (#405), so every cpc-flat build sets the stack top
+at `REGISTER_SP`; the map check and `make mem` fail on a map without it.
 
 ### Where each value comes from
 

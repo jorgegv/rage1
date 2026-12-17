@@ -572,16 +572,13 @@ vcpc( 'B-23 cpc-flat no REGISTER_SP', { 'main.map' => sub { s/^REGISTER_SP.*\n//
 vcpc( 'B-23 cpc-flat no main.map', { 'main.map' => undef }, 'B-20', 'B-23' );
 vcpc( 'B-23 cpc-flat JSP build without REGISTER_SP nor JSP tables', { 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg } }, 'B-20', 'B-23' );
 vcpc( 'B-23 cpc-flat JSP build without a JSP table', { 'main.map' => sub { s/^_jsp_dtt.*\n//m } }, 'B-23' );
-{
-    # a build without JSP (cpc-hello, #374, #377): no JSP in features.h, no
-    # REGISTER_SP, no JSP tables, no jspdata row in the report
-    my %nojsp = ( 'build/generated/features.h' => sub { s/SPRITE_ENGINE_JSP/SPRITE_ENGINE_SP1/ },
-                  'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg },
-                  'mem.log' => sub { s/^  (noload|stack|jspdata) .*\n//mg; s/^(  free .*\n)/$1  firmware      \$a6fc  \$bfff   6404\n/m } );
-    vcpc( 'cpc-flat without JSP consistent', \%nojsp );
-    vcpc( 'B-23 cpc-flat without JSP past load_limit', { %nojsp, 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg; s/\$56E3/\$A700/ } }, 'B-23' );
-    vcpc( 'B-20 cpc-flat without JSP, a jspdata row', { %nojsp, 'mem.log' => sub { } }, 'B-20' );
-}
+# a build without JSP (no JSP in features.h, no REGISTER_SP, no JSP tables,
+# no jspdata row in the report; it passed from #374 to #405) fails: every
+# CPC build has JSP (#405)
+vcpc( 'B-20 B-23 cpc-flat without JSP', { 'build/generated/features.h' => sub { s/SPRITE_ENGINE_JSP/SPRITE_ENGINE_SP1/ },
+                                          'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg },
+                                          'mem.log' => sub { s/^  (noload|stack|jspdata) .*\n//mg; s/^(  free .*\n)/$1  firmware      \$a6fc  \$bfff   6404\n/m } },
+      'B-20', 'B-23' );
 vcpc( 'B-20 cpc-flat jspdata row elsewhere', { 'mem.log' => sub { s/\$b0b3/\$a000/ } }, 'B-20' );
 vcpc( 'B-20 cpc-flat ZX report', { 'mem.log' => $mem }, 'B-20' );
 vcpc( 'B-02 cpc-flat new warning', { 'build.log' => sub { $_ .= "engine/src/gfx_jsp.c:3: warning 158: overflow in implicit constant conversion\n" } }, 'B-02' );

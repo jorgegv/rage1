@@ -8,16 +8,16 @@
 # interrupt jump at 0x0038.  'make -n -f Makefile-cpc-flat section-check-cpc'
 # runs alone in a temporary directory (Makefile-cpc-flat, Makefile.common,
 # etc/ and external/ linked from the repository, and the features.h datagen
-# writes for a CPC_MODE 1_MONO game with screens, which a JSP build reads;
+# writes for a CPC_MODE 1_MONO game, which a JSP build reads;
 # no zcc):
 #   -low      0x0000 and 0x003F: exits non-zero, naming the origin and the
 #             bound, before any step
 #   -bad      a value that is not a number: the same
 #   -ok       0x0040 and 0x1200 (map F1): exits 0, the check runs with it
 #   -default  no CPC_CRT_ORG_CODE: exits 0 with the configured 0x0200 (F2)
-#   -gfx      a game without GFX_BACKEND builds with the backend datagen
-#             gave it in features.h: JSP, the CPC default (#403), for a game
-#             with screens; no JSP for one without (cpc-hello)
+#   -gfx      a game without GFX_BACKEND builds with JSP, the default of
+#             every CPC game (#403, #405), whatever features.h says (before
+#             #405 the build took the backend from features.h)
 
 use strict;
 use warnings;
@@ -76,14 +76,15 @@ foreach my $org ( qw( 0x0040 0x1200 ) ) {
 {
     my ( $st, $out ) = check( q{--eval 'gfx: ; echo "gfx=$(BUILD_GFX_BACKEND)"'}, 'gfx' );
     is( $st, 0, 'T-make-06-gfx: exits 0' ) or diag( $out );
-    like( $out, qr{^echo "gfx=jsp"$}m, 'T-make-06-gfx: GFX_BACKEND_JSP in features.h gives JSP' ) or diag( $out );
-    # the features.h of a game without screens (cpc-hello)
+    like( $out, qr{^echo "gfx=jsp"$}m, 'T-make-06-gfx: no GFX_BACKEND gives JSP' ) or diag( $out );
+    # a features.h without JSP (a game without screens from #403 to #405):
+    # JSP all the same
     open( my $fh, '>', "$tmp/build/generated/features.h" ) or die "features.h: $!\n";
     print $fh "#define BUILD_FEATURE_CPC_MODE_1_MONO\n#define BUILD_FEATURE_GFX_BACKEND_SP1\n";
     close( $fh );
     ( $st, $out ) = check( q{--eval 'gfx: ; echo "gfx=$(BUILD_GFX_BACKEND)"'}, 'gfx' );
     is( $st, 0, 'T-make-06-gfx: no JSP in features.h: exits 0' ) or diag( $out );
-    like( $out, qr{^echo "gfx=sp1"$}m, 'T-make-06-gfx: no JSP in features.h gives no JSP' ) or diag( $out );
+    like( $out, qr{^echo "gfx=jsp"$}m, 'T-make-06-gfx: no JSP in features.h still gives JSP' ) or diag( $out );
 }
 
 done_testing();

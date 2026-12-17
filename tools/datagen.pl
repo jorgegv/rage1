@@ -732,8 +732,8 @@ if ( $is_cpc_platform and not $has_screens ) {
     # For a CPC skeleton (NAME + PLATFORM only, no screens/hero/btiles),
     # emit only features.h plus empty stub files for game_data.h/.c/.asm.
     # The full ZX dataset/codeset/hero pipeline cannot run without a hero
-    # and screens; it will be integrated in Phase G7/IN5/AU4 when the CPC
-    # HAL backends land and cpc-hello gains a real RAGE1 gdata set.
+    # and screens.  Its users are the cpc6128 smoke games without screens
+    # (cpc-hello-banked, cpc-bswitch-test, cpc-isr-test: phase 5, #405).
     #
     # AU4-3: this fast path bypasses run_consistency_checks AND
     # fix_feature_dependencies, where the CPC-audio validation and macro
