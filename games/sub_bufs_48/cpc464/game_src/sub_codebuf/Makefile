@@ -1,5 +1,5 @@
-# The CPC version of the SUB sp1buf (#364): main_cpc.asm, which replaces the
-# ZX one (main.asm and main.c, from the shared game_src, are not built).
+# The CPC version of the SUB of sub_bufs_48 (#364), codebuf (#396; the ZX
+# one is sp1buf): main_cpc.asm (the shared game_src/sub_sp1buf is not built).
 # This Makefile must always offer the target "sub_bin" which is used by the
 # main Makefiles and the loadertool
 
