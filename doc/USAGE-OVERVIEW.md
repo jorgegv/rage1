@@ -264,7 +264,8 @@ RAGE1 also builds games for the Amstrad CPC 464 (64K). The engine, the
 what differs goes in a per-platform overlay. On the CPC, sprites and tiles
 are drawn by the JSP library in video mode 1 (320x200), in two colours
 (`CPC_MODE 1_MONO`, the default) or four (`CPC_MODE 1`). The CPC 6128 with
-banking (`PLATFORM cpc6128`) is not supported yet: it is phase 5 of
+banking (`PLATFORM cpc6128`) is not supported yet (`make build` stops on
+it): it is phase 5 of
 [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
 
 ### Choosing the platform

@@ -177,9 +177,16 @@ _RESOLVED_PLATFORM	= $(shell \
 				fi)
 
 # build: starts a build of the target game in the mode specified in the game config
-# (or in PLATFORM=...); cpc464 builds with build-cpc464 (#346)
+# (or in PLATFORM=...); cpc464 builds with build-cpc464 (#346); cpc6128, the
+# banked CPC build, is not supported yet (#403: phase 5 of #120; RAGE1's own
+# cpc6128 test games build with build-cpc6128)
 build:
 	if [ "$(_DETECT_PLATFORM_RC)" != "0" ]; then ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM); exit 1; fi
+	if [ "$(_RESOLVED_PLATFORM)" = cpc6128 ]; then \
+		echo "** Error: game '$(TARGET_GAME)': platform cpc6128 (CPC 6128 with banking) is not supported yet: banked CPC builds come in phase 5 of the multiplatform work (#120)." >&2; \
+		echo "          Build it for cpc464 (no banking; the same build runs on a CPC 6128)." >&2; \
+		exit 1; \
+	fi
 	if [ "$(_RESOLVED_PLATFORM)" = cpc464 ]; then $(MYMAKE) build-cpc464; exit $$?; fi; \
 	$(MYMAKE) clean && \
 	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) PLATFORM=$(_RESOLVED_PLATFORM) config && \

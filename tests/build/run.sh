@@ -628,6 +628,8 @@ tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/
     'does not declare a PLATFORM \(or legacy ZX_TARGET\) directive'
 tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' data \
     'Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 \(or ZX_TARGET to 48 or 128\)'
+tb_invalid B-03@cpc6128 minimal 's/^([[:space:]]*PLATFORM[[:space:]]+)zx48$/\1cpc6128/' build \
+    "platform cpc6128 \(CPC 6128 with banking\) is not supported yet: banked CPC builds come in phase 5"
 tb_account invalid
 
 tb_external

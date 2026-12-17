@@ -111,8 +111,9 @@ case "${resolved}" in
         echo "${resolved}"
         ;;
     cpc6128)
-        # T3-8: cpc6128 is supported; built via the forced build-cpc6128 target
-        # (Makefile-cpc-banked). Emitted here for completeness / the generic path.
+        # T3-8: cpc6128 is a known platform, built only by the forced
+        # build-cpc6128 target (Makefile-cpc-banked, RAGE1's bring-up test
+        # games): 'make build' stops on it until phase 5 of #120 (#403).
         echo "${resolved}"
         ;;
     cpc|cpc-flat|cpc-banked)
