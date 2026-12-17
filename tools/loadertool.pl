@@ -39,6 +39,19 @@ my $cfg = rage1_get_config();
 my $loader_org_48	= 0x5E00;
 my $loader_org_128	= 0x8000;
 
+# cpc-flat SUBs (#364): the BASIC loader and the list of SUB files for the
+# disc, in the output dir; the RAM a SUB may use, [low, high), up to HIMEM
+# (0xA67B on a CPC with AMSDOS) included.  The low end: BASIC needs its
+# loader program (from 0x0170) and a file buffer of about 4K below the
+# MEMORY the loader sets, or LOAD stops with "Memory full".  Measured on an
+# emulated 464 with a one-SUB loader (#364): a SUB at 0x1100 fails, one at
+# 0x1200 boots; 0x1400 leaves 512 bytes for longer loaders (about 30 bytes
+# per SUB)
+my $cpc_flat_basic_loader_name	= 'loader.bas';
+my $cpc_flat_sub_list_name	= 'subs.txt';
+my $cpc_flat_sub_low		= 0x1400;
+my $cpc_flat_sub_high		= 0xA67C;
+
 # stack bytes the loader needs below the main start, where it sets SP
 # (#275, #273).  The loader runs with interrupts disabled from its first
 # instruction to its jump to main, and its tape loads do not return through
@@ -193,7 +206,7 @@ sub sanity_check_sub_binaries {
     # decompressed over the loader or the main binary.  A swapped SUB is
     # moved to its ORG range only while it runs: that range must not hit the
     # running loader, but it may cover the main binary, which the swap back
-    # restores.  (ZX targets: the CPC loaders load no SUBs yet)
+    # restores.  (ZX targets: cpc-flat is checked below)
     my $is_zx = ( get_zx_target() eq '48' or get_zx_target() eq '128' );
     my $loader_start = ( get_zx_target() eq '48' ? $loader_org_48 : $loader_org_128 );
     my $main_start = $is_zx ? get_main_code_start() : 0;
@@ -214,8 +227,80 @@ sub sanity_check_sub_binaries {
         }
     }
 
+    # cpc-flat (#364): the BASIC loader (engine/loader-cpc-flat/loader.bas.in)
+    # loads every SUB, runs them, then RUNs the main binary, which is loaded
+    # over them: a SUB may use any RAM BASIC leaves free, above the loader
+    # and below HIMEM, and it runs where it is loaded
+    if ( get_zx_target() eq 'cpc-flat' ) {
+        foreach my $sub_name ( sort keys %$bins ) {
+            my $sub = $bins->{ $sub_name };
+            my $end = $sub->{'load_address'} + $sub->{'size'};
+            if ( $sub->{'compress'} ) {
+                warn "SINGLE_USE_BLOB: SUB '$sub_name': COMPRESS=1 is not supported on the CPC\n";
+                $errors++;
+            }
+            if ( $sub->{'org_address'} != $sub->{'load_address'} ) {
+                warn "SINGLE_USE_BLOB: SUB '$sub_name': ORG_ADDRESS must be LOAD_ADDRESS on the CPC (a SUB runs where it is loaded)\n";
+                $errors++;
+            }
+            if ( $sub->{'run_address'} < $sub->{'load_address'} or $sub->{'run_address'} >= $end ) {
+                warn sprintf( "SINGLE_USE_BLOB: SUB '%s': RUN_ADDRESS 0x%04X is outside the SUB at 0x%04X-0x%04X\n",
+                    $sub_name, $sub->{'run_address'}, $sub->{'load_address'}, $end - 1 );
+                $errors++;
+            }
+            if ( $sub->{'load_address'} < $cpc_flat_sub_low or $end > $cpc_flat_sub_high ) {
+                warn sprintf( "SINGLE_USE_BLOB: SUB '%s' at 0x%04X-0x%04X is outside the RAM free for SUBs on the CPC, 0x%04X-0x%04X\n",
+                    $sub_name, $sub->{'load_address'}, $end - 1, $cpc_flat_sub_low, $cpc_flat_sub_high - 1 );
+                $errors++;
+            }
+        }
+    }
+
     # return
     return ( $errors ? undef : 1 );
+}
+
+# cpc-flat (#364): the BASIC loader GAME and the list of SUB files for the
+# disc.  The SUBs are written to the disc as SUB<n>.BIN, n their order in
+# GAME_CONFIG; Makefile-cpc-flat reads the list, one line per SUB:
+# "<SUB name> <load address> <file on the disc>"
+sub generate_cpc_flat_basic_loader {
+    my ( $sub_bins, $outdir ) = @_;
+    my @names = sort { $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'} } keys %$sub_bins;
+    my ( $low ) = sort { $a <=> $b } map { $sub_bins->{ $_ }{'load_address'} } @names;
+    my ( $loads, $calls, $list ) = ( '', '', '' );
+    foreach my $name ( @names ) {
+        my $sub = $sub_bins->{ $name };
+        my $file = "SUB$sub->{'order'}.BIN";
+        my %subst = ( SUB_FILE => $file, SUB_LOAD => sprintf( '&%04X', $sub->{'load_address'} ),
+            SUB_RUN => sprintf( '&%04X', $sub->{'run_address'} ) );
+        $loads .= _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.sub-load.snippet.bas.in' ) ), \%subst );
+        $calls .= _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.sub-run.snippet.bas.in' ) ), \%subst );
+        $list .= sprintf( "%s 0x%04x %s\n", $name, $sub->{'load_address'}, $file );
+    }
+    my $tmpl = _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.bas.in' ) ), {
+        SUB_MEMORY	=> sprintf( '&%04X', $low - 1 ),
+        SUB_LOADS	=> $loads,
+        SUB_RUNS	=> $calls,
+    } );
+    if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
+        die "** Error: loadertool.pl: the cpc-flat BASIC loader template references an unknown placeholder '\@\@$1\@\@'\n";
+    }
+    # template lines starting with ';' are comments; the others are numbered
+    # 10, 20...  Locomotive BASIC reads a file without an AMSDOS header as
+    # an ASCII program: CR LF line ends, Ctrl-Z at the end
+    my $n = 0;
+    my $bas = join( '', map { $n += 10; "$n $_\r\n" } grep { !/^;/ and /\S/ } split( /\n/, $tmpl ) ) . "\x1a";
+    my $bas_file = "$outdir/$cpc_flat_basic_loader_name";
+    open my $fh, '>:raw', $bas_file
+        or die "\n** Error: could not open $bas_file for writing\n";
+    print $fh $bas;
+    close $fh;
+    my $list_file = "$outdir/$cpc_flat_sub_list_name";
+    open $fh, '>', $list_file
+        or die "\n** Error: could not open $list_file for writing\n";
+    print $fh $list;
+    close $fh;
 }
 
 # the build target comes from the -t option: the Makefile that builds the
@@ -494,9 +579,10 @@ sub generate_assembler_loader {
 
     my $zx_target  = get_zx_target;
 
-    # T2-5: cpc-flat loader: no banking, no SUBs.  The CRT loads at
+    # T2-5: cpc-flat loader: no banking.  The CRT loads at
     # CRT_ORG_CODE (memory_map.cpc_flat.crt_org_code, 0x0200 since #367); the
-    # loader stub just does jp to that address.
+    # loader stub just does jp to that address.  A game with SUBs boots from
+    # a BASIC loader instead (#364, generate_cpc_flat_basic_loader).
     # The cpc-flat template only uses @@LOADER_ORG@@ and @@MAIN_CODE_START@@
     # (no @@MAIN_SIZE@@), so we deliberately do NOT call get_main_bin_size
     # here — it would read the not-yet-existent build/main.bin and is unused.
@@ -517,6 +603,7 @@ sub generate_assembler_loader {
             or die "\n** Error: could not open $asm_loader for writing\n";
         print $asm $tmpl;
         close $asm;
+        generate_cpc_flat_basic_loader( $sub_bins, $outdir ) if %$sub_bins;
         return;
     }
 

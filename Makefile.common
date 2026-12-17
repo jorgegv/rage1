@@ -50,10 +50,13 @@ TARGET_GAME		:= $(if $(target_game),$(target_game),$(DEFAULT_TARGET_GAME))
 # gfx backend selection: read from game config .gdata (same pattern as ZX_TARGET)
 # Accepts both the new GFX_BACKEND keyword and the legacy SPRITE_ENGINE alias
 # (silent, indefinite — per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
-# Defaults to 'sp1' when not specified.
-BUILD_GFX_BACKEND	:= $(shell grep -E '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
-			   $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null | \
-			   grep -vP '^\s*//' | head -1 | awk '{print tolower($$2)}')
+# Defaults to 'sp1' when not specified.  A PATCH_GAME_CONFIG of a platform
+# overlay may set it too (#364: games/minimal on cpc464), and wins, as it
+# does in datagen: patches are read last
+BUILD_GFX_BACKEND	:= $(shell grep -hE '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
+			   $(BUILD_DIR)/game_data/game_config/*.gdata \
+			   $(BUILD_DIR)/game_data/patches/game_config/*.gdata 2>/dev/null | \
+			   grep -vP '^\s*//' | tail -1 | awk '{print tolower($$2)}')
 BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),sp1)
 
 # Main sources and objs (the ZX list: the CPC Makefiles reassign CSRC/ASMSRC

@@ -413,7 +413,7 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [x] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#107; #361 closed as its duplicate; merged bccb39b6)
 - [x] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362; merged dd729bed)
 - [x] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363; merged dd729bed)
-- [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC (#364)
+- [x] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC (#364: c11f980e)
 - [x] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14) (#365: d4eb8d7c)
 - [x] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job (#366: 305b80cd)
 - [x] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464 (#367: 0829cc8d)
