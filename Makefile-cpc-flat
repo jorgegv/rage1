@@ -228,7 +228,7 @@ CPC_SRC			= $(CSRC) $(ASMSRC)
 
 # z88dk 2.2/2.3 (the CI image) or 2.4 and later (#388): 2.2/2.3 name their
 # classic CRT pieces crt/classic/*.asm, 2.4 crt/classic/*.inc
-Z88DK_ROOT		= $(or $(ZCCCFG),$(dir $(realpath $(shell command -v zcc)))../lib/config/)../..
+Z88DK_ROOT		= $(abspath $(or $(ZCCCFG),$(dir $(realpath $(shell command -v zcc)))../lib/config/)../..)
 Z88DK_CLASSIC_ASM	= $(wildcard $(Z88DK_ROOT)/lib/crt/classic/crt_section.asm)
 
 # z88dk 2.2/2.3: the classic startup library (z80_crt0.lib) holds the IY
@@ -236,15 +236,21 @@ Z88DK_CLASSIC_ASM	= $(wildcard $(Z88DK_ROOT)/lib/crt/classic/crt_section.asm)
 # but zsdcc keeps its frame pointer in IX: the first function that sets its
 # frame through ___sdcc_enter_ix returns to a wrong address.  There, link
 # first a library of the IX variants, assembled from z88dk's own sources
-# with __SDCC_IX, as 2.4's z80_crt0.lib has them (#388)
-SDCC_IX_LIB		= $(BUILD_DIR)/sdcc_ix.lib
+# with __SDCC_IX, as 2.4's z80_crt0.lib has them (#388).  The library and
+# its objects go under $(GENERATED_DIR), which make clean removes; nothing
+# is written into the z88dk install.  z80asm 2.3 writes each object at
+# <-O dir>/<source path as given>, and does not create that directory.
+SDCC_IX_DIR		= $(GENERATED_DIR)/sdcc_ix
+SDCC_IX_SRC_DIR		= $(Z88DK_ROOT)/libsrc/_DEVELOPMENT/l/sdcc
+SDCC_IX_LIB		= $(SDCC_IX_DIR)/sdcc_ix.lib
 SDCC_IX_DEP		= $(if $(Z88DK_CLASSIC_ASM),$(SDCC_IX_LIB))
-SDCC_IX_LDFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-L$(abspath $(BUILD_DIR)) -lsdcc_ix)
+SDCC_IX_LDFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-L$(abspath $(SDCC_IX_DIR)) -lsdcc_ix)
 
 $(SDCC_IX_LIB):
 	echo "Assembling $@ (zsdcc's IX helpers, z88dk 2.2/2.3)..."
-	z88dk-z80asm -mz80 -D__SDCC_IX -I$(Z88DK_ROOT)/libsrc -x$@ \
-		$(shell grep -l __SDCC_IX $(Z88DK_ROOT)/libsrc/_DEVELOPMENT/l/sdcc/*.asm)
+	mkdir -p $(SDCC_IX_DIR)/obj$(SDCC_IX_SRC_DIR)
+	z88dk-z80asm -mz80 -D__SDCC_IX -I$(Z88DK_ROOT)/libsrc -O$(SDCC_IX_DIR)/obj -x$@ \
+		$(shell grep -l __SDCC_IX $(SDCC_IX_SRC_DIR)/*.asm)
 
 dsk: $(DSK_FILE)
 
