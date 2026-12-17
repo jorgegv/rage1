@@ -277,12 +277,17 @@ banking (`PLATFORM cpc6128`) is not supported yet: it is phase 5 of
 - `make all-test-builds-cpc` builds every test game in `games/` whose first
   `PLATFORM` line is a CPC one, each in its own copy of the tree under
   `build/_tests/<game>/`, 4 at a time (`MAX_PARALLEL_JOBS`).
-  TODO(#364): ZX test games with a `cpc464/` overlay (`<game>-cpc464`).
-- The test games that build for the CPC 464: `minimal_jsp` (through its
-  overlay), `minimal_jsp_cpc_mode1` (4 colours), `minimal_audio_cpc`
-  (Arkos 2 music), `minimal_vortex2_cpc` (Vortex2 music) and `cpc-hello`
-  (no engine). TODO(#364): `minimal`, `mapgen`, `sub_bufs_48`.
-  TODO(#365): `default_jsp`, 48K-style.
+  It also builds every ZX test game that has a `cpc464/game_data/`
+  overlay, for the CPC 464, as `<game>-cpc464` (one game alone: `make
+  build-<game>-cpc464`).
+- The test games that build for the CPC 464: `minimal_jsp` and
+  `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
+  colours), `minimal_audio_cpc` (Arkos 2 music), `minimal_vortex2_cpc`
+  (Vortex2 music) and `cpc-hello` (no engine). `default_jsp` on the CPC
+  is its 48K-style variant (decision D14): no banking, all its screens in
+  one resident dataset, its codeset functions and its music in the main
+  program, nothing trimmed. TODO(#364): `minimal`, `mapgen`,
+  `sub_bufs_48`.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
   its `make build` copies `game.tap` back to the game directory, which a
   CPC build does not make, so build a CPC game from inside RAGE1 with
@@ -360,16 +365,26 @@ that are CPC-only or work differently on the CPC:
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
   bytes). Without it the text uses the CPC's own font, copied from its ROM
   at boot.
-- `SOUND`: the CPC has no beeper, and the `SOUND` events are silent.
-  TODO(#358): `SOUND_MAP` and the AY effects.
+- `SOUND`, `SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
+  built-in AY effect on channel C instead, chosen by `SOUND_MAP` or, without
+  an entry there, by the kind of beeper effect the event names, so a ZX
+  game has sensible sounds on the CPC with no change. The effect does not
+  stop the game while it plays, as the beeper does. On `cpc6128` the
+  `SOUND` events are silent for now.
 - `TRACKER`, `TRACKER_SONG`, `TRACKER_FXTABLE`: Arkos 2 and Vortex2 music
   and Arkos 2 effects (`FX_CHANNEL`) play on the CPC's AY, resident, as on a
-  48K ZX. Vortex2 songs play about 10 semitones low (#385). TODO(#358): the
-  Arkos 2 note periods on the CPC and `tools/ay-music-check.sh`.
-- Screens and datasets: on the CPC 464 all screens are in one resident
-  dataset, as on a ZX 48K. TODO(#365): codesets on the CPC 464.
+  48K ZX. The Arkos 2 player uses note periods for the CPC's 1 MHz AY
+  clock, so its songs sound at the ZX pitch (slides and vibrato come out
+  about 1.77 times wider); `tools/ay-music-check.sh <song.asm>` compares a
+  song's AY register writes on the CPC with the ZX ones. Vortex2 songs play
+  about 10 semitones low (#385).
+- `DATASET`, `CODESET`: the CPC 464 has no banking, so it works as a ZX
+  48K: all screens are in one resident dataset, and whatever is given a
+  `CODESET` (`GAME_FUNCTION`, `CRUMB_TYPE`, `BINARY_DATA`) goes in the main
+  program.
 - `LOADING_SCREEN`: ZX only, the CPC loads no loading screen yet (task
-  8.2, #381).
+  8.2, #381). Leave it out of the CPC build: its `WAIT_ANY_KEY` would wait
+  at a blank screen (the `cpc464/` overlay of `games/default_jsp` does).
 - `SINGLE_USE_BLOB`: TODO(#364).
 
 What datagen rejects:
@@ -402,8 +417,9 @@ shared one, and a new file is added. Two ways to use them:
   `games/minimal_jsp/cpc464/game_data/patches/game_config/cpc464.gdata`
   adds `CPC_MODE 1_MONO`. See "Generalised PATCH directives" in
   [DATAGEN.md](DATAGEN.md).
-- Replace a whole file, e.g. a header with the ZX and CPC differences of
-  the game code: `games/default/game_src/menu_controllers.h` has the ZX
+- Replace a whole file: `games/default_jsp/cpc464/game_data/game_config/
+  Game.gdata` is the shared `Game.gdata` with `PLATFORM cpc464` instead
+  of `zx128`, `CPC_MODE 1_MONO` added and `LOADING_SCREEN` removed. Or a header with the ZX and CPC differences of the game code: `games/default/game_src/menu_controllers.h` has the ZX
   joystick options of the menu, and `games/default/cpc464/game_src/
   menu_controllers.h` the CPC ones.
 
@@ -446,8 +462,8 @@ for both machines when they use only the engine's interfaces:
   `BUILD_FEATURE_PLATFORM_ZX48`, `BUILD_FEATURE_PLATFORM_ZX128`,
   `BUILD_FEATURE_PLATFORM_CPC464` (with `BUILD_FEATURE_PLATFORM_CPC_FLAT`),
   and `BUILD_FEATURE_CPC_MODE_1_MONO` or `BUILD_FEATURE_CPC_MODE_1`.
-- TODO(#358): sound effects from game code (`audio_sfx_beeper_play()`, not
-  z88dk's `bit_beepfx()`).
+- Sound effects with `audio_sfx_beeper_play( SOUND_<EVENT> )`: game code
+  that calls z88dk's `bit_beepfx()` directly does not build for the CPC.
 - No floats, no `malloc`, and no firmware calls: JSP's tables overwrite
   the firmware's RAM ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
 
