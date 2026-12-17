@@ -30,6 +30,9 @@
 #                       mode, inks, CRTC registers and screen RAM, equal to
 #                       ref/<ID>.cpcscr)
 #   XFAIL               as in tier I
+#   FIRMWARE=1          the snapshot is taken while code run by the BASIC
+#                       loader still runs, with the firmware (a SUB, #364):
+#                       <ID> does not check that both ROMs are off
 #
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
 # the snapshot), for people reviewing a reference: nothing compares it.
@@ -86,7 +89,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM
+    unset PLATFORM FIRMWARE
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -120,7 +123,9 @@ for dir in "$TESTS"/*/; do
         # gate array ROM/mode register, SNA offset 0x40: bit 2 set = lower
         # ROM off, bit 3 set = upper ROM off
         rom=$(od -An -tu1 -j64 -N1 "$out/run.sna" | tr -d ' ')
-        if [ $(( rom & 12 )) -ne 12 ]; then
+        if [ "${FIRMWARE-}" = 1 ]; then
+            echo "CASE $id PASS" >>"$cases"
+        elif [ $(( rom & 12 )) -ne 12 ]; then
             echo "CASE $id FAIL a ROM is enabled in the snapshot (gate array ROM/mode register $rom): the game does not own the machine" >>"$cases"
         else
             echo "CASE $id PASS" >>"$cases"
