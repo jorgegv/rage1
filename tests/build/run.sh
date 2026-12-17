@@ -627,7 +627,7 @@ tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/
 tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' build \
     'does not declare a PLATFORM \(or legacy ZX_TARGET\) directive'
 tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' data \
-    'Game Config: ZX_TARGET not defined, it must be set to 48 or 128'
+    'Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 \(or ZX_TARGET to 48 or 128\)'
 tb_account invalid
 
 tb_external

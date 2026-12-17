@@ -200,7 +200,7 @@ sub check_game_config_is_valid {
             $errors++;
         }
     } else {
-        warn "Game Config: ZX_TARGET not defined, it must be set to 48 or 128\n";
+        warn "Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 (or ZX_TARGET to 48 or 128)\n";
         $errors++;
     }
     if ( defined( $ctx->{game_config}->{'screen'} ) and defined( $ctx->{game_config}->{'screen'}{'initial'} ) and not exists( $ctx->{screen_name_to_index}{ $ctx->{game_config}->{'screen'}{'initial'} } ) ) {
