@@ -405,14 +405,14 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
 Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, with sound, and so does the 48K-style variant of `default_jsp`.
 
-- [ ] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines (#356)
-- [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357)
+- [x] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines (#356; merged dd729bed)
+- [x] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357; merged dd729bed)
 - [x] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358; merged 9ee05da9)
 - [x] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359; merged 9ee05da9)
 - [x] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there (#360; merged bccb39b6)
 - [x] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#107; #361 closed as its duplicate; merged bccb39b6)
-- [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362)
-- [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363)
+- [x] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362; merged dd729bed)
+- [x] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363; merged dd729bed)
 - [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC (#364)
 - [ ] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14) (#365)
 - [x] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job (#366: 305b80cd)
