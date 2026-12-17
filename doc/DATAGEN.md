@@ -708,11 +708,21 @@ END_GAME_CONFIG
 
 * `NAME`: the name of the game (Imagine :-)
 
-* `PLATFORM`: set this to `zx48` or `zx128` to compile for those ZX Spectrum
-  models. `zx128` mode includes automatic memory banking of assets. This is
-  the preferred multiplatform directive (added in the cross-platform
-  refactor); accepted values will be extended in later phases (Phase A5
-  introduces CPC values).
+* `PLATFORM`: the machine the game is built for: `zx48` or `zx128` (ZX
+  Spectrum 48K or 128K; `zx128` includes automatic memory banking of
+  assets), `cpc464` (Amstrad CPC 464, 64K, no banking; the same build boots
+  on a 6128) or `cpc6128` (CPC 6128 with banking: not supported yet, only
+  RAGE1's test builds use it, with `make build-cpc6128`). Any other value
+  is an error. `make build` builds the
+  platform of the first `PLATFORM` line in `game_data/game_config/*.gdata`;
+  `make build PLATFORM=<platform>` builds another one, if the game has an
+  overlay for it (`<game>/<platform>/game_data/`, see below; without one
+  the build stops). A game built for a CPC platform must declare its
+  platform with `PLATFORM`, not with `ZX_TARGET`. On a CPC platform the
+  sprite engine must be JSP (`SPRITE_ENGINE`), and the settings `CPC_MODE`,
+  `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_SCREEN_POSITION` below apply.
+  See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
+  CPC".
 
   **Per-platform sibling overlay tree** (added in Phase A2 — see
   `doc/obsolete/multiplatform-plan/assets.md`): a game can ship an optional
@@ -723,7 +733,14 @@ END_GAME_CONFIG
   files at the same relative path get shadowed). Combine with the
   generalised `PATCH_*` directives (see the "Generalised PATCH
   directives" section below) for surgical-merge semantics — the
-  overlay restates only what changes.
+  overlay restates only what changes. The overlay of the platform being
+  built is used whether that platform is the declared one or one given with
+  `make build PLATFORM=<platform>`; the second case needs the overlay's
+  `game_data/` directory, a `game_src/` alone is not enough. Example:
+  `games/minimal_jsp/cpc464/game_data/patches/game_config/cpc464.gdata`
+  adds `CPC_MODE 1_MONO` to the ZX game `minimal_jsp`, and the
+  `cpc464/game_src/menu_controllers.h` of `games/default_jsp` replaces the
+  ZX joystick options of its menu with the CPC ones.
 
 * `ZX_TARGET`: **permanent silent alias** for `PLATFORM`; one of the two is
   mandatory, a game without either is a build error. `ZX_TARGET` accepts `48` or
@@ -816,6 +833,8 @@ END_GAME_CONFIG
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
+  `GFX_BACKEND` is another name for it. SP1 is ZX only: a CPC game must say
+  `JSP`, on every CPC platform (nothing sets it for you).
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
   the heap; JSP takes them from a fixed pool of `GFX_JSP_MAX_SPRITES`
   sprites, which datagen sizes as the most enemies on one screen + the
@@ -842,6 +861,9 @@ END_GAME_CONFIG
   * `WAIT_ANY_KEY`: (optional) if set to 1, the game will stop just after
   loading and wait for a keypress (so that the loading screen can be enjoyed
   :-) ). If not set or set to 0, game will start right after loading.
+
+  The loading screen is ZX only: the CPC loads no loading screen yet (task
+  8.2 of `doc/MULTIPLATFORM-PLAN.md`, #381).
 
 * `COLOR`: (optional) specify is the game map is monochrome or has color
   attributes (btiles in monochrome maps are drawn with a single attribute,
@@ -942,7 +964,13 @@ END_GAME_CONFIG
       per-game `kbd.c` helper `capture_key_scancode()`. Wait for the key's
       release (`input_wait_nokey()`) before capturing the next one, as
       `default` does (#357): otherwise a key still held is captured again,
-      which on CPC (no blocking sound effect) is the normal case.
+      which on CPC (no blocking sound effect) is the normal case. The
+      controller types are per platform: `CTRL_TYPE_KEYBOARD` everywhere,
+      `CTRL_TYPE_KEMPSTON` and `CTRL_TYPE_SINCLAIR1` on ZX only,
+      `CTRL_TYPE_JOY0` and `CTRL_TYPE_JOY1` (the CPC's two joysticks) on
+      CPC only; a menu that names a type its platform does not have does
+      not compile (see "Building for the Amstrad CPC" in
+      [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md)).
     * `INTRO`: intro screen, shown just after the menu and before beginning
     gameplay
     * `GAME_END`: this function will run when the game is ended successfully,
@@ -1111,6 +1139,9 @@ including different data pieces.  Arguments:
     '$' prefixes
   * SUBs loaded at addresses below 0xC000 are only allowed in 128K mode. 
     SUBs at that address or above are allowed in both 48K and 128K modes.
+  * On the CPC 464 a SUB may be loaded anywhere in `0x1400-0xA67B`, runs
+    where it is loaded and cannot be compressed: see "SUBs on the CPC 464"
+    in [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
 
 ## Internals: per-platform PNG asset dispatcher
 

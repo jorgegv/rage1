@@ -3,6 +3,10 @@
 RAGE1 is an adventure game engine for the ZX Spectrum based on the great SP1
 sprite library by Alvin Albrecht.
 
+A game that uses the JSP sprite library can also be built for the Amstrad
+CPC 464 (a ZX game through a `cpc464/game_data/` overlay): see "Building
+for the Amstrad CPC" in [USAGE-OVERVIEW](doc/USAGE-OVERVIEW.md).
+
 Its initial purpose is the generation of adventure games with zenital
 pespective, but it will evolve to support other types of games, e.g.
 platforms, etc.
