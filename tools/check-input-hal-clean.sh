@@ -59,7 +59,7 @@ done
 #   - engine/include/rage1/input_cpc.h : the CPC backend wrapper (Phase
 #                                        IN5), analogue of input_zx.h;
 #                                        its prose comments reference the
-#                                        ZX symbols (in_pause/in_inkey)
+#                                        ZX symbols (in_pause)
 #                                        to document the cross-platform
 #                                        mapping, and IN6 names cpctelera
 #                                        symbols here.

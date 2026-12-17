@@ -1,7 +1,10 @@
 // games/minimal_jsp as a CPC 464 game in CPC_MODE 1, 4 colours (#355, D22):
 // the same map, hero and flow; the hero, its bullet and the Live btile have
 // 4-colour CPC_PNG_DATA art (game_data/png/), drawn from their own PIXELS;
-// the screen title (TITLE_AREA, row 22) shows the 16-byte font in colour
+// the screen title (TITLE_AREA, row 22) shows the 16-byte font in colour;
+// the SOUND events play AY effects (#358): CONTROLLER_SELECTED from the menu,
+// BULLET_SHOT from a flow rule; SOUND_MAP gives GAME_OVER another effect than
+// its default (BOOM, for BEEPFX_JET_BURST)
 
 BEGIN_GAME_CONFIG
 	NAME		MinimalGame
@@ -19,6 +22,7 @@ BEGIN_GAME_CONFIG
 	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
 	SOUND		GAME_WON=BEEPFX_SELECT_7
 	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	SOUND_MAP	GAME_OVER=NOPE
 	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
 	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10

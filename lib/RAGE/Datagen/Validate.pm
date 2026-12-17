@@ -33,6 +33,7 @@ use utf8;
 
 use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature );
 use RAGE::Datagen::Util qw( optional_hex_decode );
+use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( check_game_config_is_valid run_consistency_checks );
@@ -212,6 +213,24 @@ sub check_game_config_is_valid {
         $errors++;
     }
 
+    # SOUND_MAP (#358): each entry names a SOUND event and a built-in CPC AY
+    # effect; checked on every platform, so a shared Game.gdata fails on ZX too
+    {
+        my %is_effect = map { $_ => 1 } cpc_sound_effects();
+        foreach my $event ( sort keys %{ $ctx->{game_config}->{'sound_map'} // {} } ) {
+            my $fx = $ctx->{game_config}->{'sound_map'}{ $event };
+            if ( not exists( $ctx->{game_config}->{'sounds'}{ $event } ) ) {
+                warn sprintf( "Game Config: SOUND_MAP: event %s has no SOUND\n", uc( $event ) );
+                $errors++;
+            }
+            if ( not $is_effect{ $fx } ) {
+                warn sprintf( "Game Config: SOUND_MAP: %s=%s: unknown effect, valid effects are %s\n",
+                    uc( $event ), $fx, join( ' ', cpc_sound_effects() ) );
+                $errors++;
+            }
+        }
+    }
+
     # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
     # cells, rows 0..23 and columns 0..31; on a CPC platform the cells count
     # from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row 0,
@@ -254,19 +273,9 @@ sub check_game_config_is_valid {
             warn "TRACKER: unknown song name in IN_GAME_SONG parameter\n";
             $errors++;
         }
-        # AU4-3: TRACKER is supported on ZX128 (AY) and on CPC (AY). It is
-        # NOT supported on ZX48 (no AY hardware exposed by the engine).
-        my $tracker_platform = $ctx->{game_config}->{'platform'} // '';
-        my $is_cpc = ( $tracker_platform =~ /^cpc/ );
-        if ( ( not $is_cpc ) and ( ( $ctx->{game_config}->{'zx_target'} // '' ) ne '128' ) ) {
-            warn "TRACKER: must be used together with ZX_TARGET = 128 (or a CPC platform)\n";
-            $errors++;
-        }
-        # AU4-3: vortex2 is a ZX-only tracker; CPC only supports arkos2.
-        if ( $is_cpc and ( lc( $ctx->{game_config}->{'tracker'}{'type'} ) eq 'vortex2' ) ) {
-            warn "TRACKER: tracker type vortex2 is not supported on CPC (use arkos2)\n";
-            $errors++;
-        }
+        # TRACKER (arkos2 or vortex2) is supported on ZX128 (AY), on ZX48
+        # with an AY add-on on the 128K ports (#107; the player is resident)
+        # and on CPC (AY; vortex2 since #360).
         if ( ( lc( $ctx->{game_config}->{'tracker'}{'type'} ) eq 'vortex2' ) ) {
             if ( defined(  $ctx->{game_config}->{'tracker'}{'fxtable'} ) ) {
                 warn "TRACKER: vortex2 tracker does not support sound effects (TRACKER_FXTABLE directive)\n";
@@ -333,7 +342,10 @@ sub check_game_config_is_valid {
             $errors++;
         }
 
-        if ( ( $sub->{'load_address'} < 0xC000 ) and not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' ) ) {
+        # cpc-flat SUBs go anywhere in the RAM BASIC leaves free: loadertool
+        # checks them, with their sizes (#364)
+        if ( ( $sub->{'load_address'} < 0xC000 ) and not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' )
+                and not is_build_feature_enabled( $ctx, 'PLATFORM_CPC_FLAT' ) ) {
             warn "SINGLE_USE_BLOB: $sub->{'name'}: LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games\n";
             $errors++;
         }

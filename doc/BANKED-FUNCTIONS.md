@@ -143,6 +143,10 @@ should be taken into account:
     mode, and will be included also when compiling in 48K mode
   - `128`: code in this folder will only be compiled as banked code in 128K
     mode, and it will _not_ be included in the 48K build
+  - `audio`: the AY tracker (music) code and the shared players. Its C files
+    are banked code in 128K mode, linked just before the `128` files, and
+    resident in 48K mode (tracker music on a 48K with an AY add-on, #107).
+    The player sources (`.asm`, `.inc`) are only included from those C files
 
 - When moving a function from the regular build to the `banked_code` zone,
   the main function will normally go into the `common` folder, so that the

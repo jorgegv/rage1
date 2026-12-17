@@ -2,7 +2,7 @@
 ; loading screen, a menu and an intro (TEST-PLAN.md 7, Appendix B: blobs,
 ; crumbs, damage_mode, default, default_jsp, get_weapon, monochrome,
 ; vortex2): main waits for a key and its release at the loading screen ->
-; my_menu_screen waits for an option key (in_inkey) -> my_intro_screen waits
+; my_menu_screen waits for an option key (input_capture_scancode) -> my_intro_screen waits
 ; for a key (in_wait_key, without waiting for a release first: an option key
 ; still held there would skip it) -> run_main_game_loop.
 ;
@@ -14,7 +14,7 @@
 ;
 ; Every wait is entered from game state, never from a frame number:
 ;   st_at 1   loading screen (main entered; it waits for a key)
-;   st_at 2   menu drawn (first in_inkey of my_menu_screen)
+;   st_at 2   menu drawn (first input_capture_scancode of my_menu_screen)
 ;   st_at 3   intro drawn (first in_wait_key of my_intro_screen)
 ;   st_at 4   run_main_game_loop entered with the intro passed
 ; st_frame is the FRAME at which the wait was reached. The sequence presses
@@ -49,7 +49,7 @@ end
 
 on execute @@my_menu_screen@@ when st_at == 10 do set st_at = 11 end
 
-on execute @@_in_inkey@@ when st_at == 11 do
+on execute @@input_capture_scancode@@ when st_at == 11 do
     set st_at = 2
     set st_frame = FRAME
     set st_done = 0

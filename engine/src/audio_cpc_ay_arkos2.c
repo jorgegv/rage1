@@ -12,14 +12,14 @@
 // Amstrad CPC AY audio backend body — REAL Arkos2 bindings (Phase AU5 of
 // doc/obsolete/multiplatform-plan/audio.md).
 //
-// This is the CPC counterpart of engine/banked_code/128/audio_zx_ay_arkos2.c.
+// This is the CPC counterpart of engine/banked_code/audio/audio_zx_ay_arkos2.c.
 // The tracker_specific_* bodies are BYTE-FOR-BYTE the same ply_akg_* calls as
 // the ZX path — the only platform difference is the PSG-output hardware, which
 // is selected by the CPC player wrapper (audio_cpc_ay_arkos2_player_asm.inc ->
 // PLY_AKG_HARDWARE_CPC) and lives entirely in the shared player asm.
 //
 // On ZX (128K) the generic tracker_* orchestration layer lives in the banked
-// translation unit engine/banked_code/128/audio_zx_ay.c. On CPC-flat there is
+// translation unit engine/banked_code/audio/audio_zx_ay.c. On CPC-flat there is
 // no banking, so this single TU carries BOTH the generic tracker_* orchestration
 // AND the Arkos2 tracker_specific_* bindings.
 //
@@ -37,8 +37,15 @@
 #include "rage1/tracker.h"
 #include "rage1/arkos2.h"
 #include "rage1/game_state.h"
+#include "rage1/audio_cpc_psg.h"
+#include "rage1/interrupts.h"
 
 #include "game_data.h"
+
+// #360: with Vortex2 this file gives only the generic tracker_* layer below;
+// the Vortex2 tracker_specific_* bindings and player are those of the ZX,
+// engine/banked_code/audio/audio_zx_ay_vortex2.c, with the CPC PSG output.
+#ifdef BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
 ////////////////////////////////////////////////////////////////////////////////
 // AU5-2.1: cold-boot PSG silence.
@@ -60,57 +67,15 @@
 // the exact R7 value is not load-bearing for silence; we write 0 to all of
 // R7..R13 as the spec asks, matching a known, defined PSG state.
 //
-// cpc_ay_write_reg( reg, value ): write one AY register via the PPI.
-// (No apostrophes/quotes in the inline-asm comments below: the SDCC C
-//  pre-processor scans __asm blocks and an apostrophe would be read as an
-//  unterminated character constant.)
+// cpc_ay_write_reg( reg, value ) writes one AY register via the PPI; it lives
+// in engine/src/audio_cpc_psg.c, shared with the CPC sound effects (#358).
 ////////////////////////////////////////////////////////////////////////////////
 
-#pragma disable_warning 85      // unreferenced function argument (params used in asm)
-
-// cpc_ay_write_reg( reg, value ): write one AY register via the PPI.
-//
-// ABI: SDCC + __z88dk_callee PACKS the two uint8_t arguments into a SINGLE
-// 16-bit stack word (it does NOT push two separate words): the first arg (reg)
-// in the LOW byte (E) and the second arg (value) in the HIGH byte (D). So on
-// entry the stack is: SP -> retaddr, then ONE word (E=reg, D=value). The callee
-// (us) pops exactly that one arg word plus the return address. Popping a second
-// word — as a naive "one stack word per argument" translation would — corrupts
-// the stack and crashes on ret (verified against the SDCC .lis codegen, which
-// emits a single `ld e,reg / ld d,value / push de` per call).
-void cpc_ay_write_reg( uint8_t reg, uint8_t value ) __z88dk_callee __naked {
-__asm
-    pop  hl                 ; HL = retaddr
-    pop  de                 ; E = reg, D = value  (single packed arg word)
-    push hl                 ; restore retaddr
-    ld   l,e                ; L = reg
-    ld   h,d                ; H = value
-
-    ;; select register L on the PSG (PPI port A = 0xF4, function via port C)
-    ld   bc,0xf680          ; B=0xF6 (port C), C=0x80 (write-data, scratch)
-    ld   e,0xc0
-    out  (c),e              ; 0xF6C0 select-register (Madram trick, no relay)
-    ld   b,0xf4
-    out  (c),l              ; 0xF400 + register number
-    ld   b,0xf6
-    out  (c),c              ; 0xF680 latch the register number
-    out  (c),e              ; 0xF6C0 back to select state
-
-    ;; write value H to the selected register
-    ld   b,0xf6
-    out  (c),e              ; 0xF6C0 ensure select state
-    ld   b,0xf4
-    out  (c),h              ; 0xF400 + value
-    ld   b,0xf6
-    out  (c),c              ; 0xF680 write-data, commit the value
-    out  (c),e              ; 0xF6C0 back to inactive
-    ret
-__endasm;
-}
+#endif // BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
 ////////////////////////////////////////////////////////////////////////////////
 // Generic tracker_* orchestration (CPC-flat copy of the platform-neutral body
-// in engine/banked_code/128/audio_zx_ay.c). Drives muted / current_song state
+// in engine/banked_code/audio/audio_zx_ay.c). Drives muted / current_song state
 // on top of the tracker_specific_* bindings below.
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -162,15 +127,24 @@ void tracker_do_periodic_tasks( void ) {
     tracker_specific_do_periodic_tasks();
 }
 
+#ifdef BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
+
 ////////////////////////////////////////////////////////////////////////////////
 // Arkos2 tracker_specific_* bindings — IDENTICAL ply_akg_* calls to the ZX
-// path (engine/banked_code/128/audio_zx_ay_arkos2.c). The platform-specific
+// path (engine/banked_code/audio/audio_zx_ay_arkos2.c). The platform-specific
 // player asm (CPC variant) provides these symbols.
 ////////////////////////////////////////////////////////////////////////////////
+
+// The PSG writes below run in main context, but the 50 Hz ISR writes the PSG
+// too (the SOUND effects, #358): a tick inside a select/write sequence would
+// leave the PSG with another register selected, and the rest of the sequence
+// would go to the wrong registers. So every main-context PSG sequence runs
+// with interrupts disabled.
 
 void tracker_specific_init( void ) {
     // AU5-2.1: silence the PSG on cold boot before any song selection.
     // Zero the mixer/amplitude/envelope registers R7..R13.
+    intrinsic_di_if_needed();
     cpc_ay_write_reg(  7, 0 );      // mixer
     cpc_ay_write_reg(  8, 0 );      // amplitude A
     cpc_ay_write_reg(  9, 0 );      // amplitude B
@@ -178,6 +152,7 @@ void tracker_specific_init( void ) {
     cpc_ay_write_reg( 11, 0 );      // envelope period (fine)
     cpc_ay_write_reg( 12, 0 );      // envelope period (coarse)
     cpc_ay_write_reg( 13, 0 );      // envelope shape
+    intrinsic_ei_if_needed();
 }
 
 void tracker_specific_select_song( uint8_t song_id ) {
@@ -189,7 +164,10 @@ void tracker_specific_start( void ) {
 }
 
 void tracker_specific_stop( void ) {
+    // ply_akg_stop sends all the PSG registers (see above)
+    intrinsic_di_if_needed();
     ply_akg_stop();
+    intrinsic_ei_if_needed();
 }
 
 void tracker_specific_rewind( void ) {
@@ -258,5 +236,7 @@ __asm
     include "engine/banked_code/audio/audio_cpc_ay_arkos2_player_asm.inc"
 __endasm;
 }
+
+#endif // BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
 #endif // BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY

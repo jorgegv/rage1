@@ -37,6 +37,9 @@ endif
 # add SRC and OBJS for 48K build
 SRC			+= $(BANKED_CODE_SRC_COMMON)
 OBJS			+= $(BANKED_CODE_OBJS_COMMON)
+# #107: the tracker code, resident on 48K (empty objects without a TRACKER)
+SRC			+= $(BANKED_CODE_CSRC_AUDIO)
+OBJS			+= $(BANKED_CODE_CSRC_AUDIO:.c=.o)
 
 build:
 	$(MYMAKE) jsp-check

@@ -7,6 +7,12 @@ Reference for the two CPC targets RAGE1 builds:
 - **cpc-banked** — CPC 6128 "Shape A": the upper 64 KB expansion RAM is bank
   switched into the `0x4000` window.
 
+Games are built for cpc-flat (`PLATFORM cpc464`). Banking on the CPC 6128
+(`PLATFORM cpc6128`, cpc-banked) is not supported yet: phase 5 of
+`doc/MULTIPLATFORM-PLAN.md` redesigns it, and its map below is the interim
+one. How to build and run a CPC game: `doc/USAGE-OVERVIEW.md`, "Building for
+the Amstrad CPC".
+
 Both targets render with the **JSP** sprite library (not SP1) and run a
 RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR). All addresses below are
 sourced from the build: both from `etc/rage1-config.yml`, read with Perl YAML
@@ -25,9 +31,15 @@ Region names used throughout the CPC bring-up project:
 
 ---
 
-## cpc-flat (CPC 464/664) — flat 64 KB, no banking: map F1
+## cpc-flat (CPC 464/664) — flat 64 KB, no banking: map F2
 
-Map F1 of `doc/MULTIPLATFORM-PLAN.md` §5.1 (#340), with JSP v0.4.0 (#369). Its
+Map F2 of `doc/MULTIPLATFORM-PLAN.md` §5.1, the default since #367: map F1
+(#340) with the program from `0x0200` instead of z88dk's default `0x1200`,
+4 KB more for the program. AMSDOS loads it with `RUN"GAME.` on a CPC 464
+and a 6128 (checked in Caprice32, #367). Loading from tape at `0x0200` is
+unverified until task 8.1 (#380). `make ... CPC_CRT_ORG_CODE=0x1200`
+builds map F1, the same map with the program from `0x1200`; tier C keeps
+it tested (`C-minimal_jsp-cpc464-f1`). With JSP v0.4.0 (#369). Its
 numbers are in `etc/rage1-config.yml`, `memory_map.cpc_flat`, except the
 stack top: JSP packs its tables for the built mode, and `Makefile.common`
 takes their start from JSP (`JSP_CPC_DATA_START`, evaluated for the game's
@@ -47,7 +59,7 @@ The map in `CPC_MODE` `1_MONO` and `1` (JSP packs the same block for both):
        │ Z80 RST vectors; 0x0038 = IM1 -> rage1_cpc_isr │
 0x0040 ├────────────────────────────────────────────────┤
        │ free (unused)                                  │
-0x1200 ├────────────────────────────────────────────────┤  crt_org_code
+0x0200 ├────────────────────────────────────────────────┤  crt_org_code
        │ program: code + rodata + data + bss            │
        │  ... free ...                                  │
 0xA6FC ├────────────────────────────────────────────────┤  load_limit
@@ -66,8 +78,8 @@ The map in `CPC_MODE` `1_MONO` and `1` (JSP packs the same block for both):
 | Range           | Contents                                                       |
 |-----------------|----------------------------------------------------------------|
 | `0x0000-0x003F` | Z80 restart/IM1 vectors. `0x0038` = `jp rage1_cpc_isr`.        |
-| `0x0040-0x11FF` | Unused (z88dk's default gap; map F2 would use it).             |
-| `0x1200-…`      | The program, contiguous from `crt_org_code`.                   |
+| `0x0040-0x01FF` | Unused (map F1 leaves `0x0040-0x11FF` unused).                 |
+| `0x0200-…`      | The program, contiguous from `crt_org_code` (`0x1200` in F1).  |
 | `…-0xA6FB`      | Free, up to `load_limit`.                                      |
 | `0xA6FC-0xB0B2` | AMSDOS's RAM while loading: only the stack can use it.         |
 | `0xB0B3-0xBFFF` | JSP's tables, packed for Mode 1 (3,917 bytes).                 |
@@ -96,9 +108,82 @@ then keeps the stack the firmware's program start left, just below
 from `load_limit` up stays the firmware's and AMSDOS's; `make mem` shows it
 as one `firmware` row, with no stack or JSP rows.
 
+### Where each value comes from
+
+| Value | Source |
+|---|---|
+| Code origin `0x0200` (F2) | `memory_map.cpc_flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`) |
+| Stack kept for the program, 256 bytes | `memory_map.cpc_flat.stack_size` |
+| `load_limit` `0xA6FC` | `memory_map.cpc_flat.load_limit` (measured in Caprice32, #377) |
+| Stack top `0xB0B3` (`1_MONO` and `1`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |
+| JSP's tables | `JSP_CPC_*_ADDR` in `external/jsp/include/jsp_config.h`; their addresses are `_jsp_btt`, `_jsp_ftt`, `_jsp_dtt`, `_jsp_rottbl` in `main.map` |
+| `jp rage1_cpc_isr` at `0x0038` | written by `init_interrupts()` (`engine/src/interrupts.c`); `CRT_DISABLE_FIRMWARE_ISR` in `zpragma-cpc-flat.inc` keeps the firmware's handler out |
+| Screen at `0xC000` | fixed in JSP's CPC code (`external/jsp/lib/cpc`) |
+
+### Map F1
+
+`make build ... CPC_CRT_ORG_CODE=0x1200` builds map F1: the same map with
+the program from `0x1200`, z88dk's default origin. Everything else is the
+same, and the program has 4,096 bytes less room below `load_limit`. F2 is
+the default (decision D25); F1 stays selectable, and tier C keeps it tested
+(`C-minimal_jsp-cpc464-f1`).
+
+### Reading `make mem` and the section check
+
+After a CPC 464 build, `make mem` runs `tools/mem-summary-cpc464.sh`
+(chosen by `BUILD_FEATURE_PLATFORM_CPC464` in `features.h`), which reads
+`main.map` and `memory_map.cpc_flat`. For `games/minimal_jsp_cpc_mode1`:
+
+```
+    MEMORY USAGE REPORT (CPC 464)
+
+64K RAM, map F2
+  SECTION       START  END     SIZE
+  startup       $0200  $04a5    678
+  code          $04a6  $447f  16346
+  data          $4480  $53d1   3922
+  bss           $53d2  $5e96   2757
+  free          $5e97  $a6fb  18533
+  noload        $a6fc  $afb2   2231
+  stack         $afb3  $b0b2    256
+  jspdata       $b0b3  $bfff   3917
+
+  PROGRAM (loaded image)      23703
+  FREE                        18533
+```
+
+- The first line names the map from the program's start: `F2` (`0x0200`),
+  `F1` (`0x1200`), or F1 with another origin.
+- `startup`, `code`, `data` and `bss` are the program image AMSDOS loads
+  (`__head` to `__BSS_END_tail`); the BSS is in the image.
+- `free` is the room the program can still grow into, up to `load_limit` or
+  to the 256 bytes kept for the stack, whichever is lower. `FREE` repeats
+  it.
+- `noload` is the RAM from `load_limit` to the kept stack: the firmware's
+  and AMSDOS's RAM while the game loads, so only the stack can use it.
+- `stack` is the 256 bytes kept below the stack top; `jspdata` is JSP's
+  tables, from the stack top to `0xBFFF`.
+
+The section check runs at the end of every CPC 464 build
+(`section-check-cpc` in `Makefile-cpc-flat`, `tools/check-cpc-flat-map.sh`).
+It passes with one line:
+
+```
+  OK: program $0200-$5E96, 18533 bytes free below $A6FC (load_limit $A6FC; stack $B0B3 down, 256 bytes kept)
+```
+
+and fails the build with an `ERROR:` line for each broken rule: the
+program does not start at the code origin, ends past `load_limit`, ends
+inside the 256 bytes kept for the stack, or a JSP table lies below the
+stack top.
+
 ---
 
 ## cpc-banked (CPC 6128) — Shape A, `0x4000` swap window
+
+Not supported yet: this is the interim map of the cpc6128 test builds
+(decision D23), until spike 5.1 of `doc/MULTIPLATFORM-PLAN.md` chooses the
+128K map.
 
 The screen is fixed at `0xC000`, so the bank-switch window is **page B**
 (`0x4000-0x7FFF`). Pages A and C are always mapped; only page B swaps. Datasets,

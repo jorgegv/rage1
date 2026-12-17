@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -107,6 +107,7 @@ clean:
 		$(BANKED_CODE_DIR)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_COMMON)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_128)/*.{map,lis,linked,o,c.asm,,sym,bin} \
+		$(BANKED_CODE_DIR_AUDIO)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(BANKED_CODE_DIR_CPC_BANKED)/*.{map,lis,linked,o,c.asm,,sym,bin} \
 		$(JSP_DIR)/lib/*.{lis,o,sym} \
 		$(JSP_DIR)/lib/zx/*.{lis,o,sym} \
@@ -283,6 +284,10 @@ CPC_DECLARED_GAMES	= $(shell cd $(TEST_GAMES_DIR)/ && for g in *; do \
 			  done)
 CPC_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter $(CPC_DECLARED_GAMES),$(ALL_TEST_GAMES)))
 ZX_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter-out $(CPC_DECLARED_GAMES),$(ALL_TEST_GAMES)))
+# #364: a ZX game with a cpc464/game_data/ overlay also builds for the CPC
+# 464; all-test-builds-cpc builds it as <game>-cpc464 (build-%-cpc464)
+CPC_OVERLAY_BUILDS	= $(addsuffix -cpc464,$(filter-out $(MANUAL_TEST_GAMES),$(shell cd $(TEST_GAMES_DIR)/ && \
+				for g in $(ZX_TEST_GAMES); do [ -d $$g/cpc464/game_data ] && echo $$g; done)))
 
 # ---------------------------------------------------------------------------
 # Task 7: PARALLEL SPLIT-DIR TEST BUILDS
@@ -318,7 +323,7 @@ SPLIT_COPY_ITEMS	= engine external tools lib etc games \
 			  $(wildcard *.inc) $(wildcard crt0-*.asm)
 
 ZX_SPLIT_TARGETS	= $(addprefix test-build-split-,$(ZX_TEST_GAMES))
-CPC_SPLIT_TARGETS	= $(addprefix test-build-split-,$(CPC_TEST_GAMES))
+CPC_SPLIT_TARGETS	= $(addprefix test-build-split-,$(CPC_TEST_GAMES) $(CPC_OVERLAY_BUILDS))
 
 # Build one game in its own isolated tree copy and record OK/ERR in a RESULT
 # file (scraped by the aggregate verdict). The recipe itself always succeeds so
@@ -377,6 +382,11 @@ build-minimal_audio_cpc:
 	$(MYMAKE) PLATFORM=cpc464 config target_game=$(TEST_GAMES_DIR)/minimal_audio_cpc
 	$(MYMAKE) PLATFORM=cpc464 data-cpc464 target_game=$(TEST_GAMES_DIR)/minimal_audio_cpc
 	$(MYMAKE) -f Makefile-cpc-flat CPC_LINK_ENGINE_FULL=1 build
+
+# minimal_vortex2_cpc (#360): minimal_audio_cpc with a Vortex2 tracker; its
+# PLATFORM selects build-cpc464
+build-minimal_vortex2_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_vortex2_cpc
 
 # minimal_jsp_cpc_mode1 (#355, D22): games/minimal_jsp as a cpc464 game in
 # CPC_MODE 1 (4 colours, CPC_PNG_DATA art); its PLATFORM selects build-cpc464
@@ -471,6 +481,11 @@ build-default_jsp:
 build-overlay_shadow:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/overlay_shadow
 
+# #364: the cpc464 build of a ZX game through its cpc464/ overlay (the
+# CPC_OVERLAY_BUILDS of all-test-builds-cpc)
+build-%-cpc464:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/$* PLATFORM=cpc464
+
 # just a target for the default game for completeness
 build-default: build
 
@@ -512,7 +527,7 @@ all-test-builds-cpc:
 	$(MAKE) -s -Otarget -j$(MAX_PARALLEL_JOBS) $(CPC_SPLIT_TARGETS)
 	echo -n "END (cpc): "
 	date
-	fail=0; for g in $(CPC_TEST_GAMES); do \
+	fail=0; for g in $(CPC_TEST_GAMES) $(CPC_OVERLAY_BUILDS); do \
 		if [ "$$(cat $(SPLIT_TESTS_DIR)/$$g/RESULT 2>/dev/null)" != "OK" ]; then fail=1; fi; \
 	done; \
 	if [ $$fail -ne 0 ]; then \

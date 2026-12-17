@@ -146,7 +146,14 @@ Configured in `etc/rage1-config.yml`. Key regions:
 - An epic gets an `epic<E>-<slug>` branch off `main`. Its sub-issues branch off the epic branch and merge back into it; the epic reaches `main` in one merge when it is finished. Merge `main` into the epic branch from time to time.
 - Parallel work uses agent teams: give an issue to its own agent when it is a sizeable piece of work that can run alongside others; do small sequential steps (a one-line doc fix, a merge, updating run files) directly. At most **7** agents and at most **3** build/test runs at once (owner's budget, changed only by the owner). Agents never write to `main`: only to their own branch and worktree.
 - Use `git -C /abs/path ...` for commands on a worktree, not `cd /abs/path && git ...`.
-- Tests on the branch: what the change touches, plus `LANG=C make all-test-builds` and `LANG=C make test` before landing.
+- Tests on the branch (owner, 2026-12-17): test only what the change touches, never the whole suite.
+  - Tool change: `prove` that tool's own `tests/tools/T-*.t` files.
+  - Engine or build change: build, and binary-compare, only the games whose `build/generated/features.h` enables the changed code, on the platforms the change affects.
+  - Docs change: no builds; check the text against the code.
+  - One mutation check per change: break the changed code once and show that a test fails.
+  - The implementer runs these tests. The reviewer reads the code and the implementer's logs, and runs at most one targeted check of its own.
+  - After a merge, rerun nothing when the merged tree equals the reviewed tree; otherwise rerun only what the difference touches.
+  - The whole suite (`LANG=C make all-test-builds`, `LANG=C make test`, binary-compare of every game) runs only at the end of an epic phase and before an epic merges into `main`.
 - Every change gets an independent review by an agent that did not write it, in its own worktree, with a binary APPROVE / REJECT verdict. On REJECT: fix and review again.
 - On APPROVE the main session merges the branch (`git -C ~/src/spectrum/rage1 merge --no-ff <branch>`, into `main`, or into the epic branch for a sub-issue), one branch at a time. A merge conflict is fixed by the branch being merged: it merges its target into itself and resolves the conflict on its own branch.
 - After the merge: close the issue with a one-line note naming the merge commit (owner, 2026-12-05: close it even while the commit is only local), and continue with the next item in the queue. Removing the issue's worktree and merged branch waits for the owner's OK (global rule).

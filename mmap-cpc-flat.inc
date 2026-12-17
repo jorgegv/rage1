@@ -6,7 +6,7 @@
 ;; Memory layout validated against banking.md §3.1.3:
 ;;
 ;;   0x0000-0x3FFF  Lower RAM: Z80 vectors, firmware stubs, ISR,
-;;                  entry point (CRT starts at CRT_ORG_CODE=0x1200)
+;;                  entry point (CRT starts at CRT_ORG_CODE, 0x0200 in map F2)
 ;;   0x4000-0xBEFF  Code + data + bss (≈32 KB)
 ;;   0xBF00-0xBFFF  Stack (256 B, top-down)
 ;;   0xC000-0xFFFF  Screen RAM — code/data MUST NOT live here
@@ -57,6 +57,8 @@ section data_compiler
 section data_arch
 section data_stdlib
 section data_sound_bit
+;; Vortex2 player variables (#360)
+section data_psg
 section bss_compiler
 section bss_error
 section bss_stdlib
@@ -75,6 +77,8 @@ section code_clib
 section code_lib
 section code_user
 section code_sound_bit
+;; Vortex2 player code (#360)
+section code_psg
 
 section rodata_align_256
 align 256

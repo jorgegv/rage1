@@ -20,7 +20,7 @@
 // (cpct_scanKeyboard / cpct_scanKeyboard_f / cpct_isKeyPressed /
 // cpct_isAnyKeyPressed_f + the 10-byte cpct_keyboardStatusBuffer).  The macros
 // below resolve to those symbols; the heavier HAL entry points (state read,
-// scancode capture, pause, inkey, key lookup) are real function bodies in
+// scancode capture, pause, key lookup) are real function bodies in
 // engine/src/input.c (BUILD_FEATURE_INPUT_BACKEND_CPC).  See input.md §3.2.
 //
 // Backend split mirrors the documented CPC design (input.md §3.2):
@@ -28,9 +28,8 @@
 //       input_scan(), input_test_key(), input_key_pressed()
 //   - real functions in input.c (no native cpctelera macro equivalent):
 //       input_state_read(), input_capture_scancode(), input_pause(),
-//       input_wait_key(), input_wait_nokey(), input_inkey(),
-//       input_lookup_key()
-// This differs from the ZX backend, where wait/pause/inkey/lookup are thin
+//       input_wait_key(), input_wait_nokey(), input_lookup_key()
+// This differs from the ZX backend, where wait/pause/lookup are thin
 // macros over z88dk's <input.h> entry points.
 //
 
@@ -61,11 +60,12 @@ struct input_udk_s {
 // CPC controller-type constants.
 //
 // CTRL_TYPE_UNDEFINED / CTRL_TYPE_KEYBOARD live in rage1/controller.h (shared,
-// platform-independent).  The CPC joystick types JOY0 / JOY1 occupy the next
-// free contiguous slots (4, 5) after the ZX joystick types (KEMPSTON=2,
-// SINCLAIR1=3), so input_state_read() can dispatch on a single contiguous
-// CTRL_TYPE_* range on both backends (input.md §3.3, IN6-3).  input_state_read()
-// in input.c reads JOY0/JOY1 via the Joy0_*/Joy1_* cpct_keyID values below.
+// platform-independent).  The joystick types are per platform (#363): JOY0 /
+// JOY1 exist on CPC only, as the ZX KEMPSTON (2) / SINCLAIR1 (3) exist on ZX
+// only (rage1/input_zx.h), so a game that names a type its platform does not
+// have fails to compile.  JOY0 / JOY1 keep their values (4, 5).
+// input_state_read() in input.c reads them via the Joy0_*/Joy1_* cpct_keyID
+// values below.
 ////////////////////////////////////////////////////////////////////////////////
 
 #define CTRL_TYPE_JOY0  4
@@ -140,6 +140,53 @@ struct input_udk_s {
 #define KBD_DEFAULT_FIRE              ' '
 
 ////////////////////////////////////////////////////////////////////////////////
+// Key names for game code (#356): INPUT_KEY_* is the cpct_keyID of a key, the
+// same on every platform by name (rage1/input_zx.h has the ZX ones).  Compare
+// it with the value of input_capture_scancode() or pass it to
+// input_key_pressed().  Values from cpctelera src/keyboard/keyboard.h;
+// INPUT_KEY_ENTER is the big Return key.
+////////////////////////////////////////////////////////////////////////////////
+
+#define INPUT_KEY_0                  0x0104
+#define INPUT_KEY_1                  0x0108
+#define INPUT_KEY_2                  0x0208
+#define INPUT_KEY_3                  0x0207
+#define INPUT_KEY_4                  0x0107
+#define INPUT_KEY_5                  0x0206
+#define INPUT_KEY_6                  0x0106
+#define INPUT_KEY_7                  0x0205
+#define INPUT_KEY_8                  0x0105
+#define INPUT_KEY_9                  0x0204
+#define INPUT_KEY_A                  0x2008
+#define INPUT_KEY_B                  0x4006
+#define INPUT_KEY_C                  0x4007
+#define INPUT_KEY_D                  0x2007
+#define INPUT_KEY_E                  0x0407
+#define INPUT_KEY_F                  0x2006
+#define INPUT_KEY_G                  0x1006
+#define INPUT_KEY_H                  0x1005
+#define INPUT_KEY_I                  0x0804
+#define INPUT_KEY_J                  0x2005
+#define INPUT_KEY_K                  0x2004
+#define INPUT_KEY_L                  0x1004
+#define INPUT_KEY_M                  0x4004
+#define INPUT_KEY_N                  0x4005
+#define INPUT_KEY_O                  0x0404
+#define INPUT_KEY_P                  0x0803
+#define INPUT_KEY_Q                  0x0808
+#define INPUT_KEY_R                  0x0406
+#define INPUT_KEY_S                  0x1007
+#define INPUT_KEY_T                  0x0806
+#define INPUT_KEY_U                  0x0405
+#define INPUT_KEY_V                  0x8006
+#define INPUT_KEY_W                  0x0807
+#define INPUT_KEY_X                  0x8007
+#define INPUT_KEY_Y                  0x0805
+#define INPUT_KEY_Z                  0x8008
+#define INPUT_KEY_SPACE              CPC_Key_Space
+#define INPUT_KEY_ENTER              CPC_Key_Return
+
+////////////////////////////////////////////////////////////////////////////////
 // Translated cpctelera keyboard primitives (engine/src/cpc/cpct_keyboard.asm).
 //
 // These are the real cpctelera C-ABI symbols, hand-translated sdas -> z80asm.
@@ -159,7 +206,7 @@ extern uint8_t cpct_isAnyKeyPressed_f( void );
 // HAL macro family (preprocessor-resolved entry points).
 //
 // input_state_read(), input_capture_scancode(), input_pause(),
-// input_wait_key(), input_wait_nokey(), input_inkey() and input_lookup_key()
+// input_wait_key(), input_wait_nokey() and input_lookup_key()
 // are real functions (prototypes in input.h / below, bodies in input.c) and
 // are intentionally NOT defined here as macros.
 ////////////////////////////////////////////////////////////////////////////////
@@ -191,10 +238,5 @@ extern uint8_t cpct_isAnyKeyPressed_f( void );
 // ZX resolves this to z88dk's in_pause() via a macro; CPC implements a real
 // loop (cpct_scanKeyboard_f + cpct_isAnyKeyPressed_f) in input.c.
 uint16_t input_pause( uint16_t ms );
-
-// ASCII of the single key currently down (0 if none/ambiguous). ZX -> macro
-// over z88dk's in_inkey(); CPC walks the status buffer against a small
-// keyID->ASCII table in input.c.
-uint16_t input_inkey( void );
 
 #endif // _RAGE1_INPUT_CPC_H

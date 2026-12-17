@@ -9,7 +9,8 @@
 * [REQUIREMENTS.md](REQUIREMENTS.md): requirements needed to compile and run
 
 * [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md): how to use the engine to create your own
-  game - Start with this one!
+  game - Start with this one! Its section "Building for the Amstrad CPC"
+  explains how to build a game for the CPC 464
 
 ## General information
 
@@ -41,6 +42,12 @@ contribute to the engine!
   for the text-mode map compiler.
 
 * [MEMORY-MAP.md](MEMORY-MAP.md): memory map for a RAGE1 game
+
+* [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md): memory maps on the Amstrad CPC,
+  and how to read `make mem` there
+
+* [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md): the plan and the
+  decisions of the ZX Spectrum + Amstrad CPC work (issue #120)
 
 * [BANKING-DESIGN.md](BANKING-DESIGN.md): describes how banking is
   implemented for using the extra memory banks available in the 128K

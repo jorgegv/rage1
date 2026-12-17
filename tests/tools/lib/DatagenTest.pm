@@ -4,7 +4,7 @@ package DatagenTest;
 #
 # Every test works on a fresh temporary copy of a fixture game, laid out like
 # the repository after "make config": <tmp>/build/game_data, <tmp>/build/game_src
-# and an empty <tmp>/build/generated/banked/128.  datagen runs with <tmp> as
+# and empty <tmp>/build/generated/banked/{128,common} (as make config).  datagen runs with <tmp> as
 # its working directory and the same arguments as "make data" (without -c),
 # so it never touches the worktree's build/ directory.
 
@@ -29,7 +29,7 @@ our $FIXDIR   = "$root/tests/tools/fixtures/datagen";
 sub make_game {
     my @overlays = @_;
     my $tmp = tempdir( 'datagen-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    make_path( "$tmp/build/generated/banked/128", "$tmp/build/game_src" );
+    make_path( "$tmp/build/generated/banked/128", "$tmp/build/generated/banked/common", "$tmp/build/game_src" );
     for my $src ( 'base', @overlays ) {
         my $dir = File::Spec->file_name_is_absolute( $src ) ? $src : "$FIXDIR/$src";
         -d $dir or die "no fixture directory $dir\n";

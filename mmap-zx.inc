@@ -56,6 +56,8 @@ section data_compiler
 section data_arch
 section data_stdlib
 section data_sound_bit
+;; Vortex2 player variables (#107: the player is resident on 48K)
+section data_psg
 section bss_compiler
 section bss_error
 section bss_stdlib          
@@ -76,6 +78,8 @@ section code_user
 ;; place the bit_beepfx routine and pals in non-contended memory
 ;; above code_compiler section
 section code_sound_bit
+;; Vortex2 player code (#107: the player is resident on 48K)
+section code_psg
 section code_temp_sp1
 
 section rodata_align_256
