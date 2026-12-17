@@ -34,23 +34,12 @@ our @EXPORT_OK = qw( resolve_color_tokens );
 # `BRIGHT_BLUE` are accepted (the inner BRIGHT_ unfolds to a separate
 # BRIGHT modifier).
 #
-# OQ-A9: the CPC firmware-colour column on the right of the
-# canonical table at README §5.10 lines 556-573 must be verified
-# (cross-checked against actual cpctelera firmware-colour numbers and
-# nominal RGB matches) before Phase A5's CPC bring-up uses these
-# resolutions to drive the mono-mode pen palette and the blit-time
-# LUT. Until then, A1-7 is ZX-side only: the resolver below only
-# emits ZX `INK_*` / `PAPER_*` / `BRIGHT` / `FLASH` tokens (byte-
-# identical to the legacy spelling) and the CPC column lives only in
-# this comment.
-#
-# CPC firmware-colour mapping (FOR REFERENCE — NOT YET CONSUMED):
-#   BLACK        → 0    BLUE         → 1    RED          → 3
-#   MAGENTA      → 4    GREEN        → 9    CYAN         → 10
-#   YELLOW       → 12   WHITE        → 13
-#   BRIGHT BLACK → 0    BRIGHT BLUE  → 2    BRIGHT RED   → 6
-#   BRIGHT MAGENTA → 8  BRIGHT GREEN → 18   BRIGHT CYAN  → 20
-#   BRIGHT YELLOW → 24  BRIGHT WHITE → 26
+# The resolver below only emits ZX `INK_*` / `PAPER_*` / `BRIGHT` /
+# `FLASH` tokens (byte-identical to the legacy spelling), on every
+# platform. On a CPC platform in CPC_MODE 1 and 1_IMASK those ZX colours
+# are then turned into CPC firmware colours by RAGE::Datagen::CpcColours
+# (#352): the game's CPC_COLOR_MAP, else its default table (@fw_normal
+# / @fw_bright there).
 
 # canonical colour name set used by FG_/BG_ tokens (the lone names
 # also valid inside BRIGHT_<COLOR> compounds)

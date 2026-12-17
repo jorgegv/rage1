@@ -18,21 +18,20 @@
 #     clear error.
 #
 # Output (success):
-#   - For ZX platforms: prints the canonical platform name on stdout
-#     ('zx48' or 'zx128'), consumed by the Makefile-<platform>
-#     selection downstream. Exit 0.
-#   - For non-ZX platforms (Phase T2 adds CPC handling): rejected
-#     in Phase T1 with a not-yet-supported message. Exit 1.
+#   - prints the canonical platform name on stdout ('zx48', 'zx128',
+#     'cpc464' or 'cpc6128'). Exit 0.
 #
 # Output (failure):
-#   - Multi-line error message on stderr explaining the reason. Exit 1.
+#   - Multi-line error message on stderr explaining the reason: no
+#     platform declared, no overlay for the platform asked for, a
+#     memory-model token (cpc-flat...) or an unknown platform. Exit 1.
 #
-# T1-1 (toolchain.md Phase T1): output now uses the canonical platform
-# name ('zx48' / 'zx128') so `make -f Makefile-$(_RESOLVED_PLATFORM)`
-# resolves to the renamed `Makefile-zx48` / `Makefile-zx128` from T1-2.
-# The legacy '48' / '128' ZX_TARGET token is computed downstream in
-# Makefile.common (still passed through sub-make for backwards-compat
-# with every ZX_TARGET-keyed lookup, per README §5.6).
+# The top Makefile's 'build' only takes the exit status: it stops when
+# this fails, and resolves the platform itself (_RESOLVED_PLATFORM).
+# Makefile.game uses the name it prints to copy back the outputs of that
+# platform (#390). The legacy '48' / '128' ZX_TARGET token is computed
+# downstream (still passed through sub-make for backwards-compat with every
+# ZX_TARGET-keyed lookup, per README §5.6).
 
 set -uo pipefail
 

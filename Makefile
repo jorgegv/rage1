@@ -141,23 +141,21 @@ config:
 	$(MYMAKE) show	# shows game name and build configuration
 
 # A1-4 / T1-1: resolve target platform from the game's .gdata.
-#   - PLATFORM directive (preferred): zx48 / zx128
+#   - PLATFORM directive (preferred): zx48 / zx128 / cpc464 / cpc6128
 #   - ZX_TARGET directive (permanent silent alias per README §5.6): 48 / 128
-# A1-6: tools/detect-platform.sh layers the platform-selection rule
+# A1-6: tools/detect-platform.sh checks the platform-selection rule
 # (CLI override > declared default; rejection if resolved platform has
-# no overlay) on top of the same lookup. T1-1 makes it emit the canonical
-# platform name ('zx48' / 'zx128') consumed by `Makefile-$(_RESOLVED_PLATFORM)`.
+# no overlay, or is unknown); 'build' stops when it fails.
 # The legacy ZX_TARGET internal token (48/128) is derived locally and passed
 # to sub-makes for backward-compat with every ZX_TARGET-keyed lookup.
-_RESOLVED_PLATFORM	= $(shell ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM) 2>/dev/null)
 _DETECT_PLATFORM_RC	= $(shell ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM) >/dev/null 2>&1; echo $$?)
 _RESOLVED_ZX_TARGET	= $(patsubst zx%,%,$(_RESOLVED_PLATFORM))
 
-# A2-1: full platform name (zx48/zx128/cpc6128/...) used to locate the
-# per-platform overlay subtree under $(TARGET_GAME)/<platform>/. Mirrors
-# the resolution logic in tools/detect-platform.sh but emits the canonical
-# platform token instead of the internal ZX_TARGET (48/128). Honours the
-# CLI override $(PLATFORM) first, then the game's declared default.
+# A2-1: full platform name (zx48/zx128/cpc464/cpc6128), which selects
+# `Makefile-$(_RESOLVED_PLATFORM)`. Mirrors the resolution logic in
+# tools/detect-platform.sh and emits the canonical platform token instead
+# of the internal ZX_TARGET (48/128). Honours the CLI override $(PLATFORM)
+# first, then the game's declared default.
 _RESOLVED_PLATFORM	= $(shell \
 				if [ -n "$(PLATFORM)" ]; then \
 					echo "$(PLATFORM)" | tr '[:upper:]' '[:lower:]' ; \
