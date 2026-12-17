@@ -3428,8 +3428,10 @@ the same state each (#366). The screenshot is kept in
 the run directory and beside the reference (`ref/<ID>.png`) for people
 reviewing them: nothing compares it.
 
-Without input, the only scenarios beyond a boot are later frames of a game
-whose screen changes on its own (#366): `minimal_audio_cpc`'s enemy moves
+With typed keys (#365), `default_jsp` on `cpc464` is driven through its
+menu and intro into the game, and its hero walked to the stairs and on to
+another screen. Without input, the only scenarios beyond a boot are later
+frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s enemy moves
 (LINEAR), so its screen at 1000 frames differs from the one at 500 and
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `cpc-hello`) or are `cpc6128`
@@ -3461,6 +3463,9 @@ the same with and without the font.
 | C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`; memory map F2, the default since #367) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; the game prints no text, so #344 did not change it) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
 | C-minimal_jsp-cpc464-f1 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F1 (`MAKEVARS="CPC_CRT_ORG_CODE=0x1200"`: the program from `0x1200` instead of the default `0x0200`, map F2, #367; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
+| C-default_jsp-cpc464-menu | P1 | `games/default_jsp` built for `cpc464` through its `cpc464/` overlay (the 48K-style variant, #365, D14: its own `Game.gdata`, the shared one with `PLATFORM cpc464`, `CPC_MODE 1_MONO` and no `LOADING_SCREEN`; no banking: every screen in the one resident dataset, the `CODESET` functions and both songs in the main program) boots from its disc to its menu: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options, joysticks 1 and 2 for the CPC, #357) |
+| C-default_jsp-cpc464-start | P1 | the same build with `KEYS="300:1 600:x"`: 1 picks the keyboard in the menu, x ends the intro's wait for a key; 1000 frames after `RUN"GAME.` the game is on its first screen, Screen02, and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost, three lives and the title) (#365) |
+| C-default_jsp-cpc464-stairs | P1 | the same build and keys, then 48 taps of P (right) at frame 700 and 80 taps of A (down) at frame 1000: the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (`WARP_TO_SCREEN`); a ghost takes one life, and the hero starts again at the top left. 1500 frames after `RUN"GAME.` the screen state equals the reference: Screen01 (its obstacles, decorations, the heart and key items, the ghosts), two lives, the title (#365) |
 
 ---
 
@@ -4795,6 +4800,9 @@ sections named in each heading.
 - [ ] C-minimal_audio_cpc-cpc464-boot `minimal_audio_cpc` boots to gameplay; screen state (#366)
 - [ ] C-minimal_audio_cpc-cpc464-later `minimal_audio_cpc` 500 frames later: its enemy has moved (#366)
 - [ ] C-minimal_jsp-cpc464-f1 `minimal_jsp` with memory map F1 (code from `0x1200`, not the default) loads and boots to gameplay on the CPC 464; screen state (#367)
+- [ ] C-default_jsp-cpc464-menu `default_jsp`, the 48K-style variant on the CPC 464, boots to its menu; screen state (#365)
+- [ ] C-default_jsp-cpc464-start `default_jsp` on the CPC 464, keys typed: menu, intro, first game screen; screen state (#365)
+- [ ] C-default_jsp-cpc464-stairs `default_jsp` on the CPC 464, keys typed: the hero walks to the stairs and changes screen; screen state (#365)
 
 ### Tier P — performance, coverage and soak (§8)
 
