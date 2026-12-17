@@ -17,6 +17,10 @@
 #              banner line: a changed banner (same path) misses the cache; the
 #              same zcc through a symlink elsewhere hits; a copy of it at
 #              another path misses
+#   -platform  without game arguments (#389): the ZX games are compared, and
+#              not 'mode1', whose name has no cpc pattern but whose
+#              game_config declares 'PLATFORM CPC464'; 'zxgame' (PLATFORM
+#              zx48) and the games without a PLATFORM line are compared
 #   -race      another run stores the entry while this one builds (the fake
 #              make writes it): the other run's entry stays, this run's
 #              temporary is removed, its own output is unaffected
@@ -78,6 +82,11 @@ write_file( "$tree/games/same/data", "same\n" );
 write_file( "$tree/games/chg/data",  "a\n" );
 write_file( "$tree/games/bad/data",  "bad\n" );
 write_file( "$tree/games/bad/fail",  "" );
+make_path( map { "$tree/games/$_/game_data/game_config" } qw( mode1 zxgame ) );
+write_file( "$tree/games/mode1/data",  "mode1\n" );
+write_file( "$tree/games/mode1/game_data/game_config/Game.gdata", "BEGIN_GAME_CONFIG\n\tNAME M\n  PLATFORM\tCPC464  \nEND_GAME_CONFIG\n" );
+write_file( "$tree/games/zxgame/data", "zx\n" );
+write_file( "$tree/games/zxgame/game_data/game_config/Game.gdata", "BEGIN_GAME_CONFIG\n\tNAME Z\n\tPLATFORM zx48\nEND_GAME_CONFIG\n" );
 # external/jsp: binary-compare copies it at the commit of the gitlink
 make_path( "$tmp/jsp" );
 write_file( "$tmp/jsp/jsp.h", "// jsp.h\n" );
@@ -169,6 +178,12 @@ zcc( "$tmp/other", 'zcc - fake v1' );
 ok( $st == 0 && $ref eq 'same' && $err eq '' && -f "$cache/" . key( "$tmp/other/zcc", 'zcc - fake v1' ) . "/$sha/same/rc",
     'T-bincmp-01-toolchain: a zcc with the same banner at another path misses the cache' )
     or diag( "rc $st\n$out${err}refs: $ref" );
+
+( $st, $out, $err, $ref, $tr ) = bc( "$tmp/w7", undef );
+ok( $st == 1 && $ref eq 'bad chg same zxgame' && $tr eq 'bad chg same zxgame' && $out !~ /mode1/
+    && $out =~ /^zxgame: IDENTICAL$/m,
+    'T-bincmp-01-platform: a game declaring a CPC PLATFORM is skipped, whatever its name' )
+    or diag( "rc $st\n$out${err}refs: $ref\ntrees: $tr" );
 
 my $cache2 = "$tmp/cache2";
 {
