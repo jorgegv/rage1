@@ -49,9 +49,12 @@ void tracker_specific_do_periodic_tasks( void ) {
 // we need to do the following because Vortex is not supported by Z88DK when
 // compiling for NEWLIB
 
-// include the asm player
+// include the asm player; on CPC with the PSG output through the PPI (#360)
 void vortex2_wrapper( void ) __naked {
 __asm
+#ifdef BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY
+    defc VT2_HARDWARE_CPC = 1
+#endif
     include "engine/banked_code/128/vortex2-player_asm.inc"
 __endasm;
 }

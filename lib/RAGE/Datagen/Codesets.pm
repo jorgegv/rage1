@@ -510,15 +510,21 @@ sub generate_tracker_data {
         # the C-table accumulator; $trk_dir is the song/FX .asm destination dir.
         # The .aks -> .asm conversion (lib/RAGE/Arkos2.pm) is TARGET-AGNOSTIC,
         # so ZX and CPC reference the SAME tracker_song_*.asm bytes (AU5-5).
+        # #107: on ZX 48K (an AY add-on on the 128K ports) the player is
+        # resident: songs and table go to generated/banked/common/, which the
+        # 48K build links into the main binary.
         my $is_cpc = ( defined( $ctx->{game_config}->{'platform'} ) and
                        $ctx->{game_config}->{'platform'} =~ /^cpc/ );
-        my $trk = $is_cpc ? \@{ $ctx->{c_tracker_cpc_lines} } : \@{ $ctx->{c_banked_data_128_lines} };
-        my $trk_dir = $is_cpc
-            ? "$ctx->{build_dir}/generated"
+        my $is_zx48 = ( not $is_cpc and ( $ctx->{game_config}->{'zx_target'} // '' ) eq '48' );
+        my $trk = $is_cpc ? \@{ $ctx->{c_tracker_cpc_lines} }
+            : $is_zx48 ? \@{ $ctx->{c_tracker_zx48_lines} }
+            : \@{ $ctx->{c_banked_data_128_lines} };
+        my $trk_dir = $is_cpc ? "$ctx->{build_dir}/generated"
+            : $is_zx48 ? "$ctx->{build_dir}/generated/banked/common"
             : "$ctx->{build_dir}/generated/banked/128";
 
-        if ( $is_cpc ) {
-            # CPC tracker data is its own top-level TU; give it a header.
+        if ( $is_cpc or $is_zx48 ) {
+            # CPC and ZX 48K tracker data is its own TU; give it a header.
             push @{ $trk }, "#include <stdint.h>\n";
             push @{ $trk }, "#include <stdlib.h>\n\n";
         }
@@ -559,11 +565,10 @@ sub generate_tracker_data {
                     die "Could not rename $asm_file to $dest_asm_file\n";
             }
             if ( $ctx->{game_config}->{'tracker'}{'type'} eq 'vortex2' ) {
-                # vortex2 is ZX-only (rejected on CPC at validation); 128 path.
                 # for Vortex2, copy the binary .PT3 file and add an ASM shim to include the binary as-is
-                copy( "$ctx->{build_dir}/$song->{'file'}", "$ctx->{build_dir}/generated/banked/128" ) or
-                    die "Could not copy $ctx->{build_dir}/$song->{'file'} to $ctx->{build_dir}/generated/banked/128\n";
-                my $dest_asm_file = sprintf( "$ctx->{build_dir}/generated/banked/128/vortex2_song_%s.asm", $symbol_name );
+                copy( "$ctx->{build_dir}/$song->{'file'}", $trk_dir ) or
+                    die "Could not copy $ctx->{build_dir}/$song->{'file'} to $trk_dir\n";
+                my $dest_asm_file = sprintf( "$trk_dir/vortex2_song_%s.asm", $symbol_name );
                 my $bin_basename = basename( "$ctx->{build_dir}/$song->{'file'}" );
                 open ASM, ">$dest_asm_file" or
                     die "Could not write to $dest_asm_file\n";
