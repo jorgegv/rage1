@@ -997,6 +997,16 @@ sub read_input_data {
                     }
                     next;
                 }
+                # SOUND_MAP (#358): the CPC AY effect of a SOUND event,
+                # EVENT=EFFECT... (ignored on ZX; checked by Validate.pm)
+                if ( $line =~ /^SOUND_MAP\s+(\w.*)$/ ) {
+                    my $args = $1;
+                    foreach my $kv ( split( /\s+/, $args ) ) {
+                        my ( $k, $v ) = split( /=/, $kv, 2 );
+                        $ctx->{game_config}->{'sound_map'}{ lc( $k ) } = uc( $v // '' );
+                    }
+                    next;
+                }
                 # CPC_PALETTE (#352): the 4 CPC firmware colours (0..26) of
                 # pens 0..3 in CPC_MODE 1, comma-separated; ignored by
                 # CPC_MODE 1_MONO and on ZX builds
