@@ -424,10 +424,10 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [x] 4.17 Follow-up (found by 4.6): Arkos 2 music without `FX_CHANNEL` probably fails to link on ZX (#387) — not reproducible at f1081f73, closed
 - [ ] 4.18 Follow-up (found by 4.11): the CI `cpc-units` job runs green in the pinned z88dk 2.3 image before the epic lands (#388) *(resumed by the owner at the phase 4 checkpoint, 2026-12-17)*
 - [x] 4.19 Follow-up (found by the 4.3, 4.11 and 4.12 reviews): binary-compare picks ZX games by `PLATFORM`, not by name (#389: 3f881d75)
-- [ ] 4.20 Follow-up (found by 4.13): an external CPC game built with `Makefile.game` fails copying back `game.tap` (#390)
-- [ ] 4.21 Follow-up (found by 4.13): a CPC game without `SPRITE_ENGINE JSP` defaults to SP1 and fails unclearly (#391)
+- [x] 4.20 Follow-up (found by 4.13): an external CPC game built with `Makefile.game` fails copying back `game.tap` (#390: ed522dbd)
+- [x] 4.21 Follow-up (found by 4.13): a CPC game without `SPRITE_ENGINE JSP` defaults to SP1 and fails unclearly (#391: ed522dbd)
 - [x] 4.22 Follow-up (found by 4.9): cpc-flat `game.cpc`/`game.cdt` carry two AMSDOS headers and hang (#392: e020a9d1)
-- [ ] 4.23 Follow-up (found by 4.12): `CPC_CRT_ORG_CODE` has no lower bound (#393)
+- [x] 4.23 Follow-up (found by 4.12): `CPC_CRT_ORG_CODE` has no lower bound (#393: ed522dbd)
 - [x] 4.24 Follow-up (found by 4.1): `blobs`, `crumbs`, `damage_mode` call `bit_beepfx()` directly, so no CPC build (#394: 668e437c)
 - [ ] 4.25 Owner decision (phase 4 checkpoint): the CPC pause key is Y, as on ZX (#395)
 - [ ] 4.26 Owner decision (phase 4 checkpoint): the CPC SUB of `sub_bufs_48` waits for a key and loses the name `sp1buf` (#396)
