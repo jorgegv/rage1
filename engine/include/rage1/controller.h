@@ -36,7 +36,7 @@ struct controller_info_s {
 
 // controller types: the ones every platform has.  Joysticks are per platform
 // (#363): CTRL_TYPE_KEMPSTON and CTRL_TYPE_SINCLAIR1 on ZX (rage1/input_zx.h),
-// CTRL_TYPE_JOY0 and CTRL_TYPE_JOY1 on CPC (rage1/input_cpc.h), so a game
+// CTRL_TYPE_JOY1 and CTRL_TYPE_JOY2 on CPC (rage1/input_cpc.h), so a game
 // that names a type its platform does not have fails to compile.
 #define CTRL_TYPE_UNDEFINED	0
 #define CTRL_TYPE_KEYBOARD	1

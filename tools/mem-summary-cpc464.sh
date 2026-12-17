@@ -4,7 +4,7 @@
 # Platform specific: the Makefile 'mem' target selects this script for a
 # cpc464 build. Do NOT add detection logic here.
 #
-# The map is etc/rage1-config.yml, memory_map.cpc_flat: the program from
+# The map is etc/rage1-config.yml, memory_map.cpc-flat: the program from
 # crt_org_code, free RAM up to load_limit or the stack, whichever is lower,
 # then (noload) RAM the loaded image cannot reach, which only the stack can
 # use, the stack down from REGISTER_SP (main.map), JSP's tables from
@@ -26,9 +26,9 @@ function sym {
 	local v=$( awk -v s="$1" '$1 == s && $2 == "=" { sub( /^\$/, "", $3 ); print $3; exit }' "$MAIN_MAP" )
 	[ -z "$v" ] || printf "%d" "0x$v"
 }
-# value of a memory_map.cpc_flat key, in decimal
+# value of a memory_map.cpc-flat key, in decimal
 function cfg {
-	printf "%d" "$( perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc_flat"}{$ARGV[0]}' "$1" )"
+	printf "%d" "$( perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc-flat"}{$ARGV[0]}' "$1" )"
 }
 
 START=$( sym __head )

@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # check-cpc-flat-map.sh: checks a cpc-flat link map against its memory map
-# (etc/rage1-config.yml, memory_map.cpc_flat: map F2, #367; #340)
+# (etc/rage1-config.yml, memory_map.cpc-flat: map F2, #367; #340)
 #
 # Usage: check-cpc-flat-map.sh <map> <crt_org_code> <stack_size> <load_limit>
 #

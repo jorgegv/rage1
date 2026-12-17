@@ -30,7 +30,7 @@
 // out with its memory map: the buffer is at 0x8000, as in the map of a392d15c.)
 //
 // Single source of truth: on cpc-banked the value is injected via -D from
-// etc/rage1-config.yml (memory_map.cpc_banked.banked_dataset_base) by
+// etc/rage1-config.yml (memory_map.cpc-banked.banked_dataset_base) by
 // Makefile-cpc-banked; datagen.pl reads the SAME key so the emitted dataset ORG
 // matches.  The values below are fallbacks for when it is not -D-defined.
 #ifndef BANKED_DATASET_BASE_ADDRESS

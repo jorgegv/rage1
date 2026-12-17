@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -87,7 +87,7 @@ help:
 	echo "    build48        legacy silent alias for build-zx48 (permanent, README §5.6)"
 	echo "    build128       legacy silent alias for build-zx128 (permanent, README §5.6)"
 	echo "    build-cpc464   force CPC464/664 (cpc-flat) build"
-	echo "    build-cpc6128  force CPC 6128 (cpc-banked) build   (alias: build-cpc)"
+	echo "    build-cpc6128  force CPC 6128 (cpc-banked) build"
 	echo ""
 	echo "Parallel test-build options (all-test-builds-zx, all-test-builds-cpc):"
 	echo "    MAX_PARALLEL_JOBS=N  games built concurrently, each in build/_tests/<game>/ (default 4)"
@@ -141,23 +141,21 @@ config:
 	$(MYMAKE) show	# shows game name and build configuration
 
 # A1-4 / T1-1: resolve target platform from the game's .gdata.
-#   - PLATFORM directive (preferred): zx48 / zx128
+#   - PLATFORM directive (preferred): zx48 / zx128 / cpc464 / cpc6128
 #   - ZX_TARGET directive (permanent silent alias per README §5.6): 48 / 128
-# A1-6: tools/detect-platform.sh layers the platform-selection rule
+# A1-6: tools/detect-platform.sh checks the platform-selection rule
 # (CLI override > declared default; rejection if resolved platform has
-# no overlay) on top of the same lookup. T1-1 makes it emit the canonical
-# platform name ('zx48' / 'zx128') consumed by `Makefile-$(_RESOLVED_PLATFORM)`.
+# no overlay, or is unknown); 'build' stops when it fails.
 # The legacy ZX_TARGET internal token (48/128) is derived locally and passed
 # to sub-makes for backward-compat with every ZX_TARGET-keyed lookup.
-_RESOLVED_PLATFORM	= $(shell ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM) 2>/dev/null)
 _DETECT_PLATFORM_RC	= $(shell ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM) >/dev/null 2>&1; echo $$?)
 _RESOLVED_ZX_TARGET	= $(patsubst zx%,%,$(_RESOLVED_PLATFORM))
 
-# A2-1: full platform name (zx48/zx128/cpc6128/...) used to locate the
-# per-platform overlay subtree under $(TARGET_GAME)/<platform>/. Mirrors
-# the resolution logic in tools/detect-platform.sh but emits the canonical
-# platform token instead of the internal ZX_TARGET (48/128). Honours the
-# CLI override $(PLATFORM) first, then the game's declared default.
+# A2-1: full platform name (zx48/zx128/cpc464/cpc6128), which selects
+# `Makefile-$(_RESOLVED_PLATFORM)`. Mirrors the resolution logic in
+# tools/detect-platform.sh and emits the canonical platform token instead
+# of the internal ZX_TARGET (48/128). Honours the CLI override $(PLATFORM)
+# first, then the game's declared default.
 _RESOLVED_PLATFORM	= $(shell \
 				if [ -n "$(PLATFORM)" ]; then \
 					echo "$(PLATFORM)" | tr '[:upper:]' '[:lower:]' ; \
@@ -179,9 +177,16 @@ _RESOLVED_PLATFORM	= $(shell \
 				fi)
 
 # build: starts a build of the target game in the mode specified in the game config
-# (or in PLATFORM=...); cpc464 builds with build-cpc464 (#346)
+# (or in PLATFORM=...); cpc464 builds with build-cpc464 (#346); cpc6128, the
+# banked CPC build, is not supported yet (#403: phase 5 of #120; RAGE1's own
+# cpc6128 test games build with build-cpc6128)
 build:
 	if [ "$(_DETECT_PLATFORM_RC)" != "0" ]; then ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM); exit 1; fi
+	if [ "$(_RESOLVED_PLATFORM)" = cpc6128 ]; then \
+		echo "** Error: game '$(TARGET_GAME)': platform cpc6128 (CPC 6128 with banking) is not supported yet: banked CPC builds come in phase 5 of the multiplatform work (#120)." >&2; \
+		echo "          Build it for cpc464 (no banking; the same build runs on a CPC 6128)." >&2; \
+		exit 1; \
+	fi
 	if [ "$(_RESOLVED_PLATFORM)" = cpc464 ]; then $(MYMAKE) build-cpc464; exit $$?; fi; \
 	$(MYMAKE) clean && \
 	$(MYMAKE) ZX_TARGET=$(_RESOLVED_ZX_TARGET) PLATFORM=$(_RESOLVED_PLATFORM) config && \
@@ -231,14 +236,11 @@ data-cpc464:
 # T3a: CPC6128 (cpc-banked) forced build target, symmetric with build-cpc464.
 # Phase T3a bring-up — Makefile-cpc-banked currently builds a no-banking CPC
 # programme (proves the cpc6128 plumbing); banking machinery is Phase B6/B7.
-# 'build-cpc' is the alias for the most-capable CPC target (toolchain.md §T3).
 build-cpc6128:
 	$(MYMAKE) clean
 	$(MYMAKE) PLATFORM=cpc6128 config
 	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128
 	$(MYMAKE) -f Makefile-cpc-banked build
-
-build-cpc: build-cpc6128
 
 # T3-7: datagen invocation for CPC6128 — -p cpc6128 (emits PLATFORM_CPC6128 +
 # PLATFORM_CPC_BANKED). Same shape as data-cpc464.

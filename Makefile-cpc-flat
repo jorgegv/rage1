@@ -39,11 +39,11 @@ ZPRAGMA_INC		= zpragma-cpc-flat.inc
 # T2-1: CPC z88dk target
 ZCC_TARGET		= +cpc
 
-# The memory map (F2 since #367; F1, #340): etc/rage1-config.yml, memory_map.cpc_flat.  The
+# The memory map (F2 since #367; F1, #340): etc/rage1-config.yml, memory_map.cpc-flat.  The
 # stack starts where JSP's tables do (external/jsp/doc/CPC-USAGE.md §4, §8):
 # JSP v0.4.0 packs them for the built mode, and Makefile.common sets
 # JSP_REGISTER_SP to their start for the game's CPC_MODE (#369, #374)
-MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc_flat"}{$$ARGV[0]} // die "memory_map.cpc_flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
+MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc-flat"}{$$ARGV[0]} // die "memory_map.cpc-flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
 # The code origin is crt_org_code (map F2, 0x0200, #367) unless the make
 # command line gives CPC_CRT_ORG_CODE: CPC_CRT_ORG_CODE=0x1200 builds map F1
 MM_CRT_ORG_CODE		:= $(or $(CPC_CRT_ORG_CODE),$(shell $(MM_CPC_FLAT) crt_org_code))

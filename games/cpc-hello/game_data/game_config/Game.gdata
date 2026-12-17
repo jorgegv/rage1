@@ -12,4 +12,6 @@
 BEGIN_GAME_CONFIG
     NAME        CpcHello
     PLATFORM    cpc464
+    // mono, as before CPC_MODE 1 became the default (#403)
+    CPC_MODE    1_MONO
 END_GAME_CONFIG

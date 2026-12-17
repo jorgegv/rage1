@@ -76,18 +76,16 @@ lists every section the linker has to know about and the memory regions
 they belong to. Across the supported platforms RAGE1 follows this
 policy (see `doc/obsolete/multiplatform-plan/banking.md` §B3 for the long form):
 
-- **ZX 128** keeps the canonical `mmap.inc` at the repo root verbatim.
-  This file (248 lines, ~97 declared sections) encodes the resident /
-  banked / lowmem layout in §"128K mode" above, and is the reference
-  the lowmem-symbol check and the section-presence check both validate
-  against.
-
-- **ZX 48** has no banking pressure: it links as a single resident
-  binary against the default z88dk mmap. No per-platform `mmap.inc`
-  variant is needed today and none is planned. If a future change adds
-  ZX 48-specific section discipline, drop a `mmap-zx48.inc` next to the
-  current `mmap.inc` and feed it to the toolchain via the new
-  `tools/check_mmap_sections.sh --mmap <file>` argument (B3-3).
+- **ZX 48 and ZX 128** share one map, `mmap-zx.inc`, which encodes the
+  resident / banked / lowmem layout in §"128K mode" above. Their pragma
+  files (`zpragma-zx48.inc`, `zpragma-zx48-jsp.inc`, `zpragma-zx128.inc`)
+  set `__MMAP = -1`, so z88dk links with the user map `./mmap.inc`:
+  `Makefile-zx48` and `Makefile-zx128` (`MMAP_SRC = mmap-zx.inc`) copy
+  `mmap-zx.inc` there right before the main link (`STAGE_MMAP`,
+  `Makefile.common`; `./mmap.inc` is a transient, git-ignored file).
+  The section-presence check (`section-check`,
+  `tools/check_mmap_sections.sh main.map mmap-zx.inc`) runs on both; the
+  lowmem-symbol check (`lowmemcheck`) on ZX 128 only.
 
 - **Amstrad CPC**: `mmap-cpc-flat.inc` (CPC 464/664, 64K flat) and
   `mmap-cpc-banked.inc` (CPC 6128, Gate Array banking) exist, but the

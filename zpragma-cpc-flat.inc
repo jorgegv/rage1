@@ -10,7 +10,7 @@
 
 // COMPILE TIME CRT CONFIGURATION FOR CPC-FLAT (CPC464/664) BUILD
 //
-// The memory map is in etc/rage1-config.yml, memory_map.cpc_flat.
+// The memory map is in etc/rage1-config.yml, memory_map.cpc-flat.
 // Makefile-cpc-flat passes the code origin, CRT_ORG_CODE, with
 // -pragma-define; the stack top, REGISTER_SP, is passed the same way only in
 // JSP builds (JSP_CPC_CFLAGS, Makefile.common): a build without JSP

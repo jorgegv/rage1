@@ -18,7 +18,7 @@
 // z88dk's <input.h> entry points), so they cost zero extra
 // instructions vs the pre-HAL engine.  input_state_read() — the
 // dispatch over controller type — is a function only on CPC (KEYBOARD
-// / JOY0 / JOY1); on ZX controller_read_state() expands it in place
+// / JOY1 / JOY2); on ZX controller_read_state() expands it in place
 // (INPUT_RETURN_STATE_READ in rage1/input_zx.h).
 //
 // The IN3-5 grep-guard explicitly allowlists this file alongside
@@ -85,7 +85,7 @@ static const struct cpc_ascii_keyid_s cpc_ascii_keyid_table[] = {
 
 // Read controller state -> packed INPUT_STATE_* bits.
 // CTRL_TYPE_KEYBOARD ORs five cpct_isKeyPressed() calls over `udk`;
-// CTRL_TYPE_JOY0 / CTRL_TYPE_JOY1 OR the Joy0_*/Joy1_* keyIDs.  input_scan()
+// CTRL_TYPE_JOY1 / CTRL_TYPE_JOY2 OR the Joy0_*/Joy1_* keyIDs.  input_scan()
 // (cpct_scanKeyboard) is called once per frame by check_controller() before
 // this, so the status buffer is already fresh.
 input_state_t input_state_read( uint8_t type, input_udk_t *udk ) {
@@ -99,14 +99,14 @@ input_state_t input_state_read( uint8_t type, input_udk_t *udk ) {
             if ( cpct_isKeyPressed( udk->right ) ) state |= INPUT_STATE_RIGHT;
             if ( cpct_isKeyPressed( udk->fire  ) ) state |= INPUT_STATE_FIRE;
             break;
-        case CTRL_TYPE_JOY0:
+        case CTRL_TYPE_JOY1:
             if ( cpct_isKeyPressed( CPC_Joy0_Up    ) ) state |= INPUT_STATE_UP;
             if ( cpct_isKeyPressed( CPC_Joy0_Down  ) ) state |= INPUT_STATE_DOWN;
             if ( cpct_isKeyPressed( CPC_Joy0_Left  ) ) state |= INPUT_STATE_LEFT;
             if ( cpct_isKeyPressed( CPC_Joy0_Right ) ) state |= INPUT_STATE_RIGHT;
             if ( cpct_isKeyPressed( CPC_Joy0_Fire1 ) ) state |= INPUT_STATE_FIRE;
             break;
-        case CTRL_TYPE_JOY1:
+        case CTRL_TYPE_JOY2:
             if ( cpct_isKeyPressed( CPC_Joy1_Up    ) ) state |= INPUT_STATE_UP;
             if ( cpct_isKeyPressed( CPC_Joy1_Down  ) ) state |= INPUT_STATE_DOWN;
             if ( cpct_isKeyPressed( CPC_Joy1_Left  ) ) state |= INPUT_STATE_LEFT;

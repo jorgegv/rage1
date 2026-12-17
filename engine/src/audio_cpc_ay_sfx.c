@@ -13,8 +13,8 @@
 //
 // On ZX a SOUND event is a beeper effect (z88dk BEEPFX_*). The CPC has no
 // beeper: datagen maps each SOUND event to one of the built-in AY effects
-// below, by the game's SOUND_MAP or, without one, by the kind of BEEPFX the
-// event names (doc/DATAGEN.md, SOUND_MAP). SOUND_<EVENT> is then a pointer to
+// below, by the game's CPC_SOUND_MAP or, without one, by the kind of BEEPFX the
+// event names (doc/DATAGEN.md, CPC_SOUND_MAP). SOUND_<EVENT> is then a pointer to
 // the effect, and the engine's audio_sfx_beeper_request/play() calls (flow
 // PLAY_SOUND, game code) start it here.
 //
@@ -34,7 +34,7 @@
 //        down (0 = constant volume)
 //   7    length in frames
 //
-// The names (lowercase after audio_cpc_sfx_) are the values SOUND_MAP takes;
+// The names (lowercase after audio_cpc_sfx_) are the values CPC_SOUND_MAP takes;
 // lib/RAGE/Datagen/GameConfig.pm lists the same names.
 //
 

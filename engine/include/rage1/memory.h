@@ -56,7 +56,7 @@ void init_memory(void);
     #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
         #define ENGINE_CODE_MEMORY_BANK		4
         // BANKED_FUNCTION_TABLE_BASE / DATASET_LOAD_BASE are sourced from
-        // etc/rage1-config.yml (memory_map.cpc_banked.banked_function_table_base /
+        // etc/rage1-config.yml (memory_map.cpc-banked.banked_function_table_base /
         // .dataset_load_base) via -D from Makefile-cpc-banked; the fixed values
         // below are fallbacks for direct builds without the -D.
         #ifndef BANKED_FUNCTION_TABLE_BASE

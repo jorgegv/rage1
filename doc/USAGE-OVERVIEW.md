@@ -28,7 +28,7 @@ Spectrum models, with just a configuration setting `zx_target` (see
 details about how to configure it and the different memory layouts and
 possibilities in 48/128 modes.
 
-A game that uses JSP (`SPRITE_ENGINE JSP`) can also be built for the
+A game that uses JSP (`GFX_BACKEND JSP`) can also be built for the
 Amstrad CPC 464: a game made for it declares `PLATFORM cpc464`, a ZX game
 needs a `cpc464/game_data/` overlay. See "Building for the Amstrad CPC"
 below.
@@ -263,9 +263,9 @@ RAGE1 also builds games for the Amstrad CPC 464 (64K). The engine, the
 `.gdata` files and most of the game code are shared with the ZX Spectrum;
 what differs goes in a per-platform overlay. On the CPC, sprites and tiles
 are drawn by the JSP library in video mode 1 (320x200), in two colours
-(`CPC_MODE 1_MONO`, the default) or four (`CPC_MODE 1`). The CPC 6128 with
-banking (`PLATFORM cpc6128`) is not supported yet: it is phase 5 of
-[MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
+(`CPC_MODE 1_MONO`) or four (`CPC_MODE 1`, the default). The CPC 6128 with
+banking (`PLATFORM cpc6128`) is not supported yet (`make build` stops on
+it): it is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
 
 ### Choosing the platform
 
@@ -355,13 +355,14 @@ that are CPC-only or work differently on the CPC:
 
 - `PLATFORM`: `cpc464`. A game built for the CPC must use `PLATFORM`, not
   `ZX_TARGET`.
-- `SPRITE_ENGINE` (or `GFX_BACKEND`): must be `JSP`. SP1 is ZX only, and the
-  default is SP1: datagen stops a CPC game that does not say `JSP`. It can
-  go in a `PATCH_GAME_CONFIG` of the CPC overlay,
+- `GFX_BACKEND` (or its old name, `SPRITE_ENGINE`): must be `JSP`, the
+  default on the CPC. SP1 is ZX only: datagen stops a CPC game that says
+  `SP1`. A ZX game that says `SP1` gives `GFX_BACKEND JSP` in a
+  `PATCH_GAME_CONFIG` of the CPC overlay,
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.
-- `CPC_MODE`: `1_MONO` (default) or `1`.
+- `CPC_MODE`: `1` (default) or `1_MONO`.
 - `DEFAULT_BG_ATTR`: in `1_MONO` its paper and ink are the two colours of
   the whole screen; in `1`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
@@ -374,8 +375,8 @@ that are CPC-only or work differently on the CPC:
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
   bytes). Without it the text uses the CPC's own font, copied from its ROM
   at boot.
-- `SOUND`, `SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
-  built-in AY effect on channel C instead, chosen by `SOUND_MAP` or, without
+- `SOUND`, `CPC_SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
+  built-in AY effect on channel C instead, chosen by `CPC_SOUND_MAP` or, without
   an entry there, by the kind of beeper effect the event names, so a ZX
   game has sensible sounds on the CPC with no change. The effect does not
   stop the game while it plays, as the beeper does. On `cpc6128` the
@@ -393,8 +394,9 @@ that are CPC-only or work differently on the CPC:
   `CODESET` (`GAME_FUNCTION`, `CRUMB_TYPE`, `BINARY_DATA`) goes in the main
   program.
 - `LOADING_SCREEN`: ZX only, the CPC loads no loading screen yet (task
-  8.2, #381). Leave it out of the CPC build: its `WAIT_ANY_KEY` would wait
-  at a blank screen (the `cpc464/` overlay of `games/default_jsp` does).
+  8.2, #381); datagen warns when a CPC build has one. Leave it out of the
+  CPC build: its `WAIT_ANY_KEY` would wait at a blank screen (the `cpc464/`
+  overlay of `games/default_jsp` does).
 - `SINGLE_USE_BLOB`: SUBs run from the BASIC loader before the program is
   loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
   loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is
@@ -410,7 +412,7 @@ What datagen rejects:
   26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.
-- On every platform, a bad `SOUND_MAP` entry: an effect that is not one of
+- On every platform, a bad `CPC_SOUND_MAP` entry: an effect that is not one of
   the built-in ones, or an event with no `SOUND`.
 - On a CPC platform: a `*_AREA` that does not fit on the CPC screen from
   `CPC_SCREEN_POSITION`; `datagen.pl -p cpc464` (`make build-cpc464`) on a
@@ -470,7 +472,7 @@ for both machines when they use only the engine's interfaces:
   nothing on the CPC, so the same source builds on both.
 - Controller types: `CTRL_TYPE_KEYBOARD` on both machines;
   `CTRL_TYPE_KEMPSTON` and `CTRL_TYPE_SINCLAIR1` on ZX only;
-  `CTRL_TYPE_JOY0` and `CTRL_TYPE_JOY1`, the CPC's two joysticks, on CPC
+  `CTRL_TYPE_JOY1` and `CTRL_TYPE_JOY2`, the CPC's two joysticks, on CPC
   only. A source that names a type its platform does not have does not
   compile: keep the per-platform names in a header and replace it in the
   overlay, as `menu_controllers.h` above.
@@ -482,7 +484,8 @@ for both machines when they use only the engine's interfaces:
   `BUILD_FEATURE_PLATFORM_ZX48`, `BUILD_FEATURE_PLATFORM_ZX128`,
   `BUILD_FEATURE_PLATFORM_CPC464` (with `BUILD_FEATURE_PLATFORM_CPC_FLAT`),
   and `BUILD_FEATURE_CPC_MODE_1_MONO` or `BUILD_FEATURE_CPC_MODE_1`.
-- Sound effects with `audio_sfx_beeper_play( SOUND_<EVENT> )`: game code
+- Sound effects with `audio_sfx_play( SOUND_<EVENT> )` (or its old name,
+  `audio_sfx_beeper_play()`): game code
   that calls z88dk's `bit_beepfx()` directly does not build for the CPC.
 - No floats, no `malloc`, and no firmware calls: JSP's tables overwrite
   the firmware's RAM ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
