@@ -186,7 +186,7 @@ ENGINE_COMPILE_TEST_OBJS	= $(ENGINE_COMPILE_TEST_CSRC:.c=.o)
 # override the same-named targets already defined in Makefile.common (which is
 # -included above). Reusing the bare names produced 7x "overriding recipe for
 # target" GNU Make warnings on every build.
-.PHONY: build main loader asmloader cpc dsk cdt final-cpc section-check-cpc compile-test
+.PHONY: build main loader asmloader cpc dsk cdt final-cpc section-check-cpc compile-test ticks
 
 build:
 	$(MYMAKE) jsp-check
@@ -242,6 +242,15 @@ $(CPC_FILE): $(DSK_FILE)
 	$(APPMAKE) --org $(CRT_ORG_CODE) -b $(CPC_NAME) -o $(CPC_FILE)
 
 main: $(DSK_FILE)
+
+# The CPC tier U programs (#366, doc/testing/TEST-PLAN.md §6a): the same
+# sources and flags as $(DSK_FILE), linked with the z88dk-ticks startup
+# instead of z88dk's CPC one, into ticks.bin and ticks.map (no disc image)
+TICKS_CRT0		= tests/lib/cpc/ticks_crt0.asm
+
+ticks: $(CPC_SRC)
+	echo "Linking ticks.bin (cpc-flat, z88dk-ticks startup)..."
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC)
 
 ##
 ## ASM loader (T2-4/T2-5): loadertool.pl emits asmloader.asm from the

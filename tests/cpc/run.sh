@@ -34,9 +34,12 @@
 #   XFAIL               as in tier I
 #
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
-# the snapshot), for people reviewing a reference: nothing compares it.  Each run leaves its files in
-# tests/results/cpc/<ID>/ (build.log, game.dsk, run.sna, got.cpcscr,
-# shot.png, cap32.log).
+# the snapshot), for people reviewing a reference: nothing compares it.
+# Scenarios run in directory order; one with the GAME, PLATFORM and
+# MAKEVARS of the one before it reuses that one's disc image instead of
+# building again.
+# Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
+# run.sna, got.cpcscr, shot.png, cap32.log).
 #
 # Environment:
 #   ONLY=C-x,C-y   run only these tests
@@ -59,6 +62,8 @@ UPDATE_REFS=${UPDATE_REFS:-0}
 
 rc=0
 n=0
+built=""
+built_dsk=""
 # what tests/lib/cap32.sh needs, checked before any build: a host without
 # Caprice32 or Xvfb fails now, not after a CPC build
 CAP32DIR="${CAP32DIR:-$HOME/src/cpc/caprice32}"
@@ -92,11 +97,25 @@ for dir in "$TESTS"/*/; do
         continue
     fi
 
-    if ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
+    # consecutive scenarios of one game, platform and MAKEVARS share its
+    # build: the disc image of the first is reused
+    key="$GAME|$PLATFORM|${MAKEVARS-}"
+    built_ok=0
+    if [ "$key" = "$built" ] && cp "$built_dsk" "$out/game.dsk"; then
+        echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dsk" >"$out/build.log"
+        built_ok=1
+    elif ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
             make -s RAGE1_DEBUG= build target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
     elif ! cp game.dsk "$out/game.dsk"; then
         echo "CASE $id FAIL the build left no game.dsk" >>"$cases"
+    else
+        built_ok=1
+    fi
+    if [ "$built_ok" = 1 ]; then built="$key"; built_dsk="$out/game.dsk"; else built=""; fi
+
+    if [ "$built_ok" = 0 ]; then
+        :
     elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" >"$out/cap32.err" 2>&1; then
         echo "CASE $id FAIL Caprice32 run failed: $(tr '\n' ' ' <"$out/cap32.err")" >>"$cases"
     elif ! perl tests/lib/cpcscr.pl "$out/run.sna" "$out/got.cpcscr" 2>"$out/cpcscr.err"; then

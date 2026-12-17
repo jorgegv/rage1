@@ -1,0 +1,3 @@
+	// test hooks (game_src/gfx_tests.c)
+	GAME_FUNCTION	TYPE=USER_INIT		NAME=gfx_user_init
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=gfx_user_game_loop
