@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-make-05: Makefile.game copies back the outputs of the platform built
+# T-make-07: Makefile.game copies back the outputs of the platform built
 # (doc/USAGE-OVERVIEW.md; #390)
 #
 # A game outside RAGE1 (the two-line Makefile of make new-game) builds with
@@ -27,7 +27,7 @@ use File::Temp qw( tempdir );
 use Test::More;
 
 my $root = abs_path( "$FindBin::Bin/../.." );
-my $tmp  = abs_path( tempdir( 'make05-XXXXXX', TMPDIR => 1, CLEANUP => 1 ) );
+my $tmp  = abs_path( tempdir( 'make07-XXXXXX', TMPDIR => 1, CLEANUP => 1 ) );
 
 sub write_file {
     my ( $f, $content ) = @_;
@@ -101,38 +101,38 @@ my ( $st, $out, $g );
 fresh();
 $g = game( 'cpc464' );
 ( $st, $out ) = make_in( $g, 'build' );
-is( $st, 0, 'T-make-05-cpc: make build exits 0' ) or diag( $out );
-has_files( 'T-make-05-cpc', $g, '', qw( game.dsk game.cpc game.cdt ) );
+is( $st, 0, 'T-make-07-cpc: make build exits 0' ) or diag( $out );
+has_files( 'T-make-07-cpc', $g, '', qw( game.dsk game.cpc game.cdt ) );
 
 fresh();
 $g = game( 'cpc464' );
 ( $st, $out ) = make_in( $g, 'build NOCDT=1' );
-is( $st, 0, 'T-make-05-nocdt: make build exits 0' ) or diag( $out );
-has_files( 'T-make-05-nocdt', $g, '', qw( game.dsk game.cpc ) );
+is( $st, 0, 'T-make-07-nocdt: make build exits 0' ) or diag( $out );
+has_files( 'T-make-07-nocdt', $g, '', qw( game.dsk game.cpc ) );
 
 fresh();
 $g = game( 'zx48', 1 );
 ( $st, $out ) = make_in( $g, 'build' );
-is( $st, 0, 'T-make-05-zx: make build exits 0' ) or diag( $out );
-has_files( 'T-make-05-zx', $g, '', qw( game.tap ) );
+is( $st, 0, 'T-make-07-zx: make build exits 0' ) or diag( $out );
+has_files( 'T-make-07-zx', $g, '', qw( game.tap ) );
 
 fresh();
 $g = game( 'zx48', 1 );
 ( $st, $out ) = make_in( $g, 'build PLATFORM=cpc464' );
-is( $st, 0, 'T-make-05-override: make build PLATFORM=cpc464 exits 0' ) or diag( $out );
-has_files( 'T-make-05-override', $g, 'cpc464', qw( game.dsk game.cpc game.cdt ) );
+is( $st, 0, 'T-make-07-override: make build PLATFORM=cpc464 exits 0' ) or diag( $out );
+has_files( 'T-make-07-override', $g, 'cpc464', qw( game.dsk game.cpc game.cdt ) );
 
 fresh();
 $g = game( 'cpc464' );
 ( $st, $out ) = make_in( $g, 'build RAGE1_OUT_DIR=out' );
-is( $st, 0, 'T-make-05-outdir: make build RAGE1_OUT_DIR=out exits 0' ) or diag( $out );
-has_files( 'T-make-05-outdir', $g, '', qw( game.dsk game.cpc game.cdt ) );
-ok( !-e "$rage1/game.dsk", 'T-make-05-outdir: nothing built in RAGE1' );
+is( $st, 0, 'T-make-07-outdir: make build RAGE1_OUT_DIR=out exits 0' ) or diag( $out );
+has_files( 'T-make-07-outdir', $g, '', qw( game.dsk game.cpc game.cdt ) );
+ok( !-e "$rage1/game.dsk", 'T-make-07-outdir: nothing built in RAGE1' );
 
 fresh();
 $g = game( 'cpc464' );
 ( $st, $out ) = make_in( $g, 'build-debug' );
-is( $st, 0, 'T-make-05-debug: make build-debug exits 0' ) or diag( $out );
-has_files( 'T-make-05-debug', $g, '', qw( game.dsk game.cpc game.cdt ) );
+is( $st, 0, 'T-make-07-debug: make build-debug exits 0' ) or diag( $out );
+has_files( 'T-make-07-debug', $g, '', qw( game.dsk game.cpc game.cdt ) );
 
 done_testing();
