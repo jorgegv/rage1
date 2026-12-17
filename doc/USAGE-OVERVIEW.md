@@ -446,6 +446,8 @@ for both machines when they use only the engine's interfaces:
   `BUILD_FEATURE_PLATFORM_ZX48`, `BUILD_FEATURE_PLATFORM_ZX128`,
   `BUILD_FEATURE_PLATFORM_CPC464` (with `BUILD_FEATURE_PLATFORM_CPC_FLAT`),
   and `BUILD_FEATURE_CPC_MODE_1_MONO` or `BUILD_FEATURE_CPC_MODE_1`.
+- TODO(#358): sound effects from game code (`audio_sfx_beeper_play()`, not
+  z88dk's `bit_beepfx()`).
 - No floats, no `malloc`, and no firmware calls: JSP's tables overwrite
   the firmware's RAM ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
 
