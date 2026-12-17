@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 build-cpc data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -87,7 +87,7 @@ help:
 	echo "    build48        legacy silent alias for build-zx48 (permanent, README §5.6)"
 	echo "    build128       legacy silent alias for build-zx128 (permanent, README §5.6)"
 	echo "    build-cpc464   force CPC464/664 (cpc-flat) build"
-	echo "    build-cpc6128  force CPC 6128 (cpc-banked) build   (alias: build-cpc)"
+	echo "    build-cpc6128  force CPC 6128 (cpc-banked) build"
 	echo ""
 	echo "Parallel test-build options (all-test-builds-zx, all-test-builds-cpc):"
 	echo "    MAX_PARALLEL_JOBS=N  games built concurrently, each in build/_tests/<game>/ (default 4)"
@@ -229,14 +229,11 @@ data-cpc464:
 # T3a: CPC6128 (cpc-banked) forced build target, symmetric with build-cpc464.
 # Phase T3a bring-up — Makefile-cpc-banked currently builds a no-banking CPC
 # programme (proves the cpc6128 plumbing); banking machinery is Phase B6/B7.
-# 'build-cpc' is the alias for the most-capable CPC target (toolchain.md §T3).
 build-cpc6128:
 	$(MYMAKE) clean
 	$(MYMAKE) PLATFORM=cpc6128 config
 	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128
 	$(MYMAKE) -f Makefile-cpc-banked build
-
-build-cpc: build-cpc6128
 
 # T3-7: datagen invocation for CPC6128 — -p cpc6128 (emits PLATFORM_CPC6128 +
 # PLATFORM_CPC_BANKED). Same shape as data-cpc464.
