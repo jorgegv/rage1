@@ -419,11 +419,18 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [x] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464 (#367: 0829cc8d)
 - [x] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint (#368: be8db7cd)
 - [x] 4.14 Follow-up (owner, 2026-12-16: fewer test runs): binary-compare caches reference builds, one build per ref commit and game (#384: 3f881d75)
-- [ ] 4.15 Follow-up (found by 4.5): Vortex2 on CPC plays about 10 semitones low; CPC periods as for Arkos 2 (#385) *(paused by the owner, 2026-12-17, until 4.1–4.13 are done)*
-- [ ] 4.16 Follow-up (found by 4.6): 48K builds fail when the main binary overlaps the SP1 data (#386) *(paused by the owner, 2026-12-17, until 4.1–4.13 are done)*
-- [ ] 4.17 Follow-up (found by 4.6): Arkos 2 music without `FX_CHANNEL` probably fails to link on ZX (#387) *(paused by the owner, 2026-12-17, until 4.1–4.13 are done)*
-- [ ] 4.18 Follow-up (found by 4.11): the CI `cpc-units` job runs green in the pinned z88dk 2.3 image before the epic lands (#388) *(parked by the owner, 2026-12-17: too slow; not a phase 4 blocker)*
+- [ ] 4.15 Follow-up (found by 4.5): Vortex2 on CPC plays about 10 semitones low; CPC periods as for Arkos 2 (#385) *(resumed by the owner at the phase 4 checkpoint, 2026-12-17)*
+- [ ] 4.16 Follow-up (found by 4.6): 48K builds fail when the main binary overlaps the SP1 data (#386) *(resumed by the owner at the phase 4 checkpoint, 2026-12-17)*
+- [ ] 4.17 Follow-up (found by 4.6): Arkos 2 music without `FX_CHANNEL` probably fails to link on ZX (#387) *(resumed by the owner at the phase 4 checkpoint, 2026-12-17)*
+- [ ] 4.18 Follow-up (found by 4.11): the CI `cpc-units` job runs green in the pinned z88dk 2.3 image before the epic lands (#388) *(resumed by the owner at the phase 4 checkpoint, 2026-12-17)*
 - [x] 4.19 Follow-up (found by the 4.3, 4.11 and 4.12 reviews): binary-compare picks ZX games by `PLATFORM`, not by name (#389: 3f881d75)
+- [ ] 4.20 Follow-up (found by 4.13): an external CPC game built with `Makefile.game` fails copying back `game.tap` (#390)
+- [ ] 4.21 Follow-up (found by 4.13): a CPC game without `SPRITE_ENGINE JSP` defaults to SP1 and fails unclearly (#391)
+- [ ] 4.22 Follow-up (found by 4.9): cpc-flat `game.cpc`/`game.cdt` carry two AMSDOS headers and hang (#392)
+- [ ] 4.23 Follow-up (found by 4.12): `CPC_CRT_ORG_CODE` has no lower bound (#393)
+- [ ] 4.24 Follow-up (found by 4.1): `blobs`, `crumbs`, `damage_mode` call `bit_beepfx()` directly, so no CPC build (#394)
+- [ ] 4.25 Owner decision (phase 4 checkpoint): the CPC pause key is Y, as on ZX (#395)
+- [ ] 4.26 Owner decision (phase 4 checkpoint): the CPC SUB of `sub_bufs_48` waits for a key and loses the name `sp1buf` (#396)
 
 ### Phase 5: CPC 6128 banking (L)
 
