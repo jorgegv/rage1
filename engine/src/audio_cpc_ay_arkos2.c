@@ -38,6 +38,7 @@
 #include "rage1/arkos2.h"
 #include "rage1/game_state.h"
 #include "rage1/audio_cpc_psg.h"
+#include "rage1/interrupts.h"
 
 #include "game_data.h"
 
@@ -125,9 +126,16 @@ void tracker_do_periodic_tasks( void ) {
 // player asm (CPC variant) provides these symbols.
 ////////////////////////////////////////////////////////////////////////////////
 
+// The PSG writes below run in main context, but the 50 Hz ISR writes the PSG
+// too (the SOUND effects, #358): a tick inside a select/write sequence would
+// leave the PSG with another register selected, and the rest of the sequence
+// would go to the wrong registers. So every main-context PSG sequence runs
+// with interrupts disabled.
+
 void tracker_specific_init( void ) {
     // AU5-2.1: silence the PSG on cold boot before any song selection.
     // Zero the mixer/amplitude/envelope registers R7..R13.
+    intrinsic_di_if_needed();
     cpc_ay_write_reg(  7, 0 );      // mixer
     cpc_ay_write_reg(  8, 0 );      // amplitude A
     cpc_ay_write_reg(  9, 0 );      // amplitude B
@@ -135,6 +143,7 @@ void tracker_specific_init( void ) {
     cpc_ay_write_reg( 11, 0 );      // envelope period (fine)
     cpc_ay_write_reg( 12, 0 );      // envelope period (coarse)
     cpc_ay_write_reg( 13, 0 );      // envelope shape
+    intrinsic_ei_if_needed();
 }
 
 void tracker_specific_select_song( uint8_t song_id ) {
@@ -146,7 +155,10 @@ void tracker_specific_start( void ) {
 }
 
 void tracker_specific_stop( void ) {
+    // ply_akg_stop sends all the PSG registers (see above)
+    intrinsic_di_if_needed();
     ply_akg_stop();
+    intrinsic_ei_if_needed();
 }
 
 void tracker_specific_rewind( void ) {
