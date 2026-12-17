@@ -64,7 +64,8 @@ and the game gets:
   automatically.
 
 When this command is finished, run `make build` in the new game directory to
-build it: the game's `game.tap` and `build.log` are left there. `make run`
+build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and,
+if `2cdt` made one, `game.cdt`) and `build.log` are left there. `make run`
 and `make mem` run the game in FUSE and show its memory report. The build
 itself runs in the game's `rage1` directory, so each game has its own build
 directory.
@@ -293,9 +294,8 @@ banking (`PLATFORM cpc6128`) is not supported yet: it is phase 5 of
   build for the CPC 464 through their `cpc464/` overlays (`sub_bufs_48`
   with a CPC SUB of its own).
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
-  its `make build` copies `game.tap` back to the game directory, which a
-  CPC build does not make, so build a CPC game from inside RAGE1 with
-  `make build target_game=<game dir>` for now.
+  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
+  back to the game directory (#390).
 
 ### Toolchain
 
