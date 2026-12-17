@@ -188,9 +188,10 @@ line (a bash syntax error in it stops the runner with bash's own message).
   before committing.
 - **Tier C:** add `tests/cpc/<game>-<platform>-<scenario>/` (test ID
   `C-<game>-<platform>-<scenario>`) with a `test.conf` (`GAME`, `PLATFORM`,
-  `FRAMES`, a multiple of 50 and at least 100, and `CASES="<ID> <ID>.scr"`;
+  `FRAMES`, a multiple of 50 and at least 100, `CASES="<ID> <ID>.scr"`, and
+  optionally `MAKEVARS`, more make variables for its build;
   `C-minimal_jsp-cpc464-boot` is the example; consecutive scenarios of one
-  game and platform share one build), then make its reference with
+  game, platform and `MAKEVARS` share one build), then make its reference with
   `LANG=C make test-update-refs ONLY=<ID>` (a host build: Caprice32 is not in
   the container) and look at `ref/<ID>.png` before committing. The
   reference is the screen state of a Caprice32 snapshot (`.cpcscr`,

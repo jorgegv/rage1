@@ -1308,7 +1308,7 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 | B-20 | P3 | `make mem` runs for every configuration; the 128K report places the dataset buffer at 0x5B00 (was XFAIL D-28, fixed in #243: PASS). As built: after every tier B build but the B-14 rebuilds, `make mem` must exit 0 with an empty stderr (runner), and `buildcheck.pl -m <mem.log>` checks the report: its header, its `code` row starting at `__code_compiler_head` (`main.map`), and on 128K its `databuf` row starting at `BANKED_DATASET_BASE_ADDRESS` (`dataset.h`). CPC builds (`tools/mem-summary-cpc464.sh`, #348): the header `MEMORY USAGE REPORT (CPC 464)`, its `code` row at `__CODE_head` and its `jspdata` row at the stack top, `REGISTER_SP` in `main.map` (#369; was `memory_map.cpc_flat.jsp_data_start`), checked only in a JSP build (`BUILD_FEATURE_SPRITE_ENGINE_JSP` in `features.h`); a build without JSP must have no `jspdata` row (#377). No build of its own |
 | B-21 | P2 | forced targets: each `build48`/`build128` entry in `tests/build/forced.txt` gives its expected outcome (a clean build, or a datagen rejection with the expected message); where it builds, the TAP loads and reaches `main` on the forced machine (uses `jnext.sh`; the whole of B-21 runs only with `FULL=1`, in `test-full`). As built: one run `<game>@build<48\|128>` per entry, each game forced to the target it does not declare (13 entries: 4 `build128` and 3 `build48` that build and must reach `main()` in JNEXT, `tests/build/boot.jds`, 3000 frames, which pulses X every 50 frames from frame 200 until `main()`, as `tests/lib/start-subs.jds` does, because `sub_bufs_48`'s SUB waits for a key while loading: they pass since #246, before it `main()` was never reached, D-31; the 3 `build48` (`blobs`, `crumbs`, `damage_mode`) pass since #247, before it they failed to link, D-32; 6 datagen rejections that pass; `sub_bufs_128@build48` expects `SINGLE_USE_BLOB: dsbuf3: COMPRESS=1 can only be used in 128K mode games`, #232, since #286: its log also has the `LOAD_ADDRESS` rejection, which B-03@sub48 checks, and with that one expected a datagen that dropped the `COMPRESS=1` check still passed). Only a clean JNEXT run decides B-21 (exit 0, or 3 = `main()` not reached, with no `run.log` problem); any other JNEXT outcome (no card or binary, script or load error, timeout) reports `B-21-run@<tag> FAIL`, which is never XFAIL-listed. About 7.5 min locally |
 | B-22 | P1 | tier U builds, 128K: all `rt` and top-level test `game_src` code, and its data and BSS (every section of those modules: code that pages a bank in must not lose its own variables either), ends below 0xC000 (§3.5; `game_src/codeset_N/` is at 0xC000 by design). A module's part of a section ends at the next symbol of another module in that section, or at the section tail (and at least one byte past its own last symbol) |
-| B-23 | P1 | CPC (cpc-flat) builds: the link map against memory map F1 (`etc/rage1-config.yml`, `memory_map.cpc_flat`), checked by `tools/check-cpc-flat-map.sh` as the build's own `section-check-cpc` does: the loaded image (`__head` .. `__BSS_END_tail`) starts at `crt_org_code`, ends below `load_limit` and leaves `stack_size` bytes below the stack top; JSP's tables are not below the stack top. As built (#348): `buildcheck.pl`, values from the config, not from the Makefile; since JSP v0.4.0 (#369) the stack top is JSP's block start for the game's mode, which the Makefile takes from JSP, and the check reads it as `REGISTER_SP` in `main.map`; a build without JSP (no `REGISTER_SP` and no JSP table: `cpc-hello`) keeps the firmware's stack, and only its start and `load_limit` are checked (#374); that path is taken only when `features.h` has no `BUILD_FEATURE_SPRITE_ENGINE_JSP`: a JSP build must have `REGISTER_SP` and all four `_jsp_*` tables, or B-23 fails (#377); fixture cases in T-lib-05 |
+| B-23 | P1 | CPC (cpc-flat) builds: the link map against their memory map (`etc/rage1-config.yml`, `memory_map.cpc_flat`; map F2 since #367, F1 before), checked by `tools/check-cpc-flat-map.sh` as the build's own `section-check-cpc` does: the loaded image (`__head` .. `__BSS_END_tail`) starts at `crt_org_code`, ends below `load_limit` and leaves `stack_size` bytes below the stack top; JSP's tables are not below the stack top. As built (#348): `buildcheck.pl`, values from the config, not from the Makefile; since JSP v0.4.0 (#369) the stack top is JSP's block start for the game's mode, which the Makefile takes from JSP, and the check reads it as `REGISTER_SP` in `main.map`; a build without JSP (no `REGISTER_SP` and no JSP table: `cpc-hello`) keeps the firmware's stack, and only its start and `load_limit` are checked (#374); that path is taken only when `features.h` has no `BUILD_FEATURE_SPRITE_ENGINE_JSP`: a JSP build must have `REGISTER_SP` and all four `_jsp_*` tables, or B-23 fails (#377); fixture cases in T-lib-05 |
 
 ---
 
@@ -3381,11 +3381,12 @@ fixed number of frames and checks the screen.
 Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
 `ONLY=C-...`). Each scenario is a directory
 `tests/cpc/<game>-<platform>-<scenario>/` (ID `C-<directory>`) with a
-`test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`) and `ref/`.
+`test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
+optionally `MAKEVARS`, more make variables for the build) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
-   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM>`;
+   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`;
 2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464),
    types `RUN"GAME.`, lets `FRAMES` emulated frames pass (a multiple of
    50, at least 100) and saves a machine snapshot (`run.sna`), with a
@@ -3421,8 +3422,9 @@ whose screen changes on its own (#366): `minimal_audio_cpc`'s enemy moves
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `cpc-hello`) or are `cpc6128`
 games, which tier C does not run (it boots a CPC 464). Scenarios of one
-game and platform that follow each other (in directory order) share one
-build.
+game, platform and `MAKEVARS` that follow each other (in directory order)
+share one build (C-minimal_jsp-cpc464-f1, with its own `MAKEVARS`, builds
+again, #367).
 
 Caprice32 runs in a private Xvfb, display `:94` by default
 (`CAP32_DISPLAY`), with `WAYLAND_DISPLAY` removed from its environment and
@@ -3444,8 +3446,9 @@ the same with and without the font.
 |---|---|---|
 | C-minimal_audio_cpc-cpc464-boot | P1 | `games/minimal_audio_cpc` (the engine's game loop with Arkos 2 music and a tracker effect on the CPC 464; #366) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the bottom wall, the two `Live` decorations, the hero and the Blob enemy; the game's first `BACKGROUND`, the top wall, is replaced by its second, as `BACKGROUND` is one per screen) |
 | C-minimal_audio_cpc-cpc464-later | P2 | the same game 1000 frames after `RUN"GAME.` (the build of C-minimal_audio_cpc-cpc464-boot): the enemy has moved on, the rest is as at 500 frames, and the screen state equals its own reference (#366) |
-| C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; the game prints no text, so #344 did not change it) |
+| C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`; memory map F2, the default since #367) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; the game prints no text, so #344 did not change it) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
+| C-minimal_jsp-cpc464-f1 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F1 (`MAKEVARS="CPC_CRT_ORG_CODE=0x1200"`: the program from `0x1200` instead of the default `0x0200`, map F2, #367; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
 
 ---
 
@@ -4512,7 +4515,7 @@ sections named in each heading.
 - [ ] B-20 `make mem` runs; dataset buffer at 0x5B00 (was XFAIL D-28, fixed in #243)
 - [ ] B-21 Forced `build48`/`build128` outcomes
 - [ ] B-22 128K test code ends below 0xC000
-- [ ] B-23 CPC link map against memory map F1 (#348)
+- [ ] B-23 CPC link map against the cpc-flat memory map (#348; F2 since #367)
 
 ### Tier T — tool tests (§5)
 
@@ -4774,6 +4777,7 @@ sections named in each heading.
 - [ ] C-minimal_jsp_cpc_mode1-cpc464-boot `minimal_jsp` in 4 colours (mode 1) on the CPC 464 boots to gameplay; screen state (#355)
 - [ ] C-minimal_audio_cpc-cpc464-boot `minimal_audio_cpc` boots to gameplay; screen state (#366)
 - [ ] C-minimal_audio_cpc-cpc464-later `minimal_audio_cpc` 500 frames later: its enemy has moved (#366)
+- [ ] C-minimal_jsp-cpc464-f1 `minimal_jsp` with memory map F1 (code from `0x1200`, not the default) loads and boots to gameplay on the CPC 464; screen state (#367)
 
 ### Tier P — performance, coverage and soak (§8)
 
