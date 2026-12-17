@@ -88,8 +88,8 @@ struct input_udk_s {
 #define CPC_Key_O      0x0404
 #define CPC_Key_P      0x0803
 #define CPC_Key_Space  0x8005
-#define CPC_Key_H      0x1005       // pause key (Open Q3, IN6-7)
-#define CPC_Key_Y      0x0805
+#define CPC_Key_H      0x1005
+#define CPC_Key_Y      0x0805       // pause key, as on ZX (#395)
 #define CPC_Key_N      0x4005
 #define CPC_Key_0      0x0104
 #define CPC_Key_Enter  0x4000       // small (numeric-pad) Enter
@@ -114,8 +114,8 @@ struct input_udk_s {
 ////////////////////////////////////////////////////////////////////////////////
 // Backend scancode / default-key constants.
 //
-// INPUT_SCANCODE_PAUSE is the cpct_keyID of the pause key (Open Q3 / IN6-7:
-// "H" for "halt", away from the cursor keys to avoid accidental triggers).
+// INPUT_SCANCODE_PAUSE is the cpct_keyID of the pause key: Y, as on ZX
+// (owner, #395).
 //
 // INPUT_SCANCODE_DEFAULT_* are the real cpct_keyID movement defaults (same
 // physical keys as the ZX backend: Q/A/O/P + Space fire), stored by
@@ -125,7 +125,7 @@ struct input_udk_s {
 // input_lookup_key(), which resolves each ASCII char to its cpct_keyID.
 ////////////////////////////////////////////////////////////////////////////////
 
-#define INPUT_SCANCODE_PAUSE          CPC_Key_H
+#define INPUT_SCANCODE_PAUSE          CPC_Key_Y
 
 #define INPUT_SCANCODE_DEFAULT_UP     CPC_Key_Q
 #define INPUT_SCANCODE_DEFAULT_DOWN   CPC_Key_A
