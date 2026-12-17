@@ -437,7 +437,7 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 - [ ] 4.28 Owner request (phase 4 checkpoint): `default_jsp` on `cpc464` in mode 1 with colours; measure the fit first (#399)
 - [ ] 4.29 Owner review (owner, 2026-12-17): list of everything added, one line each, split user-facing / internal; explanations and the changes the owner asks for (new directive names, defaults)
 - [ ] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked (#400)
-- [ ] 4.32 Follow-up (found by 4.28): default_jsp screen titles lose their first letter on cpc464 (#401)
+- [ ] 4.32 Follow-up (found by 4.28): `default`, `default_jsp`: LIVES_AREA overlaps TITLE_AREA at col 10, titles lose their first letter, ZX and CPC (#401)
 - [ ] 4.30 Optional (owner, 2026-12-17): merge the epic into `main` after 4.29, then continue with phase 5
 
 ### Phase 5: CPC 6128 banking (L)
