@@ -446,7 +446,7 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 
 Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 
-- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.4.0; measure; owner picks the map. The smoke test replaces `cpc-banked-test`, which is redesigned here, crt0 included (owner, 2026-12-16)
+- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.4.0; measure; owner picks the map. The smoke test replaces `cpc-banked-test`, which is redesigned here, crt0 included (owner, 2026-12-16) (#406; started 2026-12-17, minimal: S proof of concept + memory budget of both maps)
 - [ ] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved
 - [ ] 5.3 Hardcoded banking values left in engine and tools (`0xC000`, port `0x7FFD`, 16384, bank lists) replaced by the per-platform config values; ZX byte-identical
 - [ ] 5.4 Build check that nothing needed while a bank is paged lies inside the window
