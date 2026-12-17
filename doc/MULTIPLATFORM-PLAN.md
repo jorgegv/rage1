@@ -432,6 +432,7 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [ ] 4.25 Owner decision (phase 4 checkpoint): the CPC pause key is Y, as on ZX (#395)
 - [ ] 4.26 Owner decision (phase 4 checkpoint): the CPC SUB of `sub_bufs_48` waits for a key and loses the name `sp1buf` (#396)
 - [ ] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397)
+- [ ] 4.28 Owner decision (found by 4.17): use z88dk's Arkos 2 player on ZX and CPC instead of RAGE1's own copy (#398) *(not started: owner, 2026-12-17)*
 
 ### Phase 5: CPC 6128 banking (L)
 
