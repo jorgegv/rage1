@@ -245,10 +245,13 @@ main: $(DSK_FILE)
 # sources and flags as $(DSK_FILE), linked with the z88dk-ticks startup
 # instead of z88dk's CPC one, into ticks.bin and ticks.map (no disc image)
 TICKS_CRT0		= tests/lib/cpc/ticks_crt0.asm
+# z88dk v2.3 (CI image) has crt/classic/crt_section.asm, v2.4 crt_section.inc (#388)
+TICKS_CRT_LIB		= $(or $(ZCCCFG),$(dir $(realpath $(shell command -v zcc)))../lib/config/)../crt/classic
+TICKS_CFLAGS		= $(if $(wildcard $(TICKS_CRT_LIB)/crt_section.asm),-pragma-define:TICKS_CRT_CLASSIC_ASM=1)
 
 ticks: $(CPC_SRC)
 	echo "Linking ticks.bin (cpc-flat, z88dk-ticks startup)..."
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC)
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(TICKS_CFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC)
 
 ##
 ## ASM loader (T2-4/T2-5): loadertool.pl emits asmloader.asm from the
