@@ -580,7 +580,7 @@ sub generate_assembler_loader {
     my $zx_target  = get_zx_target;
 
     # T2-5: cpc-flat loader: no banking.  The CRT loads at
-    # CRT_ORG_CODE (memory_map.cpc_flat.crt_org_code, 0x0200 since #367); the
+    # CRT_ORG_CODE (memory_map.cpc-flat.crt_org_code, 0x0200 since #367); the
     # loader stub just does jp to that address.  A game with SUBs boots from
     # a BASIC loader instead (#364, generate_cpc_flat_basic_loader).
     # The cpc-flat template only uses @@LOADER_ORG@@ and @@MAIN_CODE_START@@
@@ -588,7 +588,7 @@ sub generate_assembler_loader {
     # here — it would read the not-yet-existent build/main.bin and is unused.
     if ( $zx_target eq 'cpc-flat' ) {
         my $loader_org = '0x0100';   # small stub in low RAM, well below code
-        my $main_code_start = _normalize_addr( $cfg->{'memory_map'}{'cpc_flat'}{'crt_org_code'}, '0x0200' );   # CRT_ORG_CODE
+        my $main_code_start = _normalize_addr( $cfg->{'memory_map'}{'cpc-flat'}{'crt_org_code'}, '0x0200' );   # CRT_ORG_CODE
 
         my $tmpl = _apply_substitutions( _load_template( $zx_target ), {
             LOADER_ORG       => $loader_org,

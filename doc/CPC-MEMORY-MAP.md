@@ -16,7 +16,7 @@ the Amstrad CPC".
 Both targets render with the **JSP** sprite library (not SP1) and run a
 RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR). All addresses below are
 sourced from the build: both from `etc/rage1-config.yml`, read with Perl YAML
-(cpc-banked: `memory_map.cpc_banked`; cpc-flat: `memory_map.cpc_flat`) + `external/jsp/include/jsp_config.h` (the
+(cpc-banked: `memory_map.cpc-banked`; cpc-flat: `memory_map.cpc-flat`) + `external/jsp/include/jsp_config.h` (the
 `JSP_TARGET_CPC` table block, `JSP_CPC_*_ADDR`).
 
 Region names used throughout the CPC bring-up project:
@@ -40,7 +40,7 @@ and a 6128 (checked in Caprice32, #367). Loading from tape at `0x0200` is
 unverified until task 8.1 (#380). `make ... CPC_CRT_ORG_CODE=0x1200`
 builds map F1, the same map with the program from `0x1200`; tier C keeps
 it tested (`C-minimal_jsp-cpc464-f1`). With JSP v0.4.0 (#369). Its
-numbers are in `etc/rage1-config.yml`, `memory_map.cpc_flat`, except the
+numbers are in `etc/rage1-config.yml`, `memory_map.cpc-flat`, except the
 stack top: JSP packs its tables for the built mode, and `Makefile.common`
 takes their start from JSP (`JSP_CPC_DATA_START`, evaluated for the game's
 `CPC_MODE` with the host preprocessor) as the stack top. `Makefile-cpc-flat`
@@ -114,9 +114,9 @@ as one `firmware` row, with no stack or JSP rows.
 
 | Value | Source |
 |---|---|
-| Code origin `0x0200` (F2) | `memory_map.cpc_flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0040` (`CPC_CRT_ORG_CODE_MIN`), or one that is not a number: the program would overwrite the RST vectors and the jump at `0x0038` (#393) |
-| Stack kept for the program, 256 bytes | `memory_map.cpc_flat.stack_size` |
-| `load_limit` `0xA6FC` | `memory_map.cpc_flat.load_limit` (measured in Caprice32, #377) |
+| Code origin `0x0200` (F2) | `memory_map.cpc-flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0040` (`CPC_CRT_ORG_CODE_MIN`), or one that is not a number: the program would overwrite the RST vectors and the jump at `0x0038` (#393) |
+| Stack kept for the program, 256 bytes | `memory_map.cpc-flat.stack_size` |
+| `load_limit` `0xA6FC` | `memory_map.cpc-flat.load_limit` (measured in Caprice32, #377) |
 | Stack top `0xB0B3` (`1_MONO` and `1`), `0xAFB3` (`1_IMASK`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |
 | JSP's tables | `JSP_CPC_*_ADDR` in `external/jsp/include/jsp_config.h`; their addresses are `_jsp_btt`, `_jsp_ftt`, `_jsp_dtt`, `_jsp_rottbl` in `main.map` |
 | `jp rage1_cpc_isr` at `0x0038` | written by `init_interrupts()` (`engine/src/interrupts.c`); `CRT_DISABLE_FIRMWARE_ISR` in `zpragma-cpc-flat.inc` keeps the firmware's handler out |
@@ -134,7 +134,7 @@ the default (decision D25); F1 stays selectable, and tier C keeps it tested
 
 After a CPC 464 build, `make mem` runs `tools/mem-summary-cpc464.sh`
 (chosen by `BUILD_FEATURE_PLATFORM_CPC464` in `features.h`), which reads
-`main.map` and `memory_map.cpc_flat`. For `games/minimal_jsp_cpc_mode1`:
+`main.map` and `memory_map.cpc-flat`. For `games/minimal_jsp_cpc_mode1`:
 
 ```
     MEMORY USAGE REPORT (CPC 464)
@@ -198,7 +198,7 @@ cpc-banked-bringup.md` (DC3/DC7) for the rationale.
 crash"), the last cpc-banked map verified to draw on cap32. The later page-C
 reorder (stack + BSS low, DSBUF high; `bb85e027` / `20b8cafa`) crashed in
 `main()` and was backed out in #328. Its config plumbing stays: every banked
-base address below comes from `memory_map.cpc_banked` in
+base address below comes from `memory_map.cpc-banked` in
 `etc/rage1-config.yml` (`-D` to the engine via `Makefile-cpc-banked`, `-B`/`-C`
 to datagen via the top-level `Makefile`).
 
@@ -208,7 +208,7 @@ v0.3.0, so the `-D` overrides broke the link), packed for the built mode at
 the top of page C, `0xB0B3-0xBFFF` in `1_MONO`. A JSP build's stack top is
 their start (`JSP_REGISTER_SP`, `Makefile.common`, as on cpc-flat), not
 `0xBF00`; the `jsp_data` and `register_sp` keys are gone from
-`memory_map.cpc_banked`. Page C is then: DSBUF `0x8000-0x97FF`, BSS from
+`memory_map.cpc-banked`. Page C is then: DSBUF `0x8000-0x97FF`, BSS from
 `0x9800`, the stack down from `0xB0B3`, JSP's tables. This builds; it has not
 been run on cap32. The JSPBUF rows and the `0xBF00` stack below describe the
 older map.

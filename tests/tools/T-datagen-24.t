@@ -217,7 +217,7 @@ sub charset_game {
         "$name: 16 bytes per glyph" );
     my ( undef, $ink, $pap ) = palette( $r );
     is_deeply( array( $r, qr/custom_charset\[/ ), m1_tile( grid( $ink, $pap, @block ) ), "$name: 'A' in the text pens ($ink on $pap)" );
-    my $mono = run_ok( "$name (1_MONO)", charset_game() );
+    my $mono = run_ok( "$name (1_MONO)", charset_game( 'CPC_MODE 1_MONO' ) );
     like( slurp( "$mono->{gen}/game_data.c" ), qr{CUSTOM_CHARSET_MIN_CHAR \+ 1 \) \* 8 \]}, "$name: 1_MONO: 8 bytes per glyph" );
 }
 

@@ -255,7 +255,7 @@ END_SPRITE
   (`BULLET_SPRITE_XTHRESH`, `BULLET_SPRITE_YTHRESH`), so that SP1 draws the
   sprite's last column (row) only when the shifted graphic reaches it. If not
   specified, the threshold is 1 (SP1's default). No effect with
-  `SPRITE_ENGINE JSP`.
+  `GFX_BACKEND JSP`.
 * `SEQUENCE`: (optional) defines an animation sequence for a sprite. 
   Sequences can be changed at different times during the sprite lifecycle. 
   More than one sequence can be defined.  There is always a default 'Main'
@@ -711,16 +711,17 @@ END_GAME_CONFIG
 * `PLATFORM`: the machine the game is built for: `zx48` or `zx128` (ZX
   Spectrum 48K or 128K; `zx128` includes automatic memory banking of
   assets), `cpc464` (Amstrad CPC 464, 64K, no banking; the same build boots
-  on a 6128) or `cpc6128` (CPC 6128 with banking: not supported yet, only
-  RAGE1's test builds use it, with `make build-cpc6128`). Any other value
+  on a 6128) or `cpc6128` (CPC 6128 with banking: not supported yet, `make build`
+  stops on it; only RAGE1's test builds use it, with `make build-cpc6128`). Any other value
   is an error. `make build` builds the
   platform of the first `PLATFORM` line in `game_data/game_config/*.gdata`;
   `make build PLATFORM=<platform>` builds another one, if the game has an
   overlay for it (`<game>/<platform>/game_data/`, see below; without one
   the build stops). A game built for a CPC platform must declare its
   platform with `PLATFORM`, not with `ZX_TARGET`. On a CPC platform the
-  sprite engine must be JSP (`SPRITE_ENGINE`), and the settings `CPC_MODE`,
-  `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_SCREEN_POSITION` below apply.
+  sprite engine is JSP (`GFX_BACKEND`, JSP by default there), and the
+  settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP` and
+  `CPC_SCREEN_POSITION` below apply.
   See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
   CPC".
 
@@ -754,10 +755,11 @@ END_GAME_CONFIG
   datagen gives the BTiles and sprites. A ZX build checks the value (any
   other value fails it) but otherwise ignores it, so it can go in the shared
   `game_data/` or in a CPC overlay. Values:
-  * `1_MONO` (the default): mode 1 in two colours, drawn from the same 1 bpp
+  * `1_MONO`: mode 1 in two colours, drawn from the same 1 bpp
   cells as on the ZX: pen 0 the paper and pen 1 the ink of
   `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen.
-  * `1`: mode 1 in 4 colours (pens 0 to 3 of the palette, `CPC_PALETTE`).
+  * `1` (the default; `1_MONO` was, before #403): mode 1 in 4 colours
+  (pens 0 to 3 of the palette, `CPC_PALETTE`).
   The same `game_data` as on the ZX is drawn in colour: in each 8x8 cell
   of a BTile the ink pixels take the pen of the cell's ink, and the paper
   pixels the pen of its paper (with `COLOR MODE=MONO`, of
@@ -840,13 +842,13 @@ END_GAME_CONFIG
   fails, naming the area, its `.gdata` file and line, and the limit. With
   the default position every area that fits the ZX screen fits.
 
-* `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
-  `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
-  `GFX_BACKEND` is another name for it. SP1 is ZX only: a CPC game must say
-  `JSP`, on every CPC platform (nothing sets it for you). Datagen stops a
-  CPC game that says `SP1`, or that has screens and says nothing (#391); a
-  CPC game without screens (`cpc-hello`, which does not use the engine)
-  needs no setting.
+* `GFX_BACKEND`: (optional) the sprite library used to draw sprites:
+  `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`
+  on ZX platforms and to `JSP` on CPC platforms (#403; a CPC game without
+  screens, `cpc-hello`, does not use the engine and gets no JSP).
+  `SPRITE_ENGINE`, its old name, is still accepted. SP1 is ZX only:
+  datagen stops a CPC game that says `SP1` (#391); a ZX game that says it
+  needs `GFX_BACKEND JSP` in its CPC overlay.
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
   the heap; JSP takes them from a fixed pool of `GFX_JSP_MAX_SPRITES`
   sprites, which datagen sizes as the most enemies on one screen + the
@@ -875,7 +877,8 @@ END_GAME_CONFIG
   :-) ). If not set or set to 0, game will start right after loading.
 
   The loading screen is ZX only: the CPC loads no loading screen yet (task
-  8.2 of `doc/MULTIPLATFORM-PLAN.md`, #381).
+  8.2 of `doc/MULTIPLATFORM-PLAN.md`, #381). On a CPC platform datagen
+  ignores it with a warning (#403).
 
 * `COLOR`: (optional) specify is the game map is monochrome or has color
   attributes (btiles in monochrome maps are drawn with a single attribute,
@@ -883,7 +886,8 @@ END_GAME_CONFIG
   Accepts 2 parameters:
   * `MODE`: can be either `FULL` or `MONO`
   * `GAMEAREA_ATTR`: must be specified when `MODE` is `MONO` to set the
-  global attribute used for map tiles.
+  global attribute used for map tiles. It takes the colour tokens of
+  `DEFAULT_BG_ATTR` (below), with no spaces (`GAMEAREA_ATTR=FG_WHITE|BG_BLACK`).
 
 * `CUSTOM_CHARSET`: allows to specify a custom character set for the game.
   Arguments:
@@ -904,6 +908,20 @@ END_GAME_CONFIG
 * `DEFAULT_BG_ATTR`: default background attributes, defined as OR'ed
   constantes defined in spectrum.h
 
+  `DEFAULT_BG_ATTR` and `COLOR`'s `GAMEAREA_ATTR` also take
+  platform-neutral colour tokens (`lib/RAGE/Datagen/ColorTokens.pm`), which
+  datagen turns into the ZX constants:
+  * `FG_<COLOR>`: the ink, `INK_<COLOR>`
+  * `BG_<COLOR>`: the paper, `PAPER_<COLOR>`
+  * `FG_BRIGHT_<COLOR>`, `BG_BRIGHT_<COLOR>`: the same, with `BRIGHT`
+  (`INK_<COLOR> | BRIGHT`, `PAPER_<COLOR> | BRIGHT`)
+
+  `<COLOR>` is one of `BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`,
+  `YELLOW` and `WHITE`. They mix with the ZX spellings, which pass
+  unchanged, as do `BRIGHT` and `FLASH`: `FG_WHITE | BG_BLACK | BRIGHT` is
+  `INK_WHITE | PAPER_BLACK | BRIGHT`. A token that is not one of these
+  (`FG_ORANGE`) is left as it is, and the build fails on it.
+
 * `SOUND`: assigns a sound to a given game event. Sound IDs are indexes into
   the sound effects table (see beeper.asm). Arguments (events):
   * `ENEMY_KILLED`: hero kills an enemy
@@ -914,9 +932,9 @@ END_GAME_CONFIG
   * `GAME_WON`: game is ended successfully
   * `GAME_OVER`: game is over because lives=0
 
-* `SOUND_MAP`: (optional, CPC only; ZX builds ignore it) the AY effect a
+* `CPC_SOUND_MAP`: (optional, CPC only; ZX builds ignore it) the AY effect a
   `SOUND` event plays on the Amstrad CPC, which has no beeper. Arguments are
-  `EVENT=EFFECT` pairs, one or more per line, e.g. `SOUND_MAP
+  `EVENT=EFFECT` pairs, one or more per line, e.g. `CPC_SOUND_MAP
   GAME_OVER=NOPE BULLET_SHOT=SHOT`. `EFFECT` is one of the built-in effects
   (engine/src/audio_cpc_ay_sfx.c):
   * `SHOT`: a falling tone over noise
@@ -928,7 +946,7 @@ END_GAME_CONFIG
   * `NOPE`: a falling low tone
   * `ALARM`: a long, slowly falling tone
 
-  A `SOUND` event without a `SOUND_MAP` entry plays the effect of the kind
+  A `SOUND` event without a `CPC_SOUND_MAP` entry plays the effect of the kind
   of beeper effect it names: `BEEPFX_SHOT_*` and `BEEPFX_ROBOBLIP` play
   `SHOT`; `BEEPFX_HIT_*`, `BEEPFX_CLANG` and `BEEPFX_DROP_*` `HIT`;
   `BEEPFX_BOOM_*`, `BEEPFX_JET_BURST`, `BEEPFX_POWER_OFF` and
@@ -936,25 +954,26 @@ END_GAME_CONFIG
   `JUMP`; `BEEPFX_ITEM_*`, `BEEPFX_PICK`, `BEEPFX_GRAB_*`, `BEEPFX_SCORE`,
   `BEEPFX_YEAH` and `BEEPFX_UH_HUH` `ITEM`; `BEEPFX_NOPE` and `BEEPFX_AWW`
   `NOPE`; `BEEPFX_ALARM_*` `ALARM`; any other value `BEEP`. So a game made
-  for the ZX plays sensible effects on the CPC with no `SOUND_MAP`; give one
+  for the ZX plays sensible effects on the CPC with no `CPC_SOUND_MAP`; give one
   only to change some. It usually goes in a `PATCH_GAME_CONFIG` of the CPC
   overlay:
 
   ```
   // games/<game>/cpc464/game_data/patches/game_config/cpc_sound.gdata
   PATCH_GAME_CONFIG
-	SOUND_MAP	GAME_OVER=NOPE
+	CPC_SOUND_MAP	GAME_OVER=NOPE
   END_GAME_CONFIG
   ```
 
   On the CPC, `SOUND_<EVENT>` is a pointer to the effect, and the engine's
-  `audio_sfx_beeper_request()` / `audio_sfx_beeper_play()` (the `PLAY_SOUND`
+  `audio_sfx_beeper_request()` / `audio_sfx_play()` (the `PLAY_SOUND`
   flow action, game code) play it on AY channel C, from the 50 Hz
   interrupt: unlike the beeper, it does not stop the game while it plays,
   and a new effect cuts the one playing. With tracker music, the effect
   takes channel C (and the noise generator, if it uses noise) while it
   plays. Game code that calls z88dk's `bit_beepfx()` directly does not build
-  for the CPC: call `audio_sfx_beeper_play()` instead. A `SOUND_MAP` entry
+  for the CPC: call `audio_sfx_play()` instead (`audio_sfx_beeper_play()`,
+  its old name, still works). A `CPC_SOUND_MAP` entry
   for an event with no `SOUND`, or an effect that is not one of the above,
   is an error (on ZX too). On `cpc6128` the `SOUND` events are silent for
   now.
@@ -979,7 +998,7 @@ END_GAME_CONFIG
       which on CPC (no blocking sound effect) is the normal case. The
       controller types are per platform: `CTRL_TYPE_KEYBOARD` everywhere,
       `CTRL_TYPE_KEMPSTON` and `CTRL_TYPE_SINCLAIR1` on ZX only,
-      `CTRL_TYPE_JOY0` and `CTRL_TYPE_JOY1` (the CPC's two joysticks) on
+      `CTRL_TYPE_JOY1` and `CTRL_TYPE_JOY2` (the CPC's two joysticks) on
       CPC only; a menu that names a type its platform does not have does
       not compile (see "Building for the Amstrad CPC" in
       [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md)).
@@ -1163,16 +1182,20 @@ directives above) is routed through a single dispatch seam so that
 each platform can plug in its own asset pipeline without having to
 edit the surrounding parser logic.
 
-The seam is a single helper sub in `tools/datagen.pl`:
+The seam is a single sub in `lib/RAGE/Datagen/PngDispatch.pm`, called
+by the `.gdata` parser (`lib/RAGE/Datagen/Parser.pm`) for the `PNG_DATA`
+/ `PNG_MASK` of BTiles and sprites:
 
 ```perl
-dispatch_png_asset_handling( $platform, $function_name, @args )
+dispatch_png_asset_handling( $ctx, $platform, $function_name, @args )
 ```
 
+* `$ctx` is datagen's state (`RAGE::Datagen::Context`); the dispatcher
+  reads the game's `CPC_MODE` and `COLOR` from `$ctx->{game_config}`.
 * `$platform` is the value resolved from the `PLATFORM` directive in
   `game_config/Game.gdata` (see the `PLATFORM` and `ZX_TARGET`
-  entries above); it is stored as `$game_config->{'platform'}` at
-  parse time.
+  entries above); the parser passes `$ctx->{game_config}->{'platform'}`
+  as it is at parse time.
 * `$function_name` is the bare name of one of the PNG utility subs
   declared in `lib/RAGE/PNGFileUtils.pm` (`load_png_file`,
   `png_rotate`, `png_hmirror`, `png_vmirror`,
@@ -1193,7 +1216,8 @@ done in-process** by datagen's `RAGE::AssetBackend` (CPC Mode-1) — it no
 longer shells out to cpctelera's `cpct_img2tileset` (that converter, its
 `tools/cpc_asset_convert.pl` wrapper, and the `external/cpctelera`
 submodule were all removed). New per-platform encoders are *not* added
-inside `RAGE::PNGFileUtils`; the platform seam lives in `datagen.pl`.
+inside `RAGE::PNGFileUtils`; the platform seam lives in
+`lib/RAGE/Datagen/PngDispatch.pm`.
 
 # FLOWGEN
 

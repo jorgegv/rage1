@@ -50,12 +50,12 @@ our @EXPORT_OK = qw(
 );
 
 # #358: the built-in AY effects of the SOUND events on the CPC, the values
-# SOUND_MAP takes; the engine defines them as audio_cpc_sfx_<name in lowercase>
+# CPC_SOUND_MAP takes; the engine defines them as audio_cpc_sfx_<name in lowercase>
 # (engine/src/audio_cpc_ay_sfx.c)
 my @cpc_sound_effects = qw( SHOT HIT BOOM JUMP ITEM BEEP NOPE ALARM );
 sub cpc_sound_effects { return @cpc_sound_effects; }
 
-# without a SOUND_MAP entry, the effect of a SOUND event is chosen by the kind
+# without a CPC_SOUND_MAP entry, the effect of a SOUND event is chosen by the kind
 # of z88dk beeper effect (BEEPFX_*) the event names on ZX; any other value
 # gets BEEP
 my @cpc_sound_defaults = (
@@ -69,7 +69,7 @@ my @cpc_sound_defaults = (
 );
 
 # cpc_sound_effect( $ctx, $event ): the CPC AY effect of SOUND event $event
-# (lowercase, as stored by the parser): its SOUND_MAP entry, or the default
+# (lowercase, as stored by the parser): its CPC_SOUND_MAP entry, or the default
 sub cpc_sound_effect {
     my ( $ctx, $event ) = @_;
     my $mapped = $ctx->{game_config}->{'sound_map'}{ $event };
@@ -182,7 +182,7 @@ GAME_DATA_H_4
 
 sub generate_game_config {
     # Emit the BUILD_FEATURE_GFX_BACKEND_<X> macro (defaults to SP1 if not
-    # set in game config). The legacy BUILD_FEATURE_SPRITE_ENGINE_<X>
+    # set in game config; JSP on a CPC platform, #403, get_gfx_backend). The legacy BUILD_FEATURE_SPRITE_ENGINE_<X>
     # macro is also emitted as a silent, indefinite alias — old engine
     # code and external games can keep using either spelling forever
     # (per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6). No removal

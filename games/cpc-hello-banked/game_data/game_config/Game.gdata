@@ -1,4 +1,6 @@
 BEGIN_GAME_CONFIG
     NAME        CpcHelloBanked
     PLATFORM    cpc6128
+    // mono, as before CPC_MODE 1 became the default (#403)
+    CPC_MODE    1_MONO
 END_GAME_CONFIG

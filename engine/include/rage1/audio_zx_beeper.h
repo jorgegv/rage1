@@ -59,10 +59,14 @@ typedef void *audio_sfx_beeper_t;
 //   Redirect to beeper_request_fx().
 #define audio_sfx_beeper_request( sfx )		beeper_request_fx( sfx )
 
+// audio_sfx_play(sfx)
+//   Play a SOUND effect immediately (bypasses pending-queue): on ZX a
+//   beeper FX.  Redirect to beeper_play_fx().
+#define audio_sfx_play( sfx )			beeper_play_fx( sfx )
+
 // audio_sfx_beeper_play(sfx)
-//   Play a beeper FX immediately (bypasses pending-queue).
-//   Redirect to beeper_play_fx().
-#define audio_sfx_beeper_play( sfx )		beeper_play_fx( sfx )
+//   The old name of audio_sfx_play() (#403), kept as an alias.
+#define audio_sfx_beeper_play( sfx )		audio_sfx_play( sfx )
 
 // audio_sfx_beeper_play_pending()
 //   Drain pending beeper FX requests.
