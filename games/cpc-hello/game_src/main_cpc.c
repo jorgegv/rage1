@@ -17,7 +17,7 @@
 // This avoids the lower-ROM-paging workaround used in the R2 PoC
 // (org 0x4000).
 //
-// Org: CRT_ORG_CODE, memory_map.cpc_flat.crt_org_code (0x0200, map F2, #367;
+// Org: CRT_ORG_CODE, memory_map.cpc-flat.crt_org_code (0x0200, map F2, #367;
 // was 0x1200).
 
 #include <stdint.h>

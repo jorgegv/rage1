@@ -113,9 +113,11 @@ banking:
 ## into make vars, and injected as C (-D) / asm (-Ca-D) / pragma (-pragma-define)
 ## #defines that the consumers (zpragma, mmap, memory.h) use.
 ##
-## Key names use snake_case for coherence with the other keys in this file.
+## The memory model keys are spelled like the platform tokens of `banking:`
+## (cpc-flat, cpc-banked, #403); the keys below them use snake_case, as the
+## other keys in this file.
 ##
-## Shape A (cpc_banked):
+## Shape A (cpc-banked):
 ##   RAM0 page A 0x0000-0x3FFF : vectors/ISR@0x0038; resident asm; engine C from
 ##                               crt_org_code; code may overflow into page-B low.
 ##   RAM1 page B 0x4000-0x7FFF : Config-0 home; Config 4-7 page the banks
@@ -155,11 +157,11 @@ memory_map:
   ## number; an image ending at 0xA740 or above is not loaded).  load_limit
   ## is below the stack in 1_MONO and 1, so it bounds the program there; the
   ## RAM from it to the stack holds only stack.
-  cpc_flat:
+  cpc-flat:
     crt_org_code:               0x0200
     stack_size:                 256
     load_limit:                 0xA6FC
-  cpc_banked:
+  cpc-banked:
     ## engine code origin (page A).  z88dk +cpc defaults to 0x1200 (a
     ## conservative gap); 0x0040-0x11FF is reclaimable RAM (no resident code,
     ## no firmware low-RAM workspace there), so we drop it low to reclaim ~4 KB
@@ -234,7 +236,7 @@ interrupts:
   # CPC uses IM 1 (the only standard interrupt mode on stock CPC firmware).
   # The ISR entry is at 0x0038 (RST 38 vector, hardware fixed).
   # No IM 2 vector table needed.  base_code_address = CRT_ORG_CODE =
-  # memory_map.cpc_flat.crt_org_code, 0x0200 (map F2, #367; was z88dk's
+  # memory_map.cpc-flat.crt_org_code, 0x0200 (map F2, #367; was z88dk's
   # +cpc default 0x1200).  Nothing reads it.
   # iv_table_addr and isr_vector_byte are ZX 128 / IM 2 specific; null
   # on all CPC profiles (cpc-flat and cpc-banked share IM 1).

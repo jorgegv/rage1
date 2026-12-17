@@ -539,7 +539,7 @@ v20( 'B-20 48K code row missing', \%t48, \@c48, $mem =~ s/^  code.*\n//mr, 'FAIL
 }
 
 # cpc-flat (CPC 464, #348): B-02, B-20 and B-23 only; the tree follows the
-# real memory_map.cpc_flat (map F2, #367: program from 0x0200, 256 bytes of stack, load
+# real memory_map.cpc-flat (map F2, #367: program from 0x0200, 256 bytes of stack, load
 # limit 0xA6FC) and JSP v0.4.0's 1_MONO tables, from 0xB0B3, the stack top
 # (REGISTER_SP, #369)
 my $mem_cpc = "\e[42m\e[37;1m    MEMORY USAGE REPORT (CPC 464)    \e[0m\n\n64K RAM, map F2\n"

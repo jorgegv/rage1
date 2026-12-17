@@ -55,7 +55,7 @@ ZCC_TARGET		= +cpc
 # screen, and places them itself (no address override); Makefile.common sets
 # the stack top, JSP_REGISTER_SP, to their start (#374).
 RAGE1_CONFIG_YML	= etc/rage1-config.yml
-MM_CPC_BANKED		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"memory_map"}{"cpc_banked"}{$$ARGV[0]} // die "memory_map.cpc_banked.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
+MM_CPC_BANKED		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"memory_map"}{"cpc-banked"}{$$ARGV[0]} // die "memory_map.cpc-banked.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
 MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_BANKED) crt_org_code)
 MM_PAGE_C_DATA_BASE	:= $(shell $(MM_CPC_BANKED) page_c_data_base)
 MM_BANKED_DATASET_BASE	:= $(shell $(MM_CPC_BANKED) banked_dataset_base)

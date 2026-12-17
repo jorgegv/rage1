@@ -3,7 +3,7 @@
 # #393)
 #
 # Makefile-cpc-flat refuses a code origin (CPC_CRT_ORG_CODE on the make
-# command line, else memory_map.cpc_flat.crt_org_code) below 0x0040: the
+# command line, else memory_map.cpc-flat.crt_org_code) below 0x0040: the
 # program would overwrite the Z80 restart vectors at 0x0000-0x003F and the
 # interrupt jump at 0x0038.  'make -n -f Makefile-cpc-flat section-check-cpc'
 # runs alone in a temporary directory (Makefile-cpc-flat, Makefile.common

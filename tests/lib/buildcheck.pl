@@ -905,7 +905,7 @@ exit( $failed ? 1 : 0 );
 
 ##
 ## cpc-flat builds (CPC 464, #348): B-02 (-l); B-23, the link map against
-## its memory map (etc/rage1-config.yml, memory_map.cpc_flat: map F2 since
+## its memory map (etc/rage1-config.yml, memory_map.cpc-flat: map F2 since
 ## #367), checked by
 ## tools/check-cpc-flat-map.sh as the build's section-check-cpc does; B-20
 ## (-m): the report of tools/mem-summary-cpc464.sh, its header, its code row
@@ -918,12 +918,12 @@ exit( $failed ? 1 : 0 );
 sub cpc_flat_checks {
     b02() if defined $opt{'l'};
 
-    my $mm = defined $cfg ? $cfg->{'memory_map'}{'cpc_flat'} : undef;
+    my $mm = defined $cfg ? $cfg->{'memory_map'}{'cpc-flat'} : undef;
     my @keys = qw( crt_org_code stack_size load_limit );
     my @why = (
         ( defined $main_map ? () : "cannot read $dir/main.map" ),
         ( defined $cfg ? () : "cannot read $config" ),
-        ( defined $mm ? map { defined $mm->{ $_ } ? () : "no memory_map.cpc_flat.$_ in $config" } @keys : "no memory_map.cpc_flat in $config" ) );
+        ( defined $mm ? map { defined $mm->{ $_ } ? () : "no memory_map.cpc-flat.$_ in $config" } @keys : "no memory_map.cpc-flat in $config" ) );
 
     # a JSP build must have the stack top and JSP's tables in its map: the
     # map check takes the no-JSP path only when they are all absent (#377)
