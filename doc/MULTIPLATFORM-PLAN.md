@@ -428,7 +428,7 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [ ] 4.21 Follow-up (found by 4.13): a CPC game without `SPRITE_ENGINE JSP` defaults to SP1 and fails unclearly (#391)
 - [ ] 4.22 Follow-up (found by 4.9): cpc-flat `game.cpc`/`game.cdt` carry two AMSDOS headers and hang (#392)
 - [ ] 4.23 Follow-up (found by 4.12): `CPC_CRT_ORG_CODE` has no lower bound (#393)
-- [ ] 4.24 Follow-up (found by 4.1): `blobs`, `crumbs`, `damage_mode` call `bit_beepfx()` directly, so no CPC build (#394)
+- [x] 4.24 Follow-up (found by 4.1): `blobs`, `crumbs`, `damage_mode` call `bit_beepfx()` directly, so no CPC build (#394: 668e437c)
 - [ ] 4.25 Owner decision (phase 4 checkpoint): the CPC pause key is Y, as on ZX (#395)
 - [ ] 4.26 Owner decision (phase 4 checkpoint): the CPC SUB of `sub_bufs_48` waits for a key and loses the name `sp1buf` (#396)
 - [ ] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397)
