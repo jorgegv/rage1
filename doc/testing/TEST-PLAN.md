@@ -1246,7 +1246,7 @@ PLATFORM=<platform>` (the game with its `<platform>/` overlay), in
 `buildcheck.pl` sees `BUILD_FEATURE_PLATFORM_CPC_FLAT` in `features.h` and
 runs B-02 (the same allowlist), B-20 (the CPC report) and B-23 only: the
 ZX checks (banks, IM2 table, loader, TAP) do not apply. The CPC games of
-`games/` (`cpc-hello`, `minimal_audio_cpc` and the others that declare no ZX
+`games/` (`minimal_audio_cpc` and the others that declare no ZX
 platform) stay parked: the native loop skips them (`tb_zx_game`).
 
 `buildcheck.pl [-d build_dir] [-u] [-t tag] [-l build.log]` reads a
@@ -3445,7 +3445,7 @@ frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s e
 (LINEAR), so its screen at 1000 frames differs from the one at 500 and
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `minimal`, `mapgen`,
-`sub_bufs_48`, `cpc-hello`) or are `cpc6128` games, which tier C does not
+`sub_bufs_48`) or are `cpc6128` games, which tier C does not
 run (it boots a CPC 464). A game with SUBs also has a scenario at the
 frame where its SUB shows its screen (#364). Scenarios of one
 game, platform and `MAKEVARS` that follow each other (in directory order)
