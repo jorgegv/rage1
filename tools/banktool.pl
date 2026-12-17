@@ -31,7 +31,8 @@ require RAGE::Config;
 my ( @codeset_valid_banks, @dataset_valid_banks );
 my $engine_code_memory_bank;
 
-my $max_bank_size = 16384;
+# banking.<platform>.bank_size, read in the main block below
+my $max_bank_size;
 
 # global var for the computed layout
 my $layout;
@@ -77,13 +78,15 @@ if ( $platform eq 'cpc-flat' ) {
     ( defined( $bank_cfg )
             and defined( $bank_cfg->{'dataset_valid_banks'} )
             and defined( $bank_cfg->{'codeset_valid_banks'} )
-            and defined( $bank_cfg->{'engine_code_memory_bank'} ) ) or
-        die "** Error: banking.$platform.{dataset_valid_banks,codeset_valid_banks,engine_code_memory_bank} missing from rage1-config.yml\n";
+            and defined( $bank_cfg->{'engine_code_memory_bank'} )
+            and defined( $bank_cfg->{'bank_size'} ) ) or
+        die "** Error: banking.$platform.{dataset_valid_banks,codeset_valid_banks,engine_code_memory_bank,bank_size} missing from rage1-config.yml\n";
     @dataset_valid_banks = @{ $bank_cfg->{'dataset_valid_banks'} };
     @codeset_valid_banks = @{ $bank_cfg->{'codeset_valid_banks'} };
     # B7-1/T3-5: the reserved engine-code bank is per-platform too
     # (zx128 and cpc-banked both use bank 4 by hardware convention).
     $engine_code_memory_bank = $bank_cfg->{'engine_code_memory_bank'};
+    $max_bank_size = $bank_cfg->{'bank_size'};
 }
 
 # gather datasets

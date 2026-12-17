@@ -79,7 +79,7 @@ DATASET_MAXSIZE		= $(shell grep BUILD_MAX_DATASET_SIZE $(GENERATED_DIR)/game_dat
 # Codeset sources and binaries
 CODESET_DIRS		= $(wildcard $(GENERATED_DIR_CODESETS)/codeset_*.src)
 BIN_CODESETS		= $(CODESET_DIRS:.src=.bin)
-CODESET_MAXSIZE		= 16384
+CODESET_MAXSIZE		= $(BANK_SIZE)
 
 # Banked code binary
 BANKED_CODE_DIR			= $(ENGINE_DIR)/banked_code
@@ -110,7 +110,7 @@ BANKED_CODE_CSRC_CPC_BANKED	= $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.c 
 BANKED_CODE_SRC_CPC_BANKED	= $(BANKED_CODE_ASMSRC_CPC_BANKED) $(BANKED_CODE_CSRC_CPC_BANKED)
 BANKED_CODE_OBJS_CPC_BANKED	= $(BANKED_CODE_ASMSRC_CPC_BANKED:.asm=.o) $(BANKED_CODE_CSRC_CPC_BANKED:.c=.o)
 BIN_BANKED_CODE			= $(BANKED_CODE_DIR)/banked_code.bin
-BANK_MAXSIZE			= 16384
+BANK_MAXSIZE			= $(BANK_SIZE)
 BANKED_RESERVED_BANK		= 4
 
 # Bank binaries and taps
@@ -157,14 +157,16 @@ ISR_VECTOR_ADDRESS_128	= $(shell perl -MYAML -e \
 			   print $$c->{"$(_INT128_NEW_KEY1)"}{"$(_INT128_NEW_KEY2)"}{"isr_vector_address"} \
 			      // $$c->{"$(_INT128_LEGACY_KEY)"}{"isr_vector_address"}')
 
-# B3-1: swap-window address for the lowmem-symbol check. Read from
-# banking.zx128.swap_window (B1) so the threshold tracks the platform's
-# bank-switched window instead of a hard-coded 0xC000. lowmemsym.pl
-# preserves the historical 0xC000 default if --threshold is omitted, so
-# external callers keep working.
-SWAP_WINDOW_zx128	= $(shell perl -MYAML -e \
-			  'my $$c=YAML::LoadFile("etc/rage1-config.yml"); \
-			   print $$c->{"banking"}{"zx128"}{"swap_window"} // "0xC000"')
+# banking.<platform>.<key> of etc/rage1-config.yml (#407):
+# $(call BANKING_VALUE,<platform>,<key>); stops the build if it is missing.
+# BANKING_PLATFORM is the banking: section of this build, from features.h
+# (written by datagen before any compile): cpc-banked on a CPC 6128, zx128
+# otherwise (the only other banked platform).
+BANKING_VALUE		= $(or $(shell perl -MYAML -e \
+			  'print YAML::LoadFile("etc/rage1-config.yml")->{"banking"}{$$ARGV[0]}{$$ARGV[1]} // ""' $(1) $(2)), \
+			  $(error banking.$(1).$(2) is missing from etc/rage1-config.yml))
+BANKING_PLATFORM	= $(if $(shell grep -s '^[#]define BUILD_FEATURE_PLATFORM_CPC_BANKED$$' $(GENERATED_DIR)/features.h),cpc-banked,zx128)
+BANK_SIZE		= $(call BANKING_VALUE,$(BANKING_PLATFORM),bank_size)
 
 # cpc-banked dataset decompress-buffer base, sourced from rage1-config.yml
 # (memory_map.cpc-banked.banked_dataset_base).  Passed to datagen via -B so the

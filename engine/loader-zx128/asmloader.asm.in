@@ -39,18 +39,20 @@
     di
     jp @@MAIN_CODE_START@@
 
-;; Switch memory bank at 0xC000
+;; Switch memory bank at the swap window (0xC000)
 ;;   A = bank to activate (0-7)
 ;;
 ;; We want USR0 mode: bits 0-2: bank number to map; bit 3: 0 (normal
 ;; screen); bit 4: 1 (48K ROM); bit 5: 0 (allow paging) => 0x10 | bank
+;; (port 0x7FFD and 0x10: banking.zx128.bank_select_port and
+;; .bank_select_base in etc/rage1-config.yml)
 
 bswitch:
     ;; we enter with ints already disabled
     ;; register A contains the bank to switch to
     and     0x07            ; get 3 low bits only
-    or      0x10            ; set default for USR0 mode
-    ld      bc,0x7ffd       ; set the port number
+    or      @@BANK_SELECT_BASE@@            ; set default for USR0 mode
+    ld      bc,@@BANK_SELECT_PORT@@       ; set the port number
     out     (c),a           ; ...and select the new bank
     ret
 
