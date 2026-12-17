@@ -12,7 +12,7 @@
 * Menu Screen
   * Display menu screen
   * Play music
-  * Select controller (Keyboard, Kempston, Sinclair)
+  * Select controller (Keyboard; ZX: Kempston, Sinclair; CPC: joysticks 1 and 2)
   * Go to Play Screen
 
 * Play Screen

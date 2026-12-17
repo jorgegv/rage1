@@ -3058,9 +3058,11 @@ run under `tests/integration/`; all use the boot capture and verdict of
   `capture_key_scancode()` (`games/default*/game_src/kbd.c`, game code, not
   engine) indexed its row table with 0 for that row and its `djnz` then looped
   256 times (fixed by #362: `input_capture_scancode()` reads the row's port
-  where its scan stopped). Each key is released at the `beeper_play_fx()` that follows it,
-  4 frames before the next `in_pause()`, which would return at once with a
-  key still down.
+  where its scan stopped). Each key is held until the menu waits for its
+  release: the `in_wait_nokey()` that follows its `beeper_play_fx()` (#357;
+  before it, the key was released at `beeper_play_fx()`, ahead of an
+  `in_pause()` that would return at once with a key still down). A menu
+  without that wait reads the held key again and fails the scancode check.
 - **References**: made from container builds (§3.10). `default_jsp` uses the
   captures of `default` (the two games differ only in `SPRITE_ENGINE`), as
   U-gfx-05 does for SP1 and JSP: `I-default_jsp-boot.scr` and
