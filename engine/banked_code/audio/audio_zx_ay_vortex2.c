@@ -22,12 +22,26 @@
 
 #include "rage1/vortex2.h"
 
+// On the CPC the 50 Hz ISR writes the PSG too (the SOUND effects, #358): a
+// tick inside a main-context register send (ay_vt2_init and ay_vt2_stop end
+// in one) would leave another register selected, so those calls run with
+// interrupts disabled there. Nothing changes on ZX.
+#ifdef BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY
+#define PSG_SEND_BEGIN()	intrinsic_di_if_needed()
+#define PSG_SEND_END()		intrinsic_ei_if_needed()
+#else
+#define PSG_SEND_BEGIN()
+#define PSG_SEND_END()
+#endif
+
 void tracker_specific_init( void ) {
     // no special code for Vortex2
 }
 
 void tracker_specific_select_song( uint8_t song_id ) {
+    PSG_SEND_BEGIN();
     ay_vt2_init( all_songs[ song_id ] );
+    PSG_SEND_END();
 }
 
 void tracker_specific_start( void ) {
@@ -35,11 +49,15 @@ void tracker_specific_start( void ) {
 }
 
 void tracker_specific_stop( void ) {
+    PSG_SEND_BEGIN();
     ay_vt2_stop();
+    PSG_SEND_END();
 }
 
 void tracker_specific_rewind( void ) {
+    PSG_SEND_BEGIN();
     ay_vt2_init( all_songs[ current_song ] );
+    PSG_SEND_END();
 }
 
 void tracker_specific_do_periodic_tasks( void ) {

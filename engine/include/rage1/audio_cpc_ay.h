@@ -56,13 +56,30 @@
 // Beeper-SFX compat shims — ALWAYS present on CPC.
 //
 // The engine calls audio_sfx_beeper_*() unconditionally. The CPC has no
-// beeper; these route through the CPC SFX HAL. STUB: no-ops at AU4 (AU5 maps
-// them to the Arkos2 SFX channel if a CPC game ever drives beeper-style SFX,
-// or they stay no-ops while the AY SFX backend handles all SFX).
+// beeper. When the game has SOUND events (BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND,
+// cpc464), SOUND_<EVENT> points to a built-in AY effect and these play it
+// (engine/src/audio_cpc_ay_sfx.c, #358): request and play both start it at once,
+// since it plays from the ISR and does not block. Otherwise they are no-ops.
 ////////////////////////////////////////////////////////////////////////////////
 
 // SFX handle type (mirrors audio_zx_beeper.h: pointer to an FX byte stream).
 typedef void *audio_sfx_beeper_t;
+
+#ifdef BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
+
+// start an AY effect (one of the audio_cpc_sfx_* tables)
+void audio_cpc_sfx_play( void *sfx ) __z88dk_fastcall;
+// play one frame of it: 50 Hz, from do_periodic_isr_tasks
+void audio_cpc_sfx_tick( void );
+
+// macros, not static inline functions: no code in every file that includes
+// this header (see audio_zx_beeper.h)
+#define audio_sfx_beeper_init()
+#define audio_sfx_beeper_request( sfx )		audio_cpc_sfx_play( sfx )
+#define audio_sfx_beeper_play( sfx )		audio_cpc_sfx_play( sfx )
+#define audio_sfx_beeper_play_pending()
+
+#else
 
 static inline void audio_sfx_beeper_init( void ) {
     // no-op (CPC stub)
@@ -79,6 +96,8 @@ static inline void audio_sfx_beeper_play( audio_sfx_beeper_t sfx ) {
 static inline void audio_sfx_beeper_play_pending( void ) {
     // no-op (CPC stub)
 }
+
+#endif // BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
 
 ////////////////////////////////////////////////////////////////////////////////
 // Music ops — CPC AY music backend (Arkos2 or, since #360, Vortex2).

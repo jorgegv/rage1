@@ -33,6 +33,7 @@ use utf8;
 
 use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature );
 use RAGE::Datagen::Util qw( optional_hex_decode );
+use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( check_game_config_is_valid run_consistency_checks );
@@ -210,6 +211,24 @@ sub check_game_config_is_valid {
     if ( is_build_feature_enabled( $ctx, 'SCREEN_TITLES') and not defined( $ctx->{game_config}->{'title_area'} ) ) {
         warn "Game Config: using SCREEN_TITLES feature, but no TITLE_AREA defined\n";
         $errors++;
+    }
+
+    # SOUND_MAP (#358): each entry names a SOUND event and a built-in CPC AY
+    # effect; checked on every platform, so a shared Game.gdata fails on ZX too
+    {
+        my %is_effect = map { $_ => 1 } cpc_sound_effects();
+        foreach my $event ( sort keys %{ $ctx->{game_config}->{'sound_map'} // {} } ) {
+            my $fx = $ctx->{game_config}->{'sound_map'}{ $event };
+            if ( not exists( $ctx->{game_config}->{'sounds'}{ $event } ) ) {
+                warn sprintf( "Game Config: SOUND_MAP: event %s has no SOUND\n", uc( $event ) );
+                $errors++;
+            }
+            if ( not $is_effect{ $fx } ) {
+                warn sprintf( "Game Config: SOUND_MAP: %s=%s: unknown effect, valid effects are %s\n",
+                    uc( $event ), $fx, join( ' ', cpc_sound_effects() ) );
+                $errors++;
+            }
+        }
     }
 
     # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24

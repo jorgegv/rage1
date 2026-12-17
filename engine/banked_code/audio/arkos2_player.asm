@@ -2375,6 +2375,139 @@ PLY_AKG_EFFECT_FORCEPITCHSPEED:
 PLY_AKG_EVENT:
 	defb 0
 PLY_AKG_PERIODTABLE:
+;; The period of each note (128 notes from C-0) for the PSG clock: on the CPC
+;; 1 MHz, on the Spectrum 1.7734 MHz, as in the AT2 player (#359: the CPC
+;; build played the Spectrum periods, every note about 10 semitones low).
+IF PLY_AKG_HARDWARE_CPC
+	defw 3822
+	defw 3608
+	defw 3405
+	defw 3214
+	defw 3034
+	defw 2863
+	defw 2703
+	defw 2551
+	defw 2408
+	defw 2273
+	defw 2145
+	defw 2025
+	defw 1911
+	defw 1804
+	defw 1703
+	defw 1607
+	defw 1517
+	defw 1432
+	defw 1351
+	defw 1276
+	defw 1204
+	defw 1136
+	defw 1073
+	defw 1012
+	defw 956
+	defw 902
+	defw 851
+	defw 804
+	defw 758
+	defw 716
+	defw 676
+	defw 638
+	defw 602
+	defw 568
+	defw 536
+	defw 506
+	defw 478
+	defw 451
+	defw 426
+	defw 402
+	defw 379
+	defw 358
+	defw 338
+	defw 319
+	defw 301
+	defw 284
+	defw 268
+	defw 253
+	defw 239
+	defw 225
+	defw 213
+	defw 201
+	defw 190
+	defw 179
+	defw 169
+	defw 159
+	defw 150
+	defw 142
+	defw 134
+	defw 127
+	defw 119
+	defw 113
+	defw 106
+	defw 100
+	defw 95
+	defw 89
+	defw 84
+	defw 80
+	defw 75
+	defw 71
+	defw 67
+	defw 63
+	defw 60
+	defw 56
+	defw 53
+	defw 50
+	defw 47
+	defw 45
+	defw 42
+	defw 40
+	defw 38
+	defw 36
+	defw 34
+	defw 32
+	defw 30
+	defw 28
+	defw 27
+	defw 25
+	defw 24
+	defw 22
+	defw 21
+	defw 20
+	defw 19
+	defw 18
+	defw 17
+	defw 16
+	defw 15
+	defw 14
+	defw 13
+	defw 13
+	defw 12
+	defw 11
+	defw 11
+	defw 10
+	defw 9
+	defw 9
+	defw 8
+	defw 8
+	defw 7
+	defw 7
+	defw 7
+	defw 6
+	defw 6
+	defw 6
+	defw 5
+	defw 5
+	defw 5
+	defw 4
+	defw 4
+	defw 4
+	defw 4
+	defw 4
+	defw 3
+	defw 3
+	defw 3
+	defw 3
+	defw 3
+	defw 2
+ELSE
 	defw 6778
 	defw 6398
 	defw 6039
@@ -2503,6 +2636,7 @@ PLY_AKG_PERIODTABLE:
 	defw 5
 	defw 5
 	defw 4
+ENDIF
 
 public PLY_AKG_INIT
 public PLY_AKG_STOP

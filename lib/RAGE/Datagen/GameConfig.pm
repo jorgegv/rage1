@@ -27,7 +27,8 @@ package RAGE::Datagen::GameConfig;
 ##
 ## Exported: generate_game_functions, generate_game_areas, generate_h_header,
 ## generate_h_ending, generate_game_config, generate_misc_data,
-## generate_conditional_build_features, generate_configuration_values.
+## generate_conditional_build_features, generate_configuration_values,
+## cpc_sound_effects, cpc_sound_effect (#358).
 ## generate_single_game_area is module-private (only called by
 ## generate_game_areas).
 ##
@@ -45,7 +46,40 @@ our @EXPORT_OK = qw(
     generate_game_functions generate_game_areas generate_h_header
     generate_h_ending generate_game_config generate_misc_data
     generate_conditional_build_features generate_configuration_values
+    cpc_sound_effects cpc_sound_effect
 );
+
+# #358: the built-in AY effects of the SOUND events on the CPC, the values
+# SOUND_MAP takes; the engine defines them as audio_cpc_sfx_<name in lowercase>
+# (engine/src/audio_cpc_ay_sfx.c)
+my @cpc_sound_effects = qw( SHOT HIT BOOM JUMP ITEM BEEP NOPE ALARM );
+sub cpc_sound_effects { return @cpc_sound_effects; }
+
+# without a SOUND_MAP entry, the effect of a SOUND event is chosen by the kind
+# of z88dk beeper effect (BEEPFX_*) the event names on ZX; any other value
+# gets BEEP
+my @cpc_sound_defaults = (
+    [ qr/\ABEEPFX_(SHOT_\d+|ROBOBLIP)\z/				=> 'SHOT' ],
+    [ qr/\ABEEPFX_(HIT_\d+|CLANG|DROP_\d+)\z/			=> 'HIT' ],
+    [ qr/\ABEEPFX_(BOOM_\d+|JET_BURST|POWER_OFF|WATER_TAP)\z/	=> 'BOOM' ],
+    [ qr/\ABEEPFX_(JUMP_\d+|GULP|EAT)\z/				=> 'JUMP' ],
+    [ qr/\ABEEPFX_(ITEM_\d+|PICK|GRAB_\d+|SCORE|YEAH|UH_HUH)\z/	=> 'ITEM' ],
+    [ qr/\ABEEPFX_(NOPE|AWW)\z/					=> 'NOPE' ],
+    [ qr/\ABEEPFX_ALARM_\d+\z/					=> 'ALARM' ],
+);
+
+# cpc_sound_effect( $ctx, $event ): the CPC AY effect of SOUND event $event
+# (lowercase, as stored by the parser): its SOUND_MAP entry, or the default
+sub cpc_sound_effect {
+    my ( $ctx, $event ) = @_;
+    my $mapped = $ctx->{game_config}->{'sound_map'}{ $event };
+    return $mapped if defined( $mapped );
+    my $value = $ctx->{game_config}->{'sounds'}{ $event } // '';
+    foreach my $d ( @cpc_sound_defaults ) {
+        return $d->[1] if $value =~ $d->[0];
+    }
+    return 'BEEP';
+}
 
 sub generate_game_functions {
     my $ctx = shift;
@@ -164,8 +198,28 @@ sub generate_game_config {
     push @{ $ctx->{h_game_data_lines} }, sprintf( "#define DEFAULT_BG_ATTR ( %s )\n", $ctx->{game_config}->{'default_bg_attr'} );
 
     push @{ $ctx->{h_game_data_lines} }, "\n// sound effect constants\n";
-    foreach my $effect ( sort keys %{$ctx->{game_config}->{'sounds'}} ) {
-        push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s %s\n", uc( $effect ), $ctx->{game_config}->{'sounds'}{ $effect } );
+    my $platform = $ctx->{game_config}->{'platform'} // '';
+    if ( $platform eq 'cpc464' ) {
+        # #358: on the CPC a SOUND event is a built-in AY effect
+        # (engine/src/audio_cpc_ay_sfx.c), chosen by cpc_sound_effect
+        my %effect = map { $_ => lc( cpc_sound_effect( $ctx, $_ ) ) } keys %{$ctx->{game_config}->{'sounds'}};
+        foreach my $fx ( sort { $a cmp $b } keys %{ { map { $_ => 1 } values %effect } } ) {
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "extern const uint8_t audio_cpc_sfx_%s[];\n", $fx );
+        }
+        foreach my $event ( sort keys %effect ) {
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s ( (void *) audio_cpc_sfx_%s )\n", uc( $event ), $effect{ $event } );
+        }
+        add_build_feature( $ctx, 'AUDIO_SFX_BACKEND_CPC_SOUND' ) if scalar( keys %effect );
+    } elsif ( $platform =~ /^cpc/ ) {
+        # #358: no AY effects on cpc6128 yet (its ISR code placement is
+        # phase 5's): the SOUND events are silent there
+        foreach my $event ( sort keys %{$ctx->{game_config}->{'sounds'}} ) {
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s ( (void *) 0 )\n", uc( $event ) );
+        }
+    } else {
+        foreach my $effect ( sort keys %{$ctx->{game_config}->{'sounds'}} ) {
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s %s\n", uc( $effect ), $ctx->{game_config}->{'sounds'}{ $effect } );
+        }
     }
 
     # check maximum sprite usage
