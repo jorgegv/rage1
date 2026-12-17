@@ -48,9 +48,8 @@ use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 #
 # Dispatch keys:
 #   /^zx/   — route to existing RAGE::PNGFileUtils:: subs.
-#   /^cpc/  — CPC_MODE 1_MONO and 1: the ZX route.  Other modes: MONO colour mode,
-#             same route as ZX (shared 1bpp UDG bytes, §5.9); FULL-COLOR
-#             unsupported (die) since R10.
+#   /^cpc/  — CPC_MODE 1_MONO, 1 and 1_IMASK (#399), the only modes datagen
+#             accepts: the ZX route; FULL-COLOR unsupported (die) since R10.
 #   default — die: "Unknown platform '<name>'".
 sub dispatch_png_asset_handling {
     my ( $ctx, $platform, $fn, @args ) = @_;
@@ -66,7 +65,7 @@ sub dispatch_png_asset_handling {
     # by the mode 1 asset backend.  The mode is read here while the .gdata
     # files are parsed, maybe before an overlay sets it: both modes route
     # the same way, so that does not matter
-    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^1(_MONO)?$/ ) ) {
+    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^1(_MONO|_IMASK)?$/ ) ) {
         # ZX branch: thin pass-through to the PNG-utility subs
         # provided by RAGE::PNGFileUtils.  Note the module declares
         # no `package` of its own, so its subs are installed into
