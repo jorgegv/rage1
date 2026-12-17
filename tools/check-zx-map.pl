@@ -1,0 +1,103 @@
+#!/usr/bin/perl
+#
+# check-zx-map.pl: checks that the main binary of a ZX build ends below the
+# memory that the engine and the sprite library reserve above it (#386)
+#
+# Usage: check-zx-map.pl <main.map> <48|128> <sp1|jsp> <interrupts.c>
+#
+# The end of the main binary is the highest public __<section>_tail of the
+# map (code, data and bss).  It must not be above:
+#   - the sprite library's data: SP1, the lowest SP1V_* data address (z88dk's
+#     SP1 configuration, 0xD1ED today); JSP, the lowest of its tables
+#     (_jsp_rottbl, _jsp_btt, _jsp_dtt, _jsp_ftt, _jsp_bat; 0xE840 today);
+#   - 48K: the stack, CRT_STACK_SIZE bytes below REGISTER_SP (both in the map;
+#     on 128K the stack is below the program);
+#   - 48K: the IM 2 vector table, IV_ADDR in engine/src/interrupts.c: the one
+#     whose ISR_ADDR is REGISTER_SP, the stack top the build used (0xD000 with
+#     SP1, 0xE000 with JSP).
+# The same limits as B-07 (tests/lib/buildcheck.pl).  Exits 1 on any failure.
+
+use strict;
+use warnings;
+
+@ARGV == 4 and $ARGV[1] =~ /^(48|128)$/ and $ARGV[2] =~ /^(sp1|jsp)$/
+    or die "usage: $0 <main.map> <48|128> <sp1|jsp> <interrupts.c>\n";
+my ( $map_file, $target, $backend, $int_file ) = @ARGV;
+
+# name => [ { value, scope } ... ]; 16-bit values only
+my %map;
+open( my $fh, '<', $map_file ) or do { print "  ERROR: no map file $map_file\n"; exit 1 };
+while ( my $line = <$fh> ) {
+    next if $line !~ /^(\S+)\s*=\s*\$([0-9A-Fa-f]{1,4})\s*;\s*\w+\s*,\s*(\w*)/;
+    push @{ $map{ $1 } }, { value => hex( $2 ), scope => $3 };
+}
+close $fh;
+
+# value of a symbol: the public definition, else a unique local one
+sub sym {
+    my $name = shift;
+    my @all = @{ $map{ $name } // [] };
+    my @public = grep { $_->{'scope'} eq 'public' } @all;
+    return $public[0]{'value'} if @public;
+    my %values = map { $_->{'value'} => 1 } @all;
+    return ( keys %values == 1 ) ? $all[0]{'value'} : undef;
+}
+
+my @errors;
+my %limits;     # name => lowest address of a structure above the program
+
+my @tails = map { $_->{'value'} } map { grep { $_->{'scope'} eq 'public' } @{ $map{ $_ } } } grep { /^__\w+_tail$/ } keys %map;
+my ( $end ) = sort { $b <=> $a } @tails;
+push @errors, "no section tails (__*_tail) in $map_file" if not defined $end;
+
+my @data = $backend eq 'sp1'
+    ? map { "SP1V_$_" } qw( UPDATELISTH UPDATELISTT PIXELBUFFER ATTRBUFFER UPDATEARRAY TILEARRAY ROTTBL )
+    : qw( _jsp_rottbl _jsp_btt _jsp_dtt _jsp_ftt _jsp_bat );
+my @found = grep { defined } map { sym( $_ ) } @data;
+if ( @found ) {
+    ( $limits{ uc( $backend ) . ' data' } ) = sort { $a <=> $b } @found;
+} else {
+    push @errors, "no " . uc( $backend ) . " data symbols (" . join( ' ', @data ) . ") in $map_file";
+}
+
+if ( $target == 48 ) {
+    my $sp = sym( 'REGISTER_SP' );
+    my $stack = sym( 'CRT_STACK_SIZE' );
+    if ( not defined $sp or not defined $stack ) {
+        push @errors, "no REGISTER_SP or CRT_STACK_SIZE in $map_file";
+    } else {
+        $limits{ sprintf( 'the stack (%d bytes below $%04X)', $stack, $sp ) } = $sp - $stack;
+        my $src = '';
+        if ( open( my $ih, '<', $int_file ) ) {
+            local $/;
+            $src = <$ih>;
+            close $ih;
+        }
+        my $ptr = qr/\(\s*\(\s*unsigned char\s*\*\s*\)\s*(0x[0-9a-fA-F]+)\s*\)/;
+        my @iv  = $src =~ /^\s*#define\s+IV_ADDR\s+$ptr/mg;
+        my @isr = $src =~ /^\s*#define\s+ISR_ADDR\s+$ptr/mg;
+        my @match = grep { hex( $isr[ $_ ] ) == $sp } 0 .. $#isr;
+        if ( @iv != @isr or @match != 1 ) {
+            push @errors, sprintf( 'no unique 48K IV_ADDR/ISR_ADDR pair for the ISR at REGISTER_SP $%04X in %s', $sp, $int_file );
+        } else {
+            $limits{'the IM 2 vector table'} = hex( $iv[ $match[0] ] );
+        }
+    }
+}
+
+if ( not @errors ) {
+    foreach my $name ( sort { $limits{ $a } <=> $limits{ $b } } keys %limits ) {
+        push @errors, sprintf( 'the main binary ends at $%04X, %d bytes into %s at $%04X: reduce the program size',
+            $end, $end - $limits{ $name }, $name, $limits{ $name } )
+            if $end > $limits{ $name };
+    }
+}
+
+if ( @errors ) {
+    print "  ERROR: $_\n" foreach @errors;
+    exit 1;
+}
+my ( $top ) = sort { $limits{ $a } <=> $limits{ $b } } keys %limits;
+printf "  OK: the main binary ends at \$%04X, %d bytes free below %s at \$%04X\n",
+    $end, $limits{ $top } - $end, $top, $limits{ $top };
+exit 0;
