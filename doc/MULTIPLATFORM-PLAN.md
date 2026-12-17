@@ -483,7 +483,7 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [ ] 7.5 Asm versions of the hottest loops (collision check, animation tick, pixel-to-cell helpers), C version kept as fallback, each independently reviewed
 - [ ] 7.6 Existing hot-path asm reviewed
 - [ ] 7.7 Optimisation log; performance budgets re-recorded; owner checkpoint
-- [ ] 7.8 Follow-up (found by 3.6): CPC text costs about 1.9 ms per character; profile and fix the CPC text path (#379)
+- [ ] 7.8 Follow-up (found by 3.6): CPC text costs about 1.9 ms per character; profile and fix the CPC text path (#379); in progress during phase 4 (owner, 2026-12-17: visible in default_jsp)
 
 ### Phase 8: CPC loading and map F3 (owner, 2026-12-16: all three are done, D24)
 
