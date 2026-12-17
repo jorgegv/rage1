@@ -754,10 +754,11 @@ END_GAME_CONFIG
   datagen gives the BTiles and sprites. A ZX build checks the value (any
   other value fails it) but otherwise ignores it, so it can go in the shared
   `game_data/` or in a CPC overlay. Values:
-  * `1_MONO` (the default): mode 1 in two colours, drawn from the same 1 bpp
+  * `1_MONO`: mode 1 in two colours, drawn from the same 1 bpp
   cells as on the ZX: pen 0 the paper and pen 1 the ink of
   `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen.
-  * `1`: mode 1 in 4 colours (pens 0 to 3 of the palette, `CPC_PALETTE`).
+  * `1` (the default; `1_MONO` was, before #403): mode 1 in 4 colours
+  (pens 0 to 3 of the palette, `CPC_PALETTE`).
   The same `game_data` as on the ZX is drawn in colour: in each 8x8 cell
   of a BTile the ink pixels take the pen of the cell's ink, and the paper
   pixels the pen of its paper (with `COLOR MODE=MONO`, of

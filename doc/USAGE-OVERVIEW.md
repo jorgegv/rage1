@@ -263,10 +263,9 @@ RAGE1 also builds games for the Amstrad CPC 464 (64K). The engine, the
 `.gdata` files and most of the game code are shared with the ZX Spectrum;
 what differs goes in a per-platform overlay. On the CPC, sprites and tiles
 are drawn by the JSP library in video mode 1 (320x200), in two colours
-(`CPC_MODE 1_MONO`, the default) or four (`CPC_MODE 1`). The CPC 6128 with
+(`CPC_MODE 1_MONO`) or four (`CPC_MODE 1`, the default). The CPC 6128 with
 banking (`PLATFORM cpc6128`) is not supported yet (`make build` stops on
-it): it is phase 5 of
-[MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
+it): it is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
 
 ### Choosing the platform
 
@@ -362,7 +361,7 @@ that are CPC-only or work differently on the CPC:
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.
-- `CPC_MODE`: `1_MONO` (default) or `1`.
+- `CPC_MODE`: `1` (default) or `1_MONO`.
 - `DEFAULT_BG_ATTR`: in `1_MONO` its paper and ink are the two colours of
   the whole screen; in `1`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.

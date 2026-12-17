@@ -4,8 +4,9 @@
 #
 # The base fixture says ZX_TARGET 48; the CPC cases replace it with PLATFORM
 # cpc464 and GFX_BACKEND JSP (the CPC sprite engine, #391):
-#   -mode-default   a CPC game without CPC_MODE defines CPC_MODE_1_MONO
-#   -mode-1mono     CPC_MODE 1_MONO gives the same output as no CPC_MODE
+#   -mode-default   a CPC game without CPC_MODE defines CPC_MODE_1 and gives
+#                   the output of CPC_MODE 1 (4 colours; 1_MONO before #403)
+#   -mode-1mono     CPC_MODE 1_MONO defines CPC_MODE_1_MONO, not CPC_MODE_1
 #   -mode-bad       a CPC_MODE other than 1_MONO, 1 and 1_IMASK (T-datagen-24) fails
 #                   with file and line
 #   -mode-zx        CPC_MODE on a ZX game changes nothing
@@ -13,7 +14,7 @@
 #                   GFX_BACKEND JSP) but for features.h: the same 1 bpp BTile
 #                   and sprite cells (#343)
 #   -forced         -p cpc464 builds a PLATFORM zx48 game as if it said
-#                   PLATFORM cpc464 (#346)
+#                   PLATFORM cpc464 (#346), in CPC_MODE 1_MONO
 #   -forced-bad     -p cpc464 fails on a game with ZX_TARGET, not PLATFORM
 #   -platform       a CPC 464 game's features.h has PLATFORM_CPC464,
 #                   PLATFORM_CPC_FLAT and INPUT_BACKEND_CPC, and no ZX
@@ -58,12 +59,13 @@ sub run_ok {
     return $r;
 }
 
-my $cpc = run_ok( 'T-datagen-21-mode-default', game( 1 ) );
+# the CPC 1_MONO game, the base of most cases
+my $cpc = run_ok( 'T-datagen-21-mode-1mono', game( 1, 'CPC_MODE 1_MONO' ) );
 
 {
     my $name = 'T-datagen-21-forced';
     my $t = make_game();
-    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tzx48\n\tGFX_BACKEND\tJSP" );
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tzx48\n\tGFX_BACKEND\tJSP\n\tCPC_MODE\t1_MONO" );
     my $r = run_ok( $name, $t, platform => 'cpc464' );
     my $diff = gen_diff( $cpc->{gen}, $r->{gen} );
     ok( !defined( $diff ), "$name: same output as PLATFORM cpc464" ) or diag( $diff );
@@ -75,8 +77,11 @@ my $cpc = run_ok( 'T-datagen-21-mode-default', game( 1 ) );
     like( $r->{err}, qr{-p cpc464: the game must declare its platform with PLATFORM},
         'T-datagen-21-forced-bad: message says why' );
 }
-ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
-    'T-datagen-21-mode-default: features.h defines CPC_MODE_1_MONO' );
+{
+    my %f = map { $_ => 1 } @{ features( $cpc ) };
+    ok( $f{'CPC_MODE_1_MONO'} && !$f{'CPC_MODE_1'},
+        'T-datagen-21-mode-1mono: features.h defines CPC_MODE_1_MONO, not CPC_MODE_1' );
+}
 
 {
     my $name = 'T-datagen-21-platform';
@@ -97,10 +102,14 @@ ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
 }
 
 {
-    my $name = 'T-datagen-21-mode-1mono';
-    my $r = run_ok( $name, game( 1, 'CPC_MODE 1_MONO' ) );
-    my $diff = gen_diff( $cpc->{gen}, $r->{gen} );
-    ok( !defined( $diff ), "$name: same output as no CPC_MODE" ) or diag( $diff );
+    my $name = 'T-datagen-21-mode-default';
+    my $r = run_ok( $name, game( 1 ) );
+    my %f = map { $_ => 1 } @{ features( $r ) };
+    ok( $f{'CPC_MODE_1'} && !$f{'CPC_MODE_1_MONO'}, "$name: features.h defines CPC_MODE_1, not CPC_MODE_1_MONO" )
+        or diag( join( ' ', sort keys %f ) );
+    my $one = run_ok( "$name (CPC_MODE 1)", game( 1, 'CPC_MODE 1' ) );
+    my $diff = gen_diff( $one->{gen}, $r->{gen} );
+    ok( !defined( $diff ), "$name: same output as CPC_MODE 1" ) or diag( $diff );
 }
 
 {
