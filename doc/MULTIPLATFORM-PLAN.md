@@ -318,6 +318,8 @@ any of the four 16K pages of base RAM as the screen.
     upper part into place before switching the screen.
   - It has never been run.
 
+**Decision (owner, 2026-12-17, #406): map S.** The 5.1 spike ran it on an emulated 6128.
+
 Recommendation: decide between S and C with a spike at the start of phase 5
 (task 5.1), building the same banked smoke test both ways. Phases 1-4 do not
 depend on the choice. My expectation is that S is the better target, because
