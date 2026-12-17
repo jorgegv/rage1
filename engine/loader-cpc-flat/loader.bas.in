@@ -1,0 +1,11 @@
+; RAGE1 cpc-flat BASIC loader, for a game with SUBs (#364,
+; doc/SINGLE-USE-BLOBS.md).  tools/loadertool.pl numbers the lines that do
+; not start with ';' and writes them as an ASCII BASIC file, GAME on the
+; disc, so RUN"GAME. boots the game as it does a game without SUBs.
+; It keeps BASIC's variables below the SUBs (MEMORY), loads them all, runs
+; them in GAME_CONFIG order with the firmware alive (each returns with RET),
+; then RUNs the main binary MAIN, which AMSDOS loads over them as it loads
+; any game.  HIMEM is not restored: MEMORY fails there with "Memory full"
+; (the file buffers BASIC took), and RUN" of a binary does not need it.
+MEMORY @@SUB_MEMORY@@
+@@SUB_LOADS@@@@SUB_RUNS@@RUN"MAIN.

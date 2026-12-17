@@ -1,5 +1,8 @@
 # Memory Map
 
+This document is about the ZX Spectrum. The Amstrad CPC memory maps are in
+[CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md).
+
 For 48K mode games, the memory map is like this:
 
 ```
@@ -86,10 +89,12 @@ policy (see `doc/obsolete/multiplatform-plan/banking.md` §B3 for the long form)
   current `mmap.inc` and feed it to the toolchain via the new
   `tools/check_mmap_sections.sh --mmap <file>` argument (B3-3).
 
-- **Amstrad CPC** will get two variants in Phase B5: `mmap-cpc-flat.inc`
-  (CPC 464/664 — 64K flat) and `mmap-cpc-banked.inc` (CPC 6128 — Gate
-  Array banking). These files are not present yet; this section
-  documents the intent so the tool seam is in place.
+- **Amstrad CPC**: `mmap-cpc-flat.inc` (CPC 464/664, 64K flat) and
+  `mmap-cpc-banked.inc` (CPC 6128, Gate Array banking) exist, but the
+  cpc-flat build does not use its file: z88dk's `+cpc` startup keeps its
+  own section layout (`zpragma-cpc-flat.inc`), and the build checks the
+  link map with `tools/check-cpc-flat-map.sh` instead (see
+  [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
 
 The `--mmap` argument added to `tools/check_mmap_sections.sh` (B3-3) and
 the `--threshold` argument added to `tools/lowmemsym.pl` (B3-1, default

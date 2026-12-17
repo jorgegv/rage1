@@ -20,7 +20,7 @@
 # B-13), B-22 (-u, 128K only), B-02 and B-16a/b (-l; B-16a 128K only),
 # B-20 (-m, the output of `make mem`).  A cpc-flat build (CPC 464,
 # BUILD_FEATURE_PLATFORM_CPC_FLAT) gets B-02 (-l), B-20 (-m) and B-23 (its
-# link map against memory map F1) only.
+# link map against its memory map, F2 since #367) only.
 # Addresses and limits come from the map files, the generated files, game.tap
 # and etc/rage1-config.yml.  The only constants are the hardware ones: the 16K
 # bank size, the 0xC000 paging window and the 257-byte IM2 vector table.
@@ -905,7 +905,8 @@ exit( $failed ? 1 : 0 );
 
 ##
 ## cpc-flat builds (CPC 464, #348): B-02 (-l); B-23, the link map against
-## memory map F1 (etc/rage1-config.yml, memory_map.cpc_flat), checked by
+## its memory map (etc/rage1-config.yml, memory_map.cpc_flat: map F2 since
+## #367), checked by
 ## tools/check-cpc-flat-map.sh as the build's section-check-cpc does; B-20
 ## (-m): the report of tools/mem-summary-cpc464.sh, its header, its code row
 ## at __CODE_head and its jspdata row at REGISTER_SP (main.map), none in a

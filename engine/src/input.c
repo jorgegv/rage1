@@ -55,10 +55,9 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
-// ASCII <-> cpct_keyID lookup table, shared by input_lookup_key() (ASCII ->
-// keyID, used by key-redefine) and input_inkey() (keyID ->
-// ASCII).  Only the characters RAGE1's defaults / menus need are mapped; any
-// other key resolves to keyID 0 / ASCII 0.  keyID values come from cpctelera
+// ASCII -> cpct_keyID lookup table for input_lookup_key().  Only the
+// characters RAGE1's defaults / menus need are mapped; any other character
+// resolves to keyID 0.  keyID values come from cpctelera
 // keyboard.h (mirrored as CPC_Key_* in rage1/input_cpc.h).
 struct cpc_ascii_keyid_s {
     uint8_t          ascii;
@@ -117,8 +116,8 @@ input_state_t input_state_read( uint8_t type, input_udk_t *udk ) {
 }
 
 // Walk the freshly-scanned status buffer for the first pressed key and return
-// its cpct_keyID ( line | (mask << 8) ), or 0 if none is pressed.  Shared by
-// input_capture_scancode() (blocking) and input_inkey() (non-blocking).
+// its cpct_keyID ( line | (mask << 8) ), or 0 if none is pressed.  Used by
+// input_capture_scancode().
 static input_scancode_t cpc_first_pressed_keyid( void ) {
     uint8_t line;
     for ( line = 0; line < 10; line++ ) {
@@ -179,42 +178,6 @@ void input_wait_nokey( void ) {
     do {
         cpct_scanKeyboard_f();
     } while ( cpct_isAnyKeyPressed_f() );
-}
-
-// ASCII of the single key currently down (0 if none, unmapped, OR ambiguous).
-// Matches z88dk's in_inkey() semantics: returns 0 when MORE THAN ONE key is
-// pressed.  Counts pressed bits across the whole buffer; only when exactly one
-// is down do we reverse-map its keyID through the ASCII<->keyID table.
-uint16_t input_inkey( void ) {
-    input_scancode_t keyid;
-    uint8_t line, pressed;
-    uint8_t i;
-
-    cpct_scanKeyboard();
-
-    // bail out as soon as a second pressed key is seen (ambiguous -> 0)
-    pressed = 0;
-    for ( line = 0; line < 10; line++ ) {
-        uint8_t status = cpct_keyboardStatusBuffer[ line ];
-        if ( status != 0xFF ) {
-            uint8_t mask = 0x01;
-            uint8_t b;
-            for ( b = 0; b < 8; b++ ) {
-                if ( ( status & mask ) == 0 )
-                    if ( ++pressed > 1 )
-                        return 0;
-                mask <<= 1;
-            }
-        }
-    }
-    if ( pressed == 0 )
-        return 0;
-
-    keyid = cpc_first_pressed_keyid();      // exactly one bit set -> the key
-    for ( i = 0; i < CPC_ASCII_KEYID_TABLE_SIZE; i++ )
-        if ( cpc_ascii_keyid_table[ i ].keyid == keyid )
-            return (uint16_t) cpc_ascii_keyid_table[ i ].ascii;
-    return 0;
 }
 
 // ASCII -> backend scancode (cpct_keyID) for udk population / key-redefine.

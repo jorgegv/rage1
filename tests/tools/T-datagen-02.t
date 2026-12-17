@@ -7,7 +7,9 @@
 # that set.  The dependency rules are rows too: CRUMBS removes
 # BTILE_2BIT_TYPE_MAP, a 48K target replaces CODESETS with CODESETS_48.  The
 # last case checks that a 128K game forced to 48K (-t 48) maps its dataset
-# and codeset assets to the home bank.
+# and codeset assets to the home bank. A TRACKER on 48K (an AY add-on, #107)
+# gets the ZX AY music backend, and its songs and songs table go to
+# generated/banked/common/, which the 48K build links into the main binary.
 #
 # Every ZX game also gets the platform and backend features (PLATFORM_ZX48/128,
 # GFX_BACKEND_SP1/JSP, INPUT_BACKEND_ZX, AUDIO_SFX_BACKEND_ZX_BEEPER; with a
@@ -102,6 +104,14 @@ my @rows = (
               gc( $_[0], 'TRACKER TYPE=vortex2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.pt3' ) },
         [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_VORTEX2',
             'AUDIO_MUSIC', 'AUDIO_MUSIC_VORTEX2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
+    [ 'TRACKER arkos2 FX_CHANNEL (48K, #107)',
+        sub { $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' ) },
+        [ 'TRACKER', 'TRACKER_ARKOS2', 'TRACKER_SOUNDFX',
+            'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY', 'AUDIO_SFX_TRACKER', 'AUDIO_SFX_BACKEND_ZX_AY' ], [] ],
+    [ 'TRACKER vortex2 (48K, #107)',
+        sub { write_file( $_[0], 'music/song.pt3', 'PT3' );
+              gc( $_[0], 'TRACKER TYPE=vortex2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.pt3' ) },
+        [ 'TRACKER', 'TRACKER_VORTEX2', 'AUDIO_MUSIC', 'AUDIO_MUSIC_VORTEX2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [] ],
     [ 'GAME_FUNCTION in home (128K)', sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu' ) },
         [ 'ZX_TARGET_128', 'PLATFORM_ZX128' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'GAME_FUNCTION CODESET=0 (128K)', sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) },
@@ -152,6 +162,31 @@ for my $row ( @rows ) {
         'forced 48K: all_codeset_assets in game_data.c points at the home data' );
     like( $c, qr/^uint8_t blob\[ 4 \] = \{\n\t0x61, 0x62, 0x63, 0x64\n\};$/m, 'forced 48K: codeset binary data in game_data.c' );
     like( $c, qr/^struct map_screen_s all_screens\[ 2 \] = \{$/m, 'forced 48K: both screens in the home bank' );
+}
+
+# a TRACKER on 48K (#107): the player is resident, so the songs table and the
+# songs go to generated/banked/common/ (linked into the 48K main binary), not
+# to banked/128
+{
+    my $tmp = make_game();
+    $song->( $tmp );
+    gc( $tmp, 'TRACKER TYPE=arkos2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'TRACKER 48K: datagen exits 0' ) or diag( $res->{err} );
+    is_deeply( [ grep { m{^banked/} } @{ gen_files( $res->{gen} ) } ],
+        [ 'banked/common/game_data_tracker_zx48.c', 'banked/common/song.asm' ],
+        'TRACKER 48K: songs table and song in banked/common, nothing in banked/128' );
+    like( slurp( "$res->{gen}/banked/common/game_data_tracker_zx48.c" ), qr/^uint8_t \*all_songs\[ 1 \] = \{\n\t&tracker_song_s\[0\],\n\};$/m,
+        'TRACKER 48K: songs table' );
+
+    $tmp = make_game();
+    write_file( $tmp, 'music/song.pt3', 'PT3' );
+    gc( $tmp, 'TRACKER TYPE=vortex2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.pt3' );
+    $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'TRACKER vortex2 48K: datagen exits 0' ) or diag( $res->{err} );
+    is_deeply( [ grep { m{^banked/} } @{ gen_files( $res->{gen} ) } ],
+        [ 'banked/common/game_data_tracker_zx48.c', 'banked/common/song.pt3', 'banked/common/vortex2_song_tracker_song_s.asm' ],
+        'TRACKER vortex2 48K: songs table, song and its asm shim in banked/common' );
 }
 
 done_testing();

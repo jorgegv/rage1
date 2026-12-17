@@ -1,0 +1,8 @@
+// The CPC 464 build of mapgen (#364): the shared game_data, built with
+// "make build target_game=games/mapgen PLATFORM=cpc464"; this overlay only
+// adds the CPC settings: JSP, the only graphics engine on the CPC, in mode 1
+// with two colours
+PATCH_GAME_CONFIG
+	GFX_BACKEND	JSP
+	CPC_MODE	1_MONO
+END_GAME_CONFIG

@@ -50,10 +50,13 @@ TARGET_GAME		:= $(if $(target_game),$(target_game),$(DEFAULT_TARGET_GAME))
 # gfx backend selection: read from game config .gdata (same pattern as ZX_TARGET)
 # Accepts both the new GFX_BACKEND keyword and the legacy SPRITE_ENGINE alias
 # (silent, indefinite — per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
-# Defaults to 'sp1' when not specified.
-BUILD_GFX_BACKEND	:= $(shell grep -E '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
-			   $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null | \
-			   grep -vP '^\s*//' | head -1 | awk '{print tolower($$2)}')
+# Defaults to 'sp1' when not specified.  A PATCH_GAME_CONFIG of a platform
+# overlay may set it too (#364: games/minimal on cpc464), and wins, as it
+# does in datagen: patches are read last
+BUILD_GFX_BACKEND	:= $(shell grep -hE '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
+			   $(BUILD_DIR)/game_data/game_config/*.gdata \
+			   $(BUILD_DIR)/game_data/patches/game_config/*.gdata 2>/dev/null | \
+			   grep -vP '^\s*//' | tail -1 | awk '{print tolower($$2)}')
 BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),sp1)
 
 # Main sources and objs (the ZX list: the CPC Makefiles reassign CSRC/ASMSRC
@@ -80,8 +83,14 @@ CODESET_MAXSIZE		= 16384
 BANKED_CODE_DIR			= $(ENGINE_DIR)/banked_code
 BANKED_CODE_DIR_COMMON		= $(BANKED_CODE_DIR)/common
 BANKED_CODE_DIR_128		= $(BANKED_CODE_DIR)/128
+# #107: the ZX AY tracker (music) code, banked on 128K and resident on 48K
+# (Makefile-zx48 adds it to the main binary). On 128K it is linked between the
+# generated 128 sources and engine/banked_code/128, where it was before it
+# moved here, so the 128K banked code keeps its layout.
+BANKED_CODE_DIR_AUDIO		= $(BANKED_CODE_DIR)/audio
+BANKED_CODE_CSRC_AUDIO		= $(wildcard $(BANKED_CODE_DIR_AUDIO)/*.c )
 BANKED_CODE_ASMSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.asm ) $(wildcard $(BANKED_CODE_DIR_128)/*.asm )
-BANKED_CODE_CSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.c )   $(wildcard $(BANKED_CODE_DIR_128)/*.c )
+BANKED_CODE_CSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.c )   $(BANKED_CODE_CSRC_AUDIO) $(wildcard $(BANKED_CODE_DIR_128)/*.c )
 BANKED_CODE_SRC_128		= $(BANKED_CODE_ASMSRC_128) $(BANKED_CODE_CSRC_128)
 BANKED_CODE_OBJS_128		= $(BANKED_CODE_ASMSRC_128:.asm=.o) $(BANKED_CODE_CSRC_128:.c=.o)
 BANKED_CODE_ASMSRC_COMMON	= $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm ) $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.asm )

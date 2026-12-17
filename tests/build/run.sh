@@ -12,7 +12,7 @@
 #                   the CPC builds of CPC_GAMES: make build
 #                   target_game=games/<game> PLATFORM=<platform> (the game
 #                   with its <platform>/ overlay; #348); buildcheck.pl gives
-#                   them B-02, B-20 and B-23 (link map against memory map F1)
+#                   them B-02, B-20 and B-23 (link map against memory map F2, #367)
 #   <game>@release  minimal and default staged without the DEBUG_AREA line
 #   <game>@noweapon default (SP1) and default_jsp (JSP), 128K, staged without
 #                   the hero's BULLET line (D-52, #193: they must link)
@@ -622,8 +622,6 @@ mkdir -p "$RESULTS/invalid"
 : >"$RESULTS/invalid/build.cases"
 tb_invalid B-03@engine minimal 's/^([[:space:]]*PLATFORM[[:space:]]+zx48)$/\1\n\tSPRITE_ENGINE\tFOO/' build \
     "SPRITE_ENGINE: .*must be 'SP1' or 'JSP'"
-tb_invalid B-03@tracker48 vortex2 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\148/' build \
-    'TRACKER: must be used together with ZX_TARGET = 128'
 tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\148/' build \
     'SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games'
 tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' build \

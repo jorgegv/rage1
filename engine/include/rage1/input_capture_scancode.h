@@ -52,21 +52,10 @@ check_row:
 
     ; ...until one key is pressed
 got_key:
-    ld c,a			; C = key pressed
+    ld l,(hl)			; L = row port value (HL points at its entry)
 
-    ld a,8
-    sub b			; A = index in row table ( 8 - counter )
-
-    ld hl,_kbd_row_ports	; search the row port table
-    ld b,a			; B = index in row table
-search_loop:
-    inc hl
-    djnz search_loop
-    ld l,(hl)			; L = row port value
-
-    ld a,c			; negate the key press value
-    cpl				; the library expects it
-    and 0x1f
+    cpl				; negate the key press value
+    and 0x1f			; the library expects it
     ld h,a    			; H = key pressed
 
     ; return HL = krepress scancode

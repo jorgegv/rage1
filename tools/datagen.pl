@@ -96,6 +96,9 @@ my $c_file_banked_data_128	= 'banked/128/game_data_128.c';
 # in a top-level generated C file (picked up by the cpc-flat $(GENERATED_DIR)/*.c
 # glob) instead of banked/128/game_data_128.c.
 my $c_file_tracker_cpc		= 'game_data_tracker_cpc.c';
+# #107: on ZX 48K the tracker data is resident; banked/common is linked into
+# the 48K main binary.
+my $c_file_tracker_zx48		= 'banked/common/game_data_tracker_zx48.c';
 
 # global directories ($build_dir is a $ctx field; see the context block below)
 my $output_dest_dir;
@@ -547,6 +550,14 @@ sub output_game_data {
         close $output_fh;
     }
 
+    # #107: output generated tracker data for ZX 48K (resident player)
+    if ( scalar( @{ $ctx->{c_tracker_zx48_lines} } ) ) {
+        open( $output_fh, ">:encoding(UTF-8)", $c_file_tracker_zx48 ) or
+            die "Could not open $c_file_tracker_zx48 for writing\n";
+        print $output_fh join( "", @{ $ctx->{c_tracker_zx48_lines} } );
+        close $output_fh;
+    }
+
 
     # output game_data.h file
     open( $output_fh, ">:encoding(UTF-8)", $h_file_game_data ) or
@@ -579,8 +590,7 @@ sub output_game_data {
 # mangling needed for build features that need/exclude others, etc.
 # AU4-3: derive CPC audio backend macros (Phase AU4 of
 # doc/obsolete/multiplatform-plan/audio.md). CPC has only the AY backend (no
-# beeper). On CPC, Arkos2 is the only tracker — vortex2 is a ZX-only
-# tracker and is rejected at validation time (check_game_config_is_valid).
+# beeper). Both trackers, Arkos2 and Vortex2 (#360), play on the CPC AY.
 #
 #   PLATFORM cpc464 + TRACKER            -> MUSIC: CPC_AY
 #                                          (+ CPC_AY SFX if FX_CHANNEL set)
@@ -650,6 +660,7 @@ if ( defined( $opt_d ) ) {
     $h_file_build_features	= "$opt_d/$h_file_build_features";
     $c_file_banked_data_128	=  "$opt_d/$c_file_banked_data_128";
     $c_file_tracker_cpc		=  "$opt_d/$c_file_tracker_cpc";
+    $c_file_tracker_zx48		=  "$opt_d/$c_file_tracker_zx48";
     $dump_file = "$opt_d/$dump_file";
     $output_dest_dir = $opt_d;
 }
@@ -728,8 +739,7 @@ if ( $is_cpc_platform and not $has_screens ) {
     # fix_feature_dependencies, where the CPC-audio validation and macro
     # derivation live. Run the config-level (screen-independent) parts here so
     # they are not dead code on screen-less CPC games (every CPC game today):
-    #   - check_game_config_is_valid: tracker validation incl. the
-    #     vortex2-on-CPC rejection. It only inspects $game_config (no screens/
+    #   - check_game_config_is_valid: tracker validation. It only inspects $game_config (no screens/
     #     hero/btiles), so it runs cleanly on a bare skeleton. The screen-
     #     dependent checks in run_consistency_checks are deliberately NOT run.
     #   - derive_cpc_audio_backend_features: emits AUDIO_*_BACKEND_CPC_AY.

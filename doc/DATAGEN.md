@@ -708,11 +708,21 @@ END_GAME_CONFIG
 
 * `NAME`: the name of the game (Imagine :-)
 
-* `PLATFORM`: set this to `zx48` or `zx128` to compile for those ZX Spectrum
-  models. `zx128` mode includes automatic memory banking of assets. This is
-  the preferred multiplatform directive (added in the cross-platform
-  refactor); accepted values will be extended in later phases (Phase A5
-  introduces CPC values).
+* `PLATFORM`: the machine the game is built for: `zx48` or `zx128` (ZX
+  Spectrum 48K or 128K; `zx128` includes automatic memory banking of
+  assets), `cpc464` (Amstrad CPC 464, 64K, no banking; the same build boots
+  on a 6128) or `cpc6128` (CPC 6128 with banking: not supported yet, only
+  RAGE1's test builds use it, with `make build-cpc6128`). Any other value
+  is an error. `make build` builds the
+  platform of the first `PLATFORM` line in `game_data/game_config/*.gdata`;
+  `make build PLATFORM=<platform>` builds another one, if the game has an
+  overlay for it (`<game>/<platform>/game_data/`, see below; without one
+  the build stops). A game built for a CPC platform must declare its
+  platform with `PLATFORM`, not with `ZX_TARGET`. On a CPC platform the
+  sprite engine must be JSP (`SPRITE_ENGINE`), and the settings `CPC_MODE`,
+  `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_SCREEN_POSITION` below apply.
+  See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
+  CPC".
 
   **Per-platform sibling overlay tree** (added in Phase A2 — see
   `doc/obsolete/multiplatform-plan/assets.md`): a game can ship an optional
@@ -723,7 +733,14 @@ END_GAME_CONFIG
   files at the same relative path get shadowed). Combine with the
   generalised `PATCH_*` directives (see the "Generalised PATCH
   directives" section below) for surgical-merge semantics — the
-  overlay restates only what changes.
+  overlay restates only what changes. The overlay of the platform being
+  built is used whether that platform is the declared one or one given with
+  `make build PLATFORM=<platform>`; the second case needs the overlay's
+  `game_data/` directory, a `game_src/` alone is not enough. Example:
+  `games/minimal_jsp/cpc464/game_data/patches/game_config/cpc464.gdata`
+  adds `CPC_MODE 1_MONO` to the ZX game `minimal_jsp`, and the
+  `cpc464/game_src/menu_controllers.h` of `games/default_jsp` replaces the
+  ZX joystick options of its menu with the CPC ones.
 
 * `ZX_TARGET`: **permanent silent alias** for `PLATFORM`; one of the two is
   mandatory, a game without either is a build error. `ZX_TARGET` accepts `48` or
@@ -816,6 +833,8 @@ END_GAME_CONFIG
 
 * `SPRITE_ENGINE`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
+  `GFX_BACKEND` is another name for it. SP1 is ZX only: a CPC game must say
+  `JSP`, on every CPC platform (nothing sets it for you).
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
   the heap; JSP takes them from a fixed pool of `GFX_JSP_MAX_SPRITES`
   sprites, which datagen sizes as the most enemies on one screen + the
@@ -842,6 +861,9 @@ END_GAME_CONFIG
   * `WAIT_ANY_KEY`: (optional) if set to 1, the game will stop just after
   loading and wait for a keypress (so that the loading screen can be enjoyed
   :-) ). If not set or set to 0, game will start right after loading.
+
+  The loading screen is ZX only: the CPC loads no loading screen yet (task
+  8.2 of `doc/MULTIPLATFORM-PLAN.md`, #381).
 
 * `COLOR`: (optional) specify is the game map is monochrome or has color
   attributes (btiles in monochrome maps are drawn with a single attribute,
@@ -880,6 +902,51 @@ END_GAME_CONFIG
   * `GAME_WON`: game is ended successfully
   * `GAME_OVER`: game is over because lives=0
 
+* `SOUND_MAP`: (optional, CPC only; ZX builds ignore it) the AY effect a
+  `SOUND` event plays on the Amstrad CPC, which has no beeper. Arguments are
+  `EVENT=EFFECT` pairs, one or more per line, e.g. `SOUND_MAP
+  GAME_OVER=NOPE BULLET_SHOT=SHOT`. `EFFECT` is one of the built-in effects
+  (engine/src/audio_cpc_ay_sfx.c):
+  * `SHOT`: a falling tone over noise
+  * `HIT`: a short noise burst
+  * `BOOM`: a long, low noise burst
+  * `JUMP`: a rising tone
+  * `ITEM`: a short, high rising tone
+  * `BEEP`: a short beep
+  * `NOPE`: a falling low tone
+  * `ALARM`: a long, slowly falling tone
+
+  A `SOUND` event without a `SOUND_MAP` entry plays the effect of the kind
+  of beeper effect it names: `BEEPFX_SHOT_*` and `BEEPFX_ROBOBLIP` play
+  `SHOT`; `BEEPFX_HIT_*`, `BEEPFX_CLANG` and `BEEPFX_DROP_*` `HIT`;
+  `BEEPFX_BOOM_*`, `BEEPFX_JET_BURST`, `BEEPFX_POWER_OFF` and
+  `BEEPFX_WATER_TAP` `BOOM`; `BEEPFX_JUMP_*`, `BEEPFX_GULP` and `BEEPFX_EAT`
+  `JUMP`; `BEEPFX_ITEM_*`, `BEEPFX_PICK`, `BEEPFX_GRAB_*`, `BEEPFX_SCORE`,
+  `BEEPFX_YEAH` and `BEEPFX_UH_HUH` `ITEM`; `BEEPFX_NOPE` and `BEEPFX_AWW`
+  `NOPE`; `BEEPFX_ALARM_*` `ALARM`; any other value `BEEP`. So a game made
+  for the ZX plays sensible effects on the CPC with no `SOUND_MAP`; give one
+  only to change some. It usually goes in a `PATCH_GAME_CONFIG` of the CPC
+  overlay:
+
+  ```
+  // games/<game>/cpc464/game_data/patches/game_config/cpc_sound.gdata
+  PATCH_GAME_CONFIG
+	SOUND_MAP	GAME_OVER=NOPE
+  END_GAME_CONFIG
+  ```
+
+  On the CPC, `SOUND_<EVENT>` is a pointer to the effect, and the engine's
+  `audio_sfx_beeper_request()` / `audio_sfx_beeper_play()` (the `PLAY_SOUND`
+  flow action, game code) play it on AY channel C, from the 50 Hz
+  interrupt: unlike the beeper, it does not stop the game while it plays,
+  and a new effect cuts the one playing. With tracker music, the effect
+  takes channel C (and the noise generator, if it uses noise) while it
+  plays. Game code that calls z88dk's `bit_beepfx()` directly does not build
+  for the CPC: call `audio_sfx_beeper_play()` instead. A `SOUND_MAP` entry
+  for an event with no `SOUND`, or an effect that is not one of the above,
+  is an error (on ZX too). On `cpc6128` the `SOUND` events are silent for
+  now.
+
 * `GAME_FUNCTION`: defines a special game function. These
   functions must be included in sources under `game_src` directory. All
   these functions take and return no arguments, and must work over the
@@ -894,7 +961,16 @@ END_GAME_CONFIG
       ZX its body is not linked into every game: include
       `rage1/input_capture_scancode.h` from exactly one `game_src` file (as
       `games/default/game_src/kbd.c` does). This replaces the former
-      per-game `kbd.c` helper `capture_key_scancode()`.
+      per-game `kbd.c` helper `capture_key_scancode()`. Wait for the key's
+      release (`input_wait_nokey()`) before capturing the next one, as
+      `default` does (#357): otherwise a key still held is captured again,
+      which on CPC (no blocking sound effect) is the normal case. The
+      controller types are per platform: `CTRL_TYPE_KEYBOARD` everywhere,
+      `CTRL_TYPE_KEMPSTON` and `CTRL_TYPE_SINCLAIR1` on ZX only,
+      `CTRL_TYPE_JOY0` and `CTRL_TYPE_JOY1` (the CPC's two joysticks) on
+      CPC only; a menu that names a type its platform does not have does
+      not compile (see "Building for the Amstrad CPC" in
+      [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md)).
     * `INTRO`: intro screen, shown just after the menu and before beginning
     gameplay
     * `GAME_END`: this function will run when the game is ended successfully,
@@ -916,8 +992,8 @@ END_GAME_CONFIG
     and for a function in CODESET N all the files in `game_src/codeset_N`
     (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside. If not
-    specified, or we are compiling for 48K model, all GAME_FUNCTIONs will go
-    into lowmem area.  The value must be `home` or a valid CODESET number;
+    specified, or we are compiling for 48K model or for `cpc464` (no banks,
+    #365), all GAME_FUNCTIONs will go into lowmem area.  The value must be `home` or a valid CODESET number;
     any other value is an error
 
 * `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`:
@@ -991,7 +1067,18 @@ including different data pieces.  Arguments:
 
 * `TRACKER`: enables a music tracker in your game.  Currently Arkos 2 and
   Vortex trackers are supported, but other trackers can be easily integrated
-  (open an issue if you need another one!).  Arguments:
+  (open an issue if you need another one!).  It can be used on a 128K game
+  and on a 48K game: a 48K Spectrum plays the music only with an external
+  AY interface on the same ports as the 128K's internal AY (0xFFFD and
+  0xBFFD).  On 128K the player and the songs are in banked memory; on 48K
+  they are resident, in the main binary, so they take that much less free
+  memory (`make mem` shows it).  On the Amstrad CPC (`cpc464`) both trackers
+  play on the CPC's AY, which is driven through the 8255 PPI (Vortex2 since
+  #360).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
+  player uses note periods for the CPC's clock (see `TRACKER_SONG`); the
+  Vortex2 player writes the tone, noise and envelope periods as the ZX
+  version does, so on the CPC Vortex2 songs play lower (about 10 semitones)
+  and their hardware envelopes slower.  Arguments:
   * `TYPE`: (optional) currently only `arkos2` value is supported, and
     specified by default
   * `IN_GAME_SONG`: (optional) the song that will be played during the game.
@@ -1009,6 +1096,13 @@ including different data pieces.  Arguments:
   * `NAME`: the name of the song. It must be a valid C identifier (in short:
   letters, numbers and `_`)
   * `FILE`: the path of the song file
+
+  On the Amstrad CPC the same Arkos 2 song plays with the note periods of
+  the CPC's 1 MHz PSG clock, so its notes sound as on the ZX; its pitch
+  effects (slides, vibrato) are period offsets and come out about 1.77 times
+  wider. `tools/ay-music-check.sh <song.asm>` checks a song: the note
+  period table of each machine, and the AY register writes of the CPC
+  player against the ZX one, frame by frame (under `z88dk-ticks`).
 
 * `TRACKER_FXTABLE`: specifies a tracker sound effects table to be used for
   the game, in Arkos 2 format (`.aks`). Again, make sure you configure
@@ -1045,6 +1139,9 @@ including different data pieces.  Arguments:
     '$' prefixes
   * SUBs loaded at addresses below 0xC000 are only allowed in 128K mode. 
     SUBs at that address or above are allowed in both 48K and 128K modes.
+  * On the CPC 464 a SUB may be loaded anywhere in `0x1400-0xA67B`, runs
+    where it is loaded and cannot be compressed: see "SUBs on the CPC 464"
+    in [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
 
 ## Internals: per-platform PNG asset dispatcher
 

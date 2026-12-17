@@ -75,8 +75,8 @@ while ( $f < $end ) {
     my $fire = ( rnd( 4 ) == 0 );
     my $menu = ( rnd( 16 ) == 0 ) ? $menu_keys[ rnd( 3 ) ] : '';
     my $hold = ( rnd( 4 ) == 0 ) ? 25 + rnd( 76 ) : 1 + rnd( 24 );
-    # a menu key is pressed alone: the menus read it with in_inkey(), which
-    # sees no key while several are down
+    # a menu key is pressed alone: the menus read it with
+    # input_capture_scancode(), which returns the first row with a key down
     if ( $menu ne '' ) { $dir = ''; $fire = 0; }
 
     my %want;
