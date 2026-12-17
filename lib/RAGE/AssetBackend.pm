@@ -32,7 +32,8 @@ use RAGE::AssetBackend::CPCMode1;
 # -> backend object.  CPC_MODE 1_MONO (#343) draws the ZX 1 bpp cells on
 # mode 1, so it gets the ZX backend; any other CPC mode gets the mode 1
 # backend, which packs the pens of the game's colours when given them
-# (RAGE::Datagen::CpcColours, CPC_MODE 1, #352).
+# (RAGE::Datagen::CpcColours, CPC_MODE 1, #352), and graph-only sprites in
+# CPC_MODE 1_IMASK (#399).
 sub create {
     my ( $class, %opt ) = @_;
     my $platform = $opt{'platform'} || 'zx';

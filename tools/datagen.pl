@@ -193,7 +193,7 @@ sub asset_backend {
               || is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' )
               || is_build_feature_enabled( $ctx, 'PLATFORM_CPC6128' );
     $_asset_backend = RAGE::AssetBackend->create( platform => $is_cpc ? 'cpc' : 'zx', cpc_mode => cpc_mode( $ctx ),
-        ( $is_cpc and cpc_mode( $ctx ) eq '1' ) ? ( colours => cpc_colours( $ctx ) ) : () );
+        ( $is_cpc and cpc_mode( $ctx ) =~ /^1(_IMASK)?$/ ) ? ( colours => cpc_colours( $ctx ) ) : () );
     return $_asset_backend;
 }
 

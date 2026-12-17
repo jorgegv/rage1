@@ -1022,11 +1022,12 @@ sub read_input_data {
                 # which selects JSP's mode flag and datagen's cell format on a
                 # CPC platform (1_MONO when not given, BuildFeatures::cpc_mode);
                 # ignored on ZX.  1_MONO: mode 1 in two colours, drawn from
-                # the ZX 1 bpp cells; 1: mode 1 in 4 colours (#352)
+                # the ZX 1 bpp cells; 1: mode 1 in 4 colours (#352); 1_IMASK:
+                # 1 with graph-only sprites, pen 0 transparent (#399)
                 if ( $line =~ /^CPC_MODE\s+(\w+)$/ ) {
                     my $mode = uc( $1 );
-                    if ( $mode ne '1_MONO' and $mode ne '1' ) {
-                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO or 1\n";
+                    if ( $mode ne '1_MONO' and $mode ne '1' and $mode ne '1_IMASK' ) {
+                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO, 1 or 1_IMASK\n";
                     }
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;

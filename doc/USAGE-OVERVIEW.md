@@ -290,7 +290,7 @@ banking (`PLATFORM cpc6128`) is not supported yet: it is phase 5 of
   compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
   is its 48K-style variant (decision D14): no banking, all its screens in
   one resident dataset, its codeset functions and its music in the main
-  program, nothing trimmed. `minimal`, `mapgen` and `sub_bufs_48` also
+  program, nothing trimmed; in 4 colours, `CPC_MODE 1_IMASK` (#399). `minimal`, `mapgen` and `sub_bufs_48` also
   build for the CPC 464 through their `cpc464/` overlays (`sub_bufs_48`
   with a CPC SUB of its own).
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
@@ -406,7 +406,7 @@ that are CPC-only or work differently on the CPC:
 What datagen rejects:
 
 - On every platform, a wrong value of a CPC setting: a `CPC_MODE` other
-  than `1_MONO` or `1`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
+  than `1_MONO`, `1` or `1_IMASK`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
   26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.

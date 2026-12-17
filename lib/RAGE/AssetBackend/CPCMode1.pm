@@ -105,6 +105,8 @@ sub _collapse {
 # is packed independently (column-major, mask2 interleaved, 8 transparent
 # pre-rows + 8-line inter-column gap = the RAGE1/JSP sub-cell-Y layout); the
 # frame pointer points PAST the pre-rows (at the body), like gfxgen.pl's label.
+# CPC_MODE 1_IMASK (#399): graph bytes only, as gfxgen.pl --gfx-type
+# sprite_imask packs them: JSP draws pen 0 transparent, the mask is not used.
 sub sprite_frame_data {
     my ( $self, $sprite ) = @_;
     my $rows   = $sprite->{'rows'};
@@ -114,9 +116,11 @@ sub sprite_frame_data {
     my $colours = $self->{'colours'};
     _check_cpc_png( $sprite, 'Sprite' ) if $colours and $sprite->{'cpc_png'};
 
+    my $imask = ( ( $self->{'cpc_mode'} // '' ) eq '1_IMASK' );
+
     my @data;
     my @frame_offsets;
-    my $pre_bytes = 8 * 2;   # 8 transparent pre-rows, 2 bytes/line (mask2)
+    my $pre_bytes = 8 * ( $imask ? 1 : 2 );   # 8 transparent pre-rows, 2 bytes/line (mask2), 1 (imask)
 
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
         # this frame's PIXELS/MASK rows (rows*8 lines), collapsed to 1 char/px
@@ -147,7 +151,7 @@ sub sprite_frame_data {
         }
         my $bytes = RAGE::CPCGfx::sprite_frame_bytes(
             $pen, $transp, $cols, $rows, $mode,
-            mask => 1, extra_top => 1, extra_bottom => 1 );
+            mask => !$imask, extra_top => 1, extra_bottom => 1 );
         push @frame_offsets, scalar( @data ) + $pre_bytes;   # point past pre-rows
         push @data, @$bytes;
     }

@@ -101,10 +101,10 @@ sub zx_attr {
     return ( $ink, $paper, $bright );
 }
 
-# true for a game built for a CPC platform in CPC_MODE 1
+# true for a game built for a CPC platform in CPC_MODE 1 or 1_IMASK (#399)
 sub cpc_mode1 {
     my $ctx = shift;
-    return ( ( $ctx->{game_config}{'platform'} // '' ) =~ /^cpc/ and cpc_mode( $ctx ) eq '1' );
+    return ( ( $ctx->{game_config}{'platform'} // '' ) =~ /^cpc/ and cpc_mode( $ctx ) =~ /^1(_IMASK)?$/ );
 }
 
 # cpc_colours( $ctx ): the game's colours, built the first time it is called

@@ -20,6 +20,8 @@
 #   -sprite    CPCMode1 sprite_frame_data == -g sprite_mask --extra-top-rows
 #              --extra-bottom-row, frame by frame; each frame offset points
 #              past the frame's 8 pre-rows
+#   -sprite-imask  the same, CPC_MODE 1_IMASK (#399): the backend's graph-only
+#              sprites == -g sprite_imask, offsets past 8 one-byte pre-rows
 #   -load      CPCGfx sprite_frame_bytes without mask == -g sprite_load, with
 #              and without each padding option
 #   -imask     CPCGfx sprite_frame_bytes without mask, with transparent pixels
@@ -219,32 +221,38 @@ foreach my $size ( @sizes ) {
     }
 }
 
-# -sprite: masked sprites through the mode 1 backend, frame by frame
+# -sprite: masked sprites through the mode 1 backend, frame by frame;
+# -sprite-imask: the same in CPC_MODE 1_IMASK, graph-only (#399)
+foreach my $kind ( [ 'sprite', $be, 'sprite_mask', 2 ],
+                   [ 'sprite-imask', RAGE::AssetBackend::CPCMode1->new( mode => 1, cpc_mode => '1_IMASK' ), 'sprite_imask', 1 ] ) {
+my ( $id, $bk, $gtype, $bpl ) = @$kind;   # $bpl: bytes a line, graph (+ mask)
 foreach my $size ( @sizes ) {
     my ( $cols, $rows ) = @$size;
     foreach my $frames ( 1, 3 ) {
         next if $frames == 3 and $cols * $rows > 4;
         my @arts = art_list( 8 * $cols, 8 * $rows * $frames, 'B', 'F', 'T' );
         my ( @data, $badoff );
-        my $frame_bytes = 16 + 2 * $cols * ( $rows + 1 ) * 16;   # pre-rows + 2 mode 1 columns per cell
+        my $pre = 8 * $bpl;
+        my $frame_bytes = $pre + 2 * $cols * ( $rows + 1 ) * 8 * $bpl;   # pre-rows + 2 mode 1 columns per cell
         foreach my $a ( @arts ) {
             my ( $pix, $msk ) = ascii( $a->[1] );
-            my ( $data, $offsets ) = $be->sprite_frame_data(
+            my ( $data, $offsets ) = $bk->sprite_frame_data(
                 { rows => $rows, cols => $cols, frames => $frames, pixels => $pix, mask => $msk } );
             push @data, $data;
-            $badoff++ if join( ',', @$offsets ) ne join( ',', map { $_ * $frame_bytes + 16 } 0 .. $frames - 1 );
+            $badoff++ if join( ',', @$offsets ) ne join( ',', map { $_ * $frame_bytes + $pre } 0 .. $frames - 1 );
         }
-        ok( !$badoff, "T-cpcgfx-01-sprite: ${cols}x$rows cells, $frames frame(s): frame f at f x $frame_bytes + 16" );
+        ok( !$badoff, "T-cpcgfx-01-$id: ${cols}x$rows cells, $frames frame(s): frame f at f x $frame_bytes + $pre" );
         my $png = write_png( hstack( map { $_->[1] } @arts ) );
         my @bad;
         foreach my $f ( 0 .. $frames - 1 ) {
             my $ref = gfxgen( $png, 0, 8 * $rows * $f, 8 * $cols * @arts, 8 * $rows,
-                '-g', 'sprite_mask', '--extra-top-rows', '--extra-bottom-row', '--mode', 1 );
+                '-g', $gtype, '--extra-top-rows', '--extra-bottom-row', '--mode', 1 );
             my @ours = map { [ @$_[ $f * $frame_bytes .. ( $f + 1 ) * $frame_bytes - 1 ] ] } @data;
-            push @bad, map { "frame $f: $_" } @{ mismatches( [ map { $_->[0] } @arts ], \@ours, $ref, 16 ) };
+            push @bad, map { "frame $f: $_" } @{ mismatches( [ map { $_->[0] } @arts ], \@ours, $ref, $pre ) };
         }
-        is_deeply( \@bad, [], "T-cpcgfx-01-sprite: ${cols}x$rows cells, $frames frame(s): same bytes as gfxgen.pl -g sprite_mask" );
+        is_deeply( \@bad, [], "T-cpcgfx-01-$id: ${cols}x$rows cells, $frames frame(s): same bytes as gfxgen.pl -g $gtype" );
     }
+}
 }
 
 # -load, -imask, -mode0: RAGE::CPCGfx directly, and the backend in mode 0
