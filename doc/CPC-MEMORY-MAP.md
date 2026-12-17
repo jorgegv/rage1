@@ -140,16 +140,16 @@ After a CPC 464 build, `make mem` runs `tools/mem-summary-cpc464.sh`
 64K RAM, map F2
   SECTION       START  END     SIZE
   startup       $0200  $04a5    678
-  code          $04a6  $436e  16073
-  data          $436f  $52ae   3904
-  bss           $52af  $5d68   2746
-  free          $5d69  $a6fb  18835
+  code          $04a6  $447f  16346
+  data          $4480  $53d1   3922
+  bss           $53d2  $5e96   2757
+  free          $5e97  $a6fb  18533
   noload        $a6fc  $afb2   2231
   stack         $afb3  $b0b2    256
   jspdata       $b0b3  $bfff   3917
 
-  PROGRAM (loaded image)      23401
-  FREE                        18835
+  PROGRAM (loaded image)      23703
+  FREE                        18533
 ```
 
 - The first line names the map from the program's start: `F2` (`0x0200`),
@@ -169,7 +169,7 @@ The section check runs at the end of every CPC 464 build
 It passes with one line:
 
 ```
-  OK: program $0200-$5D68, 18835 bytes free below $A6FC (load_limit $A6FC; stack $B0B3 down, 256 bytes kept)
+  OK: program $0200-$5E96, 18533 bytes free below $A6FC (load_limit $A6FC; stack $B0B3 down, 256 bytes kept)
 ```
 
 and fails the build with an `ERROR:` line for each broken rule: the
