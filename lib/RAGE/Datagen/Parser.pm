@@ -997,9 +997,9 @@ sub read_input_data {
                     }
                     next;
                 }
-                # SOUND_MAP (#358): the CPC AY effect of a SOUND event,
+                # CPC_SOUND_MAP (#358): the CPC AY effect of a SOUND event,
                 # EVENT=EFFECT... (ignored on ZX; checked by Validate.pm)
-                if ( $line =~ /^SOUND_MAP\s+(\w.*)$/ ) {
+                if ( $line =~ /^CPC_SOUND_MAP\s+(\w.*)$/ ) {
                     my $args = $1;
                     foreach my $kv ( split( /\s+/, $args ) ) {
                         my ( $k, $v ) = split( /=/, $kv, 2 );

@@ -914,9 +914,9 @@ END_GAME_CONFIG
   * `GAME_WON`: game is ended successfully
   * `GAME_OVER`: game is over because lives=0
 
-* `SOUND_MAP`: (optional, CPC only; ZX builds ignore it) the AY effect a
+* `CPC_SOUND_MAP`: (optional, CPC only; ZX builds ignore it) the AY effect a
   `SOUND` event plays on the Amstrad CPC, which has no beeper. Arguments are
-  `EVENT=EFFECT` pairs, one or more per line, e.g. `SOUND_MAP
+  `EVENT=EFFECT` pairs, one or more per line, e.g. `CPC_SOUND_MAP
   GAME_OVER=NOPE BULLET_SHOT=SHOT`. `EFFECT` is one of the built-in effects
   (engine/src/audio_cpc_ay_sfx.c):
   * `SHOT`: a falling tone over noise
@@ -928,7 +928,7 @@ END_GAME_CONFIG
   * `NOPE`: a falling low tone
   * `ALARM`: a long, slowly falling tone
 
-  A `SOUND` event without a `SOUND_MAP` entry plays the effect of the kind
+  A `SOUND` event without a `CPC_SOUND_MAP` entry plays the effect of the kind
   of beeper effect it names: `BEEPFX_SHOT_*` and `BEEPFX_ROBOBLIP` play
   `SHOT`; `BEEPFX_HIT_*`, `BEEPFX_CLANG` and `BEEPFX_DROP_*` `HIT`;
   `BEEPFX_BOOM_*`, `BEEPFX_JET_BURST`, `BEEPFX_POWER_OFF` and
@@ -936,14 +936,14 @@ END_GAME_CONFIG
   `JUMP`; `BEEPFX_ITEM_*`, `BEEPFX_PICK`, `BEEPFX_GRAB_*`, `BEEPFX_SCORE`,
   `BEEPFX_YEAH` and `BEEPFX_UH_HUH` `ITEM`; `BEEPFX_NOPE` and `BEEPFX_AWW`
   `NOPE`; `BEEPFX_ALARM_*` `ALARM`; any other value `BEEP`. So a game made
-  for the ZX plays sensible effects on the CPC with no `SOUND_MAP`; give one
+  for the ZX plays sensible effects on the CPC with no `CPC_SOUND_MAP`; give one
   only to change some. It usually goes in a `PATCH_GAME_CONFIG` of the CPC
   overlay:
 
   ```
   // games/<game>/cpc464/game_data/patches/game_config/cpc_sound.gdata
   PATCH_GAME_CONFIG
-	SOUND_MAP	GAME_OVER=NOPE
+	CPC_SOUND_MAP	GAME_OVER=NOPE
   END_GAME_CONFIG
   ```
 
@@ -954,7 +954,7 @@ END_GAME_CONFIG
   and a new effect cuts the one playing. With tracker music, the effect
   takes channel C (and the noise generator, if it uses noise) while it
   plays. Game code that calls z88dk's `bit_beepfx()` directly does not build
-  for the CPC: call `audio_sfx_beeper_play()` instead. A `SOUND_MAP` entry
+  for the CPC: call `audio_sfx_beeper_play()` instead. A `CPC_SOUND_MAP` entry
   for an event with no `SOUND`, or an effect that is not one of the above,
   is an error (on ZX too). On `cpc6128` the `SOUND` events are silent for
   now.

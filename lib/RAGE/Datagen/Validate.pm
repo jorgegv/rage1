@@ -225,18 +225,18 @@ sub check_game_config_is_valid {
         $errors++;
     }
 
-    # SOUND_MAP (#358): each entry names a SOUND event and a built-in CPC AY
+    # CPC_SOUND_MAP (#358): each entry names a SOUND event and a built-in CPC AY
     # effect; checked on every platform, so a shared Game.gdata fails on ZX too
     {
         my %is_effect = map { $_ => 1 } cpc_sound_effects();
         foreach my $event ( sort keys %{ $ctx->{game_config}->{'sound_map'} // {} } ) {
             my $fx = $ctx->{game_config}->{'sound_map'}{ $event };
             if ( not exists( $ctx->{game_config}->{'sounds'}{ $event } ) ) {
-                warn sprintf( "Game Config: SOUND_MAP: event %s has no SOUND\n", uc( $event ) );
+                warn sprintf( "Game Config: CPC_SOUND_MAP: event %s has no SOUND\n", uc( $event ) );
                 $errors++;
             }
             if ( not $is_effect{ $fx } ) {
-                warn sprintf( "Game Config: SOUND_MAP: %s=%s: unknown effect, valid effects are %s\n",
+                warn sprintf( "Game Config: CPC_SOUND_MAP: %s=%s: unknown effect, valid effects are %s\n",
                     uc( $event ), $fx, join( ' ', cpc_sound_effects() ) );
                 $errors++;
             }

@@ -375,8 +375,8 @@ that are CPC-only or work differently on the CPC:
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
   bytes). Without it the text uses the CPC's own font, copied from its ROM
   at boot.
-- `SOUND`, `SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
-  built-in AY effect on channel C instead, chosen by `SOUND_MAP` or, without
+- `SOUND`, `CPC_SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
+  built-in AY effect on channel C instead, chosen by `CPC_SOUND_MAP` or, without
   an entry there, by the kind of beeper effect the event names, so a ZX
   game has sensible sounds on the CPC with no change. The effect does not
   stop the game while it plays, as the beeper does. On `cpc6128` the
@@ -411,7 +411,7 @@ What datagen rejects:
   26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.
-- On every platform, a bad `SOUND_MAP` entry: an effect that is not one of
+- On every platform, a bad `CPC_SOUND_MAP` entry: an effect that is not one of
   the built-in ones, or an event with no `SOUND`.
 - On a CPC platform: a `*_AREA` that does not fit on the CPC screen from
   `CPC_SCREEN_POSITION`; `datagen.pl -p cpc464` (`make build-cpc464`) on a
