@@ -59,11 +59,10 @@ CDT_FILE		= $(CPC_NAME).cdt
 -include Makefile.common
 
 # ---- Override Makefile.common vars that don't apply to CPC-flat ----
-# On CPC-flat there are no banking, datasets, codesets, or SUBs.
+# On CPC-flat there are no banking, datasets or codesets.  SUBs (#364): the
+# SUB_BINS of Makefile.common, built as on ZX; no tape blocks
 BANK_BINS		=
 BANK_TAPS		=
-SUB_DIRS		=
-SUB_BINS		=
 SUB_TAPS		=
 
 # cpc-flat base source set: game_src + build/generated only.  (For cpc-hello
@@ -194,11 +193,13 @@ ENGINE_COMPILE_TEST_OBJS	= $(ENGINE_COMPILE_TEST_CSRC:.c=.o)
 
 build:
 	$(MYMAKE) jsp-check
+	$(MYMAKE) subs
 	$(MYMAKE) loader
 	$(MYMAKE) asmloader
 	$(MYMAKE) dsk
 	$(MYMAKE) cpc
 	$(MYMAKE) cdt
+	$(MYMAKE) sub-dsk
 	$(MYMAKE) section-check-cpc
 	echo "Build completed SUCCESSFULLY (cpc-flat)"
 
@@ -259,7 +260,8 @@ ticks: $(CPC_SRC)
 ##
 ## ASM loader (T2-4/T2-5): loadertool.pl emits asmloader.asm from the
 ## engine/loader-cpc-flat/ template; we then assemble it with zcc +cpc.
-## On cpc-flat this is a trivial stub (no banks/SUBs); it is emitted for
+## On cpc-flat this is a trivial stub (no banks; a game with SUBs boots from
+## the BASIC loader loadertool also writes, see sub-dsk); it is emitted for
 ## toolchain symmetry and as a hook for the future pre-main boot sequence.
 ##
 
@@ -272,6 +274,43 @@ asmloader: $(ASMLOADER_BIN)
 $(ASMLOADER_BIN):
 	echo "Assembling CPC loader stub..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --no-crt $(ASMLOADER_SRC) -o $(ASMLOADER_BIN)
+
+##
+## SUBs (#364, doc/SINGLE-USE-BLOBS.md): each built by its own Makefile
+## (game_src/sub_<name>/, target sub_bin), as on ZX.  A game with SUBs boots
+## from the BASIC loader loadertool writes: sub-dsk replaces the disc with
+## one holding GAME (that loader, ASCII), MAIN (the main binary) and the
+## SUBs, SUB<n>.BIN with AMSDOS headers, as loadertool lists them in
+## $(CPC_SUB_LIST).  MAIN is $(CPC_NAME), which zcc -create-app
+## -subtype=dsk leaves with its AMSDOS header ($(CPC_FILE), made from it,
+## has two).  The .cpc and .cdt images stay the main binary alone.
+##
+
+CPC_SUB_LIST		= $(GENERATED_DIR_ASMLOADER)/subs.txt
+CPC_SUB_DISC_DIR	= $(GENERATED_DIR)/cpcdisc
+
+subs: $(SUB_BINS)
+
+sub_%.bin:
+	echo "Compiling SUB $@ ..."
+	mv $(GAME_SRC_DIR)/sub_$* $(GENERATED_DIR_SUBS)/sub_$*.src
+	$(MAKE) -s -C $(GENERATED_DIR_SUBS)/sub_$*.src
+	cp $(GENERATED_DIR_SUBS)/sub_$*.src/sub.bin  $(GENERATED_DIR)/sub_$*.bin
+
+sub-dsk:
+	if [ -s $(CPC_SUB_LIST) ]; then \
+		echo "Packaging $(DSK_FILE) with the BASIC loader and the SUBs (cpc-flat)..." ; \
+		rm -rf $(CPC_SUB_DISC_DIR) && mkdir -p $(CPC_SUB_DISC_DIR) && \
+		cp $(GENERATED_DIR_ASMLOADER)/loader.bas $(CPC_SUB_DISC_DIR)/GAME && \
+		cp $(CPC_NAME) $(CPC_SUB_DISC_DIR)/MAIN && \
+		files="--add-file $(CPC_SUB_DISC_DIR)/MAIN" && \
+		while read name org file; do \
+			$(APPMAKE) --org $$org -b $(GENERATED_DIR)/sub_$$name.bin -o $(CPC_SUB_DISC_DIR)/$$file || exit 1 ; \
+			files="$$files --add-file $(CPC_SUB_DISC_DIR)/$$file" ; \
+		done < $(CPC_SUB_LIST) && \
+		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
+			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) ; \
+	fi
 
 # .cdt (tape image) via 2cdt (T2-8/T2-9)
 cdt: $(CDT_FILE)
