@@ -181,16 +181,13 @@ sub check_game_config_is_valid {
         my $is_banked_cpc = is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' );
         $ctx->{game_config}->{'zx_target'} = ( $is_banked_cpc ? '128' : '48' )
             unless defined( $ctx->{game_config}->{'zx_target'} );
-        # #391: the CPC sprite engine is JSP, and the game must say so: one
-        # with screens (which the engine draws) and no GFX_BACKEND, or one
-        # that gives another, would build with SP1 and fail later.  A game
-        # without screens (cpc-hello: no engine) needs none
+        # #391: the CPC sprite engine is JSP, the default on a CPC platform
+        # (#403, BuildFeatures.pm); a game that gives another would build
+        # with it and fail later
         my $gfx = $ctx->{game_config}->{'gfx_backend'};
-        if ( defined( $gfx ) ? $gfx ne 'jsp' : scalar( @{ $ctx->{all_screens} } ) ) {
-            warn sprintf( "Game Config: PLATFORM %s: the CPC sprite engine is JSP, %s: add 'GFX_BACKEND JSP' to GAME_CONFIG (or to the PATCH_GAME_CONFIG of the game's %s overlay)\n",
-                $ctx->{game_config}->{'platform'},
-                defined( $gfx ) ? sprintf( "not %s", uc( $gfx ) ) : 'and the game gives no GFX_BACKEND (SP1 is the default)',
-                $ctx->{game_config}->{'platform'} );
+        if ( defined( $gfx ) and $gfx ne 'jsp' ) {
+            warn sprintf( "Game Config: PLATFORM %s: the CPC sprite engine is JSP, not %s: remove the %s setting (JSP is the default on a CPC platform), or add 'GFX_BACKEND JSP' to the PATCH_GAME_CONFIG of the game's %s overlay\n",
+                $ctx->{game_config}->{'platform'}, uc( $gfx ), uc( $gfx ), $ctx->{game_config}->{'platform'} );
             $errors++;
         }
     } elsif ( defined( $ctx->{game_config}->{'zx_target'} ) ) {

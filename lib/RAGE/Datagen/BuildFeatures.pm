@@ -68,10 +68,16 @@ sub input_backend_for_platform {
         : 'INPUT_BACKEND_ZX';
 }
 
+# the game's GFX_BACKEND; without one, JSP on a CPC platform (SP1 is ZX
+# only, #403) and SP1 elsewhere.  A CPC game without screens does not use
+# the engine (games/cpc-hello): it has no sprite engine and keeps the SP1
+# value, so that its build links no JSP and keeps the firmware's stack
+# (#374)
 sub get_gfx_backend {
     my $ctx = shift;
-    return ( defined( $ctx->{game_config} ) && defined( $ctx->{game_config}->{'gfx_backend'} ) )
-        ? $ctx->{game_config}->{'gfx_backend'} : 'sp1';
+    my $gc = $ctx->{game_config} // {};
+    return $gc->{'gfx_backend'} if defined( $gc->{'gfx_backend'} );
+    return ( ( $gc->{'platform'} // '' ) =~ /^cpc/ and scalar( @{ $ctx->{all_screens} // [] } ) ) ? 'jsp' : 'sp1';
 }
 
 # CPC_MODE (#342): the game's CPC video mode, 1 (4 colours) when it gives

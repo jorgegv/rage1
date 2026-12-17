@@ -182,7 +182,7 @@ GAME_DATA_H_4
 
 sub generate_game_config {
     # Emit the BUILD_FEATURE_GFX_BACKEND_<X> macro (defaults to SP1 if not
-    # set in game config). The legacy BUILD_FEATURE_SPRITE_ENGINE_<X>
+    # set in game config; JSP on a CPC platform, #403, get_gfx_backend). The legacy BUILD_FEATURE_SPRITE_ENGINE_<X>
     # macro is also emitted as a silent, indefinite alias — old engine
     # code and external games can keep using either spelling forever
     # (per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6). No removal

@@ -355,9 +355,10 @@ that are CPC-only or work differently on the CPC:
 
 - `PLATFORM`: `cpc464`. A game built for the CPC must use `PLATFORM`, not
   `ZX_TARGET`.
-- `GFX_BACKEND` (or its old name, `SPRITE_ENGINE`): must be `JSP`. SP1 is
-  ZX only, and the default is SP1: datagen stops a CPC game that does not
-  say `JSP`. It can go in a `PATCH_GAME_CONFIG` of the CPC overlay,
+- `GFX_BACKEND` (or its old name, `SPRITE_ENGINE`): must be `JSP`, the
+  default on the CPC. SP1 is ZX only: datagen stops a CPC game that says
+  `SP1`. A ZX game that says `SP1` gives `GFX_BACKEND JSP` in a
+  `PATCH_GAME_CONFIG` of the CPC overlay,
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.

@@ -719,8 +719,9 @@ END_GAME_CONFIG
   overlay for it (`<game>/<platform>/game_data/`, see below; without one
   the build stops). A game built for a CPC platform must declare its
   platform with `PLATFORM`, not with `ZX_TARGET`. On a CPC platform the
-  sprite engine must be JSP (`GFX_BACKEND`), and the settings `CPC_MODE`,
-  `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_SCREEN_POSITION` below apply.
+  sprite engine is JSP (`GFX_BACKEND`, JSP by default there), and the
+  settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP` and
+  `CPC_SCREEN_POSITION` below apply.
   See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
   CPC".
 
@@ -842,13 +843,12 @@ END_GAME_CONFIG
   the default position every area that fits the ZX screen fits.
 
 * `GFX_BACKEND`: (optional) the sprite library used to draw sprites:
-  `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`.
-  `SPRITE_ENGINE`, its old name, is still accepted. SP1 is ZX only: a CPC
-  game must say `JSP`, on every CPC platform (nothing sets it for you).
-  Datagen stops a
-  CPC game that says `SP1`, or that has screens and says nothing (#391); a
-  CPC game without screens (`cpc-hello`, which does not use the engine)
-  needs no setting.
+  `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`
+  on ZX platforms and to `JSP` on CPC platforms (#403; a CPC game without
+  screens, `cpc-hello`, does not use the engine and gets no JSP).
+  `SPRITE_ENGINE`, its old name, is still accepted. SP1 is ZX only:
+  datagen stops a CPC game that says `SP1` (#391); a ZX game that says it
+  needs `GFX_BACKEND JSP` in its CPC overlay.
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
   the heap; JSP takes them from a fixed pool of `GFX_JSP_MAX_SPRITES`
   sprites, which datagen sizes as the most enemies on one screen + the

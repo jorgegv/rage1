@@ -30,10 +30,11 @@
 #                   CODESETS_48, not CODESETS (cpc-flat has no banks: the
 #                   function is in the main program, as on a 48K ZX), and
 #                   the 48K codeset assets structure (#365)
-#   -gfx            a CPC 464 game with screens and no GFX_BACKEND, or with
-#                   SP1 (GFX_BACKEND or SPRITE_ENGINE), fails: the CPC sprite
-#                   engine is JSP; a CPC game without screens (cpc-hello: no
-#                   engine) and no GFX_BACKEND builds (#391)
+#   -gfx            a CPC 464 game with SP1 (GFX_BACKEND or SPRITE_ENGINE)
+#                   fails: the CPC sprite engine is JSP (#391); a CPC game
+#                   with screens and no GFX_BACKEND gets JSP, the CPC
+#                   default (#403); one without screens (cpc-hello: no
+#                   engine) and no GFX_BACKEND builds, with no JSP
 
 use strict;
 use warnings;
@@ -169,24 +170,41 @@ sub tracker_game {
 
 {
     my $name = 'T-datagen-21-gfx';
-    foreach my $c ( [ 'no GFX_BACKEND', '', qr{and the game gives no GFX_BACKEND \(SP1 is the default\)} ],
-                    [ 'GFX_BACKEND SP1', "\n\tGFX_BACKEND\tSP1", qr{JSP, not SP1} ],
-                    [ 'SPRITE_ENGINE SP1', "\n\tSPRITE_ENGINE\tSP1", qr{JSP, not SP1} ] ) {
-        my ( $what, $line, $why ) = @$c;
+    foreach my $c ( [ 'GFX_BACKEND SP1', "\n\tGFX_BACKEND\tSP1" ],
+                    [ 'SPRITE_ENGINE SP1', "\n\tSPRITE_ENGINE\tSP1" ] ) {
+        my ( $what, $line ) = @$c;
         my $t = make_game();
         edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464$line" );
         my $r = run_datagen( $t );
-        isnt( $r->{status}, 0, "$name: a CPC 464 game with screens and $what fails" );
-        like( $r->{err}, qr{^Game Config: PLATFORM cpc464: the CPC sprite engine is JSP, .*: add 'GFX_BACKEND JSP' to GAME_CONFIG}m,
-            "$name: $what: the message says to add GFX_BACKEND JSP" ) or diag( $r->{err} );
-        like( $r->{err}, $why, "$name: $what: the message says why" ) or diag( $r->{err} );
+        isnt( $r->{status}, 0, "$name: a CPC 464 game with $what fails" );
+        like( $r->{err}, qr{^Game Config: PLATFORM cpc464: the CPC sprite engine is JSP, not SP1: remove the SP1 setting \(JSP is the default on a CPC platform\), or add 'GFX_BACKEND JSP' to the PATCH_GAME_CONFIG of the game's cpc464 overlay$}m,
+            "$name: $what: the message says why and what to do" ) or diag( $r->{err} );
     }
-    # no screens, no engine (games/cpc-hello): no GFX_BACKEND needed
+    # no GFX_BACKEND, with screens: JSP, the CPC default; the same output as
+    # GFX_BACKEND JSP
+    my %run;
+    foreach my $line ( '', "\n\tGFX_BACKEND\tJSP" ) {
+        my $t = make_game();
+        edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464$line" );
+        $run{ $line } = run_ok( "$name: a CPC 464 game with screens and " . ( $line ? 'GFX_BACKEND JSP' : 'no GFX_BACKEND' ), $t );
+    }
+    my %f = map { $_ => 1 } @{ features( $run{''} ) };
+    ok( $f{'GFX_BACKEND_JSP'} && $f{'SPRITE_ENGINE_JSP'} && !$f{'GFX_BACKEND_SP1'} && !$f{'SPRITE_ENGINE_SP1'},
+        "$name: no GFX_BACKEND: features.h defines GFX_BACKEND_JSP and SPRITE_ENGINE_JSP, not SP1" )
+        or diag( join( ' ', sort keys %f ) );
+    my $diff = gen_diff( $run{"\n\tGFX_BACKEND\tJSP"}->{gen}, $run{''}->{gen} );
+    ok( !defined( $diff ), "$name: no GFX_BACKEND: the output of GFX_BACKEND JSP" ) or diag( $diff );
+
+    # no screens, no engine (games/cpc-hello), no GFX_BACKEND: builds, with no
+    # JSP (its build keeps the firmware's stack, #374)
     my $t = make_game();
     edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" );
     edit_file( $t, $GC, qr/^\tSCREEN\s+INITIAL=Main\n/m, '' );
     unlink( "$t/build/game_data/map/Main.gdata" ) or die "unlink Main.gdata: $!\n";
-    run_ok( "$name: a CPC 464 game without screens and no GFX_BACKEND", $t );
+    my $r = run_ok( "$name: a CPC 464 game without screens and no GFX_BACKEND", $t );
+    %f = map { $_ => 1 } @{ features( $r ) };
+    ok( !$f{'GFX_BACKEND_JSP'} && !$f{'SPRITE_ENGINE_JSP'},
+        "$name: without screens and no GFX_BACKEND: features.h defines no JSP backend" ) or diag( join( ' ', sort keys %f ) );
 }
 
 done_testing();
