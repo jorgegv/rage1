@@ -290,7 +290,7 @@ banking (`PLATFORM cpc6128`) is not supported yet: it is phase 5 of
   compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
   is its 48K-style variant (decision D14): no banking, all its screens in
   one resident dataset, its codeset functions and its music in the main
-  program, nothing trimmed. `minimal`, `mapgen` and `sub_bufs_48` also
+  program, nothing trimmed; in 4 colours, `CPC_MODE 1_IMASK` (#399). `minimal`, `mapgen` and `sub_bufs_48` also
   build for the CPC 464 through their `cpc464/` overlays (`sub_bufs_48`
   with a CPC SUB of its own).
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
