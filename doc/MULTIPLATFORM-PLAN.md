@@ -419,7 +419,7 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [x] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464 (#367: 0829cc8d)
 - [x] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint (#368: be8db7cd)
 - [x] 4.14 Follow-up (owner, 2026-12-16: fewer test runs): binary-compare caches reference builds, one build per ref commit and game (#384: 3f881d75)
-- [ ] 4.15 Follow-up (found by 4.5): Vortex2 on CPC plays about 10 semitones low; CPC periods as for Arkos 2 (#385) *(resumed by the owner at the phase 4 checkpoint, 2026-12-17)*
+- [x] 4.15 Follow-up (found by 4.5): Vortex2 on CPC plays about 10 semitones low; CPC periods as for Arkos 2 (#385: f35e178a)
 - [x] 4.16 Follow-up (found by 4.6): 48K builds fail when the main binary overlaps the SP1 data (#386: eab4e0a0)
 - [x] 4.17 Follow-up (found by 4.6): Arkos 2 music without `FX_CHANNEL` probably fails to link on ZX (#387) — not reproducible at f1081f73, closed
 - [ ] 4.18 Follow-up (found by 4.11): the CI `cpc-units` job runs green in the pinned z88dk 2.3 image before the epic lands (#388) *(resumed by the owner at the phase 4 checkpoint, 2026-12-17)*
