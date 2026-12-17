@@ -28,8 +28,10 @@ Spectrum models, with just a configuration setting `zx_target` (see
 details about how to configure it and the different memory layouts and
 possibilities in 48/128 modes.
 
-The same game can also be built for the Amstrad CPC 464, with the setting
-`PLATFORM cpc464`: see "Building for the Amstrad CPC" below.
+A game that uses JSP (`SPRITE_ENGINE JSP`) can also be built for the
+Amstrad CPC 464: a game made for it declares `PLATFORM cpc464`, a ZX game
+needs a `cpc464/game_data/` overlay. See "Building for the Amstrad CPC"
+below.
 
 ## New game creation
 
@@ -283,7 +285,8 @@ banking (`PLATFORM cpc6128`) is not supported yet: it is phase 5 of
 - The test games that build for the CPC 464: `minimal_jsp` and
   `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
   colours), `minimal_audio_cpc` (Arkos 2 music), `minimal_vortex2_cpc`
-  (Vortex2 music) and `cpc-hello` (no engine). `default_jsp` on the CPC
+  (Vortex2 music) and `cpc-hello` (no engine); `00cpc-compile-test` only
+  compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
   is its 48K-style variant (decision D14): no banking, all its screens in
   one resident dataset, its codeset functions and its music in the main
   program, nothing trimmed. `minimal`, `mapgen` and `sub_bufs_48` also
@@ -341,7 +344,7 @@ only.
 - `rom.slot07=amsdos.rom`: AMSDOS, the disc ROM (a 464 has no disc drive
   of its own).
 - `system.limit_speed=1`: real speed.
-- `-a $'run"GAME.\n'`: Caprice32 types `RUN"GAME.` and Return after the
+- `-a $'run"GAME.\n'`: Caprice32 types `run"GAME.` and Return after the
   machine boots (`$'...'` is bash quoting for the newline). Without it,
   type `RUN"GAME.` at the CPC's prompt.
 
@@ -405,6 +408,8 @@ What datagen rejects:
   26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.
+- On every platform, a bad `SOUND_MAP` entry: an effect that is not one of
+  the built-in ones, or an event with no `SOUND`.
 - On a CPC platform: a `*_AREA` that does not fit on the CPC screen from
   `CPC_SCREEN_POSITION`; `datagen.pl -p cpc464` (`make build-cpc464`) on a
   game that declares `ZX_TARGET` instead of `PLATFORM`.
@@ -428,11 +433,13 @@ shared one, and a new file is added. Two ways to use them:
   `games/minimal_jsp/cpc464/game_data/patches/game_config/cpc464.gdata`
   adds `CPC_MODE 1_MONO`. See "Generalised PATCH directives" in
   [DATAGEN.md](DATAGEN.md).
-- Replace a whole file: `games/default_jsp/cpc464/game_data/game_config/
-  Game.gdata` is the shared `Game.gdata` with `PLATFORM cpc464` instead
-  of `zx128`, `CPC_MODE 1_MONO` added and `LOADING_SCREEN` removed. Or a header with the ZX and CPC differences of the game code: `games/default/game_src/menu_controllers.h` has the ZX
-  joystick options of the menu, and `games/default/cpc464/game_src/
-  menu_controllers.h` the CPC ones.
+- Replace a whole file. In `games/default_jsp`, the file
+  `cpc464/game_data/game_config/Game.gdata` is the shared `Game.gdata`
+  with `PLATFORM cpc464` instead of `zx128`, `CPC_MODE 1_MONO` added and
+  `LOADING_SCREEN` removed. A header can hold the ZX and CPC differences
+  of the game code: in the same game, `game_src/menu_controllers.h` has
+  the ZX joystick options of the menu, and
+  `cpc464/game_src/menu_controllers.h` the CPC ones.
 
 `make build PLATFORM=cpc464` on a game declared for ZX needs the
 `cpc464/game_data/` directory: an overlay with only `game_src/` is not

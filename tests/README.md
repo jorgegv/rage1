@@ -195,8 +195,9 @@ line (a bash syntax error in it stops the runner with bash's own message).
   `C-<game>-<platform>-<scenario>`) with a `test.conf` (`GAME`, `PLATFORM`,
   `FRAMES`, a multiple of 50 and at least 100, `CASES="<ID> <ID>.scr"`, and
   optionally `MAKEVARS`, more make variables for its build, and `KEYS`,
-  keys typed at given frames, `"F:TEXT ..."` with `F` a multiple of 50 and
-  `TEXT` lower-case letters and digits; `C-minimal_jsp-cpc464-boot` is the
+  keys typed at given frames, `"F:TEXT ..."` with `F` a multiple of 50,
+  increasing from step to step and at most `FRAMES` - 50, and `TEXT`
+  lower-case letters and digits; `C-minimal_jsp-cpc464-boot` is the
   example, `C-default_jsp-cpc464-start` one with `KEYS`; consecutive scenarios of one
   game, platform and `MAKEVARS` share one build), then make its reference with
   `LANG=C make test-update-refs ONLY=<ID>` (a host build: Caprice32 is not in

@@ -135,6 +135,8 @@ After a CPC 464 build, `make mem` runs `tools/mem-summary-cpc464.sh`
 `main.map` and `memory_map.cpc_flat`. For `games/minimal_jsp_cpc_mode1`:
 
 ```
+    MEMORY USAGE REPORT (CPC 464)
+
 64K RAM, map F2
   SECTION       START  END     SIZE
   startup       $0200  $04a5    678

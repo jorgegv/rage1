@@ -739,8 +739,8 @@ END_GAME_CONFIG
   `game_data/` directory, a `game_src/` alone is not enough. Example:
   `games/minimal_jsp/cpc464/game_data/patches/game_config/cpc464.gdata`
   adds `CPC_MODE 1_MONO` to the ZX game `minimal_jsp`, and the
-  `cpc464/game_src/menu_controllers.h` of `games/default` replaces the ZX
-  joystick options of its menu with the CPC ones.
+  `cpc464/game_src/menu_controllers.h` of `games/default_jsp` replaces the
+  ZX joystick options of its menu with the CPC ones.
 
 * `ZX_TARGET`: **permanent silent alias** for `PLATFORM`; one of the two is
   mandatory, a game without either is a build error. `ZX_TARGET` accepts `48` or
