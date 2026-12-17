@@ -35,6 +35,10 @@
 #                   with screens and no GFX_BACKEND gets JSP, the CPC
 #                   default (#403); one without screens (cpc-hello: no
 #                   engine) and no GFX_BACKEND builds, with no JSP
+#   -loading        LOADING_SCREEN on a CPC game is a warning, not an error,
+#                   naming task 8.2 / #381 (and WAIT_ANY_KEY when given); the
+#                   output is that of the game without it; no warning on ZX
+#                   (#403)
 
 use strict;
 use warnings;
@@ -205,6 +209,25 @@ sub tracker_game {
     %f = map { $_ => 1 } @{ features( $r ) };
     ok( !$f{'GFX_BACKEND_JSP'} && !$f{'SPRITE_ENGINE_JSP'},
         "$name: without screens and no GFX_BACKEND: features.h defines no JSP backend" ) or diag( join( ' ', sort keys %f ) );
+}
+
+{
+    my $name = 'T-datagen-21-loading';
+    my $plain = run_ok( "$name (no LOADING_SCREEN)", game( 1 ) );
+    unlink( "$plain->{gen}/features.h" ) or die "unlink features.h: $!\n";
+    foreach my $c ( [ 'PNG=game_data/png/l.png', qr{\(task 8\.2, #381\)$}m ],
+                    [ 'PNG=game_data/png/l.png WAIT_ANY_KEY=1', qr{\(task 8\.2, #381\): its WAIT_ANY_KEY would wait at a blank screen, leave LOADING_SCREEN out of the CPC build$}m ] ) {
+        my ( $args, $tail ) = @$c;
+        my $r = run_ok( "$name ($args)", game( 1, "LOADING_SCREEN $args" ) );
+        like( $r->{err}, qr{^Game Config: PLATFORM cpc464: LOADING_SCREEN ignored, the CPC has no loading screen yet \(task 8\.2, #381\)}m,
+            "$name: $args: a warning names the task" ) or diag( $r->{err} );
+        like( $r->{err}, $tail, "$name: $args: the end of the warning" ) or diag( $r->{err} );
+        unlink( "$r->{gen}/features.h" ) or die "unlink features.h: $!\n";
+        my $diff = gen_diff( $plain->{gen}, $r->{gen} );
+        ok( !defined( $diff ), "$name: $args: the output of the game without it but for features.h" ) or diag( $diff );
+    }
+    my $zx = run_ok( "$name (ZX)", game( 0, 'LOADING_SCREEN PNG=game_data/png/l.png WAIT_ANY_KEY=1' ) );
+    unlike( $zx->{err}, qr{LOADING_SCREEN}, "$name: no warning on ZX" ) or diag( $zx->{err} );
 }
 
 done_testing();

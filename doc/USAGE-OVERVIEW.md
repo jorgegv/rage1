@@ -394,8 +394,9 @@ that are CPC-only or work differently on the CPC:
   `CODESET` (`GAME_FUNCTION`, `CRUMB_TYPE`, `BINARY_DATA`) goes in the main
   program.
 - `LOADING_SCREEN`: ZX only, the CPC loads no loading screen yet (task
-  8.2, #381). Leave it out of the CPC build: its `WAIT_ANY_KEY` would wait
-  at a blank screen (the `cpc464/` overlay of `games/default_jsp` does).
+  8.2, #381); datagen warns when a CPC build has one. Leave it out of the
+  CPC build: its `WAIT_ANY_KEY` would wait at a blank screen (the `cpc464/`
+  overlay of `games/default_jsp` does).
 - `SINGLE_USE_BLOB`: SUBs run from the BASIC loader before the program is
   loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
   loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is

@@ -877,7 +877,8 @@ END_GAME_CONFIG
   :-) ). If not set or set to 0, game will start right after loading.
 
   The loading screen is ZX only: the CPC loads no loading screen yet (task
-  8.2 of `doc/MULTIPLATFORM-PLAN.md`, #381).
+  8.2 of `doc/MULTIPLATFORM-PLAN.md`, #381). On a CPC platform datagen
+  ignores it with a warning (#403).
 
 * `COLOR`: (optional) specify is the game map is monochrome or has color
   attributes (btiles in monochrome maps are drawn with a single attribute,

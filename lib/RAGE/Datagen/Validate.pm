@@ -190,6 +190,14 @@ sub check_game_config_is_valid {
                 $ctx->{game_config}->{'platform'}, uc( $gfx ), uc( $gfx ), $ctx->{game_config}->{'platform'} );
             $errors++;
         }
+        # #403: the CPC loads no loading screen yet (task 8.2, #381); a
+        # LOADING_SCREEN is ignored there, with a warning, not an error
+        my $ls = $ctx->{game_config}->{'loading_screen'};
+        if ( defined( $ls ) ) {
+            warn sprintf( "Game Config: PLATFORM %s: LOADING_SCREEN ignored, the CPC has no loading screen yet (task 8.2, #381)%s\n",
+                $ctx->{game_config}->{'platform'},
+                $ls->{'wait_any_key'} ? ': its WAIT_ANY_KEY would wait at a blank screen, leave LOADING_SCREEN out of the CPC build' : '' );
+        }
     } elsif ( defined( $ctx->{game_config}->{'zx_target'} ) ) {
         ( $ctx->{game_config}->{'zx_target'} eq '48' ) or
         ( $ctx->{game_config}->{'zx_target'} eq '128' ) or do {
