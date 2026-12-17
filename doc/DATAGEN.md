@@ -886,7 +886,8 @@ END_GAME_CONFIG
   Accepts 2 parameters:
   * `MODE`: can be either `FULL` or `MONO`
   * `GAMEAREA_ATTR`: must be specified when `MODE` is `MONO` to set the
-  global attribute used for map tiles.
+  global attribute used for map tiles. It takes the colour tokens of
+  `DEFAULT_BG_ATTR` (below), with no spaces (`GAMEAREA_ATTR=FG_WHITE|BG_BLACK`).
 
 * `CUSTOM_CHARSET`: allows to specify a custom character set for the game.
   Arguments:
@@ -906,6 +907,20 @@ END_GAME_CONFIG
 
 * `DEFAULT_BG_ATTR`: default background attributes, defined as OR'ed
   constantes defined in spectrum.h
+
+  `DEFAULT_BG_ATTR` and `COLOR`'s `GAMEAREA_ATTR` also take
+  platform-neutral colour tokens (`lib/RAGE/Datagen/ColorTokens.pm`), which
+  datagen turns into the ZX constants:
+  * `FG_<COLOR>`: the ink, `INK_<COLOR>`
+  * `BG_<COLOR>`: the paper, `PAPER_<COLOR>`
+  * `FG_BRIGHT_<COLOR>`, `BG_BRIGHT_<COLOR>`: the same, with `BRIGHT`
+  (`INK_<COLOR> | BRIGHT`, `PAPER_<COLOR> | BRIGHT`)
+
+  `<COLOR>` is one of `BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`,
+  `YELLOW` and `WHITE`. They mix with the ZX spellings, which pass
+  unchanged, as do `BRIGHT` and `FLASH`: `FG_WHITE | BG_BLACK | BRIGHT` is
+  `INK_WHITE | PAPER_BLACK | BRIGHT`. A token that is not one of these
+  (`FG_ORANGE`) is left as it is, and the build fails on it.
 
 * `SOUND`: assigns a sound to a given game event. Sound IDs are indexes into
   the sound effects table (see beeper.asm). Arguments (events):
