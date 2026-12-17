@@ -60,7 +60,7 @@ BUILD_GFX_BACKEND	:= $(shell grep -hE '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
 			   $(BUILD_DIR)/game_data/game_config/*.gdata \
 			   $(BUILD_DIR)/game_data/patches/game_config/*.gdata 2>/dev/null | \
 			   grep -vP '^\s*//' | tail -1 | awk '{print tolower($$2)}')
-BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),$(if $(filter +cpc,$(ZCC_TARGET)),$(if $(shell grep -s '^\#define BUILD_FEATURE_GFX_BACKEND_JSP$$' $(GENERATED_DIR)/features.h),jsp,sp1),sp1))
+BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),$(if $(filter +cpc,$(ZCC_TARGET)),$(if $(shell grep -sx '.define BUILD_FEATURE_GFX_BACKEND_JSP' $(GENERATED_DIR)/features.h),jsp,sp1),sp1))
 
 # Main sources and objs (the ZX list: the CPC Makefiles reassign CSRC/ASMSRC
 # from their own wildcards).  CPC-only engine sources hold no ZX code and
