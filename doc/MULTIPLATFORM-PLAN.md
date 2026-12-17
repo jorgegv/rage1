@@ -434,7 +434,7 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 - [x] 4.25 Owner decision (phase 4 checkpoint): the CPC pause key is Y, as on ZX (#395: 172026f8)
 - [x] 4.26 Owner decision (phase 4 checkpoint): the CPC SUB of `sub_bufs_48` waits for a key and loses the name `sp1buf` (#396: 172026f8)
 - [ ] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397)
-- [ ] 4.28 Owner request (phase 4 checkpoint): `default_jsp` on `cpc464` in mode 1 with colours; measure the fit first (#399)
+- [x] 4.28 Owner request (phase 4 checkpoint): `default_jsp` on `cpc464` in mode 1 with colours; measure the fit first; regular mode 1 884 B over, `CPC_MODE 1_IMASK` added, 735 B free (#399: 1be48779)
 - [ ] 4.29 Owner review (owner, 2026-12-17): list of everything added, one line each, split user-facing / internal; explanations and the changes the owner asks for (new directive names, defaults)
 - [ ] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked (#400)
 - [ ] 4.32 Follow-up (found by 4.28): `default`, `default_jsp`: LIVES_AREA overlaps TITLE_AREA at col 10, titles lose their first letter, ZX and CPC (#401)
