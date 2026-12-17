@@ -25,6 +25,6 @@ BEGIN_GAME_CONFIG
 	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
 
 	// single use blob loaded and run from 0x4000, before the main binary
-	// is loaded over it (game_src/sub_sp1buf/Makefile: ORG)
-	SINGLE_USE_BLOB NAME=sp1buf LOAD_ADDRESS=0x4000
+	// is loaded over it (game_src/sub_codebuf/Makefile: ORG)
+	SINGLE_USE_BLOB NAME=codebuf LOAD_ADDRESS=0x4000
 END_GAME_CONFIG
