@@ -158,7 +158,7 @@ input_scancode_t input_capture_scancode( void ) __z88dk_fastcall {
 // (engine/src/cpc/rage1_cpc_isr_body.inc), so each halt counts 3 ms and every
 // third one 4 ms (3 interrupts = 10 ms).  The keyboard is scanned once per
 // interrupt.  The first halt ends at the next interrupt, which may be closer
-// than 10/3 ms, so the wait is between ms - 10/3 and ms.  The halt needs
+// than 10/3 ms, so the wait is within 10/3 ms of ms.  The halt needs
 // interrupts enabled: cpct_scanKeyboard_f() ends with EI, so they are.
 uint16_t input_pause( uint16_t ms ) {
     uint8_t ints = 0;
