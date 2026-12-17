@@ -407,8 +407,8 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 
 - [ ] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines (#356)
 - [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357)
-- [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358)
-- [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359)
+- [x] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358; merged 9ee05da9)
+- [x] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359; merged 9ee05da9)
 - [x] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there (#360; merged bccb39b6)
 - [x] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#107; #361 closed as its duplicate; merged bccb39b6)
 - [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362)
