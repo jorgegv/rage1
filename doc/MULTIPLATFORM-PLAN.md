@@ -436,7 +436,7 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 - [ ] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397)
 - [x] 4.28 Owner request (phase 4 checkpoint): `default_jsp` on `cpc464` in mode 1 with colours; measure the fit first; regular mode 1 884 B over, `CPC_MODE 1_IMASK` added, 735 B free (#399: 1be48779)
 - [ ] 4.29 Owner review (owner, 2026-12-17): list of everything added, one line each, split user-facing / internal; explanations and the changes the owner asks for (new directive names, defaults)
-- [ ] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked (#400)
+- [x] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked; now timed by the 300 Hz interrupt, 100 ms takes 98 ms (#400: d3fa10e0)
 - [ ] 4.32 Follow-up (found by 4.28): `default`, `default_jsp`: LIVES_AREA overlaps TITLE_AREA at col 10, titles lose their first letter, ZX and CPC (#401)
 - [ ] 4.30 Optional (owner, 2026-12-17): merge the epic into `main` after 4.29, then continue with phase 5
 
