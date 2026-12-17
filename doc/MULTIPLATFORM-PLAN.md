@@ -260,7 +260,7 @@ call is made after `jsp_init()`.
 For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
 `minimal_jsp` is 19,022 B there. 4-colour mode 1 doubles the size of graphics.
 
-Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369.)*
+Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp has 19,642 B free under F2.)*
 
 Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
 
@@ -339,7 +339,8 @@ checkpoint that ends the phase before them.
 - [x] 0.2 Owner answered the decisions in section 7 (2026-12-15)
 - [x] 0.3 Update #120: this plan replaces the old one; the old branch is merged, not resumed
 - [x] 0.4 File one sub-issue per task of phase 1 under #120 (#322-#336); phases 2 and 3 filed too (#338-#355), phase 4 too (#356-#368)
-- [ ] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests and RAGE1's CPC games (#383)
+- [x] 0.5 Check that the pinned CI container (z88dk v22110) builds JSP's CPC tests and RAGE1's CPC games (#383: a55e29da; `cpc-banked-test` gap accepted, D26)
+  - Result (2026-12-16, pinned image, z88dk v22110 = tag v2.3, on 405a107c + c3f7069d): JSP CPC builds and host unit tests 32/32 OK (Caprice32 comparisons not run); `make test-build` 305 PASS, 0 FAIL (native 205, variants 100; both CPC rows pass); `make all-test-builds` 14/14 ZX; `make all-test-builds-cpc` 8/9: `cpc-banked-test` fails, because `crt0-cpc-banked.asm` (copied from z88dk 2.4's CPC crt0) INCLUDEs `crt/classic/*.inc` files that v22110 doesn't have. CI's `make test-build` doesn't build that game. The image also had no `yq`, and that broke all five cpc6128 games; c3f7069d fixes it (Perl YAML instead of yq)
 
 ### Phase 1: integrate `cpc_banked_bringup` with `main` (L)
 
@@ -408,21 +409,27 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357)
 - [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358)
 - [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359)
-- [ ] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there (#360)
-- [ ] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#107; #361 closed as its duplicate)
+- [x] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there (#360; merged bccb39b6)
+- [x] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#107; #361 closed as its duplicate; merged bccb39b6)
 - [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362)
 - [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363)
 - [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC (#364)
 - [ ] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14) (#365)
-- [ ] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job (#366)
+- [x] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job (#366: 305b80cd)
 - [ ] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464 (#367)
 - [ ] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint (#368)
+- [ ] 4.14 Follow-up (owner, 2026-12-16: fewer test runs): binary-compare caches reference builds, one build per ref commit and game (#384)
+- [ ] 4.15 Follow-up (found by 4.5): Vortex2 on CPC plays about 10 semitones low; CPC periods as for Arkos 2 (#385)
+- [ ] 4.16 Follow-up (found by 4.6): 48K builds fail when the main binary overlaps the SP1 data (#386)
+- [ ] 4.17 Follow-up (found by 4.6): Arkos 2 music without `FX_CHANNEL` probably fails to link on ZX (#387)
+- [ ] 4.18 Follow-up (found by 4.11): the CI `cpc-units` job runs green in the pinned z88dk 2.3 image before the epic lands (#388)
+- [ ] 4.19 Follow-up (found by the 4.3, 4.11 and 4.12 reviews): binary-compare picks ZX games by `PLATFORM`, not by name (#389)
 
 ### Phase 5: CPC 6128 banking (L)
 
 Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 
-- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.3.0; measure; owner picks the map
+- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.4.0; measure; owner picks the map. The smoke test replaces `cpc-banked-test`, which is redesigned here, crt0 included (owner, 2026-12-16)
 - [ ] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved
 - [ ] 5.3 Hardcoded banking values left in engine and tools (`0xC000`, port `0x7FFD`, 16384, bank lists) replaced by the per-platform config values; ZX byte-identical
 - [ ] 5.4 Build check that nothing needed while a bank is paged lies inside the window
@@ -434,7 +441,7 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.10 SUBs on banked CPC
 - [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music
 - [ ] 5.12 Tests and documentation for the banked build; owner checkpoint
-- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378)
+- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16)
 
 ### Phase 6: other video modes (M-L)
 
@@ -502,6 +509,8 @@ Numbers are kept from draft 1.
 | D22 | Mode 1 test game (owner, 2026-12-16) | A new game dir (`games/minimal_jsp_cpc_mode1`, PLATFORM cpc464, CPC_MODE 1, PNG art) with tier B and C coverage, in 3.6; tier C stays required in `make test` (cap32 + Xvfb) |
 | D23 | Interim maps and defaults (owner, 2026-12-16) | cpc-banked keeps JSP's tables at the top of page C with the stack below them until spike 5.1 decides the 128K map; the RAM between `load_limit` and the stack stays stack-only (revisit in phase 7); the mode 1 test game prints a line of text so tier C covers the 4-colour font |
 | D24 | Phase 8 (owner, 2026-12-16) | Not optional: 8.1 tape loading, 8.2 loading screen and 8.3 map F3 are all done in this epic |
+| D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 |
+| D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it); the test and its crt0 are redesigned in spike 5.1, which must also build in the CI image or with #271 (#383) |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for

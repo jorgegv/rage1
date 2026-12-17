@@ -19,13 +19,17 @@
 #      END_GAME_CONFIG / END_HERO; writes game_src/test_variant.h with
 #      "#define TEST_VARIANT_<variant>"
 #   2. rewrites (or inserts) the ZX_TARGET and SPRITE_ENGINE lines of
-#      game_config/Game.gdata for the target
+#      game_config/Game.gdata for the target; for a CPC target (the CPC
+#      tier U programs, TEST-PLAN.md §6a) replaces the ZX_TARGET line with
+#      PLATFORM cpc464 and sets SPRITE_ENGINE JSP and CPC_MODE
 #   3. copies tests/lib/rt/*.c and *.h into the top level of game_src/
 #
 # usage: tests/lib/stage.sh <program> <variant> <target> <outdir>
 #
-#   <program>  directory name under tests/units/ (e.g. collision)
-#   <target>   48:sp1, 48:jsp, 128:sp1 or 128:jsp
+#   <program>  directory name under tests/units/ (e.g. collision), or
+#              under tests/cpcunits/ for a CPC target
+#   <target>   48:sp1, 48:jsp, 128:sp1 or 128:jsp; CPC: cpc464:mono
+#              (CPC_MODE 1_MONO) or cpc464:m1 (CPC_MODE 1)
 #   <outdir>   the staged game directory; removed and created anew
 #
 # Fragments and the variant directory are optional. A fragment that sets
@@ -43,15 +47,15 @@ prog=$1 variant=$2 target=$3 out=$4
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 units="$root/tests/units"
-pdir="$units/$prog"
+case "$target" in
+    48:sp1|48:jsp|128:sp1|128:jsp) pdir="$units/$prog" ;;
+    cpc464:mono|cpc464:m1) pdir="$root/tests/cpcunits/$prog" ;;
+    *) die "target must be 48:sp1, 48:jsp, 128:sp1, 128:jsp, cpc464:mono or cpc464:m1, not '$target'" ;;
+esac
 vdir="$pdir/variants/$variant"
 
-[ "$prog" != common ] && [ -d "$pdir" ] || die "no test program '$prog' under tests/units/"
+[ "$prog" != common ] && [ -d "$pdir" ] || die "no test program '$prog' under ${pdir%/*}/"
 [[ "$variant" =~ ^[A-Za-z0-9_]+$ ]] || die "bad variant name '$variant'"
-case "$target" in
-    48:sp1|48:jsp|128:sp1|128:jsp) ;;
-    *) die "target must be 48:sp1, 48:jsp, 128:sp1 or 128:jsp, not '$target'" ;;
-esac
 zx_target=${target%%:*}
 engine=${target#*:}
 engine=${engine^^}
@@ -74,8 +78,8 @@ mapfile -t heroes < <(grep -rlE '^[[:space:]]*END_HERO[[:space:]]*$' "$out/game_
 # insert_fragment <fragment> <file> <END_KEYWORD>
 insert_fragment() {
     local frag="$1" file="$2" end="$3"
-    if grep -qE '^[[:space:]]*(ZX_TARGET|SPRITE_ENGINE)([[:space:]]|$)' "$frag"; then
-        die "$frag: fragments must not set ZX_TARGET or SPRITE_ENGINE (stage.sh sets them)"
+    if grep -qE '^[[:space:]]*(ZX_TARGET|SPRITE_ENGINE|PLATFORM|CPC_MODE)([[:space:]]|$)' "$frag"; then
+        die "$frag: fragments must not set ZX_TARGET, SPRITE_ENGINE, PLATFORM or CPC_MODE (stage.sh sets them)"
     fi
     grep -qE "^[[:space:]]*${end}[[:space:]]*\$" "$file" || die "$file: no $end line for $frag"
     # the fragment's lines go right before the (single) END line
@@ -107,8 +111,19 @@ set_directive() {
         sed -i -E "s/^([[:space:]]*BEGIN_GAME_CONFIG[[:space:]]*)\$/\\1\\n\\t$key\\t$value/" "$config"
     fi
 }
-set_directive ZX_TARGET "$zx_target"
-set_directive SPRITE_ENGINE "$engine"
+case "$target" in
+    cpc464:*)
+        # the CPC game: its platform instead of the ZX target
+        sed -i -E '/^[[:space:]]*ZX_TARGET([[:space:]]|$)/d' "$config"
+        set_directive PLATFORM cpc464
+        set_directive SPRITE_ENGINE JSP
+        if [ "$target" = cpc464:mono ]; then set_directive CPC_MODE 1_MONO; else set_directive CPC_MODE 1; fi
+        ;;
+    *)
+        set_directive ZX_TARGET "$zx_target"
+        set_directive SPRITE_ENGINE "$engine"
+        ;;
+esac
 [ "$(grep -cE '^[[:space:]]*LOADING_SCREEN([[:space:]]|$)' "$config")" -le 1 ] ||
     die "$config: more than one LOADING_SCREEN line"
 

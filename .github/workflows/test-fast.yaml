@@ -6,6 +6,7 @@
 # Two parallel jobs, each with its own checkout and build/ (#251: one job
 # took 23-46 min against the 35 min budget): the native-target builds of
 # games/ plus tier T, and the other tier B runs (PART=, tests/build/run.sh).
+# A third job, cpc-units, runs tier U on the CPC (#366, make test-cpc-units).
 
 name: test-fast
 
@@ -96,4 +97,41 @@ jobs:
         with:
           name: test-fast-results-variants
           path: tests/results/
+          if-no-files-found: warn
+
+  # Tier U on the CPC (#366, doc/testing/TEST-PLAN.md §6a): the CPC unit
+  # programs, built for the CPC 464 and run in z88dk-ticks, which z88dk
+  # ships, so the pinned image has all it needs if its z88dk (v2.3) builds
+  # RAGE1's CPC side at all, which #383 is checking: until it does, this job
+  # fails at its first build.  Its screen hash references (UC-*-nn.hash)
+  # were made with the host's z88dk; a different hash from the container's
+  # z88dk is a finding to look at, not a reason to regenerate them.
+  cpc-units:
+    name: Tier U on the CPC (z88dk-ticks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+    env:
+      LANG: C
+    defaults:
+      run:
+        shell: bash
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Tier U on the CPC (make test-cpc-units)
+        run: make test-cpc-units
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-fast-results-cpc-units
+          path: tests/results/cpcunits/
           if-no-files-found: warn

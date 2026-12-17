@@ -82,7 +82,7 @@ ENDIF
     ;; CPC_BANKED_PAGE_C_DATA_BASE (above the 0x8000 dataset buffer), below
     ;; the stack and JSP's tables (the __at jsp_* tables, at the top of page C
     ;; since JSP v0.4.0, #374).  The org constant is injected by
-    ;; Makefile-cpc-banked via -Ca-D from yq.  (RODATA/DATA must NOT be org-jumped:
+    ;; Makefile-cpc-banked via -Ca-D from etc/rage1-config.yml.  (RODATA/DATA must NOT be org-jumped:
     ;; z88dk emits the post-jump initialised sections as a SEPARATE binary that the
     ;; single RUN" load would not pick up.)  See cpc-banked-bringup.md DC3/DC7.
     org CPC_BANKED_PAGE_C_DATA_BASE

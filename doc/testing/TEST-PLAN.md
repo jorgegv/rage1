@@ -86,6 +86,7 @@ Appendices: [A. JNEXT facts the design relies on](#appendix-a-jnext-facts-the-de
 | **T** — tools | unit, golden and negative tests of datagen, banktool, loadertool, mapgen, btilegen, `lib/RAGE/*.pm`; coverage checker | host (Perl) | `prove` |
 | **U** — subsystem programs | one small purpose-built RAGE1 game per subsystem, with in-guest test cases and scripted scenarios | JNEXT headless | per-case result lines + JNEXT exit status |
 | **I** — integration | the real games in `games/`, booted through loader, menu and gameplay with injected input; screen and audio regression | JNEXT headless | per-case result lines + JNEXT exit status |
+| **U** on the CPC | tier U programs built for the Amstrad CPC, with in-guest test cases only (§6a, #366) | z88dk-ticks | per-case result lines |
 | **C** — CPC | games built for the Amstrad CPC, booted from their disc image; screen regression (§7a, #348) | Caprice32 headless | per-case result lines |
 | **P** — performance, coverage, soak | T-state budgets, engine code coverage, long pseudo-random-input runs | JNEXT headless | budgets + reports |
 
@@ -100,7 +101,8 @@ Tiers B and T need no emulator. Tiers U and I need JNEXT and an SD-card image
 (§3.4, §9). Tier P runs nightly or on demand.
 
 **IDs.** `B-nn`, `T-<tool>-nn`, `U-<program>-nn` (the prefix is always the
-program directory name, so `ONLY=` and XFAIL keys match), `I-<game>-<scenario>`,
+program directory name, so `ONLY=` and XFAIL keys match), `UC-<program>-nn`
+(tier U on the CPC), `I-<game>-<scenario>`,
 `C-<game>-<platform>-<scenario>`, `P-nn`. Every test has a priority: **P1** protects core behaviour or targets
 a known defect (implement first); **P2** completes coverage of a documented
 feature; **P3** reports and rare options.
@@ -120,6 +122,7 @@ tests/
 │   ├── stage.sh           # stages a tier U program variant into a buildable game directory (3.2)
 │   ├── jnext.sh           # JNEXT runner (3.4)
 │   ├── run-units.sh       # tier U runner: stage, build, run, account (3.2, 3.3)
+│   ├── run-cpc-units.sh   # tier U runner on the CPC, z88dk-ticks (§6a)
 │   ├── run-integration.sh # tier I runner (3.10)
 │   ├── jdspp.pl           # .jds preprocessor: symbols, banked addresses, guards (3.6)
 │   ├── offsets.c          # offsetof() constants for the state fields scripts read (3.6)
@@ -129,6 +132,7 @@ tests/
 │   ├── buildcheck.pl      # build invariant checker (tier B, also run after every U build)
 │   ├── cap32.sh           # Caprice32 runner (tier C, §7a)
 │   ├── cpcscr.pl          # CPC screen state from a Caprice32 snapshot, and its comparison (§7a)
+│   ├── cpc/               # tier U on the CPC: ticks_crt0.asm (startup), ticksout.pl (run result) (§6a)
 │   └── rt/                # in-guest test library, C (3.5)
 ├── coverage/keywords.txt  # datagen keywords/options and their owning test IDs (T-cov-01)
 ├── build/                 # tier B: run.sh, test.conf (XFAIL only), forced.txt, warnings allowlist, size baselines
@@ -142,6 +146,7 @@ tests/
 │       ├── test.conf      # targets, primary target, variants, frame bound, XFAILs
 │       ├── test.jds       # JNEXT script: input, scenario checks, verdict
 │       └── ref/           # reference files, if any: <name>[@<variant>][@<target>].<ext> (§3.2)
+├── cpcunits/<program>/   # tier U on the CPC: as units/<program>/, without test.jds (§6a)
 ├── integration/<game>-<scenario>/   # test.conf (references games/<game>), test.jds, ref/
 ├── integration/shared/<name>/       # input scripts and reference traces shared by parity pairs (§3.10)
 ├── cpc/                   # tier C: run.sh, <game>-<platform>-<scenario>/ (test.conf, ref/) (§7a)
@@ -345,15 +350,16 @@ trees no longer share files. The same holds for the `.aks` conversions of
 
 | Target | Runs |
 |---|---|
-| `make test` | tiers B (native targets) + T + U (primary targets) + I + C |
+| `make test` | tiers B (native targets) + T + U (primary targets, ZX and CPC) + I + C |
 | `make test-build [FULL=1]` | tier B on native targets; with `FULL=1` also B-21 (forced targets, with a JNEXT step) |
 | `make test-tools` | tier T (`prove -r tests/tools`) |
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, primary targets, or the full matrix with `FULL=1` |
+| `make test-cpc-units [ONLY=prog,...] [FULL=1]` | tier U on the CPC (§6a; needs z88dk-ticks) |
 | `make test-integration [ONLY=...]` | tier I |
 | `make test-cpc [ONLY=...]` | tier C (§7a; needs Caprice32 and Xvfb) |
 | `make test-perf` | tier P |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (the nightly job) |
-| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19 until #234) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner, a `U-*` name to the tier U runner and a `C-*` name to the tier C runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
+| `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19 until #234) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner, a `U-*` name to the tier U runner, a `UC-*` name to the CPC tier U runner and a `C-*` name to the tier C runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
 
 Results are accounted **per test case**, not per program: a program run
 produces lines `CASE <id> PASS` / `CASE <id> FAIL <details>` (§3.5), and the
@@ -1267,7 +1273,7 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 |---|---|
 | native target (`make build-<game>`) | the 14 ZX games in `games/` (those declaring `PLATFORM zx48` or `zx128`, or the legacy `ZX_TARGET`); the CPC games of `games/` are parked and skipped |
 | CPC builds (`CPC_GAMES`) | `minimal_jsp` for `cpc464` (#348); `minimal_jsp_cpc_mode1` for `cpc464` (`CPC_MODE 1`, 4 colours, `CPC_PALETTE`, `CPC_PNG_DATA` art, a screen `TITLE`; #355) |
-| forced targets (`build48`/`build128`) | B-21 only, with per-game expected outcomes in `tests/build/forced.txt`. Today: `build128` of the 48K games builds and reaches `main` on the 128K machine (D-31, a 48K loader in the 128K tape, fixed: #246); `build48` is rejected by datagen for the tracker games (`default`, `default_jsp`, `get_weapon`, `monochrome`, `vortex2`) and for `sub_bufs_128` (checked on its `COMPRESS=1` SUB, #232, #286; its `LOAD_ADDRESS` rejection is B-03@sub48's); `build48` of `blobs`, `crumbs`, `damage_mode` builds and reaches `main` on the 48K machine (D-32, codeset sources not compiled on 48K, fixed: #247) |
+| forced targets (`build48`/`build128`) | B-21 only, with per-game expected outcomes in `tests/build/forced.txt`. Today: `build128` of the 48K games builds and reaches `main` on the 128K machine (D-31, a 48K loader in the 128K tape, fixed: #246); `build48` of the tracker games (`default`, `default_jsp`, `get_weapon`, `monochrome`, `vortex2`) builds and reaches `main` since #107 (TRACKER on 48K), though their main binaries run into the SP1 data (negative `make mem` FREE, not checked by B-21); `build48` is rejected by datagen for `sub_bufs_128` (checked on its `COMPRESS=1` SUB, #232, #286; its `LOAD_ADDRESS` rejection is B-03@sub48's); `build48` of `blobs`, `crumbs`, `damage_mode` builds and reaches `main` on the 48K machine (D-32, codeset sources not compiled on 48K, fixed: #247) |
 | release configuration | `minimal` and `default` without DEBUG_AREA (the shipping configuration with debug code compiled out; every test game defines a DEBUG_AREA today) |
 | no-weapon configuration | `default` (SP1) and `default_jsp` (JSP), 128K, without the hero's `BULLET` line (every test game's hero has a weapon; D-52, #193) |
 | new-game template | `make new-game target=<tmp>` (offline, `RAGE1REPO` a local stand-in), then `make build target_game=<tmp>` |
@@ -1279,7 +1285,7 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 |---|---|---|
 | B-01 | P1 | every native, release, no-weapon, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number; the CPC build added `audio_cpc_ay.c` "warning 190", an empty file on purpose, #348); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
-| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; a missing target (`PLATFORM`, or the legacy `ZX_TARGET`) is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message; datagen itself rejects it since #177, D-36). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@tracker48` (`vortex2` with `PLATFORM zx48`: TRACKER), `B-03@sub48` (`sub_bufs_128` with `PLATFORM zx48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `PLATFORM` and `ZX_TARGET`: `make build`'s own check, `tools/detect-platform.sh`: `does not declare a PLATFORM (or legacy ZX_TARGET) directive`) and `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it, with `Game Config: ZX_TARGET not defined, it must be set to 48 or 128`). Each passes if make fails, the log has the expected message and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
+| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; a missing target (`PLATFORM`, or the legacy `ZX_TARGET`) is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message; datagen itself rejects it since #177, D-36). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@sub48` (`sub_bufs_128` with `PLATFORM zx48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `PLATFORM` and `ZX_TARGET`: `make build`'s own check, `tools/detect-platform.sh`: `does not declare a PLATFORM (or legacy ZX_TARGET) directive`) and `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it, with `Game Config: ZX_TARGET not defined, it must be set to 48 or 128`). Each passes if make fails, the log has the expected message and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
 | B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; was XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4, and the `banking` program's `maxds` variant, §3.2): D-01 fixed (#219), they pass |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
@@ -1451,7 +1457,7 @@ guards are relied on.
 | `flow` | every check/action function (unit), dispatch, rule timing, events | checks, actions @ 48:sp1 128:sp1; scn @ 48:sp1; tracker @ 128:sp1 (as built, §6.11) | checks, actions, scn @48:sp1, tracker@128:sp1 |
 | `game_state` | reset, game cycle, pause, user hooks, timer, `CUSTOM_STATE_DATA` | base @ 48:sp1 128:sp1; stale_map @ 48:sp1 | base@48:sp1 |
 | `controller` | keyboard, Kempston, Sinclair, redefined keys (one game; rt code sets `controller.type` and the keys between phases) | base @ 48:sp1 | base@48:sp1 |
-| `sound` | beeper FX, trackers | beeper @ 48:sp1 128:sp1; arkos2, vortex2 @ 128:sp1 | beeper@48:sp1, arkos2@128:sp1 |
+| `sound` | beeper FX, trackers | beeper @ 48:sp1 128:sp1; arkos2, vortex2 @ 48:sp1 (an AY add-on, #107) 128:sp1 | beeper@48:sp1, arkos2@128:sp1 |
 | `banking` | bank switching, datasets, codesets, banked functions, game functions in codesets | base @ 128:sp1 128:jsp; maxds @ 128:sp1 | base@128:sp1 |
 | `loading` | SUBs (incl. `RUN_ADDRESS`, compressed), loading screen, BINARY_DATA | sub48 @ 48:sp1 (uncompressed; datagen requires `LOAD_ADDRESS` ≥ 0xC000 on 48K, e.g. the SP1 data area as in `sub_bufs_48`); sub128 @ 128:sp1; scr @ 128:sp1; png @ 48:sp1 128:sp1; bindata @ 48:sp1 128:sp1 | sub128@128:sp1 |
 | `gfx` | backend parity, clipping, charset, mono | full @ 48:sp1 48:jsp 128:jsp; mono @ 48:sp1 48:jsp; charset, charset255 @ 48:sp1 | full@48:sp1, full@48:jsp |
@@ -2988,6 +2994,118 @@ measured).
 
 ---
 
+## 6a. Tier U on the CPC — programs under z88dk-ticks
+
+Epic #120 decision D8 (#366): the CPC side of tier U. Caprice32 has no
+scripted debugger and no scripted keys (§7a), so a CPC program is not driven
+by a script: it runs in `z88dk-ticks` (z88dk's Z80 simulator: exact
+T-states, no display, no CPC hardware), computes its verdicts itself and
+reports them as `rt` lines (§3.5), as JSP's own CPC tests do. Run by
+`tests/lib/run-cpc-units.sh` (`make test-cpc-units [ONLY=prog,...]
+[FULL=1]`, part of `make test`); IDs `UC-<program>-nn`.
+
+### 6a.1 Harness
+
+- **Programs.** `tests/cpcunits/<program>/` has the layout of a tier U
+  program (§3.1): `game_config.extra`, `game_src/`, `variants/<v>/`,
+  `test.conf` and `ref/`, and no script. `tests/lib/stage.sh` stages it on
+  the tier U base game (`tests/units/common/`, whose menu needs no input)
+  for the targets `cpc464:mono` and `cpc464:m1`: the `ZX_TARGET` line
+  becomes `PLATFORM cpc464`, with `SPRITE_ENGINE JSP` and `CPC_MODE 1_MONO`
+  or `1`. `test.conf` as in tier U (`VARIANTS`, `PRIMARY`, `CASES_<v>`,
+  `XFAIL`; `FRAMES` is the bound in CPC frames).
+- **Build.** `make build-cpc464-ticks target_game=<staged game>
+  RAGE1_DEBUG=1` (CASE `B-01`) builds the game as `build-cpc464` does
+  (same sources, flags and memory map) and links it with
+  `tests/lib/cpc/ticks_crt0.asm` instead of z88dk's CPC startup
+  (`Makefile-cpc-flat` target `ticks`: `ticks.bin`, `ticks.map`, no disc).
+  That startup calls no firmware (there is none): it sets the stack, runs
+  the C init and calls `main()`; a call to the clib's firmware interposer
+  sets `ticks_fw_called` and stops the program.
+- **Run.** `z88dk-ticks -l <origin> -int 13312 -end ticks_exit -counter
+  FRAMES*79872 -output ram.bin ticks.bin`: the whole engine runs (init,
+  menu, first screen, game loop) with an IM 1 interrupt every 13312
+  T-states, 6 per CPC frame of 79872 T-states (the Z80 at 4 MHz; the CPC's
+  wait states are not modelled, so code runs faster than on a CPC). IN
+  returns 0xFF (no key pressed), OUT reaches nothing (mode, palette and
+  border are not kept), the lower ROM is RAM (the font the engine copies
+  from 0x3800 is what the binary holds there), the screen at 0xC000 is
+  plain RAM.
+- **Output.** On the CPC the `rt` library (§3.5) writes its lines into
+  the 2 KB buffer `rt_out` instead of a port; `rt_done()` writes `END` and
+  jumps to `ticks_exit`, where z88dk-ticks stops and dumps the RAM and
+  the registers. `tests/lib/cpc/ticksout.pl` takes the lines from the dump
+  (`magic.out`) and reports the run case `UC-<program>-00`: PASS if the
+  program stopped at `ticks_exit` after `END`, called no firmware entry
+  and its output fit the buffer; otherwise FAIL with the reasons (the PC
+  where it stopped: the `FRAMES` bound was reached).
+- **Screen hashes.** `rt_hash(id, h)` (CPC only) writes `HASH <id> <8 hex
+  digits>`: the guest's 32-bit FNV-1a of the 16K of screen memory at a
+  point it chooses. The runner compares it with
+  `ref/<id>@<variant>@<target>.hash` (target written `cpc464-mono`) and
+  reports `CASE <id>`; `make test-update-refs ONLY=<id>` writes the
+  references (review them: a hash shows nothing, so check the case's
+  pixel cases pass first). A hash must not cover text: the font depends on
+  the code layout under z88dk-ticks. The references were made with the
+  development host's z88dk (#366); whether the pinned container's z88dk
+  gives the same hashes is not known yet (it must first build the CPC
+  side, #383).
+- Every run's files are in
+  `tests/results/cpcunits/<program>/<variant>@<target>/` (`build.log`,
+  `ticks.bin`, `ticks.map`, `features.h`, `ticks.out`, `ram.bin`,
+  `magic.out`, `*.cases`), and the accounting is tier U's (§3.3,
+  `tl_account`).
+- **Feasibility** (checked for #366): z88dk-ticks runs a whole RAGE1 game,
+  with its interrupts, through its first game-loop iterations, which read
+  no key. It cannot play one (no CPC keyboard to press, D18), and it sees
+  no OUT: no AY writes (so task 4.4's register check needs the guest to
+  record them itself), no mode, palette or CRTC (§7a covers those).
+
+| Program | Variants @ targets | Primary |
+|---|---|---|
+| `gfx` | `base`@cpc464:mono, `moved`@cpc464:m1 | both |
+| `core` | `base`@cpc464:mono | `base`@cpc464:mono |
+
+### 6a.2 `gfx`
+
+The JSP gfx backend on the CPC (`engine/src/gfx_jsp.c`, `rage1/gfx_jsp.h`),
+checked in the guest from the screen memory: the expected pixels come from
+the tile, sprite or glyph data and the CPC mode 1 layout (80 bytes per cell
+row, pixel lines 0x800 apart, 4 pixels per byte), not from the backend's
+code. `base` is `CPC_MODE 1_MONO` with the game at the CPC screen's cell
+0,0; `moved` is `CPC_MODE 1` (4 colours) with `CPC_SCREEN_POSITION TOP=1
+LEFT=4` (#347), so the game's cell (r, c) is the CPC cell (r + 1, c + 4).
+UC-gfx-01..03 run in `USER_INIT` on the blank screen `gfx_init()` leaves,
+UC-gfx-04 in the second game-loop iteration (`USER_GAME_LOOP`): the first
+one draws the screen at its end (`check_loop_flags()`).
+
+| ID | Pri | Test |
+|---|---|---|
+| UC-gfx-00 | P1 | the run: from `start` to `rt_done()` (in the second game-loop iteration) within `FRAMES`, no firmware call, output fits |
+| UC-gfx-01 | P1 | cell mapping: `gfx_tile_put()` of a tile (a graphic pointer) at the game's 4 corner cells and one in the middle draws it at its CPC cell, pixel by pixel, and leaves the 4 cells around blank (also the ones outside the game's 32x24); a blank tile clears them again |
+| UC-gfx-02 | P1 | pixel mapping: the bullet sprite moved by `gfx_sprite_move_pixel()` from a base position by every x offset 0..8, with y offsets 0, 3 and 7, shows the base position's pens moved by the offset in a 24x24 window; at a base by the right edge of a 32x24 clip rect, the pixels at game x >= 256 stay blank (clipped cells); a NULL frame hides it |
+| UC-gfx-03 | P1 | font and text: the glyph `gfx_init()` registers for each character 33..127 has the pixels of the 8 bytes at 0x3800 + 8 ch in the text pens (ink where set, paper where clear: #344, #353's mode 1 expansion); `gfx_print_string()` in a 10x3 rect draws each character's glyph at its cell, with 22 r c (AT), 13 (next row), 16 n (read, ignored on CPC) and a character past the rect's edge not drawn |
+| UC-gfx-04 | P2 | screen hash of the first screen (the `Wall1x1` obstacle, the hero, the 3 lives), against `ref/UC-gfx-04@<variant>@<target>.hash` |
+
+### 6a.3 `core`
+
+The 50 Hz timer and the CPC interrupt handler (`engine/src/interrupts.c`,
+`engine/src/cpc/rage1_cpc_isr_body.inc`), and the collision and coordinate
+helpers at the CPC's 16-bit pixel coordinates (decision D3; on the ZX they
+are 8-bit). All in `USER_INIT`; the run ends in the second game-loop
+iteration, after the first one has waited for its next frame (HALTs until
+the interrupt handler advances it).
+
+| ID | Pri | Test |
+|---|---|---|
+| UC-core-00 | P1 | the run, as UC-gfx-00 |
+| UC-core-01 | P1 | `do_timer_tick()`: +1 frame and tick per call; frame 50, second 60 and minute 60 roll over; the 32-bit tick count carries across its bytes |
+| UC-core-02 | P1 | the IM 1 handler under real interrupts (one per HALT): 60 interrupts are 10 frame ticks; one at a time the divide-by-six counter advances mod 6 and the tick comes when it wraps; with `isr_busy` set the frame ticks are dropped and the counter still turns; then ticks come again |
+| UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision |
+| UC-core-04 | P1 | `pixel_to_cell_coord()` over x 0..319, `cell_to_pixel_coord()` over cells 0..39 and their round trip; `hotzone_is_inside()` on a hotzone across x 255/256 and one at the right edge (319), not at the 8-bit wrapped x |
+
+---
+
 ## 7. Tier I — integration tests
 
 Each game in `games/` is run as shipped: no `RAGE1_DEBUG` (so the panic
@@ -3292,9 +3410,20 @@ waits count emulated frames, and the snapshot and exit commands are queued
 after them), with the emulator at unlimited speed and sound off, so the
 result does not depend on the host's speed or load. Checked on
 `minimal_jsp`: two runs at 500 frames give the same state, and so do 300
-and 1000 frames (nothing on its screen moves). The screenshot is kept in
+and 1000 frames (nothing on its screen moves); and on `minimal_audio_cpc`,
+whose enemy moves on its own: two runs at 500 and two at 1000 frames give
+the same state each (#366). The screenshot is kept in
 the run directory and beside the reference (`ref/<ID>.png`) for people
 reviewing them: nothing compares it.
+
+Without input, the only scenarios beyond a boot are later frames of a game
+whose screen changes on its own (#366): `minimal_audio_cpc`'s enemy moves
+(LINEAR), so its screen at 1000 frames differs from the one at 500 and
+shows the game loop still running. The other CPC test games show nothing
+that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `cpc-hello`) or are `cpc6128`
+games, which tier C does not run (it boots a CPC 464). Scenarios of one
+game and platform that follow each other (in directory order) share one
+build.
 
 Caprice32 runs in a private Xvfb, display `:94` by default
 (`CAP32_DISPLAY`), with `WAYLAND_DISPLAY` removed from its environment and
@@ -3314,6 +3443,8 @@ the same with and without the font.
 
 | ID | Pri | Test |
 |---|---|---|
+| C-minimal_audio_cpc-cpc464-boot | P1 | `games/minimal_audio_cpc` (the engine's game loop with Arkos 2 music and a tracker effect on the CPC 464; #366) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the bottom wall, the two `Live` decorations, the hero and the Blob enemy; the game's first `BACKGROUND`, the top wall, is replaced by its second, as `BACKGROUND` is one per screen) |
+| C-minimal_audio_cpc-cpc464-later | P2 | the same game 1000 frames after `RUN"GAME.` (the build of C-minimal_audio_cpc-cpc464-boot): the enemy has moved on, the rest is as at 500 frames, and the screen state equals its own reference (#366) |
 | C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; the game prints no text, so #344 did not change it) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
 
@@ -3693,7 +3824,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 
 | Job | Trigger | Runs | Budget |
 |---|---|---|---|
-| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T (in two parallel jobs, #251); replaces today's `build-test-games` job (`make all-test-builds` stays as a make target) | ≤ 35 min (estimate from the spike: about 30) |
+| `test-fast` | every push and PR, all branches | tier B (native targets) + tier T (in two parallel jobs, #251); replaces today's `build-test-games` job (`make all-test-builds` stays as a make target); a third job, `cpc-units`, runs tier U on the CPC (§6a, #366: it needs the pinned image's z88dk to build the CPC side, #383) | ≤ 35 min (estimate from the spike: about 30) |
 | `test-emu` | every push and PR | tier U primary targets + tier I (built in two parallel jobs, #215) | ≤ 45 min (estimate from the spike: about 40) |
 | `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
 
@@ -4607,6 +4738,18 @@ sections named in each heading.
 - [ ] U-gfx-09 Move by cell; off the screen with a NULL frame (#304)
 - [ ] U-gfx-10 Print control codes 13, 16, 19, 22 (#304)
 
+### Tier U on the CPC (§6a)
+
+- [ ] UC-gfx-00 / UC-core-00 The program runs to `rt_done()` under z88dk-ticks
+- [ ] UC-gfx-01 Cell mapping, with and without `CPC_SCREEN_POSITION`
+- [ ] UC-gfx-02 Pixel mapping: sub-byte shifts, pixel lines, clipping
+- [ ] UC-gfx-03 Font copy and mode 1 expansion; text output and control codes
+- [ ] UC-gfx-04 Screen hash of the first screen, mono and mode 1
+- [ ] UC-core-01 50 Hz timer rollovers
+- [ ] UC-core-02 CPC IM 1 handler: divide by six, busy guard
+- [ ] UC-core-03 Collision truth table at 16-bit x
+- [ ] UC-core-04 Coordinate helpers and hotzones at 16-bit x
+
 ### Tier I — integration tests (§7)
 
 - [ ] I-&lt;game&gt;-boot Every game boots to gameplay
@@ -4631,6 +4774,8 @@ sections named in each heading.
 
 - [ ] C-minimal_jsp-cpc464-boot `minimal_jsp` on the CPC 464 boots to gameplay; screen state (#348)
 - [ ] C-minimal_jsp_cpc_mode1-cpc464-boot `minimal_jsp` in 4 colours (mode 1) on the CPC 464 boots to gameplay; screen state (#355)
+- [ ] C-minimal_audio_cpc-cpc464-boot `minimal_audio_cpc` boots to gameplay; screen state (#366)
+- [ ] C-minimal_audio_cpc-cpc464-later `minimal_audio_cpc` 500 frames later: its enemy has moved (#366)
 
 ### Tier P — performance, coverage and soak (§8)
 

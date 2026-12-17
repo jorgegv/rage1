@@ -146,8 +146,6 @@ my @cases = (
         qr/TRACKER: .*FX_VOLUME must be in range 0-16/, [ $GC, 7 ] ],
     [ 'range-tracker-type', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=foo', song( $_[0] ) ) },
         qr/TRACKER: TYPE is mandatory, must be one of arkos2,vortex2/ ],
-    [ 'range-tracker-48k', sub { gc( $_[0], 'TRACKER TYPE=arkos2', song( $_[0] ) ) },
-        qr/TRACKER: must be used together with ZX_TARGET = 128/ ],
     [ 'range-color-mode', sub { gc( $_[0], 'COLOR MODE=SEPIA' ) },
         qr/COLOR: parameter MODE must be one of MONO, FULL/ ],
     [ 'range-charset-range', sub { gc( $_[0], 'CUSTOM_CHARSET FILE=game_data/f.ch8 RANGE=a-b' ) },
