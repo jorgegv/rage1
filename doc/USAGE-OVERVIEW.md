@@ -471,7 +471,7 @@ for both machines when they use only the engine's interfaces:
   nothing on the CPC, so the same source builds on both.
 - Controller types: `CTRL_TYPE_KEYBOARD` on both machines;
   `CTRL_TYPE_KEMPSTON` and `CTRL_TYPE_SINCLAIR1` on ZX only;
-  `CTRL_TYPE_JOY0` and `CTRL_TYPE_JOY1`, the CPC's two joysticks, on CPC
+  `CTRL_TYPE_JOY1` and `CTRL_TYPE_JOY2`, the CPC's two joysticks, on CPC
   only. A source that names a type its platform does not have does not
   compile: keep the per-platform names in a header and replace it in the
   overlay, as `menu_controllers.h` above.

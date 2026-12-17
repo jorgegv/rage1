@@ -979,7 +979,7 @@ END_GAME_CONFIG
       which on CPC (no blocking sound effect) is the normal case. The
       controller types are per platform: `CTRL_TYPE_KEYBOARD` everywhere,
       `CTRL_TYPE_KEMPSTON` and `CTRL_TYPE_SINCLAIR1` on ZX only,
-      `CTRL_TYPE_JOY0` and `CTRL_TYPE_JOY1` (the CPC's two joysticks) on
+      `CTRL_TYPE_JOY1` and `CTRL_TYPE_JOY2` (the CPC's two joysticks) on
       CPC only; a menu that names a type its platform does not have does
       not compile (see "Building for the Amstrad CPC" in
       [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md)).

@@ -60,16 +60,17 @@ struct input_udk_s {
 // CPC controller-type constants.
 //
 // CTRL_TYPE_UNDEFINED / CTRL_TYPE_KEYBOARD live in rage1/controller.h (shared,
-// platform-independent).  The joystick types are per platform (#363): JOY0 /
-// JOY1 exist on CPC only, as the ZX KEMPSTON (2) / SINCLAIR1 (3) exist on ZX
+// platform-independent).  The joystick types are per platform (#363): JOY1 /
+// JOY2 exist on CPC only, as the ZX KEMPSTON (2) / SINCLAIR1 (3) exist on ZX
 // only (rage1/input_zx.h), so a game that names a type its platform does not
-// have fails to compile.  JOY0 / JOY1 keep their values (4, 5).
+// have fails to compile.  JOY1 / JOY2 (joysticks 1 and 2, as the menus call
+// them; JOY0 / JOY1 until #403) keep their values (4, 5).
 // input_state_read() in input.c reads them via the Joy0_*/Joy1_* cpct_keyID
-// values below.
+// values below (cpctelera's 0-based names).
 ////////////////////////////////////////////////////////////////////////////////
 
-#define CTRL_TYPE_JOY0  4
-#define CTRL_TYPE_JOY1  5
+#define CTRL_TYPE_JOY1  4
+#define CTRL_TYPE_JOY2  5
 
 ////////////////////////////////////////////////////////////////////////////////
 // cpctelera keyID constants (subset).
