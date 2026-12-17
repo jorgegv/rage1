@@ -52,7 +52,9 @@ whole program (code, data and bss) and no firmware call is made after the
 startup moves the stack (z88dk's CPC startup makes its firmware calls before
 it).
 
-The map in `CPC_MODE` `1_MONO` and `1` (JSP packs the same block for both):
+The map in `CPC_MODE` `1_MONO` and `1` (JSP packs the same block for both;
+`1_IMASK` adds its 256-byte mask table to the block, which then starts, and
+the stack top is, 256 bytes lower, at `0xAFB3`):
 
 ```
 0x0000 ┌────────────────────────────────────────────────┐
@@ -92,7 +94,7 @@ a JSP table is below the stack top. `0xA6FC` was measured in Caprice32 (CPC
 number, 7, at `0xA6FE`), AMSDOS's workspace starts at `0xA700` (the pointer
 at `0xBE7D`), where z88dk's startup reads the drive number right after the
 load, and AMSDOS refuses an image ending at `0xA740` or above (`*** PROGRAM
-LOAD FAILED ***`). In `1_MONO` and `1` `load_limit` is the bound: the
+LOAD FAILED ***`). In `1_MONO`, `1` and `1_IMASK` `load_limit` is the bound: the
 program can grow up to it, and the RAM above it is left to the stack. There
 is no heap: z88dk's classic CPC startup puts its heap limit
 (`0xA600`) and its floating point accumulator (`0xA680`) at fixed addresses,
@@ -115,7 +117,7 @@ as one `firmware` row, with no stack or JSP rows.
 | Code origin `0x0200` (F2) | `memory_map.cpc_flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0040` (`CPC_CRT_ORG_CODE_MIN`), or one that is not a number: the program would overwrite the RST vectors and the jump at `0x0038` (#393) |
 | Stack kept for the program, 256 bytes | `memory_map.cpc_flat.stack_size` |
 | `load_limit` `0xA6FC` | `memory_map.cpc_flat.load_limit` (measured in Caprice32, #377) |
-| Stack top `0xB0B3` (`1_MONO` and `1`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |
+| Stack top `0xB0B3` (`1_MONO` and `1`), `0xAFB3` (`1_IMASK`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |
 | JSP's tables | `JSP_CPC_*_ADDR` in `external/jsp/include/jsp_config.h`; their addresses are `_jsp_btt`, `_jsp_ftt`, `_jsp_dtt`, `_jsp_rottbl` in `main.map` |
 | `jp rage1_cpc_isr` at `0x0038` | written by `init_interrupts()` (`engine/src/interrupts.c`); `CRT_DISABLE_FIRMWARE_ISR` in `zpragma-cpc-flat.inc` keeps the firmware's handler out |
 | Screen at `0xC000` | fixed in JSP's CPC code (`external/jsp/lib/cpc`) |
