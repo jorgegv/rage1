@@ -12,10 +12,10 @@
 //
 // The memory map is in etc/rage1-config.yml, memory_map.cpc-flat.
 // Makefile-cpc-flat passes the code origin, CRT_ORG_CODE, with
-// -pragma-define; the stack top, REGISTER_SP, is passed the same way only in
-// JSP builds (JSP_CPC_CFLAGS, Makefile.common): a build without JSP
-// (games/cpc-hello) does not set it.  CRT_STACK_SIZE is not set, so the
-// classic startup makes no heap (#340, engine/src/memory.c).
+// -pragma-define; the stack top, REGISTER_SP, is passed the same way
+// (JSP_CPC_CFLAGS, Makefile.common; every CPC game has JSP, #405).
+// CRT_STACK_SIZE is not set, so the classic startup makes no heap (#340,
+// engine/src/memory.c).
 
 // Disable interrupts at startup (the CPC firmware is live until RAGE1's
 // CPC HAL disables it; EIDI=1 ensures we start with interrupts off while

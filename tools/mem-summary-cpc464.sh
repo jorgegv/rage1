@@ -8,11 +8,8 @@
 # crt_org_code, free RAM up to load_limit or the stack, whichever is lower,
 # then (noload) RAM the loaded image cannot reach, which only the stack can
 # use, the stack down from REGISTER_SP (main.map), JSP's tables from
-# REGISTER_SP to 0xBFFF, the screen at 0xC000.
-# A build without JSP (games/cpc-hello) has no REGISTER_SP: z88dk's +cpc
-# startup then leaves the stack where the firmware put it, just below 0xC000
-# (__register_sp = -1, TAR__register_sp in z88dk's cpc_crt0.asm), so the RAM
-# from load_limit up is the firmware's and AMSDOS's, with that stack (#377).
+# REGISTER_SP to 0xBFFF, the screen at 0xC000.  Every CPC game has JSP
+# (#405).
 
 MAIN_MAP=main.map
 
@@ -40,12 +37,9 @@ JSP_START=$( sym REGISTER_SP )
 STACK_SIZE=$( cfg stack_size )
 LOAD_LIMIT=$( cfg load_limit )
 JSP_END=$(( 0xC000 ))
-if [ -n "$JSP_START" ]; then
-	STACK_START=$(( JSP_START - STACK_SIZE ))
-	TOP=$(( LOAD_LIMIT < STACK_START ? LOAD_LIMIT : STACK_START ))
-else
-	TOP=$LOAD_LIMIT
-fi
+[ -n "$JSP_START" ] || { echo "no REGISTER_SP (JSP's stack top) in $MAIN_MAP" >&2; exit 1; }
+STACK_START=$(( JSP_START - STACK_SIZE ))
+TOP=$(( LOAD_LIMIT < STACK_START ? LOAD_LIMIT : STACK_START ))
 
 echo
 echo -e "${GREEN}    MEMORY USAGE REPORT (CPC 464)    ${RESET}"
@@ -66,14 +60,9 @@ row code $CODE_START $DATA_START
 row data $DATA_START $BSS_START
 row bss $BSS_START $END
 row free $END $TOP
-if [ -n "$JSP_START" ]; then
-	[ $TOP -lt $STACK_START ] && row noload $TOP $STACK_START
-	row stack $STACK_START $JSP_START
-	row jspdata $JSP_START $JSP_END
-else
-	row firmware $TOP $JSP_END
-	echo "  (no JSP: the stack is the firmware's, down from \$c000)"
-fi
+[ $TOP -lt $STACK_START ] && row noload $TOP $STACK_START
+row stack $STACK_START $JSP_START
+row jspdata $JSP_START $JSP_END
 echo
 
 printf "$GREEN  PROGRAM (loaded image)     %6d  $RESET\n" $(( END - START ))

@@ -368,10 +368,9 @@ final-cpc: dsk
 ## program (__head .. __BSS_END_tail, the image AMSDOS loads) must start at
 ## crt_org_code, end below load_limit and leave stack_size bytes below the
 ## stack top, REGISTER_SP in the map; JSP's tables (_jsp_ftt, _jsp_dtt,
-## _jsp_btt, _jsp_rottbl) must not be below it; a build without JSP
-## (cpc-hello) has neither, and only its start and load_limit are checked
-## (#374).  Suffixed with '-cpc' to avoid overriding Makefile.common's
-## 'section-check:' target.
+## _jsp_btt, _jsp_rottbl) must be in the map and not below it: every CPC
+## game has JSP (#405).  Suffixed with '-cpc' to avoid overriding
+## Makefile.common's 'section-check:' target.
 ##
 
 section-check-cpc:
