@@ -226,7 +226,9 @@ a game with SUBs boots from a BASIC loader instead:
 
 - A SUB runs before the main binary is loaded, which is loaded over it, so
   it may use any RAM BASIC leaves free: loadertool accepts a SUB in
-  `0x0800-0xA67B` (above the BASIC loader, up to HIMEM on a CPC with
+  `0x1400-0xA67B` (above the BASIC loader and the 4K file buffer BASIC
+  needs below `MEMORY`: on an emulated 464 a SUB at 0x1100 fails with
+  "Memory full" and one at 0x1200 boots; up to HIMEM on a CPC with
   AMSDOS). It runs where it is loaded: `ORG_ADDRESS` must be `LOAD_ADDRESS`
   and `COMPRESS=1` is rejected.
 

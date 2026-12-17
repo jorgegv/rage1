@@ -40,12 +40,16 @@ my $loader_org_48	= 0x5E00;
 my $loader_org_128	= 0x8000;
 
 # cpc-flat SUBs (#364): the BASIC loader and the list of SUB files for the
-# disc, in the output dir; the RAM a SUB may use, [low, high): above the
-# BASIC loader, which BASIC puts at 0x0170 (a few hundred bytes with its
-# variables), and up to HIMEM (0xA67B on a CPC with AMSDOS) included
+# disc, in the output dir; the RAM a SUB may use, [low, high), up to HIMEM
+# (0xA67B on a CPC with AMSDOS) included.  The low end: BASIC needs its
+# loader program (from 0x0170) and a file buffer of about 4K below the
+# MEMORY the loader sets, or LOAD stops with "Memory full".  Measured on an
+# emulated 464 with a one-SUB loader (#364): a SUB at 0x1100 fails, one at
+# 0x1200 boots; 0x1400 leaves 512 bytes for longer loaders (about 30 bytes
+# per SUB)
 my $cpc_flat_basic_loader_name	= 'loader.bas';
 my $cpc_flat_sub_list_name	= 'subs.txt';
-my $cpc_flat_sub_low		= 0x0800;
+my $cpc_flat_sub_low		= 0x1400;
 my $cpc_flat_sub_high		= 0xA67C;
 
 # stack bytes the loader needs below the main start, where it sets SP

@@ -9,7 +9,7 @@
 # RUNs the main binary MAIN.  <out>/subs.txt lists the SUB files for
 # Makefile-cpc-flat, "<name> <load address> <file>" per SUB in the same
 # order.  A game without SUBs gets neither file.  A SUB must fit in the RAM
-# BASIC leaves free, [0x0800, 0xA67C); it runs where it is loaded, so
+# BASIC leaves free, [0x1400, 0xA67C); it runs where it is loaded, so
 # ORG_ADDRESS must be LOAD_ADDRESS, RUN_ADDRESS must be inside it, and
 # COMPRESS=1 is rejected; overlapping SUBs are rejected as on ZX.  A
 # rejection is a non-zero exit with a message naming the SUB.
@@ -82,8 +82,9 @@ sub accepted {
     is( $res->{'subs.txt'}, "b 0x6000 SUB0.BIN\na 0x2000 SUB1.BIN\nc 0xa000 SUB2.BIN\n", 'three SUBs: subs.txt' );
 }
 
-accepted( 'SUB at the lowest address', { name => 'a', size => 0x10, load => '0x0800' } );
-rejected( 'SUB one byte below the lowest address', 'a', { name => 'a', size => 0x10, load => '0x07FF' } );
+accepted( 'SUB at the lowest address', { name => 'a', size => 0x10, load => '0x1400' } );
+rejected( 'SUB one byte below the lowest address', 'a', { name => 'a', size => 0x10, load => '0x13FF' } );
+rejected( 'SUB at 0x0800', 'a', { name => 'a', size => 0x10, load => '0x0800' } );
 accepted( 'SUB ending at HIMEM', { name => 'a', size => 0x10, load => '0xA66C' } );
 rejected( 'SUB ending one byte past HIMEM', 'a', { name => 'a', size => 0x10, load => '0xA66D' } );
 rejected( 'SUB in the screen', 'a', { name => 'a', size => 0x10, load => '0xD1ED' } );

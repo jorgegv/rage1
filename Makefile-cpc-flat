@@ -260,7 +260,8 @@ ticks: $(CPC_SRC)
 ##
 ## ASM loader (T2-4/T2-5): loadertool.pl emits asmloader.asm from the
 ## engine/loader-cpc-flat/ template; we then assemble it with zcc +cpc.
-## On cpc-flat this is a trivial stub (no banks/SUBs); it is emitted for
+## On cpc-flat this is a trivial stub (no banks; a game with SUBs boots from
+## the BASIC loader loadertool also writes, see sub-dsk); it is emitted for
 ## toolchain symmetry and as a hook for the future pre-main boot sequence.
 ##
 
