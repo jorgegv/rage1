@@ -226,13 +226,33 @@ compile-test: $(ENGINE_COMPILE_TEST_OBJS)
 # exclude the ZX-specific engine/src/*).
 CPC_SRC			= $(CSRC) $(ASMSRC)
 
+# z88dk 2.2/2.3 (the CI image) or 2.4 and later (#388): 2.2/2.3 name their
+# classic CRT pieces crt/classic/*.asm, 2.4 crt/classic/*.inc
+Z88DK_ROOT		= $(or $(ZCCCFG),$(dir $(realpath $(shell command -v zcc)))../lib/config/)../..
+Z88DK_CLASSIC_ASM	= $(wildcard $(Z88DK_ROOT)/lib/crt/classic/crt_section.asm)
+
+# z88dk 2.2/2.3: the classic startup library (z80_crt0.lib) holds the IY
+# variants of zsdcc's helpers (___sdcc_enter_ix, ____sdcc_4_push_hlix...),
+# but zsdcc keeps its frame pointer in IX: the first function that sets its
+# frame through ___sdcc_enter_ix returns to a wrong address.  There, link
+# first a library of the IX variants, assembled from z88dk's own sources
+# with __SDCC_IX, as 2.4's z80_crt0.lib has them (#388)
+SDCC_IX_LIB		= $(BUILD_DIR)/sdcc_ix.lib
+SDCC_IX_DEP		= $(if $(Z88DK_CLASSIC_ASM),$(SDCC_IX_LIB))
+SDCC_IX_LDFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-L$(abspath $(BUILD_DIR)) -lsdcc_ix)
+
+$(SDCC_IX_LIB):
+	echo "Assembling $@ (zsdcc's IX helpers, z88dk 2.2/2.3)..."
+	z88dk-z80asm -mz80 -D__SDCC_IX -I$(Z88DK_ROOT)/libsrc -x$@ \
+		$(shell grep -l __SDCC_IX $(Z88DK_ROOT)/libsrc/_DEVELOPMENT/l/sdcc/*.asm)
+
 dsk: $(DSK_FILE)
 
 # Single-step build+link+package. zcc writes the linked binary as
 # $(CPC_NAME) (no extension) plus $(CPC_NAME).dsk and a $(CPC_NAME).map.
-$(DSK_FILE): $(CPC_SRC)
+$(DSK_FILE): $(CPC_SRC) $(SDCC_IX_DEP)
 	echo "Building + packaging $(DSK_FILE) (cpc-flat disc image)..."
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) \
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) \
 		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC)
 	cp $(CPC_NAME) $(MAIN_BIN)
 	cp $(CPC_NAME).map main.map
@@ -252,13 +272,11 @@ main: $(DSK_FILE)
 # sources and flags as $(DSK_FILE), linked with the z88dk-ticks startup
 # instead of z88dk's CPC one, into ticks.bin and ticks.map (no disc image)
 TICKS_CRT0		= tests/lib/cpc/ticks_crt0.asm
-# z88dk v2.3 (CI image) has crt/classic/crt_section.asm, v2.4 crt_section.inc (#388)
-TICKS_CRT_LIB		= $(or $(ZCCCFG),$(dir $(realpath $(shell command -v zcc)))../lib/config/)../crt/classic
-TICKS_CFLAGS		= $(if $(wildcard $(TICKS_CRT_LIB)/crt_section.asm),-pragma-define:TICKS_CRT_CLASSIC_ASM=1)
+TICKS_CFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-pragma-define:TICKS_CRT_CLASSIC_ASM=1)
 
-ticks: $(CPC_SRC)
+ticks: $(CPC_SRC) $(SDCC_IX_DEP)
 	echo "Linking ticks.bin (cpc-flat, z88dk-ticks startup)..."
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(TICKS_CFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC)
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(TICKS_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC)
 
 ##
 ## ASM loader (T2-4/T2-5): loadertool.pl emits asmloader.asm from the
