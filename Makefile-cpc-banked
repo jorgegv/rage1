@@ -46,7 +46,7 @@ ZPRAGMA_INC		= zpragma-cpc-banked.inc
 # T2-1: CPC z88dk target
 ZCC_TARGET		= +cpc
 
-# ---- Shape A memory map, sourced from etc/rage1-config.yml via yq -----------
+# ---- Shape A memory map, sourced from etc/rage1-config.yml (perl YAML) -------
 # Single source of truth for the cpc-banked resident map
 # (doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66).  These
 # vars are injected below as C (-D) / asm (-Ca-D) #defines that the consumers
@@ -55,12 +55,13 @@ ZCC_TARGET		= +cpc
 # screen, and places them itself (no address override); Makefile.common sets
 # the stack top, JSP_REGISTER_SP, to their start (#374).
 RAGE1_CONFIG_YML	= etc/rage1-config.yml
-MM_CRT_ORG_CODE		:= $(shell yq '.memory_map.cpc_banked.crt_org_code'               $(RAGE1_CONFIG_YML))
-MM_PAGE_C_DATA_BASE	:= $(shell yq '.memory_map.cpc_banked.page_c_data_base'           $(RAGE1_CONFIG_YML))
-MM_BANKED_DATASET_BASE	:= $(shell yq '.memory_map.cpc_banked.banked_dataset_base'        $(RAGE1_CONFIG_YML))
-MM_DATASET_LOAD_BASE	:= $(shell yq '.memory_map.cpc_banked.dataset_load_base'          $(RAGE1_CONFIG_YML))
-MM_CODESET_ASSETS_BASE	:= $(shell yq '.memory_map.cpc_banked.codeset_assets_base'        $(RAGE1_CONFIG_YML))
-MM_BANKED_FUNC_TBL_BASE	:= $(shell yq '.memory_map.cpc_banked.banked_function_table_base' $(RAGE1_CONFIG_YML))
+MM_CPC_BANKED		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"memory_map"}{"cpc_banked"}{$$ARGV[0]} // die "memory_map.cpc_banked.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
+MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_BANKED) crt_org_code)
+MM_PAGE_C_DATA_BASE	:= $(shell $(MM_CPC_BANKED) page_c_data_base)
+MM_BANKED_DATASET_BASE	:= $(shell $(MM_CPC_BANKED) banked_dataset_base)
+MM_DATASET_LOAD_BASE	:= $(shell $(MM_CPC_BANKED) dataset_load_base)
+MM_CODESET_ASSETS_BASE	:= $(shell $(MM_CPC_BANKED) codeset_assets_base)
+MM_BANKED_FUNC_TBL_BASE	:= $(shell $(MM_CPC_BANKED) banked_function_table_base)
 
 # page_c_data_base -> the mmap (asm), to org rodata/data/bss into page C.
 # banked_dataset_base -> dataset.h BANKED_DATASET_BASE_ADDRESS (#ifndef-guarded),
@@ -648,7 +649,7 @@ section-check-cpc:
 	fi
 
 ##
-## CRT_ORG_CODE exposed for appmake — sourced from rage1-config.yml via yq
+## CRT_ORG_CODE exposed for appmake — sourced from rage1-config.yml
 ## (MM_CRT_ORG_CODE), same value injected into the engine link via -pragma-define.
 ##
 

@@ -57,6 +57,8 @@ section data_compiler
 section data_arch
 section data_stdlib
 section data_sound_bit
+;; Vortex2 player variables (#360)
+section data_psg
 section bss_compiler
 section bss_error
 section bss_stdlib
@@ -75,6 +77,8 @@ section code_clib
 section code_lib
 section code_user
 section code_sound_bit
+;; Vortex2 player code (#360)
+section code_psg
 
 section rodata_align_256
 align 256

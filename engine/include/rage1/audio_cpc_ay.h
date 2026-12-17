@@ -100,7 +100,7 @@ static inline void audio_sfx_beeper_play_pending( void ) {
 #endif // BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
 
 ////////////////////////////////////////////////////////////////////////////////
-// Music ops — CPC AY music backend (Arkos2 forced on CPC; no Vortex2).
+// Music ops — CPC AY music backend (Arkos2 or, since #360, Vortex2).
 //
 // Gated to match the backend macro so a CPC build with no TRACKER (e.g. the
 // synthetic compile-test) does not reference these symbols. AU5: these alias

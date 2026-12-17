@@ -11,7 +11,9 @@
 // In-guest test library: case accounting and magic port output (see rt.h)
 
 #include <stdint.h>
+#ifndef __CPC__
 #include <z80.h>
+#endif
 
 #include "rt.h"
 
@@ -21,10 +23,24 @@ static uint8_t rt_fail_check;
 static uint16_t rt_fail_got;
 static uint16_t rt_fail_want;
 
+#ifdef __CPC__
+// CPC (z88dk-ticks, TEST-PLAN.md §6a): no magic port; the lines go into
+// rt_out, which the runner reads from the RAM dump z88dk-ticks writes when
+// the program stops.  The last byte stays 0: a buffer filled up to it has
+// overflowed (the runner reports it).
+uint8_t rt_out[ RT_OUT_SIZE ];
+static uint16_t rt_out_pos;
+
+static void rt_putc( char c ) {
+    if ( rt_out_pos < RT_OUT_SIZE - 1 )
+        rt_out[ rt_out_pos++ ] = c;
+}
+#else
 // one character to the magic port
 static void rt_putc( char c ) {
     z80_outp( RT_MAGIC_PORT, c );
 }
+#endif
 
 static void rt_puts( const char *s ) {
     while ( *s )
@@ -116,9 +132,35 @@ void rt_event( uint8_t code, uint8_t arg ) {
     rt_putc( '\n' );
 }
 
+#ifdef __CPC__
+// "HASH <id> <8 hex digits>"
+void rt_hash( const char *case_id, uint32_t hash ) {
+    uint8_t i, d;
+    rt_puts( "HASH " );
+    rt_puts( case_id );
+    rt_putc( ' ' );
+    for ( i = 0; i < 8; i++ ) {
+        d = (uint8_t) ( hash >> 28 );
+        rt_putc( d < 10 ? '0' + d : 'a' - 10 + d );
+        hash <<= 4;
+    }
+    rt_putc( '\n' );
+}
+#endif
+
 void rt_mark( uint8_t n ) __z88dk_fastcall {
     (void) n;
 }
 
 void rt_done( void ) {
+#ifdef __CPC__
+    // "END" tells the runner that the program got here; ticks_exit is where
+    // z88dk-ticks stops (tests/lib/cpc/ticks_crt0.asm)
+    rt_puts( "END\n" );
+    __asm
+    EXTERN ticks_exit
+    di
+    jp ticks_exit
+    __endasm;
+#endif
 }

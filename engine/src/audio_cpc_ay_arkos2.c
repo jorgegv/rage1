@@ -12,14 +12,14 @@
 // Amstrad CPC AY audio backend body — REAL Arkos2 bindings (Phase AU5 of
 // doc/obsolete/multiplatform-plan/audio.md).
 //
-// This is the CPC counterpart of engine/banked_code/128/audio_zx_ay_arkos2.c.
+// This is the CPC counterpart of engine/banked_code/audio/audio_zx_ay_arkos2.c.
 // The tracker_specific_* bodies are BYTE-FOR-BYTE the same ply_akg_* calls as
 // the ZX path — the only platform difference is the PSG-output hardware, which
 // is selected by the CPC player wrapper (audio_cpc_ay_arkos2_player_asm.inc ->
 // PLY_AKG_HARDWARE_CPC) and lives entirely in the shared player asm.
 //
 // On ZX (128K) the generic tracker_* orchestration layer lives in the banked
-// translation unit engine/banked_code/128/audio_zx_ay.c. On CPC-flat there is
+// translation unit engine/banked_code/audio/audio_zx_ay.c. On CPC-flat there is
 // no banking, so this single TU carries BOTH the generic tracker_* orchestration
 // AND the Arkos2 tracker_specific_* bindings.
 //
@@ -41,6 +41,11 @@
 #include "rage1/interrupts.h"
 
 #include "game_data.h"
+
+// #360: with Vortex2 this file gives only the generic tracker_* layer below;
+// the Vortex2 tracker_specific_* bindings and player are those of the ZX,
+// engine/banked_code/audio/audio_zx_ay_vortex2.c, with the CPC PSG output.
+#ifdef BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
 ////////////////////////////////////////////////////////////////////////////////
 // AU5-2.1: cold-boot PSG silence.
@@ -66,9 +71,11 @@
 // in engine/src/audio_cpc_psg.c, shared with the CPC sound effects (#358).
 ////////////////////////////////////////////////////////////////////////////////
 
+#endif // BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
+
 ////////////////////////////////////////////////////////////////////////////////
 // Generic tracker_* orchestration (CPC-flat copy of the platform-neutral body
-// in engine/banked_code/128/audio_zx_ay.c). Drives muted / current_song state
+// in engine/banked_code/audio/audio_zx_ay.c). Drives muted / current_song state
 // on top of the tracker_specific_* bindings below.
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -120,9 +127,11 @@ void tracker_do_periodic_tasks( void ) {
     tracker_specific_do_periodic_tasks();
 }
 
+#ifdef BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
+
 ////////////////////////////////////////////////////////////////////////////////
 // Arkos2 tracker_specific_* bindings — IDENTICAL ply_akg_* calls to the ZX
-// path (engine/banked_code/128/audio_zx_ay_arkos2.c). The platform-specific
+// path (engine/banked_code/audio/audio_zx_ay_arkos2.c). The platform-specific
 // player asm (CPC variant) provides these symbols.
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -227,5 +236,7 @@ __asm
     include "engine/banked_code/audio/audio_cpc_ay_arkos2_player_asm.inc"
 __endasm;
 }
+
+#endif // BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
 #endif // BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY

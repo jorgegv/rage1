@@ -21,7 +21,9 @@
 #                   AUDIO_MUSIC_BACKEND_CPC_AY, and AUDIO_SFX_BACKEND_CPC_AY
 #                   only with FX_CHANNEL; the songs table goes to
 #                   game_data_tracker_cpc.c and the song to generated/ (no
-#                   banks on cpc-flat); a vortex2 TRACKER fails (#348)
+#                   banks on cpc-flat) (#348); a vortex2 TRACKER gives
+#                   AUDIO_MUSIC_BACKEND_CPC_AY, its song and asm shim go to
+#                   generated/ (#360)
 
 use strict;
 use warnings;
@@ -124,9 +126,16 @@ sub tracker_game {
     ok( $f{'AUDIO_MUSIC_BACKEND_CPC_AY'} && $f{'AUDIO_SFX_BACKEND_CPC_AY'},
         "$name: FX_CHANNEL adds AUDIO_SFX_BACKEND_CPC_AY" ) or diag( join( ' ', sort keys %f ) );
 
-    $r = run_datagen( tracker_game( 'vortex2' ) );
-    isnt( $r->{status}, 0, "$name: a vortex2 TRACKER fails" );
-    like( $r->{err}, qr{TRACKER: tracker type vortex2 is not supported on CPC}, "$name: message says why" );
+    # vortex2 (#360): a .pt3 song, copied as is with an asm shim
+    my $t = game( 1, 'TRACKER TYPE=vortex2', 'TRACKER_SONG NAME=s FILE=game_data/music/s.pt3' );
+    write_file( $t, 'music/s.pt3', 'PT3' );
+    $r = run_ok( "$name (vortex2)", $t );
+    %f = map { $_ => 1 } @{ features( $r ) };
+    ok( $f{'AUDIO_MUSIC_BACKEND_CPC_AY'} && $f{'AUDIO_MUSIC_VORTEX2'} && !$f{'AUDIO_SFX_BACKEND_CPC_AY'},
+        "$name: vortex2 gives AUDIO_MUSIC_BACKEND_CPC_AY and AUDIO_MUSIC_VORTEX2" ) or diag( join( ' ', sort keys %f ) );
+    ok( -f "$r->{gen}/game_data_tracker_cpc.c" && -f "$r->{gen}/s.pt3" && -f "$r->{gen}/vortex2_song_tracker_song_s.asm"
+        && !-e "$r->{gen}/banked/128/s.pt3",
+        "$name: vortex2 songs table in game_data_tracker_cpc.c, song and shim in generated/, not in banked/128" );
 }
 
 done_testing();
