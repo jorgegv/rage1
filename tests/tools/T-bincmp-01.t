@@ -3,7 +3,7 @@
 # (#384; doc/testing/TEST-PLAN.md §5.6)
 #
 # tools/binary-compare runs here in a temporary git tree with a fake Makefile
-# (no zcc): 'make build-<game>' logs "<ref|tree> <game>" to a file, copies
+# and a stub zcc on PATH that prints only a banner: 'make build-<game>' logs "<ref|tree> <game>" to a file, copies
 # games/<game>/data to build/<game>.tap and fails when games/<game>/fail
 # exists.  The reference commit has three games: 'same' (as in the tree),
 # 'chg' (other data) and 'bad' (with 'fail': its reference build fails).
@@ -13,6 +13,10 @@
 #   -hit       again with the same ref: only 'bad' is built at ref, the other
 #              two come from the cache (stderr says so); stdout, cmp-*.txt
 #              and out/ref/ are the same as -nocache
+#   -toolchain the cache key starts with a hash of zcc's resolved path and
+#              banner line: a changed banner (same path) misses the cache; the
+#              same zcc through a symlink elsewhere hits; a copy of it at
+#              another path misses
 #   -race      another run stores the entry while this one builds (the fake
 #              make writes it): the other run's entry stays, this run's
 #              temporary is removed, its own output is unaffected
@@ -23,6 +27,7 @@ use FindBin;
 use Cwd qw( abs_path );
 use File::Path qw( make_path );
 use File::Temp qw( tempdir );
+use Digest::SHA qw( sha1_hex );
 use Test::More;
 
 my $root = abs_path( "$FindBin::Bin/../.." );
@@ -86,6 +91,13 @@ write_file( "$tree/games/chg/data", "b\n" );
 sh( "$git -C '$tree' rm -q games/bad/fail && $git -C '$tree' commit -q -a -m tree" );
 $ENV{'BC_TEST_LOG'} = $log;
 
+# the stub zcc; key( <zcc path>, <banner> ): the toolchain level of the cache
+sub zcc { make_path( $_[0] ); write_file( "$_[0]/zcc", "#!/bin/sh\necho '$_[1]'\necho\necho 'Usage: zcc'\n" ); chmod( 0755, "$_[0]/zcc" ) }
+sub key { substr( sha1_hex( "$_[0]\n$_[1]\n" ), 0, 12 ) }
+zcc( "$tmp/bin", 'zcc - fake v1' );
+$ENV{'PATH'} = "$tmp/bin:$ENV{'PATH'}";
+my $key = key( "$tmp/bin/zcc", 'zcc - fake v1' );
+
 # bc( <workdir>, <cache or undef>, games... ): ( exit status, stdout with the
 # workdir as WD, stderr, ref builds logged, tree builds logged )
 sub bc {
@@ -118,12 +130,12 @@ ok( $st0 == 1 && $out0 =~ /\Q$expect\E\z/ && $ref0 eq 'bad chg same' && $tree0 e
 my $cache = "$tmp/cache";
 my ( $st, $out, $err, $ref, $tr ) = bc( "$tmp/w1", $cache, @games );
 my ( $eq, $d ) = same( "$tmp/w0", "$tmp/w1" );
-my @entries = sort map { s#.*/##r } glob( "$cache/$sha/* $cache/$sha/.*[!.]" );
+my @entries = sort map { s#.*/##r } glob( "$cache/$key/$sha/* $cache/$key/$sha/.*[!.]" );
 ok( $st == $st0 && $out eq $out0 && $ref eq 'bad chg same' && $eq,
     'T-bincmp-01-fill: an empty cache, every game built, the same output as without it' )
     or diag( "rc $st\n$out${err}\nrefs: $ref\n$d" );
-ok( "@entries" eq 'chg same' && !-d "$cache/$sha/bad"
-    && `diff -r '$cache/$sha/same' '$tmp/w0/out/ref/same'` eq '' && -f "$cache/$sha/chg/tree/build/chg.tap",
+ok( "@entries" eq 'chg same' && !-d "$cache/$key/$sha/bad"
+    && `diff -r '$cache/$key/$sha/same' '$tmp/w0/out/ref/same'` eq '' && -f "$cache/$key/$sha/chg/tree/build/chg.tap",
     'T-bincmp-01-fill: the successful reference builds stored whole, the failed one not, no temporary left' )
     or diag( "entries: @entries" );
 
@@ -132,23 +144,42 @@ ok( "@entries" eq 'chg same' && !-d "$cache/$sha/bad"
 ok( $ref eq 'bad' && $tr eq 'bad chg same',
     'T-bincmp-01-hit: the same ref again, only the failed game is built at ref' )
     or diag( "refs: $ref\ntrees: $tr" );
-ok( $err =~ m{^same: reference build from cache \Q$cache/$sha/same\E\n}m
+ok( $err =~ m{^same: reference build from cache \Q$cache/$key/$sha/same\E\n}m
     && $err =~ m{^chg: reference build from cache }m && $err !~ /^bad: /m,
     'T-bincmp-01-hit: the cache hits are reported on stderr' ) or diag( $err );
 ok( $st == $st0 && $out eq $out0 && $eq,
     'T-bincmp-01-hit: stdout, cmp-*.txt and out/ref the same as without the cache' )
     or diag( "rc $st\n$out\n$d" );
 
+# -toolchain: game 'same' only
+( $st, $out, $err, $ref, $tr ) = do { zcc( "$tmp/bin", 'zcc - fake v2' ); bc( "$tmp/w4", $cache, 'same' ) };
+my $key2 = key( "$tmp/bin/zcc", 'zcc - fake v2' );
+ok( $st == 0 && $ref eq 'same' && $err eq '' && -f "$cache/$key2/$sha/same/rc" && $key2 ne $key,
+    'T-bincmp-01-toolchain: another zcc banner misses the cache and fills its own' )
+    or diag( "rc $st\n$out${err}refs: $ref" );
+zcc( "$tmp/bin", 'zcc - fake v1' );
+make_path( "$tmp/link" );
+symlink( "$tmp/bin/zcc", "$tmp/link/zcc" ) or die "symlink: $!\n";
+( $st, $out, $err, $ref, $tr ) = do { local $ENV{'PATH'} = "$tmp/link:$ENV{'PATH'}"; bc( "$tmp/w5", $cache, 'same' ) };
+ok( $st == 0 && $ref eq '' && $err =~ m{^same: reference build from cache \Q$cache/$key/$sha/same\E\n}m,
+    'T-bincmp-01-toolchain: the same zcc through a symlink hits (its resolved path is the key)' )
+    or diag( "rc $st\n$out${err}refs: $ref" );
+zcc( "$tmp/other", 'zcc - fake v1' );
+( $st, $out, $err, $ref, $tr ) = do { local $ENV{'PATH'} = "$tmp/other:$ENV{'PATH'}"; bc( "$tmp/w6", $cache, 'same' ) };
+ok( $st == 0 && $ref eq 'same' && $err eq '' && -f "$cache/" . key( "$tmp/other/zcc", 'zcc - fake v1' ) . "/$sha/same/rc",
+    'T-bincmp-01-toolchain: a zcc with the same banner at another path misses the cache' )
+    or diag( "rc $st\n$out${err}refs: $ref" );
+
 my $cache2 = "$tmp/cache2";
 {
-    local $ENV{'BC_TEST_RACE'} = "$cache2/$sha";
+    local $ENV{'BC_TEST_RACE'} = "$cache2/$key/$sha";
     ( $st, $out, $err, $ref, $tr ) = bc( "$tmp/w3", $cache2, 'same' );
 }
-@entries = sort map { s#.*/##r } glob( "$cache2/$sha/* $cache2/$sha/.*[!.]" );
+@entries = sort map { s#.*/##r } glob( "$cache2/$key/$sha/* $cache2/$key/$sha/.*[!.]" );
 ok( $st == 0 && $out =~ /\nsame: IDENTICAL\n\z/ && $ref eq 'same'
     && `diff -r '$tmp/w3/out/ref/same' '$tmp/w0/out/ref/same'` eq ''
-    && "@entries" eq 'same' && read_file( "$cache2/$sha/same/x" ) eq "other\n"
-    && !-e "$cache2/$sha/same/rc",
+    && "@entries" eq 'same' && read_file( "$cache2/$key/$sha/same/x" ) eq "other\n"
+    && !-e "$cache2/$key/$sha/same/rc",
     'T-bincmp-01-race: an entry stored meanwhile by another run stays, no temporary left' )
     or diag( "rc $st\n$out${err}\nentries: @entries" );
 

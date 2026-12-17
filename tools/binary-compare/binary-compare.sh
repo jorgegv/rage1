@@ -14,15 +14,18 @@
 #   RUN        command prefix for every build, e.g. a slot wrapper
 #              (RUN=~/bin/host-run.sh); builds run one at a time
 #   BC_REF_CACHE  optional reference-build cache directory, outside the tree
-#              (#384): <dir>/<full ref sha>/<game>/ holds what a successful
-#              reference build of that game left in out/ref/<game>/.  When it
-#              is there, it is copied to out/ref/<game>/ and the game is not
+#              (#384): <dir>/<toolchain>/<full ref sha>/<game>/ holds what a
+#              successful reference build of that game left in
+#              out/ref/<game>/; <toolchain> is a short hash of the resolved
+#              path of the zcc on PATH and of its version banner line (a
+#              z88dk change, or a switched z88dk symlink, starts a new cache;
+#              the JSP gitlink is part of the ref commit).  When the entry is
+#              there, it is copied to out/ref/<game>/ and the game is not
 #              built at <ref>; otherwise the game is built as usual and, if
-#              the build succeeded, stored (copied to a temporary directory in
-#              <dir>/<sha>/, then renamed: a concurrent run sees a whole entry
-#              or none; when two runs store the same entry, the first stays).
-#              A failed build is not stored.  The key is the commit and the
-#              game only: empty the cache after a toolchain (z88dk) change.
+#              the build succeeded, stored (copied to a temporary directory
+#              beside the entry, then renamed: a concurrent run sees a whole
+#              entry or none; when two runs store the same entry, the first
+#              stays).  A failed build is not stored.
 #              Hits are reported on stderr; stdout and cmp-<game>.txt are the
 #              same as without the cache.
 #
@@ -51,7 +54,9 @@ case "$WD/" in "$TREE"/*) echo "workdir must be outside the tree" >&2; exit 2;; 
 [ -z "$( ls -A "$WD" )" ] || { echo "workdir $WD is not empty" >&2; exit 2; }
 C=
 if [ -n "${BC_REF_CACHE:-}" ]; then
-    mkdir -p "$BC_REF_CACHE/$REF_SHA" && C=$( cd "$BC_REF_CACHE/$REF_SHA" && pwd ) || exit 2
+    Z=$( command -v zcc ) || { echo "BC_REF_CACHE: no zcc on PATH" >&2; exit 2; }
+    K=$( { readlink -f "$Z"; "$Z" 2>&1 | head -n 1; } | sha1sum | cut -c1-12 )
+    mkdir -p "$BC_REF_CACHE/$K/$REF_SHA" && C=$( cd "$BC_REF_CACHE/$K/$REF_SHA" && pwd ) || exit 2
 fi
 
 # jsp_copy <dest> <jsp-commit>: external/jsp sources at that commit
