@@ -1155,8 +1155,8 @@ each file below has the details.
   toolchain's tape (16722 bytes) gives a byte-identical capture.
 - **Gameplay scenarios (task 40, #163)**: `tests/lib/drive.jds` plays a
   game from the keyboard, by state, never by frame number (#199): it
-  answers `in_wait_key` (an `m` pulse) and the menus' `in_inkey` loops (a
-  `1` pulse), steers the hero to a target pixel position (X first, Y first
+  answers `in_wait_key` (an `m` pulse) and the menus'
+  `input_capture_scancode` loops (a `1` pulse; `in_inkey` until #362), steers the hero to a target pixel position (X first, Y first
   or both; a hero blocked for 25 frames with game-loop iterations swaps the
   axis order) and hunts an enemy of the current screen (lines up, faces
   it, fires when it is in line; optionally from a fixed row), until the
@@ -3149,7 +3149,7 @@ run under `tests/integration/`; all use the boot capture and verdict of
   are driven by game state, never by frame numbers, in two includes of
   `tests/lib`: `start-menu.jds` (the 8 games with a loading screen, a menu and
   an intro: X at `main`'s key wait, the option key at the menu's first
-  `in_inkey`, released once `game_state.controller.type` is set so the intro
+  `input_capture_scancode` (`in_inkey` until #362), released once `game_state.controller.type` is set so the intro
   is not skipped, X at the intro's `in_wait_key`; a game that starts before the
   intro waited stops the run) and `start-subs.jds` (`sub_bufs_*`: the SUBs have
   no symbols, so X is pulsed for 5 frames every 50 from frame 200 until
@@ -3176,12 +3176,15 @@ run under `tests/integration/`; all use the boot capture and verdict of
   loop `controller.type` is the selected one, and holding RIGHT through that
   controller only (`joystick 1` bit 0; key 7; key L, which the default keys
   do not use) changes the hero's x within 150 frames (it took 1-3 frames).
-  Keys 1-5 are not used for the redefinition: the game's
+  Keys 1-5 were not used for the redefinition: the game's
   `capture_key_scancode()` (`games/default*/game_src/kbd.c`, game code, not
-  engine) indexes its row table with 0 for that row and its `djnz` then loops
-  256 times. Each key is released at the `beeper_play_fx()` that follows it,
-  4 frames before the next `in_pause()`, which would return at once with a
-  key still down.
+  engine) indexed its row table with 0 for that row and its `djnz` then looped
+  256 times (fixed by #362: `input_capture_scancode()` reads the row's port
+  where its scan stopped). Each key is held until the menu waits for its
+  release: the `in_wait_nokey()` that follows its `beeper_play_fx()` (#357;
+  before it, the key was released at `beeper_play_fx()`, ahead of an
+  `in_pause()` that would return at once with a key still down). A menu
+  without that wait reads the held key again and fails the scancode check.
 - **References**: made from container builds (§3.10). `default_jsp` uses the
   captures of `default` (the two games differ only in `SPRITE_ENGINE`), as
   U-gfx-05 does for SP1 and JSP: `I-default_jsp-boot.scr` and
@@ -3694,8 +3697,9 @@ fail.
 - **One stream drives every controller**: QAOP/SPACE, Sinclair 1 (`6`-`0`)
   and Kempston at once, so the controller chosen in the menu does not matter.
 - **Menu keys pressed alone**: `1`, `2` and `3` come one step in 16, with
-  every other key up, because the menus read `in_inkey()`, which reports no
-  key while several are down. `4` (redefine) and `Y` (pause) never occur:
+  every other key up, because the menus read `input_capture_scancode()`,
+  which returns the first keyboard row with a key down (`in_inkey()`, which
+  reports no key while several are down, until #362). `4` (redefine) and `Y` (pause) never occur:
   `gen-input.pl` dies if they would.
 - **Lives**: the bound is `HERO_NUM_LIVES` plus, for each `INC_LIVES` action
   run in the current game, the largest `INC_LIVES` value in the game's flow
