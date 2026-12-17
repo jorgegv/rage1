@@ -436,8 +436,9 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 - [ ] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397)
 - [x] 4.28 Owner request (phase 4 checkpoint): `default_jsp` on `cpc464` in mode 1 with colours; measure the fit first; regular mode 1 884 B over, `CPC_MODE 1_IMASK` added, 735 B free (#399: 1be48779)
 - [ ] 4.29 Owner review (owner, 2026-12-17): list of everything added, one line each, split user-facing / internal; explanations and the changes the owner asks for (new directive names, defaults)
-- [ ] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked (#400)
+- [x] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked; now timed by the 300 Hz interrupt, 100 ms takes 98 ms (#400: d3fa10e0)
 - [ ] 4.32 Follow-up (found by 4.28): `default`, `default_jsp`: LIVES_AREA overlaps TITLE_AREA at col 10, titles lose their first letter, ZX and CPC (#401)
+- [ ] 4.34 Owner review result (2026-12-17): names, defaults and docs changed as decided on the review list (R01-R19; `CPC_MODE` default `1`) (#403)
 - [ ] 4.30 Optional (owner, 2026-12-17): merge the epic into `main` after 4.29, then continue with phase 5
 
 ### Phase 5: CPC 6128 banking (L)
@@ -457,6 +458,8 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music
 - [ ] 5.12 Tests and documentation for the banked build; owner checkpoint
 - [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16)
+- [ ] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402)
+- [ ] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404)
 
 ### Phase 6: other video modes (M-L)
 
