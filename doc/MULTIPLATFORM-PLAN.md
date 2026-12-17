@@ -405,6 +405,8 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
 Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, with sound, and so does the 48K-style variant of `default_jsp`.
 
+Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added and likes it, and `cpc464` games build in mode 1 with four colours. The epic may then merge into `main` before phase 5.
+
 - [x] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines (#356; merged dd729bed)
 - [x] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357; merged dd729bed)
 - [x] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358; merged 9ee05da9)
@@ -433,6 +435,8 @@ Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, w
 - [x] 4.26 Owner decision (phase 4 checkpoint): the CPC SUB of `sub_bufs_48` waits for a key and loses the name `sp1buf` (#396: 172026f8)
 - [ ] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397)
 - [ ] 4.28 Owner request (phase 4 checkpoint): `default_jsp` on `cpc464` in mode 1 with colours; measure the fit first (#399)
+- [ ] 4.29 Owner review (owner, 2026-12-17): list of everything added, one line each, split user-facing / internal; explanations and the changes the owner asks for (new directive names, defaults)
+- [ ] 4.30 Optional (owner, 2026-12-17): merge the epic into `main` after 4.29, then continue with phase 5
 
 ### Phase 5: CPC 6128 banking (L)
 
