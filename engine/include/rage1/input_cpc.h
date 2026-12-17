@@ -234,9 +234,10 @@ extern uint8_t cpct_isAnyKeyPressed_f( void );
 // the CPC-only ones are declared here.
 ////////////////////////////////////////////////////////////////////////////////
 
-// Busy-wait `ms` milliseconds, early-out on keypress, return remaining ms.
+// Wait `ms` milliseconds, early-out on keypress, return remaining ms.
 // ZX resolves this to z88dk's in_pause() via a macro; CPC implements a real
-// loop (cpct_scanKeyboard_f + cpct_isAnyKeyPressed_f) in input.c.
+// loop in input.c (cpct_scanKeyboard_f + cpct_isAnyKeyPressed_f, timed by
+// halting on the 300 Hz interrupt).
 uint16_t input_pause( uint16_t ms );
 
 #endif // _RAGE1_INPUT_CPC_H
