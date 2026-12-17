@@ -47,6 +47,12 @@ MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"m
 # The code origin is crt_org_code (map F2, 0x0200, #367) unless the make
 # command line gives CPC_CRT_ORG_CODE: CPC_CRT_ORG_CODE=0x1200 builds map F1
 MM_CRT_ORG_CODE		:= $(or $(CPC_CRT_ORG_CODE),$(shell $(MM_CPC_FLAT) crt_org_code))
+# #393: the code starts at 0x0040 at the lowest: 0x0000-0x003F holds the Z80
+# restart vectors, and init_interrupts() writes the IM1 jump at 0x0038
+CPC_CRT_ORG_CODE_MIN	= 0x0040
+ifneq ($(shell [ $$(( $(MM_CRT_ORG_CODE) )) -ge $$(( $(CPC_CRT_ORG_CODE_MIN) )) ] 2>/dev/null && echo ok),ok)
+$(error the code origin $(MM_CRT_ORG_CODE) (CPC_CRT_ORG_CODE) is below $(CPC_CRT_ORG_CODE_MIN), or not a number: the program would overwrite the Z80 restart vectors and the interrupt jump at 0x0038)
+endif
 MM_STACK_SIZE		:= $(shell $(MM_CPC_FLAT) stack_size)
 MM_LOAD_LIMIT		:= $(shell $(MM_CPC_FLAT) load_limit)
 
