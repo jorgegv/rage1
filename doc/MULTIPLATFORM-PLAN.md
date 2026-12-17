@@ -438,6 +438,7 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 - [ ] 4.29 Owner review (owner, 2026-12-17): list of everything added, one line each, split user-facing / internal; explanations and the changes the owner asks for (new directive names, defaults)
 - [x] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked; now timed by the 300 Hz interrupt, 100 ms takes 98 ms (#400: d3fa10e0)
 - [ ] 4.32 Follow-up (found by 4.28): `default`, `default_jsp`: LIVES_AREA overlaps TITLE_AREA at col 10, titles lose their first letter, ZX and CPC (#401)
+- [ ] 4.33 Owner request (2026-12-17): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402)
 - [ ] 4.30 Optional (owner, 2026-12-17): merge the epic into `main` after 4.29, then continue with phase 5
 
 ### Phase 5: CPC 6128 banking (L)
