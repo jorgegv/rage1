@@ -1,0 +1,47 @@
+// The CPC 464 build of default_jsp (#365, D14): the 48K-style variant, built
+// with "make build target_game=games/default_jsp PLATFORM=cpc464".  No
+// banking, as on a 48K ZX: the screens of every DATASET go in the one
+// resident dataset, the CODESET functions in the main program, and the
+// music is resident.
+// This file replaces the shared Game.gdata: it is the shared one with the
+// CPC settings (PLATFORM, CPC_MODE 1_MONO) and without LOADING_SCREEN, a ZX
+// SCR that a CPC build does not show (CPC loading screens are #381), whose
+// WAIT_ANY_KEY would wait at a blank screen
+BEGIN_GAME_CONFIG
+	NAME		TestGame
+	CUSTOM_CHARSET	FILE=game_data/png/cinema.ch8 RANGE=32-90
+	PLATFORM	cpc464
+	GFX_BACKEND	JSP
+	CPC_MODE	1_MONO
+	SCREEN		INITIAL=Screen02
+	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	GAME_FUNCTION	TYPE=MENU		NAME=my_menu_screen
+	GAME_FUNCTION	TYPE=INTRO		NAME=my_intro_screen
+	GAME_FUNCTION	TYPE=GAME_END		NAME=my_game_end_screen
+	GAME_FUNCTION	TYPE=GAME_OVER		NAME=my_game_over_screen
+	GAME_FUNCTION	TYPE=USER_INIT		NAME=my_user_init		CODESET=0
+	GAME_FUNCTION	TYPE=USER_GAME_INIT 	NAME=my_user_game_init		CODESET=0
+	GAME_FUNCTION	TYPE=USER_GAME_LOOP 	NAME=my_user_game_loop		CODESET=0
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
+	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
+	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+	TITLE_AREA	TOP=23 LEFT=10 BOTTOM=23 RIGHT=19
+
+	// crumb types
+	CRUMB_TYPE	NAME=RedPill BTILE=RedPill
+
+	// music tracker options
+	TRACKER		TYPE=arkos2 IN_GAME_SONG=game_song FX_CHANNEL=1 FX_VOLUME=16
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/music1.asm
+	TRACKER_SONG	NAME=menu_song FILE=game_data/music/music2.asm
+	TRACKER_FXTABLE	FILE=game_data/music/soundfx.asm
+
+END_GAME_CONFIG

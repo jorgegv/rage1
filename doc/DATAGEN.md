@@ -939,7 +939,10 @@ END_GAME_CONFIG
       ZX its body is not linked into every game: include
       `rage1/input_capture_scancode.h` from exactly one `game_src` file (as
       `games/default/game_src/kbd.c` does). This replaces the former
-      per-game `kbd.c` helper `capture_key_scancode()`.
+      per-game `kbd.c` helper `capture_key_scancode()`. Wait for the key's
+      release (`input_wait_nokey()`) before capturing the next one, as
+      `default` does (#357): otherwise a key still held is captured again,
+      which on CPC (no blocking sound effect) is the normal case.
     * `INTRO`: intro screen, shown just after the menu and before beginning
     gameplay
     * `GAME_END`: this function will run when the game is ended successfully,
@@ -961,8 +964,8 @@ END_GAME_CONFIG
     and for a function in CODESET N all the files in `game_src/codeset_N`
     (see [CODESET-TIPS.md](CODESET-TIPS.md))
   * `CODESET`: (optional) the codeset where the function must reside. If not
-    specified, or we are compiling for 48K model, all GAME_FUNCTIONs will go
-    into lowmem area.  The value must be `home` or a valid CODESET number;
+    specified, or we are compiling for 48K model or for `cpc464` (no banks,
+    #365), all GAME_FUNCTIONs will go into lowmem area.  The value must be `home` or a valid CODESET number;
     any other value is an error
 
 * `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`:

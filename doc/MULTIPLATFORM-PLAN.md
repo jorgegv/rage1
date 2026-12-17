@@ -405,25 +405,25 @@ Exit: the same game in 4 colours, chosen by `CPC_MODE 1`.
 
 Exit: every test game that builds for ZX 48K also builds and runs on `cpc464`, with sound, and so does the 48K-style variant of `default_jsp`.
 
-- [ ] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines (#356)
-- [ ] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357)
-- [ ] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358)
-- [ ] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359)
+- [x] 4.1 A small seam for game code: border, wait-for-key, key names, so test games' menus compile on both machines (#356; merged dd729bed)
+- [x] 4.2 Controller selection and key redefinition on CPC, through overlays where the code cannot be shared (#357; merged dd729bed)
+- [x] 4.3 Sound effects: per-platform table from sound events to AY effects (`SOUND_MAP`) (#358; merged 9ee05da9)
+- [x] 4.4 AY music on CPC checked by a tool (register writes against the ZX build of the same song) *(to verify: feasible under `z88dk-ticks`)* (#359; merged 9ee05da9)
 - [x] 4.5 Vortex2 music on CPC: player built for CPC ports, datagen accepts it there (#360; merged bccb39b6)
 - [x] 4.6 Tracker music on a 48K ZX with an AY add-on: datagen accepts it, player resident (#107; #361 closed as its duplicate; merged bccb39b6)
-- [ ] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362)
-- [ ] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363)
+- [x] 4.7 `input_inkey()` removed from the input layer; games moved to scancode capture with their own key table (#362; merged dd729bed)
+- [x] 4.8 Controller types split per platform: Kempston and Sinclair on ZX only, joysticks on CPC only (#363; merged dd729bed)
 - [ ] 4.9 `minimal`, `mapgen` and `sub_bufs_48` content on `cpc464` (as JSP builds); SUBs on a non-banked CPC (#364)
-- [ ] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14) (#365)
+- [x] 4.10 `default_jsp` as a 48K-style variant on `cpc464`: a `cpc464/` overlay with no banking (one resident dataset, no codesets or 48K-style codesets, music resident if it fits, content trimmed only where memory forces it), playable in Caprice32 (decision D14) (#365: d4eb8d7c)
 - [x] 4.11 CPC unit tests under `z88dk-ticks`; Caprice32 screenshot scenarios; CI job (#366: 305b80cd)
 - [x] 4.12 Memory map F2 (code from `0x0200`) verified on an emulated 464 (#367: 0829cc8d)
 - [ ] 4.13 Documentation: CPC memory map, building for CPC, new game settings; owner checkpoint (#368)
-- [ ] 4.14 Follow-up (owner, 2026-12-16: fewer test runs): binary-compare caches reference builds, one build per ref commit and game (#384) *(paused by the owner, 2026-12-17, until 4.1–4.13 are done)*
+- [x] 4.14 Follow-up (owner, 2026-12-16: fewer test runs): binary-compare caches reference builds, one build per ref commit and game (#384: 3f881d75)
 - [ ] 4.15 Follow-up (found by 4.5): Vortex2 on CPC plays about 10 semitones low; CPC periods as for Arkos 2 (#385) *(paused by the owner, 2026-12-17, until 4.1–4.13 are done)*
 - [ ] 4.16 Follow-up (found by 4.6): 48K builds fail when the main binary overlaps the SP1 data (#386) *(paused by the owner, 2026-12-17, until 4.1–4.13 are done)*
 - [ ] 4.17 Follow-up (found by 4.6): Arkos 2 music without `FX_CHANNEL` probably fails to link on ZX (#387) *(paused by the owner, 2026-12-17, until 4.1–4.13 are done)*
 - [ ] 4.18 Follow-up (found by 4.11): the CI `cpc-units` job runs green in the pinned z88dk 2.3 image before the epic lands (#388) *(parked by the owner, 2026-12-17: too slow; not a phase 4 blocker)*
-- [ ] 4.19 Follow-up (found by the 4.3, 4.11 and 4.12 reviews): binary-compare picks ZX games by `PLATFORM`, not by name (#389) *(paused by the owner, 2026-12-17, until 4.1–4.13 are done)*
+- [x] 4.19 Follow-up (found by the 4.3, 4.11 and 4.12 reviews): binary-compare picks ZX games by `PLATFORM`, not by name (#389: 3f881d75)
 
 ### Phase 5: CPC 6128 banking (L)
 

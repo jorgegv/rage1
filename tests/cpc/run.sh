@@ -26,6 +26,8 @@
 #                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
 #                       at least 100)
+#   KEYS="F:TEXT ..."   optional: scripted input, TEXT typed at frame F
+#                       (tests/lib/cap32.sh --keys; #365)
 #   CASES="..."         <ID> (built, booted and both ROMs off in the
 #                       snapshot: the game owns the machine, it did not
 #                       fall back to BASIC) and <ID>.scr (the screen state,
@@ -92,7 +94,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS FIRMWARE
+    unset PLATFORM MAKEVARS KEYS FIRMWARE
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -119,7 +121,7 @@ for dir in "$TESTS"/*/; do
 
     if [ "$built_ok" = 0 ]; then
         :
-    elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" >"$out/cap32.err" 2>&1; then
+    elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
         echo "CASE $id FAIL Caprice32 run failed: $(tr '\n' ' ' <"$out/cap32.err")" >>"$cases"
     elif ! perl tests/lib/cpcscr.pl "$out/run.sna" "$out/got.cpcscr" 2>"$out/cpcscr.err"; then
         echo "CASE $id FAIL cannot read the snapshot: $(tr '\n' ' ' <"$out/cpcscr.err")" >>"$cases"

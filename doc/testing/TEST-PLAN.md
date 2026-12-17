@@ -1350,7 +1350,7 @@ its internals.
 | T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
 | T-datagen-16 | P2 | btile state slots (#260): an `OBSTACLE`, `HARMFUL` or `DECORATION` with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`; without `CAN_CHANGE_STATE` it had none and was always drawn, blocking or harming like an active one); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged. The engine already honours the slot: `map_draw_screen()` and `btile_animate_all()` skip an inactive btile, and the tile type map, which collisions read, is written only when a btile is drawn |
 | T-datagen-17 | P2 | 128K screen without a numeric `DATASET` (D-127, fixed in #278): a screen with no `DATASET`, or `DATASET home`, in a 128K game stops datagen with a message naming the screen, its file and the line of its `BEGIN_SCREEN`; `-controls`: a 128K screen with `DATASET 0`, a 48K screen without `DATASET` or with `DATASET home`, and a 128K screen without `DATASET` whose `PATCH_SCREEN` sets `DATASET 0`, are accepted (the check runs after the patches) |
-| T-datagen-21 | P2 | CPC datagen paths (#342, #343, #346, #348): `CPC_MODE` (default and only value `1_MONO`, bad value fails with file and line, no effect on ZX), the 1_MONO cells equal the ZX ones, `-p cpc464` on a `PLATFORM zx48` game; `-platform`: a CPC 464 game's `features.h` has `PLATFORM_CPC464`, `PLATFORM_CPC_FLAT`, `INPUT_BACKEND_CPC` and no ZX feature; `-audio`: an arkos2 `TRACKER` gives `AUDIO_MUSIC_BACKEND_CPC_AY` (with `FX_CHANNEL` also `AUDIO_SFX_BACKEND_CPC_AY`), the songs table in `game_data_tracker_cpc.c` and the song in `generated/`, and a vortex2 `TRACKER` fails |
+| T-datagen-21 | P2 | CPC datagen paths (#342, #343, #346, #348): `CPC_MODE` (default and only value `1_MONO`, bad value fails with file and line, no effect on ZX), the 1_MONO cells equal the ZX ones, `-p cpc464` on a `PLATFORM zx48` game; `-platform`: a CPC 464 game's `features.h` has `PLATFORM_CPC464`, `PLATFORM_CPC_FLAT`, `INPUT_BACKEND_CPC` and no ZX feature; `-audio`: an arkos2 `TRACKER` gives `AUDIO_MUSIC_BACKEND_CPC_AY` (with `FX_CHANNEL` also `AUDIO_SFX_BACKEND_CPC_AY`), the songs table in `game_data_tracker_cpc.c` and the song in `generated/`, and a vortex2 `TRACKER` fails; `-codeset`: a `GAME_FUNCTION` with `CODESET` on a CPC 464 game gives `CODESETS_48` and not `CODESETS`, and the 48K codeset assets structure, as on a 48K ZX (no banks on cpc-flat, #365) |
 | T-datagen-22 | P2 | `CPC_SCREEN_POSITION` (#347), where the 32x24 game screen sits on the 40x25 CPC screen: a `PLATFORM cpc464` game without it gets row 0, column 0 in `features.h` (`-default`); `TOP` and `LEFT` go to `features.h` as `CPC_SCREEN_POSITION_TOP`/`_LEFT`, and one given alone leaves the other 0 (`-set`); a value out of range (`TOP` 0..1, `LEFT` 0..8), not a number, or an unknown option fails with file and line (`-bad`); on a ZX game it changes nothing: same output as without it, no position in `features.h` (`-zx`) |
 | T-datagen-23 | P2 | PNG assets on a CPC 1_MONO game (`lib/RAGE/Datagen/PngDispatch.pm`, #348): a btile from `PNG_DATA` (with `PNG_HMIRROR=1`, `PNG_ROTATE=2`) and a sprite from `PNG_DATA`/`PNG_MASK` (plain and `HMIRROR=1`) give the ZX game's output but for `features.h`; control: another image gives another CPC output |
 | T-datagen-25 | P2 | `*_AREA` fit on the screen (#372, #376): on a ZX game every area must have `TOP`/`BOTTOM` 0..23 and `LEFT`/`RIGHT` 0..31: every area at those limits builds (`-zx-fits`); one off on each edge of each area fails naming the area, file, line and limit, also with a `CPC_SCREEN_POSITION` (ignored on ZX) in the config (`-zx-edge`); a value not given or not a number fails the same way (`-zx-value`). On a `PLATFORM cpc464` game every `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA` and `TITLE_AREA` must have `TOP`/`BOTTOM` 0..24-T and `LEFT`/`RIGHT` 0..39-L, T and L those of `CPC_SCREEN_POSITION` (given after the areas): every area at those limits builds, with no position, `TOP=1 LEFT=8` and `LEFT=4` (`-fits`); one off on each edge of each area (`TOP=-1`, `LEFT=-1`, `BOTTOM`/`RIGHT` one past the limit), with no position and `TOP=1 LEFT=8`, fails naming the area, file, line and limit, and only that value (`-edge`); a value not given or not a number fails the same way (`-value`) |
@@ -1438,6 +1438,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-04 | P2 | `audiocmp.pl`: anchors, tick delimiting by ISR entries, beeper interval dropping. As built (`tests/tools/T-lib-04.t`, synthetic CSV and log fixtures written by the test, 46 tests): log parsing (fields, 64-bit cycles, malformed lines rejected), CSV columns found by name in any order (dropped and non-beeper/AY rows ignored, a missing column rejected), AY sections and ticks (a frame boundary inside a tick, chip prefix, a section ending at the next `BEGIN`), AY state at a point, tick comparison (equal, a write missing, run or reference too short), beeper edges (MIC and border rows ignored, rows outside the section excluded, an interrupt on an edge), the interval tolerance at its limit and just past it, the ±10 % edge count at 10 % and 11 %, reference write/read round trips and their rejections (interrupt inside a beeper reference, duplicate tag, unknown kind), and the CLI. Each check has a negative case |
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions; a cpc-flat tree gets B-02, B-20 and B-23 only, and B-23 fails on a program not at `crt_org_code`, reaching into the stack or past `load_limit`, a JSP table below the stack top, no `REGISTER_SP` or no `main.map`, #348, #369; a tree without JSP passes, and fails past `load_limit`, #374; a JSP tree missing `REGISTER_SP` and the tables fails B-20 and B-23, one missing a table fails B-23, and a tree without JSP with a `jspdata` row fails B-20, #377) |
 | T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run; `check.pl` (#265) FAILs a P-01 figure over the threshold on a build of the budgets' toolchain or of an unnamed one, reports it SKIP on a build of another toolchain, and fails on budgets without a `toolchain` line. Each check reacts to a mutated copy of its script |
+| T-bincmp-01 | P3 | `tools/binary-compare/binary-compare.sh`'s reference-build cache, `BC_REF_CACHE=<dir>` (#384; `tests/tools/T-bincmp-01.t`): the script runs in a temporary git tree with a fake `Makefile` and a stub `zcc` (its banner on stderr, as z88dk's, exit 1) that logs each `build-<game>` (reference or tree) and fails a game that has a `fail` file; the reference commit has `same`, `chg` (other data in the tree) and `bad` (fails at the reference). `-nocache`: without the variable every game is built twice; `-fill`: with an empty cache the stdout, `cmp-*.txt` and `out/ref/` equal the uncached run's, `<dir>/<toolchain>/<sha>/` then holds `same` and `chg` (the whole `out/ref/<game>/`) and neither `bad` nor a temporary directory; `-hit`: a second run with the same reference builds only `bad` at the reference, reports the two hits on stderr, and its stdout, `cmp-*.txt` and `out/ref/` equal the uncached run's; `-toolchain`: the `<toolchain>` level is a hash of the resolved path of `zcc` and its banner line: a changed banner at the same path misses (a new level), the same `zcc` through a symlink elsewhere hits, a copy at another path misses; `-platform` (#389): without game arguments the games declaring no PLATFORM or `PLATFORM zx48` are compared and `mode1` (`PLATFORM CPC464`, no cpc name pattern) is skipped, the rule of the Makefile's test-game lists (#375); `-race`: an entry stored by another run during this run's build (the fake make writes it) is kept, this run's temporary removed. Shown to fail on the script before #384 (`-fill`, `-hit`), with a failed build stored (`-fill`, `-hit`) with an entry overwritten instead of renamed (`-fill`, `-race`), without the toolchain level (`-fill`, `-hit`, `-toolchain`), keyed on the unresolved `zcc` path (`-toolchain`) and without the banner (`-fill`, `-hit`, `-toolchain`); `-platform` fails on the name-pattern selection before #389 |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
 deliberate code write, IV-table write, jump to 0 and panic) before the
@@ -3002,7 +3003,7 @@ measured).
 ## 6a. Tier U on the CPC — programs under z88dk-ticks
 
 Epic #120 decision D8 (#366): the CPC side of tier U. Caprice32 has no
-scripted debugger and no scripted keys (§7a), so a CPC program is not driven
+scripted debugger and only typed keys (§7a), so a CPC program is not driven
 by a script: it runs in `z88dk-ticks` (z88dk's Z80 simulator: exact
 T-states, no display, no CPC hardware), computes its verdicts itself and
 reports them as `rt` lines (§3.5), as JSP's own CPC tests do. Run by
@@ -3181,9 +3182,11 @@ run under `tests/integration/`; all use the boot capture and verdict of
   `capture_key_scancode()` (`games/default*/game_src/kbd.c`, game code, not
   engine) indexed its row table with 0 for that row and its `djnz` then looped
   256 times (fixed by #362: `input_capture_scancode()` reads the row's port
-  where its scan stopped). Each key is released at the `beeper_play_fx()` that follows it,
-  4 frames before the next `in_pause()`, which would return at once with a
-  key still down.
+  where its scan stopped). Each key is held until the menu waits for its
+  release: the `in_wait_nokey()` that follows its `beeper_play_fx()` (#357;
+  before it, the key was released at `beeper_play_fx()`, ahead of an
+  `in_pause()` that would return at once with a key still down). A menu
+  without that wait reads the held key again and fails the scancode check.
 - **References**: made from container builds (§3.10). `default_jsp` uses the
   captures of `default` (the two games differ only in `SPRITE_ENGINE`), as
   U-gfx-05 does for SP1 and JSP: `I-default_jsp-boot.scr` and
@@ -3382,21 +3385,27 @@ Amstrad CPC are booted in Caprice32 and their screen is compared with a
 reference. Caprice32 has no scripted debugger, no scripted held keys and
 no AY log, so the tier I scenarios with input (menu, win, lose) and the
 audio comparisons do not port: a tier C case boots the game, lets it run a
-fixed number of frames and checks the screen.
+fixed number of frames and checks the screen. A case may type keys on the
+way (`KEYS`, #365): Caprice32's command queue types text, each key down
+for about 2 frames and up for about 2, enough for a menu choice, a
+"press any key" or short steps of the hero, not for a held key.
 
 Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
 `ONLY=C-...`). Each scenario is a directory
 `tests/cpc/<game>-<platform>-<scenario>/` (ID `C-<directory>`) with a
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
-optionally `MAKEVARS`, more make variables for the build, and `FIRMWARE`)
-and `ref/`.
+optionally `MAKEVARS`, more make variables for the build, `KEYS`,
+scripted input, and `FIRMWARE`) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
    `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`;
 2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464),
    types `RUN"GAME.`, lets `FRAMES` emulated frames pass (a multiple of
-   50, at least 100) and saves a machine snapshot (`run.sna`), with a
+   50, at least 100), typing the text of each `KEYS` step `F:TEXT` at
+   frame `F` (a multiple of 50; lower-case letters and digits; each key
+   typed delays the rest of the run by about 4 frames), and saves a
+   machine snapshot (`run.sna`), with a
    screenshot 50 frames before it (`shot.png`: Caprice32 writes a message
    on its screen after each, which a later screenshot would show);
 3. `tests/lib/cpcscr.pl` takes the screen state from the snapshot: the
@@ -3425,8 +3434,10 @@ the same state each (#366). The screenshot is kept in
 the run directory and beside the reference (`ref/<ID>.png`) for people
 reviewing them: nothing compares it.
 
-Without input, the only scenarios beyond a boot are later frames of a game
-whose screen changes on its own (#366): `minimal_audio_cpc`'s enemy moves
+With typed keys (#365), `default_jsp` on `cpc464` is driven through its
+menu and intro into the game, and its hero walked to the stairs and on to
+another screen. Without input, the only scenarios beyond a boot are later
+frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s enemy moves
 (LINEAR), so its screen at 1000 frames differs from the one at 500 and
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `minimal`, `mapgen`,
@@ -3464,6 +3475,9 @@ the same with and without the font.
 | C-sub_bufs_48-cpc464-boot | P1 | the same game (the build of C-sub_bufs_48-cpc464-sub) 1000 frames after `RUN"GAME.`: the SUB has returned, the loader has RUN the main binary `MAIN`, both ROMs are off and the screen state equals the reference (`minimal`'s gameplay screen) (#364) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
 | C-minimal_jsp-cpc464-f1 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F1 (`MAKEVARS="CPC_CRT_ORG_CODE=0x1200"`: the program from `0x1200` instead of the default `0x0200`, map F2, #367; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
+| C-default_jsp-cpc464-menu | P1 | `games/default_jsp` built for `cpc464` through its `cpc464/` overlay (the 48K-style variant, #365, D14: its own `Game.gdata`, the shared one with `PLATFORM cpc464`, `CPC_MODE 1_MONO` and no `LOADING_SCREEN`; no banking: every screen in the one resident dataset, the `CODESET` functions and both songs in the main program) boots from its disc to its menu: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options, joysticks 1 and 2 for the CPC, #357) |
+| C-default_jsp-cpc464-start | P1 | the same build with `KEYS="300:1 600:x"`: 1 picks the keyboard in the menu, x ends the intro's wait for a key; 1000 frames after `RUN"GAME.` the game is on its first screen, Screen02, and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost, three lives and the title) (#365) |
+| C-default_jsp-cpc464-stairs | P1 | the same build and keys, then 48 taps of P (right) at frame 700 and 80 taps of A (down) at frame 1000: the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (`WARP_TO_SCREEN`); a ghost takes one life, and the hero starts again at the top left. 1500 frames after `RUN"GAME.` the screen state equals the reference: Screen01 (its obstacles, decorations, the heart and key items, the ghosts), two lives, the title (#365) |
 
 ---
 
@@ -4611,6 +4625,7 @@ sections named in each heading.
 - [ ] T-lib-04 `audiocmp.pl`
 - [ ] T-lib-05 `buildcheck.pl` checks fail on doctored builds
 - [ ] T-lib-06 P-03/P-04 report scripts on synthetic inputs
+- [ ] T-bincmp-01 binary-compare reference-build cache, `BC_REF_CACHE` (#384)
 
 ### Tier U — subsystem test programs (§6)
 
@@ -4803,6 +4818,9 @@ sections named in each heading.
 - [ ] C-minimal_audio_cpc-cpc464-boot `minimal_audio_cpc` boots to gameplay; screen state (#366)
 - [ ] C-minimal_audio_cpc-cpc464-later `minimal_audio_cpc` 500 frames later: its enemy has moved (#366)
 - [ ] C-minimal_jsp-cpc464-f1 `minimal_jsp` with memory map F1 (code from `0x1200`, not the default) loads and boots to gameplay on the CPC 464; screen state (#367)
+- [ ] C-default_jsp-cpc464-menu `default_jsp`, the 48K-style variant on the CPC 464, boots to its menu; screen state (#365)
+- [ ] C-default_jsp-cpc464-start `default_jsp` on the CPC 464, keys typed: menu, intro, first game screen; screen state (#365)
+- [ ] C-default_jsp-cpc464-stairs `default_jsp` on the CPC 464, keys typed: the hero walks to the stairs and changes screen; screen state (#365)
 
 ### Tier P — performance, coverage and soak (§8)
 

@@ -220,8 +220,10 @@ sub fix_feature_dependencies {
 
     # if ZX_TARGET is 48, CODESETs make no sense: the codeset code is
     # compiled into the main program, and CODESETS_48 gives it a codeset
-    # assets structure in home memory
-    if ( defined( $ctx->{conditional_build_features}{ 'ZX_TARGET_48' } ) and
+    # assets structure in home memory.  The same on the flat CPC (cpc464,
+    # no banking; #365)
+    if ( ( defined( $ctx->{conditional_build_features}{ 'ZX_TARGET_48' } ) or
+           defined( $ctx->{conditional_build_features}{ 'PLATFORM_CPC_FLAT' } ) ) and
         defined( $ctx->{conditional_build_features}{ 'CODESETS' }) ) {
         delete $ctx->{conditional_build_features}{ 'CODESETS' };
         add_build_feature( $ctx, 'CODESETS_48' );
