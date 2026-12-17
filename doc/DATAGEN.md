@@ -1185,7 +1185,7 @@ Dispatch keys:
 | Platform pattern | Behaviour |
 | --- | --- |
 | `/^zx/`  | Routes to the matching `RAGE::PNGFileUtils` sub (current ZX 48 / ZX 128 behaviour). |
-| `/^cpc/` | `CPC_MODE 1_MONO` and `1`: the same route as ZX, the ZX pixels and attributes; in mode 1, `RAGE::AssetBackend` packs them later in the pens of their colours. (`CPC_PNG_DATA` art does not go through this seam.) |
+| `/^cpc/` | `CPC_MODE 1_MONO`, `1` and `1_IMASK`: the same route as ZX, the ZX pixels and attributes; in `1` and `1_IMASK`, `RAGE::AssetBackend` packs them later in the pens of their colours. (`CPC_PNG_DATA` art does not go through this seam.) |
 | default  | Hard error: `die "Unknown platform '<name>' in dispatch_png_asset_handling"`. |
 
 Architectural convention (R10, 2026-06-06): **CPC asset conversion is

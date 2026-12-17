@@ -406,7 +406,7 @@ that are CPC-only or work differently on the CPC:
 What datagen rejects:
 
 - On every platform, a wrong value of a CPC setting: a `CPC_MODE` other
-  than `1_MONO` or `1`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
+  than `1_MONO`, `1` or `1_IMASK`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
   26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.
