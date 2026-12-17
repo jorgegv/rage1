@@ -2997,7 +2997,7 @@ measured).
 ## 6a. Tier U on the CPC — programs under z88dk-ticks
 
 Epic #120 decision D8 (#366): the CPC side of tier U. Caprice32 has no
-scripted debugger and no scripted keys (§7a), so a CPC program is not driven
+scripted debugger and only typed keys (§7a), so a CPC program is not driven
 by a script: it runs in `z88dk-ticks` (z88dk's Z80 simulator: exact
 T-states, no display, no CPC hardware), computes its verdicts itself and
 reports them as `rt` lines (§3.5), as JSP's own CPC tests do. Run by
@@ -3377,20 +3377,27 @@ Amstrad CPC are booted in Caprice32 and their screen is compared with a
 reference. Caprice32 has no scripted debugger, no scripted held keys and
 no AY log, so the tier I scenarios with input (menu, win, lose) and the
 audio comparisons do not port: a tier C case boots the game, lets it run a
-fixed number of frames and checks the screen.
+fixed number of frames and checks the screen. A case may type keys on the
+way (`KEYS`, #365): Caprice32's command queue types text, each key down
+for about 2 frames and up for about 2, enough for a menu choice, a
+"press any key" or short steps of the hero, not for a held key.
 
 Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
 `ONLY=C-...`). Each scenario is a directory
 `tests/cpc/<game>-<platform>-<scenario>/` (ID `C-<directory>`) with a
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
-optionally `MAKEVARS`, more make variables for the build) and `ref/`.
+optionally `MAKEVARS`, more make variables for the build, and `KEYS`,
+scripted input) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
    `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`;
 2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464),
    types `RUN"GAME.`, lets `FRAMES` emulated frames pass (a multiple of
-   50, at least 100) and saves a machine snapshot (`run.sna`), with a
+   50, at least 100), typing the text of each `KEYS` step `F:TEXT` at
+   frame `F` (a multiple of 50; lower-case letters and digits; each key
+   typed delays the rest of the run by about 4 frames), and saves a
+   machine snapshot (`run.sna`), with a
    screenshot 50 frames before it (`shot.png`: Caprice32 writes a message
    on its screen after each, which a later screenshot would show);
 3. `tests/lib/cpcscr.pl` takes the screen state from the snapshot: the
