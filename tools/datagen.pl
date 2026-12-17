@@ -141,8 +141,8 @@ my $ctx = RAGE::Datagen::Context->new(
     # the swap window, set after reading etc/rage1-config.yml
     codeset_base_address => undef,
     # banks for codesets: codeset N goes in bank codeset_valid_banks[ N ]
-    # (banking.zx128.codeset_valid_banks in etc/rage1-config.yml, set after
-    # reading it; the CPC lists are not used yet)
+    # (banking.<platform>.codeset_valid_banks in etc/rage1-config.yml, set
+    # after reading it and the options)
     codeset_valid_banks  => [],
     # errors found while reading the input (duplicate names), counted by
     # run_consistency_checks
@@ -654,9 +654,12 @@ $ctx->{cfg} = rage1_get_config();
 our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C );
 getopts("b:d:ct:s:p:B:C:");
 
-# #407: codeset banks and codeset ORG from banking.zx128
+# #407: codeset banks and codeset ORG from the banking: section of the
+# platform: cpc-banked for -p cpc6128 (the CPC 6128 build always passes it),
+# zx128 otherwise (the ZX 128 values; the other platforms have no codeset
+# banks)
 {
-    my $banking = 'zx128';
+    my $banking = ( defined( $opt_p ) and lc( $opt_p ) eq 'cpc6128' ) ? 'cpc-banked' : 'zx128';
     my $bank_cfg = $ctx->{cfg}->{'banking'}{ $banking };
     ( defined( $bank_cfg->{'codeset_valid_banks'} ) and defined( $bank_cfg->{'swap_window'} ) ) or
         die "** Error: banking.$banking.{codeset_valid_banks,swap_window} missing from rage1-config.yml\n";
