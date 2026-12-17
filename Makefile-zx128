@@ -29,7 +29,7 @@ TAPS			= $(BAS_LOADER_TAP) $(LOADING_SCREEN_TAP) $(ASMLOADER_TAP) $(BANK_TAPS) $
 CFLAGS			+= -pragma-define:CRT_ORG_CODE=$(BASE_CODE_ADDRESS_128)
 CFLAGS			+= -pragma-define:REGISTER_SP=$(ISR_VECTOR_ADDRESS_128)
 
-.PHONY: datasets codesets taps
+.PHONY: datasets codesets taps zx-map-check
 
 build:
 	$(MYMAKE) jsp-check
@@ -39,6 +39,7 @@ build:
 	$(MYMAKE) banked_code BANKED_CFLAGS=-D_BANKED_CODE_BUILD
 	$(MYMAKE) banks
 	$(MYMAKE) main
+	$(MYMAKE) zx-map-check
 	$(MYMAKE) subs
 	$(MYMAKE) loader
 	$(MYMAKE) asmloader
@@ -83,6 +84,12 @@ BANKED_MAPS		= $(wildcard $(GENERATED_DIR_CODESETS)/codeset_*.map) $(BANKED_CODE
 # target for doing the real check (B3-1: pass platform-aware threshold)
 lowmemcheck:
 	./tools/lowmemsym.pl -m main.map --threshold $(SWAP_WINDOW_zx128) -b "$(BANKED_MAPS)" $(ALL_LOWMEM_SYMBOLS)
+
+## The main binary must end below the sprite library's data, which are above
+## it (#386)
+zx-map-check:
+	echo "Checking the end of the main binary in main.map..."
+	./tools/check-zx-map.pl main.map 128 $(BUILD_GFX_BACKEND) $(ENGINE_DIR)/src/interrupts.c
 
 ##
 ## Dataset compilation to standalone binaries org'ed at 0x5C00

@@ -32,7 +32,7 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
     ZPRAGMA_INC = zpragma-zx48-jsp.inc
 endif
 
-.PHONY: taps
+.PHONY: taps zx-map-check
 
 # add SRC and OBJS for 48K build
 SRC			+= $(BANKED_CODE_SRC_COMMON)
@@ -42,6 +42,7 @@ build:
 	$(MYMAKE) jsp-check
 	cp $(ENGINE_DIR)/loader-zx48/$(BAS_LOADER_SRC) $(BAS_LOADER)
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) main
+	$(MYMAKE) zx-map-check
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) subs
 	$(MYMAKE) loader
 	$(MYMAKE) asmloader
@@ -49,6 +50,12 @@ build:
 	$(MYMAKE) final
 	$(MYMAKE) section-check
 	echo "Build completed SUCCESSFULLY"
+
+## The main binary must end below the IM 2 vector table, the stack and the
+## sprite library's data, which are above it (#386)
+zx-map-check:
+	echo "Checking the end of the main binary in main.map..."
+	./tools/check-zx-map.pl main.map 48 $(BUILD_GFX_BACKEND) $(ENGINE_DIR)/src/interrupts.c
 
 ## Taps
 
