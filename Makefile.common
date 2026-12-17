@@ -51,16 +51,15 @@ TARGET_GAME		:= $(if $(target_game),$(target_game),$(DEFAULT_TARGET_GAME))
 # Accepts both the new GFX_BACKEND keyword and the legacy SPRITE_ENGINE alias
 # (silent, indefinite — per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
 # Defaults to 'sp1' when not specified; in a CPC build (ZCC_TARGET +cpc,
-# set by Makefile-cpc-* before including this file, after datagen ran) to
-# the backend datagen chose, JSP on a CPC game with screens (#403; none on
-# one without, games/cpc-hello).  A PATCH_GAME_CONFIG of a platform overlay
-# may set it too (#364: games/minimal on cpc464), and wins, as it does in
-# datagen: patches are read last
+# set by Makefile-cpc-* before including this file) to 'jsp', as datagen
+# does for every CPC game (#403, #405).  A PATCH_GAME_CONFIG of a platform
+# overlay may set it too (#364: games/minimal on cpc464), and wins, as it
+# does in datagen: patches are read last
 BUILD_GFX_BACKEND	:= $(shell grep -hE '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
 			   $(BUILD_DIR)/game_data/game_config/*.gdata \
 			   $(BUILD_DIR)/game_data/patches/game_config/*.gdata 2>/dev/null | \
 			   grep -vP '^\s*//' | tail -1 | awk '{print tolower($$2)}')
-BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),$(if $(filter +cpc,$(ZCC_TARGET)),$(if $(shell grep -sx '.define BUILD_FEATURE_GFX_BACKEND_JSP' $(GENERATED_DIR)/features.h),jsp,sp1),sp1))
+BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),$(if $(filter +cpc,$(ZCC_TARGET)),jsp,sp1))
 
 # Main sources and objs (the ZX list: the CPC Makefiles reassign CSRC/ASMSRC
 # from their own wildcards).  CPC-only engine sources hold no ZX code and

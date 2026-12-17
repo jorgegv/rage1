@@ -844,8 +844,8 @@ END_GAME_CONFIG
 
 * `GFX_BACKEND`: (optional) the sprite library used to draw sprites:
   `SP1` or `JSP` (case-insensitive). If not specified, defaults to `SP1`
-  on ZX platforms and to `JSP` on CPC platforms (#403; a CPC game without
-  screens, `cpc-hello`, does not use the engine and gets no JSP).
+  on ZX platforms and to `JSP` on CPC platforms (#403, every CPC game
+  since #405).
   `SPRITE_ENGINE`, its old name, is still accepted. SP1 is ZX only:
   datagen stops a CPC game that says `SP1` (#391); a ZX game that says it
   needs `GFX_BACKEND JSP` in its CPC overlay.

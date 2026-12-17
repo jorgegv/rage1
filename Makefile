@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-cpc-hello build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -345,10 +345,6 @@ test-build-split-%:
 		printf '  %-26s ERRORS - see %s.log\n' "$*" "$(SPLIT_TESTS_DIR)/$*" ; \
 	fi
 
-# T2-10: CPC hello-world test game build target (its own main(), no engine)
-build-cpc-hello:
-	$(MYMAKE) build-cpc464 target_game=$(TEST_GAMES_DIR)/cpc-hello CPC_LINK_ENGINE_FULL=0
-
 # T3-9: CPC6128 (cpc-banked) hello-world smoke test game. Proves the cpc6128
 # toolchain end-to-end (datagen -p cpc6128 -> Makefile-cpc-banked -> .dsk).
 build-cpc-hello-banked:
@@ -383,7 +379,7 @@ build-minimal_audio_cpc:
 	$(MYMAKE) clean
 	$(MYMAKE) PLATFORM=cpc464 config target_game=$(TEST_GAMES_DIR)/minimal_audio_cpc
 	$(MYMAKE) PLATFORM=cpc464 data-cpc464 target_game=$(TEST_GAMES_DIR)/minimal_audio_cpc
-	$(MYMAKE) -f Makefile-cpc-flat CPC_LINK_ENGINE_FULL=1 build
+	$(MYMAKE) -f Makefile-cpc-flat build
 
 # minimal_vortex2_cpc (#360): minimal_audio_cpc with a Vortex2 tracker; its
 # PLATFORM selects build-cpc464

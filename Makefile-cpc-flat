@@ -25,9 +25,8 @@
 ## single-file image (~2.7 KB: AMSDOS header + payload — small by design) is
 ## produced with `appmake +cpc -b <linked-bin>` (no --disk).
 ##
-## A game builds with the whole RAGE1 engine on JSP v0.4.0 (#338, #369,
-## CPC_LINK_ENGINE_FULL=1, the default).  CPC_LINK_ENGINE_FULL=0 builds only
-## the game's own sources (games/cpc-hello, which has its own main()).
+## A game builds with the whole RAGE1 engine on JSP v0.4.0 (#338, #369;
+## every CPC game has JSP, #405).
 ##
 ################################################################################
 
@@ -71,8 +70,8 @@ BANK_BINS		=
 BANK_TAPS		=
 SUB_TAPS		=
 
-# cpc-flat base source set: game_src + build/generated only.  (For cpc-hello
-# the RAGE1 engine is NOT linked.)  Override CSRC/ASMSRC/OBJS accordingly.
+# cpc-flat base source set: game_src + build/generated only (the full engine
+# link set below replaces it).  Override CSRC/ASMSRC/OBJS accordingly.
 CSRC			= $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
 ASMSRC			= $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 
@@ -102,12 +101,12 @@ CPC_EXTRA_INC		= -I$(GAME_SRC_DIR) -I$(GAME_SRC_DIR)/assets
 endif
 
 # ---- Phase G8: full RAGE1 ENGINE LOOP link set (cpc-flat) --------------
-# A CPC game that opts in (CPC_LINK_ENGINE_FULL=1)
-# links the WHOLE RAGE1 engine so the interrupt-driven game loop runs on real
-# CPC hardware (gfx.md Phase G8).  This is the cpc-flat analogue of the zx48
-# link set (Makefile-zx48 adds BANKED_CODE_SRC_COMMON to a flat, no-banking
-# build): engine/src/*.{c,asm} + the platform-neutral banked_code/common game
-# loop sources + generated + game_src.  The game supplies NO main() — the
+# Every cpc-flat game links the WHOLE RAGE1 engine so the interrupt-driven
+# game loop runs on real CPC hardware (gfx.md Phase G8).  This is the
+# cpc-flat analogue of the zx48 link set (Makefile-zx48 adds
+# BANKED_CODE_SRC_COMMON to a flat, no-banking build): engine/src/*.{c,asm}
+# + the platform-neutral banked_code/common game loop sources + generated +
+# game_src.  The game supplies NO main() — the
 # engine's engine/src/main.c entry is pulled.
 #
 # One banked_code/common source is ZX-only and EXCLUDED on cpc-flat:
@@ -139,8 +138,6 @@ CPC_BANKED_COMMON_ASMSRC = $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm)
 # on the CPC
 CPC_AUDIO_CSRC		= $(BANKED_CODE_DIR_AUDIO)/audio_zx_ay_vortex2.c
 
-CPC_LINK_ENGINE_FULL	?= 1
-ifeq ($(CPC_LINK_ENGINE_FULL),1)
 # CSRC/ASMSRC are REASSIGNED (=) here, which drops the JSP library sources that
 # Makefile.common added to CSRC/ASMSRC for GFX_BACKEND=jsp — so pull them back
 # in via $(JSP_CSRC)/$(JSP_ASMSRC) (empty unless the backend is jsp). With the
@@ -153,7 +150,6 @@ ASMSRC			= $(CPC_ENGINE_FULL_ASMSRC) $(CPC_BANKED_COMMON_ASMSRC) \
 			  $(CPC_ENGINE_GFX_ASMSRC) $(JSP_ASMSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 CPC_EXTRA_INC		= -I$(GAME_SRC_DIR)
-endif
 
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 
@@ -372,10 +368,9 @@ final-cpc: dsk
 ## program (__head .. __BSS_END_tail, the image AMSDOS loads) must start at
 ## crt_org_code, end below load_limit and leave stack_size bytes below the
 ## stack top, REGISTER_SP in the map; JSP's tables (_jsp_ftt, _jsp_dtt,
-## _jsp_btt, _jsp_rottbl) must not be below it; a build without JSP
-## (cpc-hello) has neither, and only its start and load_limit are checked
-## (#374).  Suffixed with '-cpc' to avoid overriding Makefile.common's
-## 'section-check:' target.
+## _jsp_btt, _jsp_rottbl) must be in the map and not below it: every CPC
+## game has JSP (#405).  Suffixed with '-cpc' to avoid overriding
+## Makefile.common's 'section-check:' target.
 ##
 
 section-check-cpc:

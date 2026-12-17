@@ -285,8 +285,8 @@ it): it is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
   build-<game>-cpc464`).
 - The test games that build for the CPC 464: `minimal_jsp` and
   `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
-  colours), `minimal_audio_cpc` (Arkos 2 music), `minimal_vortex2_cpc`
-  (Vortex2 music) and `cpc-hello` (no engine); `00cpc-compile-test` only
+  colours), `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`
+  (Vortex2 music); `00cpc-compile-test` only
   compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
   is its 48K-style variant (decision D14): no banking, all its screens in
   one resident dataset, its codeset functions and its music in the main
