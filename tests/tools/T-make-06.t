@@ -77,8 +77,8 @@ foreach my $org ( qw( 0x0040 0x1200 ) ) {
     my ( $st, $out ) = check( q{--eval 'gfx: ; echo "gfx=$(BUILD_GFX_BACKEND)"'}, 'gfx' );
     is( $st, 0, 'T-make-06-gfx: exits 0' ) or diag( $out );
     like( $out, qr{^echo "gfx=jsp"$}m, 'T-make-06-gfx: no GFX_BACKEND gives JSP' ) or diag( $out );
-    # a features.h without JSP (that of games/cpc-hello before #405): JSP
-    # all the same
+    # a features.h without JSP (a game without screens from #403 to #405):
+    # JSP all the same
     open( my $fh, '>', "$tmp/build/generated/features.h" ) or die "features.h: $!\n";
     print $fh "#define BUILD_FEATURE_CPC_MODE_1_MONO\n#define BUILD_FEATURE_GFX_BACKEND_SP1\n";
     close( $fh );

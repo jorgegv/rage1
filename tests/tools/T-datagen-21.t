@@ -199,7 +199,7 @@ sub tracker_game {
     ok( !defined( $diff ), "$name: no GFX_BACKEND: the output of GFX_BACKEND JSP" ) or diag( $diff );
 
     # no screens, no GFX_BACKEND: JSP too, the default on every CPC game
-    # (#405; SP1 before, for games/cpc-hello, #374)
+    # (#405; SP1 from #403 to #405)
     my $t = make_game();
     edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" );
     edit_file( $t, $GC, qr/^\tSCREEN\s+INITIAL=Main\n/m, '' );
