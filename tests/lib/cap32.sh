@@ -15,6 +15,7 @@
 # saves the machine state a fixed number of emulated frames later:
 #
 #   cap32.sh --dsk <file.dsk> --out <dir> --frames <N> [--run <NAME>] [--model <n>]
+#            [--keys "<frame>:<text> ..."]
 #
 #   --frames N  frames after the RUN command is typed; a multiple of 50, at
 #               least 100
@@ -22,6 +23,12 @@
 #               an empty extension, so the command is RUN"NAME.)
 #   --model n   cap32's system.model: 0 = CPC 464 (default), 1 = 664, 2 = 6128;
 #               the RAM size is 64K on the 464 and 664, 128K on the 6128
+#   --keys "F:TEXT ..."  scripted input (#365): TEXT typed at frame F after
+#               the RUN command, each step in turn; F a multiple of 50, in
+#               increasing order, at most N - 50; TEXT lower-case letters
+#               and digits.  cap32 holds each key down for about 2 frames
+#               and up for about 2, so a step of k keys delays the rest of
+#               the run (and the snapshot) by about 4*k frames
 #
 # Writes <dir>/run.sna (the machine snapshot: registers, gate array, CRTC and
 # RAM), <dir>/shot.png (cap32's screenshot 50 frames before the snapshot,
@@ -47,7 +54,7 @@
 
 set -euo pipefail
 
-DSK= OUT= FRAMES= RUN=GAME MODEL=0
+DSK= OUT= FRAMES= RUN=GAME MODEL=0 KEYS=
 while [ $# -gt 0 ]; do
     case "$1" in
         --dsk) DSK="$2"; shift 2 ;;
@@ -55,6 +62,7 @@ while [ $# -gt 0 ]; do
         --frames) FRAMES="$2"; shift 2 ;;
         --run) RUN="$2"; shift 2 ;;
         --model) MODEL="$2"; shift 2 ;;
+        --keys) KEYS="$2"; shift 2 ;;
         *) echo "cap32.sh: unknown argument '$1'" >&2; exit 1 ;;
     esac
 done
@@ -106,7 +114,18 @@ done
 # cap32 has no CAP32_SNAPSHOT keyword for -a, so the snapshot command is
 # written as cap32 encodes its commands: \f and the command's number in
 # CAP32_KEYS (src/keyboard.h; CAP32_SNAPSHOT is 13, a carriage return)
-delays=$(printf 'CAP32_DELAY%.0s' $(seq 1 $(( FRAMES / 50 - 1 ))))
+# --keys: each step's delays up to its frame, then its text
+delay() { [ "$1" -le 0 ] || printf 'CAP32_DELAY%.0s' $(seq 1 "$1"); }
+at=0 steps=
+for step in $KEYS; do
+    [[ "$step" =~ ^([0-9]+):([a-z0-9]+)$ ]] || die "--keys: bad step '$step' (F:TEXT, TEXT lower-case letters and digits)"
+    f=${BASH_REMATCH[1]}
+    { [ $(( f % 50 )) -eq 0 ] && [ "$f" -ge "$at" ] && [ "$f" -le $(( FRAMES - 50 )) ]; } \
+        || die "--keys: frame $f must be a multiple of 50, in increasing order, at most $(( FRAMES - 50 ))"
+    steps+="$(delay $(( (f - at) / 50 )))${BASH_REMATCH[2]}"
+    at=$f
+done
+delays="$steps$(delay $(( (FRAMES - 50 - at) / 50 )))"
 cmd=$(printf 'run"%s.\n%sCAP32_SCRNSHOTCAP32_DELAY\f\rCAP32_EXIT' "$RUN" "$delays")
 
 status=0

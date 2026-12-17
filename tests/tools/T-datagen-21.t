@@ -24,12 +24,16 @@
 #                   banks on cpc-flat) (#348); a vortex2 TRACKER gives
 #                   AUDIO_MUSIC_BACKEND_CPC_AY, its song and asm shim go to
 #                   generated/ (#360)
+#   -codeset        a GAME_FUNCTION with CODESET on a CPC 464 game gives
+#                   CODESETS_48, not CODESETS (cpc-flat has no banks: the
+#                   function is in the main program, as on a 48K ZX), and
+#                   the 48K codeset assets structure (#365)
 
 use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file write_file features gen_diff );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file features gen_diff slurp );
 use Test::More;
 
 my $GC = 'game_config/Game.gdata';
@@ -75,6 +79,16 @@ ok( scalar( grep { $_ eq 'CPC_MODE_1_MONO' } @{ features( $cpc ) } ),
     ok( $f{ $_ }, "$name: features.h defines $_" ) for qw( PLATFORM_CPC464 PLATFORM_CPC_FLAT INPUT_BACKEND_CPC );
     my @zx = grep { /ZX/ } keys %f;
     ok( !@zx, "$name: no ZX feature" ) or diag( "@zx" );
+}
+
+{
+    my $name = 'T-datagen-21-codeset';
+    my $r = run_ok( $name, game( 1, 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) );
+    my %f = map { $_ => 1 } @{ features( $r ) };
+    ok( $f{'CODESETS_48'}, "$name: features.h defines CODESETS_48" );
+    ok( !$f{'CODESETS'}, "$name: features.h does not define CODESETS" );
+    like( slurp( "$r->{gen}/game_data.c" ), qr{struct codeset_assets_s all_codeset_assets = \{},
+        "$name: game_data.c has the 48K codeset assets structure" );
 }
 
 {
