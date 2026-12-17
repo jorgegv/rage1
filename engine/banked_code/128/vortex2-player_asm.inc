@@ -91,8 +91,9 @@ IF VT2_HARDWARE_CPC
 ; (#F4xx) carries the register number or the value, port C (#F6xx) the PSG
 ; function (#F6C0 select register, #F680 write, #F600 inactive). Registers
 ; 0-12 always, 13 only when its value has bit 7 clear, as the ZX version.
-; The tone, noise and envelope periods are written as the song gives them:
-; the CPC PSG runs at 1 MHz, not at 1.7734 MHz as the ZX AY.
+; The CPC PSG runs at 1 MHz, not at 1.7734 MHz as the ZX AY: INIT scales
+; the note table for it (#385); the noise and envelope periods are written
+; as the song gives them.
 
 asm_vt_hardware_out:
         XOR A
@@ -503,6 +504,42 @@ CORR_2:
 	JR CORR_1
 
 TC_EXIT:
+
+IF VT2_HARDWARE_CPC
+;; #385: the note table above holds periods for the ZX AY clock (1.7734 MHz);
+;; the CPC PSG runs at 1 MHz, so each of the 96 notes gets the period that
+;; plays it at the ZX pitch: round(period * 1000000 / 1773400), computed as
+;; (period * 36955 + $8000) >> 16 (exact for periods below 8327; PT3 tables
+;; stay below 4096). Slides, glissando, sample tone offsets and the envelope
+;; and noise periods are left as the song gives them.
+	LD IX,NT_
+	LD BC,36955
+CPC_NT_1:
+	LD E,(IX+0)
+	LD D,(IX+1)
+	LD HL,0			; HL = (HL + bit * 36955) >> 1, period LSB first
+	LD A,16
+CPC_NT_2:
+	SRL D
+	RR E
+	JR NC,CPC_NT_3
+	ADD HL,BC
+CPC_NT_3:
+	RR H
+	RR L
+	DEC A
+	JR NZ,CPC_NT_2
+	JR NC,CPC_NT_4		; the last bit out is bit 15: it rounds
+	INC HL
+CPC_NT_4:
+	LD (IX+0),L
+	LD (IX+1),H
+	INC IX
+	INC IX
+	LD A,IXL
+	CP +(NT_+192) % 256
+	JR NZ,CPC_NT_1
+ENDIF
 
 	POP AF
 

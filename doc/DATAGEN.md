@@ -1076,9 +1076,10 @@ including different data pieces.  Arguments:
   play on the CPC's AY, which is driven through the 8255 PPI (Vortex2 since
   #360).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
   player uses note periods for the CPC's clock (see `TRACKER_SONG`); the
-  Vortex2 player writes the tone, noise and envelope periods as the ZX
-  version does, so on the CPC Vortex2 songs play lower (about 10 semitones)
-  and their hardware envelopes slower.  Arguments:
+  Vortex2 player scales its note table for that clock when it starts a song
+  (#385), so Vortex2 songs also play at the ZX pitch; it writes the noise
+  and envelope periods as the ZX version does, so on the CPC their hardware
+  envelopes run slower.  Arguments:
   * `TYPE`: (optional) currently only `arkos2` value is supported, and
     specified by default
   * `IN_GAME_SONG`: (optional) the song that will be played during the game.
