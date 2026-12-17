@@ -448,8 +448,8 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 
 Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 
-- [ ] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.4.0; measure; owner picks the map. The smoke test replaces `cpc-banked-test`, which is redesigned here, crt0 included (owner, 2026-12-16) (#406; started 2026-12-17, minimal: S proof of concept + memory budget of both maps)
-- [ ] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved
+- [x] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.4.0; measure; owner picks the map. The smoke test replaces `cpc-banked-test`, which is redesigned here, crt0 included (owner, 2026-12-16) (#406; started 2026-12-17, minimal: S proof of concept + memory budget of both maps) (#406). Done 2026-12-17: owner picked map S. Spike: a standalone map S program ran on an emulated 6128 (firmware off, screen at 0x4000, JSP drawing there, a bank paged at 0x4000 calling home code with interrupts on, image above AMSDOS moved at boot, keyboard), all PASS; budget for default_jsp S ~8K free and ~11.5K buffer, C ~1-1.5K and ~8.3K. Not done here: loading banks at boot, and the RAGE1 smoke test that replaces cpc-banked-test (both move to 5.6, with #378)
+- [ ] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved (jorgegv/jsp#31: build-time screen base 0x4000, table addresses that follow it)
 - [ ] 5.3 Hardcoded banking values left in engine and tools (`0xC000`, port `0x7FFD`, 16384, bank lists) replaced by the per-platform config values; ZX byte-identical
 - [ ] 5.4 Build check that nothing needed while a bank is paged lies inside the window
 - [ ] 5.5 Datasets on CPC: buffer placement, decompression from the window, build-time size guard
@@ -460,7 +460,7 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.10 SUBs on banked CPC
 - [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music
 - [ ] 5.12 Tests and documentation for the banked build; owner checkpoint
-- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16)
+- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17)
 - [ ] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402)
 - [ ] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404)
 
