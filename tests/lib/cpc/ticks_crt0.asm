@@ -29,6 +29,11 @@
 ;; The clib's firmware interposer needs the two cpc_enable_* entries; there
 ;; is no firmware here, so a call to them sets ticks_fw_called and stops the
 ;; program, and the runner reports it.
+;;
+;; z88dk v2.3 (the CI image) names the classic CRT pieces included here .asm
+;; and its BSS initialiser crt0_init_bss; v2.4 names them .inc and crt0_init.
+;; The ticks rule of Makefile-cpc-flat defines TICKS_CRT_CLASSIC_ASM when the
+;; z88dk in use has the .asm ones.
 
 	MODULE	ticks_crt0
 
@@ -57,8 +62,13 @@ ENDIF
 
 start:
 	di
+IF DEFINED_TICKS_CRT_CLASSIC_ASM
+	INCLUDE	"crt/classic/crt_init_sp.asm"
+	call	crt0_init_bss
+ELSE
 	INCLUDE	"crt/classic/crt_init_sp.inc"
 	call	crt0_init
+ENDIF
 	call	_main
 __Exit:
 ticks_exit:				; z88dk-ticks -end ticks_exit stops here
@@ -79,5 +89,10 @@ cpc_enable_process_exx_set:
 ticks_fw_called:
 	defb	0
 
+IF DEFINED_TICKS_CRT_CLASSIC_ASM
+	INCLUDE	"crt/classic/crt_runtime_selection.asm"
+	INCLUDE	"crt/classic/crt_section.asm"
+ELSE
 	INCLUDE	"crt/classic/crt_runtime_selection.inc"
 	INCLUDE	"crt/classic/crt_section.inc"
+ENDIF
