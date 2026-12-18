@@ -435,7 +435,7 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 - [x] 4.24 Follow-up (found by 4.1): `blobs`, `crumbs`, `damage_mode` call `bit_beepfx()` directly, so no CPC build (#394: 668e437c)
 - [x] 4.25 Owner decision (phase 4 checkpoint): the CPC pause key is Y, as on ZX (#395: 172026f8)
 - [x] 4.26 Owner decision (phase 4 checkpoint): the CPC SUB of `sub_bufs_48` waits for a key and loses the name `sp1buf` (#396: 172026f8)
-- [ ] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397); done in #408
+- [x] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397); done in #408. Done in #408 (merged fc232ef9): game.cpc without a second AMSDOS header, 2cdt -n -r (#397)
 - [x] 4.28 Owner request (phase 4 checkpoint): `default_jsp` on `cpc464` in mode 1 with colours; measure the fit first; regular mode 1 884 B over, `CPC_MODE 1_IMASK` added, 735 B free (#399: 1be48779)
 - [x] 4.29 Owner review (owner, 2026-12-17): list of everything added, one line each, split user-facing / internal; explanations and the changes the owner asks for (new directive names, defaults). Done 2026-12-17: changes in 4.34 (#403), phase 5 items 5.14 (#402) and 5.15 (#404)
 - [x] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked; now timed by the 300 Hz interrupt, 100 ms takes 98 ms (#400: d3fa10e0)
@@ -452,20 +452,20 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [x] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.4.0; measure; owner picks the map. The smoke test replaces `cpc-banked-test`, which is redesigned here, crt0 included (owner, 2026-12-16) (#406; started 2026-12-17, minimal: S proof of concept + memory budget of both maps) (#406). Done 2026-12-17: owner picked map S. Spike: a standalone map S program ran on an emulated 6128 (firmware off, screen at 0x4000, JSP drawing there, a bank paged at 0x4000 calling home code with interrupts on, image above AMSDOS moved at boot, keyboard), all PASS; budget for default_jsp S ~8K free and ~11.5K buffer, C ~1-1.5K and ~8.3K. Not done here: loading banks at boot, and the RAGE1 smoke test that replaces cpc-banked-test (both move to 5.6, with #378)
 - [x] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved (jorgegv/jsp#31: build-time screen base 0x4000, table addresses that follow it); when jsp#31 is closed, move the pin to JSP v0.4.2 (owner, 2026-12-17) (#409); merged 7eb4ee2d, JSP v0.4.2 (2ea9f811), cpc464 and ZX JSP games byte-identical
 - [x] 5.3 Hardcoded banking values left in engine and tools (`0xC000`, port `0x7FFD`, 16384, bank lists) replaced by the per-platform config values; ZX byte-identical (#407); merged 7bef2675, ZX byte-identical
-- [ ] 5.4 Build check that nothing needed while a bank is paged lies inside the window (#408)
+- [x] 5.4 Build check that nothing needed while a bank is paged lies inside the window (#408); merged fc232ef9 (tools/check-cpc-banked-map.sh)
 - [ ] 5.5 Datasets on CPC: buffer placement, decompression from the window, build-time size guard
-- [ ] 5.6 Disc boot with bank files, as on the old branch; relocation stage if map S (#408, with the smoke test replacing cpc-banked-test, #378, and #397)
-- [ ] 5.7 Keyboard input on the banked build (never worked on the old branch)
+- [x] 5.6 Disc boot with bank files, as on the old branch; relocation stage if map S (#408, with the smoke test replacing cpc-banked-test, #378, and #397); merged fc232ef9: boot stage loads bank files, own crt0; cpc-hello-banked, cpc-bswitch-test, cpc-isr-test removed (owner OK 2026-12-18)
+- [x] 5.7 Keyboard input on the banked build (never worked on the old branch) (#412, merged d5b2095e: hero moves with the keyboard on a 6128, tier C move case)
 - [ ] 5.8 Codesets on CPC
-- [ ] 5.9 Banked engine code on CPC (bank 4)
+- [x] 5.9 Banked engine code on CPC (bank 4) (#413, merged 05e668d2: engine banked code, tracker and AY backend in bank 4, as ZX 128)
 - [ ] 5.10 SUBs on banked CPC
 - [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music (#413: default_jsp, with 5.9 if it does not fit; #414: the other 128K test games, Vortex2 in bank 4)
 - [ ] 5.12 Tests and documentation for the banked build; owner checkpoint
-- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17)
+- [x] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17); done in #408 (merged fc232ef9)
 - [x] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402); merged ac5d9703, 7 cpc464 games at LEFT=4
 - [x] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404); merged 009e4fe7
 - [x] 5.16 Follow-up (found by #407): binary-compare misses the CPC outputs (GAME.BIN, game.dsk), so a CPC difference reads IDENTICAL (#410); merged 2a2b4663
-- [ ] 5.17 JSP v0.4.2 and the rest of the engine linked on map S; `cpc-banked-test` runs as a game on a 6128, keyboard included (5.7) (#412)
+- [x] 5.17 JSP v0.4.2 and the rest of the engine linked on map S; `cpc-banked-test` runs as a game on a 6128, keyboard included (5.7) (#412); merged d5b2095e
 
 ### Phase 6: other video modes (M-L)
 
