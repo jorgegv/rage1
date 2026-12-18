@@ -1003,7 +1003,7 @@ sub cpc_banked_checks {
 
     my @fails = @why;
     if ( not @fails ) {
-        my @args = ( $mm->{'crt_org_code'}, $bk->{'swap_window'}, $bk->{'bank_size'}, $mm->{'stack_size'} );
+        my @args = ( $mm->{'crt_org_code'}, $bk->{'swap_window'}, $bk->{'bank_size'}, $mm->{'stack_size'}, $mm->{'banked_dataset_base'} );
         if ( open( my $fh, '-|', "$repo/tools/check-cpc-banked-map.sh", "$dir/main.map", @args ) ) {
             my @out = <$fh>;
             close $fh;
