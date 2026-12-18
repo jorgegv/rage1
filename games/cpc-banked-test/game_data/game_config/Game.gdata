@@ -6,8 +6,16 @@
 // (DATASET 0), and the hero, walking right with the keyboard (P), reaches
 // the hotzone that warps it to Screen02 (DATASET 1).  Both datasets are in
 // a bank.  On Screen01 a flow rule runs smoke_checks() once, which checks
-// the banks 4-7 and the codeset function smoke_codeset_fn (CODESET=0)
-// calling home code, and prints "BANKS OK CODESET OK" on the top row.
+// the banks 4-7 and the codesets 0-2, one in each of the banks 5, 6 and 7
+// (codeset_valid_banks), and prints "BANKS OK CS OK NEST OK ISR OK" on the
+// top row (#418):
+//   - CS: smoke_codeset_fn (CODESET=0) calls home code;
+//   - NEST: smoke_nested_fn (CODESET=1) calls a bank-4 engine function
+//     through its trampoline;
+//   - ISR: smoke_isr_fn (CODESET=2, the USER_GAME_INIT function, called by
+//     the engine when the game starts and again by smoke_checks()) waits
+//     with its bank paged in while the interrupt's music tick pages bank 4
+//     (the tracker, with an in-game song for this) in and out.
 // `make build-cpc-banked-test` builds it.
 BEGIN_GAME_CONFIG
 	NAME		CpcBankedTest
@@ -19,8 +27,14 @@ BEGIN_GAME_CONFIG
 	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
 	GAME_FUNCTION	TYPE=MENU	NAME=my_menu_screen
 	GAME_FUNCTION	TYPE=CUSTOM	NAME=smoke_codeset_fn	FILE=smoke_codeset.c	CODESET=0
+	GAME_FUNCTION	TYPE=CUSTOM	NAME=smoke_nested_fn	FILE=smoke_nested.c	CODESET=1
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=smoke_isr_fn	FILE=smoke_isr.c	CODESET=2
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
 	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
 	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
 	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+
+	// the music tick of the interrupt pages bank 4 in (#418)
+	TRACKER		TYPE=arkos2 IN_GAME_SONG=game_song
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/music2.asm
 END_GAME_CONFIG
