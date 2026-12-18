@@ -1,20 +1,23 @@
-// cpc-banked-test: the banked smoke test of the Amstrad CPC 6128 build,
-// memory map S (#408, #378; doc/MULTIPLATFORM-PLAN.md section 5.2).
+// cpc-banked-test: the banked test game of the Amstrad CPC 6128 build,
+// memory map S (#408, #378, #412; doc/MULTIPLATFORM-PLAN.md section 5.2).
 //
-// One banked dataset (Screen02 is in DATASET 1; Screen01 stays in the home
-// dataset 0) and one banked codeset (smoke_codeset_fn, CODESET=0).  The
-// game has its own main() (game_src/main.c), which links only the engine's
-// banking, dataset, codeset and interrupt code: no JSP, which cannot draw on
-// the map S screen until jorgegv/jsp#31 is released, and no game loop.  It
-// prints its own checks with the firmware font and ends with "FAILS=00".
+// A RAGE1 game, run by the engine's main loop: its menu
+// (game_src/game_functions.c) waits for 1, the game starts on Screen01
+// (DATASET 0), and the hero, walking right with the keyboard (P), reaches
+// the hotzone that warps it to Screen02 (DATASET 1).  Both datasets are in
+// a bank.  On Screen01 a flow rule runs smoke_checks() once, which checks
+// the banks 4-7 and the codeset function smoke_codeset_fn (CODESET=0)
+// calling home code, and prints "BANKS OK CODESET OK" on the top row.
 // `make build-cpc-banked-test` builds it.
 BEGIN_GAME_CONFIG
 	NAME		CpcBankedTest
 	PLATFORM	cpc6128
 	CPC_MODE	1_MONO
+	CPC_SCREEN_POSITION	LEFT=4
 	GFX_BACKEND	JSP
 	SCREEN		INITIAL=Screen01
 	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
+	GAME_FUNCTION	TYPE=MENU	NAME=my_menu_screen
 	GAME_FUNCTION	TYPE=CUSTOM	NAME=smoke_codeset_fn	FILE=smoke_codeset.c	CODESET=0
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
 	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10

@@ -12,7 +12,7 @@
 ## (doc/MULTIPLATFORM-PLAN.md section 5.2; #406, #408)
 ##
 ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler
-##   0x0040-0x3FFF  dataset buffer, stack
+##   0x0040-0x3FFF  dataset buffer, stack, JSP's tables (at the top)
 ##   0x4000-0x7FFF  the screen, and the window the banks 4-7 are paged into
 ##   0x8000-0xFFFF  the program (code, data, bss), always mapped
 ##
@@ -32,14 +32,17 @@
 ##     game.cdt holds GAME and the bank files (tape loading is untested,
 ##     plan task 8.1).
 ##
-## What it links: the game's own sources (game_src, with its main()), the
-## generated data, and the engine's banking core (bank switch, datasets,
-## codesets, interrupts).  Not the rest of the engine nor JSP: JSP v0.4.1
-## draws on a 0xC000 screen, and its map S change (jorgegv/jsp#31, plan task
-## 5.2) is not released.  So JSP's sources are not linked and its stack top
-## (REGISTER_SP in Makefile.common's JSP_CPC_CFLAGS) is filtered out: the
-## stack top is memory_map.cpc-banked.stack_top.  JSP's -D flags stay, for
-## the engine headers.  The test game is games/cpc-banked-test.
+## What it links (#412): the whole engine, as Makefile-cpc-flat does, with
+## the banking core (bank switch, datasets, codesets) and the IM 1 handler
+## placed for map S (engine/src/cpc-banked/*.asm), JSP, the generated data
+## and the game's own sources.  The engine's main() runs the game.  JSP draws
+## on the screen at the window: JSP_CPC_SCREEN_BASE (JSP v0.4.2,
+## jorgegv/jsp#31) is set to it before Makefile.common is included, which
+## puts JSP's tables at the top of 0x0040-0x3FFF and the stack top
+## (REGISTER_SP, JSP_CPC_DATA_START) just below them.  No banked engine code
+## yet (plan task 5.9): the engine's banked_code functions are in the
+## program and called directly (rage1/memory.h).  The test game is
+## games/cpc-banked-test.
 ##
 ################################################################################
 
@@ -54,7 +57,6 @@ ZCC_TARGET		= +cpc
 RAGE1_CONFIG_YML	= etc/rage1-config.yml
 MM_CPC_BANKED		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"memory_map"}{"cpc-banked"}{$$ARGV[0]} // die "memory_map.cpc-banked.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
 MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_BANKED) crt_org_code)
-MM_STACK_TOP		:= $(shell $(MM_CPC_BANKED) stack_top)
 MM_STACK_SIZE		:= $(shell $(MM_CPC_BANKED) stack_size)
 MM_BOOT_ORG		:= $(shell $(MM_CPC_BANKED) boot_org)
 MM_LOAD_LIMIT		:= $(shell $(MM_CPC_BANKED) load_limit)
@@ -62,21 +64,33 @@ MM_BANKED_DATASET_BASE	:= $(shell $(MM_CPC_BANKED) banked_dataset_base)
 MM_DATASET_LOAD_BASE	:= $(shell $(MM_CPC_BANKED) dataset_load_base)
 MM_CODESET_ASSETS_BASE	:= $(shell $(MM_CPC_BANKED) codeset_assets_base)
 MM_BANKED_FUNC_TBL_BASE	:= $(shell $(MM_CPC_BANKED) banked_function_table_base)
+# JSP's jsp_tile_put() takes a tile below 0x100 as an index in its tile
+# table: a btile graphic in a dataset must not be below it (#412)
+ifneq ($(shell [ $$(( $(MM_BANKED_DATASET_BASE) )) -ge 256 ] 2>/dev/null && echo ok),ok)
+$(error banked_dataset_base $(MM_BANKED_DATASET_BASE) is below 0x0100, or not a number: JSP would draw the btile graphics there as characters)
+endif
 
 # banked_dataset_base and codeset_assets_base are also the -B / -C of
 # datagen (Makefile.common), so the datasets and codesets are linked where
-# the engine uses them
+# the engine uses them.  The stack top, REGISTER_SP, is JSP's (below)
 CPC_MM_DEFINES		= -DBANKED_DATASET_BASE_ADDRESS=$(MM_BANKED_DATASET_BASE) \
 			  -DDATASET_LOAD_BASE=$(MM_DATASET_LOAD_BASE) \
 			  -DCODESET_ASSETS_BASE=$(MM_CODESET_ASSETS_BASE) \
 			  -DBANKED_FUNCTION_TABLE_BASE=$(MM_BANKED_FUNC_TBL_BASE) \
-			  -pragma-define:CRT_ORG_CODE=$(MM_CRT_ORG_CODE) \
-			  -pragma-define:REGISTER_SP=$(MM_STACK_TOP)
+			  -pragma-define:CRT_ORG_CODE=$(MM_CRT_ORG_CODE)
 
 CPC_NAME		= game
 CPC_FILE		= $(CPC_NAME).cpc
 DSK_FILE		= $(CPC_NAME).dsk
 CDT_FILE		= $(CPC_NAME).cdt
+
+# JSP's screen is the screen of map S, at the window (JSP v0.4.2's
+# build-time screen base, jorgegv/jsp#31).  Set before Makefile.common is
+# included: there it goes into JSP_CPC_CFLAGS (-D and -Ca-D) and into the
+# evaluation of JSP_CPC_DATA_START, the start of JSP's tables, packed below
+# the screen (0x30B3-0x3FFF in mode 1), which is the stack top
+# (REGISTER_SP).  Recursive: BANKING_VALUE is defined in Makefile.common
+JSP_CPC_SCREEN_BASE	= $(call BANKING_VALUE,cpc-banked,swap_window)
 
 -include Makefile.common
 
@@ -92,35 +106,45 @@ CPC_BK_DEFINES		= -DENGINE_CODE_MEMORY_BANK=$(BK_ENGINE_BANK) \
 			  -DBANK_SELECT_PORT=$(BK_BANK_PORT) \
 			  -DBANK_SELECT_BASE=$(BK_BANK_BASE)
 
+# The largest dataset (#412): the buffer runs from banked_dataset_base up to
+# the stack_size bytes kept below the stack top, the start of JSP's tables
+# (Makefile.common's value is the ZX 128 buffer's)
+DATASET_MAXSIZE		= $(shell echo $$(( $(JSP_REGISTER_SP) - $(MM_STACK_SIZE) - $(MM_BANKED_DATASET_BASE) )))
+# kept for section-check-cpc's report (make would remove them, as the
+# intermediate files of the .zx0 ones)
+.SECONDARY: $(BIN_DATASETS)
+
 # no SUBs on the banked CPC yet (plan task 5.10)
 SUB_DIRS		=
 SUB_BINS		=
 SUB_TAPS		=
 
-# the engine's banking core, and the IM 1 handler with the state it shares
-# with the program (engine/src/cpc-banked/*.asm, in code_crt_common)
-CPC_BANKED_ENGINE_CSRC	= $(ENGINE_DIR)/src/00bswitch.c \
-			  $(ENGINE_DIR)/src/dataset.c \
-			  $(ENGINE_DIR)/src/codeset.c \
-			  $(ENGINE_DIR)/src/interrupts.c
-CPC_BANKED_ENGINE_ASMSRC = $(wildcard $(ENGINE_DIR)/src/cpc-banked/*.asm)
+# The whole engine, as on cpc-flat (Makefile-cpc-flat: engine/src, the
+# platform-neutral banked_code/common sources but the ZX beeper, the Vortex2
+# bindings, the CPC primitives of engine/src/cpc), with map S's own
+# placement of the engine state shared with the IM 1 handler and of the
+# handler (engine/src/cpc-banked/*.asm, in code_crt_common) instead of
+# cpc-flat's (00asmdata.asm is ZX-only, engine/src/cpc/asmdata_cpc.c
+# compiles to nothing here, rage1_cpc_isr_flat.asm is left out), JSP
+# ($(JSP_CSRC), $(JSP_ASMSRC)), the game's sources and the generated ones
+CPC_BANKED_ENGINE_CSRC	= $(wildcard $(ENGINE_DIR)/src/*.c) \
+			  $(wildcard $(ENGINE_DIR)/src/cpc/*.c) \
+			  $(filter-out %/audio_zx_beeper.c,$(wildcard $(BANKED_CODE_DIR_COMMON)/*.c)) \
+			  $(BANKED_CODE_DIR_AUDIO)/audio_zx_ay_vortex2.c
+CPC_BANKED_ENGINE_ASMSRC = $(filter-out %/00asmdata.asm,$(wildcard $(ENGINE_DIR)/src/*.asm)) \
+			  $(filter-out %/rage1_cpc_isr_flat.asm,$(wildcard $(ENGINE_DIR)/src/cpc/*.asm)) \
+			  $(wildcard $(ENGINE_DIR)/src/cpc-banked/*.asm)
 
-CSRC			= $(CPC_BANKED_ENGINE_CSRC) \
+CSRC			= $(CPC_BANKED_ENGINE_CSRC) $(JSP_CSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
-ASMSRC			= $(CPC_BANKED_ENGINE_ASMSRC) \
+ASMSRC			= $(CPC_BANKED_ENGINE_ASMSRC) $(JSP_ASMSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 CPC_SRC			= $(CSRC) $(ASMSRC)
 
-# JSP's build flags without its stack top (see the header), and its screen
-# at the window: JSP_CPC_SCREEN_BASE is JSP v0.4.2's build-time screen base
-# (jorgegv/jsp#31; JSP does not program the CRTC, the boot stage does), which
-# also puts JSP's tables below it, at the top of 0x0040-0x3FFF (0x30B3-0x3FFF
-# in mode 1).  JSP v0.4.1, the pinned one until #409, ignores it.  Linking
-# JSP here waits for that pin: its stack top must then be the start of the
-# tables (JSP_CPC_DATA_START evaluated with this define), not stack_top
-JSP_CPC_DEFINES		= $(filter-out -pragma-define:REGISTER_SP=%,$(JSP_CPC_CFLAGS)) \
-			  -DJSP_CPC_SCREEN_BASE=$(BK_SWAP_WINDOW) -Ca-DJSP_CPC_SCREEN_BASE=$(BK_SWAP_WINDOW)
+# the sprite registry size of the game (#313), as in Makefile-cpc-flat:
+# Makefile.common adds it to its own CFLAGS, replaced here
+JSP_REGISTRY_CFLAGS	= $(if $(JSP_REGISTRY_SIZE),-DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE))
 
 # z88dk 2.2/2.3 (the CI image) or 2.4 and later, as in Makefile-cpc-flat
 # (#388): 2.2/2.3 name the classic CRT pieces crt0-cpc-banked.asm includes
@@ -135,7 +159,7 @@ SDCC_IX_DEP		= $(if $(Z88DK_CLASSIC_ASM),$(SDCC_IX_LIB))
 SDCC_IX_LDFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-L$(abspath $(SDCC_IX_DIR)) -lsdcc_ix)
 CRT_CLASSIC_CFLAGS	= $(if $(Z88DK_CLASSIC_ASM),-pragma-define:CRT_CLASSIC_ASM=1)
 
-CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) $(INC) -I$(GAME_SRC_DIR) $(JSP_CPC_DEFINES) $(CPC_MM_DEFINES) $(CPC_BK_DEFINES) $(DEBUG_FLAGS)
+CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) $(INC) -I$(GAME_SRC_DIR) $(JSP_CPC_CFLAGS) $(JSP_REGISTRY_CFLAGS) $(CPC_MM_DEFINES) $(CPC_BK_DEFINES) $(DEBUG_FLAGS)
 
 # the memory map for the linker, staged as ./mmap.inc ($(STAGE_MMAP),
 # Makefile.common) before the link
@@ -291,11 +315,16 @@ $(CDT_FILE): $(CPC_FILE)
 ##
 ## The link map against memory map S (plan task 5.4): the program at
 ## crt_org_code and below 0x10000, nothing linked in the bank window, the
-## stack below the window.
+## stack below the window, JSP's tables between the stack top and the window;
+## then the use of 0x0040-0x3FFF (#412).
 ##
 section-check-cpc:
 	echo "Checking the link map against the cpc-banked memory map S..."
 	./tools/check-cpc-banked-map.sh main.map $(MM_CRT_ORG_CODE) $(BK_SWAP_WINDOW) $(BK_BANK_SIZE) $(MM_STACK_SIZE)
+	max=0; for f in $(BIN_DATASETS); do s=$$(stat -c%s $$f) || exit 1; [ $$s -le $$max ] || max=$$s; done; \
+	base=$$(( $(MM_BANKED_DATASET_BASE) )); sp=$$(( $(JSP_REGISTER_SP) )); \
+	printf '  low memory: dataset buffer $$%04X-$$%04X (largest dataset %d bytes), %d bytes free, stack %d bytes below $$%04X, JSP tables $$%04X-$$%04X\n' \
+		$$base $$(( base + max - 1 )) $$max $$(( sp - $(MM_STACK_SIZE) - base - max )) $(MM_STACK_SIZE) $$sp $$sp $$(( $(BK_SWAP_WINDOW) - 1 ))
 
 ##
 ## Compile-only check of the whole engine under +cpc with the banked

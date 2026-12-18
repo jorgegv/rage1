@@ -9,13 +9,14 @@ Reference for the two CPC targets RAGE1 builds:
 
 Games are built for cpc-flat (`PLATFORM cpc464`). Banking on the CPC 6128
 (`PLATFORM cpc6128`, cpc-banked) is phase 5 of `doc/MULTIPLATFORM-PLAN.md`:
-so far it builds and runs RAGE1's banked smoke test (`games/cpc-banked-test`),
-not a whole game. How to build and run a CPC game: `doc/USAGE-OVERVIEW.md`,
-"Building for the Amstrad CPC".
+so far it builds and runs RAGE1's banked test game (`games/cpc-banked-test`,
+the whole engine, #412). How to build and run a CPC game:
+`doc/USAGE-OVERVIEW.md`, "Building for the Amstrad CPC".
 
-Both targets run a RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR);
-cpc-flat renders with the **JSP** sprite library (not SP1), cpc-banked does
-not draw with it yet (jorgegv/jsp#31). All addresses below are
+Both targets run a RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR)
+and render with the **JSP** sprite library (not SP1); cpc-banked draws on
+its `0x4000` screen with JSP v0.4.2's build-time screen base
+(jorgegv/jsp#31). All addresses below are
 sourced from the build: both from `etc/rage1-config.yml`, read with Perl YAML
 (cpc-banked: `memory_map.cpc-banked`; cpc-flat: `memory_map.cpc-flat`) + `external/jsp/include/jsp_config.h` (the
 `JSP_TARGET_CPC` table block, `JSP_CPC_*_ADDR`).
@@ -191,8 +192,10 @@ as on ZX 128K). The values come from `memory_map.cpc-banked` and
 | Range | Contents |
 |---|---|
 | `0x0000-0x003F` | Z80 restart vectors; `0x0038` = `jp rage1_cpc_isr` (the boot stage leaves `ei; ret` there until `init_interrupts()`) |
-| `0x0040-...` | DSBUF, the dataset buffer (`banked_dataset_base`) |
-| `...-0x3FFF` | the stack, down from `stack_top` (`0x4000`, `REGISTER_SP`) |
+| `0x0040-0x00FF` | free |
+| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412) |
+| `...` | free, then the stack (`stack_size` kept), down from the start of JSP's tables (`REGISTER_SP`) |
+| `0x30B3-0x3FFF` | JSP's tables, packed for Mode 1 below JSP's screen at `0x4000` (`JSP_CPC_SCREEN_BASE`, JSP v0.4.2; `JSP_CPC_DATA_START`, evaluated by `Makefile.common`, is their start and the stack top; #412) |
 | `0x4000-0x7FFF` | the screen (CRTC R12 = `0x10`, R13 = 0), and the window (`swap_window`) where banks RAM4-7 are paged in, Gate Array configurations `0xC4-0xC7` |
 | `0x8000-0xFFFF` | the program from `crt_org_code`: code, data, bss |
 
@@ -212,15 +215,21 @@ Checks (`tools/check-cpc-banked-map.sh`, every build): the program starts at
 `crt_org_code` and ends by `0xFFFF`; every address symbol of `main.map` is
 in it, so none is in the window (task 5.4: on map S the whole program is
 needed while a bank is paged in, so the check covers all of it, not a list
-of symbols as on ZX); the stack top is at or below the window. `boot` fails
-if `GAME` reaches `load_limit`.
+of symbols as on ZX); the stack top is at or below the window, and JSP's
+tables are between it and the window. The build then prints the use of
+`0x0040-0x3FFF`: the dataset buffer (the largest dataset), the free bytes,
+the stack and JSP's tables. A dataset may not be bigger than the room from
+`banked_dataset_base` up to the `stack_size` bytes below the stack top (the
+`datasets` step fails). `boot` fails if `GAME` reaches `load_limit`.
 
-Open points (later phase 5 tasks): JSP v0.4.1 draws on a `0xC000` screen
-and puts its tables at the top of page C; on map S they go at the top of
-`0x0040-0x3FFF` with the stack below them (jorgegv/jsp#31, task 5.2), and
-the banked build links no JSP until then. The dataset buffer has no size
-guard of its own yet (task 5.5). Bank 4 is reserved for banked engine code
-(task 5.9).
+The lower ROM, when paged in, hides `0x0000-0x3FFF`, the stack included: the
+engine pages it in only to copy the font (`gfx_jsp.c`), without touching the
+stack (#412). A codeset runs with its bank paged in over the screen, so it
+must not draw.
+
+Open points (later phase 5 tasks): bank 4 is reserved for banked engine
+code (task 5.9); until then the engine's `banked_code` functions are in the
+program and called directly.
 
 ### Banks (expansion RAM, paged in at `0x4000` under GA configurations 4-7)
 

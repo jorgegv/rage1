@@ -1,7 +1,7 @@
-// Banked screen — DATASET 1.  Its mere existence forces datagen + banktool to
-// emit a non-home dataset that the cold-boot loader streams into an expansion
-// bank, which is the whole point of this smoke game.  Minimal content (hero
-// start + one Live decoration, reusing the home assets).
+// Screen02, in DATASET 1: the cold-boot loader loads it into an expansion
+// bank, and the engine decompresses it from there when the hero enters it
+// (from Screen01's exit).  Minimal content (hero start + one Live
+// decoration, reusing the home assets).
 BEGIN_SCREEN
 	NAME		Screen02
 	DATASET		1

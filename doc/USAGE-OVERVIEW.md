@@ -267,8 +267,8 @@ are drawn by the JSP library in video mode 1 (320x200), in two colours
 banking (`PLATFORM cpc6128`) is not supported yet (`make build` stops on
 it): it is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md). So far
 its build (memory map S, [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)) makes and
-runs RAGE1's banked smoke test, `make build-cpc-banked-test`, whose disc
-boots on a 6128 (`system.model=2`, `system.ram_size=128` below).
+runs RAGE1's banked test game, `make build-cpc-banked-test` (the whole
+engine, #412), whose disc boots on a 6128 (`system.model=2`, `system.ram_size=128` below).
 
 ### Choosing the platform
 

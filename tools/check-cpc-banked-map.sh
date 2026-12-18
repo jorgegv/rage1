@@ -12,9 +12,12 @@
 # while a bank is paged), so the check is on every address symbol of the map,
 # not on a list as on ZX (lowmemsym.pl): each one must be in the program,
 # __head .. __BSS_END_tail, which must start at crt_org_code and end by
-# 0x10000; none may be in the window.  The stack top (REGISTER_SP) must be
-# at or below the window, with stack_size bytes above 0x0040.  Exits 1 on
-# any failure.
+# 0x10000; none may be in the window.  The stack top (REGISTER_SP, the start
+# of JSP's tables, #412) must be at or below the window, with stack_size
+# bytes above 0x0040.  JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt,
+# _jsp_rottbl, at JSP's own addresses: constants in the map) must be in the
+# map, at or above the stack top and below the window.  Exits 1 on any
+# failure.
 
 set -uo pipefail
 
@@ -55,6 +58,12 @@ done < <( awk '$2 == "=" && $4 == ";" && $5 == "addr," { sub( /^\$/, "", $3 ); p
 [ "$SP" -le "$WIN" ] || err "$( printf 'the stack top $%04X is above the bank window $%04X' "$SP" "$WIN" )"
 [ "$SP" -ge $(( 0x0040 + STACK )) ] || err "$( printf 'the stack top $%04X leaves less than %d bytes above $0040' "$SP" "$STACK" )"
 
+for t in _jsp_ftt _jsp_dtt _jsp_btt _jsp_rottbl; do
+    A=$( sym "$t" ) || { fail=1; continue; }
+    { [ "$A" -ge "$SP" ] && [ "$A" -lt "$WIN" ]; } \
+        || err "$( printf '%s is at $%04X, not between the stack top $%04X and the bank window $%04X' "$t" "$A" "$SP" "$WIN" )"
+done
+
 [ "$fail" -eq 0 ] || exit 1
-printf '  OK: program $%04X-$%04X, %d bytes free; nothing in the bank window $%04X-$%04X; stack $%04X down\n' \
+printf '  OK: program $%04X-$%04X, %d bytes free; nothing in the bank window $%04X-$%04X; stack $%04X down, the JSP tables above it\n' \
     "$HEAD" $(( END - 1 )) $(( 65536 - END )) "$WIN" $(( WINEND - 1 )) "$SP"

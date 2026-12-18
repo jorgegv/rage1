@@ -1,0 +1,17 @@
+// smoke_checks() (game_src/game_functions.c) once per game: the user flags
+// are cleared when a game starts
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	USER_FLAG_IS_RESET 0x01
+	DO	CALL_CUSTOM_FUNCTION NAME=smoke_checks PARAM=0
+	DO	SET_USER_FLAG 0x01
+END_RULE
+
+// the exit to Screen02 (DATASET 1)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	HERO_OVER_HOTZONE ToScreen02
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen02 DEST_HERO_X=40 DEST_HERO_Y=40
+END_RULE
