@@ -52,8 +52,8 @@
 // BUILD_FEATURE_PLATFORM_ZX128, so the new condition is equivalent on ZX.
 #if defined( BUILD_FEATURE_PLATFORM_ZX128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
 // B7 step 9.4: on cpc-banked this swap-active variable is written AFTER the
-// Gate-Array bank `out`, so it MUST stay mapped across the switch (page A,
-// below 0x4000).  It is hand-placed there in
+// Gate-Array bank `out`, so it MUST stay mapped across the switch (outside
+// the 0x4000-0x7FFF window; map S: at 0x8000+).  It is hand-placed in
 // engine/src/cpc-banked/asmdata_cpc_banked.asm; define it as C BSS on ZX 128
 // only (where bss_compiler is low by the ZX CRT model) to avoid a duplicate
 // symbol on cpc-banked.
