@@ -29,7 +29,7 @@
 FROM fedora:latest AS build
 
 ENV Z88DK_PATH="/opt/z88dk"
-ENV Z88DK_TAG="v2.3"
+ENV Z88DK_TAG="v2.4"
 
 ENV BAS2TAP_PATH="/opt/bas2tap"
 
