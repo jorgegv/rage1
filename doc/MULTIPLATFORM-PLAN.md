@@ -459,7 +459,7 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.8 Codesets on CPC (#418)
 - [x] 5.9 Banked engine code on CPC (bank 4) (#413, merged 05e668d2: engine banked code, tracker and AY backend in bank 4, as ZX 128)
 - [ ] 5.10 SUBs on banked CPC (#419)
-- [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music (#413: default_jsp, with 5.9 if it does not fit; #414: the other 128K test games, Vortex2 in bank 4)
+- [x] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music (#413: default_jsp, with 5.9 if it does not fit; #414: the other 128K test games, Vortex2 in bank 4); merged 05e668d2 (#413), 51e6bbbd (#414)
 - [ ] 5.12 Tests and documentation for the banked build; owner checkpoint. Owner review (2026-12-18), as in 4.29: list of everything phase 5 added, one line each, user-facing / internal; then merge the epic into `main`, push, CI, and go on with phase 8. Phases 6 and 7 come last (owner, 2026-12-18)
 - [x] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17); done in #408 (merged fc232ef9)
 - [x] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402); merged ac5d9703, 7 cpc464 games at LEFT=4
