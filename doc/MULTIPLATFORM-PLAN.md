@@ -484,7 +484,15 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX
 - [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint
 
-### Phase 7: engine speed, both machines (M-L)
+### Phase 7: engine speed, both machines (M-L, optional, D27)
+
+Optional (owner, 2026-12-18, D27). The phase dates from when JSP was slow on
+CPC, which is probably no longer the case. It comes last: after phases 8 and 6
+are merged to `main`, step 7.0 is done and the owner reviews most of the CPC
+test games by hand, then decides whether to do 7.1-7.7 now or leave them for
+the future.
+
+- [ ] 7.0 Analysis, no code changes: read the per-frame paths in detail (engine loop, enemies, bullets, btiles, collision, animation, text, the existing asm), measure where frame time goes on ZX and CPC, list the remaining candidate optimizations with an estimated gain and cost each, and give a recommendation: worth the time or not. Input to the owner's go/no-go
 
 Rules kept from the old plan's approved design: measure first; a change stays
 only on a measured win; the check is behaviour (test tiers) plus measured
@@ -523,7 +531,7 @@ Numbers are kept from draft 1.
 | D9 | Font on CPC | Copy the firmware font from ROM at boot; a font file only if that proves impractical |
 | D10 | Old decisions the old code did not follow | All four still wanted: Vortex2 on CPC, tracker on a 48K ZX with AY, `input_inkey()` removed, controller types split per platform (tasks 4.5-4.8) |
 | D11 | Loading media | Disc first; tape is task 8.1 (required since D24) |
-| D12a | Engine speed pass | Kept as a full phase for both machines (phase 7) |
+| D12a | Engine speed pass | Kept as a full phase for both machines (phase 7); made optional by D27 |
 | D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask (byte-aligned variants dropped, D15) |
 | D13 | Left-overs brought by the merge | Old plan documents moved to `doc/obsolete/`; dead code, proof-of-concept tools and spikes deleted |
 | D14 | `default_jsp` on CPC before banking | A 48K-style variant on `cpc464` in phase 4 (task 4.10); the full 128K game stays in phase 5 (task 5.11) |
@@ -539,6 +547,7 @@ Numbers are kept from draft 1.
 | D24 | Phase 8 (owner, 2026-12-16) | Not optional: 8.1 tape loading, 8.2 loading screen and 8.3 map F3 are all done in this epic |
 | D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 |
 | D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it); the test and its crt0 are redesigned in spike 5.1, which must also build in the CI image or with #271 (#383) |
+| D27 | Phase 7 optional (owner, 2026-12-18) | Phase 7 is optional and last: after phases 8 and 6 are merged to `main`, a 7.0 analysis (code read in detail, measurements, candidate optimizations with estimated gain and cost) and the owner's manual review of most CPC test games decide whether 7.1-7.7 are done now or left for the future |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
