@@ -1,18 +1,19 @@
 #!/usr/bin/env perl
-# T-bincmp-02: binary-compare.sh compares the CPC outputs (#410;
+# T-bincmp-02: binary-compare.sh compares the CPC outputs (#410, #428;
 # doc/testing/TEST-PLAN.md §5.6)
 #
 # tools/binary-compare runs here in a temporary git tree with a fake Makefile:
 # 'make build-<game>' copies games/<game>/files/ to build/.  Every fake CPC
-# game builds GAME.BIN, BANK4.BIN (uppercase .BIN: compare.sh matches .bin in
-# any case), game.dsk, game.cpc and game.cdt; in the tree one of them changes
-# per game, or one is added.  The bank files of a real cpc6128 build, GAME and
-# GAME.B<n> (#408), have no extension compare.sh matches: binary-compare sees
-# them inside game.dsk, and their contents as build/generated/bank_<n>.bin.
+# game builds the files of a real CPC build, by their real names: the cpc6128
+# (map S) boot file GAME and bank file GAME.B4 (#408), the cpc464 disc files
+# of a game with SUBs, generated/cpcdisc/MAIN and generated/cpcdisc/SUB1.BIN
+# (uppercase .BIN: compare.sh matches .bin in any case), and game.dsk,
+# game.cpc and game.cdt; in the tree one of them changes per game, or one is
+# added.
 #   -same      nothing changed: IDENTICAL
-#   -differs   GAME.BIN, BANK4.BIN, game.dsk, game.cpc or game.cdt changed:
-#              DIFFERS with that file, and a DIFF line in cmp-<game>.txt
-#   -onlytree  a BANK5.BIN only in the tree: DIFFERS, ONLY-TREE
+#   -differs   each of the seven changed alone: DIFFERS with that file, and a
+#              DIFF line in cmp-<game>.txt
+#   -onlytree  a GAME.B5 only in the tree: DIFFERS, ONLY-TREE
 #   -zx        a ZX game (main.bin, game.tap) still compared as before
 
 use strict;
@@ -62,11 +63,12 @@ clean:
 build-%:
 	@mkdir -p build && cp -r games/$*/files/. build/
 EOF
-my @cpc = qw( GAME.BIN BANK4.BIN game.dsk game.cpc game.cdt );
-my %changed = ( gamebin => 'GAME.BIN', bank => 'BANK4.BIN', dsk => 'game.dsk', cpc => 'game.cpc', cdt => 'game.cdt' );
+my @cpc = qw( GAME GAME.B4 generated/cpcdisc/MAIN generated/cpcdisc/SUB1.BIN game.dsk game.cpc game.cdt );
+my %changed = ( game => 'GAME', bank => 'GAME.B4', main => 'generated/cpcdisc/MAIN',
+                sub => 'generated/cpcdisc/SUB1.BIN', dsk => 'game.dsk', cpc => 'game.cpc', cdt => 'game.cdt' );
 my @games = ( 'same', sort( keys %changed ), 'onlytree' );
 for my $g ( @games ) {
-    make_path( "$tree/games/$g/files" );
+    make_path( "$tree/games/$g/files/generated/cpcdisc" );
     write_file( "$tree/games/$g/files/$_", "$g $_\n" ) for @cpc;
 }
 make_path( "$tree/games/zx/files" );
@@ -81,7 +83,7 @@ sh( "$git -C '$tree' update-index --add --cacheinfo 160000,$jsp,external/jsp" );
 sh( "$git -C '$tree' add games tools Makefile && $git -C '$tree' commit -q -m ref" );
 my $sha = sh( "git -C '$tree' rev-parse HEAD" );
 write_file( "$tree/games/$_/files/$changed{$_}", "changed\n" ) for keys %changed;
-write_file( "$tree/games/onlytree/files/BANK5.BIN", "new\n" );
+write_file( "$tree/games/onlytree/files/GAME.B5", "new\n" );
 write_file( "$tree/games/zx/files/game.tap", "zx changed\n" );
 sh( "$git -C '$tree' add games && $git -C '$tree' commit -q -m tree" );
 
@@ -102,8 +104,8 @@ for my $g ( sort keys %changed ) {
         "T-bincmp-02-differs: only $f changed: DIFFERS $f" ) or diag( "$g: " . ( $line{$g} // '-' ) . "\n$cmp" );
 }
 my $cmp = read_file( "$wd/cmp-onlytree.txt" );
-ok( ( $line{'onlytree'} // '' ) eq 'DIFFERS ./build/BANK5.BIN ' && $cmp =~ m{^ONLY-TREE \./build/BANK5\.BIN$}m,
-    'T-bincmp-02-onlytree: a BANK5.BIN only in the tree: DIFFERS' ) or diag( "$diag\n$cmp" );
+ok( ( $line{'onlytree'} // '' ) eq 'DIFFERS ./build/GAME.B5 ' && $cmp =~ m{^ONLY-TREE \./build/GAME\.B5$}m,
+    'T-bincmp-02-onlytree: a GAME.B5 only in the tree: DIFFERS' ) or diag( "$diag\n$cmp" );
 $cmp = read_file( "$wd/cmp-zx.txt" );
 ok( ( $line{'zx'} // '' ) eq 'DIFFERS ./build/game.tap ' && $cmp =~ m{^DIFF \./build/game\.tap \(}m
     && $cmp =~ m{^SAME \./build/main\.bin \(}m,
