@@ -708,12 +708,6 @@ if ( defined( $opt_p ) ) {
     $ctx->{forced_build_target} = $opt_t || 0;
 }
 
-# cpc6128 (cpc-banked) has its own codeset banks, the ones banktool.pl lays
-# the codesets out in (#378); the build always runs datagen with -p cpc6128
-if ( ( $ctx->{forced_platform} // '' ) eq 'cpc6128' ) {
-    $ctx->{codeset_valid_banks} = [ @{ $ctx->{cfg}->{'banking'}{'cpc-banked'}{'codeset_valid_banks'} } ];
-}
-
 # add default build features - these will be updated/modified later
 print "Adding default build features...\n";
 add_default_build_features( $ctx );
