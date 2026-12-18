@@ -465,6 +465,7 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402)
 - [ ] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404)
 - [ ] 5.16 Follow-up (found by #407): binary-compare misses the CPC outputs (GAME.BIN, game.dsk), so a CPC difference reads IDENTICAL (#410)
+- [ ] 5.17 JSP v0.4.2 and the rest of the engine linked on map S; `cpc-banked-test` runs as a game on a 6128, keyboard included (5.7) (#412)
 
 ### Phase 6: other video modes (M-L)
 
