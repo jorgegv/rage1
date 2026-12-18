@@ -281,9 +281,13 @@ CPC_DECLARED_GAMES	= $(shell cd $(TEST_GAMES_DIR)/ && for g in *; do \
 CPC_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter $(CPC_DECLARED_GAMES),$(ALL_TEST_GAMES)))
 ZX_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter-out $(CPC_DECLARED_GAMES),$(ALL_TEST_GAMES)))
 # #364: a ZX game with a cpc464/game_data/ overlay also builds for the CPC
-# 464; all-test-builds-cpc builds it as <game>-cpc464 (build-%-cpc464)
+# 464; all-test-builds-cpc builds it as <game>-cpc464 (build-%-cpc464).  One
+# with a cpc6128/game_data/ overlay builds for the CPC 6128 as
+# <game>-cpc6128 (build-%-cpc6128, #414)
 CPC_OVERLAY_BUILDS	= $(addsuffix -cpc464,$(filter-out $(MANUAL_TEST_GAMES),$(shell cd $(TEST_GAMES_DIR)/ && \
-				for g in $(ZX_TEST_GAMES); do [ -d $$g/cpc464/game_data ] && echo $$g; done)))
+				for g in $(ZX_TEST_GAMES); do [ -d $$g/cpc464/game_data ] && echo $$g; done))) \
+			  $(addsuffix -cpc6128,$(filter-out $(MANUAL_TEST_GAMES),$(shell cd $(TEST_GAMES_DIR)/ && \
+				for g in $(ZX_TEST_GAMES); do [ -d $$g/cpc6128/game_data ] && echo $$g; done)))
 
 # ---------------------------------------------------------------------------
 # Task 7: PARALLEL SPLIT-DIR TEST BUILDS
@@ -445,6 +449,11 @@ build-overlay_shadow:
 # CPC_OVERLAY_BUILDS of all-test-builds-cpc)
 build-%-cpc464:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/$* PLATFORM=cpc464
+
+# #414: the cpc6128 build of a ZX game through its cpc6128/ overlay (the
+# CPC_OVERLAY_BUILDS of all-test-builds-cpc)
+build-%-cpc6128:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/$* PLATFORM=cpc6128
 
 # just a target for the default game for completeness
 build-default: build
