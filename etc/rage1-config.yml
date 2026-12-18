@@ -36,6 +36,18 @@
 ##   bank_size
 ##     Size in bytes of each RAM bank. 16384 for both ZX 128 and CPC
 ##     6128. null for platforms with no banking (zx48, cpc-flat).
+##   bank_select_port, bank_select_base
+##     The bank switch writes bank_select_base | ( bank & 7 ) to the I/O
+##     port bank_select_port.  Read today by: ZX 128, the engine
+##     (engine/src/00bswitch.c, -D from Makefile-zx128) and the loader
+##     (tools/loadertool.pl); CPC 6128, the loader only (loadertool.pl):
+##     the CPC engine uses the #ifndef fallbacks in 00bswitch.c, the same
+##     values, until Makefile-cpc-banked passes them with -D (#408).
+##     ZX 128: port 0x7FFD, base 0x10 (48K ROM, normal screen, paging
+##     enabled). CPC 6128: Gate Array port 0x7F00 (B = 0x7F), base 0xC0
+##     (RAM configuration command): banks 4-7 give configurations
+##     0xC4-0xC7, which page that bank at 0x4000; bank 0 gives 0xC0, the
+##     base RAM.
 ##   (cpc-flat) dataset_valid_banks / codeset_valid_banks
 ##     Explicit empty lists — cpc-flat has no banking, so these are
 ##     kept (using the canonical key names shared with zx128 and
@@ -60,6 +72,8 @@ banking:
     engine_code_memory_bank: 4
     swap_window:             0xC000
     bank_size:               16384
+    bank_select_port:        0x7FFD
+    bank_select_base:        0x10
 
   ## cpc-flat (CPC 464/664): no banking.
   ## B5-1: mirrors the ZX 48 "banking compiles out" pattern.
@@ -69,6 +83,8 @@ banking:
   cpc-flat:
     swap_window:              ~
     bank_size:                ~
+    bank_select_port:         ~
+    bank_select_base:         ~
     dataset_valid_banks:      []
     codeset_valid_banks:      []
     engine_code_memory_bank:  ~
@@ -79,6 +95,8 @@ banking:
   cpc-banked:
     swap_window:             0x4000
     bank_size:               16384
+    bank_select_port:        0x7F00
+    bank_select_base:        0xC0
     dataset_valid_banks:     [ 5, 6, 7, 4 ]
     ## engine bank 4 excluded per the "Must NOT appear in codeset_valid_banks"
     ## invariant above (mirrors zx128, whose codeset list also omits bank 4);

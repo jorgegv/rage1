@@ -453,11 +453,13 @@ sub _build_bank_load_block {
     my ( $zx_target, $bank_bins ) = @_;
     return '' unless ( $zx_target eq '128' or $zx_target eq 'cpc-banked' );
     my $snippet = _slurp( _template_path( $zx_target, 'asmloader.bank-load.snippet.asm.in' ) );
+    my $bank_cfg = _banking_cfg( $zx_target );
     my $out = '';
     foreach my $bank ( sort keys %$bank_bins ) {
         my %tokens = (
             BANK      => $bank,
             BANK_SIZE => $bank_bins->{ $bank }{'size'},
+            SWAP_WINDOW => _normalize_addr( $bank_cfg->{'swap_window'} ),
         );
         # cpc-banked: per-bank firmware file load (BANK<n>.BIN) + Gate-Array
         # Config select.  The bank number maps 1:1 to the GA RAM Config
@@ -468,7 +470,7 @@ sub _build_bank_load_block {
             my $file = sprintf( 'BANK%s.BIN', $bank );
             $tokens{ 'BANK_FILE' }       = $file;
             $tokens{ 'BANK_FILE_LEN' }   = length( $file );
-            $tokens{ 'BANK_CONFIG_HEX' } = sprintf( 'C%X', ( $bank + 0 ) & 0x07 );
+            $tokens{ 'BANK_CONFIG_HEX' } = sprintf( '%X', _num( $bank_cfg->{'bank_select_base'} ) | ( ( $bank + 0 ) & 0x07 ) );
         }
         $out .= _apply_substitutions( $snippet, \%tokens );
         $out .= "\n";
@@ -573,6 +575,24 @@ sub _normalize_addr {
     return sprintf( '0x%04x', $num );
 }
 
+# #407: a config number, written as 0x... or decimal
+sub _num {
+    my ( $val ) = @_;
+    return ( $val =~ /^0x/i ) ? hex( $val ) : $val + 0;
+}
+
+# #407: the banking.<platform> section of etc/rage1-config.yml for a banked
+# target (128 or cpc-banked), with the keys the loader uses
+sub _banking_cfg {
+    my ( $zx_target ) = @_;
+    my $platform = ( $zx_target eq '128' ? 'zx128' : $zx_target );
+    my $bank_cfg = $cfg->{'banking'}{ $platform } // {};
+    defined( $bank_cfg->{ $_ } ) or
+        die "** Error: loadertool.pl: banking.$platform.$_ missing from rage1-config.yml\n"
+        for qw( swap_window bank_select_port bank_select_base );
+    return $bank_cfg;
+}
+
 sub generate_assembler_loader {
     my ( $bank_bins, $sub_bins, $outdir ) = @_;
     my $asm_loader = $outdir . '/' . $asm_loader_name;
@@ -663,6 +683,16 @@ sub generate_assembler_loader {
     my $memswap_function_block    = $some_subs_are_swapped    ? _memswap_function_block( $zx_target )    : '';
     my $decompress_function_block = $some_subs_are_compressed ? _decompress_function_block( $zx_target ) : '';
 
+    # 128K: the bank switch port and value (bswitch), from the config
+    my %bank_select;
+    if ( $zx_target eq '128' ) {
+        my $bank_cfg = _banking_cfg( $zx_target );
+        %bank_select = (
+            BANK_SELECT_PORT => _normalize_addr( $bank_cfg->{'bank_select_port'} ),
+            BANK_SELECT_BASE => sprintf( '0x%02x', _num( $bank_cfg->{'bank_select_base'} ) ),
+        );
+    }
+
     # load the main template and substitute placeholders
     my $tmpl = _apply_substitutions( _load_template( $zx_target ), {
         LOADER_ORG           => $loader_org,
@@ -673,6 +703,7 @@ sub generate_assembler_loader {
         SUB_RUN_BLOCK        => $sub_run_block,
         MEMSWAP_FUNCTION     => $memswap_function_block,
         DECOMPRESS_FUNCTION  => $decompress_function_block,
+        %bank_select,
     } );
 
     # sanity: refuse to emit a loader that still contains placeholders

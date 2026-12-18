@@ -138,10 +138,11 @@ my $ctx = RAGE::Datagen::Context->new(
     valid_game_functions => [ qw( menu intro game_end game_over user_init user_game_init user_game_loop crumb_action custom ) ],
     valid_trackers       => [ qw( arkos2 vortex2 ) ],
     dataset_base_address => 0x5B00,
-    codeset_base_address => 0xC000,
+    # the swap window, set after reading etc/rage1-config.yml
+    codeset_base_address => undef,
     # banks for codesets: codeset N goes in bank codeset_valid_banks[ N ]
-    # (banking.zx128.codeset_valid_banks in etc/rage1-config.yml, set after
-    # reading it; the CPC lists are not used yet)
+    # (banking.<platform>.codeset_valid_banks in etc/rage1-config.yml, set
+    # after reading it and the options)
     codeset_valid_banks  => [],
     # errors found while reading the input (duplicate names), counted by
     # run_consistency_checks
@@ -649,10 +650,22 @@ sub dump_internal_data {
 # get tool configuration
 print "Reading configuration...\n";
 $ctx->{cfg} = rage1_get_config();
-$ctx->{codeset_valid_banks} = [ @{ $ctx->{cfg}->{'banking'}{'zx128'}{'codeset_valid_banks'} } ];
 
 our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C );
 getopts("b:d:ct:s:p:B:C:");
+
+# #407: codeset banks and codeset ORG from the banking: section of the
+# platform: cpc-banked for -p cpc6128 (the CPC 6128 build always passes it),
+# zx128 otherwise (the ZX 128 values; the other platforms have no codeset
+# banks)
+{
+    my $banking = ( defined( $opt_p ) and lc( $opt_p ) eq 'cpc6128' ) ? 'cpc-banked' : 'zx128';
+    my $bank_cfg = $ctx->{cfg}->{'banking'}{ $banking };
+    ( defined( $bank_cfg->{'codeset_valid_banks'} ) and defined( $bank_cfg->{'swap_window'} ) ) or
+        die "** Error: banking.$banking.{codeset_valid_banks,swap_window} missing from rage1-config.yml\n";
+    $ctx->{codeset_valid_banks} = [ @{ $bank_cfg->{'codeset_valid_banks'} } ];
+    $ctx->{codeset_base_address} = ( $bank_cfg->{'swap_window'} =~ /^0x/i ? hex( $bank_cfg->{'swap_window'} ) : $bank_cfg->{'swap_window'} + 0 );
+}
 if ( defined( $opt_d ) ) {
     $c_file_game_data		= "$opt_d/$c_file_game_data";
     $asm_file_game_data		= "$opt_d/$asm_file_game_data";
@@ -793,8 +806,8 @@ if ( $is_cpc_platform and not $has_screens ) {
     fix_feature_dependencies( $ctx );
 
     # B7 step 9.3: per-platform banked-asset ORG addresses.  The context
-    # defaults (dataset 0x5B00 / codeset 0xC000) are the ZX 128 values; on
-    # cpc-banked the engine decompresses each dataset to BANKED_DATASET_BASE_ADDRESS
+    # defaults (dataset 0x5B00 / codeset: the swap window) are the ZX 128
+    # values; on cpc-banked the engine decompresses each dataset to BANKED_DATASET_BASE_ADDRESS
     # and runs codesets from CODESET_ASSETS_BASE (0x4000, the swap window) — so the
     # emitted dataset/codeset .asm `org` must match those engine macros
     # (engine/include/rage1/dataset.h + memory.h) or the banked binaries' internal
@@ -805,15 +818,14 @@ if ( $is_cpc_platform and not $has_screens ) {
     # rage1-config.yml (memory_map.cpc-banked.banked_dataset_base /
     # .codeset_assets_base), passed in via -B / -C by the Makefile (the SAME values
     # the engine gets as -DBANKED_DATASET_BASE_ADDRESS / -DCODESET_ASSETS_BASE).
-    # Fall back to 0x8000 / 0x4000 (the Shape A map, a392d15c) if the options
-    # are omitted.
+    # Fall back to 0x8000 (the Shape A map, a392d15c) / the swap window
+    # (banking.cpc-banked.swap_window) if the options are omitted.
     if ( is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) ) {
         $ctx->{dataset_base_address} = defined( $opt_B )
             ? ( $opt_B =~ /^0x/i ? hex( $opt_B ) : $opt_B + 0 )
             : 0x8000;
-        $ctx->{codeset_base_address} = defined( $opt_C )
-            ? ( $opt_C =~ /^0x/i ? hex( $opt_C ) : $opt_C + 0 )
-            : 0x4000;
+        my $codeset_base = $opt_C // $ctx->{cfg}->{'banking'}{'cpc-banked'}{'swap_window'};
+        $ctx->{codeset_base_address} = ( $codeset_base =~ /^0x/i ? hex( $codeset_base ) : $codeset_base + 0 );
     }
 
     # generate output

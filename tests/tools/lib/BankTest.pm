@@ -136,8 +136,9 @@ sub make_bank_tree {
     return { dir => $dir, data => \%data };
 }
 
-# run_banktool( $tree, env => { ... }, timeout => $secs, banktool => path ):
-# runs banktool.pl (or the given script) like Makefile-128 in the tree;
+# run_banktool( $tree, env => { ... }, timeout => $secs, banktool => path,
+# platform => <-p> ): runs banktool.pl (or the given script) like Makefile-128
+# in the tree (with -p <platform> if given);
 # returns run_tool's result plus info (the dataset_info entries, [ { bank,
 # size, offset } ] by dataset number), cfg (the bank_bins.cfg text) and banks
 # ({ N => bytes of out/bank_N.bin })
@@ -145,7 +146,8 @@ sub run_banktool {
     my ( $tree, %o ) = @_;
     my $dir = $tree->{'dir'};
     my $res = run_tool( cwd => $dir, env => $o{'env'}, timeout => $o{'timeout'},
-        cmd => [ $^X, $o{'banktool'} // "$ROOT/tools/banktool.pl", '-i', 'ds', '-c', 'cs', '-o', 'out' ] );
+        cmd => [ $^X, $o{'banktool'} // "$ROOT/tools/banktool.pl", '-i', 'ds', '-c', 'cs', '-o', 'out',
+                 ( defined( $o{'platform'} ) ? ( '-p', $o{'platform'} ) : () ) ] );
     $res->{'banks'} = {};
     opendir( my $dh, "$dir/out" ) or die "$dir/out: $!";
     for my $f ( readdir( $dh ) ) {
