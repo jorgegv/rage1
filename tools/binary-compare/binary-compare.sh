@@ -11,7 +11,8 @@
 #   game...    games to compare (default: every ZX test game in games/ that
 #              both trees have; a game whose first PLATFORM line in its
 #              game_data/game_config/*.gdata names a cpc* platform is a CPC
-#              game and skipped, the rule of the Makefile's test-game lists)
+#              game and skipped, the rule of the Makefile's test-game lists;
+#              a CPC game named here is compared)
 # Environment:
 #   RUN        command prefix for every build, e.g. a slot wrapper
 #              (RUN=~/bin/host-run.sh); builds run one at a time
@@ -40,7 +41,8 @@
 # Output: <workdir>/cmp-<game>.txt per game (see compare.sh: binaries, map
 # section sizes, object section bytes, relocations, symbols, linked library
 # modules), and one line per game on stdout:
-#   <game>: IDENTICAL            every .bin/.tap the same
+#   <game>: IDENTICAL            every .bin (any case), .tap, .dsk, .cpc and
+#                                .cdt the same (#410)
 #   <game>: DIFFERS <files>      the binaries that differ
 #   <game>: BUILD FAILED ...     see out/{ref,tree}/<game>/build.log
 # Exit status: 0 if all games are identical, 1 if any differs or fails.
