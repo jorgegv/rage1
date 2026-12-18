@@ -192,6 +192,30 @@ extern uint8_t isr_busy;                // 1-bit 50 Hz-body reentrancy guard
 // the low asm IM1 handler, installed at 0x0038 by init_interrupts()
 extern void rage1_cpc_isr( void );
 
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+// The stack guard (#415).  On map S the stack is at 0x0040-0x00FF
+// (memory_map.cpc-banked in etc/rage1-config.yml), right above the IM 1 jump
+// at 0x0038-0x003A.  The two bytes below it, at CPC_STACK_GUARD_ADDRESS
+// (Makefile-cpc-banked), hold a guard word: init_interrupts() writes it and
+// every 50 Hz tick checks it.  A stack grown past its floor overwrites it,
+// and the tick stops the machine with a red border instead of letting the
+// overflow reach the IM 1 jump.  An overflow of more than the 5 free bytes
+// above the jump can crash before a tick sees it.
+#define CPC_STACK_GUARD_VALUE	0xA55A
+#define CPC_STACK_GUARD		( *(volatile uint16_t *) CPC_STACK_GUARD_ADDRESS )
+
+static void cpc_stack_overflow( void ) __naked {
+   __asm
+      di
+      ld    bc, 0x7f10               ; gate array: select the border
+      out   (c), c
+      ld    c, 0x4c                  ; hardware colour 0x0C, bright red
+      out   (c), c
+      halt                           ; interrupts off: the machine stops here
+   __endasm;
+}
+#endif
+
 // The 50 Hz body the asm ISR calls (interrupts enabled) on each frame tick — same
 // portable semantics as the ZX IM2 ISR body.  The asm wrapper does all register
 // saving and the divide-by-six; this is plain C.  On cpc-banked it and the home
@@ -199,6 +223,10 @@ extern void rage1_cpc_isr( void );
 // in there) — ASSERTED by section-check-cpc (Makefile-cpc-banked), which fails
 // on any symbol in the window; cpc-flat has no such constraint.
 void rage1_50hz_tick( void ) {
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+   if ( CPC_STACK_GUARD != CPC_STACK_GUARD_VALUE )
+      cpc_stack_overflow();
+#endif
    do_timer_tick();
    if ( periodic_tasks_enabled )
       do_periodic_isr_tasks();
@@ -223,6 +251,9 @@ void init_interrupts( void ) {
    isr_busy = 0;
    interrupt_nesting_level = 0;
    periodic_tasks_enabled = 0;
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+   CPC_STACK_GUARD = CPC_STACK_GUARD_VALUE;
+#endif
 
    // everything is set up, allow interrupts now
    intrinsic_ei();
