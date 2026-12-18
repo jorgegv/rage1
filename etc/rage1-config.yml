@@ -172,7 +172,8 @@ memory_map:
     ## 0x0040, and stack_top at or below banked_dataset_base (the build
     ## checks both).  Measured in Caprice32 (#415): at most 80 bytes in
     ## the main program (default_jsp) and 33 in the interrupt's 50 Hz tick
-    ## with the music; with the interrupt's own 8, 121 at worst.  An
+    ## with the music; with the tick's entry and one interrupt nested in
+    ## it, 8 more: 121 at worst (117 at most, as the 80 hold one entry).  An
     ## overflow would reach the IM 1 jump at 0x0038: the 50 Hz tick checks
     ## the guard word just below the stack (engine/src/interrupts.c) and
     ## stops the machine, red border, if it is overwritten
