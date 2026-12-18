@@ -711,8 +711,7 @@ END_GAME_CONFIG
 * `PLATFORM`: the machine the game is built for: `zx48` or `zx128` (ZX
   Spectrum 48K or 128K; `zx128` includes automatic memory banking of
   assets), `cpc464` (Amstrad CPC 464, 64K, no banking; the same build boots
-  on a 6128) or `cpc6128` (CPC 6128 with banking: not supported yet, `make build`
-  stops on it; only RAGE1's test builds use it, with `make build-cpc6128`). Any other value
+  on a 6128) or `cpc6128` (CPC 6128 with banking, memory map S, #413). Any other value
   is an error. `make build` builds the
   platform of the first `PLATFORM` line in `game_data/game_config/*.gdata`;
   `make build PLATFORM=<platform>` builds another one, if the game has an

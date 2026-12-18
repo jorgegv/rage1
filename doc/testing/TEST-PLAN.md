@@ -1285,7 +1285,7 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 |---|---|---|
 | B-01 | P1 | every native, release, no-weapon, template and tier U build exits 0 |
 | B-02 | P1 | no compiler/assembler warnings except those in `tests/build/warnings.allow` (initial allowlist: SDCC "warning 110" and `map.c:71` "warning 85", seen today; the latter matched by file, function and variable, not by line number; the CPC build added `audio_cpc_ay.c` "warning 190", an empty file on purpose, #348); new warnings fail. Every log line containing `warning` (any case) must match an allowlist regex. Applies to tier U builds too, test code included |
-| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; a missing target (`PLATFORM`, or the legacy `ZX_TARGET`) is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message; datagen itself rejects it since #177, D-36). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@sub48` (`sub_bufs_128` with `PLATFORM zx48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `PLATFORM` and `ZX_TARGET`: `make build`'s own check, `tools/detect-platform.sh`: `does not declare a PLATFORM (or legacy ZX_TARGET) directive`), `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it, with `Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 (or ZX_TARGET to 48 or 128)`) and `B-03@cpc6128` (`minimal` with `PLATFORM cpc6128`: `make build` stops before building, banked CPC builds are phase 5 of #120, #403; it called a missing `Makefile-cpc6128`). Each passes if make fails, the log has the expected message and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
+| B-03 | P2 | invalid configurations fail with a clear message: unknown `SPRITE_ENGINE`, 128K-only directives that cannot be mapped on 48K; a missing target (`PLATFORM`, or the legacy `ZX_TARGET`) is a build error (Q6a), checked as a case of its own, `B-03-zxtarget` (`make build` stops with a clear message; datagen itself rejects it since #177, D-36). As built (run `invalid`): `B-03@engine` (`minimal` with `SPRITE_ENGINE FOO`), `B-03@sub48` (`sub_bufs_128` with `PLATFORM zx48`: SUB `LOAD_ADDRESS` below 0xC000), `B-03@notarget` (`minimal` without `PLATFORM` and `ZX_TARGET`: `make build`'s own check, `tools/detect-platform.sh`: `does not declare a PLATFORM (or legacy ZX_TARGET) directive`), `B-03-zxtarget@notarget` (the same game, `make clean config` then `make data`: datagen itself must reject it, with `Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 (or ZX_TARGET to 48 or 128)`) (`B-03@cpc6128`, `minimal` with `PLATFORM cpc6128`, checked that `make build` stopped on the banked CPC, #403, until `make build` built it, #413). Each passes if make fails, the log has the expected message and neither `game.tap` nor `build/generated/game_data.c` (both removed first) exists afterwards |
 | B-04 | P1 | 128K dataset size: every `dataset_N.bin.save` ≤ `iv_table_addr − BANKED_DATASET_BASE_ADDRESS (0x5B00) − heap size` (heap size as compiled, `memory.c.lis`, as in B-08), computed from the build independently of datagen — passes on today's games; was XFAIL D-01 only as `B-04@maxds`, with `B-08@maxds` (the tier B `maxds` build, §4, and the `banking` program's `maxds` variant, §3.2): D-01 fixed (#219), they pass |
 | B-05 | P1 | `codeset_N.bin`, `banked_code.bin` and every `bank_N.bin` ≤ 16384 bytes |
 | B-06 | P1 | layout from map files: `_all_banked_functions` at 0xC000 (`banked_code.map`), `_all_codeset_assets` at 0xC000 (`codeset_N.map`), every `_all_assets_dataset_N` at 0x5B00 (`dataset_N.map`; the datasets and codesets checked are those listed in `bank_bins.cfg`, at least one dataset on 128K, and a missing map fails), main code (`__CODE_head`) at `base_code_address` (128K) and, on both targets, at the address the generated asm loader jumps to (0x5F00 on 48K) |
@@ -3407,8 +3407,7 @@ For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
    `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`
-   (`make <TARGET> ...` with `TARGET`: `make build` does not build
-   `cpc6128` games, #408);
+   (`make <TARGET> ...` with `TARGET`, e.g. `build-cpc-banked-test`);
 2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464, or a
    CPC 6128 with 128K for `PLATFORM=cpc6128`, #408),
    types `RUN"GAME.`, lets `FRAMES` emulated frames pass (a multiple of
@@ -3452,8 +3451,8 @@ frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s e
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `minimal`, `mapgen`,
 `sub_bufs_48`). The `cpc6128` test games are the banked test game,
-`cpc-banked-test`, run on a CPC 6128 (#408, #412), and
-`00cpc-banked-compile-test`, which only compiles. A game with SUBs also has a scenario at the
+`cpc-banked-test`, run on a CPC 6128 (#408, #412), the cpc6128 build of
+`default_jsp` (#413), and `00cpc-banked-compile-test`, which only compiles. A game with SUBs also has a scenario at the
 frame where its SUB shows its screen (#364). Scenarios of one
 game, platform and `MAKEVARS` that follow each other (in directory order)
 share one build (C-minimal_jsp-cpc464-f1, with its own `MAKEVARS`, builds
@@ -3495,6 +3494,10 @@ the same with and without the font.
 | C-default_jsp-cpc464-intro | P1 | the same build with `KEYS="400:1"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu; 500 frames after `RUN"GAME.` the intro shows its last, biggest text box ("Get all items and kill all enemies!") and the screen state equals the reference: the intro's two `input_pause( 100 )` between the growing boxes take 0.1 s each, timed by the 300 Hz interrupt (#400; the old uncalibrated spin took 2 s each, and the first, smallest box was still on the screen) |
 | C-default_jsp-cpc464-start | P1 | the same build with `KEYS="400:1 700:x"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu, x ends the intro's wait for a key; 1000 frames after `RUN"GAME.` the game is on its first screen, Screen02, and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost, three lives and the title) (#365) |
 | C-default_jsp-cpc464-stairs | P1 | the same build and keys, then 48 taps of P (right) at frame 800 and 100 taps of A (down) at frame 1200 (the 4-colour build moves the hero less a tap, #399): the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (`WARP_TO_SCREEN`); a ghost takes one life, and the hero starts again at the top left. 1700 frames after `RUN"GAME.` the screen state equals the reference: Screen01 (its obstacles, decorations, the heart and key items, the ghosts), two lives, the title (#365) |
+| C-default_jsp-cpc6128-menu | P1 | `games/default_jsp` built for `cpc6128` through its `cpc6128/` overlay (#413: the shared `Game.gdata` with the CPC settings of the `cpc464` one and `PLATFORM cpc6128`; memory map S: datasets 0-2 and codeset 0 in bank 5, the engine's banked code, the Arkos2 player and both songs in bank 4) boots on a CPC 6128 with 128K to its menu: 700 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options; the menu shows between frames 450 and 550: the boot stage loads two bank files) |
+| C-default_jsp-cpc6128-intro | P1 | the same build with `KEYS="650:1"`: 1 picks the keyboard in the menu; 750 frames after `RUN"GAME.` the intro shows its last, biggest text box and the screen state equals the reference |
+| C-default_jsp-cpc6128-start | P1 | the same build with `KEYS="650:1 950:x"`: 1250 frames after `RUN"GAME.` the game is on Screen02 (dataset 1, decompressed from bank 5) and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost moved by the banked enemy code, three lives and the title) |
+| C-default_jsp-cpc6128-stairs | P1 | the same build and keys, then 56 taps of P (right) at frame 1050 and 100 taps of A (down) at frame 1450: the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (dataset 0 from bank 5); a ghost takes one life, and the hero starts again at the top left. 1950 frames after `RUN"GAME.` the screen state equals the reference: Screen01, two lives, the title (#413) |
 
 ---
 
@@ -4849,6 +4852,10 @@ sections named in each heading.
 - [ ] C-default_jsp-cpc464-intro `default_jsp` on the CPC 464, keys typed: menu, then the intro's last text box at frame 500; screen state (#400)
 - [ ] C-default_jsp-cpc464-start `default_jsp` on the CPC 464, keys typed: menu, intro, first game screen; screen state (#365)
 - [ ] C-default_jsp-cpc464-stairs `default_jsp` on the CPC 464, keys typed: the hero walks to the stairs and changes screen; screen state (#365)
+- [ ] C-default_jsp-cpc6128-menu `default_jsp` on the CPC 6128 (map S, banked code and music in bank 4) boots to its menu; screen state (#413)
+- [ ] C-default_jsp-cpc6128-intro `default_jsp` on the CPC 6128, keys typed: menu, then the intro's last text box; screen state (#413)
+- [ ] C-default_jsp-cpc6128-start `default_jsp` on the CPC 6128, keys typed: menu, intro, first game screen; screen state (#413)
+- [ ] C-default_jsp-cpc6128-stairs `default_jsp` on the CPC 6128, keys typed: the hero walks to the stairs and changes screen; screen state (#413)
 
 ### Tier P — performance, coverage and soak (§8)
 

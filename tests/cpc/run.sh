@@ -25,7 +25,7 @@
 #   PLATFORM=<name>     the CPC platform it is built for: cpc464 (run on a
 #                       CPC 464) or cpc6128 (run on a CPC 6128, #408)
 #   TARGET=<target>     optional: the make target that builds it (default
-#                       build; make build does not build cpc6128 games, #408)
+#                       build)
 #   MAKEVARS="..."      optional: more make variables for the build, e.g.
 #                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
