@@ -53,7 +53,6 @@ ZCC_TARGET		= +cpc
 # memory map S, from etc/rage1-config.yml
 RAGE1_CONFIG_YML	= etc/rage1-config.yml
 MM_CPC_BANKED		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"memory_map"}{"cpc-banked"}{$$ARGV[0]} // die "memory_map.cpc-banked.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
-BK_CPC_BANKED		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"banking"}{"cpc-banked"}{$$ARGV[0]} // die "banking.cpc-banked.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
 MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_BANKED) crt_org_code)
 MM_STACK_TOP		:= $(shell $(MM_CPC_BANKED) stack_top)
 MM_STACK_SIZE		:= $(shell $(MM_CPC_BANKED) stack_size)
@@ -63,8 +62,6 @@ MM_BANKED_DATASET_BASE	:= $(shell $(MM_CPC_BANKED) banked_dataset_base)
 MM_DATASET_LOAD_BASE	:= $(shell $(MM_CPC_BANKED) dataset_load_base)
 MM_CODESET_ASSETS_BASE	:= $(shell $(MM_CPC_BANKED) codeset_assets_base)
 MM_BANKED_FUNC_TBL_BASE	:= $(shell $(MM_CPC_BANKED) banked_function_table_base)
-BK_SWAP_WINDOW		:= $(shell $(BK_CPC_BANKED) swap_window)
-BK_BANK_SIZE		:= $(shell $(BK_CPC_BANKED) bank_size)
 
 # banked_dataset_base and codeset_assets_base are also the -B / -C of
 # datagen (Makefile.common), so the datasets and codesets are linked where
@@ -82,6 +79,18 @@ DSK_FILE		= $(CPC_NAME).dsk
 CDT_FILE		= $(CPC_NAME).cdt
 
 -include Makefile.common
+
+# banking.cpc-banked of etc/rage1-config.yml (BANKING_VALUE, Makefile.common,
+# #407): the window, the bank size, and for memory.h and 00bswitch.c the
+# engine code bank and the Gate Array's bank select port and base
+BK_SWAP_WINDOW		:= $(call BANKING_VALUE,cpc-banked,swap_window)
+BK_BANK_SIZE		:= $(call BANKING_VALUE,cpc-banked,bank_size)
+BK_ENGINE_BANK		:= $(call BANKING_VALUE,cpc-banked,engine_code_memory_bank)
+BK_BANK_PORT		:= $(call BANKING_VALUE,cpc-banked,bank_select_port)
+BK_BANK_BASE		:= $(call BANKING_VALUE,cpc-banked,bank_select_base)
+CPC_BK_DEFINES		= -DENGINE_CODE_MEMORY_BANK=$(BK_ENGINE_BANK) \
+			  -DBANK_SELECT_PORT=$(BK_BANK_PORT) \
+			  -DBANK_SELECT_BASE=$(BK_BANK_BASE)
 
 # no SUBs on the banked CPC yet (plan task 5.10)
 SUB_DIRS		=
@@ -126,7 +135,7 @@ SDCC_IX_DEP		= $(if $(Z88DK_CLASSIC_ASM),$(SDCC_IX_LIB))
 SDCC_IX_LDFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-L$(abspath $(SDCC_IX_DIR)) -lsdcc_ix)
 CRT_CLASSIC_CFLAGS	= $(if $(Z88DK_CLASSIC_ASM),-pragma-define:CRT_CLASSIC_ASM=1)
 
-CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) $(INC) -I$(GAME_SRC_DIR) $(JSP_CPC_DEFINES) $(CPC_MM_DEFINES) $(DEBUG_FLAGS)
+CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) $(INC) -I$(GAME_SRC_DIR) $(JSP_CPC_DEFINES) $(CPC_MM_DEFINES) $(CPC_BK_DEFINES) $(DEBUG_FLAGS)
 
 # the memory map for the linker, staged as ./mmap.inc ($(STAGE_MMAP),
 # Makefile.common) before the link

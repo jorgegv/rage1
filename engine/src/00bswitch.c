@@ -120,15 +120,9 @@ memory_switch_bank_no_ei:
 #endif // BUILD_FEATURE_PLATFORM_ZX128
 
 #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
-// banking.cpc-banked.bank_select_port / .bank_select_base in
-// etc/rage1-config.yml (#407).  Makefile-cpc-banked does not pass them with
-// -D yet: these are the fallbacks.
-#ifndef BANK_SELECT_PORT
-    #define BANK_SELECT_PORT	0x7F00
-#endif
-#ifndef BANK_SELECT_BASE
-    #define BANK_SELECT_BASE	0xC0
-#endif
+// BANK_SELECT_PORT / BANK_SELECT_BASE: banking.cpc-banked.bank_select_port
+// / .bank_select_base in etc/rage1-config.yml, passed with -D by
+// Makefile-cpc-banked (#407, #408)
 
 // B6-1/B6-2 (DC1/DC2): CPC 6128 bank-switch primitive.  Same atomic
 // DI / out / EI structure and interrupt_nesting_level interlock as the ZX 128
