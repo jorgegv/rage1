@@ -294,25 +294,24 @@ files the build leaves in `build/generated` (`bank_bins.cfg`,
 PROGRAM (always mapped), map S
   SECTION       START  END     SIZE
   startup       $8000  $8100    257
-  code          $8101  $ba77  14711
-  data          $ba78  $c36e   2295
-  bss           $c36f  $cac6   1880
-  free          $cac7  $ffff  13625
+  code          $8101  $ba98  14744
+  data          $ba99  $c38f   2295
+  bss           $c390  $cae7   1880
+  free          $cae8  $ffff  13592
 
-  PROGRAM                     19143
-  FREE                        13625
+  PROGRAM                     19176
+  FREE                        13592
 
 LOW MEMORY, $0040-$3fff
   SECTION       START  END     SIZE
-  free          $0040  $00ff    192
+  stack         $0040  $00ff    192
   databuf       $0100  $0181    130
-  free          $0182  $2fb2  11825
-  stack         $2fb3  $30b2    256
+  free          $0182  $30b2  12081
   jspdata       $30b3  $3fff   3917
 
-  Largest dataset: 130 bytes; max. allowed: 11955 bytes
+  Largest dataset: 130 bytes; max. allowed: 12211 bytes
 
-  FREE                        12017
+  FREE                        12081
 
 BANKS 4-7, 16384 bytes each, paged in at $4000
 
@@ -350,5 +349,4 @@ BANK 5
 
 The figures agree with those the build prints: the section check's
 `OK: program ...` line (program end and bytes free), its `low memory:` line
-(buffer, free bytes above it, stack, JSP's tables; the `free` row at
-`0x0040` is not in it) and banktool's `Bank layout:`.
+(stack, buffer, free bytes, JSP's tables) and banktool's `Bank layout:`.
