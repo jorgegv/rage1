@@ -3429,6 +3429,12 @@ For each:
    machine; a game that fell back to BASIC has the upper ROM on).
    `FIRMWARE=1` skips the ROM check, for a snapshot taken while code the
    BASIC loader runs still runs with the firmware, a SUB (#364).
+4. with `PSG_FRAMES=N` (above `FRAMES`, #427), a second run of the same
+   disc with the same `KEYS` takes its snapshot at frame `N` (in `psg/`);
+   the case `<ID>.psg` passes if the PSG's tone, noise, volume and
+   envelope registers (R0-R6 and R8-R13, SNA offset 0x5B; not the mixer
+   R7 nor the I/O ports R14-R15, which the keyboard scan uses) differ
+   between the two snapshots: the music plays.
 
 Why the snapshot and not the screenshot (#348): the screen state is what
 the emulated machine holds, so it does not depend on how Caprice32 draws
@@ -3507,7 +3513,7 @@ the same with and without the font.
 | C-default-cpc6128-boot | P1 | `default`, the same case (#414) |
 | C-get_weapon-cpc6128-boot | P1 | `get_weapon`, the same case (#414) |
 | C-monochrome-cpc6128-boot | P1 | `monochrome`, the same case (#414) |
-| C-vortex2-cpc6128-boot | P1 | `vortex2`, the same case (#414): its Vortex2 player and both songs are in bank 4, with the engine's banked code; the music plays in the menu and in the game (checked by hand from the snapshots' PSG registers, #414; the case compares the screen only) |
+| C-vortex2-cpc6128-boot | P1 | `vortex2`, the same case (#414): its Vortex2 player and both songs are in bank 4, with the engine's banked code; the music plays in the menu and in the game (checked by hand from the snapshots' PSG registers, #414). `PSG_FRAMES=1300` (#427): `C-vortex2-cpc6128-boot.psg` passes if the PSG registers of a second run at frame 1300, in the game, differ from those at 1250: the in-game song plays |
 | C-sub_bufs_128-cpc6128-sub | P1 | `games/sub_bufs_128` built for `cpc6128` through its `cpc6128/` overlay (#419, #422: its own `Game.gdata`, three CPC SUBs run by the boot stage with the firmware off, as on ZX 128: `lowmem` loaded at 0x9000 and swapped to 0x1400, over the boot stage's payload; `codebuf` loaded compressed at 0xA000 and decompressed to 0x8000; `window` loaded and run at 0x6000, in the bank window); each sets the screen at 0xC000 itself, copies the ROM font, shows its name and waits for a key read from the keyboard matrix: the boot stage loads the bank files and the SUBs, then runs `lowmem` (from about frame 650); 800 frames after `RUN"GAME.` it still waits (no key is typed), both ROMs are off and the screen state equals the reference ("THIS IS LOWMEM SUB" in white on red, "** PRESS ANY KEY **") |
 | C-sub_bufs_128-cpc6128-sub2 | P1 | the same build with `KEYS="800:x"`: x ends `lowmem`'s wait, it is swapped back, and the boot stage decompresses and runs `codebuf`; 1100 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference ("THIS IS CODEBUF SUB" in white on blue) (#422) |
 | C-sub_bufs_128-cpc6128-sub3 | P1 | the same build with `KEYS="800:x 1100:x"`: the boot stage runs the third SUB, `window`; 1400 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference ("THIS IS WINDOW SUB" in white on green): with sub and sub2, the SUBs run in GAME_CONFIG order (#422) |
@@ -4888,7 +4894,7 @@ sections named in each heading.
 - [ ] C-default-cpc6128-boot `default` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
 - [ ] C-get_weapon-cpc6128-boot `get_weapon` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
 - [ ] C-monochrome-cpc6128-boot `monochrome` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
-- [ ] C-vortex2-cpc6128-boot `vortex2` on the CPC 6128 (its `cpc6128/` overlay, map S) (Vortex2 music in bank 4), keys typed: boots to gameplay; screen state (#414)
+- [ ] C-vortex2-cpc6128-boot `vortex2` on the CPC 6128 (its `cpc6128/` overlay, map S) (Vortex2 music in bank 4), keys typed: boots to gameplay; screen state (#414); the PSG registers change in the game (#427)
 - [ ] C-sub_bufs_128-cpc6128-sub `sub_bufs_128` on the CPC 6128: the boot stage runs its first SUB (swapped) with the firmware off; it waits for a key; screen state (#419, #422)
 - [ ] C-sub_bufs_128-cpc6128-sub2 `sub_bufs_128` on the CPC 6128, a key typed: its second SUB (compressed) runs; screen state (#419, #422)
 - [ ] C-sub_bufs_128-cpc6128-sub3 `sub_bufs_128` on the CPC 6128, two keys typed: its third SUB (in the bank window) runs; screen state (#422)

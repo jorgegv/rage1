@@ -41,6 +41,13 @@
 #   FIRMWARE=1          the snapshot is taken while code run by the BASIC
 #                       loader still runs, with the firmware (a SUB, #364):
 #                       <ID> does not check that both ROMs are off
+#   PSG_FRAMES=N        optional (#427): a second run of the same disc with
+#                       the same KEYS, its snapshot N frames after RUN"GAME.
+#                       (N > FRAMES), in <out>/psg/; the case <ID>.psg (list
+#                       it in CASES) passes if the PSG's tone, noise, volume
+#                       and envelope registers (R0-R6, R8-R13: not the mixer
+#                       R7 nor the I/O ports R14-R15, SNA offset 0x5B) differ
+#                       between the two snapshots: the music plays
 #
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
 # the snapshot), for people reviewing a reference: nothing compares it.
@@ -48,7 +55,7 @@
 # MAKEVARS of the one before it reuses that one's disc image instead of
 # building again.
 # Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
-# run.sna, got.cpcscr, shot.png, cap32.log).
+# run.sna, got.cpcscr, shot.png, cap32.log; psg/ for PSG_FRAMES).
 #
 # Environment:
 #   ONLY=C-x,C-y   run only these tests
@@ -68,6 +75,10 @@ TESTS=tests/cpc
 RESULTS=tests/results/cpc
 ONLY=${ONLY:-}
 UPDATE_REFS=${UPDATE_REFS:-0}
+
+# the PSG registers R0-R6 and R8-R13 of a snapshot (SNA offset 0x5B: R0-R15),
+# for PSG_FRAMES
+psg_regs() { od -An -tu1 -j91 -N14 "$1" | awk '{ $8 = ""; print }'; }
 
 rc=0
 n=0
@@ -98,7 +109,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -158,6 +169,21 @@ for dir in "$TESTS"/*/; do
         else
             echo "CASE $id.scr FAIL $(printf '%s' "$diff" | tr '\n' ' ')"
         fi >>"$cases"
+        if [ -n "${PSG_FRAMES-}" ]; then
+            if ! [[ "$PSG_FRAMES" =~ ^[0-9]+$ ]] || [ "$PSG_FRAMES" -le "$FRAMES" ]; then
+                echo "CASE $id.psg FAIL PSG_FRAMES must be a number above FRAMES ($FRAMES): '$PSG_FRAMES'"
+            elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out/psg" --frames "$PSG_FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/psg.err" 2>&1; then
+                echo "CASE $id.psg FAIL the second Caprice32 run failed: $(tr '\n' ' ' <"$out/psg.err")"
+            else
+                regs=$(psg_regs "$out/run.sna")
+                regs2=$(psg_regs "$out/psg/run.sna")
+                if [ -n "$regs" ] && [ "$regs" != "$regs2" ]; then
+                    echo "CASE $id.psg PASS"
+                else
+                    echo "CASE $id.psg FAIL the PSG registers R0-R6, R8-R13 are the same at frames $FRAMES and $PSG_FRAMES ($regs): no music"
+                fi
+            fi >>"$cases"
+        fi
     fi
     tl_account "" "" - "$out" "$cases"
 done
