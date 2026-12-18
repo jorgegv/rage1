@@ -18,7 +18,7 @@
 #
 # Phase T0 (cross-platform plan) additions:
 #   - gcc / gcc-c++: needed to build the CPC host tool 2cdt (CDT generation)
-#     from cpc-dev-tool-chain at image build time.
+#     from cpcitor/2cdt at image build time.
 #   (R10: the cpctelera submodule and its host asset converter Img2CPC /
 #   cpct_img2tileset were removed; CPC asset conversion is now in-process in
 #   datagen's RAGE::AssetBackend, needing no external host tool.)
