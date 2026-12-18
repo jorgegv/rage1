@@ -13,6 +13,8 @@
 #          in JNEXT on the host (NOBUILD=1), in parallel with emu so that emu
 #          stays well inside GitHub's 6 h job limit; its game builds are in
 #          build (BUILD_ONLY=1).
+#   cpc:   tier C (make test-cpc, #426), the CPC games in Caprice32, in the
+#          pinned container, on its own (it needs no JNEXT).
 #
 # Every tier runs even if another failed, and any failure fails the workflow.
 # Tier P (make test-perf) is P-01, P-02 and P-06 (task 42); its figures are in
@@ -289,4 +291,50 @@ jobs:
           path: |
             tests/results/soak/
             !tests/results/**/jnext/**
+          if-no-files-found: warn
+
+  # Tier C (#426, doc/testing/TEST-PLAN.md §7a): the CPC games, cpc464 and
+  # cpc6128, built in the pinned :test image and run in its Caprice32 on a
+  # private Xvfb (make test-cpc), in parallel with the other jobs: too long
+  # for test-fast (33 scenarios, 19 builds: 88 min locally in this image).
+  # The image has no xdotool, which
+  # tests/lib/cap32.sh needs, and keeps the Caprice32 config with its paths
+  # in /etc/cap32.cfg, not beside the binary where CAP32DIR expects it.
+  # The screen-state references were made with the host's z88dk (same
+  # release as the image's); a difference is a finding to look at before
+  # any reference is regenerated.
+  cpc:
+    name: Tier C, CPC games in Caprice32
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    container:
+      # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
+      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+    env:
+      CAP32DIR: /opt/cap32-ci
+    steps:
+
+      - name: Checkout RAGE1 repo
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install xdotool
+        run: dnf install -y -q xdotool
+
+      - name: Caprice32 for tests/lib/cap32.sh (CAP32DIR)
+        run: |
+          mkdir -p "$CAP32DIR"
+          ln -s /opt/caprice32/cap32 "$CAP32DIR/cap32"
+          ln -s /etc/cap32.cfg "$CAP32DIR/cap32.cfg"
+
+      - name: Tier C (make test-cpc)
+        run: make test-cpc
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-full-cpc-results
+          path: tests/results/cpc/
           if-no-files-found: warn
