@@ -8,7 +8,9 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <arch/spectrum.h>
+// ZX arch include routed through the platform shim (byte-identical on ZX,
+// see rage1/platform.h).
+#include "rage1/platform.h"
 
 #include "rage1/gfx.h"
 #include "rage1/screen.h"
@@ -16,29 +18,231 @@
 
 #include "game_data.h"
 
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
+#ifdef BUILD_FEATURE_GFX_BACKEND_JSP
 
 // Pool storage.  The recompositing JSP model needs no per-sprite drawing
 // buffers — the pool is simply an array of sprite descriptors.
 static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
+
+#ifdef GFX_JSP_CPC
+
+// CPC (JSP v0.3.0, #339): CPC_MODE 1_MONO, 1 (4 colours, #352) and
+// 1_IMASK (1 with graph-only sprites, pen 0 transparent, #399)
+#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK )
+#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO, 1 and 1_IMASK only"
+#endif
+
+// JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them)
+static const uint8_t _blank_tile[ JSP_CELL_BYTES ] = { 0 };
+
+// video mode, palette and border: the program's job on CPC (JSP's
+// doc/CPC-USAGE.md §5), with the primitives of engine/src/cpc/cpct_video.asm
+extern void cpct_setVideoMode( uint8_t mode )                __z88dk_fastcall;
+extern void cpct_setPALColour( uint8_t pen, uint8_t hw_ink ) __z88dk_callee;
+extern void cpct_setBorder( uint8_t hw_ink )                 __z88dk_fastcall;
+
+// CPC hardware inks of the ZX colours 0..7, then of the same colours with
+// BRIGHT: the firmware colours of the table in lib/RAGE/Datagen/ColorTokens.pm
+// (black 0, blue 1, red 3, magenta 4, green 9, cyan 10, yellow 12, white 13;
+// bright: 0, 2, 6, 8, 18, 20, 24, 26) as gate array ink numbers
+static const uint8_t _cpc_ink[ 16 ] = {
+    0x14, 0x04, 0x1C, 0x18, 0x16, 0x06, 0x1E, 0x00,
+    0x14, 0x15, 0x0C, 0x0D, 0x12, 0x13, 0x0A, 0x0B,
+};
+
+// the border in the CPC ink of ZX colour 0..7
+void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall {
+    cpct_setBorder( _cpc_ink[ color & 0x07 ] );
+}
+
+// The font (#344).  JSP has none on the CPC, so the firmware's is copied
+// from the lower ROM: 256 chars at 0x3800, 8 bytes each, top row first,
+// leftmost pixel in bit 7 (the same in the 464, 664 and 6128 ROMs), which
+// is a 1 bpp cell as CPC_MODE1_MONO draws it.  Chars 33-127 are copied to
+// RAM and registered, so that 32-127 start as a ROM font as on ZX (32 is
+// JSP's blank cell).  CPC_MODE1 (#353) expands each glyph in place to a
+// 16-byte mode 1 cell, in the text pens datagen gives in features.h.
+#define CPC_FONT_FIRST          33
+#define CPC_FONT_CHARS          ( 128 - CPC_FONT_FIRST )
+#define CPC_GLYPH_BYTES         ( 8 * GFX_JSP_CELL_BYTECOLS )
+static uint8_t _cpc_font[ CPC_FONT_CHARS * CPC_GLYPH_BYTES ];
+
+// the gate array's mode and ROM byte, both ROMs off (cpct_video.asm)
+extern uint8_t cpct_mode_rom_status;
+
+// Copies the font with the lower ROM paged in and interrupts off.  While
+// the ROM is in, 0x0000-0x3FFF reads the ROM, where the code may be: the
+// copy runs from the stack, above 0x4000 in the CPC memory maps.
+// fastcall: L = cpct_mode_rom_status
+#pragma save
+// disable "unreferenced function argument" warning
+#pragma disable_warning 85
+static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
+    __asm
+    ld a,i                  ;; P/V = IFF2
+    push af
+    di
+    ld a,l                  ;; a = the mode byte, both ROMs off
+    ld hl,-cpcf_len
+    add hl,sp
+    ld sp,hl                ;; cpcf_len bytes on the stack
+    ex de,hl
+    push de
+    ld hl,cpcf_code
+    ld bc,cpcf_len
+    ldir                    ;; the copy code to them
+    pop hl                  ;; hl = the copy code on the stack
+    ld c,a
+    res 2,c                 ;; c = the mode byte, lower ROM on
+    ld de,__cpc_font
+    call cpcf_jphl
+    ld hl,cpcf_len
+    add hl,sp
+    ld sp,hl
+    pop af
+    ret po                  ;; interrupts were off
+    ei
+    ret
+cpcf_jphl:
+    jp (hl)
+cpcf_code:
+    ld b,0x7f
+    out (c),c               ;; lower ROM on
+    ld hl,0x3800 + 8 * CPC_FONT_FIRST
+    ld bc,8 * CPC_FONT_CHARS
+    ldir
+    ld b,0x7f
+    out (c),a               ;; lower ROM off
+    ret
+cpcf_end:
+    defc cpcf_len = cpcf_end - cpcf_code
+    __endasm;
+}
+#pragma restore
+
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
+// a mode 1 byte with the 4 pixels of nibble n (leftmost in bit 3) in pen p:
+// pen bit 0 of the pixels in bits 7-4, pen bit 1 in bits 3-0
+static uint8_t _m1_nibble( uint8_t n, uint8_t p ) {
+    return (uint8_t)( ( ( p & 1 ) ? ( n << 4 ) : 0 ) | ( ( p & 2 ) ? n : 0 ) );
+}
+
+// the 8-byte glyphs at the start of _cpc_font to 16-byte mode 1 cells
+// (left byte column, then right), the last glyph first so that none is
+// written over before it is read
+static void _cpc_font_expand( void ) {
+    uint8_t g[ 8 ];
+    uint8_t *dst;
+    uint8_t i, l, b;
+    i = CPC_FONT_CHARS;
+    while ( i-- ) {
+        for ( l = 0; l < 8; l++ )
+            g[ l ] = _cpc_font[ i * 8 + l ];
+        dst = &_cpc_font[ i * 16 ];
+        for ( l = 0; l < 8; l++ ) {
+            b = g[ l ];
+            dst[ l ]     = _m1_nibble( b >> 4, CPC_TEXT_INK_PEN ) | _m1_nibble( ( ~b >> 4 ) & 0x0F, CPC_TEXT_PAPER_PEN );
+            dst[ l + 8 ] = _m1_nibble( b & 0x0F, CPC_TEXT_INK_PEN ) | _m1_nibble( ~b & 0x0F, CPC_TEXT_PAPER_PEN );
+        }
+    }
+}
+
+// the gate array inks of pens 0-3 (CPC_PALETTE, or datagen's choice)
+static const uint8_t _cpc_palette[ 4 ] = { CPC_PALETTE_INKS };
+#endif
+
+// the whole CPC screen, in its own cells
+static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
+
+// Mode 1, and its pens: in CPC_MODE1_MONO the two from the game's default
+// attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
+// BRIGHT for both; in CPC_MODE1 the 4 of the game's palette.  All set
+// before the first redraw, which paints every cell of the 40x25 grid (the
+// whole visible screen, also the cells outside the game's when
+// CPC_SCREEN_POSITION moves it).
+void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
+#if !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK )
+    uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
+#endif
+    uint8_t ch;
+    (void) bg_char;
+    cpct_setVideoMode( 1 );
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
+    for ( ch = 0; ch < 4; ch++ )
+        cpct_setPALColour( ch, _cpc_palette[ ch ] );
+#else
+    cpct_setPALColour( 0, _cpc_ink[ bright + ( ( bg_attr >> 3 ) & 0x07 ) ] );
+    cpct_setPALColour( 1, _cpc_ink[ bright + ( bg_attr & 0x07 ) ] );
+#endif
+    gfx_set_border( GFX_BLACK );
+    jsp_init( (uint8_t *)_blank_tile, bg_attr );
+    _cpc_copy_rom_font( cpct_mode_rom_status );
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
+    _cpc_font_expand();
+#endif
+    for ( ch = CPC_FONT_FIRST; ch < 128; ch++ )
+        jsp_tile_register( ch, &_cpc_font[ ( ch - CPC_FONT_FIRST ) * CPC_GLYPH_BYTES ] );
+    jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
+    jsp_invalidate_rect( &_cpc_screen );
+    gfx_update();
+}
+
+#ifdef GFX_JSP_SCREEN_MOVED
+// CPC_SCREEN_POSITION (#347): rects and positions given to JSP in CPC
+// screen cells, the game's moved by GFX_JSP_ROW0, GFX_JSP_COL0 (gfx_jsp.h)
+
+// rect in CPC screen cells
+static void _cpc_rect( struct jsp_rect *dst, gfx_rect_t *src ) {
+    dst->row    = src->row + GFX_JSP_ROW0;
+    dst->col    = src->col + GFX_JSP_COL0;
+    dst->width  = src->width;
+    dst->height = src->height;
+}
+
+// for the calls that read the rect only while they run
+static struct jsp_rect _rect;
+
+void gfx_jsp_invalidate( gfx_rect_t *rect ) __z88dk_fastcall {
+    _cpc_rect( &_rect, rect );
+    jsp_invalidate_rect( &_rect );
+}
+
+void gfx_jsp_clear_rect( gfx_rect_t *rect, gfx_attr_t attr, uint8_t ch, uint8_t flags ) {
+    _cpc_rect( &_rect, rect );
+    jsp_clear_rect( &_rect, attr, ch, flags );
+}
+
+// JSP keeps a sprite's clip rect and reads it at every redraw: one per sprite
+static struct jsp_rect _sprite_clip[ GFX_JSP_MAX_SPRITES ];
+#endif // GFX_JSP_SCREEN_MOVED
+
+#else // ZX
+
 static const uint8_t _blank_tile[8] = {0,0,0,0,0,0,0,0};
 
-void gfx_init( uint8_t bg_attr, uint8_t bg_char ) {
+void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     (void) bg_char;
-    zx_border( INK_BLACK );
+    gfx_set_border( GFX_BLACK );
     jsp_init( (uint8_t *)_blank_tile, bg_attr );
     jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
     gfx_invalidate( &full_screen );
     gfx_update();
 }
 
+#endif // GFX_JSP_CPC
+
+// rows and cols in 8x8 cells; a JSP sprite counts its width in bytes of its
+// graphic (GFX_JSP_CELL_BYTECOLS per cell on CPC, gfx_jsp.h)
 gfx_sprite_t *gfx_sprite_create( uint8_t rows, uint8_t cols ) {
+#ifdef GFX_JSP_CPC
+    cols = (uint8_t)( cols * GFX_JSP_CELL_BYTECOLS );
+#endif
     gfx_sprite_t *s = jsp_sprite_alloc( rows, cols );
     DEBUG_ASSERT( s, PANIC_SPRITE_IS_NULL );
     return s;
 }
 
-void gfx_sprite_set_color( gfx_sprite_t *s, uint8_t color ) {
+void gfx_sprite_set_color( gfx_sprite_t *s, gfx_attr_t color ) {
     // 0xF8 mask: preserve PAPER and BRIGHT bits, replace INK only
     // (matches SP1's attr_mask = 0xF8 used in sprite.c)
     jsp_sprite_set_color( s, color, 0xF8 );
@@ -48,14 +252,32 @@ void gfx_sprite_set_color( gfx_sprite_t *s, uint8_t color ) {
 // drawn (JSP's per-cell clip, jsp_sprite_s.clip).  A NULL frame hides the
 // sprite (jsp_sprite_park), its position unchanged.
 void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
-                                   uint8_t *frame, uint8_t x, uint8_t y )
+                                   uint8_t *frame, gfx_xpos_t x, gfx_ypos_t y )
 {
     if ( frame == NULL ) {
         jsp_sprite_park( s );
         return;
     }
+#ifdef GFX_JSP_SCREEN_MOVED
+    {
+        // the sprite's slot: s->clip once set, else (NULL: the first
+        // move since jsp_sprite_alloc, which clears it) found by its index,
+        // a 16-bit division done once per sprite
+        struct jsp_rect *c = s->clip;
+        if ( c == NULL )
+            c = &_sprite_clip[ s - _sprite_pool ];
+        _cpc_rect( c, clip );
+        clip = c;
+        x += GFX_JSP_COL0 * 8;
+        y += GFX_JSP_ROW0 * 8;
+    }
+#endif
     jsp_sprite_set_clip( s, clip );
+#ifdef CPC_MODE1_IMASK
+    jsp_move_sprite_imask_frame( s, frame, x, y );
+#else
     jsp_move_sprite_mask2_frame( s, frame, x, y );
+#endif
 }
 
 // Prints like sp1_PrintString with the flags of GFX_PRINT_CTX_INIT: ctx->row
@@ -63,6 +285,9 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
 // rect are not drawn (no wrap), and the SP1 control codes used by RAGE1 and
 // its games are handled: 13 (carriage return), 16 n (ink), 19 n (bright),
 // 22 r c (AT, relative to the rect).  Other codes < 32 are ignored.
+// On CPC the rect is moved by CPC_SCREEN_POSITION (#347) as gfx_tile_put is,
+// and the colour codes 16 and 19 are read and do nothing: they change
+// ctx->attr, which jsp_tile_put ignores there (#344).
 //
 // Implemented below in asm to keep it small (the 128K JSP build has little
 // room left below 0xC000).  Equivalent C:
@@ -172,10 +397,16 @@ gjps_char:
     dec hl
     ld a,b
     add a,(hl)
+#ifdef GFX_JSP_SCREEN_MOVED
+    add a,GFX_JSP_ROW0
+#endif
     ld b,a                  ;; b = clip row + row
     inc hl
     ld a,e
     add a,(hl)
+#ifdef GFX_JSP_SCREEN_MOVED
+    add a,GFX_JSP_COL0
+#endif
     ld e,a                  ;; e = clip col + col
     ld l,d
     ld h,0
@@ -199,4 +430,4 @@ gjps_done:
 }
 #pragma restore
 
-#endif // BUILD_FEATURE_SPRITE_ENGINE_JSP
+#endif // BUILD_FEATURE_GFX_BACKEND_JSP

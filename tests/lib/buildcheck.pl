@@ -18,7 +18,9 @@
 #
 # Checks: B-04 .. B-13, B-17 (128K only: B-04, B-05, B-08, B-09, B-12,
 # B-13), B-22 (-u, 128K only), B-02 and B-16a/b (-l; B-16a 128K only),
-# B-20 (-m, the output of `make mem`).
+# B-20 (-m, the output of `make mem`).  A cpc-flat build (CPC 464,
+# BUILD_FEATURE_PLATFORM_CPC_FLAT) gets B-02 (-l), B-20 (-m) and B-23 (its
+# link map against its memory map, F2 since #367) only.
 # Addresses and limits come from the map files, the generated files, game.tap
 # and etc/rage1-config.yml.  The only constants are the hardware ones: the 16K
 # bank size, the 0xC000 paging window and the 257-byte IM2 vector table.
@@ -141,6 +143,12 @@ my @engines = defined $features ? ( $features =~ /^\s*#define\s+BUILD_FEATURE_SP
 my $sprite_engine = ( @engines == 1 ) ? $engines[0] : undef;
 my $main_map = read_map( "$dir/main.map" );
 my $cfg = eval { YAML::LoadFile( $config ) };
+
+# a cpc-flat build (CPC 464, #348): its own checks, then nothing else applies
+if ( defined $features and $features =~ /^\s*#define\s+BUILD_FEATURE_PLATFORM_CPC_FLAT\b/m ) {
+    cpc_flat_checks();
+    exit( $failed ? 1 : 0 );
+}
 
 if ( not defined $target or not defined $main_map or not defined $cfg ) {
     my $why = join( ', ',
@@ -894,3 +902,71 @@ if ( defined $opt{'m'} ) {
 }
 
 exit( $failed ? 1 : 0 );
+
+##
+## cpc-flat builds (CPC 464, #348): B-02 (-l); B-23, the link map against
+## its memory map (etc/rage1-config.yml, memory_map.cpc-flat: map F2 since
+## #367), checked by
+## tools/check-cpc-flat-map.sh as the build's section-check-cpc does; B-20
+## (-m): the report of tools/mem-summary-cpc464.sh, its header, its code row
+## at __CODE_head and its jspdata row at REGISTER_SP (main.map).  Every
+## CPC build has JSP (#405): REGISTER_SP and JSP's tables must be in its map
+## (#377).  The ZX checks (banks, IM2 table, TAP,
+## loader) do not apply.
+##
+
+sub cpc_flat_checks {
+    b02() if defined $opt{'l'};
+
+    my $mm = defined $cfg ? $cfg->{'memory_map'}{'cpc-flat'} : undef;
+    my @keys = qw( crt_org_code stack_size load_limit );
+    my @why = (
+        ( defined $main_map ? () : "cannot read $dir/main.map" ),
+        ( defined $cfg ? () : "cannot read $config" ),
+        ( defined $mm ? map { defined $mm->{ $_ } ? () : "no memory_map.cpc-flat.$_ in $config" } @keys : "no memory_map.cpc-flat in $config" ) );
+
+    # every CPC build has JSP (#405): the stack top and JSP's tables must be
+    # in its map (#377)
+    my @fails = @why;
+    if ( not @fails ) {
+        push @fails, map { defined sym( $main_map, $_ ) ? () : "no $_ in $dir/main.map (every CPC build has JSP)" }
+            qw( REGISTER_SP _jsp_ftt _jsp_dtt _jsp_btt _jsp_rottbl );
+    }
+    if ( not @fails ) {
+        if ( open( my $fh, '-|', "$repo/tools/check-cpc-flat-map.sh", "$dir/main.map", map { $mm->{ $_ } } @keys ) ) {
+            my @out = <$fh>;
+            close $fh;
+            if ( $? ) {
+                chomp( @out );
+                push @fails, join( ' | ', map { s/^\s+//r } @out ) || "exit status " . ( $? >> 8 );
+            }
+        } else {
+            push @fails, "cannot run tools/check-cpc-flat-map.sh: $!";
+        }
+    }
+    report( 'B-23', @fails );
+
+    if ( defined $opt{'m'} ) {
+        my @fails = @why;
+        my $mem = slurp( $opt{'m'} );
+        if ( not defined $mem ) {
+            push @fails, "cannot read $opt{'m'}";
+        } elsif ( not @why ) {
+            $mem =~ s/\e\[[0-9;]*m//g;    # ANSI colours
+            push @fails, "no 'MEMORY USAGE REPORT (CPC 464)' header" if $mem !~ /MEMORY USAGE REPORT \(CPC 464\)/;
+            foreach my $r ( [ 'code', sym( $main_map, '__CODE_head' ), '__CODE_head (main.map)' ],
+                            [ 'jspdata', sym( $main_map, 'REGISTER_SP' ), 'REGISTER_SP (main.map)' ] ) {
+                my ( $name, $want, $what ) = @$r;
+                my @start = map { hex } $mem =~ /^\s*$name\s+\$([0-9a-fA-F]{4})\s+\$[0-9a-fA-F]{4}\s+\d+\s*$/mg;
+                if ( @start != 1 ) {
+                    push @fails, "expected one '$name' row, found " . scalar( @start );
+                } elsif ( not defined $want ) {
+                    push @fails, "$what not found";
+                } elsif ( $start[0] != $want ) {
+                    push @fails, "$name starts at " . hex4( $start[0] ) . ", $what is " . hex4( $want );
+                }
+            }
+        }
+        report( 'B-20', @fails );
+    }
+}

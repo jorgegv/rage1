@@ -16,24 +16,20 @@ use utf8;
 use Data::Dumper;
 use Getopt::Std;
 use Algorithm::FastPermute qw( permute );
-use FindBin;
-use lib "$FindBin::Bin/../lib";
-
+use FindBin qw( $Bin );
+use lib "$Bin/../lib";
 require RAGE::Config;
 
-# The following two lists show the preference for storing elements in them. 
-# Data/code is stored in each bank starting by the first one on the relevant
-# list
+# The bank lists come from etc/rage1-config.yml, banking.<platform>:
+# dataset_valid_banks shows the preference for storing datasets (data is
+# stored in each bank starting by the first one on the list);
+# codeset_valid_banks is the only definition of the codeset banks: codeset N
+# goes at the start of bank $codeset_valid_banks[ N ] (also read by
+# datagen.pl).
 
-# banks for codesets: codeset N goes at the start of bank
-# $codeset_valid_banks[ N ] (codeset_valid_banks in etc/rage1-config.yml,
-# also read by datagen.pl)
-my @codeset_valid_banks = @{ rage1_get_config()->{'codeset_valid_banks'} };
-
-# banks allowed for datasets. All allowed, but contended are listed first
-my @dataset_valid_banks = ( 1, 3, 7, 6, 4 );
-
-my $num_available_banks = scalar( @dataset_valid_banks );
+# the actual lists, populated from YAML in the main block below
+my ( @codeset_valid_banks, @dataset_valid_banks );
+my $engine_code_memory_bank;
 
 my $max_bank_size = 16384;
 
@@ -52,14 +48,43 @@ my $basic_loader_name = 'loader.bas';
 ##
 
 # parse command options
-our( $opt_i, $opt_o, $opt_b, $opt_s, $opt_l, $opt_c );
-getopts("i:o:s:l:c:");
+our( $opt_i, $opt_o, $opt_b, $opt_s, $opt_l, $opt_c, $opt_p );
+getopts("i:o:s:l:c:p:");
 ( defined( $opt_i ) and defined( $opt_o ) and defined( $opt_c ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -c <codeset_bin_dir> -o <output_dir> -s <bank_switcher_binary> [-l <lowmem_output_dir>]\n";
+    die "usage: $0 -i <dataset_bin_dir> -c <codeset_bin_dir> -o <output_dir> -s <bank_switcher_binary> [-l <lowmem_output_dir>] [-p <platform>]\n";
 
 # if $lowmem_output_dir is not specified, use same as $output_dir
 my ( $input_dir_ds, $input_dir_cs, $output_dir, $lowmem_output_dir ) = ( $opt_i, $opt_c, $opt_o, $opt_l || $opt_o );
 my $bank_switcher_binary = $opt_s;
+
+# platform defaults to zx128 (B1-2: only ZX 128 banking config exists today)
+my $platform = $opt_p // 'zx128';
+
+# B5-1: cpc-flat has no banking — all assets live in the flat 64K address
+# space with no bank switching.  banktool.pl is a no-op for cpc-flat:
+# no bank binaries, no dataset_info.asm, no bank_bins.cfg to emit.
+# Exit immediately with a clear notice so the Makefile can call us
+# unconditionally without special-casing cpc-flat.
+if ( $platform eq 'cpc-flat' ) {
+    print "banktool.pl: platform=$platform has no banking — nothing to do\n";
+    exit 0;
+}
+
+# load banking config from etc/rage1-config.yml
+{
+    my $cfg = rage1_get_config();
+    my $bank_cfg = $cfg->{'banking'}{ $platform };
+    ( defined( $bank_cfg )
+            and defined( $bank_cfg->{'dataset_valid_banks'} )
+            and defined( $bank_cfg->{'codeset_valid_banks'} )
+            and defined( $bank_cfg->{'engine_code_memory_bank'} ) ) or
+        die "** Error: banking.$platform.{dataset_valid_banks,codeset_valid_banks,engine_code_memory_bank} missing from rage1-config.yml\n";
+    @dataset_valid_banks = @{ $bank_cfg->{'dataset_valid_banks'} };
+    @codeset_valid_banks = @{ $bank_cfg->{'codeset_valid_banks'} };
+    # B7-1/T3-5: the reserved engine-code bank is per-platform too
+    # (zx128 and cpc-banked both use bank 4 by hardware convention).
+    $engine_code_memory_bank = $bank_cfg->{'engine_code_memory_bank'};
+}
 
 # gather datasets
 # datasets are files under build/generated/datasets/ with names dataset_N.bin
@@ -94,36 +119,39 @@ foreach my $bin ( grep { /^codeset_.*\.bin$/ } readdir BINDIR ) {
 close BINDIR;
 
 # setup the initial bank layout structure
-# Bank 4 is preconfigured, it is used for RAGE1 banked code
-my $bank_layout = {
-    1	=> {
-                binaries => [],
-                size => 0,
-            },
-    3	=> {
-                binaries => [],
-                size => 0,
-            },
-    4	=> {
-                binaries => [ 
-                    {
-                        'name'	=> 'banked_code.bin',
-                        'size'	=> ( stat( 'engine/banked_code/banked_code.bin' ) )[7],
-                        'dir'	=> 'engine/banked_code',
-                        'type'	=> 'reserved',
-                        'bank'	=> 4,
-                    },
-                ],
-                size => ( stat( 'engine/banked_code/banked_code.bin' ) )[7],
-            },
-    6	=> {
-                binaries => [],
-                size => 0,
-            },
-    7	=> {
-                binaries => [],
-                size => 0,
-            },
+#
+# B7-1/T3-5: the usable bank set is derived from the per-platform YAML
+# valid-bank lists (banking.<platform>.{dataset,codeset}_valid_banks) plus the
+# reserved engine-code bank (engine_code_memory_bank); previously this was
+# hard-coded to the ZX 128 set { 1, 3, 4, 6, 7 } with bank 4 reserved.  The
+# engine-code bank is preconfigured with the RAGE1 banked code binary.  For
+# zx128 this reproduces the historical set { 1, 3, 4, 6, 7 } byte-identically
+# (union of [1,3,7,6,4] + [6] + {4}); for cpc-banked it yields { 4, 5, 6, 7 }.
+my $banked_code_bin = 'engine/banked_code/banked_code.bin';
+my $banked_code_size = ( stat( $banked_code_bin ) )[7];
+
+my $bank_layout = {};
+my %seen_bank;
+foreach my $bank ( @dataset_valid_banks, @codeset_valid_banks, $engine_code_memory_bank ) {
+    next if $seen_bank{ $bank }++;
+    $bank_layout->{ $bank } = {
+        binaries => [],
+        size => 0,
+    };
+}
+
+# preconfigure the reserved engine-code bank with the banked code binary
+$bank_layout->{ $engine_code_memory_bank } = {
+    binaries => [
+        {
+            'name'	=> 'banked_code.bin',
+            'size'	=> $banked_code_size,
+            'dir'	=> 'engine/banked_code',
+            'type'	=> 'reserved',
+            'bank'	=> $engine_code_memory_bank,
+        },
+    ],
+    size => $banked_code_size,
 };
 
 # layout codeset binaries
@@ -177,7 +205,19 @@ sub do_dataset_layout {
     my @list = @{$list};
 
     # setup buckets with initial sizes
-    my @buckets = ( map { { size => $bank_layout->{ $_ }{'size'} } } @sorted_banks );
+    #
+    # cpc-banked: datasets must NOT share the reserved engine-code bank
+    # (engine_code_memory_bank).  On ZX 128 that bank is full of real banked code
+    # so datasets naturally avoid it, but on cpc-banked the smoke game has EMPTY
+    # banked code, leaving the bank empty — and the numeric bank sort below would
+    # then fill it with datasets first.  The engine pages this bank in to CALL
+    # banked code, so dataset bytes there are fatal.  Mark its dataset bucket FULL
+    # so datasets skip it (the reserved banked-code binary is laid out separately).
+    my @buckets = ( map {
+        { size => ( ( $platform eq 'cpc-banked' and $_ == $engine_code_memory_bank )
+                        ? $max_bank_size
+                        : $bank_layout->{ $_ }{'size'} ) }
+    } @sorted_banks );
 
     # now process all the datasets
     my $current_bucket = 0;

@@ -12,9 +12,9 @@
 #define _DEBUG_H
 
 #include <stdint.h>
-#include <input.h>
 
 #include "rage1/gfx.h"
+#include "rage1/input.h"
 
 #ifdef BUILD_FEATURE_SCREEN_AREA_DEBUG_AREA
 void debug_out( char * );
@@ -25,7 +25,8 @@ void debug_waitkey( void );
 #define debug_flush() gfx_update()
 
 // debug panic will store the given panic code at fixed address $FFFF
-// and then will halt the machine with a fancy color screen. You will
+// (on CPC, in the variable debug_panic_code: debug.c) and then will halt
+// the machine flashing the border. You will
 // then be able to launch the debugger and examine memory to get the
 // panic cause. Panic codes must be defined below.
 void debug_panic( uint8_t code );

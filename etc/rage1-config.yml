@@ -1,4 +1,191 @@
 ##
+## Banking configuration (per-platform)
+##
+## Phase B1 of the cross-platform plan externalises the banking constants
+## that the build tools and the engine used to hard-code. New platforms
+## (e.g. CPC) add their own sub-key under `banking:`; ZX 128 keeps its
+## historic values verbatim.
+##
+## Fields (per platform):
+##   dataset_valid_banks
+##     Ordered list of physical RAM banks where datasets may be placed.
+##     The order encodes the storage preference used by `banktool.pl`
+##     when laying out datasets (first entry tried first). For ZX 128
+##     the contended banks come first so non-contended banks remain
+##     available for code that benefits from no-wait-state access.
+##   codeset_valid_banks
+##     Memory banks for CODESETs: codeset N is stored at the start of the
+##     Nth bank of the list, so the list also limits the number of
+##     codesets.  This is the only definition: datagen.pl (bank of each
+##     codeset function, and CODESET_VALID_BANKS in game_data.h for the
+##     engine's codeset_valid_banks[]) and banktool.pl (bank layout) both
+##     read it.  ZX 128: bank 4 holds the RAGE1 banked code and cannot be
+##     listed.  Bank 6 is non-contended; the contended banks 1, 3, 7 (also
+##     used for DATASETs) may be appended if more codesets are needed, but
+##     code there runs slower.
+##   engine_code_memory_bank
+##     RAM bank that holds the engine's banked-function table and the
+##     engine banked code. Switched in at `swap_window` whenever the
+##     trampolines in `engine/src/00lowmem.c` are entered. Must NOT
+##     appear in `codeset_valid_banks` (codesets use a different bank).
+##   swap_window
+##     Z80 address at which the bank-switched 16K window appears. For
+##     ZX 128 this is 0xC000 (the upper 16K page). The banked-function
+##     table and the codeset_assets_s struct are both anchored at this
+##     address.
+##   bank_size
+##     Size in bytes of each RAM bank. 16384 for both ZX 128 and CPC
+##     6128. null for platforms with no banking (zx48, cpc-flat).
+##   (cpc-flat) dataset_valid_banks / codeset_valid_banks
+##     Explicit empty lists — cpc-flat has no banking, so these are
+##     kept (using the canonical key names shared with zx128 and
+##     cpc-banked) for structural consistency and to confirm that
+##     banktool.pl skips banking-specific work for cpc-flat.
+##
+## B4-3: Bank-ID convention (per banking.md §3.3)
+##   Bank IDs are PLATFORM-SPECIFIC. They are NOT shared between ZX
+##   and CPC. ZX bank 4 ≠ CPC RAM 4 in any meaningful semantic sense.
+##   The valid-banks lists are themselves per-platform:
+##     zx128:    dataset_valid_banks = [1, 3, 7, 6, 4]
+##     cpc-flat: no banking (null/empty)
+##     cpc-banked (Phase B6): dataset_valid_banks = [5, 6, 7, 4]
+##   The `engine_code_memory_bank` value coincidentally equals 4 on
+##   both ZX 128 and cpc-banked (by hardware convention); this
+##   coincidence is documented as incidental (see banking.md §3.3).
+##
+banking:
+  zx128:
+    dataset_valid_banks:    [ 1, 3, 7, 6, 4 ]
+    codeset_valid_banks:    [ 6 ]
+    engine_code_memory_bank: 4
+    swap_window:             0xC000
+    bank_size:               16384
+
+  ## cpc-flat (CPC 464/664): no banking.
+  ## B5-1: mirrors the ZX 48 "banking compiles out" pattern.
+  ## All banking-related fields are null/empty so banktool.pl (when
+  ## called with --platform=cpc-flat) knows there is nothing to lay out.
+  ## banking.md §3.1.3 is the normative memory map for this platform.
+  cpc-flat:
+    swap_window:              ~
+    bank_size:                ~
+    dataset_valid_banks:      []
+    codeset_valid_banks:      []
+    engine_code_memory_bank:  ~
+
+  ## cpc-banked (CPC 6128): placeholder for Phase B6.
+  ## Numbers from banking.md §3.1.4 Shape A.  banktool.pl does NOT
+  ## yet process this section (Phase B7 extends banktool for CPC).
+  cpc-banked:
+    swap_window:             0x4000
+    bank_size:               16384
+    dataset_valid_banks:     [ 5, 6, 7, 4 ]
+    ## engine bank 4 excluded per the "Must NOT appear in codeset_valid_banks"
+    ## invariant above (mirrors zx128, whose codeset list also omits bank 4);
+    ## bank 4 is reserved for engine banked code so a codeset can never start
+    ## there anyway (if it were listed, banktool would die with "is not a free bank").
+    codeset_valid_banks:     [ 5, 6, 7 ]
+    engine_code_memory_bank: 4
+    ## DC6 (B7 step 9.2b): cold-boot LOADER.BIN constants, read by
+    ## tools/loadertool.pl --platform=cpc-banked (lifted out of the hard-coded
+    ## literals it used at step 9.1).  Packaging Model 2 (design note
+    ## doc/obsolete/multiplatform-plan/cpc-banked-disk-loader.md §8.5): a standalone
+    ## LOADER.BIN firmware-loads the headerless engine image (main_file) to
+    ## main_code_start, then each per-bank file, then `jp main_code_start`.
+    ##   loader_org      LOADER.BIN origin = the loader's CRT_ORG_CODE; B7 step
+    ##                   9.3 placed the loader in page C (always-mapped, survives
+    ##                   bank streaming), just above the 0x8000 CAS buffer. MUST
+    ##                   match CRT_ORG_CODE in zpragma-cpc-banked-loader.inc.
+    ##   main_code_start engine entry / ORG; MUST equal CRT_ORG_CODE in
+    ##                   Makefile-cpc-banked (Shape A = 0x1200)
+    ##   main_file       filename of the headerless resident engine image
+    loader:
+      loader_org:            0x8800
+      main_code_start:       0x1200
+      main_file:             GAME.BIN
+
+##
+## Resident memory map (per-platform addresses)
+##
+## Externalises the cpc-banked Shape A memory map
+## (doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66) so the
+## build is the single source of truth.  Read in the Makefile with Perl YAML, turned
+## into make vars, and injected as C (-D) / asm (-Ca-D) / pragma (-pragma-define)
+## #defines that the consumers (zpragma, mmap, memory.h) use.
+##
+## The memory model keys are spelled like the platform tokens of `banking:`
+## (cpc-flat, cpc-banked, #403); the keys below them use snake_case, as the
+## other keys in this file.
+##
+## Shape A (cpc-banked):
+##   RAM0 page A 0x0000-0x3FFF : vectors/ISR@0x0038; resident asm; engine C from
+##                               crt_org_code; code may overflow into page-B low.
+##   RAM1 page B 0x4000-0x7FFF : Config-0 home; Config 4-7 page the banks
+##                               over it.
+##   RAM2 page C 0x8000-0xBFFF : dataset decompress buffer at
+##                               banked_dataset_base; engine bss at
+##                               page_c_data_base (above the buffer); stack
+##                               top-down from the start of JSP's tables, which
+##                               JSP v0.4.0 packs for the built mode at the top
+##                               of page C (0xB0B3-0xBFFF in 1_MONO; the
+##                               Makefile takes the start from JSP, #374).
+##   RAM3 page D 0xC000-0xFFFF : SCREEN — no code/data.
+##
+memory_map:
+  ## cpc-flat (cpc464, also 664 and 6128 without banking): map F2 of
+  ## doc/MULTIPLATFORM-PLAN.md section 5.1 (#340; the default since #367, F1
+  ## with the program from 0x0200 instead of 0x1200: 4 KB more, loaded by
+  ## AMSDOS on a CPC 464 and 6128 in Caprice32; tape loading unverified until
+  ## task 8.1), read by Makefile-cpc-flat and tools/mem-summary-cpc464.sh;
+  ## make ... CPC_CRT_ORG_CODE=0x1200 builds map F1:
+  ##   0x0000-0x003F  restart vectors; 0x0038 = jp rage1_cpc_isr
+  ##   crt_org_code   the program: code, data, bss; AMSDOS loads all of it
+  ##   ...            free, then the stack (stack_size reserved), which grows
+  ##                  down from the start of JSP's tables
+  ##   (JSP)          JSP v0.4.0's tables, up to 0xBFFF, packed for the game's
+  ##                  CPC_MODE: they start at JSP_CPC_DATA_START
+  ##                  (external/jsp/include/jsp_config.h; 0xB0B3 in 1_MONO),
+  ##                  which Makefile.common computes from JSP and builds with
+  ##                  as the stack top, REGISTER_SP in main.map (the build
+  ##                  checks that no table is below it)
+  ##   0xC000-0xFFFF  screen
+  ## The build fails if the program reaches stack_size bytes below the stack
+  ## top, or load_limit: the firmware's and AMSDOS's own RAM, which the image
+  ## must not reach (measured in Caprice32, CPC 464 + AMSDOS, #377: the
+  ## firmware's data from 0xA6FC (AMSDOS's ROM number, 7, at 0xA6FE), and
+  ## AMSDOS's workspace from 0xA700, where z88dk's startup reads the drive
+  ## number; an image ending at 0xA740 or above is not loaded).  load_limit
+  ## is below the stack in 1_MONO and 1, so it bounds the program there; the
+  ## RAM from it to the stack holds only stack.
+  cpc-flat:
+    crt_org_code:               0x0200
+    stack_size:                 256
+    load_limit:                 0xA6FC
+  cpc-banked:
+    ## engine code origin (page A).  z88dk +cpc defaults to 0x1200 (a
+    ## conservative gap); 0x0040-0x11FF is reclaimable RAM (no resident code,
+    ## no firmware low-RAM workspace there), so we drop it low to reclaim ~4 KB
+    ## of page-A budget for resident code.  Each drop is validated on cap32
+    ## (still RUN"-loads + loadbanks works).  Min is 0x0040 (above the RST/IM1
+    ## vectors at 0x0000-0x003F).
+    crt_org_code:               0x0200
+    ## datasets: compressed source read at dataset_load_base in the paged bank
+    ## (= swap_window), decompressed to banked_dataset_base in page C.
+    dataset_load_base:          0x4000
+    banked_dataset_base:        0x8000
+    codeset_assets_base:        0x4000
+    banked_function_table_base: 0x4000
+    ## engine bss relocated into page C at this address (above the dataset
+    ## buffer), so page B 0x5800-0x7FFF is free for the JSP data block.  (Only
+    ## bss moves; rodata/data stay contiguous with code in the single load image.)
+    ## CEILING: this caps the in-place dataset decompress buffer
+    ## (banked_dataset_base .. page_c_data_base) at 0x9800-0x8000 = 6 KB.  A
+    ## decompressed dataset larger than that overruns bss — datagen's
+    ## BUILD_MAX_DATASET_SIZE must stay <= 6 KB (TODO: add a build-time
+    ## assertion; the doc's old MAXDS~10KB estimate predates bss landing here).
+    page_c_data_base:           0x9800
+
+##
 ## build configuration
 ##
 build:
@@ -15,8 +202,19 @@ tools:
     dir: '/home/jorgegv/src/spectrum/arkos/Arkos Tracker 2'
 
 ##
-## IM2 interrupt configuration for 128K mode
-## Int config is fixed for 48K mode
+## IM2 interrupt configuration (per-platform)
+##
+## Phase B2 of the cross-platform plan reorganises this section under a
+## nested `interrupts:` tree so other platforms (e.g. CPC) add their own
+## sub-key as a sibling. ZX 128 keeps its historic values verbatim.
+##
+## For backwards compatibility, the legacy flat key `interrupts_128:` is
+## kept as a permanent silent alias at the top level (per README §5.6).
+## It is wired via a YAML anchor (&interrupts_zx128) so the two spellings
+## point at the same data — readers may use either spelling indefinitely.
+## No removal is scheduled.
+##
+## Int config is fixed for 48K mode.
 ##
 ## 257 bytes with value ISR_VECTOR_BYTE are stored at address IV_TABLE_ADDR
 ## ISR address is built as 2 consecutive bytes of value ISR_VECTOR_BYTE, e.g. 0x8181
@@ -24,37 +222,44 @@ tools:
 ## So the real code starts at ISR address + 3.
 ##
 
-# 128K interrupt map — used by both sprite engines (SP1 and JSP). The IV
-# table, ISR and stack live at the bottom of memory; only the top-of-memory
-# sprite-data layout differs between engines, not the interrupt config.
-interrupts_128:
-  iv_table_addr: 0x8000
-  isr_vector_byte: 0x81
-  isr_vector_address: 0x8181
-  base_code_address: 0x8184
+# Interrupt map — per-platform sub-keys under `interrupts:`.
+# 128K: IV table, ISR and stack at bottom of upper 16 KB window.
+# cpc-flat (B5-1): IM 1, ISR entry fixed at 0x0038 (RST 38).
+interrupts:
+  zx128: &interrupts_zx128
+    iv_table_addr: 0x8000
+    isr_vector_byte: 0x81
+    isr_vector_address: 0x8181
+    base_code_address: 0x8184
+
+  # B5-1: cpc-flat interrupt config.
+  # CPC uses IM 1 (the only standard interrupt mode on stock CPC firmware).
+  # The ISR entry is at 0x0038 (RST 38 vector, hardware fixed).
+  # No IM 2 vector table needed.  base_code_address = CRT_ORG_CODE =
+  # memory_map.cpc-flat.crt_org_code, 0x0200 (map F2, #367; was z88dk's
+  # +cpc default 0x1200).  Nothing reads it.
+  # iv_table_addr and isr_vector_byte are ZX 128 / IM 2 specific; null
+  # on all CPC profiles (cpc-flat and cpc-banked share IM 1).
+  cpc-flat:
+    iv_table_addr:      ~
+    isr_vector_byte:    ~
+    isr_vector_address: 0x0038
+    base_code_address:  0x0200
+
+# Legacy flat alias — permanent (README §5.6). All existing tools that
+# read `interrupts_128:` keep working unchanged.
+interrupts_128: *interrupts_zx128
 
 #
 # alternative map with IV at 0x8400, ISR at 0x8585 and code starting at 0x8588
 #
-#interrupts_128:
-#  iv_table_addr: 0x8400
-#  isr_vector_byte: 0x85
-#  isr_vector_address: 0x8585
-#  base_code_address: 0x8588
-
-##
-## 128K memory banks for CODESETs: codeset N is stored at the start of the
-## Nth bank of the list, so the list also limits the number of codesets.
-## This is the only definition: datagen.pl (bank of each codeset function,
-## and CODESET_VALID_BANKS in game_data.h for the engine's
-## codeset_valid_banks[]) and banktool.pl (bank layout) both read it.
-##
-## Bank 4 holds the RAGE1 banked code and cannot be listed.  Bank 6 is
-## non-contended; the contended banks 1, 3, 7 (also used for DATASETs) may
-## be appended if more codesets are needed, but code there runs slower.
-##
-codeset_valid_banks:
-  - 6
+#interrupts:
+#  zx128: &interrupts_zx128
+#    iv_table_addr: 0x8400
+#    isr_vector_byte: 0x85
+#    isr_vector_address: 0x8585
+#    base_code_address: 0x8588
+#interrupts_128: *interrupts_zx128
 
 ##
 ## banked functions database
@@ -76,7 +281,17 @@ banked_functions:
   - name: init_main_shared_data
     signature: a16
 
-  # beeper
+  # beeper (audio SFX backend: zx_beeper)
+  #
+  # AU3-6 note: these banked-function `name`s are the *implementation*
+  # symbols exported by engine/banked_code/common/audio_zx_beeper.c and are
+  # also used to generate the call-shim macros (#define beeper_play_fx(a)
+  # ...). The audio_* HAL surface reaches them via the AU2-2 alias macros
+  # (audio_sfx_play -> beeper_play_fx). Because AU3-7 was
+  # DROPPED (README §5.6 — the audio_* alias macros stay forever), renaming
+  # these entries to the audio_* names would clash with those same-named
+  # macros. They therefore keep the legacy implementation-symbol
+  # names; the audio_* names live one layer up in the HAL headers.
   - name: beeper_play_pending_fx
   - name: beeper_request_fx
     signature: a16
@@ -102,7 +317,15 @@ banked_functions:
   - name: bullet_add
     build_dependency: BUILD_FEATURE_HERO_HAS_WEAPON
 
-  # tracker
+  # tracker (audio music + AY SFX backend: zx_ay)
+  #
+  # AU3-6 note: same rationale as the beeper block above. These are the
+  # implementation symbols in engine/banked_code/audio/audio_zx_ay.c; the
+  # audio_music_* / audio_sfx_tracker_* HAL aliases redirect to them. They
+  # keep their legacy names to avoid clashing with the kept AU2-2 alias
+  # macros (AU3-7 dropped). build_dependency is left on the legacy
+  # BUILD_FEATURE_TRACKER* macros, which datagen still emits in parallel with
+  # the new BUILD_FEATURE_AUDIO_* family (so external configs are unaffected).
   - name: init_tracker
     build_dependency: BUILD_FEATURE_TRACKER
   - name: tracker_select_song

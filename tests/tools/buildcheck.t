@@ -538,6 +538,51 @@ v20( 'B-20 48K code row missing', \%t48, \@c48, $mem =~ s/^  code.*\n//mr, 'FAIL
     verdicts( 'B-20 __code_compiler_head missing', $dir, [ '-m', "$dir/mem.log" ], { %{ want( \@c128 ) }, 'B-20' => 'FAIL' } );
 }
 
+# cpc-flat (CPC 464, #348): B-02, B-20 and B-23 only; the tree follows the
+# real memory_map.cpc-flat (map F2, #367: program from 0x0200, 256 bytes of stack, load
+# limit 0xA6FC) and JSP v0.4.0's 1_MONO tables, from 0xB0B3, the stack top
+# (REGISTER_SP, #369)
+my $mem_cpc = "\e[42m\e[37;1m    MEMORY USAGE REPORT (CPC 464)    \e[0m\n\n64K RAM, map F2\n"
+    . "  SECTION       START  END     SIZE\n  startup       \$0200  \$04a5    678\n  code          \$04a6  \$4926  17537\n"
+    . "  free          \$56e3  \$a6fb  20505\n  noload        \$a6fc  \$afb2   2231\n"
+    . "  stack         \$afb3  \$b0b2    256\n  jspdata       \$b0b3  \$bfff   3917\n";
+my %tcpc = (
+    'build/generated/features.h' => "#define BUILD_FEATURE_PLATFORM_CPC464\n#define BUILD_FEATURE_PLATFORM_CPC_FLAT\n"
+        . "#define BUILD_FEATURE_SPRITE_ENGINE_JSP\n",
+    'main.map' => const( '__head', 0x0200 ) . const( '__CODE_head', 0x04A6 ) . const( '__BSS_END_tail', 0x56E3 )
+        . const( 'REGISTER_SP', 0xB0B3 )
+        . join( '', map { const( $_->[0], $_->[1] ) } [ _jsp_ftt => 0xB883 ], [ _jsp_dtt => 0xB983 ], [ _jsp_btt => 0xB0B3 ], [ _jsp_rottbl => 0xBA00 ] ),
+    'build.log' => "engine/src/audio_cpc_ay.c:35: warning 190: ISO C forbids an empty translation unit\n"
+        . "engine/src/btile.c:181: warning 110: conditional flow changed by optimizer: so said EVELYN the modified DOG\n"
+        . "Build completed SUCCESSFULLY (cpc-flat)\n",
+    'mem.log' => $mem_cpc,
+);
+sub vcpc {
+    my ( $name, $edit, @fail ) = @_;
+    my $dir = tree( \%tcpc, %$edit );
+    verdicts( $name, $dir, [ '-l', "$dir/build.log", '-m', "$dir/mem.log" ], want( [ qw( B-02 B-20 B-23 ) ], @fail ) );
+}
+vcpc( 'cpc-flat consistent', {} );
+vcpc( 'B-23 cpc-flat program not at crt_org_code', { 'main.map' => sub { s/^(__head\s+= )\$0200/$1\$1200/m } }, 'B-23' );
+vcpc( 'B-23 cpc-flat program into the stack', { 'main.map' => sub { s/\$56E3/\$9F80/; s/^(REGISTER_SP\s+= )\$B0B3/$1\$A000/m },
+    'mem.log' => sub { s/\$b0b3/\$a000/ } }, 'B-23' );
+vcpc( 'B-23 cpc-flat program past load_limit', { 'main.map' => sub { s/\$56E3/\$A700/ } }, 'B-23' );
+vcpc( 'B-23 cpc-flat JSP table below the stack top', { 'main.map' => sub { s/\$BA00/\$9000/ } }, 'B-23' );
+vcpc( 'B-23 cpc-flat no REGISTER_SP', { 'main.map' => sub { s/^REGISTER_SP.*\n//m } }, 'B-20', 'B-23' );
+vcpc( 'B-23 cpc-flat no main.map', { 'main.map' => undef }, 'B-20', 'B-23' );
+vcpc( 'B-23 cpc-flat JSP build without REGISTER_SP nor JSP tables', { 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg } }, 'B-20', 'B-23' );
+vcpc( 'B-23 cpc-flat JSP build without a JSP table', { 'main.map' => sub { s/^_jsp_dtt.*\n//m } }, 'B-23' );
+# a build without JSP (no JSP in features.h, no REGISTER_SP, no JSP tables,
+# no jspdata row in the report; it passed from #374 to #405) fails: every
+# CPC build has JSP (#405)
+vcpc( 'B-20 B-23 cpc-flat without JSP', { 'build/generated/features.h' => sub { s/SPRITE_ENGINE_JSP/SPRITE_ENGINE_SP1/ },
+                                          'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg },
+                                          'mem.log' => sub { s/^  (noload|stack|jspdata) .*\n//mg; s/^(  free .*\n)/$1  firmware      \$a6fc  \$bfff   6404\n/m } },
+      'B-20', 'B-23' );
+vcpc( 'B-20 cpc-flat jspdata row elsewhere', { 'mem.log' => sub { s/\$b0b3/\$a000/ } }, 'B-20' );
+vcpc( 'B-20 cpc-flat ZX report', { 'mem.log' => $mem }, 'B-20' );
+vcpc( 'B-02 cpc-flat new warning', { 'build.log' => sub { $_ .= "engine/src/gfx_jsp.c:3: warning 158: overflow in implicit constant conversion\n" } }, 'B-02' );
+
 # unusable tree: the checks every target runs still report
 verdicts( 'no features.h', tree( \%t128, 'build/generated/features.h' => undef ), [], want( [], qw( B-06 B-07 B-10 B-11 B-17 ) ) );
 {

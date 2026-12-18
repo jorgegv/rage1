@@ -12,8 +12,9 @@
 ;
 ; 1. Start-up: every entry of in_wait_key (loading screen, intro, game end,
 ;    game over) gets an "m" pulse (a key no game uses), at most one every
-;    20 frames; every in_inkey loop (the menus that wait for '1') gets a "1"
-;    pulse while drv_menu is 1 (the default). Games whose menu does not wait
+;    20 frames; every pass of input_capture_scancode's scan loop (the menus
+;    that wait for '1'; its entry is the top of the loop) gets a "1" pulse
+;    while drv_menu is 1 (the default). Games whose menu does not wait
 ;    are not affected.
 ;
 ; 2. Steering, while drv_on is 1: towards (drv_x, drv_y), holding the keys of
@@ -83,7 +84,7 @@ on execute @@opt:asm_in_wait_key@@ when FRAME > drv_wk + 20 do
     set drv_wk = FRAME
 end
 
-on execute @@opt:asm_in_inkey@@ when drv_menu and FRAME > drv_wk + 20 do
+on execute @@opt:input_capture_scancode@@ when drv_menu and FRAME > drv_wk + 20 do
     press "1" for 5
     set drv_wk = FRAME
 end

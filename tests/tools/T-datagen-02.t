@@ -7,7 +7,14 @@
 # that set.  The dependency rules are rows too: CRUMBS removes
 # BTILE_2BIT_TYPE_MAP, a 48K target replaces CODESETS with CODESETS_48.  The
 # last case checks that a 128K game forced to 48K (-t 48) maps its dataset
-# and codeset assets to the home bank.
+# and codeset assets to the home bank. A TRACKER on 48K (an AY add-on, #107)
+# gets the ZX AY music backend, and its songs and songs table go to
+# generated/banked/common/, which the 48K build links into the main binary.
+#
+# Every ZX game also gets the platform and backend features (PLATFORM_ZX48/128,
+# GFX_BACKEND_SP1/JSP, INPUT_BACKEND_ZX, AUDIO_SFX_BACKEND_ZX_BEEPER; with a
+# TRACKER, the AUDIO_MUSIC* and AUDIO_SFX_* ones): they follow the target,
+# the sprite engine and the tracker rows.
 
 use strict;
 use warnings;
@@ -16,7 +23,8 @@ use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp features gen_files );
 use Test::More;
 
-my @base = qw( BTILE_2BIT_TYPE_MAP GAMEAREA_COLOR_FULL GAME_TIME SCREEN_AREA_GAME_AREA SPRITE_ENGINE_SP1 ZX_TARGET_48 );
+my @base = qw( AUDIO_SFX_BACKEND_ZX_BEEPER BTILE_2BIT_TYPE_MAP GAMEAREA_COLOR_FULL GAME_TIME GFX_BACKEND_SP1 INPUT_BACKEND_ZX
+    PLATFORM_ZX48 SCREEN_AREA_GAME_AREA SPRITE_ENGINE_SP1 ZX_TARGET_48 );
 
 my $GC   = 'game_config/Game.gdata';
 my $SCR  = 'map/Main.gdata';
@@ -36,10 +44,10 @@ my $song   = sub { write_file( $_[0], 'music/song.asm', "; song stub\n" ) };
 # [ name, edit sub, added features, removed features, run options ]
 my @rows = (
     [ 'base game', sub { }, [], [] ],
-    [ 'ZX_TARGET 128', sub { zx128( $_[0] ) }, [ 'ZX_TARGET_128' ], [ 'ZX_TARGET_48' ] ],
+    [ 'ZX_TARGET 128', sub { zx128( $_[0] ) }, [ 'ZX_TARGET_128', 'PLATFORM_ZX128' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'ZX_TARGET 128 forced to 48 (-t 48)', sub { zx128( $_[0] ) }, [], [], { target => 48 } ],
-    [ 'ZX_TARGET 48 forced to 128 (-t 128)', sub { }, [ 'ZX_TARGET_128' ], [ 'ZX_TARGET_48' ], { target => 128 } ],
-    [ 'SPRITE_ENGINE JSP', sub { gc( $_[0], 'SPRITE_ENGINE JSP' ) }, [ 'SPRITE_ENGINE_JSP' ], [ 'SPRITE_ENGINE_SP1' ] ],
+    [ 'ZX_TARGET 48 forced to 128 (-t 128)', sub { }, [ 'ZX_TARGET_128', 'PLATFORM_ZX128' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ], { target => 128 } ],
+    [ 'SPRITE_ENGINE JSP', sub { gc( $_[0], 'SPRITE_ENGINE JSP' ) }, [ 'SPRITE_ENGINE_JSP', 'GFX_BACKEND_JSP' ], [ 'SPRITE_ENGINE_SP1', 'GFX_BACKEND_SP1' ] ],
     [ 'SPRITE_ENGINE SP1', sub { gc( $_[0], 'SPRITE_ENGINE SP1' ) }, [], [] ],
     [ 'LIVES_AREA', sub { gc( $_[0], 'LIVES_AREA TOP=23 LEFT=1 BOTTOM=23 RIGHT=10' ) }, [ 'SCREEN_AREA_LIVES_AREA' ], [] ],
     [ 'DEBUG_AREA', sub { gc( $_[0], 'DEBUG_AREA TOP=0 LEFT=1 BOTTOM=0 RIGHT=15' ) }, [ 'SCREEN_AREA_DEBUG_AREA' ], [] ],
@@ -85,18 +93,29 @@ my @rows = (
     [ 'COLOR MODE=FULL', sub { gc( $_[0], 'COLOR MODE=FULL' ) }, [], [] ],
     [ 'TRACKER arkos2 (128K)',
         sub { zx128( $_[0] ); $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' ) },
-        [ 'ZX_TARGET_128', 'TRACKER', 'TRACKER_ARKOS2' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_ARKOS2',
+            'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'TRACKER arkos2 FX_CHANNEL (128K)',
         sub { zx128( $_[0] ); $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' ) },
-        [ 'ZX_TARGET_128', 'TRACKER', 'TRACKER_ARKOS2', 'TRACKER_SOUNDFX' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_ARKOS2', 'TRACKER_SOUNDFX',
+            'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY', 'AUDIO_SFX_TRACKER', 'AUDIO_SFX_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'TRACKER vortex2 (128K)',
         sub { zx128( $_[0] ); write_file( $_[0], 'music/song.pt3', 'PT3' );
               gc( $_[0], 'TRACKER TYPE=vortex2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.pt3' ) },
-        [ 'ZX_TARGET_128', 'TRACKER', 'TRACKER_VORTEX2' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_VORTEX2',
+            'AUDIO_MUSIC', 'AUDIO_MUSIC_VORTEX2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
+    [ 'TRACKER arkos2 FX_CHANNEL (48K, #107)',
+        sub { $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' ) },
+        [ 'TRACKER', 'TRACKER_ARKOS2', 'TRACKER_SOUNDFX',
+            'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY', 'AUDIO_SFX_TRACKER', 'AUDIO_SFX_BACKEND_ZX_AY' ], [] ],
+    [ 'TRACKER vortex2 (48K, #107)',
+        sub { write_file( $_[0], 'music/song.pt3', 'PT3' );
+              gc( $_[0], 'TRACKER TYPE=vortex2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.pt3' ) },
+        [ 'TRACKER', 'TRACKER_VORTEX2', 'AUDIO_MUSIC', 'AUDIO_MUSIC_VORTEX2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [] ],
     [ 'GAME_FUNCTION in home (128K)', sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu' ) },
-        [ 'ZX_TARGET_128' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'GAME_FUNCTION CODESET=0 (128K)', sub { zx128( $_[0] ); gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) },
-        [ 'ZX_TARGET_128', 'CODESETS' ], [ 'ZX_TARGET_48' ] ],
+        [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'CODESETS' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'GAME_FUNCTION CODESET=0 (48K: CODESETS_48, no CODESETS)', sub { gc( $_[0], 'GAME_FUNCTION TYPE=MENU NAME=menu CODESET=0' ) },
         [ 'CODESETS_48' ], [] ],
     [ 'GAME_FUNCTION CODESET=0 (128K forced to 48: CODESETS_48, no CODESETS)',
@@ -143,6 +162,31 @@ for my $row ( @rows ) {
         'forced 48K: all_codeset_assets in game_data.c points at the home data' );
     like( $c, qr/^uint8_t blob\[ 4 \] = \{\n\t0x61, 0x62, 0x63, 0x64\n\};$/m, 'forced 48K: codeset binary data in game_data.c' );
     like( $c, qr/^struct map_screen_s all_screens\[ 2 \] = \{$/m, 'forced 48K: both screens in the home bank' );
+}
+
+# a TRACKER on 48K (#107): the player is resident, so the songs table and the
+# songs go to generated/banked/common/ (linked into the 48K main binary), not
+# to banked/128
+{
+    my $tmp = make_game();
+    $song->( $tmp );
+    gc( $tmp, 'TRACKER TYPE=arkos2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'TRACKER 48K: datagen exits 0' ) or diag( $res->{err} );
+    is_deeply( [ grep { m{^banked/} } @{ gen_files( $res->{gen} ) } ],
+        [ 'banked/common/game_data_tracker_zx48.c', 'banked/common/song.asm' ],
+        'TRACKER 48K: songs table and song in banked/common, nothing in banked/128' );
+    like( slurp( "$res->{gen}/banked/common/game_data_tracker_zx48.c" ), qr/^uint8_t \*all_songs\[ 1 \] = \{\n\t&tracker_song_s\[0\],\n\};$/m,
+        'TRACKER 48K: songs table' );
+
+    $tmp = make_game();
+    write_file( $tmp, 'music/song.pt3', 'PT3' );
+    gc( $tmp, 'TRACKER TYPE=vortex2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.pt3' );
+    $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'TRACKER vortex2 48K: datagen exits 0' ) or diag( $res->{err} );
+    is_deeply( [ grep { m{^banked/} } @{ gen_files( $res->{gen} ) } ],
+        [ 'banked/common/game_data_tracker_zx48.c', 'banked/common/song.pt3', 'banked/common/vortex2_song_tracker_song_s.asm' ],
+        'TRACKER vortex2 48K: songs table, song and its asm shim in banked/common' );
 }
 
 done_testing();

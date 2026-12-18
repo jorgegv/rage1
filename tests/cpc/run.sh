@@ -1,0 +1,164 @@
+#!/usr/bin/env bash
+################################################################################
+##
+## RAGE1 - Retro Adventure Game Engine, release 1
+## (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+##
+## This code is published under a GNU GPL license version 3 or later.  See
+## LICENSE file in the distribution for details.
+##
+################################################################################
+
+# tests/cpc/run.sh - tier C runner: CPC games in Caprice32
+# (doc/testing/TEST-PLAN.md §7a)
+#
+# Runs the scenarios under tests/cpc/<game>-<platform>-<scenario>/ (test ID
+# C-<game>-<platform>-<scenario>).  Each is built as shipped (RAGE1_DEBUG
+# forced off) in the shared build/ with "make build target_game=<GAME>
+# PLATFORM=<PLATFORM> [MAKEVARS]", booted from its game.dsk in Caprice32
+# (tests/lib/cap32.sh: RUN"GAME., then FRAMES emulated frames) and its
+# screen compared with the reference (tests/lib/cpcscr.pl).  test.conf keys
+# (tests/lib/testlib.sh, tl_conf_load):
+#
+#   GAME=games/<name>   the game
+#   PLATFORM=<name>     the CPC platform it is built for (cpc464)
+#   MAKEVARS="..."      optional: more make variables for the build, e.g.
+#                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
+#   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
+#                       at least 100)
+#   KEYS="F:TEXT ..."   optional: scripted input, TEXT typed at frame F
+#                       (tests/lib/cap32.sh --keys; #365)
+#   CASES="..."         <ID> (built, booted and both ROMs off in the
+#                       snapshot: the game owns the machine, it did not
+#                       fall back to BASIC) and <ID>.scr (the screen state,
+#                       mode, inks, CRTC registers and screen RAM, equal to
+#                       ref/<ID>.cpcscr)
+#   XFAIL               as in tier I
+#   FIRMWARE=1          the snapshot is taken while code run by the BASIC
+#                       loader still runs, with the firmware (a SUB, #364):
+#                       <ID> does not check that both ROMs are off
+#
+# ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
+# the snapshot), for people reviewing a reference: nothing compares it.
+# Scenarios run in directory order; one with the GAME, PLATFORM and
+# MAKEVARS of the one before it reuses that one's disc image instead of
+# building again.
+# Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
+# run.sna, got.cpcscr, shot.png, cap32.log).
+#
+# Environment:
+#   ONLY=C-x,C-y   run only these tests
+#   UPDATE_REFS=1  copy each run's screen state and screenshot into ref/,
+#                  replacing the old ones, when the run got that far
+#                  (make test-update-refs ONLY=...); review before committing
+#   CAP32DIR, CAP32_DISPLAY, CAP32_TIMEOUT: see tests/lib/cap32.sh
+#
+# Usage (from the repository root): tests/cpc/run.sh  (or make test-cpc)
+
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+. tests/lib/testlib.sh
+
+TESTS=tests/cpc
+RESULTS=tests/results/cpc
+ONLY=${ONLY:-}
+UPDATE_REFS=${UPDATE_REFS:-0}
+
+rc=0
+n=0
+built=""
+built_dsk=""
+# what tests/lib/cap32.sh needs, checked before any build: a host without
+# Caprice32 or Xvfb fails now, not after a CPC build
+CAP32DIR="${CAP32DIR:-$HOME/src/cpc/caprice32}"
+for f in "$CAP32DIR/cap32" "$CAP32DIR/cap32.cfg"; do
+    if [ ! -e "$f" ]; then tl_err "missing $f (set CAP32DIR to the Caprice32 install)"; exit 1; fi
+done
+for bin in Xvfb xdotool; do
+    if ! command -v "$bin" >/dev/null; then tl_err "missing tool: $bin"; exit 1; fi
+done
+for id in ${ONLY//,/ }; do
+    if [ ! -f "$TESTS/${id#C-}/test.conf" ]; then tl_err "ONLY: no tier C test $id"; rc=1; fi
+done
+for dir in "$TESTS"/*/; do
+    dir=${dir%/}
+    [ -f "$dir/test.conf" ] || continue
+    id="C-$(basename "$dir")"
+    if [ -n "$ONLY" ] && [[ ",$ONLY," != *",$id,"* ]]; then continue; fi
+    n=$((n + 1))
+    out="$RESULTS/$id"
+    rm -rf "$out"
+    mkdir -p "$out"
+    cases="$out/run.cases"
+    : >"$cases"
+    echo "===== $id"
+
+    unset PLATFORM MAKEVARS KEYS FIRMWARE
+    if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
+        tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
+        echo "CASE $id FAIL bad test.conf" >"$cases"
+        tl_account "" "" - "$out" "$cases"
+        continue
+    fi
+
+    # consecutive scenarios of one game, platform and MAKEVARS share its
+    # build: the disc image of the first is reused
+    key="$GAME|$PLATFORM|${MAKEVARS-}"
+    built_ok=0
+    if [ "$key" = "$built" ] && cp "$built_dsk" "$out/game.dsk"; then
+        echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dsk" >"$out/build.log"
+        built_ok=1
+    elif ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
+            make -s RAGE1_DEBUG= build target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
+        echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
+    elif ! cp game.dsk "$out/game.dsk"; then
+        echo "CASE $id FAIL the build left no game.dsk" >>"$cases"
+    else
+        built_ok=1
+    fi
+    if [ "$built_ok" = 1 ]; then built="$key"; built_dsk="$out/game.dsk"; else built=""; fi
+
+    if [ "$built_ok" = 0 ]; then
+        :
+    elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
+        echo "CASE $id FAIL Caprice32 run failed: $(tr '\n' ' ' <"$out/cap32.err")" >>"$cases"
+    elif ! perl tests/lib/cpcscr.pl "$out/run.sna" "$out/got.cpcscr" 2>"$out/cpcscr.err"; then
+        echo "CASE $id FAIL cannot read the snapshot: $(tr '\n' ' ' <"$out/cpcscr.err")" >>"$cases"
+    else
+        # gate array ROM/mode register, SNA offset 0x40: bit 2 set = lower
+        # ROM off, bit 3 set = upper ROM off
+        rom=$(od -An -tu1 -j64 -N1 "$out/run.sna" | tr -d ' ')
+        if [ "${FIRMWARE-}" = 1 ]; then
+            echo "CASE $id PASS" >>"$cases"
+        elif [ $(( rom & 12 )) -ne 12 ]; then
+            echo "CASE $id FAIL a ROM is enabled in the snapshot (gate array ROM/mode register $rom): the game does not own the machine" >>"$cases"
+        else
+            echo "CASE $id PASS" >>"$cases"
+        fi
+        ref="$dir/ref/$id.cpcscr"
+        if [ "$UPDATE_REFS" = 1 ]; then
+            mkdir -p "$dir/ref"
+            cp "$out/got.cpcscr" "$ref"
+            cp "$out/shot.png" "$dir/ref/$id.png"
+            echo "updated $ref and $dir/ref/$id.png: review before committing"
+        fi
+        status=0
+        diff=$(perl tests/lib/cpcscr.pl -c "$ref" "$out/got.cpcscr" 2>&1) || status=$?
+        if [ "$status" -eq 0 ]; then
+            echo "CASE $id.scr PASS"
+        elif [ "$status" -eq 1 ]; then
+            echo "CASE $id.scr FAIL $(printf '%s' "$diff" | tr '\n' ';') see $out/shot.png and $dir/ref/$id.png"
+        else
+            echo "CASE $id.scr FAIL $(printf '%s' "$diff" | tr '\n' ' ')"
+        fi >>"$cases"
+    fi
+    tl_account "" "" - "$out" "$cases"
+done
+
+if [ "$n" -eq 0 ]; then
+    tl_err "no tier C test selected${ONLY:+ by ONLY=$ONLY}"
+    exit 1
+fi
+tl_summary || rc=1
+exit $rc

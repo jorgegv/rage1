@@ -1,5 +1,8 @@
 # Memory Map
 
+This document is about the ZX Spectrum. The Amstrad CPC memory maps are in
+[CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md).
+
 For 48K mode games, the memory map is like this:
 
 ```
@@ -65,3 +68,35 @@ The regular mapping of banks 5,2,0 is used at program startup.
   data.
 
 Note: contended banks: 1,3,5,7; non-contended: 0,2,4,6.
+
+## Per-platform `mmap.inc` policy (Phase B3-2)
+
+The z88dk link step is driven by `mmap.inc`, a `--mmap`-style file that
+lists every section the linker has to know about and the memory regions
+they belong to. Across the supported platforms RAGE1 follows this
+policy (see `doc/obsolete/multiplatform-plan/banking.md` §B3 for the long form):
+
+- **ZX 48 and ZX 128** share one map, `mmap-zx.inc`, which encodes the
+  resident / banked / lowmem layout in §"128K mode" above. Their pragma
+  files (`zpragma-zx48.inc`, `zpragma-zx48-jsp.inc`, `zpragma-zx128.inc`)
+  set `__MMAP = -1`, so z88dk links with the user map `./mmap.inc`:
+  `Makefile-zx48` and `Makefile-zx128` (`MMAP_SRC = mmap-zx.inc`) copy
+  `mmap-zx.inc` there right before the main link (`STAGE_MMAP`,
+  `Makefile.common`; `./mmap.inc` is a transient, git-ignored file).
+  The section-presence check (`section-check`,
+  `tools/check_mmap_sections.sh main.map mmap-zx.inc`) runs on both; the
+  lowmem-symbol check (`lowmemcheck`) on ZX 128 only.
+
+- **Amstrad CPC**: `mmap-cpc-flat.inc` (CPC 464/664, 64K flat) and
+  `mmap-cpc-banked.inc` (CPC 6128, Gate Array banking) exist, but the
+  cpc-flat build does not use its file: z88dk's `+cpc` startup keeps its
+  own section layout (`zpragma-cpc-flat.inc`), and the build checks the
+  link map with `tools/check-cpc-flat-map.sh` instead (see
+  [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
+
+The `--mmap` argument added to `tools/check_mmap_sections.sh` (B3-3) and
+the `--threshold` argument added to `tools/lowmemsym.pl` (B3-1, default
+`0xC000`, sourced from `banking.<platform>.swap_window` in
+`etc/rage1-config.yml`) are the two seams that let a future platform
+plug its own mmap and its own swap-window address into the existing
+build-system checks without touching the tools again.

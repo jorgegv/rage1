@@ -4,7 +4,7 @@ package DatagenTest;
 #
 # Every test works on a fresh temporary copy of a fixture game, laid out like
 # the repository after "make config": <tmp>/build/game_data, <tmp>/build/game_src
-# and an empty <tmp>/build/generated/banked/128.  datagen runs with <tmp> as
+# and empty <tmp>/build/generated/banked/{128,common} (as make config).  datagen runs with <tmp> as
 # its working directory and the same arguments as "make data" (without -c),
 # so it never touches the worktree's build/ directory.
 
@@ -29,7 +29,7 @@ our $FIXDIR   = "$root/tests/tools/fixtures/datagen";
 sub make_game {
     my @overlays = @_;
     my $tmp = tempdir( 'datagen-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    make_path( "$tmp/build/generated/banked/128", "$tmp/build/game_src" );
+    make_path( "$tmp/build/generated/banked/128", "$tmp/build/generated/banked/common", "$tmp/build/game_src" );
     for my $src ( 'base', @overlays ) {
         my $dir = File::Spec->file_name_is_absolute( $src ) ? $src : "$FIXDIR/$src";
         -d $dir or die "no fixture directory $dir\n";
@@ -38,9 +38,10 @@ sub make_game {
     return $tmp;
 }
 
-# run_datagen( $tmp, target => 48|128, files => [ ... ] ): runs datagen like
+# run_datagen( $tmp, target => 48|128, platform => <-p>, files => [ ... ] ): runs datagen like
 # "make data" (game_config, btiles, sprites, map, heroes, flow, patches/map,
-# patches/flow, sorted within each directory) unless files gives the list
+# patches/flow, patches/game_config, patches/btiles, patches/sprites,
+# patches/heroes, sorted within each directory) unless files gives the list
 # (paths relative to $tmp); dump => 1 adds -c (build/generated/internal_state.dmp),
 # seed => N sets PERL_HASH_SEED (default 0), datagen => path runs that script
 # instead of tools/datagen.pl; returns { status, out, err, gen }.
@@ -54,12 +55,14 @@ sub run_datagen {
     if ( $opt{'files'} ) {
         @files = @{ $opt{'files'} };
     } else {
-        for my $d ( qw( game_config btiles sprites map heroes flow patches/map patches/flow ) ) {
+        for my $d ( qw( game_config btiles sprites map heroes flow
+                        patches/map patches/flow patches/game_config patches/btiles patches/sprites patches/heroes ) ) {
             push @files, map { s/^\Q$tmp\E\///r } sort glob( "$tmp/build/game_data/$d/*.gdata" );
         }
     }
     my @args = ( '-d', 'build/generated' );
     push @args, '-t', $opt{'target'} if defined $opt{'target'};
+    push @args, '-p', $opt{'platform'} if defined $opt{'platform'};
     push @args, '-c' if $opt{'dump'};
 
     if ( $ENV{'T_COV_CAPTURE'} ) {

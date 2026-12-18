@@ -2,8 +2,8 @@
 # T-make-04: the JSP sources are checked before a JSP build, and make clean
 # removes what the build leaves in external/jsp (doc/testing/TEST-PLAN.md §5.3)
 #
-# jsp-check (Makefile.common, the first step of 'build' in Makefile-48 and
-# Makefile-128, #308) fails a JSP build when external/jsp is not at the commit
+# jsp-check (Makefile.common, the first step of 'build' in Makefile-zx48 and
+# Makefile-zx128, #308) fails a JSP build when external/jsp is not at the commit
 # its gitlink records, or, where git cannot tell, when it has no JSP sources.
 # The rules run here on their own, in a temporary git tree laid out like the
 # repository (the Makefiles linked from it, build/game_data/game_config/
@@ -13,7 +13,7 @@
 #   -stale     JSP at A: exits non-zero, names both commits and says to run
 #              'git submodule update'
 #   -sp1       JSP at A, an SP1 game (no SPRITE_ENGINE line): exits 0
-#   -build48, -build128  JSP at A: make -f Makefile-48|128 build stops at
+#   -build48, -build128  JSP at A: make -f Makefile-zx48|zx128 build stops at
 #              jsp-check with the message (before anything is built)
 #   -outdir    JSP at A: make jsp-check RAGE1_OUT_DIR=<dir> fails with the
 #              message, though the copy in <dir> has no .git (the tree's
@@ -76,7 +76,7 @@ my $B = sh( "git -C '$jsp' rev-parse HEAD" );
 # the tree: what make reads, and what a RAGE1_OUT_DIR call copies
 my $tree = "$tmp/tree";
 make_path( map { "$tree/$_" } qw( build/game_data/game_config engine games lib tools tests ) );
-symlink( "$root/$_", "$tree/$_" ) or die "symlink $_: $!\n" for qw( Makefile Makefile.common Makefile-48 Makefile-128 mmap.inc etc );
+symlink( "$root/$_", "$tree/$_" ) or die "symlink $_: $!\n" for qw( Makefile Makefile.common Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 mmap-zx.inc etc );
 write_file( "$tree/tests/Makefile", '' );
 sh( "git init -q '$tree' && git clone -q '$jsp' '$tree/external/jsp'" );
 sh( "git -C '$tree' update-index --add --cacheinfo 160000,$B,external/jsp" );
@@ -111,9 +111,9 @@ ok( $st == 0 && $out eq '', 'T-make-04-sp1: an SP1 game is not checked' ) or dia
 write_file( $gdata, $jsp_game );
 
 for my $zx ( 48, 128 ) {
-    ( $st, $out ) = make_in( $tree, "-f Makefile-$zx", 'build' );
+    ( $st, $out ) = make_in( $tree, "-f Makefile-zx$zx", 'build' );
     ok( $st != 0 && $out =~ $stale_msg && $out !~ /Compiling|Assembling|Build completed/,
-        "T-make-04-build$zx: make -f Makefile-$zx build stops at jsp-check" ) or diag( $out );
+        "T-make-04-build$zx: make -f Makefile-zx$zx build stops at jsp-check" ) or diag( $out );
 }
 
 # RAGE1_OUT_DIR: the copy is made by this call, the game data are the build's

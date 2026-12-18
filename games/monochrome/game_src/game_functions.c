@@ -8,21 +8,22 @@
 // 
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <arch/spectrum.h>
-#include <input.h>
+#include "rage1/platform.h"
 
 #include "rage1/screen.h"
 #include "rage1/map.h"
 #include "rage1/gfx.h"
 #include "rage1/game_state.h"
 #include "rage1/controller.h"
-#include "rage1/beeper.h"
+#include "rage1/input.h"
+#include "rage1/audio.h"
 #include "rage1/btile.h"
 #include "rage1/flow.h"
 #include "rage1/debug.h"
 #include "rage1/memory.h"
 
 #include "game_data.h"
+#include "menu_controllers.h"
 
 // External frame coordinates and dimensions
 #define BORDER_TOP		0
@@ -40,7 +41,6 @@ gfx_print_ctx_t print_ctx = GFX_PRINT_CTX_INIT( border_area, DEFAULT_BG_ATTR );
 void my_menu_screen(void) {
 
    uint8_t i;
-   uint16_t key_pressed;
 
    // clear screen
    gfx_clear_rect( &full_screen, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
@@ -66,47 +66,46 @@ void my_menu_screen(void) {
    gfx_print_string( &print_ctx, "\x16\x09\x07 Test Adventure" );
    gfx_print_string( &print_ctx, "\x10\x05" );		// cyan color
    gfx_print_string( &print_ctx, "\x16\x0e\x09 1: KEYBOARD" );
-   gfx_print_string( &print_ctx, "\x16\x0f\x09 2: KEMPSTON" );
-   gfx_print_string( &print_ctx, "\x16\x10\x09 3: SINCLAIR" );
+   gfx_print_string( &print_ctx, "\x16\x0f\x09 " MENU_OPTION_2_TEXT );
+   gfx_print_string( &print_ctx, "\x16\x10\x09 " MENU_OPTION_3_TEXT );
 
    // draw full screen
    gfx_update();
 
    controller_reset_all();
 
-   tracker_select_song( TRACKER_SONG_GAME_SONG );
-   tracker_rewind();
-   tracker_start();
+   audio_music_select_song( TRACKER_SONG_GAME_SONG );
+   audio_music_rewind();
+   audio_music_start();
 
    // wait for selection
    gfx_print_string( &print_ctx, "\x16\x12\x06 Selection: " );
    while ( ! game_state.controller.type ) {
-      key_pressed = 0;
-      while ( ! key_pressed ) { key_pressed = in_inkey(); }
-      switch ( key_pressed ) {
-         case '1':
+      // the menu's keys, as scancodes (rage1/input.h key names)
+      switch ( input_capture_scancode() ) {
+         case INPUT_KEY_1:
             game_state.controller.type = CTRL_TYPE_KEYBOARD;
             gfx_print_string( &print_ctx, "Keyboard" );
             break;
-         case '2':
-            game_state.controller.type = CTRL_TYPE_KEMPSTON;
-            gfx_print_string( &print_ctx, "Kempston" );
+         case INPUT_KEY_2:
+            game_state.controller.type = MENU_OPTION_2_TYPE;
+            gfx_print_string( &print_ctx, MENU_OPTION_2_NAME );
             break;
-         case '3':
-            game_state.controller.type = CTRL_TYPE_SINCLAIR1;
-            gfx_print_string( &print_ctx, "Sinclair" );
+         case INPUT_KEY_3:
+            game_state.controller.type = MENU_OPTION_3_TYPE;
+            gfx_print_string( &print_ctx, MENU_OPTION_3_NAME );
             break;
       }
    }
    gfx_update();
-   in_pause(100);
-   beeper_play_fx( SOUND_CONTROLLER_SELECTED );
-   in_pause(500);
+   input_pause(100);
+   audio_sfx_play( SOUND_CONTROLLER_SELECTED );
+   input_pause(500);
 
    // stop playing and reset the song
-   tracker_stop();
-   tracker_select_song( TRACKER_SONG_GAME_SONG );
-   tracker_rewind();
+   audio_music_stop();
+   audio_music_select_song( TRACKER_SONG_GAME_SONG );
+   audio_music_rewind();
 
    // clear screen and exit to main game loop
    gfx_clear_rect( &game_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
@@ -166,16 +165,16 @@ void my_intro_screen(void) {
 
    draw_text_box( &b1, "" );
    gfx_update();
-   in_pause( 100 );
+   input_pause( 100 );
 
    draw_text_box( &b2, "" );
    gfx_update();
-   in_pause( 100 );
+   input_pause( 100 );
 
    draw_text_box( &b3, "Get all items\r and kill all\r   enemies!" );
    gfx_update();
 
-   in_wait_key();
+   input_wait_key();
 
    // clear screen and exit
    gfx_clear_rect( &game_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
@@ -185,10 +184,10 @@ void my_intro_screen(void) {
 void my_game_end_screen(void) {
    draw_text_box( &b2, " You won!" );
    gfx_update();
-   beeper_play_fx( SOUND_GAME_WON );
+   audio_sfx_play( SOUND_GAME_WON );
 
-   in_wait_nokey();
-   in_wait_key();
+   input_wait_nokey();
+   input_wait_key();
 
    // clear screen and exit
    gfx_clear_rect( &game_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
@@ -198,10 +197,10 @@ void my_game_end_screen(void) {
 void my_game_over_screen(void) {
    draw_text_box( &b2, "GAME OVER!" );
    gfx_update();
-   beeper_play_fx( SOUND_GAME_OVER );
+   audio_sfx_play( SOUND_GAME_OVER );
 
-   in_wait_nokey();
-   in_wait_key();
+   input_wait_nokey();
+   input_wait_key();
 
    // clear screen and exit
    gfx_clear_rect( &game_area, DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );

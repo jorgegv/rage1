@@ -28,6 +28,11 @@ Spectrum models, with just a configuration setting `zx_target` (see
 details about how to configure it and the different memory layouts and
 possibilities in 48/128 modes.
 
+A game that uses JSP (`GFX_BACKEND JSP`) can also be built for the
+Amstrad CPC 464: a game made for it declares `PLATFORM cpc464`, a ZX game
+needs a `cpc464/game_data/` overlay. See "Building for the Amstrad CPC"
+below.
+
 ## New game creation
 
 You can create a new fully working game from the template game with a single
@@ -59,7 +64,8 @@ and the game gets:
   automatically.
 
 When this command is finished, run `make build` in the new game directory to
-build it: the game's `game.tap` and `build.log` are left there. `make run`
+build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and,
+if `2cdt` made one, `game.cdt`) and `build.log` are left there. `make run`
 and `make mem` run the game in FUSE and show its memory report. The build
 itself runs in the game's `rage1` directory, so each game has its own build
 directory.
@@ -250,3 +256,239 @@ guide you when debugging memory problems.
 
 If you are using the stock RAGE1 Makefile for your game, you can just run
 `make mem` to get the report.
+
+## Building for the Amstrad CPC
+
+RAGE1 also builds games for the Amstrad CPC 464 (64K). The engine, the
+`.gdata` files and most of the game code are shared with the ZX Spectrum;
+what differs goes in a per-platform overlay. On the CPC, sprites and tiles
+are drawn by the JSP library in video mode 1 (320x200), in two colours
+(`CPC_MODE 1_MONO`) or four (`CPC_MODE 1`, the default). The CPC 6128 with
+banking (`PLATFORM cpc6128`) is not supported yet (`make build` stops on
+it): it is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
+
+### Choosing the platform
+
+- A game made for the CPC declares `PLATFORM cpc464` in its
+  `game_data/game_config/` files, and `make build target_game=<game dir>`
+  builds it for the CPC (`games/minimal_jsp_cpc_mode1` is an example).
+- A ZX game builds for the CPC too when it has a `cpc464/game_data/`
+  overlay (see "Per-platform overlays" below): `make build target_game=<game
+  dir> PLATFORM=cpc464` (`games/minimal_jsp` is an example). Without the
+  overlay `make build` stops with an error. `make build-cpc464
+  target_game=<game dir>` builds for the CPC 464 without that check.
+- `make all-test-builds-cpc` builds every test game in `games/` whose first
+  `PLATFORM` line is a CPC one, each in its own copy of the tree under
+  `build/_tests/<game>/`, 4 at a time (`MAX_PARALLEL_JOBS`).
+  It also builds every ZX test game that has a `cpc464/game_data/`
+  overlay, for the CPC 464, as `<game>-cpc464` (one game alone: `make
+  build-<game>-cpc464`).
+- The test games that build for the CPC 464: `minimal_jsp` and
+  `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
+  colours), `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`
+  (Vortex2 music); `00cpc-compile-test` only
+  compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
+  is its 48K-style variant (decision D14): no banking, all its screens in
+  one resident dataset, its codeset functions and its music in the main
+  program, nothing trimmed; in 4 colours, `CPC_MODE 1_IMASK` (#399). `minimal`, `mapgen` and `sub_bufs_48` also
+  build for the CPC 464 through their `cpc464/` overlays (`sub_bufs_48`
+  with a CPC SUB of its own).
+- A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
+  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
+  back to the game directory (#390).
+
+### Toolchain
+
+- z88dk, as `zcc +cpc -compiler=sdcc`, with z88dk's classic C library: the
+  new library (`-clib=sdcc_iy`) of the ZX builds has no CPC target. The
+  z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.4
+  (v23854), on a host and, since #417, in the pinned CI image.
+- `2cdt`, optional: without it the build makes no `.cdt` tape image.
+- Caprice32 to run the game. Tier C of the tests (`make test-cpc`) also
+  needs Xvfb and xdotool.
+
+### What the build makes
+
+In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
+
+- `game.dsk`: a bootable disc image, with the program as the file `GAME.`
+  (empty extension).
+- `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
+  the binary).
+- `game.cdt`: a tape image, only if `2cdt` is installed. Loading from tape
+  is not verified yet (task 8.1 of the plan, #380).
+- `main.bin` and `main.map`: the binary and its link map.
+- A game with SUBs gets another disc: `GAME` is a BASIC loader
+  (`MEMORY`, `LOAD"SUB<n>.BIN",&<addr>` and `CALL` for each SUB, then
+  `RUN"MAIN.`), then `MAIN`, the program, then the SUBs, `SUB<n>.BIN`. So
+  `RUN"GAME.` boots every CPC game. Its `.cpc` and `.cdt` hold the program
+  only, so the SUBs of a game loaded from tape never run.
+
+`make mem` shows the memory used, and every build ends with a check of the
+link map against the memory map: both are explained in
+[CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md). `make run` runs FUSE, so it is ZX
+only.
+
+### Running in Caprice32
+
+```
+<cap32 dir>/cap32 -c <cap32 dir>/cap32.cfg \
+    -O system.model=0 -O system.ram_size=64 -O rom.slot07=amsdos.rom \
+    -O system.limit_speed=1 -a $'run"GAME.\n' game.dsk
+```
+
+- `system.model=0` and `system.ram_size=64`: a CPC 464 with 64K
+  (`system.model=2` with `system.ram_size=128` is a 6128; the same
+  `game.dsk` boots there too).
+- `rom.slot07=amsdos.rom`: AMSDOS, the disc ROM (a 464 has no disc drive
+  of its own).
+- `system.limit_speed=1`: real speed.
+- `-a $'run"GAME.\n'`: Caprice32 types `run"GAME.` and Return after the
+  machine boots (`$'...'` is bash quoting for the newline). Without it,
+  type `RUN"GAME.` at the CPC's prompt.
+
+### Game settings for the CPC
+
+The settings are described in [DATAGEN.md](DATAGEN.md); these are the ones
+that are CPC-only or work differently on the CPC:
+
+- `PLATFORM`: `cpc464`. A game built for the CPC must use `PLATFORM`, not
+  `ZX_TARGET`.
+- `GFX_BACKEND` (or its old name, `SPRITE_ENGINE`): must be `JSP`, the
+  default on the CPC. SP1 is ZX only: datagen stops a CPC game that says
+  `SP1`. A ZX game that says `SP1` gives `GFX_BACKEND JSP` in a
+  `PATCH_GAME_CONFIG` of the CPC overlay,
+  as in `games/minimal/cpc464/`: the Makefiles read it from
+  `game_data/game_config/` and `game_data/patches/game_config/`, and the
+  last one they find wins, as in datagen.
+- `CPC_MODE`: `1` (default) or `1_MONO`.
+- `DEFAULT_BG_ATTR`: in `1_MONO` its paper and ink are the two colours of
+  the whole screen; in `1`, the colours of text and, without
+  `CPC_PALETTE`, of pens 0 and 1.
+- `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens and the CPC colour of
+  each ZX colour, `CPC_MODE 1` only.
+- `CPC_SCREEN_POSITION`: where the 32x24 ZX screen sits on the 40x25 CPC
+  screen; every `*_AREA` must fit from there.
+- `CPC_PNG_DATA` in BTiles and sprites: art in up to 4 colours per cell,
+  `CPC_MODE 1` only.
+- `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
+  bytes). Without it the text uses the CPC's own font, copied from its ROM
+  at boot.
+- `SOUND`, `CPC_SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
+  built-in AY effect on channel C instead, chosen by `CPC_SOUND_MAP` or, without
+  an entry there, by the kind of beeper effect the event names, so a ZX
+  game has sensible sounds on the CPC with no change. The effect does not
+  stop the game while it plays, as the beeper does. On `cpc6128` the
+  `SOUND` events are silent for now.
+- `TRACKER`, `TRACKER_SONG`, `TRACKER_FXTABLE`: Arkos 2 and Vortex2 music
+  and Arkos 2 effects (`FX_CHANNEL`) play on the CPC's AY, resident, as on a
+  48K ZX. The Arkos 2 player uses note periods for the CPC's 1 MHz AY
+  clock, so its songs sound at the ZX pitch (slides and vibrato come out
+  about 1.77 times wider); `tools/ay-music-check.sh <song.asm>` compares a
+  song's AY register writes on the CPC with the ZX ones. The Vortex2 player
+  scales its note periods for the 1 MHz clock when it starts a song, so
+  Vortex2 songs also sound at the ZX pitch (#385).
+- `DATASET`, `CODESET`: the CPC 464 has no banking, so it works as a ZX
+  48K: all screens are in one resident dataset, and whatever is given a
+  `CODESET` (`GAME_FUNCTION`, `CRUMB_TYPE`, `BINARY_DATA`) goes in the main
+  program.
+- `LOADING_SCREEN`: ZX only, the CPC loads no loading screen yet (task
+  8.2, #381); datagen warns when a CPC build has one. Leave it out of the
+  CPC build: its `WAIT_ANY_KEY` would wait at a blank screen (the `cpc464/`
+  overlay of `games/default_jsp` does).
+- `SINGLE_USE_BLOB`: SUBs run from the BASIC loader before the program is
+  loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
+  loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is
+  machine code for one machine, so the `cpc464/` overlay gives its own
+  source and its own `Game.gdata` with the CPC address, as
+  `games/sub_bufs_48` does. The rules: "SUBs on the CPC 464" in
+  [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
+
+What datagen rejects:
+
+- On every platform, a wrong value of a CPC setting: a `CPC_MODE` other
+  than `1_MONO`, `1` or `1_IMASK`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
+  26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
+  out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
+  `CPC_PNG_DATA`.
+- On every platform, a bad `CPC_SOUND_MAP` entry: an effect that is not one of
+  the built-in ones, or an event with no `SOUND`.
+- On a CPC platform: a `*_AREA` that does not fit on the CPC screen from
+  `CPC_SCREEN_POSITION`; `datagen.pl -p cpc464` (`make build-cpc464`) on a
+  game that declares `ZX_TARGET` instead of `PLATFORM`.
+- In `CPC_MODE 1`: a `CPC_PNG_DATA` colour that is not in the palette, and
+  a sprite pixel set in both `PIXELS` and `MASK`.
+
+Some problems show only when the program is linked: floats and `malloc`
+do not link (no maths library, no heap), and a program that grows past
+the RAM it may load into fails the build's memory map check
+([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
+
+### Per-platform overlays
+
+A game can have a `<game>/cpc464/` directory with `game_data/` and
+`game_src/` subdirectories. A CPC 464 build copies them over the game's own
+`game_data/` and `game_src/`: a file with the same path replaces the
+shared one, and a new file is added. Two ways to use them:
+
+- Add or change settings with a `PATCH_GAME_CONFIG` (or `PATCH_BTILE`,
+  `PATCH_SPRITE`, `PATCH_HERO`) file under `cpc464/game_data/patches/`, as
+  `games/minimal_jsp/cpc464/game_data/patches/game_config/cpc464.gdata`
+  adds `CPC_MODE 1_MONO`. See "Generalised PATCH directives" in
+  [DATAGEN.md](DATAGEN.md).
+- Replace a whole file. In `games/default_jsp`, the file
+  `cpc464/game_data/game_config/Game.gdata` is the shared `Game.gdata`
+  with `PLATFORM cpc464` instead of `zx128`, `CPC_MODE 1_MONO` added and
+  `LOADING_SCREEN` removed. A header can hold the ZX and CPC differences
+  of the game code: in the same game, `game_src/menu_controllers.h` has
+  the ZX joystick options of the menu, and
+  `cpc464/game_src/menu_controllers.h` the CPC ones.
+
+`make build PLATFORM=cpc464` on a game declared for ZX needs the
+`cpc464/game_data/` directory: an overlay with only `game_src/` is not
+enough.
+
+### Game code for both machines
+
+A game's own sources (menu, intro, end screens, custom functions) compile
+for both machines when they use only the engine's interfaces:
+
+- `#include "rage1/platform.h"` instead of `<arch/spectrum.h>`, for
+  `INK_*`, `PAPER_*` and `BRIGHT`.
+- `gfx_set_border( colour )` (`rage1/gfx.h`) instead of `zx_border()`.
+- The waits of `rage1/input.h`: `input_wait_key()`, `input_wait_nokey()`
+  and `input_pause( ms )`, instead of z88dk's `in_wait_key()`,
+  `in_wait_nokey()` and `in_pause()`.
+- Key names: `INPUT_KEY_0` to `INPUT_KEY_9`, `INPUT_KEY_A` to
+  `INPUT_KEY_Z`, `INPUT_KEY_SPACE` and `INPUT_KEY_ENTER` (the big Return
+  key on the CPC). Compare them with the value of `input_capture_scancode()`,
+  which waits for a key and returns it, or pass them to
+  `input_key_pressed()`. `input_inkey()` is gone; a menu reads its keys
+  with `input_capture_scancode()`, as the menus in `games/default` do.
+- `input_capture_scancode()` has its body in the engine on the CPC; on ZX
+  it is in `rage1/input_capture_scancode.h`, which one of the game's
+  sources must include (`games/default/game_src/kbd.c`). That header adds
+  nothing on the CPC, so the same source builds on both.
+- Controller types: `CTRL_TYPE_KEYBOARD` on both machines;
+  `CTRL_TYPE_KEMPSTON` and `CTRL_TYPE_SINCLAIR1` on ZX only;
+  `CTRL_TYPE_JOY1` and `CTRL_TYPE_JOY2`, the CPC's two joysticks, on CPC
+  only. A source that names a type its platform does not have does not
+  compile: keep the per-platform names in a header and replace it in the
+  overlay, as `menu_controllers.h` above.
+- Key redefinition: wait for the key to be released
+  (`input_wait_nokey()`) after each `input_capture_scancode()`. On the ZX
+  the beeper effect played after each key stops the game long enough; on
+  the CPC it does not.
+- Where code must differ, `features.h` has the platform:
+  `BUILD_FEATURE_PLATFORM_ZX48`, `BUILD_FEATURE_PLATFORM_ZX128`,
+  `BUILD_FEATURE_PLATFORM_CPC464` (with `BUILD_FEATURE_PLATFORM_CPC_FLAT`),
+  and `BUILD_FEATURE_CPC_MODE_1_MONO` or `BUILD_FEATURE_CPC_MODE_1`.
+- Sound effects with `audio_sfx_play( SOUND_<EVENT> )` (or its old name,
+  `audio_sfx_beeper_play()`): game code
+  that calls z88dk's `bit_beepfx()` directly does not build for the CPC.
+- No floats, no `malloc`, and no firmware calls: JSP's tables overwrite
+  the firmware's RAM ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
+
+The default keys are Q, A, O, P and Space on both machines, and the pause
+key is Y on both. A CPC game starts with the keyboard
+selected; a ZX game has no controller until its menu selects one.

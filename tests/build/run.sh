@@ -4,8 +4,15 @@
 # Builds every tier B configuration, one at a time in the shared build/
 # directory, and accounts its checks with tests/lib/testlib.sh:
 #
-#   <game>          native target: make build-<game>, for every games/<game>
+#   <game>          native target: make build-<game>, for every ZX game of
+#                   games/ (tb_zx_game; the CPC games of games/ are parked,
+#                   and skipped)
 #                   (mapgen also reports B-15: games/mapgen left unchanged)
+#   <game>@<platform>
+#                   the CPC builds of CPC_GAMES: make build
+#                   target_game=games/<game> PLATFORM=<platform> (the game
+#                   with its <platform>/ overlay; #348); buildcheck.pl gives
+#                   them B-02, B-20 and B-23 (link map against memory map F2, #367)
 #   <game>@release  minimal and default staged without the DEBUG_AREA line
 #   <game>@noweapon default (SP1) and default_jsp (JSP), 128K, staged without
 #                   the hero's BULLET line (D-52, #193: they must link)
@@ -50,7 +57,8 @@
 #                        missing build is CASE B-21-run@<tag> FAIL
 #
 # test-fast (TEST-PLAN.md §9) runs tier B in two parallel jobs, #251:
-#   PART=native          only the native-target builds of games/
+#   PART=native          only the native-target builds of games/ and the
+#                        CPC builds
 #   PART=variants        only the other runs (release, noweapon, template,
 #                        maxds, invalid, external, repro; with FULL=1 B-21)
 #   PART unset           every run, as above
@@ -70,6 +78,8 @@ RELEASE_GAMES="minimal default"
 NOWEAPON_GAMES="default default_jsp"
 REPRO_GAMES="minimal default"
 MAXDS_GAME=sub_bufs_128
+# CPC builds, <game>@<platform> (#348); T-cov-01 reads this line
+CPC_GAMES="minimal_jsp@cpc464 minimal_jsp_cpc_mode1@cpc464"
 
 tl_conf_load tests/build/test.conf
 
@@ -103,6 +113,13 @@ tb_build() {
     else
         echo "CASE B-01@$tag FAIL make exit $status, see $dir/build.log" >"$dir/build.cases"
     fi
+}
+
+# tb_zx_game <game>: games/<game> declares a ZX platform (PLATFORM zx48 or
+# zx128, or the legacy ZX_TARGET 48 or 128), as tools/detect-platform.sh reads it
+tb_zx_game() {
+    grep -qE '^[[:space:]]*(PLATFORM[[:space:]]+[zZ][xX](48|128)|ZX_TARGET[[:space:]]+(48|128))[[:space:]]*$' \
+        "games/$1"/game_data/game_config/*.gdata 2>/dev/null
 }
 
 # tb_account <tag>: accounts $RESULTS/<tag>/build.cases as run <tag>
@@ -535,10 +552,18 @@ fi
 
 if [ "$PART" != variants ]; then
     for game in $(ls -1 games); do
+        if ! tb_zx_game "$game"; then
+            echo "===== skip $game: not a ZX game (the CPC games of games/ are parked; CPC builds: CPC_GAMES)"
+            continue
+        fi
         if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
         tb_build "$game" make -s "build-$game"
         if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi
         tb_account "$game"
+    done
+    for b in $CPC_GAMES; do
+        tb_build "$b" make -s build target_game="games/${b%@*}" PLATFORM="${b#*@}"
+        tb_account "$b"
     done
 fi
 
@@ -595,16 +620,16 @@ tb_account maxds
 rm -rf "$RESULTS/invalid"
 mkdir -p "$RESULTS/invalid"
 : >"$RESULTS/invalid/build.cases"
-tb_invalid B-03@engine minimal 's/^([[:space:]]*ZX_TARGET[[:space:]]+48)$/\1\n\tSPRITE_ENGINE\tFOO/' build \
+tb_invalid B-03@engine minimal 's/^([[:space:]]*PLATFORM[[:space:]]+zx48)$/\1\n\tSPRITE_ENGINE\tFOO/' build \
     "SPRITE_ENGINE: .*must be 'SP1' or 'JSP'"
-tb_invalid B-03@tracker48 vortex2 's/^([[:space:]]*ZX_TARGET[[:space:]]+)128$/\148/' build \
-    'TRACKER: must be used together with ZX_TARGET = 128'
-tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*ZX_TARGET[[:space:]]+)128$/\148/' build \
+tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\148/' build \
     'SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games'
-tb_invalid B-03@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' build \
-    'ZX_TARGET must be configured'
-tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*ZX_TARGET[[:space:]]/d' data \
-    'Game Config: ZX_TARGET not defined, it must be set to 48 or 128'
+tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' build \
+    'does not declare a PLATFORM \(or legacy ZX_TARGET\) directive'
+tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' data \
+    'Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 \(or ZX_TARGET to 48 or 128\)'
+tb_invalid B-03@cpc6128 minimal 's/^([[:space:]]*PLATFORM[[:space:]]+)zx48$/\1cpc6128/' build \
+    "platform cpc6128 \(CPC 6128 with banking\) is not supported yet: banked CPC builds come in phase 5"
 tb_account invalid
 
 tb_external

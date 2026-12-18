@@ -67,3 +67,19 @@ following rules must be followed:
 
 - You can use then this macro name to be defined in the source for compiling
   the affected function or not.
+
+## Platform macros
+
+Datagen writes the platform of the build into `features.h`, so engine and
+game code can tell the machines apart:
+
+| `PLATFORM` | Macros |
+|---|---|
+| `zx48` | `BUILD_FEATURE_PLATFORM_ZX48`, `BUILD_FEATURE_ZX_TARGET_48`, `BUILD_FEATURE_INPUT_BACKEND_ZX` |
+| `zx128` | `BUILD_FEATURE_PLATFORM_ZX128`, `BUILD_FEATURE_ZX_TARGET_128`, `BUILD_FEATURE_INPUT_BACKEND_ZX` |
+| `cpc464` | `BUILD_FEATURE_PLATFORM_CPC464`, `BUILD_FEATURE_PLATFORM_CPC_FLAT`, `BUILD_FEATURE_INPUT_BACKEND_CPC`, and `BUILD_FEATURE_CPC_MODE_1_MONO`, `BUILD_FEATURE_CPC_MODE_1` or `BUILD_FEATURE_CPC_MODE_1_IMASK` |
+| `cpc6128` | `BUILD_FEATURE_PLATFORM_CPC6128`, `BUILD_FEATURE_PLATFORM_CPC_BANKED`, `BUILD_FEATURE_INPUT_BACKEND_CPC`, and the `CPC_MODE` macro (banking not supported yet) |
+
+The `CPC_*` macros are written only on a CPC platform. Prefer the engine's
+interfaces to `#ifdef`s in game code: see "Game code for both machines" in
+[USAGE-OVERVIEW.md](USAGE-OVERVIEW.md).

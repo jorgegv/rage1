@@ -8,10 +8,11 @@
 // 
 ////////////////////////////////////////////////////////////////////////////////
 
-#include <input.h>
+#include "rage1/input.h"
 
 #include "features.h"
 
+#include "rage1/audio.h"
 #include "rage1/memory.h"
 #include "rage1/interrupts.h"
 #include "rage1/controller.h"
@@ -46,6 +47,9 @@ void init_program(void) {
    codeset_assets = &all_codeset_assets;
 #endif
 
+// B7 step 9.3: init_banked_code() only matters when engine code runs BANKED.
+// The cpc-banked first-runnable build keeps the engine resident, so this stays
+// ZX-128-only (re-widened when banked engine code lands; DC3-A). ZX128 byte-id.
 #ifdef BUILD_FEATURE_ZX_TARGET_128
    // this must be called after datasets have been initialized
    init_banked_code();
@@ -63,10 +67,13 @@ void init_program(void) {
    init_bullets();
 #endif
 
+// B7 step 9.3: this ZX-128 beeper init is ZX-specific; on CPC the beeper SFX is
+// the inline no-op stub and cpc-flat never calls it, so keep cpc-banked aligned
+// with cpc-flat (no call). Stays ZX-128-only. ZX128 byte-identical.
 #ifdef BUILD_FEATURE_ZX_TARGET_128
    // this one is only needed when compiling for 128
    // for 48 mode the beepr gets initialized by regular BSS init code
-   init_beeper();
+   audio_sfx_beeper_init();
 #endif
 
 #ifdef	BUILD_FEATURE_CUSTOM_CHARSET
@@ -76,11 +83,11 @@ void init_program(void) {
 #ifdef BUILD_FEATURE_GAME_TIME
    init_timer();
 #endif
-#ifdef BUILD_FEATURE_TRACKER
-   init_tracker();
+#ifdef BUILD_FEATURE_AUDIO_MUSIC
+   audio_music_init();
 #endif
-#ifdef BUILD_FEATURE_TRACKER_SOUNDFX
-   init_tracker_sound_effects();
+#ifdef BUILD_FEATURE_AUDIO_SFX_TRACKER
+   audio_sfx_tracker_init();
 #endif
 
    // this must be called last
@@ -90,8 +97,8 @@ void init_program(void) {
 void main(void)
 {
 #ifdef BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY
-   in_wait_key();
-   in_wait_nokey();
+   input_wait_key();
+   input_wait_nokey();
 #endif
 
    init_program();

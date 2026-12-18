@@ -13,23 +13,33 @@ Run these from the repository root, always with `LANG=C`:
 
 | Command | Runs |
 |---|---|
-| `make test` | tiers B (native targets) + T + U (primary targets) + I |
+| `make test` | tiers B (native targets) + T + U (primary targets, ZX and CPC) + I + C |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (nightly), with the P-03 and P-04 reports |
 | `make test-build [FULL=1]` | tier B, build tests (`tests/build/run.sh`) |
 | `make test-tools` | tier T, tool tests (`prove -r tests/tools`) |
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, subsystem programs (`tests/lib/run-units.sh`) |
+| `make test-cpc-units [ONLY=prog,...] [FULL=1]` | tier U on the CPC, programs under `z88dk-ticks` (`tests/lib/run-cpc-units.sh`, TEST-PLAN.md §6a) |
 | `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |
+| `make test-cpc [ONLY=...]` | tier C, CPC games in Caprice32 (`tests/cpc/run.sh`, TEST-PLAN.md §7a) |
 | `make test-perf [ONLY=game,...]` | tier P, performance (`tests/perf/run.sh`: P-01, P-02, P-06; budgets in `tests/perf/budgets.txt`, made with the pinned container's toolchain: on a build of another toolchain, such as the host's, a P-01 figure over budget is `SKIP`, not `FAIL` (#265); figures in `tests/results/perf/report.txt`; with `PROFILE=1` also the P-03 per-function profile, `tests/results/perf/profile.txt`) |
 | `make test-coverage` | P-04 report (`tests/perf/coverage.pl`): engine functions never executed in the tier U and I runs made with `JNEXT_COVERAGE=1`, in `tests/results/coverage/report.txt` |
 | `make test-soak [ONLY=game,...]` | tier P, P-05 random-input soak on every game (`tests/soak/run.sh`) |
 | `make test-update-refs ONLY=...` | regenerates the reference files of the named tests |
+
+Tier B also builds the CPC games listed in `CPC_GAMES` of
+`tests/build/run.sh` (rows `<game>@<platform>`, no emulator). Every CPC
+game of `games/` is built by `make all-test-builds-cpc`, which `make test`
+does not run.
 
 A tier whose runner does not exist yet prints `NOT IMPLEMENTED` and fails.
 `make test` runs every tier even when one fails, then lists the tiers that
 failed. Run output goes to `tests/results/`, which is gitignored.
 
 Tiers U, I and P need JNEXT and an SD-card image (`$JNEXT`, `$JNEXT_SD_CARD`;
-see TEST-PLAN.md §3.4).
+see TEST-PLAN.md §3.4); tier U on the CPC needs only z88dk's `z88dk-ticks`
+(`$TICKS`). Tier C needs Caprice32 (`$CAP32DIR`, default
+`~/src/cpc/caprice32`), Xvfb and xdotool; it runs Caprice32 on its own display
+(`$CAP32_DISPLAY`, default `:94`), never on the user's screen.
 `BUILD_ONLY=1 make test-units|test-integration|test-perf` only builds (for the pinned
 container) and `NOBUILD=1` then runs those builds in JNEXT without building;
 the CI job `test-emu` (`.github/workflows/test-emu.yaml`) works so, and
@@ -49,8 +59,9 @@ forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
   (set `JNEXT_SD_SHA256` to it). The image is never committed.
 - Build container the references are made with: `zxjogv/rage1-z88dk`
   pinned by digest
-  `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`
-  (Fedora 40, perl 5.38), as in `.github/workflows/test-fast.yaml`.
+  `sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07`
+  (the `:test` image: Fedora 45, perl 5.44, z88dk 2.4
+  `v23854-4d530b6eb7-20261218`; #417), as in `.github/workflows/test-fast.yaml`.
   The host's z88dk builds different tapes (TEST-PLAN.md §9). To run the
   CI commands locally in it (the image has no rsync, which `make new-game`
   needs, so install it first as the workflow does):
@@ -150,6 +161,18 @@ line (a bash syntax error in it stops the runner with bash's own message).
   accounts each variant@target; everything of a run is in
   `tests/results/<program>/<variant>@<target>/` (`build.log`, `build.cases`,
   `test.jds.out`, `run.log`, `magic.out`, `jnext.out`, captures).
+- **Tier U on the CPC:** add the case to the program under
+  `tests/cpcunits/<program>/` (test IDs `UC-<program>-nn`) and list it in
+  `CASES_<variant>`; `tests/cpcunits/gfx/` is the example. The layout is a
+  tier U program's without `test.jds`: the guest decides every verdict,
+  and the program ends at `rt_done()`. Targets are `cpc464:mono` and
+  `cpc464:m1` (CPC_MODE `1_MONO` and `1`), staged by `tests/lib/stage.sh`
+  on `tests/units/common/`. Each program lists its run case
+  `UC-<program>-00`. A screen hash case (`rt_hash()`) has its reference in
+  `ref/<id>@<variant>@<target>.hash`, written by `LANG=C make
+  test-update-refs ONLY=<id>`. Everything of a run is in
+  `tests/results/cpcunits/<program>/<variant>@<target>/` (`build.log`,
+  `ticks.bin`, `ticks.map`, `ram.bin`, `magic.out`, `*.cases`).
 - **Tier I:** add `tests/integration/<game>-<scenario>/` (test ID
   `I-<game>-<scenario>`) with `test.conf`, `test.jds` and `ref/`; start
   `test.jds` with `#include "tier-i.jds"` (fixed rand seed, `EV` event
@@ -162,13 +185,26 @@ line (a bash syntax error in it stops the runner with bash's own message).
   ```
   podman run --rm --userns=keep-id --security-opt label=disable \
       -v $PWD:$PWD -v <main repo>/.git:<main repo>/.git:ro -w $PWD \
-      docker.io/zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027 \
+      docker.io/zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07 \
       bash -c 'BUILD_ONLY=1 ONLY=I-<game>-<scenario> tests/lib/run-integration.sh'
   NOBUILD=1 LANG=C make test-update-refs ONLY=I-<game>-<scenario>
   ```
   (`<main repo>/.git` only when `$PWD` is a git worktree; checked with
   podman, docker untested.) Then look at the run's PNG next to the `.scr`
   before committing.
+- **Tier C:** add `tests/cpc/<game>-<platform>-<scenario>/` (test ID
+  `C-<game>-<platform>-<scenario>`) with a `test.conf` (`GAME`, `PLATFORM`,
+  `FRAMES`, a multiple of 50 and at least 100, `CASES="<ID> <ID>.scr"`, and
+  optionally `MAKEVARS`, more make variables for its build, and `KEYS`,
+  keys typed at given frames, `"F:TEXT ..."` with `F` a multiple of 50,
+  increasing from step to step and at most `FRAMES` - 50, and `TEXT`
+  lower-case letters and digits; `C-minimal_jsp-cpc464-boot` is the
+  example, `C-default_jsp-cpc464-start` one with `KEYS`; consecutive scenarios of one
+  game, platform and `MAKEVARS` share one build), then make its reference with
+  `LANG=C make test-update-refs ONLY=<ID>` (a host build: Caprice32 is not in
+  the container) and look at `ref/<ID>.png` before committing. The
+  reference is the screen state of a Caprice32 snapshot (`.cpcscr`,
+  `tests/lib/cpcscr.pl`); the PNG is only for people.
 - Shell runners source `tests/lib/testlib.sh` and use its functions:
   `tl_conf_load`, `tl_conf_pairs`, `tl_conf_cases`, `tl_xfail_issue`,
   `tl_account <variant> <target> <jnext-exit|-> <run-dir> [extra CASE files...]`,

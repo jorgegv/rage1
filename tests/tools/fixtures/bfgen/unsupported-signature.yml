@@ -2,6 +2,11 @@
 # in engine/include/rage1/memory.h (a16_a16_r8 was the example signature of
 # doc/BANKED-FUNCTIONS.md until #250).  The test also runs it with the signature
 # replaced by each supported one and by other unsupported ones.
+# banking.zx128.swap_window: the table ORG (the tool warns without it)
+banking:
+  zx128:
+    swap_window: 0xC000
+
 build:
   generated_dir: 'build/generated'
   banked_functions:

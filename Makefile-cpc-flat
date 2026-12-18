@@ -1,0 +1,384 @@
+################################################################################
+##
+## RAGE1 - Retro Adventure Game Engine, release 1
+## (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+##
+## This code is published under a GNU GPL license version 3 or later.  See
+## LICENSE file in the distribution for details.
+##
+################################################################################
+##
+## Makefile-cpc-flat — CPC464/664 flat (no-banking) build
+##
+## Modelled on Makefile-zx48. Key differences:
+##   - ZCC_TARGET=+cpc  (not +zx)
+##   - No ZX BASIC loader (AMSDOS header embedded by zcc -create-app)
+##   - No TAP packaging: produces .cpc, .dsk, .cdt instead
+##   - No bank, dataset, or codeset machinery (cpc-flat = flat 64 KB)
+##   - Section check uses mmap-cpc-flat.inc
+##
+## IMPORTANT — the bootable .dsk is built with the single-step
+## `zcc -create-app -subtype=dsk` path, NOT a separate `appmake +cpc --disk`
+## call. `appmake +cpc --disk` emits a malformed ~2.7 KB stub that Caprice32
+## reports as "disc missing"; only the integrated `zcc -create-app` driver
+## produces a valid ~194 KB Extended-CPC-DSK that boots. The raw .cpc AMSDOS
+## single-file image (~2.7 KB: AMSDOS header + payload — small by design) is
+## produced with `appmake +cpc -b <linked-bin>` (no --disk).
+##
+## A game builds with the whole RAGE1 engine on JSP v0.4.0 (#338, #369;
+## every CPC game has JSP, #405).
+##
+################################################################################
+
+.SILENT:
+
+MYMAKE			= $(MAKE) -s -f Makefile-cpc-flat
+ZPRAGMA_INC		= zpragma-cpc-flat.inc
+
+# T2-1: CPC z88dk target
+ZCC_TARGET		= +cpc
+
+# The memory map (F2 since #367; F1, #340): etc/rage1-config.yml, memory_map.cpc-flat.  The
+# stack starts where JSP's tables do (external/jsp/doc/CPC-USAGE.md §4, §8):
+# JSP v0.4.0 packs them for the built mode, and Makefile.common sets
+# JSP_REGISTER_SP to their start for the game's CPC_MODE (#369, #374)
+MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc-flat"}{$$ARGV[0]} // die "memory_map.cpc-flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
+# The code origin is crt_org_code (map F2, 0x0200, #367) unless the make
+# command line gives CPC_CRT_ORG_CODE: CPC_CRT_ORG_CODE=0x1200 builds map F1
+MM_CRT_ORG_CODE		:= $(or $(CPC_CRT_ORG_CODE),$(shell $(MM_CPC_FLAT) crt_org_code))
+# #393: the code starts at 0x0040 at the lowest: 0x0000-0x003F holds the Z80
+# restart vectors, and init_interrupts() writes the IM1 jump at 0x0038
+CPC_CRT_ORG_CODE_MIN	= 0x0040
+ifneq ($(shell [ $$(( $(MM_CRT_ORG_CODE) )) -ge $$(( $(CPC_CRT_ORG_CODE_MIN) )) ] 2>/dev/null && echo ok),ok)
+$(error the code origin $(MM_CRT_ORG_CODE) (CPC_CRT_ORG_CODE) is below $(CPC_CRT_ORG_CODE_MIN), or not a number: the program would overwrite the Z80 restart vectors and the interrupt jump at 0x0038)
+endif
+MM_STACK_SIZE		:= $(shell $(MM_CPC_FLAT) stack_size)
+MM_LOAD_LIMIT		:= $(shell $(MM_CPC_FLAT) load_limit)
+
+# CPC-flat builds produce a single memory image; no TAP/bank list.
+CPC_NAME		= game
+CPC_FILE		= $(CPC_NAME).cpc
+DSK_FILE		= $(CPC_NAME).dsk
+CDT_FILE		= $(CPC_NAME).cdt
+
+-include Makefile.common
+
+# ---- Override Makefile.common vars that don't apply to CPC-flat ----
+# On CPC-flat there are no banking, datasets or codesets.  SUBs (#364): the
+# SUB_BINS of Makefile.common, built as on ZX; no tape blocks
+BANK_BINS		=
+BANK_TAPS		=
+SUB_TAPS		=
+
+# cpc-flat base source set: game_src + build/generated only (the full engine
+# link set below replaces it).  Override CSRC/ASMSRC/OBJS accordingly.
+CSRC			= $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
+ASMSRC			= $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
+
+# ---- Phase R4: real CPC gfx HAL link set -------------------------------
+# A CPC game that opts in (CPC_LINK_ENGINE_GFX=1)
+# links the REAL RAGE1 gfx HAL: the generic gfx.c/screen.c, the active CPC
+# backend gfx_jsp.c (gfx_sp1.c compiles to an EMPTY TU under jsp), and the
+# translated CPC HW-I/O asm primitives under engine/src/cpc/.  This is the
+# minimal engine subset needed to RENDER statically (R4); the full engine
+# main loop / datasets / banking stay OUT (deferred to G8/B6).  The game then
+# supplies its OWN main() in game_src (so engine/src/main.c is NOT pulled).
+CPC_ENGINE_GFX_CSRC	= $(ENGINE_DIR)/src/gfx.c \
+			  $(ENGINE_DIR)/src/gfx_sp1.c \
+			  $(ENGINE_DIR)/src/gfx_jsp.c \
+			  $(ENGINE_DIR)/src/screen.c
+CPC_ENGINE_GFX_ASMSRC	= $(wildcard $(ENGINE_DIR)/src/cpc/*.asm)
+# Pre-baked CPC asset sources live in a game_src/assets/ subdir (not matched by
+# the top-level $(GAME_SRC_DIR)/*.c wildcard) — pull them in explicitly.
+CPC_ASSET_CSRC		= $(wildcard $(GAME_SRC_DIR)/assets/*.c)
+
+ifeq ($(CPC_LINK_ENGINE_GFX),1)
+CSRC			+= $(CPC_ENGINE_GFX_CSRC) $(CPC_ASSET_CSRC)
+ASMSRC			+= $(CPC_ENGINE_GFX_ASMSRC)
+# -I game_src so a game's own "assets/sprite.h" resolves; -I the assets dir for
+# any game-supplied pre-baked asset headers.
+CPC_EXTRA_INC		= -I$(GAME_SRC_DIR) -I$(GAME_SRC_DIR)/assets
+endif
+
+# ---- Phase G8: full RAGE1 ENGINE LOOP link set (cpc-flat) --------------
+# Every cpc-flat game links the WHOLE RAGE1 engine so the interrupt-driven
+# game loop runs on real CPC hardware (gfx.md Phase G8).  This is the
+# cpc-flat analogue of the zx48 link set (Makefile-zx48 adds
+# BANKED_CODE_SRC_COMMON to a flat, no-banking build): engine/src/*.{c,asm}
+# + the platform-neutral banked_code/common game loop sources + generated +
+# game_src.  The game supplies NO main() — the
+# engine's engine/src/main.c entry is pulled.
+#
+# One banked_code/common source is ZX-only and EXCLUDED on cpc-flat:
+#   - audio_zx_beeper.c : ZX beeper (bit_beepfx); the CPC has no beeper backend.
+#       The engine's audio_sfx_beeper_*() calls resolve to AU4's inline CPC
+#       shims in rage1/audio_cpc_ay.h, so no .c body is needed.
+# bullet.c (weapon/bullet logic) IS included: it is fully guarded by
+# #ifdef BUILD_FEATURE_HERO_HAS_WEAPON, so it compiles to an empty TU for
+# no-weapon games (minimal_audio_cpc) and provides bullet_add /
+# bullet_animate_and_move_all for games with a weapon (minimal_cpc clone of
+# minimal_jsp — R9).
+# (cpc6128 / cpc-banked relocates these into real banks — Phase T3/B6.)
+# engine/src/*.c, MINUS nothing (the ZX-only bodies self-#ifdef out under +cpc).
+# engine/src/*.asm MINUS 00asmdata.asm: that file hand-places the timekeeping /
+# asset / interrupt globals in the ZX-only `code_crt_common` low-memory section,
+# which the +cpc CRT does not map (the linker would silently drop it at $0000,
+# colliding with the CPC restart + 0x0038 IM1 vectors).  On cpc-flat those
+# globals have no low-memory constraint and are defined as plain C BSS in
+# engine/src/cpc/asmdata_cpc.c instead (pulled in via engine/src/cpc/*.c below).
+CPC_ENGINE_FULL_CSRC	= $(wildcard $(ENGINE_DIR)/src/*.c) \
+			  $(wildcard $(ENGINE_DIR)/src/cpc/*.c)
+CPC_ENGINE_FULL_ASMSRC	= $(filter-out %/00asmdata.asm, \
+			    $(wildcard $(ENGINE_DIR)/src/*.asm))
+CPC_BANKED_COMMON_CSRC	= $(filter-out %/audio_zx_beeper.c, \
+			    $(wildcard $(BANKED_CODE_DIR_COMMON)/*.c))
+CPC_BANKED_COMMON_ASMSRC = $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm)
+# #360: the Vortex2 bindings and player (an empty object without a vortex2
+# TRACKER); the rest of the ZX tracker code is engine/src/audio_cpc_ay_arkos2.c
+# on the CPC
+CPC_AUDIO_CSRC		= $(BANKED_CODE_DIR_AUDIO)/audio_zx_ay_vortex2.c
+
+# CSRC/ASMSRC are REASSIGNED (=) here, which drops the JSP library sources that
+# Makefile.common added to CSRC/ASMSRC for GFX_BACKEND=jsp — so pull them back
+# in via $(JSP_CSRC)/$(JSP_ASMSRC) (empty unless the backend is jsp). With the
+# jsp backend the active gfx body is gfx_jsp.c (gfx_sp1.c compiles to an empty
+# TU); the engine/src/cpc/*.asm HW-I/O primitives (mode/palette/keyboard) are
+# still linked via $(CPC_ENGINE_GFX_ASMSRC). README §5.13 / cpc-renderer R6.
+CSRC			= $(CPC_ENGINE_FULL_CSRC) $(CPC_BANKED_COMMON_CSRC) $(CPC_AUDIO_CSRC) $(JSP_CSRC) \
+			  $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
+ASMSRC			= $(CPC_ENGINE_FULL_ASMSRC) $(CPC_BANKED_COMMON_ASMSRC) \
+			  $(CPC_ENGINE_GFX_ASMSRC) $(JSP_ASMSRC) \
+			  $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
+CPC_EXTRA_INC		= -I$(GAME_SRC_DIR)
+
+OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
+
+# Override CFLAGS: +cpc uses the default clib (NOT -clib=sdcc_iy, which is
+# ZX-specific). -SO2 instead of -SO3 for CPC (R2 PoC value). The pragma
+# include points to zpragma-cpc-flat.inc (EIDI, firmware ISR...); the code
+# origin comes from the memory map with -pragma-define. At
+# Phase T2 it deliberately does NOT set __MMAP=-1 — see the long note in
+# zpragma-cpc-flat.inc (the +cpc CRT pre-defines __MMAP=0 and rejects the
+# override). The +cpc CRT's built-in section layout is used.
+# $(JSP_CPC_CFLAGS) (from Makefile.common) carries the JSP CPC build flags
+# (JSP_TARGET_CPC + the CPC_MODE flag + JSP_CELL_MODEL_PIXEL to C and asm, the
+# asm include root, and REGISTER_SP); empty unless GFX_BACKEND=jsp on +cpc.
+# JSP_REGISTRY_CFLAGS: the sprite registry size of the game (#313), which
+# Makefile.common adds to its own CFLAGS, replaced here.
+JSP_REGISTRY_CFLAGS	= $(if $(JSP_REGISTRY_SIZE),-DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE))
+CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) -pragma-define:CRT_ORG_CODE=$(MM_CRT_ORG_CODE) $(INC) $(CPC_EXTRA_INC) $(JSP_CPC_CFLAGS) $(JSP_REGISTRY_CFLAGS) $(DEBUG_FLAGS)
+
+# The custom mmap file for section-check
+CPC_MMAP_INC		= mmap-cpc-flat.inc
+
+# ---- Phase G7: engine compile-test path --------------------------------
+# G7-4: type-check the WHOLE RAGE1 engine (engine/src/*.c) under +cpc against
+# the live JSP gfx backend.  This is COMPILE-ONLY — we drive each .c to a
+# .o (via Makefile.common's generic `%.o: %.c` rule) and deliberately do NOT
+# link.  Linkage may fail at G7 and that is explicitly acceptable (gfx.md
+# Phase G7 phase-exit); the goal is C-level type-checking of the engine
+# sources against the active backend.  Used by `make build-00cpc-compile-test`.
+#
+# The gfx_sp1.c backend body self-#ifdef out under jsp (it compiles to an
+# empty translation unit), so only gfx_jsp.c carries a body — exactly one
+# gfx backend is active, matching the ZX selection model.
+ENGINE_COMPILE_TEST_CSRC	= $(wildcard $(ENGINE_DIR)/src/*.c) \
+				  $(wildcard $(GENERATED_DIR)/*.c) \
+				  $(wildcard $(GAME_SRC_DIR)/*.c)
+ENGINE_COMPILE_TEST_OBJS	= $(ENGINE_COMPILE_TEST_CSRC:.c=.o)
+
+# NOTE: section-check-cpc / final-cpc carry the '-cpc' suffix so they do NOT
+# override the same-named targets already defined in Makefile.common (which is
+# -included above). Reusing the bare names produced 7x "overriding recipe for
+# target" GNU Make warnings on every build.
+.PHONY: build main loader asmloader cpc dsk cdt final-cpc section-check-cpc compile-test ticks
+
+build:
+	$(MYMAKE) jsp-check
+	$(MYMAKE) subs
+	$(MYMAKE) loader
+	$(MYMAKE) asmloader
+	$(MYMAKE) dsk
+	$(MYMAKE) cpc
+	$(MYMAKE) cdt
+	$(MYMAKE) sub-dsk
+	$(MYMAKE) section-check-cpc
+	echo "Build completed SUCCESSFULLY (cpc-flat)"
+
+# G7-4: compile-only engine type-check (no link).  Compiles every engine/src/*.c
+# (plus generated + game_src) to .o under +cpc with the live JSP backend.
+# Exits 0 if all sources type-check; linkage is intentionally NOT attempted.
+compile-test: $(ENGINE_COMPILE_TEST_OBJS)
+	echo "Engine compile-test (cpc-flat / JSP backend) SUCCESSFUL — all engine/src/*.c type-checked under +cpc (no link)."
+
+##
+## CPC artifacts — built single-step with `zcc -create-app`.
+##
+## We do NOT pre-link a separate main.bin and then run `appmake --disk`:
+## that two-step path emits a ~2.7 KB malformed DSK stub. The integrated
+## `zcc -create-app -subtype=dsk` driver links AND packages in one pass,
+## producing a valid bootable Extended-CPC-DSK (~194 KB). It also writes
+## a main.map alongside the binary, consumed by section-check.
+##
+## zcc -create-app -subtype=dsk -> $(DSK_FILE) (disc image, Caprice32-loadable)
+## cp $(CPC_NAME)                  -> $(CPC_FILE) (raw AMSDOS .cpc image)
+##
+
+# Source list passed to zcc in one shot (CSRC/ASMSRC overridden above to
+# exclude the ZX-specific engine/src/*).
+CPC_SRC			= $(CSRC) $(ASMSRC)
+
+# z88dk 2.2/2.3 (the CI image) or 2.4 and later (#388): 2.2/2.3 name their
+# classic CRT pieces crt/classic/*.asm, 2.4 crt/classic/*.inc
+Z88DK_ROOT		= $(abspath $(or $(ZCCCFG),$(dir $(realpath $(shell command -v zcc)))../lib/config/)../..)
+Z88DK_CLASSIC_ASM	= $(wildcard $(Z88DK_ROOT)/lib/crt/classic/crt_section.asm)
+
+# z88dk 2.2/2.3: the classic startup library (z80_crt0.lib) holds the IY
+# variants of zsdcc's helpers (___sdcc_enter_ix, ____sdcc_4_push_hlix...),
+# but zsdcc keeps its frame pointer in IX: the first function that sets its
+# frame through ___sdcc_enter_ix returns to a wrong address.  There, link
+# first a library of the IX variants, assembled from z88dk's own sources
+# with __SDCC_IX, as 2.4's z80_crt0.lib has them (#388).  The library and
+# its objects go under $(GENERATED_DIR), which make clean removes; nothing
+# is written into the z88dk install.  z80asm 2.3 writes each object at
+# <-O dir>/<source path as given>, and does not create that directory.
+SDCC_IX_DIR		= $(GENERATED_DIR)/sdcc_ix
+SDCC_IX_SRC_DIR		= $(Z88DK_ROOT)/libsrc/_DEVELOPMENT/l/sdcc
+SDCC_IX_LIB		= $(SDCC_IX_DIR)/sdcc_ix.lib
+SDCC_IX_DEP		= $(if $(Z88DK_CLASSIC_ASM),$(SDCC_IX_LIB))
+SDCC_IX_LDFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-L$(abspath $(SDCC_IX_DIR)) -lsdcc_ix)
+
+$(SDCC_IX_LIB):
+	echo "Assembling $@ (zsdcc's IX helpers, z88dk 2.2/2.3)..."
+	mkdir -p $(SDCC_IX_DIR)/obj$(SDCC_IX_SRC_DIR)
+	z88dk-z80asm -mz80 -D__SDCC_IX -I$(Z88DK_ROOT)/libsrc -O$(SDCC_IX_DIR)/obj -x$@ \
+		$(shell grep -l __SDCC_IX $(SDCC_IX_SRC_DIR)/*.asm)
+
+dsk: $(DSK_FILE)
+
+# Single-step build+link+package. zcc writes the linked binary as
+# $(CPC_NAME) (no extension) plus $(CPC_NAME).dsk and a $(CPC_NAME).map.
+$(DSK_FILE): $(CPC_SRC) $(SDCC_IX_DEP)
+	echo "Building + packaging $(DSK_FILE) (cpc-flat disc image)..."
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) \
+		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC)
+	cp $(CPC_NAME) $(MAIN_BIN)
+	cp $(CPC_NAME).map main.map
+
+# The raw .cpc AMSDOS image is the already-linked $(CPC_NAME), which
+# zcc -create-app -subtype=dsk leaves with its AMSDOS header (the MAIN of
+# the disc): copied as is, so it has exactly one header (#392; appmake
+# added a second one, and the program loaded 128 bytes off).  Depends on
+# the .dsk step having produced the linked binary.
+cpc: $(CPC_FILE)
+
+$(CPC_FILE): $(DSK_FILE)
+	echo "Packaging $(CPC_FILE) (cpc-flat AMSDOS image)..."
+	cp $(CPC_NAME) $(CPC_FILE)
+
+main: $(DSK_FILE)
+
+# The CPC tier U programs (#366, doc/testing/TEST-PLAN.md §6a): the same
+# sources and flags as $(DSK_FILE), linked with the z88dk-ticks startup
+# instead of z88dk's CPC one, into ticks.bin and ticks.map (no disc image)
+TICKS_CRT0		= tests/lib/cpc/ticks_crt0.asm
+TICKS_CFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-pragma-define:TICKS_CRT_CLASSIC_ASM=1)
+
+ticks: $(CPC_SRC) $(SDCC_IX_DEP)
+	echo "Linking ticks.bin (cpc-flat, z88dk-ticks startup)..."
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(TICKS_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC)
+
+##
+## ASM loader (T2-4/T2-5): loadertool.pl emits asmloader.asm from the
+## engine/loader-cpc-flat/ template; we then assemble it with zcc +cpc.
+## On cpc-flat this is a trivial stub (no banks; a game with SUBs boots from
+## the BASIC loader loadertool also writes, see sub-dsk); it is emitted for
+## toolchain symmetry and as a hook for the future pre-main boot sequence.
+##
+
+loader:
+	echo "Creating CPC loader stub..."
+	./tools/loadertool.pl --platform=cpc-flat -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER)
+
+asmloader: $(ASMLOADER_BIN)
+
+$(ASMLOADER_BIN):
+	echo "Assembling CPC loader stub..."
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --no-crt $(ASMLOADER_SRC) -o $(ASMLOADER_BIN)
+
+##
+## SUBs (#364, doc/SINGLE-USE-BLOBS.md): each built by its own Makefile
+## (game_src/sub_<name>/, target sub_bin), as on ZX.  A game with SUBs boots
+## from the BASIC loader loadertool writes: sub-dsk replaces the disc with
+## one holding GAME (that loader, ASCII), MAIN (the main binary) and the
+## SUBs, SUB<n>.BIN with AMSDOS headers, as loadertool lists them in
+## $(CPC_SUB_LIST).  MAIN is $(CPC_NAME), which zcc -create-app
+## -subtype=dsk leaves with its AMSDOS header ($(CPC_FILE) is a copy of
+## it).  The .cpc and .cdt images stay the main binary alone.
+##
+
+CPC_SUB_LIST		= $(GENERATED_DIR_ASMLOADER)/subs.txt
+CPC_SUB_DISC_DIR	= $(GENERATED_DIR)/cpcdisc
+
+subs: $(SUB_BINS)
+
+sub_%.bin:
+	echo "Compiling SUB $@ ..."
+	mv $(GAME_SRC_DIR)/sub_$* $(GENERATED_DIR_SUBS)/sub_$*.src
+	$(MAKE) -s -C $(GENERATED_DIR_SUBS)/sub_$*.src
+	cp $(GENERATED_DIR_SUBS)/sub_$*.src/sub.bin  $(GENERATED_DIR)/sub_$*.bin
+
+sub-dsk:
+	if [ -s $(CPC_SUB_LIST) ]; then \
+		echo "Packaging $(DSK_FILE) with the BASIC loader and the SUBs (cpc-flat)..." ; \
+		rm -rf $(CPC_SUB_DISC_DIR) && mkdir -p $(CPC_SUB_DISC_DIR) && \
+		cp $(GENERATED_DIR_ASMLOADER)/loader.bas $(CPC_SUB_DISC_DIR)/GAME && \
+		cp $(CPC_NAME) $(CPC_SUB_DISC_DIR)/MAIN && \
+		files="--add-file $(CPC_SUB_DISC_DIR)/MAIN" && \
+		while read name org file; do \
+			$(APPMAKE) --org $$org -b $(GENERATED_DIR)/sub_$$name.bin -o $(CPC_SUB_DISC_DIR)/$$file || exit 1 ; \
+			files="$$files --add-file $(CPC_SUB_DISC_DIR)/$$file" ; \
+		done < $(CPC_SUB_LIST) && \
+		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
+			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) ; \
+	fi
+
+# .cdt (tape image) via 2cdt (T2-8/T2-9).  2cdt turns the AMSDOS header of
+# $(CPC_FILE) into the tape header (type, load and execution addresses) and
+# writes the program after it as the data (#392).  -n blanks the image, -r
+# names the file GAME on the tape
+cdt: $(CDT_FILE)
+
+$(CDT_FILE): $(CPC_FILE)
+	echo "Packaging $(CDT_FILE) (cpc-flat)..."
+	if command -v 2cdt >/dev/null 2>&1; then \
+		2cdt -n -r GAME $(CPC_FILE) $(CDT_FILE); \
+	else \
+		echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)"; \
+	fi
+
+# The 'final-cpc' target is a no-op alias for the CPC build shape (the ZX
+# 'final: $(FINAL_TAP)' in Makefile.common does not apply on cpc-flat).
+# On CPC-flat the 'dsk' step is the equivalent of 'final'. Suffixed with
+# '-cpc' to avoid overriding Makefile.common's 'final:' target.
+final-cpc: dsk
+
+##
+## section-check-cpc: the link map against the memory map (#340).  The
+## program (__head .. __BSS_END_tail, the image AMSDOS loads) must start at
+## crt_org_code, end below load_limit and leave stack_size bytes below the
+## stack top, REGISTER_SP in the map; JSP's tables (_jsp_ftt, _jsp_dtt,
+## _jsp_btt, _jsp_rottbl) must be in the map and not below it: every CPC
+## game has JSP (#405).  Suffixed with '-cpc' to avoid overriding
+## Makefile.common's 'section-check:' target.
+##
+
+section-check-cpc:
+	echo "Checking the link map against the cpc-flat memory map (code from $(MM_CRT_ORG_CODE))..."
+	./tools/check-cpc-flat-map.sh main.map $(MM_CRT_ORG_CODE) $(MM_STACK_SIZE) $(MM_LOAD_LIMIT)
+
+##
+## CRT_ORG_CODE exposed for appmake and 2cdt
+##
+
+CRT_ORG_CODE		= $(MM_CRT_ORG_CODE)

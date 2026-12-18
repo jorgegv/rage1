@@ -42,13 +42,34 @@
     unsigned char _rage1_heap[ MALLOC_HEAP_SIZE ];
 #endif
 
+// CPC (#340): no heap.  The heap is for SP1's sprites; JSP takes them from
+// its pool and nothing else in RAGE1 allocates.  z88dk's classic CPC startup
+// makes none either (CLIB_MALLOC_HEAP_SIZE is 0 and CRT_STACK_SIZE is not
+// set, zpragma-cpc-flat.inc).  Its heap limit 0xA600 and floating point
+// accumulator 0xA680 are fixed addresses, inside the program image or JSP's
+// data block depending on the mode and the program size, and its floats call
+// the firmware, which JSP's block overwrites: a CPC game must not use malloc
+// nor floats.  Both fail to link (#369: no heap, so no _heap; no maths
+// library, so no ___fs* routines).
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) || \
+    defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
+    #define RAGE1_NO_HEAP
+#endif
+
 // memory initialization
+#ifndef RAGE1_NO_HEAP
 unsigned char *_malloc_heap;
+#endif
 void init_memory(void) {
+#ifndef RAGE1_NO_HEAP
     _malloc_heap = MALLOC_HEAP_START;
     heap_init( MALLOC_HEAP_START, MALLOC_HEAP_SIZE );
+#endif
 
-#ifdef BUILD_FEATURE_ZX_TARGET_128
+// B7 step 9.2: widen to the canonical banked-platform predicate so cpc-banked
+// also initialises the current-bank state (matches memory_switch_bank()'s guard
+// in 00bswitch.c). Byte-identical on ZX; compiled out on ZX48/cpc-flat.
+#if defined( BUILD_FEATURE_PLATFORM_ZX128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
     // initial memory bank
     memory_current_memory_bank = 0;
 #endif

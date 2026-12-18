@@ -25,16 +25,29 @@
 //     gfx_sprite_t       - opaque handle to a hardware sprite
 //     gfx_rect_t         - rectangle (row, col, width, height)
 //     gfx_print_ctx_t    - print-string context
+//     gfx_attr_t         - attribute byte (inert on CPC, see §2.1)
+//     gfx_xpos_t         - integer screen X pixel coord (uint8_t on ZX, uint16_t on CPC/Layer-2)
+//     gfx_ypos_t         - integer screen Y pixel coord (uint8_t on ZX, uint16_t on CPC/Layer-2)
+//     gfx_tile_id_t      - tile/glyph identifier passed to gfx_tile_put/gfx_tile_register
+//                          (uint16_t on ZX: UDG code <256 or tile address; cache index on CPC)
 //
 //   Constants (as #defines):
 //     GFX_CLEAR_TILE     - flag: clear tiles in a rect
 //     GFX_CLEAR_COLOUR   - flag: clear colour in a rect
 //     GFX_PSS_INVALIDATE - flag: invalidate on print
 //     GFX_PRINT_CTX_INIT(area, attr) - static initializer for print ctx
+//     GFX_SCREEN_COLS    - screen width  in character cells (ZX: 32)
+//     GFX_SCREEN_ROWS    - screen height in character cells (ZX: 24)
+//     GFX_BLACK .. GFX_WHITE - colour indices 0-7 (ZX INK_* numeric values)
+//     GFX_ATTR(ink, paper, bright, flash) - attribute byte from its fields
+//     GFX_DEFAULT_BG_ATTR - the game's background attribute (DEFAULT_BG_ATTR)
+//     GFX_PARK_ROW, GFX_PARK_COL - backend-internal cell where
+//                          gfx_sprite_park() moves a sprite
 //
 //   Macros (mapping to library functions):
 //     gfx_invalidate(rect)
 //     gfx_update()
+//     gfx_set_border(color)
 //     gfx_sprite_destroy(s)
 //     gfx_sprite_set_threshold(s, xt, yt)
 //     gfx_sprite_move_pixel(s, clip, frame, x, y)
@@ -43,8 +56,8 @@
 //     gfx_sprite_get_col(s)
 //     gfx_sprite_get_width(s)
 //     gfx_sprite_get_height(s)
-//     gfx_tile_put(row, col, attr, tile)
-//     gfx_tile_register(index, graphic)
+//     gfx_tile_put(row, col, attr, tile)      - tile is a gfx_tile_id_t
+//     gfx_tile_register(index, graphic)       - index is a gfx_tile_id_t
 //     gfx_clear_rect(rect, attr, ch, flags)
 //     gfx_print_set_pos(ctx, row, col)
 //     gfx_print_set_clip(ctx, rect)
@@ -121,10 +134,11 @@
 //   U-gfx-09.
 //
 // A NULL frame hides the sprite: RAGE1 moves a sprite with a NULL frame
-//   only to take it off the screen (sprite_move_offscreen(), to
-//   OFF_SCREEN_ROW / OFF_SCREEN_COLUMN), and on both backends it is then
-//   not visible.  Backend difference: SP1 moves the sprite to the given
-//   position, keeping its last frame (so a NULL frame at a visible
+//   only to take it off the screen (gfx_sprite_park(), and its alias
+//   sprite_move_offscreen(), to GFX_PARK_ROW / GFX_PARK_COL: row 24,
+//   column 0 on ZX), and on both backends it is then not visible.
+//   Backend difference: SP1 moves the sprite to the given position,
+//   keeping its last frame (so a NULL frame at a visible
 //   position would show it there), JSP hides it wherever the position
 //   is and keeps its old position.  Tested by U-gfx-09 (hidden after
 //   sprite_move_offscreen()).
@@ -140,6 +154,7 @@
 //   more than the graphic (cols + 1, rows + 1); JSP gives the graphic's
 //   size (cols, rows).  Code that needs the graphic size must not use
 //   them, or must compute it per backend (#ifdef
+//   BUILD_FEATURE_GFX_BACKEND_SP1 / _JSP, or their aliases
 //   BUILD_FEATURE_SPRITE_ENGINE_SP1 / _JSP); the engine does not use them
 //   (D-19, #234).  Tested by U-gfx-07 (each backend's value).
 //
@@ -167,6 +182,18 @@
 //   gfx_update().  gfx_update(): draws every pending change (tiles,
 //   attributes, sprite moves) on the screen.
 //
+// gfx_sprite_park( s ): the same as gfx_sprite_move_cell( s,
+//   &full_screen, NULL, GFX_PARK_ROW, GFX_PARK_COL ): hides the sprite (see
+//   a NULL frame above).  One out-of-line function for all backends (body
+//   in sprite.c).  Tested by U-gfx-09 (through sprite_move_offscreen()).
+//
+// gfx_set_border( color ): sets the border to colour color (0-7; ZX:
+//   zx_border()).  Not tested in tier U.
+//
+// Colours.  GFX_ATTR( ink, paper, bright, flash ) and GFX_BLACK ..
+//   GFX_WHITE build the ZX attribute byte that gfx_attr_t holds and the
+//   attr / color arguments above take.
+//
 // Printing.  GFX_PRINT_CTX_INIT( area, attr ) makes a print context over
 //   rect area with attribute attr.  The position (gfx_print_set_pos) is
 //   relative to the context's rect (gfx_print_set_clip changes it), and
@@ -192,22 +219,26 @@
 /////////////////////////////////////////////////////////////////////
 
 // Include the backend-specific header
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_SP1
+#ifdef BUILD_FEATURE_GFX_BACKEND_SP1
     #include "rage1/gfx_sp1.h"
 #endif
 
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_ALT
+#ifdef BUILD_FEATURE_GFX_BACKEND_ALT
     #include "rage1/gfx_alt.h"
 #endif
 
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
+#ifdef BUILD_FEATURE_GFX_BACKEND_JSP
     #include "rage1/gfx_jsp.h"
 #endif
 
 // Real functions (multi-step, backend-specific body in .c files)
-void gfx_init( uint8_t bg_attr, uint8_t bg_char );
+void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char );
 gfx_sprite_t *gfx_sprite_create( uint8_t rows, uint8_t cols );
-void gfx_sprite_set_color( gfx_sprite_t *s, uint8_t color );
+void gfx_sprite_set_color( gfx_sprite_t *s, gfx_attr_t color );
+// Park a sprite off-screen (Phase G5 — gfx.md §G5-4).  Single out-of-line
+// __z88dk_fastcall function (body in sprite.c) so every callsite emits one call;
+// each backend parks at its own GFX_PARK_ROW / GFX_PARK_COL.
+void gfx_sprite_park( gfx_sprite_t *s ) __z88dk_fastcall;
 
 // global initialization
 void init_gfx( void );

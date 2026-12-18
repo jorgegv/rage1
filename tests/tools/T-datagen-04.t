@@ -146,8 +146,6 @@ my @cases = (
         qr/TRACKER: .*FX_VOLUME must be in range 0-16/, [ $GC, 7 ] ],
     [ 'range-tracker-type', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=foo', song( $_[0] ) ) },
         qr/TRACKER: TYPE is mandatory, must be one of arkos2,vortex2/ ],
-    [ 'range-tracker-48k', sub { gc( $_[0], 'TRACKER TYPE=arkos2', song( $_[0] ) ) },
-        qr/TRACKER: must be used together with ZX_TARGET = 128/ ],
     [ 'range-color-mode', sub { gc( $_[0], 'COLOR MODE=SEPIA' ) },
         qr/COLOR: parameter MODE must be one of MONO, FULL/ ],
     [ 'range-charset-range', sub { gc( $_[0], 'CUSTOM_CHARSET FILE=game_data/f.ch8 RANGE=a-b' ) },
@@ -160,7 +158,7 @@ my @cases = (
 
     # missing mandatory values
     [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
-        qr/Game Config: ZX_TARGET not defined, it must be set to 48 or 128/ ],
+        qr/Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 \(or ZX_TARGET to 48 or 128\)/ ],
     [ 'missing-btile-rows', sub { edit_file( $_[0], 'btiles/Block.gdata', qr/^\tROWS\t1\n/m, '' ) },
         qr/Btile 'Block' has no ROWS/ ],
     [ 'missing-btile-pixels-count', sub { edit_file( $_[0], 'btiles/Block.gdata', qr/^\tPIXELS\t.*\n/m, '' ) },

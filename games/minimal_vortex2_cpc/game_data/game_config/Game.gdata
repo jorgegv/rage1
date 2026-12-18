@@ -1,0 +1,26 @@
+// minimal_vortex2_cpc (#360): games/minimal_audio_cpc with a Vortex2 tracker
+// (the songs of games/vortex2) instead of Arkos2, so the Vortex2 PT3 player
+// is built for the CPC (PSG through the 8255 PPI) and ticked by the 50 Hz
+// ISR. Vortex2 has no sound effects, so no TRACKER_FXTABLE and no FX rule.
+//
+// MONO mode (README §5.9): inline PIXELS/MASK graphics, exactly like
+// games/minimal_audio_cpc; no datagen CPC PNG asset conversion.
+BEGIN_GAME_CONFIG
+	NAME		MinimalVortex2Cpc
+	PLATFORM	cpc464
+	// mono, as before CPC_MODE 1 became the default (#403)
+	CPC_MODE	1_MONO
+	GFX_BACKEND	JSP
+	COLOR		MODE=MONO GAMEAREA_ATTR=INK_WHITE|PAPER_BLACK
+	DEFAULT_BG_ATTR	INK_WHITE | PAPER_BLACK
+	SCREEN		INITIAL=Screen01
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=23 RIGHT=38
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+
+	// Vortex2 tracker: the PT3 songs of games/vortex2. The CPC PSG runs at
+	// 1 MHz and the songs are made for the 1.7734 MHz ZX AY: the player
+	// scales its note periods for the CPC (#385; doc/DATAGEN.md, TRACKER).
+	TRACKER		TYPE=vortex2 IN_GAME_SONG=game_song
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/music1.pt3
+	TRACKER_SONG	NAME=menu_song FILE=game_data/music/music2.pt3
+END_GAME_CONFIG

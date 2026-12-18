@@ -7,22 +7,32 @@
 # tier U staging or datagen failure.
 #
 # (a) BUILD_FEATURE_* referenced in engine/ (*.c, *.h, *.asm, *.inc) that no
-#     tier U features.h defines (allow-list: SPRITE_ENGINE_ALT).  Every
+#     tier U features.h, and no features.h of a CPC build of tier B, defines
+#     (allow-list: GFX_BACKEND_ALT, and the CPC features no CPC build makes
+#     yet, @ALLOW_CPC; a name followed by
+#     { or *, as in a comment's BUILD_FEATURE_PLATFORM_ZX{48,128}, is a
+#     pattern, not a macro).  Every
 #     program x variant x target of tests/units/*/test.conf (VARIANTS, the
 #     full matrix) is staged with tests/lib/stage.sh into a temporary
 #     directory and datagen runs there as "make config data" would run it
 #     (same file order, -t <target>; no build, and the shared build/ is never
-#     touched, so this test can run concurrently with a build).
-# (b) keywords: extracted from the regexes datagen.pl's read_input_data
-#     matches $line against ($line =~ /^KEYWORD/, /^(A|B|...)/, also written
-#     m/.../, m{...}, m!...!), keyed by the parser state (block) they are in:
-#     NONE, BTILE, SPRITE, SCREEN, HERO, GAME_CONFIG, RULE.  Any other
-#     ^KEYWORD match in datagen.pl (another variable, a helper sub, outside a
-#     parser state) is an error unless it matches $check / $action (flow
-#     names: part (c)), so a keyword read some new way is never missed
-#     silently.  Options are listed by hand in keywords.txt (datagen parses
-#     them generically).  Fails on: keywords missing from keywords.txt,
-#     keyword entries datagen no longer has, entries without an owner
+#     touched, so this test can run concurrently with a build).  The CPC
+#     builds are tier B's CPC_GAMES (<game>@<platform>, read from
+#     tests/build/run.sh): games/<game> with its <platform>/ overlay, staged
+#     as "make config PLATFORM=<platform>" does, and datagen run as "make
+#     data-<platform>" runs it (-p <platform>).
+# (b) keywords: extracted from the regexes datagen's read_input_data
+#     (lib/RAGE/Datagen/Parser.pm) matches $line against ($line =~
+#     /^KEYWORD/, /^(A|B|...)/, also written m/.../, m{...}, m!...!),
+#     keyed by the parser state (block) they are in: NONE, BTILE, SPRITE,
+#     SCREEN, HERO, GAME_CONFIG, CPC_COLOR_MAP, RULE.  Any other ^KEYWORD
+#     match in tools/datagen.pl or lib/RAGE/Datagen/*.pm (another variable,
+#     a helper sub, outside a parser state) is an error unless it matches
+#     $check / $action (flow names: part (c)), so a keyword read some new
+#     way is never missed silently.  Options are listed by hand in
+#     keywords.txt (datagen parses them generically).  Fails on: keywords
+#     missing from keywords.txt, keyword entries datagen no longer has,
+#     entries without an owner
 #     (UNOWNED), and entries that appear in no tier U .gdata (staged, as
 #     built), no tier T fixture (tests/tools/fixtures/**/*.gdata) and no
 #     .gdata the owning tier T test feeds datagen (the T-datagen tests write
@@ -49,7 +59,13 @@ use Test::More;
 
 my $root     = abs_path( "$FindBin::Bin/../.." );
 my $keywords = "$root/tests/coverage/keywords.txt";
-my @ALLOW    = qw( SPRITE_ENGINE_ALT );
+# CPC features that no CPC build of tier B makes yet (#348): the AY audio
+# backends need a CPC game with a TRACKER (sound on CPC: plan phase 4, #358;
+# datagen's part is T-datagen-21-audio), the 6128 platform features a
+# cpc6128 build (plan phase 5)
+my @ALLOW_CPC = qw( AUDIO_MUSIC_BACKEND_CPC_AY AUDIO_SFX_BACKEND_CPC_AY
+    PLATFORM_CPC6128 PLATFORM_CPC_BANKED );
+my @ALLOW    = ( qw( GFX_BACKEND_ALT ), @ALLOW_CPC );
 
 sub slurp_lines {
     my $f = shift;
@@ -90,7 +106,11 @@ sub gdata_scan {
             $seen->{"$state $kw $_"} = 1 for $rest =~ /(?:^|\s)([A-Z][A-Z0-9_]*)=/g;
         }
         if ( $state eq 'NONE' ) {
-            if ( $kw =~ /^BEGIN_(\w+)$/ ) { $state = $1 } elsif ( $kw eq 'PATCH_SCREEN' ) { $state = 'SCREEN' }
+            if ( $kw =~ /^(?:BEGIN|PATCH)_(\w+)$/ ) { $state = $1 }
+        } elsif ( $state eq 'GAME_CONFIG' and $kw eq 'BEGIN_CPC_COLOR_MAP' ) {
+            $state = 'CPC_COLOR_MAP';	# the one block inside another
+        } elsif ( $state eq 'CPC_COLOR_MAP' and $kw eq 'END_CPC_COLOR_MAP' ) {
+            $state = 'GAME_CONFIG';
         } elsif ( $kw =~ /^END_/ ) {
             $state = 'NONE';
         }
@@ -116,9 +136,14 @@ sub var_regexes {
 sub anchors { my $n = () = $_[0] =~ /\^(?:\\s[*+?]?)?\(?[A-Z][A-Z0-9_]/g; return $n }
 
 my ( %dg_kw, @dg_errors );
-{
-    my ( $in, $seen, $state, $n ) = ( 0, 0, undef, 0 );
-    for my $l ( slurp_lines( "$root/tools/datagen.pl" ) ) {
+my $seen = 0;
+# datagen's code: tools/datagen.pl and its modules, lib/RAGE/Datagen/*.pm
+# (read_input_data is in Parser.pm; ColorTokens.pm and CpcColours.pm match
+# colour value tokens, FG_*/BG_* and INK_*/PAPER_*, not gdata lines)
+for my $file ( "$root/tools/datagen.pl", grep { !m{/(ColorTokens|CpcColours)\.pm$} } find_files( "$root/lib/RAGE/Datagen", qr/\.pm$/ ) ) {
+    my $name = $file =~ s{^\Q$root\E/}{}r;
+    my ( $in, $state, $n ) = ( 0, undef, 0 );
+    for my $l ( slurp_lines( $file ) ) {
         $n++;
         next if $l =~ /^\s*#/;
         if ( $l =~ /^sub read_input_data\b/ ) { ( $in, $seen ) = ( 1, 1 ) } elsif ( $l =~ /^}/ ) { $in = 0 }
@@ -128,18 +153,20 @@ my ( %dg_kw, @dg_errors );
             for my $re ( var_regexes( $l, 'line' ) ) {
                 if ( $re =~ /^\^(?:\(([A-Z][A-Z0-9_]*(?:\|[A-Z][A-Z0-9_]*)*)\)|([A-Z][A-Z0-9_]*))(?:\\s|\$)/ ) {
                     $dg_kw{"$state $_"} = 1 for split( /\|/, $1 // $2 );
+                } elsif ( $state eq 'CPC_COLOR_MAP' and $re =~ /^\^\(\\w\+\)/ ) {
+                    # the block's entry lines, "<colour> FW=<n>": data, not a keyword
                 } else {
-                    push @dg_errors, "datagen.pl:$n: no keyword in line regex /$re/";
+                    push @dg_errors, "$name:$n: no keyword in line regex /$re/";
                 }
                 $classified += anchors( $re );
             }
         }
         $classified += anchors( $_ ) for var_regexes( $l, 'check' ), var_regexes( $l, 'action' );	# flow names: (c)
-        push @dg_errors, "datagen.pl:$n: ^KEYWORD match not classified (not \$line =~ /^KEYWORD/ in a parser state of read_input_data): $l"
+        push @dg_errors, "$name:$n: ^KEYWORD match not classified (not \$line =~ /^KEYWORD/ in a parser state of read_input_data): $l"
             if anchors( $l ) > $classified;
     }
-    push @dg_errors, 'datagen.pl: no sub read_input_data' unless $seen;
 }
+push @dg_errors, 'datagen: no sub read_input_data' unless $seen;
 ok( !@dg_errors && keys( %dg_kw ) > 50, sprintf( 'datagen.pl: %d keywords extracted from its line regexes', scalar( keys %dg_kw ) ) )
     or diag( join( "\n", @dg_errors ) );
 
@@ -229,11 +256,46 @@ for my $prog ( @programs ) {
     }
 }
 
+######## CPC builds of tier B: stage and run datagen as make config / data-<platform>
+
+my ( $cpc_line ) = grep { /^CPC_GAMES=/ } slurp_lines( "$root/tests/build/run.sh" );
+my @cpc_builds = defined( $cpc_line ) ? ( $cpc_line =~ /^CPC_GAMES="([^"]*)"/ ? split( ' ', $1 ) : () ) : ();
+ok( scalar( @cpc_builds ), 'tier B CPC builds (CPC_GAMES in tests/build/run.sh): ' . join( ' ', @cpc_builds ) );
+for my $b ( @cpc_builds ) {
+    my ( $game, $platform ) = split( /@/, $b );
+    my $dir = "$tmp/cpc-$game-$platform";
+    my $src = "$root/games/$game";
+    my $ok = defined( $platform ) && -d "$src/game_data";
+    if ( $ok ) {
+        system( 'mkdir', '-p', "$dir/build/game_data", "$dir/build/game_src",
+            map { "$dir/build/generated/$_" } qw( datasets codesets banked/128 banked/common asmloader subs ) );
+        for my $from ( "$src/game_data", ( -d "$src/$platform/game_data" ? "$src/$platform/game_data" : () ) ) {
+            system( 'cp', '-r', "$from/.", "$dir/build/game_data/" ) == 0 or $ok = 0;
+        }
+    }
+    if ( !$ok ) { fail( "CPC $b: staged" ); next; }
+    my @files;
+    for my $d ( qw( game_config btiles sprites map heroes flow
+                    patches/map patches/flow patches/game_config patches/btiles patches/sprites patches/heroes ) ) {
+        push @files, map { s/^\Q$dir\E\///r } sort glob( "$dir/build/game_data/$d/*.gdata" );
+    }
+    my $st = system( "cd '$dir' && '$^X' '$root/tools/datagen.pl' -p $platform -d build/generated @files >datagen.log 2>&1" );
+    my @feat = map { /^#define BUILD_FEATURE_(\w+)$/ ? $1 : () }
+        ( -f "$dir/build/generated/features.h" ? slurp_lines( "$dir/build/generated/features.h" ) : () );
+    if ( $st != 0 or !grep { $_ eq 'PLATFORM_' . uc( $platform ) } @feat ) {
+        fail( "CPC $b: datagen" );
+        diag( join( "\n", slurp_lines( "$dir/datagen.log" ) ) );
+        next;
+    }
+    pass( "CPC $b: staged, datagen ok" );
+    $u_feat{ $_ } = 1 for @feat;
+}
+
 ######## (a) features
 
 my %eng_feat;
 for my $f ( grep { !/\.c\.asm$/ } find_files( "$root/engine", qr/\.(c|h|asm|inc)$/ ) ) {
-    $eng_feat{ $_ } = 1 for map { /\bBUILD_FEATURE_(\w+)/g } slurp_lines( $f );
+    $eng_feat{ $_ } = 1 for map { /\bBUILD_FEATURE_(\w+)\b(?![{*])/g } slurp_lines( $f );
 }
 ok( keys( %eng_feat ) > 20, sprintf( 'engine/: %d BUILD_FEATURE_* referenced', scalar( keys %eng_feat ) ) );
 delete @eng_feat{ @ALLOW };

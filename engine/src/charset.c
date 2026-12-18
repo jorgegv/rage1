@@ -10,7 +10,9 @@
 
 // charset.c
 
-#include <arch/spectrum.h>
+// G7: ZX arch include routed through the platform shim (byte-identical on ZX,
+// compiles under +cpc — see rage1/platform.h).
+#include "rage1/platform.h"
 
 #include "rage1/gfx.h"
 #include "rage1/charset.h"
@@ -28,7 +30,11 @@ void init_custom_charset( void ) {
     uint16_t i = CUSTOM_CHARSET_MIN_CHAR;	// 16-bit: with uint8_t, i <= 255 never ends
     while( i <= CUSTOM_CHARSET_MAX_CHAR ) {
         gfx_tile_register( i, &custom_charset[ offset ] );
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
+        offset += 16;	// CPC mode 1: 16-byte glyphs, 2 bpp (#353)
+#else
         offset += 8;
+#endif
         i++;
     }
 }

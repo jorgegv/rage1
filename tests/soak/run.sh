@@ -11,7 +11,8 @@
 
 # tests/soak/run.sh - P-05 random-input soak runner (doc/testing/TEST-PLAN.md §8)
 #
-# For every game of games/ (or ONLY=game,...): builds it as shipped, or reuses
+# For every ZX game of games/ (the CPC games are skipped until epic #120
+# phase 2; or ONLY=game,...): builds it as shipped, or reuses
 # its tier I build cache (tests/lib/run-integration.sh, sourced: same cache,
 # same key, same BUILD_ONLY/NOBUILD), generates the input from the seed of
 # tests/soak/test.conf (tests/soak/gen-input.pl) and the game's limits from its
@@ -147,6 +148,10 @@ if [ -n "$SOAK_ONLY" ]; then
 else
     for d in games/*/; do
         d=${d%/}
+        if [ -z "$(ti_target "$d")" ]; then
+            echo "===== skip ${d#games/}: not a ZX game (CPC builds are parked until epic #120 phase 2)"
+            continue
+        fi
         games+=("${d#games/}")
     done
 fi

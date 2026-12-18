@@ -27,14 +27,15 @@
 // move *p by d (!= 0), but never past the bounds lo = b[0] / hi = b[1]
 // (b points to xmin or ymin: needs xmin,xmax / ymin,ymax adjacent in
 // struct enemy_movement_data_s); the distance to the bound is compared,
-// so the position never wraps near 0/255
-static void linear_step( uint8_t *p, uint8_t *b, int8_t d ) {
+// so the position never wraps near 0/255 (pos_int_t: uint8_t on ZX,
+// uint16_t on CPC, the type of the position integer part and the bounds)
+static void linear_step( pos_int_t *p, pos_int_t *b, int8_t d ) {
     if ( d < 0 ) {
-        if ( ( uint8_t ) ( *p - b[0] ) <= ( uint8_t ) -d ) {
+        if ( ( pos_int_t ) ( *p - b[0] ) <= ( pos_int_t ) -d ) {
             *p = b[0];
             return;
         }
-    } else if ( ( uint8_t ) ( b[1] - *p ) <= ( uint8_t ) d ) {
+    } else if ( ( pos_int_t ) ( b[1] - *p ) <= ( pos_int_t ) d ) {
         *p = b[1];
         return;
     }
