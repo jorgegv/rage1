@@ -1557,7 +1557,7 @@ As built (#207): the `USER_GAME_LOOP` hook ends with a `HALT`, in the
 lockstep model of `damage` (§6.5), so one iteration is one movement tick on
 both toolchains. Before, U-collision-02 took "the hero's position did not
 change in one iteration" as "walked past the enemy without a hit" once the
-position passed 120. With the CI container's z88dk (v22110, correct
+position passed 120. With the CI container's z88dk (v22110, before #417; correct
 `RUN_ONLY_ONCE_PER_FRAME`) the base@48:sp1 and base@128:sp1 loops run about
 13 iterations per hero step, so the walk down stopped at y 122, before the
 hit at 126 (`check=20 got=0 want=1`); the host z88dk (v23854) moved the
@@ -2005,7 +2005,7 @@ code (about 5 KB) is close to the 128K limit: the home code must keep
 the engine's low-memory symbols below 0xC000 (B-16a), which is why the
 oracle's self-checks are a table and the fire steps share one press
 routine. `always@128:sp1` puts `sprite_free` at 0xBE39 with the host's
-z88dk (v23854) and at 0xBEF9 with the CI container's (v22110), 263 bytes
+z88dk (v23854) and at 0xBEF9 with the CI container's (v22110, before #417), 263 bytes
 below the limit; the verdicts are the same with both toolchains (before
 #199, `U-bullet-01-frame` was SKIP #199 on the host).
 
@@ -3566,8 +3566,8 @@ copy them). The run, with no wait on game state:
   the averages are 1.02 (`default_jsp`, whose iterations already took
   about 3 frames) to 13 times the old ones while the worst is
   unchanged. The figures depended on D-54: **the budgets come from the CI
-  container's builds** (z88dk v22110; JNEXT 1.5.1 and 1.5.0 give the same
-  figures), and a build whose **D-54 probe** shows the miscompile reports
+  container's builds** (z88dk v22110, JNEXT 1.5.1 and 1.5.0 giving the same
+  figures; since #417 z88dk v23854, run in JNEXT 1.5.0), and a build whose **D-54 probe** shows the miscompile reports
   `P-01 FAIL` (a regression of the #199 engine workaround; before #199 the
   host's builds reported `P-01 SKIP #199`) with its figures. The probe, on the
   game's own code (no guest code can be added to a shipped game): at every
@@ -3626,8 +3626,9 @@ copy them). The run, with no wait on game state:
   fail with no engine change. The build's toolchain is the zcc version line
   that tier I's build cache records (`tests/results/integration/<game>/toolchain`,
   passed to `check.pl --toolchain`); `budgets.txt` names the budgets' own
-  (`toolchain v22110-51889e5300-20240428`, the line's last word). When the
-  two differ, a figure over the threshold reports `P-01 SKIP not judged,
+  (`toolchain v23854-4d530b6eb7-20261218` since #417, the line's last word;
+  the hosts' z88dk 2.4 prints `v23854-4d530b6eb7-20251005`, so it is not
+  the budgets' toolchain). When the two differ, a figure over the threshold reports `P-01 SKIP not judged,
   toolchain <v> is not the budgets' <v> (#265): over 15 %: …` with the
   figures, and does not fail the run; every other P-01 FAIL (busy loop,
   D-54 probe, no budget) still fails. Builds of the budgets' toolchain (CI,
@@ -3764,7 +3765,7 @@ fail.
 
 Seed 1, 30 000 frames, on 2026-12-06: every game passes all five cases on
 the host toolchain (z88dk v23854: 65 PASS, 12 688 s wall) and on the CI
-container's builds run with `NOBUILD=1` (v22110: 65 PASS, 12 029 s), with
+container's builds run with `NOBUILD=1` (v22110, before #417: 65 PASS, 12 029 s), with
 identical verdicts. No defect found. `blobs`, `crumbs`, `default`,
 `default_jsp`, `get_weapon`, `monochrome` and `vortex2` played 2 to 11
 games each, ended by game over; `damage_mode`, `mapgen`, `minimal`,
@@ -3951,6 +3952,11 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   `build-z88dk-docker.yaml` pushes `:latest` on every Dockerfile change, so
   a rebuilt image is a new toolchain: moving the pin is a deliberate change
   made together with the reference files.
+  Moved 2026-12-18 (#416, #417): `docker/Dockerfile` now starts
+  `FROM fedora:45` with z88dk 2.4 (v23854, as on the hosts), the workflow
+  pushes `:build` and `:test`, and `test-fast`, `test-emu` and `test-full`
+  pin `:test` at
+  `sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07`.
 - **`test-fast` as built** (task 15): one job in the pinned container,
   triggered by `push` and `pull_request` on all branches (a PR from a branch
   of the repository therefore runs it twice) and `workflow_dispatch`; steps
@@ -3999,7 +4005,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   triggered like `test-fast` (`push` and `pull_request` on all branches,
   `workflow_dispatch`), `permissions: contents: read`. Two jobs, as in
   the spike, because the builds and JNEXT cannot share an environment: the
-  pinned container is Fedora 40, for which JNEXT has no package, and the
+  pinned container is Fedora 40 (Fedora 45 since #417), for which JNEXT has no package, and the
   `ubuntu-24.04` host where the pinned `.deb` installs has no z88dk (and
   references need container builds anyway).
   - `build-units` and `build-integration` (#215), two parallel jobs, each
@@ -4048,7 +4054,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   artifacts). It grows by about 50–90 s per tier U program on its primary
   targets and per tier I game, in line with the estimate above (about
   40 min at 23 tier U and 13 tier I builds); not yet measured on CI.
-  The container's z88dk (v22110) miscompiles `U-collision-05`'s
+  The container's z88dk before #417 (v22110) miscompiles `U-collision-05`'s
   expected-value expression `( p << 8 ) | ( p / 8 )` (the shifted byte is
   overwritten before it is stored); the host's v23854 does not. Fixed in
   the test with a `(uint8_t)` cast on `p / 8` (#145).

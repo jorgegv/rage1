@@ -5,7 +5,7 @@
 # Separate jobs, as in the spike: the games are built in the rage1-z88dk container
 # pinned by digest (the reference files are made from its builds), and run in
 # JNEXT on the ubuntu-24.04 runner host, where the pinned JNEXT .deb installs
-# (the container is Fedora 40, for which there is no JNEXT package). Two
+# (the container is Fedora 45, for which there is no JNEXT package). Two
 # build jobs run in parallel, one per tier, with BUILD_ONLY=1 (#215: one job
 # for both was near its time limit); each passes its tests/results/ to the
 # JNEXT job, which runs both tiers with NOBUILD=1.
@@ -49,7 +49,7 @@ jobs:
     timeout-minutes: 60
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
     steps:
 
       - name: Checkout RAGE1 repo
@@ -79,7 +79,7 @@ jobs:
     timeout-minutes: 60
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
     steps:
 
       - name: Checkout RAGE1 repo
