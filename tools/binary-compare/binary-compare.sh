@@ -42,7 +42,8 @@
 # section sizes, object section bytes, relocations, symbols, linked library
 # modules), and one line per game on stdout:
 #   <game>: IDENTICAL            every .bin (any case), .tap, .dsk, .cpc and
-#                                .cdt the same (#410)
+#                                .cdt the same (#410), and the CPC disc
+#                                files GAME, MAIN and GAME.B<n> (#428)
 #   <game>: DIFFERS <files>      the binaries that differ
 #   <game>: BUILD FAILED ...     see out/{ref,tree}/<game>/build.log
 # Exit status: 0 if all games are identical, 1 if any differs or fails.
