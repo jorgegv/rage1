@@ -234,8 +234,7 @@ data-cpc464:
 	$(DATAGEN) -p cpc464 -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
 
 # CPC6128 (cpc-banked) forced build target, symmetric with build-cpc464:
-# Makefile-cpc-banked, memory map S (#408).  It links the game's own main()
-# with the engine's banking core, not the whole engine (plan phase 5)
+# Makefile-cpc-banked, memory map S (#408): the whole engine and JSP (#412)
 build-cpc6128:
 	$(MYMAKE) clean
 	$(MYMAKE) PLATFORM=cpc6128 config
@@ -366,9 +365,9 @@ build-minimal_vortex2_cpc:
 build-minimal_jsp_cpc_mode1:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode1
 
-# cpc-banked-test (#408, #378): the banked smoke test of the CPC 6128 build,
-# memory map S: one banked dataset, one codeset, its own main(); it runs on
-# an emulated 6128 (tier C, C-cpc-banked-test-cpc6128-boot)
+# cpc-banked-test (#408, #378, #412): the banked test game of the CPC 6128
+# build, memory map S: two banked datasets, one codeset; it runs on an
+# emulated 6128 (tier C, C-cpc-banked-test-cpc6128-*)
 build-cpc-banked-test:
 	$(MYMAKE) build-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-banked-test
 

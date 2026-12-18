@@ -12,15 +12,17 @@
 //
 // Memory map S (doc/MULTIPLATFORM-PLAN.md section 5.2, #408):
 //   0x0000-0x003F  restart vectors; 0x0038 = the IM 1 handler's jump
-//   0x0040-0x3FFF  dataset buffer, stack (down from 0x4000)
+//   0x0040-0x3FFF  dataset buffer, stack, JSP's tables (at the top)
 //   0x4000-0x7FFF  screen, and the window the banks 4-7 are paged into
 //   0x8000-0xFFFF  the program: code, data, bss
 // The program starts with crt0-cpc-banked.asm, after the boot stage
 // (engine/loader-cpc-banked/boot.asm) has switched the firmware off.
 //
-// CRT_ORG_CODE and REGISTER_SP (the stack top) come from etc/rage1-config.yml
-// (memory_map.cpc-banked.crt_org_code, .stack_top): Makefile-cpc-banked
-// passes them with -pragma-define, so they are not set here.
+// CRT_ORG_CODE comes from etc/rage1-config.yml
+// (memory_map.cpc-banked.crt_org_code), REGISTER_SP (the stack top) is the
+// start of JSP's tables (JSP_CPC_DATA_START, Makefile.common, #412):
+// Makefile-cpc-banked passes them with -pragma-define, so they are not set
+// here.
 
 #pragma output CRT_STACK_SIZE         = 256
 

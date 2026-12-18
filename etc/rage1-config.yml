@@ -146,10 +146,17 @@ memory_map:
     stack_size:                 256
     load_limit:                 0xA6FC
   ## cpc-banked (cpc6128): map S of doc/MULTIPLATFORM-PLAN.md section 5.2
-  ## (#406, #408), read by Makefile-cpc-banked:
+  ## (#406, #408, #412), read by Makefile-cpc-banked:
   ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler
-  ##   0x0040-        the dataset buffer, from banked_dataset_base
-  ##   ...-stack_top  the stack (stack_size reserved), down from stack_top
+  ##   0x0040-0x00FF  free
+  ##   0x0100-        the dataset buffer, from banked_dataset_base
+  ##   ...            free, then the stack (stack_size reserved), which grows
+  ##                  down from the start of JSP's tables
+  ##   (JSP)-0x3FFF   JSP v0.4.2's tables, packed for the game's CPC_MODE
+  ##                  below its screen at the window (JSP_CPC_SCREEN_BASE):
+  ##                  they start at JSP_CPC_DATA_START (0x30B3 in 1_MONO),
+  ##                  which Makefile.common computes from JSP and builds with
+  ##                  as the stack top, REGISTER_SP in main.map
   ##   0x4000-0x7FFF  the screen, and the window (banking.cpc-banked.swap_window)
   ##                  the banks are paged into: nothing the program uses
   ##                  may be linked there (the build checks it)
@@ -161,14 +168,16 @@ memory_map:
   ## to crt_org_code.
   cpc-banked:
     crt_org_code:               0x8000
-    stack_top:                  0x4000
     stack_size:                 256
     boot_org:                   0x0200
     load_limit:                 0xA6FC
     ## datasets: compressed in their bank, read at dataset_load_base (the
-    ## window) and decompressed to banked_dataset_base
+    ## window) and decompressed to banked_dataset_base.  The buffer starts
+    ## at 0x0100, not 0x0040: JSP's jsp_tile_put() takes a tile below 0x100
+    ## as an index in its tile table, so no btile graphic in a dataset may
+    ## be below it (#412)
     dataset_load_base:          0x4000
-    banked_dataset_base:        0x0040
+    banked_dataset_base:        0x0100
     codeset_assets_base:        0x4000
     banked_function_table_base: 0x4000
 

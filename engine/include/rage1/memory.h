@@ -76,10 +76,14 @@ void init_memory(void);
 
     //////////////////////////////////////////////////////////////////////////
     // Definitions for engine banked functions are generated automatically
-    // and included from here
+    // and included from here.  Not on cpc-banked: it has no banked engine
+    // code yet (plan task 5.9), its banked_code functions are linked in the
+    // program and called directly, as on cpc-flat (#412)
     //////////////////////////////////////////////////////////////////////////
 
-    #include "banked_function_defs.h"
+    #ifndef BUILD_FEATURE_PLATFORM_CPC_BANKED
+        #include "banked_function_defs.h"
+    #endif
 
 #endif // BUILD_FEATURE_PLATFORM_ZX128 || BUILD_FEATURE_PLATFORM_CPC_BANKED
 
