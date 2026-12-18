@@ -583,6 +583,42 @@ vcpc( 'B-20 cpc-flat jspdata row elsewhere', { 'mem.log' => sub { s/\$b0b3/\$a00
 vcpc( 'B-20 cpc-flat ZX report', { 'mem.log' => $mem }, 'B-20' );
 vcpc( 'B-02 cpc-flat new warning', { 'build.log' => sub { $_ .= "engine/src/gfx_jsp.c:3: warning 158: overflow in implicit constant conversion\n" } }, 'B-02' );
 
+# cpc-banked (CPC 6128, map S, #426): B-02, B-20 and B-23 only; the tree
+# follows the real memory_map.cpc-banked and banking.cpc-banked (program
+# from 0x8000, window 0x4000-0x7FFF, dataset buffer at 0x0100) and the
+# cpc-banked-test build: JSP v0.4.2's 1_MONO tables from 0x30B3, the stack top
+my $mem_cpc6128 = "\e[42m\e[37;1m    MEMORY AND BANK USAGE REPORT (CPC 6128)    \e[0m\n\nPROGRAM (always mapped), map S\n"
+    . "  SECTION       START  END     SIZE\n  startup       \$8000  \$8100    257\n  code          \$8101  \$ba77  14711\n"
+    . "  free          \$cac7  \$ffff  13625\n\nLOW MEMORY, \$0040-\$3fff\n  SECTION       START  END     SIZE\n"
+    . "  free          \$0040  \$00ff    192\n  databuf       \$0100  \$0181    130\n  free          \$0182  \$2fb2  11825\n"
+    . "  stack         \$2fb3  \$30b2    256\n  jspdata       \$30b3  \$3fff   3917\n";
+my %tcpc6128 = (
+    'build/generated/features.h' => "#define BUILD_FEATURE_PLATFORM_CPC6128\n#define BUILD_FEATURE_PLATFORM_CPC_BANKED\n"
+        . "#define BUILD_FEATURE_SPRITE_ENGINE_JSP\n",
+    'main.map' => const( '__head', 0x8000 ) . const( '__CODE_head', 0x8101 ) . const( '__BSS_END_tail', 0xCAC7 )
+        . const( 'REGISTER_SP', 0x30B3 ) . addr( '_main', 0x9000, 'main', 'code_compiler', 'engine/src/main.c:40' )
+        . join( '', map { const( $_->[0], $_->[1] ) } [ _jsp_ftt => 0x3883 ], [ _jsp_dtt => 0x3983 ], [ _jsp_btt => 0x30B3 ], [ _jsp_rottbl => 0x3A00 ] ),
+    'build.log' => "engine/src/cpc/asmdata_cpc.c:79: warning 190: ISO C forbids an empty translation unit\n"
+        . "Build completed SUCCESSFULLY (cpc-banked)\n",
+    'mem.log' => $mem_cpc6128,
+);
+sub vcpc6128 {
+    my ( $name, $edit, @fail ) = @_;
+    my $dir = tree( \%tcpc6128, %$edit );
+    verdicts( $name, $dir, [ '-l', "$dir/build.log", '-m', "$dir/mem.log" ], want( [ qw( B-02 B-20 B-23 ) ], @fail ) );
+}
+vcpc6128( 'cpc-banked consistent', {} );
+vcpc6128( 'B-23 cpc-banked program not at crt_org_code', { 'main.map' => sub { s/^(__head\s+= )\$8000/$1\$8100/m } }, 'B-23' );
+vcpc6128( 'B-23 cpc-banked symbol in the bank window', { 'main.map' => sub { s/\$9000/\$5000/ } }, 'B-23' );
+vcpc6128( 'B-23 cpc-banked JSP table in the window', { 'main.map' => sub { s/\$3A00/\$4A00/ } }, 'B-23' );
+vcpc6128( 'B-23 cpc-banked no main.map', { 'main.map' => undef }, 'B-20', 'B-23' );
+vcpc6128( 'B-20 cpc-banked code row elsewhere', { 'mem.log' => sub { s/\$8101/\$8000/ } }, 'B-20' );
+vcpc6128( 'B-20 cpc-banked databuf row elsewhere', { 'mem.log' => sub { s/\$0100/\$0200/ } }, 'B-20' );
+vcpc6128( 'B-20 cpc-banked no databuf row', { 'mem.log' => sub { s/^  databuf .*\n//m } }, 'B-20' );
+vcpc6128( 'B-20 cpc-banked jspdata row elsewhere', { 'mem.log' => sub { s/\$30b3/\$3000/ } }, 'B-20' );
+vcpc6128( 'B-20 cpc-banked CPC 464 report', { 'mem.log' => $mem_cpc }, 'B-20' );
+vcpc6128( 'B-02 cpc-banked new warning', { 'build.log' => sub { $_ .= "engine/src/gfx_jsp.c:3: warning 158: overflow in implicit constant conversion\n" } }, 'B-02' );
+
 # unusable tree: the checks every target runs still report
 verdicts( 'no features.h', tree( \%t128, 'build/generated/features.h' => undef ), [], want( [], qw( B-06 B-07 B-10 B-11 B-17 ) ) );
 {

@@ -20,7 +20,8 @@
 # B-13), B-22 (-u, 128K only), B-02 and B-16a/b (-l; B-16a 128K only),
 # B-20 (-m, the output of `make mem`).  A cpc-flat build (CPC 464,
 # BUILD_FEATURE_PLATFORM_CPC_FLAT) gets B-02 (-l), B-20 (-m) and B-23 (its
-# link map against its memory map, F2 since #367) only.
+# link map against its memory map, F2 since #367) only; so does a
+# cpc-banked build (CPC 6128, BUILD_FEATURE_PLATFORM_CPC_BANKED, map S, #426).
 # Addresses and limits come from the map files, the generated files, game.tap
 # and etc/rage1-config.yml.  The only constants are the hardware ones: the 16K
 # bank size, the 0xC000 paging window and the 257-byte IM2 vector table.
@@ -147,6 +148,11 @@ my $cfg = eval { YAML::LoadFile( $config ) };
 # a cpc-flat build (CPC 464, #348): its own checks, then nothing else applies
 if ( defined $features and $features =~ /^\s*#define\s+BUILD_FEATURE_PLATFORM_CPC_FLAT\b/m ) {
     cpc_flat_checks();
+    exit( $failed ? 1 : 0 );
+}
+# a cpc-banked build (CPC 6128, map S, #426): the same, with its own checks
+if ( defined $features and $features =~ /^\s*#define\s+BUILD_FEATURE_PLATFORM_CPC_BANKED\b/m ) {
+    cpc_banked_checks();
     exit( $failed ? 1 : 0 );
 }
 
@@ -956,6 +962,72 @@ sub cpc_flat_checks {
             push @fails, "no 'MEMORY USAGE REPORT (CPC 464)' header" if $mem !~ /MEMORY USAGE REPORT \(CPC 464\)/;
             foreach my $r ( [ 'code', sym( $main_map, '__CODE_head' ), '__CODE_head (main.map)' ],
                             [ 'jspdata', sym( $main_map, 'REGISTER_SP' ), 'REGISTER_SP (main.map)' ] ) {
+                my ( $name, $want, $what ) = @$r;
+                my @start = map { hex } $mem =~ /^\s*$name\s+\$([0-9a-fA-F]{4})\s+\$[0-9a-fA-F]{4}\s+\d+\s*$/mg;
+                if ( @start != 1 ) {
+                    push @fails, "expected one '$name' row, found " . scalar( @start );
+                } elsif ( not defined $want ) {
+                    push @fails, "$what not found";
+                } elsif ( $start[0] != $want ) {
+                    push @fails, "$name starts at " . hex4( $start[0] ) . ", $what is " . hex4( $want );
+                }
+            }
+        }
+        report( 'B-20', @fails );
+    }
+}
+
+##
+## cpc-banked builds (CPC 6128, map S, #426): B-02 (-l); B-23, the link map
+## against memory map S (etc/rage1-config.yml, memory_map.cpc-banked and
+## banking.cpc-banked), checked by tools/check-cpc-banked-map.sh with the
+## arguments the build's section-check-cpc gives it; B-20 (-m): the report
+## of tools/mem-summary-cpc6128.sh, its header, its code row at __CODE_head
+## (main.map), its databuf row at banked_dataset_base (config) and its
+## jspdata row at _jsp_btt, the start of JSP's tables (main.map).  The ZX
+## checks (IM2 table, loader, TAP) do not apply.
+##
+
+sub cpc_banked_checks {
+    b02() if defined $opt{'l'};
+
+    my $mm = defined $cfg ? $cfg->{'memory_map'}{'cpc-banked'} : undef;
+    my $bk = defined $cfg ? $cfg->{'banking'}{'cpc-banked'} : undef;
+    my @mm_keys = qw( crt_org_code stack_size banked_dataset_base );
+    my @bk_keys = qw( swap_window bank_size );
+    my @why = (
+        ( defined $main_map ? () : "cannot read $dir/main.map" ),
+        ( defined $cfg ? () : "cannot read $config" ),
+        ( defined $mm ? map { defined $mm->{ $_ } ? () : "no memory_map.cpc-banked.$_ in $config" } @mm_keys : "no memory_map.cpc-banked in $config" ),
+        ( defined $bk ? map { defined $bk->{ $_ } ? () : "no banking.cpc-banked.$_ in $config" } @bk_keys : "no banking.cpc-banked in $config" ) );
+
+    my @fails = @why;
+    if ( not @fails ) {
+        my @args = ( $mm->{'crt_org_code'}, $bk->{'swap_window'}, $bk->{'bank_size'}, $mm->{'stack_size'} );
+        if ( open( my $fh, '-|', "$repo/tools/check-cpc-banked-map.sh", "$dir/main.map", @args ) ) {
+            my @out = <$fh>;
+            close $fh;
+            if ( $? ) {
+                chomp( @out );
+                push @fails, join( ' | ', map { s/^\s+//r } @out ) || "exit status " . ( $? >> 8 );
+            }
+        } else {
+            push @fails, "cannot run tools/check-cpc-banked-map.sh: $!";
+        }
+    }
+    report( 'B-23', @fails );
+
+    if ( defined $opt{'m'} ) {
+        my @fails = @why;
+        my $mem = slurp( $opt{'m'} );
+        if ( not defined $mem ) {
+            push @fails, "cannot read $opt{'m'}";
+        } elsif ( not @why ) {
+            $mem =~ s/\e\[[0-9;]*m//g;    # ANSI colours
+            push @fails, "no 'MEMORY AND BANK USAGE REPORT (CPC 6128)' header" if $mem !~ /MEMORY AND BANK USAGE REPORT \(CPC 6128\)/;
+            foreach my $r ( [ 'code', sym( $main_map, '__CODE_head' ), '__CODE_head (main.map)' ],
+                            [ 'databuf', cfg_num( $mm->{'banked_dataset_base'} ), 'memory_map.cpc-banked.banked_dataset_base' ],
+                            [ 'jspdata', sym( $main_map, '_jsp_btt' ), '_jsp_btt (main.map)' ] ) {
                 my ( $name, $want, $what ) = @$r;
                 my @start = map { hex } $mem =~ /^\s*$name\s+\$([0-9a-fA-F]{4})\s+\$[0-9a-fA-F]{4}\s+\d+\s*$/mg;
                 if ( @start != 1 ) {

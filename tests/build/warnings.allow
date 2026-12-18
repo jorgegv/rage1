@@ -12,3 +12,7 @@ warning 110: conditional flow changed by optimizer
 # engine/src/audio_cpc_ay.c: an empty file on purpose (its header comment),
 # compiled by every CPC build (minimal_jsp on cpc464; #348)
 ^engine/src/audio_cpc_ay\.c:\d+: warning 190: ISO C forbids an empty translation unit$
+
+# engine/src/cpc/asmdata_cpc.c: empty on purpose on cpc-banked (its globals
+# are in asmdata_cpc_banked.asm there), compiled by every cpc6128 build (#426)
+^engine/src/cpc/asmdata_cpc\.c:\d+: warning 190: ISO C forbids an empty translation unit$
