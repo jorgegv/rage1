@@ -36,7 +36,7 @@ ENV BAS2TAP_PATH="/opt/bas2tap"
 RUN \
 	dnf install -y git perl perl-Data-Compare perl-List-MoreUtils perl-File-Copy perl-GD perl-YAML m4 make \
 	bison flex libxml2-devel boost-devel texinfo perl-Template-Toolkit perl-App-cpanminus gmp-devel ragel re2c ccache \
-	dos2unix curl diffutils perl-Algorithm-FastPermute perl-local-lib perl-Digest-SHA1 \
+	dos2unix curl diffutils perl-Algorithm-FastPermute perl-local-lib perl-Digest-SHA1 perl-LWP-Protocol-https \
 	gcc gcc-c++ \
 	&& cpanm -l $HOME/perl5 --no-wget Template::Plugin::YAML
 
