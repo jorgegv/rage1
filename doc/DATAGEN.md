@@ -964,18 +964,19 @@ END_GAME_CONFIG
   END_GAME_CONFIG
   ```
 
-  On the CPC, `SOUND_<EVENT>` is a pointer to the effect, and the engine's
-  `audio_sfx_beeper_request()` / `audio_sfx_play()` (the `PLAY_SOUND`
-  flow action, game code) play it on AY channel C, from the 50 Hz
-  interrupt: unlike the beeper, it does not stop the game while it plays,
+  On `cpc464`, `SOUND_<EVENT>` is a pointer to the effect; on `cpc6128`
+  the effects and their code are in bank 4, with the tracker (#429), and
+  `SOUND_<EVENT>` is the number of the effect, its place in the list above
+  from 0. The engine's `audio_sfx_beeper_request()` / `audio_sfx_play()`
+  (the `PLAY_SOUND` flow action, game code) play it on AY channel C, from
+  the 50 Hz interrupt: unlike the beeper, it does not stop the game while it plays,
   and a new effect cuts the one playing. With tracker music, the effect
   takes channel C (and the noise generator, if it uses noise) while it
   plays. Game code that calls z88dk's `bit_beepfx()` directly does not build
   for the CPC: call `audio_sfx_play()` instead (`audio_sfx_beeper_play()`,
   its old name, still works). A `CPC_SOUND_MAP` entry
   for an event with no `SOUND`, or an effect that is not one of the above,
-  is an error (on ZX too). On `cpc6128` the `SOUND` events are silent for
-  now.
+  is an error (on ZX too).
 
 * `GAME_FUNCTION`: defines a special game function. These
   functions must be included in sources under `game_src` directory. All

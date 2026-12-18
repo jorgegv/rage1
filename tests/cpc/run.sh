@@ -48,6 +48,12 @@
 #                       and envelope registers (R0-R6, R8-R13: not the mixer
 #                       R7 nor the I/O ports R14-R15, SNA offset 0x5B) differ
 #                       between the two snapshots: the music plays
+#   PSG_REGS="..."      optional (#429): the case <ID>.psgregs (list it in
+#                       CASES) passes if each PSG register in the snapshot
+#                       (SNA offset 0x5B: R0-R15) is in its range; entries
+#                       R<n>[&<mask>]=<min>[-<max>], decimal, e.g. R10=1-15
+#                       or R7&4=0 (a sound effect playing, on a game without
+#                       music)
 #
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
 # the snapshot), for people reviewing a reference: nothing compares it.
@@ -80,6 +86,24 @@ UPDATE_REFS=${UPDATE_REFS:-0}
 # for PSG_FRAMES
 psg_regs() { od -An -tu1 -j91 -N14 "$1" | awk '{ $8 = ""; print }'; }
 
+# psg_check <sna> <entry>...: the PSG_REGS check of a snapshot; prints what
+# is wrong and fails
+psg_check() {
+    local sna=$1 e n mask lo hi v bad=""
+    shift
+    for e in "$@"; do
+        if ! [[ "$e" =~ ^R([0-9]+)(\&([0-9]+))?=([0-9]+)(-([0-9]+))?$ ]] || [ "${BASH_REMATCH[1]}" -gt 15 ]; then
+            echo "bad PSG_REGS entry '$e'"; return 1
+        fi
+        n=${BASH_REMATCH[1]}; mask=${BASH_REMATCH[3]:-255}; lo=${BASH_REMATCH[4]}; hi=${BASH_REMATCH[6]:-$lo}
+        v=$(od -An -tu1 -j$((91 + n)) -N1 "$sna" | tr -d ' ')
+        [ -n "$v" ] || { echo "cannot read R$n from $sna"; return 1; }
+        v=$(( v & mask ))
+        [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ] || bad="$bad R$n${BASH_REMATCH[2]}=$v (expected $lo-$hi)"
+    done
+    [ -z "$bad" ] || { echo "PSG registers out of range:$bad"; return 1; }
+}
+
 rc=0
 n=0
 built=""
@@ -109,7 +133,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -182,6 +206,14 @@ for dir in "$TESTS"/*/; do
                 else
                     echo "CASE $id.psg FAIL the PSG registers R0-R6, R8-R13 are the same at frames $FRAMES and $PSG_FRAMES ($regs): no music"
                 fi
+            fi >>"$cases"
+        fi
+        if [ -n "${PSG_REGS-}" ]; then
+            # shellcheck disable=SC2086 # the entries, one word each
+            if msg=$(psg_check "$out/run.sna" $PSG_REGS); then
+                echo "CASE $id.psgregs PASS"
+            else
+                echo "CASE $id.psgregs FAIL $msg"
             fi >>"$cases"
         fi
     fi
