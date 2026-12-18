@@ -1020,7 +1020,7 @@ sub read_input_data {
                 }
                 # CPC_MODE (#342): the CPC video mode the game is built in,
                 # which selects JSP's mode flag and datagen's cell format on a
-                # CPC platform (1_MONO when not given, BuildFeatures::cpc_mode);
+                # CPC platform (1 when not given, since #403; BuildFeatures::cpc_mode);
                 # ignored on ZX.  1_MONO: mode 1 in two colours, drawn from
                 # the ZX 1 bpp cells; 1: mode 1 in 4 colours (#352); 1_IMASK:
                 # 1 with graph-only sprites, pen 0 transparent (#399)
