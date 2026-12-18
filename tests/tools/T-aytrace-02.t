@@ -2,7 +2,7 @@
 # T-aytrace-02: the CPC AY effects of the SOUND events
 # (engine/src/audio_cpc_ay_sfx.c, #358), register by register under z88dk-ticks
 #
-# A harness built for +cpc (with JSP's firmware-free tests/cpc/ticks_crt0.asm)
+# A harness built for +cpc (with the firmware-free tests/lib/cpc/ticks_crt0.asm)
 # plays each built-in effect with audio_cpc_sfx_play() and calls
 # audio_cpc_sfx_tick() once per frame, as the 50 Hz ISR does, without tracker
 # music; tools/aytrace.pl decodes the PPI writes. Each effect's 8 bytes are
@@ -17,21 +17,30 @@
 #             nothing
 #   -replace  a new effect started while one plays replaces it at once
 #
-# Needs zcc, z88dk-ticks and external/jsp's ticks_crt0.asm; skipped without
-# them. With tracker music the mixer of channels A and B is read back from
-# the PSG: z88dk-ticks has no PSG, so that path is not covered here.
+# Needs zcc and z88dk-ticks; skipped without them. With tracker music the
+# mixer of channels A and B is read back from the PSG: z88dk-ticks has no
+# PSG, so that path is not covered here.
 
 use strict;
 use warnings;
 use FindBin;
+use Cwd qw( realpath );
+use File::Basename qw( dirname );
 use File::Temp qw( tempdir );
 use Test::More;
 
 my $root = "$FindBin::Bin/../..";
-my $crt0 = "$root/external/jsp/tests/cpc/ticks_crt0.asm";
+my $crt0 = "$root/tests/lib/cpc/ticks_crt0.asm";
 my @missing = grep { system( "command -v $_ >/dev/null 2>&1" ) != 0 } qw( zcc z88dk-ticks );
 push @missing, $crt0 if not -f $crt0;
 plan( skip_all => "no @missing" ) if @missing;
+
+# z88dk 2.2/2.3 (the CI image) name the classic CRT pieces .asm, 2.4 .inc:
+# as the ticks rule of Makefile-cpc-flat, tell the startup which (#411)
+my $zcc = `command -v zcc`;
+chomp( $zcc );
+my $z88dk = ( $ENV{ZCCCFG} || dirname( realpath( $zcc ) ) . '/../lib/config/' ) . '/../..';
+my $ticks_cflags = -f "$z88dk/lib/crt/classic/crt_section.asm" ? '-pragma-define:TICKS_CRT_CLASSIC_ASM=1' : '';
 
 my $tmp = tempdir( CLEANUP => 1 );
 my @effects = qw( shot hit boom jump item beep nope alarm );
@@ -70,7 +79,7 @@ void main( void ) {
 EOF
 close( $fh );
 
-my $out = `cd '$tmp' && zcc +cpc -compiler=sdcc -crt0='$crt0' -I'$tmp' -I'$root/engine/include' harness.c '$root/engine/src/audio_cpc_ay_sfx.c' '$root/engine/src/audio_cpc_psg.c' -o h.bin -m 2>&1`;
+my $out = `cd '$tmp' && zcc +cpc -compiler=sdcc -crt0='$crt0' $ticks_cflags -I'$tmp' -I'$root/engine/include' harness.c '$root/engine/src/audio_cpc_ay_sfx.c' '$root/engine/src/audio_cpc_psg.c' -o h.bin -m 2>&1`;
 is( $? >> 8, 0, 'T-aytrace-02: the harness builds' ) or BAIL_OUT( $out );
 
 # the symbols of the map, name => address
