@@ -26,7 +26,10 @@
 # ============================================================
 # Stage 1: build — ZX + CPC compile environment
 # ============================================================
-FROM fedora:latest AS build
+FROM fedora:45 AS build
+
+# HOME for the ENV lines below ($HOME/perl5): ENV does not see the shell's HOME
+ENV HOME="/root"
 
 ENV Z88DK_PATH="/opt/z88dk"
 ENV Z88DK_TAG="v2.4"
@@ -41,12 +44,11 @@ RUN \
 	&& cpanm -l $HOME/perl5 --no-wget Template::Plugin::YAML
 
 RUN \
-	git clone --recursive https://github.com/z88dk/z88dk.git ${Z88DK_PATH} \
+	git clone --recursive --branch ${Z88DK_TAG} https://github.com/z88dk/z88dk.git ${Z88DK_PATH} \
 	&& cd ${Z88DK_PATH} \
-	&& git checkout ${Z88DK_TAG} \
 	&& eval "$(perl -I$HOME/perl5/lib/perl5 -Mlocal::lib)" \
 	&& chmod 777 build.sh \
-	&& BUILD_SDCC=1 BUILD_SDCC_HTTP=1 ./build.sh
+	&& BUILD_SDCC=1 BUILD_SDCC_HTTP=1 MAKE_CONCURRENCY=-j$(nproc) ./build.sh
 
 RUN \
 	git clone https://github.com/speccyorg/bas2tap ${BAS2TAP_PATH} \
