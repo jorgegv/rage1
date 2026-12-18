@@ -8,8 +8,8 @@
 #
 # (a) BUILD_FEATURE_* referenced in engine/ (*.c, *.h, *.asm, *.inc) that no
 #     tier U features.h, and no features.h of a CPC build of tier B, defines
-#     (allow-list: GFX_BACKEND_ALT, and the CPC features no CPC build makes
-#     yet, @ALLOW_CPC; a name followed by
+#     (allow-list: GFX_BACKEND_ALT; the CPC features are all made by the
+#     CPC builds since the cpc6128 ones, #426; a name followed by
 #     { or *, as in a comment's BUILD_FEATURE_PLATFORM_ZX{48,128}, is a
 #     pattern, not a macro).  Every
 #     program x variant x target of tests/units/*/test.conf (VARIANTS, the
@@ -59,13 +59,9 @@ use Test::More;
 
 my $root     = abs_path( "$FindBin::Bin/../.." );
 my $keywords = "$root/tests/coverage/keywords.txt";
-# CPC features that no CPC build of tier B makes yet (#348): the AY audio
-# backends need a CPC game with a TRACKER (sound on CPC: plan phase 4, #358;
-# datagen's part is T-datagen-21-audio), the 6128 platform features a
-# cpc6128 build (plan phase 5)
-my @ALLOW_CPC = qw( AUDIO_MUSIC_BACKEND_CPC_AY AUDIO_SFX_BACKEND_CPC_AY
-    PLATFORM_CPC6128 PLATFORM_CPC_BANKED );
-my @ALLOW    = ( qw( GFX_BACKEND_ALT ), @ALLOW_CPC );
+# the CPC features (the AY audio backends, the 6128 platform ones) were
+# allowed until tier B built a cpc6128 game with music (#426)
+my @ALLOW    = qw( GFX_BACKEND_ALT );
 
 sub slurp_lines {
     my $f = shift;

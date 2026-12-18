@@ -1,5 +1,5 @@
-# The CPC version of the SUB of sub_bufs_48 (#364), codebuf (#396; the ZX
-# one is sp1buf): main_cpc.asm (the shared game_src/sub_sp1buf is not built).
+# The SUB top of sub_bufs_cpc on the CPC 6128 (#427): main_cpc.asm (the
+# game's game_src/sub_codebuf is the CPC 464 SUB, not built here).
 # This Makefile must always offer the target "sub_bin" which is used by the
 # main Makefiles and the loadertool
 
@@ -11,7 +11,7 @@ SUB_BIN = sub.bin
 SUB_SRC = main_cpc.asm
 
 # LOAD_ADDRESS of the SUB in game_data/game_config/Game.gdata
-ORG = 0x4000
+ORG = 0xFFA0
 
 BIN_CMD = zcc +cpc --no-crt -zorg=$(ORG) -Ca -D__ORG=$(ORG) -m -o $(SUB_BIN)
 

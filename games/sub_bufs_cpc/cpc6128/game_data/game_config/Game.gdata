@@ -1,0 +1,50 @@
+// The CPC 6128 build of sub_bufs_cpc (#427), built with "make build
+// target_game=games/sub_bufs_cpc PLATFORM=cpc6128": this file replaces the
+// game's Game.gdata (the CPC 464 one), because a SUB is platform code at a
+// platform address (loadertool and the Makefiles read SINGLE_USE_BLOB from
+// Game.gdata only).  The rest is the cpc6128 one of sub_bufs_128 (#422),
+// whose shared data is this game's, with three SUBs at the edges of what a
+// 6128 SUB may use (doc/SINGLE-USE-BLOBS.md) instead of sub_bufs_128's
+BEGIN_GAME_CONFIG
+	NAME		MinimalGameWithSUBs
+	PLATFORM	cpc6128
+	GFX_BACKEND	JSP
+	CPC_MODE	1_MONO
+	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
+	CPC_SCREEN_POSITION	LEFT=4
+	SCREEN		INITIAL=Screen01
+	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
+	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
+	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+
+	// Single Use Blob definitions - Attention! order matters!  On the CPC
+	// 6128 the boot stage loads them all after the bank files, in this
+	// order, switches the firmware off and runs them in this order, before
+	// it moves the program up to 0x8000 (doc/SINGLE-USE-BLOBS.md, #422).
+	// Each one's game_src/sub_<name>/Makefile has its LOAD_ADDRESS (ORG)
+	// and its main_cpc.asm pads it to its size
+
+	// single use blob of 0x60 bytes loaded and run at 0xFFA0: its last byte
+	// at 0xFFFF, the top of the RAM; its AMSDOS buffer would wrap onto the
+	// boot stage at 0x0000.  First: edge clears the screen it is in
+	SINGLE_USE_BLOB	NAME=top LOAD_ADDRESS=0xFFA0
+
+	// single use blob of 0x400 bytes loaded and run at 0xA2FC: its last
+	// byte at 0xA6FB, load_limit - 1, the last byte AMSDOS loads
+	SINGLE_USE_BLOB	NAME=edge LOAD_ADDRESS=0xA2FC
+
+	// single use blob of 0x60 bytes, shorter than an AMSDOS record, loaded
+	// after edge right below it, at 0xA29C: AMSDOS's 2K buffer is at its
+	// LOAD_ADDRESS, so edge breaks if AMSDOS writes past this SUB's end
+	SINGLE_USE_BLOB	NAME=below LOAD_ADDRESS=0xA29C
+END_GAME_CONFIG

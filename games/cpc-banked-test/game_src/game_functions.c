@@ -30,6 +30,12 @@
 
 #include "features.h"
 
+// the ISR check needs the interrupt's music tick, which pages bank 4 in:
+// without music it would print ISR OK and prove nothing (#427)
+#ifndef BUILD_FEATURE_AUDIO_MUSIC
+#error "cpc-banked-test: the ISR check needs music (TRACKER in Game.gdata)"
+#endif
+
 // before rage1/memory.h: its animation_reset_state() is a trampoline macro
 #include "rage1/animation.h"
 #include "rage1/memory.h"

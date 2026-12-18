@@ -1,9 +1,10 @@
-// The CPC 464 build of sub_bufs_48 (#364), built with "make build
-// target_game=games/sub_bufs_48 PLATFORM=cpc464": this file replaces the
-// shared Game.gdata, because a SUB is platform code at a platform address
-// (loadertool and the Makefiles read SINGLE_USE_BLOB from Game.gdata only).
-// The rest is the shared one with the CPC settings: JSP, the only graphics
-// engine on the CPC, in mode 1 with two colours
+// sub_bufs_cpc: the SUB test game of the CPC (#364, #427), the game of the
+// ZX games/sub_bufs_48 with CPC SUBs, since a SUB is platform code at a
+// platform address.  This is its CPC 464 build ("make build-sub_bufs_cpc";
+// it was the cpc464/ overlay of sub_bufs_48 until #427): the game data of
+// sub_bufs_48 with the CPC settings: JSP, the only graphics engine on the
+// CPC, in mode 1 with two colours.  Its cpc6128/ overlay is the CPC 6128
+// build ("make build-sub_bufs_cpc-cpc6128"), the test of SUBs at the edges
 BEGIN_GAME_CONFIG
 	NAME		MinimalGameWithSUBs
 	PLATFORM	cpc464

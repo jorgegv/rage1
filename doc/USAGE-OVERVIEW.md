@@ -297,16 +297,16 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
   is its 48K-style variant (decision D14): no banking, all its screens in
   one resident dataset, its codeset functions and its music in the main
-  program, nothing trimmed; in 4 colours, `CPC_MODE 1_IMASK` (#399). `minimal`, `mapgen` and `sub_bufs_48` also
-  build for the CPC 464 through their `cpc464/` overlays (`sub_bufs_48`
-  with a CPC SUB of its own).
+  program, nothing trimmed; in 4 colours, `CPC_MODE 1_IMASK` (#399). `minimal` and `mapgen` also
+  build for the CPC 464 through their `cpc464/` overlays; `sub_bufs_cpc`
+  is the game of `sub_bufs_48` with a CPC SUB of its own (#427).
 - The test games that build for the CPC 6128: `cpc-banked-test` (in
   `CPC_MODE 1_MONO`: two banked datasets, a codeset in each of the banks 5,
   6 and 7, an Arkos 2 song), and through their `cpc6128/` overlays
   `default_jsp` (the full 128K game, decision D14, in `CPC_MODE 1_IMASK`),
   `blobs`, `crumbs`, `damage_mode`, `default`, `get_weapon`, `monochrome`,
-  `vortex2` (Vortex2 music) and `sub_bufs_128`; `00cpc-banked-compile-test`
-  only compiles the engine for the CPC 6128, it does not link.
+  `vortex2` (Vortex2 music), `sub_bufs_128` and `sub_bufs_cpc` (SUBs at
+  the edges, #427); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
   its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
   back to the game directory (#390).
@@ -426,8 +426,8 @@ that are CPC-only or work differently on the CPC:
   loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
   loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is
   machine code for one machine, so the `cpc464/` overlay gives its own
-  source and its own `Game.gdata` with the CPC address, as
-  `games/sub_bufs_48` does. The rules: "SUBs on the CPC 464" in
+  source and its own `Game.gdata` with the CPC address (`games/sub_bufs_cpc`,
+  the game of `sub_bufs_48` with CPC SUBs, has them as its own). The rules: "SUBs on the CPC 464" in
   [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
 
 What datagen rejects:

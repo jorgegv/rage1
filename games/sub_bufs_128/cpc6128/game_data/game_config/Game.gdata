@@ -3,8 +3,8 @@
 // shared Game.gdata, because a SUB is platform code at a platform address
 // (loadertool and the Makefiles read SINGLE_USE_BLOB from Game.gdata only).
 // The rest is the shared one with the CPC settings of the cpc464 build of
-// sub_bufs_48 (its cpc464/game_data/game_config/Game.gdata): JSP, the only
-// graphics engine on the CPC, in mode 1 with two colours
+// sub_bufs_48 (now games/sub_bufs_cpc, #427): JSP, the only graphics engine
+// on the CPC, in mode 1 with two colours
 BEGIN_GAME_CONFIG
 	NAME		MinimalGameWithSUBs
 	PLATFORM	cpc6128
