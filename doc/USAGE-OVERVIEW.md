@@ -264,11 +264,13 @@ RAGE1 also builds games for the Amstrad CPC 464 (64K). The engine, the
 what differs goes in a per-platform overlay. On the CPC, sprites and tiles
 are drawn by the JSP library in video mode 1 (320x200), in two colours
 (`CPC_MODE 1_MONO`) or four (`CPC_MODE 1`, the default). The CPC 6128 with
-banking (`PLATFORM cpc6128`) is not supported yet (`make build` stops on
-it): it is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md). So far
-its build (memory map S, [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)) makes and
-runs RAGE1's banked test game, `make build-cpc-banked-test` (the whole
-engine, #412), whose disc boots on a 6128 (`system.model=2`, `system.ram_size=128` below).
+banking (`PLATFORM cpc6128`, memory map S, [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md))
+is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md): `make build`
+builds it (#413), with the datasets and codesets in the banks 4-7 and the
+engine's banked code in bank 4, as on a ZX 128; RAGE1's
+`games/default_jsp` builds for it with `make build target_game=games/default_jsp
+PLATFORM=cpc6128`, and its disc boots on a 6128 (`system.model=2`,
+`system.ram_size=128` below).
 
 ### Choosing the platform
 
@@ -384,8 +386,8 @@ that are CPC-only or work differently on the CPC:
   stop the game while it plays, as the beeper does. On `cpc6128` the
   `SOUND` events are silent for now.
 - `TRACKER`, `TRACKER_SONG`, `TRACKER_FXTABLE`: Arkos 2 and Vortex2 music
-  and Arkos 2 effects (`FX_CHANNEL`) play on the CPC's AY, resident, as on a
-  48K ZX. The Arkos 2 player uses note periods for the CPC's 1 MHz AY
+  and Arkos 2 effects (`FX_CHANNEL`) play on the CPC's AY: resident on
+  `cpc464`, as on a 48K ZX, and in bank 4 on `cpc6128`, as on a ZX 128 (#413). The Arkos 2 player uses note periods for the CPC's 1 MHz AY
   clock, so its songs sound at the ZX pitch (slides and vibrato come out
   about 1.77 times wider); `tools/ay-music-check.sh <song.asm>` compares a
   song's AY register writes on the CPC with the ZX ones. The Vortex2 player

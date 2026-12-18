@@ -513,8 +513,11 @@ sub generate_tracker_data {
         # #107: on ZX 48K (an AY add-on on the 128K ports) the player is
         # resident: songs and table go to generated/banked/common/, which the
         # 48K build links into the main binary.
+        # #413: the banked CPC (cpc6128) banks the tracker in bank 4 as ZX 128
+        # does: songs and table go to generated/banked/128/, as on ZX 128.
         my $is_cpc = ( defined( $ctx->{game_config}->{'platform'} ) and
-                       $ctx->{game_config}->{'platform'} =~ /^cpc/ );
+                       $ctx->{game_config}->{'platform'} =~ /^cpc/ and
+                       $ctx->{game_config}->{'platform'} ne 'cpc6128' );
         my $is_zx48 = ( not $is_cpc and ( $ctx->{game_config}->{'zx_target'} // '' ) eq '48' );
         my $trk = $is_cpc ? \@{ $ctx->{c_tracker_cpc_lines} }
             : $is_zx48 ? \@{ $ctx->{c_tracker_zx48_lines} }

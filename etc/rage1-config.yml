@@ -288,12 +288,17 @@ banked_functions:
   # these entries to the audio_* names would clash with those same-named
   # macros. They therefore keep the legacy implementation-symbol
   # names; the audio_* names live one layer up in the HAL headers.
+  # Only with the ZX beeper (every ZX build): the CPC has none (#413).
   - name: beeper_play_pending_fx
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_ZX_BEEPER
   - name: beeper_request_fx
     signature: a16
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_ZX_BEEPER
   - name: init_beeper
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_ZX_BEEPER
   - name: beeper_play_fx
     signature: a16
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_ZX_BEEPER
 
   # animation
   - name: animation_sequence_tick

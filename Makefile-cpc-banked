@@ -39,10 +39,11 @@
 ## on the screen at the window: JSP_CPC_SCREEN_BASE (JSP v0.4.2,
 ## jorgegv/jsp#31) is set to it before Makefile.common is included, which
 ## puts JSP's tables at the top of 0x0040-0x3FFF and the stack top
-## (REGISTER_SP, JSP_CPC_DATA_START) just below them.  No banked engine code
-## yet (plan task 5.9): the engine's banked_code functions are in the
-## program and called directly (rage1/memory.h).  The test game is
-## games/cpc-banked-test.
+## (REGISTER_SP, JSP_CPC_DATA_START) just below them.  The engine's banked
+## code is in bank 4, as on ZX 128 (plan task 5.9, #413): the banked
+## functions of etc/rage1-config.yml, called through the trampolines of
+## rage1/memory.h, and the tracker with its songs.  The test games are
+## games/cpc-banked-test and the cpc6128 build of games/default_jsp.
 ##
 ################################################################################
 
@@ -120,17 +121,14 @@ SUB_BINS		=
 SUB_TAPS		=
 
 # The whole engine, as on cpc-flat (Makefile-cpc-flat: engine/src, the
-# platform-neutral banked_code/common sources but the ZX beeper, the Vortex2
-# bindings, the CPC primitives of engine/src/cpc), with map S's own
+# CPC primitives of engine/src/cpc), but its banked code (below), with map S's own
 # placement of the engine state shared with the IM 1 handler and of the
 # handler (engine/src/cpc-banked/*.asm, in code_crt_common) instead of
 # cpc-flat's (00asmdata.asm is ZX-only, engine/src/cpc/asmdata_cpc.c
 # compiles to nothing here, rage1_cpc_isr_flat.asm is left out), JSP
 # ($(JSP_CSRC), $(JSP_ASMSRC)), the game's sources and the generated ones
-CPC_BANKED_ENGINE_CSRC	= $(wildcard $(ENGINE_DIR)/src/*.c) \
-			  $(wildcard $(ENGINE_DIR)/src/cpc/*.c) \
-			  $(filter-out %/audio_zx_beeper.c,$(wildcard $(BANKED_CODE_DIR_COMMON)/*.c)) \
-			  $(BANKED_CODE_DIR_AUDIO)/audio_zx_ay_vortex2.c
+CPC_BANKED_ENGINE_CSRC	= $(filter-out %/audio_cpc_ay_arkos2.c,$(wildcard $(ENGINE_DIR)/src/*.c)) \
+			  $(wildcard $(ENGINE_DIR)/src/cpc/*.c)
 CPC_BANKED_ENGINE_ASMSRC = $(filter-out %/00asmdata.asm,$(wildcard $(ENGINE_DIR)/src/*.asm)) \
 			  $(filter-out %/rage1_cpc_isr_flat.asm,$(wildcard $(ENGINE_DIR)/src/cpc/*.asm)) \
 			  $(wildcard $(ENGINE_DIR)/src/cpc-banked/*.asm)
@@ -141,6 +139,24 @@ ASMSRC			= $(CPC_BANKED_ENGINE_ASMSRC) $(JSP_ASMSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 CPC_SRC			= $(CSRC) $(ASMSRC)
+
+# The banked code of bank 4 (#413), the sources of ZX 128's
+# (Makefile.common, Makefile-zx128) for the CPC: the banked-function table
+# at the window (generated/banked/128/00banked_function_table.asm, first:
+# it sets the org) with the tracker songs and their table (datagen), the
+# helpers of engine/banked_code/128, the platform-neutral banked_code/common
+# sources but the ZX beeper, and the CPC tracker (the Arkos2 bindings and
+# player of engine/src/audio_cpc_ay_arkos2.c, its PSG access, and the
+# Vortex2 bindings).  Linked on its own (--no-crt): it reaches the home data
+# through main_shared_data (rage1/banked.h), and cannot call home code, JSP
+# included, so it cannot draw: it runs paged in over the screen.
+CPC_BANKED_CODE_SRC	= $(BANKED_CODE_ASMSRC_128) \
+			  $(wildcard $(GENERATED_DIR_BANKED_128)/*.c) \
+			  $(wildcard $(BANKED_CODE_DIR_128)/*.c) \
+			  $(filter-out %/audio_zx_beeper.c,$(wildcard $(BANKED_CODE_DIR_COMMON)/*.c)) \
+			  $(ENGINE_DIR)/src/audio_cpc_ay_arkos2.c \
+			  $(ENGINE_DIR)/src/audio_cpc_psg.c \
+			  $(BANKED_CODE_DIR_AUDIO)/audio_zx_ay_vortex2.c
 
 # the sprite registry size of the game (#313), as in Makefile-cpc-flat:
 # Makefile.common adds it to its own CFLAGS, replaced here
@@ -174,7 +190,7 @@ BOOT_BANKS_INC		= $(GENERATED_DIR)/boot_banks.inc
 BOOT_BIN		= $(GENERATED_DIR)/boot.bin
 BOOT_FILE		= GAME
 
-.PHONY: build datasets codesets banked_code_empty banks main boot dsk cpc cdt section-check-cpc compile-test
+.PHONY: build datasets codesets banked_code banks main boot dsk cpc cdt section-check-cpc compile-test
 
 build:
 	# repository-root files of a previous build: none of them may reach
@@ -182,7 +198,7 @@ build:
 	rm -f $(MAIN_BIN) main.map $(CPC_NAME) $(CPC_NAME).* $(BOOT_FILE) $(BOOT_FILE).B[0-7]
 	$(MYMAKE) datasets
 	$(MYMAKE) codesets
-	$(MYMAKE) banked_code_empty
+	$(MYMAKE) banked_code
 	$(MYMAKE) banks
 	$(MYMAKE) main
 	$(MYMAKE) section-check-cpc
@@ -226,12 +242,16 @@ codeset_%.bin:
 	if [ $$( stat -c%s $@ ) -gt $(CODESET_MAXSIZE) ]; then echo "** ERROR: $$( basename $@ ) > $(CODESET_MAXSIZE)b"; exit 1; fi
 
 ##
-## No banked engine code on the CPC yet (plan task 5.9): banktool needs
-## engine/banked_code/banked_code.bin and reserves bank 4 for it; an empty
-## file leaves bank 4 reserved and empty.
+## The banked code (#413): linked at the window by its table, as
+## engine/banked_code/banked_code.bin, which banktool puts in bank 4.
 ##
-banked_code_empty:
-	: > engine/banked_code/banked_code.bin
+banked_code: $(BIN_BANKED_CODE)
+
+$(BIN_BANKED_CODE): $(CPC_BANKED_CODE_SRC) $(SDCC_IX_DEP)
+	echo "Linking the banked code (bank $(BK_ENGINE_BANK), at $(BK_SWAP_WINDOW))..."
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) -D_BANKED_CODE_BUILD $(SDCC_IX_LDFLAGS) -m --no-crt -o $@ $(CPC_BANKED_CODE_SRC)
+	mv $(BANKED_CODE_DIR)/$(shell basename $@ .bin)_code_compiler.bin $@
+	echo "-- $$( basename $@ ): $$( stat -c%s $@ ) bytes (max $(BK_BANK_SIZE))"
 
 ##
 ## Banks: banktool lays out the datasets and codesets in the banks of

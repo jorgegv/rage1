@@ -9,8 +9,9 @@ Reference for the two CPC targets RAGE1 builds:
 
 Games are built for cpc-flat (`PLATFORM cpc464`). Banking on the CPC 6128
 (`PLATFORM cpc6128`, cpc-banked) is phase 5 of `doc/MULTIPLATFORM-PLAN.md`:
-so far it builds and runs RAGE1's banked test game (`games/cpc-banked-test`,
-the whole engine, #412). How to build and run a CPC game:
+`make build` builds it (#413); it runs RAGE1's banked test game
+(`games/cpc-banked-test`, #412) and the cpc6128 build of `games/default_jsp`
+(#413). How to build and run a CPC game:
 `doc/USAGE-OVERVIEW.md`, "Building for the Amstrad CPC".
 
 Both targets run a RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR)
@@ -227,15 +228,26 @@ engine pages it in only to copy the font (`gfx_jsp.c`), without touching the
 stack (#412). A codeset runs with its bank paged in over the screen, so it
 must not draw.
 
-Open points (later phase 5 tasks): bank 4 is reserved for banked engine
-code (task 5.9); until then the engine's `banked_code` functions are in the
-program and called directly.
+The engine's banked code is in bank 4, as on ZX 128 (plan task 5.9, #413):
+the banked functions of `etc/rage1-config.yml` (`banked_functions`; the ZX
+beeper ones are left out, the CPC has none) and the tracker, with its
+player, songs and effects. Home code calls them through the trampolines of
+`rage1/memory.h` (`memory_call_banked_function*`, generated macros in
+`banked_function_defs.h`), which page bank 4 in and the previous bank back;
+the music tick of the interrupt goes the same way. `Makefile-cpc-banked`
+links the bank on its own (`banked_code`): its table first, at the window;
+it reaches the home data through `main_shared_data` (`rage1/banked.h`,
+set by `init_banked_code()` at start), and cannot call home code, JSP
+included, so nothing in it draws: it runs paged in over the screen. Its
+PSG sequences disable the interrupts and enable them again (it cannot reach
+`interrupt_nesting_level`, home data; the trampolines run with interrupts
+enabled).
 
 ### Banks (expansion RAM, paged in at `0x4000` under GA configurations 4-7)
 
 | Bank | GA configuration | Holds |
 |------|-----------|---------------------------------------------------------|
-| RAM4 | 0xC4      | Engine banked code (reserved; empty for now). |
+| RAM4 | 0xC4      | Engine banked code (`engine/banked_code/banked_code.bin`, from `0x4000`), then datasets. |
 | RAM5 | 0xC5      | Datasets / codesets.                                    |
 | RAM6 | 0xC6      | Datasets / codesets.                                    |
 | RAM7 | 0xC7      | Datasets / codesets.                                    |
