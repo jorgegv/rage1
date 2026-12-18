@@ -260,3 +260,77 @@ bank `codeset_valid_banks[N]`); each populated bank is the disc file
 `GAME.B<n>`. Datasets are stored ZX0-compressed and decompressed into DSBUF
 by `dataset_activate()`; codesets are paged in and called in place at
 `0x4000`.
+
+### Reading `make mem`
+
+After a CPC 6128 build, `make mem` runs `tools/mem-summary-cpc6128.sh`
+(chosen by `BUILD_FEATURE_PLATFORM_CPC_BANKED` in `features.h`, #424), which
+reads `main.map`, `memory_map.cpc-banked`, `banking.cpc-banked` and the
+files the build leaves in `build/generated` (`bank_bins.cfg`,
+`bank_<n>.bin`, the datasets and codesets) and
+`engine/banked_code/banked_code.bin`. For `games/cpc-banked-test`:
+
+```
+    MEMORY AND BANK USAGE REPORT (CPC 6128)
+
+PROGRAM (always mapped), map S
+  SECTION       START  END     SIZE
+  startup       $8000  $8100    257
+  code          $8101  $ba77  14711
+  data          $ba78  $c36e   2295
+  bss           $c36f  $cac6   1880
+  free          $cac7  $ffff  13625
+
+  PROGRAM                     19143
+  FREE                        13625
+
+LOW MEMORY, $0040-$3fff
+  SECTION       START  END     SIZE
+  free          $0040  $00ff    192
+  databuf       $0100  $0181    130
+  free          $0182  $2fb2  11825
+  stack         $2fb3  $30b2    256
+  jspdata       $30b3  $3fff   3917
+
+  Largest dataset: 130 bytes; max. allowed: 11955 bytes
+
+  FREE                        12017
+
+BANKS 4-7, 16384 bytes each, paged in at $4000
+
+BANK 4
+  CONTENTS          SIZE
+  banked_code      10698
+
+  USED                        10698
+  FREE                         5686
+
+BANK 5
+  CONTENTS          SIZE
+  codeset_0           48
+  dataset_0           94  (130 uncompressed)
+  dataset_1           43  (68 uncompressed)
+
+  USED                          185
+  FREE                        16199
+...
+```
+
+- `PROGRAM` is the program at `crt_org_code` (`__head` to
+  `__BSS_END_tail`); `free` is the room up to `0xFFFF`.
+- `LOW MEMORY` is `0x0040` up to the window, its rows in address order and
+  the gaps between them as `free`; `FREE` adds them up. `databuf` is the
+  dataset buffer from `banked_dataset_base`, as big as the largest dataset
+  (uncompressed); `max. allowed` is the room up to the next row above the
+  buffer, the most the `datasets` step accepts. `stack` is the `stack_size`
+  bytes below `REGISTER_SP`; `jspdata` is JSP's tables, from `_jsp_btt`
+  (`JSP_CPC_DATA_START`) up to the window.
+- Each bank of `banking.cpc-banked` (4-7) lists what banktool put in it: the
+  banked code in bank 4, the codesets and the datasets (their size in the
+  bank, compressed, and uncompressed); `USED` is the size of its bank file,
+  `bank_<n>.bin` (`GAME.B<n>` on the disc), and a bank without one is empty.
+
+The figures agree with those the build prints: the section check's
+`OK: program ...` line (program end and bytes free), its `low memory:` line
+(buffer, free bytes above it, stack, JSP's tables; the `free` row at
+`0x0040` is not in it) and banktool's `Bank layout:`.
