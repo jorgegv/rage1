@@ -42,6 +42,21 @@
 
 #include "game_data.h"
 
+// cpc-banked (#413): this file is banked code, in bank 4 with the songs, as
+// on ZX 128 (Makefile-cpc-banked).  It reaches the game state through
+// main_shared_data (banked.h), and it cannot reach interrupt_nesting_level,
+// which is home data: it is called only through the banked-function
+// trampolines, from main context with interrupts enabled, and they leave them
+// enabled, so its PSG sequences disable them and enable them again.
+#ifdef _BANKED_CODE_BUILD
+#include "rage1/banked.h"
+#define PSG_DI()	intrinsic_di()
+#define PSG_EI()	intrinsic_ei()
+#else
+#define PSG_DI()	intrinsic_di_if_needed()
+#define PSG_EI()	intrinsic_ei_if_needed()
+#endif
+
 // #360: with Vortex2 this file gives only the generic tracker_* layer below;
 // the Vortex2 tracker_specific_* bindings and player are those of the ZX,
 // engine/banked_code/audio/audio_zx_ay_vortex2.c, with the CPC PSG output.
@@ -144,7 +159,7 @@ void tracker_do_periodic_tasks( void ) {
 void tracker_specific_init( void ) {
     // AU5-2.1: silence the PSG on cold boot before any song selection.
     // Zero the mixer/amplitude/envelope registers R7..R13.
-    intrinsic_di_if_needed();
+    PSG_DI();
     cpc_ay_write_reg(  7, 0 );      // mixer
     cpc_ay_write_reg(  8, 0 );      // amplitude A
     cpc_ay_write_reg(  9, 0 );      // amplitude B
@@ -152,7 +167,7 @@ void tracker_specific_init( void ) {
     cpc_ay_write_reg( 11, 0 );      // envelope period (fine)
     cpc_ay_write_reg( 12, 0 );      // envelope period (coarse)
     cpc_ay_write_reg( 13, 0 );      // envelope shape
-    intrinsic_ei_if_needed();
+    PSG_EI();
 }
 
 void tracker_specific_select_song( uint8_t song_id ) {
@@ -165,9 +180,9 @@ void tracker_specific_start( void ) {
 
 void tracker_specific_stop( void ) {
     // ply_akg_stop sends all the PSG registers (see above)
-    intrinsic_di_if_needed();
+    PSG_DI();
     ply_akg_stop();
-    intrinsic_ei_if_needed();
+    PSG_EI();
 }
 
 void tracker_specific_rewind( void ) {

@@ -43,6 +43,12 @@
 // (no banking) those symbols are real linkable functions provided by
 // engine/src/audio_cpc_ay_arkos2.c; the music/SFX HAL ops below alias to them,
 // exactly mirroring the ZX path (audio_zx_ay.h -> tracker_*).
+// On cpc-banked they are banked code in bank 4 (#413): memory.h, before
+// tracker.h, defines the banked-call macros (banked_function_defs.h) that the
+// HAL ops below expand to, as audio_zx_ay.h does on ZX 128.
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+#include "rage1/memory.h"
+#endif
 #include "rage1/tracker.h"
 
 // This header is the single CPC-audio include path. It must only ever be

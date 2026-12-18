@@ -593,7 +593,7 @@ sub output_game_data {
 # doc/obsolete/multiplatform-plan/audio.md). CPC has only the AY backend (no
 # beeper). Both trackers, Arkos2 and Vortex2 (#360), play on the CPC AY.
 #
-#   PLATFORM cpc464 + TRACKER            -> MUSIC: CPC_AY
+#   PLATFORM cpc464 or cpc6128 + TRACKER -> MUSIC: CPC_AY
 #                                          (+ CPC_AY SFX if FX_CHANNEL set)
 #
 # The always-present beeper-SFX compat shims that satisfy the engine's

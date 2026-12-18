@@ -47,10 +47,9 @@ void init_program(void) {
    codeset_assets = &all_codeset_assets;
 #endif
 
-// B7 step 9.3: init_banked_code() only matters when engine code runs BANKED.
-// The cpc-banked first-runnable build keeps the engine resident, so this stays
-// ZX-128-only (re-widened when banked engine code lands; DC3-A). ZX128 byte-id.
-#ifdef BUILD_FEATURE_ZX_TARGET_128
+// B7 step 9.3: init_banked_code() only matters when engine code runs BANKED:
+// on ZX 128, and on cpc-banked (bank 4, #413)
+#if defined( BUILD_FEATURE_ZX_TARGET_128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
    // this must be called after datasets have been initialized
    init_banked_code();
 #endif
