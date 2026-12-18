@@ -21,7 +21,8 @@
 ##   - compiles the datasets and codesets, and lays them out in the banks
 ##     (tools/banktool.pl -p cpc-banked: build/generated/bank_<n>.bin);
 ##   - links the program at 0x8000 with its own startup
-##     (crt0-cpc-banked.asm: no firmware) into the raw main.bin;
+##     (crt0-cpc-banked.asm: no firmware) into the raw main.bin, and checks
+##     its map (tools/check-cpc-banked-map.sh: nothing in the window);
 ##   - assembles the boot stage (engine/loader-cpc-banked/boot.asm) with
 ##     main.bin as its payload into the AMSDOS file GAME, loaded at boot_org
 ##     by RUN"GAME: it loads each bank file GAME.B<n> into its bank, switches
@@ -138,7 +139,7 @@ BOOT_BANKS_INC		= $(GENERATED_DIR)/boot_banks.inc
 BOOT_BIN		= $(GENERATED_DIR)/boot.bin
 BOOT_FILE		= GAME
 
-.PHONY: build datasets codesets banked_code_empty banks main boot dsk compile-test
+.PHONY: build datasets codesets banked_code_empty banks main boot dsk section-check-cpc compile-test
 
 build:
 	# repository-root files of a previous build: none of them may reach
@@ -149,6 +150,7 @@ build:
 	$(MYMAKE) banked_code_empty
 	$(MYMAKE) banks
 	$(MYMAKE) main
+	$(MYMAKE) section-check-cpc
 	$(MYMAKE) boot
 	$(MYMAKE) dsk
 	echo "Build completed SUCCESSFULLY (cpc-banked)"
@@ -252,6 +254,15 @@ dsk:
 	echo "Packaging $(DSK_FILE) (cpc-banked disc image)..."
 	files=""; for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] && files="$$files --add-file $$f"; done; \
 	z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file -b $(BOOT_FILE) $$files -o $(DSK_FILE)
+
+##
+## The link map against memory map S (plan task 5.4): the program at
+## crt_org_code and below 0x10000, nothing linked in the bank window, the
+## stack below the window.
+##
+section-check-cpc:
+	echo "Checking the link map against the cpc-banked memory map S..."
+	./tools/check-cpc-banked-map.sh main.map $(MM_CRT_ORG_CODE) $(BK_SWAP_WINDOW) $(BK_BANK_SIZE) $(MM_STACK_SIZE)
 
 ##
 ## Compile-only check of the whole engine under +cpc with the banked
