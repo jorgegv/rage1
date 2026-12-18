@@ -3433,6 +3433,12 @@ For each:
    machine; a game that fell back to BASIC has the upper ROM on).
    `FIRMWARE=1` skips the ROM check, for a snapshot taken while code the
    BASIC loader runs still runs with the firmware, a SUB (#364).
+4. with `PSG_FRAMES=N` (above `FRAMES`, #427), a second run of the same
+   disc with the same `KEYS` takes its snapshot at frame `N` (in `psg/`);
+   the case `<ID>.psg` passes if the PSG's tone, noise, volume and
+   envelope registers (R0-R6 and R8-R13, SNA offset 0x5B; not the mixer
+   R7 nor the I/O ports R14-R15, which the keyboard scan uses) differ
+   between the two snapshots: the music plays.
 
 Why the snapshot and not the screenshot (#348): the screen state is what
 the emulated machine holds, so it does not depend on how Caprice32 draws
@@ -3456,7 +3462,7 @@ frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s e
 (LINEAR), so its screen at 1000 frames differs from the one at 500 and
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `minimal`, `mapgen`,
-`sub_bufs_48`). The `cpc6128` test games are the banked test game,
+`sub_bufs_cpc`). The `cpc6128` test games are the banked test game,
 `cpc-banked-test`, run on a CPC 6128 (#408, #412), the cpc6128 builds of
 `default_jsp` (#413) and of the other 128K test games (#414), and
 `00cpc-banked-compile-test`, which only compiles. A game with SUBs also has a scenario at the
@@ -3492,8 +3498,8 @@ the same with and without the font.
 | C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`; memory map F2, the default since #367) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; the game prints no text, so #344 did not change it) |
 | C-minimal-cpc464-boot | P1 | `games/minimal` built for `cpc464` through its `cpc464/` overlay (a `PATCH_GAME_CONFIG` with `GFX_BACKEND JSP` and `CPC_MODE 1_MONO`, #364) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives, as in C-minimal_jsp-cpc464-boot) |
 | C-mapgen-cpc464-boot | P1 | `games/mapgen` (screens, btiles and hotzones made by `mapgen.pl` and `btilegen.pl`) built for `cpc464` through its `cpc464/` overlay (as `minimal`'s, #364) boots from its disc to gameplay: 600 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (its first screen, `StartScreen`, with its generated btiles, and the hero) |
-| C-sub_bufs_48-cpc464-sub | P1 | `games/sub_bufs_48` built for `cpc464` through its `cpc464/` overlay (its own `Game.gdata`, with the SUB at 0x4000, and a CPC SUB, #364): the disc boots the BASIC loader `GAME`, which loads the SUB and CALLs it; 500 frames after `RUN"GAME.` the SUB, `codebuf`, still runs (it shows its screen from about frame 160 and waits for a key, #396; no key is typed) and the screen state equals the reference ("This is CODEBUF SUB" in white on blue, "** Press any key **" in white on black); `FIRMWARE=1`, the ROMs are not checked |
-| C-sub_bufs_48-cpc464-boot | P1 | the same game (the build of C-sub_bufs_48-cpc464-sub) with `KEYS="300:x"`: x ends the SUB's wait for a key (#396); 1000 frames after `RUN"GAME.` the SUB has returned, the loader has RUN the main binary `MAIN`, both ROMs are off and the screen state equals the reference (`minimal`'s gameplay screen) (#364) |
+| C-sub_bufs_cpc-cpc464-sub | P1 | `games/sub_bufs_cpc` built for `cpc464` (#364: the game of `sub_bufs_48` with its own `Game.gdata`, with the SUB at 0x4000, and a CPC SUB; `sub_bufs_48`'s `cpc464/` overlay until #427): the disc boots the BASIC loader `GAME`, which loads the SUB and CALLs it; 500 frames after `RUN"GAME.` the SUB, `codebuf`, still runs (it shows its screen from about frame 160 and waits for a key, #396; no key is typed) and the screen state equals the reference ("This is CODEBUF SUB" in white on blue, "** Press any key **" in white on black); `FIRMWARE=1`, the ROMs are not checked |
+| C-sub_bufs_cpc-cpc464-boot | P1 | the same game (the build of C-sub_bufs_cpc-cpc464-sub) with `KEYS="300:x"`: x ends the SUB's wait for a key (#396); 1000 frames after `RUN"GAME.` the SUB has returned, the loader has RUN the main binary `MAIN`, both ROMs are off and the screen state equals the reference (`minimal`'s gameplay screen) (#364) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
 | C-cpc-banked-test-cpc6128-boot | P1 | `games/cpc-banked-test`, the banked test game of the CPC 6128 build (memory map S, #408, #378, #412; `TARGET=build-cpc-banked-test`), on a CPC 6128 with 128K: the boot stage loads its bank files `GAME.B4` (the engine's banked code, #413) and `GAME.B5` (codeset 0, datasets 0 and 1) into banks 4 and 5, switches the firmware off, moves the program to `0x8000` and puts the screen at `0x4000`; the engine's main loop starts. 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference: the game's menu, drawn by JSP on the `0x4000` screen |
 | C-cpc-banked-test-cpc6128-move | P1 | the same build, 1 typed at frame 500, then 4 taps of P (right) at frame 700 (#412, plan task 5.7; 100 frames later since #413, which loads bank 4 too): 800 frames after `RUN"GAME.` the screen state equals the reference: the hero has walked right on Screen01 with the keyboard |
@@ -3514,11 +3520,15 @@ the same with and without the font.
 | C-default-cpc6128-boot | P1 | `default`, the same case (#414) |
 | C-get_weapon-cpc6128-boot | P1 | `get_weapon`, the same case (#414) |
 | C-monochrome-cpc6128-boot | P1 | `monochrome`, the same case (#414) |
-| C-vortex2-cpc6128-boot | P1 | `vortex2`, the same case (#414): its Vortex2 player and both songs are in bank 4, with the engine's banked code; the music plays in the menu and in the game (checked by hand from the snapshots' PSG registers, #414; the case compares the screen only) |
+| C-vortex2-cpc6128-boot | P1 | `vortex2`, the same case (#414): its Vortex2 player and both songs are in bank 4, with the engine's banked code; the music plays in the menu and in the game (checked by hand from the snapshots' PSG registers, #414). `PSG_FRAMES=1300` (#427): `C-vortex2-cpc6128-boot.psg` passes if the PSG registers of a second run at frame 1300, in the game, differ from those at 1250: the in-game song plays |
 | C-sub_bufs_128-cpc6128-sub | P1 | `games/sub_bufs_128` built for `cpc6128` through its `cpc6128/` overlay (#419, #422: its own `Game.gdata`, three CPC SUBs run by the boot stage with the firmware off, as on ZX 128: `lowmem` loaded at 0x9000 and swapped to 0x1400, over the boot stage's payload; `codebuf` loaded compressed at 0xA000 and decompressed to 0x8000; `window` loaded and run at 0x6000, in the bank window); each sets the screen at 0xC000 itself, copies the ROM font, shows its name and waits for a key read from the keyboard matrix: the boot stage loads the bank files and the SUBs, then runs `lowmem` (from about frame 650); 800 frames after `RUN"GAME.` it still waits (no key is typed), both ROMs are off and the screen state equals the reference ("THIS IS LOWMEM SUB" in white on red, "** PRESS ANY KEY **") |
 | C-sub_bufs_128-cpc6128-sub2 | P1 | the same build with `KEYS="800:x"`: x ends `lowmem`'s wait, it is swapped back, and the boot stage decompresses and runs `codebuf`; 1100 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference ("THIS IS CODEBUF SUB" in white on blue) (#422) |
 | C-sub_bufs_128-cpc6128-sub3 | P1 | the same build with `KEYS="800:x 1100:x"`: the boot stage runs the third SUB, `window`; 1400 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference ("THIS IS WINDOW SUB" in white on green): with sub and sub2, the SUBs run in GAME_CONFIG order (#422) |
 | C-sub_bufs_128-cpc6128-boot | P1 | the same build with `KEYS="800:x 1100:x 1400:x"`: the three SUBs return, the boot stage moves the program up to 0x8000 (over `codebuf`) and starts it; 1900 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (Screen01: the hero, the Live decoration, three lives; the screen RAM is the one of the #419 reference, pen 2, unused in mono, keeps `window`'s green) (#422) |
+| C-sub_bufs_cpc-cpc6128-sub | P1 | `games/sub_bufs_cpc` built for `cpc6128` through its `cpc6128/` overlay (#427: its own `Game.gdata`, three CPC SUBs at the edges of what a 6128 SUB may use, each padded to its size): `top`, 0x60 bytes loaded and run at 0xFFA0, its last byte at 0xFFFF, in the firmware's screen; `edge`, 0x400 bytes at 0xA2FC, its last byte at 0xA6FB (`load_limit` - 1); `below`, 0x60 bytes (shorter than an AMSDOS record) at 0xA29C, right below `edge` and loaded after it. The boot stage gives AMSDOS each SUB's `LOAD_ADDRESS` as its 2K buffer: a buffer write past a short SUB would break `edge` (from `below`) or wrap onto the boot stage at 0x0000 (from `top`). The boot stage runs `top` first: it turns pen 0 and the border bright red, the colour its last byte (0xFFFF) holds, and waits for a key; 800 frames after `RUN"GAME.` it still waits (no key is typed), both ROMs are off and the screen state equals the reference (red, `top`'s code on the bottom row) |
+| C-sub_bufs_cpc-cpc6128-sub2 | P1 | the same build with `KEYS="800:x"`: the boot stage runs `edge`; 1100 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference ("THIS IS EDGE SUB" in white on magenta, pen 2's colour from `edge`'s last byte, 0xA6FB): `edge` was loaded whole up to `load_limit` - 1 and the load of `below` after it broke none of its code, which comes first, right above `below` (#427) |
+| C-sub_bufs_cpc-cpc6128-sub3 | P1 | the same build with `KEYS="800:x 1100:x"`: the boot stage runs `below`, which turns pen 2 and the border orange; 1400 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference (`edge`'s message on orange) (#427) |
+| C-sub_bufs_cpc-cpc6128-boot | P1 | the same build with `KEYS="800:x 1100:x 1400:x"`: the three SUBs return, the boot stage moves the program up to 0x8000 and starts it; 1900 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (Screen01; pen 2, unused in mono, keeps `below`'s orange) (#427) |
 
 ---
 
@@ -4883,8 +4893,8 @@ sections named in each heading.
 - [ ] C-minimal_jsp_cpc_mode1-cpc464-boot `minimal_jsp` in 4 colours (mode 1) on the CPC 464 boots to gameplay; screen state (#355)
 - [ ] C-minimal-cpc464-boot `minimal` on the CPC 464 (its `cpc464/` overlay) boots to gameplay; screen state (#364)
 - [ ] C-mapgen-cpc464-boot `mapgen` on the CPC 464 (its `cpc464/` overlay) boots to gameplay; screen state (#364)
-- [ ] C-sub_bufs_48-cpc464-sub `sub_bufs_48` on the CPC 464: its SUB runs from the BASIC loader and waits for a key; screen state (#364, #396)
-- [ ] C-sub_bufs_48-cpc464-boot `sub_bufs_48` on the CPC 464, a key typed: boots to gameplay after its SUB; screen state (#364, #396)
+- [ ] C-sub_bufs_cpc-cpc464-sub `sub_bufs_cpc` on the CPC 464: its SUB runs from the BASIC loader and waits for a key; screen state (#364, #396)
+- [ ] C-sub_bufs_cpc-cpc464-boot `sub_bufs_cpc` on the CPC 464, a key typed: boots to gameplay after its SUB; screen state (#364, #396)
 - [ ] C-minimal_audio_cpc-cpc464-boot `minimal_audio_cpc` boots to gameplay; screen state (#366)
 - [ ] C-minimal_audio_cpc-cpc464-later `minimal_audio_cpc` 500 frames later: its enemy has moved (#366)
 - [ ] C-minimal_audio_cpc-cpc464-pause `minimal_audio_cpc`, y typed: the pause key stops the game loop; screen state (#395)
@@ -4907,11 +4917,15 @@ sections named in each heading.
 - [ ] C-default-cpc6128-boot `default` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
 - [ ] C-get_weapon-cpc6128-boot `get_weapon` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
 - [ ] C-monochrome-cpc6128-boot `monochrome` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
-- [ ] C-vortex2-cpc6128-boot `vortex2` on the CPC 6128 (its `cpc6128/` overlay, map S) (Vortex2 music in bank 4), keys typed: boots to gameplay; screen state (#414)
+- [ ] C-vortex2-cpc6128-boot `vortex2` on the CPC 6128 (its `cpc6128/` overlay, map S) (Vortex2 music in bank 4), keys typed: boots to gameplay; screen state (#414); the PSG registers change in the game (#427)
 - [ ] C-sub_bufs_128-cpc6128-sub `sub_bufs_128` on the CPC 6128: the boot stage runs its first SUB (swapped) with the firmware off; it waits for a key; screen state (#419, #422)
 - [ ] C-sub_bufs_128-cpc6128-sub2 `sub_bufs_128` on the CPC 6128, a key typed: its second SUB (compressed) runs; screen state (#419, #422)
 - [ ] C-sub_bufs_128-cpc6128-sub3 `sub_bufs_128` on the CPC 6128, two keys typed: its third SUB (in the bank window) runs; screen state (#422)
 - [ ] C-sub_bufs_128-cpc6128-boot `sub_bufs_128` on the CPC 6128, three keys typed: boots to gameplay after its SUBs; screen state (#419, #422)
+- [ ] C-sub_bufs_cpc-cpc6128-sub `sub_bufs_cpc` on the CPC 6128: its first SUB, ending at 0xFFFF, runs; screen state (#427)
+- [ ] C-sub_bufs_cpc-cpc6128-sub2 `sub_bufs_cpc` on the CPC 6128, a key typed: its second SUB, loaded up to `load_limit` - 1 before a short SUB right below it, runs whole; screen state (#427)
+- [ ] C-sub_bufs_cpc-cpc6128-sub3 `sub_bufs_cpc` on the CPC 6128, two keys typed: its third SUB, shorter than 128 bytes, runs; screen state (#427)
+- [ ] C-sub_bufs_cpc-cpc6128-boot `sub_bufs_cpc` on the CPC 6128, three keys typed: boots to gameplay after its SUBs; screen state (#427)
 
 ### Tier P — performance, coverage and soak (§8)
 
