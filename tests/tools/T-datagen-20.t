@@ -18,11 +18,18 @@
 #                  MAX_LIVES=9 gives HERO_MAX_LIVES 9; both equal the hero
 #                  written with that LIVES line; a MAX_LIVES out of 1..255 and
 #                  a NUM_LIVES above MAX_LIVES fail as they do without a patch
-#   -btile, -sprite  PATCH_BTILE / PATCH_SPRITE adding a SEQUENCE: datagen
-#                  exits 0 and the sequence is in the output; its frame list
-#                  must hold its frame (TODO: the patched SEQUENCE is left
-#                  uncompiled, a 0-frame sequence, because END_BTILE and
-#                  END_SPRITE skip the compile step in a patch)
+#   -btile, -sprite  PATCH_BTILE / PATCH_SPRITE adding a SEQUENCE: the
+#                  sequence is in the output and holds its frame (#337: it
+#                  was left uncompiled, a 0-frame sequence); the output
+#                  equals that of the SEQUENCE written in the block
+#   -sprite-seq-replace  a patched SEQUENCE replaces the one of its NAME;
+#                  -sprite-main: a patched SEQUENCE Main fails, as in a block
+#   -btile-*, -sprite-*  (#337) on ZX and on cpc464 CPC_MODE 1: a patch of
+#                  PIXELS, ATTR, PNG_DATA (BTile; its attributes replace
+#                  the ATTR), PIXELS+MASK, PNG_DATA+PNG_MASK (sprite)
+#                  replaces the original's lines: the output equals that of
+#                  the block with the patch's lines written instead, and
+#                  differs from the unpatched one
 #   -*-undefined   patching a name that does not exist (for PATCH_HERO, not
 #                  the loaded hero's) fails with file and line
 
@@ -31,11 +38,11 @@ use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp features gen_diff );
+use GD;
 use Test::More;
 
 my $GC   = 'game_config/Game.gdata';
 my $HERO = 'heroes/Hero.gdata';
-my $TODO_COMPILE = '#337: PATCH_BTILE/PATCH_SPRITE: a patched SEQUENCE is not compiled (END_BTILE/END_SPRITE skip it in a patch)';
 
 sub run_ok {
     my ( $name, $t ) = @_;
@@ -127,12 +134,14 @@ fails_with( 'T-datagen-20-hero-undefined', patched_game( 'heroes', "PATCH_HERO N
     my $patched = run_ok( 'T-datagen-20-btile', $t );
     my $c = slurp( "$patched->{gen}/game_data.c" );
     like( $c, qr/\bbtile_Block_sequence_Still_frame_numbers\b/, 'T-datagen-20-btile: the patched sequence is in the output' );
-    TODO: {
-        local $TODO = $TODO_COMPILE;
-        ok( $c =~ /^uint8_t btile_Block_sequence_Still_frame_numbers\[ 1 \] = \{ 0 \};$/m,
-            'T-datagen-20-btile: the patched sequence holds its frame' )
-            or diag( $c =~ /^(.*btile_Block_sequence_Still_frame_numbers.*)$/m );
-    }
+    ok( $c =~ /^uint8_t btile_Block_sequence_Still_frame_numbers\[ 1 \] = \{ 0 \};$/m,
+        'T-datagen-20-btile: the patched sequence holds its frame' )
+        or diag( $c =~ /^(.*btile_Block_sequence_Still_frame_numbers.*)$/m );
+    $t = make_game();
+    add_lines( $t, 'btiles/Block.gdata', 'END_BTILE', 'SEQUENCE NAME=Still FRAMES=0' );
+    add_lines( $t, 'map/Main.gdata', 'END_SCREEN',
+        'DECORATION NAME=Anim BTILE=Block ROW=8 COL=8 ANIMATION_DELAY=2 SEQUENCE_DELAY=2 SEQUENCE=Still' );
+    same_output( 'T-datagen-20-btile', run_ok( 'T-datagen-20-btile (inline)', $t ), $patched );
 }
 fails_with( 'T-datagen-20-btile-undefined', patched_game( 'btiles', "PATCH_BTILE NAME=Nope\n\tSEQUENCE NAME=Still FRAMES=0\nEND_BTILE\n" ),
     qr{PATCH_BTILE: build/game_data/patches/btiles/P\.gdata, line 2: 'Nope' is not the name of an existing BTILE} );
@@ -143,13 +152,87 @@ fails_with( 'T-datagen-20-btile-undefined', patched_game( 'btiles', "PATCH_BTILE
     my $patched = run_ok( 'T-datagen-20-sprite', patched_game( 'sprites', "PATCH_SPRITE NAME=Hero\n\tSEQUENCE NAME=Other FRAMES=0\nEND_SPRITE\n" ) );
     my $c = slurp( "$patched->{gen}/game_data.c" );
     like( $c, qr/\bsprite_Hero_sequence_Other\b/, 'T-datagen-20-sprite: the patched sequence is in the output' );
-    TODO: {
-        local $TODO = $TODO_COMPILE;
-        ok( $c =~ /^uint8_t sprite_Hero_sequence_Other\[1\] = \{ 0 \};$/m, 'T-datagen-20-sprite: the patched sequence holds its frame' )
-            or diag( $c =~ /^(uint8_t sprite_Hero_sequence_Other.*)$/m );
-    }
+    ok( $c =~ /^uint8_t sprite_Hero_sequence_Other\[1\] = \{ 0 \};$/m, 'T-datagen-20-sprite: the patched sequence holds its frame' )
+        or diag( $c =~ /^(uint8_t sprite_Hero_sequence_Other.*)$/m );
+    my $t = make_game();
+    add_lines( $t, 'sprites/Hero.gdata', 'END_SPRITE', 'SEQUENCE NAME=Other FRAMES=0' );
+    same_output( 'T-datagen-20-sprite', run_ok( 'T-datagen-20-sprite (inline)', $t ), $patched );
 }
+{
+    my $t = make_game();
+    add_lines( $t, 'sprites/Hero.gdata', 'END_SPRITE', 'SEQUENCE NAME=Other FRAMES=0' );
+    write_file( $t, 'patches/sprites/P.gdata', "PATCH_SPRITE NAME=Hero\n\tSEQUENCE NAME=Other FRAMES=0,0\nEND_SPRITE\n" );
+    my $patched = run_ok( 'T-datagen-20-sprite-seq-replace', $t );
+    $t = make_game();
+    add_lines( $t, 'sprites/Hero.gdata', 'END_SPRITE', 'SEQUENCE NAME=Other FRAMES=0,0' );
+    same_output( 'T-datagen-20-sprite-seq-replace', run_ok( 'T-datagen-20-sprite-seq-replace (inline)', $t ), $patched );
+}
+fails_with( 'T-datagen-20-sprite-main', patched_game( 'sprites', "PATCH_SPRITE NAME=Hero\n\tSEQUENCE NAME=Main FRAMES=0\nEND_SPRITE\n" ),
+    qr/Sprite 'Hero': SEQUENCE name 'Main' is reserved/ );
 fails_with( 'T-datagen-20-sprite-undefined', patched_game( 'sprites', "PATCH_SPRITE NAME=Nope\n\tSEQUENCE NAME=Other FRAMES=0\nEND_SPRITE\n" ),
     qr{PATCH_SPRITE: build/game_data/patches/sprites/P\.gdata, line 2: 'Nope' is not the name of an existing SPRITE} );
+
+######## PATCH_BTILE / PATCH_SPRITE data lines (#337)
+
+# a game for $cpc (cpc464 CPC_MODE 1) or ZX, with game_data/png/p.png: 16x8,
+# left half red on black (a BTile cell), right half a white cross on black (a
+# sprite: white pixels, black mask)
+my @png = ( 'KKKKKKKKKKKWWKKK', 'KRRRRRRKKKKWWKKK', 'KRKKKKRKKKKWWKKK', 'KRKRRKRKWWWWWWWW',
+            'KRKRRKRKWWWWWWWW', 'KRKKKKRKKKKWWKKK', 'KRRRRRRKKKKWWKKK', 'KKKKKKKKKKKWWKKK' );
+my %rgb = ( K => [ 0, 0, 0 ], R => [ 255, 0, 0 ], W => [ 255, 255, 255 ] );
+sub data_game {
+    my $cpc = shift;
+    my $t = make_game();
+    if ( $cpc ) {
+        edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464\n\tGFX_BACKEND\tJSP" );
+        add_lines( $t, $GC, 'END_GAME_CONFIG', 'CPC_MODE 1' );
+    }
+    my $img = GD::Image->new( 16, 8, 1 );
+    foreach my $y ( 0 .. $#png ) {
+        my @c = split( //, $png[ $y ] );
+        $img->setPixel( $_, $y, $img->colorAllocate( @{ $rgb{ $c[ $_ ] } } ) ) foreach 0 .. $#c;
+    }
+    write_file( $t, 'png/p.png', $img->png );
+    return $t;
+}
+my $PIX = join( '', map { "PIXELS\t$_\n" } ( '################', '##............##', '##..##....##..##', '##....####....##',
+    '##....####....##', '##..##....##..##', '##............##', '################' ) );
+my $MSK = join( '', map { "MASK\t$_\n" } ( ( '................' ) x 8 ) );
+my $BPNG = "PNG_DATA\tFILE=game_data/png/p.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8\n";
+my $SPNG = "PNG_DATA\tFILE=game_data/png/p.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 FGCOLOR=FFFFFF\n"
+         . "PNG_MASK\tFILE=game_data/png/p.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=000000\n";
+my $PIXLINES = qr/(?:^\tPIXELS\t.*\n)+/m;
+my $MSKLINES = qr/(?:^\tMASK\t.*\n)+/m;
+my $ATTRLINE = qr/^\tATTR\t.*\n/m;
+sub tab { return join( '', map { "\t$_\n" } split( /\n/, $_[0] ) ) }
+
+# [ case, patch file, patch block, the edits that write the patch's lines in
+# the block: [ file, regex, replacement ]... ]
+my @cases = (
+    [ 'btile-pixels', 'btiles', "PATCH_BTILE NAME=Block\n" . tab( $PIX ) . "END_BTILE\n",
+      [ 'btiles/Block.gdata', $PIXLINES, tab( $PIX ) ] ],
+    [ 'btile-attr', 'btiles', "PATCH_BTILE NAME=Block\n\tATTR\tINK_RED | PAPER_BLUE\nEND_BTILE\n",
+      [ 'btiles/Block.gdata', $ATTRLINE, "\tATTR\tINK_RED | PAPER_BLUE\n" ] ],
+    [ 'btile-png', 'btiles', "PATCH_BTILE NAME=Block\n" . tab( $BPNG ) . "END_BTILE\n",
+      [ 'btiles/Block.gdata', $PIXLINES, tab( $BPNG ) ], [ 'btiles/Block.gdata', $ATTRLINE, '' ] ],
+    [ 'sprite-pixels', 'sprites', "PATCH_SPRITE NAME=Hero\n" . tab( $PIX . $MSK ) . "END_SPRITE\n",
+      [ 'sprites/Hero.gdata', $PIXLINES, tab( $PIX ) ], [ 'sprites/Hero.gdata', $MSKLINES, tab( $MSK ) ] ],
+    [ 'sprite-png', 'sprites', "PATCH_SPRITE NAME=Hero\n" . tab( $SPNG ) . "END_SPRITE\n",
+      [ 'sprites/Hero.gdata', $PIXLINES, tab( $SPNG ) ], [ 'sprites/Hero.gdata', $MSKLINES, '' ] ],
+);
+foreach my $cpc ( 0, 1 ) {
+    my $plain = run_ok( 'T-datagen-20-data-plain' . ( $cpc ? ' (cpc464)' : '' ), data_game( $cpc ) );
+    foreach my $c ( @cases ) {
+        my ( $case, $dir, $patch, @edits ) = @$c;
+        my $name = "T-datagen-20-$case" . ( $cpc ? ' (cpc464)' : '' );
+        my $t = data_game( $cpc );
+        write_file( $t, "patches/$dir/P.gdata", "// patch\n$patch" );
+        my $patched = run_ok( $name, $t );
+        $t = data_game( $cpc );
+        edit_file( $t, @$_ ) foreach @edits;
+        same_output( $name, run_ok( "$name (inline)", $t ), $patched );
+        ok( defined( gen_diff( $plain->{gen}, $patched->{gen} ) ), "$name: the patch changes the output" );
+    }
+}
 
 done_testing();
