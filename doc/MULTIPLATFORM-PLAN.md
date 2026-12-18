@@ -466,6 +466,7 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [x] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404); merged 009e4fe7
 - [x] 5.16 Follow-up (found by #407): binary-compare misses the CPC outputs (GAME.BIN, game.dsk), so a CPC difference reads IDENTICAL (#410); merged 2a2b4663
 - [x] 5.17 JSP v0.4.2 and the rest of the engine linked on map S; `cpc-banked-test` runs as a game on a 6128, keyboard included (5.7) (#412); merged d5b2095e
+- [ ] 5.18 Follow-up (found by #415): on CPC the Arkos2 player moves SP into song data while the 50 Hz tick runs with interrupts on; a 300 Hz interrupt can corrupt the song (#421)
 
 Phases 6-8 are tracked under the follow-up epic #420 (#120 covers phases 0-5 and is near GitHub's limit of 100 sub-issues; owner, 2026-12-18). Order: phase 8 first, then 6 and 7.
 
