@@ -1,0 +1,33 @@
+// sub_bufs_cpc: the SUB test game of the CPC (#364, #427), the game of the
+// ZX games/sub_bufs_48 with CPC SUBs, since a SUB is platform code at a
+// platform address.  This is its CPC 464 build ("make build-sub_bufs_cpc";
+// it was the cpc464/ overlay of sub_bufs_48 until #427): the game data of
+// sub_bufs_48 with the CPC settings: JSP, the only graphics engine on the
+// CPC, in mode 1 with two colours.  Its cpc6128/ overlay is the CPC 6128
+// build ("make build-sub_bufs_cpc-cpc6128"), the test of SUBs at the edges
+BEGIN_GAME_CONFIG
+	NAME		MinimalGameWithSUBs
+	PLATFORM	cpc464
+	GFX_BACKEND	JSP
+	CPC_MODE	1_MONO
+	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
+	CPC_SCREEN_POSITION	LEFT=4
+	SCREEN		INITIAL=Screen01
+	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
+	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
+	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+
+	// single use blob loaded and run from 0x4000, before the main binary
+	// is loaded over it (game_src/sub_codebuf/Makefile: ORG)
+	SINGLE_USE_BLOB NAME=codebuf LOAD_ADDRESS=0x4000
+END_GAME_CONFIG
