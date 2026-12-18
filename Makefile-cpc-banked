@@ -28,7 +28,9 @@
 ##     by RUN"GAME: it loads each bank file GAME.B<n> into its bank, switches
 ##     the firmware off, moves the program to 0x8000 and puts the screen at
 ##     0x4000;
-##   - packs GAME and the bank files into game.dsk.
+##   - packs GAME and the bank files into game.dsk; game.cpc is GAME, and
+##     game.cdt holds GAME and the bank files (tape loading is untested,
+##     plan task 8.1).
 ##
 ## What it links: the game's own sources (game_src, with its main()), the
 ## generated data, and the engine's banking core (bank switch, datasets,
@@ -139,7 +141,7 @@ BOOT_BANKS_INC		= $(GENERATED_DIR)/boot_banks.inc
 BOOT_BIN		= $(GENERATED_DIR)/boot.bin
 BOOT_FILE		= GAME
 
-.PHONY: build datasets codesets banked_code_empty banks main boot dsk section-check-cpc compile-test
+.PHONY: build datasets codesets banked_code_empty banks main boot dsk cpc cdt section-check-cpc compile-test
 
 build:
 	# repository-root files of a previous build: none of them may reach
@@ -153,6 +155,8 @@ build:
 	$(MYMAKE) section-check-cpc
 	$(MYMAKE) boot
 	$(MYMAKE) dsk
+	$(MYMAKE) cpc
+	$(MYMAKE) cdt
 	echo "Build completed SUCCESSFULLY (cpc-banked)"
 
 ##
@@ -254,6 +258,26 @@ dsk:
 	echo "Packaging $(DSK_FILE) (cpc-banked disc image)..."
 	files=""; for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] && files="$$files --add-file $$f"; done; \
 	z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file -b $(BOOT_FILE) $$files -o $(DSK_FILE)
+
+# game.cpc: the AMSDOS file GAME itself, which already has its header (as
+# in Makefile-cpc-flat, #392, #397)
+cpc: $(CPC_FILE)
+
+$(CPC_FILE):
+	cp $(BOOT_FILE) $(CPC_FILE)
+
+# game.cdt (2cdt: -n new file, -r the name on tape, #397): GAME, then the
+# bank files; tape loading of a banked game is untested (plan task 8.1)
+cdt: $(CDT_FILE)
+
+$(CDT_FILE): $(CPC_FILE)
+	echo "Packaging $(CDT_FILE) (cpc-banked)..."
+	if command -v 2cdt >/dev/null 2>&1; then \
+		2cdt -n -r $(BOOT_FILE) $(CPC_FILE) $(CDT_FILE) || exit 1; \
+		for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] || continue; 2cdt -r $$f $$f $(CDT_FILE) || exit 1; done; \
+	else \
+		echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)"; \
+	fi
 
 ##
 ## The link map against memory map S (plan task 5.4): the program at
