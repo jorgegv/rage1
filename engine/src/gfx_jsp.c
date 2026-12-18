@@ -72,11 +72,38 @@ extern uint8_t cpct_mode_rom_status;
 
 // Copies the font with the lower ROM paged in and interrupts off.  While
 // the ROM is in, 0x0000-0x3FFF reads the ROM, where the code may be: the
-// copy runs from the stack, above 0x4000 in the CPC memory maps.
+// copy runs from the stack, above 0x4000 in the cpc-flat memory maps.
 // fastcall: L = cpct_mode_rom_status
 #pragma save
 // disable "unreferenced function argument" warning
 #pragma disable_warning 85
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+// Memory map S (#412): the stack is below 0x4000, under the lower ROM, and
+// the program is at 0x8000-0xFFFF.  So the copy runs in place, and touches
+// no stack while the ROM is in.
+static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
+    __asm
+    ld a,i                  ;; P/V = IFF2
+    push af
+    di
+    ld a,l                  ;; a = the mode byte, both ROMs off
+    ld c,a
+    res 2,c                 ;; c = the mode byte, lower ROM on
+    ld b,0x7f
+    out (c),c               ;; lower ROM on
+    ld hl,0x3800 + 8 * CPC_FONT_FIRST
+    ld de,__cpc_font
+    ld bc,8 * CPC_FONT_CHARS
+    ldir
+    ld b,0x7f
+    out (c),a               ;; lower ROM off
+    pop af
+    ret po                  ;; interrupts were off
+    ei
+    ret
+    __endasm;
+}
+#else
 static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
     __asm
     ld a,i                  ;; P/V = IFF2
@@ -118,6 +145,7 @@ cpcf_end:
     defc cpcf_len = cpcf_end - cpcf_code
     __endasm;
 }
+#endif
 #pragma restore
 
 #if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
