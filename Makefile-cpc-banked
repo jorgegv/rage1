@@ -31,7 +31,10 @@
 ##     0x4000;
 ##   - packs GAME and the bank files into game.dsk; game.cpc is GAME, and
 ##     game.cdt holds GAME and the bank files (tape loading is untested,
-##     plan task 8.1).
+##     plan task 8.1);
+##   - a game with SUBs (#419, doc/SINGLE-USE-BLOBS.md) boots from the
+##     BASIC loader of cpc-flat instead: on its disc GAME is that loader,
+##     which loads and runs the SUBs, then RUNs the boot stage, MAIN.
 ##
 ## What it links (#412): the whole engine, as Makefile-cpc-flat does, with
 ## the banking core (bank switch, datasets, codesets) and the IM 1 handler
@@ -128,9 +131,8 @@ DATASET_MAXSIZE		= $(shell echo $$(( $(JSP_CPC_DATA_START) - $(MM_BANKED_DATASET
 # intermediate files of the .zx0 ones)
 .SECONDARY: $(BIN_DATASETS)
 
-# no SUBs on the banked CPC yet (plan task 5.10)
-SUB_DIRS		=
-SUB_BINS		=
+# SUBs (#419): the SUB_BINS of Makefile.common, built as on cpc-flat; no
+# tape blocks
 SUB_TAPS		=
 
 # The whole engine, as on cpc-flat (Makefile-cpc-flat: engine/src, the
@@ -203,12 +205,14 @@ BOOT_BANKS_INC		= $(GENERATED_DIR)/boot_banks.inc
 BOOT_BIN		= $(GENERATED_DIR)/boot.bin
 BOOT_FILE		= GAME
 
-.PHONY: build datasets codesets banked_code banks main boot dsk cpc cdt section-check-cpc compile-test
+.PHONY: build subs loader datasets codesets banked_code banks main boot dsk sub-dsk cpc cdt section-check-cpc compile-test
 
 build:
 	# repository-root files of a previous build: none of them may reach
 	# this disc (make clean only clears build/)
 	rm -f $(MAIN_BIN) main.map $(CPC_NAME) $(CPC_NAME).* $(BOOT_FILE) $(BOOT_FILE).B[0-7]
+	$(MYMAKE) subs
+	$(MYMAKE) loader
 	$(MYMAKE) datasets
 	$(MYMAKE) codesets
 	$(MYMAKE) banked_code
@@ -217,9 +221,35 @@ build:
 	$(MYMAKE) section-check-cpc
 	$(MYMAKE) boot
 	$(MYMAKE) dsk
+	$(MYMAKE) sub-dsk
 	$(MYMAKE) cpc
 	$(MYMAKE) cdt
 	echo "Build completed SUCCESSFULLY (cpc-banked)"
+
+##
+## SUBs (#419, doc/SINGLE-USE-BLOBS.md): each built by its own Makefile
+## (game_src/sub_<name>/, target sub_bin), as on cpc-flat.  loadertool
+## checks them (the RAM BASIC leaves free; no COMPRESS, no swap) and writes
+## the BASIC loader of cpc-flat (engine/loader-cpc-flat/loader.bas.in) and
+## the list of SUB files, $(CPC_SUB_LIST); sub-dsk puts them on the disc.
+## A game without SUBs runs neither.
+##
+CPC_SUB_LIST		= $(GENERATED_DIR_ASMLOADER)/subs.txt
+CPC_SUB_DISC_DIR	= $(GENERATED_DIR)/cpcdisc
+
+subs: $(SUB_BINS)
+
+sub_%.bin:
+	echo "Compiling SUB $@ ..."
+	mv $(GAME_SRC_DIR)/sub_$* $(GENERATED_DIR_SUBS)/sub_$*.src
+	$(MAKE) -s -C $(GENERATED_DIR_SUBS)/sub_$*.src
+	cp $(GENERATED_DIR_SUBS)/sub_$*.src/sub.bin  $(GENERATED_DIR)/sub_$*.bin
+
+loader:
+	if [ -n "$(SUB_BINS)" ]; then \
+		echo "Creating the BASIC loader for the SUBs..." ; \
+		./tools/loadertool.pl --platform=cpc-banked -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) || exit 1 ; \
+	fi
 
 ##
 ## Datasets: each dataset_N.src linked at banked_dataset_base (datagen -B),
@@ -324,6 +354,28 @@ dsk:
 	echo "Packaging $(DSK_FILE) (cpc-banked disc image)..."
 	files=""; for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] && files="$$files --add-file $$f"; done; \
 	z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file -b $(BOOT_FILE) $$files -o $(DSK_FILE)
+
+# A game with SUBs (#419): the disc holds GAME (the BASIC loader, ASCII),
+# MAIN (the boot stage, the GAME of a game without SUBs: boot.asm loads the
+# bank files by their names, GAME.B<n>, whatever its own), the bank files
+# and the SUBs, SUB<n>.BIN with AMSDOS headers, as loadertool lists them in
+# $(CPC_SUB_LIST).  RUN"GAME. loads and runs the SUBs, then RUNs MAIN.  The
+# .cpc and .cdt images are those of the game without its SUBs.
+sub-dsk:
+	if [ -s $(CPC_SUB_LIST) ]; then \
+		echo "Packaging $(DSK_FILE) with the BASIC loader and the SUBs (cpc-banked)..." ; \
+		rm -rf $(CPC_SUB_DISC_DIR) && mkdir -p $(CPC_SUB_DISC_DIR) && \
+		cp $(GENERATED_DIR_ASMLOADER)/loader.bas $(CPC_SUB_DISC_DIR)/GAME && \
+		cp $(BOOT_FILE) $(CPC_SUB_DISC_DIR)/MAIN && \
+		files="--add-file $(CPC_SUB_DISC_DIR)/MAIN" && \
+		for f in $(BOOT_FILE).B[0-7]; do if [ -e "$$f" ]; then files="$$files --add-file $$f"; fi; done && \
+		while read name org file; do \
+			$(APPMAKE) --org $$org -b $(GENERATED_DIR)/sub_$$name.bin -o $(CPC_SUB_DISC_DIR)/$$file || exit 1 ; \
+			files="$$files --add-file $(CPC_SUB_DISC_DIR)/$$file" ; \
+		done < $(CPC_SUB_LIST) && \
+		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
+			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) ; \
+	fi
 
 # game.cpc: the AMSDOS file GAME itself, which already has its header (as
 # in Makefile-cpc-flat, #392, #397)

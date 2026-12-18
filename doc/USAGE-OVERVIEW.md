@@ -264,15 +264,8 @@ RAGE1 also builds games for the Amstrad CPC 464 (64K). The engine, the
 what differs goes in a per-platform overlay. On the CPC, sprites and tiles
 are drawn by the JSP library in video mode 1 (320x200), in two colours
 (`CPC_MODE 1_MONO`) or four (`CPC_MODE 1`, the default). The CPC 6128 with
-banking (`PLATFORM cpc6128`, memory map S, [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md))
-is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md): `make build`
-builds it (#413), with the datasets and codesets in the banks 4-7 and the
-engine's banked code in bank 4, as on a ZX 128; RAGE1's
-`games/default_jsp` builds for it with `make build target_game=games/default_jsp
-PLATFORM=cpc6128`, and its disc boots on a 6128 (`system.model=2`,
-`system.ram_size=128` below). So do the other 128K test games with a
-`cpc6128/` overlay (#414): `blobs`, `crumbs`, `damage_mode`, `default`,
-`get_weapon`, `monochrome` and `vortex2` (Vortex2 music, in bank 4).
+banking (`PLATFORM cpc6128`) is not supported yet (`make build` stops on
+it): it is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
 
 ### Choosing the platform
 
@@ -289,9 +282,7 @@ PLATFORM=cpc6128`, and its disc boots on a 6128 (`system.model=2`,
   `build/_tests/<game>/`, 4 at a time (`MAX_PARALLEL_JOBS`).
   It also builds every ZX test game that has a `cpc464/game_data/`
   overlay, for the CPC 464, as `<game>-cpc464` (one game alone: `make
-  build-<game>-cpc464`), and every one that has a `cpc6128/game_data/`
-  overlay, for the CPC 6128, as `<game>-cpc6128` (`make
-  build-<game>-cpc6128`).
+  build-<game>-cpc464`).
 - The test games that build for the CPC 464: `minimal_jsp` and
   `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
   colours), `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`
@@ -311,7 +302,7 @@ PLATFORM=cpc6128`, and its disc boots on a 6128 (`system.model=2`,
 - z88dk, as `zcc +cpc -compiler=sdcc`, with z88dk's classic C library: the
   new library (`-clib=sdcc_iy`) of the ZX builds has no CPC target. The
   z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.4
-  (v23854) on a host, z88dk 2.3 (v22110) in the pinned CI image.
+  (v23854), on a host and, since #417, in the pinned CI image.
 - `2cdt`, optional: without it the build makes no `.cdt` tape image.
 - Caprice32 to run the game. Tier C of the tests (`make test-cpc`) also
   needs Xvfb and xdotool.
@@ -390,8 +381,8 @@ that are CPC-only or work differently on the CPC:
   stop the game while it plays, as the beeper does. On `cpc6128` the
   `SOUND` events are silent for now.
 - `TRACKER`, `TRACKER_SONG`, `TRACKER_FXTABLE`: Arkos 2 and Vortex2 music
-  and Arkos 2 effects (`FX_CHANNEL`) play on the CPC's AY: resident on
-  `cpc464`, as on a 48K ZX, and in bank 4 on `cpc6128`, as on a ZX 128 (#413). The Arkos 2 player uses note periods for the CPC's 1 MHz AY
+  and Arkos 2 effects (`FX_CHANNEL`) play on the CPC's AY, resident, as on a
+  48K ZX. The Arkos 2 player uses note periods for the CPC's 1 MHz AY
   clock, so its songs sound at the ZX pitch (slides and vibrato come out
   about 1.77 times wider); `tools/ay-music-check.sh <song.asm>` compares a
   song's AY register writes on the CPC with the ZX ones. The Vortex2 player
@@ -499,5 +490,5 @@ for both machines when they use only the engine's interfaces:
   the firmware's RAM ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
 
 The default keys are Q, A, O, P and Space on both machines, and the pause
-key is Y on both. A game starts with the keyboard selected on both
-machines; its menu may select another controller.
+key is Y on both. A CPC game starts with the keyboard
+selected; a ZX game has no controller until its menu selects one.

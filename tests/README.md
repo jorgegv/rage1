@@ -59,8 +59,9 @@ forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
   (set `JNEXT_SD_SHA256` to it). The image is never committed.
 - Build container the references are made with: `zxjogv/rage1-z88dk`
   pinned by digest
-  `sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027`
-  (Fedora 40, perl 5.38), as in `.github/workflows/test-fast.yaml`.
+  `sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07`
+  (the `:test` image: Fedora 45, perl 5.44, z88dk 2.4
+  `v23854-4d530b6eb7-20261218`; #417), as in `.github/workflows/test-fast.yaml`.
   The host's z88dk builds different tapes (TEST-PLAN.md §9). To run the
   CI commands locally in it (the image has no rsync, which `make new-game`
   needs, so install it first as the workflow does):
@@ -184,7 +185,7 @@ line (a bash syntax error in it stops the runner with bash's own message).
   ```
   podman run --rm --userns=keep-id --security-opt label=disable \
       -v $PWD:$PWD -v <main repo>/.git:<main repo>/.git:ro -w $PWD \
-      docker.io/zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027 \
+      docker.io/zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07 \
       bash -c 'BUILD_ONLY=1 ONLY=I-<game>-<scenario> tests/lib/run-integration.sh'
   NOBUILD=1 LANG=C make test-update-refs ONLY=I-<game>-<scenario>
   ```
