@@ -12,7 +12,8 @@
 ## (doc/MULTIPLATFORM-PLAN.md section 5.2; #406, #408)
 ##
 ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler
-##   0x0040-0x3FFF  dataset buffer, stack, JSP's tables (at the top)
+##   0x0040-0x00FF  the stack, down from 0x0100 (#415)
+##   0x0100-0x3FFF  dataset buffer, JSP's tables (at the top)
 ##   0x4000-0x7FFF  the screen, and the window the banks 4-7 are paged into
 ##   0x8000-0xFFFF  the program (code, data, bss), always mapped
 ##
@@ -42,8 +43,9 @@
 ## and the game's own sources.  The engine's main() runs the game.  JSP draws
 ## on the screen at the window: JSP_CPC_SCREEN_BASE (JSP v0.4.2,
 ## jorgegv/jsp#31) is set to it before Makefile.common is included, which
-## puts JSP's tables at the top of 0x0040-0x3FFF and the stack top
-## (REGISTER_SP, JSP_CPC_DATA_START) just below them.  The engine's banked
+## puts JSP's tables at the top of 0x0100-0x3FFF; the stack top
+## (REGISTER_SP) is memory_map.cpc-banked.stack_top, set there as
+## CPC_STACK_TOP (#415).  The engine's banked
 ## code is in bank 4, as on ZX 128 (plan task 5.9, #413): the banked
 ## functions of etc/rage1-config.yml, called through the trampolines of
 ## rage1/memory.h, and the tracker with its songs.  The test games are
@@ -63,6 +65,7 @@ ZCC_TARGET		= +cpc
 RAGE1_CONFIG_YML	= etc/rage1-config.yml
 MM_CPC_BANKED		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"memory_map"}{"cpc-banked"}{$$ARGV[0]} // die "memory_map.cpc-banked.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
 MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_BANKED) crt_org_code)
+MM_STACK_TOP		:= $(shell $(MM_CPC_BANKED) stack_top)
 MM_STACK_SIZE		:= $(shell $(MM_CPC_BANKED) stack_size)
 MM_BOOT_ORG		:= $(shell $(MM_CPC_BANKED) boot_org)
 MM_LOAD_LIMIT		:= $(shell $(MM_CPC_BANKED) load_limit)
@@ -76,13 +79,23 @@ ifneq ($(shell [ $$(( $(MM_BANKED_DATASET_BASE) )) -ge 256 ] 2>/dev/null && echo
 $(error banked_dataset_base $(MM_BANKED_DATASET_BASE) is below 0x0100, or not a number: JSP would draw the btile graphics there as characters)
 endif
 
+# The stack (#415): stack_size bytes down from stack_top, below the dataset
+# buffer.  Makefile.common passes CPC_STACK_TOP to z88dk as REGISTER_SP.
+# The two bytes below the stack are its guard word (CPC_STACK_GUARD_ADDRESS,
+# engine/src/interrupts.c), above the IM 1 jump at 0x0038-0x003A; the map
+# check (section-check-cpc) keeps the stack at or above 0x0040 and below the
+# buffer
+CPC_STACK_TOP		:= $(MM_STACK_TOP)
+CPC_STACK_GUARD_ADDRESS	:= $(shell printf '0x%04X' $$(( $(MM_STACK_TOP) - $(MM_STACK_SIZE) - 2 )))
+
 # banked_dataset_base and codeset_assets_base are also the -B / -C of
 # datagen (Makefile.common), so the datasets and codesets are linked where
-# the engine uses them.  The stack top, REGISTER_SP, is JSP's (below)
+# the engine uses them
 CPC_MM_DEFINES		= -DBANKED_DATASET_BASE_ADDRESS=$(MM_BANKED_DATASET_BASE) \
 			  -DDATASET_LOAD_BASE=$(MM_DATASET_LOAD_BASE) \
 			  -DCODESET_ASSETS_BASE=$(MM_CODESET_ASSETS_BASE) \
 			  -DBANKED_FUNCTION_TABLE_BASE=$(MM_BANKED_FUNC_TBL_BASE) \
+			  -DCPC_STACK_GUARD_ADDRESS=$(CPC_STACK_GUARD_ADDRESS) \
 			  -pragma-define:CRT_ORG_CODE=$(MM_CRT_ORG_CODE)
 
 CPC_NAME		= game
@@ -94,8 +107,8 @@ CDT_FILE		= $(CPC_NAME).cdt
 # build-time screen base, jorgegv/jsp#31).  Set before Makefile.common is
 # included: there it goes into JSP_CPC_CFLAGS (-D and -Ca-D) and into the
 # evaluation of JSP_CPC_DATA_START, the start of JSP's tables, packed below
-# the screen (0x30B3-0x3FFF in mode 1), which is the stack top
-# (REGISTER_SP).  Recursive: BANKING_VALUE is defined in Makefile.common
+# the screen (0x30B3-0x3FFF in mode 1).  Recursive: BANKING_VALUE is defined
+# in Makefile.common
 JSP_CPC_SCREEN_BASE	= $(call BANKING_VALUE,cpc-banked,swap_window)
 
 -include Makefile.common
@@ -112,10 +125,10 @@ CPC_BK_DEFINES		= -DENGINE_CODE_MEMORY_BANK=$(BK_ENGINE_BANK) \
 			  -DBANK_SELECT_PORT=$(BK_BANK_PORT) \
 			  -DBANK_SELECT_BASE=$(BK_BANK_BASE)
 
-# The largest dataset (#412): the buffer runs from banked_dataset_base up to
-# the stack_size bytes kept below the stack top, the start of JSP's tables
+# The largest dataset (#412, #415): the buffer runs from banked_dataset_base
+# up to the start of JSP's tables; the stack is below it
 # (Makefile.common's value is the ZX 128 buffer's)
-DATASET_MAXSIZE		= $(shell echo $$(( $(JSP_REGISTER_SP) - $(MM_STACK_SIZE) - $(MM_BANKED_DATASET_BASE) )))
+DATASET_MAXSIZE		= $(shell echo $$(( $(JSP_CPC_DATA_START) - $(MM_BANKED_DATASET_BASE) )))
 # kept for section-check-cpc's report (make would remove them, as the
 # intermediate files of the .zx0 ones)
 .SECONDARY: $(BIN_DATASETS)
@@ -386,16 +399,16 @@ $(CDT_FILE): $(CPC_FILE)
 ##
 ## The link map against memory map S (plan task 5.4): the program at
 ## crt_org_code and below 0x10000, nothing linked in the bank window, the
-## stack below the window, JSP's tables between the stack top and the window;
-## then the use of 0x0040-0x3FFF (#412).
+## stack between 0x0040 and the dataset buffer, JSP's tables between the
+## buffer and the window; then the use of 0x0040-0x3FFF (#412, #415).
 ##
 section-check-cpc:
 	echo "Checking the link map against the cpc-banked memory map S..."
-	./tools/check-cpc-banked-map.sh main.map $(MM_CRT_ORG_CODE) $(BK_SWAP_WINDOW) $(BK_BANK_SIZE) $(MM_STACK_SIZE)
+	./tools/check-cpc-banked-map.sh main.map $(MM_CRT_ORG_CODE) $(BK_SWAP_WINDOW) $(BK_BANK_SIZE) $(MM_STACK_SIZE) $(MM_BANKED_DATASET_BASE)
 	max=0; for f in $(BIN_DATASETS); do s=$$(stat -c%s $$f) || exit 1; [ $$s -le $$max ] || max=$$s; done; \
-	base=$$(( $(MM_BANKED_DATASET_BASE) )); sp=$$(( $(JSP_REGISTER_SP) )); \
-	printf '  low memory: dataset buffer $$%04X-$$%04X (largest dataset %d bytes), %d bytes free, stack %d bytes below $$%04X, JSP tables $$%04X-$$%04X\n' \
-		$$base $$(( base + max - 1 )) $$max $$(( sp - $(MM_STACK_SIZE) - base - max )) $(MM_STACK_SIZE) $$sp $$sp $$(( $(BK_SWAP_WINDOW) - 1 ))
+	base=$$(( $(MM_BANKED_DATASET_BASE) )); sp=$$(( $(MM_STACK_TOP) )); jsp=$$(( $(JSP_CPC_DATA_START) )); \
+	printf '  low memory: stack $$%04X-$$%04X (%d bytes), dataset buffer $$%04X-$$%04X (largest dataset %d bytes), %d bytes free, JSP tables $$%04X-$$%04X\n' \
+		$$(( sp - $(MM_STACK_SIZE) )) $$(( sp - 1 )) $(MM_STACK_SIZE) $$base $$(( base + max - 1 )) $$max $$(( jsp - base - max )) $$jsp $$(( $(BK_SWAP_WINDOW) - 1 ))
 
 ##
 ## Compile-only check of the whole engine under +cpc with the banked

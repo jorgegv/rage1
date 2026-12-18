@@ -147,16 +147,16 @@ memory_map:
     load_limit:                 0xA6FC
   ## cpc-banked (cpc6128): map S of doc/MULTIPLATFORM-PLAN.md section 5.2
   ## (#406, #408, #412), read by Makefile-cpc-banked:
-  ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler
-  ##   0x0040-0x00FF  free
-  ##   0x0100-        the dataset buffer, from banked_dataset_base
-  ##   ...            free, then the stack (stack_size reserved), which grows
-  ##                  down from the start of JSP's tables
+  ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler;
+  ##                  0x003E-0x003F the stack guard word (below)
+  ##   0x0040-0x00FF  the stack (stack_size bytes), down from stack_top
+  ##                  (REGISTER_SP in main.map, #415)
+  ##   0x0100-        the dataset buffer, from banked_dataset_base up to
+  ##                  the start of JSP's tables, then free
   ##   (JSP)-0x3FFF   JSP v0.4.2's tables, packed for the game's CPC_MODE
   ##                  below its screen at the window (JSP_CPC_SCREEN_BASE):
   ##                  they start at JSP_CPC_DATA_START (0x30B3 in 1_MONO),
-  ##                  which Makefile.common computes from JSP and builds with
-  ##                  as the stack top, REGISTER_SP in main.map
+  ##                  which Makefile.common computes from JSP
   ##   0x4000-0x7FFF  the screen, and the window (banking.cpc-banked.swap_window)
   ##                  the banks are paged into: nothing the program uses
   ##                  may be linked there (the build checks it)
@@ -168,7 +168,17 @@ memory_map:
   ## to crt_org_code.
   cpc-banked:
     crt_org_code:               0x8000
-    stack_size:                 256
+    ## the stack: stack_size bytes down from stack_top, at most down to
+    ## 0x0040, and stack_top at or below banked_dataset_base (the build
+    ## checks both).  Measured in Caprice32 (#415): at most 80 bytes in
+    ## the main program (default_jsp) and 33 in the interrupt's 50 Hz tick
+    ## with the music; with the tick's entry and one interrupt nested in
+    ## it, 8 more: 121 at worst (117 at most, as the 80 hold one entry).  An
+    ## overflow would reach the IM 1 jump at 0x0038: the 50 Hz tick checks
+    ## the guard word just below the stack (engine/src/interrupts.c) and
+    ## stops the machine, red border, if it is overwritten
+    stack_top:                  0x0100
+    stack_size:                 192
     boot_org:                   0x0200
     load_limit:                 0xA6FC
     ## datasets: compressed in their bank, read at dataset_load_base (the
