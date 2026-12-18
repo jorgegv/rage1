@@ -59,8 +59,6 @@ sub is_build_feature_enabled {
 
 # IN5-3: the input backend is forced by PLATFORM (no user choice — see
 # input.md §3.2). zx48/zx128 -> ZX backend; cpc464/cpc6128 -> CPC backend.
-# cpc6128 is recognised here even though it is not yet an accepted PLATFORM
-# value (Phase T3 enables it) so the mapping is ready ahead of time.
 sub input_backend_for_platform {
     my $platform = shift;
     return ( $platform eq 'cpc464' or $platform eq 'cpc6128' )

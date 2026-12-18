@@ -23,11 +23,9 @@
 // Banking settings
 // Dataset decompression-buffer base: the address a dataset is decompressed
 // TO and where banked_assets is anchored.  Default 0x5B00 = ZX low-memory
-// buffer (zx128).  cpc-banked Shape A places the buffer at 0x8000 (page C);
-// Shape B would use 0x0040 (buffer fills page A) — see banking.md §3.1.4 /
-// DC3-D.  B6-3/B6-4.
-// (The later cpc-banked reorder that moved the buffer high in page C was backed
-// out with its memory map: the buffer is at 0x8000, as in the map of a392d15c.)
+// buffer (zx128).  cpc-banked (memory map S, #412): the buffer is in low
+// memory, from memory_map.cpc-banked.banked_dataset_base (0x0100); the 0x8000
+// fallback below is the value of an older map.
 //
 // Single source of truth: on cpc-banked the value is injected via -D from
 // etc/rage1-config.yml (memory_map.cpc-banked.banked_dataset_base) by

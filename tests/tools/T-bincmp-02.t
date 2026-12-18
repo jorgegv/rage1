@@ -3,10 +3,12 @@
 # doc/testing/TEST-PLAN.md §5.6)
 #
 # tools/binary-compare runs here in a temporary git tree with a fake Makefile:
-# 'make build-<game>' copies games/<game>/files/ to build/.  Every CPC game
-# builds GAME.BIN, BANK4.BIN, game.dsk, game.cpc and game.cdt (the outputs of
-# Makefile-cpc-banked / Makefile-cpc-flat); in the tree one of them changes per
-# game, or one is added:
+# 'make build-<game>' copies games/<game>/files/ to build/.  Every fake CPC
+# game builds GAME.BIN, BANK4.BIN (uppercase .BIN: compare.sh matches .bin in
+# any case), game.dsk, game.cpc and game.cdt; in the tree one of them changes
+# per game, or one is added.  The bank files of a real cpc6128 build, GAME and
+# GAME.B<n> (#408), have no extension compare.sh matches: binary-compare sees
+# them inside game.dsk, and their contents as build/generated/bank_<n>.bin.
 #   -same      nothing changed: IDENTICAL
 #   -differs   GAME.BIN, BANK4.BIN, game.dsk, game.cpc or game.cdt changed:
 #              DIFFERS with that file, and a DIFF line in cmp-<game>.txt

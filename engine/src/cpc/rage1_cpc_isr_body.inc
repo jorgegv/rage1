@@ -14,10 +14,11 @@
 ;; This file carries ONLY the handler code; the enclosing SECTION (i.e. where the
 ;; handler is placed in memory) is supplied by the per-target wrapper that
 ;; INCLUDEs it, because the placement requirement differs between modes:
-;;   - cpc-banked: wrapper puts it in `code_crt_common` (ordered below 0x4000,
-;;     page A, ALWAYS mapped) so a tick may fire safely while a dataset bank is
-;;     paged into the 0x4000-0x7FFF window (interrupts stay live across
-;;     dataset_activate's decompress) — engine/src/cpc-banked/rage1_cpc_isr.asm.
+;;   - cpc-banked: wrapper puts it in `code_crt_common`, in the program at
+;;     0x8000-0xFFFF (memory map S, ALWAYS mapped) so a tick may fire safely
+;;     while a dataset bank is paged into the 0x4000-0x7FFF window (interrupts
+;;     stay live across dataset_activate's decompress) —
+;;     engine/src/cpc-banked/rage1_cpc_isr.asm.
 ;;   - cpc-flat: wrapper uses the default code section (flat 64K, no swap window,
 ;;     so any address but 0x0000 is fine) — engine/src/cpc/rage1_cpc_isr_flat.asm.
 ;;

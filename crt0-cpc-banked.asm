@@ -22,7 +22,7 @@
 ;; below 0x4000.  Derived from tests/lib/cpc/ticks_crt0.asm and the spike's
 ;; crt0 (#406).
 ;;
-;; z88dk v2.3 (the CI image) names the classic CRT pieces included here .asm
+;; z88dk v2.3 names the classic CRT pieces included here .asm
 ;; and its BSS initialiser crt0_init_bss; v2.4 names them .inc and crt0_init.
 ;; Makefile-cpc-banked defines CRT_CLASSIC_ASM when the z88dk in use has the
 ;; .asm ones, as Makefile-cpc-flat does for its ticks startup.

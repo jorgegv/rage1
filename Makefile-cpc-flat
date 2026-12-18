@@ -228,7 +228,7 @@ compile-test: $(ENGINE_COMPILE_TEST_OBJS)
 # exclude the ZX-specific engine/src/*).
 CPC_SRC			= $(CSRC) $(ASMSRC)
 
-# z88dk 2.2/2.3 (the CI image) or 2.4 and later (#388): 2.2/2.3 name their
+# z88dk 2.2/2.3 or 2.4 and later (#388): 2.2/2.3 name their
 # classic CRT pieces crt/classic/*.asm, 2.4 crt/classic/*.inc
 Z88DK_ROOT		= $(abspath $(or $(ZCCCFG),$(dir $(realpath $(shell command -v zcc)))../lib/config/)../..)
 Z88DK_CLASSIC_ASM	= $(wildcard $(Z88DK_ROOT)/lib/crt/classic/crt_section.asm)

@@ -45,7 +45,7 @@
 // text out of the box.  So we NEED the 48K ROM to be paged for SP1 to
 // correctly initialize those tiles.
 
-// this only makes sense in banked builds (ZX 128 or future CPC 6128)
+// this only makes sense in banked builds (ZX 128 or CPC 6128)
 // B5-4: guard updated from BUILD_FEATURE_ZX_TARGET_128 to the canonical
 // platform condition so cpc-flat (no banking) compiles this code out.
 // ZX 128 defines both BUILD_FEATURE_ZX_TARGET_128 and
@@ -139,16 +139,15 @@ memory_switch_bank_no_ei:
 //                            RAM3@0xC000 fixed.  Our valid banks {0,4,5,6,7} map
 //                            1:1 to Configs {0,4,5,6,7} (DC1 — Config 3 is
 //                            excluded by the YAML bank lists as it would remap
-//                            0xC000/screen), so the bank->Config map is the
+//                            0xC000), so the bank->Config map is the
 //                            identity `or 0xC0` (no lookup table needed, DC2).
-// bank 0 -> Config 0 = the default/home mapping (RAM0..RAM3), restoring page B
-// (RAM1, the JSP buffers + home data) before any code that needs it runs;
-// honour the §3.5.1 Config-0/ISR interlock at the call sites (the ISR itself
-// runs from the always-mapped page A / RAM0).
+// bank 0 -> Config 0 = the base mapping (RAM0..RAM3), which puts RAM1, the
+// screen in memory map S, back at 0x4000.  The ISR and the whole program are
+// at 0x8000-0xFFFF (RAM2, RAM3), mapped in every one of these Configs.
 uint8_t memory_switch_bank( uint8_t bank ) __z88dk_fastcall {
     __asm
     ;; B7 step 9.4: on cpc-banked memory_current_memory_bank is defined
-    ;; externally (engine/src/cpc-banked/asmdata_cpc_banked.asm, page A), and
+    ;; externally (engine/src/cpc-banked/asmdata_cpc_banked.asm), and
     ;; the C definition is compiled out here.  It is referenced only from this
     ;; inline asm, so SDCC does not auto-emit an EXTERN for it — declare it
     ;; explicitly or z80asm reports it undefined at assembly of this TU.  (The

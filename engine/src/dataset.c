@@ -43,8 +43,9 @@ void dataset_activate( uint8_t d ) __z88dk_fastcall {
     // data is ZX0 compressed, so decompress to destination address
     // beware: dzx0_* arguments are (source,dest), unlike memcpy and friends!
     // On cpc-banked this runs with interrupts LIVE: the RAGE1-owned IM1 ISR lives
-    // in always-mapped low memory (rage1_cpc_isr.asm), so a tick mid-decompress is
-    // safe even with a dataset bank paged into 0x4000-0x7FFF (cpc-interrupts.md).
+    // in the always-mapped program at 0x8000-0xFFFF (memory map S,
+    // rage1_cpc_isr.asm), so a tick mid-decompress is safe even with a dataset
+    // bank paged into 0x4000-0x7FFF.
     dzx0_standard( (void *) ( DATASET_LOAD_BASE + dataset_info[ d ].offset ), (void *) BANKED_DATASET_BASE_ADDRESS );
 
     // switch back to previous memory bank

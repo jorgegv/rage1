@@ -54,9 +54,9 @@ extern struct codeset_assets_s *codeset_assets;
 // bank, so this is also the value assigned to codeset_assets at init
 // time. ZX 128: banking.zx128.swap_window in etc/rage1-config.yml, via -D
 // from Makefile-zx128 (#407).
-// B6-3/B6-4: cpc-banked (CPC 6128) — Shape A. Codesets are paged into the
+// B6-3/B6-4: cpc-banked (CPC 6128), memory map S. Codesets are paged into the
 // 0x4000 swap window. Mirrors banking.cpc-banked.swap_window in
-// etc/rage1-config.yml (DC3; banking.md §6).
+// etc/rage1-config.yml.
 #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
     // sourced from etc/rage1-config.yml (memory_map.cpc-banked.codeset_assets_base)
     // via -D from Makefile-cpc-banked; the fixed value is a fallback for direct
