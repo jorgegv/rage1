@@ -391,18 +391,11 @@ build-minimal_vortex2_cpc:
 build-minimal_jsp_cpc_mode1:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode1
 
-# B7 step 9.2c/9.3: cpc-banked-test — the first cpc-banked game that runs the
-# REAL banking pipeline.  Full RAGE1 engine RESIDENT (CPC_LINK_ENGINE_FULL=1,
-# like minimal_cpc) PLUS the banking build (CPC_BANKED_BANKING=1): datasets +
-# the user codeset are compiled to banks (banktool -p cpc-banked), and a
-# cold-boot disc is packaged (headerless GAME.BIN + AMSDOS LOADER.BIN + per-bank
-# BANK<n>.BIN via appmake +cpmdisk).  Banked engine code is NOT used yet (bank 4
-# reserved/empty; DC3-A offload deferred).  cap32 visual gate = step 10.
+# cpc-banked-test (#408, #378): the banked smoke test of the CPC 6128 build,
+# memory map S: one banked dataset, one codeset, its own main(); it runs on
+# an emulated 6128 (tier C, C-cpc-banked-test-cpc6128-boot)
 build-cpc-banked-test:
-	$(MYMAKE) clean
-	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/cpc-banked-test
-	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-banked-test
-	$(MYMAKE) -f Makefile-cpc-banked CPC_LINK_ENGINE_FULL=1 CPC_BANKED_BANKING=1 build
+	$(MYMAKE) build-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-banked-test
 
 # G7-4: synthetic CPC engine compile-test. Configures + datagens the
 # 00cpc-compile-test game for cpc464, then COMPILE-ONLY type-checks the whole

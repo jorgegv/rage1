@@ -3399,13 +3399,17 @@ Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
 `ONLY=C-...`). Each scenario is a directory
 `tests/cpc/<game>-<platform>-<scenario>/` (ID `C-<directory>`) with a
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
-optionally `MAKEVARS`, more make variables for the build, `KEYS`,
-scripted input, and `FIRMWARE`) and `ref/`.
+optionally `MAKEVARS`, more make variables for the build, `TARGET`, the
+make target that builds it instead of `build`, `KEYS`, scripted input, and
+`FIRMWARE`) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
-   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`;
-2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464),
+   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`
+   (`make <TARGET> ...` with `TARGET`: `make build` does not build
+   `cpc6128` games, #408);
+2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464, or a
+   CPC 6128 with 128K for `PLATFORM=cpc6128`, #408),
    types `RUN"GAME.`, lets `FRAMES` emulated frames pass (a multiple of
    50, at least 100), typing the text of each `KEYS` step `F:TEXT` at
    frame `F` (a multiple of 50; lower-case letters and digits; each key
@@ -3446,8 +3450,9 @@ frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s e
 (LINEAR), so its screen at 1000 frames differs from the one at 500 and
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `minimal`, `mapgen`,
-`sub_bufs_48`) or are `cpc6128` games, which tier C does not
-run (it boots a CPC 464). A game with SUBs also has a scenario at the
+`sub_bufs_48`). The `cpc6128` test games are the banked smoke test,
+`cpc-banked-test`, run on a CPC 6128 (#408), and
+`00cpc-banked-compile-test`, which only compiles. A game with SUBs also has a scenario at the
 frame where its SUB shows its screen (#364). Scenarios of one
 game, platform and `MAKEVARS` that follow each other (in directory order)
 share one build (C-minimal_jsp-cpc464-f1, with its own `MAKEVARS`, builds
@@ -3480,6 +3485,7 @@ the same with and without the font.
 | C-sub_bufs_48-cpc464-sub | P1 | `games/sub_bufs_48` built for `cpc464` through its `cpc464/` overlay (its own `Game.gdata`, with the SUB at 0x4000, and a CPC SUB, #364): the disc boots the BASIC loader `GAME`, which loads the SUB and CALLs it; 500 frames after `RUN"GAME.` the SUB, `codebuf`, still runs (it shows its screen from about frame 160 and waits for a key, #396; no key is typed) and the screen state equals the reference ("This is CODEBUF SUB" in white on blue, "** Press any key **" in white on black); `FIRMWARE=1`, the ROMs are not checked |
 | C-sub_bufs_48-cpc464-boot | P1 | the same game (the build of C-sub_bufs_48-cpc464-sub) with `KEYS="300:x"`: x ends the SUB's wait for a key (#396); 1000 frames after `RUN"GAME.` the SUB has returned, the loader has RUN the main binary `MAIN`, both ROMs are off and the screen state equals the reference (`minimal`'s gameplay screen) (#364) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
+| C-cpc-banked-test-cpc6128-boot | P1 | `games/cpc-banked-test`, the banked smoke test of the CPC 6128 build (memory map S, #408, #378; `TARGET=build-cpc-banked-test`), on a CPC 6128 with 128K: the boot stage loads its bank file `GAME.B5` (codeset 0, datasets 0 and 1) into bank 5, switches the firmware off, moves the program to `0x8000` and puts the screen at `0x4000`; 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference: the program's five checks (the boot stage's `ei; ret` at `0x0038`, RAGE1's IM 1 handler at 50 Hz, banks 4-7 separate at the window with interrupts while one is paged in, datasets 0 and 1 decompressed from their bank, the codeset calling home code and changing home data) print PASS, then `FAILS=00` |
 | C-minimal_jsp-cpc464-f1 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F1 (`MAKEVARS="CPC_CRT_ORG_CODE=0x1200"`: the program from `0x1200` instead of the default `0x0200`, map F2, #367; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
 | C-default_jsp-cpc464-menu | P1 | `games/default_jsp` built for `cpc464` through its `cpc464/` overlay (the 48K-style variant, #365, D14: its own `Game.gdata`, the shared one with `PLATFORM cpc464`, `CPC_MODE 1_IMASK` (4 colours, graph-only sprites, #399), a `CPC_PALETTE` and a `CPC_COLOR_MAP`, and no `LOADING_SCREEN`; no banking: every screen in the one resident dataset, the `CODESET` functions and both songs in the main program) boots from its disc to its menu: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options, joysticks 1 and 2 for the CPC, #357) |
 | C-default_jsp-cpc464-intro | P1 | the same build with `KEYS="400:1"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu; 500 frames after `RUN"GAME.` the intro shows its last, biggest text box ("Get all items and kill all enemies!") and the screen state equals the reference: the intro's two `input_pause( 100 )` between the growing boxes take 0.1 s each, timed by the 300 Hz interrupt (#400; the old uncalibrated spin took 2 s each, and the first, smallest box was still on the screen) |
@@ -4829,6 +4835,7 @@ sections named in each heading.
 - [ ] C-minimal_audio_cpc-cpc464-boot `minimal_audio_cpc` boots to gameplay; screen state (#366)
 - [ ] C-minimal_audio_cpc-cpc464-later `minimal_audio_cpc` 500 frames later: its enemy has moved (#366)
 - [ ] C-minimal_audio_cpc-cpc464-pause `minimal_audio_cpc`, y typed: the pause key stops the game loop; screen state (#395)
+- [ ] C-cpc-banked-test-cpc6128-boot the banked smoke test on the CPC 6128 (map S): boot with bank files, banks, datasets, codeset; screen state (#408, #378)
 - [ ] C-minimal_jsp-cpc464-f1 `minimal_jsp` with memory map F1 (code from `0x1200`, not the default) loads and boots to gameplay on the CPC 464; screen state (#367)
 - [ ] C-default_jsp-cpc464-menu `default_jsp`, the 48K-style variant on the CPC 464, boots to its menu; screen state (#365)
 - [ ] C-default_jsp-cpc464-intro `default_jsp` on the CPC 464, keys typed: menu, then the intro's last text box at frame 500; screen state (#400)
