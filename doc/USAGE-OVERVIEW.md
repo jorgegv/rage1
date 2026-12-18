@@ -270,7 +270,9 @@ builds it (#413), with the datasets and codesets in the banks 4-7 and the
 engine's banked code in bank 4, as on a ZX 128; RAGE1's
 `games/default_jsp` builds for it with `make build target_game=games/default_jsp
 PLATFORM=cpc6128`, and its disc boots on a 6128 (`system.model=2`,
-`system.ram_size=128` below).
+`system.ram_size=128` below). So do the other 128K test games with a
+`cpc6128/` overlay (#414): `blobs`, `crumbs`, `damage_mode`, `default`,
+`get_weapon`, `monochrome` and `vortex2` (Vortex2 music, in bank 4).
 
 ### Choosing the platform
 
@@ -287,7 +289,9 @@ PLATFORM=cpc6128`, and its disc boots on a 6128 (`system.model=2`,
   `build/_tests/<game>/`, 4 at a time (`MAX_PARALLEL_JOBS`).
   It also builds every ZX test game that has a `cpc464/game_data/`
   overlay, for the CPC 464, as `<game>-cpc464` (one game alone: `make
-  build-<game>-cpc464`).
+  build-<game>-cpc464`), and every one that has a `cpc6128/game_data/`
+  overlay, for the CPC 6128, as `<game>-cpc6128` (`make
+  build-<game>-cpc6128`).
 - The test games that build for the CPC 464: `minimal_jsp` and
   `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
   colours), `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`

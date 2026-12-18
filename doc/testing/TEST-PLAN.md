@@ -3451,8 +3451,9 @@ frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s e
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `minimal`, `mapgen`,
 `sub_bufs_48`). The `cpc6128` test games are the banked test game,
-`cpc-banked-test`, run on a CPC 6128 (#408, #412), the cpc6128 build of
-`default_jsp` (#413), and `00cpc-banked-compile-test`, which only compiles. A game with SUBs also has a scenario at the
+`cpc-banked-test`, run on a CPC 6128 (#408, #412), the cpc6128 builds of
+`default_jsp` (#413) and of the other 128K test games (#414), and
+`00cpc-banked-compile-test`, which only compiles. A game with SUBs also has a scenario at the
 frame where its SUB shows its screen (#364). Scenarios of one
 game, platform and `MAKEVARS` that follow each other (in directory order)
 share one build (C-minimal_jsp-cpc464-f1, with its own `MAKEVARS`, builds
@@ -3498,6 +3499,13 @@ the same with and without the font.
 | C-default_jsp-cpc6128-intro | P1 | the same build with `KEYS="650:1"`: 1 picks the keyboard in the menu; 750 frames after `RUN"GAME.` the intro shows its last, biggest text box and the screen state equals the reference |
 | C-default_jsp-cpc6128-start | P1 | the same build with `KEYS="650:1 950:x"`: 1250 frames after `RUN"GAME.` the game is on Screen02 (dataset 1, decompressed from bank 5) and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost moved by the banked enemy code, three lives and the title) |
 | C-default_jsp-cpc6128-stairs | P1 | the same build and keys, then 56 taps of P (right) at frame 1050 and 100 taps of A (down) at frame 1450: the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (dataset 0 from bank 5); a ghost takes one life, and the hero starts again at the top left. 1950 frames after `RUN"GAME.` the screen state equals the reference: Screen01, two lives, the title (#413) |
+| C-blobs-cpc6128-boot | P1 | `games/blobs` built for `cpc6128` through its `cpc6128/` overlay (#414: the shared `Game.gdata` with the CPC settings of `default_jsp`'s `cpc6128` one, `GFX_BACKEND JSP` among them, and no `LOADING_SCREEN`; memory map S: the datasets and codeset 0 in bank 5, the engine's banked code in bank 4) boots on a CPC 6128 with 128K to gameplay, with `KEYS="650:1 950:x"` as C-default_jsp-cpc6128-start (1 picks the keyboard in the menu, x ends the intro's wait for a key): 1250 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference, the game on its first screen, Screen02. The same case, on the same frames and keys, for each of the other 128K test games with a `cpc6128/` overlay: |
+| C-crumbs-cpc6128-boot | P1 | `crumbs`, the same case (#414) |
+| C-damage_mode-cpc6128-boot | P1 | `damage_mode`, the same case (#414) |
+| C-default-cpc6128-boot | P1 | `default`, the same case (#414) |
+| C-get_weapon-cpc6128-boot | P1 | `get_weapon`, the same case (#414) |
+| C-monochrome-cpc6128-boot | P1 | `monochrome`, the same case (#414) |
+| C-vortex2-cpc6128-boot | P1 | `vortex2`, the same case (#414): its Vortex2 player and both songs are in bank 4, with the engine's banked code; the music plays in the menu and in the game (checked by hand from the snapshots' PSG registers, #414; the case compares the screen only) |
 | C-sub_bufs_128-cpc6128-sub | P1 | `games/sub_bufs_128` built for `cpc6128` through its `cpc6128/` overlay (#419: its own `Game.gdata`, two CPC SUBs, `lowmem` at 0x1400 and `codebuf` at 0x8000): the disc boots the BASIC loader `GAME`, which loads both SUBs and CALLs `lowmem`; 500 frames after `RUN"GAME.` it still runs (it waits for a key; no key is typed) and the screen state equals the reference ("This is LOWMEM SUB" in white on red, "** Press any key **"); `FIRMWARE=1`, the ROMs are not checked |
 | C-sub_bufs_128-cpc6128-sub2 | P1 | the same build with `KEYS="300:x"`: x ends `lowmem`'s wait and the loader CALLs `codebuf`; 600 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference ("This is CODEBUF SUB" in white on blue); `FIRMWARE=1` |
 | C-sub_bufs_128-cpc6128-boot | P1 | the same build with `KEYS="300:x 600:x"`: both SUBs return, the loader RUNs the boot stage `MAIN`, which loads the bank files and starts the program; 1300 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (Screen01: the hero, the Live decoration, three lives) |
@@ -4859,6 +4867,13 @@ sections named in each heading.
 - [ ] C-default_jsp-cpc6128-intro `default_jsp` on the CPC 6128, keys typed: menu, then the intro's last text box; screen state (#413)
 - [ ] C-default_jsp-cpc6128-start `default_jsp` on the CPC 6128, keys typed: menu, intro, first game screen; screen state (#413)
 - [ ] C-default_jsp-cpc6128-stairs `default_jsp` on the CPC 6128, keys typed: the hero walks to the stairs and changes screen; screen state (#413)
+- [ ] C-blobs-cpc6128-boot `blobs` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
+- [ ] C-crumbs-cpc6128-boot `crumbs` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
+- [ ] C-damage_mode-cpc6128-boot `damage_mode` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
+- [ ] C-default-cpc6128-boot `default` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
+- [ ] C-get_weapon-cpc6128-boot `get_weapon` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
+- [ ] C-monochrome-cpc6128-boot `monochrome` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
+- [ ] C-vortex2-cpc6128-boot `vortex2` on the CPC 6128 (its `cpc6128/` overlay, map S) (Vortex2 music in bank 4), keys typed: boots to gameplay; screen state (#414)
 - [ ] C-sub_bufs_128-cpc6128-sub `sub_bufs_128` on the CPC 6128: its first SUB runs from the BASIC loader and waits for a key; screen state (#419)
 - [ ] C-sub_bufs_128-cpc6128-sub2 `sub_bufs_128` on the CPC 6128, a key typed: its second SUB runs; screen state (#419)
 - [ ] C-sub_bufs_128-cpc6128-boot `sub_bufs_128` on the CPC 6128, two keys typed: boots to gameplay after its SUBs; screen state (#419)

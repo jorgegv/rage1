@@ -10,8 +10,9 @@ Reference for the two CPC targets RAGE1 builds:
 Games are built for cpc-flat (`PLATFORM cpc464`). Banking on the CPC 6128
 (`PLATFORM cpc6128`, cpc-banked) is phase 5 of `doc/MULTIPLATFORM-PLAN.md`:
 `make build` builds it (#413); it runs RAGE1's banked test game
-(`games/cpc-banked-test`, #412) and the cpc6128 build of `games/default_jsp`
-(#413). How to build and run a CPC game:
+(`games/cpc-banked-test`, #412), the cpc6128 build of `games/default_jsp`
+(#413) and those of the other 128K test games (#414). How to build and run
+a CPC game:
 `doc/USAGE-OVERVIEW.md`, "Building for the Amstrad CPC".
 
 Both targets run a RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR)
