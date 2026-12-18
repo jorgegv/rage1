@@ -456,9 +456,9 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [ ] 5.5 Datasets on CPC: buffer placement, decompression from the window, build-time size guard (size guard and buffer at 0x0100 done in #412; stack moved to 0x0040-0x00FF to reclaim 192 bytes, owner 2026-12-18: #415)
 - [x] 5.6 Disc boot with bank files, as on the old branch; relocation stage if map S (#408, with the smoke test replacing cpc-banked-test, #378, and #397); merged fc232ef9: boot stage loads bank files, own crt0; cpc-hello-banked, cpc-bswitch-test, cpc-isr-test removed (owner OK 2026-12-18)
 - [x] 5.7 Keyboard input on the banked build (never worked on the old branch) (#412, merged d5b2095e: hero moves with the keyboard on a 6128, tier C move case)
-- [ ] 5.8 Codesets on CPC
+- [ ] 5.8 Codesets on CPC (#418)
 - [x] 5.9 Banked engine code on CPC (bank 4) (#413, merged 05e668d2: engine banked code, tracker and AY backend in bank 4, as ZX 128)
-- [ ] 5.10 SUBs on banked CPC
+- [ ] 5.10 SUBs on banked CPC (#419)
 - [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music (#413: default_jsp, with 5.9 if it does not fit; #414: the other 128K test games, Vortex2 in bank 4)
 - [ ] 5.12 Tests and documentation for the banked build; owner checkpoint
 - [x] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17); done in #408 (merged fc232ef9)
