@@ -250,7 +250,9 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
         JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/cpc/*.asm)
         JSP_CPC_MODE	:= CPC_MODE$(shell sed -n 's/^\#define BUILD_FEATURE_CPC_MODE_\([0-9A-Z_]*\)$$/\1/p' $(GENERATED_DIR)/features.h 2>/dev/null)
         # JSP stack: just below JSP's data block, which JSP packs for the
-        # built mode below its screen (external/jsp/doc/CPC-USAGE.md §8).  Its
+        # built mode below its screen (external/jsp/doc/CPC-USAGE.md §8), or
+        # CPC_STACK_TOP when the platform Makefile sets it before including
+        # this file (Makefile-cpc-banked: 0x0100, map S, #415).  The block's
         # start, JSP_CPC_DATA_START (external/jsp/include/jsp_config.h), is
         # evaluated for the game's CPC_MODE and the pixel-cell model with the
         # host preprocessor, as JSP's own Makefile does (#369, #374); the
@@ -258,8 +260,8 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
         # platform Makefile sets it before including this file
         # (Makefile-cpc-banked: the bank window, map S, #412), is JSP v0.4.2's
         # build-time screen base: JSP draws there and packs its data block
-        # below it, so the block start and the stack top follow it.  Unset
-        # (cpc464), JSP's default, 0xC000
+        # below it, so the block start follows it, and so does the stack top
+        # when CPC_STACK_TOP is unset.  Unset (cpc464), JSP's default, 0xC000
         JSP_CPC_SCREEN_CFLAGS := $(if $(JSP_CPC_SCREEN_BASE),-DJSP_CPC_SCREEN_BASE=$(JSP_CPC_SCREEN_BASE))
         HASH		:= \#
         JSP_CPC_DATA_START := $(shell e=$$(printf '$(HASH)include "jsp_config.h"\nJSP_CPC_DATA_START\n' \
@@ -269,7 +271,7 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
         JSP_CPC_CFLAGS	:= -DJSP_TARGET_CPC -Ca-DJSP_TARGET_CPC \
 				   -D$(JSP_CPC_MODE) -Ca-D$(JSP_CPC_MODE) \
 				   -DJSP_CELL_MODEL_PIXEL -Ca-DJSP_CELL_MODEL_PIXEL \
-				   -Ca-I$(JSP_DIR) -pragma-define:REGISTER_SP=$(JSP_REGISTER_SP) \
+				   -Ca-I$(JSP_DIR) -pragma-define:REGISTER_SP=$(or $(CPC_STACK_TOP),$(JSP_REGISTER_SP)) \
 				   $(if $(JSP_CPC_SCREEN_CFLAGS),$(JSP_CPC_SCREEN_CFLAGS) -Ca$(JSP_CPC_SCREEN_CFLAGS))
     else
         JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/zx/*.asm)

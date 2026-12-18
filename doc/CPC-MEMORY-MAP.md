@@ -192,11 +192,25 @@ as on ZX 128K). The values come from `memory_map.cpc-banked` and
 
 | Range | Contents |
 |---|---|
-| `0x0000-0x003F` | Z80 restart vectors; `0x0038` = `jp rage1_cpc_isr` (the boot stage leaves `ei; ret` there until `init_interrupts()`) |
-| `0x0040-0x00FF` | free |
-| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412) |
-| `...` | free, then the stack (`stack_size` kept), down from the start of JSP's tables (`REGISTER_SP`) |
-| `0x30B3-0x3FFF` | JSP's tables, packed for Mode 1 below JSP's screen at `0x4000` (`JSP_CPC_SCREEN_BASE`, JSP v0.4.2; `JSP_CPC_DATA_START`, evaluated by `Makefile.common`, is their start and the stack top; #412) |
+| `0x0000-0x003F` | Z80 restart vectors; `0x0038` = `jp rage1_cpc_isr` (the boot stage leaves `ei; ret` there until `init_interrupts()`); `0x003E-0x003F` the stack's guard word (below) |
+| `0x0040-0x00FF` | the stack, 192 bytes (`stack_size`) down from `0x0100` (`stack_top`, `REGISTER_SP`; #415) |
+| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412), up to JSP's tables |
+| `...` | free |
+| `0x30B3-0x3FFF` | JSP's tables, packed for Mode 1 below JSP's screen at `0x4000` (`JSP_CPC_SCREEN_BASE`, JSP v0.4.2; `JSP_CPC_DATA_START`, evaluated by `Makefile.common`, is their start; #412); `0x2FB3-0x3FFF` in `1_IMASK` |
+
+The stack was below JSP's tables, 256 bytes kept, until #415 moved it into
+the 192 bytes below the dataset buffer, which nothing used. Measured in
+Caprice32 (#415), with the stack pre-filled and read from the snapshots of
+the tier C cases and of a longer play: `games/default_jsp` uses at most 80
+bytes in the main program and 33 in the interrupt's 50 Hz tick, which plays
+the music through the bank 4 trampoline; `games/cpc-banked-test` 74 and 22.
+With the interrupt's own 8 bytes (its entry and one interrupt nested in the
+tick), at worst 121 bytes: 71 to spare. A game whose own code needs more
+stops with a red border: `init_interrupts()` writes a guard word in the two
+bytes below the stack, and every 50 Hz tick checks it
+(`engine/src/interrupts.c`, `CPC_STACK_GUARD_ADDRESS` from
+`Makefile-cpc-banked`). An overflow of more than the 5 free bytes above the
+IM 1 jump at `0x0038` can crash before a tick sees it.
 | `0x4000-0x7FFF` | the screen (CRTC R12 = `0x10`, R13 = 0), and the window (`swap_window`) where banks RAM4-7 are paged in, Gate Array configurations `0xC4-0xC7` |
 | `0x8000-0xFFFF` | the program from `crt_org_code`: code, data, bss |
 
@@ -216,12 +230,13 @@ Checks (`tools/check-cpc-banked-map.sh`, every build): the program starts at
 `crt_org_code` and ends by `0xFFFF`; every address symbol of `main.map` is
 in it, so none is in the window (task 5.4: on map S the whole program is
 needed while a bank is paged in, so the check covers all of it, not a list
-of symbols as on ZX); the stack top is at or below the window, and JSP's
-tables are between it and the window. The build then prints the use of
-`0x0040-0x3FFF`: the dataset buffer (the largest dataset), the free bytes,
-the stack and JSP's tables. A dataset may not be bigger than the room from
-`banked_dataset_base` up to the `stack_size` bytes below the stack top (the
-`datasets` step fails). `boot` fails if `GAME` reaches `load_limit`.
+of symbols as on ZX); the stack keeps `stack_size` bytes above `0x0040`
+and its top is at or below the dataset buffer, and JSP's tables are between
+the buffer and the window. The build then prints the use of
+`0x0040-0x3FFF`: the stack, the dataset buffer (the largest dataset), the
+free bytes and JSP's tables. A dataset may not be bigger than the room from
+`banked_dataset_base` up to the start of JSP's tables (the `datasets` step
+fails). `boot` fails if `GAME` reaches `load_limit`.
 
 The lower ROM, when paged in, hides `0x0000-0x3FFF`, the stack included: the
 engine pages it in only to copy the font (`gfx_jsp.c`), without touching the
