@@ -1,0 +1,150 @@
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;;
+;; RAGE1 - Retro Adventure Game Engine, release 1
+;; (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+;;
+;; This code is published under a GNU GPL license version 3 or later.  See
+;; LICENSE file in the distribution for details.
+;;
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; boot.asm - boot stage of the cpc6128 (cpc-banked) build, memory map S
+;; (doc/MULTIPLATFORM-PLAN.md section 5.2, #408).
+;;
+;; This is the disc file GAME: AMSDOS loads it at BOOT_ORG (RUN"GAME), below
+;; its own RAM at 0xA700, with the main program (org MAIN_ORG, 0x8000) as its
+;; payload, and runs it with the firmware still on.  It:
+;;   0. restarts the firmware with its ROMs, as z88dk's CPC startup does, so
+;;      that the CAS calls read the disc, not the tape;
+;;   1. loads each bank file GAME.B<n> (an AMSDOS file, load address 0x4000)
+;;      straight into RAM bank n, paged at 0x4000 (gate array RAM
+;;      configuration 0xC0+n) while the firmware reads it, as z88dk's own
+;;      CPC bank loader does (lib/target/cpc/classic/loader.asm);
+;;   2. switches the interrupts, the firmware and both ROMs off (mode 1);
+;;   3. moves the payload up to MAIN_ORG;
+;;   4. clears 0x4000-0x7FFF and shows it as the screen (CRTC R12/R13);
+;;   5. puts `ei; ret` at the IM 1 vector 0x0038, until init_interrupts()
+;;      installs RAGE1's handler there;
+;;   6. jumps to MAIN_ORG, the startup crt0-cpc-banked.asm.
+;; There is no disc access after this: everything is loaded here.
+;;
+;; Built by Makefile-cpc-banked with z88dk-z80asm, -DBOOT_ORG and -DMAIN_ORG,
+;; from the repository root, where the build leaves main.bin (the main
+;; program, raw) and boot_banks.inc:
+;;   boot_banks: defb <bank> ...	; the banks to load, from banktool
+;;   defc BOOT_NUM_BANKS = <count>
+
+	org	BOOT_ORG
+
+	defc	CAS_IN_OPEN	= 0xBC77	; B name length, HL name, DE 2K buffer
+	defc	CAS_IN_DIRECT	= 0xBC83	; HL address: reads the whole file
+	defc	CAS_IN_CLOSE	= 0xBC7A
+	defc	MC_START_PROGRAM = 0xBD16	; C ROM, HL entry: restarts the firmware
+	defc	KL_ROM_WALK	= 0xBCCB	; starts the background ROMs
+	defc	GA_PORT		= 0x7F		; gate array (B of the out)
+
+	;; RUN" leaves the firmware without its background ROMs: the CAS calls
+	;; would go to the tape.  As z88dk's CPC startup does: restart the
+	;; firmware (MC START PROGRAM) into boot_fw, walk the ROMs (AMSDOS
+	;; takes over the CAS jumpblock) and give AMSDOS back the drive it ran
+	;; GAME from (its workspace, pointed to by 0xBE7D, starts with it)
+	ld	hl,(0xBE7D)
+	ld	a,(hl)
+	ld	(boot_drive + 1),a
+	ld	c,0xFF			; no ROM: run boot_fw in RAM
+	ld	hl,boot_fw
+	call	MC_START_PROGRAM
+boot_fw:
+	call	KL_ROM_WALK
+boot_drive:
+	ld	a,0
+	ld	hl,(0xBE7D)
+	ld	(hl),a
+
+	ld	hl,boot_banks
+	ld	b,BOOT_NUM_BANKS
+boot_next_bank:
+	ld	a,b
+	or	a
+	jr	z,boot_banks_done
+	push	bc
+	push	hl
+	ld	a,(hl)			; bank number n
+	add	a,'0'
+	ld	(boot_bank_name_digit),a
+	ld	a,(hl)
+	or	0xC0			; RAM configuration n: bank n at 0x4000
+	ld	c,a
+	ld	b,GA_PORT
+	out	(c),c
+	ld	b,boot_bank_name_end - boot_bank_name
+	ld	hl,boot_bank_name
+	ld	de,0x4000		; 2K buffer: the bank itself, overwritten next
+	call	CAS_IN_OPEN
+	jr	nc,boot_error
+	ld	hl,0x4000
+	call	CAS_IN_DIRECT
+	jr	nc,boot_error
+	call	CAS_IN_CLOSE
+	ld	bc,GA_PORT * 256 + 0xC0	; RAM configuration 0: base RAM
+	out	(c),c
+	pop	hl
+	pop	bc
+	inc	hl
+	dec	b
+	jr	boot_next_bank
+
+	;; a bank file is missing or unreadable: stay in the firmware, with
+	;; base RAM paged, rather than run a half-loaded game
+boot_error:
+	ld	bc,GA_PORT * 256 + 0xC0
+	out	(c),c
+boot_hang:
+	jr	boot_hang
+
+boot_banks_done:
+	di
+	ld	bc,GA_PORT * 256 + 0x8D	; mode 1, lower and upper ROM off
+	out	(c),c
+	ld	bc,GA_PORT * 256 + 0xC0	; base RAM
+	out	(c),c
+
+	;; the payload up to MAIN_ORG; top down, the destination may overlap
+	;; the end of the source
+	ld	hl,boot_payload + boot_payload_size - 1
+	ld	de,MAIN_ORG + boot_payload_size - 1
+	ld	bc,boot_payload_size
+	lddr
+
+	;; the screen: 0x4000-0x7FFF cleared, CRTC R12 = 0x10 (16K page 1),
+	;; R13 = 0
+	ld	hl,0x4000
+	ld	de,0x4001
+	ld	bc,0x3FFF
+	ld	(hl),0
+	ldir
+	ld	bc,0xBC0C
+	out	(c),c
+	ld	bc,0xBD10
+	out	(c),c
+	ld	bc,0xBC0D
+	out	(c),c
+	ld	bc,0xBD00
+	out	(c),c
+
+	ld	hl,0xC9FB		; 0x0038: ei (0xFB), ret (0xC9)
+	ld	(0x0038),hl
+	im	1
+	jp	MAIN_ORG
+
+boot_bank_name:
+	defm	"GAME.B"
+boot_bank_name_digit:
+	defm	"0"
+boot_bank_name_end:
+
+	INCLUDE	"boot_banks.inc"
+
+boot_payload:
+	BINARY	"main.bin"
+	defc	boot_payload_size = ASMPC - boot_payload

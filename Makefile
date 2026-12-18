@@ -233,9 +233,9 @@ build-cpc464-ticks:
 data-cpc464:
 	$(DATAGEN) -p cpc464 -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
 
-# T3a: CPC6128 (cpc-banked) forced build target, symmetric with build-cpc464.
-# Phase T3a bring-up — Makefile-cpc-banked currently builds a no-banking CPC
-# programme (proves the cpc6128 plumbing); banking machinery is Phase B6/B7.
+# CPC6128 (cpc-banked) forced build target, symmetric with build-cpc464:
+# Makefile-cpc-banked, memory map S (#408).  It links the game's own main()
+# with the engine's banking core, not the whole engine (plan phase 5)
 build-cpc6128:
 	$(MYMAKE) clean
 	$(MYMAKE) PLATFORM=cpc6128 config

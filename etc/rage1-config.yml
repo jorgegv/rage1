@@ -73,9 +73,8 @@ banking:
     codeset_valid_banks:      []
     engine_code_memory_bank:  ~
 
-  ## cpc-banked (CPC 6128): placeholder for Phase B6.
-  ## Numbers from banking.md §3.1.4 Shape A.  banktool.pl does NOT
-  ## yet process this section (Phase B7 extends banktool for CPC).
+  ## cpc-banked (CPC 6128): the banks 4-7 are paged in at 0x4000 (memory
+  ## map S, memory_map.cpc-banked below), read by banktool.pl and datagen.pl.
   cpc-banked:
     swap_window:             0x4000
     bank_size:               16384
@@ -86,50 +85,17 @@ banking:
     ## there anyway (if it were listed, banktool would die with "is not a free bank").
     codeset_valid_banks:     [ 5, 6, 7 ]
     engine_code_memory_bank: 4
-    ## DC6 (B7 step 9.2b): cold-boot LOADER.BIN constants, read by
-    ## tools/loadertool.pl --platform=cpc-banked (lifted out of the hard-coded
-    ## literals it used at step 9.1).  Packaging Model 2 (design note
-    ## doc/obsolete/multiplatform-plan/cpc-banked-disk-loader.md §8.5): a standalone
-    ## LOADER.BIN firmware-loads the headerless engine image (main_file) to
-    ## main_code_start, then each per-bank file, then `jp main_code_start`.
-    ##   loader_org      LOADER.BIN origin = the loader's CRT_ORG_CODE; B7 step
-    ##                   9.3 placed the loader in page C (always-mapped, survives
-    ##                   bank streaming), just above the 0x8000 CAS buffer. MUST
-    ##                   match CRT_ORG_CODE in zpragma-cpc-banked-loader.inc.
-    ##   main_code_start engine entry / ORG; MUST equal CRT_ORG_CODE in
-    ##                   Makefile-cpc-banked (Shape A = 0x1200)
-    ##   main_file       filename of the headerless resident engine image
-    loader:
-      loader_org:            0x8800
-      main_code_start:       0x1200
-      main_file:             GAME.BIN
 
 ##
 ## Resident memory map (per-platform addresses)
 ##
-## Externalises the cpc-banked Shape A memory map
-## (doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66) so the
-## build is the single source of truth.  Read in the Makefile with Perl YAML, turned
-## into make vars, and injected as C (-D) / asm (-Ca-D) / pragma (-pragma-define)
-## #defines that the consumers (zpragma, mmap, memory.h) use.
+## Read in the Makefiles with Perl YAML, turned into make vars, and
+## passed as C (-D), asm (-Ca-D) and pragma (-pragma-define) defines to the
+## consumers (zpragma, mmap, memory.h, dataset.h, codeset.h).
 ##
 ## The memory model keys are spelled like the platform tokens of `banking:`
 ## (cpc-flat, cpc-banked, #403); the keys below them use snake_case, as the
 ## other keys in this file.
-##
-## Shape A (cpc-banked):
-##   RAM0 page A 0x0000-0x3FFF : vectors/ISR@0x0038; resident asm; engine C from
-##                               crt_org_code; code may overflow into page-B low.
-##   RAM1 page B 0x4000-0x7FFF : Config-0 home; Config 4-7 page the banks
-##                               over it.
-##   RAM2 page C 0x8000-0xBFFF : dataset decompress buffer at
-##                               banked_dataset_base; engine bss at
-##                               page_c_data_base (above the buffer); stack
-##                               top-down from the start of JSP's tables, which
-##                               JSP v0.4.0 packs for the built mode at the top
-##                               of page C (0xB0B3-0xBFFF in 1_MONO; the
-##                               Makefile takes the start from JSP, #374).
-##   RAM3 page D 0xC000-0xFFFF : SCREEN — no code/data.
 ##
 memory_map:
   ## cpc-flat (cpc464, also 664 and 6128 without banking): map F2 of
@@ -161,29 +127,32 @@ memory_map:
     crt_org_code:               0x0200
     stack_size:                 256
     load_limit:                 0xA6FC
+  ## cpc-banked (cpc6128): map S of doc/MULTIPLATFORM-PLAN.md section 5.2
+  ## (#406, #408), read by Makefile-cpc-banked:
+  ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler
+  ##   0x0040-        the dataset buffer, from banked_dataset_base
+  ##   ...-stack_top  the stack (stack_size reserved), down from stack_top
+  ##   0x4000-0x7FFF  the screen, and the window (banking.cpc-banked.swap_window)
+  ##                  the banks are paged into: nothing the program uses
+  ##                  may be linked there (the build checks it)
+  ##   0x8000-0xFFFF  the program from crt_org_code: code, data, bss
+  ## The disc file GAME is the boot stage (engine/loader-cpc-banked/boot.asm)
+  ## with the program as its payload: AMSDOS loads it at boot_org and it must
+  ## end below load_limit (AMSDOS's own RAM, as on cpc-flat); the boot stage
+  ## loads the bank files, switches the firmware off and moves the program
+  ## to crt_org_code.
   cpc-banked:
-    ## engine code origin (page A).  z88dk +cpc defaults to 0x1200 (a
-    ## conservative gap); 0x0040-0x11FF is reclaimable RAM (no resident code,
-    ## no firmware low-RAM workspace there), so we drop it low to reclaim ~4 KB
-    ## of page-A budget for resident code.  Each drop is validated on cap32
-    ## (still RUN"-loads + loadbanks works).  Min is 0x0040 (above the RST/IM1
-    ## vectors at 0x0000-0x003F).
-    crt_org_code:               0x0200
-    ## datasets: compressed source read at dataset_load_base in the paged bank
-    ## (= swap_window), decompressed to banked_dataset_base in page C.
+    crt_org_code:               0x8000
+    stack_top:                  0x4000
+    stack_size:                 256
+    boot_org:                   0x0200
+    load_limit:                 0xA6FC
+    ## datasets: compressed in their bank, read at dataset_load_base (the
+    ## window) and decompressed to banked_dataset_base
     dataset_load_base:          0x4000
-    banked_dataset_base:        0x8000
+    banked_dataset_base:        0x0040
     codeset_assets_base:        0x4000
     banked_function_table_base: 0x4000
-    ## engine bss relocated into page C at this address (above the dataset
-    ## buffer), so page B 0x5800-0x7FFF is free for the JSP data block.  (Only
-    ## bss moves; rodata/data stay contiguous with code in the single load image.)
-    ## CEILING: this caps the in-place dataset decompress buffer
-    ## (banked_dataset_base .. page_c_data_base) at 0x9800-0x8000 = 6 KB.  A
-    ## decompressed dataset larger than that overruns bss — datagen's
-    ## BUILD_MAX_DATASET_SIZE must stay <= 6 KB (TODO: add a build-time
-    ## assertion; the doc's old MAXDS~10KB estimate predates bss landing here).
-    page_c_data_base:           0x9800
 
 ##
 ## build configuration
