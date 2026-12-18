@@ -3471,8 +3471,11 @@ SDL forced onto X11, so it never opens a window on the user's screen; a
 display in use makes the run fail (it is never taken over). `CAP32DIR` is
 the Caprice32 install (default `~/src/cpc/caprice32`): its `cap32.cfg`
 gives the ROM and resource paths, and every setting the run depends on is
-overridden with `-O`. Caprice32 is not in CI: tier C runs on hosts that
-have it. A run takes one CPC build and about 7 s of emulation.
+overridden with `-O`. In CI tier C runs nightly, in `test-full`'s own
+`cpc` job (#426; §9 "`test-full` as built"), in the pinned `:test` image,
+which has Caprice32 and Xvfb since #417: the job installs xdotool and points
+`CAP32DIR` at the image's Caprice32 with its `/etc/cap32.cfg`. A run takes
+one CPC build and about 7 s of emulation.
 
 References: `make test-update-refs ONLY=C-<...>` reruns the case and copies
 its screen state and screenshot into `ref/`; look at the screenshot before
@@ -3896,7 +3899,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
 |---|---|---|---|
 | `test-fast` | every push and PR, all branches | tier B (native targets) + tier T (in two parallel jobs, #251); replaces today's `build-test-games` job (`make all-test-builds` stays as a make target); a third job, `cpc-units`, runs tier U on the CPC (§6a, #366: it needs the pinned image's z88dk to build the CPC side, #383) | ≤ 35 min (estimate from the spike: about 30) |
 | `test-emu` | every push and PR | tier U primary targets + tier I (built in two parallel jobs, #215) | ≤ 45 min (estimate from the spike: about 40) |
-| `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P | no limit; reports as artifacts |
+| `test-full` | nightly + manual | `make test-full`: tiers B (with B-21), T, U full matrix, I, P; tier C in its own job, `cpc` (#426) | no limit; reports as artifacts |
 
 - **Phase 0 spike** (task 3, done): a throw-away boot test of `minimal`
   (the later `I-minimal-boot`) in GitHub Actions with a pinned JNEXT and the
@@ -4098,6 +4101,21 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     `tests/results/soak/` minus every `jnext/` as `test-full-soak-results`.
     The 13 games took 3.3–3.5 h locally (§8 "As built (task 43)"), too long
     to add to `emu`.
+  - `cpc` (container, #426; in parallel with the others, needs none,
+    `timeout-minutes: 180`): tier C, `make test-cpc` (§7a), all the cpc464
+    and cpc6128 scenarios, in the same pinned image (`:test`, with Caprice32
+    and Xvfb since #417; the job installs xdotool, which
+    `tests/lib/cap32.sh` needs and the image lacks, and sets `CAP32DIR` to a
+    directory linking the image's `/opt/caprice32/cap32` and
+    `/etc/cap32.cfg`, the config with the image's ROM paths); uploads
+    `tests/results/cpc/` as `test-full-cpc-results`. Not in `test-fast`:
+    measured locally in the pinned image (podman, development host, the
+    build slots shared with other runs; #426 after #415), the 33 scenarios
+    took 88 min (5297 s; 66 PASS, 19 builds of 3-6 min each, about 7 s of
+    emulation per scenario), well over `test-fast`'s 35-minute budget.
+    Until #426 no workflow ran tier C, and plan decision D26 (the
+    CI image cannot build `cpc-banked-test`) kept the cpc6128 builds out
+    of CI; since #417 the image builds them.
   - B-21 is split like tiers U and I, because its "build" entries boot in
     JNEXT (`tests/build/run.sh`, `BUILD_ONLY`/`NOBUILD` added by #146).
     With `BUILD_ONLY=1 FULL=1` tier B runs as usual, except that a forced
