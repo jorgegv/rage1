@@ -1,0 +1,10 @@
+    ;; Load SUB '@@SUB_NAME@@' from @@SUB_FILE@@ at @@SUB_LOAD_ADDR@@
+    ld b,@@SUB_FILE_LEN@@
+    ld hl,boot_sub_file_@@SUB_INDEX@@
+    ld de,@@SUB_LOAD_ADDR@@	;; the 2K buffer AMSDOS asks for (nothing past the SUB is written, #422)
+    call CAS_IN_OPEN
+    jp nc,boot_error
+    ld hl,@@SUB_LOAD_ADDR@@
+    call CAS_IN_DIRECT
+    jp nc,boot_error
+    call CAS_IN_CLOSE

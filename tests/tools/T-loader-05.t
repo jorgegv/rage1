@@ -1,0 +1,246 @@
+#!/usr/bin/env perl
+# T-loader-05: SUBs on the CPC 6128, tools/loadertool.pl --platform
+# cpc-banked (doc/testing/TEST-PLAN.md §5.3, #422).
+# The boot stage (engine/loader-cpc-banked/boot.asm) loads the SUBs with
+# AMSDOS after the bank files, switches the firmware off and runs them, as
+# the ZX 128 loader does, before it moves the program up.  For a game with
+# SUBs loadertool writes <out>/boot_subs.inc, the boot stage's SUB code
+# (boot_load_subs: open, direct read and close of SUB<n>.BIN at each
+# LOAD_ADDRESS, n its order in GAME_CONFIG; boot_run_subs: each SUB run in
+# GAME_CONFIG order with interrupts disabled, swapped or decompressed as on
+# ZX 128, the gate array given back 0x8D and 0xC0 after each), and
+# <out>/subs.txt, "<name> <load address> <file> <binary>" per SUB; a game
+# without SUBs gets neither (nor the legacy asmloader.asm).  Checks, a
+# rejection being a non-zero exit with a message naming the SUB:
+#   - generation: RUN_ADDRESS inside the run range; nothing below boot_org
+#     (0x0200: restart vectors and the boot stage's stack) or past 0xFFFF;
+#     nothing loaded over AMSDOS's RAM, load_limit (0xA6FC) to 0xBFFF (but a
+#     SUB may run there); SUBs overlapping each other as on ZX; COMPRESS=1
+#     and ORG_ADDRESS other than LOAD_ADDRESS accepted;
+#   - -c <boot.bin> (with main.bin in the working directory), after the
+#     boot stage is assembled: nothing loaded over GAME (boot_org to
+#     boot_org + boot.bin size), nothing decompressed or run unswapped over
+#     it, a swapped SUB may run over the payload (the last main.bin-size
+#     bytes of GAME) but not over the boot stage's code.
+# The generated code also assembles with the real boot.asm (z88dk-z80asm,
+# SKIP if absent), and Makefile-cpc-banked runs the -c check.
+
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::More;
+use File::Copy qw( copy );
+use BankTest qw( $ROOT make_loader_tree run_tool slurp write_file );
+
+sub tree {
+    return make_loader_tree( target => 48, main => 1, subs => [ @_ ] );
+}
+
+sub gen {
+    my $dir = shift;
+    my $res = run_tool( cwd => $dir,
+        cmd => [ $^X, "$ROOT/tools/loadertool.pl", '--platform', 'cpc-banked',
+            '-i', 'build/generated', '-o', 'build/generated/asmloader' ] );
+    for my $f ( qw( asmloader.asm loader.bas boot_subs.inc subs.txt ) ) {
+        my $p = "$dir/build/generated/asmloader/$f";
+        $res->{ $f } = -f $p ? slurp( $p ) : undef;
+    }
+    return $res;
+}
+
+sub run_gen { return gen( tree( @_ ) ); }
+
+sub rejected {
+    my ( $name, $sub, @subs ) = @_;
+    my $res = run_gen( @subs );
+    isnt( $res->{'status'}, 0, "$name: rejected" );
+    like( $res->{'err'}, qr/'$sub'/, "$name: message names SUB '$sub'" );
+}
+
+sub accepted {
+    my ( $name, @subs ) = @_;
+    my $res = run_gen( @subs );
+    is( $res->{'status'}, 0, "$name: accepted" ) or diag( $res->{'err'} );
+    ok( defined $res->{'boot_subs.inc'}, "$name: boot_subs.inc written" );
+}
+
+# -c: GAME of $boot bytes, its last $main bytes the payload
+sub layout {
+    my ( $boot, $main, @subs ) = @_;
+    my $dir = tree( @subs );
+    write_file( "$dir/boot.bin", 'b' x $boot );
+    write_file( "$dir/main.bin", 'm' x $main );
+    return run_tool( cwd => $dir,
+        cmd => [ $^X, "$ROOT/tools/loadertool.pl", '--platform', 'cpc-banked',
+            '-i', 'build/generated', '-c', 'boot.bin' ] );
+}
+
+# GAME at 0x0200-0x41FF: the boot stage's code 0x0200-0x02FF, the payload
+# 0x0300-0x41FF
+my ( $BOOT, $MAIN ) = ( 0x4000, 0x3F00 );
+
+sub layout_rejected {
+    my ( $name, $sub, @subs ) = @_;
+    my $res = layout( $BOOT, $MAIN, @subs );
+    isnt( $res->{'status'}, 0, "-c: $name: rejected" );
+    like( $res->{'err'}, qr/'$sub'/, "-c: $name: message names SUB '$sub'" );
+}
+
+sub layout_accepted {
+    my ( $name, @subs ) = @_;
+    my $res = layout( $BOOT, $MAIN, @subs );
+    is( $res->{'status'}, 0, "-c: $name: accepted" ) or diag( $res->{'err'} );
+}
+
+{
+    my $res = run_gen();
+    is( $res->{'status'}, 0, 'no SUBs: exit 0' ) or diag( $res->{'err'} );
+    ok( !defined $res->{ $_ }, "no SUBs: no $_" ) for qw( boot_subs.inc subs.txt asmloader.asm loader.bas );
+}
+
+{
+    my $res = run_gen( { name => 'one', size => 0x100, load => '0x6000' } );
+    is( $res->{'status'}, 0, 'one SUB: exit 0' ) or diag( $res->{'err'} );
+    ok( !defined $res->{ $_ }, "one SUB: no $_" ) for qw( asmloader.asm loader.bas );
+    is( $res->{'subs.txt'}, "one 0x6000 SUB0.BIN sub_one.bin\n", 'one SUB: subs.txt' );
+    my $want = <<'EOF';
+boot_load_subs:
+    ;; Load SUB 'one' from SUB0.BIN at 0x6000
+    ld b,8
+    ld hl,boot_sub_file_0
+    ld de,0x6000
+    call CAS_IN_OPEN
+    jp nc,boot_error
+    ld hl,0x6000
+    call CAS_IN_DIRECT
+    jp nc,boot_error
+    call CAS_IN_CLOSE
+    ret
+boot_run_subs:
+    ;; Run SUB 'one' with ints disabled
+    di
+    call 0x6000
+    di
+    ld bc,0x7F8D
+    out (c),c
+    ld bc,0x7FC0
+    out (c),c
+    ret
+boot_sub_file_0:
+    defm "SUB0.BIN"
+EOF
+    # the code, without comment-only lines, blank lines and end-of-line
+    # comments (but the ";; Load"/";; Run" headers)
+    my $got = join( '', map { ( /^\s*;; (?:Load|Run) SUB/ ? $_ : s/\s*;.*$//r ) . "\n" }
+        grep { /\S/ and ( !/^\s*;/ or /^\s*;; (?:Load|Run) SUB/ ) } split( /\n/, $res->{'boot_subs.inc'} // '' ) );
+    is( $got, $want, 'one SUB: boot_subs.inc: load, run with interrupts disabled, gate array 0x8D and 0xC0 after it' );
+}
+
+my @three = (
+    { name => 'b', size => 0x100, load => '0x9000', org => '0x1400' },			# swapped
+    { name => 'a', size => 0x200, zsize => 0x80, load => '$A000', org => '0x8000', compress => 1 },
+    { name => 'c', size => 0x100, load => '24576', run => '0x6010' } );			# plain, 0x6000
+{
+    my $res = run_gen( @three );
+    is( $res->{'status'}, 0, 'three SUBs: exit 0' ) or diag( $res->{'err'} );
+    is( $res->{'subs.txt'}, "b 0x9000 SUB0.BIN sub_b.bin\na 0xa000 SUB1.BIN sub_a.bin.zx0\nc 0x6000 SUB2.BIN sub_c.bin\n",
+        'three SUBs: subs.txt, the compressed binary for a' );
+    my $inc = $res->{'boot_subs.inc'} // '';
+    my ( $load, $run ) = $inc =~ /^boot_load_subs:\n(.*?)^boot_run_subs:\n(.*?)^\s+ret\n/sm;
+    my @loads = ( $load // '' ) =~ /ld hl,(boot_sub_file_\d)\n.*?ld hl,(0x[0-9a-f]+)\n\s*call CAS_IN_DIRECT/sg;
+    is_deeply( \@loads, [ qw( boot_sub_file_0 0x9000 boot_sub_file_1 0xa000 boot_sub_file_2 0x6000 ) ],
+        'three SUBs: loaded in GAME_CONFIG order, each at its LOAD_ADDRESS (compressed: as stored)' );
+    like( $inc, qr/^boot_sub_file_0:\n\s*defm "SUB0\.BIN"\n^boot_sub_file_1:\n\s*defm "SUB1\.BIN"\n^boot_sub_file_2:\n\s*defm "SUB2\.BIN"\n/m,
+        'three SUBs: the file names' );
+    # the run block as a trace
+    my @trace;
+    for ( split( /\n/, $run // '' ) ) {
+        s/\s*;.*$//;
+        next unless /\S/;
+        s/^\s+//;
+        push @trace, $_;
+    }
+    my $restore = [ 'di', 'ld bc,0x7F8D', 'out (c),c', 'ld bc,0x7FC0', 'out (c),c' ];
+    is_deeply( \@trace, [
+            'ld hl,0x9000', 'ld de,0x1400', 'ld bc,256', 'call memswap',
+            'di', 'call 0x1400', @$restore,
+            'ld hl,0x9000', 'ld de,0x1400', 'ld bc,256', 'call memswap',
+            'ld hl,0xa000', 'ld de,0x8000', 'call dzx0_standard',
+            'di', 'call 0x8000', @$restore,
+            'di', 'call 0x6010', @$restore,
+        ], 'three SUBs: run in GAME_CONFIG order: b swapped in and back, a decompressed, c in place at its RUN_ADDRESS; interrupts disabled, gate array restored after each' );
+    is( scalar( () = $inc =~ /^memswap:/mg ), 1, 'three SUBs: one memswap routine' );
+    is( scalar( () = $inc =~ /^dzx0_standard:/mg ), 1, 'three SUBs: one dzx0_standard routine' );
+    unlike( $inc, qr/\bei\b/, 'three SUBs: no ei' );
+
+    # assembled with the real boot stage
+    my $z80asm = grep { -x "$_/z88dk-z80asm" } split( /:/, $ENV{'PATH'} // '' );
+    SKIP: {
+        skip( 'z88dk-z80asm not on PATH', 2 ) unless $z80asm;
+        my $dir = tree( @three );
+        my $g = gen( $dir );
+        write_file( "$dir/main.bin", 'm' x 0x100 );
+        write_file( "$dir/build/generated/boot_banks.inc", "boot_banks:\n\tdefb\t4\n\tdefc\tBOOT_NUM_BANKS = 1\n" );
+        copy( "$ROOT/engine/loader-cpc-banked/boot.asm", "$dir/boot.asm" ) or die "copy: $!";
+        my @asm = ( 'z88dk-z80asm', '-b', '-DBOOT_ORG=0x0200', '-DMAIN_ORG=0x8000', '-Ibuild/generated' );
+        my $with = run_tool( cwd => $dir, cmd => [ @asm, '-DBOOT_SUBS', '-Ibuild/generated/asmloader', '-o=with.bin', 'boot.asm' ] );
+        is( $with->{'status'}, 0, 'three SUBs: boot.asm with BOOT_SUBS assembles' ) or diag( $with->{'out'} . $with->{'err'} );
+        my $without = run_tool( cwd => $dir, cmd => [ @asm, '-o=without.bin', 'boot.asm' ] );
+        ok( $without->{'status'} == 0 && -s "$dir/with.bin" > -s "$dir/without.bin",
+            'three SUBs: and without BOOT_SUBS, shorter (no SUB code)' );
+    }
+}
+
+# generation checks
+accepted( 'SUB at boot_org', { name => 'a', size => 0x10, load => '0x0200' } );
+rejected( 'SUB one byte below boot_org', 'a', { name => 'a', size => 0x10, load => '0x01FF' } );
+rejected( 'SUB run one byte below boot_org', 'a', { name => 'a', size => 0x10, load => '0xC000', org => '0x01FF' } );
+accepted( 'SUB ending at 0xFFFF', { name => 'a', size => 0x10, load => '0xFFF0' } );
+rejected( 'SUB past 0xFFFF', 'a', { name => 'a', size => 0x10, load => '0xFFF1' } );
+accepted( 'SUB loaded up to load_limit', { name => 'a', size => 0x10, load => '0xA6EC' } );
+rejected( 'SUB loaded one byte over load_limit', 'a', { name => 'a', size => 0x10, load => '0xA6ED' } );
+rejected( 'SUB loaded at 0xBFF0', 'a', { name => 'a', size => 0x10, load => '0xBFF0' } );
+accepted( 'SUB loaded at 0xC000', { name => 'a', size => 0x10, load => '0xC000' } );
+accepted( 'SUB swapped into AMSDOS RAM', { name => 'a', size => 0x100, load => '0xC000', org => '0xA700' } );
+accepted( 'SUB decompressed into AMSDOS RAM', { name => 'a', size => 0x100, zsize => 0x80, load => '0xC000', org => '0xA700', compress => 1 } );
+rejected( 'compressed SUB loaded over load_limit', 'a', { name => 'a', size => 0x100, zsize => 0x80, load => '0xA6A0', org => '0xC000', compress => 1 } );
+accepted( 'RUN_ADDRESS at the last byte of the run range', { name => 'a', size => 0x100, load => '0x9000', org => '0x4000', run => '0x40FF' } );
+rejected( 'RUN_ADDRESS past the run range', 'a', { name => 'a', size => 0x100, load => '0x9000', org => '0x4000', run => '0x4100' } );
+rejected( 'RUN_ADDRESS in the load range, outside the run range', 'a', { name => 'a', size => 0x100, load => '0x9000', org => '0x4000', run => '0x9000' } );
+rejected( 'overlapping SUBs', 'b',
+    { name => 'a', size => 0x100, load => '0x6000' },
+    { name => 'b', size => 0x100, load => '0x60FF' } );
+accepted( 'touching SUBs',
+    { name => 'a', size => 0x100, load => '0x6000' },
+    { name => 'b', size => 0x100, load => '0x6100' } );
+rejected( 'SUB decompressed over a later SUB', 'a',
+    { name => 'a', size => 0x200, zsize => 0x80, load => '0x9000', org => '0x6000', compress => 1 },
+    { name => 'b', size => 0x100, load => '0x6100' } );
+
+# layout checks (-c): GAME 0x0200-0x41FF, code 0x0200-0x02FF, payload 0x0300-0x41FF
+layout_accepted( 'SUB loaded right after GAME', { name => 'a', size => 0x10, load => '0x4200' } );
+layout_rejected( 'SUB loaded over the end of GAME', 'a', { name => 'a', size => 0x10, load => '0x41FF' } );
+layout_rejected( 'SUB loaded over the boot stage code', 'a', { name => 'a', size => 0x10, load => '0x0200' } );
+layout_accepted( 'swapped SUB run over the payload', { name => 'a', size => 0x100, load => '0x9000', org => '0x1400' } );
+layout_accepted( 'swapped SUB run from the payload start', { name => 'a', size => 0x100, load => '0x9000', org => '0x0300' } );
+layout_rejected( 'swapped SUB run over the last byte of the code', 'a', { name => 'a', size => 0x100, load => '0x9000', org => '0x02FF' } );
+layout_rejected( 'swapped SUB loaded over the payload', 'a', { name => 'a', size => 0x100, load => '0x1400', org => '0x9000' } );
+layout_rejected( 'compressed SUB decompressed over the payload', 'a', { name => 'a', size => 0x100, zsize => 0x80, load => '0x9000', org => '0x1400', compress => 1 } );
+layout_rejected( 'compressed SUB decompressed over the end of GAME', 'a', { name => 'a', size => 0x100, zsize => 0x80, load => '0x9000', org => '0x4101', compress => 1 } );
+layout_accepted( 'compressed SUB decompressed right after GAME', { name => 'a', size => 0x100, zsize => 0x80, load => '0x9000', org => '0x4200', compress => 1 } );
+{
+    my $dir = tree( { name => 'a', size => 0x10, load => '0x9000' } );
+    my $res = run_tool( cwd => $dir, cmd => [ $^X, "$ROOT/tools/loadertool.pl", '--platform', 'cpc-banked', '-i', 'build/generated', '-c', 'missing.bin' ] );
+    isnt( $res->{'status'}, 0, '-c: a missing boot stage binary: error' );
+    $res = run_tool( cwd => $dir, cmd => [ $^X, "$ROOT/tools/loadertool.pl", '--platform', 'cpc-banked', '-c', 'boot.bin' ] );
+    isnt( $res->{'status'}, 0, '-c without -i: usage error' );
+    like( $res->{'err'}, qr/usage/, '-c without -i: the usage message' );
+}
+
+# the build runs the check after assembling the boot stage, with the SUB code
+like( slurp( "$ROOT/Makefile-cpc-banked" ),
+    qr/^\tz88dk-z80asm [^\n]*\$\(if \$\(SUB_BINS\),-DBOOT_SUBS -I\$\(GENERATED_DIR_ASMLOADER\)\)[^\n]*\$\(BOOT_SRC\)\n(?:\t.*\n)*?\t\t\.\/tools\/loadertool\.pl --platform=cpc-banked -i \$\(GENERATED_DIR\) -c \$\(BOOT_BIN\) \|\| exit 1;/m,
+    'Makefile-cpc-banked: boot assembles the SUB code and runs loadertool -c on the boot stage' );
+
+done_testing();

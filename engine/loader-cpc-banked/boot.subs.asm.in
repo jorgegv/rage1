@@ -1,0 +1,22 @@
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; This file has been generated automatically, do not edit!
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; The SUBs of the cpc6128 boot stage (#422, doc/SINGLE-USE-BLOBS.md),
+;; written by tools/loadertool.pl and included by boot.asm (BOOT_SUBS).
+
+;; Load every SUB file at its LOAD_ADDRESS, in GAME_CONFIG order, with the
+;; firmware on and the base RAM paged (RAM configuration 0xC0); a file
+;; missing or unreadable goes to boot_error
+boot_load_subs:
+@@SUB_LOAD_BLOCK@@    ret
+
+;; Run every SUB in GAME_CONFIG order, with the firmware off and interrupts
+;; disabled, on the boot stage's stack, as the ZX 128 loader does: swapped
+;; to its ORG_ADDRESS and back, or decompressed there; after each, the gate
+;; array is given back mode 1 with both ROMs off, and the base RAM
+boot_run_subs:
+@@SUB_RUN_BLOCK@@    ret
+
+@@MEMSWAP_FUNCTION@@@@DECOMPRESS_FUNCTION@@;; the SUB files on the disc
+@@SUB_FILE_NAMES@@

@@ -287,7 +287,7 @@ for my $case ( @accepted ) {
     is( $res->{status}, 0, "accepted: $name" ) or diag( $res->{err} );
 }
 
-# a CPC SUB below 0xC000 (cpc-flat #364, cpc-banked #419): loadertool checks
+# a CPC SUB below 0xC000 (cpc-flat #364, cpc-banked #419, #422): loadertool checks
 # its address, datagen accepts it
 for my $platform ( qw( cpc464 cpc6128 ) ) {
     my $tmp = make_game();
@@ -295,6 +295,21 @@ for my $platform ( qw( cpc464 cpc6128 ) ) {
     gc( $tmp, 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x1400' );
     my $res = run_datagen( $tmp, platform => $platform );
     is( $res->{status}, 0, "accepted: SUB below 0xC000 ($platform)" ) or diag( $res->{err} );
+}
+
+# COMPRESS=1 on the CPC (#422): the cpc6128 boot stage decompresses a SUB as
+# the ZX 128 loader does, the cpc464 BASIC loader cannot
+for my $platform ( qw( cpc464 cpc6128 ) ) {
+    my $tmp = make_game();
+    edit_file( $tmp, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\t$platform\n\tGFX_BACKEND\tJSP" );
+    gc( $tmp, 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xA000 ORG_ADDRESS=0x8000 COMPRESS=1' );
+    my $res = run_datagen( $tmp, platform => $platform );
+    if ( $platform eq 'cpc6128' ) {
+        is( $res->{status}, 0, "accepted: SUB COMPRESS=1 ($platform)" ) or diag( $res->{err} );
+    } else {
+        isnt( $res->{status}, 0, "rejected: SUB COMPRESS=1 ($platform)" );
+        like( $res->{err}, qr/SINGLE_USE_BLOB: s1: COMPRESS=1 can only be used in 128K mode games/, "rejected: SUB COMPRESS=1 ($platform): message" );
+    }
 }
 
 done_testing();

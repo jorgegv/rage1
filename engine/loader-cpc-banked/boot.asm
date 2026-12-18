@@ -13,15 +13,18 @@
 ;;
 ;; This is the disc file GAME: AMSDOS loads it at BOOT_ORG (RUN"GAME), below
 ;; its own RAM at 0xA700, with the main program (org MAIN_ORG, 0x8000) as its
-;; payload, and runs it with the firmware still on.  (A game with SUBs, #419:
-;; MAIN, RUN by the BASIC loader GAME after the SUBs.)  It:
+;; payload, and runs it with the firmware still on.  It:
 ;;   0. restarts the firmware with its ROMs, as z88dk's CPC startup does, so
 ;;      that the CAS calls read the disc, not the tape;
 ;;   1. loads each bank file GAME.B<n> (an AMSDOS file, load address 0x4000)
 ;;      straight into RAM bank n, paged at 0x4000 (gate array RAM
 ;;      configuration 0xC0+n) while the firmware reads it, as z88dk's own
 ;;      CPC bank loader does (lib/target/cpc/classic/loader.asm);
+;;      a game with SUBs (#422, doc/SINGLE-USE-BLOBS.md): then loads each
+;;      SUB file at its LOAD_ADDRESS (boot_load_subs);
 ;;   2. switches the interrupts, the firmware and both ROMs off (mode 1);
+;;      a game with SUBs: then runs them (boot_run_subs), on a stack that
+;;      grows down from BOOT_ORG;
 ;;   3. moves the payload up to MAIN_ORG;
 ;;   4. clears 0x4000-0x7FFF and shows it as the screen (CRTC R12/R13);
 ;;   5. puts `ei; ret` at the IM 1 vector 0x0038, until init_interrupts()
@@ -34,6 +37,9 @@
 ;; program, raw) and boot_banks.inc:
 ;;   boot_banks: defb <bank> ...	; the banks to load, from banktool
 ;;   defc BOOT_NUM_BANKS = <count>
+;; and, with -DBOOT_SUBS (a game with SUBs), boot_subs.inc, the SUB code
+;; tools/loadertool.pl writes.  A game without SUBs gets the same code as
+;; before #422.
 
 	org	BOOT_ORG
 
@@ -104,11 +110,21 @@ boot_hang:
 	jr	boot_hang
 
 boot_banks_done:
+IFDEF BOOT_SUBS
+	call	boot_load_subs
+ENDIF
 	di
 	ld	bc,GA_PORT * 256 + 0x8D	; mode 1, lower and upper ROM off
 	out	(c),c
 	ld	bc,GA_PORT * 256 + 0xC0	; base RAM
 	out	(c),c
+
+IFDEF BOOT_SUBS
+	;; the firmware's stack is in its RAM, where a SUB may run: below
+	;; BOOT_ORG nothing is left at boot
+	ld	sp,BOOT_ORG
+	call	boot_run_subs
+ENDIF
 
 	;; the payload up to MAIN_ORG; top down, the destination may overlap
 	;; the end of the source
@@ -137,6 +153,10 @@ boot_banks_done:
 	ld	(0x0038),hl
 	im	1
 	jp	MAIN_ORG
+
+IFDEF BOOT_SUBS
+	INCLUDE	"boot_subs.inc"
+ENDIF
 
 boot_bank_name:
 	defm	"GAME.B"
