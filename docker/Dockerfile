@@ -18,7 +18,7 @@
 #
 # Phase T0 (cross-platform plan) additions:
 #   - gcc / gcc-c++: needed to build the CPC host tool 2cdt (CDT generation)
-#     from cpc-dev-tool-chain at image build time.
+#     from cpcitor/2cdt at image build time.
 #   (R10: the cpctelera submodule and its host asset converter Img2CPC /
 #   cpct_img2tileset were removed; CPC asset conversion is now in-process in
 #   datagen's RAGE::AssetBackend, needing no external host tool.)
@@ -26,42 +26,47 @@
 # ============================================================
 # Stage 1: build — ZX + CPC compile environment
 # ============================================================
-FROM fedora:latest AS build
+FROM fedora:45 AS build
+
+# HOME for the ENV lines below ($HOME/perl5): ENV does not see the shell's HOME
+ENV HOME="/root"
 
 ENV Z88DK_PATH="/opt/z88dk"
-ENV Z88DK_TAG="v2.3"
+ENV Z88DK_TAG="v2.4"
 
 ENV BAS2TAP_PATH="/opt/bas2tap"
 
 RUN \
 	dnf install -y git perl perl-Data-Compare perl-List-MoreUtils perl-File-Copy perl-GD perl-YAML m4 make \
 	bison flex libxml2-devel boost-devel texinfo perl-Template-Toolkit perl-App-cpanminus gmp-devel ragel re2c ccache \
-	dos2unix curl diffutils perl-Algorithm-FastPermute perl-local-lib perl-Digest-SHA1 \
+	dos2unix curl diffutils perl-Algorithm-FastPermute perl-local-lib perl-Digest-SHA1 perl-LWP-Protocol-https \
 	gcc gcc-c++ \
 	&& cpanm -l $HOME/perl5 --no-wget Template::Plugin::YAML
 
 RUN \
-	git clone --recursive https://github.com/z88dk/z88dk.git ${Z88DK_PATH} \
+	git clone --recursive --branch ${Z88DK_TAG} https://github.com/z88dk/z88dk.git ${Z88DK_PATH} \
 	&& cd ${Z88DK_PATH} \
-	&& git checkout ${Z88DK_TAG} \
 	&& eval "$(perl -I$HOME/perl5/lib/perl5 -Mlocal::lib)" \
 	&& chmod 777 build.sh \
-	&& BUILD_SDCC=1 BUILD_SDCC_HTTP=1 ./build.sh
+	&& BUILD_SDCC=1 BUILD_SDCC_HTTP=1 MAKE_CONCURRENCY=-j$(nproc) ./build.sh
 
 RUN \
 	git clone https://github.com/speccyorg/bas2tap ${BAS2TAP_PATH} \
 	&& cd ${BAS2TAP_PATH} \
 	&& git checkout master \
-	&& make \
+	&& make CFLAGS="-Wall -O2 -std=gnu17" \
 	&& cp ${BAS2TAP_PATH}/bas2tap ${Z88DK_PATH}/bin
 
 # T2-9: install 2cdt for CPC cassette tape image (.cdt) generation.
-# 2cdt source is in the CPCTools project by Clemens Bartz.
+# 2cdt (CPCTools, Clemens Bartz), from cpcitor/2cdt, pinned.  GCC 15+ defaults
+# to C23 and rejects its pointer types: build as gnu17, pointer types a warning.
 ENV TWOCDT_PATH="/opt/2cdt"
 RUN \
-	git clone https://github.com/cpcitor/cpc-dev-tool-chain ${TWOCDT_PATH} \
-	&& gcc -o ${Z88DK_PATH}/bin/2cdt ${TWOCDT_PATH}/cpclib/2cdt/2cdt.c \
-	|| ( echo "2cdt build failed — CDT generation will be skipped at runtime" ; true )
+	git clone https://github.com/cpcitor/2cdt ${TWOCDT_PATH} \
+	&& cd ${TWOCDT_PATH} \
+	&& git checkout dca6b99e4650d6982d34cf7136c8abb9c7f706f3 \
+	&& make CFLAGS="-O2 -DUNIX -std=gnu17 -Wno-error=incompatible-pointer-types" \
+	&& cp 2cdt ${Z88DK_PATH}/bin/
 
 ENV PATH="${Z88DK_PATH}/bin:$HOME/perl5/bin:${PATH}" \
     ZCCCFG="${Z88DK_PATH}/lib/config/" \
