@@ -477,12 +477,12 @@ Cheapest first; the owner can stop after any of them. Exit: `CPC_MODE` accepts
 every JSP configuration, each with a demo and a reference screenshot.
 
 - [x] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes; done early as `CPC_MODE 1_IMASK` in 4.28 (#399: 1be48779), used by default_jsp cpc464 and the 7 cpc6128 games with tier C refs
-- [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled
-- [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay
-- [ ] 6.4 Mode 0 imask
+- [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled (#430)
+- [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay (#431)
+- [ ] 6.4 Mode 0 imask (#432)
 - [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
-- [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX
-- [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint
+- [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX (#433)
+- [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
 
