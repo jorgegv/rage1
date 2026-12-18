@@ -1,82 +1,229 @@
-;; The SUB codebuf of sub_bufs_128 on the CPC 6128 (#419), at 0x8000, where
-;; the program of map S starts (its name: the main program's code area).
-;; The BASIC loader (engine/loader-cpc-flat/loader.bas.in) CALLs it with the
-;; firmware alive, after the SUBs before it in GAME_CONFIG and before it
-;; RUNs the boot stage, which is loaded over it.  As the CPC 464 SUB of
-;; sub_bufs_48 (#396) it clears the screen, shows "This is CODEBUF SUB"
-;; and waits for a key; then it returns.
+;; The SUB codebuf of sub_bufs_128 on the CPC 6128 (#422): loaded
+;; compressed at 0xA000 and decompressed to 0x8000 to run (COMPRESS=1),
+;; where the boot stage moves the program afterwards.
+;; The boot stage (engine/loader-cpc-banked/boot.asm) runs it with the
+;; firmware and both ROMs off, interrupts disabled, mode 1 and RAM
+;; configuration 0xC0, after the SUBs before it in GAME_CONFIG.  It shows
+;; "THIS IS CODEBUF SUB" in white on blue on the screen at 0xC000 and
+;; waits for a key, reading the keyboard itself; then it returns.  No
+;; firmware: it copies the font from the lower ROM (with a routine run from
+;; the screen RAM, outside the ROM's range), and keeps interrupts disabled.
 
 	org	__ORG
 
-	defc	TXT_OUTPUT	= 0xBB5A	; A = character
-	defc	TXT_SET_CURSOR	= 0xBB75	; H = column, L = row (from 1)
-	defc	TXT_CLEAR_WINDOW = 0xBB6C
-	defc	TXT_SET_PEN	= 0xBB90	; A = pen
-	defc	TXT_SET_PAPER	= 0xBB96	; A = pen
-	defc	SCR_SET_INK	= 0xBC32	; A = pen, B, C = colours
-	defc	SCR_SET_BORDER	= 0xBC38	; B, C = colours
-	defc	KM_READ_CHAR	= 0xBB09	; carry set: A = a character
-	defc	KM_WAIT_KEY	= 0xBB18	; waits for a key, A = its character
+	defc	SCREEN		= 0xC000
+	defc	FONT_ROM	= 0x3800	; lower ROM: the character matrices
 
-	; border and pen 0 black, pen 1 bright white, pen 2 blue
-	ld	bc, 0x0000
-	call	SCR_SET_BORDER
-	xor	a
-	ld	bc, 0x0000
-	call	SCR_SET_INK
-	ld	a, 1
-	ld	bc, 0x1a1a
-	call	SCR_SET_INK
-	ld	a, 2
-	ld	bc, 0x0101
-	call	SCR_SET_INK
-	xor	a
-	call	TXT_SET_PAPER
-	call	TXT_CLEAR_WINDOW
+	;; the screen at 0xC000 from its start (CRTC R12, R13)
+	ld	bc, 0xBC0C
+	out	(c), c
+	ld	bc, 0xBD30
+	out	(c), c
+	ld	bc, 0xBC0D
+	out	(c), c
+	ld	bc, 0xBD00
+	out	(c), c
 
-	; white on blue, in the middle of the screen
-	ld	a, 1
-	call	TXT_SET_PEN
-	ld	a, 2
-	call	TXT_SET_PAPER
-	ld	hl, 0x0b0b
+	;; the inks: border and pen 0 black, pen 1 bright white, pen 2 blue
+	ld	hl, inks
+	ld	d, 4
+ink_loop:
+	ld	b, 0x7F
+	ld	a, (hl)
+	inc	hl
+	out	(c), a			; select the pen (0x10: the border)
+	ld	a, (hl)
+	inc	hl
+	out	(c), a			; its hardware colour
+	dec	d
+	jr	nz, ink_loop
+
+	;; the font of characters 0x20-0x5F, copied by font_copy run from the
+	;; screen RAM: with the lower ROM on, code at 0x0000-0x3FFF is not
+	;; reachable, and this SUB may be there
+	ld	hl, font_copy
+	ld	de, SCREEN
+	ld	bc, font_copy_end - font_copy
+	ldir
+	call	SCREEN
+
+	;; clear the screen (pen 0), then the messages
+	ld	hl, SCREEN
+	ld	de, SCREEN + 1
+	ld	bc, 0x3FFF
+	ld	(hl), 0
+	ldir
+
+	ld	a, 0x0F			; paper pen 2
+	ld	bc, 0x0B0A		; row 11, column 10
 	ld	de, msg_blank
 	call	print_at
-	ld	hl, 0x0b0c
+	ld	a, 0x0F
+	ld	bc, 0x0C0A
 	ld	de, msg_sub
 	call	print_at
-	ld	hl, 0x0b0d
+	ld	a, 0x0F
+	ld	bc, 0x0D0A
 	ld	de, msg_blank
 	call	print_at
-	xor	a
-	call	TXT_SET_PAPER
-	ld	hl, 0x0c10
+	xor	a			; paper pen 0
+	ld	bc, 0x100A
 	ld	de, msg_wait
 	call	print_at
 
-	; empty the key buffer, so a key typed before the SUB ran does not
-	; count, then wait for a key
-flush:
-	call	KM_READ_CHAR
-	jr	c, flush
-	jp	KM_WAIT_KEY
+	;; wait for no key, a key, and no key again
+wait_up:
+	call	any_key
+	jr	nz, wait_up
+wait_down:
+	call	any_key
+	jr	z, wait_down
+wait_up2:
+	call	any_key
+	jr	nz, wait_up2
+	ret
 
-; prints the string at DE, ended by 0, at column H, row L
+;; copied to the screen RAM and run there
+font_copy:
+	ld	bc, 0x7F89		; mode 1, lower ROM on, upper ROM off
+	out	(c), c
+	ld	hl, FONT_ROM + 0x20 * 8
+	ld	de, font
+	ld	bc, 0x40 * 8
+	ldir
+	ld	bc, 0x7F8D		; mode 1, both ROMs off
+	out	(c), c
+	ret
+font_copy_end:
+
+;; prints the string at DE, ended by 0, at row B, column C, white (pen 1) on
+;; the paper A gives: 0x0F pen 2, 0x00 pen 0
 print_at:
-	push	de
-	call	TXT_SET_CURSOR
-	pop	hl
-print_loop:
-	ld	a, (hl)
+	ld	(pa_mask1 + 1), a
+	ld	(pa_mask2 + 1), a
+	ld	hl, SCREEN
+	ld	a, b
+	or	a
+	jr	z, pa_column
+pa_row:
+	push	bc
+	ld	bc, 80
+	add	hl, bc
+	pop	bc
+	djnz	pa_row
+pa_column:
+	ld	b, 0
+	add	hl, bc
+	add	hl, bc			; 2 bytes per column in mode 1
+pa_char:
+	ld	a, (de)
 	or	a
 	ret	z
-	call	TXT_OUTPUT
+	inc	de
+	push	de
+	push	hl
+	sub	0x20
+	ld	l, a
+	ld	h, 0
+	add	hl, hl
+	add	hl, hl
+	add	hl, hl
+	ld	bc, font
+	add	hl, bc
+	ex	de, hl			; DE = the character's matrix
+	pop	hl
+	push	hl
+	ld	b, 8
+pa_line:
+	ld	a, (de)
+	inc	de
+	push	bc
+	ld	c, a
+	;; mode 1: bits 7-4 the low bit of pixels 0-3, bits 3-0 the high bit:
+	;; the ink (pen 1) in bits 7-4, the paper (pen 2) in bits 3-0
+	and	0xF0
+	ld	b, a
+	ld	a, c
+	cpl
+	rrca
+	rrca
+	rrca
+	rrca
+	and	0x0F
+pa_mask1:
+	and	0x0F
+	or	b
+	ld	(hl), a			; pixels 0-3
 	inc	hl
-	jr	print_loop
+	ld	a, c
+	add	a, a
+	add	a, a
+	add	a, a
+	add	a, a
+	ld	b, a
+	ld	a, c
+	cpl
+	and	0x0F
+pa_mask2:
+	and	0x0F
+	or	b
+	ld	(hl), a			; pixels 4-7
+	dec	hl
+	ld	a, h
+	add	a, 0x08			; the next pixel line
+	ld	h, a
+	pop	bc
+	djnz	pa_line
+	pop	hl
+	inc	hl
+	inc	hl
+	pop	de
+	jr	pa_char
+
+;; Z set when no key is down: keyboard lines 0-9, read through the PSG's
+;; port A (register 14)
+any_key:
+	ld	bc, 0xF40E		; PPI port A: PSG register 14
+	out	(c), c
+	ld	bc, 0xF6C0		; PSG: select the register
+	out	(c), c
+	ld	bc, 0xF600		; PSG: inactive
+	out	(c), c
+	ld	bc, 0xF792		; PPI: port A input
+	out	(c), c
+	ld	d, 0x40			; PSG read, keyboard line 0
+	ld	e, 0xFF
+ak_line:
+	ld	b, 0xF6
+	out	(c), d
+	ld	b, 0xF4
+	in	a, (c)			; a bit 0: that key is down
+	and	e
+	ld	e, a
+	inc	d
+	ld	a, d
+	cp	0x4A
+	jr	nz, ak_line
+	ld	bc, 0xF782		; PPI: port A output, as the firmware
+	out	(c), c
+	ld	bc, 0xF600
+	out	(c), c
+	ld	a, e
+	cp	0xFF
+	ret
+
+inks:
+	defb	0x10, 0x54		; border: black
+	defb	0x00, 0x54		; pen 0: black
+	defb	0x01, 0x4B		; pen 1: bright white
+	defb	0x02, 0x44		; pen 2: blue
 
 msg_blank:
 	defm	"                     ", 0
 msg_sub:
-	defm	" This is CODEBUF SUB ", 0
+	defm	" THIS IS CODEBUF SUB ", 0
 msg_wait:
-	defm	"** Press any key **", 0
+	defm	"** PRESS ANY KEY **", 0
+
+font:
+	defs	0x40 * 8
