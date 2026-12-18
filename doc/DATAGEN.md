@@ -1026,7 +1026,10 @@ END_GAME_CONFIG
   * `CODESET`: (optional) the codeset where the function must reside. If not
     specified, or we are compiling for 48K model or for `cpc464` (no banks,
     #365), all GAME_FUNCTIONs will go into lowmem area.  The value must be `home` or a valid CODESET number;
-    any other value is an error
+    any other value is an error.  On `cpc6128` the valid numbers are 0 to 2,
+    in the banks 5, 6 and 7 (`banking.cpc-banked.codeset_valid_banks` in
+    `etc/rage1-config.yml`), and a codeset function must not draw: see
+    "CODESETs on the CPC 6128" in [CODESET-DESIGN.md](CODESET-DESIGN.md)
 
 * `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`:
 definitions for the different screen areas used by the game.  All of then
@@ -1104,9 +1107,11 @@ including different data pieces.  Arguments:
   AY interface on the same ports as the 128K's internal AY (0xFFFD and
   0xBFFD).  On 128K the player and the songs are in banked memory; on 48K
   they are resident, in the main binary, so they take that much less free
-  memory (`make mem` shows it).  On the Amstrad CPC (`cpc464`) both trackers
-  play on the CPC's AY, which is driven through the 8255 PPI (Vortex2 since
-  #360).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
+  memory (`make mem` shows it).  On the Amstrad CPC (`cpc464` and
+  `cpc6128`) both trackers play on the CPC's AY, which is driven through
+  the 8255 PPI (Vortex2 since #360): on `cpc464` the player and the songs
+  are resident, as on 48K; on `cpc6128` they are in bank 4, as on 128K
+  (#413, #414).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
   player uses note periods for the CPC's clock (see `TRACKER_SONG`); the
   Vortex2 player scales its note table for that clock when it starts a song
   (#385), so Vortex2 songs also play at the ZX pitch; it writes the noise
