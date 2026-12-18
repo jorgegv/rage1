@@ -29,23 +29,16 @@ void init_memory(void);
     // returns previous memory bank
     uint8_t memory_switch_bank( uint8_t bank_num ) __z88dk_fastcall;
 
-    // reserved memory bank for banked functions in engine code
-    // B1-4: gated on PLATFORM_ZX128; other platforms (e.g. CPC) will
-    // define their own ENGINE_CODE_MEMORY_BANK under their own platform
-    // macro. Value 4 mirrors banking.zx128.engine_code_memory_bank in
-    // etc/rage1-config.yml.
-    #ifdef BUILD_FEATURE_PLATFORM_ZX128
-        #define ENGINE_CODE_MEMORY_BANK		4
-        // base address of the bank-switched 16K window where the engine
-        // banked-function table lives. Mirrors banking.zx128.swap_window
-        // in etc/rage1-config.yml.
-        #define BANKED_FUNCTION_TABLE_BASE	0xC000
-        // base address from which a dataset is read when its bank is
-        // paged into the swap window. Same physical window as the
-        // banked-function table; named separately so dataset code reads
-        // semantically (it loads a dataset, not a function table).
-        #define DATASET_LOAD_BASE		0xC000
-    #endif
+    // ENGINE_CODE_MEMORY_BANK: reserved memory bank for banked functions
+    // in engine code.  BANKED_FUNCTION_TABLE_BASE: base address of the
+    // bank-switched 16K window where the engine banked-function table
+    // lives.  DATASET_LOAD_BASE: base address from which a dataset is read
+    // when its bank is paged into the swap window (same physical window as
+    // the banked-function table; named separately so dataset code reads
+    // semantically).
+    // ZX 128: all three come from etc/rage1-config.yml
+    // (banking.zx128.engine_code_memory_bank and .swap_window) via -D from
+    // Makefile-zx128 (#407).
 
     // B6-3/B6-4: cpc-banked (CPC 6128) — Shape A.  Mirrors
     // banking.cpc-banked.engine_code_memory_bank / .swap_window in
@@ -54,7 +47,9 @@ void init_memory(void);
     // 0xC000 and that window cannot be paged.  RAM bank 4 holds the
     // engine banked-function table and banked code.
     #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
-        #define ENGINE_CODE_MEMORY_BANK		4
+        #ifndef ENGINE_CODE_MEMORY_BANK
+            #define ENGINE_CODE_MEMORY_BANK	4
+        #endif
         // BANKED_FUNCTION_TABLE_BASE / DATASET_LOAD_BASE are sourced from
         // etc/rage1-config.yml (memory_map.cpc-banked.banked_function_table_base /
         // .dataset_load_base) via -D from Makefile-cpc-banked; the fixed values

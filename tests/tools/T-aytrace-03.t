@@ -15,13 +15,13 @@
 #            in tracker_specific_select_song and _rewind, ay_vt2_stop in
 #            tracker_specific_stop (both end in a register send)
 #
-# For each, a harness built for +cpc (JSP's firmware-free
-# tests/cpc/ticks_crt0.asm) enables interrupts as a running game has them, then
-# calls the tracker API (init_tracker, tracker_start, tracker_rewind,
-# tracker_stop) from main context; the music tick runs between DI and EI, as
-# in the ISR. The z88dk-ticks trace is scanned for DI and EI: every OUT to the
-# PPI (0xF4xx port A, 0xF6xx port C, 0xF7xx control) must come while
-# interrupts are disabled.
+# For each, a harness built for +cpc (the firmware-free
+# tests/lib/cpc/ticks_crt0.asm) enables interrupts as a running game has
+# them, then calls the tracker API (init_tracker, tracker_start,
+# tracker_rewind, tracker_stop) from main context; the music tick runs
+# between DI and EI, as in the ISR. The z88dk-ticks trace is scanned for DI
+# and EI: every OUT to the PPI (0xF4xx port A, 0xF6xx port C, 0xF7xx
+# control) must come while interrupts are disabled.
 #
 #   -di       no PPI write with interrupts enabled
 #   -covered  the main-context calls ran (stop 4 times, and init or song
@@ -29,20 +29,29 @@
 #   -nesting  interrupts are enabled again after each call (the engine's
 #             intrinsic_di_if_needed / intrinsic_ei_if_needed nesting)
 #
-# Needs zcc, z88dk-ticks and external/jsp's ticks_crt0.asm; skipped without
-# them.
+# Needs zcc, z88dk-ticks and external/jsp's headers; skipped without them.
 
 use strict;
 use warnings;
 use FindBin;
+use Cwd qw( realpath );
+use File::Basename qw( dirname );
 use File::Temp qw( tempdir );
 use Test::More;
 
 my $root = "$FindBin::Bin/../..";
-my $crt0 = "$root/external/jsp/tests/cpc/ticks_crt0.asm";
+my $crt0 = "$root/tests/lib/cpc/ticks_crt0.asm";
+my $jsp = "$root/external/jsp/include";
 my @missing = grep { system( "command -v $_ >/dev/null 2>&1" ) != 0 } qw( zcc z88dk-ticks );
-push @missing, $crt0 if not -f $crt0;
+push @missing, $jsp if not -d $jsp;
 plan( skip_all => "no @missing" ) if @missing;
+
+# z88dk 2.2/2.3 (the CI image) name the classic CRT pieces .asm, 2.4 .inc:
+# as the ticks rule of Makefile-cpc-flat, tell the startup which (#411)
+my $zcc = `command -v zcc`;
+chomp( $zcc );
+my $z88dk = ( $ENV{ZCCCFG} || dirname( realpath( $zcc ) ) . '/../lib/config/' ) . '/../..';
+my $ticks_cflags = -f "$z88dk/lib/crt/classic/crt_section.asm" ? '-pragma-define:TICKS_CRT_CLASSIC_ASM=1' : '';
 
 my %backend = (
     arkos2 => {
@@ -111,7 +120,7 @@ EOF
     close( $fh );
 
     my $src = join( ' ', map { $_ eq 'SONG_SHIM' ? "'$tmp/song.asm'" : "'$root/$_'" } @{ $b->{sources} } );
-    my $out = `cd '$root' && zcc +cpc -compiler=sdcc -crt0='$crt0' -I'$tmp' -I'$root/engine/include' -I'$root/external/jsp/include' -DJSP_TARGET_CPC -DCPC_MODE1_MONO -DJSP_CELL_MODEL_PIXEL '$tmp/harness.c' $src -o '$tmp/h.bin' -m 2>&1`;
+    my $out = `cd '$root' && zcc +cpc -compiler=sdcc -crt0='$crt0' $ticks_cflags -I'$tmp' -I'$root/engine/include' -I'$root/external/jsp/include' -DJSP_TARGET_CPC -DCPC_MODE1_MONO -DJSP_CELL_MODEL_PIXEL '$tmp/harness.c' $src -o '$tmp/h.bin' -m 2>&1`;
     is( $? >> 8, 0, "T-aytrace-03 ($name): the harness builds" ) or BAIL_OUT( $out );
 
     my %sym;

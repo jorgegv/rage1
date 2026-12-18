@@ -28,18 +28,13 @@ void init_controllers(void) {
    game_state.controller.keys.left  = KBD_LEFT;
    game_state.controller.keys.right = KBD_RIGHT;
    game_state.controller.keys.fire  = KBD_FIRE;
-#if defined( BUILD_FEATURE_INPUT_BACKEND_CPC )
-   // CPC: default to keyboard control so input works out of the box. A game's
-   // MENU function may still override this (e.g. a controller-select
-   // screen), but a game with no MENU function no longer boots with a
-   // dead controller: with CTRL_TYPE_UNDEFINED (0) input_state_read() does
-   // not dispatch, so the hero could not move at all (see
-   // games/minimal_audio_cpc regression).
+   // default to keyboard control (ZX and CPC) so input works out of the box.
+   // A game's MENU function may still override this (e.g. a controller-select
+   // screen), but a game with no MENU function does not boot with a dead
+   // controller: with CTRL_TYPE_UNDEFINED (0) input_state_read() does not
+   // dispatch, so the hero could not move at all (see games/minimal_audio_cpc
+   // regression, #404).
    game_state.controller.type = CTRL_TYPE_KEYBOARD;
-#else
-   // ZX: undefined until the game's MENU function selects a controller
-   game_state.controller.type = CTRL_TYPE_UNDEFINED;
-#endif
 }
 
 uint8_t controller_read_state(void) {
