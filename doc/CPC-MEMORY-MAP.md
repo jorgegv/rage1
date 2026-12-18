@@ -211,9 +211,10 @@ firmware and both ROMs off, moves the program up to `0x8000` (it cannot be
 loaded there: AMSDOS's RAM is at `0xA700-0xBFFF`), clears the screen and
 moves it to `0x4000`, and jumps to the program's startup,
 `crt0-cpc-banked.asm`, which uses no firmware. Nothing is loaded after
-boot. A game with SUBs (#419, `doc/SINGLE-USE-BLOBS.md`) boots from a BASIC
-loader `GAME`, which runs the SUBs, then RUNs the boot stage, `MAIN` on
-that disc.
+boot. A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
+also loads the SUB files after the bank files, and runs the SUBs after it
+switches the firmware off, before it moves the program up, on a stack that
+grows down from `boot_org`.
 
 Checks (`tools/check-cpc-banked-map.sh`, every build): the program starts at
 `crt_org_code` and ends by `0xFFFF`; every address symbol of `main.map` is

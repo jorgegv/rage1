@@ -1,0 +1,5 @@
+    di			;; (a SUB must not enable interrupts)
+    ld bc,0x7F8D	;; mode 1, both ROMs off
+    out (c),c
+    ld bc,0x7FC0	;; RAM configuration 0xC0: the base RAM
+    out (c),c
