@@ -251,11 +251,14 @@ must not draw.
 
 The engine's banked code is in bank 4, as on ZX 128 (plan task 5.9, #413):
 the banked functions of `etc/rage1-config.yml` (`banked_functions`; the ZX
-beeper ones are left out, the CPC has none) and the tracker, with its
-player, songs and effects. Home code calls them through the trampolines of
-`rage1/memory.h` (`memory_call_banked_function*`, generated macros in
-`banked_function_defs.h`), which page bank 4 in and the previous bank back;
-the music tick of the interrupt goes the same way. `Makefile-cpc-banked`
+beeper ones are left out, the CPC has none), the tracker, with its
+player, songs and effects, and the AY effects of the `SOUND` events with
+their player (`engine/src/audio_cpc_ay_sfx.c`, #429). Home code calls them
+through the trampolines of `rage1/memory.h` (`memory_call_banked_function*`,
+generated macros in `banked_function_defs.h`), which page bank 4 in and the
+previous bank back; the music tick of the interrupt goes the same way, and
+plays the frame of the sound effect after the music, in bank 4 (a game
+without music calls the effect tick through its own trampoline). `Makefile-cpc-banked`
 links the bank on its own (`banked_code`): its table first, at the window;
 it reaches the home data through `main_shared_data` (`rage1/banked.h`,
 set by `init_banked_code()` at start), and cannot call home code, JSP

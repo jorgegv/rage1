@@ -400,7 +400,7 @@ that are CPC-only or work differently on the CPC:
   an entry there, by the kind of beeper effect the event names, so a ZX
   game has sensible sounds on the CPC with no change. The effect does not
   stop the game while it plays, as the beeper does. On `cpc6128` the
-  `SOUND` events are silent for now.
+  effects and their player are in bank 4, with the music (#429).
 - `TRACKER`, `TRACKER_SONG`, `TRACKER_FXTABLE`: Arkos 2 and Vortex2 music
   and Arkos 2 effects (`FX_CHANNEL`) play on the CPC's AY: on the CPC 464
   the players and songs are resident, as on a 48K ZX; on the CPC 6128 they
@@ -517,6 +517,8 @@ for both machines when they use only the engine's interfaces:
 - Sound effects with `audio_sfx_play( SOUND_<EVENT> )` (or its old name,
   `audio_sfx_beeper_play()`): game code
   that calls z88dk's `bit_beepfx()` directly does not build for the CPC.
+  On `cpc6128` `SOUND_<EVENT>` is the number of the effect, not a pointer
+  to it: pass it on, do not read through it.
 - No floats, no `malloc`, and no firmware calls: JSP's tables overwrite
   the firmware's RAM ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)).
 

@@ -136,11 +136,24 @@ void tracker_rewind( void ) {
         tracker_start();
 }
 
+#if defined( _BANKED_CODE_BUILD ) && defined( BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND )
+// cpc6128 with SOUND events (#429): the music tick also plays the frame of
+// the sound effect, after the music, with the effect code in this same bank
+// 4: one bank switch per tick for both (interrupts.c does not call it then)
+void audio_cpc_sfx_tick( void );
+
+void tracker_do_periodic_tasks( void ) {
+    if ( ! muted )
+        tracker_specific_do_periodic_tasks();
+    audio_cpc_sfx_tick();
+}
+#else
 void tracker_do_periodic_tasks( void ) {
     // return immediately if we are muted
     if ( muted ) return;
     tracker_specific_do_periodic_tasks();
 }
+#endif
 
 #ifdef BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
