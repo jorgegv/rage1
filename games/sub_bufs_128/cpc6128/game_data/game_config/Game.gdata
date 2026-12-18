@@ -1,0 +1,44 @@
+// The CPC 6128 build of sub_bufs_128 (#419), built with "make build
+// target_game=games/sub_bufs_128 PLATFORM=cpc6128": this file replaces the
+// shared Game.gdata, because a SUB is platform code at a platform address
+// (loadertool and the Makefiles read SINGLE_USE_BLOB from Game.gdata only).
+// The rest is the shared one with the CPC settings of the cpc464 build of
+// sub_bufs_48 (its cpc464/game_data/game_config/Game.gdata): JSP, the only
+// graphics engine on the CPC, in mode 1 with two colours
+BEGIN_GAME_CONFIG
+	NAME		MinimalGameWithSUBs
+	PLATFORM	cpc6128
+	GFX_BACKEND	JSP
+	CPC_MODE	1_MONO
+	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
+	CPC_SCREEN_POSITION	LEFT=4
+	SCREEN		INITIAL=Screen01
+	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
+	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
+	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+
+	// Single Use Blob definitions - Attention! order matters!  On the CPC
+	// the BASIC loader loads them all, runs them in this order, then RUNs
+	// the boot stage, which is loaded over them (doc/SINGLE-USE-BLOBS.md):
+	// a SUB runs where it is loaded, in the RAM BASIC leaves free,
+	// 0x1400-0xA67B (no COMPRESS, no ORG_ADDRESS other than LOAD_ADDRESS)
+
+	// single use blob loaded and run from 0x1400, the lowest address a SUB
+	// may have, in the low memory of map S (the dataset buffer, the stack
+	// and JSP's tables) (game_src/sub_lowmem/Makefile: ORG)
+	SINGLE_USE_BLOB	NAME=lowmem LOAD_ADDRESS=0x1400
+
+	// single use blob loaded and run from 0x8000, where map S's program
+	// starts (game_src/sub_codebuf/Makefile: ORG)
+	SINGLE_USE_BLOB	NAME=codebuf LOAD_ADDRESS=0x8000
+END_GAME_CONFIG
