@@ -39,10 +39,12 @@
 //
 // cpc6128 (#429): this file is banked code, in bank 4 with the tracker
 // (Makefile-cpc-banked), and the effects are there too. Home code calls
-// audio_cpc_sfx_play() and the tick audio_cpc_sfx_tick() through the
-// banked-function trampolines (etc/rage1-config.yml), and SOUND_<EVENT> is the
-// index of the effect in audio_cpc_sfx_table, in the order of GameConfig.pm's
-// list. Neither function enables or disables interrupts: the tick runs in the
+// audio_cpc_sfx_play() through the banked-function trampolines
+// (etc/rage1-config.yml), and SOUND_<EVENT> is the index of the effect in
+// audio_cpc_sfx_table, in the order of GameConfig.pm's list. The 50 Hz tick
+// calls audio_cpc_sfx_tick() through them too, or, with music, the music tick
+// calls it in bank 4 (tracker_do_periodic_tasks, audio_cpc_ay_arkos2.c), so
+// the tick pages bank 4 in once for both. Neither function enables or disables interrupts: the tick runs in the
 // ISR, and play writes no PSG register.
 //
 

@@ -71,8 +71,10 @@ void do_periodic_isr_tasks( void ) {
 #ifdef BUILD_FEATURE_AUDIO_MUSIC
    audio_music_tick();
 #endif
-#ifdef BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
-   // after the music tick: the effect takes channel C over the music
+#if defined( BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND ) && \
+    !( defined( BUILD_FEATURE_PLATFORM_CPC_BANKED ) && defined( BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY ) )
+   // after the music tick: the effect takes channel C over the music.  On
+   // cpc6128 with music the music tick plays it, in bank 4 (#429)
    audio_cpc_sfx_tick();
 #endif
 }
