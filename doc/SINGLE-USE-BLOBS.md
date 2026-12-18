@@ -301,12 +301,12 @@ of the CPC 464; the owner chose this model on 2026-12-18.)
   `0x0040-0x01FF` (`SP` starts at `boot_org`), inside `0x0000-0x3FFF`:
   a SUB that pages the lower ROM in must first switch `SP` to RAM outside
   `0x0000-0x3FFF`, and switch it back after it pages the ROM out, before it
-  returns (with the ROM in, a `RET` or `POP` there reads the ROM). It may change the mode, the ROMs and the RAM configuration
-  (the boot stage sets them again), CRTC R12/R13 (the screen start) and the
-  inks (the program sets those it uses; an ink it does not use keeps the
-  SUB's colour: pen 2 in the mono test game), but not the other CRTC
-  registers. The screen
-  it finds is the firmware's, at `0xC000`, in mode 1.
+  returns (with the ROM in, a `RET` or `POP` there reads the ROM). It may
+  change the mode, the ROMs and the RAM configuration (the boot stage sets
+  them again), CRTC R12/R13 (the screen start) and the inks (the program
+  sets those it uses; an ink it does not use keeps the SUB's colour: pen 2
+  in the mono test game), but not the other CRTC registers. The screen it
+  finds is the firmware's, at `0xC000`, in mode 1.
 
 - `Makefile-cpc-banked` builds each SUB with its own Makefile, compresses it
   when `COMPRESS=1` (`z88dk-zx0`, as on ZX 128), assembles the boot stage
@@ -335,4 +335,5 @@ of the CPC 464; the owner chose this model on 2026-12-18.)
   ending at `0xFFFF`), `edge` (0x400 bytes at `0xA2FC`, ending at
   `0xA6FB`, `load_limit` - 1; it shows its name) and `below` (0x60 bytes at
   `0xA29C`, right below `edge`, loaded after it); `top` and `below` change
-  inks. Each waits for a key.
+  inks. The last byte of `top` and of `edge` is a colour each SUB sets, so
+  a load that stops short shows. Each waits for a key.

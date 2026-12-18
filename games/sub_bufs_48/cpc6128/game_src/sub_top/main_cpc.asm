@@ -6,8 +6,8 @@
 ;; (doc/SINGLE-USE-BLOBS.md).
 ;; Run by the boot stage first of the SUBs, with the firmware and both ROMs
 ;; off and interrupts disabled: it turns pen 0 (the paper of the firmware's
-;; screen) and the border red and waits for a key, reading the keyboard
-;; itself; then it returns.
+;; screen) and the border red, with the colour at its last byte, 0xFFFF,
+;; and waits for a key, reading the keyboard itself; then it returns.
 
 	org	__ORG
 
@@ -18,7 +18,7 @@ sub_start:
 	;; pen 0 and the border bright red
 	ld	bc, 0x7F00
 	out	(c), c			; select pen 0
-	ld	a, 0x4C
+	ld	a, (colour)
 	out	(c), a			; its hardware colour
 	ld	c, 0x10
 	out	(c), c			; select the border
@@ -68,6 +68,9 @@ ak_line:
 	cp	0xFF
 	ret
 
-	;; padded to SIZE
+	;; padded to SIZE, so that the colour ends at the SUB's last byte,
+	;; 0xFFFF: a load that stops short leaves pen 0 and the border wrong
 sub_end:
-	defs	SIZE - ( sub_end - sub_start )
+	defs	SIZE - ( sub_end - sub_start ) - 1
+colour:
+	defb	0x4C			; bright red

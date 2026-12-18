@@ -10,7 +10,8 @@
 ;; the keyboard itself; then it returns.  No firmware: it copies the font
 ;; from the lower ROM (with a routine run from the screen RAM, outside the
 ;; ROM's range), and keeps interrupts disabled.  The code of the window SUB
-;; of sub_bufs_128 (#422), padded to SIZE.
+;; of sub_bufs_128 (#422), padded to SIZE, with its inks moved to the end:
+;; the last byte loaded, 0xA6FB, is pen 2's colour.
 
 	org	__ORG
 
@@ -218,12 +219,6 @@ ak_line:
 	cp	0xFF
 	ret
 
-inks:
-	defb	0x10, 0x54		; border: black
-	defb	0x00, 0x54		; pen 0: black
-	defb	0x01, 0x4B		; pen 1: bright white
-	defb	0x02, 0x58		; pen 2: magenta
-
 msg_blank:
 	defm	"                    ", 0
 msg_sub:
@@ -231,8 +226,17 @@ msg_sub:
 msg_wait:
 	defm	"** PRESS ANY KEY **", 0
 
+	;; padded to SIZE, so that the inks, read when the SUB starts, end at
+	;; its last byte, 0xA6FB (the LOAD_ADDRESS in Game.gdata is
+	;; 0xA6FC - SIZE): a load that stops short leaves pen 2 wrong
+pad_start:
+	defs	SIZE - ( pad_start - sub_start ) - 0x40 * 8 - 8
+
 font:
 	defs	0x40 * 8
 
-	;; padded to SIZE: the LOAD_ADDRESS in Game.gdata is 0xA6FC - SIZE
-	defs	SIZE - ( font + 0x40 * 8 - sub_start )
+inks:
+	defb	0x10, 0x54		; border: black
+	defb	0x00, 0x54		; pen 0: black
+	defb	0x01, 0x4B		; pen 1: bright white
+	defb	0x02, 0x58		; pen 2: magenta, the SUB's last byte
