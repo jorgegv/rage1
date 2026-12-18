@@ -41,6 +41,12 @@
 #   FIRMWARE=1          the snapshot is taken while code run by the BASIC
 #                       loader still runs, with the firmware (a SUB, #364):
 #                       <ID> does not check that both ROMs are off
+#   PSG_REGS="..."      optional (#429): the case <ID>.psgregs (list it in
+#                       CASES) passes if each PSG register in the snapshot
+#                       (SNA offset 0x5B: R0-R15) is in its range; entries
+#                       R<n>[&<mask>]=<min>[-<max>], decimal, e.g. R10=1-15
+#                       or R7&4=0 (a sound effect playing, on a game without
+#                       music)
 #
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
 # the snapshot), for people reviewing a reference: nothing compares it.
@@ -68,6 +74,24 @@ TESTS=tests/cpc
 RESULTS=tests/results/cpc
 ONLY=${ONLY:-}
 UPDATE_REFS=${UPDATE_REFS:-0}
+
+# psg_check <sna> <entry>...: the PSG_REGS check of a snapshot; prints what
+# is wrong and fails
+psg_check() {
+    local sna=$1 e n mask lo hi v bad=""
+    shift
+    for e in "$@"; do
+        if ! [[ "$e" =~ ^R([0-9]+)(\&([0-9]+))?=([0-9]+)(-([0-9]+))?$ ]] || [ "${BASH_REMATCH[1]}" -gt 15 ]; then
+            echo "bad PSG_REGS entry '$e'"; return 1
+        fi
+        n=${BASH_REMATCH[1]}; mask=${BASH_REMATCH[3]:-255}; lo=${BASH_REMATCH[4]}; hi=${BASH_REMATCH[6]:-$lo}
+        v=$(od -An -tu1 -j$((91 + n)) -N1 "$sna" | tr -d ' ')
+        [ -n "$v" ] || { echo "cannot read R$n from $sna"; return 1; }
+        v=$(( v & mask ))
+        [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ] || bad="$bad R$n${BASH_REMATCH[2]}=$v (expected $lo-$hi)"
+    done
+    [ -z "$bad" ] || { echo "PSG registers out of range:$bad"; return 1; }
+}
 
 rc=0
 n=0
@@ -98,7 +122,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_REGS
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -158,6 +182,14 @@ for dir in "$TESTS"/*/; do
         else
             echo "CASE $id.scr FAIL $(printf '%s' "$diff" | tr '\n' ' ')"
         fi >>"$cases"
+        if [ -n "${PSG_REGS-}" ]; then
+            # shellcheck disable=SC2086 # the entries, one word each
+            if msg=$(psg_check "$out/run.sna" $PSG_REGS); then
+                echo "CASE $id.psgregs PASS"
+            else
+                echo "CASE $id.psgregs FAIL $msg"
+            fi >>"$cases"
+        fi
     fi
     tl_account "" "" - "$out" "$cases"
 done
