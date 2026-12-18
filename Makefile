@@ -237,7 +237,9 @@ build-cpc6128:
 	$(MYMAKE) -f Makefile-cpc-banked build
 
 # T3-7: datagen invocation for CPC6128 — -p cpc6128 (emits PLATFORM_CPC6128 +
-# PLATFORM_CPC_BANKED). Same shape as data-cpc464.
+# PLATFORM_CPC_BANKED). As data-cpc464, plus -B / -C: the dataset buffer and
+# the codeset base of memory map S (Makefile.common, from
+# memory_map.cpc-banked in etc/rage1-config.yml).
 # B6-3/B6-4: cpc-banked is a BANKED platform, so (unlike cpc-flat) it also
 # needs the generated banked-function definitions header: memory.h includes
 # banked_function_defs.h under the banked-platform guard, and 00lowmem.c's
@@ -364,9 +366,10 @@ build-minimal_vortex2_cpc:
 build-minimal_jsp_cpc_mode1:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode1
 
-# cpc-banked-test (#408, #378, #412): the banked test game of the CPC 6128
-# build, memory map S: two banked datasets, one codeset; it runs on an
-# emulated 6128 (tier C, C-cpc-banked-test-cpc6128-*)
+# cpc-banked-test (#408, #378, #412, #418): the banked test game of the CPC
+# 6128 build, memory map S: two banked datasets, a codeset in each of the
+# banks 5, 6 and 7; it runs on an emulated 6128 (tier C,
+# C-cpc-banked-test-cpc6128-*)
 build-cpc-banked-test:
 	$(MYMAKE) build-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-banked-test
 
@@ -384,9 +387,8 @@ build-00cpc-compile-test:
 # B6-3/B6-4 (step 4): cpc6128 sibling of build-00cpc-compile-test.  Configures +
 # datagens the 00cpc-banked-compile-test game as cpc6128 (PLATFORM_CPC_BANKED),
 # then COMPILE-ONLY type-checks the engine under +cpc with the banking
-# codepaths ACTIVE (00lowmem.c / dataset.c / codeset.c).  The bank-switch
-# primitive 00bswitch.c is filtered out until its CPC arm lands (B6-1/B6-2);
-# see Makefile-cpc-banked. Linkage is intentionally not attempted.
+# codepaths ACTIVE (00lowmem.c / dataset.c / codeset.c / 00bswitch.c); see
+# Makefile-cpc-banked. Linkage is intentionally not attempted.
 build-00cpc-banked-compile-test:
 	$(MYMAKE) clean
 	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/00cpc-banked-compile-test

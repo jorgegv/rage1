@@ -46,7 +46,8 @@
 ## code is in bank 4, as on ZX 128 (plan task 5.9, #413): the banked
 ## functions of etc/rage1-config.yml, called through the trampolines of
 ## rage1/memory.h, and the tracker with its songs.  The test games are
-## games/cpc-banked-test and the cpc6128 build of games/default_jsp.
+## games/cpc-banked-test and the cpc6128 overlays of the ZX test games
+## (all-test-builds-cpc).
 ##
 ################################################################################
 
@@ -164,7 +165,7 @@ CPC_BANKED_CODE_SRC	= $(BANKED_CODE_ASMSRC_128) \
 # Makefile.common adds it to its own CFLAGS, replaced here
 JSP_REGISTRY_CFLAGS	= $(if $(JSP_REGISTRY_SIZE),-DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE))
 
-# z88dk 2.2/2.3 (the CI image) or 2.4 and later, as in Makefile-cpc-flat
+# z88dk 2.2/2.3 or 2.4 and later, as in Makefile-cpc-flat
 # (#388): 2.2/2.3 name the classic CRT pieces crt0-cpc-banked.asm includes
 # crt/classic/*.asm (CRT_CLASSIC_ASM), 2.4 crt/classic/*.inc; and 2.2/2.3
 # need zsdcc's IX helpers linked first
