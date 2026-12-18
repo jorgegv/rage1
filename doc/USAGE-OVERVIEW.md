@@ -380,7 +380,9 @@ that are CPC-only or work differently on the CPC:
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.
-- `CPC_MODE`: `1` (default) or `1_MONO`.
+- `CPC_MODE`: `1` (default), `1_MONO` or `1_IMASK` (`1` with sprites that
+  keep only their graphic bytes: half the sprite data; see
+  [DATAGEN.md](DATAGEN.md)).
 - `DEFAULT_BG_ATTR`: in `1_MONO` its paper and ink are the two colours of
   the whole screen; in `1`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
@@ -463,7 +465,8 @@ use them:
   [DATAGEN.md](DATAGEN.md).
 - Replace a whole file. In `games/default_jsp`, the file
   `cpc464/game_data/game_config/Game.gdata` is the shared `Game.gdata`
-  with `PLATFORM cpc464` instead of `zx128`, `CPC_MODE 1_MONO` added and
+  with `PLATFORM cpc464` instead of `zx128`, the CPC settings added
+  (`CPC_MODE 1_IMASK`, `CPC_PALETTE`, `CPC_COLOR_MAP`) and
   `LOADING_SCREEN` removed. A header can hold the ZX and CPC differences
   of the game code: in the same game, `game_src/menu_controllers.h` has
   the ZX joystick options of the menu, and
