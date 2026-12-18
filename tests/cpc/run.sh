@@ -15,13 +15,17 @@
 # Runs the scenarios under tests/cpc/<game>-<platform>-<scenario>/ (test ID
 # C-<game>-<platform>-<scenario>).  Each is built as shipped (RAGE1_DEBUG
 # forced off) in the shared build/ with "make build target_game=<GAME>
-# PLATFORM=<PLATFORM> [MAKEVARS]", booted from its game.dsk in Caprice32
-# (tests/lib/cap32.sh: RUN"GAME., then FRAMES emulated frames) and its
+# PLATFORM=<PLATFORM> [MAKEVARS]" (or TARGET instead of build), booted from
+# its game.dsk in Caprice32 (tests/lib/cap32.sh: RUN"GAME., then FRAMES
+# emulated frames, on a CPC 464, or a 6128 for cpc6128) and its
 # screen compared with the reference (tests/lib/cpcscr.pl).  test.conf keys
 # (tests/lib/testlib.sh, tl_conf_load):
 #
 #   GAME=games/<name>   the game
-#   PLATFORM=<name>     the CPC platform it is built for (cpc464)
+#   PLATFORM=<name>     the CPC platform it is built for: cpc464 (run on a
+#                       CPC 464) or cpc6128 (run on a CPC 6128, #408)
+#   TARGET=<target>     optional: the make target that builds it (default
+#                       build; make build does not build cpc6128 games, #408)
 #   MAKEVARS="..."      optional: more make variables for the build, e.g.
 #                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
@@ -94,7 +98,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -104,13 +108,15 @@ for dir in "$TESTS"/*/; do
 
     # consecutive scenarios of one game, platform and MAKEVARS share its
     # build: the disc image of the first is reused
-    key="$GAME|$PLATFORM|${MAKEVARS-}"
+    key="$GAME|$PLATFORM|${MAKEVARS-}|${TARGET-}"
+    model=0
+    [ "$PLATFORM" != cpc6128 ] || model=2
     built_ok=0
     if [ "$key" = "$built" ] && cp "$built_dsk" "$out/game.dsk"; then
         echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dsk" >"$out/build.log"
         built_ok=1
     elif ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
-            make -s RAGE1_DEBUG= build target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
+            make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
     elif ! cp game.dsk "$out/game.dsk"; then
         echo "CASE $id FAIL the build left no game.dsk" >>"$cases"
@@ -121,7 +127,7 @@ for dir in "$TESTS"/*/; do
 
     if [ "$built_ok" = 0 ]; then
         :
-    elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
+    elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
         echo "CASE $id FAIL Caprice32 run failed: $(tr '\n' ' ' <"$out/cap32.err")" >>"$cases"
     elif ! perl tests/lib/cpcscr.pl "$out/run.sna" "$out/got.cpcscr" 2>"$out/cpcscr.err"; then
         echo "CASE $id FAIL cannot read the snapshot: $(tr '\n' ' ' <"$out/cpcscr.err")" >>"$cases"

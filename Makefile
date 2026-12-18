@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-cpc-hello-banked build-cpc-bswitch-test build-cpc-isr-test build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -233,9 +233,9 @@ build-cpc464-ticks:
 data-cpc464:
 	$(DATAGEN) -p cpc464 -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
 
-# T3a: CPC6128 (cpc-banked) forced build target, symmetric with build-cpc464.
-# Phase T3a bring-up — Makefile-cpc-banked currently builds a no-banking CPC
-# programme (proves the cpc6128 plumbing); banking machinery is Phase B6/B7.
+# CPC6128 (cpc-banked) forced build target, symmetric with build-cpc464:
+# Makefile-cpc-banked, memory map S (#408).  It links the game's own main()
+# with the engine's banking core, not the whole engine (plan phase 5)
 build-cpc6128:
 	$(MYMAKE) clean
 	$(MYMAKE) PLATFORM=cpc6128 config
@@ -345,31 +345,6 @@ test-build-split-%:
 		printf '  %-26s ERRORS - see %s.log\n' "$*" "$(SPLIT_TESTS_DIR)/$*" ; \
 	fi
 
-# T3-9: CPC6128 (cpc-banked) hello-world smoke test game. Proves the cpc6128
-# toolchain end-to-end (datagen -p cpc6128 -> Makefile-cpc-banked -> .dsk).
-build-cpc-hello-banked:
-	$(MYMAKE) build-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-hello-banked
-
-# B6-1/B6-2: cpc-banked bank-switch primitive validation game.  Same cpc6128
-# pipeline as build-cpc6128 but links the bank-switch primitive (00bswitch.c)
-# via CPC_LINK_BSWITCH=1 so games/cpc-bswitch-test can call memory_switch_bank()
-# and prove the Gate-Array RAM-config select on cap32 (128K 6128).
-build-cpc-bswitch-test:
-	$(MYMAKE) clean
-	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/cpc-bswitch-test
-	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-bswitch-test
-	$(MYMAKE) -f Makefile-cpc-banked CPC_LINK_BSWITCH=1 build
-
-# B6-8: cpc-banked CPC IM1 ISR validation game.  Same cpc6128 pipeline but links
-# the interrupt path (interrupts.c + asmdata_cpc.c) via CPC_LINK_ISR=1 so
-# games/cpc-isr-test can call init_interrupts() and prove the 300->50 Hz tick
-# fires on cap32 (128K 6128).
-build-cpc-isr-test:
-	$(MYMAKE) clean
-	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/cpc-isr-test
-	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-isr-test
-	$(MYMAKE) -f Makefile-cpc-banked CPC_LINK_ISR=1 build
-
 # AU5: minimal_audio_cpc — minimal_cpc + a real CPC Arkos2 AY tracker song and
 # SFX table.  Links the AT2 AKG player for +cpc (CPC PSG output via the 8255
 # PPI), runs the music tick in the 50 Hz ISR, and plays a tracker SFX from a
@@ -391,18 +366,11 @@ build-minimal_vortex2_cpc:
 build-minimal_jsp_cpc_mode1:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode1
 
-# B7 step 9.2c/9.3: cpc-banked-test — the first cpc-banked game that runs the
-# REAL banking pipeline.  Full RAGE1 engine RESIDENT (CPC_LINK_ENGINE_FULL=1,
-# like minimal_cpc) PLUS the banking build (CPC_BANKED_BANKING=1): datasets +
-# the user codeset are compiled to banks (banktool -p cpc-banked), and a
-# cold-boot disc is packaged (headerless GAME.BIN + AMSDOS LOADER.BIN + per-bank
-# BANK<n>.BIN via appmake +cpmdisk).  Banked engine code is NOT used yet (bank 4
-# reserved/empty; DC3-A offload deferred).  cap32 visual gate = step 10.
+# cpc-banked-test (#408, #378): the banked smoke test of the CPC 6128 build,
+# memory map S: one banked dataset, one codeset, its own main(); it runs on
+# an emulated 6128 (tier C, C-cpc-banked-test-cpc6128-boot)
 build-cpc-banked-test:
-	$(MYMAKE) clean
-	$(MYMAKE) PLATFORM=cpc6128 config target_game=$(TEST_GAMES_DIR)/cpc-banked-test
-	$(MYMAKE) PLATFORM=cpc6128 data-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-banked-test
-	$(MYMAKE) -f Makefile-cpc-banked CPC_LINK_ENGINE_FULL=1 CPC_BANKED_BANKING=1 build
+	$(MYMAKE) build-cpc6128 target_game=$(TEST_GAMES_DIR)/cpc-banked-test
 
 # G7-4: synthetic CPC engine compile-test. Configures + datagens the
 # 00cpc-compile-test game for cpc464, then COMPILE-ONLY type-checks the whole

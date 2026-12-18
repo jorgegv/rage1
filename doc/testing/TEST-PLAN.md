@@ -1357,6 +1357,7 @@ its internals.
 | T-datagen-25 | P2 | `*_AREA` fit on the screen (#372, #376): on a ZX game every area must have `TOP`/`BOTTOM` 0..23 and `LEFT`/`RIGHT` 0..31: every area at those limits builds (`-zx-fits`); one off on each edge of each area fails naming the area, file, line and limit, also with a `CPC_SCREEN_POSITION` (ignored on ZX) in the config (`-zx-edge`); a value not given or not a number fails the same way (`-zx-value`). On a `PLATFORM cpc464` game every `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA` and `TITLE_AREA` must have `TOP`/`BOTTOM` 0..24-T and `LEFT`/`RIGHT` 0..39-L, T and L those of `CPC_SCREEN_POSITION` (given after the areas): every area at those limits builds, with no position, `TOP=1 LEFT=8` and `LEFT=4` (`-fits`); one off on each edge of each area (`TOP=-1`, `LEFT=-1`, `BOTTOM`/`RIGHT` one past the limit), with no position and `TOP=1 LEFT=8`, fails naming the area, file, line and limit, and only that value (`-edge`); a value not given or not a number fails the same way (`-value`) |
 | T-datagen-26 | P2 | A sprite pixel set in both `PIXELS` and `MASK` on the CPC (#373; ZX draws it in ink, (background AND mask) OR graphic): a `PLATFORM cpc464` `CPC_MODE 1_MONO` game gives the ZX game's sprite bytes, the pixel's mask and graphic bits both set (`-mono`; JSP's MONO kernels composite like ZX); `CPC_MODE 1` fails naming the sprite, frame, row and column, in frame 0 and in frame 1, and builds without such a pixel (`-mode1`); the ZX game builds (`-zx`) |
 | T-datagen-27 | P2 | SOUND events on the CPC (#358): on a `PLATFORM cpc464` game each `SOUND` event is the built-in AY effect of the kind of `BEEPFX_*` it names (`BEEP` for any other value), one `extern` per effect used, `AUDIO_SFX_BACKEND_CPC_SOUND` (`-cpc-default`); `CPC_SOUND_MAP EVENT=EFFECT` changes those events only, also from a `PATCH_GAME_CONFIG` (`-cpc-map`); no feature without `SOUND` (`-cpc-silent`); ZX ignores `CPC_SOUND_MAP` (`-zx`); an unknown effect and an event without `SOUND` fail (`-bad-effect`, `-bad-event`); datagen and `engine/src/audio_cpc_ay_sfx.c` know the same effects (`-engine`) |
+| T-datagen-28 | P1 | The codeset banks of a CPC 6128 game (#378): with `-p cpc6128` codeset N goes in the Nth bank of `banking.cpc-banked.codeset_valid_banks`, the banks `banktool.pl -p cpc-banked` lays the codesets out in, so `CODESET_VALID_BANKS` (game_data.h) is that list (`-cpc6128`; it was the zx128 list, bank 6, while banktool put codeset 0 in bank 5, and the codeset call ran an empty bank); a ZX 128K game keeps `banking.zx128.codeset_valid_banks` (`-zx128`) |
 | T-datagen-18 | P2 | JSP sprite limit (D-133, #303; #313): the JSP build sizes JSP's sprite registry (`JSP_SPRITE_REGISTRY_SIZE`) to the game's sprite pool (`GFX_JSP_MAX_SPRITES` = most enemies on one screen + hero + `MAX_BULLETS`), and the registry count is 8-bit (`external/jsp/include/jsp.h` accepts 1..255), so a JSP game needing more than 255 sprites stops datagen with a message naming the count, its parts and the limit: 251 enemies + hero + 4 bullets and 255 enemies + hero without a weapon (256 each) fail; `-ok`: 12 enemies + hero + 4 bullets (17, more than JSP's default 16) passes with `GFX_JSP_MAX_SPRITES` 17; `-255`: 250 enemies + hero + 4 bullets passes with 255; `-sp1`: 17 sprites with `SPRITE_ENGINE SP1` are accepted, without `GFX_JSP_MAX_SPRITES`. As built for #303 the limit was 16 read from `jsp.h`; that datagen fails `-ok` (exits 1: "the game needs 17 sprites ... at most 16") |
 | T-datagen-19 | P2 | `PLATFORM` and `GFX_BACKEND` and their permanent aliases `ZX_TARGET` and `SPRITE_ENGINE` (decision D4 of epic #120; #330): `PLATFORM zx48` (`zx128`) gives the output of `ZX_TARGET 48` (`128`) and defines `PLATFORM_ZX48` (`ZX128`) and `ZX_TARGET_48` (`128`) (`-platform-zx48`, `-platform-zx128`); `PLATFORM zx128` forced to 48 with `-t 48` gives the output of `ZX_TARGET 128` forced to 48 (`-platform-forced`); an unknown `PLATFORM` fails with file and line (`-platform-bad`); `GFX_BACKEND SP1` (`JSP`) gives the output of `SPRITE_ENGINE SP1` (`JSP`) and defines both `GFX_BACKEND_*` and `SPRITE_ENGINE_*`, and JSP's output differs from SP1's (`-gfx-sp1`, `-gfx-jsp`); an unknown `GFX_BACKEND` fails with file and line (`-gfx-bad`) |
 | T-datagen-20 | P2 | generalised `PATCH_*` directives (`doc/DATAGEN.md`; #330), each patch file in `game_data/patches/<section>/`, read after the regular files: `PATCH_GAME_CONFIG` with a `COLOR MODE=MONO` line gives the output of the same line written in `GAME_CONFIG` (`-game-config`), and one read before any `GAME_CONFIG` fails with file and line (`-game-config-early`); `PATCH_HERO` with `HSTEP` gives the output of the hero written with it (`-hero`); `PATCH_HERO` with `LIVES` (#324: a patched `LIVES` left an empty `HERO_MAX_LIVES` define): `NUM_LIVES=5` gives `HERO_NUM_LIVES 5` and no `HERO_MAX_LIVES`, `MAX_LIVES=9` gives `HERO_MAX_LIVES 9`, both equal to the hero written with that line (`-hero-lives`), and `MAX_LIVES=0` or `NUM_LIVES` above `MAX_LIVES` fail as they do without a patch (`-hero-lives-max`, `-hero-lives-num`); `PATCH_BTILE` and `PATCH_SPRITE` adding a `SEQUENCE`: datagen exits 0 and the sequence is in the output (`-btile`, `-sprite`); that its frame list holds its frame is TODO (#337: `END_BTILE` and `END_SPRITE` skip the compile step in a patch, so the patched sequence has 0 frames); patching a name that does not exist (for `PATCH_HERO`, not the loaded hero's) fails with file and line (`-*-undefined`) |
@@ -3399,13 +3400,17 @@ Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
 `ONLY=C-...`). Each scenario is a directory
 `tests/cpc/<game>-<platform>-<scenario>/` (ID `C-<directory>`) with a
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
-optionally `MAKEVARS`, more make variables for the build, `KEYS`,
-scripted input, and `FIRMWARE`) and `ref/`.
+optionally `MAKEVARS`, more make variables for the build, `TARGET`, the
+make target that builds it instead of `build`, `KEYS`, scripted input, and
+`FIRMWARE`) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
-   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`;
-2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464),
+   `build/`: `make build target_game=<GAME> PLATFORM=<PLATFORM> [MAKEVARS]`
+   (`make <TARGET> ...` with `TARGET`: `make build` does not build
+   `cpc6128` games, #408);
+2. `tests/lib/cap32.sh` boots its `game.dsk` in Caprice32 (a CPC 464, or a
+   CPC 6128 with 128K for `PLATFORM=cpc6128`, #408),
    types `RUN"GAME.`, lets `FRAMES` emulated frames pass (a multiple of
    50, at least 100), typing the text of each `KEYS` step `F:TEXT` at
    frame `F` (a multiple of 50; lower-case letters and digits; each key
@@ -3446,8 +3451,9 @@ frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s e
 (LINEAR), so its screen at 1000 frames differs from the one at 500 and
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `minimal`, `mapgen`,
-`sub_bufs_48`) or are `cpc6128` games, which tier C does not
-run (it boots a CPC 464). A game with SUBs also has a scenario at the
+`sub_bufs_48`). The `cpc6128` test games are the banked smoke test,
+`cpc-banked-test`, run on a CPC 6128 (#408), and
+`00cpc-banked-compile-test`, which only compiles. A game with SUBs also has a scenario at the
 frame where its SUB shows its screen (#364). Scenarios of one
 game, platform and `MAKEVARS` that follow each other (in directory order)
 share one build (C-minimal_jsp-cpc464-f1, with its own `MAKEVARS`, builds
@@ -3480,6 +3486,7 @@ the same with and without the font.
 | C-sub_bufs_48-cpc464-sub | P1 | `games/sub_bufs_48` built for `cpc464` through its `cpc464/` overlay (its own `Game.gdata`, with the SUB at 0x4000, and a CPC SUB, #364): the disc boots the BASIC loader `GAME`, which loads the SUB and CALLs it; 500 frames after `RUN"GAME.` the SUB, `codebuf`, still runs (it shows its screen from about frame 160 and waits for a key, #396; no key is typed) and the screen state equals the reference ("This is CODEBUF SUB" in white on blue, "** Press any key **" in white on black); `FIRMWARE=1`, the ROMs are not checked |
 | C-sub_bufs_48-cpc464-boot | P1 | the same game (the build of C-sub_bufs_48-cpc464-sub) with `KEYS="300:x"`: x ends the SUB's wait for a key (#396); 1000 frames after `RUN"GAME.` the SUB has returned, the loader has RUN the main binary `MAIN`, both ROMs are off and the screen state equals the reference (`minimal`'s gameplay screen) (#364) |
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
+| C-cpc-banked-test-cpc6128-boot | P1 | `games/cpc-banked-test`, the banked smoke test of the CPC 6128 build (memory map S, #408, #378; `TARGET=build-cpc-banked-test`), on a CPC 6128 with 128K: the boot stage loads its bank file `GAME.B5` (codeset 0, datasets 0 and 1) into bank 5, switches the firmware off, moves the program to `0x8000` and puts the screen at `0x4000`; 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference: the program's five checks (the boot stage's `ei; ret` at `0x0038`, RAGE1's IM 1 handler at 50 Hz, banks 4-7 separate at the window with interrupts while one is paged in, datasets 0 and 1 decompressed from their bank, the codeset calling home code and changing home data) print PASS, then `FAILS=00` |
 | C-minimal_jsp-cpc464-f1 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F1 (`MAKEVARS="CPC_CRT_ORG_CODE=0x1200"`: the program from `0x1200` instead of the default `0x0200`, map F2, #367; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
 | C-default_jsp-cpc464-menu | P1 | `games/default_jsp` built for `cpc464` through its `cpc464/` overlay (the 48K-style variant, #365, D14: its own `Game.gdata`, the shared one with `PLATFORM cpc464`, `CPC_MODE 1_IMASK` (4 colours, graph-only sprites, #399), a `CPC_PALETTE` and a `CPC_COLOR_MAP`, and no `LOADING_SCREEN`; no banking: every screen in the one resident dataset, the `CODESET` functions and both songs in the main program) boots from its disc to its menu: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options, joysticks 1 and 2 for the CPC, #357) |
 | C-default_jsp-cpc464-intro | P1 | the same build with `KEYS="400:1"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu; 500 frames after `RUN"GAME.` the intro shows its last, biggest text box ("Get all items and kill all enemies!") and the screen state equals the reference: the intro's two `input_pause( 100 )` between the growing boxes take 0.1 s each, timed by the 300 Hz interrupt (#400; the old uncalibrated spin took 2 s each, and the first, smallest box was still on the screen) |
@@ -4584,6 +4591,7 @@ sections named in each heading.
 - [ ] T-datagen-25 `*_AREA` fit on the ZX and CPC screens (#372, #376)
 - [ ] T-datagen-26 sprite pixel in both PIXELS and MASK on the CPC (#373)
 - [ ] T-datagen-27 SOUND events on the CPC, CPC_SOUND_MAP (#358)
+- [ ] T-datagen-28 The codeset banks of a CPC 6128 game (#378)
 
 #### lib/RAGE modules
 
@@ -4829,6 +4837,7 @@ sections named in each heading.
 - [ ] C-minimal_audio_cpc-cpc464-boot `minimal_audio_cpc` boots to gameplay; screen state (#366)
 - [ ] C-minimal_audio_cpc-cpc464-later `minimal_audio_cpc` 500 frames later: its enemy has moved (#366)
 - [ ] C-minimal_audio_cpc-cpc464-pause `minimal_audio_cpc`, y typed: the pause key stops the game loop; screen state (#395)
+- [ ] C-cpc-banked-test-cpc6128-boot the banked smoke test on the CPC 6128 (map S): boot with bank files, banks, datasets, codeset; screen state (#408, #378)
 - [ ] C-minimal_jsp-cpc464-f1 `minimal_jsp` with memory map F1 (code from `0x1200`, not the default) loads and boots to gameplay on the CPC 464; screen state (#367)
 - [ ] C-default_jsp-cpc464-menu `default_jsp`, the 48K-style variant on the CPC 464, boots to its menu; screen state (#365)
 - [ ] C-default_jsp-cpc464-intro `default_jsp` on the CPC 464, keys typed: menu, then the intro's last text box at frame 500; screen state (#400)

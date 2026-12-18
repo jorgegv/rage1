@@ -13,19 +13,19 @@
 ;; The engine's swap-active globals (the bank-state variable, the interrupt
 ;; interlock, the timekeeping struct written by the 50 Hz ISR, and the
 ;; renderer / codeset asset pointers) MUST stay mapped whenever a dataset or
-;; codeset bank is paged into the 0x4000-0x7FFF Gate-Array swap window (page
-;; B).  The CPC GA can only rotate RAM4-7 through 0x4000-0x7FFF; page A
-;; (0x0000-0x3FFF, RAM0) stays fixed, so these globals must live below 0x4000.
+;; codeset bank is paged into the 0x4000-0x7FFF Gate-Array swap window.  In
+;; memory map S (#408) the whole program is at 0x8000-0xFFFF, always mapped,
+;; so they only need to be in the program: the build check
+;; (tools/check-cpc-banked-map.sh) fails if anything links in the window.
 ;;
 ;; They are hand-placed here in the `code_crt_common` section, which the
-;; cpc-banked custom linker map (mmap-cpc-banked.inc) orders EARLY in SECTION
-;; CODE (right after the CRT init sections), so it lands in page A below
-;; 0x4000.  This mirrors engine/src/00asmdata.asm on ZX 128 (where
-;; code_crt_common is low-memory by the ZX CRT model), but is cpc-banked-only:
-;; it is linked exclusively by the Makefile-cpc-banked CPC_LINK_ENGINE_FULL
-;; path and is NOT under engine/src/cpc/*.asm, so it never leaks into the
-;; cpc-flat (CPC464) build (where these globals are plain C BSS defined by
-;; engine/src/cpc/asmdata_cpc.c).
+;; cpc-banked custom linker map (mmap-cpc-banked.inc) orders early in SECTION
+;; CODE (right after the CRT init sections).  This mirrors
+;; engine/src/00asmdata.asm on ZX 128 (where code_crt_common is low-memory by
+;; the ZX CRT model), but is cpc-banked-only: Makefile-cpc-banked links
+;; engine/src/cpc-banked/*.asm, which is NOT under engine/src/cpc/*.asm, so it
+;; never leaks into the cpc-flat (CPC464) build (where these globals are plain
+;; C BSS defined by engine/src/cpc/asmdata_cpc.c).
 ;;
 ;; The symbols, types and zero-seed are byte-for-byte what the shared engine
 ;; expects (declared in interrupts.h / dataset.h / codeset.h / memory.h).
@@ -97,7 +97,7 @@ _interrupt_nesting_level:
 ;;
 ;; Currently-mapped memory bank.  Written by memory_switch_bank() (00bswitch.c)
 ;; AFTER the Gate-Array RAMR `out`, so it MUST stay mapped across the bank
-;; switch — i.e. live in page A.  On ZX 128 this is a plain C BSS global in
+;; switch — i.e. live outside the window.  On ZX 128 this is a plain C BSS global in
 ;; 00bswitch.c (bss_compiler, low by the ZX CRT model); on cpc-banked the C
 ;; definition is compiled out and this asm definition is used instead.
 ;; Declaration in memory.h
@@ -111,7 +111,7 @@ _memory_current_memory_bank:
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
-;; CPC IM1 ISR state (rage1_cpc_isr.asm).  BOTH must be page-A low: the ISR
+;; CPC IM1 ISR state (rage1_cpc_isr.asm).  BOTH must be outside the window: the ISR
 ;; reads/writes the counter on EVERY interrupt — including ticks that fire while a
 ;; dataset bank is paged into 0x4000-0x7FFF — and tests/sets the reentrancy guard
 ;; there too.  Declared in interrupts.h.
