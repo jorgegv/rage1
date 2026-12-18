@@ -205,7 +205,8 @@ RUN_ADDRESS.
   that will run.
 
 - See the SUBs in `game_src` directory inside the test games `sub_bufs_128`
-  and `sub_bufs_48` for working examples of SUBs.
+  and `sub_bufs_48` for working examples of SUBs (`sub_bufs_cpc` for the
+  CPC).
 
 ## SUBs on the CPC 464 (cpc-flat, #364)
 
@@ -238,8 +239,10 @@ a game with SUBs boots from a BASIC loader instead:
 
 - A SUB is machine code for one machine: the game's `cpc464/` overlay gives
   its own `game_src/sub_<name>/` (Makefile and source) and its own
-  `game_data/game_config/Game.gdata` (the SUB's CPC address), as
-  `games/sub_bufs_48` does. Tape (`.cdt`) loading of SUBs is not done yet.
+  `game_data/game_config/Game.gdata` (the SUB's CPC address). The CPC test
+  game `games/sub_bufs_cpc` is the game of `sub_bufs_48` with CPC SUBs
+  (#427; it was the `cpc464/` overlay of `sub_bufs_48`). Tape (`.cdt`)
+  loading of SUBs is not done yet.
 
 ## SUBs on the CPC 6128 (cpc-banked, memory map S, #422)
 
@@ -297,12 +300,16 @@ of the CPC 464; the owner chose this model on 2026-12-18.)
   firmware is off: the SUB drives the hardware itself (gate array, CRTC,
   PPI/PSG for the keyboard), and it may page the ROMs or the banks in, but
   it must not run code or keep its stack in `0x0000-0x3FFF` while the lower
-  ROM is in. It may change the mode, the ROMs and the RAM configuration
-  (the boot stage sets them again), CRTC R12/R13 (the screen start) and the
-  inks (the program sets those it uses; an ink it does not use keeps the
-  SUB's colour: pen 2 in the mono test game), but not the other CRTC
-  registers. The screen
-  it finds is the firmware's, at `0xC000`, in mode 1.
+  ROM is in. The stack it is called on is the boot stage's, at
+  `0x0040-0x01FF` (`SP` starts at `boot_org`), inside `0x0000-0x3FFF`:
+  a SUB that pages the lower ROM in must first switch `SP` to RAM outside
+  `0x0000-0x3FFF`, and switch it back after it pages the ROM out, before it
+  returns (with the ROM in, a `RET` or `POP` there reads the ROM). It may
+  change the mode, the ROMs and the RAM configuration (the boot stage sets
+  them again), CRTC R12/R13 (the screen start) and the inks (the program
+  sets those it uses; an ink it does not use keeps the SUB's colour: pen 2
+  in the mono test game), but not the other CRTC registers. The screen it
+  finds is the firmware's, at `0xC000`, in mode 1.
 
 - `Makefile-cpc-banked` builds each SUB with its own Makefile, compresses it
   when `COMPRESS=1` (`z88dk-zx0`, as on ZX 128), assembles the boot stage
@@ -314,10 +321,22 @@ of the CPC 464; the owner chose this model on 2026-12-18.)
   SUB's own `LOAD_ADDRESS`, as z88dk's CPC bank loader does. Measured in
   Caprice32 (#422, 6128 with AMSDOS): open, direct read and close of the
   three test SUBs change no RAM outside the SUBs but AMSDOS's own, so the
-  2K from `LOAD_ADDRESS` past the end of a short SUB stay free.
+  2K from `LOAD_ADDRESS` past the end of a short SUB stay free. The
+  `cpc6128/` overlay of `games/sub_bufs_cpc` runs that on a 6128 (#427):
+  a SUB shorter than an AMSDOS record (128 bytes) loaded right below one
+  loaded before it, which still runs, and a short one ending at `0xFFFF`,
+  whose buffer would wrap onto the boot stage at `0x0000`.
 
 - `games/sub_bufs_128` has a `cpc6128/` overlay with three SUBs, each a
   program that shows its name and waits for a key: `lowmem` (loaded at
   `0x9000`, swapped to `0x1400`), `codebuf` (loaded compressed at `0xA000`,
   decompressed to `0x8000`) and `window` (loaded and run at `0x6000`, in the
   bank window).
+
+- `games/sub_bufs_cpc` has a `cpc6128/` overlay with three SUBs at the edges
+  (#427), run in this order: `top` (0x60 bytes loaded and run at `0xFFA0`,
+  ending at `0xFFFF`), `edge` (0x400 bytes at `0xA2FC`, ending at
+  `0xA6FB`, `load_limit` - 1; it shows its name) and `below` (0x60 bytes at
+  `0xA29C`, right below `edge`, loaded after it); `top` and `below` change
+  inks. The last byte of `top` and of `edge` is a colour each SUB sets, so
+  a load that stops short shows. Each waits for a key.

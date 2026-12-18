@@ -201,8 +201,9 @@ line (a bash syntax error in it stops the runner with bash's own message).
   lower-case letters and digits; `C-minimal_jsp-cpc464-boot` is the
   example, `C-default_jsp-cpc464-start` one with `KEYS`; consecutive scenarios of one
   game, platform and `MAKEVARS` share one build), then make its reference with
-  `LANG=C make test-update-refs ONLY=<ID>` (a host build: Caprice32 is not in
-  the container) and look at `ref/<ID>.png` before committing. The
+  `LANG=C make test-update-refs ONLY=<ID>` (a host build; the :test image
+  has Caprice32 too since #417, and CI runs tier C there, #426) and look at
+  `ref/<ID>.png` before committing. The
   reference is the screen state of a Caprice32 snapshot (`.cpcscr`,
   `tests/lib/cpcscr.pl`); the PNG is only for people.
 - Shell runners source `tests/lib/testlib.sh` and use its functions:

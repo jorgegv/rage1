@@ -1,4 +1,4 @@
-;; The SUB codebuf of sub_bufs_48 on the CPC 464 (#364): the BASIC loader
+;; The SUB codebuf of sub_bufs_cpc on the CPC 464 (#364): the BASIC loader
 ;; (engine/loader-cpc-flat/loader.bas.in) CALLs it with the firmware alive,
 ;; before it RUNs the main binary, which is loaded over it (its name: it
 ;; lives in the main program's code area).  Like the ZX SUB it clears the
