@@ -476,7 +476,7 @@ Phases 6-8 are tracked under the follow-up epic #420 (#120 covers phases 0-5 and
 Cheapest first; the owner can stop after any of them. Exit: `CPC_MODE` accepts
 every JSP configuration, each with a demo and a reference screenshot.
 
-- [ ] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes
+- [x] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes; done early as `CPC_MODE 1_IMASK` in 4.28 (#399: 1be48779), used by default_jsp cpc464 and the 7 cpc6128 games with tier C refs
 - [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled
 - [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay
 - [ ] 6.4 Mode 0 imask
