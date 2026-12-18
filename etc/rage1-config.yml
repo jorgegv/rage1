@@ -116,12 +116,15 @@ banking:
 ## other keys in this file.
 ##
 memory_map:
-  ## cpc-flat (cpc464, also 664 and 6128 without banking): map F2 of
-  ## doc/MULTIPLATFORM-PLAN.md section 5.1 (#340; the default since #367, F1
-  ## with the program from 0x0200 instead of 0x1200: 4 KB more, loaded by
-  ## AMSDOS on a CPC 464 and 6128 in Caprice32; tape loading unverified until
-  ## task 8.1), read by Makefile-cpc-flat and tools/mem-summary-cpc464.sh;
-  ## make ... CPC_CRT_ORG_CODE=0x1200 builds map F1:
+  ## cpc-flat (cpc464, also 664 and 6128 without banking): map F3 of
+  ## doc/MULTIPLATFORM-PLAN.md section 5.1 (#382): map F2 (#367, the default
+  ## since then: F1 with the program from 0x0200 instead of 0x1200, 4 KB
+  ## more, loaded by AMSDOS on a CPC 464 and 6128 in Caprice32; tape loading
+  ## unverified until task 8.1) with JSP's tables packed for the game's mode
+  ## (JSP v0.4.0, #369), the stack right below them; read by
+  ## Makefile-cpc-flat and tools/mem-summary-cpc464.sh;
+  ## make ... CPC_CRT_ORG_CODE=0x1200 builds map F1 (#340; its tables are
+  ## packed as well since #369):
   ##   0x0000-0x003F  restart vectors; 0x0038 = jp rage1_cpc_isr
   ##   crt_org_code   the program: code, data, bss; AMSDOS loads all of it
   ##   ...            free, then the stack (stack_size reserved), which grows
@@ -131,7 +134,7 @@ memory_map:
   ##                  (external/jsp/include/jsp_config.h; 0xB0B3 in 1_MONO),
   ##                  which Makefile.common computes from JSP and builds with
   ##                  as the stack top, REGISTER_SP in main.map (the build
-  ##                  checks that no table is below it)
+  ##                  checks that the lowest table is at it, #382)
   ##   0xC000-0xFFFF  screen
   ## The build fails if the program reaches stack_size bytes below the stack
   ## top, or load_limit: the firmware's and AMSDOS's own RAM, which the image
@@ -242,7 +245,7 @@ interrupts:
   # CPC uses IM 1 (the only standard interrupt mode on stock CPC firmware).
   # The ISR entry is at 0x0038 (RST 38 vector, hardware fixed).
   # No IM 2 vector table needed.  base_code_address = CRT_ORG_CODE =
-  # memory_map.cpc-flat.crt_org_code, 0x0200 (map F2, #367; was z88dk's
+  # memory_map.cpc-flat.crt_org_code, 0x0200 (map F3, #382, #367; was z88dk's
   # +cpc default 0x1200).  Nothing reads it.
   # iv_table_addr and isr_vector_byte are ZX 128 / IM 2 specific; null
   # on all CPC profiles (cpc-flat and cpc-banked share IM 1).

@@ -539,10 +539,10 @@ v20( 'B-20 48K code row missing', \%t48, \@c48, $mem =~ s/^  code.*\n//mr, 'FAIL
 }
 
 # cpc-flat (CPC 464, #348): B-02, B-20 and B-23 only; the tree follows the
-# real memory_map.cpc-flat (map F2, #367: program from 0x0200, 256 bytes of stack, load
-# limit 0xA6FC) and JSP v0.4.0's 1_MONO tables, from 0xB0B3, the stack top
-# (REGISTER_SP, #369)
-my $mem_cpc = "\e[42m\e[37;1m    MEMORY USAGE REPORT (CPC 464)    \e[0m\n\n64K RAM, map F2\n"
+# real memory_map.cpc-flat (map F3, #382: program from 0x0200, #367, 256 bytes
+# of stack, load limit 0xA6FC) and JSP v0.4.0's 1_MONO tables, packed from
+# 0xB0B3, the stack top (REGISTER_SP, #369)
+my $mem_cpc = "\e[42m\e[37;1m    MEMORY USAGE REPORT (CPC 464)    \e[0m\n\n64K RAM, map F3\n"
     . "  SECTION       START  END     SIZE\n  startup       \$0200  \$04a5    678\n  code          \$04a6  \$4926  17537\n"
     . "  free          \$56e3  \$a6fb  20505\n  noload        \$a6fc  \$afb2   2231\n"
     . "  stack         \$afb3  \$b0b2    256\n  jspdata       \$b0b3  \$bfff   3917\n";
@@ -568,6 +568,10 @@ vcpc( 'B-23 cpc-flat program into the stack', { 'main.map' => sub { s/\$56E3/\$9
     'mem.log' => sub { s/\$b0b3/\$a000/ } }, 'B-23' );
 vcpc( 'B-23 cpc-flat program past load_limit', { 'main.map' => sub { s/\$56E3/\$A700/ } }, 'B-23' );
 vcpc( 'B-23 cpc-flat JSP table below the stack top', { 'main.map' => sub { s/\$BA00/\$9000/ } }, 'B-23' );
+# map F3 (#382): the stack top is the start of JSP's packed tables, not
+# below it (F1's 0xA000)
+vcpc( 'B-23 cpc-flat stack top below JSP\'s tables', { 'main.map' => sub { s/^(REGISTER_SP\s+= )\$B0B3/$1\$A000/m },
+    'mem.log' => sub { s/\$b0b3/\$a000/ } }, 'B-23' );
 vcpc( 'B-23 cpc-flat no REGISTER_SP', { 'main.map' => sub { s/^REGISTER_SP.*\n//m } }, 'B-20', 'B-23' );
 vcpc( 'B-23 cpc-flat no main.map', { 'main.map' => undef }, 'B-20', 'B-23' );
 vcpc( 'B-23 cpc-flat JSP build without REGISTER_SP nor JSP tables', { 'main.map' => sub { s/^(REGISTER_SP|_jsp_).*\n//mg } }, 'B-20', 'B-23' );

@@ -1,7 +1,9 @@
 #!/bin/bash
 #
 # check-cpc-flat-map.sh: checks a cpc-flat link map against its memory map
-# (etc/rage1-config.yml, memory_map.cpc-flat: map F2, #367; #340)
+# (etc/rage1-config.yml, memory_map.cpc-flat: map F3, #382: the code from
+# 0x0200, #367, and JSP's tables packed for the game's mode, #369; map F1,
+# #340, is the same with the code from 0x1200)
 #
 # Usage: check-cpc-flat-map.sh <map> <crt_org_code> <stack_size> <load_limit>
 #
@@ -10,7 +12,9 @@
 # stack_size bytes below the stack top, REGISTER_SP in the map (the start of
 # JSP's data block, #369).  JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt,
 # _jsp_rottbl, at JSP's own addresses) must be in the map and not below the
-# stack top: every CPC game has JSP (#405).  Exits 1 on any failure.
+# stack top: every CPC game has JSP (#405).  The lowest of them must be at
+# the stack top: JSP's block, packed for the mode, starts there, and the
+# stack grows down right below it (map F3, #382).  Exits 1 on any failure.
 
 set -uo pipefail
 
@@ -39,10 +43,13 @@ END=$( sym __BSS_END_tail ) || exit 1
 
 JSP=$( sym REGISTER_SP ) || exit 1
 [ "$END" -le $(( JSP - STACK )) ] || err "$( printf 'the program ends at $%04X, inside the %d bytes of stack below $%04X' "$END" "$STACK" "$JSP" )"
+LOW=
 for t in _jsp_ftt _jsp_dtt _jsp_btt _jsp_rottbl; do
     A=$( sym "$t" ) || { fail=1; continue; }
     [ "$A" -ge "$JSP" ] || err "$( printf '%s is at $%04X, below the stack top $%04X' "$t" "$A" "$JSP" )"
+    [ -n "$LOW" ] && [ "$LOW" -le "$A" ] || LOW=$A
 done
+[ -z "$LOW" ] || [ "$LOW" -le "$JSP" ] || err "$( printf "the stack top \$%04X is below JSP's tables, which start at \$%04X (map F3: the stack right below them)" "$JSP" "$LOW" )"
 
 [ "$fail" -eq 0 ] || exit 1
 TOP=$(( JSP - STACK < LIMIT ? JSP - STACK : LIMIT ))

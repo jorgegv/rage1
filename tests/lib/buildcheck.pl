@@ -911,8 +911,8 @@ exit( $failed ? 1 : 0 );
 
 ##
 ## cpc-flat builds (CPC 464, #348): B-02 (-l); B-23, the link map against
-## its memory map (etc/rage1-config.yml, memory_map.cpc-flat: map F2 since
-## #367), checked by
+## its memory map (etc/rage1-config.yml, memory_map.cpc-flat: map F3 since
+## #382, F2 with JSP's packed tables), checked by
 ## tools/check-cpc-flat-map.sh as the build's section-check-cpc does; B-20
 ## (-m): the report of tools/mem-summary-cpc464.sh, its header, its code row
 ## at __CODE_head and its jspdata row at REGISTER_SP (main.map).  Every
