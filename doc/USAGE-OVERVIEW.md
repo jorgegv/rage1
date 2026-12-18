@@ -302,8 +302,7 @@ it): it is phase 5 of [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md).
 - z88dk, as `zcc +cpc -compiler=sdcc`, with z88dk's classic C library: the
   new library (`-clib=sdcc_iy`) of the ZX builds has no CPC target. The
   z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.4
-  (v23854) on a host, z88dk 2.3 (v22110) in the pinned CI image, which
-  does not build `cpc-banked-test` (decision D26 of the plan).
+  (v23854), on a host and, since #417, in the pinned CI image.
 - `2cdt`, optional: without it the build makes no `.cdt` tape image.
 - Caprice32 to run the game. Tier C of the tests (`make test-cpc`) also
   needs Xvfb and xdotool.

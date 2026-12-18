@@ -3929,6 +3929,11 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   `build-z88dk-docker.yaml` pushes `:latest` on every Dockerfile change, so
   a rebuilt image is a new toolchain: moving the pin is a deliberate change
   made together with the reference files.
+  Moved 2026-12-18 (#416, #417): `docker/Dockerfile` now starts
+  `FROM fedora:45` with z88dk 2.4 (v23854, as on the hosts), the workflow
+  pushes `:build` and `:test`, and `test-fast`, `test-emu` and `test-full`
+  pin `:test` at
+  `sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07`.
 - **`test-fast` as built** (task 15): one job in the pinned container,
   triggered by `push` and `pull_request` on all branches (a PR from a branch
   of the repository therefore runs it twice) and `workflow_dispatch`; steps

@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 60
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
     env:
       LANG: C
     defaults:
@@ -66,7 +66,7 @@ jobs:
     timeout-minutes: 60
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
     env:
       LANG: C
     defaults:
@@ -101,7 +101,7 @@ jobs:
 
   # Tier U on the CPC (#366, doc/testing/TEST-PLAN.md §6a): the CPC unit
   # programs, built for the CPC 464 and run in z88dk-ticks, which z88dk
-  # ships, so the pinned image has all it needs if its z88dk (v2.3) builds
+  # ships, so the pinned image has all it needs if its z88dk (v2.4 since #417) builds
   # RAGE1's CPC side at all, which #383 is checking: until it does, this job
   # fails at its first build.  Its screen hash references (UC-*-nn.hash)
   # were made with the host's z88dk; a different hash from the container's
@@ -112,7 +112,7 @@ jobs:
     timeout-minutes: 60
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:6b03e294dbc622c25325c576e84c11be87bf57f7c3b0476eca3fef77de57a027
+      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
     env:
       LANG: C
     defaults:
