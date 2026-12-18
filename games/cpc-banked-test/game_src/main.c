@@ -46,8 +46,10 @@ static uint8_t home_function( void ) {
     return home_value;
 }
 
-// palette (pens 0-3: black, bright red, bright green, bright white; border
-// black) and the firmware font, copied from the lower ROM (0x3800) with the
+// palette (pens 0-3: black, bright red, bright green, bright white; pens
+// 4-15 and border black: the firmware's flashing pens 14-15 would otherwise
+// keep whatever ink they had when the boot stage turned the firmware off,
+// and the tier C screen state compares all 16) and the firmware font, copied from the lower ROM (0x3800) with the
 // ROM paged in for the copy only; called with interrupts off
 static void hw_setup( void ) __naked {
     __asm
@@ -61,7 +63,7 @@ hw_pal:
     inc     hl
     inc     e
     ld      a, e
-    cp      4
+    cp      16
     jr      nz, hw_pal
     ld      bc, 0x7F10              ; border
     out     (c), c
@@ -77,7 +79,8 @@ hw_pal:
     out     (c), c
     ret
 hw_palette:
-    defb    0x54, 0x4C, 0x52, 0x4B
+    defb    0x54, 0x4C, 0x52, 0x4B, 0x54, 0x54, 0x54, 0x54
+    defb    0x54, 0x54, 0x54, 0x54, 0x54, 0x54, 0x54, 0x54
     __endasm;
 }
 
