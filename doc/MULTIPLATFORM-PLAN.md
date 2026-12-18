@@ -442,6 +442,7 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 - [x] 4.32 Follow-up (found by 4.28): `default`, `default_jsp` and 7 more test games: LIVES_AREA overlaps TITLE_AREA at col 10, titles lose their first letter, ZX and CPC; TITLE_AREA now cols 11-20 (#401: ea1bd4d5)
 - [x] 4.34 Owner review result (2026-12-17): names, defaults and docs changed as decided on the review list (R01-R19; `CPC_MODE` default `1`) (#403); merged 85ea88e2, grep-warning fix 0dd49f97
 - [x] 4.35 Owner decision on R02 (2026-12-17): JSP is the default for every CPC game (every RAGE1 game has a screen and a sprite engine); `games/cpc-hello` removed (#405); merged 9d6341d0
+- [ ] 4.36 Follow-up (found by the epic CI run 50195307401): T-aytrace-02/03 fail on z88dk 2.3, JSP's ticks_crt0 includes 2.4-only CRT pieces; blocks the merge to main (#411)
 - [ ] 4.30 Optional (owner, 2026-12-17): merge the epic into `main` after 4.29, then continue with phase 5
 
 ### Phase 5: CPC 6128 banking (L)
