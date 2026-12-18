@@ -40,12 +40,12 @@ void init_memory(void);
     // (banking.zx128.engine_code_memory_bank and .swap_window) via -D from
     // Makefile-zx128 (#407).
 
-    // B6-3/B6-4: cpc-banked (CPC 6128) — Shape A.  Mirrors
+    // B6-3/B6-4: cpc-banked (CPC 6128), memory map S.  Mirrors
     // banking.cpc-banked.engine_code_memory_bank / .swap_window in
-    // etc/rage1-config.yml (DC1/DC3; banking.md §6).  The swap window is
-    // 0x4000 (not 0xC000 as on ZX), because the CPC screen lives at
-    // 0xC000 and that window cannot be paged.  RAM bank 4 holds the
-    // engine banked-function table and banked code.
+    // etc/rage1-config.yml.  The swap window is 0x4000 (not 0xC000 as on
+    // ZX): the Gate Array's RAM configurations 0xC4-0xC7 page one of the
+    // banks 4-7 in at 0x4000 and leave the rest of the RAM in place.  RAM
+    // bank 4 holds the engine banked-function table and banked code.
     #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
         #ifndef ENGINE_CODE_MEMORY_BANK
             #define ENGINE_CODE_MEMORY_BANK	4
