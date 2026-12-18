@@ -25,17 +25,19 @@
 // byte-for-byte the same the engine expects (declared in interrupts.h /
 // dataset.h / codeset.h); only the placement mechanism differs.
 //
-// (cpc-banked re-introduces an always-mapped page-A home for these — Phase B6;
-// see banking.md §3.5 / §3.5.1.  This file is the cpc-FLAT definition.)
+// (cpc-banked hand-places these in the always-mapped program, at 0x8000-0xFFFF
+// in memory map S: engine/src/cpc-banked/asmdata_cpc_banked.asm.  This file is
+// the cpc-FLAT definition.)
 //
 
 #include "features.h"
 
 // B7 step 9.4: cpc-banked excludes this C body — those 7 swap-active globals
-// MUST live below 0x4000 (page A), so on cpc-banked they are hand-placed in
-// engine/src/cpc-banked/asmdata_cpc_banked.asm instead.  cpc-flat (CPC464,
-// flat 64K, no swap window) keeps the plain-C-BSS definitions here.  A cpc6128
-// build defines BOTH _CPC6128 and _CPC_BANKED, so exclude on _CPC_BANKED.
+// MUST stay mapped outside the 0x4000-0x7FFF window, so on cpc-banked they are
+// hand-placed in engine/src/cpc-banked/asmdata_cpc_banked.asm instead.
+// cpc-flat (CPC464, flat 64K, no swap window) keeps the plain-C-BSS definitions
+// here.  A cpc6128 build defines BOTH _CPC6128 and _CPC_BANKED, so exclude on
+// _CPC_BANKED.
 #if ( defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC6128 ) ) \
     && !defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
 
@@ -67,7 +69,7 @@ uint8_t interrupt_nesting_level;
 
 // CPC IM1 ISR state (engine/src/cpc/rage1_cpc_isr_body.inc).  The divide-by-six
 // frame counter and the 1-bit 50 Hz-body reentrancy guard.  On cpc-banked these
-// are hand-placed below 0x4000 in asmdata_cpc_banked.asm; on cpc-flat (no swap
+// are hand-placed in the program in asmdata_cpc_banked.asm; on cpc-flat (no swap
 // window) they are ordinary BSS, defined here.
 uint8_t cpc_isr_div_counter;
 uint8_t isr_busy;

@@ -32,9 +32,10 @@
 ##   - packs GAME and the bank files into game.dsk; game.cpc is GAME, and
 ##     game.cdt holds GAME and the bank files (tape loading is untested,
 ##     plan task 8.1);
-##   - a game with SUBs (#419, doc/SINGLE-USE-BLOBS.md) boots from the
-##     BASIC loader of cpc-flat instead: on its disc GAME is that loader,
-##     which loads and runs the SUBs, then RUNs the boot stage, MAIN.
+##   - a game with SUBs (#422, doc/SINGLE-USE-BLOBS.md): the boot stage also
+##     loads the SUB files, SUB<n>.BIN on the disc and the tape, after the
+##     bank files, and runs them once the firmware is off, before it moves
+##     the program up.
 ##
 ## What it links (#412): the whole engine, as Makefile-cpc-flat does, with
 ## the banking core (bank switch, datasets, codesets) and the IM 1 handler
@@ -48,7 +49,8 @@
 ## code is in bank 4, as on ZX 128 (plan task 5.9, #413): the banked
 ## functions of etc/rage1-config.yml, called through the trampolines of
 ## rage1/memory.h, and the tracker with its songs.  The test games are
-## games/cpc-banked-test and the cpc6128 build of games/default_jsp.
+## games/cpc-banked-test and the cpc6128 overlays of the ZX test games
+## (all-test-builds-cpc).
 ##
 ################################################################################
 
@@ -131,7 +133,7 @@ DATASET_MAXSIZE		= $(shell echo $$(( $(JSP_CPC_DATA_START) - $(MM_BANKED_DATASET
 # intermediate files of the .zx0 ones)
 .SECONDARY: $(BIN_DATASETS)
 
-# SUBs (#419): the SUB_BINS of Makefile.common, built as on cpc-flat; no
+# SUBs (#422): the SUB_BINS of Makefile.common, built as on ZX 128; no
 # tape blocks
 SUB_TAPS		=
 
@@ -177,7 +179,7 @@ CPC_BANKED_CODE_SRC	= $(BANKED_CODE_ASMSRC_128) \
 # Makefile.common adds it to its own CFLAGS, replaced here
 JSP_REGISTRY_CFLAGS	= $(if $(JSP_REGISTRY_SIZE),-DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE))
 
-# z88dk 2.2/2.3 (the CI image) or 2.4 and later, as in Makefile-cpc-flat
+# z88dk 2.2/2.3 or 2.4 and later, as in Makefile-cpc-flat
 # (#388): 2.2/2.3 name the classic CRT pieces crt0-cpc-banked.asm includes
 # crt/classic/*.asm (CRT_CLASSIC_ASM), 2.4 crt/classic/*.inc; and 2.2/2.3
 # need zsdcc's IX helpers linked first
@@ -205,7 +207,7 @@ BOOT_BANKS_INC		= $(GENERATED_DIR)/boot_banks.inc
 BOOT_BIN		= $(GENERATED_DIR)/boot.bin
 BOOT_FILE		= GAME
 
-.PHONY: build subs loader datasets codesets banked_code banks main boot dsk sub-dsk cpc cdt section-check-cpc compile-test
+.PHONY: build subs loader datasets codesets banked_code banks main boot dsk cpc cdt section-check-cpc compile-test
 
 build:
 	# repository-root files of a previous build: none of them may reach
@@ -221,19 +223,20 @@ build:
 	$(MYMAKE) section-check-cpc
 	$(MYMAKE) boot
 	$(MYMAKE) dsk
-	$(MYMAKE) sub-dsk
 	$(MYMAKE) cpc
 	$(MYMAKE) cdt
 	echo "Build completed SUCCESSFULLY (cpc-banked)"
 
 ##
-## SUBs (#419, doc/SINGLE-USE-BLOBS.md): each built by its own Makefile
-## (game_src/sub_<name>/, target sub_bin), as on cpc-flat.  loadertool
-## checks them (the RAM BASIC leaves free; no COMPRESS, no swap) and writes
-## the BASIC loader of cpc-flat (engine/loader-cpc-flat/loader.bas.in) and
-## the list of SUB files, $(CPC_SUB_LIST); sub-dsk puts them on the disc.
-## A game without SUBs runs neither.
+## SUBs (#422, doc/SINGLE-USE-BLOBS.md): each built by its own Makefile
+## (game_src/sub_<name>/, target sub_bin) and compressed when its
+## SINGLE_USE_BLOB has COMPRESS=1, as on ZX 128.  loadertool checks them
+## and writes the SUB code of the boot stage, $(CPC_BOOT_SUBS_INC), and the
+## list of SUB files, $(CPC_SUB_LIST); boot assembles the boot stage with
+## that code, checks the SUBs against it (loadertool -c) and writes the SUB
+## files, which dsk and cdt pack.  A game without SUBs runs none of it.
 ##
+CPC_BOOT_SUBS_INC	= $(GENERATED_DIR_ASMLOADER)/boot_subs.inc
 CPC_SUB_LIST		= $(GENERATED_DIR_ASMLOADER)/subs.txt
 CPC_SUB_DISC_DIR	= $(GENERATED_DIR)/cpcdisc
 
@@ -244,10 +247,14 @@ sub_%.bin:
 	mv $(GAME_SRC_DIR)/sub_$* $(GENERATED_DIR_SUBS)/sub_$*.src
 	$(MAKE) -s -C $(GENERATED_DIR_SUBS)/sub_$*.src
 	cp $(GENERATED_DIR_SUBS)/sub_$*.src/sub.bin  $(GENERATED_DIR)/sub_$*.bin
+	if ( grep -hiE '^[[:space:]]*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/*.gdata | sed 's://.*$$::' | grep -iE 'NAME=$*([[:space:]]|$$)' | grep -qi 'COMPRESS=1' ) then \
+		echo "Compressing SUB $@ ..." ; \
+		$(ZX0) -f $(GENERATED_DIR)/sub_$*.bin >/dev/null 2>&1 ; \
+	fi
 
 loader:
 	if [ -n "$(SUB_BINS)" ]; then \
-		echo "Creating the BASIC loader for the SUBs..." ; \
+		echo "Creating the SUB code of the boot stage..." ; \
 		./tools/loadertool.pl --platform=cpc-banked -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) || exit 1 ; \
 	fi
 
@@ -327,14 +334,17 @@ $(MAIN_BIN): $(CPC_SRC) $(SDCC_IX_DEP)
 ## The boot stage: the banks to load (banktool's bank files), assembled with
 ## main.bin as its payload, given an AMSDOS header (load and run at
 ## boot_org) as GAME; each bank file gets one too (load at the window), as
-## GAME.B<n>.  GAME must end below load_limit.
+## GAME.B<n>.  GAME must end below load_limit.  A game with SUBs (#422): the
+## boot stage gets their code (-DBOOT_SUBS), loadertool -c checks them
+## against it, and each SUB file gets an AMSDOS header (load at its
+## LOAD_ADDRESS), as $(CPC_SUB_DISC_DIR)/SUB<n>.BIN.
 ##
 boot:
 	echo "Assembling the boot stage (org $(MM_BOOT_ORG); banks: $$(ls $(GENERATED_DIR)/bank_*.bin 2>/dev/null | sed 's/.*bank_//;s/\.bin//' | tr '\n' ' '))..."
 	banks=$$(ls $(GENERATED_DIR)/bank_*.bin 2>/dev/null | sed 's/.*bank_//;s/\.bin//'); \
 	{ echo "boot_banks:"; for n in $$banks; do echo "	defb	$$n"; done; \
 	  echo "	defc	BOOT_NUM_BANKS = $$(echo $$banks | wc -w)"; } > $(BOOT_BANKS_INC)
-	z88dk-z80asm -b -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) -o=$(BOOT_BIN) $(BOOT_SRC)
+	z88dk-z80asm -b -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_BIN) $(BOOT_SRC)
 	end=$$(( $(MM_BOOT_ORG) + $$(stat -c%s $(BOOT_BIN)) )); \
 	if [ $$end -gt $$(( $(MM_LOAD_LIMIT) )) ]; then \
 		printf '** ERROR: GAME ends at $$%04X, past load_limit $$%04X: AMSDOS cannot load it\n' $$end $$(( $(MM_LOAD_LIMIT) )); exit 1; fi; \
@@ -346,36 +356,23 @@ boot:
 		$(APPMAKE) --org $$(( $(BK_SWAP_WINDOW) )) --noext -b $$b -o $(BOOT_FILE).B$$n || exit 1; \
 		echo "  $(BOOT_FILE).B$$n: $$(stat -c%s $$b) bytes"; \
 	done
+	if [ -n "$(SUB_BINS)" ]; then \
+		./tools/loadertool.pl --platform=cpc-banked -i $(GENERATED_DIR) -c $(BOOT_BIN) || exit 1; \
+		rm -rf $(CPC_SUB_DISC_DIR) && mkdir -p $(CPC_SUB_DISC_DIR) || exit 1; \
+		while read name org file bin; do \
+			$(APPMAKE) --org $$org -b $(GENERATED_DIR)/$$bin -o $(CPC_SUB_DISC_DIR)/$$file || exit 1; \
+			echo "  $$file: SUB $$name, $$(stat -c%s $(GENERATED_DIR)/$$bin) bytes loaded at $$org"; \
+		done < $(CPC_SUB_LIST); \
+	fi
 
 ##
-## The disc: GAME (RUN"GAME) and the bank files.
+## The disc: GAME (RUN"GAME), the bank files and the SUB files.
 ##
 dsk:
 	echo "Packaging $(DSK_FILE) (cpc-banked disc image)..."
 	files=""; for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] && files="$$files --add-file $$f"; done; \
+	if [ -n "$(SUB_BINS)" ]; then while read name org file bin; do files="$$files --add-file $(CPC_SUB_DISC_DIR)/$$file"; done < $(CPC_SUB_LIST); fi; \
 	z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file -b $(BOOT_FILE) $$files -o $(DSK_FILE)
-
-# A game with SUBs (#419): the disc holds GAME (the BASIC loader, ASCII),
-# MAIN (the boot stage, the GAME of a game without SUBs: boot.asm loads the
-# bank files by their names, GAME.B<n>, whatever its own), the bank files
-# and the SUBs, SUB<n>.BIN with AMSDOS headers, as loadertool lists them in
-# $(CPC_SUB_LIST).  RUN"GAME. loads and runs the SUBs, then RUNs MAIN.  The
-# .cpc and .cdt images are those of the game without its SUBs.
-sub-dsk:
-	if [ -s $(CPC_SUB_LIST) ]; then \
-		echo "Packaging $(DSK_FILE) with the BASIC loader and the SUBs (cpc-banked)..." ; \
-		rm -rf $(CPC_SUB_DISC_DIR) && mkdir -p $(CPC_SUB_DISC_DIR) && \
-		cp $(GENERATED_DIR_ASMLOADER)/loader.bas $(CPC_SUB_DISC_DIR)/GAME && \
-		cp $(BOOT_FILE) $(CPC_SUB_DISC_DIR)/MAIN && \
-		files="--add-file $(CPC_SUB_DISC_DIR)/MAIN" && \
-		for f in $(BOOT_FILE).B[0-7]; do if [ -e "$$f" ]; then files="$$files --add-file $$f"; fi; done && \
-		while read name org file; do \
-			$(APPMAKE) --org $$org -b $(GENERATED_DIR)/sub_$$name.bin -o $(CPC_SUB_DISC_DIR)/$$file || exit 1 ; \
-			files="$$files --add-file $(CPC_SUB_DISC_DIR)/$$file" ; \
-		done < $(CPC_SUB_LIST) && \
-		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
-			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) ; \
-	fi
 
 # game.cpc: the AMSDOS file GAME itself, which already has its header (as
 # in Makefile-cpc-flat, #392, #397)
@@ -385,7 +382,8 @@ $(CPC_FILE):
 	cp $(BOOT_FILE) $(CPC_FILE)
 
 # game.cdt (2cdt: -n new file, -r the name on tape, #397): GAME, then the
-# bank files; tape loading of a banked game is untested (plan task 8.1)
+# bank files, then the SUB files (#422), in the order the boot stage loads
+# them; tape loading of a banked game is untested (plan task 8.1)
 cdt: $(CDT_FILE)
 
 $(CDT_FILE): $(CPC_FILE)
@@ -393,6 +391,7 @@ $(CDT_FILE): $(CPC_FILE)
 	if command -v 2cdt >/dev/null 2>&1; then \
 		2cdt -n -r $(BOOT_FILE) $(CPC_FILE) $(CDT_FILE) || exit 1; \
 		for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] || continue; 2cdt -r $$f $$f $(CDT_FILE) || exit 1; done; \
+		if [ -n "$(SUB_BINS)" ]; then while read name org file bin; do 2cdt -r $$file $(CPC_SUB_DISC_DIR)/$$file $(CDT_FILE) || exit 1; done < $(CPC_SUB_LIST); fi; \
 	else \
 		echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)"; \
 	fi

@@ -1,0 +1,2 @@
+boot_sub_file_@@SUB_INDEX@@:
+    defm "@@SUB_FILE@@"

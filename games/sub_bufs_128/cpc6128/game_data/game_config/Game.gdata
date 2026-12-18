@@ -28,17 +28,23 @@ BEGIN_GAME_CONFIG
 	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
 
 	// Single Use Blob definitions - Attention! order matters!  On the CPC
-	// the BASIC loader loads them all, runs them in this order, then RUNs
-	// the boot stage, which is loaded over them (doc/SINGLE-USE-BLOBS.md):
-	// a SUB runs where it is loaded, in the RAM BASIC leaves free,
-	// 0x1400-0xA67B (no COMPRESS, no ORG_ADDRESS other than LOAD_ADDRESS)
+	// 6128 the boot stage loads them all after the bank files, switches the
+	// firmware off and runs them in this order, before it moves the program
+	// up to 0x8000 (doc/SINGLE-USE-BLOBS.md, #422): as on ZX 128, a SUB may
+	// be swapped (ORG_ADDRESS other than LOAD_ADDRESS) or compressed
+	// (COMPRESS=1).  Each one's game_src/sub_<name>/Makefile has its
+	// ORG_ADDRESS (ORG)
 
-	// single use blob loaded and run from 0x1400, the lowest address a SUB
-	// may have, in the low memory of map S (the dataset buffer, the stack
-	// and JSP's tables) (game_src/sub_lowmem/Makefile: ORG)
-	SINGLE_USE_BLOB	NAME=lowmem LOAD_ADDRESS=0x1400
+	// single use blob loaded at 0x9000, swapped to 0x1400 and run from
+	// there: the low memory of map S, over the boot stage's payload, which
+	// the swap back restores
+	SINGLE_USE_BLOB	NAME=lowmem LOAD_ADDRESS=0x9000 ORG_ADDRESS=0x1400
 
-	// single use blob loaded and run from 0x8000, where map S's program
-	// starts (game_src/sub_codebuf/Makefile: ORG)
-	SINGLE_USE_BLOB	NAME=codebuf LOAD_ADDRESS=0x8000
+	// single use blob loaded compressed at 0xA000, decompressed to 0x8000,
+	// where the program goes afterwards, and run from there
+	SINGLE_USE_BLOB	NAME=codebuf LOAD_ADDRESS=0xA000 ORG_ADDRESS=0x8000 COMPRESS=1
+
+	// single use blob loaded and run from 0x6000, in the bank window (the
+	// base RAM there: the screen of map S afterwards)
+	SINGLE_USE_BLOB	NAME=window LOAD_ADDRESS=0x6000
 END_GAME_CONFIG

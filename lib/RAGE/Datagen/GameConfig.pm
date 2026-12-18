@@ -211,8 +211,8 @@ sub generate_game_config {
         }
         add_build_feature( $ctx, 'AUDIO_SFX_BACKEND_CPC_SOUND' ) if scalar( keys %effect );
     } elsif ( $platform =~ /^cpc/ ) {
-        # #358: no AY effects on cpc6128 yet (its ISR code placement is
-        # phase 5's): the SOUND events are silent there
+        # #358: no AY effects on cpc6128 yet: the SOUND events are silent
+        # there
         foreach my $event ( sort keys %{$ctx->{game_config}->{'sounds'}} ) {
             push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s ( (void *) 0 )\n", uc( $event ) );
         }

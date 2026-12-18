@@ -38,11 +38,11 @@
 ##     6128. null for platforms with no banking (zx48, cpc-flat).
 ##   bank_select_port, bank_select_base
 ##     The bank switch writes bank_select_base | ( bank & 7 ) to the I/O
-##     port bank_select_port.  Read today by: ZX 128, the engine
-##     (engine/src/00bswitch.c, -D from Makefile-zx128) and the loader
-##     (tools/loadertool.pl); CPC 6128, the loader only (loadertool.pl):
-##     the CPC engine uses the #ifndef fallbacks in 00bswitch.c, the same
-##     values, until Makefile-cpc-banked passes them with -D (#408).
+##     port bank_select_port.  Read by the engine's bank switch
+##     (engine/src/00bswitch.c, with -D from Makefile-zx128 and
+##     Makefile-cpc-banked, #407, #408) and by tools/loadertool.pl; the
+##     CPC 6128 boot stage (engine/loader-cpc-banked/boot.asm) has the CPC
+##     values written in.
 ##     ZX 128: port 0x7FFD, base 0x10 (48K ROM, normal screen, paging
 ##     enabled). CPC 6128: Gate Array port 0x7F00 (B = 0x7F), base 0xC0
 ##     (RAM configuration command): banks 4-7 give configurations
