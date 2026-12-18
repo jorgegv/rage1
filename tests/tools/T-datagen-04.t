@@ -287,4 +287,14 @@ for my $case ( @accepted ) {
     is( $res->{status}, 0, "accepted: $name" ) or diag( $res->{err} );
 }
 
+# a CPC SUB below 0xC000 (cpc-flat #364, cpc-banked #419): loadertool checks
+# its address, datagen accepts it
+for my $platform ( qw( cpc464 cpc6128 ) ) {
+    my $tmp = make_game();
+    edit_file( $tmp, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\t$platform\n\tGFX_BACKEND\tJSP" );
+    gc( $tmp, 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x1400' );
+    my $res = run_datagen( $tmp, platform => $platform );
+    is( $res->{status}, 0, "accepted: SUB below 0xC000 ($platform)" ) or diag( $res->{err} );
+}
+
 done_testing();

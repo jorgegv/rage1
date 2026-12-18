@@ -240,3 +240,30 @@ a game with SUBs boots from a BASIC loader instead:
   its own `game_src/sub_<name>/` (Makefile and source) and its own
   `game_data/game_config/Game.gdata` (the SUB's CPC address), as
   `games/sub_bufs_48` does. Tape (`.cdt`) loading of SUBs is not done yet.
+
+## SUBs on the CPC 6128 (cpc-banked, memory map S, #419)
+
+A cpc6128 game with SUBs boots from the same BASIC loader as on the CPC
+464, which RUNs the boot stage (`engine/loader-cpc-banked/boot.asm`)
+instead of the main binary:
+
+- `tools/loadertool.pl --platform cpc-banked` checks the SUBs and writes
+  the loader and the list of SUB files as for cpc-flat.
+
+- `Makefile-cpc-banked` builds each SUB with its own Makefile and writes
+  the disc: `GAME` (the BASIC loader), `MAIN` (the boot stage, the `GAME`
+  of a game without SUBs), the bank files `GAME.B<n>` and the SUBs,
+  `SUB<n>.BIN`. The `.cpc` and `.cdt` images are those of the game
+  without its SUBs.
+
+- The SUBs run before the boot stage is loaded, with the firmware alive,
+  so the rules of the CPC 464 apply: a SUB runs where it is loaded, in
+  `0x1400-0xA67B` (the low memory of map S and its program space up to
+  `0xA67B`), with no `COMPRESS=1` and no `ORG_ADDRESS` other than
+  `LOAD_ADDRESS`. It cannot be in a bank: the boot stage loads the banks
+  after the SUBs have run. AMSDOS then loads the boot stage over them,
+  which boots the game as it does a game without SUBs.
+
+- `games/sub_bufs_128` has a `cpc6128/` overlay: two SUBs, `lowmem` at
+  `0x1400` and `codebuf` at `0x8000`, each a CPC program that shows its
+  name and waits for a key, as the CPC SUB of `sub_bufs_48`.

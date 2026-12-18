@@ -230,8 +230,10 @@ sub sanity_check_sub_binaries {
     # cpc-flat (#364): the BASIC loader (engine/loader-cpc-flat/loader.bas.in)
     # loads every SUB, runs them, then RUNs the main binary, which is loaded
     # over them: a SUB may use any RAM BASIC leaves free, above the loader
-    # and below HIMEM, and it runs where it is loaded
-    if ( get_zx_target() eq 'cpc-flat' ) {
+    # and below HIMEM, and it runs where it is loaded.  cpc-banked (#419):
+    # the same loader, which RUNs the boot stage MAIN; the SUBs run before
+    # it loads the banks, so the same RAM, and no bank
+    if ( get_zx_target() eq 'cpc-flat' or get_zx_target() eq 'cpc-banked' ) {
         foreach my $sub_name ( sort keys %$bins ) {
             my $sub = $bins->{ $sub_name };
             my $end = $sub->{'load_address'} + $sub->{'size'};
@@ -260,9 +262,10 @@ sub sanity_check_sub_binaries {
     return ( $errors ? undef : 1 );
 }
 
-# cpc-flat (#364): the BASIC loader GAME and the list of SUB files for the
-# disc.  The SUBs are written to the disc as SUB<n>.BIN, n their order in
-# GAME_CONFIG; Makefile-cpc-flat reads the list, one line per SUB:
+# cpc-flat (#364) and cpc-banked (#419): the BASIC loader GAME and the list
+# of SUB files for the disc.  The SUBs are written to the disc as SUB<n>.BIN,
+# n their order in GAME_CONFIG; Makefile-cpc-flat and Makefile-cpc-banked
+# read the list, one line per SUB:
 # "<SUB name> <load address> <file on the disc>"
 sub generate_cpc_flat_basic_loader {
     my ( $sub_bins, $outdir ) = @_;
@@ -629,9 +632,8 @@ sub generate_assembler_loader {
 
     # B7 step 9 (T3-6): cpc-banked loader.  Like cpc-flat (no @@MAIN_SIZE@@:
     # the resident engine is loaded by AMSDOS, not by this loader) but WITH
-    # the per-bank firmware streaming block.  No SUBs at this phase (the B7
-    # smoke game has none; SUBs on cpc-banked are Phase B8 — so the cpc-banked
-    # template carries no @@SUB_*@@ placeholders).
+    # the per-bank firmware streaming block.  The template carries no
+    # @@SUB_*@@ placeholders: SUBs boot from the BASIC loader (#419, below).
     #
     # DC6 (B7 step 9.2b/9.3): MAIN_CODE_START / MAIN_FILE come from
     # etc/rage1-config.yml (banking.cpc-banked.loader), literals as fallbacks.
@@ -664,6 +666,9 @@ sub generate_assembler_loader {
             or die "\n** Error: could not open $asm_loader for writing\n";
         print $asm $tmpl;
         close $asm;
+        # #419: a game with SUBs boots from the cpc-flat BASIC loader, which
+        # RUNs the boot stage (Makefile-cpc-banked, sub-dsk)
+        generate_cpc_flat_basic_loader( $sub_bins, $outdir ) if %$sub_bins;
         return;
     }
 

@@ -13,7 +13,8 @@
 ;;
 ;; This is the disc file GAME: AMSDOS loads it at BOOT_ORG (RUN"GAME), below
 ;; its own RAM at 0xA700, with the main program (org MAIN_ORG, 0x8000) as its
-;; payload, and runs it with the firmware still on.  It:
+;; payload, and runs it with the firmware still on.  (A game with SUBs, #419:
+;; MAIN, RUN by the BASIC loader GAME after the SUBs.)  It:
 ;;   0. restarts the firmware with its ROMs, as z88dk's CPC startup does, so
 ;;      that the CAS calls read the disc, not the tape;
 ;;   1. loads each bank file GAME.B<n> (an AMSDOS file, load address 0x4000)
