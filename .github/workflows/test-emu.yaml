@@ -5,7 +5,7 @@
 # Separate jobs, as in the spike: the games are built in the rage1-z88dk container
 # pinned by digest (the reference files are made from its builds), and run in
 # JNEXT on the ubuntu-24.04 runner host, where the pinned JNEXT .deb installs
-# (the container is Fedora 40, for which there is no JNEXT package). Two
+# (the container is Fedora 45, for which there is no JNEXT package). Two
 # build jobs run in parallel, one per tier, with BUILD_ONLY=1 (#215: one job
 # for both was near its time limit); each passes its tests/results/ to the
 # JNEXT job, which runs both tiers with NOBUILD=1.
