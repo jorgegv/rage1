@@ -342,9 +342,9 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
   `RUN"GAME.` boots every CPC game. Its `.cpc` and `.cdt` hold the program
   only, so the SUBs of a game loaded from tape never run.
 
-`make mem` shows the memory used on the CPC 464 (it has no report for the
-CPC 6128, whose build prints its own figures), and every build ends with a
-check of the link map against the memory map: both are explained in
+`make mem` shows the memory used on the CPC 464 and on the CPC 6128 (there
+also each bank 4-7), and every build ends with a check of the link map
+against the memory map: both are explained in
 [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md). `make run` runs FUSE, so it is ZX
 only.
 
