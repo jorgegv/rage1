@@ -37,6 +37,14 @@
 // The names (lowercase after audio_cpc_sfx_) are the values CPC_SOUND_MAP takes;
 // lib/RAGE/Datagen/GameConfig.pm lists the same names.
 //
+// cpc6128 (#429): this file is banked code, in bank 4 with the tracker
+// (Makefile-cpc-banked), and the effects are there too. Home code calls
+// audio_cpc_sfx_play() and the tick audio_cpc_sfx_tick() through the
+// banked-function trampolines (etc/rage1-config.yml), and SOUND_<EVENT> is the
+// index of the effect in audio_cpc_sfx_table, in the order of GameConfig.pm's
+// list. Neither function enables or disables interrupts: the tick runs in the
+// ISR, and play writes no PSG register.
+//
 
 #include <stdint.h>
 
@@ -59,6 +67,15 @@ const uint8_t audio_cpc_sfx_beep[ 8 ]  = { SFX_PERIOD( 0x0a0 ), SFX_PERIOD( 0x00
 const uint8_t audio_cpc_sfx_nope[ 8 ]  = { SFX_PERIOD( 0x280 ), SFX_PERIOD( 0x018 ),  0, 1, SFX_VOLUME( 14, 3 ), 18 };
 const uint8_t audio_cpc_sfx_alarm[ 8 ] = { SFX_PERIOD( 0x060 ), SFX_PERIOD( 0x008 ),  0, 1, SFX_VOLUME( 14, 0 ), 20 };
 
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+// the effects by index (SOUND_<EVENT>): the order of @cpc_sound_effects in
+// lib/RAGE/Datagen/GameConfig.pm
+static const uint8_t * const audio_cpc_sfx_table[] = {
+    audio_cpc_sfx_shot, audio_cpc_sfx_hit, audio_cpc_sfx_boom, audio_cpc_sfx_jump,
+    audio_cpc_sfx_item, audio_cpc_sfx_beep, audio_cpc_sfx_nope, audio_cpc_sfx_alarm,
+};
+#endif
+
 // state of the effect playing; sfx_frames == 0: none
 static uint16_t sfx_period;
 static int16_t sfx_change;
@@ -70,8 +87,14 @@ static uint8_t sfx_decay_count;
 static uint8_t sfx_frames;
 static uint8_t sfx_active;
 
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+// called through memory_call_banked_function_a16(): no fastcall
+void audio_cpc_sfx_play( uint16_t sfx ) {
+    const uint8_t *fx = audio_cpc_sfx_table[ sfx ];
+#else
 void audio_cpc_sfx_play( void *sfx ) __z88dk_fastcall {
     uint8_t *fx = sfx;
+#endif
     // the ISR tick does nothing while sfx_active is 0: clear it first, set it
     // last (one byte write each), so the tick never sees a half-written effect
     sfx_active = 0;

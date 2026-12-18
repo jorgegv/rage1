@@ -63,8 +63,8 @@
 //
 // The engine calls audio_sfx_beeper_*() unconditionally, and game code
 // audio_sfx_play(). The CPC has no beeper. When the game has SOUND events
-// (BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND, cpc464), SOUND_<EVENT> points to
-// a built-in AY effect and these play it (engine/src/audio_cpc_ay_sfx.c,
+// (BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND), SOUND_<EVENT> names a built-in
+// AY effect and these play it (engine/src/audio_cpc_ay_sfx.c,
 // #358): request and play both start it at once, since it plays from the ISR
 // and does not block. Otherwise they are no-ops.
 ////////////////////////////////////////////////////////////////////////////////
@@ -74,10 +74,19 @@ typedef void *audio_sfx_beeper_t;
 
 #ifdef BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
 
+// On cpc464 SOUND_<EVENT> points to the effect. On cpc6128 (#429) the
+// effects and both functions are banked code in bank 4: SOUND_<EVENT> is the
+// index of the effect (datagen), and the banked-call macros of
+// banked_function_defs.h (memory.h, above) define the two names.
+
 // start an AY effect (one of the audio_cpc_sfx_* tables)
+#ifndef audio_cpc_sfx_play
 void audio_cpc_sfx_play( void *sfx ) __z88dk_fastcall;
+#endif
 // play one frame of it: 50 Hz, from do_periodic_isr_tasks
+#ifndef audio_cpc_sfx_tick
 void audio_cpc_sfx_tick( void );
+#endif
 
 // macros, not static inline functions: no code in every file that includes
 // this header (see audio_zx_beeper.h)

@@ -131,7 +131,7 @@ SUB_TAPS		=
 # cpc-flat's (00asmdata.asm is ZX-only, engine/src/cpc/asmdata_cpc.c
 # compiles to nothing here, rage1_cpc_isr_flat.asm is left out), JSP
 # ($(JSP_CSRC), $(JSP_ASMSRC)), the game's sources and the generated ones
-CPC_BANKED_ENGINE_CSRC	= $(filter-out %/audio_cpc_ay_arkos2.c,$(wildcard $(ENGINE_DIR)/src/*.c)) \
+CPC_BANKED_ENGINE_CSRC	= $(filter-out %/audio_cpc_ay_arkos2.c %/audio_cpc_ay_sfx.c %/audio_cpc_psg.c,$(wildcard $(ENGINE_DIR)/src/*.c)) \
 			  $(wildcard $(ENGINE_DIR)/src/cpc/*.c)
 CPC_BANKED_ENGINE_ASMSRC = $(filter-out %/00asmdata.asm,$(wildcard $(ENGINE_DIR)/src/*.asm)) \
 			  $(filter-out %/rage1_cpc_isr_flat.asm,$(wildcard $(ENGINE_DIR)/src/cpc/*.asm)) \
@@ -149,9 +149,12 @@ CPC_SRC			= $(CSRC) $(ASMSRC)
 # at the window (generated/banked/128/00banked_function_table.asm, first:
 # it sets the org) with the tracker songs and their table (datagen), the
 # helpers of engine/banked_code/128, the platform-neutral banked_code/common
-# sources but the ZX beeper, and the CPC tracker (the Arkos2 bindings and
+# sources but the ZX beeper, the CPC tracker (the Arkos2 bindings and
 # player of engine/src/audio_cpc_ay_arkos2.c, its PSG access, and the
-# Vortex2 bindings).  Linked on its own (--no-crt): it reaches the home data
+# Vortex2 bindings), and the AY effects of the SOUND events
+# (engine/src/audio_cpc_ay_sfx.c, #429).  The PSG access and the effects
+# are left out of the program, as the Arkos2 bindings: nothing there uses
+# them.  Linked on its own (--no-crt): it reaches the home data
 # through main_shared_data (rage1/banked.h), and cannot call home code, JSP
 # included, so it cannot draw: it runs paged in over the screen.
 CPC_BANKED_CODE_SRC	= $(BANKED_CODE_ASMSRC_128) \
@@ -159,6 +162,7 @@ CPC_BANKED_CODE_SRC	= $(BANKED_CODE_ASMSRC_128) \
 			  $(wildcard $(BANKED_CODE_DIR_128)/*.c) \
 			  $(filter-out %/audio_zx_beeper.c,$(wildcard $(BANKED_CODE_DIR_COMMON)/*.c)) \
 			  $(ENGINE_DIR)/src/audio_cpc_ay_arkos2.c \
+			  $(ENGINE_DIR)/src/audio_cpc_ay_sfx.c \
 			  $(ENGINE_DIR)/src/audio_cpc_psg.c \
 			  $(BANKED_CODE_DIR_AUDIO)/audio_zx_ay_vortex2.c
 

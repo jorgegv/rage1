@@ -350,3 +350,13 @@ banked_functions:
   - name: tracker_request_fx
     signature: a16
     build_dependency: BUILD_FEATURE_TRACKER_SOUNDFX
+
+  # the AY effects of the SOUND events on the CPC 6128 (#429): start one
+  # (main context; the argument is the effect's index, SOUND_<EVENT>) and
+  # play one frame of it (the 50 Hz tick, after the music tick).  Only the
+  # CPC defines the feature, and only cpc-banked uses this table
+  - name: audio_cpc_sfx_play
+    signature: a16
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
+  - name: audio_cpc_sfx_tick
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND

@@ -211,11 +211,16 @@ sub generate_game_config {
         }
         add_build_feature( $ctx, 'AUDIO_SFX_BACKEND_CPC_SOUND' ) if scalar( keys %effect );
     } elsif ( $platform =~ /^cpc/ ) {
-        # #358: no AY effects on cpc6128 yet: the SOUND events are silent
-        # there
+        # #429: on cpc6128 the effects are in bank 4 with their code, which
+        # home code reaches through the banked-function trampolines: there
+        # SOUND_<EVENT> is the index of its effect in @cpc_sound_effects,
+        # the order of the engine's table (audio_cpc_sfx_table)
+        my %index = map { $cpc_sound_effects[ $_ ] => $_ } 0 .. $#cpc_sound_effects;
         foreach my $event ( sort keys %{$ctx->{game_config}->{'sounds'}} ) {
-            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s ( (void *) 0 )\n", uc( $event ) );
+            my $fx = cpc_sound_effect( $ctx, $event );
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s ( (void *) %d )\t// %s\n", uc( $event ), $index{ uc( $fx ) }, uc( $fx ) );
         }
+        add_build_feature( $ctx, 'AUDIO_SFX_BACKEND_CPC_SOUND' ) if scalar( keys %{$ctx->{game_config}->{'sounds'}} );
     } else {
         foreach my $effect ( sort keys %{$ctx->{game_config}->{'sounds'}} ) {
             push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s %s\n", uc( $effect ), $ctx->{game_config}->{'sounds'}{ $effect } );
