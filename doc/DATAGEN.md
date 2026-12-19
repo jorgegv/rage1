@@ -788,6 +788,24 @@ END_GAME_CONFIG
   of `1` below (`CPC_PALETTE`, `CPC_COLOR_MAP`, `CPC_PNG_DATA`) apply to
   `1_IMASK` too. `games/default_jsp` uses it on the CPC 464, where `1` does
   not fit (#399).
+  * `2`: mode 2, 640x200 pixels in two colours, 80x25 cells (#430). The
+  BTiles, sprites and font are the ZX 1 bpp cells as they are, as in
+  `1_MONO` (mode 2's byte is the ZX one: 8 pixels, the leftmost in bit 7),
+  in pen 0 the paper and pen 1 the ink of `DEFAULT_BG_ATTR` (with its
+  `BRIGHT`), for the whole screen. A mode 2 pixel is half as wide as it is
+  tall, so ZX art is drawn half as wide as on a ZX: the 32 ZX columns
+  take 32 of the 80 cells (256 of the 640 pixels), and a square on the ZX
+  is a rectangle twice as tall as it is wide. Art drawn for mode 2 (twice
+  as many pixels across for the same width) is the game's own: datagen
+  does not stretch it. `CPC_SCREEN_POSITION` places the 32 columns on the
+  80 (`LEFT=24` centres them), and a CPC-only game can use all 80.
+  `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` are ignored, as in
+  `1_MONO`. JSP's tables take 4,173 bytes more than in `1_MONO`: on the
+  CPC 464 they start, and so does the stack, at `0xA066`, below
+  `load_limit`, so the program must end 256 bytes below it, at `0x9F66`
+  (`doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
+  leave the dataset buffer `0x0100-0x2065`. `games/minimal_jsp_cpc_mode2`
+  uses it.
 
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` only) the CPC firmware colours
   (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.
@@ -827,21 +845,24 @@ END_GAME_CONFIG
 
 * `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
   cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode
-  1. Arguments, both optional, default 0:
+  1 and 80x25 in mode 2 (`CPC_MODE 2`). Arguments, both optional, default 0:
   * `TOP`: the CPC screen row of the game's row 0, 0 or 1
   * `LEFT`: the CPC screen column of the game's column 0, 0 to 8 (4
-  centres a 32-column game)
+  centres a 32-column game); in `CPC_MODE 2` 0 to 48 (24 centres it, #430)
 
   All the game's positions (areas, BTiles, sprites, hotzones...) count from
   that cell, and the rest of the CPC screen up and left of it stays blank.
   The game can use the cells right and below its 32x24, up to the CPC
-  screen's edge: `40 - LEFT` columns and `25 - TOP` rows. The default is
-  the top left corner. A ZX build ignores it.
+  screen's edge: `40 - LEFT` columns (`80 - LEFT` in mode 2) and `25 - TOP`
+  rows. The default is the top left corner. A ZX build ignores it. A value
+  out of range, not a number or an unknown argument fails, naming the
+  `.gdata` file and line; the range is checked against the game's
+  `CPC_MODE` wherever that is in the game config.
 
   On a CPC platform datagen checks that every `*_AREA` (`GAME_AREA`,
   `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`) fits there:
   its `TOP` and `BOTTOM` must be `0` to `24 - TOP` and its `LEFT` and
-  `RIGHT` `0` to `39 - LEFT`, with `TOP` and `LEFT` those of
+  `RIGHT` `0` to `39 - LEFT` (`79 - LEFT` in mode 2), with `TOP` and `LEFT` those of
   `CPC_SCREEN_POSITION` (0 when not given), wherever it is in the game
   config. An area that does not fit, or a value not given or not a number,
   fails, naming the area, its `.gdata` file and line, and the limit. With
@@ -1233,7 +1254,7 @@ Dispatch keys:
 | Platform pattern | Behaviour |
 | --- | --- |
 | `/^zx/`  | Routes to the matching `RAGE::PNGFileUtils` sub (current ZX 48 / ZX 128 behaviour). |
-| `/^cpc/` | `CPC_MODE 1_MONO`, `1` and `1_IMASK`: the same route as ZX, the ZX pixels and attributes; in `1` and `1_IMASK`, `RAGE::AssetBackend` packs them later in the pens of their colours. (`CPC_PNG_DATA` art does not go through this seam.) |
+| `/^cpc/` | `CPC_MODE 1_MONO`, `1`, `1_IMASK` and `2`: the same route as ZX, the ZX pixels and attributes; in `1` and `1_IMASK`, `RAGE::AssetBackend` packs them later in the pens of their colours. (`CPC_PNG_DATA` art does not go through this seam.) |
 | default  | Hard error: `die "Unknown platform '<name>' in dispatch_png_asset_handling"`. |
 
 Architectural convention (R10, 2026-06-06): **CPC asset conversion is

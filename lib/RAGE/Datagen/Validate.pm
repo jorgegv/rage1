@@ -31,7 +31,7 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature );
+use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode );
 use RAGE::Datagen::Util qw( optional_hex_decode );
 use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 
@@ -257,17 +257,36 @@ sub check_game_config_is_valid {
         }
     }
 
+    # CPC_SCREEN_POSITION (#347), on every platform: the 32x24 ZX screen
+    # must fit in the cells of the game's CPC_MODE, 40x25 in mode 1 and
+    # 80x25 in mode 2 (#430): TOP 0..1, LEFT 0..8 or 0..48.  Checked here
+    # and not where it is read, because CPC_MODE may come after it
+    my $cpc_cols = ( cpc_mode( $ctx ) eq '2' ) ? 80 : 40;
+    {
+        my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
+        my %max = ( top => 25 - 24, left => $cpc_cols - 32 );
+        foreach my $k ( sort keys %$pos ) {
+            if ( defined( $pos->{ $k } ) and $pos->{ $k } =~ /^\d+$/ and $pos->{ $k } <= $max{ $k } ) {
+                $pos->{ $k } += 0;
+                next;
+            }
+            warn sprintf( "CPC_SCREEN_POSITION: %s: %s must be 0..%d\n", $ctx->{cpc_screen_position_location}, uc( $k ), $max{ $k } );
+            $errors++;
+            $pos->{ $k } = 0;   # for the *_AREA check below
+        }
+    }
+
     # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
     # cells, rows 0..23 and columns 0..31; on a CPC platform the cells count
     # from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row 0,
-    # column 0 when not given), so mode 1's 40x25 cells from there: rows
-    # 0..24-TOP, columns 0..39-LEFT
+    # column 0 when not given), so the mode's 40x25 or 80x25 cells from
+    # there: rows 0..24-TOP, columns 0..39-LEFT or 0..79-LEFT
     {
         my ( $screen, $rows, $cols ) = ( 'ZX screen', 24, 32 );
         if ( $is_cpc ) {
             my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
             my ( $top, $left ) = ( $pos->{'top'} // 0, $pos->{'left'} // 0 );
-            ( $screen, $rows, $cols ) = ( "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left", 25 - $top, 40 - $left );
+            ( $screen, $rows, $cols ) = ( "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left", 25 - $top, $cpc_cols - $left );
         }
         my %max = ( top => $rows - 1, bottom => $rows - 1, left => $cols - 1, right => $cols - 1 );
         foreach my $area ( qw( game_area lives_area inventory_area debug_area title_area ) ) {

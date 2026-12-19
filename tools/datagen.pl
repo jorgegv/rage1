@@ -182,7 +182,7 @@ my $ctx = RAGE::Datagen::Context->new(
 
 # Task 5: per-platform asset-generation backend (memoised). ZX is the default /
 # first backend (byte-identical to the pre-refactor output); CPC platforms get
-# the one of their CPC_MODE (1_MONO: the ZX one; 1: the mode 1 one, with the
+# the one of their CPC_MODE (1_MONO and 2, #430: the ZX one; 1: the mode 1 one, with the
 # game's colours, #352). Selected from the PLATFORM build features.  First
 # called when the BTiles are generated, after every .gdata file (overlays
 # included) is read, so CPC_MODE and the colours are final.

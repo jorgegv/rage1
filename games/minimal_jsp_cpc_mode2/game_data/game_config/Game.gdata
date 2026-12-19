@@ -1,0 +1,32 @@
+// games/minimal_jsp as a CPC 464 game in CPC_MODE 2, 80x25 cells in 2
+// colours (#430): the same map, hero, sprites and BTile, the ZX 1 bpp art
+// as it is.  Mode 2 has 640 pixels of 8 to a byte, so the 32 ZX columns
+// take 32 of the 80 cells, each ZX pixel half as wide as on a ZX (the 2:1
+// pixel aspect of mode 2); LEFT=24 centres them.  The screen title
+// (TITLE_AREA, row 22) shows the ROM font in mode 2, and an obstacle in row
+// 21 checks the tile type map past its 256th byte.  Its cpc6128/ overlay
+// builds it for the CPC 6128 (build-minimal_jsp_cpc_mode2-cpc6128)
+
+BEGIN_GAME_CONFIG
+	NAME		MinimalGame
+	PLATFORM	cpc464
+	CPC_MODE	2
+	// the 32 ZX columns centred on the 80 of the CPC mode 2 screen
+	CPC_SCREEN_POSITION	LEFT=24
+	GFX_BACKEND	JSP
+	SCREEN		INITIAL=Screen01
+	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
+	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
+	TITLE_AREA	TOP=22 LEFT=1 BOTTOM=22 RIGHT=30
+	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+END_GAME_CONFIG
