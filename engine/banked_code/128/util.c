@@ -16,6 +16,20 @@
 
 #include "rage1/banked.h"
 
+// the banked copies of engine/src/util.c: the CPC (banked code in bank 4 on
+// cpc-banked, #413) has 16-bit pixel coordinates
+#ifdef RAGE1_FEATURE_WIDE_POSITION_COORDS
+
+uint8_t pixel_to_cell_coord( pos_int_t a ) __z88dk_fastcall {
+    return (uint8_t)( a >> 3 );
+}
+
+pos_int_t cell_to_pixel_coord( uint8_t a ) __z88dk_fastcall {
+    return (pos_int_t)( a << 3 );
+}
+
+#else
+
 uint8_t pixel_to_cell_coord( uint8_t a ) __z88dk_fastcall {
     return a >> 3;
 }
@@ -24,4 +38,6 @@ uint8_t pixel_to_cell_coord( uint8_t a ) __z88dk_fastcall {
 int16_t cell_to_pixel_coord( uint8_t a ) __z88dk_fastcall {
     return (int16_t) a << 3;
 }
+
+#endif // RAGE1_FEATURE_WIDE_POSITION_COORDS
 

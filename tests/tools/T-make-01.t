@@ -4,8 +4,8 @@
 # The sub_%.tap rule of Makefile-zx128 packages a SUB's .bin.zx0 when the SUB
 # has COMPRESS=1 and its .bin otherwise; it decides by grepping the game's
 # SINGLE_USE_BLOB lines.  The rule runs here on its own, in a temporary
-# directory laid out like the repository during a build (Makefile-zx128 and
-# Makefile.common linked from the repository, build/game_data/game_config/
+# directory laid out like the repository during a build (Makefile-zx128,
+# Makefile.common and etc/ linked from the repository, build/game_data/game_config/
 # Game.gdata, build/generated/sub_<name>.bin and .bin.zx0 with different
 # contents), and the data of the one-block TAP it makes must be the right
 # file (the asm loader, made by loadertool from the parsed gdata, loads the
@@ -51,7 +51,8 @@ sub write_file {
 }
 
 my $tmp = tempdir( 'make-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-symlink( "$root/$_", "$tmp/$_" ) or die "symlink $_: $!\n" for qw( Makefile-zx128 Makefile.common );
+# etc/: Makefile-zx128 reads its banking values from etc/rage1-config.yml (#407)
+symlink( "$root/$_", "$tmp/$_" ) or die "symlink $_: $!\n" for qw( Makefile-zx128 Makefile.common etc );
 make_path( "$tmp/build/game_data/game_config", "$tmp/build/generated" );
 write_file( "$tmp/build/game_data/game_config/Game.gdata", <<'END' );
 BEGIN_GAME_CONFIG

@@ -521,9 +521,15 @@ generalised `PATCH_*` directives for the other top-level sections
   that adds a `BEGIN_CPC_COLOR_MAP` block without restating the rest
   of the shared config).
 - `PATCH_BTILE  NAME=<name>` — enters `BTILE` state on the named BTile
-  (must already be loaded). Frame-list directives append; scalar
-  directives replace by key.
-- `PATCH_SPRITE NAME=<name>` — same shape for sprites.
+  (must already be loaded). The BTile is then compiled again, so the
+  output is that of the original block with the patch's lines written
+  instead of the ones they replace: a scalar directive (`ROWS`, `FRAMES`...)
+  replaces its value; the lines of a list directive (`PIXELS`, `ATTR`,
+  `CPC_PNG_DATA`) replace all the original's lines of it; `PNG_DATA`
+  replaces the pixels and the attributes (`ATTR` too); a `SEQUENCE`
+  replaces the original sequence of its `NAME`, or adds one.
+- `PATCH_SPRITE NAME=<name>` — same shape for sprites: `PIXELS` and
+  `PNG_DATA` replace the pixels, `MASK` and `PNG_MASK` the mask.
 - `PATCH_HERO   NAME=<name>` — same shape for the loaded hero.
 
 All four die with a clear "name not found" (or "not loaded yet") error
@@ -711,8 +717,7 @@ END_GAME_CONFIG
 * `PLATFORM`: the machine the game is built for: `zx48` or `zx128` (ZX
   Spectrum 48K or 128K; `zx128` includes automatic memory banking of
   assets), `cpc464` (Amstrad CPC 464, 64K, no banking; the same build boots
-  on a 6128) or `cpc6128` (CPC 6128 with banking: not supported yet, `make build`
-  stops on it; only RAGE1's test builds use it, with `make build-cpc6128`). Any other value
+  on a 6128) or `cpc6128` (CPC 6128 with banking, memory map S, #413). Any other value
   is an error. `make build` builds the
   platform of the first `PLATFORM` line in `game_data/game_config/*.gdata`;
   `make build PLATFORM=<platform>` builds another one, if the game has an
@@ -965,26 +970,29 @@ END_GAME_CONFIG
   END_GAME_CONFIG
   ```
 
-  On the CPC, `SOUND_<EVENT>` is a pointer to the effect, and the engine's
-  `audio_sfx_beeper_request()` / `audio_sfx_play()` (the `PLAY_SOUND`
-  flow action, game code) play it on AY channel C, from the 50 Hz
-  interrupt: unlike the beeper, it does not stop the game while it plays,
+  On `cpc464`, `SOUND_<EVENT>` is a pointer to the effect; on `cpc6128`
+  the effects and their code are in bank 4, with the tracker (#429), and
+  `SOUND_<EVENT>` is the number of the effect, its place in the list above
+  from 0. The engine's `audio_sfx_beeper_request()` / `audio_sfx_play()`
+  (the `PLAY_SOUND` flow action, game code) play it on AY channel C, from
+  the 50 Hz interrupt: unlike the beeper, it does not stop the game while it plays,
   and a new effect cuts the one playing. With tracker music, the effect
   takes channel C (and the noise generator, if it uses noise) while it
   plays. Game code that calls z88dk's `bit_beepfx()` directly does not build
   for the CPC: call `audio_sfx_play()` instead (`audio_sfx_beeper_play()`,
   its old name, still works). A `CPC_SOUND_MAP` entry
   for an event with no `SOUND`, or an effect that is not one of the above,
-  is an error (on ZX too). On `cpc6128` the `SOUND` events are silent for
-  now.
+  is an error (on ZX too).
 
 * `GAME_FUNCTION`: defines a special game function. These
   functions must be included in sources under `game_src` directory. All
   these functions take and return no arguments, and must work over the
   global `game_state` variable. Arguments:
   * `TYPE`: the type of function. Possible values:
-    * `MENU`: the main menu, must end with the correct controller selected.
-      It can also be used to redefine the default keys QAOP-SP (see the
+    * `MENU`: the main menu, must end with the correct controller selected
+      (the game starts with `CTRL_TYPE_KEYBOARD` selected, on ZX and CPC,
+      so a game with no menu, or a menu that selects nothing, plays with
+      the keyboard). It can also be used to redefine the default keys QAOP-SP (see the
       menu function in the example game `default`). To capture a raw key
       scancode in a custom redefine flow, call the input HAL helper
       `input_capture_scancode()` (declared in `rage1/input.h`); it blocks
@@ -1025,7 +1033,10 @@ END_GAME_CONFIG
   * `CODESET`: (optional) the codeset where the function must reside. If not
     specified, or we are compiling for 48K model or for `cpc464` (no banks,
     #365), all GAME_FUNCTIONs will go into lowmem area.  The value must be `home` or a valid CODESET number;
-    any other value is an error
+    any other value is an error.  On `cpc6128` the valid numbers are 0 to 2,
+    in the banks 5, 6 and 7 (`banking.cpc-banked.codeset_valid_banks` in
+    `etc/rage1-config.yml`), and a codeset function must not draw: see
+    "CODESETs on the CPC 6128" in [CODESET-DESIGN.md](CODESET-DESIGN.md)
 
 * `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`:
 definitions for the different screen areas used by the game.  All of then
@@ -1103,9 +1114,11 @@ including different data pieces.  Arguments:
   AY interface on the same ports as the 128K's internal AY (0xFFFD and
   0xBFFD).  On 128K the player and the songs are in banked memory; on 48K
   they are resident, in the main binary, so they take that much less free
-  memory (`make mem` shows it).  On the Amstrad CPC (`cpc464`) both trackers
-  play on the CPC's AY, which is driven through the 8255 PPI (Vortex2 since
-  #360).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
+  memory (`make mem` shows it).  On the Amstrad CPC (`cpc464` and
+  `cpc6128`) both trackers play on the CPC's AY, which is driven through
+  the 8255 PPI (Vortex2 since #360): on `cpc464` the player and the songs
+  are resident, as on 48K; on `cpc6128` they are in bank 4, as on 128K
+  (#413, #414).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
   player uses note periods for the CPC's clock (see `TRACKER_SONG`); the
   Vortex2 player scales its note table for that clock when it starts a song
   (#385), so Vortex2 songs also play at the ZX pitch; it writes the noise

@@ -12,17 +12,17 @@
 ;;
 ;; The handler code itself is shared with cpc-flat in
 ;; engine/src/cpc/rage1_cpc_isr_body.inc (full design rationale there and in
-;; doc/obsolete/multiplatform-plan/cpc-interrupts.md).  This wrapper only fixes its
-;; PLACEMENT for cpc-banked: it puts the handler (and so its whole IRQ path) in
-;; the `code_crt_common` section, which the cpc-banked custom linker map
-;; (mmap-cpc-banked.inc) orders EARLY in SECTION CODE — landing below 0x4000
-;; (page A, always mapped).  That is mandatory here: a tick may fire while a
-;; dataset bank is paged into the 0x4000-0x7FFF Gate-Array swap window, so the
-;; handler must stay mapped (interrupts stay live across dataset_activate's
-;; decompress).  The ISR state (_cpc_isr_div_counter, _isr_busy) is likewise
+;; doc/obsolete/multiplatform-plan/cpc-interrupts.md).  This wrapper puts it
+;; in the `code_crt_common` section of the program.  In memory map S (#408)
+;; the whole program is at 0x8000-0xFFFF, always mapped: a tick may fire while
+;; a dataset or codeset bank is paged into the 0x4000-0x7FFF Gate-Array swap
+;; window (interrupts stay live across dataset_activate's decompress), and the
+;; handler and its whole IRQ path stay mapped.  The build check
+;; (tools/check-cpc-banked-map.sh) fails if anything links in the window.  The
+;; ISR state (_cpc_isr_div_counter, _isr_busy) is likewise
 ;; hand-placed in code_crt_common by asmdata_cpc_banked.asm.  cpc-banked-ONLY
 ;; (engine/src/cpc-banked/*.asm; the cpc-flat wrapper rage1_cpc_isr_flat.asm is
-;; filtered OUT of this build in Makefile-cpc-banked).
+;; not in the link set of Makefile-cpc-banked).
 
     section     code_crt_common
 

@@ -115,6 +115,54 @@ function can set a flag (e.g. in `game_state.loop_flags`) for home code to
 act on, as suggested in "Design of engine code migration to CODESET 0"
 below.
 
+## CODESETs on the CPC 6128 (memory map S)
+
+On the CPC 6128 (`PLATFORM cpc6128`, memory map S, see
+[CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md)) CODESETs work as on the ZX 128,
+with other addresses:
+
+- CODESET N is at the start of bank `codeset_valid_banks[N]` of
+  `banking.cpc-banked` in `etc/rage1-config.yml`: banks 5, 6 and 7, so up
+  to three CODESETs.  Bank 4 holds the engine's banked code.  banktool may
+  put datasets after a CODESET in its bank.
+
+- The bank window is `0x4000-0x7FFF` (`codeset_assets_base`), not
+  `0xC000`: a CODESET is linked at `0x4000` and its `codeset_assets_s` is
+  there.
+
+- **The window is also the screen, so a CODESET must not draw.**  While a
+  CODESET runs its bank is paged in over the screen: the video still shows
+  the screen, but a write to `0x4000-0x7FFF` goes into the CODESET's own
+  bank and overwrites its code or data.  JSP cannot be called from a
+  CODESET (it is not linked into it), and no home function that draws (the
+  gfx, sprite and btile functions, which end in JSP) may be called through
+  a pointer from one.  Display work stays in home code, as on the ZX.
+
+- **The rest of the memory stays mapped.**  The whole program
+  (`0x8000-0xFFFF`: code, data, bss, the z88dk runtime) and
+  `0x0040-0x3FFF` (the stack, the dataset buffer, JSP's tables) are never
+  paged out.  So a home function reached through a pointer may use any
+  home code and data, as long as it does not draw: the ZX rule "below
+  0xC000" does not apply.  The engine's banked functions can be called that
+  way too: their trampolines (`memory_call_banked_function*`,
+  `rage1/memory.h`) page bank 4 in over the CODESET's bank, and the
+  CODESET's bank back when the function returns.
+
+- **Interrupts run while a CODESET is paged in.**  The interrupt handler is
+  in the program and its stack in low memory; its music tick calls the
+  tracker in bank 4 through a trampoline, which pages the CODESET's bank
+  back in before the handler returns.
+
+- A CODESET function is called as on the ZX: by the engine for a game
+  function (`USER_GAME_INIT`, ...), and by game code, a flow rule's custom
+  function included, with its `CALL_CODESET_FUNCTION_*()` macro.
+
+`games/cpc-banked-test` checks all of this on an emulated 6128 (tier C,
+`C-cpc-banked-test-cpc6128-start`): one CODESET in each of the banks 5, 6
+and 7; one calls home code, one calls a bank-4 function through its
+trampoline, and one, the `USER_GAME_INIT` function, waits with its bank
+paged in while the music tick pages bank 4 in and out (#418).
+
 ## Data structures and memory layout
 
 - A CODESET owns a memory bank. Banks dedicated to CODESETs cannot be used

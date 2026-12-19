@@ -184,7 +184,7 @@ sub create_dataset_dependencies {
 # doc/obsolete/multiplatform-plan/audio.md). CPC has only the AY backend (no
 # beeper). Both trackers, Arkos2 and Vortex2 (#360), play on the CPC AY.
 #
-#   PLATFORM cpc464 + TRACKER            -> MUSIC: CPC_AY
+#   PLATFORM cpc464 or cpc6128 + TRACKER -> MUSIC: CPC_AY
 #                                          (+ CPC_AY SFX if FX_CHANNEL set)
 #
 # The always-present beeper-SFX compat shims that satisfy the engine's
@@ -197,7 +197,8 @@ sub create_dataset_dependencies {
 # calls this directly so the AU4-3 macros are emitted on minimal CPC games too.
 sub derive_cpc_audio_backend_features {
     my $ctx = shift;
-    if ( defined( $ctx->{conditional_build_features}{ 'PLATFORM_CPC464' } ) and
+    if ( ( defined( $ctx->{conditional_build_features}{ 'PLATFORM_CPC464' } ) or
+           defined( $ctx->{conditional_build_features}{ 'PLATFORM_CPC6128' } ) ) and
          defined( $ctx->{conditional_build_features}{ 'TRACKER' } ) ) {
         # Music backend: AY music on CPC whenever a TRACKER is configured.
         add_build_feature( $ctx, 'AUDIO_MUSIC_BACKEND_CPC_AY' );

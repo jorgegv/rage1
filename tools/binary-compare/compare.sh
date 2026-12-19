@@ -1,7 +1,10 @@
 #!/bin/bash
 # compare.sh <refdir> <treedir> (#334, used by binary-compare.sh): compare two
 # build-collect.sh outputs of one game.  Prints, ref -> tree:
-#   binaries        every .bin/.tap: SAME, DIFF (sizes), ONLY-REF, ONLY-TREE
+#   binaries        every .bin (any case), .tap, .dsk, .cpc, .cdt (#410: the CPC
+#                   outputs too), and the CPC disc files without an
+#                   extension, GAME, MAIN and GAME.B<n> (#428):
+#                   SAME, DIFF (sizes), ONLY-REF, ONLY-TREE
 #   map sizes       every __<section>_size constant that changed, per map
 #   object sections size + content hash of every non-empty section of every .o
 #                   (relocation holes are zero in a .o, so layout shifts do not
@@ -19,8 +22,9 @@ RENAMES=( 'common/beeper\.=common/audio_zx_beeper.' '128/tracker\.=128/audio_zx_
 ren() { local a=(); for r in "${RENAMES[@]}"; do a+=( -e "s#${r%%=*}#${r#*=}#" ); done; sed "${a[@]}"; }
 nrm() { ren | sed -E 's/_10000_[0-9]+/_10000_N/g' | sort; }
 echo "######## $( basename "$R" )   (ref $( cat "$R/rc" ), tree $( cat "$T/rc" ))"
-echo "== binaries (.bin/.tap)"
-bins() { ( cd "$1/tree" && find . -type f \( -name '*.bin' -o -name '*.tap' \) | sort ); }
+echo "== binaries (.bin/.tap/.dsk/.cpc/.cdt, GAME, MAIN, GAME.B<n>)"
+bins() { ( cd "$1/tree" && find . -type f \( -iname '*.bin' -o -name '*.tap' -o -name '*.dsk' -o -name '*.cpc' -o -name '*.cdt' \
+    -o -name GAME -o -name MAIN -o -name 'GAME.B[0-9]*' \) | sort ); }
 bins "$R" | while read -r f; do
     g=$( echo "$f" | ren )
     [ -f "$T/tree/$g" ] || { echo "ONLY-REF $f"; continue; }

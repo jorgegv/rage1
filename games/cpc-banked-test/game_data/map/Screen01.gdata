@@ -1,9 +1,13 @@
-// Home screen (dataset 0) — the INITIAL screen the engine boots into.
+// The INITIAL screen, in DATASET 0.  The hero starts left of the exit, a
+// hotzone at the right edge (marked with a Live) that warps it to Screen02
+// (game_data/flow/Screen01.gdata).
 BEGIN_SCREEN
 	NAME		Screen01
 	DATASET		0
 
-	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	HERO		STARTUP_XPOS=184 STARTUP_YPOS=96
 	DECORATION	NAME=Test    BTILE=Live ROW=16 COL=18 ACTIVE=1
+	DECORATION	NAME=Exit    BTILE=Live ROW=13 COL=29 ACTIVE=1
+	HOTZONE		NAME=ToScreen02	ROW=11 COL=29 WIDTH=2 HEIGHT=5 ACTIVE=1
 
 END_SCREEN

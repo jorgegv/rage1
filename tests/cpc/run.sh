@@ -15,13 +15,17 @@
 # Runs the scenarios under tests/cpc/<game>-<platform>-<scenario>/ (test ID
 # C-<game>-<platform>-<scenario>).  Each is built as shipped (RAGE1_DEBUG
 # forced off) in the shared build/ with "make build target_game=<GAME>
-# PLATFORM=<PLATFORM> [MAKEVARS]", booted from its game.dsk in Caprice32
-# (tests/lib/cap32.sh: RUN"GAME., then FRAMES emulated frames) and its
+# PLATFORM=<PLATFORM> [MAKEVARS]" (or TARGET instead of build), booted from
+# its game.dsk in Caprice32 (tests/lib/cap32.sh: RUN"GAME., then FRAMES
+# emulated frames, on a CPC 464, or a 6128 for cpc6128) and its
 # screen compared with the reference (tests/lib/cpcscr.pl).  test.conf keys
 # (tests/lib/testlib.sh, tl_conf_load):
 #
 #   GAME=games/<name>   the game
-#   PLATFORM=<name>     the CPC platform it is built for (cpc464)
+#   PLATFORM=<name>     the CPC platform it is built for: cpc464 (run on a
+#                       CPC 464) or cpc6128 (run on a CPC 6128, #408)
+#   TARGET=<target>     optional: the make target that builds it (default
+#                       build)
 #   MAKEVARS="..."      optional: more make variables for the build, e.g.
 #                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
@@ -37,6 +41,19 @@
 #   FIRMWARE=1          the snapshot is taken while code run by the BASIC
 #                       loader still runs, with the firmware (a SUB, #364):
 #                       <ID> does not check that both ROMs are off
+#   PSG_FRAMES=N        optional (#427): a second run of the same disc with
+#                       the same KEYS, its snapshot N frames after RUN"GAME.
+#                       (N > FRAMES), in <out>/psg/; the case <ID>.psg (list
+#                       it in CASES) passes if the PSG's tone, noise, volume
+#                       and envelope registers (R0-R6, R8-R13: not the mixer
+#                       R7 nor the I/O ports R14-R15, SNA offset 0x5B) differ
+#                       between the two snapshots: the music plays
+#   PSG_REGS="..."      optional (#429): the case <ID>.psgregs (list it in
+#                       CASES) passes if each PSG register in the snapshot
+#                       (SNA offset 0x5B: R0-R15) is in its range; entries
+#                       R<n>[&<mask>]=<min>[-<max>], decimal, e.g. R10=1-15
+#                       or R7&4=0 (a sound effect playing, on a game without
+#                       music)
 #
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
 # the snapshot), for people reviewing a reference: nothing compares it.
@@ -44,7 +61,7 @@
 # MAKEVARS of the one before it reuses that one's disc image instead of
 # building again.
 # Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
-# run.sna, got.cpcscr, shot.png, cap32.log).
+# run.sna, got.cpcscr, shot.png, cap32.log; psg/ for PSG_FRAMES).
 #
 # Environment:
 #   ONLY=C-x,C-y   run only these tests
@@ -64,6 +81,28 @@ TESTS=tests/cpc
 RESULTS=tests/results/cpc
 ONLY=${ONLY:-}
 UPDATE_REFS=${UPDATE_REFS:-0}
+
+# the PSG registers R0-R6 and R8-R13 of a snapshot (SNA offset 0x5B: R0-R15),
+# for PSG_FRAMES
+psg_regs() { od -An -tu1 -j91 -N14 "$1" | awk '{ $8 = ""; print }'; }
+
+# psg_check <sna> <entry>...: the PSG_REGS check of a snapshot; prints what
+# is wrong and fails
+psg_check() {
+    local sna=$1 e n mask lo hi v bad=""
+    shift
+    for e in "$@"; do
+        if ! [[ "$e" =~ ^R([0-9]+)(\&([0-9]+))?=([0-9]+)(-([0-9]+))?$ ]] || [ "${BASH_REMATCH[1]}" -gt 15 ]; then
+            echo "bad PSG_REGS entry '$e'"; return 1
+        fi
+        n=${BASH_REMATCH[1]}; mask=${BASH_REMATCH[3]:-255}; lo=${BASH_REMATCH[4]}; hi=${BASH_REMATCH[6]:-$lo}
+        v=$(od -An -tu1 -j$((91 + n)) -N1 "$sna" | tr -d ' ')
+        [ -n "$v" ] || { echo "cannot read R$n from $sna"; return 1; }
+        v=$(( v & mask ))
+        [ "$v" -ge "$lo" ] && [ "$v" -le "$hi" ] || bad="$bad R$n${BASH_REMATCH[2]}=$v (expected $lo-$hi)"
+    done
+    [ -z "$bad" ] || { echo "PSG registers out of range:$bad"; return 1; }
+}
 
 rc=0
 n=0
@@ -94,7 +133,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -104,13 +143,15 @@ for dir in "$TESTS"/*/; do
 
     # consecutive scenarios of one game, platform and MAKEVARS share its
     # build: the disc image of the first is reused
-    key="$GAME|$PLATFORM|${MAKEVARS-}"
+    key="$GAME|$PLATFORM|${MAKEVARS-}|${TARGET-}"
+    model=0
+    [ "$PLATFORM" != cpc6128 ] || model=2
     built_ok=0
     if [ "$key" = "$built" ] && cp "$built_dsk" "$out/game.dsk"; then
         echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dsk" >"$out/build.log"
         built_ok=1
     elif ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
-            make -s RAGE1_DEBUG= build target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
+            make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
     elif ! cp game.dsk "$out/game.dsk"; then
         echo "CASE $id FAIL the build left no game.dsk" >>"$cases"
@@ -121,7 +162,7 @@ for dir in "$TESTS"/*/; do
 
     if [ "$built_ok" = 0 ]; then
         :
-    elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
+    elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
         echo "CASE $id FAIL Caprice32 run failed: $(tr '\n' ' ' <"$out/cap32.err")" >>"$cases"
     elif ! perl tests/lib/cpcscr.pl "$out/run.sna" "$out/got.cpcscr" 2>"$out/cpcscr.err"; then
         echo "CASE $id FAIL cannot read the snapshot: $(tr '\n' ' ' <"$out/cpcscr.err")" >>"$cases"
@@ -152,6 +193,29 @@ for dir in "$TESTS"/*/; do
         else
             echo "CASE $id.scr FAIL $(printf '%s' "$diff" | tr '\n' ' ')"
         fi >>"$cases"
+        if [ -n "${PSG_FRAMES-}" ]; then
+            if ! [[ "$PSG_FRAMES" =~ ^[0-9]+$ ]] || [ "$PSG_FRAMES" -le "$FRAMES" ]; then
+                echo "CASE $id.psg FAIL PSG_FRAMES must be a number above FRAMES ($FRAMES): '$PSG_FRAMES'"
+            elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out/psg" --frames "$PSG_FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/psg.err" 2>&1; then
+                echo "CASE $id.psg FAIL the second Caprice32 run failed: $(tr '\n' ' ' <"$out/psg.err")"
+            else
+                regs=$(psg_regs "$out/run.sna")
+                regs2=$(psg_regs "$out/psg/run.sna")
+                if [ -n "$regs" ] && [ "$regs" != "$regs2" ]; then
+                    echo "CASE $id.psg PASS"
+                else
+                    echo "CASE $id.psg FAIL the PSG registers R0-R6, R8-R13 are the same at frames $FRAMES and $PSG_FRAMES ($regs): no music"
+                fi
+            fi >>"$cases"
+        fi
+        if [ -n "${PSG_REGS-}" ]; then
+            # shellcheck disable=SC2086 # the entries, one word each
+            if msg=$(psg_check "$out/run.sna" $PSG_REGS); then
+                echo "CASE $id.psgregs PASS"
+            else
+                echo "CASE $id.psgregs FAIL $msg"
+            fi >>"$cases"
+        fi
     fi
     tl_account "" "" - "$out" "$cases"
 done

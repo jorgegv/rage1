@@ -79,7 +79,7 @@ DATASET_MAXSIZE		= $(shell grep BUILD_MAX_DATASET_SIZE $(GENERATED_DIR)/game_dat
 # Codeset sources and binaries
 CODESET_DIRS		= $(wildcard $(GENERATED_DIR_CODESETS)/codeset_*.src)
 BIN_CODESETS		= $(CODESET_DIRS:.src=.bin)
-CODESET_MAXSIZE		= 16384
+CODESET_MAXSIZE		= $(BANK_SIZE)
 
 # Banked code binary
 BANKED_CODE_DIR			= $(ENGINE_DIR)/banked_code
@@ -110,7 +110,7 @@ BANKED_CODE_CSRC_CPC_BANKED	= $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.c 
 BANKED_CODE_SRC_CPC_BANKED	= $(BANKED_CODE_ASMSRC_CPC_BANKED) $(BANKED_CODE_CSRC_CPC_BANKED)
 BANKED_CODE_OBJS_CPC_BANKED	= $(BANKED_CODE_ASMSRC_CPC_BANKED:.asm=.o) $(BANKED_CODE_CSRC_CPC_BANKED:.c=.o)
 BIN_BANKED_CODE			= $(BANKED_CODE_DIR)/banked_code.bin
-BANK_MAXSIZE			= 16384
+BANK_MAXSIZE			= $(BANK_SIZE)
 BANKED_RESERVED_BANK		= 4
 
 # Bank binaries and taps
@@ -157,14 +157,16 @@ ISR_VECTOR_ADDRESS_128	= $(shell perl -MYAML -e \
 			   print $$c->{"$(_INT128_NEW_KEY1)"}{"$(_INT128_NEW_KEY2)"}{"isr_vector_address"} \
 			      // $$c->{"$(_INT128_LEGACY_KEY)"}{"isr_vector_address"}')
 
-# B3-1: swap-window address for the lowmem-symbol check. Read from
-# banking.zx128.swap_window (B1) so the threshold tracks the platform's
-# bank-switched window instead of a hard-coded 0xC000. lowmemsym.pl
-# preserves the historical 0xC000 default if --threshold is omitted, so
-# external callers keep working.
-SWAP_WINDOW_zx128	= $(shell perl -MYAML -e \
-			  'my $$c=YAML::LoadFile("etc/rage1-config.yml"); \
-			   print $$c->{"banking"}{"zx128"}{"swap_window"} // "0xC000"')
+# banking.<platform>.<key> of etc/rage1-config.yml (#407):
+# $(call BANKING_VALUE,<platform>,<key>); stops the build if it is missing.
+# BANKING_PLATFORM is the banking: section of this build, from features.h
+# (written by datagen before any compile): cpc-banked on a CPC 6128, zx128
+# otherwise (the only other banked platform).
+BANKING_VALUE		= $(or $(shell perl -MYAML -e \
+			  'print YAML::LoadFile("etc/rage1-config.yml")->{"banking"}{$$ARGV[0]}{$$ARGV[1]} // ""' $(1) $(2)), \
+			  $(error banking.$(1).$(2) is missing from etc/rage1-config.yml))
+BANKING_PLATFORM	= $(if $(shell grep -s '^[#]define BUILD_FEATURE_PLATFORM_CPC_BANKED$$' $(GENERATED_DIR)/features.h),cpc-banked,zx128)
+BANK_SIZE		= $(call BANKING_VALUE,$(BANKING_PLATFORM),bank_size)
 
 # cpc-banked dataset decompress-buffer base, sourced from rage1-config.yml
 # (memory_map.cpc-banked.banked_dataset_base).  Passed to datagen via -B so the
@@ -247,22 +249,30 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
     ifeq ($(ZCC_TARGET),+cpc)
         JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/cpc/*.asm)
         JSP_CPC_MODE	:= CPC_MODE$(shell sed -n 's/^\#define BUILD_FEATURE_CPC_MODE_\([0-9A-Z_]*\)$$/\1/p' $(GENERATED_DIR)/features.h 2>/dev/null)
-        # JSP stack: just below JSP's data block, which JSP v0.4.0 packs for
-        # the built mode below the 0xC000 screen, on cpc-flat and cpc-banked
-        # alike (external/jsp/doc/CPC-USAGE.md §8).  Its start,
-        # JSP_CPC_DATA_START (external/jsp/include/jsp_config.h), is evaluated
-        # for the game's CPC_MODE and the pixel-cell model with the host
-        # preprocessor, as JSP's own Makefile does (#369, #374); the build
-        # stops if it cannot be computed
+        # JSP stack: just below JSP's data block, which JSP packs for the
+        # built mode below its screen (external/jsp/doc/CPC-USAGE.md §8), or
+        # CPC_STACK_TOP when the platform Makefile sets it before including
+        # this file (Makefile-cpc-banked: 0x0100, map S, #415).  The block's
+        # start, JSP_CPC_DATA_START (external/jsp/include/jsp_config.h), is
+        # evaluated for the game's CPC_MODE and the pixel-cell model with the
+        # host preprocessor, as JSP's own Makefile does (#369, #374); the
+        # build stops if it cannot be computed.  JSP_CPC_SCREEN_BASE, when the
+        # platform Makefile sets it before including this file
+        # (Makefile-cpc-banked: the bank window, map S, #412), is JSP v0.4.2's
+        # build-time screen base: JSP draws there and packs its data block
+        # below it, so the block start follows it, and so does the stack top
+        # when CPC_STACK_TOP is unset.  Unset (cpc464), JSP's default, 0xC000
+        JSP_CPC_SCREEN_CFLAGS := $(if $(JSP_CPC_SCREEN_BASE),-DJSP_CPC_SCREEN_BASE=$(JSP_CPC_SCREEN_BASE))
         HASH		:= \#
         JSP_CPC_DATA_START := $(shell e=$$(printf '$(HASH)include "jsp_config.h"\nJSP_CPC_DATA_START\n' \
-				   | cc -E -P -x c -I$(JSP_DIR)/include -DJSP_TARGET_CPC -D$(JSP_CPC_MODE) -DJSP_CELL_MODEL_PIXEL -) \
+				   | cc -E -P -x c -I$(JSP_DIR)/include -DJSP_TARGET_CPC -D$(JSP_CPC_MODE) -DJSP_CELL_MODEL_PIXEL $(JSP_CPC_SCREEN_CFLAGS) -) \
 				   && printf '0x%04X' $$(( $$(printf '%s\n' "$$e" | tail -n1) )))
         JSP_REGISTER_SP	:= $(or $(JSP_CPC_DATA_START),$(error JSP's CPC data block start not computed (JSP_CPC_MODE '$(JSP_CPC_MODE)')))
         JSP_CPC_CFLAGS	:= -DJSP_TARGET_CPC -Ca-DJSP_TARGET_CPC \
 				   -D$(JSP_CPC_MODE) -Ca-D$(JSP_CPC_MODE) \
 				   -DJSP_CELL_MODEL_PIXEL -Ca-DJSP_CELL_MODEL_PIXEL \
-				   -Ca-I$(JSP_DIR) -pragma-define:REGISTER_SP=$(JSP_REGISTER_SP)
+				   -Ca-I$(JSP_DIR) -pragma-define:REGISTER_SP=$(or $(CPC_STACK_TOP),$(JSP_REGISTER_SP)) \
+				   $(if $(JSP_CPC_SCREEN_CFLAGS),$(JSP_CPC_SCREEN_CFLAGS) -Ca$(JSP_CPC_SCREEN_CFLAGS))
     else
         JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/zx/*.asm)
     endif
@@ -484,11 +494,13 @@ mem_bank:
 mem-old: mem_main mem_bank
 
 # memory usage report — pick the script specific to this game's gfx
-# backend and target (cpc464: its own, #340); the scripts themselves contain
-# no detection logic
+# backend and target (cpc464: its own, #340; cpc6128: its own, #424); the
+# scripts themselves contain no detection logic
 mem:
 	if grep -q '^#define BUILD_FEATURE_PLATFORM_CPC464$$' $(GENERATED_DIR)/features.h 2>/dev/null; then \
 		./tools/mem-summary-cpc464.sh; \
+	elif grep -q '^#define BUILD_FEATURE_PLATFORM_CPC_BANKED$$' $(GENERATED_DIR)/features.h 2>/dev/null; then \
+		./tools/mem-summary-cpc6128.sh; \
 	else \
 		./tools/mem-summary-$(BUILD_GFX_BACKEND)-$(ZX_TARGET).sh; \
 	fi

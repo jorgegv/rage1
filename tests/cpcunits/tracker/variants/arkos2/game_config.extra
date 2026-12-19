@@ -1,0 +1,3 @@
+	// Arkos2, no sound effects: the song of games/minimal_audio_cpc
+	TRACKER		TYPE=arkos2 IN_GAME_SONG=game_song
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/music1.asm

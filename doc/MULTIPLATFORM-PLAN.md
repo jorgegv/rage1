@@ -435,7 +435,7 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 - [x] 4.24 Follow-up (found by 4.1): `blobs`, `crumbs`, `damage_mode` call `bit_beepfx()` directly, so no CPC build (#394: 668e437c)
 - [x] 4.25 Owner decision (phase 4 checkpoint): the CPC pause key is Y, as on ZX (#395: 172026f8)
 - [x] 4.26 Owner decision (phase 4 checkpoint): the CPC SUB of `sub_bufs_48` waits for a key and loses the name `sp1buf` (#396: 172026f8)
-- [ ] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397); done in #408
+- [x] 4.27 Follow-up (found by 4.22): cpc-banked `game.cpc`/`game.cdt` have the same double AMSDOS header and broken 2cdt call; fix with phase 5 (#397); done in #408. Done in #408 (merged fc232ef9): game.cpc without a second AMSDOS header, 2cdt -n -r (#397)
 - [x] 4.28 Owner request (phase 4 checkpoint): `default_jsp` on `cpc464` in mode 1 with colours; measure the fit first; regular mode 1 884 B over, `CPC_MODE 1_IMASK` added, 735 B free (#399: 1be48779)
 - [x] 4.29 Owner review (owner, 2026-12-17): list of everything added, one line each, split user-facing / internal; explanations and the changes the owner asks for (new directive names, defaults). Done 2026-12-17: changes in 4.34 (#403), phase 5 items 5.14 (#402) and 5.15 (#404)
 - [x] 4.31 Follow-up (owner, 2026-12-17: default_jsp CPC intro box grows very slowly): CPC `input_pause()` waits ~20x longer than asked; now timed by the 300 Hz interrupt, 100 ms takes 98 ms (#400: d3fa10e0)
@@ -450,28 +450,33 @@ Added exit (owner, 2026-12-17): the owner reviews everything phases 1-4 added an
 Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 
 - [x] 5.1 Spike: one banked smoke test (1 dataset, 1 codeset) built with map S and with map C on JSP v0.4.0; measure; owner picks the map. The smoke test replaces `cpc-banked-test`, which is redesigned here, crt0 included (owner, 2026-12-16) (#406; started 2026-12-17, minimal: S proof of concept + memory budget of both maps) (#406). Done 2026-12-17: owner picked map S. Spike: a standalone map S program ran on an emulated 6128 (firmware off, screen at 0x4000, JSP drawing there, a bank paged at 0x4000 calling home code with interrupts on, image above AMSDOS moved at boot, keyboard), all PASS; budget for default_jsp S ~8K free and ~11.5K buffer, C ~1-1.5K and ~8.3K. Not done here: loading banks at boot, and the RAGE1 smoke test that replaces cpc-banked-test (both move to 5.6, with #378)
-- [ ] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved (jorgegv/jsp#31: build-time screen base 0x4000, table addresses that follow it); when jsp#31 is closed, move the pin to JSP v0.4.2 (owner, 2026-12-17) (#409)
-- [ ] 5.3 Hardcoded banking values left in engine and tools (`0xC000`, port `0x7FFD`, 16384, bank lists) replaced by the per-platform config values; ZX byte-identical (#407)
-- [ ] 5.4 Build check that nothing needed while a bank is paged lies inside the window (#408)
-- [ ] 5.5 Datasets on CPC: buffer placement, decompression from the window, build-time size guard
-- [ ] 5.6 Disc boot with bank files, as on the old branch; relocation stage if map S (#408, with the smoke test replacing cpc-banked-test, #378, and #397)
-- [ ] 5.7 Keyboard input on the banked build (never worked on the old branch)
-- [ ] 5.8 Codesets on CPC
-- [ ] 5.9 Banked engine code on CPC (bank 4)
-- [ ] 5.10 SUBs on banked CPC
-- [ ] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music
-- [ ] 5.12 Tests and documentation for the banked build; owner checkpoint
-- [ ] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17)
-- [ ] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402)
-- [ ] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404)
-- [ ] 5.16 Follow-up (found by #407): binary-compare misses the CPC outputs (GAME.BIN, game.dsk), so a CPC difference reads IDENTICAL (#410)
+- [x] 5.2 JSP changes the chosen map needs, released as a JSP tag, RAGE1 pin moved (jorgegv/jsp#31: build-time screen base 0x4000, table addresses that follow it); when jsp#31 is closed, move the pin to JSP v0.4.2 (owner, 2026-12-17) (#409); merged 7eb4ee2d, JSP v0.4.2 (2ea9f811), cpc464 and ZX JSP games byte-identical
+- [x] 5.3 Hardcoded banking values left in engine and tools (`0xC000`, port `0x7FFD`, 16384, bank lists) replaced by the per-platform config values; ZX byte-identical (#407); merged 7bef2675, ZX byte-identical
+- [x] 5.4 Build check that nothing needed while a bank is paged lies inside the window (#408); merged fc232ef9 (tools/check-cpc-banked-map.sh)
+- [x] 5.5 Datasets on CPC: buffer placement, decompression from the window, build-time size guard (size guard and buffer at 0x0100 done in #412; stack moved to 0x0040-0x00FF to reclaim 192 bytes, owner 2026-12-18: #415); merged 985a95fb (#415)
+- [x] 5.6 Disc boot with bank files, as on the old branch; relocation stage if map S (#408, with the smoke test replacing cpc-banked-test, #378, and #397); merged fc232ef9: boot stage loads bank files, own crt0; cpc-hello-banked, cpc-bswitch-test, cpc-isr-test removed (owner OK 2026-12-18)
+- [x] 5.7 Keyboard input on the banked build (never worked on the old branch) (#412, merged d5b2095e: hero moves with the keyboard on a 6128, tier C move case)
+- [x] 5.8 Codesets on CPC (#418); merged dc0d7ac7: no engine change needed, cpc-banked-test covers banks 5-7, nested bank-4 calls and the ISR over a codeset
+- [x] 5.9 Banked engine code on CPC (bank 4) (#413, merged 05e668d2: engine banked code, tracker and AY backend in bank 4, as ZX 128)
+- [x] 5.10 SUBs on banked CPC (#419); merged 5492d3c2: BASIC loader runs the SUBs (cpc464 model), then RUN"MAIN; sub_bufs_128 cpc6128 overlay
+- [x] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music (#413: default_jsp, with 5.9 if it does not fit; #414: the other 128K test games, Vortex2 in bank 4); merged 05e668d2 (#413), 51e6bbbd (#414)
+- [x] 5.12 Tests and documentation for the banked build; owner checkpoint (second review approved 2026-12-18). Docs and comments behind the code (found by the phase 5 list): #423, merged 8882b68e. `make mem` on cpc6128 (owner, 2026-12-18): #424, merged 546fa6b3. Owner review (2026-12-18), as in 4.29: list of everything phase 5 added, one line each, user-facing / internal; then merge the epic into `main`, push, CI, and go on with phase 8. Phases 6 and 7 come last (owner, 2026-12-18) Owner review follow-ups (2026-12-18): #425 = R13 CI cpc6128 builds and tier C (#426, merged 2876e2ec; tier C nightly in test-full, owner OK), R14 reviewer test gaps (#427, merged 75a3d435; CPC SUB test game renamed `sub_bufs_cpc`, owner), R15 binary-compare names (#428). U35 SOUND effects on cpc6128, code in bank 4 (#429, merged 5ddbb256).
+- [x] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17); done in #408 (merged fc232ef9)
+- [x] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402); merged ac5d9703, 7 cpc464 games at LEFT=4
+- [x] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404); merged 009e4fe7
+- [x] 5.16 Follow-up (found by #407): binary-compare misses the CPC outputs (GAME.BIN, game.dsk), so a CPC difference reads IDENTICAL (#410); merged 2a2b4663
+- [x] 5.17 JSP v0.4.2 and the rest of the engine linked on map S; `cpc-banked-test` runs as a game on a 6128, keyboard included (5.7) (#412); merged d5b2095e
+- [x] 5.18 Follow-up (found by #415): on CPC the Arkos2 player moves SP into song data while the 50 Hz tick runs with interrupts on; a 300 Hz interrupt can corrupt the song (#421, merged 54884e50)
+- [x] 5.19 Owner decision (2026-12-18, after #419): SUBs on cpc6128 as on ZX, loaded and run by the boot stage with the firmware off; ZX SUB options (bank, COMPRESS, ORG ≠ LOAD) on cpc6128; cpc464 keeps its model (#422); merged 69985a8d (no BANK= option: banks have no load-time gap a SUB could reuse; one-shot banked code is a codeset; owner 2026-12-18)
+
+Phases 6-8 are tracked under the follow-up epic #420 (#120 covers phases 0-5 and is near GitHub's limit of 100 sub-issues; owner, 2026-12-18). Order: phase 8 first, then 6 and 7.
 
 ### Phase 6: other video modes (M-L)
 
 Cheapest first; the owner can stop after any of them. Exit: `CPC_MODE` accepts
 every JSP configuration, each with a demo and a reference screenshot.
 
-- [ ] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes
+- [x] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes; done early as `CPC_MODE 1_IMASK` in 4.28 (#399: 1be48779), used by default_jsp cpc464 and the 7 cpc6128 games with tier C refs
 - [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled
 - [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay
 - [ ] 6.4 Mode 0 imask
@@ -479,7 +484,15 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX
 - [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint
 
-### Phase 7: engine speed, both machines (M-L)
+### Phase 7: engine speed, both machines (M-L, optional, D27)
+
+Optional (owner, 2026-12-18, D27). The phase dates from when JSP was slow on
+CPC, which is probably no longer the case. It comes last: after phases 8 and 6
+are merged to `main`, step 7.0 is done and the owner reviews most of the CPC
+test games by hand, then decides whether to do 7.1-7.7 now or leave them for
+the future.
+
+- [ ] 7.0 Analysis, no code changes: read the per-frame paths in detail (engine loop, enemies, bullets, btiles, collision, animation, text, the existing asm), measure where frame time goes on ZX and CPC, list the remaining candidate optimizations with an estimated gain and cost each, and give a recommendation: worth the time or not. Input to the owner's go/no-go
 
 Rules kept from the old plan's approved design: measure first; a change stays
 only on a measured win; the check is behaviour (test tiers) plus measured
@@ -518,7 +531,7 @@ Numbers are kept from draft 1.
 | D9 | Font on CPC | Copy the firmware font from ROM at boot; a font file only if that proves impractical |
 | D10 | Old decisions the old code did not follow | All four still wanted: Vortex2 on CPC, tracker on a 48K ZX with AY, `input_inkey()` removed, controller types split per platform (tasks 4.5-4.8) |
 | D11 | Loading media | Disc first; tape is task 8.1 (required since D24) |
-| D12a | Engine speed pass | Kept as a full phase for both machines (phase 7) |
+| D12a | Engine speed pass | Kept as a full phase for both machines (phase 7); made optional by D27 |
 | D12b | Order of the other video modes | Cheapest first: mode 1 imask, mode 2, mode 0 and its imask (byte-aligned variants dropped, D15) |
 | D13 | Left-overs brought by the merge | Old plan documents moved to `doc/obsolete/`; dead code, proof-of-concept tools and spikes deleted |
 | D14 | `default_jsp` on CPC before banking | A 48K-style variant on `cpc464` in phase 4 (task 4.10); the full 128K game stays in phase 5 (task 5.11) |
@@ -533,7 +546,8 @@ Numbers are kept from draft 1.
 | D23 | Interim maps and defaults (owner, 2026-12-16) | cpc-banked keeps JSP's tables at the top of page C with the stack below them until spike 5.1 decides the 128K map; the RAM between `load_limit` and the stack stays stack-only (revisit in phase 7); the mode 1 test game prints a line of text so tier C covers the 4-colour font |
 | D24 | Phase 8 (owner, 2026-12-16) | Not optional: 8.1 tape loading, 8.2 loading screen and 8.3 map F3 are all done in this epic |
 | D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 |
-| D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it); the test and its crt0 are redesigned in spike 5.1, which must also build in the CI image or with #271 (#383) |
+| D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it); the test and its crt0 are redesigned in spike 5.1, which must also build in the CI image or with #271 (#383). No longer applies (#426, 2876e2ec): the pinned z88dk 2.4 `:test` image builds `cpc-banked-test` and every cpc6128 game; tier B builds three of them and tier C runs nightly in `test-full` |
+| D27 | Phase 7 optional (owner, 2026-12-18) | Phase 7 is optional and last: after phases 8 and 6 are merged to `main`, a 7.0 analysis (code read in detail, measurements, candidate optimizations with estimated gain and cost) and the owner's manual review of most CPC test games decide whether 7.1-7.7 are done now or left for the future |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for

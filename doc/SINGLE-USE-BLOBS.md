@@ -205,7 +205,8 @@ RUN_ADDRESS.
   that will run.
 
 - See the SUBs in `game_src` directory inside the test games `sub_bufs_128`
-  and `sub_bufs_48` for working examples of SUBs.
+  and `sub_bufs_48` for working examples of SUBs (`sub_bufs_cpc` for the
+  CPC).
 
 ## SUBs on the CPC 464 (cpc-flat, #364)
 
@@ -238,5 +239,104 @@ a game with SUBs boots from a BASIC loader instead:
 
 - A SUB is machine code for one machine: the game's `cpc464/` overlay gives
   its own `game_src/sub_<name>/` (Makefile and source) and its own
-  `game_data/game_config/Game.gdata` (the SUB's CPC address), as
-  `games/sub_bufs_48` does. Tape (`.cdt`) loading of SUBs is not done yet.
+  `game_data/game_config/Game.gdata` (the SUB's CPC address). The CPC test
+  game `games/sub_bufs_cpc` is the game of `sub_bufs_48` with CPC SUBs
+  (#427; it was the `cpc464/` overlay of `sub_bufs_48`). Tape (`.cdt`)
+  loading of SUBs is not done yet.
+
+## SUBs on the CPC 6128 (cpc-banked, memory map S, #422)
+
+On the CPC 6128 SUBs work as on ZX 128: the boot stage
+(`engine/loader-cpc-banked/boot.asm`, the disc file `GAME`) loads them and
+runs them with the firmware off, so `COMPRESS=1` and an `ORG_ADDRESS` other
+than `LOAD_ADDRESS` work as described above. (#419 had used the BASIC loader
+of the CPC 464; the owner chose this model on 2026-12-18.)
+
+- The order. AMSDOS loads `GAME` (the boot stage's code, then its payload,
+  the program) at `boot_org` (`0x0200`). The boot stage loads the bank
+  files, then each SUB file `SUB<n>.BIN` (n its order in `GAME_CONFIG`) at
+  its `LOAD_ADDRESS`, with AMSDOS, the base RAM paged in (RAM configuration
+  `0xC0`). It switches the interrupts, the firmware and both ROMs off, sets
+  its stack below `boot_org`, and runs the SUBs in `GAME_CONFIG` order, each
+  as the ZX 128 loader does (the same code, `engine/loader-zx128`): swapped
+  from `LOAD_ADDRESS` to `ORG_ADDRESS` and back, or decompressed there, and
+  called at `RUN_ADDRESS` with interrupts disabled. After each SUB it sets
+  the gate array back to mode 1 with both ROMs off and RAM configuration
+  `0xC0`. Then it boots as a game without SUBs does: it moves the program up
+  to `0x8000`, moves the screen to `0x4000` and starts the program.
+
+- Where a SUB may be. The SUBs run before the program is moved up, so a SUB
+  may sit where the program goes afterwards (`0x8000-0xFFFF`), as a ZX SUB
+  sits in the buffers the game uses afterwards. `tools/loadertool.pl` checks
+  the SUBs (with `--platform cpc-banked` when it writes their code, and with
+  `-c` against the assembled boot stage):
+  - nothing below `boot_org`: the restart vectors and the boot stage's
+    stack (`0x0040-0x01FF`, about 450 bytes, for the boot stage and the
+    SUBs);
+  - loaded (`LOAD_ADDRESS`, the compressed size for `COMPRESS=1`): outside
+    `GAME` (`boot_org` to its end, which the build prints) and outside the
+    RAM of AMSDOS and the firmware, `load_limit` (`0xA6FC`) to `0xBFFF`,
+    which AMSDOS cannot load over. That leaves the RAM from the end of
+    `GAME` to `0xA6FB` and the screen of the firmware, `0xC000-0xFFFF`
+    (where a SUB shows as noise until it runs), and the bank window
+    `0x4000-0x7FFF` where `GAME` does not reach: that is the base RAM, the
+    screen of map S afterwards;
+  - run or decompressed (`ORG_ADDRESS`): outside `GAME`, but the firmware is
+    off by then, so `0xA6FC-0xBFFF` is free too;
+  - swapped (`ORG_ADDRESS` other than `LOAD_ADDRESS`, not compressed): it may
+    run over the payload (the low memory of map S, `0x1400` in the test
+    game), which the swap back restores, but not over the boot stage's code;
+  - `RUN_ADDRESS` inside the run range; SUBs overlapping each other are
+    rejected as on ZX.
+
+- A SUB in a bank. There is no option for a SUB in banks 4-7: as on ZX 128,
+  where a SUB at `0xC000` or above is in the bank paged in there (bank 0), a
+  SUB in the window `0x4000-0x7FFF` is in the bank paged in there, the base
+  RAM (RAM configuration `0xC0`), when it is loaded and when it runs.
+
+- The contract, as on ZX 128: the SUB is called with interrupts disabled and
+  must not enable them (the firmware's interrupt code would run, with its
+  ROMs off); it runs on the boot stage's stack and returns with `RET`. The
+  firmware is off: the SUB drives the hardware itself (gate array, CRTC,
+  PPI/PSG for the keyboard), and it may page the ROMs or the banks in, but
+  it must not run code or keep its stack in `0x0000-0x3FFF` while the lower
+  ROM is in. The stack it is called on is the boot stage's, at
+  `0x0040-0x01FF` (`SP` starts at `boot_org`), inside `0x0000-0x3FFF`:
+  a SUB that pages the lower ROM in must first switch `SP` to RAM outside
+  `0x0000-0x3FFF`, and switch it back after it pages the ROM out, before it
+  returns (with the ROM in, a `RET` or `POP` there reads the ROM). It may
+  change the mode, the ROMs and the RAM configuration (the boot stage sets
+  them again), CRTC R12/R13 (the screen start) and the inks (the program
+  sets those it uses; an ink it does not use keeps the SUB's colour: pen 2
+  in the mono test game), but not the other CRTC registers. The screen it
+  finds is the firmware's, at `0xC000`, in mode 1.
+
+- `Makefile-cpc-banked` builds each SUB with its own Makefile, compresses it
+  when `COMPRESS=1` (`z88dk-zx0`, as on ZX 128), assembles the boot stage
+  with the SUB code loadertool writes (`boot_subs.inc`) and puts the SUB
+  files on the disc, and on the tape after the bank files (tape loading is
+  untested). A game without SUBs gets the same boot stage as before.
+
+- AMSDOS's `CAS IN OPEN` asks for a 2K buffer: the boot stage gives it the
+  SUB's own `LOAD_ADDRESS`, as z88dk's CPC bank loader does. Measured in
+  Caprice32 (#422, 6128 with AMSDOS): open, direct read and close of the
+  three test SUBs change no RAM outside the SUBs but AMSDOS's own, so the
+  2K from `LOAD_ADDRESS` past the end of a short SUB stay free. The
+  `cpc6128/` overlay of `games/sub_bufs_cpc` runs that on a 6128 (#427):
+  a SUB shorter than an AMSDOS record (128 bytes) loaded right below one
+  loaded before it, which still runs, and a short one ending at `0xFFFF`,
+  whose buffer would wrap onto the boot stage at `0x0000`.
+
+- `games/sub_bufs_128` has a `cpc6128/` overlay with three SUBs, each a
+  program that shows its name and waits for a key: `lowmem` (loaded at
+  `0x9000`, swapped to `0x1400`), `codebuf` (loaded compressed at `0xA000`,
+  decompressed to `0x8000`) and `window` (loaded and run at `0x6000`, in the
+  bank window).
+
+- `games/sub_bufs_cpc` has a `cpc6128/` overlay with three SUBs at the edges
+  (#427), run in this order: `top` (0x60 bytes loaded and run at `0xFFA0`,
+  ending at `0xFFFF`), `edge` (0x400 bytes at `0xA2FC`, ending at
+  `0xA6FB`, `load_limit` - 1; it shows its name) and `below` (0x60 bytes at
+  `0xA29C`, right below `edge`, loaded after it); `top` and `below` change
+  inks. The last byte of `top` and of `edge` is a colour each SUB sets, so
+  a load that stops short shows. Each waits for a key.

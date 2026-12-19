@@ -12,16 +12,6 @@
 
 #include "features.h"
 
-// G7: <arch/zx.h> (IO_7FFD etc.) is ZX-only; it is only referenced by the
-// ZX-128 banking code below (guarded by BUILD_FEATURE_ZX_TARGET_128).  Guard
-// the include too so this file compiles under +cpc.  features.h is included
-// first so the platform macro is defined; on ZX the branch is taken exactly as
-// before (byte-identical — the include simply moved one line below features.h,
-// which is itself header-guarded and order-independent here).
-#if defined( BUILD_FEATURE_PLATFORM_ZX48 ) || defined( BUILD_FEATURE_PLATFORM_ZX128 )
-#include <arch/zx.h>
-#endif
-
 #include "rage1/interrupts.h"
 
 // Memory Banking configuration for port $7FFD:
@@ -45,23 +35,25 @@
 //
 // Desired value: 00010000 | num_bank
 //
+// The port and the 0x10 are banking.zx128.bank_select_port and
+// .bank_select_base in etc/rage1-config.yml, passed as BANK_SELECT_PORT and
+// BANK_SELECT_BASE with -D by Makefile-zx128 (#407).
+//
 // We would not care about bit 5 (ROM select) since we are not calling any
 // code there.  But SP1 startup copies character bitmaps from ROM for tiles
 // 32-127, so that ASCII chars can be regularly used as tiles and output
 // text out of the box.  So we NEED the 48K ROM to be paged for SP1 to
 // correctly initialize those tiles.
 
-#define DEFAULT_IO_7FFD_BANK_CFG	( 0x10 )
-
-// this only makes sense in banked builds (ZX 128 or future CPC 6128)
+// this only makes sense in banked builds (ZX 128 or CPC 6128)
 // B5-4: guard updated from BUILD_FEATURE_ZX_TARGET_128 to the canonical
 // platform condition so cpc-flat (no banking) compiles this code out.
 // ZX 128 defines both BUILD_FEATURE_ZX_TARGET_128 and
 // BUILD_FEATURE_PLATFORM_ZX128, so the new condition is equivalent on ZX.
 #if defined( BUILD_FEATURE_PLATFORM_ZX128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
 // B7 step 9.4: on cpc-banked this swap-active variable is written AFTER the
-// Gate-Array bank `out`, so it MUST stay mapped across the switch (page A,
-// below 0x4000).  It is hand-placed there in
+// Gate-Array bank `out`, so it MUST stay mapped across the switch (outside
+// the 0x4000-0x7FFF window; map S: at 0x8000+).  It is hand-placed in
 // engine/src/cpc-banked/asmdata_cpc_banked.asm; define it as C BSS on ZX 128
 // only (where bss_compiler is low by the ZX CRT model) to avoid a duplicate
 // symbol on cpc-banked.
@@ -88,7 +80,7 @@ uint8_t memory_current_memory_bank;
 // 
 //     intrinsic_di_if_needed();	// enter critical section
 //     previous_memory_bank = memory_current_memory_bank;
-//     IO_7FFD = ( DEFAULT_IO_7FFD_BANK_CFG | ( bank & 0x07 ) );
+//     IO_7FFD = ( BANK_SELECT_BASE | ( bank & 0x07 ) );
 //     memory_current_memory_bank = bank;
 //     intrinsic_ei_if_needed();	// exit critical section
 // 
@@ -112,8 +104,8 @@ uint8_t memory_switch_bank( uint8_t bank ) __z88dk_fastcall {
     ld e, (hl)
     ld a, d
     and a,0x07
-    or a,0x10
-    ld bc,_IO_7FFD
+    or a,BANK_SELECT_BASE
+    ld bc,BANK_SELECT_PORT
     out (c),a
     ld (hl), d
     ld hl,_interrupt_nesting_level
@@ -128,6 +120,10 @@ memory_switch_bank_no_ei:
 #endif // BUILD_FEATURE_PLATFORM_ZX128
 
 #ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+// BANK_SELECT_PORT / BANK_SELECT_BASE: banking.cpc-banked.bank_select_port
+// / .bank_select_base in etc/rage1-config.yml, passed with -D by
+// Makefile-cpc-banked (#407, #408)
+
 // B6-1/B6-2 (DC1/DC2): CPC 6128 bank-switch primitive.  Same atomic
 // DI / out / EI structure and interrupt_nesting_level interlock as the ZX 128
 // version above; only the hardware write differs.
@@ -143,16 +139,15 @@ memory_switch_bank_no_ei:
 //                            RAM3@0xC000 fixed.  Our valid banks {0,4,5,6,7} map
 //                            1:1 to Configs {0,4,5,6,7} (DC1 — Config 3 is
 //                            excluded by the YAML bank lists as it would remap
-//                            0xC000/screen), so the bank->Config map is the
+//                            0xC000), so the bank->Config map is the
 //                            identity `or 0xC0` (no lookup table needed, DC2).
-// bank 0 -> Config 0 = the default/home mapping (RAM0..RAM3), restoring page B
-// (RAM1, the JSP buffers + home data) before any code that needs it runs;
-// honour the §3.5.1 Config-0/ISR interlock at the call sites (the ISR itself
-// runs from the always-mapped page A / RAM0).
+// bank 0 -> Config 0 = the base mapping (RAM0..RAM3), which puts RAM1, the
+// screen in memory map S, back at 0x4000.  The ISR and the whole program are
+// at 0x8000-0xFFFF (RAM2, RAM3), mapped in every one of these Configs.
 uint8_t memory_switch_bank( uint8_t bank ) __z88dk_fastcall {
     __asm
     ;; B7 step 9.4: on cpc-banked memory_current_memory_bank is defined
-    ;; externally (engine/src/cpc-banked/asmdata_cpc_banked.asm, page A), and
+    ;; externally (engine/src/cpc-banked/asmdata_cpc_banked.asm), and
     ;; the C definition is compiled out here.  It is referenced only from this
     ;; inline asm, so SDCC does not auto-emit an EXTERN for it — declare it
     ;; explicitly or z80asm reports it undefined at assembly of this TU.  (The
@@ -167,8 +162,8 @@ uint8_t memory_switch_bank( uint8_t bank ) __z88dk_fastcall {
     ld e, (hl)
     ld a, d
     and a,0x07
-    or a,0xC0           ;; GA RAMR command (0b11) | config bits
-    ld bc,0x7F00        ;; B = 0x7F = Gate-Array port (C ignored by GA)
+    or a,BANK_SELECT_BASE   ;; GA RAMR command (0b11) | config bits
+    ld bc,BANK_SELECT_PORT  ;; B = 0x7F = Gate-Array port (C ignored by GA)
     out (c),a           ;; GA: select RAM configuration = bank
     ld (hl), d
     ld hl,_interrupt_nesting_level

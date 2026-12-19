@@ -12,7 +12,8 @@
 #                   the CPC builds of CPC_GAMES: make build
 #                   target_game=games/<game> PLATFORM=<platform> (the game
 #                   with its <platform>/ overlay; #348); buildcheck.pl gives
-#                   them B-02, B-20 and B-23 (link map against memory map F2, #367)
+#                   them B-02, B-20 and B-23 (link map against memory map F2, #367,
+#                   or map S on cpc6128, #426)
 #   <game>@release  minimal and default staged without the DEBUG_AREA line
 #   <game>@noweapon default (SP1) and default_jsp (JSP), 128K, staged without
 #                   the hero's BULLET line (D-52, #193: they must link)
@@ -57,10 +58,11 @@
 #                        missing build is CASE B-21-run@<tag> FAIL
 #
 # test-fast (TEST-PLAN.md §9) runs tier B in two parallel jobs, #251:
-#   PART=native          only the native-target builds of games/ and the
-#                        CPC builds
-#   PART=variants        only the other runs (release, noweapon, template,
-#                        maxds, invalid, external, repro; with FULL=1 B-21)
+#   PART=native          only the native-target builds of games/
+#   PART=variants        only the other runs (the CPC builds, since #426:
+#                        native ran 37 min of its 60 with the cpc464 ones;
+#                        release, noweapon, template, maxds, invalid,
+#                        external, repro; with FULL=1 B-21)
 #   PART unset           every run, as above
 
 set -euo pipefail
@@ -78,8 +80,8 @@ RELEASE_GAMES="minimal default"
 NOWEAPON_GAMES="default default_jsp"
 REPRO_GAMES="minimal default"
 MAXDS_GAME=sub_bufs_128
-# CPC builds, <game>@<platform> (#348); T-cov-01 reads this line
-CPC_GAMES="minimal_jsp@cpc464 minimal_jsp_cpc_mode1@cpc464"
+# CPC builds, <game>@<platform> (#348; cpc6128: #426); T-cov-01 reads this line
+CPC_GAMES="minimal_jsp@cpc464 minimal_jsp_cpc_mode1@cpc464 cpc-banked-test@cpc6128 default_jsp@cpc6128 sub_bufs_128@cpc6128"
 
 tl_conf_load tests/build/test.conf
 
@@ -561,16 +563,17 @@ if [ "$PART" != variants ]; then
         if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi
         tb_account "$game"
     done
-    for b in $CPC_GAMES; do
-        tb_build "$b" make -s build target_game="games/${b%@*}" PLATFORM="${b#*@}"
-        tb_account "$b"
-    done
 fi
 
 if [ "$PART" = native ]; then
     tl_summary || rc=1
     exit $rc
 fi
+
+for b in $CPC_GAMES; do
+    tb_build "$b" make -s build target_game="games/${b%@*}" PLATFORM="${b#*@}"
+    tb_account "$b"
+done
 
 for game in $RELEASE_GAMES; do
     if tb_stage_release "$game"; then
@@ -628,8 +631,6 @@ tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/
     'does not declare a PLATFORM \(or legacy ZX_TARGET\) directive'
 tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' data \
     'Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 \(or ZX_TARGET to 48 or 128\)'
-tb_invalid B-03@cpc6128 minimal 's/^([[:space:]]*PLATFORM[[:space:]]+)zx48$/\1cpc6128/' build \
-    "platform cpc6128 \(CPC 6128 with banking\) is not supported yet: banked CPC builds come in phase 5"
 tb_account invalid
 
 tb_external

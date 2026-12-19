@@ -1,28 +1,40 @@
-// cpc-banked-test — minimal RAGE1 banking smoke game for the Amstrad CPC 6128
-// banked target (PLATFORM cpc6128 -> Makefile-cpc-banked, B7 step 9.3 / step 10).
+// cpc-banked-test: the banked test game of the Amstrad CPC 6128 build,
+// memory map S (#408, #378, #412; doc/MULTIPLATFORM-PLAN.md section 5.2).
 //
-// Goal: exercise the cpc-banked banking BUILD + cold-boot disc loader end to end
-// with the smallest data that forces ONE banked dataset (Screen02 -> DATASET 1;
-// Screen01 stays in the home dataset 0) and ONE banked codeset (the USER_*
-// game functions -> CODESET=0).  NO SUBs (SUBs on cpc-banked are Phase B8).
-//
-// Assets are minimal_cpc's CPC mode-1 JSP set (8-frame hero, Live btile, Bullet),
-// reused verbatim — already validated on cap32 (R9).  GFX_BACKEND=jsp gives the
-// pixel-smooth CPC renderer.  No ZX beeper SOUND lines (CPC has no beeper).
+// A RAGE1 game, run by the engine's main loop: its menu
+// (game_src/game_functions.c) waits for 1, the game starts on Screen01
+// (DATASET 0), and the hero, walking right with the keyboard (P), reaches
+// the hotzone that warps it to Screen02 (DATASET 1).  Both datasets are in
+// a bank.  On Screen01 a flow rule runs smoke_checks() once, which checks
+// the banks 4-7 and the codesets 0-2, one in each of the banks 5, 6 and 7
+// (codeset_valid_banks), and prints "BANKS OK CS OK NEST OK ISR OK" on the
+// top row (#418):
+//   - CS: smoke_codeset_fn (CODESET=0) calls home code;
+//   - NEST: smoke_nested_fn (CODESET=1) calls a bank-4 engine function
+//     through its trampoline;
+//   - ISR: smoke_isr_fn (CODESET=2, the USER_GAME_INIT function, called by
+//     the engine when the game starts and again by smoke_checks()) waits
+//     with its bank paged in while the interrupt's music tick pages bank 4
+//     (the tracker, with an in-game song for this) in and out.
+// `make build-cpc-banked-test` builds it.
 BEGIN_GAME_CONFIG
 	NAME		CpcBankedTest
 	PLATFORM	cpc6128
-	// mono, as before CPC_MODE 1 became the default (#403)
 	CPC_MODE	1_MONO
+	CPC_SCREEN_POSITION	LEFT=4
 	GFX_BACKEND	JSP
 	SCREEN		INITIAL=Screen01
 	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
-	GAME_FUNCTION	TYPE=MENU		NAME=my_menu_screen	FILE=menu.c
-	GAME_FUNCTION	TYPE=USER_INIT		NAME=my_user_init	FILE=user_functions.c	CODESET=0
-	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=my_user_game_init	FILE=user_functions.c	CODESET=0
-	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=my_user_game_loop	FILE=user_functions.c	CODESET=0
+	GAME_FUNCTION	TYPE=MENU	NAME=my_menu_screen
+	GAME_FUNCTION	TYPE=CUSTOM	NAME=smoke_codeset_fn	FILE=smoke_codeset.c	CODESET=0
+	GAME_FUNCTION	TYPE=CUSTOM	NAME=smoke_nested_fn	FILE=smoke_nested.c	CODESET=1
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=smoke_isr_fn	FILE=smoke_isr.c	CODESET=2
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
 	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
 	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
 	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+
+	// the music tick of the interrupt pages bank 4 in (#418)
+	TRACKER		TYPE=arkos2 IN_GAME_SONG=game_song
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/music2.asm
 END_GAME_CONFIG

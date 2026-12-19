@@ -36,6 +36,18 @@
 ##   bank_size
 ##     Size in bytes of each RAM bank. 16384 for both ZX 128 and CPC
 ##     6128. null for platforms with no banking (zx48, cpc-flat).
+##   bank_select_port, bank_select_base
+##     The bank switch writes bank_select_base | ( bank & 7 ) to the I/O
+##     port bank_select_port.  Read by the engine's bank switch
+##     (engine/src/00bswitch.c, with -D from Makefile-zx128 and
+##     Makefile-cpc-banked, #407, #408) and by tools/loadertool.pl; the
+##     CPC 6128 boot stage (engine/loader-cpc-banked/boot.asm) has the CPC
+##     values written in.
+##     ZX 128: port 0x7FFD, base 0x10 (48K ROM, normal screen, paging
+##     enabled). CPC 6128: Gate Array port 0x7F00 (B = 0x7F), base 0xC0
+##     (RAM configuration command): banks 4-7 give configurations
+##     0xC4-0xC7, which page that bank at 0x4000; bank 0 gives 0xC0, the
+##     base RAM.
 ##   (cpc-flat) dataset_valid_banks / codeset_valid_banks
 ##     Explicit empty lists — cpc-flat has no banking, so these are
 ##     kept (using the canonical key names shared with zx128 and
@@ -60,6 +72,8 @@ banking:
     engine_code_memory_bank: 4
     swap_window:             0xC000
     bank_size:               16384
+    bank_select_port:        0x7FFD
+    bank_select_base:        0x10
 
   ## cpc-flat (CPC 464/664): no banking.
   ## B5-1: mirrors the ZX 48 "banking compiles out" pattern.
@@ -69,16 +83,19 @@ banking:
   cpc-flat:
     swap_window:              ~
     bank_size:                ~
+    bank_select_port:         ~
+    bank_select_base:         ~
     dataset_valid_banks:      []
     codeset_valid_banks:      []
     engine_code_memory_bank:  ~
 
-  ## cpc-banked (CPC 6128): placeholder for Phase B6.
-  ## Numbers from banking.md §3.1.4 Shape A.  banktool.pl does NOT
-  ## yet process this section (Phase B7 extends banktool for CPC).
+  ## cpc-banked (CPC 6128): the banks 4-7 are paged in at 0x4000 (memory
+  ## map S, memory_map.cpc-banked below), read by banktool.pl and datagen.pl.
   cpc-banked:
     swap_window:             0x4000
     bank_size:               16384
+    bank_select_port:        0x7F00
+    bank_select_base:        0xC0
     dataset_valid_banks:     [ 5, 6, 7, 4 ]
     ## engine bank 4 excluded per the "Must NOT appear in codeset_valid_banks"
     ## invariant above (mirrors zx128, whose codeset list also omits bank 4);
@@ -86,50 +103,17 @@ banking:
     ## there anyway (if it were listed, banktool would die with "is not a free bank").
     codeset_valid_banks:     [ 5, 6, 7 ]
     engine_code_memory_bank: 4
-    ## DC6 (B7 step 9.2b): cold-boot LOADER.BIN constants, read by
-    ## tools/loadertool.pl --platform=cpc-banked (lifted out of the hard-coded
-    ## literals it used at step 9.1).  Packaging Model 2 (design note
-    ## doc/obsolete/multiplatform-plan/cpc-banked-disk-loader.md §8.5): a standalone
-    ## LOADER.BIN firmware-loads the headerless engine image (main_file) to
-    ## main_code_start, then each per-bank file, then `jp main_code_start`.
-    ##   loader_org      LOADER.BIN origin = the loader's CRT_ORG_CODE; B7 step
-    ##                   9.3 placed the loader in page C (always-mapped, survives
-    ##                   bank streaming), just above the 0x8000 CAS buffer. MUST
-    ##                   match CRT_ORG_CODE in zpragma-cpc-banked-loader.inc.
-    ##   main_code_start engine entry / ORG; MUST equal CRT_ORG_CODE in
-    ##                   Makefile-cpc-banked (Shape A = 0x1200)
-    ##   main_file       filename of the headerless resident engine image
-    loader:
-      loader_org:            0x8800
-      main_code_start:       0x1200
-      main_file:             GAME.BIN
 
 ##
 ## Resident memory map (per-platform addresses)
 ##
-## Externalises the cpc-banked Shape A memory map
-## (doc/obsolete/multiplatform-plan/management/cpc-banked-bringup.md lines 56-66) so the
-## build is the single source of truth.  Read in the Makefile with Perl YAML, turned
-## into make vars, and injected as C (-D) / asm (-Ca-D) / pragma (-pragma-define)
-## #defines that the consumers (zpragma, mmap, memory.h) use.
+## Read in the Makefiles with Perl YAML, turned into make vars, and
+## passed as C (-D), asm (-Ca-D) and pragma (-pragma-define) defines to the
+## consumers (zpragma, mmap, memory.h, dataset.h, codeset.h).
 ##
 ## The memory model keys are spelled like the platform tokens of `banking:`
 ## (cpc-flat, cpc-banked, #403); the keys below them use snake_case, as the
 ## other keys in this file.
-##
-## Shape A (cpc-banked):
-##   RAM0 page A 0x0000-0x3FFF : vectors/ISR@0x0038; resident asm; engine C from
-##                               crt_org_code; code may overflow into page-B low.
-##   RAM1 page B 0x4000-0x7FFF : Config-0 home; Config 4-7 page the banks
-##                               over it.
-##   RAM2 page C 0x8000-0xBFFF : dataset decompress buffer at
-##                               banked_dataset_base; engine bss at
-##                               page_c_data_base (above the buffer); stack
-##                               top-down from the start of JSP's tables, which
-##                               JSP v0.4.0 packs for the built mode at the top
-##                               of page C (0xB0B3-0xBFFF in 1_MONO; the
-##                               Makefile takes the start from JSP, #374).
-##   RAM3 page D 0xC000-0xFFFF : SCREEN — no code/data.
 ##
 memory_map:
   ## cpc-flat (cpc464, also 664 and 6128 without banking): map F2 of
@@ -161,29 +145,51 @@ memory_map:
     crt_org_code:               0x0200
     stack_size:                 256
     load_limit:                 0xA6FC
+  ## cpc-banked (cpc6128): map S of doc/MULTIPLATFORM-PLAN.md section 5.2
+  ## (#406, #408, #412), read by Makefile-cpc-banked:
+  ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler;
+  ##                  0x003E-0x003F the stack guard word (below)
+  ##   0x0040-0x00FF  the stack (stack_size bytes), down from stack_top
+  ##                  (REGISTER_SP in main.map, #415)
+  ##   0x0100-        the dataset buffer, from banked_dataset_base up to
+  ##                  the start of JSP's tables, then free
+  ##   (JSP)-0x3FFF   JSP v0.4.2's tables, packed for the game's CPC_MODE
+  ##                  below its screen at the window (JSP_CPC_SCREEN_BASE):
+  ##                  they start at JSP_CPC_DATA_START (0x30B3 in 1_MONO),
+  ##                  which Makefile.common computes from JSP
+  ##   0x4000-0x7FFF  the screen, and the window (banking.cpc-banked.swap_window)
+  ##                  the banks are paged into: nothing the program uses
+  ##                  may be linked there (the build checks it)
+  ##   0x8000-0xFFFF  the program from crt_org_code: code, data, bss
+  ## The disc file GAME is the boot stage (engine/loader-cpc-banked/boot.asm)
+  ## with the program as its payload: AMSDOS loads it at boot_org and it must
+  ## end below load_limit (AMSDOS's own RAM, as on cpc-flat); the boot stage
+  ## loads the bank files, switches the firmware off and moves the program
+  ## to crt_org_code.
   cpc-banked:
-    ## engine code origin (page A).  z88dk +cpc defaults to 0x1200 (a
-    ## conservative gap); 0x0040-0x11FF is reclaimable RAM (no resident code,
-    ## no firmware low-RAM workspace there), so we drop it low to reclaim ~4 KB
-    ## of page-A budget for resident code.  Each drop is validated on cap32
-    ## (still RUN"-loads + loadbanks works).  Min is 0x0040 (above the RST/IM1
-    ## vectors at 0x0000-0x003F).
-    crt_org_code:               0x0200
-    ## datasets: compressed source read at dataset_load_base in the paged bank
-    ## (= swap_window), decompressed to banked_dataset_base in page C.
+    crt_org_code:               0x8000
+    ## the stack: stack_size bytes down from stack_top, at most down to
+    ## 0x0040, and stack_top at or below banked_dataset_base (the build
+    ## checks both).  Measured in Caprice32 (#415): at most 80 bytes in
+    ## the main program (default_jsp) and 33 in the interrupt's 50 Hz tick
+    ## with the music; with the tick's entry and one interrupt nested in
+    ## it, 8 more: 121 at worst (117 at most, as the 80 hold one entry).  An
+    ## overflow would reach the IM 1 jump at 0x0038: the 50 Hz tick checks
+    ## the guard word just below the stack (engine/src/interrupts.c) and
+    ## stops the machine, red border, if it is overwritten
+    stack_top:                  0x0100
+    stack_size:                 192
+    boot_org:                   0x0200
+    load_limit:                 0xA6FC
+    ## datasets: compressed in their bank, read at dataset_load_base (the
+    ## window) and decompressed to banked_dataset_base.  The buffer starts
+    ## at 0x0100, not 0x0040: JSP's jsp_tile_put() takes a tile below 0x100
+    ## as an index in its tile table, so no btile graphic in a dataset may
+    ## be below it (#412)
     dataset_load_base:          0x4000
-    banked_dataset_base:        0x8000
+    banked_dataset_base:        0x0100
     codeset_assets_base:        0x4000
     banked_function_table_base: 0x4000
-    ## engine bss relocated into page C at this address (above the dataset
-    ## buffer), so page B 0x5800-0x7FFF is free for the JSP data block.  (Only
-    ## bss moves; rodata/data stay contiguous with code in the single load image.)
-    ## CEILING: this caps the in-place dataset decompress buffer
-    ## (banked_dataset_base .. page_c_data_base) at 0x9800-0x8000 = 6 KB.  A
-    ## decompressed dataset larger than that overruns bss — datagen's
-    ## BUILD_MAX_DATASET_SIZE must stay <= 6 KB (TODO: add a build-time
-    ## assertion; the doc's old MAXDS~10KB estimate predates bss landing here).
-    page_c_data_base:           0x9800
 
 ##
 ## build configuration
@@ -292,12 +298,17 @@ banked_functions:
   # these entries to the audio_* names would clash with those same-named
   # macros. They therefore keep the legacy implementation-symbol
   # names; the audio_* names live one layer up in the HAL headers.
+  # Only with the ZX beeper (every ZX build): the CPC has none (#413).
   - name: beeper_play_pending_fx
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_ZX_BEEPER
   - name: beeper_request_fx
     signature: a16
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_ZX_BEEPER
   - name: init_beeper
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_ZX_BEEPER
   - name: beeper_play_fx
     signature: a16
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_ZX_BEEPER
 
   # animation
   - name: animation_sequence_tick
@@ -349,3 +360,14 @@ banked_functions:
   - name: tracker_request_fx
     signature: a16
     build_dependency: BUILD_FEATURE_TRACKER_SOUNDFX
+
+  # the AY effects of the SOUND events on the CPC 6128 (#429): start one
+  # (main context; the argument is the effect's index, SOUND_<EVENT>) and
+  # play one frame of it (the 50 Hz tick of a game without music; with
+  # music, the music tick calls it in bank 4).  Only the CPC defines the
+  # feature, and only cpc-banked uses this table
+  - name: audio_cpc_sfx_play
+    signature: a16
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
+  - name: audio_cpc_sfx_tick
+    build_dependency: BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND

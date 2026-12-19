@@ -26,9 +26,20 @@
 // tick inside a main-context register send (ay_vt2_init and ay_vt2_stop end
 // in one) would leave another register selected, so those calls run with
 // interrupts disabled there. Nothing changes on ZX.
+// On cpc-banked this file is banked code, in bank 4 (#414), as the Arkos2
+// bindings (audio_cpc_ay_arkos2.c, #413): it cannot reach
+// interrupt_nesting_level, which is home data. Those calls come only through
+// the banked-function trampolines, from main context with interrupts enabled
+// (the ISR music tick reaches only tracker_specific_do_periodic_tasks), and
+// the trampolines leave them enabled, so a plain di/ei is enough there.
 #ifdef BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY
+#ifdef _BANKED_CODE_BUILD
+#define PSG_SEND_BEGIN()	intrinsic_di()
+#define PSG_SEND_END()		intrinsic_ei()
+#else
 #define PSG_SEND_BEGIN()	intrinsic_di_if_needed()
 #define PSG_SEND_END()		intrinsic_ei_if_needed()
+#endif
 #else
 #define PSG_SEND_BEGIN()
 #define PSG_SEND_END()
@@ -61,7 +72,16 @@ void tracker_specific_rewind( void ) {
 }
 
 void tracker_specific_do_periodic_tasks( void ) {
+    // #421: the player uses SP as a data pointer (ld sp,hl / pop) while it
+    // reads the song, and the CPC runs the 50 Hz tick, which calls this,
+    // with interrupts enabled: an interrupt there would push its return
+    // address into the song.  So on the CPC the play call runs with them
+    // disabled (the only caller, the tick, has them enabled; on cpc-flat the
+    // nesting level puts them back as found).  On ZX the ISR runs with
+    // interrupts disabled, and nothing changes.
+    PSG_SEND_BEGIN();
     ay_vt2_play();
+    PSG_SEND_END();
 }
 
 // we need to do the following because Vortex is not supported by Z88DK when

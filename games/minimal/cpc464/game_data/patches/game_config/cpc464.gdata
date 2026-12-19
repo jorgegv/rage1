@@ -5,4 +5,6 @@
 PATCH_GAME_CONFIG
 	GFX_BACKEND	JSP
 	CPC_MODE	1_MONO
+	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
+	CPC_SCREEN_POSITION	LEFT=4
 END_GAME_CONFIG

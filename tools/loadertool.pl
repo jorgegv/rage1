@@ -52,6 +52,20 @@ my $cpc_flat_sub_list_name	= 'subs.txt';
 my $cpc_flat_sub_low		= 0x1400;
 my $cpc_flat_sub_high		= 0xA67C;
 
+# cpc-banked SUBs (#422): the boot stage (engine/loader-cpc-banked/boot.asm)
+# loads them with AMSDOS after the bank files, switches the firmware off and
+# runs them before it moves the program up, from the code loadertool writes
+# to <out>/boot_subs.inc; the SUB files of the disc are listed in
+# <out>/subs.txt, "<name> <load address> <file on the disc> <binary>" per
+# SUB.  The boot stage's stack grows down from boot_org (the RAM below it
+# holds nothing else at boot) and its code is from boot_org to the payload,
+# the program, which it moves to 0x8000 after the SUBs; AMSDOS cannot load
+# over its own RAM, from load_limit to 0xC000 (memory_map.cpc-banked of
+# etc/rage1-config.yml for both)
+my $cpc_banked_boot_subs_name	= 'boot_subs.inc';
+my $cpc_banked_sub_list_name	= 'subs.txt';
+my $cpc_banked_main_bin		= 'main.bin';
+
 # stack bytes the loader needs below the main start, where it sets SP
 # (#275, #273).  The loader runs with interrupts disabled from its first
 # instruction to its jump to main, and its tape loads do not return through
@@ -256,8 +270,93 @@ sub sanity_check_sub_binaries {
         }
     }
 
+    # cpc-banked (#422): AMSDOS loads every SUB while the firmware runs, so
+    # it cannot load one over its own RAM (load_limit to 0xC000); the boot
+    # stage runs them after the firmware is off, so a SUB may run there.
+    # Nothing goes below boot_org: the restart vectors and the boot stage's
+    # stack.  Against the boot stage and its payload: check_cpc_banked_layout
+    # (-c), once the boot stage is assembled
+    if ( get_zx_target() eq 'cpc-banked' ) {
+        my ( $boot_org, $load_limit ) = cpc_banked_boot_org_and_load_limit();
+        foreach my $sub_name ( sort keys %$bins ) {
+            my $sub = $bins->{ $sub_name };
+            my $load_end = $sub->{'load_address'} + ( $sub->{'compress'} ? $sub->{'compressed_size'} : $sub->{'size'} );
+            my $org_end = $sub->{'org_address'} + $sub->{'size'};
+            if ( $sub->{'run_address'} < $sub->{'org_address'} or $sub->{'run_address'} >= $org_end ) {
+                warn sprintf( "SINGLE_USE_BLOB: SUB '%s': RUN_ADDRESS 0x%04X is outside the SUB at 0x%04X-0x%04X\n",
+                    $sub_name, $sub->{'run_address'}, $sub->{'org_address'}, $org_end - 1 );
+                $errors++;
+            }
+            foreach my $range ( [ 'loaded', $sub->{'load_address'}, $load_end ], [ 'run', $sub->{'org_address'}, $org_end ] ) {
+                my ( $what, $start, $end ) = @$range;
+                if ( $start < $boot_org or $end > 0x10000 ) {
+                    warn sprintf( "SINGLE_USE_BLOB: SUB '%s' %s at 0x%04X-0x%04X is outside the RAM free for SUBs on the CPC 6128, 0x%04X-0xFFFF\n",
+                        $sub_name, $what, $start, $end - 1, $boot_org );
+                    $errors++;
+                }
+            }
+            if ( $sub->{'load_address'} < 0xC000 and $load_end > $load_limit ) {
+                warn sprintf( "SINGLE_USE_BLOB: SUB '%s' loaded at 0x%04X-0x%04X overlaps the RAM of AMSDOS and the firmware at 0x%04X-0xBFFF\n",
+                    $sub_name, $sub->{'load_address'}, $load_end - 1, $load_limit );
+                $errors++;
+            }
+        }
+    }
+
     # return
     return ( $errors ? undef : 1 );
+}
+
+# cpc-banked (#422): boot_org and load_limit of memory_map.cpc-banked
+sub cpc_banked_boot_org_and_load_limit {
+    my $mm = $cfg->{'memory_map'}{'cpc-banked'} // {};
+    defined( $mm->{ $_ } ) or
+        die "** Error: loadertool.pl: memory_map.cpc-banked.$_ missing from rage1-config.yml\n"
+        for qw( boot_org load_limit );
+    return ( _num( $mm->{'boot_org'} ), _num( $mm->{'load_limit'} ) );
+}
+
+# cpc-banked (#422): the SUBs against the assembled boot stage, the disc
+# file GAME: AMSDOS loads it from boot_org to its end, the boot stage's code
+# first, then its payload, the program (main.bin).  The SUBs are loaded
+# after it, and run before the payload is moved up: no SUB may be loaded
+# over GAME, or run or decompressed over it; a swapped one (ORG_ADDRESS
+# other than LOAD_ADDRESS, not compressed) may run over the payload, which
+# the swap back restores, but not over the boot stage's code
+sub check_cpc_banked_layout {
+    my ( $bins, $boot_bin ) = @_;
+    my $boot_size = ( stat( $boot_bin ) )[7];
+    defined( $boot_size ) or
+        die "** Error: could not stat $boot_bin\n";
+    my $main_size = ( stat( $cpc_banked_main_bin ) )[7];
+    defined( $main_size ) or
+        die "** Error: could not stat $cpc_banked_main_bin\n";
+    my ( $boot_org ) = cpc_banked_boot_org_and_load_limit();
+    my $game_end = $boot_org + $boot_size;
+    my $payload_start = $game_end - $main_size;
+    my $errors;
+    foreach my $sub_name ( sort keys %$bins ) {
+        my $sub = $bins->{ $sub_name };
+        my $load_end = $sub->{'load_address'} + ( $sub->{'compress'} ? $sub->{'compressed_size'} : $sub->{'size'} );
+        my $org_end = $sub->{'org_address'} + $sub->{'size'};
+        my $swapped = ( not $sub->{'compress'} and $sub->{'org_address'} != $sub->{'load_address'} );
+        if ( $sub->{'load_address'} < $game_end and $load_end > $boot_org ) {
+            warn sprintf( "SINGLE_USE_BLOB: SUB '%s' loaded at 0x%04X-0x%04X overlaps the boot stage GAME at 0x%04X-0x%04X\n",
+                $sub_name, $sub->{'load_address'}, $load_end - 1, $boot_org, $game_end - 1 );
+            $errors++;
+        }
+        # a plain SUB runs where it is loaded: checked above
+        next if ( not $sub->{'compress'} and not $swapped );
+        my $limit = ( $swapped ? $payload_start : $game_end );
+        if ( $sub->{'org_address'} < $limit and $org_end > $boot_org ) {
+            warn sprintf( "SINGLE_USE_BLOB: SUB '%s' run at 0x%04X-0x%04X overlaps the boot stage %s at 0x%04X-0x%04X\n",
+                $sub_name, $sub->{'org_address'}, $org_end - 1, ( $swapped ? 'code' : 'GAME' ), $boot_org, $limit - 1 );
+            $errors++;
+        }
+    }
+    $errors and
+        die "** Error: some SUB consistency checks failed\n";
+    return 1;
 }
 
 # cpc-flat (#364): the BASIC loader GAME and the list of SUB files for the
@@ -297,6 +396,82 @@ sub generate_cpc_flat_basic_loader {
     print $fh $bas;
     close $fh;
     my $list_file = "$outdir/$cpc_flat_sub_list_name";
+    open $fh, '>', $list_file
+        or die "\n** Error: could not open $list_file for writing\n";
+    print $fh $list;
+    close $fh;
+}
+
+# cpc-banked (#422): the SUB code of the boot stage, <out>/boot_subs.inc
+# (engine/loader-cpc-banked/boot.subs.asm.in), which boot.asm includes when
+# the game has SUBs: boot_load_subs loads each SUB file SUB<n>.BIN (n its
+# order in GAME_CONFIG) at its LOAD_ADDRESS with AMSDOS, after the bank
+# files; boot_run_subs runs them in GAME_CONFIG order once the firmware is
+# off, as the ZX 128 loader does (the same swap, decompression and call
+# snippets, engine/loader-zx128), and gives the gate array back mode 1 with
+# both ROMs off and RAM configuration 0xC0 after each.  And the list of SUB
+# files for Makefile-cpc-banked, one line per SUB:
+# "<SUB name> <load address> <file on the disc> <binary in the input dir>"
+# (the binary is the compressed one for a SUB with COMPRESS=1)
+sub generate_cpc_banked_boot_subs {
+    my ( $sub_bins, $outdir ) = @_;
+    my @names = sort { $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'} } keys %$sub_bins;
+    my $snip_load	= _slurp( _template_path( 'cpc-banked', 'boot.sub-load.snippet.asm.in' ) );
+    my $snip_restore	= _slurp( _template_path( 'cpc-banked', 'boot.sub-restore.snippet.asm.in' ) );
+    my $snip_file	= _slurp( _template_path( 'cpc-banked', 'boot.sub-file.snippet.asm.in' ) );
+    my $snip_direct	= _slurp( _template_path( '128', 'asmloader.sub-run-direct.snippet.asm.in' ) );
+    my $snip_swap	= _slurp( _template_path( '128', 'asmloader.sub-run-swap.snippet.asm.in' ) );
+    my $snip_unswap	= _slurp( _template_path( '128', 'asmloader.sub-run-unswap.snippet.asm.in' ) );
+    my $snip_decompress	= _slurp( _template_path( '128', 'asmloader.sub-run-decompress.snippet.asm.in' ) );
+    my ( $loads, $runs, $files, $list ) = ( '', '', '', '' );
+    my ( $swapped, $compressed ) = ( 0, 0 );
+    foreach my $name ( @names ) {
+        my $sub = $sub_bins->{ $name };
+        my $file = "SUB$sub->{'order'}.BIN";
+        my $tokens = {
+            SUB_NAME      => $name,
+            SUB_INDEX     => $sub->{'order'},
+            SUB_FILE      => $file,
+            SUB_FILE_LEN  => length( $file ),
+            SUB_SIZE      => $sub->{'size'},
+            SUB_LOAD_ADDR => sprintf( '0x%04x', $sub->{'load_address'} ),
+            SUB_ORG_ADDR  => sprintf( '0x%04x', $sub->{'org_address'} ),
+            SUB_RUN_ADDR  => sprintf( '0x%04x', $sub->{'run_address'} ),
+        };
+        $loads .= _apply_substitutions( $snip_load, $tokens ) . "\n";
+        $files .= _apply_substitutions( $snip_file, $tokens );
+        $runs .= "    ;; Run SUB '$name' with ints disabled\n";
+        if ( $sub->{'compress'} ) {
+            $compressed++;
+            $runs .= _apply_substitutions( $snip_decompress, $tokens ) . "\n";
+            $runs .= _apply_substitutions( $snip_restore, $tokens ) . "\n";
+        } else {
+            my $swap = ( $sub->{'load_address'} != $sub->{'org_address'} );
+            $swapped++ if $swap;
+            $runs .= _apply_substitutions( $snip_swap, $tokens ) . "\n" if $swap;
+            $runs .= _apply_substitutions( $snip_direct, $tokens ) . "\n";
+            $runs .= _apply_substitutions( $snip_restore, $tokens ) . "\n";
+            $runs .= _apply_substitutions( $snip_unswap, $tokens ) . "\n" if $swap;
+        }
+        $list .= sprintf( "%s 0x%04x %s %s\n", $name, $sub->{'load_address'}, $file,
+            ( $sub->{'compress'} ? $sub->{'compressed_name'} : $sub->{'name'} ) );
+    }
+    my $inc = _apply_substitutions( _slurp( _template_path( 'cpc-banked', 'boot.subs.asm.in' ) ), {
+        SUB_LOAD_BLOCK		=> $loads,
+        SUB_RUN_BLOCK		=> $runs,
+        MEMSWAP_FUNCTION	=> ( $swapped ? _memswap_function_block( '128' ) : '' ),
+        DECOMPRESS_FUNCTION	=> ( $compressed ? _decompress_function_block( '128' ) : '' ),
+        SUB_FILE_NAMES		=> $files,
+    } );
+    if ( $inc =~ /\@\@(\w+)\@\@/ ) {
+        die "** Error: loadertool.pl: the cpc-banked boot stage SUB templates reference an unknown placeholder '\@\@$1\@\@'\n";
+    }
+    my $inc_file = "$outdir/$cpc_banked_boot_subs_name";
+    open my $fh, '>', $inc_file
+        or die "\n** Error: could not open $inc_file for writing\n";
+    print $fh $inc;
+    close $fh;
+    my $list_file = "$outdir/$cpc_banked_sub_list_name";
     open $fh, '>', $list_file
         or die "\n** Error: could not open $list_file for writing\n";
     print $fh $list;
@@ -406,7 +581,7 @@ my %loader_template_dir = (
     '48'      => 'engine/loader-zx48',
     '128'     => 'engine/loader-zx128',
     'cpc-flat' => 'engine/loader-cpc-flat',
-    # T3-6/B7 step 9: cpc-banked (CPC 6128) bank-streaming cold-boot loader.
+    # cpc-banked (CPC 6128, #422): the SUB code of the boot stage
     'cpc-banked' => 'engine/loader-cpc-banked',
 );
 
@@ -451,25 +626,16 @@ sub _apply_substitutions {
 # separator emitted between every block in the legacy output).
 sub _build_bank_load_block {
     my ( $zx_target, $bank_bins ) = @_;
-    return '' unless ( $zx_target eq '128' or $zx_target eq 'cpc-banked' );
+    return '' unless ( $zx_target eq '128' );
     my $snippet = _slurp( _template_path( $zx_target, 'asmloader.bank-load.snippet.asm.in' ) );
+    my $bank_cfg = _banking_cfg( $zx_target );
     my $out = '';
     foreach my $bank ( sort keys %$bank_bins ) {
         my %tokens = (
             BANK      => $bank,
             BANK_SIZE => $bank_bins->{ $bank }{'size'},
+            SWAP_WINDOW => _normalize_addr( $bank_cfg->{'swap_window'} ),
         );
-        # cpc-banked: per-bank firmware file load (BANK<n>.BIN) + Gate-Array
-        # Config select.  The bank number maps 1:1 to the GA RAM Config
-        # (DC1: Config N -> RAM N; the GA value is 0xC0 | (bank & 7)),
-        # mirroring the engine's 00bswitch.c CPC arm.  ($bank is a string
-        # hash key; the +0 just keeps it in unambiguous numeric context.)
-        if ( $zx_target eq 'cpc-banked' ) {
-            my $file = sprintf( 'BANK%s.BIN', $bank );
-            $tokens{ 'BANK_FILE' }       = $file;
-            $tokens{ 'BANK_FILE_LEN' }   = length( $file );
-            $tokens{ 'BANK_CONFIG_HEX' } = sprintf( 'C%X', ( $bank + 0 ) & 0x07 );
-        }
         $out .= _apply_substitutions( $snippet, \%tokens );
         $out .= "\n";
     }
@@ -573,6 +739,24 @@ sub _normalize_addr {
     return sprintf( '0x%04x', $num );
 }
 
+# #407: a config number, written as 0x... or decimal
+sub _num {
+    my ( $val ) = @_;
+    return ( $val =~ /^0x/i ) ? hex( $val ) : $val + 0;
+}
+
+# #407: the banking.<platform> section of etc/rage1-config.yml for a banked
+# target (128 or cpc-banked), with the keys the loader uses
+sub _banking_cfg {
+    my ( $zx_target ) = @_;
+    my $platform = ( $zx_target eq '128' ? 'zx128' : $zx_target );
+    my $bank_cfg = $cfg->{'banking'}{ $platform } // {};
+    defined( $bank_cfg->{ $_ } ) or
+        die "** Error: loadertool.pl: banking.$platform.$_ missing from rage1-config.yml\n"
+        for qw( swap_window bank_select_port bank_select_base );
+    return $bank_cfg;
+}
+
 sub generate_assembler_loader {
     my ( $bank_bins, $sub_bins, $outdir ) = @_;
     my $asm_loader = $outdir . '/' . $asm_loader_name;
@@ -607,43 +791,11 @@ sub generate_assembler_loader {
         return;
     }
 
-    # B7 step 9 (T3-6): cpc-banked loader.  Like cpc-flat (no @@MAIN_SIZE@@:
-    # the resident engine is loaded by AMSDOS, not by this loader) but WITH
-    # the per-bank firmware streaming block.  No SUBs at this phase (the B7
-    # smoke game has none; SUBs on cpc-banked are Phase B8 — so the cpc-banked
-    # template carries no @@SUB_*@@ placeholders).
-    #
-    # DC6 (B7 step 9.2b/9.3): MAIN_CODE_START / MAIN_FILE come from
-    # etc/rage1-config.yml (banking.cpc-banked.loader), literals as fallbacks.
-    # The loader's OWN origin (loader_org) is NOT substituted here: B7 step 9.3
-    # made the loader a +cpc CRT program, so its origin is set by CRT_ORG_CODE in
-    # zpragma-cpc-banked-loader.inc (the Makefile reads loader_org from YAML only
-    # for the AMSDOS RUN" wrap, which must match that zpragma).
+    # cpc-banked (#422): no loader program: the boot stage
+    # (engine/loader-cpc-banked/boot.asm) loads the bank files, and the
+    # SUBs with the code written here
     if ( $zx_target eq 'cpc-banked' ) {
-        my $loader_cfg      = $cfg->{'banking'}{'cpc-banked'}{'loader'} // {};
-        my $main_code_start = _normalize_addr( $loader_cfg->{'main_code_start'}, '0x1200' );   # engine entry/ORG (CRT_ORG_CODE, Shape A)
-        # Model 2 (design note §8.5): the loader is a SEPARATE LOADER.BIN that
-        # also firmware-loads the headerless engine image (GAME.BIN) -> engine
-        # ORG, in addition to the bank files.
-        my $main_file       = $loader_cfg->{'main_file'} // 'GAME.BIN';
-
-        my $bank_load_block = _build_bank_load_block( $zx_target, $bank_bins );
-
-        my $tmpl = _apply_substitutions( _load_template( $zx_target ), {
-            MAIN_CODE_START  => $main_code_start,
-            MAIN_FILE        => $main_file,
-            MAIN_FILE_LEN    => length( $main_file ),
-            BANK_LOAD_BLOCK  => $bank_load_block,
-        } );
-
-        if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
-            die "** Error: loadertool.pl: template $loader_template_dir{$zx_target}/asmloader.asm.in references an unknown placeholder '\@\@$1\@\@'\n";
-        }
-
-        open my $asm, '>', $asm_loader
-            or die "\n** Error: could not open $asm_loader for writing\n";
-        print $asm $tmpl;
-        close $asm;
+        generate_cpc_banked_boot_subs( $sub_bins, $outdir ) if %$sub_bins;
         return;
     }
 
@@ -663,6 +815,16 @@ sub generate_assembler_loader {
     my $memswap_function_block    = $some_subs_are_swapped    ? _memswap_function_block( $zx_target )    : '';
     my $decompress_function_block = $some_subs_are_compressed ? _decompress_function_block( $zx_target ) : '';
 
+    # 128K: the bank switch port and value (bswitch), from the config
+    my %bank_select;
+    if ( $zx_target eq '128' ) {
+        my $bank_cfg = _banking_cfg( $zx_target );
+        %bank_select = (
+            BANK_SELECT_PORT => _normalize_addr( $bank_cfg->{'bank_select_port'} ),
+            BANK_SELECT_BASE => sprintf( '0x%02x', _num( $bank_cfg->{'bank_select_base'} ) ),
+        );
+    }
+
     # load the main template and substitute placeholders
     my $tmpl = _apply_substitutions( _load_template( $zx_target ), {
         LOADER_ORG           => $loader_org,
@@ -673,6 +835,7 @@ sub generate_assembler_loader {
         SUB_RUN_BLOCK        => $sub_run_block,
         MEMSWAP_FUNCTION     => $memswap_function_block,
         DECOMPRESS_FUNCTION  => $decompress_function_block,
+        %bank_select,
     } );
 
     # sanity: refuse to emit a loader that still contains placeholders
@@ -695,12 +858,14 @@ sub generate_assembler_loader {
 # -t: build target, 48 or 128
 # -s: add instructions to load an initial SCREEN$ (optional)
 # -c: check that the assembled loader fits below the main binary, instead of
-#     generating it (#273)
+#     generating it (#273); on cpc-banked, with -i, check the SUBs against
+#     the assembled boot stage and main.bin (#422)
 # T1-10: --platform <zx48|zx128|cpc-flat|cpc-banked>: the target by platform
 # name, instead of -t (zx48 = -t 48, zx128 = -t 128); -c is for ZX targets
-# only.  ($opt_platform declared file-level near top.)
+# and cpc-banked only.  ($opt_platform declared file-level near top.)
 my $usage = "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n" .
     "       $0 -c <asm_loader_bin> -t <48|128>\n" .
+    "       $0 --platform cpc-banked -i <dataset_bin_dir> -c <boot_stage_bin>\n" .
     "       (--platform <zx48|zx128|cpc-flat|cpc-banked> may replace -t)\n";
 my %platform_target = ( 'zx48' => '48', 'zx128' => '128', 'cpc-flat' => 'cpc-flat', 'cpc-banked' => 'cpc-banked' );
 
@@ -724,13 +889,18 @@ if ( defined( $opt_platform ) ) {
 
 ( defined( $opt_t ) and ( defined( $opt_c ) or ( defined( $opt_i ) and defined( $opt_o ) ) ) ) or
     die $usage;
-( not defined( $opt_c ) or $opt_t eq '48' or $opt_t eq '128' ) or
+( not defined( $opt_c ) or $opt_t eq '48' or $opt_t eq '128' or ( $opt_t eq 'cpc-banked' and defined( $opt_i ) ) ) or
     die $usage;
 
 $zx_target = $opt_t;
 
 if ( defined( $opt_c ) ) {
-    check_loader_size( $opt_c );
+    if ( $zx_target eq 'cpc-banked' ) {
+        # #422: the SUBs against the assembled boot stage
+        check_cpc_banked_layout( gather_sub_binaries( $opt_i ), $opt_c );
+    } else {
+        check_loader_size( $opt_c );
+    }
     exit 0;
 }
 

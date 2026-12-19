@@ -42,6 +42,21 @@
 
 #include "game_data.h"
 
+// cpc-banked (#413): this file is banked code, in bank 4 with the songs, as
+// on ZX 128 (Makefile-cpc-banked).  It reaches the game state through
+// main_shared_data (banked.h), and it cannot reach interrupt_nesting_level,
+// which is home data: it is called only through the banked-function
+// trampolines, from main context with interrupts enabled, and they leave them
+// enabled, so its PSG sequences disable them and enable them again.
+#ifdef _BANKED_CODE_BUILD
+#include "rage1/banked.h"
+#define PSG_DI()	intrinsic_di()
+#define PSG_EI()	intrinsic_ei()
+#else
+#define PSG_DI()	intrinsic_di_if_needed()
+#define PSG_EI()	intrinsic_ei_if_needed()
+#endif
+
 // #360: with Vortex2 this file gives only the generic tracker_* layer below;
 // the Vortex2 tracker_specific_* bindings and player are those of the ZX,
 // engine/banked_code/audio/audio_zx_ay_vortex2.c, with the CPC PSG output.
@@ -121,11 +136,24 @@ void tracker_rewind( void ) {
         tracker_start();
 }
 
+#if defined( _BANKED_CODE_BUILD ) && defined( BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND )
+// cpc6128 with SOUND events (#429): the music tick also plays the frame of
+// the sound effect, after the music, with the effect code in this same bank
+// 4: one bank switch per tick for both (interrupts.c does not call it then)
+void audio_cpc_sfx_tick( void );
+
+void tracker_do_periodic_tasks( void ) {
+    if ( ! muted )
+        tracker_specific_do_periodic_tasks();
+    audio_cpc_sfx_tick();
+}
+#else
 void tracker_do_periodic_tasks( void ) {
     // return immediately if we are muted
     if ( muted ) return;
     tracker_specific_do_periodic_tasks();
 }
+#endif
 
 #ifdef BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
@@ -144,7 +172,7 @@ void tracker_do_periodic_tasks( void ) {
 void tracker_specific_init( void ) {
     // AU5-2.1: silence the PSG on cold boot before any song selection.
     // Zero the mixer/amplitude/envelope registers R7..R13.
-    intrinsic_di_if_needed();
+    PSG_DI();
     cpc_ay_write_reg(  7, 0 );      // mixer
     cpc_ay_write_reg(  8, 0 );      // amplitude A
     cpc_ay_write_reg(  9, 0 );      // amplitude B
@@ -152,7 +180,7 @@ void tracker_specific_init( void ) {
     cpc_ay_write_reg( 11, 0 );      // envelope period (fine)
     cpc_ay_write_reg( 12, 0 );      // envelope period (coarse)
     cpc_ay_write_reg( 13, 0 );      // envelope shape
-    intrinsic_ei_if_needed();
+    PSG_EI();
 }
 
 void tracker_specific_select_song( uint8_t song_id ) {
@@ -165,9 +193,9 @@ void tracker_specific_start( void ) {
 
 void tracker_specific_stop( void ) {
     // ply_akg_stop sends all the PSG registers (see above)
-    intrinsic_di_if_needed();
+    PSG_DI();
     ply_akg_stop();
-    intrinsic_ei_if_needed();
+    PSG_EI();
 }
 
 void tracker_specific_rewind( void ) {
@@ -175,9 +203,17 @@ void tracker_specific_rewind( void ) {
 }
 
 void tracker_specific_do_periodic_tasks( void ) {
-    // must be called with ints disabled!
-    // if called from ISR, no need for EI/DI pair!
+    // #421: the player uses SP as a data pointer (ld sp,hl / pop) while it
+    // reads the song.  The CPC runs the 50 Hz tick, which calls this, with
+    // interrupts enabled, and a 300 Hz interrupt taken there would push its
+    // return address into the song or the player tables.  So the play call
+    // runs with interrupts disabled.  PSG_EI() puts them back: by the nesting
+    // level on cpc-flat; with a plain ei on cpc-banked, where the only
+    // caller, the 50 Hz tick (through its trampoline), has them enabled.
+    // The player itself is left as it is (#398 replaces it with z88dk's).
+    PSG_DI();
     ply_akg_play();
+    PSG_EI();
 }
 
 #ifdef BUILD_FEATURE_AUDIO_SFX_TRACKER

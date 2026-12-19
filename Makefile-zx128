@@ -29,6 +29,20 @@ TAPS			= $(BAS_LOADER_TAP) $(LOADING_SCREEN_TAP) $(ASMLOADER_TAP) $(BANK_TAPS) $
 CFLAGS			+= -pragma-define:CRT_ORG_CODE=$(BASE_CODE_ADDRESS_128)
 CFLAGS			+= -pragma-define:REGISTER_SP=$(ISR_VECTOR_ADDRESS_128)
 
+# #407: banking values from etc/rage1-config.yml (banking.zx128), for
+# memory.h, codeset.h and 00bswitch.c.  The banked-function table, the
+# datasets and the codesets are all read from the swap window.
+ZX128_SWAP_WINDOW	:= $(call BANKING_VALUE,zx128,swap_window)
+ZX128_ENGINE_BANK	:= $(call BANKING_VALUE,zx128,engine_code_memory_bank)
+ZX128_BANK_PORT		:= $(call BANKING_VALUE,zx128,bank_select_port)
+ZX128_BANK_BASE		:= $(call BANKING_VALUE,zx128,bank_select_base)
+CFLAGS			+= -DENGINE_CODE_MEMORY_BANK=$(ZX128_ENGINE_BANK) \
+			   -DBANKED_FUNCTION_TABLE_BASE=$(ZX128_SWAP_WINDOW) \
+			   -DDATASET_LOAD_BASE=$(ZX128_SWAP_WINDOW) \
+			   -DCODESET_ASSETS_BASE=$(ZX128_SWAP_WINDOW) \
+			   -DBANK_SELECT_PORT=$(ZX128_BANK_PORT) \
+			   -DBANK_SELECT_BASE=$(ZX128_BANK_BASE)
+
 .PHONY: datasets codesets taps zx-map-check
 
 build:
@@ -83,7 +97,7 @@ BANKED_MAPS		= $(wildcard $(GENERATED_DIR_CODESETS)/codeset_*.map) $(BANKED_CODE
 
 # target for doing the real check (B3-1: pass platform-aware threshold)
 lowmemcheck:
-	./tools/lowmemsym.pl -m main.map --threshold $(SWAP_WINDOW_zx128) -b "$(BANKED_MAPS)" $(ALL_LOWMEM_SYMBOLS)
+	./tools/lowmemsym.pl -m main.map --threshold $(ZX128_SWAP_WINDOW) -b "$(BANKED_MAPS)" $(ALL_LOWMEM_SYMBOLS)
 
 ## The main binary must end below the sprite library's data, which are above
 ## it (#386)
@@ -196,10 +210,10 @@ $(ASMLOADER_BIN):
 
 taps: $(TAPS)
 
-# we set org at 0xC000 for the banks
+# we set org at the swap window for the banks
 bank_%.tap: bank_%.bin
 	echo "Creating TAP $@..."
-	$(APPMAKE) --noloader --noheader --org 0xC000 -b $<
+	$(APPMAKE) --noloader --noheader --org $(ZX128_SWAP_WINDOW) -b $<
 
 # we set org at base code address for 128 mode, 0x5F00 for 48 mode
 $(MAIN_TAP): $(MAIN_BIN)
