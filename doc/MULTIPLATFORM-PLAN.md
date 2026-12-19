@@ -482,6 +482,7 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [x] 6.4 Mode 0 imask: mode 0 with graph-only sprites, pen 0 transparent, `CPC_MODE 0_IMASK` (#432, merged 1808bb18)
 - [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
 - [x] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX; `DO CPC_SET_INK PEN=<0..15|BORDER> FW=<0..26|colour name>`, start inks restored at each new game (#433, merged fb139bcb)
+- [ ] 6.6a T-cov-01 coverage of `CPC_SET_INK` in tier U, missing since #433 (#438)
 - [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
