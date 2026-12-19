@@ -1,0 +1,12 @@
+// UC-core-05 (doc/testing/TEST-PLAN.md §6a.3): CPC_SET_INK through a rule
+// (#433, #438), with a firmware colour number and a colour name, on a pen
+// and on the border; the SET_USER_FLAG after them shows the rule ran to its
+// end.  Runs at every game-loop iteration; game_src/core_tests.c checks it
+// in the first one
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	DO	CPC_SET_INK PEN=3 FW=1
+	DO	CPC_SET_INK PEN=BORDER FW=BRIGHT_GREEN
+	DO	SET_USER_FLAG 0x01
+END_RULE
