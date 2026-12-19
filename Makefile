@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-minimal_jsp_cpc_mode2 build-minimal_jsp_cpc_mode0 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-minimal_jsp_cpc_mode2 build-minimal_jsp_cpc_mode0 build-minimal_jsp_cpc_mode0_imask build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -380,6 +380,13 @@ build-minimal_jsp_cpc_mode2:
 # build-minimal_jsp_cpc_mode0-cpc6128
 build-minimal_jsp_cpc_mode0:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode0
+
+# minimal_jsp_cpc_mode0_imask (#432): minimal_jsp_cpc_mode0 in CPC_MODE
+# 0_IMASK (mode 0 with graph-only sprites, pen 0 transparent); its PLATFORM
+# selects build-cpc464, and its cpc6128/ overlay builds with
+# build-minimal_jsp_cpc_mode0_imask-cpc6128
+build-minimal_jsp_cpc_mode0_imask:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode0_imask
 
 # cpc-banked-test (#408, #378, #412, #418): the banked test game of the CPC
 # 6128 build, memory map S: two banked datasets, a codeset in each of the
