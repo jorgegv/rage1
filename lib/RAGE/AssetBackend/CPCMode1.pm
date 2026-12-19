@@ -61,7 +61,8 @@ sub btile_cell_bytes {
     my @pixel_bytes;
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
         my @lines = ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 );
-        my @pix = map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
+        # the ZX art, none with CPC art (#440: it may have none)
+        my @pix = ( $colours and $tile->{'cpc_png'} ) ? () : map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
         my ( $pen, $transp );
         if ( $colours and $tile->{'cpc_png'} ) {
             ( $pen, $transp ) = ( $colours->png_pens( $tile, 'BTile', \@lines ), [] );

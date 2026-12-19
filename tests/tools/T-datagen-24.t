@@ -35,6 +35,11 @@
 #                pre-rows, each byte column's 8 lines and 8 blank lines
 #   -ignored     ZX, CPC_MODE 1_MONO and 2 (#430) ignore CPC_PALETTE, CPC_COLOR_MAP and
 #                CPC_PNG_DATA: the same output as without them
+#   -png-only    a BTile and a sprite with CPC_PNG_DATA and no ZX art (#440):
+#                in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK the BTile and sprite
+#                bytes and features.h of the game with the ZX art too, the
+#                BTile's attributes 0; ZX, 1_MONO and 2 draw the ZX art: fail,
+#                naming the BTile, the sprite and what they lack
 
 use strict;
 use warnings;
@@ -330,6 +335,41 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
         my $r = run_ok( "$name: $what with CPC colours and art", $t );
         my $diff = gen_diff( $plain->{gen}, $r->{gen} );
         ok( !defined( $diff ), "$name: $what: the same output" ) or diag( $diff );
+    }
+}
+
+# Block and Hero with the art and no ZX art (#440)
+sub png_only_game {
+    my ( $cpc, @lines ) = @_;
+    my $t = game( $cpc, @lines );
+    png( $t, 'png/art.png', @art );
+    write_file( $t, 'btiles/Block.gdata', "BEGIN_BTILE\n\tNAME\tBlock\n\tROWS\t1\n\tCOLS\t1\n\tCPC_PNG_DATA\t$BT\nEND_BTILE\n" );
+    write_file( $t, 'sprites/Hero.gdata', "BEGIN_SPRITE\n\tNAME\tHero\n\tROWS\t1\n\tCOLS\t1\n\tFRAMES\t1\n\tCPC_PNG_DATA\t$SP\nEND_SPRITE\n" );
+    return $t;
+}
+{
+    my $name = 'T-datagen-24-png-only';
+    foreach my $mode ( qw( 1 1_IMASK 0 0_IMASK ) ) {
+        my @lines = ( "CPC_MODE $mode" );
+        my $with = png_game( undef, $BT, $SP, lines => \@lines );
+        my $t = png_only_game( 1, @lines );
+        if ( $mode =~ /^0/ ) {     # mode 0's 20 columns
+            edit_file( $_, $GC, qr/RIGHT=30$/m, 'RIGHT=18' ) foreach $with, $t;
+        }
+        my $w = run_ok( "$name: $mode, with ZX art", $with );
+        my $r = run_ok( "$name: $mode", $t );
+        is_deeply( btile_bytes( $r ), btile_bytes( $w ), "$name: $mode: Block's bytes" );
+        is_deeply( sprite_bytes( $r ), sprite_bytes( $w ), "$name: $mode: Hero's bytes" );
+        is( slurp( "$r->{gen}/features.h" ), slurp( "$w->{gen}/features.h" ), "$name: $mode: features.h" );
+        like( slurp( "$r->{gen}/game_data.c" ), qr/btile_Block_frame_0_attrs\[ 1 \] = \{\s*0\s*\}/, "$name: $mode: Block's attribute 0" );
+    }
+    foreach my $c ( [ 'ZX', 0, undef, 'a ZX game' ], [ '1_MONO', 1, '1_MONO', 'CPC_MODE 1_MONO' ], [ '2', 1, '2', 'CPC_MODE 2' ] ) {
+        my ( $what, $cpc, $mode, $drawer ) = @$c;
+        my $r = run_datagen( png_only_game( $cpc, defined( $mode ) ? ( "CPC_MODE $mode" ) : () ) );
+        isnt( $r->{status}, 0, "$name: $what: datagen fails" );
+        like( $r->{err}, qr{Btile 'Block' has no PIXELS and ATTR: \Q$drawer\E draws the ZX art, its CPC_PNG_DATA is drawn only on a CPC in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK\n},
+            "$name: $what: Block's message" );
+        like( $r->{err}, qr{Sprite 'Hero' has no PIXELS and MASK: \Q$drawer\E draws the ZX art}, "$name: $what: Hero's message" );
     }
 }
 

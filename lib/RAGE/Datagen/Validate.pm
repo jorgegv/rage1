@@ -424,6 +424,28 @@ sub check_game_config_is_valid {
     return $errors;
 }
 
+# #440: a BTile or sprite with CPC_PNG_DATA art may leave out its ZX art
+# (validate_and_compile_btile, validate_and_compile_sprite), which CPC_MODE 1,
+# 1_IMASK, 0 and 0_IMASK do not draw; a ZX game and CPC_MODE 1_MONO and 2
+# draw the ZX art and not the CPC one, so they need it
+sub check_zx_art_is_given {
+    my $ctx = shift;
+    my $platform = $ctx->{game_config}->{'platform'} // '';
+    return 0 if $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^(1|1_IMASK|0|0_IMASK)$/;
+    my $drawer = ( $platform =~ /^cpc/ ) ? 'CPC_MODE ' . cpc_mode( $ctx ) : 'a ZX game';
+    my $errors = 0;
+    foreach my $obj ( ( map { [ 'Btile', $_, [ 'PIXELS', 'pixels' ], [ 'ATTR', 'attr', 'png_attr' ] ] } @{ $ctx->{all_btiles} } ),
+                      ( map { [ 'Sprite', $_, [ 'PIXELS', 'pixels' ], [ 'MASK', 'mask' ] ] } @{ $ctx->{all_sprites} } ) ) {
+        my ( $what, $o, @art ) = @$obj;
+        my @missing = map { $_->[0] } grep { my ( undef, @keys ) = @$_; not grep { defined( $o->{ $_ } ) } @keys } @art;
+        next if not @missing;
+        warn sprintf( "%s '%s' has no %s: %s draws the ZX art, its CPC_PNG_DATA is drawn only on a CPC in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK\n",
+            $what, $o->{'name'}, join( ' and ', @missing ), $drawer );
+        $errors++;
+    }
+    return $errors;
+}
+
 # this function is called from main
 sub run_consistency_checks {
     my $ctx = shift;
@@ -435,6 +457,7 @@ sub run_consistency_checks {
     $errors += check_screen_datasets_are_valid( $ctx );
     $errors += check_screen_items_are_valid( $ctx );
     $errors += check_hero_is_valid( $ctx );
+    $errors += check_zx_art_is_given( $ctx );
     die sprintf( "*** %d errors were found in configuration\n", $errors )
         if ( $errors );
 }

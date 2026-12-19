@@ -124,6 +124,12 @@ END_BTILE
   END_BTILE
   ```
 
+  A BTile with `CPC_PNG_DATA` may leave out its `PIXELS` and `ATTR`
+  (#440), when the game is built only in `CPC_MODE 1`, `1_IMASK`, `0` or
+  `0_IMASK`, which do not draw them (its attributes are then 0, which the
+  CPC does not use); a ZX build and `CPC_MODE 1_MONO` and `2` draw the ZX
+  art, and fail on such a BTile, naming it and what it lacks.
+
 ### SPRITE data
 
 * Sprites are defined in the same way as Btiles. The new component is MASK,
@@ -249,7 +255,9 @@ END_SPRITE
   `WIDTH`, `HEIGHT` and `MASKCOLOR`, all mandatory: the pixels of colour
   `MASKCOLOR` (`RRGGBB` in hex, the same in all the lines of a sprite) are
   transparent. `COLS * 8` pixels wide and `ROWS * 8 * FRAMES` lines in
-  all, the frames one below the other.
+  all, the frames one below the other. As in BTiles, a sprite with
+  `CPC_PNG_DATA` may leave out its `PIXELS` and `MASK` (#440), which a ZX
+  build and `CPC_MODE 1_MONO` and `2` need.
 * `REAL_PIXEL_WIDTH`, `REAL_PIXEL_HEIGHT`: (optional) the real width and
   height in pixels of the sprite graphic, when smaller than `COLS * 8` and
   `ROWS * 8`. Only used for the hero's bullet sprite: DATAGEN computes from
@@ -813,8 +821,8 @@ END_GAME_CONFIG
   * `0`: mode 0, 160x200 pixels in 16 colours, 20x25 cells (#431). Pens 0
   to 15 of the palette (`CPC_PALETTE`). It draws CPC art only: every BTile
   and sprite needs `CPC_PNG_DATA`, and datagen stops, naming the first
-  BTile or sprite without it (the ZX `PIXELS`, `MASK` and `ATTR` are still
-  read and checked, but not drawn). Each pixel of the art is drawn in the
+  BTile or sprite without it (the ZX `PIXELS`, `MASK` and `ATTR`, when
+  given, are read and checked, but not drawn: they may be left out, #440). Each pixel of the art is drawn in the
   pen of its colour, 4 bits a pixel: 32 bytes a cell, twice the memory of
   `1`, and so does the font, in `DEFAULT_BG_ATTR`'s ink on its paper as in
   `1` (`CPC_COLOR_MAP` applies to them). A mode 0 pixel is twice as wide as
