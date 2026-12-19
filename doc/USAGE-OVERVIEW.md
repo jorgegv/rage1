@@ -336,9 +336,9 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
   without a disc drive, `RUN"` (then PLAY on the tape and a key) loads and
   runs the game; on a CPC 664 or 6128, type `|TAPE` first (#380). On the
   CPC 6128 it holds `GAME`, built to read the rest from the tape, then the
-  bank files and the SUB files. A CPC 464 game with SUBs gets no
-  `game.cdt`: its BASIC loader does not load from tape yet, and the
-  program alone would run without its SUBs (the build says so).
+  bank files and the SUB files. On the CPC 464 a game with SUBs gets the
+  files of its disc (below) in the order they load, `GAME`, the SUBs, then
+  `MAIN`, with a `GAME` that loads them with no cassette messages (#435).
 - `main.bin` and `main.map`: the binary and its link map.
 - A game with a loading screen (#381) gets other files, on the disc and
   on the tape: `GAME` is the loading screen stage, loaded at `0x0040`,
@@ -349,8 +349,7 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
 - A game with SUBs gets another disc: `GAME` is a BASIC loader
   (`MEMORY`, `LOAD"SUB<n>.BIN",&<addr>` and `CALL` for each SUB, then
   `RUN"MAIN.`), then `MAIN`, the program, then the SUBs, `SUB<n>.BIN`. So
-  `RUN"GAME.` boots every CPC game. Its `.cpc` holds the program only, and
-  it has no `.cdt` (above).
+  `RUN"GAME.` boots every CPC game. Its `.cpc` holds the program only.
 
 `make mem` shows the memory used on the CPC 464 and on the CPC 6128 (there
 also each bank 4-7), and every build ends with a check of the link map
