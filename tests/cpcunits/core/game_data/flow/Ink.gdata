@@ -2,11 +2,12 @@
 // (#433, #438), with a firmware colour number and a colour name, on a pen
 // and on the border; the SET_USER_FLAG after them shows the rule ran to its
 // end.  Runs at every game-loop iteration; game_src/core_tests.c checks it
-// in the first one
+// in the first one.  Pen 1: the program runs in CPC_MODE 1_MONO, pens 0 and
+// 1 (#441)
 BEGIN_RULE
 	SCREEN	Screen01
 	WHEN	GAME_LOOP
-	DO	CPC_SET_INK PEN=3 FW=1
+	DO	CPC_SET_INK PEN=1 FW=1
 	DO	CPC_SET_INK PEN=BORDER FW=BRIGHT_GREEN
 	DO	SET_USER_FLAG 0x01
 END_RULE

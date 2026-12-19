@@ -454,6 +454,32 @@ sub check_zx_art_is_given {
     return $errors;
 }
 
+# CPC_SET_INK (#433, #441): on a CPC its PEN must be one of the pens of the
+# game's CPC_MODE, 2 in 1_MONO and 2, 4 in 1 and 1_IMASK, 16 in 0 and
+# 0_IMASK, or BORDER; on ZX the action does nothing, and datagen generates
+# nothing for it: no action in the rule's table, no
+# FLOW_RULE_ACTION_CPC_SET_INK feature (so no engine function).  A rule left
+# without actions stays, its checks run and it does nothing
+sub check_cpc_set_ink {
+    my $ctx = shift;
+    my $errors = 0;
+    if ( ( $ctx->{game_config}->{'platform'} // '' ) !~ /^cpc/ ) {
+        $_->{'do'} = [ grep { ( split( /\s+/, $_ ) )[0] ne 'CPC_SET_INK' } @{ $_->{'do'} } ] foreach @{ $ctx->{all_rules} };
+        delete $ctx->{conditional_build_features}{'FLOW_RULE_ACTION_CPC_SET_INK'};
+        return 0;
+    }
+    my $pens = { '1_MONO' => 2, '2' => 2, '1' => 4, '1_IMASK' => 4, '0' => 16, '0_IMASK' => 16 }->{ cpc_mode( $ctx ) };
+    foreach my $act ( @{ $ctx->{cpc_set_ink_actions} // [] } ) {
+        my ( $args, $where ) = @$act;
+        my %v = map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args );
+        my $pen = uc( $v{'pen'} // '' );
+        next if $pen !~ /^\d+$/ or $pen < $pens;     # BORDER; a bad PEN fails at END_RULE
+        warn sprintf( "RULE: %s: CPC_SET_INK: PEN=%d, but CPC_MODE %s has pens 0..%d (and BORDER)\n", $where, $pen, cpc_mode( $ctx ), $pens - 1 );
+        $errors++;
+    }
+    return $errors;
+}
+
 # this function is called from main
 sub run_consistency_checks {
     my $ctx = shift;
@@ -466,6 +492,7 @@ sub run_consistency_checks {
     $errors += check_screen_items_are_valid( $ctx );
     $errors += check_hero_is_valid( $ctx );
     $errors += check_zx_art_is_given( $ctx );
+    $errors += check_cpc_set_ink( $ctx );
     die sprintf( "*** %d errors were found in configuration\n", $errors )
         if ( $errors );
 }

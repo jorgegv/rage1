@@ -462,7 +462,8 @@ that are CPC-only or work differently on the CPC:
 - `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour
   of a pen, or of the border, while the game runs; when the game ends the
   engine sets the game's own colours back, before the game over or game
-  end screen; it does nothing on ZX (see
+  end screen; the pen must be one of the `CPC_MODE`'s; it does nothing on
+  ZX (see
   [DATAGEN.md](DATAGEN.md), FLOWGEN; test game `games/palette_cpc`).
 - `CPC_SCREEN_POSITION`: where the 32x24 ZX screen sits on the 40x25 CPC
   screen (80x25 in `CPC_MODE 2`); every `*_AREA` must fit from there. Mode

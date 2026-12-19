@@ -333,7 +333,7 @@ static void case_core_05( void ) {
         r = t->rules[ 0 ];
         rt_check_eq16( r->num_actions, 3, 4 );
         if ( r->num_actions == 3 ) {
-            check_ink( &r->actions[ 0 ], 3, HW_INK_BLUE, 10 );		// PEN=3 FW=1
+            check_ink( &r->actions[ 0 ], 1, HW_INK_BLUE, 10 );		// PEN=1 FW=1
             check_ink( &r->actions[ 1 ], 16, HW_INK_BRIGHT_GREEN, 20 );	// PEN=BORDER FW=BRIGHT_GREEN
             rt_check_eq16( r->actions[ 2 ].type, RULE_ACTION_SET_USER_FLAG, 30 );
         }
