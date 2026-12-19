@@ -3084,6 +3084,7 @@ reports them as `rt` lines (§3.5), as JSP's own CPC tests do. Run by
 |---|---|---|
 | `gfx` | `base`@cpc464:mono, `moved`@cpc464:m1 | both |
 | `core` | `base`@cpc464:mono | `base`@cpc464:mono |
+| `tracker` | `arkos2`@cpc464:mono, `vortex2`@cpc464:mono | both |
 
 ### 6a.2 `gfx`
 
@@ -3122,6 +3123,27 @@ the interrupt handler advances it).
 | UC-core-02 | P1 | the IM 1 handler under real interrupts (one per HALT): 60 interrupts are 10 frame ticks; one at a time the divide-by-six counter advances mod 6 and the tick comes when it wraps; with `isr_busy` set the frame ticks are dropped and the counter still turns; then ticks come again |
 | UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision |
 | UC-core-04 | P1 | `pixel_to_cell_coord()` over x 0..319, `cell_to_pixel_coord()` over cells 0..39 and their round trip; `hotzone_is_inside()` on a hotzone across x 255/256 and one at the right edge (319), not at the 8-bit wrapped x |
+
+### 6a.4 `tracker`
+
+The music tick of the CPC AY backend (`tracker_do_periodic_tasks()`,
+`engine/src/audio_cpc_ay_arkos2.c`, `engine/banked_code/audio/audio_zx_ay_vortex2.c`)
+with the Arkos2 player (`arkos2`, the song of `games/minimal_audio_cpc`) and
+the Vortex2 one (`vortex2`, the song of `games/minimal_vortex2_cpc`). Both
+players use SP as a data pointer (`ld sp,hl` / `pop`) while they read the
+song; the CPC's 50 Hz tick runs with interrupts enabled, so the tick keeps
+them off around the player call (#421). The cases call the tick from
+`USER_INIT` with interrupts on (the 50 Hz tick of the handler does not play
+meanwhile), so most of the z88dk-ticks interrupts land in the player: without
+the guard they push their return address into the song. The cpc-banked
+(6128) path, the same source in bank 4 with a plain `di`/`ei`, is not
+covered: z88dk-ticks runs cpc-flat builds only.
+
+| ID | Pri | Test |
+|---|---|---|
+| UC-tracker-00 | P1 | the run, as UC-gfx-00 |
+| UC-tracker-01 | P1 | 3000 music ticks with interrupts on: the 50 Hz timer advances meanwhile (interrupts taken between the ticks; z88dk-ticks drops an interrupt raised while they are off, so with the guard 3 or 4 frame ticks pass, without it 18 to 65), the song (all its bytes) is unchanged, interrupts are on and the nesting level 0 afterwards |
+| UC-tracker-02 | P1 | a music tick called with interrupts off (`intrinsic_di_if_needed()`) leaves them off and the nesting level at 1; called with them on, leaves them on and the level at 0 |
 
 ---
 
@@ -4885,7 +4907,7 @@ sections named in each heading.
 
 ### Tier U on the CPC (§6a)
 
-- [ ] UC-gfx-00 / UC-core-00 The program runs to `rt_done()` under z88dk-ticks
+- [ ] UC-gfx-00 / UC-core-00 / UC-tracker-00 The program runs to `rt_done()` under z88dk-ticks
 - [ ] UC-gfx-01 Cell mapping, with and without `CPC_SCREEN_POSITION`
 - [ ] UC-gfx-02 Pixel mapping: sub-byte shifts, pixel lines, clipping
 - [ ] UC-gfx-03 Font copy and mode 1 expansion; text output and control codes
@@ -4894,6 +4916,8 @@ sections named in each heading.
 - [ ] UC-core-02 CPC IM 1 handler: divide by six, busy guard
 - [ ] UC-core-03 Collision truth table at 16-bit x
 - [ ] UC-core-04 Coordinate helpers and hotzones at 16-bit x
+- [ ] UC-tracker-01 Music tick under interrupts: the song is not overwritten (#421)
+- [ ] UC-tracker-02 Music tick keeps the caller's interrupt state (#421)
 
 ### Tier I — integration tests (§7)
 
