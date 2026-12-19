@@ -363,7 +363,9 @@ build-minimal_vortex2_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_vortex2_cpc
 
 # minimal_jsp_cpc_mode1 (#355, D22): games/minimal_jsp as a cpc464 game in
-# CPC_MODE 1 (4 colours, CPC_PNG_DATA art); its PLATFORM selects build-cpc464
+# CPC_MODE 1 (4 colours, CPC_PNG_DATA art); its PLATFORM selects
+# build-cpc464, and its cpc6128/ overlay builds with
+# build-minimal_jsp_cpc_mode1-cpc6128 (#434)
 build-minimal_jsp_cpc_mode1:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode1
 

@@ -12,11 +12,13 @@
 #     CPC builds since the cpc6128 ones, #426; a name followed by
 #     { or *, as in a comment's BUILD_FEATURE_PLATFORM_ZX{48,128}, is a
 #     pattern, not a macro).  Every
-#     program x variant x target of tests/units/*/test.conf (VARIANTS, the
+#     program x variant x target of tests/units/*/test.conf and of the CPC
+#     tier U programs, tests/cpcunits/*/test.conf (§6a, #438) (VARIANTS, the
 #     full matrix) is staged with tests/lib/stage.sh into a temporary
 #     directory and datagen runs there as "make config data" would run it
-#     (same file order, -t <target>; no build, and the shared build/ is never
-#     touched, so this test can run concurrently with a build).  The CPC
+#     (same file order, -t <target>, or -p cpc464 for a CPC target; no
+#     build, and the shared build/ is never touched, so this test can run
+#     concurrently with a build).  The CPC
 #     builds are tier B's CPC_GAMES (<game>@<platform>, read from
 #     tests/build/run.sh): games/<game> with its <platform>/ overlay, staged
 #     as "make config PLATFORM=<platform>" does, and datagen run as "make
@@ -214,17 +216,26 @@ ok( !@kw_errors && keys( %entry ), sprintf( 'keywords.txt: %d entries parsed, ow
 
 my ( %u_feat, %u_seen );
 my $tmp = tempdir( 'cov-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-my @programs = map { m{/([^/]+)/$} } grep { !m{/common/$} } glob( "$root/tests/units/*/" );
+# the ZX programs (tests/units/) and the CPC ones (tests/cpcunits/, §6a,
+# #438), each <dir>/<program>
+my @programs = map { m{/(units|cpcunits)/([^/]+)/$} ? "$1/$2" : () } grep { !m{/units/common/$} }
+    glob( "$root/tests/units/*/" ), glob( "$root/tests/cpcunits/*/" );
 ok( scalar( @programs ), 'tier U programs found: ' . join( ' ', @programs ) );
-for my $prog ( @programs ) {
-    my $conf = "$root/tests/units/$prog/test.conf";
-    my @pairs = `bash -c '. "\$1/tests/lib/testlib.sh" && tl_conf_load "\$2" && tl_conf_pairs 1' _ '$root' '$conf' 2>&1`;
+# the CPC programs' targets, as tests/lib/run-cpc-units.sh sets them for
+# tl_conf_load (testlib.sh's default is the ZX ones)
+my ( $cpc_targets ) = map { /^TL_TARGETS="([^"]*)"$/ ? $1 : () } slurp_lines( "$root/tests/lib/run-cpc-units.sh" );
+ok( defined( $cpc_targets ), 'CPC tier U targets (TL_TARGETS in tests/lib/run-cpc-units.sh): ' . ( $cpc_targets // '' ) );
+for my $pdir ( @programs ) {
+    my ( $prog ) = $pdir =~ m{/(.*)$};
+    my $conf = "$root/tests/$pdir/test.conf";
+    my $targets = $pdir =~ m{^cpcunits/} ? 'TL_TARGETS="$3"; ' : '';
+    my @pairs = `bash -c '. "\$1/tests/lib/testlib.sh" && ${targets}tl_conf_load "\$2" && tl_conf_pairs 1' _ '$root' '$conf' '@{[ $cpc_targets // '' ]}' 2>&1`;
     if ( $? != 0 or !@pairs ) { fail( "$prog: test.conf pairs" ); diag( @pairs ); next; }
     for my $pair ( @pairs ) {
         chomp $pair;
         my ( $v, $t ) = split( ' ', $pair );
         my $name = "$prog $v\@$t";
-        my $dir  = "$tmp/$prog-$v-" . ( $t =~ s/:/-/r );
+        my $dir  = "$tmp/" . ( $pdir =~ s{/}{-}r ) . "-$v-" . ( $t =~ s/:/-/r );
         mkdir( $dir ) or die "$dir: $!\n";
         if ( system( "'$root/tests/lib/stage.sh' '$prog' '$v' '$t' '$dir/build' >'$dir/stage.log' 2>&1" ) != 0 ) {
             fail( "$name: staged" );
@@ -237,11 +248,16 @@ for my $prog ( @programs ) {
         }
         system( 'mkdir', '-p', map { "$dir/build/generated/$_" } qw( datasets codesets banked/128 banked/common asmloader subs ) );
         my ( $zx, $engine ) = split( /:/, $t );
-        my $st = system( "cd '$dir' && '$^X' '$root/tools/datagen.pl' -t $zx -d build/generated @files >datagen.log 2>&1" );
+        # a CPC target (cpc464:mono, cpc464:m1): JSP on that platform, as
+        # make data-cpc464 runs datagen (-p)
+        my ( $opt, $want ) = $zx =~ /^cpc/
+            ? ( "-p $zx", [ 'PLATFORM_' . uc( $zx ), 'SPRITE_ENGINE_JSP' ] )
+            : ( "-t $zx", [ "ZX_TARGET_$zx", 'SPRITE_ENGINE_' . uc( $engine ) ] );
+        my $st = system( "cd '$dir' && '$^X' '$root/tools/datagen.pl' $opt -d build/generated @files >datagen.log 2>&1" );
         my @feat = map { /^#define BUILD_FEATURE_(\w+)$/ ? $1 : () }
             ( -f "$dir/build/generated/features.h" ? slurp_lines( "$dir/build/generated/features.h" ) : () );
         my %f = map { $_ => 1 } @feat;
-        if ( $st != 0 or !$f{"ZX_TARGET_$zx"} or !$f{ 'SPRITE_ENGINE_' . uc( $engine ) } ) {
+        if ( $st != 0 or grep { !$f{ $_ } } @$want ) {
             fail( "$name: datagen" );
             diag( join( "\n", slurp_lines( "$dir/datagen.log" ) ) );
             next;

@@ -311,7 +311,7 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   `default_jsp` (the full 128K game, decision D14, in `CPC_MODE 1_IMASK`),
   `blobs`, `crumbs`, `damage_mode`, `default`, `get_weapon`, `monochrome`,
   `vortex2` (Vortex2 music), `sub_bufs_128`, `sub_bufs_cpc` (SUBs at
-  the edges, #427), `minimal_jsp_cpc_mode2` (#430), `minimal_jsp_cpc_mode0` (#431) and `minimal_jsp_cpc_mode0_imask` (#432); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
+  the edges, #427), `minimal_jsp` and `minimal_jsp_cpc_mode1` (#434), `minimal_jsp_cpc_mode2` (#430), `minimal_jsp_cpc_mode0` (#431) and `minimal_jsp_cpc_mode0_imask` (#432); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
   its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
   back to the game directory (#390).
@@ -382,6 +382,57 @@ only.
   machine boots (`$'...'` is bash quoting for the newline). Without it,
   type `RUN"GAME.` at the CPC's prompt.
 
+### CPC video modes
+
+`CPC_MODE` (in the game config, usually in the CPC overlay) chooses the
+video mode, and with it how the BTiles, sprites and font are stored. The
+six values side by side (#434); each is described in
+[DATAGEN.md](DATAGEN.md), `CPC_MODE`, and the memory maps in
+[CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md).
+
+| `CPC_MODE` | Screen | Cells | Colours | Art (BTiles, sprites) | Bytes a cell (BTiles, font) | Sprites | `CPC_PALETTE` | `CPC_SCREEN_POSITION` |
+|---|---|---|---|---|---|---|---|---|
+| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR` | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | ignored | `TOP` 0-1, `LEFT` 0-8 |
+| `1` (default) | mode 1, 320x200, 2 bpp | 40x25 | 4 | the ZX cells, each pixel in the pen of its ZX colour, or `CPC_PNG_DATA` (up to 4 colours a cell) | 16 | graphic and mask | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
+| `1_IMASK` | mode 1, 320x200, 2 bpp | 40x25 | 4 | as `1` | 16 | graphic only, pen 0 transparent: half the bytes of `1` | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
+| `2` | mode 2, 640x200, 1 bpp | 80x25 | 2, as `1_MONO` | the ZX 1 bpp cells as they are, drawn half as wide | 8 | the ZX format: graphic and mask | ignored | `TOP` 0-1, `LEFT` 0-48 |
+| `0` | mode 0, 160x200, 4 bpp | 20x25 | 16 | `CPC_PNG_DATA` only, in every BTile and sprite; its own map, at most 20 columns wide | 32 | graphic and mask | 16 colours (or datagen's) | `TOP` 0-1, `LEFT` 0 |
+| `0_IMASK` | mode 0, 160x200, 4 bpp | 20x25 | 16 | as `0` | 32 | graphic only, pen 0 transparent: half the bytes of `0` | 16 colours (or datagen's) | `TOP` 0-1, `LEFT` 0 |
+
+JSP's tables depend on the mode (`JSP_CPC_DATA_START` in
+`external/jsp/include/jsp_config.h`), and so does the memory left to the
+game. On the CPC 464 they end at `0xBFFF` and the stack is right below
+them; the program, from `0x0200`, can grow up to `load_limit` (`0xA6FC`,
+AMSDOS cannot load above it) or, in mode 2, up to the 256 bytes kept
+below the stack. On the CPC 6128 (memory map S) they end at `0x3FFF`
+below the bank window, and the dataset buffer, from `0x0100`, can grow up
+to them; the program is at `0x8000-0xFFFF` in every mode.
+
+| `CPC_MODE` | CPC 464: JSP's tables (stack top) | CPC 464: the program ends by | CPC 6128: JSP's tables | CPC 6128: largest dataset |
+|---|---|---|---|---|
+| `1_MONO`, `1` | `0xB0B3-0xBFFF` (3,917 bytes) | `0xA6FB` | `0x30B3-0x3FFF` | 12,211 bytes |
+| `1_IMASK` | `0xAFB3-0xBFFF` (4,173 bytes) | `0xA6FB` | `0x2FB3-0x3FFF` | 11,955 bytes |
+| `2` | `0xA066-0xBFFF` (8,090 bytes) | `0x9F65` | `0x2066-0x3FFF` | 8,038 bytes |
+| `0` | `0xB8CD-0xBFFF` (1,843 bytes) | `0xA6FB` | `0x38CD-0x3FFF` | 14,285 bytes |
+| `0_IMASK` | `0xB7CD-0xBFFF` (2,099 bytes) | `0xA6FB` | `0x37CD-0x3FFF` | 14,029 bytes |
+
+Each mode has a demo game in `games/`, built for both CPCs, and tier C
+cases (`tests/cpc/`, run by `make test-cpc`) with reference screenshots
+(`doc/testing/CPC-MODES-CHECKPOINT.md` lists the commands to build and
+run each one). Their memory in bytes, from `make mem` (JSP v0.4.2, z88dk
+2.4): on the CPC 464 the program image and the room left below its limit;
+on the CPC 6128 the program at `0x8000` and the room left up to `0xFFFF`,
+then the free low RAM between the dataset buffer and JSP's tables:
+
+| `CPC_MODE` | Demo game | CPC 464: program / free | CPC 6128: program / free, low RAM free | Tier C cases |
+|---|---|---|---|---|
+| `1_MONO` | `minimal_jsp` (its `cpc464/` and `cpc6128/` overlays) | 23,130 / 19,106 | 17,594 / 15,174; 12,143 | `C-minimal_jsp-cpc464-boot`, `-walk`, `-f1` (map F1), `-boottape` (tape); `C-minimal_jsp-cpc6128-boot`, `-walk` |
+| `1` | `minimal_jsp_cpc_mode1` | 23,985 / 18,251 | 18,434 / 14,334; 12,105 | `C-minimal_jsp_cpc_mode1-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode1-cpc6128-boot`, `-walk` |
+| `1_IMASK` | `default_jsp` (its `cpc464/` and `cpc6128/` overlays) | 41,735 / 501 | 25,454 / 7,314; 10,013 | `C-default_jsp-cpc464-menu`, `-intro`, `-start`, `-stairs`; `C-default_jsp-cpc6128-menu`, `-intro`, `-start`, `-stairs` |
+| `2` | `minimal_jsp_cpc_mode2` | 21,743 / 18,551 | 16,171 / 16,597; 7,934 | `C-minimal_jsp_cpc_mode2-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode2-cpc6128-boot`, `-walk` |
+| `0` | `minimal_jsp_cpc_mode0` | 26,758 / 15,478 | 21,008 / 11,760; 13,979 | `C-minimal_jsp_cpc_mode0-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0-cpc6128-boot`, `-walk` |
+| `0_IMASK` | `minimal_jsp_cpc_mode0_imask` | 25,216 / 17,020 | 19,461 / 13,307; 13,718 | `C-minimal_jsp_cpc_mode0_imask-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0_imask-cpc6128-boot`, `-walk` |
+
 ### Game settings for the CPC
 
 The settings are described in [DATAGEN.md](DATAGEN.md); these are the ones
@@ -396,7 +447,7 @@ that are CPC-only or work differently on the CPC:
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.
-- `CPC_MODE`: `1` (default), `1_MONO`, `1_IMASK` (`1` with sprites that
+- `CPC_MODE` (all six side by side: "CPC video modes" above): `1` (default), `1_MONO`, `1_IMASK` (`1` with sprites that
   keep only their graphic bytes: half the sprite data), `2` (mode 2,
   80x25 cells in two colours, the ZX art as it is but half as wide), `0`
   (mode 0, 20x25 cells in 16 colours, CPC art only) or `0_IMASK` (`0`
