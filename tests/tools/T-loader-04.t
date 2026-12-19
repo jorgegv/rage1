@@ -8,7 +8,9 @@
 # CALLs each at RUN_ADDRESS in GAME_CONFIG order, then
 # RUNs the main binary MAIN.  <out>/subs.txt lists the SUB files for
 # Makefile-cpc-flat, "<name> <load address> <file>" per SUB in the same
-# order.  A game without SUBs gets neither file.  A SUB must fit in the RAM
+# order.  <out>/loader-tape.bas is the tape's loader (#435): the same with
+# '!' before each file name (no cassette messages) and RUN"!MAIN.  A game
+# without SUBs gets none of these files.  A SUB must fit in the RAM
 # BASIC leaves free, [0x1400, 0xA67C); it runs where it is loaded, so
 # ORG_ADDRESS must be LOAD_ADDRESS, RUN_ADDRESS must be inside it, and
 # COMPRESS=1 is rejected; overlapping SUBs are rejected as on ZX.  A
@@ -26,7 +28,7 @@ sub run_cpc {
     my $res = run_tool( cwd => $dir,
         cmd => [ $^X, "$ROOT/tools/loadertool.pl", '--platform', 'cpc-flat',
             '-i', 'build/generated', '-o', 'build/generated/asmloader' ] );
-    for my $f ( qw( asmloader.asm loader.bas subs.txt ) ) {
+    for my $f ( qw( asmloader.asm loader.bas loader-tape.bas subs.txt ) ) {
         my $p = "$dir/build/generated/asmloader/$f";
         $res->{ $f } = -f $p ? slurp( $p ) : undef;
     }
@@ -58,6 +60,7 @@ sub accepted {
     ok( defined $res->{'asmloader.asm'}, 'no SUBs: asmloader.asm written' );
     ok( !defined $res->{'loader.bas'}, 'no SUBs: no loader.bas' );
     ok( !defined $res->{'subs.txt'}, 'no SUBs: no subs.txt' );
+    ok( !defined $res->{'loader-tape.bas'}, 'no SUBs: no loader-tape.bas' );
 }
 
 {
@@ -65,6 +68,8 @@ sub accepted {
     is( $res->{'status'}, 0, 'one SUB: exit 0' ) or diag( $res->{'err'} );
     is( $res->{'loader.bas'}, bas( 'MEMORY &3FFF', 'LOAD"SUB0.BIN",&4000', 'CALL &4000', 'RUN"MAIN.' ),
         'one SUB: the BASIC loader' );
+    is( $res->{'loader-tape.bas'}, bas( 'MEMORY &3FFF', 'LOAD"!SUB0.BIN",&4000', 'CALL &4000', 'RUN"!MAIN' ),
+        'one SUB: the tape loader' );
     is( $res->{'subs.txt'}, "sp1buf 0x4000 SUB0.BIN\n", 'one SUB: subs.txt' );
 }
 
@@ -79,6 +84,10 @@ sub accepted {
             'LOAD"SUB0.BIN",&6000', 'LOAD"SUB1.BIN",&2000', 'LOAD"SUB2.BIN",&A000',
             'CALL &6000', 'CALL &2000', 'CALL &A010', 'RUN"MAIN.' ),
         'three SUBs: MEMORY below the lowest, all loaded, then run, in GAME_CONFIG order' );
+    is( $res->{'loader-tape.bas'}, bas( 'MEMORY &1FFF',
+            'LOAD"!SUB0.BIN",&6000', 'LOAD"!SUB1.BIN",&2000', 'LOAD"!SUB2.BIN",&A000',
+            'CALL &6000', 'CALL &2000', 'CALL &A010', 'RUN"!MAIN' ),
+        'three SUBs: the tape loader, in the same order' );
     is( $res->{'subs.txt'}, "b 0x6000 SUB0.BIN\na 0x2000 SUB1.BIN\nc 0xa000 SUB2.BIN\n", 'three SUBs: subs.txt' );
 }
 

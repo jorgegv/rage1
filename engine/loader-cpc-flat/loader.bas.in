@@ -7,5 +7,7 @@
 ; then RUNs the main binary MAIN, which AMSDOS loads over them as it loads
 ; any game.  HIMEM is not restored: MEMORY fails there with "Memory full"
 ; (the file buffers BASIC took), and RUN" of a binary does not need it.
+; The tape's loader (#435) is the same with "!" before each file name (no
+; cassette messages) and MAIN for MAIN., as the tape names it.
 MEMORY @@SUB_MEMORY@@
-@@SUB_LOADS@@@@SUB_RUNS@@RUN"MAIN.
+@@SUB_LOADS@@@@SUB_RUNS@@RUN"@@MAIN_FILE@@
