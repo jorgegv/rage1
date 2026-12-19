@@ -477,7 +477,7 @@ Cheapest first; the owner can stop after any of them. Exit: `CPC_MODE` accepts
 every JSP configuration, each with a demo and a reference screenshot.
 
 - [x] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes; done early as `CPC_MODE 1_IMASK` in 4.28 (#399: 1be48779), used by default_jsp cpc464 and the 7 cpc6128 games with tier C refs
-- [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled (#430)
+- [x] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled (#430, merged 3df54701)
 - [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay (#431)
 - [ ] 6.4 Mode 0 imask (#432)
 - [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
@@ -510,10 +510,10 @@ Exit: per-game speed and size changes recorded, budgets updated.
 
 ### Phase 8: CPC loading and map F3 (owner, 2026-12-16: all three are done, D24)
 
-- [x] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380, merged 60878972; cpc464 games with SUBs get no .cdt yet)
+- [x] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380, merged 60878972; cpc464 games with SUBs: 8.4)
 - [x] 8.2 Loading screen on CPC (#381, merged 60878972; LOADING_SCREEN PNG=, mode 1)
 - [x] 8.3 Memory map F3: the cpc464 default (F2's origin plus JSP v0.4.0's packed tables); the config, map check and `make mem` name it; the check requires the stack top at the packed block start; F3 vs F1 figures in CPC-MEMORY-MAP (#382, merged 55e7ff40)
-- [ ] 8.4 Follow-up of 8.1: tape loading for cpc464 games with SUBs, which get no `game.cdt` today (owner, 2026-12-19) (#435)
+- [x] 8.4 Follow-up of 8.1: tape loading for cpc464 games with SUBs (tape BASIC loader with `!` file names, no cassette messages) (owner, 2026-12-19) (#435, merged f0ff1eef)
 - [ ] 8.5 Follow-up of 8.2: `LOADING_SCREEN ... WAIT_ANY_KEY` on CPC waits for a key after loading, instead of a warning (owner, 2026-12-19) (#436)
 
 ## 7. Decisions (owner, 2026-12-15)

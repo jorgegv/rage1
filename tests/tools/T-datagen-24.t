@@ -33,7 +33,7 @@
 #   -imask       CPC_MODE 1_IMASK (#399): the palette and BTiles of 1, the
 #                feature CPC_MODE_1_IMASK, and graph-only sprites: 8 blank
 #                pre-rows, each byte column's 8 lines and 8 blank lines
-#   -ignored     ZX and CPC_MODE 1_MONO ignore CPC_PALETTE, CPC_COLOR_MAP and
+#   -ignored     ZX, CPC_MODE 1_MONO and 2 (#430) ignore CPC_PALETTE, CPC_COLOR_MAP and
 #                CPC_PNG_DATA: the same output as without them
 
 use strict;
@@ -319,7 +319,7 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
 {
     my $name = 'T-datagen-24-ignored';
     my @colour = ( 'CPC_PALETTE 1,2,3,4', 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'END_CPC_COLOR_MAP' );
-    foreach my $c ( [ 'ZX', 0, undef ], [ 'CPC 1_MONO', 1, '1_MONO' ] ) {
+    foreach my $c ( [ 'ZX', 0, undef ], [ 'CPC 1_MONO', 1, '1_MONO' ], [ 'CPC 2', 1, '2' ] ) {
         my ( $what, $cpc, $mode ) = @$c;
         my @mode = defined( $mode ) ? ( "CPC_MODE $mode" ) : ();
         my $plain = run_ok( "$name: $what", game( $cpc, @mode ) );

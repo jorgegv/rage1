@@ -7,8 +7,11 @@
 #   -mode-default   a CPC game without CPC_MODE defines CPC_MODE_1 and gives
 #                   the output of CPC_MODE 1 (4 colours; 1_MONO before #403)
 #   -mode-1mono     CPC_MODE 1_MONO defines CPC_MODE_1_MONO, not CPC_MODE_1
-#   -mode-bad       a CPC_MODE other than 1_MONO, 1 and 1_IMASK (T-datagen-24) fails
-#                   with file and line
+#   -mode-bad       a CPC_MODE other than 1_MONO, 1, 1_IMASK (T-datagen-24) and 2
+#                   fails with file and line
+#   -mode2          CPC_MODE 2 (#430) defines CPC_MODE_2 and no other mode,
+#                   and gives the output of the 1_MONO game but for
+#                   features.h: the ZX 1 bpp BTile and sprite cells as they are
 #   -mode-zx        CPC_MODE on a ZX game changes nothing
 #   -mono-cells     a CPC 1_MONO game has the output of the ZX game (with
 #                   GFX_BACKEND JSP) but for features.h: the same 1 bpp BTile
@@ -124,10 +127,21 @@ my $cpc = run_ok( 'T-datagen-21-mode-1mono', game( 1, 'CPC_MODE 1_MONO' ) );
 }
 
 {
-    my $r = run_datagen( game( 1, 'CPC_MODE 2' ) );
-    isnt( $r->{status}, 0, 'T-datagen-21-mode-bad: CPC_MODE 2 fails' );
-    like( $r->{err}, qr{CPC_MODE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE must be 1_MONO, 1 or 1_IMASK},
+    my $r = run_datagen( game( 1, 'CPC_MODE 3' ) );
+    isnt( $r->{status}, 0, 'T-datagen-21-mode-bad: CPC_MODE 3 fails' );
+    like( $r->{err}, qr{CPC_MODE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE must be 1_MONO, 1, 1_IMASK or 2},
         'T-datagen-21-mode-bad: message names the file and line' );
+}
+
+{
+    my $name = 'T-datagen-21-mode2';
+    my $r = run_ok( $name, game( 1, 'CPC_MODE 2' ) );
+    my @modes = grep { /^CPC_MODE_/ } @{ features( $r ) };
+    is_deeply( \@modes, [ 'CPC_MODE_2' ], "$name: features.h defines CPC_MODE_2 and no other mode" );
+    my $mono = run_ok( "$name (CPC_MODE 1_MONO)", game( 1, 'CPC_MODE 1_MONO' ) );
+    unlink( "$mono->{gen}/features.h", "$r->{gen}/features.h" ) == 2 or die "unlink features.h: $!\n";
+    my $diff = gen_diff( $mono->{gen}, $r->{gen} );
+    ok( !defined( $diff ), "$name: same output as CPC_MODE 1_MONO but for features.h" ) or diag( $diff );
 }
 
 {

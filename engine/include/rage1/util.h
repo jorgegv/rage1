@@ -20,9 +20,10 @@
 #define PIXEL_TO_CELL_COORD(a)		( pixel_to_cell_coord( (a) ) )
 #define CELL_TO_PIXEL_COORD(a)		( cell_to_pixel_coord( (a) ) )
 
-// On CPC the horizontal pixel range is 0..319, so the pixel<->cell helpers
-// must accept/return a 16-bit pixel coordinate (the cell index stays <= 39 so
-// it fits in 8 bits, but cell_to_pixel can return up to 312).  ZX keeps the
+// On CPC the horizontal pixel range is 0..319 (0..639 in mode 2, #430), so
+// the pixel<->cell helpers must accept/return a 16-bit pixel coordinate (the
+// cell index stays <= 39, <= 79 in mode 2, so it fits in 8 bits, but
+// cell_to_pixel can return up to 312, 632 in mode 2).  ZX keeps the
 // uint8_t pixel coordinate; its cell_to_pixel returns int16_t because cell 32
 // (right of a GAME_AREA with RIGHT=31) is pixel 256.
 #ifdef RAGE1_FEATURE_WIDE_POSITION_COORDS

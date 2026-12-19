@@ -48,6 +48,9 @@ my $loader_org_128	= 0x8000;
 # 0x1200 boots; 0x1400 leaves 512 bytes for longer loaders (about 30 bytes
 # per SUB)
 my $cpc_flat_basic_loader_name	= 'loader.bas';
+# cpc-flat SUBs on tape (#435): the same loader for the tape, GAME on the
+# game.cdt
+my $cpc_flat_tape_loader_name	= 'loader-tape.bas';
 my $cpc_flat_sub_list_name	= 'subs.txt';
 my $cpc_flat_sub_low		= 0x1400;
 my $cpc_flat_sub_high		= 0xA67C;
@@ -362,41 +365,52 @@ sub check_cpc_banked_layout {
 # cpc-flat (#364): the BASIC loader GAME and the list of SUB files for the
 # disc.  The SUBs are written to the disc as SUB<n>.BIN, n their order in
 # GAME_CONFIG; Makefile-cpc-flat reads the list, one line per SUB:
-# "<SUB name> <load address> <file on the disc>"
+# "<SUB name> <load address> <file on the disc>".  The tape (#435) gets
+# the same loader with each file name after a '!', which turns BASIC's
+# cassette messages off for that LOAD or RUN: without it every file asks
+# for PLAY and a key (a CALL &BC6B,1, CAS NOISY, before them did not
+# help, #380), and MAIN without the '.' that AMSDOS needs for a name
+# without an extension, as the tape names it
 sub generate_cpc_flat_basic_loader {
     my ( $sub_bins, $outdir ) = @_;
     my @names = sort { $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'} } keys %$sub_bins;
     my ( $low ) = sort { $a <=> $b } map { $sub_bins->{ $_ }{'load_address'} } @names;
-    my ( $loads, $calls, $list ) = ( '', '', '' );
+    my $list = '';
     foreach my $name ( @names ) {
-        my $sub = $sub_bins->{ $name };
-        my $file = "SUB$sub->{'order'}.BIN";
-        my %subst = ( SUB_FILE => $file, SUB_LOAD => sprintf( '&%04X', $sub->{'load_address'} ),
-            SUB_RUN => sprintf( '&%04X', $sub->{'run_address'} ) );
-        $loads .= _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.sub-load.snippet.bas.in' ) ), \%subst );
-        $calls .= _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.sub-run.snippet.bas.in' ) ), \%subst );
-        $list .= sprintf( "%s 0x%04x %s\n", $name, $sub->{'load_address'}, $file );
+        $list .= sprintf( "%s 0x%04x SUB%d.BIN\n", $name, $sub_bins->{ $name }{'load_address'}, $sub_bins->{ $name }{'order'} );
     }
-    my $tmpl = _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.bas.in' ) ), {
-        SUB_MEMORY	=> sprintf( '&%04X', $low - 1 ),
-        SUB_LOADS	=> $loads,
-        SUB_RUNS	=> $calls,
-    } );
-    if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
-        die "** Error: loadertool.pl: the cpc-flat BASIC loader template references an unknown placeholder '\@\@$1\@\@'\n";
+    foreach my $media ( [ $cpc_flat_basic_loader_name, '', 'MAIN.' ], [ $cpc_flat_tape_loader_name, '!', '!MAIN' ] ) {
+        my ( $bas_name, $quiet, $main_file ) = @$media;
+        my ( $loads, $calls ) = ( '', '' );
+        foreach my $name ( @names ) {
+            my $sub = $sub_bins->{ $name };
+            my %subst = ( SUB_FILE => "${quiet}SUB$sub->{'order'}.BIN", SUB_LOAD => sprintf( '&%04X', $sub->{'load_address'} ),
+                SUB_RUN => sprintf( '&%04X', $sub->{'run_address'} ) );
+            $loads .= _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.sub-load.snippet.bas.in' ) ), \%subst );
+            $calls .= _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.sub-run.snippet.bas.in' ) ), \%subst );
+        }
+        my $tmpl = _apply_substitutions( _slurp( _template_path( 'cpc-flat', 'loader.bas.in' ) ), {
+            SUB_MEMORY	=> sprintf( '&%04X', $low - 1 ),
+            SUB_LOADS	=> $loads,
+            SUB_RUNS	=> $calls,
+            MAIN_FILE	=> $main_file,
+        } );
+        if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
+            die "** Error: loadertool.pl: the cpc-flat BASIC loader template references an unknown placeholder '\@\@$1\@\@'\n";
+        }
+        # template lines starting with ';' are comments; the others are numbered
+        # 10, 20...  Locomotive BASIC reads a file without an AMSDOS header as
+        # an ASCII program: CR LF line ends, Ctrl-Z at the end
+        my $n = 0;
+        my $bas = join( '', map { $n += 10; "$n $_\r\n" } grep { !/^;/ and /\S/ } split( /\n/, $tmpl ) ) . "\x1a";
+        my $bas_file = "$outdir/$bas_name";
+        open my $fh, '>:raw', $bas_file
+            or die "\n** Error: could not open $bas_file for writing\n";
+        print $fh $bas;
+        close $fh;
     }
-    # template lines starting with ';' are comments; the others are numbered
-    # 10, 20...  Locomotive BASIC reads a file without an AMSDOS header as
-    # an ASCII program: CR LF line ends, Ctrl-Z at the end
-    my $n = 0;
-    my $bas = join( '', map { $n += 10; "$n $_\r\n" } grep { !/^;/ and /\S/ } split( /\n/, $tmpl ) ) . "\x1a";
-    my $bas_file = "$outdir/$cpc_flat_basic_loader_name";
-    open my $fh, '>:raw', $bas_file
-        or die "\n** Error: could not open $bas_file for writing\n";
-    print $fh $bas;
-    close $fh;
     my $list_file = "$outdir/$cpc_flat_sub_list_name";
-    open $fh, '>', $list_file
+    open my $fh, '>', $list_file
         or die "\n** Error: could not open $list_file for writing\n";
     print $fh $list;
     close $fh;

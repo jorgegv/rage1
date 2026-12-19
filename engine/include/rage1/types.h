@@ -17,7 +17,7 @@
 
 // Wide-coordinate platform detection (Phase G8a).
 //
-// On the CPC (mode-1 is 320 px / 40 cols wide) the gfx pixel-coordinate type
+// On the CPC (mode 1 is 320 px / 40 cols wide, mode 2 640 / 80, #430) the gfx pixel-coordinate type
 // `gfx_xpos_t`/`gfx_ypos_t` is `uint16_t` (Phase G4/R4), but the engine's
 // sprite/hero/enemy fixed-point POSITION integer part was still `uint8_t`, so
 // a sprite could never be placed at x>255 — the right ~64 px were unreachable.
@@ -44,7 +44,7 @@
 //   - ZX (default): integer part `uint8_t`, `value` `uint16_t` — UNCHANGED,
 //     so ZX codegen is byte-identical.
 //   - CPC (RAGE1_FEATURE_WIDE_POSITION_COORDS): integer part `uint16_t` so a
-//     sprite can be placed at x in [0,319]; `value` widened to `uint32_t` so
+//     sprite can be placed at x in [0,319] ([0,639] in mode 2); `value` widened to `uint32_t` so
 //     the packed 8.8 -> 16.8 fixed-point math (`* 256`, `/ 256`, `value`
 //     comparisons) still holds with no overflow.  Little-endian layout keeps
 //     `value == 256*integer + fraction` on both platforms, so all the existing
@@ -61,7 +61,7 @@ typedef uint32_t ffp_value_t;	// packed fixed-point value (16.8, 24 bits used)
 typedef union {
     struct {
         uint8_t  fraction;	// low byte, fractional part
-        uint16_t integer;	// integer part (16-bit: CPC 0..319)
+        uint16_t integer;	// integer part (16-bit: CPC 0..319, 0..639 in mode 2)
     } part;
     ffp_value_t value;		// ffp as 24-bit usable value (little endian)
 } ffp16_t;
@@ -90,7 +90,7 @@ struct position_data_s {
 //
 // On z88dk `int` is 16 bits, so the historical ZX idiom `256 * pixel` computes
 // in 16-bit and is correct only because the result is masked to the 16-bit
-// `value`.  On CPC a pixel can be up to 319, so `256 * 312` (= 79872) must NOT
+// `value`.  On CPC a pixel can be up to 319 (639 in mode 2), so `256 * 312` (= 79872) must NOT
 // truncate to 16 bits: we force the product into the 32-bit `ffp_value_t`.
 //
 // ZX MUST keep the EXACT original `( 256 * (px) )` expression so codegen is

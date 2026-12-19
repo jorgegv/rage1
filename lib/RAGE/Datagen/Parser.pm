@@ -1065,11 +1065,13 @@ sub read_input_data {
                 # CPC platform (1 when not given, since #403; BuildFeatures::cpc_mode);
                 # ignored on ZX.  1_MONO: mode 1 in two colours, drawn from
                 # the ZX 1 bpp cells; 1: mode 1 in 4 colours (#352); 1_IMASK:
-                # 1 with graph-only sprites, pen 0 transparent (#399)
+                # 1 with graph-only sprites, pen 0 transparent (#399); 2:
+                # mode 2, 80x25 cells in two colours, the ZX 1 bpp cells as
+                # they are (#430)
                 if ( $line =~ /^CPC_MODE\s+(\w+)$/ ) {
                     my $mode = uc( $1 );
-                    if ( $mode ne '1_MONO' and $mode ne '1' and $mode ne '1_IMASK' ) {
-                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO, 1 or 1_IMASK\n";
+                    if ( $mode ne '1_MONO' and $mode ne '1' and $mode ne '1_IMASK' and $mode ne '2' ) {
+                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO, 1, 1_IMASK or 2\n";
                     }
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
@@ -1077,22 +1079,22 @@ sub read_input_data {
                 # CPC_SCREEN_POSITION (#347): the cell of the CPC screen
                 # where the game's row 0, column 0 goes: TOP and LEFT, both
                 # optional, default 0; ignored on ZX.  The 32x24 ZX screen
-                # must fit in mode 1's 40x25 cells: TOP 0..1, LEFT 0..8
+                # must fit in the mode's cells: TOP 0..1, LEFT 0..8 (40x25,
+                # mode 1) or 0..48 (80x25, mode 2, #430).  The values are
+                # checked once CPC_MODE is known, which may come later
+                # (Validate.pm, check_game_config_is_valid)
                 if ( $line =~ /^CPC_SCREEN_POSITION\s+(\w.*)$/ ) {
                     my $args = $1;
                     my $pos = {
                         map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
-                    my %max = ( top => 1, left => 8 );
                     foreach my $k ( sort keys %$pos ) {
-                        exists( $max{ $k } ) or
+                        ( $k eq 'top' or $k eq 'left' ) or
                             die sprintf( "CPC_SCREEN_POSITION: $file, line $current_line: unknown option %s\n", uc( $k ) );
-                        ( defined( $pos->{ $k } ) and $pos->{ $k } =~ /^\d+$/ and $pos->{ $k } <= $max{ $k } ) or
-                            die sprintf( "CPC_SCREEN_POSITION: $file, line $current_line: %s must be 0..%d\n", uc( $k ), $max{ $k } );
-                        $pos->{ $k } += 0;
                     }
                     $ctx->{game_config}->{'cpc_screen_position'} = $pos;
+                    $ctx->{cpc_screen_position_location} = "$file, line $current_line";
                     next;
                 }
                 if ( $line =~ /^(GAME_AREA|LIVES_AREA|INVENTORY_AREA|DEBUG_AREA|TITLE_AREA)\s+(\w.*)$/ ) {
