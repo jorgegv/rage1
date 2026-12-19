@@ -1,0 +1,9 @@
+// The CPC 6128 build of minimal_jsp (#434): the shared game_data on memory
+// map S, built with "make build target_game=games/minimal_jsp
+// PLATFORM=cpc6128"; this overlay only adds the CPC settings, those of the
+// cpc464/ overlay
+PATCH_GAME_CONFIG
+	CPC_MODE	1_MONO
+	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
+	CPC_SCREEN_POSITION	LEFT=4
+END_GAME_CONFIG
