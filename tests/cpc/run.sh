@@ -35,7 +35,9 @@
 #                       RUN" from the tape, on a CPC 464 without a disc
 #                       drive, or a 6128 after |TAPE); FRAMES counts from
 #                       the PLAY and must cover the whole load.  The build
-#                       must make game.cdt: 2cdt on the PATH
+#                       must make game.cdt: 2cdt on the PATH.  Run only
+#                       with CPC_TAPE=1 (#437), else each of its CASES is
+#                       a SKIP, with no build and no Caprice32 run
 #   KEYS="F:TEXT ..."   optional: scripted input, TEXT typed at frame F
 #                       (tests/lib/cap32.sh --keys; #365)
 #   CASES="..."         <ID> (built, booted and both ROMs off in the
@@ -72,6 +74,12 @@
 #
 # Environment:
 #   ONLY=C-x,C-y   run only these tests
+#   CPC_TAPE=1     also run the MEDIA=tape scenarios (#437): about 2.5 min
+#                  each.  The .cdt is only a container, the game is tested
+#                  from disc: they cover the tape loading paths only, and
+#                  run nightly (test-full) or when a change touches the tape
+#                  path (CPC loaders, loadertool.pl's tape output, the
+#                  game.cdt Makefile rules)
 #   UPDATE_REFS=1  copy each run's screen state and screenshot into ref/,
 #                  replacing the old ones, when the run got that far
 #                  (make test-update-refs ONLY=...); review before committing
@@ -88,6 +96,7 @@ TESTS=tests/cpc
 RESULTS=tests/results/cpc
 ONLY=${ONLY:-}
 UPDATE_REFS=${UPDATE_REFS:-0}
+CPC_TAPE=${CPC_TAPE:-0}
 
 # the PSG registers R0-R6 and R8-R13 of a snapshot (SNA offset 0x5B: R0-R15),
 # for PSG_FRAMES
@@ -145,6 +154,14 @@ for dir in "$TESTS"/*/; do
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
         tl_account "" "" - "$out" "$cases"
+        continue
+    fi
+
+    # a tape scenario runs only with CPC_TAPE=1 (#437): its cases are SKIP
+    if [ "${MEDIA-}" = tape ] && [ "$CPC_TAPE" != 1 ]; then
+        for c in $(tl_conf_cases "" ""); do
+            tl_verdict SKIP "$c" "$(basename "$out")" "MEDIA=tape: set CPC_TAPE=1 to run it"
+        done
         continue
     fi
 
