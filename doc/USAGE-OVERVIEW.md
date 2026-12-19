@@ -332,15 +332,19 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
   switches the firmware off and moves the program to `0x8000`.
 - `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
   the binary). On the CPC 6128 it is `GAME` alone, without the bank files.
-- `game.cdt`: a tape image, only if `2cdt` is installed (on the CPC 6128,
-  `GAME` and then the bank files). Loading from tape is not verified yet
-  (task 8.1 of the plan, #380).
+- `game.cdt`: a tape image, only if `2cdt` is installed. On a CPC 464
+  without a disc drive, `RUN"` (then PLAY on the tape and a key) loads and
+  runs the game; on a CPC 664 or 6128, type `|TAPE` first (#380). On the
+  CPC 6128 it holds `GAME`, built to read the rest from the tape, then the
+  bank files and the SUB files. A CPC 464 game with SUBs gets no
+  `game.cdt`: its BASIC loader does not load from tape yet, and the
+  program alone would run without its SUBs (the build says so).
 - `main.bin` and `main.map`: the binary and its link map.
 - A game with SUBs gets another disc: `GAME` is a BASIC loader
   (`MEMORY`, `LOAD"SUB<n>.BIN",&<addr>` and `CALL` for each SUB, then
   `RUN"MAIN.`), then `MAIN`, the program, then the SUBs, `SUB<n>.BIN`. So
-  `RUN"GAME.` boots every CPC game. Its `.cpc` and `.cdt` hold the program
-  only, so the SUBs of a game loaded from tape never run.
+  `RUN"GAME.` boots every CPC game. Its `.cpc` holds the program only, and
+  it has no `.cdt` (above).
 
 `make mem` shows the memory used on the CPC 464 and on the CPC 6128 (there
 also each bank 4-7), and every build ends with a check of the link map

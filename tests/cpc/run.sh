@@ -30,6 +30,12 @@
 #                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
 #                       at least 100)
+#   MEDIA=tape          optional (#380): boot from the build's game.cdt
+#                       instead of its game.dsk (tests/lib/cap32.sh --cdt:
+#                       RUN" from the tape, on a CPC 464 without a disc
+#                       drive, or a 6128 after |TAPE); FRAMES counts from
+#                       the PLAY and must cover the whole load.  The build
+#                       must make game.cdt: 2cdt on the PATH
 #   KEYS="F:TEXT ..."   optional: scripted input, TEXT typed at frame F
 #                       (tests/lib/cap32.sh --keys; #365)
 #   CASES="..."         <ID> (built, booted and both ROMs off in the
@@ -58,10 +64,11 @@
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
 # the snapshot), for people reviewing a reference: nothing compares it.
 # Scenarios run in directory order; one with the GAME, PLATFORM and
-# MAKEVARS of the one before it reuses that one's disc image instead of
-# building again.
+# MAKEVARS of the one before it reuses that one's disc and tape images
+# instead of building again.
 # Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
-# run.sna, got.cpcscr, shot.png, cap32.log; psg/ for PSG_FRAMES).
+# game.cdt if the build made one, run.sna, got.cpcscr, shot.png, cap32.log;
+# psg/ for PSG_FRAMES).
 #
 # Environment:
 #   ONLY=C-x,C-y   run only these tests
@@ -107,7 +114,7 @@ psg_check() {
 rc=0
 n=0
 built=""
-built_dsk=""
+built_dir=""
 # what tests/lib/cap32.sh needs, checked before any build: a host without
 # Caprice32 or Xvfb fails now, not after a CPC build
 CAP32DIR="${CAP32DIR:-$HOME/src/cpc/caprice32}"
@@ -133,7 +140,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA
     if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
@@ -142,27 +149,38 @@ for dir in "$TESTS"/*/; do
     fi
 
     # consecutive scenarios of one game, platform and MAKEVARS share its
-    # build: the disc image of the first is reused
+    # build: the disc and tape images of the first are reused
     key="$GAME|$PLATFORM|${MAKEVARS-}|${TARGET-}"
     model=0
     [ "$PLATFORM" != cpc6128 ] || model=2
+    # the medium booted: the disc, or the tape (MEDIA=tape, #380)
+    if [ "${MEDIA-}" = tape ]; then media=game.cdt; else media=game.dsk; fi
     built_ok=0
-    if [ "$key" = "$built" ] && cp "$built_dsk" "$out/game.dsk"; then
-        echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dsk" >"$out/build.log"
+    if [ "$key" = "$built" ] && cp "$built_dir/game.dsk" "$out/" &&
+            { [ ! -e "$built_dir/game.cdt" ] || cp "$built_dir/game.cdt" "$out/"; }; then
+        echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dir" >"$out/build.log"
         built_ok=1
-    elif ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
+    # a game.cdt of an earlier build (a cpc-flat build without 2cdt
+    # leaves it) must not pass for this one's
+    elif ! rm -f game.cdt || ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
             make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
     elif ! cp game.dsk "$out/game.dsk"; then
         echo "CASE $id FAIL the build left no game.dsk" >>"$cases"
     else
+        [ ! -e game.cdt ] || cp game.cdt "$out/game.cdt"
         built_ok=1
     fi
-    if [ "$built_ok" = 1 ]; then built="$key"; built_dsk="$out/game.dsk"; else built=""; fi
+    if [ "$built_ok" = 1 ]; then built="$key"; built_dir="$out"; else built=""; fi
+    if [ "$built_ok" = 1 ] && [ ! -e "$out/$media" ]; then
+        echo "CASE $id FAIL the build left no $media (2cdt not on the PATH?)" >>"$cases"
+        built_ok=0
+    fi
+    if [ "$media" = game.cdt ]; then media_arg=(--cdt "$out/game.cdt"); else media_arg=(--dsk "$out/game.dsk"); fi
 
     if [ "$built_ok" = 0 ]; then
         :
-    elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out" --frames "$FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
+    elif ! tests/lib/cap32.sh "${media_arg[@]}" --out "$out" --frames "$FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
         echo "CASE $id FAIL Caprice32 run failed: $(tr '\n' ' ' <"$out/cap32.err")" >>"$cases"
     elif ! perl tests/lib/cpcscr.pl "$out/run.sna" "$out/got.cpcscr" 2>"$out/cpcscr.err"; then
         echo "CASE $id FAIL cannot read the snapshot: $(tr '\n' ' ' <"$out/cpcscr.err")" >>"$cases"
@@ -196,7 +214,7 @@ for dir in "$TESTS"/*/; do
         if [ -n "${PSG_FRAMES-}" ]; then
             if ! [[ "$PSG_FRAMES" =~ ^[0-9]+$ ]] || [ "$PSG_FRAMES" -le "$FRAMES" ]; then
                 echo "CASE $id.psg FAIL PSG_FRAMES must be a number above FRAMES ($FRAMES): '$PSG_FRAMES'"
-            elif ! tests/lib/cap32.sh --dsk "$out/game.dsk" --out "$out/psg" --frames "$PSG_FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/psg.err" 2>&1; then
+            elif ! tests/lib/cap32.sh "${media_arg[@]}" --out "$out/psg" --frames "$PSG_FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/psg.err" 2>&1; then
                 echo "CASE $id.psg FAIL the second Caprice32 run failed: $(tr '\n' ' ' <"$out/psg.err")"
             else
                 regs=$(psg_regs "$out/run.sna")

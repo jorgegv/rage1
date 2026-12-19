@@ -40,8 +40,10 @@ Region names used throughout the CPC bring-up project:
 Map F2 of `doc/MULTIPLATFORM-PLAN.md` §5.1, the default since #367: map F1
 (#340) with the program from `0x0200` instead of z88dk's default `0x1200`,
 4 KB more for the program. AMSDOS loads it with `RUN"GAME.` on a CPC 464
-and a 6128 (checked in Caprice32, #367). Loading from tape at `0x0200` is
-unverified until task 8.1 (#380). `make ... CPC_CRT_ORG_CODE=0x1200`
+and a 6128 (checked in Caprice32, #367). `RUN"` loads it from the tape
+too, at `0x0200` and at `0x1200` (map F1), on a CPC 464 without a disc
+drive (checked in Caprice32, tier C `C-minimal_jsp-cpc464-boottape` and
+`-f1tape`, #380). `make ... CPC_CRT_ORG_CODE=0x1200`
 builds map F1, the same map with the program from `0x1200`; tier C keeps
 it tested (`C-minimal_jsp-cpc464-f1`). With JSP v0.4.0 (#369). Its
 numbers are in `etc/rage1-config.yml`, `memory_map.cpc-flat`, except the
@@ -227,7 +229,11 @@ firmware and both ROMs off, moves the program up to `0x8000` (it cannot be
 loaded there: AMSDOS's RAM is at `0xA700-0xBFFF`), clears the screen and
 moves it to `0x4000`, and jumps to the program's startup,
 `crt0-cpc-banked.asm`, which uses no firmware. Nothing is loaded after
-boot. A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
+boot. The tape (`game.cdt`, #380) has the same files, with `GAME`
+assembled without the firmware restart at its start (`BOOT_NO_RESTART`:
+the restart brings AMSDOS back, which reads the disc), and with the
+cassette messages off, so the bank files load with no "Press PLAY then
+any key:". A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
 also loads the SUB files after the bank files, and runs the SUBs after it
 switches the firmware off, before it moves the program up, on a stack that
 grows down from `boot_org`.

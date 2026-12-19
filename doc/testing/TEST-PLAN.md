@@ -3408,7 +3408,7 @@ Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
 optionally `MAKEVARS`, more make variables for the build, `TARGET`, the
 make target that builds it instead of `build`, `KEYS`, scripted input,
-`FIRMWARE`, `PSG_FRAMES` and `PSG_REGS`) and `ref/`.
+`FIRMWARE`, `PSG_FRAMES`, `PSG_REGS` and `MEDIA`) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
@@ -3422,7 +3422,15 @@ For each:
    typed delays the rest of the run by about 4 frames), and saves a
    machine snapshot (`run.sna`), with a
    screenshot 50 frames before it (`shot.png`: Caprice32 writes a message
-   on its screen after each, which a later screenshot would show);
+   on its screen after each, which a later screenshot would show).
+   With `MEDIA=tape` (#380) it boots the build's `game.cdt` instead
+   (`cap32.sh --cdt`): a CPC 464 without a disc drive (no AMSDOS ROM), or
+   a 6128 where `|TAPE` is typed first; then `RUN"`, Return, Caprice32's
+   PLAY (`CAP32_TAPEPLAY`) and Return for the firmware's "Press PLAY then
+   any key:". The tape plays at its own speed in emulated time (2000
+   baud, about 250 frames a KB), so `FRAMES` must cover the whole load;
+   a build without `2cdt` on the `PATH` makes no `game.cdt` and the case
+   fails;
 3. `tests/lib/cpcscr.pl` takes the screen state from the snapshot: the
    screen mode, the 17 gate array inks (16 pens and the border), the 18
    CRTC registers and the 16K of RAM the CRTC shows. The case `<ID>.scr`
@@ -3510,6 +3518,11 @@ the same with and without the font.
 | C-cpc-banked-test-cpc6128-move | P1 | the same build, 1 typed at frame 500, then 4 taps of P (right) at frame 700 (#412, plan task 5.7; 100 frames later since #413, which loads bank 4 too): 800 frames after `RUN"GAME.` the screen state equals the reference: the hero has walked right on Screen01 with the keyboard |
 | C-cpc-banked-test-cpc6128-screen2 | P1 | the same build, 1 typed at frame 500, then 30 taps of P at frame 700 (#412, #413): the hero walks into Screen01's exit hotzone, which warps it to Screen02 (dataset 1, decompressed from bank 5), and on; 1000 frames after `RUN"GAME.` the screen state equals the reference: Screen02, the hero right of its start, the lives, and `BANKS OK CODESET OK` |
 | C-cpc-banked-test-cpc6128-start | P1 | the same build, 1 typed at frame 500 in the menu (#412; it shows between frames 400 and 450 since #413): 700 frames after `RUN"GAME.` the screen state equals the reference: the game loop on Screen01 (dataset 0, decompressed from bank 5): the hero at its start, the two Live decorations, the three lives, and on the top row `BANKS OK CODESET OK` from `smoke_checks()`: banks 4-7 separate at the window with interrupts while one is paged in, and the codeset function, run from its bank, calling home code that changes home data |
+| C-minimal_jsp-cpc464-boottape | P1 | `games/minimal_jsp` built for `cpc464` (map F2, the code from `0x0200`), `MEDIA=tape` (#380): `RUN"` on a CPC 464 without a disc drive loads its `game.cdt`; 8000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s (checked byte for byte when it was made) |
+| C-minimal_jsp-cpc464-f1tape | P1 | the build of C-minimal_jsp-cpc464-f1 (map F1, the code from `0x1200`), `MEDIA=tape`, as C-minimal_jsp-cpc464-boottape (#380) |
+| C-cpc-banked-test-cpc6128-boottape | P1 | the build of C-cpc-banked-test-cpc6128-boot, `MEDIA=tape` (#380): `|TAPE` and `RUN"` on a CPC 6128 load its `game.cdt`, whose `GAME` (the boot stage without its firmware restart, `BOOT_NO_RESTART`) loads the bank files from the tape with the cassette messages off; 12000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-cpc-banked-test-cpc6128-boot`'s (checked byte for byte when it was made) |
+| C-sub_bufs_cpc-cpc6128-subtape | P1 | the build of C-sub_bufs_cpc-cpc6128-sub, `MEDIA=tape` (#380): the tape's boot stage loads the bank files and the three SUB files from the tape and runs the first SUB; 10000 frames after the PLAY it waits for a key and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc6128-sub` (screen RAM, mode, pens 0-3 and border checked when it was made; pens 14 and 15, the firmware's flashing inks that mode 1 does not show, stop at another point) |
+| C-sub_bufs_cpc-cpc6128-boottape | P1 | the same tape with `KEYS="10000:x 10300:x 10600:x"` (#380): the three SUBs, at the edges, ran whole from the tape; 11100 frames after the PLAY both ROMs are off and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc6128-boot` but for pens 14 and 15, as in C-sub_bufs_cpc-cpc6128-subtape |
 | C-minimal_jsp-cpc464-f1 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F1 (`MAKEVARS="CPC_CRT_ORG_CODE=0x1200"`: the program from `0x1200` instead of the default `0x0200`, map F2, #367; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
 | C-default_jsp-cpc464-menu | P1 | `games/default_jsp` built for `cpc464` through its `cpc464/` overlay (the 48K-style variant, #365, D14: its own `Game.gdata`, the shared one with `PLATFORM cpc464`, `CPC_MODE 1_IMASK` (4 colours, graph-only sprites, #399), a `CPC_PALETTE` and a `CPC_COLOR_MAP`, and no `LOADING_SCREEN`; no banking: every screen in the one resident dataset, the `CODESET` functions and both songs in the main program) boots from its disc to its menu: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options, joysticks 1 and 2 for the CPC, #357) |
 | C-default_jsp-cpc464-intro | P1 | the same build with `KEYS="400:1"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu; 500 frames after `RUN"GAME.` the intro shows its last, biggest text box ("Get all items and kill all enemies!") and the screen state equals the reference: the intro's two `input_pause( 100 )` between the growing boxes take 0.1 s each, timed by the 300 Hz interrupt (#400; the old uncalibrated spin took 2 s each, and the first, smallest box was still on the screen) |
@@ -4908,6 +4921,11 @@ sections named in each heading.
 - [ ] C-cpc-banked-test-cpc6128-screen2 the banked test game: exit hotzone to Screen02, dataset 1 from its bank; screen state (#412)
 - [ ] C-cpc-banked-test-cpc6128-start the banked test game: game loop on Screen01, banks and codeset checks; screen state (#412)
 - [ ] C-minimal_jsp-cpc464-f1 `minimal_jsp` with memory map F1 (code from `0x1200`, not the default) loads and boots to gameplay on the CPC 464; screen state (#367)
+- [ ] C-minimal_jsp-cpc464-boottape `minimal_jsp` loads from tape on a CPC 464 without a disc drive and boots to gameplay; screen state (#380)
+- [ ] C-minimal_jsp-cpc464-f1tape `minimal_jsp` with memory map F1 loads from tape on a CPC 464 without a disc drive; screen state (#380)
+- [ ] C-cpc-banked-test-cpc6128-boottape the banked test game loads from tape on the CPC 6128 (|TAPE), bank files included, and boots; screen state (#380)
+- [ ] C-sub_bufs_cpc-cpc6128-subtape `sub_bufs_cpc` on the CPC 6128 from tape: bank and SUB files loaded from the tape, the first SUB runs; screen state (#380)
+- [ ] C-sub_bufs_cpc-cpc6128-boottape `sub_bufs_cpc` on the CPC 6128 from tape, three keys typed: boots to gameplay after its SUBs; screen state (#380)
 - [ ] C-default_jsp-cpc464-menu `default_jsp`, the 48K-style variant on the CPC 464, boots to its menu; screen state (#365)
 - [ ] C-default_jsp-cpc464-intro `default_jsp` on the CPC 464, keys typed: menu, then the intro's last text box at frame 500; screen state (#400)
 - [ ] C-default_jsp-cpc464-start `default_jsp` on the CPC 464, keys typed: menu, intro, first game screen; screen state (#365)

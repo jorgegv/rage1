@@ -119,8 +119,9 @@ memory_map:
   ## cpc-flat (cpc464, also 664 and 6128 without banking): map F2 of
   ## doc/MULTIPLATFORM-PLAN.md section 5.1 (#340; the default since #367, F1
   ## with the program from 0x0200 instead of 0x1200: 4 KB more, loaded by
-  ## AMSDOS on a CPC 464 and 6128 in Caprice32; tape loading unverified until
-  ## task 8.1), read by Makefile-cpc-flat and tools/mem-summary-cpc464.sh;
+  ## AMSDOS on a CPC 464 and 6128 in Caprice32, and from tape on a CPC 464
+  ## without a disc drive, #380), read by Makefile-cpc-flat and
+  ## tools/mem-summary-cpc464.sh;
   ## make ... CPC_CRT_ORG_CODE=0x1200 builds map F1:
   ##   0x0000-0x003F  restart vectors; 0x0038 = jp rage1_cpc_isr
   ##   crt_org_code   the program: code, data, bss; AMSDOS loads all of it

@@ -314,7 +314,8 @@ $(ASMLOADER_BIN):
 ## SUBs, SUB<n>.BIN with AMSDOS headers, as loadertool lists them in
 ## $(CPC_SUB_LIST).  MAIN is $(CPC_NAME), which zcc -create-app
 ## -subtype=dsk leaves with its AMSDOS header ($(CPC_FILE) is a copy of
-## it).  The .cpc and .cdt images stay the main binary alone.
+## it).  The .cpc image stays the main binary alone; there is no .cdt
+## (cdt, #380).
 ##
 
 CPC_SUB_LIST		= $(GENERATED_DIR_ASMLOADER)/subs.txt
@@ -346,12 +347,19 @@ sub-dsk:
 # .cdt (tape image) via 2cdt (T2-8/T2-9).  2cdt turns the AMSDOS header of
 # $(CPC_FILE) into the tape header (type, load and execution addresses) and
 # writes the program after it as the data (#392).  -n blanks the image, -r
-# names the file GAME on the tape
+# names the file GAME on the tape.  RUN" loads and runs it on a CPC 464
+# without a disc drive, at 0x0200 (map F2) and 0x1200 (F1), and on a 664 or
+# 6128 after |TAPE (#380).  A game with SUBs gets no .cdt: its BASIC loader
+# (sub-dsk) does not load from tape yet, and the program alone would run
+# without its SUBs (#380)
 cdt: $(CDT_FILE)
 
 $(CDT_FILE): $(CPC_FILE)
 	echo "Packaging $(CDT_FILE) (cpc-flat)..."
-	if command -v 2cdt >/dev/null 2>&1; then \
+	if [ -s $(CPC_SUB_LIST) ]; then \
+		rm -f $(CDT_FILE); \
+		echo "  [skip] $(CDT_FILE) not made: a cpc464 game with SUBs cannot load from tape yet (#380)"; \
+	elif command -v 2cdt >/dev/null 2>&1; then \
 		2cdt -n -r GAME $(CPC_FILE) $(CDT_FILE); \
 	else \
 		echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)"; \
