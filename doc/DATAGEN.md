@@ -761,7 +761,9 @@ END_GAME_CONFIG
   built in on the Amstrad CPC. It selects JSP's mode and the byte format
   datagen gives the BTiles and sprites. A ZX build checks the value (any
   other value fails it) but otherwise ignores it, so it can go in the shared
-  `game_data/` or in a CPC overlay. Values:
+  `game_data/` or in a CPC overlay. The six values side by side, with their
+  memory and demo games: [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "CPC video
+  modes". Values:
   * `1_MONO`: mode 1 in two colours, drawn from the same 1 bpp
   cells as on the ZX: pen 0 the paper and pen 1 the ink of
   `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen.
