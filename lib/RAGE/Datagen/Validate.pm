@@ -193,18 +193,15 @@ sub check_game_config_is_valid {
         # #381: a CPC loading screen is a PNG (datagen converts it, the
         # loading screen stage shows it while the rest loads); an SCR is a
         # ZX screen, ignored with a warning (#403) and without the
-        # LOADING_SCREEN feature; WAIT_ANY_KEY is ignored with a warning
-        # (the program starts at a cleared screen, where the engine would
-        # wait), without its feature
+        # LOADING_SCREEN feature, nor WAIT_ANY_KEY's.  With a PNG,
+        # WAIT_ANY_KEY keeps its feature: the loading screen stage (cpc464)
+        # or the boot stage (cpc6128) waits for a key after loading, with
+        # the screen still shown, and the engine does not (#436)
         my $ls = $ctx->{game_config}->{'loading_screen'};
         if ( defined( $ls ) and not defined( $ls->{'png'} ) ) {
             warn sprintf( "Game Config: PLATFORM %s: LOADING_SCREEN SCR=... ignored, a ZX screen: a CPC loading screen is LOADING_SCREEN PNG=<320x200 PNG, 4 colours>\n",
                 $ctx->{game_config}->{'platform'} );
             delete $ctx->{conditional_build_features}{'LOADING_SCREEN'};
-        }
-        if ( defined( $ls ) and $ls->{'wait_any_key'} ) {
-            warn sprintf( "Game Config: PLATFORM %s: LOADING_SCREEN WAIT_ANY_KEY ignored, the CPC does not wait for a key after loading\n",
-                $ctx->{game_config}->{'platform'} );
             delete $ctx->{conditional_build_features}{'LOADING_SCREEN_WAIT_ANY_KEY'};
         }
     } elsif ( defined( $ctx->{game_config}->{'zx_target'} ) ) {

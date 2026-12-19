@@ -28,6 +28,9 @@
 ;;      CPC bank loader does (lib/target/cpc/classic/loader.asm);
 ;;      a game with SUBs (#422, doc/SINGLE-USE-BLOBS.md): then loads each
 ;;      SUB file at its LOAD_ADDRESS (boot_load_subs);
+;;      built with -DBOOT_WAIT_KEY (the MAIN of a game with LOADING_SCREEN
+;;      ... WAIT_ANY_KEY, #436): then waits for a key and for no key, with
+;;      the loading screen still shown, as loadscreen.asm does on cpc464;
 ;;   2. switches the interrupts, the firmware and both ROMs off (mode 1);
 ;;      a game with SUBs: then runs them (boot_run_subs), on a stack that
 ;;      grows down from BOOT_ORG;
@@ -56,6 +59,7 @@
 	defc	KL_ROM_WALK	= 0xBCCB	; starts the background ROMs
 	defc	CAS_NOISY	= 0xBC6B	; A not 0: no cassette messages
 	defc	GA_PORT		= 0x7F		; gate array (B of the out)
+	defc	KM_TEST_KEY	= 0xBB1E	; A key number: NZ if pressed
 
 IFDEF BOOT_NO_RESTART
 	;; the CAS calls already read the tape, or the disc
@@ -127,6 +131,14 @@ boot_banks_done:
 IFDEF BOOT_SUBS
 	call	boot_load_subs
 ENDIF
+IFDEF BOOT_WAIT_KEY
+boot_wait_key:
+	call	boot_any_key
+	jr	z,boot_wait_key
+boot_wait_nokey:
+	call	boot_any_key
+	jr	nz,boot_wait_nokey
+ENDIF
 	di
 	ld	bc,GA_PORT * 256 + 0x8D	; mode 1, lower and upper ROM off
 	out	(c),c
@@ -170,6 +182,19 @@ ENDIF
 
 IFDEF BOOT_SUBS
 	INCLUDE	"boot_subs.inc"
+ENDIF
+
+IFDEF BOOT_WAIT_KEY
+	;; NZ if any key 0-79 is pressed (KM TEST KEY keeps B)
+boot_any_key:
+	ld	b,80
+boot_any_next:
+	ld	a,b
+	dec	a
+	call	KM_TEST_KEY
+	ret	nz
+	djnz	boot_any_next
+	ret
 ENDIF
 
 boot_bank_name:

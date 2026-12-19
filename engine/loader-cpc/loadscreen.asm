@@ -30,11 +30,17 @@
 ;;      screen); on cpc6128 the boot stage, built without its firmware
 ;;      restart (boot.asm, BOOT_NO_RESTART), so the screen stays while it
 ;;      loads the bank and SUB files.
+;;      LOADING_SCREEN ... WAIT_ANY_KEY (#436): built with -DLS_WAIT_KEY
+;;      (cpc464 only: on cpc6128 the boot stage waits, after the bank
+;;      files), it first waits for a key and then for no key, as the ZX
+;;      engine does (input_wait_key, input_wait_nokey), with the firmware's
+;;      key state (KM TEST KEY on keys 0-79: any key, joystick included).
 ;; A file missing or unreadable: it stops there, with the firmware on.
 ;;
 ;; Built by Makefile-cpc-flat and Makefile-cpc-banked with z88dk-z80asm,
-;; -DLS_ORG, -DLS_NEXT (and -DLS_TAPE for the tape), from the repository
-;; root, with -I to the directory of loadscreen_inks.inc.
+;; -DLS_ORG, -DLS_NEXT (and -DLS_TAPE for the tape, -DLS_WAIT_KEY for
+;; WAIT_ANY_KEY), from the repository root, with -I to the directory of
+;; loadscreen_inks.inc.
 
 	org	LS_ORG
 
@@ -47,6 +53,7 @@
 	defc	SCR_SET_MODE	= 0xBC0E	; A mode
 	defc	SCR_SET_INK	= 0xBC32	; A pen, B and C the ink
 	defc	SCR_SET_BORDER	= 0xBC38	; B and C the ink
+	defc	KM_TEST_KEY	= 0xBB1E	; A key number: NZ if pressed
 
 IFDEF LS_TAPE
 	ld	a,1
@@ -106,10 +113,31 @@ ls_next_ink:
 	call	CAS_IN_DIRECT
 	jr	nc,ls_error
 	call	CAS_IN_CLOSE
+IFDEF LS_WAIT_KEY
+ls_wait_key:
+	call	ls_any_key
+	jr	z,ls_wait_key
+ls_wait_nokey:
+	call	ls_any_key
+	jr	nz,ls_wait_nokey
+ENDIF
 	jp	LS_NEXT
 
 ls_error:
 	jr	ls_error
+
+IFDEF LS_WAIT_KEY
+	;; NZ if any key 0-79 is pressed (KM TEST KEY keeps B)
+ls_any_key:
+	ld	b,80
+ls_any_next:
+	ld	a,b
+	dec	a
+	call	KM_TEST_KEY
+	ret	nz
+	djnz	ls_any_next
+	ret
+ENDIF
 
 ls_screen_name:
 	defm	"SCREEN"
