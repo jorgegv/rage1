@@ -38,6 +38,7 @@ use utf8;
 
 use Data::Compare;
 use RAGE::Datagen::BuildFeatures qw( add_build_feature );
+use RAGE::Datagen::CpcColours qw( hw_ink_of_fw fw_of_color_name is_color_map_key );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
@@ -248,6 +249,31 @@ sub validate_and_compile_rule {
             add_build_feature( $ctx, 'FLOW_VARS' );
         }
 
+        # CPC_SET_INK (#433): PEN=<0..15>|BORDER, FW=<firmware colour 0..26>
+        # or a CPC_COLOR_MAP colour name; the colour as the gate array ink
+        # number the engine writes, the border as gate array pen 16.  A name
+        # stays a name until the rule is emitted: a CPC_COLOR_MAP in a
+        # game_config patch is read after the flow rules
+        if ( $action =~ /^CPC_SET_INK$/ ) {
+            my $vars = {
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
+                split( /\s+/, $action_data )
+            };
+            my $pen = uc( $vars->{'pen'} // '' );
+            ( $pen eq 'BORDER' or ( $pen =~ /^\d+$/ and $pen <= 15 ) ) or
+                die "Rule for screen '$rule->{screen}': $action: PEN must be a pen 0..15 or BORDER (got '" . ( $vars->{'pen'} // '' ) . "')\n";
+            my $fw = uc( $vars->{'fw'} // '' );
+            my $ink;
+            if ( $fw =~ /^\d+$/ and $fw <= 26 ) {
+                $ink = sprintf( '0x%02x', hw_ink_of_fw( $fw ) );
+            } elsif ( $fw =~ /^[A-Z_]+$/ and is_color_map_key( $fw ) ) {
+                $ink = $fw;
+            } else {
+                die "Rule for screen '$rule->{screen}': $action: FW must be a CPC firmware colour 0..26 or a colour name (BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, with or without BRIGHT_) (got '" . ( $vars->{'fw'} // '' ) . "')\n";
+            }
+            $action_data = sprintf( "{ .pen = %d, .hw_ink = %s }", ( $pen eq 'BORDER' ? 16 : $pen ), $ink );
+        }
+
         # tracker_select_song specific
         if ( $action =~ /^TRACKER_SELECT_SONG/ ) {
             # $action_data may contain the song name - convert into the song
@@ -338,6 +364,7 @@ my $action_data_output_format = {
     HERO_DISABLE_WEAPON		=> ".data.unused = %d",
     ENABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
     DISABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
+    CPC_SET_INK			=> ".data.cpc_ink = %s",
 };
 
 # reports a flow CHECK or DO name that has no entry in the tables above (the
@@ -381,6 +408,9 @@ sub generate_rule_actions {
     foreach my $ac ( @{ $rule->{'do'} } ) {
         $ac =~ m/^(\w+)\s*(.*)$/;
         my ( $action, $action_data ) = ( $1, $2 );
+        # CPC_SET_INK: a colour name, now that the CPC_COLOR_MAP is known
+        $action_data =~ s/\.hw_ink = ([A-Z_]+)/sprintf( '.hw_ink = 0x%02x', hw_ink_of_fw( fw_of_color_name( $ctx, $1 ) ) )/e
+            if $action eq 'CPC_SET_INK';
         $output .= sprintf( "\t{ .type = RULE_ACTION_%s, %s },\n",
             $action,
             sprintf( $action_data_output_format->{ $action }, $action_data || 0 )

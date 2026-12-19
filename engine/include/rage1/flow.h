@@ -110,8 +110,15 @@ struct flow_rule_check_s {
 #define RULE_ACTION_HERO_DISABLE_WEAPON		25
 #define RULE_ACTION_ENABLE_ENEMY		26
 #define RULE_ACTION_DISABLE_ENEMY		27
+#define RULE_ACTION_CPC_SET_INK			28
 
+// the dispatch table only reaches CPC_SET_INK in the games that use it, so
+// that the others keep their size (#433)
+#ifdef BUILD_FEATURE_FLOW_RULE_ACTION_CPC_SET_INK
+#define RULE_ACTION_MAX				28
+#else
 #define RULE_ACTION_MAX				27
+#endif
 
 struct flow_rule_action_s {
     uint8_t type;
@@ -136,6 +143,7 @@ struct flow_rule_action_s {
         struct { uint8_t	var_id, value; }	flow_var;	// FLOW_VAR_*
         struct { uint8_t	num_song; }		tracker_song;	// TRACKER_SELECT_SONG
         struct { uint16_t	num_effect; }		tracker_fx;	// TRACKER_PLAY_FX
+        struct { uint8_t	pen, hw_ink; }		cpc_ink;	// CPC_SET_INK (gate array pen, 16 the border, and ink number)
     } data;
 };
 

@@ -155,6 +155,15 @@ my @cases = (
     [ 'range-screen-events-name', sub { screen( $_[0] ); edit_file( $_[0], $SCR, qr/^\tNAME\t\tMain$/m, "\tNAME\t\t__EVENTS__" );
           edit_file( $_[0], $GC, qr/INITIAL=Main/, 'INITIAL=__EVENTS__' ) },
         qr/The screen name __EVENTS__ is reserved/ ],
+    # CPC_SET_INK (#433): a pen of the gate array, a firmware colour
+    [ 'range-cpc-set-ink-pen', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=16 FW=0' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: PEN must be a pen 0\.\.15 or BORDER \(got '16'\)/ ],
+    [ 'range-cpc-set-ink-pen-name', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=PAPER FW=0' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: PEN must be a pen 0\.\.15 or BORDER \(got 'PAPER'\)/ ],
+    [ 'range-cpc-set-ink-colour-name', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=1 FW=ORANGE' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: FW must be a CPC firmware colour 0\.\.26 or a colour name \(BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, with or without BRIGHT_\) \(got 'ORANGE'\)/ ],
+    [ 'range-cpc-set-ink-fw', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=1 FW=27' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: FW must be a CPC firmware colour 0\.\.26 or a colour name .* \(got '27'\)/ ],
 
     # missing mandatory values
     [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
@@ -177,6 +186,8 @@ my @cases = (
         qr/At least one DO clause must be specified/ ],
     [ 'missing-custom-function-name', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CALL_CUSTOM_FUNCTION PARAM=1' ) },
         qr/CALL_CUSTOM_FUNCTION: NAME parameter is mandatory/ ],
+    [ 'missing-cpc-set-ink-fw', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=1' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: FW must be a CPC firmware colour 0\.\.26 or a colour name .* \(got ''\)/ ],
     [ 'missing-animated-btile-args', sub { screen( $_[0], 'DECORATION NAME=A BTILE=Block ROW=8 COL=8 ANIMATION_DELAY=2' ) },
         qr/Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY/ ],
     [ 'missing-crumb-type-btile', sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill' ) },

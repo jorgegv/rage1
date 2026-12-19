@@ -481,7 +481,7 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay (#431)
 - [ ] 6.4 Mode 0 imask (#432)
 - [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
-- [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX (#433)
+- [x] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX; `DO CPC_SET_INK PEN=<0..15|BORDER> FW=<0..26|colour name>`, start inks restored at each new game (#433, merged fb139bcb)
 - [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
@@ -515,6 +515,7 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [x] 8.3 Memory map F3: the cpc464 default (F2's origin plus JSP v0.4.0's packed tables); the config, map check and `make mem` name it; the check requires the stack top at the packed block start; F3 vs F1 figures in CPC-MEMORY-MAP (#382, merged 55e7ff40)
 - [x] 8.4 Follow-up of 8.1: tape loading for cpc464 games with SUBs (tape BASIC loader with `!` file names, no cassette messages) (owner, 2026-12-19) (#435, merged f0ff1eef)
 - [ ] 8.5 Follow-up of 8.2: `LOADING_SCREEN ... WAIT_ANY_KEY` on CPC waits for a key after loading, instead of a warning (owner, 2026-12-19) (#436)
+- [ ] 8.6 Tape tier C cases: skipped unless `CPC_TAPE=1` (nightly sets it), one per tape path (5 kept, 6 removed); game behaviour is tested from disc (owner, 2026-12-19) (#437)
 
 ## 7. Decisions (owner, 2026-12-15)
 

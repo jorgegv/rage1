@@ -2,7 +2,7 @@
 # T-datagen-03: flow CHECK/ACTION names (doc/testing/TEST-PLAN.md §5.1)
 #
 # One rule on the base fixture's screen uses every CHECK (28) and every DO
-# action (28) documented in doc/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED.
+# action (29) documented in doc/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED.
 # Each name must produce its FLOW_RULE_CHECK_<name> / FLOW_RULE_ACTION_<name>
 # feature and its entry, in order, in the rule's check/action table, with the
 # argument converted as the engine expects.  Names that datagen resolves
@@ -85,6 +85,7 @@ my @actions = (
     [ 'HERO_DISABLE_WEAPON',			'.data.unused = 0' ],
     [ 'ENABLE_ENEMY Foe',			'.data.enemy.num_enemy = 1' ],
     [ 'DISABLE_ENEMY Foe',			'.data.enemy.num_enemy = 1' ],
+    [ 'CPC_SET_INK PEN=2 FW=15',		'.data.cpc_ink = { .pen = 2, .hw_ink = 0x0e }' ],
 );
 
 # base fixture as a 128K game with a tracker and three songs (the TRACKER_*
@@ -133,7 +134,7 @@ sub rule_text {
         ok( $feat{ "FLOW_RULE_ACTION_$name" }, "DO $name: feature FLOW_RULE_ACTION_$name" );
         is( $alines[ $i ], "\t{ .type = RULE_ACTION_$name, $actions[ $i ][1] },", "DO $name: table entry" );
     }
-    like( $c, qr/^\t\{ \.num_checks = 28, \.checks = &flow_rule_checks_00000\[0\], \.num_actions = 28, \.actions = &flow_rule_actions_00000\[0\], \},$/m,
+    like( $c, qr/^\t\{ \.num_checks = 28, \.checks = &flow_rule_checks_00000\[0\], \.num_actions = 29, \.actions = &flow_rule_actions_00000\[0\], \},$/m,
         'rule table entry' );
     like( $c, qr/^struct flow_rule_s \*screen_Main_game_loop_rules\[ 1 \] = \{\n\t&all_flow_rules\[ 0 \]\n\};$/m,
         'screen GAME_LOOP rule table points to the rule' );
@@ -173,6 +174,32 @@ sub rule_text {
     is( $alines[1], "\t{ .type = RULE_ACTION_WARP_TO_SCREEN, .data.warp_to_screen = { .num_screen = 1, .hero_x = 0x40, .hero_y = 0x20, .flags = 0 } },",
         'DO WARP_TO_SCREEN DEST_HERO_X=0x40 DEST_HERO_Y=0x20: table entry' );
     is( scalar @alines, 2, 'hex values: action table has two entries' );
+}
+
+# CPC_SET_INK (#433): PEN=BORDER is gate array pen 16; FW= takes a colour
+# name of CPC_COLOR_MAP (any case), which becomes the game's CPC_COLOR_MAP
+# colour, else the default one, also when the map is in a game_config patch,
+# read after the flow rules
+{
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( 'DO CPC_SET_INK PEN=BORDER FW=BRIGHT_RED', 'DO CPC_SET_INK PEN=border FW=0',
+        'DO CPC_SET_INK PEN=1 FW=green', 'DO CPC_SET_INK PEN=3 FW=RED' ) );
+    write_file( $tmp, 'patches/game_config/Map.gdata', "PATCH_GAME_CONFIG\n\tBEGIN_CPC_COLOR_MAP\n\t\tRED FW=15\n\tEND_CPC_COLOR_MAP\nEND_GAME_CONFIG\n" );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'CPC_SET_INK border and names: datagen exits 0' ) or diag( $res->{err} );
+    my $c = slurp( "$res->{gen}/datasets/dataset_0.src/main.c" );
+    my ( $atab ) = $c =~ /^struct flow_rule_action_s flow_rule_actions_00000\[\d+\] = \{\n(.*?)^\};/ms;
+    my @alines = split( /\n/, $atab // '' );
+    my @want = (
+        [ 'PEN=BORDER FW=BRIGHT_RED', '{ .pen = 16, .hw_ink = 0x0c }' ],
+        [ 'PEN=border FW=0', '{ .pen = 16, .hw_ink = 0x14 }' ],
+        [ 'PEN=1 FW=green', '{ .pen = 1, .hw_ink = 0x16 }' ],
+        [ 'PEN=3 FW=RED, CPC_COLOR_MAP RED FW=15 in a patch', '{ .pen = 3, .hw_ink = 0x0e }' ],
+    );
+    is( scalar @alines, scalar @want, 'CPC_SET_INK border and names: one entry per DO' );
+    for my $i ( 0 .. $#want ) {
+        is( $alines[ $i ], "\t{ .type = RULE_ACTION_CPC_SET_INK, .data.cpc_ink = $want[ $i ][1] },", "DO CPC_SET_INK $want[ $i ][0]: table entry" );
+    }
 }
 
 # unknown names: rejected with file and line (D-13, #228), in a screen rule and
