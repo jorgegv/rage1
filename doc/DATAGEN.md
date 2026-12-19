@@ -813,8 +813,8 @@ END_GAME_CONFIG
   as many pixels across for the same width) is the game's own: datagen
   does not stretch it. `CPC_SCREEN_POSITION` places the 32 columns on the
   80 (`LEFT=24` centres them), and a CPC-only game can use all 80.
-  `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` are ignored, as in
-  `1_MONO`. JSP's tables take 4,173 bytes more than in `1_MONO`: on the
+  `CPC_COLOR_MAP` and `CPC_PNG_DATA` are ignored, and `CPC_PALETTE` fails,
+  as in `1_MONO`. JSP's tables take 4,173 bytes more than in `1_MONO`: on the
   CPC 464 they start, and so does the stack, at `0xA066`, below
   `load_limit`, so the program must end 256 bytes below it, at `0x9F66`
   (`doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
@@ -858,7 +858,9 @@ END_GAME_CONFIG
   whose pens are all the same colour gets a warning. Other than 4 or 16
   numbers fails where it is read; 16 in `CPC_MODE 1` or 4 in `CPC_MODE 0`
   (or their `_IMASK`) fails, naming the `.gdata` file and line, wherever `CPC_MODE` is in the
-  game config. Ignored by `CPC_MODE 1_MONO` and `2` and on ZX.
+  game config. In `CPC_MODE 1_MONO` and `2`, whose 2 colours are
+  `DEFAULT_BG_ATTR`'s paper and ink, it fails, naming the file and line
+  (#441; it was ignored). Ignored on ZX.
 
 * `BEGIN_CPC_COLOR_MAP` ... `END_CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
   and `0` and their `_IMASK` only; in `0` and `0_IMASK` it decides only the colours of text, the art being

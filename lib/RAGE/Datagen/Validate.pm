@@ -284,12 +284,17 @@ sub check_game_config_is_valid {
     }
 
     # CPC_PALETTE (#352, #431): 4 colours in CPC_MODE 1 and 1_IMASK, 16 in
-    # CPC_MODE 0 and 0_IMASK (#432); checked here because CPC_MODE may come after it.  The
-    # other modes and ZX ignore it
+    # CPC_MODE 0 and 0_IMASK (#432); checked here because CPC_MODE may come after it.
+    # 1_MONO and 2 take their 2 colours from DEFAULT_BG_ATTR, and fail on
+    # it (#441); ZX ignores it
     if ( $is_cpc and defined( $ctx->{game_config}->{'cpc_palette'} ) ) {
         my $want = { '0' => 16, '0_IMASK' => 16, '1' => 4, '1_IMASK' => 4 }->{ cpc_mode( $ctx ) };
         my $n = () = split( /,/, $ctx->{game_config}->{'cpc_palette'}, -1 );
-        if ( defined( $want ) and $n != $want ) {
+        if ( not defined( $want ) ) {
+            warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s takes its 2 colours from DEFAULT_BG_ATTR (pen 0 its paper, pen 1 its ink), not from CPC_PALETTE: remove it\n",
+                $ctx->{cpc_palette_location}, cpc_mode( $ctx ) );
+            $errors++;
+        } elsif ( $n != $want ) {
             warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s needs %d colours, CPC_PALETTE gives %d\n",
                 $ctx->{cpc_palette_location}, cpc_mode( $ctx ), $want, $n );
             $errors++;

@@ -392,10 +392,10 @@ six values side by side (#434); each is described in
 
 | `CPC_MODE` | Screen | Cells | Colours | Art (BTiles, sprites) | Bytes a cell (BTiles, font) | Sprites | `CPC_PALETTE` | `CPC_SCREEN_POSITION` |
 |---|---|---|---|---|---|---|---|---|
-| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR` | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | ignored | `TOP` 0-1, `LEFT` 0-8 |
+| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR` | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-8 |
 | `1` (default) | mode 1, 320x200, 2 bpp | 40x25 | 4 | the ZX cells, each pixel in the pen of its ZX colour, or `CPC_PNG_DATA` (up to 4 colours a cell) | 16 | graphic and mask | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
 | `1_IMASK` | mode 1, 320x200, 2 bpp | 40x25 | 4 | as `1` | 16 | graphic only, pen 0 transparent: half the bytes of `1` | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
-| `2` | mode 2, 640x200, 1 bpp | 80x25 | 2, as `1_MONO` | the ZX 1 bpp cells as they are, drawn half as wide | 8 | the ZX format: graphic and mask | ignored | `TOP` 0-1, `LEFT` 0-48 |
+| `2` | mode 2, 640x200, 1 bpp | 80x25 | 2, as `1_MONO` | the ZX 1 bpp cells as they are, drawn half as wide | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-48 |
 | `0` | mode 0, 160x200, 4 bpp | 20x25 | 16 | `CPC_PNG_DATA` only, in every BTile and sprite; its own map, at most 20 columns wide | 32 | graphic and mask | 16 colours (or datagen's) | `TOP` 0-1, `LEFT` 0 |
 | `0_IMASK` | mode 0, 160x200, 4 bpp | 20x25 | 16 | as `0` | 32 | graphic only, pen 0 transparent: half the bytes of `0` | 16 colours (or datagen's) | `TOP` 0-1, `LEFT` 0 |
 
@@ -531,6 +531,8 @@ What datagen rejects:
   game that declares `ZX_TARGET` instead of `PLATFORM`.
 - In `CPC_MODE 1`: a `CPC_PNG_DATA` colour that is not in the palette, and
   a sprite pixel set in both `PIXELS` and `MASK`.
+- In `CPC_MODE 1_MONO` and `2`: a `CPC_PALETTE` (their 2 colours are
+  `DEFAULT_BG_ATTR`'s).
 
 Some problems show only when the program is linked: floats and `malloc`
 do not link (no maths library, no heap), and a program that grows past

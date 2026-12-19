@@ -33,8 +33,12 @@
 #   -imask       CPC_MODE 1_IMASK (#399): the palette and BTiles of 1, the
 #                feature CPC_MODE_1_IMASK, and graph-only sprites: 8 blank
 #                pre-rows, each byte column's 8 lines and 8 blank lines
-#   -ignored     ZX, CPC_MODE 1_MONO and 2 (#430) ignore CPC_PALETTE, CPC_COLOR_MAP and
-#                CPC_PNG_DATA: the same output as without them
+#   -ignored     ZX ignores CPC_PALETTE, CPC_COLOR_MAP and CPC_PNG_DATA, CPC_MODE
+#                1_MONO and 2 (#430) CPC_COLOR_MAP and CPC_PNG_DATA: the same
+#                output as without them
+#   -mono-palette CPC_PALETTE in CPC_MODE 1_MONO or 2 (#441), whose 2 colours
+#                are DEFAULT_BG_ATTR's: fails, naming the file and line, also
+#                with CPC_MODE after it
 #   -imask-pen0  CPC_MODE 1_IMASK (#441): a sprite's opaque pixels in pen 0
 #                (black in the art) warn, naming the sprite, the frame, how
 #                many and the first; none in CPC_MODE 1, nor for the ZX art
@@ -327,12 +331,13 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
 
 {
     my $name = 'T-datagen-24-ignored';
-    my @colour = ( 'CPC_PALETTE 1,2,3,4', 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'END_CPC_COLOR_MAP' );
+    my @map = ( 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'END_CPC_COLOR_MAP' );
     foreach my $c ( [ 'ZX', 0, undef ], [ 'CPC 1_MONO', 1, '1_MONO' ], [ 'CPC 2', 1, '2' ] ) {
         my ( $what, $cpc, $mode ) = @$c;
         my @mode = defined( $mode ) ? ( "CPC_MODE $mode" ) : ();
         my $plain = run_ok( "$name: $what", game( $cpc, @mode ) );
-        my $t = game( $cpc, @mode, @colour );
+        # CPC_PALETTE fails in 1_MONO and 2 (#441: -mono-palette)
+        my $t = game( $cpc, @mode, ( $cpc ? () : ( 'CPC_PALETTE 1,2,3,4' ) ), @map );
         png( $t, 'png/art.png', @art );
         write_file( $t, 'patches/btiles/art.gdata', "PATCH_BTILE NAME=Block\n\tCPC_PNG_DATA\t$BT\nEND_BTILE\n" );
         write_file( $t, 'patches/sprites/art.gdata', "PATCH_SPRITE NAME=Hero\n\tCPC_PNG_DATA\t$SP\nEND_SPRITE\n" );
@@ -351,6 +356,15 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
     unlike( $m1->{err}, qr{opaque pixel}, "$name: no warning in CPC_MODE 1" );
     my $zx = run_ok( "$name (ZX art)", game( 1, 'CPC_MODE 1_IMASK' ) );
     unlike( $zx->{err}, qr{opaque pixel}, "$name: no warning for Hero's ZX art" );
+}
+
+{
+    my $name = 'T-datagen-24-mono-palette';
+    foreach my $mode ( qw( 1_MONO 2 ) ) {
+        my $msg = qr{^CPC_PALETTE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE $mode takes its 2 colours from DEFAULT_BG_ATTR \(pen 0 its paper, pen 1 its ink\), not from CPC_PALETTE: remove it$}m;
+        run_bad( "$name ($mode)", game( 1, "CPC_MODE $mode", 'CPC_PALETTE 0,13,0,13' ), $msg );
+        run_bad( "$name ($mode after it)", game( 1, 'CPC_PALETTE 1,2,3,4', "CPC_MODE $mode" ), $msg );
+    }
 }
 
 # Block and Hero with the art and no ZX art (#440)
