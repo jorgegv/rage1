@@ -12,7 +12,8 @@ package RAGE::Datagen::CpcColours;
 ##
 ## RAGE::Datagen::CpcColours — the colours of a CPC_MODE 1 game (#352): its
 ## palette of 4 CPC firmware colours, and the pens the ZX colours of its
-## BTiles, sprites and text are drawn in (doc/DATAGEN.md, CPC_MODE).
+## BTiles, sprites and text are drawn in (doc/DATAGEN.md, CPC_MODE).  A
+## CPC_MODE 0 game (#431) has 16 pens, and its BTiles and sprites are CPC art.
 ##
 ##   my $c = cpc_colours( $ctx );          # built once, after parsing
 ##   my ( $ink_pen, $paper_pen ) = $c->attr_pens( 'INK_RED | PAPER_BLACK' );
@@ -20,8 +21,8 @@ package RAGE::Datagen::CpcColours;
 ## ZX colour -> CPC firmware colour: the game's CPC_COLOR_MAP, else the table
 ## below.  Firmware colour -> pen: its entry in the palette, else the nearest
 ## palette colour.  The palette is CPC_PALETTE, else the automatic one: pen 0
-## the paper and pen 1 the ink of DEFAULT_BG_ATTR, pens 2 and 3 the other
-## colours the BTiles and sprites use most.
+## the paper and pen 1 the ink of DEFAULT_BG_ATTR, pens 2 and 3 (2 to 15 in
+## mode 0) the other colours the BTiles and sprites use most.
 ##
 ################################################################################
 
@@ -35,7 +36,7 @@ use RAGE::CPCGfx;
 use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 
 use Exporter 'import';
-our @EXPORT_OK = qw( cpc_mode1 cpc_colours load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
+our @EXPORT_OK = qw( cpc_pens cpc_colours load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
 
 my @zx_names = qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE );
 my %zx_index = map { $zx_names[ $_ ] => $_ } 0 .. 7;
@@ -101,10 +102,13 @@ sub zx_attr {
     return ( $ink, $paper, $bright );
 }
 
-# true for a game built for a CPC platform in CPC_MODE 1 or 1_IMASK (#399)
-sub cpc_mode1 {
+# the number of pens of the palette datagen gives a game built for a CPC
+# platform: 4 in CPC_MODE 1 and 1_IMASK (#399), 16 in CPC_MODE 0 (#431); 0
+# when it gives none (CPC_MODE 1_MONO and 2, ZX)
+sub cpc_pens {
     my $ctx = shift;
-    return ( ( $ctx->{game_config}{'platform'} // '' ) =~ /^cpc/ and cpc_mode( $ctx ) =~ /^1(_IMASK)?$/ );
+    return 0 if ( $ctx->{game_config}{'platform'} // '' ) !~ /^cpc/;
+    return { '1' => 4, '1_IMASK' => 4, '0' => 16 }->{ cpc_mode( $ctx ) } // 0;
 }
 
 # cpc_colours( $ctx ): the game's colours, built the first time it is called
@@ -117,7 +121,8 @@ sub cpc_colours {
 
 sub _new {
     my ( $class, $ctx ) = @_;
-    my $self = bless { ctx => $ctx, map => $ctx->{game_config}{'cpc_color_map'} // {} }, $class;
+    my $self = bless { ctx => $ctx, map => $ctx->{game_config}{'cpc_color_map'} // {},
+        mode => ( cpc_mode( $ctx ) eq '0' ? 0 : 1 ), pens => ( cpc_pens( $ctx ) || 4 ) }, $class;
 
     my ( $ink, $paper, $bright ) = zx_attr( $ctx->{game_config}{'default_bg_attr'} // '0' );
     $self->{'bg_ink_fw'}   = $self->fw_of_zx( $ink, $bright );
@@ -149,14 +154,14 @@ sub _new {
         $self->{'palette'} = $self->_auto_palette();
     }
     my @pal = @{ $self->{'palette'} };
-    warn "CPC_MODE 1: every pen of the palette is firmware colour $pal[0], nothing drawn will show\n"
+    warn "CPC_MODE $self->{mode}: every pen of the palette is firmware colour $pal[0], nothing drawn will show\n"
         if not grep { $_ != $pal[0] } @pal;
     return $self;
 }
 
 # pen 0 DEFAULT_BG_ATTR's paper, pen 1 its ink, then the colours used in most
-# 8x8 cells of BTiles and sprites (the lower firmware number on a tie); pens
-# left over repeat pen 0
+# 8x8 cells of BTiles and sprites (the lower firmware number on a tie), up
+# to the 4 pens of mode 1 or the 16 of mode 0; pens left over repeat pen 0
 sub _auto_palette {
     my $self = shift;
     my $ctx = $self->{'ctx'};
@@ -183,9 +188,9 @@ sub _auto_palette {
     }
     my @pal = ( $self->{'bg_paper_fw'} );
     foreach my $fw ( $self->{'bg_ink_fw'}, sort { $cells{ $b } <=> $cells{ $a } or $a <=> $b } keys %cells ) {
-        push @pal, $fw if @pal < 4 and not grep { $_ == $fw } @pal;
+        push @pal, $fw if @pal < $self->{'pens'} and not grep { $_ == $fw } @pal;
     }
-    push @pal, $pal[0] while @pal < 4;
+    push @pal, $pal[0] while @pal < $self->{'pens'};
     return \@pal;
 }
 
@@ -213,7 +218,7 @@ sub fw_of_zx {
 
 sub palette { return @{ $_[0]->{'palette'} }; }
 
-# the gate array inks of the 4 pens
+# the gate array inks of the 4 pens (16 in mode 0)
 sub palette_hw_inks { return map { $fw_to_hw[ $_ ] } @{ $_[0]->{'palette'} }; }
 
 # the pen of a firmware colour: its palette entry, else the nearest palette
@@ -267,12 +272,13 @@ sub sprite_pen {
 }
 
 # a 1 bpp glyph (8 bytes, top row first, leftmost pixel in bit 7) as a mode 1
-# cell (16 bytes, column-major), in the text pens (#353)
+# cell (16 bytes, column-major), in the text pens (#353); a mode 0 cell (32
+# bytes) in CPC_MODE 0 (#431)
 sub glyph_bytes {
     my ( $self, @rows ) = @_;
     my ( $ip, $pp ) = $self->text_pens();
     my $pen = [ map { my $b = $_; [ map { ( ( $b >> ( 7 - $_ ) ) & 1 ) ? $ip : $pp } 0 .. 7 ] } @rows ];
-    return @{ RAGE::CPCGfx::tile_bytes( $pen, [], 1, 1, 1 ) };
+    return @{ RAGE::CPCGfx::tile_bytes( RAGE::CPCGfx::hw_pen_grid( $pen, $self->{'mode'} ), [], 1, 1, $self->{'mode'} ) };
 }
 
 # the pen of each pixel in rows @$lines of the CPC PNG art of $obj (a
