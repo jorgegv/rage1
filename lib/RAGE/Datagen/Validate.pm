@@ -204,6 +204,14 @@ sub check_game_config_is_valid {
             delete $ctx->{conditional_build_features}{'LOADING_SCREEN'};
             delete $ctx->{conditional_build_features}{'LOADING_SCREEN_WAIT_ANY_KEY'};
         }
+        # #441: a cpc464 game boots through its loading screen stage or,
+        # with SUBs, through the SUB loader: not both yet (#381; the
+        # cpc6128 boot stage does both)
+        if ( defined( $ls ) and defined( $ls->{'png'} ) and is_build_feature_enabled( $ctx, 'PLATFORM_CPC_FLAT' )
+                and scalar( @{ $ctx->{game_config}->{'single_use_blobs'} // [] } ) ) {
+            warn "Game Config: PLATFORM cpc464: a game with SUBs (SINGLE_USE_BLOB) cannot have a LOADING_SCREEN yet (#381): remove one of them, or build it for the cpc6128\n";
+            $errors++;
+        }
     } elsif ( defined( $ctx->{game_config}->{'zx_target'} ) ) {
         ( $ctx->{game_config}->{'zx_target'} eq '48' ) or
         ( $ctx->{game_config}->{'zx_target'} eq '128' ) or do {

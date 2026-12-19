@@ -965,7 +965,8 @@ END_GAME_CONFIG
   waits, on the CPC 6128 the boot stage, after the bank and SUB files (the
   engine does not wait, as it does on ZX). `SCR` (a ZX screen) is ignored
   on the CPC with a warning, and with it `WAIT_ANY_KEY`. A CPC 464 game
-  with SUBs cannot have a loading screen yet (the build fails).
+  with SUBs cannot have a loading screen yet: datagen fails, saying so
+  (#441); a CPC 6128 game can.
 
 * `COLOR`: (optional) specify is the game map is monochrome or has color
   attributes (btiles in monochrome maps are drawn with a single attribute,
