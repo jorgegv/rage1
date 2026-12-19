@@ -839,12 +839,14 @@ if ( $is_cpc_platform and not $has_screens ) {
 # #381: the CPC loading screen, LOADING_SCREEN PNG=... (the path from the
 # build directory, as on ZX): the screen and its inks for the loading
 # screen stage (engine/loader-cpc/loadscreen.asm), which the CPC Makefiles
-# build when loading_screen.scr is there
+# build when loading_screen.scr is there; in the mode of its CPC_MODE=...,
+# 1 when not given (#442)
 if ( $is_cpc_platform and is_build_feature_enabled( $ctx, 'LOADING_SCREEN' ) ) {
     my $dir = $output_dest_dir // '.';
     print "Converting the CPC loading screen...\n";
     write_cpc_loading_screen( "$ctx->{build_dir}/$ctx->{game_config}{'loading_screen'}{'png'}",
-        "$dir/loading_screen.scr", "$dir/loadscreen_inks.inc" );
+        "$dir/loading_screen.scr", "$dir/loadscreen_inks.inc",
+        $ctx->{game_config}{'loading_screen'}{'cpc_mode'} // 1 );
 }
 
 # dump internal data if required to do so

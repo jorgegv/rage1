@@ -14,11 +14,13 @@
 ## png2scr.pl: what datagen does for LOADING_SCREEN PNG=... on a CPC
 ## platform (lib/RAGE/CpcLoadingScreen.pm, which describes the formats).
 ##
-##   png2cpcscr.pl <file.png> <screen.scr> <inks.inc>
+##   png2cpcscr.pl <file.png> <screen.scr> <inks.inc> [<mode>]
 ##
-## The PNG: 320x200 pixels (mode 1), at most 4 CPC colours.  <screen.scr>:
-## the 16384 bytes of the screen at 0xC000; <inks.inc>: the firmware colours
-## of pens 0-3, as "defb c0, c1, c2, c3".
+## <mode>: the CPC screen mode, 0, 1 (when not given) or 2 (#442).  The PNG:
+## 160x200 pixels and at most 16 CPC colours in mode 0, 320x200 and 4 in
+## mode 1, 640x200 and 2 in mode 2.  <screen.scr>: the 16384 bytes of the
+## screen at 0xC000; <inks.inc>: the mode and the firmware colours of its
+## pens, as "defc LS_MODE = <mode>" and "defb c0, c1, ...".
 ##
 ################################################################################
 
@@ -31,7 +33,7 @@ use lib "$FindBin::Bin/../lib";
 
 use RAGE::CpcLoadingScreen qw( write_cpc_loading_screen );
 
-my ( $file, $scr_file, $inks_file ) = @ARGV;
+my ( $file, $scr_file, $inks_file, $mode ) = @ARGV;
 ( defined( $file ) and defined( $scr_file ) and defined( $inks_file ) ) or
-    die "usage: png2cpcscr.pl <file.png> <screen.scr> <inks.inc>\n";
-write_cpc_loading_screen( $file, $scr_file, $inks_file );
+    die "usage: png2cpcscr.pl <file.png> <screen.scr> <inks.inc> [<mode>]\n";
+write_cpc_loading_screen( $file, $scr_file, $inks_file, $mode );

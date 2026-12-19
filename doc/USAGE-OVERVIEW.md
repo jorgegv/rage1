@@ -347,10 +347,10 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
 - `main.bin` and `main.map`: the binary and its link map.
 - A game with a loading screen (#381) gets other files, on the disc and
   on the tape: `GAME` is the loading screen stage, loaded at `0x0040`,
-  which sets mode 1 and the screen's inks, loads `SCREEN` into the screen
-  and then `MAIN`, and runs it. On the CPC 464 `MAIN` is the program; on
-  the CPC 6128 it is the boot stage, which keeps the screen while it loads
-  the bank and SUB files. With `WAIT_ANY_KEY` (#436) the last of them to
+  which sets the screen's mode (1, or its `CPC_MODE`, #442) and inks,
+  loads `SCREEN` into the screen and then `MAIN`, and runs it. On the CPC
+  464 `MAIN` is the program; on the CPC 6128 it is the boot stage, which
+  keeps the screen, and its mode, while it loads the bank and SUB files. With `WAIT_ANY_KEY` (#436) the last of them to
   run before the program, the loading screen stage on the CPC 464 and the
   boot stage on the CPC 6128, waits for a key. `game.cpc` is unchanged.
 - A game with SUBs gets another disc: `GAME` is a BASIC loader
@@ -502,12 +502,16 @@ that are CPC-only or work differently on the CPC:
   [CODESET-DESIGN.md](CODESET-DESIGN.md)).
 - `LOADING_SCREEN` (#381): on the CPC a `PNG` of 320x200 pixels with at
   most 4 CPC colours (mode 1), shown while the rest loads, from disc and
-  from tape. `WAIT_ANY_KEY` (#436) waits for a key once everything is
-  loaded, with the screen still shown. `SCR` (a ZX screen) is ignored with
+  from tape. `CPC_MODE=0` or `CPC_MODE=2` (#442) shows it in that mode
+  instead, whatever the game's mode: a `PNG` of 160x200 pixels with at
+  most 16 colours, or of 640x200 with 2. `WAIT_ANY_KEY` (#436) waits for
+  a key once everything is loaded, with the screen still shown. `SCR` (a ZX screen) is ignored with
   a warning, so a game's ZX loading screen needs a CPC one in its CPC
   overlay (the overlays of the ZX test games leave it out). Not on a CPC
-  464 game with SUBs yet. The test games are `games/loadscreen_cpc` and,
-  with `WAIT_ANY_KEY`, `games/loadscreen_wait_cpc`, for both machines.
+  464 game with SUBs yet. The test games are `games/loadscreen_cpc`,
+  with `WAIT_ANY_KEY` `games/loadscreen_wait_cpc`, and with a mode 0 and a
+  mode 2 loading screen `games/loadscreen_mode0_cpc` and
+  `games/loadscreen_mode2_cpc`, for both machines.
 - `SINGLE_USE_BLOB`: SUBs run from the BASIC loader before the program is
   loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
   loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is

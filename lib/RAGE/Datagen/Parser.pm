@@ -1126,6 +1126,12 @@ sub read_input_data {
                     if ( scalar( grep { defined } map { $ctx->{game_config}->{'loading_screen'}{ $_ } } qw( png scr ) ) != 1 ) {
                         die "LOADING_SCREEN: $file, line $current_line: exactly one of PNG or SCR options (but not both) must be specified\n";
                     }
+                    # CPC_MODE (#442): the CPC screen mode of the loading
+                    # screen, whatever the game's own; ignored on ZX
+                    my $ls_mode = $ctx->{game_config}->{'loading_screen'}{'cpc_mode'};
+                    if ( defined( $ls_mode ) and $ls_mode !~ /^[012]$/ ) {
+                        die "LOADING_SCREEN: $file, line $current_line: CPC_MODE must be 0, 1 or 2\n";
+                    }
                     add_build_feature( $ctx, "LOADING_SCREEN" );
                     if ( $ctx->{game_config}->{'loading_screen'}{'wait_any_key'} ) {
                         add_build_feature( $ctx, "LOADING_SCREEN_WAIT_ANY_KEY" );

@@ -935,19 +935,25 @@ END_GAME_CONFIG
   * `WAIT_ANY_KEY`: (optional) if set to 1, the game will stop just after
   loading and wait for a keypress (so that the loading screen can be enjoyed
   :-) ). If not set or set to 0, game will start right after loading.
+  * `CPC_MODE`: (optional, CPC only, #442) the CPC screen mode of the
+  loading screen, 0, 1 or 2; 1 when not given. It is independent of the
+  game's own `CPC_MODE`. Ignored on ZX.
 
-  On a CPC platform (#381) the loading screen is a `PNG` of 320x200 pixels
-  in mode 1: at most 4 colours, each read as the nearest CPC firmware
-  colour. Pen 0 is the colour most pixels have (and the border), then the
-  others by use; a tie goes to the lower firmware colour. Datagen converts
-  it (`lib/RAGE/CpcLoadingScreen.pm`, also `tools/png2cpcscr.pl`) into
+  On a CPC platform (#381) the loading screen is a `PNG` of the screen in
+  its mode (`CPC_MODE`, #442): 320x200 pixels and at most 4 colours in mode
+  1 (the default), 160x200 and 16 colours in mode 0, 640x200 and 2 colours
+  in mode 2, each colour read as the nearest CPC firmware colour. Pen 0 is
+  the colour most pixels have (and the border), then the others by use; a
+  tie goes to the lower firmware colour. Datagen converts it
+  (`lib/RAGE/CpcLoadingScreen.pm`, also `tools/png2cpcscr.pl`) into
   `build/generated/loading_screen.scr`, the 16K of the screen at `0xC000`,
-  and `loadscreen_inks.inc`, the inks of pens 0-3; a PNG of another size or
-  with more colours fails the build. The game then starts with a loading
-  screen stage, `GAME` on the disc and the tape
-  (`engine/loader-cpc/loadscreen.asm`): it sets mode 1 and the inks, loads
-  the file `SCREEN` into the screen, where it shows as it loads, then
-  loads the rest (see USAGE-OVERVIEW, "What the build makes").
+  and `loadscreen_inks.inc`, the mode and the inks of its pens (16, 4 or
+  2); a PNG of another size or with more colours fails the build. The game
+  then starts with a loading screen stage, `GAME` on the disc and the tape
+  (`engine/loader-cpc/loadscreen.asm`): it sets the mode and the inks,
+  loads the file `SCREEN` into the screen, where it shows as it loads, then
+  loads the rest (see USAGE-OVERVIEW, "What the build makes"). The game
+  sets its own mode and inks when it starts.
   `WAIT_ANY_KEY` (#436): once everything is loaded, with the loading screen
   still shown, the game waits for a key (any key, joystick included) and
   for its release, then starts: on the CPC 464 the loading screen stage
