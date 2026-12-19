@@ -442,6 +442,12 @@ build-sub_bufs_128:
 build-sub_bufs_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/sub_bufs_cpc
 
+# loadscreen_cpc (#381): minimal_jsp_cpc_mode1 with a CPC LOADING_SCREEN,
+# for the CPC 464; its cpc6128/ overlay builds with
+# build-loadscreen_cpc-cpc6128
+build-loadscreen_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_cpc
+
 build-minimal_jsp:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp
 

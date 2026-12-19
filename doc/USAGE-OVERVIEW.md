@@ -332,15 +332,25 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
   switches the firmware off and moves the program to `0x8000`.
 - `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
   the binary). On the CPC 6128 it is `GAME` alone, without the bank files.
-- `game.cdt`: a tape image, only if `2cdt` is installed (on the CPC 6128,
-  `GAME` and then the bank files). Loading from tape is not verified yet
-  (task 8.1 of the plan, #380).
+- `game.cdt`: a tape image, only if `2cdt` is installed. On a CPC 464
+  without a disc drive, `RUN"` (then PLAY on the tape and a key) loads and
+  runs the game; on a CPC 664 or 6128, type `|TAPE` first (#380). On the
+  CPC 6128 it holds `GAME`, built to read the rest from the tape, then the
+  bank files and the SUB files. A CPC 464 game with SUBs gets no
+  `game.cdt`: its BASIC loader does not load from tape yet, and the
+  program alone would run without its SUBs (the build says so).
 - `main.bin` and `main.map`: the binary and its link map.
+- A game with a loading screen (#381) gets other files, on the disc and
+  on the tape: `GAME` is the loading screen stage, loaded at `0x0040`,
+  which sets mode 1 and the screen's inks, loads `SCREEN` into the screen
+  and then `MAIN`, and runs it. On the CPC 464 `MAIN` is the program; on
+  the CPC 6128 it is the boot stage, which keeps the screen while it loads
+  the bank and SUB files. `game.cpc` is unchanged.
 - A game with SUBs gets another disc: `GAME` is a BASIC loader
   (`MEMORY`, `LOAD"SUB<n>.BIN",&<addr>` and `CALL` for each SUB, then
   `RUN"MAIN.`), then `MAIN`, the program, then the SUBs, `SUB<n>.BIN`. So
-  `RUN"GAME.` boots every CPC game. Its `.cpc` and `.cdt` hold the program
-  only, so the SUBs of a game loaded from tape never run.
+  `RUN"GAME.` boots every CPC game. Its `.cpc` holds the program only, and
+  it has no `.cdt` (above).
 
 `make mem` shows the memory used on the CPC 464 and on the CPC 6128 (there
 also each bank 4-7), and every build ends with a check of the link map
@@ -418,10 +428,13 @@ that are CPC-only or work differently on the CPC:
   in the banks 5, 6 and 7. A codeset must not draw: its bank is paged in
   over the screen (see "CODESETs on the CPC 6128" in
   [CODESET-DESIGN.md](CODESET-DESIGN.md)).
-- `LOADING_SCREEN`: ZX only, the CPC loads no loading screen yet (task
-  8.2, #381); datagen warns when a CPC build has one. Leave it out of the
-  CPC build: its `WAIT_ANY_KEY` would wait at a blank screen (the `cpc464/`
-  overlay of `games/default_jsp` does).
+- `LOADING_SCREEN` (#381): on the CPC a `PNG` of 320x200 pixels with at
+  most 4 CPC colours (mode 1), shown while the rest loads, from disc and
+  from tape. `SCR` (a ZX screen) and `WAIT_ANY_KEY` are ignored with a
+  warning, so a game's ZX loading screen needs a CPC one in its CPC
+  overlay (the overlays of the ZX test games leave it out). Not on a CPC
+  464 game with SUBs yet. The test game is `games/loadscreen_cpc`, for
+  both machines.
 - `SINGLE_USE_BLOB`: SUBs run from the BASIC loader before the program is
   loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
   loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is

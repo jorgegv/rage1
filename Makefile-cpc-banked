@@ -30,8 +30,13 @@
 ##     the firmware off, moves the program to 0x8000 and puts the screen at
 ##     0x4000;
 ##   - packs GAME and the bank files into game.dsk; game.cpc is GAME, and
-##     game.cdt holds GAME and the bank files (tape loading is untested,
-##     plan task 8.1);
+##     game.cdt holds the tape's GAME (boot.asm with -DBOOT_NO_RESTART,
+##     #380) and the bank files;
+##   - a game with a loading screen (#381, LOADING_SCREEN PNG=...): GAME
+##     on the disc and the tape is the loading screen stage
+##     (engine/loader-cpc/loadscreen.asm), which shows the screen, loads
+##     the file SCREEN into it, then the boot stage, MAIN (built with
+##     -DBOOT_NO_RESTART, so that it keeps the screen), and runs it;
 ##   - a game with SUBs (#422, doc/SINGLE-USE-BLOBS.md): the boot stage also
 ##     loads the SUB files, SUB<n>.BIN on the disc and the tape, after the
 ##     bank files, and runs them once the firmware is off, before it moves
@@ -69,6 +74,7 @@ MM_STACK_TOP		:= $(shell $(MM_CPC_BANKED) stack_top)
 MM_STACK_SIZE		:= $(shell $(MM_CPC_BANKED) stack_size)
 MM_BOOT_ORG		:= $(shell $(MM_CPC_BANKED) boot_org)
 MM_LOAD_LIMIT		:= $(shell $(MM_CPC_BANKED) load_limit)
+MM_LOADSCREEN_ORG	:= $(shell $(MM_CPC_BANKED) loadscreen_org)
 MM_BANKED_DATASET_BASE	:= $(shell $(MM_CPC_BANKED) banked_dataset_base)
 MM_DATASET_LOAD_BASE	:= $(shell $(MM_CPC_BANKED) dataset_load_base)
 MM_CODESET_ASSETS_BASE	:= $(shell $(MM_CPC_BANKED) codeset_assets_base)
@@ -210,8 +216,12 @@ BOOT_SRC		= $(ENGINE_DIR)/loader-cpc-banked/boot.asm
 BOOT_BANKS_INC		= $(GENERATED_DIR)/boot_banks.inc
 BOOT_BIN		= $(GENERATED_DIR)/boot.bin
 BOOT_FILE		= GAME
+# the tape's boot stage (#380): boot.asm with -DBOOT_NO_RESTART, the GAME
+# of game.cdt
+BOOT_NR_BIN		= $(GENERATED_DIR)/boot_nr.bin
+BOOT_NR_FILE		= $(GENERATED_DIR)/boot_nr.cpc
 
-.PHONY: build subs loader datasets codesets banked_code banks main boot dsk cpc cdt section-check-cpc compile-test
+.PHONY: build subs loader datasets codesets banked_code banks main boot loadscreen dsk cpc cdt section-check-cpc compile-test
 
 build:
 	# repository-root files of a previous build: none of them may reach
@@ -226,6 +236,7 @@ build:
 	$(MYMAKE) main
 	$(MYMAKE) section-check-cpc
 	$(MYMAKE) boot
+	$(MYMAKE) loadscreen
 	$(MYMAKE) dsk
 	$(MYMAKE) cpc
 	$(MYMAKE) cdt
@@ -354,6 +365,8 @@ boot:
 		printf '** ERROR: GAME ends at $$%04X, past load_limit $$%04X: AMSDOS cannot load it\n' $$end $$(( $(MM_LOAD_LIMIT) )); exit 1; fi; \
 	printf '  GAME: $$%04X-$$%04X\n' $$(( $(MM_BOOT_ORG) )) $$(( end - 1 ))
 	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_BIN) -o $(BOOT_FILE)
+	z88dk-z80asm -b -DBOOT_NO_RESTART -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_NR_BIN) $(BOOT_SRC)
+	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_NR_BIN) -o $(BOOT_NR_FILE)
 	for b in $(GENERATED_DIR)/bank_*.bin; do \
 		[ -e "$$b" ] || continue; \
 		n=$$(basename $$b .bin | sed 's/^bank_//'); \
@@ -370,13 +383,47 @@ boot:
 	fi
 
 ##
-## The disc: GAME (RUN"GAME), the bank files and the SUB files.
+## The loading screen (#381): when datagen wrote $(LOADSCREEN_SCR), the
+## loading screen stage for the disc and for the tape (-DLS_TAPE), loaded at
+## loadscreen_org, which must end at or below boot_org; the files GAME
+## (each stage), SCREEN and MAIN (the boot stage without its firmware
+## restart) for dsk and cdt.
+##
+LOADSCREEN_SRC		= $(ENGINE_DIR)/loader-cpc/loadscreen.asm
+LOADSCREEN_SCR		= $(GENERATED_DIR)/loading_screen.scr
+LOADSCREEN_DISC_DIR	= $(GENERATED_DIR)/cpcscreen
+LOADSCREEN_TAPE_DIR	= $(GENERATED_DIR)/cpcscreen/tape
+
+loadscreen:
+	if [ -e $(LOADSCREEN_SCR) ]; then \
+		echo "Assembling the loading screen stage (org $(MM_LOADSCREEN_ORG))..." ; \
+		rm -rf $(LOADSCREEN_DISC_DIR) && mkdir -p $(LOADSCREEN_TAPE_DIR) || exit 1; \
+		z88dk-z80asm -b -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_DISC_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		z88dk-z80asm -b -DLS_TAPE -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_TAPE_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		end=$$(( $(MM_LOADSCREEN_ORG) + $$(stat -c%s $(LOADSCREEN_DISC_DIR)/loadscreen.bin) )); \
+		if [ $$end -gt $$(( $(MM_BOOT_ORG) )) ]; then \
+			printf '** ERROR: the loading screen stage ends at $$%04X, past boot_org $(MM_BOOT_ORG)\n' $$end; exit 1; fi; \
+		$(APPMAKE) --org $$(( $(MM_LOADSCREEN_ORG) )) --exec $$(( $(MM_LOADSCREEN_ORG) )) --noext -b $(LOADSCREEN_DISC_DIR)/loadscreen.bin -o $(LOADSCREEN_DISC_DIR)/GAME || exit 1; \
+		$(APPMAKE) --org $$(( $(MM_LOADSCREEN_ORG) )) --exec $$(( $(MM_LOADSCREEN_ORG) )) --noext -b $(LOADSCREEN_TAPE_DIR)/loadscreen.bin -o $(LOADSCREEN_TAPE_DIR)/GAME || exit 1; \
+		$(APPMAKE) --org 49152 --noext -b $(LOADSCREEN_SCR) -o $(LOADSCREEN_DISC_DIR)/SCREEN || exit 1; \
+		cp $(BOOT_NR_FILE) $(LOADSCREEN_DISC_DIR)/MAIN || exit 1; \
+	fi
+
+##
+## The disc: GAME (RUN"GAME), the bank files and the SUB files; with a
+## loading screen (#381), GAME is the loading screen stage, then SCREEN and
+## MAIN.
 ##
 dsk:
 	echo "Packaging $(DSK_FILE) (cpc-banked disc image)..."
 	files=""; for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] && files="$$files --add-file $$f"; done; \
 	if [ -n "$(SUB_BINS)" ]; then while read name org file bin; do files="$$files --add-file $(CPC_SUB_DISC_DIR)/$$file"; done < $(CPC_SUB_LIST); fi; \
-	z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file -b $(BOOT_FILE) $$files -o $(DSK_FILE)
+	if [ -e $(LOADSCREEN_SCR) ]; then \
+		first="-b $(LOADSCREEN_DISC_DIR)/GAME --add-file $(LOADSCREEN_DISC_DIR)/SCREEN --add-file $(LOADSCREEN_DISC_DIR)/MAIN"; \
+	else \
+		first="-b $(BOOT_FILE)"; \
+	fi; \
+	z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file $$first $$files -o $(DSK_FILE)
 
 # game.cpc: the AMSDOS file GAME itself, which already has its header (as
 # in Makefile-cpc-flat, #392, #397)
@@ -385,15 +432,23 @@ cpc: $(CPC_FILE)
 $(CPC_FILE):
 	cp $(BOOT_FILE) $(CPC_FILE)
 
-# game.cdt (2cdt: -n new file, -r the name on tape, #397): GAME, then the
-# bank files, then the SUB files (#422), in the order the boot stage loads
-# them; tape loading of a banked game is untested (plan task 8.1)
+# game.cdt (2cdt: -n new file, -r the name on tape, #397): GAME, the
+# tape's boot stage (#380), then the bank files, then the SUB files (#422),
+# in the order the boot stage loads them; with a loading screen (#381),
+# GAME is the loading screen stage built for the tape, then SCREEN and MAIN
+# (the boot stage).  On a 6128: |TAPE, then RUN"
 cdt: $(CDT_FILE)
 
 $(CDT_FILE): $(CPC_FILE)
 	echo "Packaging $(CDT_FILE) (cpc-banked)..."
 	if command -v 2cdt >/dev/null 2>&1; then \
-		2cdt -n -r $(BOOT_FILE) $(CPC_FILE) $(CDT_FILE) || exit 1; \
+		if [ -e $(LOADSCREEN_SCR) ]; then \
+			2cdt -n -r GAME $(LOADSCREEN_TAPE_DIR)/GAME $(CDT_FILE) && \
+			2cdt -r SCREEN $(LOADSCREEN_DISC_DIR)/SCREEN $(CDT_FILE) && \
+			2cdt -r MAIN $(LOADSCREEN_DISC_DIR)/MAIN $(CDT_FILE) || exit 1; \
+		else \
+			2cdt -n -r $(BOOT_FILE) $(BOOT_NR_FILE) $(CDT_FILE) || exit 1; \
+		fi; \
 		for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] || continue; 2cdt -r $$f $$f $(CDT_FILE) || exit 1; done; \
 		if [ -n "$(SUB_BINS)" ]; then while read name org file bin; do 2cdt -r $$file $(CPC_SUB_DISC_DIR)/$$file $(CDT_FILE) || exit 1; done < $(CPC_SUB_LIST); fi; \
 	else \

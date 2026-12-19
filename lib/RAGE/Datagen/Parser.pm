@@ -95,6 +95,31 @@ sub _cpc_png_region {
     return { pixels => $pixels, file => $vars->{'file'}, mask => ( $sprite ? $mask : undef ) };
 }
 
+# #337: in a PATCH_BTILE / PATCH_SPRITE, the first line that sets a list
+# field (PIXELS, ATTR, MASK...) drops the original's value of it, so the
+# patch's lines replace the original's instead of being added to them;
+# $cleared holds the fields this patch has already dropped
+sub _patch_replace {
+    my ( $obj, $cleared, @fields ) = @_;
+    foreach my $f ( @fields ) {
+        delete $obj->{ $f } if not $cleared->{ $f }++;
+    }
+}
+
+# #337: a PATCH_BTILE / PATCH_SPRITE SEQUENCE replaces the sequence of its
+# NAME, or adds one
+sub _add_sequence {
+    my ( $obj, $vars, $patching ) = @_;
+    my $index = $obj->{'sequence_name_to_index'}{ $vars->{'name'} };
+    if ( $patching and defined( $index ) ) {
+        $obj->{'sequences'}[ $index ] = $vars;
+        return;
+    }
+    $index = defined( $obj->{'sequences'} ) ? scalar( @{ $obj->{'sequences'} } ) : 0 ;
+    push @{ $obj->{'sequences'} }, $vars;
+    $obj->{'sequence_name_to_index'}{ $vars->{'name'} } = $index;
+}
+
 sub read_input_data {
     my $ctx = shift;
     # possible states: NONE, BTILE, SCREEN, SPRITE, HERO, GAME_CONFIG, RULE
@@ -108,14 +133,15 @@ sub read_input_data {
     # read and process input
     # A2-4: generalised PATCH directives — each *_patching flag suppresses
     # the normal "push new struct + register in name_to_index" path at the
-    # matching END_*, and (for BTILE/SPRITE/HERO) skips re-running
-    # validate_and_compile_* on the already-compiled entity. See README §5.11
-    # for the semantics contract.
+    # matching END_*, and (for HERO) skips re-running validate_and_compile_*
+    # on the already-compiled entity; BTILE/SPRITE compile again (#337).
+    # See doc/DATAGEN.md "Generalised PATCH directives".
     my $screen_patching     = 0;
     my $btile_patching      = 0;
     my $sprite_patching     = 0;
     my $hero_patching       = 0;
     my $game_config_patching = 0;
+    my %patch_cleared;		# #337: see _patch_replace
     my $pending_split_lines;
     my $pending_line;		# line of the last '\' continuation
 
@@ -210,7 +236,10 @@ sub read_input_data {
                     }
                     $state = 'BTILE';
                     $btile_patching = 1;
+                    %patch_cleared = ();
                     $cur_btile = $ctx->{all_btiles}[ $ctx->{btile_name_to_index}{ $name } ];
+                    # #337: END_BTILE compiles it again
+                    delete $cur_btile->{'pixel_bytes'};
                     next;
                 }
                 if ( $line =~ /^PATCH_SPRITE\s+NAME=(.+)$/ ) {
@@ -220,7 +249,14 @@ sub read_input_data {
                     }
                     $state = 'SPRITE';
                     $sprite_patching = 1;
+                    %patch_cleared = ();
                     $cur_sprite = $ctx->{all_sprites}[ $ctx->{sprite_name_to_index}{ $name } ];
+                    # #337: END_SPRITE compiles it again, and adds the
+                    # sequence 'Main' again after the patch's: drop it (the
+                    # compile added it last, so no index moves)
+                    delete $cur_sprite->{'pixel_bytes'};
+                    delete $cur_sprite->{'mask_bytes'};
+                    splice( @{ $cur_sprite->{'sequences'} }, delete( $cur_sprite->{'sequence_name_to_index'}{'Main'} ), 1 );
                     next;
                 }
                 if ( $line =~ /^PATCH_HERO\s+NAME=(.+)$/ ) {
@@ -283,10 +319,12 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^PIXELS\s+([\.#]+)$/ ) {
+                    _patch_replace( $cur_btile, \%patch_cleared, 'pixels' ) if $btile_patching;
                     push @{$cur_btile->{'pixels'}}, $1;
                     next;
                 }
                 if ( $line =~ /^ATTR\s+(.+)$/ ) {
+                    _patch_replace( $cur_btile, \%patch_cleared, 'attr' ) if $btile_patching;
                     push @{$cur_btile->{'attr'}}, $1;
                     next;
                 }
@@ -325,6 +363,9 @@ sub read_input_data {
                         $vars->{'xpos'}, $vars->{'ypos'},
                         $vars->{'width'}, $vars->{'height'},
                     );
+                    # #337: in a patch, the PNG's attributes replace the
+                    # original's ATTR too, which would win over them
+                    _patch_replace( $cur_btile, \%patch_cleared, 'pixels', 'png_attr', 'attr' ) if $btile_patching;
                     $cur_btile->{'pixels'} = $data->{'pixels'};
                     $cur_btile->{'png_attr'} = $data->{'attrs'};
                     next;
@@ -333,6 +374,7 @@ sub read_input_data {
                 # its 4 pens; ignored by the other modes and on ZX
                 if ( $line =~ /^CPC_PNG_DATA\s+(.*)$/ ) {
                     my $r = _cpc_png_region( $ctx, $1, $file, $current_line, 0 );
+                    _patch_replace( $cur_btile, \%patch_cleared, 'cpc_png', 'cpc_png_file' ) if $btile_patching;
                     push @{ $cur_btile->{'cpc_png'} }, @{ $r->{'pixels'} };
                     push @{ $cur_btile->{'cpc_png_file'} }, ( $r->{'file'} ) x scalar( @{ $r->{'pixels'} } );
                     next;
@@ -347,21 +389,18 @@ sub read_input_data {
                         map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
-                    my $index = defined( $cur_btile->{'sequences'} ) ? scalar( @{ $cur_btile->{'sequences'} } ) : 0 ;
-                    push @{ $cur_btile->{'sequences'} }, $vars;
-                    $cur_btile->{'sequence_name_to_index'}{ $vars->{'name'} } = $index;
+                    _add_sequence( $cur_btile, $vars, $btile_patching );
                     next;
                 }
                 if ( $line =~ /^END_BTILE$/ ) {
+                    validate_and_compile_btile( $ctx, $cur_btile );
                     if ( not $btile_patching ) {
-                        validate_and_compile_btile( $ctx, $cur_btile );
                         my $index = scalar( @{ $ctx->{all_btiles} } );
                         push @{ $ctx->{all_btiles} }, $cur_btile;
                         $ctx->{btile_name_to_index}{ $cur_btile->{'name'} } = $index;
                     } else {
-                        # A2-4: PATCH_BTILE — entity already validated and
-                        # compiled at first load; skip re-validation to avoid
-                        # double-compiling pixel_bytes/sequences derived data.
+                        # A2-4: PATCH_BTILE — already registered; compiled
+                        # again above with the patch's data (#337)
                         $btile_patching = 0;
                     }
                     $state = 'NONE';
@@ -398,10 +437,12 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^PIXELS\s+([\.#]+)$/ ) {
+                    _patch_replace( $cur_sprite, \%patch_cleared, 'pixels' ) if $sprite_patching;
                     push @{$cur_sprite->{'pixels'}}, $1;
                     next;
                 }
                 if ( $line =~ /^MASK\s+(.+)$/ ) {
+                    _patch_replace( $cur_sprite, \%patch_cleared, 'mask' ) if $sprite_patching;
                     push @{$cur_sprite->{'mask'}}, $1;
                     next;
                 }
@@ -427,6 +468,7 @@ sub read_input_data {
                         $png, $vars->{'xpos'}, $vars->{'ypos'}, $vars->{'width'}, $vars->{'height'}, $fgcolor,
                         ( $vars->{'hmirror'} || 0 ), ( $vars->{'vmirror'} || 0 )
                         );
+                    _patch_replace( $cur_sprite, \%patch_cleared, 'pixels' ) if $sprite_patching;
                     push @{$cur_sprite->{'pixels'}}, @{ $pix };
                     next;
                 }
@@ -452,6 +494,7 @@ sub read_input_data {
                         $png, $vars->{'xpos'}, $vars->{'ypos'}, $vars->{'width'}, $vars->{'height'}, $maskcolor,
                         ( $vars->{'hmirror'} || 0 ), ( $vars->{'vmirror'} || 0 )
                         );
+                    _patch_replace( $cur_sprite, \%patch_cleared, 'mask' ) if $sprite_patching;
                     push @{$cur_sprite->{'mask'}}, @{ $msk };
                     next;
                 }
@@ -460,6 +503,7 @@ sub read_input_data {
                 # modes and on ZX
                 if ( $line =~ /^CPC_PNG_DATA\s+(.*)$/ ) {
                     my $r = _cpc_png_region( $ctx, $1, $file, $current_line, 1 );
+                    _patch_replace( $cur_sprite, \%patch_cleared, 'cpc_png', 'cpc_png_file', 'cpc_png_mask' ) if $sprite_patching;
                     ( not defined( $cur_sprite->{'cpc_png_mask'} ) or $cur_sprite->{'cpc_png_mask'} eq $r->{'mask'} ) or
                         die "CPC_PNG_DATA: $file, line $current_line: MASKCOLOR must be the same in all the CPC_PNG_DATA lines of a sprite\n";
                     $cur_sprite->{'cpc_png_mask'} = $r->{'mask'};
@@ -468,6 +512,7 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^ATTR\s+(.+)$/ ) {
+                    _patch_replace( $cur_sprite, \%patch_cleared, 'attr' ) if $sprite_patching;
                     push @{$cur_sprite->{'attr'}}, $1;
                     next;
                 }
@@ -477,20 +522,17 @@ sub read_input_data {
                         map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
-                    my $index = defined( $cur_sprite->{'sequences'} ) ? scalar( @{ $cur_sprite->{'sequences'} } ) : 0 ;
-                    push @{ $cur_sprite->{'sequences'} }, $vars;
-                    $cur_sprite->{'sequence_name_to_index'}{ $vars->{'name'} } = $index;
+                    _add_sequence( $cur_sprite, $vars, $sprite_patching );
                     next;
                 }
                 if ( $line =~ /^END_SPRITE$/ ) {
+                    validate_and_compile_sprite( $ctx, $cur_sprite );
                     if ( not $sprite_patching ) {
-                        validate_and_compile_sprite( $ctx, $cur_sprite );
                         $ctx->{sprite_name_to_index}{ $cur_sprite->{'name'}} = scalar( @{ $ctx->{all_sprites} } );
                         push @{ $ctx->{all_sprites} }, $cur_sprite;
                     } else {
-                        # A2-4: PATCH_SPRITE — entity already validated and
-                        # compiled at first load; skip re-validation to avoid
-                        # double-compiling pixel_bytes/mask_bytes/sequences.
+                        # A2-4: PATCH_SPRITE — already registered; compiled
+                        # again above with the patch's data (#337)
                         $sprite_patching = 0;
                     }
                     $state = 'NONE';

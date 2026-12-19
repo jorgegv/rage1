@@ -64,6 +64,7 @@ use RAGE::Datagen::Dependencies qw(
 );
 use RAGE::Datagen::Parser qw( read_input_data );
 use RAGE::Datagen::CpcColours qw( cpc_colours );
+use RAGE::CpcLoadingScreen qw( write_cpc_loading_screen );
 
 use Data::Dumper;
 use List::MoreUtils qw( zip uniq );
@@ -833,6 +834,17 @@ if ( $is_cpc_platform and not $has_screens ) {
     generate_game_data;
     print "Writing output files...\n";
     output_game_data;
+}
+
+# #381: the CPC loading screen, LOADING_SCREEN PNG=... (the path from the
+# build directory, as on ZX): the screen and its inks for the loading
+# screen stage (engine/loader-cpc/loadscreen.asm), which the CPC Makefiles
+# build when loading_screen.scr is there
+if ( $is_cpc_platform and is_build_feature_enabled( $ctx, 'LOADING_SCREEN' ) ) {
+    my $dir = $output_dest_dir // '.';
+    print "Converting the CPC loading screen...\n";
+    write_cpc_loading_screen( "$ctx->{build_dir}/$ctx->{game_config}{'loading_screen'}{'png'}",
+        "$dir/loading_screen.scr", "$dir/loadscreen_inks.inc" );
 }
 
 # dump internal data if required to do so

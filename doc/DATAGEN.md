@@ -521,9 +521,15 @@ generalised `PATCH_*` directives for the other top-level sections
   that adds a `BEGIN_CPC_COLOR_MAP` block without restating the rest
   of the shared config).
 - `PATCH_BTILE  NAME=<name>` — enters `BTILE` state on the named BTile
-  (must already be loaded). Frame-list directives append; scalar
-  directives replace by key.
-- `PATCH_SPRITE NAME=<name>` — same shape for sprites.
+  (must already be loaded). The BTile is then compiled again, so the
+  output is that of the original block with the patch's lines written
+  instead of the ones they replace: a scalar directive (`ROWS`, `FRAMES`...)
+  replaces its value; the lines of a list directive (`PIXELS`, `ATTR`,
+  `CPC_PNG_DATA`) replace all the original's lines of it; `PNG_DATA`
+  replaces the pixels and the attributes (`ATTR` too); a `SEQUENCE`
+  replaces the original sequence of its `NAME`, or adds one.
+- `PATCH_SPRITE NAME=<name>` — same shape for sprites: `PIXELS` and
+  `PNG_DATA` replace the pixels, `MASK` and `PNG_MASK` the mask.
 - `PATCH_HERO   NAME=<name>` — same shape for the loaded hero.
 
 All four die with a clear "name not found" (or "not loaded yet") error
@@ -875,9 +881,21 @@ END_GAME_CONFIG
   loading and wait for a keypress (so that the loading screen can be enjoyed
   :-) ). If not set or set to 0, game will start right after loading.
 
-  The loading screen is ZX only: the CPC loads no loading screen yet (task
-  8.2 of `doc/MULTIPLATFORM-PLAN.md`, #381). On a CPC platform datagen
-  ignores it with a warning (#403).
+  On a CPC platform (#381) the loading screen is a `PNG` of 320x200 pixels
+  in mode 1: at most 4 colours, each read as the nearest CPC firmware
+  colour. Pen 0 is the colour most pixels have (and the border), then the
+  others by use; a tie goes to the lower firmware colour. Datagen converts
+  it (`lib/RAGE/CpcLoadingScreen.pm`, also `tools/png2cpcscr.pl`) into
+  `build/generated/loading_screen.scr`, the 16K of the screen at `0xC000`,
+  and `loadscreen_inks.inc`, the inks of pens 0-3; a PNG of another size or
+  with more colours fails the build. The game then starts with a loading
+  screen stage, `GAME` on the disc and the tape
+  (`engine/loader-cpc/loadscreen.asm`): it sets mode 1 and the inks, loads
+  the file `SCREEN` into the screen, where it shows as it loads, then
+  loads the rest (see USAGE-OVERVIEW, "What the build makes"). `SCR` (a ZX
+  screen) is ignored on the CPC with a warning, and so is `WAIT_ANY_KEY`:
+  the program starts at a cleared screen. A CPC 464 game with SUBs cannot
+  have a loading screen yet (the build fails).
 
 * `COLOR`: (optional) specify is the game map is monochrome or has color
   attributes (btiles in monochrome maps are drawn with a single attribute,

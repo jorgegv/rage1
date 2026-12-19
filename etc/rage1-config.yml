@@ -119,9 +119,9 @@ memory_map:
   ## cpc-flat (cpc464, also 664 and 6128 without banking): map F3 of
   ## doc/MULTIPLATFORM-PLAN.md section 5.1 (#382): map F2 (#367, the default
   ## since then: F1 with the program from 0x0200 instead of 0x1200, 4 KB
-  ## more, loaded by AMSDOS on a CPC 464 and 6128 in Caprice32; tape loading
-  ## unverified until task 8.1) with JSP's tables packed for the game's mode
-  ## (JSP v0.4.0, #369), the stack right below them; read by
+  ## more, loaded by AMSDOS on a CPC 464 and 6128 in Caprice32, and from tape
+  ## on a CPC 464 without a disc drive, #380) with JSP's tables packed for
+  ## the game's mode (JSP v0.4.0, #369), the stack right below them; read by
   ## Makefile-cpc-flat and tools/mem-summary-cpc464.sh;
   ## make ... CPC_CRT_ORG_CODE=0x1200 builds map F1 (#340; its tables are
   ## packed as well since #369):
@@ -148,6 +148,11 @@ memory_map:
     crt_org_code:               0x0200
     stack_size:                 256
     load_limit:                 0xA6FC
+    ## a game with a LOADING_SCREEN (#381): the loading screen stage
+    ## (engine/loader-cpc/loadscreen.asm), the disc and tape file GAME, is
+    ## loaded here, below the program, and loads the program; the build
+    ## checks that it ends at or below crt_org_code
+    loadscreen_org:             0x0040
   ## cpc-banked (cpc6128): map S of doc/MULTIPLATFORM-PLAN.md section 5.2
   ## (#406, #408, #412), read by Makefile-cpc-banked:
   ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler;
@@ -184,6 +189,11 @@ memory_map:
     stack_size:                 192
     boot_org:                   0x0200
     load_limit:                 0xA6FC
+    ## a game with a LOADING_SCREEN (#381): the loading screen stage, the
+    ## disc and tape file GAME, is loaded here, below the boot stage, and
+    ## loads the boot stage (the file MAIN); the build checks that it ends
+    ## at or below boot_org
+    loadscreen_org:             0x0040
     ## datasets: compressed in their bank, read at dataset_load_base (the
     ## window) and decompressed to banked_dataset_base.  The buffer starts
     ## at 0x0100, not 0x0040: JSP's jsp_tile_put() takes a tile below 0x100

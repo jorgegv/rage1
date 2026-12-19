@@ -460,13 +460,13 @@ Exit: the 128K test games run on `cpc6128` with datasets, codesets and music.
 - [x] 5.9 Banked engine code on CPC (bank 4) (#413, merged 05e668d2: engine banked code, tracker and AY backend in bank 4, as ZX 128)
 - [x] 5.10 SUBs on banked CPC (#419); merged 5492d3c2: BASIC loader runs the SUBs (cpc464 model), then RUN"MAIN; sub_bufs_128 cpc6128 overlay
 - [x] 5.11 `default_jsp` and the other 128K test games on `cpc6128`, with AY music (#413: default_jsp, with 5.9 if it does not fit; #414: the other 128K test games, Vortex2 in bank 4); merged 05e668d2 (#413), 51e6bbbd (#414)
-- [ ] 5.12 Tests and documentation for the banked build; owner checkpoint. Docs and comments behind the code (found by the phase 5 list): #423, merged 8882b68e. `make mem` on cpc6128 (owner, 2026-12-18): #424, merged 546fa6b3. Owner review (2026-12-18), as in 4.29: list of everything phase 5 added, one line each, user-facing / internal; then merge the epic into `main`, push, CI, and go on with phase 8. Phases 6 and 7 come last (owner, 2026-12-18) Owner review follow-ups (2026-12-18): #425 = R13 CI cpc6128 builds and tier C (#426, merged 2876e2ec; tier C nightly in test-full, owner OK), R14 reviewer test gaps (#427, merged 75a3d435; CPC SUB test game renamed `sub_bufs_cpc`, owner), R15 binary-compare names (#428). U35 SOUND effects on cpc6128, code in bank 4 (#429, merged 5ddbb256).
+- [x] 5.12 Tests and documentation for the banked build; owner checkpoint (second review approved 2026-12-18). Docs and comments behind the code (found by the phase 5 list): #423, merged 8882b68e. `make mem` on cpc6128 (owner, 2026-12-18): #424, merged 546fa6b3. Owner review (2026-12-18), as in 4.29: list of everything phase 5 added, one line each, user-facing / internal; then merge the epic into `main`, push, CI, and go on with phase 8. Phases 6 and 7 come last (owner, 2026-12-18) Owner review follow-ups (2026-12-18): #425 = R13 CI cpc6128 builds and tier C (#426, merged 2876e2ec; tier C nightly in test-full, owner OK), R14 reviewer test gaps (#427, merged 75a3d435; CPC SUB test game renamed `sub_bufs_cpc`, owner), R15 binary-compare names (#428). U35 SOUND effects on cpc6128, code in bank 4 (#429, merged 5ddbb256).
 - [x] 5.13 Follow-up (found by the 2.0 review): `cpc-banked-test` builds but does not run, its codeset bank is never packaged or loaded (#378); folded into 5.1, whose redesigned smoke test must also run (owner, 2026-12-16); moved to 5.6 with the smoke test (2026-12-17); done in #408 (merged fc232ef9)
 - [x] 5.14 Owner request (2026-12-17, moved to phase 5): CPC test games centred on the 40-column screen with `CPC_SCREEN_POSITION LEFT=4`; default stays 0 (#402); merged ac5d9703, 7 cpc464 games at LEFT=4
 - [x] 5.15 Owner review (2026-12-17, U67): ZX defaults to the keyboard controller, as CPC does (#404); merged 009e4fe7
 - [x] 5.16 Follow-up (found by #407): binary-compare misses the CPC outputs (GAME.BIN, game.dsk), so a CPC difference reads IDENTICAL (#410); merged 2a2b4663
 - [x] 5.17 JSP v0.4.2 and the rest of the engine linked on map S; `cpc-banked-test` runs as a game on a 6128, keyboard included (5.7) (#412); merged d5b2095e
-- [ ] 5.18 Follow-up (found by #415): on CPC the Arkos2 player moves SP into song data while the 50 Hz tick runs with interrupts on; a 300 Hz interrupt can corrupt the song (#421)
+- [x] 5.18 Follow-up (found by #415): on CPC the Arkos2 player moves SP into song data while the 50 Hz tick runs with interrupts on; a 300 Hz interrupt can corrupt the song (#421, merged 54884e50)
 - [x] 5.19 Owner decision (2026-12-18, after #419): SUBs on cpc6128 as on ZX, loaded and run by the boot stage with the firmware off; ZX SUB options (bank, COMPRESS, ORG ≠ LOAD) on cpc6128; cpc464 keeps its model (#422); merged 69985a8d (no BANK= option: banks have no load-time gap a SUB could reuse; one-shot banked code is a codeset; owner 2026-12-18)
 
 Phases 6-8 are tracked under the follow-up epic #420 (#120 covers phases 0-5 and is near GitHub's limit of 100 sub-issues; owner, 2026-12-18). Order: phase 8 first, then 6 and 7.
@@ -477,12 +477,12 @@ Cheapest first; the owner can stop after any of them. Exit: `CPC_MODE` accepts
 every JSP configuration, each with a demo and a reference screenshot.
 
 - [x] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes; done early as `CPC_MODE 1_IMASK` in 4.28 (#399: 1be48779), used by default_jsp cpc464 and the 7 cpc6128 games with tier C refs
-- [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled
-- [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay
-- [ ] 6.4 Mode 0 imask
+- [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled (#430)
+- [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay (#431)
+- [ ] 6.4 Mode 0 imask (#432)
 - [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
-- [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX
-- [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint
+- [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX (#433)
+- [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
 
@@ -510,8 +510,8 @@ Exit: per-game speed and size changes recorded, budgets updated.
 
 ### Phase 8: CPC loading and map F3 (owner, 2026-12-16: all three are done, D24)
 
-- [ ] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380)
-- [ ] 8.2 Loading screen on CPC (#381)
+- [x] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380, merged 60878972; cpc464 games with SUBs get no .cdt yet)
+- [x] 8.2 Loading screen on CPC (#381, merged 60878972; LOADING_SCREEN PNG=, mode 1)
 - [ ] 8.3 Memory map F3 (JSP tables packed per mode; the JSP half is done by JSP v0.4.0, #369) (#382)
 
 ## 7. Decisions (owner, 2026-12-15)

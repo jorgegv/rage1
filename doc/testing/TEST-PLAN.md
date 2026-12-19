@@ -1354,7 +1354,7 @@ its internals.
 | T-datagen-15 | P2 | hero `LIVES MAX_LIVES` (#175): a value below 255, decimal or hex, gives `#define HERO_MAX_LIVES <n>` in `game_data.h`; none or 255 gives no define, so other games generate the same output (`-define`); `MAX_LIVES` 0, 256, `0x100`, not a number or empty, and `NUM_LIVES` above `MAX_LIVES` (or above the default 255) are rejected with a message naming the argument (`-error`) |
 | T-datagen-16 | P2 | btile state slots (#260): an `OBSTACLE`, `HARMFUL` or `DECORATION` with `ACTIVE=0`, with or without `CAN_CHANGE_STATE=1`, gets a state slot whose initial state is 0 (`-slot`; without `CAN_CHANGE_STATE` it had none and was always drawn, blocking or harming like an active one); one with `ACTIVE=1` and no `CAN_CHANGE_STATE`, or without `ACTIVE`, keeps `ASSET_NO_STATE` (`-nostate`), so their output is unchanged. The engine already honours the slot: `map_draw_screen()` and `btile_animate_all()` skip an inactive btile, and the tile type map, which collisions read, is written only when a btile is drawn |
 | T-datagen-17 | P2 | 128K screen without a numeric `DATASET` (D-127, fixed in #278): a screen with no `DATASET`, or `DATASET home`, in a 128K game stops datagen with a message naming the screen, its file and the line of its `BEGIN_SCREEN`; `-controls`: a 128K screen with `DATASET 0`, a 48K screen without `DATASET` or with `DATASET home`, and a 128K screen without `DATASET` whose `PATCH_SCREEN` sets `DATASET 0`, are accepted (the check runs after the patches) |
-| T-datagen-21 | P2 | CPC datagen paths (#342, #343, #346, #348): `CPC_MODE` (`-mode-default`: a game without it gets `CPC_MODE_1`, the output of `CPC_MODE 1`, #403; `-mode-1mono`: `1_MONO` defines `CPC_MODE_1_MONO`; bad value fails with file and line, no effect on ZX), the 1_MONO cells equal the ZX ones, `-p cpc464` on a `PLATFORM zx48` game; `-platform`: a CPC 464 game's `features.h` has `PLATFORM_CPC464`, `PLATFORM_CPC_FLAT`, `INPUT_BACKEND_CPC` and no ZX feature; `-audio`: an arkos2 `TRACKER` gives `AUDIO_MUSIC_BACKEND_CPC_AY` (with `FX_CHANNEL` also `AUDIO_SFX_BACKEND_CPC_AY`), the songs table in `game_data_tracker_cpc.c` and the song in `generated/`, and a vortex2 `TRACKER` fails; `-codeset`: a `GAME_FUNCTION` with `CODESET` on a CPC 464 game gives `CODESETS_48` and not `CODESETS`, and the 48K codeset assets structure, as on a 48K ZX (no banks on cpc-flat, #365); its CPC games say `GFX_BACKEND JSP`, and `-mono-cells` compares with the ZX game with `GFX_BACKEND JSP`; `-gfx` (#391, #403, #405): a CPC 464 game with `GFX_BACKEND SP1` or `SPRITE_ENGINE SP1` fails with `Game Config: PLATFORM cpc464: the CPC sprite engine is JSP, not SP1: remove the SP1 setting ...`; a CPC game with screens and no `GFX_BACKEND` gets JSP, the CPC default since #403: `GFX_BACKEND_JSP` and `SPRITE_ENGINE_JSP`, the output of `GFX_BACKEND JSP`; so does one without screens, since #405. Before #391 a CPC game with SP1 passed datagen and failed later in the build; from #391 to #403 one with screens and no `GFX_BACKEND` failed; from #403 to #405 one without screens got no JSP backend; `-loading` (#403): `LOADING_SCREEN` on a CPC game is a warning (`Game Config: PLATFORM cpc464: LOADING_SCREEN ignored, the CPC has no loading screen yet (task 8.2, #381)`, and with `WAIT_ANY_KEY=1` that it would wait at a blank screen), not an error, and changes nothing but `features.h`; no warning on ZX |
+| T-datagen-21 | P2 | CPC datagen paths (#342, #343, #346, #348): `CPC_MODE` (`-mode-default`: a game without it gets `CPC_MODE_1`, the output of `CPC_MODE 1`, #403; `-mode-1mono`: `1_MONO` defines `CPC_MODE_1_MONO`; bad value fails with file and line, no effect on ZX), the 1_MONO cells equal the ZX ones, `-p cpc464` on a `PLATFORM zx48` game; `-platform`: a CPC 464 game's `features.h` has `PLATFORM_CPC464`, `PLATFORM_CPC_FLAT`, `INPUT_BACKEND_CPC` and no ZX feature; `-audio`: an arkos2 `TRACKER` gives `AUDIO_MUSIC_BACKEND_CPC_AY` (with `FX_CHANNEL` also `AUDIO_SFX_BACKEND_CPC_AY`), the songs table in `game_data_tracker_cpc.c` and the song in `generated/`, and a vortex2 `TRACKER` fails; `-codeset`: a `GAME_FUNCTION` with `CODESET` on a CPC 464 game gives `CODESETS_48` and not `CODESETS`, and the 48K codeset assets structure, as on a 48K ZX (no banks on cpc-flat, #365); its CPC games say `GFX_BACKEND JSP`, and `-mono-cells` compares with the ZX game with `GFX_BACKEND JSP`; `-gfx` (#391, #403, #405): a CPC 464 game with `GFX_BACKEND SP1` or `SPRITE_ENGINE SP1` fails with `Game Config: PLATFORM cpc464: the CPC sprite engine is JSP, not SP1: remove the SP1 setting ...`; a CPC game with screens and no `GFX_BACKEND` gets JSP, the CPC default since #403: `GFX_BACKEND_JSP` and `SPRITE_ENGINE_JSP`, the output of `GFX_BACKEND JSP`; so does one without screens, since #405. Before #391 a CPC game with SP1 passed datagen and failed later in the build; from #391 to #403 one with screens and no `GFX_BACKEND` failed; from #403 to #405 one without screens got no JSP backend; `-loading` (#381; #403 before): `LOADING_SCREEN PNG=` on a CPC game writes `generated/loading_screen.scr` (16384 bytes) and `loadscreen_inks.inc` (the inks by use) and `LOADING_SCREEN` in `features.h`, the rest as without it; `WAIT_ANY_KEY=1` is a warning and is not in `features.h`; `SCR=` (a ZX screen) is a warning (`LOADING_SCREEN SCR=... ignored, a ZX screen: ...`) and the output is that of the game without it; a 256x192 PNG fails, saying so; no warning and no CPC screen on ZX. From #403 to #381 any CPC `LOADING_SCREEN` was a warning that changed nothing but `features.h` |
 | T-datagen-22 | P2 | `CPC_SCREEN_POSITION` (#347), where the 32x24 game screen sits on the 40x25 CPC screen: a `PLATFORM cpc464` game without it gets row 0, column 0 in `features.h` (`-default`); `TOP` and `LEFT` go to `features.h` as `CPC_SCREEN_POSITION_TOP`/`_LEFT`, and one given alone leaves the other 0 (`-set`); a value out of range (`TOP` 0..1, `LEFT` 0..8), not a number, or an unknown option fails with file and line (`-bad`); on a ZX game it changes nothing: same output as without it, no position in `features.h` (`-zx`) |
 | T-datagen-23 | P2 | PNG assets on a CPC 1_MONO game (`lib/RAGE/Datagen/PngDispatch.pm`, #348): a btile from `PNG_DATA` (with `PNG_HMIRROR=1`, `PNG_ROTATE=2`) and a sprite from `PNG_DATA`/`PNG_MASK` (plain and `HMIRROR=1`) give the ZX game's output but for `features.h`; control: another image gives another CPC output |
 | T-datagen-24 | P2 | `CPC_MODE 1` in 4 colours (#352, #353, #354): datagen's palette (`-auto`), the pen of a sprite from its enemies (`-enemy`), `CPC_PALETTE` and the nearest pen (`-palette`), a cell whose ink and paper fall on one pen (`-same-pen`), `CPC_COLOR_MAP` (`-map`), bad values (`-bad`), 16-byte charset glyphs (`-charset`), `CPC_PNG_DATA` art (`-png-btile`, `-png-sprite`, `-png-bad`, `-png-palette`, `-png-level`), a one-colour palette (`-one-colour`), ZX and `1_MONO` ignore the settings (`-ignored`); `-imask` (#399): `CPC_MODE 1_IMASK` gives the palette and BTiles of `1`, the feature `CPC_MODE_1_IMASK` and graph-only sprite frames |
@@ -1427,6 +1427,7 @@ tests found are D-43 … D-46.
 | T-mapgen-02 | P2 | option handling and errors (missing tileset, map size not a multiple of the screen size, unknown tile). As built: a small tileset cut from `test-tiles.png` and maps drawn with GD; usage and range errors, `.tiledef` or PNG missing, map size errors, MAPDEF screen outside the map; `--game-area-top/left`, `--generate-check-map`, drawn hotzone split across a border with warp rules, `--hotzone-color`, `--auto-hotzone-width`; an unknown cell is an error naming its cell and pixel position (non-zero exit), a cell half covered by a drawn hotzone is accepted (was XFAIL D-50, fixed (#191), passes); `--auto-hotzones` puts hotzones only over holes of the background colour: none on a fully walled border, one each side over the gap only on a border with one gap (with its warp rules), none when `--auto-hotzone-bgcolor` is not the gap's colour (was XFAIL D-51, fixed (#192), passes); `KEY=VALUE` values containing `=` are kept whole (D-111, fixed by #272): a MAPDEF `title=a=b` gives `TITLE "a=b"`, and a `GAME_CONFIG` `CRUMB_TYPE NAME=a=b` matches a crumb BTILE of tiledef `type=a=b` |
 | T-btilegen-01 | P2 | golden on `test-tiles.png`. As built: the golden is the checked-in `games/mapgen/game_data/btiles/autobtiles.gdata` (written by `build-mapgen`); each block is checked against the `.tiledef` parsed by the test (cells × 8, region inside the PNG); two PNG arguments, usage and missing `.tiledef` errors. Deviation from §3.3: `UPDATE_REFS=1` does not apply; `make build-mapgen` rewrites the golden in place, then it is reviewed and committed |
 | T-png2scr-01 | P2 | output is 6912 bytes with correct pixel/attribute layout for a synthetic image. As built: a sparse image whose whole SCR is computed by hand from the screen address arithmetic, and a dense 768-cell image whose SCR is rendered back pixel by pixel and compared with the image (cells with black have PAPER black); run with hash seeds 0 and 1: every cell, the 8 tie cells included, renders right and the outputs are equal (tie cells were XFAIL D-40; fixed by #181); size and missing-file errors |
+| T-png2cpcscr-01 | P2 | `tools/png2cpcscr.pl` (`lib/RAGE/CpcLoadingScreen.pm`, what datagen does for a CPC `LOADING_SCREEN PNG=...`, #381) writes a CPC mode 1 screen of 16384 bytes and the inks of its pens (`tests/tools/T-png2cpcscr-01.t`): `-render` an image of 4 CPC colours of unequal counts, pixels at the corners of the character rows and bytes, rendered back through the inks file from the screen address arithmetic (`(y % 8) * 0x800 + int(y / 8) * 80 + int(x / 4)`, pen bit 0 at bit `7 - x % 4`, bit 1 at `3 - x % 4`) equals the image, the 48-byte gaps are 0, pens by use; `-ties` equal counts in firmware colour order; `-fewer` unused pens get pen 0's colour; `-nearest` an off-level colour reads as the nearest CPC colour; `-colours` 5 colours fail, named; `-size` a 256x192 image fails |
 | T-tapdump-01 | P3 | parses a checked-in fixture TAP correctly (B-11 depends on it) |
 
 ### 5.5 Coverage checker
@@ -3083,6 +3084,7 @@ reports them as `rt` lines (§3.5), as JSP's own CPC tests do. Run by
 |---|---|---|
 | `gfx` | `base`@cpc464:mono, `moved`@cpc464:m1 | both |
 | `core` | `base`@cpc464:mono | `base`@cpc464:mono |
+| `tracker` | `arkos2`@cpc464:mono, `vortex2`@cpc464:mono | both |
 
 ### 6a.2 `gfx`
 
@@ -3121,6 +3123,27 @@ the interrupt handler advances it).
 | UC-core-02 | P1 | the IM 1 handler under real interrupts (one per HALT): 60 interrupts are 10 frame ticks; one at a time the divide-by-six counter advances mod 6 and the tick comes when it wraps; with `isr_busy` set the frame ticks are dropped and the counter still turns; then ticks come again |
 | UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision |
 | UC-core-04 | P1 | `pixel_to_cell_coord()` over x 0..319, `cell_to_pixel_coord()` over cells 0..39 and their round trip; `hotzone_is_inside()` on a hotzone across x 255/256 and one at the right edge (319), not at the 8-bit wrapped x |
+
+### 6a.4 `tracker`
+
+The music tick of the CPC AY backend (`tracker_do_periodic_tasks()`,
+`engine/src/audio_cpc_ay_arkos2.c`, `engine/banked_code/audio/audio_zx_ay_vortex2.c`)
+with the Arkos2 player (`arkos2`, the song of `games/minimal_audio_cpc`) and
+the Vortex2 one (`vortex2`, the song of `games/minimal_vortex2_cpc`). Both
+players use SP as a data pointer (`ld sp,hl` / `pop`) while they read the
+song; the CPC's 50 Hz tick runs with interrupts enabled, so the tick keeps
+them off around the player call (#421). The cases call the tick from
+`USER_INIT` with interrupts on (the 50 Hz tick of the handler does not play
+meanwhile), so most of the z88dk-ticks interrupts land in the player: without
+the guard they push their return address into the song. The cpc-banked
+(6128) path, the same source in bank 4 with a plain `di`/`ei`, is not
+covered: z88dk-ticks runs cpc-flat builds only.
+
+| ID | Pri | Test |
+|---|---|---|
+| UC-tracker-00 | P1 | the run, as UC-gfx-00 |
+| UC-tracker-01 | P1 | 3000 music ticks with interrupts on: the 50 Hz timer advances meanwhile (interrupts taken between the ticks; z88dk-ticks drops an interrupt raised while they are off, so with the guard 3 or 4 frame ticks pass, without it 18 to 65), the song (all its bytes) is unchanged, interrupts are on and the nesting level 0 afterwards |
+| UC-tracker-02 | P1 | a music tick called with interrupts off (`intrinsic_di_if_needed()`) leaves them off and the nesting level at 1; called with them on, leaves them on and the level at 0 |
 
 ---
 
@@ -3408,7 +3431,7 @@ Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
 optionally `MAKEVARS`, more make variables for the build, `TARGET`, the
 make target that builds it instead of `build`, `KEYS`, scripted input,
-`FIRMWARE`, `PSG_FRAMES` and `PSG_REGS`) and `ref/`.
+`FIRMWARE`, `PSG_FRAMES`, `PSG_REGS` and `MEDIA`) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
@@ -3422,7 +3445,15 @@ For each:
    typed delays the rest of the run by about 4 frames), and saves a
    machine snapshot (`run.sna`), with a
    screenshot 50 frames before it (`shot.png`: Caprice32 writes a message
-   on its screen after each, which a later screenshot would show);
+   on its screen after each, which a later screenshot would show).
+   With `MEDIA=tape` (#380) it boots the build's `game.cdt` instead
+   (`cap32.sh --cdt`): a CPC 464 without a disc drive (no AMSDOS ROM), or
+   a 6128 where `|TAPE` is typed first; then `RUN"`, Return, Caprice32's
+   PLAY (`CAP32_TAPEPLAY`) and Return for the firmware's "Press PLAY then
+   any key:". The tape plays at its own speed in emulated time (2000
+   baud, about 250 frames a KB), so `FRAMES` must cover the whole load;
+   a build without `2cdt` on the `PATH` makes no `game.cdt` and the case
+   fails;
 3. `tests/lib/cpcscr.pl` takes the screen state from the snapshot: the
    screen mode, the 17 gate array inks (16 pens and the border), the 18
    CRTC registers and the 16K of RAM the CRTC shows. The case `<ID>.scr`
@@ -3510,6 +3541,19 @@ the same with and without the font.
 | C-cpc-banked-test-cpc6128-move | P1 | the same build, 1 typed at frame 500, then 4 taps of P (right) at frame 700 (#412, plan task 5.7; 100 frames later since #413, which loads bank 4 too): 800 frames after `RUN"GAME.` the screen state equals the reference: the hero has walked right on Screen01 with the keyboard |
 | C-cpc-banked-test-cpc6128-screen2 | P1 | the same build, 1 typed at frame 500, then 30 taps of P at frame 700 (#412, #413): the hero walks into Screen01's exit hotzone, which warps it to Screen02 (dataset 1, decompressed from bank 5), and on; 1000 frames after `RUN"GAME.` the screen state equals the reference: Screen02, the hero right of its start, the lives, and `BANKS OK CODESET OK` |
 | C-cpc-banked-test-cpc6128-start | P1 | the same build, 1 typed at frame 500 in the menu (#412; it shows between frames 400 and 450 since #413): 700 frames after `RUN"GAME.` the screen state equals the reference: the game loop on Screen01 (dataset 0, decompressed from bank 5): the hero at its start, the two Live decorations, the three lives, and on the top row `BANKS OK CODESET OK` from `smoke_checks()`: banks 4-7 separate at the window with interrupts while one is paged in, and the codeset function, run from its bank, calling home code that changes home data |
+| C-minimal_jsp-cpc464-boottape | P1 | `games/minimal_jsp` built for `cpc464` (map F3, the code from `0x0200`), `MEDIA=tape` (#380): `RUN"` on a CPC 464 without a disc drive loads its `game.cdt`; 8000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s (checked byte for byte when it was made) |
+| C-minimal_jsp-cpc464-f1tape | P1 | the build of C-minimal_jsp-cpc464-f1 (map F1, the code from `0x1200`), `MEDIA=tape`, as C-minimal_jsp-cpc464-boottape (#380) |
+| C-cpc-banked-test-cpc6128-boottape | P1 | the build of C-cpc-banked-test-cpc6128-boot, `MEDIA=tape` (#380): `|TAPE` and `RUN"` on a CPC 6128 load its `game.cdt`, whose `GAME` (the boot stage without its firmware restart, `BOOT_NO_RESTART`) loads the bank files from the tape with the cassette messages off; 12000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-cpc-banked-test-cpc6128-boot`'s (checked byte for byte when it was made) |
+| C-sub_bufs_cpc-cpc6128-subtape | P1 | the build of C-sub_bufs_cpc-cpc6128-sub, `MEDIA=tape` (#380): the tape's boot stage loads the bank files and the three SUB files from the tape and runs the first SUB; 10000 frames after the PLAY it waits for a key and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc6128-sub` (screen RAM, mode, pens 0-3 and border checked when it was made; pens 14 and 15, the firmware's flashing inks that mode 1 does not show, stop at another point) |
+| C-sub_bufs_cpc-cpc6128-boottape | P1 | the same tape with `KEYS="10000:x 10300:x 10600:x"` (#380): the three SUBs, at the edges, ran whole from the tape; 11100 frames after the PLAY both ROMs are off and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc6128-boot` but for pens 14 and 15, as in C-sub_bufs_cpc-cpc6128-subtape |
+| C-loadscreen_cpc-cpc464-screen | P1 | `games/loadscreen_cpc` (`minimal_jsp_cpc_mode1` with `LOADING_SCREEN PNG=`, a 320x200 4-colour PNG) built for `cpc464` (#381): `RUN"GAME.` runs the loading screen stage, which sets mode 1 and the inks, loads `SCREEN` into the screen and then `MAIN`, the program; at frame 350 `MAIN` is loading, and the screen state (`FIRMWARE=1`) equals the reference: the loading screen, its screen RAM the build's `generated/loading_screen.scr` (checked when it was made) |
+| C-loadscreen_cpc-cpc464-boot | P1 | the same build: 800 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference, the gameplay screen of `C-minimal_jsp_cpc_mode1-cpc464-boot` (#381) |
+| C-loadscreen_cpc-cpc464-tapeboot | P1 | the same build, `MEDIA=tape` (#380, #381): 14000 frames after the PLAY the game runs: the screen state of C-loadscreen_cpc-cpc464-boot |
+| C-loadscreen_cpc-cpc464-tapescreen | P1 | the same tape at frame 7000 (`FIRMWARE=1`): the tape's loading screen stage, with the cassette messages off, has loaded `SCREEN` and is loading `MAIN`: the screen state of C-loadscreen_cpc-cpc464-screen (#381) |
+| C-loadscreen_cpc-cpc6128-screen | P1 | `games/loadscreen_cpc` built for `cpc6128` (its `cpc6128/` overlay, map S, #381): the loading screen stage shows the screen at `0xC000` and loads `MAIN`, the boot stage built without its firmware restart, which loads the bank files; at frame 400 they are loading, and the screen state (`FIRMWARE=1`) is the loading screen |
+| C-loadscreen_cpc-cpc6128-boot | P1 | the same build: 1000 frames after `RUN"GAME.` both ROMs are off and the game runs on the screen at `0x4000`: the screen RAM of C-loadscreen_cpc-cpc464-boot (#381) |
+| C-loadscreen_cpc-cpc6128-tapeboot | P1 | the same build, `MEDIA=tape` (`|TAPE`, #380, #381): 15000 frames after the PLAY the game runs: the screen state of C-loadscreen_cpc-cpc6128-boot, but for pens 14 and 15 (the firmware's flashing inks, not shown in mode 1, stopped at another point) |
+| C-loadscreen_cpc-cpc6128-tapescreen | P1 | the same tape at frame 7000 (`FIRMWARE=1`): the loading screen, as in C-loadscreen_cpc-cpc6128-screen but for pens 14 and 15, which the firmware flashes (#381) |
 | C-minimal_jsp-cpc464-f1 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F1 (`MAKEVARS="CPC_CRT_ORG_CODE=0x1200"`: the program from `0x1200` instead of the default `0x0200`, map F3, #367, #382; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
 | C-default_jsp-cpc464-menu | P1 | `games/default_jsp` built for `cpc464` through its `cpc464/` overlay (the 48K-style variant, #365, D14: its own `Game.gdata`, the shared one with `PLATFORM cpc464`, `CPC_MODE 1_IMASK` (4 colours, graph-only sprites, #399), a `CPC_PALETTE` and a `CPC_COLOR_MAP`, and no `LOADING_SCREEN`; no banking: every screen in the one resident dataset, the `CODESET` functions and both songs in the main program) boots from its disc to its menu: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options, joysticks 1 and 2 for the CPC, #357) |
 | C-default_jsp-cpc464-intro | P1 | the same build with `KEYS="400:1"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu; 500 frames after `RUN"GAME.` the intro shows its last, biggest text box ("Get all items and kill all enemies!") and the screen state equals the reference: the intro's two `input_pause( 100 )` between the growing boxes take 0.1 s each, timed by the 300 Hz interrupt (#400; the old uncalibrated spin took 2 s each, and the first, smallest box was still on the screen) |
@@ -4698,6 +4742,7 @@ sections named in each heading.
 - [ ] T-mapgen-02 Options and errors
 - [ ] T-btilegen-01 Golden on `test-tiles.png`
 - [ ] T-png2scr-01 6912-byte SCR layout
+- [ ] T-png2cpcscr-01 CPC mode 1 loading screen layout and inks (#381)
 - [ ] T-tapdump-01 Fixture TAP parsing
 
 #### Coverage and harness self-tests
@@ -4862,7 +4907,7 @@ sections named in each heading.
 
 ### Tier U on the CPC (§6a)
 
-- [ ] UC-gfx-00 / UC-core-00 The program runs to `rt_done()` under z88dk-ticks
+- [ ] UC-gfx-00 / UC-core-00 / UC-tracker-00 The program runs to `rt_done()` under z88dk-ticks
 - [ ] UC-gfx-01 Cell mapping, with and without `CPC_SCREEN_POSITION`
 - [ ] UC-gfx-02 Pixel mapping: sub-byte shifts, pixel lines, clipping
 - [ ] UC-gfx-03 Font copy and mode 1 expansion; text output and control codes
@@ -4871,6 +4916,8 @@ sections named in each heading.
 - [ ] UC-core-02 CPC IM 1 handler: divide by six, busy guard
 - [ ] UC-core-03 Collision truth table at 16-bit x
 - [ ] UC-core-04 Coordinate helpers and hotzones at 16-bit x
+- [ ] UC-tracker-01 Music tick under interrupts: the song is not overwritten (#421)
+- [ ] UC-tracker-02 Music tick keeps the caller's interrupt state (#421)
 
 ### Tier I — integration tests (§7)
 
@@ -4908,6 +4955,19 @@ sections named in each heading.
 - [ ] C-cpc-banked-test-cpc6128-screen2 the banked test game: exit hotzone to Screen02, dataset 1 from its bank; screen state (#412)
 - [ ] C-cpc-banked-test-cpc6128-start the banked test game: game loop on Screen01, banks and codeset checks; screen state (#412)
 - [ ] C-minimal_jsp-cpc464-f1 `minimal_jsp` with memory map F1 (code from `0x1200`, not the default) loads and boots to gameplay on the CPC 464; screen state (#367)
+- [ ] C-minimal_jsp-cpc464-boottape `minimal_jsp` loads from tape on a CPC 464 without a disc drive and boots to gameplay; screen state (#380)
+- [ ] C-minimal_jsp-cpc464-f1tape `minimal_jsp` with memory map F1 loads from tape on a CPC 464 without a disc drive; screen state (#380)
+- [ ] C-cpc-banked-test-cpc6128-boottape the banked test game loads from tape on the CPC 6128 (|TAPE), bank files included, and boots; screen state (#380)
+- [ ] C-sub_bufs_cpc-cpc6128-subtape `sub_bufs_cpc` on the CPC 6128 from tape: bank and SUB files loaded from the tape, the first SUB runs; screen state (#380)
+- [ ] C-sub_bufs_cpc-cpc6128-boottape `sub_bufs_cpc` on the CPC 6128 from tape, three keys typed: boots to gameplay after its SUBs; screen state (#380)
+- [ ] C-loadscreen_cpc-cpc464-screen the CPC loading screen shows while the program loads from disc, CPC 464; screen state (#381)
+- [ ] C-loadscreen_cpc-cpc464-boot the loading screen game boots to gameplay, CPC 464; screen state (#381)
+- [ ] C-loadscreen_cpc-cpc464-tapeboot the loading screen game boots from tape, CPC 464; screen state (#381)
+- [ ] C-loadscreen_cpc-cpc464-tapescreen the loading screen shows while the program loads from tape, CPC 464; screen state (#381)
+- [ ] C-loadscreen_cpc-cpc6128-screen the loading screen shows while the boot stage and bank files load from disc, CPC 6128; screen state (#381)
+- [ ] C-loadscreen_cpc-cpc6128-boot the loading screen game boots to gameplay, CPC 6128; screen state (#381)
+- [ ] C-loadscreen_cpc-cpc6128-tapeboot the loading screen game boots from tape, CPC 6128; screen state (#381)
+- [ ] C-loadscreen_cpc-cpc6128-tapescreen the loading screen shows while the rest loads from tape, CPC 6128; screen state (#381)
 - [ ] C-default_jsp-cpc464-menu `default_jsp`, the 48K-style variant on the CPC 464, boots to its menu; screen state (#365)
 - [ ] C-default_jsp-cpc464-intro `default_jsp` on the CPC 464, keys typed: menu, then the intro's last text box at frame 500; screen state (#400)
 - [ ] C-default_jsp-cpc464-start `default_jsp` on the CPC 464, keys typed: menu, intro, first game screen; screen state (#365)
