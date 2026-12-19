@@ -804,7 +804,8 @@ END_GAME_CONFIG
   CPC 464 they start, and so does the stack, at `0xA066`, below
   `load_limit`, so the program must end 256 bytes below it, at `0x9F66`
   (`doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
-  leave the dataset buffer `0x0100-0x2065`.
+  leave the dataset buffer `0x0100-0x2065`. `games/minimal_jsp_cpc_mode2`
+  uses it.
 
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` only) the CPC firmware colours
   (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.
