@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-22: CPC_SCREEN_POSITION, where the 32x24 game screen sits on the
-# 40x25 CPC screen (doc/DATAGEN.md; #347)
+# 40x25 CPC screen, 80x25 in CPC_MODE 2 (doc/DATAGEN.md; #347, #430)
 #
 # The base fixture says ZX_TARGET 48; the CPC cases replace it with PLATFORM
 # cpc464:
@@ -9,6 +9,10 @@
 #   -set        TOP and LEFT go to features.h; one alone leaves the other 0
 #   -bad        a value out of range (TOP 0..1, LEFT 0..8), not a number or
 #               an unknown option fails with file and line
+#   -mode2      in CPC_MODE 2 (80x25 cells, #430) LEFT is 0..48: LEFT=48 goes
+#               to features.h, LEFT=49 fails with file and line; CPC_MODE
+#               given after CPC_SCREEN_POSITION, so the check does not
+#               depend on the order
 #   -zx         CPC_SCREEN_POSITION on a ZX game changes nothing
 
 use strict;
@@ -63,6 +67,16 @@ for my $c ( [ 'TOP=2', 'TOP must be 0..1' ], [ 'LEFT=9', 'LEFT must be 0..8' ],
     isnt( $r->{status}, 0, "T-datagen-22-bad: $args fails" );
     like( $r->{err}, qr{CPC_SCREEN_POSITION: build/game_data/game_config/Game\.gdata, line \d+: \Q$msg\E},
         "T-datagen-22-bad: $args: message names the file and line" );
+}
+
+{
+    my $name = 'T-datagen-22-mode2';
+    my $r = run_ok( "$name (LEFT=48)", game( 1, 'CPC_SCREEN_POSITION TOP=1 LEFT=48', 'CPC_MODE 2' ) );
+    is_deeply( [ position( $r ) ], [ 1, 48 ], "$name: row 1, column 48" );
+    $r = run_datagen( game( 1, 'CPC_SCREEN_POSITION LEFT=49', 'CPC_MODE 2' ) );
+    isnt( $r->{status}, 0, "$name: LEFT=49 fails" );
+    like( $r->{err}, qr{CPC_SCREEN_POSITION: build/game_data/game_config/Game\.gdata, line \d+: LEFT must be 0\.\.48},
+        "$name: LEFT=49: message names the file and line" );
 }
 
 {

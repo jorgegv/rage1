@@ -390,16 +390,17 @@ that are CPC-only or work differently on the CPC:
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.
-- `CPC_MODE`: `1` (default), `1_MONO` or `1_IMASK` (`1` with sprites that
-  keep only their graphic bytes: half the sprite data; see
+- `CPC_MODE`: `1` (default), `1_MONO`, `1_IMASK` (`1` with sprites that
+  keep only their graphic bytes: half the sprite data) or `2` (mode 2,
+  80x25 cells in two colours, the ZX art as it is but half as wide; see
   [DATAGEN.md](DATAGEN.md)).
-- `DEFAULT_BG_ATTR`: in `1_MONO` its paper and ink are the two colours of
+- `DEFAULT_BG_ATTR`: in `1_MONO` and `2` its paper and ink are the two colours of
   the whole screen; in `1`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
 - `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens and the CPC colour of
   each ZX colour, `CPC_MODE 1` only.
 - `CPC_SCREEN_POSITION`: where the 32x24 ZX screen sits on the 40x25 CPC
-  screen; every `*_AREA` must fit from there.
+  screen (80x25 in `CPC_MODE 2`); every `*_AREA` must fit from there.
 - `CPC_PNG_DATA` in BTiles and sprites: art in up to 4 colours per cell,
   `CPC_MODE 1` only.
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
@@ -446,7 +447,7 @@ that are CPC-only or work differently on the CPC:
 What datagen rejects:
 
 - On every platform, a wrong value of a CPC setting: a `CPC_MODE` other
-  than `1_MONO`, `1` or `1_IMASK`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
+  than `1_MONO`, `1`, `1_IMASK` or `2`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
   26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.

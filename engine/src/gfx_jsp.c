@@ -26,10 +26,18 @@ static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 
 #ifdef GFX_JSP_CPC
 
-// CPC (JSP v0.3.0, #339): CPC_MODE 1_MONO, 1 (4 colours, #352) and
-// 1_IMASK (1 with graph-only sprites, pen 0 transparent, #399)
-#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK )
-#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO, 1 and 1_IMASK only"
+// CPC (JSP v0.3.0, #339): CPC_MODE 1_MONO, 1 (4 colours, #352),
+// 1_IMASK (1 with graph-only sprites, pen 0 transparent, #399) and 2
+// (80x25 cells in two colours, the ZX 1 bpp cells as they are, #430)
+#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK ) && !defined( CPC_MODE2 )
+#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO, 1, 1_IMASK and 2 only"
+#endif
+
+// the gate array's video mode
+#ifdef CPC_MODE2
+#define GFX_JSP_CPC_VIDEO_MODE  2
+#else
+#define GFX_JSP_CPC_VIDEO_MODE  1
 #endif
 
 // JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them)
@@ -58,9 +66,9 @@ void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall {
 // The font (#344).  JSP has none on the CPC, so the firmware's is copied
 // from the lower ROM: 256 chars at 0x3800, 8 bytes each, top row first,
 // leftmost pixel in bit 7 (the same in the 464, 664 and 6128 ROMs), which
-// is a 1 bpp cell as CPC_MODE1_MONO draws it.  Chars 33-127 are copied to
-// RAM and registered, so that 32-127 start as a ROM font as on ZX (32 is
-// JSP's blank cell).  CPC_MODE1 (#353) expands each glyph in place to a
+// is a 1 bpp cell as CPC_MODE1_MONO and CPC_MODE2 draw it.  Chars 33-127
+// are copied to RAM and registered, so that 32-127 start as a ROM font as
+// on ZX (32 is JSP's blank cell).  CPC_MODE1 (#353) expands each glyph in place to a
 // 16-byte mode 1 cell, in the text pens datagen gives in features.h.
 #define CPC_FONT_FIRST          33
 #define CPC_FONT_CHARS          ( 128 - CPC_FONT_FIRST )
@@ -182,11 +190,12 @@ static const uint8_t _cpc_palette[ 4 ] = { CPC_PALETTE_INKS };
 // the whole CPC screen, in its own cells
 static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
 
-// Mode 1, and its pens: in CPC_MODE1_MONO the two from the game's default
-// attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
-// BRIGHT for both; in CPC_MODE1 the 4 of the game's palette.  All set
-// before the first redraw, which paints every cell of the 40x25 grid (the
-// whole visible screen, also the cells outside the game's when
+// Mode 1 (mode 2 in CPC_MODE2), and its pens: in CPC_MODE1_MONO and
+// CPC_MODE2 the two from the game's default attribute: pen 0 (clear
+// pixels) its paper, pen 1 (set pixels) its ink, BRIGHT for both; in
+// CPC_MODE1 the 4 of the game's palette.  All set before the first redraw,
+// which paints every cell of the 40x25 grid, 80x25 in mode 2 (the whole
+// visible screen, also the cells outside the game's when
 // CPC_SCREEN_POSITION moves it).
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
 #if !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK )
@@ -194,7 +203,7 @@ void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
 #endif
     uint8_t ch;
     (void) bg_char;
-    cpct_setVideoMode( 1 );
+    cpct_setVideoMode( GFX_JSP_CPC_VIDEO_MODE );
 #if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
     for ( ch = 0; ch < 4; ch++ )
         cpct_setPALColour( ch, _cpc_palette[ ch ] );
