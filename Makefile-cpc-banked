@@ -220,6 +220,9 @@ BOOT_FILE		= GAME
 # of game.cdt
 BOOT_NR_BIN		= $(GENERATED_DIR)/boot_nr.bin
 BOOT_NR_FILE		= $(GENERATED_DIR)/boot_nr.cpc
+# LOADING_SCREEN ... WAIT_ANY_KEY (#436): the boot stage the loading screen
+# stage runs waits for a key after loading (-DBOOT_WAIT_KEY)
+BOOT_NR_WAIT		= $(if $(shell grep -s '^[#]define BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY$$' $(GENERATED_DIR)/features.h),-DBOOT_WAIT_KEY)
 
 .PHONY: build subs loader datasets codesets banked_code banks main boot loadscreen dsk cpc cdt section-check-cpc compile-test
 
@@ -365,7 +368,7 @@ boot:
 		printf '** ERROR: GAME ends at $$%04X, past load_limit $$%04X: AMSDOS cannot load it\n' $$end $$(( $(MM_LOAD_LIMIT) )); exit 1; fi; \
 	printf '  GAME: $$%04X-$$%04X\n' $$(( $(MM_BOOT_ORG) )) $$(( end - 1 ))
 	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_BIN) -o $(BOOT_FILE)
-	z88dk-z80asm -b -DBOOT_NO_RESTART -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_NR_BIN) $(BOOT_SRC)
+	z88dk-z80asm -b -DBOOT_NO_RESTART $(BOOT_NR_WAIT) -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_NR_BIN) $(BOOT_SRC)
 	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_NR_BIN) -o $(BOOT_NR_FILE)
 	for b in $(GENERATED_DIR)/bank_*.bin; do \
 		[ -e "$$b" ] || continue; \
@@ -387,7 +390,9 @@ boot:
 ## loading screen stage for the disc and for the tape (-DLS_TAPE), loaded at
 ## loadscreen_org, which must end at or below boot_org; the files GAME
 ## (each stage), SCREEN and MAIN (the boot stage without its firmware
-## restart) for dsk and cdt.
+## restart) for dsk and cdt.  LOADING_SCREEN ... WAIT_ANY_KEY (#436):
+## that MAIN is built with -DBOOT_WAIT_KEY (boot target), and waits for a
+## key after loading the bank and SUB files.
 ##
 LOADSCREEN_SRC		= $(ENGINE_DIR)/loader-cpc/loadscreen.asm
 LOADSCREEN_SCR		= $(GENERATED_DIR)/loading_screen.scr
