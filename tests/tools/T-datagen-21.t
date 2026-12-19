@@ -34,10 +34,14 @@
 #                   fails: the CPC sprite engine is JSP (#391); a CPC game
 #                   with screens and no GFX_BACKEND gets JSP, the CPC
 #                   default (#403); so does one without screens (#405)
-#   -loading        LOADING_SCREEN on a CPC game is a warning, not an error,
-#                   naming task 8.2 / #381 (and WAIT_ANY_KEY when given); the
-#                   output is that of the game without it; no warning on ZX
-#                   (#403)
+#   -loading        LOADING_SCREEN on a CPC game (#381): PNG= writes the
+#                   screen (generated/loading_screen.scr, 16384 bytes) and
+#                   its inks (generated/loadscreen_inks.inc), LOADING_SCREEN
+#                   in features.h, the rest as without it; WAIT_ANY_KEY is
+#                   a warning and is not in features.h; SCR= (a ZX screen)
+#                   is a warning, and the output is that of the game
+#                   without it (as for any LOADING_SCREEN from #403 to
+#                   #381); a PNG not 320x200 fails; no warning on ZX
 
 use strict;
 use warnings;
@@ -45,6 +49,7 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file features gen_diff slurp );
 use Test::More;
+use GD;
 
 my $GC = 'game_config/Game.gdata';
 
@@ -213,20 +218,64 @@ sub tracker_game {
 {
     my $name = 'T-datagen-21-loading';
     my $plain = run_ok( "$name (no LOADING_SCREEN)", game( 1 ) );
-    unlink( "$plain->{gen}/features.h" ) or die "unlink features.h: $!\n";
-    foreach my $c ( [ 'PNG=game_data/png/l.png', qr{\(task 8\.2, #381\)$}m ],
-                    [ 'PNG=game_data/png/l.png WAIT_ANY_KEY=1', qr{\(task 8\.2, #381\): its WAIT_ANY_KEY would wait at a blank screen, leave LOADING_SCREEN out of the CPC build$}m ] ) {
-        my ( $args, $tail ) = @$c;
+    # a CPC loading screen (#381): 320x200, 4 CPC colours, and one too big
+    my $png = sub {
+        my ( $t, $file, $w, $h ) = @_;
+        my $img = GD::Image->new( $w, $h, 1 );
+        my @c = map { $img->colorAllocate( @$_ ) } [ 0, 0, 0 ], [ 0, 255, 255 ], [ 255, 0, 0 ], [ 255, 255, 0 ];
+        $img->filledRectangle( 0, 0, $w - 1, $h - 1, $c[0] );
+        $img->filledRectangle( 8, 8, 40, 40, $c[1] );
+        $img->filledRectangle( 50, 8, 60, 20, $c[2] );
+        $img->filledRectangle( 70, 8, 72, 10, $c[3] );
+        mkdir( "$t/build/game_data/png" );
+        open( my $fh, '>:raw', "$t/build/game_data/png/$file" ) or die "$file: $!\n";
+        print $fh $img->png;
+        close $fh;
+    };
+
+    # SCR=: a ZX screen, ignored on the CPC with a warning, LOADING_SCREEN
+    # and WAIT_ANY_KEY out of features.h: the output of the game without it
+    foreach my $args ( 'SCR=game_data/png/l.scr', 'SCR=game_data/png/l.scr WAIT_ANY_KEY=1' ) {
         my $r = run_ok( "$name ($args)", game( 1, "LOADING_SCREEN $args" ) );
-        like( $r->{err}, qr{^Game Config: PLATFORM cpc464: LOADING_SCREEN ignored, the CPC has no loading screen yet \(task 8\.2, #381\)}m,
-            "$name: $args: a warning names the task" ) or diag( $r->{err} );
-        like( $r->{err}, $tail, "$name: $args: the end of the warning" ) or diag( $r->{err} );
-        unlink( "$r->{gen}/features.h" ) or die "unlink features.h: $!\n";
+        like( $r->{err}, qr{^Game Config: PLATFORM cpc464: LOADING_SCREEN SCR=\.\.\. ignored, a ZX screen: a CPC loading screen is LOADING_SCREEN PNG=}m,
+            "$name: $args: a warning says why" ) or diag( $r->{err} );
         my $diff = gen_diff( $plain->{gen}, $r->{gen} );
-        ok( !defined( $diff ), "$name: $args: the output of the game without it but for features.h" ) or diag( $diff );
+        ok( !defined( $diff ), "$name: $args: the output of the game without it" ) or diag( $diff );
     }
+
+    # PNG=: the screen and its inks in generated/, LOADING_SCREEN in
+    # features.h; WAIT_ANY_KEY ignored with a warning, not in features.h
+    unlink( "$plain->{gen}/features.h" ) or die "unlink features.h: $!\n";
+    foreach my $args ( 'PNG=game_data/png/l.png', 'PNG=game_data/png/l.png WAIT_ANY_KEY=1' ) {
+        my $t = game( 1, "LOADING_SCREEN $args" );
+        $png->( $t, 'l.png', 320, 200 );
+        my $r = run_ok( "$name ($args)", $t );
+        my %f = map { $_ => 1 } @{ features( $r ) };
+        ok( $f{'LOADING_SCREEN'} && !$f{'LOADING_SCREEN_WAIT_ANY_KEY'},
+            "$name: $args: features.h has LOADING_SCREEN, not LOADING_SCREEN_WAIT_ANY_KEY" ) or diag( join( ' ', sort keys %f ) );
+        if ( $args =~ /WAIT_ANY_KEY/ ) {
+            like( $r->{err}, qr{^Game Config: PLATFORM cpc464: LOADING_SCREEN WAIT_ANY_KEY ignored}m, "$name: $args: a warning for WAIT_ANY_KEY" ) or diag( $r->{err} );
+        } else {
+            unlike( $r->{err}, qr{LOADING_SCREEN}, "$name: $args: no warning" ) or diag( $r->{err} );
+        }
+        is( -s "$r->{gen}/loading_screen.scr", 16384, "$name: $args: generated/loading_screen.scr, 16384 bytes" );
+        is( slurp( "$r->{gen}/loadscreen_inks.inc" ), "\tdefb\t0, 20, 6, 24\n",
+            "$name: $args: generated/loadscreen_inks.inc, the inks by use: black, bright cyan, bright red, bright yellow" );
+        unlink( map { "$r->{gen}/$_" } qw( features.h loading_screen.scr loadscreen_inks.inc ) ) == 3 or die "unlink: $!\n";
+        my $diff = gen_diff( $plain->{gen}, $r->{gen} );
+        ok( !defined( $diff ), "$name: $args: the rest is the output of the game without it" ) or diag( $diff );
+    }
+
+    # a PNG that is not 320x200 fails, saying so
+    my $t = game( 1, 'LOADING_SCREEN PNG=game_data/png/l.png' );
+    $png->( $t, 'l.png', 256, 192 );
+    my $r = run_datagen( $t );
+    isnt( $r->{status}, 0, "$name (256x192 PNG): datagen fails" );
+    like( $r->{err}, qr{a CPC loading screen must be 320x200 pixels \(mode 1\), not 256x192}, "$name (256x192 PNG): the message says why" ) or diag( $r->{err} );
+
     my $zx = run_ok( "$name (ZX)", game( 0, 'LOADING_SCREEN PNG=game_data/png/l.png WAIT_ANY_KEY=1' ) );
     unlike( $zx->{err}, qr{LOADING_SCREEN}, "$name: no warning on ZX" ) or diag( $zx->{err} );
+    ok( !-e "$zx->{gen}/loading_screen.scr", "$name: no CPC loading screen on ZX" );
 }
 
 done_testing();

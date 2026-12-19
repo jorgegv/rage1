@@ -223,7 +223,8 @@ a game with SUBs boots from a BASIC loader instead:
   `sub_bin`, as on ZX) and writes the disc: `GAME` (the BASIC loader, so
   `RUN"GAME.` boots every CPC game), `MAIN` (the main binary) and
   `SUB<n>.BIN` (n the SUB's order in `GAME_CONFIG`, with an AMSDOS header).
-  The `.cpc` and `.cdt` images hold the main binary only.
+  The `.cpc` image holds the main binary only; the build makes no `.cdt`
+  (#380: the BASIC loader does not load from tape yet).
 
 - A SUB runs before the main binary is loaded, which is loaded over it, so
   it may use any RAM BASIC leaves free: loadertool accepts a SUB in
@@ -242,7 +243,7 @@ a game with SUBs boots from a BASIC loader instead:
   `game_data/game_config/Game.gdata` (the SUB's CPC address). The CPC test
   game `games/sub_bufs_cpc` is the game of `sub_bufs_48` with CPC SUBs
   (#427; it was the `cpc464/` overlay of `sub_bufs_48`). Tape (`.cdt`)
-  loading of SUBs is not done yet.
+  loading of SUBs is not done yet: the game gets no `.cdt` (#380).
 
 ## SUBs on the CPC 6128 (cpc-banked, memory map S, #422)
 
@@ -314,8 +315,9 @@ of the CPC 464; the owner chose this model on 2026-12-18.)
 - `Makefile-cpc-banked` builds each SUB with its own Makefile, compresses it
   when `COMPRESS=1` (`z88dk-zx0`, as on ZX 128), assembles the boot stage
   with the SUB code loadertool writes (`boot_subs.inc`) and puts the SUB
-  files on the disc, and on the tape after the bank files (tape loading is
-  untested). A game without SUBs gets the same boot stage as before.
+  files on the disc, and on the tape after the bank files (the tape's boot
+  stage loads them from there, #380). A game without SUBs gets the same
+  boot stage as before.
 
 - AMSDOS's `CAS IN OPEN` asks for a 2K buffer: the boot stage gives it the
   SUB's own `LOAD_ADDRESS`, as z88dk's CPC bank loader does. Measured in
