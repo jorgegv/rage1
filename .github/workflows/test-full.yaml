@@ -303,6 +303,8 @@ jobs:
   # The screen-state references were made with the host's z88dk (same
   # release as the image's); a difference is a finding to look at before
   # any reference is regenerated.
+  # CPC_TAPE=1 (#437): the nightly run also boots the tape (.cdt) scenarios,
+  # which make test-cpc skips by default; the image has 2cdt on the PATH.
   cpc:
     name: Tier C, CPC games in Caprice32
     runs-on: ubuntu-latest
@@ -329,7 +331,7 @@ jobs:
           ln -s /etc/cap32.cfg "$CAP32DIR/cap32.cfg"
 
       - name: Tier C (make test-cpc)
-        run: make test-cpc
+        run: make test-cpc CPC_TAPE=1
 
       - name: Upload test results
         if: always()

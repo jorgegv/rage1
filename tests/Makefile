@@ -16,6 +16,7 @@ TESTS_DIR		= tests
 TEST_RESULTS_DIR	= $(TESTS_DIR)/results
 FULL			?= 0
 ONLY			?=
+CPC_TAPE		?= 0
 
 .PHONY: test test-full test-build test-tools test-units test-cpc-units test-integration test-cpc test-perf test-soak test-coverage test-update-refs
 
@@ -82,9 +83,10 @@ test-integration:
 		echo "NOT IMPLEMENTED: tier I ($(TESTS_DIR)/lib/run-integration.sh does not exist yet)"; exit 1; \
 	fi
 
-# tier C: CPC games in Caprice32 (ONLY=C-...); needs Caprice32 (CAP32DIR) and Xvfb
+# tier C: CPC games in Caprice32 (ONLY=C-...; CPC_TAPE=1 also runs the tape
+# scenarios, #437); needs Caprice32 (CAP32DIR) and Xvfb
 test-cpc:
-	ONLY=$(ONLY) $(TESTS_DIR)/cpc/run.sh
+	ONLY=$(ONLY) CPC_TAPE=$(CPC_TAPE) $(TESTS_DIR)/cpc/run.sh
 
 # tier P: performance (P-01, P-02, P-06) on every game (ONLY=game,...); with
 # PROFILE=1 also the P-03 per-function profile (tests/results/perf/profile.txt)

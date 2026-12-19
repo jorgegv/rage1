@@ -46,8 +46,8 @@ the same map, and F1 differs from it only in the code origin. AMSDOS
 loads it with `RUN"GAME.` on a CPC 464 and a 6128 (checked in Caprice32,
 #367, and again for F3 in #382). `RUN"` loads it from the tape
 too, at `0x0200` and at `0x1200` (map F1), on a CPC 464 without a disc
-drive (checked in Caprice32, tier C `C-minimal_jsp-cpc464-boottape` and
-`-f1tape`, #380). A game with a loading screen (#381) starts with the
+drive (checked in Caprice32, #380; tier C keeps
+`C-minimal_jsp-cpc464-boottape`, #437). A game with a loading screen (#381) starts with the
 loading screen stage, loaded at `loadscreen_org` (`0x0040`), which loads
 the program; the build checks that the stage ends at or below the code
 origin. `make ... CPC_CRT_ORG_CODE=0x1200`

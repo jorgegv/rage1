@@ -356,7 +356,7 @@ trees no longer share files. The same holds for the `.aks` conversions of
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, primary targets, or the full matrix with `FULL=1` |
 | `make test-cpc-units [ONLY=prog,...] [FULL=1]` | tier U on the CPC (§6a; needs z88dk-ticks) |
 | `make test-integration [ONLY=...]` | tier I |
-| `make test-cpc [ONLY=...]` | tier C (§7a; needs Caprice32 and Xvfb) |
+| `make test-cpc [ONLY=...] [CPC_TAPE=1]` | tier C (§7a; needs Caprice32 and Xvfb); `CPC_TAPE=1` also runs the tape (`MEDIA=tape`) scenarios |
 | `make test-perf` | tier P |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (the nightly job) |
 | `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19 until #234) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner, a `U-*` name to the tier U runner, a `UC-*` name to the CPC tier U runner and a `C-*` name to the tier C runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built) |
@@ -3426,8 +3426,18 @@ way (`KEYS`, #365): Caprice32's command queue types text, each key down
 for about 2 frames and up for about 2, enough for a menu choice, a
 "press any key" or short steps of the hero, not for a held key.
 
+Tape (`.cdt`) scenarios (owner, 2026-12-19, #437): the `.cdt` is only a
+container, and the game's behaviour is tested from disc. Tape scenarios
+cover only the tape loading paths, one scenario per path (cpc464 flat,
+cpc464 with a loading screen, cpc464 with SUBs, cpc6128 with a loading
+screen, cpc6128 with banks and SUBs), and take about 2.5 minutes each
+(a disc scenario about 25 s). `make test-cpc` skips them unless
+`CPC_TAPE=1`; the nightly `test-full` (its `cpc` job) sets it, and a
+local run sets it only when a change touches the tape path (the CPC
+loaders, `loadertool.pl`'s tape output, the `game.cdt` Makefile rules).
+
 Run by `tests/cpc/run.sh` (`make test-cpc`, part of `make test`;
-`ONLY=C-...`). Each scenario is a directory
+`ONLY=C-...`; `CPC_TAPE=1`). Each scenario is a directory
 `tests/cpc/<game>-<platform>-<scenario>/` (ID `C-<directory>`) with a
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
 optionally `MAKEVARS`, more make variables for the build, `TARGET`, the
@@ -3454,7 +3464,8 @@ For each:
    any key:". The tape plays at its own speed in emulated time (2000
    baud, about 250 frames a KB), so `FRAMES` must cover the whole load;
    a build without `2cdt` on the `PATH` makes no `game.cdt` and the case
-   fails;
+   fails. A tape scenario runs only with `CPC_TAPE=1` (#437); without it
+   each of its cases is a SKIP, with no build and no Caprice32 run;
 3. `tests/lib/cpcscr.pl` takes the screen state from the snapshot: the
    screen mode, the 17 gate array inks (16 pens and the border), the 18
    CRTC registers and the 16K of RAM the CRTC shows. The case `<ID>.scr`
@@ -3548,20 +3559,14 @@ the same with and without the font.
 | C-cpc-banked-test-cpc6128-screen2 | P1 | the same build, 1 typed at frame 500, then 30 taps of P at frame 700 (#412, #413): the hero walks into Screen01's exit hotzone, which warps it to Screen02 (dataset 1, decompressed from bank 5), and on; 1000 frames after `RUN"GAME.` the screen state equals the reference: Screen02, the hero right of its start, the lives, and `BANKS OK CODESET OK` |
 | C-cpc-banked-test-cpc6128-start | P1 | the same build, 1 typed at frame 500 in the menu (#412; it shows between frames 400 and 450 since #413): 700 frames after `RUN"GAME.` the screen state equals the reference: the game loop on Screen01 (dataset 0, decompressed from bank 5): the hero at its start, the two Live decorations, the three lives, and on the top row `BANKS OK CODESET OK` from `smoke_checks()`: banks 4-7 separate at the window with interrupts while one is paged in, and the codeset function, run from its bank, calling home code that changes home data |
 | C-minimal_jsp-cpc464-boottape | P1 | `games/minimal_jsp` built for `cpc464` (map F3, the code from `0x0200`), `MEDIA=tape` (#380): `RUN"` on a CPC 464 without a disc drive loads its `game.cdt`; 8000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s (checked byte for byte when it was made) |
-| C-minimal_jsp-cpc464-f1tape | P1 | the build of C-minimal_jsp-cpc464-f1 (map F1, the code from `0x1200`), `MEDIA=tape`, as C-minimal_jsp-cpc464-boottape (#380) |
-| C-cpc-banked-test-cpc6128-boottape | P1 | the build of C-cpc-banked-test-cpc6128-boot, `MEDIA=tape` (#380): `|TAPE` and `RUN"` on a CPC 6128 load its `game.cdt`, whose `GAME` (the boot stage without its firmware restart, `BOOT_NO_RESTART`) loads the bank files from the tape with the cassette messages off; 12000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-cpc-banked-test-cpc6128-boot`'s (checked byte for byte when it was made) |
-| C-sub_bufs_cpc-cpc6128-subtape | P1 | the build of C-sub_bufs_cpc-cpc6128-sub, `MEDIA=tape` (#380): the tape's boot stage loads the bank files and the three SUB files from the tape and runs the first SUB; 10000 frames after the PLAY it waits for a key and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc6128-sub` (screen RAM, mode, pens 0-3 and border checked when it was made; pens 14 and 15, the firmware's flashing inks that mode 1 does not show, stop at another point) |
-| C-sub_bufs_cpc-cpc6128-boottape | P1 | the same tape with `KEYS="10000:x 10300:x 10600:x"` (#380): the three SUBs, at the edges, ran whole from the tape; 11100 frames after the PLAY both ROMs are off and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc6128-boot` but for pens 14 and 15, as in C-sub_bufs_cpc-cpc6128-subtape |
-| C-sub_bufs_cpc-cpc464-subtape | P1 | the build of C-sub_bufs_cpc-cpc464-sub, `MEDIA=tape` (#435): `RUN"` on a CPC 464 without a disc drive loads its `game.cdt`, whose `GAME` (the BASIC loader with `!` before each file name: no cassette messages) loads the SUB file from the tape and CALLs the SUB; 4000 frames after the PLAY it waits for a key (`FIRMWARE=1`) and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc464-sub` (screen RAM, mode, pens 0-13, border and CRTC checked when it was made; pens 14 and 15, the firmware's flashing inks that mode 1 does not show, stop at another point) |
-| C-sub_bufs_cpc-cpc464-boottape | P1 | the same tape with `KEYS="4000:x"` (#435): the SUB returns, the loader loads `MAIN` from the tape with no "Press PLAY then any key:" and RUNs it; 14000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-sub_bufs_cpc-cpc464-boot`'s (checked byte for byte when it was made) |
+| C-sub_bufs_cpc-cpc6128-boottape | P1 | the build of C-sub_bufs_cpc-cpc6128-boot, `MEDIA=tape` (#380): the tape's boot stage loads the bank files and the three SUB files from the tape and runs the SUBs; with `KEYS="10000:x 10300:x 10600:x"` the three SUBs, at the edges, ran whole from the tape; 11100 frames after the PLAY both ROMs are off and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc6128-boot` but for pens 14 and 15, the firmware's flashing inks that mode 1 does not show, stopped at another point |
+| C-sub_bufs_cpc-cpc464-boottape | P1 | the build of C-sub_bufs_cpc-cpc464-boot, `MEDIA=tape` (#435): `RUN"` on a CPC 464 without a disc drive loads its `game.cdt`, whose `GAME` (the BASIC loader with `!` before each file name: no cassette messages) loads the SUB file from the tape and CALLs the SUB; with `KEYS="4000:x"` the SUB returns, the loader loads `MAIN` from the tape with no "Press PLAY then any key:" and RUNs it; 14000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-sub_bufs_cpc-cpc464-boot`'s (checked byte for byte when it was made) |
 | C-loadscreen_cpc-cpc464-screen | P1 | `games/loadscreen_cpc` (`minimal_jsp_cpc_mode1` with `LOADING_SCREEN PNG=`, a 320x200 4-colour PNG) built for `cpc464` (#381): `RUN"GAME.` runs the loading screen stage, which sets mode 1 and the inks, loads `SCREEN` into the screen and then `MAIN`, the program; at frame 350 `MAIN` is loading, and the screen state (`FIRMWARE=1`) equals the reference: the loading screen, its screen RAM the build's `generated/loading_screen.scr` (checked when it was made) |
 | C-loadscreen_cpc-cpc464-boot | P1 | the same build: 800 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference, the gameplay screen of `C-minimal_jsp_cpc_mode1-cpc464-boot` (#381) |
 | C-loadscreen_cpc-cpc464-tapeboot | P1 | the same build, `MEDIA=tape` (#380, #381): 14000 frames after the PLAY the game runs: the screen state of C-loadscreen_cpc-cpc464-boot |
-| C-loadscreen_cpc-cpc464-tapescreen | P1 | the same tape at frame 7000 (`FIRMWARE=1`): the tape's loading screen stage, with the cassette messages off, has loaded `SCREEN` and is loading `MAIN`: the screen state of C-loadscreen_cpc-cpc464-screen (#381) |
 | C-loadscreen_cpc-cpc6128-screen | P1 | `games/loadscreen_cpc` built for `cpc6128` (its `cpc6128/` overlay, map S, #381): the loading screen stage shows the screen at `0xC000` and loads `MAIN`, the boot stage built without its firmware restart, which loads the bank files; at frame 400 they are loading, and the screen state (`FIRMWARE=1`) is the loading screen |
 | C-loadscreen_cpc-cpc6128-boot | P1 | the same build: 1000 frames after `RUN"GAME.` both ROMs are off and the game runs on the screen at `0x4000`: the screen RAM of C-loadscreen_cpc-cpc464-boot (#381) |
 | C-loadscreen_cpc-cpc6128-tapeboot | P1 | the same build, `MEDIA=tape` (`|TAPE`, #380, #381): 15000 frames after the PLAY the game runs: the screen state of C-loadscreen_cpc-cpc6128-boot, but for pens 14 and 15 (the firmware's flashing inks, not shown in mode 1, stopped at another point) |
-| C-loadscreen_cpc-cpc6128-tapescreen | P1 | the same tape at frame 7000 (`FIRMWARE=1`): the loading screen, as in C-loadscreen_cpc-cpc6128-screen but for pens 14 and 15, which the firmware flashes (#381) |
 | C-palette_cpc-cpc464-boot | P1 | `games/palette_cpc` (`minimal_jsp_cpc_mode1` with `CPC_SET_INK` flow rules on `Screen01`, #433: from second 3 of each game `PEN=0 FW=1`, `PEN=2 FW=BRIGHT_GREEN` and `PEN=BORDER FW=BRIGHT_RED`; `END_OF_GAME` at second 10) built for `cpc464`: 500 frames after `RUN"GAME.`, in the first game after its second 3, both ROMs are off and the screen state equals the reference: the screen RAM of `C-minimal_jsp_cpc_mode1-cpc464-boot`, with pen 0 in blue (hardware ink 0x04), pen 2 in bright green (0x12) and the border bright red (0x0c), instead of `CPC_PALETTE`'s black and bright red and the black border |
 | C-palette_cpc-cpc464-reset | P1 | the same build at frame 750, in the second game before its second 3: the engine set the start inks and border back when the first game ended (#433): the screen state of `C-minimal_jsp_cpc_mode1-cpc464-boot` |
 | C-palette_cpc-cpc6128-boot | P1 | `games/palette_cpc` built for `cpc6128` (its `cpc6128/` overlay, map S, the flow code at 0x8000 and above, #433): at frame 700, in the first game after its second 3, both ROMs are off and the screen state is that of C-palette_cpc-cpc464-boot, on the screen at `0x4000` |
@@ -4173,9 +4178,10 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     The 13 games took 3.3–3.5 h locally (§8 "As built (task 43)"), too long
     to add to `emu`.
   - `cpc` (container, #426; in parallel with the others, needs none,
-    `timeout-minutes: 180`): tier C, `make test-cpc` (§7a), all the cpc464
-    and cpc6128 scenarios, in the same pinned image (`:test`, with Caprice32
-    and Xvfb since #417; the job installs xdotool, which
+    `timeout-minutes: 180`): tier C, `make test-cpc CPC_TAPE=1` (§7a), all
+    the cpc464 and cpc6128 scenarios, the tape ones included (#437), in
+    the same pinned image (`:test`, with Caprice32 and Xvfb since #417;
+    the job installs xdotool, which
     `tests/lib/cap32.sh` needs and the image lacks, and sets `CAP32DIR` to a
     directory linking the image's `/opt/caprice32/cap32` and
     `/etc/cap32.cfg`, the config with the image's ROM paths); uploads
@@ -4972,20 +4978,14 @@ sections named in each heading.
 - [ ] C-cpc-banked-test-cpc6128-start the banked test game: game loop on Screen01, banks and codeset checks; screen state (#412)
 - [ ] C-minimal_jsp-cpc464-f1 `minimal_jsp` with memory map F1 (code from `0x1200`, not the default) loads and boots to gameplay on the CPC 464; screen state (#367)
 - [ ] C-minimal_jsp-cpc464-boottape `minimal_jsp` loads from tape on a CPC 464 without a disc drive and boots to gameplay; screen state (#380)
-- [ ] C-minimal_jsp-cpc464-f1tape `minimal_jsp` with memory map F1 loads from tape on a CPC 464 without a disc drive; screen state (#380)
-- [ ] C-cpc-banked-test-cpc6128-boottape the banked test game loads from tape on the CPC 6128 (|TAPE), bank files included, and boots; screen state (#380)
-- [ ] C-sub_bufs_cpc-cpc6128-subtape `sub_bufs_cpc` on the CPC 6128 from tape: bank and SUB files loaded from the tape, the first SUB runs; screen state (#380)
 - [ ] C-sub_bufs_cpc-cpc6128-boottape `sub_bufs_cpc` on the CPC 6128 from tape, three keys typed: boots to gameplay after its SUBs; screen state (#380)
-- [ ] C-sub_bufs_cpc-cpc464-subtape `sub_bufs_cpc` on a CPC 464 without a disc drive from tape: the SUB file loads with no cassette messages and the SUB runs; screen state (#435)
 - [ ] C-sub_bufs_cpc-cpc464-boottape `sub_bufs_cpc` on a CPC 464 from tape, a key typed: MAIN loads after the SUB and boots to gameplay; screen state (#435)
 - [ ] C-loadscreen_cpc-cpc464-screen the CPC loading screen shows while the program loads from disc, CPC 464; screen state (#381)
 - [ ] C-loadscreen_cpc-cpc464-boot the loading screen game boots to gameplay, CPC 464; screen state (#381)
 - [ ] C-loadscreen_cpc-cpc464-tapeboot the loading screen game boots from tape, CPC 464; screen state (#381)
-- [ ] C-loadscreen_cpc-cpc464-tapescreen the loading screen shows while the program loads from tape, CPC 464; screen state (#381)
 - [ ] C-loadscreen_cpc-cpc6128-screen the loading screen shows while the boot stage and bank files load from disc, CPC 6128; screen state (#381)
 - [ ] C-loadscreen_cpc-cpc6128-boot the loading screen game boots to gameplay, CPC 6128; screen state (#381)
 - [ ] C-loadscreen_cpc-cpc6128-tapeboot the loading screen game boots from tape, CPC 6128; screen state (#381)
-- [ ] C-loadscreen_cpc-cpc6128-tapescreen the loading screen shows while the rest loads from tape, CPC 6128; screen state (#381)
 - [ ] C-palette_cpc-cpc464-boot CPC_SET_INK flow rules change two inks and the border, CPC 464; screen state (#433)
 - [ ] C-palette_cpc-cpc464-reset the next game starts in the start inks and border, CPC 464; screen state (#433)
 - [ ] C-palette_cpc-cpc6128-boot CPC_SET_INK flow rules change two inks and the border, CPC 6128; screen state (#433)
