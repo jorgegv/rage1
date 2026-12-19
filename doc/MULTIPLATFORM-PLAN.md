@@ -513,6 +513,8 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [x] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380, merged 60878972; cpc464 games with SUBs get no .cdt yet)
 - [x] 8.2 Loading screen on CPC (#381, merged 60878972; LOADING_SCREEN PNG=, mode 1)
 - [x] 8.3 Memory map F3: the cpc464 default (F2's origin plus JSP v0.4.0's packed tables); the config, map check and `make mem` name it; the check requires the stack top at the packed block start; F3 vs F1 figures in CPC-MEMORY-MAP (#382, merged 55e7ff40)
+- [ ] 8.4 Follow-up of 8.1: tape loading for cpc464 games with SUBs, which get no `game.cdt` today (owner, 2026-12-19) (#435)
+- [ ] 8.5 Follow-up of 8.2: `LOADING_SCREEN ... WAIT_ANY_KEY` on CPC waits for a key after loading, instead of a warning (owner, 2026-12-19) (#436)
 
 ## 7. Decisions (owner, 2026-12-15)
 
