@@ -479,6 +479,7 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [x] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes; done early as `CPC_MODE 1_IMASK` in 4.28 (#399: 1be48779), used by default_jsp cpc464 and the 7 cpc6128 games with tier C refs
 - [x] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled (#430, merged 3df54701)
 - [x] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay; JSP gfxgen mode 0 pen bit order worked around in datagen (#431, merged f2f81927)
+- [ ] 6.3a Move to JSP v0.4.3 (mode 0 pen bit order fixed in gfxgen, jorgegv/jsp#32) and drop the `hw_pen_grid` workaround (owner, 2026-12-19) (#439)
 - [x] 6.4 Mode 0 imask: mode 0 with graph-only sprites, pen 0 transparent, `CPC_MODE 0_IMASK` (#432, merged 1808bb18)
 - [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
 - [x] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX; `DO CPC_SET_INK PEN=<0..15|BORDER> FW=<0..26|colour name>`, start inks restored at each new game (#433, merged fb139bcb)
