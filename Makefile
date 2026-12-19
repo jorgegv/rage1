@@ -448,6 +448,12 @@ build-sub_bufs_cpc:
 build-loadscreen_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_cpc
 
+# loadscreen_wait_cpc (#436): loadscreen_cpc with LOADING_SCREEN ...
+# WAIT_ANY_KEY, for the CPC 464; its cpc6128/ overlay builds with
+# build-loadscreen_wait_cpc-cpc6128
+build-loadscreen_wait_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_wait_cpc
+
 build-minimal_jsp:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp
 
