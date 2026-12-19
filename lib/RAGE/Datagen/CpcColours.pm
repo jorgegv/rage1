@@ -116,12 +116,12 @@ sub zx_attr {
 }
 
 # the number of pens of the palette datagen gives a game built for a CPC
-# platform: 4 in CPC_MODE 1 and 1_IMASK (#399), 16 in CPC_MODE 0 (#431); 0
-# when it gives none (CPC_MODE 1_MONO and 2, ZX)
+# platform: 4 in CPC_MODE 1 and 1_IMASK (#399), 16 in CPC_MODE 0 (#431) and
+# 0_IMASK (#432); 0 when it gives none (CPC_MODE 1_MONO and 2, ZX)
 sub cpc_pens {
     my $ctx = shift;
     return 0 if ( $ctx->{game_config}{'platform'} // '' ) !~ /^cpc/;
-    return { '1' => 4, '1_IMASK' => 4, '0' => 16 }->{ cpc_mode( $ctx ) } // 0;
+    return { '1' => 4, '1_IMASK' => 4, '0' => 16, '0_IMASK' => 16 }->{ cpc_mode( $ctx ) } // 0;
 }
 
 # cpc_colours( $ctx ): the game's colours, built the first time it is called
@@ -135,7 +135,7 @@ sub cpc_colours {
 sub _new {
     my ( $class, $ctx ) = @_;
     my $self = bless { ctx => $ctx, map => $ctx->{game_config}{'cpc_color_map'} // {},
-        mode => ( cpc_mode( $ctx ) eq '0' ? 0 : 1 ), pens => ( cpc_pens( $ctx ) || 4 ) }, $class;
+        mode => ( cpc_mode( $ctx ) =~ /^0(_IMASK)?$/ ? 0 : 1 ), pens => ( cpc_pens( $ctx ) || 4 ) }, $class;
 
     my ( $ink, $paper, $bright ) = zx_attr( $ctx->{game_config}{'default_bg_attr'} // '0' );
     $self->{'bg_ink_fw'}   = $self->fw_of_zx( $ink, $bright );

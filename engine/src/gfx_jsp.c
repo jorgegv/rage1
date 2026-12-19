@@ -28,16 +28,17 @@ static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 
 // CPC (JSP v0.3.0, #339): CPC_MODE 1_MONO, 1 (4 colours, #352),
 // 1_IMASK (1 with graph-only sprites, pen 0 transparent, #399), 2
-// (80x25 cells in two colours, the ZX 1 bpp cells as they are, #430) and 0
-// (20x25 cells in 16 colours, #431)
-#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK ) && !defined( CPC_MODE2 ) && !defined( CPC_MODE0 )
-#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO, 1, 1_IMASK, 2 and 0 only"
+// (80x25 cells in two colours, the ZX 1 bpp cells as they are, #430), 0
+// (20x25 cells in 16 colours, #431) and 0_IMASK (0 with graph-only sprites,
+// pen 0 transparent, #432)
+#if !defined( CPC_MODE1_MONO ) && !defined( CPC_MODE1 ) && !defined( CPC_MODE1_IMASK ) && !defined( CPC_MODE2 ) && !defined( CPC_MODE0 ) && !defined( CPC_MODE0_IMASK )
+#error "gfx_jsp: the CPC backend supports CPC_MODE 1_MONO, 1, 1_IMASK, 2, 0 and 0_IMASK only"
 #endif
 
 // the gate array's video mode
 #if defined( CPC_MODE2 )
 #define GFX_JSP_CPC_VIDEO_MODE  2
-#elif defined( CPC_MODE0 )
+#elif defined( CPC_MODE0 ) || defined( CPC_MODE0_IMASK )
 #define GFX_JSP_CPC_VIDEO_MODE  0
 #else
 #define GFX_JSP_CPC_VIDEO_MODE  1
@@ -47,7 +48,7 @@ static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 // in mode 1, 16 in mode 0; the others use the two of DEFAULT_BG_ATTR
 #if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
 #define GFX_JSP_CPC_PENS        4
-#elif defined( CPC_MODE0 )
+#elif defined( CPC_MODE0 ) || defined( CPC_MODE0_IMASK )
 #define GFX_JSP_CPC_PENS        16
 #endif
 
@@ -197,7 +198,7 @@ static void _cpc_font_expand( void ) {
 
 #endif
 
-#ifdef CPC_MODE0
+#if defined( CPC_MODE0 ) || defined( CPC_MODE0_IMASK )
 // a mode 0 byte with its left pixel in pen p: the gate array reads pen bits
 // 0, 1, 2 and 3 of the left pixel from bits 7, 3, 5 and 1 (those of the
 // right pixel are one bit lower)
@@ -236,8 +237,8 @@ static const uint8_t _cpc_palette[ GFX_JSP_CPC_PENS ] = { CPC_PALETTE_INKS };
 static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
 
 // the game's start pens and border (see gfx_init); CPC_MODE1_MONO and
-// CPC_MODE2 read bg_attr and bright, CPC_MODE1, 1_IMASK and 0 ch, from the
-// caller
+// CPC_MODE2 read bg_attr and bright, CPC_MODE1, 1_IMASK, 0 and 0_IMASK ch,
+// from the caller
 #ifdef GFX_JSP_CPC_PENS
 #define _CPC_START_INKS() \
     for ( ch = 0; ch < GFX_JSP_CPC_PENS; ch++ ) \
@@ -377,7 +378,7 @@ void gfx_jsp_move_sprite_clipped( gfx_sprite_t *s, gfx_rect_t *clip,
     }
 #endif
     jsp_sprite_set_clip( s, clip );
-#ifdef CPC_MODE1_IMASK
+#if defined( CPC_MODE1_IMASK ) || defined( CPC_MODE0_IMASK )
     jsp_move_sprite_imask_frame( s, frame, x, y );
 #else
     jsp_move_sprite_mask2_frame( s, frame, x, y );

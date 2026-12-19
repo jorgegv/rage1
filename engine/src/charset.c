@@ -32,7 +32,7 @@ void init_custom_charset( void ) {
         gfx_tile_register( i, &custom_charset[ offset ] );
 #if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
         offset += 16;	// CPC mode 1: 16-byte glyphs, 2 bpp (#353)
-#elif defined( CPC_MODE0 )
+#elif defined( CPC_MODE0 ) || defined( CPC_MODE0_IMASK )
         offset += 32;	// CPC mode 0: 32-byte glyphs, 4 bpp (#431)
 #else
         offset += 8;

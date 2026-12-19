@@ -35,12 +35,13 @@ use RAGE::AssetBackend::CPCMode1;
 # backend, which packs the pens of the game's colours when given them
 # (RAGE::Datagen::CpcColours, CPC_MODE 1, #352), and graph-only sprites in
 # CPC_MODE 1_IMASK (#399); CPC_MODE 0 (#431) gets it in mode 0, which
-# packs the pens of the game's CPC art in 4 bpp cells.
+# packs the pens of the game's CPC art in 4 bpp cells, and 0_IMASK (#432)
+# too, with graph-only sprites.
 sub create {
     my ( $class, %opt ) = @_;
     my $platform = $opt{'platform'} || 'zx';
     if ( $platform eq 'cpc' and ( $opt{'cpc_mode'} // '' ) !~ /^(1_MONO|2)$/ ) {
-        return RAGE::AssetBackend::CPCMode1->new( %opt, ( ( $opt{'cpc_mode'} // '' ) eq '0' ) ? ( mode => 0 ) : () );
+        return RAGE::AssetBackend::CPCMode1->new( %opt, ( ( $opt{'cpc_mode'} // '' ) =~ /^0(_IMASK)?$/ ) ? ( mode => 0 ) : () );
     }
     return RAGE::AssetBackend::ZX->new( %opt );
 }

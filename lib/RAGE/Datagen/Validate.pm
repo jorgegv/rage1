@@ -257,10 +257,10 @@ sub check_game_config_is_valid {
     # CPC_SCREEN_POSITION (#347), on every platform: the 32x24 ZX screen
     # must fit in the cells of the game's CPC_MODE, 40x25 in mode 1 and
     # 80x25 in mode 2 (#430): TOP 0..1, LEFT 0..8 or 0..48.  Mode 0's 20
-    # columns (#431) are fewer than the ZX's 32: there the game is as wide
+    # columns (#431, and 0_IMASK's, #432) are fewer than the ZX's 32: there the game is as wide
     # as the screen, LEFT 0.  Checked here and not where it is read,
     # because CPC_MODE may come after it
-    my $cpc_cols = { '2' => 80, '0' => 20 }->{ cpc_mode( $ctx ) } // 40;
+    my $cpc_cols = { '2' => 80, '0' => 20, '0_IMASK' => 20 }->{ cpc_mode( $ctx ) } // 40;
     {
         my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
         my %max = ( top => 25 - 24, left => $cpc_cols - ( $cpc_cols < 32 ? $cpc_cols : 32 ) );
@@ -276,10 +276,10 @@ sub check_game_config_is_valid {
     }
 
     # CPC_PALETTE (#352, #431): 4 colours in CPC_MODE 1 and 1_IMASK, 16 in
-    # CPC_MODE 0; checked here because CPC_MODE may come after it.  The
+    # CPC_MODE 0 and 0_IMASK (#432); checked here because CPC_MODE may come after it.  The
     # other modes and ZX ignore it
     if ( $is_cpc and defined( $ctx->{game_config}->{'cpc_palette'} ) ) {
-        my $want = { '0' => 16, '1' => 4, '1_IMASK' => 4 }->{ cpc_mode( $ctx ) };
+        my $want = { '0' => 16, '0_IMASK' => 16, '1' => 4, '1_IMASK' => 4 }->{ cpc_mode( $ctx ) };
         my $n = () = split( /,/, $ctx->{game_config}->{'cpc_palette'}, -1 );
         if ( defined( $want ) and $n != $want ) {
             warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s needs %d colours, CPC_PALETTE gives %d\n",
