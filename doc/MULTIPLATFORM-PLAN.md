@@ -515,7 +515,7 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [x] 8.3 Memory map F3: the cpc464 default (F2's origin plus JSP v0.4.0's packed tables); the config, map check and `make mem` name it; the check requires the stack top at the packed block start; F3 vs F1 figures in CPC-MEMORY-MAP (#382, merged 55e7ff40)
 - [x] 8.4 Follow-up of 8.1: tape loading for cpc464 games with SUBs (tape BASIC loader with `!` file names, no cassette messages) (owner, 2026-12-19) (#435, merged f0ff1eef)
 - [x] 8.5 Follow-up of 8.2: `LOADING_SCREEN ... WAIT_ANY_KEY` on CPC waits for a key after loading, instead of a warning; cpc464 in the loading screen stage, cpc6128 after the bank and SUB files (owner, 2026-12-19) (#436, merged 9fce2448)
-- [ ] 8.6 Tape tier C cases: skipped unless `CPC_TAPE=1` (nightly sets it), one per tape path (5 kept, 6 removed); game behaviour is tested from disc (owner, 2026-12-19) (#437)
+- [x] 8.6 Tape tier C cases: skipped unless `CPC_TAPE=1` (nightly sets it), one per tape path (5 kept, 6 removed); game behaviour is tested from disc (owner, 2026-12-19) (#437, merged 06ab2e10)
 
 ## 7. Decisions (owner, 2026-12-15)
 
