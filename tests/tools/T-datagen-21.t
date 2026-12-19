@@ -37,11 +37,13 @@
 #   -loading        LOADING_SCREEN on a CPC game (#381): PNG= writes the
 #                   screen (generated/loading_screen.scr, 16384 bytes) and
 #                   its inks (generated/loadscreen_inks.inc), LOADING_SCREEN
-#                   in features.h, the rest as without it; WAIT_ANY_KEY is
-#                   a warning and is not in features.h; SCR= (a ZX screen)
-#                   is a warning, and the output is that of the game
-#                   without it (as for any LOADING_SCREEN from #403 to
-#                   #381); a PNG not 320x200 fails; no warning on ZX
+#                   in features.h, the rest as without it; WAIT_ANY_KEY
+#                   puts LOADING_SCREEN_WAIT_ANY_KEY in features.h, with no
+#                   warning (#436; a warning, and not there, before);
+#                   SCR= (a ZX screen) is a warning, and the output is that
+#                   of the game without it, WAIT_ANY_KEY or not (as for any
+#                   LOADING_SCREEN from #403 to #381); a PNG not 320x200
+#                   fails; no warning on ZX
 
 use strict;
 use warnings;
@@ -244,20 +246,17 @@ sub tracker_game {
     }
 
     # PNG=: the screen and its inks in generated/, LOADING_SCREEN in
-    # features.h; WAIT_ANY_KEY ignored with a warning, not in features.h
+    # features.h; WAIT_ANY_KEY in features.h too, with no warning (#436)
     unlink( "$plain->{gen}/features.h" ) or die "unlink features.h: $!\n";
     foreach my $args ( 'PNG=game_data/png/l.png', 'PNG=game_data/png/l.png WAIT_ANY_KEY=1' ) {
         my $t = game( 1, "LOADING_SCREEN $args" );
         $png->( $t, 'l.png', 320, 200 );
         my $r = run_ok( "$name ($args)", $t );
         my %f = map { $_ => 1 } @{ features( $r ) };
-        ok( $f{'LOADING_SCREEN'} && !$f{'LOADING_SCREEN_WAIT_ANY_KEY'},
-            "$name: $args: features.h has LOADING_SCREEN, not LOADING_SCREEN_WAIT_ANY_KEY" ) or diag( join( ' ', sort keys %f ) );
-        if ( $args =~ /WAIT_ANY_KEY/ ) {
-            like( $r->{err}, qr{^Game Config: PLATFORM cpc464: LOADING_SCREEN WAIT_ANY_KEY ignored}m, "$name: $args: a warning for WAIT_ANY_KEY" ) or diag( $r->{err} );
-        } else {
-            unlike( $r->{err}, qr{LOADING_SCREEN}, "$name: $args: no warning" ) or diag( $r->{err} );
-        }
+        my $wait = ( $args =~ /WAIT_ANY_KEY/ ) ? 1 : 0;
+        ok( $f{'LOADING_SCREEN'} && ( $f{'LOADING_SCREEN_WAIT_ANY_KEY'} ? 1 : 0 ) == $wait,
+            "$name: $args: features.h has LOADING_SCREEN, " . ( $wait ? 'and' : 'not' ) . " LOADING_SCREEN_WAIT_ANY_KEY" ) or diag( join( ' ', sort keys %f ) );
+        unlike( $r->{err}, qr{LOADING_SCREEN}, "$name: $args: no warning" ) or diag( $r->{err} );
         is( -s "$r->{gen}/loading_screen.scr", 16384, "$name: $args: generated/loading_screen.scr, 16384 bytes" );
         is( slurp( "$r->{gen}/loadscreen_inks.inc" ), "\tdefb\t0, 20, 6, 24\n",
             "$name: $args: generated/loadscreen_inks.inc, the inks by use: black, bright cyan, bright red, bright yellow" );

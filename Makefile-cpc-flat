@@ -376,9 +376,12 @@ $(CDT_FILE): $(CPC_FILE)
 ## runs it.  The disc gets GAME, SCREEN and MAIN; the tape the same files in
 ## that order, GAME the stage built for the tape (-DLS_TAPE).  game.cpc
 ## stays the program.  A game with SUBs and a loading screen is not
-## supported: its BASIC loader is GAME (sub-dsk).
+## supported: its BASIC loader is GAME (sub-dsk).  LOADING_SCREEN ...
+## WAIT_ANY_KEY (#436): both stages get -DLS_WAIT_KEY, and wait for a key
+## before they run MAIN.
 ##
 LOADSCREEN_SRC		= $(ENGINE_DIR)/loader-cpc/loadscreen.asm
+LOADSCREEN_WAIT		= $(if $(shell grep -s '^[#]define BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY$$' $(GENERATED_DIR)/features.h),-DLS_WAIT_KEY)
 LOADSCREEN_SCR		= $(GENERATED_DIR)/loading_screen.scr
 LOADSCREEN_DISC_DIR	= $(GENERATED_DIR)/cpcscreen
 LOADSCREEN_TAPE_DIR	= $(GENERATED_DIR)/cpcscreen/tape
@@ -388,8 +391,8 @@ loadscreen:
 		echo "Packaging $(DSK_FILE) and $(CDT_FILE) with the loading screen (cpc-flat)..." ; \
 		if [ -s $(CPC_SUB_LIST) ]; then echo "** ERROR: a cpc464 game with SUBs cannot have a LOADING_SCREEN yet (#381)"; exit 1; fi; \
 		rm -rf $(LOADSCREEN_DISC_DIR) && mkdir -p $(LOADSCREEN_TAPE_DIR) || exit 1; \
-		z88dk-z80asm -b -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) -o=$(LOADSCREEN_DISC_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
-		z88dk-z80asm -b -DLS_TAPE -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) -o=$(LOADSCREEN_TAPE_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		z88dk-z80asm -b $(LOADSCREEN_WAIT) -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) -o=$(LOADSCREEN_DISC_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		z88dk-z80asm -b -DLS_TAPE $(LOADSCREEN_WAIT) -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) -o=$(LOADSCREEN_TAPE_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
 		end=$$(( $(MM_LOADSCREEN_ORG) + $$(stat -c%s $(LOADSCREEN_DISC_DIR)/loadscreen.bin) )); \
 		if [ $$end -gt $$(( $(MM_CRT_ORG_CODE) )) ]; then \
 			printf '** ERROR: the loading screen stage ends at $$%04X, past the code origin $(MM_CRT_ORG_CODE)\n' $$end; exit 1; fi; \

@@ -95,7 +95,8 @@ void init_program(void) {
 
 void main(void)
 {
-#ifdef BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY
+// on the CPC the loader waits, with the loading screen still shown (#436)
+#if defined( BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY ) && ! defined( BUILD_FEATURE_PLATFORM_CPC464 ) && ! defined( BUILD_FEATURE_PLATFORM_CPC6128 )
    input_wait_key();
    input_wait_nokey();
 #endif
