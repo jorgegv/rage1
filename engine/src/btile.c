@@ -178,13 +178,13 @@ void btile_clear_type_all_screen(void) {
 #ifdef BUILD_FEATURE_BTILE_2BIT_TYPE_MAP
 // Accelerated functions for getting/setting tile types
 uint8_t btile_get_tile_type( uint8_t row, uint8_t col ) {
-    uint8_t pos = ( row * TILE_TYPE_MAP_COLS + col ) / TYPE_MAP_BTILES_PER_BYTE;
+    tile_type_map_pos_t pos = ( row * TILE_TYPE_MAP_COLS + col ) / TYPE_MAP_BTILES_PER_BYTE;
     uint8_t rot = TYPE_MAP_BTILE_BITS * ( col & TYPE_MAP_BTILE_LOW_BITS_MASK );
     return ( ( screen_pos_tile_type_data[ pos ] >> rot ) & TYPE_MAP_BTILE_LOW_BITS_MASK );
 }
 
 void btile_set_tile_type( uint8_t row, uint8_t col, uint8_t type ) {
-    uint8_t pos = ( row * TILE_TYPE_MAP_COLS + col ) / TYPE_MAP_BTILES_PER_BYTE;
+    tile_type_map_pos_t pos = ( row * TILE_TYPE_MAP_COLS + col ) / TYPE_MAP_BTILES_PER_BYTE;
     uint8_t rot = TYPE_MAP_BTILE_BITS * ( col & TYPE_MAP_BTILE_LOW_BITS_MASK );
     screen_pos_tile_type_data[ pos ] = ( screen_pos_tile_type_data[ pos ] & ( ~( TYPE_MAP_BTILE_LOW_BITS_MASK << rot ) ) ) | ( type << rot );
 }

@@ -292,7 +292,8 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   game alone: `make build-<game>-cpc464`, `make build-<game>-cpc6128`).
 - The test games that build for the CPC 464: `minimal_jsp` and
   `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
-  colours), `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`
+  colours), `minimal_jsp_cpc_mode2` (mode 2, 80x25 cells, 2 colours, #430),
+  `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`
   (Vortex2 music); `00cpc-compile-test` only
   compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
   is its 48K-style variant (decision D14): no banking, all its screens in
@@ -305,8 +306,8 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   6 and 7, an Arkos 2 song), and through their `cpc6128/` overlays
   `default_jsp` (the full 128K game, decision D14, in `CPC_MODE 1_IMASK`),
   `blobs`, `crumbs`, `damage_mode`, `default`, `get_weapon`, `monochrome`,
-  `vortex2` (Vortex2 music), `sub_bufs_128` and `sub_bufs_cpc` (SUBs at
-  the edges, #427); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
+  `vortex2` (Vortex2 music), `sub_bufs_128`, `sub_bufs_cpc` (SUBs at
+  the edges, #427) and `minimal_jsp_cpc_mode2` (#430); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
   its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
   back to the game directory (#390).
@@ -390,16 +391,17 @@ that are CPC-only or work differently on the CPC:
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.
-- `CPC_MODE`: `1` (default), `1_MONO` or `1_IMASK` (`1` with sprites that
-  keep only their graphic bytes: half the sprite data; see
+- `CPC_MODE`: `1` (default), `1_MONO`, `1_IMASK` (`1` with sprites that
+  keep only their graphic bytes: half the sprite data) or `2` (mode 2,
+  80x25 cells in two colours, the ZX art as it is but half as wide; see
   [DATAGEN.md](DATAGEN.md)).
-- `DEFAULT_BG_ATTR`: in `1_MONO` its paper and ink are the two colours of
+- `DEFAULT_BG_ATTR`: in `1_MONO` and `2` its paper and ink are the two colours of
   the whole screen; in `1`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
 - `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens and the CPC colour of
   each ZX colour, `CPC_MODE 1` only.
 - `CPC_SCREEN_POSITION`: where the 32x24 ZX screen sits on the 40x25 CPC
-  screen; every `*_AREA` must fit from there.
+  screen (80x25 in `CPC_MODE 2`); every `*_AREA` must fit from there.
 - `CPC_PNG_DATA` in BTiles and sprites: art in up to 4 colours per cell,
   `CPC_MODE 1` only.
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
@@ -446,7 +448,7 @@ that are CPC-only or work differently on the CPC:
 What datagen rejects:
 
 - On every platform, a wrong value of a CPC setting: a `CPC_MODE` other
-  than `1_MONO`, `1` or `1_IMASK`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
+  than `1_MONO`, `1`, `1_IMASK` or `2`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
   26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.
