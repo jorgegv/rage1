@@ -455,6 +455,11 @@ build-sub_bufs_cpc:
 build-loadscreen_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_cpc
 
+# palette_cpc (#433): minimal_jsp_cpc_mode1 with a CPC_SET_INK flow rule,
+# for the CPC 464; its cpc6128/ overlay builds with build-palette_cpc-cpc6128
+build-palette_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/palette_cpc
+
 build-minimal_jsp:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp
 

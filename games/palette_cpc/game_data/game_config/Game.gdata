@@ -1,0 +1,33 @@
+// The CPC_SET_INK test game (#433): games/minimal_jsp_cpc_mode1 (the CPC
+// 464 game in CPC_MODE 1, 4 colours) with flow rules
+// (game_data/flow/Palette.gdata) that, from second 3 of each game, change
+// pens 0 and 2 and the border, and end the game at second 10: the next game
+// starts in the start inks again.  Its cpc6128 overlay is the same game for
+// the CPC 6128 (memory map S) (tests/cpc/palette_cpc-*)
+
+BEGIN_GAME_CONFIG
+	NAME		MinimalGame
+	PLATFORM	cpc464
+	CPC_MODE	1
+	// pens 0-3: black, bright cyan, bright red, bright yellow
+	CPC_PALETTE	0,20,6,24
+	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
+	CPC_SCREEN_POSITION	LEFT=4
+	GFX_BACKEND	JSP
+	SCREEN		INITIAL=Screen01
+	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	CPC_SOUND_MAP	GAME_OVER=NOPE
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
+	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
+	INVENTORY_AREA	TOP=23 LEFT=21 BOTTOM=23 RIGHT=30
+	TITLE_AREA	TOP=22 LEFT=1 BOTTOM=22 RIGHT=30
+	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+END_GAME_CONFIG
