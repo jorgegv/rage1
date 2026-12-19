@@ -81,7 +81,7 @@ NOWEAPON_GAMES="default default_jsp"
 REPRO_GAMES="minimal default"
 MAXDS_GAME=sub_bufs_128
 # CPC builds, <game>@<platform> (#348; cpc6128: #426); T-cov-01 reads this line
-CPC_GAMES="minimal_jsp@cpc464 minimal_jsp_cpc_mode1@cpc464 cpc-banked-test@cpc6128 default_jsp@cpc6128 sub_bufs_128@cpc6128"
+CPC_GAMES="minimal_jsp@cpc464 minimal_jsp_cpc_mode1@cpc464 minimal_jsp_cpc_mode2@cpc464 cpc-banked-test@cpc6128 default_jsp@cpc6128 sub_bufs_128@cpc6128"
 
 tl_conf_load tests/build/test.conf
 

@@ -1240,7 +1240,8 @@ runs after every tier U build.
 CPC builds (#348): the runs `<game>@<platform>` of `CPC_GAMES` in
 `tests/build/run.sh` (today `minimal_jsp@cpc464`, the 64K CPC build of
 epic #120 phase 2, and `minimal_jsp_cpc_mode1@cpc464`, the same game in
-`CPC_MODE 1`, 4 colours, phase 3, #355, and since #426 the CPC 6128 builds
+`CPC_MODE 1`, 4 colours, phase 3, #355, `minimal_jsp_cpc_mode2@cpc464`,
+the same game in `CPC_MODE 2`, #430, and since #426 the CPC 6128 builds
 `cpc-banked-test@cpc6128`, `default_jsp@cpc6128` and `sub_bufs_128@cpc6128`,
 memory map S) run `make build target_game=games/<game>
 PLATFORM=<platform>` (the game with its `<platform>/` overlay), in
@@ -1276,7 +1277,7 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 | Configuration | Games |
 |---|---|
 | native target (`make build-<game>`) | the 14 ZX games in `games/` (those declaring `PLATFORM zx48` or `zx128`, or the legacy `ZX_TARGET`); the CPC games of `games/` are parked and skipped |
-| CPC builds (`CPC_GAMES`) | `minimal_jsp` for `cpc464` (#348); `minimal_jsp_cpc_mode1` for `cpc464` (`CPC_MODE 1`, 4 colours, `CPC_PALETTE`, `CPC_PNG_DATA` art, a screen `TITLE`; #355); `cpc-banked-test`, `default_jsp` and `sub_bufs_128` for `cpc6128` (memory map S: banked code, codesets and datasets in banks 4-7, SUBs; #426) |
+| CPC builds (`CPC_GAMES`) | `minimal_jsp` for `cpc464` (#348); `minimal_jsp_cpc_mode1` for `cpc464` (`CPC_MODE 1`, 4 colours, `CPC_PALETTE`, `CPC_PNG_DATA` art, a screen `TITLE`; #355); `minimal_jsp_cpc_mode2` for `cpc464` (`CPC_MODE 2`, 80x25 cells, 2 colours, the ZX art as it is, its stack top `0xA066` below `load_limit`; #430); `cpc-banked-test`, `default_jsp` and `sub_bufs_128` for `cpc6128` (memory map S: banked code, codesets and datasets in banks 4-7, SUBs; #426) |
 | forced targets (`build48`/`build128`) | B-21 only, with per-game expected outcomes in `tests/build/forced.txt`. Today: `build128` of the 48K games builds and reaches `main` on the 128K machine (D-31, a 48K loader in the 128K tape, fixed: #246); `build48` of the tracker games (`default`, `default_jsp`, `get_weapon`, `monochrome`, `vortex2`) compiles and links since #107 (TRACKER on 48K), but their main binaries run into the IM 2 vector table and the sprite data (negative `make mem` FREE), and since #386 the build's `zx-map-check` rejects them; `build48` is rejected by datagen for `sub_bufs_128` (checked on its `COMPRESS=1` SUB, #232, #286; its `LOAD_ADDRESS` rejection is B-03@sub48's); `build48` of `blobs`, `crumbs`, `damage_mode` builds and reaches `main` on the 48K machine (D-32, codeset sources not compiled on 48K, fixed: #247) |
 | release configuration | `minimal` and `default` without DEBUG_AREA (the shipping configuration with debug code compiled out; every test game defines a DEBUG_AREA today) |
 | no-weapon configuration | `default` (SP1) and `default_jsp` (JSP), 128K, without the hero's `BULLET` line (every test game's hero has a weapon; D-52, #193) |
