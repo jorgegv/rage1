@@ -3,7 +3,8 @@
 // as it is.  Mode 2 has 640 pixels of 8 to a byte, so the 32 ZX columns
 // take 32 of the 80 cells, each ZX pixel half as wide as on a ZX (the 2:1
 // pixel aspect of mode 2); LEFT=24 centres them.  The screen title
-// (TITLE_AREA, row 22) shows the ROM font in mode 2.  Its cpc6128/ overlay
+// (TITLE_AREA, row 22) shows the ROM font in mode 2, and an obstacle in row
+// 21 checks the tile type map past its 256th byte.  Its cpc6128/ overlay
 // builds it for the CPC 6128 (build-minimal_jsp_cpc_mode2-cpc6128)
 
 BEGIN_GAME_CONFIG

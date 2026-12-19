@@ -5,5 +5,10 @@ BEGIN_SCREEN
 
 	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
         DECORATION      NAME=Test    BTILE=Live ROW=16 COL=18 ACTIVE=1
+	// an obstacle low on the screen (#430): in mode 2 with LEFT=24 the
+	// packed tile type map is 25 x 56 / 4 = 350 bytes, and with an 8-bit
+	// index row 21, column 26 would alias row 3, column 10, on the hero's
+	// way right (tier C C-minimal_jsp_cpc_mode2-*-walk)
+	OBSTACLE	NAME=Low     BTILE=Live ROW=21 COL=26 ACTIVE=1
 
 END_SCREEN

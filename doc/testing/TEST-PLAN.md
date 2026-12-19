@@ -3494,7 +3494,8 @@ reviewing them: nothing compares it.
 
 With typed keys (#365), `default_jsp` on `cpc464` is driven through its
 menu and intro into the game, and its hero walked to the stairs and on to
-another screen. Without input, the only scenarios beyond a boot are later
+another screen; `minimal_jsp_cpc_mode2`'s hero walks right past a cell of
+the tile type map past its 256th byte (#430). Without input, the only scenarios beyond a boot are later
 frames of a game whose screen changes on its own (#366): `minimal_audio_cpc`'s enemy moves
 (LINEAR), so its screen at 1000 frames differs from the one at 500 and
 shows the game loop still running. The other CPC test games show nothing
@@ -3540,6 +3541,8 @@ the same with and without the font.
 | C-minimal_jsp_cpc_mode1-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode1` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 1`: 4 colours, `CPC_PALETTE 0,20,6,24`, `CPC_PNG_DATA` art for the hero, its bullet and `Live`, and a screen `TITLE` in row 22; #355) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the palette's 4 inks, the hero and the `Live` decoration and lives in their 4-colour art, and the title in the 16-byte mode 1 font, #353, in `DEFAULT_BG_ATTR`'s pens) |
 | C-minimal_jsp_cpc_mode2-cpc464-boot | P1 | `games/minimal_jsp_cpc_mode2` (`games/minimal_jsp` as a `cpc464` game in `CPC_MODE 2`: 80x25 cells, 2 colours, the ZX 1 bpp art as it is, `CPC_SCREEN_POSITION LEFT=24`, and a screen `TITLE` in row 22; #430) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (mode 2; pens 0 and 1 in `DEFAULT_BG_ATTR`'s paper and ink; the hero, the `Live` decoration and lives half as wide as on a ZX, in screen columns 24-55; the title in the 8-byte ROM font) |
 | C-minimal_jsp_cpc_mode2-cpc6128-boot | P1 | the same game built for `cpc6128` through its `cpc6128/` overlay (memory map S: JSP's mode 2 tables at `0x2066-0x3FFF`; #430), on a CPC 6128: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference, the same gameplay screen as C-minimal_jsp_cpc_mode2-cpc464-boot's at `0x4000` |
+| C-minimal_jsp_cpc_mode2-cpc464-walk | P1 | the build of C-minimal_jsp_cpc_mode2-cpc464-boot with `KEYS="500:p..."` (25 taps of P, right): 800 frames after `RUN"GAME.` the hero has walked right along rows 2-4 through column 10, and the screen state equals the reference. The screen's obstacle at row 21, column 26 is byte 300 of the packed tile type map (25 x 56 / 4 = 350 bytes in mode 2 with `LEFT=24`); with an 8-bit byte index (before the fix in #430) it aliased row 3, column 10, and the hero stopped there |
+| C-minimal_jsp_cpc_mode2-cpc6128-walk | P1 | the same keys on the build of C-minimal_jsp_cpc_mode2-cpc6128-boot (#430): on the CPC 6128 the tile type map's get and set run from bank 4 (`engine/banked_code/128/btile.c`); the hero walks through column 10 as on the 464 |
 | C-cpc-banked-test-cpc6128-boot | P1 | `games/cpc-banked-test`, the banked test game of the CPC 6128 build (memory map S, #408, #378, #412; `TARGET=build-cpc-banked-test`), on a CPC 6128 with 128K: the boot stage loads its bank files `GAME.B4` (the engine's banked code, #413) and `GAME.B5` (codeset 0, datasets 0 and 1) into banks 4 and 5, switches the firmware off, moves the program to `0x8000` and puts the screen at `0x4000`; the engine's main loop starts. 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference: the game's menu, drawn by JSP on the `0x4000` screen |
 | C-cpc-banked-test-cpc6128-move | P1 | the same build, 1 typed at frame 500, then 4 taps of P (right) at frame 700 (#412, plan task 5.7; 100 frames later since #413, which loads bank 4 too): 800 frames after `RUN"GAME.` the screen state equals the reference: the hero has walked right on Screen01 with the keyboard |
 | C-cpc-banked-test-cpc6128-screen2 | P1 | the same build, 1 typed at frame 500, then 30 taps of P at frame 700 (#412, #413): the hero walks into Screen01's exit hotzone, which warps it to Screen02 (dataset 1, decompressed from bank 5), and on; 1000 frames after `RUN"GAME.` the screen state equals the reference: Screen02, the hero right of its start, the lives, and `BANKS OK CODESET OK` |
@@ -4948,6 +4951,8 @@ sections named in each heading.
 - [ ] C-minimal_jsp_cpc_mode1-cpc464-boot `minimal_jsp` in 4 colours (mode 1) on the CPC 464 boots to gameplay; screen state (#355)
 - [ ] C-minimal_jsp_cpc_mode2-cpc464-boot `minimal_jsp` in mode 2 (80x25, 2 colours) on the CPC 464 boots to gameplay; screen state (#430)
 - [ ] C-minimal_jsp_cpc_mode2-cpc6128-boot `minimal_jsp` in mode 2 on the CPC 6128 (map S) boots to gameplay; screen state (#430)
+- [ ] C-minimal_jsp_cpc_mode2-cpc464-walk `minimal_jsp` in mode 2 on the CPC 464: the hero walks past the cell a low obstacle aliased with an 8-bit tile type map index; screen state (#430)
+- [ ] C-minimal_jsp_cpc_mode2-cpc6128-walk the same on the CPC 6128 (bank 4 code); screen state (#430)
 - [ ] C-minimal-cpc464-boot `minimal` on the CPC 464 (its `cpc464/` overlay) boots to gameplay; screen state (#364)
 - [ ] C-mapgen-cpc464-boot `mapgen` on the CPC 464 (its `cpc464/` overlay) boots to gameplay; screen state (#364)
 - [ ] C-sub_bufs_cpc-cpc464-sub `sub_bufs_cpc` on the CPC 464: its SUB runs from the BASIC loader and waits for a key; screen state (#364, #396)
