@@ -473,8 +473,9 @@ that are CPC-only or work differently on the CPC:
   `cpc464/` (or `cpc6128/`) overlay: its own `map/` files, which replace
   the shared ones, and its `GAME_CONFIG`.
 - `CPC_PNG_DATA` in BTiles and sprites: art in up to 4 colours per cell,
-  `CPC_MODE 1` only; in `CPC_MODE 0`, 16 colours, and every BTile and
-  sprite must have it.
+  in `CPC_MODE 1` and `1_IMASK`; in `CPC_MODE 0` and `0_IMASK`, 16
+  colours, and every BTile and sprite must have it. `1_MONO` and `2`
+  ignore it.
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
   bytes, `CPC_MODE 0` to 32). Without it the text uses the CPC's own font, copied from its ROM
   at boot.
