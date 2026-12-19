@@ -822,10 +822,19 @@ END_GAME_CONFIG
   in its CPC overlay (its `map/` files and `GAME_CONFIG` replaced there).
   `CPC_SCREEN_POSITION` can move the game down one row, not right.
   `games/minimal_jsp_cpc_mode0` uses it.
+  * `0_IMASK`: `0`, with sprites that keep only their graphic bytes, as
+  `1_IMASK` does for `1` (#432): half the sprite data of `0`. Pen 0 is
+  transparent in a sprite: its pixels in pen 0 of the palette show the
+  background, as its `MASKCOLOR` pixels do. JSP's 256-byte mask table
+  moves the stack top 256 bytes lower (`0xB7CD` on the CPC 464).
+  Everything else is as in `0`: 16 pens, CPC art only, 20 columns, and
+  `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` as there.
+  `games/minimal_jsp_cpc_mode0_imask` uses it.
 
-* `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0` only) the CPC firmware
-  colours (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.
-  `CPC_PALETTE 0,20,6,24`; in `CPC_MODE 0` (#431) the 16 of pens 0 to 15.
+* `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0` and their `_IMASK`
+  only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
+  separated by commas, e.g. `CPC_PALETTE 0,20,6,24`; in `CPC_MODE 0` (#431)
+  and `0_IMASK` (#432) the 16 of pens 0 to 15.
   Pen 0 is the background: the cells nothing is drawn on, and the clear
   pixels of sprites. Without it, datagen chooses the palette: pen 0 the
   paper and pen 1 the ink of `DEFAULT_BG_ATTR`, and pens 2 and 3 (2 to 15
@@ -835,11 +844,11 @@ END_GAME_CONFIG
   0. The palette datagen chose is in a comment in `features.h`. A palette
   whose pens are all the same colour gets a warning. Other than 4 or 16
   numbers fails where it is read; 16 in `CPC_MODE 1` or 4 in `CPC_MODE 0`
-  fails, naming the `.gdata` file and line, wherever `CPC_MODE` is in the
+  (or their `_IMASK`) fails, naming the `.gdata` file and line, wherever `CPC_MODE` is in the
   game config. Ignored by `CPC_MODE 1_MONO` and `2` and on ZX.
 
 * `BEGIN_CPC_COLOR_MAP` ... `END_CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
-  and `0` only; in `0` it decides only the colours of text, the art being
+  and `0` and their `_IMASK` only; in `0` and `0_IMASK` it decides only the colours of text, the art being
   CPC colours) which CPC firmware colour (0 to 26) a ZX colour becomes, one line
   per colour: `<COLOUR> FW=<n>`, where `<COLOUR>` is `BLACK`, `BLUE`,
   `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` or `WHITE`, or one of them
@@ -1281,7 +1290,7 @@ Dispatch keys:
 | Platform pattern | Behaviour |
 | --- | --- |
 | `/^zx/`  | Routes to the matching `RAGE::PNGFileUtils` sub (current ZX 48 / ZX 128 behaviour). |
-| `/^cpc/` | `CPC_MODE 1_MONO`, `1`, `1_IMASK`, `2` and `0`: the same route as ZX, the ZX pixels and attributes; in `1` and `1_IMASK`, `RAGE::AssetBackend` packs them later in the pens of their colours; `0` does not draw them (`CPC_PNG_DATA` only). (`CPC_PNG_DATA` art does not go through this seam.) |
+| `/^cpc/` | `CPC_MODE 1_MONO`, `1`, `1_IMASK`, `2`, `0` and `0_IMASK`: the same route as ZX, the ZX pixels and attributes; in `1` and `1_IMASK`, `RAGE::AssetBackend` packs them later in the pens of their colours; `0` and `0_IMASK` do not draw them (`CPC_PNG_DATA` only). (`CPC_PNG_DATA` art does not go through this seam.) |
 | default  | Hard error: `die "Unknown platform '<name>' in dispatch_png_asset_handling"`. |
 
 Architectural convention (R10, 2026-06-06): **CPC asset conversion is

@@ -70,7 +70,8 @@ The map in `CPC_MODE` `1_MONO` and `1` (JSP packs the same block for both;
 `1_IMASK` adds its 256-byte mask table to the block, which then starts, and
 the stack top is, 256 bytes lower, at `0xAFB3`; mode 2's block, `CPC_MODE 2`,
 #430, is 4,173 bytes larger and starts at `0xA066`; mode 0's, `CPC_MODE 0`,
-#431, is 2,074 bytes smaller and starts at `0xB8CD`):
+#431, is 2,074 bytes smaller and starts at `0xB8CD`, and `0_IMASK`'s, #432,
+with the mask table, at `0xB7CD`):
 
 ```
 0x0000 ┌────────────────────────────────────────────────┐
@@ -111,7 +112,7 @@ the stack starts right below JSP's packed tables, #382). `0xA6FC` was measured i
 number, 7, at `0xA6FE`), AMSDOS's workspace starts at `0xA700` (the pointer
 at `0xBE7D`), where z88dk's startup reads the drive number right after the
 load, and AMSDOS refuses an image ending at `0xA740` or above (`*** PROGRAM
-LOAD FAILED ***`). In `1_MONO`, `1`, `1_IMASK` and `0` `load_limit` is the bound: the
+LOAD FAILED ***`). In `1_MONO`, `1`, `1_IMASK`, `0` and `0_IMASK` `load_limit` is the bound: the
 program can grow up to it, and the RAM above it is left to the stack. In
 `2` the stack top, `0xA066`, is below `load_limit`: the program can grow up
 to the 256 bytes kept below it, to `0x9F66`. There
@@ -132,7 +133,7 @@ at `REGISTER_SP`; the map check and `make mem` fail on a map without it.
 | Code origin `0x0200` (F3, as in F2) | `memory_map.cpc-flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0040` (`CPC_CRT_ORG_CODE_MIN`), or one that is not a number: the program would overwrite the RST vectors and the jump at `0x0038` (#393) |
 | Stack kept for the program, 256 bytes | `memory_map.cpc-flat.stack_size` |
 | `load_limit` `0xA6FC` | `memory_map.cpc-flat.load_limit` (measured in Caprice32, #377) |
-| Stack top `0xB0B3` (`1_MONO` and `1`), `0xAFB3` (`1_IMASK`), `0xA066` (`2`), `0xB8CD` (`0`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |
+| Stack top `0xB0B3` (`1_MONO` and `1`), `0xAFB3` (`1_IMASK`), `0xA066` (`2`), `0xB8CD` (`0`), `0xB7CD` (`0_IMASK`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |
 | JSP's tables | `JSP_CPC_*_ADDR` in `external/jsp/include/jsp_config.h`; their addresses are `_jsp_btt`, `_jsp_ftt`, `_jsp_dtt`, `_jsp_rottbl` in `main.map` |
 | `jp rage1_cpc_isr` at `0x0038` | written by `init_interrupts()` (`engine/src/interrupts.c`); `CRT_DISABLE_FIRMWARE_ISR` in `zpragma-cpc-flat.inc` keeps the firmware's handler out |
 | Screen at `0xC000` | fixed in JSP's CPC code (`external/jsp/lib/cpc`) |
@@ -235,7 +236,7 @@ as on ZX 128K). The values come from `memory_map.cpc-banked` and
 | `0x0040-0x00FF` | the stack, 192 bytes (`stack_size`) down from `0x0100` (`stack_top`, `REGISTER_SP`; #415) |
 | `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412), up to JSP's tables |
 | `...` | free |
-| `0x30B3-0x3FFF` | JSP's tables, packed for Mode 1 below JSP's screen at `0x4000` (`JSP_CPC_SCREEN_BASE`, JSP v0.4.2; `JSP_CPC_DATA_START`, evaluated by `Makefile.common`, is their start; #412); `0x2FB3-0x3FFF` in `1_IMASK`, `0x2066-0x3FFF` in `2` (#430), `0x38CD-0x3FFF` in `0` (#431) |
+| `0x30B3-0x3FFF` | JSP's tables, packed for Mode 1 below JSP's screen at `0x4000` (`JSP_CPC_SCREEN_BASE`, JSP v0.4.2; `JSP_CPC_DATA_START`, evaluated by `Makefile.common`, is their start; #412); `0x2FB3-0x3FFF` in `1_IMASK`, `0x2066-0x3FFF` in `2` (#430), `0x38CD-0x3FFF` in `0` (#431), `0x37CD-0x3FFF` in `0_IMASK` (#432) |
 | `0x4000-0x7FFF` | the screen (CRTC R12 = `0x10`, R13 = 0), and the window (`swap_window`) where banks RAM4-7 are paged in, Gate Array configurations `0xC4-0xC7` |
 | `0x8000-0xFFFF` | the program from `crt_org_code`: code, data, bss |
 
