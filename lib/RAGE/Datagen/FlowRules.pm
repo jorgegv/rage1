@@ -38,6 +38,7 @@ use utf8;
 
 use Data::Compare;
 use RAGE::Datagen::BuildFeatures qw( add_build_feature );
+use RAGE::Datagen::CpcColours qw( hw_ink_of_fw );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
@@ -248,6 +249,20 @@ sub validate_and_compile_rule {
             add_build_feature( $ctx, 'FLOW_VARS' );
         }
 
+        # CPC_SET_INK (#433): PEN=<0..15> FW=<firmware colour 0..26>, the
+        # colour as the gate array ink number the engine writes
+        if ( $action =~ /^CPC_SET_INK$/ ) {
+            my $vars = {
+                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
+                split( /\s+/, $action_data )
+            };
+            ( defined( $vars->{'pen'} ) and $vars->{'pen'} =~ /^\d+$/ and $vars->{'pen'} <= 15 ) or
+                die "Rule for screen '$rule->{screen}': $action: PEN must be a pen 0..15 (got '" . ( $vars->{'pen'} // '' ) . "')\n";
+            ( defined( $vars->{'fw'} ) and $vars->{'fw'} =~ /^\d+$/ and $vars->{'fw'} <= 26 ) or
+                die "Rule for screen '$rule->{screen}': $action: FW must be a CPC firmware colour 0..26 (got '" . ( $vars->{'fw'} // '' ) . "')\n";
+            $action_data = sprintf( "{ .pen = %d, .hw_ink = 0x%02x }", $vars->{'pen'}, hw_ink_of_fw( $vars->{'fw'} ) );
+        }
+
         # tracker_select_song specific
         if ( $action =~ /^TRACKER_SELECT_SONG/ ) {
             # $action_data may contain the song name - convert into the song
@@ -338,6 +353,7 @@ my $action_data_output_format = {
     HERO_DISABLE_WEAPON		=> ".data.unused = %d",
     ENABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
     DISABLE_ENEMY		=> ".data.enemy.num_enemy = %d",
+    CPC_SET_INK			=> ".data.cpc_ink = %s",
 };
 
 # reports a flow CHECK or DO name that has no entry in the tables above (the

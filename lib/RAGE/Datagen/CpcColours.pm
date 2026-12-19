@@ -35,7 +35,7 @@ use RAGE::CPCGfx;
 use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 
 use Exporter 'import';
-our @EXPORT_OK = qw( cpc_mode1 cpc_colours load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
+our @EXPORT_OK = qw( cpc_mode1 cpc_colours load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key hw_ink_of_fw );
 
 my @zx_names = qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE );
 my %zx_index = map { $zx_names[ $_ ] => $_ } 0 .. 7;
@@ -50,6 +50,9 @@ my @fw_to_hw = (
     0x16, 0x06, 0x17, 0x1E, 0x00, 0x1F, 0x0E, 0x07, 0x0F,
     0x12, 0x02, 0x13, 0x1A, 0x19, 0x1B, 0x0A, 0x03, 0x0B,
 );
+
+# the gate array ink number of firmware colour 0..26 (CPC_SET_INK, #433)
+sub hw_ink_of_fw { return $fw_to_hw[ $_[0] ]; }
 
 # the CPC_COLOR_MAP keys: the ZX colour names, alone or with BRIGHT_
 sub is_color_map_key {

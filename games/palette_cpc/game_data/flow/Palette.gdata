@@ -1,0 +1,10 @@
+// CPC_SET_INK (#433): on entering Screen01, pen 0 (the background) becomes
+// firmware colour 1 (blue) and pen 2 (the red of the hero and the hearts)
+// firmware colour 18 (bright green); CPC_PALETTE set them to 0 (black)
+// and 6 (bright red)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	ENTER_SCREEN
+	DO	CPC_SET_INK PEN=0 FW=1
+	DO	CPC_SET_INK PEN=2 FW=18
+END_RULE

@@ -2,7 +2,7 @@
 # T-datagen-03: flow CHECK/ACTION names (doc/testing/TEST-PLAN.md §5.1)
 #
 # One rule on the base fixture's screen uses every CHECK (28) and every DO
-# action (28) documented in doc/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED.
+# action (29) documented in doc/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED.
 # Each name must produce its FLOW_RULE_CHECK_<name> / FLOW_RULE_ACTION_<name>
 # feature and its entry, in order, in the rule's check/action table, with the
 # argument converted as the engine expects.  Names that datagen resolves
@@ -85,6 +85,7 @@ my @actions = (
     [ 'HERO_DISABLE_WEAPON',			'.data.unused = 0' ],
     [ 'ENABLE_ENEMY Foe',			'.data.enemy.num_enemy = 1' ],
     [ 'DISABLE_ENEMY Foe',			'.data.enemy.num_enemy = 1' ],
+    [ 'CPC_SET_INK PEN=2 FW=15',		'.data.cpc_ink = { .pen = 2, .hw_ink = 0x0e }' ],
 );
 
 # base fixture as a 128K game with a tracker and three songs (the TRACKER_*
@@ -133,7 +134,7 @@ sub rule_text {
         ok( $feat{ "FLOW_RULE_ACTION_$name" }, "DO $name: feature FLOW_RULE_ACTION_$name" );
         is( $alines[ $i ], "\t{ .type = RULE_ACTION_$name, $actions[ $i ][1] },", "DO $name: table entry" );
     }
-    like( $c, qr/^\t\{ \.num_checks = 28, \.checks = &flow_rule_checks_00000\[0\], \.num_actions = 28, \.actions = &flow_rule_actions_00000\[0\], \},$/m,
+    like( $c, qr/^\t\{ \.num_checks = 28, \.checks = &flow_rule_checks_00000\[0\], \.num_actions = 29, \.actions = &flow_rule_actions_00000\[0\], \},$/m,
         'rule table entry' );
     like( $c, qr/^struct flow_rule_s \*screen_Main_game_loop_rules\[ 1 \] = \{\n\t&all_flow_rules\[ 0 \]\n\};$/m,
         'screen GAME_LOOP rule table points to the rule' );

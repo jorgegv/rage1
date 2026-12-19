@@ -1402,6 +1402,7 @@ check is successful. Options:
   - [x] HERO_DISABLE_WEAPON
   - [x] ENABLE_ENEMY <enemy_name> - a disabled enemy counts as alive again (and `F_GAME_ALL_ENEMIES_KILLED` is reset); a killed enemy stays dead
   - [x] DISABLE_ENEMY <enemy_name> - the enemy no longer counts as alive; disabling the last alive enemy sets `F_GAME_ALL_ENEMIES_KILLED`, as killing it does
+  - [x] CPC_SET_INK PEN=<pen> FW=<colour> - CPC only: pen `<pen>` (0 to 15) takes CPC firmware colour `<colour>` (0 to 26, as in `CPC_PALETTE`) from now on: everything drawn in that pen changes colour at once, until another `CPC_SET_INK` changes it again (also across lives and new games: set the pens back in a rule to restore them). Pens the `CPC_MODE` does not draw in (2 and 3 in `1_MONO`, 4 to 15 in mode 1) change nothing on screen. Accepted on ZX, where it does nothing
 
 A rule may have no CHECK directives, in which case its DO actions will
 always be run at proper moment specified in the WHEN directive. This can be

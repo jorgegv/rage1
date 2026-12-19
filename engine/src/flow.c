@@ -535,6 +535,21 @@ void do_rule_action_disable_enemy( struct flow_rule_action_s *action ) __z88dk_f
 }
 #endif
 
+#ifdef BUILD_FEATURE_FLOW_RULE_ACTION_CPC_SET_INK
+// CPC: the ink of a pen (#433), on the gate array (engine/src/cpc/cpct_video.asm),
+// legal wherever flow code runs: the ISR selects no pen.  Does nothing on ZX
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) || \
+    defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
+extern void cpct_setPALColour( uint8_t pen, uint8_t hw_ink ) __z88dk_callee;
+#endif
+void do_rule_action_cpc_set_ink( struct flow_rule_action_s *action ) __z88dk_fastcall {
+#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) || \
+    defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
+    cpct_setPALColour( action->data.cpc_ink.pen, action->data.cpc_ink.hw_ink );
+#endif
+}
+#endif
+
 // dispatch tables for check and action functions
 
 // Table of check functions. The 'check' value from the rule is used to
@@ -824,5 +839,8 @@ rule_action_fn_t rule_action_fn[ RULE_ACTION_MAX + 1 ] = {
     do_rule_action_disable_enemy,
 #else
     NULL,
+#endif
+#ifdef BUILD_FEATURE_FLOW_RULE_ACTION_CPC_SET_INK
+    do_rule_action_cpc_set_ink,
 #endif
 };

@@ -398,6 +398,9 @@ that are CPC-only or work differently on the CPC:
   `CPC_PALETTE`, of pens 0 and 1.
 - `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens and the CPC colour of
   each ZX colour, `CPC_MODE 1` only.
+- `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour
+  of a pen while the game runs; it does nothing on ZX (see
+  [DATAGEN.md](DATAGEN.md), FLOWGEN; test game `games/palette_cpc`).
 - `CPC_SCREEN_POSITION`: where the 32x24 ZX screen sits on the 40x25 CPC
   screen; every `*_AREA` must fit from there.
 - `CPC_PNG_DATA` in BTiles and sprites: art in up to 4 colours per cell,
