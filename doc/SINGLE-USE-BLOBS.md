@@ -223,8 +223,13 @@ a game with SUBs boots from a BASIC loader instead:
   `sub_bin`, as on ZX) and writes the disc: `GAME` (the BASIC loader, so
   `RUN"GAME.` boots every CPC game), `MAIN` (the main binary) and
   `SUB<n>.BIN` (n the SUB's order in `GAME_CONFIG`, with an AMSDOS header).
-  The `.cpc` image holds the main binary only; the build makes no `.cdt`
-  (#380: the BASIC loader does not load from tape yet).
+  The `.cpc` image holds the main binary only. The tape (`.cdt`, #435)
+  holds the same files in the order they load: `GAME`, the SUB files, then
+  `MAIN`. Its `GAME` is the same loader with `!` before each file name
+  (`LOAD"!SUB<n>.BIN"`, `RUN"!MAIN`), which turns BASIC's cassette
+  messages off: after `RUN"` and PLAY every file loads without another
+  "Press PLAY then any key:" (`CALL &BC6B,1`, CAS NOISY, before the
+  `LOAD`s does not do it, #380).
 
 - A SUB runs before the main binary is loaded, which is loaded over it, so
   it may use any RAM BASIC leaves free: loadertool accepts a SUB in
@@ -242,8 +247,7 @@ a game with SUBs boots from a BASIC loader instead:
   its own `game_src/sub_<name>/` (Makefile and source) and its own
   `game_data/game_config/Game.gdata` (the SUB's CPC address). The CPC test
   game `games/sub_bufs_cpc` is the game of `sub_bufs_48` with CPC SUBs
-  (#427; it was the `cpc464/` overlay of `sub_bufs_48`). Tape (`.cdt`)
-  loading of SUBs is not done yet: the game gets no `.cdt` (#380).
+  (#427; it was the `cpc464/` overlay of `sub_bufs_48`).
 
 ## SUBs on the CPC 6128 (cpc-banked, memory map S, #422)
 

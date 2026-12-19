@@ -316,8 +316,10 @@ $(ASMLOADER_BIN):
 ## SUBs, SUB<n>.BIN with AMSDOS headers, as loadertool lists them in
 ## $(CPC_SUB_LIST).  MAIN is $(CPC_NAME), which zcc -create-app
 ## -subtype=dsk leaves with its AMSDOS header ($(CPC_FILE) is a copy of
-## it).  The .cpc image stays the main binary alone; there is no .cdt
-## (cdt, #380).
+## it).  The .cpc image stays the main binary alone.  sub-dsk also writes
+## the tape (#435): GAME (loadertool's loader-tape.bas, the same loader
+## with no cassette messages, an ASCII file), the SUBs in the order the
+## loader loads them, then MAIN.
 ##
 
 CPC_SUB_LIST		= $(GENERATED_DIR_ASMLOADER)/subs.txt
@@ -344,6 +346,16 @@ sub-dsk:
 		done < $(CPC_SUB_LIST) && \
 		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
 			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) ; \
+		if command -v 2cdt >/dev/null 2>&1; then \
+			echo "Packaging $(CDT_FILE) with the BASIC loader and the SUBs (cpc-flat)..." ; \
+			2cdt -n -F 22 -r GAME $(GENERATED_DIR_ASMLOADER)/loader-tape.bas $(CDT_FILE) || exit 1 ; \
+			while read name org file; do \
+				2cdt -r $$file $(CPC_SUB_DISC_DIR)/$$file $(CDT_FILE) || exit 1 ; \
+			done < $(CPC_SUB_LIST) && \
+			2cdt -r MAIN $(CPC_SUB_DISC_DIR)/MAIN $(CDT_FILE) || exit 1 ; \
+		else \
+			echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)" ; \
+		fi ; \
 	fi
 
 # .cdt (tape image) via 2cdt (T2-8/T2-9).  2cdt turns the AMSDOS header of
@@ -351,16 +363,15 @@ sub-dsk:
 # writes the program after it as the data (#392).  -n blanks the image, -r
 # names the file GAME on the tape.  RUN" loads and runs it on a CPC 464
 # without a disc drive, at 0x0200 (map F3) and 0x1200 (F1), and on a 664 or
-# 6128 after |TAPE (#380).  A game with SUBs gets no .cdt: its BASIC loader
-# (sub-dsk) does not load from tape yet, and the program alone would run
-# without its SUBs (#380)
+# 6128 after |TAPE (#380).  A game with SUBs gets its .cdt from sub-dsk
+# (#435): the program alone would run without its SUBs
 cdt: $(CDT_FILE)
 
 $(CDT_FILE): $(CPC_FILE)
 	echo "Packaging $(CDT_FILE) (cpc-flat)..."
 	if [ -s $(CPC_SUB_LIST) ]; then \
 		rm -f $(CDT_FILE); \
-		echo "  [skip] $(CDT_FILE) not made: a cpc464 game with SUBs cannot load from tape yet (#380)"; \
+		echo "  $(CDT_FILE) is made with the SUBs (sub-dsk)"; \
 	elif command -v 2cdt >/dev/null 2>&1; then \
 		2cdt -n -r GAME $(CPC_FILE) $(CDT_FILE); \
 	else \
