@@ -1,0 +1,18 @@
+// a brick, the obstacle on the hero's way (#431)
+BEGIN_BTILE
+	NAME	Wall
+	ROWS	1
+	COLS	1
+
+	PIXELS	######..########
+	PIXELS	######..########
+	PIXELS	######..########
+	PIXELS	................
+	PIXELS	##..############
+	PIXELS	##..############
+	PIXELS	##..############
+	PIXELS	................
+
+	ATTR	INK_RED | PAPER_WHITE
+	CPC_PNG_DATA	FILE=game_data/png/wall.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8
+END_BTILE

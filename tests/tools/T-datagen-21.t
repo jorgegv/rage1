@@ -7,8 +7,8 @@
 #   -mode-default   a CPC game without CPC_MODE defines CPC_MODE_1 and gives
 #                   the output of CPC_MODE 1 (4 colours; 1_MONO before #403)
 #   -mode-1mono     CPC_MODE 1_MONO defines CPC_MODE_1_MONO, not CPC_MODE_1
-#   -mode-bad       a CPC_MODE other than 1_MONO, 1, 1_IMASK (T-datagen-24), 2 and
-#                   0 (T-datagen-29) fails with file and line
+#   -mode-bad       a CPC_MODE other than 1_MONO, 1, 1_IMASK (T-datagen-24), 2,
+#                   0 and 0_IMASK (T-datagen-29) fails with file and line
 #   -mode2          CPC_MODE 2 (#430) defines CPC_MODE_2 and no other mode,
 #                   and gives the output of the 1_MONO game but for
 #                   features.h: the ZX 1 bpp BTile and sprite cells as they are
@@ -129,7 +129,7 @@ my $cpc = run_ok( 'T-datagen-21-mode-1mono', game( 1, 'CPC_MODE 1_MONO' ) );
 {
     my $r = run_datagen( game( 1, 'CPC_MODE 3' ) );
     isnt( $r->{status}, 0, 'T-datagen-21-mode-bad: CPC_MODE 3 fails' );
-    like( $r->{err}, qr{CPC_MODE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE must be 1_MONO, 1, 1_IMASK, 2 or 0},
+    like( $r->{err}, qr{CPC_MODE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE must be 1_MONO, 1, 1_IMASK, 2, 0 or 0_IMASK\n},
         'T-datagen-21-mode-bad: message names the file and line' );
 }
 

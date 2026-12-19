@@ -56,7 +56,7 @@ sub btile_cell_bytes {
     my $mode   = $self->{'mode'};
     my $colours = $self->{'colours'};
     my $cellbytes = $self->bytes_per_cell();
-    _check_mode0_art( $tile, 'BTile' ) if $mode == 0 and $colours;
+    $self->_check_mode0_art( $tile, 'BTile' ) if $mode == 0 and $colours;
     _check_cpc_png( $tile, 'BTile' ) if $colours and $tile->{'cpc_png'};
     my @pixel_bytes;
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
@@ -85,14 +85,16 @@ sub btile_cell_bytes {
     return \@pixel_bytes;
 }
 
-# CPC_MODE 0 (#431) draws CPC PNG art only: the ZX 1 bpp art (PIXELS, MASK,
-# ATTR) has 2 colours a cell, and nothing says which of the 16 pens.  Checked
-# with the game's colours, as datagen gives them; without them, the 2-colour
-# mode 0 packing stays (T-cpcgfx-01 compares it with JSP's tool)
+# CPC_MODE 0 (#431) and 0_IMASK (#432) draw CPC PNG art only: the ZX 1 bpp
+# art (PIXELS, MASK, ATTR) has 2 colours a cell, and nothing says which of the
+# 16 pens.  Checked with the game's colours, as datagen gives them; without
+# them, the 2-colour mode 0 packing stays (T-cpcgfx-01 compares it with JSP's
+# tool)
 sub _check_mode0_art {
-    my ( $obj, $what ) = @_;
+    my ( $self, $obj, $what ) = @_;
     $obj->{'cpc_png'} or
-        die sprintf( "%s '%s': CPC_MODE 0 draws CPC art only, and it has none: give it CPC_PNG_DATA\n", $what, $obj->{'name'} );
+        die sprintf( "%s '%s': CPC_MODE %s draws CPC art only, and it has none: give it CPC_PNG_DATA\n",
+            $what, $obj->{'name'}, $self->{'cpc_mode'} // '0' );
 }
 
 # CPC PNG art (#354) must cover the whole BTile or sprite, all its frames:
@@ -118,8 +120,9 @@ sub _collapse {
 # is packed independently (column-major, mask2 interleaved, 8 transparent
 # pre-rows + 8-line inter-column gap = the RAGE1/JSP sub-cell-Y layout); the
 # frame pointer points PAST the pre-rows (at the body), like gfxgen.pl's label.
-# CPC_MODE 1_IMASK (#399): graph bytes only, as gfxgen.pl --gfx-type
-# sprite_imask packs them: JSP draws pen 0 transparent, the mask is not used.
+# CPC_MODE 1_IMASK (#399) and 0_IMASK (#432): graph bytes only, as gfxgen.pl
+# --gfx-type sprite_imask packs them: JSP draws pen 0 transparent, the mask
+# is not used.
 sub sprite_frame_data {
     my ( $self, $sprite ) = @_;
     my $rows   = $sprite->{'rows'};
@@ -127,10 +130,10 @@ sub sprite_frame_data {
     my $frames = $sprite->{'frames'};
     my $mode   = $self->{'mode'};
     my $colours = $self->{'colours'};
-    _check_mode0_art( $sprite, 'Sprite' ) if $mode == 0 and $colours;
+    $self->_check_mode0_art( $sprite, 'Sprite' ) if $mode == 0 and $colours;
     _check_cpc_png( $sprite, 'Sprite' ) if $colours and $sprite->{'cpc_png'};
 
-    my $imask = ( ( $self->{'cpc_mode'} // '' ) eq '1_IMASK' );
+    my $imask = ( ( $self->{'cpc_mode'} // '' ) =~ /^[01]_IMASK$/ );
 
     my @data;
     my @frame_offsets;

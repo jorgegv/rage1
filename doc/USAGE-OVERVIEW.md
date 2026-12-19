@@ -296,6 +296,7 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
   colours), `minimal_jsp_cpc_mode2` (mode 2, 80x25 cells, 2 colours, #430),
   `minimal_jsp_cpc_mode0` (mode 0, 20x25 cells, 16 colours, its own map, #431),
+  `minimal_jsp_cpc_mode0_imask` (the same in `CPC_MODE 0_IMASK`, #432),
   `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`
   (Vortex2 music); `00cpc-compile-test` only
   compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
@@ -310,7 +311,7 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   `default_jsp` (the full 128K game, decision D14, in `CPC_MODE 1_IMASK`),
   `blobs`, `crumbs`, `damage_mode`, `default`, `get_weapon`, `monochrome`,
   `vortex2` (Vortex2 music), `sub_bufs_128`, `sub_bufs_cpc` (SUBs at
-  the edges, #427), `minimal_jsp_cpc_mode2` (#430) and `minimal_jsp_cpc_mode0` (#431); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
+  the edges, #427), `minimal_jsp_cpc_mode2` (#430), `minimal_jsp_cpc_mode0` (#431) and `minimal_jsp_cpc_mode0_imask` (#432); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
   its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
   back to the game directory (#390).
@@ -397,14 +398,16 @@ that are CPC-only or work differently on the CPC:
   last one they find wins, as in datagen.
 - `CPC_MODE`: `1` (default), `1_MONO`, `1_IMASK` (`1` with sprites that
   keep only their graphic bytes: half the sprite data), `2` (mode 2,
-  80x25 cells in two colours, the ZX art as it is but half as wide) or `0`
-  (mode 0, 20x25 cells in 16 colours, CPC art only; see
-  [DATAGEN.md](DATAGEN.md)).
+  80x25 cells in two colours, the ZX art as it is but half as wide), `0`
+  (mode 0, 20x25 cells in 16 colours, CPC art only) or `0_IMASK` (`0`
+  with sprites that keep only their graphic bytes); see
+  [DATAGEN.md](DATAGEN.md).
 - `DEFAULT_BG_ATTR`: in `1_MONO` and `2` its paper and ink are the two colours of
-  the whole screen; in `1` and `0`, the colours of text and, without
+  the whole screen; in `1`, `0` and their `_IMASK`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
-- `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens (16 in `CPC_MODE 0`)
-  and the CPC colour of each ZX colour, `CPC_MODE 1` and `0` only.
+- `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens (16 in `CPC_MODE 0`
+  and `0_IMASK`) and the CPC colour of each ZX colour, `CPC_MODE 1`, `0`
+  and their `_IMASK` only.
 - `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour
   of a pen, or of the border, while the game runs; when the game ends the
   engine sets the game's own colours back, before the game over or game
@@ -465,8 +468,8 @@ that are CPC-only or work differently on the CPC:
 What datagen rejects:
 
 - On every platform, a wrong value of a CPC setting: a `CPC_MODE` other
-  than `1_MONO`, `1`, `1_IMASK` or `2`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
-  26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
+  than `1_MONO`, `1`, `1_IMASK`, `2`, `0` or `0_IMASK`, a `CPC_PALETTE`
+  that is not 4 or 16 firmware colours 0 to 26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.
 - On every platform, a bad `CPC_SOUND_MAP` entry: an effect that is not one of

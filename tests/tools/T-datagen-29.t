@@ -28,6 +28,12 @@
 #                CPC_SCREEN_POSITION LEFT is 0 (LEFT=1 fails with file and
 #                line; TOP=1 goes to features.h), and an area's RIGHT is
 #                0..19 (20 fails)
+#   -imask       CPC_MODE 0_IMASK (#432): features.h defines CPC_MODE_0_IMASK
+#                and no other mode, and the palette of 0; BTiles and glyphs
+#                as in 0; graph-only sprites: 8 blank pre-rows, then each
+#                byte column's 8 lines and 8 blank lines, one graph byte a
+#                line, MASKCOLOR and pen 0 pixels both 0 (transparent); and
+#                the rules of 0: CPC art only, 16 colours, 20 columns
 
 use strict;
 use warnings;
@@ -84,14 +90,15 @@ my @hero_pens = (
     [ undef, 2, 5, 5, 5, 5, 2, undef ], [ undef, undef, 2, 2, 2, 2, undef, undef ],
 );
 
-# a CPC_MODE 0 game, the GAME_CONFIG lines @lines added; its art in
-# png/art.png: Block's left (from $opt{block}, pens of $opt{pal}), Hero's
-# right; $opt{no_block}, $opt{no_hero}: without that patch
+# a CPC_MODE 0 game ($opt{mode}: that CPC_MODE), the GAME_CONFIG lines
+# @lines added; its art in png/art.png: Block's left (from $opt{block}, pens
+# of $opt{pal}), Hero's right; $opt{no_block}, $opt{no_hero}: without that
+# patch
 sub m0_game {
     my ( $opt, @lines ) = @_;
     my $pal = $opt->{'pal'} // \@PAL;
     my $t = make_game();
-    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464\n\tGFX_BACKEND\tJSP\n\tCPC_MODE\t0" );
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464\n\tGFX_BACKEND\tJSP\n\tCPC_MODE\t" . ( $opt->{'mode'} // '0' ) );
     edit_file( $t, $GC, qr/RIGHT=30$/m, 'RIGHT=18' );
     add_lines( $t, $GC, 'END_GAME_CONFIG', @lines ) if @lines;
     my $block = $opt->{'block'} // \@block_pens;
@@ -132,6 +139,18 @@ sub m0_sprite {
     foreach my $x ( 0, 2, 4, 6 ) {
         push @b, map { my ( $gr, $m ) = m0_byte( $g->[ $_ ][ $x ], $g->[ $_ ][ $x + 1 ] ); ( $m, $gr ) } 0 .. 7;
         push @b, ( 0xff, 0 ) x 8;
+    }
+    return \@b;
+}
+
+# a 1x1 graph-only sprite frame (CPC_MODE 0_IMASK): pen 0 and transparent
+# pixels are both 0
+sub m0_sprite_imask {
+    my $g = shift;
+    my @b = ( 0 ) x 8;
+    foreach my $x ( 0, 2, 4, 6 ) {
+        push @b, map { ( m0_byte( $g->[ $_ ][ $x ], $g->[ $_ ][ $x + 1 ] ) )[0] } 0 .. 7;
+        push @b, ( 0 ) x 8;
     }
     return \@b;
 }
@@ -213,7 +232,7 @@ sub palette {
     run_bad( "$name (16 colours, CPC_MODE 1)", $t,
         qr{CPC_PALETTE: build/game_data/game_config/Game\.gdata, line 5: CPC_MODE 1 needs 4 colours, CPC_PALETTE gives 16} );
     run_bad( "$name (5 colours)", m0_game( {}, 'CPC_PALETTE 0,13,1,2,3' ),
-        qr{CPC_PALETTE: build/game_data/game_config/Game\.gdata, line \d+: CPC_PALETTE must be 4 CPC firmware colours 0\.\.26 \(16 in CPC_MODE 0\)} );
+        qr{CPC_PALETTE: build/game_data/game_config/Game\.gdata, line \d+: CPC_PALETTE must be 4 CPC firmware colours 0\.\.26 \(16 in CPC_MODE 0 and 0_IMASK\)} );
 }
 
 {
@@ -240,6 +259,33 @@ sub palette {
     edit_file( $t, $GC, qr/RIGHT=18$/m, 'RIGHT=19' );
     run_ok( "$name (GAME_AREA RIGHT=19)", $t );
     $t = m0_game( {}, $PALETTE );
+    edit_file( $t, $GC, qr/RIGHT=18$/m, 'RIGHT=20' );
+    run_bad( "$name (GAME_AREA RIGHT=20)", $t,
+        qr{GAME_AREA: build/game_data/game_config/Game\.gdata, line \d+: RIGHT=20 does not fit on the CPC screen: with CPC_SCREEN_POSITION TOP=0 LEFT=0, RIGHT must be 0\.\.19} );
+}
+
+{
+    my $name = 'T-datagen-29-imask';
+    my $I = { mode => '0_IMASK' };
+    my $t = m0_game( $I, $PALETTE, 'CUSTOM_CHARSET FILE=game_data/chars.bin RANGE=65-65' );
+    my @glyph = ( 0xff, 0x81, 0xbd, 0xa5, 0xa5, 0xbd, 0x81, 0xff );
+    write_file( $t, 'chars.bin', pack( 'C*', ( 0 ) x ( 33 * 8 ), @glyph ) );
+    my $r = run_ok( $name, $t );
+    is_deeply( [ grep { /^CPC_MODE_/ } @{ features( $r ) } ], [ 'CPC_MODE_0_IMASK' ], "$name: features.h defines CPC_MODE_0_IMASK and no other mode" );
+    is_deeply( [ palette( $r ) ], [ join( ',', @PAL ), 1, 0 ], "$name: the 16 colours of CPC_PALETTE; text pen 1 (white) on 0 (black)" );
+    is_deeply( btile_bytes( $r ), m0_tile( \@block_pens ), "$name: Block in its 16 pens, as in CPC_MODE 0" );
+    is_deeply( sprite_bytes( $r ), m0_sprite_imask( \@hero_pens ), "$name: Hero graph-only, pens 2, 5 and 11; pen 0 and magenta both 0" );
+    my ( undef, $ink, $pap ) = palette( $r );
+    my @g = map { my $b = $_; [ map { ( $b >> ( 7 - $_ ) ) & 1 ? $ink : $pap } 0 .. 7 ] } @glyph;
+    is_deeply( array( $r, qr/custom_charset\[/ ), m0_tile( \@g ), "$name: 32-byte glyph 'A' in the text pens, as in CPC_MODE 0" );
+
+    run_bad( "$name (sprite without CPC_PNG_DATA)", m0_game( { %$I, no_hero => 1 }, $PALETTE ),
+        qr{Sprite 'Hero': CPC_MODE 0_IMASK draws CPC art only, and it has none: give it CPC_PNG_DATA} );
+    run_bad( "$name (4 colours)", m0_game( $I, 'CPC_PALETTE 0,13,1,2' ),
+        qr{CPC_PALETTE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE 0_IMASK needs 16 colours, CPC_PALETTE gives 4} );
+    run_bad( "$name (LEFT=1)", m0_game( $I, $PALETTE, 'CPC_SCREEN_POSITION LEFT=1' ),
+        qr{CPC_SCREEN_POSITION: build/game_data/game_config/Game\.gdata, line \d+: LEFT must be 0\.\.0\n} );
+    $t = m0_game( $I, $PALETTE );
     edit_file( $t, $GC, qr/RIGHT=18$/m, 'RIGHT=20' );
     run_bad( "$name (GAME_AREA RIGHT=20)", $t,
         qr{GAME_AREA: build/game_data/game_config/Game\.gdata, line \d+: RIGHT=20 does not fit on the CPC screen: with CPC_SCREEN_POSITION TOP=0 LEFT=0, RIGHT must be 0\.\.19} );
