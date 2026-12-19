@@ -19,7 +19,9 @@
 ;;      -DBOOT_NO_RESTART it does not, and turns the cassette messages off
 ;;      instead, so that the files after it load with no "Press PLAY then
 ;;      any key:": the GAME of the tape (#380), whose CAS calls already read
-;;      the tape;
+;;      the tape, and the MAIN that the loading screen stage runs (#381,
+;;      engine/loader-cpc/loadscreen.asm), which has restarted the firmware
+;;      itself and shows the screen this must not clear;
 ;;   1. loads each bank file GAME.B<n> (an AMSDOS file, load address 0x4000)
 ;;      straight into RAM bank n, paged at 0x4000 (gate array RAM
 ;;      configuration 0xC0+n) while the firmware reads it, as z88dk's own
@@ -56,7 +58,7 @@
 	defc	GA_PORT		= 0x7F		; gate array (B of the out)
 
 IFDEF BOOT_NO_RESTART
-	;; the CAS calls already read the tape
+	;; the CAS calls already read the tape, or the disc
 	ld	a,1
 	call	CAS_NOISY
 ELSE

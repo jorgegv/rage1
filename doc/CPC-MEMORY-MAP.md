@@ -43,7 +43,10 @@ Map F2 of `doc/MULTIPLATFORM-PLAN.md` §5.1, the default since #367: map F1
 and a 6128 (checked in Caprice32, #367). `RUN"` loads it from the tape
 too, at `0x0200` and at `0x1200` (map F1), on a CPC 464 without a disc
 drive (checked in Caprice32, tier C `C-minimal_jsp-cpc464-boottape` and
-`-f1tape`, #380). `make ... CPC_CRT_ORG_CODE=0x1200`
+`-f1tape`, #380). A game with a loading screen (#381) starts with the
+loading screen stage, loaded at `loadscreen_org` (`0x0040`), which loads
+the program; the build checks that the stage ends at or below the code
+origin. `make ... CPC_CRT_ORG_CODE=0x1200`
 builds map F1, the same map with the program from `0x1200`; tier C keeps
 it tested (`C-minimal_jsp-cpc464-f1`). With JSP v0.4.0 (#369). Its
 numbers are in `etc/rage1-config.yml`, `memory_map.cpc-flat`, except the
@@ -233,7 +236,12 @@ boot. The tape (`game.cdt`, #380) has the same files, with `GAME`
 assembled without the firmware restart at its start (`BOOT_NO_RESTART`:
 the restart brings AMSDOS back, which reads the disc), and with the
 cassette messages off, so the bank files load with no "Press PLAY then
-any key:". A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
+any key:". A game with a loading screen (#381): `GAME` is the loading
+screen stage, at `loadscreen_org` (`0x0040`, it must end at or below
+`boot_org`); it shows the screen at `0xC000` and loads the boot stage, the
+file `MAIN`, built with `BOOT_NO_RESTART` (the firmware restart would
+clear the screen), at `boot_org`. The program moved up overwrites the
+loading screen once everything is loaded. A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
 also loads the SUB files after the bank files, and runs the SUBs after it
 switches the firmware off, before it moves the program up, on a stack that
 grows down from `boot_org`.

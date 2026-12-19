@@ -146,6 +146,11 @@ memory_map:
     crt_org_code:               0x0200
     stack_size:                 256
     load_limit:                 0xA6FC
+    ## a game with a LOADING_SCREEN (#381): the loading screen stage
+    ## (engine/loader-cpc/loadscreen.asm), the disc and tape file GAME, is
+    ## loaded here, below the program, and loads the program; the build
+    ## checks that it ends at or below crt_org_code
+    loadscreen_org:             0x0040
   ## cpc-banked (cpc6128): map S of doc/MULTIPLATFORM-PLAN.md section 5.2
   ## (#406, #408, #412), read by Makefile-cpc-banked:
   ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler;
@@ -182,6 +187,11 @@ memory_map:
     stack_size:                 192
     boot_org:                   0x0200
     load_limit:                 0xA6FC
+    ## a game with a LOADING_SCREEN (#381): the loading screen stage, the
+    ## disc and tape file GAME, is loaded here, below the boot stage, and
+    ## loads the boot stage (the file MAIN); the build checks that it ends
+    ## at or below boot_org
+    loadscreen_org:             0x0040
     ## datasets: compressed in their bank, read at dataset_load_base (the
     ## window) and decompressed to banked_dataset_base.  The buffer starts
     ## at 0x0100, not 0x0040: JSP's jsp_tile_put() takes a tile below 0x100
