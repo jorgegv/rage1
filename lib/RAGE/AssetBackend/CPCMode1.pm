@@ -13,6 +13,8 @@ package RAGE::AssetBackend::CPCMode1;
 ## RAGE::AssetBackend::CPCMode1 — Amstrad CPC mode-1 asset-generation backend
 ## (Task 5).  Produces JSP-CPC mode-1 (2bpp, 16 bytes/cell) sprite frame bytes
 ## from a sprite's ASCII PIXELS/MASK, using the RAGE::CPCGfx packing core
+## (with mode => 0, CPC_MODE 0, #431: mode 0, 4bpp, 32 bytes/cell, from the
+## CPC PNG art only)
 ## (copied/adapted from JSP's gfxgen.pl --platform cpc).  Byte format kept
 ## JSP-compatible: tests/tools/T-cpcgfx-01.t.
 ##
@@ -54,6 +56,7 @@ sub btile_cell_bytes {
     my $mode   = $self->{'mode'};
     my $colours = $self->{'colours'};
     my $cellbytes = $self->bytes_per_cell();
+    _check_mode0_art( $tile, 'BTile' ) if $mode == 0 and $colours;
     _check_cpc_png( $tile, 'BTile' ) if $colours and $tile->{'cpc_png'};
     my @pixel_bytes;
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
@@ -74,12 +77,22 @@ sub btile_cell_bytes {
         } else {
             ( $pen, $transp ) = RAGE::CPCGfx::grids_from_ascii( \@pix, undef );
         }
-        my $bytes = RAGE::CPCGfx::tile_bytes( $pen, $transp, $cols, $rows, $mode );
+        my $bytes = RAGE::CPCGfx::tile_bytes( RAGE::CPCGfx::hw_pen_grid( $pen, $mode ), $transp, $cols, $rows, $mode );
         foreach my $c ( 0 .. ( $rows * $cols - 1 ) ) {
             push @pixel_bytes, [ @{ $bytes }[ ( $c * $cellbytes ) .. ( ( $c + 1 ) * $cellbytes - 1 ) ] ];
         }
     }
     return \@pixel_bytes;
+}
+
+# CPC_MODE 0 (#431) draws CPC PNG art only: the ZX 1 bpp art (PIXELS, MASK,
+# ATTR) has 2 colours a cell, and nothing says which of the 16 pens.  Checked
+# with the game's colours, as datagen gives them; without them, the 2-colour
+# mode 0 packing stays (T-cpcgfx-01 compares it with JSP's tool)
+sub _check_mode0_art {
+    my ( $obj, $what ) = @_;
+    $obj->{'cpc_png'} or
+        die sprintf( "%s '%s': CPC_MODE 0 draws CPC art only, and it has none: give it CPC_PNG_DATA\n", $what, $obj->{'name'} );
 }
 
 # CPC PNG art (#354) must cover the whole BTile or sprite, all its frames:
@@ -114,6 +127,7 @@ sub sprite_frame_data {
     my $frames = $sprite->{'frames'};
     my $mode   = $self->{'mode'};
     my $colours = $self->{'colours'};
+    _check_mode0_art( $sprite, 'Sprite' ) if $mode == 0 and $colours;
     _check_cpc_png( $sprite, 'Sprite' ) if $colours and $sprite->{'cpc_png'};
 
     my $imask = ( ( $self->{'cpc_mode'} // '' ) eq '1_IMASK' );
@@ -150,7 +164,7 @@ sub sprite_frame_data {
             }
         }
         my $bytes = RAGE::CPCGfx::sprite_frame_bytes(
-            $pen, $transp, $cols, $rows, $mode,
+            RAGE::CPCGfx::hw_pen_grid( $pen, $mode ), $transp, $cols, $rows, $mode,
             mask => !$imask, extra_top => 1, extra_bottom => 1 );
         push @frame_offsets, scalar( @data ) + $pre_bytes;   # point past pre-rows
         push @data, @$bytes;

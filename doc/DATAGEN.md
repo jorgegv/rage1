@@ -100,9 +100,10 @@ END_BTILE
   vertical mirroring as expected.  `PNG_ROTATE=n` rotates the PNG by `90*n`
   degrees counter-clockwise.  The previous `XPOS`, `YPOS`, `WIDTH`, `HEIGHT`
   values are relative to the transformed PNG.
-* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1` on the Amstrad CPC)
-  art for the CPC in up to 4 colours per cell, which replaces the BTile's
-  pixels and attributes in that mode. Arguments `FILE`, `XPOS`, `YPOS`,
+* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1` and `0` on the
+  Amstrad CPC; mandatory in `CPC_MODE 0`, #431) art for the CPC in up to 4
+  colours per cell (16 in `CPC_MODE 0`), which replaces the BTile's pixels
+  and attributes in that mode. Arguments `FILE`, `XPOS`, `YPOS`,
   `WIDTH`, `HEIGHT`, all mandatory, as in `PNG_DATA` (no transformations).
   The art must cover the whole BTile with all its frames: `COLS * 8` pixels
   wide and `ROWS * 8 * FRAMES` lines; several `CPC_PNG_DATA` lines are
@@ -111,10 +112,10 @@ END_BTILE
   a warning. Each pixel is drawn in the pen of its colour, which must be in
   the palette (see `CPC_PALETTE`): a colour that is not is an error, never
   drawn in a near pen. Without `CPC_PALETTE`, datagen's palette has room
-  for 2 colours besides `DEFAULT_BG_ATTR`'s, the ones used most in the
-  game: give a `CPC_PALETTE` when the art needs others. ZX builds and
-  `CPC_MODE 1_MONO` ignore it, so it usually goes in a `PATCH_BTILE` of the
-  CPC overlay:
+  for 2 colours besides `DEFAULT_BG_ATTR`'s (14 in `CPC_MODE 0`), the ones
+  used most in the game: give a `CPC_PALETTE` when the art needs others.
+  ZX builds and `CPC_MODE 1_MONO` and `2` ignore it, so it usually goes in a
+  `PATCH_BTILE` of the CPC overlay:
 
   ```
   // games/<game>/cpc464/game_data/patches/btiles/cpc_art.gdata
@@ -241,9 +242,10 @@ END_SPRITE
 * `PNG_MASK`: analogous to PNG_DATA, but selects sprite mask data instead.
   The new argument MASKCOLOR is used to specify the color that will be used
   as the mask. `HMIRROR` and `VMIRROR` can be used.
-* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1` on the Amstrad CPC)
-  as in BTiles: CPC art in up to 4 colours, which replaces the sprite's
-  `PIXELS` and `MASK` in that mode. Arguments `FILE`, `XPOS`, `YPOS`,
+* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1` and `0` on the
+  Amstrad CPC; mandatory in `CPC_MODE 0`, #431) as in BTiles: CPC art in up
+  to 4 colours (16 in `CPC_MODE 0`), which replaces the sprite's `PIXELS`
+  and `MASK` in that mode. Arguments `FILE`, `XPOS`, `YPOS`,
   `WIDTH`, `HEIGHT` and `MASKCOLOR`, all mandatory: the pixels of colour
   `MASKCOLOR` (`RRGGBB` in hex, the same in all the lines of a sprite) are
   transparent. `COLS * 8` pixels wide and `ROWS * 8 * FRAMES` lines in
@@ -806,21 +808,39 @@ END_GAME_CONFIG
   (`doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
   leave the dataset buffer `0x0100-0x2065`. `games/minimal_jsp_cpc_mode2`
   uses it.
+  * `0`: mode 0, 160x200 pixels in 16 colours, 20x25 cells (#431). Pens 0
+  to 15 of the palette (`CPC_PALETTE`). It draws CPC art only: every BTile
+  and sprite needs `CPC_PNG_DATA`, and datagen stops, naming the first
+  BTile or sprite without it (the ZX `PIXELS`, `MASK` and `ATTR` are still
+  read and checked, but not drawn). Each pixel of the art is drawn in the
+  pen of its colour, 4 bits a pixel: 32 bytes a cell, twice the memory of
+  `1`, and so does the font, in `DEFAULT_BG_ATTR`'s ink on its paper as in
+  `1` (`CPC_COLOR_MAP` applies to them). A mode 0 pixel is twice as wide as
+  it is tall. The 20 columns are fewer than a ZX screen's 32, so a ZX map
+  does not fit: the game's map, areas and positions are its own, 20
+  columns wide at most, and a game shared with the ZX gives the CPC ones
+  in its CPC overlay (its `map/` files and `GAME_CONFIG` replaced there).
+  `CPC_SCREEN_POSITION` can move the game down one row, not right.
+  `games/minimal_jsp_cpc_mode0` uses it.
 
-* `CPC_PALETTE`: (optional, `CPC_MODE 1` only) the CPC firmware colours
-  (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.
-  `CPC_PALETTE 0,20,6,24`. Pen 0 is the background: the cells nothing is
-  drawn on, and the clear pixels of sprites. Without it, datagen chooses
-  the palette: pen 0 the paper and pen 1 the ink of `DEFAULT_BG_ATTR`, and
-  pens 2 and 3 the other CPC colours used in most 8x8 cells of the
+* `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0` only) the CPC firmware
+  colours (0 to 26) of pens 0 to 3, 4 numbers separated by commas, e.g.
+  `CPC_PALETTE 0,20,6,24`; in `CPC_MODE 0` (#431) the 16 of pens 0 to 15.
+  Pen 0 is the background: the cells nothing is drawn on, and the clear
+  pixels of sprites. Without it, datagen chooses the palette: pen 0 the
+  paper and pen 1 the ink of `DEFAULT_BG_ATTR`, and pens 2 and 3 (2 to 15
+  in `CPC_MODE 0`) the other CPC colours used in most 8x8 cells of the
   BTiles and sprites (ink and paper of each BTile cell, the colour of each
   sprite, the colours of `CPC_PNG_DATA` art); a pen left over repeats pen
   0. The palette datagen chose is in a comment in `features.h`. A palette
-  whose 4 pens are all the same colour gets a warning. Ignored by
-  `CPC_MODE 1_MONO` and on ZX.
+  whose pens are all the same colour gets a warning. Other than 4 or 16
+  numbers fails where it is read; 16 in `CPC_MODE 1` or 4 in `CPC_MODE 0`
+  fails, naming the `.gdata` file and line, wherever `CPC_MODE` is in the
+  game config. Ignored by `CPC_MODE 1_MONO` and `2` and on ZX.
 
 * `BEGIN_CPC_COLOR_MAP` ... `END_CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
-  only) which CPC firmware colour (0 to 26) a ZX colour becomes, one line
+  and `0` only; in `0` it decides only the colours of text, the art being
+  CPC colours) which CPC firmware colour (0 to 26) a ZX colour becomes, one line
   per colour: `<COLOUR> FW=<n>`, where `<COLOUR>` is `BLACK`, `BLUE`,
   `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` or `WHITE`, or one of them
   with `BRIGHT_` before it for the colour with `BRIGHT` (e.g.
@@ -845,16 +865,19 @@ END_GAME_CONFIG
 
 * `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
   cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode
-  1 and 80x25 in mode 2 (`CPC_MODE 2`). Arguments, both optional, default 0:
+  1, 80x25 in mode 2 (`CPC_MODE 2`) and 20x25 in mode 0 (`CPC_MODE 0`).
+  Arguments, both optional, default 0:
   * `TOP`: the CPC screen row of the game's row 0, 0 or 1
   * `LEFT`: the CPC screen column of the game's column 0, 0 to 8 (4
-  centres a 32-column game); in `CPC_MODE 2` 0 to 48 (24 centres it, #430)
+  centres a 32-column game); in `CPC_MODE 2` 0 to 48 (24 centres it, #430);
+  in `CPC_MODE 0` only 0: its 20 columns are fewer than 32, so the game is
+  as wide as the screen (#431)
 
   All the game's positions (areas, BTiles, sprites, hotzones...) count from
   that cell, and the rest of the CPC screen up and left of it stays blank.
   The game can use the cells right and below its 32x24, up to the CPC
-  screen's edge: `40 - LEFT` columns (`80 - LEFT` in mode 2) and `25 - TOP`
-  rows. The default is the top left corner. A ZX build ignores it. A value
+  screen's edge: `40 - LEFT` columns (`80 - LEFT` in mode 2, 20 in mode 0)
+  and `25 - TOP` rows. The default is the top left corner. A ZX build ignores it. A value
   out of range, not a number or an unknown argument fails, naming the
   `.gdata` file and line; the range is checked against the game's
   `CPC_MODE` wherever that is in the game config.
@@ -862,7 +885,7 @@ END_GAME_CONFIG
   On a CPC platform datagen checks that every `*_AREA` (`GAME_AREA`,
   `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA`, `TITLE_AREA`) fits there:
   its `TOP` and `BOTTOM` must be `0` to `24 - TOP` and its `LEFT` and
-  `RIGHT` `0` to `39 - LEFT` (`79 - LEFT` in mode 2), with `TOP` and `LEFT` those of
+  `RIGHT` `0` to `39 - LEFT` (`79 - LEFT` in mode 2, `19` in mode 0), with `TOP` and `LEFT` those of
   `CPC_SCREEN_POSITION` (0 when not given), wherever it is in the game
   config. An area that does not fit, or a value not given or not a number,
   fails, naming the area, its `.gdata` file and line, and the limit. With
@@ -1258,7 +1281,7 @@ Dispatch keys:
 | Platform pattern | Behaviour |
 | --- | --- |
 | `/^zx/`  | Routes to the matching `RAGE::PNGFileUtils` sub (current ZX 48 / ZX 128 behaviour). |
-| `/^cpc/` | `CPC_MODE 1_MONO`, `1`, `1_IMASK` and `2`: the same route as ZX, the ZX pixels and attributes; in `1` and `1_IMASK`, `RAGE::AssetBackend` packs them later in the pens of their colours. (`CPC_PNG_DATA` art does not go through this seam.) |
+| `/^cpc/` | `CPC_MODE 1_MONO`, `1`, `1_IMASK`, `2` and `0`: the same route as ZX, the ZX pixels and attributes; in `1` and `1_IMASK`, `RAGE::AssetBackend` packs them later in the pens of their colours; `0` does not draw them (`CPC_PNG_DATA` only). (`CPC_PNG_DATA` art does not go through this seam.) |
 | default  | Hard error: `die "Unknown platform '<name>' in dispatch_png_asset_handling"`. |
 
 Architectural convention (R10, 2026-06-06): **CPC asset conversion is

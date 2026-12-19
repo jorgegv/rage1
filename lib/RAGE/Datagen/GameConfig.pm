@@ -39,7 +39,7 @@ use warnings;
 use utf8;
 
 use RAGE::Datagen::BuildFeatures qw( get_gfx_backend add_build_feature is_build_feature_enabled );
-use RAGE::Datagen::CpcColours qw( cpc_mode1 cpc_colours );
+use RAGE::Datagen::CpcColours qw( cpc_pens cpc_colours );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
@@ -343,11 +343,12 @@ EOF_BLDCFG1
         close CHAR_DATA;
         my @bytes = unpack( 'C*', $data );
         my $glyph_bytes = 8;
-        # CPC_MODE 1 (#353): 16-byte mode 1 glyphs, in the text pens
-        if ( cpc_mode1( $ctx ) ) {
+        # CPC_MODE 1 (#353): 16-byte mode 1 glyphs, in the text pens; 32-byte
+        # mode 0 glyphs in CPC_MODE 0 (#431)
+        if ( cpc_pens( $ctx ) ) {
             my $c = cpc_colours( $ctx );
             @bytes = map { $c->glyph_bytes( @bytes[ $_ * 8 .. $_ * 8 + 7 ] ) } 0 .. ( $char_max - $char_min );
-            $glyph_bytes = 16;
+            $glyph_bytes = ( cpc_pens( $ctx ) == 16 ) ? 32 : 16;
         }
         push @{ $ctx->{c_game_data_lines} }, "\n// custom charset binary data\n";
         push @{ $ctx->{c_game_data_lines} }, sprintf( "// first char: %d ('%c'), last char: %d ('%c')\n", $char_min, $char_min, $char_max, $char_max );
@@ -421,12 +422,14 @@ EOF_FEATURES1
     }
 
     # CPC_MODE 1 (#352, #353): the palette, gate array inks of pens 0..3,
-    # set by gfx_init; and the pens of text, for the glyphs it expands
-    if ( cpc_mode1( $ctx ) ) {
+    # set by gfx_init; and the pens of text, for the glyphs it expands.
+    # CPC_MODE 0 (#431): the same for pens 0..15
+    if ( cpc_pens( $ctx ) ) {
         my $c = cpc_colours( $ctx );
         my ( $ip, $pp ) = $c->text_pens();
         push @{ $ctx->{h_build_features_lines} },
-            sprintf( "\n// CPC_MODE 1 palette: firmware colours %s\n#define CPC_PALETTE_INKS\t%s\n#define CPC_TEXT_INK_PEN\t%d\n#define CPC_TEXT_PAPER_PEN\t%d\n",
+            sprintf( "\n// CPC_MODE %d palette: firmware colours %s\n#define CPC_PALETTE_INKS\t%s\n#define CPC_TEXT_INK_PEN\t%d\n#define CPC_TEXT_PAPER_PEN\t%d\n",
+                ( cpc_pens( $ctx ) == 16 ) ? 0 : 1,
                 join( ',', $c->palette() ), join( ',', map { sprintf( '0x%02x', $_ ) } $c->palette_hw_inks() ), $ip, $pp );
     }
 

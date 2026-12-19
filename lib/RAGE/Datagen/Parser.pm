@@ -1050,14 +1050,18 @@ sub read_input_data {
                     next;
                 }
                 # CPC_PALETTE (#352): the 4 CPC firmware colours (0..26) of
-                # pens 0..3 in CPC_MODE 1, comma-separated; ignored by
-                # CPC_MODE 1_MONO and on ZX builds
+                # pens 0..3 in CPC_MODE 1, or the 16 of pens 0..15 in
+                # CPC_MODE 0 (#431), comma-separated; ignored by CPC_MODE
+                # 1_MONO and 2 and on ZX builds.  The count is checked
+                # against the mode once CPC_MODE is known, which may come
+                # later (Validate.pm, check_game_config_is_valid)
                 if ( $line =~ /^CPC_PALETTE\s+([\d,\s]+)$/ ) {
                     ( my $pal = $1 ) =~ s/\s+//g;   # strip whitespace
                     my @fw = split( /,/, $pal, -1 );
-                    ( scalar( @fw ) == 4 and not grep { !/^\d+$/ or $_ > 26 } @fw ) or
-                        die "CPC_PALETTE: $file, line $current_line: CPC_PALETTE must be 4 CPC firmware colours 0..26, separated by commas\n";
+                    ( ( scalar( @fw ) == 4 or scalar( @fw ) == 16 ) and not grep { !/^\d+$/ or $_ > 26 } @fw ) or
+                        die "CPC_PALETTE: $file, line $current_line: CPC_PALETTE must be 4 CPC firmware colours 0..26 (16 in CPC_MODE 0), separated by commas\n";
                     $ctx->{game_config}->{'cpc_palette'} = join( ',', map { $_ + 0 } @fw );
+                    $ctx->{cpc_palette_location} = "$file, line $current_line";
                     next;
                 }
                 # CPC_MODE (#342): the CPC video mode the game is built in,
@@ -1067,11 +1071,12 @@ sub read_input_data {
                 # the ZX 1 bpp cells; 1: mode 1 in 4 colours (#352); 1_IMASK:
                 # 1 with graph-only sprites, pen 0 transparent (#399); 2:
                 # mode 2, 80x25 cells in two colours, the ZX 1 bpp cells as
-                # they are (#430)
+                # they are (#430); 0: mode 0, 20x25 cells in 16 colours,
+                # CPC art only (CPC_PNG_DATA, #431)
                 if ( $line =~ /^CPC_MODE\s+(\w+)$/ ) {
                     my $mode = uc( $1 );
-                    if ( $mode ne '1_MONO' and $mode ne '1' and $mode ne '1_IMASK' and $mode ne '2' ) {
-                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO, 1, 1_IMASK or 2\n";
+                    if ( $mode ne '1_MONO' and $mode ne '1' and $mode ne '1_IMASK' and $mode ne '2' and $mode ne '0' ) {
+                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO, 1, 1_IMASK, 2 or 0\n";
                     }
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
@@ -1080,7 +1085,8 @@ sub read_input_data {
                 # where the game's row 0, column 0 goes: TOP and LEFT, both
                 # optional, default 0; ignored on ZX.  The 32x24 ZX screen
                 # must fit in the mode's cells: TOP 0..1, LEFT 0..8 (40x25,
-                # mode 1) or 0..48 (80x25, mode 2, #430).  The values are
+                # mode 1) or 0..48 (80x25, mode 2, #430); in mode 0 (20x25,
+                # #431) the game is as wide as the screen: LEFT 0.  The values are
                 # checked once CPC_MODE is known, which may come later
                 # (Validate.pm, check_game_config_is_valid)
                 if ( $line =~ /^CPC_SCREEN_POSITION\s+(\w.*)$/ ) {

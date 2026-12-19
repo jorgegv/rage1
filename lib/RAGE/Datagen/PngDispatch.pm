@@ -48,9 +48,9 @@ use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 #
 # Dispatch keys:
 #   /^zx/   — route to existing RAGE::PNGFileUtils:: subs.
-#   /^cpc/  — CPC_MODE 1_MONO, 1, 1_IMASK (#399) and 2 (#430), the only
-#             modes datagen accepts: the ZX route; FULL-COLOR unsupported
-#             (die) since R10.
+#   /^cpc/  — CPC_MODE 1_MONO, 1, 1_IMASK (#399), 2 (#430) and 0 (#431),
+#             the only modes datagen accepts: the ZX route; FULL-COLOR
+#             unsupported (die) since R10.
 #   default — die: "Unknown platform '<name>'".
 sub dispatch_png_asset_handling {
     my ( $ctx, $platform, $fn, @args ) = @_;
@@ -64,10 +64,11 @@ sub dispatch_png_asset_handling {
     # assets take the ZX route.  CPC_MODE 1 (#352) takes it too: the ZX
     # pixels and attributes are packed in the pens of their colours later,
     # by the mode 1 asset backend.  CPC_MODE 2 (#430) draws the ZX 1 bpp
-    # cells as they are.  The mode is read here while the .gdata files are
-    # parsed, maybe before an overlay sets it: every mode routes the same
-    # way, so that does not matter
-    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^(1(_MONO|_IMASK)?|2)$/ ) ) {
+    # cells as they are.  CPC_MODE 0 (#431) draws CPC art only, so the ZX
+    # art read here is not drawn.  The mode is read here while the .gdata
+    # files are parsed, maybe before an overlay sets it: every mode routes
+    # the same way, so that does not matter
+    if ( $platform =~ /^zx/ or ( $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^(1(_MONO|_IMASK)?|2|0)$/ ) ) {
         # ZX branch: thin pass-through to the PNG-utility subs
         # provided by RAGE::PNGFileUtils.  Note the module declares
         # no `package` of its own, so its subs are installed into

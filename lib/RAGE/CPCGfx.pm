@@ -69,6 +69,19 @@ sub cell_bytes {
     return ( $g, $m );
 }
 
+# A pen grid ($pen->[y][x], undef kept) for cell_bytes and the packers
+# below, so that the gate array shows each pixel in its pen.  In mode 0 the
+# gate array reads a pixel's pen bit 1 from bit (3-cp) of the byte and bit 2
+# from bit (5-cp), but cell_bytes, as gfxgen.pl, puts pen bit q at bit
+# (7-cp)-2q: bit 1 at (5-cp) and bit 2 at (3-cp).  So in mode 0 each pen goes
+# with its bits 1 and 2 swapped (#431); in mode 1 the grid is returned as it
+# is (pen bit q at (7-cp)-4q is the gate array's own order).
+sub hw_pen_grid {
+    my ( $pen, $mode ) = @_;
+    return $pen if $mode != 0;
+    return [ map { [ map { defined( $_ ) ? ( ( $_ & 9 ) | ( ( $_ & 2 ) << 1 ) | ( ( $_ & 4 ) >> 1 ) ) : undef } @$_ ] } @$pen ];
+}
+
 # Build (\@pen, \@transp) grids from datagen-style ASCII rows.
 #   $pixels = arrayref of row strings; a '#'/'1' pixel -> pen 1, else pen 0.
 #   $mask   = arrayref of row strings (optional); a '#'/'1' pixel -> transparent.
