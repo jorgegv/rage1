@@ -1,0 +1,3 @@
+	// Vortex2: the song of games/minimal_vortex2_cpc
+	TRACKER		TYPE=vortex2 IN_GAME_SONG=game_song
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/music1.pt3

@@ -203,9 +203,17 @@ void tracker_specific_rewind( void ) {
 }
 
 void tracker_specific_do_periodic_tasks( void ) {
-    // must be called with ints disabled!
-    // if called from ISR, no need for EI/DI pair!
+    // #421: the player uses SP as a data pointer (ld sp,hl / pop) while it
+    // reads the song.  The CPC runs the 50 Hz tick, which calls this, with
+    // interrupts enabled, and a 300 Hz interrupt taken there would push its
+    // return address into the song or the player tables.  So the play call
+    // runs with interrupts disabled.  PSG_EI() puts them back: by the nesting
+    // level on cpc-flat; with a plain ei on cpc-banked, where the only
+    // caller, the 50 Hz tick (through its trampoline), has them enabled.
+    // The player itself is left as it is (#398 replaces it with z88dk's).
+    PSG_DI();
     ply_akg_play();
+    PSG_EI();
 }
 
 #ifdef BUILD_FEATURE_AUDIO_SFX_TRACKER

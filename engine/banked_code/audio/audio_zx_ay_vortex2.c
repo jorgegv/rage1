@@ -72,7 +72,16 @@ void tracker_specific_rewind( void ) {
 }
 
 void tracker_specific_do_periodic_tasks( void ) {
+    // #421: the player uses SP as a data pointer (ld sp,hl / pop) while it
+    // reads the song, and the CPC runs the 50 Hz tick, which calls this,
+    // with interrupts enabled: an interrupt there would push its return
+    // address into the song.  So on the CPC the play call runs with them
+    // disabled (the only caller, the tick, has them enabled; on cpc-flat the
+    // nesting level puts them back as found).  On ZX the ISR runs with
+    // interrupts disabled, and nothing changes.
+    PSG_SEND_BEGIN();
     ay_vt2_play();
+    PSG_SEND_END();
 }
 
 // we need to do the following because Vortex is not supported by Z88DK when
