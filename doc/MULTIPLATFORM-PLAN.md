@@ -510,8 +510,8 @@ Exit: per-game speed and size changes recorded, budgets updated.
 
 ### Phase 8: CPC loading and map F3 (owner, 2026-12-16: all three are done, D24)
 
-- [ ] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380)
-- [ ] 8.2 Loading screen on CPC (#381)
+- [x] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380, merged 60878972; cpc464 games with SUBs get no .cdt yet)
+- [x] 8.2 Loading screen on CPC (#381, merged 60878972; LOADING_SCREEN PNG=, mode 1)
 - [ ] 8.3 Memory map F3 (JSP tables packed per mode; the JSP half is done by JSP v0.4.0, #369) (#382)
 
 ## 7. Decisions (owner, 2026-12-15)
