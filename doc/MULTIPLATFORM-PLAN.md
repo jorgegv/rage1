@@ -255,12 +255,12 @@ call is made after `jsp_init()`.
 |---|---|---|---|
 | **F1** | Code from `0x1200` (z88dk default), stack down from `0xA000`, JSP tables `0xA000-0xBFFF`, screen `0xC000` *(since #369 on JSP v0.4.0: stack down from the packed block start, `0xB0B3` in mode 1; the AMSDOS `load_limit` `0xA6FC` bounds the loaded program)* | 36,352 B | Nothing: JSP as shipped. The old branch's map with the JSP block moved from `0x9800` |
 | F2 | F1 with code from `0x0200` | 40,448 B | Check that the firmware loader tolerates it on a 464 (the old branch ran `0x0200` on an emulated 6128 only) |
-| F3 | F2 with the JSP tables packed for the mode in use (mode 1: about 3.8 KB instead of 8 KB) | about 44,700 B | A JSP change: per-mode table packing |
+| F3 | F2 with JSP's tables packed for the mode (JSP v0.4.0, #369: 3,917 B in mode 1/MONO, 4,173 B in 1_IMASK), the stack right below them | 42,236 B loaded image (0x0200 up to `load_limit` 0xA6FC; the 2,231 B above it hold only the stack) | Done: the cpc464 default (#382) |
 
 For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
 `minimal_jsp` is 19,022 B there. 4-colour mode 1 doubles the size of graphics.
 
-Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp has 19,642 B free under F2.)*
+Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp had 19,642 B free under F2. #382: since JSP v0.4.0 every cpc-flat build packs the tables, so F2 = F3, and F1 = F3 with the code from 0x1200; F3 is the cpc464 default. minimal_jsp has 19,106 B free in F3 and 15,010 B in F1. Packing gains 2,044 B, not ~4.2 KB, because of `load_limit`. The cpc464 default_jsp fits only in F3, with 517 B free.)*
 
 Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
 
@@ -512,7 +512,7 @@ Exit: per-game speed and size changes recorded, budgets updated.
 
 - [x] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380, merged 60878972; cpc464 games with SUBs get no .cdt yet)
 - [x] 8.2 Loading screen on CPC (#381, merged 60878972; LOADING_SCREEN PNG=, mode 1)
-- [ ] 8.3 Memory map F3 (JSP tables packed per mode; the JSP half is done by JSP v0.4.0, #369) (#382)
+- [x] 8.3 Memory map F3: the cpc464 default (F2's origin plus JSP v0.4.0's packed tables); the config, map check and `make mem` name it; the check requires the stack top at the packed block start; F3 vs F1 figures in CPC-MEMORY-MAP (#382, merged 55e7ff40)
 
 ## 7. Decisions (owner, 2026-12-15)
 
@@ -545,7 +545,7 @@ Numbers are kept from draft 1.
 | D22 | Mode 1 test game (owner, 2026-12-16) | A new game dir (`games/minimal_jsp_cpc_mode1`, PLATFORM cpc464, CPC_MODE 1, PNG art) with tier B and C coverage, in 3.6; tier C stays required in `make test` (cap32 + Xvfb) |
 | D23 | Interim maps and defaults (owner, 2026-12-16) | cpc-banked keeps JSP's tables at the top of page C with the stack below them until spike 5.1 decides the 128K map; the RAM between `load_limit` and the stack stays stack-only (revisit in phase 7); the mode 1 test game prints a line of text so tier C covers the 4-colour font |
 | D24 | Phase 8 (owner, 2026-12-16) | Not optional: 8.1 tape loading, 8.2 loading screen and 8.3 map F3 are all done in this epic |
-| D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 |
+| D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 (#382: with JSP v0.4.0's packing this default is map F3) |
 | D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it); the test and its crt0 are redesigned in spike 5.1, which must also build in the CI image or with #271 (#383). No longer applies (#426, 2876e2ec): the pinned z88dk 2.4 `:test` image builds `cpc-banked-test` and every cpc6128 game; tier B builds three of them and tier C runs nightly in `test-full` |
 | D27 | Phase 7 optional (owner, 2026-12-18) | Phase 7 is optional and last: after phases 8 and 6 are merged to `main`, a 7.0 analysis (code read in detail, measurements, candidate optimizations with estimated gain and cost) and the owner's manual review of most CPC test games decide whether 7.1-7.7 are done now or left for the future |
 
