@@ -1,0 +1,36 @@
+// games/minimal_jsp as a CPC 464 game in CPC_MODE 0, 20x25 cells in 16
+// colours (#431).  Mode 0 has 160 pixels of 2 to a byte, so the ZX map does
+// not fit: this game has its own, 18 columns wide.  Mode 0 draws CPC art
+// only: the hero, its bullet and the BTiles have CPC_PNG_DATA (game_data/png/;
+// their PIXELS are the ZX art, which mode 0 does not draw).  The Pens BTile
+// shows the 16 pens of the palette left to right, the Wall BTile is an
+// obstacle on the hero's way right, and the screen title (TITLE_AREA, row
+// 22) shows the ROM font in mode 0.  Its cpc6128/ overlay builds it for the
+// CPC 6128 (build-minimal_jsp_cpc_mode0-cpc6128)
+
+BEGIN_GAME_CONFIG
+	NAME		MinimalGame
+	PLATFORM	cpc464
+	CPC_MODE	0
+	// pens 0-15: black, bright cyan, bright red, bright yellow, blue,
+	// bright blue, red, green, bright green, orange, white, bright white,
+	// bright magenta, sky blue, pink, magenta
+	CPC_PALETTE	0,20,6,24,1,2,3,9,18,15,13,26,8,11,16,4
+	GFX_BACKEND	JSP
+	SCREEN		INITIAL=Screen01
+	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK | BRIGHT
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	// the 20 columns of mode 0: the game area is columns 1-18
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=18
+	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=6
+	INVENTORY_AREA	TOP=23 LEFT=12 BOTTOM=23 RIGHT=18
+	TITLE_AREA	TOP=22 LEFT=1 BOTTOM=22 RIGHT=18
+	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+END_GAME_CONFIG
