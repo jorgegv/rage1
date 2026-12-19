@@ -64,8 +64,8 @@ and the game gets:
   automatically.
 
 When this command is finished, run `make build` in the new game directory to
-build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and,
-if `2cdt` made one, `game.cdt`) and `build.log` are left there. `make run`
+build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and
+`game.cdt`) and `build.log` are left there. `make run`
 and `make mem` run the game in FUSE and show its memory report. The build
 itself runs in the game's `rage1` directory, so each game has its own build
 directory.
@@ -313,7 +313,7 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   `vortex2` (Vortex2 music), `sub_bufs_128`, `sub_bufs_cpc` (SUBs at
   the edges, #427), `minimal_jsp` and `minimal_jsp_cpc_mode1` (#434), `minimal_jsp_cpc_mode2` (#430), `minimal_jsp_cpc_mode0` (#431) and `minimal_jsp_cpc_mode0_imask` (#432); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
-  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
+  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt`
   back to the game directory (#390).
 
 ### Toolchain
@@ -322,7 +322,8 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   new library (`-clib=sdcc_iy`) of the ZX builds has no CPC target. The
   z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.4
   (v23854), on a host and, since #417, in the pinned CI image.
-- `2cdt`, optional: without it the build makes no `.cdt` tape image.
+- `2cdt` (from [cpcitor/2cdt](https://github.com/cpcitor/2cdt)), for the
+  `.cdt` tape image: a CPC build fails without it (#443).
 - Caprice32 to run the game. Tier C of the tests (`make test-cpc`) also
   needs Xvfb and xdotool.
 
@@ -337,7 +338,7 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
   switches the firmware off and moves the program to `0x8000`.
 - `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
   the binary). On the CPC 6128 it is `GAME` alone, without the bank files.
-- `game.cdt`: a tape image, only if `2cdt` is installed. On a CPC 464
+- `game.cdt`: a tape image. On a CPC 464
   without a disc drive, `RUN"` (then PLAY on the tape and a key) loads and
   runs the game; on a CPC 664 or 6128, type `|TAPE` first (#380). On the
   CPC 6128 it holds `GAME`, built to read the rest from the tape, then the
