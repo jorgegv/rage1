@@ -176,6 +176,32 @@ sub rule_text {
     is( scalar @alines, 2, 'hex values: action table has two entries' );
 }
 
+# CPC_SET_INK (#433): PEN=BORDER is gate array pen 16; FW= takes a colour
+# name of CPC_COLOR_MAP (any case), which becomes the game's CPC_COLOR_MAP
+# colour, else the default one, also when the map is in a game_config patch,
+# read after the flow rules
+{
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( 'DO CPC_SET_INK PEN=BORDER FW=BRIGHT_RED', 'DO CPC_SET_INK PEN=border FW=0',
+        'DO CPC_SET_INK PEN=1 FW=green', 'DO CPC_SET_INK PEN=3 FW=RED' ) );
+    write_file( $tmp, 'patches/game_config/Map.gdata', "PATCH_GAME_CONFIG\n\tBEGIN_CPC_COLOR_MAP\n\t\tRED FW=15\n\tEND_CPC_COLOR_MAP\nEND_GAME_CONFIG\n" );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'CPC_SET_INK border and names: datagen exits 0' ) or diag( $res->{err} );
+    my $c = slurp( "$res->{gen}/datasets/dataset_0.src/main.c" );
+    my ( $atab ) = $c =~ /^struct flow_rule_action_s flow_rule_actions_00000\[\d+\] = \{\n(.*?)^\};/ms;
+    my @alines = split( /\n/, $atab // '' );
+    my @want = (
+        [ 'PEN=BORDER FW=BRIGHT_RED', '{ .pen = 16, .hw_ink = 0x0c }' ],
+        [ 'PEN=border FW=0', '{ .pen = 16, .hw_ink = 0x14 }' ],
+        [ 'PEN=1 FW=green', '{ .pen = 1, .hw_ink = 0x16 }' ],
+        [ 'PEN=3 FW=RED, CPC_COLOR_MAP RED FW=15 in a patch', '{ .pen = 3, .hw_ink = 0x0e }' ],
+    );
+    is( scalar @alines, scalar @want, 'CPC_SET_INK border and names: one entry per DO' );
+    for my $i ( 0 .. $#want ) {
+        is( $alines[ $i ], "\t{ .type = RULE_ACTION_CPC_SET_INK, .data.cpc_ink = $want[ $i ][1] },", "DO CPC_SET_INK $want[ $i ][0]: table entry" );
+    }
+}
+
 # unknown names: rejected with file and line (D-13, #228), in a screen rule and
 # in a game events rule; the unknown name is on line 4 of the rule file
 my @events = ( 'SCREEN __EVENTS__', 'CHECK GAME_EVENT_HAPPENED 1' );

@@ -143,7 +143,7 @@ struct flow_rule_action_s {
         struct { uint8_t	var_id, value; }	flow_var;	// FLOW_VAR_*
         struct { uint8_t	num_song; }		tracker_song;	// TRACKER_SELECT_SONG
         struct { uint16_t	num_effect; }		tracker_fx;	// TRACKER_PLAY_FX
-        struct { uint8_t	pen, hw_ink; }		cpc_ink;	// CPC_SET_INK (gate array ink number)
+        struct { uint8_t	pen, hw_ink; }		cpc_ink;	// CPC_SET_INK (gate array pen, 16 the border, and ink number)
     } data;
 };
 

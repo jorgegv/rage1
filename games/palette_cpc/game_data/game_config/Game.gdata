@@ -1,8 +1,9 @@
 // The CPC_SET_INK test game (#433): games/minimal_jsp_cpc_mode1 (the CPC
-// 464 game in CPC_MODE 1, 4 colours) with a flow rule that changes two inks
-// when Screen01 is entered (game_data/flow/Palette.gdata): pen 0 from black
-// to blue, pen 2 from bright red to bright green.  Its cpc6128 overlay is
-// the same game for the CPC 6128 (memory map S) (tests/cpc/palette_cpc-*)
+// 464 game in CPC_MODE 1, 4 colours) with flow rules
+// (game_data/flow/Palette.gdata) that, from second 3 of each game, change
+// pens 0 and 2 and the border, and end the game at second 10: the next game
+// starts in the start inks again.  Its cpc6128 overlay is the same game for
+// the CPC 6128 (memory map S) (tests/cpc/palette_cpc-*)
 
 BEGIN_GAME_CONFIG
 	NAME		MinimalGame

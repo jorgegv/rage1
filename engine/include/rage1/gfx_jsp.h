@@ -121,6 +121,8 @@ void gfx_jsp_invalidate( gfx_rect_t *rect ) __z88dk_fastcall;
 #ifdef GFX_JSP_CPC
 #define gfx_set_border(color)               gfx_jsp_cpc_set_border((color))
 void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall;
+// the game's start pens and border again (gfx_jsp.c), for CPC_SET_INK (#433)
+void gfx_jsp_cpc_start_inks( void );
 #else
 #define gfx_set_border(color)               zx_border((color))
 #endif

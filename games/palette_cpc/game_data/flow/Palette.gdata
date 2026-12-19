@@ -1,10 +1,22 @@
-// CPC_SET_INK (#433): on entering Screen01, pen 0 (the background) becomes
-// firmware colour 1 (blue) and pen 2 (the red of the hero and the hearts)
-// firmware colour 18 (bright green); CPC_PALETTE set them to 0 (black)
-// and 6 (bright red)
+// CPC_SET_INK (#433): from second 3 of each game, pen 0 (the background)
+// becomes firmware colour 1 (blue), pen 2 (the red of the hero and the
+// hearts) BRIGHT_GREEN (firmware colour 18) and the border BRIGHT_RED (6);
+// CPC_PALETTE set pens 0 and 2 to 0 (black) and 6 (bright red), gfx_init
+// the border to black
 BEGIN_RULE
 	SCREEN	Screen01
-	WHEN	ENTER_SCREEN
+	WHEN	GAME_LOOP
+	CHECK	GAME_TIME_MORE_THAN 2
 	DO	CPC_SET_INK PEN=0 FW=1
-	DO	CPC_SET_INK PEN=2 FW=18
+	DO	CPC_SET_INK PEN=2 FW=BRIGHT_GREEN
+	DO	CPC_SET_INK PEN=BORDER FW=BRIGHT_RED
+END_RULE
+
+// at second 10 the game ends and the engine sets the start inks back: the
+// next game starts in them, until its own second 3
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	GAME_TIME_MORE_THAN 9
+	DO	END_OF_GAME
 END_RULE

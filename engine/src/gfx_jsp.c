@@ -182,6 +182,34 @@ static const uint8_t _cpc_palette[ 4 ] = { CPC_PALETTE_INKS };
 // the whole CPC screen, in its own cells
 static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
 
+// the game's start pens and border (see gfx_init); CPC_MODE1_MONO reads
+// bg_attr and bright, CPC_MODE1 and 1_IMASK ch, from the caller
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
+#define _CPC_START_INKS() \
+    for ( ch = 0; ch < 4; ch++ ) \
+        cpct_setPALColour( ch, _cpc_palette[ ch ] ); \
+    gfx_set_border( GFX_BLACK )
+#else
+#define _CPC_START_INKS() \
+    cpct_setPALColour( 0, _cpc_ink[ bright + ( ( bg_attr >> 3 ) & 0x07 ) ] ); \
+    cpct_setPALColour( 1, _cpc_ink[ bright + ( bg_attr & 0x07 ) ] ); \
+    gfx_set_border( GFX_BLACK )
+#endif
+
+#ifdef BUILD_FEATURE_FLOW_RULE_ACTION_CPC_SET_INK
+// CPC_SET_INK changes them while a game runs (#433): main() sets them back
+// when each game ends
+void gfx_jsp_cpc_start_inks( void ) {
+#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
+    uint8_t ch;
+#else
+    gfx_attr_t bg_attr = GFX_DEFAULT_BG_ATTR;
+    uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
+#endif
+    _CPC_START_INKS();
+}
+#endif
+
 // Mode 1, and its pens: in CPC_MODE1_MONO the two from the game's default
 // attribute: pen 0 (clear pixels) its paper, pen 1 (set pixels) its ink,
 // BRIGHT for both; in CPC_MODE1 the 4 of the game's palette.  All set
@@ -195,14 +223,7 @@ void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     uint8_t ch;
     (void) bg_char;
     cpct_setVideoMode( 1 );
-#if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
-    for ( ch = 0; ch < 4; ch++ )
-        cpct_setPALColour( ch, _cpc_palette[ ch ] );
-#else
-    cpct_setPALColour( 0, _cpc_ink[ bright + ( ( bg_attr >> 3 ) & 0x07 ) ] );
-    cpct_setPALColour( 1, _cpc_ink[ bright + ( bg_attr & 0x07 ) ] );
-#endif
-    gfx_set_border( GFX_BLACK );
+    _CPC_START_INKS();
     jsp_init( (uint8_t *)_blank_tile, bg_attr );
     _cpc_copy_rom_font( cpct_mode_rom_status );
 #if defined( CPC_MODE1 ) || defined( CPC_MODE1_IMASK )
