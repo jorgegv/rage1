@@ -795,7 +795,9 @@ END_GAME_CONFIG
   implicit mask, `external/jsp/doc/CPC-IMASK-DESIGN.md`): half the sprite
   data of `1`. Pen 0 is transparent in a sprite: its pixels in pen 0, which
   `1` draws in pen 0 where the mask does not keep the background, show the
-  background, and its mask is not used. JSP's 256-byte mask table moves the
+  background, and its mask is not used: datagen warns of them (#441),
+  naming the sprite, the frame, how many and the first one's row and
+  column in the frame (from 0). JSP's 256-byte mask table moves the
   stack top 256 bytes lower. Everything else is as in `1`, and the settings
   of `1` below (`CPC_PALETTE`, `CPC_COLOR_MAP`, `CPC_PNG_DATA`) apply to
   `1_IMASK` too. `games/default_jsp` uses it on the CPC 464, where `1` does
@@ -835,7 +837,8 @@ END_GAME_CONFIG
   * `0_IMASK`: `0`, with sprites that keep only their graphic bytes, as
   `1_IMASK` does for `1` (#432): half the sprite data of `0`. Pen 0 is
   transparent in a sprite: its pixels in pen 0 of the palette show the
-  background, as its `MASKCOLOR` pixels do. JSP's 256-byte mask table
+  background, as its `MASKCOLOR` pixels do, and datagen warns of them as
+  in `1_IMASK` (#441). JSP's 256-byte mask table
   moves the stack top 256 bytes lower (`0xB7CD` on the CPC 464).
   Everything else is as in `0`: 16 pens, CPC art only, 20 columns, and
   `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` as there.

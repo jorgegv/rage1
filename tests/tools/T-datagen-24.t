@@ -35,6 +35,10 @@
 #                pre-rows, each byte column's 8 lines and 8 blank lines
 #   -ignored     ZX, CPC_MODE 1_MONO and 2 (#430) ignore CPC_PALETTE, CPC_COLOR_MAP and
 #                CPC_PNG_DATA: the same output as without them
+#   -imask-pen0  CPC_MODE 1_IMASK (#441): a sprite's opaque pixels in pen 0
+#                (black in the art) warn, naming the sprite, the frame, how
+#                many and the first; none in CPC_MODE 1, nor for the ZX art
+#                of -imask (its MASK clears every pixel PIXELS sets)
 #   -png-only    a BTile and a sprite with CPC_PNG_DATA and no ZX art (#440):
 #                in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK the BTile and sprite
 #                bytes and features.h of the game with the ZX art too, the
@@ -336,6 +340,17 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
         my $diff = gen_diff( $plain->{gen}, $r->{gen} );
         ok( !defined( $diff ), "$name: $what: the same output" ) or diag( $diff );
     }
+}
+
+{
+    my $name = 'T-datagen-24-imask-pen0';
+    my $r = run_ok( $name, png_game( '1_IMASK', undef, $SP ) );
+    like( $r->{err}, qr{^Sprite 'Hero': frame 0: 4 opaque pixels in pen 0, which CPC_MODE 1_IMASK draws transparent \(the first at row 3, column 3\)$}m,
+        "$name: warning" );
+    my $m1 = run_ok( "$name (CPC_MODE 1)", png_game( 1, undef, $SP ) );
+    unlike( $m1->{err}, qr{opaque pixel}, "$name: no warning in CPC_MODE 1" );
+    my $zx = run_ok( "$name (ZX art)", game( 1, 'CPC_MODE 1_IMASK' ) );
+    unlike( $zx->{err}, qr{opaque pixel}, "$name: no warning for Hero's ZX art" );
 }
 
 # Block and Hero with the art and no ZX art (#440)

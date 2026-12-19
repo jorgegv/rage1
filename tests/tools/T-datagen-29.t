@@ -32,7 +32,8 @@
 #                and no other mode, and the palette of 0; BTiles and glyphs
 #                as in 0; graph-only sprites: 8 blank pre-rows, then each
 #                byte column's 8 lines and 8 blank lines, one graph byte a
-#                line, MASKCOLOR and pen 0 pixels both 0 (transparent); and
+#                line, MASKCOLOR and pen 0 pixels both 0 (transparent), the
+#                pen 0 pixels warned (#441); and
 #                the rules of 0: CPC art only, 16 colours, 20 columns
 
 use strict;
@@ -275,6 +276,8 @@ sub palette {
     is_deeply( [ palette( $r ) ], [ join( ',', @PAL ), 1, 0 ], "$name: the 16 colours of CPC_PALETTE; text pen 1 (white) on 0 (black)" );
     is_deeply( btile_bytes( $r ), m0_tile( \@block_pens ), "$name: Block in its 16 pens, as in CPC_MODE 0" );
     is_deeply( sprite_bytes( $r ), m0_sprite_imask( \@hero_pens ), "$name: Hero graph-only, pens 2, 5 and 11; pen 0 and magenta both 0" );
+    like( $r->{err}, qr{^Sprite 'Hero': frame 0: 4 opaque pixels in pen 0, which CPC_MODE 0_IMASK draws transparent \(the first at row 3, column 3\)$}m,
+        "$name: Hero's 4 pen 0 pixels warned (#441)" );
     my ( undef, $ink, $pap ) = palette( $r );
     my @g = map { my $b = $_; [ map { ( $b >> ( 7 - $_ ) ) & 1 ? $ink : $pap } 0 .. 7 ] } @glyph;
     is_deeply( array( $r, qr/custom_charset\[/ ), m0_tile( \@g ), "$name: 32-byte glyph 'A' in the text pens, as in CPC_MODE 0" );

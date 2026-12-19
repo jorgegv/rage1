@@ -167,6 +167,13 @@ sub sprite_frame_data {
                 $pen = [ map { [ map { $_ ? $sp : 0 } @$_ ] } @$pen ];
             }
         }
+        # CPC_MODE 1_IMASK and 0_IMASK (#441): JSP draws pen 0 transparent,
+        # so an opaque pixel in pen 0 shows the background
+        if ( $imask ) {
+            my @p0 = map { my $y = $_; map { [ $y, $_ ] } grep { defined( $pen->[ $y ][ $_ ] ) and not $pen->[ $y ][ $_ ] and not $transp->[ $y ][ $_ ] } 0 .. $#{ $pen->[ $y ] } } 0 .. $#$pen;
+            warn sprintf( "Sprite '%s': frame %d: %d opaque pixel%s in pen 0, which CPC_MODE %s draws transparent (the first at row %d, column %d)\n",
+                $sprite->{'name'}, $frm, scalar( @p0 ), ( @p0 == 1 ? '' : 's' ), $self->{'cpc_mode'}, @{ $p0[0] } ) if @p0;
+        }
         my $bytes = RAGE::CPCGfx::sprite_frame_bytes(
             RAGE::CPCGfx::hw_pen_grid( $pen, $mode ), $transp, $cols, $rows, $mode,
             mask => !$imask, extra_top => 1, extra_bottom => 1 );
