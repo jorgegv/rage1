@@ -477,6 +477,16 @@ build-loadscreen_cpc:
 build-loadscreen_wait_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_wait_cpc
 
+# loadscreen_mode0_cpc, loadscreen_mode2_cpc (#442): loadscreen_cpc with
+# LOADING_SCREEN ... CPC_MODE=0 and CPC_MODE=2, for the CPC 464; their
+# cpc6128/ overlays build with build-loadscreen_mode0_cpc-cpc6128 and
+# build-loadscreen_mode2_cpc-cpc6128
+build-loadscreen_mode0_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_mode0_cpc
+
+build-loadscreen_mode2_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_mode2_cpc
+
 # palette_cpc (#433): minimal_jsp_cpc_mode1 with a CPC_SET_INK flow rule,
 # for the CPC 464; its cpc6128/ overlay builds with build-palette_cpc-cpc6128
 build-palette_cpc:
