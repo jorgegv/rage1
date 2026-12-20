@@ -42,26 +42,31 @@ sub validate_and_compile_sprite {
     defined( $sprite->{'cols'} ) or
         die "Sprite '$sprite->{name}' has no COLS\n";
 
-    defined( $sprite->{'pixels'} ) or
+    # #440: a sprite with CPC_PNG_DATA art may leave out its ZX art (PIXELS,
+    # MASK), which CPC_MODE 1, 1_IMASK, 0 and 0_IMASK do not draw; whether
+    # the game draws it is known when all the files are read
+    # (check_zx_art_is_given, Validate.pm)
+    my $png_only = defined( $sprite->{'cpc_png'} );
+    defined( $sprite->{'pixels'} ) or $png_only or
         die "Sprite '$sprite->{name}' has no PIXELS\n";
 #    defined( $sprite->{'attr'} ) or
 #        die "Sprite '$sprite->{name}' has no ATTR\n";
     defined( $sprite->{'frames'} ) or
         die "Sprite '$sprite->{name}' has no FRAMES\n";
-    defined( $sprite->{'mask'} ) or
+    defined( $sprite->{'mask'} ) or $png_only or
         die "Sprite '$sprite->{name}' has no MASK\n";
     my $num_attrs = $sprite->{'rows'} * $sprite->{'cols'};
 #    ( scalar( @{$sprite->{'attr'}} ) == $num_attrs ) or
 #        die "Sprite should have $num_attrs ATTR elements\n";
-    ( scalar( @{$sprite->{'pixels'}} ) == $sprite->{'rows'} * 8 * $sprite->{'frames'} ) or
+    ( not defined( $sprite->{'pixels'} ) or scalar( @{$sprite->{'pixels'}} ) == $sprite->{'rows'} * 8 * $sprite->{'frames'} ) or
         die "Sprite should have ".( $sprite->{'rows'} * 8 * $sprite->{'frames'} )." PIXELS elements\n";
-    ( scalar( @{$sprite->{'mask'}} ) == $sprite->{'rows'} * 8 * $sprite->{'frames'} ) or
+    ( not defined( $sprite->{'mask'} ) or scalar( @{$sprite->{'mask'}} ) == $sprite->{'rows'} * 8 * $sprite->{'frames'} ) or
         die "Sprite should have ".( $sprite->{'rows'} * 8 * $sprite->{'frames'} )." MASK elements\n";
-    foreach my $p ( @{$sprite->{'pixels'}} ) {
+    foreach my $p ( @{ $sprite->{'pixels'} // [] } ) {
         ( length( $p ) == $sprite->{'cols'} * 2 * 8 ) or
             die "Sprite '$sprite->{name}': PIXELS line should be of length ".( $sprite->{'rows'} * 2 * 8 );
     }
-    foreach my $p ( @{$sprite->{'mask'}} ) {
+    foreach my $p ( @{ $sprite->{'mask'} // [] } ) {
         ( length( $p ) == $sprite->{'cols'} * 2 * 8 ) or
             die "Sprite '$sprite->{name}': MASK line should be of length ".( $sprite->{'rows'} * 2 * 8 );
     }
@@ -69,7 +74,7 @@ sub validate_and_compile_sprite {
     # compile PIXELS string data to numeric data for output
     my $cur_row = 0;
     my $byte_count = 0;
-    foreach my $p ( @{$sprite->{'pixels'}} ) {
+    foreach my $p ( @{ $sprite->{'pixels'} // [] } ) {
         my @parts = unpack("(A16)*", $p );
         my $cur_col = 0;
         foreach my $b ( @parts ) {
@@ -82,7 +87,7 @@ sub validate_and_compile_sprite {
     # compile MASK string data to numeric data for output
     $cur_row = 0;
     $byte_count = 0;
-    foreach my $p ( @{$sprite->{'mask'}} ) {
+    foreach my $p ( @{ $sprite->{'mask'} // [] } ) {
         my @parts = unpack("(A16)*", $p );
         my $cur_col = 0;
         foreach my $b ( @parts ) {

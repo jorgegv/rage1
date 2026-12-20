@@ -15,6 +15,7 @@ use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file );
+use GD;
 use Test::More;
 
 my $GC   = 'game_config/Game.gdata';
@@ -320,6 +321,26 @@ for my $platform ( qw( cpc464 cpc6128 ) ) {
     } else {
         isnt( $res->{status}, 0, "rejected: SUB COMPRESS=1 ($platform)" );
         like( $res->{err}, qr/SINGLE_USE_BLOB: s1: COMPRESS=1 can only be used in 128K mode games/, "rejected: SUB COMPRESS=1 ($platform): message" );
+    }
+}
+
+# SUBs and a LOADING_SCREEN (#441): the cpc464 boots through one or the
+# other, not both yet (#381), and datagen fails, not the later make
+# loadscreen step; the cpc6128 boot stage does both
+for my $platform ( qw( cpc464 cpc6128 ) ) {
+    my $tmp = make_game();
+    edit_file( $tmp, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\t$platform\n\tGFX_BACKEND\tJSP" );
+    gc( $tmp, 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x1400', 'LOADING_SCREEN PNG=game_data/png/ls.png' );
+    my $img = GD::Image->new( 320, 200, 1 );
+    $img->filledRectangle( 8, 8, 40, 40, $img->colorAllocate( 0, 255, 255 ) );
+    write_file( $tmp, 'png/ls.png', $img->png );
+    my $res = run_datagen( $tmp, platform => $platform );
+    if ( $platform eq 'cpc6128' ) {
+        is( $res->{status}, 0, "accepted: SUB and LOADING_SCREEN ($platform)" ) or diag( $res->{err} );
+    } else {
+        isnt( $res->{status}, 0, "rejected: SUB and LOADING_SCREEN ($platform)" );
+        like( $res->{err}, qr/^Game Config: PLATFORM cpc464: a game with SUBs \(SINGLE_USE_BLOB\) cannot have a LOADING_SCREEN yet \(#381\): remove one of them, or build it for the cpc6128$/m,
+            "rejected: SUB and LOADING_SCREEN ($platform): message" );
     }
 }
 

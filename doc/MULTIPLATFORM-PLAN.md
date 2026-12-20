@@ -484,13 +484,15 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
 - [x] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX; `DO CPC_SET_INK PEN=<0..15|BORDER> FW=<0..26|colour name>`, start inks restored at each new game (#433, merged fb139bcb)
 - [x] 6.6a T-cov-01 coverage of `CPC_SET_INK`: UC-core-05 on the CPC, T-cov-01 counts the CPC tier U programs (#438, merged 61d568db)
-- [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434: work merged 61d568db, `doc/testing/CPC-MODES-CHECKPOINT.md`; owner checkpoint pending)
+- [x] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434, merged 61d568db; checkpoint done 2026-12-20, mode 0 text fault filed as #447; the owner sees the demos again after #447)
 - [ ] 6.8 Follow-ups of the owner's phase 6-8 review (owner, 2026-12-19: all as phase 6 follow-ups):
-  - [ ] 6.8a CPC games with `CPC_PNG_DATA` do not need ZX art (R03) (#440)
-  - [ ] 6.8b Datagen checks: pen 0 in IMASK sprites warns, SUBs + `LOADING_SCREEN` on cpc464 fails in datagen, `CPC_SET_INK` pen range per mode and nothing on ZX, `CPC_PALETTE` per mode (R04, R09, R12, R13) (#441)
+  - [x] 6.8a CPC games with `CPC_PNG_DATA` do not need ZX art (R03) (#440, merged cb30e31f)
+  - [x] 6.8b Datagen checks: pen 0 in IMASK sprites warns, SUBs + `LOADING_SCREEN` on cpc464 fails in datagen, `CPC_SET_INK` pen range per mode and nothing on ZX, `CPC_PALETTE` per mode (R04, R09, R12, R13) (#441, merged cb30e31f)
   - [ ] 6.8c `LOADING_SCREEN` video mode option, independent of the game mode (R08) (#442)
   - [ ] 6.8d `2cdt` a required tool, like `bas2tap` (R16) (#443)
   - [ ] 6.8e Docs mismatches U30-U33 (#444)
+  - [x] 6.8f Nightly tier C split into parallel jobs (R07) (#445, merged e96beac1)
+  - [ ] 6.8g Mode 0 text glyphs drawn wrong, found at the #434 checkpoint (#447)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
 
@@ -500,7 +502,7 @@ are merged to `main`, step 7.0 is done and the owner reviews most of the CPC
 test games by hand, then decides whether to do 7.1-7.7 now or leave them for
 the future.
 
-- [ ] 7.0 Analysis, no code changes: read the per-frame paths in detail (engine loop, enemies, bullets, btiles, collision, animation, text, the existing asm), measure where frame time goes on ZX and CPC, list the remaining candidate optimizations with an estimated gain and cost each, and give a recommendation: worth the time or not. Input to the owner's go/no-go
+- [ ] 7.0 Analysis, no code changes: read the per-frame paths in detail (engine loop, enemies, bullets, btiles, collision, animation, text, the existing asm), measure where frame time goes on ZX and CPC, list the remaining candidate optimizations with an estimated gain and cost each, and give a recommendation: worth the time or not. Input to the owner's go/no-go (#446; owner, 2026-12-19: started during phase 6, report by the morning; 7.1-7.7 wait for the owner's decision)
 
 Rules kept from the old plan's approved design: measure first; a change stays
 only on a measured win; the check is behaviour (test tiers) plus measured

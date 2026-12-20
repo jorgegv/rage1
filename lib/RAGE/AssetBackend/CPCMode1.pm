@@ -61,7 +61,8 @@ sub btile_cell_bytes {
     my @pixel_bytes;
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
         my @lines = ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 );
-        my @pix = map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
+        # the ZX art, none with CPC art (#440: it may have none)
+        my @pix = ( $colours and $tile->{'cpc_png'} ) ? () : map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
         my ( $pen, $transp );
         if ( $colours and $tile->{'cpc_png'} ) {
             ( $pen, $transp ) = ( $colours->png_pens( $tile, 'BTile', \@lines ), [] );
@@ -165,6 +166,15 @@ sub sprite_frame_data {
                 my $sp = $colours->sprite_pen( $sprite );
                 $pen = [ map { [ map { $_ ? $sp : 0 } @$_ ] } @$pen ];
             }
+        }
+        # CPC_MODE 1_IMASK and 0_IMASK (#441): JSP draws pen 0 transparent,
+        # so an opaque pixel in pen 0 shows the background; once a frame, also
+        # when the sprite is in several datasets.  With the game's colours, as
+        # datagen gives them (T-cpcgfx-01 packs nameless sprites without them)
+        if ( $imask and $colours and not $self->{'pen0_warned'}{ $sprite->{'name'} }{ $frm }++ ) {
+            my @p0 = map { my $y = $_; map { [ $y, $_ ] } grep { defined( $pen->[ $y ][ $_ ] ) and not $pen->[ $y ][ $_ ] and not $transp->[ $y ][ $_ ] } 0 .. $#{ $pen->[ $y ] } } 0 .. $#$pen;
+            warn sprintf( "Sprite '%s': frame %d: %d opaque pixel%s in pen 0, which CPC_MODE %s draws transparent (the first at row %d, column %d)\n",
+                $sprite->{'name'}, $frm, scalar( @p0 ), ( @p0 == 1 ? '' : 's' ), $self->{'cpc_mode'}, @{ $p0[0] } ) if @p0;
         }
         my $bytes = RAGE::CPCGfx::sprite_frame_bytes(
             RAGE::CPCGfx::hw_pen_grid( $pen, $mode ), $transp, $cols, $rows, $mode,
