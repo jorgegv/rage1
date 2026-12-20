@@ -100,9 +100,10 @@ END_BTILE
   vertical mirroring as expected.  `PNG_ROTATE=n` rotates the PNG by `90*n`
   degrees counter-clockwise.  The previous `XPOS`, `YPOS`, `WIDTH`, `HEIGHT`
   values are relative to the transformed PNG.
-* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1` and `0` on the
-  Amstrad CPC; mandatory in `CPC_MODE 0`, #431) art for the CPC in up to 4
-  colours per cell (16 in `CPC_MODE 0`), which replaces the BTile's pixels
+* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1`, `1_IMASK`, `0` and
+  `0_IMASK` on the Amstrad CPC; mandatory in `CPC_MODE 0` and `0_IMASK`,
+  #431, #432) art for the CPC in up to 4 colours per cell (16 in
+  `CPC_MODE 0` and `0_IMASK`), which replaces the BTile's pixels
   and attributes in that mode. Arguments `FILE`, `XPOS`, `YPOS`,
   `WIDTH`, `HEIGHT`, all mandatory, as in `PNG_DATA` (no transformations).
   The art must cover the whole BTile with all its frames: `COLS * 8` pixels
@@ -248,9 +249,10 @@ END_SPRITE
 * `PNG_MASK`: analogous to PNG_DATA, but selects sprite mask data instead.
   The new argument MASKCOLOR is used to specify the color that will be used
   as the mask. `HMIRROR` and `VMIRROR` can be used.
-* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1` and `0` on the
-  Amstrad CPC; mandatory in `CPC_MODE 0`, #431) as in BTiles: CPC art in up
-  to 4 colours (16 in `CPC_MODE 0`), which replaces the sprite's `PIXELS`
+* `CPC_PNG_DATA`: (optional, used only by `CPC_MODE 1`, `1_IMASK`, `0` and
+  `0_IMASK` on the Amstrad CPC; mandatory in `CPC_MODE 0` and `0_IMASK`,
+  #431, #432) as in BTiles: CPC art in up to 4 colours (16 in `CPC_MODE 0`
+  and `0_IMASK`), which replaces the sprite's `PIXELS`
   and `MASK` in that mode. Arguments `FILE`, `XPOS`, `YPOS`,
   `WIDTH`, `HEIGHT` and `MASKCOLOR`, all mandatory: the pixels of colour
   `MASKCOLOR` (`RRGGBB` in hex, the same in all the lines of a sprite) are
