@@ -113,9 +113,11 @@ typedef uint8_t tile_type_map_pos_t;
 #ifdef BUILD_FEATURE_BTILE_2BIT_TYPE_MAP
     #define TILE_TYPE_ROW_PTR(srow)		( &screen_pos_tile_type_data[ (srow) * ( TILE_TYPE_MAP_COLS / 4 ) ] )
     #define GET_TILE_TYPE_IN_ROW(rowp,scol)	( ( (rowp)[ (scol) >> 2 ] >> ( ( (scol) & 0x03 ) << 1 ) ) & 0x03 )
+    #define SET_TILE_TYPE_IN_ROW(rowp,scol,sval)	( (rowp)[ (scol) >> 2 ] = ( (rowp)[ (scol) >> 2 ] & ~( 0x03 << ( ( (scol) & 0x03 ) << 1 ) ) ) | ( (sval) << ( ( (scol) & 0x03 ) << 1 ) ) )
 #else
     #define TILE_TYPE_ROW_PTR(srow)		( &screen_pos_tile_type_data[ (srow) * TILE_TYPE_MAP_COLS ] )
     #define GET_TILE_TYPE_IN_ROW(rowp,scol)	( (rowp)[ (scol) ] )
+    #define SET_TILE_TYPE_IN_ROW(rowp,scol,sval)	( (rowp)[ (scol) ] = (sval) )
 #endif
 
 // Accelerated functions for getting/setting tile types
