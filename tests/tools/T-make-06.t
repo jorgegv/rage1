@@ -14,7 +14,7 @@
 #             bound, before any step
 #   -bad      a value that is not a number: the same
 #   -ok       0x0040 and 0x1200 (map F1): exits 0, the check runs with it
-#   -default  no CPC_CRT_ORG_CODE: exits 0 with the configured 0x0200 (F2)
+#   -default  no CPC_CRT_ORG_CODE: exits 0 with the configured 0x0200 (F3)
 #   -gfx      a game without GFX_BACKEND builds with JSP, the default of
 #             every CPC game (#403, #405), whatever features.h says (before
 #             #405 the build took the backend from features.h)

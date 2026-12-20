@@ -69,7 +69,7 @@ else
 -include Makefile.common
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
+.PHONY: data all build clean clean-config data_depend build-data help check-input-includes check-input-hal build-zx48 build-zx128 build48 build128 build-cpc464 data-cpc464 build-cpc6128 data-cpc6128 build-00cpc-compile-test build-00cpc-banked-compile-test build-minimal_audio_cpc build-minimal_vortex2_cpc build-minimal_jsp_cpc_mode1 build-minimal_jsp_cpc_mode2 build-minimal_jsp_cpc_mode0 build-minimal_jsp_cpc_mode0_imask build-cpc-banked-test all-test-builds all-test-builds-zx all-test-builds-cpc
 
 help:
 	echo "============================================================"
@@ -363,9 +363,32 @@ build-minimal_vortex2_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_vortex2_cpc
 
 # minimal_jsp_cpc_mode1 (#355, D22): games/minimal_jsp as a cpc464 game in
-# CPC_MODE 1 (4 colours, CPC_PNG_DATA art); its PLATFORM selects build-cpc464
+# CPC_MODE 1 (4 colours, CPC_PNG_DATA art); its PLATFORM selects
+# build-cpc464, and its cpc6128/ overlay builds with
+# build-minimal_jsp_cpc_mode1-cpc6128 (#434)
 build-minimal_jsp_cpc_mode1:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode1
+
+# minimal_jsp_cpc_mode2 (#430): games/minimal_jsp as a cpc464 game in
+# CPC_MODE 2 (80x25 cells, 2 colours, the ZX 1 bpp art as it is); its
+# PLATFORM selects build-cpc464, and its cpc6128/ overlay builds with
+# build-minimal_jsp_cpc_mode2-cpc6128
+build-minimal_jsp_cpc_mode2:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode2
+
+# minimal_jsp_cpc_mode0 (#431): games/minimal_jsp as a cpc464 game in
+# CPC_MODE 0 (20x25 cells, 16 colours, CPC PNG art), with its own map; its
+# PLATFORM selects build-cpc464, and its cpc6128/ overlay builds with
+# build-minimal_jsp_cpc_mode0-cpc6128
+build-minimal_jsp_cpc_mode0:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode0
+
+# minimal_jsp_cpc_mode0_imask (#432): minimal_jsp_cpc_mode0 in CPC_MODE
+# 0_IMASK (mode 0 with graph-only sprites, pen 0 transparent); its PLATFORM
+# selects build-cpc464, and its cpc6128/ overlay builds with
+# build-minimal_jsp_cpc_mode0_imask-cpc6128
+build-minimal_jsp_cpc_mode0_imask:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp_cpc_mode0_imask
 
 # cpc-banked-test (#408, #378, #412, #418): the banked test game of the CPC
 # 6128 build, memory map S: two banked datasets, a codeset in each of the
@@ -441,6 +464,33 @@ build-sub_bufs_128:
 # cpc6128/ overlay builds with build-sub_bufs_cpc-cpc6128
 build-sub_bufs_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/sub_bufs_cpc
+
+# loadscreen_cpc (#381): minimal_jsp_cpc_mode1 with a CPC LOADING_SCREEN,
+# for the CPC 464; its cpc6128/ overlay builds with
+# build-loadscreen_cpc-cpc6128
+build-loadscreen_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_cpc
+
+# loadscreen_wait_cpc (#436): loadscreen_cpc with LOADING_SCREEN ...
+# WAIT_ANY_KEY, for the CPC 464; its cpc6128/ overlay builds with
+# build-loadscreen_wait_cpc-cpc6128
+build-loadscreen_wait_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_wait_cpc
+
+# loadscreen_mode0_cpc, loadscreen_mode2_cpc (#442): loadscreen_cpc with
+# LOADING_SCREEN ... CPC_MODE=0 and CPC_MODE=2, for the CPC 464; their
+# cpc6128/ overlays build with build-loadscreen_mode0_cpc-cpc6128 and
+# build-loadscreen_mode2_cpc-cpc6128
+build-loadscreen_mode0_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_mode0_cpc
+
+build-loadscreen_mode2_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/loadscreen_mode2_cpc
+
+# palette_cpc (#433): minimal_jsp_cpc_mode1 with a CPC_SET_INK flow rule,
+# for the CPC 464; its cpc6128/ overlay builds with build-palette_cpc-cpc6128
+build-palette_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/palette_cpc
 
 build-minimal_jsp:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp

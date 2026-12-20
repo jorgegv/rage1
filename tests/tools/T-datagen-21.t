@@ -7,8 +7,11 @@
 #   -mode-default   a CPC game without CPC_MODE defines CPC_MODE_1 and gives
 #                   the output of CPC_MODE 1 (4 colours; 1_MONO before #403)
 #   -mode-1mono     CPC_MODE 1_MONO defines CPC_MODE_1_MONO, not CPC_MODE_1
-#   -mode-bad       a CPC_MODE other than 1_MONO, 1 and 1_IMASK (T-datagen-24) fails
-#                   with file and line
+#   -mode-bad       a CPC_MODE other than 1_MONO, 1, 1_IMASK (T-datagen-24), 2,
+#                   0 and 0_IMASK (T-datagen-29) fails with file and line
+#   -mode2          CPC_MODE 2 (#430) defines CPC_MODE_2 and no other mode,
+#                   and gives the output of the 1_MONO game but for
+#                   features.h: the ZX 1 bpp BTile and sprite cells as they are
 #   -mode-zx        CPC_MODE on a ZX game changes nothing
 #   -mono-cells     a CPC 1_MONO game has the output of the ZX game (with
 #                   GFX_BACKEND JSP) but for features.h: the same 1 bpp BTile
@@ -34,10 +37,20 @@
 #                   fails: the CPC sprite engine is JSP (#391); a CPC game
 #                   with screens and no GFX_BACKEND gets JSP, the CPC
 #                   default (#403); so does one without screens (#405)
-#   -loading        LOADING_SCREEN on a CPC game is a warning, not an error,
-#                   naming task 8.2 / #381 (and WAIT_ANY_KEY when given); the
-#                   output is that of the game without it; no warning on ZX
-#                   (#403)
+#   -loading        LOADING_SCREEN on a CPC game (#381): PNG= writes the
+#                   screen (generated/loading_screen.scr, 16384 bytes) and
+#                   its inks (generated/loadscreen_inks.inc), LOADING_SCREEN
+#                   in features.h, the rest as without it; WAIT_ANY_KEY
+#                   puts LOADING_SCREEN_WAIT_ANY_KEY in features.h, with no
+#                   warning (#436; a warning, and not there, before);
+#                   SCR= (a ZX screen) is a warning, and the output is that
+#                   of the game without it, WAIT_ANY_KEY or not (as for any
+#                   LOADING_SCREEN from #403 to #381); a PNG not 320x200
+#                   fails; no warning on ZX.  CPC_MODE=0 or 2 (#442): the
+#                   screen in that mode, from a 160x200 or 640x200 PNG, and
+#                   the mode and its 16 or 2 inks in loadscreen_inks.inc;
+#                   CPC_MODE=1 is the output without it; a PNG of mode 1's
+#                   size fails in mode 0; CPC_MODE=3 fails; ignored on ZX
 
 use strict;
 use warnings;
@@ -45,6 +58,7 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file features gen_diff slurp );
 use Test::More;
+use GD;
 
 my $GC = 'game_config/Game.gdata';
 
@@ -117,10 +131,21 @@ my $cpc = run_ok( 'T-datagen-21-mode-1mono', game( 1, 'CPC_MODE 1_MONO' ) );
 }
 
 {
-    my $r = run_datagen( game( 1, 'CPC_MODE 2' ) );
-    isnt( $r->{status}, 0, 'T-datagen-21-mode-bad: CPC_MODE 2 fails' );
-    like( $r->{err}, qr{CPC_MODE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE must be 1_MONO, 1 or 1_IMASK},
+    my $r = run_datagen( game( 1, 'CPC_MODE 3' ) );
+    isnt( $r->{status}, 0, 'T-datagen-21-mode-bad: CPC_MODE 3 fails' );
+    like( $r->{err}, qr{CPC_MODE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE must be 1_MONO, 1, 1_IMASK, 2, 0 or 0_IMASK\n},
         'T-datagen-21-mode-bad: message names the file and line' );
+}
+
+{
+    my $name = 'T-datagen-21-mode2';
+    my $r = run_ok( $name, game( 1, 'CPC_MODE 2' ) );
+    my @modes = grep { /^CPC_MODE_/ } @{ features( $r ) };
+    is_deeply( \@modes, [ 'CPC_MODE_2' ], "$name: features.h defines CPC_MODE_2 and no other mode" );
+    my $mono = run_ok( "$name (CPC_MODE 1_MONO)", game( 1, 'CPC_MODE 1_MONO' ) );
+    unlink( "$mono->{gen}/features.h", "$r->{gen}/features.h" ) == 2 or die "unlink features.h: $!\n";
+    my $diff = gen_diff( $mono->{gen}, $r->{gen} );
+    ok( !defined( $diff ), "$name: same output as CPC_MODE 1_MONO but for features.h" ) or diag( $diff );
 }
 
 {
@@ -213,20 +238,106 @@ sub tracker_game {
 {
     my $name = 'T-datagen-21-loading';
     my $plain = run_ok( "$name (no LOADING_SCREEN)", game( 1 ) );
-    unlink( "$plain->{gen}/features.h" ) or die "unlink features.h: $!\n";
-    foreach my $c ( [ 'PNG=game_data/png/l.png', qr{\(task 8\.2, #381\)$}m ],
-                    [ 'PNG=game_data/png/l.png WAIT_ANY_KEY=1', qr{\(task 8\.2, #381\): its WAIT_ANY_KEY would wait at a blank screen, leave LOADING_SCREEN out of the CPC build$}m ] ) {
-        my ( $args, $tail ) = @$c;
+    # a CPC loading screen (#381): 320x200, 4 CPC colours, and one too big
+    # (the first 2 colours only when $two)
+    my $png = sub {
+        my ( $t, $file, $w, $h, $two ) = @_;
+        my $img = GD::Image->new( $w, $h, 1 );
+        my @c = map { $img->colorAllocate( @$_ ) } [ 0, 0, 0 ], [ 0, 255, 255 ], [ 255, 0, 0 ], [ 255, 255, 0 ];
+        $img->filledRectangle( 0, 0, $w - 1, $h - 1, $c[0] );
+        $img->filledRectangle( 8, 8, 40, 40, $c[1] );
+        $img->filledRectangle( 50, 8, 60, 20, $c[2] ) unless $two;
+        $img->filledRectangle( 70, 8, 72, 10, $c[3] ) unless $two;
+        mkdir( "$t/build/game_data/png" );
+        open( my $fh, '>:raw', "$t/build/game_data/png/$file" ) or die "$file: $!\n";
+        print $fh $img->png;
+        close $fh;
+    };
+
+    # SCR=: a ZX screen, ignored on the CPC with a warning, LOADING_SCREEN
+    # and WAIT_ANY_KEY out of features.h: the output of the game without it
+    foreach my $args ( 'SCR=game_data/png/l.scr', 'SCR=game_data/png/l.scr WAIT_ANY_KEY=1' ) {
         my $r = run_ok( "$name ($args)", game( 1, "LOADING_SCREEN $args" ) );
-        like( $r->{err}, qr{^Game Config: PLATFORM cpc464: LOADING_SCREEN ignored, the CPC has no loading screen yet \(task 8\.2, #381\)}m,
-            "$name: $args: a warning names the task" ) or diag( $r->{err} );
-        like( $r->{err}, $tail, "$name: $args: the end of the warning" ) or diag( $r->{err} );
-        unlink( "$r->{gen}/features.h" ) or die "unlink features.h: $!\n";
+        like( $r->{err}, qr{^Game Config: PLATFORM cpc464: LOADING_SCREEN SCR=\.\.\. ignored, a ZX screen: a CPC loading screen is LOADING_SCREEN PNG=}m,
+            "$name: $args: a warning says why" ) or diag( $r->{err} );
         my $diff = gen_diff( $plain->{gen}, $r->{gen} );
-        ok( !defined( $diff ), "$name: $args: the output of the game without it but for features.h" ) or diag( $diff );
+        ok( !defined( $diff ), "$name: $args: the output of the game without it" ) or diag( $diff );
     }
-    my $zx = run_ok( "$name (ZX)", game( 0, 'LOADING_SCREEN PNG=game_data/png/l.png WAIT_ANY_KEY=1' ) );
+
+    # PNG=: the screen and its inks in generated/, LOADING_SCREEN in
+    # features.h; WAIT_ANY_KEY in features.h too, with no warning (#436)
+    unlink( "$plain->{gen}/features.h" ) or die "unlink features.h: $!\n";
+    foreach my $args ( 'PNG=game_data/png/l.png', 'PNG=game_data/png/l.png WAIT_ANY_KEY=1' ) {
+        my $t = game( 1, "LOADING_SCREEN $args" );
+        $png->( $t, 'l.png', 320, 200 );
+        my $r = run_ok( "$name ($args)", $t );
+        my %f = map { $_ => 1 } @{ features( $r ) };
+        my $wait = ( $args =~ /WAIT_ANY_KEY/ ) ? 1 : 0;
+        ok( $f{'LOADING_SCREEN'} && ( $f{'LOADING_SCREEN_WAIT_ANY_KEY'} ? 1 : 0 ) == $wait,
+            "$name: $args: features.h has LOADING_SCREEN, " . ( $wait ? 'and' : 'not' ) . " LOADING_SCREEN_WAIT_ANY_KEY" ) or diag( join( ' ', sort keys %f ) );
+        unlike( $r->{err}, qr{LOADING_SCREEN}, "$name: $args: no warning" ) or diag( $r->{err} );
+        is( -s "$r->{gen}/loading_screen.scr", 16384, "$name: $args: generated/loading_screen.scr, 16384 bytes" );
+        is( slurp( "$r->{gen}/loadscreen_inks.inc" ), "\tdefc\tLS_MODE = 1\n\tdefb\t0, 20, 6, 24\n",
+            "$name: $args: generated/loadscreen_inks.inc, mode 1 and the inks by use: black, bright cyan, bright red, bright yellow" );
+        unlink( map { "$r->{gen}/$_" } qw( features.h loading_screen.scr loadscreen_inks.inc ) ) == 3 or die "unlink: $!\n";
+        my $diff = gen_diff( $plain->{gen}, $r->{gen} );
+        ok( !defined( $diff ), "$name: $args: the rest is the output of the game without it" ) or diag( $diff );
+    }
+
+    # a PNG that is not 320x200 fails, saying so
+    my $t = game( 1, 'LOADING_SCREEN PNG=game_data/png/l.png' );
+    $png->( $t, 'l.png', 256, 192 );
+    my $r = run_datagen( $t );
+    isnt( $r->{status}, 0, "$name (256x192 PNG): datagen fails" );
+    like( $r->{err}, qr{a CPC loading screen must be 320x200 pixels \(mode 1\), not 256x192}, "$name (256x192 PNG): the message says why" ) or diag( $r->{err} );
+
+    # CPC_MODE=0, 1, 2 (#442): the screen in that mode, the mode and its
+    # inks in loadscreen_inks.inc; the rest as without LOADING_SCREEN
+    my $mode1;
+    foreach my $mode ( [ 0, 160, "0, 20, 6, 24" . ", 0" x 12 ], [ 1, 320, "0, 20, 6, 24" ], [ 2, 640, "0, 20", 1 ] ) {
+        my ( $m, $w, $inks, $two ) = @$mode;
+        my $args = "PNG=game_data/png/l.png CPC_MODE=$m";
+        my $t = game( 1, "LOADING_SCREEN $args" );
+        $png->( $t, 'l.png', $w, 200, $two );
+        my $r = run_ok( "$name ($args)", $t );
+        my %f = map { $_ => 1 } @{ features( $r ) };
+        ok( $f{'LOADING_SCREEN'}, "$name: $args: features.h has LOADING_SCREEN" ) or diag( join( ' ', sort keys %f ) );
+        unlike( $r->{err}, qr{LOADING_SCREEN}, "$name: $args: no warning" ) or diag( $r->{err} );
+        is( -s "$r->{gen}/loading_screen.scr", 16384, "$name: $args: generated/loading_screen.scr, 16384 bytes" );
+        is( slurp( "$r->{gen}/loadscreen_inks.inc" ), "\tdefc\tLS_MODE = $m\n\tdefb\t$inks\n",
+            "$name: $args: generated/loadscreen_inks.inc, mode $m and its inks by use" );
+        my $scr = slurp( "$r->{gen}/loading_screen.scr" );
+        if ( $m == 1 ) {
+            $mode1 = $scr;
+        } else {
+            isnt( $scr, $mode1, "$name: $args: a screen not that of mode 1" );
+        }
+        unlink( map { "$r->{gen}/$_" } qw( features.h loading_screen.scr loadscreen_inks.inc ) ) == 3 or die "unlink: $!\n";
+        my $diff = gen_diff( $plain->{gen}, $r->{gen} );
+        ok( !defined( $diff ), "$name: $args: the rest is the output of the game without it" ) or diag( $diff );
+    }
+    # CPC_MODE=1 is the screen without it (PNG=..., above, the same image)
+    {
+        my $t = game( 1, 'LOADING_SCREEN PNG=game_data/png/l.png' );
+        $png->( $t, 'l.png', 320, 200 );
+        my $r = run_ok( "$name (no CPC_MODE)", $t );
+        is( slurp( "$r->{gen}/loading_screen.scr" ), $mode1, "$name: CPC_MODE=1: the screen without CPC_MODE" );
+    }
+    # a mode 1 PNG in mode 0 fails, saying so; CPC_MODE=3 fails
+    $t = game( 1, 'LOADING_SCREEN PNG=game_data/png/l.png CPC_MODE=0' );
+    $png->( $t, 'l.png', 320, 200 );
+    $r = run_datagen( $t );
+    isnt( $r->{status}, 0, "$name (CPC_MODE=0, 320x200 PNG): datagen fails" );
+    like( $r->{err}, qr{a CPC loading screen must be 160x200 pixels \(mode 0\), not 320x200}, "$name (CPC_MODE=0, 320x200 PNG): the message says why" ) or diag( $r->{err} );
+    $t = game( 1, 'LOADING_SCREEN PNG=game_data/png/l.png CPC_MODE=3' );
+    $png->( $t, 'l.png', 320, 200 );
+    $r = run_datagen( $t );
+    isnt( $r->{status}, 0, "$name (CPC_MODE=3): datagen fails" );
+    like( $r->{err}, qr{LOADING_SCREEN: .*: CPC_MODE must be 0, 1 or 2}, "$name (CPC_MODE=3): the message says why" ) or diag( $r->{err} );
+
+    my $zx = run_ok( "$name (ZX)", game( 0, 'LOADING_SCREEN PNG=game_data/png/l.png WAIT_ANY_KEY=1 CPC_MODE=0' ) );
     unlike( $zx->{err}, qr{LOADING_SCREEN}, "$name: no warning on ZX" ) or diag( $zx->{err} );
+    ok( !-e "$zx->{gen}/loading_screen.scr", "$name: no CPC loading screen on ZX" );
 }
 
 done_testing();

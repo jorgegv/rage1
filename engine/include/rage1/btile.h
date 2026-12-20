@@ -91,6 +91,15 @@ extern uint8_t screen_pos_tile_type_data[];
 // columns depend on CPC_SCREEN_POSITION, #347)
 #define TILE_TYPE_MAP_COLS	( ( GFX_SCREEN_COLS + 3 ) & ~3 )
 
+// the type of a byte index in the packed map (4 positions a byte): 8 bits
+// while the map fits in 256 bytes (ZX: 192; CPC mode 1: up to 250), 16 when
+// it does not (CPC mode 2, 80 columns: up to 500 bytes, #430)
+#if ( GFX_SCREEN_ROWS * TILE_TYPE_MAP_COLS / 4 ) > 256
+typedef uint16_t tile_type_map_pos_t;
+#else
+typedef uint8_t tile_type_map_pos_t;
+#endif
+
 #ifdef BUILD_FEATURE_BTILE_2BIT_TYPE_MAP
     #define GET_TILE_TYPE_AT(srow,scol)		( btile_get_tile_type( (srow), (scol) ) )
     #define SET_TILE_TYPE_AT(srow,scol,sval)	( btile_set_tile_type( (srow), (scol), (sval) ) )

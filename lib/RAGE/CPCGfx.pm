@@ -25,9 +25,11 @@ package RAGE::CPCGfx;
 ##   ppc     = pixels per byte           (Mode 1 = 4, Mode 0 = 2)
 ##   subcols = Mode-N cells per 8px col  (8/ppc)
 ##   nplanes = colour planes per byte    (8/ppc)
-## A cell-pixel cp's plane q bit sits at (7-cp) - q*ppc.  For 2-colour art
-## (pen 0/1) only plane 0 is set; a transparent (mask) pixel sets ALL planes so
-## the runtime AND keeps the background.
+## A cell-pixel cp's plane q bit sits at (7-cp) - (0,4,2,6)[q], the gate
+## array's order (mode 1 pixel 0 pen bits 0,1 at bits 7,3; mode 0 pixel 0 pen
+## bits 0,1,2,3 at bits 7,3,5,1), as gfxgen.pl since JSP v0.4.3 (jsp#32).  For
+## 2-colour art (pen 0/1) only plane 0 is set; a transparent (mask) pixel sets
+## ALL planes so the runtime AND keeps the background.
 ##
 ################################################################################
 
@@ -45,9 +47,11 @@ sub _geom {
 }
 
 # Graphic + mask byte for the $ppc-pixel slice at (col,row,sub,line), built from
-# a per-pixel pen grid + transparency grid.  Mirrors gfxgen.pl's cell_bytes.
+# a per-pixel pen grid + transparency grid.  Mirrors gfxgen.pl's cell_bytes:
+# plane q of cell-pixel cp at bit (7-cp) - $plane_off[q].
 #   $pen->[y][x]    = pen index (0..)
 #   $transp->[y][x] = 1 if transparent (mask), else 0/undef
+my @plane_off = ( 0, 4, 2, 6 );
 sub cell_bytes {
     my ( $pen, $transp, $col, $row, $sub, $line, $ppc, $nplanes ) = @_;
     my $y  = $row * 8 + $line;
@@ -57,12 +61,12 @@ sub cell_bytes {
         my $x = $xb + $cp;
         if ( $transp->[$y][$x] ) {
             foreach my $q ( 0 .. $nplanes - 1 ) {
-                $m |= 1 << ( ( 7 - $cp ) - $q * $ppc );
+                $m |= 1 << ( ( 7 - $cp ) - $plane_off[$q] );
             }
         } else {
             my $p = $pen->[$y][$x] || 0;
             foreach my $q ( 0 .. $nplanes - 1 ) {
-                $g |= 1 << ( ( 7 - $cp ) - $q * $ppc ) if ( $p >> $q ) & 1;
+                $g |= 1 << ( ( 7 - $cp ) - $plane_off[$q] ) if ( $p >> $q ) & 1;
             }
         }
     }

@@ -1,0 +1,16 @@
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+	TITLE		"RAGE1 CPC 0_IMASK"
+
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	DECORATION	NAME=Pens    BTILE=Pens ROW=16 COL=2 ACTIVE=1
+	DECORATION	NAME=Test    BTILE=Live ROW=16 COL=8 ACTIVE=1
+	// under the hero's start, rows 2-4, columns 2-4 (#432): its
+	// transparent pixels show these pens
+	DECORATION	NAME=PensHero BTILE=Pens ROW=3 COL=2 ACTIVE=1
+	// on the hero's way right, rows 2-4 (tier C
+	// C-minimal_jsp_cpc_mode0_imask-*-walk): it stops at column 9
+	OBSTACLE	NAME=Wall    BTILE=Wall ROW=3 COL=10 ACTIVE=1
+
+END_SCREEN

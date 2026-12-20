@@ -1,0 +1,6 @@
+// The CPC 6128 build of minimal_jsp_cpc_mode1 (#434), built with "make build
+// target_game=games/minimal_jsp_cpc_mode1 PLATFORM=cpc6128": the shared
+// game_data on memory map S; this overlay changes nothing else
+PATCH_GAME_CONFIG
+	CPC_MODE	1
+END_GAME_CONFIG

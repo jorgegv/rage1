@@ -31,7 +31,7 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature );
+use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode );
 use RAGE::Datagen::Util qw( optional_hex_decode );
 use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 
@@ -190,13 +190,27 @@ sub check_game_config_is_valid {
                 $ctx->{game_config}->{'platform'}, uc( $gfx ), uc( $gfx ), $ctx->{game_config}->{'platform'} );
             $errors++;
         }
-        # #403: the CPC loads no loading screen yet (task 8.2, #381); a
-        # LOADING_SCREEN is ignored there, with a warning, not an error
+        # #381: a CPC loading screen is a PNG (datagen converts it, the
+        # loading screen stage shows it while the rest loads); an SCR is a
+        # ZX screen, ignored with a warning (#403) and without the
+        # LOADING_SCREEN feature, nor WAIT_ANY_KEY's.  With a PNG,
+        # WAIT_ANY_KEY keeps its feature: the loading screen stage (cpc464)
+        # or the boot stage (cpc6128) waits for a key after loading, with
+        # the screen still shown, and the engine does not (#436)
         my $ls = $ctx->{game_config}->{'loading_screen'};
-        if ( defined( $ls ) ) {
-            warn sprintf( "Game Config: PLATFORM %s: LOADING_SCREEN ignored, the CPC has no loading screen yet (task 8.2, #381)%s\n",
-                $ctx->{game_config}->{'platform'},
-                $ls->{'wait_any_key'} ? ': its WAIT_ANY_KEY would wait at a blank screen, leave LOADING_SCREEN out of the CPC build' : '' );
+        if ( defined( $ls ) and not defined( $ls->{'png'} ) ) {
+            warn sprintf( "Game Config: PLATFORM %s: LOADING_SCREEN SCR=... ignored, a ZX screen: a CPC loading screen is LOADING_SCREEN PNG=<320x200 PNG, 4 colours>\n",
+                $ctx->{game_config}->{'platform'} );
+            delete $ctx->{conditional_build_features}{'LOADING_SCREEN'};
+            delete $ctx->{conditional_build_features}{'LOADING_SCREEN_WAIT_ANY_KEY'};
+        }
+        # #441: a cpc464 game boots through its loading screen stage or,
+        # with SUBs, through the SUB loader: not both yet (#381; the
+        # cpc6128 boot stage does both)
+        if ( defined( $ls ) and defined( $ls->{'png'} ) and is_build_feature_enabled( $ctx, 'PLATFORM_CPC_FLAT' )
+                and scalar( @{ $ctx->{game_config}->{'single_use_blobs'} // [] } ) ) {
+            warn "Game Config: PLATFORM cpc464: a game with SUBs (SINGLE_USE_BLOB) cannot have a LOADING_SCREEN yet (#381): remove one of them, or build it for the cpc6128\n";
+            $errors++;
         }
     } elsif ( defined( $ctx->{game_config}->{'zx_target'} ) ) {
         ( $ctx->{game_config}->{'zx_target'} eq '48' ) or
@@ -248,17 +262,56 @@ sub check_game_config_is_valid {
         }
     }
 
+    # CPC_SCREEN_POSITION (#347), on every platform: the 32x24 ZX screen
+    # must fit in the cells of the game's CPC_MODE, 40x25 in mode 1 and
+    # 80x25 in mode 2 (#430): TOP 0..1, LEFT 0..8 or 0..48.  Mode 0's 20
+    # columns (#431, and 0_IMASK's, #432) are fewer than the ZX's 32: there the game is as wide
+    # as the screen, LEFT 0.  Checked here and not where it is read,
+    # because CPC_MODE may come after it
+    my $cpc_cols = { '2' => 80, '0' => 20, '0_IMASK' => 20 }->{ cpc_mode( $ctx ) } // 40;
+    {
+        my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
+        my %max = ( top => 25 - 24, left => $cpc_cols - ( $cpc_cols < 32 ? $cpc_cols : 32 ) );
+        foreach my $k ( sort keys %$pos ) {
+            if ( defined( $pos->{ $k } ) and $pos->{ $k } =~ /^\d+$/ and $pos->{ $k } <= $max{ $k } ) {
+                $pos->{ $k } += 0;
+                next;
+            }
+            warn sprintf( "CPC_SCREEN_POSITION: %s: %s must be 0..%d\n", $ctx->{cpc_screen_position_location}, uc( $k ), $max{ $k } );
+            $errors++;
+            $pos->{ $k } = 0;   # for the *_AREA check below
+        }
+    }
+
+    # CPC_PALETTE (#352, #431): 4 colours in CPC_MODE 1 and 1_IMASK, 16 in
+    # CPC_MODE 0 and 0_IMASK (#432); checked here because CPC_MODE may come after it.
+    # 1_MONO and 2 take their 2 colours from DEFAULT_BG_ATTR, and fail on
+    # it (#441); ZX ignores it
+    if ( $is_cpc and defined( $ctx->{game_config}->{'cpc_palette'} ) ) {
+        my $want = { '0' => 16, '0_IMASK' => 16, '1' => 4, '1_IMASK' => 4 }->{ cpc_mode( $ctx ) };
+        my $n = () = split( /,/, $ctx->{game_config}->{'cpc_palette'}, -1 );
+        if ( not defined( $want ) ) {
+            warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s takes its 2 colours from DEFAULT_BG_ATTR (pen 0 its paper, pen 1 its ink), not from CPC_PALETTE: remove it\n",
+                $ctx->{cpc_palette_location}, cpc_mode( $ctx ) );
+            $errors++;
+        } elsif ( $n != $want ) {
+            warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s needs %d colours, CPC_PALETTE gives %d\n",
+                $ctx->{cpc_palette_location}, cpc_mode( $ctx ), $want, $n );
+            $errors++;
+        }
+    }
+
     # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
     # cells, rows 0..23 and columns 0..31; on a CPC platform the cells count
     # from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row 0,
-    # column 0 when not given), so mode 1's 40x25 cells from there: rows
-    # 0..24-TOP, columns 0..39-LEFT
+    # column 0 when not given), so the mode's 40x25, 80x25 or 20x25 cells
+    # from there: rows 0..24-TOP, columns 0..39-LEFT, 0..79-LEFT or 0..19
     {
         my ( $screen, $rows, $cols ) = ( 'ZX screen', 24, 32 );
         if ( $is_cpc ) {
             my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
             my ( $top, $left ) = ( $pos->{'top'} // 0, $pos->{'left'} // 0 );
-            ( $screen, $rows, $cols ) = ( "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left", 25 - $top, 40 - $left );
+            ( $screen, $rows, $cols ) = ( "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left", 25 - $top, $cpc_cols - $left );
         }
         my %max = ( top => $rows - 1, bottom => $rows - 1, left => $cols - 1, right => $cols - 1 );
         foreach my $area ( qw( game_area lives_area inventory_area debug_area title_area ) ) {
@@ -384,6 +437,54 @@ sub check_game_config_is_valid {
     return $errors;
 }
 
+# #440: a BTile or sprite with CPC_PNG_DATA art may leave out its ZX art
+# (validate_and_compile_btile, validate_and_compile_sprite), which CPC_MODE 1,
+# 1_IMASK, 0 and 0_IMASK do not draw; a ZX game and CPC_MODE 1_MONO and 2
+# draw the ZX art and not the CPC one, so they need it
+sub check_zx_art_is_given {
+    my $ctx = shift;
+    my $platform = $ctx->{game_config}->{'platform'} // '';
+    return 0 if $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^(1|1_IMASK|0|0_IMASK)$/;
+    my $drawer = ( $platform =~ /^cpc/ ) ? 'CPC_MODE ' . cpc_mode( $ctx ) : 'a ZX game';
+    my $errors = 0;
+    foreach my $obj ( ( map { [ 'Btile', $_, [ 'PIXELS', 'pixels' ], [ 'ATTR', 'attr', 'png_attr' ] ] } @{ $ctx->{all_btiles} } ),
+                      ( map { [ 'Sprite', $_, [ 'PIXELS', 'pixels' ], [ 'MASK', 'mask' ] ] } @{ $ctx->{all_sprites} } ) ) {
+        my ( $what, $o, @art ) = @$obj;
+        my @missing = map { $_->[0] } grep { my ( undef, @keys ) = @$_; not grep { defined( $o->{ $_ } ) } @keys } @art;
+        next if not @missing;
+        warn sprintf( "%s '%s' has no %s: %s draws the ZX art, its CPC_PNG_DATA is drawn only on a CPC in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK\n",
+            $what, $o->{'name'}, join( ' and ', @missing ), $drawer );
+        $errors++;
+    }
+    return $errors;
+}
+
+# CPC_SET_INK (#433, #441): on a CPC its PEN must be one of the pens of the
+# game's CPC_MODE, 2 in 1_MONO and 2, 4 in 1 and 1_IMASK, 16 in 0 and
+# 0_IMASK, or BORDER; on ZX the action does nothing, and datagen generates
+# nothing for it: no action in the rule's table, no
+# FLOW_RULE_ACTION_CPC_SET_INK feature (so no engine function).  A rule left
+# without actions stays, its checks run and it does nothing
+sub check_cpc_set_ink {
+    my $ctx = shift;
+    my $errors = 0;
+    if ( ( $ctx->{game_config}->{'platform'} // '' ) !~ /^cpc/ ) {
+        $_->{'do'} = [ grep { ( split( /\s+/, $_ ) )[0] ne 'CPC_SET_INK' } @{ $_->{'do'} } ] foreach @{ $ctx->{all_rules} };
+        delete $ctx->{conditional_build_features}{'FLOW_RULE_ACTION_CPC_SET_INK'};
+        return 0;
+    }
+    my $pens = { '1_MONO' => 2, '2' => 2, '1' => 4, '1_IMASK' => 4, '0' => 16, '0_IMASK' => 16 }->{ cpc_mode( $ctx ) };
+    foreach my $act ( @{ $ctx->{cpc_set_ink_actions} // [] } ) {
+        my ( $args, $where ) = @$act;
+        my %v = map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args );
+        my $pen = uc( $v{'pen'} // '' );
+        next if $pen !~ /^\d+$/ or $pen < $pens;     # BORDER; a bad PEN fails at END_RULE
+        warn sprintf( "RULE: %s: CPC_SET_INK: PEN=%d, but CPC_MODE %s has pens 0..%d (and BORDER)\n", $where, $pen, cpc_mode( $ctx ), $pens - 1 );
+        $errors++;
+    }
+    return $errors;
+}
+
 # this function is called from main
 sub run_consistency_checks {
     my $ctx = shift;
@@ -395,6 +496,8 @@ sub run_consistency_checks {
     $errors += check_screen_datasets_are_valid( $ctx );
     $errors += check_screen_items_are_valid( $ctx );
     $errors += check_hero_is_valid( $ctx );
+    $errors += check_zx_art_is_given( $ctx );
+    $errors += check_cpc_set_ink( $ctx );
     die sprintf( "*** %d errors were found in configuration\n", $errors )
         if ( $errors );
 }

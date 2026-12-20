@@ -95,7 +95,8 @@ void init_program(void) {
 
 void main(void)
 {
-#ifdef BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY
+// on the CPC the loader waits, with the loading screen still shown (#436)
+#if defined( BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY ) && ! defined( BUILD_FEATURE_PLATFORM_CPC464 ) && ! defined( BUILD_FEATURE_PLATFORM_CPC6128 )
    input_wait_key();
    input_wait_nokey();
 #endif
@@ -108,6 +109,14 @@ void main(void)
       run_game_function_menu();
       run_game_function_intro();
       run_main_game_loop();
+#if defined( BUILD_FEATURE_FLOW_RULE_ACTION_CPC_SET_INK ) && \
+    ( defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC6128 ) )
+      // the game's own inks and border again, whatever CPC_SET_INK did in
+      // this game (#433): flow rules run only inside run_main_game_loop(),
+      // so this one point covers the game end or game over screen, the
+      // next menu and intro, and the next game
+      gfx_jsp_cpc_start_inks();
+#endif
       // game end wins: a last-life hit and a GAME_END in the same
       // game-loop pass set both flags (#262)
       if ( GET_GAME_FLAG( F_GAME_END ) ) {

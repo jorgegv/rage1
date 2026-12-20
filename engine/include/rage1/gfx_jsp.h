@@ -19,7 +19,8 @@
 // JSP is the single cross-platform graphics backend (README §5.13): the same
 // `jsp` backend serves ZX and CPC, with the platform chosen by the PLATFORM
 // axis.  GFX_JSP_CPC selects the CPC parts (JSP v0.3.0, #339): pixel
-// coordinates wider than a byte, the 40x25 grid of mode 1, sprite widths in
+// coordinates wider than a byte, the 40x25 grid of mode 1 (80x25 in mode 2,
+// #430; 20x25 in mode 0, #431), sprite widths in
 // screen bytes, video mode, palette and border set by gfx_jsp.c.  The JSP
 // mode flag (CPC_MODE1_MONO...) comes from the game's CPC_MODE (Makefile.common).
 #if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) \
@@ -64,7 +65,8 @@ typedef uint16_t                 gfx_tile_id_t;
 
 // Screen geometry in cells (Phase G5 — gfx.md §G5-1).
 // JSP renders the standard ZX Spectrum 32x24 character grid; on CPC the grid
-// of 8x8-pixel cells of the mode (40x25 in mode 1).
+// of 8x8-pixel cells of the mode (40x25 in mode 1, 80x25 in mode 2, #430,
+// 20x25 in mode 0, #431).
 // Engine code must use these constants at every site that holds a screen-grid
 // dimension so the same source compiles unchanged on backends with a different
 // character-cell geometry.
@@ -121,6 +123,8 @@ void gfx_jsp_invalidate( gfx_rect_t *rect ) __z88dk_fastcall;
 #ifdef GFX_JSP_CPC
 #define gfx_set_border(color)               gfx_jsp_cpc_set_border((color))
 void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall;
+// the game's start pens and border again (gfx_jsp.c), for CPC_SET_INK (#433)
+void gfx_jsp_cpc_start_inks( void );
 #else
 #define gfx_set_border(color)               zx_border((color))
 #endif
@@ -148,8 +152,9 @@ void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall;
 
 // Sprite width.  The engine counts it in 8-pixel cells; a JSP sprite counts
 // it in bytes of its graphic (JSP_SPRITE_COLS): one per cell on ZX, and on
-// CPC 8 / JSP_SPRITE_PPB per cell (1 in CPC_MODE1_MONO, whose graphics are
-// the ZX 1 bpp ones; 2 in mode 1).  gfx_sprite_create() and
+// CPC 8 / JSP_SPRITE_PPB per cell (1 in CPC_MODE1_MONO and CPC_MODE2, whose
+// graphics are the ZX 1 bpp ones; 2 in mode 1; 4 in mode 0, #431).
+// gfx_sprite_create() and
 // gfx_sprite_get_width() convert with it.
 #ifdef GFX_JSP_CPC
 #define GFX_JSP_CELL_BYTECOLS               ( 8 / JSP_SPRITE_PPB )

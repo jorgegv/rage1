@@ -16,6 +16,8 @@
 // The cases run in USER_INIT, after init_program() (interrupts on); the
 // program ends at the second game-loop iteration (rt_done): the first one
 // drew the screen and waited for the next frame, which takes interrupts.
+// UC-core-05 (CPC_SET_INK, #438) runs in the first game-loop iteration,
+// after its flow rules.
 
 #include <stdint.h>
 #include <intrinsic.h>
@@ -27,6 +29,9 @@
 #include "rage1/collision.h"
 #include "rage1/hotzone.h"
 #include "rage1/util.h"
+#include "rage1/flow.h"
+#include "rage1/game_state.h"
+#include "rage1/map.h"
 
 #include "rt.h"
 #include "test_variant.h"
@@ -292,6 +297,50 @@ static void case_core_04( void ) {
     rt_case_end();
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// UC-core-05: the flow action CPC_SET_INK (#433, engine/src/flow.c) through
+// the rule of game_data/flow/Ink.gdata, run by the game loop: the action
+// table reaches do_rule_action_cpc_set_ink(), the rule's actions hold the
+// gate array pen and ink number of each PEN and FW, and the rule ran to its
+// last action, SET_USER_FLAG 0x01.  The inks themselves are not checked:
+// z88dk-ticks keeps no OUT (tier C does, C-palette_cpc-*).  The expected ink
+// numbers are the gate array's for firmware colours 1 (blue) and 18 (bright
+// green, BRIGHT_GREEN in the default CPC_COLOR_MAP, doc/DATAGEN.md)
+////////////////////////////////////////////////////////////////////////////////
+
+typedef void (*act_fn)( struct flow_rule_action_s * ) __z88dk_fastcall;
+extern act_fn rule_action_fn[];
+void do_rule_action_cpc_set_ink( struct flow_rule_action_s *action ) __z88dk_fastcall;
+
+#define HW_INK_BLUE		0x04	// firmware colour 1
+#define HW_INK_BRIGHT_GREEN	0x12	// firmware colour 18
+
+static void check_ink( struct flow_rule_action_s *a, uint8_t pen, uint8_t hw_ink, uint8_t check_no ) {
+    rt_check_eq16( a->type, RULE_ACTION_CPC_SET_INK, check_no );
+    rt_check_eq16( a->data.cpc_ink.pen, pen, check_no + 1 );
+    rt_check_eq16( a->data.cpc_ink.hw_ink, hw_ink, check_no + 2 );
+}
+
+static void case_core_05( void ) {
+    struct flow_rule_table_s *t = &game_state.current_screen_ptr->flow_data.rule_tables.game_loop;
+    struct flow_rule_s *r;
+
+    rt_case_begin( "UC-core-05" );
+    rt_check( rule_action_fn[ RULE_ACTION_CPC_SET_INK ] == do_rule_action_cpc_set_ink, 1 );
+    rt_check( GET_USER_FLAG( 0x01 ) != 0, 2 );
+    rt_check_eq16( t->num_rules, 1, 3 );
+    if ( t->num_rules == 1 ) {
+        r = t->rules[ 0 ];
+        rt_check_eq16( r->num_actions, 3, 4 );
+        if ( r->num_actions == 3 ) {
+            check_ink( &r->actions[ 0 ], 1, HW_INK_BLUE, 10 );		// PEN=1 FW=1
+            check_ink( &r->actions[ 1 ], 16, HW_INK_BRIGHT_GREEN, 20 );	// PEN=BORDER FW=BRIGHT_GREEN
+            rt_check_eq16( r->actions[ 2 ].type, RULE_ACTION_SET_USER_FLAG, 30 );
+        }
+    }
+    rt_case_end();
+}
+
 #endif // TEST_VARIANT_base
 
 void core_user_init( void ) {
@@ -306,6 +355,10 @@ void core_user_init( void ) {
 static uint8_t loops;
 
 void core_user_game_loop( void ) {
+#ifdef TEST_VARIANT_base
+    if ( loops == 0 )
+        case_core_05();
+#endif
     if ( ++loops == 2 )
         rt_done();
 }

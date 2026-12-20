@@ -1050,14 +1050,18 @@ sub read_input_data {
                     next;
                 }
                 # CPC_PALETTE (#352): the 4 CPC firmware colours (0..26) of
-                # pens 0..3 in CPC_MODE 1, comma-separated; ignored by
-                # CPC_MODE 1_MONO and on ZX builds
+                # pens 0..3 in CPC_MODE 1, or the 16 of pens 0..15 in
+                # CPC_MODE 0 (#431) and 0_IMASK (#432), comma-separated; ignored by CPC_MODE
+                # 1_MONO and 2 and on ZX builds.  The count is checked
+                # against the mode once CPC_MODE is known, which may come
+                # later (Validate.pm, check_game_config_is_valid)
                 if ( $line =~ /^CPC_PALETTE\s+([\d,\s]+)$/ ) {
                     ( my $pal = $1 ) =~ s/\s+//g;   # strip whitespace
                     my @fw = split( /,/, $pal, -1 );
-                    ( scalar( @fw ) == 4 and not grep { !/^\d+$/ or $_ > 26 } @fw ) or
-                        die "CPC_PALETTE: $file, line $current_line: CPC_PALETTE must be 4 CPC firmware colours 0..26, separated by commas\n";
+                    ( ( scalar( @fw ) == 4 or scalar( @fw ) == 16 ) and not grep { !/^\d+$/ or $_ > 26 } @fw ) or
+                        die "CPC_PALETTE: $file, line $current_line: CPC_PALETTE must be 4 CPC firmware colours 0..26 (16 in CPC_MODE 0 and 0_IMASK), separated by commas\n";
                     $ctx->{game_config}->{'cpc_palette'} = join( ',', map { $_ + 0 } @fw );
+                    $ctx->{cpc_palette_location} = "$file, line $current_line";
                     next;
                 }
                 # CPC_MODE (#342): the CPC video mode the game is built in,
@@ -1065,11 +1069,15 @@ sub read_input_data {
                 # CPC platform (1 when not given, since #403; BuildFeatures::cpc_mode);
                 # ignored on ZX.  1_MONO: mode 1 in two colours, drawn from
                 # the ZX 1 bpp cells; 1: mode 1 in 4 colours (#352); 1_IMASK:
-                # 1 with graph-only sprites, pen 0 transparent (#399)
+                # 1 with graph-only sprites, pen 0 transparent (#399); 2:
+                # mode 2, 80x25 cells in two colours, the ZX 1 bpp cells as
+                # they are (#430); 0: mode 0, 20x25 cells in 16 colours,
+                # CPC art only (CPC_PNG_DATA, #431); 0_IMASK: 0 with
+                # graph-only sprites, pen 0 transparent (#432)
                 if ( $line =~ /^CPC_MODE\s+(\w+)$/ ) {
                     my $mode = uc( $1 );
-                    if ( $mode ne '1_MONO' and $mode ne '1' and $mode ne '1_IMASK' ) {
-                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO, 1 or 1_IMASK\n";
+                    if ( $mode ne '1_MONO' and $mode ne '1' and $mode ne '1_IMASK' and $mode ne '2' and $mode ne '0' and $mode ne '0_IMASK' ) {
+                        die "CPC_MODE: $file, line $current_line: CPC_MODE must be 1_MONO, 1, 1_IMASK, 2, 0 or 0_IMASK\n";
                     }
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
@@ -1077,22 +1085,23 @@ sub read_input_data {
                 # CPC_SCREEN_POSITION (#347): the cell of the CPC screen
                 # where the game's row 0, column 0 goes: TOP and LEFT, both
                 # optional, default 0; ignored on ZX.  The 32x24 ZX screen
-                # must fit in mode 1's 40x25 cells: TOP 0..1, LEFT 0..8
+                # must fit in the mode's cells: TOP 0..1, LEFT 0..8 (40x25,
+                # mode 1) or 0..48 (80x25, mode 2, #430); in mode 0 (20x25,
+                # #431; 0_IMASK, #432) the game is as wide as the screen: LEFT 0.  The values are
+                # checked once CPC_MODE is known, which may come later
+                # (Validate.pm, check_game_config_is_valid)
                 if ( $line =~ /^CPC_SCREEN_POSITION\s+(\w.*)$/ ) {
                     my $args = $1;
                     my $pos = {
                         map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
-                    my %max = ( top => 1, left => 8 );
                     foreach my $k ( sort keys %$pos ) {
-                        exists( $max{ $k } ) or
+                        ( $k eq 'top' or $k eq 'left' ) or
                             die sprintf( "CPC_SCREEN_POSITION: $file, line $current_line: unknown option %s\n", uc( $k ) );
-                        ( defined( $pos->{ $k } ) and $pos->{ $k } =~ /^\d+$/ and $pos->{ $k } <= $max{ $k } ) or
-                            die sprintf( "CPC_SCREEN_POSITION: $file, line $current_line: %s must be 0..%d\n", uc( $k ), $max{ $k } );
-                        $pos->{ $k } += 0;
                     }
                     $ctx->{game_config}->{'cpc_screen_position'} = $pos;
+                    $ctx->{cpc_screen_position_location} = "$file, line $current_line";
                     next;
                 }
                 if ( $line =~ /^(GAME_AREA|LIVES_AREA|INVENTORY_AREA|DEBUG_AREA|TITLE_AREA)\s+(\w.*)$/ ) {
@@ -1116,6 +1125,12 @@ sub read_input_data {
                     };
                     if ( scalar( grep { defined } map { $ctx->{game_config}->{'loading_screen'}{ $_ } } qw( png scr ) ) != 1 ) {
                         die "LOADING_SCREEN: $file, line $current_line: exactly one of PNG or SCR options (but not both) must be specified\n";
+                    }
+                    # CPC_MODE (#442): the CPC screen mode of the loading
+                    # screen, whatever the game's own; ignored on ZX
+                    my $ls_mode = $ctx->{game_config}->{'loading_screen'}{'cpc_mode'};
+                    if ( defined( $ls_mode ) and $ls_mode !~ /^[012]$/ ) {
+                        die "LOADING_SCREEN: $file, line $current_line: CPC_MODE must be 0, 1 or 2\n";
                     }
                     add_build_feature( $ctx, "LOADING_SCREEN" );
                     if ( $ctx->{game_config}->{'loading_screen'}{'wait_any_key'} ) {
@@ -1448,8 +1463,14 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^DO\s+(.+)$/ ) {
-                    push @{$cur_rule->{'do'}}, $1;
-                    check_flow_rule_name_is_known( $ctx, 'DO', $1, $file, $current_line );
+                    my $do = $1;
+                    push @{$cur_rule->{'do'}}, $do;
+                    check_flow_rule_name_is_known( $ctx, 'DO', $do, $file, $current_line );
+                    # #441: each CPC_SET_INK and where it is, for the pen
+                    # range of the CPC_MODE (Validate.pm), known at the end
+                    my ( $name, $args ) = split( /\s+/, $do, 2 );
+                    push @{ $ctx->{cpc_set_ink_actions} }, [ $args // '', "$file, line $current_line" ]
+                        if $name eq 'CPC_SET_INK';
                     next;
                 }
                 if ( $line =~ /^END_RULE$/ ) {

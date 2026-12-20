@@ -15,6 +15,7 @@ use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file );
+use GD;
 use Test::More;
 
 my $GC   = 'game_config/Game.gdata';
@@ -155,6 +156,15 @@ my @cases = (
     [ 'range-screen-events-name', sub { screen( $_[0] ); edit_file( $_[0], $SCR, qr/^\tNAME\t\tMain$/m, "\tNAME\t\t__EVENTS__" );
           edit_file( $_[0], $GC, qr/INITIAL=Main/, 'INITIAL=__EVENTS__' ) },
         qr/The screen name __EVENTS__ is reserved/ ],
+    # CPC_SET_INK (#433): a pen of the gate array, a firmware colour
+    [ 'range-cpc-set-ink-pen', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=16 FW=0' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: PEN must be a pen 0\.\.15 or BORDER \(got '16'\)/ ],
+    [ 'range-cpc-set-ink-pen-name', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=PAPER FW=0' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: PEN must be a pen 0\.\.15 or BORDER \(got 'PAPER'\)/ ],
+    [ 'range-cpc-set-ink-colour-name', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=1 FW=ORANGE' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: FW must be a CPC firmware colour 0\.\.26 or a colour name \(BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, with or without BRIGHT_\) \(got 'ORANGE'\)/ ],
+    [ 'range-cpc-set-ink-fw', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=1 FW=27' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: FW must be a CPC firmware colour 0\.\.26 or a colour name .* \(got '27'\)/ ],
 
     # missing mandatory values
     [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
@@ -177,6 +187,8 @@ my @cases = (
         qr/At least one DO clause must be specified/ ],
     [ 'missing-custom-function-name', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CALL_CUSTOM_FUNCTION PARAM=1' ) },
         qr/CALL_CUSTOM_FUNCTION: NAME parameter is mandatory/ ],
+    [ 'missing-cpc-set-ink-fw', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=1' ) },
+        qr/Rule for screen 'Main': CPC_SET_INK: FW must be a CPC firmware colour 0\.\.26 or a colour name .* \(got ''\)/ ],
     [ 'missing-animated-btile-args', sub { screen( $_[0], 'DECORATION NAME=A BTILE=Block ROW=8 COL=8 ANIMATION_DELAY=2' ) },
         qr/Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY/ ],
     [ 'missing-crumb-type-btile', sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill' ) },
@@ -309,6 +321,26 @@ for my $platform ( qw( cpc464 cpc6128 ) ) {
     } else {
         isnt( $res->{status}, 0, "rejected: SUB COMPRESS=1 ($platform)" );
         like( $res->{err}, qr/SINGLE_USE_BLOB: s1: COMPRESS=1 can only be used in 128K mode games/, "rejected: SUB COMPRESS=1 ($platform): message" );
+    }
+}
+
+# SUBs and a LOADING_SCREEN (#441): the cpc464 boots through one or the
+# other, not both yet (#381), and datagen fails, not the later make
+# loadscreen step; the cpc6128 boot stage does both
+for my $platform ( qw( cpc464 cpc6128 ) ) {
+    my $tmp = make_game();
+    edit_file( $tmp, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\t$platform\n\tGFX_BACKEND\tJSP" );
+    gc( $tmp, 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x1400', 'LOADING_SCREEN PNG=game_data/png/ls.png' );
+    my $img = GD::Image->new( 320, 200, 1 );
+    $img->filledRectangle( 8, 8, 40, 40, $img->colorAllocate( 0, 255, 255 ) );
+    write_file( $tmp, 'png/ls.png', $img->png );
+    my $res = run_datagen( $tmp, platform => $platform );
+    if ( $platform eq 'cpc6128' ) {
+        is( $res->{status}, 0, "accepted: SUB and LOADING_SCREEN ($platform)" ) or diag( $res->{err} );
+    } else {
+        isnt( $res->{status}, 0, "rejected: SUB and LOADING_SCREEN ($platform)" );
+        like( $res->{err}, qr/^Game Config: PLATFORM cpc464: a game with SUBs \(SINGLE_USE_BLOB\) cannot have a LOADING_SCREEN yet \(#381\): remove one of them, or build it for the cpc6128$/m,
+            "rejected: SUB and LOADING_SCREEN ($platform): message" );
     }
 }
 

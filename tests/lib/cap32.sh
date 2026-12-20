@@ -11,12 +11,23 @@
 
 # tests/lib/cap32.sh - Caprice32 runner for tier C (doc/testing/TEST-PLAN.md §7a)
 #
-# Boots a CPC disc in Caprice32 (cap32), headless, runs a program from it and
-# saves the machine state a fixed number of emulated frames later:
+# Boots a CPC disc (or tape, --cdt) in Caprice32 (cap32), headless, runs a
+# program from it and saves the machine state a fixed number of emulated
+# frames later:
 #
 #   cap32.sh --dsk <file.dsk> --out <dir> --frames <N> [--run <NAME>] [--model <n>]
 #            [--keys "<frame>:<text> ..."]
+#   cap32.sh --cdt <file.cdt> --out <dir> --frames <N> [--model <n>]
+#            [--keys "<frame>:<text> ..."]
 #
+#   --cdt FILE  boot from this tape instead of a disc (#380): the machine has
+#               no disc ROM on the 464 (a 464 without a disc drive) and its
+#               own AMSDOS on the 664 and 6128, where |TAPE is typed first;
+#               then RUN" (the first file on the tape), Return, cap32's PLAY
+#               (CAP32_TAPEPLAY) and Return for the firmware's "Press PLAY
+#               then any key:".  --frames counts from that Return; it must
+#               cover the whole load (the tape plays at 2000 baud in emulated
+#               time: about 250 frames per KB); --run does not apply
 #   --frames N  frames after the RUN command is typed; a multiple of 50, at
 #               least 100
 #   --run NAME  the AMSDOS file to RUN (default GAME; z88dk writes it with
@@ -50,14 +61,15 @@
 # taken over).  CAP32DIR is the Caprice32 install (default
 # ~/src/cpc/caprice32: cap32 and cap32.cfg, whose rom and resource paths are
 # used; every setting the run depends on is overridden with -O).
-# CAP32_TIMEOUT (default 120) bounds the run in seconds.
+# CAP32_TIMEOUT (default 120, 600 with --cdt) bounds the run in seconds.
 
 set -euo pipefail
 
-DSK= OUT= FRAMES= RUN=GAME MODEL=0 KEYS=
+DSK= CDT= OUT= FRAMES= RUN=GAME MODEL=0 KEYS=
 while [ $# -gt 0 ]; do
     case "$1" in
         --dsk) DSK="$2"; shift 2 ;;
+        --cdt) CDT="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
         --frames) FRAMES="$2"; shift 2 ;;
         --run) RUN="$2"; shift 2 ;;
@@ -69,14 +81,28 @@ done
 
 die() { echo "cap32.sh: $*" >&2; exit 1; }
 
-[ -n "$DSK" ] && [ -n "$OUT" ] && [ -n "$FRAMES" ] || die "usage: cap32.sh --dsk <file.dsk> --out <dir> --frames <N> [--run <NAME>] [--model <n>]"
+{ [ -n "$DSK" ] || [ -n "$CDT" ]; } && [ -n "$OUT" ] && [ -n "$FRAMES" ] || die "usage: cap32.sh --dsk <file.dsk>|--cdt <file.cdt> --out <dir> --frames <N> [--run <NAME>] [--model <n>]"
+[ -z "$DSK" ] || [ -z "$CDT" ] || die "--dsk and --cdt cannot be given together"
 [[ "$FRAMES" =~ ^[0-9]+$ ]] && [ "$FRAMES" -ge 100 ] && [ $(( FRAMES % 50 )) -eq 0 ] || die "--frames must be a multiple of 50, at least 100: '$FRAMES'"
 case "$MODEL" in 0|1) RAM=64 ;; 2) RAM=128 ;; *) die "--model must be 0, 1 or 2: '$MODEL'" ;; esac
-[ -f "$DSK" ] || die "no disc image $DSK"
+if [ -n "$CDT" ]; then
+    [ -f "$CDT" ] || die "no tape image $CDT"
+    MEDIA=$CDT
+    # no disc ROM on the 464 (cap32's DEFAULT slot 7 is empty there); the
+    # 664 and 6128 have AMSDOS built in, and are switched to the tape
+    ROM7=DEFAULT
+    TAPE_CMD=
+    [ "$MODEL" = 0 ] || TAPE_CMD=$'|tape\n'
+else
+    [ -f "$DSK" ] || die "no disc image $DSK"
+    MEDIA=$DSK
+    ROM7=amsdos.rom
+fi
 
 CAP32DIR="${CAP32DIR:-$HOME/src/cpc/caprice32}"
 DISP="${CAP32_DISPLAY:-:94}"
-TIMEOUT="${CAP32_TIMEOUT:-120}"
+# a tape load takes minutes of emulated time (#380)
+TIMEOUT="${CAP32_TIMEOUT:-$( [ -n "$CDT" ] && echo 600 || echo 120 )}"
 for f in "$CAP32DIR/cap32" "$CAP32DIR/cap32.cfg"; do
     [ -e "$f" ] || die "missing $f (set CAP32DIR to the Caprice32 install)"
 done
@@ -126,15 +152,19 @@ for step in $KEYS; do
     at=$f
 done
 delays="$steps$(delay $(( (FRAMES - 50 - at) / 50 )))"
-cmd=$(printf 'run"%s.\n%sCAP32_SCRNSHOTCAP32_DELAY\f\rCAP32_EXIT' "$RUN" "$delays")
+if [ -n "$CDT" ]; then
+    cmd=$(printf '%srun"\nCAP32_TAPEPLAY\n%sCAP32_SCRNSHOTCAP32_DELAY\f\rCAP32_EXIT' "$TAPE_CMD" "$delays")
+else
+    cmd=$(printf 'run"%s.\n%sCAP32_SCRNSHOTCAP32_DELAY\f\rCAP32_EXIT' "$RUN" "$delays")
+fi
 
 status=0
 env -u WAYLAND_DISPLAY DISPLAY="$DISP" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy \
     timeout "$TIMEOUT" "$CAP32DIR/cap32" -c "$CAP32DIR/cap32.cfg" \
-    -O system.model="$MODEL" -O system.ram_size="$RAM" -O rom.slot07=amsdos.rom \
+    -O system.model="$MODEL" -O system.ram_size="$RAM" -O rom.slot07="$ROM7" \
     -O system.limit_speed=0 -O system.boot_time=50 -O system.auto_pause=0 \
     -O sound.enabled=0 -O file.snap_path="$OUT/snap" -O file.sdump_dir="$OUT/sdump" \
-    -a "$cmd" "$(realpath "$DSK")" >"$OUT/cap32.log" 2>&1 &
+    -a "$cmd" "$(realpath "$MEDIA")" >"$OUT/cap32.log" 2>&1 &
 CAP_PID=$!
 wait "$CAP_PID" || status=$?
 CAP_PID=

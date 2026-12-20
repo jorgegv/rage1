@@ -13,6 +13,8 @@ package RAGE::AssetBackend::CPCMode1;
 ## RAGE::AssetBackend::CPCMode1 — Amstrad CPC mode-1 asset-generation backend
 ## (Task 5).  Produces JSP-CPC mode-1 (2bpp, 16 bytes/cell) sprite frame bytes
 ## from a sprite's ASCII PIXELS/MASK, using the RAGE::CPCGfx packing core
+## (with mode => 0, CPC_MODE 0, #431: mode 0, 4bpp, 32 bytes/cell, from the
+## CPC PNG art only)
 ## (copied/adapted from JSP's gfxgen.pl --platform cpc).  Byte format kept
 ## JSP-compatible: tests/tools/T-cpcgfx-01.t.
 ##
@@ -54,11 +56,13 @@ sub btile_cell_bytes {
     my $mode   = $self->{'mode'};
     my $colours = $self->{'colours'};
     my $cellbytes = $self->bytes_per_cell();
+    $self->_check_mode0_art( $tile, 'BTile' ) if $mode == 0 and $colours;
     _check_cpc_png( $tile, 'BTile' ) if $colours and $tile->{'cpc_png'};
     my @pixel_bytes;
     foreach my $frm ( 0 .. ( $frames - 1 ) ) {
         my @lines = ( $frm * $rows * 8 ) .. ( ( $frm + 1 ) * $rows * 8 - 1 );
-        my @pix = map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
+        # the ZX art, none with CPC art (#440: it may have none)
+        my @pix = ( $colours and $tile->{'cpc_png'} ) ? () : map { _collapse( $_ ) } @{ $tile->{'pixels'} }[ @lines ];
         my ( $pen, $transp );
         if ( $colours and $tile->{'cpc_png'} ) {
             ( $pen, $transp ) = ( $colours->png_pens( $tile, 'BTile', \@lines ), [] );
@@ -80,6 +84,18 @@ sub btile_cell_bytes {
         }
     }
     return \@pixel_bytes;
+}
+
+# CPC_MODE 0 (#431) and 0_IMASK (#432) draw CPC PNG art only: the ZX 1 bpp
+# art (PIXELS, MASK, ATTR) has 2 colours a cell, and nothing says which of the
+# 16 pens.  Checked with the game's colours, as datagen gives them; without
+# them, the 2-colour mode 0 packing stays (T-cpcgfx-01 compares it with JSP's
+# tool)
+sub _check_mode0_art {
+    my ( $self, $obj, $what ) = @_;
+    $obj->{'cpc_png'} or
+        die sprintf( "%s '%s': CPC_MODE %s draws CPC art only, and it has none: give it CPC_PNG_DATA\n",
+            $what, $obj->{'name'}, $self->{'cpc_mode'} // '0' );
 }
 
 # CPC PNG art (#354) must cover the whole BTile or sprite, all its frames:
@@ -105,8 +121,9 @@ sub _collapse {
 # is packed independently (column-major, mask2 interleaved, 8 transparent
 # pre-rows + 8-line inter-column gap = the RAGE1/JSP sub-cell-Y layout); the
 # frame pointer points PAST the pre-rows (at the body), like gfxgen.pl's label.
-# CPC_MODE 1_IMASK (#399): graph bytes only, as gfxgen.pl --gfx-type
-# sprite_imask packs them: JSP draws pen 0 transparent, the mask is not used.
+# CPC_MODE 1_IMASK (#399) and 0_IMASK (#432): graph bytes only, as gfxgen.pl
+# --gfx-type sprite_imask packs them: JSP draws pen 0 transparent, the mask
+# is not used.
 sub sprite_frame_data {
     my ( $self, $sprite ) = @_;
     my $rows   = $sprite->{'rows'};
@@ -114,9 +131,10 @@ sub sprite_frame_data {
     my $frames = $sprite->{'frames'};
     my $mode   = $self->{'mode'};
     my $colours = $self->{'colours'};
+    $self->_check_mode0_art( $sprite, 'Sprite' ) if $mode == 0 and $colours;
     _check_cpc_png( $sprite, 'Sprite' ) if $colours and $sprite->{'cpc_png'};
 
-    my $imask = ( ( $self->{'cpc_mode'} // '' ) eq '1_IMASK' );
+    my $imask = ( ( $self->{'cpc_mode'} // '' ) =~ /^[01]_IMASK$/ );
 
     my @data;
     my @frame_offsets;
@@ -148,6 +166,15 @@ sub sprite_frame_data {
                 my $sp = $colours->sprite_pen( $sprite );
                 $pen = [ map { [ map { $_ ? $sp : 0 } @$_ ] } @$pen ];
             }
+        }
+        # CPC_MODE 1_IMASK and 0_IMASK (#441): JSP draws pen 0 transparent,
+        # so an opaque pixel in pen 0 shows the background; once a frame, also
+        # when the sprite is in several datasets.  With the game's colours, as
+        # datagen gives them (T-cpcgfx-01 packs nameless sprites without them)
+        if ( $imask and $colours and not $self->{'pen0_warned'}{ $sprite->{'name'} }{ $frm }++ ) {
+            my @p0 = map { my $y = $_; map { [ $y, $_ ] } grep { defined( $pen->[ $y ][ $_ ] ) and not $pen->[ $y ][ $_ ] and not $transp->[ $y ][ $_ ] } 0 .. $#{ $pen->[ $y ] } } 0 .. $#$pen;
+            warn sprintf( "Sprite '%s': frame %d: %d opaque pixel%s in pen 0, which CPC_MODE %s draws transparent (the first at row %d, column %d)\n",
+                $sprite->{'name'}, $frm, scalar( @p0 ), ( @p0 == 1 ? '' : 's' ), $self->{'cpc_mode'}, @{ $p0[0] } ) if @p0;
         }
         my $bytes = RAGE::CPCGfx::sprite_frame_bytes(
             $pen, $transp, $cols, $rows, $mode,

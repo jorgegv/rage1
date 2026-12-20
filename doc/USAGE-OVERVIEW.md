@@ -64,8 +64,8 @@ and the game gets:
   automatically.
 
 When this command is finished, run `make build` in the new game directory to
-build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and,
-if `2cdt` made one, `game.cdt`) and `build.log` are left there. `make run`
+build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and
+`game.cdt`) and `build.log` are left there. `make run`
 and `make mem` run the game in FUSE and show its memory report. The build
 itself runs in the game's `rage1` directory, so each game has its own build
 directory.
@@ -264,7 +264,9 @@ and the CPC 6128 (128K, `PLATFORM cpc6128`). The engine, the `.gdata`
 files and most of the game code are shared with the ZX Spectrum; what
 differs goes in a per-platform overlay. On the CPC, sprites and tiles
 are drawn by the JSP library in video mode 1 (320x200), in two colours
-(`CPC_MODE 1_MONO`) or four (`CPC_MODE 1`, the default). The CPC 464
+(`CPC_MODE 1_MONO`) or four (`CPC_MODE 1`, the default), in mode 2
+(640x200, two colours, `CPC_MODE 2`) or in mode 0 (160x200, 16 colours,
+`CPC_MODE 0`). The CPC 464
 build has no banking, as a ZX 48K. The CPC 6128 build banks as a ZX 128
 does: the datasets, the codesets, the engine's banked code and the music
 are in the banks 4-7, paged in at `0x4000` (memory map S, see
@@ -292,7 +294,10 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   game alone: `make build-<game>-cpc464`, `make build-<game>-cpc6128`).
 - The test games that build for the CPC 464: `minimal_jsp` and
   `default_jsp` (through their overlays), `minimal_jsp_cpc_mode1` (4
-  colours), `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`
+  colours), `minimal_jsp_cpc_mode2` (mode 2, 80x25 cells, 2 colours, #430),
+  `minimal_jsp_cpc_mode0` (mode 0, 20x25 cells, 16 colours, its own map, #431),
+  `minimal_jsp_cpc_mode0_imask` (the same in `CPC_MODE 0_IMASK`, #432),
+  `minimal_audio_cpc` (Arkos 2 music) and `minimal_vortex2_cpc`
   (Vortex2 music); `00cpc-compile-test` only
   compiles the engine for the CPC, it does not link. `default_jsp` on the CPC
   is its 48K-style variant (decision D14): no banking, all its screens in
@@ -305,10 +310,10 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   6 and 7, an Arkos 2 song), and through their `cpc6128/` overlays
   `default_jsp` (the full 128K game, decision D14, in `CPC_MODE 1_IMASK`),
   `blobs`, `crumbs`, `damage_mode`, `default`, `get_weapon`, `monochrome`,
-  `vortex2` (Vortex2 music), `sub_bufs_128` and `sub_bufs_cpc` (SUBs at
-  the edges, #427); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
+  `vortex2` (Vortex2 music), `sub_bufs_128`, `sub_bufs_cpc` (SUBs at
+  the edges, #427), `minimal_jsp` and `minimal_jsp_cpc_mode1` (#434), `minimal_jsp_cpc_mode2` (#430), `minimal_jsp_cpc_mode0` (#431) and `minimal_jsp_cpc_mode0_imask` (#432); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
-  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
+  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt`
   back to the game directory (#390).
 
 ### Toolchain
@@ -317,7 +322,8 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   new library (`-clib=sdcc_iy`) of the ZX builds has no CPC target. The
   z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.4
   (v23854), on a host and, since #417, in the pinned CI image.
-- `2cdt`, optional: without it the build makes no `.cdt` tape image.
+- `2cdt` (from [cpcitor/2cdt](https://github.com/cpcitor/2cdt)), for the
+  `.cdt` tape image: a CPC build fails without it (#443).
 - Caprice32 to run the game. Tier C of the tests (`make test-cpc`) also
   needs Xvfb and xdotool.
 
@@ -332,15 +338,26 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
   switches the firmware off and moves the program to `0x8000`.
 - `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
   the binary). On the CPC 6128 it is `GAME` alone, without the bank files.
-- `game.cdt`: a tape image, only if `2cdt` is installed (on the CPC 6128,
-  `GAME` and then the bank files). Loading from tape is not verified yet
-  (task 8.1 of the plan, #380).
+- `game.cdt`: a tape image. On a CPC 464
+  without a disc drive, `RUN"` (then PLAY on the tape and a key) loads and
+  runs the game; on a CPC 664 or 6128, type `|TAPE` first (#380). On the
+  CPC 6128 it holds `GAME`, built to read the rest from the tape, then the
+  bank files and the SUB files. On the CPC 464 a game with SUBs gets the
+  files of its disc (below) in the order they load, `GAME`, the SUBs, then
+  `MAIN`, with a `GAME` that loads them with no cassette messages (#435).
 - `main.bin` and `main.map`: the binary and its link map.
+- A game with a loading screen (#381) gets other files, on the disc and
+  on the tape: `GAME` is the loading screen stage, loaded at `0x0040`,
+  which sets the screen's mode (1, or its `CPC_MODE`, #442) and inks,
+  loads `SCREEN` into the screen and then `MAIN`, and runs it. On the CPC
+  464 `MAIN` is the program; on the CPC 6128 it is the boot stage, which
+  keeps the screen, and its mode, while it loads the bank and SUB files. With `WAIT_ANY_KEY` (#436) the last of them to
+  run before the program, the loading screen stage on the CPC 464 and the
+  boot stage on the CPC 6128, waits for a key. `game.cpc` is unchanged.
 - A game with SUBs gets another disc: `GAME` is a BASIC loader
   (`MEMORY`, `LOAD"SUB<n>.BIN",&<addr>` and `CALL` for each SUB, then
   `RUN"MAIN.`), then `MAIN`, the program, then the SUBs, `SUB<n>.BIN`. So
-  `RUN"GAME.` boots every CPC game. Its `.cpc` and `.cdt` hold the program
-  only, so the SUBs of a game loaded from tape never run.
+  `RUN"GAME.` boots every CPC game. Its `.cpc` holds the program only.
 
 `make mem` shows the memory used on the CPC 464 and on the CPC 6128 (there
 also each bank 4-7), and every build ends with a check of the link map
@@ -366,6 +383,57 @@ only.
   machine boots (`$'...'` is bash quoting for the newline). Without it,
   type `RUN"GAME.` at the CPC's prompt.
 
+### CPC video modes
+
+`CPC_MODE` (in the game config, usually in the CPC overlay) chooses the
+video mode, and with it how the BTiles, sprites and font are stored. The
+six values side by side (#434); each is described in
+[DATAGEN.md](DATAGEN.md), `CPC_MODE`, and the memory maps in
+[CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md).
+
+| `CPC_MODE` | Screen | Cells | Colours | Art (BTiles, sprites) | Bytes a cell (BTiles, font) | Sprites | `CPC_PALETTE` | `CPC_SCREEN_POSITION` |
+|---|---|---|---|---|---|---|---|---|
+| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR` | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-8 |
+| `1` (default) | mode 1, 320x200, 2 bpp | 40x25 | 4 | the ZX cells, each pixel in the pen of its ZX colour, or `CPC_PNG_DATA` (up to 4 colours a cell) | 16 | graphic and mask | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
+| `1_IMASK` | mode 1, 320x200, 2 bpp | 40x25 | 4 | as `1` | 16 | graphic only, pen 0 transparent: half the bytes of `1` | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
+| `2` | mode 2, 640x200, 1 bpp | 80x25 | 2, as `1_MONO` | the ZX 1 bpp cells as they are, drawn half as wide | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-48 |
+| `0` | mode 0, 160x200, 4 bpp | 20x25 | 16 | `CPC_PNG_DATA` only, in every BTile and sprite; its own map, at most 20 columns wide | 32 | graphic and mask | 16 colours (or datagen's) | `TOP` 0-1, `LEFT` 0 |
+| `0_IMASK` | mode 0, 160x200, 4 bpp | 20x25 | 16 | as `0` | 32 | graphic only, pen 0 transparent: half the bytes of `0` | 16 colours (or datagen's) | `TOP` 0-1, `LEFT` 0 |
+
+JSP's tables depend on the mode (`JSP_CPC_DATA_START` in
+`external/jsp/include/jsp_config.h`), and so does the memory left to the
+game. On the CPC 464 they end at `0xBFFF` and the stack is right below
+them; the program, from `0x0200`, can grow up to `load_limit` (`0xA6FC`,
+AMSDOS cannot load above it) or, in mode 2, up to the 256 bytes kept
+below the stack. On the CPC 6128 (memory map S) they end at `0x3FFF`
+below the bank window, and the dataset buffer, from `0x0100`, can grow up
+to them; the program is at `0x8000-0xFFFF` in every mode.
+
+| `CPC_MODE` | CPC 464: JSP's tables (stack top) | CPC 464: the program ends by | CPC 6128: JSP's tables | CPC 6128: largest dataset |
+|---|---|---|---|---|
+| `1_MONO`, `1` | `0xB0B3-0xBFFF` (3,917 bytes) | `0xA6FB` | `0x30B3-0x3FFF` | 12,211 bytes |
+| `1_IMASK` | `0xAFB3-0xBFFF` (4,173 bytes) | `0xA6FB` | `0x2FB3-0x3FFF` | 11,955 bytes |
+| `2` | `0xA066-0xBFFF` (8,090 bytes) | `0x9F65` | `0x2066-0x3FFF` | 8,038 bytes |
+| `0` | `0xB8CD-0xBFFF` (1,843 bytes) | `0xA6FB` | `0x38CD-0x3FFF` | 14,285 bytes |
+| `0_IMASK` | `0xB7CD-0xBFFF` (2,099 bytes) | `0xA6FB` | `0x37CD-0x3FFF` | 14,029 bytes |
+
+Each mode has a demo game in `games/`, built for both CPCs, and tier C
+cases (`tests/cpc/`, run by `make test-cpc`) with reference screenshots
+(`doc/testing/CPC-MODES-CHECKPOINT.md` lists the commands to build and
+run each one). Their memory in bytes, from `make mem` (JSP v0.4.2, z88dk
+2.4): on the CPC 464 the program image and the room left below its limit;
+on the CPC 6128 the program at `0x8000` and the room left up to `0xFFFF`,
+then the free low RAM between the dataset buffer and JSP's tables:
+
+| `CPC_MODE` | Demo game | CPC 464: program / free | CPC 6128: program / free, low RAM free | Tier C cases |
+|---|---|---|---|---|
+| `1_MONO` | `minimal_jsp` (its `cpc464/` and `cpc6128/` overlays) | 23,130 / 19,106 | 17,594 / 15,174; 12,143 | `C-minimal_jsp-cpc464-boot`, `-walk`, `-f1` (map F1), `-boottape` (tape); `C-minimal_jsp-cpc6128-boot`, `-walk` |
+| `1` | `minimal_jsp_cpc_mode1` | 23,985 / 18,251 | 18,434 / 14,334; 12,105 | `C-minimal_jsp_cpc_mode1-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode1-cpc6128-boot`, `-walk` |
+| `1_IMASK` | `default_jsp` (its `cpc464/` and `cpc6128/` overlays) | 41,735 / 501 | 25,454 / 7,314; 10,013 | `C-default_jsp-cpc464-menu`, `-intro`, `-start`, `-stairs`; `C-default_jsp-cpc6128-menu`, `-intro`, `-start`, `-stairs` |
+| `2` | `minimal_jsp_cpc_mode2` | 21,743 / 18,551 | 16,171 / 16,597; 7,934 | `C-minimal_jsp_cpc_mode2-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode2-cpc6128-boot`, `-walk` |
+| `0` | `minimal_jsp_cpc_mode0` | 26,758 / 15,478 | 21,008 / 11,760; 13,979 | `C-minimal_jsp_cpc_mode0-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0-cpc6128-boot`, `-walk` |
+| `0_IMASK` | `minimal_jsp_cpc_mode0_imask` | 25,216 / 17,020 | 19,461 / 13,307; 13,718 | `C-minimal_jsp_cpc_mode0_imask-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0_imask-cpc6128-boot`, `-walk` |
+
 ### Game settings for the CPC
 
 The settings are described in [DATAGEN.md](DATAGEN.md); these are the ones
@@ -380,20 +448,37 @@ that are CPC-only or work differently on the CPC:
   as in `games/minimal/cpc464/`: the Makefiles read it from
   `game_data/game_config/` and `game_data/patches/game_config/`, and the
   last one they find wins, as in datagen.
-- `CPC_MODE`: `1` (default), `1_MONO` or `1_IMASK` (`1` with sprites that
-  keep only their graphic bytes: half the sprite data; see
-  [DATAGEN.md](DATAGEN.md)).
-- `DEFAULT_BG_ATTR`: in `1_MONO` its paper and ink are the two colours of
-  the whole screen; in `1`, the colours of text and, without
+- `CPC_MODE` (all six side by side: "CPC video modes" above): `1` (default), `1_MONO`, `1_IMASK` (`1` with sprites that
+  keep only their graphic bytes: half the sprite data), `2` (mode 2,
+  80x25 cells in two colours, the ZX art as it is but half as wide), `0`
+  (mode 0, 20x25 cells in 16 colours, CPC art only) or `0_IMASK` (`0`
+  with sprites that keep only their graphic bytes); see
+  [DATAGEN.md](DATAGEN.md).
+- `DEFAULT_BG_ATTR`: in `1_MONO` and `2` its paper and ink are the two colours of
+  the whole screen; in `1`, `0` and their `_IMASK`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
-- `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens and the CPC colour of
-  each ZX colour, `CPC_MODE 1` only.
+- `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens (16 in `CPC_MODE 0`
+  and `0_IMASK`) and the CPC colour of each ZX colour, `CPC_MODE 1`, `0`
+  and their `_IMASK` only.
+- `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour
+  of a pen, or of the border, while the game runs; when the game ends the
+  engine sets the game's own colours back, before the game over or game
+  end screen; the pen must be one of the `CPC_MODE`'s; it does nothing on
+  ZX (see
+  [DATAGEN.md](DATAGEN.md), FLOWGEN; test game `games/palette_cpc`).
 - `CPC_SCREEN_POSITION`: where the 32x24 ZX screen sits on the 40x25 CPC
-  screen; every `*_AREA` must fit from there.
+  screen (80x25 in `CPC_MODE 2`); every `*_AREA` must fit from there. Mode
+  0's screen is 20x25 cells, narrower than a ZX one: there the game is as
+  wide as the screen (`LEFT` 0), and a ZX map does not fit, so a game
+  shared with the ZX gives its CPC map, areas and positions in its
+  `cpc464/` (or `cpc6128/`) overlay: its own `map/` files, which replace
+  the shared ones, and its `GAME_CONFIG`.
 - `CPC_PNG_DATA` in BTiles and sprites: art in up to 4 colours per cell,
-  `CPC_MODE 1` only.
+  in `CPC_MODE 1` and `1_IMASK`; in `CPC_MODE 0` and `0_IMASK`, 16
+  colours, and every BTile and sprite must have it. `1_MONO` and `2`
+  ignore it.
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
-  bytes). Without it the text uses the CPC's own font, copied from its ROM
+  bytes, `CPC_MODE 0` to 32). Without it the text uses the CPC's own font, copied from its ROM
   at boot.
 - `SOUND`, `CPC_SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
   built-in AY effect on channel C instead, chosen by `CPC_SOUND_MAP` or, without
@@ -418,10 +503,18 @@ that are CPC-only or work differently on the CPC:
   in the banks 5, 6 and 7. A codeset must not draw: its bank is paged in
   over the screen (see "CODESETs on the CPC 6128" in
   [CODESET-DESIGN.md](CODESET-DESIGN.md)).
-- `LOADING_SCREEN`: ZX only, the CPC loads no loading screen yet (task
-  8.2, #381); datagen warns when a CPC build has one. Leave it out of the
-  CPC build: its `WAIT_ANY_KEY` would wait at a blank screen (the `cpc464/`
-  overlay of `games/default_jsp` does).
+- `LOADING_SCREEN` (#381): on the CPC a `PNG` of 320x200 pixels with at
+  most 4 CPC colours (mode 1), shown while the rest loads, from disc and
+  from tape. `CPC_MODE=0` or `CPC_MODE=2` (#442) shows it in that mode
+  instead, whatever the game's mode: a `PNG` of 160x200 pixels with at
+  most 16 colours, or of 640x200 with 2. `WAIT_ANY_KEY` (#436) waits for
+  a key once everything is loaded, with the screen still shown. `SCR` (a ZX screen) is ignored with
+  a warning, so a game's ZX loading screen needs a CPC one in its CPC
+  overlay (the overlays of the ZX test games leave it out). Not on a CPC
+  464 game with SUBs yet. The test games are `games/loadscreen_cpc`,
+  with `WAIT_ANY_KEY` `games/loadscreen_wait_cpc`, and with a mode 0 and a
+  mode 2 loading screen `games/loadscreen_mode0_cpc` and
+  `games/loadscreen_mode2_cpc`, for both machines.
 - `SINGLE_USE_BLOB`: SUBs run from the BASIC loader before the program is
   loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
   loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is
@@ -433,8 +526,8 @@ that are CPC-only or work differently on the CPC:
 What datagen rejects:
 
 - On every platform, a wrong value of a CPC setting: a `CPC_MODE` other
-  than `1_MONO`, `1` or `1_IMASK`, a `CPC_PALETTE` that is not 4 firmware colours 0 to
-  26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
+  than `1_MONO`, `1`, `1_IMASK`, `2`, `0` or `0_IMASK`, a `CPC_PALETTE`
+  that is not 4 or 16 firmware colours 0 to 26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.
 - On every platform, a bad `CPC_SOUND_MAP` entry: an effect that is not one of
@@ -444,6 +537,8 @@ What datagen rejects:
   game that declares `ZX_TARGET` instead of `PLATFORM`.
 - In `CPC_MODE 1`: a `CPC_PNG_DATA` colour that is not in the palette, and
   a sprite pixel set in both `PIXELS` and `MASK`.
+- In `CPC_MODE 1_MONO` and `2`: a `CPC_PALETTE` (their 2 colours are
+  `DEFAULT_BG_ATTR`'s).
 
 Some problems show only when the program is linked: floats and `malloc`
 do not link (no maths library, no heap), and a program that grows past

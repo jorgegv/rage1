@@ -38,12 +38,12 @@ ZPRAGMA_INC		= zpragma-cpc-flat.inc
 # T2-1: CPC z88dk target
 ZCC_TARGET		= +cpc
 
-# The memory map (F2 since #367; F1, #340): etc/rage1-config.yml, memory_map.cpc-flat.  The
+# The memory map (F3, #382: F2, #367, with JSP's packed tables; F1, #340): etc/rage1-config.yml, memory_map.cpc-flat.  The
 # stack starts where JSP's tables do (external/jsp/doc/CPC-USAGE.md §4, §8):
 # JSP v0.4.0 packs them for the built mode, and Makefile.common sets
 # JSP_REGISTER_SP to their start for the game's CPC_MODE (#369, #374)
 MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc-flat"}{$$ARGV[0]} // die "memory_map.cpc-flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
-# The code origin is crt_org_code (map F2, 0x0200, #367) unless the make
+# The code origin is crt_org_code (map F3, 0x0200, #367, #382) unless the make
 # command line gives CPC_CRT_ORG_CODE: CPC_CRT_ORG_CODE=0x1200 builds map F1
 MM_CRT_ORG_CODE		:= $(or $(CPC_CRT_ORG_CODE),$(shell $(MM_CPC_FLAT) crt_org_code))
 # #393: the code starts at 0x0040 at the lowest: 0x0000-0x003F holds the Z80
@@ -54,6 +54,7 @@ $(error the code origin $(MM_CRT_ORG_CODE) (CPC_CRT_ORG_CODE) is below $(CPC_CRT
 endif
 MM_STACK_SIZE		:= $(shell $(MM_CPC_FLAT) stack_size)
 MM_LOAD_LIMIT		:= $(shell $(MM_CPC_FLAT) load_limit)
+MM_LOADSCREEN_ORG	:= $(shell $(MM_CPC_FLAT) loadscreen_org)
 
 # CPC-flat builds produce a single memory image; no TAP/bank list.
 CPC_NAME		= game
@@ -191,7 +192,7 @@ ENGINE_COMPILE_TEST_OBJS	= $(ENGINE_COMPILE_TEST_CSRC:.c=.o)
 # override the same-named targets already defined in Makefile.common (which is
 # -included above). Reusing the bare names produced 7x "overriding recipe for
 # target" GNU Make warnings on every build.
-.PHONY: build main loader asmloader cpc dsk cdt final-cpc section-check-cpc compile-test ticks
+.PHONY: build main loader asmloader cpc dsk cdt loadscreen final-cpc section-check-cpc compile-test ticks
 
 build:
 	$(MYMAKE) jsp-check
@@ -202,6 +203,7 @@ build:
 	$(MYMAKE) cpc
 	$(MYMAKE) cdt
 	$(MYMAKE) sub-dsk
+	$(MYMAKE) loadscreen
 	$(MYMAKE) section-check-cpc
 	echo "Build completed SUCCESSFULLY (cpc-flat)"
 
@@ -314,7 +316,10 @@ $(ASMLOADER_BIN):
 ## SUBs, SUB<n>.BIN with AMSDOS headers, as loadertool lists them in
 ## $(CPC_SUB_LIST).  MAIN is $(CPC_NAME), which zcc -create-app
 ## -subtype=dsk leaves with its AMSDOS header ($(CPC_FILE) is a copy of
-## it).  The .cpc and .cdt images stay the main binary alone.
+## it).  The .cpc image stays the main binary alone.  sub-dsk also writes
+## the tape (#435): GAME (loadertool's loader-tape.bas, the same loader
+## with no cassette messages, an ASCII file), the SUBs in the order the
+## loader loads them, then MAIN.
 ##
 
 CPC_SUB_LIST		= $(GENERATED_DIR_ASMLOADER)/subs.txt
@@ -341,20 +346,70 @@ sub-dsk:
 		done < $(CPC_SUB_LIST) && \
 		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
 			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) ; \
+		echo "Packaging $(CDT_FILE) with the BASIC loader and the SUBs (cpc-flat)..." ; \
+		2cdt -n -F 22 -r GAME $(GENERATED_DIR_ASMLOADER)/loader-tape.bas $(CDT_FILE) || exit 1 ; \
+		while read name org file; do \
+			2cdt -r $$file $(CPC_SUB_DISC_DIR)/$$file $(CDT_FILE) || exit 1 ; \
+		done < $(CPC_SUB_LIST) && \
+		2cdt -r MAIN $(CPC_SUB_DISC_DIR)/MAIN $(CDT_FILE) || exit 1 ; \
 	fi
 
 # .cdt (tape image) via 2cdt (T2-8/T2-9).  2cdt turns the AMSDOS header of
 # $(CPC_FILE) into the tape header (type, load and execution addresses) and
 # writes the program after it as the data (#392).  -n blanks the image, -r
-# names the file GAME on the tape
+# names the file GAME on the tape.  RUN" loads and runs it on a CPC 464
+# without a disc drive, at 0x0200 (map F3) and 0x1200 (F1), and on a 664 or
+# 6128 after |TAPE (#380).  A game with SUBs gets its .cdt from sub-dsk
+# (#435): the program alone would run without its SUBs
 cdt: $(CDT_FILE)
 
 $(CDT_FILE): $(CPC_FILE)
 	echo "Packaging $(CDT_FILE) (cpc-flat)..."
-	if command -v 2cdt >/dev/null 2>&1; then \
-		2cdt -n -r GAME $(CPC_FILE) $(CDT_FILE); \
+	if [ -s $(CPC_SUB_LIST) ]; then \
+		rm -f $(CDT_FILE); \
+		echo "  $(CDT_FILE) is made with the SUBs (sub-dsk)"; \
 	else \
-		echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)"; \
+		2cdt -n -r GAME $(CPC_FILE) $(CDT_FILE); \
+	fi
+
+##
+## The loading screen (#381, doc/DATAGEN.md LOADING_SCREEN): when datagen
+## wrote $(LOADSCREEN_SCR) (LOADING_SCREEN PNG=...), the disc and the tape
+## start with the loading screen stage (engine/loader-cpc/loadscreen.asm)
+## as GAME, loaded at loadscreen_org (memory_map.cpc-flat), which shows the
+## screen, loads the file SCREEN into it and then the program, MAIN, and
+## runs it.  The disc gets GAME, SCREEN and MAIN; the tape the same files in
+## that order, GAME the stage built for the tape (-DLS_TAPE).  game.cpc
+## stays the program.  A game with SUBs and a loading screen is not
+## supported: its BASIC loader is GAME (sub-dsk).  LOADING_SCREEN ...
+## WAIT_ANY_KEY (#436): both stages get -DLS_WAIT_KEY, and wait for a key
+## before they run MAIN.
+##
+LOADSCREEN_SRC		= $(ENGINE_DIR)/loader-cpc/loadscreen.asm
+LOADSCREEN_WAIT		= $(if $(shell grep -s '^[#]define BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY$$' $(GENERATED_DIR)/features.h),-DLS_WAIT_KEY)
+LOADSCREEN_SCR		= $(GENERATED_DIR)/loading_screen.scr
+LOADSCREEN_DISC_DIR	= $(GENERATED_DIR)/cpcscreen
+LOADSCREEN_TAPE_DIR	= $(GENERATED_DIR)/cpcscreen/tape
+
+loadscreen:
+	if [ -e $(LOADSCREEN_SCR) ]; then \
+		echo "Packaging $(DSK_FILE) and $(CDT_FILE) with the loading screen (cpc-flat)..." ; \
+		if [ -s $(CPC_SUB_LIST) ]; then echo "** ERROR: a cpc464 game with SUBs cannot have a LOADING_SCREEN yet (#381)"; exit 1; fi; \
+		rm -rf $(LOADSCREEN_DISC_DIR) && mkdir -p $(LOADSCREEN_TAPE_DIR) || exit 1; \
+		z88dk-z80asm -b $(LOADSCREEN_WAIT) -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) -o=$(LOADSCREEN_DISC_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		z88dk-z80asm -b -DLS_TAPE $(LOADSCREEN_WAIT) -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) -o=$(LOADSCREEN_TAPE_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		end=$$(( $(MM_LOADSCREEN_ORG) + $$(stat -c%s $(LOADSCREEN_DISC_DIR)/loadscreen.bin) )); \
+		if [ $$end -gt $$(( $(MM_CRT_ORG_CODE) )) ]; then \
+			printf '** ERROR: the loading screen stage ends at $$%04X, past the code origin $(MM_CRT_ORG_CODE)\n' $$end; exit 1; fi; \
+		$(APPMAKE) --org $$(( $(MM_LOADSCREEN_ORG) )) --exec $$(( $(MM_LOADSCREEN_ORG) )) --noext -b $(LOADSCREEN_DISC_DIR)/loadscreen.bin -o $(LOADSCREEN_DISC_DIR)/GAME || exit 1; \
+		$(APPMAKE) --org $$(( $(MM_LOADSCREEN_ORG) )) --exec $$(( $(MM_LOADSCREEN_ORG) )) --noext -b $(LOADSCREEN_TAPE_DIR)/loadscreen.bin -o $(LOADSCREEN_TAPE_DIR)/GAME || exit 1; \
+		$(APPMAKE) --org 49152 --noext -b $(LOADSCREEN_SCR) -o $(LOADSCREEN_DISC_DIR)/SCREEN || exit 1; \
+		cp $(CPC_NAME) $(LOADSCREEN_DISC_DIR)/MAIN || exit 1; \
+		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
+			-b $(LOADSCREEN_DISC_DIR)/GAME --add-file $(LOADSCREEN_DISC_DIR)/SCREEN --add-file $(LOADSCREEN_DISC_DIR)/MAIN -o $(DSK_FILE) || exit 1; \
+		2cdt -n -r GAME $(LOADSCREEN_TAPE_DIR)/GAME $(CDT_FILE) && \
+		2cdt -r SCREEN $(LOADSCREEN_DISC_DIR)/SCREEN $(CDT_FILE) && \
+		2cdt -r MAIN $(LOADSCREEN_DISC_DIR)/MAIN $(CDT_FILE) || exit 1; \
 	fi
 
 # The 'final-cpc' target is a no-op alias for the CPC build shape (the ZX
@@ -369,7 +424,8 @@ final-cpc: dsk
 ## crt_org_code, end below load_limit and leave stack_size bytes below the
 ## stack top, REGISTER_SP in the map; JSP's tables (_jsp_ftt, _jsp_dtt,
 ## _jsp_btt, _jsp_rottbl) must be in the map and not below it: every CPC
-## game has JSP (#405).  Suffixed with '-cpc' to avoid overriding
+## game has JSP (#405); the lowest of them must be at it (map F3: the stack
+## right below JSP's packed tables, #382).  Suffixed with '-cpc' to avoid overriding
 ## Makefile.common's 'section-check:' target.
 ##
 

@@ -20,6 +20,10 @@
 #             setting, the file and line, and the limit; CPC_SCREEN_POSITION
 #             (ignored on ZX) does not change the limits
 #   -zx-value ZX: a value not given or not a number fails the same way
+#   -mode2    CPC_MODE 2 (#430, given after the areas) has 80x25 cells:
+#             LEFT and RIGHT 0..79-LEFT; every area at the limits builds,
+#             with no position, TOP=1 LEFT=48 and LEFT=24; RIGHT one past
+#             the limit fails as in -edge
 
 use strict;
 use warnings;
@@ -63,14 +67,16 @@ foreach my $p ( [ 0, 0 ], [ 1, 8 ], [ 0, 4 ] ) {
 
 # -edge and -value: $area gets $args, the other areas fit; fails with $key's
 # limit.  $top, $left: the CPC screen position, or undef for a ZX game
+# @mode: the CPC_MODE line, if any (#430: 80 columns in CPC_MODE 2)
 sub bad {
-    my ( $name, $top, $left, $area, $args, $key, $shown ) = @_;
+    my ( $name, $top, $left, $area, $args, $key, $shown, @mode ) = @_;
     my $cpc = defined( $top );
-    my ( $rows, $cols ) = $cpc ? ( 25 - $top, 40 - $left ) : ( 24, 32 );
+    my $cpc_cols = ( "@mode" eq 'CPC_MODE 2' ) ? 80 : 40;
+    my ( $rows, $cols ) = $cpc ? ( 25 - $top, $cpc_cols - $left ) : ( 24, 32 );
     my %max = ( TOP => $rows - 1, BOTTOM => $rows - 1, LEFT => $cols - 1, RIGHT => $cols - 1 );
     my $screen = $cpc ? "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left" : 'ZX screen';
     my @lines = map { $_ eq $area ? "$_ $args" : "$_ TOP=0 LEFT=0 BOTTOM=1 RIGHT=1" } @AREAS;
-    my $t = game( $cpc, @lines, $cpc ? position( $top, $left ) : ( 'CPC_SCREEN_POSITION TOP=1 LEFT=8' ) );
+    my $t = game( $cpc, @lines, $cpc ? position( $top, $left ) : ( 'CPC_SCREEN_POSITION TOP=1 LEFT=8' ), @mode );
     my $line = line_of( $t, $area );
     my $res = run_datagen( $t );
     isnt( $res->{status}, 0, "$name: datagen fails" );
@@ -94,6 +100,16 @@ foreach my $p ( [ 0, 0 ], [ 1, 8 ] ) {
 }
 bad( 'T-datagen-25-value: BOTTOM not given', 0, 0, 'GAME_AREA', 'TOP=0 LEFT=0 RIGHT=10', 'BOTTOM', '(not given)' );
 bad( 'T-datagen-25-value: RIGHT not a number', 1, 8, 'LIVES_AREA', 'TOP=0 LEFT=0 BOTTOM=1 RIGHT=x', 'RIGHT', 'x' );
+
+# -mode2
+foreach my $p ( [ 0, 0 ], [ 1, 48 ], [ 0, 24 ] ) {
+    my ( $top, $left ) = @$p;
+    my ( $b, $r ) = ( 24 - $top, 79 - $left );
+    my $name = "T-datagen-25-mode2 (TOP=$top LEFT=$left)";
+    my $res = run_datagen( game( 1, ( map { "$_ TOP=0 LEFT=0 BOTTOM=$b RIGHT=$r" } @AREAS ), position( $top, $left ), 'CPC_MODE 2' ) );
+    is( $res->{status}, 0, "$name: every area at rows 0..$b, columns 0..$r: datagen exits 0" ) or diag( $res->{err} );
+    bad( "$name: GAME_AREA RIGHT=" . ( $r + 1 ), $top, $left, 'GAME_AREA', "TOP=0 LEFT=0 BOTTOM=$b RIGHT=" . ( $r + 1 ), 'RIGHT', $r + 1, 'CPC_MODE 2' );
+}
 
 # -zx-fits, -zx-edge, -zx-value
 {

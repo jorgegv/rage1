@@ -1,0 +1,7 @@
+// The CPC 6128 build of minimal_jsp_cpc_mode2 (#430), built with "make build
+// target_game=games/minimal_jsp_cpc_mode2 PLATFORM=cpc6128": the shared
+// game_data on memory map S, where JSP's mode 2 tables start at 0x2066 and
+// leave the dataset buffer 0x0100-0x2065; this overlay changes nothing else
+PATCH_GAME_CONFIG
+	CPC_MODE	2
+END_GAME_CONFIG

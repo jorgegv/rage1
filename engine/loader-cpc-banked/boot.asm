@@ -15,14 +15,26 @@
 ;; its own RAM at 0xA700, with the main program (org MAIN_ORG, 0x8000) as its
 ;; payload, and runs it with the firmware still on.  It:
 ;;   0. restarts the firmware with its ROMs, as z88dk's CPC startup does, so
-;;      that the CAS calls read the disc, not the tape;
+;;      that the CAS calls read the disc, not the tape; built with
+;;      -DBOOT_NO_RESTART it does not, and turns the cassette messages off
+;;      instead, so that the files after it load with no "Press PLAY then
+;;      any key:": the GAME of the tape (#380), whose CAS calls already read
+;;      the tape, and the MAIN that the loading screen stage runs (#381,
+;;      engine/loader-cpc/loadscreen.asm), which has restarted the firmware
+;;      itself and shows the screen this must not clear;
 ;;   1. loads each bank file GAME.B<n> (an AMSDOS file, load address 0x4000)
 ;;      straight into RAM bank n, paged at 0x4000 (gate array RAM
 ;;      configuration 0xC0+n) while the firmware reads it, as z88dk's own
 ;;      CPC bank loader does (lib/target/cpc/classic/loader.asm);
 ;;      a game with SUBs (#422, doc/SINGLE-USE-BLOBS.md): then loads each
 ;;      SUB file at its LOAD_ADDRESS (boot_load_subs);
-;;   2. switches the interrupts, the firmware and both ROMs off (mode 1);
+;;      built with -DBOOT_WAIT_KEY (the MAIN of a game with LOADING_SCREEN
+;;      ... WAIT_ANY_KEY, #436): then waits for a key and for no key, with
+;;      the loading screen still shown, as loadscreen.asm does on cpc464;
+;;   2. switches the interrupts, the firmware and both ROMs off (mode 1;
+;;      built with -DBOOT_LS_MODE=<mode>, the MAIN of a game whose loading
+;;      screen is in mode 0 or 2, #442: that mode, so that the loading
+;;      screen stays as it is until step 4);
 ;;      a game with SUBs: then runs them (boot_run_subs), on a stack that
 ;;      grows down from BOOT_ORG;
 ;;   3. moves the payload up to MAIN_ORG;
@@ -48,7 +60,18 @@
 	defc	CAS_IN_CLOSE	= 0xBC7A
 	defc	MC_START_PROGRAM = 0xBD16	; C ROM, HL entry: restarts the firmware
 	defc	KL_ROM_WALK	= 0xBCCB	; starts the background ROMs
+	defc	CAS_NOISY	= 0xBC6B	; A not 0: no cassette messages
 	defc	GA_PORT		= 0x7F		; gate array (B of the out)
+	defc	KM_TEST_KEY	= 0xBB1E	; A key number: NZ if pressed
+IFNDEF BOOT_LS_MODE
+	defc	BOOT_LS_MODE	= 1		; the screen mode at step 2
+ENDIF
+
+IFDEF BOOT_NO_RESTART
+	;; the CAS calls already read the tape, or the disc
+	ld	a,1
+	call	CAS_NOISY
+ELSE
 
 	;; RUN" leaves the firmware without its background ROMs: the CAS calls
 	;; would go to the tape.  As z88dk's CPC startup does: restart the
@@ -67,6 +90,7 @@ boot_drive:
 	ld	a,0
 	ld	hl,(0xBE7D)
 	ld	(hl),a
+ENDIF
 
 	ld	hl,boot_banks
 	ld	b,BOOT_NUM_BANKS
@@ -113,8 +137,16 @@ boot_banks_done:
 IFDEF BOOT_SUBS
 	call	boot_load_subs
 ENDIF
+IFDEF BOOT_WAIT_KEY
+boot_wait_key:
+	call	boot_any_key
+	jr	z,boot_wait_key
+boot_wait_nokey:
+	call	boot_any_key
+	jr	nz,boot_wait_nokey
+ENDIF
 	di
-	ld	bc,GA_PORT * 256 + 0x8D	; mode 1, lower and upper ROM off
+	ld	bc,GA_PORT * 256 + 0x8C + BOOT_LS_MODE	; the mode, lower and upper ROM off
 	out	(c),c
 	ld	bc,GA_PORT * 256 + 0xC0	; base RAM
 	out	(c),c
@@ -156,6 +188,19 @@ ENDIF
 
 IFDEF BOOT_SUBS
 	INCLUDE	"boot_subs.inc"
+ENDIF
+
+IFDEF BOOT_WAIT_KEY
+	;; NZ if any key 0-79 is pressed (KM TEST KEY keeps B)
+boot_any_key:
+	ld	b,80
+boot_any_next:
+	ld	a,b
+	dec	a
+	call	KM_TEST_KEY
+	ret	nz
+	djnz	boot_any_next
+	ret
 ENDIF
 
 boot_bank_name:

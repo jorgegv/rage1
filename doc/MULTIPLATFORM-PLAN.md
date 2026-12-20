@@ -255,12 +255,12 @@ call is made after `jsp_init()`.
 |---|---|---|---|
 | **F1** | Code from `0x1200` (z88dk default), stack down from `0xA000`, JSP tables `0xA000-0xBFFF`, screen `0xC000` *(since #369 on JSP v0.4.0: stack down from the packed block start, `0xB0B3` in mode 1; the AMSDOS `load_limit` `0xA6FC` bounds the loaded program)* | 36,352 B | Nothing: JSP as shipped. The old branch's map with the JSP block moved from `0x9800` |
 | F2 | F1 with code from `0x0200` | 40,448 B | Check that the firmware loader tolerates it on a 464 (the old branch ran `0x0200` on an emulated 6128 only) |
-| F3 | F2 with the JSP tables packed for the mode in use (mode 1: about 3.8 KB instead of 8 KB) | about 44,700 B | A JSP change: per-mode table packing |
+| F3 | F2 with JSP's tables packed for the mode (JSP v0.4.0, #369: 3,917 B in mode 1/MONO, 4,173 B in 1_IMASK), the stack right below them | 42,236 B loaded image (0x0200 up to `load_limit` 0xA6FC; the 2,231 B above it hold only the stack) | Done: the cpc464 default (#382) |
 
 For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
 `minimal_jsp` is 19,022 B there. 4-colour mode 1 doubles the size of graphics.
 
-Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp has 19,642 B free under F2.)*
+Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp had 19,642 B free under F2. #382: since JSP v0.4.0 every cpc-flat build packs the tables, so F2 = F3, and F1 = F3 with the code from 0x1200; F3 is the cpc464 default. minimal_jsp has 19,106 B free in F3 and 15,010 B in F1. Packing gains 2,044 B, not ~4.2 KB, because of `load_limit`. The cpc464 default_jsp fits only in F3, with 501 B free (#444).)*
 
 Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
 
@@ -477,12 +477,22 @@ Cheapest first; the owner can stop after any of them. Exit: `CPC_MODE` accepts
 every JSP configuration, each with a demo and a reference screenshot.
 
 - [x] 6.1 Mode 1 imask (pen 0 transparent, sprites half the size): datagen output without mask bytes; done early as `CPC_MODE 1_IMASK` in 4.28 (#399: 1be48779), used by default_jsp cpc464 and the 7 cpc6128 games with tier C refs
-- [ ] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled
-- [ ] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay
-- [ ] 6.4 Mode 0 imask
+- [x] 6.2 Mode 2 (80x25, 2 colours): ZX 1 bpp assets as they are; origin and aspect handled (#430, merged 3df54701)
+- [x] 6.3 Mode 0 (20x25, 16 pens): 4 bpp packer, 16-ink palette, PNG-only art, CPC-specific maps through an overlay; JSP gfxgen mode 0 pen bit order worked around in datagen (#431, merged f2f81927)
+- [x] 6.3a Move to JSP v0.4.3 (mode 0 pen bit order fixed in gfxgen, jorgegv/jsp#32) and drop the `hw_pen_grid` workaround (owner, 2026-12-19) (#439, merged 395a1c17)
+- [x] 6.4 Mode 0 imask: mode 0 with graph-only sprites, pen 0 transparent, `CPC_MODE 0_IMASK` (#432, merged 1808bb18)
 - [ ] ~~6.5 Byte-aligned "fast" variants of modes 2, 1 and 0~~ dropped (D15)
-- [ ] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX
-- [ ] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint
+- [x] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX; `DO CPC_SET_INK PEN=<0..15|BORDER> FW=<0..26|colour name>`, start inks restored at each new game (#433, merged fb139bcb)
+- [x] 6.6a T-cov-01 coverage of `CPC_SET_INK`: UC-core-05 on the CPC, T-cov-01 counts the CPC tier U programs (#438, merged 61d568db)
+- [x] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434, merged 61d568db; checkpoint done 2026-12-20, mode 0 text fault filed as #447; the owner sees the demos again after #447)
+- [x] 6.8 Follow-ups of the owner's phase 6-8 review (owner, 2026-12-19: all as phase 6 follow-ups):
+  - [x] 6.8a CPC games with `CPC_PNG_DATA` do not need ZX art (R03) (#440, merged cb30e31f)
+  - [x] 6.8b Datagen checks: pen 0 in IMASK sprites warns, SUBs + `LOADING_SCREEN` on cpc464 fails in datagen, `CPC_SET_INK` pen range per mode and nothing on ZX, `CPC_PALETTE` per mode (R04, R09, R12, R13) (#441, merged cb30e31f)
+  - [x] 6.8c `LOADING_SCREEN` video mode option, independent of the game mode (R08) (#442, merged 3c73d808)
+  - [x] 6.8d `2cdt` a required tool, like `bas2tap` (R16) (#443, merged e6996b4a)
+  - [x] 6.8e Docs mismatches U30-U33 (#444, merged e6996b4a)
+  - [x] 6.8f Nightly tier C split into parallel jobs (R07) (#445, merged e96beac1)
+  - [x] 6.8g Mode 0 text glyphs drawn wrong, found at the #434 checkpoint (#447, merged 75436fac)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
 
@@ -492,7 +502,7 @@ are merged to `main`, step 7.0 is done and the owner reviews most of the CPC
 test games by hand, then decides whether to do 7.1-7.7 now or leave them for
 the future.
 
-- [ ] 7.0 Analysis, no code changes: read the per-frame paths in detail (engine loop, enemies, bullets, btiles, collision, animation, text, the existing asm), measure where frame time goes on ZX and CPC, list the remaining candidate optimizations with an estimated gain and cost each, and give a recommendation: worth the time or not. Input to the owner's go/no-go
+- [ ] 7.0 Analysis, no code changes: read the per-frame paths in detail (engine loop, enemies, bullets, btiles, collision, animation, text, the existing asm), measure where frame time goes on ZX and CPC, list the remaining candidate optimizations with an estimated gain and cost each, and give a recommendation: worth the time or not. Input to the owner's go/no-go (#446; owner, 2026-12-19: started during phase 6, report by the morning; 7.1-7.7 wait for the owner's decision)
 
 Rules kept from the old plan's approved design: measure first; a change stays
 only on a measured win; the check is behaviour (test tiers) plus measured
@@ -510,9 +520,12 @@ Exit: per-game speed and size changes recorded, budgets updated.
 
 ### Phase 8: CPC loading and map F3 (owner, 2026-12-16: all three are done, D24)
 
-- [ ] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380)
-- [ ] 8.2 Loading screen on CPC (#381)
-- [ ] 8.3 Memory map F3 (JSP tables packed per mode; the JSP half is done by JSP v0.4.0, #369) (#382)
+- [x] 8.1 Tape (`.cdt`) loading for a 464 without disc (#380, merged 60878972; cpc464 games with SUBs: 8.4)
+- [x] 8.2 Loading screen on CPC (#381, merged 60878972; LOADING_SCREEN PNG=, mode 1)
+- [x] 8.3 Memory map F3: the cpc464 default (F2's origin plus JSP v0.4.0's packed tables); the config, map check and `make mem` name it; the check requires the stack top at the packed block start; F3 vs F1 figures in CPC-MEMORY-MAP (#382, merged 55e7ff40)
+- [x] 8.4 Follow-up of 8.1: tape loading for cpc464 games with SUBs (tape BASIC loader with `!` file names, no cassette messages) (owner, 2026-12-19) (#435, merged f0ff1eef)
+- [x] 8.5 Follow-up of 8.2: `LOADING_SCREEN ... WAIT_ANY_KEY` on CPC waits for a key after loading, instead of a warning; cpc464 in the loading screen stage, cpc6128 after the bank and SUB files (owner, 2026-12-19) (#436, merged 9fce2448)
+- [x] 8.6 Tape tier C cases: skipped unless `CPC_TAPE=1` (nightly sets it), one per tape path (5 kept, 6 removed); game behaviour is tested from disc (owner, 2026-12-19) (#437, merged 06ab2e10)
 
 ## 7. Decisions (owner, 2026-12-15)
 
@@ -545,7 +558,7 @@ Numbers are kept from draft 1.
 | D22 | Mode 1 test game (owner, 2026-12-16) | A new game dir (`games/minimal_jsp_cpc_mode1`, PLATFORM cpc464, CPC_MODE 1, PNG art) with tier B and C coverage, in 3.6; tier C stays required in `make test` (cap32 + Xvfb) |
 | D23 | Interim maps and defaults (owner, 2026-12-16) | cpc-banked keeps JSP's tables at the top of page C with the stack below them until spike 5.1 decides the 128K map; the RAM between `load_limit` and the stack stays stack-only (revisit in phase 7); the mode 1 test game prints a line of text so tier C covers the 4-colour font |
 | D24 | Phase 8 (owner, 2026-12-16) | Not optional: 8.1 tape loading, 8.2 loading screen and 8.3 map F3 are all done in this epic |
-| D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 |
+| D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 (#382: with JSP v0.4.0's packing this default is map F3) |
 | D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it); the test and its crt0 are redesigned in spike 5.1, which must also build in the CI image or with #271 (#383). No longer applies (#426, 2876e2ec): the pinned z88dk 2.4 `:test` image builds `cpc-banked-test` and every cpc6128 game; tier B builds three of them and tier C runs nightly in `test-full` |
 | D27 | Phase 7 optional (owner, 2026-12-18) | Phase 7 is optional and last: after phases 8 and 6 are merged to `main`, a 7.0 analysis (code read in detail, measurements, candidate optimizations with estimated gain and cost) and the owner's manual review of most CPC test games decide whether 7.1-7.7 are done now or left for the future |
 

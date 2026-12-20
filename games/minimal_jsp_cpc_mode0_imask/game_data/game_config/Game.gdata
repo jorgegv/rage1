@@ -1,0 +1,34 @@
+// games/minimal_jsp_cpc_mode0 (#431) in CPC_MODE 0_IMASK (#432): mode 0,
+// 20x25 cells in 16 colours, with sprites that keep only their graph bytes,
+// pen 0 transparent (JSP's implicit mask).  The same art, map and areas as
+// minimal_jsp_cpc_mode0, and a second Pens BTile under the hero's start, so
+// that the hero is drawn over pens other than pen 0 (its transparent pixels
+// show them).  Its cpc6128/ overlay builds it for the CPC 6128
+// (build-minimal_jsp_cpc_mode0_imask-cpc6128)
+
+BEGIN_GAME_CONFIG
+	NAME		MinimalGame
+	PLATFORM	cpc464
+	CPC_MODE	0_IMASK
+	// pens 0-15: black, bright cyan, bright red, bright yellow, blue,
+	// bright blue, red, green, bright green, orange, white, bright white,
+	// bright magenta, sky blue, pink, magenta
+	CPC_PALETTE	0,20,6,24,1,2,3,9,18,15,13,26,8,11,16,4
+	GFX_BACKEND	JSP
+	SCREEN		INITIAL=Screen01
+	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK | BRIGHT
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	// the 20 columns of mode 0: the game area is columns 1-18
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=18
+	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=6
+	INVENTORY_AREA	TOP=23 LEFT=12 BOTTOM=23 RIGHT=18
+	TITLE_AREA	TOP=22 LEFT=1 BOTTOM=22 RIGHT=18
+	DEBUG_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=15
+END_GAME_CONFIG

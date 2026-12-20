@@ -27,8 +27,13 @@
 #   -imask     CPCGfx sprite_frame_bytes without mask, with transparent pixels
 #              == -g sprite_imask (transparent = pen 0)
 #   -mode0     the 2-colour tiles and masked sprites in mode 0 (32-byte cells)
+#   -mode0-imask  the backend's graph-only sprites in CPC_MODE 0_IMASK (#432)
+#              == -g sprite_imask --mode 0
 #   -multi     CPCGfx with pens 0-3 (mode 1) and 0-15 (mode 0) == --multicolor,
 #              tiles and masked sprites: the plane bits of every pen
+#   -m0-pens   a mode 0 tile with pens 1-8 on one line == the gate array's
+#              bit order worked out by hand (JSP v0.4.3, jsp#32), and
+#              == --multicolor
 #
 # Art: all clear, all set, all transparent, pixel checkerboard, 2x2 blocks
 # (many nibble values on both byte columns), one set pixel at each position of
@@ -257,6 +262,7 @@ foreach my $size ( @sizes ) {
 
 # -load, -imask, -mode0: RAGE::CPCGfx directly, and the backend in mode 0
 my $be0 = RAGE::AssetBackend::CPCMode1->new( mode => 0 );
+my $be0i = RAGE::AssetBackend::CPCMode1->new( mode => 0, cpc_mode => '0_IMASK' );
 is( $be0->bytes_per_cell(), 32, 'T-cpcgfx-01-mode0: mode 0 cell = 32 bytes' );
 foreach my $size ( [ 1, 1 ], [ 2, 2 ], [ 3, 1 ] ) {
     my ( $cols, $rows ) = @$size;
@@ -296,6 +302,13 @@ foreach my $size ( [ 1, 1 ], [ 2, 2 ], [ 3, 1 ] ) {
     } @arts;
     $ref = gfxgen( $hpng, @region, '-g', 'sprite_mask', '--mode', 0, '--extra-top-rows', '--extra-bottom-row' );
     is_deeply( mismatches( \@names, \@ours, $ref, 16 ), [], "T-cpcgfx-01-mode0: ${cols}x$rows cells: masked sprite, same bytes as gfxgen.pl --mode 0" );
+
+    @ours = map {
+        my ( $pix, $msk ) = ascii( $_->[1] );
+        ( $be0i->sprite_frame_data( { rows => $rows, cols => $cols, frames => 1, pixels => $pix, mask => $msk } ) )[0];
+    } @arts;
+    $ref = gfxgen( $hpng, @region, '-g', 'sprite_imask', '--mode', 0, '--extra-top-rows', '--extra-bottom-row' );
+    is_deeply( mismatches( \@names, \@ours, $ref, 8 ), [], "T-cpcgfx-01-mode0-imask: ${cols}x$rows cells: graph-only sprite, same bytes as gfxgen.pl -g sprite_imask --mode 0" );
 
     @arts  = art_list( 8 * $cols, 8 * $rows, 'B', 'F' );
     my $stack = vstack( map { $_->[1] } @arts );
@@ -353,6 +366,22 @@ foreach my $mode ( 1, 0 ) {
         is_deeply( mismatches( [ map { $_->[0] } @arts ], \@ours, $ref, 0 ), [],
             "T-cpcgfx-01-multi: mode $mode, ${cols}x$rows cells, pens 0-$pens[-1]: tile, same bytes as gfxgen.pl --multicolor" );
     }
+}
+
+# -m0-pens: a mode 0 tile whose first line holds pens 1-8, the rest pen 0,
+# against the gate array's order worked out by hand (pixel 0 pen bits 0-3 at
+# bits 7, 3, 5, 1; pixel 1 at 6, 2, 4, 0), as JSP's
+# tests/cpc/gfxgen_mode0_test.pl: pens 1|2 = 0x84, 3|4 = 0x98, 5|6 = 0xB4,
+# 7|8 = 0xA9, on line 0 of byte columns 0-3; and against gfxgen.pl
+{
+    my $grid = [ [ 1 .. 8 ], map { [ ( 0 ) x 8 ] } 1 .. 7 ];
+    my ( $pen, $transp ) = pen_grids( $grid );
+    my $ours = RAGE::CPCGfx::tile_bytes( $pen, $transp, 1, 1, 0 );
+    my @want = ( 0 ) x 32;
+    @want[ 0, 8, 16, 24 ] = ( 0x84, 0x98, 0xB4, 0xA9 );
+    is_deeply( $ours, \@want, 'T-cpcgfx-01-m0-pens: mode 0 tile, pens 1-8 on one line: the gate array order' );
+    my $ref = gfxgen( write_png( $grid ), 0, 0, 8, 8, '-g', 'tile', '--mode', 0, '--multicolor' );
+    is_deeply( $ours, $ref, 'T-cpcgfx-01-m0-pens: mode 0 tile, pens 1-8 on one line: same bytes as gfxgen.pl --multicolor' );
 }
 
 done_testing();
