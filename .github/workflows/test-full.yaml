@@ -14,7 +14,9 @@
 #          stays well inside GitHub's 6 h job limit; its game builds are in
 #          build (BUILD_ONLY=1).
 #   cpc:   tier C (make test-cpc, #426), the CPC games in Caprice32, in the
-#          pinned container, on its own (it needs no JNEXT).
+#          pinned container, on its own (it needs no JNEXT); a matrix of
+#          three jobs (#445), each a shard of the scenarios: cpc464 disc,
+#          cpc6128 disc and tape.
 #
 # Every tier runs even if another failed, and any failure fails the workflow.
 # Tier P (make test-perf) is P-01, P-02 and P-06 (task 42); its figures are in
@@ -23,8 +25,8 @@
 # the P-03 report is tests/results/perf/profile.txt, the P-04 report
 # (make test-coverage) tests/results/coverage/report.txt (task 44).
 #
-# No time limit beyond GitHub's 6 h default, except soak (300 min); results
-# go to artifacts.
+# No time limit beyond GitHub's 6 h default, except soak (300 min) and each
+# cpc job (180 min); results go to artifacts.
 # The SD card (NextZXOS, copyrighted) is handled as in test-emu.yaml: SHA-256
 # checked, cached with actions/cache, NEVER committed or uploaded (the results
 # upload excludes every jnext/ run directory).
@@ -305,10 +307,26 @@ jobs:
   # any reference is regenerated.
   # CPC_TAPE=1 (#437): the nightly run also boots the tape (.cdt) scenarios,
   # which make test-cpc skips by default; the image has 2cdt on the PATH.
+  # A matrix (#445): one job per shard of the scenarios, picked by
+  # tests/cpc/run.sh's CPC_PLATFORM and CPC_MEDIA filters (cpc464 disc,
+  # cpc6128 disc, tape), each with its own results artifact; every shard
+  # runs even if another fails (fail-fast: false), and any failure fails the
+  # workflow. tests/tools/T-ci-01.t (tier T) checks that the shards' `vars`
+  # below run every scenario of tests/cpc/ once.
   cpc:
-    name: Tier C, CPC games in Caprice32
+    name: Tier C (${{ matrix.shard }}), CPC games in Caprice32
     runs-on: ubuntu-latest
     timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: cpc464-disc
+            vars: CPC_PLATFORM=cpc464 CPC_MEDIA=disc
+          - shard: cpc6128-disc
+            vars: CPC_PLATFORM=cpc6128 CPC_MEDIA=disc
+          - shard: tape
+            vars: CPC_MEDIA=tape CPC_TAPE=1
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
       image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
@@ -330,13 +348,13 @@ jobs:
           ln -s /opt/caprice32/cap32 "$CAP32DIR/cap32"
           ln -s /etc/cap32.cfg "$CAP32DIR/cap32.cfg"
 
-      - name: Tier C (make test-cpc)
-        run: make test-cpc CPC_TAPE=1
+      - name: Tier C (make test-cpc ${{ matrix.vars }})
+        run: make test-cpc ${{ matrix.vars }}
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-full-cpc-results
+          name: test-full-cpc-results-${{ matrix.shard }}
           path: tests/results/cpc/
           if-no-files-found: warn

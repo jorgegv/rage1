@@ -1,8 +1,10 @@
 // games/minimal_jsp as a CPC 464 game in CPC_MODE 0, 20x25 cells in 16
 // colours (#431).  Mode 0 has 160 pixels of 2 to a byte, so the ZX map does
 // not fit: this game has its own, 18 columns wide.  Mode 0 draws CPC art
-// only: the hero, its bullet and the BTiles have CPC_PNG_DATA (game_data/png/;
-// their PIXELS are the ZX art, which mode 0 does not draw).  The Pens BTile
+// only: the hero, its bullet and the BTiles have CPC_PNG_DATA (game_data/png/)
+// and no ZX PIXELS or MASK, which mode 0 does not draw (#440; the BTiles keep
+// their ATTR, which the CPC ignores: without it their attribute tables would be
+// 0s, and the binary would change).  The Pens BTile
 // shows the 16 pens of the palette left to right, the Wall BTile is an
 // obstacle on the hero's way right, and the screen title (TITLE_AREA, row
 // 22) shows the ROM font in mode 0.  Its cpc6128/ overlay builds it for the

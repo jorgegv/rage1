@@ -159,7 +159,7 @@ with the stack down from `0xA000` (JSP's unpacked 8 KB block at
 | Game (`CPC_MODE`) | Program | F3 free | F1 free | F2 as planned | F1 as planned |
 |---|---|---|---|---|---|
 | `minimal_jsp` (`1_MONO`) | 23,130 | 19,106 | 15,010 | 17,062 | 12,966 |
-| `default_jsp` (`1_IMASK`) | 41,719 | 517 | does not fit: 3,579 past `load_limit` | does not fit: 1,527 over | does not fit: 5,623 over |
+| `default_jsp` (`1_IMASK`) | 41,735 | 501 | does not fit: 3,595 past `load_limit` | does not fit: 1,543 over | does not fit: 5,639 over |
 
 F3 has 4,096 bytes more than F1 (the code origin), and 2,044 more than the
 F2 and F1 of the plan (the packed tables). The packing gives the program
@@ -181,16 +181,16 @@ After a CPC 464 build, `make mem` runs `tools/mem-summary-cpc464.sh`
 64K RAM, map F3
   SECTION       START  END     SIZE
   startup       $0200  $04a5    678
-  code          $04a6  $447f  16346
-  data          $4480  $53d1   3922
-  bss           $53d2  $5e96   2757
-  free          $5e97  $a6fb  18533
+  code          $04a6  $459a  16629
+  data          $459b  $54ec   3922
+  bss           $54ed  $5fb0   2756
+  free          $5fb1  $a6fb  18251
   noload        $a6fc  $afb2   2231
   stack         $afb3  $b0b2    256
   jspdata       $b0b3  $bfff   3917
 
-  PROGRAM (loaded image)      23703
-  FREE                        18533
+  PROGRAM (loaded image)      23985
+  FREE                        18251
 ```
 
 - The first line names the map from the program's start: `F3` (`0x0200`),

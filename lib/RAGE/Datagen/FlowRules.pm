@@ -403,6 +403,10 @@ sub generate_rule_checks {
 sub generate_rule_actions {
     my ( $ctx, $rule, $index ) = @_;
     my $num_actions = scalar( @{ $rule->{'do'} } );
+
+    # a ZX rule whose only actions were CPC_SET_INK (#441) has none
+    return '' if not $num_actions;
+
     my $output = sprintf( "struct flow_rule_action_s flow_rule_actions_%05d[%d] = {\n",
         $index, $num_actions );
     foreach my $ac ( @{ $rule->{'do'} } ) {
@@ -461,8 +465,10 @@ FLOW_DATA_C_1
                 scalar( @{ $dataset_rules[ $i ]{'check'} } ),
                 ( scalar( @{ $dataset_rules[ $i ]{'check'} } ) ? sprintf( "&flow_rule_checks_%05d[0]", $i ) : 'NULL' )
             );
-            push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( " .num_actions = %d, .actions = &flow_rule_actions_%05d[0],",
-                scalar( @{ $dataset_rules[ $i ]{'do'} } ), $i );
+            push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( " .num_actions = %d, .actions = %s,",
+                scalar( @{ $dataset_rules[ $i ]{'do'} } ),
+                ( scalar( @{ $dataset_rules[ $i ]{'do'} } ) ? sprintf( "&flow_rule_actions_%05d[0]", $i ) : 'NULL' )
+            );
             push @{ $ctx->{c_dataset_lines}->{ $dataset } }, " },\n";
         }
         push @{ $ctx->{c_dataset_lines}->{ $dataset } }, "\n};\n\n";

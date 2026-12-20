@@ -64,8 +64,8 @@ and the game gets:
   automatically.
 
 When this command is finished, run `make build` in the new game directory to
-build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and,
-if `2cdt` made one, `game.cdt`) and `build.log` are left there. `make run`
+build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and
+`game.cdt`) and `build.log` are left there. `make run`
 and `make mem` run the game in FUSE and show its memory report. The build
 itself runs in the game's `rage1` directory, so each game has its own build
 directory.
@@ -313,7 +313,7 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   `vortex2` (Vortex2 music), `sub_bufs_128`, `sub_bufs_cpc` (SUBs at
   the edges, #427), `minimal_jsp` and `minimal_jsp_cpc_mode1` (#434), `minimal_jsp_cpc_mode2` (#430), `minimal_jsp_cpc_mode0` (#431) and `minimal_jsp_cpc_mode0_imask` (#432); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
-  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt` (if made)
+  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt`
   back to the game directory (#390).
 
 ### Toolchain
@@ -322,7 +322,8 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   new library (`-clib=sdcc_iy`) of the ZX builds has no CPC target. The
   z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.4
   (v23854), on a host and, since #417, in the pinned CI image.
-- `2cdt`, optional: without it the build makes no `.cdt` tape image.
+- `2cdt` (from [cpcitor/2cdt](https://github.com/cpcitor/2cdt)), for the
+  `.cdt` tape image: a CPC build fails without it (#443).
 - Caprice32 to run the game. Tier C of the tests (`make test-cpc`) also
   needs Xvfb and xdotool.
 
@@ -337,7 +338,7 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
   switches the firmware off and moves the program to `0x8000`.
 - `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
   the binary). On the CPC 6128 it is `GAME` alone, without the bank files.
-- `game.cdt`: a tape image, only if `2cdt` is installed. On a CPC 464
+- `game.cdt`: a tape image. On a CPC 464
   without a disc drive, `RUN"` (then PLAY on the tape and a key) loads and
   runs the game; on a CPC 664 or 6128, type `|TAPE` first (#380). On the
   CPC 6128 it holds `GAME`, built to read the rest from the tape, then the
@@ -347,10 +348,10 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
 - `main.bin` and `main.map`: the binary and its link map.
 - A game with a loading screen (#381) gets other files, on the disc and
   on the tape: `GAME` is the loading screen stage, loaded at `0x0040`,
-  which sets mode 1 and the screen's inks, loads `SCREEN` into the screen
-  and then `MAIN`, and runs it. On the CPC 464 `MAIN` is the program; on
-  the CPC 6128 it is the boot stage, which keeps the screen while it loads
-  the bank and SUB files. With `WAIT_ANY_KEY` (#436) the last of them to
+  which sets the screen's mode (1, or its `CPC_MODE`, #442) and inks,
+  loads `SCREEN` into the screen and then `MAIN`, and runs it. On the CPC
+  464 `MAIN` is the program; on the CPC 6128 it is the boot stage, which
+  keeps the screen, and its mode, while it loads the bank and SUB files. With `WAIT_ANY_KEY` (#436) the last of them to
   run before the program, the loading screen stage on the CPC 464 and the
   boot stage on the CPC 6128, waits for a key. `game.cpc` is unchanged.
 - A game with SUBs gets another disc: `GAME` is a BASIC loader
@@ -392,10 +393,10 @@ six values side by side (#434); each is described in
 
 | `CPC_MODE` | Screen | Cells | Colours | Art (BTiles, sprites) | Bytes a cell (BTiles, font) | Sprites | `CPC_PALETTE` | `CPC_SCREEN_POSITION` |
 |---|---|---|---|---|---|---|---|---|
-| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR` | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | ignored | `TOP` 0-1, `LEFT` 0-8 |
+| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR` | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-8 |
 | `1` (default) | mode 1, 320x200, 2 bpp | 40x25 | 4 | the ZX cells, each pixel in the pen of its ZX colour, or `CPC_PNG_DATA` (up to 4 colours a cell) | 16 | graphic and mask | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
 | `1_IMASK` | mode 1, 320x200, 2 bpp | 40x25 | 4 | as `1` | 16 | graphic only, pen 0 transparent: half the bytes of `1` | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
-| `2` | mode 2, 640x200, 1 bpp | 80x25 | 2, as `1_MONO` | the ZX 1 bpp cells as they are, drawn half as wide | 8 | the ZX format: graphic and mask | ignored | `TOP` 0-1, `LEFT` 0-48 |
+| `2` | mode 2, 640x200, 1 bpp | 80x25 | 2, as `1_MONO` | the ZX 1 bpp cells as they are, drawn half as wide | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-48 |
 | `0` | mode 0, 160x200, 4 bpp | 20x25 | 16 | `CPC_PNG_DATA` only, in every BTile and sprite; its own map, at most 20 columns wide | 32 | graphic and mask | 16 colours (or datagen's) | `TOP` 0-1, `LEFT` 0 |
 | `0_IMASK` | mode 0, 160x200, 4 bpp | 20x25 | 16 | as `0` | 32 | graphic only, pen 0 transparent: half the bytes of `0` | 16 colours (or datagen's) | `TOP` 0-1, `LEFT` 0 |
 
@@ -462,7 +463,8 @@ that are CPC-only or work differently on the CPC:
 - `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour
   of a pen, or of the border, while the game runs; when the game ends the
   engine sets the game's own colours back, before the game over or game
-  end screen; it does nothing on ZX (see
+  end screen; the pen must be one of the `CPC_MODE`'s; it does nothing on
+  ZX (see
   [DATAGEN.md](DATAGEN.md), FLOWGEN; test game `games/palette_cpc`).
 - `CPC_SCREEN_POSITION`: where the 32x24 ZX screen sits on the 40x25 CPC
   screen (80x25 in `CPC_MODE 2`); every `*_AREA` must fit from there. Mode
@@ -472,8 +474,9 @@ that are CPC-only or work differently on the CPC:
   `cpc464/` (or `cpc6128/`) overlay: its own `map/` files, which replace
   the shared ones, and its `GAME_CONFIG`.
 - `CPC_PNG_DATA` in BTiles and sprites: art in up to 4 colours per cell,
-  `CPC_MODE 1` only; in `CPC_MODE 0`, 16 colours, and every BTile and
-  sprite must have it.
+  in `CPC_MODE 1` and `1_IMASK`; in `CPC_MODE 0` and `0_IMASK`, 16
+  colours, and every BTile and sprite must have it. `1_MONO` and `2`
+  ignore it.
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
   bytes, `CPC_MODE 0` to 32). Without it the text uses the CPC's own font, copied from its ROM
   at boot.
@@ -502,12 +505,16 @@ that are CPC-only or work differently on the CPC:
   [CODESET-DESIGN.md](CODESET-DESIGN.md)).
 - `LOADING_SCREEN` (#381): on the CPC a `PNG` of 320x200 pixels with at
   most 4 CPC colours (mode 1), shown while the rest loads, from disc and
-  from tape. `WAIT_ANY_KEY` (#436) waits for a key once everything is
-  loaded, with the screen still shown. `SCR` (a ZX screen) is ignored with
+  from tape. `CPC_MODE=0` or `CPC_MODE=2` (#442) shows it in that mode
+  instead, whatever the game's mode: a `PNG` of 160x200 pixels with at
+  most 16 colours, or of 640x200 with 2. `WAIT_ANY_KEY` (#436) waits for
+  a key once everything is loaded, with the screen still shown. `SCR` (a ZX screen) is ignored with
   a warning, so a game's ZX loading screen needs a CPC one in its CPC
   overlay (the overlays of the ZX test games leave it out). Not on a CPC
-  464 game with SUBs yet. The test games are `games/loadscreen_cpc` and,
-  with `WAIT_ANY_KEY`, `games/loadscreen_wait_cpc`, for both machines.
+  464 game with SUBs yet. The test games are `games/loadscreen_cpc`,
+  with `WAIT_ANY_KEY` `games/loadscreen_wait_cpc`, and with a mode 0 and a
+  mode 2 loading screen `games/loadscreen_mode0_cpc` and
+  `games/loadscreen_mode2_cpc`, for both machines.
 - `SINGLE_USE_BLOB`: SUBs run from the BASIC loader before the program is
   loaded, with the firmware alive, at `0x1400-0xA67B`, where they are
   loaded (`ORG_ADDRESS` equal to `LOAD_ADDRESS`, no `COMPRESS`). A SUB is
@@ -530,6 +537,8 @@ What datagen rejects:
   game that declares `ZX_TARGET` instead of `PLATFORM`.
 - In `CPC_MODE 1`: a `CPC_PNG_DATA` colour that is not in the palette, and
   a sprite pixel set in both `PIXELS` and `MASK`.
+- In `CPC_MODE 1_MONO` and `2`: a `CPC_PALETTE` (their 2 colours are
+  `DEFAULT_BG_ATTR`'s).
 
 Some problems show only when the program is linked: floats and `malloc`
 do not link (no maths library, no heap), and a program that grows past

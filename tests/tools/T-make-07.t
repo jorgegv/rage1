@@ -4,14 +4,15 @@
 #
 # A game outside RAGE1 (the two-line Makefile of make new-game) builds with
 # RAGE1's 'make build' and then copies its outputs back: game.tap on the ZX;
-# game.dsk, game.cpc and game.cdt (only when 2cdt made one) on the CPC.  The
+# game.dsk, game.cpc and game.cdt on the CPC.  The
 # RAGE1 here is a fake: Makefile.game and tools/detect-platform.sh linked from
 # the repository, and a Makefile whose 'build' writes all four files (no
 # game.cdt with NOCDT=1), each holding its name and the PLATFORM it was given
 # (no zcc):
 #   -cpc       a PLATFORM cpc464 game: game.dsk, game.cpc and game.cdt
 #              copied, no game.tap
-#   -nocdt     the same when the build made no game.cdt: exits 0, no game.cdt
+#   -nocdt     the same when the build made no game.cdt: fails (2cdt is a
+#              required tool, #443)
 #   -zx        a PLATFORM zx48 game: game.tap copied, no CPC file
 #   -override  that game, with a cpc464 overlay, built with PLATFORM=cpc464:
 #              the CPC files, made by a build that was given cpc464
@@ -107,8 +108,7 @@ has_files( 'T-make-07-cpc', $g, '', qw( game.dsk game.cpc game.cdt ) );
 fresh();
 $g = game( 'cpc464' );
 ( $st, $out ) = make_in( $g, 'build NOCDT=1' );
-is( $st, 0, 'T-make-07-nocdt: make build exits 0' ) or diag( $out );
-has_files( 'T-make-07-nocdt', $g, '', qw( game.dsk game.cpc ) );
+isnt( $st, 0, 'T-make-07-nocdt: make build fails' ) or diag( $out );
 
 fresh();
 $g = game( 'zx48', 1 );

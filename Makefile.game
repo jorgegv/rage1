@@ -45,11 +45,10 @@ z88dk-check:
 # copies the build's outputs back to the game, those of the platform built
 # (#390), which RAGE1's tools/detect-platform.sh resolves as 'make build' does
 # (PLATFORM=... on the command line, or the game's own): game.tap on the ZX;
-# game.dsk, game.cpc and game.cdt (made only when 2cdt is installed) on the CPC
+# game.dsk, game.cpc and game.cdt on the CPC
 COPY_OUTPUTS = \
 	case "$$('$(RAGE1_PATH)/tools/detect-platform.sh' '$(GAMEDIR)' '$(PLATFORM)')" in \
-	cpc*) cp "$(OUT_PATH)/game.dsk" "$(OUT_PATH)/game.cpc" . && \
-		if [ -e "$(OUT_PATH)/game.cdt" ]; then cp "$(OUT_PATH)/game.cdt" .; fi ;; \
+	cpc*) cp "$(OUT_PATH)/game.dsk" "$(OUT_PATH)/game.cpc" "$(OUT_PATH)/game.cdt" . ;; \
 	*) cp "$(OUT_PATH)/game.tap" . ;; \
 	esac
 

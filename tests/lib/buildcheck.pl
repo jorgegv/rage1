@@ -20,7 +20,7 @@
 # B-13), B-22 (-u, 128K only), B-02 and B-16a/b (-l; B-16a 128K only),
 # B-20 (-m, the output of `make mem`).  A cpc-flat build (CPC 464,
 # BUILD_FEATURE_PLATFORM_CPC_FLAT) gets B-02 (-l), B-20 (-m) and B-23 (its
-# link map against its memory map, F2 since #367) only; so does a
+# link map against its memory map, F3 since #382) only; so does a
 # cpc-banked build (CPC 6128, BUILD_FEATURE_PLATFORM_CPC_BANKED, map S, #426).
 # Addresses and limits come from the map files, the generated files, game.tap
 # and etc/rage1-config.yml.  The only constants are the hardware ones: the 16K

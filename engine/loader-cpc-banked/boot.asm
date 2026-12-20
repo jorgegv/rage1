@@ -31,7 +31,10 @@
 ;;      built with -DBOOT_WAIT_KEY (the MAIN of a game with LOADING_SCREEN
 ;;      ... WAIT_ANY_KEY, #436): then waits for a key and for no key, with
 ;;      the loading screen still shown, as loadscreen.asm does on cpc464;
-;;   2. switches the interrupts, the firmware and both ROMs off (mode 1);
+;;   2. switches the interrupts, the firmware and both ROMs off (mode 1;
+;;      built with -DBOOT_LS_MODE=<mode>, the MAIN of a game whose loading
+;;      screen is in mode 0 or 2, #442: that mode, so that the loading
+;;      screen stays as it is until step 4);
 ;;      a game with SUBs: then runs them (boot_run_subs), on a stack that
 ;;      grows down from BOOT_ORG;
 ;;   3. moves the payload up to MAIN_ORG;
@@ -60,6 +63,9 @@
 	defc	CAS_NOISY	= 0xBC6B	; A not 0: no cassette messages
 	defc	GA_PORT		= 0x7F		; gate array (B of the out)
 	defc	KM_TEST_KEY	= 0xBB1E	; A key number: NZ if pressed
+IFNDEF BOOT_LS_MODE
+	defc	BOOT_LS_MODE	= 1		; the screen mode at step 2
+ENDIF
 
 IFDEF BOOT_NO_RESTART
 	;; the CAS calls already read the tape, or the disc
@@ -140,7 +146,7 @@ boot_wait_nokey:
 	jr	nz,boot_wait_nokey
 ENDIF
 	di
-	ld	bc,GA_PORT * 256 + 0x8D	; mode 1, lower and upper ROM off
+	ld	bc,GA_PORT * 256 + 0x8C + BOOT_LS_MODE	; the mode, lower and upper ROM off
 	out	(c),c
 	ld	bc,GA_PORT * 256 + 0xC0	; base RAM
 	out	(c),c

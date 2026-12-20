@@ -260,7 +260,7 @@ call is made after `jsp_init()`.
 For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
 `minimal_jsp` is 19,022 B there. 4-colour mode 1 doubles the size of graphics.
 
-Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp had 19,642 B free under F2. #382: since JSP v0.4.0 every cpc-flat build packs the tables, so F2 = F3, and F1 = F3 with the code from 0x1200; F3 is the cpc464 default. minimal_jsp has 19,106 B free in F3 and 15,010 B in F1. Packing gains 2,044 B, not ~4.2 KB, because of `load_limit`. The cpc464 default_jsp fits only in F3, with 517 B free.)*
+Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp had 19,642 B free under F2. #382: since JSP v0.4.0 every cpc-flat build packs the tables, so F2 = F3, and F1 = F3 with the code from 0x1200; F3 is the cpc464 default. minimal_jsp has 19,106 B free in F3 and 15,010 B in F1. Packing gains 2,044 B, not ~4.2 KB, because of `load_limit`. The cpc464 default_jsp fits only in F3, with 501 B free (#444).)*
 
 Notes from the JSP implementer of jsp#29 (2026-12-15), to check in task 2.3:
 
@@ -486,13 +486,13 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [x] 6.6a T-cov-01 coverage of `CPC_SET_INK`: UC-core-05 on the CPC, T-cov-01 counts the CPC tier U programs (#438, merged 61d568db)
 - [x] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434, merged 61d568db; checkpoint done 2026-12-20, mode 0 text fault filed as #447; the owner sees the demos again after #447)
 - [ ] 6.8 Follow-ups of the owner's phase 6-8 review (owner, 2026-12-19: all as phase 6 follow-ups):
-  - [ ] 6.8a CPC games with `CPC_PNG_DATA` do not need ZX art (R03) (#440)
-  - [ ] 6.8b Datagen checks: pen 0 in IMASK sprites warns, SUBs + `LOADING_SCREEN` on cpc464 fails in datagen, `CPC_SET_INK` pen range per mode and nothing on ZX, `CPC_PALETTE` per mode (R04, R09, R12, R13) (#441)
-  - [ ] 6.8c `LOADING_SCREEN` video mode option, independent of the game mode (R08) (#442)
-  - [ ] 6.8d `2cdt` a required tool, like `bas2tap` (R16) (#443)
-  - [ ] 6.8e Docs mismatches U30-U33 (#444)
-  - [ ] 6.8f Nightly tier C split into parallel jobs (R07) (#445)
-  - [ ] 6.8g Mode 0 text glyphs drawn wrong, found at the #434 checkpoint (#447)
+  - [x] 6.8a CPC games with `CPC_PNG_DATA` do not need ZX art (R03) (#440, merged cb30e31f)
+  - [x] 6.8b Datagen checks: pen 0 in IMASK sprites warns, SUBs + `LOADING_SCREEN` on cpc464 fails in datagen, `CPC_SET_INK` pen range per mode and nothing on ZX, `CPC_PALETTE` per mode (R04, R09, R12, R13) (#441, merged cb30e31f)
+  - [x] 6.8c `LOADING_SCREEN` video mode option, independent of the game mode (R08) (#442, merged 3c73d808)
+  - [x] 6.8d `2cdt` a required tool, like `bas2tap` (R16) (#443, merged e6996b4a)
+  - [x] 6.8e Docs mismatches U30-U33 (#444, merged e6996b4a)
+  - [x] 6.8f Nightly tier C split into parallel jobs (R07) (#445, merged e96beac1)
+  - [x] 6.8g Mode 0 text glyphs drawn wrong, found at the #434 checkpoint (#447, merged 75436fac)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
 
