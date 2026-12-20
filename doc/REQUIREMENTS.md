@@ -2,6 +2,7 @@
 
 * [Z88DK version 2.2](https://github.com/z88dk/z88dk/wiki)
 * [bas2tap](https://github.com/speccyorg/bas2tap)
+* [2cdt](https://github.com/cpcitor/2cdt)
 * Perl 5
 * Perl modules:
   * `Data::Compare`

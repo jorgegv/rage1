@@ -34,8 +34,7 @@
 #                       instead of its game.dsk (tests/lib/cap32.sh --cdt:
 #                       RUN" from the tape, on a CPC 464 without a disc
 #                       drive, or a 6128 after |TAPE); FRAMES counts from
-#                       the PLAY and must cover the whole load.  The build
-#                       must make game.cdt: 2cdt on the PATH.  Run only
+#                       the PLAY and must cover the whole load.  Run only
 #                       with CPC_TAPE=1 (#437), else each of its CASES is
 #                       a SKIP, with no build and no Caprice32 run
 #   KEYS="F:TEXT ..."   optional: scripted input, TEXT typed at frame F
@@ -69,7 +68,7 @@
 # MAKEVARS of the one before it reuses that one's disc and tape images
 # instead of building again.
 # Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
-# game.cdt if the build made one, run.sna, got.cpcscr, shot.png, cap32.log;
+# game.cdt, run.sna, got.cpcscr, shot.png, cap32.log;
 # psg/ for PSG_FRAMES).
 #
 # Environment:
@@ -210,8 +209,8 @@ for dir in "$TESTS"/*/; do
             { [ ! -e "$built_dir/game.cdt" ] || cp "$built_dir/game.cdt" "$out/"; }; then
         echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dir" >"$out/build.log"
         built_ok=1
-    # a game.cdt of an earlier build (a cpc-flat build without 2cdt
-    # leaves it) must not pass for this one's
+    # a game.cdt of an earlier build (make clean leaves it) must not pass
+    # for this one's
     elif ! rm -f game.cdt || ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
             make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
@@ -223,7 +222,7 @@ for dir in "$TESTS"/*/; do
     fi
     if [ "$built_ok" = 1 ]; then built="$key"; built_dir="$out"; else built=""; fi
     if [ "$built_ok" = 1 ] && [ ! -e "$out/$media" ]; then
-        echo "CASE $id FAIL the build left no $media (2cdt not on the PATH?)" >>"$cases"
+        echo "CASE $id FAIL the build left no $media" >>"$cases"
         built_ok=0
     fi
     if [ "$media" = game.cdt ]; then media_arg=(--cdt "$out/game.cdt"); else media_arg=(--dsk "$out/game.dsk"); fi

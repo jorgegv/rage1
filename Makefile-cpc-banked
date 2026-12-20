@@ -446,19 +446,15 @@ cdt: $(CDT_FILE)
 
 $(CDT_FILE): $(CPC_FILE)
 	echo "Packaging $(CDT_FILE) (cpc-banked)..."
-	if command -v 2cdt >/dev/null 2>&1; then \
-		if [ -e $(LOADSCREEN_SCR) ]; then \
-			2cdt -n -r GAME $(LOADSCREEN_TAPE_DIR)/GAME $(CDT_FILE) && \
-			2cdt -r SCREEN $(LOADSCREEN_DISC_DIR)/SCREEN $(CDT_FILE) && \
-			2cdt -r MAIN $(LOADSCREEN_DISC_DIR)/MAIN $(CDT_FILE) || exit 1; \
-		else \
-			2cdt -n -r $(BOOT_FILE) $(BOOT_NR_FILE) $(CDT_FILE) || exit 1; \
-		fi; \
-		for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] || continue; 2cdt -r $$f $$f $(CDT_FILE) || exit 1; done; \
-		if [ -n "$(SUB_BINS)" ]; then while read name org file bin; do 2cdt -r $$file $(CPC_SUB_DISC_DIR)/$$file $(CDT_FILE) || exit 1; done < $(CPC_SUB_LIST); fi; \
+	if [ -e $(LOADSCREEN_SCR) ]; then \
+		2cdt -n -r GAME $(LOADSCREEN_TAPE_DIR)/GAME $(CDT_FILE) && \
+		2cdt -r SCREEN $(LOADSCREEN_DISC_DIR)/SCREEN $(CDT_FILE) && \
+		2cdt -r MAIN $(LOADSCREEN_DISC_DIR)/MAIN $(CDT_FILE) || exit 1; \
 	else \
-		echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)"; \
-	fi
+		2cdt -n -r $(BOOT_FILE) $(BOOT_NR_FILE) $(CDT_FILE) || exit 1; \
+	fi; \
+	for f in $(BOOT_FILE).B[0-7]; do [ -e "$$f" ] || continue; 2cdt -r $$f $$f $(CDT_FILE) || exit 1; done; \
+	if [ -n "$(SUB_BINS)" ]; then while read name org file bin; do 2cdt -r $$file $(CPC_SUB_DISC_DIR)/$$file $(CDT_FILE) || exit 1; done < $(CPC_SUB_LIST); fi
 
 ##
 ## The link map against memory map S (plan task 5.4): the program at
