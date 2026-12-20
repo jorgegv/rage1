@@ -488,7 +488,7 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [ ] 6.8 Follow-ups of the owner's phase 6-8 review (owner, 2026-12-19: all as phase 6 follow-ups):
   - [x] 6.8a CPC games with `CPC_PNG_DATA` do not need ZX art (R03) (#440, merged cb30e31f)
   - [x] 6.8b Datagen checks: pen 0 in IMASK sprites warns, SUBs + `LOADING_SCREEN` on cpc464 fails in datagen, `CPC_SET_INK` pen range per mode and nothing on ZX, `CPC_PALETTE` per mode (R04, R09, R12, R13) (#441, merged cb30e31f)
-  - [ ] 6.8c `LOADING_SCREEN` video mode option, independent of the game mode (R08) (#442)
+  - [x] 6.8c `LOADING_SCREEN` video mode option, independent of the game mode (R08) (#442, merged 3c73d808)
   - [x] 6.8d `2cdt` a required tool, like `bas2tap` (R16) (#443, merged e6996b4a)
   - [x] 6.8e Docs mismatches U30-U33 (#444, merged e6996b4a)
   - [x] 6.8f Nightly tier C split into parallel jobs (R07) (#445, merged e96beac1)
