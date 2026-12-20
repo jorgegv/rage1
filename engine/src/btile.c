@@ -46,30 +46,50 @@ uint8_t screen_pos_tile_type_data[ TILE_TYPE_DATA_SIZE ];
 
 #ifdef BUILD_FEATURE_ANIMATED_BTILES
 void btile_draw_frame( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_rect_t *box, uint8_t num_frame ) {
-    static uint8_t dr, dc, r, c, n, rmax, cmax;
+    static uint8_t dr, dc, r, c, rmax, cmax;
     static uint8_t brmin, brmax, bcmin, bcmax;
+    static uint8_t **tiles;
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+    static uint8_t *attrs;
+#endif
+    static uint8_t *rowp;
 
     brmin = box->row;
     bcmin = box->col;
     brmax = brmin + box->height - 1;
     bcmax = bcmin + box->width - 1;
 
-    n = 0;	// tile counter
     rmax = b->num_rows;
     cmax = b->num_cols;
-    for ( dr = 0; dr < rmax; ++dr )
-        for ( dc = 0; dc < cmax; ++dc, ++n ) {
-            r = row + dr;
-            c = col + dc;
-            if ( ( r >= brmin ) && ( r <= brmax ) && ( c >= bcmin ) && ( c <= bcmax ) )  {
+
+    // the frame's tiles and attributes are loaded once, then walked a row at
+    // a time; a row outside the box is skipped whole, and each row's start in
+    // the tile type map is computed once (#449)
+    tiles = b->frames[ num_frame ].tiles;
 #ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
-                gfx_tile_put( r, c, b->frames[ num_frame ].attrs[ n ], (gfx_tile_id_t)b->frames[ num_frame ].tiles[ n ] );
-#else
-                gfx_tile_put( r, c, game_state.default_mono_attr, (gfx_tile_id_t)b->frames[ num_frame ].tiles[ n ] );
+    attrs = b->frames[ num_frame ].attrs;
 #endif
-                SET_TILE_TYPE_AT( r, c, type );
+    for ( dr = 0; dr < rmax; ++dr ) {
+        r = row + dr;
+        if ( ( r >= brmin ) && ( r <= brmax ) ) {
+            rowp = TILE_TYPE_ROW_PTR( r );
+            for ( dc = 0; dc < cmax; ++dc ) {
+                c = col + dc;
+                if ( ( c >= bcmin ) && ( c <= bcmax ) ) {
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+                    gfx_tile_put( r, c, attrs[ dc ], (gfx_tile_id_t)tiles[ dc ] );
+#else
+                    gfx_tile_put( r, c, game_state.default_mono_attr, (gfx_tile_id_t)tiles[ dc ] );
+#endif
+                    SET_TILE_TYPE_IN_ROW( rowp, c, type );
+                }
             }
         }
+        tiles += cmax;
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+        attrs += cmax;
+#endif
+    }
 }
 
 void btile_draw( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_rect_t *box ) {
