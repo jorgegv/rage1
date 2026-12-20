@@ -516,7 +516,7 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [ ] ~~7.4 Compiler flag and pragma tuning per hot source file~~ dropped (D28)
 - [ ] ~~7.5 Asm versions of the hottest loops~~ dropped (D28: the targets are under 1%; B removes the pixel-to-cell calls)
 - [ ] ~~7.6 Existing hot-path asm reviewed~~ dropped (D28: measured, nothing to gain)
-- [ ] 7.6a JSP enhancements from the 7.0 report, released as JSP v0.4.4: bulk rect/row path for screen enter (jorgegv/jsp#33, J1), redraw internals visible to profilers (jorgegv/jsp#34, J2), faster CPC IMASK kernels (jorgegv/jsp#35, J3) (owner, 2026-12-20, D28)
+- [x] 7.6a JSP enhancements from the 7.0 report, released as JSP v0.4.4: bulk rect/row path for screen enter (jorgegv/jsp#33, J1), redraw internals visible to profilers (jorgegv/jsp#34, J2), faster CPC IMASK kernels (jorgegv/jsp#35, J3) (owner, 2026-12-20, D28; done: JSP main 09eda67 = v0.4.4, merges 39b24b0 #33, 66b741f #34, 09eda67 #35)
 - [ ] 7.7 Move to JSP v0.4.4; optimisation log; performance budgets re-recorded (#450)
 - [x] 7.8 Follow-up (found by 3.6): CPC text costs about 1.9 ms per character; profile and fix the CPC text path (#379); in progress during phase 4 (owner, 2026-12-17: visible in default_jsp); done: JSP pin moved to v0.4.1 (jorgegv/jsp#30, shift-add row index), CPC screen entry −21.5%, merged ce771d8b
 
