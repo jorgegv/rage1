@@ -29,10 +29,11 @@
 # (ENGINE_CODE_MEMORY_BANK, engine/include/rage1/memory.h) to the banked code
 # map and a codeset's bank (bank_bins.cfg) to its map. A key whose last PC is
 # below 0x4000 is ROM. In a map, an address belongs to the closest code label
-# at or below it (type addr, a code section, a public label or an
-# underscore-prefixed one); time below the map's first code label is one
-# entry. Writes the functions by T-states, highest first
-# (all of them, or the --top N), to --out.
+# at or below it (type addr, a code or smc section, a public label or an
+# underscore-prefixed one; smc_user holds JSP's self-modifying redraw code,
+# #450); time below the map's first code label is one entry. Writes the
+# functions by T-states, highest first (all of them, or the --top N), to
+# --out.
 
 use strict;
 use warnings;
@@ -68,7 +69,7 @@ sub read_labels {
         my ( $name, $addr ) = ( $1, hex( $2 ) );
         my @f = map { s/^\s+|\s+$//gr } split( /,/, $3, -1 );
         my ( $type, $scope, $section ) = ( $f[0] // '', $f[1] // '', $f[4] // '' );
-        next unless ( $type eq 'addr' and $section =~ /^code/i and ( $scope eq 'public' or $name =~ /^_/ ) );
+        next unless ( $type eq 'addr' and $section =~ /^(code|smc)/i and ( $scope eq 'public' or $name =~ /^_/ ) );
         # several labels at one address: the C name (leading underscore) wins
         $at{ $addr } = $name if ( not defined( $at{ $addr } ) or ( $name =~ /^_/ and $at{ $addr } !~ /^_/ ) );
     }
