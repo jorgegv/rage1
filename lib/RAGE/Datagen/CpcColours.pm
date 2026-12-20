@@ -291,7 +291,7 @@ sub glyph_bytes {
     my ( $self, @rows ) = @_;
     my ( $ip, $pp ) = $self->text_pens();
     my $pen = [ map { my $b = $_; [ map { ( ( $b >> ( 7 - $_ ) ) & 1 ) ? $ip : $pp } 0 .. 7 ] } @rows ];
-    return @{ RAGE::CPCGfx::tile_bytes( RAGE::CPCGfx::hw_pen_grid( $pen, $self->{'mode'} ), [], 1, 1, $self->{'mode'} ) };
+    return @{ RAGE::CPCGfx::tile_bytes( $pen, [], 1, 1, $self->{'mode'} ) };
 }
 
 # the pen of each pixel in rows @$lines of the CPC PNG art of $obj (a

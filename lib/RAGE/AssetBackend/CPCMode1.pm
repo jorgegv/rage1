@@ -77,7 +77,7 @@ sub btile_cell_bytes {
         } else {
             ( $pen, $transp ) = RAGE::CPCGfx::grids_from_ascii( \@pix, undef );
         }
-        my $bytes = RAGE::CPCGfx::tile_bytes( RAGE::CPCGfx::hw_pen_grid( $pen, $mode ), $transp, $cols, $rows, $mode );
+        my $bytes = RAGE::CPCGfx::tile_bytes( $pen, $transp, $cols, $rows, $mode );
         foreach my $c ( 0 .. ( $rows * $cols - 1 ) ) {
             push @pixel_bytes, [ @{ $bytes }[ ( $c * $cellbytes ) .. ( ( $c + 1 ) * $cellbytes - 1 ) ] ];
         }
@@ -167,7 +167,7 @@ sub sprite_frame_data {
             }
         }
         my $bytes = RAGE::CPCGfx::sprite_frame_bytes(
-            RAGE::CPCGfx::hw_pen_grid( $pen, $mode ), $transp, $cols, $rows, $mode,
+            $pen, $transp, $cols, $rows, $mode,
             mask => !$imask, extra_top => 1, extra_bottom => 1 );
         push @frame_offsets, scalar( @data ) + $pre_bytes;   # point past pre-rows
         push @data, @$bytes;
