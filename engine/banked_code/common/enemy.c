@@ -42,6 +42,20 @@ static void linear_step( pos_int_t *p, pos_int_t *b, int8_t d ) {
     *p += d;
 }
 
+// BOUNCE probes: 1 if any of the cells at pixel columns x0, x1 and pixel
+// rows y0, y1 is an obstacle; each cell coordinate is computed once (#449)
+static uint8_t enemy_hits_obstacle( pos_int_t x0, pos_int_t x1, pos_int_t y0, pos_int_t y1 ) {
+    static uint8_t r0, r1, c0, c1;
+    r0 = PIXEL_TO_CELL_COORD( y0 );
+    r1 = PIXEL_TO_CELL_COORD( y1 );
+    c0 = PIXEL_TO_CELL_COORD( x0 );
+    c1 = PIXEL_TO_CELL_COORD( x1 );
+    return ( GET_TILE_TYPE_AT( r0, c0 ) == TT_OBSTACLE ) ||
+        ( GET_TILE_TYPE_AT( r0, c1 ) == TT_OBSTACLE ) ||
+        ( GET_TILE_TYPE_AT( r1, c0 ) == TT_OBSTACLE ) ||
+        ( GET_TILE_TYPE_AT( r1, c1 ) == TT_OBSTACLE );
+}
+
 void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies ) {
     static struct animation_data_s *anim;
     static struct position_data_s *pos;
@@ -89,12 +103,9 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
                             if (
                                     ( pos->x.part.integer >= move->data.linear.xmax ) ||
                                     ( pos->x.part.integer <= move->data.linear.xmin ) ||
-                                    ( ENEMY_MOVE_MUST_BOUNCE( *move ) && (
-                                        ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( pos->y.part.integer ), PIXEL_TO_CELL_COORD( pos->x.part.integer + g->width ) ) == TT_OBSTACLE ) ||
-                                        ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( pos->y.part.integer ), PIXEL_TO_CELL_COORD( pos->x.part.integer - 1 ) ) == TT_OBSTACLE ) ||
-                                        ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( pos->y.part.integer + g->height - 1), PIXEL_TO_CELL_COORD( pos->x.part.integer + g->width ) ) == TT_OBSTACLE ) ||
-                                        ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( pos->y.part.integer + g->height - 1), PIXEL_TO_CELL_COORD( pos->x.part.integer - 1 ) ) == TT_OBSTACLE )
-                                    ) )
+                                    ( ENEMY_MOVE_MUST_BOUNCE( *move ) &&
+                                        enemy_hits_obstacle( pos->x.part.integer + g->width, pos->x.part.integer - 1,
+                                            pos->y.part.integer, pos->y.part.integer + g->height - 1 ) )
                                 ) { // then
                                 move->data.linear.dx = -move->data.linear.dx;
                                 // adjust animation sequence if the enemy is configured for it
@@ -118,12 +129,9 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
                             if (
                                     ( pos->y.part.integer >= move->data.linear.ymax ) ||
                                     ( pos->y.part.integer <= move->data.linear.ymin ) ||
-                                    ( ENEMY_MOVE_MUST_BOUNCE( *move ) && (
-                                        ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( pos->y.part.integer + g->height ), PIXEL_TO_CELL_COORD( pos->x.part.integer ) ) == TT_OBSTACLE ) ||
-                                        ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( pos->y.part.integer - 1 ), PIXEL_TO_CELL_COORD( pos->x.part.integer ) ) == TT_OBSTACLE ) ||
-                                        ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( pos->y.part.integer + g->height ), PIXEL_TO_CELL_COORD( pos->x.part.integer + g->width - 1) ) == TT_OBSTACLE ) ||
-                                        ( GET_TILE_TYPE_AT( PIXEL_TO_CELL_COORD( pos->y.part.integer - 1), PIXEL_TO_CELL_COORD( pos->x.part.integer + g->width - 1 ) ) == TT_OBSTACLE )
-                                    ) )
+                                    ( ENEMY_MOVE_MUST_BOUNCE( *move ) &&
+                                        enemy_hits_obstacle( pos->x.part.integer, pos->x.part.integer + g->width - 1,
+                                            pos->y.part.integer + g->height, pos->y.part.integer - 1 ) )
                                 ) { // then
                                 move->data.linear.dy = -move->data.linear.dy;
                                 // adjust animation sequence if the enemy is configured for it
