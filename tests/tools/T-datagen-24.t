@@ -39,10 +39,11 @@
 #   -mono-palette CPC_PALETTE in CPC_MODE 1_MONO or 2 (#441), whose 2 colours
 #                are DEFAULT_BG_ATTR's: fails, naming the file and line, also
 #                with CPC_MODE after it
-#   -imask-pen0  CPC_MODE 1_IMASK (#441): a sprite's opaque pixels in pen 0
-#                (black in the art) warn, naming the sprite, the frame, how
-#                many and the first; none in CPC_MODE 1, nor for the ZX art
-#                of -imask (its MASK clears every pixel PIXELS sets)
+#   -imask-pen0  CPC_MODE 1_IMASK (#441): a CPC art sprite's opaque pixels
+#                in pen 0 (black in the art) warn, naming the sprite, the
+#                frame, how many and the first; none in CPC_MODE 1, nor for
+#                ZX art (#448), also with a MASK outline (opaque pixels
+#                PIXELS leaves clear, pen 0)
 #   -png-only    a BTile and a sprite with CPC_PNG_DATA and no ZX art (#440):
 #                in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK the BTile and sprite
 #                bytes and features.h of the game with the ZX art too, the
@@ -354,8 +355,12 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
         "$name: warning" );
     my $m1 = run_ok( "$name (CPC_MODE 1)", png_game( 1, undef, $SP ) );
     unlike( $m1->{err}, qr{opaque pixel}, "$name: no warning in CPC_MODE 1" );
-    my $zx = run_ok( "$name (ZX art)", game( 1, 'CPC_MODE 1_IMASK' ) );
-    unlike( $zx->{err}, qr{opaque pixel}, "$name: no warning for Hero's ZX art" );
+    # Hero's ZX art with a MASK outline: row 0, columns 2 and 5 opaque, and
+    # clear in PIXELS, so pen 0 (#448)
+    my $t = game( 1, 'CPC_MODE 1_IMASK' );
+    edit_file( $t, 'sprites/Hero.gdata', qr/^\tMASK\t######\.\.\.\.######$/m, "\tMASK\t####........####" );
+    my $zx = run_ok( "$name (ZX art)", $t );
+    unlike( $zx->{err}, qr{opaque pixel}, "$name: no warning for Hero's ZX art with a MASK outline in pen 0" );
 }
 
 {
