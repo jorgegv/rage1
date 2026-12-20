@@ -31,6 +31,9 @@
 #              == -g sprite_imask --mode 0
 #   -multi     CPCGfx with pens 0-3 (mode 1) and 0-15 (mode 0) == --multicolor,
 #              tiles and masked sprites: the plane bits of every pen
+#   -m0-pens   a mode 0 tile with pens 1-8 on one line == the gate array's
+#              bit order worked out by hand (JSP v0.4.3, jsp#32), and
+#              == --multicolor
 #
 # Art: all clear, all set, all transparent, pixel checkerboard, 2x2 blocks
 # (many nibble values on both byte columns), one set pixel at each position of
@@ -363,6 +366,22 @@ foreach my $mode ( 1, 0 ) {
         is_deeply( mismatches( [ map { $_->[0] } @arts ], \@ours, $ref, 0 ), [],
             "T-cpcgfx-01-multi: mode $mode, ${cols}x$rows cells, pens 0-$pens[-1]: tile, same bytes as gfxgen.pl --multicolor" );
     }
+}
+
+# -m0-pens: a mode 0 tile whose first line holds pens 1-8, the rest pen 0,
+# against the gate array's order worked out by hand (pixel 0 pen bits 0-3 at
+# bits 7, 3, 5, 1; pixel 1 at 6, 2, 4, 0), as JSP's
+# tests/cpc/gfxgen_mode0_test.pl: pens 1|2 = 0x84, 3|4 = 0x98, 5|6 = 0xB4,
+# 7|8 = 0xA9, on line 0 of byte columns 0-3; and against gfxgen.pl
+{
+    my $grid = [ [ 1 .. 8 ], map { [ ( 0 ) x 8 ] } 1 .. 7 ];
+    my ( $pen, $transp ) = pen_grids( $grid );
+    my $ours = RAGE::CPCGfx::tile_bytes( $pen, $transp, 1, 1, 0 );
+    my @want = ( 0 ) x 32;
+    @want[ 0, 8, 16, 24 ] = ( 0x84, 0x98, 0xB4, 0xA9 );
+    is_deeply( $ours, \@want, 'T-cpcgfx-01-m0-pens: mode 0 tile, pens 1-8 on one line: the gate array order' );
+    my $ref = gfxgen( write_png( $grid ), 0, 0, 8, 8, '-g', 'tile', '--mode', 0, '--multicolor' );
+    is_deeply( $ours, $ref, 'T-cpcgfx-01-m0-pens: mode 0 tile, pens 1-8 on one line: same bytes as gfxgen.pl --multicolor' );
 }
 
 done_testing();

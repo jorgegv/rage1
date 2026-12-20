@@ -25,9 +25,11 @@ package RAGE::CPCGfx;
 ##   ppc     = pixels per byte           (Mode 1 = 4, Mode 0 = 2)
 ##   subcols = Mode-N cells per 8px col  (8/ppc)
 ##   nplanes = colour planes per byte    (8/ppc)
-## A cell-pixel cp's plane q bit sits at (7-cp) - q*ppc.  For 2-colour art
-## (pen 0/1) only plane 0 is set; a transparent (mask) pixel sets ALL planes so
-## the runtime AND keeps the background.
+## A cell-pixel cp's plane q bit sits at (7-cp) - (0,4,2,6)[q], the gate
+## array's order (mode 1 pixel 0 pen bits 0,1 at bits 7,3; mode 0 pixel 0 pen
+## bits 0,1,2,3 at bits 7,3,5,1), as gfxgen.pl since JSP v0.4.3 (jsp#32).  For
+## 2-colour art (pen 0/1) only plane 0 is set; a transparent (mask) pixel sets
+## ALL planes so the runtime AND keeps the background.
 ##
 ################################################################################
 
@@ -45,9 +47,11 @@ sub _geom {
 }
 
 # Graphic + mask byte for the $ppc-pixel slice at (col,row,sub,line), built from
-# a per-pixel pen grid + transparency grid.  Mirrors gfxgen.pl's cell_bytes.
+# a per-pixel pen grid + transparency grid.  Mirrors gfxgen.pl's cell_bytes:
+# plane q of cell-pixel cp at bit (7-cp) - $plane_off[q].
 #   $pen->[y][x]    = pen index (0..)
 #   $transp->[y][x] = 1 if transparent (mask), else 0/undef
+my @plane_off = ( 0, 4, 2, 6 );
 sub cell_bytes {
     my ( $pen, $transp, $col, $row, $sub, $line, $ppc, $nplanes ) = @_;
     my $y  = $row * 8 + $line;
@@ -57,29 +61,16 @@ sub cell_bytes {
         my $x = $xb + $cp;
         if ( $transp->[$y][$x] ) {
             foreach my $q ( 0 .. $nplanes - 1 ) {
-                $m |= 1 << ( ( 7 - $cp ) - $q * $ppc );
+                $m |= 1 << ( ( 7 - $cp ) - $plane_off[$q] );
             }
         } else {
             my $p = $pen->[$y][$x] || 0;
             foreach my $q ( 0 .. $nplanes - 1 ) {
-                $g |= 1 << ( ( 7 - $cp ) - $q * $ppc ) if ( $p >> $q ) & 1;
+                $g |= 1 << ( ( 7 - $cp ) - $plane_off[$q] ) if ( $p >> $q ) & 1;
             }
         }
     }
     return ( $g, $m );
-}
-
-# A pen grid ($pen->[y][x], undef kept) for cell_bytes and the packers
-# below, so that the gate array shows each pixel in its pen.  In mode 0 the
-# gate array reads a pixel's pen bit 1 from bit (3-cp) of the byte and bit 2
-# from bit (5-cp), but cell_bytes, as gfxgen.pl, puts pen bit q at bit
-# (7-cp)-2q: bit 1 at (5-cp) and bit 2 at (3-cp).  So in mode 0 each pen goes
-# with its bits 1 and 2 swapped (#431); in mode 1 the grid is returned as it
-# is (pen bit q at (7-cp)-4q is the gate array's own order).
-sub hw_pen_grid {
-    my ( $pen, $mode ) = @_;
-    return $pen if $mode != 0;
-    return [ map { [ map { defined( $_ ) ? ( ( $_ & 9 ) | ( ( $_ & 2 ) << 1 ) | ( ( $_ & 4 ) >> 1 ) ) : undef } @$_ ] } @$pen ];
 }
 
 # Build (\@pen, \@transp) grids from datagen-style ASCII rows.
