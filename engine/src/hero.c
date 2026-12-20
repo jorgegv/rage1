@@ -203,7 +203,11 @@ void hero_shoot_bullet( void ) {
 
 #ifdef BUILD_FEATURE_HERO_CHECK_TILES_BELOW
 void hero_check_tiles_below(void) {
-    uint8_t i,j,r,c,tile_type;
+    // static: no stack frame, cheaper access in the per-cell loop (#449)
+    static uint8_t i,j,r,c,tile_type;
+    static uint8_t r0,c0,ncols;
+    static uint8_t *rowp;
+    pos_int_t hx,hy;
 
 #ifdef BUILD_FEATURE_INVENTORY
     uint8_t item;
@@ -228,13 +232,25 @@ void hero_check_tiles_below(void) {
     // the same for y): one more column and row when it is not on a cell
     // boundary (#264)
 
-    i = (uint8_t) ( ( game_state.hero.position.y.part.integer & 7 ) + ( HERO_SPRITE_HEIGHT + 7 ) ) >> 3;
+    // the top left cell, the number of columns and each row's start in the
+    // tile type map are computed once, not per cell (#449)
+    // from local copies of x and y: computed straight from game_state into
+    // these statics, SDCC (z88dk v23854, ZX) took a later expression on x
+    // from the register holding an earlier result instead of reloading x
+    // (#449)
+    hx = game_state.hero.position.x.part.integer;
+    hy = game_state.hero.position.y.part.integer;
+    c0 = hx >> 3;
+    r0 = hy >> 3;
+    ncols = (uint8_t) ( ( hx & 7 ) + ( HERO_SPRITE_WIDTH + 7 ) ) >> 3;
+    i = (uint8_t) ( ( hy & 7 ) + ( HERO_SPRITE_HEIGHT + 7 ) ) >> 3;
     while ( i-- ) {
-        r = ( game_state.hero.position.y.part.integer >> 3 ) + i;
-        j = (uint8_t) ( ( game_state.hero.position.x.part.integer & 7 ) + ( HERO_SPRITE_WIDTH + 7 ) ) >> 3;
+        r = r0 + i;
+        rowp = TILE_TYPE_ROW_PTR( r );
+        j = ncols;
         while ( j-- ) {
-            c = ( game_state.hero.position.x.part.integer >> 3 ) + j;
-            tile_type = GET_TILE_TYPE_AT( r, c );
+            c = c0 + j;
+            tile_type = GET_TILE_TYPE_IN_ROW( rowp, c );
 
 #ifdef BUILD_FEATURE_INVENTORY
             if ( tile_type == TT_ITEM ) {

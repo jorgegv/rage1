@@ -108,6 +108,16 @@ typedef uint8_t tile_type_map_pos_t;
     #define SET_TILE_TYPE_AT(srow,scol,sval)	( screen_pos_tile_type_data[ (srow) * TILE_TYPE_MAP_COLS + (scol) ] = (sval) )
 #endif
 
+// the same lookup in two steps, for loops over the cells of a row: the row's
+// start in the map once, then the column (#449)
+#ifdef BUILD_FEATURE_BTILE_2BIT_TYPE_MAP
+    #define TILE_TYPE_ROW_PTR(srow)		( &screen_pos_tile_type_data[ (srow) * ( TILE_TYPE_MAP_COLS / 4 ) ] )
+    #define GET_TILE_TYPE_IN_ROW(rowp,scol)	( ( (rowp)[ (scol) >> 2 ] >> ( ( (scol) & 0x03 ) << 1 ) ) & 0x03 )
+#else
+    #define TILE_TYPE_ROW_PTR(srow)		( &screen_pos_tile_type_data[ (srow) * TILE_TYPE_MAP_COLS ] )
+    #define GET_TILE_TYPE_IN_ROW(rowp,scol)	( (rowp)[ (scol) ] )
+#endif
+
 // Accelerated functions for getting/setting tile types
 uint8_t btile_get_tile_type( uint8_t row, uint8_t col );
 void btile_set_tile_type( uint8_t row, uint8_t col, uint8_t type );
