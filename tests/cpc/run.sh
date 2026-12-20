@@ -80,6 +80,16 @@
 #                  run nightly (test-full) or when a change touches the tape
 #                  path (CPC loaders, loadertool.pl's tape output, the
 #                  game.cdt Makefile rules)
+#   CPC_PLATFORM=cpc464|cpc6128  run only the scenarios of this PLATFORM
+#   CPC_MEDIA=disc|tape          run only the disc (no MEDIA) or only the
+#                  tape (MEDIA=tape) scenarios; the nightly tier C jobs
+#                  (test-full.yaml, #445) are one shard each: CPC_PLATFORM=
+#                  cpc464 CPC_MEDIA=disc, CPC_PLATFORM=cpc6128 CPC_MEDIA=disc
+#                  and CPC_MEDIA=tape CPC_TAPE=1 (tests/tools/T-ci-01.t
+#                  checks that they run every scenario once)
+#   CPC_LIST=1     only print the ID of each scenario that would run (after
+#                  ONLY, CPC_PLATFORM, CPC_MEDIA and CPC_TAPE), one a line:
+#                  no build, no Caprice32
 #   UPDATE_REFS=1  copy each run's screen state and screenshot into ref/,
 #                  replacing the old ones, when the run got that far
 #                  (make test-update-refs ONLY=...); review before committing
@@ -97,6 +107,13 @@ RESULTS=tests/results/cpc
 ONLY=${ONLY:-}
 UPDATE_REFS=${UPDATE_REFS:-0}
 CPC_TAPE=${CPC_TAPE:-0}
+CPC_PLATFORM=${CPC_PLATFORM:-}
+CPC_MEDIA=${CPC_MEDIA:-}
+CPC_LIST=${CPC_LIST:-0}
+case "$CPC_MEDIA" in
+    ""|disc|tape) ;;
+    *) tl_err "CPC_MEDIA must be disc or tape: '$CPC_MEDIA'"; exit 1 ;;
+esac
 
 # the PSG registers R0-R6 and R8-R13 of a snapshot (SNA offset 0x5B: R0-R15),
 # for PSG_FRAMES
@@ -127,12 +144,14 @@ built_dir=""
 # what tests/lib/cap32.sh needs, checked before any build: a host without
 # Caprice32 or Xvfb fails now, not after a CPC build
 CAP32DIR="${CAP32DIR:-$HOME/src/cpc/caprice32}"
-for f in "$CAP32DIR/cap32" "$CAP32DIR/cap32.cfg"; do
-    if [ ! -e "$f" ]; then tl_err "missing $f (set CAP32DIR to the Caprice32 install)"; exit 1; fi
-done
-for bin in Xvfb xdotool; do
-    if ! command -v "$bin" >/dev/null; then tl_err "missing tool: $bin"; exit 1; fi
-done
+if [ "$CPC_LIST" != 1 ]; then
+    for f in "$CAP32DIR/cap32" "$CAP32DIR/cap32.cfg"; do
+        if [ ! -e "$f" ]; then tl_err "missing $f (set CAP32DIR to the Caprice32 install)"; exit 1; fi
+    done
+    for bin in Xvfb xdotool; do
+        if ! command -v "$bin" >/dev/null; then tl_err "missing tool: $bin"; exit 1; fi
+    done
+fi
 for id in ${ONLY//,/ }; do
     if [ ! -f "$TESTS/${id#C-}/test.conf" ]; then tl_err "ONLY: no tier C test $id"; rc=1; fi
 done
@@ -141,6 +160,21 @@ for dir in "$TESTS"/*/; do
     [ -f "$dir/test.conf" ] || continue
     id="C-$(basename "$dir")"
     if [ -n "$ONLY" ] && [[ ",$ONLY," != *",$id,"* ]]; then continue; fi
+
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA
+    conf_ok=1
+    tl_conf_load "$dir/test.conf" && [ -n "${GAME-}" ] && [ -n "${PLATFORM-}" ] && [ -n "$FRAMES" ] || conf_ok=0
+    # the CPC_PLATFORM and CPC_MEDIA filters (#445); a bad test.conf is in
+    # every selection, and fails there
+    if [ "$conf_ok" = 1 ]; then
+        [ -z "$CPC_PLATFORM" ] || [ "$PLATFORM" = "$CPC_PLATFORM" ] || continue
+        if [ "${MEDIA-}" = tape ]; then [ "$CPC_MEDIA" != disc ] || continue; else [ "$CPC_MEDIA" != tape ] || continue; fi
+    fi
+    if [ "$CPC_LIST" = 1 ]; then
+        if [ "$conf_ok" = 0 ] || [ "${MEDIA-}" != tape ] || [ "$CPC_TAPE" = 1 ]; then echo "$id"; n=$((n + 1)); fi
+        continue
+    fi
+
     n=$((n + 1))
     out="$RESULTS/$id"
     rm -rf "$out"
@@ -149,8 +183,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA
-    if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
+    if [ "$conf_ok" = 0 ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
         tl_account "" "" - "$out" "$cases"
@@ -256,8 +289,9 @@ for dir in "$TESTS"/*/; do
 done
 
 if [ "$n" -eq 0 ]; then
-    tl_err "no tier C test selected${ONLY:+ by ONLY=$ONLY}"
+    tl_err "no tier C test selected${ONLY:+ by ONLY=$ONLY}${CPC_PLATFORM:+ CPC_PLATFORM=$CPC_PLATFORM}${CPC_MEDIA:+ CPC_MEDIA=$CPC_MEDIA}"
     exit 1
 fi
+[ "$CPC_LIST" != 1 ] || exit $rc
 tl_summary || rc=1
 exit $rc
