@@ -485,7 +485,7 @@ every JSP configuration, each with a demo and a reference screenshot.
 - [x] 6.6 Palette change at run time: a flow action on CPC, nothing on ZX; `DO CPC_SET_INK PEN=<0..15|BORDER> FW=<0..26|colour name>`, start inks restored at each new game (#433, merged fb139bcb)
 - [x] 6.6a T-cov-01 coverage of `CPC_SET_INK`: UC-core-05 on the CPC, T-cov-01 counts the CPC tier U programs (#438, merged 61d568db)
 - [x] 6.7 A demo and reference screenshots per mode; documentation; owner checkpoint (#434, merged 61d568db; checkpoint done 2026-12-20, mode 0 text fault filed as #447; the owner sees the demos again after #447)
-- [ ] 6.8 Follow-ups of the owner's phase 6-8 review (owner, 2026-12-19: all as phase 6 follow-ups):
+- [x] 6.8 Follow-ups of the owner's phase 6-8 review (owner, 2026-12-19: all as phase 6 follow-ups):
   - [x] 6.8a CPC games with `CPC_PNG_DATA` do not need ZX art (R03) (#440, merged cb30e31f)
   - [x] 6.8b Datagen checks: pen 0 in IMASK sprites warns, SUBs + `LOADING_SCREEN` on cpc464 fails in datagen, `CPC_SET_INK` pen range per mode and nothing on ZX, `CPC_PALETTE` per mode (R04, R09, R12, R13) (#441, merged cb30e31f)
   - [x] 6.8c `LOADING_SCREEN` video mode option, independent of the game mode (R08) (#442, merged 3c73d808)
