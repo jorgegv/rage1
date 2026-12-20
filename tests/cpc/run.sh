@@ -61,6 +61,13 @@
 #                       R<n>[&<mask>]=<min>[-<max>], decimal, e.g. R10=1-15
 #                       or R7&4=0 (a sound effect playing, on a game without
 #                       music)
+#   TEXT="R C I P T"    optional (#447): the case <ID>.text (list it in
+#                       CASES) passes if the text T is on the screen from
+#                       character cell R, C (screen cells of the mode, from
+#                       the CRTC start) in the ROM font, one font pixel per
+#                       screen pixel, set ones in pen I, clear ones in pen P
+#                       (tests/lib/cpcscr.pl -t; the font of the run's ROM,
+#                       CAP32DIR/rom/cpc464.rom or cpc6128.rom)
 #
 # ref/<ID>.png is cap32's screenshot of the reference run (50 frames before
 # the snapshot), for people reviewing a reference: nothing compares it.
@@ -160,7 +167,7 @@ for dir in "$TESTS"/*/; do
     id="C-$(basename "$dir")"
     if [ -n "$ONLY" ] && [[ ",$ONLY," != *",$id,"* ]]; then continue; fi
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA TEXT
     conf_ok=1
     tl_conf_load "$dir/test.conf" && [ -n "${GAME-}" ] && [ -n "${PLATFORM-}" ] && [ -n "$FRAMES" ] || conf_ok=0
     # the CPC_PLATFORM and CPC_MEDIA filters (#445); a bad test.conf is in
@@ -281,6 +288,17 @@ for dir in "$TESTS"/*/; do
                 echo "CASE $id.psgregs PASS"
             else
                 echo "CASE $id.psgregs FAIL $msg"
+            fi >>"$cases"
+        fi
+        if [ -n "${TEXT-}" ]; then
+            if [ "$model" = 2 ]; then font_rom=cpc6128.rom; else font_rom=cpc464.rom; fi
+            read -r t_row t_col t_ink t_paper t_text <<<"$TEXT"
+            status=0
+            msg=$(perl tests/lib/cpcscr.pl -t "$out/got.cpcscr" "$CAP32DIR/rom/$font_rom" "$t_row" "$t_col" "$t_ink" "$t_paper" "$t_text" 2>&1) || status=$?
+            if [ "$status" -eq 0 ]; then
+                echo "CASE $id.text PASS"
+            else
+                echo "CASE $id.text FAIL $(printf '%s' "$msg" | tr '\n' ' ')"
             fi >>"$cases"
         fi
     fi

@@ -201,8 +201,10 @@ static void _cpc_font_expand( void ) {
 #if defined( CPC_MODE0 ) || defined( CPC_MODE0_IMASK )
 // a mode 0 byte with its left pixel in pen p: the gate array reads pen bits
 // 0, 1, 2 and 3 of the left pixel from bits 7, 3, 5 and 1 (those of the
-// right pixel are one bit lower)
-#define _M0_LEFT( p )   ( ( ( (p) & 1 ) << 7 ) | ( ( (p) & 2 ) << 2 ) | ( ( (p) & 4 ) << 3 ) | ( ( (p) & 8 ) >> 2 ) )
+// right pixel are one bit lower).  The uint8_t cast keeps the right pixel's
+// ">> 1" a logical shift: without it SDCC folds _M0_LEFT( 1 ) >> 1 to 0xC0,
+// not 0x40, which set the left pixel of a byte with the right one (#447)
+#define _M0_LEFT( p )   ( (uint8_t)( ( ( (p) & 1 ) << 7 ) | ( ( (p) & 2 ) << 2 ) | ( ( (p) & 4 ) << 3 ) | ( ( (p) & 8 ) >> 2 ) ) )
 
 // the 8-byte glyphs at the start of _cpc_font to 32-byte mode 0 cells
 // (4 byte columns, left to right, 8 lines each), the last glyph first so

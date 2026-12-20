@@ -3452,7 +3452,7 @@ IDs of the scenarios that would run, with no build and no Caprice32). Each scena
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
 optionally `MAKEVARS`, more make variables for the build, `TARGET`, the
 make target that builds it instead of `build`, `KEYS`, scripted input,
-`FIRMWARE`, `PSG_FRAMES`, `PSG_REGS` and `MEDIA`) and `ref/`.
+`FIRMWARE`, `PSG_FRAMES`, `PSG_REGS`, `TEXT` and `MEDIA`) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
@@ -3496,6 +3496,14 @@ For each:
    `R<n>[&<mask>]=<min>[-<max>]`, decimal): a sound effect has played and
    left its last values (no second run; on a game without music, where
    nothing else writes the PSG).
+6. with `TEXT="R C I P T"` (#447), the case `<ID>.text` passes if the
+   text `T` is on the screen from character cell `R`, `C` (cells of the
+   screen mode, from the CRTC start address) in the font of the run's
+   lower ROM (`CAP32DIR/rom/cpc464.rom` or `cpc6128.rom`, at `0x3800`):
+   one font pixel per screen pixel, the set ones in pen `I`, the clear
+   ones in pen `P` (`tests/lib/cpcscr.pl -t`; a failure shows the first
+   wrong cell's pens and the expected ones). The mode 0 and 0_IMASK
+   scenarios check their title with it.
 
 Why the snapshot and not the screenshot (#348): the screen state is what
 the emulated machine holds, so it does not depend on how Caprice32 draws
