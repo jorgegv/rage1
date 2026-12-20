@@ -68,7 +68,7 @@
 # MAKEVARS of the one before it reuses that one's disc and tape images
 # instead of building again.
 # Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
-# game.cdt if the build made one, run.sna, got.cpcscr, shot.png, cap32.log;
+# game.cdt, run.sna, got.cpcscr, shot.png, cap32.log;
 # psg/ for PSG_FRAMES).
 #
 # Environment:
