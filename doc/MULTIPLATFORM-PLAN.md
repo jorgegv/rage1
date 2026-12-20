@@ -511,7 +511,7 @@ speed, not byte identity; no growth in total size; JSP is not touched here.
 Exit: per-game speed and size changes recorded, budgets updated.
 
 - [x] 7.1 Baselines: per-game frame cost on ZX (`make test-perf`) and on CPC (Caprice32 timing hook, D18) recorded (done by 7.0, #446)
-- [ ] 7.2 Per-frame clean-ups A-D of the 7.0 report: tiles below the hero, enemy BOUNCE probes, flow rule walk, `btile_draw_frame`, each measured (#449)
+- [x] 7.2 Per-frame clean-ups A-D of the 7.0 report: tiles below the hero, enemy BOUNCE probes, flow rule walk, `btile_draw_frame`, each measured (#449; done: merged cbe4b4d3; ZX ~4.5%, CPC ~3.4% per update; 7 CPC refs re-recorded as timing-only, owner OK 2026-12-20)
 - [ ] ~~7.3 Local-to-static conversion on the hottest leaf functions~~ dropped (D28: folded into 7.2)
 - [ ] ~~7.4 Compiler flag and pragma tuning per hot source file~~ dropped (D28)
 - [ ] ~~7.5 Asm versions of the hottest loops~~ dropped (D28: the targets are under 1%; B removes the pixel-to-cell calls)
