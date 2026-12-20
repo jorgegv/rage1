@@ -491,7 +491,7 @@ every JSP configuration, each with a demo and a reference screenshot.
   - [ ] 6.8c `LOADING_SCREEN` video mode option, independent of the game mode (R08) (#442)
   - [ ] 6.8d `2cdt` a required tool, like `bas2tap` (R16) (#443)
   - [ ] 6.8e Docs mismatches U30-U33 (#444)
-  - [ ] 6.8f Nightly tier C split into parallel jobs (R07) (#445)
+  - [x] 6.8f Nightly tier C split into parallel jobs (R07) (#445, merged e96beac1)
   - [ ] 6.8g Mode 0 text glyphs drawn wrong, found at the #434 checkpoint (#447)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
