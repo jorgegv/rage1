@@ -346,16 +346,12 @@ sub-dsk:
 		done < $(CPC_SUB_LIST) && \
 		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
 			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) ; \
-		if command -v 2cdt >/dev/null 2>&1; then \
-			echo "Packaging $(CDT_FILE) with the BASIC loader and the SUBs (cpc-flat)..." ; \
-			2cdt -n -F 22 -r GAME $(GENERATED_DIR_ASMLOADER)/loader-tape.bas $(CDT_FILE) || exit 1 ; \
-			while read name org file; do \
-				2cdt -r $$file $(CPC_SUB_DISC_DIR)/$$file $(CDT_FILE) || exit 1 ; \
-			done < $(CPC_SUB_LIST) && \
-			2cdt -r MAIN $(CPC_SUB_DISC_DIR)/MAIN $(CDT_FILE) || exit 1 ; \
-		else \
-			echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)" ; \
-		fi ; \
+		echo "Packaging $(CDT_FILE) with the BASIC loader and the SUBs (cpc-flat)..." ; \
+		2cdt -n -F 22 -r GAME $(GENERATED_DIR_ASMLOADER)/loader-tape.bas $(CDT_FILE) || exit 1 ; \
+		while read name org file; do \
+			2cdt -r $$file $(CPC_SUB_DISC_DIR)/$$file $(CDT_FILE) || exit 1 ; \
+		done < $(CPC_SUB_LIST) && \
+		2cdt -r MAIN $(CPC_SUB_DISC_DIR)/MAIN $(CDT_FILE) || exit 1 ; \
 	fi
 
 # .cdt (tape image) via 2cdt (T2-8/T2-9).  2cdt turns the AMSDOS header of
@@ -372,10 +368,8 @@ $(CDT_FILE): $(CPC_FILE)
 	if [ -s $(CPC_SUB_LIST) ]; then \
 		rm -f $(CDT_FILE); \
 		echo "  $(CDT_FILE) is made with the SUBs (sub-dsk)"; \
-	elif command -v 2cdt >/dev/null 2>&1; then \
-		2cdt -n -r GAME $(CPC_FILE) $(CDT_FILE); \
 	else \
-		echo "  [skip] 2cdt not found — $(CDT_FILE) not generated (install via docker/Dockerfile T2-9)"; \
+		2cdt -n -r GAME $(CPC_FILE) $(CDT_FILE); \
 	fi
 
 ##
@@ -413,11 +407,9 @@ loadscreen:
 		cp $(CPC_NAME) $(LOADSCREEN_DISC_DIR)/MAIN || exit 1; \
 		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
 			-b $(LOADSCREEN_DISC_DIR)/GAME --add-file $(LOADSCREEN_DISC_DIR)/SCREEN --add-file $(LOADSCREEN_DISC_DIR)/MAIN -o $(DSK_FILE) || exit 1; \
-		if command -v 2cdt >/dev/null 2>&1; then \
-			2cdt -n -r GAME $(LOADSCREEN_TAPE_DIR)/GAME $(CDT_FILE) && \
-			2cdt -r SCREEN $(LOADSCREEN_DISC_DIR)/SCREEN $(CDT_FILE) && \
-			2cdt -r MAIN $(LOADSCREEN_DISC_DIR)/MAIN $(CDT_FILE) || exit 1; \
-		fi; \
+		2cdt -n -r GAME $(LOADSCREEN_TAPE_DIR)/GAME $(CDT_FILE) && \
+		2cdt -r SCREEN $(LOADSCREEN_DISC_DIR)/SCREEN $(CDT_FILE) && \
+		2cdt -r MAIN $(LOADSCREEN_DISC_DIR)/MAIN $(CDT_FILE) || exit 1; \
 	fi
 
 # The 'final-cpc' target is a no-op alias for the CPC build shape (the ZX

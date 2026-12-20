@@ -34,8 +34,7 @@
 #                       instead of its game.dsk (tests/lib/cap32.sh --cdt:
 #                       RUN" from the tape, on a CPC 464 without a disc
 #                       drive, or a 6128 after |TAPE); FRAMES counts from
-#                       the PLAY and must cover the whole load.  The build
-#                       must make game.cdt: 2cdt on the PATH.  Run only
+#                       the PLAY and must cover the whole load.  Run only
 #                       with CPC_TAPE=1 (#437), else each of its CASES is
 #                       a SKIP, with no build and no Caprice32 run
 #   KEYS="F:TEXT ..."   optional: scripted input, TEXT typed at frame F
@@ -76,7 +75,7 @@
 # MAKEVARS of the one before it reuses that one's disc and tape images
 # instead of building again.
 # Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
-# game.cdt if the build made one, run.sna, got.cpcscr, shot.png, cap32.log;
+# game.cdt, run.sna, got.cpcscr, shot.png, cap32.log;
 # psg/ for PSG_FRAMES).
 #
 # Environment:
@@ -87,6 +86,16 @@
 #                  run nightly (test-full) or when a change touches the tape
 #                  path (CPC loaders, loadertool.pl's tape output, the
 #                  game.cdt Makefile rules)
+#   CPC_PLATFORM=cpc464|cpc6128  run only the scenarios of this PLATFORM
+#   CPC_MEDIA=disc|tape          run only the disc (no MEDIA) or only the
+#                  tape (MEDIA=tape) scenarios; the nightly tier C jobs
+#                  (test-full.yaml, #445) are one shard each: CPC_PLATFORM=
+#                  cpc464 CPC_MEDIA=disc, CPC_PLATFORM=cpc6128 CPC_MEDIA=disc
+#                  and CPC_MEDIA=tape CPC_TAPE=1 (tests/tools/T-ci-01.t
+#                  checks that they run every scenario once)
+#   CPC_LIST=1     only print the ID of each scenario that would run (after
+#                  ONLY, CPC_PLATFORM, CPC_MEDIA and CPC_TAPE), one a line:
+#                  no build, no Caprice32
 #   UPDATE_REFS=1  copy each run's screen state and screenshot into ref/,
 #                  replacing the old ones, when the run got that far
 #                  (make test-update-refs ONLY=...); review before committing
@@ -104,6 +113,13 @@ RESULTS=tests/results/cpc
 ONLY=${ONLY:-}
 UPDATE_REFS=${UPDATE_REFS:-0}
 CPC_TAPE=${CPC_TAPE:-0}
+CPC_PLATFORM=${CPC_PLATFORM:-}
+CPC_MEDIA=${CPC_MEDIA:-}
+CPC_LIST=${CPC_LIST:-0}
+case "$CPC_MEDIA" in
+    ""|disc|tape) ;;
+    *) tl_err "CPC_MEDIA must be disc or tape: '$CPC_MEDIA'"; exit 1 ;;
+esac
 
 # the PSG registers R0-R6 and R8-R13 of a snapshot (SNA offset 0x5B: R0-R15),
 # for PSG_FRAMES
@@ -134,12 +150,14 @@ built_dir=""
 # what tests/lib/cap32.sh needs, checked before any build: a host without
 # Caprice32 or Xvfb fails now, not after a CPC build
 CAP32DIR="${CAP32DIR:-$HOME/src/cpc/caprice32}"
-for f in "$CAP32DIR/cap32" "$CAP32DIR/cap32.cfg"; do
-    if [ ! -e "$f" ]; then tl_err "missing $f (set CAP32DIR to the Caprice32 install)"; exit 1; fi
-done
-for bin in Xvfb xdotool; do
-    if ! command -v "$bin" >/dev/null; then tl_err "missing tool: $bin"; exit 1; fi
-done
+if [ "$CPC_LIST" != 1 ]; then
+    for f in "$CAP32DIR/cap32" "$CAP32DIR/cap32.cfg"; do
+        if [ ! -e "$f" ]; then tl_err "missing $f (set CAP32DIR to the Caprice32 install)"; exit 1; fi
+    done
+    for bin in Xvfb xdotool; do
+        if ! command -v "$bin" >/dev/null; then tl_err "missing tool: $bin"; exit 1; fi
+    done
+fi
 for id in ${ONLY//,/ }; do
     if [ ! -f "$TESTS/${id#C-}/test.conf" ]; then tl_err "ONLY: no tier C test $id"; rc=1; fi
 done
@@ -148,6 +166,21 @@ for dir in "$TESTS"/*/; do
     [ -f "$dir/test.conf" ] || continue
     id="C-$(basename "$dir")"
     if [ -n "$ONLY" ] && [[ ",$ONLY," != *",$id,"* ]]; then continue; fi
+
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA TEXT
+    conf_ok=1
+    tl_conf_load "$dir/test.conf" && [ -n "${GAME-}" ] && [ -n "${PLATFORM-}" ] && [ -n "$FRAMES" ] || conf_ok=0
+    # the CPC_PLATFORM and CPC_MEDIA filters (#445); a bad test.conf is in
+    # every selection, and fails there
+    if [ "$conf_ok" = 1 ]; then
+        [ -z "$CPC_PLATFORM" ] || [ "$PLATFORM" = "$CPC_PLATFORM" ] || continue
+        if [ "${MEDIA-}" = tape ]; then [ "$CPC_MEDIA" != disc ] || continue; else [ "$CPC_MEDIA" != tape ] || continue; fi
+    fi
+    if [ "$CPC_LIST" = 1 ]; then
+        if [ "$conf_ok" = 0 ] || [ "${MEDIA-}" != tape ] || [ "$CPC_TAPE" = 1 ]; then echo "$id"; n=$((n + 1)); fi
+        continue
+    fi
+
     n=$((n + 1))
     out="$RESULTS/$id"
     rm -rf "$out"
@@ -156,8 +189,7 @@ for dir in "$TESTS"/*/; do
     : >"$cases"
     echo "===== $id"
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA TEXT
-    if ! tl_conf_load "$dir/test.conf" || [ -z "${GAME-}" ] || [ -z "${PLATFORM-}" ] || [ -z "$FRAMES" ]; then
+    if [ "$conf_ok" = 0 ]; then
         tl_err "$dir/test.conf: GAME, PLATFORM and FRAMES are required"
         echo "CASE $id FAIL bad test.conf" >"$cases"
         tl_account "" "" - "$out" "$cases"
@@ -184,8 +216,8 @@ for dir in "$TESTS"/*/; do
             { [ ! -e "$built_dir/game.cdt" ] || cp "$built_dir/game.cdt" "$out/"; }; then
         echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dir" >"$out/build.log"
         built_ok=1
-    # a game.cdt of an earlier build (a cpc-flat build without 2cdt
-    # leaves it) must not pass for this one's
+    # a game.cdt of an earlier build (make clean leaves it) must not pass
+    # for this one's
     elif ! rm -f game.cdt || ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
             make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
@@ -197,7 +229,7 @@ for dir in "$TESTS"/*/; do
     fi
     if [ "$built_ok" = 1 ]; then built="$key"; built_dir="$out"; else built=""; fi
     if [ "$built_ok" = 1 ] && [ ! -e "$out/$media" ]; then
-        echo "CASE $id FAIL the build left no $media (2cdt not on the PATH?)" >>"$cases"
+        echo "CASE $id FAIL the build left no $media" >>"$cases"
         built_ok=0
     fi
     if [ "$media" = game.cdt ]; then media_arg=(--cdt "$out/game.cdt"); else media_arg=(--dsk "$out/game.dsk"); fi
@@ -274,8 +306,9 @@ for dir in "$TESTS"/*/; do
 done
 
 if [ "$n" -eq 0 ]; then
-    tl_err "no tier C test selected${ONLY:+ by ONLY=$ONLY}"
+    tl_err "no tier C test selected${ONLY:+ by ONLY=$ONLY}${CPC_PLATFORM:+ CPC_PLATFORM=$CPC_PLATFORM}${CPC_MEDIA:+ CPC_MEDIA=$CPC_MEDIA}"
     exit 1
 fi
+[ "$CPC_LIST" != 1 ] || exit $rc
 tl_summary || rc=1
 exit $rc

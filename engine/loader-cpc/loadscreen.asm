@@ -20,9 +20,11 @@
 ;;      calls on the tape); tape (-DLS_TAPE): turns the cassette messages
 ;;      off, so that the files after it load with no "Press PLAY then any
 ;;      key:" and no text over the screen;
-;;   1. mode 1, the border and pens 0-3 in the inks of the screen
-;;      (loadscreen_inks.inc, written by datagen: defb <pen 0>, ..., <pen 3>;
-;;      the border is pen 0's ink);
+;;   1. the mode of the screen, the border and its pens in the inks of the
+;;      screen (loadscreen_inks.inc, written by datagen: defc LS_MODE =
+;;      <mode>, then defb <pen 0>, ...: 16 pens in mode 0, 4 in mode 1, 2 in
+;;      mode 2, LOADING_SCREEN CPC_MODE=..., #442; the border is pen 0's
+;;      ink);
 ;;   2. loads the file SCREEN (16K) into the screen at 0xC000, where it
 ;;      shows as it loads;
 ;;   3. loads the file MAIN at LS_NEXT and jumps there: on cpc464 the
@@ -73,7 +75,7 @@ ls_drive:
 	ld	(hl),a
 ENDIF
 
-	ld	a,1
+	ld	a,LS_MODE
 	call	SCR_SET_MODE
 	ld	a,(ls_inks)
 	ld	b,a
@@ -91,7 +93,7 @@ ls_next_ink:
 	call	SCR_SET_INK
 	pop	af
 	inc	a
-	cp	4
+	cp	ls_inks_end - ls_inks
 	jr	nz,ls_next_ink
 
 	ld	b,ls_screen_name_end - ls_screen_name
@@ -147,3 +149,4 @@ ls_main_name:
 ls_main_name_end:
 ls_inks:
 	INCLUDE	"loadscreen_inks.inc"
+ls_inks_end:
