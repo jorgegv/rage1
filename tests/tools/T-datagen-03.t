@@ -2,7 +2,8 @@
 # T-datagen-03: flow CHECK/ACTION names (doc/testing/TEST-PLAN.md §5.1)
 #
 # One rule on the base fixture's screen uses every CHECK (28) and every DO
-# action (29) documented in doc/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED.
+# action (29) documented in doc/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED,
+# but CPC_SET_INK (CPC only, below).
 # Each name must produce its FLOW_RULE_CHECK_<name> / FLOW_RULE_ACTION_<name>
 # feature and its entry, in order, in the rule's check/action table, with the
 # argument converted as the engine expects.  Names that datagen resolves
@@ -16,12 +17,17 @@
 # An unknown CHECK or DO name, in a screen rule or a game events (__EVENTS__)
 # rule, must be rejected by datagen with the file and line (D-13, fixed by
 # #228: datagen accepted it and the C compiler failed later).
+#
+# CPC_SET_INK (#433, #441) on a CPC 6128: its table entries and feature; its
+# PEN must be one of the CPC_MODE's pens, or BORDER, which fails with the
+# file and line otherwise; on ZX it generates nothing: no feature, no table
+# entry, and a rule left without actions has none (.actions NULL).
 
 use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp features );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp features gen_files );
 use Test::More;
 
 my @checks = (
@@ -85,7 +91,6 @@ my @actions = (
     [ 'HERO_DISABLE_WEAPON',			'.data.unused = 0' ],
     [ 'ENABLE_ENEMY Foe',			'.data.enemy.num_enemy = 1' ],
     [ 'DISABLE_ENEMY Foe',			'.data.enemy.num_enemy = 1' ],
-    [ 'CPC_SET_INK PEN=2 FW=15',		'.data.cpc_ink = { .pen = 2, .hw_ink = 0x0e }' ],
 );
 
 # base fixture as a 128K game with a tracker and three songs (the TRACKER_*
@@ -134,7 +139,7 @@ sub rule_text {
         ok( $feat{ "FLOW_RULE_ACTION_$name" }, "DO $name: feature FLOW_RULE_ACTION_$name" );
         is( $alines[ $i ], "\t{ .type = RULE_ACTION_$name, $actions[ $i ][1] },", "DO $name: table entry" );
     }
-    like( $c, qr/^\t\{ \.num_checks = 28, \.checks = &flow_rule_checks_00000\[0\], \.num_actions = 29, \.actions = &flow_rule_actions_00000\[0\], \},$/m,
+    like( $c, qr/^\t\{ \.num_checks = 28, \.checks = &flow_rule_checks_00000\[0\], \.num_actions = 28, \.actions = &flow_rule_actions_00000\[0\], \},$/m,
         'rule table entry' );
     like( $c, qr/^struct flow_rule_s \*screen_Main_game_loop_rules\[ 1 \] = \{\n\t&all_flow_rules\[ 0 \]\n\};$/m,
         'screen GAME_LOOP rule table points to the rule' );
@@ -176,17 +181,28 @@ sub rule_text {
     is( scalar @alines, 2, 'hex values: action table has two entries' );
 }
 
+# the base fixture on a CPC (PLATFORM $platform, the screen Main in
+# dataset 0) with GAME_CONFIG lines @lines
+sub cpc_game {
+    my ( $platform, @lines ) = @_;
+    my $tmp = make_game();
+    edit_file( $tmp, 'game_config/Game.gdata', qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\t$platform\n\tGFX_BACKEND\tJSP" );
+    add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', @lines ) if @lines;
+    return $tmp;
+}
+
 # CPC_SET_INK (#433): PEN=BORDER is gate array pen 16; FW= takes a colour
 # name of CPC_COLOR_MAP (any case), which becomes the game's CPC_COLOR_MAP
 # colour, else the default one, also when the map is in a game_config patch,
 # read after the flow rules
 {
-    my $tmp = flow_game();
+    my $tmp = cpc_game( 'cpc6128' );
     write_file( $tmp, 'flow/Rules.gdata', rule_text( 'DO CPC_SET_INK PEN=BORDER FW=BRIGHT_RED', 'DO CPC_SET_INK PEN=border FW=0',
-        'DO CPC_SET_INK PEN=1 FW=green', 'DO CPC_SET_INK PEN=3 FW=RED' ) );
+        'DO CPC_SET_INK PEN=1 FW=green', 'DO CPC_SET_INK PEN=3 FW=RED', 'DO CPC_SET_INK PEN=2 FW=15' ) );
     write_file( $tmp, 'patches/game_config/Map.gdata', "PATCH_GAME_CONFIG\n\tBEGIN_CPC_COLOR_MAP\n\t\tRED FW=15\n\tEND_CPC_COLOR_MAP\nEND_GAME_CONFIG\n" );
-    my $res = run_datagen( $tmp );
+    my $res = run_datagen( $tmp, platform => 'cpc6128' );
     is( $res->{status}, 0, 'CPC_SET_INK border and names: datagen exits 0' ) or diag( $res->{err} );
+    ok( ( grep { $_ eq 'FLOW_RULE_ACTION_CPC_SET_INK' } @{ features( $res ) } ), 'CPC_SET_INK: feature FLOW_RULE_ACTION_CPC_SET_INK' );
     my $c = slurp( "$res->{gen}/datasets/dataset_0.src/main.c" );
     my ( $atab ) = $c =~ /^struct flow_rule_action_s flow_rule_actions_00000\[\d+\] = \{\n(.*?)^\};/ms;
     my @alines = split( /\n/, $atab // '' );
@@ -195,11 +211,50 @@ sub rule_text {
         [ 'PEN=border FW=0', '{ .pen = 16, .hw_ink = 0x14 }' ],
         [ 'PEN=1 FW=green', '{ .pen = 1, .hw_ink = 0x16 }' ],
         [ 'PEN=3 FW=RED, CPC_COLOR_MAP RED FW=15 in a patch', '{ .pen = 3, .hw_ink = 0x0e }' ],
+        [ 'PEN=2 FW=15', '{ .pen = 2, .hw_ink = 0x0e }' ],
     );
     is( scalar @alines, scalar @want, 'CPC_SET_INK border and names: one entry per DO' );
     for my $i ( 0 .. $#want ) {
         is( $alines[ $i ], "\t{ .type = RULE_ACTION_CPC_SET_INK, .data.cpc_ink = $want[ $i ][1] },", "DO CPC_SET_INK $want[ $i ][0]: table entry" );
     }
+}
+
+# CPC_SET_INK's PEN on a CPC (#441): 0..1 in CPC_MODE 1_MONO and 2, 0..3 in
+# 1 and 1_IMASK (0..15 in 0 and 0_IMASK, the limit of any PEN), or BORDER;
+# one more fails with the file and line, also when CPC_MODE comes in a
+# game_config patch, read after the rules
+for my $m ( [ '1_MONO', 1 ], [ '2', 1 ], [ '1', 3 ], [ '1_IMASK', 3 ] ) {
+    my ( $mode, $max ) = @$m;
+    my $ok = cpc_game( 'cpc464', "CPC_MODE $mode" );
+    write_file( $ok, 'flow/Rules.gdata', rule_text( "DO CPC_SET_INK PEN=$max FW=1", 'DO CPC_SET_INK PEN=BORDER FW=2' ) );
+    my $res = run_datagen( $ok );
+    is( $res->{status}, 0, "CPC_SET_INK PEN=$max and BORDER in CPC_MODE $mode: datagen exits 0" ) or diag( $res->{err} );
+    my $bad = cpc_game( 'cpc464' );
+    write_file( $bad, 'flow/Rules.gdata', rule_text( 'DO CPC_SET_INK PEN=BORDER FW=2', 'DO CPC_SET_INK PEN=' . ( $max + 1 ) . ' FW=1' ) );
+    write_file( $bad, 'patches/game_config/Mode.gdata', "PATCH_GAME_CONFIG\n\tCPC_MODE\t$mode\nEND_GAME_CONFIG\n" );
+    $res = run_datagen( $bad );
+    isnt( $res->{status}, 0, "CPC_SET_INK PEN=" . ( $max + 1 ) . " in CPC_MODE $mode: datagen fails" );
+    like( $res->{err}, qr{^RULE: \S*flow/Rules\.gdata, line 5: CPC_SET_INK: PEN=@{[ $max + 1 ]}, but CPC_MODE $mode has pens 0\.\.$max \(and BORDER\)$}m,
+        "CPC_SET_INK PEN=" . ( $max + 1 ) . " in CPC_MODE $mode: message names the file, the line and the pens" );
+}
+
+# CPC_SET_INK on ZX (#441, #433: "nothing on ZX"): no feature, no table
+# entry; the rule with another action keeps it, the rule with CPC_SET_INK
+# only is left with no actions
+{
+    my $tmp = make_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( 'DO CPC_SET_INK PEN=1 FW=2', 'DO SET_USER_FLAG 0x01' )
+        . rule_text( 'CHECK USER_FLAG_IS_SET 0x01', 'DO CPC_SET_INK PEN=BORDER FW=0' ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'CPC_SET_INK on ZX: datagen exits 0' ) or diag( $res->{err} );
+    ok( !( grep { $_ eq 'FLOW_RULE_ACTION_CPC_SET_INK' } @{ features( $res ) } ), 'CPC_SET_INK on ZX: no feature FLOW_RULE_ACTION_CPC_SET_INK' );
+    my $c = join( '', map { slurp( "$res->{gen}/$_" ) } grep { /\.c$/ } @{ gen_files( $res->{gen} ) } );
+    unlike( $c, qr/CPC_SET_INK|cpc_ink/, 'CPC_SET_INK on ZX: no table entry' );
+    like( $c, qr/^struct flow_rule_action_s flow_rule_actions_00000\[1\] = \{\n\t\{ \.type = RULE_ACTION_SET_USER_FLAG, \.data\.user_flag\.flag = 0x01 \},\n\};$/m,
+        'CPC_SET_INK on ZX: the first rule keeps its SET_USER_FLAG' );
+    unlike( $c, qr/flow_rule_actions_00001/, 'CPC_SET_INK on ZX: no action table for the second rule' );
+    like( $c, qr/^\t\{ \.num_checks = 1, \.checks = &flow_rule_checks_00001\[0\], \.num_actions = 0, \.actions = NULL, \},$/m,
+        'CPC_SET_INK on ZX: the second rule has no actions' );
 }
 
 # unknown names: rejected with file and line (D-13, #228), in a screen rule and

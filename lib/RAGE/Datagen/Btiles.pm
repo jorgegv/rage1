@@ -51,21 +51,26 @@ sub validate_and_compile_btile {
     defined( $tile->{'cols'} ) or
         die "Btile '$tile->{name}' has no COLS\n";
 
-    defined( $tile->{'pixels'} ) or
+    # #440: a BTile with CPC_PNG_DATA art may leave out its ZX art (PIXELS,
+    # ATTR), which CPC_MODE 1, 1_IMASK, 0 and 0_IMASK do not draw; whether
+    # the game draws it is known when all the files are read
+    # (check_zx_art_is_given, Validate.pm)
+    my $png_only = defined( $tile->{'cpc_png'} );
+    defined( $tile->{'pixels'} ) or $png_only or
         die "Btile '$tile->{name}' has no PIXELS\n";
-    defined( $tile->{'attr'} ) or defined( $tile->{'png_attr'} ) or
+    defined( $tile->{'attr'} ) or defined( $tile->{'png_attr'} ) or $png_only or
         die "Btile '$tile->{name}' has no ATTR or PNG_ATTRS\n";
     my $num_attrs = $tile->{'rows'} * $tile->{'cols'} * $tile->{'frames'};
     if ( defined( $tile->{'attr'} ) ) {
         ( scalar( @{$tile->{'attr'}} ) == $num_attrs ) or
             die "Btile '$tile->{name}' should have $num_attrs ATTR elements\n";
-    } else {
+    } elsif ( defined( $tile->{'png_attr'} ) ) {
         ( scalar( @{$tile->{'png_attr'}} ) == $num_attrs ) or
             die "Btile '$tile->{name}' should have $num_attrs elements in PNG_ATTR\n";
     }
-    ( scalar( @{$tile->{'pixels'}} ) == $tile->{'rows'} * 8 * $tile->{'frames'} ) or
+    ( not defined( $tile->{'pixels'} ) or scalar( @{$tile->{'pixels'}} ) == $tile->{'rows'} * 8 * $tile->{'frames'} ) or
         die "Btile '$tile->{name}' should have ".( $tile->{'rows'} * 8 * $tile->{'frames'} )." PIXELS elements\n";
-    foreach my $p ( @{$tile->{'pixels'}} ) {
+    foreach my $p ( @{ $tile->{'pixels'} // [] } ) {
         ( length( $p ) == $tile->{'cols'} * 2 * 8 ) or
             die "Btile PIXELS line should be of length ".( $tile->{'rows'} * 2 * 8 );
     }
@@ -73,7 +78,7 @@ sub validate_and_compile_btile {
     # compile pixel string data to numeric data for output
     my $cur_row = 0;
     my $byte_count = 0;
-    foreach my $p ( @{$tile->{'pixels'}} ) {
+    foreach my $p ( @{ $tile->{'pixels'} // [] } ) {
         my @parts = unpack("(A16)*", $p );
         my $cur_col = 0;
         foreach my $b ( @parts ) {
@@ -192,8 +197,9 @@ EOF_TILES
         # manually specified attrs have preference over PNG ones
         # warning: this list will be destroyed by splice calls later!
         # attrs are not output when in monochrome mode
+        # (#440: a BTile with CPC art only has no ATTR; a CPC draws none, 0s)
         if ( $gamearea_color_full ) {
-            my @attrs = @{ $tile->{'attr'} || $tile->{'png_attr'} };
+            my @attrs = @{ $tile->{'attr'} || $tile->{'png_attr'} || [ ( 0 ) x ( $tile->{'rows'} * $tile->{'cols'} * $tile->{'frames'} ) ] };
             foreach my $frame ( 0 .. ( $tile->{'frames'} - 1 ) ) {
                 my @frame_attrs = splice( @attrs, 0, $tile->{'rows'} * $tile->{'cols'} );
                 push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "uint8_t btile_%s_frame_%d_attrs[ %d ] = {\n\t%s\n};\n",

@@ -204,6 +204,14 @@ sub check_game_config_is_valid {
             delete $ctx->{conditional_build_features}{'LOADING_SCREEN'};
             delete $ctx->{conditional_build_features}{'LOADING_SCREEN_WAIT_ANY_KEY'};
         }
+        # #441: a cpc464 game boots through its loading screen stage or,
+        # with SUBs, through the SUB loader: not both yet (#381; the
+        # cpc6128 boot stage does both)
+        if ( defined( $ls ) and defined( $ls->{'png'} ) and is_build_feature_enabled( $ctx, 'PLATFORM_CPC_FLAT' )
+                and scalar( @{ $ctx->{game_config}->{'single_use_blobs'} // [] } ) ) {
+            warn "Game Config: PLATFORM cpc464: a game with SUBs (SINGLE_USE_BLOB) cannot have a LOADING_SCREEN yet (#381): remove one of them, or build it for the cpc6128\n";
+            $errors++;
+        }
     } elsif ( defined( $ctx->{game_config}->{'zx_target'} ) ) {
         ( $ctx->{game_config}->{'zx_target'} eq '48' ) or
         ( $ctx->{game_config}->{'zx_target'} eq '128' ) or do {
@@ -276,12 +284,17 @@ sub check_game_config_is_valid {
     }
 
     # CPC_PALETTE (#352, #431): 4 colours in CPC_MODE 1 and 1_IMASK, 16 in
-    # CPC_MODE 0 and 0_IMASK (#432); checked here because CPC_MODE may come after it.  The
-    # other modes and ZX ignore it
+    # CPC_MODE 0 and 0_IMASK (#432); checked here because CPC_MODE may come after it.
+    # 1_MONO and 2 take their 2 colours from DEFAULT_BG_ATTR, and fail on
+    # it (#441); ZX ignores it
     if ( $is_cpc and defined( $ctx->{game_config}->{'cpc_palette'} ) ) {
         my $want = { '0' => 16, '0_IMASK' => 16, '1' => 4, '1_IMASK' => 4 }->{ cpc_mode( $ctx ) };
         my $n = () = split( /,/, $ctx->{game_config}->{'cpc_palette'}, -1 );
-        if ( defined( $want ) and $n != $want ) {
+        if ( not defined( $want ) ) {
+            warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s takes its 2 colours from DEFAULT_BG_ATTR (pen 0 its paper, pen 1 its ink), not from CPC_PALETTE: remove it\n",
+                $ctx->{cpc_palette_location}, cpc_mode( $ctx ) );
+            $errors++;
+        } elsif ( $n != $want ) {
             warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s needs %d colours, CPC_PALETTE gives %d\n",
                 $ctx->{cpc_palette_location}, cpc_mode( $ctx ), $want, $n );
             $errors++;
@@ -424,6 +437,54 @@ sub check_game_config_is_valid {
     return $errors;
 }
 
+# #440: a BTile or sprite with CPC_PNG_DATA art may leave out its ZX art
+# (validate_and_compile_btile, validate_and_compile_sprite), which CPC_MODE 1,
+# 1_IMASK, 0 and 0_IMASK do not draw; a ZX game and CPC_MODE 1_MONO and 2
+# draw the ZX art and not the CPC one, so they need it
+sub check_zx_art_is_given {
+    my $ctx = shift;
+    my $platform = $ctx->{game_config}->{'platform'} // '';
+    return 0 if $platform =~ /^cpc/ and cpc_mode( $ctx ) =~ /^(1|1_IMASK|0|0_IMASK)$/;
+    my $drawer = ( $platform =~ /^cpc/ ) ? 'CPC_MODE ' . cpc_mode( $ctx ) : 'a ZX game';
+    my $errors = 0;
+    foreach my $obj ( ( map { [ 'Btile', $_, [ 'PIXELS', 'pixels' ], [ 'ATTR', 'attr', 'png_attr' ] ] } @{ $ctx->{all_btiles} } ),
+                      ( map { [ 'Sprite', $_, [ 'PIXELS', 'pixels' ], [ 'MASK', 'mask' ] ] } @{ $ctx->{all_sprites} } ) ) {
+        my ( $what, $o, @art ) = @$obj;
+        my @missing = map { $_->[0] } grep { my ( undef, @keys ) = @$_; not grep { defined( $o->{ $_ } ) } @keys } @art;
+        next if not @missing;
+        warn sprintf( "%s '%s' has no %s: %s draws the ZX art, its CPC_PNG_DATA is drawn only on a CPC in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK\n",
+            $what, $o->{'name'}, join( ' and ', @missing ), $drawer );
+        $errors++;
+    }
+    return $errors;
+}
+
+# CPC_SET_INK (#433, #441): on a CPC its PEN must be one of the pens of the
+# game's CPC_MODE, 2 in 1_MONO and 2, 4 in 1 and 1_IMASK, 16 in 0 and
+# 0_IMASK, or BORDER; on ZX the action does nothing, and datagen generates
+# nothing for it: no action in the rule's table, no
+# FLOW_RULE_ACTION_CPC_SET_INK feature (so no engine function).  A rule left
+# without actions stays, its checks run and it does nothing
+sub check_cpc_set_ink {
+    my $ctx = shift;
+    my $errors = 0;
+    if ( ( $ctx->{game_config}->{'platform'} // '' ) !~ /^cpc/ ) {
+        $_->{'do'} = [ grep { ( split( /\s+/, $_ ) )[0] ne 'CPC_SET_INK' } @{ $_->{'do'} } ] foreach @{ $ctx->{all_rules} };
+        delete $ctx->{conditional_build_features}{'FLOW_RULE_ACTION_CPC_SET_INK'};
+        return 0;
+    }
+    my $pens = { '1_MONO' => 2, '2' => 2, '1' => 4, '1_IMASK' => 4, '0' => 16, '0_IMASK' => 16 }->{ cpc_mode( $ctx ) };
+    foreach my $act ( @{ $ctx->{cpc_set_ink_actions} // [] } ) {
+        my ( $args, $where ) = @$act;
+        my %v = map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args );
+        my $pen = uc( $v{'pen'} // '' );
+        next if $pen !~ /^\d+$/ or $pen < $pens;     # BORDER; a bad PEN fails at END_RULE
+        warn sprintf( "RULE: %s: CPC_SET_INK: PEN=%d, but CPC_MODE %s has pens 0..%d (and BORDER)\n", $where, $pen, cpc_mode( $ctx ), $pens - 1 );
+        $errors++;
+    }
+    return $errors;
+}
+
 # this function is called from main
 sub run_consistency_checks {
     my $ctx = shift;
@@ -435,6 +496,8 @@ sub run_consistency_checks {
     $errors += check_screen_datasets_are_valid( $ctx );
     $errors += check_screen_items_are_valid( $ctx );
     $errors += check_hero_is_valid( $ctx );
+    $errors += check_zx_art_is_given( $ctx );
+    $errors += check_cpc_set_ink( $ctx );
     die sprintf( "*** %d errors were found in configuration\n", $errors )
         if ( $errors );
 }
