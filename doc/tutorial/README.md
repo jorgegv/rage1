@@ -1,3 +1,5 @@
+_[Versión en español](es/README.md)_
+
 # RAGE1 Game Development Tutorial
 
 This document is a guide to game development with the RAGE1 engine.  RAGE1
