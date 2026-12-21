@@ -2,12 +2,12 @@
 ;; RAGE1 CPC-flat ASM entry stub
 ;;
 ;; For cpc-flat (CPC464/664) the binary is loaded by AMSDOS and
-;; jumped to directly at CRT_ORG_CODE (0x0200, map F2).  No separate
+;; jumped to directly at CRT_ORG_CODE (0x0100, map F3, #456).  No separate
 ;; bank-loading or SUB-loading infrastructure is needed at this
 ;; phase (no banking, no SUBs on cpc-flat in Phase T2).
 ;;
 ;; The CRT (z88dk +cpc startup) handles:
-;;   - stack setup   (REGISTER_SP = 0xBF00)
+;;   - stack setup   (REGISTER_SP: JSP's tables' start, 0x0100 in mode 2)
 ;;   - EI/DI         (CRT_ENABLE_EIDI = 1)
 ;;   - BSS zeroing
 ;;   - call to main()

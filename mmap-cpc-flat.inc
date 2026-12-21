@@ -6,7 +6,7 @@
 ;; Memory layout validated against banking.md §3.1.3:
 ;;
 ;;   0x0000-0x3FFF  Lower RAM: Z80 vectors, firmware stubs, ISR,
-;;                  entry point (CRT starts at CRT_ORG_CODE, 0x0200 in map F2)
+;;                  entry point (CRT starts at CRT_ORG_CODE, 0x0100 in map F3, #456)
 ;;   0x4000-0xBEFF  Code + data + bss (≈32 KB)
 ;;   0xBF00-0xBFFF  Stack (256 B, top-down)
 ;;   0xC000-0xFFFF  Screen RAM — code/data MUST NOT live here
