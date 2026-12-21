@@ -74,11 +74,11 @@ esto último!)
 
 11. [Implementar funciones especiales del juego](TUT110-FUNCTIONS.md)
 
-12. [Añadir efectos de sonido](TUT120-SOUND.md) _[Pendiente]_
+12. [Añadir efectos de sonido](TUT120-SOUND.md)
 
-13. [Compilar para 128K](TUT130-BUILD128.md) _[Pendiente]_
+13. [Compilar para 128K](TUT130-BUILD128.md)
 
-14. [Añadir música en 128K](TUT140-MUSIC128.md) _[Pendiente]_
+14. [Añadir música en 128K](TUT140-MUSIC128.md)
 
 15. [Usar bancos de memoria extra para los datos del juego](TUT150-DATASETS.md)
 
