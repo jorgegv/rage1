@@ -301,7 +301,8 @@ jobs:
   # for test-fast (33 scenarios, 19 builds: 88 min locally in this image).
   # The image has no xdotool, which
   # tests/lib/cap32.sh needs, and keeps the Caprice32 config with its paths
-  # in /etc/cap32.cfg, not beside the binary where CAP32DIR expects it.
+  # in /etc/cap32.cfg, not beside the binary where CAP32DIR expects it;
+  # the TEXT checks (#447) read the ROM font from CAP32DIR/rom (#452).
   # The screen-state references were made with the host's z88dk (same
   # release as the image's); a difference is a finding to look at before
   # any reference is regenerated.
@@ -347,6 +348,7 @@ jobs:
           mkdir -p "$CAP32DIR"
           ln -s /opt/caprice32/cap32 "$CAP32DIR/cap32"
           ln -s /etc/cap32.cfg "$CAP32DIR/cap32.cfg"
+          ln -s /opt/caprice32/rom "$CAP32DIR/rom"
 
       - name: Tier C (make test-cpc ${{ matrix.vars }})
         run: make test-cpc ${{ matrix.vars }}
