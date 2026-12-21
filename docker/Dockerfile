@@ -32,7 +32,7 @@ FROM fedora:45 AS build
 ENV HOME="/root"
 
 ENV Z88DK_PATH="/opt/z88dk"
-ENV Z88DK_TAG="v2.4"
+ENV Z88DK_TAG="v2.5"
 
 ENV BAS2TAP_PATH="/opt/bas2tap"
 
