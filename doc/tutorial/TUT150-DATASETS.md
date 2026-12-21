@@ -206,8 +206,12 @@ stops with
 ** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes
 ```
 
-Now compare with the single dataset of chapter 13.  With all four screens
-in dataset 0, the build said:
+Now compare with a single dataset.  Chapter 13 showed one, 3690 bytes
+(1730 compressed), but that was before the music: since [chapter
+14](TUT140-MUSIC128.md) the garden also has a rule that plays a sound
+effect, and that rule goes in the garden's dataset.  So, to compare like
+with like, I built the finished game again with all four screens in
+dataset 0.  The build said:
 
 ```
 -- dataset_0.bin uncompressed size: 3703 bytes
