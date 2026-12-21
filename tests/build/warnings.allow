@@ -21,12 +21,13 @@ warning 110: conditional flow changed by optimizer
 # non-const char: the screen title (map.h `char *title`, which datagen fills
 # in game_data.c and the datasets) and engine/src/debug.c's `digits`.  Making
 # them const reaches sp1_PrintString(), whose string is not const
-warning 360: string literal assigned to pointer to non-const$
+^(engine/src/debug\.c|build/generated/(game_data\.c|datasets/dataset_\d+\.src/main\.c)):\d+: warning 360: string literal assigned to pointer to non-const$
 
 # z88dk 2.5's SDCC (#271): a const object passed through a non-const pointer:
 # gfx_jsp.c's `(uint8_t *)_blank_tile` to jsp_init(), and the CPC SOUND_*
-# defines, `( (void *) audio_cpc_sfx_item )` in game code (game_data.h)
-warning 357: pointer to object in read-only code space should be pointer to const$
+# defines, `( (void *) audio_cpc_sfx_item )` (game_data.h), in the test games'
+# game_functions.c and menu.c
+^(engine/src/gfx_jsp\.c|build/game_src/(game_functions|menu)\.c):\d+: warning 357: pointer to object in read-only code space should be pointer to const$
 
 # z88dk 2.5's SDCC (#271) in JSP (not changed here): its sprite flags are
 # signed 1-bit bitfields (jsp.h `int initialized:1`...), set to 1 in
