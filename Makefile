@@ -94,6 +94,12 @@ help:
 	echo "    BUILD_JOBS=N         inner -j per game on the parallel path        (default 4)"
 	echo "    (serial run: MAX_PARALLEL_JOBS=1; all-test-builds builds the ZX games one by one in this tree)"
 	echo ""
+	echo "Run targets (the last build):"
+	echo "    run            JNEXT on the ZX (--machine 48k/128k), Caprice32 on the CPC (CAP32DIR, CAP32)"
+	echo "    run-jnext      JNEXT (JNEXT, JNEXT_SD_CARD)"
+	echo "    run-fuse       FUSE"
+	echo "    debug          FUSE with its debugger fed from debug_script.cfg"
+	echo ""
 	echo "* Use 'make new-game' for creating a new template game using the library"
 	echo ""
 
