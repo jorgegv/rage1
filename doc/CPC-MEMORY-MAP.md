@@ -75,22 +75,22 @@ with the mask table, at `0xB7CD`):
 
 ```
 0x0000 ┌────────────────────────────────────────────────┐
-       │ Z80 RST vectors; 0x0038 = IM1 -> rage1_cpc_isr │
+       │ Z80 RST vectors; 0x0038 = IM1 -> rage1_cpc_isr │      64 bytes
 0x0040 ├────────────────────────────────────────────────┤
-       │ free (unused)                                  │
+       │ free (unused)                                  │     448 bytes
 0x0200 ├────────────────────────────────────────────────┤  crt_org_code
        │ program: code + rodata + data + bss            │
-       │  ... free ...                                  │
+       │  ... free ...                                  │  42,236 bytes in all
 0xA6FC ├────────────────────────────────────────────────┤  load_limit
-       │  ... stack grows DOWN from 0xB0B3 ...          │  stack_size (256) kept
+       │  ... stack grows DOWN from 0xB0B3 ...          │   2,487 bytes (stack_size, 256, kept)
 0xB0B3 ├────────────────────────────────────────────────┤  stack top = JSP block start
-       │ JSP v0.4.0 tables (include/jsp_config.h):      │
+       │ JSP v0.4.0 tables (include/jsp_config.h):      │   3,917 bytes
        │   BTT    0xB0B3-0xB882                         │
        │   FTT    0xB883-0xB8FF                         │
        │   DTT    0xB983-0xB9FF                         │
        │   ROTTBL 0xBA00-0xBFFF                         │
 0xC000 ├────────────────────────────────────────────────┤
-       │ SCREEN RAM (CRTC)                              │
+       │ SCREEN RAM (CRTC)                              │  16,384 bytes
 0xFFFF └────────────────────────────────────────────────┘
 ```
 
@@ -103,6 +103,21 @@ with the mask table, at `0xB7CD`):
 | `0xA6FC-0xB0B2` | AMSDOS's RAM while loading: only the stack can use it.         |
 | `0xB0B3-0xBFFF` | JSP's tables, packed for Mode 1 (3,917 bytes).                 |
 | `0xC000-0xFFFF` | Screen RAM.                                                    |
+
+The size of each region in every `CPC_MODE`, in bytes (map F3; the RST
+vectors, 64, the unused `0x0040-0x01FF`, 448, and the screen, 16,384, are
+the same in every mode). The program can grow up to `load_limit` or to the
+256 bytes kept for the stack, whichever is lower; "above `load_limit`" is
+the RAM from `load_limit` up to the kept stack, which only the stack can
+use:
+
+| `CPC_MODE` | Stack top (JSP's tables) | Program max (from `0x0200`) | Above `load_limit` | Stack kept | JSP's tables |
+|---|---|---|---|---|---|
+| `1_MONO`, `1` | `0xB0B3` | 42,236 (up to `load_limit`) | 2,231 | 256 | 3,917 |
+| `1_IMASK` | `0xAFB3` | 42,236 (up to `load_limit`) | 1,975 | 256 | 4,173 |
+| `0` | `0xB8CD` | 42,236 (up to `load_limit`) | 4,305 | 256 | 1,843 |
+| `0_IMASK` | `0xB7CD` | 42,236 (up to `load_limit`) | 4,049 | 256 | 2,099 |
+| `2` | `0xA066` | 40,294 (up to `0x9F66`) | none | 256 | 8,090 |
 
 The build fails if the program reaches the 256 bytes kept for the stack, or
 `load_limit` (`0xA6FC`, where the firmware's and AMSDOS's RAM starts), or if
@@ -245,30 +260,44 @@ other modes start lower, as listed in the table above):
 
 ```
 0x0000 ┌────────────────────────────────────────────────┐
-       │ Z80 RST vectors; 0x0038 = IM1 -> rage1_cpc_isr │
+       │ Z80 RST vectors; 0x0038 = IM1 -> rage1_cpc_isr │      64 bytes
        │ 0x003E-0x003F: the stack's guard word          │
 0x0040 ├────────────────────────────────────────────────┤
-       │ stack, grows DOWN from 0x0100                  │  stack_size (192)
+       │ stack, grows DOWN from 0x0100                  │     192 bytes (stack_size)
 0x0100 ├────────────────────────────────────────────────┤  stack_top = banked_dataset_base
        │ DSBUF: datasets decompress here                │
        │   (as big as the largest dataset)              │
-       │  ... free ...                                  │
+       │  ... free ...                                  │  12,211 bytes in all
 0x30B3 ├────────────────────────────────────────────────┤  JSP_CPC_DATA_START
-       │ JSP tables (include/jsp_config.h):             │
+       │ JSP tables (include/jsp_config.h):             │   3,917 bytes
        │   BTT    0x30B3-0x3882                         │
        │   FTT    0x3883-0x38FF                         │
        │   DTT    0x3983-0x39FF                         │
        │   ROTTBL 0x3A00-0x3FFF                         │
 0x4000 ├────────────────────────────────────────────────┤  swap_window = JSP_CPC_SCREEN_BASE
-       │ SCREEN RAM (CRTC R12 = 0x10), base RAM         │
+       │ SCREEN RAM (CRTC R12 = 0x10), base RAM         │  16,384 bytes
        │   or, paged in (GA 0xC4-0xC7, no drawing):     │
        │   RAM4: engine banked code, then datasets      │
        │   RAM5-RAM7: datasets / codesets               │
 0x8000 ├────────────────────────────────────────────────┤  crt_org_code
        │ program: code + rodata + data + bss            │
-       │  ... free ...                                  │
+       │  ... free ...                                  │  32,768 bytes in all
 0xFFFF └────────────────────────────────────────────────┘
 ```
+
+The size of each region in every `CPC_MODE`, in bytes (map S; the RST
+vectors, 64, the stack, 192, the screen and bank window, 16,384, and the
+program, 32,768, are the same in every mode). The dataset buffer and the
+free RAM after it share the room from `0x0100` up to JSP's tables, the
+largest dataset the build accepts:
+
+| `CPC_MODE` | JSP's tables from | Dataset buffer + free (from `0x0100`) | JSP's tables |
+|---|---|---|---|
+| `1_MONO`, `1` | `0x30B3` | 12,211 | 3,917 |
+| `1_IMASK` | `0x2FB3` | 11,955 | 4,173 |
+| `0` | `0x38CD` | 14,285 | 1,843 |
+| `0_IMASK` | `0x37CD` | 14,029 | 2,099 |
+| `2` | `0x2066` | 8,038 | 8,090 |
 
 The stack was below JSP's tables, 256 bytes kept, until #415 moved it into
 the 192 bytes below the dataset buffer, which nothing used. Measured in
