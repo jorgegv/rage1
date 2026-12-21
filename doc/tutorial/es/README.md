@@ -56,15 +56,15 @@ esto último!)
 
 2. [Crear el esqueleto del juego](TUT020-SKELETON.md)
 
-3. [Historia y objetivos del juego](TUT030-STORY.md) _[Pendiente]_
+3. [Historia y objetivos del juego](TUT030-STORY.md)
 
-4. [Diseñar el héroe](TUT040-HERO.md) _[Pendiente]_
+4. [Diseñar el héroe](TUT040-HERO.md)
 
-5. [Diseñar las pantallas](TUT050-SCREENS.md) _[Pendiente]_
+5. [Diseñar las pantallas](TUT050-SCREENS.md)
 
-6. [Crear los decorados](TUT060-BTILES.md) _[Pendiente]_
+6. [Crear los decorados](TUT060-BTILES.md)
 
-7. [Diseñar el mapa y moverse entre pantallas](TUT070-MAP.md) _[Pendiente]_
+7. [Diseñar el mapa y moverse entre pantallas](TUT070-MAP.md)
 
 8. [Añadir algunos enemigos](TUT080-ENEMIES.md)
 
@@ -80,9 +80,9 @@ esto último!)
 
 14. [Añadir música en 128K](TUT140-MUSIC128.md) _[Pendiente]_
 
-15. [Usar bancos de memoria extra para los datos del juego](TUT150-DATASETS.md) _[Pendiente]_
+15. [Usar bancos de memoria extra para los datos del juego](TUT150-DATASETS.md)
 
-16. [Usar bancos de memoria extra para el código del juego](TUT160-CODESETS.md) _[Pendiente]_
+16. [Usar bancos de memoria extra para el código del juego](TUT160-CODESETS.md)
 
 17. [Portar el juego al Amstrad CPC](TUT170-CPC.md) _[Pendiente]_
 
