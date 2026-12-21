@@ -1056,23 +1056,24 @@ configuration must be adjusted to avoid overlap.
 | Rotation tables   | `0xF200–0xFFFF` (3.5 KB) | `0xF200–0xFFFF` (same)   |
 | SP1 tile array    | `0xF000–0xF1FF` (512 B)  | — (eliminated)           |
 | SP1 update array  | `0xD200–0xEFFF` (7.7 KB) | — (eliminated)           |
-| JSP BTT           | —                        | `0xEC00–0xF199` (1.5 KB) |
-| JSP DRT           | —                        | `0xE600–0xEB99` (1.5 KB) |
-| JSP DTT           | —                        | `0xE5A0–0xE5FF` (96 B)   |
-| JSP FTT           | —                        | `0xE540–0xE59F` (96 B)   |
-| JSP BAT           | —                        | `0xE240–0xE53F` (768 B)  |
-| (unused)          | —                        | `0xE1E4-0xE23F` (92 B)   |
-| JP <ISR> opcode   | `0xD1D1-0xD1D3`          | `0xE1E1-0xE1E3`          |
-| (unused)          | `0xD101–0xD1D0`          | `0xE101–0xE1E0` (224 B)  |
-| Interrupt vector  | `0xD000–0xD100` (257 B)  | `0xE000–0xE100` (257 B)  |
-| Available program | `0x5D00–0xCFFF` (~29 KB) | `0x5D00–0xDFFF` (~33 KB) |
+| JSP BTT           | —                        | `0xEC00–0xF1FF` (1.5 KB) |
+| JSP DRT           | —                        | —                        |
+| JSP DTT           | —                        | `0xEBA0–0xEBFF` (96 B)   |
+| JSP FTT           | —                        | `0xEB40–0xEB9F` (96 B)   |
+| JSP BAT           | —                        | `0xE840–0xEB3F` (768 B)  |
+| (unused)          | —                        | `0xE7EA-0xE83F` (86 B)   |
+| JP <ISR> opcode   | `0xD1D1-0xD1D3`          | `0xE7E7-0xE7E9`          |
+| (unused)          | `0xD101–0xD1D0`          | `0xE701–0xE7E6` (230 B)  |
+| Interrupt vector  | `0xD000–0xD100` (257 B)  | `0xE600–0xE700` (257 B)  |
+| Available program | `0x5D00–0xCFFF` (~29 KB) | `0x5F00–0xE5FF` (~34 KB) |
 
 Notes on the JSP layout:
 - **BTT/DRT/DTT/FTT/BAT** are fixed by the JSP library assembly and cannot be relocated.
-  The lowest JSP-owned address is `0xE240` (start of BAT).
-- **Interrupt vector** must be 256-byte aligned and placed entirely below `0xE240`.
-  `0xE000` is the natural choice (mirrors SP1's `0xD000`, just 4 KB higher).
-- JSP 48K gives RAGE1 ~33 KB of program space vs. SP1's ~29 KB — about 4 KB more.
+  The lowest JSP-owned address is `0xE840` (start of BAT).
+- **Interrupt vector** must be 256-byte aligned and placed, with its `jp <isr>`, below `0xE840`.
+  `0xE600` (vector byte `0xE7`, jump at `0xE7E7`) is the highest that works (#455): a table at
+  `0xE700` holds `0xE7E7` itself, and vector byte `0xE8` puts the jump in the BAT.
+- JSP 48K gives RAGE1 ~34 KB of program space vs. SP1's ~29 KB — about 5.5 KB more.
 - Holes marked "(unused)" may be used for the stack or scratch memory
 
 **For 128K mode:**
