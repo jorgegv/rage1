@@ -27,9 +27,9 @@ memory before it can be used.
 This is what a **dataset** is: a group of screens, with all that they need,
 which the build compiles, compresses and stores in one of the extra banks.
 During the game, RAGE1 keeps one dataset unpacked in a buffer in low
-memory, from `0x5B00` up (memory that BASIC uses for its system variables
-and programs, and that a RAGE1 game, which never goes back to BASIC, can
-take).  When Marcos goes into a
+memory, from `0x5B00` up: the Spectrum's printer buffer and, from
+`0x5C00`, the BASIC system variables and program area, which a RAGE1 game,
+never going back to BASIC, can take for itself.  When Marcos goes into a
 screen of another dataset, the engine pages in its bank, unpacks the
 dataset into the buffer, and pages bank 0 in again.  Going into a screen of
 the dataset that is already unpacked costs nothing.
@@ -113,19 +113,19 @@ measured and compressed:
 ```
 Compiling DATASET build/generated/datasets/dataset_0.bin ...
 Compiling DATASET build/generated/datasets/dataset_1.bin ...
--- dataset_0.bin uncompressed size: 1966 bytes
-Compressing DATASET build/generated/datasets/dataset_0.bin ...
--- dataset_0.zx0 compressed size: 1129 bytes
 -- dataset_1.bin uncompressed size: 2051 bytes
 Compressing DATASET build/generated/datasets/dataset_1.bin ...
 -- dataset_1.zx0 compressed size: 895 bytes
+-- dataset_0.bin uncompressed size: 1974 bytes
+Compressing DATASET build/generated/datasets/dataset_0.bin ...
+-- dataset_0.zx0 compressed size: 1135 bytes
 ```
 
 and, a bit later, where everything went:
 
 ```
 Bank layout:
-  Bank 1: DS-0(1129b) - DS-1(895b) - TOTAL: 2024 bytes
+  Bank 1: DS-0(1135b) - DS-1(895b) - TOTAL: 2030 bytes
   Bank 3: TOTAL: 0 bytes
   Bank 4: RAGE1_RESERVED(10079b) - TOTAL: 10079 bytes
   Bank 6: CS-0(20b) - TOTAL: 20 bytes
@@ -149,15 +149,15 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   databuf       $5b00  $7af5   8182
   heap          $7af6  $7fff   1290
   intstk        $8000  $8183    388
-  startup       $8184  $84f4    881
-  data          $84f5  $95e3   4334
-  bss           $95e3  $9a02   1055
-  code          $9a02  $cbe5  12771
-  smc           $cbe6  $ce9a    692
+  startup       $8184  $856f   1004
+  data          $8570  $969e   4398
+  bss           $969e  $9abd   1055
+  code          $9abd  $ccde  12833
+  smc           $ccdf  $cf93    692
   jspdata       $e840  $ffff   6080
 
-  TOTAL                       42587
-  FREE                         6565
+  TOTAL                       42836
+  FREE                         6316
 
 BANK 4 [RAGE1 code/dataset]
 
@@ -170,13 +170,13 @@ BANK 4 [RAGE1 code/dataset]
 BANK 1 [codeset/dataset]
 
   DATASET              SIZE   CSIZE
-  dataset_0            1966    1129
+  dataset_0            1974    1135
   dataset_1            2051     895
 
   Max. allowed dataset size: 8182
 
-  TOTAL                        2024
-  FREE                        14360
+  TOTAL                        2030
+  FREE                        14354
 
 BANK 6 [codeset/dataset]
 
@@ -189,14 +189,16 @@ BANK 6 [codeset/dataset]
 
 Compare the main program with the 48K build of the same game: its `data`
 section (the initialised data, where `datagen` puts the game data) is
-4,334 bytes here, and 7,799 bytes on the 48K, where it also holds the
+4,398 bytes here, and 7,871 bytes on the 48K, where it also holds the
 screens.  On the 128K they have moved to bank 1.
 
 The line to look at is `databuf`: the buffer where the datasets are
 unpacked, from `0x5B00` up, and its size is also the `Max. allowed dataset
-size`.  Above it is the heap, which the engine needs for the sprites of the
-current screen; `datagen` sizes it from the most sprites that any screen
-shows, and the buffer gets the rest of the memory below `0x8000`.  Every
+size`.  Above it is the heap, which the engine needs for the sprites on
+the screen: the hero, his bullets and the enemies of the current screen.
+`datagen` sizes it from the most enemies that any screen has, plus the
+hero and his bullets, and the buffer gets the rest of the memory below
+`0x8000`.  Every
 dataset, *uncompressed*, must fit in the buffer: if one does not, the build
 stops with
 
@@ -208,15 +210,15 @@ Now compare with the single dataset of chapter 13.  With all four screens
 in dataset 0, the build said:
 
 ```
--- dataset_0.bin uncompressed size: 3695 bytes
+-- dataset_0.bin uncompressed size: 3703 bytes
 Compressing DATASET build/generated/datasets/dataset_0.bin ...
--- dataset_0.zx0 compressed size: 1733 bytes
+-- dataset_0.zx0 compressed size: 1739 bytes
 ```
 
 Two things stand out:
 
-- The two datasets together (1966 + 2051 = 4017 bytes, 2024 compressed)
-  are *bigger* than the single one (3695 bytes, 1733 compressed).  This is
+- The two datasets together (1974 + 2051 = 4025 bytes, 2030 compressed)
+  are *bigger* than the single one (3703 bytes, 1739 compressed).  This is
   the price of splitting: the walls, the floor and the ghost are used by
   screens of both datasets, so each dataset has its own copy.
 
