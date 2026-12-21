@@ -402,38 +402,41 @@ six values side by side (#434); each is described in
 
 JSP's tables depend on the mode (`JSP_CPC_DATA_START` in
 `external/jsp/include/jsp_config.h`), and so does the memory left to the
-game. On the CPC 464 they end at `0xBFFF` and the stack is right below
-them; the program, from `0x0100`, can grow up to `load_limit` (`0xA6FC`,
-AMSDOS cannot load above it) or, in mode 2, up to JSP's tables: there the
-stack is below the program, at `0x0040-0x00FF` (#456). On the CPC 6128 (memory map S) they end at `0x3FFF`
+game. On the CPC 464 they end at `0xBFFF`; the program, from `0x0100`,
+loads up to `load_limit` (`0xA6FC`, AMSDOS cannot load above it), and its
+bss, which is not loaded (#457), can go on up to JSP's tables; in mode 2
+the program, bss included, can grow up to JSP's tables. The stack is below
+the program, at `0x0040-0x00FF`, in every mode (#456, #459). On the CPC 6128 (memory map S) they end at `0x3FFF`
 below the bank window, and the dataset buffer, from `0x0100`, can grow up
 to them; the program is at `0x8000-0xFFFF` in every mode.
 
-| `CPC_MODE` | CPC 464: JSP's tables | CPC 464: the program ends by | CPC 6128: JSP's tables | CPC 6128: largest dataset |
-|---|---|---|---|---|
-| `1_MONO`, `1` | `0xB0B3-0xBFFF` (3,917 bytes) | `0xA6FB` | `0x30B3-0x3FFF` | 12,211 bytes |
-| `1_IMASK` | `0xAFB3-0xBFFF` (4,173 bytes) | `0xA6FB` | `0x2FB3-0x3FFF` | 11,955 bytes |
-| `2` | `0xA066-0xBFFF` (8,090 bytes) | `0xA065` | `0x2066-0x3FFF` | 8,038 bytes |
-| `0` | `0xB8CD-0xBFFF` (1,843 bytes) | `0xA6FB` | `0x38CD-0x3FFF` | 14,285 bytes |
-| `0_IMASK` | `0xB7CD-0xBFFF` (2,099 bytes) | `0xA6FB` | `0x37CD-0x3FFF` | 14,029 bytes |
+| `CPC_MODE` | CPC 464: JSP's tables | CPC 464: the loaded image ends by | CPC 464: the bss ends by | CPC 6128: JSP's tables | CPC 6128: largest dataset |
+|---|---|---|---|---|---|
+| `1_MONO`, `1` | `0xB0B3-0xBFFF` (3,917 bytes) | `0xA6FB` | `0xB0B2` | `0x30B3-0x3FFF` | 12,211 bytes |
+| `1_IMASK` | `0xAFB3-0xBFFF` (4,173 bytes) | `0xA6FB` | `0xAFB2` | `0x2FB3-0x3FFF` | 11,955 bytes |
+| `2` | `0xA066-0xBFFF` (8,090 bytes) | `0xA065` | `0xA065` | `0x2066-0x3FFF` | 8,038 bytes |
+| `0` | `0xB8CD-0xBFFF` (1,843 bytes) | `0xA6FB` | `0xB8CC` | `0x38CD-0x3FFF` | 14,285 bytes |
+| `0_IMASK` | `0xB7CD-0xBFFF` (2,099 bytes) | `0xA6FB` | `0xB7CC` | `0x37CD-0x3FFF` | 14,029 bytes |
 
 Each mode has a demo game in `games/`, built for both CPCs, and tier C
 cases (`tests/cpc/`, run by `make test-cpc`) with reference screenshots
 (`doc/testing/CPC-MODES-CHECKPOINT.md` lists the commands to build and
 run each one). Their memory in bytes, from `make mem` (CPC 464: built for
-#456, JSP v0.4.4, the code from `0x0100`; CPC 6128: JSP v0.4.2, z88dk
-2.4): on the CPC 464 the program image and the room left below its limit;
+JSP v0.4.4, the code from `0x0100`, #456, the bss not loaded, #457, and
+the stack below the program, #459;
+CPC 6128: JSP v0.4.2, z88dk 2.4): on the CPC 464 the loaded image (code
+and data, not the bss) and the room the program can still grow into;
 on the CPC 6128 the program at `0x8000` and the room left up to `0xFFFF`,
 then the free low RAM between the dataset buffer and JSP's tables:
 
 | `CPC_MODE` | Demo game | CPC 464: program / free | CPC 6128: program / free, low RAM free | Tier C cases |
 |---|---|---|---|---|
-| `1_MONO` | `minimal_jsp` (its `cpc464/` and `cpc6128/` overlays) | 23,023 / 19,469 | 17,594 / 15,174; 12,143 | `C-minimal_jsp-cpc464-boot`, `-walk`, `-f1` (map F1), `-boottape` (tape); `C-minimal_jsp-cpc6128-boot`, `-walk` |
-| `1` | `minimal_jsp_cpc_mode1` | 23,878 / 18,614 | 18,434 / 14,334; 12,105 | `C-minimal_jsp_cpc_mode1-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode1-cpc6128-boot`, `-walk` |
-| `1_IMASK` | `default_jsp` (its `cpc464/` and `cpc6128/` overlays) | 41,759 / 733 | 25,454 / 7,314; 10,013 | `C-default_jsp-cpc464-menu`, `-intro`, `-start`, `-stairs`; `C-default_jsp-cpc6128-menu`, `-intro`, `-start`, `-stairs` |
-| `2` | `minimal_jsp_cpc_mode2` | 21,670 / 19,136 | 16,171 / 16,597; 7,934 | `C-minimal_jsp_cpc_mode2-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode2-cpc6128-boot`, `-walk` |
-| `0` | `minimal_jsp_cpc_mode0` | 26,652 / 15,840 | 21,008 / 11,760; 13,979 | `C-minimal_jsp_cpc_mode0-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0-cpc6128-boot`, `-walk` |
-| `0_IMASK` | `minimal_jsp_cpc_mode0_imask` | 25,047 / 17,445 | 19,461 / 13,307; 13,718 | `C-minimal_jsp_cpc_mode0_imask-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0_imask-cpc6128-boot`, `-walk` |
+| `1_MONO` | `minimal_jsp` (its `cpc464/` and `cpc6128/` overlays) | 21,045 / 21,447 | 17,594 / 15,174; 12,143 | `C-minimal_jsp-cpc464-boot`, `-walk`, `-f1` (map F1), `-boottape` (tape); `C-minimal_jsp-cpc6128-boot`, `-walk` |
+| `1` | `minimal_jsp_cpc_mode1` | 21,133 / 21,078 | 18,434 / 14,334; 12,105 | `C-minimal_jsp_cpc_mode1-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode1-cpc6128-boot`, `-walk` |
+| `1_IMASK` | `default_jsp` (its `cpc464/` and `cpc6128/` overlays) | 38,209 / 2,941 | 25,454 / 7,314; 10,013 | `C-default_jsp-cpc464-menu`, `-intro`, `-start`, `-stairs`; `C-default_jsp-cpc6128-menu`, `-intro`, `-start`, `-stairs` |
+| `2` | `minimal_jsp_cpc_mode2` | 19,532 / 19,148 | 16,171 / 16,597; 7,934 | `C-minimal_jsp_cpc_mode2-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode2-cpc6128-boot`, `-walk` |
+| `0` | `minimal_jsp_cpc_mode0` | 22,511 / 19,981 | 21,008 / 11,760; 13,979 | `C-minimal_jsp_cpc_mode0-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0-cpc6128-boot`, `-walk` |
+| `0_IMASK` | `minimal_jsp_cpc_mode0_imask` | 20,906 / 21,586 | 19,461 / 13,307; 13,718 | `C-minimal_jsp_cpc_mode0_imask-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0_imask-cpc6128-boot`, `-walk` |
 
 ### Game settings for the CPC
 

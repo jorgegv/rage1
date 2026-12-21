@@ -252,7 +252,8 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
         # JSP stack: just below JSP's data block, which JSP packs for the
         # built mode below its screen (external/jsp/doc/CPC-USAGE.md §8), or
         # CPC_STACK_TOP when the platform Makefile sets it before including
-        # this file (Makefile-cpc-banked: 0x0100, map S, #415).  The block's
+        # this file (Makefile-cpc-banked: 0x0100, map S, #415; Makefile-cpc-flat:
+        # 0x0100, below the program, #456, #459).  The block's
         # start, JSP_CPC_DATA_START (external/jsp/include/jsp_config.h), is
         # evaluated for the game's CPC_MODE and the pixel-cell model with the
         # host preprocessor, as JSP's own Makefile does (#369, #374); the

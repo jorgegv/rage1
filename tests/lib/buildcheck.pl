@@ -916,8 +916,7 @@ exit( $failed ? 1 : 0 );
 ## tools/check-cpc-flat-map.sh as the build's section-check-cpc does; B-20
 ## (-m): the report of tools/mem-summary-cpc464.sh, its header, its code row
 ## at __CODE_head and its jspdata row at _jsp_btt, the start of JSP's
-## tables (main.map; REGISTER_SP too, but for the stack below the program
-## in mode 2, #456).  Every
+## tables (main.map).  Every
 ## CPC build has JSP (#405): REGISTER_SP and JSP's tables must be in its map
 ## (#377).  The ZX checks (banks, IM2 table, TAP,
 ## loader) do not apply.
@@ -927,7 +926,7 @@ sub cpc_flat_checks {
     b02() if defined $opt{'l'};
 
     my $mm = defined $cfg ? $cfg->{'memory_map'}{'cpc-flat'} : undef;
-    my @keys = qw( crt_org_code stack_size load_limit low_stack_size );
+    my @keys = qw( crt_org_code load_limit low_stack_size );
     my @why = (
         ( defined $main_map ? () : "cannot read $dir/main.map" ),
         ( defined $cfg ? () : "cannot read $config" ),
