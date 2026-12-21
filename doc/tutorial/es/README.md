@@ -16,6 +16,12 @@ a tu juego y de las que deberías preocuparte, y dejar que el motor haga el
 trabajo aburrido por ti (mover al héroe y a los enemigos, comprobar
 condiciones, etc.)
 
+En espíritu, RAGE1 se parece a SCUMM, el motor de aventuras gráficas de
+LucasArts (que hoy se ejecuta con ScummVM): es un motor de configuración y
+de scripting.  Describes las pantallas, los objetos, las condiciones y la
+lógica de tu juego en ficheros de datos, y cuando el motor no basta, lo
+amplías fácilmente con tu propio código.
+
 Los usuarios de este tutorial deberían saber manejar un editor de texto (p.
 ej.  Notepad, Vim, Emacs :-P ) y un editor de imágenes que pueda exportar
 en formato PNG (p. ej.  Gimp, MSPaint).  También deberían estar algo
