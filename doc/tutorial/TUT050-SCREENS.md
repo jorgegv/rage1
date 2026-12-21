@@ -91,9 +91,11 @@ END_SCREEN
 - `TITLE`: the text that is printed in the `TITLE_AREA` when the hero is
   in this screen, between double quotes.
 - `HERO`: where the hero appears at the start of the game, if this is the
-  first screen.  `STARTUP_XPOS` and `STARTUP_YPOS` are pixel coordinates
-  on the whole Spectrum screen (not on the game area), from 0 to 255 and
-  from 0 to 191: here, Marcos starts near the middle of the game area.
+  first screen, and where he appears again when he loses a life in this
+  screen (we will see that in [chapter 8](TUT080-ENEMIES.md)).
+  `STARTUP_XPOS` and `STARTUP_YPOS` are pixel coordinates on the whole
+  Spectrum screen (not on the game area), from 0 to 255 and from 0 to 191:
+  here, Marcos starts near the middle of the game area.
 - `DECORATION`: the test decoration of the template's screen, which we
   keep for now, because every screen must have at least one BTile (datagen
   stops the build otherwise).  We will replace it with the furniture in the

@@ -96,9 +96,10 @@ END_SCREEN
 
 It has a door in the left wall, to the bedroom, and a wider one in the
 bottom wall, to the living room; the walls in the middle are a column, an
-obstacle to walk round.  The `HERO` line is only used by the first screen
-of the game, so in the other screens it does not matter: there the hero
-appears where the door puts him (see below).
+obstacle to walk round.  When Marcos comes into the hallway, he appears
+where the door puts him (see below), not at the position of the `HERO`
+line: that is where he appears again if he loses a life in this screen,
+so every screen needs one (see [chapter 8](TUT080-ENEMIES.md)).
 
 The living room is the same kind of screen, with a door at the top and a
 door on the left.  The garden has no floor speckles; instead, it has three

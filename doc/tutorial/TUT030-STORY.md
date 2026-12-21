@@ -27,9 +27,9 @@ and an end, and the same steps work for a much bigger game.
 What does the player have to do?
 
 - Find the three toys: the ball, the truck and the shovel.
-- Carry each toy back to the bedroom and leave it in its place on the
-  shelf: walking over the place with the toy in the inventory leaves it
-  there.
+- Carry each toy back to the bedroom and leave it in its place, a dotted
+  outline of the toy on the bedroom floor: walking over the outline with
+  the toy in the inventory leaves it there.
 - When the three toys are in their places, the game is won.
 - Touching a ghost or a bee costs a life.  Marcos has 3 lives: losing them
   all ends the game.

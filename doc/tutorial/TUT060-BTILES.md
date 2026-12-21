@@ -39,9 +39,11 @@ RAGE1 takes them from the PNG: in each 8 x 8 cell, the two colours used
 become its ink and its paper (black is preferred as the paper).  So the
 rules for drawing a BTile are:
 
-- use only the 15 Spectrum colours: each RGB component `00`, `C0` (normal
-  colours) or `FF` (bright colours).  Any other colour is taken as the
-  nearest Spectrum colour.  A cell is bright if one of its two colours is;
+- use only the 15 Spectrum colours: black (`000000`), the 7 normal
+  colours, with each RGB component `00` or `C0` (red is `C00000`, white
+  `C0C0C0`), and the 7 bright ones, with each component `00` or `FF`
+  (bright red is `FF0000`).  Any other colour is taken as the nearest
+  Spectrum colour.  A cell is bright if one of its two colours is;
 - use at most two colours in each 8 x 8 cell of the BTile, counted from
   its top left corner.  If datagen finds more, it warns you, and the extra
   colours are lost.
