@@ -70,11 +70,11 @@ Tutorial Table of Contents (WIP):
 
 11. [Implement special game functions](TUT110-FUNCTIONS.md)
 
-12. [Add sound effects](TUT120-SOUND.md) _[To be completed]_
+12. [Add sound effects](TUT120-SOUND.md)
 
-13. [Compile for 128K](TUT130-BUILD128.md) _[To be completed]_
+13. [Compile for 128K](TUT130-BUILD128.md)
 
-14. [Adding music for 128K](TUT140-MUSIC128.md) _[To be completed]_
+14. [Adding music for 128K](TUT140-MUSIC128.md)
 
 15. [Using extra memory banks for game data](TUT150-DATASETS.md)
 
