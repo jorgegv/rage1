@@ -136,18 +136,18 @@ The build ends with these lines:
 
 ```
 Checking the link map against the cpc-flat memory map (code from 0x0100)...
-  OK: program $0100-$934B, image to $8873, 7527 bytes free (load_limit $A6FC; bss up to $B0B3; stack $0100 down, 192 bytes kept)
+  OK: program $0100-$93C6, image to $88EE, 7404 bytes free (load_limit $A6FC; bss up to $B0B3; stack $0100 down, 192 bytes kept)
 Build completed SUCCESSFULLY (cpc-flat)
 ```
 
 and it copies three files to the game directory:
 
-- `game.dsk`: a disc image.  The game is the file `GAME.` on the disc.
+- `game.dsk`: a disc image.  The game is the file `GAME` on the disc.
 - `game.cdt`: a tape image of the same game.
 - `game.cpc`: the program alone, as an AMSDOS file.
 
 `make mem` tells how much memory the game uses on the CPC 464, as it did on
-the Spectrum: see "Reading `make mem`" in
+the Spectrum: see "Reading `make mem` and the section check" in
 [CPC-MEMORY-MAP.md](../CPC-MEMORY-MAP.md).
 
 If you are working on the RAGE1 repository instead of your own copy of the
@@ -197,8 +197,7 @@ cap32 -a 'run"GAME.' game.dsk
 `-a` types the command for you when the CPC starts (if Caprice32 does not
 find its ROMs, give it its configuration file too: `-c
 <path>/cap32.cfg`).  Without `-a`, type
-`RUN"GAME.` and Return at the CPC's prompt (the dot at the end is needed:
-the file has no extension).  Out of the box Caprice32 is a CPC 6128, and
+`RUN"GAME` and Return at the CPC's prompt.  Out of the box Caprice32 is a CPC 6128, and
 our game runs on it as well.  The full command line that `make run` uses,
 as a CPC 464, is in [USAGE-OVERVIEW.md](../USAGE-OVERVIEW.md), section
 "Running in Caprice32".
@@ -303,9 +302,10 @@ the Spectrum:
 - **The sound effects** of chapter 12 are beeper effects, and the CPC has
   no beeper: RAGE1 plays a similar AY effect for each one, without any
   change in the game (`CPC_SOUND_MAP` lets you choose them).  This is also
-  why our rules play sounds by their event name (`PLAY_SOUND
-  SOUND_ITEM_GRABBED`): a beeper effect named directly in a rule does not
-  build for the CPC.
+  why our rules and game functions play sounds by their event name
+  (`PLAY_SOUND SOUND_ITEM_GRABBED` in a rule, `audio_sfx_play(
+  SOUND_GAME_WON )` in C): a beeper effect named directly does not build
+  for the CPC.
 
 - **The codeset** of chapter 16: the CPC 464 has no banks, so the
   games-played counter goes in the main program, as on the 48K.
