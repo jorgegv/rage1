@@ -27,6 +27,10 @@ jobs:
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
       image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      # the image runs as uid 1000 (#271); the job runs as root, as before:
+      # the runner mounts the workspace owned by its own uid (1001) and
+      # actions/checkout writes there; the dnf install steps need root too
+      options: --user root
     env:
       LANG: C
     defaults:
@@ -67,6 +71,10 @@ jobs:
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
       image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      # the image runs as uid 1000 (#271); the job runs as root, as before:
+      # the runner mounts the workspace owned by its own uid (1001) and
+      # actions/checkout writes there; the dnf install steps need root too
+      options: --user root
     env:
       LANG: C
     defaults:
@@ -113,6 +121,10 @@ jobs:
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
       image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      # the image runs as uid 1000 (#271); the job runs as root, as before:
+      # the runner mounts the workspace owned by its own uid (1001) and
+      # actions/checkout writes there; the dnf install steps need root too
+      options: --user root
     env:
       LANG: C
     defaults:
