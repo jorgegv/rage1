@@ -107,7 +107,7 @@ sub one {
 
 if ( $variant eq 'beeper' ) {
     # the effect bound to a SOUND name: its BEEPFX name in Game.gdata; the
-    # symbol of that name in z88dk's include/_DEVELOPMENT/sdcc/sound/bit.h
+    # symbol of that name in z88dk's include/_DEVELOPMENT/common/sound/bit.h
     my %bfx = ( BEEPFX_JUMP_2 => '_bfx_3', BEEPFX_SELECT_7 => '_bfx_46', BEEPFX_JET_BURST => '_bfx_19' );
     my %sound = map { /^\s*SOUND\s+(\w+)=(\w+)/ ? ( $1 => $2 ) : () } @conf;
     # its addresses: main.map, and each dataset's map (on 128K a dataset that

@@ -6,7 +6,7 @@
 # declared in mmap-zx.inc) and, 128K only, lowmemcheck (tools/lowmemsym.pl:
 # the LOWMEM symbols are linked below 0xC000).  Both only printed their
 # findings, and section-check reported sections that mmap.inc declares
-# through its include "../../clib_*.inc" files (D-22, #237).  The two rules
+# through its include "crt/newlib/clib_*.inc" files (D-22, #237).  The two rules
 # run here on their own, in a temporary directory (Makefile-zx128,
 # Makefile.common, mmap-zx.inc, etc/ and tools/ linked from the repository)
 # with a fake main.map:
@@ -128,17 +128,17 @@ write_map( @good, [ '_prefix', 0x8900, 'code_l_s' ] );
 ( $st, $out ) = make( 'section-check' );
 ok( $st != 0 && $out =~ /\*\* Section 'code_l_s' is not present in mmap-zx\.inc/, 'T-make-02-prefix: a section that is only a prefix of a declared one fails the build' ) or diag( $out );
 
-# make install layout: <prefix>/bin/zcc, <prefix>/share/z88dk/libsrc/...
+# make install layout: <prefix>/bin/zcc, <prefix>/share/z88dk/lib/crt/newlib/...
 # (fake include files declaring the sections of @good that mmap.inc does
 # not), ZCCCFG unset
 {
     my $prefix = "$tmp/install";
-    make_path( "$prefix/bin", "$prefix/share/z88dk/libsrc/_DEVELOPMENT/target/zx" );
+    make_path( "$prefix/bin", "$prefix/share/z88dk/lib/crt/newlib" );
     write_file( "$prefix/bin/zcc", "#!/bin/sh\nexit 0\n" );
     chmod( 0755, "$prefix/bin/zcc" ) or die "chmod: $!\n";
     my %inc = ( code => 'code_alloc_malloc code_arch', data => 'data_alloc_malloc', rodata => 'rodata_fcntl', smc => '', bss => '' );
     for my $k ( keys %inc ) {
-        write_file( "$prefix/share/z88dk/libsrc/_DEVELOPMENT/clib_$k.inc", join( '', map { "section $_\n" } split( ' ', $inc{ $k } ) ) );
+        write_file( "$prefix/share/z88dk/lib/crt/newlib/clib_$k.inc", join( '', map { "section $_\n" } split( ' ', $inc{ $k } ) ) );
     }
     local %ENV = %ENV;
     delete $ENV{'ZCCCFG'};
@@ -149,7 +149,7 @@ ok( $st != 0 && $out =~ /\*\* Section 'code_l_s' is not present in mmap-zx\.inc/
 
     rename( "$prefix/share", "$prefix/share.off" ) or die "rename: $!\n";
     $out = `cd '$tmp' && ./tools/check_mmap_sections.sh main.map mmap-zx.inc 2>&1`;
-    ok( $? != 0 && $out =~ /Cannot find z88dk's libsrc\/_DEVELOPMENT\/target\/zx/, 'T-make-02-nolib: no z88dk include directory fails loudly' ) or diag( $out );
+    ok( $? != 0 && $out =~ /Cannot find z88dk's lib\/crt\/newlib/, 'T-make-02-nolib: no z88dk include directory fails loudly' ) or diag( $out );
 }
 
 write_bank_maps( \@runtime_codeset, \@runtime_banked );
