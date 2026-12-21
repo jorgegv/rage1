@@ -52,15 +52,15 @@ Tutorial Table of Contents (WIP):
 
 2. [Create the game skeleton](TUT020-SKELETON.md)
 
-3. [Game story and goals](TUT030-STORY.md) _[To be completed]_
+3. [Game story and goals](TUT030-STORY.md)
 
-4. [Design the hero](TUT040-HERO.md) _[To be completed]_
+4. [Design the hero](TUT040-HERO.md)
 
-5. [Design the screens](TUT050-SCREENS.md) _[To be completed]_
+5. [Design the screens](TUT050-SCREENS.md)
 
-6. [Create the decorations](TUT060-BTILES.md) _[To be completed]_
+6. [Create the decorations](TUT060-BTILES.md)
 
-7. [Design the map and move between screens](TUT070-MAP.md) _[To be completed]_
+7. [Design the map and move between screens](TUT070-MAP.md)
 
 8. [Add some enemies](TUT080-ENEMIES.md)
 
