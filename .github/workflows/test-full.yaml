@@ -62,7 +62,7 @@ jobs:
     runs-on: ubuntu-latest
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      image: zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56
       # the image runs as uid 1000 (#271); the job runs as root, as before:
       # the runner mounts the workspace owned by its own uid (1001) and
       # actions/checkout writes there; the dnf install steps need root too
@@ -334,7 +334,7 @@ jobs:
             vars: CPC_MEDIA=tape CPC_TAPE=1
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      image: zxjogv/rage1-z88dk:0.7.0-test@sha256:0f9fd0907b9c814f5c17805cbb77a52ec7547f21675f48960cb628fb7642c7e7
       # the image runs as uid 1000 (#271); the job runs as root, as before:
       # the runner mounts the workspace owned by its own uid (1001) and
       # actions/checkout writes there; the dnf install steps need root too

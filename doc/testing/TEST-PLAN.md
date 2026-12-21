@@ -4090,9 +4090,14 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   pin `:test` at
   `sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07`.
   #271: RAGE1 requires z88dk 2.5 (commit `37960a1a59`, v26997); 2.4 no
-  longer builds it.
-  `docker/Dockerfile` builds 2.5, and the pin moves to that image together
-  with the references re-recorded in it.
+  longer builds it. `docker/Dockerfile` builds 2.5, runs as uid 1000, and
+  its images are versioned with RAGE1 (`:<version>-build`,
+  `:<version>-test`, built by hand by `build-z88dk-docker.yaml`). The jobs
+  pin the 0.7.0 images by tag and digest: `test-full`'s tier C job, `cpc`,
+  `zxjogv/rage1-z88dk:0.7.0-test@sha256:0f9fd0907b9c814f5c17805cbb77a52ec7547f21675f48960cb628fb7642c7e7`
+  (Caprice32, Xvfb, xdotool), every other job
+  `zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56`;
+  the references made in the 2.4 image are re-recorded in them.
 - **`test-fast` as built** (task 15): one job in the pinned container,
   triggered by `push` and `pull_request` on all branches (a PR from a branch
   of the repository therefore runs it twice) and `workflow_dispatch`; steps

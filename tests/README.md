@@ -57,22 +57,19 @@ forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
   `jnext-sdcard.img` with SHA-256
   `5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c`
   (set `JNEXT_SD_SHA256` to it). The image is never committed.
-- Build container the references are made with: `zxjogv/rage1-z88dk`
-  pinned by digest
-  `sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07`
-  (the `:test` image: Fedora 45, perl 5.44, z88dk 2.4
-  `v23854-4d530b6eb7-20261218`; #417), as in `.github/workflows/test-fast.yaml`.
-  The host's z88dk builds different tapes (TEST-PLAN.md §9). RAGE1 now
-  requires z88dk 2.5 (#271): this pin and the references made in it move
-  to an image with z88dk 2.5 when they are re-recorded. To run the
-  CI commands locally in the 2.5 image (`zxjogv/rage1-z88dk:<version>-test`,
-  docker/README.md): it has rsync, which `make new-game` needs, and runs as
-  uid 1000, so with rootless podman map your own user to it with
-  `--userns=keep-id` (the tree must be writable by uid 1000):
-  `podman run --rm --userns=keep-id -e LANG=C -v "$PWD:/src/rage1:Z" -w /src/rage1 docker.io/zxjogv/rage1-z88dk:<version>-test make test-build`
-  (The image pinned above, from before #271, runs as root and has no
-  rsync: drop `--userns=keep-id` and run
-  `bash -c 'dnf install -y -q rsync && make test-build'` instead.)
+- Build container the references are made with: the RAGE1 0.7.0 images
+  (#271: Fedora 45, z88dk 2.5, commit `37960a1a59`), pinned by tag and
+  digest as in `.github/workflows/`:
+  `zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56`
+  (builds and tools) and
+  `zxjogv/rage1-z88dk:0.7.0-test@sha256:0f9fd0907b9c814f5c17805cbb77a52ec7547f21675f48960cb628fb7642c7e7`
+  (plus Caprice32, Xvfb and xdotool, for tier C). References made in the
+  z88dk 2.4 image before #271 are re-recorded in them. The host's z88dk
+  builds different tapes (TEST-PLAN.md §9). To run the CI commands locally
+  in them (docker/README.md): they have rsync, which `make new-game`
+  needs, and run as uid 1000, so with rootless podman map your own user to
+  it with `--userns=keep-id` (the tree must be writable by uid 1000):
+  `podman run --rm --userns=keep-id -e LANG=C -v "$PWD:/src/rage1:Z" -w /src/rage1 docker.io/zxjogv/rage1-z88dk:0.7.0-build@sha256:<digest> make test-build`
 
 Every reference change made by `make test-update-refs` must be reviewed
 before it is committed.
@@ -192,7 +189,7 @@ line (a bash syntax error in it stops the runner with bash's own message).
   ```
   podman run --rm --userns=keep-id --security-opt label=disable \
       -v $PWD:$PWD -v <main repo>/.git:<main repo>/.git:ro -w $PWD \
-      docker.io/zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07 \
+      docker.io/zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56 \
       bash -c 'BUILD_ONLY=1 ONLY=I-<game>-<scenario> tests/lib/run-integration.sh'
   NOBUILD=1 LANG=C make test-update-refs ONLY=I-<game>-<scenario>
   ```
