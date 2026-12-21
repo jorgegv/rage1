@@ -87,7 +87,9 @@ jobs:
         with:
           submodules: recursive
 
-      # the pinned image has no rsync, which `make new-game` (B-01@template, B-18) needs
+      # rsync, which `make new-game` (B-01@template, B-18) needs: the 0.7.0
+      # images have it (#271), so this step is a no-op there; kept for images
+      # before #271, which did not
       - name: Install rsync
         run: dnf install -y -q rsync
 

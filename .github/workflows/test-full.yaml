@@ -74,7 +74,9 @@ jobs:
         with:
           submodules: recursive
 
-      # the pinned image has no rsync, which `make new-game` (tier B's template build) needs
+      # rsync, which `make new-game` (tier B's template build) needs: the
+      # 0.7.0 images have it (#271), so this step is a no-op there; kept for
+      # images before #271, which did not
       - name: Install rsync
         run: dnf install -y -q rsync
 
@@ -303,13 +305,14 @@ jobs:
   # cpc6128, built in the pinned :test image and run in its Caprice32 on a
   # private Xvfb (make test-cpc), in parallel with the other jobs: too long
   # for test-fast (33 scenarios, 19 builds: 88 min locally in this image).
-  # The image has no xdotool, which
-  # tests/lib/cap32.sh needs, and keeps the Caprice32 config with its paths
+  # tests/lib/cap32.sh needs xdotool: the 0.7.0 :test image has it (#271),
+  # so the install step below is a no-op there (kept for images before
+  # #271, which did not).  The image keeps the Caprice32 config with its paths
   # in /etc/cap32.cfg, not beside the binary where CAP32DIR expects it;
   # the TEXT checks (#447) read the ROM font from CAP32DIR/rom (#452).
-  # The screen-state references were made with the host's z88dk (same
-  # release as the image's); a difference is a finding to look at before
-  # any reference is regenerated.
+  # The screen-state references must match builds in this image (#271:
+  # those that a z88dk 2.5 build changes are re-recorded in it); a
+  # difference is a finding to look at before any reference is regenerated.
   # CPC_TAPE=1 (#437): the nightly run also boots the tape (.cdt) scenarios,
   # which make test-cpc skips by default; the image has 2cdt on the PATH.
   # A matrix (#445): one job per shard of the scenarios, picked by

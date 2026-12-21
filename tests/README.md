@@ -63,8 +63,9 @@ forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
   `zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56`
   (builds and tools) and
   `zxjogv/rage1-z88dk:0.7.0-test@sha256:0f9fd0907b9c814f5c17805cbb77a52ec7547f21675f48960cb628fb7642c7e7`
-  (plus Caprice32, Xvfb and xdotool, for tier C). References made in the
-  z88dk 2.4 image before #271 are re-recorded in them. The host's z88dk
+  (plus Caprice32, Xvfb and xdotool, for tier C). References are made in
+  them; one made in the z88dk 2.4 image before #271 is re-recorded in them
+  when a 2.5 build changes it. The host's z88dk
   builds different tapes (TEST-PLAN.md §9). To run the CI commands locally
   in them (docker/README.md): they have rsync, which `make new-game`
   needs, and run as uid 1000, so with rootless podman map your own user to
