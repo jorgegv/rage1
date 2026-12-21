@@ -59,11 +59,12 @@ pantalla de menú que dibuje BTiles.
 Un BTile o un sprite que usan pantallas de dos datasets se guarda en los
 dos.  Y nuestros juguetes están en dos sitios: en el dataset home, porque
 son objetos de inventario, y en el dataset 0, porque el dormitorio los
-muestra en la estantería cuando Marcos los trae de vuelta.
+muestra en su sitio en el suelo (los contornos punteados) cuando Marcos los
+trae de vuelta.
 
 Lo que pasa en una pantalla no se pierde cuando su dataset se vuelve a
-descomprimir: qué juguetes ha cogido Marcos, qué sitios de la estantería
-están llenos, qué enemigos ha eliminado... el motor guarda ese estado en el
+descomprimir: qué juguetes ha cogido Marcos, qué sitios del suelo del
+dormitorio están ocupados, qué enemigos ha eliminado... el motor guarda ese estado en el
 programa principal, no en el dataset.
 
 ## Repartir las pantallas
