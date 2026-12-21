@@ -32,14 +32,21 @@ info:
 	echo "RAGE1 Version: $$(git -C '$(RAGE1_PATH)' describe --tags --always --dirty 2>/dev/null || echo unknown)"
 
 # warn (never fail) if the installed z88dk is not one that this RAGE1 version
-# declares in etc/z88dk-version: zcc's banner carries the z88dk build number
+# declares in etc/z88dk-version: zcc's banner ("Compiler - v<build>-<commit>-
+# <date>") carries the z88dk commit, which identifies the version (the build
+# number does not; #271).  Commits match if one is a prefix of the other: git
+# abbreviates them to a length that depends on the clone
 z88dk-check:
-	expected=$$(grep -oE '^v[0-9]+' '$(RAGE1_PATH)/etc/z88dk-version' | tr '\n' ' '); \
-	installed=$$(zcc 2>&1 | grep -oE 'Compiler - v[0-9]+' | grep -oE 'v[0-9]+' | head -1); \
+	expected=$$(grep -oE '^[0-9a-f]{7,}' '$(RAGE1_PATH)/etc/z88dk-version' | tr '\n' ' '); \
+	installed=$$(zcc 2>&1 | grep -oE 'Compiler - v[0-9]+-[0-9a-f]{7,}-' | head -1 | cut -d- -f3); \
+	match=; for e in $$expected; do \
+		case "$$installed" in "$$e"*) match=1 ;; esac; \
+		case "$$e" in "$$installed"*) match=1 ;; esac; \
+	done; \
 	if [ -z "$$installed" ]; then \
-		echo "WARNING: cannot read the z88dk version (no 'zcc' on PATH, or no version in its banner); this RAGE1 version expects z88dk $$expected(etc/z88dk-version)"; \
-	elif ! echo " $$expected" | grep -q " $$installed "; then \
-		echo "WARNING: z88dk $$installed is installed, but this RAGE1 version expects z88dk $$expected(etc/z88dk-version): the build may fail or differ"; \
+		echo "WARNING: cannot read the z88dk version (no 'zcc' on PATH, or no commit in its banner); this RAGE1 version expects z88dk commit $$expected(etc/z88dk-version)"; \
+	elif [ -z "$$match" ]; then \
+		echo "WARNING: z88dk commit $$installed is installed, but this RAGE1 version expects z88dk commit $$expected(etc/z88dk-version): the build may fail or differ"; \
 	fi
 
 # copies the build's outputs back to the game, those of the platform built

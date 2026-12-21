@@ -1,5 +1,8 @@
 # z88dk versions this RAGE1 version is built and tested with, one per line:
-# the build number that zcc prints in its banner ("zcc - Frontend for the
-# z88dk Cross-C Compiler - v22110-51889e5300-20240428").  A game build
-# (Makefile.game) warns if the installed z88dk is none of them.
-v26997 z88dk 2.5: required (#271); earlier versions do not build RAGE1
+# the z88dk commit that zcc prints in its banner, the middle field of
+# "zcc - Frontend for the z88dk Cross-C Compiler - v26997-37960a1a59-20261210"
+# (the first field, the build number, does not identify the version).  A game
+# build (Makefile.game) warns if the installed z88dk is none of them; the
+# commits match if one is a prefix of the other (git abbreviates them to a
+# length that depends on the clone).
+37960a1a59 z88dk 2.5 (tag v2.5): required (#271); earlier versions do not build RAGE1

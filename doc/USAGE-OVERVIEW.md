@@ -103,9 +103,12 @@ Paths with spaces in the game or RAGE1 directory are not supported.
 ### z88dk version
 
 Each RAGE1 version lists the z88dk versions it is built and tested with in
-`etc/z88dk-version` (the build number that `zcc` prints in its banner, e.g.
-`v22110`). `make build` in a game prints a warning if the installed z88dk is
-not one of them, or if its version cannot be read; the build goes on anyway.
+`etc/z88dk-version`, as the z88dk commit that `zcc` prints in its banner: the
+middle field of `v26997-37960a1a59-20261210`, `37960a1a59` (z88dk 2.5). The
+first field, the build number, does not identify the version (#271). `make
+build` in a game prints a warning if the installed z88dk is not one of them
+(a commit matches if one of the two is a prefix of the other), or if its
+commit cannot be read; the build goes on anyway.
 
 ## Building an already created game with an updated library version
 
@@ -321,7 +324,7 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
 - z88dk, as `zcc +cpc -compiler=sdcc`, with z88dk's classic C library: the
   new library (`-clib=sdcc_iy`) of the ZX builds has no CPC target. The
   z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.5
-  (v26997, #271).
+  (commit `37960a1a59`, #271).
 - `2cdt` (from [cpcitor/2cdt](https://github.com/cpcitor/2cdt)), for the
   `.cdt` tape image: a CPC build fails without it (#443).
 - Caprice32 to run the game. Tier C of the tests (`make test-cpc`) also
