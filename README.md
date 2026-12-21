@@ -52,7 +52,7 @@ built around it in the [GitHub RAGE1 Discussions forum](https://github.com/jorge
 ## Windows Quick Start
 
 * Download and install [requirements](doc/REQUIREMENTS.md)
-* Add Fuse installation directory to path in user environment variables
+* Add the JNext installation directory (and Fuse's, for `make run-fuse`) to path in user environment variables
 * Open Cygwin terminal, move to the RAGE1 directory and execute the following to compile and run the demo game with JNext
 (`make run-fuse` runs it in FUSE, the Unix Spectrum Emulator):
   ```

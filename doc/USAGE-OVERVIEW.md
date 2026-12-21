@@ -377,7 +377,7 @@ the command is:
 ```
 <cap32 dir>/cap32 -c <cap32 dir>/cap32.cfg \
     -O system.model=0 -O system.ram_size=64 -O rom.slot07=amsdos.rom \
-    -O system.limit_speed=1 -a $'run"GAME.\n' game.dsk
+    -O system.limit_speed=1 -a 'run"GAME.' game.dsk
 ```
 
 - `system.model=0` and `system.ram_size=64`: a CPC 464 with 64K
@@ -386,9 +386,9 @@ the command is:
 - `rom.slot07=amsdos.rom`: AMSDOS, the disc ROM (a 464 has no disc drive
   of its own).
 - `system.limit_speed=1`: real speed.
-- `-a $'run"GAME.\n'`: Caprice32 types `run"GAME.` and Return after the
-  machine boots (`$'...'` is bash quoting for the newline). Without it,
-  type `RUN"GAME.` at the CPC's prompt.
+- `-a 'run"GAME.'`: Caprice32 types `run"GAME.` and Return after the
+  machine boots (it adds the Return itself). Without it, type `RUN"GAME.`
+  at the CPC's prompt.
 
 ### CPC video modes
 
