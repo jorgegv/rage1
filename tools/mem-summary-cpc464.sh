@@ -5,14 +5,16 @@
 # cpc464 build. Do NOT add detection logic here.
 #
 # The map is etc/rage1-config.yml, memory_map.cpc-flat: the program from
-# crt_org_code, free RAM up to load_limit or the stack, whichever is lower,
-# then (noload) RAM the loaded image cannot reach, which only the stack can
-# use, the stack down from REGISTER_SP (main.map), JSP's tables from
+# crt_org_code (the loaded image, code and data, to __BSS_head, then the
+# bss, which is not loaded: the startup clears it, #457), the free RAM the
+# program can grow into (until its image reaches load_limit or its bss the
+# stack, whichever comes first), then (noload) the rest of the RAM up to
+# the stack, which the program cannot reach because its image would pass
+# load_limit, the stack down from REGISTER_SP (main.map), JSP's tables from
 # REGISTER_SP to 0xBFFF, the screen at 0xC000.  With REGISTER_SP at or
 # below the program (mode 2, #456) the stack is low_stack_size bytes below
-# it, under the program, and free RAM goes up to load_limit or JSP's tables
-# (_jsp_btt, their start), whichever is lower.  Every CPC game has JSP
-# (#405).
+# it, under the program, and the bss can grow up to JSP's tables
+# (_jsp_btt, their start).  Every CPC game has JSP (#405).
 
 MAIN_MAP=main.map
 
@@ -46,15 +48,17 @@ if [ $SP -le $START ]; then
 	JSP_START=$( sym _jsp_btt )
 	[ -n "$JSP_START" ] || { echo "no _jsp_btt (JSP's tables) in $MAIN_MAP" >&2; exit 1; }
 	STACK_START=$(( SP - STACK_SIZE ))
-	TOP=$(( LOAD_LIMIT < JSP_START ? LOAD_LIMIT : JSP_START ))
 	NOLOAD_END=$JSP_START
 else
 	STACK_SIZE=$( cfg stack_size )
 	JSP_START=$SP
 	STACK_START=$(( JSP_START - STACK_SIZE ))
-	TOP=$(( LOAD_LIMIT < STACK_START ? LOAD_LIMIT : STACK_START ))
 	NOLOAD_END=$STACK_START
 fi
+# free: until the image (to __BSS_head) reaches load_limit or the bss the
+# stack (or JSP's tables), whichever comes first (#457)
+FREE=$(( LOAD_LIMIT - BSS_START < NOLOAD_END - END ? LOAD_LIMIT - BSS_START : NOLOAD_END - END ))
+TOP=$(( END + FREE ))
 
 echo
 echo -e "${GREEN}    MEMORY USAGE REPORT (CPC 464)    ${RESET}"
@@ -81,6 +85,6 @@ row free $END $TOP
 row jspdata $JSP_START $JSP_END
 echo
 
-printf "$GREEN  PROGRAM (loaded image)     %6d  $RESET\n" $(( END - START ))
-printf "$RED  FREE                       %6d  $RESET\n" $(( TOP - END ))
+printf "$GREEN  PROGRAM (loaded image)     %6d  $RESET\n" $(( BSS_START - START ))
+printf "$RED  FREE                       %6d  $RESET\n" $FREE
 echo

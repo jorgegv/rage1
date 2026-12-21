@@ -541,7 +541,8 @@ v20( 'B-20 48K code row missing', \%t48, \@c48, $mem =~ s/^  code.*\n//mr, 'FAIL
 # cpc-flat (CPC 464, #348): B-02, B-20 and B-23 only; the tree follows the
 # real memory_map.cpc-flat (map F3, #382: program from 0x0100, #367, #456, 256 bytes
 # of stack, load limit 0xA6FC) and JSP v0.4.0's 1_MONO tables, packed from
-# 0xB0B3, the stack top (REGISTER_SP, #369)
+# 0xB0B3, the stack top (REGISTER_SP, #369); the loaded image ends at
+# __BSS_head (the bss is not loaded, #457)
 my $mem_cpc = "\e[42m\e[37;1m    MEMORY USAGE REPORT (CPC 464)    \e[0m\n\n64K RAM, map F3\n"
     . "  SECTION       START  END     SIZE\n  startup       \$0100  \$04a5    934\n  code          \$04a6  \$4926  17537\n"
     . "  free          \$56e3  \$a6fb  20505\n  noload        \$a6fc  \$afb2   2231\n"
@@ -549,7 +550,8 @@ my $mem_cpc = "\e[42m\e[37;1m    MEMORY USAGE REPORT (CPC 464)    \e[0m\n\n64K R
 my %tcpc = (
     'build/generated/features.h' => "#define BUILD_FEATURE_PLATFORM_CPC464\n#define BUILD_FEATURE_PLATFORM_CPC_FLAT\n"
         . "#define BUILD_FEATURE_SPRITE_ENGINE_JSP\n",
-    'main.map' => const( '__head', 0x0100 ) . const( '__CODE_head', 0x04A6 ) . const( '__BSS_END_tail', 0x56E3 )
+    'main.map' => const( '__head', 0x0100 ) . const( '__CODE_head', 0x04A6 ) . const( '__BSS_head', 0x4D00 )
+        . const( '__BSS_END_tail', 0x56E3 )
         . const( 'REGISTER_SP', 0xB0B3 )
         . join( '', map { const( $_->[0], $_->[1] ) } [ _jsp_ftt => 0xB883 ], [ _jsp_dtt => 0xB983 ], [ _jsp_btt => 0xB0B3 ], [ _jsp_rottbl => 0xBA00 ] ),
     'build.log' => "engine/src/audio_cpc_ay.c:35: warning 190: ISO C forbids an empty translation unit\n"
@@ -565,7 +567,10 @@ sub vcpc {
 vcpc( 'cpc-flat consistent', {} );
 vcpc( 'B-23 cpc-flat program not at crt_org_code', { 'main.map' => sub { s/^(__head\s+= )\$0100/$1\$1200/m } }, 'B-23' );
 vcpc( 'B-23 cpc-flat program into the stack', { 'main.map' => sub { s/\$56E3/\$9F80/; s/^(REGISTER_SP\s+= )\$B0B3/$1\$A000/m } }, 'B-23' );
-vcpc( 'B-23 cpc-flat program past load_limit', { 'main.map' => sub { s/\$56E3/\$A700/ } }, 'B-23' );
+vcpc( 'B-23 cpc-flat loaded image past load_limit', { 'main.map' => sub { s/\$4D00/\$A700/; s/\$56E3/\$A800/ } }, 'B-23' );
+# #457: the bss is not loaded, so it may go on past load_limit up to the
+# stack; the image (to __BSS_head) may not
+vcpc( 'cpc-flat bss past load_limit', { 'main.map' => sub { s/\$4D00/\$A000/; s/\$56E3/\$AE00/ } } );
 vcpc( 'B-23 cpc-flat JSP table below the stack top', { 'main.map' => sub { s/\$BA00/\$9000/ } }, 'B-23' );
 # map F3 (#382): the stack top is the start of JSP's packed tables, not
 # below it (F1's 0xA000)

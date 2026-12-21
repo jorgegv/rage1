@@ -7,10 +7,12 @@
 #
 # Usage: check-cpc-flat-map.sh <map> <crt_org_code> <stack_size> <load_limit> <low_stack_size>
 #
-# The program, __head .. __BSS_END_tail (code, data and bss: the image
-# AMSDOS loads), must start at crt_org_code, end below load_limit, and leave
-# stack_size bytes below the stack top, REGISTER_SP in the map (the start of
-# JSP's data block, #369).  JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt,
+# The program, __head .. __BSS_END_tail (code, data and bss), must start at
+# crt_org_code; the image AMSDOS loads, __head .. __BSS_head (code and data:
+# the bss is not loaded, the startup clears it, #457), must end at or below
+# load_limit; the bss may go on past it, but must leave stack_size bytes
+# below the stack top, REGISTER_SP in the map (the start of JSP's data
+# block, #369).  JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt,
 # _jsp_rottbl, at JSP's own addresses) must be in the map and not below the
 # stack top: every CPC game has JSP (#405).  The lowest of them must be at
 # the stack top: JSP's block, packed for the mode, starts there, and the
@@ -40,10 +42,11 @@ fail=0
 err() { echo "  ERROR: $*"; fail=1; }
 
 HEAD=$( sym __head ) || exit 1
+IMG=$( sym __BSS_head ) || exit 1
 END=$( sym __BSS_END_tail ) || exit 1
 
 [ "$HEAD" -eq "$ORG" ] || err "$( printf 'the program starts at $%04X, not at crt_org_code $%04X' "$HEAD" "$ORG" )"
-[ "$END" -le "$LIMIT" ] || err "$( printf 'the program ends at $%04X, past load_limit $%04X' "$END" "$LIMIT" )"
+[ "$IMG" -le "$LIMIT" ] || err "$( printf 'the loaded image ends at $%04X, past load_limit $%04X' "$IMG" "$LIMIT" )"
 
 SP=$( sym REGISTER_SP ) || exit 1
 LOW=
@@ -69,6 +72,9 @@ else
 fi
 
 [ "$fail" -eq 0 ] || exit 1
-TOP=$(( TOP < LIMIT ? TOP : LIMIT ))
-printf '  OK: program $%04X-$%04X, %d bytes free below $%04X (load_limit $%04X; stack $%04X down, %d bytes kept)\n' \
-    "$HEAD" $(( END - 1 )) $(( TOP - END )) "$TOP" "$LIMIT" "$SP" "$STACK"
+# the room the program can still grow into: until its image reaches
+# load_limit or its bss reaches the stack (or JSP's tables), whichever
+# comes first
+FREE=$(( LIMIT - IMG < TOP - END ? LIMIT - IMG : TOP - END ))
+printf '  OK: program $%04X-$%04X, image to $%04X, %d bytes free (load_limit $%04X; bss up to $%04X; stack $%04X down, %d bytes kept)\n' \
+    "$HEAD" $(( END - 1 )) $(( IMG - 1 )) "$FREE" "$LIMIT" "$TOP" "$SP" "$STACK"

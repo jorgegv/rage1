@@ -128,7 +128,8 @@ memory_map:
   ## packed as well since #369):
   ##   0x0000-0x003F  restart vectors; 0x0038 = jp rage1_cpc_isr
   ##   (0x0040-0x00FF the stack in mode 2, low_stack_top below)
-  ##   crt_org_code   the program: code, data, bss; AMSDOS loads all of it
+  ##   crt_org_code   the program: code, data, bss; AMSDOS loads the code
+  ##                  and data, the startup clears the bss (#457)
   ##   ...            free, then the stack (stack_size reserved), which grows
   ##                  down from the start of JSP's tables
   ##   (JSP)          JSP v0.4.0's tables, up to 0xBFFF, packed for the game's
@@ -139,13 +140,14 @@ memory_map:
   ##                  checks that the lowest table is at it, #382)
   ##   0xC000-0xFFFF  screen
   ## The build fails if the program reaches stack_size bytes below the stack
-  ## top, or load_limit: the firmware's and AMSDOS's own RAM, which the image
-  ## must not reach (measured in Caprice32, CPC 464 + AMSDOS, #377: the
-  ## firmware's data from 0xA6FC (AMSDOS's ROM number, 7, at 0xA6FE), and
-  ## AMSDOS's workspace from 0xA700, where z88dk's startup reads the drive
-  ## number; an image ending at 0xA740 or above is not loaded).  load_limit
-  ## is below the stack in 1_MONO and 1, so it bounds the program there; the
-  ## RAM from it to the stack holds only stack.
+  ## top, or its image (code and data) reaches load_limit: the firmware's
+  ## and AMSDOS's own RAM, which the image must not reach (measured in
+  ## Caprice32, CPC 464 + AMSDOS, #377: the firmware's data from 0xA6FC
+  ## (AMSDOS's ROM number, 7, at 0xA6FE), and AMSDOS's workspace from
+  ## 0xA700, where z88dk's startup reads the drive number; an image ending
+  ## at 0xA740 or above is not loaded).  The bss is not loaded (#457): it
+  ## may go on past load_limit, up to the stack, since the startup clears it
+  ## after its last firmware call.
   cpc-flat:
     crt_org_code:               0x0100
     stack_size:                 256
@@ -156,7 +158,8 @@ memory_map:
     ## instead, as on cpc-banked, with its guard word in the two bytes below
     ## it (CPC_STACK_GUARD_ADDRESS, Makefile-cpc-flat), and the program can
     ## grow up to JSP's tables.  In the other modes the stack is above
-    ## load_limit, in RAM the program cannot be loaded into, and stays there
+    ## load_limit, in RAM the image cannot be loaded into (only the bss can
+    ## use it, #457), and stays there
     low_stack_top:              0x0100
     low_stack_size:             192
     ## a game with a LOADING_SCREEN (#381): the loading screen stage

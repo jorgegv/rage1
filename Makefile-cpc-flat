@@ -186,7 +186,8 @@ OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 JSP_REGISTRY_CFLAGS	= $(if $(JSP_REGISTRY_SIZE),-DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE))
 CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) -pragma-define:CRT_ORG_CODE=$(MM_CRT_ORG_CODE) $(INC) $(CPC_EXTRA_INC) $(JSP_CPC_CFLAGS) $(JSP_REGISTRY_CFLAGS) $(CPC_STACK_GUARD_CFLAGS) $(DEBUG_FLAGS)
 
-# The custom mmap file for section-check
+# Nothing reads CPC_MMAP_INC: the link uses z88dk's +cpc section layout,
+# and section-check-cpc runs tools/check-cpc-flat-map.sh
 CPC_MMAP_INC		= mmap-cpc-flat.inc
 
 # ---- Phase G7: engine compile-test path --------------------------------
@@ -277,9 +278,15 @@ dsk: $(DSK_FILE)
 
 # Single-step build+link+package. zcc writes the linked binary as
 # $(CPC_NAME) (no extension) plus $(CPC_NAME).dsk and a $(CPC_NAME).map.
+# __crt_org_bss=-1 (#457): the bss keeps its addresses, right after the
+# data, but z80asm writes it to a file of its own ($(CPC_NAME)_BSS.bin,
+# "org -1": a new binary at the next address), so the image AMSDOS loads,
+# $(CPC_NAME), ends at __BSS_head.  z88dk's startup clears the bss
+# (crt0_init) after its last firmware call, so the bss may go on past
+# load_limit, into the RAM AMSDOS uses while it loads
 $(DSK_FILE): $(CPC_SRC) $(SDCC_IX_DEP)
 	echo "Building + packaging $(DSK_FILE) (cpc-flat disc image)..."
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) \
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) -pragma-define:__crt_org_bss=-1 \
 		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC)
 	cp $(CPC_NAME) $(MAIN_BIN)
 	cp $(CPC_NAME).map main.map
@@ -437,11 +444,11 @@ final-cpc: dsk
 
 ##
 ## section-check-cpc: the link map against the memory map (#340).  The
-## program (__head .. __BSS_END_tail, the image AMSDOS loads) must start at
-## crt_org_code, end below load_limit and leave stack_size bytes below the
-## stack top, REGISTER_SP in the map; JSP's tables (_jsp_ftt, _jsp_dtt,
-## _jsp_btt, _jsp_rottbl) must be in the map and not below it: every CPC
-## game has JSP (#405); the lowest of them must be at it (map F3: the stack
+## program (__head .. __BSS_END_tail) must start at crt_org_code, the image
+## AMSDOS loads (__head .. __BSS_head, #457) end at or below load_limit,
+## and the bss leave stack_size bytes below the stack top, REGISTER_SP in
+## the map; JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt, _jsp_rottbl) must be
+## in the map and not below it: every CPC game has JSP (#405); the lowest of them must be at it (map F3: the stack
 ## right below JSP's packed tables, #382).  With the stack below the program
 ## (#456) it keeps low_stack_size bytes above 0x0040 and the program ends
 ## at or below JSP's tables.  Suffixed with '-cpc' to avoid overriding
