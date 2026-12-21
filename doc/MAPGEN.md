@@ -360,4 +360,4 @@ make  build target_game=games/mapgen
 
 At this point the test game has been compiled with the demo map and the file
 `game.tap` has been generated.  You can just run `make run` to execute the
-TAP file in FUSE to test it.
+TAP file in JNext (or `make run-fuse` in FUSE) to test it.

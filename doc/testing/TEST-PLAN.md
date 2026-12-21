@@ -4699,7 +4699,7 @@ added later with one fixture if it becomes part of the build:
   `tiledef-rotate.pl` (except what T-btile-02 checks: indented data lines, #290;
   type and metadata kept, #294),
   `r1datalink`.
-- Make targets `run`, `runz`, `run-jnext`, `debug`, `lis-link`, `mem-compare`,
+- Make targets `run`, `run-fuse`, `runz`, `run-jnext`, `debug`, `lis-link`, `mem-compare`,
   `mem-old`, `linecount`, `show` and the SP1/JSP memory comparison
   (interactive or reporting only); `section-check` is covered by B-16b.
 - `debug_out` (DEBUG_AREA text output, a debugging aid).
