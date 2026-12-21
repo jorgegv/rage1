@@ -15,7 +15,7 @@
 ;; doc/obsolete/multiplatform-plan/cpc-interrupts.md).  This wrapper only fixes its
 ;; PLACEMENT for cpc-flat: it uses the DEFAULT code section (no `section`
 ;; directive — exactly like the other engine/src/cpc/*.asm primitives), which the
-;; +cpc default linker map places in the program area above CRT_ORG_CODE (0x0200).
+;; +cpc default linker map places in the program area above CRT_ORG_CODE (0x0100).
 ;; cpc-flat is a flat 64 KB model with no bank-switched window, so the handler has
 ;; no low-memory placement constraint — any address but the 0x0000 restart/IM1
 ;; vectors is fine, and the default section satisfies that.  (This is why the

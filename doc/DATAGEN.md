@@ -818,9 +818,9 @@ END_GAME_CONFIG
   80 (`LEFT=24` centres them), and a CPC-only game can use all 80.
   `CPC_COLOR_MAP` and `CPC_PNG_DATA` are ignored, and `CPC_PALETTE` fails,
   as in `1_MONO`. JSP's tables take 4,173 bytes more than in `1_MONO`: on the
-  CPC 464 they start, and so does the stack, at `0xA066`, below
-  `load_limit`, so the program must end 256 bytes below it, at `0x9F66`
-  (`doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
+  CPC 464 they start at `0xA066`, below `load_limit`, so the stack is
+  below the program, at `0x0040-0x00FF`, and the program can grow up to
+  JSP's tables, to `0xA065` (#456, `doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
   leave the dataset buffer `0x0100-0x2065`. `games/minimal_jsp_cpc_mode2`
   uses it.
   * `0`: mode 0, 160x200 pixels in 16 colours, 20x25 cells (#431). Pens 0

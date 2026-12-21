@@ -8,7 +8,10 @@
 # crt_org_code, free RAM up to load_limit or the stack, whichever is lower,
 # then (noload) RAM the loaded image cannot reach, which only the stack can
 # use, the stack down from REGISTER_SP (main.map), JSP's tables from
-# REGISTER_SP to 0xBFFF, the screen at 0xC000.  Every CPC game has JSP
+# REGISTER_SP to 0xBFFF, the screen at 0xC000.  With REGISTER_SP at or
+# below the program (mode 2, #456) the stack is low_stack_size bytes below
+# it, under the program, and free RAM goes up to load_limit or JSP's tables
+# (_jsp_btt, their start), whichever is lower.  Every CPC game has JSP
 # (#405).
 
 MAIN_MAP=main.map
@@ -33,35 +36,48 @@ CODE_START=$( sym __CODE_head )
 DATA_START=$( sym __DATA_head )
 BSS_START=$( sym __BSS_head )
 END=$( sym __BSS_END_tail )
-JSP_START=$( sym REGISTER_SP )
-STACK_SIZE=$( cfg stack_size )
+SP=$( sym REGISTER_SP )
 LOAD_LIMIT=$( cfg load_limit )
 JSP_END=$(( 0xC000 ))
-[ -n "$JSP_START" ] || { echo "no REGISTER_SP (JSP's stack top) in $MAIN_MAP" >&2; exit 1; }
-STACK_START=$(( JSP_START - STACK_SIZE ))
-TOP=$(( LOAD_LIMIT < STACK_START ? LOAD_LIMIT : STACK_START ))
+[ -n "$SP" ] || { echo "no REGISTER_SP (the stack top) in $MAIN_MAP" >&2; exit 1; }
+if [ $SP -le $START ]; then
+	# the stack below the program (#456)
+	STACK_SIZE=$( cfg low_stack_size )
+	JSP_START=$( sym _jsp_btt )
+	[ -n "$JSP_START" ] || { echo "no _jsp_btt (JSP's tables) in $MAIN_MAP" >&2; exit 1; }
+	STACK_START=$(( SP - STACK_SIZE ))
+	TOP=$(( LOAD_LIMIT < JSP_START ? LOAD_LIMIT : JSP_START ))
+	NOLOAD_END=$JSP_START
+else
+	STACK_SIZE=$( cfg stack_size )
+	JSP_START=$SP
+	STACK_START=$(( JSP_START - STACK_SIZE ))
+	TOP=$(( LOAD_LIMIT < STACK_START ? LOAD_LIMIT : STACK_START ))
+	NOLOAD_END=$STACK_START
+fi
 
 echo
 echo -e "${GREEN}    MEMORY USAGE REPORT (CPC 464)    ${RESET}"
 echo
 
 # map F3 (the default, #382: F2, #367, with JSP's packed tables) has the
-# code from 0x0200, F1 from 0x1200 (make ... CPC_CRT_ORG_CODE=0x1200)
+# code from 0x0100 (#456), F1 from 0x1200 (make ... CPC_CRT_ORG_CODE=0x1200)
 case $START in
 	$(( 0x1200 )) ) MAP=F1 ;;
-	$(( 0x0200 )) ) MAP=F3 ;;
+	$(( 0x0100 )) ) MAP=F3 ;;
 	* ) MAP=$( printf 'F1 with the code from $%04x' "$START" ) ;;
 esac
 echo "64K RAM, map $MAP"
 printf "  %-12s  %-5s  %-5s  %5s\n" SECTION START END SIZE
 row() { printf "  %-12s  \$%04x  \$%04x  %5d\n" "$1" "$2" $(( $3 - 1 )) $(( $3 - $2 )); }
+[ $SP -le $START ] && row stack $STACK_START $SP
 row startup $START $CODE_START
 row code $CODE_START $DATA_START
 row data $DATA_START $BSS_START
 row bss $BSS_START $END
 row free $END $TOP
-[ $TOP -lt $STACK_START ] && row noload $TOP $STACK_START
-row stack $STACK_START $JSP_START
+[ $TOP -lt $NOLOAD_END ] && row noload $TOP $NOLOAD_END
+[ $SP -gt $START ] && row stack $STACK_START $JSP_START
 row jspdata $JSP_START $JSP_END
 echo
 

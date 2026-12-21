@@ -124,6 +124,53 @@ static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
     ret
     __endasm;
 }
+#elif defined( CPC_STACK_GUARD_ADDRESS )
+// cpc464 in mode 2 (#456): the stack is at 0x0040-0x00FF, below the
+// program (Makefile-cpc-flat defines its guard word's address only then),
+// under the lower ROM, and the program may be too.  So the copy code runs
+// from the 48 bytes the screen does not show at the end of its first 2K
+// (80 bytes x 25 rows = 2000 of each 2048), above 0x4000, and touches no
+// stack while the ROM is in: the call pushes its return before the ROM is
+// paged in, and the ret pops it after the ROM is out.  The bytes are
+// cleared afterwards.
+// (no parentheses around it: "ld de,(nn)" would load from nn)
+#define CPC_FONT_COPY_CODE      JSP_CPC_SCREEN_BASE + 2000
+static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
+    __asm
+    ld a,i                  ;; P/V = IFF2
+    push af
+    di
+    ld a,l                  ;; a = the mode byte, both ROMs off
+    ld hl,cpcf_code
+    ld de,CPC_FONT_COPY_CODE
+    ld bc,cpcf_len
+    ldir                    ;; the copy code to the unused screen bytes
+    ld c,a
+    res 2,c                 ;; c = the mode byte, lower ROM on
+    ld de,__cpc_font
+    call CPC_FONT_COPY_CODE
+    ld hl,CPC_FONT_COPY_CODE
+    ld de,CPC_FONT_COPY_CODE + 1
+    ld bc,cpcf_len - 1
+    ld (hl),0
+    ldir                    ;; and cleared, as the firmware left them
+    pop af
+    ret po                  ;; interrupts were off
+    ei
+    ret
+cpcf_code:
+    ld b,0x7f
+    out (c),c               ;; lower ROM on
+    ld hl,0x3800 + 8 * CPC_FONT_FIRST
+    ld bc,8 * CPC_FONT_CHARS
+    ldir
+    ld b,0x7f
+    out (c),a               ;; lower ROM off
+    ret
+cpcf_end:
+    defc cpcf_len = cpcf_end - cpcf_code
+    __endasm;
+}
 #else
 static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
     __asm

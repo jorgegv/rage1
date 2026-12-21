@@ -48,8 +48,8 @@
 // which causes a "duplicate definition" error if we try to override it.
 // The +cpc CRT's built-in section layout is used for Phase T2.
 //
-// Phase T2 uses mmap-cpc-flat.inc as a documentation artefact and for the
-// section-check tool; it is NOT fed to the linker via __MMAP=-1 at this phase.
+// mmap-cpc-flat.inc is not used: it is NOT fed to the linker via __MMAP=-1,
+// and the section check is tools/check-cpc-flat-map.sh (#340, #456).
 // A proper per-platform mmap hook (e.g. via --custom-crt or a +cpc z80asm
 // passthrough) will be investigated for Phase T3/B5.
 //

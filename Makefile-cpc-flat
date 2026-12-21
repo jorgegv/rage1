@@ -15,7 +15,7 @@
 ##   - No ZX BASIC loader (AMSDOS header embedded by zcc -create-app)
 ##   - No TAP packaging: produces .cpc, .dsk, .cdt instead
 ##   - No bank, dataset, or codeset machinery (cpc-flat = flat 64 KB)
-##   - Section check uses mmap-cpc-flat.inc
+##   - Section check: tools/check-cpc-flat-map.sh (mmap-cpc-flat.inc is not used)
 ##
 ## IMPORTANT — the bootable .dsk is built with the single-step
 ## `zcc -create-app -subtype=dsk` path, NOT a separate `appmake +cpc --disk`
@@ -43,7 +43,7 @@ ZCC_TARGET		= +cpc
 # JSP v0.4.0 packs them for the built mode, and Makefile.common sets
 # JSP_REGISTER_SP to their start for the game's CPC_MODE (#369, #374)
 MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc-flat"}{$$ARGV[0]} // die "memory_map.cpc-flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
-# The code origin is crt_org_code (map F3, 0x0200, #367, #382) unless the make
+# The code origin is crt_org_code (map F3, 0x0100, #367, #382, #456) unless the make
 # command line gives CPC_CRT_ORG_CODE: CPC_CRT_ORG_CODE=0x1200 builds map F1
 MM_CRT_ORG_CODE		:= $(or $(CPC_CRT_ORG_CODE),$(shell $(MM_CPC_FLAT) crt_org_code))
 # #393: the code starts at 0x0040 at the lowest: 0x0000-0x003F holds the Z80
@@ -55,6 +55,16 @@ endif
 MM_STACK_SIZE		:= $(shell $(MM_CPC_FLAT) stack_size)
 MM_LOAD_LIMIT		:= $(shell $(MM_CPC_FLAT) load_limit)
 MM_LOADSCREEN_ORG	:= $(shell $(MM_CPC_FLAT) loadscreen_org)
+MM_LOW_STACK_TOP	:= $(shell $(MM_CPC_FLAT) low_stack_top)
+MM_LOW_STACK_SIZE	:= $(shell $(MM_CPC_FLAT) low_stack_size)
+
+# The stack below the program (#456): when the stack_size bytes below JSP's
+# tables would reach below load_limit (mode 2), the stack top is
+# low_stack_top instead, and the stack low_stack_size bytes down from it.
+# Makefile.common passes CPC_STACK_TOP to z88dk as REGISTER_SP, and expands
+# it (a recursive variable) right after it computes JSP_CPC_DATA_START,
+# their start for the game's CPC_MODE; empty: the stack top is that start
+CPC_STACK_TOP		= $(if $(shell [ $$(( $(JSP_CPC_DATA_START) - $(MM_STACK_SIZE) )) -lt $$(( $(MM_LOAD_LIMIT) )) ] 2>/dev/null && echo low),$(MM_LOW_STACK_TOP))
 
 # CPC-flat builds produce a single memory image; no TAP/bank list.
 CPC_NAME		= game
@@ -63,6 +73,13 @@ DSK_FILE		= $(CPC_NAME).dsk
 CDT_FILE		= $(CPC_NAME).cdt
 
 -include Makefile.common
+
+CPC_STACK_TOP		:= $(CPC_STACK_TOP)
+# The low stack's guard word (#456, as on cpc-banked, #415): the two bytes
+# below it, which init_interrupts() writes and every 50 Hz tick checks
+# (engine/src/interrupts.c); gfx_jsp.c copies the font without the stack
+# when it is defined
+CPC_STACK_GUARD_CFLAGS	= $(if $(CPC_STACK_TOP),-DCPC_STACK_GUARD_ADDRESS=$(shell printf '0x%04X' $$(( $(MM_LOW_STACK_TOP) - $(MM_LOW_STACK_SIZE) - 2 ))))
 
 # ---- Override Makefile.common vars that don't apply to CPC-flat ----
 # On CPC-flat there are no banking, datasets or codesets.  SUBs (#364): the
@@ -167,7 +184,7 @@ OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 # JSP_REGISTRY_CFLAGS: the sprite registry size of the game (#313), which
 # Makefile.common adds to its own CFLAGS, replaced here.
 JSP_REGISTRY_CFLAGS	= $(if $(JSP_REGISTRY_SIZE),-DJSP_SPRITE_REGISTRY_SIZE=$(JSP_REGISTRY_SIZE))
-CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) -pragma-define:CRT_ORG_CODE=$(MM_CRT_ORG_CODE) $(INC) $(CPC_EXTRA_INC) $(JSP_CPC_CFLAGS) $(JSP_REGISTRY_CFLAGS) $(DEBUG_FLAGS)
+CFLAGS			= -vn -SO2 --opt-code-size -compiler=sdcc --max-allocs-per-node200000 -pragma-include $(ZPRAGMA_INC) -pragma-define:CRT_ORG_CODE=$(MM_CRT_ORG_CODE) $(INC) $(CPC_EXTRA_INC) $(JSP_CPC_CFLAGS) $(JSP_REGISTRY_CFLAGS) $(CPC_STACK_GUARD_CFLAGS) $(DEBUG_FLAGS)
 
 # The custom mmap file for section-check
 CPC_MMAP_INC		= mmap-cpc-flat.inc
@@ -358,7 +375,7 @@ sub-dsk:
 # $(CPC_FILE) into the tape header (type, load and execution addresses) and
 # writes the program after it as the data (#392).  -n blanks the image, -r
 # names the file GAME on the tape.  RUN" loads and runs it on a CPC 464
-# without a disc drive, at 0x0200 (map F3) and 0x1200 (F1), and on a 664 or
+# without a disc drive, at 0x0100 (map F3) and 0x1200 (F1), and on a 664 or
 # 6128 after |TAPE (#380).  A game with SUBs gets its .cdt from sub-dsk
 # (#435): the program alone would run without its SUBs
 cdt: $(CDT_FILE)
@@ -425,13 +442,15 @@ final-cpc: dsk
 ## stack top, REGISTER_SP in the map; JSP's tables (_jsp_ftt, _jsp_dtt,
 ## _jsp_btt, _jsp_rottbl) must be in the map and not below it: every CPC
 ## game has JSP (#405); the lowest of them must be at it (map F3: the stack
-## right below JSP's packed tables, #382).  Suffixed with '-cpc' to avoid overriding
+## right below JSP's packed tables, #382).  With the stack below the program
+## (#456) it keeps low_stack_size bytes above 0x0040 and the program ends
+## at or below JSP's tables.  Suffixed with '-cpc' to avoid overriding
 ## Makefile.common's 'section-check:' target.
 ##
 
 section-check-cpc:
 	echo "Checking the link map against the cpc-flat memory map (code from $(MM_CRT_ORG_CODE))..."
-	./tools/check-cpc-flat-map.sh main.map $(MM_CRT_ORG_CODE) $(MM_STACK_SIZE) $(MM_LOAD_LIMIT)
+	./tools/check-cpc-flat-map.sh main.map $(MM_CRT_ORG_CODE) $(MM_STACK_SIZE) $(MM_LOAD_LIMIT) $(MM_LOW_STACK_SIZE)
 
 ##
 ## CRT_ORG_CODE exposed for appmake and 2cdt

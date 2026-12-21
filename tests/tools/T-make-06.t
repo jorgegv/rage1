@@ -14,7 +14,12 @@
 #             bound, before any step
 #   -bad      a value that is not a number: the same
 #   -ok       0x0040 and 0x1200 (map F1): exits 0, the check runs with it
-#   -default  no CPC_CRT_ORG_CODE: exits 0 with the configured 0x0200 (F3)
+#   -default  no CPC_CRT_ORG_CODE: exits 0 with the configured 0x0100 (F3,
+#             #456)
+#   -stack    the stack top (REGISTER_SP) and the guard word (#456): in
+#             CPC_MODE 2 the stack is below the program, from 0x0100, with
+#             its guard word at 0x003E; in 1_MONO and 0 below JSP's tables
+#             (0xB0B3, 0xB8CD), with no guard word
 #   -gfx      a game without GFX_BACKEND builds with JSP, the default of
 #             every CPC game (#403, #405), whatever features.h says (before
 #             #405 the build took the backend from features.h)
@@ -70,7 +75,19 @@ foreach my $org ( qw( 0x0040 0x1200 ) ) {
 {
     my ( $st, $out ) = check( '' );
     is( $st, 0, 'T-make-06-default: the configured origin is taken' ) or diag( $out );
-    like( $out, qr{check-cpc-flat-map\.sh main\.map 0x0200 }, 'T-make-06-default: the check runs with 0x0200' ) or diag( $out );
+    like( $out, qr{check-cpc-flat-map\.sh main\.map 0x0100 }, 'T-make-06-default: the check runs with 0x0100' ) or diag( $out );
+}
+
+foreach my $m ( [ '2', 'REGISTER_SP=0x0100', 'guard=-DCPC_STACK_GUARD_ADDRESS=0x003E' ],
+                [ '1_MONO', 'REGISTER_SP=0xB0B3', 'guard=' ], [ '0', 'REGISTER_SP=0xB8CD', 'guard=' ] ) {
+    my ( $mode, $sp, $guard ) = @$m;
+    open( my $fh, '>', "$tmp/build/generated/features.h" ) or die "features.h: $!\n";
+    print $fh "#define BUILD_FEATURE_CPC_MODE_$mode\n#define BUILD_FEATURE_GFX_BACKEND_JSP\n";
+    close( $fh );
+    my ( $st, $out ) = check( q{--eval 'sp: ; echo "$(CFLAGS)" ; echo "guard=$(CPC_STACK_GUARD_CFLAGS)"'}, 'sp' );
+    is( $st, 0, "T-make-06-stack: CPC_MODE $mode: exits 0" ) or diag( $out );
+    like( $out, qr{-pragma-define:\Q$sp\E }, "T-make-06-stack: CPC_MODE $mode: $sp" ) or diag( $out );
+    like( $out, qr{echo "\Q$guard\E"$}m, "T-make-06-stack: CPC_MODE $mode: $guard" ) or diag( $out );
 }
 
 {
