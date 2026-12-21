@@ -65,9 +65,14 @@ forced builds unbooted and `NOBUILD=1 FULL=1 make test-build` boots them.
   The host's z88dk builds different tapes (TEST-PLAN.md §9). RAGE1 now
   requires z88dk 2.5 (#271): this pin and the references made in it move
   to an image with z88dk 2.5 when they are re-recorded. To run the
-  CI commands locally in it (the image has no rsync, which `make new-game`
-  needs, so install it first as the workflow does):
-  `podman run --rm -e LANG=C -v "$PWD:/src/rage1:Z" -w /src/rage1 docker.io/zxjogv/rage1-z88dk@sha256:<digest> bash -c 'dnf install -y -q rsync && make test-build'`
+  CI commands locally in the 2.5 image (`zxjogv/rage1-z88dk:<version>-test`,
+  docker/README.md): it has rsync, which `make new-game` needs, and runs as
+  uid 1000, so with rootless podman map your own user to it with
+  `--userns=keep-id` (the tree must be writable by uid 1000):
+  `podman run --rm --userns=keep-id -e LANG=C -v "$PWD:/src/rage1:Z" -w /src/rage1 docker.io/zxjogv/rage1-z88dk:<version>-test make test-build`
+  (The image pinned above, from before #271, runs as root and has no
+  rsync: drop `--userns=keep-id` and run
+  `bash -c 'dnf install -y -q rsync && make test-build'` instead.)
 
 Every reference change made by `make test-update-refs` must be reviewed
 before it is committed.
