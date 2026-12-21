@@ -3,9 +3,12 @@
 # #214, is not counted), worst and average over the perf.jds run, per game.
 #
 # Builds are reproducible since #217 (D-02): the budgets come from one build
-# of commit 15dbf21f in the pinned container
+# of commit 314fb5e0 (JSP v0.4.4, after the phase 7 clean-ups of #449) in
+# the pinned container
 # zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
-# (Fedora 45, z88dk v23854), run in JNEXT 1.5.0, 2026-12-18 (#417).
+# (Fedora 45, z88dk v23854), run in JNEXT 1.5.19, 2026-12-21 (#450; 1.5.19
+# gives the figures #417 recorded with 1.5.0 on default, default_jsp and
+# minimal_jsp, #446).
 # Except: the worst loop pass of some games still takes one of two values
 # depending on the code layout, which changes between commits and between
 # toolchains (#417's build hits the lower value on blobs, crumbs, get_weapon
@@ -32,16 +35,16 @@ toolchain v23854-4d530b6eb7-20261218
 
 # game         worst     avg
 blobs         4525470  103452
-crumbs        3834621   84175
-damage_mode   2405427   82437
-default       4815481  110311
-default_jsp   5197971  109868
-get_weapon    4059018   99385
-mapgen        1216828   27382
-minimal        560979   35270
-minimal_jsp   1297252   41656
-monochrome    4140895   94677
-overlay_shadow  555669   36289
-sub_bufs_128   549644   35717
-sub_bufs_48    565113   35069
-vortex2       4346268  102818
+crumbs        3834621   91541
+damage_mode   2402656   80576
+default       4815481  107591
+default_jsp   2244995   89633
+get_weapon    4059018   95974
+mapgen        1216176   26804
+minimal        560915   35066
+minimal_jsp    340598   33174
+monochrome    4140895   89507
+overlay_shadow  555258   36211
+sub_bufs_128   549517   35541
+sub_bufs_48    564288   35091
+vortex2       4346268   98361

@@ -12,7 +12,8 @@
 # T-lib-06 (TEST-PLAN.md 5.6): the tier P reports on synthetic inputs made
 # here. tests/perf/profile.pl (P-03): the base run is subtracted key by key
 # (ROM and RAM bank 0 sharing a key), each key goes to the map of its bank
-# (home, banked code, codeset), ROM and unlabelled time get their own
+# (home, banked code, codeset), a label in an smc section (JSP's redraw
+# internals, #450) gets its own entry, ROM and unlabelled time get their own
 # entries, and a base run with more time than the run is an error.
 # tests/perf/coverage.pl (P-04): covered and uncovered engine functions,
 # non-engine functions ignored, the page of a banked function (bank 4, not
@@ -55,6 +56,8 @@ sub slurp {
 # map lines: [ name, addr, source ] (code_compiler functions), or a const
 sub fn { sprintf( "%-30s = \$%04X ; addr, public, , m, code_compiler, %s:1\n", @_ ) }
 sub cst { sprintf( "%-30s = \$%04X ; const, public, def, , ,\n", @_ ) }
+# a public asm label in section smc_user (JSP's self-modifying redraw code)
+sub smc { sprintf( "%-30s = \$%04X ; addr, public, , m, smc_user, %s:1\n", @_ ) }
 
 ########################################################################
 # P-03: profile.pl
@@ -62,6 +65,7 @@ sub cst { sprintf( "%-30s = \$%04X ; const, public, def, , ,\n", @_ ) }
 
 my $pd = "$tmp/prof";
 write_file( "$pd/main.map", fn( '_main', 0x8184, 'engine/src/main.c' ) . fn( '_foo', 0x8200, 'engine/src/foo.c' )
+    . smc( 'rd_row', 0x8300, 'lib/zx/jsp_redraw.asm' )
     . fn( '_home_hi', 0xC000, 'engine/src/hi.c' ) . cst( '__code_compiler_tail', 0xC100 ) );
 # ENGINE_CODE_MEMORY_BANK is 4 (pages 8, 9); codeset 0 in bank 6 (page 12)
 write_file( "$pd/banked.map", fn( '_banked_fn', 0xC000, 'engine/banked_code/common/b.c' ) . cst( '__code_compiler_tail', 0xC100 ) );
@@ -74,6 +78,7 @@ write_file( "$pd/full.dat", join( '',
     "000100 0100 50\n",      # ROM after main
     "008000 8000 400\n",     # loader, before main only: 0
     "008210 8210 300\n",     # _foo
+    "008310 8310 40\n",      # rd_row (smc_user)
     "010004 c004 200\n",     # page 8: bank 4, banked code
     "018004 c004 100\n",     # page 12: bank 6, codeset 0
     "014100 4100 70\n" ) );  # page 10, 0x4100: below the first label
@@ -83,17 +88,18 @@ my @pargs = ( '--game', 'g', '--target', '128', '--map', "$pd/main.map", '--bank
 is( system( 'perl', $profile, @pargs, '--profile', "$pd/full.dat", '--base', "$pd/base.dat", '--out', "$pd/p.txt" ), 0,
     'profile.pl: exit 0' );
 my $p = slurp( "$pd/p.txt" );
-like( $p, qr/^# T-states: run 2620, up to main \(subtracted\) 1400, after main 1220, ROM after main 50$/m, 'totals and ROM after main' );
+like( $p, qr/^# T-states: run 2660, up to main \(subtracted\) 1400, after main 1260, ROM after main 50$/m, 'totals and ROM after main' );
 like( $p, qr/^# toolchain: zcc test$/m, 'toolchain in the header' );
 my %row = map { /^\s+(\d+)\s+\S+%\s+(\S+)\s+(.+?)\s*$/ ? ( "$2 $3" => $1 ) : () } split( /\n/, $p );
 is( $row{'main _home_hi'}, 500, 'ROM/bank 0 shared key: base subtracted, the rest to bank 0 (main.map)' );
 is( $row{'main _foo'}, 300, 'home function' );
+is( $row{'main rd_row'}, 40, 'smc_user label: its own entry, not the code label before it' );
 is( $row{'banked _banked_fn'}, 200, 'engine code bank: banked code map' );
 is( $row{'codeset0 _cs_fn'}, 100, 'codeset bank: codeset map' );
 is( $row{'rom (ROM)'}, 50, 'ROM time after main' );
 is( $row{'main (below the first code label)'}, 70, 'below the first label' );
 ok( !exists( $row{'main _main'} ), 'time before main only: no entry' );
-is( scalar( keys %row ), 6, 'nothing else' );
+is( scalar( keys %row ), 7, 'nothing else' );
 
 system( 'perl', $profile, @pargs, '--top', '2', '--profile', "$pd/full.dat", '--base', "$pd/base.dat", '--out', "$pd/top.txt" );
 is( scalar( grep { /^\s+\d/ } split( /\n/, slurp( "$pd/top.txt" ) ) ), 2, '--top 2: two rows' );
