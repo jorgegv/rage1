@@ -80,7 +80,7 @@ Tutorial Table of Contents (WIP):
 
 16. [Using extra memory banks for game code](TUT160-CODESETS.md) _[To be completed]_
 
-17. [Port the game to the Amstrad CPC](TUT170-CPC.md) _[To be completed]_
+17. [Port the game to the Amstrad CPC](TUT170-CPC.md)
 
 _WARNING: This tutorial is a Work In Progress, so you can expect to find
 broken links and sections still not written.  This warning will be removed
