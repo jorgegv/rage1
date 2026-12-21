@@ -14,8 +14,9 @@ Vortex Tracker 2; I use Arkos Tracker 2 for this tutorial.
 
 Composing music is a world of its own, and I am not going to teach it here
 (I could not!).  The song of the tutorial game is "A Harmless Grenade",
-the menu song of `games/default`, the RAGE1 test game, and its sound
-effects are those of that game too.  You can open them in Arkos Tracker 2:
+by Targhan (Julien Névo, the author of Arkos Tracker), which RAGE1's test
+game `games/default` also has, and its sound effects are those of that
+game too (see [credits.md](../credits.md)).  You can open them in Arkos Tracker 2:
 they are in `zx128/game_data/music/`:
 
 - `song.aks`: the song, as Arkos Tracker 2 saves it.
@@ -69,7 +70,8 @@ tools/SongToSoundEffects -sppostlbl : soundfx.aks soundfx.asm
 ```
 
 The `-sppostlbl :` option puts a colon after each label, as RAGE1's own
-export does.  Then I add the three lines at the top of each file with my text
+export does.  The tools write Windows line ends (CRLF); the files in the
+repository have Unix ones, but z88dk's assembler takes either.  Then I add the three lines at the top of each file with my text
 editor.
 
 ## Playing the song in the game
