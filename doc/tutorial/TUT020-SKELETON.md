@@ -168,15 +168,16 @@ build.  After a couple of minutes, your game will be compiled into a TAP
 file called `game.tap` in the game directory, which you can then distribute
 or use as you wish; the whole build output is also saved in `build.log`.
 
-After the `game.tap` file is created, run it in JNext as a 48K Spectrum,
-from the game directory:
+After the `game.tap` file is created, run it in JNext from the game
+directory:
 
 ```
-jnext --machine 48k game.tap
+make run
 ```
 
-Docker users type it outside the container, as the image has no emulator.
-If you prefer FUSE, `make run` loads the game in it.  You should see the
+Docker users type `jnext --machine 48k game.tap` in the game directory
+instead, outside the container, as the image has no emulator.  If you
+prefer FUSE, `fuse game.tap` loads the game in it.  You should see the
 same screen as the `minimal` game in [chapter 1](TUT010-REQUIREMENTS.md),
 now drawn by JSP.
 

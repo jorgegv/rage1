@@ -215,10 +215,10 @@ The game is the `game.tap` file in the `rage1` directory.  With a native
 install, run it in JNext with:
 
 ```
-make run-jnext
+make run
 ```
 
-(`make run` runs it in FUSE instead).  With the Docker image, run
+(`make run-fuse` runs it in FUSE instead).  With the Docker image, run
 `jnext --machine 48k game.tap` in your own `rage1-games/rage1` directory,
 outside the container.
 
