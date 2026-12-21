@@ -9,8 +9,9 @@ RAGE1 builds your game with [Z88DK](https://github.com/z88dk/z88dk/wiki)
 (the C compiler, assembler and libraries for Z80 machines) and some other
 tools: a few Perl scripts, `bas2tap` for the ZX Spectrum BASIC loader and
 `2cdt` for Amstrad CPC tapes.  To run your game you also need an emulator:
-for the ZX Spectrum I recommend [JNext](https://github.com/jorgegv/jnext),
-my own emulator, and for the Amstrad CPC, Caprice32.
+for the ZX Spectrum I recommend [JNext](https://www.jnext.es), my own
+emulator, and for the Amstrad CPC,
+[Caprice32](https://github.com/ColinPitrat/caprice32).
 
 JNext emulates the ZX Spectrum 48K, 128K, +3, Pentagon and Next.  The
 recommended way to install it is a package from its [latest
