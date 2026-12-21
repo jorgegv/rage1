@@ -1,3 +1,5 @@
+_[Versión en español](es/TUT040-HERO.md)_
+
 # Design the hero
 
 The hero is the character the player moves around the game.  In RAGE1 the

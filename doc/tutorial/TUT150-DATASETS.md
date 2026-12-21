@@ -56,12 +56,12 @@ BTile with `DATASET home` in its definition (see `BTILE` in
 
 A BTile or a sprite that screens of two datasets use is stored in both.
 And our toys are in two places: in the home dataset, because they are
-inventory items, and in dataset 0, because the bedroom shows them on the
-shelf when Marcos brings them back.
+inventory items, and in dataset 0, because the bedroom shows them in their
+places on the floor (the dotted outlines) when Marcos brings them back.
 
 What happens in a screen is not lost when its dataset is unpacked again:
-which toys Marcos has taken, which places on the shelf are full, which
-enemies he has killed... the engine keeps that state in the main program,
+which toys Marcos has taken, which places on the bedroom floor are
+full, which enemies he has killed... the engine keeps that state in the main program,
 not in the dataset.
 
 ## Splitting the screens
