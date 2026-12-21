@@ -94,8 +94,8 @@ static uint8_t sfx_active;
 void audio_cpc_sfx_play( uint16_t sfx ) {
     const uint8_t *fx = audio_cpc_sfx_table[ sfx ];
 #else
-void audio_cpc_sfx_play( void *sfx ) __z88dk_fastcall {
-    uint8_t *fx = sfx;
+void audio_cpc_sfx_play( const void *sfx ) __z88dk_fastcall {
+    const uint8_t *fx = sfx;
 #endif
     // the ISR tick does nothing while sfx_active is 0: clear it first, set it
     // last (one byte write each), so the tick never sees a half-written effect

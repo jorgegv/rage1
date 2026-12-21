@@ -124,7 +124,9 @@ void map_draw_screen(struct map_screen_s *s) __z88dk_fastcall {
     gfx_clear_rect( &title_area, GFX_DEFAULT_BG_ATTR, ' ', GFX_CLEAR_TILE | GFX_CLEAR_COLOUR );
     if ( game_state.current_screen_ptr->title ) {
         gfx_print_set_pos( &title_ctx, 0, 0 );
-        gfx_print_string( &title_ctx, game_state.current_screen_ptr->title );
+        // cast: sp1_PrintString() and gfx_jsp_print_string() take a non-const
+        // string, which they only read
+        gfx_print_string( &title_ctx, (char *) game_state.current_screen_ptr->title );
     }
 #endif // BUILD_FEATURE_SCREEN_TITLES
 
