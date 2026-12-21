@@ -42,10 +42,14 @@ since #367 (map F1, #340, with the program from `0x0200` instead of
 z88dk's default `0x1200`, 4 KB more for the program), with JSP's tables
 packed for the game's mode (JSP v0.4.0, #369) and the stack right below
 them. Since #369 every cpc-flat build packs JSP's tables, so F2 and F3 are
-the same map, and F1 differs from it only in the code origin. AMSDOS
+the same map, and F1 differs from it only in the code origin. Since #456
+the program starts at `0x0100` (256 bytes more), and in `CPC_MODE 2` the
+stack is below it, at `0x0040-0x00FF` (256 bytes more again, below). AMSDOS
 loads it with `RUN"GAME.` on a CPC 464 and a 6128 (checked in Caprice32,
-#367, and again for F3 in #382). `RUN"` loads it from the tape
-too, at `0x0200` and at `0x1200` (map F1), on a CPC 464 without a disc
+#367, and again for F3 in #382, with the code from `0x0200`; from
+`0x0100` on a CPC 464, #456: `C-minimal_jsp_cpc_mode2-cpc464-boot`, and
+through the loading screen stage `C-loadscreen_cpc-cpc464-boot`). `RUN"` loads it from the tape
+too, at `0x0200`, at `0x0100` (#456) and at `0x1200` (map F1), on a CPC 464 without a disc
 drive (checked in Caprice32, #380; tier C keeps
 `C-minimal_jsp-cpc464-boottape`, #437). A game with a loading screen (#381) starts with the
 loading screen stage, loaded at `loadscreen_org` (`0x0040`), which loads
@@ -57,7 +61,8 @@ it tested (`C-minimal_jsp-cpc464-f1`). Its
 numbers are in `etc/rage1-config.yml`, `memory_map.cpc-flat`, except the
 stack top: JSP packs its tables for the built mode, and `Makefile.common`
 takes their start from JSP (`JSP_CPC_DATA_START`, evaluated for the game's
-`CPC_MODE` with the host preprocessor) as the stack top. `Makefile-cpc-flat`
+`CPC_MODE` with the host preprocessor) as the stack top, except in mode 2,
+where `Makefile-cpc-flat` sets it to `low_stack_top` (`0x0100`, #456). `Makefile-cpc-flat`
 passes the code origin and the stack top to z88dk, and checks the link map
 against them (`tools/check-cpc-flat-map.sh`, which reads the stack top as
 `REGISTER_SP` in the map); `make mem` reports it
@@ -77,10 +82,10 @@ with the mask table, at `0xB7CD`):
 0x0000 ┌────────────────────────────────────────────────┐
        │ Z80 RST vectors; 0x0038 = IM1 -> rage1_cpc_isr │      64 bytes
 0x0040 ├────────────────────────────────────────────────┤
-       │ free (unused)                                  │     448 bytes
-0x0200 ├────────────────────────────────────────────────┤  crt_org_code
+       │ free (unused; the stack in mode 2)             │     192 bytes
+0x0100 ├────────────────────────────────────────────────┤  crt_org_code
        │ program: code + rodata + data + bss            │
-       │  ... free ...                                  │  42,236 bytes in all
+       │  ... free ...                                  │  42,492 bytes in all
 0xA6FC ├────────────────────────────────────────────────┤  load_limit
        │  ... stack grows DOWN from 0xB0B3 ...          │   2,487 bytes (stack_size, 256, kept)
 0xB0B3 ├────────────────────────────────────────────────┤  stack top = JSP block start
@@ -97,40 +102,57 @@ with the mask table, at `0xB7CD`):
 | Range           | Contents                                                       |
 |-----------------|----------------------------------------------------------------|
 | `0x0000-0x003F` | Z80 restart/IM1 vectors. `0x0038` = `jp rage1_cpc_isr`.        |
-| `0x0040-0x01FF` | Unused (map F1 leaves `0x0040-0x11FF` unused).                 |
-| `0x0200-…`      | The program, contiguous from `crt_org_code` (`0x1200` in F1).  |
+| `0x0040-0x00FF` | Unused (map F1 leaves `0x0040-0x11FF` unused); in mode 2 the stack (#456). |
+| `0x0100-…`      | The program, contiguous from `crt_org_code` (`0x1200` in F1).  |
 | `…-0xA6FB`      | Free, up to `load_limit`.                                      |
 | `0xA6FC-0xB0B2` | AMSDOS's RAM while loading: only the stack can use it.         |
 | `0xB0B3-0xBFFF` | JSP's tables, packed for Mode 1 (3,917 bytes).                 |
 | `0xC000-0xFFFF` | Screen RAM.                                                    |
 
 The size of each region in every `CPC_MODE`, in bytes (map F3; the RST
-vectors, 64, the unused `0x0040-0x01FF`, 448, and the screen, 16,384, are
-the same in every mode). The program can grow up to `load_limit` or to the
-256 bytes kept for the stack, whichever is lower; "above `load_limit`" is
-the RAM from `load_limit` up to the kept stack, which only the stack can
-use:
+vectors, 64, `0x0040-0x00FF`, 192, unused or the stack, and the screen,
+16,384, are the same in every mode). The program can grow up to
+`load_limit` or to the 256 bytes kept for the stack, whichever is lower,
+and in mode 2 up to JSP's tables; "above `load_limit`" is the RAM from
+`load_limit` up to the kept stack, which only the stack can use. Before
+#456 the program started at `0x0200` (256 bytes less in every mode) and
+the mode 2 stack was the 256 bytes below JSP's tables (512 bytes less in
+mode 2: 42,236 and 40,294):
 
-| `CPC_MODE` | Stack top (JSP's tables) | Program max (from `0x0200`) | Above `load_limit` | Stack kept | JSP's tables |
+| `CPC_MODE` | JSP's tables from | Program max (from `0x0100`) | Above `load_limit` | Stack | JSP's tables |
 |---|---|---|---|---|---|
-| `1_MONO`, `1` | `0xB0B3` | 42,236 (up to `load_limit`) | 2,231 | 256 | 3,917 |
-| `1_IMASK` | `0xAFB3` | 42,236 (up to `load_limit`) | 1,975 | 256 | 4,173 |
-| `0` | `0xB8CD` | 42,236 (up to `load_limit`) | 4,305 | 256 | 1,843 |
-| `0_IMASK` | `0xB7CD` | 42,236 (up to `load_limit`) | 4,049 | 256 | 2,099 |
-| `2` | `0xA066` | 40,294 (up to `0x9F66`) | none | 256 | 8,090 |
+| `1_MONO`, `1` | `0xB0B3` (the stack top) | 42,492 (up to `load_limit`) | 2,231 | 256, below JSP's tables | 3,917 |
+| `1_IMASK` | `0xAFB3` (the stack top) | 42,492 (up to `load_limit`) | 1,975 | 256, below JSP's tables | 4,173 |
+| `0` | `0xB8CD` (the stack top) | 42,492 (up to `load_limit`) | 4,305 | 256, below JSP's tables | 1,843 |
+| `0_IMASK` | `0xB7CD` (the stack top) | 42,492 (up to `load_limit`) | 4,049 | 256, below JSP's tables | 2,099 |
+| `2` | `0xA066` | 40,806 (up to JSP's tables) | none | 192, `0x0040-0x00FF` | 8,090 |
 
 The build fails if the program reaches the 256 bytes kept for the stack, or
 `load_limit` (`0xA6FC`, where the firmware's and AMSDOS's RAM starts), or if
 a JSP table is below the stack top, or the lowest one is above it (map F3:
-the stack starts right below JSP's packed tables, #382). `0xA6FC` was measured in Caprice32 (CPC
+the stack starts right below JSP's packed tables, #382); with the stack
+below the program (mode 2, #456), if the program reaches JSP's tables or
+`load_limit`, or the stack leaves less than its 192 bytes above `0x0040`. `0xA6FC` was measured in Caprice32 (CPC
 464, AMSDOS, #377): `0xA6FC-0xA6FF` hold firmware data (AMSDOS's ROM
 number, 7, at `0xA6FE`), AMSDOS's workspace starts at `0xA700` (the pointer
 at `0xBE7D`), where z88dk's startup reads the drive number right after the
 load, and AMSDOS refuses an image ending at `0xA740` or above (`*** PROGRAM
 LOAD FAILED ***`). In `1_MONO`, `1`, `1_IMASK`, `0` and `0_IMASK` `load_limit` is the bound: the
 program can grow up to it, and the RAM above it is left to the stack. In
-`2` the stack top, `0xA066`, is below `load_limit`: the program can grow up
-to the 256 bytes kept below it, to `0x9F66`. There
+`2` JSP's tables start at `0xA066`, below `load_limit`, and 256 bytes of
+stack below them would take the program's room: so the stack is below the
+program (#456), 192 bytes (`low_stack_size`) down from `0x0100`
+(`low_stack_top`), as on map S, with the same guard word at
+`0x003E-0x003F` (`init_interrupts()` writes it, the 50 Hz tick checks it
+and stops the machine with a red border if the stack has overwritten it),
+and the program can grow up to JSP's tables, to `0xA065`. 192 bytes were
+measured enough on map S (#415, below); the cpc464 mode 2 build has not
+been measured. While the lower ROM is paged in to copy its font,
+`0x0000-0x3FFF` reads the ROM, the stack included: in mode 2
+`gfx_init()` runs the copy from `0xC7D0-0xC7FF`, the 48 screen bytes
+past the 2,000 that its first 2K shows, touches no stack while the ROM
+is in, and clears them after (`engine/src/gfx_jsp.c`); in the other modes it runs the copy
+on the stack, above `0x4000`. There
 is no heap: z88dk's classic CPC startup puts its heap limit
 (`0xA600`) and its floating point accumulator (`0xA680`) at fixed addresses,
 in the program image or JSP's block depending on the mode and the program
@@ -140,15 +162,19 @@ maths library).
 
 Every CPC game has JSP (#405), so every cpc-flat build sets the stack top
 at `REGISTER_SP`; the map check and `make mem` fail on a map without it.
+A stack top at or below the code origin is the stack below the program
+(mode 2); the map check and `make mem` then take JSP's tables from
+`_jsp_btt`.
 
 ### Where each value comes from
 
 | Value | Source |
 |---|---|
-| Code origin `0x0200` (F3, as in F2) | `memory_map.cpc-flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0040` (`CPC_CRT_ORG_CODE_MIN`), or one that is not a number: the program would overwrite the RST vectors and the jump at `0x0038` (#393) |
+| Code origin `0x0100` (F3; `0x0200` in F2 and before #456) | `memory_map.cpc-flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0040` (`CPC_CRT_ORG_CODE_MIN`), or one that is not a number: the program would overwrite the RST vectors and the jump at `0x0038` (#393) |
 | Stack kept for the program, 256 bytes | `memory_map.cpc-flat.stack_size` |
+| Mode 2: the stack top `0x0100`, 192 bytes, the guard word at `0x003E` | `memory_map.cpc-flat.low_stack_top` and `low_stack_size`; `Makefile-cpc-flat` uses them when the `stack_size` bytes below JSP's tables would reach below `load_limit` (`CPC_STACK_TOP`, passed to z88dk as `REGISTER_SP` by `Makefile.common`), and passes the guard word's address, two bytes below the stack, as `CPC_STACK_GUARD_ADDRESS` (#456) |
 | `load_limit` `0xA6FC` | `memory_map.cpc-flat.load_limit` (measured in Caprice32, #377) |
-| Stack top `0xB0B3` (`1_MONO` and `1`), `0xAFB3` (`1_IMASK`), `0xA066` (`2`), `0xB8CD` (`0`), `0xB7CD` (`0_IMASK`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |
+| Stack top `0xB0B3` (`1_MONO` and `1`), `0xAFB3` (`1_IMASK`), `0xB8CD` (`0`), `0xB7CD` (`0_IMASK`); JSP's tables from `0xA066` in `2` | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` and passed to z88dk as `REGISTER_SP` |
 | JSP's tables | `JSP_CPC_*_ADDR` in `external/jsp/include/jsp_config.h`; their addresses are `_jsp_btt`, `_jsp_ftt`, `_jsp_dtt`, `_jsp_rottbl` in `main.map` |
 | `jp rage1_cpc_isr` at `0x0038` | written by `init_interrupts()` (`engine/src/interrupts.c`); `CRT_DISABLE_FIRMWARE_ISR` in `zpragma-cpc-flat.inc` keeps the firmware's handler out |
 | Screen at `0xC000` | fixed in JSP's CPC code (`external/jsp/lib/cpc`) |
@@ -157,8 +183,9 @@ at `REGISTER_SP`; the map check and `make mem` fail on a map without it.
 
 `make build ... CPC_CRT_ORG_CODE=0x1200` builds map F1: the same map with
 the program from `0x1200`, z88dk's default origin. Everything else is the
-same, JSP's packed tables included, and the program has 4,096 bytes less
-room below `load_limit`. F3 is the default (decision D25 made F2, the code
+same, JSP's packed tables included, and the program has 4,352 bytes less
+room below `load_limit` (4,096 before #456, with F3 from `0x0200`); in mode
+2 F1 keeps the stack below the program, at `0x0040-0x00FF`, as F3. F3 is the default (decision D25 made F2, the code
 origin, the default; since JSP v0.4.0 its tables are packed, which makes it
 F3); F1 stays selectable, and tier C keeps it tested
 (`C-minimal_jsp-cpc464-f1`).
@@ -184,54 +211,86 @@ the stack (`noload`, 2,231 bytes in `1_MONO` and `1`, 1,975 in `1_IMASK`)
 can hold only the stack. The cpc464 build of `default_jsp` fits only in
 map F3.
 
+These figures were taken with F3's code from `0x0200` (#382). Since #456
+F3's code starts at `0x0100`: 256 bytes more for the program than in this
+table in every mode (512 in mode 2, its stack below the program), and
+4,352 more than F1.
+
 ### Reading `make mem` and the section check
 
 After a CPC 464 build, `make mem` runs `tools/mem-summary-cpc464.sh`
 (chosen by `BUILD_FEATURE_PLATFORM_CPC464` in `features.h`), which reads
-`main.map` and `memory_map.cpc-flat`. For `games/minimal_jsp_cpc_mode1`:
+`main.map` and `memory_map.cpc-flat`. For `games/minimal_jsp_cpc_mode1`
+(#456, JSP v0.4.4):
 
 ```
     MEMORY USAGE REPORT (CPC 464)
 
 64K RAM, map F3
   SECTION       START  END     SIZE
-  startup       $0200  $04a5    678
-  code          $04a6  $459a  16629
-  data          $459b  $54ec   3922
-  bss           $54ed  $5fb0   2756
-  free          $5fb1  $a6fb  18251
+  startup       $0100  $03a5    678
+  code          $03a6  $4424  16511
+  data          $4425  $5376   3922
+  bss           $5377  $5e45   2767
+  free          $5e46  $a6fb  18614
   noload        $a6fc  $afb2   2231
   stack         $afb3  $b0b2    256
   jspdata       $b0b3  $bfff   3917
 
-  PROGRAM (loaded image)      23985
-  FREE                        18251
+  PROGRAM (loaded image)      23878
+  FREE                        18614
 ```
 
-- The first line names the map from the program's start: `F3` (`0x0200`),
+and for `games/minimal_jsp_cpc_mode2`, with the stack below the program:
+
+```
+    MEMORY USAGE REPORT (CPC 464)
+
+64K RAM, map F3
+  SECTION       START  END     SIZE
+  stack         $0040  $00ff    192
+  startup       $0100  $03a5    678
+  code          $03a6  $4455  16560
+  data          $4456  $4d58   2307
+  bss           $4d59  $55a5   2125
+  free          $55a6  $a065  19136
+  jspdata       $a066  $bfff   8090
+
+  PROGRAM (loaded image)      21670
+  FREE                        19136
+```
+
+- The first line names the map from the program's start: `F3` (`0x0100`),
   `F1` (`0x1200`), or F1 with another origin.
 - `startup`, `code`, `data` and `bss` are the program image AMSDOS loads
   (`__head` to `__BSS_END_tail`); the BSS is in the image.
 - `free` is the room the program can still grow into, up to `load_limit` or
-  to the 256 bytes kept for the stack, whichever is lower. `FREE` repeats
-  it.
+  to the 256 bytes kept for the stack, whichever is lower (in mode 2 up to
+  `load_limit` or JSP's tables). `FREE` repeats it.
 - `noload` is the RAM from `load_limit` to the kept stack: the firmware's
   and AMSDOS's RAM while the game loads, so only the stack can use it.
-- `stack` is the 256 bytes kept below the stack top; `jspdata` is JSP's
-  tables, from the stack top to `0xBFFF`.
+- `stack` is the 256 bytes kept below the stack top, or in mode 2 the 192
+  bytes below `0x0100`, first; `jspdata` is JSP's tables, from `_jsp_btt`
+  (the stack top but in mode 2) to `0xBFFF`.
 
 The section check runs at the end of every CPC 464 build
 (`section-check-cpc` in `Makefile-cpc-flat`, `tools/check-cpc-flat-map.sh`).
 It passes with one line:
 
 ```
-  OK: program $0200-$5E96, 18533 bytes free below $A6FC (load_limit $A6FC; stack $B0B3 down, 256 bytes kept)
+  OK: program $0100-$5E45, 18614 bytes free below $A6FC (load_limit $A6FC; stack $B0B3 down, 256 bytes kept)
 ```
+
+(`games/minimal_jsp_cpc_mode1`; `minimal_jsp_cpc_mode2`: `OK: program
+$0100-$55A5, 19136 bytes free below $A066 (load_limit $A6FC; stack $0100
+down, 192 bytes kept)`)
 
 and fails the build with an `ERROR:` line for each broken rule: the
 program does not start at the code origin, ends past `load_limit`, ends
 inside the 256 bytes kept for the stack, a JSP table lies below the stack
-top, or the stack top is below JSP's tables (map F3, #382).
+top, or the stack top is below JSP's tables (map F3, #382); with the stack
+below the program (mode 2, #456), the program ends inside JSP's tables or
+the stack leaves less than its 192 bytes above `0x0040`.
 
 ---
 
