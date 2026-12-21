@@ -17,10 +17,10 @@
 # stack top: every CPC game has JSP (#405).  The lowest of them must be at
 # the stack top: JSP's block, packed for the mode, starts there, and the
 # stack grows down right below it (map F3, #382).  A stack top at or below
-# crt_org_code is the stack below the program (mode 2, #456): it must leave
-# low_stack_size bytes above 0x0040 (the IM 1 jump at 0x0038 and the
-# stack's guard word just below it), and the program must end at or below
-# JSP's tables instead.  Exits 1 on any failure.
+# crt_org_code is the stack below the program (#456; every cpc-flat build
+# since #459): it must leave low_stack_size bytes above 0x0040 (the IM 1
+# jump at 0x0038 and the stack's guard word just below it), and the program
+# must end at or below JSP's tables instead.  Exits 1 on any failure.
 
 set -uo pipefail
 

@@ -38,10 +38,10 @@ ZPRAGMA_INC		= zpragma-cpc-flat.inc
 # T2-1: CPC z88dk target
 ZCC_TARGET		= +cpc
 
-# The memory map (F3, #382: F2, #367, with JSP's packed tables; F1, #340): etc/rage1-config.yml, memory_map.cpc-flat.  The
-# stack starts where JSP's tables do (external/jsp/doc/CPC-USAGE.md §4, §8):
-# JSP v0.4.0 packs them for the built mode, and Makefile.common sets
-# JSP_REGISTER_SP to their start for the game's CPC_MODE (#369, #374)
+# The memory map (F3, #382: F2, #367, with JSP's packed tables; F1, #340): etc/rage1-config.yml, memory_map.cpc-flat.
+# JSP v0.4.0 packs its tables for the built mode, and Makefile.common
+# computes their start for the game's CPC_MODE (#369, #374); the stack is
+# below the program (#456, #459, CPC_STACK_TOP below)
 MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc-flat"}{$$ARGV[0]} // die "memory_map.cpc-flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
 # The code origin is crt_org_code (map F3, 0x0100, #367, #382, #456) unless the make
 # command line gives CPC_CRT_ORG_CODE: CPC_CRT_ORG_CODE=0x1200 builds map F1
@@ -58,13 +58,15 @@ MM_LOADSCREEN_ORG	:= $(shell $(MM_CPC_FLAT) loadscreen_org)
 MM_LOW_STACK_TOP	:= $(shell $(MM_CPC_FLAT) low_stack_top)
 MM_LOW_STACK_SIZE	:= $(shell $(MM_CPC_FLAT) low_stack_size)
 
-# The stack below the program (#456): when the stack_size bytes below JSP's
-# tables would reach below load_limit (mode 2), the stack top is
-# low_stack_top instead, and the stack low_stack_size bytes down from it.
-# Makefile.common passes CPC_STACK_TOP to z88dk as REGISTER_SP, and expands
-# it (a recursive variable) right after it computes JSP_CPC_DATA_START,
-# their start for the game's CPC_MODE; empty: the stack top is that start
-CPC_STACK_TOP		= $(if $(shell [ $$(( $(JSP_CPC_DATA_START) - $(MM_STACK_SIZE) )) -lt $$(( $(MM_LOAD_LIMIT) )) ] 2>/dev/null && echo low),$(MM_LOW_STACK_TOP))
+# The stack below the program, in every CPC_MODE: low_stack_size bytes down
+# from low_stack_top, at 0x0040-0x00FF.  Mode 2 needs it (#456: JSP's tables
+# start below load_limit, and 256 bytes of stack below them would take the
+# program's room).  In the other modes the 256 bytes below JSP's tables
+# are above load_limit, where only the bss can go since #457: with the
+# stack out of them, a game whose bss is larger than the RAM above
+# load_limit gains them (#459), and one whose bss fits there loses
+# nothing.  Makefile.common passes CPC_STACK_TOP to z88dk as REGISTER_SP
+CPC_STACK_TOP		= $(MM_LOW_STACK_TOP)
 
 # CPC-flat builds produce a single memory image; no TAP/bank list.
 CPC_NAME		= game
@@ -74,12 +76,10 @@ CDT_FILE		= $(CPC_NAME).cdt
 
 -include Makefile.common
 
-CPC_STACK_TOP		:= $(CPC_STACK_TOP)
 # The low stack's guard word (#456, as on cpc-banked, #415): the two bytes
 # below it, which init_interrupts() writes and every 50 Hz tick checks
-# (engine/src/interrupts.c); gfx_jsp.c copies the font without the stack
-# when it is defined
-CPC_STACK_GUARD_CFLAGS	= $(if $(CPC_STACK_TOP),-DCPC_STACK_GUARD_ADDRESS=$(shell printf '0x%04X' $$(( $(MM_LOW_STACK_TOP) - $(MM_LOW_STACK_SIZE) - 2 ))))
+# (engine/src/interrupts.c)
+CPC_STACK_GUARD_CFLAGS	= -DCPC_STACK_GUARD_ADDRESS=$(shell printf '0x%04X' $$(( $(MM_LOW_STACK_TOP) - $(MM_LOW_STACK_SIZE) - 2 )))
 
 # ---- Override Makefile.common vars that don't apply to CPC-flat ----
 # On CPC-flat there are no banking, datasets or codesets.  SUBs (#364): the

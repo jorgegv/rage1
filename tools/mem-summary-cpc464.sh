@@ -12,8 +12,8 @@
 # the stack, which the program cannot reach because its image would pass
 # load_limit, the stack down from REGISTER_SP (main.map), JSP's tables from
 # REGISTER_SP to 0xBFFF, the screen at 0xC000.  With REGISTER_SP at or
-# below the program (mode 2, #456) the stack is low_stack_size bytes below
-# it, under the program, and the bss can grow up to JSP's tables
+# below the program (#456; every cpc-flat build since #459) the stack is
+# low_stack_size bytes below it, under the program, and the bss can grow up to JSP's tables
 # (_jsp_btt, their start).  Every CPC game has JSP (#405).
 
 MAIN_MAP=main.map

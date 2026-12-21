@@ -16,10 +16,9 @@
 #   -ok       0x0040 and 0x1200 (map F1): exits 0, the check runs with it
 #   -default  no CPC_CRT_ORG_CODE: exits 0 with the configured 0x0100 (F3,
 #             #456)
-#   -stack    the stack top (REGISTER_SP) and the guard word (#456): in
-#             CPC_MODE 2 the stack is below the program, from 0x0100, with
-#             its guard word at 0x003E; in 1_MONO and 0 below JSP's tables
-#             (0xB0B3, 0xB8CD), with no guard word
+#   -stack    the stack top (REGISTER_SP) and the guard word: in every
+#             CPC_MODE (2, #456; 1_MONO, 1_IMASK and 0, #459) the stack is
+#             below the program, from 0x0100, with its guard word at 0x003E
 #   -gfx      a game without GFX_BACKEND builds with JSP, the default of
 #             every CPC game (#403, #405), whatever features.h says (before
 #             #405 the build took the backend from features.h)
@@ -78,8 +77,7 @@ foreach my $org ( qw( 0x0040 0x1200 ) ) {
     like( $out, qr{check-cpc-flat-map\.sh main\.map 0x0100 }, 'T-make-06-default: the check runs with 0x0100' ) or diag( $out );
 }
 
-foreach my $m ( [ '2', 'REGISTER_SP=0x0100', 'guard=-DCPC_STACK_GUARD_ADDRESS=0x003E' ],
-                [ '1_MONO', 'REGISTER_SP=0xB0B3', 'guard=' ], [ '0', 'REGISTER_SP=0xB8CD', 'guard=' ] ) {
+foreach my $m ( map { [ $_, 'REGISTER_SP=0x0100', 'guard=-DCPC_STACK_GUARD_ADDRESS=0x003E' ] } qw( 2 1_MONO 1_IMASK 0 ) ) {
     my ( $mode, $sp, $guard ) = @$m;
     open( my $fh, '>', "$tmp/build/generated/features.h" ) or die "features.h: $!\n";
     print $fh "#define BUILD_FEATURE_CPC_MODE_$mode\n#define BUILD_FEATURE_GFX_BACKEND_JSP\n";

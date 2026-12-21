@@ -195,8 +195,8 @@ extern uint8_t isr_busy;                // 1-bit 50 Hz-body reentrancy guard
 extern void rage1_cpc_isr( void );
 
 #ifdef CPC_STACK_GUARD_ADDRESS
-// The stack guard (#415).  On map S, and on cpc464 in mode 2 (#456), the
-// stack is at 0x0040-0x00FF (memory_map.cpc-banked and cpc-flat in
+// The stack guard (#415).  On map S, and on cpc464 (mode 2, #456; every
+// mode, #459), the stack is at 0x0040-0x00FF (memory_map.cpc-banked and cpc-flat in
 // etc/rage1-config.yml), right above the IM 1 jump at 0x0038-0x003A.  The
 // two bytes below it, at CPC_STACK_GUARD_ADDRESS (Makefile-cpc-banked,
 // Makefile-cpc-flat), hold a guard word: init_interrupts() writes it and
