@@ -148,11 +148,18 @@ void rt_hash( const char *case_id, uint32_t hash ) {
 }
 #endif
 
+// each marker stores its own value, so that it is not empty: z88dk 2.5's
+// zsdcc compiles an empty function as an alias of the library's l_ret
+// (`defc _rt_done = l_ret`), shared with every other empty function, and
+// the script's `on execute @rt_done` would fire on any of them (#271)
+volatile uint8_t rt_last;
+
 void rt_mark( uint8_t n ) __z88dk_fastcall {
-    (void) n;
+    rt_last = n;
 }
 
 void rt_done( void ) {
+    rt_last = 0xFF;
 #ifdef __CPC__
     // "END" tells the runner that the program got here; ticks_exit is where
     // z88dk-ticks stops (tests/lib/cpc/ticks_crt0.asm)

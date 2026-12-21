@@ -49,8 +49,8 @@ void rt_event( uint8_t code, uint8_t arg );
 void rt_hash( const char *case_id, uint32_t hash );
 #endif
 
-// empty and never inlined: sync points for the JNEXT script
-// (on execute @rt_mark when L == n ... / on execute @rt_done ...)
+// never inlined, and not empty (rt.c, #271): sync points for the JNEXT
+// script (on execute @rt_mark when L == n ... / on execute @rt_done ...)
 void rt_mark( uint8_t n ) __z88dk_fastcall;
 void rt_done( void );
 
