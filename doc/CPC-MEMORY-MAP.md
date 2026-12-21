@@ -240,6 +240,36 @@ as on ZX 128K). The values come from `memory_map.cpc-banked` and
 | `0x4000-0x7FFF` | the screen (CRTC R12 = `0x10`, R13 = 0), and the window (`swap_window`) where banks RAM4-7 are paged in, Gate Array configurations `0xC4-0xC7` |
 | `0x8000-0xFFFF` | the program from `crt_org_code`: code, data, bss |
 
+The map as a diagram, in `CPC_MODE` `1_MONO` and `1` (JSP's tables for the
+other modes start lower, as listed in the table above):
+
+```
+0x0000 ┌────────────────────────────────────────────────┐
+       │ Z80 RST vectors; 0x0038 = IM1 -> rage1_cpc_isr │
+       │ 0x003E-0x003F: the stack's guard word          │
+0x0040 ├────────────────────────────────────────────────┤
+       │ stack, grows DOWN from 0x0100                  │  stack_size (192)
+0x0100 ├────────────────────────────────────────────────┤  stack_top = banked_dataset_base
+       │ DSBUF: datasets decompress here                │
+       │   (as big as the largest dataset)              │
+       │  ... free ...                                  │
+0x30B3 ├────────────────────────────────────────────────┤  JSP_CPC_DATA_START
+       │ JSP tables (include/jsp_config.h):             │
+       │   BTT    0x30B3-0x3882                         │
+       │   FTT    0x3883-0x38FF                         │
+       │   DTT    0x3983-0x39FF                         │
+       │   ROTTBL 0x3A00-0x3FFF                         │
+0x4000 ├────────────────────────────────────────────────┤  swap_window = JSP_CPC_SCREEN_BASE
+       │ SCREEN RAM (CRTC R12 = 0x10), base RAM         │
+       │   or, paged in (GA 0xC4-0xC7, no drawing):     │
+       │   RAM4: engine banked code, then datasets      │
+       │   RAM5-RAM7: datasets / codesets               │
+0x8000 ├────────────────────────────────────────────────┤  crt_org_code
+       │ program: code + rodata + data + bss            │
+       │  ... free ...                                  │
+0xFFFF └────────────────────────────────────────────────┘
+```
+
 The stack was below JSP's tables, 256 bytes kept, until #415 moved it into
 the 192 bytes below the dataset buffer, which nothing used. Measured in
 Caprice32 (#415), with the stack pre-filled and read from the snapshots of

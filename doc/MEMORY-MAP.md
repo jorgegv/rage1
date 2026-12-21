@@ -17,6 +17,65 @@ D1D4-D1EC: <free memory>         (   25 BYTES)
 D1ED-FFFF: SP1 LIBRARY DATA      (11795 BYTES)
 ```
 
+The same map as a diagram (48K, SP1):
+
+```
+0x0000 ┌──────────────────────────────────────────┐
+       │ ROM                                      │  16,384 bytes
+0x4000 ├──────────────────────────────────────────┤
+       │ SCREEN$                                  │   6,912 bytes
+0x5B00 ├──────────────────────────────────────────┤
+       │ BASIC loader (ASM loader at 0x5E00)      │   1,024 bytes
+0x5F00 ├──────────────────────────────────────────┤  CRT_ORG_CODE
+       │ C program: code, data, bss + heap        │
+       │  ... free ...                            │  28,928 bytes in all
+0xD000 ├──────────────────────────────────────────┤
+       │ IM 2 vector table (257 x 0xD1)           │     257 bytes
+0xD101 ├──────────────────────────────────────────┤
+       │ stack, grows DOWN from 0xD1D1            │     208 bytes
+0xD1D1 ├──────────────────────────────────────────┤  REGISTER_SP
+       │ jp <isr>                                 │       3 bytes
+0xD1D4 ├──────────────────────────────────────────┤
+       │ free                                     │      25 bytes
+0xD1ED ├──────────────────────────────────────────┤
+       │ SP1 library data                         │  11,795 bytes
+0xFFFF └──────────────────────────────────────────┘
+```
+
+With the JSP sprite library (`zpragma-zx48-jsp.inc`, `engine/src/interrupts.c`),
+the program starts at the same address, the vector table, the stack and the
+ISR jump move up to `0xE000`-`0xE1E3`, and JSP's tables take the top of the
+RAM, `0xE840`-`0xFFFF` (JSP's default `JSPDATA_SLOT3` layout,
+`external/jsp/lib/jsp_data.c`). The diagram (48K, JSP):
+
+```
+0x0000 ┌──────────────────────────────────────────┐
+       │ ROM                                      │  16,384 bytes
+0x4000 ├──────────────────────────────────────────┤
+       │ SCREEN$                                  │   6,912 bytes
+0x5B00 ├──────────────────────────────────────────┤
+       │ BASIC loader (ASM loader at 0x5E00)      │   1,024 bytes
+0x5F00 ├──────────────────────────────────────────┤  CRT_ORG_CODE
+       │ C program: code, data, bss + heap        │
+       │  ... free ...                            │  33,024 bytes in all
+0xE000 ├──────────────────────────────────────────┤
+       │ IM 2 vector table (257 x 0xE1)           │     257 bytes
+0xE101 ├──────────────────────────────────────────┤
+       │ stack, grows DOWN from 0xE1E1            │     224 bytes (208 kept)
+0xE1E1 ├──────────────────────────────────────────┤  REGISTER_SP
+       │ jp <isr>                                 │       3 bytes
+0xE1E4 ├──────────────────────────────────────────┤
+       │ free                                     │   1,628 bytes
+0xE840 ├──────────────────────────────────────────┤
+       │ JSP tables:                              │   6,080 bytes
+       │   BAT    0xE840-0xEB3F  (attributes)     │
+       │   FTT    0xEB40-0xEB9F  (foreground)     │
+       │   DTT    0xEBA0-0xEBFF  (dirty tiles)    │
+       │   BTT    0xEC00-0xF1FF  (background)     │
+       │   ROTTBL 0xF200-0xFFFF  (rotations)      │
+0xFFFF └──────────────────────────────────────────┘
+```
+
 For 128K mode games, the base memory map is as follows:
 
 ```
@@ -29,6 +88,77 @@ For 128K mode games, the base memory map is as follows:
 8184-D1EC: C PROGRAM CODE        (20585 BYTES)
 D1ED-FFFF: SP1 LIBRARY DATA      (11795 BYTES)
 ```
+
+The same map as a diagram (128K, SP1), with the RAM bank in each 16K slot:
+
+```
+0x0000 ┌──────────────────────────────────────────┐
+       │ ROM (the 48K ROM)                        │  16,384 bytes
+0x4000 ├──────────────────────────────────────────┤  bank 5
+       │ SCREEN$                                  │   6,912 bytes
+0x5B00 ├──────────────────────────────────────────┤
+       │ lowmem buffer: datasets decompress here  │
+       │   (from 0x5B00, BANKED_DATASET_BASE)     │
+       │ heap, at the top, up to 0x7FFF           │   9,472 bytes in all
+0x8000 ├──────────────────────────────────────────┤  bank 2
+       │ IM 2 vector table (257 x 0x81)           │     257 bytes
+0x8101 ├──────────────────────────────────────────┤
+       │ stack, grows DOWN from 0x8181            │     128 bytes
+0x8181 ├──────────────────────────────────────────┤  REGISTER_SP
+       │ jp <isr>                                 │       3 bytes
+0x8184 ├──────────────────────────────────────────┤  CRT_ORG_CODE
+       │ C program: code, data, bss               │
+       │  ... free ...                            │  20,585 bytes in all
+0xC000 ├ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┤  bank 0 (swap window)
+       │  ... C program, continued ...            │
+0xD1ED ├──────────────────────────────────────────┤
+       │ SP1 library data                         │  11,795 bytes
+0xFFFF └──────────────────────────────────────────┘
+
+0xC000-0xFFFF while another bank is paged in (bank 0 hidden, so no drawing):
+       ┌──────────────────────────────────────────┐
+       │ bank 4: RAGE1 banked code                │
+       │ bank 6: CODESET 0                        │
+       │ banks 1, 3, 7 (then 6, 4): DATASETs      │
+       └──────────────────────────────────────────┘
+```
+
+With JSP, the 128K map is the same up to the program: the vector table, the
+stack and the ISR jump stay at `0x8000`-`0x8183`, and JSP's tables
+(`JSPDATA_SLOT3`) are at `0xE840`-`0xFFFF`, in bank 0, where SP1's data is in
+an SP1 game. The diagram (128K, JSP):
+
+```
+0x0000 ┌──────────────────────────────────────────┐
+       │ ROM (the 48K ROM)                        │  16,384 bytes
+0x4000 ├──────────────────────────────────────────┤  bank 5
+       │ SCREEN$                                  │   6,912 bytes
+0x5B00 ├──────────────────────────────────────────┤
+       │ lowmem buffer: datasets decompress here  │
+       │   (from 0x5B00, BANKED_DATASET_BASE)     │
+       │ heap, at the top, up to 0x7FFF           │   9,472 bytes in all
+0x8000 ├──────────────────────────────────────────┤  bank 2
+       │ IM 2 vector table (257 x 0x81)           │     257 bytes
+0x8101 ├──────────────────────────────────────────┤
+       │ stack, grows DOWN from 0x8181            │     128 bytes
+0x8181 ├──────────────────────────────────────────┤  REGISTER_SP
+       │ jp <isr>                                 │       3 bytes
+0x8184 ├──────────────────────────────────────────┤  CRT_ORG_CODE
+       │ C program: code, data, bss               │
+       │  ... free ...                            │  26,300 bytes in all
+0xC000 ├ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┤  bank 0 (swap window)
+       │  ... C program, continued ...            │
+0xE840 ├──────────────────────────────────────────┤
+       │ JSP tables:                              │   6,080 bytes
+       │   BAT    0xE840-0xEB3F  (attributes)     │
+       │   FTT    0xEB40-0xEB9F  (foreground)     │
+       │   DTT    0xEBA0-0xEBFF  (dirty tiles)    │
+       │   BTT    0xEC00-0xF1FF  (background)     │
+       │   ROTTBL 0xF200-0xFFFF  (rotations)      │
+0xFFFF └──────────────────────────────────────────┘
+```
+
+The banks paged in at `0xC000` are the same as with SP1 (above).
 
 In 128K mode, the additional banks are mapped into $C000 address range in
 the usual way.  Also, the ROM page mapped at address $0000 is the 48K ROM,
