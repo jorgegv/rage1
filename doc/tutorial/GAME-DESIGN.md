@@ -25,9 +25,9 @@ teaching: each chapter adds one engine feature to it.
 ## Goals
 
 - Find the three toys: the ball, the truck and the shovel.
-- Carry each toy back to the bedroom and leave it on its place on the
-  shelf: walking over the place with the toy in the inventory leaves it
-  there.
+- Carry each toy back to the bedroom and leave it in its place, a dotted
+  outline of the toy on the bedroom floor: walking over the outline with
+  the toy in the inventory leaves it there.
 - When the three toys are in their places, the game is won.
 - Touching a ghost or a bee costs a life.  Marcos has 3 lives: losing them
   all ends the game.
@@ -99,8 +99,9 @@ Elements:
   Marcos carry at least N toys?), and an action, `show_message` (a message
   in the box between the lives and the inventory).  Two rules use them:
   coming into the bedroom with the three toys at once gives an extra life
-  and a message; and the first door Marcos goes through after the first
-  minute of the game (game time) shows his mother's call to hurry up.
+  and a message, once per game (a user flag); and the first door Marcos
+  goes through after the first minute of the game (game time) shows his
+  mother's call to hurry up.
 - Sound: beeper effects for the game events and for leaving a toy; on 128K,
   AY music and an AY effect.
 
@@ -133,13 +134,13 @@ repository has only the final state.
 | 8 | Enemies | ghosts and bees with their movement and animation sequences; the hero's bullet | `png/sprite.png`, `png/sprites-enemigos.png`, `sprites/Ghost.gdata`, `sprites/Bee.gdata`, `sprites/Bubble.gdata`, `heroes/Marcos.gdata` (`BULLET`), `ENEMY` lines in `map/*.gdata` |
 | 9 | Items | the three toys as inventory items, the inventory area | `btiles/Toys.gdata`, `ITEM` lines in `map/*.gdata`, `Game.gdata` (`INVENTORY_AREA`) |
 | 10 | Rules | the toy places (hotzone + decoration + obstacle that change state), leaving a toy, counting the toys with a flow variable, the end of the game | `map/Bedroom.gdata`, `flow/Bedroom.gdata` |
-| 11 | Game functions | menu, intro, game end and game over screens in C; the games-played counter (`USER_GAME_INIT`, `CUSTOM_STATE_DATA`); custom functions called from rules: the check `toys_carried` (`CHECK CALL_CUSTOM_FUNCTION`) and the action `show_message` (`DO CALL_CUSTOM_FUNCTION`), in the three-toys bonus rule and in the timed rule (`GAME_TIME_MORE_THAN`, once, with a user flag) | `Game.gdata` (`GAME_FUNCTION`), `game_src/game_functions.c`, `game_src/codeset_0/stats.c`, `game_src/custom_functions.c`, `flow/*.gdata` (the last rules of each file) |
-| 12 | Sound effects | beeper effects for the game events, and one played by a rule | `Game.gdata` (`SOUND`), `PLAY_SOUND` in `flow/Bedroom.gdata` |
-| 13 | 128K | building for the 128K with `make build PLATFORM=zx128`; the `zx128/` subtree; every screen needs a dataset | `zx128/game_data/patches/map/datasets.gdata` |
+| 11 | Game functions | menu, intro, game end and game over screens in C; the games-played counter (`USER_GAME_INIT`, `CUSTOM_STATE_DATA`); custom functions called from rules: the check `toys_carried` (`CHECK CALL_CUSTOM_FUNCTION`) and the action `show_message` (`DO CALL_CUSTOM_FUNCTION`), in the three-toys bonus rule and in the timed rule (`GAME_TIME_MORE_THAN`), each once per game with a user flag | `Game.gdata` (`GAME_FUNCTION`), `game_src/game_functions.c`, `game_src/codeset_0/stats.c`, `game_src/custom_functions.c`, `flow/*.gdata` (the last rules of each file) |
+| 12 | Sound effects | beeper effects (`SOUND`) played by `__EVENTS__` rules on the game events (the engine does not play them by itself), by a rule when a toy is left, and by the menu, game end and game over screens (`audio_sfx_play()`) | `Game.gdata` (`SOUND`), `flow/Events.gdata`, `PLAY_SOUND` in `flow/Bedroom.gdata`, `game_src/game_functions.c` |
+| 13 | 128K | building for the 128K with `make build target_game=games/tutorial PLATFORM=zx128`; the `zx128/` subtree; every screen needs a dataset | `zx128/game_data/patches/map/datasets.gdata` |
 | 14 | Music | an Arkos Tracker 2 song played during the game, an AY sound effects table and a rule that plays one effect | `zx128/game_data/music/`, `zx128/game_data/patches/game_config/zx128.gdata` (`TRACKER*`), `zx128/game_data/flow/Music.gdata` |
 | 15 | Datasets | the screens split into two datasets: `Bedroom` and `Hallway` in dataset 0, `LivingRoom` and `Garden` in dataset 1 | `zx128/game_data/patches/map/datasets.gdata` |
 | 16 | Codesets | the games-played counter runs from codeset 0 in a memory bank: what a codeset function can and cannot do | `game_src/codeset_0/stats.c`, its `GAME_FUNCTION ... CODESET=0` line |
-| 17 | Porting to the CPC | building for the Amstrad CPC 464 with `make build PLATFORM=cpc464`; the `cpc464/` subtree; the CPC video mode and colours: the palette datagen picks loses the red of the walls, so the game gives its own (`CPC_PALETTE`) | `cpc464/game_data/patches/game_config/cpc464.gdata` |
+| 17 | Porting to the CPC | building for the Amstrad CPC 464 with `make build target_game=games/tutorial PLATFORM=cpc464`; the `cpc464/` subtree; the CPC video mode and colours: the palette datagen picks loses the red of the walls, so the game gives its own (`CPC_PALETTE`) | `cpc464/game_data/patches/game_config/cpc464.gdata` |
 
 ## Decisions
 
@@ -185,8 +186,9 @@ repository has only the final state.
   `ITEM_GRABBED` sound.
 - **CPC 464, not CPC 6128.**  The CPC 464 build has no memory banks, so the
   48K game needs only a few CPC settings; a CPC 6128 build would also need
-  the datasets of the 128K stage again, in its own subtree.  The CPC 464
-  build also runs on a CPC 6128.
+  the datasets of the 128K stage again, in its own subtree.  (RAGE1 says a
+  CPC 464 build also boots on a CPC 6128; the tests run this game on a CPC
+  464 only.)
 - **Graphics are PNG.**  Famargon drew some graphics as text (`PIXELS` and
   `MASK` lines); the tutorial game has them in `house.png` instead.  The
   chapters may show the text way with a short example, but it is much
