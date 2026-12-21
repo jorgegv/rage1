@@ -519,6 +519,7 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [x] 7.6a JSP enhancements from the 7.0 report, released as JSP v0.4.4: bulk rect/row path for screen enter (jorgegv/jsp#33, J1), redraw internals visible to profilers (jorgegv/jsp#34, J2), faster CPC IMASK kernels (jorgegv/jsp#35, J3) (owner, 2026-12-20, D28; done: JSP main 09eda67 = v0.4.4, merges 39b24b0 #33, 66b741f #34, 09eda67 #35)
 - [x] 7.7 Move to JSP v0.4.4; optimisation log; performance budgets re-recorded (#450; done: `external/jsp` at v0.4.4 09eda67, `profile.pl` books JSP's `smc_user` internals under their own names, tier P budgets re-recorded, log below)
 - [x] 7.8 Follow-up (found by 3.6): CPC text costs about 1.9 ms per character; profile and fix the CPC text path (#379); in progress during phase 4 (owner, 2026-12-17: visible in default_jsp); done: JSP pin moved to v0.4.1 (jorgegv/jsp#30, shift-add row index), CPC screen entry −21.5%, merged ce771d8b
+- [x] 7.9 Follow-up (found by the epic's final suite in the CI image): test-full tier C had no `CAP32DIR/rom`, so the TEXT checks of #447 failed (#452; done: merged a8bf6e4e)
 
 #### Phase 7 optimisation log (#450)
 
@@ -554,7 +555,7 @@ Gains:
 - 7.2: −4.5% per update on ZX, −3.0 to −3.4% on CPC.
 - v0.4.4:
   - J3: another −1.5 to −1.8% per update on CPC.
-  - J1: screen enters 43-74% shorter on every JSP game, the biggest visible change.
+  - J1: screen enters 42-74% shorter on every JSP game, the biggest visible change.
 
 Sizes (`make mem`, program bytes, after #449 → after v0.4.4):
 
