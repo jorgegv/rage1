@@ -429,10 +429,13 @@ show:
 JNEXT		?= jnext
 JNEXT_SD_CARD	?=
 
-# FUSE machine of the last build: the BUILD_FEATURE_ZX_TARGET_48/128 that
-# datagen wrote to features.h (it follows build48/build128 too); none on CPC.
+# ZX machine of the last build (48 or 128): the BUILD_FEATURE_ZX_TARGET_48/128
+# that datagen wrote to features.h (it follows build48/build128 too); empty on CPC
+_BUILT_ZX_TARGET	= $(patsubst BUILD_FEATURE_ZX_TARGET_%,%,$(shell grep -m1 -ow 'BUILD_FEATURE_ZX_TARGET_\(48\|128\)' $(GENERATED_DIR)/features.h 2>/dev/null))
+
+# FUSE machine of the last build; none on CPC.
 # Makefile-zx48 / Makefile-zx128 set their own (make -f Makefile-zx48 run)
-FUSE_RUN_OPTS	?= $(addprefix --machine ,$(patsubst BUILD_FEATURE_ZX_TARGET_%,%,$(shell grep -m1 -ow 'BUILD_FEATURE_ZX_TARGET_\(48\|128\)' $(GENERATED_DIR)/features.h 2>/dev/null)))
+FUSE_RUN_OPTS	?= $(addprefix --machine ,$(_BUILT_ZX_TARGET))
 
 run:
 	fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command ''
@@ -443,9 +446,10 @@ debug:
 runz:
 	../zesarux/src/zesarux $(FINAL_TAP)
 
-# run the built game in the JNEXT emulator (GUI); --machine follows ZX_TARGET
+# run the built game in the JNEXT emulator (GUI); --machine is the last
+# build's (48k/128k), none after a CPC build
 run-jnext:
-	$(JNEXT) $(if $(JNEXT_SD_CARD),--sdcard $(JNEXT_SD_CARD) )--machine $(ZX_TARGET)k $(FINAL_TAP)
+	$(JNEXT) $(if $(JNEXT_SD_CARD),--sdcard $(JNEXT_SD_CARD) )$(addprefix --machine ,$(addsuffix k,$(_BUILT_ZX_TARGET))) $(FINAL_TAP)
 
 ##
 ## Update and sync targets for games using the library. See USAGE-OVERVIEW.md document
