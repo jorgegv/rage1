@@ -52,7 +52,7 @@ my %map = map { $_ => slurp( "$fix/$_.map" ) } qw( 48-sp1 48-jsp 128-sp1 128-jsp
 
 # the real builds: name, target, backend, first limit above the program
 for my $c ( [ '48-sp1', 48, 'sp1', 'the IM 2 vector table at \$D000' ],
-            [ '48-jsp', 48, 'jsp', 'the IM 2 vector table at \$E000' ],
+            [ '48-jsp', 48, 'jsp', 'the IM 2 vector table at \$E600' ],
             [ '128-sp1', 128, 'sp1', 'SP1 data at \$D1ED' ],
             [ '128-jsp', 128, 'jsp', 'JSP data at \$E840' ] ) {
     my ( $name, $target, $backend, $limit ) = @$c;
@@ -68,7 +68,7 @@ ok( $st != 0 && $out =~ /^  ERROR: the main binary ends at \$[0-9A-F]{4}, \d+ by
 
 # the end at each limit, and one byte above it
 for my $c ( [ '48-sp1', 48, 'sp1', 0xD000, 'the IM 2 vector table' ],
-            [ '48-jsp', 48, 'jsp', 0xE000, 'the IM 2 vector table' ],
+            [ '48-jsp', 48, 'jsp', 0xE600, 'the IM 2 vector table' ],
             [ '128-sp1', 128, 'sp1', 0xD1ED, 'SP1 data' ],
             [ '128-jsp', 128, 'jsp', 0xE840, 'JSP data' ] ) {
     my ( $name, $target, $backend, $at, $what ) = @$c;

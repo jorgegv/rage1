@@ -9,12 +9,13 @@
 ////////////////////////////////////////////////////////////////////////////////
 
 // COMPILE TIME CRT CONFIGURATION FOR 48K MODE BUILD WITH JSP SPRITE ENGINE
-// JSP moves IV table to 0xE000 (byte 0xE1), ISR at 0xE1E1
+// JSP moves IV table to 0xE600 (byte 0xE7), ISR at 0xE7E7, just below JSP's
+// tables (0xE840)
 // Stack starts just below ISR; code org unchanged at 0x5F00
 
 // don't change these values!!
 #pragma output CRT_ORG_CODE           = 0x5f00	// org of compile (same as SP1)
-#pragma output REGISTER_SP            = 0xe1e1	// just below JSP ISR
+#pragma output REGISTER_SP            = 0xe7e7	// just below JSP ISR
 #pragma output CRT_STACK_SIZE         = 208	// just enough
 
 #pragma output CRT_ENABLE_CLOSE       = 0	// don't bother closing files on exit
