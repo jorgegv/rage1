@@ -1,0 +1,31 @@
+// the bee: 16x16 pixels, 4 frames flying left; the same frames mirrored
+// (HMIRROR=1) fly right
+BEGIN_SPRITE
+	NAME	Bee
+	ROWS	2
+	COLS	2
+	FRAMES	8
+
+	// frames 0-3: flying left
+	PNG_DATA	FILE=game_data/png/sprites-enemigos.png XPOS=0 YPOS=0 WIDTH=16 HEIGHT=16 FGCOLOR=FFFFFF
+	PNG_MASK	FILE=game_data/png/sprites-enemigos.png XPOS=0 YPOS=0 WIDTH=16 HEIGHT=16 MASKCOLOR=FF0000
+	PNG_DATA	FILE=game_data/png/sprites-enemigos.png XPOS=16 YPOS=0 WIDTH=16 HEIGHT=16 FGCOLOR=FFFFFF
+	PNG_MASK	FILE=game_data/png/sprites-enemigos.png XPOS=16 YPOS=0 WIDTH=16 HEIGHT=16 MASKCOLOR=FF0000
+	PNG_DATA	FILE=game_data/png/sprites-enemigos.png XPOS=32 YPOS=0 WIDTH=16 HEIGHT=16 FGCOLOR=FFFFFF
+	PNG_MASK	FILE=game_data/png/sprites-enemigos.png XPOS=32 YPOS=0 WIDTH=16 HEIGHT=16 MASKCOLOR=FF0000
+	PNG_DATA	FILE=game_data/png/sprites-enemigos.png XPOS=48 YPOS=0 WIDTH=16 HEIGHT=16 FGCOLOR=FFFFFF
+	PNG_MASK	FILE=game_data/png/sprites-enemigos.png XPOS=48 YPOS=0 WIDTH=16 HEIGHT=16 MASKCOLOR=FF0000
+
+	// frames 4-7: flying right, mirrored
+	PNG_DATA	FILE=game_data/png/sprites-enemigos.png XPOS=0 YPOS=0 WIDTH=16 HEIGHT=16 FGCOLOR=FFFFFF HMIRROR=1
+	PNG_MASK	FILE=game_data/png/sprites-enemigos.png XPOS=0 YPOS=0 WIDTH=16 HEIGHT=16 MASKCOLOR=FF0000 HMIRROR=1
+	PNG_DATA	FILE=game_data/png/sprites-enemigos.png XPOS=16 YPOS=0 WIDTH=16 HEIGHT=16 FGCOLOR=FFFFFF HMIRROR=1
+	PNG_MASK	FILE=game_data/png/sprites-enemigos.png XPOS=16 YPOS=0 WIDTH=16 HEIGHT=16 MASKCOLOR=FF0000 HMIRROR=1
+	PNG_DATA	FILE=game_data/png/sprites-enemigos.png XPOS=32 YPOS=0 WIDTH=16 HEIGHT=16 FGCOLOR=FFFFFF HMIRROR=1
+	PNG_MASK	FILE=game_data/png/sprites-enemigos.png XPOS=32 YPOS=0 WIDTH=16 HEIGHT=16 MASKCOLOR=FF0000 HMIRROR=1
+	PNG_DATA	FILE=game_data/png/sprites-enemigos.png XPOS=48 YPOS=0 WIDTH=16 HEIGHT=16 FGCOLOR=FFFFFF HMIRROR=1
+	PNG_MASK	FILE=game_data/png/sprites-enemigos.png XPOS=48 YPOS=0 WIDTH=16 HEIGHT=16 MASKCOLOR=FF0000 HMIRROR=1
+
+	SEQUENCE	NAME=FlyLeft	FRAMES=0,1,2,3
+	SEQUENCE	NAME=FlyRight	FRAMES=4,5,6,7
+END_SPRITE

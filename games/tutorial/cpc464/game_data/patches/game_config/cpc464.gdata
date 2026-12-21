@@ -1,0 +1,11 @@
+// the CPC stage: the Amstrad CPC 464 build, in mode 1 (4 colours), with the
+// 32 columns of the ZX screen in the middle of the 40 of the CPC.
+// The palette: without CPC_PALETTE datagen picks black, white, bright white
+// and yellow (the colours of most cells of the BTile and sprite graphics),
+// and the red walls come out grey; so the palette is given here: firmware
+// colours 0 (black), 3 (red), 13 (white) and 24 (bright yellow)
+PATCH_GAME_CONFIG
+	CPC_MODE		1
+	CPC_SCREEN_POSITION	LEFT=4
+	CPC_PALETTE		0,3,13,24
+END_GAME_CONFIG

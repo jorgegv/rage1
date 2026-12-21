@@ -88,6 +88,28 @@ Repository: <https://github.com/jorgegv/rage1>
 
 ---
 
+## Game assets
+
+### Famargon graphics (tutorial game)
+
+- **Component**: the graphics of `games/tutorial`, the example game of the
+  tutorial (`doc/tutorial/`): the PNGs `marcos-sprites.png`,
+  `sprites-enemigos.png`, `sprite.png` and `tiles.png`, as they are, and
+  `house.png`, drawn from Famargon's text (`PIXELS` / `MASK`) graphics.
+- **Provenance**: Famargon, a ZX Spectrum game built with RAGE1.
+- **Author(s)**: Jorge González Villalonga.
+- **Licence**: reused in RAGE1 by its author (2026-12-21).
+
+### Tutorial game music
+
+- **Component**: the song and sound effects of the 128K stage of
+  `games/tutorial` (`zx128/game_data/music/`): copies of `music2` and
+  `soundfx` of the test game `games/default`, the song's label renamed.
+- **Provenance**: as in `games/default`; the song's Arkos Tracker 2 export
+  names it "A Harmless Grenade".
+
+---
+
 ## Toolchain (build-time only — not redistributed in binaries)
 
 - **z88dk**: C cross-compiler and standard library, used as the

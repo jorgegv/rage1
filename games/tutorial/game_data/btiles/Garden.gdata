@@ -1,0 +1,7 @@
+// a tree for the garden: green leaves on a red trunk, 2x3 cells
+BEGIN_BTILE
+	NAME	Tree
+	ROWS	3
+	COLS	2
+	PNG_DATA	FILE=game_data/png/house.png XPOS=48 YPOS=0 WIDTH=16 HEIGHT=24
+END_BTILE

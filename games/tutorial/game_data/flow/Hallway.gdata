@@ -1,0 +1,25 @@
+// doors
+BEGIN_RULE
+	SCREEN	Hallway
+	WHEN	GAME_LOOP
+	CHECK	HERO_OVER_HOTZONE DoorWest
+	DO	WARP_TO_SCREEN DEST_SCREEN=Bedroom DEST_HERO_X=208
+END_RULE
+
+BEGIN_RULE
+	SCREEN	Hallway
+	WHEN	GAME_LOOP
+	CHECK	HERO_OVER_HOTZONE DoorSouth
+	DO	WARP_TO_SCREEN DEST_SCREEN=LivingRoom DEST_HERO_Y=24
+END_RULE
+
+// the first time Marcos goes through a door after the first minute of the
+// game, his mother calls him (user flag 0x01: only once)
+BEGIN_RULE
+	SCREEN	Hallway
+	WHEN	ENTER_SCREEN
+	CHECK	GAME_TIME_MORE_THAN 60
+	CHECK	USER_FLAG_IS_RESET 0x01
+	DO	SET_USER_FLAG 0x01
+	DO	CALL_CUSTOM_FUNCTION NAME=show_message PARAM=1
+END_RULE
