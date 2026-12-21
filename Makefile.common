@@ -437,8 +437,20 @@ _BUILT_ZX_TARGET	= $(patsubst BUILD_FEATURE_ZX_TARGET_%,%,$(shell grep -m1 -ow '
 # Makefile-zx48 / Makefile-zx128 set their own (make -f Makefile-zx48 run)
 FUSE_RUN_OPTS	?= $(addprefix --machine ,$(_BUILT_ZX_TARGET))
 
+# Caprice32 (make run after a CPC build): CAP32DIR is its install, with
+# cap32.cfg (as in tests/lib/cap32.sh); the machine is the last build's
+# (BUILD_FEATURE_PLATFORM_CPC464/6128 in features.h), and it types RUN"GAME.
+CAP32DIR	?= $(HOME)/src/cpc/caprice32
+CAP32		?= $(CAP32DIR)/cap32
+_BUILT_CPC	= $(shell grep -m1 -ow 'BUILD_FEATURE_PLATFORM_CPC\(464\|6128\)' $(GENERATED_DIR)/features.h 2>/dev/null)
+_CAP32_MACHINE	= $(if $(filter %6128,$(_BUILT_CPC)),-O system.model=2 -O system.ram_size=128,-O system.model=0 -O system.ram_size=64)
+
 run:
-	fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command ''
+	if [ -n "$(_BUILT_CPC)" ]; then \
+		$(CAP32) -c $(CAP32DIR)/cap32.cfg $(_CAP32_MACHINE) -O rom.slot07=amsdos.rom -O system.limit_speed=1 -a 'run"GAME.' game.dsk; \
+	else \
+		fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command ''; \
+	fi
 
 debug:
 	fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command "$$(cat debug_script.cfg | ./tools/r1sym.pl -m main.map )"
