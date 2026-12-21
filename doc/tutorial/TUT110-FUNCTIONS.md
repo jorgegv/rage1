@@ -23,6 +23,31 @@ All our code goes in the `game_src` directory of the game: the build
 compiles every `.c` (C) and `.asm` (assembler) file in it, whatever its
 name.
 
+## Copying the files
+
+The code of this chapter, and the rules that use it, are in the tutorial
+game.  Copy them, and delete the template's `menu.c` (its menu function is
+now in `game_functions.c`, see below).  In the game directory, type:
+
+```
+cp rage1/games/tutorial/game_data/game_config/Game.gdata game_data/game_config/
+cp rage1/games/tutorial/game_src/game_functions.c game_src/
+cp rage1/games/tutorial/game_src/custom_functions.c game_src/
+mkdir game_src/codeset_0
+cp rage1/games/tutorial/game_src/codeset_0/stats.c game_src/codeset_0/
+cp rage1/games/tutorial/game_data/flow/Bedroom.gdata game_data/flow/
+cp rage1/games/tutorial/game_data/flow/Hallway.gdata game_data/flow/
+cp rage1/games/tutorial/game_data/flow/LivingRoom.gdata game_data/flow/
+cp rage1/games/tutorial/game_data/flow/Garden.gdata game_data/flow/
+rm game_src/menu.c
+```
+
+The new `Game.gdata` is ours with the new `GAME_FUNCTION` and
+`CUSTOM_STATE_DATA` lines, and some comments.  The flow files are ours
+with the rules of this chapter at the end: the two rules that we deleted
+from the bedroom in [chapter 10](TUT100-RULES.md), and one more in each of
+the other screens.  Let's see all of it, step by step.
+
 ## The life of a game
 
 This is what a RAGE1 game does, from the moment it has finished loading,
@@ -392,5 +417,7 @@ And when the last toy is in its place:
 
 ![The game end screen, with the games played](img/110-game-end.png)
 
-The game is complete!  But it is a silent game.  In the next chapter we
-will add some sound effects.
+The game is complete!  It even makes some sounds already: the menu, a toy
+left in its place and the end screens play sound effects.  In the next
+chapter we will see how sound effects work, and add the sounds of the game
+events: a shot, an enemy hit, Marcos losing a life, a toy picked up.

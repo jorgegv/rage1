@@ -13,9 +13,15 @@ screen.
 
 An item is drawn with a BTile, as the walls and the furniture of
 [chapter 6](TUT060-BTILES.md).  The three toys are 16x16 pixels (2x2
-cells), and they come from Famargon's `tiles.png`.  This is the ball, in
-`game_data/btiles/Toys.gdata`; the truck and the shovel are the same, with
-other names and positions in the PNG file:
+cells), and they come from Famargon's `tiles.png`.  They are all in one
+file, `game_data/btiles/Toys.gdata`; copy it from the tutorial game:
+
+```
+cp rage1/games/tutorial/game_data/btiles/Toys.gdata game_data/btiles/
+```
+
+This is the ball; the truck and the shovel are the same, with other names
+and positions in the PNG file:
 
 ```
 // the toys: each one is an inventory item, and also the obstacle that
@@ -35,8 +41,8 @@ chapter to mark the place of each toy in the bedroom.
 ## Placing the toys
 
 An item is placed with an `ITEM` line in the screen where it is.  The
-ball goes to the top left corner of the hallway, in
-`game_data/map/Hallway.gdata`:
+ball goes to the top left corner of the hallway: add this line to
+`game_data/map/Hallway.gdata`, after the `HERO` line:
 
 ```
 	ITEM		NAME=Ball	BTILE=Ball	ROW=3 COL=7
@@ -48,9 +54,10 @@ ball goes to the top left corner of the hallway, in
 - `ROW`, `COL`: the screen cell of its top left corner, as for the BTiles
   of [chapter 6](TUT060-BTILES.md).
 
-The truck goes to the bottom left corner of the living room
-(`game_data/map/LivingRoom.gdata`), and the shovel to the top left corner
-of the garden (`game_data/map/Garden.gdata`):
+The truck goes to the bottom left corner of the living room, and the
+shovel to the top left corner of the garden.  Add their lines after the
+`HERO` line of `game_data/map/LivingRoom.gdata` and after the trees of
+`game_data/map/Garden.gdata`:
 
 ```
 	ITEM		NAME=Truck	BTILE=Truck	ROW=16 COL=5

@@ -21,6 +21,21 @@ An enemy in RAGE1 has two parts:
 So one sprite can be used by many enemies: our two ghosts share the
 `Ghost` sprite, and our two bees share the `Bee` sprite.
 
+## Copying the sprites
+
+This chapter needs three new sprites: the ghost, the bee and Marcos's
+soap bubble.  The bee's file is long, so, as with Marcos in [chapter
+4](TUT040-HERO.md), copy the three of them from the tutorial game.  In the
+game directory, type:
+
+```
+cp rage1/games/tutorial/game_data/sprites/Ghost.gdata game_data/sprites/
+cp rage1/games/tutorial/game_data/sprites/Bee.gdata game_data/sprites/
+cp rage1/games/tutorial/game_data/sprites/Bubble.gdata game_data/sprites/
+```
+
+Let's see what is in them.
+
 ## The ghost sprite
 
 The ghost comes from Famargon's `sprite.png`, which I copied to
@@ -104,8 +119,8 @@ So the sprite has 8 frames, and two animation sequences, `FlyLeft` and
 ## Placing the ghosts
 
 Now we put a ghost in the hallway.  An enemy is placed with an `ENEMY`
-line in the screen's `.gdata` file; this is the one in
-`game_data/map/Hallway.gdata`:
+line in the screen's `.gdata` file.  Add this one to
+`game_data/map/Hallway.gdata`, after the `HERO` line:
 
 ```
 	ENEMY		NAME=HallGhost	SPRITE=Ghost	COLOR=INK_WHITE	MOVEMENT=LINEAR XMIN=184 YMIN=24 XMAX=184 YMAX=136 INITX=184 INITY=40 DX=0 DY=1 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1
@@ -135,9 +150,9 @@ It is a long line, so let's see it bit by bit:
 - `BOUNCE=1`: the enemy also turns round when it hits an obstacle (the
   walls, the furniture).  With `BOUNCE=0` it goes through obstacles.
 
-The ghost in the living room (`game_data/map/LivingRoom.gdata`) is the
-same, but it floats left and right (`DX=1 DY=0`, `YMIN=YMAX=120`), and it
-is cyan:
+The ghost in the living room is the same, but it floats left and right
+(`DX=1 DY=0`, `YMIN=YMAX=120`), and it is cyan.  Add it to
+`game_data/map/LivingRoom.gdata`, after the `HERO` line:
 
 ```
 	ENEMY		NAME=RoomGhost	SPRITE=Ghost	COLOR=INK_CYAN	MOVEMENT=LINEAR XMIN=24 YMIN=120 XMAX=216 YMAX=120 INITX=180 INITY=120 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1
@@ -148,10 +163,10 @@ All the `ENEMY` arguments are described in the "SCREEN data" section of
 
 ## Placing the bees
 
-The bees in the garden (`game_data/map/Garden.gdata`) fly left and right,
-and they must look the way they fly: `FlyRight` when they go right and
-`FlyLeft` when they go left.  RAGE1 changes the sequence for us when the
-enemy turns round:
+The bees in the garden fly left and right, and they must look the way
+they fly: `FlyRight` when they go right and `FlyLeft` when they go left.
+RAGE1 changes the sequence for us when the enemy turns round.  Add these
+lines to `game_data/map/Garden.gdata`, after the trees:
 
 ```
 	// the bees fly over the trees (BOUNCE=0), and turn round at the ends
@@ -208,8 +223,10 @@ BEGIN_SPRITE
 END_SPRITE
 ```
 
-A bullet sprite must be 1x1 cell.  To give the gun to Marcos, we add a
-`BULLET` line to his hero definition, `game_data/heroes/Marcos.gdata`:
+A bullet sprite must be 1x1 cell.  To give the gun to Marcos, replace
+the template's `BULLET` line of his hero definition (the one with
+`SPRITE=Bullet01`, from [chapter 4](TUT040-HERO.md)), in
+`game_data/heroes/Marcos.gdata`, with this one:
 
 ```
 	BULLET		SPRITE=Bubble DX=3 DY=3 DELAY=0 MAX_BULLETS=2 RELOAD_DELAY=10
@@ -222,6 +239,13 @@ A bullet sprite must be 1x1 cell.  To give the gun to Marcos, we add a
   frame).
 - `MAX_BULLETS=2`: at most two bubbles on the screen at the same time.
 - `RELOAD_DELAY=10`: Marcos must wait at least 10 frames between two shots.
+
+Nothing uses the template's bullet sprite now.  You can leave it, but I
+prefer to delete it:
+
+```
+rm game_data/sprites/Bullet01.gdata
+```
 
 Marcos shoots with SPACE, in the direction he faces.  A bubble flies until
 it hits an enemy, an obstacle or the edge of the game area.  An enemy hit
