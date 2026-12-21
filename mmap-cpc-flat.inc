@@ -10,13 +10,13 @@
 ;; doc/CPC-MEMORY-MAP.md and etc/rage1-config.yml, memory_map.cpc-flat:
 ;;
 ;;   0x0000-0x003F  Z80 vectors; 0x0038 = jp rage1_cpc_isr
-;;   0x0040-0x00FF  unused; the stack in CPC_MODE 2 (#456)
+;;   0x0040-0x00FF  the stack, in every CPC_MODE (#456 mode 2, #459)
 ;;   0x0100-        the program (code, data, bss) from CRT_ORG_CODE: its
-;;                  loaded image (code, data) up to load_limit 0xA6FC, its
-;;                  bss (not loaded, #457) up to the stack, in mode 2 up to
+;;                  loaded image (code, data) up to load_limit 0xA6FC (in
+;;                  mode 2 JSP's tables), its bss (not loaded, #457) up to
 ;;                  JSP's tables
-;;   (JSP)-0xBFFF   JSP's tables, packed for the mode; the stack (256 B)
-;;                  right below them, but in mode 2
+;;   (JSP)-0xBFFF   JSP's tables, packed for the mode (until #459 the
+;;                  stack, 256 B, was right below them, but in mode 2)
 ;;   0xC000-0xFFFF  Screen RAM: code/data MUST NOT live here
 ;;
 ;; This file is published under the same license as Z88DK itself.

@@ -255,7 +255,7 @@ call is made after `jsp_init()`.
 |---|---|---|---|
 | **F1** | Code from `0x1200` (z88dk default), stack down from `0xA000`, JSP tables `0xA000-0xBFFF`, screen `0xC000` *(since #369 on JSP v0.4.0: stack down from the packed block start, `0xB0B3` in mode 1; the AMSDOS `load_limit` `0xA6FC` bounds the loaded program)* | 36,352 B | Nothing: JSP as shipped. The old branch's map with the JSP block moved from `0x9800` |
 | F2 | F1 with code from `0x0200` | 40,448 B | Check that the firmware loader tolerates it on a 464 (the old branch ran `0x0200` on an emulated 6128 only) |
-| F3 | F2 with JSP's tables packed for the mode (JSP v0.4.0, #369: 3,917 B in mode 1/MONO, 4,173 B in 1_IMASK), the stack right below them | 42,236 B loaded image (0x0200 up to `load_limit` 0xA6FC; the 2,231 B above it hold only the stack) | Done: the cpc464 default (#382). Since #456 the code is from `0x0100` (42,492 B), and in mode 2 the stack is at `0x0040-0x00FF` (40,806 B, up to JSP's tables). Since #457 the bss is not loaded and may use the RAM above `load_limit` (`doc/CPC-MEMORY-MAP.md`) |
+| F3 | F2 with JSP's tables packed for the mode (JSP v0.4.0, #369: 3,917 B in mode 1/MONO, 4,173 B in 1_IMASK), the stack right below them | 42,236 B loaded image (0x0200 up to `load_limit` 0xA6FC; the 2,231 B above it hold only the stack) | Done: the cpc464 default (#382). Since #456 the code is from `0x0100` (42,492 B), and in mode 2 the stack is at `0x0040-0x00FF` (40,806 B, up to JSP's tables). Since #457 the bss is not loaded and may use the RAM above `load_limit`, and since #459 the stack is at `0x0040-0x00FF` in every mode (`doc/CPC-MEMORY-MAP.md`) |
 
 For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`; 34,560 B,
 `0x5F00-0xE600`, since #455), and
