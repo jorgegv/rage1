@@ -13,7 +13,9 @@
   * `Algorithm::FastPermute`
   * `Digest::SHA1`
 * M4
-* Fuse (ZX Spectrum Emulator)
+* [JNext (ZX Spectrum Emulator)](https://www.jnext.es): `make run` on the ZX
+* Fuse (ZX Spectrum Emulator): optional, `make run-fuse` and `make debug`
+* [Caprice32 (Amstrad CPC Emulator)](https://github.com/ColinPitrat/caprice32): `make run` on the CPC
 * make
 * git
 
@@ -48,7 +50,9 @@ sudo apt install -y perl libdata-compare-perl liblist-moreutils-perl libgd-perl 
   * perl-File-Copy
   * perl-GD
   * perl-YAML
-* [Fuse (ZX Spectrum Emulator)](https://sourceforge.net/projects/fuse-emulator/files/fuse/)
+* [JNext (ZX Spectrum Emulator)](https://www.jnext.es): `make run` on the ZX
+* [Fuse (ZX Spectrum Emulator)](https://sourceforge.net/projects/fuse-emulator/files/fuse/): optional, `make run-fuse` and `make debug`
+* [Caprice32 (Amstrad CPC Emulator)](https://github.com/ColinPitrat/caprice32): `make run` on the CPC
 
 Alternatively, you can just launch a WSL2 session with Ubuntu 22.04, and
 follow the Linux installation instructions above.
