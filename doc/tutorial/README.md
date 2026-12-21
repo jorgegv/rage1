@@ -62,13 +62,13 @@ Tutorial Table of Contents (WIP):
 
 7. [Design the map and move between screens](TUT070-MAP.md) _[To be completed]_
 
-8. [Add some enemies](TUT080-ENEMIES.md) _[To be completed]_
+8. [Add some enemies](TUT080-ENEMIES.md)
 
-9. [Add inventory items and manage inventory](TUT090-INVENTORY.md) _[To be completed]_
+9. [Add inventory items and manage inventory](TUT090-INVENTORY.md)
 
-10. [Add gameplay rules](TUT100-RULES.md) _[To be completed]_
+10. [Add gameplay rules](TUT100-RULES.md)
 
-11. [Implement special game functions](TUT110-FUNCTIONS.md) _[To be completed]_
+11. [Implement special game functions](TUT110-FUNCTIONS.md)
 
 12. [Add sound effects](TUT120-SOUND.md) _[To be completed]_
 
