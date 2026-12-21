@@ -1,3 +1,5 @@
+_[Versión en español](es/TUT010-REQUIREMENTS.md)_
+
 # Ensure RAGE1 requirements are installed and working
 
 As a first step we need to be sure that our toolchain for building RAGE1

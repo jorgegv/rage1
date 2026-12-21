@@ -1,3 +1,5 @@
+_[Versión en español](es/TUT020-SKELETON.md)_
+
 # Create the game skeleton
 
 ## General Design Procedure
