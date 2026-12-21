@@ -84,7 +84,7 @@ esto último!)
 
 16. [Usar bancos de memoria extra para el código del juego](TUT160-CODESETS.md)
 
-17. [Portar el juego al Amstrad CPC](TUT170-CPC.md) _[Pendiente]_
+17. [Portar el juego al Amstrad CPC](TUT170-CPC.md)
 
 _AVISO: este tutorial está en construcción, así que puedes encontrarte
 enlaces rotos y secciones todavía sin escribir.  Este aviso se quitará
