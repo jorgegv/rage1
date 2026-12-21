@@ -64,6 +64,12 @@ build-debug: info z88dk-check
 run:
 	bash -c "cd '$(RAGE1_PATH)' && make run$(OUT_ARG)"
 
+run-fuse:
+	bash -c "cd '$(RAGE1_PATH)' && make run-fuse$(OUT_ARG)"
+
+run-jnext:
+	bash -c "cd '$(RAGE1_PATH)' && make run-jnext$(OUT_ARG)"
+
 mem:
 	bash -c "cd '$(RAGE1_PATH)' && make mem$(OUT_ARG)"
 

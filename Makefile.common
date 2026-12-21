@@ -433,8 +433,11 @@ JNEXT_SD_CARD	?=
 # that datagen wrote to features.h (it follows build48/build128 too); empty on CPC
 _BUILT_ZX_TARGET	= $(patsubst BUILD_FEATURE_ZX_TARGET_%,%,$(shell grep -m1 -ow 'BUILD_FEATURE_ZX_TARGET_\(48\|128\)' $(GENERATED_DIR)/features.h 2>/dev/null))
 
+# JNEXT command line: --machine is the last build's (48k/128k), none on CPC
+_JNEXT_RUN	= $(JNEXT) $(if $(JNEXT_SD_CARD),--sdcard $(JNEXT_SD_CARD) )$(addprefix --machine ,$(addsuffix k,$(_BUILT_ZX_TARGET))) $(FINAL_TAP)
+
 # FUSE machine of the last build; none on CPC.
-# Makefile-zx48 / Makefile-zx128 set their own (make -f Makefile-zx48 run)
+# Makefile-zx48 / Makefile-zx128 set their own (make -f Makefile-zx48 run-fuse)
 FUSE_RUN_OPTS	?= $(addprefix --machine ,$(_BUILT_ZX_TARGET))
 
 # Caprice32 (make run after a CPC build): CAP32DIR is its install, with
@@ -445,12 +448,17 @@ CAP32		?= $(CAP32DIR)/cap32
 _BUILT_CPC	= $(shell grep -m1 -ow 'BUILD_FEATURE_PLATFORM_CPC\(464\|6128\)' $(GENERATED_DIR)/features.h 2>/dev/null)
 _CAP32_MACHINE	= $(if $(filter %6128,$(_BUILT_CPC)),-O system.model=2 -O system.ram_size=128,-O system.model=0 -O system.ram_size=64)
 
+# run the built game: in JNEXT on the ZX, in Caprice32 on the CPC
 run:
 	if [ -n "$(_BUILT_CPC)" ]; then \
 		$(CAP32) -c $(CAP32DIR)/cap32.cfg $(_CAP32_MACHINE) -O rom.slot07=amsdos.rom -O system.limit_speed=1 -a 'run"GAME.' game.dsk; \
 	else \
-		fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command ''; \
+		$(_JNEXT_RUN); \
 	fi
+
+# run the built ZX game in FUSE
+run-fuse:
+	fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command ''
 
 debug:
 	fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command "$$(cat debug_script.cfg | ./tools/r1sym.pl -m main.map )"
@@ -458,10 +466,9 @@ debug:
 runz:
 	../zesarux/src/zesarux $(FINAL_TAP)
 
-# run the built game in the JNEXT emulator (GUI); --machine is the last
-# build's (48k/128k), none after a CPC build
+# run the built game in the JNEXT emulator (GUI), as make run does on the ZX
 run-jnext:
-	$(JNEXT) $(if $(JNEXT_SD_CARD),--sdcard $(JNEXT_SD_CARD) )$(addprefix --machine ,$(addsuffix k,$(_BUILT_ZX_TARGET))) $(FINAL_TAP)
+	$(_JNEXT_RUN)
 
 ##
 ## Update and sync targets for games using the library. See USAGE-OVERVIEW.md document

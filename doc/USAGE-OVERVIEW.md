@@ -66,7 +66,7 @@ and the game gets:
 When this command is finished, run `make build` in the new game directory to
 build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and
 `game.cdt`) and `build.log` are left there. `make run`
-runs the game in FUSE (a CPC game in Caprice32, see
+runs the game in JNext (`make run-fuse` in FUSE; a CPC game in Caprice32, see
 [Running in Caprice32](#running-in-caprice32)), and `make mem` shows its
 memory report. The build
 itself runs in the game's `rage1` directory, so each game has its own build
