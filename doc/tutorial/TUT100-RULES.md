@@ -54,8 +54,15 @@ Each toy has its place in the bedroom: a dotted outline of the toy, drawn
 on the floor.  When Marcos walks over the outline carrying the toy, he
 leaves it there: the outline goes away, and the toy appears in its place.
 
-So each place needs three things in `game_data/map/Bedroom.gdata`.  These
-are the ones for the ball:
+So each place needs three things in `game_data/map/Bedroom.gdata`.  The
+bedroom of the tutorial game has them, and the rest of that file is the
+same as ours, so copy it over our bedroom:
+
+```
+cp rage1/games/tutorial/game_data/map/Bedroom.gdata game_data/map/
+```
+
+These are the lines for the ball:
 
 ```
 	// the places of the toys: the outline is a decoration and the toy is
@@ -87,8 +94,20 @@ are in the "SCREEN data" section of [DATAGEN.md](../DATAGEN.md).
 
 ## Leaving a toy
 
-Now the rule.  This is the one for the ball, in
-`game_data/flow/Bedroom.gdata`:
+Now the rules.  They are in the tutorial game's
+`game_data/flow/Bedroom.gdata`, which also has the door rule of [chapter
+7](TUT070-MAP.md).  Copy it over ours:
+
+```
+cp rage1/games/tutorial/game_data/flow/Bedroom.gdata game_data/flow/
+```
+
+and delete its last two rules, the ones that start with the comments "a
+bonus" and "the first time Marcos goes through a door": they call our own
+C functions, which we will write in the next chapter, and the game does
+not build without them.
+
+This is the rule for the ball:
 
 ```
 // leaving a toy in its place: the outline goes, the toy appears, and
