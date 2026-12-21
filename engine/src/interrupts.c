@@ -125,12 +125,12 @@ IM2_DEFINE_ISR(service_interrupt)
    #define IV_BYTE	( RAGE1_CONFIG_INT128_ISR_VECTOR_BYTE )
 #endif
 
-// In 48 mode: SP1 uses IV at 0xD000, ISR at 0xD1D1; JSP uses IV at 0xE000, ISR at 0xE1E1
+// In 48 mode: SP1 uses IV at 0xD000, ISR at 0xD1D1; JSP uses IV at 0xE600, ISR at 0xE7E7
 #ifdef BUILD_FEATURE_PLATFORM_ZX48
    #ifdef BUILD_FEATURE_GFX_BACKEND_JSP
-      #define IV_ADDR	( ( unsigned char * ) 0xE000 )
-      #define ISR_ADDR	( ( unsigned char * ) 0xE1E1 )
-      #define IV_BYTE	( 0xE1 )
+      #define IV_ADDR	( ( unsigned char * ) 0xE600 )
+      #define ISR_ADDR	( ( unsigned char * ) 0xE7E7 )
+      #define IV_BYTE	( 0xE7 )
    #else
       #define IV_ADDR	( ( unsigned char * ) 0xD000 )
       #define ISR_ADDR	( ( unsigned char * ) 0xD1D1 )
@@ -194,11 +194,12 @@ extern uint8_t isr_busy;                // 1-bit 50 Hz-body reentrancy guard
 // the low asm IM1 handler, installed at 0x0038 by init_interrupts()
 extern void rage1_cpc_isr( void );
 
-#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
-// The stack guard (#415).  On map S the stack is at 0x0040-0x00FF
-// (memory_map.cpc-banked in etc/rage1-config.yml), right above the IM 1 jump
-// at 0x0038-0x003A.  The two bytes below it, at CPC_STACK_GUARD_ADDRESS
-// (Makefile-cpc-banked), hold a guard word: init_interrupts() writes it and
+#ifdef CPC_STACK_GUARD_ADDRESS
+// The stack guard (#415).  On map S, and on cpc464 (mode 2, #456; every
+// mode, #459), the stack is at 0x0040-0x00FF (memory_map.cpc-banked and cpc-flat in
+// etc/rage1-config.yml), right above the IM 1 jump at 0x0038-0x003A.  The
+// two bytes below it, at CPC_STACK_GUARD_ADDRESS (Makefile-cpc-banked,
+// Makefile-cpc-flat), hold a guard word: init_interrupts() writes it and
 // every 50 Hz tick checks it.  A stack grown past its floor overwrites it,
 // and the tick stops the machine with a red border instead of letting the
 // overflow reach the IM 1 jump.  An overflow of more than the 5 free bytes
@@ -225,7 +226,7 @@ static void cpc_stack_overflow( void ) __naked {
 // in there) — ASSERTED by section-check-cpc (Makefile-cpc-banked), which fails
 // on any symbol in the window; cpc-flat has no such constraint.
 void rage1_50hz_tick( void ) {
-#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+#ifdef CPC_STACK_GUARD_ADDRESS
    if ( CPC_STACK_GUARD != CPC_STACK_GUARD_VALUE )
       cpc_stack_overflow();
 #endif
@@ -253,7 +254,7 @@ void init_interrupts( void ) {
    isr_busy = 0;
    interrupt_nesting_level = 0;
    periodic_tasks_enabled = 0;
-#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+#ifdef CPC_STACK_GUARD_ADDRESS
    CPC_STACK_GUARD = CPC_STACK_GUARD_VALUE;
 #endif
 

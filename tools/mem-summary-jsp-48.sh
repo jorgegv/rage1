@@ -49,8 +49,8 @@ STARTUP_END=$MAIN_DATA_START
 SPRITE_DATA_LABEL=jspdata
 SPRITE_START=$( echo E840 | hex2dec )
 SPRITE_END=$( echo FFFF | hex2dec )
-INT_START=$( echo E000 | hex2dec )
-INT_END=$( echo E1E3 | hex2dec )
+INT_START=$( echo E600 | hex2dec )
+INT_END=$( echo E7E9 | hex2dec )
 
 echo "Banks 5,2,0 [Screen + RAGE1 Heap + Lowmem]"
 printf "  %-12s  %-5s  %-5s  %5s\n" SECTION START END SIZE

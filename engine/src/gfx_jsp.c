@@ -92,8 +92,8 @@ static uint8_t _cpc_font[ CPC_FONT_CHARS * CPC_GLYPH_BYTES ];
 extern uint8_t cpct_mode_rom_status;
 
 // Copies the font with the lower ROM paged in and interrupts off.  While
-// the ROM is in, 0x0000-0x3FFF reads the ROM, where the code may be: the
-// copy runs from the stack, above 0x4000 in the cpc-flat memory maps.
+// the ROM is in, 0x0000-0x3FFF reads the ROM, where the code and the stack
+// may be.
 // fastcall: L = cpct_mode_rom_status
 #pragma save
 // disable "unreferenced function argument" warning
@@ -125,34 +125,36 @@ static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
     __endasm;
 }
 #else
+// cpc-flat: the stack is at 0x0040-0x00FF, below the program (#456, #459),
+// under the lower ROM, and the program may be too.  So the copy code runs
+// from the start of JSP's tables, JSP_CPC_DATA_START, which is the BTT,
+// _jsp_btt (above 0x4000 in every CPC_MODE), before jsp_init() clears them
+// (gfx_init), and touches no stack while the ROM is in: the call pushes its
+// return before the ROM is paged in, and the ret pops it after the ROM is
+// out (#459).  (The asm takes _jsp_btt: JSP_CPC_DATA_START would bring the
+// // comments of JSP's own macros into it)
+#if JSP_CPC_DATA_START < 0x4000
+#error "the ROM font copy runs from the start of the JSP tables, which must be at 0x4000 or above, out of the lower ROM"
+#endif
 static void _cpc_copy_rom_font( uint8_t rmr ) __z88dk_fastcall __naked {
     __asm
+    extern _jsp_btt
     ld a,i                  ;; P/V = IFF2
     push af
     di
     ld a,l                  ;; a = the mode byte, both ROMs off
-    ld hl,-cpcf_len
-    add hl,sp
-    ld sp,hl                ;; cpcf_len bytes on the stack
-    ex de,hl
-    push de
     ld hl,cpcf_code
+    ld de,_jsp_btt
     ld bc,cpcf_len
-    ldir                    ;; the copy code to them
-    pop hl                  ;; hl = the copy code on the stack
+    ldir                    ;; the copy code to the BTT
     ld c,a
     res 2,c                 ;; c = the mode byte, lower ROM on
     ld de,__cpc_font
-    call cpcf_jphl
-    ld hl,cpcf_len
-    add hl,sp
-    ld sp,hl
+    call _jsp_btt
     pop af
     ret po                  ;; interrupts were off
     ei
     ret
-cpcf_jphl:
-    jp (hl)
 cpcf_code:
     ld b,0x7f
     out (c),c               ;; lower ROM on
@@ -282,8 +284,9 @@ void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     (void) bg_char;
     cpct_setVideoMode( GFX_JSP_CPC_VIDEO_MODE );
     _CPC_START_INKS();
-    jsp_init( (uint8_t *)_blank_tile, bg_attr );
+    // before jsp_init(): on cpc-flat the copy runs from JSP's tables (#459)
     _cpc_copy_rom_font( cpct_mode_rom_status );
+    jsp_init( (uint8_t *)_blank_tile, bg_attr );
 #ifdef GFX_JSP_CPC_PENS
     _cpc_font_expand();
 #endif

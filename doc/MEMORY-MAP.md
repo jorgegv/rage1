@@ -44,8 +44,8 @@ The same map as a diagram (48K, SP1):
 
 With the JSP sprite library (`zpragma-zx48-jsp.inc`, `engine/src/interrupts.c`),
 the program starts at the same address, the vector table, the stack and the
-ISR jump move up to `0xE000`-`0xE1E3`, and JSP's tables take the top of the
-RAM, `0xE840`-`0xFFFF` (JSP's default `JSPDATA_SLOT3` layout,
+ISR jump move up to `0xE600`-`0xE7E9`, just below JSP's tables, which take the
+top of the RAM, `0xE840`-`0xFFFF` (JSP's default `JSPDATA_SLOT3` layout,
 `external/jsp/lib/jsp_data.c`). The diagram (48K, JSP):
 
 ```
@@ -57,15 +57,15 @@ RAM, `0xE840`-`0xFFFF` (JSP's default `JSPDATA_SLOT3` layout,
        │ BASIC loader (ASM loader at 0x5E00)      │   1,024 bytes
 0x5F00 ├──────────────────────────────────────────┤  CRT_ORG_CODE
        │ C program: code, data, bss + heap        │
-       │  ... free ...                            │  33,024 bytes in all
-0xE000 ├──────────────────────────────────────────┤
-       │ IM 2 vector table (257 x 0xE1)           │     257 bytes
-0xE101 ├──────────────────────────────────────────┤
-       │ stack, grows DOWN from 0xE1E1            │     224 bytes (208 kept)
-0xE1E1 ├──────────────────────────────────────────┤  REGISTER_SP
+       │  ... free ...                            │  34,560 bytes in all
+0xE600 ├──────────────────────────────────────────┤
+       │ IM 2 vector table (257 x 0xE7)           │     257 bytes
+0xE701 ├──────────────────────────────────────────┤
+       │ stack, grows DOWN from 0xE7E7            │     230 bytes (208 kept)
+0xE7E7 ├──────────────────────────────────────────┤  REGISTER_SP
        │ jp <isr>                                 │       3 bytes
-0xE1E4 ├──────────────────────────────────────────┤
-       │ free                                     │   1,628 bytes
+0xE7EA ├──────────────────────────────────────────┤
+       │ free                                     │      86 bytes
 0xE840 ├──────────────────────────────────────────┤
        │ JSP tables:                              │   6,080 bytes
        │   BAT    0xE840-0xEB3F  (attributes)     │

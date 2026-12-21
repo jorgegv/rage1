@@ -1055,49 +1055,56 @@ configuration must be adjusted to avoid overlap.
 |-------------------|--------------------------|--------------------------|
 | Rotation tables   | `0xF200–0xFFFF` (3.5 KB) | `0xF200–0xFFFF` (same)   |
 | SP1 tile array    | `0xF000–0xF1FF` (512 B)  | — (eliminated)           |
-| SP1 update array  | `0xD200–0xEFFF` (7.7 KB) | — (eliminated)           |
-| JSP BTT           | —                        | `0xEC00–0xF199` (1.5 KB) |
-| JSP DRT           | —                        | `0xE600–0xEB99` (1.5 KB) |
-| JSP DTT           | —                        | `0xE5A0–0xE5FF` (96 B)   |
-| JSP FTT           | —                        | `0xE540–0xE59F` (96 B)   |
-| JSP BAT           | —                        | `0xE240–0xE53F` (768 B)  |
-| (unused)          | —                        | `0xE1E4-0xE23F` (92 B)   |
-| JP <ISR> opcode   | `0xD1D1-0xD1D3`          | `0xE1E1-0xE1E3`          |
-| (unused)          | `0xD101–0xD1D0`          | `0xE101–0xE1E0` (224 B)  |
-| Interrupt vector  | `0xD000–0xD100` (257 B)  | `0xE000–0xE100` (257 B)  |
-| Available program | `0x5D00–0xCFFF` (~29 KB) | `0x5D00–0xDFFF` (~33 KB) |
+| SP1 update array  | `0xD200–0xEFFF` (7.5 KB) | — (eliminated)           |
+| SP1 lists/buffers | `0xD1ED–0xD1FF` (19 B)   | — (eliminated)           |
+| JSP BTT           | —                        | `0xEC00–0xF1FF` (1.5 KB) |
+| JSP DTT           | —                        | `0xEBA0–0xEBFF` (96 B)   |
+| JSP FTT           | —                        | `0xEB40–0xEB9F` (96 B)   |
+| JSP BAT           | —                        | `0xE840–0xEB3F` (768 B)  |
+| (unused)          | `0xD1D4–0xD1EC` (25 B)   | `0xE7EA-0xE83F` (86 B)   |
+| JP <ISR> opcode   | `0xD1D1-0xD1D3`          | `0xE7E7-0xE7E9`          |
+| Stack             | `0xD101–0xD1D0` (208 B)  | `0xE701–0xE7E6` (230 B)  |
+| Interrupt vector  | `0xD000–0xD100` (257 B)  | `0xE600–0xE700` (257 B)  |
+| Available program | `0x5F00–0xCFFF` (28,928 B) | `0x5F00–0xE5FF` (34,560 B) |
 
 Notes on the JSP layout:
-- **BTT/DRT/DTT/FTT/BAT** are fixed by the JSP library assembly and cannot be relocated.
-  The lowest JSP-owned address is `0xE240` (start of BAT).
-- **Interrupt vector** must be 256-byte aligned and placed entirely below `0xE240`.
-  `0xE000` is the natural choice (mirrors SP1's `0xD000`, just 4 KB higher).
-- JSP 48K gives RAGE1 ~33 KB of program space vs. SP1's ~29 KB — about 4 KB more.
-- Holes marked "(unused)" may be used for the stack or scratch memory
+- **BTT/DTT/FTT/BAT** (and the rotation tables) are at fixed addresses set by JSP
+  (`external/jsp/lib/jsp_data.c`, default `JSPDATA_SLOT3`).
+  The lowest JSP-owned address is `0xE840` (start of BAT).
+- **Interrupt vector** must be 256-byte aligned and placed, with its `jp <isr>`, below `0xE840`.
+  `0xE600` (vector byte `0xE7`, jump at `0xE7E7`) is the highest that works (#455): a table at
+  `0xE700` holds `0xE7E7` itself, and vector byte `0xE8` puts the jump in the BAT.
+- JSP 48K gives RAGE1 34,560 B of program space vs. SP1's 28,928 B — 5,632 B more.
+- Holes marked "(unused)" may be used for scratch memory
 
 **For 128K mode:**
 
-The layout is identical but shifted down 16 KB:
+The sprite data is where it is in 48K mode (in bank 0, paged at `0xC000`); the
+vector table, the stack and the ISR jump move to `0x8000`–`0x8183`
+(`interrupts_128` in `etc/rage1-config.yml`, the same for both libraries), and
+the program follows them at `0x8184`.  Below `0x8000`, the lowmem buffer and
+the heap (`0x5B00`–`0x7FFF`) are the same for both.  See
+[MEMORY-MAP.md](MEMORY-MAP.md).
 
 | Region            | SP1 layout               | JSP layout               |
 |-------------------|--------------------------|--------------------------|
-| Rotation tables   | `0xF200–0xFFFF` (3.5 KB) | `0xB200–0xBFFF` (same)   |
-| SP1 update array  | `0xD200–0xEFFF` (7.7 KB) | — (eliminated)           |
+| Rotation tables   | `0xF200–0xFFFF` (3.5 KB) | `0xF200–0xFFFF` (same)   |
 | SP1 tile array    | `0xF000–0xF1FF` (512 B)  | — (eliminated)           |
-| JSP BTT           | —                        | `0xAC00–0xB199` (1.5 KB) |
-| JSP DRT           | —                        | `0xA600–0xAB99` (1.5 KB) |
-| JSP DTT           | —                        | `0xA5A0–0xA5FF` (96 B)   |
-| JSP FTT           | —                        | `0xA540–0xA59F` (96 B)   |
-| JSP BAT           | —                        | `0xA240–0xA53F` (768 B)  |
-| (unused)          | —                        | `0xA1E4-0xA23F` (92 B)   |
-| JP <ISR> opcode   | `0xD1D1-0xD1D3`          | `0xA1A1-0xA1A3`          |
-| (unused)          | `0xD101–0xD1D0`          | `0xA101–0xA1A0` (160 B)  |
-| Interrupt vector  | `0xD000–0xD100` (257 B)  | `0xA000–0xA100` (257 B)  |
-| Available program | `0x5D00–0xCFFF` (~29 KB) | `0x5D00–0x9FFF` (~17 KB) |
+| SP1 update array  | `0xD200–0xEFFF` (7.5 KB) | — (eliminated)           |
+| SP1 lists/buffers | `0xD1ED–0xD1FF` (19 B)   | — (eliminated)           |
+| JSP BTT           | —                        | `0xEC00–0xF1FF` (1.5 KB) |
+| JSP DTT           | —                        | `0xEBA0–0xEBFF` (96 B)   |
+| JSP FTT           | —                        | `0xEB40–0xEB9F` (96 B)   |
+| JSP BAT           | —                        | `0xE840–0xEB3F` (768 B)  |
+| Available program | `0x8184–0xD1EC` (20,585 B) | `0x8184–0xE83F` (26,300 B) |
+| JP <ISR> opcode   | `0x8181–0x8183`          | `0x8181–0x8183`          |
+| Stack             | `0x8101–0x8180` (128 B)  | `0x8101–0x8180` (128 B)  |
+| Interrupt vector  | `0x8000–0x8100` (257 B)  | `0x8000–0x8100` (257 B)  |
 
-See risk §6.1 for the 128K program size implications.
+See risk §6.1 for the 128K program size implications (superseded: JSP gives the
+128K program 5,715 B more than SP1).
 
-Files to update:
+Files to update (plan; superseded: the layout above is what shipped):
 - `Makefile-48`: update `org`, `IVTABLE_BASE`, stack address (P3-5).
 - `Makefile-128`: same for 128K layout (JSP tables at `0xA240–0xBFFF`; program space
   becomes ~17 KB instead of ~29 KB — see risk §6.1) (P3-6).
@@ -1136,6 +1143,10 @@ build-jsp:
 ```
 
 #### `tools/mem-summary-*.sh` updates
+
+(Superseded: `make mem` runs one script per library and target,
+`tools/mem-summary-{sp1,jsp}-{48,128}.sh`; both JSP scripts report `jspdata` at
+`$E840`–`$FFFF`.  The plan below gives the old JSP addresses.)
 
 The memory-report scripts must be updated so `make mem` shows accurate information for
 JSP builds.  Both scripts currently hardcode the SP1 data region as a single `sp1data`
@@ -1199,7 +1210,9 @@ it was removed in fec247ff.
 
 ## 6. Risks and Open Questions
 
-**1. JSP 128K program size regression.**
+**1. JSP 128K program size regression.** *(Superseded: JSP's tables are at
+`0xE840`–`0xFFFF` in 128K mode too, and the 128K program has 26,300 B with JSP
+against 20,585 B with SP1, §5.3.)*
 JSP in 128K mode places all tables (BTT/DRT/DTT/FTT/BAT) at `0xA240–0xBFFF`
 (below the banked window at `0xC000`), leaving ~17 KB for the main binary versus ~29 KB
 with SP1. Measure a representative 128K game's binary size before committing the 128K

@@ -801,7 +801,7 @@ END_GAME_CONFIG
   (`CPC_PNG_DATA`, #441, #448), naming the sprite, the frame, how many and
   the first one's row and column in the frame (from 0); not in ZX art,
   whose `MASK` outline is pen 0 by design. JSP's 256-byte mask table moves the
-  stack top 256 bytes lower. Everything else is as in `1`, and the settings
+  start of JSP's tables 256 bytes lower (`0xAFB3` on the CPC 464). Everything else is as in `1`, and the settings
   of `1` below (`CPC_PALETTE`, `CPC_COLOR_MAP`, `CPC_PNG_DATA`) apply to
   `1_IMASK` too. `games/default_jsp` uses it on the CPC 464, where `1` does
   not fit (#399).
@@ -818,9 +818,9 @@ END_GAME_CONFIG
   80 (`LEFT=24` centres them), and a CPC-only game can use all 80.
   `CPC_COLOR_MAP` and `CPC_PNG_DATA` are ignored, and `CPC_PALETTE` fails,
   as in `1_MONO`. JSP's tables take 4,173 bytes more than in `1_MONO`: on the
-  CPC 464 they start, and so does the stack, at `0xA066`, below
-  `load_limit`, so the program must end 256 bytes below it, at `0x9F66`
-  (`doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
+  CPC 464 they start at `0xA066`, below `load_limit`, and the program
+  can grow up to them, to `0xA065`, with the stack below it, at
+  `0x0040-0x00FF`, as in every mode (#456, #459, `doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
   leave the dataset buffer `0x0100-0x2065`. `games/minimal_jsp_cpc_mode2`
   uses it.
   * `0`: mode 0, 160x200 pixels in 16 colours, 20x25 cells (#431). Pens 0
@@ -842,7 +842,7 @@ END_GAME_CONFIG
   transparent in a sprite: its pixels in pen 0 of the palette show the
   background, as its `MASKCOLOR` pixels do, and datagen warns of them as
   in `1_IMASK` (#441). JSP's 256-byte mask table
-  moves the stack top 256 bytes lower (`0xB7CD` on the CPC 464).
+  moves the start of JSP's tables 256 bytes lower (`0xB7CD` on the CPC 464).
   Everything else is as in `0`: 16 pens, CPC art only, 20 columns, and
   `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` as there.
   `games/minimal_jsp_cpc_mode0_imask` uses it.
