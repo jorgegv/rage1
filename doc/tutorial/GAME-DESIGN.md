@@ -1,0 +1,168 @@
+# The tutorial game: design note
+
+This note is the common source of the tutorial chapters: it describes the
+example game that the tutorial builds, `games/tutorial`, and says which
+chapter adds each of its elements.  The chapters quote the game's real
+files; this note only says what is where and why.
+
+The game is in the RAGE1 repository and is built by the test suite (the ZX
+Spectrum 48K and 128K builds and the Amstrad CPC one, each with a boot
+screen test), so the files the tutorial quotes are always files that build.
+
+## Story
+
+Marcos is a little boy who has left his toys all over the house.  It is
+bedtime, and his mother has told him that he cannot go to bed until his
+toys are back in his room.  But the house is not a quiet place at night:
+ghosts float along the hallway and the living room, and bees buzz around
+the garden.  Marcos has a toy gun that shoots soap bubbles, which the ghosts
+and bees do not like at all.
+
+The graphics come from Famargon, my own little family game, whose hero is
+also Marcos.  The tutorial game is a new, much smaller game, made for
+teaching: each chapter adds one engine feature to it.
+
+## Goals
+
+- Find the three toys: the ball, the truck and the shovel.
+- Carry each toy back to the bedroom and leave it on its place on the
+  shelf: walking over the place with the toy in the inventory leaves it
+  there.
+- When the three toys are in their places, the game is won.
+- Touching a ghost or a bee costs a life.  Marcos has 3 lives: losing them
+  all ends the game.
+
+Controls: the default keys, Q (up), A (down), O (left), P (right) and SPACE
+(fire).
+
+## Map
+
+Four screens, two by two.  Each screen is 30 x 20 character cells (the game
+area); the doors are holes in the walls, with a hotzone in each that takes
+Marcos to the next screen.
+
+```
++---------------+---------------+
+|   Bedroom     |   Hallway     |
+|   (start)     |   ball        |
+|   toy places  |   ghost       |
+|               >               |
++---------------+-------v-------+
+|   Garden      |   LivingRoom  |
+|   shovel      <   truck       |
+|   2 bees      |   ghost       |
+|   trees       |               |
++---------------+---------------+
+```
+
+- `Bedroom`: the start screen.  Marcos's bed, a table with two chairs, and
+  the three places for the toys (outlines of each toy).  No enemies.  Door
+  east, to `Hallway`.
+- `Hallway`: the ball, and a ghost that floats up and down.  Doors west
+  (`Bedroom`) and south (`LivingRoom`).
+- `LivingRoom`: the truck, and a ghost that floats left and right.  Doors
+  north (`Hallway`) and west (`Garden`).
+- `Garden`: the shovel, two bees, and some trees.  Door east
+  (`LivingRoom`).
+
+## Elements and their graphics
+
+All the graphics are PNG files in `games/tutorial/game_data/png/`, cut with
+`PNG_DATA` / `PNG_MASK` lines (see [DATAGEN.md](../DATAGEN.md)).  The first
+four files are Famargon's PNGs as they are; the last one holds the Famargon
+graphics that were drawn as text (`PIXELS` / `MASK` lines) in Famargon,
+drawn again as a PNG for the tutorial.
+
+| File | What it holds |
+|---|---|
+| `marcos-sprites.png` | Marcos: 6 frames walking in each direction and 4 steady frames, 16 x 24 pixels each, white on black, mask in red |
+| `sprites-enemigos.png` | the bee: 4 frames of 16 x 16 (mirrored for the other direction) |
+| `sprite.png` | the ghost: 2 frames of 16 x 16 |
+| `tiles.png` | the toys and their outlines (16 x 16), the bed, the table and the chairs |
+| `house.png` | the wall brick, the tree, the floor speckles, the life icon and the bubble (the bullet) |
+
+Elements:
+
+- Hero: `Marcos` (sprite `Marcos`), with a bullet (sprite `Bubble`).
+- Sprites: `Marcos`, `Ghost`, `Bee`, `Bubble`.
+- BTiles: `Wall`, `Tree`, `Floor` (background), `Bed`, `Table`,
+  `ChairLeft`, `ChairRight`, `Life` (the lives display), the toys `Ball`,
+  `Truck`, `Shovel`, and their places `BallPlace`, `TruckPlace`,
+  `ShovelPlace`.
+- Items: `Ball`, `Truck`, `Shovel`.
+- Enemies: a ghost in `Hallway` and in `LivingRoom`, two bees in `Garden`.
+- Flow rules: the warps between screens, leaving each toy in its place,
+  and the end of the game.
+- Game functions: the menu, the intro, the game end and game over screens,
+  and a function that counts the games played (in codeset 0 on 128K).
+- Sound: beeper effects for the game events and for leaving a toy; on 128K,
+  AY music and an AY effect.
+
+## Screen layout
+
+```
+row 0       title of the screen (TITLE_AREA)
+rows 1-20   game area (GAME_AREA), 30 x 20 cells from column 1
+rows 22-23  lives (LIVES_AREA, left) and inventory (INVENTORY_AREA, right)
+```
+
+## What each chapter adds
+
+The base tree, `games/tutorial/game_data` and `games/tutorial/game_src`, is
+the finished 48K game of chapters 3-12.  The 128K stage of chapters 13-16 is
+in the `zx128/` subtree, and the CPC port of chapter 17 in the `cpc464/`
+subtree: the build copies the subtree of the platform being built over the
+base tree (see [USAGE-OVERVIEW.md](../USAGE-OVERVIEW.md) and `PLATFORM` in
+[DATAGEN.md](../DATAGEN.md)).  Each chapter tells how the files grew; the
+repository has only the final state.
+
+| Ch. | Chapter | Adds | Files |
+|---|---|---|---|
+| 3 | Story and goals | this note: story, goals, map, element list; the game's name and platform | `game_data/game_config/Game.gdata` (`NAME`, `PLATFORM zx48`, `GFX_BACKEND JSP`) |
+| 4 | Hero | the hero sprite from PNG, its animation sequences and steady frames; the hero; its lives | `png/marcos-sprites.png`, `sprites/Marcos.gdata`, `heroes/Marcos.gdata`, `btiles/Life.gdata` |
+| 5 | Screens | the screen areas, the first screen (`Bedroom`) with the hero's start position and the screen title | `Game.gdata` (`*_AREA`, `SCREEN INITIAL`, `DEFAULT_BG_ATTR`), `map/Bedroom.gdata` |
+| 6 | BTiles | walls, furniture, trees and the floor background from PNG; `DEFINE` / `SCREEN_DATA`, `OBSTACLE`, `DECORATION`, `BACKGROUND` | `png/tiles.png`, `png/house.png`, `btiles/*.gdata`, `map/Bedroom.gdata` |
+| 7 | Map | the other three screens; doors as hotzones; the warp rules between screens (the first flow rules) | `map/*.gdata`, `flow/*.gdata` (warp rules) |
+| 8 | Enemies | ghosts and bees with their movement and animation sequences; the hero's bullet | `png/sprite.png`, `png/sprites-enemigos.png`, `sprites/Ghost.gdata`, `sprites/Bee.gdata`, `sprites/Bubble.gdata`, `heroes/Marcos.gdata` (`BULLET`), `ENEMY` lines in `map/*.gdata` |
+| 9 | Items | the three toys as inventory items, the inventory area | `btiles/Toys.gdata`, `ITEM` lines in `map/*.gdata`, `Game.gdata` (`INVENTORY_AREA`) |
+| 10 | Rules | the toy places (hotzone + decoration + obstacle that change state), leaving a toy, counting the toys with a flow variable, the end of the game | `map/Bedroom.gdata`, `flow/Bedroom.gdata` |
+| 11 | Game functions | menu, intro, game end and game over screens in C; the games-played counter (`USER_GAME_INIT`, `CUSTOM_STATE_DATA`) | `Game.gdata` (`GAME_FUNCTION`), `game_src/game_functions.c`, `game_src/codeset_0/stats.c` |
+| 12 | Sound effects | beeper effects for the game events, and one played by a rule | `Game.gdata` (`SOUND`), `PLAY_SOUND` in `flow/Bedroom.gdata` |
+| 13 | 128K | building for the 128K with `make build PLATFORM=zx128`; the `zx128/` subtree; every screen needs a dataset | `zx128/game_data/patches/map/datasets.gdata` |
+| 14 | Music | an Arkos Tracker 2 song played during the game, an AY sound effects table and a rule that plays one effect | `zx128/game_data/music/`, `zx128/game_data/patches/game_config/zx128.gdata` (`TRACKER*`), `zx128/game_data/flow/Music.gdata` |
+| 15 | Datasets | the screens split into two datasets: `Bedroom` and `Hallway` in dataset 0, `LivingRoom` and `Garden` in dataset 1 | `zx128/game_data/patches/map/datasets.gdata` |
+| 16 | Codesets | the games-played counter runs from codeset 0 in a memory bank: what a codeset function can and cannot do | `game_src/codeset_0/stats.c`, its `GAME_FUNCTION ... CODESET=0` line |
+| 17 | Porting to the CPC | building for the Amstrad CPC 464 with `make build PLATFORM=cpc464`; the `cpc464/` subtree; the CPC video mode and colours | `cpc464/game_data/patches/game_config/cpc464.gdata` |
+
+## Decisions
+
+- **One game, three platforms.**  The base tree is the 48K game, and
+  `PLATFORM zx48` is its default platform: `make build
+  target_game=games/tutorial` builds it.  `make build
+  target_game=games/tutorial PLATFORM=zx128` and `PLATFORM=cpc464` build the
+  other two through their subtrees.
+- **The subtrees only add files and patches.**  They use the `PATCH_*`
+  directives of [DATAGEN.md](../DATAGEN.md) instead of replacing whole files,
+  so each stage shows only what changes: the 128K stage adds the datasets
+  (`PATCH_SCREEN`), the music (`PATCH_GAME_CONFIG` and a music flow file);
+  the CPC stage adds the CPC settings (`PATCH_GAME_CONFIG`).
+- **The codeset is in the base tree.**  A subtree cannot remove a file of
+  the base tree, and a codeset function must be in `game_src/codeset_N/`
+  with `CODESET=N` on its `GAME_FUNCTION` line (see
+  [CODESET-TIPS.md](../CODESET-TIPS.md)).  So the games-played counter is
+  in `game_src/codeset_0/` and declared `CODESET=0` from chapter 11 on: on
+  48K and on the CPC 464 there are no codesets, and datagen compiles it into
+  the main program; on 128K it goes to a memory bank.  Chapter 11 mentions
+  this, chapter 16 explains it.  A codeset function cannot draw nor call
+  home functions by name, so the counter only counts: the game end and game
+  over screens, in home memory, print it.
+- **CPC 464, not CPC 6128.**  The CPC 464 build has no memory banks, so the
+  48K game needs only a few CPC settings; a CPC 6128 build would also need
+  the datasets of the 128K stage again, in its own subtree.  The CPC 464
+  build also runs on a CPC 6128.
+- **Graphics are PNG.**  Famargon drew some graphics as text (`PIXELS` and
+  `MASK` lines); the tutorial game has them in `house.png` instead.  The
+  chapters may show the text way with a short example, but it is much
+  clumsier to work with than PNG.
+- **The music is not Famargon's**: Famargon has none.  The song and the
+  effects table are the ones of the RAGE1 test game `games/default`.
