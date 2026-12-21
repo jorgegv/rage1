@@ -46,16 +46,27 @@ extern struct flow_rule_table_s game_events_rule_table;
 void run_flow_rule_table( struct flow_rule_table_s *t ) __z88dk_fastcall {
     // beware Z80 optimizations!  The rule table is an ordered list, so it
     // has to be run in order from 0 to (num_rules-1)
+    // walked with pointers: each rule, check and action is loaded once (#449)
+    struct flow_rule_s **rp;
+    struct flow_rule_s *r;
+    struct flow_rule_check_s *c;
+    struct flow_rule_action_s *a;
     uint8_t i,j;
-    for ( i = 0; i < t->num_rules; i++ ) {
+    rp = t->rules;
+    for ( i = t->num_rules; i; i-- ) {
+        r = *rp++;
         // run the checks in order, skip to next rule as soon as one check returns false
-        for ( j = 0; j < t->rules[i]->num_checks; j++ ) {
-            if ( ! rule_check_fn[ t->rules[i]->checks[j].type ]( &t->rules[i]->checks[j] ) )
+        c = r->checks;
+        for ( j = r->num_checks; j; j-- ) {
+            if ( ! rule_check_fn[ c->type ]( c ) )
                 goto next_rule;
+            c++;
         }
         // if we reach here, all checks were true, or there were no checks; run the actions in order
-        for ( j = 0; j < t->rules[i]->num_actions; j++ ) {
-            rule_action_fn[ t->rules[i]->actions[j].type ]( &t->rules[i]->actions[j] );
+        a = r->actions;
+        for ( j = r->num_actions; j; j-- ) {
+            rule_action_fn[ a->type ]( a );
+            a++;
         }
     next_rule:
         continue;

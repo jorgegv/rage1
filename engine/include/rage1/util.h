@@ -17,7 +17,15 @@
 
 #include "rage1/types.h"
 
+// ZX: a shift, not a call (#449), with the same conversions as
+// pixel_to_cell_coord(): to pos_int_t first (so x - 1 at x = 0 wraps as
+// before), then to uint8_t.  CPC (16-bit coordinates): still the call, an
+// inline 16-bit shift is ~10 bytes more a use
+#ifdef RAGE1_FEATURE_WIDE_POSITION_COORDS
 #define PIXEL_TO_CELL_COORD(a)		( pixel_to_cell_coord( (a) ) )
+#else
+#define PIXEL_TO_CELL_COORD(a)		( (uint8_t) ( (pos_int_t) (a) >> 3 ) )
+#endif
 #define CELL_TO_PIXEL_COORD(a)		( cell_to_pixel_coord( (a) ) )
 
 // On CPC the horizontal pixel range is 0..319 (0..639 in mode 2, #430), so

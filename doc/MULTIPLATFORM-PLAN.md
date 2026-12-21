@@ -493,6 +493,7 @@ every JSP configuration, each with a demo and a reference screenshot.
   - [x] 6.8e Docs mismatches U30-U33 (#444, merged e6996b4a)
   - [x] 6.8f Nightly tier C split into parallel jobs (R07) (#445, merged e96beac1)
   - [x] 6.8g Mode 0 text glyphs drawn wrong, found at the #434 checkpoint (#447, merged 75436fac)
+  - [x] 6.8h IMASK pen 0 warning only for CPC art (`CPC_PNG_DATA`) sprites (owner, 2026-12-20, R04 follow-up) (#448, merged 97918a47)
 
 ### Phase 7: engine speed, both machines (M-L, optional, D27)
 
@@ -502,21 +503,79 @@ are merged to `main`, step 7.0 is done and the owner reviews most of the CPC
 test games by hand, then decides whether to do 7.1-7.7 now or leave them for
 the future.
 
-- [ ] 7.0 Analysis, no code changes: read the per-frame paths in detail (engine loop, enemies, bullets, btiles, collision, animation, text, the existing asm), measure where frame time goes on ZX and CPC, list the remaining candidate optimizations with an estimated gain and cost each, and give a recommendation: worth the time or not. Input to the owner's go/no-go (#446; owner, 2026-12-19: started during phase 6, report by the morning; 7.1-7.7 wait for the owner's decision)
+- [x] 7.0 Analysis, no code changes: read the per-frame paths in detail (engine loop, enemies, bullets, btiles, collision, animation, text, the existing asm), measure where frame time goes on ZX and CPC, list the remaining candidate optimizations with an estimated gain and cost each, and give a recommendation: worth the time or not. Input to the owner's go/no-go (#446; owner, 2026-12-19: started during phase 6, report by the morning; 7.1-7.7 wait for the owner's decision; done: report `phase7.0-report.md`, reviewed by the owner 2026-12-20, D28)
 
 Rules kept from the old plan's approved design: measure first; a change stays
 only on a measured win; the check is behaviour (test tiers) plus measured
 speed, not byte identity; no growth in total size; JSP is not touched here.
 Exit: per-game speed and size changes recorded, budgets updated.
 
-- [ ] 7.1 Baselines: per-game frame cost on ZX (`make test-perf`) and on CPC (Caprice32 timing hook, D18) recorded
-- [ ] 7.2 Loop-invariant and repeated-dereference clean-ups in the per-frame paths (enemy, bullet and btile loops), each measured
-- [ ] 7.3 Local-to-static conversion on the hottest leaf functions, one function at a time
-- [ ] 7.4 Compiler flag and pragma tuning per hot source file
-- [ ] 7.5 Asm versions of the hottest loops (collision check, animation tick, pixel-to-cell helpers), C version kept as fallback, each independently reviewed
-- [ ] 7.6 Existing hot-path asm reviewed
-- [ ] 7.7 Optimisation log; performance budgets re-recorded; owner checkpoint
+- [x] 7.1 Baselines: per-game frame cost on ZX (`make test-perf`) and on CPC (Caprice32 timing hook, D18) recorded (done by 7.0, #446)
+- [x] 7.2 Per-frame clean-ups A-D of the 7.0 report: tiles below the hero, enemy BOUNCE probes, flow rule walk, `btile_draw_frame`, each measured (#449; done: merged cbe4b4d3; ZX ~4.5%, CPC ~3.4% per update; 7 CPC refs re-recorded as timing-only, owner OK 2026-12-20)
+- [ ] ~~7.3 Local-to-static conversion on the hottest leaf functions~~ dropped (D28: folded into 7.2)
+- [ ] ~~7.4 Compiler flag and pragma tuning per hot source file~~ dropped (D28)
+- [ ] ~~7.5 Asm versions of the hottest loops~~ dropped (D28: the targets are under 1%; B removes the pixel-to-cell calls)
+- [ ] ~~7.6 Existing hot-path asm reviewed~~ dropped (D28: measured, nothing to gain)
+- [x] 7.6a JSP enhancements from the 7.0 report, released as JSP v0.4.4: bulk rect/row path for screen enter (jorgegv/jsp#33, J1), redraw internals visible to profilers (jorgegv/jsp#34, J2), faster CPC IMASK kernels (jorgegv/jsp#35, J3) (owner, 2026-12-20, D28; done: JSP main 09eda67 = v0.4.4, merges 39b24b0 #33, 66b741f #34, 09eda67 #35)
+- [x] 7.7 Move to JSP v0.4.4; optimisation log; performance budgets re-recorded (#450; done: `external/jsp` at v0.4.4 09eda67, `profile.pl` books JSP's `smc_user` internals under their own names, tier P budgets re-recorded, log below)
 - [x] 7.8 Follow-up (found by 3.6): CPC text costs about 1.9 ms per character; profile and fix the CPC text path (#379); in progress during phase 4 (owner, 2026-12-17: visible in default_jsp); done: JSP pin moved to v0.4.1 (jorgegv/jsp#30, shift-add row index), CPC screen entry −21.5%, merged ce771d8b
+- [x] 7.9 Follow-up (found by the epic's final suite in the CI image): test-full tier C had no `CAP32DIR/rom`, so the TEXT checks of #447 failed (#452; done: merged a8bf6e4e)
+
+#### Phase 7 optimisation log (#450)
+
+Done:
+
+- 7.2 (#449): four per-frame engine clean-ups from the 7.0 report:
+  - A: the cells under the hero (cell coordinates and row once, not per cell);
+  - B: the enemy BOUNCE probes (cell columns and rows once per move, `PIXEL_TO_CELL_COORD` a shift);
+  - C: the flow rule walk with pointers;
+  - D: `btile_draw_frame` (the frame loaded once, clipping per row).
+- 7.6a / 7.7 (JSP v0.4.4, moved to in #450):
+  - J1 (jsp#33): `jsp_clear_rect`, `jsp_tile_put` and `jsp_draw_background_tile` in asm, with a bulk rect path;
+  - J2 (jsp#34): the redraw internals public, so `tests/perf/profile.pl` now books them (section `smc_user`) as `rd_*`/`dc_*` instead of `asm_mtx_init`;
+  - J3 (jsp#35): faster CPC IMASK kernels.
+
+Measured: deterministic idle runs (no input after the start; JNEXT `--profile`, cap32 perf hook). Columns: 4afdc83d (before 7.2) → after #449 → after v0.4.4.
+
+- Update, µs (T): ZX at 3.5 MHz, CPC at 4 MHz.
+- Screen enter: the idle run with a warp every 150 frames.
+- Updates/s: the 7.0 full/move runs replayed with the measured savings; "full" includes the screen enters.
+
+| Game | Update µs (T) | Screen enter ms | Updates/s full | Updates/s move |
+|---|---|---|---|---|
+| default, ZX 128 (SP1) | 15,555 (54.4 K) → 14,848 (52.0 K) → same | 528 → 512 → 512 | 30.3 → 30.9 → 30.9 | 42.7 → 43.5 → 43.5 |
+| default_jsp, ZX 128 | 15,117 (52.9 K) → 14,405 (50.4 K) → same | 826 → 807 → 405 | 30.1 → 30.6 → 35.5 | 47.6 → 48.0 → 48.1 |
+| minimal_jsp, ZX 48 | 2,331 (8.2 K), unchanged | 367 → 367 → 95 | 44.7 → 44.7 → 49.0 | 50 |
+| default_jsp, cpc464 (IMASK) | 19,565 (78.3 K) → 18,904 → 18,571 (74.3 K) | 882 → 866 → 481 | 25.4 → 25.8 → 28.5 | 34.6 → 35.2 → 35.6 |
+| default_jsp, cpc6128 | 20,467 (81.9 K) → 19,851 → 19,550 (78.2 K) | 937 → 920 → 533 | 22.7 → 23.1 → 26.6 | 38.0 → 38.6 → 38.9 |
+| minimal_jsp_cpc_mode0, cpc464 | 3,047 (12.2 K), unchanged | 351 → 351 → 182 | 44.9 → 44.9 → 47.3 | 50 |
+
+Gains:
+
+- 7.2: −4.5% per update on ZX, −3.0 to −3.4% on CPC.
+- v0.4.4:
+  - J3: another −1.5 to −1.8% per update on CPC.
+  - J1: screen enters 42-74% shorter on every JSP game, the biggest visible change.
+
+Sizes (`make mem`, program bytes, after #449 → after v0.4.4):
+
+- JSP on ZX: +72;
+- default_jsp on CPC: −15;
+- the mode 0 game: +49;
+- SP1 games: unchanged (byte-identical).
+
+Tier P budgets re-recorded from a container build on v0.4.4 (default_jsp worst 5.20 M → 2.24 M T, minimal_jsp 1.30 M → 0.34 M).
+
+Tier C: 21 CPC refs re-recorded as timing-only (#450):
+
+- 10 moved by v0.4.4;
+- 11 moved by #449's timing, which its own runs did not cover;
+- the stairs scenarios take fewer right taps (40 on the cpc464, 50 on the cpc6128).
+
+Dropped (D28):
+
+- 7.3-7.6;
+- the 7.0 candidates B2 (a behaviour change), E (one banked per-frame entry), F, G, H and K: each is under +1-3% updates/s.
 
 ### Phase 8: CPC loading and map F3 (owner, 2026-12-16: all three are done, D24)
 
@@ -561,6 +620,7 @@ Numbers are kept from draft 1.
 | D25 | cpc464 code origin (owner, 2026-12-16) | Map F2 (code from `0x0200`) is the cpc464 default after #367 showed it boots on emulated 464 and 6128 (+4,096 B free); F1 (`0x1200`) stays selectable with `CPC_CRT_ORG_CODE` and tested in tier C; tape loading at `0x0200` is checked in 8.1 (#382: with JSP v0.4.0's packing this default is map F3) |
 | D26 | `cpc-banked-test` in the CI image (owner, 2026-12-16) | The pinned CI image (z88dk 2.3) builds everything but `cpc-banked-test`, whose crt0 is copied from z88dk 2.4; the gap is accepted (CI does not build it); the test and its crt0 are redesigned in spike 5.1, which must also build in the CI image or with #271 (#383). No longer applies (#426, 2876e2ec): the pinned z88dk 2.4 `:test` image builds `cpc-banked-test` and every cpc6128 game; tier B builds three of them and tier C runs nightly in `test-full` |
 | D27 | Phase 7 optional (owner, 2026-12-18) | Phase 7 is optional and last: after phases 8 and 6 are merged to `main`, a 7.0 analysis (code read in detail, measurements, candidate optimizations with estimated gain and cost) and the owner's manual review of most CPC test games decide whether 7.1-7.7 are done now or left for the future |
+| D28 | Phase 7 scope (owner, 2026-12-20) | After the 7.0 report (#446): do candidates A-D (7.2, #449) and the three JSP enhancements J1-J3 (jsp#33-#35, JSP v0.4.4, 7.6a; JSP is touched in phase 7 by this decision); drop 7.3-7.6; 7.7 moves RAGE1 to v0.4.4 and re-records budgets (#450). Then phase 7 and the plan are done |
 
 Still to come, each at its own point: the 128K map after spike 5.1; the go or
 stop at gate 1; and the owner's yes for any JSP change this plan asks for
