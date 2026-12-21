@@ -517,8 +517,64 @@ Exit: per-game speed and size changes recorded, budgets updated.
 - [ ] ~~7.5 Asm versions of the hottest loops~~ dropped (D28: the targets are under 1%; B removes the pixel-to-cell calls)
 - [ ] ~~7.6 Existing hot-path asm reviewed~~ dropped (D28: measured, nothing to gain)
 - [x] 7.6a JSP enhancements from the 7.0 report, released as JSP v0.4.4: bulk rect/row path for screen enter (jorgegv/jsp#33, J1), redraw internals visible to profilers (jorgegv/jsp#34, J2), faster CPC IMASK kernels (jorgegv/jsp#35, J3) (owner, 2026-12-20, D28; done: JSP main 09eda67 = v0.4.4, merges 39b24b0 #33, 66b741f #34, 09eda67 #35)
-- [ ] 7.7 Move to JSP v0.4.4; optimisation log; performance budgets re-recorded (#450)
+- [x] 7.7 Move to JSP v0.4.4; optimisation log; performance budgets re-recorded (#450; done: `external/jsp` at v0.4.4 09eda67, `profile.pl` books JSP's `smc_user` internals under their own names, tier P budgets re-recorded, log below)
 - [x] 7.8 Follow-up (found by 3.6): CPC text costs about 1.9 ms per character; profile and fix the CPC text path (#379); in progress during phase 4 (owner, 2026-12-17: visible in default_jsp); done: JSP pin moved to v0.4.1 (jorgegv/jsp#30, shift-add row index), CPC screen entry −21.5%, merged ce771d8b
+
+#### Phase 7 optimisation log (#450)
+
+Done:
+
+- 7.2 (#449): four per-frame engine clean-ups from the 7.0 report:
+  - A: the cells under the hero (cell coordinates and row once, not per cell);
+  - B: the enemy BOUNCE probes (cell columns and rows once per move, `PIXEL_TO_CELL_COORD` a shift);
+  - C: the flow rule walk with pointers;
+  - D: `btile_draw_frame` (the frame loaded once, clipping per row).
+- 7.6a / 7.7 (JSP v0.4.4, moved to in #450):
+  - J1 (jsp#33): `jsp_clear_rect`, `jsp_tile_put` and `jsp_draw_background_tile` in asm, with a bulk rect path;
+  - J2 (jsp#34): the redraw internals public, so `tests/perf/profile.pl` now books them (section `smc_user`) as `rd_*`/`dc_*` instead of `asm_mtx_init`;
+  - J3 (jsp#35): faster CPC IMASK kernels.
+
+Measured: deterministic idle runs (no input after the start; JNEXT `--profile`, cap32 perf hook). Columns: 4afdc83d (before 7.2) → after #449 → after v0.4.4.
+
+- Update, µs (T): ZX at 3.5 MHz, CPC at 4 MHz.
+- Screen enter: the idle run with a warp every 150 frames.
+- Updates/s: the 7.0 full/move runs replayed with the measured savings; "full" includes the screen enters.
+
+| Game | Update µs (T) | Screen enter ms | Updates/s full | Updates/s move |
+|---|---|---|---|---|
+| default, ZX 128 (SP1) | 15,555 (54.4 K) → 14,848 (52.0 K) → same | 528 → 512 → 512 | 30.3 → 30.9 → 30.9 | 42.7 → 43.5 → 43.5 |
+| default_jsp, ZX 128 | 15,117 (52.9 K) → 14,405 (50.4 K) → same | 826 → 807 → 405 | 30.1 → 30.6 → 35.5 | 47.6 → 48.0 → 48.1 |
+| minimal_jsp, ZX 48 | 2,331 (8.2 K), unchanged | 367 → 367 → 95 | 44.7 → 44.7 → 49.0 | 50 |
+| default_jsp, cpc464 (IMASK) | 19,565 (78.3 K) → 18,904 → 18,571 (74.3 K) | 882 → 866 → 481 | 25.4 → 25.8 → 28.5 | 34.6 → 35.2 → 35.6 |
+| default_jsp, cpc6128 | 20,467 (81.9 K) → 19,851 → 19,550 (78.2 K) | 937 → 920 → 533 | 22.7 → 23.1 → 26.6 | 38.0 → 38.6 → 38.9 |
+| minimal_jsp_cpc_mode0, cpc464 | 3,047 (12.2 K), unchanged | 351 → 351 → 182 | 44.9 → 44.9 → 47.3 | 50 |
+
+Gains:
+
+- 7.2: −4.5% per update on ZX, −3.0 to −3.4% on CPC.
+- v0.4.4:
+  - J3: another −1.5 to −1.8% per update on CPC.
+  - J1: screen enters 43-74% shorter on every JSP game, the biggest visible change.
+
+Sizes (`make mem`, program bytes, after #449 → after v0.4.4):
+
+- JSP on ZX: +72;
+- default_jsp on CPC: −15;
+- the mode 0 game: +49;
+- SP1 games: unchanged (byte-identical).
+
+Tier P budgets re-recorded from a container build on v0.4.4 (default_jsp worst 5.20 M → 2.24 M T, minimal_jsp 1.30 M → 0.34 M).
+
+Tier C: 21 CPC refs re-recorded as timing-only (#450):
+
+- 10 moved by v0.4.4;
+- 11 moved by #449's timing, which its own runs did not cover;
+- the stairs scenarios take fewer right taps (40 on the cpc464, 50 on the cpc6128).
+
+Dropped (D28):
+
+- 7.3-7.6;
+- the 7.0 candidates B2 (a behaviour change), E (one banked per-frame entry), F, G, H and K: each is under +1-3% updates/s.
 
 ### Phase 8: CPC loading and map F3 (owner, 2026-12-16: all three are done, D24)
 
