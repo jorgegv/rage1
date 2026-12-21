@@ -173,18 +173,25 @@ fichero TAP llamado `game.tap` en el directorio del juego, que luego puedes
 distribuir o usar como quieras; toda la salida del build se guarda también
 en `build.log`.
 
-Una vez creado el fichero `game.tap` también puedes teclear `make run` y se
-usará FUSE (el Free Unix Spectrum Emulator) para cargar y ejecutar tu
-juego.  Usuarios de Docker: ejecuta `fuse game.tap` en el directorio del
-juego, fuera del contenedor.  Deberías ver la misma pantalla que la del
-juego `minimal` del [capítulo 1](TUT010-REQUIREMENTS.md), ahora dibujada
-por JSP.
+Una vez creado el fichero `game.tap`, ejecútalo en JNext desde el directorio
+del juego:
+
+```
+make run
+```
+
+Usuarios de Docker: en su lugar, teclea `jnext --machine 48k game.tap` en
+el directorio del juego, fuera del contenedor, ya que la imagen no lleva
+emulador.  Si prefieres FUSE, `make run-fuse` carga el juego en él.
+Deberías ver la misma pantalla que la del juego `minimal` del [capítulo
+1](TUT010-REQUIREMENTS.md), ahora dibujada por JSP.
 
 También hay un comando `make mem`, que muestra cuánta memoria usa tu juego;
 te vendrá bien cuando el juego crezca.
 
-`make run` solo funciona para el ZX Spectrum.  En el capítulo 17 veremos
-cómo ejecutar el juego en el emulador del Amstrad CPC.
+`make run` también funciona después de un build para el Amstrad CPC:
+entonces arranca el emulador Caprice32 (pon en `CAP32DIR` el directorio
+donde está instalado).  Lo veremos en el capítulo 17.
 
 ¡Enhorabuena, ya tienes un juego que funciona!  Ahora podemos empezar a
 hacerlo nuestro.

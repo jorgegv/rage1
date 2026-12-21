@@ -9,9 +9,19 @@ RAGE1 compila tu juego con [Z88DK](https://github.com/z88dk/z88dk/wiki)
 (el compilador de C, el ensamblador y las librerías para máquinas Z80) y
 algunas herramientas más: unos cuantos scripts en Perl, `bas2tap` para el
 cargador BASIC del ZX Spectrum y `2cdt` para las cintas del Amstrad CPC.
-Para ejecutar tu juego también necesitas un emulador: FUSE para el ZX
-Spectrum (mi preferido, y el que arranca `make run`) y Caprice32 para el
-Amstrad CPC.
+Para ejecutar tu juego también necesitas un emulador: para el ZX Spectrum
+te recomiendo [JNext](https://www.jnext.es), mi propio emulador, y para el
+Amstrad CPC, [Caprice32](https://github.com/ColinPitrat/caprice32).
+
+JNext emula el ZX Spectrum 48K, 128K, +3, Pentagon y Next.  La forma
+recomendada de instalarlo es un paquete de su [última
+release](https://github.com/jorgegv/jnext/releases/latest): hay paquetes
+para varias distribuciones de Linux (y un Flatpak para cualquier otra), para
+Windows y para macOS; el README de JNext explica cuál elegir.  La primera
+vez que lo ejecutas, JNext se ofrece a descargar su imagen de tarjeta SD,
+que contiene las ROMs: acepta.  FUSE también funciona bien, si lo
+prefieres: RAGE1 ejecuta tu juego en JNext con `make run`, y en FUSE con
+`make run-fuse`.
 
 Hay dos formas de conseguir la toolchain:
 
@@ -53,8 +63,9 @@ directorio `rage1-games`, y se queda ahí cuando sales del contenedor
 (teclea `exit`).  A partir de ahora, todos los comandos de build del
 tutorial se teclean en esta shell.
 
-La imagen no lleva emuladores: tus juegos los ejecutas en FUSE o Caprice32
-instalados en tu propio ordenador, desde tu directorio `rage1-games`.
+La imagen no lleva emuladores: tus juegos los ejecutas en JNext (o en
+Caprice32 para el CPC) instalado en tu propio ordenador, desde tu
+directorio `rage1-games`.
 
 **Usuarios de Linux:** Docker ejecuta el contenedor como `root`, así que los
 ficheros creados dentro pertenecen a `root` en tu ordenador, y no puedes
@@ -157,9 +168,14 @@ zcc +zx -vn -compiler=sdcc -clib=sdcc_iy test.c -o test -create-app
 ```
 
 Después de esto, debería haberse generado un fichero `test.tap` en la misma
-carpeta que el fichero `test.c`.  Ejecuta el fichero `test.tap` en un
-emulador de ZX Spectrum (p. ej. `fuse test.tap`) y deberías ver en la
-pantalla del Spectrum un texto como este:
+carpeta que el fichero `test.c`.  Ejecútalo en JNext como un Spectrum 48K:
+
+```
+jnext --machine 48k test.tap
+```
+
+(o `fuse test.tap` en FUSE) y deberías ver en la pantalla del Spectrum un
+texto como este:
 
 ![TEST](../img/010-test.png)
 
@@ -203,14 +219,15 @@ Build completed SUCCESSFULLY
 ```
 
 El juego es el fichero `game.tap` del directorio `rage1`.  Con una
-instalación nativa, lo ejecutas en FUSE con:
+instalación nativa, lo ejecutas en JNext con:
 
 ```
 make run
 ```
 
-Con la imagen Docker, ejecuta `fuse game.tap` en tu propio directorio
-`rage1-games/rage1`, fuera del contenedor.
+(`make run-fuse` lo ejecuta en FUSE).  Con la imagen Docker, ejecuta
+`jnext --machine 48k game.tap` en tu propio directorio `rage1-games/rage1`,
+fuera del contenedor.
 
 El juego arranca directamente, sin menú: un muñequito que mueves con las
 teclas Q, A, O y P (Espacio dispara), un corazón dibujado en la pantalla y
