@@ -19,7 +19,7 @@ In spirit, RAGE1 is similar to SCUMM, the adventure game engine from
 LucasArts (today run by ScummVM): it is a configuration and scripting
 engine.  You describe your game's screens, items, conditions and game logic
 in data files, and when the engine is not enough, you extend it easily with
-your own code.
+your own code, in C or ASM.
 
 Users of this tutorial should be familiar with a Text Editor (e.g.  Notepad,
 Vim, Emacs :-P ) and an image editor which can export images in PNG format
