@@ -28,9 +28,6 @@
 # ============================================================
 FROM fedora:45 AS build
 
-# HOME for the ENV lines below ($HOME/perl5): ENV does not see the shell's HOME
-ENV HOME="/root"
-
 ENV Z88DK_PATH="/opt/z88dk"
 ENV Z88DK_TAG="v2.5"
 
@@ -41,12 +38,11 @@ RUN \
 	bison flex libxml2-devel boost-devel texinfo perl-Template-Toolkit perl-App-cpanminus gmp-devel ragel re2c ccache \
 	dos2unix curl diffutils perl-Algorithm-FastPermute perl-local-lib perl-Digest-SHA1 perl-LWP-Protocol-https rsync \
 	gcc gcc-c++ \
-	&& cpanm -l $HOME/perl5 --no-wget Template::Plugin::YAML
+	&& cpanm --no-wget Template::Plugin::YAML
 
 RUN \
 	git clone --recursive --branch ${Z88DK_TAG} https://github.com/z88dk/z88dk.git ${Z88DK_PATH} \
 	&& cd ${Z88DK_PATH} \
-	&& eval "$(perl -I$HOME/perl5/lib/perl5 -Mlocal::lib)" \
 	&& chmod 777 build.sh \
 	&& BUILD_SDCC=1 BUILD_SDCC_HTTP=1 MAKE_CONCURRENCY=-j$(nproc) ./build.sh
 
@@ -68,25 +64,38 @@ RUN \
 	&& make CFLAGS="-O2 -DUNIX -std=gnu17 -Wno-error=incompatible-pointer-types" \
 	&& cp 2cdt ${Z88DK_PATH}/bin/
 
-ENV PATH="${Z88DK_PATH}/bin:$HOME/perl5/bin:${PATH}" \
-    ZCCCFG="${Z88DK_PATH}/lib/config/" \
-    PERL5LIB="$HOME/perl5/lib/perl5${PERL5LIB:+:${PERL5LIB}}" \
-    PERL_LOCAL_LIB_ROOT="$HOME/perl5${PERL_LOCAL_LIB_ROOT:+:${PERL_LOCAL_LIB_ROOT}}" \
-    PERL_MB_OPT="--install_base \"$HOME/perl5\"" \
-    PERL_MM_OPT="INSTALL_BASE=$HOME/perl5"
+ENV PATH="${Z88DK_PATH}/bin:${PATH}" \
+    ZCCCFG="${Z88DK_PATH}/lib/config/"
 
+# #271: the image runs as uid/gid 1000 (user rage1), not root, so the files
+# a build writes into a bind-mounted tree belong to uid 1000 on the host.
+# Everything above is installed system-wide and readable by it: the Perl
+# modules (cpanm without -l, into the site directories), z88dk (nothing
+# writes into it at build time), bas2tap and 2cdt (in z88dk's bin)
+RUN \
+	groupadd -g 1000 rage1 \
+	&& useradd -u 1000 -g 1000 -m -d /home/rage1 -s /bin/bash rage1 \
+	&& mkdir -p /src \
+	&& chown 1000:1000 /src
+
+ENV HOME="/home/rage1"
 WORKDIR /src/
+USER 1000
 
 # ============================================================
 # Stage 2: test — :build + Caprice32 headless CPC emulator
 # ============================================================
 FROM build AS test
 
+# the build stage ends as uid 1000; the installs below need root
+USER root
+
 # TS2-3: Add Caprice32 + Xvfb + ImageMagick to the test image.
 #
 # Caprice32 runtime deps: SDL2, freetype, libpng, zlib
 # Caprice32 build deps:   SDL2-devel, freetype-devel, libpng-devel, zlib-devel, gcc-c++
-# Headless:               xorg-x11-server-Xvfb
+# Headless:               xorg-x11-server-Xvfb, xdotool (tests/lib/cap32.sh:
+#                         in the image, since uid 1000 cannot install it, #271)
 # Pixel comparison:       ImageMagick
 #
 # Caprice32 is built from source, pinned to the verified commit.
@@ -105,6 +114,7 @@ RUN dnf install -y \
     libpng-devel \
     zlib-devel \
     xorg-x11-server-Xvfb \
+    xdotool \
     ImageMagick \
     xdpyinfo
 
@@ -122,12 +132,19 @@ RUN \
 RUN \
     sed "s|__SHARE_PATH__|${CAP32_PATH}|g" \
         ${CAP32_PATH}/cap32.cfg.tmpl > /etc/cap32.cfg \
-    && mkdir -p /tmp/cap32-screenshots
+    && mkdir -p /tmp/cap32-screenshots \
+    && chown 1000:1000 /tmp/cap32-screenshots \
+    && mkdir -p -m 1777 /tmp/.X11-unix
 
 ENV CAP32_CFG="/etc/cap32.cfg"
 
-# Smoke-verify: cap32 -V exits before SDL_Init — no Xvfb needed.
-# Confirms the binary links correctly and the version matches the pinned commit.
-RUN cap32 -V
-
+# #271: as in the build stage, the image runs as uid 1000.  Xvfb runs as that
+# user (its socket directory, /tmp/.X11-unix, is made above, world-writable
+# and sticky like /tmp)
 WORKDIR /src/
+USER 1000
+
+# Smoke-verify: cap32 -V exits before SDL_Init — no Xvfb needed.
+# Confirms the binary links correctly and the version matches the pinned
+# commit, and that uid 1000 can run it.
+RUN cap32 -V
