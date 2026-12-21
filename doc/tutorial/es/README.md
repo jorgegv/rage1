@@ -66,13 +66,13 @@ esto último!)
 
 7. [Diseñar el mapa y moverse entre pantallas](TUT070-MAP.md) _[Pendiente]_
 
-8. [Añadir algunos enemigos](TUT080-ENEMIES.md) _[Pendiente]_
+8. [Añadir algunos enemigos](TUT080-ENEMIES.md)
 
-9. [Añadir objetos y gestionar el inventario](TUT090-INVENTORY.md) _[Pendiente]_
+9. [Añadir objetos y gestionar el inventario](TUT090-INVENTORY.md)
 
-10. [Añadir las reglas del juego](TUT100-RULES.md) _[Pendiente]_
+10. [Añadir las reglas del juego](TUT100-RULES.md)
 
-11. [Implementar funciones especiales del juego](TUT110-FUNCTIONS.md) _[Pendiente]_
+11. [Implementar funciones especiales del juego](TUT110-FUNCTIONS.md)
 
 12. [Añadir efectos de sonido](TUT120-SOUND.md) _[Pendiente]_
 

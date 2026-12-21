@@ -52,23 +52,23 @@ Tutorial Table of Contents (WIP):
 
 2. [Create the game skeleton](TUT020-SKELETON.md)
 
-3. [Game story and goals](TUT030-STORY.md) _[To be completed]_
+3. [Game story and goals](TUT030-STORY.md)
 
-4. [Design the hero](TUT040-HERO.md) _[To be completed]_
+4. [Design the hero](TUT040-HERO.md)
 
-5. [Design the screens](TUT050-SCREENS.md) _[To be completed]_
+5. [Design the screens](TUT050-SCREENS.md)
 
-6. [Create the decorations](TUT060-BTILES.md) _[To be completed]_
+6. [Create the decorations](TUT060-BTILES.md)
 
-7. [Design the map and move between screens](TUT070-MAP.md) _[To be completed]_
+7. [Design the map and move between screens](TUT070-MAP.md)
 
-8. [Add some enemies](TUT080-ENEMIES.md) _[To be completed]_
+8. [Add some enemies](TUT080-ENEMIES.md)
 
-9. [Add inventory items and manage inventory](TUT090-INVENTORY.md) _[To be completed]_
+9. [Add inventory items and manage inventory](TUT090-INVENTORY.md)
 
-10. [Add gameplay rules](TUT100-RULES.md) _[To be completed]_
+10. [Add gameplay rules](TUT100-RULES.md)
 
-11. [Implement special game functions](TUT110-FUNCTIONS.md) _[To be completed]_
+11. [Implement special game functions](TUT110-FUNCTIONS.md)
 
 12. [Add sound effects](TUT120-SOUND.md) _[To be completed]_
 
@@ -76,9 +76,9 @@ Tutorial Table of Contents (WIP):
 
 14. [Adding music for 128K](TUT140-MUSIC128.md) _[To be completed]_
 
-15. [Using extra memory banks for game data](TUT150-DATASETS.md) _[To be completed]_
+15. [Using extra memory banks for game data](TUT150-DATASETS.md)
 
-16. [Using extra memory banks for game code](TUT160-CODESETS.md) _[To be completed]_
+16. [Using extra memory banks for game code](TUT160-CODESETS.md)
 
 17. [Port the game to the Amstrad CPC](TUT170-CPC.md)
 
