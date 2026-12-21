@@ -1,0 +1,7 @@
+// the CPC stage: the Amstrad CPC 464 build, in mode 1 (4 colours, chosen by
+// datagen from the colours of the graphics), with the 32 columns of the ZX
+// screen in the middle of the 40 of the CPC
+PATCH_GAME_CONFIG
+	CPC_MODE		1
+	CPC_SCREEN_POSITION	LEFT=4
+END_GAME_CONFIG

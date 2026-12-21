@@ -95,6 +95,12 @@ Elements:
   and the end of the game.
 - Game functions: the menu, the intro, the game end and game over screens,
   and a function that counts the games played (in codeset 0 on 128K).
+- Custom functions called from flow rules: a check, `toys_carried` (does
+  Marcos carry at least N toys?), and an action, `show_message` (a message
+  in the box between the lives and the inventory).  Two rules use them:
+  coming into the bedroom with the three toys at once gives an extra life
+  and a message; and the first door Marcos goes through after the first
+  minute of the game (game time) shows his mother's call to hurry up.
 - Sound: beeper effects for the game events and for leaving a toy; on 128K,
   AY music and an AY effect.
 
@@ -103,7 +109,8 @@ Elements:
 ```
 row 0       title of the screen (TITLE_AREA)
 rows 1-20   game area (GAME_AREA), 30 x 20 cells from column 1
-rows 22-23  lives (LIVES_AREA, left) and inventory (INVENTORY_AREA, right)
+rows 22-23  lives (LIVES_AREA, left), messages (columns 10-21, drawn by
+            show_message) and inventory (INVENTORY_AREA, right)
 ```
 
 ## What each chapter adds
@@ -126,7 +133,7 @@ repository has only the final state.
 | 8 | Enemies | ghosts and bees with their movement and animation sequences; the hero's bullet | `png/sprite.png`, `png/sprites-enemigos.png`, `sprites/Ghost.gdata`, `sprites/Bee.gdata`, `sprites/Bubble.gdata`, `heroes/Marcos.gdata` (`BULLET`), `ENEMY` lines in `map/*.gdata` |
 | 9 | Items | the three toys as inventory items, the inventory area | `btiles/Toys.gdata`, `ITEM` lines in `map/*.gdata`, `Game.gdata` (`INVENTORY_AREA`) |
 | 10 | Rules | the toy places (hotzone + decoration + obstacle that change state), leaving a toy, counting the toys with a flow variable, the end of the game | `map/Bedroom.gdata`, `flow/Bedroom.gdata` |
-| 11 | Game functions | menu, intro, game end and game over screens in C; the games-played counter (`USER_GAME_INIT`, `CUSTOM_STATE_DATA`) | `Game.gdata` (`GAME_FUNCTION`), `game_src/game_functions.c`, `game_src/codeset_0/stats.c` |
+| 11 | Game functions | menu, intro, game end and game over screens in C; the games-played counter (`USER_GAME_INIT`, `CUSTOM_STATE_DATA`); custom functions called from rules: the check `toys_carried` (`CHECK CALL_CUSTOM_FUNCTION`) and the action `show_message` (`DO CALL_CUSTOM_FUNCTION`), in the three-toys bonus rule and in the timed rule (`GAME_TIME_MORE_THAN`, once, with a user flag) | `Game.gdata` (`GAME_FUNCTION`), `game_src/game_functions.c`, `game_src/codeset_0/stats.c`, `game_src/custom_functions.c`, `flow/*.gdata` (the last rules of each file) |
 | 12 | Sound effects | beeper effects for the game events, and one played by a rule | `Game.gdata` (`SOUND`), `PLAY_SOUND` in `flow/Bedroom.gdata` |
 | 13 | 128K | building for the 128K with `make build PLATFORM=zx128`; the `zx128/` subtree; every screen needs a dataset | `zx128/game_data/patches/map/datasets.gdata` |
 | 14 | Music | an Arkos Tracker 2 song played during the game, an AY sound effects table and a rule that plays one effect | `zx128/game_data/music/`, `zx128/game_data/patches/game_config/zx128.gdata` (`TRACKER*`), `zx128/game_data/flow/Music.gdata` |
@@ -156,6 +163,26 @@ repository has only the final state.
   this, chapter 16 explains it.  A codeset function cannot draw nor call
   home functions by name, so the counter only counts: the game end and game
   over screens, in home memory, print it.
+- **Custom functions need no `GAME_FUNCTION` line.**  A function that a
+  rule calls with `CALL_CUSTOM_FUNCTION` is declared by datagen from the
+  rule (see [DATAGEN.md](../DATAGEN.md), "Rule design"), and must be in home
+  memory (`game_src/`): the rules call it through a table of pointers.
+  `GAME_FUNCTION TYPE=CUSTOM` is something else: a function that C code
+  calls with `CALL_CODESET_FUNCTION_<NAME>()`, usually to put it in a
+  codeset; the game does not need one.
+- **Timed events are rules on the game time.**  RAGE1 has no user timers:
+  a rule checks the seconds since the game started (`GAME_TIME_*`).  Rules
+  belong to a screen, so the "hurry up" rule is in each of the four screens,
+  on `ENTER_SCREEN` (checked once per door, not in every game loop), and a
+  user flag makes it happen only once.  A `USER_GAME_LOOP` function could do
+  it in one place, but it runs in every game loop, which the engine warns
+  against: the game does not use one.
+- **Sounds in rules by event name.**  The rules play sounds with
+  `PLAY_SOUND SOUND_<EVENT>` (the sound of a `SOUND` event of `Game.gdata`),
+  which builds on every platform; a beeper effect number (`PLAY_SOUND
+  BEEPFX_DROP_1`) builds only on the ZX: the CPC build stops with
+  "Undefined identifier 'BEEPFX_DROP_1'".  So leaving a toy plays the
+  `ITEM_GRABBED` sound.
 - **CPC 464, not CPC 6128.**  The CPC 464 build has no memory banks, so the
   48K game needs only a few CPC settings; a CPC 6128 build would also need
   the datasets of the 128K stage again, in its own subtree.  The CPC 464

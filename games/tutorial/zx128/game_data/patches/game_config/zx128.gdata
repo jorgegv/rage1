@@ -1,0 +1,9 @@
+// the 128K stage: AY music during the game and an AY sound effects table.
+// song.asm and soundfx.asm were exported from song.aks and soundfx.aks with
+// Arkos Tracker 2; the label at the top of song.asm must be
+// _tracker_song_<NAME>, NAME being the TRACKER_SONG's
+PATCH_GAME_CONFIG
+	TRACKER		TYPE=arkos2 IN_GAME_SONG=game_song FX_CHANNEL=1 FX_VOLUME=16
+	TRACKER_SONG	NAME=game_song FILE=game_data/music/song.asm
+	TRACKER_FXTABLE	FILE=game_data/music/soundfx.asm
+END_GAME_CONFIG

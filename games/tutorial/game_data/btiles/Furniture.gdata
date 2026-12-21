@@ -1,0 +1,30 @@
+// the bedroom furniture
+BEGIN_BTILE
+	NAME	Bed
+	ROWS	3
+	COLS	5
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=0 YPOS=32 WIDTH=40 HEIGHT=24
+END_BTILE
+
+BEGIN_BTILE
+	NAME	Table
+	ROWS	3
+	COLS	4
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=96 YPOS=0 WIDTH=32 HEIGHT=24
+END_BTILE
+
+// the chair facing right, for the left side of the table
+BEGIN_BTILE
+	NAME	ChairRight
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=128 YPOS=0 WIDTH=16 HEIGHT=16
+END_BTILE
+
+// the chair facing left, for the right side of the table
+BEGIN_BTILE
+	NAME	ChairLeft
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=144 YPOS=0 WIDTH=16 HEIGHT=16
+END_BTILE
