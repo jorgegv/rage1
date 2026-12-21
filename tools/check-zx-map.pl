@@ -14,7 +14,7 @@
 #     on 128K the stack is below the program);
 #   - 48K: the IM 2 vector table, IV_ADDR in engine/src/interrupts.c: the one
 #     whose ISR_ADDR is REGISTER_SP, the stack top the build used (0xD000 with
-#     SP1, 0xE000 with JSP).
+#     SP1, 0xE600 with JSP).
 # The same limits as B-07 (tests/lib/buildcheck.pl).  Exits 1 on any failure.
 
 use strict;

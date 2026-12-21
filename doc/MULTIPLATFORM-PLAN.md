@@ -257,7 +257,8 @@ call is made after `jsp_init()`.
 | F2 | F1 with code from `0x0200` | 40,448 B | Check that the firmware loader tolerates it on a 464 (the old branch ran `0x0200` on an emulated 6128 only) |
 | F3 | F2 with JSP's tables packed for the mode (JSP v0.4.0, #369: 3,917 B in mode 1/MONO, 4,173 B in 1_IMASK), the stack right below them | 42,236 B loaded image (0x0200 up to `load_limit` 0xA6FC; the 2,231 B above it hold only the stack) | Done: the cpc464 default (#382) |
 
-For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`), and
+For comparison, ZX 48K with JSP has 33,024 B (`0x5F00-0xE000`; 34,560 B,
+`0x5F00-0xE600`, since #455), and
 `minimal_jsp` is 19,022 B there. 4-colour mode 1 doubles the size of graphics.
 
 Recommendation: F1 first, F2 once verified, F3 only if a real game needs the space. *(Superseded by D24: F3 is task 8.3; its JSP change shipped in JSP v0.4.0, #369. Superseded by D25: F2 is the cpc464 default since #367, verified on emulated 464 and 6128; minimal_jsp had 19,642 B free under F2. #382: since JSP v0.4.0 every cpc-flat build packs the tables, so F2 = F3, and F1 = F3 with the code from 0x1200; F3 is the cpc464 default. minimal_jsp has 19,106 B free in F3 and 15,010 B in F1. Packing gains 2,044 B, not ~4.2 KB, because of `load_limit`. The cpc464 default_jsp fits only in F3, with 501 B free (#444).)*

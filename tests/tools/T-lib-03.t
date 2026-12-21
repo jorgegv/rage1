@@ -383,7 +383,7 @@ my %want_guards = (
         'guard_code_16: write 0x9046..0x9FCD', 'guard_code_17: write 0x9FCE..0x9FEC', 'guard_jump0: execute 0x0000' ],
     # JSP: the self-modifying bytes 0x8D38, 0x8D3E (jsp_dtt.asm), 0x8E9A, 0x8EA0 (jsp_ftt.asm) are left out
     '48-jsp' => [
-        'guard_panic: execute 0x74F7', 'guard_iv: write 0xE000..0xE100',
+        'guard_panic: execute 0x74F7', 'guard_iv: write 0xE600..0xE700',
         'guard_code_1: write 0x5F00..0x5F03', 'guard_code_2: write 0x5F04..0x5F06', 'guard_code_3: write 0x5F07..0x5F0B',
         'guard_code_4: write 0x5F1C..0x5F3C', 'guard_code_5: write 0x5F3D..0x5F83', 'guard_code_6: write 0x5F84..0x5F87',
         'guard_code_7: write 0x5F88..0x5FC2', 'guard_code_8: write 0x5FC3..0x6010', 'guard_code_9: write 0x6011..0x6037',
