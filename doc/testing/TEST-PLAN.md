@@ -4089,6 +4089,9 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   pushes `:build` and `:test`, and `test-fast`, `test-emu` and `test-full`
   pin `:test` at
   `sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07`.
+  #271: RAGE1 requires z88dk 2.5 (v26997); 2.4 no longer builds it.
+  `docker/Dockerfile` builds 2.5, and the pin moves to that image together
+  with the references re-recorded in it.
 - **`test-fast` as built** (task 15): one job in the pinned container,
   triggered by `push` and `pull_request` on all branches (a PR from a branch
   of the repository therefore runs it twice) and `workflow_dispatch`; steps

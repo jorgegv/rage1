@@ -320,8 +320,8 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
 
 - z88dk, as `zcc +cpc -compiler=sdcc`, with z88dk's classic C library: the
   new library (`-clib=sdcc_iy`) of the ZX builds has no CPC target. The
-  z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.4
-  (v23854), on a host and, since #417, in the pinned CI image.
+  z88dk versions RAGE1 is tested with are in `etc/z88dk-version`: z88dk 2.5
+  (v26997, #271).
 - `2cdt` (from [cpcitor/2cdt](https://github.com/cpcitor/2cdt)), for the
   `.cdt` tape image: a CPC build fails without it (#443).
 - Caprice32 to run the game. Tier C of the tests (`make test-cpc`) also
