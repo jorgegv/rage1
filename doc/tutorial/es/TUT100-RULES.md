@@ -60,7 +60,14 @@ llevando el juguete, lo deja ahí: el contorno desaparece, y el juguete
 aparece en su sitio.
 
 Así que cada sitio necesita tres cosas en `game_data/map/Bedroom.gdata`.
-Estas son las de la pelota:
+El dormitorio del juego del tutorial las tiene, y el resto de ese fichero
+es igual que el nuestro, así que cópialo encima de nuestro dormitorio:
+
+```
+cp rage1/games/tutorial/game_data/map/Bedroom.gdata game_data/map/
+```
+
+Estas son las líneas de la pelota:
 
 ```
 	// the places of the toys: the outline is a decoration and the toy is
@@ -92,8 +99,20 @@ están en la sección "SCREEN data" de [DATAGEN.md](../../DATAGEN.md).
 
 ## Dejar un juguete
 
-Ahora, la regla.  Esta es la de la pelota, en
-`game_data/flow/Bedroom.gdata`:
+Ahora, las reglas.  Están en el `game_data/flow/Bedroom.gdata` del juego
+del tutorial, que también tiene la regla de la puerta del [capítulo
+7](TUT070-MAP.md).  Cópialo encima del nuestro:
+
+```
+cp rage1/games/tutorial/game_data/flow/Bedroom.gdata game_data/flow/
+```
+
+y borra sus dos últimas reglas, las que empiezan con los comentarios "a
+bonus" y "the first time Marcos goes through a door": llaman a funciones C
+nuestras, que escribiremos en el siguiente capítulo, y sin ellas el juego
+no compila.
+
+Esta es la regla de la pelota:
 
 ```
 // leaving a toy in its place: the outline goes, the toy appears, and
