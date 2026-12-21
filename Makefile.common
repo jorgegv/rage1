@@ -524,6 +524,7 @@ mem-old: mem_main mem_bank
 
 # memory usage report — pick the script specific to this game's gfx
 # backend and target (cpc464: its own, #340; cpc6128: its own, #424); the
+# ZX target is the build's (features.h), as for make run; the
 # scripts themselves contain no detection logic
 mem:
 	if grep -q '^#define BUILD_FEATURE_PLATFORM_CPC464$$' $(GENERATED_DIR)/features.h 2>/dev/null; then \
@@ -531,7 +532,7 @@ mem:
 	elif grep -q '^#define BUILD_FEATURE_PLATFORM_CPC_BANKED$$' $(GENERATED_DIR)/features.h 2>/dev/null; then \
 		./tools/mem-summary-cpc6128.sh; \
 	else \
-		./tools/mem-summary-$(BUILD_GFX_BACKEND)-$(ZX_TARGET).sh; \
+		./tools/mem-summary-$(BUILD_GFX_BACKEND)-$(or $(_BUILT_ZX_TARGET),$(ZX_TARGET)).sh; \
 	fi
 
 # SP1 vs JSP 128K memory comparison — builds games/default (SP1) and
