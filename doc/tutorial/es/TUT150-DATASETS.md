@@ -210,8 +210,12 @@ cabe, el build se para con
 ** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes
 ```
 
-Ahora compara con el único dataset del capítulo 13.  Con las cuatro
-pantallas en el dataset 0, el build decía:
+Ahora compara con un único dataset.  El capítulo 13 mostraba uno, de 3690
+bytes (1730 comprimido), pero eso era antes de la música: desde el
+[capítulo 14](TUT140-MUSIC128.md) el jardín también tiene una regla que
+toca un efecto de sonido, y esa regla va en el dataset del jardín.  Así
+que, para comparar lo mismo con lo mismo, volví a compilar el juego
+terminado con las cuatro pantallas en el dataset 0.  El build dijo:
 
 ```
 -- dataset_0.bin uncompressed size: 3703 bytes
