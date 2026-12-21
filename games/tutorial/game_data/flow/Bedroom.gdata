@@ -53,11 +53,14 @@ BEGIN_RULE
 END_RULE
 
 // a bonus: Marcos comes into his bedroom carrying the three toys at once
-// (a custom check), gets an extra life and a message (a custom action)
+// (a custom check), gets an extra life and a message (a custom action);
+// user flag 0x02: only once per game
 BEGIN_RULE
 	SCREEN	Bedroom
 	WHEN	ENTER_SCREEN
 	CHECK	CALL_CUSTOM_FUNCTION NAME=toys_carried PARAM=3
+	CHECK	USER_FLAG_IS_RESET 0x02
+	DO	SET_USER_FLAG 0x02
 	DO	INC_LIVES 1
 	DO	CALL_CUSTOM_FUNCTION NAME=show_message PARAM=2
 END_RULE
