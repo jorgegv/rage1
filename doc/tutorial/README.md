@@ -76,9 +76,9 @@ Tutorial Table of Contents (WIP):
 
 14. [Adding music for 128K](TUT140-MUSIC128.md) _[To be completed]_
 
-15. [Using extra memory banks for game data](TUT150-DATASETS.md) _[To be completed]_
+15. [Using extra memory banks for game data](TUT150-DATASETS.md)
 
-16. [Using extra memory banks for game code](TUT160-CODESETS.md) _[To be completed]_
+16. [Using extra memory banks for game code](TUT160-CODESETS.md)
 
 17. [Port the game to the Amstrad CPC](TUT170-CPC.md) _[To be completed]_
 
