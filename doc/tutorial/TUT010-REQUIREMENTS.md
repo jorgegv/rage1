@@ -18,7 +18,8 @@ release](https://github.com/jorgegv/jnext/releases/latest): there are
 packages for several Linux distributions (and a Flatpak for any other), for
 Windows and for macOS; the JNext README explains which one to choose.  The
 first time you run it, JNext offers to download its SD card image, which
-holds the ROMs: accept it.  FUSE also works fine, if you prefer it.
+holds the ROMs: accept it.  FUSE also works fine, if you prefer it: RAGE1
+runs your game in JNext with `make run`, and in FUSE with `make run-fuse`.
 
 There are two ways to get the toolchain:
 
