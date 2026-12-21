@@ -16,6 +16,12 @@ its input:
 
 For example, `zxjogv/rage1-z88dk:0.7.0-build` for RAGE1 0.7.0.
 
+The image runs as user `rage1`, uid 1000 and gid 1000, not as root: the
+files a build writes into the mounted directory belong to uid 1000 on the
+host, and that directory must be writable by uid 1000.  With rootless
+podman, add `--userns=keep-id` so that uid 1000 inside the container is
+your own user (when your uid is 1000).
+
 Usage:
 
 Move to the directory above your game (where RAGE1 and your game repo exist)
