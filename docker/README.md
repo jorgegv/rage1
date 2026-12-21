@@ -4,13 +4,25 @@ Files in this directory are used for generating and publishing a specialized
 Docker image which contains the current Z88DK version and additional tools
 needed for compiling games using RAGE1.
 
+The image is versioned with RAGE1: each RAGE1 version has its own pair of
+tags, built from that version's `docker/Dockerfile` by the
+`build-z88dk-docker` workflow, which runs only by hand with the version as
+its input:
+
+* `zxjogv/rage1-z88dk:<version>-build`: Z88DK and the build tools, enough
+  to compile RAGE1 games.
+* `zxjogv/rage1-z88dk:<version>-test`: the `-build` image plus the
+  emulator and the tools the tests need.
+
+For example, `zxjogv/rage1-z88dk:0.7.0-build` for RAGE1 0.7.0.
+
 Usage:
 
 Move to the directory above your game (where RAGE1 and your game repo exist)
 and run:
 
 ```
-docker run -v ${PWD}:/src/ -it zxjogv/rage1-z88dk /bin/bash
+docker run -v ${PWD}:/src/ -it zxjogv/rage1-z88dk:<version>-build /bin/bash
 ```
 
 From this point you are inside the container and you'll see your game

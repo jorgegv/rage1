@@ -1,11 +1,15 @@
 ---
 name: build-z88dk-docker
 
+# Run by hand only (#271): the image is versioned with RAGE1, so each
+# version's tags are published once, from the tree of that version.
 on:
-  push:
-    paths:
-      - docker/Dockerfile
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'RAGE1 version the image is for (e.g. 0.7.0): publishes rage1-z88dk:<version>-build and :<version>-test'
+        required: true
+        type: string
 
 jobs:
   build:
@@ -24,30 +28,31 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v2
 
-      # TS2-3: the single :latest tag is retired (tombstone). It is replaced by
-      # two purpose-named tags: :build (compile env) and :test (build + emulator).
-      # build-test-games.yaml now references :build. The old :latest is left as-is
-      # on Docker Hub for any external consumers but is no longer produced here.
+      # TS2-3: the single :latest tag is retired (tombstone). The old :latest
+      # is left as-is on Docker Hub for any external consumers but is no
+      # longer produced here.  #271: the moving :build and :test tags are
+      # retired too; each RAGE1 version has its own pair,
+      # :<version>-build (compile env) and :<version>-test (build + emulator).
 
-      # TS2-3: Build and push the :build stage (compile environment only).
-      # This is the image used by build-test-games.yaml.
-      - name: Build and push :build image
+      # TS2-3: Build and push the :<version>-build stage (compile environment
+      # only).
+      - name: Build and push :<version>-build image
         uses: docker/build-push-action@v3
         with:
           context: ./docker
           file: ./docker/Dockerfile
           target: build
           push: true
-          tags: ${{ secrets.DOCKER_HUB_USERNAME }}/rage1-z88dk:build
+          tags: ${{ secrets.DOCKER_HUB_USERNAME }}/rage1-z88dk:${{ inputs.version }}-build
 
-      # TS2-3: Build and push the :test stage (build + Caprice32 + Xvfb +
-      # ImageMagick).  Used by the regression workflow (TS3) for headless
-      # CPC screenshot testing.
-      - name: Build and push :test image
+      # TS2-3: Build and push the :<version>-test stage (build + Caprice32 +
+      # Xvfb + ImageMagick).  Used by the regression workflow (TS3) for
+      # headless CPC screenshot testing.
+      - name: Build and push :<version>-test image
         uses: docker/build-push-action@v3
         with:
           context: ./docker
           file: ./docker/Dockerfile
           target: test
           push: true
-          tags: ${{ secrets.DOCKER_HUB_USERNAME }}/rage1-z88dk:test
+          tags: ${{ secrets.DOCKER_HUB_USERNAME }}/rage1-z88dk:${{ inputs.version }}-test
