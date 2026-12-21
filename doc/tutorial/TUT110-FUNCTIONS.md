@@ -81,6 +81,7 @@ two files).  This is the start of that file, and the menu:
 #include "rage1/game_state.h"
 #include "rage1/controller.h"
 #include "rage1/input.h"
+#include "rage1/audio.h"
 
 #include "game_data.h"
 
@@ -106,6 +107,7 @@ void my_menu_screen( void ) {
    gfx_print_string( &print_ctx, "\x16\x0e\x07" "SPACE:   SHOOT" );
    gfx_print_string( &print_ctx, "\x10\x05\x16\x13\x05" "PRESS ANY KEY TO START" );
    wait_for_key();
+   audio_sfx_play( SOUND_CONTROLLER_SELECTED );
    // play with the keyboard
    game_state.controller.type = CTRL_TYPE_KEYBOARD;
 }
@@ -132,13 +134,18 @@ Some notes about it:
   then `input_wait_nokey()` and `input_wait_key()` wait until every key
   is released, and then for a key press.
 
+- `audio_sfx_play()` (from `rage1/audio.h`) plays a sound effect when the
+  key is pressed; we will see the sounds in [chapter
+  12](TUT120-SOUND.md).
+
 - The menu must select the controller before it ends: our game is played
   with the keyboard (`CTRL_TYPE_KEYBOARD`).  The menu of the RAGE1 test
   game `games/default` lets the player choose a joystick, or redefine the
   keys: have a look at it when you need that.
 
 The intro, the game end and the game over screens are just the same:
-they clear the screen, print some text, and wait for a key.  Here is the
+they clear the screen, print some text, and wait for a key (the game end
+and game over screens also play a sound).  Here is the
 menu:
 
 ![The menu of Tidy Up!](img/110-menu.png)
