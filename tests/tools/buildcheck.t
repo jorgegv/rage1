@@ -539,20 +539,21 @@ v20( 'B-20 48K code row missing', \%t48, \@c48, $mem =~ s/^  code.*\n//mr, 'FAIL
 }
 
 # cpc-flat (CPC 464, #348): B-02, B-20 and B-23 only; the tree follows the
-# real memory_map.cpc-flat (map F3, #382: program from 0x0100, #367, #456, 256 bytes
-# of stack, load limit 0xA6FC) and JSP v0.4.0's 1_MONO tables, packed from
-# 0xB0B3, the stack top (REGISTER_SP, #369); the loaded image ends at
-# __BSS_head (the bss is not loaded, #457)
+# real memory_map.cpc-flat (map F3, #382: program from 0x0100, #367, #456,
+# load limit 0xA6FC, the stack 192 bytes down from 0x0100, REGISTER_SP,
+# below the program, #459) and JSP v0.4.0's 1_MONO tables, packed from
+# 0xB0B3 (#369); the loaded image ends at __BSS_head (the bss is not
+# loaded, #457)
 my $mem_cpc = "\e[42m\e[37;1m    MEMORY USAGE REPORT (CPC 464)    \e[0m\n\n64K RAM, map F3\n"
-    . "  SECTION       START  END     SIZE\n  startup       \$0100  \$04a5    934\n  code          \$04a6  \$4926  17537\n"
-    . "  free          \$56e3  \$a6fb  20505\n  noload        \$a6fc  \$afb2   2231\n"
-    . "  stack         \$afb3  \$b0b2    256\n  jspdata       \$b0b3  \$bfff   3917\n";
+    . "  SECTION       START  END     SIZE\n  stack         \$0040  \$00ff    192\n"
+    . "  startup       \$0100  \$04a5    934\n  code          \$04a6  \$4926  17537\n"
+    . "  free          \$56e3  \$b0b2  22992\n  jspdata       \$b0b3  \$bfff   3917\n";
 my %tcpc = (
     'build/generated/features.h' => "#define BUILD_FEATURE_PLATFORM_CPC464\n#define BUILD_FEATURE_PLATFORM_CPC_FLAT\n"
         . "#define BUILD_FEATURE_SPRITE_ENGINE_JSP\n",
     'main.map' => const( '__head', 0x0100 ) . const( '__CODE_head', 0x04A6 ) . const( '__BSS_head', 0x4D00 )
         . const( '__BSS_END_tail', 0x56E3 )
-        . const( 'REGISTER_SP', 0xB0B3 )
+        . const( 'REGISTER_SP', 0x0100 )
         . join( '', map { const( $_->[0], $_->[1] ) } [ _jsp_ftt => 0xB883 ], [ _jsp_dtt => 0xB983 ], [ _jsp_btt => 0xB0B3 ], [ _jsp_rottbl => 0xBA00 ] ),
     'build.log' => "engine/src/audio_cpc_ay.c:35: warning 190: ISO C forbids an empty translation unit\n"
         . "engine/src/btile.c:181: warning 110: conditional flow changed by optimizer: so said EVELYN the modified DOG\n"
@@ -566,21 +567,21 @@ sub vcpc {
 }
 vcpc( 'cpc-flat consistent', {} );
 vcpc( 'B-23 cpc-flat program not at crt_org_code', { 'main.map' => sub { s/^(__head\s+= )\$0100/$1\$1200/m } }, 'B-23' );
-vcpc( 'B-23 cpc-flat program into the stack', { 'main.map' => sub { s/\$56E3/\$9F80/; s/^(REGISTER_SP\s+= )\$B0B3/$1\$A000/m } }, 'B-23' );
+vcpc( 'B-23 cpc-flat program into JSP\'s tables', { 'main.map' => sub { s/\$56E3/\$B0B4/ } }, 'B-23' );
 vcpc( 'B-23 cpc-flat loaded image past load_limit', { 'main.map' => sub { s/\$4D00/\$A700/; s/\$56E3/\$A800/ } }, 'B-23' );
-# #457: the bss is not loaded, so it may go on past load_limit up to the
-# stack; the image (to __BSS_head) may not
+# #457: the bss is not loaded, so it may go on past load_limit up to JSP's
+# tables; the image (to __BSS_head) may not
 vcpc( 'cpc-flat bss past load_limit', { 'main.map' => sub { s/\$4D00/\$A000/; s/\$56E3/\$AE00/ } } );
-vcpc( 'B-23 cpc-flat JSP table below the stack top', { 'main.map' => sub { s/\$BA00/\$9000/ } }, 'B-23' );
-# map F3 (#382): the stack top is the start of JSP's packed tables, not
-# below it (F1's 0xA000)
-vcpc( 'B-23 cpc-flat stack top below JSP\'s tables', { 'main.map' => sub { s/^(REGISTER_SP\s+= )\$B0B3/$1\$A000/m } }, 'B-23' );
-# mode 2 (#456): the stack below the program, 192 bytes down from 0x0100,
-# and JSP's tables from 0xA066; the program may grow up to them
-my %mode2 = ( 'main.map' => sub { s/^(REGISTER_SP\s+= )\$B0B3/$1\$0100/m; s/\$B0B3/\$A066/; s/\$B883/\$B006/; s/\$B983/\$B106/; s/\$BA00/\$B200/ },
-              'mem.log' => sub { s/^(  startup)/  stack         \$0040  \$00ff    192\n$1/m; s/  noload .*\n//; s/  stack         \$afb3.*\n//;
-                                 s/\$a6fb  20505/\$a065  18819/; s/\$b0b3  \$bfff   3917/\$a066  \$bfff   8090/ } );
-vcpc( 'cpc-flat mode 2, the stack below the program', { %mode2 } );
+# the stack is below the program (#459, #461): a stack top above the code
+# origin (JSP's tables' start, as before #459), or one that leaves less
+# than its 192 bytes above 0x0040, fails
+vcpc( 'B-23 cpc-flat stack top above the program', { 'main.map' => sub { s/^(REGISTER_SP\s+= )\$0100/$1\$B0B3/m } }, 'B-23' );
+vcpc( 'B-23 cpc-flat stack top too low', { 'main.map' => sub { s/^(REGISTER_SP\s+= )\$0100/$1\$00FF/m } }, 'B-23' );
+# mode 2 (#456, #430): JSP's tables from 0xA066; the program may grow up to
+# them
+my %mode2 = ( 'main.map' => sub { s/\$B0B3/\$A066/; s/\$B883/\$B006/; s/\$B983/\$B106/; s/\$BA00/\$B200/ },
+              'mem.log' => sub { s/\$b0b2  22992/\$a065  18819/; s/\$b0b3  \$bfff   3917/\$a066  \$bfff   8090/ } );
+vcpc( 'cpc-flat mode 2', { %mode2 } );
 vcpc( 'B-23 cpc-flat mode 2 program into JSP\'s tables', { %mode2, 'main.map' => sub { $mode2{'main.map'}->(); s/\$56E3/\$A067/ } }, 'B-23' );
 vcpc( 'B-20 cpc-flat mode 2 jspdata row at the stack top', { %mode2, 'mem.log' => sub { $mode2{'mem.log'}->(); s/\$a066  \$bfff/\$0100  \$bfff/ } }, 'B-20' );
 # (B-20 reads the jspdata row against _jsp_btt, #456)

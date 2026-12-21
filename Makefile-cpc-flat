@@ -46,17 +46,17 @@ MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"m
 # The code origin is crt_org_code (map F3, 0x0100, #367, #382, #456) unless the make
 # command line gives CPC_CRT_ORG_CODE: CPC_CRT_ORG_CODE=0x1200 builds map F1
 MM_CRT_ORG_CODE		:= $(or $(CPC_CRT_ORG_CODE),$(shell $(MM_CPC_FLAT) crt_org_code))
-# #393: the code starts at 0x0040 at the lowest: 0x0000-0x003F holds the Z80
-# restart vectors, and init_interrupts() writes the IM1 jump at 0x0038
-CPC_CRT_ORG_CODE_MIN	= 0x0040
-ifneq ($(shell [ $$(( $(MM_CRT_ORG_CODE) )) -ge $$(( $(CPC_CRT_ORG_CODE_MIN) )) ] 2>/dev/null && echo ok),ok)
-$(error the code origin $(MM_CRT_ORG_CODE) (CPC_CRT_ORG_CODE) is below $(CPC_CRT_ORG_CODE_MIN), or not a number: the program would overwrite the Z80 restart vectors and the interrupt jump at 0x0038)
-endif
-MM_STACK_SIZE		:= $(shell $(MM_CPC_FLAT) stack_size)
-MM_LOAD_LIMIT		:= $(shell $(MM_CPC_FLAT) load_limit)
-MM_LOADSCREEN_ORG	:= $(shell $(MM_CPC_FLAT) loadscreen_org)
 MM_LOW_STACK_TOP	:= $(shell $(MM_CPC_FLAT) low_stack_top)
 MM_LOW_STACK_SIZE	:= $(shell $(MM_CPC_FLAT) low_stack_size)
+# The code starts at low_stack_top (0x0100) at the lowest (#461): below it
+# is the stack (0x0040-0x00FF, #459), and below that the Z80 restart vectors
+# and the IM1 jump init_interrupts() writes at 0x0038 (#393)
+CPC_CRT_ORG_CODE_MIN	= $(MM_LOW_STACK_TOP)
+ifneq ($(shell [ $$(( $(MM_CRT_ORG_CODE) )) -ge $$(( $(CPC_CRT_ORG_CODE_MIN) )) ] 2>/dev/null && echo ok),ok)
+$(error the code origin $(MM_CRT_ORG_CODE) (CPC_CRT_ORG_CODE) is below $(CPC_CRT_ORG_CODE_MIN), or not a number: the program would overwrite the stack, which is $(MM_LOW_STACK_SIZE) bytes below $(MM_LOW_STACK_TOP) (low_stack_top), and the interrupt jump at 0x0038)
+endif
+MM_LOAD_LIMIT		:= $(shell $(MM_CPC_FLAT) load_limit)
+MM_LOADSCREEN_ORG	:= $(shell $(MM_CPC_FLAT) loadscreen_org)
 
 # The stack below the program, in every CPC_MODE: low_stack_size bytes down
 # from low_stack_top, at 0x0040-0x00FF.  Mode 2 needs it (#456: JSP's tables
@@ -446,18 +446,17 @@ final-cpc: dsk
 ## section-check-cpc: the link map against the memory map (#340).  The
 ## program (__head .. __BSS_END_tail) must start at crt_org_code, the image
 ## AMSDOS loads (__head .. __BSS_head, #457) end at or below load_limit,
-## and the bss leave stack_size bytes below the stack top, REGISTER_SP in
-## the map; JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt, _jsp_rottbl) must be
-## in the map and not below it: every CPC game has JSP (#405); the lowest of them must be at it (map F3: the stack
-## right below JSP's packed tables, #382).  With the stack below the program
-## (#456) it keeps low_stack_size bytes above 0x0040 and the program ends
-## at or below JSP's tables.  Suffixed with '-cpc' to avoid overriding
-## Makefile.common's 'section-check:' target.
+## and the bss end at or below JSP's tables (_jsp_ftt, _jsp_dtt, _jsp_btt,
+## _jsp_rottbl), which must be in the map: every CPC game has JSP (#405).
+## The stack top, REGISTER_SP in the map, must be at or below crt_org_code
+## and leave low_stack_size bytes above 0x0040 (#456, #459, #461).
+## Suffixed with '-cpc' to avoid overriding Makefile.common's
+## 'section-check:' target.
 ##
 
 section-check-cpc:
 	echo "Checking the link map against the cpc-flat memory map (code from $(MM_CRT_ORG_CODE))..."
-	./tools/check-cpc-flat-map.sh main.map $(MM_CRT_ORG_CODE) $(MM_STACK_SIZE) $(MM_LOAD_LIMIT) $(MM_LOW_STACK_SIZE)
+	./tools/check-cpc-flat-map.sh main.map $(MM_CRT_ORG_CODE) $(MM_LOAD_LIMIT) $(MM_LOW_STACK_SIZE)
 
 ##
 ## CRT_ORG_CODE exposed for appmake and 2cdt

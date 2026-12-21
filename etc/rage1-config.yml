@@ -146,13 +146,11 @@ memory_map:
   ## 0xA700, where z88dk's startup reads the drive number; an image ending
   ## at 0xA740 or above is not loaded).  The bss is not loaded (#457): it
   ## may go on past load_limit, up to JSP's tables, since the startup
-  ## clears it after its last firmware call.  stack_size is the stack kept
-  ## below JSP's tables when the stack top is above the program: the map
-  ## check and make mem still read it, but no cpc-flat build has had such
-  ## a stack since #459.
+  ## clears it after its last firmware call.
   cpc-flat:
+    ## the code origin: at low_stack_top at the lowest (Makefile-cpc-flat
+    ## refuses one below it, the stack is under it, #461)
     crt_org_code:               0x0100
-    stack_size:                 256
     load_limit:                 0xA6FC
     ## the stack below the program, in every mode: low_stack_size bytes
     ## down from low_stack_top, as on cpc-banked, with its guard word in the

@@ -162,10 +162,8 @@ the bss; `FREE` grows by as much of the bss as fits above `load_limit`
 The build fails if the program (its bss) reaches JSP's tables, or its
 loaded image (code and data, up to `__BSS_head`) reaches `load_limit`
 (`0xA6FC`, where the firmware's and AMSDOS's RAM starts), or the stack
-leaves less than its 192 bytes above `0x0040` (a map with the stack top
-above the program, which no build has had since #459, is checked as
-before: the program must leave the 256 bytes of `stack_size` below the
-stack top, and the stack top must be the start of JSP's tables, #382). `0xA6FC` was measured in Caprice32 (CPC
+leaves less than its 192 bytes above `0x0040`, or its top is above the
+code origin (#461). `0xA6FC` was measured in Caprice32 (CPC
 464, AMSDOS, #377): `0xA6FC-0xA6FF` hold firmware data (AMSDOS's ROM
 number, 7, at `0xA6FE`), AMSDOS's workspace starts at `0xA700` (the pointer
 at `0xBE7D`), where z88dk's startup reads the drive number right after the
@@ -207,9 +205,8 @@ tables from `_jsp_btt`.
 
 | Value | Source |
 |---|---|
-| Code origin `0x0100` (F3; `0x0200` in F2 and before #456) | `memory_map.cpc-flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0040` (`CPC_CRT_ORG_CODE_MIN`), or one that is not a number: the program would overwrite the RST vectors and the jump at `0x0038` (#393) |
+| Code origin `0x0100` (F3; `0x0200` in F2 and before #456) | `memory_map.cpc-flat.crt_org_code` in `etc/rage1-config.yml`; `CPC_CRT_ORG_CODE=<addr>` on the `make` command line takes its place (`MM_CRT_ORG_CODE`, `Makefile-cpc-flat`). `Makefile-cpc-flat` refuses an origin below `0x0100` (`CPC_CRT_ORG_CODE_MIN`, `low_stack_top`; `0x0040` before #461), or one that is not a number: the program would overwrite the stack, the RST vectors and the jump at `0x0038` (#393, #461) |
 | The stack top `0x0100`, 192 bytes, the guard word at `0x003E` | `memory_map.cpc-flat.low_stack_top` and `low_stack_size`; `Makefile-cpc-flat` uses them in every mode (`CPC_STACK_TOP`, passed to z88dk as `REGISTER_SP` by `Makefile.common`; mode 2 since #456, the other modes since #459), and passes the guard word's address, two bytes below the stack, as `CPC_STACK_GUARD_ADDRESS` |
-| `stack_size`, 256 bytes | `memory_map.cpc-flat.stack_size`: the stack the map check and `make mem` keep below JSP's tables for a stack top above the program, which no build has had since #459 |
 | `load_limit` `0xA6FC`, the end of the loaded image | `memory_map.cpc-flat.load_limit` (measured in Caprice32, #377); the map check bounds the image, `__BSS_head` in `main.map`, by it (#457) |
 | The bss not loaded (#457) | `-pragma-define:__crt_org_bss=-1` on the disc image's `zcc` line in `Makefile-cpc-flat`: z88dk's `crt/classic/crt_section_bss.inc` then gives the bss section `org -1` (a new binary at the next address: `game_BSS.bin`, which nothing packages) and starts it with a zero byte; the startup clears `__BSS_head` to `__BSS_END_tail` (`crt0_init`, `crt_initialise_bss.inc`) after its firmware calls |
 | JSP's tables from `0xB0B3` (`1_MONO` and `1`), `0xAFB3` (`1_IMASK`), `0xB8CD` (`0`), `0xB7CD` (`0_IMASK`), `0xA066` (`2`) | `JSP_CPC_DATA_START` in `external/jsp/include/jsp_config.h`, evaluated by `Makefile.common` for the game's `CPC_MODE` (before #459 also the stack top, passed to z88dk as `REGISTER_SP`, but in mode 2) |
@@ -315,9 +312,7 @@ and for `games/minimal_jsp_cpc_mode2`, whose JSP tables start below
   apart) is larger than the RAM above `load_limit` (2,487), so there is
   none.
 - `stack` is the 192 bytes below `0x0100`, first (in every mode since
-  #459; a map with its stack top above the program would show the 256
-  bytes kept below it, after `free`); `jspdata` is JSP's tables, from
-  `_jsp_btt` to `0xBFFF`.
+  #459); `jspdata` is JSP's tables, from `_jsp_btt` to `0xBFFF`.
 
 The section check runs at the end of every CPC 464 build
 (`section-check-cpc` in `Makefile-cpc-flat`, `tools/check-cpc-flat-map.sh`).
@@ -334,10 +329,9 @@ to $A066; stack $0100 down, 192 bytes kept)`)
 and fails the build with an `ERROR:` line for each broken rule: the
 program does not start at the code origin, its loaded image ends past
 `load_limit`, the program ends inside JSP's tables, or the stack leaves
-less than its 192 bytes above `0x0040` (with the stack top above the
-program, which no build has had since #459: the program ends inside the
-256 bytes kept for the stack, a JSP table lies below the stack top, or the
-stack top is below JSP's tables, map F3, #382).
+less than its 192 bytes above `0x0040` or its top is above the code
+origin (#461; before #459 the stack top was the start of JSP's tables, and
+the check kept 256 bytes of stack below it, map F3, #382).
 
 ---
 
