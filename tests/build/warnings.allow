@@ -16,9 +16,3 @@ warning 110: conditional flow changed by optimizer
 # engine/src/cpc/asmdata_cpc.c: empty on purpose on cpc-banked (its globals
 # are in asmdata_cpc_banked.asm there), compiled by every cpc6128 build (#426)
 ^engine/src/cpc/asmdata_cpc\.c:\d+: warning 190: ISO C forbids an empty translation unit$
-
-# z88dk 2.5's SDCC (#271) in JSP, until RAGE1 moves to JSP v0.4.5 (jsp#36):
-# its sprite flags are signed 1-bit bitfields (jsp.h `int initialized:1`...),
-# set to 1 in jsp_sprite_alloc() and jsp_register_sprite(); they read back
-# as -1, and nothing compares them with 1
-^external/jsp/lib/jsp_(pool|sprite_c)\.c:\d+: warning 158: overflow in implicit constant conversion$
