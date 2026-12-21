@@ -11,6 +11,7 @@
 #include "rage1/game_state.h"
 #include "rage1/controller.h"
 #include "rage1/input.h"
+#include "rage1/audio.h"
 
 #include "game_data.h"
 
@@ -48,6 +49,7 @@ void my_menu_screen( void ) {
    gfx_print_string( &print_ctx, "\x16\x0e\x07" "SPACE:   SHOOT" );
    gfx_print_string( &print_ctx, "\x10\x05\x16\x13\x05" "PRESS ANY KEY TO START" );
    wait_for_key();
+   audio_sfx_play( SOUND_CONTROLLER_SELECTED );
    // play with the keyboard
    game_state.controller.type = CTRL_TYPE_KEYBOARD;
 }
@@ -71,6 +73,8 @@ void my_game_end_screen( void ) {
    gfx_print_string( &print_ctx, "\x10\x04\x16\x09\x06" "ALL THE TOYS ARE HOME!" );
    gfx_print_string( &print_ctx, "\x10\x07\x16\x0b\x08" "GOOD NIGHT, MARCOS" );
    print_games_played();
+   gfx_update();
+   audio_sfx_play( SOUND_GAME_WON );
    wait_for_key();
 }
 
@@ -79,5 +83,7 @@ void my_game_over_screen( void ) {
    gfx_print_string( &print_ctx, "\x10\x02\x16\x09\x0b" "GAME OVER" );
    gfx_print_string( &print_ctx, "\x10\x07" );
    print_games_played();
+   gfx_update();
+   audio_sfx_play( SOUND_GAME_OVER );
    wait_for_key();
 }
