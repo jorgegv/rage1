@@ -188,7 +188,7 @@ my %t48jsp = (
     'build/generated/features.h' => "#define BUILD_FEATURE_ZX_TARGET_48\n#define BUILD_FEATURE_SPRITE_ENGINE_JSP\n",
     'main.map' => const( '__CODE_head', 0x5F00 )
         . const( '__data_user_tail', 0xA668 )
-        . map_line( 'REGISTER_SP', 0xE1E1, 'const', 'local', 'zx_crt_asm_m4', '', 'zx_crt.asm.m4:25' )
+        . map_line( 'REGISTER_SP', 0xE7E7, 'const', 'local', 'zx_crt_asm_m4', '', 'zx_crt.asm.m4:25' )
         . map_line( 'SP1V_UPDATELISTH', 0xD1ED, 'const', 'public', 'zx_crt_asm_m4', '', 'config_zx_public.inc:1269' )
         . map_line( '_jsp_bat', 0xE840, 'const', 'public', 'jsp_data_c', 'bss_compiler', 'jsp_data.c:231' )
         . map_line( '_jsp_rottbl', 0xF200, 'const', 'public', 'jsp_data_c', 'bss_compiler', 'jsp_data.c:227' ),
@@ -309,7 +309,7 @@ verdicts( 'B-07 128K JSP end above the JSP data start', tree( \%t128jsp, 'main.m
     want( \@c128, 'B-07' ) );
 verdicts( 'B-07 48K SP1 end above the IV table', tree( \%t48, 'main.map' => sub { s/\$9FDF/\$D001/ } ), [],
     want( \@c48, 'B-07' ) );
-verdicts( 'B-07 48K JSP end above the IV table, below the JSP data', tree( \%t48jsp, 'main.map' => sub { s/\$A668/\$E001/ } ), [],
+verdicts( 'B-07 48K JSP end above the IV table, below the JSP data', tree( \%t48jsp, 'main.map' => sub { s/\$A668/\$E601/ } ), [],
     want( \@c48, 'B-07' ) );
 verdicts( 'B-07 48K unknown ISR address', tree( \%t48, 'main.map' => sub { s/\$D1D1/\$D2D2/ } ), [],
     want( \@c48, 'B-07' ) );

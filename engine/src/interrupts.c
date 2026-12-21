@@ -125,12 +125,12 @@ IM2_DEFINE_ISR(service_interrupt)
    #define IV_BYTE	( RAGE1_CONFIG_INT128_ISR_VECTOR_BYTE )
 #endif
 
-// In 48 mode: SP1 uses IV at 0xD000, ISR at 0xD1D1; JSP uses IV at 0xE000, ISR at 0xE1E1
+// In 48 mode: SP1 uses IV at 0xD000, ISR at 0xD1D1; JSP uses IV at 0xE600, ISR at 0xE7E7
 #ifdef BUILD_FEATURE_PLATFORM_ZX48
    #ifdef BUILD_FEATURE_GFX_BACKEND_JSP
-      #define IV_ADDR	( ( unsigned char * ) 0xE000 )
-      #define ISR_ADDR	( ( unsigned char * ) 0xE1E1 )
-      #define IV_BYTE	( 0xE1 )
+      #define IV_ADDR	( ( unsigned char * ) 0xE600 )
+      #define ISR_ADDR	( ( unsigned char * ) 0xE7E7 )
+      #define IV_BYTE	( 0xE7 )
    #else
       #define IV_ADDR	( ( unsigned char * ) 0xD000 )
       #define ISR_ADDR	( ( unsigned char * ) 0xD1D1 )

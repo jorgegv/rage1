@@ -1,5 +1,5 @@
 CRT_STACK_SIZE                  = $00D0 ; const, local, , zx_crt_asm_m4, , z88dk/lib/config//../..//libsrc/_DEVELOPMENT/target/zx/zx_crt.asm.m4:33
-REGISTER_SP                     = $E1E1 ; const, local, , zx_crt_asm_m4, , z88dk/lib/config//../..//libsrc/_DEVELOPMENT/target/zx/zx_crt.asm.m4:25
+REGISTER_SP                     = $E7E7 ; const, local, , zx_crt_asm_m4, , z88dk/lib/config//../..//libsrc/_DEVELOPMENT/target/zx/zx_crt.asm.m4:25
 SP1V_ATTRBUFFER                 = $D1FF ; const, public, , zx_crt_asm_m4, , z88dk/lib/config/../../libsrc/_DEVELOPMENT/target/zx/config_zx_public.inc:1263
 SP1V_DISPHEIGHT                 = $0018 ; const, public, , zx_crt_asm_m4, , z88dk/lib/config/../../libsrc/_DEVELOPMENT/target/zx/config_zx_public.inc:1260
 SP1V_DISPORIGX                  = $0000 ; const, public, , zx_crt_asm_m4, , z88dk/lib/config/../../libsrc/_DEVELOPMENT/target/zx/config_zx_public.inc:1257
