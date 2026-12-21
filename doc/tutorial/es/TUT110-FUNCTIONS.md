@@ -25,6 +25,32 @@ Todo nuestro código va en el directorio `game_src` del juego: el build
 compila todos los ficheros `.c` (C) y `.asm` (ensamblador) que haya en él,
 se llamen como se llamen.
 
+## Copiar los ficheros
+
+El código de este capítulo, y las reglas que lo usan, están en el juego del
+tutorial.  Cópialos, y borra el `menu.c` de la plantilla (su función de
+menú está ahora en `game_functions.c`, ver más abajo).  En el directorio
+del juego, teclea:
+
+```
+cp rage1/games/tutorial/game_data/game_config/Game.gdata game_data/game_config/
+cp rage1/games/tutorial/game_src/game_functions.c game_src/
+cp rage1/games/tutorial/game_src/custom_functions.c game_src/
+mkdir game_src/codeset_0
+cp rage1/games/tutorial/game_src/codeset_0/stats.c game_src/codeset_0/
+cp rage1/games/tutorial/game_data/flow/Bedroom.gdata game_data/flow/
+cp rage1/games/tutorial/game_data/flow/Hallway.gdata game_data/flow/
+cp rage1/games/tutorial/game_data/flow/LivingRoom.gdata game_data/flow/
+cp rage1/games/tutorial/game_data/flow/Garden.gdata game_data/flow/
+rm game_src/menu.c
+```
+
+El nuevo `Game.gdata` es el nuestro con las nuevas líneas `GAME_FUNCTION`
+y `CUSTOM_STATE_DATA`, y algunos comentarios.  Los ficheros de flow son los
+nuestros con las reglas de este capítulo al final: las dos reglas que
+borramos del dormitorio en el [capítulo 10](TUT100-RULES.md), y una más en
+cada una de las otras pantallas.  Vamos a verlo todo, paso a paso.
+
 ## La vida de un juego
 
 Esto es lo que hace un juego RAGE1 desde que termina de cargar, y dónde
@@ -407,5 +433,8 @@ Y cuando el último juguete está en su sitio:
 
 ![La pantalla de final, con las partidas jugadas](../img/110-game-end.png)
 
-¡El juego está completo!  Pero es un juego mudo.  En el siguiente capítulo
-añadiremos algunos efectos de sonido.
+¡El juego está completo!  Incluso ya hace algunos sonidos: el menú, un
+juguete que se deja en su sitio y las pantallas de final tocan efectos de
+sonido.  En el siguiente capítulo veremos cómo funcionan los efectos de
+sonido, y añadiremos los sonidos de los eventos del juego: un disparo, un
+enemigo alcanzado, Marcos perdiendo una vida, un juguete recogido.

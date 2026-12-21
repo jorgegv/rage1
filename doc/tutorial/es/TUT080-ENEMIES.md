@@ -23,6 +23,21 @@ Así que un mismo sprite lo pueden usar muchos enemigos: nuestros dos
 fantasmas comparten el sprite `Ghost`, y nuestras dos abejas comparten el
 sprite `Bee`.
 
+## Copiar los sprites
+
+Este capítulo necesita tres sprites nuevos: el fantasma, la abeja y la
+pompa de jabón de Marcos.  El fichero de la abeja es largo, así que, como
+con Marcos en el [capítulo 4](TUT040-HERO.md), copia los tres del juego del
+tutorial.  En el directorio del juego, teclea:
+
+```
+cp rage1/games/tutorial/game_data/sprites/Ghost.gdata game_data/sprites/
+cp rage1/games/tutorial/game_data/sprites/Bee.gdata game_data/sprites/
+cp rage1/games/tutorial/game_data/sprites/Bubble.gdata game_data/sprites/
+```
+
+Vamos a ver qué hay en ellos.
+
 ## El sprite del fantasma
 
 El fantasma viene del `sprite.png` de Famargon, que copié a
@@ -108,8 +123,8 @@ Así que el sprite tiene 8 frames y dos secuencias de animación, `FlyLeft` y
 ## Colocar los fantasmas
 
 Ahora ponemos un fantasma en el pasillo.  Un enemigo se coloca con una
-línea `ENEMY` en el fichero `.gdata` de la pantalla; esta es la de
-`game_data/map/Hallway.gdata`:
+línea `ENEMY` en el fichero `.gdata` de la pantalla.  Añade esta a
+`game_data/map/Hallway.gdata`, después de la línea `HERO`:
 
 ```
 	ENEMY		NAME=HallGhost	SPRITE=Ghost	COLOR=INK_WHITE	MOVEMENT=LINEAR XMIN=184 YMIN=24 XMAX=184 YMAX=136 INITX=184 INITY=40 DX=0 DY=1 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1
@@ -142,9 +157,9 @@ Es una línea larga, así que vamos a verla por partes:
   obstáculo (las paredes, los muebles).  Con `BOUNCE=0` atraviesa los
   obstáculos.
 
-El fantasma del salón (`game_data/map/LivingRoom.gdata`) es igual, pero
-flota de izquierda a derecha (`DX=1 DY=0`, `YMIN=YMAX=120`), y es de color
-cian:
+El fantasma del salón es igual, pero flota de izquierda a derecha
+(`DX=1 DY=0`, `YMIN=YMAX=120`), y es de color cian.  Añádelo a
+`game_data/map/LivingRoom.gdata`, después de la línea `HERO`:
 
 ```
 	ENEMY		NAME=RoomGhost	SPRITE=Ghost	COLOR=INK_CYAN	MOVEMENT=LINEAR XMIN=24 YMIN=120 XMAX=216 YMAX=120 INITX=180 INITY=120 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1
@@ -155,10 +170,11 @@ de [DATAGEN.md](../../DATAGEN.md).
 
 ## Colocar las abejas
 
-Las abejas del jardín (`game_data/map/Garden.gdata`) vuelan de izquierda a
-derecha, y tienen que mirar hacia donde vuelan: `FlyRight` cuando van hacia
-la derecha y `FlyLeft` cuando van hacia la izquierda.  RAGE1 nos cambia la
-secuencia cuando el enemigo se da la vuelta:
+Las abejas del jardín vuelan de izquierda a derecha, y tienen que mirar
+hacia donde vuelan: `FlyRight` cuando van hacia la derecha y `FlyLeft`
+cuando van hacia la izquierda.  RAGE1 nos cambia la secuencia cuando el
+enemigo se da la vuelta.  Añade estas líneas a
+`game_data/map/Garden.gdata`, después de los árboles:
 
 ```
 	// the bees fly over the trees (BOUNCE=0), and turn round at the ends
@@ -218,8 +234,9 @@ END_SPRITE
 ```
 
 El sprite de un disparo tiene que ser de 1x1 celda.  Para darle la pistola
-a Marcos, añadimos una línea `BULLET` a la definición de su héroe,
-`game_data/heroes/Marcos.gdata`:
+a Marcos, cambia la línea `BULLET` de la plantilla en la definición de su
+héroe (la que tiene `SPRITE=Bullet01`, del [capítulo 4](TUT040-HERO.md)),
+en `game_data/heroes/Marcos.gdata`, por esta:
 
 ```
 	BULLET		SPRITE=Bubble DX=3 DY=3 DELAY=0 MAX_BULLETS=2 RELOAD_DELAY=10
@@ -233,6 +250,13 @@ a Marcos, añadimos una línea `BULLET` a la definición de su héroe,
 - `MAX_BULLETS=2`: como mucho dos pompas en la pantalla a la vez.
 - `RELOAD_DELAY=10`: Marcos tiene que esperar al menos 10 frames entre dos
   disparos.
+
+Ya nada usa el sprite de disparo de la plantilla.  Puedes dejarlo, pero yo
+prefiero borrarlo:
+
+```
+rm game_data/sprites/Bullet01.gdata
+```
 
 Marcos dispara con ESPACIO, hacia donde mira.  Una pompa vuela hasta que
 choca con un enemigo, con un obstáculo o con el borde de la zona de juego.

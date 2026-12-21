@@ -12,9 +12,15 @@ objetos que lleva se muestran en la **zona de inventario** de la pantalla.
 
 Un objeto se dibuja con un BTile, como las paredes y los muebles del
 [capítulo 6](TUT060-BTILES.md).  Los tres juguetes son de 16x16 píxeles
-(2x2 celdas), y vienen del `tiles.png` de Famargon.  Esta es la pelota, en
-`game_data/btiles/Toys.gdata`; el camión y la pala son iguales, con otros
-nombres y otras posiciones en el fichero PNG:
+(2x2 celdas), y vienen del `tiles.png` de Famargon.  Están todos en un
+fichero, `game_data/btiles/Toys.gdata`; cópialo del juego del tutorial:
+
+```
+cp rage1/games/tutorial/game_data/btiles/Toys.gdata game_data/btiles/
+```
+
+Esta es la pelota; el camión y la pala son iguales, con otros nombres y
+otras posiciones en el fichero PNG:
 
 ```
 // the toys: each one is an inventory item, and also the obstacle that
@@ -34,8 +40,8 @@ siguiente capítulo para marcar el sitio de cada juguete en el dormitorio.
 ## Colocar los juguetes
 
 Un objeto se coloca con una línea `ITEM` en la pantalla donde está.  La
-pelota va a la esquina superior izquierda del pasillo, en
-`game_data/map/Hallway.gdata`:
+pelota va a la esquina superior izquierda del pasillo: añade esta línea a
+`game_data/map/Hallway.gdata`, después de la línea `HERO`:
 
 ```
 	ITEM		NAME=Ball	BTILE=Ball	ROW=3 COL=7
@@ -47,9 +53,10 @@ pelota va a la esquina superior izquierda del pasillo, en
 - `ROW`, `COL`: la celda de la pantalla de su esquina superior izquierda,
   como para los BTiles del [capítulo 6](TUT060-BTILES.md).
 
-El camión va a la esquina inferior izquierda del salón
-(`game_data/map/LivingRoom.gdata`), y la pala a la esquina superior
-izquierda del jardín (`game_data/map/Garden.gdata`):
+El camión va a la esquina inferior izquierda del salón, y la pala a la
+esquina superior izquierda del jardín.  Añade sus líneas después de la
+línea `HERO` de `game_data/map/LivingRoom.gdata` y después de los árboles
+de `game_data/map/Garden.gdata`:
 
 ```
 	ITEM		NAME=Truck	BTILE=Truck	ROW=16 COL=5
