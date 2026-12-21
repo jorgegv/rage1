@@ -15,7 +15,7 @@
 ##   - No ZX BASIC loader (AMSDOS header embedded by zcc -create-app)
 ##   - No TAP packaging: produces .cpc, .dsk, .cdt instead
 ##   - No bank, dataset, or codeset machinery (cpc-flat = flat 64 KB)
-##   - Section check uses mmap-cpc-flat.inc
+##   - Section check: tools/check-cpc-flat-map.sh (mmap-cpc-flat.inc is not used)
 ##
 ## IMPORTANT — the bootable .dsk is built with the single-step
 ## `zcc -create-app -subtype=dsk` path, NOT a separate `appmake +cpc --disk`
