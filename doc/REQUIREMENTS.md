@@ -16,6 +16,7 @@
 * Fuse (ZX Spectrum Emulator)
 * make
 * git
+* rsync (`make new-game`)
 
 With the exception of Z88DK, all the other modules and requirements are available in standard repos for most distributions
 
@@ -24,7 +25,7 @@ With the exception of Z88DK, all the other modules and requirements are availabl
 Enter the following command for installing the required packages:
 
 ```
-sudo dnf install -y perl perl-Data-Compare perl-List-MoreUtils perl-File-Copy perl-GD perl-YAML m4 make perl-Algorithm-FastPermute
+sudo dnf install -y perl perl-Data-Compare perl-List-MoreUtils perl-File-Copy perl-GD perl-YAML m4 make perl-Algorithm-FastPermute rsync
 ```
 
 ## Specific instructions for Ubuntu, Debian and Linux Mint
@@ -32,7 +33,7 @@ sudo dnf install -y perl perl-Data-Compare perl-List-MoreUtils perl-File-Copy pe
 Enter the following command for installing the required packages:
 
 ```
-sudo apt install -y perl libdata-compare-perl liblist-moreutils-perl libgd-perl libyaml-perl m4 make
+sudo apt install -y perl libdata-compare-perl liblist-moreutils-perl libgd-perl libyaml-perl m4 make rsync
 ```
 
 # Windows Requirements
