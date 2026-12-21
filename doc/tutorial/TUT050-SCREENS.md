@@ -1,3 +1,5 @@
+_[Versión en español](es/TUT050-SCREENS.md)_
+
 # Design the screens
 
 Our hero walks around a screen, but it is still the empty screen of the

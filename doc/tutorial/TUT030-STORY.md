@@ -1,3 +1,5 @@
+_[Versión en español](es/TUT030-STORY.md)_
+
 # Game story and goals
 
 Now that we have a game that builds, it is time to decide what our game is

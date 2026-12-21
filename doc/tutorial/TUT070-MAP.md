@@ -1,3 +1,5 @@
+_[Versión en español](es/TUT070-MAP.md)_
+
 # Design the map and move between screens
 
 We have a furnished bedroom with a door, but the door leads nowhere.  In

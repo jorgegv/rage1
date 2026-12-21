@@ -1,3 +1,5 @@
+_[Versión en español](es/TUT060-BTILES.md)_
+
 # Create the decorations
 
 Our bedroom has a title, but nothing else.  In this chapter we draw the
