@@ -736,7 +736,9 @@ END_GAME_CONFIG
   `make build PLATFORM=<platform>` builds another one, if the game has an
   overlay for it (`<game>/<platform>/game_data/`, see below; without one
   the build stops). A game built for a CPC platform must declare its
-  platform with `PLATFORM`, not with `ZX_TARGET`. On a CPC platform the
+  platform with `PLATFORM`, not with `ZX_TARGET`. A ZX build (`datagen.pl
+  -p zx48` or `-p zx128`) of a game that declares a CPC `PLATFORM` is an
+  error. On a CPC platform the
   sprite engine is JSP (`GFX_BACKEND`, JSP by default there), and the
   settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP` and
   `CPC_SCREEN_POSITION` below apply.
