@@ -8,7 +8,8 @@
 #   -defines     dataset 1's source does not define BTILE_ROCK/BTILE_ID_ROCK
 #                again (game_data.h, which it includes, defines them for home:
 #                "macro redefined unidentically", D-57); Slime keeps its
-#                dataset definitions
+#                dataset BTILE_ID_SLIME, but gets no BTILE_SLIME pointer (it
+#                would point into home_assets with the dataset's index, #481)
 #   -background  the screen data is drawn from dataset 1's btile table, so
 #                Second's background names Rock by its dataset 1 index (the
 #                one its DECORATION has), not by the home BTILE_ID_ROCK
@@ -48,7 +49,8 @@ my $h  = slurp( "$res->{gen}/game_data.h" );
 my $ds = slurp( "$res->{gen}/datasets/dataset_1.src/main.c" );
 like( $h, qr/^#define BTILE_ID_ROCK\t1$/m, 'T-datagen-13-defines: game_data.h defines BTILE_ID_ROCK with the home index' );
 unlike( $ds, qr/^#define BTILE(?:_ID)?_ROCK\b/m, 'T-datagen-13-defines: dataset 1 does not define BTILE_ROCK/BTILE_ID_ROCK again (D-57)' );
-like( $ds, qr/^#define BTILE_ID_SLIME\t\d+$/m, 'T-datagen-13-defines: a btile only in dataset 1 keeps its dataset definitions' );
+like( $ds, qr/^#define BTILE_ID_SLIME\t\d+$/m, 'T-datagen-13-defines: a btile only in dataset 1 keeps its dataset BTILE_ID_' );
+unlike( $ds, qr/^#define BTILE_[A-Z0-9_]+\t\(/m, 'T-datagen-13-defines: dataset 1 defines no BTILE_<name> pointer (#481)' );
 
 my ( $rock_id ) = $ds =~ /\.row = 6, \.col = 6, \.btile_id = (\d+),/;
 is( $rock_id, 0, 'T-datagen-13-background: Rock (the decoration at 6,6) has dataset 1 index 0' );
