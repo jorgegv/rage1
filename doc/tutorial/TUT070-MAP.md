@@ -325,7 +325,9 @@ comments.
 mapgen looks for whole BTiles only when they have 6 cells or more (here,
 the bed, the table and the tree).  Smaller ones, like our 2 x 2 wall brick
 and chairs, are placed cell by cell, as obstacles of 1 x 1 cells cut from
-the PNG file.
+the PNG file.  That is only for `obstacle` BTiles: those of the other
+types (`decoration`, `item`, `crumb` and `harmful`) mapgen looks for whole
+at any size, so that they keep their type.
 
 ### The map
 
