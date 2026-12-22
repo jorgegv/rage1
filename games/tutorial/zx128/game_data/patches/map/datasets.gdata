@@ -1,0 +1,18 @@
+// the 128K stage: on 128K every screen goes in a numbered dataset, which is
+// kept compressed in a memory bank and unpacked when Marcos enters one of
+// its screens
+PATCH_SCREEN NAME=Bedroom
+	DATASET		0
+END_SCREEN
+
+PATCH_SCREEN NAME=Hallway
+	DATASET		0
+END_SCREEN
+
+PATCH_SCREEN NAME=LivingRoom
+	DATASET		1
+END_SCREEN
+
+PATCH_SCREEN NAME=Garden
+	DATASET		1
+END_SCREEN

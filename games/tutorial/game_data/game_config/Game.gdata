@@ -1,0 +1,35 @@
+// Tidy Up!: the example game of the RAGE1 tutorial (doc/tutorial/)
+BEGIN_GAME_CONFIG
+	NAME		TidyUp
+	PLATFORM	zx48
+	GFX_BACKEND	JSP
+
+	// screens and screen areas
+	SCREEN		INITIAL=Bedroom
+	DEFAULT_BG_ATTR	INK_WHITE | PAPER_BLACK
+	GAME_AREA	TOP=1 LEFT=1 BOTTOM=20 RIGHT=30
+	TITLE_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=30
+	LIVES_AREA	TOP=22 LEFT=1 BOTTOM=23 RIGHT=8
+	INVENTORY_AREA	TOP=22 LEFT=23 BOTTOM=23 RIGHT=30
+
+	// game functions: the menu, intro, game end and game over screens are
+	// in game_src/game_functions.c; count_game is in game_src/codeset_0/
+	// (CODESET=0: a memory bank on 128K, the main program on 48K)
+	GAME_FUNCTION	TYPE=MENU		NAME=my_menu_screen
+	GAME_FUNCTION	TYPE=INTRO		NAME=my_intro_screen
+	GAME_FUNCTION	TYPE=GAME_END		NAME=my_game_end_screen
+	GAME_FUNCTION	TYPE=GAME_OVER		NAME=my_game_over_screen
+	GAME_FUNCTION	TYPE=USER_GAME_INIT	NAME=count_game		CODESET=0
+
+	// one byte of game_state.custom_data: the number of games played
+	CUSTOM_STATE_DATA	SIZE=1
+
+	// sound effects for the game events
+	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
+	SOUND		BULLET_SHOT=BEEPFX_SHOT_2
+	SOUND		HERO_DIED=BEEPFX_NOPE
+	SOUND		ITEM_GRABBED=BEEPFX_JUMP_2
+	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
+	SOUND		GAME_WON=BEEPFX_SELECT_7
+	SOUND		GAME_OVER=BEEPFX_JET_BURST
+END_GAME_CONFIG

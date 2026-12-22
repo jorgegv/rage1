@@ -66,7 +66,9 @@ and the game gets:
 When this command is finished, run `make build` in the new game directory to
 build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and
 `game.cdt`) and `build.log` are left there. `make run`
-and `make mem` run the game in FUSE and show its memory report. The build
+runs the game in JNext (`make run-fuse` in FUSE; a CPC game in Caprice32, see
+[Running in Caprice32](#running-in-caprice32)), and `make mem` shows its
+memory report. The build
 itself runs in the game's `rage1` directory, so each game has its own build
 directory.
 
@@ -365,15 +367,20 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
 `make mem` shows the memory used on the CPC 464 and on the CPC 6128 (there
 also each bank 4-7), and every build ends with a check of the link map
 against the memory map: both are explained in
-[CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md). `make run` runs FUSE, so it is ZX
-only.
+[CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md).
 
 ### Running in Caprice32
+
+After a CPC build, `make run` starts Caprice32 on `game.dsk`, as a CPC 464
+or a CPC 6128 as the build was, and types `RUN"GAME.`. It runs
+`$(CAP32DIR)/cap32` with `$(CAP32DIR)/cap32.cfg`; `CAP32DIR` defaults to
+`~/src/cpc/caprice32`, and `CAP32=<path>` names another binary. By hand,
+the command is:
 
 ```
 <cap32 dir>/cap32 -c <cap32 dir>/cap32.cfg \
     -O system.model=0 -O system.ram_size=64 -O rom.slot07=amsdos.rom \
-    -O system.limit_speed=1 -a $'run"GAME.\n' game.dsk
+    -O system.limit_speed=1 -a 'run"GAME.' game.dsk
 ```
 
 - `system.model=0` and `system.ram_size=64`: a CPC 464 with 64K
@@ -382,9 +389,9 @@ only.
 - `rom.slot07=amsdos.rom`: AMSDOS, the disc ROM (a 464 has no disc drive
   of its own).
 - `system.limit_speed=1`: real speed.
-- `-a $'run"GAME.\n'`: Caprice32 types `run"GAME.` and Return after the
-  machine boots (`$'...'` is bash quoting for the newline). Without it,
-  type `RUN"GAME.` at the CPC's prompt.
+- `-a 'run"GAME.'`: Caprice32 types `run"GAME.` and Return after the
+  machine boots (it adds the Return itself). Without it, type `RUN"GAME.`
+  at the CPC's prompt.
 
 ### CPC video modes
 

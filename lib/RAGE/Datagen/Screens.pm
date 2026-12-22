@@ -558,8 +558,9 @@ sub generate_global_screen_data {
     foreach my $global_screen_index ( 0 .. ( scalar( @{ $ctx->{all_screens} }) - 1 ) ) {
         my $screen = $ctx->{all_screens}[ $global_screen_index ];
         my $screen_dataset = ( $ctx->{game_config}->{'zx_target'} eq '48' ? 'home' : $screen->{'dataset'} );
+        # a screen without DATASET is in 'home' (48K, cpc464), printed as 0 (#472)
         push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "\t{ .dataset_num = %d, .dataset_local_screen_num = %d },\t// Screen '%s'\n",
-            $screen->{'dataset'},
+            ( $screen->{'dataset'} eq 'home' ? 0 : $screen->{'dataset'} ),
             $ctx->{dataset_dependency}{ $screen_dataset }{'screen_global_to_dataset_index'}{ $global_screen_index },
             $screen->{'name'}
         );

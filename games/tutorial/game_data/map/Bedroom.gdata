@@ -1,0 +1,55 @@
+// Marcos's bedroom: the start screen, with the places for the toys
+BEGIN_SCREEN
+	NAME		Bedroom
+	TITLE		"MARCOS'S BEDROOM"
+	HERO		STARTUP_XPOS=120 STARTUP_YPOS=88
+
+	// furniture
+	OBSTACLE	NAME=Bed	BTILE=Bed	ROW=4 COL=4
+	OBSTACLE	NAME=ChairRight	BTILE=ChairRight	ROW=15 COL=6
+	OBSTACLE	NAME=Table	BTILE=Table	ROW=15 COL=8
+	OBSTACLE	NAME=ChairLeft	BTILE=ChairLeft	ROW=15 COL=12
+
+	// the places of the toys: the outline is a decoration and the toy is
+	// an obstacle; at the start the outline is shown and the toy is not.
+	// The hotzone is 8 pixels taller than the place, so that the toy
+	// appears before Marcos walks onto it
+	DECORATION	NAME=BallPlace	BTILE=BallPlace	ROW=3 COL=15 ACTIVE=1 CAN_CHANGE_STATE=1
+	OBSTACLE	NAME=BallInPlace	BTILE=Ball	ROW=3 COL=15 ACTIVE=0 CAN_CHANGE_STATE=1
+	HOTZONE		NAME=BallPlace	X=120 Y=24 PIX_WIDTH=16 PIX_HEIGHT=24 ACTIVE=1
+
+	DECORATION	NAME=TruckPlace	BTILE=TruckPlace	ROW=3 COL=19 ACTIVE=1 CAN_CHANGE_STATE=1
+	OBSTACLE	NAME=TruckInPlace	BTILE=Truck	ROW=3 COL=19 ACTIVE=0 CAN_CHANGE_STATE=1
+	HOTZONE		NAME=TruckPlace	X=152 Y=24 PIX_WIDTH=16 PIX_HEIGHT=24 ACTIVE=1
+
+	DECORATION	NAME=ShovelPlace	BTILE=ShovelPlace	ROW=3 COL=23 ACTIVE=1 CAN_CHANGE_STATE=1
+	OBSTACLE	NAME=ShovelInPlace	BTILE=Shovel	ROW=3 COL=23 ACTIVE=0 CAN_CHANGE_STATE=1
+	HOTZONE		NAME=ShovelPlace	X=184 Y=24 PIX_WIDTH=16 PIX_HEIGHT=24 ACTIVE=1
+
+	// door east, to Hallway
+	HOTZONE		NAME=DoorEast	X=240 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
+
+	BACKGROUND	BTILE=Floor	ROW=1 COL=1 WIDTH=30 HEIGHT=20 PROBABILITY=20
+
+	DEFINE		NAME=Wall	DIGRAPH=WW	BTILE=Wall	TYPE=OBSTACLE
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                        "
+	SCREEN_DATA	"WWWW                                                        "
+	SCREEN_DATA	"WWWW                                                        "
+	SCREEN_DATA	"WWWW                                                        "
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+END_SCREEN
