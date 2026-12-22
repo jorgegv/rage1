@@ -1,0 +1,8 @@
+// tiledef line: 'test_tiles_r0_truck 2 0 2 2 item'
+BEGIN_BTILE
+        NAME    test_tiles_r0_truck
+        ROWS    2
+        COLS    2
+
+	PNG_DATA	FILE=game_data/png/test-tiles.png XPOS=0 YPOS=16 WIDTH=16 HEIGHT=16   
+END_BTILE
