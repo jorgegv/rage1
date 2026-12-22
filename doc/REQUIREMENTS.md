@@ -16,6 +16,9 @@
 * [JNext (ZX Spectrum Emulator)](https://www.jnext.es): `make run` on the ZX
 * Fuse (ZX Spectrum Emulator): optional, `make run-fuse` and `make debug`
 * [Caprice32 (Amstrad CPC Emulator)](https://github.com/ColinPitrat/caprice32): `make run` on the CPC
+  * `make run` does not look for it in your PATH: it runs `$(CAP32DIR)/cap32` with
+    `$(CAP32DIR)/cap32.cfg` (default `CAP32DIR=$HOME/src/cpc/caprice32`); set
+    `CAP32` to run another binary. See [chapter 17 of the tutorial](tutorial/TUT170-CPC.md).
 * make
 * git
 * rsync (`make new-game`)
@@ -54,6 +57,9 @@ sudo apt install -y perl libdata-compare-perl liblist-moreutils-perl libgd-perl 
 * [JNext (ZX Spectrum Emulator)](https://www.jnext.es): `make run` on the ZX
 * [Fuse (ZX Spectrum Emulator)](https://sourceforge.net/projects/fuse-emulator/files/fuse/): optional, `make run-fuse` and `make debug`
 * [Caprice32 (Amstrad CPC Emulator)](https://github.com/ColinPitrat/caprice32): `make run` on the CPC
+  * `make run` does not look for it in your PATH: it runs `$(CAP32DIR)/cap32` with
+    `$(CAP32DIR)/cap32.cfg` (default `CAP32DIR=$HOME/src/cpc/caprice32`); set
+    `CAP32` to run another binary. See [chapter 17 of the tutorial](tutorial/TUT170-CPC.md).
 
 Alternatively, you can just launch a WSL2 session with Ubuntu 22.04, and
 follow the Linux installation instructions above.
