@@ -60,7 +60,7 @@ static void test_hero_draw( struct test_hero_s *h, uint8_t *frame ) {
     );
 }
 
-/* Mimics banked hero.c:hero_can_move_in_direction movement-bound checks.
+/* Mimics the movement-bound checks of banked hero.c (HERO_MOVE()).
  * HERO_MOVE_YMIN * 256 evaluates at compile time and must compare cleanly
  * against a uint16_t .value field even when gfx_*pos_t is wider. */
 static int test_hero_can_move_up( struct test_hero_s *h ) {
