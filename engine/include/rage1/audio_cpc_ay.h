@@ -81,7 +81,7 @@ typedef void *audio_sfx_beeper_t;
 
 // start an AY effect (one of the audio_cpc_sfx_* tables)
 #ifndef audio_cpc_sfx_play
-void audio_cpc_sfx_play( void *sfx ) __z88dk_fastcall;
+void audio_cpc_sfx_play( const void *sfx ) __z88dk_fastcall;
 #endif
 // play one frame of it: 50 Hz, from do_periodic_isr_tasks
 #ifndef audio_cpc_sfx_tick

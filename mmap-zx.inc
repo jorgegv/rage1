@@ -72,7 +72,7 @@ section code_compiler
 section code_driver
 section code_font
 section code_clib
-  include "../../clib_code.inc"
+  include "crt/newlib/clib_code.inc"
 section code_lib
 section code_user
 ;; place the bit_beepfx routine and pals in non-contended memory
@@ -109,7 +109,7 @@ align 2
 section rodata_driver
 section rodata_font
 section rodata_clib
-  include "../../clib_rodata.inc"
+  include "crt/newlib/clib_rodata.inc"
   ;;section rodata_error_strings
   ;;section rodata_error_string_end
   ;;defb 0
@@ -166,7 +166,7 @@ section smc_jump_vectors
 section smc_driver
 section smc_font
 section smc_clib
-  include "../../clib_smc.inc"
+  include "crt/newlib/clib_smc.inc"
 section smc_lib
 section smc_compiler
 section smc_user
@@ -174,7 +174,7 @@ section smc_user
 section data_driver
 section data_font
 section data_clib
-  include "../../clib_data.inc"
+  include "crt/newlib/clib_data.inc"
   ;;section data_fcntl_stdio_heap_head
   ;;section data_fcntl_stdio_heap_body
   ;;section data_fcntl_stdio_heap_tail
@@ -231,7 +231,7 @@ align 2
 section bss_driver
 section bss_font
 section bss_clib
-  include "../../clib_bss.inc"
+  include "crt/newlib/clib_bss.inc"
 section bss_lib
 ;; moved to the start of he memory map
 ;;section bss_compiler

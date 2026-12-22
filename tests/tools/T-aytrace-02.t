@@ -58,8 +58,11 @@ void audio_cpc_sfx_play( void *sfx ) __z88dk_fastcall;
 void audio_cpc_sfx_tick( void );
 @{[ join( "\n", map { "extern const uint8_t audio_cpc_sfx_$_\[\];" } @effects ) ]}
 const uint8_t *effects[] = { @{[ join( ', ', map { "audio_cpc_sfx_$_" } @effects ) ]} };
-// the frame mark of aytrace.pl: called before each tick
-void frame( void ) { }
+// the frame mark of aytrace.pl: called before each tick.  Not empty: z88dk
+// 2.5's zsdcc compiles an empty function as an alias of the library's l_ret,
+// which other code also reaches (#271)
+volatile uint8_t frames;
+void frame( void ) { frames++; }
 void main( void ) {
     uint8_t i, n;
     for ( i = 0; i < sizeof( effects ) / sizeof( effects[0] ); i++ ) {

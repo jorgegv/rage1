@@ -52,8 +52,9 @@ static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 #define GFX_JSP_CPC_PENS        16
 #endif
 
-// JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them)
-static const uint8_t _blank_tile[ JSP_CELL_BYTES ] = { 0 };
+// JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them).
+// Not const: jsp_init() takes a non-const pointer
+static uint8_t _blank_tile[ JSP_CELL_BYTES ] = { 0 };
 
 // video mode, palette and border: the program's job on CPC (JSP's
 // doc/CPC-USAGE.md §5), with the primitives of engine/src/cpc/cpct_video.asm
@@ -286,7 +287,7 @@ void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     _CPC_START_INKS();
     // before jsp_init(): on cpc-flat the copy runs from JSP's tables (#459)
     _cpc_copy_rom_font( cpct_mode_rom_status );
-    jsp_init( (uint8_t *)_blank_tile, bg_attr );
+    jsp_init( _blank_tile, bg_attr );
 #ifdef GFX_JSP_CPC_PENS
     _cpc_font_expand();
 #endif
@@ -328,12 +329,13 @@ static struct jsp_rect _sprite_clip[ GFX_JSP_MAX_SPRITES ];
 
 #else // ZX
 
-static const uint8_t _blank_tile[8] = {0,0,0,0,0,0,0,0};
+// not const: jsp_init() takes a non-const pointer
+static uint8_t _blank_tile[8] = {0,0,0,0,0,0,0,0};
 
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
     (void) bg_char;
     gfx_set_border( GFX_BLACK );
-    jsp_init( (uint8_t *)_blank_tile, bg_attr );
+    jsp_init( _blank_tile, bg_attr );
     jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
     gfx_invalidate( &full_screen );
     gfx_update();

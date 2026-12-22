@@ -207,7 +207,6 @@ void hero_check_tiles_below(void) {
     static uint8_t i,j,r,c,tile_type;
     static uint8_t r0,c0,ncols;
     static uint8_t *rowp;
-    pos_int_t hx,hy;
 
 #ifdef BUILD_FEATURE_INVENTORY
     uint8_t item;
@@ -234,16 +233,10 @@ void hero_check_tiles_below(void) {
 
     // the top left cell, the number of columns and each row's start in the
     // tile type map are computed once, not per cell (#449)
-    // from local copies of x and y: computed straight from game_state into
-    // these statics, SDCC (z88dk v23854, ZX) took a later expression on x
-    // from the register holding an earlier result instead of reloading x
-    // (#449)
-    hx = game_state.hero.position.x.part.integer;
-    hy = game_state.hero.position.y.part.integer;
-    c0 = hx >> 3;
-    r0 = hy >> 3;
-    ncols = (uint8_t) ( ( hx & 7 ) + ( HERO_SPRITE_WIDTH + 7 ) ) >> 3;
-    i = (uint8_t) ( ( hy & 7 ) + ( HERO_SPRITE_HEIGHT + 7 ) ) >> 3;
+    c0 = game_state.hero.position.x.part.integer >> 3;
+    r0 = game_state.hero.position.y.part.integer >> 3;
+    ncols = (uint8_t) ( ( game_state.hero.position.x.part.integer & 7 ) + ( HERO_SPRITE_WIDTH + 7 ) ) >> 3;
+    i = (uint8_t) ( ( game_state.hero.position.y.part.integer & 7 ) + ( HERO_SPRITE_HEIGHT + 7 ) ) >> 3;
     while ( i-- ) {
         r = r0 + i;
         rowp = TILE_TYPE_ROW_PTR( r );

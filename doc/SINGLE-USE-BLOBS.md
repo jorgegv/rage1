@@ -131,7 +131,7 @@ RUN_ADDRESS.
   table below); the main start does not change.  Keep the SUB's stack use
   below the room left: its stack writes go down into the loader's code.
 
-  Loader sizes of the test games (z88dk 2.4 host build), and the stack
+  Loader sizes of the test games (z88dk 2.5 host build, #271), and the stack
   room left:
 
   | Game           | Target | Banks | SUBs | Loader          | Stack area      | Room for a SUB |
@@ -139,11 +139,11 @@ RUN_ADDRESS.
   | `minimal`      | 48K    | -     | 0    | 56 bytes        | 0x5E38-0x5EFF   | 198 bytes      |
   | `sub_bufs_48`  | 48K    | -     | 1    | 76 bytes        | 0x5E4C-0x5EFF   | 178 bytes      |
   | `default`      | 128K   | 3     | 0    | 133 bytes       | 0x8085-0x8183   | 253 bytes      |
-  | `sub_bufs_128` | 128K   | 2     | 4    | 304 bytes       | 0x8130-0x8183   | 82 bytes       |
+  | `sub_bufs_128` | 128K   | 2     | 4    | 303 bytes       | 0x812F-0x8183   | 83 bytes       |
 
   Each bank adds 21 bytes to the loader and each SUB 20 (load and call),
   plus 9 for a compressed SUB and 24 for a swapped one; the first
-  compressed SUB adds the 69-byte ZX0 decompressor and the first swapped
+  compressed SUB adds the 68-byte ZX0 decompressor and the first swapped
   one a 10-byte swap routine.  The loader must still leave its own 6
   bytes of stack below the main start (#273).
 

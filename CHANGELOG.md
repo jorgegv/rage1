@@ -2,6 +2,13 @@
 
 ## Unreleased (cross-platform refactor)
 
+### Toolchain
+
+- RAGE1 now requires **Z88DK 2.5** (#271), not 2.2: its memory maps
+  include 2.5's `crt/newlib/clib_*.inc`, and 2.5's `z88dk-zx0` writes ZX0
+  v2 data, which the engine and the tape loader decompress with 2.5's
+  decoder. Earlier Z88DK versions no longer build RAGE1.
+
 ### Renames
 
 - The `SPRITE_ENGINE` keyword in `BEGIN_GAME_CONFIG` (`.gdata`) was

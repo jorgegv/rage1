@@ -70,9 +70,9 @@ if [ ! -f "$MMAP_INC" ]; then
     exit 1
 fi
 
-# z80asm finds the files mmap.inc includes ("../../clib_code.inc", etc.) in
-# the include path zcc gives it for the zx target (-clib=sdcc_iy):
-# <z88dk>/libsrc/_DEVELOPMENT/target/zx.  zcc takes <z88dk> from ZCCCFG
+# z80asm finds the files mmap.inc includes ("crt/newlib/clib_code.inc", etc.)
+# in the include path zcc gives it for the zx target (-clib=sdcc_iy, z88dk
+# 2.5): <z88dk>/lib.  zcc takes <z88dk> from ZCCCFG
 # (<z88dk>/lib/config) if it is set; else it is the source tree zcc runs
 # from (<bin>/..) or the installed one (<bin>/../share/z88dk after
 # make install), whichever has the include directory
@@ -84,13 +84,13 @@ else
 fi
 INCLUDE_DIR=
 for dir in "${CANDIDATES[@]}"; do
-	if [ -d "$dir/libsrc/_DEVELOPMENT/target/zx" ]; then
-		INCLUDE_DIR="$dir/libsrc/_DEVELOPMENT/target/zx"
+	if [ -d "$dir/lib/crt/newlib" ]; then
+		INCLUDE_DIR="$dir/lib"
 		break
 	fi
 done
 if [ -z "$INCLUDE_DIR" ]; then
-	echo "** Cannot find z88dk's libsrc/_DEVELOPMENT/target/zx in: ${CANDIDATES[*]}" >&2
+	echo "** Cannot find z88dk's lib/crt/newlib in: ${CANDIDATES[*]}" >&2
 	exit 1
 fi
 

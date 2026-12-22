@@ -60,7 +60,9 @@
 # is CAP32_DISPLAY (default :94); if it is in use the run fails (it is never
 # taken over).  CAP32DIR is the Caprice32 install (default
 # ~/src/cpc/caprice32: cap32 and cap32.cfg, whose rom and resource paths are
-# used; every setting the run depends on is overridden with -O).
+# used; every setting the run depends on is overridden with -O, and so is
+# video.scr_fps: the template config of the CI image shows the FPS on the
+# screenshot, #271).
 # CAP32_TIMEOUT (default 120, 600 with --cdt) bounds the run in seconds.
 
 set -euo pipefail
@@ -163,7 +165,7 @@ env -u WAYLAND_DISPLAY DISPLAY="$DISP" SDL_VIDEODRIVER=x11 SDL_AUDIODRIVER=dummy
     timeout "$TIMEOUT" "$CAP32DIR/cap32" -c "$CAP32DIR/cap32.cfg" \
     -O system.model="$MODEL" -O system.ram_size="$RAM" -O rom.slot07="$ROM7" \
     -O system.limit_speed=0 -O system.boot_time=50 -O system.auto_pause=0 \
-    -O sound.enabled=0 -O file.snap_path="$OUT/snap" -O file.sdump_dir="$OUT/sdump" \
+    -O sound.enabled=0 -O video.scr_fps=0 -O file.snap_path="$OUT/snap" -O file.sdump_dir="$OUT/sdump" \
     -a "$cmd" "$(realpath "$MEDIA")" >"$OUT/cap32.log" 2>&1 &
 CAP_PID=$!
 wait "$CAP_PID" || status=$?

@@ -62,7 +62,11 @@ jobs:
     runs-on: ubuntu-latest
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      image: zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56
+      # the image runs as uid 1000 (#271); the job runs as root, as before:
+      # the runner mounts the workspace owned by its own uid (1001) and
+      # actions/checkout writes there; the dnf install steps need root too
+      options: --user root
     steps:
 
       - name: Checkout RAGE1 repo
@@ -70,7 +74,9 @@ jobs:
         with:
           submodules: recursive
 
-      # the pinned image has no rsync, which `make new-game` (tier B's template build) needs
+      # rsync, which `make new-game` (tier B's template build) needs: the
+      # 0.7.0 images have it (#271), so this step is a no-op there; kept for
+      # images before #271, which did not
       - name: Install rsync
         run: dnf install -y -q rsync
 
@@ -299,13 +305,14 @@ jobs:
   # cpc6128, built in the pinned :test image and run in its Caprice32 on a
   # private Xvfb (make test-cpc), in parallel with the other jobs: too long
   # for test-fast (33 scenarios, 19 builds: 88 min locally in this image).
-  # The image has no xdotool, which
-  # tests/lib/cap32.sh needs, and keeps the Caprice32 config with its paths
+  # tests/lib/cap32.sh needs xdotool: the 0.7.0 :test image has it (#271),
+  # so the install step below is a no-op there (kept for images before
+  # #271, which did not).  The image keeps the Caprice32 config with its paths
   # in /etc/cap32.cfg, not beside the binary where CAP32DIR expects it;
   # the TEXT checks (#447) read the ROM font from CAP32DIR/rom (#452).
-  # The screen-state references were made with the host's z88dk (same
-  # release as the image's); a difference is a finding to look at before
-  # any reference is regenerated.
+  # The screen-state references must match builds in this image (#271:
+  # those that a z88dk 2.5 build changes are re-recorded in it); a
+  # difference is a finding to look at before any reference is regenerated.
   # CPC_TAPE=1 (#437): the nightly run also boots the tape (.cdt) scenarios,
   # which make test-cpc skips by default; the image has 2cdt on the PATH.
   # A matrix (#445): one job per shard of the scenarios, picked by
@@ -330,7 +337,11 @@ jobs:
             vars: CPC_MEDIA=tape CPC_TAPE=1
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      image: zxjogv/rage1-z88dk:0.7.0-test@sha256:0f9fd0907b9c814f5c17805cbb77a52ec7547f21675f48960cb628fb7642c7e7
+      # the image runs as uid 1000 (#271); the job runs as root, as before:
+      # the runner mounts the workspace owned by its own uid (1001) and
+      # actions/checkout writes there; the dnf install steps need root too
+      options: --user root
     env:
       CAP32DIR: /opt/cap32-ci
     steps:
