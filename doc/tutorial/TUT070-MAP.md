@@ -415,23 +415,9 @@ rage1/tools/mapgen.pl --screen-cols 30 --screen-rows 20 \
 mapgen tells what it finds and what it writes:
 
 ```
-Checking input files...
--- Map PNG: game_data/png/map.png
--- BTile PNG: game_data/png/house.png
--- BTile PNG: game_data/png/tiles.png
-Loading BTILEs...
--- Generating BTILE data...
+...
 Warning: color #000000 (BLACK)  detected but ignored
 ...
--- File game_data/png/house.png: read 136 BTILEs
--- File game_data/png/tiles.png: read 664 BTILEs
--- Sorting BTILEs...
--- Total candidate BTILEs defined: 602
-Processing Main Map...
--- Loaded Main Map: 480x320 pixels, 40 rows x 60 columns (8x8 cells)
--- Main Map has 2 rows of 2 screens each
--- Screen metadata loaded from MAPDEF file
-Identifying BTILEs in Main Map...
 -- Screen (0,0): matched 2 BTILEs, 184 tiny 1x1 BTILEs
 -- Screen (1,0): matched 3 BTILEs, 176 tiny 1x1 BTILEs
 Adding automatic HOTZONEs...
@@ -539,6 +525,11 @@ In a game made with mapgen, the files go straight into the game, with
 again, which writes them again.  So the generated files are never edited
 by hand: what the map does not have goes in other files.
 
+- The BTiles: mapgen writes its own (`btiles/auto_*.gdata`), so our
+  hand-made BTiles that it replaces become redundant and should be
+  removed: `Bed`, `Table`, `ChairRight` and `ChairLeft` (all of
+  `Furniture.gdata`), `Tree` (all of `Garden.gdata`) and `Wall` (in
+  `House.gdata`, which keeps `Floor`).
 - The rules: mapgen only writes the flow files named after the screens,
   like `flow/Hallway.gdata`, so our own rules go in other flow files.
 - What we add to the screens, like the floor: a `PATCH_SCREEN` block adds
