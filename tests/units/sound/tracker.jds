@@ -65,6 +65,7 @@ on execute @rt_mark do log "AUD BEGIN ${L}" end
 ; which check_flow_rules follows in flow.c): without sound effects (vortex2)
 ; the action is an empty function, which z88dk aliases to l_ret, shared with
 ; the other empty functions (init_timer, tracker_specific_init) (#480)
+; alias-ok: *
 on execute @do_rule_action_audio_sfx_tracker when mem16[SP] > @run_flow_rule_table and mem16[SP] < @check_flow_rules do
     log "AUD MARK rulefx"
 end

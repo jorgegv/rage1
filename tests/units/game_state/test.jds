@@ -65,6 +65,9 @@ var bad8 = 0
 
 on execute @asm_sp1_CreateSpr do set nd = 0 end
 
+; sprite_free() only tail-calls sp1_DeleteSpr(), so z88dk gives it this
+; address: its calls are DeleteSpr calls (#492)
+; alias-ok: sprite_free
 on execute @asm_sp1_DeleteSpr do
     if nd == 0 then set d0 = HL end
     if nd == 1 then set d1 = HL end
