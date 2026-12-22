@@ -856,8 +856,13 @@ END_GAME_CONFIG
   paper and pen 1 the ink of `DEFAULT_BG_ATTR`, and pens 2 and 3 (2 to 15
   in `CPC_MODE 0`) the other CPC colours used in most 8x8 cells of the
   BTiles and sprites (ink and paper of each BTile cell, the colour of each
-  sprite, the colours of `CPC_PNG_DATA` art); a pen left over repeats pen
-  0. The palette datagen chose is in a comment in `features.h`. A palette
+  sprite, the colours of `CPC_PNG_DATA` art; the lower firmware number on
+  a tie); a pen left over repeats pen 0. A BTile's cells count once for
+  each time it is placed on the screens (its BTiles and `SCREEN_DATA`
+  cells, the positions of a `BACKGROUND` times the chance its
+  `PROBABILITY` gives each, its `ITEM`s and `CRUMB`s; once if it is placed
+  on none, #474), a sprite's once per frame. The palette datagen chose is
+  in a comment in `features.h`. A palette
   whose pens are all the same colour gets a warning. Other than 4 or 16
   numbers fails where it is read; 16 in `CPC_MODE 1` or 4 in `CPC_MODE 0`
   (or their `_IMASK`) fails, naming the `.gdata` file and line, wherever `CPC_MODE` is in the
