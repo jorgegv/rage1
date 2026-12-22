@@ -73,8 +73,36 @@ sub check_screen_btiles_are_valid {
                 $errors++;
             }
         }
+        # an animated btile record keeps its index in the screen's btile
+        # list in a uint8_t (struct animated_btile_s.btile_pos_id, #501)
+        foreach my $i ( 256 .. $#{ $screen->{'btiles'} } ) {
+            my $btile = $screen->{'btiles'}[ $i ];
+            next if not $btile->{'is_animated'};
+            warn sprintf( "Screen '%s': animated btile '%s' is btile number %d of the screen, but an animated btile must be one of the first 256 (0..255): move its line before the others\n",
+                $screen->{'name'}, $btile->{'name'} // $btile->{'btile'}, $i );
+            $errors++;
+        }
         if ( defined( $screen->{'background'} ) and not $is_valid_btile{ $screen->{'background'}{'btile'} // '' } ) {
             warn sprintf( "Screen '%s': undefined BACKGROUND btile '%s'\n", $screen->{'name'}, $screen->{'background'}{'btile'} // '' );
+            $errors++;
+        }
+    }
+    return $errors;
+}
+
+# a screen's asset state table has a uint8_t num_states and is indexed by a
+# uint8_t state_index, where 0xFF is ASSET_NO_STATE (rage1/game_state.h):
+# at most 255 states, indexes 0..254.  Checked after all files are read,
+# since a PATCH_SCREEN may add states (#504)
+sub check_screen_asset_states_fit {
+    my $ctx = shift;
+    my $errors = 0;
+    my $max_states = 255;
+    foreach my $screen ( @{ $ctx->{all_screens} } ) {
+        my $num_states = scalar( @{ $screen->{'asset_states'} } );
+        if ( $num_states > $max_states ) {
+            warn sprintf( "Screen '%s': %d asset states, the maximum is %d: one for the screen, one for each ENEMY and CRUMB, and one for each OBSTACLE, DECORATION, HARMFUL and HOTZONE that has ACTIVE and either CAN_CHANGE_STATE=1 or ACTIVE=0 (the state index is 8-bit and 0xFF means no state)\n",
+                $screen->{'name'}, $num_states, $max_states );
             $errors++;
         }
     }
@@ -504,6 +532,7 @@ sub run_consistency_checks {
     $errors += check_game_config_is_valid( $ctx );
     $errors += check_screen_sprites_are_valid( $ctx );
     $errors += check_screen_btiles_are_valid( $ctx );
+    $errors += check_screen_asset_states_fit( $ctx );
     $errors += check_screen_datasets_are_valid( $ctx );
     $errors += check_screen_items_are_valid( $ctx );
     $errors += check_hero_is_valid( $ctx );

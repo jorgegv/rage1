@@ -1,6 +1,6 @@
-// tiledef line: 'test_tiles_r0_cell_r004c009 4 9 1 1 obstacle'
+// tiledef line: 'test_tiles_r0_redpill 4 9 1 1 crumb'
 BEGIN_BTILE
-        NAME    test_tiles_r0_cell_r004c009
+        NAME    test_tiles_r0_redpill
         ROWS    1
         COLS    1
 

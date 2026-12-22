@@ -14,7 +14,7 @@ use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file write_file );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp );
 use GD;
 use Test::More;
 
@@ -41,6 +41,29 @@ sub copy_of {	# copy_of( $tmp, $file, $new ): a second file with the same conten
 my $enemy  = 'COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=8 INITX=8 INITY=8 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
 my $bullet = 'BULLET DX=1 DY=1 DELAY=0 MAX_BULLETS=1 RELOAD_DELAY=1';
 my $items  = sub { my ( $t, $n ) = @_; inventory( $t ); screen( $t, map { "ITEM NAME=I$_ BTILE=Block ROW=$_ COL=10" } 1 .. $n ) };
+# #501: $n DECORATIONs after the base fixture's Deco (btile 0), so the next
+# btile of the screen is number $n + 1; an animated one, or one an
+# ENABLE_BTILE / DISABLE_BTILE names, must be among the first 256 (8-bit index)
+sub fill { my $n = shift; map { sprintf( 'DECORATION NAME=F%d BTILE=Block ROW=%d COL=%d', $_, 8 + int( $_ / 30 ), 1 + $_ % 30 ) } 0 .. $n - 1 }
+my $anim = sub {
+    my ( $t, $n ) = @_;
+    add_lines( $t, 'btiles/Block.gdata', 'END_BTILE', 'SEQUENCE NAME=Still FRAMES=0' );
+    screen( $t, fill( $n ), 'DECORATION NAME=Anim BTILE=Block ROW=20 COL=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=2 SEQUENCE=Still', 'DECORATION NAME=Last BTILE=Block ROW=20 COL=2' );
+};
+my $gate = sub {
+    my ( $t, $n, $action ) = @_;
+    screen( $t, fill( $n ), 'DECORATION NAME=Gate BTILE=Block ROW=20 COL=1 ACTIVE=0', 'DECORATION NAME=Last BTILE=Block ROW=20 COL=2' );
+    rule( $t, 'SCREEN Main', 'WHEN GAME_LOOP', "DO $action Gate" );
+};
+# #504: a screen with $n asset states: the screen's own (0), an ENEMY, a
+# HOTZONE with ACTIVE=0 and $n - 3 DECORATIONs with ACTIVE=0; the state index
+# is a uint8_t and 0xFF is ASSET_NO_STATE, so at most 255 (0..254)
+my $states = sub {
+    my ( $t, $n ) = @_;
+    screen( $t, "ENEMY NAME=E SPRITE=Hero $enemy", 'HOTZONE NAME=H ROW=2 COL=2 WIDTH=1 HEIGHT=1 ACTIVE=0',
+        map { sprintf( 'DECORATION NAME=S%d BTILE=Block ROW=%d COL=%d ACTIVE=0', $_, 8 + int( $_ / 30 ), 1 + $_ % 30 ) } 0 .. $n - 4 );
+};
+my $states_msg = qr/^Screen 'Main': 256 asset states, the maximum is 255:/m;
 
 # [ case, edit, message regex, [ file, line ] or undef, TODO reason or undef ]
 my @cases = (
@@ -237,6 +260,21 @@ my @cases = (
     # the limit is game-wide: an item added by a PATCH_SCREEN counts too
     [ 'items-17-patch', sub { $items->( $_[0], 16 ); write_file( $_[0], 'patches/map/P.gdata', "PATCH_SCREEN NAME=Main\n\tITEM NAME=I17 BTILE=Block ROW=17 COL=12\nEND_SCREEN\n" ) },
         qr/^Items: 17 items defined, the maximum is 16$/m ],
+
+    # 8-bit indexes into the screen's btile list (#501): btile number 256
+    [ 'range-animated-btile-index', sub { $anim->( $_[0], 255 ) },
+        qr/^Screen 'Main': animated btile 'Anim' is btile number 256 of the screen, but an animated btile must be one of the first 256 \(0\.\.255\)/m ],
+    [ 'range-enable-btile-index', sub { $gate->( $_[0], 255, 'ENABLE_BTILE' ) },
+        qr/^Rule for screen 'Main': ENABLE_BTILE: btile 'Gate' is btile number 256 of the screen, but ENABLE_BTILE can only reach the first 256 \(0\.\.255\)/m ],
+    [ 'range-disable-btile-index', sub { $gate->( $_[0], 255, 'DISABLE_BTILE' ) },
+        qr/^Rule for screen 'Main': DISABLE_BTILE: btile 'Gate' is btile number 256 of the screen, but DISABLE_BTILE can only reach the first 256 \(0\.\.255\)/m ],
+
+    # 8-bit asset state index, 0xFF = ASSET_NO_STATE (#504): 256 states
+    [ 'range-asset-states', sub { $states->( $_[0], 256 ) }, $states_msg ],
+    # a state added by a PATCH_SCREEN counts too
+    [ 'range-asset-states-patch', sub { $states->( $_[0], 255 );
+        write_file( $_[0], 'patches/map/P.gdata', "PATCH_SCREEN NAME=Main\n\tHOTZONE NAME=P ROW=3 COL=3 WIDTH=1 HEIGHT=1 ACTIVE=0\nEND_SCREEN\n" ) },
+        $states_msg ],
 );
 
 for my $case ( @cases ) {
@@ -283,6 +321,12 @@ for my $case ( @cases ) {
 # positive controls: the limits just inside the rules above are accepted
 my @accepted = (
     [ '16 items', sub { $items->( $_[0], 16 ) } ],
+    # #501: btile number 255, with btile 256 after it (not animated, not named by a rule)
+    [ 'animated btile number 255 of 257', sub { $anim->( $_[0], 254 ) } ],
+    [ 'ENABLE_BTILE btile number 255 of 257', sub { $gate->( $_[0], 254, 'ENABLE_BTILE' ) } ],
+    [ 'DISABLE_BTILE btile number 255 of 257', sub { $gate->( $_[0], 254, 'DISABLE_BTILE' ) } ],
+    # #504: 255 asset states, indexes 0..254
+    [ '255 asset states', sub { $states->( $_[0], 255 ) } ],
     [ 'SUB at 0xC000 (48K)', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000' ) } ],
     [ 'SUB below 0xC000 (128K)', sub { zx128( $_[0] ); gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x8000' ) } ],
     [ 'SUB COMPRESS=1 with ORG_ADDRESS (128K)', sub { zx128( $_[0] ); gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000 ORG_ADDRESS=0xD000 COMPRESS=1' ) } ],
@@ -297,6 +341,28 @@ for my $case ( @accepted ) {
     $edit->( $tmp );
     my $res = run_datagen( $tmp );
     is( $res->{status}, 0, "accepted: $name" ) or diag( $res->{err} );
+}
+
+# #501: the accepted btile number 255 is the one written, in a 257-entry list
+for my $case ( [ 'animated', sub { $anim->( $_[0], 254 ) }, qr/\.btile_pos_id = 255,/ ],
+               [ 'ENABLE_BTILE', sub { $gate->( $_[0], 254, 'ENABLE_BTILE' ) }, qr/\.data\.btile\.num_btile = 255 \}/ ] ) {
+    my ( $name, $edit, $re ) = @$case;
+    my $tmp = make_game();
+    $edit->( $tmp );
+    my $res = run_datagen( $tmp );
+    my $c = slurp( "$res->{gen}/game_data.c" );
+    like( $c, qr/screen_Main_btile_pos\[ 257 \]/, "accepted: $name btile number 255: 257 btiles in the screen" );
+    like( $c, $re, "accepted: $name btile number 255: index 255 written" );
+}
+
+# #504: the accepted 255 states are all written, the last at index 254
+{
+    my $tmp = make_game();
+    $states->( $tmp, 255 );
+    my $c = slurp( run_datagen( $tmp )->{gen} . '/game_data.c' );
+    like( $c, qr/screen_Main_asset_state\[ 255 \]/, 'accepted: 255 asset states: 255 in the table' );
+    like( $c, qr/\.num_states = 255, \.states = &screen_Main_asset_state\[0\]/, 'accepted: 255 asset states: num_states 255' );
+    like( $c, qr/\.row = 16, \.col = 12, .*\.state_index = 254 \}/, 'accepted: 255 asset states: the last DECORATION has index 254' );
 }
 
 # a CPC SUB below 0xC000 (cpc-flat #364, cpc-banked #419, #422): loadertool checks
