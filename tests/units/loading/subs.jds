@@ -10,6 +10,9 @@ on frame when kst == 1 and FRAME >= kframe + 10 do
     log "KEY pressed"
 end
 
+; without bindata, ld_user_game_init() only tail-calls rt_done(), so z88dk
+; gives it rt_done's address: its call is the call of rt_done (#492)
+; alias-ok: ld_user_game_init
 on execute @rt_done do
     log "rt_done at frame ${FRAME}"
     exit 0

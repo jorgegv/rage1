@@ -105,8 +105,28 @@ sub gen_tap {
     return tap_bytes( [ PROGRAM => 38 ], [ CODE => $org, $len // 0 ], ( map { $_->[1] } @$banks ), 100, map { $_->[1] } @$subs );
 }
 
+# B-24: listing lines of compiled C (z88dk --list --c-code-in-asm): a
+# function header, then "<line> <address> <bytes> <instruction>"
+sub lis {
+    my ( $func, @insns ) = @_;
+    return "   261                          ; Function $func\n"
+        . "   262                          ; ---------------------------------\n"
+        . "   263                          _$func:\n"
+        . join( '', map { sprintf( "   %3d  %04x  00                \t%s\n", 264 + $_, $_, $insns[ $_ ] ) } 0 .. $#insns );
+}
+# a function with its frame: IX set before it is used
+my $lis_ok = lis( 'f', "push\tix", "ld\tix,\t+0", "add\tix, sp", "push\taf",
+    "ld\ta, (_x)", ";engine/src/f.c:7: y = (ix+2); // a C line names ix", "ld\t(ix-2),a",
+    "ld\tbc,-2", "ld\thl,_x", "call\t____sdcc_2_copy_src_mhl_dst_bcix", "pop\taf", "pop\tix", "ret" );
+# the miscompile of #483 (z88dk 2.5, -SO3 --opt-code-size, the code-size
+# peephole rules): "push ix" and no frame setup, then a helper that writes
+# through IX
+my $lis_bad = lis( 'f', "push\tix", "push\taf", "ld\t(_dir), hl",
+    "ld\tbc,-2", "ld\thl,_dir", "call\t____sdcc_2_copy_src_mhl_dst_bcix", "pop\tbc", "push\tbc", "pop\taf", "pop\tix", "ret" );
+
 # generated banked function definitions (tools/check_banked_code_definitions.pl)
 my %banked = (
+    'engine/src/f.c.lis' => $lis_ok,
     'build/generated/banked_function_defs.h' => "#define BANKED_FUNCTION_INIT_BEEPER 0\n#define BANKED_FUNCTION_BULLET_ADD 1\n"
         . "#define BANKED_FUNCTION_MAX_ID 1\n"
         . "#define init_beeper() ( memory_call_banked_function( BANKED_FUNCTION_INIT_BEEPER ) )\n"
@@ -254,8 +274,8 @@ sub verdicts {
 }
 
 # the checks each target runs
-my @c128 = qw( B-04 B-05 B-06 B-07 B-08 B-09 B-10 B-11 B-12 B-13 B-17 );
-my @c48  = qw( B-06 B-07 B-10 B-11 B-17 );
+my @c128 = qw( B-04 B-05 B-06 B-07 B-08 B-09 B-10 B-11 B-12 B-13 B-17 B-24 );
+my @c48  = qw( B-06 B-07 B-10 B-11 B-17 B-24 );
 sub want {
     my ( $ids, @fail ) = @_;
     my %w = map { $_ => 'PASS' } @$ids;
@@ -538,7 +558,7 @@ v20( 'B-20 48K code row missing', \%t48, \@c48, $mem =~ s/^  code.*\n//mr, 'FAIL
     verdicts( 'B-20 __code_compiler_head missing', $dir, [ '-m', "$dir/mem.log" ], { %{ want( \@c128 ) }, 'B-20' => 'FAIL' } );
 }
 
-# cpc-flat (CPC 464, #348): B-02, B-20 and B-23 only; the tree follows the
+# cpc-flat (CPC 464, #348): B-02, B-20, B-23 and B-24 only; the tree follows the
 # real memory_map.cpc-flat (map F3, #382: program from 0x0100, #367, #456,
 # load limit 0xA6FC, the stack 192 bytes down from 0x0100, REGISTER_SP,
 # below the program, #459) and JSP v0.4.0's 1_MONO tables, packed from
@@ -559,11 +579,12 @@ my %tcpc = (
         . "engine/src/btile.c:181: warning 110: conditional flow changed by optimizer: so said EVELYN the modified DOG\n"
         . "Build completed SUCCESSFULLY (cpc-flat)\n",
     'mem.log' => $mem_cpc,
+    'engine/src/f.c.lis' => $lis_ok,
 );
 sub vcpc {
     my ( $name, $edit, @fail ) = @_;
     my $dir = tree( \%tcpc, %$edit );
-    verdicts( $name, $dir, [ '-l', "$dir/build.log", '-m', "$dir/mem.log" ], want( [ qw( B-02 B-20 B-23 ) ], @fail ) );
+    verdicts( $name, $dir, [ '-l', "$dir/build.log", '-m', "$dir/mem.log" ], want( [ qw( B-02 B-20 B-23 B-24 ) ], @fail ) );
 }
 vcpc( 'cpc-flat consistent', {} );
 vcpc( 'B-23 cpc-flat program not at crt_org_code', { 'main.map' => sub { s/^(__head\s+= )\$0100/$1\$1200/m } }, 'B-23' );
@@ -600,7 +621,7 @@ vcpc( 'B-20 cpc-flat jspdata row elsewhere', { 'mem.log' => sub { s/\$b0b3/\$a00
 vcpc( 'B-20 cpc-flat ZX report', { 'mem.log' => $mem }, 'B-20' );
 vcpc( 'B-02 cpc-flat new warning', { 'build.log' => sub { $_ .= "engine/src/gfx_jsp.c:3: warning 158: overflow in implicit constant conversion\n" } }, 'B-02' );
 
-# cpc-banked (CPC 6128, map S, #426): B-02, B-20 and B-23 only; the tree
+# cpc-banked (CPC 6128, map S, #426): B-02, B-20, B-23 and B-24 only; the tree
 # follows the real memory_map.cpc-banked and banking.cpc-banked (program
 # from 0x8000, window 0x4000-0x7FFF, dataset buffer at 0x0100, the stack
 # top below it at 0x0100, #415) and the cpc-banked-test build: JSP v0.4.2's
@@ -619,11 +640,12 @@ my %tcpc6128 = (
     'build.log' => "engine/src/cpc/asmdata_cpc.c:79: warning 190: ISO C forbids an empty translation unit\n"
         . "Build completed SUCCESSFULLY (cpc-banked)\n",
     'mem.log' => $mem_cpc6128,
+    'external/jsp/lib/cpc/f.c.lis' => $lis_ok,
 );
 sub vcpc6128 {
     my ( $name, $edit, @fail ) = @_;
     my $dir = tree( \%tcpc6128, %$edit );
-    verdicts( $name, $dir, [ '-l', "$dir/build.log", '-m', "$dir/mem.log" ], want( [ qw( B-02 B-20 B-23 ) ], @fail ) );
+    verdicts( $name, $dir, [ '-l', "$dir/build.log", '-m', "$dir/mem.log" ], want( [ qw( B-02 B-20 B-23 B-24 ) ], @fail ) );
 }
 vcpc6128( 'cpc-banked consistent', {} );
 vcpc6128( 'B-23 cpc-banked program not at crt_org_code', { 'main.map' => sub { s/^(__head\s+= )\$8000/$1\$8100/m } }, 'B-23' );
@@ -639,10 +661,37 @@ vcpc6128( 'B-20 cpc-banked CPC 464 report', { 'mem.log' => $mem_cpc }, 'B-20' );
 vcpc6128( 'B-02 cpc-banked new warning', { 'build.log' => sub { $_ .= "engine/src/gfx_jsp.c:3: warning 158: overflow in implicit constant conversion\n" } }, 'B-02' );
 
 # unusable tree: the checks every target runs still report
-verdicts( 'no features.h', tree( \%t128, 'build/generated/features.h' => undef ), [], want( [], qw( B-06 B-07 B-10 B-11 B-17 ) ) );
+verdicts( 'no features.h', tree( \%t128, 'build/generated/features.h' => undef ), [], want( [ 'B-24' ], qw( B-06 B-07 B-10 B-11 B-17 ) ) );
 {
     my $dir = tree( \%t128, 'build/generated/features.h' => undef, 'mem.log' => $mem );
-    verdicts( 'no features.h, with -m', $dir, [ '-m', "$dir/mem.log" ], want( [], qw( B-06 B-07 B-10 B-11 B-17 B-20 ) ) );
+    verdicts( 'no features.h, with -m', $dir, [ '-m', "$dir/mem.log" ], want( [ 'B-24' ], qw( B-06 B-07 B-10 B-11 B-17 B-20 ) ) );
+}
+
+# B-24 (#483): no C function uses IX or IY before it sets it
+sub v24 {
+    my ( $name, $base, $ids, $edits, $verdict, @args ) = @_;
+    verdicts( $name, tree( $base, %$edits ), \@args, { %{ want( $ids ) }, 'B-24' => $verdict } );
+}
+v24( 'B-24 the miscompile of #483', \%t48, \@c48, { 'engine/src/f.c.lis' => $lis_bad }, 'FAIL' );
+v24( 'B-24 one bad function among good ones', \%t128, \@c128,
+    { 'engine/banked_code/common/hero.c.lis' => $lis_ok . lis( 'g', "push\tix", "ld\ta,(ix+4)", "pop\tix", "ret" ) . $lis_ok }, 'FAIL' );
+v24( 'B-24 IX set by ___sdcc_enter_ix', \%t48, \@c48,
+    { 'engine/src/f.c.lis' => lis( 'f', "call\t___sdcc_enter_ix", "ld\tde,-2", "ld\thl,_x", "call\t____sdcc_2_copy_src_mhl_dst_deix", "ld\tsp, ix", "pop\tix", "ret" ) }, 'PASS' );
+v24( 'B-24 IX set by pop ix', \%t48, \@c48,
+    { 'engine/src/f.c.lis' => lis( 'f', "push\tix", "push\thl", "pop\tix", "ld\ta,(ix+1)", "pop\tix", "ret" ) }, 'PASS' );
+v24( 'B-24 IX used by a helper, frame set later', \%t48, \@c48,
+    { 'engine/src/f.c.lis' => lis( 'f', "push\tix", "call\t____sdcc_4_push_hlix", "ld\tix,\t+0", "add\tix, sp", "pop\tix", "ret" ) }, 'FAIL' );
+v24( 'B-24 IY used before ld iy', \%tcpc, [ qw( B-23 ) ],
+    { 'engine/src/f.c.lis' => lis( 'f', "ld\ta,(iy+2)", "ld\tiy,_x", "ret" ) }, 'FAIL' );
+v24( 'B-24 cpc-banked miscompile', \%tcpc6128, [ qw( B-23 ) ], { 'external/jsp/lib/cpc/f.c.lis' => $lis_bad }, 'FAIL' );
+v24( 'B-24 no listings', \%t48, \@c48, { 'engine/src/f.c.lis' => undef }, 'FAIL' );
+v24( 'B-24 all-test-builds trees are not scanned', \%t48, \@c48, { 'build/_tests/x/engine/src/f.c.lis' => $lis_bad }, 'PASS' );
+{
+    my $lis = tree( { 'engine/src/f.c.lis' => $lis_bad } );
+    v24( 'B-24 listings from -i', \%t48, \@c48, { 'engine/src/f.c.lis' => undef }, 'FAIL', '-i', $lis );
+    my ( undef, $cases ) = check( tree( \%t48, 'engine/src/f.c.lis' => $lis_bad ) );
+    like( $cases->{'B-24'}, qr{^FAIL 1 function\(s\): \S+/engine/src/f\.c\.lis: f: ix used before it is set: call\t____sdcc_2_copy_src_mhl_dst_bcix$},
+        'B-24 names the file, the function and the instruction' );
 }
 
 done_testing();

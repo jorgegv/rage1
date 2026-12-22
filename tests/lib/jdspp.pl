@@ -81,6 +81,12 @@
 #                    @smc_allow are left out
 #      guard_jump0   execute 0x0000 -> stop
 #
+# 5. Fails when an 'on execute' symbol (@sym, or a placeholder without offset)
+#    shares its address with l_ret or another '_' symbol, one of the two a C
+#    function (#492, TEST-PLAN.md 3.6): the hook would also fire for that
+#    function. A comment line '; alias-ok: NAME ...' ('*': any) right before
+#    the rule allows the names it lists.
+#
 # Errors are reported as 'jdspp: FILE:LINE: message' and exit status 1.
 
 use strict;
@@ -156,7 +162,7 @@ sub read_map {
         my @f = map { s/^\s+|\s+$//gr } split( /,/, $rest, -1 );
         my ( $type, $module, $section, $where ) = ( $f[0] // '', $f[3] // '', $f[4] // '', $f[5] // '' );
         $tail = $addr if ( $name eq '__code_compiler_tail' );
-        my $entry = { addr => $addr, section => $section, type => $type, name => $name, module => $module };
+        my $entry = { addr => $addr, section => $section, type => $type, name => $name, module => $module, where => $where };
         push @all, $entry;
         add_sym( \%sym, $name, $entry );
         # C symbols are also written without their leading underscore
@@ -444,6 +450,7 @@ my @items;
 ######################################################################
 
 my ( $engine_bank, $isr_reti );
+my %hook_sym;    # token start => [ map, entry ] of a placeholder naming a symbol's start
 
 # returns ( replacement text ) or ( undef, reason ) when the symbol is missing;
 # dies on errors that opt: never hides
@@ -483,6 +490,7 @@ sub resolve {
     my $map = get_map( $map_file );
     exists( $map->{sym}{ $name } ) or return ( undef, "symbol $name not in $map_file" );
     my $s = $map->{sym}{ $name } // error_at( $pos, "$ph: symbol $name is ambiguous in $map_file" );
+    $hook_sym{ $pos } = [ $map, $s ] if ( not $off and ( $field eq '' or $field eq 'addr' or $field eq 'range' ) );
     my $addr = $s->{addr} + $off;
     error_at( $pos, "$ph: address beyond 0xFFFF" ) if ( $addr > 0xFFFF );
     # 128K home code and data at 0xC000 and above live in bank 0, the bank
@@ -564,6 +572,60 @@ foreach my $item ( grep { $_->{kind} eq 'rule' and not $_->{dropped} } @items ) 
         my $l = $tokens[ $i + 1 ];
         next unless ( $l->{type} eq 'word' and $dropped_labels{ $l->{text} } );
         push @edits, [ $tokens[$i]{start}, $l->{end}, '' ];
+    }
+}
+
+######################################################################
+# Aliased execute hooks (#492)
+######################################################################
+
+# other symbols at the address of map entry $s that make an execute hook on
+# it fire for unrelated code: l_ret, or a '_' symbol when either of the two
+# is a C function (z88dk 2.5 gives every empty C function the address of
+# l_ret, and a function that only tail-calls another the address of that
+# one); pairs of asm labels (asm_x / _x_fastcall entry points of one library
+# function) are not reported
+sub hook_aliases {
+    my ( $map, $s ) = @_;
+    my $is_c = sub { $_[0]{name} =~ /^_/ and $_[0]{where} =~ /\.c:\d+$/ };
+    my %seen;
+    return grep { !$seen{ $_ }++ } map { $_->{name} } grep {
+        $_->{addr} == $s->{addr} and $_->{type} eq 'addr' and $_->{name} ne $s->{name}
+            and ( $_->{name} eq 'l_ret' or ( $_->{name} =~ /^_/ and ( $is_c->( $s ) or $is_c->( $_ ) ) ) )
+    } @{ $map->{all} };
+}
+
+{
+    my $prev_end = 0;
+    foreach my $item ( @items ) {
+        my ( $first, $last ) = ( $item->{first}, $item->{last} );
+        my $before = substr( $text, $prev_end, $tokens[ $first ]{start} - $prev_end );
+        $prev_end = $tokens[ $last ]{end};
+        next if ( $item->{kind} ne 'rule' or $item->{dropped} );
+        my $i = $first;
+        $i++ until is_word( $i, 'on' );
+        next unless is_word( $i + 1, 'execute' );
+        # '; alias-ok: NAME ...' (or '*') in the comments before the rule
+        my %ok;
+        $ok{ $_ } = 1 foreach map { split ' ' } $before =~ /^\s*;\s*alias-ok:([^\n]*)$/mg;
+        for ( $i += 2; $i <= $last and not( is_word( $i, 'once' ) or is_word( $i, 'when' ) or is_word( $i, 'do' ) ); $i++ ) {
+            my $tok = $tokens[ $i ];
+            my ( $map, $s );
+            if ( $tok->{type} eq 'ph' ) {
+                ( $map, $s ) = @{ $hook_sym{ $tok->{start} } // next };
+            } elsif ( $tok->{type} eq 'sym' and $tok->{text} =~ /^\@(\w+)$/ ) {
+                # resolved by JNEXT in main.map
+                $map = get_map( $main_map_file );
+                $s = $map->{sym}{ $1 } // $map->{sym}{ "_$1" } // next;
+            } else {
+                next;
+            }
+            my @bad = grep { !( $ok{'*'} or $ok{ $_ } or $ok{ s/^_//r } ) } hook_aliases( $map, $s );
+            error_at( $tok->{start}, sprintf( "execute hook %s: %s shares its address 0x%04X with %s in %s, so the hook also fires"
+                . " when they run (#492): filter its callers or hook another symbol; if harmless, list them in a"
+                . " '; alias-ok: NAME ...' comment before the rule", $tok->{text}, $s->{name}, $s->{addr},
+                join( ', ', @bad ), $map->{file} ) ) if @bad;
+        }
     }
 }
 

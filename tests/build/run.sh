@@ -12,8 +12,8 @@
 #                   the CPC builds of CPC_GAMES: make build
 #                   target_game=games/<game> PLATFORM=<platform> (the game
 #                   with its <platform>/ overlay; #348); buildcheck.pl gives
-#                   them B-02, B-20 and B-23 (link map against memory map F3, #382,
-#                   or map S on cpc6128, #426)
+#                   them B-02, B-20, B-23 (link map against memory map F3, #382,
+#                   or map S on cpc6128, #426) and B-24 (C listings, #483)
 #   <game>@release  minimal and default staged without the DEBUG_AREA line
 #   <game>@noweapon default (SP1) and default_jsp (JSP), 128K, staged without
 #                   the hero's BULLET line (D-52, #193: they must link)

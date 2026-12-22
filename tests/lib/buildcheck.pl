@@ -18,10 +18,11 @@
 #
 # Checks: B-04 .. B-13, B-17 (128K only: B-04, B-05, B-08, B-09, B-12,
 # B-13), B-22 (-u, 128K only), B-02 and B-16a/b (-l; B-16a 128K only),
-# B-20 (-m, the output of `make mem`).  A cpc-flat build (CPC 464,
-# BUILD_FEATURE_PLATFORM_CPC_FLAT) gets B-02 (-l), B-20 (-m) and B-23 (its
-# link map against its memory map, F3 since #382) only; so does a
+# B-20 (-m, the output of `make mem`), B-24.  A cpc-flat build (CPC 464,
+# BUILD_FEATURE_PLATFORM_CPC_FLAT) gets B-02 (-l), B-20 (-m), B-23 (its
+# link map against its memory map, F3 since #382) and B-24 only; so does a
 # cpc-banked build (CPC 6128, BUILD_FEATURE_PLATFORM_CPC_BANKED, map S, #426).
+# B-24 runs tests/lib/ixcheck.pl on the build's C listings (*.c.lis).
 # Addresses and limits come from the map files, the generated files, game.tap
 # and etc/rage1-config.yml.  The only constants are the hardware ones: the 16K
 # bank size, the 0xC000 paging window and the 257-byte IM2 vector table.
@@ -34,6 +35,7 @@
 use strict;
 use warnings;
 use FindBin;
+use File::Find;
 use File::Glob qw( :bsd_glob );    # glob() does not split paths on spaces
 use File::Temp;
 use Getopt::Std;
@@ -46,7 +48,7 @@ my $iv_table_size = 257;       # IM2 vector table: 256 + 1 bytes (hardware)
 sub usage {
     print STDERR <<EOF;
 usage: $0 [-d build_dir] [-c rage1-config.yml] [-e engine_dir] [-u] [-t tag]
-          [-l build.log] [-a warnings.allow] [-m mem.log]
+          [-l build.log] [-a warnings.allow] [-m mem.log] [-i listings_dir]
   -d  build output directory (default: .)
   -c  RAGE1 config (default: <repo>/etc/rage1-config.yml)
   -e  engine source directory (default: <repo>/engine)
@@ -56,12 +58,14 @@ usage: $0 [-d build_dir] [-c rage1-config.yml] [-e engine_dir] [-u] [-t tag]
   -l  also run B-02 and B-16a/b on this build log
   -a  B-02 allowlist (default: <repo>/tests/build/warnings.allow)
   -m  also run B-20 on this output (stdout) of `make mem`
+  -i  B-24: the tree whose engine/, build/ and external/ hold the build's
+      *.c.lis listings (default: the build directory)
 EOF
     exit 2;
 }
 
 my %opt;
-getopts( 'd:c:e:ut:l:a:m:', \%opt ) or usage();
+getopts( 'd:c:e:ut:l:a:m:i:', \%opt ) or usage();
 usage() if @ARGV;
 
 my $repo      = "$FindBin::Bin/../..";
@@ -163,6 +167,7 @@ if ( not defined $target or not defined $main_map or not defined $cfg ) {
         ( defined $cfg ? () : "cannot read $config" ) );
     report( $_, $why ) for qw( B-06 B-07 B-10 B-11 B-17 );
     b02() if defined $opt{'l'};
+    b24();
     report( 'B-20', $why ) if defined $opt{'m'};
     exit 1;
 }
@@ -776,6 +781,8 @@ if ( $target == 128 ) {
     report( 'B-17', @fails );
 }
 
+b24();
+
 ##
 ## B-22: tier U, 128K: top-level game_src code (test code, rt) ends below 0xC000
 ##
@@ -811,6 +818,45 @@ if ( $opt{'u'} and $target == 128 ) {
             if $ends{ $key } > $bank_window;
     }
     report( 'B-22', @fails );
+}
+
+##
+## B-24: no compiled C function uses IX or IY before it sets it (#483):
+## tests/lib/ixcheck.pl on every *.c.lis listing under engine/, build/
+## (but build/_tests/, the trees of all-test-builds) and external/ of the
+## listings tree (-i, default the build directory).  z88dk 2.5's code-size
+## peephole rules once dropped a function's frame setup and left a call to
+## a helper that writes through IX (#89).  No listing is a failure: the
+## check would prove nothing
+##
+
+sub b24 {
+    my $root = $opt{'i'} // $dir;
+    my @lis;
+    File::Find::find( { no_chdir => 1, wanted => sub {
+        if ( -d $_ and $_ eq "$root/build/_tests" ) {
+            $File::Find::prune = 1;
+        } elsif ( /\.c\.lis$/ and -f $_ ) {
+            push @lis, $_;
+        }
+    } }, grep { -d } map { "$root/$_" } qw( engine build external ) );
+    my @fails;
+    if ( not @lis ) {
+        push @fails, "no *.c.lis listings under $root/{engine,build,external}";
+    } elsif ( open( my $fh, '-|', $^X, "$FindBin::Bin/ixcheck.pl", sort @lis ) ) {
+        my @out = <$fh>;
+        close $fh;
+        my $status = $? >> 8;
+        chomp( @out );
+        if ( $status == 1 ) {
+            push @fails, scalar( @out ) . " function(s): " . join( ' | ', @out[ 0 .. ( $#out < 2 ? $#out : 2 ) ] );
+        } elsif ( $status ) {
+            push @fails, "ixcheck.pl exit $status: " . join( ' | ', @out );
+        }
+    } else {
+        push @fails, "cannot run tests/lib/ixcheck.pl: $!";
+    }
+    report( 'B-24', @fails );
 }
 
 ##
@@ -952,6 +998,7 @@ sub cpc_flat_checks {
         }
     }
     report( 'B-23', @fails );
+    b24();
 
     if ( defined $opt{'m'} ) {
         my @fails = @why;
@@ -1017,6 +1064,7 @@ sub cpc_banked_checks {
         }
     }
     report( 'B-23', @fails );
+    b24();
 
     if ( defined $opt{'m'} ) {
         my @fails = @why;
