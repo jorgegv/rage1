@@ -73,6 +73,15 @@ sub check_screen_btiles_are_valid {
                 $errors++;
             }
         }
+        # an animated btile record keeps its index in the screen's btile
+        # list in a uint8_t (struct animated_btile_s.btile_pos_id, #501)
+        foreach my $i ( 256 .. $#{ $screen->{'btiles'} } ) {
+            my $btile = $screen->{'btiles'}[ $i ];
+            next if not $btile->{'is_animated'};
+            warn sprintf( "Screen '%s': animated btile '%s' is btile number %d of the screen, but an animated btile must be one of the first 256 (0..255): move its line before the others\n",
+                $screen->{'name'}, $btile->{'name'} // $btile->{'btile'}, $i );
+            $errors++;
+        }
         if ( defined( $screen->{'background'} ) and not $is_valid_btile{ $screen->{'background'}{'btile'} // '' } ) {
             warn sprintf( "Screen '%s': undefined BACKGROUND btile '%s'\n", $screen->{'name'}, $screen->{'background'}{'btile'} // '' );
             $errors++;

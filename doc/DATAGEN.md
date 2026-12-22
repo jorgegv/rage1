@@ -492,6 +492,12 @@ characters long.
   - `SEQUENCE`: the name of the sequence to use for animation. The BTILE
     used for the element must have defined this sequence
 
+- An animated element, and one that an `ENABLE_BTILE` or `DISABLE_BTILE`
+  flow action names, must be one of the first 256 btiles of its screen
+  (numbered from 0: the `OBSTACLE`, `DECORATION` and `HARMFUL` lines in
+  their order, then the `SCREEN_DATA` btiles): the engine keeps its index in
+  8 bits.  datagen stops with an error otherwise.
+
 ### Patching automatically generated SCREEN definitions
 
 The MAPGEN tool provided with RAGE1 can be used to automate most of the map
