@@ -335,7 +335,9 @@ empiezan por `#` son comentarios.
 mapgen solo busca BTiles enteros cuando tienen 6 celdas o más (aquí, la
 cama, la mesa y el árbol).  Los más pequeños, como nuestro ladrillo de 2 x
 2 y las sillas, los coloca celda a celda, como obstáculos de 1 x 1 celdas
-recortados del fichero PNG.
+recortados del fichero PNG.  La excepción son los tipos `item`, `crumb` y
+`harmful`: mapgen los busca enteros sea cual sea su tamaño, para que
+conserven su tipo.
 
 ### El mapa
 
