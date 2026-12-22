@@ -90,6 +90,25 @@ sub check_screen_btiles_are_valid {
     return $errors;
 }
 
+# a screen's asset state table has a uint8_t num_states and is indexed by a
+# uint8_t state_index, where 0xFF is ASSET_NO_STATE (rage1/game_state.h):
+# at most 255 states, indexes 0..254.  Checked after all files are read,
+# since a PATCH_SCREEN may add states (#504)
+sub check_screen_asset_states_fit {
+    my $ctx = shift;
+    my $errors = 0;
+    my $max_states = 255;
+    foreach my $screen ( @{ $ctx->{all_screens} } ) {
+        my $num_states = scalar( @{ $screen->{'asset_states'} } );
+        if ( $num_states > $max_states ) {
+            warn sprintf( "Screen '%s': %d asset states, the maximum is %d: one for the screen, one for each ENEMY and CRUMB, and one for each OBSTACLE, DECORATION, HARMFUL and HOTZONE that has ACTIVE and either CAN_CHANGE_STATE=1 or ACTIVE=0 (the state index is 8-bit and 0xFF means no state)\n",
+                $screen->{'name'}, $num_states, $max_states );
+            $errors++;
+        }
+    }
+    return $errors;
+}
+
 # on 128K the engine only reads screens from the banked dataset at 0x5B00
 # (screen_dataset_map, map_enter_screen), so a screen in the 'home' dataset
 # (no DATASET, the 48K default) would be read from the wrong dataset (#278).
@@ -513,6 +532,7 @@ sub run_consistency_checks {
     $errors += check_game_config_is_valid( $ctx );
     $errors += check_screen_sprites_are_valid( $ctx );
     $errors += check_screen_btiles_are_valid( $ctx );
+    $errors += check_screen_asset_states_fit( $ctx );
     $errors += check_screen_datasets_are_valid( $ctx );
     $errors += check_screen_items_are_valid( $ctx );
     $errors += check_hero_is_valid( $ctx );

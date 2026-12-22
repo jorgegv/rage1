@@ -107,6 +107,9 @@ clean:
 	-rm -rf *.{lis,linked,bin,tap,c.asm,map,log,sym} \
 		$(BUILD_DIR)/{game_src,game_data,generated} \
 		$(ENGINE_DIR)/src/*.{map,lis,linked,o,c.asm,sym,bin} \
+		$(ENGINE_DIR)/src/cpc/*.{map,lis,linked,o,c.asm,sym,bin} \
+		$(ENGINE_DIR)/src/cpc-banked/*.{map,lis,linked,o,c.asm,sym,bin} \
+		$(ENGINE_DIR)/loader-cpc-banked/*.o \
 		$(ENGINE_DIR)/lowmem/*.{map,lis,linked,o,c.asm,sym,bin} \
 		$(GAME_SRC_DIR)/*.{map,lis,linked,o,c.asm,sym,bin} \
 		$(GAME_DATA_DIR)/*.{map,lis,linked,o,c.asm,sym,bin} \

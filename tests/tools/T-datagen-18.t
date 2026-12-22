@@ -14,8 +14,11 @@
 #              GFX_JSP_MAX_SPRITES is 17
 #   -255       255 sprites (250 enemies + hero + 4 bullets): datagen exits 0
 #              and GFX_JSP_MAX_SPRITES is 255
-#   (fail)     256 sprites (251 enemies + hero + 4 bullets, and 255 enemies
-#              + hero without a weapon): datagen fails with the message
+#   (fail)     256 sprites (251 enemies + hero + 4 bullets, and 254 enemies
+#              + hero + 1 bullet): datagen fails with the message (255
+#              enemies on one screen need 256 asset states, which datagen
+#              rejects first since #504, so a game without a weapon cannot
+#              reach 256 sprites)
 #   -sp1       a 17-sprite game with SPRITE_ENGINE SP1 is accepted and
 #              has no GFX_JSP_MAX_SPRITES
 
@@ -47,7 +50,7 @@ for my $case ( [ 'ok', 12, 4, 17 ], [ '255', 250, 4, 255 ] ) {
         "T-datagen-18-$id: JSP, $n sprites: GFX_JSP_MAX_SPRITES is $n" );
 }
 
-for my $case ( [ 251, 4 ], [ 255, 0 ] ) {
+for my $case ( [ 251, 4 ], [ 254, 1 ] ) {
     my ( $enemies, $bullets ) = @$case;
     my $res = run_game( 'JSP', $enemies, $bullets );
     isnt( $res->{status}, 0, "T-datagen-18: JSP, $enemies enemies, hero, $bullets bullets: datagen fails" );
