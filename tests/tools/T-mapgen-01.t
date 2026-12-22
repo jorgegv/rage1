@@ -21,8 +21,8 @@
 #    agree (cell coords x 8 = pixel coords); tiledef-named BTILEs keep the
 #    position, size and type of their .tiledef line; the map directive is the
 #    BTILE's type (a CRUMB names the type=... of its crumb BTILE's tiledef
-#    line, not the BTILE); the items and crumbs of the tiledef are placed with
-#    their type, whole, though smaller than 6 cells (#498);
+#    line, not the BTILE); the decorations, items and crumbs of the tiledef
+#    are placed with their type, whole, though smaller than 6 cells (#498);
 #  - MAPDEF metadata: names (AutoScreen_RRR_CCC when unnamed), DATASET, HERO
 #    startup position and TITLE (underscores as spaces);
 #  - hotzones: the green rectangle of the map is a hotzone of its screen with
@@ -31,7 +31,7 @@
 #    each has one WARP_TO_SCREEN rule to the other screen that puts the hero
 #    just outside the linked hotzone, inside the game area;
 #  - check map: same size as the map; screen borders white, BTILE outlines red
-#    (obstacles), blue (items) and yellow (crumbs), hotzone outlines green
+#    (obstacles, decorations), blue (items) and yellow (crumbs), hotzone outlines green
 #    (drawn last), black elsewhere
 #    (doc/MAPGEN.md "--generate-check-map").
 #  - auto hotzones only over holes: 12 border hotzones, on the 6 holes of
@@ -257,9 +257,11 @@ my %covered;	# "screen row,screen col" => { "cell row,cell col" => count }
         }
     }
     is( join( "\n", @bad ), '', 'every screen rebuilt from its BTILE placements equals the map; the rest is background' );
-    # candy, shovel and truck (2x2 items) and redpill (1x1 crumb) are on the
-    # map: under 6 cells, they are placed whole with their type (#498)
-    is_deeply( [ sort keys %used_type ], [ 'crumb', 'item', 'obstacle' ], 'the demo map holds obstacles, items and crumbs (#498)' );
+    # candy, shovel and truck (2x2 items), candy_holder, shovel_holder,
+    # spot_1 and truck_holder (2x2 decorations) and redpill (1x1 crumb) are
+    # on the map: under 6 cells, they are placed whole with their type (#498)
+    is_deeply( [ sort keys %used_type ], [ 'crumb', 'decoration', 'item', 'obstacle' ],
+        'the demo map holds obstacles, decorations, items and crumbs (#498)' );
 }
 
 ######## MAPDEF metadata

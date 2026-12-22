@@ -30,9 +30,10 @@
 #    when the map or tileset file name has others (#494);
 #  - a "-- Screen (r,c): matched" line for each screen that has BTILEs, whole
 #    or only 1x1 cells, and none for an empty screen (#495);
-#  - an item, crumb or harmful BTILE of fewer than 6 cells is placed whole,
-#    with its type, not as 1x1 obstacle cells; a 1x1 crumb is not coalesced
-#    with the obstacle cells next to it by --coalesce-tiny-btiles (#498);
+#  - a decoration, item, crumb or harmful BTILE of fewer than 6 cells is
+#    placed whole, with its type, not as 1x1 obstacle cells; a 1x1 crumb or a
+#    1x2 decoration is not coalesced with the obstacle cells next to it by
+#    --coalesce-tiny-btiles (#498);
 #  - a screen with 256 BTILEs placed, all 1x1 cells, is
 #    accepted: the engine counts them in a uint16_t (btile_data.num_btiles,
 #    engine/include/rage1/map.h), mapgen's per-screen limit (#499);
@@ -344,21 +345,22 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
         'per-screen lines: the screens with a line are the screens generated' );
 }
 
-######## items, crumbs and harmful BTILEs smaller than 6 cells (#498)
+######## decorations, items, crumbs and harmful BTILEs smaller than 6 cells (#498)
 
-# a tileset with a 2x2 item, a 1x1 crumb, a 1x1 harmful and a 1x1 wall,
-# cut from the games/mapgen one (candy, redpill, the top left cell of
-# spot_1 and wall_1x1)
+# a tileset with a 2x2 item, a 1x1 crumb, a 1x1 harmful, a 1x1 wall and a
+# 1x2 decoration, cut from the games/mapgen one (candy, redpill, the top
+# left cell of spot_1, wall_1x1 and the left column of candy_holder)
 {
-    my $small = GD::Image->new( 40, 16, 1 );
+    my $small = GD::Image->new( 48, 16, 1 );
     $small->copy( $full, 0, 0, 0, 0, 16, 16 );	# candy, cells 0,0-1,1
     $small->copy( $full, 16, 0, 72, 32, 8, 8 );	# redpill, cell 0,2
     $small->copy( $full, 24, 0, 32, 0, 8, 8 );	# spike, cell 0,3
     $small->copy( $full, 32, 0, 40, 32, 8, 8 );	# wall, cell 0,4
+    $small->copy( $full, 40, 0, 16, 0, 8, 16 );	# post, cells 0,5-1,5
     my $dir = tempdir( CLEANUP => 1 );
     write_file( "$dir/small.png", $small->png );
     write_file( "$dir/small.tiledef",
-        "candy 0 0 2 2 item\nredpill 0 2 1 1 crumb type=RedPill\nspike 0 3 1 1 harmful\nwall 0 4 1 1 obstacle\n" );
+        "candy 0 0 2 2 item\nredpill 0 2 1 1 crumb type=RedPill\nspike 0 3 1 1 harmful\nwall 0 4 1 1 obstacle\npost 0 5 1 2 decoration\n" );
 
     # draw_small( $file, [ map_row, map_col, tile_row, tile_col, cells_w, cells_h ]... ): a black 8x6-cell map
     my $draw_small = sub {
@@ -369,19 +371,20 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
         write_file( $file, $img->png );
     };
 
-    $draw_small->( "$dir/map.png", [ 1, 1, 0, 0, 2, 2 ], [ 1, 4, 0, 2 ], [ 3, 4, 0, 3 ], [ 4, 1, 0, 4 ] );
+    $draw_small->( "$dir/map.png", [ 1, 1, 0, 0, 2, 2 ], [ 1, 4, 0, 2 ], [ 3, 4, 0, 3 ], [ 4, 1, 0, 4 ], [ 1, 6, 0, 5, 1, 2 ] );
     my $res = mapgen( $dir, @STD, 'small.png', 'map.png' );
-    is( $res->{'status'}, 0, 'small item, crumb, harmful: exit 0' ) or diag( $res->{'all'} );
+    is( $res->{'status'}, 0, 'small decoration, item, crumb, harmful: exit 0' ) or diag( $res->{'all'} );
     my @lines = sort grep { /^\t(OBSTACLE|DECORATION|ITEM|CRUMB|HARMFUL)\t/ } split( /\n/, gdata( $dir, 'map/AutoScreen_000_000.gdata' ) );
     s/\tNAME=GeneratedBTile_\d+/\tNAME=*/ for @lines;
     is_deeply( \@lines, [
             "\tCRUMB\tNAME=*\tTYPE=RedPill ROW=1 COL=4",
+            "\tDECORATION\tNAME=*\tBTILE=small_r0_post\tROW=1 COL=6 ACTIVE=1 CAN_CHANGE_STATE=0",
             "\tHARMFUL\tNAME=*\tBTILE=small_r0_spike\tROW=3 COL=4 ACTIVE=1 CAN_CHANGE_STATE=0",
             "\tITEM\tNAME=small_r0_candy\tBTILE=small_r0_candy\tROW=1 COL=1 ACTIVE=1 CAN_CHANGE_STATE=0",
             "\tOBSTACLE\tNAME=*\tBTILE=small_r0_cell_r000c004\tROW=4 COL=1 ACTIVE=1 CAN_CHANGE_STATE=0",
-        ], 'small item, crumb, harmful: placed whole with their types, the wall as a 1x1 obstacle cell' );
-    like( $res->{'out'}, qr/^-- Screen \(0,0\): matched 3 BTILEs, 1 tiny 1x1 BTILEs$/m,
-        'small item, crumb, harmful: counted as whole BTILEs, the wall as a tiny one' );
+        ], 'small decoration, item, crumb, harmful: placed whole with their types, the wall as a 1x1 obstacle cell' );
+    like( $res->{'out'}, qr/^-- Screen \(0,0\): matched 4 BTILEs, 1 tiny 1x1 BTILEs$/m,
+        'small decoration, item, crumb, harmful: counted as whole BTILEs, the wall as a tiny one' );
 
     # a 3x2 block of a crumb and 5 wall cells: --coalesce-tiny-btiles leaves the crumb alone
     $draw_small->( "$dir/map.png", [ 1, 1, 0, 2 ], [ 1, 2, 0, 4 ], [ 1, 3, 0, 4 ], [ 2, 1, 0, 4 ], [ 2, 2, 0, 4 ], [ 2, 3, 0, 4 ] );
@@ -391,6 +394,17 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     like( $map, qr/^\tCRUMB\tNAME=\S+\tTYPE=RedPill ROW=1 COL=1$/m, 'coalesce next to a crumb: the crumb is on the map' );
     is( scalar( () = $map =~ /^\tOBSTACLE\tNAME=\S+\tBTILE=small_r0_cell_r000c004\t/mg ), 5,
         'coalesce next to a crumb: the 5 wall cells stay 1x1, too few to coalesce' );
+
+    # a 3x2 block of a 1x2 decoration and 4 wall cells: --coalesce-tiny-btiles
+    # leaves the decoration alone
+    $draw_small->( "$dir/map.png", [ 1, 1, 0, 5, 1, 2 ], [ 1, 2, 0, 4 ], [ 1, 3, 0, 4 ], [ 2, 2, 0, 4 ], [ 2, 3, 0, 4 ] );
+    $res = mapgen( $dir, @STD, '--coalesce-tiny-btiles', 'small.png', 'map.png' );
+    is( $res->{'status'}, 0, 'coalesce next to a decoration: exit 0' ) or diag( $res->{'all'} );
+    $map = gdata( $dir, 'map/AutoScreen_000_000.gdata' );
+    like( $map, qr/^\tDECORATION\tNAME=\S+\tBTILE=small_r0_post\tROW=1 COL=1 /m, 'coalesce next to a decoration: the decoration is on the map, whole' );
+    is( scalar( () = $map =~ /^\tOBSTACLE\tNAME=\S+\tBTILE=small_r0_cell_r000c004\t/mg ), 4,
+        'coalesce next to a decoration: the 4 wall cells stay 1x1, too few to coalesce' );
+    unlike( $map, qr/BTILE=synth_/, 'coalesce next to a decoration: no synthetic obstacle' );
 }
 
 ######## more than 255 BTILEs placed on a screen (#499)

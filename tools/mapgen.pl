@@ -217,12 +217,12 @@ sub is_background_btile {
 }
 
 # A TILEDEF BTILE smaller than 6 cells is placed on the map as its
-# 1x1 cells, which are obstacles.  An item, a crumb or a harmful BTILE would
-# lose its type that way, so these are looked for whole at any size (#498);
-# obstacles and decorations are still placed as 1x1 cells
+# 1x1 cells, which are obstacles.  A decoration, an item, a crumb or a
+# harmful BTILE would lose its type that way, so these are looked for whole
+# at any size (#498); only obstacles are still placed as 1x1 cells
 sub is_matched_whole_at_any_size {
     my $type = shift;
-    return not grep { $_ eq $type } qw( obstacle decoration );
+    return $type ne 'obstacle';
 }
 
 # generates the
@@ -278,8 +278,8 @@ sub generate_btiles {
 
         # We do not generate btiles that are smaller than 6 cells.  They
         # will be identified as 1x1 tiny btiles (generated in the previous
-        # step) and try to be coalesced later.  Except items, crumbs and
-        # harmful ones, which are looked for whole at any size (#498)
+        # step) and try to be coalesced later.  Except decorations, items,
+        # crumbs and harmful ones, which are looked for whole at any size (#498)
         next if ( ( $tiledef->{'cell_width'} * $tiledef->{'cell_height'} < $minimum_coalesceable_tiny_btiles ) and
             not is_matched_whole_at_any_size( $tiledef->{'default_type'} ) );
 
@@ -879,7 +879,7 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
                                     btile_index	=> $btile_index,
                                 };
                                 # a whole BTILE, never coalesced: a 1x1 one here is an
-                                # item, crumb or harmful one, which must keep its type (#498)
+                                # decoration, item, crumb or harmful one, which must keep its type (#498)
 #                                $debug and print "++   PUSHED TO \@matched_btiles\n";
                                 push @matched_btiles, $data;
                                 # mark it as used in the global BTILE list
