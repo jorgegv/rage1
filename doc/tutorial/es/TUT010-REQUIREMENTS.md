@@ -67,13 +67,16 @@ La imagen no lleva emuladores: tus juegos los ejecutas en JNext (o en
 Caprice32 para el CPC) instalado en tu propio ordenador, desde tu
 directorio `rage1-games`.
 
-**Usuarios de Linux:** Docker ejecuta el contenedor como `root`, así que los
-ficheros creados dentro pertenecen a `root` en tu ordenador, y no puedes
-editarlos con tu propio usuario.  Podman, en cambio, ejecuta la misma imagen
-con tu propio usuario:
+**Usuarios de Linux:** la imagen se ejecuta con el usuario `rage1`, uid 1000
+y gid 1000, no como `root`.  Los ficheros que crea en tu directorio
+`rage1-games` pertenecen al uid 1000 en tu ordenador, que es tu propio
+usuario cuando tu uid es 1000 (el primer usuario de la mayoría de los
+sistemas Linux; `id -u` te dice el tuyo), y ese directorio tiene que poder
+escribirlo el uid 1000.  Con Podman sin root, añade `--userns=keep-id`, para
+que el uid 1000 dentro del contenedor sea tu propio usuario:
 
 ```
-podman run -v ${PWD}:/src/:z -it docker.io/zxjogv/rage1-z88dk:0.7.0-build /bin/bash
+podman run --userns=keep-id -v ${PWD}:/src/:z -it docker.io/zxjogv/rage1-z88dk:0.7.0-build /bin/bash
 ```
 
 (el `:z` hace falta en sistemas con SELinux, como Fedora).  En Linux la
@@ -114,7 +117,7 @@ Una vez instalado Z88DK, lanza el comando `zcc` sin argumentos.  Debería
 quejarse con un error parecido a este:
 
 ```
-zcc - Frontend for the z88dk Cross-C Compiler - v26997-<commit>-<date>
+zcc - Frontend for the z88dk Cross-C Compiler - v26997-37960a1a59-<date>
 
 Usage: zcc +[target] {options} {files}
 
@@ -122,9 +125,11 @@ Options:
 (...) (lots of options and lines)
 ```
 
-El número que va después de `Compiler -` (`v26997` para Z88DK 2.5) es el
-número de build de Z88DK.
-Cada versión de RAGE1 indica los números de build con los que está probada
+El campo que va después de `Compiler -` tiene tres partes: un número de
+build (`v26997`), el commit de Z88DK (`37960a1a59` para Z88DK 2.5) y una
+fecha.  El commit es lo que identifica tu versión de Z88DK; el número de
+build no.
+Cada versión de RAGE1 indica los commits de Z88DK con los que está probada
 en su fichero [`etc/z88dk-version`](../../../etc/z88dk-version), y el build
 de un juego te avisa si el tuyo no es uno de ellos.
 
