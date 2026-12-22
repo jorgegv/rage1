@@ -1,0 +1,10 @@
+// the soap bubble that Marcos shoots: 8x8 pixels, 1 frame
+BEGIN_SPRITE
+	NAME	Bubble
+	ROWS	1
+	COLS	1
+	FRAMES	1
+
+	PNG_DATA	FILE=game_data/png/house.png XPOS=64 YPOS=0 WIDTH=8 HEIGHT=8 FGCOLOR=FFFFFF
+	PNG_MASK	FILE=game_data/png/house.png XPOS=64 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF0000
+END_SPRITE

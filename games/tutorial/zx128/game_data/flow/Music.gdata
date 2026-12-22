@@ -1,0 +1,7 @@
+// the 128K stage: an AY sound effect (the first one of soundfx.aks) when
+// Marcos enters the garden
+BEGIN_RULE
+	SCREEN	Garden
+	WHEN	ENTER_SCREEN
+	DO	TRACKER_PLAY_FX 1
+END_RULE

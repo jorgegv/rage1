@@ -88,6 +88,37 @@ Repository: <https://github.com/jorgegv/rage1>
 
 ---
 
+## Game assets
+
+### Famargon graphics (tutorial game)
+
+- **Component**: the graphics of `games/tutorial`, the example game of the
+  tutorial (`doc/tutorial/`): the PNGs `marcos-sprites.png`,
+  `sprites-enemigos.png`, `sprite.png` and `tiles.png`, as they are, and
+  `house.png`, drawn from Famargon's text (`PIXELS` / `MASK`) graphics.
+- **Provenance**: Famargon, a ZX Spectrum game built with RAGE1.
+- **Author(s)**: Jorge González Villalonga.
+- **Licence**: reused in RAGE1 by its author (2026-12-21).
+
+### Tutorial game music
+
+- **Component**: the song and sound effects of the 128K stage of
+  `games/tutorial` (`zx128/game_data/music/`): copies of `music2` and
+  `soundfx` of the test game `games/default`, the song's label renamed.
+- **Song**: "A Harmless Grenade" by Targhan (Julien Névo, the author of
+  Arkos Tracker): `song.aks` holds one file, `Targhan - A Harmless
+  Grenade.aks` (dated 2019-06-29), and its export `song.asm` names the song.
+  It came into RAGE1 with `games/default/game_data/music/music2.aks` in
+  commit a4e8af8f (2022-09-29), which records no source and no licence;
+  it is probably one of the example songs that come with Arkos Tracker 2
+  (not checked).
+- **Sound effects**: `soundfx.aks` holds one file, `SoundEffects.aks`
+  (dated 2018-01-21), with no author in its name; it came into RAGE1 in
+  commit cd032925 (2022-09-27), which records no source and no licence.
+  Author and licence unknown.
+
+---
+
 ## Toolchain (build-time only — not redistributed in binaries)
 
 - **z88dk**: C cross-compiler and standard library, used as the

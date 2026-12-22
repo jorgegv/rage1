@@ -94,6 +94,12 @@ help:
 	echo "    BUILD_JOBS=N         inner -j per game on the parallel path        (default 4)"
 	echo "    (serial run: MAX_PARALLEL_JOBS=1; all-test-builds builds the ZX games one by one in this tree)"
 	echo ""
+	echo "Run targets (the last build):"
+	echo "    run            JNEXT on the ZX (--machine 48k/128k), Caprice32 on the CPC (CAP32DIR, CAP32)"
+	echo "    run-jnext      JNEXT (JNEXT, JNEXT_SD_CARD)"
+	echo "    run-fuse       FUSE"
+	echo "    debug          FUSE with its debugger fed from debug_script.cfg"
+	echo ""
 	echo "* Use 'make new-game' for creating a new template game using the library"
 	echo ""
 
@@ -326,7 +332,14 @@ SPLIT_COPY_ITEMS	= engine external tools lib etc games \
 			  Makefile-zx48 Makefile-zx128 Makefile-cpc-flat Makefile-cpc-banked Makefile.game \
 			  $(wildcard *.inc) $(wildcard crt0-*.asm)
 
-ZX_SPLIT_TARGETS	= $(addprefix test-build-split-,$(ZX_TEST_GAMES))
+# #462: a ZX 48K game (PLATFORM zx48) with a zx128/game_data/ overlay also
+# builds for the 128K; all-test-builds and all-test-builds-zx build it as
+# <game>-zx128 (build-%-zx128)
+ZX_OVERLAY_BUILDS	= $(addsuffix -zx128,$(filter-out $(MANUAL_TEST_GAMES),$(shell cd $(TEST_GAMES_DIR)/ && \
+				for g in $(ZX_TEST_GAMES); do [ -d $$g/zx128/game_data ] && \
+					grep -qE '^\s*PLATFORM\s+zx48\s*$$' $$g/game_data/game_config/*.gdata && echo $$g; done)))
+
+ZX_SPLIT_TARGETS	= $(addprefix test-build-split-,$(ZX_TEST_GAMES) $(ZX_OVERLAY_BUILDS))
 CPC_SPLIT_TARGETS	= $(addprefix test-build-split-,$(CPC_TEST_GAMES) $(CPC_OVERLAY_BUILDS))
 
 # Build one game in its own isolated tree copy and record OK/ERR in a RESULT
@@ -504,6 +517,17 @@ build-default_jsp:
 build-overlay_shadow:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/overlay_shadow
 
+# tutorial (#462): the example game of the tutorial (doc/tutorial/), a 48K
+# game; its zx128/ overlay builds with build-tutorial-zx128 and its cpc464/
+# overlay with build-tutorial-cpc464
+build-tutorial:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/tutorial
+
+# #462: the zx128 build of a ZX 48K game through its zx128/ overlay (the
+# ZX_OVERLAY_BUILDS of all-test-builds and all-test-builds-zx)
+build-%-zx128:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/$* PLATFORM=zx128
+
 # #364: the cpc464 build of a ZX game through its cpc464/ overlay (the
 # CPC_OVERLAY_BUILDS of all-test-builds-cpc)
 build-%-cpc464:
@@ -535,7 +559,7 @@ all-test-builds-zx:
 	$(MAKE) -s -Otarget -j$(MAX_PARALLEL_JOBS) $(ZX_SPLIT_TARGETS)
 	echo -n "END (zx): "
 	date
-	fail=0; for g in $(ZX_TEST_GAMES); do \
+	fail=0; for g in $(ZX_TEST_GAMES) $(ZX_OVERLAY_BUILDS); do \
 		if [ "$$(cat $(SPLIT_TESTS_DIR)/$$g/RESULT 2>/dev/null)" != "OK" ]; then fail=1; fi; \
 	done; \
 	if [ $$fail -ne 0 ]; then \
@@ -571,7 +595,7 @@ all-test-builds-cpc:
 all-test-builds:
 	echo -n "START: "
 	date
-	for i in $(ZX_TEST_GAMES); do $(MYMAKE) test-build-$$i; done | tee $(BUILD_DIR)/all-test-builds.log
+	for i in $(ZX_TEST_GAMES) $(ZX_OVERLAY_BUILDS); do $(MYMAKE) test-build-$$i; done | tee $(BUILD_DIR)/all-test-builds.log
 	echo -n "END: "
 	date
 	if ( grep -i Errors $(BUILD_DIR)/all-test-builds.log ) then \
