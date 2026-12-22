@@ -8,7 +8,9 @@
 # zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
 # (Fedora 45, z88dk v23854), run in JNEXT 1.5.19, 2026-12-21 (#450; 1.5.19
 # gives the figures #417 recorded with 1.5.0 on default, default_jsp and
-# minimal_jsp, #446).
+# minimal_jsp, #446); tutorial (a game of #462) from one build of 2f717e12
+# in the z88dk 2.5 0.7.0-test container (zcc v26997-37960a1a59, #271), run
+# in JNEXT 1.5.19, 2026-12-22 (#505).
 # Except: the worst loop pass of some games still takes one of two values
 # depending on the code layout, which changes between commits and between
 # toolchains (#417's build hits the lower value on blobs, crumbs, get_weapon
@@ -47,4 +49,5 @@ monochrome    4140895   89507
 overlay_shadow  555258   36211
 sub_bufs_128   549517   35541
 sub_bufs_48    564288   35091
+tutorial      2050876   61544
 vortex2       4346268   98361
