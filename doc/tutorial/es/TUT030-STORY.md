@@ -15,7 +15,7 @@ El juego de este tutorial se llama **Tidy Up!**, y su héroe es Marcos, el
 mismo niño pequeño de Famargon, mi juego familiar:
 
 Marcos ha dejado sus juguetes por toda la casa.  Es hora de irse a la cama,
-y su madre le ha dicho que no puede acostarse hasta que sus juguetes estén
+y su padre le ha dicho que no puede acostarse hasta que sus juguetes estén
 otra vez en su habitación.  Pero la casa no es un sitio tranquilo por la
 noche: flotan fantasmas por el pasillo y el salón, y las abejas zumban por
 el jardín.  Marcos tiene una pistola de juguete que dispara pompas de

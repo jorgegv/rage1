@@ -14,7 +14,7 @@ for this step.
 The game of this tutorial is called **Tidy Up!**, and its hero is Marcos,
 the same little boy of Famargon, my family game:
 
-Marcos has left his toys all over the house.  It is bedtime, and his mother
+Marcos has left his toys all over the house.  It is bedtime, and his father
 has told him that he cannot go to bed until his toys are back in his room.
 But the house is not a quiet place at night: ghosts float along the hallway
 and the living room, and bees buzz around the garden.  Marcos has a toy gun
