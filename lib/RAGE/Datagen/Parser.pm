@@ -41,7 +41,7 @@ use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platfor
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
 use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
-use RAGE::Datagen::Screens qw( validate_screen compile_screen compile_screen_harmful_btiles compile_screen_animated_btiles );
+use RAGE::Datagen::Screens qw( validate_screen compile_screen compile_screen_data compile_screen_harmful_btiles compile_screen_animated_btiles );
 use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known );
 
 use Exporter 'import';
@@ -142,6 +142,7 @@ sub read_input_data {
     my $hero_patching       = 0;
     my $game_config_patching = 0;
     my %patch_cleared;		# #337: see _patch_replace
+    my @patch_screen_data;	# #508: the SCREEN_DATA lines of a PATCH_SCREEN
     my $pending_split_lines;
     my $pending_line;		# line of the last '\' continuation
 
@@ -211,6 +212,7 @@ sub read_input_data {
                     }
                     $state = 'SCREEN';
                     $screen_patching = 1;
+                    @patch_screen_data = ();
                     $cur_screen = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $name } ];
                     next;
                 }
@@ -739,7 +741,11 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^SCREEN_DATA\s+"(.*)"$/ ) {
-                    push @{ $cur_screen->{'screen_data'} }, $1;
+                    if ( $screen_patching ) {
+                        push @patch_screen_data, $1;
+                    } else {
+                        push @{ $cur_screen->{'screen_data'} }, $1;
+                    }
                     next;
                 }
                 if ( $line =~ /^END_SCREEN$/ ) {
@@ -750,6 +756,14 @@ sub read_input_data {
                         $ctx->{screen_name_to_index}{ $cur_screen->{'name'}} = scalar( @{ $ctx->{all_screens} } );
                         push @{ $ctx->{all_screens} }, $cur_screen;
                     } else {
+                        # the patch's SCREEN_DATA lines are a grid of their
+                        # own: compiled alone, with the screen's DEFINEs and
+                        # the patch's, and their btiles go after the screen's
+                        # (#508)
+                        if ( @patch_screen_data ) {
+                            local $cur_screen->{'screen_data'} = [ @patch_screen_data ];
+                            compile_screen_data( $ctx, $cur_screen );
+                        }
                         # the patch may add HARMFUL (#507) and animated (#503) btiles
                         compile_screen_harmful_btiles( $ctx, $cur_screen );
                         compile_screen_animated_btiles( $ctx, $cur_screen );
