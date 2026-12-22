@@ -190,6 +190,9 @@ on execute @@service_interrupt@@ when isr_armed do
     set isr_t0 = CYCLE
     set isr_trk = 0
 end
+; the function only tail-calls the player, so z88dk gives it the player's
+; address, and nothing else calls the player (#492)
+; alias-ok: ply_akg_play ay_vt2_play
 on execute @@opt:banked:tracker_specific_do_periodic_tasks@@ when isr_on do set isr_trk = 1 end
 on execute @@isr_reti@@ when isr_on do
     set isr_on = 0

@@ -47,6 +47,9 @@ on execute @init_program once do
     log "init_program entered pressed=${pressed}"
 end
 
+; ld_user_game_init() only tail-calls rt_done(), so z88dk gives it rt_done's
+; address: its call is the call of rt_done (#492)
+; alias-ok: ld_user_game_init
 on execute @rt_done do
     if cap1 > 0 and mframe > 0 and init_ok == 1 then
         log "CASE U-loading-03 PASS"

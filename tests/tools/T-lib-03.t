@@ -487,6 +487,64 @@ sub guards_with_map {
 }
 
 ######################################################################
+# execute hooks aliased to other functions (#492)
+######################################################################
+
+{
+    # z88dk 2.5: empty C functions get l_ret's address; a C function that
+    # only tail-calls another gets that one's address (empty section)
+    my $m = "$tmp/alias.map";
+    write_file( $m, join( '', map { "$_\n" }
+        '_empty_a                        = $8000 ; addr, public, , a_c, code_compiler, a.c:10',
+        '_empty_b                        = $8000 ; addr, public, , b_c, code_compiler, b.c:20',
+        'l_ret                           = $8000 ; addr, public, , l_ret, code_l_sccz80, l_ret.asm:14',
+        '_target                         = $8010 ; addr, public, , a_c, code_compiler, a.c:30',
+        '_tail                           = $8010 ; addr, public, , b_c, , b.c:40',
+        'inline_label                    = $8010 ; addr, local, , a_c, code_compiler, a.c:31',
+        '_lib_fastcall                   = $8020 ; addr, public, , lib_fastcall, code_lib, lib_fastcall.asm:11',
+        'asm_lib                         = $8020 ; addr, public, , asm_lib, code_lib, asm_lib.asm:19',
+        '_alone                          = $8030 ; addr, public, , a_c, code_compiler, a.c:50',
+        '_banked_f                       = $C000 ; addr, public, , a_c, code_compiler, a.c:60' ) );
+    my $bm = "$tmp/alias-banked.map";
+    write_file( $bm, '_banked_f                       = $C000 ; addr, public, , c_c, code_compiler, c.c:1' . "\n" );
+    my $alias = sub { my ( $script, @a ) = @_; return jdspp( $script, '--target', 48, '--map', $m, @a ) };
+
+    my ( $rc, $out, $err ) = $alias->( "on execute \@\@empty_a\@\@ do end\n" );
+    is( $rc, 1, 'alias: hook on an empty function fails' );
+    like( $err, qr/:1: execute hook \@\@empty_a\@\@: _empty_a shares its address 0x8000 with _empty_b, l_ret in \S+alias\.map, so the hook also fires .*\(#492\)/,
+        'alias: message names the other functions and l_ret' );
+    ( $rc, $out, $err ) = $alias->( "on execute \@empty_a once when A == 1 do end\n" );
+    like( $err, qr/execute hook \@empty_a: _empty_a shares its address 0x8000/, 'alias: JNEXT \@sym hooks are checked too' );
+    ( $rc, $out, $err ) = $alias->( "on execute \@\@empty_a:range\@\@ do end\n" );
+    is( $rc, 1, 'alias: :range hooks are checked' );
+    ( $rc, $out, $err ) = $alias->( "; why\n; alias-ok: empty_b\non execute \@\@empty_a\@\@ do end\n" );
+    like( $err, qr/with l_ret in/, 'alias: alias-ok names only what it lists' );
+    ( $rc, $out, $err ) = $alias->( "; alias-ok: _empty_b l_ret\non execute \@\@empty_a\@\@ do end\n" );
+    is( $rc, 0, 'alias: alias-ok with every alias (map or C names) passes' ) or diag( $err );
+    ( $rc, $out, $err ) = $alias->( "; alias-ok: *\non execute \@\@empty_a\@\@ when mem16[SP] > 1 do end\n" );
+    is( $rc, 0, 'alias: alias-ok * passes' ) or diag( $err );
+    ( $rc, $out, $err ) = $alias->( "; alias-ok: *\non frame 1 do end\non execute \@\@empty_a\@\@ do end\n" );
+    is( $rc, 1, 'alias: alias-ok applies to the next rule only' );
+
+    ( $rc, $out, $err ) = $alias->( "on execute \@\@target\@\@ do end\n" );
+    like( $err, qr/_target shares its address 0x8010 with _tail in/, 'alias: tail-call alias reported, inline label not' );
+    ( $rc, $out, $err ) = $alias->( "on execute \@\@tail\@\@ do end\n" );
+    like( $err, qr/_tail shares its address 0x8010 with _target in/, 'alias: hook on the tail-calling function reported' );
+
+    foreach my $ok ( "on execute \@\@asm_lib\@\@ do end\n", "on execute \@_lib_fastcall do end\n",
+        "on execute \@\@alone\@\@ do end\n", "on execute \@\@empty_a+1\@\@ do end\n",
+        "on write \@\@empty_a\@\@ do end\n", "on frame when PC == \@\@empty_a\@\@ do end\n",
+        "on execute \@\@opt:missing\@\@ do end\n", "on execute 0x8000 do end\n" ) {
+        ( $rc, $out, $err ) = $alias->( $ok );
+        is( $rc, 0, "alias: not reported: " . ( $ok =~ s/\n//r ) ) or diag( $err );
+    }
+
+    # 128K: a banked symbol is checked in the banked map only
+    ( $rc, $out, $err ) = jdspp( "on execute \@\@banked:banked_f\@\@ do end\n", '--target', 128, '--map', $m, '--banked-map', $bm );
+    is( $rc, 0, 'alias: banked symbol checked in its own map' ) or diag( $err );
+}
+
+######################################################################
 # output file and configuration errors
 ######################################################################
 
