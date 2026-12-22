@@ -41,12 +41,6 @@ Creamos el juego desde el directorio de RAGE1 que clonamos en el [capítulo
 1](TUT010-REQUIREMENTS.md).  Mi juego se llamará `mygame`, y estará al lado
 del directorio `rage1` (el nombre del tuyo lo eliges tú :-) ).
 
-**Usuarios de Docker:** `make new-game` necesita `rsync`, que la imagen
-`rage1-z88dk` no incluye.  Instálalo primero en el contenedor con
-`dnf install -y rsync` (el contenedor lo olvida cuando sales, así que
-tendrás que volver a hacerlo la próxima vez que crees un juego).  Si no,
-el comando falla con `rsync: command not found`.
-
 Ahora teclea:
 
 ```

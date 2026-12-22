@@ -39,12 +39,6 @@ We create the game from the RAGE1 directory that we cloned in [chapter
 1](TUT010-REQUIREMENTS.md).  My game will be called `mygame`, and it will
 live beside the `rage1` directory (you name yours :-) ).
 
-**Docker users:** `make new-game` needs `rsync`, which the `rage1-z88dk`
-image does not include.  Install it in the container first with
-`dnf install -y rsync` (the container forgets it when you leave, so you
-will need to do it again the next time you create a game).  Otherwise the
-command fails with `rsync: command not found`.
-
 Now type:
 
 ```
