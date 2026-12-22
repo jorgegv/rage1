@@ -18,7 +18,7 @@ The ZX Spectrum 48K has no sound chip: it only has the beeper, a little
 speaker that the CPU moves directly.  RAGE1 uses the beeper effects of
 z88dk's BeepFX library, a set of ready-made effects with names like
 `BEEPFX_SHOT_2`, `BEEPFX_JUMP_2` or `BEEPFX_NOPE`.  The full list, nearly 60
-of them, is in the z88dk header `include/_DEVELOPMENT/sdcc/sound/bit.h`, in
+of them, is in the z88dk header `include/_DEVELOPMENT/common/sound/bit.h`, in
 your z88dk directory; their names give a good idea of how they sound, but
 the best way to choose is to try them in the game.
 

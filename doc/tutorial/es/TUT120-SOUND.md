@@ -19,7 +19,7 @@ pequeño altavoz que mueve directamente la CPU.  RAGE1 usa los efectos de
 beeper de la librería BeepFX de z88dk, un conjunto de efectos ya hechos con
 nombres como `BEEPFX_SHOT_2`, `BEEPFX_JUMP_2` o `BEEPFX_NOPE`.  La lista
 completa, casi 60, está en la cabecera de z88dk
-`include/_DEVELOPMENT/sdcc/sound/bit.h`, en tu directorio de z88dk; sus
+`include/_DEVELOPMENT/common/sound/bit.h`, en tu directorio de z88dk; sus
 nombres dan una buena idea de cómo suenan, pero la mejor forma de elegir es
 probarlos en el juego.
 
