@@ -141,7 +141,8 @@ bss had 256 bytes less above `load_limit` there:
 | `0_IMASK` | `0xB7CD` | 42,492 (up to `load_limit`) | 46,797 (up to JSP's tables) | 4,305 | 192, `0x0040-0x00FF` | 2,099 |
 | `2` | `0xA066` | 40,806 (up to JSP's tables) | 40,806 (up to JSP's tables) | none | 192, `0x0040-0x00FF` | 8,090 |
 
-What the demo games gained, from `make mem` (JSP v0.4.4): the loaded image
+What the demo games gained, from `make mem` (z88dk 2.4, JSP v0.4.4; the
+z88dk 2.5 figures are in `doc/USAGE-OVERVIEW.md`, #271): the loaded image
 and the room left (`FREE`) built for #456, with the bss loaded and the
 stack below JSP's tables but in mode 2, and now. The image is smaller by
 the bss; `FREE` grows by as much of the bss as fits above `load_limit`
@@ -257,7 +258,8 @@ much of its bss as fits above `load_limit` (below).
 After a CPC 464 build, `make mem` runs `tools/mem-summary-cpc464.sh`
 (chosen by `BUILD_FEATURE_PLATFORM_CPC464` in `features.h`), which reads
 `main.map` and `memory_map.cpc-flat`. For `games/minimal_jsp_cpc_mode1`
-(JSP v0.4.4; the bss not loaded, #457; the stack below the program, #459):
+(z88dk 2.5, JSP v0.4.5, #271; the bss not loaded, #457; the stack below the
+program, #459):
 
 ```
     MEMORY USAGE REPORT (CPC 464)
@@ -266,14 +268,14 @@ After a CPC 464 build, `make mem` runs `tools/mem-summary-cpc464.sh`
   SECTION       START  END     SIZE
   stack         $0040  $00ff    192
   startup       $0100  $03a5    678
-  code          $03a6  $443a  16533
-  data          $443b  $538c   3922
-  bss           $538d  $5e5c   2768
-  free          $5e5d  $b0b2  21078
+  code          $03a6  $43a1  16380
+  data          $43a2  $5303   3938
+  bss           $5304  $5dd3   2768
+  free          $5dd4  $b0b2  21215
   jspdata       $b0b3  $bfff   3917
 
-  PROGRAM (loaded image)      21133
-  FREE                        21078
+  PROGRAM (loaded image)      20996
+  FREE                        21215
 ```
 
 and for `games/minimal_jsp_cpc_mode2`, whose JSP tables start below
@@ -286,14 +288,14 @@ and for `games/minimal_jsp_cpc_mode2`, whose JSP tables start below
   SECTION       START  END     SIZE
   stack         $0040  $00ff    192
   startup       $0100  $03a5    678
-  code          $03a6  $4448  16547
-  data          $4449  $4d4b   2307
-  bss           $4d4c  $5599   2126
-  free          $559a  $a065  19148
+  code          $03a6  $43b8  16403
+  data          $43b9  $4cc3   2315
+  bss           $4cc4  $5511   2126
+  free          $5512  $a065  19284
   jspdata       $a066  $bfff   8090
 
-  PROGRAM (loaded image)      19532
-  FREE                        19148
+  PROGRAM (loaded image)      19396
+  FREE                        19284
 ```
 
 - The first line names the map from the program's start: `F3` (`0x0100`),
@@ -319,11 +321,11 @@ The section check runs at the end of every CPC 464 build
 It passes with one line:
 
 ```
-  OK: program $0100-$5E5C, image to $538C, 21078 bytes free (load_limit $A6FC; bss up to $B0B3; stack $0100 down, 192 bytes kept)
+  OK: program $0100-$5DD3, image to $5303, 21215 bytes free (load_limit $A6FC; bss up to $B0B3; stack $0100 down, 192 bytes kept)
 ```
 
 (`games/minimal_jsp_cpc_mode1`; `minimal_jsp_cpc_mode2`: `OK: program
-$0100-$5599, image to $4D4B, 19148 bytes free (load_limit $A6FC; bss up
+$0100-$5511, image to $4CC3, 19284 bytes free (load_limit $A6FC; bss up
 to $A066; stack $0100 down, 192 bytes kept)`)
 
 and fails the build with an `ERROR:` line for each broken rule: the
@@ -498,7 +500,8 @@ After a CPC 6128 build, `make mem` runs `tools/mem-summary-cpc6128.sh`
 reads `main.map`, `memory_map.cpc-banked`, `banking.cpc-banked` and the
 files the build leaves in `build/generated` (`bank_bins.cfg`,
 `bank_<n>.bin`, the datasets and codesets) and
-`engine/banked_code/banked_code.bin`. For `games/cpc-banked-test`:
+`engine/banked_code/banked_code.bin`. For `games/cpc-banked-test` (z88dk
+2.5, JSP v0.4.5, #271):
 
 ```
     MEMORY AND BANK USAGE REPORT (CPC 6128)
@@ -506,13 +509,13 @@ files the build leaves in `build/generated` (`bank_bins.cfg`,
 PROGRAM (always mapped), map S
   SECTION       START  END     SIZE
   startup       $8000  $8100    257
-  code          $8101  $ba98  14744
-  data          $ba99  $c38f   2295
-  bss           $c390  $cae7   1880
-  free          $cae8  $ffff  13592
+  code          $8101  $b9d0  14544
+  data          $b9d1  $c2d7   2311
+  bss           $c2d8  $ca36   1887
+  free          $ca37  $ffff  13769
 
-  PROGRAM                     19176
-  FREE                        13592
+  PROGRAM                     18999
+  FREE                        13769
 
 LOW MEMORY, $0040-$3fff
   SECTION       START  END     SIZE
@@ -529,10 +532,10 @@ BANKS 4-7, 16384 bytes each, paged in at $4000
 
 BANK 4
   CONTENTS          SIZE
-  banked_code      10698
+  banked_code      10572
 
-  USED                        10698
-  FREE                         5686
+  USED                        10572
+  FREE                         5812
 
 BANK 5
   CONTENTS          SIZE

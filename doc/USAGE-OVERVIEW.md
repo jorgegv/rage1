@@ -424,22 +424,21 @@ to them; the program is at `0x8000-0xFFFF` in every mode.
 Each mode has a demo game in `games/`, built for both CPCs, and tier C
 cases (`tests/cpc/`, run by `make test-cpc`) with reference screenshots
 (`doc/testing/CPC-MODES-CHECKPOINT.md` lists the commands to build and
-run each one). Their memory in bytes, from `make mem` (CPC 464: built for
-JSP v0.4.4, the code from `0x0100`, #456, the bss not loaded, #457, and
-the stack below the program, #459;
-CPC 6128: JSP v0.4.2, z88dk 2.4): on the CPC 464 the loaded image (code
+run each one). Their memory in bytes, from `make mem` (z88dk 2.5 and JSP
+v0.4.5, #271; CPC 464: the code from `0x0100`, #456, the bss not loaded,
+#457, and the stack below the program, #459): on the CPC 464 the loaded image (code
 and data, not the bss) and the room the program can still grow into;
 on the CPC 6128 the program at `0x8000` and the room left up to `0xFFFF`,
 then the free low RAM between the dataset buffer and JSP's tables:
 
 | `CPC_MODE` | Demo game | CPC 464: program / free | CPC 6128: program / free, low RAM free | Tier C cases |
 |---|---|---|---|---|
-| `1_MONO` | `minimal_jsp` (its `cpc464/` and `cpc6128/` overlays) | 21,045 / 21,447 | 17,594 / 15,174; 12,143 | `C-minimal_jsp-cpc464-boot`, `-walk`, `-f1` (map F1), `-boottape` (tape); `C-minimal_jsp-cpc6128-boot`, `-walk` |
-| `1` | `minimal_jsp_cpc_mode1` | 21,133 / 21,078 | 18,434 / 14,334; 12,105 | `C-minimal_jsp_cpc_mode1-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode1-cpc6128-boot`, `-walk` |
-| `1_IMASK` | `default_jsp` (its `cpc464/` and `cpc6128/` overlays) | 38,209 / 2,941 | 25,454 / 7,314; 10,013 | `C-default_jsp-cpc464-menu`, `-intro`, `-start`, `-stairs`; `C-default_jsp-cpc6128-menu`, `-intro`, `-start`, `-stairs` |
-| `2` | `minimal_jsp_cpc_mode2` | 19,532 / 19,148 | 16,171 / 16,597; 7,934 | `C-minimal_jsp_cpc_mode2-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode2-cpc6128-boot`, `-walk` |
-| `0` | `minimal_jsp_cpc_mode0` | 22,511 / 19,981 | 21,008 / 11,760; 13,979 | `C-minimal_jsp_cpc_mode0-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0-cpc6128-boot`, `-walk` |
-| `0_IMASK` | `minimal_jsp_cpc_mode0_imask` | 20,906 / 21,586 | 19,461 / 13,307; 13,718 | `C-minimal_jsp_cpc_mode0_imask-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0_imask-cpc6128-boot`, `-walk` |
+| `1_MONO` | `minimal_jsp` (its `cpc464/` and `cpc6128/` overlays) | 20,912 / 21,580 | 17,490 / 15,278; 12,143 | `C-minimal_jsp-cpc464-boot`, `-walk`, `-f1` (map F1), `-boottape` (tape); `C-minimal_jsp-cpc6128-boot`, `-walk` |
+| `1` | `minimal_jsp_cpc_mode1` | 20,996 / 21,215 | 18,326 / 14,442; 12,105 | `C-minimal_jsp_cpc_mode1-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode1-cpc6128-boot`, `-walk` |
+| `1_IMASK` | `default_jsp` (its `cpc464/` and `cpc6128/` overlays) | 38,018 / 3,132 | 25,323 / 7,445; 10,013 | `C-default_jsp-cpc464-menu`, `-intro`, `-start`, `-stairs`; `C-default_jsp-cpc6128-menu`, `-intro`, `-start`, `-stairs` |
+| `2` | `minimal_jsp_cpc_mode2` | 19,396 / 19,284 | 16,063 / 16,705; 7,934 | `C-minimal_jsp_cpc_mode2-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode2-cpc6128-boot`, `-walk` |
+| `0` | `minimal_jsp_cpc_mode0` | 22,375 / 20,117 | 20,902 / 11,866; 13,979 | `C-minimal_jsp_cpc_mode0-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0-cpc6128-boot`, `-walk` |
+| `0_IMASK` | `minimal_jsp_cpc_mode0_imask` | 20,761 / 21,731 | 19,283 / 13,485; 13,718 | `C-minimal_jsp_cpc_mode0_imask-cpc464-boot`, `-walk`; `C-minimal_jsp_cpc_mode0_imask-cpc6128-boot`, `-walk` |
 
 ### Game settings for the CPC
 
