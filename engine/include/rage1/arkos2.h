@@ -27,12 +27,14 @@ void tracker_specific_rewind( void );
 void tracker_specific_init_sound_effects( void );
 void tracker_specific_play_fx( uint8_t effect_id );
 
-// Arkos C prototypes
-void ply_akg_init( void *song, uint16_t subsong ) __z88dk_callee;
-void ply_akg_play( void );
-void ply_akg_stop( void );
-void ply_akg_initsoundeffects( void *effects_table[] ) __z88dk_fastcall;
-void ply_akg_playsoundeffect( uint16_t effect, uint16_t channel, uint16_t inv_volume ) __z88dk_callee;
+// Arkos C prototypes: the player is z88dk's (#398), linked from its library
+// with its C wrappers, whose argument order differs: the CPC classic library
+// takes them as __smallc, the ZX newlib one as SDCC does
+#ifdef __CPC__
+#include <psg/arkos.h>
+#else
+#include <sound/arkos.h>
+#endif
 
 // this subsong will be used always
 #define DEFAULT_SUBSONG	0

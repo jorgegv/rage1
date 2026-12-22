@@ -69,14 +69,6 @@ void tracker_specific_play_fx( uint8_t effect_id ) {
     ply_akg_playsoundeffect( effect_id, TRACKER_SOUNDFX_CHANNEL, 16 - TRACKER_SOUNDFX_VOLUME );
 }
 
-// include the asm player
-void arkos2_wrapper( void ) __naked {
-__asm
-    include "engine/banked_code/128/arkos2-stubs_asm.inc"
-    include "engine/banked_code/128/arkos2-player_asm.inc"
-__endasm;
-}
-
 #endif // BUILD_FEATURE_AUDIO_SFX_TRACKER
 
 #endif // BUILD_FEATURE_AUDIO_MUSIC_ARKOS2

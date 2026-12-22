@@ -34,6 +34,9 @@
 ;    vertically towards it until 18 px away, facing it (X is aimed 4 px
 ;    ahead of the enemy's motion), and holds fire while the enemy is in line
 ;    with the way the hero faces (bullets fly in the last direction moved).
+;    Within 2 px of the enemy's own X it is lined up too: with a hero no
+;    faster than the enemy, chasing the aim point it could stay glued to
+;    the enemy's X, always walking and never turning to face it (#479).
 ;    hunt_alive is the enemy's F_ENEMY_ACTIVE flag. With hunt_lane != 0 the
 ;    hero stays on the row hunt_lane (it only turns to face the enemy, which
 ;    moves it a step), so it can be kept in a lane free of obstacles. This
@@ -139,7 +142,7 @@ on frame when drv_live do
         if hunt_x < hunt_px then set hunt_lead = -4 end
         set hunt_px = hunt_x
         set hunt_tx = hunt_x + hunt_lead
-        if hunt_tx > hx + 2 or hx > hunt_tx + 2 then
+        if ( hunt_tx > hx + 2 or hx > hunt_tx + 2 ) and ( hunt_x > hx + 2 or hx > hunt_x + 2 ) then
             if hunt_tx > hx + 2 then set drv_want = drv_want | 8 else set drv_want = drv_want | 4 end
             if hunt_lane and hy + 2 < hunt_lane then set drv_want = drv_want | 2 end
             if hunt_lane and hy > hunt_lane + 2 then set drv_want = drv_want | 1 end
