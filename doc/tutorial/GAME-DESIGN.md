@@ -140,7 +140,7 @@ repository has only the final state.
 | 14 | Music | an Arkos Tracker 2 song played during the game, an AY sound effects table and a rule that plays one effect | `zx128/game_data/music/`, `zx128/game_data/patches/game_config/zx128.gdata` (`TRACKER*`), `zx128/game_data/flow/Music.gdata` |
 | 15 | Datasets | the screens split into two datasets: `Bedroom` and `Hallway` in dataset 0, `LivingRoom` and `Garden` in dataset 1 | `zx128/game_data/patches/map/datasets.gdata` |
 | 16 | Codesets | the games-played counter runs from codeset 0 in a memory bank: what a codeset function can and cannot do | `game_src/codeset_0/stats.c`, its `GAME_FUNCTION ... CODESET=0` line |
-| 17 | Porting to the CPC | building for the Amstrad CPC 464 with `make build target_game=games/tutorial PLATFORM=cpc464`; the `cpc464/` subtree; the CPC video mode and colours: the palette datagen picks loses the red of the walls, so the game gives its own (`CPC_PALETTE`) | `cpc464/game_data/patches/game_config/cpc464.gdata` |
+| 17 | Porting to the CPC | building for the Amstrad CPC 464 with `make build target_game=games/tutorial PLATFORM=cpc464`; the `cpc464/` subtree; the CPC video mode and colours: the palette datagen picks loses the bright yellow of the lives, so the game gives its own (`CPC_PALETTE`) | `cpc464/game_data/patches/game_config/cpc464.gdata` |
 
 ## Decisions
 

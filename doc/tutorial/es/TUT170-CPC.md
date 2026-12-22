@@ -218,7 +218,8 @@ Primero sale el menú, después la intro, y después de ellos el juego:
 ![El juego en el CPC, con la paleta de datagen](../img/170-cpc-auto-palette.png)
 
 ¡Funciona!  El mismo juego, con los mismos gráficos... pero algo falla con
-los colores: las paredes de ladrillo rojo son grises.
+los colores: las vidas de Marcos, amarillo brillante en el Spectrum, son
+blancas.
 
 ## La paleta
 
@@ -239,20 +240,23 @@ elegido en un comentario en `build/generated/features.h`, en el directorio
 de RAGE1:
 
 ```
-// CPC_MODE 1 palette: firmware colours 0,13,26,12
+// CPC_MODE 1 palette: firmware colours 0,13,3,26
 ```
 
 Los colores del firmware 0 y 13 son el negro y el blanco, de
-`DEFAULT_BG_ATTR`; el 26 es el blanco brillante, el color de los muebles, y
-el 12 es el amarillo.  ¿Y el rojo de las paredes?  datagen cuenta las
-celdas de cada BTile y sprite tal como están definidos, no cuántas veces
-aparecen en las pantallas: nuestra pared es un BTile pequeño de 2x2, solo 4
-celdas, repetido por toda la casa, así que el rojo perdió frente a los
-colores de los gráficos más grandes.
+`DEFAULT_BG_ATTR`; el 3 es el rojo, el color de las paredes, y el 26 es el
+blanco brillante, el color de los muebles.  datagen cuenta las celdas de
+cada BTile una vez por cada vez que está colocado en las pantallas: nuestra
+pared es un BTile pequeño de 2x2, solo 4 celdas, pero está colocado por
+toda la casa, así que el rojo consigue un pen.  ¿Y el amarillo de las
+vidas?  El icono de las vidas no está colocado en ninguna pantalla (el
+motor lo dibuja en la zona de las vidas), así que sus 4 celdas cuentan una
+sola vez, y el amarillo perdió frente a los colores de las paredes y los
+muebles.
 
 Un color que no está en la paleta se dibuja con el pen cuyo color es el más
-parecido.  Para nuestro rojo es el negro, así que los ladrillos se dibujan
-en negro, y solo se ven las líneas blancas entre ellos: las paredes grises.
+parecido.  Para nuestro amarillo brillante es el blanco, así que las vidas
+se dibujan en blanco.
 
 La solución es elegir la paleta nosotros mismos, con `CPC_PALETTE`: los
 colores del firmware de los pens 0 a 3.  Quiero negro para el fondo, rojo
@@ -262,10 +266,10 @@ brillante para las vidas:
 ```
 // the CPC stage: the Amstrad CPC 464 build, in mode 1 (4 colours), with the
 // 32 columns of the ZX screen in the middle of the 40 of the CPC.
-// The palette: without CPC_PALETTE datagen picks black, white, bright white
-// and yellow (the colours of most cells of the BTile and sprite graphics),
-// and the red walls come out grey; so the palette is given here: firmware
-// colours 0 (black), 3 (red), 13 (white) and 24 (bright yellow)
+// The palette: without CPC_PALETTE datagen picks black, white, red and
+// bright white (the colours of most cells of the graphics on the screens),
+// and the bright yellow lives come out white; so the palette is given here:
+// firmware colours 0 (black), 3 (red), 13 (white) and 24 (bright yellow)
 PATCH_GAME_CONFIG
 	CPC_MODE		1
 	CPC_SCREEN_POSITION	LEFT=4
@@ -283,7 +287,7 @@ celdas donde no se dibuja nada, así que es el negro de nuestro
 
 ![El juego en el CPC, con su propia paleta](../img/170-cpc-bedroom.png)
 
-Ahora las paredes vuelven a ser rojas.  Pero nada es gratis: con solo 4
+Ahora las vidas vuelven a ser amarillas.  Pero nada es gratis: con solo 4
 pens, el blanco brillante ha desaparecido, y los muebles se dibujan en
 blanco, el color más parecido.  Elegir la paleta de un juego en modo 1
 siempre es elegir a qué colores renunciar (el modo 0, más abajo, tiene 16

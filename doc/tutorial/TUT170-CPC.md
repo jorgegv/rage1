@@ -213,7 +213,7 @@ First comes the menu, then the intro, and after them the game:
 ![The game on the CPC, with datagen's palette](img/170-cpc-auto-palette.png)
 
 It works!  The same game, with the same graphics... but something is wrong
-with the colours: the red brick walls are grey.
+with the colours: Marcos's lives, bright yellow on the Spectrum, are white.
 
 ## The palette
 
@@ -232,19 +232,21 @@ the BTiles and sprites.  datagen writes the palette it chose in a comment
 in `build/generated/features.h`, in the RAGE1 directory:
 
 ```
-// CPC_MODE 1 palette: firmware colours 0,13,26,12
+// CPC_MODE 1 palette: firmware colours 0,13,3,26
 ```
 
 Firmware colours 0 and 13 are black and white, from `DEFAULT_BG_ATTR`;
-26 is bright white, the colour of the furniture, and 12 is yellow.  And
-the red of the walls?  datagen counts the cells of each BTile and sprite as
-they are defined, not how many times they appear on the screens: our wall
-is a small 2x2 BTile, only 4 cells, repeated all over the house, so red
-lost against the colours of the bigger graphics.
+3 is red, the colour of the walls, and 26 is bright white, the colour of
+the furniture.  datagen counts the cells of each BTile once for each time
+it is placed on the screens: our wall is a small 2x2 BTile, only 4 cells,
+but it is placed all over the house, so red gets a pen.  And the yellow of
+the lives?  The life icon is not placed on any screen (the engine draws it
+in the lives area), so its 4 cells count only once, and yellow lost
+against the colours of the walls and the furniture.
 
 A colour that is not in the palette is drawn in the pen whose colour is
-nearest to it.  For our red that is black, so the bricks are drawn in
-black, and only the white lines between them show: the grey walls.
+nearest to it.  For our bright yellow that is white, so the lives are
+drawn in white.
 
 The fix is to choose the palette ourselves, with `CPC_PALETTE`: the
 firmware colours of pens 0 to 3.  I want black for the background, red for
@@ -254,10 +256,10 @@ lives:
 ```
 // the CPC stage: the Amstrad CPC 464 build, in mode 1 (4 colours), with the
 // 32 columns of the ZX screen in the middle of the 40 of the CPC.
-// The palette: without CPC_PALETTE datagen picks black, white, bright white
-// and yellow (the colours of most cells of the BTile and sprite graphics),
-// and the red walls come out grey; so the palette is given here: firmware
-// colours 0 (black), 3 (red), 13 (white) and 24 (bright yellow)
+// The palette: without CPC_PALETTE datagen picks black, white, red and
+// bright white (the colours of most cells of the graphics on the screens),
+// and the bright yellow lives come out white; so the palette is given here:
+// firmware colours 0 (black), 3 (red), 13 (white) and 24 (bright yellow)
 PATCH_GAME_CONFIG
 	CPC_MODE		1
 	CPC_SCREEN_POSITION	LEFT=4
@@ -274,7 +276,7 @@ black of our `DEFAULT_BG_ATTR`.  We build and run again:
 
 ![The game on the CPC, with its own palette](img/170-cpc-bedroom.png)
 
-Now the walls are red again.  Nothing is free, though: with only 4 pens,
+Now the lives are yellow again.  Nothing is free, though: with only 4 pens,
 bright white is gone, and the furniture is drawn in white, the nearest
 colour.  Choosing the palette of a mode 1 game is always choosing which
 colours to give up (mode 0, below, has 16 colours, at a price).
