@@ -2574,7 +2574,8 @@ the keyboard).
 z88dk programs, without any RAGE1 code, that play the same effects (z88dk's
 `bit_beepfx_di` with the `BEEPFX_*` of the common `Game.gdata`) or the same
 songs and effect table through the players' own register interface
-(Arkos2 `PLY_AKG_INIT`/`PLAY`/`STOP`/`PLAYSOUNDEFFECT` with A, C, B as the
+(Arkos2 `PLY_AKG_INIT`/`PLAY`/`STOP`/`PLAYSOUNDEFFECT`, z88dk's
+`asm_smc_PLY_AKG_*` since #398, with A, C, B as the
 player documents them, `C = FX_CHANNEL`, `B = 16 - FX_VOLUME` taken from
 the variant's `TRACKER` line; Vortex2 `ay_vt2_*`), in the same order and
 for the same number of ticks as the guest, under JNEXT with the same
