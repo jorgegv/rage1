@@ -74,17 +74,17 @@ Repository: <https://github.com/jorgegv/rage1>
 - **Component**: AKG (Arkos Tracker 2 generic / "Arkos 2 Keyframed
   Generic") music + SFX player routine, used by RAGE1's ZX and CPC AY
   audio backends.
-- **Path in tree**: `engine/banked_code/audio/arkos2_player.asm` — a single
-  canonical in-tree copy (translated to z88dk `z80asm`), shared by the ZX
-  (`audio_zx_ay`) and CPC (`audio_cpc_ay`) backends via per-hardware wrapper
-  `.inc` files. No longer vendored inside the (R10-removed) cpctelera submodule.
+- **Path in tree**: none since #398: RAGE1 links the player z88dk ships in
+  its libraries (`asm_arkos_zx_smc` for the ZX, `asm_arkos_cpc_smc` for the
+  CPC, with the `ply_akg_*` C wrappers), for the ZX (`audio_zx_ay`) and CPC
+  (`audio_cpc_ay`) backends. Before #398 RAGE1 had its own copy,
+  `engine/banked_code/audio/arkos2_player.asm`.
 - **Author(s)**: Julien Névo (Targhan) — Arkos Tracker 2 team.
 - **Licence**: see the AT2 player licence (typically free for non-commercial
   use; check upstream before shipping a commercial title).
 - **URL**: <https://www.julien-nevo.com/arkostracker/>
-- **Status**: RAGE1 links the AKG player (Phase AU4/AU5): ZX 128K AY music +
-  SFX, and CPC AY via the 8255 PPI. The Spectrum branch is byte-for-byte the
-  pre-move single-file player.
+- **Status**: RAGE1 links the AKG player (Phase AU4/AU5; z88dk's since #398):
+  ZX AY music + SFX, and CPC AY via the 8255 PPI.
 
 ---
 

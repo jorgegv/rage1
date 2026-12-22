@@ -168,9 +168,9 @@ CPC_SRC			= $(CSRC) $(ASMSRC)
 # at the window (generated/banked/128/00banked_function_table.asm, first:
 # it sets the org) with the tracker songs and their table (datagen), the
 # helpers of engine/banked_code/128, the platform-neutral banked_code/common
-# sources but the ZX beeper, the CPC tracker (the Arkos2 bindings and
-# player of engine/src/audio_cpc_ay_arkos2.c, its PSG access, and the
-# Vortex2 bindings), and the AY effects of the SOUND events
+# sources but the ZX beeper, the CPC tracker (the Arkos2 bindings of
+# engine/src/audio_cpc_ay_arkos2.c with z88dk's player, #398, its PSG
+# access, and the Vortex2 bindings), and the AY effects of the SOUND events
 # (engine/src/audio_cpc_ay_sfx.c, #429).  The PSG access and the effects
 # are left out of the program, as the Arkos2 bindings: nothing there uses
 # them.  Linked on its own (--no-crt): it reaches the home data

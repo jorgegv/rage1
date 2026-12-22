@@ -137,11 +137,12 @@ config:
 	# sibling subtree at $(TARGET_GAME)/$(PLATFORM)/{game_data,game_src}/
 	# on top. Later `cp -r` wins by default, so shared files at the same
 	# relative path get shadowed. No-op when the overlay directory is
-	# absent (any game that has not opted into multi-platform yet).
-	if [ -n "$(PLATFORM)" ] && [ -d "$(TARGET_GAME)/$(PLATFORM)/game_data" ]; then \
+	# absent (any game that has not opted into multi-platform yet), or
+	# empty (#476: 'ls' lists what the '*' below matches)
+	if [ -n "$(PLATFORM)" ] && [ -n "$$(ls $(TARGET_GAME)/$(PLATFORM)/game_data 2>/dev/null)" ]; then \
 		cp -r $(TARGET_GAME)/$(PLATFORM)/game_data/* $(GAME_DATA_DIR)/ ; \
 	fi
-	if [ -n "$(PLATFORM)" ] && [ -d "$(TARGET_GAME)/$(PLATFORM)/game_src" ]; then \
+	if [ -n "$(PLATFORM)" ] && [ -n "$$(ls $(TARGET_GAME)/$(PLATFORM)/game_src 2>/dev/null)" ]; then \
 		cp -r $(TARGET_GAME)/$(PLATFORM)/game_src/* $(GAME_SRC_DIR)/ ; \
 	fi
 	$(MYMAKE) show	# shows game name and build configuration

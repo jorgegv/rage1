@@ -19,6 +19,8 @@
 #   -forced         -p cpc464 builds a PLATFORM zx48 game as if it said
 #                   PLATFORM cpc464 (#346), in CPC_MODE 1_MONO
 #   -forced-bad     -p cpc464 fails on a game with ZX_TARGET, not PLATFORM
+#   -forced-zx      -p zx48 or zx128 fails on a PLATFORM cpc464 game, whose
+#                   output was that of the CPC 464 (#478)
 #   -platform       a CPC 464 game's features.h has PLATFORM_CPC464,
 #                   PLATFORM_CPC_FLAT and INPUT_BACKEND_CPC, and no ZX
 #                   feature (#348)
@@ -94,6 +96,12 @@ my $cpc = run_ok( 'T-datagen-21-mode-1mono', game( 1, 'CPC_MODE 1_MONO' ) );
     isnt( $r->{status}, 0, 'T-datagen-21-forced-bad: -p cpc464 on a ZX_TARGET game fails' );
     like( $r->{err}, qr{-p cpc464: the game must declare its platform with PLATFORM},
         'T-datagen-21-forced-bad: message says why' );
+}
+for my $p ( 'zx48', 'zx128' ) {
+    my $r = run_datagen( game( 1 ), platform => $p );
+    isnt( $r->{status}, 0, "T-datagen-21-forced-zx: -p $p on a PLATFORM cpc464 game fails" );
+    like( $r->{err}, qr{-p \Q$p\E: the game declares PLATFORM cpc464, not a ZX platform},
+        "T-datagen-21-forced-zx: -p $p: message says why" ) or diag( $r->{err} );
 }
 {
     my %f = map { $_ => 1 } @{ features( $cpc ) };

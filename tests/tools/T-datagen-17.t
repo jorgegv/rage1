@@ -12,6 +12,9 @@
 #              DATASET whose PATCH_SCREEN sets a numeric one, are accepted
 #   -home      the 48K screens in 'home' are mapped to dataset 0 in
 #              screen_dataset_map[] without a Perl "isn't numeric" warning (#472)
+#   -48k       a 48K screen with a DATASET other than a number or 'home'
+#              (HOME) fails with the screen, its file and line; it was
+#              mapped to dataset 0 with only a Perl warning (#475)
 
 use strict;
 use warnings;
@@ -53,6 +56,13 @@ for my $dataset ( '', 'home' ) {
     isnt( $res->{status}, 0, "T-datagen-17: $what: datagen fails" );
     like( $res->{err}, qr/^SCREEN: \S*\Q$MAP\E, line 1: screen 'Main' has no numeric DATASET \('home'\)/m,
         "T-datagen-17: $what: the message names the screen, file and line" ) or diag( $res->{err} );
+}
+
+for my $dataset ( 'HOME', 'foo' ) {
+    my $res = run_screen( 0, $dataset );
+    isnt( $res->{status}, 0, "T-datagen-17-48k: 48K screen with DATASET $dataset: datagen fails" );
+    like( $res->{err}, qr/^SCREEN: \S*\Q$MAP\E, line 1: screen 'Main' has DATASET '\Q$dataset\E': DATASET must be a number or 'home'/m,
+        "T-datagen-17-48k: 48K screen with DATASET $dataset: the message names the screen, file and line" ) or diag( $res->{err} );
 }
 
 done_testing();

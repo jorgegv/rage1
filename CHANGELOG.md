@@ -8,6 +8,12 @@
   include 2.5's `crt/newlib/clib_*.inc`, and 2.5's `z88dk-zx0` writes ZX0
   v2 data, which the engine and the tape loader decompress with 2.5's
   decoder. Earlier Z88DK versions no longer build RAGE1.
+- The Arkos Tracker 2 player now comes from Z88DK's libraries, on the ZX
+  and on the CPC (#398); RAGE1's own copy of the player was removed. Songs
+  and sound effects play as before, with two differences inside the player:
+  it includes a newer Arkos fix for effect blocks given by relative address,
+  and on the CPC the sound effects no longer set bit 6 of the PSG's R7 (the
+  direction of the PSG port, the CPC keyboard input).
 
 ### Renames
 

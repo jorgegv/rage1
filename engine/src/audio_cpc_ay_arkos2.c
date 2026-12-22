@@ -14,9 +14,8 @@
 //
 // This is the CPC counterpart of engine/banked_code/audio/audio_zx_ay_arkos2.c.
 // The tracker_specific_* bodies are BYTE-FOR-BYTE the same ply_akg_* calls as
-// the ZX path — the only platform difference is the PSG-output hardware, which
-// is selected by the CPC player wrapper (audio_cpc_ay_arkos2_player_asm.inc ->
-// PLY_AKG_HARDWARE_CPC) and lives entirely in the shared player asm.
+// the ZX path — the only platform difference is the PSG-output hardware: the
+// player is z88dk's CPC one (#398), linked from its library.
 //
 // On ZX (128K) the generic tracker_* orchestration layer lives in the banked
 // translation unit engine/banked_code/audio/audio_zx_ay.c. On CPC-flat there is
@@ -159,8 +158,8 @@ void tracker_do_periodic_tasks( void ) {
 
 ////////////////////////////////////////////////////////////////////////////////
 // Arkos2 tracker_specific_* bindings — IDENTICAL ply_akg_* calls to the ZX
-// path (engine/banked_code/audio/audio_zx_ay_arkos2.c). The platform-specific
-// player asm (CPC variant) provides these symbols.
+// path (engine/banked_code/audio/audio_zx_ay_arkos2.c). z88dk's CPC player
+// and its C wrappers (rage1/arkos2.h) provide these symbols.
 ////////////////////////////////////////////////////////////////////////////////
 
 // The PSG writes below run in main context, but the 50 Hz ISR writes the PSG
@@ -210,7 +209,6 @@ void tracker_specific_do_periodic_tasks( void ) {
     // runs with interrupts disabled.  PSG_EI() puts them back: by the nesting
     // level on cpc-flat; with a plain ei on cpc-banked, where the only
     // caller, the 50 Hz tick (through its trampoline), has them enabled.
-    // The player itself is left as it is (#398 replaces it with z88dk's).
     PSG_DI();
     ply_akg_play();
     PSG_EI();
@@ -256,22 +254,6 @@ void tracker_specific_play_fx( uint8_t effect_id ) {
 }
 
 #endif // BUILD_FEATURE_AUDIO_SFX_TRACKER
-
-////////////////////////////////////////////////////////////////////////////////
-// Include the asm player (CPC variant). The wrapper sets PLY_AKG_HARDWARE_CPC
-// and pulls in the shared C stubs + the shared player asm. Gated the same way
-// as the ZX path (BUILD_FEATURE_AUDIO_SFX_TRACKER guards the stubs that expose
-// the sound-effect entry points); on a music-only CPC build the stubs/player
-// are still required, so the include is OUTSIDE the SFX guard (unlike the ZX
-// file, whose 128K banking layout placed it inside). The player asm has no SFX
-// dependency at assembly time.
-////////////////////////////////////////////////////////////////////////////////
-
-void cpc_arkos2_wrapper( void ) __naked {
-__asm
-    include "engine/banked_code/audio/audio_cpc_ay_arkos2_player_asm.inc"
-__endasm;
-}
 
 #endif // BUILD_FEATURE_AUDIO_MUSIC_ARKOS2
 
