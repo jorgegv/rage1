@@ -72,7 +72,7 @@ Mientras se juega, el motor lanza un evento cada vez que pasa algo:
 pompa elimina a un fantasma o a una abeja, `E_HERO_DIED` cuando Marcos
 pierde una vida, y `E_ITEM_WAS_GRABBED` cuando recoge un juguete.
 Reaccionamos a ellos con reglas de eventos, para la pantalla especial
-`__EVENTS__`, como la llamada de la madre del [capítulo
+`__EVENTS__`, como la llamada del padre del [capítulo
 11](TUT110-FUNCTIONS.md).  Estas son las reglas nuevas de este capítulo, y
 las puse en `game_data/flow/Events.gdata`, después de esa:
 
@@ -112,7 +112,7 @@ de las demás:
 - No necesitan `WHEN`: solo se comprueban cuando ha ocurrido un evento,
   así que el resto del tiempo no cuestan nada.
 
-La llamada de la madre es para cualquier evento; cada una de estas reglas
+La llamada del padre es para cualquier evento; cada una de estas reglas
 es para uno: el `CHECK GAME_EVENT_HAPPENED` dice para qué evento es la
 regla, y `PLAY_SOUND` toca el sonido.
 

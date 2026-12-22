@@ -12,7 +12,7 @@ screen test), so the files the tutorial quotes are always files that build.
 ## Story
 
 Marcos is a little boy who has left his toys all over the house.  It is
-bedtime, and his mother has told him that he cannot go to bed until his
+bedtime, and his father has told him that he cannot go to bed until his
 toys are back in his room.  But the house is not a quiet place at night:
 ghosts float along the hallway and the living room, and bees buzz around
 the garden.  Marcos has a toy gun that shoots soap bubbles, which the ghosts
@@ -100,7 +100,7 @@ Elements:
   in the box between the lives and the inventory).  Two rules use them:
   coming into the bedroom with the three toys at once gives an extra life
   and a message, once per game (a user flag); and the first game event
-  after the first minute of the game (game time) shows his mother's call
+  after the first minute of the game (game time) shows his father's call
   to hurry up.
 - Sound: beeper effects for the game events and for leaving a toy; on 128K,
   AY music and an AY effect.

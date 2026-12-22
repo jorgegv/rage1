@@ -252,7 +252,7 @@ gfx_print_ctx_t message_ctx = GFX_PRINT_CTX_INIT( message_box, DEFAULT_BG_ATTR )
 // the two lines of each message, 12 characters at most (13 with the 0
 // that ends a string)
 char messages[][ 2 ][ 13 ] = {
-   { "MUM: IT'S", "LATE! HURRY!" },
+   { "DAD: IT'S", "LATE! HURRY!" },
    { "ALL AT ONCE!", "EXTRA LIFE" },
 };
 
@@ -330,14 +330,14 @@ The "Rule design" section of [DATAGEN.md](../DATAGEN.md) lists
 ## Things that happen with time
 
 Our second custom rule is driven by time: after the first minute of the
-game, Marcos's mother calls him to hurry up.  RAGE1 has no timers that we
+game, Marcos's father calls him to hurry up.  RAGE1 has no timers that we
 could set to call a function some seconds later.  What it has is the
 **game time**: the seconds since the game started, which the rules can
 check with `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN` and
 `GAME_TIME_LESS_THAN`.  So a timed event is a rule that checks the game
 time.
 
-But which screen does the rule belong to?  The mother's call can happen in
+But which screen does the rule belong to?  The father's call can happen in
 any of them, and the rules of a screen are only checked while Marcos is in
 it: we would need the same rule in the flow file of each of the four
 screens.  Instead, I used the other kind of rule that we saw at the end of
@@ -351,7 +351,7 @@ the rest of the time.  So one rule is enough.  It goes in a new file,
 ```
 // the first game event after the first minute of the game (Marcos shoots,
 // a bubble kills an enemy, Marcos picks up a toy or loses a life): his
-// mother calls him (user flag 0x01: only once)
+// father calls him (user flag 0x01: only once)
 BEGIN_RULE
 	SCREEN	__EVENTS__
 	CHECK	GAME_TIME_MORE_THAN 60
@@ -381,7 +381,7 @@ Some decisions I made here:
 
 There is one more way to run our code: a `USER_GAME_LOOP` function, which
 the engine calls once in every iteration of the game loop.  With it, the
-mother's call could come exactly when the first minute is over, and not at
+father's call could come exactly when the first minute is over, and not at
 the next event:
 
 ```

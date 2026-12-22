@@ -260,7 +260,7 @@ gfx_print_ctx_t message_ctx = GFX_PRINT_CTX_INIT( message_box, DEFAULT_BG_ATTR )
 // the two lines of each message, 12 characters at most (13 with the 0
 // that ends a string)
 char messages[][ 2 ][ 13 ] = {
-   { "MUM: IT'S", "LATE! HURRY!" },
+   { "DAD: IT'S", "LATE! HURRY!" },
    { "ALL AT ONCE!", "EXTRA LIFE" },
 };
 
@@ -341,14 +341,14 @@ La sección "Rule design" de [DATAGEN.md](../../DATAGEN.md) incluye
 ## Cosas que pasan con el tiempo
 
 Nuestra segunda regla personalizada depende del tiempo: pasado el primer
-minuto de partida, la madre de Marcos le llama para que se dé prisa.
+minuto de partida, el padre de Marcos le llama para que se dé prisa.
 RAGE1 no tiene temporizadores que podamos programar para llamar a una
 función unos segundos después.  Lo que tiene es el **tiempo de juego**: los
 segundos desde que empezó la partida, que las reglas pueden comprobar con
 `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN` y `GAME_TIME_LESS_THAN`.  Así que
 un evento temporizado es una regla que comprueba el tiempo de juego.
 
-Pero ¿a qué pantalla pertenece la regla?  La llamada de la madre puede
+Pero ¿a qué pantalla pertenece la regla?  La llamada del padre puede
 ocurrir en cualquiera de ellas, y las reglas de una pantalla solo se
 comprueban mientras Marcos está en ella: necesitaríamos la misma regla en
 el fichero de flow de cada una de las cuatro pantallas.  En su lugar, usé
@@ -363,7 +363,7 @@ regla.  Va en un fichero nuevo, `game_data/flow/Events.gdata`:
 ```
 // the first game event after the first minute of the game (Marcos shoots,
 // a bubble kills an enemy, Marcos picks up a toy or loses a life): his
-// mother calls him (user flag 0x01: only once)
+// father calls him (user flag 0x01: only once)
 BEGIN_RULE
 	SCREEN	__EVENTS__
 	CHECK	GAME_TIME_MORE_THAN 60
@@ -396,7 +396,7 @@ Algunas decisiones que tomé aquí:
 
 Hay una forma más de ejecutar nuestro código: una función
 `USER_GAME_LOOP`, a la que el motor llama una vez en cada iteración del
-bucle del juego.  Con ella, la llamada de la madre podría llegar justo al
+bucle del juego.  Con ella, la llamada del padre podría llegar justo al
 acabar el primer minuto, y no en el siguiente evento:
 
 ```

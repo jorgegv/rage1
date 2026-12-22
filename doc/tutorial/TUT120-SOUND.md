@@ -69,7 +69,7 @@ While the game runs, the engine raises an event each time something
 happens: `E_BULLET_WAS_SHOT` when Marcos shoots, `E_ENEMY_WAS_HIT` when a
 bubble kills a ghost or a bee, `E_HERO_DIED` when Marcos loses a life, and
 `E_ITEM_WAS_GRABBED` when he picks up a toy.  We react to them with event
-rules, for the special screen `__EVENTS__`, as the mother's call of
+rules, for the special screen `__EVENTS__`, as the father's call of
 [chapter 11](TUT110-FUNCTIONS.md).  These are the new rules of this
 chapter, and I put them in `game_data/flow/Events.gdata`, after that one:
 
@@ -108,7 +108,7 @@ As we saw in chapter 11, event rules are a bit different from the others:
 - They need no `WHEN`: they are checked only when an event has happened,
   so they cost nothing the rest of the time.
 
-The mother's call is for any event; each of these rules is for one:
+The father's call is for any event; each of these rules is for one:
 the `CHECK GAME_EVENT_HAPPENED` says which event the rule is for, and
 `PLAY_SOUND` plays the sound.
 

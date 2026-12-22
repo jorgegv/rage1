@@ -30,7 +30,7 @@ gfx_print_ctx_t message_ctx = GFX_PRINT_CTX_INIT( message_box, DEFAULT_BG_ATTR )
 // the two lines of each message, 12 characters at most (13 with the 0
 // that ends a string)
 char messages[][ 2 ][ 13 ] = {
-   { "MUM: IT'S", "LATE! HURRY!" },
+   { "DAD: IT'S", "LATE! HURRY!" },
    { "ALL AT ONCE!", "EXTRA LIFE" },
 };
 
