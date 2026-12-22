@@ -26,6 +26,8 @@
 #    --auto-hotzone-bgcolor is a colour the gap is not;
 #  - the defaults the usage text shows for --auto-hotzone-width,
 #    --hotzone-color and --tileset-cache-file are the ones used (#493);
+#  - --coalesce-tiny-btiles names its BTILEs with valid characters only, even
+#    when the map file name has others (#494);
 #  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
 #    #272): a MAPDEF title=a=b gives TITLE "a=b", and a GAME_CONFIG
 #    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b.
@@ -284,6 +286,23 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     $res = mapgen( $dir, @STD, '--update-tileset-cache', 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, 'default --tileset-cache-file: exit 0' ) or diag( $res->{'all'} );
     ok( $cache ne '' && -s "$dir/$cache", "default --tileset-cache-file: $cache written, as the usage says" );
+}
+
+######## --coalesce-tiny-btiles on a map whose file name has a hyphen (#494)
+
+# a 3x2 block of 1x1 wall cells is coalesced into one synthetic BTILE, named
+# after the map: its name must be one datagen accepts (NAME\s+(\w+), as
+# lib/RAGE/Datagen/Parser.pm reads it), and the screen must place it by it
+{
+    my $dir = new_dir();
+    draw_map( "$dir/my-map.v2.png", 64, 48, map { my $r = $_; map { [ $r, $_, @WALL ] } 2 .. 4 } 1 .. 2 );
+    my $res = mapgen( $dir, @STD, '--coalesce-tiny-btiles', 'tiles.png', 'my-map.v2.png' );
+    is( $res->{'status'}, 0, 'coalesce, hyphenated map name: exit 0' ) or diag( $res->{'all'} );
+    like( $res->{'out'}, qr/^-- 6 tiny BTILEs coalesced into 1 synthethic BTILEs$/m, 'coalesce, hyphenated map name: 6 cells into 1 BTILE' );
+    my ( $name ) = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*OBSTACLE\s+NAME=\S+\s+BTILE=(synth_\S+)\s+ROW=1 COL=2\b/m;
+    is( $name, 'synth_my_map_v2_00001', 'coalesce, hyphenated map name: the screen places synth_my_map_v2_00001' );
+    my $btile = gdata( $dir, "btiles/auto_" . ( $name // '' ) . ".gdata" );
+    like( $btile, qr/^\s*NAME\s+(\w+)$/m, 'coalesce, hyphenated map name: a BTILE NAME datagen accepts' );
 }
 
 ######## KEY=VALUE values containing '='

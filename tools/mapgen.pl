@@ -1091,8 +1091,9 @@ if ( $coalesce_tiny_btiles ) {
                         $btile_data->[ $r ][ $c ] = $all_btiles[ $i2 ]{'cell_data'}[0][0];
                     }
                 }
-                # create a unique name
-                my $unique_name = sprintf( "synth_%s_%05d", basename( $map_png_file, '.png', '.PNG' ), $synthetic_btile_id++ );
+                # create a unique name; only [A-Za-z0-9_] are valid in a BTILE name
+                ( my $map_name = basename( $map_png_file, '.png', '.PNG' ) ) =~ s/[^A-Za-z0-9_]/_/g;
+                my $unique_name = sprintf( "synth_%s_%05d", $map_name, $synthetic_btile_id++ );
                 my $synthetic_btile = {
                     name		=> $unique_name,
                     default_type	=> 'obstacle',
