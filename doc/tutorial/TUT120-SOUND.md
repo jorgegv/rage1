@@ -182,7 +182,7 @@ game that names one does not build: the CPC build of a rule with
 `PLAY_SOUND BEEPFX_DROP_1` stops with an error like this one:
 
 ```
-build/generated/game_data.c:1283: error 20: Undefined identifier 'BEEPFX_DROP_1'
+build/generated/game_data.c:1300: error 20: Undefined identifier 'BEEPFX_DROP_1'
 ```
 
 The `SOUND_<EVENT>` names, instead, exist on every machine: on the CPC the
