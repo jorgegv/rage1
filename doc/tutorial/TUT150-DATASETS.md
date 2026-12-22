@@ -113,19 +113,19 @@ measured and compressed:
 ```
 Compiling DATASET build/generated/datasets/dataset_0.bin ...
 Compiling DATASET build/generated/datasets/dataset_1.bin ...
--- dataset_0.bin uncompressed size: 1974 bytes
+-- dataset_0.bin uncompressed size: 1948 bytes
 Compressing DATASET build/generated/datasets/dataset_0.bin ...
--- dataset_0.zx0 compressed size: 1135 bytes
--- dataset_1.bin uncompressed size: 2051 bytes
+-- dataset_0.zx0 compressed size: 1118 bytes
+-- dataset_1.bin uncompressed size: 2025 bytes
 Compressing DATASET build/generated/datasets/dataset_1.bin ...
--- dataset_1.zx0 compressed size: 895 bytes
+-- dataset_1.zx0 compressed size: 873 bytes
 ```
 
 and, a bit later, where everything went:
 
 ```
 Bank layout:
-  Bank 1: DS-0(1135b) - DS-1(895b) - TOTAL: 2030 bytes
+  Bank 1: DS-0(1118b) - DS-1(873b) - TOTAL: 1991 bytes
   Bank 3: TOTAL: 0 bytes
   Bank 4: RAGE1_RESERVED(10093b) - TOTAL: 10093 bytes
   Bank 6: CS-0(20b) - TOTAL: 20 bytes
@@ -150,14 +150,14 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   heap          $7af6  $7fff   1290
   intstk        $8000  $8183    388
   startup       $8184  $8566    995
-  data          $8567  $969d   4406
-  bss           $969d  $9abc   1055
-  code          $9abc  $ccad  12785
-  smc           $ccae  $cf62    692
+  data          $8567  $96b5   4430
+  bss           $96b5  $9ad4   1055
+  code          $9ad4  $ccc5  12785
+  smc           $ccc6  $cf7a    692
   jspdata       $e840  $ffff   6080
 
-  TOTAL                       42787
-  FREE                         6365
+  TOTAL                       42811
+  FREE                         6341
 
 BANK 4 [RAGE1 code/dataset]
 
@@ -170,13 +170,13 @@ BANK 4 [RAGE1 code/dataset]
 BANK 1 [codeset/dataset]
 
   DATASET              SIZE   CSIZE
-  dataset_0            1974    1135
-  dataset_1            2051     895
+  dataset_0            1948    1118
+  dataset_1            2025     873
 
   Max. allowed dataset size: 8182
 
-  TOTAL                        2030
-  FREE                        14354
+  TOTAL                        1991
+  FREE                        14393
 
 BANK 6 [codeset/dataset]
 
@@ -189,7 +189,7 @@ BANK 6 [codeset/dataset]
 
 Compare the main program with the 48K build of the same game: its `data`
 section (the initialised data, where `datagen` puts the game data) is
-4,406 bytes here, and 7,879 bytes on the 48K, where it also holds the
+4,430 bytes here, and 7,873 bytes on the 48K, where it also holds the
 screens.  On the 128K they have moved to bank 1.
 
 The line to look at is `databuf`: the buffer where the datasets are
@@ -206,23 +206,23 @@ stops with
 ** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes
 ```
 
-Now compare with a single dataset.  Chapter 13 showed one, 3690 bytes
-(1730 compressed), but that was before the music: since [chapter
+Now compare with a single dataset.  Chapter 13 showed one, 3660 bytes
+(1708 compressed), but that was before the music: since [chapter
 14](TUT140-MUSIC128.md) the garden also has a rule that plays a sound
 effect, and that rule goes in the garden's dataset.  So, to compare like
 with like, I built the finished game again with all four screens in
 dataset 0.  The build said:
 
 ```
--- dataset_0.bin uncompressed size: 3703 bytes
+-- dataset_0.bin uncompressed size: 3673 bytes
 Compressing DATASET build/generated/datasets/dataset_0.bin ...
--- dataset_0.zx0 compressed size: 1739 bytes
+-- dataset_0.zx0 compressed size: 1718 bytes
 ```
 
 Two things stand out:
 
-- The two datasets together (1974 + 2051 = 4025 bytes, 2030 compressed)
-  are *bigger* than the single one (3703 bytes, 1739 compressed).  This is
+- The two datasets together (1948 + 2025 = 3973 bytes, 1991 compressed)
+  are *bigger* than the single one (3673 bytes, 1718 compressed).  This is
   the price of splitting: the walls, the floor and the ghost are used by
   screens of both datasets, so each dataset has its own copy.
 

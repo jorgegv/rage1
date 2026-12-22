@@ -139,7 +139,7 @@ El build termina con estas líneas:
 
 ```
 Checking the link map against the cpc-flat memory map (code from 0x0100)...
-  OK: program $0100-$9332, image to $885A, 7552 bytes free (load_limit $A6FC; bss up to $B0B3; stack $0100 down, 192 bytes kept)
+  OK: program $0100-$932C, image to $8854, 7558 bytes free (load_limit $A6FC; bss up to $B0B3; stack $0100 down, 192 bytes kept)
 Build completed SUCCESSFULLY (cpc-flat)
 ```
 
