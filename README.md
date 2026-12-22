@@ -40,6 +40,9 @@ built around it in the [GitHub RAGE1 Discussions forum](https://github.com/jorge
   ├── rage1
   └── z88dk
   ```
+* Alternatively, set the `Z88DK` environment variable to your Z88DK
+  directory before `source env.sh`: `env.sh` then uses it instead of the
+  `z88dk` directory next to the repo (useful from a git worktree)
 * Move to the RAGE1 directory and execute the following to compile and run the demo game with JNext
 (`make run-fuse` runs it in FUSE, the Unix Spectrum Emulator):
   ```

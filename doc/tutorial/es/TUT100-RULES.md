@@ -79,7 +79,7 @@ Estas son las líneas de la pelota:
 	HOTZONE		NAME=BallPlace	X=120 Y=24 PIX_WIDTH=16 PIX_HEIGHT=24 ACTIVE=1
 ```
 
-- El contorno, `BallPlace`, es una `DECORATION` (un decorado): Marcos
+- El contorno, `BallPlace`, es una `DECORATION`: Marcos
   puede pasar por encima.  Se muestra al principio (`ACTIVE=1`).
 - El juguete en su sitio, `BallInPlace`, es un `OBSTACLE` en la misma
   posición: una vez que está ahí, Marcos no puede atravesarlo.  Usa el

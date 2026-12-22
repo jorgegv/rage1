@@ -211,7 +211,7 @@ cabe, el build se para con
 ```
 
 Ahora compara con un único dataset.  El capítulo 13 mostraba uno, de 3660
-bytes (1708 comprimido), pero eso era antes de la música: desde el
+bytes (1708 comprimidos), pero eso era antes de la música: desde el
 [capítulo 14](TUT140-MUSIC128.md) el jardín también tiene una regla que
 toca un efecto de sonido, y esa regla va en el dataset del jardín.  Así
 que, para comparar lo mismo con lo mismo, volví a compilar el juego
