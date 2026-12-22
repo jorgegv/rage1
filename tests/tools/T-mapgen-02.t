@@ -28,6 +28,8 @@
 #    --hotzone-color and --tileset-cache-file are the ones used (#493);
 #  - --coalesce-tiny-btiles names its BTILEs with valid characters only, even
 #    when the map file name has others (#494);
+#  - a "-- Screen (r,c): matched" line for each screen that has BTILEs, whole
+#    or only 1x1 cells, and none for an empty screen (#495);
 #  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
 #    #272): a MAPDEF title=a=b gives TITLE "a=b", and a GAME_CONFIG
 #    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b.
@@ -303,6 +305,22 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     is( $name, 'synth_my_map_v2_00001', 'coalesce, hyphenated map name: the screen places synth_my_map_v2_00001' );
     my $btile = gdata( $dir, "btiles/auto_" . ( $name // '' ) . ".gdata" );
     like( $btile, qr/^\s*NAME\s+(\w+)$/m, 'coalesce, hyphenated map name: a BTILE NAME datagen accepts' );
+}
+
+######## a per-screen matched line for every screen with BTILEs, even 1x1 only (#495)
+
+# three screens side by side: a whole wall_4x2 on the first, three separate
+# 1x1 wall cells on the second, nothing on the third
+{
+    my $dir = new_dir();
+    draw_map( "$dir/map.png", 192, 48, [ 1, 1, 0, 0, 4, 2 ], [ 1, 9, @WALL ], [ 3, 11, @WALL ], [ 4, 13, @WALL ] );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'per-screen lines: exit 0' ) or diag( $res->{'all'} );
+    my @lines = $res->{'out'} =~ /^(-- Screen \(\d+,\d+\): matched .*)$/mg;
+    is_deeply( \@lines, [ '-- Screen (0,0): matched 1 BTILEs, 0 tiny 1x1 BTILEs', '-- Screen (0,1): matched 0 BTILEs, 3 tiny 1x1 BTILEs' ],
+        'per-screen lines: one for the whole BTILE screen and one for the 1x1-only screen, none for the empty one' );
+    ok( -f "$dir/gd/map/AutoScreen_000_001.gdata" && !-e "$dir/gd/map/AutoScreen_000_002.gdata",
+        'per-screen lines: the screens with a line are the screens generated' );
 }
 
 ######## KEY=VALUE values containing '='

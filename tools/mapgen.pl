@@ -1179,13 +1179,14 @@ if ( $coalesce_tiny_btiles ) {
 
 }	# end (if $coalesce_tiny_btiles)
 
-# check btile count for all screens and report BTILE count for those with some identified
+# check btile count for all screens and report BTILE count for those with some
+# identified, whole or 1x1 (these are the screens that will be generated)
 my $screens_with_too_many_btiles = 0;
 foreach my $r ( 0 .. ( $map_screen_rows - 1 ) ) {
     foreach my $c ( 0 .. ( $map_screen_cols - 1 ) ) {
         my $btile_count = $btile_count_by_screen[ $r ][ $c ];
         my $tiny_btile_count = $tiny_btile_count_by_screen[ $r ][ $c ];
-        if ( $btile_count ) {
+        if ( $btile_count or $tiny_btile_count ) {
             if ( $btile_count > 255 ) {
                 warn sprintf( "** WARNING: Screen (%d,%d): matched %d BTILEs (more than 255)\n",
                     $r, $c, $btile_count );
