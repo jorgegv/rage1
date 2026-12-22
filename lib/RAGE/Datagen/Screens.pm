@@ -23,7 +23,8 @@ package RAGE::Datagen::Screens;
 ## RAGE::Datagen::BuildFeatures.
 ## Behaviour (and emitted bytes) is unchanged.
 ##
-## Exported: validate_screen, compile_screen (parse-time), generate_screens,
+## Exported: validate_screen, compile_screen, compile_screen_animated_btiles
+## (parse-time), generate_screens,
 ## generate_map, generate_global_screen_data (emit-time).  compile_screen_data
 ## and generate_screen are internal helpers (called only from this module).
 ##
@@ -37,7 +38,7 @@ use RAGE::Datagen::BuildFeatures qw( add_build_feature is_build_feature_enabled 
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
-    validate_screen compile_screen
+    validate_screen compile_screen compile_screen_animated_btiles
     generate_screens generate_map generate_global_screen_data
 );
 
@@ -109,8 +110,15 @@ sub compile_screen {
         }
     }
 
-    # check if animated btiles are used, ensure all have the needed
-    # paremeters and add build feature
+    compile_screen_animated_btiles( $ctx, $screen );
+}
+
+# check if animated btiles are used, ensure all have the needed
+# paremeters and add build feature; also run at the END_SCREEN of a
+# PATCH_SCREEN, for the btiles it adds (#503)
+sub compile_screen_animated_btiles {
+    my $ctx = shift;
+    my $screen = shift;
     foreach my $btile ( @{$screen->{'btiles'} } ) {
         if ( defined( $btile->{'animation_delay'} ) or
             defined( $btile->{'sequence_delay'} ) or
@@ -129,7 +137,6 @@ sub compile_screen {
             $btile->{'is_animated'} = 0;
         }
     }
-
 }
 
 # SCREEN_DATA and DEFINE compilation

@@ -68,4 +68,57 @@ isnt( $r->{status}, 0, 'T-datagen-06-undefined: datagen fails' );
 like( $r->{err}, qr{PATCH_SCREEN: build/game_data/patches/map/P\.gdata, line 2: 'Nope' is not the name of an existing screen},
     'T-datagen-06-undefined: message names the screen, file and line' );
 
+# #503: an animated btile added by a PATCH_SCREEN animates like one written
+# in the screen's own block: same output as the inline reference, with its
+# animated_btile_s record and the ANIMATED_BTILES feature (before #503 the
+# patch path never set it up, and datagen wrote it as a static btile)
+my $animline = 'DECORATION NAME=Anim BTILE=Block ROW=12 COL=12 ANIMATION_DELAY=2 SEQUENCE_DELAY=2 SEQUENCE=Still';
+sub anim_game {
+    my $t = three_screens();
+    add_lines( $t, 'btiles/Block.gdata', 'END_BTILE', 'SEQUENCE NAME=Still FRAMES=0' );
+    return $t;
+}
+$t = anim_game();
+write_file( $t, 'patches/map/P.gdata', "PATCH_SCREEN NAME=Other\n\t$animline\nEND_SCREEN\n" );
+my $apatched = run_ok( 'T-datagen-06-anim-patched', $t );
+$t = anim_game();
+add_lines( $t, 'map/Other.gdata', 'END_SCREEN', $animline );
+my $ainline = run_ok( 'T-datagen-06-anim-inline', $t );
+$diff = gen_diff( $ainline->{gen}, $apatched->{gen} );
+ok( !defined( $diff ), 'T-datagen-06-anim: patched animated btile output equals the inline reference' ) or diag( $diff );
+$c = slurp( "$apatched->{gen}/game_data.c" );
+like( $c, qr/^struct animated_btile_s screen_Other_animated_btiles\[ 1 \] = \{\n\t\{ \.btile_id = \d+, \.btile_pos_id = 1, /m,
+    'T-datagen-06-anim: the patched btile (number 1 of Other) has an animated_btile_s record' );
+like( slurp( "$apatched->{gen}/features.h" ), qr/^#define BUILD_FEATURE_ANIMATED_BTILES$/m, 'T-datagen-06-anim: ANIMATED_BTILES is enabled' );
+
+# #503: a patched animated btile without all of SEQUENCE, ANIMATION_DELAY and
+# SEQUENCE_DELAY fails as in the screen's own block
+$t = anim_game();
+write_file( $t, 'patches/map/P.gdata', "PATCH_SCREEN NAME=Other\n\tDECORATION NAME=Anim BTILE=Block ROW=12 COL=12 ANIMATION_DELAY=2\nEND_SCREEN\n" );
+$r = run_datagen( $t );
+isnt( $r->{status}, 0, 'T-datagen-06-anim-incomplete: datagen fails' );
+like( $r->{err}, qr/Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY/, 'T-datagen-06-anim-incomplete: message' );
+
+# #503 + #501: the 8-bit btile_pos_id limit covers patched btiles; Other has
+# Deco (btile 0), the patch adds 255 more and the animated one is number 256;
+# with 254 more it is number 255 and builds
+for my $case ( [ 255, 1 ], [ 254, 0 ] ) {
+    my ( $n, $fails ) = @$case;
+    $t = anim_game();
+    write_file( $t, 'patches/map/P.gdata', join( '', "PATCH_SCREEN NAME=Other\n",
+        map( { sprintf( "\tDECORATION NAME=F%d BTILE=Block ROW=%d COL=%d\n", $_, 8 + int( $_ / 30 ), 1 + $_ % 30 ) } 0 .. $n - 1 ),
+        "\tDECORATION NAME=Anim BTILE=Block ROW=20 COL=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=2 SEQUENCE=Still\n",
+        "\tDECORATION NAME=Last BTILE=Block ROW=20 COL=2\n", "END_SCREEN\n" ) );
+    $r = run_datagen( $t );
+    my $num = $n + 1;
+    if ( $fails ) {
+        isnt( $r->{status}, 0, "T-datagen-06-anim-index: patched animated btile number $num fails" );
+        like( $r->{err}, qr/^Screen 'Other': animated btile 'Anim' is btile number 256 of the screen, but an animated btile must be one of the first 256 \(0\.\.255\)/m,
+            "T-datagen-06-anim-index: btile number $num: message" );
+    } else {
+        is( $r->{status}, 0, "T-datagen-06-anim-index: patched animated btile number $num builds" ) or diag( $r->{err} );
+        like( slurp( "$r->{gen}/game_data.c" ), qr/\.btile_pos_id = 255,/, "T-datagen-06-anim-index: btile number $num: index 255 written" );
+    }
+}
+
 done_testing();
