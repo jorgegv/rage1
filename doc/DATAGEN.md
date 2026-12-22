@@ -495,8 +495,8 @@ characters long.
 - An animated element, and one that an `ENABLE_BTILE` or `DISABLE_BTILE`
   flow action names, must be one of the first 256 btiles of its screen
   (numbered from 0: the `OBSTACLE`, `DECORATION` and `HARMFUL` lines in
-  their order, then the `SCREEN_DATA` btiles): the engine keeps its index in
-  8 bits.  datagen stops with an error otherwise.
+  their order, then the `SCREEN_DATA` btiles, then those a `PATCH_SCREEN`
+  adds): the engine keeps its index in 8 bits.  datagen stops with an error otherwise.
 
 - A screen can have at most 255 asset states: one for the screen itself,
   one for each `ENEMY` and `CRUMB`, and one for each `OBSTACLE`,
