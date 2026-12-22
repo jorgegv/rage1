@@ -67,7 +67,7 @@ my %map_crumb_types;
         "auto-hotzones"			=> \$auto_hotzones,		# optional, default false
         "hotzone-color:s"		=> \$hotzone_color,		# optional, default '00FF00'
         "auto-hotzone-bgcolor:s"	=> \$auto_hotzone_bgcolor,	# optional, default '000000'
-        "auto-hotzone-width:i"		=> \$auto_hotzone_width,	# optional, default 4
+        "auto-hotzone-width:i"		=> \$auto_hotzone_width,	# optional, default 8
         "generate-check-map"		=> \$generate_check_map,	# optional, default false
         "hero-sprite-width=i"		=> \$hero_sprite_width,
         "hero-sprite-height=i"		=> \$hero_sprite_height,
@@ -104,15 +104,15 @@ Optional:
 
     --auto-hotzones			Enable HOTZONE autodetection between adjacent screens
     --auto-hotzone-bgcolor		When --auto-hotzones is enabled, specifies background color
-    --auto-hotzone-width		When --auto-hotzones is enabled, specifies HOTZONE width in pixels (default: 4)
-    --hotzone-color			When --auto-hotzones is disabled, specifies HOTZONE color to match (default: 000000)
+    --auto-hotzone-width		When --auto-hotzones is enabled, specifies HOTZONE width in pixels (default: 8)
+    --hotzone-color			When --auto-hotzones is disabled, specifies HOTZONE color to match (default: 00FF00)
     --generate-check-map		Generates a check-map with outlines for the matched objects (PNG)
     --auto-tileset-btiles		Automatically creates BTILE definitions for all possible BTILEs in tilesets
     --generate-btile-report <file>	Writes a report of BTILEs used on each screen to the file given as parameter
     --coalesce-tiny-btiles		Coalesces tiny 1x1 BTILEs into bigger synthetic rectangular ones
     --use-tileset-cache			Use a previously built tileset cache file if present
     --update-tileset-cache		Force an update of the tileset cache file after creating the BTILE lists
-    --tileset-cache-file		Specify an alternate tileset cache (default: tileset.cache)
+    --tileset-cache-file		Specify an alternate tileset cache (default: mapgen-tileset-cache.gz)
 
 Colors are specified as RRGGBB (RGB components in hex notation)
 

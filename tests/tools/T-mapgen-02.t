@@ -24,6 +24,8 @@
 #    find holes between screens", MAPGEN.md): none on a walled border, one
 #    over the gap only on a border with one gap, none when
 #    --auto-hotzone-bgcolor is a colour the gap is not;
+#  - the defaults the usage text shows for --auto-hotzone-width,
+#    --hotzone-color and --tileset-cache-file are the ones used (#493);
 #  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
 #    #272): a MAPDEF title=a=b gives TITLE "a=b", and a GAME_CONFIG
 #    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b.
@@ -249,6 +251,39 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     is( $res->{'status'}, 0, '--auto-hotzone-bgcolor 0000FF: exit 0' ) or diag( $res->{'all'} );
     unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ) . gdata( $dir, 'map/AutoScreen_000_001.gdata' ), qr/HOTZONE/,
         '--auto-hotzone-bgcolor 0000FF: a black gap is no hole, no HOTZONE' );
+}
+
+######## the defaults shown by the usage text are the ones used (#493)
+
+{
+    my $dir = new_dir();
+    my $usage = mapgen( $dir )->{'all'};
+    my ( $width ) = $usage =~ /^\s*--auto-hotzone-width\s.*\(default: (\d+)\)$/m;
+    my ( $color ) = $usage =~ /^\s*--hotzone-color\s.*\(default: ([0-9A-F]{6})\)$/m;
+    my ( $cache ) = $usage =~ /^\s*--tileset-cache-file\s.*\(default: (\S+)\)$/m;
+    ok( defined( $width ) && defined( $color ) && defined( $cache ), 'usage: defaults of --auto-hotzone-width, --hotzone-color, --tileset-cache-file' )
+        or diag( $usage );
+    $width //= 0; $color //= '000000'; $cache //= '';
+
+    # two screens, the shared border open (as above)
+    my @walls = ( ( map { [ 0, $_, @WALL ], [ 5, $_, @WALL ] } 0 .. 15 ), ( map { [ $_, 0, @WALL ], [ $_, 15, @WALL ] } 1 .. 4 ) );
+    my $img = draw_map( "$dir/map.png", 128, 48, @walls );
+    my $res = mapgen( $dir, @STD, '--auto-hotzones', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'default --auto-hotzone-width: exit 0' ) or diag( $res->{'all'} );
+    my @hz = gdata( $dir, 'map/AutoScreen_000_001.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+X=0 Y=\d+ PIX_WIDTH=(\d+)/mg;
+    is( "@hz", $width, "default --auto-hotzone-width: hotzones $width pixels wide, as the usage says" );
+
+    # a rectangle in the usage's default colour across the border, no --hotzone-color
+    fill_rect( "$dir/map.png", $img, 56, 16, 71, 31, $color );
+    $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'default --hotzone-color: exit 0' ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=56 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16\b/m,
+        "default --hotzone-color: a $color rectangle is a hotzone, as the usage says" );
+
+    # --update-tileset-cache with no --tileset-cache-file writes the usage's default file
+    $res = mapgen( $dir, @STD, '--update-tileset-cache', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'default --tileset-cache-file: exit 0' ) or diag( $res->{'all'} );
+    ok( $cache ne '' && -s "$dir/$cache", "default --tileset-cache-file: $cache written, as the usage says" );
 }
 
 ######## KEY=VALUE values containing '='
