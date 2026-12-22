@@ -48,7 +48,7 @@ documento será muy bienvenido.  Puedes escribirme a
 [`zx@jogv.es`](mailto:zx@jogv.es) o abrir un Pull Request en GitHub (¡mejor
 esto último!)
 
-Índice del tutorial (en construcción):
+Índice del tutorial:
 
 0. [Introducción a RAGE1](TUT000-INTRO.md)
 
@@ -85,10 +85,6 @@ esto último!)
 16. [Usar bancos de memoria extra para el código del juego](TUT160-CODESETS.md)
 
 17. [Portar el juego al Amstrad CPC](TUT170-CPC.md)
-
-_AVISO: este tutorial está en construcción, así que puedes encontrarte
-enlaces rotos y secciones todavía sin escribir.  Este aviso se quitará
-cuando el tutorial esté terminado._
 
 **Nota para usuarios de Windows:** mi entorno principal de desarrollo de
 RAGE1 es Linux, así que este tutorial muestra cómo se hacen las cosas en
