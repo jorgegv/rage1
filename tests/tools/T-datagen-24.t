@@ -12,6 +12,9 @@
 #                Hero's set pixels in pen 1 (DEFAULT_BG_ATTR's ink); text pens
 #                1 on 0
 #   -enemy       a sprite takes the colour most of its enemies have
+#   -placed      a BTile's colours count once per placement on the screens
+#                (#474): DECORATIONs, the BACKGROUND positions times their
+#                chance, ITEMs and CRUMBs
 #   -palette     CPC_PALETTE gives the palette; a colour not in it takes the
 #                nearest pen (the lower one on a tie)
 #   -same-pen    a cell whose ink and paper fall on the same pen draws its ink
@@ -180,6 +183,41 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
     my $r = run_ok( $name, $t );
     is_deeply( [ palette( $r ) ], [ '0,13,3,12', 1, 0 ], "$name: Hero red (2 enemies of 3), then yellow (Block): 1 cell each, the lower number first" );
     is_deeply( sprite_bytes( $r ), m1_sprite( grid( 2, 0, @hero ) ), "$name: Hero in pen 2, red" );
+}
+
+# the base game in CPC_MODE 1 with BTiles Red and Green (1x1, INK_RED and
+# INK_GREEN on black) and Block placed 3 times; @lines added to its screen
+sub placed_game {
+    my @lines = @_;
+    my $t = game( 1, 'CPC_MODE 1' );
+    write_file( $t, "btiles/$_->[0].gdata", join( '', "BEGIN_BTILE\n\tNAME\t$_->[0]\n\tROWS\t1\n\tCOLS\t1\n",
+        map( { "\tPIXELS\t$_\n" } ( '################' ) x 8 ), "\tATTR\t$_->[1] | PAPER_BLACK\nEND_BTILE\n" ) )
+        foreach ( [ 'Red', 'INK_RED' ], [ 'Green', 'INK_GREEN' ] );
+    add_lines( $t, 'map/Main.gdata', 'END_SCREEN', 'DECORATION NAME=Deco2 BTILE=Block ROW=4 COL=6',
+        'DECORATION NAME=Deco3 BTILE=Block ROW=4 COL=8', @lines );
+    return $t;
+}
+{
+    # the colours of a BTile count once per placement on the screens (#474):
+    # yellow (Block, 3 placements) wins over red and green (1 each), which
+    # it lost to on the lower firmware number when each BTile counted once
+    my $name = 'T-datagen-24-placed';
+    my $r = run_ok( $name, placed_game( 'DECORATION NAME=R1 BTILE=Red ROW=6 COL=4', 'DECORATION NAME=G1 BTILE=Green ROW=6 COL=6' ) );
+    is_deeply( [ palette( $r ) ], [ '0,13,12,3', 1, 0 ], "$name: yellow (3 placements), then red (1, the lower number)" );
+
+    # a BACKGROUND counts its positions times the chance of each: Green in
+    # 4x2 positions, 8 when every one is drawn, 2 with PROBABILITY=63
+    $r = run_ok( "$name (background)", placed_game( 'BACKGROUND BTILE=Green ROW=10 COL=4 WIDTH=4 HEIGHT=2' ) );
+    is_deeply( [ palette( $r ) ], [ '0,13,9,12', 1, 0 ], "$name (background): green (8 positions), then yellow (3)" );
+    $r = run_ok( "$name (background 63)", placed_game( 'BACKGROUND BTILE=Green ROW=10 COL=4 WIDTH=4 HEIGHT=2 PROBABILITY=63' ) );
+    is_deeply( [ palette( $r ) ], [ '0,13,12,9', 1, 0 ], "$name (background 63): yellow (3), then green (8 x 64/256)" );
+
+    # ITEMs and CRUMBs are placements too: Green 2 items and 2 crumbs
+    my $t = placed_game( 'ITEM NAME=I1 BTILE=Green ROW=8 COL=4', 'ITEM NAME=I2 BTILE=Green ROW=8 COL=6',
+        'CRUMB NAME=C1 TYPE=Pill ROW=8 COL=8', 'CRUMB NAME=C2 TYPE=Pill ROW=8 COL=10' );
+    add_lines( $t, $GC, 'END_GAME_CONFIG', 'INVENTORY_AREA TOP=23 LEFT=21 BOTTOM=23 RIGHT=30', 'CRUMB_TYPE NAME=Pill BTILE=Green' );
+    $r = run_ok( "$name (items, crumbs)", $t );
+    is_deeply( [ palette( $r ) ], [ '0,13,9,12', 1, 0 ], "$name (items, crumbs): green (4), then yellow (3)" );
 }
 
 {
