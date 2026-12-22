@@ -80,16 +80,15 @@ Este es mi boceto:
 +---------------+---------------+
 ```
 
-- **Bedroom** (el dormitorio): la pantalla de inicio.  La cama de Marcos,
-  una mesa con dos sillas y los tres sitios para los juguetes.  Sin
-  enemigos.  Una puerta al este, al pasillo.
-- **Hallway** (el pasillo): la pelota, y un fantasma que flota arriba y
-  abajo.  Puertas al oeste (al dormitorio) y al sur (al salón).
-- **LivingRoom** (el salón): el camión, y un fantasma que flota de
-  izquierda a derecha.  Puertas al norte (al pasillo) y al oeste (al
-  jardín).
-- **Garden** (el jardín): la pala, dos abejas y algunos árboles.  Una
-  puerta al este (al salón).
+- **Bedroom**: la pantalla de inicio.  La cama de Marcos, una mesa con dos
+  sillas y los tres sitios para los juguetes.  Sin enemigos.  Una puerta
+  al este, al pasillo.
+- **Hallway**: la pelota, y un fantasma que flota arriba y abajo.  Puertas
+  al oeste (al dormitorio) y al sur (al salón).
+- **LivingRoom**: el camión, y un fantasma que flota de izquierda a
+  derecha.  Puertas al norte (al pasillo) y al oeste (al jardín).
+- **Garden**: la pala, dos abejas y algunos árboles.  Una puerta al este
+  (al salón).
 
 Las puertas son huecos en las paredes de las habitaciones.  Veremos en el
 [capítulo 7](TUT070-MAP.md) cómo pasa el héroe de una pantalla a otra a
