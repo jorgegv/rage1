@@ -3488,7 +3488,8 @@ IDs of the scenarios that would run, with no build and no Caprice32). Each scena
 `test.conf` (`GAME`, `PLATFORM`, `FRAMES`, `CASES`, `XFAIL`, and
 optionally `MAKEVARS`, more make variables for the build, `TARGET`, the
 make target that builds it instead of `build`, `KEYS`, scripted input,
-`FIRMWARE`, `PSG_FRAMES`, `PSG_REGS`, `TEXT` and `MEDIA`) and `ref/`.
+`FIRMWARE`, `PSG_FRAMES`, `PSG_REGS`, `TEXT`, `MEDIA`, `SYNC` and
+`NOSPRITES`) and `ref/`.
 For each:
 
 1. the game is built as shipped (`RAGE1_DEBUG` forced off) in the shared
@@ -3514,7 +3515,11 @@ For each:
 3. `tests/lib/cpcscr.pl` takes the screen state from the snapshot: the
    screen mode, the 17 gate array inks (16 pens and the border), the 18
    CRTC registers and the 16K of RAM the CRTC shows. The case `<ID>.scr`
-   passes if it equals `ref/<ID>.cpcscr` byte for byte; a failure lists
+   passes if it equals `ref/<ID>.cpcscr` byte for byte, but for the inks
+   of the pens the screen mode does not show (#482: pens 4-15 in mode 1,
+   2-15 in mode 2; the firmware flashes pens 14 and 15, and a game that
+   leaves them alone keeps the inks of the frame in which it switched the
+   firmware off, which moves with its load time); a failure lists
    what differs (mode, inks, registers, how many screen bytes and the
    first). The case `<ID>` passes if the build, the run and the snapshot
    worked and both ROMs are off in the snapshot (the game owns the
@@ -3540,6 +3545,28 @@ For each:
    ones in pen `P` (`tests/lib/cpcscr.pl -t`; a failure shows the first
    wrong cell's pens and the expected ones). The mode 0 and 0_IMASK
    scenarios check their title with it.
+7. with `SYNC=F` (#482; a multiple of 50, at least 100, at most
+   `FRAMES` - 100, not with `MEDIA=tape`), the run is cut at frame `F`: a
+   first run stops there (in `sync/`, with the `KEYS` steps before `F`),
+   `tests/lib/cpcsync.pl` sets the engine's clock in its snapshot to zero
+   (`current_time` and the ISR's divide-by-six counter, at the addresses
+   of the build's `main.map`), and the rest of the run, with the steps
+   from `F` + 50 on (none from `F` to `F` + 49), starts from that snapshot
+   (`tests/lib/cap32.sh --sna`, whose first 50 frames are Caprice32's
+   boot wait). `F` is after the load, before the game starts: the run
+   fails if a ROM is still on or the clock has not run (the game has not
+   set up its interrupts), or if the snapshot is inside the ISR's 50 Hz
+   body. `PSG_FRAMES` runs from the same snapshot.
+8. with `NOSPRITES=1` (#482), the screen state of `<ID>.scr` (and of
+   `<ID>.text`) is taken without the sprites (`tests/lib/cpcscr.pl -b`):
+   each cell of JSP's grid shows the tile its background tile table (BTT)
+   holds, read through the snapshot's RAM configuration at the addresses
+   of the build's `main.map` (`_jsp_btt`, `_jsp_ftt`), in the tile layout
+   of JSP's modes 0, 1 and 2 (8 bytes a byte column; a `1_MONO` build is
+   refused). The extraction fails if fewer than 9 in 10 of the cells whose
+   tile is not blank already show it on the screen (another layout, or a
+   snapshot taken while JSP draws). The screenshot (`shot.png`,
+   `ref/<ID>.png`) still shows the sprites.
 
 Why the snapshot and not the screenshot (#348): the screen state is what
 the emulated machine holds, so it does not depend on how Caprice32 draws
@@ -3555,6 +3582,26 @@ whose enemy moves on its own: two runs at 500 and two at 1000 frames give
 the same state each (#366). The screenshot is kept in
 the run directory and beside the reference (`ref/<ID>.png`) for people
 reviewing them: nothing compares it.
+
+Load time and frame timing (#482): a fixed frame count is not enough for a
+game whose screen depends on time. `default_jsp` seeds its PRNG at the start
+of the game from its clock, which counts from the end of its load, and
+draws Screen02's grass with it; its game loop's frame boundary is every 6th
+gate array interrupt from the moment it set up its interrupts; and its
+ghosts move on their own. So a change of code size alone (a longer load:
+main + 700 bytes of constant data) moved the grass, the hero's steps per
+tap and the ghosts in five scenarios, and a slower hero movement path
+(main + a busy-wait) moved the ghosts that the stairs scenarios capture.
+The `cpc6128` boot scenarios of the games whose Screen02 has the same
+random grass (`blobs`, `crumbs`, `damage_mode`, `default`, `get_weapon`,
+`monochrome`, `vortex2`) are as exposed: all but `blobs` failed after #89.
+`SYNC` takes the load time out (the clock is set to zero at a frame after
+the load; the menu then waits for its key): all these scenarios have it.
+`NOSPRITES` takes out the positions of the sprites, for scenarios whose
+point is the screen the hero reaches, not where the enemies are on it: the
+two stairs scenarios. Not covered: a game with no menu, whose enemies move
+from the end of its load (`minimal_audio_cpc`'s three scenarios): there is
+no frame at which it waits, so `SYNC` cannot take its load time out.
 
 With typed keys (#365), `default_jsp` on `cpc464` is driven through its
 menu and intro into the game, and its hero walked to the stairs and on to
@@ -3626,7 +3673,7 @@ the same with and without the font.
 | C-minimal_jsp_cpc_mode0_imask-cpc6128-walk | P1 | the same keys on the build of C-minimal_jsp_cpc_mode0_imask-cpc6128-boot (#432): the hero stops at the `Wall` as on the 464 |
 | C-cpc-banked-test-cpc6128-boot | P1 | `games/cpc-banked-test`, the banked test game of the CPC 6128 build (memory map S, #408, #378, #412; `TARGET=build-cpc-banked-test`), on a CPC 6128 with 128K: the boot stage loads its bank files `GAME.B4` (the engine's banked code, #413) and `GAME.B5` (codeset 0, datasets 0 and 1) into banks 4 and 5, switches the firmware off, moves the program to `0x8000` and puts the screen at `0x4000`; the engine's main loop starts. 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference: the game's menu, drawn by JSP on the `0x4000` screen |
 | C-cpc-banked-test-cpc6128-move | P1 | the same build, 1 typed at frame 500, then 4 taps of P (right) at frame 700 (#412, plan task 5.7; 100 frames later since #413, which loads bank 4 too): 800 frames after `RUN"GAME.` the screen state equals the reference: the hero has walked right on Screen01 with the keyboard |
-| C-cpc-banked-test-cpc6128-screen2 | P1 | the same build, 1 typed at frame 500, then 30 taps of P at frame 700 (#412, #413): the hero walks into Screen01's exit hotzone, which warps it to Screen02 (dataset 1, decompressed from bank 5), and on; 1000 frames after `RUN"GAME.` the screen state equals the reference: Screen02, the hero right of its start, the lives, and `BANKS OK CODESET OK` |
+| C-cpc-banked-test-cpc6128-screen2 | P1 | the same build, 1 typed at frame 500, then 30 taps of P at frame 700 (#412, #413): the hero walks into Screen01's exit hotzone, which warps it to Screen02 (dataset 1, decompressed from bank 5), and on; 1000 frames after `RUN"GAME.` the screen state equals the reference: Screen02, the hero right of its start, the lives, and `BANKS OK CODESET OK`. `SYNC=600` (#482): the hero's steps a tap do not depend on the load time |
 | C-cpc-banked-test-cpc6128-start | P1 | the same build, 1 typed at frame 500 in the menu (#412; it shows between frames 400 and 450 since #413): 700 frames after `RUN"GAME.` the screen state equals the reference: the game loop on Screen01 (dataset 0, decompressed from bank 5): the hero at its start, the two Live decorations, the three lives, and on the top row `BANKS OK CODESET OK` from `smoke_checks()`: banks 4-7 separate at the window with interrupts while one is paged in, and the codeset function, run from its bank, calling home code that changes home data |
 | C-minimal_jsp-cpc464-boottape | P1 | `games/minimal_jsp` built for `cpc464` (map F3, the code from `0x0100` since #456, `0x0200` before), `MEDIA=tape` (#380): `RUN"` on a CPC 464 without a disc drive loads its `game.cdt`; 8000 frames after the PLAY both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s (checked byte for byte when it was made) |
 | C-sub_bufs_cpc-cpc6128-boottape | P1 | the build of C-sub_bufs_cpc-cpc6128-boot, `MEDIA=tape` (#380): the tape's boot stage loads the bank files and the three SUB files from the tape and runs the SUBs; with `KEYS="10000:x 10300:x 10600:x"` the three SUBs, at the edges, ran whole from the tape; 11100 frames after the PLAY both ROMs are off and the screen state equals the reference, the screen of `C-sub_bufs_cpc-cpc6128-boot` but for pens 14 and 15, the firmware's flashing inks that mode 1 does not show, stopped at another point |
@@ -3654,13 +3701,13 @@ the same with and without the font.
 | C-minimal_jsp-cpc464-f1 | P1 | `games/minimal_jsp` built for `cpc464` with memory map F1 (`MAKEVARS="CPC_CRT_ORG_CODE=0x1200"`: the program from `0x1200` instead of the default `0x0100`, map F3, #367, #382, #456; the build's map check fails if it does not start there) loads with `RUN"GAME.` on a CPC 464 and boots to gameplay: 500 frames later both ROMs are off and the screen state equals the reference, the same as `C-minimal_jsp-cpc464-boot`'s |
 | C-default_jsp-cpc464-menu | P1 | `games/default_jsp` built for `cpc464` through its `cpc464/` overlay (the 48K-style variant, #365, D14: its own `Game.gdata`, the shared one with `PLATFORM cpc464`, `CPC_MODE 1_IMASK` (4 colours, graph-only sprites, #399), a `CPC_PALETTE` and a `CPC_COLOR_MAP`, and no `LOADING_SCREEN`; no banking: every screen in the one resident dataset, the `CODESET` functions and both songs in the main program) boots from its disc to its menu: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options, joysticks 1 and 2 for the CPC, #357) |
 | C-default_jsp-cpc464-intro | P1 | the same build with `KEYS="400:1"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu; 500 frames after `RUN"GAME.` the intro shows its last, biggest text box ("Get all items and kill all enemies!") and the screen state equals the reference: the intro's two `input_pause( 100 )` between the growing boxes take 0.1 s each, timed by the 300 Hz interrupt (#400; the old uncalibrated spin took 2 s each, and the first, smallest box was still on the screen) |
-| C-default_jsp-cpc464-start | P1 | the same build with `KEYS="400:1 700:x"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu, x ends the intro's wait for a key; 1000 frames after `RUN"GAME.` the game is on its first screen, Screen02, and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost, three lives and the title) (#365) |
-| C-default_jsp-cpc464-stairs | P1 | the same build and keys, then 40 taps of P (right) at frame 800 and 100 taps of A (down) at frame 1100 (the 4-colour build moves the hero less a tap, #399; JSP v0.4.4 more, #450): the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (`WARP_TO_SCREEN`); a ghost takes one life, and the hero starts again at the top left. 1700 frames after `RUN"GAME.` the screen state equals the reference: Screen01 (its obstacles, decorations, the heart and key items, the ghosts), two lives, the title (#365) |
+| C-default_jsp-cpc464-start | P1 | the same build with `KEYS="400:1 700:x"` (the menu shows between frames 300 and 350, #399): 1 picks the keyboard in the menu, x ends the intro's wait for a key; 1000 frames after `RUN"GAME.` the game is on its first screen, Screen02, and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost, three lives and the title) (#365). `SYNC=350` (#482): the grass (random) and the ghost do not depend on the load time |
+| C-default_jsp-cpc464-stairs | P1 | the same build and keys, then 40 taps of P (right) at frame 800 and 100 taps of A (down) at frame 1100 (the 4-colour build moves the hero less a tap, #399; JSP v0.4.4 more, #450): the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (`WARP_TO_SCREEN`); a ghost takes one life, and the hero starts again at the top left. 1700 frames after `RUN"GAME.` the screen state equals the reference: Screen01 (its obstacles, decorations, the heart and key items), two lives, the title (#365). `SYNC=350` and `NOSPRITES=1` (#482): the walk does not depend on the load time, and the hero and the ghosts are not compared |
 | C-default_jsp-cpc6128-menu | P1 | `games/default_jsp` built for `cpc6128` through its `cpc6128/` overlay (#413: the shared `Game.gdata` with the CPC settings of the `cpc464` one and `PLATFORM cpc6128`; memory map S: datasets 0-2 and codeset 0 in bank 5, the engine's banked code, the Arkos2 player and both songs in bank 4) boots on a CPC 6128 with 128K to its menu: 700 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the border, the title and the four options; the menu shows between frames 450 and 550: the boot stage loads two bank files) |
 | C-default_jsp-cpc6128-intro | P1 | the same build with `KEYS="650:1"`: 1 picks the keyboard in the menu; 750 frames after `RUN"GAME.` the intro shows its last, biggest text box and the screen state equals the reference |
-| C-default_jsp-cpc6128-start | P1 | the same build with `KEYS="650:1 950:x"`: 1250 frames after `RUN"GAME.` the game is on Screen02 (dataset 1, decompressed from bank 5) and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost moved by the banked enemy code, three lives and the title) |
-| C-default_jsp-cpc6128-stairs | P1 | the same build and keys, then 50 taps of P (right) at frame 1050 and 100 taps of A (down) at frame 1450: the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (dataset 0 from bank 5); a ghost takes one life, and the hero starts again at the top left. 1950 frames after `RUN"GAME.` the screen state equals the reference: Screen01, two lives, the title (#413) |
-| C-blobs-cpc6128-boot | P1 | `games/blobs` built for `cpc6128` through its `cpc6128/` overlay (#414: the shared `Game.gdata` with the CPC settings of `default_jsp`'s `cpc6128` one, `GFX_BACKEND JSP` among them, and no `LOADING_SCREEN`; memory map S: the datasets and codeset 0 in bank 5, the engine's banked code in bank 4) boots on a CPC 6128 with 128K to gameplay, with `KEYS="650:1 950:x"` as C-default_jsp-cpc6128-start (1 picks the keyboard in the menu, x ends the intro's wait for a key): 1250 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference, the game on its first screen, Screen02; and (`.psgregs`, `PSG_REGS`, #429) the PSG holds what the menu's `SOUND_CONTROLLER_SELECTED` effect (ITEM, played from bank 4) wrote last, with no music to write over it: R4 = 74 (its tenth frame's period), R5 = 0, R7 = 59 (only tone C on), R10 = 0 (its end). The same case (the screen), on the same frames and keys, for each of the other 128K test games with a `cpc6128/` overlay: |
+| C-default_jsp-cpc6128-start | P1 | the same build with `KEYS="650:1 950:x"`: 1250 frames after `RUN"GAME.` the game is on Screen02 (dataset 1, decompressed from bank 5) and the screen state equals the reference (the hero at its start, the trees, the two stairs, the four crumbs, the ghost moved by the banked enemy code, three lives and the title). `SYNC=600` (#482), as C-default_jsp-cpc464-start |
+| C-default_jsp-cpc6128-stairs | P1 | the same build and keys, then 50 taps of P (right) at frame 1050 and 100 taps of A (down) at frame 1450: the hero walks to Screen02's left stairs, whose hotzone warps it to Screen01 (dataset 0 from bank 5); a ghost takes one life, and the hero starts again at the top left. 1950 frames after `RUN"GAME.` the screen state equals the reference: Screen01, two lives, the title (#413). `SYNC=600` and `NOSPRITES=1` (#482), as C-default_jsp-cpc464-stairs |
+| C-blobs-cpc6128-boot | P1 | `games/blobs` built for `cpc6128` through its `cpc6128/` overlay (#414: the shared `Game.gdata` with the CPC settings of `default_jsp`'s `cpc6128` one, `GFX_BACKEND JSP` among them, and no `LOADING_SCREEN`; memory map S: the datasets and codeset 0 in bank 5, the engine's banked code in bank 4) boots on a CPC 6128 with 128K to gameplay, with `KEYS="650:1 950:x"` as C-default_jsp-cpc6128-start (1 picks the keyboard in the menu, x ends the intro's wait for a key): 1250 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference, the game on its first screen, Screen02; and (`.psgregs`, `PSG_REGS`, #429) the PSG holds what the menu's `SOUND_CONTROLLER_SELECTED` effect (ITEM, played from bank 4) wrote last, with no music to write over it: R4 = 74 (its tenth frame's period), R5 = 0, R7 = 59 (only tone C on), R10 = 0 (its end). `SYNC=600` (#482): Screen02's random grass does not depend on the load time. The same case (the screen), on the same frames, keys and `SYNC`, for each of the other 128K test games with a `cpc6128/` overlay: |
 | C-crumbs-cpc6128-boot | P1 | `crumbs`, the same case (#414) |
 | C-damage_mode-cpc6128-boot | P1 | `damage_mode`, the same case (#414) |
 | C-default-cpc6128-boot | P1 | `default`, the same case (#414) |
