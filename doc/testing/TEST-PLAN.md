@@ -3795,9 +3795,9 @@ copy them). The run, with no wait on game state:
   fail with no engine change. The build's toolchain is the zcc version line
   that tier I's build cache records (`tests/results/integration/<game>/toolchain`,
   passed to `check.pl --toolchain`); `budgets.txt` names the budgets' own
-  (`toolchain v23854-4d530b6eb7-20261218` since #417, the line's last word;
-  the hosts' z88dk 2.4 prints `v23854-4d530b6eb7-20251005`, so it is not
-  the budgets' toolchain). When the two differ, a figure over the threshold reports `P-01 SKIP not judged,
+  (`toolchain v26997-37960a1a59-20261221` since #506, the z88dk 2.5 CI
+  image, the line's last word; the hosts' z88dk 2.5 prints
+  `v26997-37960a1a59-20261210`, so it is not the budgets' toolchain). When the two differ, a figure over the threshold reports `P-01 SKIP not judged,
   toolchain <v> is not the budgets' <v> (#265): over 15 %: …` with the
   figures, and does not fail the run; every other P-01 FAIL (busy loop,
   D-54 probe, no budget) still fails. Builds of the budgets' toolchain (CI,
