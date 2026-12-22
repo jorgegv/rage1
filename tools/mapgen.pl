@@ -221,7 +221,7 @@ sub generate_btiles {
     my ( $png, $tiledefs, $png_file, $prefix ) = @_;
 
     my $sanitized_basename = basename( $png_file, '.png', '.PNG' );
-    $sanitized_basename =~ s/[\-\.]/_/g;
+    $sanitized_basename =~ s/[^A-Za-z0-9_]/_/g;	# only [A-Za-z0-9_] are valid in a BTILE name
 
     my $file_prefix = $sanitized_basename . '_' . $prefix;
 

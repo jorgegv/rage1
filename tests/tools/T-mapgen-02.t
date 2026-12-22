@@ -27,7 +27,7 @@
 #  - the defaults the usage text shows for --auto-hotzone-width,
 #    --hotzone-color and --tileset-cache-file are the ones used (#493);
 #  - --coalesce-tiny-btiles names its BTILEs with valid characters only, even
-#    when the map file name has others (#494);
+#    when the map or tileset file name has others (#494);
 #  - a "-- Screen (r,c): matched" line for each screen that has BTILEs, whole
 #    or only 1x1 cells, and none for an empty screen (#495);
 #  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
@@ -305,6 +305,21 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     is( $name, 'synth_my_map_v2_00001', 'coalesce, hyphenated map name: the screen places synth_my_map_v2_00001' );
     my $btile = gdata( $dir, "btiles/auto_" . ( $name // '' ) . ".gdata" );
     like( $btile, qr/^\s*NAME\s+(\w+)$/m, 'coalesce, hyphenated map name: a BTILE NAME datagen accepts' );
+}
+
+# a tileset whose file name has characters other than [A-Za-z0-9_-.]: its
+# BTILE names (prefix taken from the file name) must be valid too
+{
+    my $dir = new_dir();
+    rename( "$dir/tiles.png", "$dir/my+tiles.png" ) or die $!;
+    rename( "$dir/tiles.tiledef", "$dir/my+tiles.tiledef" ) or die $!;
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ], [ 4, 6, @WALL ] );	# wall_4x2 and a 1x1 cell
+    my $res = mapgen( $dir, @STD, 'my+tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'tileset name with +: exit 0' ) or diag( $res->{'all'} );
+    my @names = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*OBSTACLE\s+NAME=\S+\s+BTILE=(\S+)/mg;
+    is( "@names", 'my_tiles_r0_wall_4x2 my_tiles_r0_cell_r000c000', 'tileset name with +: BTILE names with + turned into _' );
+    my @bad = grep { gdata( $dir, "btiles/auto_$_.gdata" ) !~ /^\s*NAME\s+(\w+)$/m } @names;
+    is( "@bad", '', 'tileset name with +: BTILE NAMEs datagen accepts' );
 }
 
 ######## a per-screen matched line for every screen with BTILEs, even 1x1 only (#495)
