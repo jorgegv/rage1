@@ -66,12 +66,16 @@ The image has no emulators: you run your games in JNext (or Caprice32
 for the CPC) installed on your own computer, from your `rage1-games`
 directory.
 
-**Linux users:** Docker runs the container as `root`, so the files created
-inside it belong to `root` on your computer, and you cannot edit them as
-your own user.  Podman runs the same image as your own user instead:
+**Linux users:** the image runs as user `rage1`, uid 1000 and gid 1000,
+not as `root`.  The files it creates in your `rage1-games` directory belong
+to uid 1000 on your computer, which is your own user when your uid is 1000
+(the first user of most Linux systems; `id -u` tells you yours), and that
+directory must be writable by uid 1000.  With rootless Podman, add
+`--userns=keep-id`, so that uid 1000 inside the container is your own
+user:
 
 ```
-podman run -v ${PWD}:/src/:z -it docker.io/zxjogv/rage1-z88dk:0.7.0-build /bin/bash
+podman run --userns=keep-id -v ${PWD}:/src/:z -it docker.io/zxjogv/rage1-z88dk:0.7.0-build /bin/bash
 ```
 
 (the `:z` is needed on systems with SELinux, such as Fedora).  On Linux the
@@ -111,7 +115,7 @@ Once you have installed Z88DK, issue the `zcc` command with no arguments.  It
 should complain with an error similar to the following:
 
 ```
-zcc - Frontend for the z88dk Cross-C Compiler - v26997-<commit>-<date>
+zcc - Frontend for the z88dk Cross-C Compiler - v26997-37960a1a59-<date>
 
 Usage: zcc +[target] {options} {files}
 
@@ -119,9 +123,10 @@ Options:
 (...) (lots of options and lines)
 ```
 
-The number after `Compiler -` (`v26997` for Z88DK 2.5) is the Z88DK build
-number.
-Each RAGE1 version lists the build numbers that it is tested with in its
+The field after `Compiler -` has three parts: a build number (`v26997`),
+the Z88DK commit (`37960a1a59` for Z88DK 2.5) and a date.  The commit is
+the one that identifies your Z88DK version; the build number does not.
+Each RAGE1 version lists the Z88DK commits that it is tested with in its
 [`etc/z88dk-version`](../../etc/z88dk-version) file, and a game build
 warns you if yours is not one of them.
 

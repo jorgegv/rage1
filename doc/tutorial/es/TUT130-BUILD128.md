@@ -125,7 +125,7 @@ Compiling CODESET build/generated/codesets/codeset_0.bin ...
 Bank layout:
   Bank 1: DS-0(1730b) - TOTAL: 1730 bytes
   Bank 3: TOTAL: 0 bytes
-  Bank 4: RAGE1_RESERVED(4900b) - TOTAL: 4900 bytes
+  Bank 4: RAGE1_RESERVED(4912b) - TOTAL: 4912 bytes
   Bank 6: CS-0(20b) - TOTAL: 20 bytes
   Bank 7: TOTAL: 0 bytes
 ...

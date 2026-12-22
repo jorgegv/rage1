@@ -121,7 +121,7 @@ the codeset:
 
 ```
 Compiling CODESET build/generated/codesets/codeset_0.bin ...
-build/generated/codesets/codeset_0.src/stats.c:696: error: undefined symbol: _print_games_played
+build/generated/codesets/codeset_0.src/stats.c:693: error: undefined symbol: _print_games_played
   ^---- _print_games_played
 ```
 
