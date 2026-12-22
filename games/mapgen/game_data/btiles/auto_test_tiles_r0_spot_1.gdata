@@ -1,0 +1,8 @@
+// tiledef line: 'test_tiles_r0_spot_1 0 4 2 2 decoration'
+BEGIN_BTILE
+        NAME    test_tiles_r0_spot_1
+        ROWS    2
+        COLS    2
+
+	PNG_DATA	FILE=game_data/png/test-tiles.png XPOS=32 YPOS=0 WIDTH=16 HEIGHT=16   
+END_BTILE

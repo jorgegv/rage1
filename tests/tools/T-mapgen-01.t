@@ -20,7 +20,9 @@
 #  - BTILE definitions: the tiledef comment, ROWS/COLS and PNG_DATA region
 #    agree (cell coords x 8 = pixel coords); tiledef-named BTILEs keep the
 #    position, size and type of their .tiledef line; the map directive is the
-#    BTILE's type;
+#    BTILE's type (a CRUMB names the type=... of its crumb BTILE's tiledef
+#    line, not the BTILE); the decorations, items and crumbs of the tiledef
+#    are placed with their type, whole, though smaller than 6 cells (#498);
 #  - MAPDEF metadata: names (AutoScreen_RRR_CCC when unnamed), DATASET, HERO
 #    startup position and TITLE (underscores as spaces);
 #  - hotzones: the green rectangle of the map is a hotzone of its screen with
@@ -29,7 +31,8 @@
 #    each has one WARP_TO_SCREEN rule to the other screen that puts the hero
 #    just outside the linked hotzone, inside the game area;
 #  - check map: same size as the map; screen borders white, BTILE outlines red
-#    (obstacles), hotzone outlines green (drawn last), black elsewhere
+#    (obstacles, decorations), blue (items) and yellow (crumbs), hotzone outlines green
+#    (drawn last), black elsewhere
 #    (doc/MAPGEN.md "--generate-check-map").
 #  - auto hotzones only over holes: 12 border hotzones, on the 6 holes of
 #    the 7 shared borders (the StartScreen-AutoScreen_001_000 and
@@ -127,13 +130,15 @@ for my $f ( grep { m{^btiles/auto_} } @out ) {
     $btile{ $name } = { rows => $rows, cols => $cols, comment => [ split( ' ', $comment // '' ) ], png => kv( $png // '' ), file => $f };
 }
 
-# the .tiledef, parsed here: name row col width height [type [meta]]
-my %tiledef;
+# the .tiledef, parsed here: name row col width height [type [meta]]; a
+# crumb's type=... meta names the BTILE that its CRUMB placements show
+my ( %tiledef, %crumb_btile );
 open( $fh, '<', "$tmp/game_data/png/test-tiles.tiledef" ) or die $!;
 while ( <$fh> ) {
     s/#.*//;
-    my ( $n, $r, $c, $w, $h, $t ) = split;
+    my ( $n, $r, $c, $w, $h, $t, @meta ) = split;
     $tiledef{ $n } = { row => $r, col => $c, w => $w, h => $h, type => $t // 'obstacle' } if defined $h;
+    $crumb_btile{ $_ } = "test_tiles_r0_$n" for map { /^type=(.*)$/ ? $1 : () } @meta;
 }
 close( $fh );
 
@@ -162,6 +167,10 @@ for my $s ( @screens ) {
     for my $line ( split( /\n/, $text ) ) {
         if ( $line =~ /^\s*(OBSTACLE|DECORATION|ITEM)\s+(.*)$/ ) {
             push @{ $d{'placements'} }, { type => lc $1, %{ kv( $2 ) } };
+        } elsif ( $line =~ /^\s*CRUMB\s+(.*)$/ ) {
+            my $p = { type => 'crumb', %{ kv( $1 ) } };
+            $p->{'BTILE'} = $crumb_btile{ $p->{'TYPE'} // '' } // 'no crumb BTILE of type ' . ( $p->{'TYPE'} // '?' );
+            push @{ $d{'placements'} }, $p;
         } elsif ( $line =~ /^\s*HOTZONE\s+(.*)$/ ) {
             push @{ $d{'hotzones'} }, kv( $1 );
         } elsif ( $line !~ /^\s*(BEGIN_SCREEN|END_SCREEN|NAME|DATASET|HERO|TITLE)\b/ ) {
@@ -248,7 +257,11 @@ my %covered;	# "screen row,screen col" => { "cell row,cell col" => count }
         }
     }
     is( join( "\n", @bad ), '', 'every screen rebuilt from its BTILE placements equals the map; the rest is background' );
-    is_deeply( [ sort keys %used_type ], [ 'obstacle' ], 'the demo map holds obstacles only (the check-map colours below rely on it)' );
+    # candy, shovel and truck (2x2 items), candy_holder, shovel_holder,
+    # spot_1 and truck_holder (2x2 decorations) and redpill (1x1 crumb) are
+    # on the map: under 6 cells, they are placed whole with their type (#498)
+    is_deeply( [ sort keys %used_type ], [ 'crumb', 'decoration', 'item', 'obstacle' ],
+        'the demo map holds obstacles, decorations, items and crumbs (#498)' );
 }
 
 ######## MAPDEF metadata
@@ -362,7 +375,8 @@ is( scalar( keys %green ), 1, 'the map has one green rectangle (a user hotzone)'
         for my $p ( @{ $scr{ $s }{'placements'} } ) {
             my $b = $btile{ $p->{'BTILE'} } or next;
             my ( $x, $y ) = ( $sc * $SW + 8 * ( $p->{'COL'} - $LEFT ), $sr * $SH + 8 * ( $p->{'ROW'} - $TOP ) );
-            $rect->( $x, $y, $x + 8 * $b->{'cols'} - 1, $y + 8 * $b->{'rows'} - 1, 'FF0000' );
+            my $colour = { item => '0000FF', crumb => 'FFFF00' }->{ $p->{'type'} } // 'FF0000';
+            $rect->( $x, $y, $x + 8 * $b->{'cols'} - 1, $y + 8 * $b->{'rows'} - 1, $colour );
         }
     }
     for my $s ( @screens ) {
@@ -376,7 +390,7 @@ is( scalar( keys %green ), 1, 'the map has one green rectangle (a user hotzone)'
     for my $y ( 0 .. $#want ) {
         $wrong += grep { $want[ $y ][ $_ ] ne ( $check->[ $y ][ $_ ] // '' ) } 0 .. $#{ $want[ $y ] };
     }
-    is( $wrong, 0, 'check map: outlines recomputed from the gdata (screens white, BTILEs red, hotzones green)' );
+    is( $wrong, 0, 'check map: outlines recomputed from the gdata (screens white, BTILEs red, items blue, crumbs yellow, hotzones green)' );
 }
 
 done_testing();
