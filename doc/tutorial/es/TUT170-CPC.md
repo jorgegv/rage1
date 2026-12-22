@@ -139,7 +139,7 @@ El build termina con estas líneas:
 
 ```
 Checking the link map against the cpc-flat memory map (code from 0x0100)...
-  OK: program $0100-$9332, image to $885A, 7552 bytes free (load_limit $A6FC; bss up to $B0B3; stack $0100 down, 192 bytes kept)
+  OK: program $0100-$932C, image to $8854, 7558 bytes free (load_limit $A6FC; bss up to $B0B3; stack $0100 down, 192 bytes kept)
 Build completed SUCCESSFULLY (cpc-flat)
 ```
 
@@ -218,8 +218,8 @@ Primero sale el menú, después la intro, y después de ellos el juego:
 ![El juego en el CPC, con la paleta de datagen](../img/170-cpc-auto-palette.png)
 
 ¡Funciona!  El mismo juego, con los mismos gráficos... pero algo falla con
-los colores: las vidas de Marcos, amarillo brillante en el Spectrum, son
-blancas.
+los colores: las vidas de Marcos, amarillo brillante en el Spectrum, son de
+color blanco (se ve gris).
 
 ## La paleta
 
@@ -266,10 +266,11 @@ brillante para las vidas:
 ```
 // the CPC stage: the Amstrad CPC 464 build, in mode 1 (4 colours), with the
 // 32 columns of the ZX screen in the middle of the 40 of the CPC.
-// The palette: without CPC_PALETTE datagen picks black, white, red and
-// bright white (the colours of most cells of the graphics on the screens),
-// and the bright yellow lives come out white; so the palette is given here:
-// firmware colours 0 (black), 3 (red), 13 (white) and 24 (bright yellow)
+// The palette: without CPC_PALETTE datagen picks black, white (looks
+// grey), red and bright white (the colours of most cells of the graphics
+// on the screens), and the bright yellow lives come out white; so the
+// palette is given here: firmware colours 0 (black), 3 (red), 13 (white)
+// and 24 (bright yellow)
 PATCH_GAME_CONFIG
 	CPC_MODE		1
 	CPC_SCREEN_POSITION	LEFT=4

@@ -1,3 +1,14 @@
+// the first game event after the first minute of the game (Marcos shoots,
+// a bubble kills an enemy, Marcos picks up a toy or loses a life): his
+// mother calls him (user flag 0x01: only once)
+BEGIN_RULE
+	SCREEN	__EVENTS__
+	CHECK	GAME_TIME_MORE_THAN 60
+	CHECK	USER_FLAG_IS_RESET 0x01
+	DO	SET_USER_FLAG 0x01
+	DO	CALL_CUSTOM_FUNCTION NAME=show_message PARAM=1
+END_RULE
+
 // sounds for the game events: the engine does not play the SOUND events of
 // Game.gdata by itself, these rules do (see doc/GAME-EVENTS.md)
 BEGIN_RULE

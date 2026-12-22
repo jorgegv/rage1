@@ -5,14 +5,3 @@ BEGIN_RULE
 	CHECK	HERO_OVER_HOTZONE DoorEast
 	DO	WARP_TO_SCREEN DEST_SCREEN=LivingRoom DEST_HERO_X=24
 END_RULE
-
-// the first time Marcos goes through a door after the first minute of the
-// game, his mother calls him (user flag 0x01: only once)
-BEGIN_RULE
-	SCREEN	Garden
-	WHEN	ENTER_SCREEN
-	CHECK	GAME_TIME_MORE_THAN 60
-	CHECK	USER_FLAG_IS_RESET 0x01
-	DO	SET_USER_FLAG 0x01
-	DO	CALL_CUSTOM_FUNCTION NAME=show_message PARAM=1
-END_RULE

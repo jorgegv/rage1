@@ -114,13 +114,13 @@ Game Configuration : TidyUp
 Build Configuration: 128K
 ...
 Compiling DATASET build/generated/datasets/dataset_0.bin ...
--- dataset_0.bin uncompressed size: 3690 bytes
+-- dataset_0.bin uncompressed size: 3660 bytes
 Compressing DATASET build/generated/datasets/dataset_0.bin ...
--- dataset_0.zx0 compressed size: 1730 bytes
+-- dataset_0.zx0 compressed size: 1708 bytes
 Compiling CODESET build/generated/codesets/codeset_0.bin ...
 ...
 Bank layout:
-  Bank 1: DS-0(1730b) - TOTAL: 1730 bytes
+  Bank 1: DS-0(1708b) - TOTAL: 1708 bytes
   Bank 3: TOTAL: 0 bytes
   Bank 4: RAGE1_RESERVED(4912b) - TOTAL: 4912 bytes
   Bank 6: CS-0(20b) - TOTAL: 20 bytes
