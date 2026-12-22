@@ -757,7 +757,8 @@ END_GAME_CONFIG
   overlay restates only what changes. The overlay of the platform being
   built is used whether that platform is the declared one or one given with
   `make build PLATFORM=<platform>`; the second case needs the overlay's
-  `game_data/` directory, a `game_src/` alone is not enough. Example:
+  `game_data/` directory, a `game_src/` alone is not enough. The directory
+  may be empty: the build then uses the shared `game_data/` as it is. Example:
   `games/minimal_jsp/cpc464/game_data/patches/game_config/cpc464.gdata`
   adds `CPC_MODE 1_MONO` to the ZX game `minimal_jsp`, and the
   `cpc464/game_src/menu_controllers.h` of `games/default_jsp` replaces the
