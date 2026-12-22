@@ -430,7 +430,9 @@ mapgen cuenta lo que encuentra y lo que escribe:
 Warning: color #000000 (BLACK)  detected but ignored
 ...
 -- Screen (0,0): matched 2 BTILEs, 184 tiny 1x1 BTILEs
+-- Screen (0,1): matched 0 BTILEs, 192 tiny 1x1 BTILEs
 -- Screen (1,0): matched 3 BTILEs, 176 tiny 1x1 BTILEs
+-- Screen (1,1): matched 0 BTILEs, 172 tiny 1x1 BTILEs
 Adding automatic HOTZONEs...
 Scanning HOTZONEs...
 -- Identified 3 global HOTZONEs
