@@ -281,12 +281,11 @@ EOF_TILES
                 $ctx->{dataset_dependency}{ $dataset }{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $tile->{'name'} } },
             );
         # a btile also in the home dataset keeps the home definitions from
-        # game_data.h, which the dataset source includes (D-57)
+        # game_data.h, which the dataset source includes (D-57).  A dataset
+        # source gets only BTILE_ID_<name>, its index in the dataset's own
+        # table; no BTILE_<name> pointer: nothing in a dataset build uses one,
+        # and home_assets would be the wrong table for a dataset index (#481)
         } elsif ( not exists( $ctx->{dataset_dependency}{'home'}{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $tile->{'name'} } } ) ) {
-            push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "#define BTILE_%s\t( &home_assets->all_btiles[ %d ] )\n",
-                uc( $tile->{'name'} ),
-                $ctx->{dataset_dependency}{ $dataset }{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $tile->{'name'} } },
-            );
             push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "#define BTILE_ID_%s\t%d\n",
                 uc( $tile->{'name'} ),
                 $ctx->{dataset_dependency}{ $dataset }{'btile_global_to_dataset_index'}{ $ctx->{btile_name_to_index}{ $tile->{'name'} } },

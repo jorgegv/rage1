@@ -1,0 +1,42 @@
+// the garden: the shovel, some trees and two bees
+BEGIN_SCREEN
+	NAME		Garden
+	TITLE		"THE GARDEN"
+	HERO		STARTUP_XPOS=120 STARTUP_YPOS=88
+
+	OBSTACLE	NAME=Tree1	BTILE=Tree	ROW=4 COL=12
+	OBSTACLE	NAME=Tree2	BTILE=Tree	ROW=14 COL=18
+	OBSTACLE	NAME=Tree3	BTILE=Tree	ROW=13 COL=8
+
+	ITEM		NAME=Shovel	BTILE=Shovel	ROW=5 COL=5
+
+	// the bees fly over the trees (BOUNCE=0), and turn round at the ends
+	// of their way: FlyRight while X grows, FlyLeft while it falls
+	ENEMY		NAME=Bee1	SPRITE=Bee	COLOR=INK_YELLOW	MOVEMENT=LINEAR XMIN=24 YMIN=40 XMAX=216 YMAX=40 INITX=120 INITY=40 DX=2 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=4 BOUNCE=0 SEQUENCE_A=FlyRight SEQUENCE_B=FlyLeft INITIAL_SEQUENCE=FlyRight CHANGE_SEQUENCE_HORIZ=1
+	ENEMY		NAME=Bee2	SPRITE=Bee	COLOR=INK_YELLOW	MOVEMENT=LINEAR XMIN=24 YMIN=128 XMAX=216 YMAX=128 INITX=60 INITY=128 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=4 BOUNCE=0 SEQUENCE_A=FlyRight SEQUENCE_B=FlyLeft INITIAL_SEQUENCE=FlyRight CHANGE_SEQUENCE_HORIZ=1
+
+	// door east, to LivingRoom
+	HOTZONE		NAME=DoorEast	X=240 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
+
+	DEFINE		NAME=Wall	DIGRAPH=WW	BTILE=Wall	TYPE=OBSTACLE
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                        "
+	SCREEN_DATA	"WWWW                                                        "
+	SCREEN_DATA	"WWWW                                                        "
+	SCREEN_DATA	"WWWW                                                        "
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+END_SCREEN

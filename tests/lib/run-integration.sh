@@ -17,6 +17,10 @@
 # the calling make's command line say). test.conf keys (tests/lib/testlib.sh, tl_conf_load):
 #
 #   GAME=games/<name>   the game; built with "make build-<name>"
+#   PLATFORM=zx48|zx128 optional (#462): the game built for this platform with
+#                       "make build target_game=games/<name> PLATFORM=<p>",
+#                       through its <p>/ overlay when it is not the platform
+#                       the game declares; not with RELEASE=1
 #   RELEASE=0|1         1: built from a copy without its DEBUG_AREA line
 #   FRAMES=N            JNEXT exit bound
 #   CASES="..."         cases the run must report; a case <id>.scr is the
@@ -36,7 +40,7 @@
 #                       POSTCHECK with tests/lib/audiocmp.pl (§3.8)
 #
 # Build cache (§3.10): each game (and each release copy) is built at most once
-# per run, into tests/results/integration/<game>[@release]/: game.tap,
+# per run, into tests/results/integration/<game>[@release|@<platform>]/: game.tap,
 # main.map, build/generated/, engine/banked_code/banked_code.{bin,map},
 # engine/src/{memory,interrupts}.c.lis (paths relative to the repository root),
 # offsets.c.lis (tests/lib/offsets.sh) and build.log. A cache is
@@ -107,19 +111,20 @@ ti_toolchain() {
     { zcc 2>&1 || true; } | grep -m1 -E '^zcc ' || true
 }
 
-# ti_src_key <game> <release>: SHA-256 of the build's inputs (a symlink to a
-# directory, e.g. engine/loader48 -> loader-zx48, is left out: its target is
-# listed itself); returns 1 if
+# ti_src_key <game> <release> [<platform>]: SHA-256 of the build's inputs (a
+# symlink to a directory, e.g. engine/loader48 -> loader-zx48, is left out: its
+# target is listed itself); returns 1 if
 # git cannot list them or a listed file cannot be read (e.g. a tracked file
 # deleted from disk)
 ti_src_key() {
-    local game="$1" release="$2" a b
+    local game="$1" release="$2" platform="${3-}" a b
     a=$(git ls-files -z -co --exclude-standard -- engine lib tools etc Makefile Makefile.common \
             Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 'zpragma*.inc' mmap-zx.inc "$game" tests/lib/offsets.c tests/lib/offsets.sh |
         sort -z | perl -0 -ne 'chomp; print "$_\0" unless -l && -d' | xargs -0 -r sha256sum) || return 1
     b=$(git -C external/jsp ls-files -z -co --exclude-standard |
         sort -z | (cd external/jsp && xargs -0 -r sha256sum)) || return 1
-    printf 'format=%s game=%s release=%s\n%s\n%s\n' "$TI_CACHE_FORMAT" "$game" "$release" "$a" "$b" |
+    printf 'format=%s game=%s release=%s%s\n%s\n%s\n' "$TI_CACHE_FORMAT" "$game" "$release" \
+            "${platform:+ platform=$platform}" "$a" "$b" |
         sha256sum | cut -d' ' -f1
 }
 
@@ -162,12 +167,14 @@ ti_endgame() {
     } > "$out"
 }
 
-# ti_build <game> <release>: makes or reuses the cache and sets TI_CACHE to
-# its directory. Returns 1 if the build failed.
+# ti_build <game> <release> [<platform>]: makes or reuses the cache and sets
+# TI_CACHE to its directory. With <platform> (zx48 or zx128, #462) the game is
+# built for it (cache <game>@<platform>). Returns 1 if the build failed.
 ti_build() {
-    local game="$1" release="$2" tag cache key tc gdir target status=0 t0
+    local game="$1" release="$2" platform="${3-}" tag cache key tc gdir target status=0 t0
     tag=$game
     [ "$release" = 1 ] && tag="$game@release"
+    [ -n "$platform" ] && tag="$game@$platform"
     cache="$RESULTS/$tag"
     TI_CACHE=$cache
     if [ -n "${ti_built[$tag]-}" ]; then
@@ -176,7 +183,7 @@ ti_build() {
     ti_built[$tag]=fail
     TI_BUILD_ERR=''
 
-    if ! key=$(ti_src_key "games/$game" "$release"); then
+    if ! key=$(ti_src_key "games/$game" "$release" "$platform"); then
         ti_fail "cannot compute the source key of $tag: git ls-files failed, or a listed file is missing or unreadable"; return
     fi
     tc=$(ti_toolchain)
@@ -205,6 +212,9 @@ ti_build() {
         fi
         sed -i -E '/^[[:space:]]*DEBUG_AREA[[:space:]]/d' "$gdir/game_data/game_config/Game.gdata"
         ti_make -s build target_game="$gdir" >"$cache/build.log" 2>&1 || status=$?
+    elif [ -n "$platform" ]; then
+        gdir="games/$game"
+        ti_make -s build target_game="$gdir" PLATFORM="$platform" >"$cache/build.log" 2>&1 || status=$?
     else
         gdir="games/$game"
         ti_make -s "build-$game" >"$cache/build.log" 2>&1 || status=$?
@@ -212,7 +222,7 @@ ti_build() {
     if [ "$status" -ne 0 ]; then
         ti_fail "build of $tag failed (make exit $status), see $cache/build.log"; return
     fi
-    target=$(ti_target "$gdir")
+    if [ -n "$platform" ]; then target=${platform#zx}; else target=$(ti_target "$gdir"); fi
     if [ "$target" != 48 ] && [ "$target" != 128 ]; then
         ti_fail "$gdir: no PLATFORM zx48|zx128 (or ZX_TARGET 48|128) line"; return
     fi
@@ -253,7 +263,7 @@ ti_update_refs() {
 
 # ti_run <test dir>: one scenario
 ti_run() {
-    local tdir="$1" id cache game release target shared='' run status=0 machine c
+    local tdir="$1" id cache game release platform target shared='' run status=0 machine c
     local -a cs_maps=() extra=() incs=()
     id="I-$(basename "$tdir")"
     run="$RESULTS/$id"
@@ -261,13 +271,22 @@ ti_run() {
     mkdir -p "$run"
     echo "===== $id"
 
+    unset PLATFORM
     if ! tl_conf_load "$tdir/test.conf"; then rc=1; return; fi
+    platform=${PLATFORM-}
+    unset PLATFORM
+    if [ -n "$platform" ] && [ "$platform" != zx48 ] && [ "$platform" != zx128 ]; then
+        tl_err "$tdir/test.conf: PLATFORM must be zx48 or zx128: '$platform'"; rc=1; return
+    fi
     if ! [[ "${GAME-}" =~ ^games/[A-Za-z0-9_]+$ ]] || [ ! -d "$GAME" ]; then
         tl_err "$tdir/test.conf: GAME must name a directory games/<name>: '${GAME-}'"; rc=1; return
     fi
     release=${RELEASE:-0}
     if [ "$release" != 0 ] && [ "$release" != 1 ]; then
         tl_err "$tdir/test.conf: RELEASE must be 0 or 1: '$release'"; rc=1; return
+    fi
+    if [ "$release" = 1 ] && [ -n "$platform" ]; then
+        tl_err "$tdir/test.conf: PLATFORM cannot be used with RELEASE=1"; rc=1; return
     fi
     if [ -z "$FRAMES" ]; then tl_err "$tdir/test.conf: FRAMES is required"; rc=1; return; fi
     if [ -n "${SHARED-}" ]; then
@@ -279,9 +298,9 @@ ti_run() {
     fi
     game=${GAME#games/}
 
-    if ! ti_build "$game" "$release"; then
+    if ! ti_build "$game" "$release" "$platform"; then
         cache=$TI_CACHE
-        echo "CASE B-01 FAIL $GAME (RELEASE=$release): $TI_BUILD_ERR" >"$run/build.cases"
+        echo "CASE B-01 FAIL $GAME (RELEASE=$release${platform:+ PLATFORM=$platform}): $TI_BUILD_ERR" >"$run/build.cases"
         tl_account "" "" - "$run" "$run/build.cases"
         return
     fi

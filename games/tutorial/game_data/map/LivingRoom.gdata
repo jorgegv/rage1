@@ -1,0 +1,38 @@
+// the living room: the truck, and a ghost floating left and right
+BEGIN_SCREEN
+	NAME		LivingRoom
+	TITLE		"THE LIVING ROOM"
+	HERO		STARTUP_XPOS=120 STARTUP_YPOS=88
+
+	ITEM		NAME=Truck	BTILE=Truck	ROW=16 COL=5
+
+	ENEMY		NAME=RoomGhost	SPRITE=Ghost	COLOR=INK_CYAN	MOVEMENT=LINEAR XMIN=24 YMIN=120 XMAX=216 YMAX=120 INITX=180 INITY=120 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1
+
+	// door north, to Hallway; door west, to Garden
+	HOTZONE		NAME=DoorNorth	X=104 Y=8 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1
+	HOTZONE		NAME=DoorWest	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
+
+	BACKGROUND	BTILE=Floor	ROW=1 COL=1 WIDTH=30 HEIGHT=20 PROBABILITY=20
+
+	DEFINE		NAME=Wall	DIGRAPH=WW	BTILE=Wall	TYPE=OBSTACLE
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWW                WWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWW                WWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"                                            WWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"                                            WWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"                                                        WWWW"
+	SCREEN_DATA	"                                                        WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+END_SCREEN

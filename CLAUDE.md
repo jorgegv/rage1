@@ -41,7 +41,7 @@ make build-minimal
 make build-mapgen
 ```
 
-Run in FUSE emulator:
+Run the last build (JNext on the ZX, Caprice32 on the CPC; `make run-fuse` for FUSE):
 ```bash
 make run
 ```

@@ -1,0 +1,44 @@
+// the toys: each one is an inventory item, and also the obstacle that
+// shows the toy in its place in the bedroom once Marcos leaves it there
+BEGIN_BTILE
+	NAME	Ball
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=64 YPOS=0 WIDTH=16 HEIGHT=16
+END_BTILE
+
+BEGIN_BTILE
+	NAME	Truck
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=0 YPOS=16 WIDTH=16 HEIGHT=16
+END_BTILE
+
+BEGIN_BTILE
+	NAME	Shovel
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=32 YPOS=16 WIDTH=16 HEIGHT=16
+END_BTILE
+
+// the places of the toys in the bedroom: a dotted outline of each toy
+BEGIN_BTILE
+	NAME	BallPlace
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=80 YPOS=0 WIDTH=16 HEIGHT=16
+END_BTILE
+
+BEGIN_BTILE
+	NAME	TruckPlace
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=16 YPOS=16 WIDTH=16 HEIGHT=16
+END_BTILE
+
+BEGIN_BTILE
+	NAME	ShovelPlace
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/tiles.png XPOS=48 YPOS=16 WIDTH=16 HEIGHT=16
+END_BTILE
