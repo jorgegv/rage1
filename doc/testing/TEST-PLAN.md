@@ -1160,7 +1160,13 @@ each file below has the details.
   or both; a hero blocked for 25 frames with game-loop iterations swaps the
   axis order) and hunts an enemy of the current screen (lines up, faces
   it, fires when it is in line; optionally from a fixed row), until the
-  game's GAME_END / GAME_OVER function. `offsets.c` gained
+  game's GAME_END / GAME_OVER function. Within 2 px of the enemy's X the
+  hero counts as lined up even when it is off the aim point 4 px ahead of
+  the enemy (#479): the hero walks no faster than `default`'s Screen01
+  Ghost2, and with some interrupt timings it stayed glued to the ghost's X
+  chasing that point, never turning to fire: with z88dk's Arkos player
+  (#398) `I-default-win` ran out of frames, and 15 more NOPs in main's
+  tracker tick delayed the kill by about 1160 frames. `offsets.c` gained
   `OFF_ASSET_STATE_TABLE_PTR`, `OFF_HERO_LAST_DIR`,
   `OFF_HERO_IMMUNITY_TIMER`, `SIZE_ASSET_STATE` and, with crumbs,
   `OFF_CRUMB_COUNTER` and `SIZE_CRUMB_INFO`. Scenarios that cannot end
