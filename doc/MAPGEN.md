@@ -128,6 +128,12 @@ Input data:
   matched as one of these 1x1 BTILEs.  So a BTILE of fewer than 6 cells
   goes on the map as its separate 1x1 cells.
 
+  Except the DECORATION, ITEM, CRUMB and HARMFUL BTILEs: as 1x1 cells they
+  would be obstacles, so MAPGEN looks for these as a whole at any size (e.g.
+  a 1x1 crumb or a 2x2 item), and places them with their type.  A 1x1 one
+  takes the place of the 1x1 cell of the same graphics.  Only the OBSTACLE
+  BTILEs of fewer than 6 cells go on the map as their 1x1 cells.
+
   With the option `--coalesce-tiny-btiles`, MAPGEN joins the 1x1 cells of
   each screen that are next to each other into bigger rectangular synthetic
   BTILEs, of 6 cells or more, named `synth_<map>_NNNNN` after the map PNG
@@ -296,20 +302,20 @@ The following section illustrates the workflow previously indicated.
   -- BTile PNG: games/mapgen/game_data/png/test-tiles.png
   Loading BTILEs...
   -- Generating BTILE data...
-  -- File games/mapgen/game_data/png/test-tiles.png: read 688 BTILEs
+  -- File games/mapgen/game_data/png/test-tiles.png: read 784 BTILEs
   -- Sorting BTILEs...
-  -- Total candidate BTILEs defined: 525
+  -- Total candidate BTILEs defined: 588
   Processing Main Map...
   -- Loaded Main Map: 576x256 pixels, 32 rows x 72 columns (8x8 cells)
   -- Main Map has 2 rows of 3 screens each
   -- Screen metadata loaded from MAPDEF file
   Identifying BTILEs in Main Map...
-  -- Screen (0,0): matched 13 BTILEs, 56 tiny 1x1 BTILEs
-  -- Screen (0,1): matched 5 BTILEs, 75 tiny 1x1 BTILEs
+  -- Screen (0,0): matched 15 BTILEs, 48 tiny 1x1 BTILEs
+  -- Screen (0,1): matched 6 BTILEs, 71 tiny 1x1 BTILEs
   -- Screen (0,2): matched 6 BTILEs, 56 tiny 1x1 BTILEs
-  -- Screen (1,0): matched 7 BTILEs, 70 tiny 1x1 BTILEs
-  -- Screen (1,1): matched 6 BTILEs, 80 tiny 1x1 BTILEs
-  -- Screen (1,2): matched 11 BTILEs, 114 tiny 1x1 BTILEs
+  -- Screen (1,0): matched 8 BTILEs, 66 tiny 1x1 BTILEs
+  -- Screen (1,1): matched 7 BTILEs, 76 tiny 1x1 BTILEs
+  -- Screen (1,2): matched 13 BTILEs, 106 tiny 1x1 BTILEs
   Scanning HOTZONEs...
   -- Identified 7 global HOTZONEs
   -- 6 HOTZONEs were split between screens
@@ -324,9 +330,16 @@ The following section illustrates the workflow previously indicated.
   -- File new_game_data/map/Stairs.gdata for screen 'Stairs' was created
   -- File new_game_data/map/StartScreen.gdata for screen 'StartScreen' was created
   Generating BTile GDATA files...
-  -- File new_game_data/btiles/auto_test_tiles_r0_cell_r000c000.gdata for BTILE 'test_tiles_r0_cell_r000c000' was created
+  -- File new_game_data/btiles/auto_test_tiles_r0_cell_r000c016.gdata for BTILE 'test_tiles_r0_cell_r000c016' was created
   ...
+  -- File new_game_data/btiles/auto_test_tiles_r0_candy.gdata for BTILE 'test_tiles_r0_candy' was created
+  -- File new_game_data/btiles/auto_test_tiles_r0_candy_holder.gdata for BTILE 'test_tiles_r0_candy_holder' was created
+  -- File new_game_data/btiles/auto_test_tiles_r0_spot_1.gdata for BTILE 'test_tiles_r0_spot_1' was created
   -- File new_game_data/btiles/auto_test_tiles_r0_desk.gdata for BTILE 'test_tiles_r0_desk' was created
+  -- File new_game_data/btiles/auto_test_tiles_r0_truck.gdata for BTILE 'test_tiles_r0_truck' was created
+  -- File new_game_data/btiles/auto_test_tiles_r0_truck_holder.gdata for BTILE 'test_tiles_r0_truck_holder' was created
+  -- File new_game_data/btiles/auto_test_tiles_r0_shovel.gdata for BTILE 'test_tiles_r0_shovel' was created
+  -- File new_game_data/btiles/auto_test_tiles_r0_shovel_holder.gdata for BTILE 'test_tiles_r0_shovel_holder' was created
   -- File new_game_data/btiles/auto_test_tiles_r0_bed.gdata for BTILE 'test_tiles_r0_bed' was created
   -- File new_game_data/btiles/auto_test_tiles_r0_wall_4x2.gdata for BTILE 'test_tiles_r0_wall_4x2' was created
   Generating Flow GDATA files...

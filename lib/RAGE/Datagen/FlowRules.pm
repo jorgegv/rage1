@@ -188,6 +188,9 @@ sub validate_and_compile_rule {
             $action_data = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $rule->{'screen'} } ]{'btile_name_to_index'}{ $action_data };
             defined( $action_data ) or
                 die "Rule for screen '$rule->{screen}': $action: undefined btile '$name'\n";
+            # the action keeps the index in a uint8_t (.data.btile.num_btile, #501)
+            ( $action_data <= 255 ) or
+                die "Rule for screen '$rule->{screen}': $action: btile '$name' is btile number $action_data of the screen, but $action can only reach the first 256 (0..255): move its line before the others\n";
         }
 
         # enemy filtering
