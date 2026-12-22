@@ -41,7 +41,7 @@ use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platfor
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
 use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
-use RAGE::Datagen::Screens qw( validate_screen compile_screen compile_screen_animated_btiles );
+use RAGE::Datagen::Screens qw( validate_screen compile_screen compile_screen_harmful_btiles compile_screen_animated_btiles );
 use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known );
 
 use Exporter 'import';
@@ -750,7 +750,8 @@ sub read_input_data {
                         $ctx->{screen_name_to_index}{ $cur_screen->{'name'}} = scalar( @{ $ctx->{all_screens} } );
                         push @{ $ctx->{all_screens} }, $cur_screen;
                     } else {
-                        # the patch may add animated btiles (#503)
+                        # the patch may add HARMFUL (#507) and animated (#503) btiles
+                        compile_screen_harmful_btiles( $ctx, $cur_screen );
                         compile_screen_animated_btiles( $ctx, $cur_screen );
                         $screen_patching = 0;
                     }

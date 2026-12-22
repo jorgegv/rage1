@@ -121,4 +121,24 @@ for my $case ( [ 255, 1 ], [ 254, 0 ] ) {
     }
 }
 
+# #507: a HARMFUL btile added only by a PATCH_SCREEN, in a game with no other
+# HARMFUL btile, enables HARMFUL_BTILES and HERO_CHECK_TILES_BELOW like one
+# written in the screen's own block: same output as the inline reference
+# (before #507 the patch path never enabled them, so it never harmed)
+my $harmline = 'HARMFUL NAME=Spike BTILE=Block ROW=12 COL=12';
+my $hplain = slurp( "$plain->{gen}/features.h" );
+unlike( $hplain, qr/^#define BUILD_FEATURE_(HARMFUL_BTILES|HERO_CHECK_TILES_BELOW)$/m,
+    'T-datagen-06-harmful: control: the game without the patch enables neither feature' );
+$t = three_screens();
+write_file( $t, 'patches/map/P.gdata', "PATCH_SCREEN NAME=Other\n\t$harmline\nEND_SCREEN\n" );
+my $hpatched = run_ok( 'T-datagen-06-harmful-patched', $t );
+$t = three_screens();
+add_lines( $t, 'map/Other.gdata', 'END_SCREEN', $harmline );
+my $hinline = run_ok( 'T-datagen-06-harmful-inline', $t );
+$diff = gen_diff( $hinline->{gen}, $hpatched->{gen} );
+ok( !defined( $diff ), 'T-datagen-06-harmful: patched HARMFUL btile output equals the inline reference' ) or diag( $diff );
+my $hfeat = slurp( "$hpatched->{gen}/features.h" );
+like( $hfeat, qr/^#define BUILD_FEATURE_HARMFUL_BTILES$/m, 'T-datagen-06-harmful: HARMFUL_BTILES is enabled' );
+like( $hfeat, qr/^#define BUILD_FEATURE_HERO_CHECK_TILES_BELOW$/m, 'T-datagen-06-harmful: HERO_CHECK_TILES_BELOW is enabled' );
+
 done_testing();
