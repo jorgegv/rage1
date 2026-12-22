@@ -3555,8 +3555,9 @@ For each:
    (`tests/lib/cap32.sh --sna`, whose first 50 frames are Caprice32's
    boot wait). `F` is after the load, before the game starts: the run
    fails if a ROM is still on or the clock has not run (the game has not
-   set up its interrupts), or if the snapshot is inside the ISR's 50 Hz
-   body. `PSG_FRAMES` runs from the same snapshot.
+   set up its interrupts), or if the snapshot is inside the ISR
+   (`_rage1_cpc_isr`, by its PC) or its 50 Hz body. `PSG_FRAMES` runs
+   from the same snapshot.
 8. with `NOSPRITES=1` (#482), the screen state of `<ID>.scr` (and of
    `<ID>.text`) is taken without the sprites (`tests/lib/cpcscr.pl -b`):
    each cell of JSP's grid shows the tile its background tile table (BTT)
