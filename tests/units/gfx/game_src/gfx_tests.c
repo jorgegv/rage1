@@ -140,7 +140,9 @@ static const struct place_s {
 #define FIRST_CLIP	2	// places[ 2.. ] up to the empty one are drawn by the guest
 #define NCLIP		4
 
-static const char text[] = "GFX 05 Az09!?~";
+// not const: gfx_print_string() takes a non-const string (z88dk 2.5 warns
+// when a const object is cast to one, #271)
+static char text[] = "GFX 05 Az09!?~";
 #define TEXT_LEN	( sizeof( text ) - 1 )
 
 // Screen02 enemies (x, y), in .gdata order: ET, EB, EL, ER across the
@@ -186,7 +188,8 @@ static const uint8_t bullet_px[ 8 ] = { 0x70, 0x98, 0xB8, 0xF8, 0x70, 0, 0, 0 };
 // (1,3), outside the rect (not drawn: (23,19) stays blank)
 static gfx_rect_t prt_rect = { 22, 16, 3, 2 };
 static gfx_print_ctx_t prt_ctx = GFX_PRINT_CTX_INIT( prt_rect, TEXT_ATTR );
-static const char prt_text[] = "\x10\x02" "A" "\r" "\x13\x01" "B" "\x16\x01\x02" "CD";
+// not const, as text above (#271)
+static char prt_text[] = "\x10\x02" "A" "\r" "\x13\x01" "B" "\x16\x01\x02" "CD";
 static const struct prt_cell_s {
     uint8_t r, c, ch, attr;
 } prt_cells[] = {
