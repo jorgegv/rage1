@@ -47,7 +47,7 @@ built around it in the [GitHub RAGE1 Discussions forum](https://github.com/jorge
   make build
   make run
   ```
-* The demo game and engine has also been tested with ZesarUX, but I find FUSE better suited for quick testing
+* The demo game and engine has also been tested with ZesarUX
 
 ## Windows Quick Start
 
