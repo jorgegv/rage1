@@ -67,7 +67,7 @@ líneas `ITEM` y `ENEMY`:
 BEGIN_SCREEN
 	NAME		Hallway
 	TITLE		"THE HALLWAY"
-	HERO		STARTUP_XPOS=120 STARTUP_YPOS=88
+	HERO		STARTUP_XPOS=56 STARTUP_YPOS=88
 
 	// door west, to Bedroom; door south, to LivingRoom
 	HOTZONE		NAME=DoorWest	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
@@ -371,7 +371,7 @@ pantallas van en un fichero MAPDEF, con el nombre del mapa y la extensión
 # the screens of map.png, for mapgen (doc/MAPGEN.md): row and column of the
 # screen in the map (from 0), and its settings (an _ in the title is a space)
 0 0 name=Bedroom title=MARCOS'S_BEDROOM hero.startup_xpos=120 hero.startup_ypos=88
-0 1 name=Hallway title=THE_HALLWAY hero.startup_xpos=120 hero.startup_ypos=88
+0 1 name=Hallway title=THE_HALLWAY hero.startup_xpos=56 hero.startup_ypos=88
 1 0 name=Garden title=THE_GARDEN hero.startup_xpos=120 hero.startup_ypos=88
 1 1 name=LivingRoom title=THE_LIVING_ROOM hero.startup_xpos=120 hero.startup_ypos=88
 ```
@@ -430,7 +430,9 @@ mapgen cuenta lo que encuentra y lo que escribe:
 Warning: color #000000 (BLACK)  detected but ignored
 ...
 -- Screen (0,0): matched 2 BTILEs, 184 tiny 1x1 BTILEs
+-- Screen (0,1): matched 0 BTILEs, 192 tiny 1x1 BTILEs
 -- Screen (1,0): matched 3 BTILEs, 176 tiny 1x1 BTILEs
+-- Screen (1,1): matched 0 BTILEs, 172 tiny 1x1 BTILEs
 Adding automatic HOTZONEs...
 Scanning HOTZONEs...
 -- Identified 3 global HOTZONEs
@@ -469,7 +471,7 @@ Este es el principio y el final de `mapgen_data/map/Hallway.gdata`:
 ```
 BEGIN_SCREEN
 	NAME	Hallway
-	HERO	STARTUP_XPOS=120 STARTUP_YPOS=88
+	HERO	STARTUP_XPOS=56 STARTUP_YPOS=88
 	TITLE	"THE HALLWAY"
 	OBSTACLE	NAME=GeneratedBTile_0	BTILE=house_r0_cell_r000c000	ROW=1 COL=1 ACTIVE=1 CAN_CHANGE_STATE=0
 	OBSTACLE	NAME=GeneratedBTile_1	BTILE=house_r0_cell_r000c000	ROW=1 COL=2 ACTIVE=1 CAN_CHANGE_STATE=0

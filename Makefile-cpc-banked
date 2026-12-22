@@ -315,13 +315,14 @@ codeset_%.bin:
 
 ##
 ## The banked code (#413): linked at the window by its table, as
-## engine/banked_code/banked_code.bin, which banktool puts in bank 4.
+## engine/banked_code/banked_code.bin, which banktool puts in bank 4.  Its
+## C listings (*.c.lis) are for buildcheck.pl's B-24 (#483).
 ##
 banked_code: $(BIN_BANKED_CODE)
 
 $(BIN_BANKED_CODE): $(CPC_BANKED_CODE_SRC) $(SDCC_IX_DEP)
 	echo "Linking the banked code (bank $(BK_ENGINE_BANK), at $(BK_SWAP_WINDOW))..."
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) -D_BANKED_CODE_BUILD $(SDCC_IX_LDFLAGS) -m --no-crt -o $@ $(CPC_BANKED_CODE_SRC)
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) -D_BANKED_CODE_BUILD $(SDCC_IX_LDFLAGS) -m --no-crt -o $@ $(CPC_BANKED_CODE_SRC)
 	mv $(BANKED_CODE_DIR)/$(shell basename $@ .bin)_code_compiler.bin $@
 	echo "-- $$( basename $@ ): $$( stat -c%s $@ ) bytes (max $(BK_BANK_SIZE))"
 
@@ -343,14 +344,14 @@ $(SDCC_IX_LIB):
 ##
 ## The program: linked at crt_org_code with crt0-cpc-banked.asm, as the raw
 ## main.bin (code, data and the zeroed bss: the boot stage moves all of it)
-## and main.map.
+## and main.map, with C listings (*.c.lis) for buildcheck.pl's B-24 (#483).
 ##
 main: $(MAIN_BIN)
 
 $(MAIN_BIN): $(CPC_SRC) $(SDCC_IX_DEP)
 	echo "Linking the program (org $(MM_CRT_ORG_CODE), map S)..."
 	$(STAGE_MMAP); \
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CRT_CLASSIC_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(CPC_CRT0) -m -o $(MAIN_BIN) $(CPC_SRC)
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(CRT_CLASSIC_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(CPC_CRT0) -m -o $(MAIN_BIN) $(CPC_SRC)
 
 ##
 ## The boot stage: the banks to load (banktool's bank files), assembled with

@@ -22,6 +22,7 @@
 #      engine/banked_code/banked_code.{bin,map} and engine/src/{memory,interrupts}.c.lis
 #      into the run directory with their repository-relative paths, compiles
 #      tests/lib/offsets.c (offsets.sh) and runs tests/lib/buildcheck.pl -u -l
+#      (and -i ., B-24: the build's C listings in the repository tree)
 #   3. preprocesses test.jds (variants/<variant>/test.jds if it exists) with
 #      jdspp.pl --guards u (-I <program dir> -I tests/lib)
 #   4. runs it in JNEXT (tests/lib/jnext.sh, FRAMES frames; with AUDIO_LOG=1
@@ -182,7 +183,8 @@ tu_build() {
         tl_err "$prog $v@$t: offsets.sh failed, see $dir/offsets.log"
         rc=1
     fi
-    perl tests/lib/buildcheck.pl -d "$dir" -u -l "$dir/build.log" >>"$dir/build.cases" 2>&1 || status=$?
+    # B-24 reads the build's C listings where the build left them (-i .)
+    perl tests/lib/buildcheck.pl -d "$dir" -i . -u -l "$dir/build.log" >>"$dir/build.cases" 2>&1 || status=$?
     if [ "$status" -gt 1 ]; then
         tl_err "$prog $v@$t: buildcheck.pl exit $status (see $dir/build.cases)"
         rc=1
