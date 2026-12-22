@@ -22,6 +22,8 @@
 use strict;
 use warnings;
 use FindBin;
+use Cwd qw( realpath );
+use File::Basename qw( dirname );
 use File::Temp qw( tempdir );
 use IPC::Open3;
 use Test::More;
@@ -135,15 +137,23 @@ SKIP: {
     is( $? >> 8, 1, 'T-aytrace-01-music-diff: exits 1' );
     like( $out, qr{^WRITES: DIFFERS}m, 'T-aytrace-01-music-diff: WRITES DIFFERS' );
 
-    # the player as before #359: the CPC table branch disabled
-    open( my $fh, '<', "$root/engine/banked_code/audio/arkos2_player.asm" ) or die $!;
-    my $player = do { local $/; <$fh> };
+    # the player as before #359: z88dk's CPC player (#398, the one
+    # ay-music-check.sh plays) with the period table of its ZX player
+    my $asm = `command -v z88dk-z80asm`;
+    chomp( $asm );
+    my $z88dk = ( $ENV{ZCCCFG} || dirname( realpath( $asm ) ) . '/../lib/config/' ) . '/../..';
+    my %player;
+    foreach my $hw ( [ zx => 'zx/sound/ay/asm_arkos_zx_smc.asm' ], [ cpc => 'cpc/psg/asm_arkos_cpc_smc.asm' ] ) {
+        open( my $fh, '<', "$z88dk/libsrc/target/$hw->[1]" ) or die $!;
+        $player{ $hw->[0] } = do { local $/; <$fh> };
+        close( $fh );
+    }
+    my ( $zx_table ) = $player{zx} =~ /^(PLY_AKG_PERIODTABLE:\n.*)\z/ms or die "no period table in the ZX player\n";
+    $player{cpc} =~ s/^PLY_AKG_PERIODTABLE:\n.*\z/$zx_table/ms or die "no period table in the CPC player\n";
+    open( my $fh, '>', "$tmp/player.asm" ) or die $!;
+    print $fh $player{cpc};
     close( $fh );
-    $player =~ s/(PLY_AKG_PERIODTABLE:\n(?:;;.*\n)*)IF PLY_AKG_HARDWARE_CPC\n/${1}IF 0\n/ or die "no CPC period table in the player\n";
-    open( $fh, '>', "$tmp/player.asm" ) or die $!;
-    print $fh $player;
-    close( $fh );
-    $out = `AY_MUSIC_CHECK_PLAYER='$tmp/player.asm' '$check' -n 50 '$music/music1.asm' 2>&1`;
+    $out = `AY_MUSIC_CHECK_CPC_PLAYER='$tmp/player.asm' '$check' -n 50 '$music/music1.asm' 2>&1`;
     is( $? >> 8, 1, 'T-aytrace-01-music-periods: exits 1' );
     like( $out, qr{^PERIODS: WRONG note period table for the PSG clock: CPC \(1000000 Hz\); first notes: Spectrum 6778 6398 6039, CPC 6778 6398 6039$}m,
         'T-aytrace-01-music-periods: PERIODS WRONG for the CPC' );

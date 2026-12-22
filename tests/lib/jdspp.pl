@@ -581,9 +581,6 @@ my @smc_allow = (
     [ 'jsp_dtt_asm', 'smc_bit_number',          1, 1 ],    # set b,(hl): second opcode byte
     [ 'jsp_ftt_asm', 'ftt_smc_bit_set_res_bit', 1, 1 ],
     [ 'jsp_ftt_asm', 'ftt_smc_bit_number',      1, 1 ],
-    # the Arkos 2 player, resident on 48K (#107), patches operands all over
-    # its code (its period table, last, is read only)
-    [ 'audio_zx_ay_arkos2_c', 'PLY_AKG_START', 0, 'PLY_AKG_PERIODTABLE' ],
 );
 
 sub repo_file { return File::Spec->catfile( $FindBin::Bin, '..', '..', @_ ) }
