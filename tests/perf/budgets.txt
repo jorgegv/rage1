@@ -3,16 +3,14 @@
 # #214, is not counted), worst and average over the perf.jds run, per game.
 #
 # Builds are reproducible since #217 (D-02): the budgets come from one build
-# of commit 314fb5e0 (JSP v0.4.4, after the phase 7 clean-ups of #449) in
-# the pinned container
-# zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
-# (Fedora 45, z88dk v23854), run in JNEXT 1.5.19, 2026-12-21 (#450; 1.5.19
-# gives the figures #417 recorded with 1.5.0 on default, default_jsp and
-# minimal_jsp, #446).
+# of commit 8c15ef71 (main fb228c4a plus #505) in the z88dk 2.5 CI image
+# (0.7.0, #271; zcc v26997-37960a1a59-20261221), run in JNEXT 1.5.19,
+# 2026-12-22 (#506).
 # Except: the worst loop pass of some games still takes one of two values
 # depending on the code layout, which changes between commits and between
-# toolchains (#417's build hits the lower value on blobs, crumbs, get_weapon
-# and monochrome). Those figures keep the previous upper value, from the
+# toolchains (#506's build hits the lower value on blobs, crumbs, default,
+# monochrome and vortex2; #417's on blobs, crumbs, get_weapon and
+# monochrome). Those figures keep the previous upper value, from the
 # z88dk v22110 container before #417 (the maximum over the #216 and #214
 # builds; get_weapon's from #257) until the event behind it is identified:
 # blobs worst and avg, crumbs worst, default worst, get_weapon worst (#417),
@@ -31,20 +29,21 @@ threshold 15
 # line (tests/results/integration/<game>/toolchain). On a build of any other
 # toolchain (a host build) a figure over the threshold is SKIP, not FAIL
 # (#265): code layout alone moves it. Change it with the container.
-toolchain v23854-4d530b6eb7-20261218
+toolchain v26997-37960a1a59-20261221
 
 # game         worst     avg
 blobs         4525470  103452
-crumbs        3834621   91541
-damage_mode   2402656   80576
-default       4815481  107591
-default_jsp   2244995   89633
-get_weapon    4059018   95974
-mapgen        1216176   26804
-minimal        560915   35066
-minimal_jsp    340598   33174
-monochrome    4140895   89507
-overlay_shadow  555258   36211
-sub_bufs_128   549517   35541
-sub_bufs_48    564288   35091
-vortex2       4346268   98361
+crumbs        3834621   90756
+damage_mode   2400173   80204
+default       4815481   96326
+default_jsp   2216495   88166
+get_weapon    4059018   95257
+mapgen        1108434   28656
+minimal        557405   33821
+minimal_jsp    337744   31359
+monochrome    4140895   88637
+overlay_shadow  553730   34909
+sub_bufs_128   550848   36374
+sub_bufs_48    558094   34017
+tutorial      2050876   61544
+vortex2       4346268   92451
