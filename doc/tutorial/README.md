@@ -44,7 +44,7 @@ Any comment, addition, fix or whatever you want to add to this document is
 very welcome.  You can mail me at [`zx@jogv.es`](mailto:zx@jogv.es) or issue a Pull Request in
 GitHub (preferred!)
 
-Tutorial Table of Contents (WIP):
+Tutorial Table of Contents:
 
 0. [Introduction to RAGE1](TUT000-INTRO.md)
 
@@ -81,10 +81,6 @@ Tutorial Table of Contents (WIP):
 16. [Using extra memory banks for game code](TUT160-CODESETS.md)
 
 17. [Port the game to the Amstrad CPC](TUT170-CPC.md)
-
-_WARNING: This tutorial is a Work In Progress, so you can expect to find
-broken links and sections still not written.  This warning will be removed
-when the tutorial is finished._
 
 **Note for Windows users:** my main development environment for RAGE1 is
 Linux, so this tutorial shows the Linux way of doing things.  The easiest
