@@ -33,6 +33,9 @@
 #  - an item, crumb or harmful BTILE of fewer than 6 cells is placed whole,
 #    with its type, not as 1x1 obstacle cells; a 1x1 crumb is not coalesced
 #    with the obstacle cells next to it by --coalesce-tiny-btiles (#498);
+#  - a screen with 256 BTILEs placed, all 1x1 cells, is
+#    accepted: the engine counts them in a uint16_t (btile_data.num_btiles,
+#    engine/include/rage1/map.h), mapgen's per-screen limit (#499);
 #  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
 #    #272): a MAPDEF title=a=b gives TITLE "a=b", and a GAME_CONFIG
 #    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b.
@@ -388,6 +391,23 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     like( $map, qr/^\tCRUMB\tNAME=\S+\tTYPE=RedPill ROW=1 COL=1$/m, 'coalesce next to a crumb: the crumb is on the map' );
     is( scalar( () = $map =~ /^\tOBSTACLE\tNAME=\S+\tBTILE=small_r0_cell_r000c004\t/mg ), 5,
         'coalesce next to a crumb: the 5 wall cells stay 1x1, too few to coalesce' );
+}
+
+######## more than 255 BTILEs placed on a screen (#499)
+
+# one 32x16-cell screen with 256 1x1 wall cells in a chessboard pattern (no
+# two side by side, so no whole wall_4x2): 256 placements, one more than 255
+# and under the engine's limit of 65535
+{
+    my $dir = new_dir();
+    my @cells = grep { ( $_->[0] + $_->[1] ) % 2 == 0 } map { my $r = $_; map { [ $r, $_, @WALL ] } 0 .. 31 } 0 .. 15;
+    draw_map( "$dir/map.png", 256, 128, @cells );
+    my @args = @STD;
+    @args[ 1, 3 ] = ( 32, 16 );	# --screen-cols 32 --screen-rows 16
+    my $res = mapgen( $dir, @args, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, '256 BTILEs on a screen: exit 0' ) or diag( $res->{'all'} );
+    like( $res->{'out'}, qr/^-- Screen \(0,0\): matched 0 BTILEs, 256 tiny 1x1 BTILEs$/m, '256 BTILEs on a screen: all 256 placed' );
+    is( scalar( () = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\tOBSTACLE\t/mg ), 256, '256 BTILEs on a screen: 256 OBSTACLE lines' );
 }
 
 ######## KEY=VALUE values containing '='

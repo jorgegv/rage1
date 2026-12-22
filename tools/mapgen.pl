@@ -1188,15 +1188,26 @@ if ( $coalesce_tiny_btiles ) {
 
 # check btile count for all screens and report BTILE count for those with some
 # identified, whole or 1x1 (these are the screens that will be generated)
+#
+# The limit counts every BTILE placed on the screen: whole, 1x1 and
+# synthetic.  The engine keeps that number in a uint16_t
+# (btile_data.num_btiles in engine/include/rage1/map.h), and datagen does not
+# limit it further (#499)
+my $max_btiles_per_screen = 65535;
+my @placed_btile_count_by_screen;
+foreach my $bt ( @matched_btiles ) {
+    $placed_btile_count_by_screen[ $bt->{'screen_row'} ][ $bt->{'screen_col'} ]++;
+}
 my $screens_with_too_many_btiles = 0;
 foreach my $r ( 0 .. ( $map_screen_rows - 1 ) ) {
     foreach my $c ( 0 .. ( $map_screen_cols - 1 ) ) {
         my $btile_count = $btile_count_by_screen[ $r ][ $c ];
         my $tiny_btile_count = $tiny_btile_count_by_screen[ $r ][ $c ];
+        my $placed_btile_count = $placed_btile_count_by_screen[ $r ][ $c ] || 0;
         if ( $btile_count or $tiny_btile_count ) {
-            if ( $btile_count > 255 ) {
-                warn sprintf( "** WARNING: Screen (%d,%d): matched %d BTILEs (more than 255)\n",
-                    $r, $c, $btile_count );
+            if ( $placed_btile_count > $max_btiles_per_screen ) {
+                warn sprintf( "** WARNING: Screen (%d,%d): placed %d BTILEs (more than %d)\n",
+                    $r, $c, $placed_btile_count, $max_btiles_per_screen );
                 $screens_with_too_many_btiles++;
             } else {
                 printf "-- Screen (%d,%d): matched %d BTILEs, %d tiny 1x1 BTILEs\n",
@@ -1208,7 +1219,7 @@ foreach my $r ( 0 .. ( $map_screen_rows - 1 ) ) {
 
 # die if errors found
 if ( $screens_with_too_many_btiles ) {
-    die "** Error: screens were found with more than 255 BTILEs\n";
+    die "** Error: screens were found with more than $max_btiles_per_screen BTILEs\n";
 }
 
 # At this point, we have:
