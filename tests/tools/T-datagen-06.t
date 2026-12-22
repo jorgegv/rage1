@@ -196,4 +196,14 @@ $r = run_datagen( $t );
 isnt( $r->{status}, 0, 'T-datagen-06-screendata-rows: datagen fails' );
 like( $r->{err}, qr/^Screen 'Other': there must be exactly 21 SCREEN_DATA lines$/m, 'T-datagen-06-screendata-rows: message' );
 
+# a SCREEN_DATA line of 58 characters fails, and the message gives the
+# width the check uses (2 * 30 columns), not 2 * the 21 rows
+$t = three_screens();
+my @short = sd_rows( [ 9, 11, 'WW' ] );
+$short[ 4 ] =~ s/  "$/"/;
+patch_with( $t, $wall, @short );
+$r = run_datagen( $t );
+isnt( $r->{status}, 0, 'T-datagen-06-screendata-cols: datagen fails' );
+like( $r->{err}, qr/^Screen 'Other': SCREEN_DATA lines must be exactly 60 characters long$/m, 'T-datagen-06-screendata-cols: message' );
+
 done_testing();
