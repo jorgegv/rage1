@@ -105,7 +105,7 @@ Optional:
     --auto-hotzones			Enable HOTZONE autodetection between adjacent screens
     --auto-hotzone-bgcolor		When --auto-hotzones is enabled, specifies background color
     --auto-hotzone-width		When --auto-hotzones is enabled, specifies HOTZONE width in pixels (default: 8)
-    --hotzone-color			When --auto-hotzones is disabled, specifies HOTZONE color to match (default: 00FF00)
+    --hotzone-color			Specifies the color of the HOTZONEs drawn on the map, with or without --auto-hotzones (default: 00FF00)
     --generate-check-map		Generates a check-map with outlines for the matched objects (PNG)
     --auto-tileset-btiles		Automatically creates BTILE definitions for all possible BTILEs in tilesets
     --generate-btile-report <file>	Writes a report of BTILEs used on each screen to the file given as parameter
