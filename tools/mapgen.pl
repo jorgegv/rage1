@@ -67,7 +67,7 @@ my %map_crumb_types;
         "auto-hotzones"			=> \$auto_hotzones,		# optional, default false
         "hotzone-color:s"		=> \$hotzone_color,		# optional, default '00FF00'
         "auto-hotzone-bgcolor:s"	=> \$auto_hotzone_bgcolor,	# optional, default '000000'
-        "auto-hotzone-width:i"		=> \$auto_hotzone_width,	# optional, default 4
+        "auto-hotzone-width:i"		=> \$auto_hotzone_width,	# optional, default 8
         "generate-check-map"		=> \$generate_check_map,	# optional, default false
         "hero-sprite-width=i"		=> \$hero_sprite_width,
         "hero-sprite-height=i"		=> \$hero_sprite_height,
@@ -104,15 +104,15 @@ Optional:
 
     --auto-hotzones			Enable HOTZONE autodetection between adjacent screens
     --auto-hotzone-bgcolor		When --auto-hotzones is enabled, specifies background color
-    --auto-hotzone-width		When --auto-hotzones is enabled, specifies HOTZONE width in pixels (default: 4)
-    --hotzone-color			When --auto-hotzones is disabled, specifies HOTZONE color to match (default: 000000)
+    --auto-hotzone-width		When --auto-hotzones is enabled, specifies HOTZONE width in pixels (default: 8)
+    --hotzone-color			Specifies the color of the HOTZONEs drawn on the map, with or without --auto-hotzones (default: 00FF00)
     --generate-check-map		Generates a check-map with outlines for the matched objects (PNG)
     --auto-tileset-btiles		Automatically creates BTILE definitions for all possible BTILEs in tilesets
     --generate-btile-report <file>	Writes a report of BTILEs used on each screen to the file given as parameter
     --coalesce-tiny-btiles		Coalesces tiny 1x1 BTILEs into bigger synthetic rectangular ones
     --use-tileset-cache			Use a previously built tileset cache file if present
     --update-tileset-cache		Force an update of the tileset cache file after creating the BTILE lists
-    --tileset-cache-file		Specify an alternate tileset cache (default: tileset.cache)
+    --tileset-cache-file		Specify an alternate tileset cache (default: mapgen-tileset-cache.gz)
 
 Colors are specified as RRGGBB (RGB components in hex notation)
 
@@ -221,7 +221,7 @@ sub generate_btiles {
     my ( $png, $tiledefs, $png_file, $prefix ) = @_;
 
     my $sanitized_basename = basename( $png_file, '.png', '.PNG' );
-    $sanitized_basename =~ s/[\-\.]/_/g;
+    $sanitized_basename =~ s/[^A-Za-z0-9_]/_/g;	# only [A-Za-z0-9_] are valid in a BTILE name
 
     my $file_prefix = $sanitized_basename . '_' . $prefix;
 
@@ -1091,8 +1091,9 @@ if ( $coalesce_tiny_btiles ) {
                         $btile_data->[ $r ][ $c ] = $all_btiles[ $i2 ]{'cell_data'}[0][0];
                     }
                 }
-                # create a unique name
-                my $unique_name = sprintf( "synth_%s_%05d", basename( $map_png_file, '.png', '.PNG' ), $synthetic_btile_id++ );
+                # create a unique name; only [A-Za-z0-9_] are valid in a BTILE name
+                ( my $map_name = basename( $map_png_file, '.png', '.PNG' ) ) =~ s/[^A-Za-z0-9_]/_/g;
+                my $unique_name = sprintf( "synth_%s_%05d", $map_name, $synthetic_btile_id++ );
                 my $synthetic_btile = {
                     name		=> $unique_name,
                     default_type	=> 'obstacle',
@@ -1178,13 +1179,14 @@ if ( $coalesce_tiny_btiles ) {
 
 }	# end (if $coalesce_tiny_btiles)
 
-# check btile count for all screens and report BTILE count for those with some identified
+# check btile count for all screens and report BTILE count for those with some
+# identified, whole or 1x1 (these are the screens that will be generated)
 my $screens_with_too_many_btiles = 0;
 foreach my $r ( 0 .. ( $map_screen_rows - 1 ) ) {
     foreach my $c ( 0 .. ( $map_screen_cols - 1 ) ) {
         my $btile_count = $btile_count_by_screen[ $r ][ $c ];
         my $tiny_btile_count = $tiny_btile_count_by_screen[ $r ][ $c ];
-        if ( $btile_count ) {
+        if ( $btile_count or $tiny_btile_count ) {
             if ( $btile_count > 255 ) {
                 warn sprintf( "** WARNING: Screen (%d,%d): matched %d BTILEs (more than 255)\n",
                     $r, $c, $btile_count );

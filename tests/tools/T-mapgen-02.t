@@ -24,6 +24,12 @@
 #    find holes between screens", MAPGEN.md): none on a walled border, one
 #    over the gap only on a border with one gap, none when
 #    --auto-hotzone-bgcolor is a colour the gap is not;
+#  - the defaults the usage text shows for --auto-hotzone-width,
+#    --hotzone-color and --tileset-cache-file are the ones used (#493);
+#  - --coalesce-tiny-btiles names its BTILEs with valid characters only, even
+#    when the map or tileset file name has others (#494);
+#  - a "-- Screen (r,c): matched" line for each screen that has BTILEs, whole
+#    or only 1x1 cells, and none for an empty screen (#495);
 #  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
 #    #272): a MAPDEF title=a=b gives TITLE "a=b", and a GAME_CONFIG
 #    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b.
@@ -249,6 +255,87 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     is( $res->{'status'}, 0, '--auto-hotzone-bgcolor 0000FF: exit 0' ) or diag( $res->{'all'} );
     unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ) . gdata( $dir, 'map/AutoScreen_000_001.gdata' ), qr/HOTZONE/,
         '--auto-hotzone-bgcolor 0000FF: a black gap is no hole, no HOTZONE' );
+}
+
+######## the defaults shown by the usage text are the ones used (#493)
+
+{
+    my $dir = new_dir();
+    my $usage = mapgen( $dir )->{'all'};
+    my ( $width ) = $usage =~ /^\s*--auto-hotzone-width\s.*\(default: (\d+)\)$/m;
+    my ( $color ) = $usage =~ /^\s*--hotzone-color\s.*\(default: ([0-9A-F]{6})\)$/m;
+    my ( $cache ) = $usage =~ /^\s*--tileset-cache-file\s.*\(default: (\S+)\)$/m;
+    ok( defined( $width ) && defined( $color ) && defined( $cache ), 'usage: defaults of --auto-hotzone-width, --hotzone-color, --tileset-cache-file' )
+        or diag( $usage );
+    $width //= 0; $color //= '000000'; $cache //= '';
+
+    # two screens, the shared border open (as above)
+    my @walls = ( ( map { [ 0, $_, @WALL ], [ 5, $_, @WALL ] } 0 .. 15 ), ( map { [ $_, 0, @WALL ], [ $_, 15, @WALL ] } 1 .. 4 ) );
+    my $img = draw_map( "$dir/map.png", 128, 48, @walls );
+    my $res = mapgen( $dir, @STD, '--auto-hotzones', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'default --auto-hotzone-width: exit 0' ) or diag( $res->{'all'} );
+    my @hz = gdata( $dir, 'map/AutoScreen_000_001.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+X=0 Y=\d+ PIX_WIDTH=(\d+)/mg;
+    is( "@hz", $width, "default --auto-hotzone-width: hotzones $width pixels wide, as the usage says" );
+
+    # a rectangle in the usage's default colour across the border, no --hotzone-color
+    fill_rect( "$dir/map.png", $img, 56, 16, 71, 31, $color );
+    $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'default --hotzone-color: exit 0' ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=56 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16\b/m,
+        "default --hotzone-color: a $color rectangle is a hotzone, as the usage says" );
+
+    # --update-tileset-cache with no --tileset-cache-file writes the usage's default file
+    $res = mapgen( $dir, @STD, '--update-tileset-cache', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'default --tileset-cache-file: exit 0' ) or diag( $res->{'all'} );
+    ok( $cache ne '' && -s "$dir/$cache", "default --tileset-cache-file: $cache written, as the usage says" );
+}
+
+######## --coalesce-tiny-btiles on a map whose file name has a hyphen (#494)
+
+# a 3x2 block of 1x1 wall cells is coalesced into one synthetic BTILE, named
+# after the map: its name must be one datagen accepts (NAME\s+(\w+), as
+# lib/RAGE/Datagen/Parser.pm reads it), and the screen must place it by it
+{
+    my $dir = new_dir();
+    draw_map( "$dir/my-map.v2.png", 64, 48, map { my $r = $_; map { [ $r, $_, @WALL ] } 2 .. 4 } 1 .. 2 );
+    my $res = mapgen( $dir, @STD, '--coalesce-tiny-btiles', 'tiles.png', 'my-map.v2.png' );
+    is( $res->{'status'}, 0, 'coalesce, hyphenated map name: exit 0' ) or diag( $res->{'all'} );
+    like( $res->{'out'}, qr/^-- 6 tiny BTILEs coalesced into 1 synthethic BTILEs$/m, 'coalesce, hyphenated map name: 6 cells into 1 BTILE' );
+    my ( $name ) = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*OBSTACLE\s+NAME=\S+\s+BTILE=(synth_\S+)\s+ROW=1 COL=2\b/m;
+    is( $name, 'synth_my_map_v2_00001', 'coalesce, hyphenated map name: the screen places synth_my_map_v2_00001' );
+    my $btile = gdata( $dir, "btiles/auto_" . ( $name // '' ) . ".gdata" );
+    like( $btile, qr/^\s*NAME\s+(\w+)$/m, 'coalesce, hyphenated map name: a BTILE NAME datagen accepts' );
+}
+
+# a tileset whose file name has characters other than [A-Za-z0-9_-.]: its
+# BTILE names (prefix taken from the file name) must be valid too
+{
+    my $dir = new_dir();
+    rename( "$dir/tiles.png", "$dir/my+tiles.png" ) or die $!;
+    rename( "$dir/tiles.tiledef", "$dir/my+tiles.tiledef" ) or die $!;
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ], [ 4, 6, @WALL ] );	# wall_4x2 and a 1x1 cell
+    my $res = mapgen( $dir, @STD, 'my+tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'tileset name with +: exit 0' ) or diag( $res->{'all'} );
+    my @names = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*OBSTACLE\s+NAME=\S+\s+BTILE=(\S+)/mg;
+    is( "@names", 'my_tiles_r0_wall_4x2 my_tiles_r0_cell_r000c000', 'tileset name with +: BTILE names with + turned into _' );
+    my @bad = grep { gdata( $dir, "btiles/auto_$_.gdata" ) !~ /^\s*NAME\s+(\w+)$/m } @names;
+    is( "@bad", '', 'tileset name with +: BTILE NAMEs datagen accepts' );
+}
+
+######## a per-screen matched line for every screen with BTILEs, even 1x1 only (#495)
+
+# three screens side by side: a whole wall_4x2 on the first, three separate
+# 1x1 wall cells on the second, nothing on the third
+{
+    my $dir = new_dir();
+    draw_map( "$dir/map.png", 192, 48, [ 1, 1, 0, 0, 4, 2 ], [ 1, 9, @WALL ], [ 3, 11, @WALL ], [ 4, 13, @WALL ] );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'per-screen lines: exit 0' ) or diag( $res->{'all'} );
+    my @lines = $res->{'out'} =~ /^(-- Screen \(\d+,\d+\): matched .*)$/mg;
+    is_deeply( \@lines, [ '-- Screen (0,0): matched 1 BTILEs, 0 tiny 1x1 BTILEs', '-- Screen (0,1): matched 0 BTILEs, 3 tiny 1x1 BTILEs' ],
+        'per-screen lines: one for the whole BTILE screen and one for the 1x1-only screen, none for the empty one' );
+    ok( -f "$dir/gd/map/AutoScreen_000_001.gdata" && !-e "$dir/gd/map/AutoScreen_000_002.gdata",
+        'per-screen lines: the screens with a line are the screens generated' );
 }
 
 ######## KEY=VALUE values containing '='

@@ -1,0 +1,6 @@
+# the BTiles of tiles.png, for mapgen (doc/MAPGEN.md):
+# name, row, column, width and height (in cells, from 0), and type
+Table		0 12 4 3 obstacle
+ChairRight	0 16 2 2 obstacle
+ChairLeft	0 18 2 2 obstacle
+Bed		4 0 5 3 obstacle

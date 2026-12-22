@@ -1,0 +1,15 @@
+// the house: a 2x2 brick wall, and the floor speckles that BACKGROUND
+// scatters over the rooms
+BEGIN_BTILE
+	NAME	Wall
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/house.png XPOS=0 YPOS=0 WIDTH=16 HEIGHT=16
+END_BTILE
+
+BEGIN_BTILE
+	NAME	Floor
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/house.png XPOS=16 YPOS=0 WIDTH=16 HEIGHT=16
+END_BTILE

@@ -1,0 +1,50 @@
+; tutorial-start.jds - drives the start sequence of games/tutorial: its menu
+; (my_menu_screen) and its intro (my_intro_screen) each wait for any key
+; (input_wait_nokey, then input_wait_key: in_wait_key on ZX) ->
+; run_main_game_loop. X (no use in the game) is pressed 4 frames after each
+; wait starts, and released when the next step begins. st_ready becomes 1 one
+; frame after the game starts with every key up: from then on the scenario
+; may press keys and anchor captures. Every step is entered from game state,
+; never from a frame number.
+
+var st_at = 0
+var st_frame = 0
+var st_ready = 0
+
+on execute @@my_menu_screen@@ when st_at == 0 do set st_at = 1 end
+
+on execute @@_in_wait_key@@ when st_at == 1 do
+    set st_at = 2
+    set st_frame = FRAME
+    log "START menu at frame ${FRAME}"
+end
+
+on frame when st_at == 2 and FRAME >= st_frame + 4 do
+    press "x"
+    set st_at = 3
+end
+
+on execute @@my_intro_screen@@ when st_at == 3 do
+    release "x"
+    set st_at = 4
+end
+
+on execute @@_in_wait_key@@ when st_at == 4 do
+    set st_at = 5
+    set st_frame = FRAME
+    log "START intro at frame ${FRAME}"
+end
+
+on frame when st_at == 5 and FRAME >= st_frame + 4 do
+    press "x"
+    set st_at = 6
+end
+
+on execute @@run_main_game_loop@@ when st_at < 7 do
+    if st_at != 6 then stop "start: the game began before the intro waited for a key" end
+    release "x"
+    set st_at = 7
+    set st_frame = FRAME
+end
+
+on frame when st_at == 7 and st_ready == 0 and FRAME > st_frame + 1 do set st_ready = 1 end

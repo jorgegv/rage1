@@ -1,0 +1,38 @@
+// the hallway: the ball, and a ghost floating up and down
+BEGIN_SCREEN
+	NAME		Hallway
+	TITLE		"THE HALLWAY"
+	HERO		STARTUP_XPOS=56 STARTUP_YPOS=88
+
+	ITEM		NAME=Ball	BTILE=Ball	ROW=3 COL=7
+
+	ENEMY		NAME=HallGhost	SPRITE=Ghost	COLOR=INK_WHITE	MOVEMENT=LINEAR XMIN=184 YMIN=24 XMAX=184 YMAX=136 INITX=184 INITY=40 DX=0 DY=1 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1
+
+	// door west, to Bedroom; door south, to LivingRoom
+	HOTZONE		NAME=DoorWest	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
+	HOTZONE		NAME=DoorSouth	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1
+
+	BACKGROUND	BTILE=Floor	ROW=1 COL=1 WIDTH=30 HEIGHT=20 PROBABILITY=20
+
+	DEFINE		NAME=Wall	DIGRAPH=WW	BTILE=Wall	TYPE=OBSTACLE
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                    WWWWWWWWWWWW                    WWWW"
+	SCREEN_DATA	"WWWW                    WWWWWWWWWWWW                    WWWW"
+	SCREEN_DATA	"                            WWWW                        WWWW"
+	SCREEN_DATA	"                            WWWW                        WWWW"
+	SCREEN_DATA	"                            WWWW                        WWWW"
+	SCREEN_DATA	"                            WWWW                        WWWW"
+	SCREEN_DATA	"WWWW                    WWWWWWWWWWWW                    WWWW"
+	SCREEN_DATA	"WWWW                    WWWWWWWWWWWW                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWW                                                    WWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWW                WWWWWWWWWWWWWWWWWWWW"
+	SCREEN_DATA	"WWWWWWWWWWWWWWWWWWWWWWWW                WWWWWWWWWWWWWWWWWWWW"
+END_SCREEN

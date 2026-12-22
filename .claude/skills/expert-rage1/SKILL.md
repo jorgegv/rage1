@@ -122,7 +122,7 @@ Pick the right Makefile when reading flags or rules — many things differ betwe
 - Individual games: `make build-<name>` (e.g. `make build-minimal`, `make build-minimal_jsp`)
 - Each test game exercises specific engine features (e.g. `crumbs` for the crumb trail, `damage_mode` for damage handling, `sub_bufs_*` for SUBs on 48K/128K)
 - Memory budgets are tight on 48K — use `make mem` after a build to check heap / stack / banked usage, and the `tools/mem-summary-*.sh` scripts for breakdowns
-- Run in emulator: `make run` (FUSE)
+- Run in emulator: `make run` (JNext on the ZX, with the built machine; Caprice32 on `game.dsk` after a CPC build); `make run-fuse` for FUSE
 
 ## Conventions & Pitfalls
 
