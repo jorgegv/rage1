@@ -216,6 +216,15 @@ sub is_background_btile {
     return 1;
 }
 
+# A TILEDEF BTILE smaller than 6 cells is placed on the map as its
+# 1x1 cells, which are obstacles.  An item, a crumb or a harmful BTILE would
+# lose its type that way, so these are looked for whole at any size (#498);
+# obstacles and decorations are still placed as 1x1 cells
+sub is_matched_whole_at_any_size {
+    my $type = shift;
+    return not grep { $_ eq $type } qw( obstacle decoration );
+}
+
 # generates the
 sub generate_btiles {
     my ( $png, $tiledefs, $png_file, $prefix ) = @_;
@@ -228,6 +237,13 @@ sub generate_btiles {
     my @generated_btiles;
 
     my %cell_seen;
+
+    # a 1x1 TILEDEF BTILE looked for whole takes the place of the 1x1 cell
+    # of the same graphics, which would be an obstacle (#498)
+    foreach my $tiledef ( grep { is_matched_whole_at_any_size( $_->{'default_type'} ) } @$tiledefs ) {
+        next if ( $tiledef->{'cell_width'} * $tiledef->{'cell_height'} > 1 );
+        $cell_seen{ png_get_all_cell_data( $png, $tiledef->{'cell_row'}, $tiledef->{'cell_col'}, 1, 1 )->[0][0]{'hexdump'} }++;
+    }
 
     # first generate btiles for the individual 8x8 cells, as a fallback
     foreach my $r ( 0 .. png_get_height_cells( $png ) - 1 ) {
@@ -262,8 +278,10 @@ sub generate_btiles {
 
         # We do not generate btiles that are smaller than 6 cells.  They
         # will be identified as 1x1 tiny btiles (generated in the previous
-        # step) and try to be coalesced later
-        next if ( $tiledef->{'cell_width'} * $tiledef->{'cell_height'} < $minimum_coalesceable_tiny_btiles );
+        # step) and try to be coalesced later.  Except items, crumbs and
+        # harmful ones, which are looked for whole at any size (#498)
+        next if ( ( $tiledef->{'cell_width'} * $tiledef->{'cell_height'} < $minimum_coalesceable_tiny_btiles ) and
+            not is_matched_whole_at_any_size( $tiledef->{'default_type'} ) );
 
         # get all cell data for the btile
         my $btile_data = png_get_all_cell_data(
@@ -846,7 +864,9 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
                             $global_cell_row, $global_cell_col ) ) {
 
                             # if a match was found, add it to the proper list of matched btiles, but only if it is above the threshold
-                            if ( $btile_rows * $btile_cols >= $minimum_coalesceable_tiny_btiles ) {
+                            # or of a type looked for whole at any size (#498)
+                            if ( ( $btile_rows * $btile_cols >= $minimum_coalesceable_tiny_btiles ) or
+                                is_matched_whole_at_any_size( $all_btiles[ $btile_index ]{'default_type'} ) ) {
 #                                $debug and printf( "++   MATCH! SCREEN_ROW:%d SCREEN_COL:%d CELL_ROW:%d CELL_COL:%d WIDTH:%d HEIGHT:%d\n",
 #                                    $screen_row,$screen_col,$cell_row,$cell_col,$btile_cols, $btile_rows );
                                 my $data = {
@@ -858,22 +878,12 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
                                     global_cell_col	=> $global_cell_col,
                                     btile_index	=> $btile_index,
                                 };
-                                if ( $coalesce_tiny_btiles ) {
-                                    if ( ( $btile_rows == 1 ) and ( $btile_cols == 1 ) ) {
-#                                        $debug and print "++   PUSHED TO \@matched_btiles_1x1\n";
-                                        push @matched_btiles_1x1, $data;
-                                    } else {
-#                                        $debug and print "++   PUSHED TO \@matched_btiles\n";
-                                        push @matched_btiles, $data;
-                                        # mark it as used in the global BTILE list
-                                        $all_btiles[ $btile_index ]{'used_in_screen'}++;
-                                    }
-                                } else {
-#                                    $debug and print "++   PUSHED TO \@matched_btiles\n";
-                                    push @matched_btiles, $data;
-                                    # mark it as used in the global BTILE list
-                                    $all_btiles[ $btile_index ]{'used_in_screen'}++;
-                                }
+                                # a whole BTILE, never coalesced: a 1x1 one here is an
+                                # item, crumb or harmful one, which must keep its type (#498)
+#                                $debug and print "++   PUSHED TO \@matched_btiles\n";
+                                push @matched_btiles, $data;
+                                # mark it as used in the global BTILE list
+                                $all_btiles[ $btile_index ]{'used_in_screen'}++;
 
                                 # we also mark all of its cells as checked and matched
                                 foreach my $r ( 0 .. ( $btile_rows - 1 ) ) {
@@ -892,9 +902,6 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
 
                                 # whenever we find a match, skip the rest of btiles
                                 $btile_count++;
-                                if ( ( $btile_rows == 1 ) and ( $btile_cols == 1 ) ) {
-                                    $tiny_btile_count++;
-                                }
                                 last;
                             } else {
                                 # size is <= $minimum_coalesceable_tiny_btiles, so we skip it unless it is a 1x1 btile
