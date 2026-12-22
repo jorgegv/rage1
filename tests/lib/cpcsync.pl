@@ -32,7 +32,10 @@
 # is not one, a ROM is enabled or the clock has not run (the game does not
 # own the machine yet, or has not set up its interrupts: its load has not
 # ended) or the snapshot was taken inside the ISR's 50 Hz body (isr_busy
-# set: the body would move the clock on after it is set).
+# set: the body would move the clock on after it is set) or inside the ISR
+# itself (PC from _rage1_cpc_isr to the first symbol after
+# _rage1_cpc_isr_exit: between the read and the write-back of the counter,
+# or before isr_busy is set, the ISR would undo the zeroing).
 
 use strict;
 use warnings;
@@ -52,9 +55,12 @@ while ( <$mf> ) {
     $sym{ $f[0] } = hex( substr( $f[2], 1 ) ) if @f > 4 and $f[1] eq '=' and $f[2] =~ /^\$[0-9A-Fa-f]{1,4}$/ and $f[4] eq 'addr,';
 }
 close( $mf );
-for ( qw( _current_time _cpc_isr_div_counter _isr_busy ) ) {
+for ( qw( _current_time _cpc_isr_div_counter _isr_busy _rage1_cpc_isr _rage1_cpc_isr_exit ) ) {
     defined( $sym{ $_ } ) or die "cpcsync.pl: $map: no symbol $_\n";
 }
+# the ISR's end: the first symbol after its exit path
+my ( $isr_end ) = sort { $a <=> $b } grep { $_ > $sym{ _rage1_cpc_isr_exit } } values( %sym );
+defined( $isr_end ) or die "cpcsync.pl: $map: no symbol after _rage1_cpc_isr_exit\n";
 
 open( my $fh, '<:raw', $in ) or die "cpcsync.pl: $in: $!\n";
 my $d = do { local $/; <$fh> };
@@ -75,6 +81,9 @@ sub offset {
     return $off;
 }
 
+my $pc = unpack( 'v', substr( $d, 0x23, 2 ) );
+( $pc < $sym{ _rage1_cpc_isr } or $pc >= $isr_end )
+    or die sprintf( "cpcsync.pl: %s: taken inside the ISR (PC 0x%04X, _rage1_cpc_isr 0x%04X-0x%04X)\n", $in, $pc, $sym{ _rage1_cpc_isr }, $isr_end - 1 );
 ord( substr( $d, offset( $sym{ _isr_busy } ), 1 ) ) == 0
     or die "cpcsync.pl: $in: taken inside the ISR's 50 Hz body (isr_busy set)\n";
 join( '', map { substr( $d, offset( $sym{ _current_time } + $_ ), 1 ) } 4 .. 7 ) ne "\0" x 4

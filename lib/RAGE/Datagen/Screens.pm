@@ -175,7 +175,7 @@ sub compile_screen_data {
         die "Screen '$screen->{name}': there must be exactly $game_area_height SCREEN_DATA lines\n";
     foreach my $sd ( @{ $screen->{'screen_data'} } ) {
         ( length( $sd ) == ( 2 * $game_area_width ) ) or
-            die "Screen '$screen->{name}': SCREEN_DATA lines must be exactly ".( 2 * $game_area_height )." characters long\n";
+            die "Screen '$screen->{name}': SCREEN_DATA lines must be exactly ".( 2 * $game_area_width )." characters long\n";
     }
 
     # populate the DEST array
