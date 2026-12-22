@@ -172,24 +172,52 @@ sub _new {
     return $self;
 }
 
+# how many times each BTile is placed on the screens (#474): its screen
+# BTiles (SCREEN_DATA included), the positions of its BACKGROUND times the
+# chance of each, its ITEMs and CRUMBs
+sub _btile_placements {
+    my $ctx = shift;
+    my %n;
+    foreach my $screen ( @{ $ctx->{all_screens} } ) {
+        $n{ $_->{'btile'} }++ foreach @{ $screen->{'btiles'} || [] };
+        if ( my $bg = $screen->{'background'} ) {
+            my $t = $ctx->{all_btiles}[ $ctx->{btile_name_to_index}{ $bg->{'btile'} } ];
+            my $positions = int( ( $bg->{'width'} + $t->{'cols'} - 1 ) / $t->{'cols'} ) *
+                            int( ( $bg->{'height'} + $t->{'rows'} - 1 ) / $t->{'rows'} );
+            # the engine draws each position when ( uint8_t ) rand() <= PROBABILITY
+            # (255 if not given), none when it is 0
+            my $p = $bg->{'probability'} // 255;
+            $n{ $bg->{'btile'} } += $positions * ( $p + 1 ) / 256 if $p;
+        }
+        $n{ $ctx->{all_items}[ $_ ]{'btile'} }++ foreach @{ $screen->{'items'} || [] };
+        $n{ $ctx->{all_crumb_types}[ $ctx->{crumb_type_name_to_index}{ $_->{'type'} } ]{'btile'} }++
+            foreach @{ $screen->{'crumbs'} || [] };
+    }
+    return \%n;
+}
+
 # pen 0 DEFAULT_BG_ATTR's paper, pen 1 its ink, then the colours used in most
 # 8x8 cells of BTiles and sprites (the lower firmware number on a tie), up
-# to the 4 pens of mode 1 or the 16 of mode 0; pens left over repeat pen 0
+# to the 4 pens of mode 1 or the 16 of mode 0; pens left over repeat pen 0.
+# A BTile's cells count once per placement on the screens (once if it has
+# none), a sprite's once per frame
 sub _auto_palette {
     my $self = shift;
     my $ctx = $self->{'ctx'};
     my %cells;
     my $mono_attr = ( lc( $ctx->{game_config}{'color'}{'mode'} // 'full' ) eq 'mono' )
         ? $ctx->{game_config}{'color'}{'gamearea_attr'} : undef;
+    my $placed = _btile_placements( $ctx );
     foreach my $t ( @{ $ctx->{all_btiles} } ) {
+        my $w = $placed->{ $t->{'name'} } || 1;
         if ( $t->{'cpc_png'} ) {
-            $cells{ $_ }++ foreach map { @$_ } _png_cell_colours( $t->{'cpc_png'}, $t->{'cols'} );
+            $cells{ $_ } += $w foreach map { @$_ } _png_cell_colours( $t->{'cpc_png'}, $t->{'cols'} );
             next;
         }
         foreach my $attr ( @{ $t->{'attr'} || $t->{'png_attr'} || [] } ) {
             my ( $i, $p, $b ) = zx_attr( $mono_attr // $attr );
-            $cells{ $self->fw_of_zx( $i, $b ) }++;
-            $cells{ $self->fw_of_zx( $p, $b ) }++;
+            $cells{ $self->fw_of_zx( $i, $b ) } += $w;
+            $cells{ $self->fw_of_zx( $p, $b ) } += $w;
         }
     }
     foreach my $s ( @{ $ctx->{all_sprites} } ) {

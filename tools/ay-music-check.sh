@@ -29,11 +29,14 @@
 #   -s <subsong>    subsong (default 0, as DEFAULT_SUBSONG)
 # Environment:
 #   AY_MUSIC_CHECK_DIR     work directory (default: a temporary one, removed)
-#   AY_MUSIC_CHECK_PLAYER  the player asm (default: the engine's; for testing)
+#   AY_MUSIC_CHECK_ZX_PLAYER, AY_MUSIC_CHECK_CPC_PLAYER
+#                          the player asm of each machine (default: z88dk's,
+#                          the one RAGE1 links; for testing)
 #
-# How: one harness program per machine, the shared player
-# (engine/banked_code/audio/arkos2_player.asm) with PLY_AKG_HARDWARE_SPECTRUM
-# or PLY_AKG_HARDWARE_CPC, assembled with the song at 0x4000; it calls
+# How: one harness program per machine, z88dk's player for it (#398: the
+# sources of its library, libsrc/target/zx/sound/ay/asm_arkos_zx_smc.asm and
+# libsrc/target/cpc/psg/asm_arkos_cpc_smc.asm, of the z88dk of ZCCCFG or of
+# z88dk-z80asm), assembled with the song at 0x4000; it calls
 # PLY_AKG_INIT and then PLY_AKG_PLAY once per frame. Each runs under
 # z88dk-ticks -trace, and tools/aytrace.pl decodes the OUTs of the trace into
 # AY register writes (Spectrum ports or CPC PPI), one line per frame (R7 bits
@@ -46,8 +49,6 @@
 
 set -u
 HERE=$( cd "$( dirname "$0" )" && pwd )
-TREE=$( cd "$HERE/.." && pwd )
-PLAYER=$( readlink -f "${AY_MUSIC_CHECK_PLAYER:-$TREE/engine/banked_code/audio/arkos2_player.asm}" )
 
 usage() { sed -n '/^# Usage:/,/^# Environment:/s/^# \{0,1\}//p' "$0" | sed '$d' >&2; exit 2; }
 
@@ -69,6 +70,12 @@ CPC_SONG=$( readlink -f "${2:-$1}" )
 for t in z88dk-z80asm z88dk-ticks; do
     command -v $t >/dev/null || { echo "$t not found" >&2; exit 2; }
 done
+Z88DK=${ZCCCFG:-$( dirname "$( readlink -f "$( command -v z88dk-z80asm )" )" )/../lib/config/}/../..
+SPECTRUM_PLAYER=$( readlink -f "${AY_MUSIC_CHECK_ZX_PLAYER:-$Z88DK/libsrc/target/zx/sound/ay/asm_arkos_zx_smc.asm}" )
+CPC_PLAYER=$( readlink -f "${AY_MUSIC_CHECK_CPC_PLAYER:-$Z88DK/libsrc/target/cpc/psg/asm_arkos_cpc_smc.asm}" )
+for p in "$SPECTRUM_PLAYER" "$CPC_PLAYER"; do
+    [ -f "$p" ] || { echo "no player $p" >&2; exit 2; }
+done
 
 if [ -n "${AY_MUSIC_CHECK_DIR:-}" ]; then
     WD=$AY_MUSIC_CHECK_DIR
@@ -87,7 +94,7 @@ map_addr() { awk -v l="$2" '$1 == l { sub( /^\$/, "", $3 ); print $3 }' "$1"; }
 # build <hw> <song.asm>: the harness binary $WD/h_<hw>_code_compiler.bin (the
 # code and the song: the song section follows the code) and its map
 build() {
-    local hw=$1 song=$2 label copy=""
+    local hw=$1 song=$2 label copy="" player
     label=$( grep -i -m1 -E '^\s*public\s+' "$song" | awk '{print $2}' )
     [ -n "$label" ] || { echo "$song: no public label (the song)" >&2; return 2; }
     if [ "$hw" = CPC ]; then
@@ -97,8 +104,8 @@ build() {
     ld bc,256
     ldir"
     fi
+    player=${hw}_PLAYER
     cat > "$WD/h_$hw.asm" <<EOF
-defc PLY_AKG_HARDWARE_$hw = 1
 extern $label
 section code_compiler
 org 0x4000
@@ -121,7 +128,7 @@ done:
     jr done
 zx_periods:
 $( periods 1773400 | sed 's/^/    defw /' )
-include "$PLAYER"
+include "${!player}"
 EOF
     cp "$song" "$WD/song_$hw.asm"
     ( cd "$WD" && z88dk-z80asm -b -m -o="h_$hw.bin" "h_$hw.asm" "song_$hw.asm" ) >&2 || return 2

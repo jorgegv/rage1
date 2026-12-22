@@ -84,11 +84,22 @@ sub check_screen_btiles_are_valid {
 # on 128K the engine only reads screens from the banked dataset at 0x5B00
 # (screen_dataset_map, map_enter_screen), so a screen in the 'home' dataset
 # (no DATASET, the 48K default) would be read from the wrong dataset (#278).
-# Checked after all files are read, since a PATCH_SCREEN may set DATASET
+# Checked after all files are read, since a PATCH_SCREEN may set DATASET.
+# Elsewhere DATASET is 'home' or a number: any other word (HOME) was mapped
+# to dataset 0 with only a Perl warning (#475)
 sub check_screen_datasets_are_valid {
     my $ctx = shift;
     my $errors = 0;
-    return 0 if not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' );
+    if ( not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' ) ) {
+        foreach my $screen ( @{ $ctx->{all_screens} } ) {
+            if ( $screen->{'dataset'} !~ /^(home|\d+)$/ ) {
+                warn sprintf( "SCREEN: %s: screen '%s' has DATASET '%s': DATASET must be a number or 'home'\n",
+                    $ctx->{screen_location}{ $screen->{'name'} }, $screen->{'name'}, $screen->{'dataset'} );
+                $errors++;
+            }
+        }
+        return $errors;
+    }
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
         if ( $screen->{'dataset'} !~ /^\d+$/ ) {
             warn sprintf( "SCREEN: %s: screen '%s' has no numeric DATASET ('%s'): on 128K every SCREEN needs DATASET <n>, the 'home' default only applies on 48K\n",

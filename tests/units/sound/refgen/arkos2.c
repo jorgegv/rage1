@@ -1,9 +1,9 @@
 // Reference generator for the arkos2 variant (tests/units/sound/refgen.sh):
-// the Arkos 2 player RAGE1 ships (engine/banked_code/128/arkos2-player_asm.inc)
-// and the variant's songs and effects, driven alone, without any RAGE1 code:
-// the player is called through its own register interface (PlayerAkg.asm,
-// PlayerAkg_SoundEffects.asm), not through RAGE1's C stubs
-// (arkos2-stubs_asm.inc).
+// the Arkos 2 player RAGE1 links, z88dk's (#398: asm_smc_PLY_AKG_* of its
+// library), and the variant's songs and effects, driven alone, without any
+// RAGE1 code: the player is called through its own register interface
+// (PlayerAkg.asm, PlayerAkg_SoundEffects.asm), not through the C wrappers
+// (ply_akg_*) RAGE1 calls.
 // Each section begins with rg_begin( tag ); every player tick is preceded by
 // rg_tick(); test.jds-style "AUD" lines are logged by refgen.jds.
 //
@@ -20,18 +20,13 @@
 extern uint8_t tracker_song_game_song[], tracker_song_menu_song[];
 extern void *all_sound_effects[];
 
-void arkos2_wrapper( void ) __naked {
-__asm
-    include "engine/banked_code/128/arkos2-player_asm.inc"
-__endasm;
-}
-
 // Init: HL = music address, A = subsong index
 static void akg_init( void *song ) __z88dk_fastcall __naked {
     (void) song;
 __asm
+    EXTERN asm_smc_PLY_AKG_INIT
     xor a
-    jp PLY_AKG_INIT
+    jp asm_smc_PLY_AKG_INIT
 __endasm;
 }
 
@@ -39,16 +34,18 @@ __endasm;
 static void akg_initsoundeffects( void *effects ) __z88dk_fastcall __naked {
     (void) effects;
 __asm
-    jp PLY_AKG_INITSOUNDEFFECTS
+    EXTERN asm_smc_PLY_AKG_INITSOUNDEFFECTS
+    jp asm_smc_PLY_AKG_INITSOUNDEFFECTS
 __endasm;
 }
 
 // Play and Stop use IX and IY, which SDCC code needs kept
 static void akg_play( void ) __naked {
 __asm
+    EXTERN asm_smc_PLY_AKG_PLAY
     push ix
     push iy
-    call PLY_AKG_PLAY
+    call asm_smc_PLY_AKG_PLAY
     pop iy
     pop ix
     ret
@@ -57,9 +54,10 @@ __endasm;
 
 static void akg_stop( void ) __naked {
 __asm
+    EXTERN asm_smc_PLY_AKG_STOP
     push ix
     push iy
-    call PLY_AKG_STOP
+    call asm_smc_PLY_AKG_STOP
     pop iy
     pop ix
     ret
@@ -70,10 +68,11 @@ __endasm;
 // inverted volume (0 = full volume, 16 = no sound)
 static void akg_playsoundeffect( void ) __naked {
 __asm
+    EXTERN asm_smc_PLY_AKG_PLAYSOUNDEFFECT
     ld a,FX_DIRECT
     ld c,FX_CHANNEL
     ld b,16 - FX_VOLUME
-    jp PLY_AKG_PLAYSOUNDEFFECT
+    jp asm_smc_PLY_AKG_PLAYSOUNDEFFECT
 __endasm;
 }
 

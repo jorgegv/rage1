@@ -19,7 +19,7 @@
 // that the engine calls unconditionally) so the whole engine type-checks
 // under +cpc. At AU4 the backend is a STUB: every op is a no-op. AU5 fills
 // in the real Arkos2-on-CPC bindings (audio_cpc_ay_arkos2.c) using the same
-// ply_akg_* player symbols as ZX, provided by the CPC-variant player asm.
+// ply_akg_* player symbols as ZX, provided by z88dk's CPC player (#398).
 //
 // Two coexisting roles, mirroring the ZX split:
 //
@@ -167,8 +167,8 @@ static inline void audio_music_tick( void ) {
 }
 
 // audio_music_set_volume(vol) — AU5-4. The Arkos2 AKG player exposes NO fade /
-// master-volume primitive (no ply_akg_*_fade symbol exists in the shared
-// player asm), so this is a documented no-op on the CPC AY (arkos2) backend.
+// master-volume primitive (no ply_akg_*_fade symbol exists in z88dk's
+// player), so this is a documented no-op on the CPC AY (arkos2) backend.
 // A macro (not a static-inline) so it emits no symbol — matching the ZX arkos2
 // backend (audio_zx_ay.h).
 #define audio_music_set_volume( vol )	( (void)( vol ) )
