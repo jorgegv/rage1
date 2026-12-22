@@ -20,8 +20,10 @@ puerta.  Cada puerta necesita dos cosas:
   pantalla.
 
 Así que el mapa puede tener la forma que queramos, siempre que conectemos
-bien todas las puertas.  Este es nuestro mapa, del [capítulo
-3](TUT030-STORY.md):
+bien todas las puertas.  (Hay otra forma, que veremos al final de este
+capítulo: dibujar todo el mapa como una sola imagen y dejar que una
+herramienta, mapgen, haga las pantallas y conecte las puertas por
+nosotros.)  Este es nuestro mapa, del [capítulo 3](TUT030-STORY.md):
 
 ```
 +---------------+---------------+
@@ -268,6 +270,333 @@ estar bien delante de una puerta para cruzarla, o la pared le para.  Este
 es el pasillo, justo después de entrar desde el dormitorio:
 
 ![El pasillo](../img/070-hallway.png)
+
+## La otra forma: generar el mapa con mapgen
+
+Hemos construido nuestras cuatro pantallas a mano: las paredes con líneas
+`SCREEN_DATA`, los muebles con líneas `OBSTACLE`, y para cada puerta dos
+hotzones, una a cada lado, y una regla para cada hotzone, con sus
+coordenadas calculadas una a una.  Para cuatro pantallas está bien, y es la
+mejor forma de aprender qué hace cada línea.  Pero un juego con veinte o
+cincuenta pantallas necesita cientos de estas líneas, y todas tienen que
+cuadrar: si mueves una puerta, sus dos hotzones y sus dos reglas tienen que
+moverse con ella.
+
+RAGE1 tiene una herramienta para esto: **mapgen** (`tools/mapgen.pl`).
+Dibujamos todo el mapa como una sola imagen PNG, con todas las pantallas
+una al lado de otra, y mapgen escribe por nosotros los ficheros `.gdata` de
+las pantallas:
+
+- los BTiles de cada pantalla, que encuentra en la imagen;
+- una hotzone a cada lado de cada puerta entre dos pantallas vecinas;
+- las reglas que llevan al héroe por cada puerta a la pantalla de al lado.
+
+mapgen escribe ficheros `.gdata` normales, como los nuestros, así que las
+dos formas hacen el mismo tipo de juego.  Mi consejo: con 3 o 4 pantallas,
+defínelas a mano, como hemos hecho; con más, usa mapgen.  Nuestro juego se
+queda con sus pantallas hechas a mano, pero tiene todos los ficheros
+necesarios para hacer la misma casa con mapgen, así que vamos a probarlo.
+El manual de mapgen es [MAPGEN.md](../../MAPGEN.md).
+
+### Los BTiles: ficheros TILEDEF
+
+mapgen reconoce los BTiles del mapa por sus gráficos, así que necesita los
+ficheros PNG de los BTiles, y para cada uno un fichero TILEDEF: un fichero
+con el mismo nombre y la extensión `.tiledef`, en el mismo directorio, que
+enumera sus BTiles, uno por línea.  Estos son los nuestros,
+`game_data/png/house.tiledef`:
+
+```
+# the BTiles of house.png, for mapgen (doc/MAPGEN.md):
+# name, row, column, width and height (in cells, from 0), and type
+Wall	0 0 2 2 obstacle
+Tree	0 6 2 3 obstacle
+```
+
+y `game_data/png/tiles.tiledef`:
+
+```
+# the BTiles of tiles.png, for mapgen (doc/MAPGEN.md):
+# name, row, column, width and height (in cells, from 0), and type
+Table		0 12 4 3 obstacle
+ChairRight	0 16 2 2 obstacle
+ChairLeft	0 18 2 2 obstacle
+Bed		4 0 5 3 obstacle
+```
+
+Cada línea tiene el nombre de un BTile, su posición en el fichero PNG (fila
+y columna) y su tamaño (ancho y alto), todo en celdas y contando desde 0, y
+su tipo (`obstacle`, `decoration`, `item`...).  Así, `Bed 4 0 5 3
+obstacle` son las 5 x 3 celdas desde la fila 4, columna 0 de `tiles.png`:
+el mismo rectángulo que la línea `PNG_DATA` de nuestro BTile `Bed`
+(`XPOS=0 YPOS=32 WIDTH=40 HEIGHT=24`), contado en celdas.  Las líneas que
+empiezan por `#` son comentarios.
+
+mapgen solo busca BTiles enteros cuando tienen 6 celdas o más (aquí, la
+cama, la mesa y el árbol).  Los más pequeños, como nuestro ladrillo de 2 x
+2 y las sillas, los coloca celda a celda, como obstáculos de 1 x 1 celdas
+recortados del fichero PNG.
+
+### El mapa
+
+El mapa es un fichero PNG con todas las pantallas, cada una exactamente
+del tamaño de la zona de juego (30 x 20 celdas: 240 x 160 píxeles), una al
+lado de otra como en el juego.  Nuestra casa son 2 x 2 pantallas, así que
+su mapa, `game_data/png/map.png`, mide 480 x 320 píxeles:
+
+![map.png](../../../games/tutorial/game_data/png/map.png)
+
+Se dibuja copiando y pegando los BTiles desde sus ficheros PNG, en un
+editor de imágenes con una cuadrícula de 8 x 8 píxeles: cada BTile tiene
+que pegarse sobre la cuadrícula, y no se puede dibujar nada más, o mapgen
+no lo reconocerá.  El espacio vacío es negro.
+
+Las puertas son simplemente huecos en las paredes: con la opción
+`--auto-hotzones`, mapgen busca huecos negros que crucen el borde entre dos
+pantallas, y hace una puerta de cada uno.  (La otra forma es dibujar cada
+puerta en el mapa como un rectángulo verde, `00FF00`, que cruce el borde:
+ver MAPGEN.md.)
+
+El mapa no tiene suelo: las motas del suelo las reparte al azar una línea
+`BACKGROUND`, que mapgen no puede sacar de una imagen, y en el mapa además
+taparían los huecos de las puertas.  El suelo lo añadiremos después.
+
+### Las pantallas: el fichero MAPDEF
+
+Los nombres, los títulos y las posiciones iniciales del héroe de las
+pantallas van en un fichero MAPDEF, con el nombre del mapa y la extensión
+`.mapdef`: `game_data/png/map.mapdef`:
+
+```
+# the screens of map.png, for mapgen (doc/MAPGEN.md): row and column of the
+# screen in the map (from 0), and its settings (an _ in the title is a space)
+0 0 name=Bedroom title=MARCOS'S_BEDROOM hero.startup_xpos=120 hero.startup_ypos=88
+0 1 name=Hallway title=THE_HALLWAY hero.startup_xpos=120 hero.startup_ypos=88
+1 0 name=Garden title=THE_GARDEN hero.startup_xpos=120 hero.startup_ypos=88
+1 1 name=LivingRoom title=THE_LIVING_ROOM hero.startup_xpos=120 hero.startup_ypos=88
+```
+
+Cada línea da la fila y la columna de una pantalla en el mapa, contando
+desde 0, y después sus valores: `name`, `title` (con `_` en lugar de los
+espacios, ya que los espacios separan los valores), y `hero.startup_xpos` y
+`hero.startup_ypos`, que se convierten en su línea `HERO`.  Una pantalla
+que no está en el fichero recibe un nombre hecho con su fila y su columna,
+como `AutoScreen_001_000`.
+
+### Ejecutar mapgen
+
+Copia los cuatro ficheros a tu juego:
+
+```
+cp rage1/games/tutorial/game_data/png/house.tiledef game_data/png/
+cp rage1/games/tutorial/game_data/png/tiles.tiledef game_data/png/
+cp rage1/games/tutorial/game_data/png/map.png game_data/png/
+cp rage1/games/tutorial/game_data/png/map.mapdef game_data/png/
+```
+
+y ejecuta mapgen en el directorio del juego (es un solo comando):
+
+```
+rage1/tools/mapgen.pl --screen-cols 30 --screen-rows 20 \
+	--game-area-top 1 --game-area-left 1 \
+	--hero-sprite-width 16 --hero-sprite-height 24 \
+	--auto-hotzones --generate-check-map \
+	--game-data-dir mapgen_data \
+	game_data/png/house.png game_data/png/tiles.png game_data/png/map.png
+```
+
+- `--screen-cols` y `--screen-rows`: el tamaño de una pantalla, en celdas:
+  nuestra zona de juego.
+- `--game-area-top` y `--game-area-left`: la celda de arriba a la izquierda
+  de la zona de juego, porque las posiciones de los ficheros `.gdata` son
+  sobre toda la pantalla del Spectrum, como en los nuestros.
+- `--hero-sprite-width` y `--hero-sprite-height`: el tamaño de Marcos, en
+  píxeles, para que mapgen lo ponga, al otro lado de una puerta, justo
+  fuera de su hotzone.
+- `--auto-hotzones`: buscar las puertas, como hemos visto.
+- `--generate-check-map`: dibujar un mapa de comprobación, que veremos más
+  abajo.
+- `--game-data-dir`: dónde escribir los ficheros, en los directorios `map`,
+  `flow`, `btiles` y `check` que hay dentro.  Aquí es un directorio nuevo,
+  `mapgen_data`, porque mapgen sobrescribiría nuestros propios
+  `map/Bedroom.gdata` y `flow/Bedroom.gdata`, y los demás.
+- Después, los ficheros PNG: los que tienen fichero TILEDEF son de BTiles,
+  y el que no lo tiene es el mapa.
+
+mapgen cuenta lo que encuentra y lo que escribe:
+
+```
+Checking input files...
+-- Map PNG: game_data/png/map.png
+-- BTile PNG: game_data/png/house.png
+-- BTile PNG: game_data/png/tiles.png
+Loading BTILEs...
+-- Generating BTILE data...
+Warning: color #000000 (BLACK)  detected but ignored
+...
+-- File game_data/png/house.png: read 136 BTILEs
+-- File game_data/png/tiles.png: read 664 BTILEs
+-- Sorting BTILEs...
+-- Total candidate BTILEs defined: 602
+Processing Main Map...
+-- Loaded Main Map: 480x320 pixels, 40 rows x 60 columns (8x8 cells)
+-- Main Map has 2 rows of 2 screens each
+-- Screen metadata loaded from MAPDEF file
+Identifying BTILEs in Main Map...
+-- Screen (0,0): matched 2 BTILEs, 184 tiny 1x1 BTILEs
+-- Screen (1,0): matched 3 BTILEs, 176 tiny 1x1 BTILEs
+Adding automatic HOTZONEs...
+Scanning HOTZONEs...
+-- Identified 3 global HOTZONEs
+-- 3 HOTZONEs were split between screens
+-- 6 HOTZONEs were identified
+Generating Check-Map file...
+-- Check-Map file mapgen_data/check/map-check-map.png was created
+Generating Screen GDATA files...
+-- File mapgen_data/map/Bedroom.gdata for screen 'Bedroom' was created
+-- File mapgen_data/map/Garden.gdata for screen 'Garden' was created
+-- File mapgen_data/map/Hallway.gdata for screen 'Hallway' was created
+-- File mapgen_data/map/LivingRoom.gdata for screen 'LivingRoom' was created
+Generating BTile GDATA files...
+-- File mapgen_data/btiles/auto_house_r0_cell_r000c000.gdata for BTILE 'house_r0_cell_r000c000' was created
+-- File mapgen_data/btiles/auto_house_r0_Tree.gdata for BTILE 'house_r0_Tree' was created
+...
+-- File mapgen_data/btiles/auto_tiles_r0_Bed.gdata for BTILE 'tiles_r0_Bed' was created
+Generating Flow GDATA files...
+-- File mapgen_data/flow/Bedroom.gdata: for screen 'Bedroom' was created
+-- File mapgen_data/flow/Garden.gdata: for screen 'Garden' was created
+-- File mapgen_data/flow/Hallway.gdata: for screen 'Hallway' was created
+-- File mapgen_data/flow/LivingRoom.gdata: for screen 'LivingRoom' was created
+MAPGEN Execution successful!
+```
+
+(Los `...` son líneas que aquí se omiten.)  El aviso, que sale 8 veces, no
+hace ningún daño: viene de la burbuja de `house.png`, una celda con tres
+colores, que es un sprite y no un BTile; mapgen lee igualmente todas las
+celdas de los ficheros PNG.  Las 3 puertas de la casa hacen 6 hotzones, una
+a cada lado de cada puerta.
+
+### Lo que hace mapgen
+
+Este es el principio y el final de `mapgen_data/map/Hallway.gdata`:
+
+```
+BEGIN_SCREEN
+	NAME	Hallway
+	HERO	STARTUP_XPOS=120 STARTUP_YPOS=88
+	TITLE	"THE HALLWAY"
+	OBSTACLE	NAME=GeneratedBTile_0	BTILE=house_r0_cell_r000c000	ROW=1 COL=1 ACTIVE=1 CAN_CHANGE_STATE=0
+	OBSTACLE	NAME=GeneratedBTile_1	BTILE=house_r0_cell_r000c000	ROW=1 COL=2 ACTIVE=1 CAN_CHANGE_STATE=0
+	...
+	OBSTACLE	NAME=GeneratedBTile_191	BTILE=house_r0_cell_r000c000	ROW=20 COL=30 ACTIVE=1 CAN_CHANGE_STATE=0
+	HOTZONE	NAME=GeneratedHotzone_0	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
+	HOTZONE	NAME=GeneratedHotzone_1	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1
+END_SCREEN
+```
+
+Las paredes son 192 líneas `OBSTACLE`, una por celda, todas con el BTile
+`house_r0_cell_r000c000`: la primera celda de `house.png`, que es la
+primera celda del ladrillo (los nombres de los BTiles generados empiezan
+con el nombre de su fichero PNG).  Y las dos hotzones son exactamente
+nuestras `DoorWest` y `DoorSouth`, con la misma posición y el mismo tamaño,
+que antes en este capítulo calculamos a mano.
+
+`mapgen_data/flow/Hallway.gdata` tiene las reglas de las dos puertas:
+
+```
+// Hotzone 'GeneratedHotzone_0' screen-warp rule
+BEGIN_RULE
+	SCREEN	Hallway
+	WHEN	GAME_LOOP
+	CHECK	HERO_OVER_HOTZONE GeneratedHotzone_0
+	DO	WARP_TO_SCREEN DEST_SCREEN=Bedroom DEST_HERO_X=224
+END_RULE
+
+// Hotzone 'GeneratedHotzone_1' screen-warp rule
+BEGIN_RULE
+	SCREEN	Hallway
+	WHEN	GAME_LOOP
+	CHECK	HERO_OVER_HOTZONE GeneratedHotzone_1
+	DO	WARP_TO_SCREEN DEST_SCREEN=LivingRoom DEST_HERO_Y=16
+END_RULE
+```
+
+Son nuestras reglas, pero mapgen calcula dónde aparece Marcos: yendo hacia
+el oeste, en `X=224`, para que su lado derecho (224 + 16 = 240) toque la
+hotzone de la puerta del dormitorio, que empieza en `X=240`; yendo hacia el
+sur, en `Y=16`, justo debajo de la hotzone de la puerta del salón (de 8 a
+15).  Nosotros elegimos 208 y 24, una celda más adentro; las dos funcionan.
+
+Y este es el mapa de comprobación, `mapgen_data/check/map-check-map.png`:
+los BTiles que mapgen ha reconocido salen rodeados en rojo, y las hotzones
+en verde.  Cada puerta son dos hotzones, una a cada lado del borde:
+
+![El mapa de comprobación](../img/070-mapgen-check-map.png)
+
+Es la forma más rápida de comprobar que cada puerta tiene sus hotzones.  En
+cuanto a los BTiles, mapgen tiene que reconocer todas las celdas del mapa:
+si una celda no está en ningún fichero PNG de BTiles (por ejemplo, un píxel
+perdido, o un BTile pegado fuera de la cuadrícula), se para y dice dónde
+está, p. ej.:
+
+```
+** Error: The following main map cells (row,col) could not be identified as BTILEs:
+  Cell (7,7) (pixel x=56,y=56) matches no BTILE
+```
+
+### Usar los ficheros generados
+
+En un juego hecho con mapgen, los ficheros van directamente al juego, con
+`--game-data-dir game_data`, y cada vez que el mapa cambia volvemos a
+ejecutar mapgen, que los vuelve a escribir.  Así que los ficheros generados
+no se editan nunca a mano: lo que el mapa no tiene va en otros ficheros.
+
+- Las reglas: mapgen solo escribe los ficheros de flow con el nombre de las
+  pantallas, como `flow/Hallway.gdata`, así que nuestras propias reglas van
+  en otros ficheros de flow.
+- Lo que añadimos a las pantallas, como el suelo: un bloque `PATCH_SCREEN`
+  añade líneas a una pantalla que está definida en otro fichero (lo
+  volveremos a usar en el [capítulo 13](TUT130-BUILD128.md)).  Sus ficheros
+  van en el directorio `game_data/patches/map/`.  Para el suelo, un fichero
+  `game_data/patches/map/Floor.gdata` con:
+
+  ```
+  // the floor speckles of the rooms, which the map does not have
+  PATCH_SCREEN NAME=Bedroom
+  	BACKGROUND	BTILE=Floor	ROW=1 COL=1 WIDTH=30 HEIGHT=20 PROBABILITY=20
+  END_SCREEN
+
+  PATCH_SCREEN NAME=Hallway
+  	BACKGROUND	BTILE=Floor	ROW=1 COL=1 WIDTH=30 HEIGHT=20 PROBABILITY=20
+  END_SCREEN
+
+  PATCH_SCREEN NAME=LivingRoom
+  	BACKGROUND	BTILE=Floor	ROW=1 COL=1 WIDTH=30 HEIGHT=20 PROBABILITY=20
+  END_SCREEN
+  ```
+
+  Los enemigos y los objetos de los siguientes capítulos irían también en
+  parches (ver [DATAGEN.md](../../DATAGEN.md), sección "Patching
+  automatically generated SCREEN definitions").
+
+He compilado una copia de nuestro juego de esta forma: las pantallas y las
+reglas de las puertas hechas por mapgen, más este parche del suelo.  Marcos
+cruza todas las puertas, en los dos sentidos, como en nuestro juego; aquí
+acaba de volver al salón desde el jardín:
+
+![El salón de la casa generada](../img/070-mapgen-livingroom.png)
+
+El precio es la memoria.  Las paredes generadas son un `OBSTACLE` por
+celda, donde las nuestras son uno por ladrillo de 2 x 2 celdas, y esa copia
+del juego necesitaba 3286 bytes más que el nuestro (`make mem`, del
+[capítulo 2](TUT020-SKELETON.md)).  La opción `--coalesce-tiny-btiles` junta
+esas celdas de 1 x 1 en BTiles más grandes: con ella, el dormitorio tiene
+15 líneas `OBSTACLE` en lugar de 186, y la copia necesitaba 1477 bytes más
+que el nuestro.
+
+RAGE1 también tiene un juego de prueba hecho con mapgen, `games/mapgen`,
+con un mapa de 3 x 2 pantallas: `make build-mapgen`, en el directorio de
+RAGE1, ejecuta mapgen sobre él y lo compila.
 
 La casa está lista, pero es demasiado tranquila.  En el siguiente capítulo
 traemos a los fantasmas y a las abejas.

@@ -1,0 +1,4 @@
+# the BTiles of house.png, for mapgen (doc/MAPGEN.md):
+# name, row, column, width and height (in cells, from 0), and type
+Wall	0 0 2 2 obstacle
+Tree	0 6 2 3 obstacle
