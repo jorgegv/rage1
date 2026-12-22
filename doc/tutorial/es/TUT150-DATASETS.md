@@ -117,12 +117,12 @@ medido y comprimido:
 ```
 Compiling DATASET build/generated/datasets/dataset_0.bin ...
 Compiling DATASET build/generated/datasets/dataset_1.bin ...
--- dataset_1.bin uncompressed size: 2051 bytes
-Compressing DATASET build/generated/datasets/dataset_1.bin ...
--- dataset_1.zx0 compressed size: 895 bytes
 -- dataset_0.bin uncompressed size: 1974 bytes
 Compressing DATASET build/generated/datasets/dataset_0.bin ...
 -- dataset_0.zx0 compressed size: 1135 bytes
+-- dataset_1.bin uncompressed size: 2051 bytes
+Compressing DATASET build/generated/datasets/dataset_1.bin ...
+-- dataset_1.zx0 compressed size: 895 bytes
 ```
 
 y, un poco más adelante, dónde ha ido a parar todo:
@@ -131,7 +131,7 @@ y, un poco más adelante, dónde ha ido a parar todo:
 Bank layout:
   Bank 1: DS-0(1135b) - DS-1(895b) - TOTAL: 2030 bytes
   Bank 3: TOTAL: 0 bytes
-  Bank 4: RAGE1_RESERVED(10079b) - TOTAL: 10079 bytes
+  Bank 4: RAGE1_RESERVED(10093b) - TOTAL: 10093 bytes
   Bank 6: CS-0(20b) - TOTAL: 20 bytes
   Bank 7: TOTAL: 0 bytes
 ```
@@ -153,23 +153,23 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   databuf       $5b00  $7af5   8182
   heap          $7af6  $7fff   1290
   intstk        $8000  $8183    388
-  startup       $8184  $856f   1004
-  data          $8570  $969e   4398
-  bss           $969e  $9abd   1055
-  code          $9abd  $ccde  12833
-  smc           $ccdf  $cf93    692
+  startup       $8184  $8566    995
+  data          $8567  $969d   4406
+  bss           $969d  $9abc   1055
+  code          $9abc  $ccad  12785
+  smc           $ccae  $cf62    692
   jspdata       $e840  $ffff   6080
 
-  TOTAL                       42836
-  FREE                         6316
+  TOTAL                       42787
+  FREE                         6365
 
 BANK 4 [RAGE1 code/dataset]
 
   SECTION                      SIZE
-  rage1_code                  10079
+  rage1_code                  10093
 
-  TOTAL                       10079
-  FREE                         6305
+  TOTAL                       10093
+  FREE                         6291
 
 BANK 1 [codeset/dataset]
 
@@ -193,7 +193,7 @@ BANK 6 [codeset/dataset]
 
 Compara el programa principal con el build de 48K del mismo juego: su
 sección `data` (los datos inicializados, donde `datagen` pone los datos del
-juego) ocupa aquí 4.398 bytes, y 7.871 bytes en el 48K, donde también
+juego) ocupa aquí 4.406 bytes, y 7.879 bytes en el 48K, donde también
 contiene las pantallas.  En el 128K se han ido al banco 1.
 
 La línea en la que hay que fijarse es `databuf`: el buffer donde se
