@@ -1474,7 +1474,7 @@ check is successful. Options:
   - [x] SET_USER_FLAG <flag>
   - [x] RESET_USER_FLAG <flag>
   - [x] INC_LIVES <num_lives> - lives stop at the hero's `MAX_LIVES` (default 255)
-  - [x] PLAY_SOUND <fxid> - IDs are the ones available in sound.h for bit_beepfx
+  - [x] PLAY_SOUND <fxid> - fxid: a `SOUND_<EVENT>` name, e.g. `PLAY_SOUND SOUND_ITEM_GRABBED`, for an event given a sound with `SOUND` in GAME_CONFIG; it builds on every platform and plays that event's sound (on the CPC its AY effect, see `CPC_SOUND_MAP`). The bit_beepfx ids of z88dk's `<sound/bit.h>` (`BEEPFX_*`) work on the ZX only: on the CPC the build fails with `Undefined identifier 'BEEPFX_...'`
   - [x] CALL_CUSTOM_FUNCTION NAME=<function_name> PARAM=<byte_param> - function prototype: `void my_custom_action(uint8_t param)`
   - [x] END_OF_GAME
   - [x] WARP_TO_SCREEN DEST_SCREEN=<screen_name> [DEST_HERO_X=<xxx>] [DEST_HERO_Y=<yyy>]

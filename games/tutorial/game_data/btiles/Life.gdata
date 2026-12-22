@@ -1,0 +1,7 @@
+// the life icon, drawn once per life in the LIVES_AREA
+BEGIN_BTILE
+	NAME	Life
+	ROWS	2
+	COLS	2
+	PNG_DATA	FILE=game_data/png/house.png XPOS=32 YPOS=0 WIDTH=16 HEIGHT=16
+END_BTILE

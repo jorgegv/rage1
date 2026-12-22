@@ -10,6 +10,8 @@
 #   -controls  a 128K screen with a numeric DATASET, a 48K screen without
 #              DATASET or with DATASET home, and a 128K screen without
 #              DATASET whose PATCH_SCREEN sets a numeric one, are accepted
+#   -home      the 48K screens in 'home' are mapped to dataset 0 in
+#              screen_dataset_map[] without a Perl "isn't numeric" warning (#472)
 #   -48k       a 48K screen with a DATASET other than a number or 'home'
 #              (HOME) fails with the screen, its file and line; it was
 #              mapped to dataset 0 with only a Perl warning (#475)
@@ -18,7 +20,7 @@ use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen edit_file write_file );
+use DatagenTest qw( make_game run_datagen edit_file write_file slurp );
 use Test::More;
 
 my $GC  = 'game_config/Game.gdata';
@@ -42,6 +44,10 @@ for my $case ( [ 1, '0' ], [ 0, '' ], [ 0, 'home' ], [ 1, '', '0' ] ) {
         defined $patch ? ", PATCH_SCREEN DATASET $patch" : '' );
     my $res = run_screen( @$case );
     is( $res->{status}, 0, "T-datagen-17-controls: $what accepted" ) or diag( $res->{err} );
+    next if $zx128;
+    unlike( $res->{err}, qr/isn't numeric/, "T-datagen-17-home: $what: no \"isn't numeric\" warning" );
+    like( slurp( "$res->{gen}/game_data.c" ), qr/^\t\{ \.dataset_num = 0, \.dataset_local_screen_num = 0 \},\t\/\/ Screen 'Main'$/m,
+        "T-datagen-17-home: $what: mapped to dataset 0" );
 }
 
 for my $dataset ( '', 'home' ) {

@@ -40,21 +40,24 @@ built around it in the [GitHub RAGE1 Discussions forum](https://github.com/jorge
   ├── rage1
   └── z88dk
   ```
-* Move to the RAGE1 directory and execute the following to compile and run the demo game with FUSE (Unix
-Spectrum Emulator):
+* Alternatively, set the `Z88DK` environment variable to your Z88DK
+  directory before `source env.sh`: `env.sh` then uses it instead of the
+  `z88dk` directory next to the repo (useful from a git worktree)
+* Move to the RAGE1 directory and execute the following to compile and run the demo game with JNext
+(`make run-fuse` runs it in FUSE, the Unix Spectrum Emulator):
   ```
   source env.sh
   make build
   make run
   ```
-* The demo game and engine has also been tested with ZesarUX, but I find FUSE better suited for quick testing
+* The demo game and engine has also been tested with ZesarUX
 
 ## Windows Quick Start
 
 * Download and install [requirements](doc/REQUIREMENTS.md)
-* Add Fuse installation directory to path in user environment variables
-* Open Cygwin terminal, move to the RAGE1 directory and execute the following to compile and run the demo game with FUSE (Unix
-Spectrum Emulator):
+* Add the JNext installation directory (and Fuse's, for `make run-fuse`) to path in user environment variables
+* Open Cygwin terminal, move to the RAGE1 directory and execute the following to compile and run the demo game with JNext
+(`make run-fuse` runs it in FUSE, the Unix Spectrum Emulator):
   ```
   make build
   make run
