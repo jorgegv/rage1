@@ -349,9 +349,10 @@ tb_stage_git() {
 #          make RAGE1DIR=../rage1 uses ../rage1 (make info names it, and
 #          make -n build builds the game there)
 #   B-18f  make z88dk-check (run by make build) exits 0 and warns if the
-#          version in zcc's banner is not listed in etc/z88dk-version, or if
-#          the banner has no version, and is silent if it is listed (a fake
-#          zcc first on PATH)
+#          z88dk commit in zcc's banner is not listed in etc/z88dk-version
+#          (also with the listed build number: the commit is what counts,
+#          #271), or if the banner has no commit, and is silent if it is
+#          listed, also abbreviated to 7 digits (a fake zcc first on PATH)
 # Staging failures report B-18-setup instead.
 tb_external() (
     local dir="$RESULTS/external" abs root sha rec status=0 t targets missing out v
@@ -433,9 +434,11 @@ tb_external() (
     mkdir -p "$dir/fakebin"
     printf '#!/bin/sh\necho "$B18_ZCC_BANNER"\nexit 1\n' >"$dir/fakebin/zcc"
     chmod +x "$dir/fakebin/zcc"
-    v=$(grep -oE '^v[0-9]+' "$dir/game/rage1/etc/z88dk-version" | head -1) || true
+    v=$(grep -oE '^[0-9a-f]{7,}' "$dir/game/rage1/etc/z88dk-version" | head -1) || true
     out=""
-    for t in "listed:zcc - Frontend for the z88dk Cross-C Compiler - $v-0123456789-20240101" \
+    for t in "listed:zcc - Frontend for the z88dk Cross-C Compiler - v26997-$v-20261210" \
+             "short:zcc - Frontend for the z88dk Cross-C Compiler - v1-${v:0:7}-20240101" \
+             "samebuild:zcc - Frontend for the z88dk Cross-C Compiler - v26997-fedcba9876-20261210" \
              "other:zcc - Frontend for the z88dk Cross-C Compiler - v1-0123456789-20240101" \
              "none:zcc - Frontend for the z88dk Cross-C Compiler"; do
         status=0
@@ -445,15 +448,19 @@ tb_external() (
         fi
     done
     if [ -z "$v" ]; then
-        echo "CASE B-18f@external FAIL no version listed in etc/z88dk-version"
+        echo "CASE B-18f@external FAIL no commit listed in etc/z88dk-version"
     elif [ -n "$out" ]; then
         echo "CASE B-18f@external FAIL make z88dk-check failed (it must only warn):$out see $dir/z88dk-*.log"
     elif grep -q WARNING "$dir/z88dk-listed.log"; then
-        echo "CASE B-18f@external FAIL make z88dk-check warns for the listed $v, see $dir/z88dk-listed.log"
-    elif ! grep -q "WARNING: z88dk v1 is installed" "$dir/z88dk-other.log"; then
-        echo "CASE B-18f@external FAIL make z88dk-check does not warn for the unlisted v1, see $dir/z88dk-other.log"
+        echo "CASE B-18f@external FAIL make z88dk-check warns for the listed commit $v, see $dir/z88dk-listed.log"
+    elif grep -q WARNING "$dir/z88dk-short.log"; then
+        echo "CASE B-18f@external FAIL make z88dk-check warns for the listed commit abbreviated to ${v:0:7}, see $dir/z88dk-short.log"
+    elif ! grep -q "WARNING: z88dk commit fedcba9876 is installed" "$dir/z88dk-samebuild.log"; then
+        echo "CASE B-18f@external FAIL make z88dk-check does not warn for the unlisted commit fedcba9876 with the listed build number, see $dir/z88dk-samebuild.log"
+    elif ! grep -q "WARNING: z88dk commit 0123456789 is installed" "$dir/z88dk-other.log"; then
+        echo "CASE B-18f@external FAIL make z88dk-check does not warn for the unlisted commit 0123456789, see $dir/z88dk-other.log"
     elif ! grep -q "WARNING: cannot read the z88dk version" "$dir/z88dk-none.log"; then
-        echo "CASE B-18f@external FAIL make z88dk-check does not warn for a banner with no version, see $dir/z88dk-none.log"
+        echo "CASE B-18f@external FAIL make z88dk-check does not warn for a banner with no commit, see $dir/z88dk-none.log"
     else
         echo "CASE B-18f@external PASS"
     fi >>"$dir/build.cases"

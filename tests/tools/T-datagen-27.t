@@ -4,7 +4,7 @@
 #
 #   -cpc-default  on a CPC 464 game each SOUND event is the built-in AY effect
 #                 of the kind of BEEPFX it names (BEEP for anything else):
-#                 "#define SOUND_<KEY> ( (void *) audio_cpc_sfx_<effect> )",
+#                 "#define SOUND_<KEY> ( (const void *) audio_cpc_sfx_<effect> )",
 #                 one extern per effect used, and AUDIO_SFX_BACKEND_CPC_SOUND
 #   -cpc-map      CPC_SOUND_MAP <EVENT>=<EFFECT> (any case) picks another effect
 #                 for that event only, also from a PATCH_GAME_CONFIG (the
@@ -73,7 +73,7 @@ sub expected {
     my %fx = @_;
     my %used = map { $_ => 1 } values %fx;
     return [ ( map { "extern const uint8_t audio_cpc_sfx_$_\[\];" } sort keys %used ),
-             ( map { "#define SOUND_$_ ( (void *) audio_cpc_sfx_$fx{ $_ } )" } sort keys %fx ) ];
+             ( map { "#define SOUND_$_ ( (const void *) audio_cpc_sfx_$fx{ $_ } )" } sort keys %fx ) ];
 }
 my %default = map { $_ => $sounds{ $_ }[1] } keys %sounds;
 

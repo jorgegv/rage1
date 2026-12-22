@@ -26,7 +26,11 @@ jobs:
     timeout-minutes: 60
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      image: zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56
+      # the image runs as uid 1000 (#271); the job runs as root, as before:
+      # the runner mounts the workspace owned by its own uid (1001) and
+      # actions/checkout writes there; the dnf install steps need root too
+      options: --user root
     env:
       LANG: C
     defaults:
@@ -66,7 +70,11 @@ jobs:
     timeout-minutes: 60
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      image: zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56
+      # the image runs as uid 1000 (#271); the job runs as root, as before:
+      # the runner mounts the workspace owned by its own uid (1001) and
+      # actions/checkout writes there; the dnf install steps need root too
+      options: --user root
     env:
       LANG: C
     defaults:
@@ -79,7 +87,9 @@ jobs:
         with:
           submodules: recursive
 
-      # the pinned image has no rsync, which `make new-game` (B-01@template, B-18) needs
+      # rsync, which `make new-game` (B-01@template, B-18) needs: the 0.7.0
+      # images have it (#271), so this step is a no-op there; kept for images
+      # before #271, which did not
       - name: Install rsync
         run: dnf install -y -q rsync
 
@@ -112,7 +122,11 @@ jobs:
     timeout-minutes: 60
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
-      image: zxjogv/rage1-z88dk@sha256:1dacbd28659e66e0ff8bf0d7be55387c172bf9e29a9d4ff1649d34505a34df07
+      image: zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56
+      # the image runs as uid 1000 (#271); the job runs as root, as before:
+      # the runner mounts the workspace owned by its own uid (1001) and
+      # actions/checkout writes there; the dnf install steps need root too
+      options: --user root
     env:
       LANG: C
     defaults:

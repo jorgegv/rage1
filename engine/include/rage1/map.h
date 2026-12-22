@@ -32,7 +32,7 @@ struct map_screen_s {
     uint8_t	global_screen_num;
 
     // Screen title (can be null)
-    char *title;
+    const char *title;
 
     // data
     struct {

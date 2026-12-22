@@ -37,9 +37,10 @@ sub verdict {
     exit 0;
 }
 
-# dzx0( $bytes ) -> ( $output, $consumed ): the ZX0 decoder of z88dk's
-# z88dk-dzx0 (src/zx0/dzx0.c, "DZX0 v1.5", the format z88dk-zx0 writes);
-# dies on a stream that ends early or copies from before the output
+# dzx0( $bytes ) -> ( $output, $consumed ): the ZX0 decoder of z88dk 2.5's
+# z88dk-dzx0 (src/zx0/dzx0.c, "DZX0 v2.2", the format z88dk-zx0 writes
+# without -c: ZX0 v2, whose offset MSB has its Elias gamma bits inverted,
+# #271); dies on a stream that ends early or copies from before the output
 sub dzx0 {
     my @in = unpack( 'C*', shift );
     my ( $pos, $mask, $bits, $last, $back, $off ) = ( 0, 0, 0, 0, 0, 1 );
@@ -55,9 +56,10 @@ sub dzx0 {
         return ( $bits & $mask ) ? 1 : 0;
     };
     my $gamma = sub {
+        my $inv = shift // 0;
         my $v = 1;
         while ( !$bit->() ) {
-            $v = ( $v << 1 ) | $bit->();
+            $v = ( $v << 1 ) | ( $bit->() ^ $inv );
             die "bad Elias gamma code\n" if $v > 0x10000;
         }
         return $v;
@@ -77,7 +79,7 @@ sub dzx0 {
             $copy->( $off, $gamma->() );
             $new = $bit->();
         } else {
-            my $msb = $gamma->();
+            my $msb = $gamma->( 1 );
             return ( $out, $pos ) if $msb == 256;
             $off = ( ( $msb - 1 ) << 7 ) + 128 - ( $byte->() >> 1 );
             $back = 1;

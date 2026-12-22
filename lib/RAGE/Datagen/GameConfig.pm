@@ -207,7 +207,7 @@ sub generate_game_config {
             push @{ $ctx->{h_game_data_lines} }, sprintf( "extern const uint8_t audio_cpc_sfx_%s[];\n", $fx );
         }
         foreach my $event ( sort keys %effect ) {
-            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s ( (void *) audio_cpc_sfx_%s )\n", uc( $event ), $effect{ $event } );
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define SOUND_%s ( (const void *) audio_cpc_sfx_%s )\n", uc( $event ), $effect{ $event } );
         }
         add_build_feature( $ctx, 'AUDIO_SFX_BACKEND_CPC_SOUND' ) if scalar( keys %effect );
     } elsif ( $platform =~ /^cpc/ ) {

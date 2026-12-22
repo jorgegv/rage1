@@ -38,7 +38,7 @@ void debug_out( char *txt ) {
     gfx_print_string( &debug_ctx, txt );
 }
 
-uint8_t *digits="0123456789abcdef";
+const uint8_t *digits="0123456789abcdef";
 
 uint8_t ito_buffer[7];
 char *itohex( uint16_t i ) {
