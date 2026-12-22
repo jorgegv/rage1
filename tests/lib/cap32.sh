@@ -19,6 +19,8 @@
 #            [--keys "<frame>:<text> ..."]
 #   cap32.sh --cdt <file.cdt> --out <dir> --frames <N> [--model <n>]
 #            [--keys "<frame>:<text> ..."]
+#   cap32.sh --sna <file.sna> --out <dir> --frames <N> [--model <n>]
+#            [--keys "<frame>:<text> ..."]
 #
 #   --cdt FILE  boot from this tape instead of a disc (#380): the machine has
 #               no disc ROM on the 464 (a 464 without a disc drive) and its
@@ -28,6 +30,11 @@
 #               then any key:".  --frames counts from that Return; it must
 #               cover the whole load (the tape plays at 2000 baud in emulated
 #               time: about 250 frames per KB); --run does not apply
+#   --sna FILE  start from this snapshot instead of booting (#482: tier C's
+#               SYNC): nothing is typed before the keys; --frames and the
+#               --keys frames count from the start, whose first 50 frames
+#               are cap32's boot wait, so a key is at frame 50 or later;
+#               --run does not apply
 #   --frames N  frames after the RUN command is typed; a multiple of 50, at
 #               least 100
 #   --run NAME  the AMSDOS file to RUN (default GAME; z88dk writes it with
@@ -67,11 +74,12 @@
 
 set -euo pipefail
 
-DSK= CDT= OUT= FRAMES= RUN=GAME MODEL=0 KEYS=
+DSK= CDT= SNA= OUT= FRAMES= RUN=GAME MODEL=0 KEYS=
 while [ $# -gt 0 ]; do
     case "$1" in
         --dsk) DSK="$2"; shift 2 ;;
         --cdt) CDT="$2"; shift 2 ;;
+        --sna) SNA="$2"; shift 2 ;;
         --out) OUT="$2"; shift 2 ;;
         --frames) FRAMES="$2"; shift 2 ;;
         --run) RUN="$2"; shift 2 ;;
@@ -83,8 +91,10 @@ done
 
 die() { echo "cap32.sh: $*" >&2; exit 1; }
 
-{ [ -n "$DSK" ] || [ -n "$CDT" ]; } && [ -n "$OUT" ] && [ -n "$FRAMES" ] || die "usage: cap32.sh --dsk <file.dsk>|--cdt <file.cdt> --out <dir> --frames <N> [--run <NAME>] [--model <n>]"
-[ -z "$DSK" ] || [ -z "$CDT" ] || die "--dsk and --cdt cannot be given together"
+[ -n "$DSK$CDT$SNA" ] && [ -n "$OUT" ] && [ -n "$FRAMES" ] || die "usage: cap32.sh --dsk <file.dsk>|--cdt <file.cdt>|--sna <file.sna> --out <dir> --frames <N> [--run <NAME>] [--model <n>]"
+n=0
+for m in "$DSK" "$CDT" "$SNA"; do [ -z "$m" ] || n=$(( n + 1 )); done
+[ "$n" -eq 1 ] || die "give only one of --dsk, --cdt and --sna"
 [[ "$FRAMES" =~ ^[0-9]+$ ]] && [ "$FRAMES" -ge 100 ] && [ $(( FRAMES % 50 )) -eq 0 ] || die "--frames must be a multiple of 50, at least 100: '$FRAMES'"
 case "$MODEL" in 0|1) RAM=64 ;; 2) RAM=128 ;; *) die "--model must be 0, 1 or 2: '$MODEL'" ;; esac
 if [ -n "$CDT" ]; then
@@ -95,6 +105,10 @@ if [ -n "$CDT" ]; then
     ROM7=DEFAULT
     TAPE_CMD=
     [ "$MODEL" = 0 ] || TAPE_CMD=$'|tape\n'
+elif [ -n "$SNA" ]; then
+    [ -f "$SNA" ] || die "no snapshot $SNA"
+    MEDIA=$SNA
+    ROM7=amsdos.rom
 else
     [ -f "$DSK" ] || die "no disc image $DSK"
     MEDIA=$DSK
@@ -144,7 +158,9 @@ done
 # CAP32_KEYS (src/keyboard.h; CAP32_SNAPSHOT is 13, a carriage return)
 # --keys: each step's delays up to its frame, then its text
 delay() { [ "$1" -le 0 ] || printf 'CAP32_DELAY%.0s' $(seq 1 "$1"); }
+# --sna: the boot wait is the first 50 frames
 at=0 steps=
+[ -z "$SNA" ] || at=50
 for step in $KEYS; do
     [[ "$step" =~ ^([0-9]+):([a-z0-9]+)$ ]] || die "--keys: bad step '$step' (F:TEXT, TEXT lower-case letters and digits)"
     f=${BASH_REMATCH[1]}
@@ -156,6 +172,8 @@ done
 delays="$steps$(delay $(( (FRAMES - 50 - at) / 50 )))"
 if [ -n "$CDT" ]; then
     cmd=$(printf '%srun"\nCAP32_TAPEPLAY\n%sCAP32_SCRNSHOTCAP32_DELAY\f\rCAP32_EXIT' "$TAPE_CMD" "$delays")
+elif [ -n "$SNA" ]; then
+    cmd=$(printf '%sCAP32_SCRNSHOTCAP32_DELAY\f\rCAP32_EXIT' "$delays")
 else
     cmd=$(printf 'run"%s.\n%sCAP32_SCRNSHOTCAP32_DELAY\f\rCAP32_EXIT' "$RUN" "$delays")
 fi

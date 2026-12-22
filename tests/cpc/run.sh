@@ -61,6 +61,23 @@
 #                       R<n>[&<mask>]=<min>[-<max>], decimal, e.g. R10=1-15
 #                       or R7&4=0 (a sound effect playing, on a game without
 #                       music)
+#   SYNC=F              optional (#482): cut the run at frame F (a multiple
+#                       of 50, at least 100 and at most FRAMES - 100): a
+#                       first run stops there (in <out>/sync/), the engine's
+#                       clock in its snapshot is set to zero
+#                       (tests/lib/cpcsync.pl, with the build's main.map)
+#                       and the rest of the run starts from that snapshot
+#                       (tests/lib/cap32.sh --sna), so what the game does
+#                       from F on does not depend on how long its load took.
+#                       F is after the load and before the game starts (its
+#                       PRNG seed is the clock); no KEYS step from F to
+#                       F + 49.  Not with MEDIA=tape
+#   NOSPRITES=1         optional (#482): the screen state of <ID>.scr (and
+#                       of <ID>.text) is taken without the sprites: each
+#                       cell of JSP's grid shows the tile of its background
+#                       tile table (tests/lib/cpcscr.pl -b, with the build's
+#                       main.map), so where enemies that move on their own
+#                       are at the capture does not count
 #   TEXT="R C I P T"    optional (#447): the case <ID>.text (list it in
 #                       CASES) passes if the text T is on the screen from
 #                       character cell R, C (screen cells of the mode, from
@@ -75,8 +92,8 @@
 # MAKEVARS of the one before it reuses that one's disc and tape images
 # instead of building again.
 # Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
-# game.cdt, run.sna, got.cpcscr, shot.png, cap32.log;
-# psg/ for PSG_FRAMES).
+# game.cdt, main.map, run.sna, got.cpcscr, shot.png, cap32.log;
+# psg/ for PSG_FRAMES, sync/ for SYNC).
 #
 # Environment:
 #   ONLY=C-x,C-y   run only these tests
@@ -143,6 +160,43 @@ psg_check() {
     [ -z "$bad" ] || { echo "PSG registers out of range:$bad"; return 1; }
 }
 
+# sync_start <out>: the first run of a SYNC scenario (#482), up to frame
+# SYNC with the KEYS steps before it, and its snapshot with the clock set
+# to zero (<out>/sync/sync.sna); sets start_arg, run_keys (the steps from
+# SYNC + 50 on, SYNC frames earlier) and sync_off.  On failure sets
+# sync_err and returns 1
+sync_start() {
+    local o=$1 s pre=""
+    run_keys=""
+    sync_err=""
+    if ! [[ "$SYNC" =~ ^[0-9]+$ ]] || ! [[ "$FRAMES" =~ ^[0-9]+$ ]] || [ $(( SYNC % 50 )) -ne 0 ] || [ "$SYNC" -lt 100 ] || [ $(( FRAMES - SYNC )) -lt 100 ]; then
+        sync_err="SYNC must be a multiple of 50, at least 100 and at most FRAMES - 100: '$SYNC'"
+    elif [ "${MEDIA-}" = tape ]; then
+        sync_err="SYNC does not apply to MEDIA=tape"
+    fi
+    for s in ${KEYS-}; do
+        [ -z "$sync_err" ] || break
+        if ! [[ "$s" =~ ^([0-9]+): ]]; then
+            sync_err="bad KEYS step '$s'"
+        elif [ "${BASH_REMATCH[1]}" -lt "$SYNC" ]; then
+            pre+=" $s"
+        elif [ "${BASH_REMATCH[1]}" -ge $(( SYNC + 50 )) ]; then
+            run_keys+=" $(( BASH_REMATCH[1] - SYNC )):${s#*:}"
+        else
+            sync_err="KEYS step '$s' is from SYNC ($SYNC) to SYNC + 49"
+        fi
+    done
+    [ -z "$sync_err" ] || return 1
+    if ! tests/lib/cap32.sh "${media_arg[@]}" --out "$o/sync" --frames "$SYNC" --model "$model" ${pre:+--keys "$pre"} >"$o/sync.err" 2>&1; then
+        sync_err="the Caprice32 run up to SYNC failed: $(tr '\n' ' ' <"$o/sync.err")"
+    elif ! perl tests/lib/cpcsync.pl "$o/sync/run.sna" "$o/main.map" "$o/sync/sync.sna" 2>"$o/sync.err"; then
+        sync_err="cannot set the clock at SYNC: $(tr '\n' ' ' <"$o/sync.err")"
+    fi
+    [ -z "$sync_err" ] || return 1
+    start_arg=(--sna "$o/sync/sync.sna")
+    sync_off=$SYNC
+}
+
 rc=0
 n=0
 built=""
@@ -167,7 +221,7 @@ for dir in "$TESTS"/*/; do
     id="C-$(basename "$dir")"
     if [ -n "$ONLY" ] && [[ ",$ONLY," != *",$id,"* ]]; then continue; fi
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA TEXT
+    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA TEXT SYNC NOSPRITES
     conf_ok=1
     tl_conf_load "$dir/test.conf" && [ -n "${GAME-}" ] && [ -n "${PLATFORM-}" ] && [ -n "$FRAMES" ] || conf_ok=0
     # the CPC_PLATFORM and CPC_MEDIA filters (#445); a bad test.conf is in
@@ -213,18 +267,20 @@ for dir in "$TESTS"/*/; do
     if [ "${MEDIA-}" = tape ]; then media=game.cdt; else media=game.dsk; fi
     built_ok=0
     if [ "$key" = "$built" ] && cp "$built_dir/game.dsk" "$out/" &&
-            { [ ! -e "$built_dir/game.cdt" ] || cp "$built_dir/game.cdt" "$out/"; }; then
+            { [ ! -e "$built_dir/game.cdt" ] || cp "$built_dir/game.cdt" "$out/"; } &&
+            { [ ! -e "$built_dir/main.map" ] || cp "$built_dir/main.map" "$out/"; }; then
         echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dir" >"$out/build.log"
         built_ok=1
     # a game.cdt of an earlier build (make clean leaves it) must not pass
     # for this one's
-    elif ! rm -f game.cdt || ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
+    elif ! rm -f game.cdt main.map || ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
             make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
     elif ! cp game.dsk "$out/game.dsk"; then
         echo "CASE $id FAIL the build left no game.dsk" >>"$cases"
     else
         [ ! -e game.cdt ] || cp game.cdt "$out/game.cdt"
+        [ ! -e main.map ] || cp main.map "$out/main.map"
         built_ok=1
     fi
     if [ "$built_ok" = 1 ]; then built="$key"; built_dir="$out"; else built=""; fi
@@ -233,12 +289,19 @@ for dir in "$TESTS"/*/; do
         built_ok=0
     fi
     if [ "$media" = game.cdt ]; then media_arg=(--cdt "$out/game.cdt"); else media_arg=(--dsk "$out/game.dsk"); fi
+    # the run starts from the medium, or from the snapshot at SYNC
+    start_arg=("${media_arg[@]}") run_keys=${KEYS-} sync_off=0
+    # the screen state, or without the sprites (NOSPRITES)
+    scr_arg=()
+    [ "${NOSPRITES-}" != 1 ] || scr_arg=(-b "$out/main.map")
 
     if [ "$built_ok" = 0 ]; then
         :
-    elif ! tests/lib/cap32.sh "${media_arg[@]}" --out "$out" --frames "$FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/cap32.err" 2>&1; then
+    elif [ -n "${SYNC-}" ] && ! sync_start "$out"; then
+        echo "CASE $id FAIL $sync_err" >>"$cases"
+    elif ! tests/lib/cap32.sh "${start_arg[@]}" --out "$out" --frames $(( FRAMES - sync_off )) --model "$model" ${run_keys:+--keys "$run_keys"} >"$out/cap32.err" 2>&1; then
         echo "CASE $id FAIL Caprice32 run failed: $(tr '\n' ' ' <"$out/cap32.err")" >>"$cases"
-    elif ! perl tests/lib/cpcscr.pl "$out/run.sna" "$out/got.cpcscr" 2>"$out/cpcscr.err"; then
+    elif ! perl tests/lib/cpcscr.pl "${scr_arg[@]}" "$out/run.sna" "$out/got.cpcscr" 2>"$out/cpcscr.err"; then
         echo "CASE $id FAIL cannot read the snapshot: $(tr '\n' ' ' <"$out/cpcscr.err")" >>"$cases"
     else
         # gate array ROM/mode register, SNA offset 0x40: bit 2 set = lower
@@ -270,7 +333,7 @@ for dir in "$TESTS"/*/; do
         if [ -n "${PSG_FRAMES-}" ]; then
             if ! [[ "$PSG_FRAMES" =~ ^[0-9]+$ ]] || [ "$PSG_FRAMES" -le "$FRAMES" ]; then
                 echo "CASE $id.psg FAIL PSG_FRAMES must be a number above FRAMES ($FRAMES): '$PSG_FRAMES'"
-            elif ! tests/lib/cap32.sh "${media_arg[@]}" --out "$out/psg" --frames "$PSG_FRAMES" --model "$model" ${KEYS:+--keys "$KEYS"} >"$out/psg.err" 2>&1; then
+            elif ! tests/lib/cap32.sh "${start_arg[@]}" --out "$out/psg" --frames $(( PSG_FRAMES - sync_off )) --model "$model" ${run_keys:+--keys "$run_keys"} >"$out/psg.err" 2>&1; then
                 echo "CASE $id.psg FAIL the second Caprice32 run failed: $(tr '\n' ' ' <"$out/psg.err")"
             else
                 regs=$(psg_regs "$out/run.sna")
