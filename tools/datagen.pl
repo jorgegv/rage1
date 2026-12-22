@@ -730,6 +730,15 @@ if ( defined( $ctx->{forced_platform} ) and
      ( $ctx->{game_config}->{'platform'} // '' ) ne $ctx->{forced_platform} ) {
     die "** Error: datagen.pl -p $ctx->{forced_platform}: the game must declare its platform with PLATFORM, not ZX_TARGET\n";
 }
+# -p zx48|zx128 (or -t) on a game whose PLATFORM is a CPC one (#478): the
+# CPC branch of PLATFORM does not take the forced ZX target, so the output
+# would silently be that of the CPC platform.  The other way round,
+# -p cpc464|cpc6128 on a ZX game is the CPC build of that game (#346)
+if ( $ctx->{forced_build_target} and
+     ( $ctx->{game_config}->{'platform'} // '' ) =~ /^cpc/ ) {
+    die sprintf( "** Error: datagen.pl %s: the game declares PLATFORM %s, not a ZX platform\n",
+        ( defined( $opt_p ) ? "-p $opt_p" : "-t $opt_t" ), $ctx->{game_config}->{'platform'} );
+}
 
 my $is_cpc_platform = ( defined( $ctx->{game_config}->{'platform'} ) and
                         $ctx->{game_config}->{'platform'} =~ /^cpc/ );

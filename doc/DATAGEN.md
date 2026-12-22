@@ -342,6 +342,7 @@ dataset is defined for a screen, the default value `home` is used.  This
 default (and `home`) only applies to 48K games, where all screens go to the
 home dataset anyway: in a 128K game every `SCREEN` needs a numeric
 `DATASET`, and datagen stops with an error if one has none or has `home`.
+Any other word (`HOME`) is an error on every platform.
 
 * `TITLE`: an optional title for the screen that can be used in the game.
 The title must be enclosed between double quotes ("")
@@ -698,13 +699,13 @@ BEGIN_GAME_CONFIG
 	CUSTOM_CHARSET	FILE=character_data.ch8 RANGE=32-90
         SCREEN          INITIAL=1
         DEFAULT_BG_ATTR INK_CYAN | PAPER_BLACK
-        SOUND           ENEMY_KILLED=2
-        SOUND           BULLET_SHOT=9
-        SOUND           HERO_DIED=7
-        SOUND           ITEM_GRABBED=1
-        SOUND           CONTROLLER_SELECTED=5
-        SOUND           GAME_WON=6
-        SOUND           GAME_OVER=10
+        SOUND           ENEMY_KILLED=BEEPFX_HIT_3
+        SOUND           BULLET_SHOT=BEEPFX_SHOT_2
+        SOUND           HERO_DIED=BEEPFX_NOPE
+        SOUND           ITEM_GRABBED=BEEPFX_JUMP_2
+        SOUND           CONTROLLER_SELECTED=BEEPFX_ITEM_3
+        SOUND           GAME_WON=BEEPFX_SELECT_7
+        SOUND           GAME_OVER=BEEPFX_JET_BURST
         GAME_FUNCTION   TYPE=MENU NAME=my_menu_screen FILE=my_menu_screen.c CODESET=1
         GAME_AREA       TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
         LIVES_AREA      TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
@@ -735,7 +736,9 @@ END_GAME_CONFIG
   `make build PLATFORM=<platform>` builds another one, if the game has an
   overlay for it (`<game>/<platform>/game_data/`, see below; without one
   the build stops). A game built for a CPC platform must declare its
-  platform with `PLATFORM`, not with `ZX_TARGET`. On a CPC platform the
+  platform with `PLATFORM`, not with `ZX_TARGET`. A ZX build (`datagen.pl
+  -p zx48` or `-p zx128`) of a game that declares a CPC `PLATFORM` is an
+  error. On a CPC platform the
   sprite engine is JSP (`GFX_BACKEND`, JSP by default there), and the
   settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP` and
   `CPC_SCREEN_POSITION` below apply.
@@ -754,7 +757,8 @@ END_GAME_CONFIG
   overlay restates only what changes. The overlay of the platform being
   built is used whether that platform is the declared one or one given with
   `make build PLATFORM=<platform>`; the second case needs the overlay's
-  `game_data/` directory, a `game_src/` alone is not enough. Example:
+  `game_data/` directory, a `game_src/` alone is not enough. The directory
+  may be empty: the build then uses the shared `game_data/` as it is. Example:
   `games/minimal_jsp/cpc464/game_data/patches/game_config/cpc464.gdata`
   adds `CPC_MODE 1_MONO` to the ZX game `minimal_jsp`, and the
   `cpc464/game_src/menu_controllers.h` of `games/default_jsp` replaces the
@@ -1026,8 +1030,14 @@ END_GAME_CONFIG
   `INK_WHITE | PAPER_BLACK | BRIGHT`. A token that is not one of these
   (`FG_ORANGE`) is left as it is, and the build fails on it.
 
-* `SOUND`: assigns a sound to a given game event. Sound IDs are indexes into
-  the sound effects table (see beeper.asm). Arguments (events):
+* `SOUND`: assigns a sound to a given game event. On the ZX the value is the
+  name of one of z88dk's beeper effects, `BEEPFX_*` (z88dk's `sound/bit.h`),
+  e.g. `BULLET_SHOT=BEEPFX_SHOT_2`: datagen defines `SOUND_<EVENT>` as that
+  value, and the engine plays it with `bit_beepfx()`, which takes a pointer
+  to the effect, so a number (`BULLET_SHOT=2`) plays whatever is at that
+  address. On the CPC the event plays a built-in AY effect, given by
+  `CPC_SOUND_MAP` or by the kind of `BEEPFX_*` effect the value names (see
+  `CPC_SOUND_MAP` below). Arguments (events):
   * `ENEMY_KILLED`: hero kills an enemy
   * `BULLET_SHOT`: hero shoots
   * `HERO_DIED`: hero dies
