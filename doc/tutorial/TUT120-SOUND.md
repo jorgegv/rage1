@@ -68,10 +68,10 @@ to play a sound: event rules, C code and ordinary rules.
 While the game runs, the engine raises an event each time something
 happens: `E_BULLET_WAS_SHOT` when Marcos shoots, `E_ENEMY_WAS_HIT` when a
 bubble kills a ghost or a bee, `E_HERO_DIED` when Marcos loses a life, and
-`E_ITEM_WAS_GRABBED` when he picks up a toy.  We react to them with flow
-rules, as the ones of [chapter 10](TUT100-RULES.md), but for the special
-screen `__EVENTS__`.  This is the new part of this chapter: I put the
-rules in a new file, `game_data/flow/Events.gdata`:
+`E_ITEM_WAS_GRABBED` when he picks up a toy.  We react to them with event
+rules, for the special screen `__EVENTS__`, as the mother's call of
+[chapter 11](TUT110-FUNCTIONS.md).  These are the new rules of this
+chapter, and I put them in `game_data/flow/Events.gdata`, after that one:
 
 ```
 // sounds for the game events: the engine does not play the SOUND events of
@@ -101,14 +101,16 @@ BEGIN_RULE
 END_RULE
 ```
 
-These rules are a bit different from the others:
+As we saw in chapter 11, event rules are a bit different from the others:
 
 - Their screen is `__EVENTS__`, which is not a real screen: the rules are
   for the whole game.
 - They need no `WHEN`: they are checked only when an event has happened,
   so they cost nothing the rest of the time.
-- The `CHECK GAME_EVENT_HAPPENED` says which event the rule is for, and
-  `PLAY_SOUND` plays the sound.
+
+The mother's call is for any event; each of these rules is for one:
+the `CHECK GAME_EVENT_HAPPENED` says which event the rule is for, and
+`PLAY_SOUND` plays the sound.
 
 The engine also has an `E_HERO_WAS_HIT` event, but only for heroes that
 have a health bar (`DAMAGE_MODE`); Marcos loses a life at the first touch,

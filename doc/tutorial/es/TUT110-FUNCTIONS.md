@@ -39,17 +39,14 @@ cp rage1/games/tutorial/game_src/custom_functions.c game_src/
 mkdir game_src/codeset_0
 cp rage1/games/tutorial/game_src/codeset_0/stats.c game_src/codeset_0/
 cp rage1/games/tutorial/game_data/flow/Bedroom.gdata game_data/flow/
-cp rage1/games/tutorial/game_data/flow/Hallway.gdata game_data/flow/
-cp rage1/games/tutorial/game_data/flow/LivingRoom.gdata game_data/flow/
-cp rage1/games/tutorial/game_data/flow/Garden.gdata game_data/flow/
 rm game_src/menu.c
 ```
 
 El nuevo `Game.gdata` es el nuestro con las nuevas líneas `GAME_FUNCTION`
-y `CUSTOM_STATE_DATA`, y algunos comentarios.  Los ficheros de flow son los
-nuestros con las reglas de este capítulo al final: las dos reglas que
-borramos del dormitorio en el [capítulo 10](TUT100-RULES.md), y una más en
-cada una de las otras pantallas.  Vamos a verlo todo, paso a paso.
+y `CUSTOM_STATE_DATA`, y algunos comentarios.  El fichero de flow del
+dormitorio es el nuestro con la regla que le borramos en el [capítulo
+10](TUT100-RULES.md) al final.  Y una regla más va en un fichero nuevo,
+que escribimos más abajo.  Vamos a verlo todo, paso a paso.
 
 ## La vida de un juego
 
@@ -350,14 +347,24 @@ segundos desde que empezó la partida, que las reglas pueden comprobar con
 `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN` y `GAME_TIME_LESS_THAN`.  Así que
 un evento temporizado es una regla que comprueba el tiempo de juego.
 
-Esta es la regla:
+Pero ¿a qué pantalla pertenece la regla?  La llamada de la madre puede
+ocurrir en cualquiera de ellas, y las reglas de una pantalla solo se
+comprueban mientras Marcos está en ella: necesitaríamos la misma regla en
+el fichero de flow de cada una de las cuatro pantallas.  En su lugar, usé
+el otro tipo de regla que vimos al final del [capítulo
+10](TUT100-RULES.md): una regla de eventos, para la pantalla especial
+`__EVENTS__`.  Las reglas de eventos no pertenecen a ninguna pantalla: se
+comprueban, sea cual sea la pantalla, cada vez que pasa algo en el juego
+(Marcos dispara, una pompa elimina a un enemigo, Marcos recoge un juguete
+o pierde una vida), y no el resto del tiempo.  Así que basta con una
+regla.  Va en un fichero nuevo, `game_data/flow/Events.gdata`:
 
 ```
-// the first time Marcos goes through a door after the first minute of the
-// game, his mother calls him (user flag 0x01: only once)
+// the first game event after the first minute of the game (Marcos shoots,
+// a bubble kills an enemy, Marcos picks up a toy or loses a life): his
+// mother calls him (user flag 0x01: only once)
 BEGIN_RULE
-	SCREEN	Bedroom
-	WHEN	ENTER_SCREEN
+	SCREEN	__EVENTS__
 	CHECK	GAME_TIME_MORE_THAN 60
 	CHECK	USER_FLAG_IS_RESET 0x01
 	DO	SET_USER_FLAG 0x01
@@ -367,23 +374,19 @@ END_RULE
 
 Algunas decisiones que tomé aquí:
 
-- Una regla pertenece a una pantalla, y la llamada de la madre puede
-  ocurrir en cualquiera de ellas.  Así que la misma regla está al final
-  del fichero de flow de cada pantalla (`Bedroom.gdata`, `Hallway.gdata`,
-  `LivingRoom.gdata` y `Garden.gdata`, en `game_data/flow`), cada una con
-  su propio `SCREEN`.
-
-- Es una regla `ENTER_SCREEN`: se comprueba una vez cada vez que Marcos
-  cruza una puerta, y no en cada bucle del juego.  Así que el mensaje no
-  llega exactamente en el segundo 60, sino en la primera puerta después,
-  lo que es suficiente para nuestra historia, y no cuesta casi nada.
+- Una regla de eventos no necesita `WHEN`.  Esta no comprueba qué evento
+  ha ocurrido, así que vale cualquiera: el mensaje no llega exactamente en
+  el segundo 60, sino en el primer evento después, lo que es suficiente
+  para nuestra historia, y no cuesta casi nada.  En el [capítulo
+  12](TUT120-SOUND.md) añadiremos más reglas a este fichero, cada una para
+  un evento.
 
 - Otra vez, un flag de usuario (esta vez el 0x01) hace que ocurra solo una
   vez.
 
-- Usé `GAME_TIME_MORE_THAN` y no `GAME_TIME_EQUAL`: una regla
-  `ENTER_SCREEN` solo vería el segundo 60 si Marcos cruzara una puerta
-  justo en ese segundo.  Y una regla `GAME_LOOP` que comprobara
+- Usé `GAME_TIME_MORE_THAN` y no `GAME_TIME_EQUAL`: una regla de eventos
+  solo vería el segundo 60 si pasara algo justo en ese segundo.  Y una
+  regla `GAME_LOOP` que comprobara
   `GAME_TIME_EQUAL 60` se cumpliría durante un segundo entero, es decir,
   durante docenas de bucles del juego seguidos: necesitaría el flag de
   todas formas.
@@ -392,8 +395,8 @@ Algunas decisiones que tomé aquí:
 
 Hay una forma más de ejecutar nuestro código: una función
 `USER_GAME_LOOP`, a la que el motor llama una vez en cada iteración del
-bucle del juego.  Con ella, podríamos haber escrito la llamada de la madre
-en un solo sitio, en vez de en cuatro reglas:
+bucle del juego.  Con ella, la llamada de la madre podría llegar justo al
+acabar el primer minuto, y no en el siguiente evento:
 
 ```
 	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=hurry_up
@@ -414,8 +417,7 @@ hice: esta función se ejecuta en cada bucle del juego, todo el rato,
 también cuando no hay nada que hacer.  El bucle del juego tiene que ser
 rápido, o el juego se ralentiza: la documentación de DATAGEN avisa de que
 esta función "can hurt performance badly" (puede perjudicar mucho al
-rendimiento).  Nuestras reglas solo se comprueban cuando Marcos cruza una
-puerta.
+rendimiento).  Nuestra regla solo se comprueba cuando pasa algo.
 
 `USER_GAME_LOOP` es la herramienta adecuada para algo que de verdad hay que
 hacer todo el rato, p. ej. una animación o un efecto que cambia en cada

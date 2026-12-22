@@ -71,10 +71,10 @@ Mientras se juega, el motor lanza un evento cada vez que pasa algo:
 `E_BULLET_WAS_SHOT` cuando Marcos dispara, `E_ENEMY_WAS_HIT` cuando una
 pompa elimina a un fantasma o a una abeja, `E_HERO_DIED` cuando Marcos
 pierde una vida, y `E_ITEM_WAS_GRABBED` cuando recoge un juguete.
-Reaccionamos a ellos con flow rules, como las del [capítulo
-10](TUT100-RULES.md), pero para la pantalla especial `__EVENTS__`.  Esta es
-la parte nueva de este capítulo: puse las reglas en un fichero nuevo,
-`game_data/flow/Events.gdata`:
+Reaccionamos a ellos con reglas de eventos, para la pantalla especial
+`__EVENTS__`, como la llamada de la madre del [capítulo
+11](TUT110-FUNCTIONS.md).  Estas son las reglas nuevas de este capítulo, y
+las puse en `game_data/flow/Events.gdata`, después de esa:
 
 ```
 // sounds for the game events: the engine does not play the SOUND events of
@@ -104,14 +104,17 @@ BEGIN_RULE
 END_RULE
 ```
 
-Estas reglas son un poco distintas de las demás:
+Como vimos en el capítulo 11, las reglas de eventos son un poco distintas
+de las demás:
 
 - Su pantalla es `__EVENTS__`, que no es una pantalla de verdad: las
   reglas son para todo el juego.
 - No necesitan `WHEN`: solo se comprueban cuando ha ocurrido un evento,
   así que el resto del tiempo no cuestan nada.
-- El `CHECK GAME_EVENT_HAPPENED` dice para qué evento es la regla, y
-  `PLAY_SOUND` toca el sonido.
+
+La llamada de la madre es para cualquier evento; cada una de estas reglas
+es para uno: el `CHECK GAME_EVENT_HAPPENED` dice para qué evento es la
+regla, y `PLAY_SOUND` toca el sonido.
 
 El motor también tiene un evento `E_HERO_WAS_HIT`, pero solo para héroes
 que tienen barra de energía (`DAMAGE_MODE`); Marcos pierde una vida al

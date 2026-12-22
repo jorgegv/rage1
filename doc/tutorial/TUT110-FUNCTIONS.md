@@ -36,17 +36,14 @@ cp rage1/games/tutorial/game_src/custom_functions.c game_src/
 mkdir game_src/codeset_0
 cp rage1/games/tutorial/game_src/codeset_0/stats.c game_src/codeset_0/
 cp rage1/games/tutorial/game_data/flow/Bedroom.gdata game_data/flow/
-cp rage1/games/tutorial/game_data/flow/Hallway.gdata game_data/flow/
-cp rage1/games/tutorial/game_data/flow/LivingRoom.gdata game_data/flow/
-cp rage1/games/tutorial/game_data/flow/Garden.gdata game_data/flow/
 rm game_src/menu.c
 ```
 
 The new `Game.gdata` is ours with the new `GAME_FUNCTION` and
-`CUSTOM_STATE_DATA` lines, and some comments.  The flow files are ours
-with the rules of this chapter at the end: the two rules that we deleted
-from the bedroom in [chapter 10](TUT100-RULES.md), and one more in each of
-the other screens.  Let's see all of it, step by step.
+`CUSTOM_STATE_DATA` lines, and some comments.  The bedroom's flow file is
+ours with the rule that we deleted from it in [chapter
+10](TUT100-RULES.md) at the end.  And one more rule goes in a new file,
+which we write below.  Let's see all of it, step by step.
 
 ## The life of a game
 
@@ -339,14 +336,23 @@ check with `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN` and
 `GAME_TIME_LESS_THAN`.  So a timed event is a rule that checks the game
 time.
 
-This is the rule:
+But which screen does the rule belong to?  The mother's call can happen in
+any of them, and the rules of a screen are only checked while Marcos is in
+it: we would need the same rule in the flow file of each of the four
+screens.  Instead, I used the other kind of rule that we saw at the end of
+[chapter 10](TUT100-RULES.md): an event rule, for the special screen
+`__EVENTS__`.  Event rules belong to no screen: they are checked, whatever
+the screen, each time something happens in the game (Marcos shoots, a
+bubble kills an enemy, Marcos picks up a toy or loses a life), and not
+the rest of the time.  So one rule is enough.  It goes in a new file,
+`game_data/flow/Events.gdata`:
 
 ```
-// the first time Marcos goes through a door after the first minute of the
-// game, his mother calls him (user flag 0x01: only once)
+// the first game event after the first minute of the game (Marcos shoots,
+// a bubble kills an enemy, Marcos picks up a toy or loses a life): his
+// mother calls him (user flag 0x01: only once)
 BEGIN_RULE
-	SCREEN	Bedroom
-	WHEN	ENTER_SCREEN
+	SCREEN	__EVENTS__
 	CHECK	GAME_TIME_MORE_THAN 60
 	CHECK	USER_FLAG_IS_RESET 0x01
 	DO	SET_USER_FLAG 0x01
@@ -356,30 +362,26 @@ END_RULE
 
 Some decisions I made here:
 
-- A rule belongs to a screen, and the mother's call can happen in any of
-  them.  So the same rule is at the end of the flow file of each screen
-  (`Bedroom.gdata`, `Hallway.gdata`, `LivingRoom.gdata` and
-  `Garden.gdata`, in `game_data/flow`), each one with its own `SCREEN`.
-
-- It is an `ENTER_SCREEN` rule: it is checked once each time Marcos goes
-  through a door, and not in every game loop.  So the message does not
-  come exactly at second 60, but at the first door after it, which is good
-  enough for our story, and costs almost nothing.
+- An event rule needs no `WHEN`.  This one does not check which event
+  happened, so any of them will do: the message does not come exactly at
+  second 60, but at the first event after it, which is good enough for our
+  story, and costs almost nothing.  In [chapter 12](TUT120-SOUND.md) we
+  will add more rules to this file, for one event each.
 
 - Again, a user flag (0x01 this time) makes it happen only once.
 
-- I used `GAME_TIME_MORE_THAN` and not `GAME_TIME_EQUAL`: an
-  `ENTER_SCREEN` rule would only see second 60 if Marcos went through a
-  door just at that second.  And a `GAME_LOOP` rule that checks
-  `GAME_TIME_EQUAL 60` would be true for a whole second, that is, for
-  dozens of game loops in a row: it would need the flag anyway.
+- I used `GAME_TIME_MORE_THAN` and not `GAME_TIME_EQUAL`: an event rule
+  would only see second 60 if something happened just at that second.
+  And a `GAME_LOOP` rule that checks `GAME_TIME_EQUAL 60` would be true for
+  a whole second, that is, for dozens of game loops in a row: it would
+  need the flag anyway.
 
 ## Code that runs in every game loop
 
 There is one more way to run our code: a `USER_GAME_LOOP` function, which
-the engine calls once in every iteration of the game loop.  With it, we
-could have written the mother's call in a single place, instead of four
-rules:
+the engine calls once in every iteration of the game loop.  With it, the
+mother's call could come exactly when the first minute is over, and not at
+the next event:
 
 ```
 	GAME_FUNCTION	TYPE=USER_GAME_LOOP	NAME=hurry_up
@@ -399,7 +401,7 @@ void hurry_up( void ) {
 it: this function runs in every game loop, all the time, also when there
 is nothing to do.  The game loop must be fast, or the game slows down: the
 DATAGEN documentation warns that this function "can hurt performance
-badly".  Our rules are only checked when Marcos goes through a door.
+badly".  Our rule is only checked when something happens.
 
 `USER_GAME_LOOP` is the right tool for something that really has to be
 done all the time, e.g. an animation or an effect that changes in every

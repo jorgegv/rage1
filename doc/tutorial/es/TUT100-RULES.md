@@ -107,10 +107,9 @@ del tutorial, que también tiene la regla de la puerta del [capítulo
 cp rage1/games/tutorial/game_data/flow/Bedroom.gdata game_data/flow/
 ```
 
-y borra sus dos últimas reglas, las que empiezan con los comentarios "a
-bonus" y "the first time Marcos goes through a door": llaman a funciones C
-nuestras, que escribiremos en el siguiente capítulo, y sin ellas el juego
-no compila.
+y borra su última regla, la que empieza con el comentario "a bonus":
+llama a funciones C nuestras, que escribiremos en el siguiente capítulo, y
+sin ellas el juego no compila.
 
 Esta es la regla de la pelota:
 
@@ -197,8 +196,9 @@ Además de las reglas de una pantalla, hay un tipo más: las reglas de la
 pantalla especial `__EVENTS__`, que no pertenecen a ninguna pantalla y se
 comprueban cuando pasa algo en el juego (se elimina un enemigo, se recoge
 un objeto, el héroe muere...).  Las usaremos en el [capítulo
-12](TUT120-SOUND.md) para tocar los sonidos de esos eventos.  Se describen
-en [GAME-EVENTS.md](../../GAME-EVENTS.md).
+11](TUT110-FUNCTIONS.md), para un mensaje que puede llegar en cualquier
+pantalla, y en el [capítulo 12](TUT120-SOUND.md) para tocar los sonidos de
+esos eventos.  Se describen en [GAME-EVENTS.md](../../GAME-EVENTS.md).
 
 Además, [RECIPES.md](../../RECIPES.md) muestra cómo hacer algunas cosas
 habituales con reglas: una puerta que puede estar abierta o cerrada, una

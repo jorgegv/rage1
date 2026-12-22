@@ -102,10 +102,9 @@ Now the rules.  They are in the tutorial game's
 cp rage1/games/tutorial/game_data/flow/Bedroom.gdata game_data/flow/
 ```
 
-and delete its last two rules, the ones that start with the comments "a
-bonus" and "the first time Marcos goes through a door": they call our own
-C functions, which we will write in the next chapter, and the game does
-not build without them.
+and delete its last rule, the one that starts with the comment "a bonus":
+it calls our own C functions, which we will write in the next chapter, and
+the game does not build without them.
 
 This is the rule for the ball:
 
@@ -189,8 +188,9 @@ Besides the rules of a screen, there is one more kind: rules for the
 special screen `__EVENTS__`, which do not belong to any screen and are
 checked when something happens in the game (an enemy is killed, an item
 is picked up, the hero dies...).  We will use them in [chapter
-12](TUT120-SOUND.md) to play the sounds of those events.  They are
-described in [GAME-EVENTS.md](../GAME-EVENTS.md).
+11](TUT110-FUNCTIONS.md), for a message that can come in any screen, and
+in [chapter 12](TUT120-SOUND.md) to play the sounds of those events.  They
+are described in [GAME-EVENTS.md](../GAME-EVENTS.md).
 
 Also, [RECIPES.md](../RECIPES.md) shows how to do some common things with
 rules: a door that can be open or closed, a rule in one screen that
