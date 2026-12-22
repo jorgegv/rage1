@@ -121,4 +121,79 @@ for my $case ( [ 255, 1 ], [ 254, 0 ] ) {
     }
 }
 
+# #507: a HARMFUL btile added only by a PATCH_SCREEN, in a game with no other
+# HARMFUL btile, enables HARMFUL_BTILES and HERO_CHECK_TILES_BELOW like one
+# written in the screen's own block: same output as the inline reference
+# (before #507 the patch path never enabled them, so it never harmed)
+my $harmline = 'HARMFUL NAME=Spike BTILE=Block ROW=12 COL=12';
+my $hplain = slurp( "$plain->{gen}/features.h" );
+unlike( $hplain, qr/^#define BUILD_FEATURE_(HARMFUL_BTILES|HERO_CHECK_TILES_BELOW)$/m,
+    'T-datagen-06-harmful: control: the game without the patch enables neither feature' );
+$t = three_screens();
+write_file( $t, 'patches/map/P.gdata', "PATCH_SCREEN NAME=Other\n\t$harmline\nEND_SCREEN\n" );
+my $hpatched = run_ok( 'T-datagen-06-harmful-patched', $t );
+$t = three_screens();
+add_lines( $t, 'map/Other.gdata', 'END_SCREEN', $harmline );
+my $hinline = run_ok( 'T-datagen-06-harmful-inline', $t );
+$diff = gen_diff( $hinline->{gen}, $hpatched->{gen} );
+ok( !defined( $diff ), 'T-datagen-06-harmful: patched HARMFUL btile output equals the inline reference' ) or diag( $diff );
+my $hfeat = slurp( "$hpatched->{gen}/features.h" );
+like( $hfeat, qr/^#define BUILD_FEATURE_HARMFUL_BTILES$/m, 'T-datagen-06-harmful: HARMFUL_BTILES is enabled' );
+like( $hfeat, qr/^#define BUILD_FEATURE_HERO_CHECK_TILES_BELOW$/m, 'T-datagen-06-harmful: HERO_CHECK_TILES_BELOW is enabled' );
+
+# #508: a PATCH_SCREEN's DEFINE and SCREEN_DATA lines are a grid of their
+# own, compiled like a screen's and appended after the screen's btiles (before
+# #508 they were stored and never compiled, so their btiles were dropped).
+# sd_rows( [ row, col, digraph ]... ): the GAME_AREA's 21 SCREEN_DATA lines,
+# 30 cells each, with those digraphs placed (row and col from 0)
+sub sd_rows {
+    my @rows = map { [ ( '  ' ) x 30 ] } 0 .. 20;
+    $rows[ $_->[0] ][ $_->[1] ] = $_->[2] for @_;
+    return map { 'SCREEN_DATA "' . join( '', @$_ ) . '"' } @rows;
+}
+sub patch_with {
+    my ( $t, @lines ) = @_;
+    write_file( $t, 'patches/map/P.gdata', join( '', "PATCH_SCREEN NAME=Other\n", map( { "\t$_\n" } @lines ), "END_SCREEN\n" ) );
+}
+my $wall = 'DEFINE NAME=Wall DIGRAPH=WW TYPE=OBSTACLE BTILE=Block';
+$t = three_screens();
+patch_with( $t, $wall, sd_rows( [ 9, 11, 'WW' ] ) );
+my $spatched = run_ok( 'T-datagen-06-screendata-patched', $t );
+$t = three_screens();
+add_lines( $t, 'map/Other.gdata', 'END_SCREEN', $wall, sd_rows( [ 9, 11, 'WW' ] ) );
+my $sinline = run_ok( 'T-datagen-06-screendata-inline', $t );
+$diff = gen_diff( $sinline->{gen}, $spatched->{gen} );
+ok( !defined( $diff ), 'T-datagen-06-screendata: patched SCREEN_DATA output equals the inline reference' ) or diag( $diff );
+like( slurp( "$spatched->{gen}/game_data.c" ), qr/^\t\/\/ Screen 'Other'\n.*?\.btile_data = \{ 2, screen_Other_btile_pos \}/ms,
+    'T-datagen-06-screendata: Other has 2 btiles' );
+
+# #508: on a screen with its own SCREEN_DATA, the patch's grid is compiled
+# alone (the screen's is not compiled again) and may use the screen's
+# DEFINEs; same output as one grid with both cells, the patch's in a later row
+$t = three_screens();
+add_lines( $t, 'map/Other.gdata', 'END_SCREEN', $wall, sd_rows( [ 3, 11, 'WW' ] ) );
+patch_with( $t, sd_rows( [ 9, 11, 'WW' ] ) );
+my $s2patched = run_ok( 'T-datagen-06-screendata-both-patched', $t );
+$t = three_screens();
+add_lines( $t, 'map/Other.gdata', 'END_SCREEN', $wall, sd_rows( [ 3, 11, 'WW' ], [ 9, 11, 'WW' ] ) );
+my $s2inline = run_ok( 'T-datagen-06-screendata-both-inline', $t );
+$diff = gen_diff( $s2inline->{gen}, $s2patched->{gen} );
+ok( !defined( $diff ), 'T-datagen-06-screendata-both: output equals the one-grid reference' ) or diag( $diff );
+like( slurp( "$s2patched->{gen}/game_data.c" ), qr/^\t\/\/ Screen 'Other'\n.*?\.btile_data = \{ 3, screen_Other_btile_pos \}/ms,
+    'T-datagen-06-screendata-both: Other has 3 btiles' );
+
+# #508 + #507: a HARMFUL btile from a patch's SCREEN_DATA enables
+# HARMFUL_BTILES and HERO_CHECK_TILES_BELOW
+$t = three_screens();
+patch_with( $t, 'DEFINE NAME=Spikes DIGRAPH=SS TYPE=HARMFUL BTILE=Block', sd_rows( [ 9, 11, 'SS' ] ) );
+$r = run_ok( 'T-datagen-06-screendata-harmful', $t );
+like( slurp( "$r->{gen}/features.h" ), qr/^#define BUILD_FEATURE_HARMFUL_BTILES$/m, 'T-datagen-06-screendata-harmful: HARMFUL_BTILES is enabled' );
+
+# #508: a patch's SCREEN_DATA is checked as a screen's: 20 lines fail
+$t = three_screens();
+patch_with( $t, $wall, ( sd_rows( [ 9, 11, 'WW' ] ) )[ 0 .. 19 ] );
+$r = run_datagen( $t );
+isnt( $r->{status}, 0, 'T-datagen-06-screendata-rows: datagen fails' );
+like( $r->{err}, qr/^Screen 'Other': there must be exactly 21 SCREEN_DATA lines$/m, 'T-datagen-06-screendata-rows: message' );
+
 done_testing();

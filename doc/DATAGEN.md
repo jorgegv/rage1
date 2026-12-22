@@ -496,7 +496,7 @@ characters long.
   flow action names, must be one of the first 256 btiles of its screen
   (numbered from 0: the `OBSTACLE`, `DECORATION` and `HARMFUL` lines in
   their order, then the `SCREEN_DATA` btiles, then those a `PATCH_SCREEN`
-  adds): the engine keeps its index in 8 bits.  datagen stops with an error otherwise.
+  adds, in the same order): the engine keeps its index in 8 bits.  datagen stops with an error otherwise.
 
 - A screen can have at most 255 asset states: one for the screen itself,
   one for each `ENEMY` and `CRUMB`, and one for each `OBSTACLE`,
@@ -533,6 +533,12 @@ For the patch to be applied, a new `PATCH_SCREEN` directive has to be used,
 which requires a `NAME=<some_name>` parameter.  Besides this, the elements
 that can be included in the patching section are the same ones as indicated
 above for a regular `BEGIN_SCREEN` section.
+
+`SCREEN_DATA` lines in a patch are a grid of their own: exactly
+`GAME_AREA_HEIGHT` lines, compiled alone (the screen's own `SCREEN_DATA` is
+not compiled again), with the digraphs the screen and the patch `DEFINE`.
+Their btiles are added after the screen's btiles and the patch's other
+btile lines.
 
 ### Generalised PATCH directives (cross-platform overlays)
 

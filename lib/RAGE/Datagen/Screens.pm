@@ -23,10 +23,11 @@ package RAGE::Datagen::Screens;
 ## RAGE::Datagen::BuildFeatures.
 ## Behaviour (and emitted bytes) is unchanged.
 ##
-## Exported: validate_screen, compile_screen, compile_screen_animated_btiles
-## (parse-time), generate_screens,
-## generate_map, generate_global_screen_data (emit-time).  compile_screen_data
-## and generate_screen are internal helpers (called only from this module).
+## Exported: validate_screen, compile_screen, compile_screen_data,
+## compile_screen_harmful_btiles, compile_screen_animated_btiles
+## (parse-time), generate_screens, generate_map, generate_global_screen_data
+## (emit-time).  generate_screen is an internal helper (called only from
+## this module).
 ##
 ################################################################################
 
@@ -38,7 +39,7 @@ use RAGE::Datagen::BuildFeatures qw( add_build_feature is_build_feature_enabled 
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
-    validate_screen compile_screen compile_screen_animated_btiles
+    validate_screen compile_screen compile_screen_data compile_screen_harmful_btiles compile_screen_animated_btiles
     generate_screens generate_map generate_global_screen_data
 );
 
@@ -102,15 +103,21 @@ sub compile_screen {
     ( scalar( @{$screen->{'btiles'}} ) > 0 ) or
         die "SCREEN: Screen '$screen->{name}' has no Btiles\n";
 
-    # check if HARMFUL btiles are used and enable the BUILD_FEATURE
+    compile_screen_harmful_btiles( $ctx, $screen );
+    compile_screen_animated_btiles( $ctx, $screen );
+}
+
+# check if HARMFUL btiles are used and enable the BUILD_FEATURE; also run
+# at the END_SCREEN of a PATCH_SCREEN, for the btiles it adds (#507)
+sub compile_screen_harmful_btiles {
+    my $ctx = shift;
+    my $screen = shift;
     foreach my $btile ( @{$screen->{'btiles'} } ) {
         if ( $btile->{'type'} eq 'HARMFUL' ) {
             add_build_feature( $ctx, 'HARMFUL_BTILES' );
             add_build_feature( $ctx, 'HERO_CHECK_TILES_BELOW' );
         }
     }
-
-    compile_screen_animated_btiles( $ctx, $screen );
 }
 
 # check if animated btiles are used, ensure all have the needed
@@ -139,7 +146,8 @@ sub compile_screen_animated_btiles {
     }
 }
 
-# SCREEN_DATA and DEFINE compilation
+# SCREEN_DATA and DEFINE compilation; also run at the END_SCREEN of a
+# PATCH_SCREEN, for its own SCREEN_DATA lines (#508)
 sub compile_screen_data {
     my $ctx = shift;
     my $screen = shift;
