@@ -17,15 +17,16 @@ RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,
 - Clone RAGE1 with `--recursive`: JSP is the submodule `external/jsp` (#308).
 - Remove `#include "rage1/sp1engine.h"` from game sources: the header is
   gone.
-- datagen now stops on mistakes it used to accept: undefined or duplicate
-  names, unclosed `BEGIN_` blocks, unknown flow rule names, more than 16
-  items, a 128K screen without a numeric `DATASET`, bad `CODESET`s (#177,
-  #184-186, #228, #241, #278, #285, #296).
+- datagen now stops on mistakes it used to accept: no `PLATFORM` or
+  `ZX_TARGET`, undefined or duplicate names, unclosed `BEGIN_` blocks,
+  unknown flow rule names, more than 16 items, a 128K screen without a
+  numeric `DATASET`, bad `CODESET`s (#177, #184-186, #228, #241, #278,
+  #285, #296).  A 48K build fails when the program overlaps the sprite
+  library's data (#386).
 - `make run` uses JNext; FUSE is `make run-fuse` (#471).  ZX games start
   with the keyboard selected (#404).
-- Old spellings still work: `ZX_TARGET` (now `PLATFORM`), `SPRITE_ENGINE`
-  (now `GFX_BACKEND`, also `BUILD_GFX_BACKEND` and
-  `BUILD_FEATURE_GFX_BACKEND_*`), `make build48`/`build128`.
+- Old spellings still work: `ZX_TARGET` (now `PLATFORM`) and `make
+  build48`/`build128`.
 
 ### New
 
