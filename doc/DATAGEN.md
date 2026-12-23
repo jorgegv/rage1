@@ -618,6 +618,7 @@ Example `HERO` definition:
 BEGIN_HERO
         NAME            Jorge
 	SPRITE		Jorge
+	COLOR		INK_WHITE
         SEQUENCE_UP     JorgeUp
         SEQUENCE_DOWN   JorgeDown
         SEQUENCE_LEFT   JorgeLeft
@@ -628,7 +629,7 @@ BEGIN_HERO
         VSTEP           1
         LIVES           NUM_LIVES=3 BTILE=Live
 	DAMAGE_MODE	ENEMY_DAMAGE=1 HEALTH_MAX=2 IMMUNITY_PERIOD=100 HEALTH_DISPLAY_FUNCTION=my_hero_display_health
-        BULLET          SPRITE=Bullet01 SPRITE_FRAME_UP=0 SPRITE_FRAME_DOWN=1 SPRITE_FRAME_LEFT=2 SPRITE_FRAME_RIGHT=3 DX=3 DY=3 DELAY=0 MAX_BULLETS=4 RELOAD_DELAY=3 INITIALLY_ENABLED=0 WEAPON_ITEM=Knife AUTOFIRE=1
+        BULLET          SPRITE=Bullet01 SPRITE_FRAME_UP=0 SPRITE_FRAME_DOWN=1 SPRITE_FRAME_LEFT=2 SPRITE_FRAME_RIGHT=3 DX=3 DY=3 DELAY=0 MAX_BULLETS=4 RELOAD_DELAY=3 INITIALLY_ENABLED=0 WEAPON_ITEM=Knife AUTOFIRE=1 COLOR=INK_YELLOW
 END_HERO
 ```
 
@@ -638,6 +639,12 @@ END_HERO
 * `SPRITE`: the sprite to use when moving in each of the four directions. 
   The sprite can also have its own animation sequences.  The names used must
   match previous SPRITE graphic definitions
+* `COLOR`: (optional) the colour of the hero sprite, one of the 8 `INK_*`
+  Spectrum constants (`INK_BLACK` to `INK_WHITE`), as for an enemy: its ink
+  replaces the ink of the cells the hero is drawn in, their paper and
+  `BRIGHT` stay.  Without it the hero takes the ink of each cell it walks
+  over, and disappears on a cell with the same ink and paper.  On the CPC it
+  picks the hero sprite's pen instead (see `CPC_MODE`)
 * `SEQUENCE_UP, SEQUENCE_DOWN, SEQUENCE_LEFT, SEQUENCE_RIGHT`: the names of
   the animation sequences that will be used for the four directions.
 * `STEADY_FRAMES`: the sprite frame numbers to be used when the hero is in a
@@ -691,6 +698,8 @@ END_HERO
   allowed by the `RELOAD_DELAY` parameter by just keeping the fire button
   pressed.  If it is 0 or not defined (the default), the user will have to
   release the fire button and press again in order to shoot the next bullet.
+  * `COLOR`: (optional) the colour of the bullets, an `INK_*` constant, as
+  the hero's `COLOR`
 
   Shot direction: a bullet travels, horizontally or vertically only, in the
   direction the hero faces: the direction keys last held while it was
@@ -806,8 +815,9 @@ END_GAME_CONFIG
   of a BTile the ink pixels take the pen of the cell's ink, and the paper
   pixels the pen of its paper (with `COLOR MODE=MONO`, of
   `GAMEAREA_ATTR`); a sprite is drawn in one pen, the colour that most of
-  the enemies using it have (`DEFAULT_BG_ATTR`'s ink for the hero, the
-  bullets and sprites no enemy uses), its clear pixels in pen 0; text in
+  the enemies using it have, the hero's `COLOR` and the bullets' `COLOR`
+  counting as one more enemy each (`DEFAULT_BG_ATTR`'s ink for a sprite
+  none of them gives a colour), its clear pixels in pen 0; text in
   `DEFAULT_BG_ATTR`'s ink on its paper, whatever colour the game prints it
   in. Each ZX colour becomes a CPC colour (`CPC_COLOR_MAP`), and each CPC
   colour the pen of the palette nearest to it; when a cell's ink and paper

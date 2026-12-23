@@ -142,17 +142,20 @@ sub _new {
     $self->{'bg_paper_fw'} = $self->fw_of_zx( $paper, $bright );
 
     # each sprite's colour: the one most of the enemies drawn with it have
-    # (the first of them on a tie), else DEFAULT_BG_ATTR's ink
+    # (the first of them on a tie), else DEFAULT_BG_ATTR's ink.  The hero's
+    # COLOR and its bullets' count as one more enemy each (#510)
+    my @users = map { @{ $_->{'enemies'} || [] } } @{ $ctx->{all_screens} };
+    my $hero = $ctx->{hero} || {};
+    push @users, $hero if defined( $hero->{'color'} );
+    push @users, $hero->{'bullet'} if $hero->{'bullet'} and defined( $hero->{'bullet'}{'color'} );
     my ( %count, %first );
     my $n = 0;
-    foreach my $screen ( @{ $ctx->{all_screens} } ) {
-        foreach my $e ( @{ $screen->{'enemies'} || [] } ) {
-            next if not defined( $e->{'color'} );
-            my ( $i, undef, $b ) = zx_attr( $e->{'color'} );
-            my $fw = $self->fw_of_zx( $i, $b );
-            $count{ $e->{'sprite'} }{ $fw }++;
-            $first{ $e->{'sprite'} }{ $fw } //= $n++;
-        }
+    foreach my $e ( @users ) {
+        next if not defined( $e->{'color'} );
+        my ( $i, undef, $b ) = zx_attr( $e->{'color'} );
+        my $fw = $self->fw_of_zx( $i, $b );
+        $count{ $e->{'sprite'} }{ $fw }++;
+        $first{ $e->{'sprite'} }{ $fw } //= $n++;
     }
     foreach my $s ( @{ $ctx->{all_sprites} } ) {
         my $c = $count{ $s->{'name'} };

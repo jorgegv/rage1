@@ -1,0 +1,57 @@
+; I-tutorial-floor (TEST-PLAN.md 7, #510): games/tutorial's hero, Marcos
+; (16x24, COLOR INK_WHITE), walks left from his start in the Bedroom,
+; (120,88), to (88,88): cells rows 11-13, cols 11-12, over the Floor BTile at
+; rows 11-12, cols 11-12 that BACKGROUND draws there, whose empty cells (11,11)
+; and (12,12) are INK_BLACK | PAPER_BLACK (no ink pixels in the PNG). 20
+; frames after he stops (nothing moves in the Bedroom) the screen is
+; captured; two frames later the attributes of those two cells must be white
+; ink on black paper, the hero's colour (black on black before #510: Marcos
+; vanished in them), and the capture must equal ref/I-tutorial-floor.scr (no
+; .pos: compared unmasked, the hero's cells included). Steering by
+; drive.jds; game over: FAIL; the frame bound before the verdict: MISSING.
+
+#include "tier-i.jds"
+#include "drive.jds"
+
+var st = 0
+var f0 = 0
+var a1 = 0
+var a2 = 0
+
+on execute @@check_flow_rules@@ when st == 0 and ev_iter >= 2 do
+    set drv_tol = 0 set drv_axis = 1 set drv_x = 88 set drv_y = 88 set drv_on = 1 set drv_at = 0
+    set st = 1
+end
+
+on frame when st == 1 and drv_at == 1 do
+    set drv_on = 0 set st = 2 set f0 = FRAME
+    log "AT hero ${hx},${hy} at frame ${FRAME}"
+end
+
+on frame when st == 2 and FRAME >= f0 + 20 do
+    screenshot "I-tutorial-floor.scr"
+    screenshot "I-tutorial-floor.png"
+    set st = 3
+end
+
+; the verdict two frames later, once the capture has been written
+on frame when st == 3 and FRAME >= f0 + 22 do
+    set a1 = mem[0x596B]
+    set a2 = mem[0x598C]
+    ; exit does not end the rule: one verdict, in if/else
+    if hx != 88 or hy != 88 then
+        log "CASE I-tutorial-floor FAIL the hero is at ${hx},${hy}, not at 88,88"
+    else
+        if a1 != 0x07 or a2 != 0x07 then
+            log "CASE I-tutorial-floor FAIL attributes of cells (11,11) 0x${a1:x2} and (12,12) 0x${a2:x2} under the hero, not 0x07 (INK_WHITE | PAPER_BLACK)"
+        else
+            log "CASE I-tutorial-floor PASS"
+        end
+    end
+    exit 0
+end
+
+on frame when ev_game_over do
+    log "CASE I-tutorial-floor FAIL game over at step ${st}"
+    exit 0
+end

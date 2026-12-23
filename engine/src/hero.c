@@ -360,6 +360,10 @@ void hero_init_sprites(void) {
         HERO_SPRITE_HEIGHT >> 3,
         HERO_SPRITE_WIDTH >> 3
     );
+#ifdef BUILD_FEATURE_HERO_SPRITE_COLOR
+    // the hero's COLOR (#510): its ink over the cells it is drawn in
+    gfx_sprite_set_color( hero_sprite, HERO_SPRITE_COLOR );
+#endif
 }
 
 #ifdef BUILD_FEATURE_HERO_ADVANCED_DAMAGE_MODE

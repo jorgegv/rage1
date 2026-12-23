@@ -103,6 +103,10 @@ void bullet_init_sprites(void) {
     while ( i-- ) {
 	bullet_state_data[i].sprite = bs = gfx_sprite_create( 1, 1 );
 	gfx_sprite_set_threshold( bs, BULLET_SPRITE_XTHRESH, BULLET_SPRITE_YTHRESH );
+#ifdef BUILD_FEATURE_HERO_BULLET_COLOR
+	// the bullets' COLOR (#510)
+	gfx_sprite_set_color( bs, BULLET_SPRITE_COLOR );
+#endif
     }
 
     // initialize remaining game_state.bullet struct fields

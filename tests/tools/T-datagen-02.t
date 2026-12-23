@@ -15,6 +15,10 @@
 # GFX_BACKEND_SP1/JSP, INPUT_BACKEND_ZX, AUDIO_SFX_BACKEND_ZX_BEEPER; with a
 # TRACKER, the AUDIO_MUSIC* and AUDIO_SFX_* ones): they follow the target,
 # the sprite engine and the tracker rows.
+#
+# The hero's COLOR and its BULLET's COLOR (#510) add HERO_SPRITE_COLOR and
+# HERO_BULLET_COLOR, and their #defines in game_data.h; none without them,
+# and a PATCH_HERO may give them.
 
 use strict;
 use warnings;
@@ -79,6 +83,9 @@ my @rows = (
     [ 'hero BULLET INITIALLY_ENABLED=1 (with INVENTORY_AREA)',
         sub { gc( $_[0], 'INVENTORY_AREA TOP=23 LEFT=21 BOTTOM=23 RIGHT=30' ); hero( $_[0], "$bullet INITIALLY_ENABLED=1" ) },
         [ 'HERO_HAS_WEAPON', 'INVENTORY', 'SCREEN_AREA_INVENTORY_AREA' ], [] ],
+    [ 'hero COLOR (#510)', sub { hero( $_[0], 'COLOR INK_WHITE' ) }, [ 'HERO_SPRITE_COLOR' ], [] ],
+    [ 'hero BULLET COLOR (#510)', sub { hero( $_[0], "$bullet COLOR=INK_RED" ) },
+        [ 'HERO_HAS_WEAPON', 'HERO_WEAPON_ALWAYS_ENABLED', 'HERO_BULLET_COLOR' ], [] ],
     [ 'LOADING_SCREEN', sub { gc( $_[0], 'LOADING_SCREEN SCR=game_data/x.scr' ) }, [ 'LOADING_SCREEN' ], [] ],
     [ 'LOADING_SCREEN WAIT_ANY_KEY=1', sub { gc( $_[0], 'LOADING_SCREEN PNG=game_data/x.png WAIT_ANY_KEY=1' ) },
         [ 'LOADING_SCREEN', 'LOADING_SCREEN_WAIT_ANY_KEY' ], [] ],
@@ -162,6 +169,34 @@ for my $row ( @rows ) {
         'forced 48K: all_codeset_assets in game_data.c points at the home data' );
     like( $c, qr/^uint8_t blob\[ 4 \] = \{\n\t0x61, 0x62, 0x63, 0x64\n\};$/m, 'forced 48K: codeset binary data in game_data.c' );
     like( $c, qr/^struct map_screen_s all_screens\[ 2 \] = \{$/m, 'forced 48K: both screens in the home bank' );
+}
+
+# the hero's COLOR and its bullets' (#510): their #defines in game_data.h,
+# none without them; also when a PATCH_HERO gives them
+{
+    my $tmp = make_game();
+    hero( $tmp, 'COLOR INK_WHITE', "$bullet COLOR=INK_RED" );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'hero COLOR: datagen exits 0' ) or diag( $res->{err} );
+    my $h = slurp( "$res->{gen}/game_data.h" );
+    like( $h, qr/^#define\tHERO_SPRITE_COLOR\t\tINK_WHITE$/m, 'hero COLOR: HERO_SPRITE_COLOR' );
+    like( $h, qr/^#define\tBULLET_SPRITE_COLOR\t\tINK_RED$/m, 'hero COLOR: BULLET_SPRITE_COLOR' );
+
+    $tmp = make_game();
+    hero( $tmp, $bullet );
+    $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'no hero COLOR: datagen exits 0' ) or diag( $res->{err} );
+    unlike( slurp( "$res->{gen}/game_data.h" ), qr/_SPRITE_COLOR/, 'no hero COLOR: no HERO_SPRITE_COLOR, no BULLET_SPRITE_COLOR' );
+
+    $tmp = make_game();
+    hero( $tmp, $bullet );
+    write_file( $tmp, 'patches/heroes/Color.gdata', "PATCH_HERO NAME=Hero\n\tCOLOR\t\tINK_CYAN\n\t$bullet COLOR=INK_GREEN\nEND_HERO\n" );
+    $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'PATCH_HERO COLOR: datagen exits 0' ) or diag( $res->{err} );
+    is_deeply( [ grep { /_COLOR$/ && !/^GAMEAREA/ } @{ features( $res ) } ], [ 'HERO_BULLET_COLOR', 'HERO_SPRITE_COLOR' ], 'PATCH_HERO COLOR: the features' );
+    $h = slurp( "$res->{gen}/game_data.h" );
+    like( $h, qr/^#define\tHERO_SPRITE_COLOR\t\tINK_CYAN$/m, 'PATCH_HERO COLOR: HERO_SPRITE_COLOR' );
+    like( $h, qr/^#define\tBULLET_SPRITE_COLOR\t\tINK_GREEN$/m, 'PATCH_HERO COLOR: BULLET_SPRITE_COLOR' );
 }
 
 # a TRACKER on 48K (#107): the player is resident, so the songs table and the

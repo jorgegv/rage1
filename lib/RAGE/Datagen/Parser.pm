@@ -58,6 +58,15 @@ sub check_name_is_new {
     }
 }
 
+# the hero's and its bullets' COLOR (#510): one of the 8 INK_* colours, as
+# the games give an enemy's COLOR; dies with $where otherwise
+sub check_ink_color {
+    my ( $color, $where ) = @_;
+    ( defined( $color ) and $color =~ /^INK_(BLACK|BLUE|RED|MAGENTA|GREEN|CYAN|YELLOW|WHITE)$/ ) or
+        die "$where must be one of INK_BLACK, INK_BLUE, INK_RED, INK_MAGENTA, INK_GREEN, INK_CYAN, INK_YELLOW, INK_WHITE, not '" . ( $color // '' ) . "'\n";
+    return $color;
+}
+
 # a numeric CODESET, once validated, is kept as its integer's decimal string,
 # so '00' and '0' are the same codeset in hash keys and generated names
 # (GAME_FUNCTION, CRUMB_TYPE, BINARY_DATA; #285)
@@ -818,6 +827,11 @@ sub read_input_data {
                     $ctx->{hero}->{'sprite'} = $1;
                     next;
                 }
+                if ( $line =~ /^COLOR\s+(\S+)$/ ) {
+                    # an INK_* colour, as an enemy's COLOR (#510)
+                    $ctx->{hero}->{'color'} = check_ink_color( $1, "HERO: $file, line $current_line: COLOR" );
+                    next;
+                }
                 if ( $line =~ /^SEQUENCE_UP\s+(\w+)$/ ) {
                     $ctx->{hero}->{'sequence_up'} = $1;
                     next;
@@ -850,6 +864,8 @@ sub read_input_data {
                         map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
+                    check_ink_color( $ctx->{hero}->{'bullet'}{'color'}, "HERO: $file, line $current_line: BULLET COLOR" )
+                        if exists( $ctx->{hero}->{'bullet'}{'color'} );
                     next;
                 }
                 if ( $line =~ /^END_HERO$/ ) {
