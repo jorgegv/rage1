@@ -32,8 +32,8 @@ submodule (see the next section).  Read "Upgrading a game made with RAGE1
   add RAGE1 as a submodule (`git submodule add
   https://github.com/jorgegv/rage1.git rage1`, then check out this version
   in it and run `git submodule update --init --recursive` there).  The
-  `RAGE1_TAG` setting and the `rage1-clone`, `rage1-checkout` and
-  `rage1-update` targets are gone.  A shared `../rage1` clone still works
+  `RAGE1_TAG` setting and the `rage1-clone` and `rage1-checkout` targets
+  are gone.  A shared `../rage1` clone still works
   with `make RAGE1DIR=../rage1 build`.  The steps are in
   `doc/USAGE-OVERVIEW.md`, "Migrating a game created with an older RAGE1".
   RELEASE_0_6_0 and older cannot build a game with the two-line `Makefile`.
@@ -49,10 +49,10 @@ submodule (see the next section).  Read "Upgrading a game made with RAGE1
 - datagen is stricter, and stops on mistakes it used to accept: a game
   with neither `PLATFORM` nor `ZX_TARGET` (#177), a 128K screen without a
   numeric `DATASET` (#278), references to undefined sprites, screens,
-  BTiles, hotzones or enemies (#183), duplicate names (#184), unclosed
-  `BEGIN_` blocks (#185), unknown flow rule `CHECK`/`ACTION` names (#228),
+  BTiles, hotzones or enemies (#184), duplicate names (#185), unclosed
+  `BEGIN_` blocks (#186), unknown flow rule `CHECK`/`ACTION` names (#228),
   more than 16 items (#241), and a `CODESET` that is not `home` or a valid
-  codeset number (#285, #296).  The error names the file and line to fix.
+  codeset number (#285, #296).  Most errors name the file and line to fix.
 - `make run` now runs the game in the JNext emulator; FUSE is `make
   run-fuse` (#471).
 - A ZX game now starts with the keyboard controller selected (#404), so a
