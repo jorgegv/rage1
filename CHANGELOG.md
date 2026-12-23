@@ -1,6 +1,67 @@
 # RAGE1 ChangeLog
 
-## Unreleased (cross-platform refactor)
+## 0.7.0 (2026-12-23)
+
+The big news in 0.7.0 is that RAGE1 is now multiplatform: the same game
+builds for the ZX Spectrum (48K and 128K) and for the **Amstrad CPC** (CPC
+464, 664 and 6128), from the same `.gdata` files, with a small per-platform
+overlay for what differs.  Sprites can now be drawn by the **JSP** sprite
+library as well as by SP1, and JSP is what draws them on the CPC.  RAGE1
+also has a complete **tutorial** at last, in English and Spanish, with its
+own example game, and a test suite that found and fixed dozens of engine and
+tool bugs along the way.
+
+**IMPORTANT NOTE**: the _required_ Z88DK version to compile RAGE1 is now
+Z88DK 2.5 (see "Toolchain" below), and games now carry RAGE1 as a git
+submodule (see the next section).  Read "Upgrading a game made with RAGE1
+0.6.0" before moving an existing game to this version.
+
+### Upgrading a game made with RAGE1 0.6.0
+
+- **New game build schema** (#287): a game now has its own copy of RAGE1 in
+  its `rage1` directory (a git submodule pinned by the game's commit), and
+  its `Makefile` is just two lines that include RAGE1's `Makefile.game`:
+
+  ```
+  RAGE1DIR ?= rage1
+  include $(RAGE1DIR)/Makefile.game
+  ```
+
+  To migrate a 0.6.0 game, replace its old `Makefile` (a copy of the old
+  `Makefile.game`) with those two lines, keep your `Makefile.custom`, and
+  add RAGE1 as a submodule (`git submodule add
+  https://github.com/jorgegv/rage1.git rage1`, then check out this version
+  in it and run `git submodule update --init --recursive` there).  The
+  `RAGE1_TAG` setting and the `rage1-clone` and `rage1-checkout` targets
+  are gone.  A shared `../rage1` clone still works
+  with `make RAGE1DIR=../rage1 build`.  The steps are in
+  `doc/USAGE-OVERVIEW.md`, "Migrating a game created with an older RAGE1".
+  RELEASE_0_6_0 and older cannot build a game with the two-line `Makefile`.
+- **Install Z88DK 2.5** (#271).  A game build warns when the installed
+  Z88DK is not one listed in `etc/z88dk-version`.
+- **Clone RAGE1 with `--recursive`**: the JSP library is the git submodule
+  `external/jsp`.  After a plain clone, run `git submodule update --init`.
+  A JSP build stops when `external/jsp` is missing or is not at the commit
+  RAGE1 records (#308).
+- The engine header `rage1/sp1engine.h` no longer exists: remove
+  `#include "rage1/sp1engine.h"` from your game sources (the 0.6.0 example
+  games included it in `game_functions.c`).
+- datagen is stricter, and stops on mistakes it used to accept: a game
+  with neither `PLATFORM` nor `ZX_TARGET` (#177), a 128K screen without a
+  numeric `DATASET` (#278), references to undefined sprites, screens,
+  BTiles, hotzones or enemies (#184), duplicate names (#185), unclosed
+  `BEGIN_` blocks (#186), unknown flow rule `CHECK`/`ACTION` names (#228),
+  more than 16 items (#241), and a `CODESET` that is not `home` or a valid
+  codeset number (#285, #296).  Most errors name the file and line to fix.
+- `make run` now runs the game in the JNext emulator; FUSE is `make
+  run-fuse` (#471).
+- A ZX game now starts with the keyboard controller selected (#404), so a
+  game with no `MENU` function can be played; a `MENU` that selects a
+  controller works as before.
+- The old spellings keep working: `ZX_TARGET 48|128` (now `PLATFORM
+  zx48|zx128`), `SPRITE_ENGINE` (now `GFX_BACKEND`, see "Renames" below),
+  and `make build48` / `make build128` (now `make build-zx48` / `make
+  build-zx128`).
 
 ### Toolchain
 
@@ -29,6 +90,157 @@
   macros side by side in `build/generated/features.h`, so external
   game code that uses the legacy `BUILD_FEATURE_SPRITE_ENGINE_*`
   `#ifdef`s keeps compiling unchanged.
+
+### Amstrad CPC support
+
+- Two new platforms (#120, #420): `PLATFORM cpc464` (64K, no banking, like
+  a ZX 48K; the same build boots on a CPC 664 and 6128) and `PLATFORM
+  cpc6128` (banked like a ZX 128: datasets, codesets, banked engine code
+  and music in banks 4-7, memory map S).  The game declares its platform
+  with `PLATFORM` in its game config, and `make build` builds it.
+- Per-platform overlays: a ZX game also builds for the CPC when it has a
+  `cpc464/` or `cpc6128/` directory with `game_data/` (and optionally
+  `game_src/`) that replaces or adds files over the shared ones: `make
+  build PLATFORM=cpc464` (or `cpc6128`).  The new `PATCH_GAME_CONFIG`,
+  `PATCH_BTILE`, `PATCH_SPRITE` and `PATCH_HERO` directives let an overlay
+  change only the settings that differ.  `make build-cpc464` and `make
+  build-cpc6128` force a CPC build.
+- What the build makes: `game.dsk` (a bootable disc, `RUN"GAME.`),
+  `game.cpc` (the program as an AMSDOS file) and `game.cdt` (a tape image:
+  a CPC 464 without a disc drive loads it with `RUN"`, #380).  `make run`
+  starts Caprice32 on the disc, and `make mem` shows the CPC memory report
+  (#340, #424).
+- Graphics: the CPC draws with JSP (the default `GFX_BACKEND` there; SP1 is
+  ZX only, #391, #405).  `CPC_MODE` selects the video mode: `1` (the
+  default, 4 colours), `1_MONO` (2 colours, the ZX art as it is), `1_IMASK`
+  (`1` with half the sprite data), `2` (640x200, 2 colours, #430), `0`
+  (160x200, 16 colours, CPC art only, #431) and `0_IMASK` (#432).  The ZX
+  art of a game is drawn in colour in mode 1 with no changes; `CPC_PALETTE`,
+  `BEGIN_CPC_COLOR_MAP` and `CPC_PNG_DATA` (art with more colours per cell,
+  for BTiles and sprites) refine it (#352, #354), and `CPC_SCREEN_POSITION`
+  places the 32x24 ZX screen on the CPC screen (#347).  The new flow action
+  `CPC_SET_INK` changes a pen or the border colour while the game runs
+  (#433; it does nothing on ZX).
+- Text uses the CPC's own font from its ROM, or the game's
+  `CUSTOM_CHARSET` (#344, #353).
+- Loading screen (#381): `LOADING_SCREEN` takes a `PNG` of the CPC screen,
+  shown while the game loads from disc or tape, in mode 1, 0 or 2 (its own
+  `CPC_MODE`, #442), and `WAIT_ANY_KEY` waits for a key after loading
+  (#436).
+- Sound: the CPC has no beeper, so each `SOUND` event plays a built-in AY
+  effect, chosen from the kind of `BEEPFX_*` effect it names or with the new
+  `CPC_SOUND_MAP` setting (#358, #429).  Arkos 2 and Vortex2 music play on
+  the CPC's AY at the ZX pitch (#359, #360, #385); `tools/ay-music-check.sh`
+  compares a song's AY output on both machines.
+- Input: the CPC has the keyboard (Q, A, O, P, Space; pause Y as on ZX,
+  #395) and two joysticks, `CTRL_TYPE_JOY1` and `CTRL_TYPE_JOY2` (#363);
+  key redefinition works as on ZX (#357).
+- SUBs (Single Use Blobs) work on both CPCs (#364, #422, #435).
+- Game code that compiles for both machines (#356): use
+  `rage1/platform.h`, `gfx_set_border()`, `input_wait_key()`,
+  `input_wait_nokey()`, `input_pause()`, the `INPUT_KEY_*` names with
+  `input_capture_scancode()`, and `audio_sfx_play( SOUND_<EVENT> )`
+  instead of the ZX-only z88dk calls; `BUILD_FEATURE_PLATFORM_*` in
+  `features.h` tells the platforms apart.  `PLAY_SOUND SOUND_<EVENT>` in
+  flow rules is portable; `BEEPFX_*` ids build on ZX only.
+- CPC builds need `2cdt` (#443) and run in Caprice32.  Everything is
+  described in `doc/USAGE-OVERVIEW.md`, "Building for the Amstrad CPC", in
+  `doc/CPC-MEMORY-MAP.md`, and in chapter 17 of the tutorial.
+
+### JSP sprite library
+
+- `GFX_BACKEND JSP` in the game config draws sprites with the JSP library
+  instead of SP1, on the ZX (48K and 128K) and on the CPC.  SP1 stays the
+  default on the ZX.  JSP is included in RAGE1 as the git submodule
+  `external/jsp`.
+- datagen sizes JSP's sprite pool to the game: the most enemies on one
+  screen, plus the hero, plus `MAX_BULLETS` (#313).  What may differ between
+  the two backends is written down in `engine/include/rage1/gfx.h` (#303,
+  #304).
+- `games/default_jsp` and `games/minimal_jsp` are the JSP versions of the
+  `default` and `minimal` test games.
+
+### Memory and speed
+
+- 48K ZX games with JSP have 1,536 more bytes for the program: the IM 2
+  table, stack and ISR jump moved up to `0xE600-0xE7E9` (#455).
+- CPC 464: the program starts at `0x0100` and the stack sits below it at
+  `0x0040-0x00FF` (#456, #459), and the bss is no longer loaded from disc
+  or tape, so it can grow above AMSDOS's `load_limit` up to JSP's tables
+  (#457).  `doc/CPC-MEMORY-MAP.md` gives the size of every region in every
+  video mode (#454).
+- A 48K build now fails when the program overlaps the sprite library's
+  data, instead of building it anyway (#386).
+- Faster engine on both machines: the hero movement code was rewritten
+  (#89), and several per-frame steps were made cheaper (#449, #450).
+
+### New and changed game settings
+
+- Tracker music (Arkos 2 and Vortex2) on a 48K ZX with an external AY
+  interface on the 128K's ports (#107, #361).
+- `PLATFORM zx48|zx128|cpc464|cpc6128` replaces `ZX_TARGET`.
+- `LIVES` takes an optional `MAX_LIVES` (1-255, default 255): `INC_LIVES`
+  never takes the lives above it (#175).
+- Colour tokens `FG_<COLOR>`, `BG_<COLOR>`, `FG_BRIGHT_<COLOR>` and
+  `BG_BRIGHT_<COLOR>` in `DEFAULT_BG_ATTR` and `GAMEAREA_ATTR`, which work
+  on both machines.
+- A `WARP_TO_SCREEN` from an `EXIT_SCREEN` rule redirects the screen switch
+  in progress (#171); `ADD_TO_INVENTORY` sets `F_GAME_GOT_ALL_ITEMS` when
+  it completes the inventory (#172); `ENABLE_ENEMY` and `DISABLE_ENEMY`
+  update the count of enemies alive (#174); the first screen's
+  `ENTER_SCREEN` rules run before the first `GAME_LOOP` rules (#176).
+- `PATCH_SCREEN` now compiles its `SCREEN_DATA` and `DEFINE` lines
+  (#508), and the animated (#503) and `HARMFUL` (#507) BTiles it adds work.
+  `PATCH_BTILE` and `PATCH_SPRITE` compile the patched data (#337).
+- datagen checks that every `*_AREA` fits on the screen (#372, #376), and
+  that BTile and asset state indexes fit in 8 bits (#501, #504).
+
+### Fixes
+
+The new test suite found many engine and tool bugs, now fixed.  Among
+those a game could hit:
+
+- 128K: the game froze after a lost interrupt (#214); dataset 0 was never
+  loaded (#209); a hero without a weapon failed to link (#193).
+- 48K: the BASIC loader with a `LOADING_SCREEN` stopped with "4 Out of
+  memory" (#211).
+- One bullet could kill several enemies in one frame (#221); the hero could
+  lose two lives in one pass and wrap to 255 lives (#256); a second game
+  could crash on the first game's tile map (#245); bullets and the hero
+  misbehaved at the edges of a full-width or full-height game area (#227,
+  #254, #255, #263, #267).
+- Arkos 2 sound effects played on the wrong channel (#210); a
+  `CUSTOM_CHARSET` up to char 255 hung the game at start (#235), and one
+  starting above char 32 read the wrong glyphs (#240).
+- Builds are reproducible: the same game gives the same binary (#217).
+- mapgen: crumbs and items of any size are placed whole with their type
+  (#498), BTile names keep only letters, digits and `_` (#494), the
+  255-BTiles-per-screen check counts 1x1 cells (#499), and `--help` shows
+  the real defaults (#493); `doc/MAPGEN.md` was updated (#496).
+- The automatic CPC palette counts each BTile's colours once per placement
+  (#474).
+
+### Build and tools
+
+- `RAGE1_OUT_DIR=<dir>` builds in another directory, so several builds can
+  run at the same time in one RAGE1 tree (#168).
+- New targets: `build-zx48`, `build-zx128`, `build-cpc464`,
+  `build-cpc6128`, `run-fuse`, `run-jnext`, `all-test-builds-zx` and
+  `all-test-builds-cpc`.
+- A Docker image with Z88DK and every build tool, tagged per RAGE1 version
+  (`zxjogv/rage1-z88dk:<version>-build`), see `docker/README.md` (#105,
+  #271).
+- RAGE1 has a test suite (`make test`; see `tests/README.md` and
+  `doc/testing/TEST-PLAN.md`), run in CI on the ZX in JNext and on the CPC
+  in Caprice32 (#123).
+
+### Documentation
+
+- The long-awaited **tutorial** is here (#54): 18 chapters, in English
+  (`doc/tutorial/`) and Spanish (`doc/tutorial/es/`), from installing the
+  tools to porting the game to the Amstrad CPC.  Its example game,
+  `games/tutorial` (graphics from Famargon), builds for the ZX 48K, the ZX
+  128K and the CPC, and the test suite builds it so it stays up to date.
 
 ## 0.6.0 (2025-05-11)
 
