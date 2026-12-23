@@ -229,7 +229,7 @@ the template's `BULLET` line of his hero definition (the one with
 `game_data/heroes/Marcos.gdata`, with this one:
 
 ```
-	BULLET		SPRITE=Bubble DX=3 DY=3 DELAY=0 MAX_BULLETS=2 RELOAD_DELAY=10
+	BULLET		SPRITE=Bubble DX=3 DY=3 DELAY=0 MAX_BULLETS=2 RELOAD_DELAY=10 COLOR=INK_WHITE
 ```
 
 - `SPRITE=Bubble`: the bullet's sprite.
@@ -239,6 +239,8 @@ the template's `BULLET` line of his hero definition (the one with
   frame).
 - `MAX_BULLETS=2`: at most two bubbles on the screen at the same time.
 - `RELOAD_DELAY=10`: Marcos must wait at least 10 frames between two shots.
+- `COLOR=INK_WHITE`: the bubbles are white, like Marcos (his `COLOR`, from
+  [chapter 4](TUT040-HERO.md)), over any cell.
 
 Nothing uses the template's bullet sprite now.  You can leave it, but I
 prefer to delete it:

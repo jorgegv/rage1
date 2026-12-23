@@ -239,7 +239,7 @@ héroe (la que tiene `SPRITE=Bullet01`, del [capítulo 4](TUT040-HERO.md)),
 en `game_data/heroes/Marcos.gdata`, por esta:
 
 ```
-	BULLET		SPRITE=Bubble DX=3 DY=3 DELAY=0 MAX_BULLETS=2 RELOAD_DELAY=10
+	BULLET		SPRITE=Bubble DX=3 DY=3 DELAY=0 MAX_BULLETS=2 RELOAD_DELAY=10 COLOR=INK_WHITE
 ```
 
 - `SPRITE=Bubble`: el sprite del disparo.
@@ -250,6 +250,8 @@ en `game_data/heroes/Marcos.gdata`, por esta:
 - `MAX_BULLETS=2`: como mucho dos pompas en la pantalla a la vez.
 - `RELOAD_DELAY=10`: Marcos tiene que esperar al menos 10 frames entre dos
   disparos.
+- `COLOR=INK_WHITE`: las pompas son blancas, como Marcos (su `COLOR`, del
+  [capítulo 4](TUT040-HERO.md)), sobre cualquier celda.
 
 Ya nada usa el sprite de disparo de la plantilla.  Puedes dejarlo, pero yo
 prefiero borrarlo:

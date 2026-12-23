@@ -150,6 +150,7 @@ rm game_data/heroes/Hero01.gdata
 BEGIN_HERO
 	NAME		Marcos
 	SPRITE		Marcos
+	COLOR		INK_WHITE
 	SEQUENCE_UP	WalkUp
 	SEQUENCE_DOWN	WalkDown
 	SEQUENCE_LEFT	WalkLeft
@@ -164,6 +165,10 @@ END_HERO
 ```
 
 - `SPRITE`: el sprite que acabamos de definir.
+- `COLOR`: el color del héroe, blanco, la tinta de la pantalla.  Sin él,
+  Marcos tomaría la tinta de cada celda por la que pasa, y en una celda
+  dibujada en negro sobre negro (el suelo tiene algunas, como veremos en el
+  capítulo 6) desaparecería tras un cuadrado negro.
 - `SEQUENCE_UP`, `SEQUENCE_DOWN`, `SEQUENCE_LEFT`, `SEQUENCE_RIGHT`: la
   secuencia de animación para cada dirección en la que anda el héroe.
 - `STEADY_FRAMES`: el frame que se muestra cuando el héroe se para,
