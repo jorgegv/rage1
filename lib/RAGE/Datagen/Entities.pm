@@ -55,6 +55,19 @@ sub validate_hero_lives {
     $hero->{'lives'}{'max_lives'} = $max_lives + 0;
 }
 
+# the optional COLOR of the hero, or of its bullets (#510), checked by the
+# parser (check_ink_color).  On ZX it emits the feature and the #define $macro
+# for the engine to set it on the sprites; on CPC, where gfx_sprite_set_color
+# does nothing (the colour is in the pixels), it only picks the sprite's pen
+# (RAGE::Datagen::CpcColours), and nothing is emitted
+sub emit_sprite_color {
+    my ( $ctx, $color, $feature, $macro ) = @_;
+    return if not defined( $color );
+    return if ( $ctx->{game_config}{'platform'} // '' ) =~ /^cpc/;
+    add_build_feature( $ctx, $feature );
+    push @{ $ctx->{h_game_data_lines} }, "#define\t$macro\t\t$color\n\n";
+}
+
 sub validate_and_compile_hero {
     my $ctx = shift;
     my $hero = shift;
@@ -214,6 +227,8 @@ EOF_HERO1
         push @{ $ctx->{h_game_data_lines} }, "void $health_display_function( void );\n\n";
     }
 
+    emit_sprite_color( $ctx, $ctx->{hero}->{'color'}, 'HERO_SPRITE_COLOR', 'HERO_SPRITE_COLOR' );
+
     # hero sprite must be always available - output sprite into home bank
 }
 
@@ -271,6 +286,7 @@ sub generate_bullets {
 
 EOF_BULLET4
 ;
+    emit_sprite_color( $ctx, $ctx->{hero}->{'bullet'}{'color'}, 'HERO_BULLET_COLOR', 'BULLET_SPRITE_COLOR' );
 
     push @{ $ctx->{c_game_data_lines} }, <<EOF_BULLET5
 

@@ -12,6 +12,9 @@
 #                Hero's set pixels in pen 1 (DEFAULT_BG_ATTR's ink); text pens
 #                1 on 0
 #   -enemy       a sprite takes the colour most of its enemies have
+#   -hero-color  the hero's COLOR and its bullets' (#510) count as one more
+#                enemy each of their sprite; on CPC they add no feature and
+#                no #define (the engine does not set them)
 #   -placed      a BTile's colours count once per placement on the screens
 #                (#474): DECORATIONs, the BACKGROUND positions times their
 #                chance, ITEMs and CRUMBs
@@ -183,6 +186,30 @@ my @hero  = ( '   ##   ', '  ####  ', ' ###### ', '########', '########', ' ####
     my $r = run_ok( $name, $t );
     is_deeply( [ palette( $r ) ], [ '0,13,3,12', 1, 0 ], "$name: Hero red (2 enemies of 3), then yellow (Block): 1 cell each, the lower number first" );
     is_deeply( sprite_bytes( $r ), m1_sprite( grid( 2, 0, @hero ) ), "$name: Hero in pen 2, red" );
+}
+
+{
+    my $name = 'T-datagen-24-hero-color';
+    my $bullet = 'BULLET SPRITE=Hero DX=1 DY=1 DELAY=0 MAX_BULLETS=1 RELOAD_DELAY=1';
+    foreach my $c ( [ 'hero', 'COLOR INK_RED', $bullet ], [ 'bullet', "$bullet COLOR=INK_RED" ] ) {
+        my ( $what, @lines ) = @$c;
+        my $t = game( 1, 'CPC_MODE 1' );
+        add_lines( $t, 'heroes/Hero.gdata', 'END_HERO', @lines );
+        my $r = run_ok( "$name ($what)", $t );
+        is_deeply( [ palette( $r ) ], [ '0,13,3,12', 1, 0 ], "$name ($what): Hero red, then yellow (Block)" );
+        is_deeply( sprite_bytes( $r ), m1_sprite( grid( 2, 0, @hero ) ), "$name ($what): Hero in pen 2, red" );
+        unlike( slurp( "$r->{gen}/features.h" ), qr/HERO_(SPRITE|BULLET)_COLOR/, "$name ($what): no colour feature" );
+        unlike( slurp( "$r->{gen}/game_data.h" ), qr/_SPRITE_COLOR/, "$name ($what): no colour #define" );
+    }
+    # an enemy of another colour and the hero's COLOR: one each, the
+    # enemy's first
+    my $t = game( 1, 'CPC_MODE 1' );
+    add_lines( $t, 'heroes/Hero.gdata', 'END_HERO', 'COLOR INK_RED' );
+    add_lines( $t, 'map/Main.gdata', 'END_SCREEN',
+        'ENEMY NAME=E1 SPRITE=Hero MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=100 INITX=50 INITY=50 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=1 COLOR=INK_GREEN BOUNCE=1' );
+    my $r = run_ok( "$name (tie)", $t );
+    is_deeply( sprite_bytes( $r ), m1_sprite( grid( 2, 0, @hero ) ), "$name (tie): Hero in pen 2, the enemy's green" );
+    is_deeply( [ palette( $r ) ], [ '0,13,9,12', 1, 0 ], "$name (tie): green, then yellow" );
 }
 
 # the base game in CPC_MODE 1 with BTiles Red and Green (1x1, INK_RED and

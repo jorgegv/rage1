@@ -161,6 +161,13 @@ my @cases = (
         qr/^CRUMB_TYPE: .*, line 7: invalid CODESET '1', it must be 'home' or in range 0\.\.0$/m, [ $GC, 7 ] ],
     [ 'range-game-function-type', sub { gc( $_[0], 'GAME_FUNCTION TYPE=BOGUS NAME=f' ) },
         qr/GAME_FUNCTION: .*Invalid game function type: bogus/, [ $GC, 7 ] ],
+    # the hero's and its bullets' COLOR: one of the 8 INK_* colours (#510)
+    [ 'range-hero-color', sub { hero( $_[0], 'COLOR INK_PURPLE' ) },
+        qr/^HERO: .*, line 12: COLOR must be one of INK_BLACK, .*, INK_WHITE, not 'INK_PURPLE'$/m, [ $HERO, 12 ] ],
+    [ 'range-bullet-color', sub { hero( $_[0], "$bullet SPRITE=Hero COLOR=RED" ) },
+        qr/^HERO: .*, line 12: BULLET COLOR must be one of INK_BLACK, .*, INK_WHITE, not 'RED'$/m, [ $HERO, 12 ] ],
+    [ 'range-bullet-color-empty', sub { hero( $_[0], "$bullet SPRITE=Hero COLOR=" ) },
+        qr/^HERO: .*, line 12: BULLET COLOR must be one of INK_BLACK, .*, INK_WHITE, not ''$/m, [ $HERO, 12 ] ],
     # crumb actions are declared with CRUMB_TYPE ... ACTION_FUNCTION= (#298)
     [ 'range-game-function-crumb-action', sub { gc( $_[0], 'GAME_FUNCTION TYPE=CRUMB_ACTION NAME=f' ) },
         qr/^GAME_FUNCTION: .*, line 7: TYPE=CRUMB_ACTION is not a game function type, declare a crumb action with CRUMB_TYPE \.\.\. ACTION_FUNCTION=f$/m, [ $GC, 7 ] ],
