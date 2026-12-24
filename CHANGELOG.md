@@ -1,5 +1,11 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- The game loop is shorter with enemies on the screen: they are walked with
+  pointers, and the sprite of each one is fetched only when its frame or its
+  position changes (#522).
+
 ## 0.7.0 (2026-12-23)
 
 RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,

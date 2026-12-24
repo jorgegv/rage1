@@ -61,15 +61,18 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
     static struct position_data_s *pos;
     static struct enemy_movement_data_s *move;
     static struct sprite_graphic_data_s *g;
-    uint8_t n;
+    static struct enemy_info_s *e;
+    static struct asset_state_s *st;
 
-    n = num_enemies;
-    while( n-- ) {
-        if ( ! IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state ) )	// skip if not active
+    // walked with a pointer: enemies[n] multiplies at each use
+    e = enemies - 1;
+    while( num_enemies-- ) {
+        e++;
+        st = &game_state.current_screen_asset_state_table_ptr[ e->state_index ];
+        if ( ! IS_ENEMY_ACTIVE( st->asset_state ) )	// skip if not active
             continue;
 
-        g = dataset_get_banked_sprite_ptr( enemies[n].num_graphic );
-        anim = &enemies[n].animation;
+        anim = &e->animation;
 
         // Sprite may need update either because of animation, movement, or
         // both.  We only set F_ENEMY_NEEDS_REDRAW if it really needs it -
@@ -77,22 +80,30 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
 
         // animate sprite
 
-        // optimization: only animate if the sprite has frames > 1; quickly skip if not
-        if ( g->frame_data.num_frames > 1 )
-            // animation_sequence_tick returns tryu if the frame has changed, 0 otherwise
-            // so only update the sprite if frame has changed
-            if ( animation_sequence_tick( anim, g->sequence_data.sequences[ anim->current.sequence ].num_frames ) )
-                SET_ENEMY_FLAG( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state, F_ENEMY_NEEDS_REDRAW );
+        // optimization: while the delay of the frame lasts, only count it here
+        // as animation_sequence_tick() would
+        if ( anim->current.frame_delay_counter != 1 )
+            anim->current.frame_delay_counter--;
+        else {
+            g = dataset_get_banked_sprite_ptr( e->num_graphic );
+            // optimization: only animate if the sprite has frames > 1; quickly skip if not
+            if ( g->frame_data.num_frames > 1 )
+                // animation_sequence_tick returns tryu if the frame has changed, 0 otherwise
+                // so only update the sprite if frame has changed
+                if ( animation_sequence_tick( anim, g->sequence_data.sequences[ anim->current.sequence ].num_frames ) )
+                    SET_ENEMY_FLAG( st->asset_state, F_ENEMY_NEEDS_REDRAW );
+        }
 
         // set new sprite position according to movement rules
-        pos = &enemies[n].position;
-        move = &enemies[n].movement;
+        pos = &e->position;
+        move = &e->movement;
         switch ( move->type ) {
             case ENEMY_MOVE_LINEAR:
                 // optimization: only do the move if dx or dy are != 0
                 if ( move->data.linear.dx || move->data.linear.dy ) {
                     if ( ++move->delay_counter == move->delay ) {
                         move->delay_counter = 0;
+                        g = dataset_get_banked_sprite_ptr( e->num_graphic );
 
                         // optimization: only calculate horizontal movement if dx != 0
                         if ( move->data.linear.dx ) {
@@ -118,7 +129,7 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
                                     );
                                 }
                             }
-                            SET_ENEMY_FLAG( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state, F_ENEMY_NEEDS_REDRAW );
+                            SET_ENEMY_FLAG( st->asset_state, F_ENEMY_NEEDS_REDRAW );
                         }
 
                         // optimization: only calculate vertical movement if dy != 0
@@ -144,7 +155,7 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
                                     );
                                 }
                             }
-                            SET_ENEMY_FLAG( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state, F_ENEMY_NEEDS_REDRAW );
+                            SET_ENEMY_FLAG( st->asset_state, F_ENEMY_NEEDS_REDRAW );
                         }
                     }
                 }
