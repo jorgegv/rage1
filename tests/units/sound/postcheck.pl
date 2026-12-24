@@ -41,9 +41,12 @@ my %cases = (
     beeper  => [ 'U-sound-01', 'U-sound-02', 'U-sound-07' ],
     arkos2  => [ 'U-sound-04', 'U-sound-04-fx' ],
     vortex2 => [ 'U-sound-05' ],
+    vortex2_packed => [ 'U-sound-05' ],
 );
 my @ids = @{ $cases{ $variant } // die "postcheck.pl: unknown variant $variant\n" };
-my $ref_file = "$here/ref/$variant.ref";
+# a packed song (#517) plays as the same song not packed
+my $ref_variant = $variant =~ s/_packed$//r;
+my $ref_file = "$here/ref/$ref_variant.ref";
 
 sub fail_all {
     my $why = shift;
@@ -52,11 +55,11 @@ sub fail_all {
 }
 
 if ( $ENV{ UPDATE_REFS } ) {
-    system( "$here/refgen/refgen.sh", $variant, "$dir/refgen" ) == 0
-        or die "postcheck.pl: refgen.sh $variant failed\n";
+    system( "$here/refgen/refgen.sh", $ref_variant, "$dir/refgen" ) == 0
+        or die "postcheck.pl: refgen.sh $ref_variant failed\n";
     AudioCmp::write_ref( $ref_file, $variant eq 'beeper' ? 'beeper' : 'ay',
         AudioCmp::read_csv( "$dir/refgen/audio.csv" ), AudioCmp::read_log( "$dir/refgen/run.log" ),
-        "sound $variant reference: made by tests/units/sound/refgen/refgen.sh $variant\n"
+        "sound $ref_variant reference: made by tests/units/sound/refgen/refgen.sh $ref_variant\n"
         . "(make test-update-refs ONLY=" . join( ',', @ids ) . ")" );
 }
 

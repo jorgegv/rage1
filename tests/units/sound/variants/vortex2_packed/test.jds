@@ -1,0 +1,17 @@
+; sound, vortex2_packed variant: tracker.jds, and U-sound-09: the second game
+; starts with menu_song (packed, #517) playing, and the player is stopped when
+; its first dataset is unpacked
+#include "tracker.jds"
+
+var playing = 0
+
+on execute @run_main_game_loop when muted == 0 do set playing = 1 end
+
+on execute @dataset_activate when playing == 1 do
+    if muted then
+        log "CASE U-sound-09 PASS"
+    else
+        log "CASE U-sound-09 FAIL check=1 got=0 want=1"
+    end
+    set playing = 2
+end

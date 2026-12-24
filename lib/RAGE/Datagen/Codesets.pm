@@ -542,6 +542,9 @@ sub generate_tracker_data {
 
         # output the songs data
 
+        # packed songs (ADDRESS, #517): the memory they take when unpacked
+        my ( $packed_start, $packed_end );
+
         foreach my $song ( @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) {
             my $symbol_name = "tracker_song_" . $song->{'name'};
 
@@ -569,10 +572,23 @@ sub generate_tracker_data {
             }
             if ( $ctx->{game_config}->{'tracker'}{'type'} eq 'vortex2' ) {
                 # for Vortex2, copy the binary .PT3 file and add an ASM shim to include the binary as-is
-                copy( "$ctx->{build_dir}/$song->{'file'}", $trk_dir ) or
-                    die "Could not copy $ctx->{build_dir}/$song->{'file'} to $trk_dir\n";
                 my $dest_asm_file = sprintf( "$trk_dir/vortex2_song_%s.asm", $symbol_name );
                 my $bin_basename = basename( "$ctx->{build_dir}/$song->{'file'}" );
+                if ( defined( $song->{'address'} ) ) {
+                    # packed song: the binary is the ZX0 stream of the .PT3
+                    my $song_file = "$ctx->{build_dir}/$song->{'file'}";
+                    $bin_basename .= '.zx0';
+                    open( my $zx0, '>:raw', "$trk_dir/$bin_basename" ) or
+                        die "Could not write to $trk_dir/$bin_basename\n";
+                    print $zx0 pack( 'C*', main::file_to_compressed_bytes( $song_file ) );
+                    close $zx0;
+                    my $end = $song->{'address'} + ( -s $song_file );
+                    $packed_start = $song->{'address'} if not defined( $packed_start ) or $song->{'address'} < $packed_start;
+                    $packed_end = $end if not defined( $packed_end ) or $end > $packed_end;
+                } else {
+                    copy( "$ctx->{build_dir}/$song->{'file'}", $trk_dir ) or
+                        die "Could not copy $ctx->{build_dir}/$song->{'file'} to $trk_dir\n";
+                }
                 open ASM, ">$dest_asm_file" or
                     die "Could not write to $dest_asm_file\n";
                 printf ASM "SECTION data_compiler\nPUBLIC _%s\n_%s:\nBINARY \"%s\"\n", $symbol_name, $symbol_name, $bin_basename;
@@ -590,9 +606,25 @@ sub generate_tracker_data {
             scalar( @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) );
         foreach my $song ( @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) {
             my $symbol_name = "tracker_song_" . $song->{'name'};
-            push @{ $trk }, sprintf( "\t&%s[0],\n", $symbol_name );
+            push @{ $trk }, defined( $song->{'address'} ) ?
+                sprintf( "\t(uint8_t *) 0x%04X,\n", $song->{'address'} ) :
+                sprintf( "\t&%s[0],\n", $symbol_name );
         }
         push @{ $trk }, "};\n";
+
+        # packed songs: their ZX0 streams (NULL for the others), and the
+        # memory they take, checked in audio_zx_ay_vortex2.c
+        if ( defined( $packed_start ) ) {
+            push @{ $trk }, "\n// packed songs table\n";
+            push @{ $trk }, sprintf( "uint8_t *all_packed_songs[ %d ] = {\n",
+                scalar( @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) );
+            push @{ $trk }, map {
+                defined( $_->{'address'} ) ? sprintf( "\t&tracker_song_%s[0],\n", $_->{'name'} ) : "\tNULL,\n"
+            } @{ $ctx->{game_config}->{'tracker'}{'songs'} };
+            push @{ $trk }, "};\n";
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define TRACKER_PACKED_SONGS_START\t0x%04X\n", $packed_start );
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "#define TRACKER_PACKED_SONGS_END\t0x%04X\n", $packed_end );
+        }
 
         # output sound effects table and constants
         if ( defined( $ctx->{game_config}->{'tracker'}{'fxtable'} ) ) {

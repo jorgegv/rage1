@@ -1292,6 +1292,46 @@ including different data pieces.  Arguments:
   * `NAME`: the name of the song. It must be a valid C identifier (in short:
   letters, numbers and `_`)
   * `FILE`: the path of the song file
+  * `ADDRESS`: (optional, #517) the song is kept packed with ZX0 in its bank
+    and unpacked to this address (`0x1E00`, `$1E00` or decimal) when it is
+    selected.  Without it nothing changes.  Only for Vortex2 songs (an
+    Arkos 2 song only plays at the address where it was assembled) on
+    `zx128` and `cpc6128`, and not for the first `TRACKER_SONG`, which the
+    engine selects when the program starts, nor for the `IN_GAME_SONG`:
+    datagen stops with an error on any of these
+
+  **Packed songs.** A song with `ADDRESS` is unpacked to the memory where the
+  datasets are unpacked: from `0x5B00` on `zx128` (its size is
+  `BUILD_MAX_DATASET_SIZE` in `build/generated/game_data.h`), and from
+  `0x0100` up to JSP's tables on `cpc6128`.  The build stops if a packed song
+  is not whole inside it.  It does not check the song against the datasets,
+  because what is right depends on when the song plays:
+  * In the memory above the largest dataset (the build prints the size of
+    each one) a song can play at any time.
+  * In the memory of the datasets it can only play while the game is not
+    using them: a menu, an ending.  Selecting it destroys the current
+    dataset, with the graphics of the current room: do not redraw anything of
+    that room (its BTiles, its sprites) afterwards: only what is already on
+    screen is still right.  A new game loads its dataset again, and the
+    engine stops the music before it does.  To go on with the same game,
+    first stop or change the song and then call
+    `dataset_activate_force( game_state.active_dataset )`.
+  * Two packed songs may share an address: only the selected one is there.
+
+  The player reads the song from that memory, so nothing else may write there
+  while the song plays, or between a `tracker_stop()` and the
+  `tracker_start()` that continues it: the player would play rubbish, and it
+  can crash the game.  Going to a screen of another dataset and
+  `dataset_activate()` write there: with a song in the memory of the datasets,
+  stop it before.  The engine does that only when a new game starts.  After
+  such a write select the song again (or use `tracker_rewind()`): both unpack
+  it again, also when it is the current song, and it starts from its beginning
+  (a song that is not packed just goes on when it is selected again).
+
+  Unpacking takes a few frames, with the music silent: 3.1 frames for a song
+  of 2,835 bytes, measured on `zx128`.  `tracker_select_song()`,
+  `tracker_rewind()` and `tracker_start()` one after the other unpack it
+  twice; for a packed song leave the rewind out.
 
   On the Amstrad CPC the same Arkos 2 song plays with the note periods of
   the CPC's 1 MHz PSG clock, so its notes sound as on the ZX; its pitch

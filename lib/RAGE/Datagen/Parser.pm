@@ -38,6 +38,7 @@ use RAGE::Datagen::ColorTokens qw( resolve_color_tokens );
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
 use RAGE::Datagen::CpcColours qw( load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
+use RAGE::Datagen::Util qw( optional_hex_decode );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
 use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
@@ -1360,6 +1361,14 @@ sub read_input_data {
                     }
                     if ( not defined( $item->{'file'} ) ) {
                         die "TRACKER_SONG: $file, line $current_line: missing FILE argument\n";
+                    }
+                    if ( defined( $item->{'address'} ) ) {
+                        # packed song (#517); Validate.pm checks where it can be used
+                        $item->{'address'} = optional_hex_decode( $item->{'address'} );
+                        if ( $item->{'address'} !~ /^\d+$/ or $item->{'address'} > 65535 ) {
+                            die "TRACKER_SONG: $file, line $current_line: ADDRESS must be a number in range 0-65535 (0xNNNN for hexadecimal)\n";
+                        }
+                        add_build_feature( $ctx, 'TRACKER_PACKED_SONGS' );
                     }
                     check_name_is_new( $ctx, 'TRACKER_SONG', $ctx->{game_config}->{'tracker'}{'song_index'} // {}, $item->{'name'}, $file, $current_line );
                     my $index = defined( $ctx->{game_config}->{'tracker'}{'songs'} ) ?

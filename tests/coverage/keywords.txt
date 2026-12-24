@@ -152,6 +152,7 @@ GAME_CONFIG  TRACKER_FXTABLE    FILE                     T-datagen-01
 GAME_CONFIG  TRACKER_SONG       -                        T-datagen-01
 GAME_CONFIG  TRACKER_SONG       NAME                     T-datagen-01
 GAME_CONFIG  TRACKER_SONG       FILE                     T-datagen-01
+GAME_CONFIG  TRACKER_SONG       ADDRESS                  T-datagen-02
 GAME_CONFIG  ZX_TARGET          -                        T-datagen-01
 
 HERO         ANIMATION_DELAY    -                        T-datagen-01

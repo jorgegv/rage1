@@ -190,6 +190,12 @@ void run_main_game_loop(void) {
    // used to set the initial seed of the PRNG
    srand( ( current_time.sec << 8 ) | current_time.frame );
 
+#ifdef BUILD_FEATURE_TRACKER_PACKED_SONGS
+   // a packed song that the menu, intro or last ending left playing is read
+   // from the memory where the call below unpacks the first dataset (#517)
+   audio_music_stop();
+#endif
+
    // reset game vars and setup initial state
    game_state_reset_initial();
 #ifdef BUILD_FEATURE_SCREEN_AREA_LIVES_AREA

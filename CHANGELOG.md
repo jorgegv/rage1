@@ -14,6 +14,8 @@
   tape load less, and the SUBs have more room while they load (#515).
 - `CPC_ROM_FONT 0` in `GAME_CONFIG` leaves the copy of the CPC's ROM font
   out of the program, for games that do not use it (#518).
+- `TRACKER_SONG` accepts an `ADDRESS` on `zx128` and `cpc6128`: the Vortex2
+  song is kept packed with ZX0 and unpacked there when it is selected (#517).
 
 ## 0.7.0 (2026-12-23)
 
