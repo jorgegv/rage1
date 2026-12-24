@@ -1,4 +1,9 @@
 ##
+## Engine configuration.  A game changes values with its own rage1-config.yml,
+## not here: see doc/USAGE-OVERVIEW.md
+##
+
+##
 ## Banking configuration (per-platform)
 ##
 ## Phase B1 of the cross-platform plan externalises the banking constants

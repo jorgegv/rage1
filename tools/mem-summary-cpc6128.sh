@@ -35,12 +35,15 @@ function sym {
 	local v=$( awk -v s="$1" '$1 == s && $2 == "=" { sub( /^\$/, "", $3 ); print $3; exit }' "$MAIN_MAP" )
 	[ -z "$v" ] || printf "%d" "0x$v"
 }
-# value of <section>.cpc-banked.<key> of etc/rage1-config.yml; numbers in
+# the engine configuration of the build (RAGE1_CONFIG_YML, Makefile.common)
+CONFIG_YML=build/generated/rage1-config.yml
+[ -e $CONFIG_YML ] || CONFIG_YML=etc/rage1-config.yml
+# value of <section>.cpc-banked.<key> of $CONFIG_YML; numbers in
 # decimal, lists joined with spaces
 function cfg {
-	perl -MYAML -e 'my $v = YAML::LoadFile("etc/rage1-config.yml")->{$ARGV[0]}{"cpc-banked"}{$ARGV[1]};
-		defined $v or die "no $ARGV[0].cpc-banked.$ARGV[1] in etc/rage1-config.yml\n";
-		print join( " ", map { /^0x/i ? hex : $_ } ref $v ? @$v : $v )' "$1" "$2"
+	perl -MYAML -e 'my $v = YAML::LoadFile($ARGV[2])->{$ARGV[0]}{"cpc-banked"}{$ARGV[1]};
+		defined $v or die "no $ARGV[0].cpc-banked.$ARGV[1] in $ARGV[2]\n";
+		print join( " ", map { /^0x/i ? hex : $_ } ref $v ? @$v : $v )' "$1" "$2" $CONFIG_YML
 }
 # size of a file in bytes, 0 if it does not exist
 function fsize {

@@ -4,11 +4,14 @@ You can mangle the RAGE1 memory layout for the 128K games to a certain
 amount, mainly by moving around the INT table and stack, which are
 approximately in the middle of the memory map.
 
-You can move the INT table and stack by tweaking the `iv_table_addr` value
-in the `interrupts_128` section in file `etc/rage1-config.yml`, respecting
-the restrictions explained in the comments (i.e.  the standard memory
-settings for an IM2 int table in the Speccy), and also the following
-guidelines:
+You can move the INT table and stack by setting `iv_table_addr`,
+`isr_vector_byte`, `isr_vector_address` and `base_code_address` in the
+`interrupts`, `zx128` section of your game's own `rage1-config.yml` (see
+[USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Changing the engine configuration
+for one game"; the defaults are in RAGE1's `etc/rage1-config.yml`).  The
+four values go together, by the rules in [MEMORY-MAP.md](MEMORY-MAP.md),
+which also has an example: `iv_table_addr` alone is not enough, and the
+build stops if they do not match.  Follow also these guidelines:
 
 - The INT table can NEVER be stored below address 0x8000. This is the
   absolute minimum value you can set in `iv_table_addr`

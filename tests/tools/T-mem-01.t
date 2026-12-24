@@ -16,6 +16,8 @@
 #   -banks  each bank of the config: the banked code in bank 4, the codeset
 #           and datasets banktool put in each, USED the size of bank_<n>.bin,
 #           an empty bank all FREE
+#   -config the merged configuration of a game with its own rage1-config.yml
+#           (build/generated/rage1-config.yml) is read, not etc/rage1-config.yml
 #   -nosym  a map without REGISTER_SP: exits non-zero, naming it
 #   -rule   'make mem' (Makefile.common, with stub scripts) runs the cpc6128
 #           script for BUILD_FEATURE_PLATFORM_CPC_BANKED, the cpc464 one for
@@ -28,7 +30,7 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use File::Temp qw( tempdir );
 use Test::More;
-use BankTest qw( $ROOT run_tool write_file );
+use BankTest qw( $ROOT run_tool slurp write_file );
 
 # a build tree for the layout; returns its directory
 sub tree {
@@ -127,6 +129,15 @@ sub row { sprintf( '^  %-12s  \$%04x  \$%04x  %5d$', $_[0], $_[1], $_[2], $_[2] 
     like( $l, qr/${\ join( '\n', @rows ) }/m, 'T-mem-01-low415: the rows, in address order' ) or diag( $out );
     like( $l, qr/^  Largest dataset: 2000 bytes; max\. allowed: 12211 bytes$/m, 'T-mem-01-low415: allowed up to the JSP tables' );
     like( $l, qr/^  FREE\s+${\ ( 0x30B3 - 0x08D0 ) }\s*$/m, 'T-mem-01-low415: FREE' );
+}
+
+{
+    my $dir = tree( stack_size => 192, sp => 0x0100 );
+    ( my $yml = slurp( "$dir/etc/rage1-config.yml" ) ) =~ s/stack_size: +192/stack_size: 128/ or die;
+    write_file( "$dir/build/generated/rage1-config.yml", $yml );
+    my ( $st, $out, $err ) = report( $dir );
+    is( $st, 0, 'T-mem-01-config: exits 0' ) or diag( $err );
+    like( $out, qr/${\ row( 'stack', 0x0080, 0x00FF ) }/m, 'T-mem-01-config: the stack size of the merged configuration' ) or diag( $out );
 }
 
 {

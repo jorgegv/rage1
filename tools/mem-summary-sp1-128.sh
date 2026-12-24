@@ -42,9 +42,12 @@ STARTUP_END=$(( MAIN_DATA_START - 1 ))
 SPRITE_DATA_LABEL=sp1data
 SPRITE_START=$( echo D1ED | hex2dec )
 SPRITE_END=$( echo FFFF | hex2dec )
+# the engine configuration of the build (RAGE1_CONFIG_YML, Makefile.common)
+CONFIG_YML=build/generated/rage1-config.yml
+[ -e $CONFIG_YML ] || CONFIG_YML=etc/rage1-config.yml
 INT_KEY=interrupts_128
-INT_START=$( perl -MYAML -e "my \$c=YAML::LoadFile('etc/rage1-config.yml'); my \$v=\$c->{'$INT_KEY'}{'iv_table_addr'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" )
-INT_END=$(( $( perl -MYAML -e "my \$c=YAML::LoadFile('etc/rage1-config.yml'); my \$v=\$c->{'$INT_KEY'}{'base_code_address'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" ) - 1 ))
+INT_START=$( perl -MYAML -e "my \$c=YAML::LoadFile('$CONFIG_YML'); my \$v=\$c->{'$INT_KEY'}{'iv_table_addr'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" )
+INT_END=$(( $( perl -MYAML -e "my \$c=YAML::LoadFile('$CONFIG_YML'); my \$v=\$c->{'$INT_KEY'}{'base_code_address'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" ) - 1 ))
 # dataset buffer: where the engine decompresses datasets (dataset.h)
 DATASET_BASE=$( printf "%d" "$( awk '$1 == "#define" && $2 == "BANKED_DATASET_BASE_ADDRESS" { print $3 }' engine/include/rage1/dataset.h )" )
 HEAP_START=$(( DATASET_BASE + DATASET_MAX_SIZE ))

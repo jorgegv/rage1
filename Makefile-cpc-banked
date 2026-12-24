@@ -66,8 +66,9 @@ ZPRAGMA_INC		= zpragma-cpc-banked.inc
 
 ZCC_TARGET		= +cpc
 
-# memory map S, from etc/rage1-config.yml
-RAGE1_CONFIG_YML	= etc/rage1-config.yml
+# memory map S, from etc/rage1-config.yml and the game's changes to it
+# (see RAGE1_CONFIG_YML in Makefile.common)
+RAGE1_CONFIG_YML	:= $(or $(wildcard build/generated/rage1-config.yml),etc/rage1-config.yml)
 MM_CPC_BANKED		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"memory_map"}{"cpc-banked"}{$$ARGV[0]} // die "memory_map.cpc-banked.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
 MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_BANKED) crt_org_code)
 MM_STACK_TOP		:= $(shell $(MM_CPC_BANKED) stack_top)
