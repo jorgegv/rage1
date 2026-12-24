@@ -361,8 +361,9 @@ SKIP: {
     $res = $with_sub->( $nr_end );
     is( $res->{'status'}, 0, 'make boot, WAIT_ANY_KEY: a SUB right after boot_nr.bin' ) or diag( $res->{'out'} . $res->{'err'} );
 
-    # the shared BTile cells (#516)
+    # the shared BTile cells (#516), in a game without SUBs
     my @shared_on = ( 'SHARED_BTILE_CELLS_SIZE=2048', 'MM_BANKED_DATASET_BASE=0x0900' );
+    unlink( "$mk/build/game_data/game_config/Game.gdata", glob( "$mk/build/generated/asmloader/*" ) );
     write_file( "$mk/build/generated/features.h", $features );
     $res = $game->( 0x100, @shared_on );
     my $without = $end_of->( 'boot.bin' );

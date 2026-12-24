@@ -68,7 +68,7 @@ sub run_game {
 # dataset's own cells, undef without them
 sub cells {
     my ( $r, $dataset, $size ) = @_;
-    my $c = slurp( "$r->{gen}/" . ( $dataset eq 'home' ? 'game_data_home.c' : "datasets/dataset_$dataset.src/main.c" ) );
+    my $c = slurp( "$r->{gen}/" . ( $dataset eq 'home' ? 'game_data.c' : "datasets/dataset_$dataset.src/main.c" ) );
     my ( $own ) = $c =~ /uint8_t all_dataset_btile_data\[ \d+ \] = \{(.*?)\};/s;
     $own = pack( 'C*', map { hex } $own =~ /0x([0-9a-f]{2})/g ) if defined( $own );
     my %cells;
