@@ -65,6 +65,9 @@ void tracker_play_pending_fx( void );
 
 // Songs and FX tables
 extern void *all_songs[];
+#ifdef BUILD_FEATURE_TRACKER_PACKED_SONGS
+extern void *all_packed_songs[];	// ZX0 streams, NULL if not packed (#517)
+#endif
 extern void *all_sound_effects[];
 
 extern uint8_t muted;

@@ -45,11 +45,42 @@
 #define PSG_SEND_END()
 #endif
 
+// Packed songs (TRACKER_SONG with ADDRESS, #517): the ZX0 stream is here, in
+// the bank, and the song is unpacked to its address, in the dataset buffer,
+// each time it is selected or rewound (muted then: the ISR is not reading it)
+#ifdef BUILD_FEATURE_TRACKER_PACKED_SONGS
+#include <compress/zx0.h>
+#include "rage1/dataset.h"
+
+// the end of the dataset buffer, as the Makefiles' DATASET_MAXSIZE
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+#include "jsp_config.h"
+#define PACKED_SONGS_LIMIT	JSP_CPC_DATA_START
+#else
+#define PACKED_SONGS_LIMIT	( BANKED_DATASET_BASE_ADDRESS + BUILD_MAX_DATASET_SIZE )
+#endif
+
+#if TRACKER_PACKED_SONGS_START < BANKED_DATASET_BASE_ADDRESS
+#error TRACKER_SONG: a packed song starts below the dataset buffer, use a higher ADDRESS
+#endif
+#if TRACKER_PACKED_SONGS_END > PACKED_SONGS_LIMIT
+#error TRACKER_SONG: a packed song ends above the dataset buffer, use a lower ADDRESS
+#endif
+
+static void unpack_song( uint8_t song_id ) {
+    if ( all_packed_songs[ song_id ] )
+        dzx0_standard( all_packed_songs[ song_id ], all_songs[ song_id ] );
+}
+#else
+#define unpack_song( song_id )
+#endif
+
 void tracker_specific_init( void ) {
     // no special code for Vortex2
 }
 
 void tracker_specific_select_song( uint8_t song_id ) {
+    unpack_song( song_id );
     PSG_SEND_BEGIN();
     ay_vt2_init( all_songs[ song_id ] );
     PSG_SEND_END();
@@ -66,6 +97,7 @@ void tracker_specific_stop( void ) {
 }
 
 void tracker_specific_rewind( void ) {
+    unpack_song( current_song );
     PSG_SEND_BEGIN();
     ay_vt2_init( all_songs[ current_song ] );
     PSG_SEND_END();

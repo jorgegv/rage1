@@ -399,6 +399,28 @@ sub check_game_config_is_valid {
                 $errors++;
             }
         }
+        # packed songs (ADDRESS, #517): unpacked to the memory of the datasets
+        # when selected, so only where there is such memory, and not for the
+        # songs that the engine selects while a dataset may be in it
+        foreach my $song ( grep { defined( $_->{'address'} ) } @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) {
+            if ( lc( $ctx->{game_config}->{'tracker'}{'type'} // '' ) ne 'vortex2' ) {
+                warn sprintf( "TRACKER_SONG: '%s': ADDRESS needs TYPE=vortex2: an Arkos 2 song only plays at the address where it was assembled\n", $song->{'name'} );
+                $errors++;
+            }
+            # (zx_target is 128 on cpc6128 too, and 48 on cpc464)
+            if ( $ctx->{game_config}->{'zx_target'} ne '128' ) {
+                warn sprintf( "TRACKER_SONG: '%s': ADDRESS can only be used on zx128 and cpc6128, which have dataset memory to unpack the song to\n", $song->{'name'} );
+                $errors++;
+            }
+            if ( $song->{'song_index'} == 0 ) {
+                warn sprintf( "TRACKER_SONG: '%s': the first song can't have an ADDRESS: the engine selects it when the program starts\n", $song->{'name'} );
+                $errors++;
+            }
+            if ( $song->{'name'} eq ( $ctx->{game_config}->{'tracker'}{'in_game_song'} // '' ) ) {
+                warn sprintf( "TRACKER_SONG: '%s': the IN_GAME_SONG can't have an ADDRESS: it plays while the datasets use that memory\n", $song->{'name'} );
+                $errors++;
+            }
+        }
     }
 
     # check color mode, if nothing specified set to FULL

@@ -34,6 +34,12 @@ sub rule {
     write_file( $t, 'flow/Rule.gdata', join( '', "BEGIN_RULE\n", map( { "\t$_\n" } @lines ), "END_RULE\n" ) );
 }
 sub song { write_file( $_[0], 'music/s.asm', "; song stub\n" ); 'TRACKER_SONG NAME=s FILE=game_data/music/s.asm' }
+# Vortex 2 songs with these arguments; the IN_GAME_SONG is 's'
+sub pt3 {
+    my ( $t, @songs ) = @_;
+    write_file( $t, 'music/s.pt3', 'PT3 song ' x 20 );
+    gc( $t, 'TRACKER TYPE=vortex2 IN_GAME_SONG=s', map { "TRACKER_SONG FILE=game_data/music/s.pt3 NAME=$_" } @songs );
+}
 sub copy_of {	# copy_of( $tmp, $file, $new ): a second file with the same contents
     my ( $t, $file, $new ) = @_;
     system( 'cp', "$t/build/game_data/$file", "$t/build/game_data/$new" ) == 0 or die "cp $file\n";
@@ -225,6 +231,21 @@ my @cases = (
         qr/CRUMB_TYPE: .*BTILE field is mandatory/, [ $GC, 7 ] ],
     [ 'missing-tracker-song-file', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', 'TRACKER_SONG NAME=s' ) },
         qr/TRACKER_SONG: .*missing FILE argument/, [ $GC, 8 ] ],
+    # packed songs (#517)
+    [ 'packed-song-address', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=high' ) },
+        qr/TRACKER_SONG: .*ADDRESS must be a number in range 0-65535/, [ $GC, 9 ] ],
+    [ 'packed-song-address-range', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=0x10000' ) },
+        qr/TRACKER_SONG: .*ADDRESS must be a number in range 0-65535/, [ $GC, 9 ] ],
+    [ 'packed-song-first', sub { zx128( $_[0] ); pt3( $_[0], 'p ADDRESS=0x7000', 's' ) },
+        qr/^TRACKER_SONG: 'p': the first song can't have an ADDRESS/m ],
+    [ 'packed-song-in-game', sub { zx128( $_[0] ); pt3( $_[0], 't', 's ADDRESS=0x7000' ) },
+        qr/^TRACKER_SONG: 's': the IN_GAME_SONG can't have an ADDRESS/m ],
+    [ 'packed-song-48k', sub { pt3( $_[0], 's', 'p ADDRESS=0x7000' ) },
+        qr/^TRACKER_SONG: 'p': ADDRESS can only be used on zx128 and cpc6128/m ],
+    [ 'packed-song-cpc464', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" ); pt3( $_[0], 's', 'p ADDRESS=0x7000' ) },
+        qr/^TRACKER_SONG: 'p': ADDRESS can only be used on zx128 and cpc6128/m ],
+    [ 'packed-song-arkos2', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 IN_GAME_SONG=s', song( $_[0] ), 'TRACKER_SONG NAME=p FILE=game_data/music/s.asm ADDRESS=0x7000' ) },
+        qr/^TRACKER_SONG: 'p': ADDRESS needs TYPE=vortex2/m ],
     [ 'missing-custom-state-size', sub { gc( $_[0], 'CUSTOM_STATE_DATA FOO=1' ) },
         qr/CUSTOM_STATE_DATA: .*missing SIZE argument/, [ $GC, 7 ] ],
     [ 'missing-binary-data-symbol', sub { gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat' ) },
@@ -340,6 +361,7 @@ my @accepted = (
     [ 'BINARY_DATA CODESET=0 (128K)', sub { zx128( $_[0] ); write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=0' ) } ],
     [ 'BINARY_DATA CODESET=home (128K)', sub { zx128( $_[0] ); write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=home' ) } ],
     [ 'BINARY_DATA CODESET=0 (48K)', sub { write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=0' ) } ],
+    [ 'packed TRACKER_SONG (128K, #517)', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=0x7000' ) } ],
     [ 'TRACKER FX_CHANNEL=2 FX_VOLUME=16', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2 FX_VOLUME=16', song( $_[0] ) ) } ],
 );
 for my $case ( @accepted ) {
