@@ -2599,6 +2599,7 @@ the keyboard).
 | U-sound-06 | P1 | scn | ISR duration with a tracker playing stays below one frame (worst case over a song; span from ISR entry to its `RETI`, today at `@service_interrupt + 10`; `jdspp.pl` takes the offset from the ISR's listing, not a constant). Owner of the ISR budget; P-02 only records the figures |
 | U-sound-07 | P3 | scn | `beeper`: edge-interval sequence matches the reference, intervals containing an interrupt dropped (§3.8) |
 | U-sound-08 | P1 | rt | `vortex2_packed` (128K, #517): `vortex2` with `menu_song` packed (`ADDRESS`): with its memory overwritten each time, selecting the current song again and `tracker_rewind()` unpack it again. Then section 3 plays it, and U-sound-05 compares its AY writes with those of the song not packed (`ref/vortex2.ref`) |
+| U-sound-09 | P1 | scn | `vortex2_packed` (#517): a game that starts with a packed song playing (left so by the intro) unpacks its first dataset with the player stopped |
 
 **As built (task 34, #157).** Variants `beeper` (48:sp1, 128:sp1; cases
 01, 02, 03, 07), `arkos2` (128:sp1; 04, 04-fx, 06) and `vortex2` (128:sp1;
@@ -5051,6 +5052,7 @@ sections named in each heading.
 - [ ] U-sound-06 ISR under one frame with a tracker
 - [ ] U-sound-07 Beeper edge sequence
 - [ ] U-sound-08 Packed song unpacked again (#517)
+- [ ] U-sound-09 New game with a packed song playing (#517)
 
 #### banking (128K)
 

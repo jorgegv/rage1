@@ -42,7 +42,9 @@
 // ADDRESS, #517). Unpacking takes some ticks, so menu_song is selected before
 // section 3, which only starts it; U-sound-08 checks there that selecting it
 // again and rewinding it unpack it again after its memory was overwritten.
-// Section 3 then plays what the rewind unpacked.
+// Section 3 then plays what the rewind unpacked. After it the game ends, the
+// intro leaves menu_song playing and a new game starts: U-sound-09 (test.jds)
+// checks that its first dataset is unpacked with the player stopped.
 // then, from the game loop, a TRACKER_PLAY_FX rule: arkos2 plays effect
 // FX_RULE; vortex2 fires it during section 3, after FX_AT ticks (no sound
 // effects: a no-op).
@@ -187,7 +189,22 @@ static void check_packed_song( void ) {
 }
 #endif
 
+#ifdef TEST_VARIANT_vortex2_packed
+// the second game (U-sound-09) starts with a packed song playing
+void snd_intro( void ) {
+    if ( phase ) {
+        tracker_select_song( TRACKER_SONG_MENU_SONG );
+        tracker_start();
+    }
+}
+#endif
+
 void snd_user_game_init( void ) {
+#ifdef TEST_VARIANT_vortex2_packed
+    if ( phase )
+        rt_done();
+#endif
+
     // each section lasts SECT_GAP ticks more than are compared, as in the
     // reference generator: the player keeps some state (the envelope
     // period) across a song change, so both must play a song as long. Every
@@ -236,7 +253,11 @@ void snd_user_game_loop( void ) {
     if ( phase || all_flow_vars[ 0 ] || ( uint16_t ) ( ticks() - t0 ) < SECT_TICKS + SECT_GAP )
         return;
     phase = 1;
+#ifdef TEST_VARIANT_vortex2_packed
+    SET_GAME_FLAG( F_GAME_OVER );
+#else
     rt_done();
+#endif
 }
 
 #endif // BUILD_FEATURE_TRACKER
