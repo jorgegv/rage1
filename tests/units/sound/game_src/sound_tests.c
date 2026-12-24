@@ -38,6 +38,10 @@
 //   3  tracker_select_song( menu_song ) while stopped, tracker_start()
 //   4  (arkos2) tracker_select_song( game_song ) while playing, effect
 //      FX_DIRECT after FX_AT ticks
+// then, from the game loop, a TRACKER_PLAY_FX rule: arkos2 plays effect
+// FX_RULE; vortex2 fires it during section 3, after FX_AT ticks (no sound
+// effects: a no-op).
+//
 // Variant vortex2_packed is vortex2 with menu_song packed (TRACKER_SONG
 // ADDRESS, #517). Unpacking takes some ticks, so menu_song is selected before
 // section 3, which only starts it; U-sound-08 checks there that selecting it
@@ -45,9 +49,6 @@
 // Section 3 then plays what the rewind unpacked. After it the game ends, the
 // intro leaves menu_song playing and a new game starts: U-sound-09 (test.jds)
 // checks that its first dataset is unpacked with the player stopped.
-// then, from the game loop, a TRACKER_PLAY_FX rule: arkos2 plays effect
-// FX_RULE; vortex2 fires it during section 3, after FX_AT ticks (no sound
-// effects: a no-op).
 //
 // Expected values come from the game data (common Game.gdata SOUND lines,
 // the variants' TRACKER lines and rules) and the players' documentation,
