@@ -275,7 +275,9 @@ SKIP: {
     write_file( "$dir/ram.in", $ram );
     $res = run_tool( cwd => $dir, timeout => 60, cmd => [ 'z88dk-ticks', '-pc', '0', '-end', '8000', '-counter', '40000000', '-output', 'ram.out', 'ram.in' ] );
     $ram = -f "$dir/ram.out" ? slurp( "$dir/ram.out" ) : '';
-    ok( length( $ram ) == 0x10000, 'boot stage: jumps to 0x8000' ) or diag( $res->{'out'} . $res->{'err'} );
+    # it prints the T-states it ran: all 40000000 if it never got to 0x8000
+    my ( $ticks ) = $res->{'out'} =~ /^(\d+)$/m;
+    ok( defined $ticks && $ticks < 40000000, 'boot stage: jumps to 0x8000' ) or diag( $res->{'out'} . $res->{'err'} );
     ok( substr( $ram, 0x8000, length( $prog ) ) eq $prog, 'boot stage: the program is unpacked at 0x8000, whole' );
     ok( substr( $ram, 0x4000, 0x4000 ) eq "\0" x 0x4000, 'boot stage: the screen is clear' );
     is( unpack( 'H*', substr( $ram, 0x0038, 2 ) ), 'fbc9', 'boot stage: ei; ret at 0x0038' );
