@@ -1,5 +1,9 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- CPC: the pause key ends the pause too; a paused game never resumed (#520).
+
 ## 0.7.0 (2026-12-23)
 
 RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,
