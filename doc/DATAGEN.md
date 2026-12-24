@@ -1262,7 +1262,7 @@ including different data pieces.  Arguments:
   (#385) and the hardware envelope period on every frame (#513), so Vortex2
   songs, tuned envelopes included, also play at the ZX pitch.  Envelope
   periods are small, so rounding can leave one up to 870/period cents off
-  (about 12 for a CPC period of 70, 25 for 35).  Pitch effects (slides,
+  (about 12 for a CPC period of 70, 25 for 35).  Tone effects (slides,
   vibrato, tone offsets in samples) are period offsets and come out about 1.77
   times wider, and noise periods are written as the ZX version does.  Arguments:
   * `TYPE`: (optional) currently only `arkos2` value is supported, and
