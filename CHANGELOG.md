@@ -1,5 +1,10 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- `TRACKER_SONG` accepts an `ADDRESS` on `zx128` and `cpc6128`: the Vortex2
+  song is kept packed with ZX0 and unpacked there when it is selected (#517).
+
 ## 0.7.0 (2026-12-23)
 
 RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,
