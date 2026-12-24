@@ -808,7 +808,20 @@ END_GAME_CONFIG
   modes". Values:
   * `1_MONO`: mode 1 in two colours, drawn from the same 1 bpp
   cells as on the ZX: pen 0 the paper and pen 1 the ink of
-  `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen.
+  `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen. With a
+  `CPC_PALETTE` (#514; an error before) each sprite is drawn whole in pen 1,
+  2 or 3, by its `COLOR` (of the enemy, the hero or its bullets), while the
+  BTiles and text stay in pen 1 on pen 0: a one-colour map with sprites of
+  up to three colours, as a ZX game with `COLOR MODE=MONO` has, from the same
+  1 bpp data. A sprite with no `COLOR` is drawn in pen 1. The pen is that of
+  the CPC colour the `COLOR` becomes (`CPC_COLOR_MAP`), or of the nearest
+  one, without a warning, as in `1`, but never pen 0's: a `COLOR` with no
+  `BRIGHT` becomes one of the darker CPC colours, so map the ones used to
+  the palette's (`WHITE FW=26` for white sprites in a pen of colour 26).
+  All the sprites pay for it, those in pen 1 too: JSP's redraw of moving
+  sprites takes 8 to 10 % longer, while the program is about 2 KB smaller
+  (`external/jsp/doc/CPC-SPEED-OPTIMIZATION.md`, "Coloured MONO sprites").
+  Without `CPC_PALETTE` the game is built as it was.
   * `1` (the default; `1_MONO` was, before #403): mode 1 in 4 colours
   (pens 0 to 3 of the palette, `CPC_PALETTE`).
   The same `game_data` as on the ZX is drawn in colour: in each 8x8 cell
@@ -880,10 +893,14 @@ END_GAME_CONFIG
   `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` as there.
   `games/minimal_jsp_cpc_mode0_imask` uses it.
 
-* `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0` and their `_IMASK`
-  only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
+* `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0`, their `_IMASK` and
+  `1_MONO` only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
   separated by commas, e.g. `CPC_PALETTE 0,20,6,24`; in `CPC_MODE 0` (#431)
-  and `0_IMASK` (#432) the 16 of pens 0 to 15.
+  and `0_IMASK` (#432) the 16 of pens 0 to 15. In `CPC_MODE 1_MONO` (#514)
+  the 4 are pen 0, the background, pen 1, the BTiles and text (they replace
+  the paper and ink of `DEFAULT_BG_ATTR`), and pens 2 and 3, for sprites,
+  which take their pen from their `COLOR` (see `1_MONO` in `CPC_MODE`);
+  without it that mode has 2 colours and datagen chooses no palette.
   Pen 0 is the background: the cells nothing is drawn on, and the clear
   pixels of sprites. Without it, datagen chooses the palette: pen 0 the
   paper and pen 1 the ink of `DEFAULT_BG_ATTR`, and pens 2 and 3 (2 to 15
@@ -897,9 +914,9 @@ END_GAME_CONFIG
   on none, #474), a sprite's once per frame. The palette datagen chose is
   in a comment in `features.h`. A palette
   whose pens are all the same colour gets a warning. Other than 4 or 16
-  numbers fails where it is read; 16 in `CPC_MODE 1` or 4 in `CPC_MODE 0`
+  numbers fails where it is read; 16 in `CPC_MODE 1` or `1_MONO`, or 4 in `CPC_MODE 0`
   (or their `_IMASK`) fails, naming the `.gdata` file and line, wherever `CPC_MODE` is in the
-  game config. In `CPC_MODE 1_MONO` and `2`, whose 2 colours are
+  game config. In `CPC_MODE 2`, whose 2 colours are
   `DEFAULT_BG_ATTR`'s paper and ink, it fails, naming the file and line
   (#441; it was ignored). Ignored on ZX.
 
@@ -926,7 +943,8 @@ END_GAME_CONFIG
   The map decides the palette datagen chooses, and the pen of each ZX
   colour: to draw a ZX colour in a pen of `CPC_PALETTE`, map it to that
   pen's firmware colour. A ZX build reads the block and warns that it does
-  nothing there; `CPC_MODE 1_MONO` ignores it.
+  nothing there; `CPC_MODE 1_MONO` ignores it, except for the pens of
+  sprites with a `CPC_PALETTE`.
 
 * `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
   cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode
@@ -1528,7 +1546,7 @@ check is successful. Options:
   - [x] HERO_DISABLE_WEAPON
   - [x] ENABLE_ENEMY <enemy_name> - a disabled enemy counts as alive again (and `F_GAME_ALL_ENEMIES_KILLED` is reset); a killed enemy stays dead
   - [x] DISABLE_ENEMY <enemy_name> - the enemy no longer counts as alive; disabling the last alive enemy sets `F_GAME_ALL_ENEMIES_KILLED`, as killing it does
-  - [x] CPC_SET_INK PEN=<pen> FW=<colour> - CPC only: pen `<pen>` (0 to 15, or `BORDER` for the border) takes colour `<colour>` from now on: a CPC firmware colour (0 to 26, as in `CPC_PALETTE`) or a colour name of `CPC_COLOR_MAP` (`BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW`, `WHITE`, with or without `BRIGHT_`), which becomes the firmware colour the game's `CPC_COLOR_MAP` gives it, or the default one of its table. Everything drawn in that pen changes colour at once. The change lasts until another `CPC_SET_INK` changes the pen again, or until the game ends: then the engine sets the game's own inks and border back (the pens `gfx_init` set at boot: `CPC_PALETTE`, or the ones datagen chose, and a black border), so the game end or game over screen, the menu, the intro and the next game start in them. The pen must be one the game's `CPC_MODE` draws in: 0 or 1 in `1_MONO` and `2`, 0 to 3 in `1` and `1_IMASK`, 0 to 15 in `0` and `0_IMASK`; another fails, naming the file and line (#441). Accepted on ZX, where it does nothing: datagen generates nothing for it (no table entry, and no engine function), and a rule whose only actions were `CPC_SET_INK` is left with none (its checks run, and it does nothing)
+  - [x] CPC_SET_INK PEN=<pen> FW=<colour> - CPC only: pen `<pen>` (0 to 15, or `BORDER` for the border) takes colour `<colour>` from now on: a CPC firmware colour (0 to 26, as in `CPC_PALETTE`) or a colour name of `CPC_COLOR_MAP` (`BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW`, `WHITE`, with or without `BRIGHT_`), which becomes the firmware colour the game's `CPC_COLOR_MAP` gives it, or the default one of its table. Everything drawn in that pen changes colour at once. The change lasts until another `CPC_SET_INK` changes the pen again, or until the game ends: then the engine sets the game's own inks and border back (the pens `gfx_init` set at boot: `CPC_PALETTE`, or the ones datagen chose, and a black border), so the game end or game over screen, the menu, the intro and the next game start in them. The pen must be one the game's `CPC_MODE` draws in: 0 or 1 in `1_MONO` and `2`, 0 to 3 in `1`, `1_IMASK` and `1_MONO` with a `CPC_PALETTE` (#514), 0 to 15 in `0` and `0_IMASK`; another fails, naming the file and line (#441). Accepted on ZX, where it does nothing: datagen generates nothing for it (no table entry, and no engine function), and a rule whose only actions were `CPC_SET_INK` is left with none (its checks run, and it does nothing)
 
 A rule may have no CHECK directives, in which case its DO actions will
 always be run at proper moment specified in the WHEN directive. This can be
