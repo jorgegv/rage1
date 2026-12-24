@@ -1,0 +1,150 @@
+#!/usr/bin/env perl
+# T-config-03: a game's own rage1-config.yml changes values of the engine's
+# etc/rage1-config.yml (tools/merge-config.pl, 'make config';
+# doc/testing/TEST-PLAN.md §5.2).
+#
+# 'make config' runs in a temporary build tree (links to the real Makefiles,
+# tools, lib and etc) with games that have, or not, that file:
+#   -merge   sections merge key by key, lists and values replace, every other
+#            value stays as in the engine's file, and interrupts_128 is still
+#            the same as interrupts.zx128, whichever of the two the game sets
+#   -read    the merged values are those of every reader: the make variables
+#            of the ZX and CPC Makefiles, datagen (lib/RAGE/Config.pm) and
+#            'make mem' (tools/mem-summary-*.sh; the cpc6128 one is run in
+#            T-mem-01)
+#   -none    a game without the file leaves none, not even the one of the game
+#            configured before it, and the engine's values are read
+#   -error   unknown keys (top level and nested), a value of another kind, an
+#            empty value, banked_functions and a file with no keys: 'make
+#            config' fails, naming the key, and leaves no merged file
+
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Cwd qw( abs_path );
+use File::Temp qw( tempdir );
+use File::Path qw( make_path );
+use Test::More;
+use YAML qw( LoadFile );
+use BankTest qw( $ROOT run_tool write_file );
+use DatagenTest qw( make_game run_datagen slurp );
+
+my $tmp = tempdir( 'config03-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+make_path( "$tmp/tools" );
+symlink( "$ROOT/$_", "$tmp/$_" ) or die "symlink $_: $!\n"
+    for qw( Makefile Makefile.common Makefile-zx128 Makefile-cpc-flat Makefile-cpc-banked lib etc external tests engine games );
+# tools/ is a directory of links: the tools find lib/ and build/ next to it
+symlink( $_, "$tmp/tools/" . ( split( m{/}, $_ ) )[-1] ) or die "symlink $_: $!\n" for glob( "$ROOT/tools/*" );
+
+my $merged = "$tmp/build/generated/rage1-config.yml";
+my $engine = LoadFile( "$ROOT/etc/rage1-config.yml" );
+
+# runs make in the temporary tree
+sub run_make {
+    return run_tool( cwd => $tmp, env => { LANG => 'C', MAKEFLAGS => '', MAKELEVEL => '' }, cmd => [ 'make', '-s', @_ ] );
+}
+
+# 'make config' for a game with the given rage1-config.yml (undef: none)
+sub config {
+    my $yml = shift;
+    my $game = tempdir( 'config03g-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    write_file( "$game/game_data/game_config/Game.gdata", "BEGIN_GAME_CONFIG\n\tNAME\tConfig\n\tPLATFORM\tzx128\nEND_GAME_CONFIG\n" );
+    write_file( "$game/game_src/empty.h", "\n" );
+    write_file( "$game/rage1-config.yml", $yml ) if defined $yml;
+    return run_make( 'config', "target_game=$game" );
+}
+
+# the value of a make variable, as the sub-makes after 'config' see it
+sub make_var {
+    my ( $makefile, $var ) = @_;
+    my $r = run_make( '-f', $makefile, '--eval', "show-var: ; \@echo '\$($var)'", 'show-var' );
+    chomp( my $v = $r->{'out'} );
+    return $r->{'status'} == 0 ? $v : "make failed: $r->{err}";
+}
+
+my $int_map = <<'END';
+    iv_table_addr: 0x8C00
+    isr_vector_byte: 0x8D
+    isr_vector_address: 0x8D8D
+    base_code_address: 0x8D90
+END
+( my $int_map_128 = $int_map ) =~ s/^  //mg;
+my %int_map = ( iv_table_addr => '0x8C00', isr_vector_byte => '0x8D', isr_vector_address => '0x8D8D', base_code_address => '0x8D90' );
+
+######## -merge
+
+{
+    my $r = config( "# only the changes\ninterrupts:\n  zx128:\n${int_map}banking:\n  zx128:\n    dataset_valid_banks: [ 1, 3 ]\n"
+        . "memory_map:\n  cpc-flat:\n    crt_org_code: 0x0200\n  cpc-banked:\n    stack_size: 160\n" );
+    is( $r->{'status'}, 0, 'T-config-03-merge: make config exits 0' ) or diag( $r->{'err'} );
+    my $want = LoadFile( "$ROOT/etc/rage1-config.yml" );
+    $want->{'interrupts'}{'zx128'} = { %int_map };
+    $want->{'interrupts_128'} = { %int_map };
+    $want->{'banking'}{'zx128'}{'dataset_valid_banks'} = [ 1, 3 ];
+    $want->{'memory_map'}{'cpc-flat'}{'crt_org_code'} = '0x0200';
+    $want->{'memory_map'}{'cpc-banked'}{'stack_size'} = 160;
+    is_deeply( -e $merged ? LoadFile( $merged ) : undef, $want, 'T-config-03-merge: the changed values, and the engine\'s for the rest' );
+}
+
+######## -read, with the same file
+
+is( make_var( 'Makefile-zx128', 'BASE_CODE_ADDRESS_128' ), '0x8D90', 'T-config-03-read: Makefile-zx128: the code origin' );
+is( make_var( 'Makefile-zx128', 'ISR_VECTOR_ADDRESS_128' ), '0x8D8D', 'T-config-03-read: Makefile-zx128: the stack top' );
+write_file( "$tmp/build/generated/features.h", "#define BUILD_FEATURE_CPC_MODE_1\n" );
+is( make_var( 'Makefile-cpc-flat', 'MM_CRT_ORG_CODE' ), '0x0200', 'T-config-03-read: Makefile-cpc-flat: the code origin' );
+is( make_var( 'Makefile-cpc-banked', 'MM_STACK_SIZE' ), '160', 'T-config-03-read: Makefile-cpc-banked: the stack size' );
+{
+    my $res = run_datagen( make_game( '01/banked128/overlay' ), datagen => "$tmp/tools/datagen.pl" );
+    is( $res->{'status'}, 0, 'T-config-03-read: datagen exits 0' ) or diag( $res->{'err'} );
+    my $h = slurp( "$res->{gen}/game_data.h" );
+    like( $h, qr/^#define RAGE1_CONFIG_INT128_IV_TABLE_ADDR\s+0x8c00$/m, 'T-config-03-read: game_data.h: the vector table' );
+    my %n = $h =~ /^#define\s+(BUILD_MAX_DATASET_SIZE|BUILD_MAX_HEAP_SPRITE_USAGE)\s+(\d+)\s*$/mg;
+    is( ( $n{'BUILD_MAX_DATASET_SIZE'} // 0 ) + ( $n{'BUILD_MAX_HEAP_SPRITE_USAGE'} // 0 ), 0x8C00 - 0x5B00,
+        'T-config-03-read: game_data.h: largest dataset + heap = 12544 bytes' );
+}
+foreach my $s ( glob( "$ROOT/tools/mem-summary-*.sh" ) ) {
+    my $text = slurp( $s );
+    next if $text !~ /LoadFile/;
+    unlike( $text, qr/LoadFile\(\s*["']etc/, 'T-config-03-read: ' . ( split( m{/}, $s ) )[-1] . ' does not read the engine\'s file directly' );
+}
+
+######## -merge, the legacy spelling
+
+{
+    my $r = config( "interrupts_128:\n$int_map_128" );
+    is( $r->{'status'}, 0, 'T-config-03-merge: interrupts_128: make config exits 0' ) or diag( $r->{'err'} );
+    is_deeply( -e $merged ? LoadFile( $merged )->{'interrupts'}{'zx128'} : undef, \%int_map, 'T-config-03-merge: interrupts_128 changes interrupts.zx128' );
+}
+
+######## -none
+
+{
+    my $r = config( undef );
+    is( $r->{'status'}, 0, 'T-config-03-none: make config exits 0' ) or diag( $r->{'err'} );
+    ok( !-e $merged, 'T-config-03-none: no merged file, the one of the game before is gone' );
+    is( make_var( 'Makefile-zx128', 'BASE_CODE_ADDRESS_128' ), $engine->{'interrupts'}{'zx128'}{'base_code_address'},
+        'T-config-03-none: the code origin is the engine\'s' );
+}
+
+######## -error
+
+foreach my $c (
+    [ 'unknown nested key', "interrupts:\n  zx128:\n    iv_table_adr: 0x8C00\n", qr/unknown key 'interrupts\.zx128\.iv_table_adr'/ ],
+    [ 'unknown platform', "interrupts:\n  zx182:\n    iv_table_addr: 0x8C00\n", qr/unknown key 'interrupts\.zx182'/ ],
+    [ 'unknown top level key', "interupts:\n  zx128:\n    iv_table_addr: 0x8C00\n", qr/unknown key 'interupts'/ ],
+    [ 'a value for a section', "interrupts:\n  zx128: 0x8C00\n", qr/'interrupts\.zx128' must be a section, not a value/ ],
+    [ 'a value for a list', "banking:\n  zx128:\n    codeset_valid_banks: 6\n", qr/'banking\.zx128\.codeset_valid_banks' must be a list, not a value/ ],
+    [ 'an empty value', "interrupts:\n  zx128:\n    iv_table_addr:\n", qr/'interrupts\.zx128\.iv_table_addr' has no value/ ],
+    [ 'banked_functions', "banked_functions:\n  - name: my_function\n", qr/'banked_functions' cannot be changed by a game/ ],
+    [ 'a full copy of the engine\'s file', slurp( "$ROOT/etc/rage1-config.yml" ), qr/'banked_functions' cannot be changed by a game/ ],
+    [ 'no keys', "# nothing\n", qr/no 'key: value' lines/ ],
+) {
+    my ( $name, $yml, $msg ) = @$c;
+    my $r = config( $yml );
+    isnt( $r->{'status'}, 0, "T-config-03-error: $name: make config fails" );
+    like( $r->{'err'}, $msg, "T-config-03-error: $name: the message" );
+    ok( !-e $merged, "T-config-03-error: $name: no merged file" );
+}
+
+done_testing();
