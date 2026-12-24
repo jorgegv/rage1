@@ -215,6 +215,15 @@ memory_map:
     ## be below it (#412)
     dataset_load_base:          0x4000
     banked_dataset_base:        0x0100
+    ## optional (#516): the BTile cells that more than one dataset uses are
+    ## stored once, in a block of at most shared_btile_cells_size bytes at
+    ## shared_btile_cells_base, which the boot stage copies there; 0 bytes:
+    ## no block.  To have it, make room below the dataset buffer: with 2048
+    ## bytes at 0x0100, banked_dataset_base is 0x0900.  The build checks
+    ## that the block starts at or above stack_top and 0x0100 (as the
+    ## buffer), at or below boot_org, and ends below the buffer
+    shared_btile_cells_base:    0x0100
+    shared_btile_cells_size:    0
     codeset_assets_base:        0x4000
     banked_function_table_base: 0x4000
 

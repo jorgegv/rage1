@@ -652,8 +652,8 @@ sub dump_internal_data {
 print "Reading configuration...\n";
 $ctx->{cfg} = rage1_get_config();
 
-our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C );
-getopts("b:d:ct:s:p:B:C:");
+our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C, $opt_S );
+getopts("b:d:ct:s:p:B:C:S:");
 
 # #407: codeset banks and codeset ORG from the banking: section of the
 # platform: cpc-banked for -p cpc6128 (the CPC 6128 build always passes it),
@@ -836,6 +836,11 @@ if ( $is_cpc_platform and not $has_screens ) {
             : 0x8000;
         my $codeset_base = $opt_C // $ctx->{cfg}->{'banking'}{'cpc-banked'}{'swap_window'};
         $ctx->{codeset_base_address} = ( $codeset_base =~ /^0x/i ? hex( $codeset_base ) : $codeset_base + 0 );
+        # -S <base>,<size> (#516): the block of BTile cells shared by the
+        # datasets, memory_map.cpc-banked.shared_btile_cells_base / _size
+        # (size 0, or no -S: none); see shared_btile_cells() in Btiles.pm
+        ( $ctx->{shared_btile_cells_base}, $ctx->{shared_btile_cells_size} ) =
+            map { /^0x/i ? hex( $_ ) : $_ + 0 } split( /,/, $opt_S // '0,0' );
     }
 
     # generate output

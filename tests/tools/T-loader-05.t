@@ -34,7 +34,12 @@
 #     fails leaves no main.bin.zx0;
 #   - it makes the same checks, and the -c one, on boot_nr.bin, the boot stage
 #     of the tape and of a loading screen, the longer one with WAIT_ANY_KEY,
-#     and prints the end of the longer one.
+#     and prints the end of the longer one;
+#   - with the block of BTile cells shared by the datasets (#516): run in
+#     z88dk-ticks, the block is at 0x0100, over where the boot stage was,
+#     whole, and the rest as without it; the boot target counts it in GAME,
+#     for its end and for the SUBs, and refuses a block below 0x0100 or
+#     stack_top, above boot_org, or that ends above the dataset buffer.
 
 use strict;
 use warnings;
@@ -257,7 +262,7 @@ layout_accepted( 'compressed SUB decompressed right after GAME', { name => 'a', 
 SKIP: {
     my %has = map { my $t = $_; $t => scalar( grep { -x "$_/$t" } split( /:/, $ENV{'PATH'} // '' ) ) } qw( z88dk-z80asm z88dk-zx0 z88dk-ticks z88dk-appmake );
     my @missing = grep { !$has{ $_ } } sort keys %has;
-    skip( "@missing not on PATH", 21 ) if @missing;
+    skip( "@missing not on PATH", 48 ) if @missing;
 
     # a program of 0x6000 bytes, up to 0xDFFF, over the firmware's stack
     my $dir = make_loader_tree( target => 48, main => 1, subs => [] );
@@ -266,25 +271,32 @@ SKIP: {
     my $res = run_tool( cwd => $dir, cmd => [ 'z88dk-zx0', '-f', 'main.bin', 'build/generated/main.bin.zx0' ] );
     is( $res->{'status'}, 0, 'boot stage: the program packed' ) or diag( $res->{'err'} );
     write_file( "$dir/build/generated/boot_banks.inc", "boot_banks:\n\tdefc\tBOOT_NUM_BANKS = 0\n" );
-    # -DBOOT_NO_RESTART: the only firmware call without banks is CAS NOISY
-    $res = run_tool( cwd => $dir, cmd => [ 'z88dk-z80asm', '-b', '-DBOOT_NO_RESTART', '-DBOOT_ORG=0x0200', '-DMAIN_ORG=0x8000',
-        '-Ibuild/generated', "-I$ROOT", '-o=boot.bin', "$ROOT/engine/loader-cpc-banked/boot.asm" ] );
-    is( $res->{'status'}, 0, 'boot stage: assembles' ) or diag( $res->{'out'} . $res->{'err'} );
-    my $ram = "\0" x 0x10000;
-    substr( $ram, 0, 6 ) = pack( 'CvCv', 0x31, 0xC000, 0xC3, 0x0200 );	# ld sp,0xC000; jp 0x0200
-    substr( $ram, 0x4000, 0x4000 ) = 's' x 0x4000;
-    my $boot = slurp( "$dir/boot.bin" );
-    substr( $ram, 0x0200, length( $boot ) ) = $boot;
-    substr( $ram, 0xBC6B, 1 ) = "\xC9";					# CAS NOISY: ret
-    write_file( "$dir/ram.in", $ram );
-    $res = run_tool( cwd => $dir, timeout => 60, cmd => [ 'z88dk-ticks', '-pc', '0', '-end', '8000', '-counter', '40000000', '-output', 'ram.out', 'ram.in' ] );
-    $ram = -f "$dir/ram.out" ? slurp( "$dir/ram.out" ) : '';
-    # it prints the T-states it ran: all 40000000 if it never got to 0x8000
-    my ( $ticks ) = $res->{'out'} =~ /^(\d+)$/m;
-    ok( defined $ticks && $ticks < 40000000, 'boot stage: jumps to 0x8000' ) or diag( $res->{'out'} . $res->{'err'} );
-    ok( substr( $ram, 0x8000, length( $prog ) ) eq $prog, 'boot stage: the program is unpacked at 0x8000, whole' );
-    ok( substr( $ram, 0x4000, 0x4000 ) eq "\0" x 0x4000, 'boot stage: the screen is clear' );
-    is( unpack( 'H*', substr( $ram, 0x0038, 2 ) ), 'fbc9', 'boot stage: ei; ret at 0x0038' );
+    my $shared = join( '', map { pack( 'v', $_ * 40503 & 0xFFFF ) } 1 .. 0x400 );
+    write_file( "$dir/build/generated/shared_btile_cells.bin", $shared );
+    foreach my $case ( [ 'boot stage' ], [ 'boot stage, shared cells', '-DSHARED_BTILE_CELLS_BASE=0x0100' ] ) {
+        my ( $name, @opts ) = @$case;
+        # -DBOOT_NO_RESTART: the only firmware call without banks is CAS NOISY
+        $res = run_tool( cwd => $dir, cmd => [ 'z88dk-z80asm', '-b', '-DBOOT_NO_RESTART', @opts, '-DBOOT_ORG=0x0200', '-DMAIN_ORG=0x8000',
+            '-Ibuild/generated', "-I$ROOT", '-o=boot.bin', "$ROOT/engine/loader-cpc-banked/boot.asm" ] );
+        is( $res->{'status'}, 0, "$name: assembles" ) or diag( $res->{'out'} . $res->{'err'} );
+        my $ram = "\0" x 0x10000;
+        substr( $ram, 0, 6 ) = pack( 'CvCv', 0x31, 0xC000, 0xC3, 0x0200 );	# ld sp,0xC000; jp 0x0200
+        substr( $ram, 0x4000, 0x4000 ) = 's' x 0x4000;
+        my $boot = slurp( "$dir/boot.bin" );
+        substr( $ram, 0x0200, length( $boot ) ) = $boot;
+        substr( $ram, 0xBC6B, 1 ) = "\xC9";					# CAS NOISY: ret
+        write_file( "$dir/ram.in", $ram );
+        unlink( "$dir/ram.out" );
+        $res = run_tool( cwd => $dir, timeout => 60, cmd => [ 'z88dk-ticks', '-pc', '0', '-end', '8000', '-counter', '40000000', '-output', 'ram.out', 'ram.in' ] );
+        $ram = -f "$dir/ram.out" ? slurp( "$dir/ram.out" ) : '';
+        # it prints the T-states it ran: all 40000000 if it never got to 0x8000
+        my ( $ticks ) = $res->{'out'} =~ /^(\d+)$/m;
+        ok( defined $ticks && $ticks < 40000000, "$name: jumps to 0x8000" ) or diag( $res->{'out'} . $res->{'err'} );
+        ok( substr( $ram, 0x8000, length( $prog ) ) eq $prog, "$name: the program is unpacked at 0x8000, whole" );
+        ok( substr( $ram, 0x4000, 0x4000 ) eq "\0" x 0x4000, "$name: the screen is clear" );
+        is( unpack( 'H*', substr( $ram, 0x0038, 2 ) ), 'fbc9', "$name: ei; ret at 0x0038" );
+        ok( substr( $ram, 0x0100, length( $shared ) ) eq $shared, "$name: the block is at 0x0100, whole" ) if @opts;
+    }
 
     # make boot, as in a build
     my $mk = tempdir( 'loader05-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
@@ -298,8 +310,9 @@ SKIP: {
         return run_tool( cwd => $mk, env => { LANG => 'C' }, cmd => [ 'make', '-f', 'Makefile-cpc-banked', @_ ] );
     };
     my $game = sub {
-        write_file( "$mk/build/generated/main.bin.zx0", 'z' x $_[0] );
-        return $make->( 'boot' );
+        my ( $size, @vars ) = @_;
+        write_file( "$mk/build/generated/main.bin.zx0", 'z' x $size );
+        return $make->( 'boot', @vars );
     };
     $res = $game->( 1 );
     is( $res->{'status'}, 0, 'make boot: a small GAME' ) or diag( $res->{'out'} . $res->{'err'} );
@@ -314,13 +327,14 @@ SKIP: {
     make_path( "$mk/build/generated/asmloader" );
     # the boot target with a SUB at the given address
     my $with_sub = sub {
-        my $addr = sprintf( '0x%04X', $_[0] );
+        my ( $sub_addr, @vars ) = @_;
+        my $addr = sprintf( '0x%04X', $sub_addr );
         write_file( "$mk/build/game_data/game_config/Game.gdata",
             "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t48\n\tSINGLE_USE_BLOB\tNAME=late LOAD_ADDRESS=$addr\nEND_GAME_CONFIG\n" );
         write_file( "$mk/build/generated/sub_late.bin", 's' x 0x10 );
         my $g = gen( $mk );
         $g->{'status'} == 0 or die "loadertool: $g->{'err'}";
-        return $game->( 0x100 );
+        return $game->( 0x100, @vars );
     };
     # where each boot stage ends
     my $end_of = sub { return 0x0200 + ( -s "$mk/build/generated/$_[0]" ); };
@@ -346,6 +360,41 @@ SKIP: {
         or diag( $res->{'out'} . $res->{'err'} );
     $res = $with_sub->( $nr_end );
     is( $res->{'status'}, 0, 'make boot, WAIT_ANY_KEY: a SUB right after boot_nr.bin' ) or diag( $res->{'out'} . $res->{'err'} );
+
+    # the shared BTile cells (#516)
+    my @shared_on = ( 'SHARED_BTILE_CELLS_SIZE=2048', 'MM_BANKED_DATASET_BASE=0x0900' );
+    write_file( "$mk/build/generated/features.h", $features );
+    $res = $game->( 0x100, @shared_on );
+    my $without = $end_of->( 'boot.bin' );
+    write_file( "$mk/build/generated/shared_btile_cells.bin", $shared );
+    $res = $game->( 0x100, @shared_on );
+    is( $res->{'status'}, 0, 'make boot, shared cells: a small GAME' ) or diag( $res->{'out'} . $res->{'err'} );
+    my $with = $end_of->( 'boot.bin' );
+    cmp_ok( $with, '>', $without + 0x800, 'make boot, shared cells: they are in GAME' );
+    ok( index( slurp( "$mk/build/generated/$_" ), $shared ) > 0, "make boot, shared cells: and in $_" ) for qw( boot.bin boot_nr.bin );
+    $res = $game->( $max - ( $with - $without ), @shared_on );
+    is( $res->{'status'}, 0, 'make boot, shared cells: a GAME that ends at 0x7FFF' ) or diag( $res->{'out'} . $res->{'err'} );
+    is( $end_of->( 'boot.bin' ), 0x8000, 'make boot, shared cells: it does' );
+    $res = $game->( $max - ( $with - $without ) + 1, @shared_on );
+    ok( $res->{'status'} != 0 && $res->{'out'} =~ /ends at \$8001, past crt_org_code \$8000/, 'make boot, shared cells: one byte longer: refused' );
+    $res = $with_sub->( $with, @shared_on );
+    is( $res->{'status'}, 0, 'make boot, shared cells: a SUB right after GAME' ) or diag( $res->{'out'} . $res->{'err'} );
+    $res = $with_sub->( $with - 1, @shared_on );
+    ok( $res->{'status'} != 0 && $res->{'err'} =~ /'late'/, 'make boot, shared cells: a SUB on its last byte: refused' );
+    unlink( "$mk/build/game_data/game_config/Game.gdata" );
+    foreach my $case ( [ 'no room for it below the buffer', qr/ends above banked_dataset_base 0x0100/, 'SHARED_BTILE_CELLS_SIZE=2048' ],
+                       [ 'one byte too long', qr/ends above banked_dataset_base 0x0900/, 'SHARED_BTILE_CELLS_SIZE=2049', $shared_on[1] ],
+                       [ 'over the stack', qr/starts below 0x0100 or stack_top 0x0180/, @shared_on, 'MM_STACK_TOP=0x0180' ],
+                       [ 'below 0x0100', qr/starts below 0x0100/, @shared_on, 'MM_STACK_TOP=0x00F0', 'SHARED_BTILE_CELLS_BASE=0x00F8' ],
+                       [ 'above boot_org', qr/starts above boot_org 0x0200/, 'SHARED_BTILE_CELLS_SIZE=16', 'SHARED_BTILE_CELLS_BASE=0x0201', $shared_on[1] ] ) {
+        my ( $name, $re, @vars ) = @$case;
+        $res = $game->( 0x100, @vars );
+        isnt( $res->{'status'}, 0, "make boot, shared cells $name: refused" );
+        like( $res->{'err'}, $re, "make boot, shared cells $name: the message" );
+    }
+    $res = $game->( 0x100, 'SHARED_BTILE_CELLS_SIZE=16', 'SHARED_BTILE_CELLS_BASE=0x0200', $shared_on[1] );
+    is( $res->{'status'}, 0, 'make boot, shared cells at boot_org' ) or diag( $res->{'out'} . $res->{'err'} );
+    unlink( "$mk/build/generated/shared_btile_cells.bin" );
 
     unlink( "$mk/build/generated/main.bin.zx0" );
     write_file( "$mk/zx0", "#!/bin/sh\necho half > \"\$3\"\nexit 1\n" );
