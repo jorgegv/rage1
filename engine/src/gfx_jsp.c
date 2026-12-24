@@ -52,6 +52,15 @@ static struct jsp_sprite_s _sprite_pool[ GFX_JSP_MAX_SPRITES ];
 #define GFX_JSP_CPC_PENS        16
 #endif
 
+// the pens whose inks come from CPC_PALETTE_INKS: those, and the 4 of a
+// CPC_MODE1_MONO game with a CPC_PALETTE, whose sprites are drawn in pens 1-3
+// (JSP_MONO_PENS) and its cells and text in pens 0 and 1
+#if defined( GFX_JSP_CPC_PENS )
+#define GFX_JSP_CPC_INKS        GFX_JSP_CPC_PENS
+#elif defined( BUILD_FEATURE_CPC_MONO_SPRITE_PENS )
+#define GFX_JSP_CPC_INKS        4
+#endif
+
 // JSP_CELL_BYTES zeros: as wide as a cell of any mode (MONO reads 8 of them).
 // Not const: jsp_init() takes a non-const pointer
 static uint8_t _blank_tile[ JSP_CELL_BYTES ] = { 0 };
@@ -232,10 +241,10 @@ static void _cpc_font_expand( void ) {
 }
 #endif
 
-#ifdef GFX_JSP_CPC_PENS
+#ifdef GFX_JSP_CPC_INKS
 // the gate array inks of pens 0-3, 0-15 in mode 0 (CPC_PALETTE, or
 // datagen's choice)
-static const uint8_t _cpc_palette[ GFX_JSP_CPC_PENS ] = { CPC_PALETTE_INKS };
+static const uint8_t _cpc_palette[ GFX_JSP_CPC_INKS ] = { CPC_PALETTE_INKS };
 #endif
 
 // the whole CPC screen, in its own cells
@@ -244,9 +253,9 @@ static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
 // the game's start pens and border (see gfx_init); CPC_MODE1_MONO and
 // CPC_MODE2 read bg_attr and bright, CPC_MODE1, 1_IMASK, 0 and 0_IMASK ch,
 // from the caller
-#ifdef GFX_JSP_CPC_PENS
+#ifdef GFX_JSP_CPC_INKS
 #define _CPC_START_INKS() \
-    for ( ch = 0; ch < GFX_JSP_CPC_PENS; ch++ ) \
+    for ( ch = 0; ch < GFX_JSP_CPC_INKS; ch++ ) \
         cpct_setPALColour( ch, _cpc_palette[ ch ] ); \
     gfx_set_border( GFX_BLACK )
 #else
@@ -260,7 +269,7 @@ static struct jsp_rect _cpc_screen = { 0, 0, JSP_GRID_COLS, JSP_GRID_ROWS };
 // CPC_SET_INK changes them while a game runs (#433): main() sets them back
 // when each game ends
 void gfx_jsp_cpc_start_inks( void ) {
-#ifdef GFX_JSP_CPC_PENS
+#ifdef GFX_JSP_CPC_INKS
     uint8_t ch;
 #else
     gfx_attr_t bg_attr = GFX_DEFAULT_BG_ATTR;
@@ -278,7 +287,7 @@ void gfx_jsp_cpc_start_inks( void ) {
 // grid, 80x25 in mode 2, 20x25 in mode 0 (the whole visible screen, also
 // the cells outside the game's when CPC_SCREEN_POSITION moves it).
 void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
-#ifndef GFX_JSP_CPC_PENS
+#ifndef GFX_JSP_CPC_INKS
     uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
 #endif
     uint8_t ch;
@@ -354,7 +363,15 @@ gfx_sprite_t *gfx_sprite_create( uint8_t rows, uint8_t cols ) {
     return s;
 }
 
+#ifdef BUILD_FEATURE_CPC_MONO_SPRITE_PENS
+// the pen of each ZX colour, then of the same with BRIGHT
+static const uint8_t _cpc_sprite_pen[ 16 ] = { CPC_MONO_SPRITE_PENS };
+#endif
+
 void gfx_sprite_set_color( gfx_sprite_t *s, gfx_attr_t color ) {
+#ifdef BUILD_FEATURE_CPC_MONO_SPRITE_PENS
+    color = _cpc_sprite_pen[ ( color & 0x07 ) | ( ( color & BRIGHT ) ? 8 : 0 ) ];
+#endif
     // 0xF8 mask: preserve PAPER and BRIGHT bits, replace INK only
     // (matches SP1's attr_mask = 0xF8 used in sprite.c)
     jsp_sprite_set_color( s, color, 0xF8 );

@@ -31,7 +31,7 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode );
+use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode cpc_mono_pens );
 use RAGE::Datagen::Util qw( optional_hex_decode );
 use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 
@@ -324,10 +324,11 @@ sub check_game_config_is_valid {
 
     # CPC_PALETTE (#352, #431): 4 colours in CPC_MODE 1 and 1_IMASK, 16 in
     # CPC_MODE 0 and 0_IMASK (#432); checked here because CPC_MODE may come after it.
-    # 1_MONO and 2 take their 2 colours from DEFAULT_BG_ATTR, and fail on
-    # it (#441); ZX ignores it
+    # 2 takes its 2 colours from DEFAULT_BG_ATTR, and fails on it (#441), as
+    # does 1_MONO without it: with 4 colours its sprites are drawn in pens 1
+    # to 3 (generate_conditional_build_features); ZX ignores it
     if ( $is_cpc and defined( $ctx->{game_config}->{'cpc_palette'} ) ) {
-        my $want = { '0' => 16, '0_IMASK' => 16, '1' => 4, '1_IMASK' => 4 }->{ cpc_mode( $ctx ) };
+        my $want = { '0' => 16, '0_IMASK' => 16, '1' => 4, '1_IMASK' => 4, '1_MONO' => 4 }->{ cpc_mode( $ctx ) };
         my $n = () = split( /,/, $ctx->{game_config}->{'cpc_palette'}, -1 );
         if ( not defined( $want ) ) {
             warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s takes its 2 colours from DEFAULT_BG_ATTR (pen 0 its paper, pen 1 its ink), not from CPC_PALETTE: remove it\n",
@@ -499,8 +500,8 @@ sub check_zx_art_is_given {
 }
 
 # CPC_SET_INK (#433, #441): on a CPC its PEN must be one of the pens of the
-# game's CPC_MODE, 2 in 1_MONO and 2, 4 in 1 and 1_IMASK, 16 in 0 and
-# 0_IMASK, or BORDER; on ZX the action does nothing, and datagen generates
+# game's CPC_MODE, 2 in 1_MONO (4 with a CPC_PALETTE, #514) and 2, 4 in 1 and
+# 1_IMASK, 16 in 0 and 0_IMASK, or BORDER; on ZX the action does nothing, and datagen generates
 # nothing for it: no action in the rule's table, no
 # FLOW_RULE_ACTION_CPC_SET_INK feature (so no engine function).  A rule left
 # without actions stays, its checks run and it does nothing
@@ -513,6 +514,7 @@ sub check_cpc_set_ink {
         return 0;
     }
     my $pens = { '1_MONO' => 2, '2' => 2, '1' => 4, '1_IMASK' => 4, '0' => 16, '0_IMASK' => 16 }->{ cpc_mode( $ctx ) };
+    $pens = 4 if cpc_mono_pens( $ctx );
     foreach my $act ( @{ $ctx->{cpc_set_ink_actions} // [] } ) {
         my ( $args, $where ) = @$act;
         my %v = map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args );
