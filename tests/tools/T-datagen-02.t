@@ -273,13 +273,13 @@ for my $platform ( qw( zx128 cpc6128 ) ) {
     # (#error in audio_zx_ay_vortex2.c): zx128 0x5B00 + BUILD_MAX_DATASET_SIZE,
     # cpc6128 0x0100 up to JSP's tables (0x30B3 in 1_MONO, etc/rage1-config.yml)
     my ( $max ) = $h =~ /^#define\s+BUILD_MAX_DATASET_SIZE\s+(\d+)$/m;
-    my ( $base, $limit, @flags ) = $platform eq 'zx128' ? ( 0x5B00, 0x5B00 + $max, '+zx' ) :
+    my ( $base, $limit, @flags ) = $platform eq 'zx128' ? ( 0x5B00, 0x5B00 + $max, '+zx', '-clib=sdcc_iy' ) :
         ( 0x0100, 0x30B3, '+cpc', '-DBANKED_DATASET_BASE_ADDRESS=0x0100', '-DJSP_TARGET_CPC', '-DCPC_MODE1_MONO', '-DJSP_CELL_MODEL_PIXEL', '-DJSP_CPC_SCREEN_BASE=0x4000' );
     for my $case ( [ $base, '' ], [ $base - 1, 'below' ], [ $limit - $len, '' ], [ $limit - $len + 1, 'above' ] ) {
         my ( $address, $error ) = @$case;
         my $name = sprintf( "packed songs, %s: song at 0x%04X..0x%04X %s", $platform, $address, $address + $len, $error ? "is refused, $error the buffer" : 'is accepted' );
         $res = $packed_game->( 'a', "b ADDRESS=$address" );
-        my $out = `cd $ROOT && LANG=C zcc @flags -compiler=sdcc -clib=sdcc_iy -E -D_BANKED_CODE_BUILD -I$res->{gen} -Iengine/include -Iexternal/jsp/include engine/banked_code/audio/audio_zx_ay_vortex2.c -o $res->{gen}/song.i 2>&1`;
+        my $out = `cd $ROOT && LANG=C zcc @flags -compiler=sdcc -E -D_BANKED_CODE_BUILD -I$res->{gen} -Iengine/include -Iexternal/jsp/include engine/banked_code/audio/audio_zx_ay_vortex2.c -o $res->{gen}/song.i 2>&1`;
         if ( $error ) {
             isnt( $?, 0, $name );
             like( $out, qr/TRACKER_SONG: a packed song \w+ $error the dataset buffer/, "$name: the message" );
