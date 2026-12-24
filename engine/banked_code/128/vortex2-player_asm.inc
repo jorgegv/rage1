@@ -91,35 +91,108 @@ IF VT2_HARDWARE_CPC
 ; (#F4xx) carries the register number or the value, port C (#F6xx) the PSG
 ; function (#F6C0 select register, #F680 write, #F600 inactive). Registers
 ; 0-12 always, 13 only when its value has bit 7 clear, as the ZX version.
-; The CPC PSG runs at 1 MHz, not at 1.7734 MHz as the ZX AY: INIT scales
-; the note table for it (#385) and PLAY the envelope period (#513); the noise
-; period is written as the song gives it.
+;
+; The CPC PSG runs at 1 MHz, not at 1.7734 MHz as the ZX AY (#385, #513). The
+; player works with the ZX periods of the song, as on the ZX, and leaves them
+; in asm_VT_AYREGS; here, and only here, each period goes to the PSG divided by
+; 1.7734: tones (with their slides, vibrato and sample offsets), noise and
+; hardware envelope. A sound effect that writes the PSG by itself (#358) is
+; not touched: its periods are already for the 1 MHz clock.
 
 asm_vt_hardware_out:
         XOR A
 asm_vt_hardware_out_A0:
         LD HL,asm_VT_AYREGS
-        LD DE,$C080             ; D = #C0 select register, E = #80 write
-CPC_LOUT:
+CPC_TONES:                      ; registers 0-5
+        LD B,15                 ; a tone period has 12 bits
+        CALL CPC_PERIOD
+        CP 6
+        JR NZ,CPC_TONES
+        LD A,(HL)               ; register 6: noise, 5 bits. 1 / 1.7734 as
+        AND 31                  ; 9 / 16, enough for them: (x + (x + 8) / 8) / 2
+        LD C,A
+        ADD A,8
+        RRCA
+        RRCA
+        RRCA
+        AND 7
+        ADD A,C
+        RRA
+        LD C,A
+        LD A,6
+CPC_LOUT:                       ; registers 6-10
         CALL CPC_PSG_WRITE
+        INC HL
+        LD C,(HL)
         INC A
-        CP 13
+        CP 11
         JR NZ,CPC_LOUT
-        BIT 7,(HL)
+        LD B,255                ; registers 11-12: an envelope period has 16 bits
+        CALL CPC_PERIOD
+        LD C,(HL)
+        BIT 7,C
         RET NZ
-CPC_PSG_WRITE:                  ; PSG register A <- (HL), then HL+1
+
+CPC_PSG_WRITE:                  ; PSG register A <- C (DE = $C080)
         LD B,$F4
         OUT (C),A               ; #F4xx: register number
         LD B,$F6
         OUT (C),D               ; #F6C0: select register
         DEFB $ED,$71            ; out (c),0 -> #F600: inactive
         LD B,$F4
-        LD C,(HL)
         OUT (C),C               ; #F4xx: value
         LD B,$F6
         OUT (C),E               ; #F680: write
         DEFB $ED,$71            ; out (c),0 -> #F600: inactive
+        RET
+
+; PSG registers A and A+1 <- the ZX period at (HL), its high byte masked with
+; B, for the CPC clock. HL and A on to the next register, DE = $C080.
+;   x / 1.7734 = (9 + 1/45) x / 16, as (x + (x + 8 + x/64 + x/128) / 8) / 2
+; The result is the nearest period or, close to a tie, the other one: at most
+; 3 cents worse than the nearest for periods below 4096. Above 10000 (envelopes
+; of over a second) x/64 + x/128 overflows, and it is up to 5 cents off.
+CPC_PERIOD:
+        EX AF,AF'
+        LD E,(HL)
         INC HL
+        LD A,(HL)
+        INC HL
+        AND B
+        LD D,A                  ; DE = x
+        PUSH HL
+        LD H,D
+        LD A,E
+        ADD A,A
+        RL H
+        ADD A,A
+        LD A,H
+        ADC A,A                 ; A = x / 64
+        LD C,A
+        SRL C
+        ADD A,C
+        ADD A,8
+        LD L,A
+        LD H,0
+        ADD HL,DE               ; (17 bits: the carry goes in)
+        RR H
+        RR L
+        SRL H
+        RR L
+        SRL H
+        RR L
+        ADD HL,DE               ; (17 bits again)
+        RR H
+        RR L
+        EX AF,AF'
+        LD DE,$C080             ; D = #C0 select register, E = #80 write
+        LD C,L
+        CALL CPC_PSG_WRITE
+        INC A
+        LD C,H
+        CALL CPC_PSG_WRITE
+        INC A
+        POP HL
         RET
 
 ELSE
@@ -504,25 +577,6 @@ CORR_2:
 	JR CORR_1
 
 TC_EXIT:
-
-IF VT2_HARDWARE_CPC
-;; #385: the note table above holds periods for the ZX AY clock (1.7734 MHz);
-;; the CPC PSG runs at 1 MHz, so each of the 96 notes gets the period that
-;; plays it at the ZX pitch (CPC_SCALE). Slides, glissando, sample tone
-;; offsets and the noise period are left as the song gives them.
-	LD IX,NT_
-CPC_NT_1:
-	LD E,(IX+0)
-	LD D,(IX+1)
-	CALL CPC_SCALE
-	LD (IX+0),L
-	LD (IX+1),H
-	INC IX
-	INC IX
-	LD A,IXL
-	CP +(NT_+192) % 256
-	JR NZ,CPC_NT_1
-ENDIF
 
 	POP AF
 
@@ -1241,14 +1295,6 @@ PL2:
 	ADD HL,DE
 	LD DE,(CurESld)
 	ADD HL,DE
-IF VT2_HARDWARE_CPC
-;; #513: the final envelope period (base, sample offset and slide) at the CPC
-;; PSG clock
-	PUSH DE
-	EX DE,HL
-	CALL CPC_SCALE
-	POP DE
-ENDIF
 	LD (AYREGS+Env),HL
 
 	XOR A
@@ -1267,30 +1313,6 @@ ENDIF
 	ADD HL,DE
 	LD (CurESld),HL
 	JP asm_vt_hardware_out
-
-IF VT2_HARDWARE_CPC
-;; a ZX AY period (1.7734 MHz) in DE to the CPC PSG one (1 MHz) in HL:
-;; round(period * 1000000 / 1773400), computed as (period * 36955 + $8000)
-;; >> 16 (exact for periods below 8327, at most 1 less above; PT3 note tables
-;; stay below 4096). Changes A, BC, DE.
-CPC_SCALE:
-	LD BC,36955
-	LD HL,0			; HL = (HL + bit * 36955) >> 1, period LSB first
-	LD A,16
-CPC_SC_1:
-	SRL D
-	RR E
-	JR NC,CPC_SC_2
-	ADD HL,BC
-CPC_SC_2:
-	RR H
-	RR L
-	DEC A
-	JR NZ,CPC_SC_1
-	RET NC			; the last bit out is bit 15: it rounds
-	INC HL
-	RET
-ENDIF
 
 
 NT_DATA:

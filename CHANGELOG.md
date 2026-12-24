@@ -1,5 +1,11 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- Vortex2 songs sound on the CPC as on the ZX: tone slides, vibrato, sample
+  tone offsets, noise and hardware envelopes are now scaled to the CPC's 1 MHz
+  AY, as the notes already were (#513).
+
 ## 0.7.0 (2026-12-23)
 
 RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,
