@@ -112,6 +112,9 @@
 //   RAGE1's bullets) SP1 neither draws nor colours a shifted extra column
 //   or row the threshold excludes; JSP draws and colours it.  Tested by
 //   U-gfx-02.
+//   On a CPC it does something only in CPC_MODE 1_MONO with a CPC_PALETTE
+//   (#514): the whole sprite is drawn in the pen, 1 to 3, of the ink and
+//   BRIGHT of color, and the cells stay as they are.  Tested by UC-gfx-05.
 //
 // gfx_sprite_set_threshold( s, xt, yt ): SP1's threshold for drawing the
 //   sprite's last column and row; JSP has no such mechanism and ignores

@@ -16,12 +16,13 @@
 // bit 1 in bit 3).  The expected pixels are computed here from the tile or
 // glyph data, not from the backend's own code.
 //
-// Variants: base (CPC_MODE 1_MONO, the game at CPC cell 0,0) and moved
+// Variants: base (CPC_MODE 1_MONO, the game at CPC cell 0,0), pens (base with
+// a CPC_PALETTE: sprites in pens 1 to 3, UC-gfx-05) and moved
 // (CPC_MODE 1, 4 colours, CPC_SCREEN_POSITION TOP=1 LEFT=4): the game's
 // cell (r, c) is the CPC cell (r + ROW0, c + COL0) and its pixel (x, y)
 // the CPC pixel (x + 8 COL0, y + 8 ROW0).
 //
-// UC-gfx-01..03 run in USER_INIT, on the blank screen gfx_init() leaves;
+// UC-gfx-01..03 and 05 run in USER_INIT, on the blank screen gfx_init() leaves;
 // UC-gfx-04 (the screen hash, compared by the runner) in the second
 // game-loop iteration (USER_GAME_LOOP), with the first screen drawn: the
 // first iteration draws it at its end (check_loop_flags()).  The program
@@ -256,7 +257,7 @@ static void case_gfx_02( void ) {
 //   (ink: read and ignored on CPC), and a character past the rect's right
 //   edge not drawn.  Each cell holds its character's glyph, pixel by pixel.
 //   Checks 10 + n.
-// Variant nofont (CPC_ROM_FONT 0, #518): the same with every glyph blank
+// Variants nofont and pensnofont (CPC_ROM_FONT 0, #518): the same with every glyph blank
 // (pen 0), and no check 2.
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -342,10 +343,68 @@ static void case_gfx_04( void ) {
     rt_hash( "UC-gfx-04", h );
 }
 
+#ifdef BUILD_FEATURE_CPC_MONO_SPRITE_PENS
+////////////////////////////////////////////////////////////////////////////////
+// UC-gfx-05 (#514): gfx_sprite_set_color() picks the sprite's pen: the
+// bullet sprite is drawn in the pen of a colour of CPC_PALETTE, and in the
+// nearest one for a colour that is not there (INK_RED, and INK_BLACK, which
+// must not be pen 0), with the pixels it has in pen 1.  Checks: 1, 2 a
+// sprite whose colour was never set is in pen 1; 3 + 4 * k + n for colour k:
+// the pixels in its pen, the ones in pen 0, a tile in the next cell drawn
+// as it is and, with the sprite over half of it, the tile's others in pen 1.
+////////////////////////////////////////////////////////////////////////////////
+
+#define NUM_PEN_COLORS	6
+static const uint8_t pen_color[ NUM_PEN_COLORS ] = {
+    INK_WHITE | BRIGHT, INK_RED | BRIGHT, INK_CYAN | BRIGHT, INK_RED, INK_WHITE | BRIGHT, INK_BLACK
+};
+static const uint8_t color_pen[ NUM_PEN_COLORS ] = { 2, 3, 1, 3, 2, 3 };
+
+// pixels of the 8x8 square at game pixel (x, y) in pen p
+static uint8_t count_pen( uint16_t x, uint8_t y, uint8_t p ) {
+    uint8_t i, j, n = 0;
+    for ( j = 0; j < 8; j++ )
+        for ( i = 0; i < 8; i++ )
+            if ( pen_at( SX( x + i ), SY( y + j ) ) == p )
+                n++;
+    return n;
+}
+
+static void case_gfx_05( void ) {
+    uint8_t k, lit;
+
+    rt_case_begin( "UC-gfx-05" );
+
+    spr_at( 64, 64 );
+    lit = count_pen( 64, 64, 1 );
+    rt_check( lit > 0, 1 );
+    rt_check_eq16( count_pen( 64, 64, 0 ), 64 - lit, 2 );
+
+    gfx_tile_put( 8, 9, GFX_DEFAULT_BG_ATTR, (gfx_tile_id_t) tile_a );
+    for ( k = 0; k < NUM_PEN_COLORS; k++ ) {
+        gfx_sprite_set_color( spr, pen_color[ k ] );
+        spr_at( 64, 64 );
+        rt_check_eq16( count_pen( 64, 64, color_pen[ k ] ), lit, 3 + 4 * k );
+        rt_check_eq16( count_pen( 64, 64, 0 ), 64 - lit, 4 + 4 * k );
+        rt_check_eq16( cell_bad( 8 + ROW0, 9 + COL0, tile_a ), 0, 5 + 4 * k );
+        spr_at( 68, 64 );
+        rt_check( count_pen( 72, 64, 1 ) > 0, 6 + 4 * k );
+    }
+
+    gfx_tile_put( 8, 9, GFX_DEFAULT_BG_ATTR, ' ' );
+    gfx_sprite_move_pixel( spr, &clip32, NULL, 0, 0 );
+    gfx_update();
+    rt_case_end();
+}
+#endif
+
 void gfx_user_init( void ) {
     case_gfx_01();
     case_gfx_02();
     case_gfx_03();
+#ifdef BUILD_FEATURE_CPC_MONO_SPRITE_PENS
+    case_gfx_05();
+#endif
 }
 
 static uint8_t loops;

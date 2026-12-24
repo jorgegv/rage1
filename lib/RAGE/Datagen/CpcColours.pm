@@ -315,6 +315,14 @@ sub sprite_pen {
     return ( $self->_pens( $sprite->{'cpc_ink_fw'}, $self->{'palette'}[0] ) )[0];
 }
 
+# CPC_MODE 1_MONO with a CPC_PALETTE: the pens 1..3 a sprite is drawn in for
+# each ZX colour of its COLOR (0..7, then with BRIGHT): the colour's palette
+# entry, else the nearest one, never pen 0's colour
+sub mono_sprite_pens {
+    my $self = shift;
+    return map { $self->pen_of_fw( $self->fw_of_zx( $_ & 7, $_ >> 3 ), $self->{'palette'}[0] ) // 1 } 0 .. 15;
+}
+
 # a 1 bpp glyph (8 bytes, top row first, leftmost pixel in bit 7) as a mode 1
 # cell (16 bytes, column-major), in the text pens (#353); a mode 0 cell (32
 # bytes) in CPC_MODE 0 (#431)

@@ -445,7 +445,7 @@ six values side by side (#434); each is described in
 
 | `CPC_MODE` | Screen | Cells | Colours | Art (BTiles, sprites) | Bytes a cell (BTiles, font) | Sprites | `CPC_PALETTE` | `CPC_SCREEN_POSITION` |
 |---|---|---|---|---|---|---|---|---|
-| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR` | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-8 |
+| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR`; 4 with a `CPC_PALETTE`: BTiles and text in pen 1, each sprite in pen 1, 2 or 3 by its `COLOR` (#514) | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | 4 colours, or none | `TOP` 0-1, `LEFT` 0-8 |
 | `1` (default) | mode 1, 320x200, 2 bpp | 40x25 | 4 | the ZX cells, each pixel in the pen of its ZX colour, or `CPC_PNG_DATA` (up to 4 colours a cell) | 16 | graphic and mask | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
 | `1_IMASK` | mode 1, 320x200, 2 bpp | 40x25 | 4 | as `1` | 16 | graphic only, pen 0 transparent: half the bytes of `1` | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
 | `2` | mode 2, 640x200, 1 bpp | 80x25 | 2, as `1_MONO` | the ZX 1 bpp cells as they are, drawn half as wide | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-48 |
@@ -510,11 +510,12 @@ that are CPC-only or work differently on the CPC:
   with sprites that keep only their graphic bytes); see
   [DATAGEN.md](DATAGEN.md).
 - `DEFAULT_BG_ATTR`: in `1_MONO` and `2` its paper and ink are the two colours of
-  the whole screen; in `1`, `0` and their `_IMASK`, the colours of text and, without
+  the whole screen (in `1_MONO` a `CPC_PALETTE` replaces them); in `1`, `0` and their `_IMASK`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
 - `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens (16 in `CPC_MODE 0`
   and `0_IMASK`) and the CPC colour of each ZX colour, `CPC_MODE 1`, `0`
-  and their `_IMASK` only.
+  and their `_IMASK`, and `1_MONO`, where a `CPC_PALETTE` colours the
+  sprites (#514; test game `games/palette_mono_cpc`).
 - `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour
   of a pen, or of the border, while the game runs; when the game ends the
   engine sets the game's own colours back, before the game over or game
@@ -596,7 +597,7 @@ What datagen rejects:
   game that declares `ZX_TARGET` instead of `PLATFORM`.
 - In `CPC_MODE 1`: a `CPC_PNG_DATA` colour that is not in the palette, and
   a sprite pixel set in both `PIXELS` and `MASK`.
-- In `CPC_MODE 1_MONO` and `2`: a `CPC_PALETTE` (their 2 colours are
+- In `CPC_MODE 2`: a `CPC_PALETTE` (its 2 colours are
   `DEFAULT_BG_ATTR`'s).
 
 Some problems show only when the program is linked: floats and `malloc`

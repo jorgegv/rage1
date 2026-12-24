@@ -16,6 +16,8 @@
   out of the program, for games that do not use it (#518).
 - `TRACKER_SONG` accepts an `ADDRESS` on `zx128` and `cpc6128`: the Vortex2
   song is kept packed with ZX0 and unpacked there when it is selected (#517).
+- CPC, `CPC_MODE 1_MONO`: with a `CPC_PALETTE` each sprite is drawn in pen
+  1, 2 or 3, by its `COLOR`, on a one-colour map (#514).
 - CPC: the pause key ends the pause too; a paused game never resumed (#520).
 - CPC 6128: optionally, the BTile cells that several datasets use are stored
   once, in a block of low RAM, and not in each dataset:

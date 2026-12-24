@@ -38,7 +38,7 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::BuildFeatures qw( get_gfx_backend add_build_feature is_build_feature_enabled );
+use RAGE::Datagen::BuildFeatures qw( cpc_mono_pens get_gfx_backend add_build_feature is_build_feature_enabled );
 use RAGE::Datagen::CpcColours qw( cpc_pens cpc_colours );
 
 use Exporter 'import';
@@ -407,6 +407,10 @@ sub generate_conditional_build_features {
 EOF_FEATURES1
 ;
 
+    # CPC_MODE 1_MONO with a CPC_PALETTE: sprites in pens 1 to 3
+    my $mono_pens = cpc_mono_pens( $ctx );
+    add_build_feature( $ctx, 'CPC_MONO_SPRITE_PENS' ) if $mono_pens;
+
     foreach my $f ( sort keys %{ $ctx->{conditional_build_features} } ) {
         push @{ $ctx->{h_build_features_lines} }, sprintf( "#define BUILD_FEATURE_%s\n", uc($f) );
     }
@@ -431,6 +435,15 @@ EOF_FEATURES1
             sprintf( "\n// CPC_MODE %d palette: firmware colours %s\n#define CPC_PALETTE_INKS\t%s\n#define CPC_TEXT_INK_PEN\t%d\n#define CPC_TEXT_PAPER_PEN\t%d\n",
                 ( cpc_pens( $ctx ) == 16 ) ? 0 : 1,
                 join( ',', $c->palette() ), join( ',', map { sprintf( '0x%02x', $_ ) } $c->palette_hw_inks() ), $ip, $pp );
+    }
+
+    # the gate array inks of pens 0..3, and the pen of each ZX colour
+    if ( $mono_pens ) {
+        my $c = cpc_colours( $ctx );
+        push @{ $ctx->{h_build_features_lines} },
+            sprintf( "\n// CPC_MODE 1_MONO palette: firmware colours %s\n#define CPC_PALETTE_INKS\t%s\n#define CPC_MONO_SPRITE_PENS\t%s\n",
+                join( ',', $c->palette() ), join( ',', map { sprintf( '0x%02x', $_ ) } $c->palette_hw_inks() ),
+                join( ',', $c->mono_sprite_pens() ) );
     }
 
     push @{ $ctx->{h_build_features_lines} }, <<EOF_FEATURES2

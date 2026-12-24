@@ -1,0 +1,6 @@
+// The CPC 6128 build of palette_mono_cpc (#514), built with "make build
+// target_game=games/palette_mono_cpc PLATFORM=cpc6128": the shared
+// game_data on memory map S
+PATCH_GAME_CONFIG
+	PLATFORM	cpc6128
+END_GAME_CONFIG

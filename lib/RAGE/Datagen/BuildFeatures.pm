@@ -35,6 +35,7 @@ our @EXPORT_OK = qw(
     input_backend_for_platform
     get_gfx_backend
     cpc_mode
+    cpc_mono_pens
 );
 
 # build features that always selected no matter what
@@ -80,6 +81,14 @@ sub get_gfx_backend {
 sub cpc_mode {
     my $ctx = shift;
     return $ctx->{game_config}->{'cpc_mode'} // '1';
+}
+
+# true for a CPC game in CPC_MODE 1_MONO with a CPC_PALETTE: its sprites are
+# drawn in pens 1 to 3, by the ink of their COLOR (JSP_MONO_PENS)
+sub cpc_mono_pens {
+    my $ctx = shift;
+    my $gc = $ctx->{game_config};
+    return ( ( $gc->{'platform'} // '' ) =~ /^cpc/ and cpc_mode( $ctx ) eq '1_MONO' and defined( $gc->{'cpc_palette'} ) );
 }
 
 sub add_default_build_features {
