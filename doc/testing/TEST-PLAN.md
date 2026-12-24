@@ -1436,6 +1436,7 @@ tests found are D-43 … D-46.
 | T-aytrace-01 | P3 | `tools/aytrace.pl` and `tools/ay-music-check.sh` (#359): the decoder on synthetic `z88dk-ticks -trace` lines (Spectrum ports, CPC PPI as the Arkos2 player drives it, R7 mask, a block OUT is an error); the songs of `games/default` (500 frames): PERIODS OK (each note table equals its PSG clock's) and WRITES IDENTICAL (CPC player against the ZX one, same periods); a different song gives WRITES DIFFERS, the player with the Spectrum periods on the CPC PERIODS WRONG. SKIP without z88dk-z80asm / z88dk-ticks |
 | T-aytrace-02 | P3 | The CPC AY effects of the SOUND events (`engine/src/audio_cpc_ay_sfx.c`, #358) under `z88dk-ticks`: each built-in effect's PSG writes, frame by frame, are the ones its 8 bytes describe (noise, period sweep, mixer, volume decay), `R10 = 0` once at its end, and a new effect replaces the one playing. Built with `tests/lib/cpc/ticks_crt0.asm` (z88dk 2.3 and 2.4, #411). SKIP without zcc / z88dk-ticks |
 | T-aytrace-03 | P3 | On the CPC, main-context PSG writes run with interrupts disabled (#358: the ISR writes the PSG too): for each CPC music backend, Arkos2 and Vortex2 (#360), a harness calls `init_tracker`, `tracker_stop` and `tracker_rewind` with interrupts enabled, and no PPI write in the `z88dk-ticks` trace comes while they are. Built as T-aytrace-02. SKIP without zcc / z88dk-ticks / JSP's headers |
+| T-vortex2-01 | P3 | The Vortex2 player on the CPC plays at the ZX pitch: a ZX and a CPC harness play 500 frames of the song of `games/minimal_vortex2_cpc` under `z88dk-ticks`, with an envelope slide set by hand; the 96 CPC notes (#385) and the CPC envelope period of every frame (#513) are the ZX ones divided by 1.7734 and rounded, and R6-R10 and R13 are the same. Tone offsets (slides, vibrato, samples) are not scaled and not checked. SKIP without z88dk-z80asm / z88dk-ticks |
 
 ### 5.3 banktool, loadertool, banked function generator
 
@@ -4892,6 +4893,7 @@ sections named in each heading.
 - [ ] T-aytrace-01 AY register-write decoder, ay-music-check (#359)
 - [ ] T-aytrace-02 CPC AY effects under z88dk-ticks (#358)
 - [ ] T-aytrace-03 CPC main-context PSG writes with interrupts disabled (#358)
+- [ ] T-vortex2-01 Vortex2 on the CPC at the ZX pitch: notes, envelope (#385, #513)
 
 #### banktool, loadertool, banked function generator
 

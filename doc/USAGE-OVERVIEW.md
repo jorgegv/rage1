@@ -548,8 +548,9 @@ that are CPC-only or work differently on the CPC:
   clock, so its songs sound at the ZX pitch (slides and vibrato come out
   about 1.77 times wider); `tools/ay-music-check.sh <song.asm>` compares a
   song's AY register writes on the CPC with the ZX ones. The Vortex2 player
-  scales its note periods for the 1 MHz clock when it starts a song, so
-  Vortex2 songs also sound at the ZX pitch (#385).
+  scales its note periods (#385) and its hardware envelope periods (#513)
+  for the 1 MHz clock, so Vortex2 songs also sound at the ZX pitch (slides and
+  vibrato are wider, as with Arkos 2).
 - `DATASET`, `CODESET`: the CPC 464 has no banking, so it works as a ZX
   48K: all screens are in one resident dataset, and whatever is given a
   `CODESET` (`GAME_FUNCTION`, `CRUMB_TYPE`, `BINARY_DATA`) goes in the main
