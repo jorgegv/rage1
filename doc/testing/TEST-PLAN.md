@@ -1404,6 +1404,7 @@ its internals.
 | T-datagen-30 | P2 | `CPC_ROM_FONT` (#518): on `cpc464` and `cpc6128`, `0` adds `CPC_NO_ROM_FONT` to `features.h` and changes no other file (`-off`), and `1` gives the output of a game without it (`-default`); ZX ignores it (`-zx`); any other value fails with file and line (`-bad`); with `0`, a screen `TITLE` with a character that no `CUSTOM_CHARSET` gives fails, naming the screen and the characters, and one within the charset's `RANGE`, or of spaces, builds (`-title`) |
 | T-datagen-31 | P2 | The block of BTile cells shared by the datasets of a CPC 6128 game (#516; `datagen.pl -S <base>,<size>`), on a `PLATFORM cpc6128` game with three datasets whose BTiles are made of known cells: `-block`: `shared_btile_cells.bin` holds the cells of two or more datasets, those of the most datasets first; each BTile of each dataset, read through its pointers into the block or the dataset's own cells, has its cells; a dataset stores only its other cells, and none when all are in the block; home, which shares a cell with one dataset, does not point to it; `-mode1`: the same in `CPC_MODE 1`, 16 bytes a cell; `-full`: only the cells that fit whole in the size, the others stay in the datasets; `-off` (size 0), `-one` (a game with one dataset) and `-zx128`: the output without `-S`, no block |
 | T-datagen-32 | P2 | `CPC_FAST_SPRITES` (#521): on `cpc464` and `cpc6128` in `CPC_MODE 1_MONO`, `1` adds `CPC_FAST_SPRITES` to `features.h` and changes no other file, with and without a `CPC_PALETTE` (`-on`), and `0` gives the output of a game without it (`-default`), as in any other `CPC_MODE`; `1` in each of the others fails with file and line, also with `CPC_MODE` after it (`-mode`); ZX ignores it (`-zx`); any other value fails with file and line (`-bad`) |
+| T-datagen-33 | P2 | `ENEMY_FRAME_ON_MOVE` (#524): `1` adds `ENEMY_FRAME_ON_MOVE` to `features.h` and changes no other file (`-on`), `0` gives the output of a game without it (`-default`), any other value fails with file and line (`-bad`) |
 | T-datagen-18 | P2 | JSP sprite limit (D-133, #303; #313): the JSP build sizes JSP's sprite registry (`JSP_SPRITE_REGISTRY_SIZE`) to the game's sprite pool (`GFX_JSP_MAX_SPRITES` = most enemies on one screen + hero + `MAX_BULLETS`), and the registry count is 8-bit (`external/jsp/include/jsp.h` accepts 1..255), so a JSP game needing more than 255 sprites stops datagen with a message naming the count, its parts and the limit: 251 enemies + hero + 4 bullets and 254 enemies + hero + 1 bullet (256 each) fail (until #504 the second case was 255 enemies + hero without a weapon; that screen needs 256 asset states, which datagen now rejects first); `-ok`: 12 enemies + hero + 4 bullets (17, more than JSP's default 16) passes with `GFX_JSP_MAX_SPRITES` 17; `-255`: 250 enemies + hero + 4 bullets passes with 255; `-sp1`: 17 sprites with `SPRITE_ENGINE SP1` are accepted, without `GFX_JSP_MAX_SPRITES`. As built for #303 the limit was 16 read from `jsp.h`; that datagen fails `-ok` (exits 1: "the game needs 17 sprites ... at most 16") |
 | T-datagen-19 | P2 | `PLATFORM` and `GFX_BACKEND` and their permanent aliases `ZX_TARGET` and `SPRITE_ENGINE` (decision D4 of epic #120; #330): `PLATFORM zx48` (`zx128`) gives the output of `ZX_TARGET 48` (`128`) and defines `PLATFORM_ZX48` (`ZX128`) and `ZX_TARGET_48` (`128`) (`-platform-zx48`, `-platform-zx128`); `PLATFORM zx128` forced to 48 with `-t 48` gives the output of `ZX_TARGET 128` forced to 48 (`-platform-forced`); an unknown `PLATFORM` fails with file and line (`-platform-bad`); `GFX_BACKEND SP1` (`JSP`) gives the output of `SPRITE_ENGINE SP1` (`JSP`) and defines both `GFX_BACKEND_*` and `SPRITE_ENGINE_*`, and JSP's output differs from SP1's (`-gfx-sp1`, `-gfx-jsp`); an unknown `GFX_BACKEND` fails with file and line (`-gfx-bad`) |
 | T-datagen-20 | P2 | generalised `PATCH_*` directives (`doc/DATAGEN.md`; #330), each patch file in `game_data/patches/<section>/`, read after the regular files: `PATCH_GAME_CONFIG` with a `COLOR MODE=MONO` line gives the output of the same line written in `GAME_CONFIG` (`-game-config`), and one read before any `GAME_CONFIG` fails with file and line (`-game-config-early`); `PATCH_HERO` with `HSTEP` gives the output of the hero written with it (`-hero`); `PATCH_HERO` with `LIVES` (#324: a patched `LIVES` left an empty `HERO_MAX_LIVES` define): `NUM_LIVES=5` gives `HERO_NUM_LIVES 5` and no `HERO_MAX_LIVES`, `MAX_LIVES=9` gives `HERO_MAX_LIVES 9`, both equal to the hero written with that line (`-hero-lives`), and `MAX_LIVES=0` or `NUM_LIVES` above `MAX_LIVES` fail as they do without a patch (`-hero-lives-max`, `-hero-lives-num`); `PATCH_BTILE` and `PATCH_SPRITE` adding a `SEQUENCE`: datagen exits 0 and the sequence is in the output (`-btile`, `-sprite`); that its frame list holds its frame is TODO (#337: `END_BTILE` and `END_SPRITE` skip the compile step in a patch, so the patched sequence has 0 frames); patching a name that does not exist (for `PATCH_HERO`, not the loaded hero's) fails with file and line (`-*-undefined`) |
@@ -1836,6 +1837,7 @@ fix of D-05 / D-06 there turns its XFAIL into XPASS.
 | U-enemy-04 | P2 | scn | `ACTIVE=0` enemies are not drawn, moved or collidable; enabling them later (owner of the end-to-end effect of `ENABLE_ENEMY`) |
 | U-enemy-05 | P2 | scn | after a hero death enemies are back at their start positions with the right first frame; sprite `COLOR` applied |
 | U-enemy-06 | P2 | scn | more sprites on one screen than JSP's default registry of 16 (#313): the hero and 17 enemies, 18 sprites, are all drawn; with JSP all are in its sprite registry, which the build sizes to `GFX_JSP_MAX_SPRITES` |
+| U-enemy-07 | P2 | scn | `ENEMY_FRAME_ON_MOVE 1` (#524, variant `onmove`): a moving enemy shows on the screen the frame that it had at its last move; every other case of `enemy` passes as without the option |
 
 As built (task 26): one variant, `base`, on all four targets; every case is
 a guest-side scenario without input (`tests/units/enemy/game_src/enemy_tests.c`).
@@ -1920,6 +1922,10 @@ forced), U-enemy-06 fails on 48:jsp and 128:jsp (`check=10 got=0
 want=1 fails=3`: two enemies, Clock and the enabled Sleeper, are not in
 the registry, and the count is 16), and so does U-enemy-04 (check 42: the
 enabled enemy is not drawn).
+U-enemy-07 (#524): the variant `onmove` (48:sp1, 48:jsp) runs every case of `base`
+with `ENEMY_FRAME_ON_MOVE 1`; during phase A the 8 rows of the diagonal
+enemy (`SPEED_DELAY=3 ANIMATION_DELAY=2`) are read from the screen on every
+iteration and must be the frame of its last move, shifted to its column.
 
 ### 6.7 `bullet`
 
@@ -4895,6 +4901,7 @@ sections named in each heading.
 - [ ] T-datagen-30 `CPC_ROM_FONT` (#518)
 - [ ] T-datagen-31 The block of BTile cells shared by the datasets of a CPC 6128 game (#516)
 - [ ] T-datagen-32 `CPC_FAST_SPRITES` (#521)
+- [ ] T-datagen-33 `ENEMY_FRAME_ON_MOVE` (#524)
 
 #### lib/RAGE modules
 
@@ -4996,6 +5003,7 @@ sections named in each heading.
 - [ ] U-enemy-04 Inactive enemies; enabling later
 - [ ] U-enemy-05 Enemy reset after hero death; colour
 - [ ] U-enemy-06 More than 16 sprites on one screen drawn (#313)
+- [ ] U-enemy-07 `ENEMY_FRAME_ON_MOVE`: the frame of the last move on the screen (#524)
 
 #### bullet
 

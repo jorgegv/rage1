@@ -81,7 +81,7 @@ static const uint8_t seq_idle[]  = { 1, 2 };
 static const uint8_t frame_byte[ 4 ] = { 0x81, 0xC3, 0xE7, 0xFF };
 
 // per-case accumulators
-enum { C01, C01B, C02, C03, C03D, C03Z, C04, C05, C05F, C06, NCASES };
+enum { C01, C01B, C02, C03, C03D, C03Z, C04, C05, C05F, C06, C07, NCASES };
 
 #define NONE		0xFF
 
@@ -395,6 +395,31 @@ static void anim_tick( uint8_t i ) {
 enum { ST_START, ST_A, ST_B, ST_FRAME, ST_D, ST_DONE };
 static uint8_t state;
 
+#ifdef TEST_VARIANT_onmove
+// U-enemy-07 (#524, ENEMY_FRAME_ON_MOVE 1): the screen shows Diag, which moves
+// every 3 ticks and changes frame every 2, with the frame that it had at its
+// last move. Runs before observe(): the screen, m[].px and m[].py are those
+// of the previous iteration, and so is the frame saved in oframe
+static uint8_t ox, oy, oframe, owant, omoves;
+
+static void frame_on_move( void ) {
+    uint8_t x = m[ E_DIAG ].px, y = m[ E_DIAG ].py;
+    uint16_t w;
+    if ( x != ox || y != oy ) {
+        // moved: a new drawing, of the frame at that moment
+        w = (uint16_t) frame_byte[ seq_walk[ oframe ] ] << ( 8 - ( x & 7 ) );
+        owant = ( w >> 8 ) | ( w & 0xFF );
+        if ( omoves < 255 )
+            omoves++;
+    }
+    if ( omoves > 1 )
+        chk16( C07, scr_band( y, x / 8, ( x + 7 ) / 8 ), owant, 1 );
+    ox = x;
+    oy = y;
+    oframe = EN( E_DIAG ).animation.current.sequence_counter;
+}
+#endif
+
 static void report_all( void ) {
     report( C01, "U-enemy-01" );
     report( C01B, "U-enemy-01-bounds" );
@@ -406,6 +431,10 @@ static void report_all( void ) {
     report( C05, "U-enemy-05" );
     report( C05F, "U-enemy-05-frame" );
     report( C06, "U-enemy-06" );
+#ifdef TEST_VARIANT_onmove
+    chk( C07, omoves > 20, 2 );
+    report( C07, "U-enemy-07" );
+#endif
 }
 
 // end of phase A: every model saw what it must have seen
@@ -573,6 +602,9 @@ static void run_scenario( void ) {
             return;
 
         case ST_A:
+#ifdef TEST_VARIANT_onmove
+            frame_on_move();
+#endif
             observe();
             if ( phase_ticks < TICKS_A )
                 return;

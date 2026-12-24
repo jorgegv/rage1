@@ -370,6 +370,11 @@ sub check_game_config_is_valid {
         }
     }
 
+    # ENEMY_FRAME_ON_MOVE 1 (#524): a new frame waits for the enemy's next move
+    if ( $ctx->{game_config}->{'enemy_frame_on_move'} ) {
+        add_build_feature( $ctx, 'ENEMY_FRAME_ON_MOVE' );
+    }
+
     # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
     # cells, rows 0..23 and columns 0..31; on a CPC platform the cells count
     # from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row 0,
