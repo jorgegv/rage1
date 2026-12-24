@@ -114,13 +114,15 @@ with the program:
   GAME: $0200-$463B (the program: 28553 bytes, 15169 packed)
 ```
 
-`2048 bytes of 2048` is what the block has and what it can have. If the `shared
-BTile cells` line is not there, there is no block: the size is still 0, the game
-has only one dataset, no cell is in two datasets, or the build is not for the
-CPC 6128. The gain is the difference in the `compressed`
-sizes: note them down before you turn it on, or run `make mem` before and
-after, and compare the `FREE` line of each bank. With the block, `make mem` has
-one more row in its low memory table, `sharedcells`.
+`2048 bytes of 2048` is what the block has and what it can have. If the line
+`shared BTile cells` is not there, there is no block: the size is still 0, the
+game has only one dataset, no cell is in two datasets, or the build is not for
+the CPC 6128.
+
+The gain is the difference in the `compressed` sizes: note them down before you
+turn it on, or run `make mem` before and after, and compare the `FREE` line of
+each bank. With the block, `make mem` has one more row in its low memory table,
+`sharedcells`.
 
 ### What it costs, and when it does not pay
 
@@ -344,7 +346,8 @@ to another place first.
   must not touch `GAME`. The block makes `GAME` longer, so there is less room
   for them: check their `LOAD_ADDRESS` if the build complains. A SUB with
   an `ORG_ADDRESS` other than its `LOAD_ADDRESS` is swapped with what is there
-  while it runs: it may be over the packed program, but not over the block. See [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
+  while it runs: it may be over the packed program, but not over the block. See
+  [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
 
 ## The checks of the build
 
