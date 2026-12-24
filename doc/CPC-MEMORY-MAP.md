@@ -503,40 +503,21 @@ by `dataset_activate()`; codesets are paged in and called in place at
 
 ### BTile cells shared by the datasets (#516)
 
-Each dataset stores the cells of the BTiles of its screens, so a cell that
-several datasets use is in the banks several times. Optionally, datagen
-stores those cells once, in a block in low RAM that is never paged out nor
-overwritten, and the BTiles of every dataset point to it. Drawing takes the
-same time. In a game of 56 screens in 8 datasets a block of 2,048 bytes took
-the datasets from 53,397 to 42,694 bytes (compressed, with the screens
-regrouped too).
+Optionally, the BTile cells that several datasets use are stored once, in a
+block of low RAM between the stack and the dataset buffer, and not in each
+dataset. It is off by default (`shared_btile_cells_size`, 0). With a block of
+2,048 bytes the low RAM is:
 
-It is off by default. To have it, set in `memory_map.cpc-banked` of
-`etc/rage1-config.yml` the size of the block, and move the dataset buffer up
-to leave room for it:
+| Range | Contents |
+|---|---|
+| `0x0100-0x08FF` | the block (`shared_btile_cells_base`, `shared_btile_cells_size`) |
+| `0x0900-...` | the dataset buffer (`banked_dataset_base`), up to JSP's tables |
 
-```
-    banked_dataset_base:        0x0900
-    shared_btile_cells_base:    0x0100
-    shared_btile_cells_size:    2048
-```
-
-- Only cells of two or more datasets go to the block (the BTiles of the home
-  dataset do not count), those of the most datasets first, until the size is
-  reached: 256 cells in 2,048 bytes in `CPC_MODE` `1_MONO` and `2`, 128 in `1`
-  and `1_IMASK`, 64 in `0` and `0_IMASK`. The build prints how much of it is
-  used (`shared BTile cells:`): the rest can go back to the buffer.
-- The largest dataset must fit in what is left of the buffer; it gets
-  smaller too, by its cells in the block.
-- The block is `build/generated/shared_btile_cells.bin`. It travels in
-  `GAME`, not packed (in that game packing it would have saved 291 bytes), and
-  copying it is the last thing the boot stage does, over its own code. It
-  takes no bank memory and no program memory, but `GAME` with it must still
-  end at or below `crt_org_code`, and the SUBs may not be loaded over it: the
-  checks of `boot` (above) count it.
-- The build stops if the block starts below `0x0100` or `stack_top`, starts
-  above `boot_org`, or ends above `banked_dataset_base`.
-- It is for the CPC 6128 only: on ZX 128 low memory is the ROM.
+The block is `build/generated/shared_btile_cells.bin`. It travels in `GAME`, not
+packed, and copying it to its address is the last thing the boot stage does. The
+checks of `boot` above count it.
+[SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md) explains it whole: what it is
+for, how to turn it on, what it gains, and how it works.
 
 ### Reading `make mem`
 

@@ -46,6 +46,9 @@ contribute to the engine!
 * [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md): memory maps on the Amstrad CPC,
   and how to read `make mem` there
 
+* [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md): on the CPC 6128, how to
+  store once the BTile cells that several datasets use, to fit more screens
+
 * [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md): the plan and the
   decisions of the ZX Spectrum + Amstrad CPC work (issue #120)
 

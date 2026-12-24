@@ -7,7 +7,8 @@
   tape load less, and the SUBs have more room while they load (#515).
 - CPC 6128: optionally, the BTile cells that several datasets use are stored
   once, in a block of low RAM, and not in each dataset:
-  `shared_btile_cells_size` in `etc/rage1-config.yml`, 0 by default (#516).
+  `shared_btile_cells_size` in `etc/rage1-config.yml`, 0 by default (#516,
+  `doc/SHARED-BTILE-CELLS.md`).
 
 ## 0.7.0 (2026-12-23)
 

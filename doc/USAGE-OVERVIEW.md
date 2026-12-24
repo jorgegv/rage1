@@ -515,7 +515,9 @@ that are CPC-only or work differently on the CPC:
   (5, 6, 7, then 4), and there are up to three codesets, `CODESET` 0 to 2,
   in the banks 5, 6 and 7. A codeset must not draw: its bank is paged in
   over the screen (see "CODESETs on the CPC 6128" in
-  [CODESET-DESIGN.md](CODESET-DESIGN.md)).
+  [CODESET-DESIGN.md](CODESET-DESIGN.md)). If the datasets do not fit in
+  the banks, the BTile cells that several of them use can be stored only once
+  ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), #516).
 - `LOADING_SCREEN` (#381): on the CPC a `PNG` of 320x200 pixels with at
   most 4 CPC colours (mode 1), shown while the rest loads, from disc and
   from tape. `CPC_MODE=0` or `CPC_MODE=2` (#442) shows it in that mode
