@@ -172,9 +172,14 @@ interrupts:
 - Sections merge key by key; a value or a list replaces the engine's.
 
 - The build stops at a key the engine's file does not have, a section, list
-  or value where the engine has another kind, an empty value, and
-  `banked_functions`, which describes the engine's own code. The values
-  themselves are not checked: see the comments in `etc/rage1-config.yml`.
+  or value where the engine has another kind, an empty value, something that
+  is not a number (`0x8C00` or `35840`) where the engine has one, and
+  `banked_functions`, which describes the engine's own code.
+
+- It also stops if the four values of the 128K interrupt map do not fit
+  together, saying which one is wrong and what it must be (the rules are in
+  [MEMORY-MAP.md](MEMORY-MAP.md)). The other values are not checked against
+  each other here: see the comments in `etc/rage1-config.yml`.
 
 - One file serves all the platforms of a game: the keys are per platform
   (`zx128`, `cpc-flat` for the CPC 464, `cpc-banked` for the CPC 6128), so

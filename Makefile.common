@@ -31,10 +31,11 @@ GAME_DATA_DIR			= $(BUILD_DIR)/game_data
 
 # the engine configuration of this build: etc/rage1-config.yml, or, when the
 # game has its own rage1-config.yml, the merge of both that 'config' leaves in
-# build/generated.  := is enough: every make after 'config' is a new process.
-# The same line is in Makefile-cpc-*, which read it before including this
-# file; lib/RAGE/Config.pm and tools/mem-summary-*.sh choose the same way
-RAGE1_CONFIG_YML		:= $(or $(wildcard build/generated/rage1-config.yml),etc/rage1-config.yml)
+# build/generated.  = and $(shell), not := or $(wildcard): it is evaluated when
+# a recipe uses it, so 'config' and 'data-cpc6128' can run in one make.
+# Makefile-cpc-* choose it for themselves, before including this file;
+# lib/RAGE/Config.pm and tools/mem-summary-*.sh choose the same way
+RAGE1_CONFIG_YML		= $(shell ls build/generated/rage1-config.yml 2>/dev/null || echo etc/rage1-config.yml)
 
 # B7 step 9.5: link-time memory map staging (shared by all __MMAP=-1 platforms).
 # z88dk's crt/classic/crt_section.inc hard-codes `INCLUDE "./mmap.inc"` (a fixed,

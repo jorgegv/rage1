@@ -174,9 +174,9 @@ may be moved up, for larger datasets and a smaller program, from the game's
 own `rage1-config.yml` (see [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Changing
 the engine configuration for one game"). The four values go together:
 `iv_table_addr` is 256-aligned, `isr_vector_address` is `isr_vector_byte`
-twice, `base_code_address` is `isr_vector_address` + 3, and the stack is
-between the end of the table (`iv_table_addr` + 257) and
-`isr_vector_address`. For example:
+twice, `base_code_address` is `isr_vector_address` + 3, and the stack, at
+least 128 bytes, is between the end of the table (`iv_table_addr` + 257) and
+`isr_vector_address`. The build stops if they do not match. For example:
 
 | `iv_table_addr` | `isr_vector_byte` | `isr_vector_address` | `base_code_address` | Datasets + heap | Stack | Program, SP1 |
 |---|---|---|---|---|---|---|
