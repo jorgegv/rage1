@@ -258,17 +258,18 @@ than `LOAD_ADDRESS` work as described above. (#419 had used the BASIC loader
 of the CPC 464; the owner chose this model on 2026-12-18.)
 
 - The order. AMSDOS loads `GAME` (the boot stage's code, then its payload,
-  the program, ZX0-packed, #515) at `boot_org` (`0x0200`). The boot stage loads the bank
-  files, then each SUB file `SUB<n>.BIN` (n its order in `GAME_CONFIG`) at
-  its `LOAD_ADDRESS`, with AMSDOS, the base RAM paged in (RAM configuration
-  `0xC0`). It switches the interrupts, the firmware and both ROMs off, sets
-  its stack below `boot_org`, and runs the SUBs in `GAME_CONFIG` order, each
-  as the ZX 128 loader does (the same code, `engine/loader-zx128`): swapped
-  from `LOAD_ADDRESS` to `ORG_ADDRESS` and back, or decompressed there, and
-  called at `RUN_ADDRESS` with interrupts disabled. After each SUB it sets
-  the gate array back to mode 1 with both ROMs off and RAM configuration
-  `0xC0`. Then it boots as a game without SUBs does: it unpacks the
-  program to `0x8000`, moves the screen to `0x4000` and starts the program.
+  the program, ZX0-packed, #515) at `boot_org` (`0x0200`). The boot stage
+  loads the bank files, then each SUB file `SUB<n>.BIN` (n its order in
+  `GAME_CONFIG`) at its `LOAD_ADDRESS`, with AMSDOS, the base RAM paged in
+  (RAM configuration `0xC0`). It switches the interrupts, the firmware and
+  both ROMs off, sets its stack below `boot_org`, and runs the SUBs in
+  `GAME_CONFIG` order, each as the ZX 128 loader does (the same code,
+  `engine/loader-zx128`): swapped from `LOAD_ADDRESS` to `ORG_ADDRESS` and
+  back, or decompressed there, and called at `RUN_ADDRESS` with interrupts
+  disabled. After each SUB it sets the gate array back to mode 1 with both
+  ROMs off and RAM configuration `0xC0`. Then it boots as a game without
+  SUBs does: it unpacks the program to `0x8000`, moves the screen to
+  `0x4000` and starts the program.
 
 - Where a SUB may be. The SUBs run before the program is unpacked, so a SUB
   may sit where the program goes afterwards (`0x8000-0xFFFF`), as a ZX SUB
