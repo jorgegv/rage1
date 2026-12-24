@@ -1,5 +1,10 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- `CPC_ROM_FONT 0` in `GAME_CONFIG` leaves the copy of the CPC's ROM font
+  out of the program, for games that do not use it (#518).
+
 ## 0.7.0 (2026-12-23)
 
 RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,

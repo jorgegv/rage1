@@ -340,6 +340,24 @@ sub check_game_config_is_valid {
         }
     }
 
+    # CPC_ROM_FONT 0 (#518): the CPC's ROM font is left out, so chars 33-127
+    # have a glyph only from CUSTOM_CHARSET, and the others are drawn blank.
+    # The screen titles are the only texts that datagen knows; the default
+    # range of CUSTOM_CHARSET, 32-127, is that of GameConfig.pm
+    if ( $is_cpc and ( $ctx->{game_config}->{'cpc_rom_font'} // 1 ) eq '0' ) {
+        add_build_feature( $ctx, 'CPC_NO_ROM_FONT' );
+        my $charset = $ctx->{game_config}->{'custom_charset'};
+        my ( $min, $max ) = defined( $charset ) ? split( /-/, $charset->{'range'} // '32-127' ) : ( 128, 128 );
+        foreach my $screen ( grep { defined( $_->{'title'} ) } @{ $ctx->{all_screens} } ) {
+            my %missing = map { $_ => 1 } grep { ord( $_ ) > 32 and ord( $_ ) < 128 and ( ord( $_ ) < $min or ord( $_ ) > $max ) }
+                split( //, $screen->{'title'} );
+            next if not %missing;
+            warn sprintf( "Screen '%s': TITLE \"%s\": no glyph for '%s': with CPC_ROM_FONT 0 they must be in the RANGE of a CUSTOM_CHARSET\n",
+                $screen->{'name'}, $screen->{'title'}, join( '', sort keys %missing ) );
+            $errors++;
+        }
+    }
+
     # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
     # cells, rows 0..23 and columns 0..31; on a CPC platform the cells count
     # from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row 0,
