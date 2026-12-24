@@ -1312,9 +1312,13 @@ including different data pieces.  Arguments:
     using them: a menu, an ending.  Selecting it destroys the current
     dataset, with the graphics of the current room: do not redraw anything of
     that room (its BTiles, its sprites) afterwards: only what is already on
-    screen is still right.  A new game loads its dataset again, and the
-    engine stops the music before it does.  To go on with the same game,
-    first stop or change the song and then call
+    screen is still right.  When a game over or ending function starts, the
+    hero and the enemies are still to be erased: the next `gfx_update()`
+    redraws the cells where they were.  In those functions call
+    `gfx_update()` once before selecting the song, or clear the area.  A new
+    game loads its dataset again, and the engine stops the music before it
+    does.  To go on with the same game, first stop or change the song and
+    then call
     `dataset_activate_force( game_state.active_dataset )`.
   * Two packed songs may share an address: only the selected one is there.
 
