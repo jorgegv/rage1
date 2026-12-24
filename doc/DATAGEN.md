@@ -769,7 +769,7 @@ END_GAME_CONFIG
   error. On a CPC platform the
   sprite engine is JSP (`GFX_BACKEND`, JSP by default there), and the
   settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP`,
-  `CPC_SCREEN_POSITION` and `CPC_ROM_FONT` below apply.
+  `CPC_FAST_SPRITES`, `CPC_SCREEN_POSITION` and `CPC_ROM_FONT` below apply.
   See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
   CPC".
 
@@ -957,6 +957,33 @@ END_GAME_CONFIG
   pen's firmware colour. A ZX build reads the block and warns that it does
   nothing there; `CPC_MODE 1_MONO` ignores it, except for the pens of
   sprites with a `CPC_PALETTE`.
+
+* `CPC_FAST_SPRITES`: (optional, `CPC_MODE 1_MONO` only, #521) `1` or `0`
+  (the default). With `1`, a sprite that moved and touches nothing is drawn
+  straight to the screen in one go, only the pixel lines of its old and new
+  places, instead of cell by cell: about a third less time to draw it. The
+  picture is the same, and the game's data and code do not change. Any other
+  sprite is drawn as without the option in that frame: one that shares cell
+  columns and pixel lines with another sprite, is over a cell that something
+  else changed or that is drawn in front of the sprites, is partly outside its
+  area, is more than 8 cells wide or moved 16 pixels or more.
+
+  It pays when the drawing of sprites is what slows the game loop, and they
+  are usually apart: a room with an enemy or two and the hero walking. It does
+  nothing for sprites that are always on each other, and little for a loop
+  that is slow for another reason. In a game of 56 screens for the CPC 6128,
+  hero walking and music on, a loop went from 39.4-50.7 ms to 28.8-43.8 ms in
+  four rooms of 2 and 3 enemies. Measure your own. It costs:
+  * memory: about 1 KB of the program, 1.6 KB with coloured sprites
+  (a `CPC_PALETTE`), and 3 bytes per sprite;
+  * a full redraw of the screen, as on entering a screen, takes 21 % longer,
+  about 43 ms more: the code that draws cells is made shorter to pay for the rest.
+
+  Only code that uses JSP's internals can notice it: its dirty cells and its
+  table `jsp_frame_sprites` no longer say what moved
+  (`external/jsp/doc/CPC-USAGE.md`, "Lone MONO sprites"). `1` in another
+  `CPC_MODE` fails, naming the `.gdata` file and line, wherever `CPC_MODE` is
+  in the game config. A ZX build checks the value but ignores it.
 
 * `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
   cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode

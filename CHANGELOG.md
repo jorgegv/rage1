@@ -18,6 +18,9 @@
   song is kept packed with ZX0 and unpacked there when it is selected (#517).
 - CPC, `CPC_MODE 1_MONO`: with a `CPC_PALETTE` each sprite is drawn in pen
   1, 2 or 3, by its `COLOR`, on a one-colour map (#514).
+- CPC, `CPC_MODE 1_MONO`: `CPC_FAST_SPRITES 1` in `GAME_CONFIG` draws the
+  sprites that touch nothing in about a third less time, for 1 to 1.6 KB of
+  program and a slower full screen redraw.  Off by default (#521).
 - CPC: the pause key ends the pause too; a paused game never resumed (#520).
 - CPC 6128: optionally, the BTile cells that several datasets use are stored
   once, in a block of low RAM, and not in each dataset:
