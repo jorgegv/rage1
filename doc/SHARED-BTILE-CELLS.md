@@ -78,9 +78,10 @@ memory_map:
 
 The engine's `shared_btile_cells_base`, `0x0100`, is right for almost any game.
 Then build as always. Nothing changes in the game's data or code, nor in its
-builds for other machines, which do not read these settings. The block is
-at most `shared_btile_cells_size` bytes, and if no cell is in two datasets there
-is none.
+builds for other machines, which do not read these settings. But from then on
+all its builds need a RAGE1 with this option: an older one stops at the keys it
+does not know. The block is at most `shared_btile_cells_size` bytes, and if no
+cell is in two datasets there is none.
 
 ### Choosing the address and the size
 
