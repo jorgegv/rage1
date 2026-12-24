@@ -78,6 +78,11 @@ is none.
 
 ### Choosing the address and the size
 
+Start with the values above, and look at the `shared BTile cells` line of the
+build, described below. If the block is not full, lower the size to what it uses,
+and the buffer with it. If it is full, there are probably more cells to share: try
+a bigger one while the largest dataset fits. The limits:
+
 - **`shared_btile_cells_base`**: leave it at `0x0100`, right above the stack.
   The build accepts from `0x0100` to `0x0200` (see "The checks of the build").
 - **`shared_btile_cells_size`**: the block and the dataset buffer share the RAM
@@ -90,11 +95,6 @@ is none.
 
 A cell takes 8 bytes in `CPC_MODE` `1_MONO` and `2`, 16 in `1` and `1_IMASK`
 and 32 in `0` and `0_IMASK`: 2,048 bytes hold 256, 128 or 64 cells.
-
-A practical way is to try 2,048 and look at the line of the build described
-below. If the block is not full, lower the size to what it uses, and the buffer
-with it. If it is full, there are probably more cells to share: try a bigger
-one while the largest dataset fits.
 
 ### Seeing what you gain
 
@@ -114,8 +114,10 @@ with the program:
   GAME: $0200-$463B (the program: 28553 bytes, 15169 packed)
 ```
 
-`2048 bytes of 2048` is what the block has and what it can have. There is no
-such line if there is no block. The gain is the difference in the `compressed`
+`2048 bytes of 2048` is what the block has and what it can have. If the `shared
+BTile cells` line is not there, there is no block: the size is still 0, the game
+has only one dataset, no cell is in two datasets, or the build is not for the
+CPC 6128. The gain is the difference in the `compressed`
 sizes: note them down before you turn it on, or run `make mem` before and
 after, and compare the `FREE` line of each bank. With the block, `make mem` has
 one more row in its low memory table, `sharedcells`.
@@ -136,8 +138,8 @@ Leave it off if:
   dataset does not solve it.
 - **What fills the banks is something else.** Only the cells of BTiles go to
   the block. The tables of pointers and attributes of the BTiles, the sprites,
-  the screens and the rules stay in each dataset, and music and codesets do not
-  change.
+  the screens and the rules stay in each dataset, and music and codesets (the
+  game's code that is in the banks) do not change.
 
 ## Measured gains
 
@@ -218,9 +220,10 @@ the size of `datagen.pl -S <base>,<size>`, which `make data-cpc6128` passes from
 the configuration:
 
 1. It takes the BTiles of every dataset, with all their frames, and compiles
-   their cells to bytes. The home dataset does not count: its BTiles are in the
-   program, always in memory, and not in a bank. Two cells are the same if their bytes are, so in a mode with colours
-   the same drawing in other colours is another cell.
+   their cells to bytes. The home dataset, the assets that are in
+   the program and so always in memory, does not count. Two cells are the same if
+   their bytes are, so in a mode with colours the same drawing in other colours
+   is another cell.
 2. It drops the cells that only one dataset uses. In the block they would save
    room in the bank, but at the price of low RAM that a repeated cell uses
    better.
@@ -309,7 +312,8 @@ stage are. It is safe for three reasons:
 
 - `ldir` copies upwards, from the first byte to the last, and the destination
   is below the source. A byte is always read before something is written on it.
-  This is why the block may not start above `boot_org`.
+  The build makes sure of it with a stricter rule, that the block does not start
+  above `boot_org`: its place in `GAME` is later, after the code.
 - The copying code is right after the block, so it is above the last byte that
   the copy writes.
 - The interrupts are off and the copy does not use the stack. The program sets
@@ -323,7 +327,7 @@ where step 4 would clear it.
 ### Why it is not packed
 
 There is little to win. The block of Cesare, 2,048 bytes, takes 1,757 packed: 291
-bytes less in `GAME`, which had 14,788 to spare, and about 2 seconds of tape. And
+bytes less in `GAME`, which had 14,788 to spare, and about 1.5 seconds of tape. And
 it could not be the last step any more: the unpacker is in the code of the boot
 stage, where the block goes, and it uses the stack. It would have to be copied
 to another place first.
@@ -338,9 +342,9 @@ to another place first.
   one of the tape.
 - **SUBs**: they are loaded and run before the program is unpacked, so they
   must not touch `GAME`. The block makes `GAME` longer, so there is less room
-  for them: check their `LOAD_ADDRESS` if the build complains. A SUB that is
-  swapped to another address to run may do it over the packed program, but not
-  over the block. See [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
+  for them: check their `LOAD_ADDRESS` if the build complains. A SUB with
+  an `ORG_ADDRESS` other than its `LOAD_ADDRESS` is swapped with what is there
+  while it runs: it may be over the packed program, but not over the block. See [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
 
 ## The checks of the build
 
@@ -356,18 +360,19 @@ and the problem, one of:
 | Problem | What to do |
 |---|---|
 | `starts below 0x0100 or stack_top <address>` | the block would be on the stack, or where the sprite library cannot read a cell: raise `shared_btile_cells_base` |
-| `starts above boot_org <address>` | the copy would write over what it has not read yet: lower `shared_btile_cells_base` |
+| `starts above boot_org <address>` | the copy could write over what it has not read yet: lower `shared_btile_cells_base` |
 | `ends above banked_dataset_base <address>` | the datasets would be unpacked over the block: raise `banked_dataset_base` or lower the size |
 
 It checks with the whole size, also if the block turns out smaller.
 
-Three checks that were there before count the block too:
+The checks that were there before count the block too:
 
 | Message | Meaning |
 |---|---|
 | `** ERROR: dataset_<n>.bin (<size>b) > DATASET_MAXSIZE (<max>b)` | the dataset does not fit in what is left of the buffer: make the block smaller, or move screens to another dataset |
 | `** ERROR: <file>, the boot stage and the packed program, ends at $<address>, past crt_org_code $8000, where it unpacks the program` | `GAME` with the block is too long: make the block, or the program, smaller. The file is `boot.bin` (disc) or `boot_nr.bin` (tape, and `MAIN` of a loading screen) |
-| `SINGLE_USE_BLOB: SUB '<name>' loaded at <range> overlaps the boot stage GAME at <range>` (or `run at`) | move the SUB up |
+| `SINGLE_USE_BLOB: SUB '<name>' loaded at <range> overlaps the boot stage GAME at <range>` | raise its `LOAD_ADDRESS` |
+| `SINGLE_USE_BLOB: SUB '<name>' run at <range> overlaps the boot stage GAME at <range>` (`code` instead of `GAME` if it is swapped) | raise its `ORG_ADDRESS` |
 
 ## Limits
 
@@ -389,5 +394,5 @@ Three checks that were there before count the block too:
 `tests/tools/T-datagen-31.t` (the choice of the cells and the pointers),
 `tests/tools/T-loader-05.t` (the boot stage run in a Z80 simulator, and the
 checks of the build), `tests/tools/T-mem-01.t` (`make mem`) and the tier C case
-`C-cpc-banked-test-cpc6128-tileblock` (a game that runs with the block in a CPC
+`C-default_jsp-cpc6128-tileblock` (a game that runs with the block in a CPC
 emulator); see [TEST-PLAN.md](testing/TEST-PLAN.md).
