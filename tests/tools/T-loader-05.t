@@ -378,6 +378,8 @@ SKIP: {
     is( $end_of->( 'boot.bin' ), 0x8000, 'make boot, shared cells: it does' );
     $res = $game->( $max - ( $with - $without ) + 1, @shared_on );
     ok( $res->{'status'} != 0 && $res->{'out'} =~ /ends at \$8001, past crt_org_code \$8000/, 'make boot, shared cells: one byte longer: refused' );
+    $with_sub->( 0x7000, @shared_on );
+    $with = $end_of->( 'boot.bin' );	# with the code of the SUBs
     $res = $with_sub->( $with, @shared_on );
     is( $res->{'status'}, 0, 'make boot, shared cells: a SUB right after GAME' ) or diag( $res->{'out'} . $res->{'err'} );
     $res = $with_sub->( $with - 1, @shared_on );
