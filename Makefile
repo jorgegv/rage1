@@ -510,6 +510,12 @@ build-loadscreen_mode2_cpc:
 build-palette_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/palette_cpc
 
+# palette_mono_cpc (#514): palette_cpc in CPC_MODE 1_MONO with a CPC_PALETTE,
+# sprites in pens 1 to 3, for the CPC 464; its cpc6128/ overlay builds with
+# build-palette_mono_cpc-cpc6128
+build-palette_mono_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/palette_mono_cpc
+
 build-minimal_jsp:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp
 

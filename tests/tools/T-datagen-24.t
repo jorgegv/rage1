@@ -42,9 +42,13 @@
 #   -ignored     ZX ignores CPC_PALETTE, CPC_COLOR_MAP and CPC_PNG_DATA, CPC_MODE
 #                1_MONO and 2 (#430) CPC_COLOR_MAP and CPC_PNG_DATA: the same
 #                output as without them
-#   -mono-palette CPC_PALETTE in CPC_MODE 1_MONO or 2 (#441), whose 2 colours
+#   -mono-palette CPC_PALETTE in CPC_MODE 2 (#441), whose 2 colours
 #                are DEFAULT_BG_ATTR's: fails, naming the file and line, also
 #                with CPC_MODE after it
+#   -mono-pens   CPC_PALETTE in CPC_MODE 1_MONO (#514): the 4 inks and the pen
+#                (1 to 3) of each ZX colour, and the hero's and bullets'
+#                COLOR, in features.h and game_data.h; the graphics are those
+#                without it; other than 4 colours fails
 #   -imask-pen0  CPC_MODE 1_IMASK (#441): a CPC art sprite's opaque pixels
 #                in pen 0 (black in the art) warn, naming the sprite, the
 #                frame, how many and the first; none in CPC_MODE 1, nor for
@@ -402,7 +406,7 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
         my ( $what, $cpc, $mode ) = @$c;
         my @mode = defined( $mode ) ? ( "CPC_MODE $mode" ) : ();
         my $plain = run_ok( "$name: $what", game( $cpc, @mode ) );
-        # CPC_PALETTE fails in 1_MONO and 2 (#441: -mono-palette)
+        # CPC_PALETTE fails in 2 (#441: -mono-palette)
         my $t = game( $cpc, @mode, ( $cpc ? () : ( 'CPC_PALETTE 1,2,3,4' ) ), @map );
         png( $t, 'png/art.png', @art );
         write_file( $t, 'patches/btiles/art.gdata', "PATCH_BTILE NAME=Block\n\tCPC_PNG_DATA\t$BT\nEND_BTILE\n" );
@@ -430,11 +434,36 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
 
 {
     my $name = 'T-datagen-24-mono-palette';
-    foreach my $mode ( qw( 1_MONO 2 ) ) {
+    foreach my $mode ( qw( 2 ) ) {
         my $msg = qr{^CPC_PALETTE: build/game_data/game_config/Game\.gdata, line \d+: CPC_MODE $mode takes its 2 colours from DEFAULT_BG_ATTR \(pen 0 its paper, pen 1 its ink\), not from CPC_PALETTE: remove it$}m;
         run_bad( "$name ($mode)", game( 1, "CPC_MODE $mode", 'CPC_PALETTE 0,13,0,13' ), $msg );
         run_bad( "$name ($mode after it)", game( 1, 'CPC_PALETTE 1,2,3,4', "CPC_MODE $mode" ), $msg );
     }
+}
+
+{
+    my $name = 'T-datagen-24-mono-pens';
+    my @hero_lines = ( 'COLOR INK_WHITE', 'BULLET SPRITE=Hero DX=1 DY=1 DELAY=0 MAX_BULLETS=1 RELOAD_DELAY=1 COLOR=INK_RED' );
+    my ( $r, $plain ) = map {
+        my $t = game( 1, 'CPC_MODE 1_MONO', @$_ );
+        add_lines( $t, 'heroes/Hero.gdata', 'END_HERO', @hero_lines );
+        run_ok( $name, $t );
+    } ( [ 'CPC_PALETTE 0,20,26,6' ], [] );
+    my $f = slurp( "$r->{gen}/features.h" );
+    like( $f, qr/^#define BUILD_FEATURE_CPC_MONO_SPRITE_PENS$/m, "$name: feature" );
+    is( inks( $r ), '0x14,0x13,0x0b,0x0c', "$name: the inks of black, bright cyan, bright white and bright red" );
+    # BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, then with BRIGHT
+    # (the nearest colour of pens 1 to 3; the lower pen on a tie)
+    my ( $pens ) = $f =~ /^#define CPC_MONO_SPRITE_PENS\s+(\S+)$/m;
+    my @pens = split( /,/, $pens // '' );
+    is( scalar( @pens ), 16, "$name: a pen for each ZX colour" );
+    is_deeply( [ @pens[ 10, 13, 15 ] ], [ 3, 1, 2 ], "$name: BRIGHT_RED, BRIGHT_CYAN and BRIGHT_WHITE in the pens of those colours" );
+    is_deeply( [ @pens[ 2, 5 ] ], [ 3, 1 ], "$name: RED and CYAN, not in the palette, in the nearest pens" );
+    is( scalar( grep { $_ !~ /^[123]$/ } @pens ), 0, "$name: no sprite in pen 0, not even a BLACK one" );
+    like( slurp( "$r->{gen}/game_data.h" ), qr/^#define\t\w+_COLOR\t\tINK_$_$/m, "$name: #define of $_" ) foreach qw( WHITE RED );
+    is_deeply( [ @{ btile_bytes( $r ) }, @{ sprite_bytes( $r ) } ], [ @{ btile_bytes( $plain ) }, @{ sprite_bytes( $plain ) } ], "$name: the graphics are those without CPC_PALETTE" );
+    unlike( slurp( "$plain->{gen}/features.h" ), qr/MONO_SPRITE_PENS|HERO_(SPRITE|BULLET)_COLOR|CPC_PALETTE_INKS/, "$name: none of it without CPC_PALETTE" );
+    run_bad( "$name (16 colours)", game( 1, 'CPC_MODE 1_MONO', 'CPC_PALETTE ' . join( ',', 0 .. 15 ) ), qr/CPC_MODE 1_MONO needs 4 colours, CPC_PALETTE gives 16/ );
 }
 
 # Block and Hero with the art and no ZX art (#440)

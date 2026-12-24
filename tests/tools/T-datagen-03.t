@@ -220,16 +220,16 @@ sub cpc_game {
 }
 
 # CPC_SET_INK's PEN on a CPC (#441): 0..1 in CPC_MODE 1_MONO and 2, 0..3 in
-# 1 and 1_IMASK (0..15 in 0 and 0_IMASK, the limit of any PEN), or BORDER;
+# 1_MONO with a CPC_PALETTE (#514), 1 and 1_IMASK (0..15 in 0 and 0_IMASK, the limit of any PEN), or BORDER;
 # one more fails with the file and line, also when CPC_MODE comes in a
 # game_config patch, read after the rules
-for my $m ( [ '1_MONO', 1 ], [ '2', 1 ], [ '1', 3 ], [ '1_IMASK', 3 ] ) {
-    my ( $mode, $max ) = @$m;
-    my $ok = cpc_game( 'cpc464', "CPC_MODE $mode" );
+for my $m ( [ '1_MONO', 1 ], [ '1_MONO', 3, 'CPC_PALETTE 0,20,26,6' ], [ '2', 1 ], [ '1', 3 ], [ '1_IMASK', 3 ] ) {
+    my ( $mode, $max, @palette ) = @$m;
+    my $ok = cpc_game( 'cpc464', "CPC_MODE $mode", @palette );
     write_file( $ok, 'flow/Rules.gdata', rule_text( "DO CPC_SET_INK PEN=$max FW=1", 'DO CPC_SET_INK PEN=BORDER FW=2' ) );
     my $res = run_datagen( $ok );
     is( $res->{status}, 0, "CPC_SET_INK PEN=$max and BORDER in CPC_MODE $mode: datagen exits 0" ) or diag( $res->{err} );
-    my $bad = cpc_game( 'cpc464' );
+    my $bad = cpc_game( 'cpc464', @palette );
     write_file( $bad, 'flow/Rules.gdata', rule_text( 'DO CPC_SET_INK PEN=BORDER FW=2', 'DO CPC_SET_INK PEN=' . ( $max + 1 ) . ' FW=1' ) );
     write_file( $bad, 'patches/game_config/Mode.gdata', "PATCH_GAME_CONFIG\n\tCPC_MODE\t$mode\nEND_GAME_CONFIG\n" );
     $res = run_datagen( $bad );
