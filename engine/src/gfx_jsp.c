@@ -83,7 +83,9 @@ void gfx_jsp_cpc_set_border( uint8_t color ) __z88dk_fastcall {
 // are copied to RAM and registered, so that 32-127 start as a ROM font as
 // on ZX (32 is JSP's blank cell).  CPC_MODE1 (#353) expands each glyph in place to a
 // 16-byte mode 1 cell, in the text pens datagen gives in features.h;
-// CPC_MODE0 (#431) to a 32-byte mode 0 cell.
+// CPC_MODE0 (#431) to a 32-byte mode 0 cell.  With CPC_ROM_FONT 0 (#518)
+// all this is left out, and those chars start as JSP's blank cell.
+#ifndef BUILD_FEATURE_CPC_NO_ROM_FONT
 #define CPC_FONT_FIRST          33
 #define CPC_FONT_CHARS          ( 128 - CPC_FONT_FIRST )
 #define CPC_GLYPH_BYTES         ( 8 * GFX_JSP_CELL_BYTECOLS )
@@ -231,6 +233,7 @@ static void _cpc_font_expand( void ) {
     }
 }
 #endif
+#endif // BUILD_FEATURE_CPC_NO_ROM_FONT
 
 #ifdef GFX_JSP_CPC_PENS
 // the gate array inks of pens 0-3, 0-15 in mode 0 (CPC_PALETTE, or
@@ -281,18 +284,24 @@ void gfx_init( gfx_attr_t bg_attr, uint8_t bg_char ) {
 #ifndef GFX_JSP_CPC_PENS
     uint8_t bright = ( bg_attr & BRIGHT ) ? 8 : 0;
 #endif
+#if defined( GFX_JSP_CPC_PENS ) || !defined( BUILD_FEATURE_CPC_NO_ROM_FONT )
     uint8_t ch;
+#endif
     (void) bg_char;
     cpct_setVideoMode( GFX_JSP_CPC_VIDEO_MODE );
     _CPC_START_INKS();
+#ifndef BUILD_FEATURE_CPC_NO_ROM_FONT
     // before jsp_init(): on cpc-flat the copy runs from JSP's tables (#459)
     _cpc_copy_rom_font( cpct_mode_rom_status );
+#endif
     jsp_init( _blank_tile, bg_attr );
+#ifndef BUILD_FEATURE_CPC_NO_ROM_FONT
 #ifdef GFX_JSP_CPC_PENS
     _cpc_font_expand();
 #endif
     for ( ch = CPC_FONT_FIRST; ch < 128; ch++ )
         jsp_tile_register( ch, &_cpc_font[ ( ch - CPC_FONT_FIRST ) * CPC_GLYPH_BYTES ] );
+#endif
     jsp_sprite_pool_init( _sprite_pool, GFX_JSP_MAX_SPRITES );
     jsp_invalidate_rect( &_cpc_screen );
     gfx_update();

@@ -184,7 +184,8 @@ the stack has overwritten it). 192 bytes were measured enough on map S
 ROM is paged in to copy its font, `0x0000-0x3FFF` reads the ROM, the
 stack and maybe the program included: so `gfx_init()` copies the copy
 code to the start of JSP's tables (`JSP_CPC_DATA_START`, above `0x4000`
-in every mode; the build stops with an `#error` if they start below it)
+in every mode; the build stops with an `#error` if they start below it;
+none of this with `CPC_ROM_FONT 0`, #518)
 and runs it there before `jsp_init()` clears them, and it touches no stack
 while the ROM is in (`engine/src/gfx_jsp.c`, #459;
 before, mode 2 ran it from the unused screen bytes at `0xC7D0-0xC7FF`,

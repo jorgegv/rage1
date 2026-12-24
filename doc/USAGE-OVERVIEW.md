@@ -535,6 +535,7 @@ that are CPC-only or work differently on the CPC:
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
   bytes, `CPC_MODE 0` to 32). Without it the text uses the CPC's own font, copied from its ROM
   at boot.
+- `CPC_ROM_FONT 0`: leaves that font out, to save its memory (#518).
 - `SOUND`, `CPC_SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
   built-in AY effect on channel C instead, chosen by `CPC_SOUND_MAP` or, without
   an entry there, by the kind of beeper effect the event names, so a ZX

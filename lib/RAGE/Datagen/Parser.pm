@@ -1115,6 +1115,17 @@ sub read_input_data {
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
                 }
+                # CPC_ROM_FONT (#518): 0 leaves the copy of the CPC's ROM font
+                # out of the program (1, the default, has it); ignored on ZX.
+                # Checked against the game's texts in Validate.pm
+                if ( $line =~ /^CPC_ROM_FONT\s+(\w+)$/ ) {
+                    my $rom_font = $1;
+                    if ( $rom_font ne '0' and $rom_font ne '1' ) {
+                        die "CPC_ROM_FONT: $file, line $current_line: CPC_ROM_FONT must be 0 or 1\n";
+                    }
+                    $ctx->{game_config}->{'cpc_rom_font'} = $rom_font;
+                    next;
+                }
                 # CPC_SCREEN_POSITION (#347): the cell of the CPC screen
                 # where the game's row 0, column 0 goes: TOP and LEFT, both
                 # optional, default 0; ignored on ZX.  The 32x24 ZX screen

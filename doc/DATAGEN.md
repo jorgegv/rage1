@@ -768,8 +768,8 @@ END_GAME_CONFIG
   -p zx48` or `-p zx128`) of a game that declares a CPC `PLATFORM` is an
   error. On a CPC platform the
   sprite engine is JSP (`GFX_BACKEND`, JSP by default there), and the
-  settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP` and
-  `CPC_SCREEN_POSITION` below apply.
+  settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP`,
+  `CPC_SCREEN_POSITION` and `CPC_ROM_FONT` below apply.
   See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
   CPC".
 
@@ -879,6 +879,18 @@ END_GAME_CONFIG
   Everything else is as in `0`: 16 pens, CPC art only, 20 columns, and
   `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` as there.
   `games/minimal_jsp_cpc_mode0_imask` uses it.
+
+* `CPC_ROM_FONT`: (optional, CPC platforms only, #518) `1` (the default) or
+  `0`. The program copies the CPC's own font, characters 33 to 127, from its
+  ROM when it starts, and draws text with it. `0` leaves out that code and
+  the copy, for a game that needs the memory: the copy is 760 bytes in
+  `CPC_MODE 1_MONO` and `2`, 1520 in `1` and `1_IMASK` and 3040 in `0` and
+  `0_IMASK`. Then only the characters of `CUSTOM_CHARSET` have a glyph, and
+  the others are drawn as a space. A screen `TITLE` with such a character is
+  an error. datagen does not know the texts that the game's own code prints
+  (`gfx_print_string()`, `gfx_tile_put()` with a character, `debug_out()`):
+  check them yourself. A game that draws its text with its own code or
+  BTiles loses nothing. A ZX build checks the value but ignores it.
 
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0` and their `_IMASK`
   only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers

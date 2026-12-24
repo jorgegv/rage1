@@ -256,6 +256,8 @@ static void case_gfx_02( void ) {
 //   (ink: read and ignored on CPC), and a character past the rect's right
 //   edge not drawn.  Each cell holds its character's glyph, pixel by pixel.
 //   Checks 10 + n.
+// Variant nofont (CPC_ROM_FONT 0, #518): the same with every glyph blank
+// (pen 0), and no check 2.
 ////////////////////////////////////////////////////////////////////////////////
 
 #define FONT_FIRST	33
@@ -287,7 +289,11 @@ static void case_gfx_03( void ) {
         bad = 0;
         for ( l = 0; l < 8; l++ )
             for ( j = 0; j < 8; j++ ) {
+#ifdef BUILD_FEATURE_CPC_NO_ROM_FONT
+                if ( tile_pen( g, l, j ) )
+#else
                 if ( tile_pen( g, l, j ) != ( ( ( rom[ l ] >> ( 7 - j ) ) & 1 ) ? TEXT_INK : TEXT_PAPER ) )
+#endif
                     bad = 1;
                 if ( ( rom[ l ] >> ( 7 - j ) ) & 1 )
                     lit = 1;
@@ -296,7 +302,9 @@ static void case_gfx_03( void ) {
             first_bad = ch;
     }
     rt_check_eq16( first_bad, 0, 1 );
+#ifndef BUILD_FEATURE_CPC_NO_ROM_FONT
     rt_check( lit, 2 );
+#endif
 
     gfx_print_set_pos( &text_ctx, 0, 0 );
     gfx_print_string( &text_ctx, (char *) text );

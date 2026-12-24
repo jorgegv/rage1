@@ -12,6 +12,8 @@
 - CPC 6128: the program is ZX0-packed in `GAME` (and in the `MAIN` of a game
   with a loading screen) and the boot stage unpacks it.  The disc and the
   tape load less, and the SUBs have more room while they load (#515).
+- `CPC_ROM_FONT 0` in `GAME_CONFIG` leaves the copy of the CPC's ROM font
+  out of the program, for games that do not use it (#518).
 
 ## 0.7.0 (2026-12-23)
 
