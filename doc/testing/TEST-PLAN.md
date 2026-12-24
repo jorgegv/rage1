@@ -1560,7 +1560,7 @@ subsystem programs own the end-to-end effect (for example `map` owns
 
 | ID | Pri | Kind | Test |
 |---|---|---|---|
-| U-collision-01 | P1 | rt | `collision_check` truth table on crafted boxes: separated, touching, overlap of 1..6 px on each side — checks the `COLLISION_TOLERANCE` (2 px per side) boundary exactly |
+| U-collision-01 | P1 | rt | `collision_check` truth table on crafted boxes: separated, touching, overlap of 1..6 px on each side — checks the `COLLISION_TOLERANCE` (2 px per side) boundary exactly; `collision_check_hero()` (#523) gives the same with the hero in the place of the first box |
 | U-collision-02 | P1 | scn | hero walks into an active enemy → `hero_handle_hit` reached exactly once per collision |
 | U-collision-03 | P1 | scn | a bullet overlapping two enemies kills one enemy and `active_bullets` decrements once (D-04); the killed enemy stays dead through `ENABLE_ENEMY` (#174) |
 | U-collision-04 | P2 | scn | inactive enemies never collide |
@@ -3173,7 +3173,7 @@ the interrupt handler advances it).
 | UC-core-00 | P1 | the run, as UC-gfx-00 |
 | UC-core-01 | P1 | `do_timer_tick()`: +1 frame and tick per call; frame 50, second 60 and minute 60 roll over; the 32-bit tick count carries across its bytes |
 | UC-core-02 | P1 | the IM 1 handler under real interrupts (one per HALT): 60 interrupts are 10 frame ticks; one at a time the divide-by-six counter advances mod 6 and the tick comes when it wraps; with `isr_busy` set the frame ticks are dropped and the counter still turns; then ticks come again |
-| UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision |
+| UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision; `collision_check_hero()` (#523) gives the same with the hero in the place of the first box |
 | UC-core-04 | P1 | `pixel_to_cell_coord()` over x 0..319, `cell_to_pixel_coord()` over cells 0..39 and their round trip; `hotzone_is_inside()` on a hotzone across x 255/256 and one at the right edge (319), not at the 8-bit wrapped x |
 | UC-core-05 | P2 | the flow action `CPC_SET_INK` (#433) through a `GAME_LOOP` rule of Screen01 (`game_data/flow/Ink.gdata`: `PEN=1 FW=1`, `PEN=BORDER FW=BRIGHT_GREEN`, then `SET_USER_FLAG 0x01`; pen 3 until #441, which made a pen the `CPC_MODE` does not have, here `1_MONO`'s 0 and 1, a datagen error), checked in the first game-loop iteration, after the rules: the action table's `CPC_SET_INK` entry is `do_rule_action_cpc_set_ink()`, the rule's actions hold gate array pen 1 with ink 0x04 (firmware colour 1) and pen 16 (the border) with ink 0x12 (firmware colour 18, `BRIGHT_GREEN` in the default `CPC_COLOR_MAP`), and user flag 0x01 is set (the rule ran to its end). The inks on the gate array are not checked: z88dk-ticks keeps no OUT; tier C does (`C-palette_cpc-*`). Added for T-cov-01 (#438) |
 

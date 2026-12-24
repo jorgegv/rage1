@@ -30,6 +30,9 @@
 - The game loop is shorter with enemies on the screen: they are walked with
   pointers, and the sprite of each one is fetched only when its frame or its
   position changes (#522).
+- The game loop is shorter with enemies and hot zones on the screen: the
+  hero's collision checks do less work, and the bullets are not checked
+  when none is in the air (#523).
 
 ## 0.7.0 (2026-12-23)
 
