@@ -351,7 +351,7 @@ as on ZX 128K). The values come from `memory_map.cpc-banked` and
 |---|---|
 | `0x0000-0x003F` | Z80 restart vectors; `0x0038` = `jp rage1_cpc_isr` (the boot stage leaves `ei; ret` there until `init_interrupts()`); `0x003E-0x003F` the stack's guard word (below) |
 | `0x0040-0x00FF` | the stack, 192 bytes (`stack_size`) down from `0x0100` (`stack_top`, `REGISTER_SP`; #415) |
-| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412), up to JSP's tables |
+| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412), up to JSP's tables; optionally after the block of BTile cells shared by the datasets (below, #516) |
 | `...` | free |
 | `0x30B3-0x3FFF` | JSP's tables, packed for Mode 1 below JSP's screen at `0x4000` (`JSP_CPC_SCREEN_BASE`, JSP v0.4.2; `JSP_CPC_DATA_START`, evaluated by `Makefile.common`, is their start; #412); `0x2FB3-0x3FFF` in `1_IMASK`, `0x2066-0x3FFF` in `2` (#430), `0x38CD-0x3FFF` in `0` (#431), `0x37CD-0x3FFF` in `0_IMASK` (#432) |
 | `0x4000-0x7FFF` | the screen (CRTC R12 = `0x10`, R13 = 0), and the window (`swap_window`) where banks RAM4-7 are paged in, Gate Array configurations `0xC4-0xC7` |
@@ -501,6 +501,43 @@ bank `codeset_valid_banks[N]`); each populated bank is the disc file
 by `dataset_activate()`; codesets are paged in and called in place at
 `0x4000`.
 
+### BTile cells shared by the datasets (#516)
+
+Each dataset stores the cells of the BTiles of its screens, so a cell that
+several datasets use is in the banks several times. Optionally, datagen
+stores those cells once, in a block in low RAM that is never paged out nor
+overwritten, and the BTiles of every dataset point to it. Drawing takes the
+same time. In a game of 56 screens in 8 datasets a block of 2,048 bytes took
+the datasets from 53,397 to 42,694 bytes (compressed, with the screens
+regrouped too).
+
+It is off by default. To have it, set in `memory_map.cpc-banked` of
+`etc/rage1-config.yml` the size of the block, and move the dataset buffer up
+to leave room for it:
+
+```
+    banked_dataset_base:        0x0900
+    shared_btile_cells_base:    0x0100
+    shared_btile_cells_size:    2048
+```
+
+- Only cells of two or more datasets go to the block (the BTiles of the home
+  dataset do not count), those of the most datasets first, until the size is
+  reached: 256 cells in 2,048 bytes in `CPC_MODE` `1_MONO` and `2`, 128 in `1`
+  and `1_IMASK`, 64 in `0` and `0_IMASK`. The build prints how much of it is
+  used (`shared BTile cells:`): the rest can go back to the buffer.
+- The largest dataset must fit in what is left of the buffer; it gets
+  smaller too, by its cells in the block.
+- The block is `build/generated/shared_btile_cells.bin`. It travels in
+  `GAME`, not packed (in that game packing it would have saved 291 bytes), and
+  copying it is the last thing the boot stage does, over its own code. It
+  takes no bank memory and no program memory, but `GAME` with it must still
+  end at or below `crt_org_code`, and the SUBs may not be loaded over it: the
+  checks of `boot` (above) count it.
+- The build stops if the block starts below `0x0100` or `stack_top`, starts
+  above `boot_org`, or ends above `banked_dataset_base`.
+- It is for the CPC 6128 only: on ZX 128 low memory is the ROM.
+
 ### Reading `make mem`
 
 After a CPC 6128 build, `make mem` runs `tools/mem-summary-cpc6128.sh`
@@ -564,7 +601,8 @@ BANK 5
   (uncompressed); `max. allowed` is the room up to the next row above the
   buffer, the most the `datasets` step accepts. `stack` is the `stack_size`
   bytes below `REGISTER_SP`; `jspdata` is JSP's tables, from `_jsp_btt`
-  (`JSP_CPC_DATA_START`) up to the window.
+  (`JSP_CPC_DATA_START`) up to the window. A game with the block of shared
+  BTile cells (above) has it as `sharedcells`.
 - Each bank of `banking.cpc-banked` (4-7) lists what banktool put in it: the
   banked code in bank 4, the codesets and the datasets (their size in the
   bank, compressed, and uncompressed); `USED` is the size of its bank file,
