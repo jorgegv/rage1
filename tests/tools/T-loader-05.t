@@ -3,7 +3,7 @@
 # cpc-banked (doc/testing/TEST-PLAN.md §5.3, #422).
 # The boot stage (engine/loader-cpc-banked/boot.asm) loads the SUBs with
 # AMSDOS after the bank files, switches the firmware off and runs them, as
-# the ZX 128 loader does, before it moves the program up.  For a game with
+# the ZX 128 loader does, before it unpacks the program (#515).  For a game with
 # SUBs loadertool writes <out>/boot_subs.inc, the boot stage's SUB code
 # (boot_load_subs: open, direct read and close of SUB<n>.BIN at each
 # LOAD_ADDRESS, n its order in GAME_CONFIG; boot_run_subs: each SUB run in
@@ -17,13 +17,24 @@
 #     nothing loaded over AMSDOS's RAM, load_limit (0xA6FC) to 0xBFFF (but a
 #     SUB may run there); SUBs overlapping each other as on ZX; COMPRESS=1
 #     and ORG_ADDRESS other than LOAD_ADDRESS accepted;
-#   - -c <boot.bin> (with main.bin in the working directory), after the
-#     boot stage is assembled: nothing loaded over GAME (boot_org to
-#     boot_org + boot.bin size), nothing decompressed or run unswapped over
-#     it, a swapped SUB may run over the payload (the last main.bin-size
-#     bytes of GAME) but not over the boot stage's code.
+#   - -c <boot.bin> (with main.bin.zx0, the packed program, in the input
+#     directory), after the boot stage is assembled: nothing loaded over GAME
+#     (boot_org to boot_org + boot.bin size), nothing decompressed or run
+#     unswapped over it, a swapped SUB may run over the payload (the last
+#     main.bin.zx0-size bytes of GAME) but not over the boot stage's code.
 # The generated code also assembles with the real boot.asm (z88dk-z80asm,
 # SKIP if absent), and Makefile-cpc-banked runs the -c check.
+#
+# The boot stage itself (#515; SKIP without z88dk):
+#   - run in z88dk-ticks from the firmware's stack, 0xC000, inside the RAM
+#     the program is unpacked to: the program is at 0x8000, byte for byte,
+#     the screen 0x4000-0x7FFF is clear and 0x0038 has ei; ret;
+#   - Makefile-cpc-banked's boot target takes a GAME that ends at 0x8000,
+#     where it unpacks the program, and refuses one byte more; a packer that
+#     fails leaves no main.bin.zx0;
+#   - it makes the same checks, and the -c one, on boot_nr.bin, the boot stage
+#     of the tape and of a loading screen, the longer one with WAIT_ANY_KEY,
+#     and prints the end of the longer one.
 
 use strict;
 use warnings;
@@ -31,6 +42,8 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use Test::More;
 use File::Copy qw( copy );
+use File::Path qw( make_path );
+use File::Temp qw( tempdir );
 use BankTest qw( $ROOT make_loader_tree run_tool slurp write_file );
 
 sub tree {
@@ -65,12 +78,14 @@ sub accepted {
     ok( defined $res->{'boot_subs.inc'}, "$name: boot_subs.inc written" );
 }
 
-# -c: GAME of $boot bytes, its last $main bytes the payload
+# -c: GAME of $boot bytes, its last $main bytes the payload.  main.bin, in
+# the working directory as in a build, is bigger: it must not count
 sub layout {
     my ( $boot, $main, @subs ) = @_;
     my $dir = tree( @subs );
     write_file( "$dir/boot.bin", 'b' x $boot );
-    write_file( "$dir/main.bin", 'm' x $main );
+    write_file( "$dir/build/generated/main.bin.zx0", 'm' x $main );
+    write_file( "$dir/main.bin", 'm' x ( 2 * $main ) );
     return run_tool( cwd => $dir,
         cmd => [ $^X, "$ROOT/tools/loadertool.pl", '--platform', 'cpc-banked',
             '-i', 'build/generated', '-c', 'boot.bin' ] );
@@ -171,7 +186,7 @@ my @three = (
             'di', 'call 0x6010', @$restore,
         ], 'three SUBs: run in GAME_CONFIG order: b swapped in and back, a decompressed, c in place at its RUN_ADDRESS; interrupts disabled, gate array restored after each' );
     is( scalar( () = $inc =~ /^memswap:/mg ), 1, 'three SUBs: one memswap routine' );
-    is( scalar( () = $inc =~ /^dzx0_standard:/mg ), 1, 'three SUBs: one dzx0_standard routine' );
+    unlike( $inc, qr/^dzx0_standard:/m, 'three SUBs: no dzx0_standard routine: boot.asm has it (#515)' );
     unlike( $inc, qr/\bei\b/, 'three SUBs: no ei' );
 
     # assembled with the real boot stage
@@ -180,10 +195,10 @@ my @three = (
         skip( 'z88dk-z80asm not on PATH', 2 ) unless $z80asm;
         my $dir = tree( @three );
         my $g = gen( $dir );
-        write_file( "$dir/main.bin", 'm' x 0x100 );
+        write_file( "$dir/build/generated/main.bin.zx0", 'm' x 0x100 );
         write_file( "$dir/build/generated/boot_banks.inc", "boot_banks:\n\tdefb\t4\n\tdefc\tBOOT_NUM_BANKS = 1\n" );
         copy( "$ROOT/engine/loader-cpc-banked/boot.asm", "$dir/boot.asm" ) or die "copy: $!";
-        my @asm = ( 'z88dk-z80asm', '-b', '-DBOOT_ORG=0x0200', '-DMAIN_ORG=0x8000', '-Ibuild/generated' );
+        my @asm = ( 'z88dk-z80asm', '-b', '-DBOOT_ORG=0x0200', '-DMAIN_ORG=0x8000', '-Ibuild/generated', "-I$ROOT" );
         my $with = run_tool( cwd => $dir, cmd => [ @asm, '-DBOOT_SUBS', '-Ibuild/generated/asmloader', '-o=with.bin', 'boot.asm' ] );
         is( $with->{'status'}, 0, 'three SUBs: boot.asm with BOOT_SUBS assembles' ) or diag( $with->{'out'} . $with->{'err'} );
         my $without = run_tool( cwd => $dir, cmd => [ @asm, '-o=without.bin', 'boot.asm' ] );
@@ -238,9 +253,110 @@ layout_accepted( 'compressed SUB decompressed right after GAME', { name => 'a', 
     like( $res->{'err'}, qr/usage/, '-c without -i: the usage message' );
 }
 
+# the boot stage run, and the boot target of Makefile-cpc-banked (#515)
+SKIP: {
+    my %has = map { my $t = $_; $t => scalar( grep { -x "$_/$t" } split( /:/, $ENV{'PATH'} // '' ) ) } qw( z88dk-z80asm z88dk-zx0 z88dk-ticks z88dk-appmake );
+    my @missing = grep { !$has{ $_ } } sort keys %has;
+    skip( "@missing not on PATH", 21 ) if @missing;
+
+    # a program of 0x6000 bytes, up to 0xDFFF, over the firmware's stack
+    my $dir = make_loader_tree( target => 48, main => 1, subs => [] );
+    my $prog = join( '', map { pack( 'v', ( $_ * 40503 ) & 0xFFF0 ) } 1 .. 0x3000 );
+    write_file( "$dir/main.bin", $prog );
+    my $res = run_tool( cwd => $dir, cmd => [ 'z88dk-zx0', '-f', 'main.bin', 'build/generated/main.bin.zx0' ] );
+    is( $res->{'status'}, 0, 'boot stage: the program packed' ) or diag( $res->{'err'} );
+    write_file( "$dir/build/generated/boot_banks.inc", "boot_banks:\n\tdefc\tBOOT_NUM_BANKS = 0\n" );
+    # -DBOOT_NO_RESTART: the only firmware call without banks is CAS NOISY
+    $res = run_tool( cwd => $dir, cmd => [ 'z88dk-z80asm', '-b', '-DBOOT_NO_RESTART', '-DBOOT_ORG=0x0200', '-DMAIN_ORG=0x8000',
+        '-Ibuild/generated', "-I$ROOT", '-o=boot.bin', "$ROOT/engine/loader-cpc-banked/boot.asm" ] );
+    is( $res->{'status'}, 0, 'boot stage: assembles' ) or diag( $res->{'out'} . $res->{'err'} );
+    my $ram = "\0" x 0x10000;
+    substr( $ram, 0, 6 ) = pack( 'CvCv', 0x31, 0xC000, 0xC3, 0x0200 );	# ld sp,0xC000; jp 0x0200
+    substr( $ram, 0x4000, 0x4000 ) = 's' x 0x4000;
+    my $boot = slurp( "$dir/boot.bin" );
+    substr( $ram, 0x0200, length( $boot ) ) = $boot;
+    substr( $ram, 0xBC6B, 1 ) = "\xC9";					# CAS NOISY: ret
+    write_file( "$dir/ram.in", $ram );
+    $res = run_tool( cwd => $dir, timeout => 60, cmd => [ 'z88dk-ticks', '-pc', '0', '-end', '8000', '-counter', '40000000', '-output', 'ram.out', 'ram.in' ] );
+    $ram = -f "$dir/ram.out" ? slurp( "$dir/ram.out" ) : '';
+    # it prints the T-states it ran: all 40000000 if it never got to 0x8000
+    my ( $ticks ) = $res->{'out'} =~ /^(\d+)$/m;
+    ok( defined $ticks && $ticks < 40000000, 'boot stage: jumps to 0x8000' ) or diag( $res->{'out'} . $res->{'err'} );
+    ok( substr( $ram, 0x8000, length( $prog ) ) eq $prog, 'boot stage: the program is unpacked at 0x8000, whole' );
+    ok( substr( $ram, 0x4000, 0x4000 ) eq "\0" x 0x4000, 'boot stage: the screen is clear' );
+    is( unpack( 'H*', substr( $ram, 0x0038, 2 ) ), 'fbc9', 'boot stage: ei; ret at 0x0038' );
+
+    # make boot, as in a build
+    my $mk = tempdir( 'loader05-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    symlink( "$ROOT/$_", "$mk/$_" ) or die "symlink $_: $!" for qw( Makefile-cpc-banked Makefile.common etc external engine tools );
+    my $features = "#define BUILD_FEATURE_CPC_MODE_1_MONO\n#define BUILD_FEATURE_GFX_BACKEND_JSP\n";
+    write_file( "$mk/build/generated/features.h", $features );
+    write_file( "$mk/main.bin", 'm' x 0x100 );
+    my $make = sub {
+        local %ENV = %ENV;
+        delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL ) };
+        return run_tool( cwd => $mk, env => { LANG => 'C' }, cmd => [ 'make', '-f', 'Makefile-cpc-banked', @_ ] );
+    };
+    my $game = sub {
+        write_file( "$mk/build/generated/main.bin.zx0", 'z' x $_[0] );
+        return $make->( 'boot' );
+    };
+    $res = $game->( 1 );
+    is( $res->{'status'}, 0, 'make boot: a small GAME' ) or diag( $res->{'out'} . $res->{'err'} );
+    my $max = 0x8000 - 0x0200 - ( -s "$mk/build/generated/boot.bin" ) + 1;
+    $res = $game->( $max );
+    is( $res->{'status'}, 0, 'make boot: a GAME that ends at 0x7FFF' ) or diag( $res->{'out'} . $res->{'err'} );
+    like( $res->{'out'}, qr/^  GAME: \$0200-\$7FFF \(the program: 256 bytes, $max packed\)$/m, 'make boot: its size report' );
+    $res = $game->( $max + 1 );
+    isnt( $res->{'status'}, 0, 'make boot: a GAME one byte longer: refused' );
+    like( $res->{'out'}, qr/\*\* ERROR: build\/generated\/boot\.bin, [^\n]* ends at \$8001, past crt_org_code \$8000/, 'make boot: the message' );
+
+    make_path( "$mk/build/generated/asmloader" );
+    # the boot target with a SUB at the given address
+    my $with_sub = sub {
+        my $addr = sprintf( '0x%04X', $_[0] );
+        write_file( "$mk/build/game_data/game_config/Game.gdata",
+            "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t48\n\tSINGLE_USE_BLOB\tNAME=late LOAD_ADDRESS=$addr\nEND_GAME_CONFIG\n" );
+        write_file( "$mk/build/generated/sub_late.bin", 's' x 0x10 );
+        my $g = gen( $mk );
+        $g->{'status'} == 0 or die "loadertool: $g->{'err'}";
+        return $game->( 0x100 );
+    };
+    # where each boot stage ends
+    my $end_of = sub { return 0x0200 + ( -s "$mk/build/generated/$_[0]" ); };
+
+    $res = $with_sub->( 0x7000 );
+    is( $res->{'status'}, 0, 'make boot: a SUB far from GAME' ) or diag( $res->{'out'} . $res->{'err'} );
+    $res = $with_sub->( $end_of->( 'boot.bin' ) - 1 );
+    ok( $res->{'status'} != 0 && $res->{'err'} =~ /'late'/, 'make boot: a SUB on the last byte of boot.bin: refused' );
+    unlink( "$mk/build/game_data/game_config/Game.gdata" );
+
+    # WAIT_ANY_KEY: boot_nr.bin is the longer one
+    write_file( "$mk/build/generated/features.h", "$features#define BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY\n" );
+    $res = $game->( $max );
+    isnt( $res->{'status'}, 0, 'make boot, WAIT_ANY_KEY: boot_nr.bin past 0x8000: refused' );
+    is( $end_of->( 'boot.bin' ), 0x8000, 'make boot, WAIT_ANY_KEY: with boot.bin inside' );
+    like( $res->{'out'}, qr/\*\* ERROR: build\/generated\/boot_nr\.bin, [^\n]* past crt_org_code \$8000/, 'make boot, WAIT_ANY_KEY: the message' );
+    $res = $with_sub->( 0x7000 );
+    my $nr_end = $end_of->( 'boot_nr.bin' );
+    cmp_ok( $nr_end, '>', $end_of->( 'boot.bin' ), 'make boot, WAIT_ANY_KEY: boot_nr.bin is the longer one' );
+    like( $res->{'out'}, qr/^  GAME: \$0200-\$@{[ sprintf( '%04X', $nr_end - 1 ) ]} /m, 'make boot, WAIT_ANY_KEY: the end it prints is that of boot_nr.bin' );
+    $res = $with_sub->( $nr_end - 1 );
+    ok( $res->{'status'} != 0 && $res->{'err'} =~ /'late'/, 'make boot, WAIT_ANY_KEY: a SUB on the last byte of boot_nr.bin: refused' )
+        or diag( $res->{'out'} . $res->{'err'} );
+    $res = $with_sub->( $nr_end );
+    is( $res->{'status'}, 0, 'make boot, WAIT_ANY_KEY: a SUB right after boot_nr.bin' ) or diag( $res->{'out'} . $res->{'err'} );
+
+    unlink( "$mk/build/generated/main.bin.zx0" );
+    write_file( "$mk/zx0", "#!/bin/sh\necho half > \"\$3\"\nexit 1\n" );
+    chmod( 0755, "$mk/zx0" );
+    $res = $make->( '-o', 'main.bin', 'ZX0=./zx0', 'build/generated/main.bin.zx0' );
+    ok( $res->{'status'} != 0 && !-e "$mk/build/generated/main.bin.zx0", 'a packer that fails: error, no main.bin.zx0' );
+}
+
 # the build runs the check after assembling the boot stage, with the SUB code
 like( slurp( "$ROOT/Makefile-cpc-banked" ),
-    qr/^\tz88dk-z80asm [^\n]*\$\(if \$\(SUB_BINS\),-DBOOT_SUBS -I\$\(GENERATED_DIR_ASMLOADER\)\)[^\n]*\$\(BOOT_SRC\)\n(?:\t.*\n)*?\t\t\.\/tools\/loadertool\.pl --platform=cpc-banked -i \$\(GENERATED_DIR\) -c \$\(BOOT_BIN\) \|\| exit 1;/m,
+    qr/^\tz88dk-z80asm [^\n]*\$\(if \$\(SUB_BINS\),-DBOOT_SUBS -I\$\(GENERATED_DIR_ASMLOADER\)\)[^\n]*\$\(BOOT_SRC\)\n(?:\t.*\n)*?\t\t\t\.\/tools\/loadertool\.pl --platform=cpc-banked -i \$\(GENERATED_DIR\) -c \$\$b \|\| exit 1;/m,
     'Makefile-cpc-banked: boot assembles the SUB code and runs loadertool -c on the boot stage' );
 
 done_testing();

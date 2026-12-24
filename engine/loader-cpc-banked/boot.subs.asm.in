@@ -13,10 +13,11 @@ boot_load_subs:
 
 ;; Run every SUB in GAME_CONFIG order, with the firmware off and interrupts
 ;; disabled, on the boot stage's stack, as the ZX 128 loader does: swapped
-;; to its ORG_ADDRESS and back, or decompressed there; after each, the gate
+;; to its ORG_ADDRESS and back, or decompressed there (dzx0_standard, in
+;; boot.asm); after each, the gate
 ;; array is given back mode 1 with both ROMs off, and the base RAM
 boot_run_subs:
 @@SUB_RUN_BLOCK@@    ret
 
-@@MEMSWAP_FUNCTION@@@@DECOMPRESS_FUNCTION@@;; the SUB files on the disc
+@@MEMSWAP_FUNCTION@@;; the SUB files on the disc
 @@SUB_FILE_NAMES@@

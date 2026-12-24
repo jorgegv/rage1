@@ -418,13 +418,14 @@ checks it
 IM 1 jump at `0x0038` can crash before a tick sees it.
 
 Boot (`engine/loader-cpc-banked/boot.asm`): the disc file `GAME` is the boot
-stage with the program as its payload. AMSDOS loads it at `boot_org`
-(`0x0200`; it must end below `load_limit`, `0xA6FC`, as on cpc-flat) and runs
-it with the firmware on. It loads each bank file `GAME.B<n>` (an AMSDOS
-file, load address `0x4000`) straight into RAM bank n, paged in at the
+stage with the program, ZX0-packed (`build/generated/main.bin.zx0`, #515), as
+its payload. AMSDOS loads it at `boot_org` (`0x0200`; it must end at or below
+`0x8000`, where the program goes) and runs it with the firmware on. It loads
+each bank file `GAME.B<n>` (an AMSDOS file, load address `0x4000`) straight into RAM bank n, paged in at the
 window while the firmware reads it; then it switches the interrupts, the
-firmware and both ROMs off, moves the program up to `0x8000` (it cannot be
-loaded there: AMSDOS's RAM is at `0xA700-0xBFFF`), clears the screen and
+firmware and both ROMs off, puts its stack below `boot_org`, unpacks the
+program to `0x8000` (it cannot be loaded there: AMSDOS's RAM is at
+`0xA700-0xBFFF`), clears the screen and
 moves it to `0x4000`, and jumps to the program's startup,
 `crt0-cpc-banked.asm`, which uses no firmware. Nothing is loaded after
 boot. The tape (`game.cdt`, #380) has the same files, with `GAME`
@@ -437,11 +438,16 @@ screen stage, at `loadscreen_org` (`0x0040`, it must end at or below
 file `MAIN`, built with `BOOT_NO_RESTART` (the firmware restart would
 clear the screen), at `boot_org`. With `WAIT_ANY_KEY` (#436) that boot
 stage is built with `BOOT_WAIT_KEY`: it waits for a key after the bank and
-SUB files, with the firmware still on. The program moved up overwrites the
+SUB files, with the firmware still on. The unpacked program overwrites the
 loading screen once everything is loaded. A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
 also loads the SUB files after the bank files, and runs the SUBs after it
-switches the firmware off, before it moves the program up, on a stack that
-grows down from `boot_org`.
+switches the firmware off, before it unpacks the program. The build prints
+where `GAME` ends (the longer of the two boot stages, with and without the
+firmware restart), and the program's size, raw and packed. The program is
+always packed (#515), as it saves boot time too: in Caprice32 a program of
+31,146 bytes (17,097 packed) starts about 0.8 s earlier from disc, although
+unpacking it takes 0.6 s, and one of 17,490 bytes (8,886) about 0.4 s; their
+tapes are 93 s and 55 s shorter. Packing 31 KB takes about 30 s of each build.
 
 Checks (`tools/check-cpc-banked-map.sh`, every build): the program starts at
 `crt_org_code` and ends by `0xFFFF`; every address symbol of `main.map` is
@@ -453,7 +459,9 @@ the buffer and the window. The build then prints the use of
 `0x0040-0x3FFF`: the stack, the dataset buffer (the largest dataset), the
 free bytes and JSP's tables. A dataset may not be bigger than the room from
 `banked_dataset_base` up to the start of JSP's tables (the `datasets` step
-fails). `boot` fails if `GAME` reaches `load_limit`.
+fails). `boot` fails if `GAME`, or the boot stage of the tape or
+of a loading screen, ends above `crt_org_code`: it would unpack the program
+over itself.
 
 The lower ROM, when paged in, hides `0x0000-0x3FFF`, the stack included: the
 engine pages it in only to copy the font (`gfx_jsp.c`), without touching the

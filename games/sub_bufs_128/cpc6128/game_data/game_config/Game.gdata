@@ -29,8 +29,8 @@ BEGIN_GAME_CONFIG
 
 	// Single Use Blob definitions - Attention! order matters!  On the CPC
 	// 6128 the boot stage loads them all after the bank files, switches the
-	// firmware off and runs them in this order, before it moves the program
-	// up to 0x8000 (doc/SINGLE-USE-BLOBS.md, #422): as on ZX 128, a SUB may
+	// firmware off and runs them in this order, before it unpacks the program
+	// to 0x8000 (doc/SINGLE-USE-BLOBS.md, #422): as on ZX 128, a SUB may
 	// be swapped (ORG_ADDRESS other than LOAD_ADDRESS) or compressed
 	// (COMPRESS=1).  Each one's game_src/sub_<name>/Makefile has its
 	// ORG_ADDRESS (ORG)

@@ -188,10 +188,11 @@ memory_map:
   ##                  may be linked there (the build checks it)
   ##   0x8000-0xFFFF  the program from crt_org_code: code, data, bss
   ## The disc file GAME is the boot stage (engine/loader-cpc-banked/boot.asm)
-  ## with the program as its payload: AMSDOS loads it at boot_org and it must
-  ## end below load_limit (AMSDOS's own RAM, as on cpc-flat); the boot stage
-  ## loads the bank files, switches the firmware off and moves the program
-  ## to crt_org_code.
+  ## with the program, ZX0-packed, as its payload: AMSDOS loads it at boot_org
+  ## and it must end at or below crt_org_code (the build checks it); the boot
+  ## stage loads the bank files, switches the firmware off and unpacks the
+  ## program to crt_org_code (#515).  The SUBs must be loaded below load_limit
+  ## (AMSDOS's own RAM, as on cpc-flat) or from 0xC000.
   cpc-banked:
     crt_org_code:               0x8000
     ## the stack: stack_size bytes down from stack_top, at most down to

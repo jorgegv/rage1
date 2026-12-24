@@ -9,6 +9,9 @@
 - Vortex2 songs sound on the CPC as on the ZX: tone slides, vibrato, sample
   tone offsets, noise and hardware envelopes are now scaled to the CPC's 1 MHz
   AY, as the notes already were (#513).
+- CPC 6128: the program is ZX0-packed in `GAME` (and in the `MAIN` of a game
+  with a loading screen) and the boot stage unpacks it.  The disc and the
+  tape load less, and the SUBs have more room while they load (#515).
 
 ## 0.7.0 (2026-12-23)
 

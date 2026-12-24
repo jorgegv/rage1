@@ -14,7 +14,7 @@
 ;; The program (code, data, bss) runs at CRT_ORG_CODE (0x8000) up to 0xFFFF.
 ;; It is not loaded there by AMSDOS: the boot stage
 ;; (engine/loader-cpc-banked/boot.asm) loads the bank files, switches the
-;; firmware and both ROMs off, moves the program into place, puts the screen
+;; firmware and both ROMs off, unpacks the program into place, puts the screen
 ;; at 0x4000 and an `ei; ret` at 0x0038, and jumps here.  So there is no
 ;; firmware to call or give back: no z88dk firmware prologue, no exx set
 ;; juggling, no interposer, no return to BASIC.  init_interrupts() installs

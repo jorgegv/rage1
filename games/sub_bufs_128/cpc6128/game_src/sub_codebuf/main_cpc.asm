@@ -1,6 +1,6 @@
 ;; The SUB codebuf of sub_bufs_128 on the CPC 6128 (#422): loaded
 ;; compressed at 0xA000 and decompressed to 0x8000 to run (COMPRESS=1),
-;; where the boot stage moves the program afterwards.
+;; where the boot stage unpacks the program afterwards.
 ;; The boot stage (engine/loader-cpc-banked/boot.asm) runs it with the
 ;; firmware and both ROMs off, interrupts disabled, mode 1 and RAM
 ;; configuration 0xC0, after the SUBs before it in GAME_CONFIG.  It shows
