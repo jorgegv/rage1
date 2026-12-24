@@ -368,8 +368,8 @@ $(MAIN_ZX0): $(MAIN_BIN)
 ## program, and so must the boot stage without the firmware restart (the
 ## GAME of the tape, the MAIN of a loading screen).  A game with SUBs (#422):
 ## the boot stage gets their code (-DBOOT_SUBS), loadertool -c checks them
-## against it, and each SUB file gets an AMSDOS header (load at its
-## LOAD_ADDRESS), as $(CPC_SUB_DISC_DIR)/SUB<n>.BIN.
+## against both boot stages, and each SUB file gets an AMSDOS header (load at
+## its LOAD_ADDRESS), as $(CPC_SUB_DISC_DIR)/SUB<n>.BIN.
 ##
 boot:
 	echo "Assembling the boot stage (org $(MM_BOOT_ORG); banks: $$(ls $(GENERATED_DIR)/bank_*.bin 2>/dev/null | sed 's/.*bank_//;s/\.bin//' | tr '\n' ' '))..."
@@ -379,12 +379,13 @@ boot:
 	z88dk-z80asm -b -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_BIN) $(BOOT_SRC)
 	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_BIN) -o $(BOOT_FILE)
 	z88dk-z80asm -b -DBOOT_NO_RESTART $(BOOT_NR_WAIT) $(BOOT_NR_MODE) -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_NR_BIN) $(BOOT_SRC)
-	for b in $(BOOT_BIN) $(BOOT_NR_BIN); do \
+	last=0; for b in $(BOOT_BIN) $(BOOT_NR_BIN); do \
 		end=$$(( $(MM_BOOT_ORG) + $$(stat -c%s $$b) )); \
+		if [ $$end -gt $$last ]; then last=$$end; fi; \
 		if [ $$end -gt $$(( $(MM_CRT_ORG_CODE) )) ]; then \
 			printf '** ERROR: %s, the boot stage and the packed program, ends at $$%04X, past crt_org_code $$%04X, where it unpacks the program\n' $$b $$end $$(( $(MM_CRT_ORG_CODE) )); exit 1; fi; \
-	done
-	printf '  GAME: $$%04X-$$%04X (the program: %d bytes, %d packed)\n' $$(( $(MM_BOOT_ORG) )) $$(( $(MM_BOOT_ORG) + $$(stat -c%s $(BOOT_BIN)) - 1 )) $$(stat -c%s $(MAIN_BIN)) $$(stat -c%s $(MAIN_ZX0))
+	done; \
+	printf '  GAME: $$%04X-$$%04X (the program: %d bytes, %d packed)\n' $$(( $(MM_BOOT_ORG) )) $$(( last - 1 )) $$(stat -c%s $(MAIN_BIN)) $$(stat -c%s $(MAIN_ZX0))
 	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_NR_BIN) -o $(BOOT_NR_FILE)
 	for b in $(GENERATED_DIR)/bank_*.bin; do \
 		[ -e "$$b" ] || continue; \
@@ -393,7 +394,9 @@ boot:
 		echo "  $(BOOT_FILE).B$$n: $$(stat -c%s $$b) bytes"; \
 	done
 	if [ -n "$(SUB_BINS)" ]; then \
-		./tools/loadertool.pl --platform=cpc-banked -i $(GENERATED_DIR) -c $(BOOT_BIN) || exit 1; \
+		for b in $(BOOT_BIN) $(BOOT_NR_BIN); do \
+			./tools/loadertool.pl --platform=cpc-banked -i $(GENERATED_DIR) -c $$b || exit 1; \
+		done; \
 		rm -rf $(CPC_SUB_DISC_DIR) && mkdir -p $(CPC_SUB_DISC_DIR) || exit 1; \
 		while read name org file bin; do \
 			$(APPMAKE) --org $$org -b $(GENERATED_DIR)/$$bin -o $(CPC_SUB_DISC_DIR)/$$file || exit 1; \

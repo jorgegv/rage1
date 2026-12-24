@@ -442,11 +442,12 @@ SUB files, with the firmware still on. The unpacked program overwrites the
 loading screen once everything is loaded. A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
 also loads the SUB files after the bank files, and runs the SUBs after it
 switches the firmware off, before it unpacks the program. The build prints
-where `GAME` ends, and the program's size, raw and packed. The program is
+where `GAME` ends (the longer of the two boot stages, with and without the
+firmware restart), and the program's size, raw and packed. The program is
 always packed (#515), as it saves boot time too: in Caprice32 a program of
 31,146 bytes (17,097 packed) starts about 0.8 s earlier from disc, although
 unpacking it takes 0.6 s, and one of 17,490 bytes (8,886) about 0.4 s; their
-tapes are 93 s and 55 s shorter.
+tapes are 93 s and 55 s shorter. Packing 31 KB takes about 30 s of each build.
 
 Checks (`tools/check-cpc-banked-map.sh`, every build): the program starts at
 `crt_org_code` and ends by `0xFFFF`; every address symbol of `main.map` is

@@ -31,7 +31,10 @@
 #     the screen 0x4000-0x7FFF is clear and 0x0038 has ei; ret;
 #   - Makefile-cpc-banked's boot target takes a GAME that ends at 0x8000,
 #     where it unpacks the program, and refuses one byte more; a packer that
-#     fails leaves no main.bin.zx0.
+#     fails leaves no main.bin.zx0;
+#   - it makes the same checks, and the -c one, on boot_nr.bin, the boot stage
+#     of the tape and of a loading screen, the longer one with WAIT_ANY_KEY,
+#     and prints the end of the longer one.
 
 use strict;
 use warnings;
@@ -39,6 +42,7 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use Test::More;
 use File::Copy qw( copy );
+use File::Path qw( make_path );
 use File::Temp qw( tempdir );
 use BankTest qw( $ROOT make_loader_tree run_tool slurp write_file );
 
@@ -253,7 +257,7 @@ layout_accepted( 'compressed SUB decompressed right after GAME', { name => 'a', 
 SKIP: {
     my %has = map { my $t = $_; $t => scalar( grep { -x "$_/$t" } split( /:/, $ENV{'PATH'} // '' ) ) } qw( z88dk-z80asm z88dk-zx0 z88dk-ticks z88dk-appmake );
     my @missing = grep { !$has{ $_ } } sort keys %has;
-    skip( "@missing not on PATH", 12 ) if @missing;
+    skip( "@missing not on PATH", 21 ) if @missing;
 
     # a program of 0x6000 bytes, up to 0xDFFF, over the firmware's stack
     my $dir = make_loader_tree( target => 48, main => 1, subs => [] );
@@ -285,7 +289,8 @@ SKIP: {
     # make boot, as in a build
     my $mk = tempdir( 'loader05-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     symlink( "$ROOT/$_", "$mk/$_" ) or die "symlink $_: $!" for qw( Makefile-cpc-banked Makefile.common etc external engine tools );
-    write_file( "$mk/build/generated/features.h", "#define BUILD_FEATURE_CPC_MODE_1_MONO\n#define BUILD_FEATURE_GFX_BACKEND_JSP\n" );
+    my $features = "#define BUILD_FEATURE_CPC_MODE_1_MONO\n#define BUILD_FEATURE_GFX_BACKEND_JSP\n";
+    write_file( "$mk/build/generated/features.h", $features );
     write_file( "$mk/main.bin", 'm' x 0x100 );
     my $make = sub {
         local %ENV = %ENV;
@@ -306,6 +311,42 @@ SKIP: {
     isnt( $res->{'status'}, 0, 'make boot: a GAME one byte longer: refused' );
     like( $res->{'out'}, qr/\*\* ERROR: build\/generated\/boot\.bin, [^\n]* ends at \$8001, past crt_org_code \$8000/, 'make boot: the message' );
 
+    make_path( "$mk/build/generated/asmloader" );
+    # the boot target with a SUB at the given address
+    my $with_sub = sub {
+        my $addr = sprintf( '0x%04X', $_[0] );
+        write_file( "$mk/build/game_data/game_config/Game.gdata",
+            "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t48\n\tSINGLE_USE_BLOB\tNAME=late LOAD_ADDRESS=$addr\nEND_GAME_CONFIG\n" );
+        write_file( "$mk/build/generated/sub_late.bin", 's' x 0x10 );
+        my $g = gen( $mk );
+        $g->{'status'} == 0 or die "loadertool: $g->{'err'}";
+        return $game->( 0x100 );
+    };
+    # where each boot stage ends
+    my $end_of = sub { return 0x0200 + ( -s "$mk/build/generated/$_[0]" ); };
+
+    $res = $with_sub->( 0x7000 );
+    is( $res->{'status'}, 0, 'make boot: a SUB far from GAME' ) or diag( $res->{'out'} . $res->{'err'} );
+    $res = $with_sub->( $end_of->( 'boot.bin' ) - 1 );
+    ok( $res->{'status'} != 0 && $res->{'err'} =~ /'late'/, 'make boot: a SUB on the last byte of boot.bin: refused' );
+    unlink( "$mk/build/game_data/game_config/Game.gdata" );
+
+    # WAIT_ANY_KEY: boot_nr.bin is the longer one
+    write_file( "$mk/build/generated/features.h", "$features#define BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY\n" );
+    $res = $game->( $max );
+    isnt( $res->{'status'}, 0, 'make boot, WAIT_ANY_KEY: boot_nr.bin past 0x8000: refused' );
+    is( $end_of->( 'boot.bin' ), 0x8000, 'make boot, WAIT_ANY_KEY: with boot.bin inside' );
+    like( $res->{'out'}, qr/\*\* ERROR: build\/generated\/boot_nr\.bin, [^\n]* past crt_org_code \$8000/, 'make boot, WAIT_ANY_KEY: the message' );
+    $res = $with_sub->( 0x7000 );
+    my $nr_end = $end_of->( 'boot_nr.bin' );
+    cmp_ok( $nr_end, '>', $end_of->( 'boot.bin' ), 'make boot, WAIT_ANY_KEY: boot_nr.bin is the longer one' );
+    like( $res->{'out'}, qr/^  GAME: \$0200-\$@{[ sprintf( '%04X', $nr_end - 1 ) ]} /m, 'make boot, WAIT_ANY_KEY: the end it prints is that of boot_nr.bin' );
+    $res = $with_sub->( $nr_end - 1 );
+    ok( $res->{'status'} != 0 && $res->{'err'} =~ /'late'/, 'make boot, WAIT_ANY_KEY: a SUB on the last byte of boot_nr.bin: refused' )
+        or diag( $res->{'out'} . $res->{'err'} );
+    $res = $with_sub->( $nr_end );
+    is( $res->{'status'}, 0, 'make boot, WAIT_ANY_KEY: a SUB right after boot_nr.bin' ) or diag( $res->{'out'} . $res->{'err'} );
+
     unlink( "$mk/build/generated/main.bin.zx0" );
     write_file( "$mk/zx0", "#!/bin/sh\necho half > \"\$3\"\nexit 1\n" );
     chmod( 0755, "$mk/zx0" );
@@ -315,7 +356,7 @@ SKIP: {
 
 # the build runs the check after assembling the boot stage, with the SUB code
 like( slurp( "$ROOT/Makefile-cpc-banked" ),
-    qr/^\tz88dk-z80asm [^\n]*\$\(if \$\(SUB_BINS\),-DBOOT_SUBS -I\$\(GENERATED_DIR_ASMLOADER\)\)[^\n]*\$\(BOOT_SRC\)\n(?:\t.*\n)*?\t\t\.\/tools\/loadertool\.pl --platform=cpc-banked -i \$\(GENERATED_DIR\) -c \$\(BOOT_BIN\) \|\| exit 1;/m,
+    qr/^\tz88dk-z80asm [^\n]*\$\(if \$\(SUB_BINS\),-DBOOT_SUBS -I\$\(GENERATED_DIR_ASMLOADER\)\)[^\n]*\$\(BOOT_SRC\)\n(?:\t.*\n)*?\t\t\t\.\/tools\/loadertool\.pl --platform=cpc-banked -i \$\(GENERATED_DIR\) -c \$\$b \|\| exit 1;/m,
     'Makefile-cpc-banked: boot assembles the SUB code and runs loadertool -c on the boot stage' );
 
 done_testing();
