@@ -82,6 +82,10 @@ void enemy_animate_and_move( uint8_t num_enemies, struct enemy_info_s *enemies )
             // animation_sequence_tick returns tryu if the frame has changed, 0 otherwise
             // so only update the sprite if frame has changed
             if ( animation_sequence_tick( anim, g->sequence_data.sequences[ anim->current.sequence ].num_frames ) )
+#ifdef BUILD_FEATURE_ENEMY_FRAME_ON_MOVE
+                // an enemy that moves shows its new frame with its next move (#524)
+                if ( ! ( enemies[n].movement.data.linear.dx || enemies[n].movement.data.linear.dy ) )
+#endif
                 SET_ENEMY_FLAG( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state, F_ENEMY_NEEDS_REDRAW );
 
         // set new sprite position according to movement rules

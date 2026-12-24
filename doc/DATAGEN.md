@@ -880,6 +880,15 @@ END_GAME_CONFIG
   `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` as there.
   `games/minimal_jsp_cpc_mode0_imask` uses it.
 
+* `ENEMY_FRAME_ON_MOVE`: (optional, #524) `0` (the default) or `1`. An enemy is
+  drawn again when its animation shows a new frame and also when it moves.
+  With `1` the new frame of an enemy that moves (`DX` or `DY` not 0) waits
+  for its next move, so both are drawn at once. The game loop is faster, and
+  a frame shows up to `SPEED_DELAY` - 1 loops late. Use it only if no enemy
+  has a `SPEED_DELAY` longer than its `ANIMATION_DELAY`: of the frames that
+  change between two moves, only the last one is seen. Enemies that stand
+  still are not affected.
+
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0` and their `_IMASK`
   only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
   separated by commas, e.g. `CPC_PALETTE 0,20,6,24`; in `CPC_MODE 0` (#431)

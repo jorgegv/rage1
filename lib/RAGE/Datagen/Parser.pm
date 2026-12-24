@@ -1115,6 +1115,17 @@ sub read_input_data {
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
                 }
+                # ENEMY_FRAME_ON_MOVE (#524): 1 shows the new frame of an enemy that
+                # moves only with its next move, so that it is drawn once and
+                # not twice (0, the default, shows each frame at once)
+                if ( $line =~ /^ENEMY_FRAME_ON_MOVE\s+(\w+)$/ ) {
+                    my $on_move = $1;
+                    if ( $on_move ne '0' and $on_move ne '1' ) {
+                        die "ENEMY_FRAME_ON_MOVE: $file, line $current_line: ENEMY_FRAME_ON_MOVE must be 0 or 1\n";
+                    }
+                    $ctx->{game_config}->{'enemy_frame_on_move'} = $on_move;
+                    next;
+                }
                 # CPC_SCREEN_POSITION (#347): the cell of the CPC screen
                 # where the game's row 0, column 0 goes: TOP and LEFT, both
                 # optional, default 0; ignored on ZX.  The 32x24 ZX screen

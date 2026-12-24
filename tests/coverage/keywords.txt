@@ -135,6 +135,7 @@ GAME_CONFIG  SOUND              CONTROLLER_SELECTED      T-datagen-11
 GAME_CONFIG  SOUND              GAME_WON                 T-datagen-11
 GAME_CONFIG  SOUND              GAME_OVER                T-datagen-11
 GAME_CONFIG  CPC_SOUND_MAP      -                        T-datagen-27
+GAME_CONFIG  ENEMY_FRAME_ON_MOVE -                       T-datagen-33
 GAME_CONFIG  SPRITE_ENGINE      -                        T-datagen-01
 GAME_CONFIG  TITLE_AREA         -                        T-datagen-01
 GAME_CONFIG  TITLE_AREA         TOP                      T-datagen-01
