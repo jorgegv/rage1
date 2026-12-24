@@ -352,7 +352,7 @@ as on ZX 128K). The values come from `memory_map.cpc-banked` and
 |---|---|
 | `0x0000-0x003F` | Z80 restart vectors; `0x0038` = `jp rage1_cpc_isr` (the boot stage leaves `ei; ret` there until `init_interrupts()`); `0x003E-0x003F` the stack's guard word (below) |
 | `0x0040-0x00FF` | the stack, 192 bytes (`stack_size`) down from `0x0100` (`stack_top`, `REGISTER_SP`; #415) |
-| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412), up to JSP's tables |
+| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412), up to JSP's tables; optionally after the block of BTile cells shared by the datasets (below, #516) |
 | `...` | free |
 | `0x30B3-0x3FFF` | JSP's tables, packed for Mode 1 below JSP's screen at `0x4000` (`JSP_CPC_SCREEN_BASE`, JSP v0.4.2; `JSP_CPC_DATA_START`, evaluated by `Makefile.common`, is their start; #412); `0x2FB3-0x3FFF` in `1_IMASK`, `0x2066-0x3FFF` in `2` (#430), `0x38CD-0x3FFF` in `0` (#431), `0x37CD-0x3FFF` in `0_IMASK` (#432) |
 | `0x4000-0x7FFF` | the screen (CRTC R12 = `0x10`, R13 = 0), and the window (`swap_window`) where banks RAM4-7 are paged in, Gate Array configurations `0xC4-0xC7` |
@@ -502,6 +502,24 @@ bank `codeset_valid_banks[N]`); each populated bank is the disc file
 by `dataset_activate()`; codesets are paged in and called in place at
 `0x4000`.
 
+### BTile cells shared by the datasets (#516)
+
+Optionally, the BTile cells that several datasets use are stored once, in a
+block of low RAM between the stack and the dataset buffer, and not in each
+dataset. It is off by default (`shared_btile_cells_size`, 0). With a block of
+2,048 bytes the low RAM is:
+
+| Range | Contents |
+|---|---|
+| `0x0100-0x08FF` | the block (`shared_btile_cells_base`, `shared_btile_cells_size`) |
+| `0x0900-...` | the dataset buffer (`banked_dataset_base`), up to JSP's tables |
+
+The block is `build/generated/shared_btile_cells.bin`. It travels in `GAME`, not
+packed, and copying it to its address is the last thing the boot stage does. The
+checks of `boot` above count it.
+[SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md) explains it whole: what it is
+for, how to turn it on, what it gains, and how it works.
+
 ### Reading `make mem`
 
 After a CPC 6128 build, `make mem` runs `tools/mem-summary-cpc6128.sh`
@@ -565,7 +583,8 @@ BANK 5
   (uncompressed); `max. allowed` is the room up to the next row above the
   buffer, the most the `datasets` step accepts. `stack` is the `stack_size`
   bytes below `REGISTER_SP`; `jspdata` is JSP's tables, from `_jsp_btt`
-  (`JSP_CPC_DATA_START`) up to the window.
+  (`JSP_CPC_DATA_START`) up to the window. A game with the block of shared
+  BTile cells (above) has it as `sharedcells`.
 - Each bank of `banking.cpc-banked` (4-7) lists what banktool put in it: the
   banked code in bank 4, the codesets and the datasets (their size in the
   bank, compressed, and uncompressed); `USED` is the size of its bank file,

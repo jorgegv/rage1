@@ -14,7 +14,10 @@
 #     the lowest of them, JSP_CPC_DATA_START, main.map, up to the window).
 #     The rows are sorted by address and the gaps between them are 'free',
 #     so the stack can be above or below the buffer; the largest dataset
-#     allowed is the room from the buffer's start to the next row above it;
+#     allowed is the room from the buffer's start to the next row above it.
+#     With a block of BTile cells shared by the datasets (#516,
+#     build/generated/shared_btile_cells.bin), it is at
+#     shared_btile_cells_base;
 #   - the banks 4-7, paged in at the window: what banktool put in each one
 #     (build/generated/bank_bins.cfg; the banked code,
 #     engine/banked_code/banked_code.bin, in engine_code_memory_bank), and
@@ -93,10 +96,17 @@ printf "$GREEN  PROGRAM                    %6d  $RESET\n" $(( END - START ))
 printf "$RED  FREE                       %6d  $RESET\n" $(( 65536 - END ))
 echo
 
+# the BTile cells shared by the datasets, if any
+SHARED_BIN=$GEN/shared_btile_cells.bin
+if [ -e "$SHARED_BIN" ]; then
+	SHARED_BASE=$( cfg memory_map shared_btile_cells_base ) || exit 1
+fi
+
 # low memory: "<start> <end> <name>" (end exclusive), sorted by address,
 # with the gaps between them as free rows
 LOW=$( { echo "$DS_BASE $(( DS_BASE + DS_MAX )) databuf"
 	 echo "$(( SP - STACK_SIZE )) $SP stack"
+	 [ -e "$SHARED_BIN" ] && echo "$SHARED_BASE $(( SHARED_BASE + $( fsize "$SHARED_BIN" ) )) sharedcells"
 	 echo "$JSP_START $WIN jspdata"; } | sort -n )
 # the largest dataset allowed: up to the first row above the buffer's start
 DS_LIMIT=$( echo "$LOW" | awk -v b=$DS_BASE -v w=$WIN 'BEGIN { l = w } $1 > b && $1 < l { l = $1 } END { print l - b }' )

@@ -13,7 +13,9 @@
 ##
 ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler
 ##   0x0040-0x00FF  the stack, down from 0x0100 (#415)
-##   0x0100-0x3FFF  dataset buffer, JSP's tables (at the top)
+##   0x0100-0x3FFF  dataset buffer, JSP's tables (at the top); optionally
+##                  the block of BTile cells shared by the datasets (#516)
+##                  first
 ##   0x4000-0x7FFF  the screen, and the window the banks 4-7 are paged into
 ##   0x8000-0xFFFF  the program (code, data, bss), always mapped
 ##
@@ -135,6 +137,25 @@ CPC_BK_DEFINES		= -DENGINE_CODE_MEMORY_BANK=$(BK_ENGINE_BANK) \
 # up to the start of JSP's tables; the stack is below it
 # (Makefile.common's value is the ZX 128 buffer's)
 DATASET_MAXSIZE		= $(shell echo $$(( $(JSP_CPC_DATA_START) - $(MM_BANKED_DATASET_BASE) )))
+# The block of BTile cells shared by the datasets (#516): datagen leaves it in
+# generated/shared_btile_cells.bin (no file: no block), with their addresses
+# in the datasets, and the boot stage copies it to SHARED_BTILE_CELLS_BASE
+# (Makefile.common).  It must be out of the stack and below the dataset
+# buffer; not below 0x0100, as the buffer (above); and not above boot_org, or
+# the boot stage could overwrite the block while it copies it
+ifneq ($(SHARED_BTILE_CELLS_SIZE),0)
+SHARED_BTILE_CELLS_ERROR := $(shell \
+	base=$$(( $(SHARED_BTILE_CELLS_BASE) )); end=$$(( base + $(SHARED_BTILE_CELLS_SIZE) )); \
+	if [ $$base -lt 256 ] || [ $$base -lt $$(( $(MM_STACK_TOP) )) ]; then echo "starts below 0x0100 or stack_top $(MM_STACK_TOP)"; \
+	elif [ $$base -gt $$(( $(MM_BOOT_ORG) )) ]; then echo "starts above boot_org $(MM_BOOT_ORG)"; \
+	elif [ $$end -gt $$(( $(MM_BANKED_DATASET_BASE) )) ]; then echo "ends above banked_dataset_base $(MM_BANKED_DATASET_BASE)"; fi)
+ifneq ($(SHARED_BTILE_CELLS_ERROR),)
+$(error the shared BTile cells, $(SHARED_BTILE_CELLS_SIZE) bytes at $(SHARED_BTILE_CELLS_BASE) (memory_map.cpc-banked.shared_btile_cells_base and _size): the block $(SHARED_BTILE_CELLS_ERROR))
+endif
+endif
+SHARED_BTILE_CELLS_BIN	= $(GENERATED_DIR)/shared_btile_cells.bin
+BOOT_SHARED		= $(if $(wildcard $(SHARED_BTILE_CELLS_BIN)),-DSHARED_BTILE_CELLS_BASE=$(SHARED_BTILE_CELLS_BASE))
+
 # kept for section-check-cpc's report (make would remove them, as the
 # intermediate files of the .zx0 ones)
 .SECONDARY: $(BIN_DATASETS)
@@ -367,7 +388,8 @@ $(MAIN_ZX0): $(MAIN_BIN)
 ## boot_org) as GAME; each bank file gets one too (load at the window), as
 ## GAME.B<n>.  GAME must end at or below crt_org_code, where it unpacks the
 ## program, and so must the boot stage without the firmware restart (the
-## GAME of the tape, the MAIN of a loading screen).  A game with SUBs (#422):
+## GAME of the tape, the MAIN of a loading screen); the shared BTile cells
+## (#516) count in both.  A game with SUBs (#422):
 ## the boot stage gets their code (-DBOOT_SUBS), loadertool -c checks them
 ## against both boot stages, and each SUB file gets an AMSDOS header (load at
 ## its LOAD_ADDRESS), as $(CPC_SUB_DISC_DIR)/SUB<n>.BIN.
@@ -377,9 +399,9 @@ boot:
 	banks=$$(ls $(GENERATED_DIR)/bank_*.bin 2>/dev/null | sed 's/.*bank_//;s/\.bin//'); \
 	{ echo "boot_banks:"; for n in $$banks; do echo "	defb	$$n"; done; \
 	  echo "	defc	BOOT_NUM_BANKS = $$(echo $$banks | wc -w)"; } > $(BOOT_BANKS_INC)
-	z88dk-z80asm -b -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_BIN) $(BOOT_SRC)
+	z88dk-z80asm -b $(BOOT_SHARED) -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_BIN) $(BOOT_SRC)
 	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_BIN) -o $(BOOT_FILE)
-	z88dk-z80asm -b -DBOOT_NO_RESTART $(BOOT_NR_WAIT) $(BOOT_NR_MODE) -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_NR_BIN) $(BOOT_SRC)
+	z88dk-z80asm -b -DBOOT_NO_RESTART $(BOOT_NR_WAIT) $(BOOT_NR_MODE) $(BOOT_SHARED) -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_NR_BIN) $(BOOT_SRC)
 	last=0; for b in $(BOOT_BIN) $(BOOT_NR_BIN); do \
 		end=$$(( $(MM_BOOT_ORG) + $$(stat -c%s $$b) )); \
 		if [ $$end -gt $$last ]; then last=$$end; fi; \
@@ -491,6 +513,9 @@ section-check-cpc:
 	base=$$(( $(MM_BANKED_DATASET_BASE) )); sp=$$(( $(MM_STACK_TOP) )); jsp=$$(( $(JSP_CPC_DATA_START) )); \
 	printf '  low memory: stack $$%04X-$$%04X (%d bytes), dataset buffer $$%04X-$$%04X (largest dataset %d bytes), %d bytes free, JSP tables $$%04X-$$%04X\n' \
 		$$(( sp - $(MM_STACK_SIZE) )) $$(( sp - 1 )) $(MM_STACK_SIZE) $$base $$(( base + max - 1 )) $$max $$(( jsp - base - max )) $$jsp $$(( $(BK_SWAP_WINDOW) - 1 ))
+	if [ -e $(SHARED_BTILE_CELLS_BIN) ]; then \
+		size=$$(stat -c%s $(SHARED_BTILE_CELLS_BIN)); base=$$(( $(SHARED_BTILE_CELLS_BASE) )); \
+		printf '  shared BTile cells: $$%04X-$$%04X (%d bytes of %d)\n' $$base $$(( base + size - 1 )) $$size $$(( $(SHARED_BTILE_CELLS_SIZE) )); fi
 
 ##
 ## Compile-only check of the whole engine under +cpc with the banked

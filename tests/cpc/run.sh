@@ -28,6 +28,9 @@
 #                       build)
 #   MAKEVARS="..."      optional: more make variables for the build, e.g.
 #                       CPC_CRT_ORG_CODE=0x1200 (memory map F1, #367)
+#   LOG='<regexp>'      optional (#516): the build's log must have a line
+#                       that matches it (grep -E), or <ID> fails: something
+#                       the build says it did and the screen does not show
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
 #                       at least 100)
 #   MEDIA=tape          optional (#380): boot from the build's game.cdt
@@ -221,7 +224,7 @@ for dir in "$TESTS"/*/; do
     id="C-$(basename "$dir")"
     if [ -n "$ONLY" ] && [[ ",$ONLY," != *",$id,"* ]]; then continue; fi
 
-    unset PLATFORM MAKEVARS KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA TEXT SYNC NOSPRITES
+    unset PLATFORM MAKEVARS LOG KEYS FIRMWARE TARGET PSG_FRAMES PSG_REGS MEDIA TEXT SYNC NOSPRITES
     conf_ok=1
     tl_conf_load "$dir/test.conf" && [ -n "${GAME-}" ] && [ -n "${PLATFORM-}" ] && [ -n "$FRAMES" ] || conf_ok=0
     # the CPC_PLATFORM and CPC_MEDIA filters (#445); a bad test.conf is in
@@ -282,10 +285,15 @@ for dir in "$TESTS"/*/; do
         [ ! -e game.cdt ] || cp game.cdt "$out/game.cdt"
         [ ! -e main.map ] || cp main.map "$out/main.map"
         built_ok=1
+        built_log="$out/build.log"
     fi
     if [ "$built_ok" = 1 ]; then built="$key"; built_dir="$out"; else built=""; fi
     if [ "$built_ok" = 1 ] && [ ! -e "$out/$media" ]; then
         echo "CASE $id FAIL the build left no $media" >>"$cases"
+        built_ok=0
+    fi
+    if [ "$built_ok" = 1 ] && [ -n "${LOG-}" ] && ! grep -Eq -- "$LOG" "$built_log"; then
+        echo "CASE $id FAIL no line of $built_log matches $LOG" >>"$cases"
         built_ok=0
     fi
     if [ "$media" = game.cdt ]; then media_arg=(--cdt "$out/game.cdt"); else media_arg=(--dsk "$out/game.dsk"); fi

@@ -1,0 +1,408 @@
+# BTile cells shared by the datasets (CPC 6128)
+
+An option of the CPC 6128 build (#516): the BTile cells that several datasets
+use are stored once, in a block of low RAM, and not once in each dataset. The
+datasets get smaller, so more screens fit in the memory banks. It is off by
+default, and drawing takes the same time with it.
+
+The first half of this document is for the author of a game: what problem it
+solves, how to turn it on, and when it pays. The second half, from "How datagen
+builds the block", is for whoever works on the engine.
+
+## The problem
+
+A BTile is a rectangle of cells of 8x8 pixels. On a banked machine the BTiles
+are stored in the datasets: each dataset has the BTiles of its own screens,
+complete, because only one dataset is in memory at a time, unpacked in the
+dataset buffer. If screens of three datasets use a BTile, its cells are in the
+three.
+
+Inside a dataset datagen already stores each different cell once
+([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md)). Between datasets it does not.
+For example, a game has a wall made of this brick, 8 bytes in a mode of one bit
+per pixel:
+
+```
+########   0xFF
+#.......   0x80
+#.......   0x80
+#.......   0x80
+########   0xFF
+....#...   0x08
+....#...   0x08
+....#...   0x08
+```
+
+If screens of datasets 0, 1 and 2 have that wall, the same 8 bytes are stored
+three times, however many walls each dataset has:
+
+```
+bank 5: dataset 0  [ ... FF 80 80 80 FF 08 08 08 ... ]
+        dataset 1  [ ... FF 80 80 80 FF 08 08 08 ... ]
+bank 6: dataset 2  [ ... FF 80 80 80 FF 08 08 08 ... ]
+```
+
+ZX0 does not solve this. It packs a repeated sequence as a reference to an
+earlier copy in the data it has already unpacked, and each dataset is packed on
+its own, because it must be possible to unpack any of them without the others.
+When dataset 2 is unpacked, the brick of dataset 0 is not there to refer to, so
+the first brick of every dataset is paid for again.
+
+With the block, the brick is in low RAM all the time the game runs, and the
+three datasets only have its address:
+
+```
+low RAM:           [ ... FF 80 80 80 FF 08 08 08 ... ]   at 0x0128, say
+bank 5: dataset 0  [ ... pointer to 0x0128 ... ]
+        dataset 1  [ ... pointer to 0x0128 ... ]
+bank 6: dataset 2  [ ... pointer to 0x0128 ... ]
+```
+
+The pointers are not new: a BTile has always been a table of pointers to its
+cells. Only the address in them changes.
+
+## Turning it on
+
+The settings are in `memory_map.cpc-banked` of the engine configuration. Do not
+edit the engine's file: put them in the `rage1-config.yml` of the game, beside its
+`game_data/` ([USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Changing the engine
+configuration for one game"). Give the block a size, and move the dataset buffer
+up to leave room for it:
+
+```
+memory_map:
+  cpc-banked:
+    banked_dataset_base:        0x0900      # the engine's: 0x0100
+    shared_btile_cells_size:    2048        # the engine's: 0
+```
+
+The engine's `shared_btile_cells_base`, `0x0100`, is right for almost any game.
+Then build as always. Nothing changes in the game's data or code, nor in its
+builds for other machines, which do not read these settings. The block is
+at most `shared_btile_cells_size` bytes, and if no cell is in two datasets there
+is none.
+
+### Choosing the address and the size
+
+Start with the values above, and look at the `shared BTile cells` line of the
+build, described below. If the block is not full, lower the size to what it uses,
+and the buffer with it. If it is full, there are probably more cells to share: try
+a bigger one while the largest dataset fits. The limits:
+
+- **`shared_btile_cells_base`**: leave it at `0x0100`, right above the stack.
+  The build accepts from `0x0100` to `0x0200` (see "The checks of the build").
+- **`shared_btile_cells_size`**: the block and the dataset buffer share the RAM
+  from `0x0100` up to the tables of JSP, the sprite library: 12,211 bytes in
+  `CPC_MODE` `1_MONO` and `1` ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md) has the
+  other modes). So the most it can be is that room less the largest dataset,
+  unpacked. The largest dataset gets smaller too, by the cells it no longer
+  stores.
+- **`banked_dataset_base`**: `shared_btile_cells_base` plus the size, or higher.
+
+A cell takes 8 bytes in `CPC_MODE` `1_MONO` and `2`, 16 in `1` and `1_IMASK`
+and 32 in `0` and `0_IMASK`: 2,048 bytes hold 256, 128 or 64 cells.
+
+### Seeing what you gain
+
+The build prints, for each dataset, its size and the most it can have:
+
+```
+-- dataset_0.bin uncompressed: 8746 bytes (max 10163)
+-- dataset_0.zx0 compressed: 5256 bytes
+```
+
+and, at the end, the use of the low RAM and the end of `GAME`, the disc file
+with the program:
+
+```
+  low memory: stack $0040-$00FF (192 bytes), dataset buffer $0900-$2F63 (largest dataset 9828 bytes), 335 bytes free, JSP tables $30B3-$3FFF
+  shared BTile cells: $0100-$08FF (2048 bytes of 2048)
+  GAME: $0200-$463B (the program: 28553 bytes, 15169 packed)
+```
+
+`2048 bytes of 2048` is what the block has and what it can have. If the line
+`shared BTile cells` is not there, there is no block: the size is still 0, the
+game has only one dataset, no cell is in two datasets, or the build is not for
+the CPC 6128. The configuration that the build used is
+`build/generated/rage1-config.yml`; it is not there if the build did not find a
+`rage1-config.yml` in the game.
+
+The gain is the difference in the `compressed` sizes: note them down before you
+turn it on, or run `make mem` before and after, and compare the `FREE` line of
+each bank. With the block, `make mem` has one more row in its low memory table,
+`sharedcells`.
+
+### What it costs, and when it does not pay
+
+It costs low RAM, which only the dataset buffer can use, and as many bytes more
+in `GAME`, where the block is not packed. It takes no memory of the program or
+of the banks, and no time while the game runs. The gain is only room in the
+banks: the program does not get smaller.
+
+Leave it off if:
+
+- **The datasets fit in the banks.** There is nothing to win.
+- **The game has one dataset**, or its datasets have few cells in common: for
+  example stages with a tileset each.
+- **The largest dataset needs the whole buffer**, and moving screens to another
+  dataset does not solve it.
+- **What fills the banks is something else.** Only the cells of BTiles go to
+  the block. The tables of pointers and attributes of the BTiles, the sprites,
+  the screens and the rules stay in each dataset, and music and codesets (the
+  game's code that is in the banks) do not change.
+
+## Measured gains
+
+### Cesare, a game of 56 screens
+
+A port of a ZX 128K game in `CPC_MODE 1_MONO`, built four times: with the screens
+grouped as in the ZX version or grouped again for the CPC, and without the block
+or with one of 2,048 bytes. Nothing else changes. Sizes in bytes:
+
+| Datasets | Block | All, unpacked | All, packed | Largest, unpacked | Fits in the banks |
+|---|---|---|---|---|---|
+| 10, as on the ZX | no | 90,438 | 53,397 | 10,805 | no |
+| 10, as on the ZX | 2,048 | 80,474 | 45,284 | 9,839 | yes |
+| 9, grouped again | no | 85,764 | 49,243 | 11,004 | no |
+| 9, grouped again | 2,048 | 77,765 | 42,704 | 9,828 | yes |
+
+With its original groups the game gets 8,113 bytes of the banks for 2,048 bytes
+of low RAM, 15 % of its datasets, and that is what makes it fit. Without the block
+the build stops with `There is no dataset layout possible with the available memory
+banks`.
+
+The block is full in both cases, and leaves the dataset buffer 324 and 335
+bytes over the largest dataset. In the new groups its 256 cells are used like
+this:
+
+| Cells | 35 | 106 | 52 | 19 | 35 | 8 | 1 |
+|---|---|---|---|---|---|---|---|
+| Datasets that use each | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+
+The one in 8 datasets is the empty cell, 8 bytes at 0. `GAME` ends at `0x463B`,
+14,788 bytes below its limit.
+
+### The test games of RAGE1
+
+Two games of three datasets each, in `CPC_MODE 1_IMASK` (cells of 16 bytes), with
+a size of 2,048:
+
+| Game | Block | All, unpacked | All, packed | Largest, unpacked |
+|---|---|---|---|---|
+| `games/default_jsp` | no | 4,568 | 2,581 | 1,942 |
+| `games/default_jsp` | 448 used | 3,476 | 1,898 | 1,531 |
+| `games/monochrome` | no | 4,451 | 2,413 | 1,975 |
+| `games/monochrome` | 464 used | 3,335 | 1,742 | 1,557 |
+
+They save about 27 % of their datasets, but only 683 and 671 bytes, and they
+fitted already: they are examples of games that do not need it. They also show a
+block that is not full. For `games/default_jsp`, `shared_btile_cells_size: 448` and
+`banked_dataset_base: 0x02C0` give the same with 1,600 bytes more for the buffer.
+
+## Grouping the screens
+
+How the screens are grouped in datasets (`DATASET` in each screen) changes the
+gain, and the block changes which grouping is best.
+
+- Without the block, the rule of [DATASET-TIPS.md](DATASET-TIPS.md) is the
+  only tool: put together the screens that share the most tiles, so that their
+  cells are stored once.
+- With it, a cell that many datasets use costs nothing more in any of them. What
+  still counts is the rest: the cells that did not enter the block. Screens
+  that share those should be together.
+- So first group the screens well, and then turn the block on. The block takes
+  the cells in more datasets first, that is, the ones no grouping can bring
+  together: a wall, a floor, an empty cell.
+
+The figures of Cesare show both effects. Grouping its screens again saves 4,154
+bytes, and the block 8,113; the two together 10,693, less than the sum, because
+part of what each one saves is the same. The new groups were searched with
+the block on, by a script of the game that looks for the groups and for the
+cells of the block together; without the block, other groups could be better.
+
+`tools/dsopt.pl` groups screens by the tiles they share, and does not know about
+the block.
+
+## How datagen builds the block
+
+`shared_btile_cells()` in `lib/RAGE/Datagen/Btiles.pm`, called with the base and
+the size of `datagen.pl -S <base>,<size>`, which `make data-cpc6128` passes from
+the configuration:
+
+1. It takes the BTiles of every dataset, with all their frames, and compiles
+   their cells to bytes. The home dataset, the assets that are in
+   the program and so always in memory, does not count. Two cells are the same if
+   their bytes are, so in a mode with colours the same drawing in other colours
+   is another cell.
+2. It drops the cells that only one dataset uses. In the block they would save
+   room in the bank, but at the price of low RAM that a repeated cell uses
+   better.
+3. It sorts the rest: first those in the most datasets; between them, those that
+   appear the most times in the BTiles; between those, by their bytes, so that
+   the same data always gives the same block.
+4. It takes from the top as many whole cells as fit in the size, and writes them
+   to `build/generated/shared_btile_cells.bin`. If there are none it writes no
+   file.
+
+The address of a cell is then the base plus its position in the block.
+`generate_btiles()` uses it when it writes the BTiles of a dataset. The cells of
+the block are left out of the dataset's array, and their pointers are numbers
+instead of places in that array. In `build/generated/datasets/dataset_<n>.src/main.c`:
+
+```
+uint8_t *btile_Wall_frame_0_tiles[ 2 ] = {
+	(uint8_t *) 0x0128,
+	&all_dataset_btile_data[ 40 ]
+};
+```
+
+The first cell is in the block and the second in the dataset. A dataset whose
+cells are all in the block has no array. The duplicates inside a dataset are
+removed as before, among the cells that are left.
+
+### Drawing does not change
+
+`btile_draw_frame()` (`engine/src/btile.c`) passes each pointer of the table to
+the sprite library, as before, and the library reads the 8, 16 or 32 bytes
+there. It does not know where they are, and the block is in RAM that is always
+mapped, like the dataset buffer. No engine code was changed for this: in the
+running game there is only different data.
+
+## The memory map
+
+Low RAM without the block and with one of 2,048 bytes, in `CPC_MODE` `1_MONO`
+and `1`:
+
+```
+        without                              with
+0x0040  stack, down from 0x0100              stack, down from 0x0100
+0x0100  dataset buffer, and free RAM:        block of shared cells: 2,048 bytes
+        12,211 bytes
+0x0900                                       dataset buffer, and free RAM:
+                                             10,163 bytes
+0x30B3  JSP's tables                         JSP's tables
+0x4000  the screen, and the banks            the screen, and the banks
+0x8000  the program                          the program
+```
+
+Nothing writes in the block once the game has started. The datasets are unpacked
+above it, and the stack is below it.
+
+The block cannot start below `0x0100`: the sprite library takes a pointer below
+`0x0100` as the number of a tile (#412). The dataset buffer has the same limit.
+
+## The boot, step by step
+
+The block travels inside `GAME`, so there is no file for it. In memory, when
+AMSDOS has loaded it at `boot_org` (`0x0200`), it is:
+
+```
+0x0200  the code of the boot stage (engine/loader-cpc-banked/boot.asm)
+        the block (boot_shared), not packed
+        14 bytes of code that copy it (boot_copy_shared)
+        the program, packed (boot_payload)
+...     it must end at or below 0x8000
+```
+
+1. The boot stage loads the banks, `GAME.B<n>`, and the SUBs (single use blobs,
+   code of the game that runs once at boot) if there are any, with the firmware
+   on.
+2. It switches the interrupts, the firmware and the ROMs off, puts the stack
+   below `0x0200`, and runs the SUBs.
+3. It unpacks the program to `0x8000`.
+4. It clears `0x4000-0x7FFF` and shows it as the screen, and leaves a handler
+   that does nothing at the interrupt vector.
+5. It jumps to `boot_copy_shared`, which copies the block to
+   `shared_btile_cells_base` with an `ldir` and jumps to the program at
+   `0x8000`.
+
+The copy is the last step because it writes over the boot stage itself. The
+block goes to `0x0100-0x08FF`, where the stack of step 2 and the code of the boot
+stage are. It is safe for three reasons:
+
+- `ldir` copies upwards, from the first byte to the last, and the destination
+  is below the source. A byte is always read before something is written on it.
+  The build makes sure of it with a stricter rule, that the block does not start
+  above `boot_org`: its place in `GAME` is later, after the code.
+- The copying code is right after the block, so it is above the last byte that
+  the copy writes.
+- The interrupts are off and the copy does not use the stack. The program sets
+  its own when it starts.
+
+So the copy needs no code in another place, such as the RAM of the stack at
+`0x0040-0x00FF`. The order inside `GAME` is what makes this possible: the block
+is before the packed program, and not at the end, also to keep it below `0x4000`,
+where step 4 would clear it.
+
+### Why it is not packed
+
+There is little to win. The block of Cesare, 2,048 bytes, takes 1,757 packed: 291
+bytes less in `GAME`, which had 14,788 to spare, and about 1.5 seconds of tape. And
+it could not be the last step any more: the unpacker is in the code of the boot
+stage, where the block goes, and it uses the stack. It would have to be copied
+to another place first.
+
+### Disc, tape, loading screen and SUBs
+
+- **Disc**: the block is in `GAME`.
+- **Tape** (`game.cdt`): its `GAME` is another build of the boot stage, which
+  does not restart the firmware. It has the block too.
+- **Loading screen**: `GAME` is then the stage that shows the picture, and the
+  boot stage, with the block, is the file `MAIN`. It is the same build as the
+  one of the tape.
+- **SUBs**: they are loaded and run before the program is unpacked, so they
+  must not touch `GAME`. The block makes `GAME` longer, so there is less room
+  for them: check their `LOAD_ADDRESS` if the build complains. A SUB with
+  an `ORG_ADDRESS` other than its `LOAD_ADDRESS` is swapped with what is there
+  while it runs: it may be over the packed program, but not over the block. See
+  [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
+
+## The checks of the build
+
+If the size is not 0, the build checks the settings after datagen and before it
+compiles anything. The message is
+
+```
+the shared BTile cells, <size> bytes at <base> (memory_map.cpc-banked.shared_btile_cells_base and _size): the block <problem>
+```
+
+and the problem, one of:
+
+| Problem | What to do |
+|---|---|
+| `starts below 0x0100 or stack_top <address>` | the block would be on the stack, or where the sprite library cannot read a cell: raise `shared_btile_cells_base` |
+| `starts above boot_org <address>` | the copy could write over what it has not read yet: lower `shared_btile_cells_base` |
+| `ends above banked_dataset_base <address>` | the datasets would be unpacked over the block: raise `banked_dataset_base` or lower the size |
+
+It checks with the whole size, also if the block turns out smaller.
+
+The checks that were there before count the block too:
+
+| Message | Meaning |
+|---|---|
+| `** ERROR: dataset_<n>.bin (<size>b) > DATASET_MAXSIZE (<max>b)` | the dataset does not fit in what is left of the buffer: make the block smaller, or move screens to another dataset |
+| `** ERROR: <file>, the boot stage and the packed program, ends at $<address>, past crt_org_code $8000, where it unpacks the program` | `GAME` with the block is too long: make the block, or the program, smaller. The file is `boot.bin` (disc) or `boot_nr.bin` (tape, and `MAIN` of a loading screen) |
+| `SINGLE_USE_BLOB: SUB '<name>' loaded at <range> overlaps the boot stage GAME at <range>` | raise its `LOAD_ADDRESS` |
+| `SINGLE_USE_BLOB: SUB '<name>' run at <range> overlaps the boot stage GAME at <range>` (`code` instead of `GAME` if it is swapped) | raise its `ORG_ADDRESS` |
+
+## Limits
+
+- **Only on the CPC 6128** (`PLATFORM cpc6128`). On the CPC 464 and the ZX 48K
+  there is a single dataset, always in memory, and nothing to share. On the ZX
+  128K the problem is the same, but it is not done: `0x0000-0x3FFF`, which on the
+  CPC is RAM, is ROM there, the dataset buffer is smaller (`0x5B00-0x7FFF`, 9,472
+  bytes) and has no RAM below it but the screen, and its loaders would have to
+  place the block. `datagen.pl` ignores `-S` on every other platform.
+- Only the BTiles of the datasets share cells, not those of home, nor the
+  sprites.
+- One block for the whole game, always in memory. It cannot change from one
+  stage to another.
+
+## Tests
+
+`tests/tools/T-datagen-31.t` (the choice of the cells and the pointers),
+`tests/tools/T-loader-05.t` (the boot stage run in a Z80 simulator, and the
+checks of the build), `tests/tools/T-mem-01.t` (`make mem`) and the tier C case
+`C-default_jsp-cpc6128-tileblock` (a game that runs with the block in a CPC
+emulator), and `tests/tools/T-config-03.t` (the block turned on by the
+`rage1-config.yml` of a game); see [TEST-PLAN.md](testing/TEST-PLAN.md).

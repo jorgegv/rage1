@@ -43,12 +43,16 @@
 ;;   4. clears 0x4000-0x7FFF and shows it as the screen (CRTC R12/R13);
 ;;   5. puts `ei; ret` at the IM 1 vector 0x0038, until init_interrupts()
 ;;      installs RAGE1's handler there;
-;;   6. jumps to MAIN_ORG, the startup crt0-cpc-banked.asm.
+;;   6. built with -DSHARED_BTILE_CELLS_BASE=<address> (#516): copies the
+;;      block of BTile cells shared by the datasets, shared_btile_cells.bin,
+;;      to that address, over itself;
+;;   7. jumps to MAIN_ORG, the startup crt0-cpc-banked.asm.
 ;; There is no disc access after this: everything is loaded here.
 ;;
 ;; Built by Makefile-cpc-banked with z88dk-z80asm, -DBOOT_ORG and -DMAIN_ORG,
 ;; from the repository root, with -I for the directory where the build leaves
-;; main.bin.zx0 (the main program, packed) and boot_banks.inc:
+;; main.bin.zx0 (the main program, packed), shared_btile_cells.bin (step 6)
+;; and boot_banks.inc:
 ;;   boot_banks: defb <bank> ...	; the banks to load, from banktool
 ;;   defc BOOT_NUM_BANKS = <count>
 ;; and, with -DBOOT_SUBS (a game with SUBs), boot_subs.inc, the SUB code
@@ -183,7 +187,11 @@ ENDIF
 	ld	hl,0xC9FB		; 0x0038: ei (0xFB), ret (0xC9)
 	ld	(0x0038),hl
 	im	1
+IFDEF SHARED_BTILE_CELLS_BASE
+	jp	boot_copy_shared
+ELSE
 	jp	MAIN_ORG
+ENDIF
 
 	;; dzx0_standard, for the program and for the SUBs with COMPRESS=1
 	INCLUDE	"engine/loader-zx128/asmloader.dzx0.snippet.asm.in"
@@ -212,6 +220,22 @@ boot_bank_name_digit:
 boot_bank_name_end:
 
 	INCLUDE	"boot_banks.inc"
+
+IFDEF SHARED_BTILE_CELLS_BASE
+	;; the last step: it may overwrite the boot stage and its stack, up to
+	;; the end of the block here, so the code that does it is after the
+	;; block (the build checks that SHARED_BTILE_CELLS_BASE is at or below
+	;; BOOT_ORG: ldir never overtakes itself).  Both are before the
+	;; payload, below the screen that step 4 clears
+boot_shared:
+	BINARY	"shared_btile_cells.bin"
+boot_copy_shared:
+	ld	hl,boot_shared
+	ld	de,SHARED_BTILE_CELLS_BASE
+	ld	bc,boot_copy_shared - boot_shared
+	ldir
+	jp	MAIN_ORG
+ENDIF
 
 boot_payload:
 	BINARY	"main.bin.zx0"

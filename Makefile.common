@@ -184,6 +184,16 @@ BANKED_DATASET_BASE_CPC	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"banked_dataset_base"} // "0x8000"')
 
+# cpc-banked block of BTile cells shared by the datasets (#516), sourced from
+# rage1-config.yml (memory_map.cpc-banked.shared_btile_cells_base and _size;
+# size 0: none).  Passed to datagen via -S, and used by Makefile-cpc-banked.
+SHARED_BTILE_CELLS_BASE	= $(shell perl -MYAML -e \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
+			   print $$c->{"memory_map"}{"cpc-banked"}{"shared_btile_cells_base"} // "0x0100"')
+SHARED_BTILE_CELLS_SIZE	= $(shell perl -MYAML -e \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
+			   print $$c->{"memory_map"}{"cpc-banked"}{"shared_btile_cells_size"} // 0')
+
 # cpc-banked codeset base (the swap window a codeset is paged into / run from),
 # sourced from rage1-config.yml (memory_map.cpc-banked.codeset_assets_base).
 # Passed to datagen via -C so the emitted codeset ORG matches the engine's

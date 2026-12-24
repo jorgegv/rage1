@@ -17,6 +17,10 @@
 - `TRACKER_SONG` accepts an `ADDRESS` on `zx128` and `cpc6128`: the Vortex2
   song is kept packed with ZX0 and unpacked there when it is selected (#517).
 - CPC: the pause key ends the pause too; a paused game never resumed (#520).
+- CPC 6128: optionally, the BTile cells that several datasets use are stored
+  once, in a block of low RAM, and not in each dataset:
+  `shared_btile_cells_size` in `rage1-config.yml`, 0 by default (#516,
+  `doc/SHARED-BTILE-CELLS.md`).
 
 ## 0.7.0 (2026-12-23)
 

@@ -252,9 +252,9 @@ build-cpc6128:
 	$(MYMAKE) -f Makefile-cpc-banked build
 
 # T3-7: datagen invocation for CPC6128 — -p cpc6128 (emits PLATFORM_CPC6128 +
-# PLATFORM_CPC_BANKED). As data-cpc464, plus -B / -C: the dataset buffer and
-# the codeset base of memory map S (Makefile.common, from
-# memory_map.cpc-banked in etc/rage1-config.yml).
+# PLATFORM_CPC_BANKED). As data-cpc464, plus -B / -C / -S: the dataset buffer,
+# the codeset base and the shared BTile cells (#516) of memory map S
+# (Makefile.common, from memory_map.cpc-banked in etc/rage1-config.yml).
 # B6-3/B6-4: cpc-banked is a BANKED platform, so (unlike cpc-flat) it also
 # needs the generated banked-function definitions header: memory.h includes
 # banked_function_defs.h under the banked-platform guard, and 00lowmem.c's
@@ -262,7 +262,7 @@ build-cpc6128:
 # comes from banking.cpc-banked.swap_window (0x4000), mirroring the generic
 # ZX `data:` target.
 data-cpc6128:
-	$(DATAGEN) -p cpc6128 -B $(BANKED_DATASET_BASE_CPC) -C $(CODESET_ASSETS_BASE_CPC) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
+	$(DATAGEN) -p cpc6128 -B $(BANKED_DATASET_BASE_CPC) -C $(CODESET_ASSETS_BASE_CPC) -S $(SHARED_BTILE_CELLS_BASE),$(SHARED_BTILE_CELLS_SIZE) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
 	./tools/generate_banked_function_defs.pl -p cpc-banked
 
 ###############################################
