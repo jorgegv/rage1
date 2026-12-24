@@ -147,6 +147,39 @@ earlier `RAGE1_OUT_DIR` build made (it leaves a `.rage1-out-dir` file
 there): a build starts by deleting build products such as `*.tap` and
 `*.log` at the top of `<dir>`, so any other directory is refused.
 
+### Changing the engine configuration for one game
+
+`etc/rage1-config.yml` in RAGE1 has the engine configuration: the 128K
+interrupt map, the CPC memory maps, the banks for datasets and codesets... A
+game that needs other values does not edit it: it has its own
+`rage1-config.yml`, in the game directory (beside `game_data/`), with only
+the keys it changes. This one moves the 128K interrupt map up, for larger
+datasets (see [MEMORY-MAP.md](MEMORY-MAP.md)):
+
+```
+interrupts:
+  zx128:
+    iv_table_addr: 0x8C00
+    isr_vector_byte: 0x8D
+    isr_vector_address: 0x8D8D
+    base_code_address: 0x8D90
+```
+
+- `make config`, the first step of a build, merges it over the engine's file
+  into `build/generated/rage1-config.yml`, which the rest of the build and
+  `make mem` read. Without the file, the engine's is used as it is.
+
+- Sections merge key by key; a value or a list replaces the engine's.
+
+- The build stops at a key the engine's file does not have, a section, list
+  or value where the engine has another kind, an empty value, and
+  `banked_functions`, which describes the engine's own code. The values
+  themselves are not checked: see the comments in `etc/rage1-config.yml`.
+
+- One file serves all the platforms of a game: the keys are per platform
+  (`zx128`, `cpc-flat` for the CPC 464, `cpc-banked` for the CPC 6128), so
+  there is no overlay for it.
+
 ### Migrating a game created with an older RAGE1
 
 Games created before this schema have a copy of an old `Makefile.game` as
@@ -171,6 +204,10 @@ must stay on an older RAGE1 version (RELEASE_0_6_0 or older) keeps its old
    git -C rage1 submodule update --init --recursive
    git add rage1
    ```
+
+3. If the game has a full copy of `rage1-config.yml`, which its old
+   `Makefile` copied over RAGE1's, leave in it only the keys that the game
+   changes (see above): a full copy stops the build.
 
 Or keep using the shared `../rage1` clone with `make RAGE1DIR=../rage1
 build`, after step 1: that clone must also be at a version with this schema

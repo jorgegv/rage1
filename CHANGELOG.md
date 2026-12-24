@@ -1,5 +1,12 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- A game can change values of `etc/rage1-config.yml` with its own
+  `rage1-config.yml`, which has only the keys it changes.  A full copy left
+  from an old game schema now stops the build: see `doc/USAGE-OVERVIEW.md`,
+  "Changing the engine configuration for one game".
+
 ## 0.7.0 (2026-12-23)
 
 RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,
