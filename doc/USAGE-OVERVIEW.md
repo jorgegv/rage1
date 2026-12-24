@@ -474,6 +474,8 @@ that are CPC-only or work differently on the CPC:
   and `0_IMASK`) and the CPC colour of each ZX colour, `CPC_MODE 1`, `0`
   and their `_IMASK`, and `1_MONO`, where a `CPC_PALETTE` colours the
   sprites (#514; test game `games/palette_mono_cpc`).
+- `CPC_FAST_SPRITES 1`: in `1_MONO`, a sprite that touches nothing is drawn in
+  about a third less time, for 1 to 1.6 KB of program (#521).
 - `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour
   of a pen, or of the border, while the game runs; when the game ends the
   engine sets the game's own colours back, before the game over or game
@@ -551,6 +553,7 @@ What datagen rejects:
   game that declares `ZX_TARGET` instead of `PLATFORM`.
 - In `CPC_MODE 1`: a `CPC_PNG_DATA` colour that is not in the palette, and
   a sprite pixel set in both `PIXELS` and `MASK`.
+- In any `CPC_MODE` but `1_MONO`: `CPC_FAST_SPRITES 1`.
 - In `CPC_MODE 2`: a `CPC_PALETTE` (its 2 colours are
   `DEFAULT_BG_ATTR`'s).
 

@@ -341,6 +341,17 @@ sub check_game_config_is_valid {
         }
     }
 
+    # CPC_FAST_SPRITES 1 (#521): only JSP's CPC_MODE 1_MONO has it; ZX ignores it
+    if ( $is_cpc and ( $ctx->{game_config}->{'cpc_fast_sprites'} // 0 ) eq '1' ) {
+        if ( cpc_mode( $ctx ) eq '1_MONO' ) {
+            add_build_feature( $ctx, 'CPC_FAST_SPRITES' );
+        } else {
+            warn sprintf( "CPC_FAST_SPRITES: %s: it needs CPC_MODE 1_MONO, and the game is in CPC_MODE %s\n",
+                $ctx->{cpc_fast_sprites_location}, cpc_mode( $ctx ) );
+            $errors++;
+        }
+    }
+
     # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
     # cells, rows 0..23 and columns 0..31; on a CPC platform the cells count
     # from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row 0,

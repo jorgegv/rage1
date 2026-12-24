@@ -1,0 +1,2 @@
+	// a sprite that touches nothing drawn in one go (#521)
+	CPC_FAST_SPRITES	1

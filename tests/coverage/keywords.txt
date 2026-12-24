@@ -66,6 +66,7 @@ GAME_CONFIG  BINARY_DATA        COMPRESS                 T-datagen-01
 GAME_CONFIG  COLOR              -                        T-datagen-01
 GAME_CONFIG  COLOR              MODE                     T-datagen-01
 GAME_CONFIG  COLOR              GAMEAREA_ATTR            T-datagen-01
+GAME_CONFIG  CPC_FAST_SPRITES   -                        T-datagen-32
 GAME_CONFIG  CPC_MODE           -                        T-datagen-21
 GAME_CONFIG  CPC_PALETTE        -                        T-datagen-24
 GAME_CONFIG  CPC_SCREEN_POSITION -                       T-datagen-22

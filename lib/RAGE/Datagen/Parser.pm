@@ -1115,6 +1115,19 @@ sub read_input_data {
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
                 }
+                # CPC_FAST_SPRITES (#521): 1 draws the sprites that touch
+                # nothing in one go (JSP_LONE_SPRITES), 0, the default, does
+                # not; ignored on ZX.  CPC_MODE 1_MONO only, checked once
+                # CPC_MODE is known (Validate.pm)
+                if ( $line =~ /^CPC_FAST_SPRITES\s+(\w+)$/ ) {
+                    my $fast = $1;
+                    if ( $fast ne '0' and $fast ne '1' ) {
+                        die "CPC_FAST_SPRITES: $file, line $current_line: CPC_FAST_SPRITES must be 0 or 1\n";
+                    }
+                    $ctx->{game_config}->{'cpc_fast_sprites'} = $fast;
+                    $ctx->{cpc_fast_sprites_location} = "$file, line $current_line";
+                    next;
+                }
                 # CPC_SCREEN_POSITION (#347): the cell of the CPC screen
                 # where the game's row 0, column 0 goes: TOP and LEFT, both
                 # optional, default 0; ignored on ZX.  The 32x24 ZX screen
