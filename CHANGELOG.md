@@ -27,6 +27,9 @@
   once, in a block of low RAM, and not in each dataset:
   `shared_btile_cells_size` in `rage1-config.yml`, 0 by default (#516,
   `doc/SHARED-BTILE-CELLS.md`).
+- The game loop is shorter with enemies on the screen: they are walked with
+  pointers, and the sprite of each one is fetched only when its frame or its
+  position changes (#522).
 
 ## 0.7.0 (2026-12-23)
 

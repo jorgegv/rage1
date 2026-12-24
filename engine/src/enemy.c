@@ -75,21 +75,27 @@ void enemy_reset_position_all( uint8_t num_enemies, struct enemy_info_s *enemies
 void enemy_redraw_all( uint8_t num_enemies, struct enemy_info_s *enemies ) {
     uint8_t n;
     static struct sprite_graphic_data_s *g;
+    static struct enemy_info_s *e;
+    static struct asset_state_s *st;
 
+    // walked with pointers, last to first: enemies[n] multiplies at each use
+    e = &enemies[ num_enemies ];
     n = num_enemies;
     while( n-- ) {
-        if ( IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state ) &&
-            ( ENEMY_NEEDS_REDRAW( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state ) ) ) {
+        e--;
+        st = &game_state.current_screen_asset_state_table_ptr[ e->state_index ];
+        if ( IS_ENEMY_ACTIVE( st->asset_state ) &&
+            ( ENEMY_NEEDS_REDRAW( st->asset_state ) ) ) {
 
             // precalc some values
-            g = dataset_get_banked_sprite_ptr( enemies[n].num_graphic );
+            g = dataset_get_banked_sprite_ptr( e->num_graphic );
 
             // move/animate sprite into new position
             // sprite may need update either because of animation, movement, or both
-            gfx_sprite_move_pixel( enemies[n].sprite, &game_area,
-                g->frame_data.frames[ g->sequence_data.sequences[ enemies[n].animation.current.sequence ].frame_numbers[ enemies[n].animation.current.sequence_counter ] ],
-                enemies[n].position.x.part.integer, enemies[n].position.y.part.integer );
-            RESET_ENEMY_FLAG( game_state.current_screen_asset_state_table_ptr[ enemies[n].state_index ].asset_state, F_ENEMY_NEEDS_REDRAW );
+            gfx_sprite_move_pixel( e->sprite, &game_area,
+                g->frame_data.frames[ g->sequence_data.sequences[ e->animation.current.sequence ].frame_numbers[ e->animation.current.sequence_counter ] ],
+                e->position.x.part.integer, e->position.y.part.integer );
+            RESET_ENEMY_FLAG( st->asset_state, F_ENEMY_NEEDS_REDRAW );
         }
     }
 }
