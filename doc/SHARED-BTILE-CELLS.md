@@ -81,10 +81,11 @@ is none.
 - **`shared_btile_cells_base`**: leave it at `0x0100`, right above the stack.
   The build accepts from `0x0100` to `0x0200` (see "The checks of the build").
 - **`shared_btile_cells_size`**: the block and the dataset buffer share the RAM
-  from `0x0100` up to JSP's tables, 12,211 bytes in `CPC_MODE` `1_MONO`
-  and `1` ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md) has the other modes). So the
-  most it can be is that room less the largest dataset, unpacked. The largest
-  dataset gets smaller too, by the cells it no longer stores.
+  from `0x0100` up to the tables of JSP, the sprite library: 12,211 bytes in
+  `CPC_MODE` `1_MONO` and `1` ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md) has the
+  other modes). So the most it can be is that room less the largest dataset,
+  unpacked. The largest dataset gets smaller too, by the cells it no longer
+  stores.
 - **`banked_dataset_base`**: `shared_btile_cells_base` plus the size, or higher.
 
 A cell takes 8 bytes in `CPC_MODE` `1_MONO` and `2`, 16 in `1` and `1_IMASK`
@@ -218,7 +219,7 @@ the configuration:
 
 1. It takes the BTiles of every dataset, with all their frames, and compiles
    their cells to bytes. The home dataset does not count: its BTiles are in the
-   program. Two cells are the same if their bytes are, so in a mode with colours
+   program, always in memory, and not in a bank. Two cells are the same if their bytes are, so in a mode with colours
    the same drawing in other colours is another cell.
 2. It drops the cells that only one dataset uses. In the block they would save
    room in the bank, but at the price of low RAM that a repeated cell uses
@@ -290,8 +291,9 @@ AMSDOS has loaded it at `boot_org` (`0x0200`), it is:
 ...     it must end at or below 0x8000
 ```
 
-1. The boot stage loads the banks, `GAME.B<n>`, and the SUBs if there are any,
-   with the firmware on.
+1. The boot stage loads the banks, `GAME.B<n>`, and the SUBs (single use blobs,
+   code of the game that runs once at boot) if there are any, with the firmware
+   on.
 2. It switches the interrupts, the firmware and the ROMs off, puts the stack
    below `0x0200`, and runs the SUBs.
 3. It unpacks the program to `0x8000`.
