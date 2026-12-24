@@ -57,17 +57,18 @@ my $cpc_flat_sub_high		= 0xA67C;
 
 # cpc-banked SUBs (#422): the boot stage (engine/loader-cpc-banked/boot.asm)
 # loads them with AMSDOS after the bank files, switches the firmware off and
-# runs them before it moves the program up, from the code loadertool writes
+# runs them before it unpacks the program, from the code loadertool writes
 # to <out>/boot_subs.inc; the SUB files of the disc are listed in
 # <out>/subs.txt, "<name> <load address> <file on the disc> <binary>" per
 # SUB.  The boot stage's stack grows down from boot_org (the RAM below it
 # holds nothing else at boot) and its code is from boot_org to the payload,
-# the program, which it moves to 0x8000 after the SUBs; AMSDOS cannot load
+# the program packed (main.bin.zx0, in the input dir, #515), which it
+# unpacks to 0x8000 after the SUBs; AMSDOS cannot load
 # over its own RAM, from load_limit to 0xC000 (memory_map.cpc-banked of
 # etc/rage1-config.yml for both)
 my $cpc_banked_boot_subs_name	= 'boot_subs.inc';
 my $cpc_banked_sub_list_name	= 'subs.txt';
-my $cpc_banked_main_bin		= 'main.bin';
+my $cpc_banked_main_bin		= 'main.bin.zx0';
 
 # stack bytes the loader needs below the main start, where it sets SP
 # (#275, #273).  The loader runs with interrupts disabled from its first
@@ -321,19 +322,19 @@ sub cpc_banked_boot_org_and_load_limit {
 
 # cpc-banked (#422): the SUBs against the assembled boot stage, the disc
 # file GAME: AMSDOS loads it from boot_org to its end, the boot stage's code
-# first, then its payload, the program (main.bin).  The SUBs are loaded
-# after it, and run before the payload is moved up: no SUB may be loaded
+# first, then its payload, the packed program (main.bin.zx0).  The SUBs are
+# loaded after it, and run before the payload is unpacked: no SUB may be loaded
 # over GAME, or run or decompressed over it; a swapped one (ORG_ADDRESS
 # other than LOAD_ADDRESS, not compressed) may run over the payload, which
 # the swap back restores, but not over the boot stage's code
 sub check_cpc_banked_layout {
-    my ( $bins, $boot_bin ) = @_;
+    my ( $bins, $boot_bin, $indir ) = @_;
     my $boot_size = ( stat( $boot_bin ) )[7];
     defined( $boot_size ) or
         die "** Error: could not stat $boot_bin\n";
-    my $main_size = ( stat( $cpc_banked_main_bin ) )[7];
+    my $main_size = ( stat( "$indir/$cpc_banked_main_bin" ) )[7];
     defined( $main_size ) or
-        die "** Error: could not stat $cpc_banked_main_bin\n";
+        die "** Error: could not stat $indir/$cpc_banked_main_bin\n";
     my ( $boot_org ) = cpc_banked_boot_org_and_load_limit();
     my $game_end = $boot_org + $boot_size;
     my $payload_start = $game_end - $main_size;
@@ -438,7 +439,7 @@ sub generate_cpc_banked_boot_subs {
     my $snip_unswap	= _slurp( _template_path( '128', 'asmloader.sub-run-unswap.snippet.asm.in' ) );
     my $snip_decompress	= _slurp( _template_path( '128', 'asmloader.sub-run-decompress.snippet.asm.in' ) );
     my ( $loads, $runs, $files, $list ) = ( '', '', '', '' );
-    my ( $swapped, $compressed ) = ( 0, 0 );
+    my $swapped = 0;
     foreach my $name ( @names ) {
         my $sub = $sub_bins->{ $name };
         my $file = "SUB$sub->{'order'}.BIN";
@@ -456,7 +457,6 @@ sub generate_cpc_banked_boot_subs {
         $files .= _apply_substitutions( $snip_file, $tokens );
         $runs .= "    ;; Run SUB '$name' with ints disabled\n";
         if ( $sub->{'compress'} ) {
-            $compressed++;
             $runs .= _apply_substitutions( $snip_decompress, $tokens ) . "\n";
             $runs .= _apply_substitutions( $snip_restore, $tokens ) . "\n";
         } else {
@@ -474,7 +474,6 @@ sub generate_cpc_banked_boot_subs {
         SUB_LOAD_BLOCK		=> $loads,
         SUB_RUN_BLOCK		=> $runs,
         MEMSWAP_FUNCTION	=> ( $swapped ? _memswap_function_block( '128' ) : '' ),
-        DECOMPRESS_FUNCTION	=> ( $compressed ? _decompress_function_block( '128' ) : '' ),
         SUB_FILE_NAMES		=> $files,
     } );
     if ( $inc =~ /\@\@(\w+)\@\@/ ) {
@@ -873,7 +872,7 @@ sub generate_assembler_loader {
 # -s: add instructions to load an initial SCREEN$ (optional)
 # -c: check that the assembled loader fits below the main binary, instead of
 #     generating it (#273); on cpc-banked, with -i, check the SUBs against
-#     the assembled boot stage and main.bin (#422)
+#     the assembled boot stage and main.bin.zx0 (#422)
 # T1-10: --platform <zx48|zx128|cpc-flat|cpc-banked>: the target by platform
 # name, instead of -t (zx48 = -t 48, zx128 = -t 128); -c is for ZX targets
 # and cpc-banked only.  ($opt_platform declared file-level near top.)
@@ -911,7 +910,7 @@ $zx_target = $opt_t;
 if ( defined( $opt_c ) ) {
     if ( $zx_target eq 'cpc-banked' ) {
         # #422: the SUBs against the assembled boot stage
-        check_cpc_banked_layout( gather_sub_binaries( $opt_i ), $opt_c );
+        check_cpc_banked_layout( gather_sub_binaries( $opt_i ), $opt_c, $opt_i );
     } else {
         check_loader_size( $opt_c );
     }

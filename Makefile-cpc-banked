@@ -24,11 +24,11 @@
 ##   - links the program at 0x8000 with its own startup
 ##     (crt0-cpc-banked.asm: no firmware) into the raw main.bin, and checks
 ##     its map (tools/check-cpc-banked-map.sh: nothing in the window);
-##   - assembles the boot stage (engine/loader-cpc-banked/boot.asm) with
-##     main.bin as its payload into the AMSDOS file GAME, loaded at boot_org
-##     by RUN"GAME: it loads each bank file GAME.B<n> into its bank, switches
-##     the firmware off, moves the program to 0x8000 and puts the screen at
-##     0x4000;
+##   - packs main.bin with ZX0 (#515) and assembles the boot stage
+##     (engine/loader-cpc-banked/boot.asm) with it as its payload into the
+##     AMSDOS file GAME, loaded at boot_org by RUN"GAME: it loads each bank
+##     file GAME.B<n> into its bank, switches the firmware off, unpacks the
+##     program to 0x8000 and puts the screen at 0x4000;
 ##   - packs GAME and the bank files into game.dsk; game.cpc is GAME, and
 ##     game.cdt holds the tape's GAME (boot.asm with -DBOOT_NO_RESTART,
 ##     #380) and the bank files;
@@ -39,8 +39,8 @@
 ##     -DBOOT_NO_RESTART, so that it keeps the screen), and runs it;
 ##   - a game with SUBs (#422, doc/SINGLE-USE-BLOBS.md): the boot stage also
 ##     loads the SUB files, SUB<n>.BIN on the disc and the tape, after the
-##     bank files, and runs them once the firmware is off, before it moves
-##     the program up.
+##     bank files, and runs them once the firmware is off, before it unpacks
+##     the program.
 ##
 ## What it links (#412): the whole engine, as Makefile-cpc-flat does, with
 ## the banking core (bank switch, datasets, codesets) and the IM 1 handler
@@ -73,7 +73,6 @@ MM_CRT_ORG_CODE		:= $(shell $(MM_CPC_BANKED) crt_org_code)
 MM_STACK_TOP		:= $(shell $(MM_CPC_BANKED) stack_top)
 MM_STACK_SIZE		:= $(shell $(MM_CPC_BANKED) stack_size)
 MM_BOOT_ORG		:= $(shell $(MM_CPC_BANKED) boot_org)
-MM_LOAD_LIMIT		:= $(shell $(MM_CPC_BANKED) load_limit)
 MM_LOADSCREEN_ORG	:= $(shell $(MM_CPC_BANKED) loadscreen_org)
 MM_BANKED_DATASET_BASE	:= $(shell $(MM_CPC_BANKED) banked_dataset_base)
 MM_DATASET_LOAD_BASE	:= $(shell $(MM_CPC_BANKED) dataset_load_base)
@@ -211,6 +210,9 @@ MMAP_SRC		= mmap-cpc-banked.inc
 # the program's startup (absolute: zcc copies it to its own directory)
 CPC_CRT0		= $(CURDIR)/crt0-cpc-banked.asm
 
+# the program packed, the payload of the boot stage (#515)
+MAIN_ZX0		= $(GENERATED_DIR)/main.bin.zx0
+
 # the boot stage, and the list of banks it loads, from banktool's bank files
 BOOT_SRC		= $(ENGINE_DIR)/loader-cpc-banked/boot.asm
 BOOT_BANKS_INC		= $(GENERATED_DIR)/boot_banks.inc
@@ -343,22 +345,29 @@ $(SDCC_IX_LIB):
 
 ##
 ## The program: linked at crt_org_code with crt0-cpc-banked.asm, as the raw
-## main.bin (code, data and the zeroed bss: the boot stage moves all of it)
-## and main.map, with C listings (*.c.lis) for buildcheck.pl's B-24 (#483).
+## main.bin (code, data and the zeroed bss: the boot stage unpacks all of it)
+## and main.map, with C listings (*.c.lis) for buildcheck.pl's B-24 (#483);
+## then packed, for the boot stage.
 ##
-main: $(MAIN_BIN)
+main: $(MAIN_BIN) $(MAIN_ZX0)
 
 $(MAIN_BIN): $(CPC_SRC) $(SDCC_IX_DEP)
 	echo "Linking the program (org $(MM_CRT_ORG_CODE), map S)..."
 	$(STAGE_MMAP); \
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(CRT_CLASSIC_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(CPC_CRT0) -m -o $(MAIN_BIN) $(CPC_SRC)
 
+$(MAIN_ZX0): $(MAIN_BIN)
+	$(ZX0) -f $< $@.tmp >/dev/null 2>&1
+	mv $@.tmp $@
+
 ##
 ## The boot stage: the banks to load (banktool's bank files), assembled with
-## main.bin as its payload, given an AMSDOS header (load and run at
+## $(MAIN_ZX0) as its payload, given an AMSDOS header (load and run at
 ## boot_org) as GAME; each bank file gets one too (load at the window), as
-## GAME.B<n>.  GAME must end below load_limit.  A game with SUBs (#422): the
-## boot stage gets their code (-DBOOT_SUBS), loadertool -c checks them
+## GAME.B<n>.  GAME must end at or below crt_org_code, where it unpacks the
+## program, and so must the boot stage without the firmware restart (the
+## GAME of the tape, the MAIN of a loading screen).  A game with SUBs (#422):
+## the boot stage gets their code (-DBOOT_SUBS), loadertool -c checks them
 ## against it, and each SUB file gets an AMSDOS header (load at its
 ## LOAD_ADDRESS), as $(CPC_SUB_DISC_DIR)/SUB<n>.BIN.
 ##
@@ -368,12 +377,14 @@ boot:
 	{ echo "boot_banks:"; for n in $$banks; do echo "	defb	$$n"; done; \
 	  echo "	defc	BOOT_NUM_BANKS = $$(echo $$banks | wc -w)"; } > $(BOOT_BANKS_INC)
 	z88dk-z80asm -b -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_BIN) $(BOOT_SRC)
-	end=$$(( $(MM_BOOT_ORG) + $$(stat -c%s $(BOOT_BIN)) )); \
-	if [ $$end -gt $$(( $(MM_LOAD_LIMIT) )) ]; then \
-		printf '** ERROR: GAME ends at $$%04X, past load_limit $$%04X: AMSDOS cannot load it\n' $$end $$(( $(MM_LOAD_LIMIT) )); exit 1; fi; \
-	printf '  GAME: $$%04X-$$%04X\n' $$(( $(MM_BOOT_ORG) )) $$(( end - 1 ))
 	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_BIN) -o $(BOOT_FILE)
 	z88dk-z80asm -b -DBOOT_NO_RESTART $(BOOT_NR_WAIT) $(BOOT_NR_MODE) -DBOOT_ORG=$(MM_BOOT_ORG) -DMAIN_ORG=$(MM_CRT_ORG_CODE) -I$(GENERATED_DIR) $(if $(SUB_BINS),-DBOOT_SUBS -I$(GENERATED_DIR_ASMLOADER)) -o=$(BOOT_NR_BIN) $(BOOT_SRC)
+	for b in $(BOOT_BIN) $(BOOT_NR_BIN); do \
+		end=$$(( $(MM_BOOT_ORG) + $$(stat -c%s $$b) )); \
+		if [ $$end -gt $$(( $(MM_CRT_ORG_CODE) )) ]; then \
+			printf '** ERROR: %s, the boot stage and the packed program, ends at $$%04X, past crt_org_code $$%04X, where it unpacks the program\n' $$b $$end $$(( $(MM_CRT_ORG_CODE) )); exit 1; fi; \
+	done
+	printf '  GAME: $$%04X-$$%04X (the program: %d bytes, %d packed)\n' $$(( $(MM_BOOT_ORG) )) $$(( $(MM_BOOT_ORG) + $$(stat -c%s $(BOOT_BIN)) - 1 )) $$(stat -c%s $(MAIN_BIN)) $$(stat -c%s $(MAIN_ZX0))
 	$(APPMAKE) --org $$(( $(MM_BOOT_ORG) )) --exec $$(( $(MM_BOOT_ORG) )) --noext -b $(BOOT_NR_BIN) -o $(BOOT_NR_FILE)
 	for b in $(GENERATED_DIR)/bank_*.bin; do \
 		[ -e "$$b" ] || continue; \

@@ -1,5 +1,11 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- CPC 6128: the program is ZX0-packed in `GAME` (and in the `MAIN` of a game
+  with a loading screen) and the boot stage unpacks it.  The disc and the
+  tape load less, and the SUBs have more room while they load (#515).
+
 ## 0.7.0 (2026-12-23)
 
 RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,
