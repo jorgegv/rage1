@@ -153,8 +153,9 @@ static void case_gfx_01( void ) {
 // 31 are not drawn: there the pixels at game x >= 256 must stay blank.
 // Last, a NULL frame hides the sprite.
 // Checks: 1, 2 on the base capture; 10 + 9 * k + dx for the offsets of
-// base k (k: base 0 dy 0, 3, 7; base 1 dy 0, 5); 60 the hidden sprite; 61,
-// with CPC_FAST_SPRITES (#521), a move waits for the redraw.
+// base k (k: base 0 dy 0, 3, 7; base 1 dy 0, 5); 60 the hidden sprite; with
+// CPC_FAST_SPRITES (#521), 61 a move waits for the redraw, 62 it is drawn
+// without the redraw of cells, which writes jsp_frame_count.
 ////////////////////////////////////////////////////////////////////////////////
 
 #define WIN	24
@@ -238,6 +239,13 @@ static void case_gfx_02( void ) {
     // JSP has the option: a move is kept for the redraw (#521)
     gfx_sprite_move_pixel( spr, &clip32, spr_frame, base_x[ 1 ], base_y[ 1 ] );
     rt_check( spr->flags.moved, 61 );
+    // and the redraw draws it in one go
+    spr_at( 64, 64 );
+    spr_at( 65, 64 );
+    jsp_frame_count = 0xAA;
+    spr_at( 66, 64 );
+    rt_check_eq16( jsp_frame_count, 0xAA, 62 );
+    spr_at( base_x[ 1 ], base_y[ 1 ] );     // for check 60
 #endif
 
     // hidden: the window at the last position is blank
