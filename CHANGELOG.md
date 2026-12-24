@@ -6,6 +6,9 @@
   `rage1-config.yml`, which has only the keys it changes.  A full copy left
   from an old game schema now stops the build: see `doc/USAGE-OVERVIEW.md`,
   "Changing the engine configuration for one game" (#512).
+- Vortex2 songs sound on the CPC as on the ZX: tone slides, vibrato, sample
+  tone offsets, noise and hardware envelopes are now scaled to the CPC's 1 MHz
+  AY, as the notes already were (#513).
 
 ## 0.7.0 (2026-12-23)
 

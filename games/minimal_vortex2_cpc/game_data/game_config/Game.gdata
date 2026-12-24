@@ -19,7 +19,7 @@ BEGIN_GAME_CONFIG
 
 	// Vortex2 tracker: the PT3 songs of games/vortex2. The CPC PSG runs at
 	// 1 MHz and the songs are made for the 1.7734 MHz ZX AY: the player
-	// scales its note periods for the CPC (#385; doc/DATAGEN.md, TRACKER).
+	// scales its periods for the CPC (#385, #513; doc/DATAGEN.md, TRACKER).
 	TRACKER		TYPE=vortex2 IN_GAME_SONG=game_song
 	TRACKER_SONG	NAME=game_song FILE=game_data/music/music1.pt3
 	TRACKER_SONG	NAME=menu_song FILE=game_data/music/music2.pt3
