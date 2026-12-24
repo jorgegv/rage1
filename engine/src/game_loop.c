@@ -40,7 +40,9 @@
 void check_game_pause(void) {
    if ( controller_pause_key_pressed() ) {
       input_wait_nokey();
-      while ( ! controller_pause_key_pressed() ) ;
+      do {
+         input_scan();
+      } while ( ! controller_pause_key_pressed() );
       input_wait_nokey();
    }
 }
