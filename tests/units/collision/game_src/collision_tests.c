@@ -23,6 +23,7 @@
 #include "rage1/types.h"
 #include "rage1/collision.h"
 #include "rage1/hotzone.h"
+#include "rage1/game_state.h"
 #include "rage1/util.h"
 #include "rage1/flow.h"
 
@@ -60,8 +61,14 @@ static const uint8_t expect[ NUM_OVERLAPS ]	= {  0, 0, 0, 0, 0, 0, 1, 1 };
 #define AY	80
 
 static void check_pair( uint8_t want, uint8_t check_no ) {
+    struct position_data_s hero;
     rt_check_eq16( collision_check( &a, &b ), want, check_no );
     rt_check_eq16( collision_check( &b, &a ), want, check_no + 1 );
+    // the hero in the place of a (#523): got and want with 1 in the high byte
+    hero = game_state.hero.position;
+    game_state.hero.position = a;
+    rt_check_eq16( 0x100 | collision_check_hero( &b ), 0x100 | want, check_no );
+    game_state.hero.position = hero;
 }
 
 static void case_collision_01( void ) {

@@ -240,11 +240,11 @@ uint8_t do_rule_check_hero_over_hotzone( struct flow_rule_check_s *check ) __z88
     // if the hotzone has a state, consider if it is active or not
     if ( hz->state_index != ASSET_NO_STATE )
         return ( GET_HOTZONE_FLAG( game_state.current_screen_asset_state_table_ptr[ hz->state_index ].asset_state, F_HOTZONE_ACTIVE ) &&
-            collision_check( &game_state.hero.position, &hz->position )
+            collision_check_hero( &hz->position )
             );
     else
         // if the hotzone does not have a state, it is always active
-        return collision_check( &game_state.hero.position, &hz->position );
+        return collision_check_hero( &hz->position );
 }
 #endif
 
