@@ -27,9 +27,12 @@ function sym {
 	local v=$( awk -v s="$1" '$1 == s && $2 == "=" { sub( /^\$/, "", $3 ); print $3; exit }' "$MAIN_MAP" )
 	[ -z "$v" ] || printf "%d" "0x$v"
 }
+# the engine configuration of the build (RAGE1_CONFIG_YML, Makefile.common)
+CONFIG_YML=build/generated/rage1-config.yml
+[ -e $CONFIG_YML ] || CONFIG_YML=etc/rage1-config.yml
 # value of a memory_map.cpc-flat key, in decimal
 function cfg {
-	printf "%d" "$( perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc-flat"}{$ARGV[0]}' "$1" )"
+	printf "%d" "$( perl -MYAML -e 'print YAML::LoadFile($ARGV[1])->{"memory_map"}{"cpc-flat"}{$ARGV[0]}' "$1" $CONFIG_YML )"
 }
 
 START=$( sym __head )

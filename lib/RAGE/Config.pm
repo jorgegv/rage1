@@ -15,8 +15,10 @@ use utf8;
 
 use YAML qw( LoadFile );
 
-# default config file name
-my $rage1_config_file = "$FindBin::Bin/../etc/rage1-config.yml";
+# config file name: the merge with the game's own rage1-config.yml, if 'make
+# config' left one (tools/merge-config.pl), else the engine's
+my $rage1_config_file = "$FindBin::Bin/../build/generated/rage1-config.yml";
+$rage1_config_file = "$FindBin::Bin/../etc/rage1-config.yml" if not -e $rage1_config_file;
 
 # holds cached value so that file is read only once per execution
 my $rage1_config;

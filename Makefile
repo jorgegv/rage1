@@ -134,6 +134,10 @@ config:
 		$(GENERATED_DIR_BANKED_COMMON)/	\
 		$(GENERATED_DIR_ASMLOADER)/	\
 		$(GENERATED_DIR_SUBS)/
+	# the game's changes to etc/rage1-config.yml (RAGE1_CONFIG_YML, Makefile.common)
+	if [ -f $(TARGET_GAME)/rage1-config.yml ]; then \
+		./tools/merge-config.pl etc/rage1-config.yml $(TARGET_GAME)/rage1-config.yml $(GENERATED_DIR)/rage1-config.yml ; \
+	fi
 	cp -r $(TARGET_GAME)/game_data/* $(GAME_DATA_DIR)/
 	cp -r $(TARGET_GAME)/game_src/* $(GAME_SRC_DIR)/
 	# A2-1: per-platform sibling overlay copy. After the shared trees
