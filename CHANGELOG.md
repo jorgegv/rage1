@@ -3,8 +3,9 @@
 ## Unreleased
 
 - CPC, `CPC_MODE 1_MONO`: `CPC_FAST_SPRITES 1` in `GAME_CONFIG` draws the
-  sprites that touch nothing in about a third less time, for 1 to 1.6 KB of
-  program and a slower full screen redraw.  Off by default (#521).
+  sprites that touch nothing in about a third less time, in the frames where no
+  tile or text changes anywhere on the screen, for 1 to 1.6 KB of program and
+  a slower full screen redraw.  Off by default (#521).
 
 ## 0.7.0 (2026-12-23)
 

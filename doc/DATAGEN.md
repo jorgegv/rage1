@@ -952,16 +952,21 @@ END_GAME_CONFIG
   places, instead of cell by cell: about a third less time to draw it. The
   picture is the same, and the game's data and code do not change. Any other
   sprite is drawn as without the option in that frame: one that shares cell
-  columns and pixel lines with another sprite, is over a cell that something
-  else changed or that is drawn in front of the sprites, is partly outside its
-  area, is more than 8 cells wide or moved 16 pixels or more.
+  columns and pixel lines with another sprite, is over a cell that is drawn in
+  front of the sprites, is partly outside its area, is more than 8 cells wide
+  or moved 16 pixels or more. And in a frame where anything else changes a
+  cell, **anywhere on the screen** (a tile, a counter, a text), **all** the
+  sprites are drawn as without the option.
 
-  It pays when the drawing of sprites is what slows the game loop, and they
-  are usually apart: a room with an enemy or two and the hero walking. It does
-  nothing for sprites that are always on each other, and little for a loop
-  that is slow for another reason. In a game of 56 screens for the CPC 6128,
-  hero walking and music on, a loop went from 39.4-50.7 ms to 28.8-43.8 ms in
-  four rooms of 2 and 3 enemies. Measure your own. It costs:
+  It pays when the drawing of sprites is what slows the game loop, and they are
+  usually apart: a room with an enemy or two and the hero walking, and nothing
+  else changing on the screen in most frames. A game that changes a tile, a
+  counter or a text in most frames pays the memory and the slower full redraw
+  for almost nothing. It does nothing for sprites that are always on each
+  other, and little for a loop that is slow for another reason. In a game of 56
+  screens for the CPC 6128, hero walking and music on, a loop went from
+  39.4-50.7 ms to 28.8-43.8 ms in four rooms of 2 and 3 enemies. Measure your
+  own. It costs:
   * memory: about 1 KB of the program, 1.6 KB with coloured sprites
   (a `CPC_PALETTE`), and 3 bytes per sprite;
   * a full redraw of the screen, as on entering a screen, takes 21 % longer,
