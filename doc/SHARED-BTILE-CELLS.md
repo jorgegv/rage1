@@ -269,6 +269,41 @@ there. It does not know where they are, and the block is in RAM that is always
 mapped, like the dataset buffer. No engine code was changed for this: in the
 running game there is only different data.
 
+### One BTile, byte by byte
+
+BTile 65 of dataset 0 of Cesare, 2 columns by 3 rows, in `CPC_MODE 1_MONO`. The
+addresses are those of the dataset when it is unpacked at `0x0900`:
+
+```
+0x0900  the dataset: 155 BTiles, table at 0x1C4D
+        9B 00  4D 1C ...
+
+0x1D51  BTile 65 (0x1C4D + 65 * 4): 3 rows, 2 columns, pointers at 0x15E1
+        03 02  E1 15
+
+0x15E1  its pointers, a row at a time
+        61 10  C0 08     0x1061  0x08C0
+        D4 0D  F8 08     0x0DD4  0x08F8
+        A0 0E  79 11     0x0EA0  0x1179
+
+0x1061  in the dataset              0x08C0  in the block
+        80 CD 33 86 88 90 E0 01             E2 83 81 C0 61 77 DE 83
+```
+
+A pointer below `0x0900` is to the block, and one above to the dataset, but
+nobody looks at that: the two are addresses of 8 bytes. Dataset 5 has the same
+`0x08C0` in its pointers, and not the 8 bytes.
+
+Of the 12,011 pointers in the nine datasets, 8,594 are to the block, 72 %.
+
+The pointer goes further than the dataset. To put a tile, JSP does not copy its
+pixels: it keeps the pointer in its table of the background (BTT, two bytes for each
+cell of the screen). It reads the 8 bytes when it paints the cell, and again each
+time a sprite moves over it and the background has to be under the sprite. So
+the cells have to be readable at any moment of the game, and not only while the
+screen is drawn. That is why they cannot stay in a bank, and why the block is in
+RAM that is always there.
+
 ## The memory map
 
 Low RAM without the block and with one of 2,048 bytes, in `CPC_MODE` `1_MONO`
