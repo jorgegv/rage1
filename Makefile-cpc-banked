@@ -447,8 +447,8 @@ loadscreen:
 	if [ -e $(LOADSCREEN_SCR) ]; then \
 		echo "Assembling the loading screen stage (org $(MM_LOADSCREEN_ORG))..." ; \
 		rm -rf $(LOADSCREEN_DISC_DIR) && mkdir -p $(LOADSCREEN_TAPE_DIR) || exit 1; \
-		z88dk-z80asm -b -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_DISC_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
-		z88dk-z80asm -b -DLS_TAPE -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_TAPE_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		z88dk-z80asm -b -DLS_BOOT_STAGE -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_DISC_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		z88dk-z80asm -b -DLS_TAPE -DLS_BOOT_STAGE -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_TAPE_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
 		end=$$(( $(MM_LOADSCREEN_ORG) + $$(stat -c%s $(LOADSCREEN_DISC_DIR)/loadscreen.bin) )); \
 		if [ $$end -gt $$(( $(MM_BOOT_ORG) )) ]; then \
 			printf '** ERROR: the loading screen stage ends at $$%04X, past boot_org $(MM_BOOT_ORG)\n' $$end; exit 1; fi; \

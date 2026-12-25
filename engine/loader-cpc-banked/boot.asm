@@ -32,7 +32,11 @@
 ;;      built with -DBOOT_WAIT_KEY (the MAIN of a game with LOADING_SCREEN
 ;;      ... WAIT_ANY_KEY, #436): then waits for a key and for no key, with
 ;;      the loading screen still shown, as loadscreen.asm does on cpc464;
-;;   2. switches the interrupts, the firmware and both ROMs off (mode 1;
+;;      each file is closed with CAS IN ABANDON, not CAS IN CLOSE: on disc
+;;      CLOSE turns the drive's motor off, and the next OPEN waits a second
+;;      for it (on tape they are the same routine);
+;;   2. switches the interrupts, the firmware and both ROMs off, and the
+;;      motor of the disc drive, which nothing would turn off later (mode 1;
 ;;      built with -DBOOT_LS_MODE=<mode>, the MAIN of a game whose loading
 ;;      screen is in mode 0 or 2, #442: that mode, so that the loading
 ;;      screen stays as it is until step 4);
@@ -62,11 +66,12 @@
 
 	defc	CAS_IN_OPEN	= 0xBC77	; B name length, HL name, DE 2K buffer
 	defc	CAS_IN_DIRECT	= 0xBC83	; HL address: reads the whole file
-	defc	CAS_IN_CLOSE	= 0xBC7A
+	defc	CAS_IN_ABANDON	= 0xBC7D	; closes the file, the disc motor stays on
 	defc	MC_START_PROGRAM = 0xBD16	; C ROM, HL entry: restarts the firmware
 	defc	KL_ROM_WALK	= 0xBCCB	; starts the background ROMs
 	defc	CAS_NOISY	= 0xBC6B	; A not 0: no cassette messages
 	defc	GA_PORT		= 0x7F		; gate array (B of the out)
+	defc	FDC_MOTOR	= 0xFA7E	; bit 0: the motor of the disc drives
 	defc	KM_TEST_KEY	= 0xBB1E	; A key number: NZ if pressed
 IFNDEF BOOT_LS_MODE
 	defc	BOOT_LS_MODE	= 1		; the screen mode at step 2
@@ -121,7 +126,7 @@ boot_next_bank:
 	ld	hl,0x4000
 	call	CAS_IN_DIRECT
 	jr	nc,boot_error
-	call	CAS_IN_CLOSE
+	call	CAS_IN_ABANDON
 	ld	bc,GA_PORT * 256 + 0xC0	; RAM configuration 0: base RAM
 	out	(c),c
 	pop	hl
@@ -154,6 +159,8 @@ ENDIF
 	ld	bc,GA_PORT * 256 + 0x8C + BOOT_LS_MODE	; the mode, lower and upper ROM off
 	out	(c),c
 	ld	bc,GA_PORT * 256 + 0xC0	; base RAM
+	out	(c),c
+	ld	bc,FDC_MOTOR		; bit 0 of C is 0: motor off (no drive: nothing)
 	out	(c),c
 
 	;; the firmware's stack is in its RAM, where a SUB may run and the

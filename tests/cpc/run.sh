@@ -50,7 +50,8 @@
 #   XFAIL               as in tier I
 #   FIRMWARE=1          the snapshot is taken while code run by the BASIC
 #                       loader still runs, with the firmware (a SUB, #364):
-#                       <ID> does not check that both ROMs are off
+#                       <ID> does not check that both ROMs are off, nor, on a
+#                       disc, that the motor of the drive is
 #   PSG_FRAMES=N        optional (#427): a second run of the same disc with
 #                       the same KEYS, its snapshot N frames after RUN"GAME.
 #                       (N > FRAMES), in <out>/psg/; the case <ID>.psg (list
@@ -315,10 +316,14 @@ for dir in "$TESTS"/*/; do
         # gate array ROM/mode register, SNA offset 0x40: bit 2 set = lower
         # ROM off, bit 3 set = upper ROM off
         rom=$(od -An -tu1 -j64 -N1 "$out/run.sna" | tr -d ' ')
+        # the motor of the disc drive, SNA offset 0x9C: 0 = off
+        motor=$(od -An -tu1 -j156 -N1 "$out/run.sna" | tr -d ' ')
         if [ "${FIRMWARE-}" = 1 ]; then
             echo "CASE $id PASS" >>"$cases"
         elif [ $(( rom & 12 )) -ne 12 ]; then
             echo "CASE $id FAIL a ROM is enabled in the snapshot (gate array ROM/mode register $rom): the game does not own the machine" >>"$cases"
+        elif [ "$media" = game.dsk ] && [ "$motor" != 0 ]; then
+            echo "CASE $id FAIL the motor of the disc drive is on in the snapshot ($motor): the loader did not turn it off" >>"$cases"
         else
             echo "CASE $id PASS" >>"$cases"
         fi
