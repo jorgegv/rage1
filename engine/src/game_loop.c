@@ -158,7 +158,11 @@ void check_collisions(void) {
 
     collision_check_hero_with_sprites();
 #ifdef BUILD_FEATURE_HERO_HAS_WEAPON
-    collision_check_bullets_with_sprites();
+    // most of the time there is no bullet in the air.  This is asked here: with
+    // a return at the start of the function, SDCC keeps its variables in memory
+    // on the ZX, and the check with a bullet takes twice as long
+    if ( game_state.bullet.active_bullets )
+        collision_check_bullets_with_sprites();
 #endif // BUILD_FEATURE_HERO_HAS_WEAPON
 }
 

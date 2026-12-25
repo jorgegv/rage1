@@ -72,10 +72,6 @@ void collision_check_bullets_with_sprites( void ) {
     struct enemy_info_s *s;
     uint8_t si,bi;
 
-    // most of the time there is no bullet in the air
-    if ( ! game_state.bullet.active_bullets )
-        return;
-
     bi = BULLET_MAX_BULLETS;
     while ( bi-- ) {
         if ( IS_BULLET_ACTIVE( game_state.bullet.bullets[ bi ] ) ) {
