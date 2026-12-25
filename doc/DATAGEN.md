@@ -993,7 +993,7 @@ END_GAME_CONFIG
   pays the memory and the slower full redraw for almost nothing. It does little
   for a loop that is slow for another reason. In a game of 56
   screens for the CPC 6128, hero walking and music on, a loop went from
-  39.4-50.7 ms to 28.8-43.8 ms in four rooms of 2 and 3 enemies. Measure your
+  35.0-47.8 ms to 25.8-41.1 ms in four rooms of 2 and 3 enemies. Measure your
   own. It costs:
   * memory: about 1.6 KB of the program, 2.3 KB with coloured sprites
   (a `CPC_PALETTE`), the buffer in them, and 3 bytes per sprite;
