@@ -46,6 +46,9 @@ contribute to the engine!
 * [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md): memory maps on the Amstrad CPC,
   and how to read `make mem` there
 
+* [CPC-LOADERS.md](CPC-LOADERS.md): how a game is loaded on the Amstrad CPC,
+  from disc and tape, compared with the ZX loader
+
 * [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md): on the CPC 6128, how to
   store once the BTile cells that several datasets use, to fit more screens
 
