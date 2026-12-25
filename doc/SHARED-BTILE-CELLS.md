@@ -192,15 +192,15 @@ a size of 2,048:
 
 | Game | Block | All, unpacked | All, packed | Largest, unpacked |
 |---|---|---|---|---|
-| `games/default_jsp` | no | 4,568 | 2,581 | 1,942 |
-| `games/default_jsp` | 448 used | 3,476 | 1,898 | 1,531 |
-| `games/monochrome` | no | 4,451 | 2,413 | 1,975 |
-| `games/monochrome` | 464 used | 3,335 | 1,742 | 1,557 |
+| `games/default_jsp` | no | 4,546 | 2,566 | 1,932 |
+| `games/default_jsp` | 404 used | 3,476 | 1,897 | 1,531 |
+| `games/monochrome` | no | 4,427 | 2,413 | 1,968 |
+| `games/monochrome` | 418 used | 3,335 | 1,740 | 1,557 |
 
-They save about 27 % of their datasets, but only 683 and 671 bytes, and they
+They save about 27 % of their datasets, but only 669 and 673 bytes, and they
 fitted already: they are examples of games that do not need it. They also show a
-block that is not full. For `games/default_jsp`, `shared_btile_cells_size: 448` and
-`banked_dataset_base: 0x02C0` give the same with 1,600 bytes more for the buffer.
+block that is not full. For `games/default_jsp`, `shared_btile_cells_size: 404` and
+`banked_dataset_base: 0x0294` give the same with 1,644 bytes more for the buffer.
 
 ## Grouping the screens
 
