@@ -1515,7 +1515,7 @@ guards are relied on.
 | `hero` | movement, steps, clamping, obstacles, animation, steady frame, startup position | int_step @ all four; frac_step @ 48:sp1 | int_step@48:sp1 |
 | `damage` | lives, LIVES_AREA, simple and advanced damage, health display, harmful tiles | simple, advanced @ 48:sp1 128:sp1 | both @48:sp1 |
 | `enemy` | LINEAR movement, bounce, sequences, active/inactive, colour | base @ all four | base@48:sp1 |
-| `bullet` | firing, bullets, weapon gating | always @ 48:sp1 48:jsp 128:sp1; right31, topbot @ 48:sp1 128:sp1; autofire, weapon_item @ 48:sp1 | all five variants @48:sp1 |
+| `bullet` | firing, bullets, weapon gating | always @ 48:sp1 48:jsp 128:sp1; right31, topbot @ 48:sp1 128:sp1; autofire, weapon_item @ 48:sp1; color @ 48:sp1 48:jsp (#510) | all six variants @48:sp1 |
 | `map` | screens, hotzones, warps, titles, background, per-screen state, datasets per screen | base @ 48:sp1 128:sp1 128:jsp; lost_warp @ 48:sp1; home_btile @ 128:sp1 (D-57, task 28) | base@128:sp1 |
 | `btile` | tile-type map, draw/remove, animated, enable/disable, harmful | map2bit @ 48:sp1 48:jsp 128:sp1; map8bit (with CRUMBS) @ 48:sp1 128:sp1; nostate @ 48:sp1 | map2bit@48:sp1, map8bit@48:sp1 |
 | `inventory` | items, inventory area, crumbs | base @ 48:sp1 128:sp1 | base@48:sp1 |
@@ -1527,7 +1527,7 @@ guards are relied on.
 | `loading` | SUBs (incl. `RUN_ADDRESS`, compressed), loading screen, BINARY_DATA | sub48 @ 48:sp1 (uncompressed; datagen requires `LOAD_ADDRESS` ≥ 0xC000 on 48K, e.g. the SP1 data area as in `sub_bufs_48`); sub128 @ 128:sp1; scr @ 128:sp1; png @ 48:sp1 128:sp1; bindata @ 48:sp1 128:sp1 | sub128@128:sp1 |
 | `gfx` | backend parity, clipping, charset, mono | full @ 48:sp1 48:jsp 128:jsp; mono @ 48:sp1 48:jsp; charset, charset255 @ 48:sp1 | full@48:sp1, full@48:jsp |
 
-That is 15 programs: 25 builds per push and 68 for the full matrix.
+That is 15 programs: 28 builds per push and 79 for the full matrix.
 Variants named after a defect (`maxds`, `lost_warp`, `nostate`,
 `stale_map`, `charset255`) isolate a case whose defect can hang, crash or
 corrupt memory, or (`lost_warp`) leave the game on the wrong screen
@@ -1955,8 +1955,8 @@ reported through `rt`. The program's own `BULLET` line (`hero.extra`):
 `BulletDir` (1×1, one frame per direction), `DX=3 DY=2 DELAY=1
 MAX_BULLETS=3 RELOAD_DELAY=12`; variants `always` (the plan's base),
 `right31` (`LEFT=0 RIGHT=31`), `topbot` (`TOP=0 BOTTOM=23`), `autofire`
-(`AUTOFIRE=1`) and `weapon_item`
-(`INITIALLY_ENABLED=0 WEAPON_ITEM=Knife`). The arena (`Screen01`) has
+(`AUTOFIRE=1`), `weapon_item`
+(`INITIALLY_ENABLED=0 WEAPON_ITEM=Knife`) and `color` (`COLOR`, #510). The arena (`Screen01`) has
 one-cell walls for each direction, two still enemies and the knife.
 Expected values come from the game data and the docs, never from the
 engine's bullet code: the bullet box is the sprite's cell size (8×8,
@@ -2056,15 +2056,17 @@ the kill iterations only, `F_GAME_ALL_ENEMIES_KILLED` only after the
 second. U-bullet-05 (`weapon_item`): three presses without the knife shoot
 nothing; after walking onto it, a press shoots. U-bullet-07 (`color`,
 @48:sp1 48:jsp, #510): the hero on whole cells (x 64, y 104) shoots once to
-the right; in every iteration in which it, or the bullet, has not moved, the
-attributes of its 4 cells must be INK_WHITE (checks 1 to 4) and that of the
-bullet's top left cell INK_RED (check 5), on the background's PAPER_BLACK;
+the right. From the fourth iteration in a row that it stands there, the
+attributes of its 4 cells must be INK_WHITE (checks 1 to 4). In every
+iteration in which the bullet has not moved, that of its top left cell must
+be INK_RED (check 5); not at its first position, where it is not drawn yet
+(it is from its first move on). The paper is the background's PAPER_BLACK;
 checks 6 and 7 count the looks. Without the engine's `gfx_sprite_set_color()`
 call of the hero, or of the bullets, it fails. Deviations: the extra
 cases `-frame` and `-blank`; `RELOAD_DELAY` 12 (not a value from
 `games/`) so that 3 bullets are in flight at once with this `DELAY`; the
 plan matrix is kept (`always` @48:sp1 48:jsp 128:sp1, `right31` and
-`topbot` (#263) @48:sp1 128:sp1, `autofire` and `weapon_item` @48:sp1). Each case family was shown
+`topbot` (#263) @48:sp1 128:sp1, `autofire` and `weapon_item` @48:sp1; `color` came with #510). Each case family was shown
 to fail on a mutated scratch copy of the engine, and fixing D-12 and D-58
 on a scratch copy turns their XFAILs into XPASS (and the D-54 fix
 removes the `-frame` measurement's failures). The program's

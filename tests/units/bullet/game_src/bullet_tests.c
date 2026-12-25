@@ -529,6 +529,9 @@ static void observe( void ) {
 // the hero stands on whole cells: 2x2 of them
 #define COLOR_HX	64
 #define COLOR_HY	104
+// where the shot starts: the bullet is not drawn there, only from its first
+// move on
+#define COLOR_BX0	( COLOR_HX + HERO_W )
 static uint8_t hero_still, hero_looks, bullet_looks;
 
 static uint8_t attr_at( uint8_t r, uint8_t c ) {
@@ -549,7 +552,7 @@ static void observe_colors( void ) {
             chk16( C13, attr_at( COLOR_HY / 8 + ( i >> 1 ), COLOR_HX / 8 + ( i & 1 ) ), HERO_ATTR, 1 + i );
     }
     for ( i = 0; i < B_MAX; i++ )
-        if ( slot[ i ].active && IS_BULLET_ACTIVE( BS( i ) ) &&
+        if ( slot[ i ].active && IS_BULLET_ACTIVE( BS( i ) ) && slot[ i ].x != COLOR_BX0 &&
             BS( i ).position.x.part.integer == slot[ i ].x && BS( i ).position.y.part.integer == slot[ i ].y ) {
             if ( bullet_looks < 255 )
                 bullet_looks++;
@@ -696,8 +699,8 @@ static const struct step_s steps[] = {
     { OP_POS, 60, 100 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 60, 100 }, { OP_FIRE, T_GUN, 0 }, { OP_IDLE, 0, 0 },
 #endif
 #ifdef TEST_VARIANT_color
-    // U-bullet-07: one shot to the right, to the border (from x 80, 50 moves
-    // of 3: the last position is 230)
+    // U-bullet-07: one shot to the right, to the border (from x 80, 53 moves
+    // of 3: the last position is 239)
     { OP_POS, COLOR_HX, COLOR_HY }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, COLOR_HX, COLOR_HY },
     { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
 #endif
@@ -1055,7 +1058,7 @@ static void report_all( void ) {
     report( C12, "U-bullet-03-start" );
 #elif defined( TEST_VARIANT_color )
     // the colours were really looked at: the bullet stands still in one of
-    // every two iterations of its 50 moves
+    // every two iterations of its 53 moves
     chk( C13, hero_looks >= 100, 6 );
     chk( C13, bullet_looks >= 40, 7 );
     report( C13, "U-bullet-07" );

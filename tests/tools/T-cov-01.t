@@ -31,8 +31,8 @@
 #     match in tools/datagen.pl or lib/RAGE/Datagen/*.pm (another variable,
 #     a helper sub, outside a parser state) is an error unless it matches
 #     $check / $action (flow names: part (c)), so a keyword read some new
-#     way is never missed silently; so is an INK_* colour matched against
-#     $color (check_ink_color, #510), a value and not a gdata line.
+#     way is never missed silently.  Exempt: an INK_(...) pattern matched
+#     against $color (check_ink_color, #510), a value and not a gdata line.
 #     Options are listed by hand in
 #     keywords.txt (datagen parses them generically).  Fails on: keywords
 #     missing from keywords.txt, keyword entries datagen no longer has,
