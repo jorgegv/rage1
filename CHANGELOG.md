@@ -1,6 +1,11 @@
 # RAGE1 ChangeLog
 
-## Unreleased
+## 0.7.1 (2026-12-25)
+
+A game made with RAGE1 0.7.0 needs no change, unless it has its own full copy
+of `rage1-config.yml` (#512, below).  After moving the `rage1/` submodule, run
+`git submodule update --init --recursive`: JSP changes to 0.5.1.  The Docker
+images are those of 0.7.0.
 
 - A game can change values of `etc/rage1-config.yml` with its own
   `rage1-config.yml`, which has only the keys it changes.  A full copy left

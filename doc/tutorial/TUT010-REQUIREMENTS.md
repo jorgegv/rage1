@@ -40,7 +40,7 @@ tools already installed and configured; it is built from the
 [`docker/Dockerfile`](../../docker/Dockerfile) file in the RAGE1
 repository.  It is versioned with RAGE1: the image for RAGE1 version
 `<version>` is `zxjogv/rage1-z88dk:<version>-build`, e.g.
-`zxjogv/rage1-z88dk:0.7.0-build` for RAGE1 0.7.0 (see
+`zxjogv/rage1-z88dk:0.7.0-build` for RAGE1 0.7.0 and 0.7.1 (see
 [`docker/README.md`](../../docker/README.md)).  Use the one that matches
 the RAGE1 version you are going to work with.
 
