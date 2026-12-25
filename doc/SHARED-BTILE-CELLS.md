@@ -101,27 +101,29 @@ a bigger one while the largest dataset fits. The limits:
 - **`banked_dataset_base`**: `shared_btile_cells_base` plus the size, or higher.
 
 A cell takes 8 bytes in `CPC_MODE` `1_MONO` and `2`, 16 in `1` and `1_IMASK`
-and 32 in `0` and `0_IMASK`: 2,048 bytes hold 256, 128 or 64 cells.
+and 32 in `0` and `0_IMASK`: 2,048 bytes hold 256, 128 or 64 cells, and some
+more because they overlap (see "How datagen builds the block").
 
 ### Seeing what you gain
 
 The build prints, for each dataset, its size and the most it can have:
 
 ```
--- dataset_0.bin uncompressed: 8746 bytes (max 10163)
--- dataset_0.zx0 compressed: 5256 bytes
+-- dataset_0.bin uncompressed: 8406 bytes (max 10163)
+-- dataset_0.zx0 compressed: 5135 bytes
 ```
 
 and, at the end, the use of the low RAM and the end of `GAME`, the disc file
 with the program:
 
 ```
-  low memory: stack $0040-$00FF (192 bytes), dataset buffer $0900-$2F63 (largest dataset 9828 bytes), 335 bytes free, JSP tables $30B3-$3FFF
-  shared BTile cells: $0100-$08FF (2048 bytes of 2048)
-  GAME: $0200-$463B (the program: 28553 bytes, 15169 packed)
+  low memory: stack $0040-$00FF (192 bytes), dataset buffer $0900-$2F15 (largest dataset 9750 bytes), 413 bytes free, JSP tables $30B3-$3FFF
+  shared BTile cells: $0100-$08FE (2047 bytes of 2048)
+  GAME: $0200-$4E0B (the program: 30188 bytes, 17006 packed)
 ```
 
-`2048 bytes of 2048` is what the block has and what it can have. If the line
+`2047 bytes of 2048` is what the block has and what it can have: with a few
+bytes left, less than a cell, it is full. If the line
 `shared BTile cells` is not there, there is no block: the size is still 0, the
 game has only one dataset, no cell is in two datasets, or the build is not for
 the CPC 6128. The configuration that the build used is
@@ -162,26 +164,26 @@ or with one of 2,048 bytes. Nothing else changes. Sizes in bytes:
 
 | Datasets | Block | All, unpacked | All, packed | Largest, unpacked | Fits in the banks |
 |---|---|---|---|---|---|
-| 10, as on the ZX | no | 90,438 | 53,397 | 10,805 | no |
-| 10, as on the ZX | 2,048 | 80,474 | 45,284 | 9,839 | yes |
-| 9, grouped again | no | 85,764 | 49,243 | 11,004 | no |
-| 9, grouped again | 2,048 | 77,765 | 42,704 | 9,828 | yes |
+| 10, as on the ZX | no | 87,458 | 52,278 | 10,338 | no |
+| 10, as on the ZX | 2,048 | 78,327 | 44,294 | 9,342 | yes |
+| 9, grouped again | no | 83,169 | 48,224 | 10,827 | no |
+| 9, grouped again | 2,048 | 76,115 | 42,020 | 9,750 | yes |
 
-With its original groups the game gets 8,113 bytes of the banks for 2,048 bytes
+With its original groups the game gets 7,984 bytes of the banks for 2,048 bytes
 of low RAM, 15 % of its datasets, and that is what makes it fit. Without the block
 the build stops with `There is no dataset layout possible with the available memory
 banks`.
 
-The block is full in both cases, and leaves the dataset buffer 324 and 335
-bytes over the largest dataset. In the new groups its 256 cells are used like
-this:
+The block is full in both cases, and leaves the dataset buffer 821 and 413
+bytes over the largest dataset. In the new groups it has 302 cells, 46 more than
+would fit without overlapping them, and they are used like this:
 
-| Cells | 35 | 106 | 52 | 19 | 35 | 8 | 1 |
+| Cells | 81 | 106 | 52 | 19 | 35 | 8 | 1 |
 |---|---|---|---|---|---|---|---|
 | Datasets that use each | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 
-The one in 8 datasets is the empty cell, 8 bytes at 0. `GAME` ends at `0x463B`,
-14,788 bytes below its limit.
+The one in 8 datasets is the empty cell, 8 bytes at 0. `GAME` ends at `0x4E0B`,
+12,788 bytes below its limit.
 
 ### The test games of RAGE1
 
@@ -215,8 +217,8 @@ gain, and the block changes which grouping is best.
   the cells in more datasets first, that is, the ones no grouping can bring
   together: a wall, a floor, an empty cell.
 
-The figures of Cesare show both effects. Grouping its screens again saves 4,154
-bytes, and the block 8,113; the two together 10,693, less than the sum, because
+The figures of Cesare show both effects. Grouping its screens again saves 4,054
+bytes, and the block 7,984; the two together 10,258, less than the sum, because
 part of what each one saves is the same. The new groups were searched with
 the block on, by a script of the game that looks for the groups and for the
 cells of the block together; without the block, other groups could be better.
@@ -241,11 +243,34 @@ the configuration:
 3. It sorts the rest: first those in the most datasets; between them, those that
    appear the most times in the BTiles; between those, by their bytes, so that
    the same data always gives the same block.
-4. It takes from the top as many whole cells as fit in the size, and writes them
-   to `build/generated/shared_btile_cells.bin`. If there are none it writes no
-   file.
+4. It takes cells from the top while they fit in the size. They are not put one
+   after another, but overlapped: if one ends with the bytes another one starts
+   with, those bytes are stored once. The order in the block is the one that
+   shares the most, with the greedy of
+   [BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md), the same that the cells of a
+   dataset have. So it starts with the cells that fit without that, 256 of 8
+   bytes in 2,048, and adds the next one, overlapping all of them again, until
+   the block would be longer than the size.
+5. It writes the block to `build/generated/shared_btile_cells.bin`. If there are
+   no cells it writes no file.
 
-The address of a cell is then the base plus its position in the block.
+For example, four cells in 22 bytes, and not 32:
+
+```
+the cells, from the top:  A  00 00 00 00 00 00 00 00
+                          B  00 00 00 FF FF 00 00 00
+                          C  FF 80 80 80 FF 08 08 08
+                          D  08 08 08 FF 00 00 00 00
+
+the block:  FF 80 80 80 FF 08 08 08 FF 00 00 00 00 00 00 00 00 FF FF 00 00 00
+          C FF 80 80 80 FF 08 08 08
+          D                08 08 08 FF 00 00 00 00
+          A                            00 00 00 00 00 00 00 00
+          B                                           00 00 00 FF FF 00 00 00
+```
+
+The address of a cell is then the base plus its position in the block. It can be
+any byte, not only a multiple of the cell size.
 `generate_btiles()` uses it when it writes the BTiles of a dataset. The cells of
 the block are left out of the dataset's array, and their pointers are numbers
 instead of places in that array. In `build/generated/datasets/dataset_<n>.src/main.c`:
@@ -275,26 +300,26 @@ BTile 65 of dataset 0 of Cesare, 2 columns by 3 rows, in `CPC_MODE 1_MONO`. The
 addresses are those of the dataset when it is unpacked at `0x0900`:
 
 ```
-0x0900  the dataset: 155 BTiles, table at 0x1C4D
-        9B 00  4D 1C ...
+0x0900  the dataset: 155 BTiles, table at 0x1AF9
+        9B 00  F9 1A ...
 
-0x1D51  BTile 65 (0x1C4D + 65 * 4): 3 rows, 2 columns, pointers at 0x15E1
-        03 02  E1 15
+0x1BFD  BTile 65 (0x1AF9 + 65 * 4): 3 rows, 2 columns, pointers at 0x148D
+        03 02  8D 14
 
-0x15E1  its pointers, a row at a time
-        61 10  C0 08     0x1061  0x08C0
-        D4 0D  F8 08     0x0DD4  0x08F8
-        A0 0E  79 11     0x0EA0  0x1179
+0x148D  its pointers, a row at a time
+        E7 0A  05 08     0x0AE7  0x0805
+        D1 11  22 08     0x11D1  0x0822
+        56 0C  A9 0F     0x0C56  0x0FA9
 
-0x1061  in the dataset              0x08C0  in the block
+0x0AE7  in the dataset              0x0805  in the block
         80 CD 33 86 88 90 E0 01             E2 83 81 C0 61 77 DE 83
 ```
 
 A pointer below `0x0900` is to the block, and one above to the dataset, but
 nobody looks at that: the two are addresses of 8 bytes. Dataset 5 has the same
-`0x08C0` in its pointers, and not the 8 bytes.
+`0x0805` in its pointers, and not the 8 bytes.
 
-Of the 12,011 pointers in the nine datasets, 8,594 are to the block, 72 %.
+Of the 12,011 pointers in the nine datasets, 8,977 are to the block, 75 %.
 
 The pointer goes further than the dataset. To put a tile, JSP does not copy its
 pixels: it keeps the pointer in its table of the background (BTT, two bytes for each
@@ -372,8 +397,8 @@ where step 4 would clear it.
 
 ### Why it is not packed
 
-There is little to win. The block of Cesare, 2,048 bytes, takes 1,757 packed: 291
-bytes less in `GAME`, which had 14,788 to spare, and about 1.5 seconds of tape. And
+There is little to win. The block of Cesare, 2,047 bytes, takes 1,846 packed: 201
+bytes less in `GAME`, which has 12,788 to spare, and about a second of tape. And
 it could not be the last step any more: the unpacker is in the code of the boot
 stage, where the block goes, and it uses the stack. It would have to be copied
 to another place first.
