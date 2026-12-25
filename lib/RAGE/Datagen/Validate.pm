@@ -370,6 +370,17 @@ sub check_game_config_is_valid {
         }
     }
 
+    # CPC_SPRITE_SECOND_PEN 1: the sprites must be in pens 1 to 3; ZX ignores it
+    if ( $is_cpc and ( $ctx->{game_config}->{'cpc_sprite_second_pen'} // 0 ) eq '1' ) {
+        if ( cpc_mono_pens( $ctx ) ) {
+            add_build_feature( $ctx, 'CPC_SPRITE_SECOND_PEN' );
+        } else {
+            warn sprintf( "CPC_SPRITE_SECOND_PEN: %s: it needs CPC_MODE 1_MONO and a CPC_PALETTE\n",
+                $ctx->{cpc_sprite_second_pen_location} );
+            $errors++;
+        }
+    }
+
     # ENEMY_FRAME_ON_MOVE 1 (#524): a new frame waits for the enemy's next move
     if ( $ctx->{game_config}->{'enemy_frame_on_move'} ) {
         add_build_feature( $ctx, 'ENEMY_FRAME_ON_MOVE' );
