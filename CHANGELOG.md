@@ -28,8 +28,9 @@
   `shared_btile_cells_size` in `rage1-config.yml`, 0 by default (#516,
   `doc/SHARED-BTILE-CELLS.md`).
 - The game loop is shorter with enemies on the screen: they are walked with
-  pointers, and the sprite of each one is fetched only when its frame or its
-  position changes (#522).
+  pointers, and the sprite of each one is fetched only when it moves or when
+  the delay of its frame ends, not in every loop; one whose sprite has a
+  single frame is still fetched in every loop (#522).
 - The game loop is shorter with enemies and hot zones on the screen: the
   hero's collision checks do less work, and the bullets are not checked
   when none is in the air (#523).
