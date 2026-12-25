@@ -3634,7 +3634,7 @@ the tile type map past its 256th byte (#430), and `minimal_jsp_cpc_mode0`'s
 hero walks right into an obstacle (#431), as does `minimal_jsp_cpc_mode0_imask`'s,
 off the BTile it starts on (#432). Beyond a boot, a game whose screen changes on its own
 is captured at later frames (#366): `minimal_audio_cpc`'s enemy moves
-(LINEAR), so its screen 500 frames later differs from the boot one and
+(LINEAR), so its screen 450 frames later differs from the boot one and
 shows the game loop still running. The other CPC test games show nothing
 that moves (`minimal_jsp`, `minimal_jsp_cpc_mode1`, `minimal_jsp_cpc_mode2`, `minimal_jsp_cpc_mode0`, `minimal_jsp_cpc_mode0_imask`, `minimal`, `mapgen`,
 `sub_bufs_cpc`). The `cpc6128` test games are the banked test game,
@@ -3667,8 +3667,8 @@ the same with and without the font.
 
 | ID | Pri | Test |
 |---|---|---|
-| C-minimal_audio_cpc-cpc464-boot | P1 | `games/minimal_audio_cpc` (the engine's game loop with Arkos 2 music and a tracker effect on the CPC 464; #366) boots from its disc, its menu function waits for a key, s typed at frame 350 starts the game (`SYNC=300`, in that wait: where the enemy is does not depend on the load time, #502); 650 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the bottom wall, the two `Live` decorations, the hero and the Blob enemy; the game's first `BACKGROUND`, the top wall, is replaced by its second, as `BACKGROUND` is one per screen) |
-| C-minimal_audio_cpc-cpc464-later | P2 | the same game, run as C-minimal_audio_cpc-cpc464-boot (its build, the same s key and `SYNC`), 500 frames later, 1150 after `RUN"GAME.`: the enemy has moved on, the rest is as at 650 frames, and the screen state equals its own reference (#366, #502) |
+| C-minimal_audio_cpc-cpc464-boot | P1 | `games/minimal_audio_cpc` (the engine's game loop with Arkos 2 music and a tracker effect on the CPC 464; #366) boots from its disc, its menu function waits for a key, s typed at frame 350 starts the game (`SYNC=300`, in that wait: where the enemy is does not depend on the load time, #502); 700 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the bottom wall, the two `Live` decorations, the hero and the Blob enemy; the game's first `BACKGROUND`, the top wall, is replaced by its second, as `BACKGROUND` is one per screen) |
+| C-minimal_audio_cpc-cpc464-later | P2 | the same game, run as C-minimal_audio_cpc-cpc464-boot (its build, the same s key and `SYNC`), 450 frames later, 1150 after `RUN"GAME.`: the enemy has moved on, the rest is as at 700 frames, and the screen state equals its own reference (#366, #502) |
 | C-minimal_audio_cpc-cpc464-pause | P2 | the same build with `KEYS="350:s 750:y"` (and the same `SYNC`): y, the pause key on the CPC as on the ZX (#395), stops the game loop; 1150 frames after `RUN"GAME.` the enemy is where it was at about frame 750, not where C-minimal_audio_cpc-cpc464-later has it, and the screen state equals its own reference (with any other pause key the enemy moves on and the case fails; #502) |
 | C-minimal_audio_cpc-cpc464-resume | P2 | the same build with `KEYS="350:s 750:y 850:y"` (and the same `SYNC`): y a second time ends the pause (#520); 1150 frames after `RUN"GAME.` the enemy has moved on from where C-minimal_audio_cpc-cpc464-pause has it, and the screen state equals its own reference (in a game that does not resume, the screen is the one of the pause and the case fails) |
 | C-minimal_jsp-cpc464-boot | P1 | `games/minimal_jsp` built for `cpc464` (its `cpc464/` overlay: `CPC_MODE 1_MONO`; memory map F3, the default: F2 since #367, with JSP's packed tables, #382) boots from its disc to gameplay: 500 frames after `RUN"GAME.` both ROMs are off and the screen state equals the reference (the hero, the `Live` decoration and the lives; the game prints no text, so #344 did not change it) |
