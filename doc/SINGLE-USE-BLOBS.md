@@ -346,3 +346,133 @@ of the CPC 464; the owner chose this model on 2026-12-18.)
   `0xA29C`, right below `edge`, loaded after it); `top` and `below` change
   inks. The last byte of `top` and of `edge` is a colour each SUB sets, so
   a load that stops short shows. Each waits for a key.
+
+## The CPC 6128 compared with the ZX 128
+
+The idea is the same, and so is most of the code: the `SINGLE_USE_BLOB` line, the
+`sub_bin` target, all the SUBs loaded first and then run in order, and the code that
+unpacks, swaps and calls them (`engine/loader-zx128/asmloader.sub-run-*`, used by
+both). What changes is where the room is, because of the order in which things are
+loaded and because of AMSDOS ([CPC-LOADERS.md](CPC-LOADERS.md)).
+
+| | ZX 128 | CPC 6128 |
+|---|---|---|
+| Loaded by | the asm loader, with the ROM's tape routine, interrupts off | the boot stage, with AMSDOS, firmware and interrupts on |
+| Arrives as | a tape block without a header | a file, `SUB<n>.BIN` |
+| When it runs, the program is | already at its address | still packed, at `0x0200` and up |
+| The room comes from | buffers that the engine fills later: the dataset buffer, and that of the sprite library | the same, and all the place of the program: `0x8000-0xFFFF` |
+| Not to be loaded at | the loader, the program | `GAME`, and AMSDOS and the firmware (`0xA6FC-0xBFFF`) |
+| Not to be run at | the loader; the program too, if it unpacks there | `GAME` (swapped: only its code) |
+| Swapped with | anything but the loader, also the program | anything but the code of the boot stage, also the packed program |
+| Stack | the loader's: 83 to 253 bytes in the test games | about 450 bytes, `0x0040-0x01FF` |
+| Contended memory | `0x4000-0x7FFF` and the odd banks: a reason to swap | the same speed everywhere: no reason to swap for it |
+| Interrupts while it runs | off | off |
+| The screen it finds | the loading screen, `0x4000` | the loading screen, `0xC000` |
+| Can use | the ROM, with care | no firmware: only the hardware |
+
+Two limits of different kind, then:
+
+- On the ZX the program is there from the start. A SUB fits in the holes that the
+  program leaves, when it is loaded and when it runs.
+- On the CPC there are two moments. **While loading**, everything is in memory at
+  once and AMSDOS is alive: the program (packed) and all the SUBs have to fit
+  between `0x0200` and `0xA6FB`, or in the screen. **While running**, AMSDOS and the
+  firmware are gone, and a SUB can take everything above `GAME`, except the
+  SUBs that still have to run.
+
+So on the CPC the tight moment is the first one, and it is there that packing a SUB
+pays.
+
+### What the boot stage does with each kind
+
+`hl`, `de` and `bc` are the load address, the `ORG_ADDRESS` and the size.
+
+```
+as it is             packed (COMPRESS=1)       elsewhere (ORG not LOAD)
+
+call RUN_ADDRESS     call dzx0_standard        call memswap
+                     call RUN_ADDRESS          call RUN_ADDRESS
+                                               call memswap
+```
+
+and after each one, only on the CPC:
+
+```
+	di
+	ld	bc,0x7F8D		; mode 1, both ROMs off
+	out	(c),c
+	ld	bc,0x7FC0		; the normal RAM
+	out	(c),c
+```
+
+On the CPC the mode, the ROMs and the RAM are all in one chip, the gate array, and
+a SUB may have changed any of them. If a ROM were left on at `0x0000`, the `ret`
+that the boot stage does next would read its address from the ROM and not from the
+stack.
+
+### A SUB that unpacks itself over itself
+
+`COMPRESS=1` needs the packed SUB and the unpacked one in different places at the
+same time. When there is no room for the two, a SUB can unpack in place. RAGE1 does
+not do it: the SUB is declared without `COMPRESS`, and it is a few bytes of code
+followed by the packed data.
+
+The trick is the direction. If the data are unpacked upwards over themselves, the
+output soon runs over the packed data that are still to be read. `z88dk-zx0 -b` packs
+them to be unpacked from the last byte to the first one:
+
+```
+before     [code][packed data      ]
+                                   ^ reads from here down
+after      [code]....[the program                          ]
+                                                           ^ writes from here down
+```
+
+The one that writes starts far above and gets closer to the one that reads, because it
+writes more bytes than it reads. They almost meet at the end, at the bottom. So
+the destination has to start a few bytes above the packed data; `zx0` prints how
+many, the "delta", which is 2 or 3 in the examples below. It would work on the ZX too.
+
+```
+	ld	hl,last byte of the packed data
+	ld	de,last byte of the unpacked program
+	call	asm_dzx0_standard_back	; from the z88dk library
+	jp	program
+```
+
+What is above it in memory is lost, so it must not be a SUB that still has to
+run, and the build does not check that.
+
+### An example: three SUBs of 36 KB
+
+The intro of Cesare, a tune, a voice and a comic, in the same order on both
+machines. On the ZX (the program is at `0x8D90-0xD0DA`):
+
+| SUB | Loaded at | Runs at | |
+|---|---|---|---|
+| Tune | `0xD200` | `0xD200` | as it is, in the buffer of the sprites |
+| Voice | `0xF483`, packed, after the tune | `0xD1ED` | over the tune, which has already run |
+| Comic | `0x6186`, packed, in the dataset buffer | `0xD1ED` | over the voice |
+
+On the CPC (`GAME` ends at `0x4DF9`):
+
+| SUB | Loaded at | Bytes | Runs at | Bytes | |
+|---|---|---|---|---|---|
+| Tune | `0x8C80-0x9E1D` | 4,510 | `0x8CD8-0xBFF0` | 13,081 | unpacks in place, over AMSDOS and the firmware |
+| Voice | `0x5700-0x6265` | 2,918 | `0x9000-0xA668` | 5,737 | `COMPRESS=1`, over the tune |
+| Comic | `0x6280-0x8B8C` | 10,509 | `0x62D8-0xA8B1` | 17,882 | unpacks in place, over the voice |
+
+```
+         loaded             tune runs          voice runs         comic runs
+0x0200   GAME               GAME               GAME               GAME
+0x5700   voice (packed)     voice (packed)     voice (packed)     free
+0x6280   comic (packed)     comic (packed)     comic (packed)     COMIC
+0x8C80   tune (packed)      TUNE                                  COMIC
+0x9000                      TUNE               VOICE              COMIC
+0xA6FC   AMSDOS, firmware   TUNE               free               COMIC, to 0xA8B1
+0xC000   the screen         the screen         the screen         the screen
+```
+
+The first one to run is the highest in memory because it grows upwards, where
+nothing is waiting. Loaded, the three take 17,937 bytes; unpacked they are 36,700,
+which is more than all the RAM that is free while loading.
