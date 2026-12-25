@@ -73,6 +73,7 @@ GAME_CONFIG  CPC_ROM_FONT       -                        T-datagen-30
 GAME_CONFIG  CPC_SCREEN_POSITION -                       T-datagen-22
 GAME_CONFIG  CPC_SCREEN_POSITION TOP                     T-datagen-22
 GAME_CONFIG  CPC_SCREEN_POSITION LEFT                    T-datagen-22
+GAME_CONFIG  CPC_SPRITE_SECOND_PEN -                     T-datagen-34
 GAME_CONFIG  CRUMB_TYPE         -                        T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         NAME                     T-datagen-01
 GAME_CONFIG  CRUMB_TYPE         BTILE                    T-datagen-01

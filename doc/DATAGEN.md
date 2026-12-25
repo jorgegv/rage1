@@ -769,7 +769,7 @@ END_GAME_CONFIG
   error. On a CPC platform the
   sprite engine is JSP (`GFX_BACKEND`, JSP by default there), and the
   settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP`,
-  `CPC_FAST_SPRITES`, `CPC_SCREEN_POSITION` and `CPC_ROM_FONT` below apply.
+  `CPC_FAST_SPRITES`, `CPC_SPRITE_SECOND_PEN`, `CPC_SCREEN_POSITION` and `CPC_ROM_FONT` below apply.
   See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
   CPC".
 
@@ -1005,6 +1005,34 @@ END_GAME_CONFIG
   (`external/jsp/doc/CPC-USAGE.md`, "Lone MONO sprites"). `1` in another
   `CPC_MODE` fails, naming the `.gdata` file and line, wherever `CPC_MODE` is
   in the game config. A ZX build checks the value but ignores it.
+
+* `CPC_SPRITE_SECOND_PEN`: (optional, `CPC_MODE 1_MONO` with a `CPC_PALETTE`
+  only) `1` or `0` (the default). With `1` a sprite can have three colours, black
+  and two pens, in any pixel: the pen of its `COLOR`, as without it, and the
+  second pen, **one for all the sprites of the game**. The mask and the graphic
+  of each pixel say which:
+
+  | mask | graphic | the pixel is |
+  |---|---|---|
+  | set | clear | transparent |
+  | clear | clear | pen 0 |
+  | clear | set | the pen of the sprite's `COLOR` |
+  | set | set | the second pen |
+
+  With one PNG for both, no pixel is of the last kind. Draw a PNG for the
+  graphic, with the pixels of the two pens in `FGCOLOR`, and another for the
+  mask, with the transparent pixels and those of the second pen in `MASKCOLOR`,
+  and name them in `PNG_DATA` and `PNG_MASK`. A sprite that already has pixels
+  set in both, which without this setting are drawn in the sprite's pen, changes
+  colour.
+
+  The second pen is pen 1, that of the BTiles, at the start. The game's code
+  changes it with `jsp_mono_second_pen = <0 to 3>;`. A sprite shows the change
+  when it is drawn again: to see it at once in all the sprites of the screen,
+  move each one to the place where it is and call `gfx_update()`. It takes about
+  0.1 KB of the program, and the sprites 1 to 5 % more time to draw. In another
+  `CPC_MODE`, or without a `CPC_PALETTE`, `1` fails, naming the `.gdata` file and
+  line. A ZX build checks the value but ignores it.
 
 * `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
   cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode

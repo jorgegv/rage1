@@ -1,5 +1,11 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- CPC, `CPC_MODE 1_MONO` with a `CPC_PALETTE`: `CPC_SPRITE_SECOND_PEN 1` in
+  `GAME_CONFIG` gives the sprites a second pen, one for all of them, so that each
+  sprite has three colours.  Off by default.
+
 ## 0.7.1 (2026-12-25)
 
 A game made with RAGE1 0.7.0 needs no change, unless it has its own
