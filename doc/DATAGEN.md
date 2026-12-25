@@ -911,8 +911,10 @@ END_GAME_CONFIG
   for its next move, so both are drawn at once. The game loop is faster, and
   a frame shows up to `SPEED_DELAY` - 1 loops late. Use it only if no enemy
   has a `SPEED_DELAY` longer than its `ANIMATION_DELAY`: of the frames that
-  change between two moves, only the last one is seen. Enemies that stand
-  still are not affected.
+  change between two moves, only the last one is seen. If an enemy turns and
+  changes its sequence (`CHANGE_SEQUENCE_HORIZ`, `CHANGE_SEQUENCE_VERT`) in
+  the move that would show a waiting frame, that frame is never seen: the new
+  sequence starts instead. Enemies that stand still are not affected.
 
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0`, their `_IMASK` and
   `1_MONO` only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers

@@ -105,14 +105,14 @@ static const struct ecfg_s ecfg[ NUM_ENEMIES ] = {
     // Clock: the tick counter, no model
     { 24, 96, 1, 0,      16, 48, 96, 96,    0, NONE,   50, 1, NONE, NONE, SEQ( seq_right ) },
     // Horiz
-    { 24, 16, 2, 0,      16, 64, 16, 16,    1, C01,    3, 2, C01, C03, SEQ( seq_walk ) },
+    { 24, 16, 2, 0,      16, 64, 16, 16,    3, C01,    3, 2, C01, C03, SEQ( seq_walk ) },
     // Bounds: no move from the start lands on a bound (17 + 4n, 32 + 3n):
     // the step that would cross one stops at it
     { 17, 32, 4, 3,      16, 60, 24, 46,    1, C01B,   3, 1, NONE, NONE, SEQ( seq_right ) },
     // Diag
     { 120, 60, -1, 2,    100, 140, 40, 90,  3, C01,    2, 7, C01, C03, SEQ( seq_walk ) },
     // Vert
-    { 232, 40, 0, -3,    232, 232, 16, 100, 1, C01,    5, 1, C01, C03, SEQ( seq_walk ) },
+    { 232, 40, 0, -3,    232, 232, 16, 100, 3, C01,    5, 1, C01, C03, SEQ( seq_walk ) },
     // BounceH: obstacles at cols 3 and 10 of row 15: x from 3*8+8 = 32 to
     // 10*8-8 = 72
     { 40, 120, 2, 0,     32, 72, 120, 120,  1, C02,    4, 1, NONE, NONE, SEQ( seq_right ) },
@@ -396,31 +396,44 @@ enum { ST_START, ST_A, ST_B, ST_FRAME, ST_D, ST_DONE };
 static uint8_t state;
 
 #ifdef TEST_VARIANT_onmove
-// U-enemy-07 (#524, ENEMY_FRAME_ON_MOVE 1): the screen shows Diag, which moves
-// every 3 ticks and changes frame every 2, with the frame that it had at its
-// last move. Runs before observe(): the screen, m[].px and m[].py are those
-// of the previous iteration, and so is the frame saved in oframe
-static uint8_t ox, oy, oframe, owant, omoves;
+// U-enemy-07 (#524, ENEMY_FRAME_ON_MOVE 1): the screen shows Diag, Horiz (DY
+// 0) and Vert (DX 0), which move every 3 ticks and change frame between two
+// moves, with the frame that each had at its last move. Runs before observe():
+// the screen, m[].px and m[].py are those of the previous iteration, and so is
+// the frame saved in om[].frame
+#define NUM_ONMOVE	3
+static const uint8_t onmove[ NUM_ONMOVE ] = { E_DIAG, E_HORIZ, E_VERT };
+static struct {
+    uint8_t x, y, frame, want, moves;
+} om[ NUM_ONMOVE ];
 
 static void frame_on_move( void ) {
-    uint8_t x = m[ E_DIAG ].px, y = m[ E_DIAG ].py;
+    uint8_t k, i, x, y;
     uint16_t w;
-    if ( x != ox || y != oy ) {
-        // moved: a new drawing, of the frame at that moment
-        w = (uint16_t) frame_byte[ seq_walk[ oframe ] ] << ( 8 - ( x & 7 ) );
-        owant = ( w >> 8 ) | ( w & 0xFF );
-        if ( omoves < 255 )
-            omoves++;
+    for ( k = 0; k < NUM_ONMOVE; k++ ) {
+        i = onmove[ k ];
+        x = m[ i ].px;
+        y = m[ i ].py;
+        if ( x != om[ k ].x || y != om[ k ].y ) {
+            // moved: a new drawing, of the frame at that moment
+            w = (uint16_t) frame_byte[ seq_walk[ om[ k ].frame ] ] << ( 8 - ( x & 7 ) );
+            om[ k ].want = ( w >> 8 ) | ( w & 0xFF );
+            if ( om[ k ].moves < 255 )
+                om[ k ].moves++;
+        }
+        if ( om[ k ].moves > 1 )
+            chk16( C07, scr_band( y, x / 8, ( x + 7 ) / 8 ), om[ k ].want, 1 + k );
+        om[ k ].x = x;
+        om[ k ].y = y;
+        om[ k ].frame = EN( i ).animation.current.sequence_counter;
     }
-    if ( omoves > 1 )
-        chk16( C07, scr_band( y, x / 8, ( x + 7 ) / 8 ), owant, 1 );
-    ox = x;
-    oy = y;
-    oframe = EN( E_DIAG ).animation.current.sequence_counter;
 }
 #endif
 
 static void report_all( void ) {
+#ifdef TEST_VARIANT_onmove
+    uint8_t i;
+#endif
     report( C01, "U-enemy-01" );
     report( C01B, "U-enemy-01-bounds" );
     report( C02, "U-enemy-02" );
@@ -432,7 +445,8 @@ static void report_all( void ) {
     report( C05F, "U-enemy-05-frame" );
     report( C06, "U-enemy-06" );
 #ifdef TEST_VARIANT_onmove
-    chk( C07, omoves > 20, 2 );
+    for ( i = 0; i < NUM_ONMOVE; i++ )
+        chk( C07, om[ i ].moves > 20, 10 + i );
     report( C07, "U-enemy-07" );
 #endif
 }

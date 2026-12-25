@@ -1837,7 +1837,7 @@ fix of D-05 / D-06 there turns its XFAIL into XPASS.
 | U-enemy-04 | P2 | scn | `ACTIVE=0` enemies are not drawn, moved or collidable; enabling them later (owner of the end-to-end effect of `ENABLE_ENEMY`) |
 | U-enemy-05 | P2 | scn | after a hero death enemies are back at their start positions with the right first frame; sprite `COLOR` applied |
 | U-enemy-06 | P2 | scn | more sprites on one screen than JSP's default registry of 16 (#313): the hero and 17 enemies, 18 sprites, are all drawn; with JSP all are in its sprite registry, which the build sizes to `GFX_JSP_MAX_SPRITES` |
-| U-enemy-07 | P2 | scn | `ENEMY_FRAME_ON_MOVE 1` (#524, variant `onmove`): a moving enemy shows on the screen the frame that it had at its last move; every other case of `enemy` passes as without the option |
+| U-enemy-07 | P2 | scn | `ENEMY_FRAME_ON_MOVE 1` (#524, variant `onmove`): a moving enemy, also one that moves on one axis only, shows on the screen the frame that it had at its last move; every other case of `enemy` passes as without the option |
 
 As built (task 26): one variant, `base`, on all four targets; every case is
 a guest-side scenario without input (`tests/units/enemy/game_src/enemy_tests.c`).
@@ -1865,7 +1865,7 @@ and restarts at frame 0. Phases: 400 ticks of observation; then user flag
 `hero_handle_hit()` (a death, as in U-hero-08); then 100 ticks with the
 models restarted from the start positions.
 U-enemy-01: a horizontal (`DX=2`), a vertical (`DY=-3`, starting
-upwards) and a diagonal enemy (`DX=-1 DY=2`, `SPEED_DELAY=3`), whose bounds
+upwards) and a diagonal enemy (`DX=-1 DY=2`), all `SPEED_DELAY=3`, whose bounds
 are reached exactly; each reaches both bounds of each axis and shows whole
 frames and pauses (`ANIMATION_DELAY` 3, 5, 2). `U-enemy-01-bounds` (a case
 of its own, §3.3): an enemy with `XMIN=16 XMAX=60 INITX=17 DX=4` and
@@ -1923,9 +1923,11 @@ want=1 fails=3`: two enemies, Clock and the enabled Sleeper, are not in
 the registry, and the count is 16), and so does U-enemy-04 (check 42: the
 enabled enemy is not drawn).
 U-enemy-07 (#524): the variant `onmove` (48:sp1, 48:jsp) runs every case of `base`
-with `ENEMY_FRAME_ON_MOVE 1`; during phase A the 8 rows of the diagonal
-enemy (`SPEED_DELAY=3 ANIMATION_DELAY=2`) are read from the screen on every
-iteration and must be the frame of its last move, shifted to its column.
+with `ENEMY_FRAME_ON_MOVE 1`; during phase A the 8 rows of the diagonal, the
+horizontal and the vertical enemy (`SPEED_DELAY=3`, `ANIMATION_DELAY` 2, 3
+and 5) are read from the screen on every iteration and must be the frame of
+the enemy's last move, shifted to its column. An engine that looks only at
+`DX`, or only at `DY`, to know if an enemy moves fails it.
 
 ### 6.7 `bullet`
 
