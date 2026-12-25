@@ -41,8 +41,10 @@ ZCC_TARGET		= +cpc
 # The memory map (F3, #382: F2, #367, with JSP's packed tables; F1, #340): etc/rage1-config.yml, memory_map.cpc-flat.
 # JSP v0.4.0 packs its tables for the built mode, and Makefile.common
 # computes their start for the game's CPC_MODE (#369, #374); the stack is
-# below the program (#456, #459, CPC_STACK_TOP below)
-MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("etc/rage1-config.yml")->{"memory_map"}{"cpc-flat"}{$$ARGV[0]} // die "memory_map.cpc-flat.$$ARGV[0] missing from etc/rage1-config.yml\n"'
+# below the program (#456, #459, CPC_STACK_TOP below).  RAGE1_CONFIG_YML:
+# see Makefile.common
+RAGE1_CONFIG_YML	:= $(or $(wildcard build/generated/rage1-config.yml),etc/rage1-config.yml)
+MM_CPC_FLAT		= perl -MYAML -e 'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"memory_map"}{"cpc-flat"}{$$ARGV[0]} // die "memory_map.cpc-flat.$$ARGV[0] missing from $(RAGE1_CONFIG_YML)\n"'
 # The code origin is crt_org_code (map F3, 0x0100, #367, #382, #456) unless the make
 # command line gives CPC_CRT_ORG_CODE: CPC_CRT_ORG_CODE=0x1200 builds map F1
 MM_CRT_ORG_CODE		:= $(or $(CPC_CRT_ORG_CODE),$(shell $(MM_CPC_FLAT) crt_org_code))

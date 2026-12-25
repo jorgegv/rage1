@@ -13,9 +13,13 @@
 #           allowed reaches the stack; 0x0040-0x00FF is free
 #   -low415 the layout of #415: the stack (192 bytes) at 0x0040-0x00FF,
 #           below the buffer, whose largest allowed reaches JSP's tables
+#   -shared the block of BTile cells shared by the datasets (#516): its row,
+#           between the stack and the buffer, moved up to 0x0900
 #   -banks  each bank of the config: the banked code in bank 4, the codeset
 #           and datasets banktool put in each, USED the size of bank_<n>.bin,
 #           an empty bank all FREE
+#   -config the merged configuration of a game with its own rage1-config.yml
+#           (build/generated/rage1-config.yml) is read, not etc/rage1-config.yml
 #   -nosym  a map without REGISTER_SP: exits non-zero, naming it
 #   -rule   'make mem' (Makefile.common, with stub scripts) runs the cpc6128
 #           script for BUILD_FEATURE_PLATFORM_CPC_BANKED, the cpc464 one for
@@ -28,11 +32,11 @@ use FindBin;
 use lib "$FindBin::Bin/lib";
 use File::Temp qw( tempdir );
 use Test::More;
-use BankTest qw( $ROOT run_tool write_file );
+use BankTest qw( $ROOT run_tool slurp write_file );
 
 # a build tree for the layout; returns its directory
 sub tree {
-    my ( %o ) = @_;
+    my ( %o ) = ( ds_base => '0x0100', @_ );
     my $dir = tempdir( 'mem01-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     write_file( "$dir/etc/rage1-config.yml", <<"EOF" );
 banking:
@@ -46,7 +50,8 @@ memory_map:
   cpc-banked:
     crt_org_code:               0x8000
     stack_size:                 $o{stack_size}
-    banked_dataset_base:        0x0100
+    banked_dataset_base:        $o{ds_base}
+    shared_btile_cells_base:    0x0100
 EOF
     my %sym = ( __head => 0x8000, __CODE_head => 0x8100, __DATA_head => 0xC000, __BSS_head => 0xD000,
                 __BSS_END_tail => 0xE000, REGISTER_SP => $o{sp}, _jsp_btt => 0x30B3, _jsp_ftt => 0x3233,
@@ -58,6 +63,7 @@ EOF
     write_file( "$g/datasets/dataset_0.zx0", "\0" x 400 );
     write_file( "$g/datasets/dataset_1.bin", "\0" x 2000 );
     write_file( "$g/datasets/dataset_1.zx0", "\0" x 900 );
+    write_file( "$g/shared_btile_cells.bin", "\0" x $o{shared} ) if $o{shared};
     write_file( "$g/codesets/codeset_0.bin", "\0" x 300 );
     write_file( "$dir/engine/banked_code/banked_code.bin", "\0" x 5000 );
     write_file( "$g/bank_4.bin", "\0" x 5000 );
@@ -127,6 +133,24 @@ sub row { sprintf( '^  %-12s  \$%04x  \$%04x  %5d$', $_[0], $_[1], $_[2], $_[2] 
     like( $l, qr/${\ join( '\n', @rows ) }/m, 'T-mem-01-low415: the rows, in address order' ) or diag( $out );
     like( $l, qr/^  Largest dataset: 2000 bytes; max\. allowed: 12211 bytes$/m, 'T-mem-01-low415: allowed up to the JSP tables' );
     like( $l, qr/^  FREE\s+${\ ( 0x30B3 - 0x08D0 ) }\s*$/m, 'T-mem-01-low415: FREE' );
+}
+
+{
+    my $dir = tree( stack_size => 192, sp => 0x0100 );
+    ( my $yml = slurp( "$dir/etc/rage1-config.yml" ) ) =~ s/stack_size: +192/stack_size: 128/ or die;
+    write_file( "$dir/build/generated/rage1-config.yml", $yml );
+    my ( $st, $out, $err ) = report( $dir );
+    is( $st, 0, 'T-mem-01-config: exits 0' ) or diag( $err );
+    like( $out, qr/${\ row( 'stack', 0x0080, 0x00FF ) }/m, 'T-mem-01-config: the stack size of the merged configuration' ) or diag( $out );
+}
+
+{
+    my ( $st, $out, $err ) = report( tree( stack_size => 192, sp => 0x0100, ds_base => '0x0900', shared => 2032 ) );
+    is( $st, 0, 'T-mem-01-shared: exits 0' ) or diag( $err );
+    my $l = section( $out, 'LOW MEMORY' );
+    my @rows = ( row( 'stack', 0x0040, 0x00FF ), row( 'sharedcells', 0x0100, 0x08EF ), row( 'free', 0x08F0, 0x08FF ),
+                 row( 'databuf', 0x0900, 0x10CF ), row( 'free', 0x10D0, 0x30B2 ), row( 'jspdata', 0x30B3, 0x3FFF ) );
+    like( $l, qr/${\ join( '\n', @rows ) }/m, 'T-mem-01-shared: the rows, in address order' ) or diag( $out );
 }
 
 {

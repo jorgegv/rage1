@@ -40,7 +40,9 @@
 void check_game_pause(void) {
    if ( controller_pause_key_pressed() ) {
       input_wait_nokey();
-      while ( ! controller_pause_key_pressed() ) ;
+      do {
+         input_scan();
+      } while ( ! controller_pause_key_pressed() );
       input_wait_nokey();
    }
 }
@@ -156,7 +158,11 @@ void check_collisions(void) {
 
     collision_check_hero_with_sprites();
 #ifdef BUILD_FEATURE_HERO_HAS_WEAPON
-    collision_check_bullets_with_sprites();
+    // most of the time there is no bullet in the air.  This is asked here: with
+    // a return at the start of the function, SDCC keeps its variables in memory
+    // on the ZX, and the check with a bullet takes twice as long
+    if ( game_state.bullet.active_bullets )
+        collision_check_bullets_with_sprites();
 #endif // BUILD_FEATURE_HERO_HAS_WEAPON
 }
 
@@ -189,6 +195,12 @@ void run_main_game_loop(void) {
    // introduces a random factor in the frame and seconds counter, which are then
    // used to set the initial seed of the PRNG
    srand( ( current_time.sec << 8 ) | current_time.frame );
+
+#ifdef BUILD_FEATURE_TRACKER_PACKED_SONGS
+   // a packed song that the menu, intro or last ending left playing is read
+   // from the memory where the call below unpacks the first dataset (#517)
+   audio_music_stop();
+#endif
 
    // reset game vars and setup initial state
    game_state_reset_initial();

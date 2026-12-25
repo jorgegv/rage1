@@ -30,9 +30,21 @@ uint8_t collision_check( struct position_data_s *a,struct position_data_s *b ) {
     return 1;
 }
 
+// the same check for the hero's box, made for every hot zone and enemy of the
+// screen in every game loop: its position is read in place, without arguments
+// in the stack. The tolerances are added here, not subtracted there: the
+// hero is wider and higher than 4 pixels, so his side gives no underflow
+#define HERO_BOX	( game_state.hero.position )
+uint8_t collision_check_hero( struct position_data_s *b ) __z88dk_fastcall {
+    if ( b->x.part.integer    > HERO_BOX.xmax - 2 * COLLISION_TOLERANCE ) return 0;
+    if ( b->xmax              < HERO_BOX.x.part.integer + 2 * COLLISION_TOLERANCE ) return 0;
+    if ( b->y.part.integer    > HERO_BOX.ymax - 2 * COLLISION_TOLERANCE ) return 0;
+    if ( b->ymax              < HERO_BOX.y.part.integer + 2 * COLLISION_TOLERANCE ) return 0;
+    return 1;
+}
+
 void collision_check_hero_with_sprites(void) {
-    struct position_data_s *hero_pos,*enemy_pos;
-    struct enemy_info_s *s;
+    static struct enemy_info_s *s;
     uint8_t i;
 
 #ifdef BUILD_FEATURE_HERO_ADVANCED_DAMAGE_MODE
@@ -41,18 +53,15 @@ void collision_check_hero_with_sprites(void) {
         return;
 #endif
 
-    hero_pos = &game_state.hero.position;
-
+    // walked with a pointer, last to first
     i = game_state.current_screen_ptr->enemy_data.num_enemies;
+    s = &game_state.current_screen_ptr->enemy_data.enemies[ i ];
     while ( i-- ) {
-        s = &game_state.current_screen_ptr->enemy_data.enemies[ i ];
-
-        if ( IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ s->state_index ].asset_state ) ) {
-            enemy_pos = &s->position;
-            if ( collision_check( hero_pos, enemy_pos ) ) {
+        s--;
+        if ( IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ s->state_index ].asset_state ) &&
+            collision_check_hero( &s->position ) ) {
                 hero_handle_hit();
                 return;
-            }
         }
     }
 }

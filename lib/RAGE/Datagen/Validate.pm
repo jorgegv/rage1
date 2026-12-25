@@ -31,7 +31,7 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode );
+use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode cpc_mono_pens );
 use RAGE::Datagen::Util qw( optional_hex_decode );
 use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 
@@ -324,10 +324,11 @@ sub check_game_config_is_valid {
 
     # CPC_PALETTE (#352, #431): 4 colours in CPC_MODE 1 and 1_IMASK, 16 in
     # CPC_MODE 0 and 0_IMASK (#432); checked here because CPC_MODE may come after it.
-    # 1_MONO and 2 take their 2 colours from DEFAULT_BG_ATTR, and fail on
-    # it (#441); ZX ignores it
+    # 2 takes its 2 colours from DEFAULT_BG_ATTR, and fails on it (#441), as
+    # does 1_MONO without it: with 4 colours its sprites are drawn in pens 1
+    # to 3 (generate_conditional_build_features); ZX ignores it
     if ( $is_cpc and defined( $ctx->{game_config}->{'cpc_palette'} ) ) {
-        my $want = { '0' => 16, '0_IMASK' => 16, '1' => 4, '1_IMASK' => 4 }->{ cpc_mode( $ctx ) };
+        my $want = { '0' => 16, '0_IMASK' => 16, '1' => 4, '1_IMASK' => 4, '1_MONO' => 4 }->{ cpc_mode( $ctx ) };
         my $n = () = split( /,/, $ctx->{game_config}->{'cpc_palette'}, -1 );
         if ( not defined( $want ) ) {
             warn sprintf( "CPC_PALETTE: %s: CPC_MODE %s takes its 2 colours from DEFAULT_BG_ATTR (pen 0 its paper, pen 1 its ink), not from CPC_PALETTE: remove it\n",
@@ -338,6 +339,40 @@ sub check_game_config_is_valid {
                 $ctx->{cpc_palette_location}, cpc_mode( $ctx ), $want, $n );
             $errors++;
         }
+    }
+
+    # CPC_ROM_FONT 0 (#518): the CPC's ROM font is left out, so chars 33-127
+    # have a glyph only from CUSTOM_CHARSET, and the others are drawn blank.
+    # The screen titles are the only texts that datagen knows; the default
+    # range of CUSTOM_CHARSET, 32-127, is that of GameConfig.pm
+    if ( $is_cpc and ( $ctx->{game_config}->{'cpc_rom_font'} // 1 ) eq '0' ) {
+        add_build_feature( $ctx, 'CPC_NO_ROM_FONT' );
+        my $charset = $ctx->{game_config}->{'custom_charset'};
+        my ( $min, $max ) = defined( $charset ) ? split( /-/, $charset->{'range'} // '32-127' ) : ( 128, 128 );
+        foreach my $screen ( grep { defined( $_->{'title'} ) } @{ $ctx->{all_screens} } ) {
+            my %missing = map { $_ => 1 } grep { ord( $_ ) > 32 and ord( $_ ) < 128 and ( ord( $_ ) < $min or ord( $_ ) > $max ) }
+                split( //, $screen->{'title'} );
+            next if not %missing;
+            warn sprintf( "Screen '%s': TITLE \"%s\": no glyph for '%s': with CPC_ROM_FONT 0 they must be in the RANGE of a CUSTOM_CHARSET\n",
+                $screen->{'name'}, $screen->{'title'}, join( '', sort keys %missing ) );
+            $errors++;
+        }
+    }
+
+    # CPC_FAST_SPRITES 1 (#521): only JSP's CPC_MODE 1_MONO has it; ZX ignores it
+    if ( $is_cpc and ( $ctx->{game_config}->{'cpc_fast_sprites'} // 0 ) eq '1' ) {
+        if ( cpc_mode( $ctx ) eq '1_MONO' ) {
+            add_build_feature( $ctx, 'CPC_FAST_SPRITES' );
+        } else {
+            warn sprintf( "CPC_FAST_SPRITES: %s: it needs CPC_MODE 1_MONO, and the game is in CPC_MODE %s\n",
+                $ctx->{cpc_fast_sprites_location}, cpc_mode( $ctx ) );
+            $errors++;
+        }
+    }
+
+    # ENEMY_FRAME_ON_MOVE 1 (#524): a new frame waits for the enemy's next move
+    if ( $ctx->{game_config}->{'enemy_frame_on_move'} ) {
+        add_build_feature( $ctx, 'ENEMY_FRAME_ON_MOVE' );
     }
 
     # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
@@ -396,6 +431,28 @@ sub check_game_config_is_valid {
             }
             if ( defined(  $ctx->{game_config}->{'tracker'}{'fx_volume'} ) ) {
                 warn "TRACKER: vortex2 tracker does not support sound effects (FX_VOLUME directive)\n";
+                $errors++;
+            }
+        }
+        # packed songs (ADDRESS, #517): unpacked to the memory of the datasets
+        # when selected, so only where there is such memory, and not for the
+        # songs that the engine selects while a dataset may be in it
+        foreach my $song ( grep { defined( $_->{'address'} ) } @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) {
+            if ( lc( $ctx->{game_config}->{'tracker'}{'type'} // '' ) ne 'vortex2' ) {
+                warn sprintf( "TRACKER_SONG: '%s': ADDRESS needs TYPE=vortex2: an Arkos 2 song only plays at the address where it was assembled\n", $song->{'name'} );
+                $errors++;
+            }
+            # (zx_target is 128 on cpc6128 too, and 48 on cpc464)
+            if ( $ctx->{game_config}->{'zx_target'} ne '128' ) {
+                warn sprintf( "TRACKER_SONG: '%s': ADDRESS can only be used on zx128 and cpc6128, which have dataset memory to unpack the song to\n", $song->{'name'} );
+                $errors++;
+            }
+            if ( $song->{'song_index'} == 0 ) {
+                warn sprintf( "TRACKER_SONG: '%s': the first song can't have an ADDRESS: the engine selects it when the program starts\n", $song->{'name'} );
+                $errors++;
+            }
+            if ( $song->{'name'} eq ( $ctx->{game_config}->{'tracker'}{'in_game_song'} // '' ) ) {
+                warn sprintf( "TRACKER_SONG: '%s': the IN_GAME_SONG can't have an ADDRESS: it plays while the datasets use that memory\n", $song->{'name'} );
                 $errors++;
             }
         }
@@ -499,8 +556,8 @@ sub check_zx_art_is_given {
 }
 
 # CPC_SET_INK (#433, #441): on a CPC its PEN must be one of the pens of the
-# game's CPC_MODE, 2 in 1_MONO and 2, 4 in 1 and 1_IMASK, 16 in 0 and
-# 0_IMASK, or BORDER; on ZX the action does nothing, and datagen generates
+# game's CPC_MODE, 2 in 1_MONO (4 with a CPC_PALETTE, #514) and 2, 4 in 1 and
+# 1_IMASK, 16 in 0 and 0_IMASK, or BORDER; on ZX the action does nothing, and datagen generates
 # nothing for it: no action in the rule's table, no
 # FLOW_RULE_ACTION_CPC_SET_INK feature (so no engine function).  A rule left
 # without actions stays, its checks run and it does nothing
@@ -513,6 +570,7 @@ sub check_cpc_set_ink {
         return 0;
     }
     my $pens = { '1_MONO' => 2, '2' => 2, '1' => 4, '1_IMASK' => 4, '0' => 16, '0_IMASK' => 16 }->{ cpc_mode( $ctx ) };
+    $pens = 4 if cpc_mono_pens( $ctx );
     foreach my $act ( @{ $ctx->{cpc_set_ink_actions} // [] } ) {
         my ( $args, $where ) = @$act;
         my %v = map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args );

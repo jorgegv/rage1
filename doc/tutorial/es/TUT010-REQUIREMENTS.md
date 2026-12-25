@@ -41,7 +41,7 @@ herramientas de build ya instaladas y configuradas; se genera a partir del
 fichero [`docker/Dockerfile`](../../../docker/Dockerfile) del repositorio de
 RAGE1.  Tiene las mismas versiones que RAGE1: la imagen para la versión
 `<version>` de RAGE1 es `zxjogv/rage1-z88dk:<version>-build`, p. ej.
-`zxjogv/rage1-z88dk:0.7.0-build` para RAGE1 0.7.0 (ver
+`zxjogv/rage1-z88dk:0.7.0-build` para RAGE1 0.7.0 y 0.7.1 (ver
 [`docker/README.md`](../../../docker/README.md)).  Usa la que corresponda a
 la versión de RAGE1 con la que vas a trabajar.
 

@@ -198,9 +198,19 @@ static const uint8_t expect[ NUM_OVERLAPS ]	= {  0, 0, 0, 0, 0, 0, 1, 1 };
 static const uint16_t base_x[ NUM_BASES ]	= { 100, 248, 303 };
 static const uint16_t base_y[ NUM_BASES ]	= { 80, 100, 160 };
 
+// the hero in the place of a (#523): got and want with 1 in the high byte
+static void check_hero( uint8_t want, uint8_t check_no ) {
+    struct position_data_s hero;
+    hero = game_state.hero.position;
+    game_state.hero.position = a;
+    rt_check_eq16( 0x100 | collision_check_hero( &b ), 0x100 | want, check_no );
+    game_state.hero.position = hero;
+}
+
 static void check_pair( uint8_t want, uint8_t check_no ) {
     rt_check_eq16( collision_check( &a, &b ), want, check_no );
     rt_check_eq16( collision_check( &b, &a ), want, check_no + 1 );
+    check_hero( want, check_no );
 }
 
 static void case_core_03( void ) {
@@ -249,6 +259,17 @@ static void case_core_03( void ) {
     // the same 256 px further right on the ZX would be x 0: no collision
     box( &b, 0, 44, 8, 8 );
     check_pair( 0, 204 );
+
+    // boxes 1 and 2 px wide or high at the screen's edge, where xmax - 2 or
+    // ymax - 2 would wrap: no collision with a hero far away (#523). Only
+    // collision_check_hero(): collision_check() wraps there (#519)
+    box( &a, 100, 80, 16, 16 );
+    for ( i = 1; i < 3; i++ ) {
+        box( &b, 0, 84, i, 8 );
+        check_hero( 0, 205 + i );
+        box( &b, 104, 0, 8, i );
+        check_hero( 0, 207 + i );
+    }
 
     rt_case_end();
 }

@@ -38,6 +38,7 @@ use RAGE::Datagen::ColorTokens qw( resolve_color_tokens );
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
 use RAGE::Datagen::CpcColours qw( load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
+use RAGE::Datagen::Util qw( optional_hex_decode );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
 use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
@@ -1115,6 +1116,41 @@ sub read_input_data {
                     $ctx->{game_config}->{'cpc_mode'} = $mode;
                     next;
                 }
+                # CPC_ROM_FONT (#518): 0 leaves the copy of the CPC's ROM font
+                # out of the program (1, the default, has it); ignored on ZX.
+                # Checked against the game's texts in Validate.pm
+                if ( $line =~ /^CPC_ROM_FONT\s+(\w+)$/ ) {
+                    my $rom_font = $1;
+                    if ( $rom_font ne '0' and $rom_font ne '1' ) {
+                        die "CPC_ROM_FONT: $file, line $current_line: CPC_ROM_FONT must be 0 or 1\n";
+                    }
+                    $ctx->{game_config}->{'cpc_rom_font'} = $rom_font;
+                    next;
+                }
+                # CPC_FAST_SPRITES (#521): 1 draws the moving sprites in one
+                # go (JSP_LONE_SPRITES), 0, the default, does
+                # not; ignored on ZX.  CPC_MODE 1_MONO only, checked once
+                # CPC_MODE is known (Validate.pm)
+                if ( $line =~ /^CPC_FAST_SPRITES\s+(\w+)$/ ) {
+                    my $fast = $1;
+                    if ( $fast ne '0' and $fast ne '1' ) {
+                        die "CPC_FAST_SPRITES: $file, line $current_line: CPC_FAST_SPRITES must be 0 or 1\n";
+                    }
+                    $ctx->{game_config}->{'cpc_fast_sprites'} = $fast;
+                    $ctx->{cpc_fast_sprites_location} = "$file, line $current_line";
+                    next;
+                }
+                # ENEMY_FRAME_ON_MOVE (#524): 1 shows the new frame of an enemy that
+                # moves only with its next move, so that it is drawn once and
+                # not twice (0, the default, shows each frame at once)
+                if ( $line =~ /^ENEMY_FRAME_ON_MOVE\s+(\w+)$/ ) {
+                    my $on_move = $1;
+                    if ( $on_move ne '0' and $on_move ne '1' ) {
+                        die "ENEMY_FRAME_ON_MOVE: $file, line $current_line: ENEMY_FRAME_ON_MOVE must be 0 or 1\n";
+                    }
+                    $ctx->{game_config}->{'enemy_frame_on_move'} = $on_move;
+                    next;
+                }
                 # CPC_SCREEN_POSITION (#347): the cell of the CPC screen
                 # where the game's row 0, column 0 goes: TOP and LEFT, both
                 # optional, default 0; ignored on ZX.  The 32x24 ZX screen
@@ -1349,6 +1385,14 @@ sub read_input_data {
                     }
                     if ( not defined( $item->{'file'} ) ) {
                         die "TRACKER_SONG: $file, line $current_line: missing FILE argument\n";
+                    }
+                    if ( defined( $item->{'address'} ) ) {
+                        # packed song (#517); Validate.pm checks where it can be used
+                        $item->{'address'} = optional_hex_decode( $item->{'address'} );
+                        if ( $item->{'address'} !~ /^\d+$/ or $item->{'address'} > 65535 ) {
+                            die "TRACKER_SONG: $file, line $current_line: ADDRESS must be a number in range 0-65535 (0xNNNN for hexadecimal)\n";
+                        }
+                        add_build_feature( $ctx, 'TRACKER_PACKED_SONGS' );
                     }
                     check_name_is_new( $ctx, 'TRACKER_SONG', $ctx->{game_config}->{'tracker'}{'song_index'} // {}, $item->{'name'}, $file, $current_line );
                     my $index = defined( $ctx->{game_config}->{'tracker'}{'songs'} ) ?

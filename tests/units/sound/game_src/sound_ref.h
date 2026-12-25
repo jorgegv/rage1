@@ -15,6 +15,9 @@
 #ifdef TEST_VARIANT_vortex2
 #define SONG_TICKS	5383
 #endif
+#ifdef TEST_VARIANT_vortex2_packed
+#define SONG_TICKS	5383
+#endif
 
 #define SECT_GAP	2	// ticks each section plays beyond its compared ones
 #define STOP_TICKS	50	// section 2: silent ticks after tracker_stop()

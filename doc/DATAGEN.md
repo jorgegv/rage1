@@ -768,8 +768,8 @@ END_GAME_CONFIG
   -p zx48` or `-p zx128`) of a game that declares a CPC `PLATFORM` is an
   error. On a CPC platform the
   sprite engine is JSP (`GFX_BACKEND`, JSP by default there), and the
-  settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP` and
-  `CPC_SCREEN_POSITION` below apply.
+  settings `CPC_MODE`, `CPC_PALETTE`, `CPC_COLOR_MAP`,
+  `CPC_FAST_SPRITES`, `CPC_SCREEN_POSITION` and `CPC_ROM_FONT` below apply.
   See [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Building for the Amstrad
   CPC".
 
@@ -808,7 +808,20 @@ END_GAME_CONFIG
   modes". Values:
   * `1_MONO`: mode 1 in two colours, drawn from the same 1 bpp
   cells as on the ZX: pen 0 the paper and pen 1 the ink of
-  `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen.
+  `DEFAULT_BG_ATTR` (with its `BRIGHT`), for the whole screen. With a
+  `CPC_PALETTE` (#514; an error before) each sprite is drawn whole in pen 1,
+  2 or 3, by its `COLOR` (of the enemy, the hero or its bullets), while the
+  BTiles and text stay in pen 1 on pen 0: a one-colour map with sprites of
+  up to three colours, as a ZX game with `COLOR MODE=MONO` has, from the same
+  1 bpp data. A sprite with no `COLOR` is drawn in pen 1. The pen is that of
+  the CPC colour the `COLOR` becomes (`CPC_COLOR_MAP`), or of the nearest
+  one, without a warning, as in `1`, but never pen 0's: a `COLOR` with no
+  `BRIGHT` becomes one of the darker CPC colours, so map the ones used to
+  the palette's (`WHITE FW=26` for white sprites in a pen of colour 26).
+  All the sprites pay for it, those in pen 1 too: JSP's redraw of moving
+  sprites takes 8 to 10 % longer, while the program is about 2 KB smaller
+  (`external/jsp/doc/CPC-SPEED-OPTIMIZATION.md`, "Coloured MONO sprites").
+  Without `CPC_PALETTE` the game is built as it was.
   * `1` (the default; `1_MONO` was, before #403): mode 1 in 4 colours
   (pens 0 to 3 of the palette, `CPC_PALETTE`).
   The same `game_data` as on the ZX is drawn in colour: in each 8x8 cell
@@ -880,10 +893,37 @@ END_GAME_CONFIG
   `CPC_PALETTE`, `CPC_COLOR_MAP` and `CPC_PNG_DATA` as there.
   `games/minimal_jsp_cpc_mode0_imask` uses it.
 
-* `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0` and their `_IMASK`
-  only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
+* `CPC_ROM_FONT`: (optional, CPC platforms only, #518) `1` (the default) or
+  `0`. The program copies the CPC's own font, characters 33 to 127, from its
+  ROM when it starts, and draws text with it. `0` leaves out that code and
+  the copy, for a game that needs the memory: the copy is 760 bytes in
+  `CPC_MODE 1_MONO` and `2`, 1520 in `1` and `1_IMASK` and 3040 in `0` and
+  `0_IMASK`. Then only the characters of `CUSTOM_CHARSET` have a glyph, and
+  the others are drawn as a space. A screen `TITLE` with such a character is
+  an error. datagen does not know the texts that the game's own code prints
+  (`gfx_print_string()`, `gfx_tile_put()` with a character, `debug_out()`):
+  check them yourself. A game that draws its text with its own code or
+  BTiles loses nothing. A ZX build checks the value but ignores it.
+
+* `ENEMY_FRAME_ON_MOVE`: (optional, #524) `0` (the default) or `1`. An enemy is
+  drawn again when its animation shows a new frame and also when it moves.
+  With `1` the new frame of an enemy that moves (`DX` or `DY` not 0) waits
+  for its next move, so both are drawn at once. The game loop is faster, and
+  a frame shows up to `SPEED_DELAY` - 1 loops late. Use it only if no enemy
+  has a `SPEED_DELAY` longer than its `ANIMATION_DELAY`: of the frames that
+  change between two moves, only the last one is seen. If an enemy turns and
+  changes its sequence (`CHANGE_SEQUENCE_HORIZ`, `CHANGE_SEQUENCE_VERT`) in
+  the move that would show a waiting frame, that frame is never seen: the new
+  sequence starts instead. Enemies that stand still are not affected.
+
+* `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0`, their `_IMASK` and
+  `1_MONO` only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
   separated by commas, e.g. `CPC_PALETTE 0,20,6,24`; in `CPC_MODE 0` (#431)
-  and `0_IMASK` (#432) the 16 of pens 0 to 15.
+  and `0_IMASK` (#432) the 16 of pens 0 to 15. In `CPC_MODE 1_MONO` (#514)
+  the 4 are pen 0, the background, pen 1, the BTiles and text (they replace
+  the paper and ink of `DEFAULT_BG_ATTR`), and pens 2 and 3, for sprites,
+  which take their pen from their `COLOR` (see `1_MONO` in `CPC_MODE`);
+  without it that mode has 2 colours and datagen chooses no palette.
   Pen 0 is the background: the cells nothing is drawn on, and the clear
   pixels of sprites. Without it, datagen chooses the palette: pen 0 the
   paper and pen 1 the ink of `DEFAULT_BG_ATTR`, and pens 2 and 3 (2 to 15
@@ -897,14 +937,14 @@ END_GAME_CONFIG
   on none, #474), a sprite's once per frame. The palette datagen chose is
   in a comment in `features.h`. A palette
   whose pens are all the same colour gets a warning. Other than 4 or 16
-  numbers fails where it is read; 16 in `CPC_MODE 1` or 4 in `CPC_MODE 0`
+  numbers fails where it is read; 16 in `CPC_MODE 1` or `1_MONO`, or 4 in `CPC_MODE 0`
   (or their `_IMASK`) fails, naming the `.gdata` file and line, wherever `CPC_MODE` is in the
-  game config. In `CPC_MODE 1_MONO` and `2`, whose 2 colours are
+  game config. In `CPC_MODE 2`, whose 2 colours are
   `DEFAULT_BG_ATTR`'s paper and ink, it fails, naming the file and line
   (#441; it was ignored). Ignored on ZX.
 
 * `BEGIN_CPC_COLOR_MAP` ... `END_CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
-  and `0` and their `_IMASK` only; in `0` and `0_IMASK` it decides only the colours of text, the art being
+  and `0`, their `_IMASK`, and `1_MONO` with a `CPC_PALETTE` only; in `0` and `0_IMASK` it decides only the colours of text, the art being
   CPC colours) which CPC firmware colour (0 to 26) a ZX colour becomes, one line
   per colour: `<COLOUR> FW=<n>`, where `<COLOUR>` is `BLACK`, `BLUE`,
   `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` or `WHITE`, or one of them
@@ -926,7 +966,45 @@ END_GAME_CONFIG
   The map decides the palette datagen chooses, and the pen of each ZX
   colour: to draw a ZX colour in a pen of `CPC_PALETTE`, map it to that
   pen's firmware colour. A ZX build reads the block and warns that it does
-  nothing there; `CPC_MODE 1_MONO` ignores it.
+  nothing there; `CPC_MODE 1_MONO` ignores it, except for the pens of
+  sprites with a `CPC_PALETTE`.
+
+* `CPC_FAST_SPRITES`: (optional, `CPC_MODE 1_MONO` only, #521) `1` or `0`
+  (the default). With `1`, a sprite that moved is drawn straight to the screen
+  in one go, only the pixel lines of its old and new places, instead of cell by
+  cell: about a third less time to draw it. Sprites that touch each other (they
+  share cell columns and pixel lines) are put together in a small buffer and
+  drawn in one go too: about a fifth less time for two of them. The picture is
+  the same, and the game's data and code do not change.
+
+  Some sprites are drawn as without the option in that frame: one that is over
+  a cell that is drawn in front of the sprites, is partly outside its area, is
+  more than 8 cells wide or moved 16 pixels or more. If it touches others, all
+  the sprites that touch another one are drawn so too; and also if two of those
+  are one above the other without touching (in a column of three, the first and
+  the last), or if together they are more than 64 lines high in one cell column.
+  And in a frame where anything else changes a cell, **anywhere on the screen**
+  (a tile, a counter, a text), **all** the sprites are drawn as without the
+  option.
+
+  It pays when the drawing of sprites is what slows the game loop: a room with
+  an enemy or two and the hero walking, and nothing else changing on the screen
+  in most frames. A game that changes a tile, a counter or a text in most frames
+  pays the memory and the slower full redraw for almost nothing. It does little
+  for a loop that is slow for another reason. In a game of 56
+  screens for the CPC 6128, hero walking and music on, a loop went from
+  35.0-47.8 ms to 25.8-41.1 ms in four rooms of 2 and 3 enemies. Measure your
+  own. It costs:
+  * memory: about 1.6 KB of the program, 2.3 KB with coloured sprites
+  (a `CPC_PALETTE`), the buffer in them, and 3 bytes per sprite;
+  * a full redraw of the screen, as on entering a screen, takes 21 % longer,
+  about 43 ms more: the code that draws cells is made shorter to pay for the rest.
+
+  Only code that uses JSP's internals can notice it: its dirty cells and its
+  table `jsp_frame_sprites` no longer say what moved
+  (`external/jsp/doc/CPC-USAGE.md`, "Lone MONO sprites"). `1` in another
+  `CPC_MODE` fails, naming the `.gdata` file and line, wherever `CPC_MODE` is
+  in the game config. A ZX build checks the value but ignores it.
 
 * `CPC_SCREEN_POSITION`: (optional, CPC platforms only) where the 32x24
   cells of a ZX screen sit on the CPC screen, which has 40x25 cells in mode
@@ -1258,10 +1336,11 @@ including different data pieces.  Arguments:
   are resident, as on 48K; on `cpc6128` they are in bank 4, as on 128K
   (#413, #414).  The CPC AY runs at 1 MHz and the ZX AY at 1.7734 MHz.  The Arkos 2
   player uses note periods for the CPC's clock (see `TRACKER_SONG`); the
-  Vortex2 player scales its note table for that clock when it starts a song
-  (#385), so Vortex2 songs also play at the ZX pitch; it writes the noise
-  and envelope periods as the ZX version does, so on the CPC their hardware
-  envelopes run slower.  Arguments:
+  Vortex2 player plays the song's own periods and divides them by 1.7734 when
+  it writes them to the AY (#385, #513): notes, slides, vibrato, sample tone
+  offsets, noise and hardware envelopes, so Vortex2 songs play at the ZX pitch.
+  The CPC's periods are shorter, so rounding can leave one up to 870/period
+  cents off (about 12 for a CPC period of 70, 25 for 35).  Arguments:
   * `TYPE`: (optional) currently only `arkos2` value is supported, and
     specified by default
   * `IN_GAME_SONG`: (optional) the song that will be played during the game.
@@ -1279,6 +1358,50 @@ including different data pieces.  Arguments:
   * `NAME`: the name of the song. It must be a valid C identifier (in short:
   letters, numbers and `_`)
   * `FILE`: the path of the song file
+  * `ADDRESS`: (optional, #517) the song is kept packed with ZX0 in its bank
+    and unpacked to this address (`0x1E00`, `$1E00` or decimal) when it is
+    selected.  Without it nothing changes.  Only for Vortex2 songs (an
+    Arkos 2 song only plays at the address where it was assembled) on
+    `zx128` and `cpc6128`, and not for the first `TRACKER_SONG`, which the
+    engine selects when the program starts, nor for the `IN_GAME_SONG`:
+    datagen stops with an error on any of these
+
+  **Packed songs.** A song with `ADDRESS` is unpacked to the memory where the
+  datasets are unpacked: from `0x5B00` on `zx128` (its size is
+  `BUILD_MAX_DATASET_SIZE` in `build/generated/game_data.h`), and from
+  `0x0100` up to JSP's tables on `cpc6128`.  The build stops if a packed song
+  is not whole inside it.  It does not check the song against the datasets,
+  because what is right depends on when the song plays:
+  * In the memory above the largest dataset (the build prints the size of
+    each one) a song can play at any time.
+  * In the memory of the datasets it can only play while the game is not
+    using them: a menu, an ending.  Selecting it destroys the current
+    dataset, with the graphics of the current room: do not redraw anything of
+    that room (its BTiles, its sprites) afterwards: only what is already on
+    screen is still right.  When a game over or ending function starts, the
+    hero and the enemies are still to be erased: the next `gfx_update()`
+    redraws the cells where they were.  In those functions call
+    `gfx_update()` once before selecting the song, or clear the area.  A new
+    game loads its dataset again, and the engine stops the music before it
+    does.  To go on with the same game, first stop or change the song and
+    then call
+    `dataset_activate_force( game_state.active_dataset )`.
+  * Two packed songs may share an address: only the selected one is there.
+
+  The player reads the song from that memory, so nothing else may write there
+  while the song plays, or between a `tracker_stop()` and the
+  `tracker_start()` that continues it: the player would play rubbish, and it
+  can crash the game.  Going to a screen of another dataset and
+  `dataset_activate()` write there: with a song in the memory of the datasets,
+  stop it before.  The engine does that only when a new game starts.  After
+  such a write select the song again (or use `tracker_rewind()`): both unpack
+  it again, also when it is the current song, and it starts from its beginning
+  (a song that is not packed just goes on when it is selected again).
+
+  Unpacking takes a few frames, with the music silent: 3.1 frames for a song
+  of 2,835 bytes, measured on `zx128`.  `tracker_select_song()`,
+  `tracker_rewind()` and `tracker_start()` one after the other unpack it
+  twice; for a packed song leave the rewind out.
 
   On the Amstrad CPC the same Arkos 2 song plays with the note periods of
   the CPC's 1 MHz PSG clock, so its notes sound as on the ZX; its pitch
@@ -1528,7 +1651,7 @@ check is successful. Options:
   - [x] HERO_DISABLE_WEAPON
   - [x] ENABLE_ENEMY <enemy_name> - a disabled enemy counts as alive again (and `F_GAME_ALL_ENEMIES_KILLED` is reset); a killed enemy stays dead
   - [x] DISABLE_ENEMY <enemy_name> - the enemy no longer counts as alive; disabling the last alive enemy sets `F_GAME_ALL_ENEMIES_KILLED`, as killing it does
-  - [x] CPC_SET_INK PEN=<pen> FW=<colour> - CPC only: pen `<pen>` (0 to 15, or `BORDER` for the border) takes colour `<colour>` from now on: a CPC firmware colour (0 to 26, as in `CPC_PALETTE`) or a colour name of `CPC_COLOR_MAP` (`BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW`, `WHITE`, with or without `BRIGHT_`), which becomes the firmware colour the game's `CPC_COLOR_MAP` gives it, or the default one of its table. Everything drawn in that pen changes colour at once. The change lasts until another `CPC_SET_INK` changes the pen again, or until the game ends: then the engine sets the game's own inks and border back (the pens `gfx_init` set at boot: `CPC_PALETTE`, or the ones datagen chose, and a black border), so the game end or game over screen, the menu, the intro and the next game start in them. The pen must be one the game's `CPC_MODE` draws in: 0 or 1 in `1_MONO` and `2`, 0 to 3 in `1` and `1_IMASK`, 0 to 15 in `0` and `0_IMASK`; another fails, naming the file and line (#441). Accepted on ZX, where it does nothing: datagen generates nothing for it (no table entry, and no engine function), and a rule whose only actions were `CPC_SET_INK` is left with none (its checks run, and it does nothing)
+  - [x] CPC_SET_INK PEN=<pen> FW=<colour> - CPC only: pen `<pen>` (0 to 15, or `BORDER` for the border) takes colour `<colour>` from now on: a CPC firmware colour (0 to 26, as in `CPC_PALETTE`) or a colour name of `CPC_COLOR_MAP` (`BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW`, `WHITE`, with or without `BRIGHT_`), which becomes the firmware colour the game's `CPC_COLOR_MAP` gives it, or the default one of its table. Everything drawn in that pen changes colour at once. The change lasts until another `CPC_SET_INK` changes the pen again, or until the game ends: then the engine sets the game's own inks and border back (the pens `gfx_init` set at boot: `CPC_PALETTE`, or the ones datagen chose, and a black border), so the game end or game over screen, the menu, the intro and the next game start in them. The pen must be one the game's `CPC_MODE` draws in: 0 or 1 in `1_MONO` and `2`, 0 to 3 in `1`, `1_IMASK` and `1_MONO` with a `CPC_PALETTE` (#514), 0 to 15 in `0` and `0_IMASK`; another fails, naming the file and line (#441). Accepted on ZX, where it does nothing: datagen generates nothing for it (no table entry, and no engine function), and a rule whose only actions were `CPC_SET_INK` is left with none (its checks run, and it does nothing)
 
 A rule may have no CHECK directives, in which case its DO actions will
 always be run at proper moment specified in the WHEN directive. This can be

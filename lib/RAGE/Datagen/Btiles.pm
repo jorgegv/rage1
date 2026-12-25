@@ -94,6 +94,45 @@ sub validate_and_compile_btile {
     }
 }
 
+# the block of BTile cells shared by the datasets (#516), on cpc-banked when
+# its size is not 0 (datagen.pl -S): the cells that more than one dataset (not
+# home) uses, those of the most datasets first, until the block is full.  The
+# boot stage copies it to its address, where it stays, and the BTiles of the
+# datasets point to it.  Returns the address of each cell in it (by its bytes,
+# joined with commas), and leaves the block in shared_btile_cells.bin (no
+# file if it is empty)
+sub shared_btile_cells {
+    my $ctx = shift;
+    return {} if not $ctx->{shared_btile_cells_size};
+    return $ctx->{shared_btile_cells} if defined( $ctx->{shared_btile_cells} );
+
+    my ( %datasets, %uses );	# of each cell
+    foreach my $dataset ( grep { $_ ne 'home' } keys %{ $ctx->{dataset_dependency} } ) {
+        my %seen;
+        foreach my $tile ( map { $ctx->{all_btiles}[ $_ ] } @{ $ctx->{dataset_dependency}{ $dataset }{'btiles'} } ) {
+            foreach my $cell ( map { join( ',', @$_ ) } @{ main::asset_backend( $ctx )->btile_cell_bytes( $tile ) } ) {
+                $uses{ $cell }++;
+                $datasets{ $cell }++ if not $seen{ $cell }++;
+            }
+        }
+    }
+    my @shared = grep { $datasets{ $_ } > 1 }
+        sort { $datasets{ $b } <=> $datasets{ $a } || $uses{ $b } <=> $uses{ $a } || $a cmp $b } keys %datasets;
+    my $bpc = main::asset_backend( $ctx )->bytes_per_cell();
+    my $max = int( $ctx->{shared_btile_cells_size} / $bpc );
+    splice( @shared, $max ) if scalar( @shared ) > $max;
+
+    if ( @shared ) {
+        my $file = "$ctx->{build_dir}/generated/shared_btile_cells.bin";
+        open( my $bin, '>:raw', $file ) or
+            die "Could not write to $file\n";
+        print $bin pack( 'C*', map { split( /,/ ) } @shared );
+        close $bin;
+    }
+    $ctx->{shared_btile_cells} = { map { $shared[ $_ ] => $ctx->{shared_btile_cells_base} + $_ * $bpc } 0 .. $#shared };
+    return $ctx->{shared_btile_cells};
+}
+
 sub generate_btiles {
     my $ctx = shift;
     my $dataset = shift;
@@ -142,22 +181,23 @@ EOF_TILES
 
     # generate the offsets and byte arena for INLINE btiles only.  Cells are
     # $bpc bytes (8 on ZX and CPC mode 1 mono, 16 on CPC mode 1), and the
-    # dedupe works on cells of that size.
+    # dedupe works on cells of that size.  The cells in the block shared by
+    # the datasets (#516) are not in the arena
+    my $shared = ( $dataset eq 'home' ? {} : shared_btile_cells( $ctx ) );
+    my @shared_cells;		# the address of each cell in the block, or undef
     my @orig_cell_offsets;
     my @orig_byte_arena;
-    foreach my $tile ( @inline_btiles ) {
-        my $initial_offset = scalar( @orig_byte_arena );
-        push @orig_byte_arena, map { @$_ } @{ $tile->{'pixel_bytes'} };
-        my $offset = 0;
-        while ( $offset < $bpc * scalar( @{ $tile->{'pixel_bytes'} } ) ) {
-            push @orig_cell_offsets, $initial_offset + $offset;
-            $offset += $bpc;
-        }
+    foreach my $cell ( map { @{ $_->{'pixel_bytes'} } } @inline_btiles ) {
+        push @shared_cells, $shared->{ join( ',', @$cell ) };
+        next if defined( $shared_cells[ -1 ] );
+        push @orig_cell_offsets, scalar( @orig_byte_arena );
+        push @orig_byte_arena, @$cell;
     }
 
     # deduplication and arena output — only needed when there are inline tiles
+    # with cells out of the shared block
     my @cell_offsets;
-    if ( @inline_btiles ) {
+    if ( @orig_byte_arena ) {
         my ( $new_cell_offsets, $new_arena ) = main::btile_deduplicate_arena_best( \@orig_cell_offsets, \@orig_byte_arena, $bpc );
         @cell_offsets = @$new_cell_offsets;
         my @byte_arena = @$new_arena;
@@ -172,6 +212,10 @@ EOF_TILES
         push @{ $ctx->{c_dataset_lines}->{ $dataset } }, "};\n";
     }
 
+    # the C pointer to each cell, in the arena or in the shared block
+    my @cell_pointers = map { defined( $_ ) ? sprintf( "(uint8_t *) 0x%04x", $_ ) :
+        sprintf( "&all_dataset_btile_data[ %d ]", shift( @cell_offsets ) ) } @shared_cells;
+
     # generate btile data structs (frame arrays, attr arrays, sequence arrays)
     # btiles always have 'frames' == 1, or the number of frames if specified
     my $cell_index = 0;
@@ -182,15 +226,12 @@ EOF_TILES
         # Inline BTile — frame tiles reference the shared arena.
         foreach my $frame ( 0 .. ( $tile->{'frames'} - 1 ) ) {
             my $num_cells = scalar( @{ $tile->{'pixel_bytes'} } ) / $tile->{'frames'};
-            my @btile_cell_offsets = @cell_offsets[ $cell_index .. ( $cell_index + $num_cells - 1 ) ];
+            my @btile_cell_pointers = @cell_pointers[ $cell_index .. ( $cell_index + $num_cells - 1 ) ];
             push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "uint8_t *btile_%s_frame_%d_tiles[ %d ] = {\n\t%s\n};\n",
                 $tile->{'name'},
                 $frame,
                 $num_cells,
-                join( ",\n\t",
-                    map { sprintf( "&all_dataset_btile_data[ %d ]", $_ ) }
-                    @btile_cell_offsets
-                ) );
+                join( ",\n\t", @btile_cell_pointers ) );
             $cell_index += $num_cells;
         }
 

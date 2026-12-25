@@ -169,8 +169,21 @@ with its stack between its own end and the start of the C program code
 (0x5F00 or 0x8184), which it loads right after itself; see
 [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md) for the stack room left to a SUB.
 
-The memory layout for 128K mode may be changed in the RAGE1 config file,
-please refer to the [BANKING-DESIGN.md](BANKING-DESIGN.md) document for a
+The interrupt map (vector table, stack, ISR jump and start of the program)
+may be moved up, for larger datasets and a smaller program, from the game's
+own `rage1-config.yml` (see [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Changing
+the engine configuration for one game"). The four values go together:
+`iv_table_addr` is 256-aligned, `isr_vector_address` is `isr_vector_byte`
+twice, `base_code_address` is `isr_vector_address` + 3, and the stack, at
+least 128 bytes, is between the end of the table (`iv_table_addr` + 257) and
+`isr_vector_address`. The build stops if they do not match. For example:
+
+| `iv_table_addr` | `isr_vector_byte` | `isr_vector_address` | `base_code_address` | Datasets + heap | Stack | Program, SP1 |
+|---|---|---|---|---|---|---|
+| `0x8000` (default) | `0x81` | `0x8181` | `0x8184` | 9,472 | 128 | 20,585 |
+| `0x8C00` | `0x8D` | `0x8D8D` | `0x8D90` | 12,544 | 140 | 17,501 |
+
+For the rest of the memory layout for 128K mode, please refer to the [BANKING-DESIGN.md](BANKING-DESIGN.md) document for a
 full reference on the memory banking implementation in RAGE1.
 
 ## Distribution of memory banks in 128K mode

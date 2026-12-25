@@ -1,0 +1,4 @@
+	// sprites in pens 1 to 3 (#514): black, bright cyan, bright white, bright red
+	CPC_PALETTE	0,20,26,6
+	// moving sprites drawn in one go (#521)
+	CPC_FAST_SPRITES	1

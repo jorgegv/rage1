@@ -1,0 +1,19 @@
+// CPC_SET_INK (#433) of the sprites' pens (#514): from second 3 of each game
+// pen 2 (the white sprites) becomes BRIGHT_YELLOW (firmware colour 24) and
+// pen 3 (the red ones) BRIGHT_GREEN (18)
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	GAME_TIME_MORE_THAN 2
+	DO	CPC_SET_INK PEN=2 FW=BRIGHT_YELLOW
+	DO	CPC_SET_INK PEN=3 FW=BRIGHT_GREEN
+END_RULE
+
+// at second 10 the game ends and the engine sets the start inks back: the
+// next game starts in them, until its own second 3
+BEGIN_RULE
+	SCREEN	Screen01
+	WHEN	GAME_LOOP
+	CHECK	GAME_TIME_MORE_THAN 9
+	DO	END_OF_GAME
+END_RULE

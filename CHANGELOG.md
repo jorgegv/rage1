@@ -1,5 +1,53 @@
 # RAGE1 ChangeLog
 
+## 0.7.1 (2026-12-25)
+
+A game made with RAGE1 0.7.0 needs no change, unless it has its own
+`rage1-config.yml`: 0.7.0 ignored it, now it counts, and a full copy stops the
+build (#512, below).  After moving the `rage1/` submodule, run
+`git -C rage1 submodule update --init --recursive`: JSP changes to 0.5.1.  The
+program takes about 0.2 KB more on the ZX and up to 0.2 KB on the CPC, and
+rooms with several enemies run a little faster (#522, #523): check a game that
+is short of memory or whose speed is finely tuned.  The Docker images are those
+of 0.7.0.
+
+- A game can change values of `etc/rage1-config.yml` with its own
+  `rage1-config.yml`, which has only the keys it changes.  A full copy left
+  from an old game schema now stops the build: see `doc/USAGE-OVERVIEW.md`,
+  "Changing the engine configuration for one game" (#512).
+- Vortex2 songs sound on the CPC as on the ZX: tone slides, vibrato, sample
+  tone offsets, noise and hardware envelopes are now scaled to the CPC's 1 MHz
+  AY, as the notes already were (#513).
+- CPC 6128: the program is ZX0-packed in `GAME` (and in the `MAIN` of a game
+  with a loading screen) and the boot stage unpacks it.  The disc and the
+  tape load less, and the SUBs have more room while they load (#515).
+- `CPC_ROM_FONT 0` in `GAME_CONFIG` leaves the copy of the CPC's ROM font
+  out of the program, for games that do not use it (#518).
+- `TRACKER_SONG` accepts an `ADDRESS` on `zx128` and `cpc6128`: the Vortex2
+  song is kept packed with ZX0 and unpacked there when it is selected (#517).
+- CPC, `CPC_MODE 1_MONO`: with a `CPC_PALETTE` each sprite is drawn in pen
+  1, 2 or 3, by its `COLOR`, on a one-colour map (#514).
+- CPC, `CPC_MODE 1_MONO`: `CPC_FAST_SPRITES 1` in `GAME_CONFIG` draws the
+  moving sprites in about a third less time, and two that touch each other in
+  about a fifth less, in the frames where no tile or text changes anywhere on
+  the screen, for 1.6 to 2.3 KB of program and a slower full screen redraw.  Off
+  by default (#521).
+- CPC: the pause key ends the pause too; a paused game never resumed (#520).
+- CPC 6128: optionally, the BTile cells that several datasets use are stored
+  once, in a block of low RAM, and not in each dataset:
+  `shared_btile_cells_size` in `rage1-config.yml`, 0 by default (#516,
+  `doc/SHARED-BTILE-CELLS.md`).
+- The game loop is shorter with enemies on the screen: they are walked with
+  pointers, and the sprite of each one is fetched only when it moves or when
+  the delay of its frame ends, not in every loop; one whose sprite has a
+  single frame is still fetched in every loop (#522).
+- The game loop is shorter with enemies and hot zones on the screen: the
+  hero's collision checks do less work, and the bullets are not checked
+  when none is in the air (#523).
+- `ENEMY_FRAME_ON_MOVE 1` in `GAME_CONFIG`: an enemy that moves shows its
+  new frame with its next move, so that it is drawn once and not twice.  Off
+  by default (#524, `doc/DATAGEN.md`).
+
 ## 0.7.0 (2026-12-23)
 
 RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,

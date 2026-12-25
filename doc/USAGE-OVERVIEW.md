@@ -147,6 +147,44 @@ earlier `RAGE1_OUT_DIR` build made (it leaves a `.rage1-out-dir` file
 there): a build starts by deleting build products such as `*.tap` and
 `*.log` at the top of `<dir>`, so any other directory is refused.
 
+### Changing the engine configuration for one game
+
+`etc/rage1-config.yml` in RAGE1 has the engine configuration: the 128K
+interrupt map, the CPC memory maps, the banks for datasets and codesets... A
+game that needs other values does not edit it: it has its own
+`rage1-config.yml`, in the game directory (beside `game_data/`), with only
+the keys it changes. This one moves the 128K interrupt map up, for larger
+datasets (see [MEMORY-MAP.md](MEMORY-MAP.md)):
+
+```
+interrupts:
+  zx128:
+    iv_table_addr: 0x8C00
+    isr_vector_byte: 0x8D
+    isr_vector_address: 0x8D8D
+    base_code_address: 0x8D90
+```
+
+- `make config`, the first step of a build, merges it over the engine's file
+  into `build/generated/rage1-config.yml`, which the rest of the build and
+  `make mem` read. Without the file, the engine's is used as it is.
+
+- Sections merge key by key; a value or a list replaces the engine's.
+
+- The build stops at a key the engine's file does not have, a section, list
+  or value where the engine has another kind, an empty value, something that
+  is not a number (`0x8C00` or `35840`) where the engine has one, and
+  `banked_functions`, which describes the engine's own code.
+
+- It also stops if the four values of the 128K interrupt map do not fit
+  together, saying which one is wrong and what it must be (the rules are in
+  [MEMORY-MAP.md](MEMORY-MAP.md)). The other values are not checked against
+  each other here: see the comments in `etc/rage1-config.yml`.
+
+- One file serves all the platforms of a game: the keys are per platform
+  (`zx128`, `cpc-flat` for the CPC 464, `cpc-banked` for the CPC 6128), so
+  there is no overlay for it.
+
 ### Migrating a game created with an older RAGE1
 
 Games created before this schema have a copy of an old `Makefile.game` as
@@ -171,6 +209,10 @@ must stay on an older RAGE1 version (RELEASE_0_6_0 or older) keeps its old
    git -C rage1 submodule update --init --recursive
    git add rage1
    ```
+
+3. If the game has a full copy of `rage1-config.yml`, which its old
+   `Makefile` copied over RAGE1's, leave in it only the keys that the game
+   changes (see above): a full copy stops the build.
 
 Or keep using the shared `../rage1` clone with `make RAGE1DIR=../rage1
 build`, after step 1: that clone must also be at a version with this schema
@@ -337,10 +379,10 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
 In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
 
 - `game.dsk`: a bootable disc image, with the program as the file `GAME.`
-  (empty extension). On the CPC 6128 `GAME` is a boot stage with the
-  program inside, and the disc also holds one bank file, `GAME.B<n>`, for
-  each bank the game uses: at boot `GAME` loads them into their banks,
-  switches the firmware off and moves the program to `0x8000`.
+  (empty extension). On the CPC 6128 `GAME` is a boot stage with the program
+  inside, ZX0-packed, and the disc also holds one bank file, `GAME.B<n>`,
+  for each bank the game uses: at boot `GAME` loads them into their banks,
+  switches the firmware off and unpacks the program to `0x8000`.
 - `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
   the binary). On the CPC 6128 it is `GAME` alone, without the bank files.
 - `game.cdt`: a tape image. On a CPC 464
@@ -403,7 +445,7 @@ six values side by side (#434); each is described in
 
 | `CPC_MODE` | Screen | Cells | Colours | Art (BTiles, sprites) | Bytes a cell (BTiles, font) | Sprites | `CPC_PALETTE` | `CPC_SCREEN_POSITION` |
 |---|---|---|---|---|---|---|---|---|
-| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR` | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-8 |
+| `1_MONO` | mode 1, 320x200, 2 bpp | 40x25 | 2: pen 0 the paper, pen 1 the ink of `DEFAULT_BG_ATTR`; 4 with a `CPC_PALETTE`: BTiles and text in pen 1, each sprite in pen 1, 2 or 3 by its `COLOR` (#514) | the ZX 1 bpp cells as they are | 8 | the ZX format: graphic and mask | 4 colours, or none | `TOP` 0-1, `LEFT` 0-8 |
 | `1` (default) | mode 1, 320x200, 2 bpp | 40x25 | 4 | the ZX cells, each pixel in the pen of its ZX colour, or `CPC_PNG_DATA` (up to 4 colours a cell) | 16 | graphic and mask | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
 | `1_IMASK` | mode 1, 320x200, 2 bpp | 40x25 | 4 | as `1` | 16 | graphic only, pen 0 transparent: half the bytes of `1` | 4 colours (or datagen's) | `TOP` 0-1, `LEFT` 0-8 |
 | `2` | mode 2, 640x200, 1 bpp | 80x25 | 2, as `1_MONO` | the ZX 1 bpp cells as they are, drawn half as wide | 8 | the ZX format: graphic and mask | an error | `TOP` 0-1, `LEFT` 0-48 |
@@ -468,11 +510,16 @@ that are CPC-only or work differently on the CPC:
   with sprites that keep only their graphic bytes); see
   [DATAGEN.md](DATAGEN.md).
 - `DEFAULT_BG_ATTR`: in `1_MONO` and `2` its paper and ink are the two colours of
-  the whole screen; in `1`, `0` and their `_IMASK`, the colours of text and, without
+  the whole screen (in `1_MONO` a `CPC_PALETTE` replaces them); in `1`, `0` and their `_IMASK`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
 - `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens (16 in `CPC_MODE 0`
   and `0_IMASK`) and the CPC colour of each ZX colour, `CPC_MODE 1`, `0`
-  and their `_IMASK` only.
+  and their `_IMASK`, and `1_MONO`, where a `CPC_PALETTE` colours the
+  sprites (#514; test game `games/palette_mono_cpc`).
+- `CPC_FAST_SPRITES 1`: in `1_MONO`, a moving sprite is drawn in about a third
+  less time, two that touch each other in about a fifth less, for 1.6 to 2.3 KB
+  of program; only in the frames where no tile or text changes anywhere on the
+  screen (#521).
 - `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour
   of a pen, or of the border, while the game runs; when the game ends the
   engine sets the game's own colours back, before the game over or game
@@ -493,6 +540,7 @@ that are CPC-only or work differently on the CPC:
 - `CUSTOM_CHARSET`: works as on ZX (`CPC_MODE 1` expands each glyph to 16
   bytes, `CPC_MODE 0` to 32). Without it the text uses the CPC's own font, copied from its ROM
   at boot.
+- `CPC_ROM_FONT 0`: leaves that font out, to save its memory (#518).
 - `SOUND`, `CPC_SOUND_MAP`: the CPC has no beeper. Each `SOUND` event plays a
   built-in AY effect on channel C instead, chosen by `CPC_SOUND_MAP` or, without
   an entry there, by the kind of beeper effect the event names, so a ZX
@@ -506,8 +554,9 @@ that are CPC-only or work differently on the CPC:
   clock, so its songs sound at the ZX pitch (slides and vibrato come out
   about 1.77 times wider); `tools/ay-music-check.sh <song.asm>` compares a
   song's AY register writes on the CPC with the ZX ones. The Vortex2 player
-  scales its note periods for the 1 MHz clock when it starts a song, so
-  Vortex2 songs also sound at the ZX pitch (#385).
+  scales every period it writes (tones with their slides and vibrato, noise
+  and hardware envelopes) for the 1 MHz clock, so Vortex2 songs also sound at
+  the ZX pitch (#385, #513).
 - `DATASET`, `CODESET`: the CPC 464 has no banking, so it works as a ZX
   48K: all screens are in one resident dataset, and whatever is given a
   `CODESET` (`GAME_FUNCTION`, `CRUMB_TYPE`, `BINARY_DATA`) goes in the main
@@ -515,7 +564,9 @@ that are CPC-only or work differently on the CPC:
   (5, 6, 7, then 4), and there are up to three codesets, `CODESET` 0 to 2,
   in the banks 5, 6 and 7. A codeset must not draw: its bank is paged in
   over the screen (see "CODESETs on the CPC 6128" in
-  [CODESET-DESIGN.md](CODESET-DESIGN.md)).
+  [CODESET-DESIGN.md](CODESET-DESIGN.md)). If the datasets do not fit in
+  the banks, the BTile cells that several of them use can be stored only once
+  ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), #516).
 - `LOADING_SCREEN` (#381): on the CPC a `PNG` of 320x200 pixels with at
   most 4 CPC colours (mode 1), shown while the rest loads, from disc and
   from tape. `CPC_MODE=0` or `CPC_MODE=2` (#442) shows it in that mode
@@ -550,7 +601,8 @@ What datagen rejects:
   game that declares `ZX_TARGET` instead of `PLATFORM`.
 - In `CPC_MODE 1`: a `CPC_PNG_DATA` colour that is not in the palette, and
   a sprite pixel set in both `PIXELS` and `MASK`.
-- In `CPC_MODE 1_MONO` and `2`: a `CPC_PALETTE` (their 2 colours are
+- In any `CPC_MODE` but `1_MONO`: `CPC_FAST_SPRITES 1`.
+- In `CPC_MODE 2`: a `CPC_PALETTE` (its 2 colours are
   `DEFAULT_BG_ATTR`'s).
 
 Some problems show only when the program is linked: floats and `malloc`

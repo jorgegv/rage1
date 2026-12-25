@@ -48,7 +48,12 @@ void init_tracker( void ) {
 
 void tracker_select_song( uint8_t song_id ) {
     // do nothing if the required song is already the current one
+#ifdef BUILD_FEATURE_TRACKER_PACKED_SONGS
+    // (a packed one is unpacked again: its memory may have been reused, #517)
+    if ( current_song == song_id && ! all_packed_songs[ song_id ] )
+#else
     if ( current_song == song_id )
+#endif
         return;
     current_song = song_id;
 

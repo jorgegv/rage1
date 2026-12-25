@@ -184,7 +184,8 @@ the stack has overwritten it). 192 bytes were measured enough on map S
 ROM is paged in to copy its font, `0x0000-0x3FFF` reads the ROM, the
 stack and maybe the program included: so `gfx_init()` copies the copy
 code to the start of JSP's tables (`JSP_CPC_DATA_START`, above `0x4000`
-in every mode; the build stops with an `#error` if they start below it)
+in every mode; the build stops with an `#error` if they start below it;
+none of this with `CPC_ROM_FONT 0`, #518)
 and runs it there before `jsp_init()` clears them, and it touches no stack
 while the ROM is in (`engine/src/gfx_jsp.c`, #459;
 before, mode 2 ran it from the unused screen bytes at `0xC7D0-0xC7FF`,
@@ -351,7 +352,7 @@ as on ZX 128K). The values come from `memory_map.cpc-banked` and
 |---|---|
 | `0x0000-0x003F` | Z80 restart vectors; `0x0038` = `jp rage1_cpc_isr` (the boot stage leaves `ei; ret` there until `init_interrupts()`); `0x003E-0x003F` the stack's guard word (below) |
 | `0x0040-0x00FF` | the stack, 192 bytes (`stack_size`) down from `0x0100` (`stack_top`, `REGISTER_SP`; #415) |
-| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412), up to JSP's tables |
+| `0x0100-...` | DSBUF, the dataset buffer (`banked_dataset_base`; not below `0x0100`: JSP takes a tile below `0x100` as an index in its tile table, so a btile graphic in a dataset cannot be there, #412), up to JSP's tables; optionally after the block of BTile cells shared by the datasets (below, #516) |
 | `...` | free |
 | `0x30B3-0x3FFF` | JSP's tables, packed for Mode 1 below JSP's screen at `0x4000` (`JSP_CPC_SCREEN_BASE`, JSP v0.4.2; `JSP_CPC_DATA_START`, evaluated by `Makefile.common`, is their start; #412); `0x2FB3-0x3FFF` in `1_IMASK`, `0x2066-0x3FFF` in `2` (#430), `0x38CD-0x3FFF` in `0` (#431), `0x37CD-0x3FFF` in `0_IMASK` (#432) |
 | `0x4000-0x7FFF` | the screen (CRTC R12 = `0x10`, R13 = 0), and the window (`swap_window`) where banks RAM4-7 are paged in, Gate Array configurations `0xC4-0xC7` |
@@ -418,13 +419,14 @@ checks it
 IM 1 jump at `0x0038` can crash before a tick sees it.
 
 Boot (`engine/loader-cpc-banked/boot.asm`): the disc file `GAME` is the boot
-stage with the program as its payload. AMSDOS loads it at `boot_org`
-(`0x0200`; it must end below `load_limit`, `0xA6FC`, as on cpc-flat) and runs
-it with the firmware on. It loads each bank file `GAME.B<n>` (an AMSDOS
-file, load address `0x4000`) straight into RAM bank n, paged in at the
+stage with the program, ZX0-packed (`build/generated/main.bin.zx0`, #515), as
+its payload. AMSDOS loads it at `boot_org` (`0x0200`; it must end at or below
+`0x8000`, where the program goes) and runs it with the firmware on. It loads
+each bank file `GAME.B<n>` (an AMSDOS file, load address `0x4000`) straight into RAM bank n, paged in at the
 window while the firmware reads it; then it switches the interrupts, the
-firmware and both ROMs off, moves the program up to `0x8000` (it cannot be
-loaded there: AMSDOS's RAM is at `0xA700-0xBFFF`), clears the screen and
+firmware and both ROMs off, puts its stack below `boot_org`, unpacks the
+program to `0x8000` (it cannot be loaded there: AMSDOS's RAM is at
+`0xA700-0xBFFF`), clears the screen and
 moves it to `0x4000`, and jumps to the program's startup,
 `crt0-cpc-banked.asm`, which uses no firmware. Nothing is loaded after
 boot. The tape (`game.cdt`, #380) has the same files, with `GAME`
@@ -437,11 +439,16 @@ screen stage, at `loadscreen_org` (`0x0040`, it must end at or below
 file `MAIN`, built with `BOOT_NO_RESTART` (the firmware restart would
 clear the screen), at `boot_org`. With `WAIT_ANY_KEY` (#436) that boot
 stage is built with `BOOT_WAIT_KEY`: it waits for a key after the bank and
-SUB files, with the firmware still on. The program moved up overwrites the
+SUB files, with the firmware still on. The unpacked program overwrites the
 loading screen once everything is loaded. A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
 also loads the SUB files after the bank files, and runs the SUBs after it
-switches the firmware off, before it moves the program up, on a stack that
-grows down from `boot_org`.
+switches the firmware off, before it unpacks the program. The build prints
+where `GAME` ends (the longer of the two boot stages, with and without the
+firmware restart), and the program's size, raw and packed. The program is
+always packed (#515), as it saves boot time too: in Caprice32 a program of
+31,146 bytes (17,097 packed) starts about 0.8 s earlier from disc, although
+unpacking it takes 0.6 s, and one of 17,490 bytes (8,886) about 0.4 s; their
+tapes are 93 s and 55 s shorter. Packing 31 KB takes about 30 s of each build.
 
 Checks (`tools/check-cpc-banked-map.sh`, every build): the program starts at
 `crt_org_code` and ends by `0xFFFF`; every address symbol of `main.map` is
@@ -453,7 +460,9 @@ the buffer and the window. The build then prints the use of
 `0x0040-0x3FFF`: the stack, the dataset buffer (the largest dataset), the
 free bytes and JSP's tables. A dataset may not be bigger than the room from
 `banked_dataset_base` up to the start of JSP's tables (the `datasets` step
-fails). `boot` fails if `GAME` reaches `load_limit`.
+fails). `boot` fails if `GAME`, or the boot stage of the tape or
+of a loading screen, ends above `crt_org_code`: it would unpack the program
+over itself.
 
 The lower ROM, when paged in, hides `0x0000-0x3FFF`, the stack included: the
 engine pages it in only to copy the font (`gfx_jsp.c`), without touching the
@@ -492,6 +501,24 @@ bank `codeset_valid_banks[N]`); each populated bank is the disc file
 `GAME.B<n>`. Datasets are stored ZX0-compressed and decompressed into DSBUF
 by `dataset_activate()`; codesets are paged in and called in place at
 `0x4000`.
+
+### BTile cells shared by the datasets (#516)
+
+Optionally, the BTile cells that several datasets use are stored once, in a
+block of low RAM between the stack and the dataset buffer, and not in each
+dataset. It is off by default (`shared_btile_cells_size`, 0). With a block of
+2,048 bytes the low RAM is:
+
+| Range | Contents |
+|---|---|
+| `0x0100-0x08FF` | the block (`shared_btile_cells_base`, `shared_btile_cells_size`) |
+| `0x0900-...` | the dataset buffer (`banked_dataset_base`), up to JSP's tables |
+
+The block is `build/generated/shared_btile_cells.bin`. It travels in `GAME`, not
+packed, and copying it to its address is the last thing the boot stage does. The
+checks of `boot` above count it.
+[SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md) explains it whole: what it is
+for, how to turn it on, what it gains, and how it works.
 
 ### Reading `make mem`
 
@@ -556,7 +583,8 @@ BANK 5
   (uncompressed); `max. allowed` is the room up to the next row above the
   buffer, the most the `datasets` step accepts. `stack` is the `stack_size`
   bytes below `REGISTER_SP`; `jspdata` is JSP's tables, from `_jsp_btt`
-  (`JSP_CPC_DATA_START`) up to the window.
+  (`JSP_CPC_DATA_START`) up to the window. A game with the block of shared
+  BTile cells (above) has it as `sharedcells`.
 - Each bank of `banking.cpc-banked` (4-7) lists what banktool put in it: the
   banked code in bank 4, the codesets and the datasets (their size in the
   bank, compressed, and uncompressed); `USED` is the size of its bank file,

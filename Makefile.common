@@ -29,6 +29,14 @@ GENERATED_DIR_SUBS		= $(GENERATED_DIR)/subs
 GAME_SRC_DIR			= $(BUILD_DIR)/game_src
 GAME_DATA_DIR			= $(BUILD_DIR)/game_data
 
+# the engine configuration of this build: etc/rage1-config.yml, or, when the
+# game has its own rage1-config.yml, the merge of both that 'config' leaves in
+# build/generated.  = and $(shell), not := or $(wildcard): it is evaluated when
+# a recipe uses it, so 'config' and 'data-cpc6128' can run in one make.
+# Makefile-cpc-* choose it for themselves, before including this file;
+# lib/RAGE/Config.pm and tools/mem-summary-*.sh choose the same way
+RAGE1_CONFIG_YML		= $(shell ls build/generated/rage1-config.yml 2>/dev/null || echo etc/rage1-config.yml)
+
 # B7 step 9.5: link-time memory map staging (shared by all __MMAP=-1 platforms).
 # z88dk's crt/classic/crt_section.inc hard-codes `INCLUDE "./mmap.inc"` (a fixed,
 # cwd-relative name) when __MMAP=-1, so each platform must present ITS map as
@@ -149,11 +157,11 @@ _INT128_NEW_KEY1	= interrupts
 _INT128_NEW_KEY2	= zx128
 _INT128_LEGACY_KEY	= interrupts_128
 BASE_CODE_ADDRESS_128	= $(shell perl -MYAML -e \
-			  'my $$c=YAML::LoadFile("etc/rage1-config.yml"); \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"$(_INT128_NEW_KEY1)"}{"$(_INT128_NEW_KEY2)"}{"base_code_address"} \
 			      // $$c->{"$(_INT128_LEGACY_KEY)"}{"base_code_address"}')
 ISR_VECTOR_ADDRESS_128	= $(shell perl -MYAML -e \
-			  'my $$c=YAML::LoadFile("etc/rage1-config.yml"); \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"$(_INT128_NEW_KEY1)"}{"$(_INT128_NEW_KEY2)"}{"isr_vector_address"} \
 			      // $$c->{"$(_INT128_LEGACY_KEY)"}{"isr_vector_address"}')
 
@@ -163,7 +171,7 @@ ISR_VECTOR_ADDRESS_128	= $(shell perl -MYAML -e \
 # (written by datagen before any compile): cpc-banked on a CPC 6128, zx128
 # otherwise (the only other banked platform).
 BANKING_VALUE		= $(or $(shell perl -MYAML -e \
-			  'print YAML::LoadFile("etc/rage1-config.yml")->{"banking"}{$$ARGV[0]}{$$ARGV[1]} // ""' $(1) $(2)), \
+			  'print YAML::LoadFile("$(RAGE1_CONFIG_YML)")->{"banking"}{$$ARGV[0]}{$$ARGV[1]} // ""' $(1) $(2)), \
 			  $(error banking.$(1).$(2) is missing from etc/rage1-config.yml))
 BANKING_PLATFORM	= $(if $(shell grep -s '^[#]define BUILD_FEATURE_PLATFORM_CPC_BANKED$$' $(GENERATED_DIR)/features.h),cpc-banked,zx128)
 BANK_SIZE		= $(call BANKING_VALUE,$(BANKING_PLATFORM),bank_size)
@@ -173,15 +181,25 @@ BANK_SIZE		= $(call BANKING_VALUE,$(BANKING_PLATFORM),bank_size)
 # emitted dataset ORG matches the engine's BANKED_DATASET_BASE_ADDRESS (which
 # Makefile-cpc-banked injects from the SAME key as -D) — single source of truth.
 BANKED_DATASET_BASE_CPC	= $(shell perl -MYAML -e \
-			  'my $$c=YAML::LoadFile("etc/rage1-config.yml"); \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"banked_dataset_base"} // "0x8000"')
+
+# cpc-banked block of BTile cells shared by the datasets (#516), sourced from
+# rage1-config.yml (memory_map.cpc-banked.shared_btile_cells_base and _size;
+# size 0: none).  Passed to datagen via -S, and used by Makefile-cpc-banked.
+SHARED_BTILE_CELLS_BASE	= $(shell perl -MYAML -e \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
+			   print $$c->{"memory_map"}{"cpc-banked"}{"shared_btile_cells_base"} // "0x0100"')
+SHARED_BTILE_CELLS_SIZE	= $(shell perl -MYAML -e \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
+			   print $$c->{"memory_map"}{"cpc-banked"}{"shared_btile_cells_size"} // 0')
 
 # cpc-banked codeset base (the swap window a codeset is paged into / run from),
 # sourced from rage1-config.yml (memory_map.cpc-banked.codeset_assets_base).
 # Passed to datagen via -C so the emitted codeset ORG matches the engine's
 # CODESET_ASSETS_BASE (Makefile-cpc-banked injects the SAME key as -D).
 CODESET_ASSETS_BASE_CPC	= $(shell perl -MYAML -e \
-			  'my $$c=YAML::LoadFile("etc/rage1-config.yml"); \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"codeset_assets_base"} // "0x4000"')
 
 # Final game TAP
@@ -272,6 +290,8 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
         JSP_CPC_CFLAGS	:= -DJSP_TARGET_CPC -Ca-DJSP_TARGET_CPC \
 				   -D$(JSP_CPC_MODE) -Ca-D$(JSP_CPC_MODE) \
 				   -DJSP_CELL_MODEL_PIXEL -Ca-DJSP_CELL_MODEL_PIXEL \
+				   $(if $(shell grep -s BUILD_FEATURE_CPC_MONO_SPRITE_PENS $(GENERATED_DIR)/features.h),-DJSP_MONO_PENS -Ca-DJSP_MONO_PENS) \
+				   $(if $(shell grep -s BUILD_FEATURE_CPC_FAST_SPRITES $(GENERATED_DIR)/features.h),-DJSP_LONE_SPRITES -Ca-DJSP_LONE_SPRITES) \
 				   -Ca-I$(JSP_DIR) -pragma-define:REGISTER_SP=$(or $(CPC_STACK_TOP),$(JSP_REGISTER_SP)) \
 				   $(if $(JSP_CPC_SCREEN_CFLAGS),$(JSP_CPC_SCREEN_CFLAGS) -Ca$(JSP_CPC_SCREEN_CFLAGS))
     else

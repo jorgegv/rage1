@@ -1,4 +1,9 @@
 ##
+## Engine configuration.  A game changes values with its own rage1-config.yml,
+## not here: see doc/USAGE-OVERVIEW.md
+##
+
+##
 ## Banking configuration (per-platform)
 ##
 ## Phase B1 of the cross-platform plan externalises the banking constants
@@ -183,10 +188,11 @@ memory_map:
   ##                  may be linked there (the build checks it)
   ##   0x8000-0xFFFF  the program from crt_org_code: code, data, bss
   ## The disc file GAME is the boot stage (engine/loader-cpc-banked/boot.asm)
-  ## with the program as its payload: AMSDOS loads it at boot_org and it must
-  ## end below load_limit (AMSDOS's own RAM, as on cpc-flat); the boot stage
-  ## loads the bank files, switches the firmware off and moves the program
-  ## to crt_org_code.
+  ## with the program, ZX0-packed, as its payload: AMSDOS loads it at boot_org
+  ## and it must end at or below crt_org_code (the build checks it); the boot
+  ## stage loads the bank files, switches the firmware off and unpacks the
+  ## program to crt_org_code (#515).  The SUBs must be loaded below load_limit
+  ## (AMSDOS's own RAM, as on cpc-flat) or from 0xC000.
   cpc-banked:
     crt_org_code:               0x8000
     ## the stack: stack_size bytes down from stack_top, at most down to
@@ -214,6 +220,15 @@ memory_map:
     ## be below it (#412)
     dataset_load_base:          0x4000
     banked_dataset_base:        0x0100
+    ## optional (#516): the BTile cells that more than one dataset uses are
+    ## stored once, in a block of at most shared_btile_cells_size bytes at
+    ## shared_btile_cells_base, which the boot stage copies there; 0 bytes:
+    ## no block.  To have it, make room below the dataset buffer: with 2048
+    ## bytes at 0x0100, banked_dataset_base is 0x0900.  The build checks
+    ## that the block starts at or above stack_top and 0x0100 (as the
+    ## buffer), at or below boot_org, and ends below the buffer
+    shared_btile_cells_base:    0x0100
+    shared_btile_cells_size:    0
     codeset_assets_base:        0x4000
     banked_function_table_base: 0x4000
 

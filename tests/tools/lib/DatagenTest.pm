@@ -43,6 +43,7 @@ sub make_game {
 # patches/flow, patches/game_config, patches/btiles, patches/sprites,
 # patches/heroes, sorted within each directory) unless files gives the list
 # (paths relative to $tmp); dump => 1 adds -c (build/generated/internal_state.dmp),
+# args => [ ... ] adds more datagen arguments,
 # seed => N sets PERL_HASH_SEED (default 0), datagen => path runs that script
 # instead of tools/datagen.pl; returns { status, out, err, gen }.
 # With T_COV_CAPTURE set (T-cov-01, §5.5), the .gdata files of each run are
@@ -64,6 +65,7 @@ sub run_datagen {
     push @args, '-t', $opt{'target'} if defined $opt{'target'};
     push @args, '-p', $opt{'platform'} if defined $opt{'platform'};
     push @args, '-c' if $opt{'dump'};
+    push @args, @{ $opt{'args'} } if $opt{'args'};
 
     if ( $ENV{'T_COV_CAPTURE'} ) {
         my $dir = sprintf( '%s/%d-%d', $ENV{'T_COV_CAPTURE'}, $$, $capture_n++ );

@@ -30,7 +30,7 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::BuildFeatures qw( add_build_feature );
+use RAGE::Datagen::BuildFeatures qw( add_build_feature cpc_mono_pens );
 use RAGE::Datagen::Util qw( optional_hex_decode );
 
 use Exporter 'import';
@@ -59,11 +59,12 @@ sub validate_hero_lives {
 # parser (check_ink_color).  On ZX it emits the feature and the #define $macro
 # for the engine to set it on the sprites; on CPC, where gfx_sprite_set_color
 # does nothing (the colour is in the pixels), it only picks the sprite's pen
-# (RAGE::Datagen::CpcColours), and nothing is emitted
+# (RAGE::Datagen::CpcColours), and nothing is emitted, except with
+# cpc_mono_pens, where that function sets the pen
 sub emit_sprite_color {
     my ( $ctx, $color, $feature, $macro ) = @_;
     return if not defined( $color );
-    return if ( $ctx->{game_config}{'platform'} // '' ) =~ /^cpc/;
+    return if ( $ctx->{game_config}{'platform'} // '' ) =~ /^cpc/ and not cpc_mono_pens( $ctx );
     add_build_feature( $ctx, $feature );
     push @{ $ctx->{h_game_data_lines} }, "#define\t$macro\t\t$color\n\n";
 }

@@ -42,6 +42,14 @@
 // FX_RULE; vortex2 fires it during section 3, after FX_AT ticks (no sound
 // effects: a no-op).
 //
+// Variant vortex2_packed is vortex2 with menu_song packed (TRACKER_SONG
+// ADDRESS, #517). Unpacking takes some ticks, so menu_song is selected before
+// section 3, which only starts it; U-sound-08 checks there that selecting it
+// again and rewinding it unpack it again after its memory was overwritten.
+// Section 3 then plays what the rewind unpacked. After it the game ends, the
+// intro leaves menu_song playing and a new game starts: U-sound-09 (test.jds)
+// checks that its first dataset is unpacked with the player stopped.
+//
 // Expected values come from the game data (common Game.gdata SOUND lines,
 // the variants' TRACKER lines and rules) and the players' documentation,
 // through the references; nothing is taken from the engine under test.
@@ -148,7 +156,56 @@ static void halts( uint16_t n ) __z88dk_fastcall {
         intrinsic_halt();
 }
 
+#ifdef TEST_VARIANT_vortex2_packed
+// the memory of the packed song (generated game_data.h), added up, then
+// overwritten
+static uint16_t sum_and_trash( void ) {
+    uint8_t *p = ( uint8_t * ) TRACKER_PACKED_SONGS_START;
+    uint16_t sum = 0;
+    while ( p != ( uint8_t * ) TRACKER_PACKED_SONGS_END ) {
+        sum = ( sum << 1 ) + ( sum >> 15 ) + *p;
+        *p++ = 0x55;
+    }
+    return sum;
+}
+
+static void check_packed_song( void ) {
+    uint16_t first, trashed;
+
+    tracker_select_song( TRACKER_SONG_MENU_SONG );
+    first = sum_and_trash();
+    trashed = sum_and_trash();
+    rt_case_begin( "U-sound-08" );
+    // the memory held a song, and now it does not
+    rt_check( first != trashed, 1 );
+    // the current song, selected again
+    tracker_select_song( TRACKER_SONG_MENU_SONG );
+    rt_check_eq16( sum_and_trash(), first, 2 );
+    // and rewound (twice: the last one is played)
+    tracker_rewind();
+    rt_check_eq16( sum_and_trash(), first, 3 );
+    tracker_rewind();
+    rt_case_end();
+    halts( 1 );
+}
+#endif
+
+#ifdef TEST_VARIANT_vortex2_packed
+// the second game (U-sound-09) starts with a packed song playing
+void snd_intro( void ) {
+    if ( phase ) {
+        tracker_select_song( TRACKER_SONG_MENU_SONG );
+        tracker_start();
+    }
+}
+#endif
+
 void snd_user_game_init( void ) {
+#ifdef TEST_VARIANT_vortex2_packed
+    if ( phase )
+        rt_done();
+#endif
+
     // each section lasts SECT_GAP ticks more than are compared, as in the
     // reference generator: the player keeps some state (the envelope
     // period) across a song change, so both must play a song as long. Every
@@ -164,8 +221,13 @@ void snd_user_game_init( void ) {
     halts( STOP_TICKS + SECT_GAP );
 
     // 3: select menu_song while stopped, start
+#ifdef TEST_VARIANT_vortex2_packed
+    check_packed_song();
+    rt_mark( 3 );
+#else
     rt_mark( 3 );
     tracker_select_song( TRACKER_SONG_MENU_SONG );
+#endif
     tracker_start();
 
 #ifdef TEST_VARIANT_arkos2
@@ -192,7 +254,11 @@ void snd_user_game_loop( void ) {
     if ( phase || all_flow_vars[ 0 ] || ( uint16_t ) ( ticks() - t0 ) < SECT_TICKS + SECT_GAP )
         return;
     phase = 1;
+#ifdef TEST_VARIANT_vortex2_packed
+    SET_GAME_FLAG( F_GAME_OVER );
+#else
     rt_done();
+#endif
 }
 
 #endif // BUILD_FEATURE_TRACKER

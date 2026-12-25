@@ -14,7 +14,9 @@ its input:
 * `zxjogv/rage1-z88dk:<version>-test`: the `-build` image plus the
   emulator and the tools the tests need.
 
-For example, `zxjogv/rage1-z88dk:0.7.0-build` for RAGE1 0.7.0.
+For example, `zxjogv/rage1-z88dk:0.7.0-build` for RAGE1 0.7.0.  A version
+that does not change this directory has no images of its own: RAGE1 0.7.1
+uses those of 0.7.0.
 
 The image runs as user `rage1`, uid 1000 and gid 1000, not as root: the
 files a build writes into the mounted directory belong to uid 1000 on the

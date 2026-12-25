@@ -17,7 +17,7 @@ for i in $DATASETS; do
 	BTILEPOS_SIZE=$(( BTILEPOS_COUNT * 5 ))
 	SCREEN_COUNT=$( grep -E "^struct map_screen_s all_screens" "$dir/main.c" | awk '{print $4}' | perl -ne '$a+=$_; END { print $a,"\n"; }' )
 	SCREEN_SIZE=$(( SCREEN_COUNT * 29 ))
-	REST=$(( DS_SIZE - ARENA_SIZE - TILETAB_SIZE - TILEPTR_SIZE - BTILEPOS_SIZE - SCREEN_SIZE ))
+	REST=$(( DS_SIZE - ${ARENA_SIZE:-0} - TILETAB_SIZE - TILEPTR_SIZE - BTILEPOS_SIZE - SCREEN_SIZE ))
 	printf "Dataset %2d: %5db (C:%5db) - Arena: %4db - BTtab: %3d(%4db) BTptrs: %3d(%4db) - BTpos: %3d(%4db) - Screens: %3d(%4db) - Rest: %4db\n" \
 		"$i" "$DS_SIZE" "$DS_CSIZE" "$ARENA_SIZE" "$TILETAB_COUNT" "$TILETAB_SIZE" "$TILEPTR_COUNT" "$TILEPTR_SIZE" "$BTILEPOS_COUNT" "$BTILEPOS_SIZE" "$SCREEN_COUNT" "$SCREEN_SIZE" "$REST"
 done

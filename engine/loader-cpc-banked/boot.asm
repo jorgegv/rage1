@@ -12,8 +12,9 @@
 ;; (doc/MULTIPLATFORM-PLAN.md section 5.2, #408).
 ;;
 ;; This is the disc file GAME: AMSDOS loads it at BOOT_ORG (RUN"GAME), below
-;; its own RAM at 0xA700, with the main program (org MAIN_ORG, 0x8000) as its
-;; payload, and runs it with the firmware still on.  It:
+;; its own RAM at 0xA700, with the main program (org MAIN_ORG, 0x8000),
+;; ZX0-packed (#515), as its payload, and runs it with the firmware still on.
+;; It:
 ;;   0. restarts the firmware with its ROMs, as z88dk's CPC startup does, so
 ;;      that the CAS calls read the disc, not the tape; built with
 ;;      -DBOOT_NO_RESTART it does not, and turns the cassette messages off
@@ -35,23 +36,27 @@
 ;;      built with -DBOOT_LS_MODE=<mode>, the MAIN of a game whose loading
 ;;      screen is in mode 0 or 2, #442: that mode, so that the loading
 ;;      screen stays as it is until step 4);
-;;      a game with SUBs: then runs them (boot_run_subs), on a stack that
-;;      grows down from BOOT_ORG;
-;;   3. moves the payload up to MAIN_ORG;
+;;      from here on the stack grows down from BOOT_ORG;
+;;      a game with SUBs: then runs them (boot_run_subs);
+;;   3. unpacks the payload to MAIN_ORG (the build checks that the payload
+;;      ends at or below it);
 ;;   4. clears 0x4000-0x7FFF and shows it as the screen (CRTC R12/R13);
 ;;   5. puts `ei; ret` at the IM 1 vector 0x0038, until init_interrupts()
 ;;      installs RAGE1's handler there;
-;;   6. jumps to MAIN_ORG, the startup crt0-cpc-banked.asm.
+;;   6. built with -DSHARED_BTILE_CELLS_BASE=<address> (#516): copies the
+;;      block of BTile cells shared by the datasets, shared_btile_cells.bin,
+;;      to that address, over itself;
+;;   7. jumps to MAIN_ORG, the startup crt0-cpc-banked.asm.
 ;; There is no disc access after this: everything is loaded here.
 ;;
 ;; Built by Makefile-cpc-banked with z88dk-z80asm, -DBOOT_ORG and -DMAIN_ORG,
-;; from the repository root, where the build leaves main.bin (the main
-;; program, raw) and boot_banks.inc:
+;; from the repository root, with -I for the directory where the build leaves
+;; main.bin.zx0 (the main program, packed), shared_btile_cells.bin (step 6)
+;; and boot_banks.inc:
 ;;   boot_banks: defb <bank> ...	; the banks to load, from banktool
 ;;   defc BOOT_NUM_BANKS = <count>
 ;; and, with -DBOOT_SUBS (a game with SUBs), boot_subs.inc, the SUB code
-;; tools/loadertool.pl writes.  A game without SUBs gets the same code as
-;; before #422.
+;; tools/loadertool.pl writes.
 
 	org	BOOT_ORG
 
@@ -151,19 +156,17 @@ ENDIF
 	ld	bc,GA_PORT * 256 + 0xC0	; base RAM
 	out	(c),c
 
-IFDEF BOOT_SUBS
-	;; the firmware's stack is in its RAM, where a SUB may run: below
-	;; BOOT_ORG nothing is left at boot
+	;; the firmware's stack is in its RAM, where a SUB may run and the
+	;; program is unpacked: below BOOT_ORG nothing is left at boot
 	ld	sp,BOOT_ORG
+IFDEF BOOT_SUBS
 	call	boot_run_subs
 ENDIF
 
-	;; the payload up to MAIN_ORG; top down, the destination may overlap
-	;; the end of the source
-	ld	hl,boot_payload + boot_payload_size - 1
-	ld	de,MAIN_ORG + boot_payload_size - 1
-	ld	bc,boot_payload_size
-	lddr
+	;; the program, unpacked to MAIN_ORG
+	ld	hl,boot_payload
+	ld	de,MAIN_ORG
+	call	dzx0_standard
 
 	;; the screen: 0x4000-0x7FFF cleared, CRTC R12 = 0x10 (16K page 1),
 	;; R13 = 0
@@ -184,7 +187,14 @@ ENDIF
 	ld	hl,0xC9FB		; 0x0038: ei (0xFB), ret (0xC9)
 	ld	(0x0038),hl
 	im	1
+IFDEF SHARED_BTILE_CELLS_BASE
+	jp	boot_copy_shared
+ELSE
 	jp	MAIN_ORG
+ENDIF
+
+	;; dzx0_standard, for the program and for the SUBs with COMPRESS=1
+	INCLUDE	"engine/loader-zx128/asmloader.dzx0.snippet.asm.in"
 
 IFDEF BOOT_SUBS
 	INCLUDE	"boot_subs.inc"
@@ -211,6 +221,21 @@ boot_bank_name_end:
 
 	INCLUDE	"boot_banks.inc"
 
+IFDEF SHARED_BTILE_CELLS_BASE
+	;; the last step: it may overwrite the boot stage and its stack, up to
+	;; the end of the block here, so the code that does it is after the
+	;; block (the build checks that SHARED_BTILE_CELLS_BASE is at or below
+	;; BOOT_ORG: ldir never overtakes itself).  Both are before the
+	;; payload, below the screen that step 4 clears
+boot_shared:
+	BINARY	"shared_btile_cells.bin"
+boot_copy_shared:
+	ld	hl,boot_shared
+	ld	de,SHARED_BTILE_CELLS_BASE
+	ld	bc,boot_copy_shared - boot_shared
+	ldir
+	jp	MAIN_ORG
+ENDIF
+
 boot_payload:
-	BINARY	"main.bin"
-	defc	boot_payload_size = ASMPC - boot_payload
+	BINARY	"main.bin.zx0"

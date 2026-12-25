@@ -19,6 +19,10 @@
 # The hero's COLOR and its BULLET's COLOR (#510) add HERO_SPRITE_COLOR and
 # HERO_BULLET_COLOR, and their #defines in game_data.h; none without them,
 # and a PATCH_HERO may give them.
+#
+# A TRACKER_SONG with an ADDRESS (#517, zx128 and cpc6128) adds
+# TRACKER_PACKED_SONGS: the song's ZX0 stream instead of the song, its address
+# in all_songs[], the table of the streams and the memory they unpack to.
 
 use strict;
 use warnings;
@@ -30,6 +34,7 @@ use Test::More;
 my @base = qw( AUDIO_SFX_BACKEND_ZX_BEEPER BTILE_2BIT_TYPE_MAP GAMEAREA_COLOR_FULL GAME_TIME GFX_BACKEND_SP1 INPUT_BACKEND_ZX
     PLATFORM_ZX48 SCREEN_AREA_GAME_AREA SPRITE_ENGINE_SP1 ZX_TARGET_48 );
 
+my $ROOT = "$FindBin::Bin/../..";
 my $GC   = 'game_config/Game.gdata';
 my $SCR  = 'map/Main.gdata';
 my $HERO = 'heroes/Hero.gdata';
@@ -222,6 +227,66 @@ for my $row ( @rows ) {
     is_deeply( [ grep { m{^banked/} } @{ gen_files( $res->{gen} ) } ],
         [ 'banked/common/game_data_tracker_zx48.c', 'banked/common/song.pt3', 'banked/common/vortex2_song_tracker_song_s.asm' ],
         'TRACKER vortex2 48K: songs table, song and its asm shim in banked/common' );
+}
+
+# packed songs (#517): the same files on zx128 and cpc6128
+for my $platform ( qw( zx128 cpc6128 ) ) {
+    # compressible and longer than its stream, as a real song
+    my $pt3 = join( '', map { "PT3 line $_ " x 5 } 1 .. 40 );
+    my $packed_game = sub {
+        my $tmp = make_game();
+        zx128( $tmp ) if $platform eq 'zx128';
+        edit_file( $tmp, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc6128\n\tGFX_BACKEND\tJSP" ) if $platform eq 'cpc6128';
+        write_file( $tmp, 'music/song.pt3', $pt3 );
+        gc( $tmp, 'TRACKER TYPE=vortex2 IN_GAME_SONG=a', map { "TRACKER_SONG FILE=game_data/music/song.pt3 NAME=$_" } @_ );
+        my $res = run_datagen( $tmp, $platform eq 'cpc6128' ? ( platform => 'cpc6128' ) : () );
+        is( $res->{status}, 0, "packed songs, $platform: datagen exits 0" ) or diag( $res->{err} );
+        return $res;
+    };
+    # 'a' and 'd' are not packed, and use the same file as 'b' and 'c'
+    my $res = $packed_game->( 'a', 'b ADDRESS=0x1E00', 'c ADDRESS=$1D00', 'd' );
+    my $len = length( $pt3 );
+    ok( scalar( grep { $_ eq 'TRACKER_PACKED_SONGS' } @{ features( $res ) } ), "packed songs, $platform: the feature" );
+    my $dir = "$res->{gen}/banked/128";
+    my ( $c ) = grep { /all_songs/ } map { slurp( $_ ) } glob( "$dir/*.c" );
+    like( $c, qr/^uint8_t \*all_songs\[ 4 \] = \{\n\t&tracker_song_a\[0\],\n\t\(uint8_t \*\) 0x1E00,\n\t\(uint8_t \*\) 0x1D00,\n\t&tracker_song_d\[0\],\n\};$/m,
+        "packed songs, $platform: songs table" );
+    like( $c, qr/^uint8_t \*all_packed_songs\[ 4 \] = \{\n\tNULL,\n\t&tracker_song_b\[0\],\n\t&tracker_song_c\[0\],\n\tNULL,\n\};$/m,
+        "packed songs, $platform: packed songs table" );
+    like( slurp( "$dir/vortex2_song_tracker_song_a.asm" ), qr/^BINARY "song\.pt3"$/m, "packed songs, $platform: song a is the file" );
+    like( slurp( "$dir/vortex2_song_tracker_song_b.asm" ), qr/^BINARY "song\.pt3\.zx0"$/m, "packed songs, $platform: song b is the ZX0 stream" );
+    is( slurp( "$dir/song.pt3" ), $pt3, "packed songs, $platform: the song copied as it is" );
+    cmp_ok( -s "$dir/song.pt3.zx0", '<', $len, "packed songs, $platform: the stream is shorter" );
+    is( system( "z88dk-dzx0 -f $dir/song.pt3.zx0 $dir/out.pt3 > /dev/null" ), 0, "packed songs, $platform: the stream unpacks" );
+    is( slurp( "$dir/out.pt3" ), $pt3, "packed songs, $platform: and gives the song" );
+    my $h = slurp( "$res->{gen}/game_data.h" );
+    like( $h, qr/^#define TRACKER_PACKED_SONGS_START\t0x1D00$/m, "packed songs, $platform: the lowest address" );
+    like( $h, qr/^#define TRACKER_PACKED_SONGS_END\t@{[ sprintf( '0x%04X', 0x1E00 + $len ) ]}$/m, "packed songs, $platform: the highest end" );
+
+    # none without ADDRESS
+    $res = $packed_game->( 'a', 'b' );
+    ok( !( grep { $_ eq 'TRACKER_PACKED_SONGS' } @{ features( $res ) } ), "no packed songs, $platform: no feature" );
+    unlike( join( '', map { slurp( $_ ) } glob( "$res->{gen}/banked/128/*.c $res->{gen}/game_data.h" ) ), qr/PACKED/i, "no packed songs, $platform: no table, no addresses" );
+    is_deeply( [ glob( "$res->{gen}/banked/128/*.zx0" ) ], [], "no packed songs, $platform: no ZX0 stream" );
+
+    # the build stops if a packed song is not whole inside the dataset buffer
+    # (#error in audio_zx_ay_vortex2.c): zx128 0x5B00 + BUILD_MAX_DATASET_SIZE,
+    # cpc6128 0x0100 up to JSP's tables (0x30B3 in 1_MONO, etc/rage1-config.yml)
+    my ( $max ) = $h =~ /^#define\s+BUILD_MAX_DATASET_SIZE\s+(\d+)$/m;
+    my ( $base, $limit, @flags ) = $platform eq 'zx128' ? ( 0x5B00, 0x5B00 + $max, '+zx', '-clib=sdcc_iy' ) :
+        ( 0x0100, 0x30B3, '+cpc', '-DBANKED_DATASET_BASE_ADDRESS=0x0100', '-DJSP_TARGET_CPC', '-DCPC_MODE1_MONO', '-DJSP_CELL_MODEL_PIXEL', '-DJSP_CPC_SCREEN_BASE=0x4000' );
+    for my $case ( [ $base, '' ], [ $base - 1, 'below' ], [ $limit - $len, '' ], [ $limit - $len + 1, 'above' ] ) {
+        my ( $address, $error ) = @$case;
+        my $name = sprintf( "packed songs, %s: song at 0x%04X..0x%04X %s", $platform, $address, $address + $len, $error ? "is refused, $error the buffer" : 'is accepted' );
+        $res = $packed_game->( 'a', "b ADDRESS=$address" );
+        my $out = `cd $ROOT && LANG=C zcc @flags -compiler=sdcc -E -D_BANKED_CODE_BUILD -I$res->{gen} -Iengine/include -Iexternal/jsp/include engine/banked_code/audio/audio_zx_ay_vortex2.c -o $res->{gen}/song.i 2>&1`;
+        if ( $error ) {
+            isnt( $?, 0, $name );
+            like( $out, qr/TRACKER_SONG: a packed song \w+ $error the dataset buffer/, "$name: the message" );
+        } else {
+            is( $?, 0, $name ) or diag( $out );
+        }
+    }
 }
 
 done_testing();

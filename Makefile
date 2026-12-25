@@ -134,6 +134,10 @@ config:
 		$(GENERATED_DIR_BANKED_COMMON)/	\
 		$(GENERATED_DIR_ASMLOADER)/	\
 		$(GENERATED_DIR_SUBS)/
+	# the game's changes to etc/rage1-config.yml (RAGE1_CONFIG_YML, Makefile.common)
+	if [ -f $(TARGET_GAME)/rage1-config.yml ]; then \
+		./tools/merge-config.pl etc/rage1-config.yml $(TARGET_GAME)/rage1-config.yml $(GENERATED_DIR)/rage1-config.yml ; \
+	fi
 	cp -r $(TARGET_GAME)/game_data/* $(GAME_DATA_DIR)/
 	cp -r $(TARGET_GAME)/game_src/* $(GAME_SRC_DIR)/
 	# A2-1: per-platform sibling overlay copy. After the shared trees
@@ -248,9 +252,9 @@ build-cpc6128:
 	$(MYMAKE) -f Makefile-cpc-banked build
 
 # T3-7: datagen invocation for CPC6128 — -p cpc6128 (emits PLATFORM_CPC6128 +
-# PLATFORM_CPC_BANKED). As data-cpc464, plus -B / -C: the dataset buffer and
-# the codeset base of memory map S (Makefile.common, from
-# memory_map.cpc-banked in etc/rage1-config.yml).
+# PLATFORM_CPC_BANKED). As data-cpc464, plus -B / -C / -S: the dataset buffer,
+# the codeset base and the shared BTile cells (#516) of memory map S
+# (Makefile.common, from memory_map.cpc-banked in etc/rage1-config.yml).
 # B6-3/B6-4: cpc-banked is a BANKED platform, so (unlike cpc-flat) it also
 # needs the generated banked-function definitions header: memory.h includes
 # banked_function_defs.h under the banked-platform guard, and 00lowmem.c's
@@ -258,7 +262,7 @@ build-cpc6128:
 # comes from banking.cpc-banked.swap_window (0x4000), mirroring the generic
 # ZX `data:` target.
 data-cpc6128:
-	$(DATAGEN) -p cpc6128 -B $(BANKED_DATASET_BASE_CPC) -C $(CODESET_ASSETS_BASE_CPC) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
+	$(DATAGEN) -p cpc6128 -B $(BANKED_DATASET_BASE_CPC) -C $(CODESET_ASSETS_BASE_CPC) -S $(SHARED_BTILE_CELLS_BASE),$(SHARED_BTILE_CELLS_SIZE) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
 	./tools/generate_banked_function_defs.pl -p cpc-banked
 
 ###############################################
@@ -509,6 +513,12 @@ build-loadscreen_mode2_cpc:
 # for the CPC 464; its cpc6128/ overlay builds with build-palette_cpc-cpc6128
 build-palette_cpc:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/palette_cpc
+
+# palette_mono_cpc (#514): palette_cpc in CPC_MODE 1_MONO with a CPC_PALETTE,
+# sprites in pens 1 to 3, for the CPC 464; its cpc6128/ overlay builds with
+# build-palette_mono_cpc-cpc6128
+build-palette_mono_cpc:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/palette_mono_cpc
 
 build-minimal_jsp:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/minimal_jsp
