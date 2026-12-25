@@ -17,11 +17,12 @@ package RAGE::Datagen::Btiles;
 ## $ctx->{dataset_dependency}, $ctx->{btile_name_to_index},
 ## $ctx->{conditional_build_features}, $ctx->{h_game_data_lines} and the
 ## per-dataset C emit accumulator $ctx->{c_dataset_lines}; the sibling helper is
-## imported (pixels_to_byte from Util), and the two callbacks that stay in
-## datagen.pl — asset_backend() (shared with the Sprite emitter, threaded $ctx)
-## and btile_deduplicate_arena_best() (loaded into main:: by RAGE::BTileUtils,
-## which has no package declaration) — are called as main::asset_backend($ctx)
-## and main::btile_deduplicate_arena_best().  Behaviour (and emitted bytes) is
+## imported (pixels_to_byte from Util), and the callbacks that stay in
+## datagen.pl — asset_backend() (shared with the Sprite emitter, threaded $ctx),
+## btile_deduplicate_arena_best() and btile_deduplicate_arena_greedy() (loaded
+## into main:: by RAGE::BTileUtils, which has no package declaration) — are
+## called as main::asset_backend($ctx), main::btile_deduplicate_arena_best()
+## and main::btile_deduplicate_arena_greedy().  Behaviour (and emitted bytes) is
 ## unchanged.
 ##
 ################################################################################
