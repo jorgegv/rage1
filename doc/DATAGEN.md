@@ -974,7 +974,7 @@ END_GAME_CONFIG
   in one go, only the pixel lines of its old and new places, instead of cell by
   cell: about a third less time to draw it. Sprites that touch each other (they
   share cell columns and pixel lines) are put together in a small buffer and
-  drawn in one go too: about a quarter less time for two of them. The picture is
+  drawn in one go too: about a fifth less time for two of them. The picture is
   the same, and the game's data and code do not change.
 
   Some sprites are drawn as without the option in that frame: one that is over

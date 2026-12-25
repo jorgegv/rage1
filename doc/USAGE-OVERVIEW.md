@@ -517,7 +517,7 @@ that are CPC-only or work differently on the CPC:
   and their `_IMASK`, and `1_MONO`, where a `CPC_PALETTE` colours the
   sprites (#514; test game `games/palette_mono_cpc`).
 - `CPC_FAST_SPRITES 1`: in `1_MONO`, a moving sprite is drawn in about a third
-  less time, two that touch each other in about a quarter less, for 1.6 to 2.3 KB
+  less time, two that touch each other in about a fifth less, for 1.6 to 2.3 KB
   of program; only in the frames where no tile or text changes anywhere on the
   screen (#521).
 - `CPC_SET_INK PEN=<pen> FW=<colour>`: a flow action that changes the colour

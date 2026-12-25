@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-32: CPC_FAST_SPRITES (#521), JSP's drawing in one go of the
-# sprites that touch nothing (doc/testing/TEST-PLAN.md §5.1)
+# moving sprites (doc/testing/TEST-PLAN.md §5.1)
 #
 #   -on       1 in CPC_MODE 1_MONO adds the feature CPC_FAST_SPRITES on cpc464
 #             and cpc6128, with and without a CPC_PALETTE, and changes nothing

@@ -20,7 +20,7 @@
   1, 2 or 3, by its `COLOR`, on a one-colour map (#514).
 - CPC, `CPC_MODE 1_MONO`: `CPC_FAST_SPRITES 1` in `GAME_CONFIG` draws the
   moving sprites in about a third less time, and two that touch each other in
-  about a quarter less, in the frames where no tile or text changes anywhere on
+  about a fifth less, in the frames where no tile or text changes anywhere on
   the screen, for 1.6 to 2.3 KB of program and a slower full screen redraw.  Off
   by default (#521).
 - CPC: the pause key ends the pause too; a paused game never resumed (#520).
