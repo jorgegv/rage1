@@ -1127,8 +1127,8 @@ sub read_input_data {
                     $ctx->{game_config}->{'cpc_rom_font'} = $rom_font;
                     next;
                 }
-                # CPC_FAST_SPRITES (#521): 1 draws the sprites that touch
-                # nothing in one go (JSP_LONE_SPRITES), 0, the default, does
+                # CPC_FAST_SPRITES (#521): 1 draws the moving sprites in one
+                # go (JSP_LONE_SPRITES), 0, the default, does
                 # not; ignored on ZX.  CPC_MODE 1_MONO only, checked once
                 # CPC_MODE is known (Validate.pm)
                 if ( $line =~ /^CPC_FAST_SPRITES\s+(\w+)$/ ) {

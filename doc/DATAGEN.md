@@ -970,28 +970,33 @@ END_GAME_CONFIG
   sprites with a `CPC_PALETTE`.
 
 * `CPC_FAST_SPRITES`: (optional, `CPC_MODE 1_MONO` only, #521) `1` or `0`
-  (the default). With `1`, a sprite that moved and touches nothing is drawn
-  straight to the screen in one go, only the pixel lines of its old and new
-  places, instead of cell by cell: about a third less time to draw it. The
-  picture is the same, and the game's data and code do not change. Any other
-  sprite is drawn as without the option in that frame: one that shares cell
-  columns and pixel lines with another sprite, is over a cell that is drawn in
-  front of the sprites, is partly outside its area, is more than 8 cells wide
-  or moved 16 pixels or more. And in a frame where anything else changes a
-  cell, **anywhere on the screen** (a tile, a counter, a text), **all** the
-  sprites are drawn as without the option.
+  (the default). With `1`, a sprite that moved is drawn straight to the screen
+  in one go, only the pixel lines of its old and new places, instead of cell by
+  cell: about a third less time to draw it. Sprites that touch each other (they
+  share cell columns and pixel lines) are put together in a small buffer and
+  drawn in one go too: about a quarter less time for two of them. The picture is
+  the same, and the game's data and code do not change.
 
-  It pays when the drawing of sprites is what slows the game loop, and they are
-  usually apart: a room with an enemy or two and the hero walking, and nothing
-  else changing on the screen in most frames. A game that changes a tile, a
-  counter or a text in most frames pays the memory and the slower full redraw
-  for almost nothing. It does nothing for sprites that are always on each
-  other, and little for a loop that is slow for another reason. In a game of 56
+  Some sprites are drawn as without the option in that frame: one that is over
+  a cell that is drawn in front of the sprites, is partly outside its area, is
+  more than 8 cells wide or moved 16 pixels or more. If it touches others, all
+  the sprites that touch another one are drawn so too; and also if two of those
+  are one above the other without touching (in a column of three, the first and
+  the last), or if together they are more than 64 lines high in one cell column.
+  And in a frame where anything else changes a cell, **anywhere on the screen**
+  (a tile, a counter, a text), **all** the sprites are drawn as without the
+  option.
+
+  It pays when the drawing of sprites is what slows the game loop: a room with
+  an enemy or two and the hero walking, and nothing else changing on the screen
+  in most frames. A game that changes a tile, a counter or a text in most frames
+  pays the memory and the slower full redraw for almost nothing. It does little
+  for a loop that is slow for another reason. In a game of 56
   screens for the CPC 6128, hero walking and music on, a loop went from
   39.4-50.7 ms to 28.8-43.8 ms in four rooms of 2 and 3 enemies. Measure your
   own. It costs:
-  * memory: about 1 KB of the program, 1.6 KB with coloured sprites
-  (a `CPC_PALETTE`), and 3 bytes per sprite;
+  * memory: about 1.6 KB of the program, 2.3 KB with coloured sprites
+  (a `CPC_PALETTE`), the buffer in them, and 3 bytes per sprite;
   * a full redraw of the screen, as on entering a screen, takes 21 % longer,
   about 43 ms more: the code that draws cells is made shorter to pay for the rest.
 
