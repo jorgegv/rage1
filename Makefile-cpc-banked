@@ -461,7 +461,8 @@ loadscreen:
 ##
 ## The disc: GAME (RUN"GAME), the bank files and the SUB files; with a
 ## loading screen (#381), GAME is the loading screen stage, then SCREEN and
-## MAIN.
+## MAIN.  tools/dsk-interleave.pl puts its sectors in the order of the CPC's
+## own discs, so that AMSDOS does not lose a turn of the disc in each one.
 ##
 dsk:
 	echo "Packaging $(DSK_FILE) (cpc-banked disc image)..."
@@ -473,6 +474,7 @@ dsk:
 		first="-b $(BOOT_FILE)"; \
 	fi; \
 	z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file $$first $$files -o $(DSK_FILE)
+	./tools/dsk-interleave.pl $(DSK_FILE)
 
 # game.cpc: the AMSDOS file GAME itself, which already has its header (as
 # in Makefile-cpc-flat, #392, #397)
