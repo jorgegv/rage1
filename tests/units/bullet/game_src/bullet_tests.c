@@ -136,7 +136,11 @@ static const uint8_t enemy_init[ N_ENEMIES ][ 2 ] = { { 200, 80 }, { 200, 120 } 
 
 uint8_t bullet_keys;
 
-enum { C01, C02, C04, C05, C06, C07, C08, C09, C10, C11, C12, NCASES };
+enum { C01, C02, C04, C05, C06, C07, C08, C09, C10, C11, C12,
+#ifdef TEST_VARIANT_color
+    C13,
+#endif
+    NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
@@ -516,6 +520,47 @@ static void observe( void ) {
     prev_hy = HYI;
 }
 
+#ifdef TEST_VARIANT_color
+// U-bullet-07 (#510): the cells under the hero and under a bullet have the
+// ink of their COLOR (hero.extra: INK_WHITE, INK_RED) and keep the paper of
+// the background (DEFAULT_BG_ATTR INK_CYAN | PAPER_BLACK, common Game.gdata)
+#define HERO_ATTR	0x07
+#define BULLET_ATTR	0x02
+// the hero stands on whole cells: 2x2 of them
+#define COLOR_HX	64
+#define COLOR_HY	104
+// where the shot starts: the bullet is not drawn there, only from its first
+// move on
+#define COLOR_BX0	( COLOR_HX + HERO_W )
+static uint8_t hero_still, hero_looks, bullet_looks;
+
+static uint8_t attr_at( uint8_t r, uint8_t c ) {
+    return *(uint8_t *) ( 0x5800 + (uint16_t) r * 32 + c );
+}
+
+// before observe(): slot[] has the previous iteration's bullets. Only what
+// has not moved since then is looked at, so that it is on the screen
+static void observe_colors( void ) {
+    uint8_t i;
+
+    hero_still = ( HXI == COLOR_HX && HYI == COLOR_HY ) ? hero_still + 1 : 0;
+    if ( hero_still == 4 ) {
+        hero_still = 3;
+        if ( hero_looks < 255 )
+            hero_looks++;
+        for ( i = 0; i < 4; i++ )
+            chk16( C13, attr_at( COLOR_HY / 8 + ( i >> 1 ), COLOR_HX / 8 + ( i & 1 ) ), HERO_ATTR, 1 + i );
+    }
+    for ( i = 0; i < B_MAX; i++ )
+        if ( slot[ i ].active && IS_BULLET_ACTIVE( BS( i ) ) && slot[ i ].x != COLOR_BX0 &&
+            BS( i ).position.x.part.integer == slot[ i ].x && BS( i ).position.y.part.integer == slot[ i ].y ) {
+            if ( bullet_looks < 255 )
+                bullet_looks++;
+            chk16( C13, attr_at( slot[ i ].y >> 3, slot[ i ].x >> 3 ), BULLET_ATTR, 5 );
+        }
+}
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 // steps
 ////////////////////////////////////////////////////////////////////////////////
@@ -652,6 +697,12 @@ static const struct step_s steps[] = {
     { OP_FIRE, T_NOGUN, 0 }, { OP_IDLE, 0, 0 }, { OP_FIRE, T_NOGUN, 0 }, { OP_IDLE, 0, 0 }, { OP_FIRE, T_NOGUN, 0 }, { OP_IDLE, 0, 0 },
     { OP_POS, 40, 108 }, { OP_WALK, K_LEFT, 0 },
     { OP_POS, 60, 100 }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, 60, 100 }, { OP_FIRE, T_GUN, 0 }, { OP_IDLE, 0, 0 },
+#endif
+#ifdef TEST_VARIANT_color
+    // U-bullet-07: one shot to the right, to the border (from x 80, 53 moves
+    // of 3: the last position is 239)
+    { OP_POS, COLOR_HX, COLOR_HY }, { OP_FACE, K_RIGHT, 0 }, { OP_POS, COLOR_HX, COLOR_HY },
+    { OP_FIRE, T_BORDER, 0 }, { OP_IDLE, 0, 0 },
 #endif
     { OP_END, 0, 0 },
 };
@@ -1005,6 +1056,12 @@ static void report_all( void ) {
 #elif defined( TEST_VARIANT_topbot )
     report( C01, "U-bullet-03-topbot" );
     report( C12, "U-bullet-03-start" );
+#elif defined( TEST_VARIANT_color )
+    // the colours were really looked at: the bullet stands still in one of
+    // every two iterations of its 53 moves
+    chk( C13, hero_looks >= 100, 6 );
+    chk( C13, bullet_looks >= 40, 7 );
+    report( C13, "U-bullet-07" );
 #endif
 }
 
@@ -1065,6 +1122,9 @@ void bullet_user_game_loop( void ) {
         started = 1;
         start();
     }
+#ifdef TEST_VARIANT_color
+    observe_colors();
+#endif
     observe();
     while ( run_step() )
         ;

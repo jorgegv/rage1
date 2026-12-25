@@ -172,6 +172,8 @@ HERO         BULLET             SPRITE_FRAME_RIGHT       T-datagen-01
 HERO         BULLET             INITIALLY_ENABLED        T-datagen-01
 HERO         BULLET             WEAPON_ITEM              T-datagen-01
 HERO         BULLET             AUTOFIRE                 T-datagen-01
+HERO         BULLET             COLOR                    T-datagen-02
+HERO         COLOR              -                        T-datagen-02
 HERO         DAMAGE_MODE        -                        T-datagen-01
 HERO         DAMAGE_MODE        HEALTH_MAX               T-datagen-01
 HERO         DAMAGE_MODE        ENEMY_DAMAGE             T-datagen-01

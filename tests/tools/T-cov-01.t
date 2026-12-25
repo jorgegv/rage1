@@ -31,7 +31,9 @@
 #     match in tools/datagen.pl or lib/RAGE/Datagen/*.pm (another variable,
 #     a helper sub, outside a parser state) is an error unless it matches
 #     $check / $action (flow names: part (c)), so a keyword read some new
-#     way is never missed silently.  Options are listed by hand in
+#     way is never missed silently.  Exempt: an INK_(...) pattern matched
+#     against $color (check_ink_color, #510), a value and not a gdata line.
+#     Options are listed by hand in
 #     keywords.txt (datagen parses them generically).  Fails on: keywords
 #     missing from keywords.txt, keyword entries datagen no longer has,
 #     entries without an owner
@@ -160,6 +162,7 @@ for my $file ( "$root/tools/datagen.pl", grep { !m{/(ColorTokens|CpcColours)\.pm
             }
         }
         $classified += anchors( $_ ) for var_regexes( $l, 'check' ), var_regexes( $l, 'action' );	# flow names: (c)
+        $classified += anchors( $_ ) for grep { /^\^INK_\(/ } var_regexes( $l, 'color' );	# an INK_* colour value (#510)
         push @dg_errors, "$name:$n: ^KEYWORD match not classified (not \$line =~ /^KEYWORD/ in a parser state of read_input_data): $l"
             if anchors( $l ) > $classified;
     }
