@@ -217,6 +217,9 @@ my %t48jsp = (
 my %t128jsp = (
     %t128,
     'build/generated/features.h' => "#define BUILD_FEATURE_ZX_TARGET_128\n#define BUILD_FEATURE_SPRITE_ENGINE_JSP\n",
+    # no heap with JSP
+    'build/generated/game_data.h' => $t128{'build/generated/game_data.h'} =~ s/1788/0/r,
+    'engine/src/memory.c.lis' => "   915                          _init_memory:\n   917  0000  c9                \tret\n",
     'main.map' => $t128{'main.map'} =~ s/\$CAC2/\$D1C2/r
         . map_line( '_jsp_bat', 0xE840, 'const', 'public', 'jsp_data_c', 'bss_compiler', 'jsp_data.c:231' ),
 );
@@ -357,6 +360,12 @@ my $lis_hl = "   915                          _init_memory:\n"
     . "   925  000f  cd0000            \tcall\t_heap_init_callee\n";
 v128( 'B-08 heap start pushed after ld h / ld l', { 'engine/src/memory.c.lis' => $lis_hl } );
 v128( 'B-08 heap start pushed after ld h, wrong', { 'engine/src/memory.c.lis' => $lis_hl =~ s/h,0x79/h,0x78/r }, 'B-08' );
+verdicts( 'B-08 JSP: a heap', tree( \%t128jsp, 'engine/src/memory.c.lis' => $lis_hl,
+    'build/generated/game_data.h' => $t128{'build/generated/game_data.h'} ), [], want( \@c128, 'B-08' ) );
+verdicts( 'B-08 JSP: the largest dataset reaches the IV table', tree( \%t128jsp,
+    'build/generated/datasets/dataset_0.bin.save' => 0x8000 - 0x5B00 ), [], want( \@c128, 'B-12' ) );
+verdicts( 'B-08 JSP: a dataset one byte into the IV table', tree( \%t128jsp,
+    'build/generated/datasets/dataset_0.bin.save' => 0x8000 - 0x5B00 + 1 ), [], want( \@c128, 'B-04', 'B-08', 'B-12' ) );
 v128( 'B-08 heap_init call not found',{ 'engine/src/memory.c.lis' => sub { s/_heap_init_callee/_other/ } }, 'B-04', 'B-08' );
 
 # B-04: the dataset limit is iv_table_addr - 0x5B00 - heap size = 0x8000 -
