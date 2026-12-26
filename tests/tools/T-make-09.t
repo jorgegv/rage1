@@ -37,15 +37,15 @@ SKIP: {
             map { s{.*/}{}r } glob( "$ROOT/zpragma-zx*.inc" );
         make_path( "$tmp/external/jsp/lib", "$tmp/external/jsp/include" );
         copy( $_, "$tmp/external/jsp/include/" ) or die "$_: $!\n" foreach glob( "$ROOT/external/jsp/include/*.h" );
-        copy( "$ROOT/external/jsp/lib/jsp_tiles.c", "$tmp/external/jsp/lib/" ) or die "jsp_tiles.c: $!\n";
+        copy( "$ROOT/external/jsp/lib/jsp_tile_table.c", "$tmp/external/jsp/lib/" ) or die "jsp_tile_table.c: $!\n";
         write_file( "$tmp/engine/src/other.c", "unsigned char other[ 10 ];\n" );
         write_file( "$tmp/build/generated/features.h", "#define BUILD_FEATURE_ZX_TARGET_$zx\n#define BUILD_FEATURE_GFX_BACKEND_JSP\n" );
         write_file( "$tmp/build/generated/game_data.h", "#define GFX_JSP_MAX_SPRITES\t\t4\n" );
         my $r = run_tool( cwd => $tmp, env => { LANG => 'C', MAKEFLAGS => '', MAKELEVEL => '' },
-            cmd => [ 'make', '-s', '-f', "Makefile-zx$zx", 'BUILD_GFX_BACKEND=jsp', 'external/jsp/lib/jsp_tiles.o', 'engine/src/other.o' ] );
+            cmd => [ 'make', '-s', '-f', "Makefile-zx$zx", 'BUILD_GFX_BACKEND=jsp', 'external/jsp/lib/jsp_tile_table.o', 'engine/src/other.o' ] );
         is( $r->{'status'}, 0, "T-make-09-$zx: both compile" ) or diag( $r->{'out'}, $r->{'err'} );
         my $want = $zx == 128 ? 'bss_user' : 'bss_compiler';
-        is( bss_sections( $tmp, 'external/jsp/lib/jsp_tiles.o' ), $want, "T-make-09-$zx: JSP's variables are in $want" );
+        is( bss_sections( $tmp, 'external/jsp/lib/jsp_tile_table.o' ), $want, "T-make-09-$zx: JSP's variables are in $want" );
         is( bss_sections( $tmp, 'engine/src/other.o' ), 'bss_compiler', "T-make-09-$zx: the others are in bss_compiler" );
     }
 }
