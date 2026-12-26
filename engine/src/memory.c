@@ -26,6 +26,20 @@
 // more memory related code and critical data in directory
 // engine/src/lowmem/
 
+// The heap is for SP1's sprites.  JSP takes its own from its pool and nothing
+// else in RAGE1 allocates, so a JSP game has no heap: on the ZX the datasets
+// (128K) or the program (48K) have its memory.  Every CPC game is a JSP game
+// (#340); there z88dk's classic startup makes no heap either
+// (CLIB_MALLOC_HEAP_SIZE is 0 and CRT_STACK_SIZE is not set,
+// zpragma-cpc-flat.inc).  Its heap limit 0xA600 and floating point
+// accumulator 0xA680 are fixed addresses, inside the program image or JSP's
+// data block depending on the mode and the program size, and its floats call
+// the firmware, which JSP's block overwrites: a CPC game must not use malloc
+// nor floats.  Both fail to link (#369: no heap, so no _heap; no maths
+// library, so no ___fs* routines).  On the ZX malloc fails to link with JSP
+// too: no __malloc_heap.
+#ifdef BUILD_FEATURE_GFX_BACKEND_SP1
+
 // Memory allocator settings
 #define MALLOC_HEAP_SIZE        BUILD_MAX_HEAP_SPRITE_USAGE
 
@@ -42,26 +56,13 @@
     unsigned char _rage1_heap[ MALLOC_HEAP_SIZE ];
 #endif
 
-// CPC (#340): no heap.  The heap is for SP1's sprites; JSP takes them from
-// its pool and nothing else in RAGE1 allocates.  z88dk's classic CPC startup
-// makes none either (CLIB_MALLOC_HEAP_SIZE is 0 and CRT_STACK_SIZE is not
-// set, zpragma-cpc-flat.inc).  Its heap limit 0xA600 and floating point
-// accumulator 0xA680 are fixed addresses, inside the program image or JSP's
-// data block depending on the mode and the program size, and its floats call
-// the firmware, which JSP's block overwrites: a CPC game must not use malloc
-// nor floats.  Both fail to link (#369: no heap, so no _heap; no maths
-// library, so no ___fs* routines).
-#if defined( BUILD_FEATURE_PLATFORM_CPC464 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) || \
-    defined( BUILD_FEATURE_PLATFORM_CPC6128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
-    #define RAGE1_NO_HEAP
-#endif
+unsigned char *_malloc_heap;
+
+#endif // BUILD_FEATURE_GFX_BACKEND_SP1
 
 // memory initialization
-#ifndef RAGE1_NO_HEAP
-unsigned char *_malloc_heap;
-#endif
 void init_memory(void) {
-#ifndef RAGE1_NO_HEAP
+#ifdef BUILD_FEATURE_GFX_BACKEND_SP1
     _malloc_heap = MALLOC_HEAP_START;
     heap_init( MALLOC_HEAP_START, MALLOC_HEAP_SIZE );
 #endif

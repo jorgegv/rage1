@@ -287,8 +287,10 @@ EOF_JSP_POOL
     }
 
     # 20 bytes for a safety margin, plus 6 bytes per allocation, plus 20
-    # bytes per sprite, plus 24 bytes per sprite char
-    my $max_heap_usage = 20 + $max_sprites * (20 + 6) + $max_spritechars * (24 + 6);
+    # bytes per sprite, plus 24 bytes per sprite char.  Only SP1 takes its
+    # sprites from the heap: with JSP there is none (engine/src/memory.c)
+    my $max_heap_usage = get_gfx_backend( $ctx ) eq 'jsp' ? 0 :
+        20 + $max_sprites * (20 + 6) + $max_spritechars * (24 + 6);
 
     # max dataset size: memory from $5B00 up to the IV table minus the heap,
     # which ends just below the IV table (engine/src/memory.c)
