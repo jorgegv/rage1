@@ -52,7 +52,7 @@ SPRITE_END=$( echo FFFF | hex2dec )
 INT_START=$( echo E600 | hex2dec )
 INT_END=$( echo E7E9 | hex2dec )
 
-echo "Banks 5,2,0 [Screen + RAGE1 Heap + Lowmem]"
+echo "Banks 5,2,0 [Screen + Lowmem]"
 printf "  %-12s  %-5s  %-5s  %5s\n" SECTION START END SIZE
 
 printf "  %-12s  \$%04x  \$%04x  %5d\n" startup $STARTUP_START $STARTUP_END $(( STARTUP_END - STARTUP_START + 1 ))

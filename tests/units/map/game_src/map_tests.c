@@ -310,10 +310,11 @@ static void home_is( uint8_t col, uint8_t ds, uint8_t check_no ) __z88dk_callee 
 
 ////////////////////////////////////////////////////////////////////////////////
 // U-map-04 probes: free heap (z88dk heap_info over the engine's malloc
-// heap) and, with JSP, free sprite pool slots (allocated until the pool is
-// empty, then given back)
+// heap) or, with JSP, which has no heap, free sprite pool slots (allocated
+// until the pool is empty, then given back)
 ////////////////////////////////////////////////////////////////////////////////
 
+#ifdef BUILD_FEATURE_SPRITE_ENGINE_SP1
 static uint16_t heap_free_sum;
 
 static void heap_visit( heap_info_t *hi ) {
@@ -326,8 +327,7 @@ static uint16_t free_heap( void ) {
     heap_info( _malloc_heap, heap_visit );
     return heap_free_sum;
 }
-
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
+#else
 static struct jsp_sprite_s *probe_spr[ GFX_JSP_MAX_SPRITES + 1 ];
 static uint8_t free_pool( void ) {
     uint8_t n = 0, i;
@@ -685,7 +685,7 @@ static void phase_base( void ) {
             break;
 
         // U-map-04: ping-pong between Screen01 (dataset 0) and Screen02
-        // (dataset 1); at every arrival the free heap (and JSP's free pool
+        // (dataset 1); at every arrival the free heap (JSP: the free pool
         // slots) equal those of the first arrival at that screen
         case ST_04_START:
             if ( ! arrived( T_ENTER1, 1 ) )
@@ -713,15 +713,17 @@ static void phase_base( void ) {
 #endif
             if ( ! have_ref[ i ] ) {
                 have_ref[ i ] = 1;
-                // the probe sees a heap (and, with JSP, a free pool slot:
+                // the probe sees a heap (with JSP, a free pool slot:
                 // Screen00's two enemies size the pool)
+#ifdef BUILD_FEATURE_SPRITE_ENGINE_SP1
                 chk( ( ref_heap[ i ] = free_heap() ) != 0, 8 );
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
+#else
                 chk( ( ref_pool[ i ] = free_pool() ) != 0, 9 );
 #endif
             } else {
+#ifdef BUILD_FEATURE_SPRITE_ENGINE_SP1
                 chk16( free_heap(), ref_heap[ i ], 6 );
-#ifdef BUILD_FEATURE_SPRITE_ENGINE_JSP
+#else
                 chk16( free_pool(), ref_pool[ i ], 7 );
 #endif
             }
