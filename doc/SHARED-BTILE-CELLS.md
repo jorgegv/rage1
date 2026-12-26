@@ -134,6 +134,8 @@ The gain is the difference in the `compressed` sizes: note them down before you
 turn it on, or run `make mem` before and after, and compare the `FREE` line of
 each bank. With the block, `make mem` has one more row in its low memory table,
 `sharedcells`.
+Look at the total: one dataset can end a few bytes larger, packed, although all
+of them together are smaller.
 
 ### What it costs, and when it does not pay
 

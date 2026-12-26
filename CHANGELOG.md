@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The datasets are smaller: datagen overlaps the cells of the BTiles almost as
+- The datasets are smaller in all: datagen overlaps the cells of the BTiles almost as
   much as is possible (`doc/BTILE-DATA-DEDUPE.md`).  Nothing changes in the
   game's data or code.  A game of 56 screens gets 1.1 KB of the banks of the ZX
   128K.
