@@ -289,6 +289,21 @@ would fit without overlapping them, and they are used like this:
 The one in 8 datasets is the empty cell, 8 bytes at 0. `GAME` ends at `0x4E0B`,
 12,788 bytes below its limit.
 
+### Cesare on the ZX 128K
+
+The same game built for the ZX 128K with JSP (a trial, the released one uses
+SP1), with its 10 datasets, without the block and with one of up to 5,712 bytes, in which
+all the cells that two datasets share fit:
+
+| Block | Datasets, unpacked | Datasets, packed | Block, packed | Largest, unpacked |
+|---|---|---|---|---|
+| no | 85,010 | 52,166 | | 10,086 |
+| 4,293 used | 71,181 | 40,135 | 3,788 | 8,426 |
+
+The banks get 8,243 bytes for 4,293 bytes above the program, where nothing else was.
+The largest dataset is 1,660 bytes smaller, so the dataset buffer can be too, and the
+program can start lower.
+
 ### The test games of RAGE1
 
 Two games of three datasets each, in `CPC_MODE 1_IMASK` (cells of 16 bytes), with
