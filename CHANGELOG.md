@@ -20,6 +20,9 @@
   cpc6128 game of 119K goes from 75 to 25 seconds in MAME, which models the
   disc turning (`doc/CPC-LOADERS.md`).  In an emulator that does not, only the
   motor counts: about 8 seconds less.
+- JSP changes to 0.6.0, which has the second pen of the CPC sprites
+  (`external/jsp/doc/CPC-MONO-PENS.md`).  After moving the `rage1/` submodule,
+  run `git -C rage1 submodule update --init --recursive`.
 
 ## 0.7.1 (2026-12-25)
 
