@@ -1082,8 +1082,8 @@ Notes on the JSP layout:
 The sprite data is where it is in 48K mode (in bank 0, paged at `0xC000`); the
 vector table, the stack and the ISR jump move to `0x8000`–`0x8183`
 (`interrupts_128` in `etc/rage1-config.yml`, the same for both libraries), and
-the program follows them at `0x8184`.  Below `0x8000`, the lowmem buffer and
-the heap (`0x5B00`–`0x7FFF`) are the same for both.  See
+the program follows them at `0x8184`.  Below `0x8000` is the lowmem buffer
+(`0x5B00`–`0x7FFF`); SP1's heap takes its top, JSP has no heap.  See
 [MEMORY-MAP.md](MEMORY-MAP.md).
 
 | Region            | SP1 layout               | JSP layout               |

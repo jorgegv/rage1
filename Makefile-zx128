@@ -43,6 +43,11 @@ CFLAGS			+= -DENGINE_CODE_MEMORY_BANK=$(ZX128_ENGINE_BANK) \
 			   -DBANK_SELECT_PORT=$(ZX128_BANK_PORT) \
 			   -DBANK_SELECT_BASE=$(ZX128_BANK_BASE)
 
+# JSP's C variables go to the end of the program, not among the engine's: only
+# JSP uses them, and always with bank 0 paged in, like its tables at 0xE840.
+# The room below 0xC000 is for what must be there with any bank (lowmemcheck)
+$(JSP_CSRC:.c=.o): CFLAGS += --bssseg=bss_user
+
 .PHONY: datasets codesets taps zx-map-check
 
 build:

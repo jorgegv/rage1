@@ -48,6 +48,9 @@ MAIN_CODE_END=$( map_data $MAIN_MAP | grep -E '^__code_user_tail' | awk '{print 
 # self-modifying code (smc_* sections, placed after the code; JSP v0.3.0 has some)
 MAIN_SMC_START=$( map_data $MAIN_MAP | grep -E '^__smc_jump_vectors_head' | awk '{print $3}' | hex2dec )
 MAIN_SMC_END=$( map_data $MAIN_MAP | grep -E '^__smc_user_tail' | awk '{print $3}' | hex2dec )
+# JSP's C variables, at the end of the program (Makefile-zx128)
+MAIN_JSPBSS_START=$( map_data $MAIN_MAP | grep -E '^__bss_user_head' | awk '{print $3}' | hex2dec )
+MAIN_JSPBSS_END=$( map_data $MAIN_MAP | grep -E '^__bss_user_tail' | awk '{print $3}' | hex2dec )
 STARTUP_START=$( map_data $MAIN_MAP | grep -E '^__Start' | awk '{print $3}' | hex2dec )
 # end of the main binary (exclusive): the main program occupies __Start .. MAIN_END - 1
 MAIN_END=$( map_data $MAIN_MAP | grep -E '^__BSS_END_tail' | awk '{print $3}' | hex2dec )
@@ -65,22 +68,20 @@ INT_START=$( perl -MYAML -e "my \$c=YAML::LoadFile('$CONFIG_YML'); my \$v=\$c->{
 INT_END=$(( $( perl -MYAML -e "my \$c=YAML::LoadFile('$CONFIG_YML'); my \$v=\$c->{'$INT_KEY'}{'base_code_address'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" ) - 1 ))
 # dataset buffer: where the engine decompresses datasets (dataset.h)
 DATASET_BASE=$( printf "%d" "$( awk '$1 == "#define" && $2 == "BANKED_DATASET_BASE_ADDRESS" { print $3 }' engine/include/rage1/dataset.h )" )
-HEAP_START=$(( DATASET_BASE + DATASET_MAX_SIZE ))
-HEAP_END=$(( INT_START - 1 ))
 
-echo "BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]"
+echo "BANKS 5,2,0 [Screen + Lowmem]"
 echo
 printf "  %-12s  %-5s  %-5s  %5s\n" SECTION START END SIZE
 
 printf "  %-12s  \$%04x  \$%04x  %5d\n" screen 16384 23295 6912
 printf "  %-12s  \$%04x  \$%04x  %5d\n" databuf $DATASET_BASE $(( DATASET_BASE + DATASET_MAX_SIZE - 1 )) $DATASET_MAX_SIZE
-printf "  %-12s  \$%04x  \$%04x  %5d\n" heap $HEAP_START $HEAP_END $(( HEAP_END - HEAP_START + 1 ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" intstk $INT_START $INT_END $(( INT_END - INT_START + 1 ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" startup $STARTUP_START $STARTUP_END $(( STARTUP_END - STARTUP_START + 1 ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" data $MAIN_DATA_START $MAIN_DATA_END $(( MAIN_DATA_END - MAIN_DATA_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" bss $MAIN_BSS_START $MAIN_BSS_END $(( MAIN_BSS_END - MAIN_BSS_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" code $MAIN_CODE_START $MAIN_CODE_END $(( MAIN_CODE_END - MAIN_CODE_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" smc $MAIN_SMC_START $MAIN_SMC_END $(( MAIN_SMC_END - MAIN_SMC_START ))
+printf "  %-12s  \$%04x  \$%04x  %5d\n" jspbss $MAIN_JSPBSS_START $MAIN_JSPBSS_END $(( MAIN_JSPBSS_END - MAIN_JSPBSS_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" $SPRITE_DATA_LABEL $SPRITE_START $SPRITE_END $(( SPRITE_END - SPRITE_START + 1 ))
 echo
 

@@ -23,6 +23,16 @@
 - JSP changes to 0.6.0, which has the second pen of the CPC sprites
   (`external/jsp/doc/CPC-MONO-PENS.md`).  After moving the `rage1/` submodule,
   run `git -C rage1 submodule update --init --recursive`.
+- ZX, games with `GFX_BACKEND JSP`: no heap, since only SP1 takes its sprites
+  from it.  On the 128K the datasets can be as big as the whole buffer (9,472
+  bytes with the default addresses); on the 48K the program is about 1 KB
+  smaller, or more, by the number of sprites.  A JSP game that calls `malloc()`
+  no longer links, as on the CPC.  SP1 games do not change.
+- ZX 128K, games with `GFX_BACKEND JSP`: JSP's C variables are at the end of the
+  program and not below `0xC000`, where the engine and the game's data get
+  their room, 0.7 KB in a game of 8 sprites (`doc/MEMORY-MAP.md`).
+- ZX 128K: the build also stops if a CODESET or the banked code has JSP code in
+  it, and not only SP1's (`doc/CODESET-DESIGN.md`).
 
 ## 0.7.1 (2026-12-25)
 

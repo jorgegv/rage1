@@ -149,9 +149,11 @@ if ( $isr{TRK}[0] + $isr{NOTRK}[0] ) {
 # P-06
 my ( $hstart, $htop, $hallocs, $hfails ) = @heap;
 my $used = $htop ? $htop - $hstart : 0;
-my $p06 = sprintf( "used=%d of %d (%.0f%%) allocations=%d failures=%d",
-    $used, $heap_size, 100 * $used / $heap_size, $hallocs, $hfails );
-if ( $hfails ) {
+my $p06 = $heap_size ? sprintf( "used=%d of %d (%.0f%%) allocations=%d failures=%d",
+    $used, $heap_size, 100 * $used / $heap_size, $hallocs, $hfails ) : "no heap, allocations=$hallocs";
+if ( not $heap_size ) {
+    print "CASE $ids[2] " . ( $hallocs ? 'FAIL' : 'PASS' ) . " $p06\n";
+} elsif ( $hfails ) {
     print "CASE $ids[2] FAIL allocation failed: $p06\n";
 } elsif ( $used > $heap_size - 2 ) {
     print "CASE $ids[2] FAIL past the heap end: $p06\n";

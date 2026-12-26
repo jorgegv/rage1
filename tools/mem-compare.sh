@@ -61,7 +61,8 @@ row() {   # $1 = label, $2 = sp1 value, $3 = jsp value
 # Both engines keep their sprite-engine data at the top of the visible
 # memory (banks 5,2,0): SP1 as sp1data, JSP as jspdata (JSPDATA_SLOT3).
 # So the comparison is a straight per-section diff; a section a report
-# has no row for (SP1 has no smc row) counts as 0. The SP1-JSP column sums
+# has no row for (SP1 has no smc nor jspbss row, JSP no heap row) counts as 0.
+# The SP1-JSP column sums
 # to the TOTAL delta: each TOTAL runs to the end of the main binary, which
 # in both builds also holds the same two row-less 1-byte sections after
 # the code (rodata_error_string_end, data_threads).
@@ -69,7 +70,7 @@ echo
 echo -e "${GREEN}   SP1 vs JSP MEMORY DIFFERENCE  (banks 5,2,0, 128K)   ${RESET}"
 echo
 printf "  %-14s %9s %9s %11s\n" SECTION SP1 JSP "SP1 - JSP"
-for s in screen databuf heap intstk startup data bss code smc; do
+for s in screen databuf heap intstk startup data bss code smc jspbss; do
     a=$( sect "$TMP/sp1.txt" "$s" ); b=$( sect "$TMP/jsp.txt" "$s" )
     row "$s" "${a:-0}" "${b:-0}"
 done

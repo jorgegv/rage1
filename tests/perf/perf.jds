@@ -45,7 +45,7 @@
 ;   DE = new block, BC = gross size, header included) moves the high-water
 ;   mark DE + BC up; every allocation failure (error_enomem_zc, reached by
 ;   both failure exits of asm_heap_alloc_unlocked) is counted. The heap start
-;   is read from _malloc_heap at the end.
+;   is read from _malloc_heap (HEAP_PTR, run.sh) at the end.
 ;
 ; PERF lines (check.pl):
 ;   PERF P01 PART <iterations> <sum>
@@ -226,7 +226,7 @@ on frame when started and FRAME >= t_end do
     log "PERF P01 D54 ${d54_n} ${d54_bad}"
     log "PERF P02 TRK ${trk_n} ${trk_sum} ${trk_max}"
     log "PERF P02 NOTRK ${notrk_n} ${notrk_sum} ${notrk_max}"
-    log "PERF P06 HEAP ${mem16[@@_malloc_heap@@]} ${heap_top} ${heap_allocs} ${heap_fails}"
+    log "PERF P06 HEAP ${mem16[HEAP_PTR]} ${heap_top} ${heap_allocs} ${heap_fails}"
     log "PERF END ${FRAME}"
     exit 0
 end

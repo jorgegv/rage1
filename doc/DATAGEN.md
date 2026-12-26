@@ -1071,10 +1071,11 @@ END_GAME_CONFIG
   needs `GFX_BACKEND JSP` in its CPC overlay.
   See `ADDING-JSP-SPRITES.md` for the JSP backend. SP1 takes sprites from
   the heap; JSP takes them from a fixed pool of `GFX_JSP_MAX_SPRITES`
-  sprites, which datagen sizes as the most enemies on one screen + the
-  hero + `MAX_BULLETS` (the same bound as the SP1 heap): the sprites the
-  engine creates always fit, since a screen's enemy sprites are freed
-  before the next screen's are created. The JSP build sizes JSP's sprite
+  sprites, and a JSP game has no heap: one that calls `malloc()` does not
+  link (`undefined symbol: __malloc_heap`). Datagen sizes the pool as the
+  most enemies on one screen + the hero + `MAX_BULLETS` (the same bound as
+  the SP1 heap): the sprites the engine creates always fit, since a screen's
+  enemy sprites are freed before the next screen's are created. The JSP build sizes JSP's sprite
   registry (`JSP_SPRITE_REGISTRY_SIZE`, the sprites it draws) to the same
   `GFX_JSP_MAX_SPRITES`, so every sprite of the pool is drawn; the registry
   count is 8-bit, so datagen stops a JSP game that needs more than 255

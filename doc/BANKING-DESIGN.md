@@ -119,7 +119,8 @@ The BASIC loader can be compiled to TAP format with BAS2TAP.
 
 - The upper part of the LOWMEM buffer is used as the heap. Since only SP1 is
   using the heap for sprite allocation, its size is automatically calculated
-  by DATAGEN.
+  by DATAGEN.  With JSP there is no heap, and the whole buffer is for the
+  assets.
 
 - The memory area from 0x5b00 normally contains system variables and BASIC
   program code, but since we are not returning to BASIC ever, we can freely
@@ -241,7 +242,7 @@ So we will do the following setup:
 - The DATASETs will need to fit in the LOWMEM area (which is at most ~9 kB
   minus the heap size).  Heap size is calculated automatically from the game
   definition (it depends mostly on the number of simultaneous sprites on
-  screen).
+  screen; 0 with JSP).
 
 - When the DATASET is needed at runtime, it will be copied to base address
   0x5B00, which matches the ORG used for compiling the section, and so
@@ -457,7 +458,7 @@ Design:
 
 - The heap is explicitly defined as a byte array in the BSS segment, and
   initialized at program startup with a call to heap_init() library
-  function.
+  function (SP1 only: with JSP there is no heap).
 
 - The `home_assets` and `banked_assets` both point to the `home_dataset`,
   which is expected to fit in the regular 48K RAM
@@ -473,7 +474,7 @@ Design:
   beginning of this document)
 
 - The heap is explicitly defined and managed at a specific section of the
-  mentioned memory map
+  mentioned memory map (SP1 only)
 
 - The `home_assets` points to the `home_dataset` and `banked_assets` points
   to the currently selected dataset, at fixed address 0x5B00

@@ -223,6 +223,9 @@ my ( $heap_start, $heap_size );
         push @push, $hl if @push == 1;
         ( $heap_size, $heap_start ) = @push[ -2, -1 ]
             if @push >= 2 and defined( $push[-2] ) and defined( $push[-1] );
+    } elsif ( defined $lis and $lis =~ /\s_init_memory:/ and ( $sprite_engine // '' ) eq 'JSP' ) {
+        # no heap with JSP: the datasets may reach the IV table
+        ( $heap_start, $heap_size ) = ( $iv_table_128, 0 );
     }
 }
 
@@ -380,6 +383,7 @@ if ( $target == 128 ) {
     if ( not defined $heap_start ) {
         push @fails, "heap_init() arguments not found in $dir/engine/src/memory.c.lis";
     } else {
+        push @fails, "a heap of $heap_size bytes in a JSP game" if $heap_size and ( $sprite_engine // '' ) eq 'JSP';
         push @fails, "heap size=$heap_size want BUILD_MAX_HEAP_SPRITE_USAGE=" . ( $want_size // 'undefined' )
             if not defined $want_size or $heap_size != $want_size;
         push @fails, "heap start+size=" . hex4( $heap_start + $heap_size ) . " want iv_table_addr=" . hex4( $iv_table_128 )

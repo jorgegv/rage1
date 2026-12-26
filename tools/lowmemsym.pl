@@ -73,36 +73,39 @@ print ( $errors ? "\n" : "OK\n" );
 # is paged in: SP1 code in one of these maps fails the build.  SP1 library
 # code is in section code_temp_sp1, from modules under temp/sp1/ (checked
 # in the maps of z88dk v22110 and v23854); either one is a match.
+# JSP is the same (its tables are at 0xE840-0xFFFF), but it is not a library:
+# a call to it from a bank does not link.  Its code gets into a bank only when
+# the game's sources have a copy of it there: its symbols, wherever their file
+# is, begin with jsp_.
 my $bank_errors = 0;
 if ( defined( $opt_b ) ) {
-    print "Checking banked maps for SP1 code...";
+    print "Checking banked maps for SP1 and JSP code...";
     foreach my $bank_map ( split( ' ', $opt_b ) ) {
         open my $bm, "<", $bank_map or
             die "\n** Could not open $bank_map for reading\n";
-        my @sp1_syms;
+        my @lib_syms;
         while ( my $line = <$bm> ) {
             chomp $line;
             # <name> = $<addr> ; addr, <scope>, , <module>, <section>, <file>:<line>
             if ( $line =~ /^(\S+)\s+=\s+\$[A-Fa-f\d]+\s+;\s*addr,\s*(\w+),[^,]*,\s*([^,]*),\s*([^,]*),\s*(\S*)/ ) {
                 my ( $sym, $scope, $section, $file ) = ( $1, $2, $4, $5 );
-                if ( $section =~ /_temp_sp1$/ or $file =~ m{^temp/sp1/} ) {
-                    push @sp1_syms, { name => $sym, public => ( $scope eq 'public' ) };
-                }
+                my $lib = ( $section =~ /_temp_sp1$/ or $file =~ m{^temp/sp1/} ) ? 'SP1' : $sym =~ /^_?jsp_/ ? 'JSP' : next;
+                push @lib_syms, { name => $sym, lib => $lib, public => ( $scope eq 'public' ) };
             }
         }
         close $bm;
-        next if not @sp1_syms;
+        next if not @lib_syms;
         # name the public symbols (the local labels add nothing)
-        my @named = grep { $_->{'public'} } @sp1_syms;
-        @named = ( $sp1_syms[0] ) if not @named;
+        my @named = grep { $_->{'public'} } @lib_syms;
+        @named = ( $lib_syms[0] ) if not @named;
         foreach my $s ( @named ) {
             $bank_errors++;
-            printf( "\n** Error: %s: SP1 symbol '%s' linked into a bank: SP1 must not be used from a CODESET or banked code (its data are at 0xD1ED-0xFFFF in bank 0)",
-                $bank_map, $s->{'name'} );
+            printf( "\n** Error: %s: %s symbol '%s' linked into a bank: %s must not be used from a CODESET or banked code (its data are at %s-0xFFFF in bank 0)",
+                $bank_map, $s->{'lib'}, $s->{'name'}, $s->{'lib'}, $s->{'lib'} eq 'SP1' ? '0xD1ED' : '0xE840' );
         }
     }
     print ( $bank_errors ? "\n" : "OK\n" );
 }
 
-# a symbol above 0xC000, or SP1 code in a bank, fails the build
+# a symbol above 0xC000, or SP1 or JSP code in a bank, fails the build
 exit( ( $errors or $bank_errors ) ? 1 : 0 );

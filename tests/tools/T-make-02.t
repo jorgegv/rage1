@@ -166,7 +166,7 @@ my $rule = qr/linked into a bank: SP1 must not be used from a CODESET or banked 
 write_map( @good );
 write_bank_maps( \@runtime_codeset, \@runtime_banked );
 ( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym lowdata"' );
-ok( $st == 0 && $out =~ /Checking banked maps for SP1 code\.\.\.OK/ && $out !~ /\*\* Error/,
+ok( $st == 0 && $out =~ /Checking banked maps for SP1 and JSP code\.\.\.OK/ && $out !~ /\*\* Error/,
     'T-make-02-bank-runtime: z88dk runtime copies in the codeset and banked code maps pass' ) or diag( $out );
 
 write_bank_maps( [ @runtime_codeset, qw( sp1_c sp1_asm sp1_local ) ], \@runtime_banked );
