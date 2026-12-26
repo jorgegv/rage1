@@ -17,8 +17,9 @@
 // krepress scancode in HL.
 //
 // It is not in the engine: the game has it, so a game that does not use it
-// pays nothing.  A game that calls input_capture_scancode() includes this header from exactly ONE of its
-// game_src .c files (games/default/game_src/kbd.c).  On CPC the body is in
+// pays nothing.  A game that calls input_capture_scancode() includes this
+// header from exactly ONE of its game_src .c files
+// (games/default/game_src/kbd.c).  On CPC the body is in
 // engine/src/input_capture_scancode.c and this header adds nothing.
 
 #include <stdint.h>
