@@ -12,9 +12,9 @@
 
 # dsk-interleave.pl <file.dsk>: puts the sectors of each track of a CPC disc
 # image in the order in which the CPC formats its discs, 1 6 2 7 3 8 4 9 5,
-# each track starting two places later than the one before it, in the same
-# file.  The sectors keep their numbers and their data, so the files on the
-# disc do not change.
+# in the same file.  Each track starts two places later than the one before
+# it: that shift is ours, not the CPC's.  The sectors keep their numbers and
+# their data, so the files on the disc do not change.
 #
 # z88dk-appmake writes them as 1 2 3 4 5 6 7 8 9 in every track.  AMSDOS reads
 # them one by one and is not ready for the next one in time, so in that order
@@ -42,6 +42,7 @@ my $pos = 256;
 
 foreach my $t ( 0 .. $tracks * $sides - 1 ) {
     my $track_size = 256 * ord( substr( $dsk, 0x34 + $t, 1 ) );
+    $pos + $track_size <= length( $dsk ) or die "$file: track $t: the image is cut\n";
     my ( $size, $num ) = unpack( 'x20 C C', substr( $dsk, $pos, $track_size ) );
     $size = 128 << $size;
     256 + $num * $size == $track_size or die "$file: track $t: unexpected sectors\n";

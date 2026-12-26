@@ -55,7 +55,7 @@ tells them apart.)
 
 `appmake` writes the sectors of each track in order, 1 to 9. `tools/dsk-interleave.pl`
 then puts them in the order in which the CPC formats its discs, and starts each
-track two places later than the one before it:
+track two places later than the one before it (that shift is ours, not the CPC's):
 
 ```
 track 0:  1 6 2 7 3 8 4 9 5
@@ -66,6 +66,9 @@ track 2:  8 4 9 5 1 6 2 7 3
 The sectors keep their numbers and their data; only where they are on the
 track changes. The files do not notice, but the time to load them does: see "What
 the time goes in".
+
+iDSK 0.13 cannot read these discs, because it uses the sector order of track 0 for
+all the tracks; libdsk, Caprice32 and MAME can.
 
 - Tracks 0 and 1 are reserved for CP/M. The boot code of CP/M would be there; we
   do not use it.

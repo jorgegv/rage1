@@ -3,8 +3,9 @@
 ## Unreleased
 
 - CPC: the disc loads much faster.  Its sectors are now in the order of the
-  CPC's own discs (`tools/dsk-interleave.pl`), so that AMSDOS does not lose a
-  turn of the disc in each one, and the motor stays on between files.  A
+  CPC's own discs, each track shifted two places from the one before it
+  (`tools/dsk-interleave.pl`; the shift is ours), so that AMSDOS does not lose
+  a turn of the disc in each one, and the motor stays on between files.  A
   cpc6128 game of 119K goes from 75 to 25 seconds in MAME, which models the
   disc turning (`doc/CPC-LOADERS.md`).  In an emulator that does not, only the
   motor counts: about 8 seconds less.

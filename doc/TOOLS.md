@@ -8,7 +8,8 @@ The following tools can be found in the `tools` directory:
   guide.
 
 * `dsk-interleave.pl`: puts the sectors of a CPC disc image in the order of
-  the CPC's own discs, so that they load faster.  The CPC builds run it on
+  the CPC's own discs, each track shifted two places from the one before it
+  (that shift is ours), so that they load faster.  The CPC builds run it on
   `game.dsk`: see [CPC-LOADERS.md](CPC-LOADERS.md).
 
 * `inverse.pl`: inverts PIXELS and MASK data in a `.gdata` file: a set pixel

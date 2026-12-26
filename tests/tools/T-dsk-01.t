@@ -9,8 +9,10 @@
 #   - a disc made with z88dk-appmake as the build does (SKIP if absent): the
 #     files, read as AMSDOS does (the directory, the blocks of each file, the
 #     sectors by their number), are the same bytes before and after;
-#   - what is not a disc image is refused, and left as it was;
-#   - both CPC Makefiles run it on every disc they make.
+#   - what is not a disc image, or is one cut at the end, is refused, and
+#     left as it was;
+#   - both CPC Makefiles run it on every disc they make, and remove the disc
+#     if it fails.
 
 use strict;
 use warnings;
@@ -73,6 +75,15 @@ sub disc_file {
     ok( substr( $new, 0, 256 ) eq substr( $dsk, 0, 256 ) && length( $new ) == length( $dsk ), 'a disc: the same header and size' );
     interleave( 'a.dsk' );
     ok( slurp( "$dir/a.dsk" ) eq $new, 'a disc: a second run changes nothing' );
+    # cut at the end: inside the last sector, the one before it, the last
+    # track's header, and a whole track less
+    foreach my $cut ( 1, 600, 9 * 512 + 100, 256 + 9 * 512 ) {
+        my $short = substr( $dsk, 0, length( $dsk ) - $cut );
+        write_file( "$dir/cut.dsk", $short );
+        $res = interleave( 'cut.dsk' );
+        ok( $res->{'status'} != 0 && $res->{'err'} =~ /^cut\.dsk: track 39: the image is cut/, "a disc with $cut bytes less: refused" ) or diag( $res->{'err'} );
+        ok( slurp( "$dir/cut.dsk" ) eq $short, "a disc with $cut bytes less: left as it was" );
+    }
 }
 
 SKIP: {
@@ -104,12 +115,13 @@ SKIP: {
 }
 
 # the discs that the Makefiles make: zcc -create-app or z88dk-appmake writes
-# $(DSK_FILE), and the next command is the tool
+# $(DSK_FILE), and the next command is the tool, which removes the disc if it
+# fails: it would stay as a good one, newer than its sources
 foreach my $case ( [ 'Makefile-cpc-banked', 1 ], [ 'Makefile-cpc-flat', 3 ] ) {
     my ( $makefile, $discs ) = @$case;
     my $text = slurp( "$ROOT/$makefile" ) =~ s/^#.*\n//mgr;
     is( scalar( () = $text =~ /-create-app -subtype=dsk|\+cpmdisk/g ), $discs, "$makefile: discs made" );
-    is( scalar( () = $text =~ /(?:-create-app -subtype=dsk[^\n]*|-o \$\(DSK_FILE\)[^\n]*)\n\t+\.\/tools\/dsk-interleave\.pl \$\(DSK_FILE\)/g ), $discs, "$makefile: the tool after each one" );
+    is( scalar( () = $text =~ /(?:-create-app -subtype=dsk[^\n]*|-o \$\(DSK_FILE\)[^\n]*)\n\t+\.\/tools\/dsk-interleave\.pl \$\(DSK_FILE\) \|\| \{ rm -f \$\(DSK_FILE\); exit 1; \}/g ), $discs, "$makefile: the tool after each one, no disc if it fails" );
 }
 
 done_testing();

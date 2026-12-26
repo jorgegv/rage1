@@ -288,12 +288,13 @@ dsk: $(DSK_FILE)
 # load_limit, into the RAM AMSDOS uses while it loads.
 # tools/dsk-interleave.pl puts the sectors of the disc in the order of the
 # CPC's own discs (in the three places here that make one), so that AMSDOS
-# does not lose a turn of the disc in each one
+# does not lose a turn of the disc in each one.  If it fails there is no
+# disc: the next make would take it as done
 $(DSK_FILE): $(CPC_SRC) $(SDCC_IX_DEP)
 	echo "Building + packaging $(DSK_FILE) (cpc-flat disc image)..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) -pragma-define:__crt_org_bss=-1 \
 		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC)
-	./tools/dsk-interleave.pl $(DSK_FILE)
+	./tools/dsk-interleave.pl $(DSK_FILE) || { rm -f $(DSK_FILE); exit 1; }
 	cp $(CPC_NAME) $(MAIN_BIN)
 	cp $(CPC_NAME).map main.map
 
@@ -376,7 +377,7 @@ sub-dsk:
 		done < $(CPC_SUB_LIST) && \
 		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
 			-b $(CPC_SUB_DISC_DIR)/GAME $$files -o $(DSK_FILE) && \
-		./tools/dsk-interleave.pl $(DSK_FILE) || exit 1 ; \
+		./tools/dsk-interleave.pl $(DSK_FILE) || { rm -f $(DSK_FILE); exit 1; } ; \
 		echo "Packaging $(CDT_FILE) with the BASIC loader and the SUBs (cpc-flat)..." ; \
 		2cdt -n -F 22 -r GAME $(GENERATED_DIR_ASMLOADER)/loader-tape.bas $(CDT_FILE) || exit 1 ; \
 		while read name org file; do \
@@ -438,7 +439,7 @@ loadscreen:
 		cp $(CPC_NAME) $(LOADSCREEN_DISC_DIR)/MAIN || exit 1; \
 		z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file \
 			-b $(LOADSCREEN_DISC_DIR)/GAME --add-file $(LOADSCREEN_DISC_DIR)/SCREEN --add-file $(LOADSCREEN_DISC_DIR)/MAIN -o $(DSK_FILE) || exit 1; \
-		./tools/dsk-interleave.pl $(DSK_FILE) || exit 1; \
+		./tools/dsk-interleave.pl $(DSK_FILE) || { rm -f $(DSK_FILE); exit 1; }; \
 		2cdt -n -r GAME $(LOADSCREEN_TAPE_DIR)/GAME $(CDT_FILE) && \
 		2cdt -r SCREEN $(LOADSCREEN_DISC_DIR)/SCREEN $(CDT_FILE) && \
 		2cdt -r MAIN $(LOADSCREEN_DISC_DIR)/MAIN $(CDT_FILE) || exit 1; \
