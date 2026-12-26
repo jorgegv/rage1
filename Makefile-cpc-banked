@@ -447,8 +447,8 @@ loadscreen:
 	if [ -e $(LOADSCREEN_SCR) ]; then \
 		echo "Assembling the loading screen stage (org $(MM_LOADSCREEN_ORG))..." ; \
 		rm -rf $(LOADSCREEN_DISC_DIR) && mkdir -p $(LOADSCREEN_TAPE_DIR) || exit 1; \
-		z88dk-z80asm -b -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_DISC_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
-		z88dk-z80asm -b -DLS_TAPE -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_TAPE_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		z88dk-z80asm -b -DLS_BOOT_STAGE -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_DISC_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
+		z88dk-z80asm -b -DLS_TAPE -DLS_BOOT_STAGE -DLS_ORG=$(MM_LOADSCREEN_ORG) -DLS_NEXT=$(MM_BOOT_ORG) -I$(GENERATED_DIR) -o=$(LOADSCREEN_TAPE_DIR)/loadscreen.bin $(LOADSCREEN_SRC) || exit 1; \
 		end=$$(( $(MM_LOADSCREEN_ORG) + $$(stat -c%s $(LOADSCREEN_DISC_DIR)/loadscreen.bin) )); \
 		if [ $$end -gt $$(( $(MM_BOOT_ORG) )) ]; then \
 			printf '** ERROR: the loading screen stage ends at $$%04X, past boot_org $(MM_BOOT_ORG)\n' $$end; exit 1; fi; \
@@ -461,7 +461,8 @@ loadscreen:
 ##
 ## The disc: GAME (RUN"GAME), the bank files and the SUB files; with a
 ## loading screen (#381), GAME is the loading screen stage, then SCREEN and
-## MAIN.
+## MAIN.  tools/dsk-interleave.pl puts its sectors in the order of the CPC's
+## own discs, so that AMSDOS does not lose a turn of the disc in each one.
 ##
 dsk:
 	echo "Packaging $(DSK_FILE) (cpc-banked disc image)..."
@@ -473,6 +474,7 @@ dsk:
 		first="-b $(BOOT_FILE)"; \
 	fi; \
 	z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file $$first $$files -o $(DSK_FILE)
+	./tools/dsk-interleave.pl $(DSK_FILE) || { rm -f $(DSK_FILE); exit 1; }
 
 # game.cpc: the AMSDOS file GAME itself, which already has its header (as
 # in Makefile-cpc-flat, #392, #397)

@@ -5,7 +5,7 @@
 # AMSDOS after the bank files, switches the firmware off and runs them, as
 # the ZX 128 loader does, before it unpacks the program (#515).  For a game with
 # SUBs loadertool writes <out>/boot_subs.inc, the boot stage's SUB code
-# (boot_load_subs: open, direct read and close of SUB<n>.BIN at each
+# (boot_load_subs: open, direct read and abandon of SUB<n>.BIN at each
 # LOAD_ADDRESS, n its order in GAME_CONFIG; boot_run_subs: each SUB run in
 # GAME_CONFIG order with interrupts disabled, swapped or decompressed as on
 # ZX 128, the gate array given back 0x8D and 0xC0 after each), and
@@ -29,6 +29,10 @@
 #   - run in z88dk-ticks from the firmware's stack, 0xC000, inside the RAM
 #     the program is unpacked to: the program is at 0x8000, byte for byte,
 #     the screen 0x4000-0x7FFF is clear and 0x0038 has ei; ret;
+#   - run there with stubs of the CAS calls, with banks and SUBs, and the
+#     loading screen stage of both platforms: every file is closed with CAS IN
+#     ABANDON, which leaves the disc motor on, but the last one of the 464
+#     (tier C checks that the motor is off when the game runs);
 #   - Makefile-cpc-banked's boot target takes a GAME that ends at 0x8000,
 #     where it unpacks the program, and refuses one byte more; a packer that
 #     fails leaves no main.bin.zx0;
@@ -135,7 +139,7 @@ boot_load_subs:
     ld hl,0x6000
     call CAS_IN_DIRECT
     jp nc,boot_error
-    call CAS_IN_CLOSE
+    call CAS_IN_ABANDON
     ret
 boot_run_subs:
     ;; Run SUB 'one' with ints disabled
@@ -262,7 +266,7 @@ layout_accepted( 'compressed SUB decompressed right after GAME', { name => 'a', 
 SKIP: {
     my %has = map { my $t = $_; $t => scalar( grep { -x "$_/$t" } split( /:/, $ENV{'PATH'} // '' ) ) } qw( z88dk-z80asm z88dk-zx0 z88dk-ticks z88dk-appmake );
     my @missing = grep { !$has{ $_ } } sort keys %has;
-    skip( "@missing not on PATH", 48 ) if @missing;
+    skip( "@missing not on PATH", 58 ) if @missing;
 
     # a program of 0x6000 bytes, up to 0xDFFF, over the firmware's stack
     my $dir = make_loader_tree( target => 48, main => 1, subs => [] );
@@ -297,6 +301,47 @@ SKIP: {
         is( unpack( 'H*', substr( $ram, 0x0038, 2 ) ), 'fbc9', "$name: ei; ret at 0x0038" );
         ok( substr( $ram, 0x0100, length( $shared ) ) eq $shared, "$name: the block is at 0x0100, whole" ) if @opts;
     }
+
+    # the calls that load the files, each stage run with stubs that write a
+    # letter each: O open, D direct, A abandon, C close.  A file closed with
+    # CLOSE turns the disc motor off, and the next one waits a second for it
+    my $calls = sub {
+        my ( $name, $src, $org, $next, @opts ) = @_;
+        $res = run_tool( cwd => $dir, cmd => [ 'z88dk-z80asm', '-b', @opts, '-Ibuild/generated', '-Ibuild/generated/asmloader', "-I$ROOT", '-o=stage.bin', "$ROOT/$src" ] );
+        is( $res->{'status'}, 0, "$name: assembles" ) or diag( $res->{'out'} . $res->{'err'} );
+        my $ram = "\0" x 0x10000;
+        substr( $ram, 0, 6 ) = pack( 'CvCv', 0x31, 0xC000, 0xC3, $org );	# ld sp,0xC000; jp $org
+        my $stage = slurp( "$dir/stage.bin" );
+        substr( $ram, $org, length( $stage ) ) = $stage;
+        substr( $ram, $_, 1 ) = "\xC9" for 0xBC6B, 0xBC0E, 0xBC32, 0xBC38;	# CAS NOISY, SCR SET MODE, INK and BORDER: ret
+        my %stub = ( 0xBC77 => 'O', 0xBC83 => 'D', 0xBC7D => 'A', 0xBC7A => 'C' );
+        my $at = 0xF100;							# past the unpacked program, as the letters, from 0xF000
+        foreach my $call ( sort keys %stub ) {
+            substr( $ram, $call, 3 ) = pack( 'Cv', 0xC3, $at );
+            # push hl; ld hl,(0xF0FE); ld (hl),letter; inc hl; ld (0xF0FE),hl; pop hl; scf; ret
+            substr( $ram, $at, 14 ) = pack( 'CCvCaCCvCCC', 0xE5, 0x2A, 0xF0FE, 0x36, $stub{ $call }, 0x23, 0x22, 0xF0FE, 0xE1, 0x37, 0xC9 );
+            $at += 16;
+        }
+        substr( $ram, 0xF0FE, 2 ) = pack( 'v', 0xF000 );
+        write_file( "$dir/ram.in", $ram );
+        unlink( "$dir/ram.out" );
+        run_tool( cwd => $dir, timeout => 60, cmd => [ 'z88dk-ticks', '-pc', '0', '-end', sprintf( '%x', $next ), '-counter', '40000000', '-output', 'ram.out', 'ram.in' ] );
+        $ram = -f "$dir/ram.out" ? slurp( "$dir/ram.out" ) : "\0" x 0x10000;
+        return unpack( 'Z*', substr( $ram, 0xF000, 0xFE ) );
+    };
+    my @boot = ( 'engine/loader-cpc-banked/boot.asm', 0x0200, 0x8000, '-DBOOT_NO_RESTART', '-DBOOT_ORG=0x0200', '-DMAIN_ORG=0x8000' );
+    write_file( "$dir/build/generated/boot_banks.inc", "boot_banks:\n\tdefb\t4,5\n\tdefc\tBOOT_NUM_BANKS = 2\n" );
+    is( $calls->( 'files, two banks', @boot ), 'ODA' x 2, 'files, two banks: the motor stays on after each one' );
+    # two SUBs that only return (swapped: their code is not in the RAM image)
+    write_file( "$dir/build/generated/asmloader/boot_subs.inc",
+        ( gen( tree( map { { name => $_, size => 0x10, load => $_ eq 'a' ? '0x5000' : '0x5100' } } qw( a b ) ) )->{'boot_subs.inc'} // '' ) =~ s/^(\s*)call 0x5[01]00$/$1nop/mgr );
+    is( $calls->( 'files, two banks and two SUBs', @boot, '-DBOOT_SUBS' ), 'ODA' x 4, 'files, two banks and two SUBs: the motor stays on after each one' );
+    write_file( "$dir/build/generated/loadscreen_inks.inc", "\tdefc\tLS_MODE = 1\n\tdefb\t0,1,2,3\n" );
+    my @ls = ( 'engine/loader-cpc/loadscreen.asm', 0x0040, 0x0200, '-DLS_TAPE', '-DLS_ORG=0x0040', '-DLS_NEXT=0x0200' );
+    is( $calls->( 'files, loading screen on the 6128', @ls, '-DLS_BOOT_STAGE' ), 'ODA' x 2, 'files, loading screen on the 6128: the motor stays on for the boot stage' );
+    is( $calls->( 'files, loading screen on the 464', @ls ), 'ODAODC', 'files, loading screen on the 464: MAIN is the last, the motor goes off' );
+    like( slurp( "$ROOT/Makefile-cpc-banked" ), qr/-DLS_BOOT_STAGE -DLS_ORG=(?s:.*)-DLS_TAPE -DLS_BOOT_STAGE -DLS_ORG=/, 'files: Makefile-cpc-banked builds both loading screen stages with -DLS_BOOT_STAGE' );
+    unlike( slurp( "$ROOT/Makefile-cpc-flat" ), qr/LS_BOOT_STAGE/, 'files: and Makefile-cpc-flat does not' );
 
     # make boot, as in a build
     my $mk = tempdir( 'loader05-XXXXXX', TMPDIR => 1, CLEANUP => 1 );

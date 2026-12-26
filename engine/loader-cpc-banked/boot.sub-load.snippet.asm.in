@@ -7,4 +7,4 @@
     ld hl,@@SUB_LOAD_ADDR@@
     call CAS_IN_DIRECT
     jp nc,boot_error
-    call CAS_IN_CLOSE
+    call CAS_IN_ABANDON

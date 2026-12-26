@@ -13,6 +13,13 @@
 - CPC, `CPC_MODE 1_MONO` with a `CPC_PALETTE`: `CPC_SPRITE_SECOND_PEN 1` in
   `GAME_CONFIG` gives the sprites a second pen, one for all of them, so that each
   sprite has three colours.  Off by default.
+- CPC: the disc loads much faster.  Its sectors are now in the order of the
+  CPC's own discs, each track shifted two places from the one before it
+  (`tools/dsk-interleave.pl`; the shift is ours), so that AMSDOS does not lose
+  a turn of the disc in each one, and the motor stays on between files.  A
+  cpc6128 game of 119K goes from 75 to 25 seconds in MAME, which models the
+  disc turning (`doc/CPC-LOADERS.md`).  In an emulator that does not, only the
+  motor counts: about 8 seconds less.
 
 ## 0.7.1 (2026-12-25)
 

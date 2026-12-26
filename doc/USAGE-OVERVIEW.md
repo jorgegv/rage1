@@ -382,7 +382,9 @@ In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
   (empty extension). On the CPC 6128 `GAME` is a boot stage with the program
   inside, ZX0-packed, and the disc also holds one bank file, `GAME.B<n>`,
   for each bank the game uses: at boot `GAME` loads them into their banks,
-  switches the firmware off and unpacks the program to `0x8000`.
+  switches the firmware off and unpacks the program to `0x8000`. Its sectors
+  are in the order of the CPC's own discs, which load faster
+  ([CPC-LOADERS.md](CPC-LOADERS.md)).
 - `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
   the binary). On the CPC 6128 it is `GAME` alone, without the bank files.
 - `game.cdt`: a tape image. On a CPC 464

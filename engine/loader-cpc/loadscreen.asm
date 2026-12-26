@@ -37,18 +37,23 @@
 ;;      files), it first waits for a key and then for no key, as the ZX
 ;;      engine does (input_wait_key, input_wait_nokey), with the firmware's
 ;;      key state (KM TEST KEY on keys 0-79: any key, joystick included).
+;; SCREEN is closed with CAS IN ABANDON, so that the disc motor stays on and
+;; opening MAIN does not wait a second for it; so is MAIN when more files
+;; follow (-DLS_BOOT_STAGE, cpc6128: the boot stage turns the motor off).
+;; On cpc464 MAIN is the last file, and CAS IN CLOSE turns the motor off.
 ;; A file missing or unreadable: it stops there, with the firmware on.
 ;;
 ;; Built by Makefile-cpc-flat and Makefile-cpc-banked with z88dk-z80asm,
 ;; -DLS_ORG, -DLS_NEXT (and -DLS_TAPE for the tape, -DLS_WAIT_KEY for
-;; WAIT_ANY_KEY), from the repository root, with -I to the directory of
-;; loadscreen_inks.inc.
+;; WAIT_ANY_KEY, -DLS_BOOT_STAGE on cpc6128), from the repository root,
+;; with -I to the directory of loadscreen_inks.inc.
 
 	org	LS_ORG
 
 	defc	CAS_IN_OPEN	= 0xBC77	; B name length, HL name, DE 2K buffer
 	defc	CAS_IN_DIRECT	= 0xBC83	; HL address: reads the whole file
-	defc	CAS_IN_CLOSE	= 0xBC7A
+	defc	CAS_IN_CLOSE	= 0xBC7A	; on disc it turns the motor off
+	defc	CAS_IN_ABANDON	= 0xBC7D	; the same, but the motor stays on
 	defc	CAS_NOISY	= 0xBC6B	; A not 0: no cassette messages
 	defc	MC_START_PROGRAM = 0xBD16	; C ROM, HL entry: restarts the firmware
 	defc	KL_ROM_WALK	= 0xBCCB	; starts the background ROMs
@@ -104,7 +109,7 @@ ls_next_ink:
 	ld	hl,0xC000
 	call	CAS_IN_DIRECT
 	jr	nc,ls_error
-	call	CAS_IN_CLOSE
+	call	CAS_IN_ABANDON
 
 	ld	b,ls_main_name_end - ls_main_name
 	ld	hl,ls_main_name
@@ -114,7 +119,11 @@ ls_next_ink:
 	ld	hl,LS_NEXT
 	call	CAS_IN_DIRECT
 	jr	nc,ls_error
+IFDEF LS_BOOT_STAGE
+	call	CAS_IN_ABANDON
+ELSE
 	call	CAS_IN_CLOSE
+ENDIF
 IFDEF LS_WAIT_KEY
 ls_wait_key:
 	call	ls_any_key

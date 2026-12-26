@@ -35,7 +35,7 @@ they are loading it. It is loaded low and packed, and unpacked at the end.
 |---|---|---|
 | First program | BASIC, that loads and calls the asm loader | none: `RUN"GAME` loads and runs machine code |
 | Loader | `asmloader.asm.in` at `0x8000`, written by `loadertool.pl` | `boot.asm` at `0x0200`; the same for all the games, with a list of banks and SUBs |
-| Reads with | `LD_BYTES` in the ROM, entered at `0x0562` | firmware calls `CAS IN OPEN`, `CAS IN DIRECT`, `CAS IN CLOSE` |
+| Reads with | `LD_BYTES` in the ROM, entered at `0x0562` | firmware calls `CAS IN OPEN`, `CAS IN DIRECT`, `CAS IN ABANDON` |
 | What to read | the next block | a file, by name |
 | Address and length | in the code of the loader | the address in the code; the length in the file's header |
 | Interrupts while loading | off | on: the firmware needs them |
@@ -52,6 +52,23 @@ they are loading it. It is loaded low and packed, and unpacked at the end.
 the CPC: one side, 40 tracks, 9 sectors of 512 bytes in each track, numbered `0x41`
 to `0x49`. (In the "data" format they are `0xC1` to `0xC9`, and that is how AMSDOS
 tells them apart.)
+
+`appmake` writes the sectors of each track in order, 1 to 9. `tools/dsk-interleave.pl`
+then puts them in the order in which the CPC formats its discs, and starts each
+track two places later than the one before it (that shift is ours, not the CPC's):
+
+```
+track 0:  1 6 2 7 3 8 4 9 5
+track 1:  9 5 1 6 2 7 3 8 4
+track 2:  8 4 9 5 1 6 2 7 3
+```
+
+The sectors keep their numbers and their data; only where they are on the
+track changes. The files do not notice, but the time to load them does: see "What
+the time goes in".
+
+iDSK 0.13 cannot read these discs, because it uses the sector order of track 0 for
+all the tracks; libdsk, Caprice32 and MAME can.
 
 - Tracks 0 and 1 are reserved for CP/M. The boot code of CP/M would be there; we
   do not use it.
@@ -121,8 +138,11 @@ This is the code that loads a bank, without the error checks
 	call	0xBC77			; CAS IN OPEN
 	ld	hl,0x4000		; where to load it
 	call	0xBC83			; CAS IN DIRECT: the whole file
-	call	0xBC7A			; CAS IN CLOSE
+	call	0xBC7D			; CAS IN ABANDON
 ```
+
+`CAS IN ABANDON` closes the file, as `CAS IN CLOSE` (`0xBC7A`) does, but leaves the
+motor of the drive on for the next one.
 
 `CAS` is for cassette: the calls are those of the CPC 464, which only had tape.
 
@@ -213,7 +233,8 @@ pulses. If it fails it tries again, up to 16 times, moving the head.
 
 Between sectors the interrupts are on again. The motor is turned off by a timer of
 the firmware 5 seconds after the last access (250 ticks) or by `CAS IN CLOSE`, at
-once.
+once (`0xD1B6`). `CAS IN ABANDON` enters the same routine 6 bytes later, after the
+call that does it.
 
 ## The boot, step by step
 
@@ -289,12 +310,15 @@ limit of the CPC loader, and the reason to pack the program.
 	out	(c),c
 	ld	bc,0x7FC0		; the normal RAM
 	out	(c),c
+	ld	bc,0xFA7E		; bit 0 of C is 0: the motor off
+	out	(c),c
 	ld	sp,0x0200
 ```
 
 From here on there is no way back: the RAM of AMSDOS and of the firmware is ours.
-It needs little to do it because the last `CAS IN CLOSE` has already turned the
-motor off. The timer of 5 seconds would not work without interrupts.
+The motor is still on after the last file, and the timer of 5 seconds does not
+work without interrupts, so the boot stage turns it off itself. It does it once,
+here, whatever the files of the game are.
 
 ### 4. The SUBs run
 
@@ -317,23 +341,57 @@ itself, and it jumps to `0x8000`. The disc is not used again.
 
 ## What the time goes in
 
-Measured in Caprice32, from `RUN"GAME` to the last file read: **26.5 seconds** for
-119K. Not much of it is reading:
+Measured in MAME, which models the disc turning, from the moment `RUN"GAME` turns
+the motor on until the firmware is off, for the 119K of the game:
 
-- The motor. `CAS IN CLOSE` turns it off, and the next `CAS IN OPEN` turns it on
-  and waits a second. With 10 files, that is 10 times.
-- The directory. The head goes back to track 2 for each file.
+| | Seconds |
+|---|---|
+| sectors in order, `CAS IN CLOSE` after each file | 74.6 |
+| sectors in order, `CAS IN ABANDON` | 66.6 |
+| sectors alternated, the same in all the tracks, `CAS IN CLOSE` | 32.1 |
+| sectors alternated and each track two places later, `CAS IN ABANDON` | **25.4** |
 
-There is a call that closes a file without touching the motor: `CAS IN ABANDON`,
-`0xBC7D`. A test disc that uses it for all the files but the last loads in **about
-18 seconds**, 8 less, and starts the same. It is only a test: the engine does not do
-it.
+The last one is what the build makes.
 
-Caprice32 does not make the program wait for the disc to turn, so a real machine is
-slower. How much is not measured. The sectors are in order in each track
-(`0x41`, `0x42`, `0x43`...), and AMSDOS has to copy each one before it asks for
-the next. If it is late, it waits a whole turn, 0.2 seconds, for each sector. Discs
-formatted on a CPC have them alternated because of that.
+### The turn of the disc
+
+The disc takes 0.2 seconds to turn, and a sector passes under the head in 20
+milliseconds. AMSDOS reads the sectors one by one. After each one it copies its four
+pieces of 128 bytes, finds the block and the track of the next and sends the
+command: about 13 milliseconds. If the next sector is right behind, its beginning
+has passed already, and the drive waits a whole turn. With the sectors in order that
+happens in almost all of them: 0.22 seconds each.
+
+With one sector in between, it arrives in time: 0.04 seconds each. A track is read
+in two turns and not in nine. With two in between (3 to 1) the load is 7 to 9
+seconds longer.
+
+The shift is for the next track. After sector 9 the head has to move, and
+AMSDOS waits 12 milliseconds for the step and 15 for the head to settle: about 42 in
+all, a little more than two sectors. Without the shift the first sector of the next
+track is just at the limit. Depending on the space that there is between the sectors
+and on whether the controller waits for the head to load (4 milliseconds by its data
+sheet; MAME seems not to count them), it is lost in every track or in none: 24.2 to
+29.7 seconds, in MAME and in a CPCEC changed to model the turn and that wait. With
+two places more it is always in time: 25.4 to 26.0.
+
+### The motor
+
+`CAS IN CLOSE` turns it off, and the next `CAS IN OPEN` turns it on and waits a
+second. With 10 files, 8 seconds in all. That is why all the files are closed with
+`CAS IN ABANDON`, but for the last one of a CPC 464 with a loading screen.
+
+### The directory
+
+The head goes back to track 2 to open each file, and once more in the middle of those
+that have two entries. It is about 12 of the 25 seconds.
+
+### The emulators
+
+Caprice32 and CPCEC do not make the program wait for the disc to turn: the order of
+the sectors does not change anything in them, only the motor does. The same load
+goes from 24.5 to 16.6 seconds in CPCEC and from 24 to 17 in Caprice32. A real machine
+has not been measured.
 
 ## The tape
 
@@ -347,6 +405,9 @@ What changes:
   other than 0 turns off those messages.
 - The files are in pieces of up to 2K, each with a header. The names count: the
   firmware passes over the files that do not have the one asked for.
+- `CAS IN ABANDON` and `CAS IN CLOSE` are the same routine (`0x2550` and `0x2557` in
+  the ROM of the 6128; `CLOSE` only looks first if there is a file open), and
+  neither touches the motor of the tape.
 
 A tape at 2,000 baud takes about 5 seconds for each K, so this game needs more than
 10 minutes.
@@ -368,5 +429,6 @@ program. With SUBs, `GAME` is a BASIC program that loads them, calls them and do
 | `engine/loader-cpc-banked/boot.asm` | the boot stage of the 6128 |
 | `engine/loader-cpc-banked/boot.sub*.in` | what `tools/loadertool.pl` adds to it for the SUBs |
 | `engine/loader-cpc-flat/loader.bas.in` | the BASIC loader of the 464, for SUBs |
+| `tools/dsk-interleave.pl` | the order of the sectors on the disc |
 | `Makefile-cpc-banked` | targets `boot`, `loadscreen`, `dsk` and `cdt` |
 | `memory_map.cpc-banked` in `etc/rage1-config.yml` | the addresses |

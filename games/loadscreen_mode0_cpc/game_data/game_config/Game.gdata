@@ -2,12 +2,14 @@
 // (a CPC_MODE 1 game) with a LOADING_SCREEN in mode 0, CPC_MODE=0: a
 // 160x200 16-colour PNG (game_data/png/loading_screen.png) that the loading
 // screen stage shows in mode 0 while the program loads; the game then
-// runs in its own mode 1.  Its cpc6128 overlay is the same game for the CPC
-// 6128 (tests/cpc/loadscreen_mode0_cpc-*)
+// runs in its own mode 1.  WAIT_ANY_KEY: the screen stays until a key, so the
+// test does not depend on how long the load takes.  Its cpc6128 overlay is
+// the same game for the CPC 6128, without WAIT_ANY_KEY
+// (tests/cpc/loadscreen_mode0_cpc-*)
 
 BEGIN_GAME_CONFIG
 	NAME		MinimalGame
-	LOADING_SCREEN	PNG=game_data/png/loading_screen.png CPC_MODE=0
+	LOADING_SCREEN	PNG=game_data/png/loading_screen.png CPC_MODE=0 WAIT_ANY_KEY=1
 	PLATFORM	cpc464
 	CPC_MODE	1
 	// pens 0-3: black, bright cyan, bright red, bright yellow
