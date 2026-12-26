@@ -198,4 +198,12 @@ like( p01( @kargs, '--toolchain', "'zcc - Frontend - v2-host'" ),
 write_file( "$kd/budgets2.txt", "threshold 15\ng 4000000 100000\n" );
 isnt( system( "perl $check @kargs --budgets $kd/budgets2.txt >/dev/null 2>&1" ), 0, 'budgets without a toolchain line: error' );
 
+# P-06: with JSP there is no heap (size 0), so nothing may allocate
+my @jargs = map { $_ eq '200' ? '0' : $_ } @kargs;
+sub p06 { my $o = `perl $check @_ 2>&1`; return $o =~ /^(CASE P-06-g \S+.*)$/m ? $1 : $o }
+like( p06( @kargs ), qr/^CASE P-06-g PASS used=100 of 200 /, 'P-06: SP1, below the end of the heap: PASS' );
+like( p06( @jargs ), qr/^CASE P-06-g FAIL no heap, allocations=5$/, 'P-06: allocations without a heap: FAIL' );
+write_file( "$kd/run.log", slurp( "$kd/run.log" ) =~ s/P06 HEAP 1000 1100 5 0/P06 HEAP 0 0 0 0/r );
+like( p06( @jargs ), qr/^CASE P-06-g PASS no heap, allocations=0$/, 'P-06: no heap and no allocation: PASS' );
+
 done_testing();
