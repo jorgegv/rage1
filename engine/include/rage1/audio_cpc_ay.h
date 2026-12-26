@@ -97,21 +97,11 @@ void audio_cpc_sfx_tick( void );
 
 #else
 
-static inline void audio_sfx_beeper_init( void ) {
-    // no-op (CPC stub)
-}
-
-static inline void audio_sfx_beeper_request( audio_sfx_beeper_t sfx ) {
-    (void) sfx;     // no-op (CPC stub)
-}
-
-static inline void audio_sfx_play( audio_sfx_beeper_t sfx ) {
-    (void) sfx;     // no-op (CPC stub)
-}
-
-static inline void audio_sfx_beeper_play_pending( void ) {
-    // no-op (CPC stub)
-}
+// no-ops (CPC stubs)
+#define audio_sfx_beeper_init()
+#define audio_sfx_beeper_request( sfx )		( (void)( sfx ) )
+#define audio_sfx_play( sfx )			( (void)( sfx ) )
+#define audio_sfx_beeper_play_pending()
 
 #endif // BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND
 
@@ -136,35 +126,26 @@ static inline void audio_sfx_beeper_play_pending( void ) {
 typedef uint8_t audio_sfx_tracker_t;
 #endif
 
+// Macros, not static inline functions: SDCC emits the body of those into
+// every file that includes this header, called or not (#527).
+
 // audio_music_init() — initialise the CPC AY music backend.
-static inline void audio_music_init( void ) {
-    init_tracker();
-}
+#define audio_music_init()			init_tracker()
 
 // audio_music_select_song(song_id) — pick the active song.
-static inline void audio_music_select_song( uint8_t song_id ) {
-    tracker_select_song( song_id );
-}
+#define audio_music_select_song( song_id )	tracker_select_song( song_id )
 
 // audio_music_start() — start playback of the selected song.
-static inline void audio_music_start( void ) {
-    tracker_start();
-}
+#define audio_music_start()			tracker_start()
 
 // audio_music_stop() — stop playback.
-static inline void audio_music_stop( void ) {
-    tracker_stop();
-}
+#define audio_music_stop()			tracker_stop()
 
 // audio_music_rewind() — rewind the active song to the start.
-static inline void audio_music_rewind( void ) {
-    tracker_rewind();
-}
+#define audio_music_rewind()			tracker_rewind()
 
 // audio_music_tick() — ISR-time per-frame service tick.
-static inline void audio_music_tick( void ) {
-    tracker_do_periodic_tasks();
-}
+#define audio_music_tick()			tracker_do_periodic_tasks()
 
 // audio_music_set_volume(vol) — AU5-4. The Arkos2 AKG player exposes NO fade /
 // master-volume primitive (no ply_akg_*_fade symbol exists in z88dk's
@@ -194,26 +175,17 @@ typedef uint8_t audio_sfx_tracker_t;
 #endif
 
 // audio_sfx_tracker_init() — initialise the AY SFX channel.
-static inline void audio_sfx_tracker_init( void ) {
-    init_tracker_sound_effects();
-}
+#define audio_sfx_tracker_init()		init_tracker_sound_effects()
 
 // audio_sfx_tracker_request(sfx) — queue an AY SFX for the next
-// game-loop chokepoint drain. The legacy entry point takes a uint16_t for ABI
-// reasons; the HAL type is uint8_t, so we widen at the call boundary.
-static inline void audio_sfx_tracker_request( audio_sfx_tracker_t sfx ) {
-    tracker_request_fx( (uint16_t)sfx );
-}
+// game-loop chokepoint drain. The entry point takes a uint16_t.
+#define audio_sfx_tracker_request( sfx )	tracker_request_fx( (uint16_t)( sfx ) )
 
 // audio_sfx_tracker_play(sfx) — play an AY SFX immediately.
-static inline void audio_sfx_tracker_play( audio_sfx_tracker_t sfx ) {
-    tracker_play_fx( sfx );
-}
+#define audio_sfx_tracker_play( sfx )		tracker_play_fx( sfx )
 
 // audio_sfx_tracker_play_pending() — drain queued AY SFX requests.
-static inline void audio_sfx_tracker_play_pending( void ) {
-    tracker_play_pending_fx();
-}
+#define audio_sfx_tracker_play_pending()	tracker_play_pending_fx()
 
 #endif // BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_AY
 
