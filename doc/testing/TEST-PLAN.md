@@ -1405,6 +1405,7 @@ its internals.
 | T-datagen-31 | P2 | The block of BTile cells shared by the datasets of a CPC 6128 game (#516; `datagen.pl -S <base>,<size>`), on a `PLATFORM cpc6128` game with three datasets whose BTiles are made of known cells: `-block`: `shared_btile_cells.bin` holds the cells of two or more datasets, those of the most datasets first; each BTile of each dataset, read through its pointers into the block or the dataset's own cells, has its cells; a dataset stores only its other cells, and none when all are in the block; home, which shares a cell with one dataset, does not point to it; `-mode1`: the same in `CPC_MODE 1`, 16 bytes a cell; `-full`: only the cells that fit whole in the size, the others stay in the datasets; `-overlap`: cells that share bytes overlap in the block, so more of them fit, at any address; the one that does not fit stays in the datasets; the same output for hash seeds 0–3; `-off` (size 0), `-one` (a game with one dataset) and `-zx128`: the output without `-S`, no block |
 | T-datagen-32 | P2 | `CPC_FAST_SPRITES` (#521): on `cpc464` and `cpc6128` in `CPC_MODE 1_MONO`, `1` adds `CPC_FAST_SPRITES` to `features.h` and changes no other file, with and without a `CPC_PALETTE` (`-on`), and `0` gives the output of a game without it (`-default`), as in any other `CPC_MODE`; `1` in each of the others fails with file and line, also with `CPC_MODE` after it (`-mode`); ZX ignores it (`-zx`); any other value fails with file and line (`-bad`) |
 | T-datagen-33 | P2 | `ENEMY_FRAME_ON_MOVE` (#524): `1` adds `ENEMY_FRAME_ON_MOVE` to `features.h` and changes no other file (`-on`), `0` gives the output of a game without it (`-default`), any other value fails with file and line (`-bad`) |
+| T-datagen-34 | P2 | `CPC_SPRITE_SECOND_PEN`: on `cpc464` and `cpc6128` in `CPC_MODE 1_MONO` with a `CPC_PALETTE`, `1` adds `CPC_SPRITE_SECOND_PEN` to `features.h` and changes no other file (`-on`), and `0` gives the output of a game without it (`-default`), also without a palette; `1` without a palette or in any other `CPC_MODE` fails with file and line (`-mode`); ZX ignores it (`-zx`); any other value fails with file and line (`-bad`) |
 | T-datagen-18 | P2 | JSP sprite limit (D-133, #303; #313): the JSP build sizes JSP's sprite registry (`JSP_SPRITE_REGISTRY_SIZE`) to the game's sprite pool (`GFX_JSP_MAX_SPRITES` = most enemies on one screen + hero + `MAX_BULLETS`), and the registry count is 8-bit (`external/jsp/include/jsp.h` accepts 1..255), so a JSP game needing more than 255 sprites stops datagen with a message naming the count, its parts and the limit: 251 enemies + hero + 4 bullets and 254 enemies + hero + 1 bullet (256 each) fail (until #504 the second case was 255 enemies + hero without a weapon; that screen needs 256 asset states, which datagen now rejects first); `-ok`: 12 enemies + hero + 4 bullets (17, more than JSP's default 16) passes with `GFX_JSP_MAX_SPRITES` 17; `-255`: 250 enemies + hero + 4 bullets passes with 255; `-sp1`: 17 sprites with `SPRITE_ENGINE SP1` are accepted, without `GFX_JSP_MAX_SPRITES`. As built for #303 the limit was 16 read from `jsp.h`; that datagen fails `-ok` (exits 1: "the game needs 17 sprites ... at most 16") |
 | T-datagen-19 | P2 | `PLATFORM` and `GFX_BACKEND` and their permanent aliases `ZX_TARGET` and `SPRITE_ENGINE` (decision D4 of epic #120; #330): `PLATFORM zx48` (`zx128`) gives the output of `ZX_TARGET 48` (`128`) and defines `PLATFORM_ZX48` (`ZX128`) and `ZX_TARGET_48` (`128`) (`-platform-zx48`, `-platform-zx128`); `PLATFORM zx128` forced to 48 with `-t 48` gives the output of `ZX_TARGET 128` forced to 48 (`-platform-forced`); an unknown `PLATFORM` fails with file and line (`-platform-bad`); `GFX_BACKEND SP1` (`JSP`) gives the output of `SPRITE_ENGINE SP1` (`JSP`) and defines both `GFX_BACKEND_*` and `SPRITE_ENGINE_*`, and JSP's output differs from SP1's (`-gfx-sp1`, `-gfx-jsp`); an unknown `GFX_BACKEND` fails with file and line (`-gfx-bad`) |
 | T-datagen-20 | P2 | generalised `PATCH_*` directives (`doc/DATAGEN.md`; #330), each patch file in `game_data/patches/<section>/`, read after the regular files: `PATCH_GAME_CONFIG` with a `COLOR MODE=MONO` line gives the output of the same line written in `GAME_CONFIG` (`-game-config`), and one read before any `GAME_CONFIG` fails with file and line (`-game-config-early`); `PATCH_HERO` with `HSTEP` gives the output of the hero written with it (`-hero`); `PATCH_HERO` with `LIVES` (#324: a patched `LIVES` left an empty `HERO_MAX_LIVES` define): `NUM_LIVES=5` gives `HERO_NUM_LIVES 5` and no `HERO_MAX_LIVES`, `MAX_LIVES=9` gives `HERO_MAX_LIVES 9`, both equal to the hero written with that line (`-hero-lives`), and `MAX_LIVES=0` or `NUM_LIVES` above `MAX_LIVES` fail as they do without a patch (`-hero-lives-max`, `-hero-lives-num`); `PATCH_BTILE` and `PATCH_SPRITE` adding a `SEQUENCE`: datagen exits 0 and the sequence is in the output (`-btile`, `-sprite`); that its frame list holds its frame is TODO (#337: `END_BTILE` and `END_SPRITE` skip the compile step in a patch, so the patched sequence has 0 frames); patching a name that does not exist (for `PATCH_HERO`, not the loaded hero's) fails with file and line (`-*-undefined`) |
@@ -3147,7 +3148,7 @@ reports them as `rt` lines (§3.5), as JSP's own CPC tests do. Run by
 
 | Program | Variants @ targets | Primary |
 |---|---|---|
-| `gfx` | `base`@cpc464:mono, `pens`@cpc464:mono, `pensnofont`@cpc464:mono, `fast`@cpc464:mono, `fastpens`@cpc464:mono, `moved`@cpc464:m1, `nofont`@cpc464:m1 | all |
+| `gfx` | `base`@cpc464:mono, `pens`@cpc464:mono, `pensnofont`@cpc464:mono, `fast`@cpc464:mono, `fastpens`@cpc464:mono, `second`@cpc464:mono, `fastsecond`@cpc464:mono, `moved`@cpc464:m1, `nofont`@cpc464:m1 | all |
 | `core` | `base`@cpc464:mono | `base`@cpc464:mono |
 | `tracker` | `arkos2`@cpc464:mono, `vortex2`@cpc464:mono | both |
 
@@ -3159,10 +3160,11 @@ the tile, sprite or glyph data and the CPC mode 1 layout (80 bytes per cell
 row, pixel lines 0x800 apart, 4 pixels per byte), not from the backend's
 code. `base` is `CPC_MODE 1_MONO` with the game at the CPC screen's cell
 0,0; `pens` is `base` with a `CPC_PALETTE` (#514); `fast` and `fastpens` are
-`base` and `pens` with `CPC_FAST_SPRITES 1` (#521); `moved` is `CPC_MODE 1` (4 colours) with `CPC_SCREEN_POSITION TOP=1
+`base` and `pens` with `CPC_FAST_SPRITES 1` (#521); `second` and `fastsecond` are
+`pens` and `fastpens` with `CPC_SPRITE_SECOND_PEN 1`; `moved` is `CPC_MODE 1` (4 colours) with `CPC_SCREEN_POSITION TOP=1
 LEFT=4` (#347), so the game's cell (r, c) is the CPC cell (r + 1, c + 4);
 `nofont` is `moved`, and `pensnofont` is `pens`, with `CPC_ROM_FONT 0` (#518).
-UC-gfx-01..03 and 05 run in `USER_INIT` on the blank screen `gfx_init()` leaves,
+UC-gfx-01..03, 05 and 06 run in `USER_INIT` on the blank screen `gfx_init()` leaves,
 UC-gfx-04 in the second game-loop iteration (`USER_GAME_LOOP`): the first
 one draws the screen at its end (`check_loop_flags()`).
 
@@ -3172,8 +3174,9 @@ one draws the screen at its end (`check_loop_flags()`).
 | UC-gfx-01 | P1 | cell mapping: `gfx_tile_put()` of a tile (a graphic pointer) at the game's 4 corner cells and one in the middle draws it at its CPC cell, pixel by pixel, and leaves the 4 cells around blank (also the ones outside the game's 32x24); a blank tile clears them again |
 | UC-gfx-02 | P1 | pixel mapping: the bullet sprite moved by `gfx_sprite_move_pixel()` from a base position by every x offset 0..8, with y offsets 0, 3 and 7, shows the base position's pens moved by the offset in a 24x24 window; at a base by the right edge of a 32x24 clip rect, the pixels at game x >= 256 stay blank (clipped cells); a NULL frame hides it; `fast` and `fastpens`: a moved sprite waits, marked as moved, for the redraw (JSP has the option), and is drawn without the redraw of cells |
 | UC-gfx-03 | P1 | font and text: the glyph `gfx_init()` registers for each character 33..127 has the pixels of the 8 bytes at 0x3800 + 8 ch in the text pens (ink where set, paper where clear: #344, #353's mode 1 expansion); `gfx_print_string()` in a 10x3 rect draws each character's glyph at its cell, with 22 r c (AT), 13 (next row), 16 n (read, ignored on CPC) and a character past the rect's edge not drawn; `nofont` and `pensnofont`: every glyph is blank |
-| UC-gfx-04 | P2 | screen hash of the first screen (the `Wall1x1` obstacle, the hero, the 3 lives), against `ref/UC-gfx-04@<variant>@<target>.hash`; `nofont`'s is that of `moved`, `pensnofont`'s that of `pens`, `fast`'s and `fastpens`'s that of `base` |
-| UC-gfx-05 | P1 | `pens`, `pensnofont` and `fastpens` only (#514): `gfx_sprite_set_color()` draws the bullet sprite in the pen of a colour of `CPC_PALETTE`, in the nearest one, never pen 0, for others, with the same pixels, a tile in its cells staying in pen 1; a sprite whose colour was never set is in pen 1 |
+| UC-gfx-04 | P2 | screen hash of the first screen (the `Wall1x1` obstacle, the hero, the 3 lives), against `ref/UC-gfx-04@<variant>@<target>.hash`; `nofont`'s is that of `moved`, `pensnofont`'s that of `pens`, `fast`'s, `fastpens`'s, `second`'s and `fastsecond`'s that of `base` |
+| UC-gfx-05 | P1 | `pens`, `pensnofont`, `fastpens`, `second` and `fastsecond` only (#514): `gfx_sprite_set_color()` draws the bullet sprite in the pen of a colour of `CPC_PALETTE`, in the nearest one, never pen 0, for others, with the same pixels, a tile in its cells staying in pen 1; a sprite whose colour was never set is in pen 1 |
+| UC-gfx-06 | P1 | `second` and `fastsecond` only: a sprite with the four kinds of pixel (mask and graphic set or clear) over a tile of pen 1 shows the tile, pen 0, the pen of its colour and `jsp_mono_second_pen`, for its pens 1 to 3, the second pens 0 to 3 and four places to the pixel; the second pen is 1 at the start |
 
 ### 6a.3 `core`
 
@@ -4913,6 +4916,7 @@ sections named in each heading.
 - [ ] T-datagen-31 The block of BTile cells shared by the datasets of a CPC 6128 game (#516)
 - [ ] T-datagen-32 `CPC_FAST_SPRITES` (#521)
 - [ ] T-datagen-33 `ENEMY_FRAME_ON_MOVE` (#524)
+- [ ] T-datagen-34 `CPC_SPRITE_SECOND_PEN`
 
 #### lib/RAGE modules
 
@@ -5133,6 +5137,7 @@ sections named in each heading.
 - [ ] UC-gfx-03 Font copy and mode 1 expansion; text output and control codes
 - [ ] UC-gfx-04 Screen hash of the first screen, mono (with and without `CPC_PALETTE` and `CPC_FAST_SPRITES`) and mode 1
 - [ ] UC-gfx-05 Sprites in the pen of their colour, mono with `CPC_PALETTE` (#514)
+- [ ] UC-gfx-06 Sprites with a second pen, mono with `CPC_SPRITE_SECOND_PEN`
 - [ ] UC-core-01 50 Hz timer rollovers
 - [ ] UC-core-02 CPC IM 1 handler: divide by six, busy guard
 - [ ] UC-core-03 Collision truth table at 16-bit x

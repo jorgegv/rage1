@@ -10,6 +10,9 @@
   (`shared_btile_cells_size`) overlap too, so more of them fit in it: 302 of 8
   bytes, and not 256, in 2,048 bytes in that same game, whose datasets are 0.7 KB
   smaller, packed.
+- CPC, `CPC_MODE 1_MONO` with a `CPC_PALETTE`: `CPC_SPRITE_SECOND_PEN 1` in
+  `GAME_CONFIG` gives the sprites a second pen, one for all of them, so that each
+  sprite has three colours.  Off by default.
 
 ## 0.7.1 (2026-12-25)
 

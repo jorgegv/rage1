@@ -1140,6 +1140,19 @@ sub read_input_data {
                     $ctx->{cpc_fast_sprites_location} = "$file, line $current_line";
                     next;
                 }
+                # CPC_SPRITE_SECOND_PEN: 1 gives the sprites a third colour
+                # (JSP_MONO_SECOND_PEN), 0, the default, does not; ignored on
+                # ZX.  CPC_MODE 1_MONO with a CPC_PALETTE only, checked once
+                # they are known (Validate.pm)
+                if ( $line =~ /^CPC_SPRITE_SECOND_PEN\s+(\w+)$/ ) {
+                    my $second = $1;
+                    if ( $second ne '0' and $second ne '1' ) {
+                        die "CPC_SPRITE_SECOND_PEN: $file, line $current_line: CPC_SPRITE_SECOND_PEN must be 0 or 1\n";
+                    }
+                    $ctx->{game_config}->{'cpc_sprite_second_pen'} = $second;
+                    $ctx->{cpc_sprite_second_pen_location} = "$file, line $current_line";
+                    next;
+                }
                 # ENEMY_FRAME_ON_MOVE (#524): 1 shows the new frame of an enemy that
                 # moves only with its next move, so that it is drawn once and
                 # not twice (0, the default, shows each frame at once)

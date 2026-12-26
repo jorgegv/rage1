@@ -22,7 +22,7 @@
 // cell (r, c) is the CPC cell (r + ROW0, c + COL0) and its pixel (x, y)
 // the CPC pixel (x + 8 COL0, y + 8 ROW0).
 //
-// UC-gfx-01..03 and 05 run in USER_INIT, on the blank screen gfx_init() leaves;
+// UC-gfx-01..03, 05 and 06 run in USER_INIT, on the blank screen gfx_init() leaves;
 // UC-gfx-04 (the screen hash, compared by the runner) in the second
 // game-loop iteration (USER_GAME_LOOP), with the first screen drawn: the
 // first iteration draws it at its end (check_loop_flags()).  The program
@@ -413,12 +413,75 @@ static void case_gfx_05( void ) {
 }
 #endif
 
+#ifdef BUILD_FEATURE_CPC_SPRITE_SECOND_PEN
+////////////////////////////////////////////////////////////////////////////////
+// UC-gfx-06: CPC_SPRITE_SECOND_PEN.  A sprite of one cell with the four kinds
+// of pixel in each line, over a cell of pen 1: mask 1 and graph 0 shows the
+// tile, mask 0 and graph 0 is pen 0, mask 0 and graph 1 the sprite's pen, and
+// both 1 the second pen, jsp_mono_second_pen, which is 1 at the start.  Checks:
+// 1 that value; 2 + n the wrong pixels for the n-th of the sprite's colours (its
+// pens 1 to 3), of the second pens 0 to 3 and of the places 0, 1, 2 and 5
+// pixels to the right of the tile's cell.
+////////////////////////////////////////////////////////////////////////////////
+
+// mask, graph; blank lines above and below, that the shifted sprite reads
+#define BLANK8		0xFF,0, 0xFF,0, 0xFF,0, 0xFF,0, 0xFF,0, 0xFF,0, 0xFF,0, 0xFF,0
+#define KINDS2		0xCC,0x55, 0x33,0xAA
+static const uint8_t second_frame[] = { BLANK8, KINDS2, KINDS2, KINDS2, KINDS2, BLANK8 };
+static const uint8_t second_color[ 3 ] = { INK_CYAN | BRIGHT, INK_WHITE | BRIGHT, INK_RED | BRIGHT };
+static const uint8_t second_dx[ 4 ] = { 0, 1, 2, 5 };
+static const uint8_t solid_tile[ 8 ] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+
+static void case_gfx_06( void ) {
+    uint8_t p, q, k, x, y, m, g, want, bad, n = 2;
+
+    rt_case_begin( "UC-gfx-06" );
+    rt_check_eq16( jsp_mono_second_pen, 1, 1 );
+    gfx_tile_put( 8, 8, GFX_DEFAULT_BG_ATTR, (gfx_tile_id_t) solid_tile );
+    for ( p = 1; p <= 3; p++ ) {
+        gfx_sprite_set_color( spr, second_color[ p - 1 ] );
+        for ( q = 0; q < 4; q++ ) {
+            jsp_mono_second_pen = q;
+            for ( k = 0; k < 4; k++, n++ ) {
+                gfx_sprite_move_pixel( spr, &clip32, (uint8_t *) second_frame + 16, 64 + second_dx[ k ], 64 );
+                gfx_update();
+                bad = 0;
+                for ( y = 0; y < 8; y++ )
+                    for ( x = 0; x < 16; x++ ) {
+                        want = x < 8;
+                        if ( x >= second_dx[ k ] && x < second_dx[ k ] + 8 ) {
+                            m = ( y & 1 ? 0x33 : 0xCC ) << ( x - second_dx[ k ] ) & 0x80;
+                            g = ( y & 1 ? 0xAA : 0x55 ) << ( x - second_dx[ k ] ) & 0x80;
+                            if ( g )
+                                want = m ? q : p;
+                            else if ( ! m )
+                                want = 0;
+                        }
+                        if ( pen_at( SX( 64 + x ), SY( 64 + y ) ) != want )
+                            bad++;
+                    }
+                rt_check_eq16( bad, 0, n );
+            }
+        }
+    }
+
+    jsp_mono_second_pen = 1;
+    gfx_tile_put( 8, 8, GFX_DEFAULT_BG_ATTR, ' ' );
+    gfx_sprite_move_pixel( spr, &clip32, NULL, 0, 0 );
+    gfx_update();
+    rt_case_end();
+}
+#endif
+
 void gfx_user_init( void ) {
     case_gfx_01();
     case_gfx_02();
     case_gfx_03();
 #ifdef BUILD_FEATURE_CPC_MONO_SPRITE_PENS
     case_gfx_05();
+#endif
+#ifdef BUILD_FEATURE_CPC_SPRITE_SECOND_PEN
+    case_gfx_06();
 #endif
 }
 
