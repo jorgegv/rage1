@@ -87,7 +87,9 @@ byte 0       user number, 0xE5 if the entry is free
 ```
 
 An entry holds 16K, so a file of more has several. The 16K of `SCREEN` already
-need two, because of the header (below). The disc of the game:
+need two, because of the header (below). After a file of 16 blocks, or of 32, 48..., `appmake`
+adds an empty entry, all zeros, that `CAT` shows as a file of 0K with no name;
+`tools/dsk-interleave.pl` frees it. The disc of the game:
 
 | File | Blocks | Loaded at | Bytes | What it is |
 |---|---|---|---|---|
