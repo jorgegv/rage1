@@ -4967,7 +4967,7 @@ sections named in each heading.
 - [ ] T-png2scr-01 6912-byte SCR layout
 - [ ] T-png2cpcscr-01 CPC mode 1 loading screen layout and inks (#381)
 - [ ] T-tapdump-01 Fixture TAP parsing
-- [ ] T-dsk-01 Order of the sectors of a CPC disc
+- [ ] T-dsk-01 Order of the sectors of a CPC disc, and no empty entries in its directory
 
 #### Coverage and harness self-tests
 

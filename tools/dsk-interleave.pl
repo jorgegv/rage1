@@ -24,7 +24,7 @@
 #
 # It also frees the empty entries of the directory.  z88dk-appmake writes one,
 # all zeros, after each file of 16 blocks (from 15,361 to 16,384 bytes with its
-# header; also of 32, 48...), and CAT shows it as a file with no name and 0K:
+# header), or of 32, 48..., and CAT shows it as a file with no name and 0K:
 # a free entry is all 0xE5.
 
 use strict;
@@ -53,8 +53,9 @@ foreach my $t ( 0 .. $tracks * $sides - 1 ) {
     256 + $num * $size == $track_size or die "$file: track $t: unexpected sectors\n";
     my @sectors = sort { ord( substr( $a->[0], 2 ) ) <=> ord( substr( $b->[0], 2 ) ) }
         map { [ substr( $dsk, $pos + 0x18 + 8 * $_, 8 ), substr( $dsk, $pos + 256 + $size * $_, $size ) ] } 0 .. $num - 1;
-    # the directory: 64 entries of 32 bytes in the first four sectors of track 2
-    if ( $t == 2 ) {
+    # the directory of a disc in the system format, the only one that the builds
+    # make: 64 entries of 32 bytes in sectors 0x41 to 0x44 of track 2
+    if ( $t == 2 && $num >= 4 && ord( substr( $sectors[ 0 ][ 0 ], 2 ) ) == 0x41 ) {
         foreach my $sector ( @sectors[ 0 .. 3 ] ) {
             foreach my $entry ( 0 .. $size / 32 - 1 ) {
                 substr( $sector->[1], 32 * $entry, 32 ) = "\xE5" x 32 if substr( $sector->[1], 32 * $entry, 32 ) eq "\0" x 32;

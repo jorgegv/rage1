@@ -97,8 +97,9 @@ sub disc_file {
 SKIP: {
     skip( 'z88dk-appmake not on PATH', 13 ) unless grep { -x "$_/z88dk-appmake" } split( /:/, $ENV{'PATH'} // '' );
     # SCREEN is 16K and a header: two directory entries.  GAME.B5 is 16 blocks,
-    # one entry: z88dk-appmake adds an empty one after it
-    my %files = ( 'GAME.B5' => join( '', map { chr( $_ % 249 ) } 1 .. 16149 ), 'GAME' => 'g' x 124, 'SCREEN' => join( '', map { pack( 'v', $_ * 40503 & 0xFFFF ) } 1 .. 0x2040 ), 'GAME.B4' => join( '', map { chr( $_ % 251 ) } 1 .. 9999 ) );
+    # one entry: z88dk-appmake adds an empty one after it.  GAME and GAME.B4
+    # have runs of zeros, in track 2 and after it: not directory entries
+    my %files = ( 'GAME.B5' => join( '', map { chr( $_ % 249 ) } 1 .. 16149 ), 'GAME' => "\0" x 124, 'SCREEN' => join( '', map { pack( 'v', $_ * 40503 & 0xFFFF ) } 1 .. 0x2040 ), 'GAME.B4' => join( '', map { chr( $_ % 251 ) } 1 .. 4999 ) . "\0" x 5000 );
     write_file( "$dir/$_", $files{ $_ } ) for keys %files;
     my $res = run_tool( cwd => $dir, cmd => [ qw( z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file -b GAME --add-file SCREEN --add-file GAME.B5 --add-file GAME.B4 -o b.dsk ) ] );
     is( $res->{'status'}, 0, 'the disc of a build: made' ) or diag( $res->{'err'} );
