@@ -21,6 +21,11 @@
 # it waits a whole turn of the disc, 0.2 seconds, for almost every sector.
 # The two places are the time that the head takes to go to the next track
 # (doc/CPC-LOADERS.md).
+#
+# It also frees the empty entries of the directory.  z88dk-appmake writes one,
+# all zeros, after each file of 16 blocks (from 15,361 to 16,384 bytes with its
+# header; also of 32, 48...), and CAT shows it as a file with no name and 0K:
+# a free entry is all 0xE5.
 
 use strict;
 use warnings;
@@ -48,6 +53,14 @@ foreach my $t ( 0 .. $tracks * $sides - 1 ) {
     256 + $num * $size == $track_size or die "$file: track $t: unexpected sectors\n";
     my @sectors = sort { ord( substr( $a->[0], 2 ) ) <=> ord( substr( $b->[0], 2 ) ) }
         map { [ substr( $dsk, $pos + 0x18 + 8 * $_, 8 ), substr( $dsk, $pos + 256 + $size * $_, $size ) ] } 0 .. $num - 1;
+    # the directory: 64 entries of 32 bytes in the first four sectors of track 2
+    if ( $t == 2 ) {
+        foreach my $sector ( @sectors[ 0 .. 3 ] ) {
+            foreach my $entry ( 0 .. $size / 32 - 1 ) {
+                substr( $sector->[1], 32 * $entry, 32 ) = "\xE5" x 32 if substr( $sector->[1], 32 * $entry, 32 ) eq "\0" x 32;
+            }
+        }
+    }
     # the first half goes in the even places, the second in the odd ones,
     # from place 2 * $t on
     my $half = int( ( $num + 1 ) / 2 );
