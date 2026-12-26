@@ -76,7 +76,3 @@ void gfx_sprite_set_color( gfx_sprite_t *s, gfx_attr_t color ) {
 }
 
 #endif // BUILD_FEATURE_GFX_BACKEND_SP1
-
-void sprite_free( gfx_sprite_t *s ) __z88dk_fastcall {
-    gfx_sprite_destroy( s );
-}

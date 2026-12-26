@@ -1,0 +1,172 @@
+////////////////////////////////////////////////////////////////////////////////
+//
+// RAGE1 - Retro Adventure Game Engine, release 1
+// (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+//
+// This code is published under a GNU GPL license version 3 or later.  See
+// LICENSE file in the distribution for details.
+//
+////////////////////////////////////////////////////////////////////////////////
+
+// A file of its own: only in the games that call it (ENGINE_LIB_CSRC,
+// Makefile.common)
+
+#include "rage1/platform.h"
+
+#include "rage1/gfx.h"
+
+#include "game_data.h"
+
+#ifdef BUILD_FEATURE_GFX_BACKEND_JSP
+
+// Prints like sp1_PrintString with the flags of GFX_PRINT_CTX_INIT: ctx->row
+// and ctx->col are relative to ctx->clip (never NULL), characters outside the
+// rect are not drawn (no wrap), and the SP1 control codes used by RAGE1 and
+// its games are handled: 13 (carriage return), 16 n (ink), 19 n (bright),
+// 22 r c (AT, relative to the rect).  Other codes < 32 are ignored.
+// On CPC the rect is moved by CPC_SCREEN_POSITION (#347) as gfx_tile_put is,
+// and the colour codes 16 and 19 are read and do nothing: they change
+// ctx->attr, which jsp_tile_put ignores there (#344).
+//
+// Implemented below in asm to keep it small (the 128K JSP build has little
+// room left below 0xC000).  Equivalent C:
+//
+// void gfx_jsp_print_string( gfx_print_ctx_t *ctx, char *str ) {
+//     uint8_t ch;
+//     while ( ( ch = *str++ ) ) {
+//         if ( ch >= 32 ) {
+//             if ( ( ctx->row < ctx->clip->height ) && ( ctx->col < ctx->clip->width ) )
+//                 jsp_tile_put( ctx->clip->row + ctx->row, ctx->clip->col + ctx->col, ctx->attr, ch );
+//             ctx->col++;
+//         } else if ( ch == 13 ) {
+//             ctx->col = 0;
+//             ctx->row++;
+//         } else if ( ch == 16 )
+//             ctx->attr = ( ctx->attr & 0xF8 ) | ( *str++ & 0x07 );
+//         else if ( ch == 19 )
+//             ctx->attr = ( *str++ & 0x01 ) ? ( ctx->attr | BRIGHT ) : ( ctx->attr & ~BRIGHT );
+//         else if ( ch == 22 ) {
+//             ctx->row = *str++;
+//             ctx->col = *str++;
+//         }
+//     }
+// }
+
+#pragma save
+// disable "unreferenced function argument" warning
+#pragma disable_warning 85
+void gfx_jsp_print_string( gfx_print_ctx_t *ctx, char *str ) __naked {
+    __asm
+    push ix
+    ld hl,4
+    add hl,sp
+    ld e,(hl)
+    inc hl
+    ld d,(hl)               ;; de = ctx
+    inc hl
+    ld a,(hl)
+    inc hl
+    ld h,(hl)
+    ld l,a                  ;; hl = str
+    push de
+    pop ix                  ;; ix = ctx: +0 clip, +2 attr, +3 row, +4 col
+gjps_loop:
+    ld a,(hl)
+    inc hl
+    or a
+    jp Z,gjps_done
+    cp 32
+    jr NC,gjps_char
+    cp 13
+    jr Z,gjps_cr
+    cp 16
+    jr Z,gjps_ink
+    cp 19
+    jr Z,gjps_bright
+    cp 22
+    jr NZ,gjps_loop
+    ld a,(hl)               ;; 22: AT row col
+    inc hl
+    ld (ix+3),a
+    ld a,(hl)
+    inc hl
+    ld (ix+4),a
+    jr gjps_loop
+gjps_cr:
+    ld (ix+4),0
+    inc (ix+3)
+    jr gjps_loop
+gjps_ink:
+    ld a,(ix+2)
+    and 0xf8
+    ld c,a
+    ld a,(hl)
+    inc hl
+    and 0x07
+    or c
+    ld (ix+2),a
+    jr gjps_loop
+gjps_bright:
+    ld a,(hl)
+    inc hl
+    res 6,(ix+2)
+    rra
+    jr NC,gjps_loop
+    set 6,(ix+2)
+    jr gjps_loop
+gjps_char:
+    push hl                 ;; save str
+    ld d,a                  ;; d = ch
+    ld b,(ix+3)             ;; b = row
+    ld e,(ix+4)             ;; e = col
+    inc (ix+4)
+    ld l,(ix+0)
+    ld h,(ix+1)             ;; hl = clip: +0 row, +1 col, +2 width, +3 height
+    inc hl
+    inc hl
+    ld a,e
+    cp (hl)
+    jr NC,gjps_noput        ;; col >= width
+    inc hl
+    ld a,b
+    cp (hl)
+    jr NC,gjps_noput        ;; row >= height
+    dec hl
+    dec hl
+    dec hl
+    ld a,b
+    add a,(hl)
+#ifdef GFX_JSP_SCREEN_MOVED
+    add a,GFX_JSP_ROW0
+#endif
+    ld b,a                  ;; b = clip row + row
+    inc hl
+    ld a,e
+    add a,(hl)
+#ifdef GFX_JSP_SCREEN_MOVED
+    add a,GFX_JSP_COL0
+#endif
+    ld e,a                  ;; e = clip col + col
+    ld l,d
+    ld h,0
+    push hl                 ;; tile = ch
+    ld d,(ix+2)
+    push de                 ;; col, attr
+    ld a,b
+    push af
+    inc sp                  ;; row
+    call _jsp_tile_put
+    pop af
+    pop af
+    inc sp
+gjps_noput:
+    pop hl                  ;; restore str
+    jp gjps_loop
+gjps_done:
+    pop ix
+    ret
+    __endasm;
+}
+#pragma restore
+
+#endif // BUILD_FEATURE_GFX_BACKEND_JSP

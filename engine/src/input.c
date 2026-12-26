@@ -21,6 +21,10 @@
 // / JOY1 / JOY2); on ZX controller_read_state() expands it in place
 // (INPUT_RETURN_STATE_READ in rage1/input_zx.h).
 //
+// input_lookup_key(), input_capture_scancode(), input_pause() and
+// input_wait_key() have a file each (input_*.c): only the games that
+// call them have them (#527).
+//
 // The IN3-5 grep-guard explicitly allowlists this file alongside
 // rage1/input_zx.h as a HAL implementation site where legacy z88dk
 // input symbols (in_*, IN_*, udk_s, ...) are permitted to appear.
@@ -31,8 +35,6 @@
 #include "rage1/controller.h"   // CTRL_TYPE_* constants
 
 #if defined( BUILD_FEATURE_INPUT_BACKEND_CPC )
-
-#include <intrinsic.h>        // intrinsic_halt(), for input_pause()
 
 ////////////////////////////////////////////////////////////////////////////////
 //
@@ -56,32 +58,6 @@
 // stays source-compatible across both backends.
 //
 ////////////////////////////////////////////////////////////////////////////////
-
-// ASCII -> cpct_keyID lookup table for input_lookup_key().  Only the
-// characters RAGE1's defaults / menus need are mapped; any other character
-// resolves to keyID 0.  keyID values come from cpctelera
-// keyboard.h (mirrored as CPC_Key_* in rage1/input_cpc.h).
-struct cpc_ascii_keyid_s {
-    uint8_t          ascii;
-    input_scancode_t keyid;
-};
-
-static const struct cpc_ascii_keyid_s cpc_ascii_keyid_table[] = {
-    { 'Q', CPC_Key_Q     },
-    { 'A', CPC_Key_A     },
-    { 'O', CPC_Key_O     },
-    { 'P', CPC_Key_P     },
-    { ' ', CPC_Key_Space },
-    { 'H', CPC_Key_H     },
-    { 'Y', CPC_Key_Y     },
-    { 'N', CPC_Key_N     },
-    { '0', CPC_Key_0     },
-    { 13,  CPC_Key_Return },
-    { 27,  CPC_Key_Esc   },
-};
-
-#define CPC_ASCII_KEYID_TABLE_SIZE \
-    ( sizeof( cpc_ascii_keyid_table ) / sizeof( cpc_ascii_keyid_table[0] ) )
 
 // Read controller state -> packed INPUT_STATE_* bits.
 // CTRL_TYPE_KEYBOARD ORs five cpct_isKeyPressed() calls over `udk`;
@@ -117,89 +93,11 @@ input_state_t input_state_read( uint8_t type, input_udk_t *udk ) {
     return state;
 }
 
-// Walk the freshly-scanned status buffer for the first pressed key and return
-// its cpct_keyID ( line | (mask << 8) ), or 0 if none is pressed.  Used by
-// input_capture_scancode().
-static input_scancode_t cpc_first_pressed_keyid( void ) {
-    uint8_t line;
-    for ( line = 0; line < 10; line++ ) {
-        uint8_t status = cpct_keyboardStatusBuffer[ line ];
-        if ( status != 0xFF ) {
-            // at least one bit is 0 (pressed); find the lowest pressed bit
-            uint8_t mask = 0x01;
-            uint8_t b;
-            for ( b = 0; b < 8; b++ ) {
-                if ( ( status & mask ) == 0 )
-                    return (input_scancode_t) ( line | ( (uint16_t) mask << 8 ) );
-                mask <<= 1;
-            }
-        }
-    }
-    return (input_scancode_t) 0;
-}
-
-// Blocking raw keyboard scan for key-redefine flows: spin until exactly one
-// key is detected, then return its cpct_keyID.  Mirrors the ZX
-// input_capture_scancode() contract (returns the udk-storable scancode).
-input_scancode_t input_capture_scancode( void ) __z88dk_fastcall {
-    input_scancode_t keyid;
-    do {
-        cpct_scanKeyboard();
-        keyid = cpc_first_pressed_keyid();
-    } while ( keyid == 0 );
-    return keyid;
-}
-
-// Wait `ms` milliseconds or until a key is pressed; return the ms left (0 when
-// the time ran out), as z88dk's in_pause() does on ZX (but ms = 0 returns at
-// once here, while in_pause( 0 ) waits for a key).  Timed with the CPC
-// interrupt, not with a CPU loop, so the wait does not depend on the compiled
-// code (#400): the Gate Array interrupts 300 times a second, 10/3 ms apart
-// (engine/src/cpc/rage1_cpc_isr_body.inc), so each halt counts 3 ms and every
-// third one 4 ms (3 interrupts = 10 ms).  The keyboard is scanned once per
-// interrupt.  The first halt ends at the next interrupt, which may be closer
-// than 10/3 ms, so the wait is within 10/3 ms of ms.  The halt needs
-// interrupts enabled: cpct_scanKeyboard_f() ends with EI, so they are.
-uint16_t input_pause( uint16_t ms ) {
-    uint8_t ints = 0;
-    uint8_t step;
-    while ( ms ) {
-        cpct_scanKeyboard_f();
-        if ( cpct_isAnyKeyPressed_f() )
-            break;                      // early-out: a key was pressed
-        intrinsic_halt();               // wait for the next interrupt
-        step = 3;
-        if ( ++ints == 3 ) {
-            ints = 0;
-            step = 4;
-        }
-        ms = ( ms > step ) ? ms - step : 0;
-    }
-    return ms;
-}
-
-// Block until at least one key is pressed.
-void input_wait_key( void ) {
-    do {
-        cpct_scanKeyboard_f();
-    } while ( ! cpct_isAnyKeyPressed_f() );
-}
-
 // Block until no key is pressed.
 void input_wait_nokey( void ) {
     do {
         cpct_scanKeyboard_f();
     } while ( cpct_isAnyKeyPressed_f() );
-}
-
-// ASCII -> backend scancode (cpct_keyID) for udk population / key-redefine.
-// Returns 0 for any unmapped character.
-input_scancode_t input_lookup_key( uint8_t ascii ) {
-    uint8_t i;
-    for ( i = 0; i < CPC_ASCII_KEYID_TABLE_SIZE; i++ )
-        if ( cpc_ascii_keyid_table[ i ].ascii == ascii )
-            return cpc_ascii_keyid_table[ i ].keyid;
-    return (input_scancode_t) 0;
 }
 
 #endif // BUILD_FEATURE_INPUT_BACKEND_CPC

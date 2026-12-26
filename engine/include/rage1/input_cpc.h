@@ -26,7 +26,8 @@
 // Backend split mirrors the documented CPC design (input.md §3.2):
 //   - macros here (preprocessor, no input.c body):
 //       input_scan(), input_test_key(), input_key_pressed()
-//   - real functions in input.c (no native cpctelera macro equivalent):
+//   - real functions in input.c and input_*.c (no native cpctelera macro
+//     equivalent):
 //       input_state_read(), input_capture_scancode(), input_pause(),
 //       input_wait_key(), input_wait_nokey(), input_lookup_key()
 // This differs from the ZX backend, where wait/pause/lookup are thin
@@ -208,7 +209,8 @@ extern uint8_t cpct_isAnyKeyPressed_f( void );
 //
 // input_state_read(), input_capture_scancode(), input_pause(),
 // input_wait_key(), input_wait_nokey() and input_lookup_key()
-// are real functions (prototypes in input.h / below, bodies in input.c) and
+// are real functions (prototypes in input.h / below, bodies in input.c and
+// input_*.c) and
 // are intentionally NOT defined here as macros.
 ////////////////////////////////////////////////////////////////////////////////
 

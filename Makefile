@@ -236,7 +236,7 @@ build-cpc464-ticks:
 	$(MYMAKE) clean
 	$(MYMAKE) PLATFORM=cpc464 config
 	$(MYMAKE) PLATFORM=cpc464 data-cpc464
-	$(MYMAKE) -f Makefile-cpc-flat ticks
+	$(MYMAKE) -f Makefile-cpc-flat -j$(or $(BUILD_JOBS),8) ticks
 
 # T2-7: datagen invocation for CPC464 — uses -p cpc464 instead of -p zx$(ZX_TARGET).
 # Only emits game_data_home.c and features.h; no banked-function machinery.

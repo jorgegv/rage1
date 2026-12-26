@@ -131,7 +131,10 @@ an SP1 game. There is no heap, so the datasets have the whole of the lowmem
 buffer, up to the vector table. JSP's C variables (555 bytes, and 18 for each
 sprite of the game) are at the end of the program, and not with the engine's:
 only JSP uses them, always with bank 0 paged in, and the room below `0xC000` is
-for what must be there with any bank. The diagram (128K, JSP):
+for what must be there with any bank. The code of JSP that the game uses is also
+at the end of the program, and so are, with SP1 too, the engine functions that
+only some games call (`ENGINE_LIB_CSRC` in `Makefile.common`). The diagram (128K,
+JSP):
 
 ```
 0x0000 ┌──────────────────────────────────────────┐

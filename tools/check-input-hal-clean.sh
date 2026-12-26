@@ -70,6 +70,9 @@ done
 #                                        INPUT_RETURN_STATE_READ macro in
 #                                        input_zx.h, which calls the
 #                                        z88dk `in_stick_*` primitives.
+#   - engine/src/input_pause.c         : input_pause(), the CPC body in a
+#                                        file of its own (#527); its
+#                                        comment compares it with in_pause.
 # We also exempt engine/include/rage1/input.h itself: that header is
 # the HAL umbrella and its prose comments necessarily reference the
 # backend symbols (e.g. "ZX: macro that calls in_key_pressed") to
@@ -79,6 +82,7 @@ ALLOWED_REL=(
     "engine/include/rage1/input_zx.h"
     "engine/include/rage1/input_cpc.h"
     "engine/src/input.c"
+    "engine/src/input_pause.c"
 )
 
 is_allowed() {
