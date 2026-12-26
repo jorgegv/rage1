@@ -72,6 +72,14 @@ void init_datasets(void) {
 #if defined( BUILD_FEATURE_PLATFORM_ZX128 ) || defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
     // setup banked dataset; it is always at the same address
     banked_assets = (struct dataset_assets_s *) BANKED_DATASET_BASE_ADDRESS;
+#ifdef SHARED_BTILE_CELLS_DATASET
+    // ZX 128 (Makefile-zx128): the block of BTile cells shared by the
+    // datasets, stored as one more dataset, goes to its address, where it
+    // stays.  Through the dataset buffer: its address may be in bank 0, which
+    // is not there while the bank of the packed one is
+    dataset_activate_force( SHARED_BTILE_CELLS_DATASET );
+    memcpy( (void *) SHARED_BTILE_CELLS_BASE, (void *) BANKED_DATASET_BASE_ADDRESS, SHARED_BTILE_CELLS_SIZE );
+#endif
     // activate dataset; forced, since active_dataset is still 0 from BSS here
     dataset_activate_force( 0 );
 #endif

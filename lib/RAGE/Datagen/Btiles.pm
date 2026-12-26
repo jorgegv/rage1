@@ -95,11 +95,11 @@ sub validate_and_compile_btile {
     }
 }
 
-# the block of BTile cells shared by the datasets (#516), on cpc-banked when
-# its size is not 0 (datagen.pl -S): the cells that more than one dataset (not
+# the block of BTile cells shared by the datasets (#516), on cpc-banked and
+# zx128 when its size is not 0 (datagen.pl -S): the cells that more than one dataset (not
 # home) uses, those of the most datasets first, until the block is full.  They
-# overlap in it as in an arena.  The boot stage copies it to its address,
-# where it stays, and the BTiles of the datasets point to it.  Returns the
+# overlap in it as in an arena.  The boot stage (cpc-banked) or
+# init_datasets() (zx128) copies it to its address, where it stays, and the BTiles of the datasets point to it.  Returns the
 # address of each cell in it (by its bytes, joined with commas), and leaves the
 # block in shared_btile_cells.bin (no file if it is empty)
 sub shared_btile_cells {

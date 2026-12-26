@@ -12,9 +12,9 @@
 #            of the ZX and CPC Makefiles, datagen (lib/RAGE/Config.pm) and
 #            'make mem' (tools/mem-summary-*.sh; the cpc6128 one is run in
 #            T-mem-01), also when 'config' and the reader run in one make
-#   -shared  the block of shared BTile cells of the CPC 6128 (#516), turned on
-#            by a game: 'make data-cpc6128' writes it, and the datasets point
-#            to it
+#   -shared  the block of shared BTile cells of the CPC 6128 (#516) and of the
+#            ZX 128, turned on by a game: 'make data-cpc6128' and 'make data'
+#            write it, and the datasets point to it
 #   -none    a game without the file leaves none, not even the one of the game
 #            configured before it, and the engine's values are read
 #   -error   unknown keys (top level and nested), a value of another kind, an
@@ -143,6 +143,25 @@ config( undef );
         is( -s $block, $on ? 8 : undef, "$name: the block, the cell of BTile Live" );
         like( slurp( "$tmp/build/generated/datasets/dataset_$_.src/main.c" ), $on ? qr/\(uint8_t \*\) 0x0100\b/ : qr/&all_dataset_btile_data\[ 0 \]/,
             "$name: the pointer of dataset $_" ) for 0, 1;
+    }
+}
+
+{
+    my $game = tempdir( 'config03z-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    symlink( "$ROOT/games/default_jsp/$_", "$game/$_" ) or die "symlink $_: $!\n" for qw( game_data game_src );
+    my $block = "$tmp/build/generated/shared_btile_cells.bin";
+    foreach my $on ( 0, 1 ) {
+        my $name = 'T-config-03-shared, zx128: ' . ( $on ? 'turned on by the game' : 'the engine\'s configuration' );
+        write_file( "$game/rage1-config.yml", "memory_map:\n  zx128:\n    shared_btile_cells_base: 0xE440\n    shared_btile_cells_size: 64\n" ) if $on;
+        foreach my $target ( [ 'config', "target_game=$game" ], [ 'data' ] ) {
+            my $r = run_make( @$target, 'PLATFORM=zx128', 'ZX_TARGET=128' );
+            is( $r->{'status'}, 0, "$name: make $target->[0] exits 0" ) or diag( $r->{'err'} );
+        }
+        ok( $on ? -e $block && -s $block <= 64 : !-e $block, "$name: " . ( $on ? 'the block, of 64 bytes at most' : 'no block' ) );
+        my $c = slurp( "$tmp/build/generated/datasets/dataset_0.src/main.c" );
+        my @p = map { hex } $c =~ /\(uint8_t \*\) 0x([0-9a-f]{4})\b/g;
+        is( scalar( grep { $_ < 0xE440 or $_ > 0xE440 + 56 } @p ), 0, "$name: its pointers are to the block" );
+        is( !!@p, !!$on, "$name: dataset 0 " . ( $on ? 'has some' : 'has none' ) );
     }
 }
 

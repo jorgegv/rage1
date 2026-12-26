@@ -43,6 +43,20 @@ CFLAGS			+= -DENGINE_CODE_MEMORY_BANK=$(ZX128_ENGINE_BANK) \
 			   -DBANK_SELECT_PORT=$(ZX128_BANK_PORT) \
 			   -DBANK_SELECT_BASE=$(ZX128_BANK_BASE)
 
+# The block of BTile cells shared by the datasets (doc/SHARED-BTILE-CELLS.md):
+# datagen leaves it in generated/shared_btile_cells.bin (no file: no block), with
+# its addresses in the datasets.  It is stored in a bank as one more dataset,
+# numbered after the last one, and init_datasets() copies it to its address
+SHARED_BTILE_CELLS_BIN	= $(GENERATED_DIR)/shared_btile_cells.bin
+ifneq ($(wildcard $(SHARED_BTILE_CELLS_BIN)),)
+SHARED_BTILE_CELLS_DATASET := $(shell ls $(GENERATED_DIR_DATASETS) | sed -n 's/^dataset_\([0-9]*\)\.src$$/\1/p' | sort -n | awk 'END { print $$1 + 1 }')
+SHARED_DATASET_BIN	= $(GENERATED_DIR_DATASETS)/dataset_$(SHARED_BTILE_CELLS_DATASET).bin
+ZX0_DATASETS		+= $(SHARED_DATASET_BIN:.bin=.zx0)
+CFLAGS			+= -DSHARED_BTILE_CELLS_DATASET=$(SHARED_BTILE_CELLS_DATASET) \
+			   -DSHARED_BTILE_CELLS_BASE=$(SHARED_BTILE_CELLS_BASE_ZX128) \
+			   -DSHARED_BTILE_CELLS_SIZE=$(shell stat -c%s $(SHARED_BTILE_CELLS_BIN))
+endif
+
 .PHONY: datasets codesets taps zx-map-check
 
 build:
@@ -100,10 +114,14 @@ lowmemcheck:
 	./tools/lowmemsym.pl -m main.map --threshold $(ZX128_SWAP_WINDOW) -b "$(BANKED_MAPS)" $(ALL_LOWMEM_SYMBOLS)
 
 ## The main binary must end below the sprite library's data, which are above
-## it (#386)
+## it (#386), with the block of shared BTile cells, if any, between the two
 zx-map-check:
 	echo "Checking the end of the main binary in main.map..."
-	./tools/check-zx-map.pl main.map 128 $(BUILD_GFX_BACKEND) $(ENGINE_DIR)/src/interrupts.c
+	./tools/check-zx-map.pl main.map 128 $(BUILD_GFX_BACKEND) $(ENGINE_DIR)/src/interrupts.c \
+		$(if $(SHARED_BTILE_CELLS_DATASET),$(SHARED_BTILE_CELLS_BASE_ZX128) $(SHARED_BTILE_CELLS_SIZE_ZX128))
+	if [ -e $(SHARED_BTILE_CELLS_BIN) ]; then \
+		size=$$(stat -c%s $(SHARED_BTILE_CELLS_BIN)); base=$$(( $(SHARED_BTILE_CELLS_BASE_ZX128) )); \
+		printf '  shared BTile cells: $$%04X-$$%04X (%d bytes of %d)\n' $$base $$(( base + size - 1 )) $$size $$(( $(SHARED_BTILE_CELLS_SIZE_ZX128) )); fi
 
 ##
 ## Dataset compilation to standalone binaries org'ed at 0x5C00
@@ -121,6 +139,17 @@ dataset_%.bin:
 		echo "** ERROR: $$( basename $@ ) size ($$( stat -c%s $@ ) bytes) is greater than $(DATASET_MAXSIZE) bytes"; \
 		exit 1; \
 	fi
+
+ifneq ($(SHARED_BTILE_CELLS_DATASET),)
+$(SHARED_DATASET_BIN): $(SHARED_BTILE_CELLS_BIN)
+	echo "DATASET $@ is the block of shared BTile cells"
+	if [ $$( stat -c%s $< ) -gt $(DATASET_MAXSIZE) ]; then \
+		echo "** ERROR: the shared BTile cells ($$( stat -c%s $< ) bytes) go through the dataset buffer, which has $(DATASET_MAXSIZE) bytes: lower memory_map.zx128.shared_btile_cells_size"; \
+		exit 1; \
+	fi
+	cp $< $@
+	cp $@ $@.save
+endif
 
 dataset_%.zx0: dataset_%.bin
 	echo "Compressing DATASET $< ..."

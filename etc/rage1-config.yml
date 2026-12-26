@@ -121,6 +121,15 @@ banking:
 ## other keys in this file.
 ##
 memory_map:
+  ## zx128: optional: the BTile cells that more than one dataset uses are
+  ## stored once, in a block of at most shared_btile_cells_size bytes at
+  ## shared_btile_cells_base; 0 bytes: no block.  It goes between the end of
+  ## the program and the data of the sprite library, which start at 0xE840 with
+  ## JSP and at 0xD1ED with SP1 (the build checks both): with JSP, the base is
+  ## 0xE840 less the size.  See doc/SHARED-BTILE-CELLS.md
+  zx128:
+    shared_btile_cells_base:    0xE040
+    shared_btile_cells_size:    0
   ## cpc-flat (cpc464, also 664 and 6128 without banking): map F3 of
   ## doc/MULTIPLATFORM-PLAN.md section 5.1 (#382): map F2 (#367, the default
   ## since then: F1 with the program from 0x0200 instead of 0x1200, 4 KB
