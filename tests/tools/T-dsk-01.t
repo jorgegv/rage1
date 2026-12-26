@@ -8,7 +8,9 @@
 #     one before it, each with its number, its size and its data; the headers are the same; a second run changes nothing;
 #   - a disc made with z88dk-appmake as the build does (SKIP if absent): the
 #     files, read as AMSDOS does (the directory, the blocks of each file, the
-#     sectors by their number), are the same bytes before and after;
+#     sectors by their number), are the same bytes before and after, and the
+#     directory has an entry for each 16 blocks of each file and nothing else:
+#     the empty ones that z88dk-appmake adds, all zeros, are free;
 #   - what is not a disc image, or is one cut at the end, is refused, and
 #     left as it was;
 #   - both CPC Makefiles run it on every disc they make, and remove the disc
@@ -42,15 +44,21 @@ sub tracks {
 sub by_number { return [ map { [ sort { $a->[0] <=> $b->[0] } @$_ ] } tracks( shift ) ]; }
 sub orders { return [ map { join( '', map { $_->[0] & 0x0F } @$_ ) } tracks( shift ) ]; }
 
-# a file of the disc, as AMSDOS reads it: 2 reserved tracks, blocks of 1K,
-# the directory in blocks 0 and 1
+# a block of the disc: 1K, after 2 reserved tracks
+sub block {
+    my ( $dsk, $n ) = @_;
+    my @sectors = map { $_->[2] } map { @$_ } @{ by_number( $dsk ) };
+    return $sectors[ 18 + 2 * $n ] . $sectors[ 19 + 2 * $n ];
+}
+# the directory is in blocks 0 and 1: its 64 entries
+sub directory { my $d = block( $_[0], 0 ) . block( $_[0], 1 ); return map { substr( $d, 32 * $_, 32 ) } 0 .. 63; }
+
+# a file of the disc, as AMSDOS reads it
 sub disc_file {
     my ( $dsk, $name ) = @_;
-    my @sectors = map { $_->[2] } map { @$_ } @{ by_number( $dsk ) };
-    my $block = sub { return $sectors[ 18 + 2 * $_[0] ] . $sectors[ 19 + 2 * $_[0] ]; };
-    my $directory = $block->( 0 ) . $block->( 1 );
+    my $block = sub { return block( $dsk, $_[0] ); };
     my %extent;
-    foreach my $e ( map { substr( $directory, 32 * $_, 32 ) } 0 .. 63 ) {
+    foreach my $e ( directory( $dsk ) ) {
         next unless substr( $e, 0, 12 ) eq "\0" . pack( 'A8 A3', split( /\./, $name ), '' );
         $extent{ ord( substr( $e, 12, 1 ) ) } = substr( join( '', map { $_ ? $block->( $_ ) : '' } unpack( 'x16 C16', $e ) ), 0, 128 * ord( substr( $e, 15, 1 ) ) );
     }
@@ -87,11 +95,13 @@ sub disc_file {
 }
 
 SKIP: {
-    skip( 'z88dk-appmake not on PATH', 8 ) unless grep { -x "$_/z88dk-appmake" } split( /:/, $ENV{'PATH'} // '' );
-    # 16K and a header: two directory entries
-    my %files = ( 'GAME' => 'g' x 124, 'SCREEN' => join( '', map { pack( 'v', $_ * 40503 & 0xFFFF ) } 1 .. 0x2040 ), 'GAME.B4' => join( '', map { chr( $_ % 251 ) } 1 .. 9999 ) );
+    skip( 'z88dk-appmake not on PATH', 13 ) unless grep { -x "$_/z88dk-appmake" } split( /:/, $ENV{'PATH'} // '' );
+    # SCREEN is 16K and a header: two directory entries.  GAME.B5 is 16 blocks,
+    # one entry: z88dk-appmake adds an empty one after it.  GAME and GAME.B4
+    # have runs of zeros, in track 2 and after it: not directory entries
+    my %files = ( 'GAME.B5' => join( '', map { chr( $_ % 249 ) } 1 .. 16149 ), 'GAME' => "\0" x 124, 'SCREEN' => join( '', map { pack( 'v', $_ * 40503 & 0xFFFF ) } 1 .. 0x2040 ), 'GAME.B4' => join( '', map { chr( $_ % 251 ) } 1 .. 4999 ) . "\0" x 5000 );
     write_file( "$dir/$_", $files{ $_ } ) for keys %files;
-    my $res = run_tool( cwd => $dir, cmd => [ qw( z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file -b GAME --add-file SCREEN --add-file GAME.B4 -o b.dsk ) ] );
+    my $res = run_tool( cwd => $dir, cmd => [ qw( z88dk-appmake +cpmdisk -f cpcsystem --container dsk --no-com-file -b GAME --add-file SCREEN --add-file GAME.B5 --add-file GAME.B4 -o b.dsk ) ] );
     is( $res->{'status'}, 0, 'the disc of a build: made' ) or diag( $res->{'err'} );
     my $dsk = slurp( "$dir/b.dsk" );
     $res = interleave( 'b.dsk' );
@@ -102,6 +112,14 @@ SKIP: {
         ok( substr( disc_file( $new, $name ), 0, length( $files{ $name } ) ) eq $files{ $name }, "the disc of a build: $name is whole" );
         ok( disc_file( $new, $name ) eq disc_file( $dsk, $name ), "the disc of a build: and $name as before" );
     }
+    my @used = grep { $_ ne "\xE5" x 32 } directory( $new );
+    is_deeply( [ map { substr( $_, 0, 13 ) } @used ], [ map { pack( 'x A8 A3 C', @$_ ) } [ 'GAME', '', 0 ], [ 'SCREEN', '', 0 ], [ 'SCREEN', '', 1 ], [ 'GAME', 'B5', 0 ], [ 'GAME', 'B4', 0 ] ],
+        'the disc of a build: the directory has the files and nothing else' );
+    is_deeply( \@used, [ grep { $_ ne "\xE5" x 32 && $_ ne "\0" x 32 } directory( $dsk ) ], 'the disc of a build: and their entries as before' );
+    # only the directory changes
+    my ( $before, $after ) = map { join( '', map { $_->[2] } map { @$_ } @{ by_number( $_ ) } ) } $dsk, $new;
+    substr( $_, 18 * 512, 2048 ) = '' for $before, $after;
+    ok( $after eq $before, 'the disc of a build: the rest of the sectors as before' );
 }
 
 {
