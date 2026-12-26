@@ -30,9 +30,11 @@
   full bank, the directory had an entry with no name, which `CAT` showed as 0K.
 - JSP changes to 0.7.0, which has the second pen of the CPC sprites
   (`external/jsp/doc/CPC-MONO-PENS.md`).  It leaves out the code of the sprites
-  without a mask (LOAD1), which RAGE1 does not use: the program is 584 bytes
-  smaller on the ZX and 712 to 790 on the CPC, by the mode.  After moving the
-  `rage1/` submodule, run `git -C rage1 submodule update --init --recursive`.
+  without a mask (LOAD1), which RAGE1 does not use: with `GFX_BACKEND JSP` the
+  program is 584 bytes smaller on the ZX, and on the CPC 712 in `CPC_MODE
+  1_IMASK`, 755 in `1` and 790 in `1_MONO` (the other modes were not measured).
+  After moving the `rage1/` submodule, run
+  `git -C rage1 submodule update --init --recursive`.
 - ZX, games with `GFX_BACKEND JSP`: no heap, since only SP1 takes its sprites
   from it.  On the 128K the datasets can be as big as the whole buffer (9,472
   bytes with the default addresses); on the 48K the program is about 1 KB
