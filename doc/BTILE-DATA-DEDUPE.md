@@ -328,3 +328,77 @@ Steps:
 The new pointer list and the deduplicated byte arena created in the previous
 steps are the final result from the algorithm.
 
+## Update: the greedy
+
+Jigsaw leaves some bytes on the table. In each round it joins every piece at
+most once, and it goes all the way down to overlaps of one byte. A piece whose
+best partner is already taken in that round is joined to another one by a short
+overlap, and the long one that it could have had in the next round is lost.
+
+The problem has a name, the shortest common superstring: given some strings,
+find the shortest one that contains them all. Nobody knows a fast way to get
+the best answer always, but there is a classic greedy that comes very close:
+
+- Take the two pieces with the longest overlap of all, and join them. The
+  result is a piece like the others.
+
+- Repeat until no two pieces overlap. A piece cannot be joined to itself.
+
+- Put the pieces that are left one after another.
+
+It is `btile_deduplicate_arena_greedy()` in `lib/RAGE/BTileUtils.pm`. Our cells
+all have the same length, and that makes it short and fast:
+
+- Once the repeated cells are removed, no cell is inside another. So the
+  overlap of two pieces is the one of the last cell of the first piece and the
+  first cell of the second, and each cell can be joined once on each side.
+
+- It is enough to go once down the lengths, from the cell size minus 1 to 1.
+  For each one, make an index of the cells that are the start of a piece, by
+  their first bytes, and look there for the last bytes of each cell that is the
+  end of a piece. There is no need to compare every pair.
+
+- If several cells have the same overlap, the first of the list wins. Hashes are
+  only used to look up, and never walked, so the same data always gives the
+  same arena.
+
+For example, with cells of 4 bytes:
+
+```
+  abcd  cdef  dxxa  defg
+
+  3 bytes: cdef + defg = cdefg
+  2 bytes: abcd + cdefg = abcdefg
+  1 byte:  dxxa + abcdefg = dxxabcdefg
+```
+
+10 bytes instead of 16. `dxxa` could also follow `abcd`, by the `d`, but that
+place was already taken by a longer overlap.
+
+### How close it is to the best
+
+The limit can be calculated without solving the problem. In any arena each cell
+has at most one next cell and at most one previous cell. So choose for each cell
+a next one, all of them different, so that the sum of the overlaps is the
+largest possible: this is the assignment problem, and it does have a fast exact
+solution. The bytes of all the cells minus that sum is the limit. No arena can be
+shorter. It may not be possible to reach it, because the assignment may close
+cycles (A before B and B before A), which an arena cannot have.
+
+On the cells of the nine datasets of Cesare for the CPC (a game of 56 screens),
+without those of the shared block ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md)),
+in bytes:
+
+| Before (Jigsaw, or Iteration 2 in the datasets where it is better) | Greedy | Limit |
+|---|---|---|
+| 11,423 | 10,400 | 10,387 |
+
+Before, the arenas were 10 % over the limit, and with the greedy they are 0.1 %
+over it. There is nothing left to win by looking for a better order.
+
+### What is used
+
+`btile_deduplicate_arena_best()`, the one that datagen calls, runs Iteration 2,
+Jigsaw and the greedy, and keeps the shortest arena. If two are equal it keeps
+the first one. So an arena is never longer than it was before the greedy was
+added.

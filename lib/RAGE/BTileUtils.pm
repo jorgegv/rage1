@@ -723,6 +723,72 @@ sub btile_deduplicate_arena_jigsaw {
     return ( \@comp_offsets, \@comp_arena );
 }
 
+# Compresses an uncompressed arena into a deduplicated one (Algorithm 6 - Greedy)
+#
+# The classic greedy for the shortest common superstring: join the two pieces
+# with the longest overlap, again and again; at the end, put the pieces that
+# are left one after another.  Hashes are used only to look up, so the result
+# does not depend on their order: ties go to the first cells of the list
+#
+# args:
+#   offsets: listref of offsets into the uncompressed arena (normally multiples of 8)
+#   arena: listref of cell byte data
+#   cs: cell size in bytes (optional, default 8)
+# returns: a 2 element list (offsets, arena)
+#   comp_offsets: listref of offsets into the compressed arena in the same order as the original ones
+#   comp_arena: listref of deduplicated cell byte data
+sub btile_deduplicate_arena_greedy {
+    my ( $offsets, $arena, $cs ) = @_;
+    $cs //= 8;
+
+    # the cells as byte strings, and the different ones
+    my $bytes = pack( 'C*', @$arena );
+    my @sequences = map { substr( $bytes, $_, $cs ) } @$offsets;
+    my %seen;
+    my @cells = grep { not $seen{ $_ }++ } @sequences;
+
+    # a piece is a chain of cells: the next cell of each one and the bytes
+    # they share, the first cell of the piece that ends in each cell, and the
+    # last cell of the piece that starts in each cell
+    my ( @next, @overlap, @has_previous );
+    my @first = ( 0 .. $#cells );
+    my @last = ( 0 .. $#cells );
+
+    # the overlap of two pieces is that of the last cell of one and the first
+    # cell of the other, so it is enough to go down from the longest one
+    foreach my $length ( reverse( 1 .. $cs - 1 ) ) {
+        my %prefix_cells;
+        foreach my $cell ( grep { not $has_previous[ $_ ] } 0 .. $#cells ) {
+            push @{ $prefix_cells{ substr( $cells[ $cell ], 0, $length ) } }, $cell;
+        }
+        foreach my $cell ( grep { not defined( $next[ $_ ] ) } 0 .. $#cells ) {
+            my $candidates = $prefix_cells{ substr( $cells[ $cell ], -$length ) } or next;
+            # the first one that is not the start of this same piece
+            my $index = ( @$candidates and $candidates->[ 0 ] == $first[ $cell ] ) ? 1 : 0;
+            next if $index > $#$candidates;
+            my $next = splice( @$candidates, $index, 1 );
+            $next[ $cell ] = $next;
+            $overlap[ $next ] = $length;
+            $has_previous[ $next ] = 1;
+            $first[ $last[ $next ] ] = $first[ $cell ];
+            $last[ $first[ $cell ] ] = $last[ $next ];
+        }
+    }
+
+    # emit the pieces
+    my $comp_arena = '';
+    my %cell_offset;
+    foreach my $start ( grep { not $has_previous[ $_ ] } 0 .. $#cells ) {
+        for ( my $cell = $start; defined( $cell ); $cell = $next[ $cell ] ) {
+            my $length = $overlap[ $cell ] // 0;
+            $cell_offset{ $cells[ $cell ] } = length( $comp_arena ) - $length;
+            $comp_arena .= substr( $cells[ $cell ], $length );
+        }
+    }
+
+    return ( [ map { $cell_offset{ $_ } } @sequences ], [ unpack( 'C*', $comp_arena ) ] );
+}
+
 # Compresses an uncompressed arena into a deduplicated one (Best algorithm)
 #
 # args:
@@ -749,6 +815,9 @@ sub btile_deduplicate_arena_best {
 
     my ( $algo5_offsets, $algo5_arena ) = btile_deduplicate_arena_jigsaw( $offsets, $arena, $cs );
     push @results, { 'offsets' => $algo5_offsets, 'arena' => $algo5_arena };
+
+    my ( $algo6_offsets, $algo6_arena ) = btile_deduplicate_arena_greedy( $offsets, $arena, $cs );
+    push @results, { 'offsets' => $algo6_offsets, 'arena' => $algo6_arena };
 
     my @sorted = sort { scalar( @{ $a->{'arena'} } ) <=> scalar( @{ $b->{'arena'} } ) } @results;
     return ( $sorted[0]{'offsets'}, $sorted[0]{'arena'} );

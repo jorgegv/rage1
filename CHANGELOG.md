@@ -1,5 +1,16 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- The datasets are smaller in all: datagen overlaps the cells of the BTiles almost as
+  much as is possible (`doc/BTILE-DATA-DEDUPE.md`).  Nothing changes in the
+  game's data or code.  A game of 56 screens gets 1.1 KB of the banks of the ZX
+  128K.
+- CPC 6128: the cells in the block shared by the datasets
+  (`shared_btile_cells_size`) overlap too, so more of them fit in it: 302 of 8
+  bytes, and not 256, in 2,048 bytes in that same game, whose datasets are 0.7 KB
+  smaller, packed.
+
 ## 0.7.1 (2026-12-25)
 
 A game made with RAGE1 0.7.0 needs no change, unless it has its own

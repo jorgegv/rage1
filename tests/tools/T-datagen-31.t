@@ -15,6 +15,9 @@
 #             cells are there; home points only to its own
 #   -mode1    the same in CPC_MODE 1, with cells of 16 bytes
 #   -full     no more cells than fit whole in the size
+#   -overlap  the cells overlap in the block, so more of them fit, and their
+#             addresses are any byte; the one that does not fit is in the
+#             datasets; the same block and pointers for any Perl hash seed
 #   -off      size 0: the output without -S, no block
 #   -one      a game with one dataset: no block, the output without -S
 #   -zx128    a ZX 128 game ignores -S
@@ -27,7 +30,8 @@ use DatagenTest qw( make_game run_datagen edit_file write_file slurp gen_diff );
 use Test::More;
 
 my $BASE = 0x0100;
-# the BTiles: their cells, a hex byte repeated in the 8 lines of each
+# the BTiles: their cells, a hex byte repeated in the 8 lines of each, or the 8
+# bytes of the lines
 my %TILE = ( Common => [ '11', '22' ], Two => [ '33' ], Own0 => [ '44' ], Own1 => [ '55', '11' ], Mix => [ '22', '22', '11' ] );
 my @SCREENS = ( [ 'Main', 0, qw( Common Two Own0 Block ) ], [ 'S1', 1, qw( Common Two Own1 ) ], [ 'S2', 2, qw( Mix Common ) ] );
 
@@ -36,12 +40,12 @@ sub game {
     my $t = make_game();
     edit_file( $t, 'game_config/Game.gdata', 'ZX_TARGET	48', $o{config} // "PLATFORM	cpc6128\n\tCPC_MODE	1_MONO" );
     foreach my $name ( keys %TILE ) {
-        my $line = join( '', map { sprintf( '%08b', hex( $_ ) ) =~ s/0/../gr =~ s/1/##/gr } @{ $TILE{ $name } } );
+        my @lines = map { my $l = $_; join( '', map { sprintf( '%08b', hex( substr( $_ x ( 16 / length( $_ ) ), 2 * $l, 2 ) ) ) =~ s/0/../gr =~ s/1/##/gr } @{ $TILE{ $name } } ) } 0 .. 7;
         my $cols = scalar( @{ $TILE{ $name } } );
         write_file( $t, "btiles/$name.gdata", "BEGIN_BTILE\n\tNAME\t$name\n\tROWS\t1\n\tCOLS\t$cols\n"
-            . "\tPIXELS\t$line\n" x 8 . "\tATTR\tINK_WHITE | PAPER_BLACK\n" x $cols . "END_BTILE\n" );
+            . join( '', map { "\tPIXELS\t$_\n" } @lines ) . "\tATTR\tINK_WHITE | PAPER_BLACK\n" x $cols . "END_BTILE\n" );
     }
-    foreach my $s ( @SCREENS ) {
+    foreach my $s ( @{ $o{screens} // \@SCREENS } ) {
         my ( $name, $dataset, @tiles ) = @$s;
         my $row = 2;
         write_file( $t, "map/$name.gdata", "BEGIN_SCREEN\n\tNAME\t$name\n\tDATASET\t" . ( $o{one} ? 0 : $dataset )
@@ -55,7 +59,7 @@ sub game {
 sub run_game {
     my ( $name, $shared, %o ) = @_;
     my $t = game( %o );
-    my $r = run_datagen( $t, platform => $o{platform} // 'cpc6128', args => [ defined( $shared ) ? ( '-S', $shared ) : () ] );
+    my $r = run_datagen( $t, platform => $o{platform} // 'cpc6128', seed => $o{seed}, args => [ defined( $shared ) ? ( '-S', $shared ) : () ] );
     is( $r->{status}, 0, "$name: datagen exits 0" ) or diag( $r->{err} );
     $r->{tree} = $t;	# keeps the temporary directory
     my $bin = "$r->{gen}/shared_btile_cells.bin";
@@ -115,6 +119,28 @@ foreach my $mode ( '1_MONO', 1 ) {
     is( unpack( 'H*', $r->{block} // '' ), '11' x 8 . '22' x 8, '-full: 23 bytes: two cells' );
     my ( $cells, $own ) = cells( $r, 1, 8 );
     is_deeply( $cells->{Two}, [ '33' x 8 ], '-full: the cell left out is in the dataset' );
+}
+{
+    # five cells of the bytes 1 to 8, 2 to 9, ... 5 to 12, in datasets 0 and
+    # 1: they fit in 12 bytes, and the four first ones in 11
+    my @run = map { my $k = $_; unpack( 'H*', pack( 'C*', $k .. $k + 7 ) ) } 1 .. 5;
+    local $TILE{Run} = [ reverse( @run ) ];
+    my @o = ( screens => [ [ 'Main', 0, 'Run' ], [ 'S1', 1, 'Run' ] ] );
+    foreach my $case ( [ 12, 5, undef ], [ 11, 4, 8 ] ) {
+        my ( $size, $in, $own_size ) = @$case;
+        my $name = "-overlap, $size bytes";
+        my $r = run_game( $name, sprintf( '0x%04X,%d', $BASE, $size ), @o );
+        is( unpack( 'H*', $r->{block} // '' ), unpack( 'H*', pack( 'C*', 1 .. $size ) ), "$name: the block: $in cells" );
+        foreach my $dataset ( 0, 1 ) {
+            my ( $cells, $own, $c ) = cells( $r, $dataset, 8 );
+            is_deeply( $cells->{Run}, [ reverse( @run ) ], "$name: dataset $dataset: the cells of Run" );
+            is( $own, $own_size, "$name: dataset $dataset: only its other cells are stored in it" );
+            is_deeply( [ $c =~ /\(uint8_t \*\) (0x[0-9a-f]{4})/g ], [ map { sprintf( '0x%04x', $BASE + $_ ) } reverse( 0 .. $in - 1 ) ],
+                "$name: dataset $dataset: the addresses in the block" );
+        }
+    }
+    my @gen = map { run_game( "-overlap, hash seed $_", sprintf( '0x%04X,11', $BASE ), @o, seed => $_ ) } 0 .. 3;
+    is( gen_diff( $gen[0]{gen}, $gen[ $_ ]{gen} ), undef, "-overlap: hash seed $_: the output of hash seed 0" ) foreach 1 .. 3;
 }
 {
     my $plain = run_game( '-off, without -S', undef );

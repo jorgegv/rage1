@@ -3,13 +3,14 @@
 # (doc/testing/TEST-PLAN.md §5.2).
 #
 # Properties, checked on btile_deduplicate_arena_best (what datagen uses) and
-# on the two algorithms it picks from (algo2, jigsaw):
+# on the three algorithms it picks from (algo2, jigsaw, greedy):
 #   - one offset per input cell, and for every cell i the 8 bytes of the
 #     arena at off[i] are the cell's original bytes;
-#   - the arena is never larger than the input; for best and algo2 it also
-#     holds at most 8 bytes per distinct cell (a duplicate cell costs
+#   - the arena is never larger than the input; for best, algo2 and greedy it
+#     also holds at most 8 bytes per distinct cell (a duplicate cell costs
 #     nothing; jigsaw alone does not promise that: on 10 identical cells it
-#     keeps a 15-byte arena, and best then picks algo2's 8 bytes);
+#     keeps a 15-byte arena, and best then picks 8 bytes);
+#   - best's arena is the smallest of the three;
 #   - the result is the same for any Perl hash seed (D-02, fixed in #217).
 #
 # Inputs: synthetic cell sets, and the cells of every btile of the two
@@ -20,7 +21,8 @@
 # given (16 bytes per cell read and per distinct cell), on synthetic 16-byte
 # sets and on the fixtures' cells packed as mode 1 cells by RAGE::CPCGfx (as
 # datagen's mode 1 backend packs a 2-colour btile).  The cell size given as 8
-# gives the same result as no cell size (ZX and mode 1 mono).
+# gives the same result as no cell size (ZX and mode 1 mono).  And 32-byte
+# cells (CPC mode 0), on synthetic sets.
 
 use strict;
 use warnings;
@@ -66,6 +68,7 @@ my %algo = (
     best   => \&btile_deduplicate_arena_best,
     algo2  => \&btile_deduplicate_arena_algo2,
     jigsaw => \&btile_deduplicate_arena_jigsaw,
+    greedy => \&btile_deduplicate_arena_greedy,
 );
 
 # checks the properties for one algorithm on one cell set of $cs-byte cells
@@ -92,6 +95,12 @@ sub check_dedupe {
     return scalar( @$comp );
 }
 
+sub check_best {
+    my ( $set, $size ) = @_;
+    my ( $min ) = sort { $a <=> $b } map { $size->{ $_ } } grep { $_ ne 'best' } keys %$size;
+    is( $size->{'best'}, $min, "$set: best is the smallest of the algorithms" );
+}
+
 # synthetic sets
 my %sets;
 $sets{'one-cell'} = [ [ 1 .. 8 ] ];
@@ -105,6 +114,12 @@ $sets{'chain-repeats'} = [ map { [ $_ % 7 .. $_ % 7 + 7 ] } 0 .. 29 ];
 # two-symbol alphabet: many partial overlaps and duplicates (fixed seed)
 srand( 1 );
 $sets{'binary-random'} = [ map { [ map { int( rand( 2 ) ) } 1 .. 8 ] } 1 .. 200 ];
+# four strings of 14 bytes, in three cells each, the second and the third one
+# starting 3 bytes after the one before.  Every cell starts and ends with 1, so
+# any two can be joined by 1 byte.  The most that can be shared is 5 bytes in the two
+# joins of each string, and 1 between strings: 12 * 8 - 8 * 5 - 3 = 53 bytes
+my @strings = map { my $n = 16 * $_; [ 1, $n + 1, $n + 2, 1, $n + 3, $n + 4, 1, 1, $n + 5, $n + 6, 1, $n + 7, $n + 8, 1 ] } 1 .. 4;
+$sets{'strings'} = [ map { my $k = $_ * 3; map { [ @$_[ $k .. $k + 7 ] ] } @strings } 0 .. 2 ];
 srand( 2 );
 $sets{'random'} = [ map { [ map { int( rand( 256 ) ) } 1 .. 8 ] } 1 .. 50 ];
 foreach my $game ( qw( default mapgen ) ) {
@@ -118,6 +133,7 @@ foreach my $set ( sort keys %sets ) {
     foreach my $name ( sort keys %algo ) {
         $size{ $set }{ $name } = check_dedupe( $set, $name, $sets{ $set } );
     }
+    check_best( $set, $size{ $set } );
 }
 
 # exact sizes that follow from the input
@@ -125,6 +141,11 @@ is( $size{'identical'}{'best'}, 8, 'identical: best stores the cell once (8 byte
 is( $size{'no-overlap'}{'best'}, 8 * 16, 'no-overlap: best stores 16 full cells' );
 is( $size{'chain'}{'algo2'}, 27, 'chain: algo2 overlaps each cell by 7 bytes (27 bytes)' );
 is( $size{'chain'}{'best'}, 27, 'chain: best is the 27-byte minimum' );
+
+is( $size{'strings'}{'best'}, 53, 'strings: best is the 53-byte minimum' );
+# from the output, not from the input: greedy's; jigsaw gives 454 and 630
+is( $size{'default'}{'best'}, 448, 'default: best gives 448 bytes' );
+is( $size{'mapgen'}{'best'}, 596, 'mapgen: best gives 596 bytes' );
 
 # the cell size given as 8 is the default: same offsets and arena
 foreach my $game ( qw( default mapgen ) ) {
@@ -166,6 +187,7 @@ foreach my $set ( sort keys %sets16 ) {
     foreach my $name ( sort keys %algo ) {
         $size16{ $set }{ $name } = check_dedupe( "$set/16", $name, $sets16{ $set }, 16 );
     }
+    check_best( "$set/16", $size16{ $set } );
 }
 is( $size16{'identical'}{'best'}, 16, 'identical/16: best stores the cell once (16 bytes)' );
 is( $size16{'no-overlap'}{'best'}, 16 * 16, 'no-overlap/16: best stores 16 full cells' );
@@ -175,6 +197,25 @@ foreach my $game ( qw( default mapgen ) ) {
     cmp_ok( $size16{"$game-mode1"}{'best'}, '<', 16 * scalar( @{ $sets{ $game } } ),
         "$game-mode1/16: best stores fewer bytes than the cells" );
 }
+
+# 32-byte cells (CPC mode 0)
+my %sets32;
+$sets32{'one-cell'} = [ [ 1 .. 32 ] ];
+$sets32{'identical'} = [ map { [ ( 0xf0 ) x 16, ( 0x30 ) x 16 ] } 1 .. 10 ];
+$sets32{'no-overlap'} = [ map { [ 0x80 + $_, ( 1 ) x 30, 0x40 + $_ ] } 0 .. 15 ];
+# as 'strings': three cells every 3 bytes of 38, 29 bytes shared in each join
+@strings = map { my $n = 64 * $_; my @s = map { $n + $_ } 0 .. 37; $s[ $_ ] = 1 foreach 0, 3, 6, 31, 34, 37; [ @s ] } 1 .. 3;
+$sets32{'strings'} = [ map { my $k = $_ * 3; map { [ @$_[ $k .. $k + 31 ] ] } @strings } 0 .. 2 ];
+srand( 5 );
+$sets32{'binary-random'} = [ map { [ map { int( rand( 2 ) ) } 1 .. 32 ] } 1 .. 20 ];
+my %size32;
+foreach my $set ( sort keys %sets32 ) {
+    $size32{ $set }{ $_ } = check_dedupe( "$set/32", $_, $sets32{ $set }, 32 ) foreach sort keys %algo;
+    check_best( "$set/32", $size32{ $set } );
+}
+is( $size32{'identical'}{'best'}, 32, 'identical/32: best stores the cell once (32 bytes)' );
+is( $size32{'no-overlap'}{'best'}, 32 * 16, 'no-overlap/32: best stores 16 full cells' );
+is( $size32{'strings'}{'best'}, 9 * 32 - 6 * 29 - 2, 'strings/32: best is the 112-byte minimum' );
 
 # same result for any hash seed (D-02): best is run in fresh perls with fixed
 # seeds and deterministic key order (PERL_PERTURB_KEYS=2), so the outcome does

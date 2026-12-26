@@ -17,11 +17,12 @@ package RAGE::Datagen::Btiles;
 ## $ctx->{dataset_dependency}, $ctx->{btile_name_to_index},
 ## $ctx->{conditional_build_features}, $ctx->{h_game_data_lines} and the
 ## per-dataset C emit accumulator $ctx->{c_dataset_lines}; the sibling helper is
-## imported (pixels_to_byte from Util), and the two callbacks that stay in
-## datagen.pl — asset_backend() (shared with the Sprite emitter, threaded $ctx)
-## and btile_deduplicate_arena_best() (loaded into main:: by RAGE::BTileUtils,
-## which has no package declaration) — are called as main::asset_backend($ctx)
-## and main::btile_deduplicate_arena_best().  Behaviour (and emitted bytes) is
+## imported (pixels_to_byte from Util), and the callbacks that stay in
+## datagen.pl — asset_backend() (shared with the Sprite emitter, threaded $ctx),
+## btile_deduplicate_arena_best() and btile_deduplicate_arena_greedy() (loaded
+## into main:: by RAGE::BTileUtils, which has no package declaration) — are
+## called as main::asset_backend($ctx), main::btile_deduplicate_arena_best()
+## and main::btile_deduplicate_arena_greedy().  Behaviour (and emitted bytes) is
 ## unchanged.
 ##
 ################################################################################
@@ -96,11 +97,11 @@ sub validate_and_compile_btile {
 
 # the block of BTile cells shared by the datasets (#516), on cpc-banked when
 # its size is not 0 (datagen.pl -S): the cells that more than one dataset (not
-# home) uses, those of the most datasets first, until the block is full.  The
-# boot stage copies it to its address, where it stays, and the BTiles of the
-# datasets point to it.  Returns the address of each cell in it (by its bytes,
-# joined with commas), and leaves the block in shared_btile_cells.bin (no
-# file if it is empty)
+# home) uses, those of the most datasets first, until the block is full.  They
+# overlap in it as in an arena.  The boot stage copies it to its address,
+# where it stays, and the BTiles of the datasets point to it.  Returns the
+# address of each cell in it (by its bytes, joined with commas), and leaves the
+# block in shared_btile_cells.bin (no file if it is empty)
 sub shared_btile_cells {
     my $ctx = shift;
     return {} if not $ctx->{shared_btile_cells_size};
@@ -119,17 +120,30 @@ sub shared_btile_cells {
     my @shared = grep { $datasets{ $_ } > 1 }
         sort { $datasets{ $b } <=> $datasets{ $a } || $uses{ $b } <=> $uses{ $a } || $a cmp $b } keys %datasets;
     my $bpc = main::asset_backend( $ctx )->bytes_per_cell();
-    my $max = int( $ctx->{shared_btile_cells_size} / $bpc );
-    splice( @shared, $max ) if scalar( @shared ) > $max;
+    # the cells of the block are overlapped too: first as many as fit without
+    # that, then one more while the overlapped block is not over the size
+    my $overlap = sub {
+        my @cells = @shared[ 0 .. $_[0] - 1 ];
+        return main::btile_deduplicate_arena_greedy( [ map { $_ * $bpc } 0 .. $#cells ], [ map { split( /,/ ) } @cells ], $bpc );
+    };
+    my $num_cells = int( $ctx->{shared_btile_cells_size} / $bpc );
+    $num_cells = scalar( @shared ) if $num_cells > scalar( @shared );
+    my ( $offsets, $block ) = $overlap->( $num_cells );
+    while ( $num_cells < scalar( @shared ) ) {
+        my ( $new_offsets, $new_block ) = $overlap->( $num_cells + 1 );
+        last if scalar( @$new_block ) > $ctx->{shared_btile_cells_size};
+        ( $offsets, $block ) = ( $new_offsets, $new_block );
+        $num_cells++;
+    }
 
-    if ( @shared ) {
+    if ( $num_cells ) {
         my $file = "$ctx->{build_dir}/generated/shared_btile_cells.bin";
         open( my $bin, '>:raw', $file ) or
             die "Could not write to $file\n";
-        print $bin pack( 'C*', map { split( /,/ ) } @shared );
+        print $bin pack( 'C*', @$block );
         close $bin;
     }
-    $ctx->{shared_btile_cells} = { map { $shared[ $_ ] => $ctx->{shared_btile_cells_base} + $_ * $bpc } 0 .. $#shared };
+    $ctx->{shared_btile_cells} = { map { $shared[ $_ ] => $ctx->{shared_btile_cells_base} + $offsets->[ $_ ] } 0 .. $num_cells - 1 };
     return $ctx->{shared_btile_cells};
 }
 
