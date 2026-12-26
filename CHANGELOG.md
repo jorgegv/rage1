@@ -22,7 +22,7 @@
   motor counts: about 8 seconds less.
 - CPC: the disc has no empty files.  After a file that takes 16 blocks of 1K (or 32, 48...), as a
   full bank, the directory had an entry with no name, which `CAT` showed as 0K.
-- JSP changes to 0.6.0, which has the second pen of the CPC sprites
+- JSP changes to 0.6.1, which has the second pen of the CPC sprites
   (`external/jsp/doc/CPC-MONO-PENS.md`).  After moving the `rage1/` submodule,
   run `git -C rage1 submodule update --init --recursive`.
 
