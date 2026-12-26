@@ -20,7 +20,8 @@
 // write one AY register
 void cpc_ay_write_reg( uint8_t reg, uint8_t value ) __z88dk_callee;
 
-// read one AY register back; called from the 50 Hz ISR tick only, where it
+// read one AY register back (only in a game with SOUND effects and music);
+// called from the 50 Hz ISR tick only, where it
 // cannot interrupt the keyboard scan (which runs with interrupts disabled)
 uint8_t cpc_ay_read_reg( uint8_t reg ) __z88dk_fastcall;
 
