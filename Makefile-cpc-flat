@@ -131,8 +131,8 @@ endif
 #
 # One banked_code/common source is ZX-only and EXCLUDED on cpc-flat:
 #   - audio_zx_beeper.c : ZX beeper (bit_beepfx); the CPC has no beeper backend.
-#       The engine's audio_sfx_beeper_*() calls resolve to AU4's inline CPC
-#       shims in rage1/audio_cpc_ay.h, so no .c body is needed.
+#       The engine's audio_sfx_beeper_*() calls resolve to the macros
+#       in rage1/audio_cpc_ay.h, so no .c body is needed.
 # bullet.c (weapon/bullet logic) IS included: it is fully guarded by
 # #ifdef BUILD_FEATURE_HERO_HAS_WEAPON, so it compiles to an empty TU for
 # no-weapon games (minimal_audio_cpc) and provides bullet_add /

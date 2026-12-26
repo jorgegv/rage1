@@ -270,7 +270,7 @@ INC			= -I$(ENGINE_DIR)/include -I$(GENERATED_DIR)
 # z88dk target ($(ZCC_TARGET), set by the including Makefile-* before this file
 # is -included). The shared C/asm and include path are common to both.
 JSP_DIR			= external/jsp
-# (not jsp_print.c: RAGE1 prints with gfx_jsp_print_string(), gfx_jsp.c, #183)
+# (not jsp_print.c: RAGE1 prints with gfx_jsp_print_string(), #183)
 # JSP_CSRC / JSP_ASMSRC: the JSP library sources for the active platform,
 # linked from $(RAGE1_LIB), below: only the ones the program uses (#527).
 # JSP_CPC_CFLAGS: extra flags the JSP CPC build requires (empty on ZX),

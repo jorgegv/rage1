@@ -21,7 +21,7 @@
 // cpct_isAnyKeyPressed_f + the 10-byte cpct_keyboardStatusBuffer).  The macros
 // below resolve to those symbols; the heavier HAL entry points (state read,
 // scancode capture, pause, key lookup) are real function bodies in
-// engine/src/input.c (BUILD_FEATURE_INPUT_BACKEND_CPC).  See input.md §3.2.
+// engine/src/input.c and input_*.c (BUILD_FEATURE_INPUT_BACKEND_CPC).  See input.md §3.2.
 //
 // Backend split mirrors the documented CPC design (input.md §3.2):
 //   - macros here (preprocessor, no input.c body):
@@ -80,7 +80,8 @@ struct input_udk_s {
 // (exactly one bit), low byte = matrix line (0..9).  Values copied verbatim
 // from cpctelera src/keyboard/keyboard.h (pinned 662fc885) for the keys RAGE1
 // references: the udk default movement keys, the pause key, the Joy0_*/Joy1_*
-// directions/fire, plus the small ASCII<->keyID lookup table set in input.c.
+// directions/fire, plus the small ASCII<->keyID lookup table of
+// input_lookup_key.c.
 // Only the subset RAGE1 needs is reproduced here (full enum stays upstream).
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -239,7 +240,7 @@ extern uint8_t cpct_isAnyKeyPressed_f( void );
 
 // Wait `ms` milliseconds, early-out on keypress, return remaining ms.
 // ZX resolves this to z88dk's in_pause() via a macro; CPC implements a real
-// loop in input.c (cpct_scanKeyboard_f + cpct_isAnyKeyPressed_f, timed by
+// loop in input_pause.c (cpct_scanKeyboard_f + cpct_isAnyKeyPressed_f, timed by
 // halting on the 300 Hz interrupt).
 uint16_t input_pause( uint16_t ms );
 

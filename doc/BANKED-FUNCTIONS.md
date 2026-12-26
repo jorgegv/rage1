@@ -105,7 +105,8 @@ should be taken into account:
   - The supported signatures are `a16` and `a16_a8_r8` (or no signature),
     the ones with a trampoline in `memory.h`; any other signature is
     rejected by `tools/generate_banked_function_defs.pl`, and a new one must
-    be added to `memory.h`, implemented in `engine/src/00lowmem.c` and added to the generator's list
+    be added to `memory.h`, implemented in `engine/src/00lowmem.c` (`a16_a8_r8`'s is in
+    `00lowmem_a16_a8_r8.c`) and added to the generator's list
 
 - The signature of the function to migrate (args plus return value) must
   have an associated `memory_banked_function_call...()` function (see

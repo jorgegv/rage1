@@ -16,11 +16,10 @@
 // keyboard-matrix rows until exactly one key is pressed, then returns the
 // krepress scancode in HL.
 //
-// It is not in the engine objects (they are all linked into every game), so
-// a game that does not use it pays nothing.  A game that calls
-// input_capture_scancode() includes this header from exactly ONE of its
+// It is not in the engine: the game has it, so a game that does not use it
+// pays nothing.  A game that calls input_capture_scancode() includes this header from exactly ONE of its
 // game_src .c files (games/default/game_src/kbd.c).  On CPC the body is in
-// engine/src/input.c and this header adds nothing.
+// engine/src/input_capture_scancode.c and this header adds nothing.
 
 #include <stdint.h>
 
