@@ -146,22 +146,22 @@ codeset, que veremos en el [capítulo 16](TUT160-CODESETS.md).
 ```
     MEMORY AND BANK USAGE REPORT
 
-BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
+BANKS 5,2,0 [Screen + Lowmem]
 
   SECTION       START  END     SIZE
   screen        $4000  $5aff   6912
-  databuf       $5b00  $7af5   8182
-  heap          $7af6  $7fff   1290
+  databuf       $5b00  $7fff   9472
   intstk        $8000  $8183    388
-  startup       $8184  $8566    995
-  data          $8567  $96b5   4430
-  bss           $96b5  $9ad4   1055
-  code          $9ad4  $ccc5  12785
-  smc           $ccc6  $cf7a    692
+  startup       $8184  $8516    915
+  data          $8517  $9690   4473
+  bss           $9690  $983a    426
+  code          $983a  $ca96  12892
+  smc           $ca97  $cd4b    692
+  jspbss        $cd4c  $cfc5    633
   jspdata       $e840  $ffff   6080
 
-  TOTAL                       42811
-  FREE                         6341
+  TOTAL                       42885
+  FREE                         6267
 
 BANK 4 [RAGE1 code/dataset]
 
@@ -177,7 +177,7 @@ BANK 1 [codeset/dataset]
   dataset_0            1948    1118
   dataset_1            2025     873
 
-  Max. allowed dataset size: 8182
+  Max. allowed dataset size: 9472
 
   TOTAL                        1991
   FREE                        14393
@@ -193,17 +193,15 @@ BANK 6 [codeset/dataset]
 
 Compara el programa principal con el build de 48K del mismo juego: su
 sección `data` (los datos inicializados, donde `datagen` pone los datos del
-juego) ocupa aquí 4.430 bytes, y 7.873 bytes en el 48K, donde también
+juego) ocupa aquí 4.473 bytes, y 7.912 bytes en el 48K, donde también
 contiene las pantallas.  En el 128K se han ido al banco 1.
 
 La línea en la que hay que fijarse es `databuf`: el buffer donde se
 descomprimen los datasets, de `0x5B00` hacia arriba, y su tamaño es también
-el `Max. allowed dataset size`.  Encima está el heap, que el motor necesita
-para los sprites de la pantalla: el héroe, sus disparos y los enemigos de
-la pantalla actual.  `datagen` lo dimensiona a partir del mayor número de
-enemigos que tiene alguna pantalla, más el héroe y sus disparos, y el
-buffer se queda con el resto de la memoria por debajo de `0x8000`.  Todos
-los datasets, *sin comprimir*, tienen que caber en el buffer: si alguno no
+el `Max. allowed dataset size`.  Nuestro juego usa JSP, así que el buffer
+tiene toda la memoria por debajo de `0x8000`.  En un juego que usa SP1, la
+parte de arriba es el heap, que SP1 necesita para los sprites de la pantalla,
+y el buffer es más pequeño.  Todos los datasets, *sin comprimir*, tienen que caber en el buffer: si alguno no
 cabe, el build se para con
 
 ```
@@ -232,8 +230,8 @@ Destacan dos cosas:
 
 - Pero cada uno de ellos es mucho más pequeño que el único, y el buffer
   solo tiene que contener uno cada vez.  Esa es la clave: el buffer tiene
-  sitio para 8.182 bytes, así que con pantallas como las nuestras (unos 900
-  bytes cada una) un único dataset se llenaría con unas ocho pantallas.
+  sitio para 9.472 bytes, así que con pantallas como las nuestras (unos 900
+  bytes cada una) un único dataset se llenaría con unas diez pantallas.
   Con datasets, el límite ya no es el buffer sino los bancos, que guardan
   los datasets comprimidos: 16 KB cada uno, en los bancos 1, 3 y 7, y
   después lo que quede libre en los bancos 6 y 4.
