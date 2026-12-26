@@ -1,7 +1,39 @@
 # RAGE1 ChangeLog
 
-## Unreleased
+## 0.7.2 (2026-12-26)
 
+A game made with RAGE1 0.7.1 needs no change, except in these cases, all on the
+ZX (each is explained below):
+
+- it uses `GFX_BACKEND JSP` and calls `malloc()`: it no longer links;
+- 128K: a CODESET calls through a pointer one of the engine functions that are
+  now linked from a library: it must check that the function is below `0xC000`,
+  since the build does not;
+- 128K: a CODESET has JSP code in it: the build stops.
+
+After moving the `rage1/` submodule, run
+`git -C rage1 submodule update --init --recursive`: JSP changes to 0.7.0.  The
+program is smaller, by 1.4 to 1.9 KB in the games measured (#527, first below),
+and more with JSP.  The Docker images are those of 0.7.0.
+
+- The program has only the JSP functions and the optional engine functions that
+  the game calls (#527): they are linked from a library, and not whole as the
+  rest of the engine (`doc/OPTIMIZATIONS.md`, "Optional functions in files of
+  their own").  Nothing changes in the game's data or code.  With the same JSP,
+  in bytes:
+
+  | Game | Platform | Before | Now | Less |
+  |---|---|---|---|---|
+  | `default_jsp` | CPC 6128 | 24,737 | 22,773 | 1,964 |
+  | `minimal_jsp` | ZX 48K | 17,125 | 15,414 | 1,711 |
+  | `minimal_jsp` | CPC 464 | 19,773 | 18,104 | 1,669 |
+  | `minimal_jsp_cpc_mode1` | CPC 464 | 19,870 | 18,362 | 1,508 |
+  | `minimal` (SP1) | ZX 48K | 16,578 | 15,076 | 1,502 |
+  | `default_jsp` | ZX 128K | 20,425 | 18,987 | 1,438 |
+
+  On the ZX 128K these functions are at the end of the program, so in a big game
+  they may be above `0xC000`: a CODESET that calls one through a pointer must
+  check where it is (`doc/CODESET-DESIGN.md`).
 - The datasets are smaller in all: datagen overlaps the cells of the BTiles almost as
   much as is possible (`doc/BTILE-DATA-DEDUPE.md`).  Nothing changes in the
   game's data or code.  A game of 56 screens gets 1.1 KB of the banks of the ZX
