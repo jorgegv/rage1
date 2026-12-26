@@ -31,7 +31,7 @@
 ##   engine_code_memory_bank
 ##     RAM bank that holds the engine's banked-function table and the
 ##     engine banked code. Switched in at `swap_window` whenever the
-##     trampolines in `engine/src/00lowmem.c` are entered. Must NOT
+##     trampolines in `engine/src/00lowmem*.c` are entered. Must NOT
 ##     appear in `codeset_valid_banks` (codesets use a different bank).
 ##   swap_window
 ##     Z80 address at which the bank-switched 16K window appears. For

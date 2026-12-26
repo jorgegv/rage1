@@ -98,6 +98,19 @@ compiled out if it is not needed.  See
 [CONDITIONAL-COMPILATION.md](CONDITIONAL-COMPILATION.md) for details on how
 this is done in RAGE1 code.
 
+### Optional functions in files of their own
+
+The linker takes every object it is given, whole, called or not, but only the
+modules that are needed from a library.  JSP's sources and the engine's in
+`ENGINE_LIB_CSRC` (`Makefile.common`) are linked from a library, so a game has
+only the ones it calls.  A new engine function that some games do not call
+goes in a file of its own, listed there, when no `BUILD_FEATURE_xxx` tells
+those games apart.
+
+These modules are linked after all the objects: in a big ZX 128K program they
+may be above `0xC000`, as JSP's code.  A function that must be there with any
+bank paged in does not go in that list.
+
 ### Use only the memory needed and no more
 
 Optimize memory usage in data structures, specially for the ones that are

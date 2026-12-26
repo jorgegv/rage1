@@ -169,18 +169,6 @@ void btile_draw( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_
 
 #endif // BUILD_FEATURE_ANIMATED_BTILES
 
-void btile_remove( uint8_t row, uint8_t col, struct btile_s *b ) {
-    uint8_t dr, dc, rmax, cmax;
-
-    rmax = b->num_rows;
-    cmax = b->num_cols;
-    for ( dr = 0; dr < rmax; ++dr )
-        for ( dc = 0; dc < cmax; ++dc ) {
-            gfx_tile_put( row + dr, col + dc, GFX_DEFAULT_BG_ATTR, ' ' );
-            SET_TILE_TYPE_AT( row + dr, col + dc, TT_DECORATION );
-        }
-}
-
 // clears tile type array
 void btile_clear_type_all_screen(void) {
     uint16_t i = TILE_TYPE_DATA_SIZE;

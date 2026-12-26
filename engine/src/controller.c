@@ -48,7 +48,3 @@ uint8_t controller_read_state(void) {
 uint8_t controller_pause_key_pressed(void) {
    return input_key_pressed( INPUT_SCANCODE_PAUSE );
 }
-
-void controller_reset_all(void) {
-   game_state.controller.type = CTRL_TYPE_UNDEFINED;
-}

@@ -65,7 +65,7 @@ typedef struct input_udk_s input_udk_t;
 
 ////////////////////////////////////////////////////////////////////////////////
 //
-// HAL prototypes (the bodies live in engine/src/input.c; on ZX the
+// HAL prototypes (the bodies live in engine/src/input.c and input_*.c; on ZX the
 // macros defined in rage1/input_zx.h below replace most of them with
 // thin wrappers over z88dk's <input.h> entry points, so the prototypes
 // here describe the cross-platform contract; on ZX `input_state_read`
@@ -120,7 +120,7 @@ input_scancode_t input_lookup_key( uint8_t ascii );
 // Used by per-game key-redefine ("Redefine keys") menu flows. On ZX
 // the body is in rage1/input_capture_scancode.h, which the game includes
 // from one of its sources (it scans the keyboard matrix directly); on CPC
-// it is in engine/src/input.c. Unlike
+// it is in engine/src/input_capture_scancode.c. Unlike
 // input_lookup_key() (ASCII -> scancode), this reads the physical
 // keyboard and blocks until a key is detected.
 input_scancode_t input_capture_scancode( void ) __z88dk_fastcall;

@@ -34,7 +34,7 @@ are used by `gfx_init` on CPC again from task 2.2.
 
 **Note on `cpct_keyboard.asm` (IN6):** faithful translations (no behavioural
 change) of cpctelera's keyboard primitives. They back the real CPC input HAL
-bodies in `engine/src/input.c` and the `input_*` macros in
+bodies in `engine/src/input*.c` and the `input_*` macros in
 `rage1/input_cpc.h` (Phase IN6). `cpct_isKeyPressed` keeps the
 `__z88dk_fastcall` ABI (keyID in HL: high byte = bit mask, low byte = matrix
 line); the scan routines self-manage DI/EI, so they are safe to call from the

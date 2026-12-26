@@ -8,7 +8,7 @@
 ;;   src/keyboard/cpct_isAnyKeyPressed_f.s -> "any key down?" (unrolled)
 ;;   src/keyboard/keyboard.s               -> 10-byte cpct_keyboardStatusBuffer
 ;;
-;; These back the real CPC input HAL bodies in engine/src/input.c
+;; These back the real CPC input HAL bodies in engine/src/input*.c
 ;; (BUILD_FEATURE_INPUT_BACKEND_CPC) and the macros in rage1/input_cpc.h.
 ;;
 ;; cpctelera is LGPL-3.0 (c) ronaldo / Fremos / Cheesetea / ByteRealms

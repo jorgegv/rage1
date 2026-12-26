@@ -169,17 +169,18 @@ SUB_TAPS		=
 # placement of the engine state shared with the IM 1 handler and of the
 # handler (engine/src/cpc-banked/*.asm, in code_crt_common) instead of
 # cpc-flat's (00asmdata.asm is ZX-only, engine/src/cpc/asmdata_cpc.c
-# compiles to nothing here, rage1_cpc_isr_flat.asm is left out), JSP
-# ($(JSP_CSRC), $(JSP_ASMSRC)), the game's sources and the generated ones
-CPC_BANKED_ENGINE_CSRC	= $(filter-out %/audio_cpc_ay_arkos2.c %/audio_cpc_ay_sfx.c %/audio_cpc_psg.c,$(wildcard $(ENGINE_DIR)/src/*.c)) \
+# compiles to nothing here, rage1_cpc_isr_flat.asm is left out), the game's
+# sources and the generated ones; and, from $(RAGE1_LIB), JSP and the engine's
+# ENGINE_LIB_CSRC, only what the program uses (#527, Makefile.common)
+CPC_BANKED_ENGINE_CSRC	= $(filter-out %/audio_cpc_ay_arkos2.c %/audio_cpc_ay_sfx.c %/audio_cpc_psg.c $(ENGINE_LIB_CSRC),$(wildcard $(ENGINE_DIR)/src/*.c)) \
 			  $(wildcard $(ENGINE_DIR)/src/cpc/*.c)
 CPC_BANKED_ENGINE_ASMSRC = $(filter-out %/00asmdata.asm,$(wildcard $(ENGINE_DIR)/src/*.asm)) \
 			  $(filter-out %/rage1_cpc_isr_flat.asm,$(wildcard $(ENGINE_DIR)/src/cpc/*.asm)) \
 			  $(wildcard $(ENGINE_DIR)/src/cpc-banked/*.asm)
 
-CSRC			= $(CPC_BANKED_ENGINE_CSRC) $(JSP_CSRC) \
+CSRC			= $(CPC_BANKED_ENGINE_CSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
-ASMSRC			= $(CPC_BANKED_ENGINE_ASMSRC) $(JSP_ASMSRC) \
+ASMSRC			= $(CPC_BANKED_ENGINE_ASMSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 CPC_SRC			= $(CSRC) $(ASMSRC)
@@ -264,7 +265,7 @@ build:
 	$(MYMAKE) codesets
 	$(MYMAKE) banked_code
 	$(MYMAKE) banks
-	$(MYMAKE) main
+	$(MYMAKE) -j$(or $(BUILD_JOBS),8) main
 	$(MYMAKE) section-check-cpc
 	$(MYMAKE) boot
 	$(MYMAKE) loadscreen
@@ -373,10 +374,10 @@ $(SDCC_IX_LIB):
 ##
 main: $(MAIN_BIN) $(MAIN_ZX0)
 
-$(MAIN_BIN): $(CPC_SRC) $(SDCC_IX_DEP)
+$(MAIN_BIN): $(CPC_SRC) $(SDCC_IX_DEP) $(RAGE1_LIB)
 	echo "Linking the program (org $(MM_CRT_ORG_CODE), map S)..."
 	$(STAGE_MMAP); \
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(CRT_CLASSIC_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(CPC_CRT0) -m -o $(MAIN_BIN) $(CPC_SRC)
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(CRT_CLASSIC_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(CPC_CRT0) -m -o $(MAIN_BIN) $(CPC_SRC) $(RAGE1_LIB_LDFLAGS)
 
 $(MAIN_ZX0): $(MAIN_BIN)
 	$(ZX0) -f $< $@.tmp >/dev/null 2>&1

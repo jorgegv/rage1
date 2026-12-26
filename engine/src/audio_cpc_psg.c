@@ -76,7 +76,9 @@ __asm
 __endasm;
 }
 
-// cpc_ay_read_reg( reg ): read one AY register back (L = reg, fastcall; the
+#if defined( BUILD_FEATURE_AUDIO_SFX_BACKEND_CPC_SOUND ) && defined( BUILD_FEATURE_AUDIO_MUSIC_BACKEND_CPC_AY )
+// cpc_ay_read_reg( reg ), only for the SOUND effects of a game with music
+// (audio_cpc_ay_sfx.c): read one AY register back (L = reg, fastcall; the
 // value is returned in L). Port A is switched to input for the read and back
 // to output after it, as the keyboard scan does (engine/src/cpc/cpct_keyboard.asm);
 // writing the PPI control register clears port C, i.e. PSG inactive.
@@ -101,5 +103,6 @@ __asm
     ret
 __endasm;
 }
+#endif
 
 #endif

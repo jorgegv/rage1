@@ -72,8 +72,21 @@ BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),$(if $(filter +cpc,$(ZCC_TARGET))
 # Main sources and objs (the ZX list: the CPC Makefiles reassign CSRC/ASMSRC
 # from their own wildcards).  CPC-only engine sources hold no ZX code and
 # are left out, so ZX neither compiles them nor warns about them.
-ENGINE_CPC_ONLY_CSRC	= $(ENGINE_DIR)/src/audio_cpc_ay.c $(ENGINE_DIR)/src/audio_cpc_ay_arkos2.c
-CSRC 			= $(filter-out $(ENGINE_CPC_ONLY_CSRC),$(wildcard $(ENGINE_DIR)/src/*.c)) $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
+ENGINE_CPC_ONLY_CSRC	= $(ENGINE_DIR)/src/audio_cpc_ay.c $(ENGINE_DIR)/src/audio_cpc_ay_arkos2.c $(ENGINE_LIB_CPC_CSRC)
+
+# The engine sources that a game may not use (#527): they are not linked as
+# the others, but from $(RAGE1_LIB), with JSP's, so that a program has only the
+# ones it calls (the linker takes every object it is given, but only the
+# modules that are needed from a library).  They come after all the objects:
+# in a big ZX 128K program they may be above 0xC000.  So a function that must be
+# below it does not go here: the trampoline 00lowmem_a16_a8_r8.c, which the
+# engine calls for animated BTiles, goes here only in the games without them
+ENGINE_LIB_CPC_CSRC	= $(addprefix $(ENGINE_DIR)/src/,input_capture_scancode.c input_lookup_key.c input_pause.c input_wait_key.c)
+ENGINE_LIB_CSRC		:= $(addprefix $(ENGINE_DIR)/src/,btile_remove.c controller_reset_all.c debug.c gfx_jsp_invalidate.c \
+			   gfx_jsp_print_string.c hotzone.c sprite_free.c util.c) \
+			   $(if $(shell grep -sw BUILD_FEATURE_ANIMATED_BTILES $(GENERATED_DIR)/features.h),,$(ENGINE_DIR)/src/00lowmem_a16_a8_r8.c) \
+			   $(if $(filter +cpc,$(ZCC_TARGET)),$(ENGINE_LIB_CPC_CSRC))
+CSRC 			= $(filter-out $(ENGINE_CPC_ONLY_CSRC) $(ENGINE_LIB_CSRC),$(wildcard $(ENGINE_DIR)/src/*.c)) $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
 ASMSRC			= $(wildcard $(ENGINE_DIR)/src/*.asm) $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 SRC			= $(CSRC) $(ASMSRC)
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
@@ -257,10 +270,9 @@ INC			= -I$(ENGINE_DIR)/include -I$(GENERATED_DIR)
 # z88dk target ($(ZCC_TARGET), set by the including Makefile-* before this file
 # is -included). The shared C/asm and include path are common to both.
 JSP_DIR			= external/jsp
-# (not jsp_print.c: RAGE1 prints with gfx_jsp_print_string(), gfx_jsp.c, #183)
+# (not jsp_print.c: RAGE1 prints with gfx_jsp_print_string(), #183)
 # JSP_CSRC / JSP_ASMSRC: the JSP library sources for the active platform,
-# exposed as variables so a Makefile that REASSIGNS CSRC/ASMSRC (e.g.
-# Makefile-cpc-flat's full-engine link set) can pull them back in.
+# linked from $(RAGE1_LIB), below: only the ones the program uses (#527).
 # JSP_CPC_CFLAGS: extra flags the JSP CPC build requires (empty on ZX),
 # appended to CFLAGS by the CPC Makefile. The JSP mode flag is the game's
 # CPC_MODE (#342), from the CPC_MODE_<mode> feature datagen writes in
@@ -306,10 +318,20 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
     else
         JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/zx/*.asm)
     endif
-    CSRC		+= $(JSP_CSRC)
-    ASMSRC		+= $(JSP_ASMSRC)
     INC			+= -I$(JSP_DIR)/include
 endif
+
+# The library of the sources that are linked only if they are used: the
+# engine's ENGINE_LIB_CSRC, and JSP's (its doc/ENGINE.md, "LOAD1 SPRITES AND
+# LINKING AS A LIBRARY").  RAGE1_LIB_LDFLAGS links it
+RAGE1_LIB_OBJS		= $(ENGINE_LIB_CSRC:.c=.o) $(JSP_CSRC:.c=.o) $(JSP_ASMSRC:.asm=.o)
+RAGE1_LIB		= $(GENERATED_DIR)/rage1.lib
+RAGE1_LIB_LDFLAGS	= -L$(abspath $(GENERATED_DIR)) -lrage1
+
+$(RAGE1_LIB): $(RAGE1_LIB_OBJS)
+	echo "Building $@..."
+	rm -f $@
+	z88dk-z80asm -mz80 -x$@ $^
 
 # jsp-check (#308), the first step of 'build' (Makefile-zx48, Makefile-zx128): a
 # JSP build needs the JSP that this RAGE1 commit records.  In a git checkout

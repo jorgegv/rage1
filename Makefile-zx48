@@ -111,10 +111,10 @@ $(MAIN_TAP): $(MAIN_BIN)
 	echo "Creating TAP $@..."
 	$(APPMAKE) --noloader --noheader --org 0x5F00 -b $<
 
-$(MAIN_BIN): $(OBJS)
+$(MAIN_BIN): $(OBJS) $(RAGE1_LIB)
 	echo "Bulding $(MAIN_BIN)...."
 	$(STAGE_MMAP); \
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) $(OBJS) -startup=31 -o $(MAIN_BIN)
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) $(OBJS) $(RAGE1_LIB_LDFLAGS) -startup=31 -o $(MAIN_BIN)
 
 ## Run options
 

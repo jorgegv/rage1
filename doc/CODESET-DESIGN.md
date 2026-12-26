@@ -109,7 +109,11 @@ Each `codeset_N.bin` and `banked_code.bin` is linked on its own (`zcc
 - **Home functions reached through a pointer.**  A CODESET that calls a
   home function through a function pointer (e.g. one found through its
   assets) runs it with the CODESET bank still paged in: the function, and
-  everything it calls or touches, must be below 0xC000.  The home engine
+  everything it calls or touches, must be below 0xC000.  `lowmemcheck` checks
+  the engine's functions, but not those in `ENGINE_LIB_CSRC`
+  (`Makefile.common`: `hotzone_is_inside()`, `controller_reset_all()`...), which
+  are linked at the end of the program: see where they are in `main.map`.  The
+  home engine
   wrappers over the sprite library (`btile_draw()`, the sprite and gfx
   functions) always end in SP1 or JSP code or data above 0xC000, so they
   must never be called that way.  The build cannot check calls through

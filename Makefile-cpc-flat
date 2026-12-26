@@ -131,22 +131,23 @@ endif
 #
 # One banked_code/common source is ZX-only and EXCLUDED on cpc-flat:
 #   - audio_zx_beeper.c : ZX beeper (bit_beepfx); the CPC has no beeper backend.
-#       The engine's audio_sfx_beeper_*() calls resolve to AU4's inline CPC
-#       shims in rage1/audio_cpc_ay.h, so no .c body is needed.
+#       The engine's audio_sfx_beeper_*() calls resolve to the macros
+#       in rage1/audio_cpc_ay.h, so no .c body is needed.
 # bullet.c (weapon/bullet logic) IS included: it is fully guarded by
 # #ifdef BUILD_FEATURE_HERO_HAS_WEAPON, so it compiles to an empty TU for
 # no-weapon games (minimal_audio_cpc) and provides bullet_add /
 # bullet_animate_and_move_all for games with a weapon (minimal_cpc clone of
 # minimal_jsp — R9).
 # (cpc6128 / cpc-banked relocates these into real banks — Phase T3/B6.)
-# engine/src/*.c, MINUS nothing (the ZX-only bodies self-#ifdef out under +cpc).
+# engine/src/*.c, MINUS $(ENGINE_LIB_CSRC), below (the ZX-only bodies
+# self-#ifdef out under +cpc).
 # engine/src/*.asm MINUS 00asmdata.asm: that file hand-places the timekeeping /
 # asset / interrupt globals in the ZX-only `code_crt_common` low-memory section,
 # which the +cpc CRT does not map (the linker would silently drop it at $0000,
 # colliding with the CPC restart + 0x0038 IM1 vectors).  On cpc-flat those
 # globals have no low-memory constraint and are defined as plain C BSS in
 # engine/src/cpc/asmdata_cpc.c instead (pulled in via engine/src/cpc/*.c below).
-CPC_ENGINE_FULL_CSRC	= $(wildcard $(ENGINE_DIR)/src/*.c) \
+CPC_ENGINE_FULL_CSRC	= $(filter-out $(ENGINE_LIB_CSRC),$(wildcard $(ENGINE_DIR)/src/*.c)) \
 			  $(wildcard $(ENGINE_DIR)/src/cpc/*.c)
 CPC_ENGINE_FULL_ASMSRC	= $(filter-out %/00asmdata.asm, \
 			    $(wildcard $(ENGINE_DIR)/src/*.asm))
@@ -158,16 +159,15 @@ CPC_BANKED_COMMON_ASMSRC = $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm)
 # on the CPC
 CPC_AUDIO_CSRC		= $(BANKED_CODE_DIR_AUDIO)/audio_zx_ay_vortex2.c
 
-# CSRC/ASMSRC are REASSIGNED (=) here, which drops the JSP library sources that
-# Makefile.common added to CSRC/ASMSRC for GFX_BACKEND=jsp — so pull them back
-# in via $(JSP_CSRC)/$(JSP_ASMSRC) (empty unless the backend is jsp). With the
+# JSP and the engine's ENGINE_LIB_CSRC are not here: they are linked from
+# $(RAGE1_LIB), only what the program uses (#527, Makefile.common). With the
 # jsp backend the active gfx body is gfx_jsp.c (gfx_sp1.c compiles to an empty
 # TU); the engine/src/cpc/*.asm HW-I/O primitives (mode/palette/keyboard) are
 # still linked via $(CPC_ENGINE_GFX_ASMSRC). README §5.13 / cpc-renderer R6.
-CSRC			= $(CPC_ENGINE_FULL_CSRC) $(CPC_BANKED_COMMON_CSRC) $(CPC_AUDIO_CSRC) $(JSP_CSRC) \
+CSRC			= $(CPC_ENGINE_FULL_CSRC) $(CPC_BANKED_COMMON_CSRC) $(CPC_AUDIO_CSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
 ASMSRC			= $(CPC_ENGINE_FULL_ASMSRC) $(CPC_BANKED_COMMON_ASMSRC) \
-			  $(CPC_ENGINE_GFX_ASMSRC) $(JSP_ASMSRC) \
+			  $(CPC_ENGINE_GFX_ASMSRC) \
 			  $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
 CPC_EXTRA_INC		= -I$(GAME_SRC_DIR)
 
@@ -219,7 +219,7 @@ build:
 	$(MYMAKE) subs
 	$(MYMAKE) loader
 	$(MYMAKE) asmloader
-	$(MYMAKE) dsk
+	$(MYMAKE) -j$(or $(BUILD_JOBS),8) dsk
 	$(MYMAKE) cpc
 	$(MYMAKE) cdt
 	$(MYMAKE) sub-dsk
@@ -290,10 +290,10 @@ dsk: $(DSK_FILE)
 # CPC's own discs (in the three places here that make one), so that AMSDOS
 # does not lose a turn of the disc in each one.  If it fails there is no
 # disc: the next make would take it as done
-$(DSK_FILE): $(CPC_SRC) $(SDCC_IX_DEP)
+$(DSK_FILE): $(CPC_SRC) $(SDCC_IX_DEP) $(RAGE1_LIB)
 	echo "Building + packaging $(DSK_FILE) (cpc-flat disc image)..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) -pragma-define:__crt_org_bss=-1 \
-		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC)
+		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC) $(RAGE1_LIB_LDFLAGS)
 	./tools/dsk-interleave.pl $(DSK_FILE) || { rm -f $(DSK_FILE); exit 1; }
 	cp $(CPC_NAME) $(MAIN_BIN)
 	cp $(CPC_NAME).map main.map
@@ -317,9 +317,9 @@ main: $(DSK_FILE)
 TICKS_CRT0		= tests/lib/cpc/ticks_crt0.asm
 TICKS_CFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-pragma-define:TICKS_CRT_CLASSIC_ASM=1)
 
-ticks: $(CPC_SRC) $(SDCC_IX_DEP)
+ticks: $(CPC_SRC) $(SDCC_IX_DEP) $(RAGE1_LIB)
 	echo "Linking ticks.bin (cpc-flat, z88dk-ticks startup)..."
-	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(TICKS_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC)
+	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(TICKS_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC) $(RAGE1_LIB_LDFLAGS)
 
 ##
 ## ASM loader (T2-4/T2-5): loadertool.pl emits asmloader.asm from the

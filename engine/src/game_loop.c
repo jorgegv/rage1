@@ -173,14 +173,6 @@ void animate_btiles( void ) {
 }
 #endif
 
-void show_heartbeat(void) {
-    if ( current_time.frame & 0x08 ) {
-        gfx_tile_put(GAME_AREA_BOTTOM, GAME_AREA_RIGHT, GFX_DEFAULT_BG_ATTR, ' ');
-    } else {
-        gfx_tile_put(GAME_AREA_BOTTOM, GAME_AREA_RIGHT, GFX_ATTR(GFX_YELLOW, GFX_GREEN, 0, 0), ' ');
-    }
-}
-
 // this one is not needed, this task is run from the ISR
 // void run_music_tasks( void ) {
 //    RUN_ONLY_ONCE_PER_FRAME;
@@ -323,9 +315,6 @@ void run_main_game_loop(void) {
       if ( current_time.frame == loop_frame )
          intrinsic_halt();
 #endif
-
-      // test light just to be sure we did not hang
-//      show_heartbeat();
    }
 
    // end of main game loop
