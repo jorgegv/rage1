@@ -17,6 +17,11 @@
 #   48-sp1-over.map default forced to 48K (make build48, with #107): its end
 #                   is past the IV table and into SP1's data
 # The other cases change the end, or remove symbols, of these maps.
+#
+# On 128K the check also gets the address and the size of the block of BTile
+# cells shared by the datasets, if the game has one (doc/SHARED-BTILE-CELLS.md):
+# the program must end at or below it, and the block at or below the sprite
+# library's data.
 
 use strict;
 use warnings;
@@ -35,7 +40,8 @@ sub check {
     my ( $map, @args ) = @_;
     my $file = "$tmp/main-" . $n++ . ".map";
     write_file( $file, $map );
-    my $r = run_tool( cwd => $tmp, cmd => [ $^X, "$ROOT/tools/check-zx-map.pl", $file, @args, "$ROOT/engine/src/interrupts.c" ] );
+    my ( $target, $backend, @cells ) = @args;
+    my $r = run_tool( cwd => $tmp, cmd => [ $^X, "$ROOT/tools/check-zx-map.pl", $file, $target, $backend, "$ROOT/engine/src/interrupts.c", @cells ] );
     return ( $r->{'status'}, $r->{'out'} . $r->{'err'} );
 }
 
@@ -79,6 +85,22 @@ for my $c ( [ '48-sp1', 48, 'sp1', 0xD000, 'the IM 2 vector table' ],
     ( $st, $out ) = check( set_end( $map{ $name }, $at + 1 ), $target, $backend );
     ok( $st != 0 && $out =~ /^  ERROR: the main binary ends at \$[0-9A-F]{4}, 1 bytes into $what at $hex: reduce the program size$/m,
         "T-make-05-$name-over: one byte past $what fails" ) or diag( $out );
+}
+
+# 128K: the block of shared BTile cells, between the program and the data
+for my $c ( [ '128-sp1', 'sp1', 0xD1ED, 'SP1 data' ], [ '128-jsp', 'jsp', 0xE840, 'JSP data' ] ) {
+    my ( $name, $backend, $data, $what ) = @$c;
+    my $base = $data - 512;
+    my ( $hex, $hdata ) = map { sprintf( '\$%04X', $_ ) } $base, $data;
+    ( $st, $out ) = check( set_end( $map{ $name }, $base ), 128, $backend, sprintf( '0x%04X', $base ), 512 );
+    ok( $st == 0 && $out =~ /^  OK: the main binary ends at $hex, 0 bytes free below the shared BTile cells at $hex$/m,
+        "T-make-05-$name-cells: the program up to the block, and the block up to $what: passes" ) or diag( $out );
+    ( $st, $out ) = check( set_end( $map{ $name }, $base + 1 ), 128, $backend, $base, 512 );
+    ok( $st != 0 && $out =~ /^  ERROR: the main binary ends at \$[0-9A-F]{4}, 1 bytes into the shared BTile cells at $hex: reduce the program size$/m,
+        "T-make-05-$name-cells-over: the program one byte into the block fails" ) or diag( $out );
+    ( $st, $out ) = check( set_end( $map{ $name }, $base ), 128, $backend, $base, 513 );
+    ok( $st != 0 && $out =~ /^  ERROR: the shared BTile cells, 513 bytes at $hex, end 1 bytes into $what at $hdata: /m,
+        "T-make-05-$name-cells-data: the block one byte into $what fails" ) or diag( $out );
 }
 
 # 48K SP1: the stack, CRT_STACK_SIZE bytes below REGISTER_SP, is a limit too
