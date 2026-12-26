@@ -97,7 +97,7 @@ Authoritative reference: `etc/rage1-config.yml` (numeric) and `doc/MEMORY-MAP.md
 128K mode (SP1 path, default):
 - `0x0000–0x3FFF` ROM
 - `0x4000–0x5AFF` SCREEN$
-- `0x5B00–0x7FFF` low-memory buffer (dataset swap area) + heap
+- `0x5B00–0x7FFF` low-memory buffer (dataset swap area) + heap (SP1 only)
 - `0x8000` IV table; `0x8181` ISR vector; code starts at `0x8184`
 - `0xC000–0xFFFF` bank-switched window (datasets and codesets paged here)
 - SP1 library data lives near the top end of resident memory

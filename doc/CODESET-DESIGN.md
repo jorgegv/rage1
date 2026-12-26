@@ -91,15 +91,20 @@ Each `codeset_N.bin` and `banked_code.bin` is linked on its own (`zcc
     state.  Changes made from home code are not seen from the bank, nor
     the other way round (e.g. `_GLOBAL_ZX_PORT_FE`, the border colour that
     the beeper fx routine uses, has a copy in `banked_code.bin`; `rand()`'s
-    seed and the heap would too).  The build does not check this.
+    seed would too).  The build does not check this.  `malloc()` does not
+    link there: the heap's address, `_malloc_heap`, is home data.
 
 - **JSP cannot be called from a CODESET or banked code.**  RAGE1 compiles
   the JSP sources (`external/jsp/lib`) into `main.bin` only, so a `jsp_*`
   call from a bank stops the build with an undefined symbol, as home
-  functions do.  JSP's data block (`external/jsp/README.md`) is at
+  functions do.  If a CODESET brings its own copy of JSP's sources, the call
+  links, but it works on whatever that bank has where JSP's data are.
+  `lowmemcheck` fails then too: no map of a bank may have a symbol that
+  begins with `jsp_`.  JSP's data block (`external/jsp/README.md`) is at
   0xE840-0xFFFF in bank 0 by default (`JSPDATA_SLOT3`); built with
   `-DJSPDATA_SLOT2` it would be at 0xA840-0xBFFF instead.  RAGE1 builds
-  JSP with the default, so its data are above 0xC000 too.
+  JSP with the default, so its data are above 0xC000 too, and so may be its
+  code and its variables, at the end of the program.
 
 - **Home functions reached through a pointer.**  A CODESET that calls a
   home function through a function pointer (e.g. one found through its

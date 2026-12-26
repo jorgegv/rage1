@@ -46,7 +46,8 @@ With the JSP sprite library (`zpragma-zx48-jsp.inc`, `engine/src/interrupts.c`),
 the program starts at the same address, the vector table, the stack and the
 ISR jump move up to `0xE600`-`0xE7E9`, just below JSP's tables, which take the
 top of the RAM, `0xE840`-`0xFFFF` (JSP's default `JSPDATA_SLOT3` layout,
-`external/jsp/lib/jsp_data.c`). The diagram (48K, JSP):
+`external/jsp/lib/jsp_data.c`). There is no heap: only SP1 takes its sprites
+from it. The diagram (48K, JSP):
 
 ```
 0x0000 ┌──────────────────────────────────────────┐
@@ -56,7 +57,7 @@ top of the RAM, `0xE840`-`0xFFFF` (JSP's default `JSPDATA_SLOT3` layout,
 0x5B00 ├──────────────────────────────────────────┤
        │ BASIC loader (ASM loader at 0x5E00)      │   1,024 bytes
 0x5F00 ├──────────────────────────────────────────┤  CRT_ORG_CODE
-       │ C program: code, data, bss + heap        │
+       │ C program: code, data, bss               │
        │  ... free ...                            │  34,560 bytes in all
 0xE600 ├──────────────────────────────────────────┤
        │ IM 2 vector table (257 x 0xE7)           │     257 bytes
@@ -126,7 +127,11 @@ The same map as a diagram (128K, SP1), with the RAM bank in each 16K slot:
 With JSP, the 128K map is the same up to the program: the vector table, the
 stack and the ISR jump stay at `0x8000`-`0x8183`, and JSP's tables
 (`JSPDATA_SLOT3`) are at `0xE840`-`0xFFFF`, in bank 0, where SP1's data is in
-an SP1 game. The diagram (128K, JSP):
+an SP1 game. There is no heap, so the datasets have the whole of the lowmem
+buffer, up to the vector table. JSP's C variables (555 bytes, and 18 for each
+sprite of the game) are at the end of the program, and not with the engine's:
+only JSP uses them, always with bank 0 paged in, and the room below `0xC000` is
+for what must be there with any bank. The diagram (128K, JSP):
 
 ```
 0x0000 ┌──────────────────────────────────────────┐
@@ -135,8 +140,7 @@ an SP1 game. The diagram (128K, JSP):
        │ SCREEN$                                  │   6,912 bytes
 0x5B00 ├──────────────────────────────────────────┤
        │ lowmem buffer: datasets decompress here  │
-       │   (from 0x5B00, BANKED_DATASET_BASE)     │
-       │ heap, at the top, up to 0x7FFF           │   9,472 bytes in all
+       │   (from 0x5B00, BANKED_DATASET_BASE)     │   9,472 bytes
 0x8000 ├──────────────────────────────────────────┤  bank 2
        │ IM 2 vector table (257 x 0x81)           │     257 bytes
 0x8101 ├──────────────────────────────────────────┤
@@ -148,6 +152,7 @@ an SP1 game. The diagram (128K, JSP):
        │  ... free ...                            │  26,300 bytes in all
 0xC000 ├ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─┤  bank 0 (swap window)
        │  ... C program, continued ...            │
+       │  JSP's variables, at its end             │
 0xE840 ├──────────────────────────────────────────┤
        │ JSP tables:                              │   6,080 bytes
        │   BAT    0xE840-0xEB3F  (attributes)     │
@@ -178,7 +183,7 @@ twice, `base_code_address` is `isr_vector_address` + 3, and the stack, at
 least 128 bytes, is between the end of the table (`iv_table_addr` + 257) and
 `isr_vector_address`. The build stops if they do not match. For example:
 
-| `iv_table_addr` | `isr_vector_byte` | `isr_vector_address` | `base_code_address` | Datasets + heap | Stack | Program, SP1 |
+| `iv_table_addr` | `isr_vector_byte` | `isr_vector_address` | `base_code_address` | Datasets (+ heap, SP1) | Stack | Program, SP1 |
 |---|---|---|---|---|---|---|
 | `0x8000` (default) | `0x81` | `0x8181` | `0x8184` | 9,472 | 128 | 20,585 |
 | `0x8C00` | `0x8D` | `0x8D8D` | `0x8D90` | 12,544 | 140 | 17,501 |
@@ -190,9 +195,9 @@ full reference on the memory banking implementation in RAGE1.
 
 The regular mapping of banks 5,2,0 is used at program startup.
 
-- Bank 5 is used for screen, lowmem buffer and heap
+- Bank 5 is used for screen, lowmem buffer and heap (the heap, only with SP1)
 
-- Banks 2 and 0 are used for lowmem code and SP1 data (SP1 code is not
+- Banks 2 and 0 are used for lowmem code and SP1 or JSP data (their code is not
   currently banked in RAGE1)
 
 - Bank 4 is used by RAGE1 for its banked code (owned by RAGE1; non-contended)

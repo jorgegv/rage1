@@ -116,7 +116,7 @@ Features are auto-detected by `datagen.pl` from game data and emitted as `BUILD_
 Configured in `etc/rage1-config.yml`. Key regions:
 - `0x0000-0x3FFF`: ROM
 - `0x4000-0x5AFF`: SCREEN$
-- `0x5B00-0x7FFF`: Low memory buffer + heap (dataset swap area)
+- `0x5B00-0x7FFF`: Low memory buffer (dataset swap area) + heap (SP1 only)
 - `0x8000+`: Interrupt vector table, stack, ISR, then C program code
 - `0xD1ED-0xFFFF`: SP1 library data
 - Upper 16K page (`0xC000`): Bank-switched for datasets/codesets
