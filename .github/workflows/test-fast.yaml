@@ -67,7 +67,7 @@ jobs:
   variants:
     name: Tier B other runs
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
       image: zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56

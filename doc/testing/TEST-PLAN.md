@@ -4248,7 +4248,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   tier B to the 23 builds below; the first CI run with them gives the
   current time.
   - **Split in two parallel jobs** (#251), each in the pinned container
-    with its own checkout and `build/`, `timeout-minutes: 60`, and the
+    with its own checkout and `build/`, `timeout-minutes: 60` (`variants` 90,
+    since run 51929032388 did not finish in 60), and the
     trigger and permissions above. `native`: `PART=native make
     test-build` (the 13 native-target builds of `games/`, with B-15),
     then `make test-tools` as above; it uploads `test-fast-results-native`.
@@ -4281,7 +4282,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   references need container builds anyway).
   - `build-units` and `build-integration` (#215), two parallel jobs, each
     on `ubuntu-latest` in the container pinned by the same digest as
-    `test-fast`, with `timeout-minutes: 60`: `BUILD_ONLY=1 make
+    `test-fast`, with `timeout-minutes: 60` (`build-units` 90, since run
+    51929032392 did not finish in 60): `BUILD_ONLY=1 make
     test-units` (primary targets) and `BUILD_ONLY=1 make
     test-integration`. Each uploads its own `tests/results/` (staged
     games, builds, build checks; tier I caches) as `test-emu-builds-units`
