@@ -94,7 +94,7 @@ foreach my $zx ( 48, 128 ) {
         put( "$t/engine/banked_code/banked_code.bin", "\0" x 100 );
         put( "$res->{gen}/bank_bins.cfg", '' );
         put( "$t/main.map", join( '', map { "$_ = \$9000 ; addr, public, , x, , x.asm:1\n" } qw( __Start __data_compiler_head __data_stdlib_tail
-            __bss_compiler_head __bss_stdlib_tail __code_compiler_head __code_user_tail __smc_jump_vectors_head __smc_user_tail __BSS_END_tail ) ) );
+            __bss_compiler_head __bss_stdlib_tail __code_compiler_head __code_user_tail __smc_jump_vectors_head __smc_user_tail __bss_user_head __bss_user_tail __BSS_END_tail ) ) );
         my $r = run_tool( cwd => $t, cmd => [ 'bash', "$ROOT/tools/mem-summary-jsp-128.sh" ] );
         my $row = sprintf( '  %-12s  \$5b00  \$%04x  %5d', 'databuf', $iv - 1, $iv - 0x5B00 );
         like( $r->{'out'}, qr/^$row\n  intstk /m, 'T-mem-02-report: the dataset buffer up to the IV table' ) or diag( $r->{'out'}, $r->{'err'} );
