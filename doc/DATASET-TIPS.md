@@ -31,5 +31,5 @@ of screens possible.
   tiles as you wish (RAGE1 will take care of optimizing everything as much
   as it can), but be aware that you will not have as much screens.
 
-- On the CPC 6128 the tiles that several DATASETs use can be stored only
-  once, in low RAM: see [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md).
+- The tiles that several DATASETs use can be stored only once, in a block of
+  RAM that is always there: see [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md).

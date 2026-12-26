@@ -49,7 +49,7 @@ contribute to the engine!
 * [CPC-LOADERS.md](CPC-LOADERS.md): how a game is loaded on the Amstrad CPC,
   from disc and tape, compared with the ZX loader
 
-* [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md): on the CPC 6128, how to
+* [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md): on the CPC 6128 and the ZX 128K, how to
   store once the BTile cells that several datasets use, to fit more screens
 
 * [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md): the plan and the

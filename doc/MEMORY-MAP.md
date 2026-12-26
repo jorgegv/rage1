@@ -160,6 +160,13 @@ an SP1 game. The diagram (128K, JSP):
 
 The banks paged in at `0xC000` are the same as with SP1 (above).
 
+A game can have, in the free memory between the program and the data of the sprite
+library, a block with the BTile cells that several datasets use
+(`shared_btile_cells_base` and `shared_btile_cells_size` in `memory_map.zx128`, off by
+default): with JSP and 2,048 bytes, at `0xE040-0xE83F`. The program must end below it,
+and the build checks it. See [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), "On the
+ZX Spectrum 128K".
+
 In 128K mode, the additional banks are mapped into $C000 address range in
 the usual way.  Also, the ROM page mapped at address $0000 is the 48K ROM,
 since this is required for correct SP1 library initialization.

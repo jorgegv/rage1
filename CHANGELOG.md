@@ -10,6 +10,11 @@
   (`shared_btile_cells_size`) overlap too, so more of them fit in it: 302 of 8
   bytes, and not 256, in 2,048 bytes in that same game, whose datasets are 0.7 KB
   smaller, packed.
+- ZX 128K: optionally, the BTile cells that several datasets use are stored once,
+  in a block of RAM between the program and the data of the sprite library, as on
+  the CPC 6128: `shared_btile_cells_size` in `memory_map.zx128` of
+  `rage1-config.yml`, 0 by default.
+  (`doc/SHARED-BTILE-CELLS.md`, "On the ZX Spectrum 128K").
 - CPC, `CPC_MODE 1_MONO` with a `CPC_PALETTE`: `CPC_SPRITE_SECOND_PEN 1` in
   `GAME_CONFIG` gives the sprites a second pen, one for all of them, so that each
   sprite has three colours.  Off by default.
