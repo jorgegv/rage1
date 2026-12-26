@@ -66,6 +66,13 @@ CONFIG_YML=build/generated/rage1-config.yml
 INT_KEY=interrupts_128
 INT_START=$( perl -MYAML -e "my \$c=YAML::LoadFile('$CONFIG_YML'); my \$v=\$c->{'$INT_KEY'}{'iv_table_addr'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" )
 INT_END=$(( $( perl -MYAML -e "my \$c=YAML::LoadFile('$CONFIG_YML'); my \$v=\$c->{'$INT_KEY'}{'base_code_address'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" ) - 1 ))
+# the BTile cells shared by the datasets, if any
+SHARED_BIN=build/generated/shared_btile_cells.bin
+SHARED_SIZE=0
+if [ -e $SHARED_BIN ]; then
+	SHARED_SIZE=$( stat -c%s $SHARED_BIN )
+	SHARED_START=$( perl -MYAML -e "my \$v=YAML::LoadFile('$CONFIG_YML')->{'memory_map'}{'zx128'}{'shared_btile_cells_base'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" )
+fi
 # dataset buffer: where the engine decompresses datasets (dataset.h)
 DATASET_BASE=$( printf "%d" "$( awk '$1 == "#define" && $2 == "BANKED_DATASET_BASE_ADDRESS" { print $3 }' engine/include/rage1/dataset.h )" )
 
@@ -82,10 +89,11 @@ printf "  %-12s  \$%04x  \$%04x  %5d\n" bss $MAIN_BSS_START $MAIN_BSS_END $(( MA
 printf "  %-12s  \$%04x  \$%04x  %5d\n" code $MAIN_CODE_START $MAIN_CODE_END $(( MAIN_CODE_END - MAIN_CODE_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" smc $MAIN_SMC_START $MAIN_SMC_END $(( MAIN_SMC_END - MAIN_SMC_START ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" jspbss $MAIN_JSPBSS_START $MAIN_JSPBSS_END $(( MAIN_JSPBSS_END - MAIN_JSPBSS_START ))
+[ $SHARED_SIZE -gt 0 ] && printf "  %-12s  \$%04x  \$%04x  %5d\n" sharedcells $SHARED_START $(( SHARED_START + SHARED_SIZE - 1 )) $SHARED_SIZE
 printf "  %-12s  \$%04x  \$%04x  %5d\n" $SPRITE_DATA_LABEL $SPRITE_START $SPRITE_END $(( SPRITE_END - SPRITE_START + 1 ))
 echo
 
-TOTAL=$(( MAIN_END - 16384 + SPRITE_END - SPRITE_START + 1))
+TOTAL=$(( MAIN_END - 16384 + SPRITE_END - SPRITE_START + 1 + SHARED_SIZE ))
 # jspdata ends at 0xFFFF; UPPER_BOUND is the byte after SPRITE_END
 UPPER_BOUND=$(( SPRITE_END + 1 ))
 printf "$GREEN  TOTAL                      %6d  $RESET\n" $TOTAL

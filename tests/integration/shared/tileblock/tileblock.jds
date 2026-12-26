@@ -1,0 +1,87 @@
+; tests/integration/shared/tileblock/tileblock.jds - the walk of the scenarios
+; I-default_jsp-tileblock and I-default-tileblock (TEST-PLAN.md 7): the game
+; built with the block of BTile cells shared by the datasets (MAKEVARS,
+; doc/SHARED-BTILE-CELLS.md), through a screen of each of its three datasets.
+; Each one is captured paused (capture.jds) right after the switch to it, and
+; the references are those of the game without the block:
+;   1. Screen01 (index 0, dataset 0), from Screen02's Stairs;
+;   2. Screen02 (index 1, dataset 1), from Screen01's Stairs;
+;   3. Screen03 (index 2, dataset 2), from Screen02's Stairs2, once
+;      game_time >= 10, as its ENTER_SCREEN rule changes the lives before that.
+; The walk is the one of I-monochrome-screens, whose map is the same, with the
+; enemies frozen too (MUTATES=1).
+;
+; The scenario has the hooks on the addresses of its block, and counts here:
+;   tb_writes  bytes written in the whole size of the block from
+;              init_datasets, which copies it, to the first game, and tb_late
+;              after it: must be 0
+;   tb_reads   reads of the block, which are those of its cells
+;   tb_bad     reads at its addresses with another bank paged in, by code that
+;              is not in a bank, but for the unpacking of a dataset
+;              (dataset_activate): the sprite library reading a cell that is
+;              not there.  Must be 0
+; The .scr case would pass in a build without the block: tb_writes is what
+; proves that there is one.
+
+#include "tier-i.jds"
+#include "capture.jds"
+#include "drive.jds"
+
+var tb_on = 0
+var tb_writes = 0
+var tb_late = 0
+var tb_reads = 0
+var tb_bad = 0
+var tb_act = 0
+
+on execute @@init_datasets@@ do set tb_on = 1 end
+on execute @@dataset_activate@@ do set tb_act = 1 end
+on execute @@memory_switch_bank@@ when L == 0 do set tb_act = 0 end
+
+var st = 0
+var sw = 0
+var want = 255
+var ok = 1
+
+; frozen enemies
+on execute @@banked:enemy_animate_and_move_all@@ do
+    set PC = mem16[SP]
+    set SP = SP + 2
+end
+
+; every switch anchors a paused capture
+on execute @@game_state_switch_to_next_screen@@ do
+    set sw = sw + 1
+    log "SWITCH ${sw} to screen ${mem[@game_state + OFF_WARP_NEXT_SCREEN]} (expected ${want})"
+    if mem[@game_state + OFF_WARP_NEXT_SCREEN] != want then set ok = 0 end
+    set want = 255
+    set drv_on = 0
+    release "q" release "a" release "o" release "p"
+    set drv_held = 0
+    press "y"
+    set cap_state = 1
+end
+
+; Screen02 -> Stairs -> Screen01
+on execute @@check_flow_rules@@ when st == 0 and ev_iter >= 2 do
+    set drv_x = 84 set drv_y = 150 set drv_tol = 1 set drv_axis = 1 set drv_on = 1
+    set want = 0 set drv_at = 0 set st = 1
+end
+; Screen01 -> Stairs -> Screen02
+on frame when st == 1 and cap_count == 1 do
+    set drv_x = 100 set drv_y = 104 set drv_axis = 2 set drv_on = 1
+    set drv_at = 0 set st = 2
+end
+on frame when st == 2 and drv_at do
+    set drv_x = 84 set drv_y = 150 set drv_axis = 1
+    set want = 1 set drv_at = 0 set st = 3
+end
+; Screen02 -> Stairs2 -> Screen03
+on frame when st == 3 and cap_count == 2 and mem16[@game_state + OFF_GAME_TIME] >= 10 do
+    set drv_x = 100 set drv_y = 104 set drv_axis = 2 set drv_on = 1
+    set drv_at = 0 set st = 4
+end
+on frame when st == 4 and drv_at do
+    set drv_x = 148 set drv_y = 150 set drv_axis = 1
+    set want = 2 set drv_at = 0 set st = 5
+end

@@ -1,0 +1,38 @@
+; I-default_jsp-tileblock (TEST-PLAN.md 7): games/default_jsp with the block of BTile cells
+; shared by the datasets, up to 2048 bytes at 0xE040, right below JSP's data:
+; the walk, and what is counted here, in
+; tests/integration/shared/tileblock/tileblock.jds.
+
+#include "tileblock.jds"
+
+; the whole size of the block, in bank 0 (page 1), and out of it
+on write 0xE040..0xE83F page 1 do
+    if ev_games == 0 then set tb_writes = tb_writes + tb_on else set tb_late = tb_late + 1 end
+end
+on read 0xE040..0xE83F page 1 when ev_games > 0 do set tb_reads = tb_reads + 1 end
+on read 0xE040..0xE83F when PAGE > 1 and PC < 0xC000 and tb_on and tb_act == 0 do
+    set tb_bad = tb_bad + 1
+    if tb_bad < 10 then log "BAD read of ${ADDR:x4} page ${PAGE} by PC ${PC:x4}" end
+end
+
+on frame when cap_state == 3 do
+    if sw == 1 then screenshot "I-default_jsp-tileblock.1.scr" screenshot "I-default_jsp-tileblock.1.png" log "POS I-default_jsp-tileblock.1 BEGIN" end
+    if sw == 2 then screenshot "I-default_jsp-tileblock.2.scr" screenshot "I-default_jsp-tileblock.2.png" log "POS I-default_jsp-tileblock.2 BEGIN" end
+    if sw == 3 then
+        screenshot "I-default_jsp-tileblock.3.scr" screenshot "I-default_jsp-tileblock.3.png" log "POS I-default_jsp-tileblock.3 BEGIN"
+        ; Screen03's animated btiles, Fire and Clock
+        log "BTILE 18 2 1 1"
+        log "BTILE 18 5 1 1"
+    end
+    set cap_state = 4
+end
+
+on execute @@check_flow_rules@@ when st == 5 and cap_count == 3 do
+    log "BLOCK ${tb_writes} bytes copied, ${tb_late} written later, ${tb_reads} reads, ${tb_bad} with another bank"
+    if ok and sw == 3 and tb_writes > 0 and tb_late == 0 and tb_reads > 0 and tb_bad == 0 then
+        log "CASE I-default_jsp-tileblock PASS ${tb_writes} bytes, ${tb_reads} reads"
+    else
+        log "CASE I-default_jsp-tileblock FAIL switches ${sw} (want 3 to screens 0, 1, 2), block: ${tb_writes} bytes copied (want some), ${tb_late} written later (want 0), ${tb_reads} reads (want some), ${tb_bad} with another bank (want 0)"
+    end
+    exit 0
+end

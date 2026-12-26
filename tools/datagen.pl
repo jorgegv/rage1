@@ -836,9 +836,12 @@ if ( $is_cpc_platform and not $has_screens ) {
             : 0x8000;
         my $codeset_base = $opt_C // $ctx->{cfg}->{'banking'}{'cpc-banked'}{'swap_window'};
         $ctx->{codeset_base_address} = ( $codeset_base =~ /^0x/i ? hex( $codeset_base ) : $codeset_base + 0 );
-        # -S <base>,<size> (#516): the block of BTile cells shared by the
-        # datasets, memory_map.cpc-banked.shared_btile_cells_base / _size
-        # (size 0, or no -S: none); see shared_btile_cells() in Btiles.pm
+    }
+
+    # -S <base>,<size> (#516): the block of BTile cells shared by the datasets,
+    # memory_map.<cpc-banked|zx128>.shared_btile_cells_base / _size (size 0,
+    # or no -S: none); see shared_btile_cells() in Btiles.pm
+    if ( is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) or is_build_feature_enabled( $ctx, 'PLATFORM_ZX128' ) ) {
         ( $ctx->{shared_btile_cells_base}, $ctx->{shared_btile_cells_size} ) =
             map { /^0x/i ? hex( $_ ) : $_ + 0 } split( /,/, $opt_S // '0,0' );
     }

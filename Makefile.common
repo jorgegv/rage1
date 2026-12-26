@@ -194,6 +194,14 @@ SHARED_BTILE_CELLS_SIZE	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"shared_btile_cells_size"} // 0')
 
+# the same block on the ZX 128 (memory_map.zx128), used by Makefile-zx128
+SHARED_BTILE_CELLS_BASE_ZX128	= $(shell perl -MYAML -e \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
+			   print $$c->{"memory_map"}{"zx128"}{"shared_btile_cells_base"} // "0xE040"')
+SHARED_BTILE_CELLS_SIZE_ZX128	= $(shell perl -MYAML -e \
+			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
+			   print $$c->{"memory_map"}{"zx128"}{"shared_btile_cells_size"} // 0')
+
 # cpc-banked codeset base (the swap window a codeset is paged into / run from),
 # sourced from rage1-config.yml (memory_map.cpc-banked.codeset_assets_base).
 # Passed to datagen via -C so the emitted codeset ORG matches the engine's
@@ -395,7 +403,7 @@ GDATA_PATCHES =	$(wildcard $(GAME_DATA_DIR)/patches/map/*.gdata) \
 		$(wildcard $(GAME_DATA_DIR)/patches/heroes/*.gdata)
 
 data:
-	$(DATAGEN) $(if $(ZX_TARGET),-p zx$(ZX_TARGET)) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
+	$(DATAGEN) $(if $(ZX_TARGET),-p zx$(ZX_TARGET)) -S $(SHARED_BTILE_CELLS_BASE_ZX128),$(SHARED_BTILE_CELLS_SIZE_ZX128) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
 	./tools/generate_banked_function_defs.pl
 
 data_depend:

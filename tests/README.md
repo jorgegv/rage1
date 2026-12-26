@@ -197,6 +197,8 @@ line (a bash syntax error in it stops the runner with bash's own message).
   (`<main repo>/.git` only when `$PWD` is a git worktree; checked with
   podman, docker untested.) Then look at the run's PNG next to the `.scr`
   before committing.
+  A scenario on a build with other settings gives them in `MAKEVARS` (make
+  variables, as in tier C; `I-default_jsp-tileblock` is the example).
 - **Tier C:** add `tests/cpc/<game>-<platform>-<scenario>/` (test ID
   `C-<game>-<platform>-<scenario>`) with a `test.conf` (`GAME`, `PLATFORM`,
   `FRAMES`, a multiple of 50 and at least 100, `CASES="<ID> <ID>.scr"`, and

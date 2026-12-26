@@ -3,7 +3,7 @@
 # check-zx-map.pl: checks that the main binary of a ZX build ends below the
 # memory that the engine and the sprite library reserve above it (#386)
 #
-# Usage: check-zx-map.pl <main.map> <48|128> <sp1|jsp> <interrupts.c>
+# Usage: check-zx-map.pl <main.map> <48|128> <sp1|jsp> <interrupts.c> [<cells base> <cells size>]
 #
 # The end of the main binary is the highest public __<section>_tail of the
 # map (code, data and bss).  It must not be above:
@@ -15,14 +15,18 @@
 #   - 48K: the IM 2 vector table, IV_ADDR in engine/src/interrupts.c: the one
 #     whose ISR_ADDR is REGISTER_SP, the stack top the build used (0xD000 with
 #     SP1, 0xE600 with JSP).
-# The same limits as B-07 (tests/lib/buildcheck.pl).  Exits 1 on any failure.
+#   - the block of BTile cells shared by the datasets (128K), if its address
+#     and size are given; it must end below the sprite library's data.
+# The same limits as B-07 (tests/lib/buildcheck.pl), but for the block.  Exits
+# 1 on any failure.
 
 use strict;
 use warnings;
 
-@ARGV == 4 and $ARGV[1] =~ /^(48|128)$/ and $ARGV[2] =~ /^(sp1|jsp)$/
-    or die "usage: $0 <main.map> <48|128> <sp1|jsp> <interrupts.c>\n";
-my ( $map_file, $target, $backend, $int_file ) = @ARGV;
+( @ARGV == 4 or @ARGV == 6 ) and $ARGV[1] =~ /^(48|128)$/ and $ARGV[2] =~ /^(sp1|jsp)$/
+    or die "usage: $0 <main.map> <48|128> <sp1|jsp> <interrupts.c> [<cells base> <cells size>]\n";
+my ( $map_file, $target, $backend, $int_file, @cells ) = @ARGV;
+my ( $cells_base, $cells_size ) = map { /^0x/i ? hex( $_ ) : $_ } @cells;
 
 # name => [ { value, scope } ... ]; 16-bit values only
 my %map;
@@ -55,7 +59,14 @@ my @data = $backend eq 'sp1'
     : qw( _jsp_rottbl _jsp_btt _jsp_dtt _jsp_ftt _jsp_bat );
 my @found = grep { defined } map { sym( $_ ) } @data;
 if ( @found ) {
-    ( $limits{ uc( $backend ) . ' data' } ) = sort { $a <=> $b } @found;
+    my ( $data ) = sort { $a <=> $b } @found;
+    $limits{ uc( $backend ) . ' data' } = $data;
+    if ( @cells ) {
+        $limits{'the shared BTile cells'} = $cells_base;
+        push @errors, sprintf( 'the shared BTile cells, %d bytes at $%04X, end %d bytes into %s data at $%04X: lower their address or their size',
+            $cells_size, $cells_base, $cells_base + $cells_size - $data, uc( $backend ), $data )
+            if $cells_base + $cells_size > $data;
+    }
 } else {
     push @errors, "no " . uc( $backend ) . " data symbols (" . join( ' ', @data ) . ") in $map_file";
 }

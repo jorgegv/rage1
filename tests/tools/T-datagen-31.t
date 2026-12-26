@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # T-datagen-31: the block of BTile cells shared by the datasets of a CPC 6128
-# game (#516; datagen.pl -S <base>,<size>, from
-# memory_map.cpc-banked.shared_btile_cells_base and _size)
+# or ZX 128 game (#516; datagen.pl -S <base>,<size>, from
+# memory_map.<cpc-banked|zx128>.shared_btile_cells_base and _size)
 #
 # A PLATFORM cpc6128 game with three datasets, whose BTiles are made of cells
 # of one repeated byte: 11 and 22 in the three datasets, 33 in datasets 0 and
@@ -14,13 +14,14 @@
 #             the cells of the block, and has no array of its own if all its
 #             cells are there; home points only to its own
 #   -mode1    the same in CPC_MODE 1, with cells of 16 bytes
+#   -zx128    the same on the ZX 128, with cells of 8 bytes
 #   -full     no more cells than fit whole in the size
 #   -overlap  the cells overlap in the block, so more of them fit, and their
 #             addresses are any byte; the one that does not fit is in the
 #             datasets; the same block and pointers for any Perl hash seed
 #   -off      size 0: the output without -S, no block
 #   -one      a game with one dataset: no block, the output without -S
-#   -zx128    a ZX 128 game ignores -S
+#   -zx48     a ZX 48K game ignores -S
 
 use strict;
 use warnings;
@@ -89,17 +90,19 @@ sub cells {
 # the bytes of a cell of a BTile, in hex: $enc gives those of one line
 my %ENC = (
     '1_MONO'	=> sub { return $_[0] },
+    zx128	=> sub { return $_[0] },
     # mode 1, white (pen 1) on black (pen 0): a byte for each 4 pixels, the
     # low bit of the pen in bits 7-4
     1		=> sub { return join( '', map { $_ . '0' } split( //, $_[0] ) ) },
 );
 
-foreach my $mode ( '1_MONO', 1 ) {
-    my $name = ( $mode eq 1 ? '-mode1' : '-block' );
+foreach my $mode ( '1_MONO', 1, 'zx128' ) {
+    my $name = { 1 => '-mode1', zx128 => '-zx128' }->{ $mode } // '-block';
     my $size = ( $mode eq 1 ? 16 : 8 );
     my $cell = sub { return $ENC{ $mode }->( $_[0] ) x 8 };
-    my $r = run_game( $name, sprintf( '0x%04X,0x800', $BASE ), config => "PLATFORM	cpc6128\n\tCPC_MODE	$mode"
-        . ( $mode eq 1 ? "\n\tCPC_PALETTE	0,26,6,24" : '' ) );
+    my @platform = $mode eq 'zx128' ? ( platform => $mode, config => "PLATFORM	$mode" ) :
+        ( config => "PLATFORM	cpc6128\n\tCPC_MODE	$mode" . ( $mode eq 1 ? "\n\tCPC_PALETTE	0,26,6,24" : '' ) );
+    my $r = run_game( $name, sprintf( '0x%04X,0x800', $BASE ), @platform );
     is( unpack( 'H*', $r->{block} // '' ), join( '', map { $cell->( $_ ) } qw( 11 22 33 ) ),
         "$name: the block: the cells of 3 datasets, then the one of 2" );
     my %own = ( 0 => 2 * $size, 1 => $size, 2 => undef );
@@ -155,10 +158,10 @@ foreach my $mode ( '1_MONO', 1 ) {
     is( gen_diff( $plain->{gen}, $r->{gen} ), undef, '-one: the output without -S' );
 }
 {
-    my @zx = ( config => 'PLATFORM	zx128', platform => 'zx128' );
-    my $plain = run_game( '-zx128, without -S', undef, @zx );
-    my $r = run_game( '-zx128', '0x0100,0x800', @zx );
-    is( gen_diff( $plain->{gen}, $r->{gen} ), undef, '-zx128: the output without -S' );
+    my @zx = ( config => 'PLATFORM	zx48', platform => 'zx48' );
+    my $plain = run_game( '-zx48, without -S', undef, @zx );
+    my $r = run_game( '-zx48', '0x0100,0x800', @zx );
+    is( gen_diff( $plain->{gen}, $r->{gen} ), undef, '-zx48: the output without -S' );
 }
 
 done_testing();

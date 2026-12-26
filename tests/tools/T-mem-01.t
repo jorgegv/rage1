@@ -15,6 +15,9 @@
 #           below the buffer, whose largest allowed reaches JSP's tables
 #   -shared the block of BTile cells shared by the datasets (#516): its row,
 #           between the stack and the buffer, moved up to 0x0900
+#   -shared-zx  the same block on the ZX 128, tools/mem-summary-<jsp|sp1>-128.sh:
+#           its row, below the sprite library's data, counted in TOTAL; none
+#           without a block
 #   -banks  each bank of the config: the banked code in bank 4, the codeset
 #           and datasets banktool put in each, USED the size of bank_<n>.bin,
 #           an empty bank all FREE
@@ -76,8 +79,8 @@ EOF
 
 # runs the script in the tree: (status, stdout without colours, stderr)
 sub report {
-    my $dir = shift;
-    my $r = run_tool( cwd => $dir, cmd => [ 'bash', "$ROOT/tools/mem-summary-cpc6128.sh" ] );
+    my ( $dir, $script ) = ( @_, 'cpc6128' );
+    my $r = run_tool( cwd => $dir, cmd => [ 'bash', "$ROOT/tools/mem-summary-$script.sh" ] );
     ( my $out = $r->{'out'} ) =~ s/\e\[[0-9;]*m//g;
     return ( $r->{'status'}, $out, $r->{'err'} );
 }
@@ -151,6 +154,28 @@ sub row { sprintf( '^  %-12s  \$%04x  \$%04x  %5d$', $_[0], $_[1], $_[2], $_[2] 
     my @rows = ( row( 'stack', 0x0040, 0x00FF ), row( 'sharedcells', 0x0100, 0x08EF ), row( 'free', 0x08F0, 0x08FF ),
                  row( 'databuf', 0x0900, 0x10CF ), row( 'free', 0x10D0, 0x30B2 ), row( 'jspdata', 0x30B3, 0x3FFF ) );
     like( $l, qr/${\ join( '\n', @rows ) }/m, 'T-mem-01-shared: the rows, in address order' ) or diag( $out );
+}
+
+foreach my $c ( [ 'jsp', 0xE840 ], [ 'sp1', 0xD1ED ] ) {
+    my ( $gfx, $data ) = @$c;
+    my %total;
+    foreach my $size ( 0, 100 ) {
+        my $dir = tree( stack_size => 192, sp => 0x8181, shared => $size );
+        symlink( "$ROOT/engine/include", "$dir/engine/include" ) or die "symlink: $!\n";
+        write_file( "$dir/etc/rage1-config.yml", "interrupts_128:\n  iv_table_addr: 0x8000\n  base_code_address: 0x8184\n"
+            . sprintf( "memory_map:\n  zx128:\n    shared_btile_cells_base: 0x%04X\n", $data - 512 ) );
+        write_file( "$dir/main.map", slurp( "$dir/main.map" ) . join( '', map { "$_->[0] = \$$_->[1] ; addr\n" }
+            [ __Start => '8184' ], [ __data_compiler_head => 'A000' ], [ __data_stdlib_tail => 'A100' ], [ __bss_compiler_head => 'A100' ],
+            [ __bss_stdlib_tail => 'A200' ], [ __code_compiler_head => 'A200' ], [ __code_user_tail => 'B000' ],
+            [ __smc_jump_vectors_head => 'B000' ], [ __smc_user_tail => 'B010' ] ) );
+        write_file( "$dir/build/generated/game_data.h", "#define BUILD_MAX_DATASET_SIZE 9000\n" );
+        rename( "$dir/build/generated/datasets/dataset_$_.bin", "$dir/build/generated/datasets/dataset_$_.bin.save" ) for 0, 1;
+        my ( $st, $out, $err ) = report( $dir, "$gfx-128" );
+        ( $total{ $size } ) = $out =~ /^  TOTAL +(\d+)/m;
+        my $row = row( 'sharedcells', $data - 512, $data - 413 );
+        $size ? like( $out, qr/$row/m, "T-mem-01-shared-zx: $gfx: the row" ) : unlike( $out, qr/sharedcells/, "T-mem-01-shared-zx: $gfx: no block, no row" );
+    }
+    is( $total{100}, $total{0} + 100, "T-mem-01-shared-zx: $gfx: counted in TOTAL" );
 }
 
 {
