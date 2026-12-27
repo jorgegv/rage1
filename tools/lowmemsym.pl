@@ -67,9 +67,10 @@ foreach my $sym ( @symbols ) {
 }
 
 print ( $errors ? "\n" : "OK\n" );
-# the code of the cell maps (#530) is in this memory
+# the bytes over the last address allowed, $threshold - 1.  The code of the cell
+# maps (#530) is in this memory
 printf( "** Error: these symbols must be below \$%X, and the highest starts %d bytes over it: reduce the program size%s\n",
-    $threshold, $highest - $threshold, defined( $symbol_address{'_cell_map_draw'} ) ? ', or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md)' : '' )
+    $threshold, $highest - $threshold + 1, defined( $symbol_address{'_cell_map_draw'} ) ? ', or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md)' : '' )
     if $errors;
 
 # -b "<map> ...": maps of code linked on its own to run in a bank paged in

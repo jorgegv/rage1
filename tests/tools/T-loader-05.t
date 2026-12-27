@@ -441,7 +441,7 @@ SKIP: {
     chmod( 0755, "$mk/zcc" );
     make_path( "$mk/build/generated/datasets/dataset_0.src" );
     $res = $make->( 'ZCC=./zcc', 'build/generated/datasets/dataset_0.bin' );
-    ok( $res->{'status'} != 0 && $res->{'out'} =~ /\*\* ERROR: dataset_0\.bin \(10164b\) > DATASET_MAXSIZE \(10163b\): 1 bytes too many \(the shared BTile cells take 2048 of the buffer\): move screens/,
+    ok( $res->{'status'} != 0 && $res->{'out'} =~ /\*\* ERROR: dataset_0\.bin \(10164b\) > DATASET_MAXSIZE \(10163b\): 1 bytes too many \(the shared BTile cells take 2048 of the buffer: their SIZE can be lower\): move screens/,
         'shared cells: a dataset one byte too long: the message' ) or diag( $res->{'out'} . $res->{'err'} );
     $shared_at->( 0x0201 );
     $res = $game->( 0x100 );

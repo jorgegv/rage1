@@ -228,7 +228,7 @@ $(BIN_BANKED_CODE): $(BANKED_CODE_OBJS_COMMON) $(BANKED_CODE_OBJS_128)
 banks:
 	echo "Building Bank binaries and Dataset/Codeset maps..."
 	$(if $(CELL_MAPS_TAB),$(ZX0) -f $(CELL_MAPS_TAB) $(CELL_MAPS_TAB).zx0 >/dev/null 2>&1)
-	./tools/banktool.pl -i $(GENERATED_DIR_DATASETS) -c $(GENERATED_DIR_CODESETS) -o $(GENERATED_DIR) $(if $(CELL_MAPS_TAB),-m $(CELL_MAP_CELL_SIZE))
+	./tools/banktool.pl -i $(GENERATED_DIR_DATASETS) -c $(GENERATED_DIR_CODESETS) -o $(GENERATED_DIR) $(BANKTOOL_CELL_MAPS)
 
 ##
 ## Custom ASM loader

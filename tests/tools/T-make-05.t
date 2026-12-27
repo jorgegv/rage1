@@ -96,7 +96,7 @@ for my $c ( [ '128-sp1', 'sp1', 0xD1ED, 'SP1 data' ], [ '128-jsp', 'jsp', 0xE840
     ok( $st == 0 && $out =~ /^  OK: the main binary ends at $hex, 0 bytes free below the shared BTile cells at $hex$/m,
         "T-make-05-$name-cells: the program up to the block, and the block up to $what: passes" ) or diag( $out );
     ( $st, $out ) = check( set_end( $map{ $name }, $base + 1 ), 128, $backend, $base, 512 );
-    ok( $st != 0 && $out =~ /^  ERROR: the main binary ends at \$[0-9A-F]{4}, 1 bytes into the shared BTile cells at $hex: reduce the program size$/m,
+    ok( $st != 0 && $out =~ /^  ERROR: the main binary ends at \$[0-9A-F]{4}, 1 bytes into the shared BTile cells at $hex: reduce the program size, or lower the SIZE of SHARED_BTILE_CELLS \(doc\/SHARED-BTILE-CELLS\.md\)$/m,
         "T-make-05-$name-cells-over: the program one byte into the block fails" ) or diag( $out );
     ( $st, $out ) = check( set_end( $map{ $name }, $base ), 128, $backend, $base, 513 );
     ok( $st != 0 && $out =~ /^  ERROR: the shared BTile cells, 513 bytes at $hex, end 1 bytes into $what at $hdata: the address of that data in lib\/RAGE\/Datagen\/Btiles\.pm is wrong$/m,
@@ -109,6 +109,11 @@ ok( $st != 0 && $out =~ /: reduce the program size, or try SCREEN_STORE BTILE \(
 
 ( $st, $out ) = check( set_end( $map{'48-jsp'}, 0xE601 ), 48, 'jsp' );
 ok( $st != 0 && $out =~ /: reduce the program size, or try SCREEN_STORE CELLMAP \(doc\/SCREEN-STORE\.md\)$/m, 'T-make-05-cellmaps: the message without them, on the 48K' ) or diag( $out );
+
+# a program past 0xFFFF: the bytes are all of them, and the code of the cell
+# maps is found there too
+( $st, $out ) = check( set_end( $map{'48-jsp'}, 0x10400 ) . "_cell_map_draw                  = \$10200 ; addr, public, , cell_map_c, code_compiler, cell_map.c:1\n", 48, 'jsp' );
+ok( $st != 0 && $out =~ /^  ERROR: the main binary ends at \$10400, 7680 bytes into the IM 2 vector table at \$E600: .* SCREEN_STORE BTILE /m, 'T-make-05-64k: a program that ends past 0xFFFF' ) or diag( $out );
 
 # 48K SP1: the stack, CRT_STACK_SIZE bytes below REGISTER_SP, is a limit too
 ( $st, $out ) = check( $map{'48-sp1'} =~ s/^(CRT_STACK_SIZE\s+= \$)[0-9A-F]{4}/${1}0200/mr, 48, 'sp1' );
