@@ -21,7 +21,8 @@
 #                 layout; fake clib_*.inc files): exit 0, no finding
 #   -nolib        the same without <prefix>/share/z88dk: exit 1 and says so
 #   -lowmem       LOWMEM symbols below 0xC000: make exits 0, "OK"
-#   -lowmem-high  one LOWMEM symbol at 0xC012: make exits non-zero and names it
+#   -lowmem-high  one LOWMEM symbol at 0xC012: make exits non-zero, names it and
+#                 says that it is 19 bytes over; at 0xC000, 1 byte
 #   -bank-runtime the codeset and banked code maps hold z88dk runtime copies
 #                 (SDCC helpers, beeper fx, _GLOBAL_ZX_PORT_FE) and no SP1
 #                 code: make exits 0, "OK" (#259)
@@ -160,6 +161,11 @@ ok( $st == 0 && $out =~ /Checking LOWMEM symbols\.\.\.OK/, 'T-make-02-lowmem: LO
 write_map( @good, [ '_highsym', 0xC012, 'code_compiler' ] );
 ( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym highsym lowdata"' );
 ok( $st != 0 && $out =~ /\*\* Warning: symbol 'highsym' linked at address \$C012/, 'T-make-02-lowmem-high: a LOWMEM symbol at 0xC012 fails the build' ) or diag( $out );
+like( $out, qr/must be below \$C000, and the highest starts 19 bytes over it: /, 'T-make-02-lowmem-high: its bytes over' );
+
+write_map( @good, [ '_highsym', 0xC000, 'code_compiler' ] );
+( $st, $out ) = make( 'lowmemcheck', 'ALL_LOWMEM_SYMBOLS="lowsym highsym lowdata"' );
+ok( $st != 0 && $out =~ /the highest starts 1 bytes over it: /, 'T-make-02-lowmem-high: a LOWMEM symbol at 0xC000 is one byte over' ) or diag( $out );
 
 # SP1 code in the maps of the code that runs in a bank (#259)
 my $rule = qr/linked into a bank: SP1 must not be used from a CODESET or banked code/;
