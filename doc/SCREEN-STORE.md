@@ -12,6 +12,7 @@ screens so that they pack better.
 - [Which one for my game](#which-one-for-my-game)
 - [What is different in each machine](#what-is-different-in-each-machine)
 - [Measuring both with your game](#measuring-both-with-your-game)
+- [How the cells are packed](#how-the-cells-are-packed)
 - [When it does not fit](#when-it-does-not-fit)
 - [Drawing screens that pack well](#drawing-screens-that-pack-well)
 - [What else changes](#what-else-changes)
@@ -130,7 +131,7 @@ It is only where to start: with a game near the limit, build both and compare.
 | Where the grids are | in the datasets, packed | in the program, packed |
 | A cell that is another one mirrored or upside down | not stored (in `CPC_MODE 0`, only upside down) | stored |
 | Different cells in one screen | 256 at most | no limit |
-| It costs, fixed | some 550 bytes of the program, and the low memory of the cells of one screen, taken from the dataset buffer | some 1,700 bytes on the ZX 48 and 950 on the CPC 464, of the program: code, and the memory to unpack a grid |
+| It costs, fixed | some 550 bytes of the program (60 to 90 more [with the Chain](#how-the-cells-are-packed)), and the low memory of the cells of one screen, taken from the dataset buffer | some 1,700 bytes on the ZX 48 and 950 on the CPC 464, of the program: code, and the memory to unpack a grid |
 | The memory to look at | the `FREE` of the banks, and that of the low memory | the only `FREE` |
 | Time to enter a screen | about the same | about the same, a little less with `CELLMAP` |
 
@@ -301,6 +302,39 @@ can still use, and they are the ones of the tables of this guide. The `FREE` of 
 is a little more, 25 bytes here and 86 in a ZX 48 game with JSP, as it also counts the gap
 between the stack and the data of the sprite library, that the program cannot use.
 
+## How the cells are packed
+
+The different cells of the game are packed too, and here there is nothing to choose: the
+build tries several algorithms, uses the one that takes the least, and says it. These are
+the lines of Cesare for the CPC 6128, in 4 colours:
+
+```
+@@OUTPUT@@
+```
+
+There is a line for the cell maps, one for what is left of BTILEs in each dataset and in
+the program, and a last one for all the game, that `make mem` repeats. The names are those
+of the algorithms:
+
+- **Jigsaw** and the **Greedy** look for cells that end with the same bytes that another
+  one starts with, and store those bytes once.
+- The **Chain** puts next to each other the cells that are nearly the same, and stores of
+  each one only the lines that are not as in the cell before. It is only for `CELLMAP` on
+  the ZX 128 and the CPC 6128.
+
+The Chain wins in games with many cells that are nearly the same: textures, edges, letters.
+If it is the one selected:
+
+- the program has some more code: 64 bytes on the ZX and in the `CPC_MODE` `1_MONO` and `2`,
+  72 in `1` and `1_IMASK`, and 88 in `0` and `0_IMASK`. The build only selects it when it
+  wins more than that, and if it does not, the line says so;
+- entering a screen takes a little longer: see [What else changes](#what-else-changes).
+
+On the ZX 48 and the CPC 464 the cells of `CELLMAP` are not packed, as they are drawn from
+where they are, and the line says `none`.
+
+How they work, with examples, is in [BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md).
+
 ## When it does not fit
 
 The build stops, and says what is over, by how many bytes, and if the other way may help.
@@ -405,7 +439,9 @@ the others changes only one thing of it.
 
 - **Repeat cells, not only pieces.** Two different BTILEs that share a corner or a piece
   of wall store it once in both ways ([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md)); two
-  almost equal store it twice. A pixel of difference is a new cell.
+  almost equal store it twice. A pixel of difference is a new cell. (With `CELLMAP` on the
+  ZX 128 and the CPC 6128 that new cell can be cheap, 2 or 3 bytes, if the [Chain](#how-the-cells-are-packed)
+  is selected; but it still counts for the 256 of a screen, and in the low memory.)
 - **Draw on the grid of 8x8.** All the BTILEs of a sheet, and what is in them, should
   start at a multiple of 8 pixels. The same tree 4 pixels to the right has no cell in
   common with the first one. Turn on the 8x8 grid of your drawing program. With half of

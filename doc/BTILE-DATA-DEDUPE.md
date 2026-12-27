@@ -1,5 +1,10 @@
 # BTile Cell Data Deduplication
 
+RAGE1 packs the cells of the BTILEs with three algorithms, and the build uses the
+one that takes the least: **Jigsaw**, the **Greedy** and the **Chain**. They are
+explained here in the order that they came. If you only want to know which one your
+game uses, and why, go to [What the build uses](#what-the-build-uses).
+
 ## Problem Description
 
 In order to use bigger tiles for creating screens in RAGE1 without making
@@ -328,7 +333,7 @@ Steps:
 The new pointer list and the deduplicated byte arena created in the previous
 steps are the final result from the algorithm.
 
-## Update: the greedy
+## Update: the Greedy
 
 Jigsaw leaves some bytes on the table. In each round it joins every piece at
 most once, and it goes all the way down to overlaps of one byte. A piece whose
@@ -396,9 +401,102 @@ in bytes:
 Before, the arenas were 10 % over the limit, and with the greedy they are 0.1 %
 over it. There is nothing left to win by looking for a better order.
 
-### What is used
+## Update: the Chain
 
-`btile_deduplicate_arena_best()`, the one that datagen calls, runs Iteration 2,
-Jigsaw and the greedy, and keeps the shortest arena. If two are equal it keeps
-the first one. So an arena is never longer than it was before the greedy was
-added.
+The Greedy is so close to its limit that overlapping cells has nothing more to
+give. The Chain (it was thought of by the author of RAGE1) looks for another kind
+of repetition. In the scenery of a game many cells are nearly the same as another
+one: the next brick, with a crack; the same edge, one pixel lower. The Chain puts
+the cells in a row, each one next to the one that it is most like, and stores of
+each cell only the bytes that are not the same as in the cell before.
+
+These are four cells of `games/default`, and their bytes, line by line:
+
+```
+  .#######   .#######   .#######   .#######        7f   7f   7f   7f
+  #.......   #.......   #.......   #.......        80   80   80   80
+  #.#.###.   #.###.#.   #.#.##.#   #...#..#        ae   ba   ad   89
+  #....#..   #.#...#.   #....#.#   #..#.#.#        84   a2   85   95
+  #.#..#..   #.##..#.   #.#..#.#   #..###.#        a4   b2   a5   9d
+  #.#..#..   #.#...##   #.#..#.#   #..#.#.#        a4   a3   a5   95
+  #.#..#..   #.###.#.   #.#..#.#   #..#.#.#        a4   ba   a5   95
+  #.......   #.......   #.......   #.......        80   80   80   80
+```
+
+The first one is stored whole. Of each one of the others, first a byte that says
+which lines change, with a bit for each line, the first one on the left; and then
+the lines that change:
+
+```
+  7f 80 ae 84 a4 a4 a4 80
+  3e ba a2 b2 a3 ba          3e = 00111110: lines 3 to 7 change
+  3e ad 85 a5 a5 a5
+  3e 89 95 9d 95 95
+```
+
+26 bytes instead of 32, and the Greedy cannot save any: no cell ends as another
+one starts. A cell with one line that changes takes 2 bytes. In four colours a cell
+has 16 bytes, 8 for its left half and 8 for the right one, and each half has its byte
+of bits; in mode 0 it has 32, and four of them.
+
+**The order** is what makes it good. Datagen measures how many bytes change between every
+two cells, starts at one, goes always to the nearest one that is left, and then moves
+cells to other places, and turns pieces of the row round, while something is won. Trying
+200 times more only wins 1 % in Cesare, so it is not done.
+
+**A cell upside down or mirrored is the same cell** for the Chain and for the Greedy,
+when whoever reads the cells can turn them, as the cell maps can. So each one goes in the row
+in the form that is most like the cell before.
+
+**The price** is that a cell cannot be read alone: it has to be made from the ones before.
+To have it, copy the first cell and change it, cell by cell:
+
+```
+  copy the first cell to the buffer
+  for each cell, up to the one that is wanted:
+      take the byte of bits
+      for each one of the 8 lines:
+          if its bit is 1, take a byte and put it in that line of the buffer
+          if not, leave the line as it is
+```
+
+So as not to start always at the first cell of the game, the row is cut in segments, each
+one with its first cell whole and its length, to jump over it. Where to cut is explained in
+[CELL-MAPS.md](CELL-MAPS.md#how-the-cells-are-packed), with the Z80 side.
+
+This is also **where it cannot be used**. The sprite library draws a cell from its
+address, at any moment, with all its bytes there. A cell of a BTILE is in its dataset, and
+that is where it is read: Jigsaw and the Greedy give it whole, and the Chain would not. In
+the cell maps ([SCREEN-STORE.md](SCREEN-STORE.md)) the cells of a screen are copied to low
+memory when it is entered, and there is a moment to make them.
+
+## What the build uses
+
+Nothing has to be chosen, and there is no option. The build packs with all the
+algorithms that can be used in each place, keeps the smallest one, and says it:
+
+| Cells | Algorithms |
+|---|---|
+| of the BTILEs of each dataset, and of the ones in the program | Jigsaw, Greedy |
+| shared by the datasets ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md)) | Jigsaw, Greedy |
+| of the cell maps, on the ZX 128 and the CPC 6128 | Jigsaw, Greedy, Chain |
+| of the cell maps, on the ZX 48 and the CPC 464 | none: the cells are in the program and are drawn from there |
+
+```
+@@OUTPUT@@
+```
+
+A line for each place, and the last one is for all the game; `make mem` repeats that
+one. The Chain needs some more code (64 bytes on the ZX, up to 88 in mode 0), that is in the
+program only if it is used, so it has to win by more than that; if it wins by less, the
+line says so.
+
+If Jigsaw and the Greedy take the same, Jigsaw is used in a dataset and the Greedy in
+the shared cells, as before there was a choice. Iteration 2 was also tried in each
+dataset once. It is not any more: in 144 arenas, those of all the games of RAGE1 on all
+the platforms and those of Cesare, it never was smaller than the Greedy, and the 54 times
+that it was as small, the bytes were the same ones.
+
+The algorithms are in `lib/RAGE/BTileUtils.pm` (`btile_deduplicate_arena_jigsaw()`,
+`greedy_superstring()` and `btile_deduplicate_arena_best()`, that chooses) and, with the
+Chain, in `lib/RAGE/Datagen/CellMaps.pm`.
