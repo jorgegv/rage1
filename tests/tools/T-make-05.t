@@ -103,6 +103,10 @@ for my $c ( [ '128-sp1', 'sp1', 0xD1ED, 'SP1 data' ], [ '128-jsp', 'jsp', 0xE840
         "T-make-05-$name-cells-data: the block one byte into $what fails" ) or diag( $out );
 }
 
+# a game with cell maps (#530): the message has the other way to store the screens
+( $st, $out ) = check( set_end( $map{'48-jsp'}, 0xE601 ) . "_cell_map_draw                  = \$9000 ; addr, public, , cell_map_c, code_compiler, cell_map.c:1\n", 48, 'jsp' );
+ok( $st != 0 && $out =~ /: reduce the program size, or try SCREEN_STORE BTILE \(doc\/SCREEN-STORE\.md\)$/m, 'T-make-05-cellmaps: the message with cell maps' ) or diag( $out );
+
 # 48K SP1: the stack, CRT_STACK_SIZE bytes below REGISTER_SP, is a limit too
 ( $st, $out ) = check( $map{'48-sp1'} =~ s/^(CRT_STACK_SIZE\s+= \$)[0-9A-F]{4}/${1}0200/mr, 48, 'sp1' );
 ok( $st == 0 && $out =~ /^  OK: .* bytes free below the stack \(512 bytes below \$D1D1\) at \$CFD1$/m,

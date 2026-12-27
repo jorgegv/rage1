@@ -21,6 +21,8 @@
 #   -cellmaps  with the cell maps (#530): the row of their low memory, below
 #           JSP's tables, up to which the largest dataset is allowed, and
 #           their bytes in a bank
+#   -cellmaps-zx  the same on the ZX 128: their low memory, at the end of the
+#           dataset buffer, and their bytes in bank 4 and in another
 #   -banks  each bank of the config: the banked code in bank 4, the codeset
 #           and datasets banktool put in each, USED the size of bank_<n>.bin,
 #           an empty bank all FREE
@@ -176,8 +178,9 @@ sub row { sprintf( '^  %-12s  \$%04x  \$%04x  %5d$', $_[0], $_[1], $_[2], $_[2] 
 foreach my $c ( [ 'jsp', 0xE840 ], [ 'sp1', 0xD1ED ] ) {
     my ( $gfx, $data ) = @$c;
     my %total;
-    foreach my $size ( 0, 100 ) {
-        my $dir = tree( stack_size => 192, sp => 0x8181, shared => $size );
+    foreach my $size ( 0, 100, 'cellmaps' ) {
+        my $maps = $size eq 'cellmaps';
+        my $dir = tree( stack_size => 192, sp => 0x8181, shared => $maps ? 0 : $size );
         symlink( "$ROOT/engine/include", "$dir/engine/include" ) or die "symlink: $!\n";
         write_file( "$dir/etc/rage1-config.yml", "interrupts_128:\n  iv_table_addr: 0x8000\n  base_code_address: 0x8184\n"
             . sprintf( "memory_map:\n  zx128:\n    shared_btile_cells_base: 0x%04X\n", $data - 512 ) );
@@ -185,10 +188,20 @@ foreach my $c ( [ 'jsp', 0xE840 ], [ 'sp1', 0xD1ED ] ) {
             [ __Start => '8184' ], [ __data_compiler_head => 'A000' ], [ __data_stdlib_tail => 'A100' ], [ __bss_compiler_head => 'A100' ],
             [ __bss_stdlib_tail => 'A200' ], [ __code_compiler_head => 'A200' ], [ __code_user_tail => 'B000' ],
             [ __smc_jump_vectors_head => 'B000' ], [ __smc_user_tail => 'B010' ] ) );
-        write_file( "$dir/build/generated/game_data.h", "#define BUILD_MAX_DATASET_SIZE 9000\n" );
+        write_file( "$dir/build/generated/game_data.h", "#define BUILD_MAX_DATASET_SIZE 9000\n" . ( $maps ? "#define CELL_MAP_LOW_SIZE       2500\n" : '' ) );
+        write_file( "$dir/build/generated/bank_bins.cfg", slurp( "$dir/build/generated/bank_bins.cfg" ) . "cells 4 x 300\ncells 7 x 1234\n" ) if $maps;
         rename( "$dir/build/generated/datasets/dataset_$_.bin", "$dir/build/generated/datasets/dataset_$_.bin.save" ) for 0, 1;
         my ( $st, $out, $err ) = report( $dir, "$gfx-128" );
         ( $total{ $size } ) = $out =~ /^  TOTAL +(\d+)/m;
+        if ( $maps ) {
+            my @rows = ( row( 'databuf', 0x5B00, 0x5B00 + 6499 ), row( 'cellmap', 0x5B00 + 6500, 0x5B00 + 8999 ),
+                $gfx eq 'sp1' ? row( 'heap', 0x5B00 + 9000, 0x7FFF ) : () );
+            like( $out, qr/${\ join( '\n', @rows ) }/m, "T-mem-01-cellmaps-zx: $gfx: the rows" ) or diag( $out );
+            like( section( $out, 'BANK 4' ), qr/^  cells\s+300\n\n  TOTAL\s+5300\s*$/m, "T-mem-01-cellmaps-zx: $gfx: the cells in bank 4" ) or diag( $out );
+            like( section( $out, 'BANK 7' ), qr/^  cells\s+1234\n\n  TOTAL\s+1234\s*$/m, "T-mem-01-cellmaps-zx: $gfx: the cells in bank 7" );
+            like( $out, qr/Max\. allowed dataset size: 6500$/m, "T-mem-01-cellmaps-zx: $gfx: the largest dataset" );
+            next;
+        }
         my $row = row( 'sharedcells', $data - 512, $data - 413 );
         $size ? like( $out, qr/$row/m, "T-mem-01-shared-zx: $gfx: the row" ) : unlike( $out, qr/sharedcells/, "T-mem-01-shared-zx: $gfx: no block, no row" );
     }

@@ -365,7 +365,7 @@ if ( defined( $opt_m ) ) {
         $free += $_ foreach values %room;
         die sprintf( "** Error: the cell maps (%d bytes of cells and %d of their table) do not fit in what is left of the banks (%d bytes): %s; %s\n",
             length( $cells ), length( $table ), $free,
-            defined( $cell_map_table ) ? sprintf( '%d bytes too many', length( $cells ) - $start ) :
+            defined( $cell_map_table ) ? sprintf( '%d bytes too many', length( $cells ) - $start - ( @cell_map_pieces ? $opt_m - 1 : 0 ) ) :
                 sprintf( 'the table needs %d bytes more in one bank', length( $table ) - ( sort { $b <=> $a } values %room )[ 0 ] ),
             $other_store );
     }

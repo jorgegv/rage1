@@ -48,7 +48,9 @@ sub attr_byte {
     my $colour = { map { ( qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE ) )[ $_ ] => $_ } 0 .. 7 };
     my $byte = 0;
     foreach my $t ( split( /\|/, $attr =~ s/[\s()]//gr ) ) {
-        if ( $t =~ /^(INK|PAPER)_(\w+)$/ and defined( $colour->{ $2 } ) ) { $byte |= $colour->{ $2 } << ( $1 eq 'INK' ? 0 : 3 ); }
+        my ( $what, $name ) = split( /_/, $t, 2 );
+        my $shift = { INK => 0, PAPER => 3 }->{ $what };
+        if ( defined( $shift ) and defined( $colour->{ $name // '' } ) ) { $byte |= $colour->{ $name } << $shift; }
         elsif ( $t eq 'BRIGHT' ) { $byte |= 0x40; }
         elsif ( $t eq 'FLASH' ) { $byte |= 0x80; }
         elsif ( $t =~ /^(0x[0-9a-f]+|\d+)$/i ) { $byte |= ( $t =~ /^0x/i ? hex( $t ) : $t ); }

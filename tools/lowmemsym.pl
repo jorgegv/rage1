@@ -46,6 +46,7 @@ while ( my $line = <$map> ) {
 print "Checking LOWMEM symbols...";
 
 my $errors;
+my $highest = 0;
 foreach my $sym ( @symbols ) {
     my $addr = 0;
     if ( defined( $symbol_address{ $sym } ) ) {
@@ -56,6 +57,7 @@ foreach my $sym ( @symbols ) {
     }
     if ( $addr >= $threshold ) {
         $errors++;
+        $highest = $addr if $addr > $highest;
         printf( "\n** Warning: symbol '%s' linked at address \$%X", $sym, $addr );
     } else {
         if ( $verbose ) {
@@ -65,6 +67,10 @@ foreach my $sym ( @symbols ) {
 }
 
 print ( $errors ? "\n" : "OK\n" );
+# the code of the cell maps (#530) is in this memory
+printf( "** Error: these symbols must be below \$%X, and the highest starts %d bytes over it: reduce the program size%s\n",
+    $threshold, $highest - $threshold, defined( $symbol_address{'_cell_map_draw'} ) ? ', or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md)' : '' )
+    if $errors;
 
 # -b "<map> ...": maps of code linked on its own to run in a bank paged in
 # at 0xC000 (CODESETs, banked code).  Such code gets its own copy of every
