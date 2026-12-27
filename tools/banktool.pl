@@ -379,11 +379,13 @@ if ( $opt_m ) {
         last if $done;
     }
     if ( not $done ) {
+        # with the Chain, what is over are whole segments, and part of the last one
+        # could be in the space that is left
         my $free = 0;
         $free += $_ foreach values %room;
         die sprintf( "** Error: the cell maps (%d bytes of cells and %d of their table) do not fit in what is left of the banks (%d bytes): %s%s\n",
             length( $cells ), length( $table ), $free,
-            defined( $cell_map_table ) ? sprintf( '%d bytes too many', length( $cells ) - $start - ( ( @cell_map_pieces and not $opt_C ) ? $opt_m - 1 : 0 ) ) :
+            defined( $cell_map_table ) ? sprintf( '%s%d bytes too many', ( $opt_C ? 'up to ' : '' ), length( $cells ) - $start - ( ( @cell_map_pieces and not $opt_C ) ? $opt_m - 1 : 0 ) ) :
                 sprintf( 'the table needs %d bytes more in one bank', length( $table ) - ( sort { $b <=> $a } values %room )[ 0 ] ),
             $other_store );
     }

@@ -566,7 +566,7 @@ First find your message:
 |---|---|
 | `dataset_N.bin size (…) is greater than … bytes: N bytes too many`, or `dataset_N.bin (…) > DATASET_MAXSIZE (…): N bytes too many` on the CPC 6128 | the dataset buffer: this dataset is too big, unpacked |
 | `There is no dataset layout possible with the available memory banks: …` | the banks |
-| `the cell maps (…) do not fit in what is left of the banks (…): N bytes too many` | the banks, by the cells |
+| `the cell maps (…) do not fit in what is left of the banks (…): N bytes too many`, or `up to N bytes too many` if they are packed with the Chain, that is cut only in some places | the banks, by the cells |
 | `the main binary ends at $…, N bytes into …` | the memory of the program (ZX) |
 | `these symbols must be below $C000, and the highest starts N bytes over it` | the low memory of the program (ZX 128) |
 | `… N bytes too many: reduce the program size …` | the memory of the program (CPC) |
