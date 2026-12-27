@@ -541,13 +541,14 @@ it is done in all the games and there is no option. A program that changed the p
 a BTILE while the game runs would change them in the other BTILEs that share them; the engine
 never does.
 
-In Cesare for the ZX 128, in bytes:
+In Cesare, with `SCREEN_STORE BTILE`, in bytes. The CPC 6128 is in two colours, with the
+block of shared cells:
 
-| | One by one | Shared |
-|---|---|---|
-| Pointers of the ten datasets | 24,468 | 21,892 |
-| The largest dataset, unpacked, that is what the buffer has to hold | 10,086 | 9,844 |
-| The ten datasets, packed with ZX0, in the banks | 52,166 | 51,496 |
+| | ZX 128, one by one | ZX 128, shared | CPC 6128, one by one | CPC 6128, shared |
+|---|---|---|---|---|
+| Pointers of the datasets | 24,468 | 21,892 | 24,022 | 21,314 |
+| The largest dataset, unpacked, that is what the buffer has to hold | 10,086 | 9,844 | 9,750 | 9,462 |
+| The datasets, packed with ZX0, in the banks | 52,166 | 51,496 | 42,067 | 41,396 |
 
 ZX0 already stored a part of what is repeated, so the banks win less than the buffer. On the
 ZX 48 and the CPC 464 nothing is packed, and the whole saving counts. The small games of
