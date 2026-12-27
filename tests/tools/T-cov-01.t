@@ -64,8 +64,8 @@ use Test::More;
 my $root     = abs_path( "$FindBin::Bin/../.." );
 my $keywords = "$root/tests/coverage/keywords.txt";
 # the CPC features (the AY audio backends, the 6128 platform ones) were
-# allowed until tier B built a cpc6128 game with music (#426).  The cell maps (#530) run
-# in tier C (C-default_jsp-cpc6128-cellmaps)
+# allowed until tier B built a cpc6128 game with music (#426).  The cell maps (#530) are
+# in the -cellmaps cases of the tiers I and C
 my @ALLOW    = qw( GFX_BACKEND_ALT CELL_MAPS );
 
 sub slurp_lines {
