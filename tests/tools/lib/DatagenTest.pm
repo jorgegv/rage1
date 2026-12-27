@@ -16,7 +16,7 @@ use File::Path qw( make_path );
 use File::Spec;
 use File::Temp qw( tempdir );
 
-our @EXPORT_OK = qw( $FIXDIR make_game run_datagen add_lines edit_file write_file slurp features gen_files gen_diff cell_map_cells );
+our @EXPORT_OK = qw( $FIXDIR make_game run_datagen add_lines edit_file write_file slurp features gen_files gen_diff cell_map_cells btile_pointers );
 
 use Cwd qw( abs_path );
 my $root      = abs_path( dirname( __FILE__ ) . "/../../.." );
@@ -170,6 +170,26 @@ sub gen_diff {
         }
     }
     return undef;
+}
+
+# btile_pointers( $c ): the pointers to the cells of each frame of each BTile in
+# the C source of a dataset, as the engine reads them: from the table of BTiles,
+# through btile_tiles.  Returns { name => [ [ C pointer, ... ] of each frame ] };
+# a pointer out of btile_tiles is undef
+sub btile_pointers {
+    my $c = shift;
+    my ( $pool ) = $c =~ /^uint8_t \*btile_tiles\[ \d+ \] = \{\n(.*?)^\};/ms;
+    my @pool = ( $pool // '' ) =~ /^\t(.*?),\t/mg;
+    my ( $table ) = $c =~ /^struct btile_s all_btiles\[ \d+ \] = \{\n(.*?)^\};/ms;
+    my @names = $c =~ /^\/\/ Start of Big tile '(\w+)'$/mg;
+    my %pointers;
+    foreach my $btile ( split( /\n/, $table // '' ) ) {
+        my $name = shift( @names );
+        my ( $rows, $cols ) = $btile =~ /(\d+), (?:\.num_cols = )?(\d+), /;
+        my ( $frames ) = $btile =~ /\.frames/ ? $c =~ /^struct btile_frame_s btile_${name}_frames\[ \d+ \] = \{\n(.*?)^\};/ms : $btile;
+        $pointers{ $name } = [ map { [ @pool[ $_ .. $_ + $rows * $cols - 1 ] ] } $frames =~ /&btile_tiles\[ (\d+) \]/g ];
+    }
+    return \%pointers;
 }
 
 # cell_map_cells( $bytes, $table, $size, $chain ): the cell of each number of the

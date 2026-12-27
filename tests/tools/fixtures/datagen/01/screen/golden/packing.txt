@@ -1,0 +1,2 @@
+packing of the game: Jigsaw for the BTILEs in the program: 16 bytes
+pointers of the BTILEs: 4 bytes without sharing them, 4 shared

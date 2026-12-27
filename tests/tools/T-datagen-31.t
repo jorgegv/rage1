@@ -33,7 +33,7 @@ use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff btile_pointers );
 use Test::More;
 
 # the BTiles: their cells, a hex byte repeated in the 8 lines of each, or the 8
@@ -78,7 +78,7 @@ sub run_game {
 }
 
 # the cells of each BTile of a dataset, in hex, read as the engine does
-# through the pointers of btile_<name>_frame_0_tiles; and the size of the
+# through the table of BTiles and btile_tiles; and the size of the
 # dataset's own cells, undef without them
 sub cells {
     my ( $r, $dataset, $size ) = @_;
@@ -86,12 +86,12 @@ sub cells {
     my ( $own ) = $c =~ /uint8_t all_dataset_btile_data\[ \d+ \] = \{(.*?)\};/s;
     $own = pack( 'C*', map { hex } $own =~ /0x([0-9a-f]{2})/g ) if defined( $own );
     my %cells;
-    while ( $c =~ /uint8_t \*btile_(\w+)_frame_0_tiles\[ \d+ \] = \{(.*?)\};/sg ) {
-        my ( $name, $list ) = ( $1, $2 );
+    my $pointers = btile_pointers( $c );
+    foreach my $name ( keys %$pointers ) {
         $cells{ $name } = [ map {
                 /^&all_dataset_btile_data\[ (\d+) \]$/ ? unpack( 'H*', substr( $own // '', $1, $size ) ) :
                 /^\(uint8_t \*\) 0x([0-9a-f]{4})$/ ? unpack( 'H*', substr( $r->{block} // '', hex( $1 ) - hex( $r->{define}{SHARED_BTILE_CELLS_BASE} ), $size ) ) : "?$_"
-            } map { s/^\s+|\s+$//gr } split( /,/, $list ) ];
+            } map { $_ // '' } @{ $pointers->{ $name }[ 0 ] } ];
     }
     return ( \%cells, defined( $own ) ? length( $own ) : undef, $c );
 }

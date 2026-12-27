@@ -17,7 +17,8 @@
 use strict;
 use warnings;
 use FindBin;
-use lib "$FindBin::Bin/../../lib";
+use lib "$FindBin::Bin/lib", "$FindBin::Bin/../../lib";
+use DatagenTest qw( btile_pointers );
 use Test::More;
 
 require RAGE::BTileUtils;
@@ -71,7 +72,7 @@ sub run_generate {
             btiles => [ 0 .. $#btiles ],
             btile_global_to_dataset_index => { map { $_ => $_ } 0 .. $#btiles },
         } },
-        conditional_build_features => {},
+        conditional_build_features => { ANIMATED_BTILES => 1 },	# all the frames in the table
         h_game_data_lines          => [],
         c_dataset_lines            => {},
     };
@@ -82,9 +83,11 @@ sub run_generate {
     my @arena = map { hex } $body =~ /0x([0-9a-f]{2}),/g;
     $size == @arena or die "arena: declared $size bytes, has " . scalar( @arena ) . "\n";
     my %ptr;
-    while ( $c =~ /uint8_t \*btile_(\w+)_frame_(\d+)_tiles\[ \d+ \] = \{\n(.*?)\};/sg ) {
-        my ( $key, $list ) = ( "$1/$2", $3 );
-        $ptr{$key} = [ $list =~ /&all_dataset_btile_data\[ (\d+) \]/g ];
+    my $pointers = btile_pointers( $c );
+    foreach my $name ( keys %$pointers ) {
+        foreach my $f ( 0 .. $#{ $pointers->{$name} } ) {
+            $ptr{"$name/$f"} = [ map { ( $_ // '' ) =~ /^&all_dataset_btile_data\[ (\d+) \]$/ } @{ $pointers->{$name}[$f] } ];
+        }
     }
     return ( \@arena, \%ptr );
 }
