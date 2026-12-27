@@ -9,6 +9,17 @@
   different cells.  Nothing else changes in the game's data or code.  `SCREEN_STORE BTILE`,
   the default, stores them as always.  `doc/SCREEN-STORE.md` is the guide to choose, and to
   make a game fit; `doc/CELL-MAPS.md` explains how it works.
+- The cells of the cell maps, on the ZX 128 and the CPC 6128, are packed with the algorithm
+  that takes the least of three: Jigsaw, the Greedy, that now stores each cell in the
+  form (upside down, mirrored) that overlaps best, and a new one, the Chain, that stores of
+  each cell only the bytes that are not as in a cell that is nearly the same.  In Cesare
+  they go from 15,756 bytes to 11,809 in 4 colours (CPC 6128), and from 7,787 to 6,759 on
+  the ZX 128.  There is nothing to choose.
+- The build says what each packing algorithm takes and which one it selected, for the cell
+  maps, for each dataset and for the block of shared cells, that now tries Jigsaw too, and a
+  line for all the game, that `make mem` repeats (`doc/BTILE-DATA-DEDUPE.md`).  The bytes of
+  a game without `SCREEN_STORE CELLMAP` do not change, unless Jigsaw wins in its block of
+  shared cells.
 - When the screens or the program do not fit, the build says by how many bytes, and names
   the other `SCREEN_STORE` when it may help (#530).
 - The block of BTile cells shared by the datasets (#516) is turned on with a line of the
