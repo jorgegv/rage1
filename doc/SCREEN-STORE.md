@@ -224,7 +224,7 @@ screens in one dataset, with `CELLMAP`:
 ```
 PROGRAM (always mapped), map S
   ...
-  FREE                        13675
+  FREE                        13605
 
 LOW MEMORY, $0040-$3fff
   SECTION       START  END     SIZE
@@ -244,16 +244,16 @@ BANK 5
 
 BANK 6
   CONTENTS          SIZE
-  cells              544
+  cells              385
   ...
-  FREE                        15840
+  FREE                        15999
 ```
 
 1. **The banks.** `SIZE` is here what a dataset takes in the bank, with its grids, and the
-   size unpacked is at its right. The 987 bytes and the 544 of the cells are 1,531; with
+   size unpacked is at its right. The 987 bytes and the 385 of the cells are 1,372; with
    `BTILE`, `dataset_0` takes 1,796. All the banks are in the report, also the empty ones,
    so the `FREE` of all of them can be added as it is.
-2. **`FREE` of `PROGRAM`**: 13,675, and 14,228 with `BTILE`.
+2. **`FREE` of `PROGRAM`**: 13,605, and 14,228 with `BTILE`.
 3. **`max. allowed`**: the most that a dataset can be, 10,580 bytes, and 12,211 with
    `BTILE`. The difference is `cellmap`. `databuf` is only as big as the largest dataset,
    1,148 bytes here and 4,634 with `BTILE`.
@@ -615,17 +615,22 @@ Bytes that the datasets, the grids and the cells take in the banks: less is bett
 | ZX 128 | `BTILE` | `CELLMAP` | Difference |
 |---|---|---|---|
 | Cesare, 56 screens, SP1 | 52,166 | 34,054 | -18,112 |
-| `mapgen`, 7 screens, SP1 | 1,688 | 1,269 | -419 |
-| `tutorial`, 4 screens, JSP | 1,981 | 1,923 | -58 |
-| `monochrome`, 3 screens, SP1 | 2,105 | 2,074 | -31 |
-| `default` and `default_jsp`, 3 screens | 2,261 | 2,313 | +52 |
+| `mapgen`, 7 screens, SP1 | 1,688 | 1,249 | -439 |
+| `tutorial`, 4 screens, JSP | 1,981 | 1,903 | -78 |
+| `monochrome`, 3 screens, SP1 | 2,105 | 2,062 | -43 |
+| `default` and `default_jsp`, 3 screens | 2,261 | 2,301 | +40 |
 
 | CPC 6128 | `BTILE` | `CELLMAP` | Difference |
 |---|---|---|---|
 | Cesare, 56 screens, `1_MONO` (`BTILE` with 2,047 bytes more in the block of shared cells) | 42,067 | 34,583 | -7,484 |
-| `mapgen`, 7 screens, `1` | 1,796 | 1,531 | -265 |
-| `default` and `default_jsp`, 3 screens, `1_IMASK` | 2,566 | 2,503 | -63 |
-| `monochrome`, 3 screens, `1_IMASK` | 2,413 | 2,488 | +75 |
+| `mapgen`, 7 screens, `1` | 1,796 | 1,372 | -424 |
+| `default` and `default_jsp`, 3 screens, `1_IMASK` | 2,566 | 2,485 | -81 |
+| `monochrome`, 3 screens, `1_IMASK` | 2,413 | 2,379 | -34 |
+
+The Chain was selected in Cesare, and in `mapgen` and `monochrome` on the CPC 6128; in the
+others it wins less than its code, and the Greedy was. The row of Cesare on the CPC 6128 was
+measured before the Chain: in a later version of the game its cells take 6,718 bytes with it,
+and 7,796 with Jigsaw.
 
 And the largest dataset, unpacked, that is what the buffer has to hold, on the ZX 128. The
 last column is what `CELLMAP` takes from the buffer:
@@ -637,6 +642,7 @@ last column is what `CELLMAP` takes from the buffer:
 | `tutorial` | 2,024 | 1,388 | 2,113 |
 | `default_jsp` | 1,565 | 1,248 | 2,134 |
 
-The program takes between 547 and 585 bytes more with `CELLMAP` in all of them.
+The program takes between 547 and 585 bytes more with `CELLMAP` in all of them, and 60 to 70
+more where the Chain was selected.
 
 How it works inside is in [CELL-MAPS.md](CELL-MAPS.md).
