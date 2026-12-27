@@ -654,16 +654,8 @@ sub dump_internal_data {
 print "Reading configuration...\n";
 $ctx->{cfg} = rage1_get_config();
 
-our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C, $opt_S, $opt_M );
-getopts("b:d:ct:s:p:B:C:S:M");
-
-# -M (#530): the cell maps, memory_map.cpc-banked.cell_maps; no other platform
-# has them
-my @cell_maps_keys = grep { $_ ne 'cpc-banked' and $ctx->{cfg}->{'memory_map'}{ $_ }{'cell_maps'} } sort keys %{ $ctx->{cfg}->{'memory_map'} };
-die "** Error: memory_map.$cell_maps_keys[0].cell_maps: the cell maps are only for cpc6128 (memory_map.cpc-banked)\n"
-    if @cell_maps_keys;
-die "** Error: datagen.pl -M: the cell maps are only for cpc6128\n"
-    if $opt_M and lc( $opt_p // '' ) ne 'cpc6128';
+our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C, $opt_S );
+getopts("b:d:ct:s:p:B:C:S:");
 
 # #407: codeset banks and codeset ORG from the banking: section of the
 # platform: cpc-banked for -p cpc6128 (the CPC 6128 build always passes it),
@@ -820,8 +812,9 @@ if ( $is_cpc_platform and not $has_screens ) {
     print "Running consistency checks...\n";
     run_consistency_checks( $ctx );
 
-    # the cell maps take BTILEs out of the screens, so out of the datasets
-    split_cell_map_btiles( $ctx ) if $opt_M;
+    # the cell maps (SCREEN_STORE CELLMAP) take BTILEs out of the screens, so
+    # out of the datasets
+    split_cell_map_btiles( $ctx ) if ( $ctx->{game_config}->{'screen_store'} // 'BTILE' ) eq 'CELLMAP';
 
     # process data dependencies
     print "Computing dataset dependencies...\n";

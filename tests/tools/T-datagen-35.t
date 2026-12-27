@@ -1,10 +1,10 @@
 #!/usr/bin/env perl
 # T-datagen-35: the cell maps of a CPC 6128 game (#530, doc/CELL-MAPS.md;
-# datagen.pl -M, from memory_map.cpc-banked.cell_maps)
+# SCREEN_STORE CELLMAP)
 #
 # A PLATFORM cpc6128 game with three screens in two datasets.  The reference is
-# the output without -M: each screen is painted from its list of BTILEs and the
-# pointers of their cells, and with -M from the grid, the table and the cells,
+# the output without it: each screen is painted from its list of BTILEs and the
+# pointers of their cells, and with it from the grid, the table and the cells,
 # as the engine reads them, and then the BTILEs that stay on top.
 #   -mono, -mode1, -mode0
 #             the pictures and the tile types are the same, with all the BTILEs
@@ -21,16 +21,19 @@
 #   -seed     the same output for any Perl hash seed, also with new rules in
 #             several tables of a screen
 #   -low      CELL_MAP_LOW_SIZE is the low memory that the loader uses
-#   -none     a game without plain obstacles: the output without -M
+#   -none     a game without plain obstacles: the output without it
+#   -default  SCREEN_STORE BTILE gives the output without it, on any platform; the
+#             last SCREEN_STORE wins
 #   -big      a screen with more than 256 different cells is an error
 #   -events   ENABLE_BTILE in a rule of the game events is an error
-#   -platform -M on another platform is an error
+#   -platform CELLMAP on another platform is an error
+#   -bad      another value is an error
 
 use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen edit_file write_file slurp gen_diff );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff );
 use Test::More;
 
 my ( $TOP, $LEFT, $ROWS, $COLS ) = ( 1, 1, 21, 30 );	# GAME_AREA of the fixture
@@ -106,6 +109,7 @@ sub game {
     my $mode = $o{mode} // '1_MONO';
     edit_file( $t, 'game_config/Game.gdata', 'ZX_TARGET	48', $o{config} // "PLATFORM	cpc6128\n\tCPC_MODE	$mode"
         . ( $mode eq '1_MONO' ? '' : "\n\tCPC_PALETTE	0,26,6,24" ) );
+    add_lines( $t, 'game_config/Game.gdata', 'END_GAME_CONFIG', map { "SCREEN_STORE	$_" } @{ $o{store} // [] } );
     write_tile( $t, $_, $TILE{ $_ } ) foreach keys %TILE;
     write_tile( $t, 'Spin', [ [ 'X' ], [ 'L' ] ], "\tFRAMES\t2\n\tSEQUENCE\tNAME=Run FRAMES=0,1\n" );
     edit_file( $t, 'btiles/Spin.gdata', "ROWS\t2", "ROWS\t1" );
@@ -121,8 +125,8 @@ sub game {
 
 sub run_game {
     my ( $name, $maps, %o ) = @_;
-    my $t = game( %o );
-    my $r = run_datagen( $t, platform => $o{platform} // 'cpc6128', seed => $o{seed}, args => [ $maps ? '-M' : () ] );
+    my $t = game( %o, $maps ? ( store => [ 'CELLMAP' ] ) : () );
+    my $r = run_datagen( $t, platform => $o{platform} // 'cpc6128', seed => $o{seed} );
     is( $r->{status}, 0, "$name: datagen exits 0" ) or diag( $r->{err} );
     $r->{tree} = $t;	# keeps the temporary directory
     return $r;
@@ -247,8 +251,8 @@ foreach my $m ( [ '-mono', 8, '1_MONO' ], [ '-mode1', 16, 1 ] ) {
 
 # -stay, -rules, -low
 {
-    my $t = game();
-    my $r = run_datagen( $t, platform => 'cpc6128', args => [ '-M' ], dump => 1 );
+    my $t = game( store => [ 'CELLMAP' ] );
+    my $r = run_datagen( $t, platform => 'cpc6128', dump => 1 );
     is( $r->{status}, 0, '-stay: datagen exits 0' ) or diag( $r->{err} );
     my $all_state;
     eval( slurp( "$r->{gen}/internal_state.dmp" ) =~ s/^\$all_state/\$all_state/r );
@@ -295,20 +299,32 @@ my @many_screens = map { [ $_ == 1 ? 'Main' : "S$_", $_ - 1, "OBSTACLE NAME=M BT
 {
     my @screens = ( [ 'Main', 0, 'DECORATION NAME=D1 BTILE=Dot ROW=12 COL=12' ] );
     my ( $off, $on ) = map { run_game( '-none', $_, screens => \@screens, rules => '' ) } 0, 1;
-    is( gen_diff( $off->{gen}, $on->{gen} ), undef, '-none: no plain obstacles: the output without -M' );
+    is( gen_diff( $off->{gen}, $on->{gen} ), undef, '-none: no plain obstacles: the output without it' );
+}
+
+# -default
+foreach my $platform ( qw( cpc6128 zx48 ) ) {
+    my %o = ( platform => $platform, config => "PLATFORM	$platform", rules => '' );
+    my ( $off, $on ) = map { run_game( "-default ($platform)", 0, %o, store => $_ ) } [], [ 'BTILE' ];
+    is( gen_diff( $off->{gen}, $on->{gen} ), undef, "-default ($platform): BTILE is the output without it" );
+}
+{
+    my ( $maps, $last ) = map { run_game( '-default', 0, store => $_ ) } [ 'CELLMAP' ], [ 'BTILE', 'CELLMAP' ];
+    is( gen_diff( $maps->{gen}, $last->{gen} ), undef, '-default: the last SCREEN_STORE wins' );
 }
 
 # the errors
 sub error_is {
     my ( $name, $re, %o ) = @_;
-    my $r = run_datagen( game( %o ), platform => $o{platform} // 'cpc6128', args => [ '-M' ] );
+    my $r = run_datagen( game( store => [ 'CELLMAP' ], %o ), platform => $o{platform} // 'cpc6128' );
     isnt( $r->{status}, 0, "$name: datagen fails" );
     like( $r->{err}, $re, "$name: the message" );
 }
 error_is( '-big', qr/Screen 'Main': the grid of its cell map has 400 different cells, and the most is 256/, tiles => \%many, rules => '',
     screens => [ [ 'Main', 0, 'OBSTACLE NAME=M1 BTILE=Many1 ROW=1 COL=1', 'OBSTACLE NAME=M2 BTILE=Many2 ROW=11 COL=1' ] ] );
-error_is( '-events', qr/cell_maps: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE/,
+error_is( '-events', qr/SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE/,
     rules => rule( '__EVENTS__', 'CHECK USER_FLAG_IS_SET 1', 'DO DISABLE_BTILE Door' ) );
-error_is( '-platform', qr/datagen\.pl -M: the cell maps are only for cpc6128/, platform => $_, config => "PLATFORM	$_" ) foreach qw( zx48 zx128 cpc464 );
+error_is( '-platform', qr{^SCREEN_STORE: .*Game\.gdata, line \d+: CELLMAP is only for PLATFORM cpc6128}m, platform => $_, config => "PLATFORM	$_" ) foreach qw( zx48 zx128 cpc464 );
+error_is( '-bad', qr{^SCREEN_STORE: .*Game\.gdata, line \d+: SCREEN_STORE must be BTILE or CELLMAP$}m, store => [ 'CELLS' ] );
 
 done_testing();

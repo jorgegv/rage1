@@ -238,11 +238,6 @@ memory_map:
     ## buffer), at or below boot_org, and ends below the buffer
     shared_btile_cells_base:    0x0100
     shared_btile_cells_size:    0
-    ## optional: 1 stores the scenery of the screens as cell maps, a packed
-    ## grid of cell numbers for each one, and each different cell of the game
-    ## once, for games with many screens and many different cells (#530).  Only
-    ## here, not under another platform.  See doc/CELL-MAPS.md
-    cell_maps:                  0
     codeset_assets_base:        0x4000
     banked_function_table_base: 0x4000
 

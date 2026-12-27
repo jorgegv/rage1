@@ -215,12 +215,6 @@ SHARED_BTILE_CELLS_SIZE_ZX128	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"zx128"}{"shared_btile_cells_size"} // 0')
 
-# cpc-banked cell maps (#530, doc/CELL-MAPS.md), sourced from rage1-config.yml
-# (memory_map.cpc-banked.cell_maps; 0: none).  Passed to datagen as -M
-CELL_MAPS		= $(shell perl -MYAML -e \
-			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
-			   print $$c->{"memory_map"}{"cpc-banked"}{"cell_maps"} // 0')
-
 # cpc-banked codeset base (the swap window a codeset is paged into / run from),
 # sourced from rage1-config.yml (memory_map.cpc-banked.codeset_assets_base).
 # Passed to datagen via -C so the emitted codeset ORG matches the engine's

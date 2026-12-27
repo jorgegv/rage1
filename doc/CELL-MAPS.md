@@ -13,16 +13,15 @@ fit in the banks. #530 has the figures of one: it pays with dense screens cut fr
 full drawing, not with screens made of a few objects that repeat, that are smaller as
 BTILEs.
 
-To turn it on, in the `rage1-config.yml` of the game:
+To turn it on, in the `GAME_CONFIG` of the game:
 
-```yaml
-memory_map:
-  cpc-banked:
-    cell_maps: 1
+```
+SCREEN_STORE	CELLMAP
 ```
 
-It is only for `PLATFORM cpc6128`: `cell_maps` under another platform of
-`memory_map` is an error of `datagen.pl`.
+`SCREEN_STORE BTILE`, the default, stores the BTILEs and their placements as always.
+`CELLMAP` is only for `PLATFORM cpc6128`, and an error on the others: a game that is also
+for another platform has it in the `GAME_CONFIG` of its `cpc6128/` overlay.
 
 It does not need the block of [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), as it
 does that job for all the cells it stores. Both can be on, and then the block is

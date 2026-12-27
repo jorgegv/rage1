@@ -10,9 +10,9 @@ package RAGE::Datagen::CellMaps;
 ##
 ################################################################################
 ##
-## RAGE::Datagen::CellMaps — the cell maps of the CPC 6128 (#530, datagen.pl
-## -M, doc/CELL-MAPS.md): the plain obstacles of each screen as a grid of cell
-## numbers, and each different cell of the game stored once.
+## RAGE::Datagen::CellMaps — the cell maps of the CPC 6128 (#530, SCREEN_STORE
+## CELLMAP, doc/CELL-MAPS.md): the plain obstacles of each screen as a grid of
+## cell numbers, and each different cell of the game stored once.
 ##
 ## Exported: split_cell_map_btiles (before the dataset dependencies: takes the
 ## placements of the grids out of the screens) and generate_cell_maps (the
@@ -48,7 +48,7 @@ sub split_cell_map_btiles {
     # the number of a BTILE in a rule of the game events is one for all the
     # screens
     foreach my $rule ( map { $ctx->{all_rules}[ $_ ] } @{ $ctx->{game_events_rule_table} } ) {
-        die "cell_maps: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE, and the BTILEs of each screen are numbered again\n"
+        die "SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE, and the BTILEs of each screen are numbered again\n"
             if grep { $_ =~ $btile_action } @{ $rule->{'do'} };
     }
 
