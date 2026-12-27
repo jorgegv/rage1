@@ -15,7 +15,8 @@
 #   -chain   -C, the cells packed with the Chain: the pieces are cut only between
 #            two segments, and the engine finds all of them, in their order: the
 #            ones of a piece until a length of 0, that the last one does not
-#            have; with all the space used, and one byte more is the error
+#            have; with all the space used, and one byte more is the error; a
+#            segment that leaves no space for the length of 0 goes to the next bank
 #   -zero    -m 0, a game with SCREEN_STORE CELLMAP and nothing for the cell
 #            maps: the output without -m, and when the datasets do not fit the
 #            message names no other SCREEN_STORE
@@ -99,7 +100,8 @@ sub segments { my $n = 0; return map { pack( 'v', $_ ) . BankTest::bytes( ++$n, 
 # one and a length of 0 after the others but the last
 my @spaces = sort { $b <=> $a } map { 16384 - length( $plain->{'banks'}{ $_ } ) } 4 .. 7;
 my @exact = map { ( 100, $spaces[ $_ ] - 104 - ( $_ < 3 ? 2 : 0 ) - ( $_ ? 0 : 700 ) ) } 0 .. 3;
-foreach my $case ( [ 'four pieces', [ map { 50 + $_ * 37 % 300 } 1 .. 77 ], 4 ], [ 'one', [ 200, 300, 64 ], 1 ], [ 'exact', \@exact, 4 ] ) {
+foreach my $case ( [ 'four pieces', [ map { 50 + $_ * 37 % 300 } 1 .. 77 ], 4 ], [ 'one', [ 200, 300, 64 ], 1 ], [ 'exact', \@exact, 4 ],
+    [ 'no space for the length of 0', [ 100, $exact[ 1 ] - 42, 41, 50 ], 2 ] ) {
     my ( $name, $lengths, $pieces ) = ( "-chain: $case->[ 0 ]", @$case[ 1, 2 ] );
     my @segments = segments( @$lengths );
     my $res = run( 16, join( '', @segments ), 700, '-C' );
@@ -110,8 +112,8 @@ foreach my $case ( [ 'four pieces', [ map { 50 + $_ * 37 % 300 } 1 .. 77 ], 4 ],
     foreach my $piece ( @{ $res->{'pieces'} } ) {
         my ( $bank, $address ) = @$piece;
         while ( @got < @segments ) {
-            my $length = unpack( 'v', in_bank( $res, $bank, $address, 2 ) );
-            last if not $length;
+            my $length = unpack( 'v', in_bank( $res, $bank, $address, 2 ) // '' );
+            last if ( $length // die "$name: no length of 0 at the end of bank $bank\n" ) == 0;
             push @got, in_bank( $res, $bank, $address, $length + 2 );
             $address += $length + 2;
         }
