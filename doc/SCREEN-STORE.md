@@ -801,8 +801,8 @@ interrupt table of Cesare for the ZX 128, which is lower with `CELLMAP`.
 They are from before the BTILEs shared their pointers
 ([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md#update-the-pointers)), so now `BTILE` takes a
 little less. In Cesare for the ZX 128 the datasets take 51,496 bytes and not 52,166, and
-the largest one 9,844 and not 10,086. In the small games of the tables it is between
-nothing and 21 bytes.
+the largest one 9,844 and not 10,086. In the small games of the tables it is 21 bytes or
+less; `mapgen` was measured again only on the ZX 48 and the CPC 464, where it is 2.
 
 ### ZX 48 and CPC 464
 
