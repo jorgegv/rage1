@@ -1,5 +1,14 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- CPC 6128: the scenery of the screens can be stored as cell maps, `cell_maps: 1` in
+  `memory_map.cpc-banked` of the game's `rage1-config.yml`, off by default (#530): a packed
+  grid of cell numbers for each screen, and each different cell of the game stored once,
+  also if it is another one upside down or mirrored.  It is for games with many screens
+  and many different cells.  Nothing changes in the game's data or code
+  (`doc/CELL-MAPS.md`).
+
 ## 0.7.2 (2026-12-26)
 
 A game made with RAGE1 0.7.1 needs no change, except in these cases, all on the

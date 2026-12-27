@@ -570,7 +570,8 @@ that are CPC-only or work differently on the CPC:
   over the screen (see "CODESETs on the CPC 6128" in
   [CODESET-DESIGN.md](CODESET-DESIGN.md)). If the datasets do not fit in
   the banks, the BTile cells that several of them use can be stored only once
-  ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), #516).
+  ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), #516), or the scenery of
+  the screens can be stored as cell maps ([CELL-MAPS.md](CELL-MAPS.md), #530).
 - `LOADING_SCREEN` (#381): on the CPC a `PNG` of 320x200 pixels with at
   most 4 CPC colours (mode 1), shown while the rest loads, from disc and
   from tape. `CPC_MODE=0` or `CPC_MODE=2` (#442) shows it in that mode
