@@ -110,9 +110,10 @@ CELL_MAP_CELL_SIZE	= $(if $(CELL_MAPS_TAB),$(shell sed -n 's/^[#]define CELL_MAP
 CELL_MAPS_GRIDS		= $(if $(wildcard $(GENERATED_DIR)/cell_maps.asm),$(patsubst %.bin,%.zx0,$(wildcard $(CELL_MAPS_DIR)/grid_*.bin)))
 
 # banktool's -m: the size of a cell, or 0 if the game has SCREEN_STORE CELLMAP but
-# no plain obstacles, so no cell maps.  The last SCREEN_STORE wins, as in datagen
+# no plain obstacles, so no cell maps.  The last SCREEN_STORE wins, as in datagen.
+# And -C if datagen packed the cells with the Chain
 GAME_SCREEN_STORE	= $(shell cat $(GDATA_FILES) $(GDATA_PATCHES) /dev/null 2>/dev/null | awk '$$1 == "SCREEN_STORE" { s = toupper( $$2 ) } END { print s }')
-BANKTOOL_CELL_MAPS	= $(if $(CELL_MAPS_TAB),-m $(CELL_MAP_CELL_SIZE),$(if $(filter CELLMAP,$(GAME_SCREEN_STORE)),-m 0))
+BANKTOOL_CELL_MAPS	= $(if $(CELL_MAPS_TAB),-m $(CELL_MAP_CELL_SIZE)$(if $(shell grep -sw BUILD_FEATURE_CELL_MAPS_CHAIN $(GENERATED_DIR)/features.h), -C),$(if $(filter CELLMAP,$(GAME_SCREEN_STORE)),-m 0))
 
 # The end of the message of a dataset that does not fit in the buffer
 DATASET_TOO_BIG_HINT	= $(if $(CELL_MAPS_TAB), (the cell maps take $(CELL_MAP_LOW_SIZE) of the buffer): move screens to another dataset or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md),: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/SCREEN-STORE.md))
@@ -620,6 +621,7 @@ mem:
 	else \
 		./tools/mem-summary-$(BUILD_GFX_BACKEND)-$(or $(_BUILT_ZX_TARGET),$(ZX_TARGET)).sh; \
 	fi
+	if [ -f $(GENERATED_DIR)/packing.txt ]; then echo; cat $(GENERATED_DIR)/packing.txt; fi
 
 # SP1 vs JSP 128K memory comparison — builds games/default (SP1) and
 # games/default_jsp (JSP) and reports the memory-footprint difference

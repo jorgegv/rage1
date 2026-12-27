@@ -50,27 +50,28 @@ the ones that stay.
 
 | What | Where | Packed |
 |---|---|---|
-| The cells: each one once, overlapped as in [BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md) | what the datasets and codesets leave free in the banks, in as many pieces as needed | no: they are read one by one |
-| The table of cells: one byte for each cell, in the order of their addresses | with the first piece of the cells | with ZX0 |
+| The cells: each one once, packed as [below](#how-the-cells-are-packed) says | what the datasets and codesets leave free in the banks, in as many pieces as needed | not with ZX0: they are read one by one |
+| The table of cells: one byte for each cell, in the order that they are stored | with the first piece of the cells | with ZX0 |
 | A grid for each screen: for each cell of the game area a number of 2 bytes, first all the low bytes, then all the high ones | after the packed dataset of the screen, as part of it | with ZX0, each one alone |
 
-**The table.** The cells are numbered from 1 in the order of their addresses, so the
+**The table.** The cells are numbered from 1 in the order that they are stored, so the
 table needs no addresses: each byte has the distance from the previous cell, 0 to
-the size of a cell. The spare bits say if the cell is another one upside down
+the size of a cell (with the Chain it is another thing, below). The spare bits say if the cell is another one upside down
 (bit 6) or mirrored (bit 5): only one of the four is stored. In `CPC_MODE 0` the
 distance needs bit 5, and only bit 6 is used. A byte 0 is the end.
 
 **The numbers.** Grids pack better if their high bytes repeat, so the numbers go in
 groups of 256: first the 255 cells that most screens use (with a high byte of 0), then
-the others by the first screen that uses them, dataset by dataset. The cells overlap
-only within their group.
+the others by the first screen that uses them, dataset by dataset. The cells are packed
+only with those of their group.
 
 **The pieces.** The cells of a game can be more than a bank: with 4 colours, 16 bytes
 each. They are one long string of bytes, and `banktool.pl` cuts it anywhere to fill the
 free space of the banks, the largest first, bank 4 (after the engine's code) included. At
 each cut the next bytes, one less than a cell, are repeated, so every cell is whole in the
 piece where it starts. This way no bank has to be free, and the space that the datasets
-leave is not lost. The program has 5 bytes for each piece.
+leave is not lost. The program has 5 bytes for each piece. With the Chain the string is cut
+only between two segments, and there are 3 bytes for each piece.
 
 **The grid of a screen** is found from the end of its dataset, whose bank, offset and
 size the program already has: each packed grid has its size after it, and they are in
@@ -87,8 +88,93 @@ cells, 93 in a screen on average, 166 at most), in bytes:
 | Overlapped, in groups of 256 | 20,312 | 716 | 16,835 | 37,863 |
 | The same, mirrored cells stored once | 15,005 | 932 | 17,073 | 33,010 |
 
-The last one is the one used. How much the mirrored cells save depends on the game:
-Cesare has many BTILEs with `PNG_HMIRROR` or `PNG_VMIRROR`.
+The last one is the one used, with better ways to pack the cells now. How much the
+mirrored cells save depends on the game: Cesare has many BTILEs with `PNG_HMIRROR` or
+`PNG_VMIRROR`.
+
+## How the cells are packed
+
+Datagen packs them in three ways, and the build uses the smallest one and says it:
+**Jigsaw** and the **Greedy**, that overlap the cells, and the **Chain**, that stores of
+each cell only what is not the same as in the one before.
+[BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md) explains the three. Here is what they do with
+the cells of the grids, that is more than with those of a dataset: whoever reads them can
+turn them, so a cell can be stored in any of its forms (as it is, upside down, mirrored
+and both; in `CPC_MODE 0` only the first two), the one that packs best.
+
+**Jigsaw** stores each cell in its first form. **The Greedy** chooses the form of a cell
+the first time that it overlaps another one.
+
+**The Chain** puts in each group the cells in an order where each one is like the one
+before in some form, and cuts them in segments. A segment is
+
+| Bytes | What |
+|---|---|
+| 2 | how many bytes come after |
+| a cell | the first cell, whole |
+| 1, and those that change | for each 8 bytes of each other cell: a bit for each byte, the first one in bit 7, that says if it changes, and the new values of the ones that change |
+
+and a byte of the table, that has no distances, has in the low bits: `0x10` for the first
+cell of a segment, `0x01` for the next cell of it, nothing for one more number of the same
+cell (another form of it), and the two bits for the end. The high bits are the forms, as
+always.
+
+To draw a screen, the walk counts the marked cells of each segment, from the table alone.
+Without any it jumps to the next one. If there are some, it copies the first cell to a
+buffer in the program, changes there the bytes of the next cells, one after another, and
+copies each marked cell from the buffer; after the last marked one it jumps too. When
+`banktool.pl` cuts the string, a length of 0 says that the next segment is in the next bank.
+
+- **The buffer** is of one cell and in the program, as the music can page another bank
+  at any moment. It changes nothing about the interrupts, the stack or the pages.
+- **The groups of numbers stay.** Without them the cells would take less, some 700 bytes in
+  Cesare, but its grids would take 6,400 more. The order inside a group does not matter: the
+  grids change by 10 bytes at most.
+- **The segments** are a compromise that datagen makes, with no option for the author: one
+  segment is the smallest, but then each screen decodes all of its cells. Datagen cuts where
+  the sum of the bytes and of the cells that the screens decode is the least (a cell more in
+  every screen counts as a quarter of its size), with 32 cells at most, so little space is
+  lost at the end of a bank. The figures are below.
+- **All a segment can be turned** and it takes the same bytes, so each one is stored in
+  the form that leaves the fewest cells to mirror, which is the slowest thing of the walk.
+
+The segments, measured with the 56 screens of Cesare: the bytes of the cells, without
+their table, and the milliseconds to walk the table and decode, on average and
+in the slowest screen, worked out from the instructions (with the Greedy, the
+walk alone is 33 and 32):
+
+| Segments | 4 colours, 16 bytes | | ZX 128, 8 bytes | |
+|---|---|---|---|---|
+| | Bytes | ms | Bytes | ms |
+| One | 10,919 | 183, 231 | 5,968 | 94, 143 |
+| Of 32 cells | 11,149 | 83, 122 | 6,064 | 59, 97 |
+| Of 16 cells | 11,345 | 71, 97 | 6,176 | 54, 75 |
+| Of 8 cells | 11,767 | 64, 83 | 6,403 | 50, 69 |
+| Cut where it pays, 32 at most | 11,153 | 62, 95 | 6,093 | 48, 74 |
+
+Measured in the machine, drawing a screen, average of the 56 rooms in milliseconds:
+
+| | Greedy | Chain |
+|---|---|---|
+| CPC 6128, 4 colours | 390 | 395 |
+| ZX 128, with the unpacking of the dataset when it changes | 539 | 545 |
+
+The difference is smaller than the one worked out above, probably because the segments are
+stored in the form that leaves fewer cells to mirror.
+
+The mask is of bytes and not of rows of pixels: with a bit for each row of 2 bytes, the
+4 colours take 2,200 bytes more.
+
+**The choice.** The bytes of each one are those of the cells and of the packed table; the
+grids are not counted, as they take the same. The code of the Chain is 56 bytes and the
+buffer, and is in the program only if the Chain is selected: it has to win by more than
+that. The bytes that are lost at the end of each bank (with the Chain, less than a
+segment) are not known yet when datagen chooses, and are not counted.
+
+| Cesare, bytes of cells and table | Jigsaw | Greedy | Chain |
+|---|---|---|---|
+| 4 colours | 15,732 | 14,191 | 11,809 |
+| ZX 128 | 7,777 | 7,131 | 6,759 |
 
 ## Drawing a screen, with banks
 
@@ -100,10 +186,10 @@ background and the BTILEs:
 1. pages the bank of the dataset of the screen and unpacks its grid;
 2. pages the bank of the table and unpacks it;
 3. marks in the table (bit 7) each cell that is in the grid;
-4. walks the table, adding the distances. Each marked cell is copied to the next free place
-   of low memory, mirrored if needed, and its byte in the table becomes the number of
-   that place. The cells are walked in the order of their addresses, so each bank
-   is paged once;
+4. walks the table, adding the distances, or decoding the segments of the Chain. Each marked
+   cell is copied to the next free place of low memory, mirrored if needed, and its byte
+   in the table becomes the number of that place. The cells are walked in the order that
+   they are stored, so each bank is paged once;
 5. pages the base memory again and puts the cells in the screen, as obstacles.
 
 The low memory, below the tables of JSP, from the top down:
@@ -176,17 +262,17 @@ nothing is drawn then.
 
 | | `BTILE` | `CELLMAP` |
 |---|---|---|
-| Datasets, packed (with their grids) | 52,166 | 27,292 |
-| Cells and table | 0 | 7,787 |
+| Datasets, packed (with their grids) | 52,166 | 27,295 |
+| Cells and table | 0 | 6,759 |
 | Largest dataset, unpacked | 10,086 | 2,557 |
 | Low memory of the cells, the grid and the table | 0 | 3,963 |
-| Code | 12,010 | 12,557 |
-| Free in banks 1, 3, 4, 6 and 7 | 2,208 | 19,295 |
-| Free in low memory | 1,003 | 3,517 |
+| Code | 12,010 | 12,616 |
+| Free in banks 1, 3, 4, 6 and 7 | 2,208 | 20,320 |
+| Free in low memory | 1,003 | 3,455 |
 
 The vector table is at `0x8C00` in the first one, as the largest dataset needs it, and at
-`0x8000` in the second. Entering a room takes, on average, 485 ms and 522 if its dataset
-is the one that was there (25 rooms), and 558 and 548 if not (31 rooms).
+`0x8000` in the second. Entering a room takes, on average, 485 ms and 531 if its dataset
+is the one that was there (25 rooms), and 558 and 557 if not (31 rooms).
 
 **Loaders.** The cells are in the `bank_<n>.bin` files with the datasets, so the tape and
 the +3 loaders do not change.

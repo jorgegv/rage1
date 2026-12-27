@@ -82,7 +82,10 @@ static uint8_t cell_map_grid[ CELL_MAP_PLANES * CELL_MAP_GRID_CELLS ];
 #define CELL_MAP_TILE( cell )	( CELL_MAP_CELLS + ( (uint8_t *) CELL_MAP_TABLE )[ (cell) - 1 ] * CELL_MAP_CELL_SIZE )
 
 // a byte of the table: the distance from the previous cell, two flags to draw
-// the cell from the stored one, and the mark of the cells of this screen
+// the cell from the stored one, and the mark of the cells of this screen.  With
+// the Chain (BUILD_FEATURE_CELL_MAPS_CHAIN) there is no distance: bit 4 is the
+// first cell of a segment, bit 0 the next cell of its segment, and the two of
+// them the end
 #if CELL_MAP_CELL_SIZE == 32
     #define CELL_MAP_DISTANCE	0x3f
     #define CELL_MAP_MIRRORED	0x40
@@ -95,12 +98,17 @@ static uint8_t cell_map_grid[ CELL_MAP_PLANES * CELL_MAP_GRID_CELLS ];
 static uint8_t cell_map_slot;		// number of the next cell in CELL_MAP_CELLS
 static uint8_t *cell_map_dest;		// and its address
 static struct cell_map_piece_s *cell_map_next_piece;
+#ifdef BUILD_FEATURE_CELL_MAPS_CHAIN
+static uint8_t cell_map_cell[ CELL_MAP_CELL_SIZE ];	// the last cell decoded
+static uint8_t cell_map_left;		// cells of the segment still to copy
+#else
 static uint16_t cell_map_base;		// .base and .next of the piece in the window
 static uint16_t cell_map_limit;
+#endif
 
 // Copies the cells of the grid to CELL_MAP_CELLS, and writes the number of each
 // one there over its byte of the table.  The cells are in the table in the
-// order of their addresses, so each bank is paged once.  The last bank stays
+// order that they are stored, so each bank is paged once.  The last bank stays
 // paged
 static void cell_map_load_cells( void ) __naked {
     __asm
@@ -129,6 +137,109 @@ cell_map_no_cell:
     or c
     jr nz,cell_map_mark
 
+#ifdef BUILD_FEATURE_CELL_MAPS_CHAIN
+    ;; walk the table, a segment each time
+    ld hl,CELL_MAP_TABLE + 0
+    push hl
+cell_map_page_piece:			;; the segment in the table is in the stack
+    ld hl,(_cell_map_next_piece)
+    ld a,(hl)
+    inc hl
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld (_cell_map_next_piece),hl
+    push de
+    ld l,a
+    call _memory_switch_bank
+    pop de
+    pop hl
+cell_map_segment:			;; HL: the segment in the table; DE: in the bank
+    bit 0,(hl)
+    ret nz
+    push hl
+    ex de,hl
+    ld c,(hl)
+    inc hl
+    ld b,(hl)
+    inc hl
+    ld a,b
+    or c
+    jr z,cell_map_page_piece		;; a length of 0: the end of the piece
+
+    ;; how many cells of this screen it has
+    ex (sp),hl
+    push hl
+    ld e,0
+cell_map_count:
+    ld a,(hl)
+    rlca
+    jr nc,cell_map_count_next
+    inc e
+cell_map_count_next:
+    inc hl
+    bit 4,(hl)
+    jr z,cell_map_count
+    ld a,e
+    pop de
+    ex (sp),hl				;; the next segment in the table
+    push hl
+    add hl,bc
+    ex (sp),hl				;; and in the bank
+    or a
+    jp z,cell_map_segment_end
+
+    ;; the first cell is whole
+    ld (_cell_map_left),a
+    push de
+    ld de,_cell_map_cell + 0
+    ld bc,CELL_MAP_CELL_SIZE
+    ldir
+    pop de
+    ex de,hl
+cell_map_walk:				;; HL: the byte of the table; DE: the next cell in the bank
+    bit 0,(hl)
+    jr z,cell_map_decoded
+
+    ;; for each 8 bytes of the cell, a byte with the ones that change (bit 7
+    ;; the first), and these.  The bit after them stops the loop
+    push hl
+    ex de,hl
+    ld de,_cell_map_cell + 0
+    ld bc,CELL_MAP_CELL_SIZE / 8 * 256 + 255	;; C: LDI takes it from BC
+cell_map_decode:
+    ld a,(hl)
+    inc hl
+    scf
+    adc a,a
+cell_map_decode_byte:
+    jr nc,cell_map_decode_same
+    ldi
+    add a,a
+    jr nz,cell_map_decode_byte
+    jr cell_map_decode_next
+cell_map_decode_same:
+    inc de
+    add a,a
+    jr nz,cell_map_decode_byte
+cell_map_decode_next:
+    djnz cell_map_decode
+    ex de,hl
+    pop hl
+
+cell_map_decoded:
+    ld c,(hl)
+    bit 7,c
+    jr z,cell_map_skip
+    ld a,(_cell_map_slot)
+    ld (hl),a
+    inc a
+    ld (_cell_map_slot),a
+    push hl
+    push de
+    ld hl,_cell_map_cell + 0
+#else
     ;; walk the table.  HL: its byte; DE: offset of the cell
     ld (_cell_map_limit),bc		;; 0: the first cell needs the first piece
     ld hl,CELL_MAP_TABLE + 0
@@ -180,6 +291,7 @@ cell_map_check_piece:
 cell_map_copy:
     ld hl,(_cell_map_base)
     add hl,de
+#endif
     ld de,(_cell_map_dest)
     ld a,c
     and CELL_MAP_MIRRORED
@@ -245,9 +357,23 @@ cell_map_copied:
     ld (_cell_map_dest),de
     pop de
     pop hl
+#ifdef BUILD_FEATURE_CELL_MAPS_CHAIN
+    ld a,(_cell_map_left)
+    dec a
+    ld (_cell_map_left),a
+    jr z,cell_map_segment_end
 cell_map_skip:
     inc hl
     jp cell_map_walk
+cell_map_segment_end:
+    pop de
+    pop hl
+    jp cell_map_segment
+#else
+cell_map_skip:
+    inc hl
+    jp cell_map_walk
+#endif
     __endasm;
 }
 

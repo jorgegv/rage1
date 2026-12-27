@@ -29,16 +29,21 @@
 extern uint8_t cell_map_cells[];
 extern uint8_t *cell_map_grids[];
 #else
-// where the packed table of cells is, and the pieces of the string of cells,
-// in their order: made by tools/banktool.pl (dataset_info.asm)
+// where the packed table of cells is, and the pieces of the string of cells, or
+// of the segments of the Chain (BUILD_FEATURE_CELL_MAPS_CHAIN), in their order:
+// made by tools/banktool.pl (dataset_info.asm)
 struct cell_map_table_s {
     uint8_t	bank_num;
     uint8_t	*address;	// in the window
 };
 struct cell_map_piece_s {
     uint8_t	bank_num;
+#ifdef BUILD_FEATURE_CELL_MAPS_CHAIN
+    uint8_t	*address;	// of its first segment, in the window; after the last one there is a length of 0
+#else
     uint16_t	base;		// address in the window, less the offset of its first byte in the string
     uint16_t	next;		// offset of the first cell of the next piece
+#endif
 };
 extern struct cell_map_table_s cell_map_table;
 extern struct cell_map_piece_s cell_map_pieces[];

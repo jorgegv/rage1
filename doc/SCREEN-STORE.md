@@ -12,6 +12,7 @@ screens so that they pack better.
 - [Which one for my game](#which-one-for-my-game)
 - [What is different in each machine](#what-is-different-in-each-machine)
 - [Measuring both with your game](#measuring-both-with-your-game)
+- [How the cells are packed](#how-the-cells-are-packed)
 - [When it does not fit](#when-it-does-not-fit)
 - [Drawing screens that pack well](#drawing-screens-that-pack-well)
 - [What else changes](#what-else-changes)
@@ -341,7 +342,7 @@ It is only where to start: with a game near the limit, build both and compare.
 | Where the grids are | in the datasets, packed | in the program, packed |
 | A cell that is another one mirrored or upside down | not stored (in `CPC_MODE 0`, only upside down) | stored |
 | Different cells in one screen | 256 at most | no limit |
-| It costs, fixed | some 550 bytes of the program, and the low memory of the cells of one screen, taken from the dataset buffer | some 1,700 bytes on the ZX 48 and 950 on the CPC 464, of the program: code, and the memory to unpack a grid |
+| It costs, fixed | some 550 bytes of the program (60 to 90 more [with the Chain](#how-the-cells-are-packed)), and the low memory of the cells of one screen, taken from the dataset buffer | some 1,700 bytes on the ZX 48 and 950 on the CPC 464, of the program: code, and the memory to unpack a grid |
 | The memory to look at | the `FREE` of the banks, and that of the low memory | the only `FREE` |
 | Time to enter a screen | about the same | about the same, a little less with `CELLMAP` |
 
@@ -392,34 +393,34 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   databuf       $5b00  $6988   3721
   cellmap       $6989  $7903   3963
   ...
-  FREE                         3517
+  FREE                         3455
 
 BANK 1 [codeset/dataset]
   DATASET              SIZE   CSIZE
-  dataset_0            1531    2263
-  dataset_1             705    2716
-  dataset_2            1882    2774
-  dataset_3            2437    3432
+  dataset_0            1531    2265
+  dataset_1             705    2709
+  dataset_2            1882    2773
+  dataset_3            2437    3431
   dataset_4            2495    2733
-  dataset_5            2557    2325
+  dataset_5            2557    2322
 
   Max. allowed dataset size: 3721
-  FREE                          141
+  FREE                          151
 
 BANK 7 [codeset/dataset]
-  cells                        7787
-  FREE                         8597
+  cells                        6759
+  FREE                         9625
 ```
 
 What to look at:
 
 1. **`FREE` of the banks, all of them added.** In this game, 2,208 bytes with `BTILE` and
-   19,295 with `CELLMAP`. One bank alone says nothing, since the datasets change places.
+   20,320 with `CELLMAP`. One bank alone says nothing, since the datasets change places.
    On the ZX 128 a bank with nothing in it is not in the report: count 16,384 for it, or
    add the `CSIZE` of all the datasets and `cells` instead, and less is better.
-2. **`FREE` of the first block**, the memory of the program: 1,003 and 3,517. In this game
+2. **`FREE` of the first block**, the memory of the program: 1,003 and 3,455. In this game
    it goes up because the author could lower the interrupt table, as the datasets are
-   smaller; if you change nothing, `CELLMAP` takes some 550 bytes.
+   smaller; if you change nothing, `CELLMAP` takes some 550 bytes, or 610 with the Chain, as here.
 3. **`databuf` and the largest `SIZE`.** A dataset is unpacked in `databuf`, so none can
    be bigger. With `CELLMAP` the buffer gives `cellmap` bytes to the cells of the screen,
    but the datasets are much smaller too. The difference is what a dataset can still grow:
@@ -434,7 +435,7 @@ screens in one dataset, with `CELLMAP`:
 ```
 PROGRAM (always mapped), map S
   ...
-  FREE                        13675
+  FREE                        13605
 
 LOW MEMORY, $0040-$3fff
   SECTION       START  END     SIZE
@@ -454,16 +455,16 @@ BANK 5
 
 BANK 6
   CONTENTS          SIZE
-  cells              544
+  cells              385
   ...
-  FREE                        15840
+  FREE                        15999
 ```
 
 1. **The banks.** `SIZE` is here what a dataset takes in the bank, with its grids, and the
-   size unpacked is at its right. The 987 bytes and the 544 of the cells are 1,531; with
+   size unpacked is at its right. The 987 bytes and the 385 of the cells are 1,372; with
    `BTILE`, `dataset_0` takes 1,796. All the banks are in the report, also the empty ones,
    so the `FREE` of all of them can be added as it is.
-2. **`FREE` of `PROGRAM`**: 13,675, and 14,228 with `BTILE`.
+2. **`FREE` of `PROGRAM`**: 13,605, and 14,228 with `BTILE`.
 3. **`max. allowed`**: the most that a dataset can be, 10,580 bytes, and 12,211 with
    `BTILE`. The difference is `cellmap`. `databuf` is only as big as the largest dataset,
    1,148 bytes here and 4,634 with `BTILE`.
@@ -511,6 +512,49 @@ The first line is only there with `CELLMAP`. The second one has the bytes that t
 can still use, and they are the ones of the tables of this guide. The `FREE` of `make mem`
 is a little more, 25 bytes here and 86 in a ZX 48 game with JSP, as it also counts the gap
 between the stack and the data of the sprite library, that the program cannot use.
+
+## How the cells are packed
+
+The different cells of the game are packed too, and here there is nothing to choose: the
+build tries several algorithms, uses the one that takes the least, and says it. These are
+the lines of Cesare for the CPC 6128, in 4 colours:
+
+```
+  packing of the BTILEs in the program: Jigsaw 799, Greedy 791 bytes: Greedy selected
+  packing of the cell maps: Jigsaw 15,732, Greedy 14,191, Chain 11,809 bytes: Chain selected
+  packing of dataset_0: Jigsaw 121, Greedy 121 bytes: Jigsaw selected
+  packing of dataset_2: Jigsaw 179, Greedy 177 bytes: Greedy selected
+  packing of dataset_3: Jigsaw 250, Greedy 250 bytes: Jigsaw selected
+  packing of dataset_4: Jigsaw 94, Greedy 94 bytes: Jigsaw selected
+  packing of dataset_5: Jigsaw 650, Greedy 650 bytes: Jigsaw selected
+  packing of dataset_6: Jigsaw 121, Greedy 121 bytes: Jigsaw selected
+  packing of dataset_7: Jigsaw 1,474, Greedy 1,459 bytes: Greedy selected
+  packing of dataset_8: Jigsaw 348, Greedy 348 bytes: Jigsaw selected
+  packing of the game: Chain for the cell maps; Greedy for the BTILEs in the program, 2 datasets; Jigsaw for 6 datasets: 15,820 bytes
+```
+
+There is a line for the cell maps, one for what is left of BTILEs in each dataset and in
+the program, and a last one for all the game, that `make mem` repeats. The names are those
+of the algorithms:
+
+- **Jigsaw** and the **Greedy** look for cells that end with the same bytes that another
+  one starts with, and store those bytes once.
+- The **Chain** puts next to each other the cells that are nearly the same, and stores of
+  each one only the lines that are not as in the cell before. It is only for `CELLMAP` on
+  the ZX 128 and the CPC 6128.
+
+The Chain wins in games with many cells that are nearly the same: textures, edges, letters.
+If it is the one selected:
+
+- the program has some more code: 64 bytes on the ZX and in the `CPC_MODE` `1_MONO` and `2`,
+  72 in `1` and `1_IMASK`, and 88 in `0` and `0_IMASK`. The build only selects it when it
+  wins more than that, and if it does not, the line says so;
+- entering a screen takes a little longer: see [What else changes](#what-else-changes).
+
+On the ZX 48 and the CPC 464 the cells of `CELLMAP` are not packed, as they are drawn from
+where they are, and the line says `none`.
+
+How they work, with examples, is in [BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md).
 
 ## When it does not fit
 
@@ -616,7 +660,9 @@ the others changes only one thing of it.
 
 - **Repeat cells, not only pieces.** Two different BTILEs that share a corner or a piece
   of wall store it once in both ways ([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md)); two
-  almost equal store it twice. A pixel of difference is a new cell.
+  almost equal store it twice. A pixel of difference is a new cell. (With `CELLMAP` on the
+  ZX 128 and the CPC 6128 that new cell can be cheap, 2 or 3 bytes, if the [Chain](#how-the-cells-are-packed)
+  is selected; but it still counts for the 256 of a screen, and in the low memory.)
 - **Draw on the grid of 8x8.** All the BTILEs of a sheet, and what is in them, should
   start at a multiple of 8 pixels. The same tree 4 pixels to the right has no cell in
   common with the first one. Turn on the 8x8 grid of your drawing program. With half of
@@ -672,12 +718,17 @@ are about even:
 
 | | `BTILE` | `CELLMAP` |
 |---|---|---|
-| Cesare, ZX 128, a screen of the same dataset (25 rooms) | 485 ms | 522 ms |
-| Cesare, ZX 128, a screen of another dataset (31 rooms) | 558 ms | 548 ms |
+| Cesare, ZX 128, a screen of the same dataset (25 rooms) | 485 ms | 531 ms |
+| Cesare, ZX 128, a screen of another dataset (31 rooms) | 558 ms | 557 ms |
 | Cesare, CPC 6128 (`1_MONO`), drawing a screen (5 rooms) | 135 to 212 ms | 272 to 365 ms |
 | Cesare, CPC 6128 (`1_MONO`), unpacking a dataset (5 rooms) | 228 to 285 ms | 38 to 110 ms |
 
-In a single room of the ZX 128 the difference went from 170 ms less to 182 ms more. The
+The cells of the ZX 128 are packed there with the [Chain](#how-the-cells-are-packed). It is a
+little slower than the Greedy: on average of the 56 rooms, 6 ms on the ZX 128 and 5 on the CPC
+6128 in 4 colours (395 and 390 ms to draw one), and 29 and 43 in the worst room. The figures of
+`1_MONO` were measured before the Chain was there.
+
+In a single room of the ZX 128 the difference went from 159 ms less to 202 ms more. The
 bigger the datasets of a game, the more it wins; with small datasets it is only the slower
 drawing.
 
@@ -774,18 +825,23 @@ Bytes that the datasets, the grids and the cells take in the banks: less is bett
 
 | ZX 128 | `BTILE` | `CELLMAP` | Difference |
 |---|---|---|---|
-| Cesare, 56 screens, SP1 | 52,166 | 35,079 | -17,087 |
-| `mapgen`, 7 screens, SP1 | 1,688 | 1,269 | -419 |
-| `tutorial`, 4 screens, JSP | 1,981 | 1,923 | -58 |
-| `monochrome`, 3 screens, SP1 | 2,105 | 2,074 | -31 |
-| `default` and `default_jsp`, 3 screens | 2,261 | 2,313 | +52 |
+| Cesare, 56 screens, SP1 | 52,166 | 34,054 | -18,112 |
+| `mapgen`, 7 screens, SP1 | 1,688 | 1,249 | -439 |
+| `tutorial`, 4 screens, JSP | 1,981 | 1,903 | -78 |
+| `monochrome`, 3 screens, SP1 | 2,105 | 2,062 | -43 |
+| `default` and `default_jsp`, 3 screens | 2,261 | 2,301 | +40 |
 
 | CPC 6128 | `BTILE` | `CELLMAP` | Difference |
 |---|---|---|---|
 | Cesare, 56 screens, `1_MONO` (`BTILE` with 2,047 bytes more in the block of shared cells) | 42,067 | 34,583 | -7,484 |
-| `mapgen`, 7 screens, `1` | 1,796 | 1,531 | -265 |
-| `default` and `default_jsp`, 3 screens, `1_IMASK` | 2,566 | 2,503 | -63 |
-| `monochrome`, 3 screens, `1_IMASK` | 2,413 | 2,488 | +75 |
+| `mapgen`, 7 screens, `1` | 1,796 | 1,372 | -424 |
+| `default` and `default_jsp`, 3 screens, `1_IMASK` | 2,566 | 2,485 | -81 |
+| `monochrome`, 3 screens, `1_IMASK` | 2,413 | 2,379 | -34 |
+
+The Chain was selected in Cesare, and in `mapgen` and `monochrome` on the CPC 6128; in the
+others it wins less than its code, and the Greedy was. The row of Cesare on the CPC 6128 was
+measured before the Chain: in a later version of the game its cells take 6,718 bytes with it,
+and 7,796 with Jigsaw.
 
 And the largest dataset, unpacked, that is what the buffer has to hold, on the ZX 128. The
 last column is what `CELLMAP` takes from the buffer:
@@ -797,6 +853,7 @@ last column is what `CELLMAP` takes from the buffer:
 | `tutorial` | 2,024 | 1,388 | 2,113 |
 | `default_jsp` | 1,565 | 1,248 | 2,134 |
 
-The program takes between 547 and 585 bytes more with `CELLMAP` in all of them.
+The program takes between 547 and 585 bytes more with `CELLMAP` in all of them, and 60 to 70
+more where the Chain was selected.
 
 How it works inside is in [CELL-MAPS.md](CELL-MAPS.md).

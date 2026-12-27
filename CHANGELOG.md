@@ -1,5 +1,21 @@
 # RAGE1 ChangeLog
 
+## 0.7.4
+
+A game made with RAGE1 0.7.3 needs no change.
+
+- The cells of the cell maps, on the ZX 128 and the CPC 6128, are packed with the algorithm
+  that takes the least of three: Jigsaw, the Greedy, that now stores each cell in the
+  form (upside down, mirrored) that overlaps best, and a new one, the Chain, that stores of
+  each cell only the bytes that are not as in a cell that is nearly the same.  In Cesare
+  they go from 15,756 bytes to 11,809 in 4 colours (CPC 6128), and from 7,787 to 6,759 on
+  the ZX 128.  There is nothing to choose.
+- The build says what each packing algorithm takes and which one it selected, for the cell
+  maps, for each dataset and for the block of shared cells, that now tries Jigsaw too, and a
+  line for all the game, that `make mem` repeats (`doc/BTILE-DATA-DEDUPE.md`).  The bytes of
+  a game without `SCREEN_STORE CELLMAP` do not change, unless Jigsaw wins in its block of
+  shared cells.
+
 ## 0.7.3 (2026-12-27)
 
 A game made with RAGE1 0.7.2 needs no change, except if it has the block of BTile

@@ -5,11 +5,14 @@
 # the output without it: each screen is painted from its list of BTILEs and the
 # pointers of their cells, and with it from the grid, the table and the cells,
 # as the engine reads them, and then the BTILEs that stay on top.
-#   -mono, -mode1, -mode0
+#   -mono, -mode1
 #             the pictures and the tile types are the same, with all the BTILEs
-#             with state shown and with none, in cells of 8, 16 and 32 bytes;
-#             a cell upside down or mirrored (not in mode 0) is stored once; a
-#             blank cell of an obstacle has a number
+#             with state shown and with none, in cells of 8 and 16 bytes (those
+#             of 32, in T-datagen-36); a cell upside down or mirrored is stored
+#             once; a blank cell of an obstacle has a number
+#   -packing  the same pictures with the cells packed with each algorithm, and
+#             what the build says of each one, for the cell maps, each dataset
+#             and the game
 #   -zx128, -zx128-mono, -zx48, -zx48-mono
 #             the same on the ZX, with SP1 and with JSP: with COLOR MODE=FULL the
 #             attribute of each cell too, and with MODE=MONO no attributes; on the
@@ -42,7 +45,7 @@ use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff cell_map_cells );
 use Test::More;
 
 my ( $TOP, $LEFT, $ROWS, $COLS ) = ( 1, 1, 21, 30 );	# GAME_AREA of the fixture
@@ -192,23 +195,14 @@ sub paint {
     return [ map { $picture->[ $_ ] // 'none' } 0 .. $ROWS * $COLS - 1 ];
 }
 
-# the cell of each number, from the table and the bytes
+# the cell of each number, from the table and the bytes; the length of the bytes,
+# and how many of them are used, or the segments of the Chain
 sub cells {
     my ( $r, $size ) = @_;
-    my ( $bytes, @table ) = ( slurp( "$r->{gen}/cell_maps/cells.bin" ), unpack( 'C*', slurp( "$r->{gen}/cell_maps/cells.tab" ) ) );
-    is( pop( @table ), 0, 'the table ends with a 0' );
-    my ( $address, @cells ) = ( -$size, undef );
-    foreach my $b ( @table ) {
-        die "a 0 in the table\n" if not $b;
-        $address += $b & ( $size == 32 ? 0x3f : 0x1f );
-        my @lines = unpack( '(a8)*', substr( $bytes, $address, $size ) );
-        @lines = map { scalar( reverse( $_ ) ) } @lines if $b & 0x40;
-        if ( $size < 32 and $b & 0x20 ) {
-            @lines = map { join( '', map { pack( 'B8', $size == 8 ? scalar( reverse( $_ ) ) : reverse( substr( $_, 0, 4 ) ) . reverse( substr( $_, 4 ) ) ) } unpack( '(B8)*', $_ ) ) } reverse( @lines );
-        }
-        push @cells, join( '', @lines );
-    }
-    return ( \@cells, length( $bytes ), $address + $size );
+    my ( $bytes, $table ) = map { slurp( "$r->{gen}/cell_maps/cells.$_" ) } qw( bin tab );
+    my $chain = slurp( "$r->{gen}/features.h" ) =~ /^#define BUILD_FEATURE_CELL_MAPS_CHAIN$/m;
+    my ( $cells, $end ) = cell_map_cells( $bytes, $table, $size, $chain );
+    return ( $cells, length( $bytes ), $end );
 }
 
 # the numbers of a grid, and its attributes
@@ -269,6 +263,7 @@ foreach my $p ( qw( zx128 zx48 ) ) {
         is( slurp( "$r->{gen}/cell_maps.asm" ), join( "\n", 'section rodata_compiler', 'PUBLIC _cell_map_cells', '_cell_map_cells:', "\tBINARY \"cell_maps/cells.bin\"",
             'PUBLIC _cell_map_grids', '_cell_map_grids:', ( map { "\tdefw grid_$_" } 0 .. 2 ), ( map { ( "grid_$_:", "\tBINARY \"cell_maps/grid_$_.zx0\"" ) } 0 .. 2 ), '' ),
             "$name: cell_maps.asm" );
+        like( $r->{out}, qr/^  packing of the cell maps: none, the cells are used where they are in the program$/m, "$name: what the build says" );
     }
 }
 
@@ -278,29 +273,6 @@ foreach my $m ( [ '-cpc464-mono', 8, '1_MONO' ], [ '-cpc464-mode1', 16, 1 ] ) {
         config => "PLATFORM	cpc464\n\tCPC_MODE	$mode" . ( $mode eq '1_MONO' ? '' : "\n\tCPC_PALETTE	0,26,6,24" ) );
     is( scalar( @$cells ) - 1, 9, "$name: a number for each different cell" );
     like( slurp( "$r->{gen}/game_data.h" ), qr/^#define CELL_MAP_CELL_SIZE\s+$size$/m, "$name: the size of a cell in game_data.h" );
-}
-
-# mode 0 draws only CPC PNG art: the numbers and the layout of cells of 32
-# bytes, from the sub itself
-{
-    require lib;
-    lib->import( "$FindBin::Bin/../../lib" );
-    { package main; require RAGE::BTileUtils; }
-    require RAGE::Datagen::CellMaps;
-    my @c = map { my $s = $_; pack( 'C*', map { ( $s * 37 + $_ * $_ * ( $s + 3 ) ) & 0xff } 0 .. 31 ) } 1 .. 40;
-    my $up = join( '', map { scalar( reverse( $_ ) ) } unpack( '(a8)*', $c[ 0 ] ) );
-    my ( $bytes, $table, $number ) = RAGE::Datagen::CellMaps::number_cells( [ [ @c, undef, $up ] ], 32 );
-    my ( $address, $n, %got ) = ( -32, 0 );
-    foreach my $b ( unpack( 'C*', $table ) ) {
-        last if not $b;
-        $address += $b & 0x3f;
-        my @columns = unpack( '(a8)*', substr( $bytes, $address, 32 ) );
-        @columns = map { scalar( reverse( $_ ) ) } @columns if $b & 0x40;
-        $got{ join( '', @columns ) } = ++$n;
-    }
-    is_deeply( $number, \%got, '-mode0: each number gives its cell of 32 bytes' );
-    is( $n, 41, '-mode0: a number for each different cell' );
-    ok( length( $bytes ) <= 40 * 32, '-mode0: a cell upside down is stored once' );
 }
 
 # -stay, -rules, -low
@@ -339,6 +311,30 @@ my @many_screens = map { [ $_ == 1 ? 'Main' : "S$_", $_ - 1, "OBSTACLE NAME=M BT
 
     my $other = run_game( '-seed', 1, tiles => \%many, screens => \@many_screens, rules => '', seed => 12345 );
     is( gen_diff( $r->{gen}, $other->{gen} ), undef, '-seed: the same output with another hash seed' );
+}
+
+# -packing, on -groups
+foreach my $algorithm ( qw( Jigsaw Greedy Chain ) ) {
+    local $ENV{'RAGE1_TEST_PACKING'} = $algorithm;
+    my ( $r, $cells ) = same_pictures( "-packing ($algorithm)", 8, tiles => \%many, screens => \@many_screens, rules => '' );
+    is( scalar( @$cells ) - 1, 602, "-packing ($algorithm): 602 cells" );
+    is( ( slurp( "$r->{gen}/features.h" ) =~ /^#define BUILD_FEATURE_CELL_MAPS_CHAIN$/m ) ? 1 : 0, $algorithm eq 'Chain' ? 1 : 0,
+        "-packing ($algorithm): BUILD_FEATURE_CELL_MAPS_CHAIN" );
+    my ( $lines ) = $r->{out} =~ /^(  packing of .*?\n)Writing/ms;
+    like( $lines // '', qr/^  packing of the cell maps: Jigsaw [\d,]+, Greedy [\d,]+, Chain [\d,]+ bytes: $algorithm selected by RAGE1_TEST_PACKING$/m, "-packing ($algorithm): the line of the cell maps" );
+}
+{
+    my $t = game( store => [ 'CELLMAP' ] );
+    my $r = run_datagen( $t, platform => 'cpc6128' );
+    my ( $lines ) = $r->{out} =~ /^(  packing of .*?\n)Writing/ms;
+    is( $lines, join( '', map { "  packing of $_\n" }
+        'the BTILEs in the program: Jigsaw 8, Greedy 8 bytes: Jigsaw selected',
+        'the cell maps: Jigsaw 53, Greedy 52, Chain 57 bytes: Greedy selected',
+        'dataset_0: Jigsaw 46, Greedy 42 bytes: Greedy selected',
+        'dataset_1: Jigsaw 23, Greedy 23 bytes: Jigsaw selected',
+        'the game: Greedy for the cell maps, 1 dataset; Jigsaw for the BTILEs in the program, 1 dataset: 125 bytes' ),
+        '-packing: what the build says' );
+    is( slurp( "$r->{gen}/packing.txt" ), ( $lines =~ /^  (packing of the game: .*\n)/m )[ 0 ], '-packing: the line for make mem' );
 }
 
 # -zx48-many

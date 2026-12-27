@@ -49,10 +49,10 @@ my $basic_loader_name = 'loader.bas';
 ##
 
 # parse command options
-our( $opt_i, $opt_o, $opt_b, $opt_s, $opt_l, $opt_c, $opt_p, $opt_m );
-getopts("i:o:s:l:c:p:m:");
+our( $opt_i, $opt_o, $opt_b, $opt_s, $opt_l, $opt_c, $opt_p, $opt_m, $opt_C );
+getopts("i:o:s:l:c:p:m:C");
 ( defined( $opt_i ) and defined( $opt_o ) and defined( $opt_c ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -c <codeset_bin_dir> -o <output_dir> -s <bank_switcher_binary> [-l <lowmem_output_dir>] [-p <platform>] [-m <cell_map_cell_bytes>]\n";
+    die "usage: $0 -i <dataset_bin_dir> -c <codeset_bin_dir> -o <output_dir> -s <bank_switcher_binary> [-l <lowmem_output_dir>] [-p <platform>] [-m <cell_map_cell_bytes> [-C]]\n";
 
 # if $lowmem_output_dir is not specified, use same as $output_dir
 my ( $input_dir_ds, $input_dir_cs, $output_dir, $lowmem_output_dir ) = ( $opt_i, $opt_c, $opt_o, $opt_l || $opt_o );
@@ -328,7 +328,9 @@ foreach my $bank ( keys %$bank_layout ) {
 # cells (cells.bin) fill what is left of the banks, the largest space first.
 # The string is cut anywhere: each piece starts with the last bytes of the one
 # before, one less than a cell, so every cell is whole in the piece where it
-# starts
+# starts.  With -C it is packed with the Chain, and is cut only between two
+# segments, each one its length (2 bytes) and its bytes; a length of 0 goes after
+# each piece but the last
 my ( $cell_map_table, @cell_map_pieces );
 if ( $opt_m ) {
     my ( $table, $cells ) = map {
@@ -351,7 +353,20 @@ if ( $opt_m ) {
             $cell_map_table = { bank => $bank, offset => $max_bank_size - $room{ $bank } };
             $data = $table;
         }
-        if ( $room{ $bank } - length( $data ) >= $opt_m ) {
+        if ( $opt_C ) {
+            my $end = $start;
+            while ( $end < length( $cells ) ) {
+                my $next = $end + 2 + unpack( 'v', substr( $cells, $end, 2 ) );
+                last if $next - $start + ( $next < length( $cells ) ? 2 : 0 ) > $room{ $bank } - length( $data );
+                $end = $next;
+            }
+            if ( $end > $start ) {
+                push @cell_map_pieces, { bank => $bank, address => $max_bank_size - $room{ $bank } + length( $data ) };
+                $done = ( $end == length( $cells ) );
+                $data .= substr( $cells, $start, $end - $start ) . ( $done ? '' : pack( 'v', 0 ) );
+                $start = $end;
+            }
+        } elsif ( $room{ $bank } - length( $data ) >= $opt_m ) {
             my $piece = substr( $cells, $start, $room{ $bank } - length( $data ) );
             push @cell_map_pieces, { bank => $bank, base => $max_bank_size - $room{ $bank } + length( $data ) - $start };
             $data .= $piece;
@@ -368,7 +383,7 @@ if ( $opt_m ) {
         $free += $_ foreach values %room;
         die sprintf( "** Error: the cell maps (%d bytes of cells and %d of their table) do not fit in what is left of the banks (%d bytes): %s%s\n",
             length( $cells ), length( $table ), $free,
-            defined( $cell_map_table ) ? sprintf( '%d bytes too many', length( $cells ) - $start - ( @cell_map_pieces ? $opt_m - 1 : 0 ) ) :
+            defined( $cell_map_table ) ? sprintf( '%d bytes too many', length( $cells ) - $start - ( ( @cell_map_pieces and not $opt_C ) ? $opt_m - 1 : 0 ) ) :
                 sprintf( 'the table needs %d bytes more in one bank', length( $table ) - ( sort { $b <=> $a } values %room )[ 0 ] ),
             $other_store );
     }
@@ -521,8 +536,15 @@ if ( defined( $cell_map_table ) ) {
         . "public\t\t_cell_map_table\npublic\t\t_cell_map_pieces\n\n";
     printf $dsmap_h "_cell_map_table:\n\t\tdb\t%d\n\t\tdw\t0x%04x\n\n_cell_map_pieces:\n",
         $cell_map_table->{'bank'}, $window + $cell_map_table->{'offset'};
-    printf $dsmap_h "\t\tdb\t%d\t;; bank number\n\t\tdw\t0x%04x\t;; address of the offset 0\n\t\tdw\t0x%04x\t;; offset where the next one starts\n",
-        $_->{'bank'}, ( $window + $_->{'base'} ) & 0xffff, $_->{'next'} foreach @cell_map_pieces;
+    foreach my $piece ( @cell_map_pieces ) {
+        printf $dsmap_h "\t\tdb\t%d\t;; bank number\n", $piece->{'bank'};
+        if ( $opt_C ) {
+            printf $dsmap_h "\t\tdw\t0x%04x\t;; address of its first segment\n", $window + $piece->{'address'};
+        } else {
+            printf $dsmap_h "\t\tdw\t0x%04x\t;; address of the offset 0\n\t\tdw\t0x%04x\t;; offset where the next one starts\n",
+                ( $window + $piece->{'base'} ) & 0xffff, $piece->{'next'};
+        }
+    }
 }
 
 close $dsmap_h;

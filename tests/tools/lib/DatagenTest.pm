@@ -16,7 +16,7 @@ use File::Path qw( make_path );
 use File::Spec;
 use File::Temp qw( tempdir );
 
-our @EXPORT_OK = qw( $FIXDIR make_game run_datagen add_lines edit_file write_file slurp features gen_files gen_diff );
+our @EXPORT_OK = qw( $FIXDIR make_game run_datagen add_lines edit_file write_file slurp features gen_files gen_diff cell_map_cells );
 
 use Cwd qw( abs_path );
 my $root      = abs_path( dirname( __FILE__ ) . "/../../.." );
@@ -170,6 +170,46 @@ sub gen_diff {
         }
     }
     return undef;
+}
+
+# cell_map_cells( $bytes, $table, $size, $chain ): the cell of each number of the
+# cell maps (undef for 0), from the bytes of the cells and their table, as the
+# engine reads them (doc/CELL-MAPS.md): packed with the Chain, or overlapped.
+# Dies if something in them is not right.  Returns them, and in the second place
+# the number of segments with the Chain, or the bytes used without it
+sub cell_map_cells {
+    my ( $bytes, $table, $size, $chain ) = @_;
+    my ( @table ) = unpack( 'C*', $table );
+    my $last = pop( @table );
+    $last == ( $chain ? 0x11 : 0 ) or die "the table ends with $last\n";
+    my ( $address, $segments, $end, $stored, @cells ) = ( $chain ? 0 : -$size, 0, 0, undef, undef );
+    foreach my $b ( @table ) {
+        if ( not $chain ) {
+            die "a 0 in the table\n" if not $b;
+            $address += $b & ( $size == 32 ? 0x3f : 0x1f );
+            $stored = substr( $bytes, $address, $size );
+        } elsif ( $b & 0x10 ) {		# a segment: its length and a cell
+            die "a segment ends in $address, not in $end\n" if $address != $end;
+            $end = $address + 2 + unpack( 'v', substr( $bytes, $address, 2 ) );
+            $stored = substr( $bytes, $address + 2, $size );
+            $address += 2 + $size;
+            $segments++;
+        } elsif ( $b & 0x01 ) {		# the bytes that change
+            foreach my $i ( 0 .. $size - 1 ) {
+                $last = ord( substr( $bytes, $address++, 1 ) ) if $i % 8 == 0;
+                substr( $stored, $i, 1 ) = substr( $bytes, $address++, 1 ) if $last & 0x80 >> $i % 8;
+            }
+        }
+        die "a cell out of the bytes\n" if length( $stored ) != $size or $address > length( $bytes );
+        my @columns = unpack( '(a8)*', $stored );
+        @columns = map { scalar( reverse( $_ ) ) } @columns if $b & 0x40;
+        if ( $size < 32 and $b & 0x20 ) {
+            @columns = map { join( '', map { pack( 'B8', $size == 8 ? scalar( reverse( $_ ) ) : reverse( substr( $_, 0, 4 ) ) . reverse( substr( $_, 4 ) ) ) } unpack( '(B8)*', $_ ) ) } reverse( @columns );
+        }
+        push @cells, join( '', @columns );
+    }
+    die "bytes after the last segment\n" if $chain and ( $address != $end or $end != length( $bytes ) );
+    return ( \@cells, $chain ? $segments : $address + $size );
 }
 
 1;
