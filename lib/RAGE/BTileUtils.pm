@@ -736,7 +736,8 @@ sub btile_deduplicate_arena_jigsaw {
 #
 # args:
 #   cells: listref of cells, all different, each one a listref of its
-#     forms, byte strings of the same length
+#     forms, byte strings of the same length.  The cells can have different
+#     lengths if none is inside another (overlap_lists)
 # returns: a 3 element list (offsets, chosen, arena)
 #   offsets: listref of the offset of each cell in the arena
 #   chosen: listref of the form of each cell that is there, as an index
@@ -753,14 +754,15 @@ sub greedy_superstring {
 
     # the overlap of two pieces is that of the last cell of one and the first
     # cell of the other, so it is enough to go down from the longest one
-    foreach my $length ( reverse( 1 .. length( $cells->[ 0 ][ 0 ] ) - 1 ) ) {
+    my @length = map { length( $_->[ 0 ] ) } @$cells;
+    foreach my $length ( reverse( 1 .. list_max( @length ) - 1 ) ) {
         my %prefix_cells;
-        foreach my $cell ( grep { not $has_previous[ $_ ] } 0 .. $#$cells ) {
+        foreach my $cell ( grep { not $has_previous[ $_ ] and $length[ $_ ] > $length } 0 .. $#$cells ) {
             foreach my $form ( $chosen[ $cell ] // ( 0 .. $#{ $cells->[ $cell ] } ) ) {
                 push @{ $prefix_cells{ substr( $cells->[ $cell ][ $form ], 0, $length ) } }, [ $cell, $form ];
             }
         }
-        CELL: foreach my $cell ( grep { not defined( $next[ $_ ] ) } 0 .. $#$cells ) {
+        CELL: foreach my $cell ( grep { not defined( $next[ $_ ] ) and $length[ $_ ] > $length } 0 .. $#$cells ) {
             foreach my $form ( $chosen[ $cell ] // ( 0 .. $#{ $cells->[ $cell ] } ) ) {
                 my $candidates = $prefix_cells{ substr( $cells->[ $cell ][ $form ], -$length ) } or next;
                 foreach my $index ( 0 .. $#$candidates ) {
@@ -820,6 +822,33 @@ sub btile_deduplicate_arena_greedy {
     my %cell_offset;
     @cell_offset{ @cells } = @$cell_offsets;
     return ( [ map { $cell_offset{ $_ } } @sequences ], [ unpack( 'C*', $comp_arena ) ] );
+}
+
+# Overlaps lists of any values and any lengths (the pointers to the cells of the
+# BTILEs) with the Greedy: each value is a character of a string.  The lists that
+# are inside another one are left out first, as they need nothing more
+#
+# args:
+#   lists: listref of listrefs of values, compared as strings
+# returns: a 2 element list (offsets, pool)
+#   offsets: listref of the offset of each list in the pool
+#   pool: listref of values
+sub overlap_lists {
+    my $lists = shift;
+    my ( %character, @values );
+    my @strings = map { join( '', map { $character{ $_ } //= chr( push( @values, $_ ) ) } @$_ ) } @$lists;
+
+    my %is_kept;
+    my $all_kept = chr( 0 );	# separates them, as no value has it
+    foreach my $string ( sort { length( $b ) <=> length( $a ) } @strings ) {
+        next if index( $all_kept, $string ) >= 0;
+        $is_kept{ $string } = 1;
+        $all_kept .= $string . chr( 0 );
+    }
+
+    # in the order of the lists, and not by length: ZX0 packs the pool better
+    my ( undef, undef, $pool ) = greedy_superstring( [ map { [ $_ ] } grep { delete( $is_kept{ $_ } ) } @strings ] );
+    return ( [ map { index( $pool, $_ ) } @strings ], [ map { $values[ ord( $_ ) - 1 ] } split( //, $pool ) ] );
 }
 
 # Compresses an uncompressed arena into a deduplicated one (Best algorithm)

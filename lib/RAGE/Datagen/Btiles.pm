@@ -19,10 +19,10 @@ package RAGE::Datagen::Btiles;
 ## per-dataset C emit accumulator $ctx->{c_dataset_lines}; the sibling helper is
 ## imported (pixels_to_byte from Util), and the callbacks that stay in
 ## datagen.pl — asset_backend() (shared with the Sprite emitter, threaded $ctx),
-## btile_deduplicate_arena_best() (loaded into main:: by RAGE::BTileUtils, which
-## has no package declaration) — are called as main::asset_backend($ctx) and
-## main::btile_deduplicate_arena_best().  Behaviour (and emitted bytes) is
-## unchanged.
+## btile_deduplicate_arena_best() and overlap_lists() (loaded into main:: by
+## RAGE::BTileUtils, which has no package declaration) — are called as
+## main::asset_backend($ctx), main::btile_deduplicate_arena_best() and
+## main::overlap_lists().
 ##
 ################################################################################
 
@@ -266,23 +266,39 @@ EOF_TILES
     my @cell_pointers = map { defined( $_ ) ? sprintf( "(uint8_t *) 0x%04x", $_ ) :
         sprintf( "&all_dataset_btile_data[ %d ]", shift( @cell_offsets ) ) } @shared_cells;
 
+    # the pointers of each frame of each btile, a row at a time.  They all go in
+    # one array, overlapped: a frame that has the pointers of a part of
+    # another one, or that starts with the last ones of another, shares them
+    my @frame_pointers;
+    foreach my $tile ( @dataset_btiles ) {
+        my @tile_pointers = splice( @cell_pointers, 0, scalar( @{ $tile->{'pixel_bytes'} } ) );
+        my $num_cells = scalar( @tile_pointers ) / $tile->{'frames'};
+        push @frame_pointers, [ splice( @tile_pointers, 0, $num_cells ) ] foreach 1 .. $tile->{'frames'};
+    }
+    my ( $frame_offsets, $pointers ) = main::overlap_lists( \@frame_pointers );
+    $ctx->{btile_pointers}{'shared'} += scalar( @$pointers );
+    $ctx->{btile_pointers}{'alone'} += scalar( @$_ ) foreach @frame_pointers;
+
+    push @{ $ctx->{c_dataset_lines}->{ $dataset } }, "\n// Pointers to the cells of the BTILEs.  Each BTILE says below where its own are\n";
+    push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "uint8_t *btile_tiles[ %d ] = {\n", scalar( @$pointers ) );
+    push @{ $ctx->{c_dataset_lines}->{ $dataset } }, map { "\t$pointers->[ $_ ],\t// $_\n" } 0 .. $#$pointers;
+    push @{ $ctx->{c_dataset_lines}->{ $dataset } }, "};\n";
+
     # generate btile data structs (frame arrays, attr arrays, sequence arrays)
     # btiles always have 'frames' == 1, or the number of frames if specified
-    my $cell_index = 0;
+    my %tiles;		# the C pointer to the pointers of each frame of each btile
     foreach my $tile ( @dataset_btiles ) {
 
         push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "\n// Start of Big tile '%s'\n\n", $tile->{'name'} );
 
         # Inline BTile — frame tiles reference the shared arena.
         foreach my $frame ( 0 .. ( $tile->{'frames'} - 1 ) ) {
-            my $num_cells = scalar( @{ $tile->{'pixel_bytes'} } ) / $tile->{'frames'};
-            my @btile_cell_pointers = @cell_pointers[ $cell_index .. ( $cell_index + $num_cells - 1 ) ];
-            push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "uint8_t *btile_%s_frame_%d_tiles[ %d ] = {\n\t%s\n};\n",
-                $tile->{'name'},
+            my $offset = shift( @$frame_offsets );
+            $tiles{ $tile->{'name'} }[ $frame ] = "&btile_tiles[ $offset ]";
+            push @{ $ctx->{c_dataset_lines}->{ $dataset } }, sprintf( "// Frame %d: pointers %d to %d of btile_tiles\n",
                 $frame,
-                $num_cells,
-                join( ",\n\t", @btile_cell_pointers ) );
-            $cell_index += $num_cells;
+                $offset,
+                $offset + scalar( @{ shift( @frame_pointers ) } ) - 1 );
         }
 
         # manually specified attrs have preference over PNG ones
@@ -312,8 +328,8 @@ EOF_TILES
                         $tile->{'name'},
                         $tile->{'frames'},
                         join( ",\n\t", map {
-                                sprintf( "{ .tiles = &btile_%s_frame_%d_tiles[0], .attrs = &btile_%s_frame_%d_attrs[0] }",
-                                    $tile->{'name'}, $_,
+                                sprintf( "{ .tiles = %s, .attrs = &btile_%s_frame_%d_attrs[0] }",
+                                    $tiles{ $tile->{'name'} }[ $_ ],
                                     $tile->{'name'}, $_,
                                 )
                             } ( 0 .. ( $tile->{'frames'} - 1 ) ) ),
@@ -324,8 +340,8 @@ EOF_TILES
                         $tile->{'name'},
                         $tile->{'frames'},
                         join( ",\n\t", map {
-                                sprintf( "{ .tiles = &btile_%s_frame_%d_tiles[0] }",
-                                    $tile->{'name'}, $_,
+                                sprintf( "{ .tiles = %s }",
+                                    $tiles{ $tile->{'name'} }[ $_ ],
                                 )
                             } ( 0 .. ( $tile->{'frames'} - 1 ) ) ),
                     );
@@ -418,16 +434,17 @@ EOF_TILES
             # attrs are not output when in monochrome mode
             if ( $gamearea_color_full ) {
                 push @{ $ctx->{c_dataset_lines}->{ $dataset } },
-                    sprintf( "\t{ %d, %d, &btile_%s_frame_0_tiles[0], &btile_%s_frame_0_attrs[0] },\n",
+                    sprintf( "\t{ %d, %d, %s, &btile_%s_frame_0_attrs[0] },\n",
                         $tile->{'rows'},
                         $tile->{'cols'},
-                        $tile->{'name'},
+                        $tiles{ $tile->{'name'} }[ 0 ],
                         $tile->{'name'} );
             } else {
                 push @{ $ctx->{c_dataset_lines}->{ $dataset } },
-                    sprintf( "\t{ %d, %d, &btile_%s_frame_0_tiles[0] },\n",
+                    sprintf( "\t{ %d, %d, %s },\t// %s\n",
                         $tile->{'rows'},
                         $tile->{'cols'},
+                        $tiles{ $tile->{'name'} }[ 0 ],
                         $tile->{'name'} );
             }
         }
@@ -440,7 +457,8 @@ EOF_TILES
 
 # says what each packing algorithm takes for the cells of each place of the game,
 # and the one that was selected (doc/BTILE-DATA-DEDUPE.md), and in a last line
-# those of all the game, that is left in generated/packing.txt for make mem.
+# those of all the game, that is left in generated/packing.txt for make mem, with
+# what the pointers of the BTILEs take.
 # $ctx->{packing} has, for each place: the bytes of each algorithm, the one
 # selected and a note.  No algorithm: the cells are not packed there
 sub report_packing {
@@ -470,7 +488,9 @@ sub report_packing {
         map { my $n = grep { /^dataset_/ } @{ $selected{ $_ } };
             "$_ for " . join( ', ', ( grep { not /^dataset_/ } @{ $selected{ $_ } } ), $n ? "$n dataset" . ( $n > 1 ? 's' : '' ) : () ) }
         grep { $selected{ $_ } } 'Chain', 'Greedy', 'Jigsaw', 'Iteration 2' ), $commas->( $total ) );
-    print "  $line\n";
+    $line .= sprintf( "\npointers of the BTILEs: %s bytes without sharing them, %s shared",
+        map { $commas->( 2 * $_ ) } @{ $ctx->{btile_pointers} }{ 'alone', 'shared' } ) if $ctx->{btile_pointers};
+    print $line =~ s/^/  /gmr, "\n";
     open( my $out, '>', $file ) or
         die "Could not write to $file\n";
     print $out "$line\n";
