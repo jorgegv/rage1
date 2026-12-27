@@ -290,7 +290,7 @@ dsk: $(DSK_FILE)
 # CPC's own discs (in the three places here that make one), so that AMSDOS
 # does not lose a turn of the disc in each one.  If it fails there is no
 # disc: the next make would take it as done
-$(DSK_FILE): $(CPC_SRC) $(SDCC_IX_DEP) $(RAGE1_LIB)
+$(DSK_FILE): $(CPC_SRC) $(CELL_MAPS_GRIDS) $(SDCC_IX_DEP) $(RAGE1_LIB)
 	echo "Building + packaging $(DSK_FILE) (cpc-flat disc image)..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) -pragma-define:__crt_org_bss=-1 \
 		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC) $(RAGE1_LIB_LDFLAGS)
@@ -317,7 +317,7 @@ main: $(DSK_FILE)
 TICKS_CRT0		= tests/lib/cpc/ticks_crt0.asm
 TICKS_CFLAGS		= $(if $(Z88DK_CLASSIC_ASM),-pragma-define:TICKS_CRT_CLASSIC_ASM=1)
 
-ticks: $(CPC_SRC) $(SDCC_IX_DEP) $(RAGE1_LIB)
+ticks: $(CPC_SRC) $(CELL_MAPS_GRIDS) $(SDCC_IX_DEP) $(RAGE1_LIB)
 	echo "Linking ticks.bin (cpc-flat, z88dk-ticks startup)..."
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(TICKS_CFLAGS) $(SDCC_IX_LDFLAGS) -crt0=$(TICKS_CRT0) -m -o ticks.bin $(CPC_SRC) $(RAGE1_LIB_LDFLAGS)
 

@@ -26,18 +26,21 @@
 
 #include "game_data.h"
 
-#ifdef BUILD_FEATURE_PLATFORM_ZX48
+#ifdef CELL_MAP_RESIDENT
 
 // Without banks the cells are in the program, one after another, and the
 // sprite library reads them there.  The grid is unpacked here: the low bytes
 // of the numbers, the high ones if there are more than 255 cells, and the
-// attributes with COLOR MODE=FULL
+// attributes on the ZX with COLOR MODE=FULL
 #if CELL_MAP_NUM_CELLS > 255
     #define CELL_MAP_NUMBER_PLANES	2
 #else
     #define CELL_MAP_NUMBER_PLANES	1
 #endif
-#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+#ifdef BUILD_FEATURE_PLATFORM_CPC_FLAT
+    #define CELL_MAP_PLANES	CELL_MAP_NUMBER_PLANES
+    #define CELL_MAP_ATTR( p )	0	// the CPC has none
+#elif defined( BUILD_FEATURE_GAMEAREA_COLOR_FULL )
     #define CELL_MAP_PLANES	( CELL_MAP_NUMBER_PLANES + 1 )
     #define CELL_MAP_ATTR( p )	( (p)[ CELL_MAP_NUMBER_PLANES * CELL_MAP_GRID_CELLS - 1 ] )
 #else
@@ -248,19 +251,19 @@ cell_map_skip:
     __endasm;
 }
 
-#endif // BUILD_FEATURE_PLATFORM_ZX48
+#endif // CELL_MAP_RESIDENT
 
 // Interrupts are on all the time, as in dataset_activate(): the interrupt and
 // this code are always there, and the music pages the bank back
 void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
     static uint8_t r, c, nr, nc;	// static: faster in this loop
     static uint8_t *rowp;
-#ifndef BUILD_FEATURE_PLATFORM_ZX48
+#ifndef CELL_MAP_RESIDENT
     uint8_t previous_memory_bank, i;
 #endif
     uint8_t *p;
     uint16_t cell;
-#ifdef BUILD_FEATURE_PLATFORM_ZX48
+#ifdef CELL_MAP_RESIDENT
 
     dzx0_standard( cell_map_grids[ screen_num ], CELL_MAP_GRID );
 #else

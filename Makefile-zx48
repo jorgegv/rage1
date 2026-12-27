@@ -41,14 +41,7 @@ OBJS			+= $(BANKED_CODE_OBJS_COMMON)
 SRC			+= $(BANKED_CODE_CSRC_AUDIO)
 OBJS			+= $(BANKED_CODE_CSRC_AUDIO:.c=.o)
 
-# The cell maps (doc/CELL-MAPS.md), if datagen made generated/cell_maps.asm: the
-# packed grids that it includes
-CELL_MAPS_ASM		= $(wildcard $(GENERATED_DIR)/cell_maps.asm)
-ifneq ($(CELL_MAPS_ASM),)
-$(CELL_MAPS_ASM:.asm=.o): $(patsubst %.bin,%.zx0,$(wildcard $(CELL_MAPS_DIR)/grid_*.bin))
-endif
-$(CELL_MAPS_DIR)/%.zx0: $(CELL_MAPS_DIR)/%.bin
-	$(ZX0) -f $< $@ >/dev/null 2>&1
+$(GENERATED_DIR)/cell_maps.o: $(CELL_MAPS_GRIDS)
 
 build:
 	$(MYMAKE) jsp-check

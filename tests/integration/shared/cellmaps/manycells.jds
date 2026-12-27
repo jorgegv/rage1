@@ -1,23 +1,24 @@
 ; tests/integration/shared/cellmaps/manycells.jds - boot to the first screen of
 ; I-default-manycells and I-default_jsp-manycells (TEST-PLAN.md 7), captured
-; paused at the second game-loop iteration.  In the first cell_map_draw it
-; counts the banks paged in (cm_banks), and how many of them by the walk of the
-; table (cm_pieces): one for each piece of the string of cells up to its last cell.
+; paused at the second game-loop iteration.  It counts the banks that the first
+; cell_map_draw pages in (cm_banks): the dataset's, the table's, one for each
+; piece of the string of cells up to its last cell, and the one before.  The
+; calls of the interrupt's music, from other code, do not count.
 
 #include "tier-i.jds"
 #include "capture.jds"
 #include "drive.jds"
 
-var cm_on = 0
+var cm_sp = 0
 var cm_banks = 0
-var cm_pieces = 0
+var cm_ret = 0
 
-on execute @@opt:cell_map_draw@@ once do set cm_on = 1 end
-on execute @@memory_switch_bank@@ when cm_on do
-    set cm_banks = cm_banks + 1
-    if L != 0 and cm_banks > 2 then set cm_pieces = cm_pieces + 1 end
-    ; bank 0 again: the end
-    if L == 0 then set cm_on = 0 end
+on execute @@opt:cell_map_draw@@ once do set cm_sp = SP end
+; back in the caller: the end
+on execute @@memory_switch_bank@@ when cm_sp != 0 and SP >= cm_sp do set cm_sp = 0 end
+on execute @@memory_switch_bank@@ when cm_sp != 0 and SP < cm_sp do
+    set cm_ret = mem16[SP]
+    if cm_ret > @@opt:cell_map_load_cells:addr@@ and cm_ret < @@opt:cell_map_draw:addr@@ + 0x200 then set cm_banks = cm_banks + 1 end
 end
 
 on execute @@check_flow_rules@@ when ev_iter >= 2 and cap_state == 0 and cap_count == 0 do

@@ -231,10 +231,10 @@ sub write_file {
     close $bin;
 }
 
-# the ZX 48, that has no banks: the cells and the packed grids are in the
+# the ZX 48 and the CPC 464, that have no banks: the cells and the packed grids are in the
 # program (generated/cell_maps.asm), and the cells are used there, so they are not
-# overlapped nor mirrored: cell N is at 8 * ( N - 1 ).  The files of
-# generated/cell_maps/ are cells.bin and grid_<screen>.bin, that Makefile-zx48 packs
+# overlapped nor mirrored: cell N is the Nth one of cells.bin.  The files of
+# generated/cell_maps/ are cells.bin and grid_<screen>.bin, that the Makefiles pack
 sub generate_cell_maps_resident {
     my ( $ctx, $grid_cells, $cell_size ) = @_;
     my @grids = map { $_->{'cell_map'} } @{ $ctx->{all_screens} };
@@ -284,7 +284,8 @@ sub generate_cell_maps {
     my $area = $ctx->{game_config}->{'game_area'};
     my $grid_cells = ( $area->{'right'} - $area->{'left'} + 1 ) * ( $area->{'bottom'} - $area->{'top'} + 1 );
     my $cell_size = main::asset_backend( $ctx )->bytes_per_cell();
-    return generate_cell_maps_resident( $ctx, $grid_cells, $cell_size ) if is_build_feature_enabled( $ctx, 'PLATFORM_ZX48' );
+    return generate_cell_maps_resident( $ctx, $grid_cells, $cell_size ) if
+        is_build_feature_enabled( $ctx, 'PLATFORM_ZX48' ) or is_build_feature_enabled( $ctx, 'PLATFORM_CPC464' );
 
     # the screens by dataset, as they are in each one
     my @screens;

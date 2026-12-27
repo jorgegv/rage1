@@ -34,6 +34,10 @@ sym() {
     echo $(( 0x$v ))
 }
 
+# with the cell maps (SCREEN_STORE CELLMAP) the scenery may be smaller without
+HINT=
+grep -q '^_cell_map_draw ' "$MAP" && HINT=' (or try SCREEN_STORE BTILE, doc/SCREEN-STORE.md)'
+
 fail=0
 err() { echo "  ERROR: $*"; fail=1; }
 
@@ -42,7 +46,7 @@ IMG=$( sym __BSS_head ) || exit 1
 END=$( sym __BSS_END_tail ) || exit 1
 
 [ "$HEAD" -eq "$ORG" ] || err "$( printf 'the program starts at $%04X, not at crt_org_code $%04X' "$HEAD" "$ORG" )"
-[ "$IMG" -le "$LIMIT" ] || err "$( printf 'the loaded image ends at $%04X, past load_limit $%04X' "$IMG" "$LIMIT" )"
+[ "$IMG" -le "$LIMIT" ] || err "$( printf 'the loaded image ends at $%04X, past load_limit $%04X: %d bytes too many' "$IMG" "$LIMIT" $(( IMG - LIMIT )) )$HINT"
 
 SP=$( sym REGISTER_SP ) || exit 1
 LOW=
@@ -52,7 +56,7 @@ for t in _jsp_ftt _jsp_dtt _jsp_btt _jsp_rottbl; do
 done
 [ "$SP" -le "$ORG" ] || err "$( printf 'the stack top $%04X is above crt_org_code $%04X: the stack must be below the program' "$SP" "$ORG" )"
 [ "$SP" -ge $(( 0x0040 + STACK )) ] || err "$( printf 'the stack top $%04X leaves less than %d bytes above $0040' "$SP" "$STACK" )"
-[ -z "$LOW" ] || [ "$END" -le "$LOW" ] || err "$( printf "the program ends at \$%04X, inside JSP's tables, which start at \$%04X" "$END" "$LOW" )"
+[ -z "$LOW" ] || [ "$END" -le "$LOW" ] || err "$( printf "the program ends at \$%04X, inside JSP's tables, which start at \$%04X: %d bytes too many" "$END" "$LOW" $(( END - LOW )) )$HINT"
 
 [ "$fail" -eq 0 ] || exit 1
 # the room the program can still grow into: until its image reaches

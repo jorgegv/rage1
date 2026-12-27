@@ -21,7 +21,9 @@
 
 #ifdef BUILD_FEATURE_CELL_MAPS
 
-#ifdef BUILD_FEATURE_PLATFORM_ZX48
+#if defined( BUILD_FEATURE_PLATFORM_ZX48 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT )
+// no banks: all is in the program
+#define CELL_MAP_RESIDENT
 // made by datagen (generated/cell_maps.asm): the cells, one after another, and
 // the packed grid of each screen
 extern uint8_t cell_map_cells[];

@@ -381,14 +381,6 @@ sub check_game_config_is_valid {
         }
     }
 
-    # SCREEN_STORE CELLMAP (#530): not made for the CPC 464
-    if ( ( $ctx->{game_config}->{'screen_store'} // 'BTILE' ) eq 'CELLMAP' and
-         is_build_feature_enabled( $ctx, 'PLATFORM_CPC464' ) ) {
-        warn sprintf( "SCREEN_STORE: %s: CELLMAP is not for PLATFORM cpc464: use SCREEN_STORE BTILE there, or put CELLMAP in the GAME_CONFIG of the overlays of the other platforms (doc/SCREEN-STORE.md)\n",
-            $ctx->{screen_store_location} );
-        $errors++;
-    }
-
     # ENEMY_FRAME_ON_MOVE 1 (#524): a new frame waits for the enemy's next move
     if ( $ctx->{game_config}->{'enemy_frame_on_move'} ) {
         add_build_feature( $ctx, 'ENEMY_FRAME_ON_MOVE' );

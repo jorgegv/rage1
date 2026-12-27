@@ -105,6 +105,10 @@ CELL_MAPS_TAB		= $(wildcard $(CELL_MAPS_DIR)/cells.tab)
 CELL_MAP_LOW_SIZE	= $(if $(CELL_MAPS_TAB),$(shell sed -n 's/^[#]define CELL_MAP_LOW_SIZE *//p' $(GENERATED_DIR)/game_data.h))
 CELL_MAP_CELL_SIZE	= $(if $(CELL_MAPS_TAB),$(shell sed -n 's/^[#]define CELL_MAP_CELL_SIZE *//p' $(GENERATED_DIR)/game_data.h))
 
+# Without banks (zx48 and cpc464) the cell maps are in the program, by
+# generated/cell_maps.asm, that includes these packed grids
+CELL_MAPS_GRIDS		= $(if $(wildcard $(GENERATED_DIR)/cell_maps.asm),$(patsubst %.bin,%.zx0,$(wildcard $(CELL_MAPS_DIR)/grid_*.bin)))
+
 # The end of the message of a dataset that does not fit in the buffer
 DATASET_TOO_BIG_HINT	= $(if $(CELL_MAPS_TAB), (the cell maps take $(CELL_MAP_LOW_SIZE) of the buffer): move screens to another dataset or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md),: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/SCREEN-STORE.md))
 
@@ -409,6 +413,10 @@ endif
 %.o: %.asm
 	echo Assembling $*.asm ...
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(BANKED_CFLAGS) -c $*.asm
+
+# the packed grids of the cell maps (CELL_MAPS_GRIDS)
+$(CELL_MAPS_DIR)/%.zx0: $(CELL_MAPS_DIR)/%.bin
+	$(ZX0) -f $< $@ >/dev/null 2>&1
 
 # rule for inspecting generated asm code - run 'make myfile.c.asm' to
 # get the .c.asm assembler generated from C file, with C code as comments
