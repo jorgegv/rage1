@@ -332,7 +332,7 @@ foreach my $algorithm ( qw( Jigsaw Greedy Chain ) ) {
         'the cell maps: Jigsaw 53, Greedy 52, Chain 57 bytes: Greedy selected',
         'dataset_0: Jigsaw 46, Greedy 42 bytes: Greedy selected',
         'dataset_1: Jigsaw 23, Greedy 23 bytes: Jigsaw selected',
-        'the game: Greedy for the cell maps and 1 dataset, Jigsaw for the BTILEs in the program and 1 dataset: 125 bytes' ),
+        'the game: Greedy for the cell maps, 1 dataset; Jigsaw for the BTILEs in the program, 1 dataset: 125 bytes' ),
         '-packing: what the build says' );
     is( slurp( "$r->{gen}/packing.txt" ), ( $lines =~ /^  (packing of the game: .*\n)/m )[ 0 ], '-packing: the line for make mem' );
 }

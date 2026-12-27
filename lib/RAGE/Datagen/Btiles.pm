@@ -466,9 +466,9 @@ sub report_packing {
     my $file = "$ctx->{build_dir}/generated/packing.txt";
     unlink( $file );
     return if not %selected;
-    my $line = sprintf( 'packing of the game: %s: %s bytes', join( ', ',
+    my $line = sprintf( 'packing of the game: %s: %s bytes', join( '; ',
         map { my $n = grep { /^dataset_/ } @{ $selected{ $_ } };
-            "$_ for " . join( ' and ', ( grep { not /^dataset_/ } @{ $selected{ $_ } } ), $n ? "$n dataset" . ( $n > 1 ? 's' : '' ) : () ) }
+            "$_ for " . join( ', ', ( grep { not /^dataset_/ } @{ $selected{ $_ } } ), $n ? "$n dataset" . ( $n > 1 ? 's' : '' ) : () ) }
         grep { $selected{ $_ } } qw( Chain Greedy Jigsaw ) ), $commas->( $total ) );
     print "  $line\n";
     open( my $out, '>', $file ) or
