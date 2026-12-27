@@ -26,12 +26,29 @@
 
 #include "game_data.h"
 
-// Low memory, from the tables of JSP down (doc/CELL-MAPS.md): the cells of the
-// screen, which JSP reads while it is shown; its grid, first the low bytes of
-// the numbers and then the high ones; and the table of the cells of the game.
-// Plain numbers, as the asm code uses them too
-#define CELL_MAP_CELLS		( JSP_CPC_DATA_START - CELL_MAP_MAX_CELLS * CELL_MAP_CELL_SIZE )
-#define CELL_MAP_GRID		( CELL_MAP_CELLS - 2 * CELL_MAP_GRID_CELLS )
+// Low memory, from CELL_MAP_TOP down (doc/CELL-MAPS.md): the cells of the
+// screen, which the sprite library reads while it is shown; its grid, first the
+// low bytes of the numbers, then the high ones, and then the attributes, on the
+// ZX with COLOR MODE=FULL; and the table of the cells of the game.  Plain
+// numbers, as the asm code uses them too.  CELL_MAP_TOP is the end of the
+// dataset buffer: the tables of JSP on the CPC, the heap on the ZX (of size 0
+// with JSP).  CELL_MAP_ATTR( p ): the attribute of the cell before p
+#ifdef BUILD_FEATURE_PLATFORM_CPC_BANKED
+    #define CELL_MAP_TOP	JSP_CPC_DATA_START
+    #define CELL_MAP_PLANES	2
+    #define CELL_MAP_ATTR( p )	0	// the CPC has none
+#else
+    #define CELL_MAP_TOP	( RAGE1_CONFIG_INT128_IV_TABLE_ADDR - BUILD_MAX_HEAP_SPRITE_USAGE )
+    #ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+        #define CELL_MAP_PLANES	3
+        #define CELL_MAP_ATTR( p )	( (p)[ 2 * CELL_MAP_GRID_CELLS - 1 ] )
+    #else
+        #define CELL_MAP_PLANES	2
+        #define CELL_MAP_ATTR( p )	game_state.default_mono_attr
+    #endif
+#endif
+#define CELL_MAP_CELLS		( CELL_MAP_TOP - CELL_MAP_MAX_CELLS * CELL_MAP_CELL_SIZE )
+#define CELL_MAP_GRID		( CELL_MAP_CELLS - CELL_MAP_PLANES * CELL_MAP_GRID_CELLS )
 #define CELL_MAP_TABLE		( CELL_MAP_GRID - CELL_MAP_NUM_CELLS - 1 )
 
 // a byte of the table: the distance from the previous cell, two flags to draw
@@ -246,8 +263,7 @@ void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
             cell = p[ 0 ] | ( p[ CELL_MAP_GRID_CELLS ] << 8 );
             ++p;
             if ( cell ) {
-                // no attributes on the CPC: 0
-                gfx_tile_put( r, c, 0, (gfx_tile_id_t) ( CELL_MAP_CELLS + ( (uint8_t *) CELL_MAP_TABLE )[ cell - 1 ] * CELL_MAP_CELL_SIZE ) );
+                gfx_tile_put( r, c, CELL_MAP_ATTR( p ), (gfx_tile_id_t) ( CELL_MAP_CELLS + ( (uint8_t *) CELL_MAP_TABLE )[ cell - 1 ] * CELL_MAP_CELL_SIZE ) );
                 SET_TILE_TYPE_IN_ROW( rowp, c, TT_OBSTACLE );
             }
             ++c;

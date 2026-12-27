@@ -1,0 +1,156 @@
+// More cells than fit in a bank, on the ZX 128 (I-default-manycells and
+// I-default_jsp-manycells): cells.png has 9 blocks of 14x18 cells, all
+// different, in two colours each.  255 of them, the 252 of the first one and 3 of the
+// second one, are in two screens, so they have the numbers under 256 and are in the
+// first piece of the string of cells; the others go after them, screen by
+// screen, and those of the last one are all in the second piece
+PATCH_GAME_CONFIG
+	SCREEN_STORE	CELLMAP
+END_GAME_CONFIG
+
+BEGIN_BTILE
+	NAME	Cells1
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=0 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells1
+	DATASET		3
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells1 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Cells2
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=112 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells2
+	DATASET		4
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells2 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Cells3
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=224 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells3
+	DATASET		5
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells3 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Cells4
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=336 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells4
+	DATASET		6
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells4 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Cells5
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=448 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells5
+	DATASET		7
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells5 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Cells6
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=560 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells6
+	DATASET		8
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells6 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Cells7
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=672 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells7
+	DATASET		9
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells7 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Cells8
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=784 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells8
+	DATASET		10
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells8 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Cells9
+	ROWS	14
+	COLS	18
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=896 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells9
+	DATASET		11
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells9 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_BTILE
+	NAME	Few
+	ROWS	1
+	COLS	3
+	PNG_DATA	FILE=../tests/integration/shared/cellmaps/cells.png XPOS=0 YPOS=112 WIDTH=24 HEIGHT=8
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Again
+	DATASET		12
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells1 ROW=6 COL=4
+END_SCREEN
+
+BEGIN_SCREEN
+	NAME		Few
+	DATASET		12
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Few ROW=6 COL=4
+END_SCREEN

@@ -22,7 +22,9 @@ echo
 echo -e "${GREEN}    MEMORY AND BANK USAGE REPORT     ${RESET}"
 echo
 
-DATASET_MAX_SIZE=$( grep BUILD_MAX_DATASET_SIZE build/generated/game_data.h | awk '{print $3'} )
+# the memory of the cell maps, if any, at the end of the dataset buffer
+CELL_MAP_LOW=$( sed -n 's/^#define CELL_MAP_LOW_SIZE *//p' build/generated/game_data.h )
+DATASET_MAX_SIZE=$(( $( grep BUILD_MAX_DATASET_SIZE build/generated/game_data.h | awk '{print $3'} ) - ${CELL_MAP_LOW:-0} ))
 
 # main.map (banks 5,2,0, 49152 bytes)
 MAIN_DATA_START=$( map_data $MAIN_MAP | grep -E '^__data_compiler_head' | awk '{print $3}' | hex2dec )
@@ -50,7 +52,7 @@ INT_START=$( perl -MYAML -e "my \$c=YAML::LoadFile('$CONFIG_YML'); my \$v=\$c->{
 INT_END=$(( $( perl -MYAML -e "my \$c=YAML::LoadFile('$CONFIG_YML'); my \$v=\$c->{'$INT_KEY'}{'base_code_address'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" ) - 1 ))
 # dataset buffer: where the engine decompresses datasets (dataset.h)
 DATASET_BASE=$( printf "%d" "$( awk '$1 == "#define" && $2 == "BANKED_DATASET_BASE_ADDRESS" { print $3 }' engine/include/rage1/dataset.h )" )
-HEAP_START=$(( DATASET_BASE + DATASET_MAX_SIZE ))
+HEAP_START=$(( DATASET_BASE + DATASET_MAX_SIZE + ${CELL_MAP_LOW:-0} ))
 HEAP_END=$(( INT_START - 1 ))
 # the BTile cells shared by the datasets, if any
 SHARED_BIN=build/generated/shared_btile_cells.bin
@@ -66,6 +68,7 @@ printf "  %-12s  %-5s  %-5s  %5s\n" SECTION START END SIZE
 
 printf "  %-12s  \$%04x  \$%04x  %5d\n" screen 16384 23295 6912
 printf "  %-12s  \$%04x  \$%04x  %5d\n" databuf $DATASET_BASE $(( DATASET_BASE + DATASET_MAX_SIZE - 1 )) $DATASET_MAX_SIZE
+[ -n "$CELL_MAP_LOW" ] && printf "  %-12s  \$%04x  \$%04x  %5d\n" cellmap $(( DATASET_BASE + DATASET_MAX_SIZE )) $(( DATASET_BASE + DATASET_MAX_SIZE + CELL_MAP_LOW - 1 )) $CELL_MAP_LOW
 printf "  %-12s  \$%04x  \$%04x  %5d\n" heap $HEAP_START $HEAP_END $(( HEAP_END - HEAP_START + 1 ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" intstk $INT_START $INT_END $(( INT_END - INT_START + 1 ))
 printf "  %-12s  \$%04x  \$%04x  %5d\n" startup $STARTUP_START $STARTUP_END $(( STARTUP_END - STARTUP_START + 1 ))
@@ -107,6 +110,11 @@ if ( grep -qE "^dataset 4" build/generated/bank_bins.cfg ) then
 	echo
 fi
 
+for s in $( awk -v b=4 '$1 == "cells" && $2 == b { print $4 }' build/generated/bank_bins.cfg ); do
+	printf "  %-12s                %5d\n" cells $s
+	echo
+	DATASETS_TOTAL=$(( DATASETS_TOTAL + s ))
+done
 TOTAL=$(( BANKED_SIZE + DATASETS_TOTAL ))
 printf "$GREEN  TOTAL                      %6d  $RESET\n" $TOTAL
 printf "$RED  FREE                       %6d  $RESET\n" $(( 16384 - TOTAL ))
@@ -153,6 +161,11 @@ for bank_num in $BANKS; do
 		echo
 	fi
 
+	for s in $( awk -v b="$bank_num" '$1 == "cells" && $2 == b { print $4 }' build/generated/bank_bins.cfg ); do
+		printf "  %-12s                %5d\n" cells $s
+		echo
+		BANK_TOTAL=$(( BANK_TOTAL + s ))
+	done
 	printf "$GREEN  TOTAL                      %6d  $RESET\n" $BANK_TOTAL
 	printf "$RED  FREE                       %6d  $RESET\n" $(( 16384 - BANK_TOTAL ))
 	echo

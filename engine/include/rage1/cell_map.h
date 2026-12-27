@@ -15,7 +15,7 @@
 
 #include "features.h"
 
-// The cell maps of the CPC 6128 (#530, doc/CELL-MAPS.md): the plain obstacles
+// The cell maps (#530, doc/CELL-MAPS.md): the plain obstacles
 // of a screen are a packed grid of cell numbers, and the cells of the whole
 // game are stored once, in the banks
 

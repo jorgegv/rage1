@@ -381,10 +381,10 @@ sub check_game_config_is_valid {
         }
     }
 
-    # SCREEN_STORE CELLMAP (#530): the cell maps are only for the CPC 6128
+    # SCREEN_STORE CELLMAP (#530): not made for the other platforms
     if ( ( $ctx->{game_config}->{'screen_store'} // 'BTILE' ) eq 'CELLMAP' and
-         ( $ctx->{game_config}->{'platform'} // '' ) ne 'cpc6128' ) {
-        warn sprintf( "SCREEN_STORE: %s: CELLMAP is only for PLATFORM cpc6128: put it in the GAME_CONFIG of the game's cpc6128 overlay\n",
+         not is_build_feature_enabled( $ctx, 'PLATFORM_CPC6128' ) and not is_build_feature_enabled( $ctx, 'PLATFORM_ZX128' ) ) {
+        warn sprintf( "SCREEN_STORE: %s: CELLMAP is only for PLATFORM cpc6128 and zx128: for the others use SCREEN_STORE BTILE (doc/SCREEN-STORE.md)\n",
             $ctx->{screen_store_location} );
         $errors++;
     }

@@ -246,11 +246,15 @@ my @indexes = grep { defined( $all_datasets[ $_ ] ) } ( 0 .. scalar( @all_datase
 
 # no layout is possible if the datasets do not fit in the free bank space,
 # or one of them does not fit in any bank: skip the n! search then
-my ( $free, $max_free, $total, $max_ds ) = ( 0, 0, 0, 0 );
+my ( $free, $max_free, $total, $max_ds, $ds_free, $ds_max_free ) = ( 0, 0, 0, 0, 0, 0 );
 foreach my $bank ( @sorted_banks ) {
     my $room = $max_bank_size - $bank_layout->{ $bank }{'size'};
     $free += $room if ( $room > 0 );
     $max_free = $room if ( $room > $max_free );
+    # on cpc-banked no dataset goes in the engine-code bank (do_dataset_layout)
+    next if $platform eq 'cpc-banked' and $bank == $engine_code_memory_bank;
+    $ds_free += $room if ( $room > 0 );
+    $ds_max_free = $room if ( $room > $ds_max_free );
 }
 foreach my $ds ( @indexes ) {
     $total += $dataset_sizes[ $ds ];
@@ -276,8 +280,15 @@ if ( ( $total <= $free ) and ( $max_ds <= $max_free ) ) {
     };
 }
 
+# what to try when the banks are too small
+my $other_store = 'try SCREEN_STORE ' . ( defined( $opt_m ) ? 'BTILE' : 'CELLMAP' ) . ' (doc/SCREEN-STORE.md)';
+
 scalar( @dataset_indexes ) or
-    die "There is no dataset layout possible with the available memory banks\n";
+    die sprintf( "There is no dataset layout possible with the available memory banks: %s; %s\n",
+        ( $max_ds > $ds_max_free ) ? sprintf( 'the largest dataset has %d bytes packed, %d more than the largest free space (%d)', $max_ds, $max_ds - $ds_max_free, $ds_max_free ) :
+        ( $total > $ds_free ) ? sprintf( 'the datasets have %d bytes packed, %d more than what is free (%d)', $total, $total - $ds_free, $ds_free ) :
+        sprintf( 'the datasets have %d bytes packed and there are %d free, but no order of them fits in the pieces: make the datasets smaller', $total, $ds_free ),
+        $other_store );
 
 printf "Selected dataset layout: [ %s ]\n", join( ', ', @dataset_indexes );
 
@@ -352,8 +363,11 @@ if ( defined( $opt_m ) ) {
     if ( not $done ) {
         my $free = 0;
         $free += $_ foreach values %room;
-        die sprintf( "** Error: the cell maps (%d bytes of cells and %d of their table) do not fit in what is left of the banks (%d bytes)\n",
-            length( $cells ), length( $table ), $free );
+        die sprintf( "** Error: the cell maps (%d bytes of cells and %d of their table) do not fit in what is left of the banks (%d bytes): %s; %s\n",
+            length( $cells ), length( $table ), $free,
+            defined( $cell_map_table ) ? sprintf( '%d bytes too many', length( $cells ) - $start ) :
+                sprintf( 'the table needs %d bytes more in one bank', length( $table ) - ( sort { $b <=> $a } values %room )[ 0 ] ),
+            $other_store );
     }
 }
 
