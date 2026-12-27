@@ -47,7 +47,8 @@ The rules keep the place of a placement in the list of its screen, so datagen nu
 again the ones that stay, and changes the rules. A rule can be shared by
 several screens, and the new number may be another in each one: then it stops being
 shared. A `BACKGROUND` is drawn first, as always, and shows where the grid has no
-cell.
+cell. A game's own code that uses `btile_data.btiles_pos` of a screen finds there only
+the ones that stay.
 
 ## What is stored, and where
 
@@ -125,6 +126,22 @@ worked out by datagen (`CELL_MAP_LOW_SIZE` in `game_data.h`).
 `0x8000` or above, always there, and the music pages bank 4 and then the
 bank that was there, as it already did while a dataset is unpacked. Nothing is drawn
 while a bank is paged: the walk only writes to low memory.
+
+**What it costs.** About 550 bytes of the program, the low memory above, and time: drawing
+the screen takes longer, but its dataset is smaller and is unpacked in less. Measured in
+five rooms of Cesare (`CPC_MODE 1_MONO`), in milliseconds:
+
+| | Without | With |
+|---|---|---|
+| Unpack the dataset, when it changes | 228-285 | 38-110 |
+| Draw the screen | 135-212 | 272-365 |
+
+So a screen of the same dataset takes some 0.15 seconds more to show, and one of another
+dataset the same or less than before.
+
+The 56 rooms of that version of the game, in bytes of the banks 4-7: 42,067 of datasets
+without cell maps, with a shared block of 2,047; 26,792 of datasets and grids and 7,791 of
+cells with them.
 
 ## For the ZX 128
 
