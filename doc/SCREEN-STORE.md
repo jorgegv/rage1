@@ -217,6 +217,46 @@ What to look at:
 With `CELLMAP` the `CSIZE` of a dataset, what it takes in the bank, can be greater than its
 `SIZE`: the packed grids of its screens are in the first figure and not in the second.
 
+The report of the CPC 6128 has the same in another layout. This is `games/mapgen`, 7
+screens in one dataset, with `CELLMAP`:
+
+```
+PROGRAM (always mapped), map S
+  ...
+  FREE                        13675
+
+LOW MEMORY, $0040-$3fff
+  SECTION       START  END     SIZE
+  stack         $0040  $00ff    192
+  databuf       $0100  $057b   1148
+  free          $057c  $2a53   9432
+  cellmap       $2a54  $30b2   1631
+  jspdata       $30b3  $3fff   3917
+
+  Largest dataset: 1148 bytes; max. allowed: 10580 bytes
+
+BANK 5
+  CONTENTS          SIZE
+  dataset_0          987  (1148 uncompressed)
+  ...
+  FREE                        15397
+
+BANK 6
+  CONTENTS          SIZE
+  cells              544
+  ...
+  FREE                        15840
+```
+
+1. **The banks.** `SIZE` is here what a dataset takes in the bank, with its grids, and the
+   size unpacked is at its right. The 987 bytes and the 544 of the cells are 1,531; with
+   `BTILE`, `dataset_0` takes 1,796. All the banks are in the report, also the empty ones,
+   so the `FREE` of all of them can be added as it is.
+2. **`FREE` of `PROGRAM`**: 13,675, and 14,228 with `BTILE`.
+3. **`max. allowed`**: the most that a dataset can be, 10,580 bytes, and 12,211 with
+   `BTILE`. The difference is `cellmap`. `databuf` is only as big as the largest dataset,
+   1,148 bytes here and 4,634 with `BTILE`.
+
 ### On a machine without banks
 
 There is one block and one `FREE`. This is `games/mapgen` for the ZX 48, 7 screens drawn
