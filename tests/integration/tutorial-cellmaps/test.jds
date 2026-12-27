@@ -1,0 +1,24 @@
+; I-tutorial-cellmaps (TEST-PLAN.md 7): the 4 screens of games/tutorial with cell maps,
+; one after another (shared/cellmaps/screens.jds).
+
+var cm_screens = 4
+#include "screens.jds"
+#include "../tutorial/tutorial-start.jds"
+on frame when st_ready == 1 do set cm_go = 1 end
+
+on frame when cap_state == 3 do
+    if cm_next == 1 then screenshot "I-tutorial-cellmaps.1.scr" screenshot "I-tutorial-cellmaps.1.png" log "POS I-tutorial-cellmaps.1 BEGIN" end
+    if cm_next == 2 then screenshot "I-tutorial-cellmaps.2.scr" screenshot "I-tutorial-cellmaps.2.png" log "POS I-tutorial-cellmaps.2 BEGIN" end
+    if cm_next == 3 then screenshot "I-tutorial-cellmaps.3.scr" screenshot "I-tutorial-cellmaps.3.png" log "POS I-tutorial-cellmaps.3 BEGIN" end
+    if cm_next == 4 then screenshot "I-tutorial-cellmaps.4.scr" screenshot "I-tutorial-cellmaps.4.png" log "POS I-tutorial-cellmaps.4 BEGIN" end
+    set cap_state = 4
+end
+
+on execute @@check_flow_rules@@ when cap_count == 4 do
+    if cm_draws == 5 then
+        log "CASE I-tutorial-cellmaps PASS"
+    else
+        log "CASE I-tutorial-cellmaps FAIL ${cm_draws} grids drawn (want 5)"
+    end
+    exit 0
+end

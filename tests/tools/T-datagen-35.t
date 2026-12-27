@@ -14,6 +14,8 @@
 #             the same on the ZX, with SP1 and with JSP: with COLOR MODE=FULL the
 #             attribute of each cell too, and with MODE=MONO no attributes; on the
 #             ZX 48 the cells are in the program, one after another
+#   -cpc464-mono, -cpc464-mode1
+#             the same on the CPC 464, with the cells in the program
 #   -zx48-many  more than 255 cells on the ZX 48, and more than 256 in a screen
 #   -attr     an attribute that cannot be read is an error, that names the BTILE
 #   -stay     the BTILEs that stay are the ones with state, animated, of
@@ -32,7 +34,6 @@
 #   -big      a screen with 256 different cells is drawn, and one with 257 is an
 #             error
 #   -events   ENABLE_BTILE in a rule of the game events is an error
-#   -platform CELLMAP on the CPC 464 is an error
 #   -bad      another value is an error
 
 use strict;
@@ -150,10 +151,10 @@ sub run_game {
 
 # the BTILEs of each screen of a dataset, in their order: type, row, column,
 # state, rows, columns and cells, read through the tables of the dataset (all are
-# in the program on the ZX 48).  A cell is its bytes, and its attribute if it has one
+# in the program on the ZX 48 and the CPC 464).  A cell is its bytes, and its attribute if it has one
 sub placements {
     my ( $r, $dataset, $size, %dims ) = @_;
-    my $c = slurp( $r->{zx48} ? "$r->{gen}/game_data.c" : "$r->{gen}/datasets/dataset_$dataset.src/main.c" );
+    my $c = slurp( $r->{resident} ? "$r->{gen}/game_data.c" : "$r->{gen}/datasets/dataset_$dataset.src/main.c" );
     my ( $own ) = $c =~ /uint8_t all_dataset_btile_data\[ \d+ \] = \{(.*?)\};/s;
     $own = pack( 'C*', map { hex } ( $own // '' ) =~ /0x([0-9a-f]{2})/g );
     my %cells;
@@ -222,14 +223,14 @@ sub same_pictures {
     my ( $name, $size, %o ) = @_;
     my %dims = ( Block => [ 1, 1 ], Spin => [ 1, 1 ], map { my $t = $o{tiles}{ $_ } // $TILE{ $_ }; $_ => [ scalar( @$t ), scalar( @{ $t->[ 0 ] } ) ] } keys %TILE, keys %{ $o{tiles} // {} } );
     my ( $off, $on ) = map { run_game( "$name, " . ( $_ ? 'maps' : 'no maps' ), $_, %o ) } 0, 1;
-    $_->{attrs} = $o{attrs}, $_->{zx48} = ( $o{platform} // '' ) eq 'zx48' foreach $off, $on;
-    my ( $cells ) = $on->{zx48} ? [ undef, unpack( "(a$size)*", slurp( "$on->{gen}/cell_maps/cells.bin" ) ) ] : cells( $on, $size );
+    $_->{attrs} = $o{attrs}, $_->{resident} = ( $o{platform} // '' ) =~ /^(?:zx48|cpc464)$/ foreach $off, $on;
+    my ( $cells ) = $on->{resident} ? [ undef, unpack( "(a$size)*", slurp( "$on->{gen}/cell_maps/cells.bin" ) ) ] : cells( $on, $size );
     my @names = sort map { $_->[ 0 ] } @{ $o{screens} // \@SCREENS };
     my %home_index = map { $names[ $_ ] => $_ } 0 .. $#names;
     my %index;
     foreach my $s ( sort { $a->[ 1 ] <=> $b->[ 1 ] } @{ $o{screens} // \@SCREENS } ) {
         my ( $screen, $dataset ) = @$s;
-        my ( $grid, $attrs ) = $on->{zx48} ? grid( $on, '', $home_index{ $screen }, @$cells > 256 ? 2 : 1 ) :
+        my ( $grid, $attrs ) = $on->{resident} ? grid( $on, '', $home_index{ $screen }, @$cells > 256 ? 2 : 1 ) :
             grid( $on, "${dataset}_", $index{ $dataset }++ );
         my ( $before ) = placements( $off, $dataset, $size, %dims );
         my ( $after ) = placements( $on, $dataset, $size, %dims );
@@ -267,6 +268,14 @@ foreach my $p ( qw( zx128 zx48 ) ) {
             'PUBLIC _cell_map_grids', '_cell_map_grids:', ( map { "\tdefw grid_$_" } 0 .. 2 ), ( map { ( "grid_$_:", "\tBINARY \"cell_maps/grid_$_.zx0\"" ) } 0 .. 2 ), '' ),
             "$name: cell_maps.asm" );
     }
+}
+
+foreach my $m ( [ '-cpc464-mono', 8, '1_MONO' ], [ '-cpc464-mode1', 16, 1 ] ) {
+    my ( $name, $size, $mode ) = @$m;
+    my ( $r, $cells ) = same_pictures( $name, $size, mode => $mode, platform => 'cpc464',
+        config => "PLATFORM	cpc464\n\tCPC_MODE	$mode" . ( $mode eq '1_MONO' ? '' : "\n\tCPC_PALETTE	0,26,6,24" ) );
+    is( scalar( @$cells ) - 1, 9, "$name: a number for each different cell" );
+    like( slurp( "$r->{gen}/game_data.h" ), qr/^#define CELL_MAP_CELL_SIZE\s+$size$/m, "$name: the size of a cell in game_data.h" );
 }
 
 # mode 0 draws only CPC PNG art: the numbers and the layout of cells of 32
@@ -389,7 +398,6 @@ error_is( '-events', qr/SCREEN_STORE CELLMAP: a rule of the game events has ENAB
     isnt( $r->{status}, 0, '-attr: datagen fails' );
     like( $r->{err}, qr/^SCREEN_STORE CELLMAP: Btile 'Wall': cannot read the attribute 'INK_WHITE \| MY_PAPER' \('MY_PAPER'\)$/m, '-attr: the message' );
 }
-error_is( '-platform', qr{^SCREEN_STORE: .*Game\.gdata, line \d+: CELLMAP is not for PLATFORM cpc464}m, platform => 'cpc464', config => 'PLATFORM	cpc464' );
 error_is( '-bad', qr{^SCREEN_STORE: .*Game\.gdata, line \d+: SCREEN_STORE must be BTILE or CELLMAP$}m, store => [ 'CELLS' ] );
 
 done_testing();
