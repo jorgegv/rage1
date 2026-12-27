@@ -33,7 +33,7 @@ use RAGE::Datagen::BuildFeatures qw(
 );
 use RAGE::Datagen::Validate qw( check_game_config_is_valid run_consistency_checks );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite generate_sprites );
-use RAGE::Datagen::Btiles qw( validate_and_compile_btile generate_btiles place_shared_btile_cells );
+use RAGE::Datagen::Btiles qw( validate_and_compile_btile generate_btiles place_shared_btile_cells report_packing );
 use RAGE::Datagen::Screens qw(
     validate_screen compile_screen
     generate_screens generate_map generate_global_screen_data
@@ -426,6 +426,7 @@ sub generate_game_data {
     # generate ending lines if needed
     generate_h_ending( $ctx ) and print ".";
     print "\n";
+    report_packing( $ctx );
 }
 
 sub output_game_data {

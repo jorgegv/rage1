@@ -19,10 +19,9 @@ package RAGE::Datagen::Btiles;
 ## per-dataset C emit accumulator $ctx->{c_dataset_lines}; the sibling helper is
 ## imported (pixels_to_byte from Util), and the callbacks that stay in
 ## datagen.pl — asset_backend() (shared with the Sprite emitter, threaded $ctx),
-## btile_deduplicate_arena_best() and btile_deduplicate_arena_greedy() (loaded
-## into main:: by RAGE::BTileUtils, which has no package declaration) — are
-## called as main::asset_backend($ctx), main::btile_deduplicate_arena_best()
-## and main::btile_deduplicate_arena_greedy().  Behaviour (and emitted bytes) is
+## btile_deduplicate_arena_best() (loaded into main:: by RAGE::BTileUtils, which
+## has no package declaration) — are called as main::asset_backend($ctx) and
+## main::btile_deduplicate_arena_best().  Behaviour (and emitted bytes) is
 ## unchanged.
 ##
 ################################################################################
@@ -35,7 +34,7 @@ use RAGE::Datagen::Util qw( pixels_to_byte optional_hex_decode );
 use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled get_gfx_backend );
 
 use Exporter 'import';
-our @EXPORT_OK = qw( validate_and_compile_btile generate_btiles place_shared_btile_cells );
+our @EXPORT_OK = qw( validate_and_compile_btile generate_btiles place_shared_btile_cells report_packing );
 
 sub validate_and_compile_btile {
     my $ctx = shift;
@@ -159,19 +158,20 @@ sub shared_btile_cells {
     # that, then one more while the overlapped block is not over the size
     my $overlap = sub {
         my @cells = @shared[ 0 .. $_[0] - 1 ];
-        return main::btile_deduplicate_arena_greedy( [ map { $_ * $bpc } 0 .. $#cells ], [ map { split( /,/ ) } @cells ], $bpc );
+        return main::btile_deduplicate_arena_best( [ map { $_ * $bpc } 0 .. $#cells ], [ map { split( /,/ ) } @cells ], $bpc, 'Greedy' );
     };
     my $num_cells = int( $ctx->{shared_btile_cells_size} / $bpc );
     $num_cells = scalar( @shared ) if $num_cells > scalar( @shared );
-    my ( $offsets, $block ) = $overlap->( $num_cells );
+    my ( $offsets, $block, @packing ) = $overlap->( $num_cells );
     while ( $num_cells < scalar( @shared ) ) {
-        my ( $new_offsets, $new_block ) = $overlap->( $num_cells + 1 );
+        my ( $new_offsets, $new_block, @new_packing ) = $overlap->( $num_cells + 1 );
         last if scalar( @$new_block ) > $ctx->{shared_btile_cells_size};
-        ( $offsets, $block ) = ( $new_offsets, $new_block );
+        ( $offsets, $block, @packing ) = ( $new_offsets, $new_block, @new_packing );
         $num_cells++;
     }
 
     if ( $num_cells ) {
+        $ctx->{packing}{'the shared cells'} = \@packing;
         my $file = "$ctx->{build_dir}/generated/shared_btile_cells.bin";
         open( my $bin, '>:raw', $file ) or
             die "Could not write to $file\n";
@@ -247,7 +247,8 @@ EOF_TILES
     # with cells out of the shared block
     my @cell_offsets;
     if ( @orig_byte_arena ) {
-        my ( $new_cell_offsets, $new_arena ) = main::btile_deduplicate_arena_best( \@orig_cell_offsets, \@orig_byte_arena, $bpc );
+        my ( $new_cell_offsets, $new_arena, @packing ) = main::btile_deduplicate_arena_best( \@orig_cell_offsets, \@orig_byte_arena, $bpc );
+        $ctx->{packing}{ $dataset eq 'home' ? 'the BTILEs in the program' : "dataset_$dataset" } = \@packing;
         @cell_offsets = @$new_cell_offsets;
         my @byte_arena = @$new_arena;
 
@@ -435,6 +436,45 @@ EOF_TILES
     push @{ $ctx->{c_dataset_lines}->{ $dataset } }, "// End of Dataset BTile table\n\n";
 
 
+}
+
+# says what each packing algorithm takes for the cells of each place of the game,
+# and the one that was selected (doc/BTILE-DATA-DEDUPE.md), and in a last line
+# those of all the game, that is left in generated/packing.txt for make mem.
+# $ctx->{packing} has, for each place: the bytes of each algorithm, the one
+# selected and a note.  No algorithm: the cells are not packed there
+sub report_packing {
+    my $ctx = shift;
+    my %packing = %{ $ctx->{packing} // {} };
+    my $commas = sub { my $n = shift; 1 while $n =~ s/^(\d+)(\d{3})/$1,$2/; return $n };
+    my %number = map { $_ => /(\d+)/ ? $1 : -1 } keys %packing;	# of the dataset
+
+    my ( $total, %selected ) = ( 0 );
+    foreach my $place ( sort { $number{ $a } <=> $number{ $b } or $a cmp $b } keys %packing ) {
+        my ( $size, $algorithm, $note ) = @{ $packing{ $place } };
+        if ( not $algorithm ) {
+            print "  packing of $place: none, the cells are used where they are in the program\n";
+            next;
+        }
+        printf "  packing of %s: %s bytes: %s selected%s\n", $place,
+            join( ', ', map { "$_ " . $commas->( $size->{ $_ } ) } grep { defined( $size->{ $_ } ) } qw( Jigsaw Greedy Chain ) ),
+            $algorithm, $note // '';
+        $total += $size->{ $algorithm };
+        push @{ $selected{ $algorithm } }, $place;
+    }
+
+    my $file = "$ctx->{build_dir}/generated/packing.txt";
+    unlink( $file );
+    return if not %selected;
+    my $line = sprintf( 'packing of the game: %s: %s bytes', join( ', ',
+        map { my $n = grep { /^dataset_/ } @{ $selected{ $_ } };
+            "$_ for " . join( ' and ', ( grep { not /^dataset_/ } @{ $selected{ $_ } } ), $n ? "$n dataset" . ( $n > 1 ? 's' : '' ) : () ) }
+        grep { $selected{ $_ } } qw( Chain Greedy Jigsaw ) ), $commas->( $total ) );
+    print "  $line\n";
+    open( my $out, '>', $file ) or
+        die "Could not write to $file\n";
+    print $out "$line\n";
+    close $out;
 }
 
 1;

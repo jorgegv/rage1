@@ -829,31 +829,26 @@ sub btile_deduplicate_arena_greedy {
 #   arena: listref of cell byte data
 #   cs: cell size in bytes (optional, default 8: ZX and CPC mode 1 mono; 16
 #       in CPC mode 1)
-# returns: a 2 element list (offsets, arena)
+#   tie: the algorithm selected when the two of them take the same (optional,
+#       default Jigsaw)
+# returns: a 4 element list (offsets, arena, sizes, selected)
 #   comp_offsets: listref of offsets into the compressed arena in the same order as the original ones
 #   comp_arena: listref of deduplicated cell byte data
+#   sizes: hashref with the bytes that each algorithm takes
+#   selected: the name of the algorithm of the result
 #
-# Applies all known algorithms and returns the data from the one with best results
-
+# Applies Jigsaw and the Greedy and returns the data from the one with best
+# results.  Algorithm 2 is not there: it never won, and where it took the same
+# as the best one its result was the same, byte for byte
 sub btile_deduplicate_arena_best {
-    my ( $offsets, $arena, $cs ) = @_;
-
-    my @results;
-
-    my ( $algo2_offsets, $algo2_arena ) = btile_deduplicate_arena_algo2( $offsets, $arena, $cs );
-    push @results, { 'offsets' => $algo2_offsets, 'arena' => $algo2_arena };
-
-#    my ( $algo4_offsets, $algo4_arena ) = btile_deduplicate_arena_algo4( $offsets, $arena );
-#    push @results, { 'offsets' => $algo4_offsets, 'arena' => $algo4_arena };
-
-    my ( $algo5_offsets, $algo5_arena ) = btile_deduplicate_arena_jigsaw( $offsets, $arena, $cs );
-    push @results, { 'offsets' => $algo5_offsets, 'arena' => $algo5_arena };
-
-    my ( $algo6_offsets, $algo6_arena ) = btile_deduplicate_arena_greedy( $offsets, $arena, $cs );
-    push @results, { 'offsets' => $algo6_offsets, 'arena' => $algo6_arena };
-
-    my @sorted = sort { scalar( @{ $a->{'arena'} } ) <=> scalar( @{ $b->{'arena'} } ) } @results;
-    return ( $sorted[0]{'offsets'}, $sorted[0]{'arena'} );
+    my ( $offsets, $arena, $cs, $tie ) = @_;
+    my %result = (
+        Jigsaw => [ btile_deduplicate_arena_jigsaw( $offsets, $arena, $cs ) ],
+        Greedy => [ btile_deduplicate_arena_greedy( $offsets, $arena, $cs ) ],
+    );
+    my %size = map { $_ => scalar( @{ $result{ $_ }[1] } ) } keys %result;
+    my $selected = $size{'Jigsaw'} < $size{'Greedy'} ? 'Jigsaw' : $size{'Greedy'} < $size{'Jigsaw'} ? 'Greedy' : $tie // 'Jigsaw';
+    return ( @{ $result{ $selected } }, \%size, $selected );
 }
 
 1;
