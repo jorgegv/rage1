@@ -23,6 +23,9 @@
 #   -gfx      a game without GFX_BACKEND builds with JSP, the default of
 #             every CPC game (#403, #405), whatever features.h says (before
 #             #405 the build took the backend from features.h)
+#   -store    tools/check-cpc-flat-map.sh, on a map one byte over load_limit or
+#             over JSP's tables: the message has the byte and names the other
+#             SCREEN_STORE (#530), BTILE with cell maps and CELLMAP without them
 
 use strict;
 use warnings;
@@ -102,6 +105,20 @@ foreach my $m ( map { [ $_, 'REGISTER_SP=0x0100', 'guard=-DCPC_STACK_GUARD_ADDRE
     ( $st, $out ) = check( q{--eval 'gfx: ; echo "gfx=$(BUILD_GFX_BACKEND)"'}, 'gfx' );
     is( $st, 0, 'T-make-06-gfx: no JSP in features.h: exits 0' ) or diag( $out );
     like( $out, qr{^echo "gfx=jsp"$}m, 'T-make-06-gfx: no JSP in features.h still gives JSP' ) or diag( $out );
+}
+
+foreach my $c ( [ 0xA6FD, 0xA800, "past load_limit" ], [ 0xA000, 0xB0B4, "inside JSP's tables" ] ) {
+    my ( $image, $end, $what ) = @$c;
+    foreach my $store ( qw( CELLMAP BTILE ) ) {
+        my %sym = ( __head => 0x0100, REGISTER_SP => 0x0100, __BSS_head => $image, __BSS_END_tail => $end,
+            _jsp_btt => 0xB0B3, _jsp_ftt => 0xB883, _jsp_dtt => 0xB983, _jsp_rottbl => 0xBA00, $store eq 'BTILE' ? ( _cell_map_draw => 0x2000 ) : () );
+        open( my $fh, '>', "$tmp/flat.map" ) or die "flat.map: $!\n";
+        printf $fh "%-31s = \$%04X ; addr, public, , mod_c, code_compiler, mod.c:1\n", $_, $sym{ $_ } foreach sort keys %sym;
+        close( $fh );
+        my $out = `'$root/tools/check-cpc-flat-map.sh' '$tmp/flat.map' 0x0100 0xA6FC 192 2>&1`;
+        ok( $? != 0 && $out =~ /^  ERROR: .*\Q$what\E.*: 1 bytes too many: reduce the program size, or try SCREEN_STORE $store \(doc\/SCREEN-STORE\.md\)$/m,
+            "T-make-06-store: a program $what: try $store" ) or diag( $out );
+    }
 }
 
 done_testing();

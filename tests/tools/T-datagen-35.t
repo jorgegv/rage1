@@ -17,6 +17,8 @@
 #   -cpc464-mono, -cpc464-mode1
 #             the same on the CPC 464, with the cells in the program
 #   -zx48-many  more than 255 cells on the ZX 48, and more than 256 in a screen
+#   -zx48-255, -zx48-256
+#             the most cells with numbers of one byte on the ZX 48, and one more
 #   -attr     an attribute that cannot be read is an error, that names the BTILE
 #   -stay     the BTILEs that stay are the ones with state, animated, of
 #             another type, named in ENABLE_BTILE or DISABLE_BTILE, or over
@@ -346,6 +348,15 @@ my @many_screens = map { [ $_ == 1 ? 'Main' : "S$_", $_ - 1, "OBSTACLE NAME=M BT
     is( scalar( @$cells ) - 1, 602, '-zx48-many: 602 cells' );
     my %n = map { $_ => 1 } grep { $_ } @{ ( grid( $r, '', 2 ) )[ 0 ] };
     cmp_ok( scalar( keys %n ), '>', 256, '-zx48-many: a screen with more than 256' );
+}
+
+# -zx48-255, -zx48-256: grid(), in same_pictures(), checks the bytes of a number
+foreach my $c ( [ 255, 5, 11 ], [ 256, 4, 14 ] ) {
+    my ( $cells, $rows, $cols ) = @$c;	# 200 of Many1, and the rest
+    my ( undef, $got ) = same_pictures( "-zx48-$cells", 8, platform => 'zx48', config => 'PLATFORM	zx48', attrs => 1, rules => '',
+        tiles => { Many1 => $many{'Many1'}, Fill => [ map { [ @$_[ 0 .. $cols - 1 ] ] } @{ $many{'Many2'} }[ 0 .. $rows - 1 ] ] },
+        screens => [ [ 'Main', 0, 'OBSTACLE NAME=M1 BTILE=Many1 ROW=1 COL=1', 'OBSTACLE NAME=M2 BTILE=Fill ROW=11 COL=1' ] ] );
+    is( scalar( @$got ) - 1, $cells, "-zx48-$cells: $cells cells" );
 }
 
 # -seed: Named has another number, so each of these is a new rule
