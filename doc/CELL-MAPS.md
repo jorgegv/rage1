@@ -1,6 +1,6 @@
-# Cell maps (CPC 6128)
+# Cell maps
 
-An option of the CPC 6128 build (#530): the scenery of each screen is stored as a
+An option of the CPC 6128 and ZX Spectrum builds (#530): the scenery of each screen is stored as a
 packed grid of cell numbers, and each different cell of the game is stored once.
 The BTILEs and the placements stay in the GDATA files as always, and the screens
 look the same: only what is stored changes. It is off by default, and without it
@@ -142,8 +142,68 @@ The 56 rooms of that version of the game, in bytes of the banks 4-7: 42,067 of d
 without cell maps, with a shared block of 2,047; 26,792 of datasets and grids and 7,791 of
 cells with them.
 
-## For the ZX 128
+## On the ZX Spectrum 128
 
-It is not made. What would change: the cells would need their attributes (the CPC has
-none); low memory is another place, `0x5B00`; and the banks are paged at `0xC000`, so
-the code would have to be below it.
+The same files, table, pieces and walk, with both sprite libraries. What is different:
+
+**The attributes.** With `COLOR MODE=MONO` there are none to store: the cells are drawn
+with `game_state.default_mono_attr`, as the BTILEs are. With `MODE=FULL` each grid has a
+third plane, after the two of the numbers: the attribute of each cell of the game area.
+Where there is no cell, it repeats the one before, that packs best. The other way is to
+number the cells by drawing and attribute, with the attributes in a packed list for the
+game. Both measured, in bytes (cells, table and grids; Cesare is a MONO game, and its
+figures are with the colours of a mock-up in 4 inks):
+
+| Game | Screens | Cells | A plane in each grid | Cells by drawing and attribute |
+|---|---|---|---|---|
+| Cesare, coloured | 56 | 1,434 | 26,453 | 25,704 and what the table grows (1,671 numbers) |
+| `mapgen` | 7 | 34 | 687 | 642 |
+| `tutorial` | 4 | 40 | 620 | 570 |
+| `default` | 3 | 27 | 584 | 469 |
+
+The second is smaller, by 3% in the only big game and some 100 bytes in the small ones,
+but it is not the one used: in low memory it takes a byte more for each number of the
+game and not for each cell of the game area (some 1,300 bytes more in Cesare), a cell in
+two colours is there twice and counts twice for the 256 of a screen, and a cell at
+distance 0 with no flags, that it needs, is the end of the table.
+
+**The memory.** The banks are paged at `0xC000`; the program, the stack, the interrupt
+and the tables that banktool writes are below, and the build checks it
+(`lowmemcheck`). The cells, the grid and the table are at the end of the dataset
+buffer, that starts at `0x5B00`: below the heap with SP1, and below the IM 2 vector table
+with JSP, that has no heap. That memory is contended, as the dataset buffer always was.
+The sprite library's data are in bank 0 above `0xC000`, not paged during the walk, but
+nothing is drawn then.
+
+**Loaders.** The cells are in the `bank_<n>.bin` files with the datasets, so the tape and
+the +3 loaders do not change.
+
+## On the ZX Spectrum 48
+
+There are no banks, and no dataset is packed: the placements, the BTILEs and their
+pointers are in memory all the time. So here a grid saves more, and most of the work above
+is not needed. The cells are in the program, one after another, and the sprite library
+reads them where they are: no table, no copy, no limit of cells in a screen. This is why
+no cell is overlapped, nor stored as another one mirrored. A grid is packed with ZX0
+and goes in the program too, with a table of the address of each one, and is unpacked to a
+buffer of the program: a byte for each cell of the game area, another one if the game has
+more than 255 cells, and another one with `MODE=FULL`.
+
+Data of the scenery, in bytes, before the buffer and the code (some 300 bytes):
+
+| Game | Screens | As BTILEs | BTILEs that stay | Cells | Grids | Total | Buffer |
+|---|---|---|---|---|---|---|---|
+| `mapgen` | 7 | 3,511 | 235 | 272 | 398 | 905 | 1,260 |
+| `tutorial` | 4 | 1,891 | 318 | 320 | 280 | 918 | 1,200 |
+| `default` | 3 | 1,026 | 607 | 216 | 347 | 1,170 | 1,260 |
+| 6 screens of Cesare (dataset 1), MONO | 6 | 11,221 | 0 | 2,688 | 2,149 | 4,837 | 1,200 |
+| 4 screens of Cesare (dataset 5), MONO | 4 | 5,088 | 473 | 1,504 | 875 | 2,852 | 600 |
+
+So it is worth it with dense screens, and not with a few of the `default` kind.
+
+## On the CPC 464
+
+It is not made: `CELLMAP` is an error there. It would be the one of the ZX 48, with no attributes and
+bigger cells, that take from what it saves: in `CPC_MODE 1`, 2,312 bytes to 1,344 in
+`tutorial`, before a buffer of 600, and 1,530 to 1,582 in `default`; in cells of 8 bytes,
+`mapgen`, 3,511 to 853.
