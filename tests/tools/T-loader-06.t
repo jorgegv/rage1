@@ -21,7 +21,7 @@
 #   -cellmaps  not of the block: with cell maps (#530) their memory is not for
 #             the datasets (a dataset as big as the rest is accepted, and one
 #             with a byte more stops the build), and banktool gets the size of a
-#             cell; or 0 if the last SCREEN_STORE of the game is CELLMAP but
+#             cell, and -C with the Chain; or 0 if the last SCREEN_STORE of the game is CELLMAP but
 #             there are none
 
 use strict;
@@ -135,6 +135,9 @@ make_path( "$gen/cell_maps" );
 write_file( "$gen/cell_maps/cells.tab", "\0" );
 write_file( "$gen/game_data.h", "#define	BUILD_MAX_DATASET_SIZE			3000\n#define CELL_MAP_CELL_SIZE      8\n#define CELL_MAP_LOW_SIZE       500\n" );
 is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '-m 8', 'T-loader-06-cellmaps: with cell maps, the size of a cell' );
+write_file( "$gen/features.h", "#define BUILD_FEATURE_CELL_MAPS\n#define BUILD_FEATURE_CELL_MAPS_CHAIN\n" );
+is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '-m 8 -C', 'T-loader-06-cellmaps: packed with the Chain: -C' );
+unlink( "$gen/features.h" );
 foreach my $size ( 2500, 2501 ) {
     write_file( "$tmp/zcc", "#!/bin/sh\nwhile [ \"\$1\" != -o ]; do shift; done\nhead -c $size /dev/zero > \$2\n" );
     chmod( 0755, "$tmp/zcc" );

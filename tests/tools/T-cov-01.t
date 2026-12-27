@@ -66,7 +66,7 @@ my $keywords = "$root/tests/coverage/keywords.txt";
 # the CPC features (the AY audio backends, the 6128 platform ones) were
 # allowed until tier B built a cpc6128 game with music (#426).  The cell maps (#530) are
 # in the -cellmaps cases of the tiers I and C
-my @ALLOW    = qw( GFX_BACKEND_ALT CELL_MAPS );
+my @ALLOW    = qw( GFX_BACKEND_ALT CELL_MAPS CELL_MAPS_CHAIN );
 
 sub slurp_lines {
     my $f = shift;

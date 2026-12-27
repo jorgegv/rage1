@@ -34,6 +34,14 @@ our @EXPORT_OK = qw( split_cell_map_btiles generate_cell_maps );
 
 # the bits of a byte of the table, over the distance from the previous cell
 use constant { CELL_HMIRROR => 0x20, CELL_VMIRROR => 0x40 };
+# and with the Chain, that has no distances: the first cell of a segment, and
+# another cell than the number before; the two of them are the end of the table
+use constant { CHAIN_SEGMENT => 0x10, CHAIN_NEXT => 0x01 };
+# the most cells in a segment: what is left of a bank after its last whole
+# segment is not used
+use constant CHAIN_MAX_CELLS => 32;
+# what the Chain adds to the program (engine/src/cell_map.c), with a cell more
+use constant CHAIN_CODE_SIZE => 56;
 
 # the grids have the attributes of the cells: on the ZX with COLOR MODE=FULL
 sub has_attrs {
@@ -154,8 +162,9 @@ sub cell_forms {
 }
 
 # the cells of the grids that are to be stored: only one of those that are
-# another one upside down or mirrored, that goes by the first of its forms by their
-# bytes (its base).  Returns the bases in groups, and the cells of each base
+# another one upside down or mirrored, that goes by the first of its forms by
+# their bytes (its base).  Returns the bases in groups, and the cells of each
+# base
 sub group_cells {
     my $grids = shift;
 
@@ -199,32 +208,228 @@ sub group_cells {
     return ( [ grep { @$_ } @groups ], \%variants );
 }
 
-# numbers the cells and lays them out: returns the bytes of the cells, the
-# bytes of the table and the number of each cell
-sub number_cells {
-    my ( $grids, $cell_size ) = @_;
-    my ( $groups, $variants ) = group_cells( $grids );
+# the flags to draw each cell that can be drawn from a stored one: the first
+# ones for a symmetric cell
+sub drawing_flags {
+    my %flags;
+    $flags{ $_->[1] } //= $_->[0] foreach cell_forms( $_[0] );
+    return \%flags;
+}
 
-    # the base cells of a group overlap, each one in the form that overlaps
-    # best, and its numbers follow the addresses
-    my ( $bytes, $table, %number ) = ( '', '' );
-    my $previous = -$cell_size;
+# the table of cells, from the stored cells in the order of their numbers: each
+# one [ stored cell, its base, byte ], where the byte is what its first number
+# has in the table over the flags, and the other ones 0.  Returns its bytes and
+# the number of each cell
+sub cell_table {
+    my ( $stored, $variants ) = @_;
+    my ( $table, %number ) = ( '' );
+    foreach my $s ( @$stored ) {
+        my ( $form, $base, $byte ) = @$s;
+        my $flags = drawing_flags( $form );
+        foreach my $cell ( sort { $flags->{ $a } <=> $flags->{ $b } } @{ $variants->{ $base } } ) {
+            $table .= chr( $byte | $flags->{ $cell } );
+            $byte = 0;
+            $number{ $cell } = length( $table );
+        }
+    }
+    return ( $table, \%number );
+}
+
+# Jigsaw and Greedy: the cells of a group overlap, and its numbers follow the
+# addresses.  The Greedy stores each cell in the form that overlaps best, and
+# Jigsaw in the first.  A byte of the table has the distance from the previous
+# cell, and the last one is 0
+sub pack_overlapped {
+    my ( $groups, $variants, $algorithm ) = @_;
+    my $cell_size = length( $groups->[ 0 ][ 0 ] );
+    my ( $bytes, $previous, @stored ) = ( '', -$cell_size );
     foreach my $group ( @$groups ) {
-        my @forms = map { my %seen; [ grep { not $seen{ $_ }++ } map { $_->[1] } cell_forms( $_ ) ] } @$group;
-        my ( $offsets, $chosen, $arena ) = main::greedy_superstring( \@forms );
+        my ( $offsets, $arena, @forms );
+        if ( $algorithm eq 'Greedy' ) {
+            my @all_forms = map { my %seen; [ grep { not $seen{ $_ }++ } map { $_->[1] } cell_forms( $_ ) ] } @$group;
+            ( $offsets, my $chosen, $arena ) = main::greedy_superstring( \@all_forms );
+            @forms = map { $all_forms[ $_ ][ $chosen->[ $_ ] ] } 0 .. $#$group;
+        } else {
+            ( $offsets, $arena ) = main::btile_deduplicate_arena_jigsaw(
+                [ map { $_ * $cell_size } 0 .. $#$group ], [ map { unpack( 'C*', $_ ) } @$group ], $cell_size );
+            $arena = pack( 'C*', @$arena );
+            @forms = @$group;
+        }
         foreach my $i ( sort { $offsets->[ $a ] <=> $offsets->[ $b ] } 0 .. $#$group ) {
             my $address = length( $bytes ) + $offsets->[ $i ];
-            my %flags;	# to draw each cell; a symmetric one has the first
-            $flags{ $_->[1] } //= $_->[0] foreach cell_forms( $forms[ $i ][ $chosen->[ $i ] ] );
-            foreach my $cell ( sort { $flags{ $a } <=> $flags{ $b } } @{ $variants->{ $group->[ $i ] } } ) {
-                $table .= chr( ( $address - $previous ) | $flags{ $cell } );
-                $previous = $address;
-                $number{ $cell } = length( $table );
-            }
+            push @stored, [ $forms[ $i ], $group->[ $i ], $address - $previous ];
+            $previous = $address;
         }
         $bytes .= $arena;
     }
-    return ( $bytes, $table . chr( 0 ), \%number );
+    my ( $table, $number ) = cell_table( \@stored, $variants );
+    return ( $bytes, $table . chr( 0 ), $number );
+}
+
+# the bytes that are not the same in two cells
+sub bytes_changed { return ( $_[0] ^ $_[1] ) =~ tr/\0//c }
+
+# the Chain: the order of some cells in which each one is most like the one
+# before, in any of its forms.  $previous is the cell before the first, if any
+sub chain_order {
+    my ( $previous, @cells ) = @_;
+
+    # the distance between every two cells: 0 is the one before.  It is the same
+    # for any form of the first one, with another of the second
+    my @d = ( [ map { $previous ? undef : 0 } 0 .. @cells ] );
+    unshift @cells, $previous // '';
+    foreach my $j ( 1 .. $#cells ) {
+        my @forms = map { $_->[1] } cell_forms( $cells[ $j ] );
+        foreach my $i ( ( $previous ? 0 : 1 ) .. $j - 1 ) {
+            my $min = 999;
+            foreach my $form ( @forms ) {
+                my $n = ( $cells[ $i ] ^ $form ) =~ tr/\0//c;
+                $min = $n if $n < $min;
+            }
+            $d[ $i ][ $j ] = $d[ $j ][ $i ] = $min;
+        }
+        $d[ $j ][ 0 ] //= 0;
+    }
+
+    # first go always to the nearest one
+    my @order = ( 0 );
+    my @left = ( 1 .. $#cells );
+    while ( @left ) {
+        my ( $row, $min, $nearest ) = ( $d[ $order[ -1 ] ], 999 );
+        foreach ( 0 .. $#left ) { ( $min, $nearest ) = ( $row->[ $left[ $_ ] ], $_ ) if $row->[ $left[ $_ ] ] < $min }
+        push @order, splice( @left, $nearest, 1 );
+    }
+
+    # and then move pieces of 1 to 3 cells, or turn a piece of any length round,
+    # while something is won.  After the last cell there is nothing: cell -1, at
+    # distance 0
+    push @$_, 0 foreach @d;
+    push @d, [ ( 0 ) x ( @cells + 1 ) ];
+    push @order, -1;
+    my $won = 1;
+    while ( $won ) {
+        $won = 0;
+        foreach my $length ( 1 .. 3 ) {
+            for ( my $i = 1; $i + $length < @order; $i++ ) {
+                my ( $before, $first, $last, $after ) = @order[ $i - 1, $i, $i + $length - 1, $i + $length ];
+                my $gain = $d[ $before ][ $first ] + $d[ $last ][ $after ] - $d[ $before ][ $after ];
+                next if $gain <= 0;
+                my ( $df, $dl, $min, $place, $turned ) = ( $d[ $first ], $d[ $last ], $gain );
+                foreach my $k ( 0 .. $i - 2, $i + $length .. $#order - 1 ) {
+                    my ( $p, $q ) = @order[ $k, $k + 1 ];
+                    my $old = $d[ $p ][ $q ];
+                    my $new = $df->[ $p ] + $dl->[ $q ] - $old;
+                    ( $min, $place, $turned ) = ( $new, $k, 0 ) if $new < $min;
+                    $new = $dl->[ $p ] + $df->[ $q ] - $old;
+                    ( $min, $place, $turned ) = ( $new, $k, 1 ) if $new < $min;
+                }
+                next if not defined( $place );
+                my @piece = splice( @order, $i, $length );
+                @piece = reverse( @piece ) if $turned;
+                splice( @order, ( $place > $i ? $place - $length : $place ) + 1, 0, @piece );
+                $won += $gain - $min;
+            }
+        }
+        foreach my $i ( 1 .. $#order - 2 ) {
+            my ( $before, $first ) = @order[ $i - 1, $i ];
+            my ( $db, $df, $old, $min, $end ) = ( $d[ $before ], $d[ $first ], $d[ $before ][ $first ], 0 );
+            foreach my $j ( $i + 1 .. $#order - 1 ) {
+                my ( $p, $q ) = @order[ $j, $j + 1 ];
+                my $new = $db->[ $p ] + $df->[ $q ] - $old - $d[ $p ][ $q ];
+                ( $min, $end ) = ( $new, $j ) if $new < $min;
+            }
+            next if not defined( $end );
+            @order[ $i .. $end ] = reverse( @order[ $i .. $end ] );
+            $won -= $min;
+        }
+    }
+    return @cells[ @order[ 1 .. $#order - 1 ] ];
+}
+
+# the Chain: of each cell only the bytes that are not the same in the one
+# before. The cells go in segments, that start with the length of the rest (2
+# bytes) and a whole cell; each other cell has, for each 8 of its bytes, a byte
+# with a bit for each one that changes (bit 7 the first), and those that change.
+# A screen decodes only the segments where it has cells, up to its last one
+# there
+sub pack_chain {
+    my ( $groups, $variants, $grids ) = @_;
+    my $cell_size = length( $groups->[ 0 ][ 0 ] );
+
+    my %screens;	# of each cell
+    foreach my $i ( 0 .. $#$grids ) {
+        my %seen;
+        push @{ $screens{ $_ } }, $i foreach grep { defined( $_ ) and not $seen{ $_ }++ } @{ $grids->[ $i ] };
+    }
+
+    my @bases;
+    push @bases, chain_order( $bases[ -1 ], @$_ ) foreach @$groups;
+    my ( @cells, @changed );	# each one in the form most like the one before
+    foreach my $base ( @bases ) {
+        my ( $min, $best ) = ( 999 );
+        foreach my $form ( map { $_->[1] } cell_forms( $base ) ) {
+            my $n = @cells ? bytes_changed( $cells[ -1 ], $form ) : 0;
+            ( $min, $best ) = ( $n, $form ) if $n < $min;
+        }
+        push @cells, $best;
+        push @changed, $min;
+    }
+
+    # where to cut the segments: the least sum of the bytes and of the time,
+    # where a cell decoded in every screen is as much as a quarter of its size
+    # in bytes. $best[ N ] is that of the first N cells, by the number of
+    # screens
+    my ( @best, @start ) = ( 0 );
+    foreach my $first ( 0 .. $#cells ) {
+        my ( $bytes, $decoded, %last ) = ( 2 + $cell_size, 0 );
+        foreach my $i ( $first .. main::min( $first + CHAIN_MAX_CELLS - 1, $#cells ) ) {
+            $bytes += $cell_size / 8 + $changed[ $i ] if $i > $first;
+            foreach my $screen ( map { @{ $screens{ $_ } } } @{ $variants->{ $bases[ $i ] } } ) {
+                $decoded += $i - ( $last{ $screen } // $first - 1 );
+                $last{ $screen } = $i;
+            }
+            my $sum = $best[ $first ] + @$grids * $bytes + $cell_size / 4 * $decoded;
+            ( $best[ $i + 1 ], $start[ $i + 1 ] ) = ( $sum, $first ) if not defined( $best[ $i + 1 ] ) or $sum < $best[ $i + 1 ];
+        }
+    }
+    my @cuts = ( scalar( @cells ) );
+    unshift @cuts, $start[ $cuts[ 0 ] ] while $cuts[ 0 ];
+
+    my ( $bytes, @stored ) = ( '' );
+    foreach my $s ( 1 .. $#cuts ) {
+        my @range = ( $cuts[ $s - 1 ] .. $cuts[ $s ] - 1 );
+
+        # all the segment can be mirrored or upside down, with the same bytes:
+        # the way that takes the screens less time to draw (a mirrored cell some
+        # 3 times that of one upside down)
+        my ( $min, $segment );
+        foreach my $form ( 0 .. $#{ [ cell_forms( $cells[ 0 ] ) ] } ) {
+            my @turned = map { ( cell_forms( $_ ) )[ $form ][1] } @cells[ @range ];
+            my $time = 0;
+            foreach my $i ( 0 .. $#range ) {
+                my $flags = drawing_flags( $turned[ $i ] );
+                $time += @{ $screens{ $_ } } * ( $flags->{ $_ } & CELL_HMIRROR ? 3 : $flags->{ $_ } ? 1 : 0 )
+                    foreach @{ $variants->{ $bases[ $range[ $i ] ] } };
+            }
+            ( $min, $segment ) = ( $time, \@turned ) if not defined( $min ) or $time < $min;
+        }
+
+        my $data = $segment->[ 0 ];
+        foreach my $i ( 0 .. $#range ) {
+            push @stored, [ $segment->[ $i ], $bases[ $range[ $i ] ], $i ? CHAIN_NEXT : CHAIN_SEGMENT ];
+            next if not $i;
+            foreach my $column ( 0 .. $cell_size / 8 - 1 ) {
+                my ( $before, $now ) = map { substr( $_, 8 * $column, 8 ) } @$segment[ $i - 1, $i ];
+                my @lines = grep { substr( $before, $_, 1 ) ne substr( $now, $_, 1 ) } 0 .. 7;
+                my $mask = 0;
+                $mask |= 0x80 >> $_ foreach @lines;
+                $data .= chr( $mask ) . join( '', map { substr( $now, $_, 1 ) } @lines );
+            }
+        }
+        $bytes .= pack( 'v', length( $data ) ) . $data;
+    }
+    my ( $table, $number ) = cell_table( \@stored, $variants );
+    return ( $bytes, $table . chr( CHAIN_SEGMENT | CHAIN_NEXT ), $number );
 }
 
 # the attributes of a grid: the one before where there is no cell, that packs best
@@ -282,6 +487,44 @@ sub generate_cell_maps_resident {
         [ CELL_MAP_NUM_CELLS => scalar( @cells ) ],
         [ CELL_MAP_GRID_CELLS => $grid_cells ];
     push @{ $ctx->{h_game_data_lines} }, "\n";
+    $ctx->{packing}{'the cell maps'} = [];	# none
+}
+
+# packs the cells of the grids with each algorithm, and returns the smallest
+# one: its name, the bytes of the cells, those of the table and the number of
+# each cell.  The size of each one is what it takes in the banks, with the
+# packed table. The grids are not counted: they take the same with the three,
+# but for a few bytes, as the groups of numbers are the same
+sub pack_cells {
+    my ( $ctx, $dir, $grids ) = @_;
+    my ( $groups, $variants ) = group_cells( $grids );
+    my %result = (
+        ( map { $_ => [ pack_overlapped( $groups, $variants, $_ ) ] } qw( Jigsaw Greedy ) ),
+        Chain => [ pack_chain( $groups, $variants, $grids ) ],
+    );
+    my %size;
+    foreach my $algorithm ( keys %result ) {
+        write_file( "$dir/packed.tab", $result{ $algorithm }[1] );
+        my @packed = main::file_to_compressed_bytes( "$dir/packed.tab" );
+        $size{ $algorithm } = length( $result{ $algorithm }[0] ) + @packed;
+    }
+    unlink( "$dir/packed.tab" );
+
+    # the Chain has to win what its code takes, too
+    my $selected = $size{'Jigsaw'} < $size{'Greedy'} ? 'Jigsaw' : 'Greedy';
+    my $note = '';
+    if ( $size{'Chain'} < $size{ $selected } ) {
+        my $code = CHAIN_CODE_SIZE + length( $groups->[ 0 ][ 0 ] );
+        if ( $size{'Chain'} + $code < $size{ $selected } ) {
+            $selected = 'Chain';
+        } else {
+            $note = " (the Chain needs $code bytes more of program)";
+        }
+    }
+    # only for the tests of RAGE1
+    ( $selected, $note ) = ( $ENV{'RAGE1_TEST_PACKING'}, ' by RAGE1_TEST_PACKING' ) if $ENV{'RAGE1_TEST_PACKING'};
+    $ctx->{packing}{'the cell maps'} = [ \%size, $selected, $note ];
+    return ( $selected, @{ $result{ $selected } } );
 }
 
 # writes the files of generated/cell_maps/: cells.bin, the bytes of the cells;
@@ -304,12 +547,13 @@ sub generate_cell_maps {
         my $screens = $ctx->{dataset_dependency}{ $dataset }{'screens'};
         push @screens, map { [ $dataset, $_, $ctx->{all_screens}[ $screens->[ $_ ] ] ] } 0 .. $#$screens;
     }
-    my ( $bytes, $table, $number ) = number_cells( [ map { $_->[2]{'cell_map'} } @screens ], $cell_size );
+    my $dir = "$ctx->{build_dir}/generated/cell_maps";
+    make_path( $dir );
+    my ( $algorithm, $bytes, $table, $number ) = pack_cells( $ctx, $dir, [ map { $_->[2]{'cell_map'} } @screens ] );
+    add_build_feature( $ctx, 'CELL_MAPS_CHAIN' ) if $algorithm eq 'Chain';
     my $num_cells = length( $table ) - 1;
     my $attrs = has_attrs( $ctx );
 
-    my $dir = "$ctx->{build_dir}/generated/cell_maps";
-    make_path( $dir );
     write_file( "$dir/cells.bin", $bytes );
     write_file( "$dir/cells.tab", $table );
     my $max_cells = 0;
