@@ -24,7 +24,8 @@
 #   -none     a game without plain obstacles: the output without it
 #   -default  SCREEN_STORE BTILE gives the output without it, on any platform; the
 #             last SCREEN_STORE wins
-#   -big      a screen with more than 256 different cells is an error
+#   -big      a screen with 256 different cells is drawn, and one with 257 is an
+#             error
 #   -events   ENABLE_BTILE in a rule of the game events is an error
 #   -platform CELLMAP on another platform is an error
 #   -bad      another value is an error
@@ -320,8 +321,14 @@ sub error_is {
     isnt( $r->{status}, 0, "$name: datagen fails" );
     like( $r->{err}, $re, "$name: the message" );
 }
-error_is( '-big', qr/Screen 'Main': the grid of its cell map has 400 different cells, and the most is 256/, tiles => \%many, rules => '',
-    screens => [ [ 'Main', 0, 'OBSTACLE NAME=M1 BTILE=Many1 ROW=1 COL=1', 'OBSTACLE NAME=M2 BTILE=Many2 ROW=11 COL=1' ] ] );
+# -big: 256 cells, and one more
+{
+    my @full = ( 'Main', 0, 'OBSTACLE NAME=M1 BTILE=Many1 ROW=1 COL=1', 'OBSTACLE NAME=M2 BTILE=Fill ROW=11 COL=1' );
+    my %o = ( tiles => { Many1 => $many{'Many1'}, Fill => [ map { [ @$_[ 0 .. 13 ] ] } @{ $many{'Many2'} }[ 0 .. 3 ] ] }, rules => '' );
+    same_pictures( '-big', 8, %o, screens => [ \@full ] );
+    error_is( '-big', qr/Screen 'Main': the grid of its cell map has 257 different cells, and the most is 256/, %o,
+        screens => [ [ @full, 'OBSTACLE NAME=D BTILE=Dot ROW=15 COL=1' ] ] );
+}
 error_is( '-events', qr/SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE/,
     rules => rule( '__EVENTS__', 'CHECK USER_FLAG_IS_SET 1', 'DO DISABLE_BTILE Door' ) );
 error_is( '-platform', qr{^SCREEN_STORE: .*Game\.gdata, line \d+: CELLMAP is only for PLATFORM cpc6128}m, platform => $_, config => "PLATFORM	$_" ) foreach qw( zx48 zx128 cpc464 );
