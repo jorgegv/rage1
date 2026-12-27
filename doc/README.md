@@ -12,6 +12,9 @@
   game - Start with this one! Its section "Building for the Amstrad CPC"
   explains how to build a game for the CPC 464
 
+* [SCREEN-STORE.md](SCREEN-STORE.md): the two ways to store the screens of a
+  game, which one to choose, and what to do when a game does not fit
+
 ## General information
 
 * [TOOLS.md](TOOLS.md): an overview of the RAGE1 tools that can be found in
@@ -52,8 +55,9 @@ contribute to the engine!
 * [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md): on the CPC 6128 and the ZX 128K, how to
   store once the BTile cells that several datasets use, to fit more screens
 
-* [CELL-MAPS.md](CELL-MAPS.md): on the CPC 6128, how to store the scenery of the
-  screens as packed grids of cells, for a game with many different cells
+* [CELL-MAPS.md](CELL-MAPS.md): how the scenery of the screens is stored as packed
+  grids of cells with `SCREEN_STORE CELLMAP`, on each platform. For its use, see
+  [SCREEN-STORE.md](SCREEN-STORE.md)
 
 * [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md): the plan and the
   decisions of the ZX Spectrum + Amstrad CPC work (issue #120)

@@ -201,8 +201,12 @@ dataset, *uncompressed*, must fit in the buffer: if one does not, the build
 stops with
 
 ```
-** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes
+** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes: <n> bytes too many: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/SCREEN-STORE.md)
 ```
+
+`SCREEN_STORE` is the way the screens are stored.  Our game uses the default,
+and so does this tutorial; [SCREEN-STORE.md](../SCREEN-STORE.md) explains the other
+one, for games with many full screens.
 
 Now compare with a single dataset.  Chapter 13 showed one, 3660 bytes
 (1708 compressed), but that was before the music: since [chapter

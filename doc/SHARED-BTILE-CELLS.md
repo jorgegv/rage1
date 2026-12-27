@@ -276,7 +276,8 @@ or with one of 2,048 bytes. Nothing else changes. Sizes in bytes:
 With its original groups the game gets 7,984 bytes of the banks for 2,048 bytes
 of low RAM, 15 % of its datasets, and that is what makes it fit. Without the block
 the build stops with `There is no dataset layout possible with the available memory
-banks`.
+banks`, the bytes that do not fit, and the other `SCREEN_STORE`
+([SCREEN-STORE.md](SCREEN-STORE.md)).
 
 The block is full in both cases, and leaves the dataset buffer 821 and 413
 bytes over the largest dataset. In the new groups it has 302 cells, 46 more than
@@ -561,7 +562,7 @@ The checks that were there before count the block too:
 
 | Message | Meaning |
 |---|---|
-| `** ERROR: dataset_<n>.bin (<size>b) > DATASET_MAXSIZE (<max>b)` | the dataset does not fit in what is left of the buffer: make the block smaller, or move screens to another dataset |
+| `** ERROR: dataset_<n>.bin (<size>b) > DATASET_MAXSIZE (<max>b): <n> bytes too many: ...` | the dataset does not fit in what is left of the buffer: make the block smaller, or move screens to another dataset |
 | `** ERROR: <file>, the boot stage and the packed program, ends at $<address>, past crt_org_code $8000, where it unpacks the program` | `GAME` with the block is too long: make the block, or the program, smaller. The file is `boot.bin` (disc) or `boot_nr.bin` (tape, and `MAIN` of a loading screen) |
 | `SINGLE_USE_BLOB: SUB '<name>' loaded at <range> overlaps the boot stage GAME at <range>` | raise its `LOAD_ADDRESS` |
 | `SINGLE_USE_BLOB: SUB '<name>' run at <range> overlaps the boot stage GAME at <range>` (`code` instead of `GAME` if it is swapped) | raise its `ORG_ADDRESS` |

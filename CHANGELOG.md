@@ -2,12 +2,15 @@
 
 ## Unreleased
 
-- CPC 6128: the scenery of the screens can be stored as cell maps, with
-  `SCREEN_STORE CELLMAP` in `GAME_CONFIG` (#530): a packed grid of cell numbers for each
-  screen, and each different cell of the game stored once, also if it is another one upside
-  down or mirrored.  It is for games with many screens and many different cells.  Nothing
-  else changes in the game's data or code (`doc/CELL-MAPS.md`).  `SCREEN_STORE BTILE`, the
-  default, stores them as always.
+- The scenery of the screens can be stored as cell maps, with `SCREEN_STORE CELLMAP` in
+  `GAME_CONFIG`, on every platform (#530): a packed grid of cell numbers for each screen, and
+  each different cell of the game stored once (on the ZX 128 and the CPC 6128 also if it is
+  another one upside down or mirrored).  It is for games with many screens and many
+  different cells.  Nothing else changes in the game's data or code.  `SCREEN_STORE BTILE`,
+  the default, stores them as always.  `doc/SCREEN-STORE.md` is the guide to choose, and to
+  make a game fit; `doc/CELL-MAPS.md` explains how it works.
+- When the screens or the program do not fit, the build says by how many bytes, and names
+  the other `SCREEN_STORE` when it may help (#530).
 
 ## 0.7.2 (2026-12-26)
 

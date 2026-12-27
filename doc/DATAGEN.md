@@ -918,11 +918,12 @@ END_GAME_CONFIG
 
 * `SCREEN_STORE`: (optional, #530) how the scenery of the screens is stored.
   `BTILE` (the default): the BTILEs, and the list of the ones of each screen.
-  `CELLMAP` (`PLATFORM cpc6128` only): a packed grid of cells for each screen, and each
-  different cell of the game once, for a game with many screens and many different
-  cells that does not fit in the banks. The screens look the same, and nothing else
-  changes in the game's data. See [CELL-MAPS.md](CELL-MAPS.md). Any other value fails, and
-  `CELLMAP` on another platform too, naming the `.gdata` file and line.
+  `CELLMAP`: a packed grid of cells for each screen, and each different cell of the
+  game once, for a game with many screens and many different cells. The screens look
+  the same, and nothing else changes in the game's data. Both are for every platform:
+  a game for several can have one in its `game_data/` and another in the
+  overlay of a platform. [SCREEN-STORE.md](SCREEN-STORE.md) explains how to
+  choose. Any other value fails, naming the `.gdata` file and line.
 
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0`, their `_IMASK` and
   `1_MONO` only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
