@@ -280,13 +280,14 @@ if ( ( $total <= $free ) and ( $max_ds <= $max_free ) ) {
     };
 }
 
-# what to try when the banks are too small
-my $other_store = 'try SCREEN_STORE ' . ( defined( $opt_m ) ? 'BTILE' : 'CELLMAP' ) . ' (doc/SCREEN-STORE.md)';
+# what to try when the banks are too small; nothing with -m 0, a game with
+# SCREEN_STORE CELLMAP and nothing to put in the cell maps
+my $other_store = ( defined( $opt_m ) and not $opt_m ) ? '' : '; try SCREEN_STORE ' . ( $opt_m ? 'BTILE' : 'CELLMAP' ) . ' (doc/SCREEN-STORE.md)';
 
 scalar( @indexes ) or
     die "There is no dataset layout possible with the available memory banks: there are no datasets, as no screen has a DATASET\n";
 scalar( @dataset_indexes ) or
-    die sprintf( "There is no dataset layout possible with the available memory banks: %s; %s\n",
+    die sprintf( "There is no dataset layout possible with the available memory banks: %s%s\n",
         ( $max_ds > $ds_max_free ) ? sprintf( 'the largest dataset has %d bytes packed, %d more than the largest free space (%d)', $max_ds, $max_ds - $ds_max_free, $ds_max_free ) :
         ( $total > $ds_free ) ? sprintf( 'the datasets have %d bytes packed, %d more than what is free (%d)', $total, $total - $ds_free, $ds_free ) :
         sprintf( 'the datasets have %d bytes packed and there are %d free, but no order of them fits in the pieces: make the datasets smaller', $total, $ds_free ),
@@ -329,7 +330,7 @@ foreach my $bank ( keys %$bank_layout ) {
 # before, one less than a cell, so every cell is whole in the piece where it
 # starts
 my ( $cell_map_table, @cell_map_pieces );
-if ( defined( $opt_m ) ) {
+if ( $opt_m ) {
     my ( $table, $cells ) = map {
         open( my $in, '<:raw', "$output_dir/cell_maps/$_" ) or
             die "** Error: could not open $output_dir/cell_maps/$_ for reading\n";
@@ -365,7 +366,7 @@ if ( defined( $opt_m ) ) {
     if ( not $done ) {
         my $free = 0;
         $free += $_ foreach values %room;
-        die sprintf( "** Error: the cell maps (%d bytes of cells and %d of their table) do not fit in what is left of the banks (%d bytes): %s; %s\n",
+        die sprintf( "** Error: the cell maps (%d bytes of cells and %d of their table) do not fit in what is left of the banks (%d bytes): %s%s\n",
             length( $cells ), length( $table ), $free,
             defined( $cell_map_table ) ? sprintf( '%d bytes too many', length( $cells ) - $start - ( @cell_map_pieces ? $opt_m - 1 : 0 ) ) :
                 sprintf( 'the table needs %d bytes more in one bank', length( $table ) - ( sort { $b <=> $a } values %room )[ 0 ] ),

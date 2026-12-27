@@ -318,7 +318,7 @@ dataset_%.bin:
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --no-crt -o $@ $(GENERATED_DIR_DATASETS)/$(shell basename $@ .bin).src/*.{asm,c}
 	echo "-- $$( basename $@ ) uncompressed: $$( stat -c%s $@ ) bytes (max $(DATASET_MAXSIZE))"
 	if [ $$( stat -c%s $@ ) -gt $(DATASET_MAXSIZE) ]; then \
-		echo "** ERROR: $$( basename $@ ) ($$( stat -c%s $@ )b) > DATASET_MAXSIZE ($(DATASET_MAXSIZE)b): $$(( $$( stat -c%s $@ ) - $(DATASET_MAXSIZE) )) bytes too many$(if $(BOOT_SHARED), (the shared BTile cells take $(SHARED_BTILE_CELLS_SIZE) of the buffer))$(DATASET_TOO_BIG_HINT)"; exit 1; fi
+		echo "** ERROR: $$( basename $@ ) ($$( stat -c%s $@ )b) > DATASET_MAXSIZE ($$(( $(DATASET_MAXSIZE) > 0 ? $(DATASET_MAXSIZE) : 0 ))b): $$(( $$( stat -c%s $@ ) - $(DATASET_MAXSIZE) )) bytes too many$(if $(BOOT_SHARED), (the shared BTile cells take $(SHARED_BTILE_CELLS_SIZE) of the buffer: their SIZE can be lower))$(DATASET_TOO_BIG_HINT)"; exit 1; fi
 
 dataset_%.zx0: dataset_%.bin
 	echo "Compressing cpc-banked DATASET $< ..."
@@ -361,7 +361,7 @@ $(BIN_BANKED_CODE): $(CPC_BANKED_CODE_SRC) $(SDCC_IX_DEP)
 banks:
 	echo "Building cpc-banked bank binaries + dataset/codeset maps..."
 	$(if $(CELL_MAPS_TAB),$(ZX0) -f $(CELL_MAPS_TAB) $(CELL_MAPS_TAB).zx0 >/dev/null 2>&1)
-	./tools/banktool.pl -p cpc-banked -i $(GENERATED_DIR_DATASETS) -c $(GENERATED_DIR_CODESETS) -o $(GENERATED_DIR) $(if $(CELL_MAPS_TAB),-m $(CELL_MAP_CELL_SIZE))
+	./tools/banktool.pl -p cpc-banked -i $(GENERATED_DIR_DATASETS) -c $(GENERATED_DIR_CODESETS) -o $(GENERATED_DIR) $(BANKTOOL_CELL_MAPS)
 
 $(SDCC_IX_LIB):
 	echo "Assembling $@ (zsdcc's IX helpers, z88dk 2.2/2.3)..."

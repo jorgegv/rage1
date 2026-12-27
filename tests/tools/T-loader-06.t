@@ -18,6 +18,11 @@
 #   -map      the check of the end of the program (T-make-05) gets the address
 #             and the size that datagen leaves in game_data.h, and the place of the block is
 #             printed; without a block, neither
+#   -cellmaps  not of the block: with cell maps (#530) their memory is not for
+#             the datasets (a dataset as big as the rest is accepted, and one
+#             with a byte more stops the build), and banktool gets the size of a
+#             cell; or 0 if the last SCREEN_STORE of the game is CELLMAP but
+#             there are none
 
 use strict;
 use warnings;
@@ -110,6 +115,35 @@ foreach my $c ( [ 3000, 1 ], [ 3001, 0 ] ) {
         or diag( $r->{'out'} . $r->{'err'} );
     like( $r->{'out'}, qr/\*\* ERROR: the shared BTile cells \(3001 bytes\) go through the dataset buffer, which has 3000 bytes: lower the SIZE of SHARED_BTILE_CELLS \(doc\/SHARED-BTILE-CELLS\.md\)$/m, 'T-loader-06-buffer: the message' )
         if not $ok;
+}
+
+######## -cellmaps
+
+unlink( $block );
+game_data_h();
+make_path( "$tmp/build/game_data/game_config", "$tmp/build/game_data/patches/game_config" );
+is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '', 'T-loader-06-cellmaps: no SCREEN_STORE: no -m' );
+write_file( "$tmp/build/game_data/game_config/Game.gdata", "BEGIN_GAME_CONFIG\n\t// SCREEN_STORE\tBTILE\n\tSCREEN_STORE\tcellmap\nEND_GAME_CONFIG\n" );
+is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '-m 0', 'T-loader-06-cellmaps: CELLMAP and no cell maps: -m 0' );
+write_file( "$tmp/build/game_data/patches/game_config/Store.gdata", "PATCH_GAME_CONFIG\n\tSCREEN_STORE\tBTILE\nEND_GAME_CONFIG\n" );
+is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '', 'T-loader-06-cellmaps: the last SCREEN_STORE is BTILE: no -m' );
+foreach my $m ( qw( zx128 cpc-banked ) ) {
+    like( slurp( "$ROOT/Makefile-$m" ), qr/^\t\.\/tools\/banktool\.pl .* \$\(BANKTOOL_CELL_MAPS\)$/m, "T-loader-06-cellmaps: Makefile-$m gives it to banktool" );
+}
+
+make_path( "$gen/cell_maps" );
+write_file( "$gen/cell_maps/cells.tab", "\0" );
+write_file( "$gen/game_data.h", "#define	BUILD_MAX_DATASET_SIZE			3000\n#define CELL_MAP_CELL_SIZE      8\n#define CELL_MAP_LOW_SIZE       500\n" );
+is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '-m 8', 'T-loader-06-cellmaps: with cell maps, the size of a cell' );
+foreach my $size ( 2500, 2501 ) {
+    write_file( "$tmp/zcc", "#!/bin/sh\nwhile [ \"\$1\" != -o ]; do shift; done\nhead -c $size /dev/zero > \$2\n" );
+    chmod( 0755, "$tmp/zcc" );
+    unlink( glob( "$gen/datasets/dataset_0.bin*" ) );
+    my $r = run_make( 'ZCC=./zcc', 'build/generated/datasets/dataset_0.bin' );
+    is( !$r->{'status'}, $size == 2500, "T-loader-06-cellmaps: a dataset of $size bytes, a buffer of 3000 and 500 of cell maps: " . ( $size == 2500 ? 'accepted' : 'refused' ) )
+        or diag( $r->{'out'} . $r->{'err'} );
+    like( $r->{'out'}, qr/\*\* ERROR: dataset_0\.bin size \(2501 bytes\) is greater than 2500 bytes: 1 bytes too many \(the cell maps take 500 of the buffer\): .* SCREEN_STORE BTILE /, 'T-loader-06-cellmaps: the message' )
+        if $size != 2500;
 }
 
 done_testing();

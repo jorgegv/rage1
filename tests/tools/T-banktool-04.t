@@ -12,6 +12,9 @@
 #   -exact   a string that takes all that is left, to the last byte
 #   -full    one byte more is an error that says what is needed, and so is a table
 #            that fits in no bank
+#   -zero    -m 0, a game with SCREEN_STORE CELLMAP and nothing for the cell
+#            maps: the output without -m, and when the datasets do not fit the
+#            message names no other SCREEN_STORE
 
 use strict;
 use warnings;
@@ -85,6 +88,17 @@ isnt( $res->{'status'}, 0, '-full: it fails' );
 like( $res->{'err'}, qr/the cell maps \(\d+ bytes of cells and 700 of their table\) do not fit in what is left of the banks \($FREE bytes\): 1 bytes too many; try SCREEN_STORE BTILE/, '-full: the message' );
 $res = run( 16, 5000, 12500 );
 like( $res->{'err'}, qr/the table needs 5616 bytes more in one bank; try SCREEN_STORE BTILE/, '-full: a table larger than any space' );
+
+foreach my $m ( [ 'without -m' ], [ '-m 0', '-m', 0 ] ) {
+    my ( $name, @opts ) = @$m;
+    my @cmd = ( $^X, "$ROOT/tools/banktool.pl", qw( -p cpc-banked -i ds -c cs -o out ), @opts );
+    my $dir = ( my $tree = make_bank_tree( %INPUTS ) )->{'dir'};
+    is( run_tool( cwd => $dir, cmd => \@cmd )->{'status'}, 0, "-zero: $name: exit 0" );
+    is( slurp( "$dir/out/$_" ), slurp( "$plain->{tree}{dir}/out/$_" ), "-zero: $name: $_ without cell maps" ) foreach qw( dataset_info.asm bank_bins.cfg );
+    $tree = make_bank_tree( banked_code => 100, datasets => { map { $_ => 16000 } 0 .. 3 } );
+    like( run_tool( cwd => $tree->{'dir'}, cmd => \@cmd )->{'err'},
+        @opts ? qr/ more than what is free \(49152\)$/ : qr/ more than what is free \(49152\); try SCREEN_STORE CELLMAP \(doc\/SCREEN-STORE\.md\)$/, "-zero: $name: the message" );
+}
 
 # the same on the ZX 128: other banks, at 0xC000
 {
