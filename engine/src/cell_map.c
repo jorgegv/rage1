@@ -207,8 +207,10 @@ cell_map_skip:
 // Interrupts are on all the time, as in dataset_activate(): the interrupt and
 // this code are always there, and the music pages the bank back
 void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
-    uint8_t previous_memory_bank, r, c, i;
-    uint8_t *p, *rowp;
+    static uint8_t r, c, nr, nc;	// static: faster in this loop
+    static uint8_t *rowp;
+    uint8_t previous_memory_bank, i;
+    uint8_t *p;
     uint16_t cell;
     struct dataset_info_s *d;
 
@@ -234,9 +236,13 @@ void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
     memory_switch_bank( previous_memory_bank );
 
     p = (uint8_t *) CELL_MAP_GRID;
-    for ( r = game_area.row; r < game_area.row + game_area.height; ++r ) {
+    r = game_area.row;
+    nr = game_area.height;
+    do {
         rowp = TILE_TYPE_ROW_PTR( r );
-        for ( c = game_area.col; c < game_area.col + game_area.width; ++c ) {
+        c = game_area.col;
+        nc = game_area.width;
+        do {
             cell = p[ 0 ] | ( p[ CELL_MAP_GRID_CELLS ] << 8 );
             ++p;
             if ( cell ) {
@@ -244,8 +250,10 @@ void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
                 gfx_tile_put( r, c, 0, (gfx_tile_id_t) ( CELL_MAP_CELLS + ( (uint8_t *) CELL_MAP_TABLE )[ cell - 1 ] * CELL_MAP_CELL_SIZE ) );
                 SET_TILE_TYPE_IN_ROW( rowp, c, TT_OBSTACLE );
             }
-        }
-    }
+            ++c;
+        } while ( --nc );
+        ++r;
+    } while ( --nr );
 }
 
 #endif // BUILD_FEATURE_CELL_MAPS
