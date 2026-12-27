@@ -180,8 +180,8 @@ flowchart TB
     subgraph BANK["Memory banks"]
         ds["Dataset, packed:<br/>only what is not plain scenery"]:::store
         gr["Grid of each screen,<br/>packed"]:::store
-        ta["Table of cells, packed:<br/>where each one is, and if it is<br/>mirrored or upside down"]:::store
-        ce["Cells of the whole game,<br/>not packed"]:::store
+        ta["Table of cells, packed:<br/>which stored cell each one is, and if it<br/>is mirrored or upside down"]:::store
+        ce["Cells of the whole game, packed with<br/>Jigsaw, the Greedy or the Chain"]:::store
     end
 
     subgraph LOW["Low memory"]
@@ -193,11 +193,11 @@ flowchart TB
         tl -. "place" .-> cl
     end
 
-    c1["1. Unpack the dataset<br/>(if it is another one)"]:::work
-    c2["2. Unpack the grid<br/>and the table"]:::work
-    c3["3. Copy the cells that<br/>are in the grid, and turn<br/>the mirrored ones"]:::work
-    c4["4. For each position with a cell,<br/>give its address to the sprite library"]:::work
-    c5["5. Draw the BTILEs that are left<br/>on top, as in BTILE"]:::work
+    c1["(1) Unpack the dataset<br/>(if it is another one)"]:::work
+    c2["(2) Unpack the grid<br/>and the table"]:::work
+    c3["(3) Copy the cells that are in the grid<br/>(with the Chain, made whole again),<br/>and turn the mirrored ones"]:::work
+    c4["(4) For each position with a cell,<br/>give its address to the sprite library"]:::work
+    c5["(5) Draw the BTILEs that are left<br/>on top, as in BTILE"]:::work
     lib["Sprite library (SP1 or JSP)<br/>for each position of the screen,<br/>the address of its cell"]:::out
     pic["The picture"]:::out
 
@@ -231,10 +231,10 @@ flowchart TB
         direction TB
         cg["Grid of each screen,<br/>packed"]:::store
         cc["Cells, one after another"]:::store
-        cu["1. Unpack the grid"]:::work
+        cu["(1) Unpack the grid"]:::work
         cb["Grid of this screen"]:::ram
-        cw["2. For each position with a cell:<br/>first cell + (number - 1) x size<br/>is the address for the sprite library"]:::work
-        c3["3. Draw the BTILEs that are left<br/>on top, as in BTILE"]:::work
+        cw["(2) For each position with a cell:<br/>first cell + (number - 1) x size<br/>is the address for the sprite library"]:::work
+        c3["(3) Draw the BTILEs that are left<br/>on top, as in BTILE"]:::work
         cl["Sprite library"]:::out
         ci["The picture"]:::out
         cg --> cu --> cb --> cw --> c3 --> cl --> ci
@@ -533,9 +533,10 @@ the lines of Cesare for the CPC 6128, in 4 colours:
   packing of the game: Chain for the cell maps; Greedy for the BTILEs in the program, 2 datasets; Jigsaw for 6 datasets: 15,820 bytes
 ```
 
-There is a line for the cell maps, one for what is left of BTILEs in each dataset and in
-the program, and a last one for all the game, that `make mem` repeats. The names are those
-of the algorithms:
+There is a line for the cell maps, one for what is left of BTILEs in each dataset and in the
+program, and a last one for all the game, that `make mem` repeats. The bytes of the datasets
+are those before the dataset is packed with ZX0, so in the banks they take less. The names
+are those of the algorithms:
 
 - **Jigsaw** and the **Greedy** look for cells that end with the same bytes that another
   one starts with, and store those bytes once.

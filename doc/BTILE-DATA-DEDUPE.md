@@ -434,10 +434,11 @@ the lines that change:
   3e 89 95 9d 95 95
 ```
 
-26 bytes instead of 32, and the Greedy cannot save any: no cell ends as another
-one starts. A cell with one line that changes takes 2 bytes. In four colours a cell
-has 16 bytes, 8 for its left half and 8 for the right one, and each half has its byte
-of bits; in mode 0 it has 32, and four of them.
+26 bytes instead of 32. The Greedy cannot save any with these cells as they are, as
+none ends as another one starts; if it can turn them, as in the cell maps, it takes
+29. A cell with one line that changes takes 2 bytes. In four colours a cell has 16
+bytes, 8 for its left half and 8 for the right one, and each half has its byte of
+bits; in mode 0 it has 32, and four of them.
 
 **The order** is what makes it good. Datagen measures how many bytes change between every
 two cells, starts at one, goes always to the nearest one that is left, and then moves

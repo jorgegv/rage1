@@ -150,7 +150,7 @@ walk alone is 33 and 32):
 | Of 32 cells | 11,149 | 83, 122 | 6,064 | 59, 97 |
 | Of 16 cells | 11,345 | 71, 97 | 6,176 | 54, 75 |
 | Of 8 cells | 11,767 | 64, 83 | 6,403 | 50, 69 |
-| Cut where it pays, 32 at most | 11,153 | 62, 95 | 6,093 | 48, 74 |
+| Cut where it pays, 32 at most | 11,163 | 62, 95 | 6,116 | 48, 74 |
 
 Measured in the machine, drawing a screen, average of the 56 rooms in milliseconds:
 
