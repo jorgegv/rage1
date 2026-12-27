@@ -925,6 +925,20 @@ END_GAME_CONFIG
   overlay of a platform. [SCREEN-STORE.md](SCREEN-STORE.md) explains how to
   choose. Any other value fails, naming the `.gdata` file and line.
 
+* `SHARED_BTILE_CELLS`: (optional, #516) stores once the BTile cells that several
+  datasets use, in a block of memory that is always there, so that the datasets are
+  smaller, e.g. `SHARED_BTILE_CELLS ENABLED=1 SIZE=2048`. For the ZX 128K and the
+  CPC 6128; the ZX 48K and the CPC 464 ignore it. It has two options:
+
+  - `ENABLED`: `1` for the block, `0` for none, the same as without the line.
+  - `SIZE`: (optional, 2048 by default) the most bytes that the block can take, from
+    1 to 16384, in decimal or in hexadecimal with `0x`.
+
+  The build works out the addresses. If there is more than one line, for example one in
+  `game_data/` and another one in the `PATCH_GAME_CONFIG` of an overlay, the last one
+  counts whole. Any other option or value fails, naming the `.gdata` file and line.
+  [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md) explains when it is good.
+
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0`, their `_IMASK` and
   `1_MONO` only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
   separated by commas, e.g. `CPC_PALETTE 0,20,6,24`; in `CPC_MODE 0` (#431)

@@ -6,14 +6,20 @@ there, and not once in each dataset. The datasets get smaller, so more screens
 fit in the memory banks. It is off by default, and drawing takes the same time
 with it.
 
-The text explains it on the CPC 6128. The idea, the choice of the cells and the
-advice about grouping the screens are the same on the ZX 128K, but the settings, the
-place of the block and how it gets there are not: see
-[On the ZX Spectrum 128K](#on-the-zx-spectrum-128k).
+It is one line of the `GAME_CONFIG`:
+
+```
+SHARED_BTILE_CELLS	ENABLED=1 SIZE=2048
+```
+
+The build does the rest: it chooses the cells, and the place of the block in each
+machine.
 
 The first half of this document is for the author of a game: what problem it
 solves, how to turn it on, and when it pays. The second half, from "How datagen
-builds the block", is for whoever works on the engine.
+builds the block", is for whoever works on the engine. Where the two machines are
+different the text explains the CPC 6128, and
+[On the ZX Spectrum 128K](#on-the-zx-spectrum-128k) has what changes there.
 
 ## The problem
 
@@ -69,46 +75,78 @@ cells. Only the address in them changes.
 
 ## Turning it on
 
-The settings are in `memory_map.cpc-banked` of the engine configuration. Do not
-edit the engine's file: put them in the `rage1-config.yml` of the game, beside its
-`game_data/` ([USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Changing the engine
-configuration for one game"). Give the block a size, and move the dataset buffer
-up to leave room for it:
+Write `SHARED_BTILE_CELLS` in the `GAME_CONFIG` of the game, and build as always.
+Nothing else changes in the game's data or code. It has two options:
+
+| Option | Value |
+|---|---|
+| `ENABLED` | `1`: with the block. `0`: without it, the same as if the line is not there |
+| `SIZE` | the most bytes that the block can take, from 1 to 16384. Without it, 2048 |
+
+The build makes the block only as big as it needs, up to `SIZE`. If no cell is in
+two datasets there is no block, and the build is the same as without the line.
+
+**A game for the CPC 6128 and other machines.** The line goes in the overlay of
+the CPC 6128, in a file such as `cpc6128/game_data/patches/game_config/shared_cells.gdata`:
 
 ```
-memory_map:
-  cpc-banked:
-    banked_dataset_base:        0x0900      # the engine's: 0x0100
-    shared_btile_cells_size:    2048        # the engine's: 0
+PATCH_GAME_CONFIG
+	SHARED_BTILE_CELLS	ENABLED=1 SIZE=2048
+END_GAME_CONFIG
 ```
 
-The engine's `shared_btile_cells_base`, `0x0100`, is right for almost any game.
-Then build as always. Nothing changes in the game's data or code, nor in its
-builds for other machines, which do not read these settings. But from then on
-all its builds need a RAGE1 with this option: an older one stops at the keys it
-does not know. The block is at most `shared_btile_cells_size` bytes, and if no
-cell is in two datasets there is none.
+If that overlay has a whole `GAME_CONFIG` of its own, the line can go in it, and
+no patch is needed ([USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Per-platform overlays").
 
-### Choosing the address and the size
+**A game for the ZX 128K only.** The line goes in its `GAME_CONFIG`, in
+`game_data/game_config/`:
 
-Start with the values above, and look at the `shared BTile cells` line of the
-build, described below. If the block is not full, lower the size to what it uses,
-and the buffer with it. If it is full, there are probably more cells to share: try
-a bigger one while the largest dataset fits. The limits:
+```
+BEGIN_GAME_CONFIG
+	NAME			MyGame
+	PLATFORM		zx128
+	SHARED_BTILE_CELLS	ENABLED=1 SIZE=2048
+	...
+END_GAME_CONFIG
+```
 
-- **`shared_btile_cells_base`**: leave it at `0x0100`, right above the stack.
-  The build accepts from `0x0100` to `0x0200` (see "The checks of the build").
-- **`shared_btile_cells_size`**: the block and the dataset buffer share the RAM
-  from `0x0100` up to the tables of JSP, the sprite library: 12,211 bytes in
-  `CPC_MODE` `1_MONO` and `1` ([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md) has the
-  other modes). So the most it can be is that room less the largest dataset,
-  unpacked. The largest dataset gets smaller too, by the cells it no longer
-  stores.
-- **`banked_dataset_base`**: `shared_btile_cells_base` plus the size, or higher.
+**The two machines.** The line can be in the common `game_data/`, and then both
+have the block; the ZX 48K and the CPC 464 ignore it. The best size is often not
+the same, as the block takes memory from the datasets on the CPC, and from the
+program on the ZX. For another size on one machine, put a line in its overlay: it
+replaces the common one whole, so write `ENABLED=1` in it too. To take the block
+out of one machine, put `SHARED_BTILE_CELLS ENABLED=0` in its overlay.
 
-A cell takes 8 bytes in `CPC_MODE` `1_MONO` and `2`, 16 in `1` and `1_IMASK`
-and 32 in `0` and `0_IMASK`: 2,048 bytes hold 256, 128 or 64 cells, and some
-more because they overlap (see "How datagen builds the block").
+### Choosing the size
+
+Start with 2048, and look at the `shared BTile cells` line of the build, described
+below:
+
+- **The block is not full**: lower `SIZE` to the bytes that it uses. On the CPC
+  6128 the rest goes back to the datasets, and on the ZX 128K to the program.
+- **The block is full**: there are probably more cells to share. Try a bigger one
+  while the build works.
+
+A cell takes 8 bytes on the ZX and in `CPC_MODE` `1_MONO` and `2`, 16 in `1` and
+`1_IMASK` and 32 in `0` and `0_IMASK`: 2,048 bytes hold 256, 128 or 64 cells, and
+some more because they overlap (see "How datagen builds the block").
+
+On the CPC 6128, the block and the dataset buffer share the RAM from `0x0100` up to
+the tables of JSP, the sprite library: 12,211 bytes in `CPC_MODE` `1_MONO` and `1`
+([CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md) has the other modes). So the most that `SIZE`
+can be is that room less the largest dataset, unpacked. The largest dataset gets
+smaller too, by the cells it no longer stores.
+
+### Where the build puts it
+
+You do not have to choose any address. On the CPC 6128 the block goes right above
+the stack, at `0x0100`, and the build moves the start of the dataset buffer up to
+the end of the block: with `SIZE=2048`, to `0x0900`. On the ZX 128K it goes right
+below the data of the sprite library ([On the ZX Spectrum
+128K](#on-the-zx-spectrum-128k)).
+
+If the `rage1-config.yml` of the game has a `banked_dataset_base` for the CPC 6128
+that is higher than the end of the block, the buffer starts there.
 
 ### Seeing what you gain
 
@@ -130,11 +168,11 @@ with the program:
 
 `2047 bytes of 2048` is what the block has and what it can have: with a few
 bytes left, less than a cell, it is full. If the line
-`shared BTile cells` is not there, there is no block: the size is still 0, the
-game has only one dataset, no cell is in two datasets, or the build is not for
-the CPC 6128. The configuration that the build used is
-`build/generated/rage1-config.yml`; it is not there if the build did not find a
-`rage1-config.yml` in the game.
+`shared BTile cells` is not there, there is no block. Look for the reason here:
+
+- the line of the `GAME_CONFIG` is not there for this machine, or it has `ENABLED=0`;
+- the game has only one dataset, or no cell is in two datasets;
+- the build is for the CPC 464 or the ZX 48K.
 
 The gain is the difference in the `compressed` sizes: note them down before you
 turn it on, or run `make mem` before and after, and compare the `FREE` line of
@@ -162,27 +200,41 @@ Leave it off if:
   the screens and the rules stay in each dataset, and music and codesets (the
   game's code that is in the banks) do not change.
 
+### If your game had it in rage1-config.yml
+
+In RAGE1 0.7.1 and 0.7.2 the block was turned on in the `rage1-config.yml` of the
+game. Now the build stops at those keys, and says what to do:
+
+```
+** Error: games/mygame/rage1-config.yml: 'memory_map.cpc-banked.shared_btile_cells_size' is not in this file any more: take it out, and write in the GAME_CONFIG for cpc6128: SHARED_BTILE_CELLS ENABLED=1 SIZE=2048 (doc/SHARED-BTILE-CELLS.md)
+```
+
+1. Take `shared_btile_cells_size` and `shared_btile_cells_base` out of the file.
+2. On the CPC 6128, take out `banked_dataset_base` too, if it was there only to
+   leave room for the block.
+3. If there is nothing left in the file, delete it.
+4. Write the line in the `GAME_CONFIG`, as above, with the size that you had.
+
+The program that comes out is the same, byte by byte, if the block was at the place
+that the build chooses now: `0x0100` with the buffer right after it, or, on the ZX
+128K, right below the data of the sprite library.
+
 ## On the ZX Spectrum 128K
 
-The keys are the same, in `memory_map.zx128`. This is a game with JSP and a
-block of up to 2,048 bytes:
-
-```
-memory_map:
-  zx128:
-    shared_btile_cells_base:    0xE040
-    shared_btile_cells_size:    2048        # the engine's: 0
-```
+The line is the same, `SHARED_BTILE_CELLS ENABLED=1 SIZE=2048`. The place of the
+block and how it gets there are different.
 
 ### Where it goes
 
-Between the end of the program and the data of the sprite library, so the base is
-the start of that data less the size:
+Between the end of the program and the data of the sprite library. The block ends
+where that data start:
 
-| Sprite library | Its data start at | Base for 2,048 bytes |
+| Sprite library | Its data start at | A block of `SIZE=2048` starts at |
 |---|---|---|
-| JSP | `0xE840` | `0xE040` (the engine's value) |
+| JSP | `0xE840` | `0xE040` |
 | SP1 | `0xD1ED` | `0xC9ED` |
+
+With JSP:
 
 ```
 0x5B00  dataset buffer
@@ -249,14 +301,18 @@ by itself the bytes of a cell would not find those of the block.
 
 ### The checks of the build
 
-The place is checked right after the program is linked, with the whole size,
-also if the block turns out smaller:
-
 | Message | What to do |
 |---|---|
-| `the main binary ends at $<address>, <n> bytes into the shared BTile cells at $<base>: reduce the program size` | make the program or the block smaller, and with a smaller block raise its base. It is also the message for a base that is below the program |
-| `the shared BTile cells, <size> bytes at $<base>, end <n> bytes into <library> data at $<address>: lower their address or their size` | the base is not right for this size, or for this sprite library |
-| `** ERROR: the shared BTile cells (<size> bytes) go through the dataset buffer, which has <n> bytes: ...` | lower the size (this one comes before, when the datasets are packed) |
+| `the main binary ends at $<address>, <n> bytes into the shared BTile cells at $<base>: reduce the program size` | the program and the block do not fit together: lower `SIZE`, or make the program smaller |
+| `** ERROR: the shared BTile cells (<size> bytes) go through the dataset buffer, which has <n> bytes: lower the SIZE of SHARED_BTILE_CELLS (doc/SHARED-BTILE-CELLS.md)` | lower `SIZE` to those `<n>` bytes. With cell maps the message adds `, or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md)` |
+
+The first one is checked with the whole `SIZE`, also if the block turns out
+smaller.
+
+There is one more, `the shared BTile cells, <size> bytes at $<base>, end <n> bytes into
+<library> data at $<address>: the address of that data in lib/RAGE/Datagen/Btiles.pm is
+wrong`. It is not a mistake of the game: it can only come out if the sprite library
+of RAGE1 was changed.
 
 ## Measured gains
 
@@ -319,8 +375,8 @@ a size of 2,048:
 
 They save about 27 % of their datasets, but only 669 and 673 bytes, and they
 fitted already: they are examples of games that do not need it. They also show a
-block that is not full. For `games/default_jsp`, `shared_btile_cells_size: 404` and
-`banked_dataset_base: 0x0294` give the same with 1,644 bytes more for the buffer.
+block that is not full. For `games/default_jsp`, `SIZE=404` gives the same with
+1,644 bytes more for the buffer.
 
 ## Grouping the screens
 
@@ -348,9 +404,9 @@ the block.
 
 ## How datagen builds the block
 
-`shared_btile_cells()` in `lib/RAGE/Datagen/Btiles.pm`, called with the base and
-the size of `datagen.pl -S <base>,<size>`, which `make data-cpc6128` and `make data`
-(ZX) pass from the configuration:
+The line of the `GAME_CONFIG` is read in `lib/RAGE/Datagen/Parser.pm`. If it has `ENABLED=1`,
+`place_shared_btile_cells()` in `lib/RAGE/Datagen/Btiles.pm` works out where the
+block goes. `shared_btile_cells()`, there too, chooses the cells:
 
 1. It takes the BTiles of every dataset, with all their frames, and compiles
    their cells to bytes. The home dataset, the assets that are in
@@ -494,9 +550,8 @@ AMSDOS has loaded it at `boot_org` (`0x0200`), it is:
 3. It unpacks the program to `0x8000`.
 4. It clears `0x4000-0x7FFF` and shows it as the screen, and leaves a handler
    that does nothing at the interrupt vector.
-5. It jumps to `boot_copy_shared`, which copies the block to
-   `shared_btile_cells_base` with an `ldir` and jumps to the program at
-   `0x8000`.
+5. It jumps to `boot_copy_shared`, which copies the block to its address,
+   `0x0100`, with an `ldir` and jumps to the program at `0x8000`.
 
 The copy is the last step because it writes over the boot stage itself. The
 block goes to `0x0100-0x08FF`, where the stack of step 2 and the code of the boot
@@ -539,39 +594,55 @@ to another place first.
   while it runs: it may be over the packed program, but not over the block. See
   [SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md).
 
+### How the addresses get to the build
+
+`place_shared_btile_cells()` is the only place where they are worked out:
+
+- **CPC 6128**: the block starts at `stack_top` of `memory_map.cpc-banked`
+  (`etc/rage1-config.yml`), and never below `0x0100`. The dataset buffer starts at
+  `banked_dataset_base`, or at the start of the block plus `SIZE` if that is higher.
+- **ZX 128K**: the block ends where the data of the sprite library start. That is a
+  constant for each library, `%ZX128_SPRITE_DATA`, because datagen runs before the
+  program is linked; `tools/check-zx-map.pl` checks it later against `main.map`.
+
+If there is a block, datagen writes them in `build/generated/game_data.h`, for example:
+
+```
+#define BUILD_SHARED_BTILE_CELLS_BASE     0x0100
+#define BUILD_SHARED_BTILE_CELLS_MAXSIZE  2048
+#define BUILD_DATASET_BASE_ADDRESS        0x0900
+```
+
+(the last one only on the CPC 6128), and the Makefiles and `make mem` read them
+there. Without a block the lines are not there, and the buffer stays at
+`banked_dataset_base`.
+
 ## The checks of the build
 
-If the size is not 0, the build checks the settings after datagen and before it
-compiles anything. The message is
+A line that is not right stops the build at once, with the file and the line:
 
-```
-the shared BTile cells, <size> bytes at <base> (memory_map.cpc-banked.shared_btile_cells_base and _size): the block <problem>
-```
-
-and the problem, one of:
-
-| Problem | What to do |
+| Message | What to do |
 |---|---|
-| `starts below 0x0100 or stack_top <address>` | the block would be on the stack, or where the sprite library cannot read a cell: raise `shared_btile_cells_base` |
-| `starts above boot_org <address>` | the copy could write over what it has not read yet: lower `shared_btile_cells_base` |
-| `ends above banked_dataset_base <address>` | the datasets would be unpacked over the block: raise `banked_dataset_base` or lower the size |
+| `SHARED_BTILE_CELLS: <file>, line <n>: ENABLED must be 0 or 1` | write `ENABLED=1` or `ENABLED=0`: it is not optional |
+| `SHARED_BTILE_CELLS: <file>, line <n>: SIZE must be a number of bytes from 1 to 16384` | write the size as `2048` or `0x0800` |
+| `SHARED_BTILE_CELLS: <file>, line <n>: unknown option <option>` | the options are only `ENABLED` and `SIZE` |
 
-It checks with the whole size, also if the block turns out smaller.
+These are of the CPC 6128 ([On the ZX Spectrum 128K](#on-the-zx-spectrum-128k) has the
+others). The build counts the block in all of them:
 
-The checks that were there before count the block too:
-
-| Message | Meaning |
+| Message | What to do |
 |---|---|
-| `** ERROR: dataset_<n>.bin (<size>b) > DATASET_MAXSIZE (<max>b): <n> bytes too many: ...` | the dataset does not fit in what is left of the buffer: make the block smaller, or move screens to another dataset |
+| `** ERROR: dataset_<n>.bin (<size>b) > DATASET_MAXSIZE (<max>b): <n> bytes too many (the shared BTile cells take <size> of the buffer): ...` | the dataset does not fit in what is left of the buffer: lower `SIZE`, or move screens to another dataset |
 | `** ERROR: <file>, the boot stage and the packed program, ends at $<address>, past crt_org_code $8000, where it unpacks the program` | `GAME` with the block is too long: make the block, or the program, smaller. The file is `boot.bin` (disc) or `boot_nr.bin` (tape, and `MAIN` of a loading screen) |
 | `SINGLE_USE_BLOB: SUB '<name>' loaded at <range> overlaps the boot stage GAME at <range>` | raise its `LOAD_ADDRESS` |
 | `SINGLE_USE_BLOB: SUB '<name>' run at <range> overlaps the boot stage GAME at <range>` (`code` instead of `GAME` if it is swapped) | raise its `ORG_ADDRESS` |
+| `the shared BTile cells go right above the stack, at <base>, but above boot_org <address> the boot stage cannot copy them: lower memory_map.cpc-banked.stack_top` | only for a game that moves the stack in its `rage1-config.yml`: lower `stack_top` there |
 
 ## Limits
 
 - **Only on the CPC 6128 and the ZX 128K.** On the CPC 464 and the ZX 48K there
-  is a single dataset, always in memory, and nothing to share: `datagen.pl` ignores
-  `-S` there.
+  is a single dataset, always in memory, and nothing to share: the line is ignored
+  there.
 - Only the BTiles of the datasets share cells, not those of home, nor the
   sprites.
 - One block for the whole game, always in memory. It cannot change from one
@@ -579,12 +650,13 @@ The checks that were there before count the block too:
 
 ## Tests
 
-`tests/tools/T-datagen-31.t` (the choice of the cells and the pointers),
+`tests/tools/T-datagen-31.t` (the line, the choice of the cells, the addresses and
+the pointers), `tests/tools/T-config-03.t` (the line in the overlays of a game, and the
+old keys in its `rage1-config.yml`),
 `tests/tools/T-loader-05.t` (the boot stage run in a Z80 simulator, and the
 checks of the build), `tests/tools/T-mem-01.t` (`make mem`) and the tier C case
 `C-default_jsp-cpc6128-tileblock` (a game that runs with the block in a CPC
-emulator), and `tests/tools/T-config-03.t` (the block turned on by the
-`rage1-config.yml` of a game). On the ZX 128K, `tests/tools/T-loader-06.t` (the
+emulator). On the ZX 128K, `tests/tools/T-loader-06.t` (the
 block as a dataset, and the checks), `tests/tools/T-make-05.t` (its place) and the
 tier I cases `I-default_jsp-tileblock` and `I-default-tileblock` (three screens
 of a game with the block, with JSP and with SP1, are those of the game without it,

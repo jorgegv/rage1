@@ -11,6 +11,18 @@
   make a game fit; `doc/CELL-MAPS.md` explains how it works.
 - When the screens or the program do not fit, the build says by how many bytes, and names
   the other `SCREEN_STORE` when it may help (#530).
+- The block of BTile cells shared by the datasets (#516) is turned on with a line of the
+  `GAME_CONFIG`, `SHARED_BTILE_CELLS ENABLED=1 SIZE=2048`, and not in `rage1-config.yml`.
+  The build works out where the block goes, on the ZX 128 and on the CPC 6128, and where
+  the dataset buffer of the CPC 6128 starts.  Without the line there is no block, as
+  before.  **A game that has the block needs a change**: the build stops at the old keys
+  and says which line to write.  Take `shared_btile_cells_size` and
+  `shared_btile_cells_base` out of the `rage1-config.yml` of the game, and
+  `banked_dataset_base` too if it was there only to leave room for the block; if nothing
+  is left, delete the file.  Then write the line with the same size in the `GAME_CONFIG`,
+  or in a `PATCH_GAME_CONFIG` of the overlay of that machine if the game is for more than
+  one.  With the block at the place that the documentation gave, the program is the same,
+  byte by byte (`doc/SHARED-BTILE-CELLS.md`).
 
 ## 0.7.2 (2026-12-26)
 

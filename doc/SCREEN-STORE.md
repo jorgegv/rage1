@@ -293,7 +293,8 @@ Then go down the list of your case, in order, and stop when it builds.
    dataset too big for the holes: split it.
 3. Try `SCREEN_STORE CELLMAP`.
 4. If the game shares a lot between datasets but `CELLMAP` is not good for it, use the
-   block of [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md).
+   block of [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), with `SHARED_BTILE_CELLS
+   ENABLED=1`.
 
 **With `BTILE`, the program is too big on the ZX 48 or the CPC 464:** here the screens are
 part of the program.
@@ -469,13 +470,14 @@ at the fullest screen first.
 ## With the shared cells
 
 [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md) is another option of the ZX 128 and the CPC
-6128: a block of low memory with the cells that several datasets use.
+6128: a block of memory with the cells that several datasets use. It is one line too,
+`SHARED_BTILE_CELLS ENABLED=1 SIZE=2048`.
 
 - With `BTILE` it is the first thing to try when the datasets share a lot and `CELLMAP`
   does not fit. In Cesare for the CPC it took 6,204 bytes off the packed datasets, for
   2,047 of low memory: 48,224 to 42,020. `CELLMAP` gets more there: 34,583, cells
   included, in a version of the game that took 42,067 with the block.
-- With `CELLMAP` turn it off, by leaving `shared_btile_cells_size` at 0. The scenery does
+- With `CELLMAP` turn it off, by taking out the line or with `ENABLED=0`. The scenery does
   not need it, as each cell is already once in the game. The two together work, and then
   the block only has the cells of the BTILEs that stay, in two or more datasets: it is
   worth it only if there are many of them, for example many doors and items that all the

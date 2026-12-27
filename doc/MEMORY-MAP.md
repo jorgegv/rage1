@@ -170,9 +170,9 @@ The banks paged in at `0xC000` are the same as with SP1 (above).
 
 A game can have, in the free memory between the program and the data of the sprite
 library, a block with the BTile cells that several datasets use
-(`shared_btile_cells_base` and `shared_btile_cells_size` in `memory_map.zx128`, off by
-default): with JSP and 2,048 bytes, at `0xE040-0xE83F`. The program must end below it,
-and the build checks it. See [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), "On the
+(`SHARED_BTILE_CELLS ENABLED=1 SIZE=2048` in the `GAME_CONFIG`; off by default). The build
+puts it right below those data: with 2,048 bytes, at `0xE040-0xE83F` with JSP and at
+`0xC9ED-0xD1EC` with SP1. The program must end below it, and the build checks it. See [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), "On the
 ZX Spectrum 128K".
 
 With `SCREEN_STORE CELLMAP` in `GAME_CONFIG` the end of the dataset buffer, below the heap or, with
