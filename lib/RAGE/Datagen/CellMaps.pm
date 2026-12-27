@@ -144,13 +144,21 @@ sub hmirror_cell {
     return join( '', reverse( @columns ) );
 }
 
-# numbers the cells and lays them out: returns the bytes of the cells, the
-# bytes of the table and the number of each cell
-sub number_cells {
-    my ( $grids, $cell_size ) = @_;
+# the cells that the loader can draw from a stored one, by the flags: [ flags,
+# cell ], the cell itself first.  The same flags draw the stored one from them
+sub cell_forms {
+    my $cell = shift;
+    my $v = vmirror_cell( $cell );
+    return length( $cell ) > 16 ? ( [ 0, $cell ], [ CELL_VMIRROR, $v ] ) :
+        ( [ 0, $cell ], [ CELL_HMIRROR, hmirror_cell( $cell ) ], [ CELL_VMIRROR, $v ], [ CELL_HMIRROR | CELL_VMIRROR, hmirror_cell( $v ) ] );
+}
 
-    # each cell is a base cell, the first by its bytes of the ones it gives
-    # upside down or mirrored, and how to draw it from that one
+# the cells of the grids that are to be stored: only one of those that are
+# another one upside down or mirrored, that goes by the first of its forms by their
+# bytes (its base).  Returns the bases in groups, and the cells of each base
+sub group_cells {
+    my $grids = shift;
+
     my ( %base, %variants );
     my ( %screens, @cells );	# how many screens have each cell, and the cells, as they appear
     foreach my $grid ( @$grids ) {
@@ -158,15 +166,8 @@ sub number_cells {
         foreach my $cell ( grep { defined( $_ ) and not $seen{ $_ }++ } @$grid ) {
             next if $screens{ $cell }++;
             push @cells, $cell;
-            my %forms;
-            my $v = vmirror_cell( $cell );
-            # by the flags: the first form of a symmetric one is kept
-            my @forms = ( [ 0, $cell ], ( $cell_size <= 16 ? [ CELL_HMIRROR, hmirror_cell( $cell ) ] : () ),
-                [ CELL_VMIRROR, $v ], ( $cell_size <= 16 ? [ CELL_HMIRROR | CELL_VMIRROR, hmirror_cell( $v ) ] : () ) );
-            $forms{ $_->[1] } //= $_->[0] foreach @forms;
-            my ( $base ) = sort keys %forms;
-            $base{ $cell } = $base;
-            $variants{ $base }{ $forms{ $base } } = $cell;
+            ( $base{ $cell } ) = sort map { $_->[1] } cell_forms( $cell );
+            push @{ $variants{ $base{ $cell } } }, $cell;
         }
     }
 
@@ -178,7 +179,7 @@ sub number_cells {
     my ( @first, %in_first );
     my $count = 0;
     foreach my $base ( sort { $uses{ $b } <=> $uses{ $a } || $a cmp $b } @bases ) {
-        my $n = scalar( keys %{ $variants{ $base } } );
+        my $n = scalar( @{ $variants{ $base } } );
         next if $count + $n > 255;
         $count += $n;
         push @first, $base;
@@ -187,7 +188,7 @@ sub number_cells {
     my @groups = ( \@first );
     my $limit = 255;
     foreach my $base ( grep { not $in_first{ $_ } } @bases ) {
-        my $n = scalar( keys %{ $variants{ $base } } );
+        my $n = scalar( @{ $variants{ $base } } );
         if ( @groups == 1 or $count + $n > $limit ) {
             push @groups, [];
             $limit += 256;
@@ -195,23 +196,33 @@ sub number_cells {
         $count += $n;
         push @{ $groups[ -1 ] }, $base;
     }
+    return ( [ grep { @$_ } @groups ], \%variants );
+}
 
-    # the base cells of a group overlap, and its numbers follow the addresses
+# numbers the cells and lays them out: returns the bytes of the cells, the
+# bytes of the table and the number of each cell
+sub number_cells {
+    my ( $grids, $cell_size ) = @_;
+    my ( $groups, $variants ) = group_cells( $grids );
+
+    # the base cells of a group overlap, each one in the form that overlaps
+    # best, and its numbers follow the addresses
     my ( $bytes, $table, %number ) = ( '', '' );
     my $previous = -$cell_size;
-    foreach my $group ( grep { @$_ } @groups ) {
-        my ( $offsets, $arena ) = main::btile_deduplicate_arena_greedy(
-            [ map { $_ * $cell_size } 0 .. $#$group ], [ map { unpack( 'C*', $_ ) } @$group ], $cell_size );
+    foreach my $group ( @$groups ) {
+        my @forms = map { my %seen; [ grep { not $seen{ $_ }++ } map { $_->[1] } cell_forms( $_ ) ] } @$group;
+        my ( $offsets, $chosen, $arena ) = main::greedy_superstring( \@forms );
         foreach my $i ( sort { $offsets->[ $a ] <=> $offsets->[ $b ] } 0 .. $#$group ) {
-            my $variants = $variants{ $group->[ $i ] };
-            foreach my $flags ( sort { $a <=> $b } keys %$variants ) {
-                my $address = length( $bytes ) + $offsets->[ $i ];
-                $table .= chr( ( $address - $previous ) | $flags );
+            my $address = length( $bytes ) + $offsets->[ $i ];
+            my %flags;	# to draw each cell; a symmetric one has the first
+            $flags{ $_->[1] } //= $_->[0] foreach cell_forms( $forms[ $i ][ $chosen->[ $i ] ] );
+            foreach my $cell ( sort { $flags{ $a } <=> $flags{ $b } } @{ $variants->{ $group->[ $i ] } } ) {
+                $table .= chr( ( $address - $previous ) | $flags{ $cell } );
                 $previous = $address;
-                $number{ $variants->{ $flags } } = length( $table );
+                $number{ $cell } = length( $table );
             }
         }
-        $bytes .= pack( 'C*', @$arena );
+        $bytes .= $arena;
     }
     return ( $bytes, $table . chr( 0 ), \%number );
 }
