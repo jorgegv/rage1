@@ -28,11 +28,12 @@ use warnings;
 my ( $map_file, $target, $backend, $int_file, @cells ) = @ARGV;
 my ( $cells_base, $cells_size ) = map { /^0x/i ? hex( $_ ) : $_ } @cells;
 
-# name => [ { value, scope } ... ]; 16-bit values only
+# name => [ { value, scope } ... ].  A program too big goes past $FFFF; the
+# 64-bit constants (-1) are skipped
 my %map;
 open( my $fh, '<', $map_file ) or do { print "  ERROR: no map file $map_file\n"; exit 1 };
 while ( my $line = <$fh> ) {
-    next if $line !~ /^(\S+)\s*=\s*\$([0-9A-Fa-f]{1,4})\s*;\s*\w+\s*,\s*(\w*)/;
+    next if $line !~ /^(\S+)\s*=\s*\$([0-9A-Fa-f]{1,8})\s*;\s*\w+\s*,\s*(\w*)/;
     push @{ $map{ $1 } }, { value => hex( $2 ), scope => $3 };
 }
 close $fh;
@@ -102,8 +103,9 @@ if ( $target == 48 ) {
 
 if ( not @errors ) {
     foreach my $name ( sort { $limits{ $a } <=> $limits{ $b } } keys %limits ) {
-        push @errors, sprintf( 'the main binary ends at $%04X, %d bytes into %s at $%04X: reduce the program size%s',
-            $end, $end - $limits{ $name }, $name, $limits{ $name }, $other_store )
+        push @errors, sprintf( 'the main binary ends at $%04X, %d bytes into %s at $%04X: reduce the program size%s%s',
+            $end, $end - $limits{ $name }, $name, $limits{ $name },
+            $name eq 'the shared BTile cells' ? ', or lower the SIZE of SHARED_BTILE_CELLS (doc/SHARED-BTILE-CELLS.md)' : '', $other_store )
             if $end > $limits{ $name };
     }
 }
