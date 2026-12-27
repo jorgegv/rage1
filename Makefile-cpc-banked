@@ -134,16 +134,10 @@ CPC_BK_DEFINES		= -DENGINE_CODE_MEMORY_BANK=$(BK_ENGINE_BANK) \
 			  -DBANK_SELECT_BASE=$(BK_BANK_BASE)
 
 # The largest dataset (#412, #415): the buffer runs from banked_dataset_base
-# up to the start of JSP's tables; the stack is below it
+# up to the start of JSP's tables, less the memory of the cell maps, if any
+# (Makefile.common); the stack is below it
 # (Makefile.common's value is the ZX 128 buffer's)
 DATASET_MAXSIZE		= $(shell echo $$(( $(JSP_CPC_DATA_START) - $(or $(CELL_MAP_LOW_SIZE),0) - $(MM_BANKED_DATASET_BASE) )))
-# The cell maps (#530, doc/CELL-MAPS.md): when datagen wrote
-# generated/cell_maps/, the memory below JSP's tables that they take from the
-# dataset buffer, and the size of a cell for banktool
-CELL_MAPS_DIR		= $(GENERATED_DIR)/cell_maps
-CELL_MAPS_TAB		= $(wildcard $(CELL_MAPS_DIR)/cells.tab)
-CELL_MAP_LOW_SIZE	= $(if $(CELL_MAPS_TAB),$(shell sed -n 's/^[#]define CELL_MAP_LOW_SIZE *//p' $(GENERATED_DIR)/game_data.h))
-CELL_MAP_CELL_SIZE	= $(if $(CELL_MAPS_TAB),$(shell sed -n 's/^[#]define CELL_MAP_CELL_SIZE *//p' $(GENERATED_DIR)/game_data.h))
 # The block of BTile cells shared by the datasets (#516): datagen leaves it in
 # generated/shared_btile_cells.bin (no file: no block), with their addresses
 # in the datasets, and the boot stage copies it to SHARED_BTILE_CELLS_BASE
@@ -328,23 +322,13 @@ dataset_%.bin:
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --no-crt -o $@ $(GENERATED_DIR_DATASETS)/$(shell basename $@ .bin).src/*.{asm,c}
 	echo "-- $$( basename $@ ) uncompressed: $$( stat -c%s $@ ) bytes (max $(DATASET_MAXSIZE))"
 	if [ $$( stat -c%s $@ ) -gt $(DATASET_MAXSIZE) ]; then \
-		echo "** ERROR: $$( basename $@ ) ($$( stat -c%s $@ )b) > DATASET_MAXSIZE ($(DATASET_MAXSIZE)b)"; exit 1; fi
+		echo "** ERROR: $$( basename $@ ) ($$( stat -c%s $@ )b) > DATASET_MAXSIZE ($(DATASET_MAXSIZE)b): $$(( $$( stat -c%s $@ ) - $(DATASET_MAXSIZE) )) bytes too many$(DATASET_TOO_BIG_HINT)"; exit 1; fi
 
 dataset_%.zx0: dataset_%.bin
 	echo "Compressing cpc-banked DATASET $< ..."
 	$(ZX0) $< $@ >/dev/null 2>&1
 	echo "-- $$( basename $@ ) compressed: $$( stat -c%s $@ ) bytes"
-	if [ -n "$(CELL_MAPS_TAB)" ]; then \
-		grids=$(CELL_MAPS_DIR)/grid_$$( basename $@ .zx0 | sed 's/^dataset_//' ); \
-		n=$$( ls $${grids}_*.bin | wc -l ); \
-		while [ $$n -gt 0 ]; do \
-			n=$$(( n - 1 )); \
-			$(ZX0) -f $${grids}_$$n.bin $${grids}_$$n.zx0 >/dev/null 2>&1 || exit 1; \
-			s=$$( stat -c%s $${grids}_$$n.zx0 ); \
-			{ cat $${grids}_$$n.zx0; printf "$$( printf '\\%03o\\%03o' $$(( s & 255 )) $$(( s >> 8 )) )"; } >> $@ || exit 1; \
-		done; \
-		echo "-- $$( basename $@ ) with the cell maps: $$( stat -c%s $@ ) bytes"; \
-	fi
+	$(APPEND_CELL_MAPS)
 
 ##
 ## Codesets: each codeset_N.src linked at codeset_assets_base (the window,

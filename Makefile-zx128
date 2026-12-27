@@ -43,6 +43,10 @@ CFLAGS			+= -DENGINE_CODE_MEMORY_BANK=$(ZX128_ENGINE_BANK) \
 			   -DBANK_SELECT_PORT=$(ZX128_BANK_PORT) \
 			   -DBANK_SELECT_BASE=$(ZX128_BANK_BASE)
 
+# The largest dataset: datagen's value (up to the heap or the IM 2 vector
+# table), less the memory of the cell maps, if any (Makefile.common)
+DATASET_MAXSIZE		= $(shell echo $$(( $$( awk '$$2 == "BUILD_MAX_DATASET_SIZE" { print $$3 }' $(GENERATED_DIR)/game_data.h ) - $(or $(CELL_MAP_LOW_SIZE),0) )))
+
 # JSP's C variables go to the end of the program, not among the engine's: only
 # JSP uses them, and always with bank 0 paged in, like its tables at 0xE840.
 # The room below 0xC000 is for what must be there with any bank (lowmemcheck)
@@ -142,7 +146,7 @@ dataset_%.bin:
 	cp $@ $@.save
 	echo "-- $$( basename $@ ) uncompressed size: $$( stat -c%s $@ ) bytes"
 	if [ $$( stat -c%s $@ ) -gt $(DATASET_MAXSIZE) ]; then \
-		echo "** ERROR: $$( basename $@ ) size ($$( stat -c%s $@ ) bytes) is greater than $(DATASET_MAXSIZE) bytes"; \
+		echo "** ERROR: $$( basename $@ ) size ($$( stat -c%s $@ ) bytes) is greater than $(DATASET_MAXSIZE) bytes: $$(( $$( stat -c%s $@ ) - $(DATASET_MAXSIZE) )) bytes too many$(DATASET_TOO_BIG_HINT)"; \
 		exit 1; \
 	fi
 
@@ -150,7 +154,7 @@ ifneq ($(SHARED_BTILE_CELLS_DATASET),)
 $(SHARED_DATASET_BIN): $(SHARED_BTILE_CELLS_BIN)
 	echo "DATASET $@ is the block of shared BTile cells"
 	if [ $$( stat -c%s $< ) -gt $(DATASET_MAXSIZE) ]; then \
-		echo "** ERROR: the shared BTile cells ($$( stat -c%s $< ) bytes) go through the dataset buffer, which has $(DATASET_MAXSIZE) bytes: lower memory_map.zx128.shared_btile_cells_size"; \
+		echo "** ERROR: the shared BTile cells ($$( stat -c%s $< ) bytes) go through the dataset buffer, which has $(DATASET_MAXSIZE) bytes: lower memory_map.zx128.shared_btile_cells_size$(if $(CELL_MAPS_TAB), or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md))"; \
 		exit 1; \
 	fi
 	cp $< $@
@@ -161,6 +165,7 @@ dataset_%.zx0: dataset_%.bin
 	echo "Compressing DATASET $< ..."
 	$(ZX0) $< $@ >/dev/null 2>&1
 	echo "-- $$( basename $@ ) compressed size: $$( stat -c%s $@ ) bytes"
+	$(APPEND_CELL_MAPS)
 
 ##
 ## Codeset compilation to standalone binaries org'ed at 0xC000
@@ -222,7 +227,8 @@ $(BIN_BANKED_CODE): $(BANKED_CODE_OBJS_COMMON) $(BANKED_CODE_OBJS_128)
 
 banks:
 	echo "Building Bank binaries and Dataset/Codeset maps..."
-	./tools/banktool.pl -i $(GENERATED_DIR_DATASETS) -c $(GENERATED_DIR_CODESETS) -o $(GENERATED_DIR)
+	$(if $(CELL_MAPS_TAB),$(ZX0) -f $(CELL_MAPS_TAB) $(CELL_MAPS_TAB).zx0 >/dev/null 2>&1)
+	./tools/banktool.pl -i $(GENERATED_DIR_DATASETS) -c $(GENERATED_DIR_CODESETS) -o $(GENERATED_DIR) $(if $(CELL_MAPS_TAB),-m $(CELL_MAP_CELL_SIZE))
 
 ##
 ## Custom ASM loader

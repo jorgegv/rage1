@@ -570,9 +570,10 @@ that are CPC-only or work differently on the CPC:
   over the screen (see "CODESETs on the CPC 6128" in
   [CODESET-DESIGN.md](CODESET-DESIGN.md)). If the datasets do not fit in
   the banks, the BTile cells that several of them use can be stored only once
-  ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), #516), or the scenery of
-  the screens can be stored as cell maps (`SCREEN_STORE CELLMAP`,
-  [CELL-MAPS.md](CELL-MAPS.md), #530).
+  ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), #516).
+- If the screens do not fit, in the banks or in the program, they can be stored in
+  another way with one line, `SCREEN_STORE CELLMAP`, on every platform (#530):
+  [SCREEN-STORE.md](SCREEN-STORE.md) says when it is better and when not.
 - `LOADING_SCREEN` (#381): on the CPC a `PNG` of 320x200 pixels with at
   most 4 CPC colours (mode 1), shown while the rest loads, from disc and
   from tape. `CPC_MODE=0` or `CPC_MODE=2` (#442) shows it in that mode
@@ -600,7 +601,6 @@ What datagen rejects:
   that is not 4 or 16 firmware colours 0 to 26, a `CPC_COLOR_MAP` line with an unknown colour or a firmware colour
   out of range, a `CPC_SCREEN_POSITION` value out of range, a malformed
   `CPC_PNG_DATA`.
-- On every platform but the CPC 6128, `SCREEN_STORE CELLMAP`.
 - On every platform, a bad `CPC_SOUND_MAP` entry: an effect that is not one of
   the built-in ones, or an event with no `SOUND`.
 - On a CPC platform: a `*_AREA` that does not fit on the CPC screen from

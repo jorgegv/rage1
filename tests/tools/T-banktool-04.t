@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-banktool-04: tools/banktool.pl -m, the cell maps of the CPC 6128 in what
+# T-banktool-04: tools/banktool.pl -m, the cell maps in what
 # the datasets and codesets leave free in the banks (#530, doc/CELL-MAPS.md)
 #
 #   -pieces  the table (cells.tab.zx0) and the string of cells (cells.bin) are
@@ -10,7 +10,8 @@
 #            each bank are those without -m; bank_bins.cfg has their bytes
 #   -one     a string that fits in one bank: one piece
 #   -exact   a string that takes all that is left, to the last byte
-#   -full    one byte more is an error that says what is needed
+#   -full    one byte more is an error that says what is needed, and so is a table
+#            that fits in no bank
 
 use strict;
 use warnings;
@@ -81,6 +82,28 @@ foreach my $case ( [ '-pieces, 16 bytes', 16, 16000, 700, 4 ], [ '-pieces, 8 byt
 
 my $res = run( 16, $FREE - 700 - 3 * 15 + 1, 700 );
 isnt( $res->{'status'}, 0, '-full: it fails' );
-like( $res->{'err'}, qr/the cell maps \(\d+ bytes of cells and 700 of their table\) do not fit in what is left of the banks \($FREE bytes\)/, '-full: the message' );
+like( $res->{'err'}, qr/the cell maps \(\d+ bytes of cells and 700 of their table\) do not fit in what is left of the banks \($FREE bytes\): 1 bytes too many; try SCREEN_STORE BTILE/, '-full: the message' );
+$res = run( 16, 5000, 12500 );
+like( $res->{'err'}, qr/the table needs 5616 bytes more in one bank; try SCREEN_STORE BTILE/, '-full: a table larger than any space' );
+
+# the same on the ZX 128: other banks, at 0xC000
+{
+    my $tree = make_bank_tree( banked_code => 14000, codesets => { 0 => 4000 }, datasets => { 0 => 9000, 1 => 9500, 2 => 12000 } );
+    my $dir = $tree->{'dir'};
+    write_file( "$dir/out/cell_maps/cells.bin", BankTest::bytes( 7, 20000 ) );
+    write_file( "$dir/out/cell_maps/cells.tab.zx0", BankTest::bytes( 8, 700 ) );
+    my $zx = run_tool( cwd => $dir, cmd => [ $^X, "$ROOT/tools/banktool.pl", qw( -i ds -c cs -o out -m 8 ) ] );
+    is( $zx->{'status'}, 0, '-zx128: exit 0' ) or diag( $zx->{'err'} );
+    my ( $p ) = slurp( "$dir/out/dataset_info.asm" ) =~ /^_cell_map_pieces:\n(.*)\z/ms;
+    my @n = map { /^0x/ ? hex( $_ ) : $_ } $p =~ /^\s*d[bw]\s+(\w+)/mg;
+    my ( $string, $start, $bad ) = ( BankTest::bytes( 7, 20000 ), 0, 0 );
+    while ( my ( $bank, $base, $next ) = splice( @n, 0, 3 ) ) {
+        my $data = slurp( "$dir/out/bank_$bank.bin" );
+        my $end = $next == 0xffff ? 20000 - 7 : $next;
+        $bad += substr( $data, ( ( $base + $_ ) & 0xffff ) - 0xC000, 8 ) ne substr( $string, $_, 8 ) foreach $start .. $end - 1;
+        $start = $end;
+    }
+    is( "$start $bad", '19993 0', '-zx128: every cell is whole in its piece' );
+}
 
 done_testing();

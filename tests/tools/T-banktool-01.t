@@ -74,9 +74,13 @@ dies_ok( 'codeset over 16384 bytes', qr/codeset_0\.bin is too big/,
     banked_code => 1000, codesets => { 0 => 16385 }, datasets => { 0 => 100 } );
 dies_ok( 'two codesets (1 codeset bank)', qr/too many codesets/,
     banked_code => 1000, codesets => { map { $_ => 100 } 0 .. 1 }, datasets => { 0 => 100 } );
-dies_ok( 'datasets over the free space', qr/no dataset layout possible/,
+dies_ok( 'datasets over the free space', qr/no dataset layout possible .*: the datasets have 80000 bytes packed, 1080 more than what is free \(78920\); try SCREEN_STORE CELLMAP/,
     banked_code => 3000, datasets => { map { $_ => 16000 } 0 .. 4 } );
-dies_ok( 'dataset over 16384 bytes', qr/no dataset layout possible/,
+dies_ok( 'dataset over 16384 bytes', qr/no dataset layout possible .*: the largest dataset has 16385 bytes packed, 1 more than the largest free space \(16384\); try/,
     banked_code => 1000, datasets => { 0 => 100, 1 => 16385 } );
+
+dies_ok( 'datasets that fit only in pieces', qr/no dataset layout possible .*: the datasets have 63000 bytes packed and there are 65536 free, but no order of them fits in the pieces/,
+    banked_code => 16384, datasets => { map { $_ => 9000 } 0 .. 6 } );
+dies_ok( 'no datasets', qr/no dataset layout possible .*: there are no datasets, as no screen has a DATASET$/, banked_code => 1000 );
 
 done_testing();

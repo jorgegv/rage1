@@ -1,0 +1,23 @@
+; I-minimal_jsp-cellmaps (TEST-PLAN.md 7): the 4 screens of games/minimal_jsp with cell maps,
+; one after another (shared/cellmaps/screens.jds).
+
+var cm_screens = 4
+#include "screens.jds"
+on execute @@run_main_game_loop@@ once do set cm_go = 1 end
+
+on frame when cap_state == 3 do
+    if cm_next == 1 then screenshot "I-minimal_jsp-cellmaps.1.scr" screenshot "I-minimal_jsp-cellmaps.1.png" log "POS I-minimal_jsp-cellmaps.1 BEGIN" end
+    if cm_next == 2 then screenshot "I-minimal_jsp-cellmaps.2.scr" screenshot "I-minimal_jsp-cellmaps.2.png" log "POS I-minimal_jsp-cellmaps.2 BEGIN" end
+    if cm_next == 3 then screenshot "I-minimal_jsp-cellmaps.3.scr" screenshot "I-minimal_jsp-cellmaps.3.png" log "POS I-minimal_jsp-cellmaps.3 BEGIN" end
+    if cm_next == 4 then screenshot "I-minimal_jsp-cellmaps.4.scr" screenshot "I-minimal_jsp-cellmaps.4.png" log "POS I-minimal_jsp-cellmaps.4 BEGIN" end
+    set cap_state = 4
+end
+
+on execute @@check_flow_rules@@ when cap_count == 4 do
+    if cm_draws == 5 then
+        log "CASE I-minimal_jsp-cellmaps PASS"
+    else
+        log "CASE I-minimal_jsp-cellmaps FAIL ${cm_draws} grids drawn (want 5)"
+    end
+    exit 0
+end

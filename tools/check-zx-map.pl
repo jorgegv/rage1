@@ -47,6 +47,10 @@ sub sym {
     return ( keys %values == 1 ) ? $all[0]{'value'} : undef;
 }
 
+# the code of the cell maps is in the program, and on the 48K the scenery is too
+my $other_store = $map{'_cell_map_draw'} ? 'BTILE' : $target == 48 ? 'CELLMAP' : undef;
+$other_store = $other_store ? ", or try SCREEN_STORE $other_store (doc/SCREEN-STORE.md)" : '';
+
 my @errors;
 my %limits;     # name => lowest address of a structure above the program
 
@@ -98,8 +102,8 @@ if ( $target == 48 ) {
 
 if ( not @errors ) {
     foreach my $name ( sort { $limits{ $a } <=> $limits{ $b } } keys %limits ) {
-        push @errors, sprintf( 'the main binary ends at $%04X, %d bytes into %s at $%04X: reduce the program size',
-            $end, $end - $limits{ $name }, $name, $limits{ $name } )
+        push @errors, sprintf( 'the main binary ends at $%04X, %d bytes into %s at $%04X: reduce the program size%s',
+            $end, $end - $limits{ $name }, $name, $limits{ $name }, $other_store )
             if $end > $limits{ $name };
     }
 }

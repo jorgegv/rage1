@@ -1,0 +1,31 @@
+; I-default_jsp-cellmaps (TEST-PLAN.md 7): games/default_jsp with its scenery stored as cell
+; maps; the walk is the one of the shared cells, in
+; tests/integration/shared/tileblock/tileblock.jds.  The captures would be the
+; same in a build without cell maps: the grids drawn are counted here, the one
+; of the first screen and the three of the walk.
+
+#include "tileblock.jds"
+
+var cm_draws = 0
+on execute @@cell_map_draw@@ do set cm_draws = cm_draws + 1 end
+
+on frame when cap_state == 3 do
+    if sw == 1 then screenshot "I-default_jsp-cellmaps.1.scr" screenshot "I-default_jsp-cellmaps.1.png" log "POS I-default_jsp-cellmaps.1 BEGIN" end
+    if sw == 2 then screenshot "I-default_jsp-cellmaps.2.scr" screenshot "I-default_jsp-cellmaps.2.png" log "POS I-default_jsp-cellmaps.2 BEGIN" end
+    if sw == 3 then
+        screenshot "I-default_jsp-cellmaps.3.scr" screenshot "I-default_jsp-cellmaps.3.png" log "POS I-default_jsp-cellmaps.3 BEGIN"
+        ; Screen03's animated btiles, Fire and Clock
+        log "BTILE 18 2 1 1"
+        log "BTILE 18 5 1 1"
+    end
+    set cap_state = 4
+end
+
+on execute @@check_flow_rules@@ when st == 5 and cap_count == 3 do
+    if ok and sw == 3 and cm_draws == 4 then
+        log "CASE I-default_jsp-cellmaps PASS"
+    else
+        log "CASE I-default_jsp-cellmaps FAIL switches ${sw} (want 3 to screens 0, 1, 2), ${cm_draws} grids drawn (want 4)"
+    end
+    exit 0
+end

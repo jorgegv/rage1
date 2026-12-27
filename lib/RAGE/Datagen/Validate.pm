@@ -381,14 +381,6 @@ sub check_game_config_is_valid {
         }
     }
 
-    # SCREEN_STORE CELLMAP (#530): the cell maps are only for the CPC 6128
-    if ( ( $ctx->{game_config}->{'screen_store'} // 'BTILE' ) eq 'CELLMAP' and
-         ( $ctx->{game_config}->{'platform'} // '' ) ne 'cpc6128' ) {
-        warn sprintf( "SCREEN_STORE: %s: CELLMAP is only for PLATFORM cpc6128: put it in the GAME_CONFIG of the game's cpc6128 overlay\n",
-            $ctx->{screen_store_location} );
-        $errors++;
-    }
-
     # ENEMY_FRAME_ON_MOVE 1 (#524): a new frame waits for the enemy's next move
     if ( $ctx->{game_config}->{'enemy_frame_on_move'} ) {
         add_build_feature( $ctx, 'ENEMY_FRAME_ON_MOVE' );

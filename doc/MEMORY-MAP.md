@@ -175,6 +175,10 @@ default): with JSP and 2,048 bytes, at `0xE040-0xE83F`. The program must end bel
 and the build checks it. See [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), "On the
 ZX Spectrum 128K".
 
+With `SCREEN_STORE CELLMAP` in `GAME_CONFIG` the end of the dataset buffer, below the heap or, with
+JSP, below `0x8000`, is for the cells of the screen: `make mem` shows it as `cellmap`. See
+[SCREEN-STORE.md](SCREEN-STORE.md).
+
 In 128K mode, the additional banks are mapped into $C000 address range in
 the usual way.  Also, the ROM page mapped at address $0000 is the 48K ROM,
 since this is required for correct SP1 library initialization.

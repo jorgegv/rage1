@@ -1,0 +1,34 @@
+// More than 255 cells (C-minimal_jsp_cpc_mode0-cpc464-cellmaps): two screens of
+// 252 cells, all different, from the cells.png of C-minimal_jsp_cpc_mode0-cpc6128-cellmaps
+PATCH_GAME_CONFIG
+	SCREEN_STORE	CELLMAP
+	SCREEN		INITIAL=Cells2
+END_GAME_CONFIG
+
+BEGIN_BTILE
+	NAME	Cells1
+	ROWS	14
+	COLS	18
+	CPC_PNG_DATA	FILE=../tests/cpc/minimal_jsp_cpc_mode0-cpc6128-cellmaps/cells.png XPOS=0 YPOS=0 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_BTILE
+	NAME	Cells2
+	ROWS	14
+	COLS	18
+	CPC_PNG_DATA	FILE=../tests/cpc/minimal_jsp_cpc_mode0-cpc6128-cellmaps/cells.png XPOS=0 YPOS=112 WIDTH=144 HEIGHT=112
+END_BTILE
+
+BEGIN_SCREEN
+	NAME		Cells1
+	DATASET		0
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells1 ROW=6 COL=1
+END_SCREEN
+
+BEGIN_SCREEN
+	NAME		Cells2
+	DATASET		0
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Cells BTILE=Cells2 ROW=6 COL=1
+END_SCREEN

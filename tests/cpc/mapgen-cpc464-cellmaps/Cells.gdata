@@ -1,0 +1,7 @@
+// GDATA_PATCHES replaces the patches of the game's cpc464/ overlay, so its lines are here too
+PATCH_GAME_CONFIG
+	GFX_BACKEND	JSP
+	CPC_MODE	1_MONO
+	CPC_SCREEN_POSITION	LEFT=4
+	SCREEN_STORE	CELLMAP
+END_GAME_CONFIG

@@ -41,10 +41,13 @@ OBJS			+= $(BANKED_CODE_OBJS_COMMON)
 SRC			+= $(BANKED_CODE_CSRC_AUDIO)
 OBJS			+= $(BANKED_CODE_CSRC_AUDIO:.c=.o)
 
+$(GENERATED_DIR)/cell_maps.o: $(CELL_MAPS_GRIDS)
+
 build:
 	$(MYMAKE) jsp-check
 	cp $(ENGINE_DIR)/loader-zx48/$(BAS_LOADER_SRC) $(BAS_LOADER)
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) main
+	$(MYMAKE) cell-maps-report
 	$(MYMAKE) zx-map-check
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) subs
 	$(MYMAKE) loader

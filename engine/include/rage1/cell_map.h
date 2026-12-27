@@ -15,12 +15,20 @@
 
 #include "features.h"
 
-// The cell maps of the CPC 6128 (#530, doc/CELL-MAPS.md): the plain obstacles
+// The cell maps (#530, doc/CELL-MAPS.md): the plain obstacles
 // of a screen are a packed grid of cell numbers, and the cells of the whole
 // game are stored once, in the banks
 
 #ifdef BUILD_FEATURE_CELL_MAPS
 
+#if defined( BUILD_FEATURE_PLATFORM_ZX48 ) || defined( BUILD_FEATURE_PLATFORM_CPC_FLAT )
+// no banks: all is in the program
+#define CELL_MAP_RESIDENT
+// made by datagen (generated/cell_maps.asm): the cells, one after another, and
+// the packed grid of each screen
+extern uint8_t cell_map_cells[];
+extern uint8_t *cell_map_grids[];
+#else
 // where the packed table of cells is, and the pieces of the string of cells,
 // in their order: made by tools/banktool.pl (dataset_info.asm)
 struct cell_map_table_s {
@@ -34,6 +42,7 @@ struct cell_map_piece_s {
 };
 extern struct cell_map_table_s cell_map_table;
 extern struct cell_map_piece_s cell_map_pieces[];
+#endif
 
 // draws the grid of a screen, whose dataset is the active one
 void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall;

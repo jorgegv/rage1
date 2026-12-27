@@ -522,11 +522,12 @@ for, how to turn it on, what it gains, and how it works.
 
 ### Cell maps (#530)
 
-Optionally, the scenery of the screens is stored as cell maps: a packed grid of cell
+Optionally (on the CPC 464 too, where they are in the program), the scenery of the screens is stored as cell maps: a packed grid of cell
 numbers for each screen, after its dataset, and each different cell of the game once, in
 what is left of the banks 4-7. It is off by default (`SCREEN_STORE CELLMAP` in `GAME_CONFIG`). The loader needs
 `CELL_MAP_LOW_SIZE` bytes (`build/generated/game_data.h`) just below JSP's tables, so the
-dataset buffer ends there. [CELL-MAPS.md](CELL-MAPS.md) explains it whole.
+dataset buffer ends there. [SCREEN-STORE.md](SCREEN-STORE.md) says when to use it, and
+[CELL-MAPS.md](CELL-MAPS.md) how it works.
 
 ### Reading `make mem`
 

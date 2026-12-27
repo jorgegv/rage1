@@ -1,0 +1,41 @@
+; tests/integration/shared/cellmaps/screens.jds - every screen of a game, by
+; its index, for the scenarios of the cell maps (TEST-PLAN.md 7).  The scenario
+; sets cm_screens, their number, and takes the captures.  Once it sets cm_go,
+; each switch of screen goes to the next one, asked for as a WARP_TO_SCREEN does
+; (as tests/perf/perf.jds), and is captured paused (capture.jds) right after
+; it.  Enemies are frozen: they return at once.  Both write memory or registers
+; (MUTATES=1).
+;
+; The captures would be the same in a build without cell maps: cm_draws counts
+; the grids drawn, that of the first screen and one for each switch.
+
+#include "tier-i.jds"
+#include "capture.jds"
+
+var cm_go = 0
+var cm_next = 0
+var cm_draws = 0
+
+on execute @@opt:cell_map_draw@@ do set cm_draws = cm_draws + 1 end
+
+on execute @@opt:enemy_animate_and_move_all@@ do
+    set PC = mem16[SP]
+    set SP = SP + 2
+end
+on execute @@opt:banked:enemy_animate_and_move_all@@ do
+    set PC = mem16[SP]
+    set SP = SP + 2
+end
+
+on execute @@check_flow_rules@@ when cm_go and ev_iter >= 2 and cap_state == 0 and cap_count == cm_next and cm_next < cm_screens do
+    set mem[@game_state + OFF_LOOP_FLAGS] = mem[@game_state + OFF_LOOP_FLAGS] | 0x04
+end
+
+on execute @@game_state_switch_to_next_screen@@ do
+    set mem[@game_state + OFF_WARP_NEXT_SCREEN] = cm_next
+    set mem[@game_state + OFF_WARP_NEXT_SCREEN + 1] = 20
+    set mem[@game_state + OFF_WARP_NEXT_SCREEN + 2] = 20
+    set cm_next = cm_next + 1
+    press "y"
+    set cap_state = 1
+end

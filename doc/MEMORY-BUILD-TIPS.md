@@ -32,6 +32,11 @@ build stops if they do not match.  Follow also these guidelines:
   detailed memory map, and see if you can move things from one place to
   another and where the free space is.
 
+- If the datasets do not fit in the memory banks, or in the buffer at 0x5B00,
+  try the other way to store the screens before you move anything: it is one
+  line, `SCREEN_STORE`, and both of them can be measured with `make mem`. See
+  [SCREEN-STORE.md](SCREEN-STORE.md).
+
 - When you have a big game and your memory banks are almost full, it's a bit
   of a trial and error process until you find the optimal layout of your
   game's assets.

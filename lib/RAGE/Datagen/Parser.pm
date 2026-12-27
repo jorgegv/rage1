@@ -1166,15 +1166,13 @@ sub read_input_data {
                 }
                 # SCREEN_STORE (#530): how the scenery of the screens is stored:
                 # BTILE, the default, the placements of the BTILEs; CELLMAP,
-                # packed grids of cells (CellMaps.pm), for cpc6128 only, checked
-                # once the platform is known (Validate.pm)
+                # packed grids of cells (CellMaps.pm)
                 if ( $line =~ /^SCREEN_STORE\s+(\w+)$/ ) {
                     my $store = uc( $1 );
                     if ( $store ne 'BTILE' and $store ne 'CELLMAP' ) {
                         die "SCREEN_STORE: $file, line $current_line: SCREEN_STORE must be BTILE or CELLMAP\n";
                     }
                     $ctx->{game_config}->{'screen_store'} = $store;
-                    $ctx->{screen_store_location} = "$file, line $current_line";
                     next;
                 }
                 # CPC_SCREEN_POSITION (#347): the cell of the CPC screen

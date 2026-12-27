@@ -34,5 +34,7 @@ of screens possible.
 - The tiles that several DATASETs use can be stored only once, in a block of
   RAM that is always there: see [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md).
 
-- On the CPC 6128, a game with many screens cut from full drawings can store each
-  different cell of the game only once: see [CELL-MAPS.md](CELL-MAPS.md).
+- All this is for `SCREEN_STORE BTILE`, the default. A game with many full screens
+  can store each different cell of the game only once, with `SCREEN_STORE CELLMAP`,
+  and then it matters much less which screens share a DATASET: see
+  [SCREEN-STORE.md](SCREEN-STORE.md).

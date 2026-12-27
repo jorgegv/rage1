@@ -1,0 +1,549 @@
+# How to store the screens: BTILE or CELLMAP
+
+RAGE1 can store the scenery of the screens of a game in two ways. The game looks and
+plays the same with both; what changes is how much memory it takes, and on some machines a
+little the time to enter a screen. This guide explains the two, how to choose, how to
+measure them with your own game, what to do when a build does not fit, and how to draw the
+screens so that they pack better.
+
+- [In short](#in-short)
+- [The two ways](#the-two-ways)
+- [Changing from one to the other](#changing-from-one-to-the-other)
+- [Which one for my game](#which-one-for-my-game)
+- [What is different in each machine](#what-is-different-in-each-machine)
+- [Measuring both with your game](#measuring-both-with-your-game)
+- [When it does not fit](#when-it-does-not-fit)
+- [Drawing screens that pack well](#drawing-screens-that-pack-well)
+- [What else changes](#what-else-changes)
+- [Limits](#limits)
+- [With the shared cells](#with-the-shared-cells)
+- [All the figures](#all-the-figures)
+
+## In short
+
+- It is one line of the `GAME_CONFIG`: `SCREEN_STORE BTILE` or `SCREEN_STORE CELLMAP`.
+  Without the line it is `BTILE`. Nothing else changes in the game's data.
+- **`BTILE` is good for screens made of a few pieces that repeat**: walls, trees,
+  platforms. Most small games are like that. Leave it, unless something does not fit.
+- **`CELLMAP` is good for many full screens, drawn with many different pieces**, or cut
+  from a big drawing.
+- **On the ZX 48 and the CPC 464 `CELLMAP` can come out worse**, and with a few screens it
+  usually does: it starts with a cost of about 1,700 bytes on the ZX 48. Measure it before
+  you keep it.
+- If the screens do not fit in one way, try the other: it takes two builds and a look at
+  `make mem`.
+
+## The two ways
+
+A screen is a grid of cells of 8x8 pixels. You draw it by placing BTILEs, which are
+rectangles of cells, with `OBSTACLE`, `DECORATION` and the like.
+
+**`BTILE`** stores what you wrote: each BTILE once, with its cells, and for each screen the
+list of what is placed and where. A BTILE takes 8 bytes for each different cell (16 or 32
+in some modes of the CPC), and 2 or 3 more for each of its cells, different or not. Each
+placement takes 6 bytes.
+
+**`CELLMAP`** stores the result: each different cell of the game once, with a number, and
+for each screen a grid with the number of the cell that is in each place. The grids are
+packed. The BTILEs that are only used for that scenery are not stored at all.
+
+A small example. This wall is a BTILE of 2x2 cells, `BRICK`, placed 5 times:
+
+```
+as BTILE                                  as CELLMAP
+
+BRICK: 4 cells, 4 pointers                cells: 1 2 3 4
+row 10, col 0:  BRICK                     grid:  1 2 1 2 1 2 1 2 1 2
+row 10, col 2:  BRICK                            3 4 3 4 3 4 3 4 3 4
+row 10, col 4:  BRICK                            and the rest of the screen, 0
+row 10, col 6:  BRICK
+row 10, col 8:  BRICK
+```
+
+The first way takes 5 placements of 6 bytes, and the piece. The second one takes the 4 cells
+and a grid as big as the game area, some 600 numbers, that packs very well because it is
+nearly all the same. For this wall `BTILE` wins, and it wins more with each screen that
+uses the same brick. Now think of a screen that is one drawing, with 300 different cells and
+nothing repeated: `BTILE` needs a big BTILE, with a pointer for each of its cells, and the
+grid is much smaller than that. And if several screens share parts of that drawing without
+being the same pieces, `CELLMAP` finds the cells that are equal and stores them once.
+
+What goes in the grid is the plain scenery: the `OBSTACLE`s that are always there and do
+not move. All the rest is stored as BTILEs in both ways: `DECORATION`, `HARMFUL`, items,
+crumbs, the animated ones, and an `OBSTACLE` with `CAN_CHANGE_STATE=1` or `ACTIVE=0`, or
+that a rule enables or disables. An `OBSTACLE` placed over one of these stays as a
+BTILE too, so that the picture is the same.
+
+**The map is drawn the same for both.** The BTILEs, the PNG files, MAPGEN, the screens and
+the rules do not change, so you can go from one to the other at any time.
+
+## Changing from one to the other
+
+In the `GAME_CONFIG` of the game:
+
+```
+BEGIN_GAME_CONFIG
+	NAME		MyGame
+	SCREEN_STORE	CELLMAP
+	...
+END_GAME_CONFIG
+```
+
+and build as always. To go back, write `BTILE` or delete the line.
+
+It works on every platform: `zx48`, `zx128`, `cpc464` and `cpc6128`, with SP1 and with
+JSP, and in all the graphics modes. A game for several machines can use a different one in
+each. Put the line in the overlay of the machine that needs it, for example in
+`cpc6128/game_data/patches/game_config/screen_store.gdata`:
+
+```
+PATCH_GAME_CONFIG
+	SCREEN_STORE	CELLMAP
+END_GAME_CONFIG
+```
+
+([USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Per-platform overlays").
+
+## Which one for my game
+
+| My game | Start with |
+|---|---|
+| fits, and has room | what it has: there is nothing to win |
+| is for the ZX 48 or the CPC 464, with a few screens | `BTILE` |
+| has screens made of a few pieces, repeated many times | `BTILE` |
+| has many screens, full of different pieces | `CELLMAP` |
+| has screens cut from a drawing, or one big BTILE for each screen | `CELLMAP` |
+| is drawn with many small BTILEs of 1x1 or 1x3 cells, many in each screen | `CELLMAP` |
+| has datasets that share many BTILEs, and no good way to group the screens | `CELLMAP` |
+| has a dataset that does not fit in its buffer, on the ZX 128 or the CPC 6128 | `CELLMAP` |
+| has most of the scenery animated, or changed by rules | `BTILE` |
+| has more than 256 different cells in one screen, on the ZX 128 or the CPC 6128 | `BTILE` |
+
+It is only where to start: with a game near the limit, build both and compare.
+
+## What is different in each machine
+
+| | ZX 128 and CPC 6128 | ZX 48 and CPC 464 |
+|---|---|---|
+| Where the screens are with `BTILE` | in the datasets, packed, in the memory banks | in the program, not packed |
+| Where the cells are with `CELLMAP` | in the free ends of the banks, of any size | in the program |
+| Where the grids are | in the datasets, packed | in the program, packed |
+| A cell that is another one mirrored or upside down | not stored (in `CPC_MODE 0`, only upside down) | stored |
+| Different cells in one screen | 256 at most | no limit |
+| It costs, fixed | some 550 bytes of the program, and the low memory of the cells of one screen, taken from the dataset buffer | some 1,700 bytes on the ZX 48 and 950 on the CPC 464, of the program: code, and the memory to unpack a grid |
+| The memory to look at | the `FREE` of the banks, and that of the low memory | the only `FREE` |
+| Time to enter a screen | about the same | about the same, a little less with `CELLMAP` |
+
+The size of a cell is 8 bytes on the ZX and in the `CPC_MODE` `1_MONO` and `2`, 16 in `1`
+and `1_IMASK`, and 32 in `0` and `0_IMASK`. The bigger it is, the more a repeated cell
+costs. On the ZX with `COLOR MODE=FULL` the grid has the attribute of each cell too, so
+the colours are free of the drawing: the same cell in two colours is stored once.
+
+## Measuring both with your game
+
+Two builds and two reports. For the ZX 128:
+
+```
+make build-zx128 target_game=games/mygame
+make mem > with-btile.txt
+
+(add SCREEN_STORE CELLMAP)
+
+make build-zx128 target_game=games/mygame
+make mem > with-cellmap.txt
+```
+
+### On a machine with banks
+
+This is Cesare, a game of 56 screens, for the ZX 128 with SP1. The lines that matter of the
+first report:
+
+```
+BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
+  databuf       $5b00  $8503  10756
+  ...
+  FREE                         1003
+
+BANK 1 [codeset/dataset]
+  DATASET              SIZE   CSIZE
+  dataset_0            7854    4797
+  dataset_1            9975    6431
+  dataset_9            7805    5019
+
+  Max. allowed dataset size: 10756
+  FREE                          137
+```
+
+and the same with `CELLMAP`:
+
+```
+BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
+  databuf       $5b00  $6988   3721
+  cellmap       $6989  $7903   3963
+  ...
+  FREE                         3517
+
+BANK 1 [codeset/dataset]
+  DATASET              SIZE   CSIZE
+  dataset_0            1531    2263
+  dataset_1             705    2716
+  dataset_2            1882    2774
+  dataset_3            2437    3432
+  dataset_4            2495    2733
+  dataset_5            2557    2325
+
+  Max. allowed dataset size: 3721
+  FREE                          141
+
+BANK 7 [codeset/dataset]
+  cells                        7787
+  FREE                         8597
+```
+
+What to look at:
+
+1. **`FREE` of the banks, all of them added.** In this game, 2,208 bytes with `BTILE` and
+   19,295 with `CELLMAP`. One bank alone says nothing, since the datasets change places.
+   On the ZX 128 a bank with nothing in it is not in the report: count 16,384 for it, or
+   add the `CSIZE` of all the datasets and `cells` instead, and less is better.
+2. **`FREE` of the first block**, the memory of the program: 1,003 and 3,517. In this game
+   it goes up because the author could lower the interrupt table, as the datasets are
+   smaller; if you change nothing, `CELLMAP` takes some 550 bytes.
+3. **`databuf` and the largest `SIZE`.** A dataset is unpacked in `databuf`, so none can
+   be bigger. With `CELLMAP` the buffer gives `cellmap` bytes to the cells of the screen,
+   but the datasets are much smaller too. The difference is what a dataset can still grow:
+   670 bytes with `BTILE`, and 1,164 with `CELLMAP`.
+
+With `CELLMAP` the `CSIZE` of a dataset, what it takes in the bank, can be greater than its
+`SIZE`: the packed grids of its screens are in the first figure and not in the second.
+
+### On a machine without banks
+
+There is one block and one `FREE`. This is `games/mapgen` for the ZX 48, 7 screens drawn
+with MAPGEN. With `BTILE`:
+
+```
+Banks 5,2,0 [Screen + RAGE1 Heap + Lowmem]
+  SECTION       START  END     SIZE
+  startup       $5f00  $6075    374
+  data          $6075  $767c   5639
+  bss           $767c  $7dad   1841
+  code          $7dad  $b7b2  14853
+  ...
+  FREE                         6245
+```
+
+and with `CELLMAP`:
+
+```
+  startup       $5f00  $6356   1111
+  data          $6356  $6c96   2368
+  bss           $6c96  $78b9   3107
+  code          $78b9  $b3ac  15091
+  ...
+  FREE                         7275
+```
+
+`data` loses 3,271 bytes, the BTILEs and their placements. The others win 2,241: the cells
+and the packed grids (`startup`), 1,260 bytes to unpack a grid (`bss`) and the code. In
+all, 1,030 bytes more free. The same in `games/default_jsp`, with 3 screens, is a loss:
+1,874 free with `BTILE` and 196 with `CELLMAP`.
+
+The build says it too, without `make mem`:
+
+```
+  cell maps: 272 bytes of cells and 376 of packed grids in the program, and 1260 to unpack one
+  OK: the main binary ends at $B3AE, 7250 bytes free below the IM 2 vector table at $D000
+```
+
+The first line is only there with `CELLMAP`. The second one has the bytes that the program
+can still use, and they are the ones of the tables of this guide. The `FREE` of `make mem`
+is a little more, 25 bytes here and 86 in a ZX 48 game with JSP, as it also counts the gap
+between the stack and the data of the sprite library, that the program cannot use.
+
+## When it does not fit
+
+The build stops, and says what is over, by how many bytes, and if the other way may help.
+First find your message:
+
+| Message | What is full |
+|---|---|
+| `dataset_N.bin size (…) is greater than … bytes: N bytes too many`, or `dataset_N.bin (…) > DATASET_MAXSIZE (…): N bytes too many` on the CPC 6128 | the dataset buffer: this dataset is too big, unpacked |
+| `There is no dataset layout possible with the available memory banks: …` | the banks |
+| `the cell maps (…) do not fit in what is left of the banks (…): N bytes too many` | the banks, by the cells |
+| `the main binary ends at $…, N bytes into …` | the memory of the program (ZX) |
+| `these symbols must be below $C000, and the highest starts N bytes over it` | the low memory of the program (ZX 128) |
+| `… N bytes too many: reduce the program size …` | the memory of the program (CPC) |
+| `Screen '…': the grid of its cell map has N different cells, and the most is 256` | the cells of one screen: see [Limits](#limits) |
+
+Then go down the list of your case, in order, and stop when it builds.
+
+**With `BTILE`, a dataset is too big:**
+
+1. Move some of its screens to another dataset, or to a new one.
+2. Try `SCREEN_STORE CELLMAP`: it is what reduces datasets most, to a quarter in Cesare
+   (10,086 to 2,557 bytes the largest).
+3. Give the buffer more memory ([MEMORY-BUILD-TIPS.md](MEMORY-BUILD-TIPS.md) for the ZX 128,
+   [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md) for the CPC 6128), if the program can spare it.
+
+**With `BTILE`, the banks are full:**
+
+1. Put together the screens that use the same BTILEs ([DATASET-TIPS.md](DATASET-TIPS.md)).
+2. If the message says that they do fit but that `no order of them fits`, there is one
+   dataset too big for the holes: split it.
+3. Try `SCREEN_STORE CELLMAP`.
+4. If the game shares a lot between datasets but `CELLMAP` is not good for it, use the
+   block of [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md).
+
+**With `BTILE`, the program is too big on the ZX 48 or the CPC 464:** here the screens are
+part of the program.
+
+1. Look for BTILEs nearly equal, that can be the same one, and big ones that can be made
+   of a piece that repeats.
+2. Try `SCREEN_STORE CELLMAP`, if the screens are many or very full. The table of [All the
+   figures](#all-the-figures) gives an idea of what to expect.
+3. Take out screens, or make the game for the ZX 128 or the CPC 6128.
+
+**With `BTILE`, the program is too big on the ZX 128 or the CPC 6128:** the screens are
+not there, and `CELLMAP` makes the program bigger. Do not change it for this: move code to
+a codeset ([CODESET-TIPS.md](CODESET-TIPS.md)). The exception is a program that is
+squeezed by a big dataset buffer, as that of Cesare: smaller datasets let you lower the
+program.
+
+**With `CELLMAP`, a dataset is too big:** its message says how much the cell maps take of
+the buffer.
+
+1. Move screens to another dataset. It costs almost nothing in this mode.
+2. Find what is left in the datasets: with `CELLMAP` they have only the BTILEs that are
+   not plain scenery, the sprites and the rules. An `OBSTACLE` with `CAN_CHANGE_STATE=1`
+   that never changes goes to the grid if you take that out, and so does a `DECORATION`
+   where nobody can walk if you make it an `OBSTACLE`.
+3. Find the screen with most different cells, as the low memory for the cells is that of
+   the worst one: 8 bytes for each cell on the ZX.
+4. Try `SCREEN_STORE BTILE`.
+
+**With `CELLMAP`, the banks are full:**
+
+1. Repeat more cells: see the next section. Each different cell that you take out of the
+   game saves its 8, 16 or 32 bytes.
+2. Try `SCREEN_STORE BTILE`, above all if the screens repeat a few pieces.
+3. Move codesets, or use fewer screens.
+
+**With `CELLMAP`, the program is too big:** try `SCREEN_STORE BTILE`. On the ZX 128 and
+the CPC 6128 it gives back some 550 bytes; on the ZX 48 and the CPC 464, it depends on the
+game.
+
+If it fits in neither, what is over is the game: `make mem` says who takes the memory.
+
+## Drawing screens that pack well
+
+The figures of this section are of the same small test game, drawn again in several ways.
+It has 8 screens of 28x20 cells in one colour, in two datasets, drawn with 12 pieces of
+3x3 cells. They are the bytes that the 8 screens add to a game with nearly empty ones, on
+the ZX 48 (in the program) and on the ZX 128 (in the banks). It is one game made to
+measure: use them to compare, not as a promise. Real games are in [All the
+figures](#all-the-figures).
+
+| How it is drawn | ZX 48, `BTILE` | ZX 48, `CELLMAP` | ZX 128, `BTILE` | ZX 128, `CELLMAP` |
+|---|---|---|---|---|
+| 35 pieces in each screen, all over it | **2,134** | 3,705 | **2,016** | 2,236 |
+| only 8 pieces in each screen | **838** | 2,523 | 1,520 | **1,062** |
+| half of the pieces mirrored | **3,340** | 5,041 | 4,234 | **2,704** |
+| half of the pieces 4 pixels to the right | **3,685** | 5,512 | 4,798 | **4,045** |
+| one BTILE for each screen | 13,601 | **3,828** | 2,807 | **2,361** |
+| the pieces cut in BTILEs of 1x3 | 5,638 | **3,705** | 3,294 | **2,236** |
+| one piece of each 4 with `CAN_CHANGE_STATE=1` | **2,278** | 5,330 | **2,051** | 4,283 |
+| 24 pieces, 12 in each dataset | **3,341** | 4,569 | **2,033** | 3,140 |
+| 24 pieces, all of them in the two datasets | **3,341** | 4,569 | 4,200 | **3,140** |
+
+On the ZX 48, `CELLMAP` includes its fixed cost, 1,481 bytes in this game. On the ZX 128,
+that is 510 bytes of the program, not of the banks. The first row is the base, and each of
+the others changes only one thing of it.
+
+### In both ways
+
+- **Repeat cells, not only pieces.** Two different BTILEs that share a corner or a piece
+  of wall store it once in both ways ([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md)); two
+  almost equal store it twice. A pixel of difference is a new cell.
+- **Draw on the grid of 8x8.** All the BTILEs of a sheet, and what is in them, should
+  start at a multiple of 8 pixels. The same tree 4 pixels to the right has no cell in
+  common with the first one. Turn on the 8x8 grid of your drawing program. With half of
+  the pieces out of the grid the screens take 1,551 bytes more on the ZX 48 with `BTILE`
+  and 1,807 with `CELLMAP`; on the ZX 128, 2,782 and 1,809.
+- **Fill with the empty cell.** A cell with no pixels is stored once (in each dataset,
+  with `BTILE`), whatever the number of times it is used.
+
+### For `BTILE`
+
+- **Few pieces, placed many times.** Each different BTILE costs its cells and its pointers
+  in each dataset that uses it; each placement only 6 bytes.
+- **Neither very big nor very small.** A BTILE as big as the screen costs 2 or 3 bytes for
+  each cell of it even if it is empty. A wall made of 1x1 BTILEs costs 6 bytes for each
+  cell. In the table, on the ZX 48, 2,134 bytes with pieces of 3x3, 5,638 with the same
+  ones cut in 1x3, and 13,601 with one for each screen.
+- **Leave the empty parts out.** In a screen with a lot of background, place only what is
+  there: with 8 pieces in each screen and not 35, 838 bytes and not 2,134.
+- **Group the screens by what they share.** Two datasets that use the same BTILE store it
+  twice. The same 24 pieces take 2,033 bytes if each dataset has its 12, and 4,200 if both
+  use them all.
+- **A mirrored BTILE is another BTILE**, with its own cells. Mirroring half of the pieces
+  costs 1,206 bytes more on the ZX 48, and 2,218 on the ZX 128, where each dataset has
+  them.
+
+### For `CELLMAP`
+
+- **How you cut the drawing does not matter.** Big pieces, small ones or one for each
+  screen give nearly the same: 2,236 bytes with 3x3, 2,236 with 1x3 and 2,361 with one for
+  each screen. Use what is easiest to draw with.
+- **What counts is how many different cells the game has.** On the ZX 128 and the CPC
+  6128, one mirrored or upside down takes nothing in the banks but its place in the grids,
+  except mirrored in `CPC_MODE 0`. In Cesare for the CPC, with 4 colours, this saves 5,307
+  bytes of 20,312. In the table, half of the pieces mirrored cost 468 bytes, and 2,218
+  with `BTILE`.
+- **Regular screens pack better than random ones.** The grid is packed: rows that repeat,
+  large areas of the same and pieces always in the same positions with respect to each
+  other cost little. With 8 pieces in each screen, 1,062 bytes; with 35, 2,236.
+- **Group the screens as you like.** The cells are common to all the datasets: the 24
+  pieces take 3,140 bytes, grouped or not. Many small datasets are better than a few big
+  ones, as they need a smaller buffer and are unpacked sooner.
+- **Use `CAN_CHANGE_STATE`, animations and `DECORATION` only where they are needed.**
+  Those stay as BTILEs, and if their cells are also in the plain scenery they are stored
+  twice. One piece of each 4 with `CAN_CHANGE_STATE=1` costs 2,047 bytes more, and 35 with
+  `BTILE`.
+- **Watch the fullest screen**, as it has the 256 cells and the low memory of all of them.
+
+## What else changes
+
+**The time to enter a screen.** The drawing of the scenery is slower with `CELLMAP`, and
+the unpacking of the dataset, when it changes, faster. On the ZX 128 and the CPC 6128 they
+are about even:
+
+| | `BTILE` | `CELLMAP` |
+|---|---|---|
+| Cesare, ZX 128, a screen of the same dataset (25 rooms) | 485 ms | 522 ms |
+| Cesare, ZX 128, a screen of another dataset (31 rooms) | 558 ms | 548 ms |
+| Cesare, CPC 6128 (`1_MONO`), drawing a screen (5 rooms) | 135 to 212 ms | 272 to 365 ms |
+| Cesare, CPC 6128 (`1_MONO`), unpacking a dataset (5 rooms) | 228 to 285 ms | 38 to 110 ms |
+
+In a single room of the ZX 128 the difference went from 170 ms less to 182 ms more. The
+bigger the datasets of a game, the more it wins; with small datasets it is only the slower
+drawing.
+
+On the ZX 48 nothing is unpacked with `BTILE`, and even so `CELLMAP` is a little faster in
+the games of RAGE1 measured. The average of all the screens of each game:
+
+| | `BTILE` | `CELLMAP` |
+|---|---|---|
+| `mapgen`, ZX 48, SP1 (7 screens) | 260 ms | 243 ms |
+| `tutorial`, ZX 48, JSP (4 screens) | 293 ms | 258 ms |
+| `monochrome`, ZX 128, SP1 (3 screens, small datasets) | 482 ms | 536 ms |
+
+It was not measured on the CPC 464.
+
+Once the screen is drawn there is no difference: the game moves at the same speed.
+
+**The code of your game.** Nothing, unless it reads the list of placements of a screen
+(`btile_data.btiles_pos`): with `CELLMAP` it has only the ones that stay as BTILEs, and
+with other positions in the list. The rules with `ENABLE_BTILE` and `DISABLE_BTILE` work
+as always: the build changes their numbers.
+
+## Limits
+
+| Limit | Message | What to do |
+|---|---|---|
+| 256 different cells in a screen, on the ZX 128 and the CPC 6128. The empty cell counts, and a mirrored one counts as another | `Screen '<name>': the grid of its cell map has N different cells, and the most is 256` | repeat more in that screen, or use `BTILE` |
+| `ENABLE_BTILE` and `DISABLE_BTILE` only in the rules of the screens, not in those of the game events | `SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE, and the BTILEs of each screen are numbered again` | put the rule in its screens, or use `BTILE` |
+| The attributes of a BTILE must be names or numbers that the build can read, on the ZX with `COLOR MODE=FULL` | `SCREEN_STORE CELLMAP: Btile '<name>': cannot read the attribute '<attribute>'` | write it as `INK_x \| PAPER_x \| BRIGHT`, or as a number |
+| The value of the line | `SCREEN_STORE must be BTILE or CELLMAP` | correct it |
+
+There is no limit of cells in the whole game but the memory. The largest game measured has
+1,451.
+
+On the ZX 128 and the CPC 6128, the low memory that `CELLMAP` takes from the dataset
+buffer is the different cells of the fullest screen, by 8, 16 or 32 bytes; 2 bytes for
+each cell of the game area, or 3 on the ZX with `COLOR MODE=FULL`; and 1 for each
+different cell of the game. Cesare has 166 cells in its fullest screen, a game area of
+30x20 and 1,434 cells: 3,963 bytes. In `CPC_MODE 0` 256 cells are 8,192 bytes: there, look
+at the fullest screen first.
+
+## With the shared cells
+
+[SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md) is another option of the ZX 128 and the CPC
+6128: a block of low memory with the cells that several datasets use.
+
+- With `BTILE` it is the first thing to try when the datasets share a lot and `CELLMAP`
+  does not fit. In Cesare for the CPC it took 6,204 bytes off the packed datasets, for
+  2,047 of low memory: 48,224 to 42,020. `CELLMAP` gets more there: 34,583, cells
+  included, in a version of the game that took 42,067 with the block.
+- With `CELLMAP` turn it off, by leaving `shared_btile_cells_size` at 0. The scenery does
+  not need it, as each cell is already once in the game. The two together work, and then
+  the block only has the cells of the BTILEs that stay, in two or more datasets: it is
+  worth it only if there are many of them, for example many doors and items that all the
+  datasets have.
+
+## All the figures
+
+Measured with the two builds of each game. The games are those of `games/`, all small, and
+Cesare, a game of 56 full screens. Nothing else changes in them, but the address of the
+interrupt table of Cesare for the ZX 128, which is lower with `CELLMAP`.
+
+### ZX 48 and CPC 464
+
+Bytes free for the program: more is better.
+
+| ZX 48 | `BTILE` | `CELLMAP` | Difference |
+|---|---|---|---|
+| `mapgen`, 7 screens of small pieces, SP1 | 6,220 | 7,250 | +1,030 |
+| `tutorial`, 4 screens, JSP | 9,499 | 8,955 | -544 |
+| `default_jsp`, 3 screens, JSP | 1,874 | 196 | -1,678 |
+| `blobs`, 3 screens, SP1 | 1,763 | 20 | -1,743 |
+| `crumbs` and `damage_mode`, 3 screens, SP1 (the first) | 4,697 | 2,989 | -1,708 |
+
+| CPC 464 | `BTILE` | `CELLMAP` | Difference |
+|---|---|---|---|
+| `mapgen`, 7 screens of small pieces, `1_MONO` | 17,895 | 19,638 | +1,743 |
+| `tutorial`, 4 screens, `1` | 9,958 | 10,024 | +66 |
+| `blobs`, 3 screens | 12,304 | 11,328 | -976 |
+| `default`, 3 screens | 4,913 | 3,938 | -975 |
+| `default_jsp`, 3 screens | 6,132 | 5,170 | -962 |
+
+**With a few screens, `CELLMAP` is worse on these machines**, and by more than what its
+data say: it has to save its fixed cost first. `default`, forced to be a game for the ZX
+48, does not fit with either: it is 4,871 bytes too big with `BTILE` and 6,585 with
+`CELLMAP`. `mapgen` wins because MAPGEN makes many BTILEs of one cell, that `BTILE` stores
+one by one. No big game has been built for them. As an estimate, the scenery of 6 of the
+screens of Cesare takes 11,221 bytes with `BTILE` and 4,837 with `CELLMAP`, before its
+fixed cost: a game of that kind would win some 4,700.
+
+### ZX 128 and CPC 6128
+
+Bytes that the datasets, the grids and the cells take in the banks: less is better.
+
+| ZX 128 | `BTILE` | `CELLMAP` | Difference |
+|---|---|---|---|
+| Cesare, 56 screens, SP1 | 52,166 | 35,079 | -17,087 |
+| `mapgen`, 7 screens, SP1 | 1,688 | 1,269 | -419 |
+| `tutorial`, 4 screens, JSP | 1,981 | 1,923 | -58 |
+| `monochrome`, 3 screens, SP1 | 2,105 | 2,074 | -31 |
+| `default` and `default_jsp`, 3 screens | 2,261 | 2,313 | +52 |
+
+| CPC 6128 | `BTILE` | `CELLMAP` | Difference |
+|---|---|---|---|
+| Cesare, 56 screens, `1_MONO` (`BTILE` with 2,047 bytes more in the block of shared cells) | 42,067 | 34,583 | -7,484 |
+| `mapgen`, 7 screens, `1` | 1,796 | 1,531 | -265 |
+| `default` and `default_jsp`, 3 screens, `1_IMASK` | 2,566 | 2,503 | -63 |
+| `monochrome`, 3 screens, `1_IMASK` | 2,413 | 2,488 | +75 |
+
+And the largest dataset, unpacked, that is what the buffer has to hold, on the ZX 128. The
+last column is what `CELLMAP` takes from the buffer:
+
+| ZX 128 | `BTILE` | `CELLMAP` | Taken from the buffer |
+|---|---|---|---|
+| Cesare | 10,086 | 2,557 | 3,963 |
+| `mapgen` | 4,182 | 906 | 2,093 |
+| `tutorial` | 2,024 | 1,388 | 2,113 |
+| `default_jsp` | 1,565 | 1,248 | 2,134 |
+
+The program takes between 547 and 585 bytes more with `CELLMAP` in all of them.
+
+How it works inside is in [CELL-MAPS.md](CELL-MAPS.md).
