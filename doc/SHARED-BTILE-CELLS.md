@@ -111,11 +111,21 @@ END_GAME_CONFIG
 ```
 
 **The two machines.** The line can be in the common `game_data/`, and then both
-have the block; the ZX 48K and the CPC 464 ignore it. The best size is often not
-the same, as the block takes memory from the datasets on the CPC, and from the
-program on the ZX. For another size on one machine, put a line in its overlay: it
-replaces the common one whole, so write `ENABLED=1` in it too. To take the block
-out of one machine, put `SHARED_BTILE_CELLS ENABLED=0` in its overlay.
+have the block; the ZX 48K and the CPC 464 ignore it. But a file of an overlay takes
+the place of the common one with the same name: if the overlay of a machine has its
+own `Game.gdata`, a line in the common `Game.gdata` is not for that machine, and the
+build does not say so. `games/default_jsp` is like that on the CPC. In such a game put
+the line in both files.
+
+The best size is often not the same, as the block takes memory from the datasets on
+the CPC, and from the program on the ZX. For another size on one machine, put a line
+in its overlay, with `ENABLED=1` too, as the last line that the build reads is the one
+that counts, whole. To take the block out of one machine, put
+`SHARED_BTILE_CELLS ENABLED=0` in its overlay. The build reads the patches after the
+`GAME_CONFIG`, so a patch of the overlay wins over a line in the common `GAME_CONFIG`.
+If the common line is in a patch too, give the two files the same name, and only that
+of the overlay is read; with other names they are read in the order of their names,
+and the common one can be the last.
 
 ### Choosing the size
 
@@ -303,7 +313,7 @@ by itself the bytes of a cell would not find those of the block.
 
 | Message | What to do |
 |---|---|
-| `the main binary ends at $<address>, <n> bytes into the shared BTile cells at $<base>: reduce the program size` | the program and the block do not fit together: lower `SIZE`, or make the program smaller |
+| `the main binary ends at $<address>, <n> bytes into the shared BTile cells at $<base>: reduce the program size, or lower the SIZE of SHARED_BTILE_CELLS (doc/SHARED-BTILE-CELLS.md)` | the program and the block do not fit together: lower `SIZE`, or make the program smaller |
 | `** ERROR: the shared BTile cells (<size> bytes) go through the dataset buffer, which has <n> bytes: lower the SIZE of SHARED_BTILE_CELLS (doc/SHARED-BTILE-CELLS.md)` | lower `SIZE` to those `<n>` bytes. With cell maps the message adds `, or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md)` |
 
 The first one is checked with the whole `SIZE`, also if the block turns out
@@ -632,7 +642,7 @@ others). The build counts the block in all of them:
 
 | Message | What to do |
 |---|---|
-| `** ERROR: dataset_<n>.bin (<size>b) > DATASET_MAXSIZE (<max>b): <n> bytes too many (the shared BTile cells take <size> of the buffer): ...` | the dataset does not fit in what is left of the buffer: lower `SIZE`, or move screens to another dataset |
+| `** ERROR: dataset_<n>.bin (<size>b) > DATASET_MAXSIZE (<max>b): <n> bytes too many (the shared BTile cells take <size> of the buffer: their SIZE can be lower): ...` | the dataset does not fit in what is left of the buffer, `<max>`, that is 0 if the block takes it all: lower `SIZE`, or move screens to another dataset |
 | `** ERROR: <file>, the boot stage and the packed program, ends at $<address>, past crt_org_code $8000, where it unpacks the program` | `GAME` with the block is too long: make the block, or the program, smaller. The file is `boot.bin` (disc) or `boot_nr.bin` (tape, and `MAIN` of a loading screen) |
 | `SINGLE_USE_BLOB: SUB '<name>' loaded at <range> overlaps the boot stage GAME at <range>` | raise its `LOAD_ADDRESS` |
 | `SINGLE_USE_BLOB: SUB '<name>' run at <range> overlaps the boot stage GAME at <range>` (`code` instead of `GAME` if it is swapped) | raise its `ORG_ADDRESS` |
