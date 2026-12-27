@@ -916,6 +916,14 @@ END_GAME_CONFIG
   the move that would show a waiting frame, that frame is never seen: the new
   sequence starts instead. Enemies that stand still are not affected.
 
+* `SCREEN_STORE`: (optional, #530) how the scenery of the screens is stored.
+  `BTILE` (the default): the BTILEs, and the list of the ones of each screen.
+  `CELLMAP` (`PLATFORM cpc6128` only): a packed grid of cells for each screen, and each
+  different cell of the game once, for a game with many screens and many different
+  cells that does not fit in the banks. The screens look the same, and nothing else
+  changes in the game's data. See [CELL-MAPS.md](CELL-MAPS.md). Any other value fails, and
+  `CELLMAP` on another platform too, naming the `.gdata` file and line.
+
 * `CPC_PALETTE`: (optional, `CPC_MODE 1` and `0`, their `_IMASK` and
   `1_MONO` only) the CPC firmware colours (0 to 26) of pens 0 to 3, 4 numbers
   separated by commas, e.g. `CPC_PALETTE 0,20,6,24`; in `CPC_MODE 0` (#431)

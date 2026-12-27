@@ -64,6 +64,7 @@ use RAGE::Datagen::Dependencies qw(
 );
 use RAGE::Datagen::Parser qw( read_input_data );
 use RAGE::Datagen::CpcColours qw( cpc_colours );
+use RAGE::Datagen::CellMaps qw( split_cell_map_btiles generate_cell_maps );
 use RAGE::CpcLoadingScreen qw( write_cpc_loading_screen );
 
 use Data::Dumper;
@@ -397,6 +398,7 @@ sub generate_game_data {
     generate_game_config( $ctx ) and print ".";
     generate_misc_data( $ctx ) and print ".";
     generate_game_events_rule_table( $ctx ) and print ".";
+    generate_cell_maps( $ctx ) and print ".";
 
     # tracker items
     generate_tracker_data( $ctx ) and print ".";
@@ -809,6 +811,10 @@ if ( $is_cpc_platform and not $has_screens ) {
     # run consistency checks
     print "Running consistency checks...\n";
     run_consistency_checks( $ctx );
+
+    # the cell maps (SCREEN_STORE CELLMAP) take BTILEs out of the screens, so
+    # out of the datasets
+    split_cell_map_btiles( $ctx ) if ( $ctx->{game_config}->{'screen_store'} // 'BTILE' ) eq 'CELLMAP';
 
     # process data dependencies
     print "Computing dataset dependencies...\n";

@@ -49,10 +49,10 @@ my $basic_loader_name = 'loader.bas';
 ##
 
 # parse command options
-our( $opt_i, $opt_o, $opt_b, $opt_s, $opt_l, $opt_c, $opt_p );
-getopts("i:o:s:l:c:p:");
+our( $opt_i, $opt_o, $opt_b, $opt_s, $opt_l, $opt_c, $opt_p, $opt_m );
+getopts("i:o:s:l:c:p:m:");
 ( defined( $opt_i ) and defined( $opt_o ) and defined( $opt_c ) ) or
-    die "usage: $0 -i <dataset_bin_dir> -c <codeset_bin_dir> -o <output_dir> -s <bank_switcher_binary> [-l <lowmem_output_dir>] [-p <platform>]\n";
+    die "usage: $0 -i <dataset_bin_dir> -c <codeset_bin_dir> -o <output_dir> -s <bank_switcher_binary> [-l <lowmem_output_dir>] [-p <platform>] [-m <cell_map_cell_bytes>]\n";
 
 # if $lowmem_output_dir is not specified, use same as $output_dir
 my ( $input_dir_ds, $input_dir_cs, $output_dir, $lowmem_output_dir ) = ( $opt_i, $opt_c, $opt_o, $opt_l || $opt_o );
@@ -309,6 +309,54 @@ foreach my $bank ( keys %$bank_layout ) {
     }
 }
 
+# -m <cell bytes> (#530, doc/CELL-MAPS.md): the cell maps, that datagen left in
+# <output_dir>/cell_maps: the packed table (cells.tab.zx0) and the string of
+# cells (cells.bin) fill what is left of the banks, the largest space first.
+# The string is cut anywhere: each piece starts with the last bytes of the one
+# before, one less than a cell, so every cell is whole in the piece where it
+# starts
+my ( $cell_map_table, @cell_map_pieces );
+if ( defined( $opt_m ) ) {
+    my ( $table, $cells ) = map {
+        open( my $in, '<:raw', "$output_dir/cell_maps/$_" ) or
+            die "** Error: could not open $output_dir/cell_maps/$_ for reading\n";
+        local $/;
+        <$in> // '';
+    } qw( cells.tab.zx0 cells.bin );
+    my %room;
+    foreach my $bank ( @sorted_banks ) {
+        $room{ $bank } = $max_bank_size;
+        $room{ $bank } -= $_->{'size'} foreach @{ $bank_layout->{ $bank }{'binaries'} };
+    }
+    my $start = 0;	# offset in the string of the next piece
+    my $done;
+    foreach my $bank ( sort { $room{ $b } <=> $room{ $a } || $a <=> $b } @sorted_banks ) {
+        my $data = '';
+        if ( not defined( $cell_map_table ) ) {
+            last if length( $table ) > $room{ $bank };
+            $cell_map_table = { bank => $bank, offset => $max_bank_size - $room{ $bank } };
+            $data = $table;
+        }
+        if ( $room{ $bank } - length( $data ) >= $opt_m ) {
+            my $piece = substr( $cells, $start, $room{ $bank } - length( $data ) );
+            push @cell_map_pieces, { bank => $bank, base => $max_bank_size - $room{ $bank } + length( $data ) - $start };
+            $data .= $piece;
+            $done = ( $start + length( $piece ) == length( $cells ) );
+            $start += length( $piece ) - ( $opt_m - 1 );
+            $cell_map_pieces[ -1 ]{'next'} = $done ? 0xffff : $start;
+        }
+        push @{ $bank_layout->{ $bank }{'binaries'} }, { name => "cells in bank $bank", size => length( $data ), type => 'cells', data => $data };
+        $bank_layout->{ $bank }{'size'} += length( $data );
+        last if $done;
+    }
+    if ( not $done ) {
+        my $free = 0;
+        $free += $_ foreach values %room;
+        die sprintf( "** Error: the cell maps (%d bytes of cells and %d of their table) do not fit in what is left of the banks (%d bytes)\n",
+            length( $cells ), length( $table ), $free );
+    }
+}
+
 ## all is ready, report
 
 print "Bank layout:\n";
@@ -332,6 +380,10 @@ foreach my $bank ( @sorted_banks ) {
             } @{ $bank_layout->{ $bank }{'datasets'} }
         );
     }
+    foreach my $bin ( grep { $_->{'type'} eq 'cells' } @{ $bank_layout->{ $bank }{'binaries'} } ) {
+        printf "CELLS(%db) - ", $bin->{'size'};
+        $total += $bin->{'size'};
+    }
     printf "TOTAL: %d bytes\n", $total;
 }
 
@@ -352,6 +404,10 @@ foreach my $bank ( @sorted_banks ) {
 
     print "  Writing " . sprintf( $bank_binaries_name_format, $bank ) . "...";
     foreach my $bin ( @{ $bank_layout->{ $bank }{'binaries'} } ) {
+        if ( defined( $bin->{'data'} ) ) {
+            print $bank_out $bin->{'data'};
+            next;
+        }
         my $in = "$bin->{'dir'}/$bin->{'name'}";
         open my $bin_in, "<", $in or
             die "\n** Error: could not open $in for reading\n";
@@ -390,6 +446,9 @@ foreach my $bank ( @sorted_banks ) {
         printf $bankcfg_h "dataset %d %s %s\n", $bank, $bank_layout->{ $bank }{'binary'},
             join( ' ', @$datasets );
     }
+    # report the bytes of the cell maps
+    printf $bankcfg_h "cells %d %s %d\n", $bank, $bank_layout->{ $bank }{'binary'}, $_->{'size'}
+        foreach grep { $_->{'type'} eq 'cells' } @{ $bank_layout->{ $bank }{'binaries'} };
 }
 close $bankcfg_h;
 print "OK\n";
@@ -435,6 +494,18 @@ foreach my $ds ( 0 .. scalar( @all_datasets ) - 1 ) {
                 $bank_comment,
                 $info->{'size'},
                 $info->{'offset'};
+}
+
+# the cell maps (engine/include/rage1/cell_map.h)
+if ( defined( $cell_map_table ) ) {
+    my $window = rage1_get_config()->{'banking'}{ $platform }{'swap_window'};
+    $window = hex( $window ) if $window =~ /^0x/i;
+    print $dsmap_h "\n;; the cell maps: struct cell_map_table_s, and a struct cell_map_piece_s for\n;; each piece of the string of cells\n"
+        . "public\t\t_cell_map_table\npublic\t\t_cell_map_pieces\n\n";
+    printf $dsmap_h "_cell_map_table:\n\t\tdb\t%d\n\t\tdw\t0x%04x\n\n_cell_map_pieces:\n",
+        $cell_map_table->{'bank'}, $window + $cell_map_table->{'offset'};
+    printf $dsmap_h "\t\tdb\t%d\t;; bank number\n\t\tdw\t0x%04x\t;; address of the offset 0\n\t\tdw\t0x%04x\t;; offset where the next one starts\n",
+        $_->{'bank'}, ( $window + $_->{'base'} ) & 0xffff, $_->{'next'} foreach @cell_map_pieces;
 }
 
 close $dsmap_h;

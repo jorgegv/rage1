@@ -18,6 +18,9 @@
 #   -shared-zx  the same block on the ZX 128, tools/mem-summary-<jsp|sp1>-128.sh:
 #           its row, below the sprite library's data, counted in TOTAL; none
 #           without a block
+#   -cellmaps  with the cell maps (#530): the row of their low memory, below
+#           JSP's tables, up to which the largest dataset is allowed, and
+#           their bytes in a bank
 #   -banks  each bank of the config: the banked code in bank 4, the codeset
 #           and datasets banktool put in each, USED the size of bank_<n>.bin,
 #           an empty bank all FREE
@@ -154,6 +157,20 @@ sub row { sprintf( '^  %-12s  \$%04x  \$%04x  %5d$', $_[0], $_[1], $_[2], $_[2] 
     my @rows = ( row( 'stack', 0x0040, 0x00FF ), row( 'sharedcells', 0x0100, 0x08EF ), row( 'free', 0x08F0, 0x08FF ),
                  row( 'databuf', 0x0900, 0x10CF ), row( 'free', 0x10D0, 0x30B2 ), row( 'jspdata', 0x30B3, 0x3FFF ) );
     like( $l, qr/${\ join( '\n', @rows ) }/m, 'T-mem-01-shared: the rows, in address order' ) or diag( $out );
+}
+
+{
+    my $dir = tree( stack_size => 192, sp => 0x0100 );
+    write_file( "$dir/build/generated/game_data.h", "#define CELL_MAP_CELL_SIZE      16\n#define CELL_MAP_LOW_SIZE       4000\n" );
+    my $cfg = "$dir/build/generated/bank_bins.cfg";
+    write_file( $cfg, slurp( $cfg ) . "cells 7 build/generated/bank_7.bin 1234\n" );
+    my ( $st, $out, $err ) = report( $dir );
+    is( $st, 0, 'T-mem-01-cellmaps: exits 0' ) or diag( $err );
+    my $l = section( $out, 'LOW MEMORY' );
+    my @rows = ( row( 'databuf', 0x0100, 0x08CF ), row( 'free', 0x08D0, 0x2112 ), row( 'cellmap', 0x2113, 0x30B2 ), row( 'jspdata', 0x30B3, 0x3FFF ) );
+    like( $l, qr/${\ join( '\n', @rows ) }/m, 'T-mem-01-cellmaps: the rows, in address order' ) or diag( $out );
+    like( $l, qr/max\. allowed: 8211 bytes$/m, 'T-mem-01-cellmaps: the largest dataset allowed is up to the cell maps' );
+    like( section( $out, 'BANK 7' ), qr/^  cells\s+1234$/m, 'T-mem-01-cellmaps: the cells in bank 7' );
 }
 
 foreach my $c ( [ 'jsp', 0xE840 ], [ 'sp1', 0xD1ED ] ) {

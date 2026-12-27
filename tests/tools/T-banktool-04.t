@@ -1,0 +1,86 @@
+#!/usr/bin/env perl
+# T-banktool-04: tools/banktool.pl -m, the cell maps of the CPC 6128 in what
+# the datasets and codesets leave free in the banks (#530, doc/CELL-MAPS.md)
+#
+#   -pieces  the table (cells.tab.zx0) and the string of cells (cells.bin) are
+#            in the banks at the addresses of _cell_map_table and
+#            _cell_map_pieces, in the largest space first; every cell of the
+#            string is whole in the piece that the engine takes it from (the
+#            first whose .next is over the offset); the bytes before them in
+#            each bank are those without -m; bank_bins.cfg has their bytes
+#   -one     a string that fits in one bank: one piece
+#   -exact   a string that takes all that is left, to the last byte
+#   -full    one byte more is an error that says what is needed
+
+use strict;
+use warnings;
+use FindBin;
+use lib "$FindBin::Bin/lib";
+use Test::More;
+use BankTest qw( $ROOT make_bank_tree run_tool slurp write_file );
+
+my $WINDOW = 0x4000;
+my %INPUTS = ( banked_code => 14000, codesets => { 0 => 4000 }, datasets => { 0 => 9000, 1 => 9500, 2 => 12000 } );
+# what is left: 2384 bytes in bank 4, and the rest in 5, 6 and 7
+my $FREE = 4 * 16384 - 14000 - 4000 - 9000 - 9500 - 12000;
+
+sub run {
+    my ( $size, $cells, $table ) = @_;
+    my $tree = make_bank_tree( %INPUTS );
+    my $dir = $tree->{'dir'};
+    if ( $size ) {
+        write_file( "$dir/out/cell_maps/cells.bin", BankTest::bytes( 7, $cells ) );
+        write_file( "$dir/out/cell_maps/cells.tab.zx0", BankTest::bytes( 8, $table ) );
+    }
+    my $res = run_tool( cwd => $dir, cmd => [ $^X, "$ROOT/tools/banktool.pl", qw( -p cpc-banked -i ds -c cs -o out ), $size ? ( '-m', $size ) : () ] );
+    $res->{'banks'}{ $_ } = -e "$dir/out/bank_$_.bin" ? slurp( "$dir/out/bank_$_.bin" ) : '' foreach 4 .. 7;
+    $res->{'tree'} = $tree;
+    return $res if $res->{'status'};
+    $res->{'cfg'} = slurp( "$dir/out/bank_bins.cfg" );
+    my ( $t, $p ) = slurp( "$dir/out/dataset_info.asm" ) =~ /^_cell_map_table:\n(.*?)^_cell_map_pieces:\n(.*)\z/ms;
+    my $numbers = sub { return map { /^0x/ ? hex( $_ ) : $_ } $_[0] =~ /^\s*d[bw]\s+(\w+)/mg };
+    $res->{'table'} = [ $numbers->( $t // '' ) ];
+    my @n = $numbers->( $p // '' );
+    push @{ $res->{'pieces'} }, [ splice( @n, 0, 3 ) ] while @n;
+    return $res;
+}
+
+my $plain = run();
+is( $plain->{'status'}, 0, 'without -m: exit 0' ) or diag( $plain->{'err'} );
+unlike( slurp( "$plain->{tree}{dir}/out/dataset_info.asm" ), qr/cell_map/, 'without -m: no cell maps in dataset_info.asm' );
+
+# the bytes at an address of the window with a bank paged
+sub in_bank { my ( $res, $bank, $address, $n ) = @_; return substr( $res->{'banks'}{ $bank }, $address - $WINDOW, $n ); }
+
+foreach my $case ( [ '-pieces, 16 bytes', 16, 16000, 700, 4 ], [ '-pieces, 8 bytes', 8, 16000, 700, 4 ], [ '-pieces, 32 bytes', 32, 9000, 500, 2 ],
+    [ '-one', 16, 5000, 700, 1 ], [ '-exact', 16, $FREE - 700 - 3 * 15, 700, 4 ] ) {
+    my ( $name, $size, $cells, $table, $pieces ) = @$case;
+    my $res = run( $size, $cells, $table );
+    is( $res->{'status'}, 0, "$name: exit 0" ) or diag( $res->{'err'} );
+    is( $res->{'err'}, '', "$name: nothing on stderr" );
+    is( in_bank( $res, @{ $res->{'table'} }, $table ), BankTest::bytes( 8, $table ), "$name: the table is at its address" );
+    is( scalar( @{ $res->{'pieces'} } ), $pieces, "$name: $pieces pieces" );
+    my $string = BankTest::bytes( 7, $cells );
+    my @bad = grep {
+        my $offset = $_;
+        my ( $piece ) = grep { $offset < $_->[ 2 ] } @{ $res->{'pieces'} };
+        not $piece or in_bank( $res, $piece->[ 0 ], ( $piece->[ 1 ] + $offset ) & 0xffff, $size ) ne substr( $string, $offset, $size );
+    } 0 .. $cells - $size;
+    is_deeply( [ @bad[ 0 .. ( $#bad > 3 ? 3 : $#bad ) ] ], [], "$name: every cell is whole in its piece" );
+    my %added;
+    foreach my $bank ( 4 .. 7 ) {
+        my $before = $plain->{'banks'}{ $bank };
+        is( substr( $res->{'banks'}{ $bank }, 0, length( $before ) ), $before, "$name: bank $bank starts as without -m" );
+        cmp_ok( length( $res->{'banks'}{ $bank } ), '<=', 16384, "$name: bank $bank is not over its size" );
+        my $n = length( $res->{'banks'}{ $bank } ) - length( $before );
+        $added{ $bank } = $n if $n;
+    }
+    is_deeply( { $res->{'cfg'} =~ m{^cells (\d) out/bank_\1\.bin (\d+)$}mg }, \%added, "$name: the bytes in bank_bins.cfg" );
+    is( $res->{'cfg'} =~ s/^cells .*\n//mgr, $plain->{'cfg'}, "$name: the other lines of bank_bins.cfg are the same" );
+}
+
+my $res = run( 16, $FREE - 700 - 3 * 15 + 1, 700 );
+isnt( $res->{'status'}, 0, '-full: it fails' );
+like( $res->{'err'}, qr/the cell maps \(\d+ bytes of cells and 700 of their table\) do not fit in what is left of the banks \($FREE bytes\)/, '-full: the message' );
+
+done_testing();

@@ -1,0 +1,259 @@
+////////////////////////////////////////////////////////////////////////////////
+//
+// RAGE1 - Retro Adventure Game Engine, release 1
+// (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+// 
+// This code is published under a GNU GPL license version 3 or later.  See
+// LICENSE file in the distribution for details.
+// 
+////////////////////////////////////////////////////////////////////////////////
+
+#include <stdint.h>
+#include <compress/zx0.h>
+
+#include "features.h"
+
+#include "rage1/cell_map.h"
+
+#ifdef BUILD_FEATURE_CELL_MAPS
+
+#include "rage1/btile.h"
+#include "rage1/dataset.h"
+#include "rage1/game_state.h"
+#include "rage1/gfx.h"
+#include "rage1/map.h"
+#include "rage1/memory.h"
+
+#include "game_data.h"
+
+// Low memory, from the tables of JSP down (doc/CELL-MAPS.md): the cells of the
+// screen, which JSP reads while it is shown; its grid, first the low bytes of
+// the numbers and then the high ones; and the table of the cells of the game.
+// Plain numbers, as the asm code uses them too
+#define CELL_MAP_CELLS		( JSP_CPC_DATA_START - CELL_MAP_MAX_CELLS * CELL_MAP_CELL_SIZE )
+#define CELL_MAP_GRID		( CELL_MAP_CELLS - 2 * CELL_MAP_GRID_CELLS )
+#define CELL_MAP_TABLE		( CELL_MAP_GRID - CELL_MAP_NUM_CELLS - 1 )
+
+// a byte of the table: the distance from the previous cell, two flags to draw
+// the cell from the stored one, and the mark of the cells of this screen
+#if CELL_MAP_CELL_SIZE == 32
+    #define CELL_MAP_DISTANCE	0x3f
+    #define CELL_MAP_MIRRORED	0x40
+#else
+    #define CELL_MAP_DISTANCE	0x1f
+    #define CELL_MAP_MIRRORED	0x60
+#endif
+
+// state of cell_map_load_cells(), used in its asm code
+static uint8_t cell_map_slot;		// number of the next cell in CELL_MAP_CELLS
+static uint8_t *cell_map_dest;		// and its address
+static struct cell_map_piece_s *cell_map_next_piece;
+static uint16_t cell_map_base;		// .base and .next of the piece in the window
+static uint16_t cell_map_limit;
+
+// Copies the cells of the grid to CELL_MAP_CELLS, and writes the number of each
+// one there over its byte of the table.  The cells are in the table in the
+// order of their addresses, so each bank is paged once.  The last bank stays
+// paged
+static void cell_map_load_cells( void ) __naked {
+    __asm
+    ;; mark the cells of the grid in the table
+    ld hl,CELL_MAP_GRID + 0		;; + 0: a value in brackets would be an address
+    ld de,CELL_MAP_GRID + CELL_MAP_GRID_CELLS
+    ld bc,CELL_MAP_GRID_CELLS
+cell_map_mark:
+    ld a,(de)
+    inc de
+    push hl
+    ld l,(hl)
+    ld h,a
+    or l
+    jr z,cell_map_no_cell
+    push bc
+    ld bc,CELL_MAP_TABLE - 1
+    add hl,bc
+    pop bc
+    set 7,(hl)
+cell_map_no_cell:
+    pop hl
+    inc hl
+    dec bc
+    ld a,b
+    or c
+    jr nz,cell_map_mark
+
+    ;; walk the table.  HL: its byte; DE: offset of the cell
+    ld (_cell_map_limit),bc		;; 0: the first cell needs the first piece
+    ld hl,CELL_MAP_TABLE + 0
+    ld de,-CELL_MAP_CELL_SIZE
+cell_map_walk:
+    ld a,(hl)
+    or a
+    ret z
+    ld c,a
+    and CELL_MAP_DISTANCE
+    add a,e
+    ld e,a
+    jr nc,cell_map_same_page
+    inc d
+cell_map_same_page:
+    bit 7,c
+    jp z,cell_map_skip
+
+    ld a,(_cell_map_slot)
+    ld (hl),a
+    inc a
+    ld (_cell_map_slot),a
+    push hl
+    push de
+    ;; page the piece that has the cell
+cell_map_check_piece:
+    ld hl,(_cell_map_limit)
+    scf
+    sbc hl,de
+    jr nc,cell_map_copy			;; offset < limit
+    push bc
+    push de
+    ld hl,(_cell_map_next_piece)
+    ld a,(hl)
+    inc hl
+    ld de,_cell_map_base
+    ldi
+    ldi
+    ld de,_cell_map_limit
+    ldi
+    ldi
+    ld (_cell_map_next_piece),hl
+    ld l,a
+    call _memory_switch_bank
+    pop de
+    pop bc
+    jr cell_map_check_piece
+
+cell_map_copy:
+    ld hl,(_cell_map_base)
+    add hl,de
+    ld de,(_cell_map_dest)
+    ld a,c
+    and CELL_MAP_MIRRORED
+    jr nz,cell_map_mirror
+    ld bc,CELL_MAP_CELL_SIZE
+    ldir
+    jr cell_map_copied
+
+    ;; a cell upside down or mirrored: C has the bits of the position to
+    ;; change (7: the line; 8: the column), and bit 7 for mirrored bytes
+cell_map_mirror:
+    ld bc,0x0007
+#if CELL_MAP_CELL_SIZE < 32
+    bit 6,a
+    jr nz,cell_map_upside_down
+    ld c,b
+cell_map_upside_down:
+    bit 5,a
+    jr z,cell_map_mirror_byte
+#if CELL_MAP_CELL_SIZE == 16
+    set 3,c
+#endif
+    set 7,c
+#endif
+cell_map_mirror_byte:
+    push hl
+    ld a,b
+    xor c
+    and CELL_MAP_CELL_SIZE - 1
+    add a,l
+    ld l,a
+    jr nc,cell_map_mirror_read
+    inc h
+cell_map_mirror_read:
+    ld a,(hl)
+#if CELL_MAP_CELL_SIZE < 32
+    bit 7,c
+    jr z,cell_map_mirror_store
+    ld h,1
+cell_map_mirror_bit:
+    rra
+    rl h
+    jr nc,cell_map_mirror_bit
+    ld a,h
+#if CELL_MAP_CELL_SIZE == 16
+    ;; mode 1: a byte has 4 pixels, a bit of each one in each half
+    rrca
+    rrca
+    rrca
+    rrca
+#endif
+cell_map_mirror_store:
+#endif
+    ld (de),a
+    inc de
+    pop hl
+    inc b
+    ld a,b
+    cp CELL_MAP_CELL_SIZE
+    jr nz,cell_map_mirror_byte
+
+cell_map_copied:
+    ld (_cell_map_dest),de
+    pop de
+    pop hl
+cell_map_skip:
+    inc hl
+    jp cell_map_walk
+    __endasm;
+}
+
+// Interrupts are on all the time, as in dataset_activate(): the interrupt and
+// this code are always there, and the music pages the bank back
+void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
+    static uint8_t r, c, nr, nc;	// static: faster in this loop
+    static uint8_t *rowp;
+    uint8_t previous_memory_bank, i;
+    uint8_t *p;
+    uint16_t cell;
+    struct dataset_info_s *d;
+
+    // the grids are after the packed dataset, the one of its first screen the
+    // last, each one with its size after it
+    d = &dataset_info[ screen_dataset_map[ screen_num ].dataset_num ];
+    previous_memory_bank = memory_switch_bank( d->bank_num );
+    p = (uint8_t *) ( DATASET_LOAD_BASE + d->offset + d->size );
+    i = screen_dataset_map[ screen_num ].dataset_local_screen_num;
+    do {
+        p -= 2;
+        p -= *(uint16_t *) p;
+    } while ( i-- );
+    dzx0_standard( p, (void *) CELL_MAP_GRID );
+
+    memory_switch_bank( cell_map_table.bank_num );
+    dzx0_standard( cell_map_table.address, (void *) CELL_MAP_TABLE );
+
+    cell_map_slot = 0;
+    cell_map_dest = (uint8_t *) CELL_MAP_CELLS;
+    cell_map_next_piece = cell_map_pieces;
+    cell_map_load_cells();
+    memory_switch_bank( previous_memory_bank );
+
+    p = (uint8_t *) CELL_MAP_GRID;
+    r = game_area.row;
+    nr = game_area.height;
+    do {
+        rowp = TILE_TYPE_ROW_PTR( r );
+        c = game_area.col;
+        nc = game_area.width;
+        do {
+            cell = p[ 0 ] | ( p[ CELL_MAP_GRID_CELLS ] << 8 );
+            ++p;
+            if ( cell ) {
+                // no attributes on the CPC: 0
+                gfx_tile_put( r, c, 0, (gfx_tile_id_t) ( CELL_MAP_CELLS + ( (uint8_t *) CELL_MAP_TABLE )[ cell - 1 ] * CELL_MAP_CELL_SIZE ) );
+                SET_TILE_TYPE_IN_ROW( rowp, c, TT_OBSTACLE );
+            }
+            ++c;
+        } while ( --nc );
+        ++r;
+    } while ( --nr );
+}
+
+#endif // BUILD_FEATURE_CELL_MAPS
