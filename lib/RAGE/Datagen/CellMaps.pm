@@ -1,0 +1,246 @@
+package RAGE::Datagen::CellMaps;
+
+################################################################################
+##
+## RAGE1 - Retro Adventure Game Engine, release 1
+## (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+##
+## This code is published under a GNU GPL license version 3 or later.  See
+## LICENSE file in the distribution for details.
+##
+################################################################################
+##
+## RAGE::Datagen::CellMaps — the cell maps of the CPC 6128 (#530, datagen.pl
+## -M, doc/CELL-MAPS.md): the plain obstacles of each screen as a grid of cell
+## numbers, and each different cell of the game stored once.
+##
+## Exported: split_cell_map_btiles (before the dataset dependencies: takes the
+## placements of the grids out of the screens) and generate_cell_maps (the
+## files in generated/cell_maps/, and their sizes in game_data.h).
+##
+################################################################################
+
+use strict;
+use warnings;
+use utf8;
+
+use File::Path qw( make_path );
+
+use RAGE::Datagen::BuildFeatures qw( add_build_feature );
+use RAGE::Datagen::FlowRules qw( find_existing_rule_index );
+
+use Exporter 'import';
+our @EXPORT_OK = qw( split_cell_map_btiles generate_cell_maps );
+
+# the bits of a byte of the table, over the distance from the previous cell
+use constant { CELL_HMIRROR => 0x20, CELL_VMIRROR => 0x40 };
+
+# takes out of each screen the BTILEs that go in its grid ($screen->{'cell_map'},
+# a row of cells after another, each one its bytes as a string, or undef for no
+# cell).  The ones that stay are numbered again, so the rules that name them
+# change too
+sub split_cell_map_btiles {
+    my $ctx = shift;
+    my $area = $ctx->{game_config}->{'game_area'};
+    my $backend = main::asset_backend( $ctx );
+    my $btile_action = qr/^((?:EN|DIS)ABLE_BTILE)\t(\d+)$/;
+
+    # the number of a BTILE in a rule of the game events is one for all the
+    # screens
+    foreach my $rule ( map { $ctx->{all_rules}[ $_ ] } @{ $ctx->{game_events_rule_table} } ) {
+        die "cell_maps: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE, and the BTILEs of each screen are numbered again\n"
+            if grep { $_ =~ $btile_action } @{ $rule->{'do'} };
+    }
+
+    my $grid_btiles = 0;
+    foreach my $screen ( @{ $ctx->{all_screens} } ) {
+        my %named;	# the numbers of the BTILEs in the rules of the screen
+        foreach my $rule ( map { $ctx->{all_rules}[ $_ ] } map { @$_ } values %{ $screen->{'rules'} } ) {
+            $named{ $_ }++ foreach map { $_ =~ $btile_action ? $2 : () } @{ $rule->{'do'} };
+        }
+
+        my ( @kept, @kept_boxes, %new_index );
+        my $grid = $screen->{'cell_map'} = [];
+        foreach my $i ( 0 .. $#{ $screen->{'btiles'} } ) {
+            my $pos = $screen->{'btiles'}[ $i ];
+            my $btile = $ctx->{all_btiles}[ $ctx->{btile_name_to_index}{ $pos->{'btile'} } ];
+            my ( $row, $col, $rows, $cols ) = ( $pos->{'row'}, $pos->{'col'}, $btile->{'rows'}, $btile->{'cols'} );
+
+            # the BTILEs that stay are drawn over the grid: one that is over
+            # another that stays, stays too
+            if ( $pos->{'type'} ne 'OBSTACLE' or "$pos->{'asset_state_index'}" ne 'ASSET_NO_STATE' or
+                $pos->{'is_animated'} or $named{ $i } or
+                grep { $row < $_->[2] and $row + $rows > $_->[0] and $col < $_->[3] and $col + $cols > $_->[1] } @kept_boxes ) {
+                $new_index{ $i } = scalar( @kept );
+                push @kept, $pos;
+                push @kept_boxes, [ $row, $col, $row + $rows, $col + $cols ];
+                next;
+            }
+
+            my $cells = $backend->btile_cell_bytes( $btile );
+            foreach my $r ( 0 .. $rows - 1 ) {
+                next if $row + $r < $area->{'top'} or $row + $r > $area->{'bottom'};
+                foreach my $c ( 0 .. $cols - 1 ) {
+                    next if $col + $c < $area->{'left'} or $col + $c > $area->{'right'};
+                    $grid->[ ( $row + $r - $area->{'top'} ) * ( $area->{'right'} - $area->{'left'} + 1 ) + $col + $c - $area->{'left'} ] =
+                        pack( 'C*', @{ $cells->[ $r * $cols + $c ] } );
+                }
+            }
+            $grid_btiles++;
+        }
+        $screen->{'btiles'} = \@kept;
+
+        # a rule may be in several screens, with other numbers in each one
+        foreach my $table ( values %{ $screen->{'rules'} } ) {
+            foreach my $index ( @$table ) {
+                my $rule = $ctx->{all_rules}[ $index ];
+                next if not grep { $_ =~ $btile_action } @{ $rule->{'do'} };
+                my $new_rule = { %$rule, do => [ map { $_ =~ $btile_action ? "$1\t$new_index{ $2 }" : $_ } @{ $rule->{'do'} } ] };
+                $index = find_existing_rule_index( $ctx, $new_rule ) // push( @{ $ctx->{all_rules} }, $new_rule ) - 1;
+            }
+        }
+    }
+    add_build_feature( $ctx, 'CELL_MAPS' ) if $grid_btiles;
+}
+
+# a cell upside down, and mirrored: the bytes of a cell are its columns, left
+# to right, 8 lines each.  A byte of mode 1 has 4 pixels, their two bits in its
+# two halves; one of the other modes with cells of 8 bytes, 8 pixels of a bit
+sub vmirror_cell {
+    return join( '', map { scalar( reverse( $_ ) ) } unpack( '(a8)*', $_[0] ) );
+}
+sub hmirror_cell {
+    my @columns = map { pack( 'b8' x 8, unpack( 'B8' x 8, $_ ) ) } unpack( '(a8)*', $_[0] );
+    @columns = map { pack( 'C*', map { ( $_ >> 4 ) | ( $_ & 0x0f ) << 4 } unpack( 'C*', $_ ) ) } @columns if @columns == 2;
+    return join( '', reverse( @columns ) );
+}
+
+# numbers the cells and lays them out: returns the bytes of the cells, the
+# bytes of the table and the number of each cell
+sub number_cells {
+    my ( $grids, $cell_size ) = @_;
+
+    # each cell is a base cell, the first by its bytes of the ones it gives
+    # upside down or mirrored, and how to draw it from that one
+    my ( %base, %variants );
+    my ( %screens, @cells );	# how many screens have each cell, and the cells, as they appear
+    foreach my $grid ( @$grids ) {
+        my %seen;
+        foreach my $cell ( grep { defined( $_ ) and not $seen{ $_ }++ } @$grid ) {
+            next if $screens{ $cell }++;
+            push @cells, $cell;
+            my %forms;
+            my $v = vmirror_cell( $cell );
+            # by the flags: the first form of a symmetric one is kept
+            my @forms = ( [ 0, $cell ], ( $cell_size <= 16 ? [ CELL_HMIRROR, hmirror_cell( $cell ) ] : () ),
+                [ CELL_VMIRROR, $v ], ( $cell_size <= 16 ? [ CELL_HMIRROR | CELL_VMIRROR, hmirror_cell( $v ) ] : () ) );
+            $forms{ $_->[1] } //= $_->[0] foreach @forms;
+            my ( $base ) = sort keys %forms;
+            $base{ $cell } = $base;
+            $variants{ $base }{ $forms{ $base } } = $cell;
+        }
+    }
+
+    # the numbers go in groups with the same high byte (number 0 is no cell):
+    # first the base cells whose cells are in the most screens, that pack best
+    my @bases = do { my %seen; grep { not $seen{ $_ }++ } map { $base{ $_ } } @cells };
+    my %uses;
+    $uses{ $base{ $_ } } += $screens{ $_ } foreach @cells;
+    my ( @first, %in_first );
+    my $count = 0;
+    foreach my $base ( sort { $uses{ $b } <=> $uses{ $a } || $a cmp $b } @bases ) {
+        my $n = scalar( keys %{ $variants{ $base } } );
+        next if $count + $n > 255;
+        $count += $n;
+        push @first, $base;
+        $in_first{ $base }++;
+    }
+    my @groups = ( \@first );
+    my $limit = 255;
+    foreach my $base ( grep { not $in_first{ $_ } } @bases ) {
+        my $n = scalar( keys %{ $variants{ $base } } );
+        if ( @groups == 1 or $count + $n > $limit ) {
+            push @groups, [];
+            $limit += 256;
+        }
+        $count += $n;
+        push @{ $groups[ -1 ] }, $base;
+    }
+
+    # the base cells of a group overlap, and its numbers follow the addresses
+    my ( $bytes, $table, %number ) = ( '', '' );
+    my $previous = -$cell_size;
+    foreach my $group ( grep { @$_ } @groups ) {
+        my ( $offsets, $arena ) = main::btile_deduplicate_arena_greedy(
+            [ map { $_ * $cell_size } 0 .. $#$group ], [ map { unpack( 'C*', $_ ) } @$group ], $cell_size );
+        foreach my $i ( sort { $offsets->[ $a ] <=> $offsets->[ $b ] } 0 .. $#$group ) {
+            my $variants = $variants{ $group->[ $i ] };
+            foreach my $flags ( sort { $a <=> $b } keys %$variants ) {
+                my $address = length( $bytes ) + $offsets->[ $i ];
+                $table .= chr( ( $address - $previous ) | $flags );
+                $previous = $address;
+                $number{ $variants->{ $flags } } = length( $table );
+            }
+        }
+        $bytes .= pack( 'C*', @$arena );
+    }
+    return ( $bytes, $table . chr( 0 ), \%number );
+}
+
+sub write_file {
+    my ( $file, $bytes ) = @_;
+    open( my $bin, '>:raw', $file ) or
+        die "Could not write to $file\n";
+    print $bin $bytes;
+    close $bin;
+}
+
+# writes the files of generated/cell_maps/: cells.bin, the bytes of the cells;
+# cells.tab, the table of cells; and grid_<dataset>_<screen in it>.bin, the
+# grid of each screen, first the low bytes of the numbers and then the high ones
+sub generate_cell_maps {
+    my $ctx = shift;
+    return if not $ctx->{conditional_build_features}{'CELL_MAPS'};
+
+    my $area = $ctx->{game_config}->{'game_area'};
+    my $grid_cells = ( $area->{'right'} - $area->{'left'} + 1 ) * ( $area->{'bottom'} - $area->{'top'} + 1 );
+    my $cell_size = main::asset_backend( $ctx )->bytes_per_cell();
+
+    # the screens by dataset, as they are in each one
+    my @screens;
+    foreach my $dataset ( sort { $a <=> $b } grep { $_ ne 'home' } keys %{ $ctx->{dataset_dependency} } ) {
+        my $screens = $ctx->{dataset_dependency}{ $dataset }{'screens'};
+        push @screens, map { [ $dataset, $_, $ctx->{all_screens}[ $screens->[ $_ ] ] ] } 0 .. $#$screens;
+    }
+    my ( $bytes, $table, $number ) = number_cells( [ map { $_->[2]{'cell_map'} } @screens ], $cell_size );
+    my $num_cells = length( $table ) - 1;
+
+    my $dir = "$ctx->{build_dir}/generated/cell_maps";
+    make_path( $dir );
+    write_file( "$dir/cells.bin", $bytes );
+    write_file( "$dir/cells.tab", $table );
+    my $max_cells = 0;
+    foreach my $s ( @screens ) {
+        my ( $dataset, $index, $screen ) = @$s;
+        my $grid = $screen->{'cell_map'};
+        my %seen;
+        my $n = grep { defined( $_ ) and not $seen{ $_ }++ } @$grid;
+        ( $n <= 256 ) or
+            die "Screen '$screen->{name}': the grid of its cell map has $n different cells, and the most is 256\n";
+        $max_cells = $n if $n > $max_cells;
+        my @numbers = map { defined( $grid->[ $_ ] ) ? $number->{ $grid->[ $_ ] } : 0 } 0 .. $grid_cells - 1;
+        write_file( "$dir/grid_${dataset}_$index.bin", pack( 'C*', ( map { $_ & 0xff } @numbers ), ( map { $_ >> 8 } @numbers ) ) );
+    }
+
+    # the sizes, for the loader and for Makefile-cpc-banked, that reads
+    # CELL_MAP_LOW_SIZE and CELL_MAP_CELL_SIZE
+    push @{ $ctx->{h_game_data_lines} }, "// Cell maps (doc/CELL-MAPS.md)\n", map { sprintf( "#define %-24s%d\n", @$_ ) }
+        [ CELL_MAP_CELL_SIZE => $cell_size ],
+        [ CELL_MAP_NUM_CELLS => $num_cells ],
+        [ CELL_MAP_MAX_CELLS => $max_cells ],
+        [ CELL_MAP_GRID_CELLS => $grid_cells ],
+        [ CELL_MAP_LOW_SIZE => $max_cells * $cell_size + 2 * $grid_cells + $num_cells + 1 ];
+    push @{ $ctx->{h_game_data_lines} }, "\n";
+}
+
+1;
