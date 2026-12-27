@@ -530,7 +530,9 @@ Bytes that the datasets, the grids and the cells take in the banks: less is bett
 | CPC 6128 | `BTILE` | `CELLMAP` | Difference |
 |---|---|---|---|
 | Cesare, 56 screens, `1_MONO` (`BTILE` with 2,047 bytes more in the block of shared cells) | 42,067 | 34,583 | -7,484 |
+| `mapgen`, 7 screens, `1` | 1,796 | 1,531 | -265 |
 | `default` and `default_jsp`, 3 screens, `1_IMASK` | 2,566 | 2,503 | -63 |
+| `monochrome`, 3 screens, `1_IMASK` | 2,413 | 2,488 | +75 |
 
 And the largest dataset, unpacked, that is what the buffer has to hold, on the ZX 128. The
 last column is what `CELLMAP` takes from the buffer:

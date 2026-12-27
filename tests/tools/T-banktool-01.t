@@ -81,5 +81,6 @@ dies_ok( 'dataset over 16384 bytes', qr/no dataset layout possible .*: the large
 
 dies_ok( 'datasets that fit only in pieces', qr/no dataset layout possible .*: the datasets have 63000 bytes packed and there are 65536 free, but no order of them fits in the pieces/,
     banked_code => 16384, datasets => { map { $_ => 9000 } 0 .. 6 } );
+dies_ok( 'no datasets', qr/no dataset layout possible .*: there are no datasets, as no screen has a DATASET$/, banked_code => 1000 );
 
 done_testing();

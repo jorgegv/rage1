@@ -283,6 +283,8 @@ if ( ( $total <= $free ) and ( $max_ds <= $max_free ) ) {
 # what to try when the banks are too small
 my $other_store = 'try SCREEN_STORE ' . ( defined( $opt_m ) ? 'BTILE' : 'CELLMAP' ) . ' (doc/SCREEN-STORE.md)';
 
+scalar( @indexes ) or
+    die "There is no dataset layout possible with the available memory banks: there are no datasets, as no screen has a DATASET\n";
 scalar( @dataset_indexes ) or
     die sprintf( "There is no dataset layout possible with the available memory banks: %s; %s\n",
         ( $max_ds > $ds_max_free ) ? sprintf( 'the largest dataset has %d bytes packed, %d more than the largest free space (%d)', $max_ds, $max_ds - $ds_max_free, $ds_max_free ) :
