@@ -1,27 +1,24 @@
 # Cell maps
 
-An option of the CPC 6128 and ZX Spectrum builds (#530): the scenery of each screen is stored as a
+How `SCREEN_STORE CELLMAP` works, for whoever works on the engine (#530). For the
+author of a game, that has to choose, there is [SCREEN-STORE.md](SCREEN-STORE.md).
+
+An option of all the platforms: the scenery of each screen is stored as a
 packed grid of cell numbers, and each different cell of the game is stored once.
 The BTILEs and the placements stay in the GDATA files as always, and the screens
 look the same: only what is stored changes. It is off by default, and without it
 every build is the same as before, byte for byte.
 
-## When to use it
+It is `SCREEN_STORE CELLMAP` in the `GAME_CONFIG` of the game, or of the overlay of one
+platform. `SCREEN_STORE BTILE`, the default, stores the BTILEs and their placements as
+always.
 
-It is for a game with many screens, drawn from many different cells, that does not
-fit in the banks. #530 has the figures of one: it pays with dense screens cut from a
-full drawing, not with screens made of a few objects that repeat, that are smaller as
-BTILEs.
-
-To turn it on, in the `GAME_CONFIG` of the game:
-
-```
-SCREEN_STORE	CELLMAP
-```
-
-`SCREEN_STORE BTILE`, the default, stores the BTILEs and their placements as always.
-`CELLMAP` is only for `PLATFORM cpc6128`, and an error on the others: a game that is also
-for another platform has it in the `GAME_CONFIG` of its `cpc6128/` overlay.
+There are two forms of it. In the banked builds, `cpc6128` and `zx128`, the cells are in
+the banks and those of one screen are copied to low memory: this is what "What is stored"
+and "Drawing a screen" explain, with the CPC's sizes, and "On the ZX Spectrum 128" has the
+differences. In the others, `zx48` and `cpc464`, all is in the program
+(`CELL_MAP_RESIDENT` in the code) and it is much simpler: see "On the ZX Spectrum 48" and
+"On the CPC 464".
 
 It does not need the block of [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), as it
 does that job for all the cells it stores. Both can be on, and then the block is
@@ -49,7 +46,7 @@ shared. A `BACKGROUND` is drawn first, as always, and shows where the grid has n
 cell. A game's own code that uses `btile_data.btiles_pos` of a screen finds there only
 the ones that stay.
 
-## What is stored, and where
+## What is stored, and where, with banks
 
 | What | Where | Packed |
 |---|---|---|
@@ -93,7 +90,7 @@ cells, 93 in a screen on average, 166 at most), in bytes:
 The last one is the one used. How much the mirrored cells save depends on the game:
 Cesare has many BTILEs with `PNG_HMIRROR` or `PNG_VMIRROR`.
 
-## Drawing a screen
+## Drawing a screen, with banks
 
 The sprite library keeps the address of the cell of each position, and reads it at
 each redraw, so the cells of the screen shown must be in memory that is always there.
@@ -175,6 +172,22 @@ with JSP, that has no heap. That memory is contended, as the dataset buffer alwa
 The sprite library's data are in bank 0 above `0xC000`, not paged during the walk, but
 nothing is drawn then.
 
+**The measured game.** Cesare for the ZX 128 with SP1, `MODE=MONO`, 56 screens, in bytes:
+
+| | `BTILE` | `CELLMAP` |
+|---|---|---|
+| Datasets, packed (with their grids) | 52,166 | 27,292 |
+| Cells and table | 0 | 7,787 |
+| Largest dataset, unpacked | 10,086 | 2,557 |
+| Low memory of the cells, the grid and the table | 0 | 3,963 |
+| Code | 12,010 | 12,557 |
+| Free in banks 1, 3, 4, 6 and 7 | 2,208 | 19,295 |
+| Free in low memory | 1,003 | 3,517 |
+
+The vector table is at `0x8C00` in the first one, as the largest dataset needs it, and at
+`0x8000` in the second. Entering a room takes, on average, 485 ms and 522 if its dataset
+is the one that was there (25 rooms), and 558 and 548 if not (31 rooms).
+
 **Loaders.** The cells are in the `bank_<n>.bin` files with the datasets, so the tape and
 the +3 loaders do not change.
 
@@ -189,21 +202,24 @@ and goes in the program too, with a table of the address of each one, and is unp
 buffer of the program: a byte for each cell of the game area, another one if the game has
 more than 255 cells, and another one with `MODE=FULL`.
 
-Data of the scenery, in bytes, before the buffer and the code (some 300 bytes):
+The build says what all this takes:
 
-| Game | Screens | As BTILEs | BTILEs that stay | Cells | Grids | Total | Buffer |
-|---|---|---|---|---|---|---|---|
-| `mapgen` | 7 | 3,511 | 235 | 272 | 398 | 905 | 1,260 |
-| `tutorial` | 4 | 1,891 | 318 | 320 | 280 | 918 | 1,200 |
-| `default` | 3 | 1,026 | 607 | 216 | 347 | 1,170 | 1,260 |
-| 6 screens of Cesare (dataset 1), MONO | 6 | 11,221 | 0 | 2,688 | 2,149 | 4,837 | 1,200 |
-| 4 screens of Cesare (dataset 5), MONO | 4 | 5,088 | 473 | 1,504 | 875 | 2,852 | 600 |
+```
+  cell maps: 272 bytes of cells and 376 of packed grids in the program, and 1260 to unpack one
+```
 
-So it is worth it with dense screens, and not with a few of the `default` kind.
+See "All the figures" in [SCREEN-STORE.md](SCREEN-STORE.md#all-the-figures): `mapgen` wins
+1,030 bytes and all the others lose, 544 to 1,714.
+
+The buffer, the unpacker of ZX0 and the code are about 1,700 bytes that do not depend on
+the number of screens, so a few screens of repeated objects lose and many full ones win. As
+an estimate, not built: the scenery of 6 screens of Cesare (its dataset 1) takes 11,221
+bytes, and 4,837 as cell maps, before those 1,700.
 
 ## On the CPC 464
 
-It is not made: `CELLMAP` is an error there. It would be the one of the ZX 48, with no attributes and
-bigger cells, that take from what it saves: in `CPC_MODE 1`, 2,312 bytes to 1,344 in
-`tutorial`, before a buffer of 600, and 1,530 to 1,582 in `default`; in cells of 8 bytes,
-`mapgen`, 3,511 to 853.
+The one of the ZX 48, without attributes: the cells have the size of the `CPC_MODE`, 8, 16
+or 32 bytes, and the buffer has one byte for each cell of the game area, or two if the
+game has more than 255 cells. With less to add (some 950 bytes) it wins in `mapgen` 1,743
+bytes and in `tutorial` 66, and loses 975 in `default`; the table is in
+[SCREEN-STORE.md](SCREEN-STORE.md#all-the-figures).
