@@ -58,7 +58,7 @@ static uint16_t cell_map_limit;
 static void cell_map_load_cells( void ) __naked {
     __asm
     ;; mark the cells of the grid in the table
-    ld hl,CELL_MAP_GRID
+    ld hl,CELL_MAP_GRID + 0		;; + 0: a value in brackets would be an address
     ld de,CELL_MAP_GRID + CELL_MAP_GRID_CELLS
     ld bc,CELL_MAP_GRID_CELLS
 cell_map_mark:
@@ -84,7 +84,7 @@ cell_map_no_cell:
 
     ;; walk the table.  HL: its byte; DE: offset of the cell
     ld (_cell_map_limit),bc		;; 0: the first cell needs the first piece
-    ld hl,CELL_MAP_TABLE
+    ld hl,CELL_MAP_TABLE + 0
     ld de,-CELL_MAP_CELL_SIZE
 cell_map_walk:
     ld a,(hl)
