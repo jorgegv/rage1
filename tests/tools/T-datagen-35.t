@@ -18,7 +18,8 @@
 #             after the numbers change, and the other rules do not change
 #   -groups   more than 255 cells: numbers of 2 bytes, the cells of the most
 #             screens below 256
-#   -seed     the same output for any Perl hash seed
+#   -seed     the same output for any Perl hash seed, also with new rules in
+#             several tables of a screen
 #   -low      CELL_MAP_LOW_SIZE is the low memory that the loader uses
 #   -none     a game without plain obstacles: the output without -M
 #   -big      a screen with more than 256 different cells is an error
@@ -280,6 +281,14 @@ my @many_screens = map { [ $_ == 1 ? 'Main' : "S$_", $_ - 1, "OBSTACLE NAME=M BT
 
     my $other = run_game( '-seed', 1, tiles => \%many, screens => \@many_screens, rules => '', seed => 12345 );
     is( gen_diff( $r->{gen}, $other->{gen} ), undef, '-seed: the same output with another hash seed' );
+}
+
+# -seed: Named has another number, so each of these is a new rule
+{
+    my $rules = join( '', map { rule( 'Main', "CHECK USER_FLAG_IS_SET $_->[ 1 ]", 'DO ENABLE_BTILE Named' ) =~ s/enter_screen/$_->[ 0 ]/r }
+        [ enter_screen => 1 ], [ exit_screen => 2 ], [ game_loop => 3 ] );
+    my ( $r, @others ) = map { run_game( '-seed', 1, rules => $rules, seed => $_ ) } 0 .. 4;
+    is( gen_diff( $r->{gen}, $_->{gen} ), undef, '-seed: the same output with new rules in three tables' ) foreach @others;
 }
 
 # -none

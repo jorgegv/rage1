@@ -90,9 +90,10 @@ sub split_cell_map_btiles {
         }
         $screen->{'btiles'} = \@kept;
 
-        # a rule may be in several screens, with other numbers in each one
-        foreach my $table ( values %{ $screen->{'rules'} } ) {
-            foreach my $index ( @$table ) {
+        # a rule may be in several screens, with other numbers in each one.  The
+        # tables are sorted, as the new rules are numbered as they come
+        foreach my $table ( sort keys %{ $screen->{'rules'} } ) {
+            foreach my $index ( @{ $screen->{'rules'}{ $table } } ) {
                 my $rule = $ctx->{all_rules}[ $index ];
                 next if not grep { $_ =~ $btile_action } @{ $rule->{'do'} };
                 my $new_rule = { %$rule, do => [ map { $_ =~ $btile_action ? "$1\t$new_index{ $2 }" : $_ } @{ $rule->{'do'} } ] };
