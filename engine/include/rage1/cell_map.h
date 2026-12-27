@@ -21,6 +21,12 @@
 
 #ifdef BUILD_FEATURE_CELL_MAPS
 
+#ifdef BUILD_FEATURE_PLATFORM_ZX48
+// made by datagen (generated/cell_maps.asm): the cells, one after another, and
+// the packed grid of each screen
+extern uint8_t cell_map_cells[];
+extern uint8_t *cell_map_grids[];
+#else
 // where the packed table of cells is, and the pieces of the string of cells,
 // in their order: made by tools/banktool.pl (dataset_info.asm)
 struct cell_map_table_s {
@@ -34,6 +40,7 @@ struct cell_map_piece_s {
 };
 extern struct cell_map_table_s cell_map_table;
 extern struct cell_map_piece_s cell_map_pieces[];
+#endif
 
 // draws the grid of a screen, whose dataset is the active one
 void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall;

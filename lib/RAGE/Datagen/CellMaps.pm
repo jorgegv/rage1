@@ -214,12 +214,61 @@ sub number_cells {
     return ( $bytes, $table . chr( 0 ), \%number );
 }
 
+# the attributes of a grid: the one before where there is no cell, that packs best
+sub attr_plane {
+    my ( $screen, $grid_cells ) = @_;
+    my $previous = ( grep { defined( $_ ) } @{ $screen->{'cell_map_attrs'} } )[ 0 ] // 0;
+    return map { $previous = $screen->{'cell_map_attrs'}[ $_ ] // $previous } 0 .. $grid_cells - 1;
+}
+
 sub write_file {
     my ( $file, $bytes ) = @_;
     open( my $bin, '>:raw', $file ) or
         die "Could not write to $file\n";
     print $bin $bytes;
     close $bin;
+}
+
+# the ZX 48, that has no banks: the cells and the packed grids are in the
+# program (generated/cell_maps.asm), and the cells are used there, so they are not
+# overlapped nor mirrored: cell N is at 8 * ( N - 1 ).  The files of
+# generated/cell_maps/ are cells.bin and grid_<screen>.bin, that Makefile-zx48 packs
+sub generate_cell_maps_resident {
+    my ( $ctx, $grid_cells, $cell_size ) = @_;
+    my @grids = map { $_->{'cell_map'} } @{ $ctx->{all_screens} };
+
+    # the cells of the most screens first, as their high byte is 0
+    my ( %screens, @cells );
+    foreach my $grid ( @grids ) {
+        my %seen;
+        push @cells, grep { not $screens{ $_ }++ } grep { defined( $_ ) and not $seen{ $_ }++ } @$grid;
+    }
+    my %order = map { $cells[ $_ ] => $_ } 0 .. $#cells;
+    my @rest = sort { $screens{ $b } <=> $screens{ $a } || $order{ $a } <=> $order{ $b } } @cells;
+    my @first = splice( @rest, 0, 255 );
+    @cells = map { sort { $order{ $a } <=> $order{ $b } } @$_ } \@first, \@rest;
+    my %number = map { $cells[ $_ ] => $_ + 1 } 0 .. $#cells;
+
+    my $dir = "$ctx->{build_dir}/generated/cell_maps";
+    make_path( $dir );
+    write_file( "$dir/cells.bin", join( '', @cells ) );
+    foreach my $i ( 0 .. $#grids ) {
+        my @numbers = map { defined( $grids[ $i ][ $_ ] ) ? $number{ $grids[ $i ][ $_ ] } : 0 } 0 .. $grid_cells - 1;
+        write_file( "$dir/grid_$i.bin", pack( 'C*', ( map { $_ & 0xff } @numbers ),
+            ( @cells > 255 ? map { $_ >> 8 } @numbers : () ),
+            ( has_attrs( $ctx ) ? attr_plane( $ctx->{all_screens}[ $i ], $grid_cells ) : () ) ) );
+    }
+    write_file( "$ctx->{build_dir}/generated/cell_maps.asm", join( '',
+        "section rodata_compiler\n", map { "$_\n" }
+        'PUBLIC _cell_map_cells', '_cell_map_cells:', "\tBINARY \"cell_maps/cells.bin\"",
+        'PUBLIC _cell_map_grids', '_cell_map_grids:', ( map { "\tdefw grid_$_" } 0 .. $#grids ),
+        map { ( "grid_$_:", "\tBINARY \"cell_maps/grid_$_.zx0\"" ) } 0 .. $#grids ) );
+
+    push @{ $ctx->{h_game_data_lines} }, "// Cell maps (doc/CELL-MAPS.md)\n", map { sprintf( "#define %-24s%d\n", @$_ ) }
+        [ CELL_MAP_CELL_SIZE => $cell_size ],
+        [ CELL_MAP_NUM_CELLS => scalar( @cells ) ],
+        [ CELL_MAP_GRID_CELLS => $grid_cells ];
+    push @{ $ctx->{h_game_data_lines} }, "\n";
 }
 
 # writes the files of generated/cell_maps/: cells.bin, the bytes of the cells;
@@ -233,6 +282,7 @@ sub generate_cell_maps {
     my $area = $ctx->{game_config}->{'game_area'};
     my $grid_cells = ( $area->{'right'} - $area->{'left'} + 1 ) * ( $area->{'bottom'} - $area->{'top'} + 1 );
     my $cell_size = main::asset_backend( $ctx )->bytes_per_cell();
+    return generate_cell_maps_resident( $ctx, $grid_cells, $cell_size ) if is_build_feature_enabled( $ctx, 'PLATFORM_ZX48' );
 
     # the screens by dataset, as they are in each one
     my @screens;
@@ -258,12 +308,7 @@ sub generate_cell_maps {
             die "Screen '$screen->{name}': the grid of its cell map has $n different cells, and the most is 256\n";
         $max_cells = $n if $n > $max_cells;
         my @numbers = map { defined( $grid->[ $_ ] ) ? $number->{ $grid->[ $_ ] } : 0 } 0 .. $grid_cells - 1;
-        my @attrs;
-        if ( $attrs ) {
-            # the one before where there is no cell: it packs best
-            my $previous = ( grep { defined( $_ ) } @{ $screen->{'cell_map_attrs'} } )[ 0 ] // 0;
-            @attrs = map { $previous = $screen->{'cell_map_attrs'}[ $_ ] // $previous } 0 .. $grid_cells - 1;
-        }
+        my @attrs = $attrs ? attr_plane( $screen, $grid_cells ) : ();
         write_file( "$dir/grid_${dataset}_$index.bin", pack( 'C*', ( map { $_ & 0xff } @numbers ), ( map { $_ >> 8 } @numbers ), @attrs ) );
     }
 

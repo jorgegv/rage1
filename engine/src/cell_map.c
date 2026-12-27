@@ -26,6 +26,31 @@
 
 #include "game_data.h"
 
+#ifdef BUILD_FEATURE_PLATFORM_ZX48
+
+// Without banks the cells are in the program, one after another, and the
+// sprite library reads them there.  The grid is unpacked here: the low bytes
+// of the numbers, the high ones if there are more than 255 cells, and the
+// attributes with COLOR MODE=FULL
+#if CELL_MAP_NUM_CELLS > 255
+    #define CELL_MAP_NUMBER_PLANES	2
+#else
+    #define CELL_MAP_NUMBER_PLANES	1
+#endif
+#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+    #define CELL_MAP_PLANES	( CELL_MAP_NUMBER_PLANES + 1 )
+    #define CELL_MAP_ATTR( p )	( (p)[ CELL_MAP_NUMBER_PLANES * CELL_MAP_GRID_CELLS - 1 ] )
+#else
+    #define CELL_MAP_PLANES	CELL_MAP_NUMBER_PLANES
+    #define CELL_MAP_ATTR( p )	game_state.default_mono_attr
+#endif
+static uint8_t cell_map_grid[ CELL_MAP_PLANES * CELL_MAP_GRID_CELLS ];
+
+#define CELL_MAP_GRID		cell_map_grid
+#define CELL_MAP_TILE( cell )	( cell_map_cells + ( (cell) - 1 ) * CELL_MAP_CELL_SIZE )
+
+#else
+
 // Low memory, from CELL_MAP_TOP down (doc/CELL-MAPS.md): the cells of the
 // screen, which the sprite library reads while it is shown; its grid, first the
 // low bytes of the numbers, then the high ones, and then the attributes, on the
@@ -50,6 +75,8 @@
 #define CELL_MAP_CELLS		( CELL_MAP_TOP - CELL_MAP_MAX_CELLS * CELL_MAP_CELL_SIZE )
 #define CELL_MAP_GRID		( CELL_MAP_CELLS - CELL_MAP_PLANES * CELL_MAP_GRID_CELLS )
 #define CELL_MAP_TABLE		( CELL_MAP_GRID - CELL_MAP_NUM_CELLS - 1 )
+#define CELL_MAP_NUMBER_PLANES	2
+#define CELL_MAP_TILE( cell )	( CELL_MAP_CELLS + ( (uint8_t *) CELL_MAP_TABLE )[ (cell) - 1 ] * CELL_MAP_CELL_SIZE )
 
 // a byte of the table: the distance from the previous cell, two flags to draw
 // the cell from the stored one, and the mark of the cells of this screen
@@ -221,14 +248,22 @@ cell_map_skip:
     __endasm;
 }
 
+#endif // BUILD_FEATURE_PLATFORM_ZX48
+
 // Interrupts are on all the time, as in dataset_activate(): the interrupt and
 // this code are always there, and the music pages the bank back
 void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
     static uint8_t r, c, nr, nc;	// static: faster in this loop
     static uint8_t *rowp;
+#ifndef BUILD_FEATURE_PLATFORM_ZX48
     uint8_t previous_memory_bank, i;
+#endif
     uint8_t *p;
     uint16_t cell;
+#ifdef BUILD_FEATURE_PLATFORM_ZX48
+
+    dzx0_standard( cell_map_grids[ screen_num ], CELL_MAP_GRID );
+#else
     struct dataset_info_s *d;
 
     // the grids are after the packed dataset, the one of its first screen the
@@ -251,6 +286,7 @@ void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
     cell_map_next_piece = cell_map_pieces;
     cell_map_load_cells();
     memory_switch_bank( previous_memory_bank );
+#endif
 
     p = (uint8_t *) CELL_MAP_GRID;
     r = game_area.row;
@@ -260,10 +296,14 @@ void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
         c = game_area.col;
         nc = game_area.width;
         do {
+#if CELL_MAP_NUMBER_PLANES == 2
             cell = p[ 0 ] | ( p[ CELL_MAP_GRID_CELLS ] << 8 );
+#else
+            cell = p[ 0 ];
+#endif
             ++p;
             if ( cell ) {
-                gfx_tile_put( r, c, CELL_MAP_ATTR( p ), (gfx_tile_id_t) ( CELL_MAP_CELLS + ( (uint8_t *) CELL_MAP_TABLE )[ cell - 1 ] * CELL_MAP_CELL_SIZE ) );
+                gfx_tile_put( r, c, CELL_MAP_ATTR( p ), (gfx_tile_id_t) CELL_MAP_TILE( cell ) );
                 SET_TILE_TYPE_IN_ROW( rowp, c, TT_OBSTACLE );
             }
             ++c;
