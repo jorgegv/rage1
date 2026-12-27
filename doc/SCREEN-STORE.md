@@ -7,7 +7,7 @@ measure them with your own game, what to do when a build does not fit, and how t
 screens so that they pack better.
 
 - [In short](#in-short)
-- [The two ways](#the-two-ways)
+- [The two ways](#the-two-ways), and [in pictures](#in-pictures)
 - [Changing from one to the other](#changing-from-one-to-the-other)
 - [Which one for my game](#which-one-for-my-game)
 - [What is different in each machine](#what-is-different-in-each-machine)
@@ -76,6 +76,217 @@ BTILE too, so that the picture is the same.
 
 **The map is drawn the same for both.** The BTILEs, the PNG files, MAPGEN, the screens and
 the rules do not change, so you can go from one to the other at any time.
+
+### In pictures
+
+The colours are the same in all the diagrams:
+
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 340}}}%%
+flowchart LR
+    a["What you write"]:::src
+    b["Stored in the banks<br/>or in the program"]:::store
+    c["In low memory,<br/>while the screen is shown"]:::ram
+    d["Work: only when<br/>the screen is entered"]:::work
+    e["The sprite library<br/>and the picture"]:::out
+    a ~~~ b ~~~ c ~~~ d ~~~ e
+    classDef src fill:#fff3bf,stroke:#b08900,color:#000
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#000
+    classDef ram fill:#d3f9d8,stroke:#2b8a3e,color:#000
+    classDef work fill:#ffffff,stroke:#868e96,color:#000,stroke-dasharray:4 3
+    classDef out fill:#ffd8a8,stroke:#d9480f,color:#000
+```
+
+**What the build does with what you write.** Both ways start from the same files:
+
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 340}}}%%
+flowchart LR
+    png["PNG files"]:::src
+    bt["BTILEs<br/>(BEGIN_BTILE, tiledefs)"]:::src
+    scr["Screens<br/>(OBSTACLE, DECORATION...)"]:::src
+    dg{{"datagen"}}:::work
+    png --> bt --> dg
+    scr --> dg
+
+    subgraph B["SCREEN_STORE BTILE"]
+        b1["Placements<br/>type, row, column, BTILE"]:::store
+        b2["Table of BTILEs<br/>rows, columns"]:::store
+        b3["Arrays of pointers<br/>one for each BTILE"]:::store
+        b4["Cells<br/>once in each dataset"]:::store
+        b1 -.-> b2 -.-> b3 -.-> b4
+    end
+    subgraph C["SCREEN_STORE CELLMAP"]
+        c1["Grids<br/>one for each screen:<br/>a cell number for each position"]:::store
+        c2["Cells<br/>once in the whole game"]:::store
+        c3["What is not plain scenery,<br/>stored as in BTILE"]:::store
+        c1 -.-> c2
+    end
+    dg --> B
+    dg --> C
+    classDef src fill:#fff3bf,stroke:#b08900,color:#000
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#000
+    classDef work fill:#ffffff,stroke:#868e96,color:#000,stroke-dasharray:4 3
+```
+
+The dotted arrows mean "leads to". With `BTILE`, a placement leads to its cells in three
+jumps. With `CELLMAP` each position of the screen has directly the number of its cell.
+
+#### BTILE, on the ZX 128 and the CPC 6128
+
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 340}}}%%
+flowchart TB
+    subgraph BANK["Memory banks"]
+        ds["Dataset, packed with ZX0<br/>placements, table of BTILEs,<br/>arrays of pointers, cells"]:::store
+    end
+    un["Unpack the dataset<br/>(only if it is not the one that is there)"]:::work
+    subgraph BUF["Dataset buffer, in low memory"]
+        pl["Placements of the screen"]:::ram
+        tb["Table of BTILEs"]:::ram
+        ar["Arrays of pointers"]:::ram
+        ce["Cells"]:::ram
+        pl -. "BTILE number" .-> tb
+        tb -. "address of its array" .-> ar
+        ar -. "address of each cell" .-> ce
+    end
+    dr["For each placement, for each of its cells:<br/>give the pointer to the sprite library"]:::work
+    lib["Sprite library (SP1 or JSP)<br/>for each position of the screen,<br/>the address of its cell"]:::out
+    pic["The picture"]:::out
+
+    ds --> un --> BUF
+    pl --> dr
+    ar --> dr
+    dr --> lib
+    ce == "the bytes, each time that<br/>the position is drawn" ==> pic
+    lib --> pic
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#000
+    classDef ram fill:#d3f9d8,stroke:#2b8a3e,color:#000
+    classDef work fill:#ffffff,stroke:#868e96,color:#000,stroke-dasharray:4 3
+    classDef out fill:#ffd8a8,stroke:#d9480f,color:#000
+```
+
+The sprite library does not copy the cells: it keeps their addresses, and reads the bytes
+again each time that a sprite passes over them. So the cells of the screen must be in memory
+that is always there, and each one whole, with its bytes in a row. That is why the whole
+dataset is unpacked in low memory.
+
+#### CELLMAP, on the ZX 128 and the CPC 6128
+
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 340}}}%%
+flowchart TB
+    subgraph BANK["Memory banks"]
+        ds["Dataset, packed:<br/>only what is not plain scenery"]:::store
+        gr["Grid of each screen,<br/>packed"]:::store
+        ta["Table of cells, packed:<br/>where each one is, and if it is<br/>mirrored or upside down"]:::store
+        ce["Cells of the whole game,<br/>not packed"]:::store
+    end
+
+    subgraph LOW["Low memory"]
+        buf["Dataset buffer, smaller:<br/>placements, BTILEs, their cells"]:::ram
+        gl["Grid of this screen:<br/>a cell number for each position"]:::ram
+        tl["Table: for each cell number,<br/>its place among those of the screen"]:::ram
+        cl["Cells of this screen,<br/>256 at most"]:::ram
+        gl -. "cell number" .-> tl
+        tl -. "place" .-> cl
+    end
+
+    c1["1. Unpack the dataset<br/>(if it is another one)"]:::work
+    c2["2. Unpack the grid<br/>and the table"]:::work
+    c3["3. Copy the cells that<br/>are in the grid, and turn<br/>the mirrored ones"]:::work
+    c4["4. For each position with a cell,<br/>give its address to the sprite library"]:::work
+    c5["5. Draw the BTILEs that are left<br/>on top, as in BTILE"]:::work
+    lib["Sprite library (SP1 or JSP)<br/>for each position of the screen,<br/>the address of its cell"]:::out
+    pic["The picture"]:::out
+
+    ds --> c1 --> buf
+    gr --> c2
+    ta --> c2
+    c2 --> gl
+    c2 --> tl
+    ce --> c3 --> cl
+    gl --> c4
+    buf --> c5
+    c4 --> c5 --> lib --> pic
+    cl == "the bytes, each time that<br/>the position is drawn" ==> pic
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#000
+    classDef ram fill:#d3f9d8,stroke:#2b8a3e,color:#000
+    classDef work fill:#ffffff,stroke:#868e96,color:#000,stroke-dasharray:4 3
+    classDef out fill:#ffd8a8,stroke:#d9480f,color:#000
+```
+
+Only the cells of the screen shown are in low memory, and not those of the whole dataset.
+The grid and the table are not needed once the screen is drawn.
+
+#### On the ZX 48 and the CPC 464
+
+There are no banks, and all is in the program all the time:
+
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 340}}}%%
+flowchart TB
+    subgraph C["SCREEN_STORE CELLMAP"]
+        direction TB
+        cg["Grid of each screen,<br/>packed"]:::store
+        cc["Cells, one after another"]:::store
+        cu["1. Unpack the grid"]:::work
+        cb["Grid of this screen"]:::ram
+        cw["2. For each position with a cell:<br/>first cell + (number - 1) x size<br/>is the address for the sprite library"]:::work
+        c3["3. Draw the BTILEs that are left<br/>on top, as in BTILE"]:::work
+        cl["Sprite library"]:::out
+        ci["The picture"]:::out
+        cg --> cu --> cb --> cw --> c3 --> cl --> ci
+        cb -. "cell number" .-> cc
+        cc == "the bytes" ==> ci
+    end
+    subgraph B["SCREEN_STORE BTILE"]
+        direction TB
+        bp["Placements, table of BTILEs,<br/>arrays of pointers"]:::store
+        bc["Cells"]:::store
+        bw["For each placement, for each of its cells:<br/>give the pointer to the sprite library"]:::work
+        bl["Sprite library"]:::out
+        bi["The picture"]:::out
+        bp -. "address of each cell" .-> bc
+        bp --> bw --> bl --> bi
+        bc == "the bytes" ==> bi
+    end
+    classDef store fill:#d0ebff,stroke:#1971c2,color:#000
+    classDef ram fill:#d3f9d8,stroke:#2b8a3e,color:#000
+    classDef work fill:#ffffff,stroke:#868e96,color:#000,stroke-dasharray:4 3
+    classDef out fill:#ffd8a8,stroke:#d9480f,color:#000
+```
+
+#### Following one cell
+
+The same position of the wall of the example, the top left corner of the second brick (row
+10, column 2), on a machine with banks. The addresses are made up:
+
+```mermaid
+%%{init: {'flowchart': {'wrappingWidth': 340}}}%%
+flowchart LR
+    subgraph C["SCREEN_STORE CELLMAP"]
+        direction LR
+        g["Grid, row 10, column 2<br/>cell number 1"]:::ram
+        n["Table, number 1<br/>place 0 of this screen"]:::ram
+        d["First cell of the screen<br/>+ 0 x 8 = 0x7600<br/>FF 80 80 80<br/>FF 08 08 08"]:::ram
+        g --> n --> d
+    end
+    subgraph B["SCREEN_STORE BTILE"]
+        direction LR
+        p["Placement<br/>row 10, column 2<br/>BTILE 7"]:::ram
+        t["BTILE 7<br/>2 rows, 2 columns<br/>array at 0x6A10"]:::ram
+        a["Array at 0x6A10<br/><b>0x7200</b>, 0x7208,<br/>0x7210, 0x7218"]:::ram
+        c["0x7200<br/>FF 80 80 80<br/>FF 08 08 08"]:::ram
+        p --> t --> a --> c
+    end
+    c --> s["The sprite library keeps<br/>the address of the cell<br/>for row 10, column 2"]:::out
+    d --> s
+    classDef ram fill:#d3f9d8,stroke:#2b8a3e,color:#000
+    classDef out fill:#ffd8a8,stroke:#d9480f,color:#000
+```
+
+From there on the two are the same, and so the game runs at the same speed with both.
 
 ## Changing from one to the other
 
