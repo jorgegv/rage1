@@ -470,6 +470,93 @@ that is where it is read: Jigsaw and the Greedy give it whole, and the Chain wou
 the cell maps ([SCREEN-STORE.md](SCREEN-STORE.md)) the cells of a screen are copied to low
 memory when it is entered, and there is a moment to make them.
 
+## Update: the pointers
+
+A BTILE has, for each one of its cells, a pointer to the place of that cell in the arena, 2
+bytes, a row at a time. The cells are stored once, but the pointers were not: each BTILE
+had its own array, and in a big game they take more than the cells. In Cesare for the ZX
+128 they were 24,468 bytes, and the cells 19,850.
+
+Two BTILEs cut from the same drawing have the same pointers in the same order, or a part of
+them. It is the problem of the cells again, some strings that have to be somewhere, whole,
+in the shortest one, and so the Greedy solves it too. This house has 8 cells, and these are
+other three BTILEs, of its lower half, of the ground next to it, and of the house again,
+with another name:
+
+```
+  House       Door        Ground     Home
+
+  A B C D     E F G H     G H I      A B C D
+  E F G H                            E F G H
+```
+
+```
+  one by one:  A B C D E F G H   E F G H   G H I   A B C D E F G H     23 pointers
+
+  shared:      A B C D E F G H I                                        9 pointers
+        House  A B C D E F G H
+        Home   A B C D E F G H
+        Door           E F G H
+        Ground             G H I
+```
+
+There is one difference with the cells: the arrays have different lengths, so one can be inside
+another. Those are left out first, as they need nothing more, and the Greedy joins the
+rest. The frames of an animated BTILE are arrays like the others.
+
+It is not the same as a BTILE that is a part of another one, as only what is followed in the
+array counts. The left half of the house is `A B E F`, and that is not in it.
+
+All the BTILEs of a dataset, and all those of the program, share one array, `btile_tiles`.
+In `build/generated/datasets/dataset_<n>.src/main.c`, or in `game_data.c`:
+
+```
+// Pointers to the cells of the BTILEs.  Each BTILE says below where its own are
+uint8_t *btile_tiles[ 9 ] = {
+	&all_dataset_btile_data[ 0 ],	// 0
+	&all_dataset_btile_data[ 8 ],	// 1
+	...
+};
+
+// Start of Big tile 'Door'
+
+// Frame 0: pointers 4 to 7 of btile_tiles
+```
+
+and the table of BTILEs points inside it:
+
+```
+struct btile_s all_btiles[ 4 ] = {
+	{ 2, 4, &btile_tiles[ 0 ] },	// House
+	{ 1, 4, &btile_tiles[ 4 ] },	// Door
+	{ 1, 3, &btile_tiles[ 6 ] },	// Ground
+	{ 2, 4, &btile_tiles[ 0 ] },	// Home
+};
+```
+
+The engine did not change, as it always read the pointers from the address in that table.
+Drawing takes the same time. The array can never be longer than the arrays one by one, so
+it is done in all the games and there is no option. A program that changed the pointers of
+a BTILE while the game runs would change them in the other BTILEs that share them; the engine
+never does.
+
+In Cesare for the ZX 128, in bytes:
+
+| | One by one | Shared |
+|---|---|---|
+| Pointers of the ten datasets | 24,468 | 21,892 |
+| The largest dataset, unpacked, that is what the buffer has to hold | 10,086 | 9,844 |
+| The ten datasets, packed with ZX0, in the banks | 52,166 | 51,496 |
+
+ZX0 already stored a part of what is repeated, so the banks win less than the buffer. On the
+ZX 48 and the CPC 464 nothing is packed, and the whole saving counts. The small games of
+RAGE1 have few BTILEs, and win between nothing and 10 bytes of pointers. With
+`SCREEN_STORE CELLMAP` most of the BTILEs are not stored, and there is little to share.
+
+It is `overlap_lists()` in `lib/RAGE/BTileUtils.pm`. The pointers of the block of shared cells
+([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md)) are addresses and not places in the arena, and are
+shared in the same way.
+
 ## What the build uses
 
 Nothing has to be chosen, and there is no option. The build packs with all the
@@ -496,10 +583,11 @@ These are the lines of Cesare for the CPC 6128, in 4 colours:
   packing of dataset_7: Jigsaw 1,474, Greedy 1,459 bytes: Greedy selected
   packing of dataset_8: Jigsaw 348, Greedy 348 bytes: Jigsaw selected
   packing of the game: Chain for the cell maps; Greedy for the BTILEs in the program, 2 datasets; Jigsaw for 6 datasets: 15,820 bytes
+  pointers of the BTILEs: 600 bytes without sharing them, 600 shared
 ```
 
-A line for each place, and the last one is for all the game; `make mem` repeats that
-one. The Chain needs some more code (64 bytes on the ZX, up to 88 in mode 0), that is in the
+A line for each place, and then two for all the game, that `make mem` repeats: the cells,
+and the [pointers](#update-the-pointers) of the BTILEs. The Chain needs some more code (64 bytes on the ZX, up to 88 in mode 0), that is in the
 program only if it is used, so it has to win by more than that; if it wins by less, the
 line says so.
 

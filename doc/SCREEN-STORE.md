@@ -41,7 +41,8 @@ rectangles of cells, with `OBSTACLE`, `DECORATION` and the like.
 
 **`BTILE`** stores what you wrote: each BTILE once, with its cells, and for each screen the
 list of what is placed and where. A BTILE takes 8 bytes for each different cell (16 or 32
-in some modes of the CPC), and 2 or 3 more for each of its cells, different or not. Each
+in some modes of the CPC), and 2 or 3 more for each of its cells, different or not (2 of
+them, the pointer, are not stored again if another BTILE has the same cells in a row). Each
 placement takes 6 bytes.
 
 **`CELLMAP`** stores the result: each different cell of the game once, with a number, and
@@ -320,11 +321,15 @@ the lines of Cesare for the CPC 6128, in 4 colours:
   packing of dataset_7: Jigsaw 1,474, Greedy 1,459 bytes: Greedy selected
   packing of dataset_8: Jigsaw 348, Greedy 348 bytes: Jigsaw selected
   packing of the game: Chain for the cell maps; Greedy for the BTILEs in the program, 2 datasets; Jigsaw for 6 datasets: 15,820 bytes
+  pointers of the BTILEs: 600 bytes without sharing them, 600 shared
 ```
 
 There is a line for the cell maps, one for what is left of BTILEs in each dataset and in
-the program, and a last one for all the game, that `make mem` repeats. The names are those
-of the algorithms:
+the program, and two last ones for all the game, that `make mem` repeats: the cells, and the
+pointers to them that the BTILEs have. BTILEs that have the same cells in the same order
+share their pointers ([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md#update-the-pointers)); here
+the few BTILEs that are left have none in common, and with `BTILE` the same game for the
+ZX 128 goes from 24,582 to 22,006. The names are those of the algorithms:
 
 - **Jigsaw** and the **Greedy** look for cells that end with the same bytes that another
   one starts with, and store those bytes once.
@@ -579,6 +584,12 @@ at the fullest screen first.
 Measured with the two builds of each game. The games are those of `games/`, all small, and
 Cesare, a game of 56 full screens. Nothing else changes in them, but the address of the
 interrupt table of Cesare for the ZX 128, which is lower with `CELLMAP`.
+
+They are from before the BTILEs shared their pointers
+([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md#update-the-pointers)), so now `BTILE` takes a
+little less. In Cesare for the ZX 128 the datasets take 51,496 bytes and not 52,166, and
+the largest one 9,844 and not 10,086. In the small games of the tables it is between
+nothing and 21 bytes.
 
 ### ZX 48 and CPC 464
 
