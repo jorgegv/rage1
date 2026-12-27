@@ -1,6 +1,10 @@
 # RAGE1 ChangeLog
 
-## Unreleased
+## 0.7.3 (2026-12-27)
+
+A game made with RAGE1 0.7.2 needs no change, except if it has the block of BTile
+cells shared by the datasets: its setting moves from `rage1-config.yml` to the
+`GAME_CONFIG` (the last point below).  JSP and the Docker images are the same.
 
 - The scenery of the screens can be stored as cell maps, with `SCREEN_STORE CELLMAP` in
   `GAME_CONFIG`, on every platform (#530): a packed grid of cell numbers for each screen, and
