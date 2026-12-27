@@ -266,7 +266,7 @@ layout_accepted( 'compressed SUB decompressed right after GAME', { name => 'a', 
 SKIP: {
     my %has = map { my $t = $_; $t => scalar( grep { -x "$_/$t" } split( /:/, $ENV{'PATH'} // '' ) ) } qw( z88dk-z80asm z88dk-zx0 z88dk-ticks z88dk-appmake );
     my @missing = grep { !$has{ $_ } } sort keys %has;
-    skip( "@missing not on PATH", 58 ) if @missing;
+    skip( "@missing not on PATH", 51 ) if @missing;
 
     # a program of 0x6000 bytes, up to 0xDFFF, over the firmware's stack
     my $dir = make_loader_tree( target => 48, main => 1, subs => [] );
