@@ -16,8 +16,9 @@ on execute @@opt:cell_map_draw@@ once do set cm_on = 1 end
 on execute @@memory_switch_bank@@ when cm_on do
     set cm_banks = cm_banks + 1
     if L != 0 and cm_banks > 2 then set cm_pieces = cm_pieces + 1 end
+    ; bank 0 again: the end
+    if L == 0 then set cm_on = 0 end
 end
-on execute @@check_flow_rules@@ do set cm_on = 0 end
 
 on execute @@check_flow_rules@@ when ev_iter >= 2 and cap_state == 0 and cap_count == 0 do
     press "y"
