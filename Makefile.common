@@ -418,6 +418,12 @@ endif
 $(CELL_MAPS_DIR)/%.zx0: $(CELL_MAPS_DIR)/%.bin
 	$(ZX0) -f $< $@ >/dev/null 2>&1
 
+# what they take in the program
+cell-maps-report:
+	if [ -n "$(CELL_MAPS_GRIDS)" ]; then \
+		echo "  cell maps: $$( stat -c%s $(CELL_MAPS_DIR)/cells.bin ) bytes of cells and $$( cat $(CELL_MAPS_GRIDS) | wc -c ) of packed grids in the program, and $$( stat -c%s $(CELL_MAPS_DIR)/grid_0.bin ) to unpack one"; \
+	fi
+
 # rule for inspecting generated asm code - run 'make myfile.c.asm' to
 # get the .c.asm assembler generated from C file, with C code as comments
 %.c.asm: %.c

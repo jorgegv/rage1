@@ -47,6 +47,7 @@ build:
 	$(MYMAKE) jsp-check
 	cp $(ENGINE_DIR)/loader-zx48/$(BAS_LOADER_SRC) $(BAS_LOADER)
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) main
+	$(MYMAKE) cell-maps-report
 	$(MYMAKE) zx-map-check
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) subs
 	$(MYMAKE) loader

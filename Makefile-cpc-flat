@@ -224,6 +224,7 @@ build:
 	$(MYMAKE) cdt
 	$(MYMAKE) sub-dsk
 	$(MYMAKE) loadscreen
+	$(MYMAKE) cell-maps-report
 	$(MYMAKE) section-check-cpc
 	echo "Build completed SUCCESSFULLY (cpc-flat)"
 
