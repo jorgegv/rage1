@@ -125,7 +125,7 @@ foreach my $case ( [ 'four pieces', [ map { 50 + $_ * 37 % 300 } 1 .. 77 ], 4 ],
 $exact[ -1 ]++;
 $res = run( 16, join( '', segments( @exact ) ), 700, '-C' );
 isnt( $res->{'status'}, 0, '-chain: one byte more: it fails' );
-like( $res->{'err'}, qr/do not fit in what is left of the banks/, '-chain: one byte more: the message' );
+like( $res->{'err'}, qr/do not fit in what is left of the banks \($FREE bytes\): up to @{[ $exact[ -1 ] + 2 ]} bytes too many; try SCREEN_STORE BTILE/, '-chain: one byte more: the message' );
 
 foreach my $m ( [ 'without -m' ], [ '-m 0', '-m', 0 ] ) {
     my ( $name, @opts ) = @$m;
