@@ -14,7 +14,8 @@
 #   -low415 the layout of #415: the stack (192 bytes) at 0x0040-0x00FF,
 #           below the buffer, whose largest allowed reaches JSP's tables
 #   -shared the block of BTile cells shared by the datasets (#516): its row,
-#           between the stack and the buffer, moved up to 0x0900
+#           between the stack and the buffer, moved up to 0x0900, both where
+#           build/generated/game_data.h says
 #   -shared-zx  the same block on the ZX 128, tools/mem-summary-<jsp|sp1>-128.sh:
 #           its row, below the sprite library's data, counted in TOTAL; none
 #           without a block
@@ -59,7 +60,6 @@ memory_map:
     crt_org_code:               0x8000
     stack_size:                 $o{stack_size}
     banked_dataset_base:        $o{ds_base}
-    shared_btile_cells_base:    0x0100
 EOF
     my %sym = ( __head => 0x8000, __CODE_head => 0x8100, __DATA_head => 0xC000, __BSS_head => 0xD000,
                 __BSS_END_tail => 0xE000, REGISTER_SP => $o{sp}, _jsp_btt => 0x30B3, _jsp_ftt => 0x3233,
@@ -72,6 +72,7 @@ EOF
     write_file( "$g/datasets/dataset_1.bin", "\0" x 2000 );
     write_file( "$g/datasets/dataset_1.zx0", "\0" x 900 );
     write_file( "$g/shared_btile_cells.bin", "\0" x $o{shared} ) if $o{shared};
+    write_file( "$g/game_data.h", "#define BUILD_SHARED_BTILE_CELLS_BASE     0x0100\n#define BUILD_DATASET_BASE_ADDRESS        0x0900\n" ) if $o{shared};
     write_file( "$g/codesets/codeset_0.bin", "\0" x 300 );
     write_file( "$dir/engine/banked_code/banked_code.bin", "\0" x 5000 );
     write_file( "$g/bank_4.bin", "\0" x 5000 );
@@ -153,7 +154,7 @@ sub row { sprintf( '^  %-12s  \$%04x  \$%04x  %5d$', $_[0], $_[1], $_[2], $_[2] 
 }
 
 {
-    my ( $st, $out, $err ) = report( tree( stack_size => 192, sp => 0x0100, ds_base => '0x0900', shared => 2032 ) );
+    my ( $st, $out, $err ) = report( tree( stack_size => 192, sp => 0x0100, shared => 2032 ) );
     is( $st, 0, 'T-mem-01-shared: exits 0' ) or diag( $err );
     my $l = section( $out, 'LOW MEMORY' );
     my @rows = ( row( 'stack', 0x0040, 0x00FF ), row( 'sharedcells', 0x0100, 0x08EF ), row( 'free', 0x08F0, 0x08FF ),
@@ -182,13 +183,13 @@ foreach my $c ( [ 'jsp', 0xE840 ], [ 'sp1', 0xD1ED ] ) {
         my $maps = $size eq 'cellmaps';
         my $dir = tree( stack_size => 192, sp => 0x8181, shared => $maps ? 0 : $size );
         symlink( "$ROOT/engine/include", "$dir/engine/include" ) or die "symlink: $!\n";
-        write_file( "$dir/etc/rage1-config.yml", "interrupts_128:\n  iv_table_addr: 0x8000\n  base_code_address: 0x8184\n"
-            . sprintf( "memory_map:\n  zx128:\n    shared_btile_cells_base: 0x%04X\n", $data - 512 ) );
+        write_file( "$dir/etc/rage1-config.yml", "interrupts_128:\n  iv_table_addr: 0x8000\n  base_code_address: 0x8184\n" );
         write_file( "$dir/main.map", slurp( "$dir/main.map" ) . join( '', map { "$_->[0] = \$$_->[1] ; addr\n" }
             [ __Start => '8184' ], [ __data_compiler_head => 'A000' ], [ __data_stdlib_tail => 'A100' ], [ __bss_compiler_head => 'A100' ],
             [ __bss_stdlib_tail => 'A200' ], [ __code_compiler_head => 'A200' ], [ __code_user_tail => 'B000' ],
             [ __smc_jump_vectors_head => 'B000' ], [ __smc_user_tail => 'B010' ] ) );
-        write_file( "$dir/build/generated/game_data.h", "#define BUILD_MAX_DATASET_SIZE 9000\n" . ( $maps ? "#define CELL_MAP_LOW_SIZE       2500\n" : '' ) );
+        write_file( "$dir/build/generated/game_data.h", "#define BUILD_MAX_DATASET_SIZE 9000\n"
+            . ( $size && !$maps ? sprintf( "#define BUILD_SHARED_BTILE_CELLS_BASE     0x%04X\n", $data - 512 ) : '' ) . ( $maps ? "#define CELL_MAP_LOW_SIZE       2500\n" : '' ) );
         write_file( "$dir/build/generated/bank_bins.cfg", slurp( "$dir/build/generated/bank_bins.cfg" ) . "cells 4 x 300\ncells 7 x 1234\n" ) if $maps;
         rename( "$dir/build/generated/datasets/dataset_$_.bin", "$dir/build/generated/datasets/dataset_$_.bin.save" ) for 0, 1;
         my ( $st, $out, $err ) = report( $dir, "$gfx-128" );

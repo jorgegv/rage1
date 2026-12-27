@@ -99,7 +99,7 @@ for my $c ( [ '128-sp1', 'sp1', 0xD1ED, 'SP1 data' ], [ '128-jsp', 'jsp', 0xE840
     ok( $st != 0 && $out =~ /^  ERROR: the main binary ends at \$[0-9A-F]{4}, 1 bytes into the shared BTile cells at $hex: reduce the program size$/m,
         "T-make-05-$name-cells-over: the program one byte into the block fails" ) or diag( $out );
     ( $st, $out ) = check( set_end( $map{ $name }, $base ), 128, $backend, $base, 513 );
-    ok( $st != 0 && $out =~ /^  ERROR: the shared BTile cells, 513 bytes at $hex, end 1 bytes into $what at $hdata: /m,
+    ok( $st != 0 && $out =~ /^  ERROR: the shared BTile cells, 513 bytes at $hex, end 1 bytes into $what at $hdata: the address of that data in lib\/RAGE\/Datagen\/Btiles\.pm is wrong$/m,
         "T-make-05-$name-cells-data: the block one byte into $what fails" ) or diag( $out );
 }
 

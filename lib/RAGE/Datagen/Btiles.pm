@@ -31,10 +31,11 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::Util qw( pixels_to_byte );
+use RAGE::Datagen::Util qw( pixels_to_byte optional_hex_decode );
+use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled get_gfx_backend );
 
 use Exporter 'import';
-our @EXPORT_OK = qw( validate_and_compile_btile generate_btiles );
+our @EXPORT_OK = qw( validate_and_compile_btile generate_btiles place_shared_btile_cells );
 
 sub validate_and_compile_btile {
     my $ctx = shift;
@@ -95,8 +96,42 @@ sub validate_and_compile_btile {
     }
 }
 
-# the block of BTile cells shared by the datasets (#516), on cpc-banked and
-# zx128 when its size is not 0 (datagen.pl -S): the cells that more than one dataset (not
+# the lowest address of the data of the sprite library on the ZX 128
+# (tools/check-zx-map.pl checks the block against the one in main.map)
+my %ZX128_SPRITE_DATA = ( jsp => 0xE840, sp1 => 0xD1ED );
+
+# SHARED_BTILE_CELLS ENABLED=1 (#516): where the block of BTile cells shared by the
+# datasets goes, if there are any.  On the ZX 128, just below the data of the
+# sprite library.  On cpc-banked, just above the stack (and not below 0x0100:
+# JSP takes a cell there as the number of a tile), and the dataset buffer goes
+# after it.  The Makefiles read the addresses in game_data.h
+# (generate_configuration_values)
+sub place_shared_btile_cells {
+    my $ctx = shift;
+    my $shared = $ctx->{game_config}->{'shared_btile_cells'};
+    return if not $shared or not $shared->{'enabled'};
+
+    my $is_cpc = is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' );
+    if ( $is_cpc ) {
+        my $stack_top = optional_hex_decode( $ctx->{cfg}->{'memory_map'}{'cpc-banked'}{'stack_top'} );
+        $ctx->{shared_btile_cells_base} = $stack_top > 0x0100 ? $stack_top : 0x0100;
+    } elsif ( is_build_feature_enabled( $ctx, 'PLATFORM_ZX128' ) ) {
+        $ctx->{shared_btile_cells_base} = $ZX128_SPRITE_DATA{ get_gfx_backend( $ctx ) } - $shared->{'size'};
+    } else {
+        return;
+    }
+    $ctx->{shared_btile_cells_size} = $shared->{'size'};
+
+    if ( not %{ shared_btile_cells( $ctx ) } ) {
+        $ctx->{shared_btile_cells_size} = 0;
+    } elsif ( $is_cpc ) {
+        my $end = $ctx->{shared_btile_cells_base} + $shared->{'size'};
+        $ctx->{dataset_base_address} = $end if $ctx->{dataset_base_address} < $end;
+    }
+}
+
+# the block of BTile cells shared by the datasets (#516), when it has a place
+# (place_shared_btile_cells): the cells that more than one dataset (not
 # home) uses, those of the most datasets first, until the block is full.  They
 # overlap in it as in an arena.  The boot stage (cpc-banked) or
 # init_datasets() (zx128) copies it to its address, where it stays, and the BTiles of the datasets point to it.  Returns the

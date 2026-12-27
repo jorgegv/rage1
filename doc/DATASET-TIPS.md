@@ -32,7 +32,8 @@ of screens possible.
   as it can), but be aware that you will not have as much screens.
 
 - The tiles that several DATASETs use can be stored only once, in a block of
-  RAM that is always there: see [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md).
+  RAM that is always there, with one line in the `GAME_CONFIG`,
+  `SHARED_BTILE_CELLS ENABLED=1 SIZE=2048`: see [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md).
 
 - All this is for `SCREEN_STORE BTILE`, the default. A game with many full screens
   can store each different cell of the game only once, with `SCREEN_STORE CELLMAP`,

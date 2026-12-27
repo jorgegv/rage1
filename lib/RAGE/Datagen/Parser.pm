@@ -38,7 +38,7 @@ use RAGE::Datagen::ColorTokens qw( resolve_color_tokens );
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
 use RAGE::Datagen::CpcColours qw( load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
-use RAGE::Datagen::Util qw( optional_hex_decode );
+use RAGE::Datagen::Util qw( optional_hex_decode integer_in_range );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
 use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
@@ -1173,6 +1173,30 @@ sub read_input_data {
                         die "SCREEN_STORE: $file, line $current_line: SCREEN_STORE must be BTILE or CELLMAP\n";
                     }
                     $ctx->{game_config}->{'screen_store'} = $store;
+                    next;
+                }
+                # SHARED_BTILE_CELLS (#516): ENABLED=1 stores once the cells
+                # that several datasets use, in a block of at most SIZE bytes
+                # (zx128 and cpc6128; place_shared_btile_cells, Btiles.pm).
+                # The dataset buffer, or the low RAM of the CPC, is less than
+                # 16384 bytes
+                if ( $line =~ /^SHARED_BTILE_CELLS\s+(\w.*)$/ ) {
+                    my $args = $1;
+                    my $shared = {
+                        size => 2048,
+                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
+                        split( /\s+/, $args )
+                    };
+                    foreach my $k ( sort keys %$shared ) {
+                        ( $k eq 'enabled' or $k eq 'size' ) or
+                            die sprintf( "SHARED_BTILE_CELLS: $file, line $current_line: unknown option %s\n", uc( $k ) );
+                    }
+                    ( $shared->{'enabled'} // '' ) =~ /^[01]$/ or
+                        die "SHARED_BTILE_CELLS: $file, line $current_line: ENABLED must be 0 or 1\n";
+                    $shared->{'size'} = optional_hex_decode( $shared->{'size'} // '' );
+                    ( $shared->{'size'} =~ /^\d+$/ and integer_in_range( $shared->{'size'}, 1, 16384 ) ) or
+                        die "SHARED_BTILE_CELLS: $file, line $current_line: SIZE must be a number of bytes from 1 to 16384\n";
+                    $ctx->{game_config}->{'shared_btile_cells'} = $shared;
                     next;
                 }
                 # CPC_SCREEN_POSITION (#347): the cell of the CPC screen

@@ -37,6 +37,10 @@ build stops if they do not match.  Follow also these guidelines:
   line, `SCREEN_STORE`, and both of them can be measured with `make mem`. See
   [SCREEN-STORE.md](SCREEN-STORE.md).
 
+- If the datasets have many tiles in common, another line,
+  `SHARED_BTILE_CELLS ENABLED=1 SIZE=2048`, stores them only once, in the free
+  memory above the program. See [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md).
+
 - When you have a big game and your memory banks are almost full, it's a bit
   of a trial and error process until you find the optimal layout of your
   game's assets.

@@ -569,7 +569,8 @@ that are CPC-only or work differently on the CPC:
   in the banks 5, 6 and 7. A codeset must not draw: its bank is paged in
   over the screen (see "CODESETs on the CPC 6128" in
   [CODESET-DESIGN.md](CODESET-DESIGN.md)). If the datasets do not fit in
-  the banks, the BTile cells that several of them use can be stored only once
+  the banks, the BTile cells that several of them use can be stored only once,
+  with the line `SHARED_BTILE_CELLS ENABLED=1 SIZE=2048`, also on the ZX 128
   ([SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md), #516).
 - If the screens do not fit, in the banks or in the program, they can be stored in
   another way with one line, `SCREEN_STORE CELLMAP`, on every platform (#530):

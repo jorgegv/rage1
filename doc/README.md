@@ -53,7 +53,8 @@ contribute to the engine!
   from disc and tape, compared with the ZX loader
 
 * [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md): on the CPC 6128 and the ZX 128K, how to
-  store once the BTile cells that several datasets use, to fit more screens
+  store once the BTile cells that several datasets use, to fit more screens, with one
+  line, `SHARED_BTILE_CELLS`
 
 * [CELL-MAPS.md](CELL-MAPS.md): how the scenery of the screens is stored as packed
   grids of cells with `SCREEN_STORE CELLMAP`, on each platform. For its use, see

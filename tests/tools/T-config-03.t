@@ -13,14 +13,19 @@
 #            'make mem' (tools/mem-summary-*.sh; the cpc6128 one is run in
 #            T-mem-01), also when 'config' and the reader run in one make
 #   -shared  the block of shared BTile cells of the CPC 6128 (#516) and of the
-#            ZX 128, turned on by a game: 'make data-cpc6128' and 'make data'
-#            write it, and the datasets point to it
+#            ZX 128, turned on by SHARED_BTILE_CELLS in the overlay of a game for that
+#            platform: 'make data-cpc6128' and 'make data' write it, the
+#            datasets point to it, and the Makefile has its address, its size
+#            and, on the CPC 6128, the dataset buffer after it.  With another
+#            stack_top the block is right above it; a banked_dataset_base above
+#            the block is kept
 #   -none    a game without the file leaves none, not even the one of the game
 #            configured before it, and the engine's values are read
 #   -error   unknown keys (top level and nested), a value of another kind, an
 #            empty value, not a number, banked_functions and a file with no
 #            keys: 'make config' fails, naming the key, and leaves no merged
-#            file
+#            file.  The keys of the shared BTile cells of 0.7.1 and 0.7.2: the
+#            message has the line to write in the GAME_CONFIG
 #   -int     the ZX 128K interrupt map must be consistent (the rules of B-09,
 #            tests/lib/buildcheck.pl): each wrong value stops 'make config',
 #            with the right one in the message; consistent maps pass, the one
@@ -129,40 +134,56 @@ config( undef );
 
 ######## -shared
 
-{
+# a game of games/ with SHARED_BTILE_CELLS in its overlay for the platform (undef: without
+# it) and a rage1-config.yml (undef: none), after 'make config' and the data
+# target; what: the start of the test names
+sub shared {
+    my ( $what, $from, $platform, $target, $shared, $yml ) = @_;
     my $game = tempdir( 'config03s-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    symlink( "$ROOT/games/cpc-banked-test/$_", "$game/$_" ) or die "symlink $_: $!\n" for qw( game_data game_src );
-    my $block = "$tmp/build/generated/shared_btile_cells.bin";
-    foreach my $on ( 0, 1 ) {
-        my $name = 'T-config-03-shared: ' . ( $on ? 'turned on by the game' : 'the engine\'s configuration' );
-        write_file( "$game/rage1-config.yml", "memory_map:\n  cpc-banked:\n    banked_dataset_base: 0x0900\n    shared_btile_cells_size: 2048\n" ) if $on;
-        foreach my $target ( [ 'config', "target_game=$game" ], [ 'data-cpc6128' ] ) {
-            my $r = run_make( @$target, 'PLATFORM=cpc6128' );
-            is( $r->{'status'}, 0, "$name: make $target->[0] exits 0" ) or diag( $r->{'err'} );
-        }
-        is( -s $block, $on ? 8 : undef, "$name: the block, the cell of BTile Live" );
-        like( slurp( "$tmp/build/generated/datasets/dataset_$_.src/main.c" ), $on ? qr/\(uint8_t \*\) 0x0100\b/ : qr/&all_dataset_btile_data\[ 0 \]/,
-            "$name: the pointer of dataset $_" ) for 0, 1;
+    symlink( "$ROOT/games/$from/$_", "$game/$_" ) or die "symlink $_: $!\n" for qw( game_data game_src );
+    write_file( "$game/$platform/game_data/patches/game_config/Shared.gdata", "PATCH_GAME_CONFIG\n\tSHARED_BTILE_CELLS\t$shared\nEND_GAME_CONFIG\n" ) if defined $shared;
+    write_file( "$game/rage1-config.yml", $yml ) if defined $yml;
+    foreach my $t ( [ 'config', "target_game=$game" ], [ $target ] ) {
+        my $r = run_make( @$t, "PLATFORM=$platform", $platform eq 'zx128' ? 'ZX_TARGET=128' : () );
+        is( $r->{'status'}, 0, "$what: make $t->[0] exits 0" ) or diag( $r->{'err'} );
     }
 }
+my $block = "$tmp/build/generated/shared_btile_cells.bin";
 
-{
-    my $game = tempdir( 'config03z-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    symlink( "$ROOT/games/default_jsp/$_", "$game/$_" ) or die "symlink $_: $!\n" for qw( game_data game_src );
-    my $block = "$tmp/build/generated/shared_btile_cells.bin";
-    foreach my $on ( 0, 1 ) {
-        my $name = 'T-config-03-shared, zx128: ' . ( $on ? 'turned on by the game' : 'the engine\'s configuration' );
-        write_file( "$game/rage1-config.yml", "memory_map:\n  zx128:\n    shared_btile_cells_base: 0xE440\n    shared_btile_cells_size: 64\n" ) if $on;
-        foreach my $target ( [ 'config', "target_game=$game" ], [ 'data' ] ) {
-            my $r = run_make( @$target, 'PLATFORM=zx128', 'ZX_TARGET=128' );
-            is( $r->{'status'}, 0, "$name: make $target->[0] exits 0" ) or diag( $r->{'err'} );
-        }
-        ok( $on ? -e $block && -s $block <= 64 : !-e $block, "$name: " . ( $on ? 'the block, of 64 bytes at most' : 'no block' ) );
-        my $c = slurp( "$tmp/build/generated/datasets/dataset_0.src/main.c" );
-        my @p = map { hex } $c =~ /\(uint8_t \*\) 0x([0-9a-f]{4})\b/g;
-        is( scalar( grep { $_ < 0xE440 or $_ > 0xE440 + 56 } @p ), 0, "$name: its pointers are to the block" );
-        is( !!@p, !!$on, "$name: dataset 0 " . ( $on ? 'has some' : 'has none' ) );
+foreach my $c (	# name, SHARED_BTILE_CELLS, rage1-config.yml, the address of the block, its size, that of the buffer
+    [ 'without it', undef, undef, '', '', '0x0100' ],
+    [ 'ENABLED=0', 'ENABLED=0 SIZE=2048', undef, '', '', '0x0100' ],
+    [ 'turned on', 'ENABLED=1 SIZE=2048', undef, '0x0100', 2048, '0x0900' ],
+    [ 'a higher stack_top', 'ENABLED=1', "memory_map:\n  cpc-banked:\n    stack_top: 0x0140\n    banked_dataset_base: 0x0140\n", '0x0140', 2048, '0x0940' ],
+    [ 'a stack_top below 0x0100', 'ENABLED=1 SIZE=16', "memory_map:\n  cpc-banked:\n    stack_top: 0x00F0\n    stack_size: 160\n", '0x0100', 16, '0x0110' ],
+    [ 'a buffer above the block', 'ENABLED=1 SIZE=2048', "memory_map:\n  cpc-banked:\n    banked_dataset_base: 0x1000\n", '0x0100', 2048, '0x1000' ],
+) {
+    my ( $case, $shared, $yml, $base, $size, $buffer ) = @$c;
+    my $name = "T-config-03-shared: $case";
+    shared( $name, 'cpc-banked-test', 'cpc6128', 'data-cpc6128', $shared, $yml );
+    is( -s $block, $base ? 8 : undef, "$name: the block, the cell of BTile Live" );
+    foreach my $d ( 0, 1 ) {
+        my $src = "$tmp/build/generated/datasets/dataset_$d.src";
+        like( slurp( "$src/main.c" ), $base ? qr/\(uint8_t \*\) \L$base\E\b/ : qr/&all_dataset_btile_data\[ 0 \]/, "$name: the pointer of dataset $d" );
+        like( slurp( "$src/dataset_data.asm" ), qr/^\s+org\t${\ hex( $buffer ) }$/m, "$name: dataset $d is for the buffer at $buffer" );
     }
+    is( make_var( 'Makefile-cpc-banked', 'SHARED_BTILE_CELLS_BASE' ), $base, "$name: the address of the block in the Makefile" );
+    is( make_var( 'Makefile-cpc-banked', 'SHARED_BTILE_CELLS_SIZE' ), $size, "$name: its size" );
+    is( make_var( 'Makefile-cpc-banked', 'MM_BANKED_DATASET_BASE' ), $buffer, "$name: the address of the dataset buffer" );
+}
+
+foreach my $c ( [ 'default_jsp', undef ], [ 'default_jsp', 0xE840 ], [ 'default', 0xD1ED ] ) {
+    my ( $from, $data ) = @$c;	# $data: the start of the data of the sprite library
+    my $name = "T-config-03-shared, zx128, $from: " . ( $data ? 'turned on' : 'without it' );
+    shared( $name, $from, 'zx128', 'data', $data ? 'ENABLED=1 SIZE=64' : undef );
+    ok( $data ? -e $block && -s $block <= 64 : !-e $block, "$name: " . ( $data ? 'the block, of 64 bytes at most' : 'no block' ) );
+    my $c = slurp( "$tmp/build/generated/datasets/dataset_0.src/main.c" );
+    my @p = map { hex } $c =~ /\(uint8_t \*\) 0x([0-9a-f]{4})\b/g;
+    is( scalar( grep { $_ < ( $data // 0 ) - 64 or $_ > ( $data // 0 ) - 8 } @p ), 0, "$name: its pointers are to the block" );
+    is( !!@p, !!$data, "$name: dataset 0 " . ( $data ? 'has some' : 'has none' ) );
+    is( make_var( 'Makefile-zx128', 'SHARED_BTILE_CELLS_BASE' ), $data ? sprintf( '0x%04X', $data - 64 ) : '',
+        "$name: the address of the block in the Makefile" . ( $data ? ', up to the data of the sprite library' : '' ) );
+    is( make_var( 'Makefile-zx128', 'SHARED_BTILE_CELLS_SIZE' ), $data ? 64 : '', "$name: its size" );
 }
 
 ######## -merge, the legacy spelling
@@ -198,6 +219,12 @@ foreach my $c (
     [ 'not a number in a list', "banking:\n  zx128:\n    dataset_valid_banks: [ 1, x ]\n", qr/'banking\.zx128\.dataset_valid_banks' must be a list of numbers/ ],
     [ 'banked_functions', "banked_functions:\n  - name: my_function\n", qr/'banked_functions' cannot be changed by a game/ ],
     [ 'a full copy of the engine\'s file', slurp( "$ROOT/etc/rage1-config.yml" ), qr/'banked_functions' cannot be changed by a game/ ],
+    [ 'the shared cells of 0.7.1', "memory_map:\n  cpc-banked:\n    banked_dataset_base: 0x0900\n    shared_btile_cells_size: 2048\n",
+        qr/^\*\* Error: [^\n]*'memory_map\.cpc-banked\.shared_btile_cells_size' is not in this file any more: take it out, and write in the GAME_CONFIG for cpc6128: SHARED_BTILE_CELLS ENABLED=1 SIZE=2048 \(doc\/SHARED-BTILE-CELLS\.md\)\nmake: / ],
+    [ 'the shared cells of 0.7.2, zx128', "memory_map:\n  zx128:\n    shared_btile_cells_base: 0xE440\n    shared_btile_cells_size: 0x400\n",
+        qr/^\*\* Error: [^\n]*'memory_map\.zx128\.shared_btile_cells_base' is not in this file any more: take it out, the build works out the address \([^\n]*\n\*\* Error: [^\n]* for zx128: SHARED_BTILE_CELLS ENABLED=1 SIZE=0x400 [^\n]*\nmake: / ],
+    [ 'the shared cells, off', "memory_map:\n  cpc-banked:\n    shared_btile_cells_size: 0\n",
+        qr/'memory_map\.cpc-banked\.shared_btile_cells_size' is not in this file any more: take it out, there is no block without SHARED_BTILE_CELLS in the GAME_CONFIG/ ],
     [ 'no keys', "# nothing\n", qr/no 'key: value' lines/ ],
 ) {
     my ( $name, $yml, $msg ) = @$c;

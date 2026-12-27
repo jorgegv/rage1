@@ -121,15 +121,6 @@ banking:
 ## other keys in this file.
 ##
 memory_map:
-  ## zx128: optional: the BTile cells that more than one dataset uses are
-  ## stored once, in a block of at most shared_btile_cells_size bytes at
-  ## shared_btile_cells_base; 0 bytes: no block.  It goes between the end of
-  ## the program and the data of the sprite library, which start at 0xE840 with
-  ## JSP and at 0xD1ED with SP1 (the build checks both): with JSP, the base is
-  ## 0xE840 less the size.  See doc/SHARED-BTILE-CELLS.md
-  zx128:
-    shared_btile_cells_base:    0xE040
-    shared_btile_cells_size:    0
   ## cpc-flat (cpc464, also 664 and 6128 without banking): map F3 of
   ## doc/MULTIPLATFORM-PLAN.md section 5.1 (#382): map F2 (#367, the default
   ## since then: F1 with the program from 0x0200 instead of 0x1200, 4 KB
@@ -226,18 +217,10 @@ memory_map:
     ## window) and decompressed to banked_dataset_base.  The buffer starts
     ## at 0x0100, not 0x0040: JSP's jsp_tile_put() takes a tile below 0x100
     ## as an index in its tile table, so no btile graphic in a dataset may
-    ## be below it (#412)
+    ## be below it (#412).  With SHARED_BTILE_CELLS in the GAME_CONFIG (#516)
+    ## the build moves it up, to the end of the block
     dataset_load_base:          0x4000
     banked_dataset_base:        0x0100
-    ## optional (#516): the BTile cells that more than one dataset uses are
-    ## stored once, in a block of at most shared_btile_cells_size bytes at
-    ## shared_btile_cells_base, which the boot stage copies there; 0 bytes:
-    ## no block.  To have it, make room below the dataset buffer: with 2048
-    ## bytes at 0x0100, banked_dataset_base is 0x0900.  The build checks
-    ## that the block starts at or above stack_top and 0x0100 (as the
-    ## buffer), at or below boot_org, and ends below the buffer
-    shared_btile_cells_base:    0x0100
-    shared_btile_cells_size:    0
     codeset_assets_base:        0x4000
     banked_function_table_base: 0x4000
 

@@ -1,6 +1,6 @@
 ; tests/integration/shared/tileblock/tileblock.jds - the walk of the scenarios
 ; I-default_jsp-tileblock and I-default-tileblock (TEST-PLAN.md 7): the game
-; built with the block of BTile cells shared by the datasets (MAKEVARS,
+; built with the block of BTile cells shared by the datasets (SHARED_BTILE_CELLS,
 ; doc/SHARED-BTILE-CELLS.md), through a screen of each of its three datasets.
 ; Each one is captured paused (capture.jds) right after the switch to it, and
 ; the references are those of the game without the block:
