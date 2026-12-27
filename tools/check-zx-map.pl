@@ -47,8 +47,9 @@ sub sym {
     return ( keys %values == 1 ) ? $all[0]{'value'} : undef;
 }
 
-# the code of the cell maps is in the program
-my $other_store = $map{'_cell_map_draw'} ? ', or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md)' : '';
+# the code of the cell maps is in the program, and on the 48K the scenery is too
+my $other_store = $map{'_cell_map_draw'} ? 'BTILE' : $target == 48 ? 'CELLMAP' : undef;
+$other_store = $other_store ? ", or try SCREEN_STORE $other_store (doc/SCREEN-STORE.md)" : '';
 
 my @errors;
 my %limits;     # name => lowest address of a structure above the program

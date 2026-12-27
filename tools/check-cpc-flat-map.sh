@@ -34,9 +34,10 @@ sym() {
     echo $(( 0x$v ))
 }
 
-# with the cell maps (SCREEN_STORE CELLMAP) the scenery may be smaller without
-HINT=
-grep -q '^_cell_map_draw ' "$MAP" && HINT=' (or try SCREEN_STORE BTILE, doc/SCREEN-STORE.md)'
+# the scenery is in the program: it may be smaller stored the other way
+OTHER=CELLMAP
+grep -q '^_cell_map_draw ' "$MAP" && OTHER=BTILE
+HINT=": reduce the program size, or try SCREEN_STORE $OTHER (doc/SCREEN-STORE.md)"
 
 fail=0
 err() { echo "  ERROR: $*"; fail=1; }
