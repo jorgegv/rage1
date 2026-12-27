@@ -491,11 +491,11 @@ one. The Chain needs some more code (64 bytes on the ZX, up to 88 in mode 0), th
 program only if it is used, so it has to win by more than that; if it wins by less, the
 line says so.
 
-If Jigsaw and the Greedy take the same, Jigsaw is used in a dataset and the Greedy in
-the shared cells, as before there was a choice. Iteration 2 was also tried in each
-dataset once. It is not any more: in 144 arenas, those of all the games of RAGE1 on all
-the platforms and those of Cesare, it never was smaller than the Greedy, and the 54 times
-that it was as small, the bytes were the same ones.
+If two of them take the same, the build keeps the one that it always kept there, so the
+bytes of the games do not change. For the same reason Iteration 2 is still tried in the
+datasets, though it wins nothing: in 144 arenas, those of all the games of RAGE1 on all
+the platforms and those of Cesare, it never was smaller than the Greedy. When it is as small,
+its bytes are those of Jigsaw or of the Greedy, and the line names that one.
 
 The algorithms are in `lib/RAGE/BTileUtils.pm` (`btile_deduplicate_arena_jigsaw()`,
 `greedy_superstring()` and `btile_deduplicate_arena_best()`, that chooses) and, with the

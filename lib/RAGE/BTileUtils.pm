@@ -829,26 +829,33 @@ sub btile_deduplicate_arena_greedy {
 #   arena: listref of cell byte data
 #   cs: cell size in bytes (optional, default 8: ZX and CPC mode 1 mono; 16
 #       in CPC mode 1)
-#   tie: the algorithm selected when the two of them take the same (optional,
-#       default Jigsaw)
+#   order: the names of the algorithms to run, the preferred one first when they
+#       take the same (optional)
 # returns: a 4 element list (offsets, arena, sizes, selected)
 #   comp_offsets: listref of offsets into the compressed arena in the same order as the original ones
 #   comp_arena: listref of deduplicated cell byte data
 #   sizes: hashref with the bytes that each algorithm takes
 #   selected: the name of the algorithm of the result
 #
-# Applies Jigsaw and the Greedy and returns the data from the one with best
-# results.  Algorithm 2 is not there: it never won, and where it took the same
-# as the best one its result was the same, byte for byte
+# Applies the algorithms and returns the data from the one with best results.
+# Iteration 2 never was smaller than the other two (T-btile-01 has the cells of
+# many games), but where it is as small it goes first, as always, so that the games
+# do not change.  It is named only if the result is not also that of another one
 sub btile_deduplicate_arena_best {
-    my ( $offsets, $arena, $cs, $tie ) = @_;
-    my %result = (
-        Jigsaw => [ btile_deduplicate_arena_jigsaw( $offsets, $arena, $cs ) ],
-        Greedy => [ btile_deduplicate_arena_greedy( $offsets, $arena, $cs ) ],
-    );
-    my %size = map { $_ => scalar( @{ $result{ $_ }[1] } ) } keys %result;
-    my $selected = $size{'Jigsaw'} < $size{'Greedy'} ? 'Jigsaw' : $size{'Greedy'} < $size{'Jigsaw'} ? 'Greedy' : $tie // 'Jigsaw';
-    return ( @{ $result{ $selected } }, \%size, $selected );
+    my ( $offsets, $arena, $cs, @order ) = @_;
+    @order = ( 'Iteration 2', 'Jigsaw', 'Greedy' ) if not @order;
+    my %run = ( 'Iteration 2' => \&btile_deduplicate_arena_algo2, Jigsaw => \&btile_deduplicate_arena_jigsaw,
+        Greedy => \&btile_deduplicate_arena_greedy );
+    my %result = map { $_ => [ $run{ $_ }->( $offsets, $arena, $cs ) ] } @order;
+    my %size = map { $_ => scalar( @{ $result{ $_ }[1] } ) } @order;
+    my ( $first, @others ) = sort { $size{ $a } <=> $size{ $b } } @order;	# keeps the order if equal
+    my $selected = $first;
+    if ( $first eq 'Iteration 2' ) {
+        my $bytes = sub { join( ' ', map { @$_ } @{ $result{ $_[0] } } ) };
+        ( $selected ) = ( ( grep { $bytes->( $_ ) eq $bytes->( $first ) } @others ), $first );
+    }
+    delete $size{'Iteration 2'} if $selected ne 'Iteration 2';
+    return ( @{ $result{ $first } }, \%size, $selected );
 }
 
 1;

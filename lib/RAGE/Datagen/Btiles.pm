@@ -158,7 +158,7 @@ sub shared_btile_cells {
     # that, then one more while the overlapped block is not over the size
     my $overlap = sub {
         my @cells = @shared[ 0 .. $_[0] - 1 ];
-        return main::btile_deduplicate_arena_best( [ map { $_ * $bpc } 0 .. $#cells ], [ map { split( /,/ ) } @cells ], $bpc, 'Greedy' );
+        return main::btile_deduplicate_arena_best( [ map { $_ * $bpc } 0 .. $#cells ], [ map { split( /,/ ) } @cells ], $bpc, 'Greedy', 'Jigsaw' );
     };
     my $num_cells = int( $ctx->{shared_btile_cells_size} / $bpc );
     $num_cells = scalar( @shared ) if $num_cells > scalar( @shared );
@@ -457,7 +457,7 @@ sub report_packing {
             next;
         }
         printf "  packing of %s: %s bytes: %s selected%s\n", $place,
-            join( ', ', map { "$_ " . $commas->( $size->{ $_ } ) } grep { defined( $size->{ $_ } ) } qw( Jigsaw Greedy Chain ) ),
+            join( ', ', map { "$_ " . $commas->( $size->{ $_ } ) } grep { defined( $size->{ $_ } ) } 'Iteration 2', 'Jigsaw', 'Greedy', 'Chain' ),
             $algorithm, $note // '';
         $total += $size->{ $algorithm };
         push @{ $selected{ $algorithm } }, $place;
@@ -469,7 +469,7 @@ sub report_packing {
     my $line = sprintf( 'packing of the game: %s: %s bytes', join( '; ',
         map { my $n = grep { /^dataset_/ } @{ $selected{ $_ } };
             "$_ for " . join( ', ', ( grep { not /^dataset_/ } @{ $selected{ $_ } } ), $n ? "$n dataset" . ( $n > 1 ? 's' : '' ) : () ) }
-        grep { $selected{ $_ } } qw( Chain Greedy Jigsaw ) ), $commas->( $total ) );
+        grep { $selected{ $_ } } 'Chain', 'Greedy', 'Jigsaw', 'Iteration 2' ), $commas->( $total ) );
     print "  $line\n";
     open( my $out, '>', $file ) or
         die "Could not write to $file\n";
