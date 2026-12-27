@@ -1,14 +1,9 @@
 # RAGE1 ChangeLog
 
-## Unreleased
+## 0.7.4
 
-- The scenery of the screens can be stored as cell maps, with `SCREEN_STORE CELLMAP` in
-  `GAME_CONFIG`, on every platform (#530): a packed grid of cell numbers for each screen, and
-  each different cell of the game stored once (on the ZX 128 and the CPC 6128 also if it is
-  another one upside down or mirrored).  It is for games with many screens and many
-  different cells.  Nothing else changes in the game's data or code.  `SCREEN_STORE BTILE`,
-  the default, stores them as always.  `doc/SCREEN-STORE.md` is the guide to choose, and to
-  make a game fit; `doc/CELL-MAPS.md` explains how it works.
+A game made with RAGE1 0.7.3 needs no change.
+
 - The cells of the cell maps, on the ZX 128 and the CPC 6128, are packed with the algorithm
   that takes the least of three: Jigsaw, the Greedy, that now stores each cell in the
   form (upside down, mirrored) that overlaps best, and a new one, the Chain, that stores of
@@ -18,8 +13,8 @@
 - The build says what each packing algorithm takes and which one it selected, for the cell
   maps, for each dataset and for the block of shared cells, that now tries Jigsaw too, and a
   line for all the game, that `make mem` repeats (`doc/BTILE-DATA-DEDUPE.md`).  The bytes of
-  a game without `SCREEN_STORE CELLMAP` do not change, unless Jigsaw wins in its block of
-  shared cells.
+  a game without `SCREEN_STORE CELLMAP` do not change for this, unless Jigsaw wins in its
+  block of shared cells.
 - The BTILEs of a dataset, and those of the program, share their pointers to cells: the
   array of a BTILE that is inside the one of another, or that starts with the end of
   another, is not stored again (`doc/BTILE-DATA-DEDUPE.md`).  It is done in all the games,
@@ -28,6 +23,20 @@
   9,844.  The build and `make mem` say what the pointers take.  In the generated C there is
   no `btile_<name>_frame_<n>_tiles` any more, but one array, `btile_tiles`, for all: a tool
   that reads those names has to change.
+
+## 0.7.3 (2026-12-27)
+
+A game made with RAGE1 0.7.2 needs no change, except if it has the block of BTile
+cells shared by the datasets: its setting moves from `rage1-config.yml` to the
+`GAME_CONFIG` (the last point below).  JSP and the Docker images are the same.
+
+- The scenery of the screens can be stored as cell maps, with `SCREEN_STORE CELLMAP` in
+  `GAME_CONFIG`, on every platform (#530): a packed grid of cell numbers for each screen, and
+  each different cell of the game stored once (on the ZX 128 and the CPC 6128 also if it is
+  another one upside down or mirrored).  It is for games with many screens and many
+  different cells.  Nothing else changes in the game's data or code.  `SCREEN_STORE BTILE`,
+  the default, stores them as always.  `doc/SCREEN-STORE.md` is the guide to choose, and to
+  make a game fit; `doc/CELL-MAPS.md` explains how it works.
 - When the screens or the program do not fit, the build says by how many bytes, and names
   the other `SCREEN_STORE` when it may help (#530).
 - The block of BTile cells shared by the datasets (#516) is turned on with a line of the

@@ -13,9 +13,10 @@
 # D-31 (build128 of a 48K game put a 48K loader in the tape) is fixed (#246);
 # D-32 (build48 of a game with codeset functions did not link) is fixed (#247).
 # The tracker games compile and link for 48K since #107 (TRACKER on 48K, the
-# player resident), but none fits: the main binary runs into the sprite data
-# (at f1081f73, by 5236 bytes in default, 1741 in default_jsp, 4185 in
-# get_weapon, 4781 in monochrome and 3725 in vortex2).  Since #386 the build's
+# player resident), but only default_jsp fits, since the program has only the
+# functions that the game calls (#527); in the others the main binary runs into
+# the sprite data (at f1081f73, by 5236 bytes in default, 4185 in get_weapon,
+# 4781 in monochrome and 3725 in vortex2).  Since #386 the build's
 # zx-map-check (tools/check-zx-map.pl) rejects them: the main binary must end
 # below the IM 2 vector table (0xD000 with SP1, 0xE600 with JSP), the stack
 # and the sprite data.
@@ -30,7 +31,7 @@ blobs           48  build
 crumbs          48  build
 damage_mode     48  build
 default         48  reject ERROR: the main binary ends at .* bytes into the IM 2 vector table
-default_jsp     48  reject ERROR: the main binary ends at .* bytes into the IM 2 vector table
+default_jsp     48  build
 get_weapon      48  reject ERROR: the main binary ends at .* bytes into the IM 2 vector table
 monochrome      48  reject ERROR: the main binary ends at .* bytes into the IM 2 vector table
 vortex2         48  reject ERROR: the main binary ends at .* bytes into the IM 2 vector table
