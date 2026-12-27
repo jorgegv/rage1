@@ -247,7 +247,7 @@ and with `CELLMAP`:
 `data` loses 3,271 bytes, the BTILEs and their placements. The others win 2,241: the cells
 and the packed grids (`startup`), 1,260 bytes to unpack a grid (`bss`) and the code. In
 all, 1,030 bytes more free. The same in `games/default_jsp`, with 3 screens, is a loss:
-1,960 free with `BTILE` and 282 with `CELLMAP`.
+1,874 free with `BTILE` and 196 with `CELLMAP`.
 
 The build says it too, without `make mem`:
 
@@ -256,7 +256,10 @@ The build says it too, without `make mem`:
   OK: the main binary ends at $B3AE, 7250 bytes free below the IM 2 vector table at $D000
 ```
 
-The first line is only there with `CELLMAP`.
+The first line is only there with `CELLMAP`. The second one has the bytes that the program
+can still use, and they are the ones of the tables of this guide. The `FREE` of `make mem`
+is a little more, 25 bytes here and 86 in a ZX 48 game with JSP, as it also counts the gap
+between the stack and the data of the sprite library, that the program cannot use.
 
 ## When it does not fit
 
