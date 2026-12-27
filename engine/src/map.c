@@ -19,6 +19,7 @@
 #include "rage1/screen.h"
 
 #include "rage1/memory.h"
+#include "rage1/cell_map.h"
 
 #include "game_data.h"
 
@@ -60,6 +61,11 @@ void map_draw_screen(struct map_screen_s *s) __z88dk_fastcall {
             r += btheight;
         }
     }
+
+#ifdef BUILD_FEATURE_CELL_MAPS
+    // the plain obstacles; the rest of the btiles go on top
+    cell_map_draw( s->global_screen_num );
+#endif // BUILD_FEATURE_CELL_MAPS
 
     // Draw all screen tiles.  Instead of drawing from the last to first
     // btile ( while ti--...) we draw from first to last.  The automatically

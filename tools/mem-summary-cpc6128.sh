@@ -17,7 +17,9 @@
 #     allowed is the room from the buffer's start to the next row above it.
 #     With a block of BTile cells shared by the datasets (#516,
 #     build/generated/shared_btile_cells.bin), it is at
-#     shared_btile_cells_base;
+#     shared_btile_cells_base; with cell maps (#530, doc/CELL-MAPS.md), their
+#     CELL_MAP_LOW_SIZE bytes (build/generated/game_data.h) are below JSP's
+#     tables;
 #   - the banks 4-7, paged in at the window: what banktool put in each one
 #     (build/generated/bank_bins.cfg; the banked code,
 #     engine/banked_code/banked_code.bin, in engine_code_memory_bank), and
@@ -102,11 +104,15 @@ if [ -e "$SHARED_BIN" ]; then
 	SHARED_BASE=$( cfg memory_map shared_btile_cells_base ) || exit 1
 fi
 
+# the memory of the cell maps, if any
+CELL_MAP_LOW=$( sed -n 's/^#define CELL_MAP_LOW_SIZE *//p' $GEN/game_data.h 2>/dev/null )
+
 # low memory: "<start> <end> <name>" (end exclusive), sorted by address,
 # with the gaps between them as free rows
 LOW=$( { echo "$DS_BASE $(( DS_BASE + DS_MAX )) databuf"
 	 echo "$(( SP - STACK_SIZE )) $SP stack"
 	 [ -e "$SHARED_BIN" ] && echo "$SHARED_BASE $(( SHARED_BASE + $( fsize "$SHARED_BIN" ) )) sharedcells"
+	 [ -n "$CELL_MAP_LOW" ] && echo "$(( JSP_START - CELL_MAP_LOW )) $JSP_START cellmap"
 	 echo "$JSP_START $WIN jspdata"; } | sort -n )
 # the largest dataset allowed: up to the first row above the buffer's start
 DS_LIMIT=$( echo "$LOW" | awk -v b=$DS_BASE -v w=$WIN 'BEGIN { l = w } $1 > b && $1 < l { l = $1 } END { print l - b }' )
@@ -145,6 +151,10 @@ for bank in $BANKS; do
 	done
 	for ds in $( awk -v b=$bank '$1 == "dataset" && $2 == b { for ( i = 4; i <= NF; i++ ) print $i }' $BANK_CFG 2>/dev/null ); do
 		printf "  %-14s  %6d  (%d uncompressed)\n" dataset_$ds $( fsize $GEN/datasets/dataset_$ds.zx0 ) $( fsize $GEN/datasets/dataset_$ds.bin )
+		n=1
+	done
+	for s in $( awk -v b=$bank '$1 == "cells" && $2 == b { print $4 }' $BANK_CFG 2>/dev/null ); do
+		printf "  %-14s  %6d\n" cells $s
 		n=1
 	done
 	[ $n -eq 1 ] || echo "  (empty)"

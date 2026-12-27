@@ -1,0 +1,43 @@
+////////////////////////////////////////////////////////////////////////////////
+//
+// RAGE1 - Retro Adventure Game Engine, release 1
+// (c) Copyright 2020 Jorge Gonzalez Villalonga <jorgegv@daikon.es>
+// 
+// This code is published under a GNU GPL license version 3 or later.  See
+// LICENSE file in the distribution for details.
+// 
+////////////////////////////////////////////////////////////////////////////////
+
+#ifndef _CELL_MAP_H
+#define _CELL_MAP_H
+
+#include <stdint.h>
+
+#include "features.h"
+
+// The cell maps of the CPC 6128 (#530, doc/CELL-MAPS.md): the plain obstacles
+// of a screen are a packed grid of cell numbers, and the cells of the whole
+// game are stored once, in the banks
+
+#ifdef BUILD_FEATURE_CELL_MAPS
+
+// where the packed table of cells is, and the pieces of the string of cells,
+// in their order: made by tools/banktool.pl (dataset_info.asm)
+struct cell_map_table_s {
+    uint8_t	bank_num;
+    uint8_t	*address;	// in the window
+};
+struct cell_map_piece_s {
+    uint8_t	bank_num;
+    uint16_t	base;		// address in the window, less the offset of its first byte in the string
+    uint16_t	next;		// offset of the first cell of the next piece
+};
+extern struct cell_map_table_s cell_map_table;
+extern struct cell_map_piece_s cell_map_pieces[];
+
+// draws the grid of a screen, whose dataset is the active one
+void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall;
+
+#endif // BUILD_FEATURE_CELL_MAPS
+
+#endif // _CELL_MAP_H
