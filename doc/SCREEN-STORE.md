@@ -182,34 +182,34 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   databuf       $5b00  $6988   3721
   cellmap       $6989  $7903   3963
   ...
-  FREE                         3517
+  FREE                         3455
 
 BANK 1 [codeset/dataset]
   DATASET              SIZE   CSIZE
-  dataset_0            1531    2263
-  dataset_1             705    2716
-  dataset_2            1882    2774
-  dataset_3            2437    3432
+  dataset_0            1531    2265
+  dataset_1             705    2709
+  dataset_2            1882    2773
+  dataset_3            2437    3431
   dataset_4            2495    2733
-  dataset_5            2557    2325
+  dataset_5            2557    2322
 
   Max. allowed dataset size: 3721
-  FREE                          141
+  FREE                          151
 
 BANK 7 [codeset/dataset]
-  cells                        7787
-  FREE                         8597
+  cells                        6759
+  FREE                         9625
 ```
 
 What to look at:
 
 1. **`FREE` of the banks, all of them added.** In this game, 2,208 bytes with `BTILE` and
-   19,295 with `CELLMAP`. One bank alone says nothing, since the datasets change places.
+   20,320 with `CELLMAP`. One bank alone says nothing, since the datasets change places.
    On the ZX 128 a bank with nothing in it is not in the report: count 16,384 for it, or
    add the `CSIZE` of all the datasets and `cells` instead, and less is better.
-2. **`FREE` of the first block**, the memory of the program: 1,003 and 3,517. In this game
+2. **`FREE` of the first block**, the memory of the program: 1,003 and 3,455. In this game
    it goes up because the author could lower the interrupt table, as the datasets are
-   smaller; if you change nothing, `CELLMAP` takes some 550 bytes.
+   smaller; if you change nothing, `CELLMAP` takes some 550 bytes, or 610 with the Chain, as here.
 3. **`databuf` and the largest `SIZE`.** A dataset is unpacked in `databuf`, so none can
    be bigger. With `CELLMAP` the buffer gives `cellmap` bytes to the cells of the screen,
    but the datasets are much smaller too. The difference is what a dataset can still grow:
@@ -309,7 +309,17 @@ build tries several algorithms, uses the one that takes the least, and says it. 
 the lines of Cesare for the CPC 6128, in 4 colours:
 
 ```
-@@OUTPUT@@
+  packing of the BTILEs in the program: Jigsaw 799, Greedy 791 bytes: Greedy selected
+  packing of the cell maps: Jigsaw 15,732, Greedy 14,191, Chain 11,809 bytes: Chain selected
+  packing of dataset_0: Jigsaw 121, Greedy 121 bytes: Jigsaw selected
+  packing of dataset_2: Jigsaw 179, Greedy 177 bytes: Greedy selected
+  packing of dataset_3: Jigsaw 250, Greedy 250 bytes: Jigsaw selected
+  packing of dataset_4: Jigsaw 94, Greedy 94 bytes: Jigsaw selected
+  packing of dataset_5: Jigsaw 650, Greedy 650 bytes: Jigsaw selected
+  packing of dataset_6: Jigsaw 121, Greedy 121 bytes: Jigsaw selected
+  packing of dataset_7: Jigsaw 1,474, Greedy 1,459 bytes: Greedy selected
+  packing of dataset_8: Jigsaw 348, Greedy 348 bytes: Jigsaw selected
+  packing of the game: Chain for the cell maps; Greedy for the BTILEs in the program, 2 datasets; Jigsaw for 6 datasets: 15,820 bytes
 ```
 
 There is a line for the cell maps, one for what is left of BTILEs in each dataset and in
@@ -497,12 +507,17 @@ are about even:
 
 | | `BTILE` | `CELLMAP` |
 |---|---|---|
-| Cesare, ZX 128, a screen of the same dataset (25 rooms) | 485 ms | 522 ms |
-| Cesare, ZX 128, a screen of another dataset (31 rooms) | 558 ms | 548 ms |
+| Cesare, ZX 128, a screen of the same dataset (25 rooms) | 485 ms | 531 ms |
+| Cesare, ZX 128, a screen of another dataset (31 rooms) | 558 ms | 557 ms |
 | Cesare, CPC 6128 (`1_MONO`), drawing a screen (5 rooms) | 135 to 212 ms | 272 to 365 ms |
 | Cesare, CPC 6128 (`1_MONO`), unpacking a dataset (5 rooms) | 228 to 285 ms | 38 to 110 ms |
 
-In a single room of the ZX 128 the difference went from 170 ms less to 182 ms more. The
+The cells of the ZX 128 are packed there with the [Chain](#how-the-cells-are-packed). It is a
+little slower than the Greedy: on average of the 56 rooms, 6 ms on the ZX 128 and 5 on the CPC
+6128 in 4 colours (395 and 390 ms to draw one), and 29 and 43 in the worst room. The figures of
+`1_MONO` were measured before the Chain was there.
+
+In a single room of the ZX 128 the difference went from 159 ms less to 202 ms more. The
 bigger the datasets of a game, the more it wins; with small datasets it is only the slower
 drawing.
 
@@ -599,7 +614,7 @@ Bytes that the datasets, the grids and the cells take in the banks: less is bett
 
 | ZX 128 | `BTILE` | `CELLMAP` | Difference |
 |---|---|---|---|
-| Cesare, 56 screens, SP1 | 52,166 | 35,079 | -17,087 |
+| Cesare, 56 screens, SP1 | 52,166 | 34,054 | -18,112 |
 | `mapgen`, 7 screens, SP1 | 1,688 | 1,269 | -419 |
 | `tutorial`, 4 screens, JSP | 1,981 | 1,923 | -58 |
 | `monochrome`, 3 screens, SP1 | 2,105 | 2,074 | -31 |

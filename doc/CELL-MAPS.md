@@ -152,6 +152,16 @@ walk alone is 33 and 32):
 | Of 8 cells | 11,767 | 64, 83 | 6,403 | 50, 69 |
 | Cut where it pays, 32 at most | 11,153 | 62, 95 | 6,093 | 48, 74 |
 
+Measured in the machine, drawing a screen, average of the 56 rooms in milliseconds:
+
+| | Greedy | Chain |
+|---|---|---|
+| CPC 6128, 4 colours | 390 | 395 |
+| ZX 128, with the unpacking of the dataset when it changes | 539 | 545 |
+
+The difference is smaller than the one worked out above, probably because the segments are
+stored in the form that leaves fewer cells to mirror.
+
 The mask is of bytes and not of rows of pixels: with a bit for each row of 2 bytes, the
 4 colours take 2,200 bytes more.
 
@@ -252,17 +262,17 @@ nothing is drawn then.
 
 | | `BTILE` | `CELLMAP` |
 |---|---|---|
-| Datasets, packed (with their grids) | 52,166 | 27,292 |
-| Cells and table | 0 | 7,787 |
+| Datasets, packed (with their grids) | 52,166 | 27,295 |
+| Cells and table | 0 | 6,759 |
 | Largest dataset, unpacked | 10,086 | 2,557 |
 | Low memory of the cells, the grid and the table | 0 | 3,963 |
-| Code | 12,010 | 12,557 |
-| Free in banks 1, 3, 4, 6 and 7 | 2,208 | 19,295 |
-| Free in low memory | 1,003 | 3,517 |
+| Code | 12,010 | 12,616 |
+| Free in banks 1, 3, 4, 6 and 7 | 2,208 | 20,320 |
+| Free in low memory | 1,003 | 3,455 |
 
 The vector table is at `0x8C00` in the first one, as the largest dataset needs it, and at
-`0x8000` in the second. Entering a room takes, on average, 485 ms and 522 if its dataset
-is the one that was there (25 rooms), and 558 and 548 if not (31 rooms).
+`0x8000` in the second. Entering a room takes, on average, 485 ms and 531 if its dataset
+is the one that was there (25 rooms), and 558 and 557 if not (31 rooms).
 
 **Loaders.** The cells are in the `bank_<n>.bin` files with the datasets, so the tape and
 the +3 loaders do not change.

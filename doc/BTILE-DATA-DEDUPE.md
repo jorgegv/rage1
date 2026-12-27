@@ -482,8 +482,20 @@ algorithms that can be used in each place, keeps the smallest one, and says it:
 | of the cell maps, on the ZX 128 and the CPC 6128 | Jigsaw, Greedy, Chain |
 | of the cell maps, on the ZX 48 and the CPC 464 | none: the cells are in the program and are drawn from there |
 
+These are the lines of Cesare for the CPC 6128, in 4 colours:
+
 ```
-@@OUTPUT@@
+  packing of the BTILEs in the program: Jigsaw 799, Greedy 791 bytes: Greedy selected
+  packing of the cell maps: Jigsaw 15,732, Greedy 14,191, Chain 11,809 bytes: Chain selected
+  packing of dataset_0: Jigsaw 121, Greedy 121 bytes: Jigsaw selected
+  packing of dataset_2: Jigsaw 179, Greedy 177 bytes: Greedy selected
+  packing of dataset_3: Jigsaw 250, Greedy 250 bytes: Jigsaw selected
+  packing of dataset_4: Jigsaw 94, Greedy 94 bytes: Jigsaw selected
+  packing of dataset_5: Jigsaw 650, Greedy 650 bytes: Jigsaw selected
+  packing of dataset_6: Jigsaw 121, Greedy 121 bytes: Jigsaw selected
+  packing of dataset_7: Jigsaw 1,474, Greedy 1,459 bytes: Greedy selected
+  packing of dataset_8: Jigsaw 348, Greedy 348 bytes: Jigsaw selected
+  packing of the game: Chain for the cell maps; Greedy for the BTILEs in the program, 2 datasets; Jigsaw for 6 datasets: 15,820 bytes
 ```
 
 A line for each place, and the last one is for all the game; `make mem` repeats that
