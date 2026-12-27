@@ -59,7 +59,7 @@ SHARED_BIN=build/generated/shared_btile_cells.bin
 SHARED_SIZE=0
 if [ -e $SHARED_BIN ]; then
 	SHARED_SIZE=$( stat -c%s $SHARED_BIN )
-	SHARED_START=$( perl -MYAML -e "my \$v=YAML::LoadFile('$CONFIG_YML')->{'memory_map'}{'zx128'}{'shared_btile_cells_base'}; printf '%d', \$v=~/^0x/i ? hex(\$v) : \$v" )
+	SHARED_START=$(( $( sed -n 's/^#define BUILD_SHARED_BTILE_CELLS_BASE *//p' build/generated/game_data.h ) ))
 fi
 
 echo "BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]"

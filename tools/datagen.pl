@@ -33,7 +33,7 @@ use RAGE::Datagen::BuildFeatures qw(
 );
 use RAGE::Datagen::Validate qw( check_game_config_is_valid run_consistency_checks );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite generate_sprites );
-use RAGE::Datagen::Btiles qw( validate_and_compile_btile generate_btiles );
+use RAGE::Datagen::Btiles qw( validate_and_compile_btile generate_btiles place_shared_btile_cells );
 use RAGE::Datagen::Screens qw(
     validate_screen compile_screen
     generate_screens generate_map generate_global_screen_data
@@ -654,8 +654,8 @@ sub dump_internal_data {
 print "Reading configuration...\n";
 $ctx->{cfg} = rage1_get_config();
 
-our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C, $opt_S );
-getopts("b:d:ct:s:p:B:C:S:");
+our ( $opt_b, $opt_d, $opt_c, $opt_t, $opt_s, $opt_p, $opt_B, $opt_C );
+getopts("b:d:ct:s:p:B:C:");
 
 # #407: codeset banks and codeset ORG from the banking: section of the
 # platform: cpc-banked for -p cpc6128 (the CPC 6128 build always passes it),
@@ -844,13 +844,9 @@ if ( $is_cpc_platform and not $has_screens ) {
         $ctx->{codeset_base_address} = ( $codeset_base =~ /^0x/i ? hex( $codeset_base ) : $codeset_base + 0 );
     }
 
-    # -S <base>,<size> (#516): the block of BTile cells shared by the datasets,
-    # memory_map.<cpc-banked|zx128>.shared_btile_cells_base / _size (size 0,
-    # or no -S: none); see shared_btile_cells() in Btiles.pm
-    if ( is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) or is_build_feature_enabled( $ctx, 'PLATFORM_ZX128' ) ) {
-        ( $ctx->{shared_btile_cells_base}, $ctx->{shared_btile_cells_size} ) =
-            map { /^0x/i ? hex( $_ ) : $_ + 0 } split( /,/, $opt_S // '0,0' );
-    }
+    # the block of BTile cells shared by the datasets (SHARED_BTILE_CELLS,
+    # #516), which moves the dataset buffer up on cpc-banked
+    place_shared_btile_cells( $ctx );
 
     # generate output
     print "Generating game data...";

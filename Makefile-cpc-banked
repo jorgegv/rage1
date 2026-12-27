@@ -77,7 +77,9 @@ MM_STACK_TOP		:= $(shell $(MM_CPC_BANKED) stack_top)
 MM_STACK_SIZE		:= $(shell $(MM_CPC_BANKED) stack_size)
 MM_BOOT_ORG		:= $(shell $(MM_CPC_BANKED) boot_org)
 MM_LOADSCREEN_ORG	:= $(shell $(MM_CPC_BANKED) loadscreen_org)
-MM_BANKED_DATASET_BASE	:= $(shell $(MM_CPC_BANKED) banked_dataset_base)
+# datagen moves the dataset buffer up if there is a block of BTile cells shared
+# by the datasets (#516)
+MM_BANKED_DATASET_BASE	:= $(or $(shell sed -n 's/^[#]define BUILD_DATASET_BASE_ADDRESS *//p' build/generated/game_data.h 2>/dev/null),$(shell $(MM_CPC_BANKED) banked_dataset_base))
 MM_DATASET_LOAD_BASE	:= $(shell $(MM_CPC_BANKED) dataset_load_base)
 MM_CODESET_ASSETS_BASE	:= $(shell $(MM_CPC_BANKED) codeset_assets_base)
 MM_BANKED_FUNC_TBL_BASE	:= $(shell $(MM_CPC_BANKED) banked_function_table_base)
@@ -141,17 +143,11 @@ DATASET_MAXSIZE		= $(shell echo $$(( $(JSP_CPC_DATA_START) - $(or $(CELL_MAP_LOW
 # The block of BTile cells shared by the datasets (#516): datagen leaves it in
 # generated/shared_btile_cells.bin (no file: no block), with their addresses
 # in the datasets, and the boot stage copies it to SHARED_BTILE_CELLS_BASE
-# (Makefile.common).  It must be out of the stack and below the dataset
-# buffer; not below 0x0100, as the buffer (above); and not above boot_org, or
-# the boot stage could overwrite the block while it copies it
-ifneq ($(SHARED_BTILE_CELLS_SIZE),0)
-SHARED_BTILE_CELLS_ERROR := $(shell \
-	base=$$(( $(SHARED_BTILE_CELLS_BASE) )); end=$$(( base + $(SHARED_BTILE_CELLS_SIZE) )); \
-	if [ $$base -lt 256 ] || [ $$base -lt $$(( $(MM_STACK_TOP) )) ]; then echo "starts below 0x0100 or stack_top $(MM_STACK_TOP)"; \
-	elif [ $$base -gt $$(( $(MM_BOOT_ORG) )) ]; then echo "starts above boot_org $(MM_BOOT_ORG)"; \
-	elif [ $$end -gt $$(( $(MM_BANKED_DATASET_BASE) )) ]; then echo "ends above banked_dataset_base $(MM_BANKED_DATASET_BASE)"; fi)
-ifneq ($(SHARED_BTILE_CELLS_ERROR),)
-$(error the shared BTile cells, $(SHARED_BTILE_CELLS_SIZE) bytes at $(SHARED_BTILE_CELLS_BASE) (memory_map.cpc-banked.shared_btile_cells_base and _size): the block $(SHARED_BTILE_CELLS_ERROR))
+# (Makefile.common), right above the stack.  Not above boot_org, or the boot
+# stage could overwrite the block while it copies it
+ifneq ($(SHARED_BTILE_CELLS_BASE),)
+ifeq ($(shell [ $$(( $(SHARED_BTILE_CELLS_BASE) )) -le $$(( $(MM_BOOT_ORG) )) ] && echo ok),)
+$(error the shared BTile cells go right above the stack, at $(SHARED_BTILE_CELLS_BASE), but above boot_org $(MM_BOOT_ORG) the boot stage cannot copy them: lower memory_map.cpc-banked.stack_top)
 endif
 endif
 SHARED_BTILE_CELLS_BIN	= $(GENERATED_DIR)/shared_btile_cells.bin
@@ -322,7 +318,7 @@ dataset_%.bin:
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --no-crt -o $@ $(GENERATED_DIR_DATASETS)/$(shell basename $@ .bin).src/*.{asm,c}
 	echo "-- $$( basename $@ ) uncompressed: $$( stat -c%s $@ ) bytes (max $(DATASET_MAXSIZE))"
 	if [ $$( stat -c%s $@ ) -gt $(DATASET_MAXSIZE) ]; then \
-		echo "** ERROR: $$( basename $@ ) ($$( stat -c%s $@ )b) > DATASET_MAXSIZE ($(DATASET_MAXSIZE)b): $$(( $$( stat -c%s $@ ) - $(DATASET_MAXSIZE) )) bytes too many$(DATASET_TOO_BIG_HINT)"; exit 1; fi
+		echo "** ERROR: $$( basename $@ ) ($$( stat -c%s $@ )b) > DATASET_MAXSIZE ($(DATASET_MAXSIZE)b): $$(( $$( stat -c%s $@ ) - $(DATASET_MAXSIZE) )) bytes too many$(if $(BOOT_SHARED), (the shared BTile cells take $(SHARED_BTILE_CELLS_SIZE) of the buffer))$(DATASET_TOO_BIG_HINT)"; exit 1; fi
 
 dataset_%.zx0: dataset_%.bin
 	echo "Compressing cpc-banked DATASET $< ..."

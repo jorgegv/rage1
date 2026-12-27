@@ -18,7 +18,9 @@
 # Sections merge key by key; values and lists replace the engine's.  A key
 # that the engine's file does not have, or of another kind there (section,
 # list, number), is an error, and no output is written.  banked_functions
-# describes the engine's own code: a game cannot change it.  The merged ZX
+# describes the engine's own code: a game cannot change it.  The keys of 0.7.1
+# and 0.7.2 that are now SHARED_BTILE_CELLS in the GAME_CONFIG are errors that
+# say what to write there (moved_keys below).  The merged ZX
 # 128K interrupt map must be consistent (check_interrupts below).
 
 use strict;
@@ -73,6 +75,26 @@ sub merge {
     }
 }
 
+# takes out of the game's keys those of the block of BTile cells shared by the
+# datasets
+sub moved_keys {
+    my $game = shift;
+    foreach my $c ( [ 'cpc-banked', 'cpc6128' ], [ 'zx128', 'zx128' ] ) {
+        my ( $section, $platform ) = @$c;
+        my $keys = ref( $game->{'memory_map'} ) eq 'HASH' ? $game->{'memory_map'}{ $section } : undef;
+        next if ref( $keys ) ne 'HASH';
+        foreach my $k ( grep { exists( $keys->{ $_ } ) } qw( shared_btile_cells_base shared_btile_cells_size ) ) {
+            my $value = delete( $keys->{ $k } ) // '';
+            push @errors, "'memory_map.$section.$k' is not in this file any more: take it out"
+                . ( $k =~ /base/ ? ', the build works out the address' :
+                    $value =~ /^0(?:x0+)?\z/ ? ', there is no block without SHARED_BTILE_CELLS in the GAME_CONFIG' :
+                    ", and write in the GAME_CONFIG for $platform: SHARED_BTILE_CELLS ENABLED=1 SIZE=$value" )
+                . ' (doc/SHARED-BTILE-CELLS.md)';
+        }
+        delete( $game->{'memory_map'}{ $section } ) if not %$keys;
+    }
+}
+
 # interrupts.zx128 of the merged configuration, the rules of B-09
 # (tests/lib/buildcheck.pl).  init_interrupts() (engine/src/interrupts.c)
 # fills 257 bytes at iv_table_addr with isr_vector_byte, loads I with the high
@@ -111,6 +133,7 @@ sub check_interrupts {
 my $config = LoadFile( $engine_file );
 my $game = LoadFile( $game_file );
 if ( ref( $game ) eq 'HASH' ) {
+    moved_keys( $game );
     merge( $config, $game, '' );
     check_interrupts( $config->{'interrupts'}{'zx128'} ) if not @errors;
 } else {

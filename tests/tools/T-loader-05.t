@@ -407,41 +407,50 @@ SKIP: {
     is( $res->{'status'}, 0, 'make boot, WAIT_ANY_KEY: a SUB right after boot_nr.bin' ) or diag( $res->{'out'} . $res->{'err'} );
 
     # the shared BTile cells (#516), in a game without SUBs
-    my @shared_on = ( 'SHARED_BTILE_CELLS_SIZE=2048', 'MM_BANKED_DATASET_BASE=0x0900' );
+    my $shared_at = sub {	# what datagen leaves in game_data.h
+        write_file( "$mk/build/generated/game_data.h", sprintf( "#define BUILD_SHARED_BTILE_CELLS_BASE     0x%04X\n#define BUILD_SHARED_BTILE_CELLS_MAXSIZE  2048\n#define BUILD_DATASET_BASE_ADDRESS        0x%04X\n",
+            $_[0], $_[0] + 2048 ) );
+    };
     unlink( "$mk/build/game_data/game_config/Game.gdata", glob( "$mk/build/generated/asmloader/*" ) );
     write_file( "$mk/build/generated/features.h", $features );
-    $res = $game->( 0x100, @shared_on );
+    $res = $game->( 0x100 );
     my $without = $end_of->( 'boot.bin' );
     write_file( "$mk/build/generated/shared_btile_cells.bin", $shared );
-    $res = $game->( 0x100, @shared_on );
+    $shared_at->( 0x0100 );
+    $res = $game->( 0x100 );
     is( $res->{'status'}, 0, 'make boot, shared cells: a small GAME' ) or diag( $res->{'out'} . $res->{'err'} );
     my $with = $end_of->( 'boot.bin' );
     cmp_ok( $with, '>', $without + 0x800, 'make boot, shared cells: they are in GAME' );
     ok( index( slurp( "$mk/build/generated/$_" ), $shared ) > 0, "make boot, shared cells: and in $_" ) for qw( boot.bin boot_nr.bin );
-    $res = $game->( $max - ( $with - $without ), @shared_on );
+    $res = $game->( $max - ( $with - $without ) );
     is( $res->{'status'}, 0, 'make boot, shared cells: a GAME that ends at 0x7FFF' ) or diag( $res->{'out'} . $res->{'err'} );
     is( $end_of->( 'boot.bin' ), 0x8000, 'make boot, shared cells: it does' );
-    $res = $game->( $max - ( $with - $without ) + 1, @shared_on );
+    $res = $game->( $max - ( $with - $without ) + 1 );
     ok( $res->{'status'} != 0 && $res->{'out'} =~ /ends at \$8001, past crt_org_code \$8000/, 'make boot, shared cells: one byte longer: refused' );
-    $with_sub->( 0x7000, @shared_on );
+    $with_sub->( 0x7000 );
     $with = $end_of->( 'boot.bin' );	# with the code of the SUBs
-    $res = $with_sub->( $with, @shared_on );
+    $res = $with_sub->( $with );
     is( $res->{'status'}, 0, 'make boot, shared cells: a SUB right after GAME' ) or diag( $res->{'out'} . $res->{'err'} );
-    $res = $with_sub->( $with - 1, @shared_on );
+    $res = $with_sub->( $with - 1 );
     ok( $res->{'status'} != 0 && $res->{'err'} =~ /'late'/, 'make boot, shared cells: a SUB on its last byte: refused' );
     unlink( "$mk/build/game_data/game_config/Game.gdata" );
-    foreach my $case ( [ 'no room for it below the buffer', qr/ends above banked_dataset_base 0x0100/, 'SHARED_BTILE_CELLS_SIZE=2048' ],
-                       [ 'one byte too long', qr/ends above banked_dataset_base 0x0900/, 'SHARED_BTILE_CELLS_SIZE=2049', $shared_on[1] ],
-                       [ 'over the stack', qr/starts below 0x0100 or stack_top 0x0180/, @shared_on, 'MM_STACK_TOP=0x0180' ],
-                       [ 'below 0x0100', qr/starts below 0x0100/, @shared_on, 'MM_STACK_TOP=0x00F0', 'SHARED_BTILE_CELLS_BASE=0x00F8' ],
-                       [ 'above boot_org', qr/starts above boot_org 0x0200/, 'SHARED_BTILE_CELLS_SIZE=16', 'SHARED_BTILE_CELLS_BASE=0x0201', $shared_on[1] ] ) {
-        my ( $name, $re, @vars ) = @$case;
-        $res = $game->( 0x100, @vars );
-        isnt( $res->{'status'}, 0, "make boot, shared cells $name: refused" );
-        like( $res->{'err'}, $re, "make boot, shared cells $name: the message" );
-    }
-    $res = $game->( 0x100, 'SHARED_BTILE_CELLS_SIZE=16', 'SHARED_BTILE_CELLS_BASE=0x0200', $shared_on[1] );
+    # a dataset one byte longer than what the block leaves of the buffer: its
+    # .bin is there, and make runs only the packing and the checks
+    like( $make->( '--eval', "show-var: ; \@echo 'max=\$(DATASET_MAXSIZE)'", 'show-var' )->{'out'}, qr/^max=@{[ 0x30B3 - 0x0900 ]}$/m, 'shared cells: the largest dataset' );
+    write_file( "$mk/zcc", "#!/bin/sh\nwhile [ \"\$1\" != -o ]; do shift; done\nhead -c @{[ 0x30B3 - 0x0900 + 1 ]} /dev/zero > \$2\n" );
+    chmod( 0755, "$mk/zcc" );
+    make_path( "$mk/build/generated/datasets/dataset_0.src" );
+    $res = $make->( 'ZCC=./zcc', 'build/generated/datasets/dataset_0.bin' );
+    ok( $res->{'status'} != 0 && $res->{'out'} =~ /\*\* ERROR: dataset_0\.bin \(10164b\) > DATASET_MAXSIZE \(10163b\): 1 bytes too many \(the shared BTile cells take 2048 of the buffer\): move screens/,
+        'shared cells: a dataset one byte too long: the message' ) or diag( $res->{'out'} . $res->{'err'} );
+    $shared_at->( 0x0201 );
+    $res = $game->( 0x100 );
+    isnt( $res->{'status'}, 0, 'make boot, shared cells above boot_org: refused' );
+    like( $res->{'err'}, qr/the shared BTile cells go right above the stack, at 0x0201, but above boot_org 0x0200 the boot stage cannot copy them: lower memory_map\.cpc-banked\.stack_top\./, 'make boot, shared cells above boot_org: the message' );
+    $shared_at->( 0x0200 );
+    $res = $game->( 0x100 );
     is( $res->{'status'}, 0, 'make boot, shared cells at boot_org' ) or diag( $res->{'out'} . $res->{'err'} );
+    unlink( "$mk/build/generated/game_data.h" );
     unlink( "$mk/build/generated/shared_btile_cells.bin" );
 
     unlink( "$mk/build/generated/main.bin.zx0" );

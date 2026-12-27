@@ -67,7 +67,7 @@ if ( @found ) {
     $limits{ uc( $backend ) . ' data' } = $data;
     if ( @cells ) {
         $limits{'the shared BTile cells'} = $cells_base;
-        push @errors, sprintf( 'the shared BTile cells, %d bytes at $%04X, end %d bytes into %s data at $%04X: lower their address or their size',
+        push @errors, sprintf( 'the shared BTile cells, %d bytes at $%04X, end %d bytes into %s data at $%04X: the address of that data in lib/RAGE/Datagen/Btiles.pm is wrong',
             $cells_size, $cells_base, $cells_base + $cells_size - $data, uc( $backend ), $data )
             if $cells_base + $cells_size > $data;
     }

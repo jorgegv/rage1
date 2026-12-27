@@ -1035,7 +1035,8 @@ sub cpc_flat_checks {
 ## banking.cpc-banked), checked by tools/check-cpc-banked-map.sh with the
 ## arguments the build's section-check-cpc gives it; B-20 (-m): the report
 ## of tools/mem-summary-cpc6128.sh, its header, its code row at __CODE_head
-## (main.map), its databuf row at banked_dataset_base (config) and its
+## (main.map), its databuf row at banked_dataset_base (config; with a block of
+## shared BTile cells, BUILD_DATASET_BASE_ADDRESS of game_data.h) and its
 ## jspdata row at _jsp_btt, the start of JSP's tables (main.map).  The ZX
 ## checks (IM2 table, loader, TAP) do not apply.
 ##
@@ -1046,6 +1047,9 @@ sub cpc_banked_checks {
     my $mm = defined $cfg ? $cfg->{'memory_map'}{'cpc-banked'} : undef;
     my $bk = defined $cfg ? $cfg->{'banking'}{'cpc-banked'} : undef;
     my @mm_keys = qw( crt_org_code stack_size banked_dataset_base );
+    # datagen moves the buffer up if there is a block of shared BTile cells (#516)
+    my ( $buffer ) = ( slurp( "$gen/game_data.h" ) // '' ) =~ /^#define BUILD_DATASET_BASE_ADDRESS\s+(\S+)/m;
+    $buffer //= $mm->{'banked_dataset_base'} if defined $mm;
     my @bk_keys = qw( swap_window bank_size );
     my @why = (
         ( defined $main_map ? () : "cannot read $dir/main.map" ),
@@ -1055,7 +1059,7 @@ sub cpc_banked_checks {
 
     my @fails = @why;
     if ( not @fails ) {
-        my @args = ( $mm->{'crt_org_code'}, $bk->{'swap_window'}, $bk->{'bank_size'}, $mm->{'stack_size'}, $mm->{'banked_dataset_base'} );
+        my @args = ( $mm->{'crt_org_code'}, $bk->{'swap_window'}, $bk->{'bank_size'}, $mm->{'stack_size'}, $buffer );
         if ( open( my $fh, '-|', "$repo/tools/check-cpc-banked-map.sh", "$dir/main.map", @args ) ) {
             my @out = <$fh>;
             close $fh;
@@ -1079,7 +1083,7 @@ sub cpc_banked_checks {
             $mem =~ s/\e\[[0-9;]*m//g;    # ANSI colours
             push @fails, "no 'MEMORY AND BANK USAGE REPORT (CPC 6128)' header" if $mem !~ /MEMORY AND BANK USAGE REPORT \(CPC 6128\)/;
             foreach my $r ( [ 'code', sym( $main_map, '__CODE_head' ), '__CODE_head (main.map)' ],
-                            [ 'databuf', cfg_num( $mm->{'banked_dataset_base'} ), 'memory_map.cpc-banked.banked_dataset_base' ],
+                            [ 'databuf', cfg_num( $buffer ), 'BUILD_DATASET_BASE_ADDRESS (game_data.h) or memory_map.cpc-banked.banked_dataset_base' ],
                             [ 'jspdata', sym( $main_map, '_jsp_btt' ), '_jsp_btt (main.map)' ] ) {
                 my ( $name, $want, $what ) = @$r;
                 my @start = map { hex } $mem =~ /^\s*$name\s+\$([0-9a-fA-F]{4})\s+\$[0-9a-fA-F]{4}\s+\d+\s*$/mg;

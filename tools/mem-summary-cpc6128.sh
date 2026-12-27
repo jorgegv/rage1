@@ -17,7 +17,8 @@
 #     allowed is the room from the buffer's start to the next row above it.
 #     With a block of BTile cells shared by the datasets (#516,
 #     build/generated/shared_btile_cells.bin), it is at
-#     shared_btile_cells_base; with cell maps (#530, doc/CELL-MAPS.md), their
+#     BUILD_SHARED_BTILE_CELLS_BASE, and the buffer at
+#     BUILD_DATASET_BASE_ADDRESS (build/generated/game_data.h); with cell maps (#530, doc/CELL-MAPS.md), their
 #     CELL_MAP_LOW_SIZE bytes (build/generated/game_data.h) are below JSP's
 #     tables;
 #   - the banks 4-7, paged in at the window: what banktool put in each one
@@ -50,6 +51,11 @@ function cfg {
 		defined $v or die "no $ARGV[0].cpc-banked.$ARGV[1] in $ARGV[2]\n";
 		print join( " ", map { /^0x/i ? hex : $_ } ref $v ? @$v : $v )' "$1" "$2" $CONFIG_YML
 }
+# value of a define of build/generated/game_data.h, in decimal; empty if it is not there
+function gdefine {
+	local v=$( sed -n "s/^#define $1 *//p" $GEN/game_data.h 2>/dev/null )
+	[ -z "$v" ] || echo $(( v ))
+}
 # size of a file in bytes, 0 if it does not exist
 function fsize {
 	[ -e "$1" ] && stat -c%s "$1" || echo 0
@@ -66,7 +72,8 @@ END=$( sym __BSS_END_tail )
 SP=$( sym REGISTER_SP )
 JSP_START=$( sym _jsp_btt )
 STACK_SIZE=$( cfg memory_map stack_size ) || exit 1
-DS_BASE=$( cfg memory_map banked_dataset_base ) || exit 1
+DS_BASE=$( gdefine BUILD_DATASET_BASE_ADDRESS )
+[ -n "$DS_BASE" ] || DS_BASE=$( cfg memory_map banked_dataset_base ) || exit 1
 WIN=$( cfg banking swap_window ) || exit 1
 BANK_SIZE=$( cfg banking bank_size ) || exit 1
 ENGINE_BANK=$( cfg banking engine_code_memory_bank ) || exit 1
@@ -101,7 +108,7 @@ echo
 # the BTile cells shared by the datasets, if any
 SHARED_BIN=$GEN/shared_btile_cells.bin
 if [ -e "$SHARED_BIN" ]; then
-	SHARED_BASE=$( cfg memory_map shared_btile_cells_base ) || exit 1
+	SHARED_BASE=$( gdefine BUILD_SHARED_BTILE_CELLS_BASE )
 fi
 
 # the memory of the cell maps, if any
