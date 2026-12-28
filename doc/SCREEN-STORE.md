@@ -10,9 +10,12 @@ screens so that they pack better.
 - [The two ways](#the-two-ways), and [in pictures](#in-pictures)
 - [Changing from one to the other](#changing-from-one-to-the-other)
 - [Which one for my game](#which-one-for-my-game)
+- [All the combinations](#all-the-combinations), and [how to select each thing](#how-to-select-each-thing)
 - [What is different in each machine](#what-is-different-in-each-machine)
 - [Measuring both with your game](#measuring-both-with-your-game)
-- [How the cells are packed](#how-the-cells-are-packed)
+- [How the cells are packed](#how-the-cells-are-packed): [Jigsaw and the
+  Greedy](#jigsaw-and-the-greedy-overlapped-cells), [mirrored cells](#mirrored-and-upside-down-cells),
+  [the Chain](#the-chain-only-what-changes), and [why not ZX0](#why-the-chain-and-not-zx0)
 - [When it does not fit](#when-it-does-not-fit)
 - [Drawing screens that pack well](#drawing-screens-that-pack-well)
 - [What else changes](#what-else-changes)
@@ -334,6 +337,52 @@ END_GAME_CONFIG
 
 It is only where to start: with a game near the limit, build both and compare.
 
+## All the combinations
+
+Three things decide how the scenery is stored: the way to store the screens (`BTILE` or
+`CELLMAP`), if the datasets share cells ([With the shared cells](#with-the-shared-cells)), and
+how the cells are packed ([How the cells are packed](#how-the-cells-are-packed)). You choose
+the first two; the build chooses the packing.
+
+**ZX 128 and CPC 6128**, with memory banks:
+
+| Screens | Shared cells | Packing | Recommended for | If it is not possible or not recommended, why |
+|---|---|---|---|---|
+| `BTILE` | no | Jigsaw or Greedy | few pieces, repeated many times; small games; scenery that is mostly animated or changed by rules; screens with more than 256 different cells | |
+| `BTILE` | no | Chain | **not possible** | the sprite library reads each cell where it is stored, so it has to be whole there |
+| `BTILE` | yes | Jigsaw or Greedy | datasets with many cells in common, full banks, and a game where `CELLMAP` does not fit or does not win | no use if the banks have room, if there is one dataset, or if they have little in common. The block takes memory from the dataset buffer (CPC 6128) or from the program (ZX 128) |
+| `BTILE` | yes | Chain | **not possible** | the cells of the block are read where they are, too |
+| `CELLMAP` | no | Jigsaw or Greedy | many full screens, of many different pieces or cut from a big drawing, with few cells that are nearly the same | |
+| `CELLMAP` | no | Chain | the same, with many cells that are nearly the same: textures, edges, letters | the build selects it only if it wins more than its code, 64 to 88 bytes. Entering a screen takes a little longer |
+| `CELLMAP` | yes | any of the three for the scenery; Jigsaw or Greedy for the block | many doors, items or animated pieces that are in several datasets | **not recommended in most games**: each cell of the scenery is already once in the game, and the block is only for the BTILEs that stay |
+
+**ZX 48 and CPC 464**, without banks:
+
+| Screens | Shared cells | Packing | Recommended for | If it is not possible or not recommended, why |
+|---|---|---|---|---|
+| `BTILE` | no | Jigsaw or Greedy | most of the games of these machines, above all with few screens | |
+| `BTILE` | no | Chain | **not possible** | the sprite library reads each cell where it is stored |
+| `CELLMAP` | no | none | many screens, very full ones, or many BTILEs of a few cells | with few screens it is usually worse, by its fixed cost: some 1,700 bytes on the ZX 48 and 950 on the CPC 464 |
+| `CELLMAP` | no | Jigsaw, Greedy or Chain | **not possible** | the cells are drawn from the program, and the address of a cell comes from its number, so they are whole and one after another |
+| any | yes | any | **does nothing** | there are no datasets in banks, and the program already has each cell once. The build ignores the line |
+
+With `CELLMAP`, the BTILEs that are not plain scenery are still there, on all the machines,
+and their cells are packed with Jigsaw or the Greedy.
+
+### How to select each thing
+
+| What | How |
+|---|---|
+| `BTILE` | nothing, or `SCREEN_STORE BTILE` in the `GAME_CONFIG` |
+| `CELLMAP` | `SCREEN_STORE CELLMAP` in the `GAME_CONFIG` |
+| the shared cells | `SHARED_BTILE_CELLS ENABLED=1 SIZE=2048` in the `GAME_CONFIG`. Without the line, or with `ENABLED=0`, there are none |
+| Jigsaw, the Greedy or the Chain | the build does it, and there is no option. It packs the cells with all those that can be used there, and keeps the smallest one |
+
+The build says which packing it selected in each place, and `make mem` repeats the line of
+the whole game ([How the cells are packed](#how-the-cells-are-packed)). What you can do is to
+draw so that they win more: cells that are the same, or the same turned, or nearly the same
+([Drawing screens that pack well](#drawing-screens-that-pack-well)).
+
 ## What is different in each machine
 
 | | ZX 128 and CPC 6128 | ZX 48 and CPC 464 |
@@ -550,18 +599,170 @@ bytes to 22,006. The names in the lines of the cells are those of the algorithms
   each one only the lines that are not as in the cell before. It is only for `CELLMAP` on
   the ZX 128 and the CPC 6128.
 
-The Chain wins in games with many cells that are nearly the same: textures, edges, letters.
-If it is the one selected:
-
-- the program has some more code: 64 bytes on the ZX and in the `CPC_MODE` `1_MONO` and `2`,
-  72 in `1` and `1_IMASK`, and 88 in `0` and `0_IMASK`. The build only selects it when it
-  wins more than that, and if it does not, the line says so;
-- entering a screen takes a little longer: see [What else changes](#what-else-changes).
-
 On the ZX 48 and the CPC 464 the cells of `CELLMAP` are not packed, as they are drawn from
 where they are, and the line says `none`.
 
-How they work, with examples, is in [BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md).
+The rest of this section explains how each one works. There is more, with the algorithms step
+by step, in [BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md).
+
+### Jigsaw and the Greedy: overlapped cells
+
+A pointer to a cell only needs that the bytes of the cell are there, in a row. So if a cell
+ends with the bytes that another one starts with, the two can share them. The two algorithms
+do this. The difference is in which cells they join first.
+
+Four cells, of 4 bytes to make it short: `abcd`, `bcde`, `cdef` and `zzzc`.
+
+**Jigsaw** works in rounds, and in each round a piece is joined once at most:
+
+```
+  round 1    abcd + bcde  share 3 bytes   abcde
+             cdef: its best partner, bcde, is taken.  It goes on with shorter ones:
+             zzzc + cdef  share 1 byte    zzzcdef
+  round 2    abcde and zzzcdef have nothing in common
+
+  abcdezzzcdef                            12 bytes
+```
+
+**The Greedy** always makes the longest join that is left, and what comes out can be joined
+again at once. It only goes to 2 bytes when there is no join of 3:
+
+```
+  3 bytes    abcd + bcde                  abcde
+             abcde + cdef                 abcdef
+  2, 1       nothing
+
+  abcdef zzzc                             10 bytes
+```
+
+In the first one, the short join of `cdef` took the place of the long one that it could have
+in the next round. With few cells Jigsaw often loses nothing, and in many datasets the two take
+the same. With many cells the Greedy wins: in the nine datasets of a version of Cesare for the
+CPC 6128 with `BTILE`, the cells were 11,423 bytes before the Greedy and 10,400 with it, and no
+way of overlapping them can take less than 10,387.
+
+### Mirrored and upside down cells
+
+With `CELLMAP` on the ZX 128 and the CPC 6128, a cell can be stored turned: upside down,
+mirrored, or both (in `CPC_MODE 0` and `0_IMASK`, only upside down). **The sprite library
+cannot draw a cell turned.** What turns it is the code that copies the cells of the screen to
+low memory when it is entered, and there the cell is already as you drew it. With `BTILE`
+nothing is copied, so nothing can be turned.
+
+It saves in two ways. The first is that **a cell that is another one turned is not stored**.
+The left end of a roof and the right one are often like this. In Cesare for the CPC 6128, in 4
+colours, there are 1,446 different cells in the screens, and 979 stored. The three algorithms
+have this.
+
+The second is that **a cell can be stored in the form that packs best**. The Greedy takes the
+one that overlaps best, and the Chain the one most like the cell before; Jigsaw does not
+choose. For example, a slope and the end of a roof:
+
+```
+  Cell A          Cell C          C upside down
+
+  .......#  01    ########  FF    ......##  03
+  ......##  03    ########  FF    .....###  07
+  .....###  07    .#######  7F    ....####  0F
+  ....####  0F    ..######  3F    ...#####  1F
+  ...#####  1F    ...#####  1F    ..######  3F
+  ..######  3F    ....####  0F    .#######  7F
+  .#######  7F    .....###  07    ########  FF
+  ########  FF    ......##  03    ########  FF
+
+  A and C as they are share one byte:
+  01 03 07 0F 1F 3F 7F FF FF 7F 3F 1F 0F 07 03    15 bytes
+
+  with C stored upside down, seven:
+  01 03 07 0F 1F 3F 7F FF FF                       9 bytes
+  A: bytes 0 to 7.  C: bytes 1 to 8, upside down
+```
+
+Each cell of the game has a byte in a table, with two bits that say if it is stored upside
+down or mirrored. When a screen that has the cell C is entered, the loader finds the bit
+"upside down", and copies the 8 bytes from the last one to the first: `FF FF 7F 3F 1F 0F 07
+03`, that is C. For a mirrored cell it turns the pixels of each byte and, in the modes 1 of
+the CPC, where a cell is two bytes wide, it also changes one column for the other.
+
+It takes time only when the screen is entered.
+
+### The Chain: only what changes
+
+Many cells of a scenery are nearly the same as another one: a brick, and the same brick with a
+crack. Jigsaw and the Greedy win nothing there, as the end of one has to be the start of the
+other. The Chain puts the cells in a row, each one next to the one that it is most like. It
+stores the first one whole, and of each other one a byte that says which lines change, a bit
+for each line, and those lines:
+
+```
+  .#######   7F       .#######   7F
+  #.......   80       #.......   80
+  #.#.###.   AE       #.###.#.   BA  *
+  #....#..   84       #.#...#.   A2  *
+  #.#..#..   A4       #.##..#.   B2  *
+  #.#..#..   A4       #.#...##   A3  *
+  #.#..#..   A4       #.###.#.   BA  *
+  #.......   80       #.......   80
+
+  the first cell, whole       7F 80 AE 84 A4 A4 A4 80    8 bytes
+  the second one              3E BA A2 B2 A3 BA          6 bytes
+                              3E = 00111110: lines 3 to 7 change
+```
+
+A cell with one line that changes takes 2 bytes, and not 8. In the modes where a cell has 16
+or 32 bytes there is a byte of bits for each 8 of them.
+
+A cell of the Chain is not whole in the bank, so it has to be made. The row is cut in segments
+of 32 cells at most, each one with its first cell whole. When a screen is entered, the loader
+jumps over the segments where it has no cells. In the others it copies the first cell to a
+buffer, changes there the lines of the next one, and so on, and each time that the cell in the
+buffer is one of the screen it copies it to low memory. The buffer is of one cell. From there
+on, the cells are whole and the game is the same as with the others.
+
+The cells of Cesare and their table, in bytes:
+
+| | Jigsaw | Greedy | Chain |
+|---|---|---|---|
+| CPC 6128, 4 colours | 15,732 | 14,191 | 11,809 |
+| ZX 128 | 7,777 | 7,131 | 6,759 |
+
+If the Chain is the one selected:
+
+- the program has some more code: 64 bytes on the ZX and in the `CPC_MODE` `1_MONO` and `2`,
+  72 in `1` and `1_IMASK`, and 88 in `0` and `0_IMASK`, with the buffer. The build only selects
+  it when it wins more than that, and if it does not, the line says so;
+- entering a screen takes a little longer: see [What else changes](#what-else-changes).
+
+### Why the Chain and not ZX0
+
+RAGE1 packs the datasets, the grids and the table of cells with ZX0, so why not the cells?
+Because **a block of ZX0 cannot be read from the middle**. Any byte in it can be a copy of what
+was unpacked before, so it has to be unpacked from its start, and all of it has to stay in
+memory. A screen needs few of the cells of the game, and they are not together: in Cesare for
+the CPC 6128, 81 of 979 on average.
+
+These are the cells of Cesare for the CPC 6128 in 4 colours, without their table, in the order
+of the Chain. The time is that of making the cells of a screen, on average and in the worst
+one, worked out from the instructions and not measured in the machine:
+
+| | Bytes | Buffer | ms |
+|---|---|---|---|
+| Chain | 11,163 | 16 bytes | 29, 63 |
+| ZX0, blocks of 16 cells | 10,595 | 256 bytes | 106, 160 |
+| ZX0, blocks of 64 cells | 9,974 | 1,024 bytes | 168, 271 |
+| ZX0, one block | 9,368 | 15,664 bytes | 337, 337 |
+| ZX0, a block for each screen, with its cells | 46,562 | | |
+
+- One block is the smallest, but there is no memory where to unpack it.
+- With a block for each screen, the cells that several screens have are stored several times.
+- With small blocks, each one starts with nothing before it to copy from, and ZX0 loses most
+  of what it wins. In 4 colours it still takes 568 bytes less than the Chain, for a bigger
+  buffer in the program and, on average, more than three times the time.
+- On the ZX 128, where a cell has 8 bytes, the Chain is smaller: 6,116 bytes, and 6,469 with
+  ZX0 in blocks of 16.
+
+ZX0 is for any kind of data. The Chain only knows how to say "as the last cell, but for these
+lines", and for that it needs nothing but the last cell.
 
 ## When it does not fit
 
