@@ -364,7 +364,7 @@ the first two; the build chooses the packing.
 | `BTILE` | no | Chain | **not possible** | the sprite library reads each cell where it is stored |
 | `CELLMAP` | no | none | many screens, very full ones, or many BTILEs of a few cells | with few screens it is usually worse, by its fixed cost: some 1,700 bytes on the ZX 48 and 950 on the CPC 464 |
 | `CELLMAP` | no | Jigsaw, Greedy or Chain | **not possible** | the cells are drawn from the program, and the address of a cell comes from its number, so they are whole and one after another |
-| any | yes | any | **does nothing** | there are no datasets in banks to share cells: all is in the program, once. The build ignores the line |
+| any | yes | any | **does nothing** | there are no datasets in banks to share cells: all is in the program. The build ignores the line |
 
 With `CELLMAP`, the BTILEs that are not plain scenery are still there, on all the machines,
 and their cells are packed with Jigsaw or the Greedy. Except where the table says "none", the
@@ -639,7 +639,7 @@ again at once. It only goes to 2 bytes when there is no join of 3:
 In the first one, the short join of `cdef` took the place of the long one that it could have
 in the next round. With few cells Jigsaw often loses nothing, and in many datasets the two take
 the same. With many cells the Greedy wins: in the nine datasets of a version of Cesare for the
-CPC 6128 with `BTILE`, without the block of shared cells, the cells were 11,423 bytes with
+CPC 6128 with `BTILE`, not counting those of the shared block, the cells were 11,423 bytes with
 Jigsaw, or with an older algorithm where it was better, and 10,400 with the Greedy. No way of
 overlapping them can take less than 10,387.
 
@@ -716,8 +716,8 @@ A cell with one line that changes takes 2 bytes, and not 8. In the modes where a
 or 32 bytes there is a byte of bits for each 8 of them.
 
 A cell of the Chain is not whole in the bank, so it has to be made. The row is cut in segments
-of 32 cells at most, each one with its length, in 2 bytes, and its first cell whole. When a screen is entered, the loader
-jumps over the segments where it has no cells. In the others it copies the first cell to a
+of 32 cells at most, each one with its length, in 2 bytes, and its first cell whole. When a
+screen is entered, the loader jumps over the segments where it has no cells. In the others it copies the first cell to a
 buffer, changes there the lines of the next one, and so on, and each time that the cell in the
 buffer is one of the screen it copies it to low memory. The buffer is of one cell. From there
 on, the cells are whole and the game is the same as with the others.
@@ -767,8 +767,8 @@ changes](#what-else-changes)). ZX0 was not built.
   of its advantage: in 4 colours it goes from 1,795 bytes less than the Chain to 568, for a
   bigger buffer in the program and more than three times the time.
 - On the ZX 128, where a cell has 8 bytes, the Chain is smaller: 6,116 bytes, and 6,469 with
-  ZX0 in blocks of 16. ZX0 only takes less in blocks of 128 cells or more, by some 40 bytes
-  with those of 128.
+  ZX0 in blocks of 16. ZX0 only takes less in blocks of some 80 cells or more, by some 40
+  bytes with those of 128.
 
 ZX0 is for any kind of data. The Chain only knows how to say "as the last cell, but for these
 lines", and for that it needs nothing but the last cell.
