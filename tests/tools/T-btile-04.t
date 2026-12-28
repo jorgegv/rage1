@@ -13,6 +13,8 @@
 #            each dataset; what the build says
 #   -cellmap a dataset that keeps no BTILE, with SCREEN_STORE CELLMAP, has no
 #            array
+#   -still   a BTILE with frames that no screen animates: the table of BTILEs, in
+#            colour and in monochrome, has the pointers of its first frame
 #   -seed    the same output with another hash seed
 
 use strict;
@@ -73,7 +75,7 @@ my @SCREENS = ( [ 'Main', 0, qw( Row Next House Twin One Anim ) ], [ 'S1', 1, qw
 my %POOL = ( 0 => 'abcdefghij', 1 => 'abcdefghjk', 2 => 'f' );
 
 sub game {
-    my ( $platform, $shared, $cellmap ) = @_;
+    my ( $platform, $shared, $cellmap, $still ) = @_;
     my $t = make_game();
     edit_file( $t, 'game_config/Game.gdata', 'ZX_TARGET	48', "PLATFORM	$platform" . ( $platform eq 'cpc6128' ? "\n\tCPC_MODE	1_MONO" : '' ) );
     add_lines( $t, 'game_config/Game.gdata', 'END_GAME_CONFIG', "SHARED_BTILE_CELLS\tENABLED=1 SIZE=256" ) if $shared;
@@ -92,7 +94,7 @@ sub game {
         my $row = 1;
         write_file( $t, "map/$name.gdata", "BEGIN_SCREEN\n\tNAME\t$name\n\tDATASET\t$dataset\n\tHERO\tSTARTUP_XPOS=16 STARTUP_YPOS=16\n"
             . join( '', map { sprintf( "\t%s\tNAME=D%s BTILE=%s ROW=%d COL=4%s\n", $dataset == 2 ? 'OBSTACLE' : 'DECORATION', $_, $_, 2 * $row++,
-                $_ eq 'Anim' ? ' ANIMATION_DELAY=5 SEQUENCE_DELAY=10 SEQUENCE=Run' : '' ) } @tiles ) . "END_SCREEN\n" );
+                $_ eq 'Anim' && ! $still ? ' ANIMATION_DELAY=5 SEQUENCE_DELAY=10 SEQUENCE=Run' : '' ) } @tiles ) . "END_SCREEN\n" );
     }
     return $t;
 }
@@ -137,6 +139,19 @@ foreach my $platform ( qw( cpc6128 zx128 ) ) {
     my $r = run_datagen( game( 'cpc6128', 0, 1 ), platform => 'cpc6128' );
     is( $r->{status}, 0, '-cellmap: datagen exits 0' ) or diag( $r->{err} );
     unlike( slurp( "$r->{gen}/datasets/dataset_2.src/main.c" ), qr/btile_tiles/, '-cellmap: no array in dataset 2' );
+}
+
+# -still
+foreach my $color ( 'FULL', 'MONO GAMEAREA_ATTR=INK_WHITE|PAPER_BLACK' ) {
+    my $t = game( 'zx128', 0, 0, 1 );
+    add_lines( $t, 'game_config/Game.gdata', 'END_GAME_CONFIG', "COLOR\tMODE=$color" );
+    my $r = run_datagen( $t, platform => 'zx128' );
+    my $name = '-still: ' . substr( $color, 0, 4 );
+    is( $r->{status}, 0, "$name: datagen exits 0" ) or diag( $r->{err} );
+    my $c = slurp( "$r->{gen}/datasets/dataset_0.src/main.c" );
+    my ( $first ) = $c =~ /^\/\/ Start of Big tile 'Anim'\n\n\/\/ Frame 0: pointers (\d+) to/m;
+    my ( $line ) = grep { /\bbtile_Anim_|\/\/ Anim$/ } split( /\n/, ( $c =~ /^struct btile_s all_btiles\[ \d+ \] = \{\n(.*?)^\};/ms )[ 0 ] );
+    like( $line, qr/^\t\{ 1, 2, &btile_tiles\[ $first \]/, "$name: the table has the first frame of Anim" );
 }
 
 done_testing();

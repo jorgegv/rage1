@@ -475,7 +475,7 @@ uint8_t *btile_tiles[ 824 ] = {
 
 The first cell of `Wall` is in the block and the second in the dataset. The BTiles of a
 dataset share the pointers too ([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md#update-the-pointers)). A dataset whose
-cells are all in the block has no array. The duplicates inside a dataset are
+cells are all in the block has no array of cells. The duplicates inside a dataset are
 removed as before, among the cells that are left.
 
 ### Drawing does not change

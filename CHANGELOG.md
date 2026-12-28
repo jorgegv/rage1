@@ -1,8 +1,8 @@
 # RAGE1 ChangeLog
 
-## 0.7.4
+## 0.7.4 (2026-12-28)
 
-A game made with RAGE1 0.7.3 needs no change.
+A game made with RAGE1 0.7.3 needs no change.  JSP and the Docker images are the same.
 
 - The cells of the cell maps, on the ZX 128 and the CPC 6128, are packed with the algorithm
   that takes the least of three: Jigsaw, the Greedy, that now stores each cell in the
