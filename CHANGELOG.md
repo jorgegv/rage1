@@ -9,7 +9,9 @@ A game made with RAGE1 0.7.3 needs no change.  JSP and the Docker images are the
   form (upside down, mirrored) that overlaps best, and a new one, the Chain, that stores of
   each cell only the bytes that are not as in a cell that is nearly the same.  In Cesare
   they go from 15,756 bytes to 11,809 in 4 colours (CPC 6128), and from 7,787 to 6,759 on
-  the ZX 128.  There is nothing to choose.
+  the ZX 128.  There is nothing to choose.  The Chain is selected only if it saves more
+  than its code, 60 to 90 bytes of the program: a game with `SCREEN_STORE CELLMAP` needs them
+  free there.  With it a screen takes a little longer to be drawn (`doc/SCREEN-STORE.md`).
 - The build says what each packing algorithm takes and which one it selected, for the cell
   maps, for each dataset and for the block of shared cells, that now tries Jigsaw too, and a
   line for all the game, that `make mem` repeats (`doc/BTILE-DATA-DEDUPE.md`).  The bytes of
