@@ -462,13 +462,19 @@ the block are left out of the dataset's array, and their pointers are numbers
 instead of places in that array. In `build/generated/datasets/dataset_<n>.src/main.c`:
 
 ```
-uint8_t *btile_Wall_frame_0_tiles[ 2 ] = {
-	(uint8_t *) 0x0128,
-	&all_dataset_btile_data[ 40 ]
-};
+uint8_t *btile_tiles[ 824 ] = {
+	...
+	(uint8_t *) 0x0128,	// 16
+	&all_dataset_btile_data[ 40 ],	// 17
+	...
+
+// Start of Big tile 'Wall'
+
+// Frame 0: pointers 16 to 17 of btile_tiles
 ```
 
-The first cell is in the block and the second in the dataset. A dataset whose
+The first cell of `Wall` is in the block and the second in the dataset. The BTiles of a
+dataset share the pointers too ([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md#update-the-pointers)). A dataset whose
 cells are all in the block has no array. The duplicates inside a dataset are
 removed as before, among the cells that are left.
 

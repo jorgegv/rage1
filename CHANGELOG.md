@@ -13,8 +13,16 @@ A game made with RAGE1 0.7.3 needs no change.
 - The build says what each packing algorithm takes and which one it selected, for the cell
   maps, for each dataset and for the block of shared cells, that now tries Jigsaw too, and a
   line for all the game, that `make mem` repeats (`doc/BTILE-DATA-DEDUPE.md`).  The bytes of
-  a game without `SCREEN_STORE CELLMAP` do not change, unless Jigsaw wins in its block of
-  shared cells.
+  a game without `SCREEN_STORE CELLMAP` do not change for this, unless Jigsaw wins in its
+  block of shared cells.
+- The BTILEs of a dataset, and those of the program, share their pointers to cells: the
+  array of a BTILE that is inside the one of another, or that starts with the end of
+  another, is not stored again (`doc/BTILE-DATA-DEDUPE.md`).  It is done in all the games,
+  and nothing changes in the game's data or code.  In Cesare for the ZX 128 the datasets go
+  from 52,166 to 51,496 bytes in the banks, and the largest one, unpacked, from 10,086 to
+  9,844.  The build and `make mem` say what the pointers take.  In the generated C there is
+  no `btile_<name>_frame_<n>_tiles` any more, but one array, `btile_tiles`, for all: a tool
+  that reads those names has to change.
 
 ## 0.7.3 (2026-12-27)
 

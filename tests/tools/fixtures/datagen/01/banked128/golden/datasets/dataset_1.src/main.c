@@ -35,11 +35,14 @@ uint8_t all_dataset_btile_data[ 8 ] = {
 	0x3c,0x3c,0x3c,0x3c,0x3c,0x3c,0x3c,0x3c,
 };
 
+// Pointers to the cells of the BTILEs.  Each BTILE says below where its own are
+uint8_t *btile_tiles[ 1 ] = {
+	&all_dataset_btile_data[ 0 ],	// 0
+};
+
 // Start of Big tile 'Rock'
 
-uint8_t *btile_Rock_frame_0_tiles[ 1 ] = {
-	&all_dataset_btile_data[ 0 ]
-};
+// Frame 0: pointers 0 to 0 of btile_tiles
 uint8_t btile_Rock_frame_0_attrs[ 1 ] = {
 	INK_WHITE | PAPER_RED
 };
@@ -48,7 +51,7 @@ uint8_t btile_Rock_frame_0_attrs[ 1 ] = {
 
 // Dataset BTile table
 struct btile_s all_btiles[ 1 ] = {
-	{ 1, 1, &btile_Rock_frame_0_tiles[0], &btile_Rock_frame_0_attrs[0] },
+	{ 1, 1, &btile_tiles[ 0 ], &btile_Rock_frame_0_attrs[0] },
 };
 // End of Dataset BTile table
 

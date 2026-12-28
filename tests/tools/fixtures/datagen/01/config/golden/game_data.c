@@ -81,17 +81,20 @@ uint8_t all_dataset_btile_data[ 8 ] = {
 	0xff,0x81,0xbd,0xa5,0xa5,0xbd,0x81,0xff,
 };
 
+// Pointers to the cells of the BTILEs.  Each BTILE says below where its own are
+uint8_t *btile_tiles[ 1 ] = {
+	&all_dataset_btile_data[ 0 ],	// 0
+};
+
 // Start of Big tile 'Block'
 
-uint8_t *btile_Block_frame_0_tiles[ 1 ] = {
-	&all_dataset_btile_data[ 0 ]
-};
+// Frame 0: pointers 0 to 0 of btile_tiles
 
 // End of Big tile 'Block'
 
 // Dataset BTile table
 struct btile_s all_btiles[ 1 ] = {
-	{ 1, 1, &btile_Block_frame_0_tiles[0] },
+	{ 1, 1, &btile_tiles[ 0 ] },	// Block
 };
 // End of Dataset BTile table
 

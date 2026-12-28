@@ -41,7 +41,8 @@ rectangles of cells, with `OBSTACLE`, `DECORATION` and the like.
 
 **`BTILE`** stores what you wrote: each BTILE once, with its cells, and for each screen the
 list of what is placed and where. A BTILE takes 8 bytes for each different cell (16 or 32
-in some modes of the CPC), and 2 or 3 more for each of its cells, different or not. Each
+in some modes of the CPC), and 2 or 3 more for each of its cells, different or not (2 of
+them, the pointer, are not stored again if another BTILE has the same cells in a row). Each
 placement takes 6 bytes.
 
 **`CELLMAP`** stores the result: each different cell of the game once, with a number, and
@@ -113,7 +114,7 @@ flowchart LR
     subgraph B["SCREEN_STORE BTILE"]
         b1["Placements<br/>type, row, column, BTILE"]:::store
         b2["Table of BTILEs<br/>rows, columns"]:::store
-        b3["Arrays of pointers<br/>one for each BTILE"]:::store
+        b3["Arrays of pointers<br/>one for each BTILE,<br/>that share what is repeated"]:::store
         b4["Cells<br/>once in each dataset"]:::store
         b1 -.-> b2 -.-> b3 -.-> b4
     end
@@ -531,12 +532,17 @@ the lines of Cesare for the CPC 6128, in 4 colours:
   packing of dataset_7: Jigsaw 1,474, Greedy 1,459 bytes: Greedy selected
   packing of dataset_8: Jigsaw 348, Greedy 348 bytes: Jigsaw selected
   packing of the game: Chain for the cell maps; Greedy for the BTILEs in the program, 2 datasets; Jigsaw for 6 datasets: 15,820 bytes
+  pointers of the BTILEs: 600 bytes without sharing them, 600 shared
 ```
 
 There is a line for the cell maps, one for what is left of BTILEs in each dataset and in the
-program, and a last one for all the game, that `make mem` repeats. The bytes of the datasets
-are those before the dataset is packed with ZX0, so in the banks they take less. The names
-are those of the algorithms:
+program, and two last ones for all the game, that `make mem` repeats: the cells, and the
+pointers to them that the BTILEs have. The bytes of the datasets are those before the
+dataset is packed with ZX0, so in the banks they take less. BTILEs that have the same cells
+in the same order share their pointers
+([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md#update-the-pointers)). Here the few BTILEs that
+are left have none in common; in Cesare for the ZX 128, with `BTILE`, they go from 24,582
+bytes to 22,006. The names in the lines of the cells are those of the algorithms:
 
 - **Jigsaw** and the **Greedy** look for cells that end with the same bytes that another
   one starts with, and store those bytes once.
@@ -566,7 +572,7 @@ First find your message:
 |---|---|
 | `dataset_N.bin size (…) is greater than … bytes: N bytes too many`, or `dataset_N.bin (…) > DATASET_MAXSIZE (…): N bytes too many` on the CPC 6128 | the dataset buffer: this dataset is too big, unpacked |
 | `There is no dataset layout possible with the available memory banks: …` | the banks |
-| `the cell maps (…) do not fit in what is left of the banks (…): N bytes too many` | the banks, by the cells |
+| `the cell maps (…) do not fit in what is left of the banks (…): N bytes too many`, or `up to N bytes too many` if they are packed with the Chain, that is cut only in some places | the banks, by the cells |
 | `the main binary ends at $…, N bytes into …` | the memory of the program (ZX) |
 | `these symbols must be below $C000, and the highest starts N bytes over it` | the low memory of the program (ZX 128) |
 | `… N bytes too many: reduce the program size …` | the memory of the program (CPC) |
@@ -791,6 +797,12 @@ at the fullest screen first.
 Measured with the two builds of each game. The games are those of `games/`, all small, and
 Cesare, a game of 56 full screens. Nothing else changes in them, but the address of the
 interrupt table of Cesare for the ZX 128, which is lower with `CELLMAP`.
+
+They are from before the BTILEs shared their pointers
+([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md#update-the-pointers)), so now `BTILE` takes a
+little less. In Cesare for the ZX 128 the datasets take 51,496 bytes and not 52,166, and
+the largest one 9,844 and not 10,086. In the small games of the tables it is 21 bytes or
+less; `mapgen` was measured again only on the ZX 48 and the CPC 464, where it is 2.
 
 ### ZX 48 and CPC 464
 

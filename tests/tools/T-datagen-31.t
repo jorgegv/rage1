@@ -18,6 +18,9 @@
 #   -overlap  the cells overlap in the block, so more of them fit, and their
 #             addresses are any byte; the one that does not fit is in the
 #             datasets; the same block and pointers for any Perl hash seed
+#   -ties     where Jigsaw and the Greedy take the same, the block has the bytes
+#             of the Greedy, and a dataset those of Iteration 2 (here the same as
+#             the Greedy's), as always: another order would change the games
 #   -place    where the block goes, in game_data.h, and the dataset buffer: on
 #             the CPC 6128 at 0x0100, and the buffer (datagen -B) goes up to
 #             its end, or stays if it is above; on the ZX 128 it ends where
@@ -33,7 +36,7 @@ use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff btile_pointers );
 use Test::More;
 
 # the BTiles: their cells, a hex byte repeated in the 8 lines of each, or the 8
@@ -78,7 +81,7 @@ sub run_game {
 }
 
 # the cells of each BTile of a dataset, in hex, read as the engine does
-# through the pointers of btile_<name>_frame_0_tiles; and the size of the
+# through the table of BTiles and btile_tiles; and the size of the
 # dataset's own cells, undef without them
 sub cells {
     my ( $r, $dataset, $size ) = @_;
@@ -86,12 +89,12 @@ sub cells {
     my ( $own ) = $c =~ /uint8_t all_dataset_btile_data\[ \d+ \] = \{(.*?)\};/s;
     $own = pack( 'C*', map { hex } $own =~ /0x([0-9a-f]{2})/g ) if defined( $own );
     my %cells;
-    while ( $c =~ /uint8_t \*btile_(\w+)_frame_0_tiles\[ \d+ \] = \{(.*?)\};/sg ) {
-        my ( $name, $list ) = ( $1, $2 );
+    my $pointers = btile_pointers( $c );
+    foreach my $name ( keys %$pointers ) {
         $cells{ $name } = [ map {
                 /^&all_dataset_btile_data\[ (\d+) \]$/ ? unpack( 'H*', substr( $own // '', $1, $size ) ) :
                 /^\(uint8_t \*\) 0x([0-9a-f]{4})$/ ? unpack( 'H*', substr( $r->{block} // '', hex( $1 ) - hex( $r->{define}{SHARED_BTILE_CELLS_BASE} ), $size ) ) : "?$_"
-            } map { s/^\s+|\s+$//gr } split( /,/, $list ) ];
+            } map { $_ // '' } @{ $pointers->{ $name }[ 0 ] } ];
     }
     return ( \%cells, defined( $own ) ? length( $own ) : undef, $c );
 }
@@ -153,6 +156,17 @@ foreach my $mode ( '1_MONO', 1, 'zx128' ) {
     }
     my @gen = map { run_game( "-overlap, hash seed $_", 'ENABLED=1 SIZE=11', @o, seed => $_ ) } 0 .. 3;
     is( gen_diff( $gen[0]{gen}, $gen[ $_ ]{gen} ), undef, "-overlap: hash seed $_: the output of hash seed 0" ) foreach 1 .. 3;
+}
+{
+    # two pairs of cells: in each one, the end of any of the two is the start of the
+    # other. Jigsaw puts the second one first
+    local @TILE{ qw( Pair PairOwn ) } = ( [ qw( 0102020302010202 0203030203030201 ) ], [ qw( 0405050605040505 0506060506060504 ) ] );
+    my $r = run_game( '-ties', 'ENABLED=1', screens => [ [ 'Main', 0, 'Pair', 'PairOwn' ], [ 'S1', 1, 'Pair' ] ] );
+    is( unpack( 'H*', $r->{block} // '' ), '010202030201020203030203030201', '-ties: the block' );
+    my ( $cells, undef, $c ) = cells( $r, 0, 8 );
+    is_deeply( $cells->{ $_ }, $TILE{ $_ }, "-ties: the cells of $_" ) foreach qw( Pair PairOwn );
+    my ( $own ) = $c =~ /uint8_t all_dataset_btile_data\[ \d+ \] = \{(.*?)\};/s;
+    is( join( '', ( $own // '' ) =~ /0x([0-9a-f]{2})/g ), '040505060504050506060506060504', '-ties: the cells of the dataset' );
 }
 my %JSP = ( config => "PLATFORM\tzx128\n\tGFX_BACKEND\tJSP", platform => 'zx128' );
 my %SP1 = ( config => "PLATFORM\tzx128", platform => 'zx128' );

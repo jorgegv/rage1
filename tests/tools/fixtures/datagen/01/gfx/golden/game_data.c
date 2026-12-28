@@ -46,14 +46,20 @@ uint8_t all_dataset_btile_data[ 47 ] = {
 	0x40,0x20,0x10,0x08,0x04,0x02,0x01,0x00,0x0f,0x0f,0x0f,0x0f,0x0f,0x0f,0x0f,
 };
 
+// Pointers to the cells of the BTILEs.  Each BTILE says below where its own are
+uint8_t *btile_tiles[ 6 ] = {
+	&all_dataset_btile_data[ 15 ],	// 0
+	&all_dataset_btile_data[ 23 ],	// 1
+	&all_dataset_btile_data[ 0 ],	// 2
+	&all_dataset_btile_data[ 31 ],	// 3
+	&all_dataset_btile_data[ 7 ],	// 4
+	&all_dataset_btile_data[ 39 ],	// 5
+};
+
 // Start of Big tile 'Anim'
 
-uint8_t *btile_Anim_frame_0_tiles[ 1 ] = {
-	&all_dataset_btile_data[ 15 ]
-};
-uint8_t *btile_Anim_frame_1_tiles[ 1 ] = {
-	&all_dataset_btile_data[ 23 ]
-};
+// Frame 0: pointers 0 to 0 of btile_tiles
+// Frame 1: pointers 1 to 1 of btile_tiles
 uint8_t btile_Anim_frame_0_attrs[ 1 ] = {
 	INK_GREEN | PAPER_BLACK
 };
@@ -61,8 +67,8 @@ uint8_t btile_Anim_frame_1_attrs[ 1 ] = {
 	INK_GREEN | PAPER_BLACK | BRIGHT
 };
 struct btile_frame_s btile_Anim_frames[ 2 ] = {
-	{ .tiles = &btile_Anim_frame_0_tiles[0], .attrs = &btile_Anim_frame_0_attrs[0] },
-	{ .tiles = &btile_Anim_frame_1_tiles[0], .attrs = &btile_Anim_frame_1_attrs[0] }
+	{ .tiles = &btile_tiles[ 0 ], .attrs = &btile_Anim_frame_0_attrs[0] },
+	{ .tiles = &btile_tiles[ 1 ], .attrs = &btile_Anim_frame_1_attrs[0] }
 };
 
 uint8_t btile_Anim_sequence_Blink_frame_numbers[ 2 ] = { 0,1 };
@@ -76,14 +82,12 @@ struct animation_sequence_s btile_Anim_sequences[ 1 ] = {
 
 // Start of Big tile 'Block'
 
-uint8_t *btile_Block_frame_0_tiles[ 1 ] = {
-	&all_dataset_btile_data[ 0 ]
-};
+// Frame 0: pointers 2 to 2 of btile_tiles
 uint8_t btile_Block_frame_0_attrs[ 1 ] = {
 	INK_YELLOW | PAPER_BLACK
 };
 struct btile_frame_s btile_Block_frames[ 1 ] = {
-	{ .tiles = &btile_Block_frame_0_tiles[0], .attrs = &btile_Block_frame_0_attrs[0] }
+	{ .tiles = &btile_tiles[ 2 ], .attrs = &btile_Block_frame_0_attrs[0] }
 };
 
 
@@ -92,14 +96,12 @@ struct btile_frame_s btile_Block_frames[ 1 ] = {
 
 // Start of Big tile 'Png'
 
-uint8_t *btile_Png_frame_0_tiles[ 1 ] = {
-	&all_dataset_btile_data[ 31 ]
-};
+// Frame 0: pointers 3 to 3 of btile_tiles
 uint8_t btile_Png_frame_0_attrs[ 1 ] = {
 	INK_RED | PAPER_BLACK | BRIGHT
 };
 struct btile_frame_s btile_Png_frames[ 1 ] = {
-	{ .tiles = &btile_Png_frame_0_tiles[0], .attrs = &btile_Png_frame_0_attrs[0] }
+	{ .tiles = &btile_tiles[ 3 ], .attrs = &btile_Png_frame_0_attrs[0] }
 };
 
 
@@ -108,16 +110,13 @@ struct btile_frame_s btile_Png_frames[ 1 ] = {
 
 // Start of Big tile 'Wide'
 
-uint8_t *btile_Wide_frame_0_tiles[ 2 ] = {
-	&all_dataset_btile_data[ 7 ],
-	&all_dataset_btile_data[ 39 ]
-};
+// Frame 0: pointers 4 to 5 of btile_tiles
 uint8_t btile_Wide_frame_0_attrs[ 2 ] = {
 	INK_CYAN | PAPER_BLUE,
 	INK_MAGENTA | PAPER_BLUE
 };
 struct btile_frame_s btile_Wide_frames[ 1 ] = {
-	{ .tiles = &btile_Wide_frame_0_tiles[0], .attrs = &btile_Wide_frame_0_attrs[0] }
+	{ .tiles = &btile_tiles[ 4 ], .attrs = &btile_Wide_frame_0_attrs[0] }
 };
 
 

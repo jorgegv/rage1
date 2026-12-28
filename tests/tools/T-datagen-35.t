@@ -45,7 +45,7 @@ use strict;
 use warnings;
 use FindBin;
 use lib "$FindBin::Bin/lib";
-use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff cell_map_cells );
+use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp gen_diff cell_map_cells btile_pointers );
 use Test::More;
 
 my ( $TOP, $LEFT, $ROWS, $COLS ) = ( 1, 1, 21, 30 );	# GAME_AREA of the fixture
@@ -163,16 +163,15 @@ sub placements {
     my ( $own ) = $c =~ /uint8_t all_dataset_btile_data\[ \d+ \] = \{(.*?)\};/s;
     $own = pack( 'C*', map { hex } ( $own // '' ) =~ /0x([0-9a-f]{2})/g );
     my %cells;
-    while ( $c =~ /uint8_t \*btile_(\w+)_frame_0_tiles\[ \d+ \] = \{(.*?)\};/sg ) {
-        my ( $name, $list ) = ( $1, $2 );
-        $cells{ $name } = [ map { substr( $own, $_, $size ) } $list =~ /&all_dataset_btile_data\[ (\d+) \]/g ];
+    my $pointers = btile_pointers( $c );
+    foreach my $name ( keys %$pointers ) {
+        $cells{ $name } = [ map { /^&all_dataset_btile_data\[ (\d+) \]$/ ? substr( $own, $1, $size ) : '' } @{ $pointers->{ $name }[ 0 ] } ];
         next if not $r->{attrs};
         my ( $attrs ) = $c =~ /uint8_t btile_${name}_frame_0_attrs\[ \d+ \] = \{(.*?)\};/s;
         my @a = split( /,/, $attrs );
         $_ .= chr( attr_of( shift( @a ) ) ) foreach @{ $cells{ $name } };
     }
-    my ( $all ) = $c =~ /struct btile_s all_btiles\[ \d+ \] = \{(.*?)\n\};/s;
-    my @btiles = map { [ $dims{ $_ }[ 0 ], $dims{ $_ }[ 1 ], $cells{ $_ } ] } ( $all // '' ) =~ /btile_(\w+?)_frame(?:s|_0_tiles)\[0\]/g;
+    my @btiles = map { [ $dims{ $_ }[ 0 ], $dims{ $_ }[ 1 ], $cells{ $_ } ] } $c =~ /^\/\/ Start of Big tile '(\w+)'$/mg;
     my %screens;
     while ( $c =~ /struct btile_pos_s screen_(\w+)_btile_pos\[ \d+ \] = \{(.*?)\};/sg ) {
         my ( $name, $list ) = ( $1, $2 );
@@ -332,9 +331,9 @@ foreach my $algorithm ( qw( Jigsaw Greedy Chain ) ) {
         'the cell maps: Jigsaw 53, Greedy 52, Chain 57 bytes: Greedy selected',
         'dataset_0: Jigsaw 46, Greedy 42 bytes: Greedy selected',
         'dataset_1: Jigsaw 23, Greedy 23 bytes: Jigsaw selected',
-        'the game: Greedy for the cell maps, 1 dataset; Jigsaw for the BTILEs in the program, 1 dataset: 125 bytes' ),
+        'the game: Greedy for the cell maps, 1 dataset; Jigsaw for the BTILEs in the program, 1 dataset: 125 bytes' ) . "  pointers of the BTILEs: 32 bytes without sharing them, 26 shared\n",
         '-packing: what the build says' );
-    is( slurp( "$r->{gen}/packing.txt" ), ( $lines =~ /^  (packing of the game: .*\n)/m )[ 0 ], '-packing: the line for make mem' );
+    is( slurp( "$r->{gen}/packing.txt" ) =~ s/^/  /gmr, ( $lines =~ /^(  packing of the game: .*)/ms )[ 0 ], '-packing: the lines for make mem' );
 }
 
 # -zx48-many
