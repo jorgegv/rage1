@@ -404,7 +404,7 @@ over it. There is nothing left to win by looking for a better order.
 ## Update: the Chain
 
 The Greedy is so close to its limit that overlapping cells has nothing more to
-give. The Chain (it was thought of by the author of RAGE1) looks for another kind
+give. The Chain looks for another kind
 of repetition. In the scenery of a game many cells are nearly the same as another
 one: the next brick, with a crack; the same edge, one pixel lower. The Chain puts
 the cells in a row, each one next to the one that it is most like, and stores of
