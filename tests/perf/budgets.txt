@@ -3,16 +3,16 @@
 # #214, is not counted), worst and average over the perf.jds run, per game.
 #
 # Builds are reproducible since #217 (D-02): the budgets come from one build
-# of commit 5cde1069 (0.7.5 and the change of P-01 below) in the z88dk 2.5 CI
+# of commit d85f38af (0.7.5 and the change of P-01 below) in the z88dk 2.5 CI
 # image (zcc v26997-37960a1a59-20261221), run in JNEXT 1.5.19, 2026-12-29.
 #
 # Until then the worst loop pass of some games took one of two values, by the
-# code layout, and the budgets kept the upper one.  The events behind it were
-# a beeper effect, which stops the loop some 2 M T-states, in the pass of a
-# screen change, and a warp of the screen tour in the first pass of a game,
-# which drew two screens.  perf.jds now leaves both out: builds of 06eef876
+# code layout, and the budgets kept the upper one.  The events behind it,
+# traced on default and default_jsp, were a beeper effect, which stops the
+# loop some 2 M T-states, in the pass of a screen change, and a warp of the
+# screen tour in the first pass of a game, which drew two screens.  perf.jds now leaves both out: builds of 06eef876
 # and b19d224a, with other layouts, agree within 2.3 % in the worst of every
-# game, and 8 % in the average.
+# game but colour_themes, which is newer, and 8 % in the average.
 # To re-record: copy tests/results/perf/budgets.measured of one container
 # build.
 # A build whose D-54 probe shows a miscompiled RUN_ONLY_ONCE_PER_FRAME (a
@@ -37,12 +37,12 @@ damage_mode   2401654   76556
 default       2665151   97996
 default_jsp   2143464   87487
 get_weapon    2561902   86541
-mapgen        1105939   24757
+mapgen        1105939   25928
 minimal        557157   34017
 minimal_jsp    337447   31305
 monochrome    2467180   86579
 overlay_shadow  554387   34999
 sub_bufs_128   550580   36500
 sub_bufs_48    559238   34230
-tutorial      2049249   51104
+tutorial      1123749   52585
 vortex2       2673449   88803

@@ -3875,8 +3875,8 @@ copy them). The run, with no wait on game state:
   opcode 0x76 at `PC`) to the `on interrupt` that ends it. The time of a
   beeper effect, which stops the loop, is not counted either (from
   `beeper_play_pending_fx` to the return to `check_loop_flags`, or to the
-  loop where the call is a jump, on 48K). Worst, and the average from partial sums logged every 1000 iterations and added up by
-  `check.pl`. FAIL when the worst or the average is more than the threshold
+  loop where the call is a jump, on 48K). Worst, and the average from partial
+  sums logged every 1000 iterations and added up by `check.pl`. FAIL when the worst or the average is more than the threshold
   (15 %) above the budget, or the game has no budget; a figure more than
   15 % below its budget passes with "under budget". **Busy-loop check**
   (#214): every iteration either halts until an interrupt or crosses a
@@ -3905,9 +3905,10 @@ copy them). The run, with no wait on game state:
   engine's speed: the hero died, with its blocking beeper effect (2.1 M), in
   the pass that drew a screen (2.1 M). That is the event behind the "two
   values by the code layout" of the paragraphs below, with another: a warp
-  of the screen tour in the first pass of a game, that drew two screens.
+  of the screen tour in the first pass of a game, that drew two screens
+  (traced on `default` and `default_jsp`).
   Both are left out now, and all the budgets come from one container build of
-  5cde1069 (JNEXT 1.5.19). `blobs`, `crumbs`, `default`, `get_weapon`,
+  d85f38af (JNEXT 1.5.19). `blobs`, `crumbs`, `default`, `get_weapon`,
   `monochrome` and `vortex2` go down from 3.8–4.8 M to 2.4–2.7 M. Builds of
   06eef876 and b19d224a, whose layouts differ, agree within 2.3 % in the worst
   figures and 8 % in the averages.
