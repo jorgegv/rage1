@@ -15,6 +15,8 @@
 # builds; get_weapon's from #257) until the event behind it is identified:
 # blobs worst and avg, crumbs worst, default worst, get_weapon worst (#417),
 # monochrome worst, vortex2 worst.
+# And colour_themes, that is newer: its first build (0.7.5), in JNEXT of
+# 2026-12-29.
 # To re-record: copy tests/results/perf/budgets.measured of one container
 # build, except the kept figures.
 # A build whose D-54 probe shows a miscompiled RUN_ONLY_ONCE_PER_FRAME (a
@@ -33,6 +35,7 @@ toolchain v26997-37960a1a59-20261221
 
 # game         worst     avg
 blobs         4525470  103452
+colour_themes  650694   26173
 crumbs        3834621   90756
 damage_mode   2400173   80204
 default       4815481   96326

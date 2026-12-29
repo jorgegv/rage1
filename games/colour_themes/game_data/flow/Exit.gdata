@@ -1,0 +1,7 @@
+// at the door the game ends, and the menu comes again
+BEGIN_RULE
+	SCREEN	Room
+	WHEN	GAME_LOOP
+	CHECK	HERO_OVER_HOTZONE Exit
+	DO	END_OF_GAME
+END_RULE

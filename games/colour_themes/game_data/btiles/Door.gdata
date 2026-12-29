@@ -1,0 +1,28 @@
+// half red. It has a state, so it is never in the cell map
+BEGIN_BTILE
+	NAME	Door
+	ROWS	2
+	COLS	2
+
+	PIXELS	################################
+	PIXELS	##............................##
+	PIXELS	##..########........########..##
+	PIXELS	##..########........########..##
+	PIXELS	##..########........########..##
+	PIXELS	##..########........########..##
+	PIXELS	##..########........########..##
+	PIXELS	##............................##
+	PIXELS	##............................##
+	PIXELS	##..########........########..##
+	PIXELS	##..########........########..##
+	PIXELS	##..########........########..##
+	PIXELS	##..########........########..##
+	PIXELS	##..########........########..##
+	PIXELS	##............................##
+	PIXELS	################################
+
+	ATTR	INK_RED | PAPER_BLACK | BRIGHT
+	ATTR	INK_CYAN | PAPER_BLACK | BRIGHT
+	ATTR	INK_RED | PAPER_BLACK | BRIGHT
+	ATTR	INK_CYAN | PAPER_BLACK | BRIGHT
+END_BTILE

@@ -1,0 +1,18 @@
+// a rug, red but for the darkest theme
+BEGIN_BTILE
+	NAME	Rug
+	ROWS	1
+	COLS	2
+
+	PIXELS	##..##..##..##..##..##..##..##..
+	PIXELS	..##..##..##..##..##..##..##..##
+	PIXELS	##..##..##..##..##..##..##..##..
+	PIXELS	..##..##..##..##..##..##..##..##
+	PIXELS	##..##..##..##..##..##..##..##..
+	PIXELS	..##..##..##..##..##..##..##..##
+	PIXELS	##..##..##..##..##..##..##..##..
+	PIXELS	..##..##..##..##..##..##..##..##
+
+	ATTR	INK_RED | PAPER_BLACK | BRIGHT
+	ATTR	INK_RED | PAPER_BLACK | BRIGHT
+END_BTILE

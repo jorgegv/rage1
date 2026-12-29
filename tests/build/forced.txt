@@ -27,6 +27,7 @@ minimal         128 build
 minimal_jsp     128 build
 mapgen          128 build
 sub_bufs_48     128 build
+colour_themes   128 build
 blobs           48  build
 crumbs          48  build
 damage_mode     48  build

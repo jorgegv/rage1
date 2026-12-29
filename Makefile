@@ -525,6 +525,11 @@ build-minimal_jsp:
 build-default_jsp:
 	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/default_jsp
 
+# colour themes chosen in the menu (doc/COLOUR-THEMES.md), for the ZX 48K; its
+# cpc6128/ overlay builds with build-colour_themes-cpc6128
+build-colour_themes:
+	$(MYMAKE) build target_game=$(TEST_GAMES_DIR)/colour_themes
+
 # Phase A4: exercises the sibling-tree overlay mechanism end-to-end.
 # Shared game_data/ + a zx128/ overlay that recolours the Live BTile.
 build-overlay_shadow:

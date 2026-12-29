@@ -8,7 +8,7 @@
 //
 ////////////////////////////////////////////////////////////////////////////////
 
-// Tier U program "themes" (doc/testing/TEST-PLAN.md 6.19): what a game needs for
+// Tier U program "themes" (doc/testing/TEST-PLAN.md 6.18): what a game needs for
 // colour themes chosen while it runs (doc/COLOUR-THEMES.md).
 //
 // The guest drives every phase from its USER_GAME_LOOP hook, which ends with a
