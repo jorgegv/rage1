@@ -285,8 +285,6 @@ $(SDCC_IX_LIB):
 	z88dk-z80asm -mz80 -D__SDCC_IX -I$(Z88DK_ROOT)/libsrc -O$(SDCC_IX_DIR)/obj -x$@ \
 		$(shell grep -l __SDCC_IX $(SDCC_IX_SRC_DIR)/*.asm)
 
-main: $(CPC_NAME)
-
 # Single-step build+link+package. zcc writes the linked binary as
 # $(CPC_NAME) (no extension) plus $(CPC_NAME).dsk and a $(CPC_NAME).map.
 # __crt_org_bss=-1 (#457): the bss keeps its addresses, right after the
@@ -300,6 +298,8 @@ $(CPC_NAME): $(CPC_SRC) $(CELL_MAPS_GRIDS) $(SDCC_IX_DEP) $(RAGE1_LIB)
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) -pragma-define:__crt_org_bss=-1 \
 		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC) $(RAGE1_LIB_LDFLAGS)
 	mv $(CPC_NAME).dsk $(ZCC_DSK)
+
+$(MAIN_BIN): $(CPC_NAME)
 	cp $(CPC_NAME) $(MAIN_BIN)
 	cp $(CPC_NAME).map main.map
 
