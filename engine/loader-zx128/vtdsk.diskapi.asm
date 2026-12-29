@@ -147,12 +147,18 @@ fdc_load_sectors:
 	call fdc_receive_results
 	jp nc,fdc_panic
 
-	ld a,(fdc_status_data+1)	;; check ST1 register status
-	jr nz,fdc_ld_p_end		;; if any bit is set, error
+	;; ST1 register status: bit 7 (end of track) is set after a good read,
+	;; since the +3 does not tell the FDC when to stop; any other bit is
+	;; an error
+	ld a,(fdc_status_data+1)
+	and 0x7f
+	jp nz,fdc_panic
+	ld a,(fdc_status_data)		;; ST0: drive fault, drive not ready
+	and 0x18
+	jp nz,fdc_panic
 
 	scf				;; success
 
-fdc_ld_p_end:
 	pop ix
 	ret
 
@@ -356,7 +362,10 @@ fdc_rec_res_loop:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 fdc_read_id:
 	push af
+	ld b,10				;; tries
 
+fdc_read_id_try:
+	push bc
 	ld de,data_cmd_read_id
 
 	call fdc_send_command
@@ -365,10 +374,14 @@ fdc_read_id:
 	call fdc_receive_results
 	jp nc,fdc_panic
 
+	pop bc
 	ld a,(fdc_status_data)		;; read_id returns ST0 first
 	or a
-	jr nz,fdc_read_id		;; wait until ST0 is 0 -> All OK no errors
+	jr z,fdc_read_id_ok		;; wait until ST0 is 0 -> All OK no errors
+	djnz fdc_read_id_try
+	jp fdc_panic			;; no disk, or it cannot be read
 
+fdc_read_id_ok:
 	pop af
 	ret
 

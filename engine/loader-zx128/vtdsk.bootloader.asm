@@ -183,9 +183,9 @@ fdc_rec_res_loop:
 	and 0x10					;; nz: command in progress
 	jr nz,fdc_rec_res_loop
 
-	ld a,(fdc_status_data+1)			;; ST2 register status
-	and 0x04					;; bit 2 = error ?
-	ret nz						;; ret with error (not found)
+	ld a,(fdc_status_data+1)			;; ST1 register status
+	and 0x7f					;; bit 7 = end of track, set after a good read
+	ret nz						;; ret with error, for any other bit
 
 	scf						;; C = no error
 	ret
