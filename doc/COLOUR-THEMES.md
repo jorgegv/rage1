@@ -99,6 +99,10 @@ hero_update_lives_display();
 inventory_show();		// if the game has an inventory
 ```
 
+`map_draw_screen()` draws the whole screen from its data. If the screen has a `BACKGROUND` with a
+`PROBABILITY` under 255, its tiles are put by chance each time, so the pattern changes too,
+as when the hero leaves the screen and comes back.
+
 The engine never writes the variable in a `MODE=FULL` game, so it keeps its value from one
 game to the next, as the player expects.
 
@@ -114,9 +118,10 @@ both graphics libraries (SP1 and JSP):
 | the inventory and the lives, in their areas | the text, that has the attribute that the game prints it with |
 | all that the game draws with `btile_draw()` | what the game draws in another way |
 
-The sprites depend on their own definition. One with a `COLOR` keeps it: its ink over the
-paper of the scenery. One without `COLOR` takes the attribute of the cells where it is, so it
-follows the theme.
+The sprites depend on their `COLOR`. One that has it, as all the enemies do, keeps it: its ink
+over the paper of the scenery. The hero and the bullets can be without `COLOR`, and then they take
+the attribute of the cells where they are: over the scenery they follow the theme, and over the
+empty cells they have `DEFAULT_BG_ATTR`, the same in all the themes.
 
 To draw a BTILE in its own colours whatever the theme, for example a panel, put the variable
 to 0 for a moment:
@@ -416,21 +421,20 @@ It is not as simple as with the cell map, because this is not a copy made for ea
   dataset finds the BTILEs already changed, and changes them again. So the change must give
   the same when it is done twice: see the table [above](#what-a-cell-is-made-of).
 - **A new game starts clean**: the engine loads the first dataset again at its start, so a theme
-  chosen in the menu finds the BTILEs as they are in the graphics. But if the theme can change
-  in the middle of a game, load the dataset again before drawing the screen:
-
-  ```c
-  dataset_activate_force( game_state.active_dataset );
-  map_draw_screen( game_state.current_screen_ptr );
-  ```
-
+  chosen in the menu finds the BTILEs as they are in the graphics.
+- **The theme can only be chosen in the menu**, not in the middle of a game, if the function
+  changes BTILEs. To go to another theme they would have to be loaded again. But the dataset has
+  more than graphics: the enemies are there too, with their positions and their sprites, and
+  `dataset_activate_force()` in the middle of a screen breaks them. If the function changes only
+  the cells of the cell map, there is no such limit: set the new theme and call
+  `map_draw_screen( game_state.current_screen_ptr )`. The inks can also change at any time.
 - **The cells of a dataset are packed together**: a cell can begin in the middle of another
   ([BTILE-DATA-DEDUPE.md](BTILE-DATA-DEDUPE.md)). To change a cell may change a part of one of
   another BTILE. It does no harm if all of them have the same change, byte by byte and with
   the condition above. But a BTILE of a dataset cannot be left out for sure. If a thing must
   keep its colours, make it an obstacle without state, to have it in the cell map.
 - **With `SHARED_BTILE_CELLS`** some of those cells are in a block that is loaded only once,
-  when the program starts, and `dataset_activate_force()` does not load it. Do not change the
+  when the program starts, and a new game does not load it again. Do not change the
   BTILEs of the datasets in a game with that line. With `CELLMAP` it is seldom worth having
   ([SCREEN-STORE.md](SCREEN-STORE.md#with-the-shared-cells)).
 

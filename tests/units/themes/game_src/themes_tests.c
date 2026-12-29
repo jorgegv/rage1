@@ -25,7 +25,8 @@
 //
 // Variant cells, GAME_FUNCTION TYPE=USER_CELLS_LOADED: the function inverts the
 // pixels of all the cells but one, that is in two places.  The first draw of
-// the first screen has them inverted, but those of the btiles (U-themes-06); a
+// the first screen has them inverted, but those of the btiles, and the function
+// runs with nothing drawn yet and with bank 0 paged in (U-themes-06); a
 // redraw without changes has the cells as they are in the game (U-themes-07);
 // a screen of 256 cells, the most, has the last one inverted too (U-themes-08).
 
@@ -38,6 +39,8 @@
 #include "rage1/hero.h"
 #include "rage1/inventory.h"
 #include "rage1/map.h"
+#include "rage1/btile.h"
+#include "rage1/memory.h"
 #include "rage1/cell_map.h"
 
 #include "game_data.h"
@@ -111,7 +114,7 @@ static void redraw( void ) {
 
 #ifdef TEST_VARIANT_cells
 
-static uint8_t flip, calls, screen, loaded_ok;
+static uint8_t flip, calls, screen, loaded_ok, type, bank;
 static uint16_t num;
 
 void themes_cells_loaded( void ) {
@@ -123,6 +126,8 @@ void themes_cells_loaded( void ) {
     calls++;
     screen = game_state.current_screen;
     num = cell_map_num_loaded_cells();
+    type = GET_TILE_TYPE_AT( 3, 20 );	// PatA, in the two draws of the first screen
+    bank = memory_current_memory_bank;
     if ( screen == MAP_INITIAL_SCREEN ) {
         keep = cell_map_loaded_cell_at( 6 - GAME_AREA_TOP, 20 - GAME_AREA_LEFT );
         loaded_ok = ( *cell_map_loaded_cell_at( 3 - GAME_AREA_TOP, 21 - GAME_AREA_LEFT ) == PX( 1 ) )	// as in the game
@@ -152,6 +157,10 @@ static void phases( void ) {
             rt_check_eq16( screen, MAP_INITIAL_SCREEN, 101 );
             rt_check_eq16( num, 5, 102 );
             rt_check( loaded_ok, 103 );
+            // called before the cells are drawn, and now they are
+            rt_check_eq16( type, TT_DECORATION, 104 );
+            rt_check_eq16( GET_TILE_TYPE_AT( 3, 20 ), TT_OBSTACLE, 105 );
+            rt_check_eq16( bank, 0, 106 );
             check_scene( 0, 0xFF );
             rt_case_end();
             flip = 0;
@@ -162,6 +171,10 @@ static void phases( void ) {
             rt_check_eq16( calls, 2, 100 );
             rt_check_eq16( num, 5, 102 );
             rt_check( loaded_ok, 103 );
+            // called before the cells are drawn, and now they are
+            rt_check_eq16( type, TT_DECORATION, 104 );
+            rt_check_eq16( GET_TILE_TYPE_AT( 3, 20 ), TT_OBSTACLE, 105 );
+            rt_check_eq16( bank, 0, 106 );
             check_scene( 0, 0 );
             rt_case_end();
             flip = 1;

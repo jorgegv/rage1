@@ -3102,7 +3102,7 @@ What a game needs for colour themes chosen while it runs (`doc/COLOUR-THEMES.md`
 | U-themes-03 | P1 | rt | with 0 again, their own attributes |
 | U-themes-04 | P1 | rt | a second game keeps the attribute that the first one left |
 | U-themes-05 | P1 | rt | an animated BTILE has the one attribute in its two frames, for 60 iterations |
-| U-themes-06 | P1 | rt | `USER_CELLS_LOADED`: called once for the first draw of the first screen, with the number of the screen and of its cells, and the cells as they are in the game; the cells of the same drawing are the same one, and there is none where nothing is drawn nor where a BTILE is. The function inverts all of them but one, which is in two places: so is the screen, and the BTILEs are as always |
+| U-themes-06 | P1 | rt | `USER_CELLS_LOADED`: called once for the first draw of the first screen, with the number of the screen and of its cells, and the cells as they are in the game; the cells of the same drawing are the same one, and there is none where nothing is drawn nor where a BTILE is. When it runs nothing is drawn yet, and bank 0 is paged in. The function inverts all of them but one, which is in two places: so is the screen, and the BTILEs are as always |
 | U-themes-07 | P1 | rt | another draw of the screen, with nothing changed: the cells are again as in the game |
 | U-themes-08 | P1 | rt | a screen with 256 different cells, the most: there are 256, not 0, and all are changed |
 
@@ -3117,8 +3117,9 @@ Each case was shown to fail on a copy with a fault: the attribute of the cell in
 `GAMEAREA_CELL_ATTR()` in `btile_draw()` (02, 04), in `btile_draw_frame()` (02, 04, 05) and in
 `cell_map_draw()`, on the ZX 48 and on the ZX 128 (02, 04); the variable set to 0 by
 `game_state_reset_initial()` (04); the number of cells from the 8-bit counter of the loader (08);
-`cell_map_loaded_cell_at()` without the high byte of the number (06, 07); and the function not
-called, or called before the cells are loaded (06, 07, 08). C-colour_themes-cpc6128-dark fails if
+`cell_map_loaded_cell_at()` without the high byte of the number (06, 07); the function not
+called, or called before the cells are loaded (06, 07, 08); and the function called after the
+cells are drawn, or with the bank of the cells still paged in (06, 07). C-colour_themes-cpc6128-dark fails if
 the function is not called and if it does not leave the picture out, and
 C-colour_themes-cpc6128-again if a game does not load its dataset again. With 0 taken as an attribute
 and not as "each its own", 01 and 03 fail.
