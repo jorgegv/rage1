@@ -60,12 +60,15 @@ p3dsk_load:
     ld hl,p3dsk_files
     jr nc,p3dsk_error
 
+    ;; the first file is left open, as file 0: with no open file +3DOS looks at
+    ;; the disc again in each DOS_OPEN, about a second.  The others are file 1
 p3dsk_next_file:
     ld a,(hl)
     inc a
-    jr z,p3dsk_loaded
+    jp z,p3dsk_loaded
     ld (p3dsk_file),hl
-    ld bc,0x0001		;; file 0, only to read
+p3dsk_file_number:
+    ld bc,0x0001		;; file 0 or 1, only to read
     ld de,0x0001		;; it must exist; skip its header
     call DOS_OPEN
     ld hl,(p3dsk_file)
@@ -80,7 +83,8 @@ p3dsk_next_read:
     inc hl
     bit 7,c
     jr nz,p3dsk_close
-    ld b,0
+    ld a,(p3dsk_file_number + 2)
+    ld b,a
     ld e,(hl)			;; bytes
     inc hl
     ld d,(hl)
@@ -97,8 +101,13 @@ p3dsk_next_read:
     jr p3dsk_error
 p3dsk_close:
     push hl
-    ld b,0
-    call DOS_CLOSE
+    ld hl,p3dsk_file_number + 2
+    ld b,(hl)
+    ld (hl),1
+    ld a,b
+    dec a
+    scf
+    call z,DOS_CLOSE
     pop hl
     jr c,p3dsk_next_file
 

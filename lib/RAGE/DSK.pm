@@ -31,9 +31,13 @@ my $filler = "\xE5";
 
 # returns the bytes of the .dsk file of a disc.  $data is its contents, track
 # 0 first, each one from its sector 1 to its sector 9; the rest of the disc
-# is filled with 0xE5
+# is filled with 0xE5.  $order, optional, is the order of the sectors around each
+# track, a list of their numbers, and $shift how many places later than the
+# track before it each track starts; without them, 1 to 9 in every track
 sub dsk_image {
-    my ( $data ) = @_;
+    my ( $data, $order, $shift ) = @_;
+    my @order = $order ? @$order : 1 .. DSK_SECTORS;
+    $shift //= 0;
     length( $data ) <= DSK_SIZE or
         die sprintf( "** Error: %d bytes do not fit in a disc of %d bytes: %d bytes too many\n",
             length( $data ), DSK_SIZE, length( $data ) - DSK_SIZE );
@@ -47,8 +51,10 @@ sub dsk_image {
         # track information block: 256 bytes, with 8 bytes per sector.  The size
         # of a sector is 128 << 2; 0x2A is the gap used to read and write
         my $header = pack( 'a12 x4 C C x2 C C C a', "Track-Info\r\n", $track, 0, 2, DSK_SECTORS, 0x2A, $filler );
-        $header .= pack( 'C4 x4', $track, 0, $_, 2 ) foreach 1 .. DSK_SECTORS;
-        $image .= pack( 'a256', $header ) . substr( $data, $track * $track_size, $track_size );
+        my @sectors = map { $order[ ( $_ - $shift * $track ) % DSK_SECTORS ] } 0 .. DSK_SECTORS - 1;
+        $header .= pack( 'C4 x4', $track, 0, $_, 2 ) foreach @sectors;
+        $image .= pack( 'a256', $header );
+        $image .= substr( $data, $track * $track_size + ( $_ - 1 ) * DSK_SECTOR_SIZE, DSK_SECTOR_SIZE ) foreach @sectors;
     }
     return $image;
 }

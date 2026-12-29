@@ -97,6 +97,9 @@ length( $directory ) <= $dir_blocks * 1024 or
 $directory .= "\xE5" x ( $dir_blocks * 1024 - length( $directory ) );
 open my $fh, '>:raw', $dsk_file or
     die "** Error: could not open $dsk_file for writing: $!\n";
-print $fh dsk_image( "\xE5" x $track_size . $directory . $data );
+# +3DOS is not ready for the next sector until two more have passed, and needs
+# four places to go to the next track.  Measured with a game of 100K, in seconds:
+# in this order 20; in the order 1 to 9, 46, a turn of the disc for each sector
+print $fh dsk_image( "\xE5" x $track_size . $directory . $data, [ 1, 4, 7, 2, 5, 8, 3, 6, 9 ], 4 );
 close $fh;
 printf "  %s: %d files, %dK, %dK free\n", $dsk_file, $num_files, $next_block - $dir_blocks, $blocks - $next_block;
