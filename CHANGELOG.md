@@ -19,6 +19,9 @@ Docker images are the same.
   96 to 105 bytes of the program and what the function takes, only in the games that have it.
 - An `ENEMY` without `COLOR` stops the build with an error that says its name and its screen.
   It was already mandatory, but the error was one of the C compiler.
+- `doc/DATAGEN.md`, packed songs: to go on with the same game after a song in the memory of
+  the datasets also call `map_draw_screen()`, and only in a screen without enemies; with
+  `SCREEN_STORE CELLMAP` a song must end below the cells of the screen.
 
 ## 0.7.4 (2026-12-28)
 
