@@ -3874,8 +3874,8 @@ copy them). The run, with no wait on game state:
   from its execution (an `on execute` over `run_main_game_loop`'s range,
   opcode 0x76 at `PC`) to the `on interrupt` that ends it. The time of a
   beeper effect, which stops the loop, is not counted either (from
-  `beeper_play_pending_fx` to the return to `check_loop_flags`). Worst, and the
-  average from partial sums logged every 1000 iterations and added up by
+  `beeper_play_pending_fx` to the return to `check_loop_flags`, or to the
+  loop where the call is a jump, on 48K). Worst, and the average from partial sums logged every 1000 iterations and added up by
   `check.pl`. FAIL when the worst or the average is more than the threshold
   (15 %) above the budget, or the game has no budget; a figure more than
   15 % below its budget passes with "under budget". **Busy-loop check**
@@ -3911,21 +3911,20 @@ copy them). The run, with no wait on game state:
   `monochrome` and `vortex2` go down from 3.8–4.8 M to 2.4–2.7 M. Builds of
   06eef876 and b19d224a, whose layouts differ, agree within 2.3 % in the worst
   figures and 8 % in the averages.
-- **P-01 budgets from one build (#257).** Since #217 fixed D-02 every
-  clean build of a commit gives the same `game.tap` (two container builds
+- **History: P-01 budgets from one build (#257).** Since #217 fixed D-02
+  every clean build of a commit gives the same `game.tap` (two container builds
   of 4b345ca, 2026-12-08: all 13 identical; their `main.map` symbols too),
   and two JNEXT runs of one build gave the same figures, so the budgets
   are the `budgets.measured` of one container build (4b345ca, JNEXT 1.5.1),
   threshold 15 %, except the jumpy figures below. The worst loop pass of
-  some games still takes one of two values depending on the code layout,
-  which changes between commits and between toolchains: on the host's
+  some games still took one of two values depending on the code layout,
+  which changed between commits and between toolchains: on the host's
   z88dk v23854 `default` (4.80 M) and `monochrome` (4.12 M) hit the upper
   value, 79 % and 48 % above this build's 2.68 M and 2.78 M. Those figures
-  keep the previous upper value (the maximum over the #216 and #214
-  builds) until the event behind it is identified: `blobs` worst and
+  kept the previous upper value (the maximum over the #216 and #214
+  builds) until the event behind it was identified: `blobs` worst and
   average (its average varied 26 % over layouts), `crumbs`, `default`,
-  `monochrome` and `vortex2` worst. To re-record, copy that file from one
-  container build, except the kept figures. Against the old budgets the
+  `monochrome` and `vortex2` worst. Against the old budgets the
   other averages moved by −10.7 % (`default`) to +0.3 %, the other worst
   figures by at most 0.2 %.
 - **JSP budgets re-recorded (#310).** After JSP v0.2.0/v0.2.1 (#307, #314)
@@ -4356,8 +4355,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   references need container builds anyway).
   - `build-units` and `build-integration` (#215), two parallel jobs, each
     on `ubuntu-latest` in the container pinned by the same digest as
-    `test-fast`, with `timeout-minutes: 60` (`build-units` 90, since run
-    51929032392 did not finish in 60; `build-integration` 90 too, since run
+    `test-fast`, with `timeout-minutes: 90` (runs 51929032392 and
     52585644585 did not finish in 60): `BUILD_ONLY=1 make
     test-units` (primary targets) and `BUILD_ONLY=1 make
     test-integration`. Each uploads its own `tests/results/` (staged

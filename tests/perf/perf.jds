@@ -30,7 +30,8 @@
 ;   instruction whose opcode is 0x76) to the interrupt that ends it. The time
 ;   of a beeper effect, which stops the loop until it ends, is not counted
 ;   either: from beeper_play_pending_fx to the return to its only caller,
-;   check_loop_flags. Worst and sum. The sum of a long run overflows the script's 32-bit integers, so
+;   check_loop_flags, or to the loop where that call is a jump. Worst and
+;   sum. The sum of a long run overflows the script's 32-bit integers, so
 ;   a partial sum is logged every PARTIAL iterations and check.pl adds them
 ;   up. Also the number of halts and of window frames: the loop runs at most
 ;   one iteration per frame, so check.pl fails more iterations than frames
@@ -157,9 +158,14 @@ on interrupt when p01_halt do
     set p01_halt = 0
 end
 
-; P-01 beeper time: until the first instruction back in check_loop_flags
+; P-01 beeper time: until the first instruction back in check_loop_flags, or
+; in the loop when the call is the last thing there (a jump, on 48K)
 on execute @@banked:beeper_play_pending_fx@@ do set p01_beep = CYCLE end
 on execute @@check_loop_flags:range@@ when p01_beep do
+    set p01_idle = p01_idle + CYCLE - p01_beep
+    set p01_beep = 0
+end
+on execute @@run_main_game_loop:range@@ when p01_beep do
     set p01_idle = p01_idle + CYCLE - p01_beep
     set p01_beep = 0
 end
