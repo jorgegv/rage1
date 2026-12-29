@@ -1,6 +1,6 @@
 # RAGE1 ChangeLog
 
-## 0.7.5
+## 0.7.5 (2026-12-29)
 
 A game made with RAGE1 0.7.4 needs no change, and its bytes are the same.  JSP and the
 Docker images are the same.
