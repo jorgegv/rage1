@@ -274,9 +274,25 @@ $(ASMLOADER_TAP): $(ASMLOADER_BIN)
 ## The disc for the +3 with files, for +3DOS (BIN_TARGET p3dsk)
 ##
 
-bin-p3dsk:
-	echo "** Error: BIN_TARGET p3dsk: not done yet (#532)"
-	exit 1
+# loadertool writes the loader for this game, with its memory plan, packs the
+# program, and lists the other files; DISK is what the "Loader" option of the
+# menu of the +3 runs
+
+P3DSK_DIR		= $(GENERATED_DIR)/p3dsk
+P3DSK_SCREEN		= $(if $(LOADING_SCREEN_TAP),$(GENERATED_DIR)/screen.scr)
+
+bin-p3dsk: $(P3DSK_SCREEN)
+	echo "Packaging $(call bin_file,p3dsk) (+3DOS disc)..."
+	rm -rf $(P3DSK_DIR); mkdir -p $(P3DSK_DIR)
+	./tools/loadertool.pl -t 128 --p3dsk -i $(GENERATED_DIR) -o $(P3DSK_DIR)
+	z88dk-z80asm -b -m -o$(P3DSK_DIR)/loader.bin $(P3DSK_DIR)/loader.asm
+	./tools/loadertool.pl -t 128 --p3dsk -c $(P3DSK_DIR)/loader.bin
+	bas2tap -sDISK -a10 -q $(ENGINE_DIR)/loader-zx128/p3dsk$(if $(P3DSK_SCREEN),-with-screen).bas $(P3DSK_DIR)/disk.tap
+	{ echo "DISK basic $(P3DSK_DIR)/disk.tap"; \
+		$(if $(P3DSK_SCREEN),echo "SCREEN 0x4000 $(P3DSK_SCREEN)";) \
+		echo "LOADER 0x8000 $(P3DSK_DIR)/loader.bin"; \
+		cat $(P3DSK_DIR)/files.txt; } > $(P3DSK_DIR)/disc.txt
+	./tools/plus3disc.pl $(P3DSK_DIR)/disc.txt $(call bin_file,p3dsk)
 
 # to do (#532)
 bin-nex bin-vtdsk:
