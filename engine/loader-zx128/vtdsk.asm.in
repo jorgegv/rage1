@@ -1,0 +1,99 @@
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; This file has been generated automatically, do not edit!
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; The loader of the disc by tracks for the +3 (BIN_TARGET vtdsk, #532).  The
+;; boot sector (vtdsk.bootloader.asm) reads it from track 0 to 0x8000 and jumps
+;; to it with interrupts disabled, the 48K ROM and SP = 0x8000.  It does the
+;; same as the tape loader (asmloader.asm.in), with two differences:
+;;
+;; - fdc_load_bytes (vtdsk.diskapi.asm, after this one) in place of the ROM's
+;;   LD_BYTES, with the same arguments: each block starts in a new track
+;; - the game starts where this loader is: the first MAIN_HEAD_SIZE bytes of it
+;;   wait at MAIN_HEAD_BUFFER, and start_game puts them in place
+
+    org 0x8000
+
+    defc LD_BYTES = fdc_load_bytes
+
+    defc MAIN_ADDR = @@MAIN_CODE_START@@
+    defc MAIN_SIZE = @@MAIN_SIZE@@
+    defc MAIN_HEAD_SIZE = @@MAIN_HEAD_SIZE@@
+    defc MAIN_HEAD_BUFFER = @@MAIN_HEAD_BUFFER@@
+
+    jp loader_start
+
+;; the last step: it must be below MAIN_ADDR, since it writes over the rest
+start_game:
+    ld hl,MAIN_HEAD_BUFFER
+    ld de,MAIN_ADDR
+    ld bc,MAIN_HEAD_SIZE
+    ldir
+    jp MAIN_ADDR
+
+loader_start:
+
+    ;; do all loads with interrupts disabled so that bank 7 is not
+    ;; corrupted by +3DOS at address 0xD200
+    di
+
+    xor a
+    out (0xfe),a	;; black border
+
+    ld hl,16384 + 6144	;; start of attr area
+    ld de,hl
+    inc de
+    ld (hl),a		;; black
+    ld bc,767
+    ldir		;; all attr black
+
+@@SCREEN_LOAD_BLOCK@@@@BANK_LOAD_BLOCK@@    ;; switch to bank 0 and load main binary
+    xor a
+    call bswitch
+
+    ld a,0xff		;; load data operation
+    ld de,MAIN_HEAD_SIZE	;; number of bytes to load
+    ld ix,MAIN_HEAD_BUFFER	;; destination address
+    scf
+    call LD_BYTES	;; load block
+    jp nc,to_basic
+
+    ld a,0xff		;; load data operation
+    ld de,MAIN_SIZE - MAIN_HEAD_SIZE	;; number of bytes to load
+    ld ix,MAIN_ADDR + MAIN_HEAD_SIZE	;; destination address
+    scf
+    call LD_BYTES	;; load block
+    jp nc,to_basic
+
+@@SUB_LOAD_BLOCK@@    ;; turn motor off, all loading is finished
+    ld a,0x04		;; bit 3 = 0; Motor off
+    ld bc,0x1ffd
+    out (c),a
+
+@@SUB_RUN_BLOCK@@    ;; Start execution
+    di
+    jp start_game
+
+;; Switch memory bank at 0xC000
+;;   A = bank to activate (0-7)
+;;
+;; We want USR0 mode: bits 0-2: bank number to map; bit 3: 0 (normal
+;; screen); bit 4: 1 (48K ROM); bit 5: 0 (allow paging) => 0x10 | bank
+
+bswitch:
+    ;; we enter with ints already disabled
+    ;; register A contains the bank to switch to
+    and     0x07            ; get 3 low bits only
+    or      @@BANK_SELECT_BASE@@            ; set default for USR0 mode
+    ld      bc,@@BANK_SELECT_PORT@@       ; set the port number
+    out     (c),a           ; ...and select the new bank
+    ret
+
+@@MEMSWAP_FUNCTION@@@@DECOMPRESS_FUNCTION@@;; Only in case of loading errors.  The snippets jump here; the driver
+;; stops on its own errors (fdc_panic) and always returns with C set
+to_basic:
+    ld a,1
+    out (0xfe),a	;; blue border
+    ei
+    ret
+

@@ -1,0 +1,6 @@
+    ld a,0xff		;; load SCREEN$
+    ld de,6912
+    ld ix,0x4000
+    scf
+    call LD_BYTES
+    jp nc,to_basic

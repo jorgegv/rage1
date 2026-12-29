@@ -37,7 +37,7 @@ use Cwd qw( abs_path );
 use Time::HiRes qw( time sleep );
 
 our @EXPORT_OK = qw( $ROOT run_tool slurp write_file make_bank_tree run_banktool layout_problems
-    make_loader_tree run_loadertool );
+    make_loader_tree run_loadertool bytes );
 
 our $ROOT = abs_path( dirname( __FILE__ ) . "/../../.." );
 
