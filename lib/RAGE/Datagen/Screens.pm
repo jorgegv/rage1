@@ -82,6 +82,9 @@ sub validate_screen {
         # check that it has an associated sprite
         defined( $s->{'sprite'} ) or
             die "SCREEN $screen->{name}: ENEMY $s->{name} has no associated sprite\n";
+        # the engine always gives the sprite a color
+        length( $s->{'color'} // '' ) or
+            die "SCREEN $screen->{name}: ENEMY $s->{name} has no COLOR: it is mandatory, and must be an INK_* constant\n";
         # an undefined sprite is reported by check_screen_sprites_are_valid
         next if not defined( $ctx->{sprite_name_to_index}{ $s->{'sprite'} } );
         # check that defined sequences exist for the given sprite

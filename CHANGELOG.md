@@ -17,6 +17,8 @@ Docker images are the same.
   memory and not yet drawn, and can change them, all or some, for example from one pen of
   the CPC to another.  Three new functions in `rage1/cell_map.h` find the cells.  It takes
   96 to 105 bytes of the program and what the function takes, only in the games that have it.
+- An `ENEMY` without `COLOR` stops the build with an error that says its name and its screen.
+  It was already mandatory, but the error was one of the C compiler.
 
 ## 0.7.4 (2026-12-28)
 

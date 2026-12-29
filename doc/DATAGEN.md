@@ -409,7 +409,7 @@ animated (see below for details). Arguments:
     sprite name
   * `SPRITE`: the name of the sprite to be used for this enemy
   * `COLOR`: the color of the enemy sprite. Must be an INK_* Spectrum
-  constant
+  constant. It is mandatory: without it the build stops with an error
   * `ACTIVE`: (optional) defines the state for the enemy at game start
   (0=disabled/1=enabled). If not specified, it is set to 1. A disabled
   enemy does not count as alive until it is enabled (`ENABLE_ENEMY`).

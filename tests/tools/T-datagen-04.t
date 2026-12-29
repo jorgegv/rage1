@@ -101,6 +101,11 @@ my @cases = (
         qr/CRUMB: .*undefined crumb TYPE 'Nope'/, [ $SCR, 6 ] ],
     [ 'undef-sequence-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Hero $enemy SEQUENCE_A=Nope" ) },
         qr/ENEMY E1: sequence specified with SEQUENCE_A is not defined/ ],
+    # COLOR is mandatory: without it the C compiler stopped at the enemy's data
+    [ 'missing-color-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Hero " . $enemy =~ s/\s*COLOR=\S+//r ) },
+        qr/^SCREEN Main: ENEMY E1 has no COLOR: it is mandatory, and must be an INK_\* constant$/m ],
+    [ 'empty-color-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Hero " . $enemy =~ s/COLOR=\S+/COLOR=/r ) },
+        qr/^SCREEN Main: ENEMY E1 has no COLOR: it is mandatory/m ],
     [ 'undef-sprite-hero', sub { edit_file( $_[0], $HERO, qr/^\tSPRITE\t\tHero$/m, "\tSPRITE\t\tNope" ) },
         qr/Hero 'Hero': undefined SPRITE 'Nope'/ ],
     [ 'undef-sprite-enemy', sub { screen( $_[0], "ENEMY NAME=E1 SPRITE=Nope $enemy" ) },
