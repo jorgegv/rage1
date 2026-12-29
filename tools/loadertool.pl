@@ -21,6 +21,7 @@ use FindBin;
 use lib "$FindBin::Bin/../lib";
 
 require RAGE::Config;
+use RAGE::DSK qw( dsk_image DSK_TRACKS DSK_SECTORS DSK_SECTOR_SIZE );
 
 # T1-10: file-level CLI option for --platform <zx48|zx128|cpc-flat>. Declared
 # here so subs (get_zx_target etc.) can read it. Parsed in main below.
@@ -85,8 +86,12 @@ my $cpc_banked_main_bin		= 'main.bin.zx0';
 # - a bank switch or a swap: 2 (call bswitch, call memswap).
 #
 # 48K and 128K: 6.  (A SUB's own calls use the room left below that.)
+# The disc by tracks (vtdsk) has its stack below the loader, at 0x8000: a load
+# takes 28 bytes of it (call LD_BYTES, the driver's own calls and registers), and
+# its SUBs have the rest of $vtdsk_stack.
 my $loader_stack_48	= 6;
 my $loader_stack_128	= 6;
+my $vtdsk_stack		= 64;
 
 # auxiliary functions
 
@@ -596,6 +601,8 @@ my %loader_template_dir = (
     'cpc-flat' => 'engine/loader-cpc-flat',
     # cpc-banked (CPC 6128, #422): the SUB code of the boot stage
     'cpc-banked' => 'engine/loader-cpc-banked',
+    # the .nex, 48K and 128K (#532)
+    'nex' => 'engine/loader-next',
 );
 
 sub _slurp {
@@ -864,6 +871,249 @@ sub generate_assembler_loader {
 
 ###############################################################################
 ##
+## Whole files of the game for other media (#532, doc/BIN-TARGETS.md): the
+## tool writes the loader's source, assembles it and packs the file.
+##
+###############################################################################
+
+# writes an assembler source to <name>.asm and assembles it to <name>.bin:
+# the bytes of the binary
+sub _assemble {
+    my ( $name, $source ) = @_;
+    open my $fh, '>', "$name.asm"
+        or die "** Error: could not open $name.asm for writing\n";
+    print $fh $source;
+    close $fh;
+    system( 'z88dk-z80asm', '-b', "-o=$name.bin", "$name.asm" ) == 0
+        or die "** Error: could not assemble $name.asm\n";
+    return _slurp_bin( "$name.bin" );
+}
+
+sub _slurp_bin {
+    my ( $path ) = @_;
+    open my $fh, '<:raw', $path
+        or die "** Error: could not open '$path' for reading: $!\n";
+    local $/;
+    return scalar( <$fh> );
+}
+
+sub _write_bin {
+    my ( $path, $bytes ) = @_;
+    open my $fh, '>:raw', $path
+        or die "** Error: could not open $path for writing\n";
+    print $fh $bytes;
+    close $fh;
+}
+
+# the parts of the game that the loaders put in memory: the loading screen, or
+# undef; the banks, by number; the main binary; the SUBs, in the order they
+# run, each with its bytes in 'data' (compressed or not), as the tape has them.
+# Stops if one of them does not fit where it is loaded
+sub gather_game_parts {
+    my ( $bank_bins, $sub_bins, $indir, $loading_screen ) = @_;
+    my %game = ( main => _slurp_bin( $main_bin_filename ), main_start => get_main_code_start() );
+    $game{'screen'} = _slurp_bin( "$indir/screen.scr" ) if $loading_screen;
+    my $errors;
+    foreach my $bank ( sort { $a <=> $b } keys %$bank_bins ) {
+        my $size = $bank_bins->{ $bank }{'size'};
+        if ( $size > 0x4000 ) {
+            warn sprintf( "** Error: %s has %d bytes, %d more than a memory bank\n", $bank_bins->{ $bank }{'name'}, $size, $size - 0x4000 );
+            $errors++;
+        }
+        $game{'banks'}{ $bank } = _slurp_bin( "$indir/$bank_bins->{ $bank }{'name'}" );
+    }
+    if ( $game{'main_start'} + length( $game{'main'} ) > 0x10000 ) {
+        warn sprintf( "** Error: %s, at 0x%04X, has %d bytes, %d more than fit below 0x10000\n", $main_bin_filename,
+            $game{'main_start'}, length( $game{'main'} ), $game{'main_start'} + length( $game{'main'} ) - 0x10000 );
+        $errors++;
+    }
+    foreach my $name ( sort { $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'} } keys %$sub_bins ) {
+        my $sub = $sub_bins->{ $name };
+        my $data = _slurp_bin( "$indir/" . ( $sub->{'compress'} ? $sub->{'compressed_name'} : $sub->{'name'} ) );
+        push @{ $game{'subs'} }, { %$sub, 'sub' => $name, 'data' => $data };
+        my $end = $sub->{'load_address'} + length( $data );
+        if ( $sub->{'load_address'} < 0x4000 or $end > 0x10000 ) {
+            warn sprintf( "SINGLE_USE_BLOB: SUB '%s' at 0x%04X-0x%04X is outside the RAM, 0x4000-0xFFFF\n", $name, $sub->{'load_address'}, $end - 1 );
+            $errors++;
+        }
+    }
+    $errors and
+        die "** Error: the game does not fit in memory\n";
+    return \%game;
+}
+
+# the .nex for the ZX Spectrum Next: the memory as the tape loader leaves it
+# just before it runs the SUBs, with a loader where the tape's one is
+# (engine/loader-next/loader.asm.in), which runs them.  The format:
+# https://wiki.specnext.dev/NEX_file_format
+sub generate_nex {
+    my ( $bank_bins, $sub_bins, $indir, $outdir, $loading_screen, $nex_file ) = @_;
+    my $is_128 = ( get_zx_target() eq '128' );
+    my $org = ( $is_128 ? $loader_org_128 : $loader_org_48 );
+    my $game = gather_game_parts( $bank_bins, $sub_bins, $indir, $loading_screen );
+
+    my ( $sub_run_block, $swapped, $compressed ) = _build_sub_run_block( get_zx_target(), $sub_bins );
+    my $loader = _assemble( "$outdir/nexloader", _apply_substitutions( _slurp( _template_path( 'nex', 'loader.asm.in' ) ), {
+        LOADER_ORG		=> sprintf( '0x%04x', $org ),
+        MAIN_CODE_START		=> sprintf( '0x%04x', $game->{'main_start'} ),
+        MACHINE			=> ( $is_128 ? '128K' : '48K' ),
+        MACHINE_TIMING		=> ( $is_128 ? '%10100010' : '%10010001' ),
+        SUB_RUN_BLOCK		=> $sub_run_block,
+        MEMSWAP_FUNCTION	=> ( $swapped ? _memswap_function_block( get_zx_target() ) : '' ),
+        DECOMPRESS_FUNCTION	=> ( $compressed ? _decompress_function_block( get_zx_target() ) : '' ),
+    } ) );
+    check_loader_size( "$outdir/nexloader.bin" );
+
+    # banks 5, 2 and 0, from 0x4000.  Without a loading screen, an empty one,
+    # with the colours of BASIC
+    my $ram = "\0" x 0xC000;
+    my $put = sub { my ( $address, $data ) = @_; substr( $ram, $address - 0x4000, length( $data ) ) = $data; };
+    $put->( 0x4000, $game->{'screen'} // ( "\0" x 6144 . "\x38" x 768 ) );
+    $put->( $org, $loader );
+    $put->( $game->{'main_start'}, $game->{'main'} );
+    $put->( $_->{'load_address'}, $_->{'data'} ) foreach @{ $game->{'subs'} // [] };
+
+    # the banks go in the file in this order; on a 128K, all of them
+    my %bank = ( 5 => substr( $ram, 0, 0x4000 ), 2 => substr( $ram, 0x4000, 0x4000 ), 0 => substr( $ram, 0x8000, 0x4000 ) );
+    foreach my $n ( $is_128 ? ( 1, 3, 4, 6, 7 ) : () ) {
+        $bank{ $n } = pack( 'a16384', delete( $game->{'banks'}{ $n } ) // '' );
+    }
+    my @unknown = $is_128 ? sort keys %{ $game->{'banks'} // {} } : ();
+    @unknown and
+        die "** Error: the banks 0, 2 and 5 have the program: bank_$unknown[ 0 ].bin cannot be loaded\n";
+    my @order = grep { exists( $bank{ $_ } ) } 5, 2, 0, 1, 3, 4, 6, 7;
+
+    # 0: a machine of 768K; the banks in the file; an ULA screen without a
+    # palette, or no screen; the border; SP and PC; no more files; the banks,
+    # one byte each; no loading bar or delays, a reset machine, any core, bank 0
+    # at 0xC000, the file closed
+    my $header = pack( 'a4 a4 C C C C v v v C112', 'Next', 'V1.2', 0, scalar( @order ),
+        ( $loading_screen ? ( 0x82, 0 ) : ( 0, 7 ) ), $game->{'main_start'}, $org, 0,
+        map { exists( $bank{ $_ } ) ? 1 : 0 } 0 .. 111 );
+    _write_bin( $nex_file, pack( 'a512', $header ) . ( $game->{'screen'} // '' ) . join( '', @bank{ @order } ) );
+}
+
+# the disc by tracks for the +3 (vtdsk).  The parts of the game, in the order
+# that the loader reads them
+sub vtdsk_blocks {
+    my ( $game, $head_size ) = @_;
+    return (
+        ( $game->{'screen'} ? [ 'the loading screen', $game->{'screen'} ] : () ),
+        ( map { [ "bank_$_.bin", $game->{'banks'}{ $_ } ] } sort keys %{ $game->{'banks'} // {} } ),
+        [ 'the start of the program', substr( $game->{'main'}, 0, $head_size ) ],
+        [ 'the rest of the program', substr( $game->{'main'}, $head_size ) ],
+        ( map { [ "SUB '$_->{'sub'}'", $_->{'data'} ] } @{ $game->{'subs'} // [] } ),
+    );
+}
+
+# the start of the program waits, while the loader runs, where it is not in the
+# way of anything: the lowest place above the screen, clear of the loader and its
+# stack, of the rest of the program, and of each SUB where it is loaded and where
+# it runs.  Stops if a SUB is over the loader or its stack, or if there is no
+# such place.  A load writes whole sectors, and then puts back what was after
+# its end: over the loader or its stack it must not do even that
+sub vtdsk_main_head_buffer {
+    my ( $game, $loader_size, $head_size ) = @_;
+    my ( $loader_start, $loader_end ) = ( $loader_org_128 - $vtdsk_stack, $loader_org_128 + $loader_size );
+    my $sectors = sub { my ( $size ) = @_; return $size + ( -$size % DSK_SECTOR_SIZE ); };
+    my @used = ( [ $loader_start - ( $sectors->( $head_size ) - $head_size ), $loader_end ],
+        [ $game->{'main_start'} + $head_size, $game->{'main_start'} + length( $game->{'main'} ) ] );
+    my $errors;
+    foreach my $sub ( @{ $game->{'subs'} // [] } ) {
+        foreach my $range ( [ 'loaded', $sub->{'load_address'}, length( $sub->{'data'} ) ], [ 'run', $sub->{'org_address'}, $sub->{'size'} ] ) {
+            my ( $what, $start, $size ) = @$range;
+            push @used, [ $start, $start + $size ];
+            $size = $sectors->( $size ) if $what eq 'loaded';
+            if ( $start < $loader_end and $start + $size > $loader_start ) {
+                warn sprintf( "SINGLE_USE_BLOB: SUB '%s' %s at 0x%04X-0x%04X overlaps the loader of the disc (BIN_TARGET vtdsk) and its stack at 0x%04X-0x%04X\n",
+                    $sub->{'sub'}, $what, $start, $start + $size - 1, $loader_start, $loader_end - 1 );
+                $errors++;
+            }
+        }
+    }
+    $errors and
+        die "** Error: some SUB consistency checks failed\n";
+    foreach my $start ( sort { $a <=> $b } 0x5B00, map { $_->[1] } @used ) {
+        next if $start < 0x5B00 or $start + $head_size > 0x10000;
+        return $start if not grep { $start < $_->[1] and $start + $head_size > $_->[0] } @used;
+    }
+    die sprintf( "** Error: BIN_TARGET vtdsk: the first %d bytes of the program have no place to wait while the loader runs: the SUBs leave no such hole from 0x5B00 to 0xFFFF\n",
+        $head_size );
+}
+
+# its loader (engine/loader-zx128/vtdsk*), with the disc driver after it
+sub vtdsk_loader {
+    my ( $game, $bank_bins, $sub_bins, $outdir, $head_size, $head_buffer ) = @_;
+    my ( $sub_run_block, $swapped, $compressed ) = _build_sub_run_block( '128', $sub_bins );
+    my $bank_cfg = _banking_cfg( '128' );
+    return _assemble( "$outdir/vtloader", _apply_substitutions( _slurp( _template_path( '128', 'vtdsk.asm.in' ) ), {
+        MAIN_CODE_START		=> sprintf( '0x%04x', $game->{'main_start'} ),
+        MAIN_SIZE		=> length( $game->{'main'} ),
+        MAIN_HEAD_SIZE		=> $head_size,
+        MAIN_HEAD_BUFFER	=> sprintf( '0x%04x', $head_buffer ),
+        SCREEN_LOAD_BLOCK	=> ( $game->{'screen'} ? _slurp( _template_path( '128', 'vtdsk.screen-load.snippet.asm.in' ) ) . "\n" : '' ),
+        BANK_LOAD_BLOCK		=> _build_bank_load_block( '128', $bank_bins ),
+        SUB_LOAD_BLOCK		=> _build_sub_load_block( '128', $sub_bins ),
+        SUB_RUN_BLOCK		=> $sub_run_block,
+        MEMSWAP_FUNCTION	=> ( $swapped ? _memswap_function_block( '128' ) : '' ),
+        DECOMPRESS_FUNCTION	=> ( $compressed ? _decompress_function_block( '128' ) : '' ),
+        BANK_SELECT_PORT	=> _normalize_addr( $bank_cfg->{'bank_select_port'} ),
+        BANK_SELECT_BASE	=> sprintf( '0x%02x', _num( $bank_cfg->{'bank_select_base'} ) ),
+    } ) . _slurp( _template_path( '128', 'vtdsk.diskapi.asm' ) ) );
+}
+
+# the boot sector: the disc specification that the +3 ROM reads (40 tracks of 9
+# sectors of 512 bytes, one side, a reserved track), the code, and the byte
+# that makes them add up to 3, which marks a +3 boot sector
+sub vtdsk_boot_sector {
+    my ( $code ) = @_;
+    my $spec = pack( 'C10 x5', 0, 0, DSK_TRACKS, DSK_SECTORS, 2, 1, 3, 2, 0x2A, 0x52 );
+    length( $code ) <= DSK_SECTOR_SIZE - 16 or
+        die sprintf( "** Error: the boot sector's code has %d bytes, and there is room for %d\n", length( $code ), DSK_SECTOR_SIZE - 16 );
+    $code .= "\xE5" x ( DSK_SECTOR_SIZE - 16 - length( $code ) );
+    return $spec . pack( 'C', ( 3 - unpack( '%32C*', $spec . $code ) ) % 256 ) . $code;
+}
+
+sub generate_vtdsk {
+    my ( $bank_bins, $sub_bins, $indir, $outdir, $loading_screen, $dsk_file ) = @_;
+    my $game = gather_game_parts( $bank_bins, $sub_bins, $indir, $loading_screen );
+    my $track_size = DSK_SECTORS * DSK_SECTOR_SIZE;
+
+    # the size of the loader does not depend on the numbers in it: it is
+    # assembled a first time to know it.  The start of the program that waits
+    # is as long as the loader, in whole pages: enough, since the program
+    # starts more than a page after the loader
+    my $loader_size = length( vtdsk_loader( $game, $bank_bins, $sub_bins, $outdir, 1, 0x5B00 ) );
+    $loader_size <= $track_size - DSK_SECTOR_SIZE or
+        die sprintf( "** Error: BIN_TARGET vtdsk: the loader has %d bytes, and there is room for %d in the first track\n",
+            $loader_size, $track_size - DSK_SECTOR_SIZE );
+    my $head_size = $loader_size & 0xFF00;
+    ( $game->{'main_start'} + $head_size >= $loader_org_128 + $loader_size and length( $game->{'main'} ) > $head_size ) or
+        die sprintf( "** Error: BIN_TARGET vtdsk: the loader, %d bytes at 0x%04X, does not fit over the first %d bytes of the program, %d bytes at 0x%04X\n",
+            $loader_size, $loader_org_128, $head_size, length( $game->{'main'} ), $game->{'main_start'} );
+    my $head_buffer = vtdsk_main_head_buffer( $game, $loader_size, $head_size );
+    my $loader = vtdsk_loader( $game, $bank_bins, $sub_bins, $outdir, $head_size, $head_buffer );
+
+    # track 0: the boot sector and the loader; then each block, from a new track
+    my $tracks = sub { my ( $data ) = @_; return $data . "\xE5" x ( -length( $data ) % $track_size ); };
+    my $disc = $tracks->( vtdsk_boot_sector( _assemble( "$outdir/vtboot", _slurp( _template_path( '128', 'vtdsk.bootloader.asm' ) ) ) ) . $loader );
+    my $list = '';
+    foreach my $block ( vtdsk_blocks( $game, $head_size ) ) {
+        my ( $what, $data ) = @$block;
+        my $track = length( $disc ) / $track_size;
+        $disc .= $tracks->( $data );
+        $list .= sprintf( "  %6d bytes, tracks %d-%d: %s\n", length( $data ), $track, length( $disc ) / $track_size - 1, $what );
+    }
+    my $used = length( $disc ) / $track_size;
+    $used <= DSK_TRACKS or
+        die sprintf( "%s** Error: BIN_TARGET vtdsk: the game needs %d tracks, and the disc has %d: each block starts in a new track of %d bytes\n",
+            $list, $used, DSK_TRACKS, $track_size );
+    _write_bin( $dsk_file, dsk_image( $disc ) );
+    printf( "  %s: %d tracks of %d used\n", $dsk_file, $used, DSK_TRACKS );
+}
+
+###############################################################################
+##
 ## p3dsk (#532): the loader of the +3DOS disc, BIN_TARGET p3dsk
 ## (doc/BIN-TARGETS.md).  It reads files with +3DOS, and leaves the memory as
 ## the loader of the tape does when it runs the SUBs.
@@ -890,29 +1140,11 @@ my $p3dsk_sysvars_end	= 0x5CB6;	# after them, only BASIC's memory
 # end, at least, to unpack them over themselves
 sub p3dsk_zx0 {
     my ( $bytes, $file ) = @_;
-    p3dsk_write( "$file.unpacked", $bytes );
+    _write_bin( "$file.unpacked", $bytes );
     my $output = `z88dk-zx0 -f '$file.unpacked' '$file' 2>&1`;
     ( $? == 0 and $output =~ /delta (\d+)/ ) or
         die "** Error: z88dk-zx0 could not pack $file.unpacked: $output\n";
     return ( -s $file, $1 );
-}
-
-sub p3dsk_write {
-    my ( $file, $bytes ) = @_;
-    open my $fh, '>:raw', $file or
-        die "** Error: could not open $file for writing\n";
-    print $fh $bytes;
-    close $fh;
-}
-
-sub p3dsk_read {
-    my ( $file ) = @_;
-    open my $fh, '<:raw', $file or
-        die "** Error: could not open $file for reading\n";
-    local $/;
-    my $bytes = <$fh>;
-    close $fh;
-    return $bytes;
 }
 
 # decides where everything waits.  In: the size of the packed MAIN, that of bank
@@ -1000,7 +1232,7 @@ sub p3dsk_generate {
     my @subs = sort { $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'} } keys %$sub_bins;
 
     # MAIN: the program and the SUBs above it, with zeros between them
-    my $image = p3dsk_read( $main_bin_filename );
+    my $image = _slurp_bin( $main_bin_filename );
     my @low_subs;
     foreach my $name ( @subs ) {
         my $sub = $sub_bins->{ $name };
@@ -1014,7 +1246,7 @@ sub p3dsk_generate {
         }
         my $offset = $start - $main_start;
         $image .= "\0" x ( $offset + $size - length( $image ) ) if length( $image ) < $offset + $size;
-        substr( $image, $offset, $size ) = p3dsk_read( $file );
+        substr( $image, $offset, $size ) = _slurp_bin( $file );
     }
 
     # packed, it ends at 0xFFFF: if the unpacked one ends less than delta bytes
@@ -1084,8 +1316,8 @@ sub p3dsk_generate {
     if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
         die "** Error: loadertool.pl: the p3dsk loader templates reference an unknown placeholder '\@\@$1\@\@'\n";
     }
-    p3dsk_write( "$outdir/loader.asm", $tmpl );
-    p3dsk_write( "$outdir/files.txt", join( '', map { sprintf( "%s 0x%04x %s\n", $_->{'name'}, $_->{'address'}, $_->{'file'} ) } @files ) );
+    _write_bin( "$outdir/loader.asm", $tmpl );
+    _write_bin( "$outdir/files.txt", join( '', map { sprintf( "%s 0x%04x %s\n", $_->{'name'}, $_->{'address'}, $_->{'file'} ) } @files ) );
 }
 
 # checks the assembled loader, with its map beside it: all of it and its stack
@@ -1118,6 +1350,9 @@ sub p3dsk_check_loader {
 # -c: check that the assembled loader fits below the main binary, instead of
 #     generating it (#273); on cpc-banked, with -i, check the SUBs against
 #     the assembled boot stage and main.bin.zx0 (#422)
+# --nex <file>: with -i, -o and -t (and -s, with the loading screen in
+#     <dataset_bin_dir>/screen.scr), make the .nex of the game (#532)
+# --vtdsk <file>: the same, with -t 128, for its disc by tracks for the +3
 # --p3dsk: the loader of the +3DOS disc instead of the one of the tape (zx128),
 #     to generate it or, with -c, to check it (#532)
 # T1-10: --platform <zx48|zx128|cpc-flat|cpc-banked>: the target by platform
@@ -1125,13 +1360,16 @@ sub p3dsk_check_loader {
 # and cpc-banked only.  ($opt_platform declared file-level near top.)
 my $usage = "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n" .
     "       $0 -c <asm_loader_bin> -t <48|128>\n" .
+    "       $0 --nex <file> -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n" .
+    "       $0 --vtdsk <file> -i <dataset_bin_dir> -o <output_dir> -t 128 [-s]\n" .
     "       $0 --platform cpc-banked -i <dataset_bin_dir> -c <boot_stage_bin>\n" .
     "       $0 --p3dsk -t 128 { -i <dataset_bin_dir> -o <output_dir> | -c <loader_bin> }\n" .
     "       (--platform <zx48|zx128|cpc-flat|cpc-banked> may replace -t)\n";
 my %platform_target = ( 'zx48' => '48', 'zx128' => '128', 'cpc-flat' => 'cpc-flat', 'cpc-banked' => 'cpc-banked' );
 
-my $opt_p3dsk;
-GetOptions( 'platform=s' => \$opt_platform, 'p3dsk' => \$opt_p3dsk ) or
+my ( $opt_nex, $opt_vtdsk, $opt_p3dsk );
+GetOptions( 'platform=s' => \$opt_platform, 'nex=s' => \$opt_nex, 'vtdsk=s' => \$opt_vtdsk,
+    'p3dsk' => \$opt_p3dsk ) or
     die $usage;
 
 our( $opt_i, $opt_o, $opt_t, $opt_s, $opt_c );
@@ -1154,10 +1392,15 @@ if ( defined( $opt_platform ) ) {
 ( not defined( $opt_c ) or $opt_t eq '48' or $opt_t eq '128' or ( $opt_t eq 'cpc-banked' and defined( $opt_i ) ) ) or
     die $usage;
 
-$zx_target = $opt_t;
-
-( not $opt_p3dsk or $zx_target eq '128' ) or
+( not defined( $opt_nex ) or ( $opt_t =~ /^(48|128)$/ and defined( $opt_i ) and defined( $opt_o ) ) ) or
     die $usage;
+( not defined( $opt_vtdsk ) or ( $opt_t eq '128' and defined( $opt_i ) and defined( $opt_o ) ) ) or
+    die $usage;
+
+( not $opt_p3dsk or $opt_t eq '128' ) or
+    die $usage;
+
+$zx_target = $opt_t;
 
 if ( defined( $opt_c ) ) {
     if ( $opt_p3dsk ) {
@@ -1182,8 +1425,17 @@ my $sub_bins = gather_sub_binaries( $input_dir );
 sanity_check_sub_binaries( $sub_bins ) or
     die "** Error: some SUB consistency checks failed\n";
 
+if ( defined( $opt_nex ) ) {
+    generate_nex( $bank_bins, $sub_bins, $input_dir, $output_dir, $loading_screen, $opt_nex );
+    exit 0;
+}
+if ( defined( $opt_vtdsk ) ) {
+    generate_vtdsk( $bank_bins, $sub_bins, $input_dir, $output_dir, $loading_screen, $opt_vtdsk );
+    exit 0;
+}
 if ( $opt_p3dsk ) {
     p3dsk_generate( $bank_bins, $sub_bins, $input_dir, $output_dir );
-} else {
-    generate_assembler_loader( $bank_bins, $sub_bins, $output_dir );
+    exit 0;
 }
+
+generate_assembler_loader( $bank_bins, $sub_bins, $output_dir );

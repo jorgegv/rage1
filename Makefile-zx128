@@ -294,10 +294,21 @@ bin-p3dsk: $(P3DSK_SCREEN)
 		cat $(P3DSK_DIR)/files.txt; } > $(P3DSK_DIR)/disc.txt
 	./tools/plus3disc.pl $(P3DSK_DIR)/disc.txt $(call bin_file,p3dsk)
 
-# to do (#532)
-bin-nex bin-vtdsk:
-	echo "** Error: BIN_TARGET $(@:bin-%=%): not done yet (#532)"
-	exit 1
+##
+## The .nex for the ZX Spectrum Next (BIN_TARGET nex, #532)
+##
+
+bin-nex: $(if $(LOADING_SCREEN_TAP),$(GENERATED_DIR)/screen.scr)
+	echo "Building $(call bin_file,nex)..."
+	./tools/loadertool.pl --nex $(call bin_file,nex) -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 128 $(LOADING_SCREEN_FLAG)
+
+##
+## The disc by tracks for the +3 (BIN_TARGET vtdsk, #532)
+##
+
+bin-vtdsk: $(if $(LOADING_SCREEN_TAP),$(GENERATED_DIR)/screen.scr)
+	echo "Building $(call bin_file,vtdsk)..."
+	./tools/loadertool.pl --vtdsk $(call bin_file,vtdsk) -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 128 $(LOADING_SCREEN_FLAG)
 
 ##
 ## Main

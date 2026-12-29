@@ -1,0 +1,45 @@
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; This file has been generated automatically, do not edit!
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; The loader of the .nex (BIN_TARGET nex, #532): the Next has already loaded
+;; the whole game, with this program, where the tape would leave it.  It
+;; makes the Next a @@MACHINE@@, runs the SUBs as the tape loader does
+;; (engine/loader-zx128) and starts the game
+
+    org @@LOADER_ORG@@
+
+    di
+    ld sp,@@MAIN_CODE_START@@
+
+    ;; Next register 0x03: bit 7: change the timing; bits 4-6: @@MACHINE@@
+    ld a,0x03
+    ld e,@@MACHINE_TIMING@@
+    call nextreg
+
+    ;; Next register 0x07: the clock, 3.5 MHz
+    ld a,0x07
+    ld e,0
+    call nextreg
+
+    ;; the 48K ROM, bank 0 at 0xC000 and the normal screen
+    ld bc,0x7ffd
+    ld a,0x10
+    out (c),a
+    ld b,0x1f
+    ld a,0x04
+    out (c),a
+
+@@SUB_RUN_BLOCK@@    ;; Start execution
+    di
+    jp @@MAIN_CODE_START@@
+
+;; writes a Next register: A = register, E = value
+nextreg:
+    ld bc,0x243b
+    out (c),a
+    inc b
+    out (c),e
+    ret
+
+@@MEMSWAP_FUNCTION@@@@DECOMPRESS_FUNCTION@@

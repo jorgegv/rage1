@@ -71,10 +71,11 @@ bin-tap:
 
 taps: $(TAPS)
 
-# to do (#532)
-bin-nex:
-	echo "** Error: BIN_TARGET $(@:bin-%=%): not done yet (#532)"
-	exit 1
+## The .nex for the ZX Spectrum Next (BIN_TARGET nex, #532)
+
+bin-nex: $(if $(LOADING_SCREEN_TAP),$(GENERATED_DIR)/screen.scr)
+	echo "Building $(call bin_file,nex)..."
+	./tools/loadertool.pl --nex $(call bin_file,nex) -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 48 $(LOADING_SCREEN_FLAG)
 
 ##
 ## SUBs (Single Use Binaries) compilation to standalone binaries
