@@ -88,11 +88,12 @@ sub unpack_zx0 {
         $value = $value << 1 | $bit->() ^ $inverted while not $bit->();
         return $value;
     };
-    my $copy = sub { foreach ( 1 .. $_[0] ) { poke( 0, $de, peek( 0, $de - $offset ) ); $de++ } };
+    my $write = sub { $de <= 0xFFFF or die "writes past 0xFFFF\n"; poke( 0, $de++, $_[0] ) };
+    my $copy = sub { $write->( peek( 0, $de - $offset ) ) foreach 1 .. $_[0] };
     my $literals = 1;
     while ( 1 ) {
         if ( $literals ) {
-            foreach ( 1 .. $elias->( 0 ) ) { poke( 0, $de++, $byte->() ) }
+            $write->( $byte->() ) foreach 1 .. $elias->( 0 );
             if ( not $bit->() ) {
                 $copy->( $elias->( 0 ) );
                 next if not $bit->();
