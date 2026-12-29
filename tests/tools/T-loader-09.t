@@ -162,6 +162,21 @@ my ( $loader_size, $head );
     accepted( 'the last hole', main => 0x10000 - $MAIN - $head, subs => [ $low ] );
 }
 
+# a start that is not whole sectors: the rest of its last one cannot be over the stack
+{
+    my @subs = ( { name => 'zx0', size => 100, zsize => 50, load => '0xE000', org => '0xE100', compress => 1 },
+        { name => 'swap', size => 100, load => '0xE200', org => '0xE300' } );
+    my %game = ( screen => 1, banks => { map { $_ => 100 } 1, 3, 4, 6, 7 } );
+    my ( $res, $l ) = accepted( 'a bigger loader', %game, subs => \@subs );
+    my $big = $l->{'head'};
+    is( $big % 512, 256, 'a bigger loader: its start of the program is not whole sectors' );
+    my $low = { name => 'low', size => $STACK - $big - 256 - 0x5B00, load => '0x5B00' };
+    ( $res, $l ) = accepted( 'room for its whole sectors', %game, subs => [ @subs, $low ] );
+    is( $l->{'buffer'}, $STACK - $big - 256, 'room for its whole sectors: it waits below the stack' );
+    ( $res, $l ) = accepted( 'no room for them', %game, subs => [ @subs, { %$low, size => $low->{'size'} + 1 } ] );
+    is( $l->{'buffer'}, $MAIN + 20000, 'no room for them: it waits after the program' );
+}
+
 # the loader and its stack
 {
     my $over = qr/SUB 'a' loaded at .* overlaps the loader of the disc/;
