@@ -12,7 +12,8 @@
 #   - the end is the memory that the tape leaves: each bank, the program and
 #     each SUB at its LOAD_ADDRESS, and the loader below the program untouched.
 # And that a game that does not fit is rejected with the number of bytes too
-# many: exactly that many less in bank 7 fit, and one less does not.  -c checks
+# many: exactly that many less in bank 7 fit, and one less does not; or, if the
+# room is there but not in one piece, with the size of the piece.  -c checks
 # the size of the assembled loader (SKIP without z88dk-z80asm; everything needs
 # z88dk-zx0, which the build uses too).
 
@@ -227,6 +228,19 @@ my %big = ( main => 20000, noise => 19000, subs => [ { name => 'full', size => 0
 my $over = error_of( %big, banks => { 7 => 16384 } );
 is( error_of( %big, banks => { 7 => 16384 - $over + 1 } ), 1, 'too big: one byte more than what fits' );
 fits( 'the biggest that fits', [], %big, banks => { 7 => 16384 - $over } );
+
+# a packed program that alone is too big: what the rest lacks counts too
+my %big_main = ( main => 32000, noise => 32000, subs => [] );
+my $over_main = error_of( %big_main, banks => { 7 => 0x8000 - 0x5CB6 } );
+is( error_of( %big_main, banks => { 7 => 16384 } ), $over_main + 16384 - ( 0x8000 - 0x5CB6 ), 'too big, the program alone: bank 7 counts' );
+
+# there is room, but not in one piece for what goes over the system variables
+my @pieces = ( main => 31500, noise => 31500, banks => {} );
+my @vars = ( name => 'vars', size => 438, load => '0x5B00' );
+my $in_pieces = generate( game( @pieces, subs => [ { @vars }, { name => 'rest', size => 0x8000 - 0x5CB6 - 437, load => sprintf( '0x%04X', 0x5CB6 + 437 ) } ] ) );
+isnt( $in_pieces->{'status'}, 0, 'no piece of 438 bytes: rejected' );
+like( $in_pieces->{'err'}, qr/: SUB 'vars', over the system variables: 438 bytes that wait in one piece, and the largest free one has 437$/m, 'no piece of 438 bytes: says it' );
+fits( 'a piece of 438 bytes', [], @pieces, subs => [ { @vars }, { name => 'rest', size => 0x8000 - 0x5CB6 - 438, load => sprintf( '0x%04X', 0x5CB6 + 438 ) } ] );
 
 # the loader itself: the part below the program, as for the tape
 SKIP: {

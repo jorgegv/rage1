@@ -94,11 +94,10 @@ The build takes some seconds more, to pack the program.
    that by a few bytes, which the loader carries apart.
 5. The SUBs run and the game starts.
 
-`tools/plus3disc.pl` writes the disc. Two things there are for speed, measured in JNEXT with
-Cesare (102K of files): the sectors of each track are in the order 1 4 7 2 5 8 3 6 9, as
-+3DOS is not ready for the next one until two more have passed; and the loader leaves its
-first file open, as +3DOS looks at the disc again in each file that it opens when no other
-is open. The loader takes 20 seconds to read everything; without them, 54.
+`tools/plus3disc.pl` writes the disc. Two things make it load faster. The sectors of each
+track are in the order 1 4 7 2 5 8 3 6 9, as +3DOS is not ready for the next one until two
+more have passed. And the loader leaves its first file open, as +3DOS checks the disc again
+when it opens a file and no other is open.
 
 ## `nex`
 

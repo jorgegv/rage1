@@ -1188,14 +1188,20 @@ sub p3dsk_layout {
             $_[0], $main_size, $bank7_size, $needed - $main_size - $bank7_size,
             $room, $p3dsk_free_start, $p3dsk_sysvars_end, $loader_org_128 - 1, $loader_org_128 );
     };
-    $main_wait >= $p3dsk_free_start or $too_big->( $p3dsk_free_start - $main_wait );
-    $needed <= $room or $too_big->( $needed - $room );
+    # MAIN has to fit after the loader, and everything in all the room
+    my ( $over ) = sort { $b <=> $a } $p3dsk_free_start - $main_wait, $needed - $room;
+    $over <= 0 or $too_big->( $over );
 
     # what goes over the system variables, in one piece: in the smallest gap
     # where it fits, or right below MAIN
     foreach my $wait ( @waiting ) {
         my ( $gap ) = grep { $_->[1] - $_->[0] >= $wait->{'size'} } reverse @free;
-        defined( $gap ) or $too_big->( $wait->{'size'} );
+        if ( not defined( $gap ) ) {
+            my ( $largest ) = sort { $b <=> $a } map { $_->[1] - $_->[0] } @free;
+            die "** Error: p3dsk: the game does not fit in memory while +3DOS loads it: $wait->{'what'}: " .
+                "$wait->{'size'} bytes that wait in one piece, and the largest free one has $largest\n" .
+                "    What helps: a smaller program, or smaller SUBs between the system variables and the loader\n";
+        }
         $gap->[1] -= $wait->{'size'};
         $wait->{'from'} = $wait->{'read'}[0] = $gap->[1];
     }
