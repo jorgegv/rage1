@@ -1,0 +1,18 @@
+// Screen01 of the themes program: what a screen draws, in cells that no other
+// thing touches (game_src/themes_tests.c has them).  With SCREEN_STORE CELLMAP
+// the obstacles are in the cell map, 5 different cells, and the decoration is a
+// btile.  The hero is away, in rows 3-5 and columns 3-5
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
+
+	OBSTACLE	NAME=PatA	BTILE=Pat	ROW=3 COL=20
+	OBSTACLE	NAME=PatB	BTILE=Pat	ROW=3 COL=24
+	OBSTACLE	NAME=GemA	BTILE=Gem	ROW=6 COL=20
+	OBSTACLE	NAME=GemB	BTILE=Gem	ROW=6 COL=28
+	DECORATION	NAME=PatD	BTILE=Pat	ROW=9 COL=20
+	ITEM		NAME=Prize	BTILE=GemItem	ROW=10 COL=10
+	CRUMB		NAME=P1		TYPE=Pill	ROW=10 COL=14
+END_SCREEN

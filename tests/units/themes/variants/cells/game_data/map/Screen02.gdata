@@ -1,0 +1,9 @@
+// Screen02 of the variant cells: a cell map of 256 different cells
+BEGIN_SCREEN
+	NAME		Screen02
+	DATASET		0
+
+	HERO		STARTUP_XPOS=8 STARTUP_YPOS=8
+
+	OBSTACLE	NAME=Many	BTILE=Many	ROW=5 COL=10
+END_SCREEN

@@ -1,0 +1,30 @@
+// themes, variant cellmap: an animated btile, each frame in its own attribute
+BEGIN_BTILE
+	NAME	Blink
+	ROWS	1
+	COLS	1
+	FRAMES	2
+
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+	PIXELS	################
+
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+	PIXELS	##............##
+
+	ATTR	INK_YELLOW | PAPER_BLACK
+	ATTR	INK_MAGENTA | PAPER_BLACK | BRIGHT
+
+	SEQUENCE	NAME=On	FRAMES=0,1
+END_BTILE
