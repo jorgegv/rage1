@@ -42,7 +42,7 @@
     #define CELL_MAP_ATTR( p )	0	// the CPC has none
 #elif defined( BUILD_FEATURE_GAMEAREA_COLOR_FULL )
     #define CELL_MAP_PLANES	( CELL_MAP_NUMBER_PLANES + 1 )
-    #define CELL_MAP_ATTR( p )	( (p)[ CELL_MAP_NUMBER_PLANES * CELL_MAP_GRID_CELLS - 1 ] )
+    #define CELL_MAP_ATTR( p )	GAMEAREA_CELL_ATTR( (p)[ CELL_MAP_NUMBER_PLANES * CELL_MAP_GRID_CELLS - 1 ] )
 #else
     #define CELL_MAP_PLANES	CELL_MAP_NUMBER_PLANES
     #define CELL_MAP_ATTR( p )	game_state.default_mono_attr
@@ -69,7 +69,7 @@ static uint8_t cell_map_grid[ CELL_MAP_PLANES * CELL_MAP_GRID_CELLS ];
     #define CELL_MAP_TOP	( RAGE1_CONFIG_INT128_IV_TABLE_ADDR - BUILD_MAX_HEAP_SPRITE_USAGE )
     #ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
         #define CELL_MAP_PLANES	3
-        #define CELL_MAP_ATTR( p )	( (p)[ 2 * CELL_MAP_GRID_CELLS - 1 ] )
+        #define CELL_MAP_ATTR( p )	GAMEAREA_CELL_ATTR( (p)[ 2 * CELL_MAP_GRID_CELLS - 1 ] )
     #else
         #define CELL_MAP_PLANES	2
         #define CELL_MAP_ATTR( p )	game_state.default_mono_attr
@@ -377,6 +377,24 @@ cell_map_skip:
     __endasm;
 }
 
+#ifdef BUILD_FEATURE_USER_CELLS_LOADED
+// for the function of the game (cell_map.h)
+uint8_t *cell_map_loaded_cells( void ) {
+    return (uint8_t *) CELL_MAP_CELLS;
+}
+
+uint16_t cell_map_num_loaded_cells( void ) {
+    // not cell_map_slot: with 256 cells it is 0
+    return ( cell_map_dest - (uint8_t *) CELL_MAP_CELLS ) / CELL_MAP_CELL_SIZE;
+}
+
+uint8_t *cell_map_loaded_cell_at( uint8_t row, uint8_t col ) {
+    uint8_t *p = (uint8_t *) CELL_MAP_GRID + row * GAME_AREA_WIDTH + col;
+    uint16_t cell = p[ 0 ] | ( p[ CELL_MAP_GRID_CELLS ] << 8 );
+    return cell ? (uint8_t *) CELL_MAP_TILE( cell ) : 0;
+}
+#endif // BUILD_FEATURE_USER_CELLS_LOADED
+
 #endif // CELL_MAP_RESIDENT
 
 // Interrupts are on all the time, as in dataset_activate(): the interrupt and
@@ -415,6 +433,9 @@ void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall {
     cell_map_next_piece = cell_map_pieces;
     cell_map_load_cells();
     memory_switch_bank( previous_memory_bank );
+
+    // the game may change the cells before they are drawn
+    run_game_function_user_cells_loaded();
 #endif
 
     p = (uint8_t *) CELL_MAP_GRID;

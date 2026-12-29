@@ -138,6 +138,8 @@ sub split_cell_map_btiles {
         }
     }
     add_build_feature( $ctx, 'CELL_MAPS' ) if $grid_btiles;
+    die "GAME_FUNCTION: TYPE=USER_CELLS_LOADED: no screen has a plain OBSTACLE, so there are no cells to load\n"
+        if not $grid_btiles and is_build_feature_enabled( $ctx, 'USER_CELLS_LOADED' );
 }
 
 # a cell upside down, and mirrored: the bytes of a cell are its columns, left

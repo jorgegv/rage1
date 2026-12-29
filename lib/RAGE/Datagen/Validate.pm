@@ -494,6 +494,38 @@ sub check_game_config_is_valid {
     } else {
         add_build_feature( $ctx, 'GAMEAREA_COLOR_FULL' );
     }
+    # RUNTIME_MONO=1: a FULL game that can draw all with one attribute, as a
+    # MONO one, while game_state.default_mono_attr is not 0
+    my $runtime_mono = $ctx->{game_config}->{'color'}{'runtime_mono'} // '0';
+    if ( $runtime_mono !~ /^[01]$/ ) {
+        warn "COLOR: RUNTIME_MONO must be 0 or 1\n";
+        $errors++;
+    } elsif ( $runtime_mono ) {
+        if ( lc( $ctx->{game_config}->{'color'}{'mode'} ) eq 'mono' ) {
+            warn "COLOR: RUNTIME_MONO=1 is for MODE=FULL: a game with MODE=MONO already draws all with one attribute, game_state.default_mono_attr\n";
+            $errors++;
+        }
+        add_build_feature( $ctx, 'GAMEAREA_COLOR_RUNTIME_MONO' );
+    }
+
+    # the function that changes the cells of a screen before they are drawn: only
+    # where they are copied to low memory.  Its accessors (rage1/cell_map.h) are
+    # in the program, and a codeset can't call them
+    if ( my $function = $ctx->{game_config}->{'game_functions'}{'user_cells_loaded'} ) {
+        if ( ( $ctx->{game_config}->{'screen_store'} // 'BTILE' ) ne 'CELLMAP' ) {
+            warn "GAME_FUNCTION: TYPE=USER_CELLS_LOADED needs SCREEN_STORE CELLMAP\n";
+            $errors++;
+        }
+        if ( ( $ctx->{game_config}->{'zx_target'} // '' ) eq '48' ) {
+            warn "GAME_FUNCTION: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: on zx48 and cpc464 the cells are drawn from the program, with no copy to change\n";
+            $errors++;
+        }
+        if ( $function->{'codeset'} ne 'home' ) {
+            warn "GAME_FUNCTION: TYPE=USER_CELLS_LOADED can't be in a CODESET, where it could not call the functions of rage1/cell_map.h: remove CODESET=$function->{'codeset'}\n";
+            $errors++;
+        }
+        add_build_feature( $ctx, 'USER_CELLS_LOADED' );
+    }
 
     # check SUBs configuration
     my %used_sub_names;

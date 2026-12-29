@@ -117,6 +117,7 @@ extern gfx_rect_t game_area;
 #define run_game_function_game_over()                    
 #define run_game_function_intro()                        
 #define run_game_function_menu()                         
+#define run_game_function_user_cells_loaded()            
 #define run_game_function_user_game_init()               
 #define run_game_function_user_game_loop()               
 #define run_game_function_user_init()                    

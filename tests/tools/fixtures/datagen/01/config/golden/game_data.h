@@ -176,6 +176,7 @@ void my_user_init( void );
 #define run_game_function_game_over()                    CALL_CODESET_FUNCTION_MY_GAME_OVER()
 #define run_game_function_intro()                        CALL_CODESET_FUNCTION_MY_INTRO()
 #define run_game_function_menu()                         CALL_CODESET_FUNCTION_MY_MENU()
+#define run_game_function_user_cells_loaded()            
 #define run_game_function_user_game_init()               CALL_CODESET_FUNCTION_MY_USER_GAME_INIT()
 #define run_game_function_user_game_loop()               CALL_CODESET_FUNCTION_MY_USER_GAME_LOOP()
 #define run_game_function_user_init()                    CALL_CODESET_FUNCTION_MY_USER_INIT()

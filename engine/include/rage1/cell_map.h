@@ -52,6 +52,21 @@ extern struct cell_map_piece_s cell_map_pieces[];
 // draws the grid of a screen, whose dataset is the active one
 void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall;
 
+#ifdef BUILD_FEATURE_USER_CELLS_LOADED
+// Only for the GAME_FUNCTION TYPE=USER_CELLS_LOADED (doc/COLOUR-THEMES.md): the
+// cells of the screen that is going to be drawn, already copied to low memory,
+// where the function can change them.  Cells that are the same are there once.
+
+// the cells, one after another, CELL_MAP_CELL_SIZE bytes each (game_data.h),
+// and how many there are: 0 to 256
+uint8_t *cell_map_loaded_cells( void );
+uint16_t cell_map_num_loaded_cells( void );
+
+// the cell at a row and a column of the game area, both from 0, or 0 if there
+// is none there: the background, or a BTILE that is not in the cell map
+uint8_t *cell_map_loaded_cell_at( uint8_t row, uint8_t col );
+#endif
+
 #endif // BUILD_FEATURE_CELL_MAPS
 
 #endif // _CELL_MAP_H

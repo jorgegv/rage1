@@ -143,6 +143,7 @@ void intro_fn( void );
 #define run_game_function_game_over()                    
 #define run_game_function_intro()                        CALL_CODESET_FUNCTION_INTRO_FN()
 #define run_game_function_menu()                         CALL_CODESET_FUNCTION_MENU_FN()
+#define run_game_function_user_cells_loaded()            
 #define run_game_function_user_game_init()               
 #define run_game_function_user_game_loop()               
 #define run_game_function_user_init()                    

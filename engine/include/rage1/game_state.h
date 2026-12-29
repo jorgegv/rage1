@@ -124,12 +124,22 @@ struct game_state_s {
    uint8_t custom_data[ CUSTOM_STATE_DATA_SIZE ];
 #endif
 
-#ifndef BUILD_FEATURE_GAMEAREA_COLOR_FULL
+#if ! defined( BUILD_FEATURE_GAMEAREA_COLOR_FULL ) || defined( BUILD_FEATURE_GAMEAREA_COLOR_RUNTIME_MONO )
+   // with MODE=FULL RUNTIME_MONO=1, 0 is that each cell has its own attribute.
+   // It is so when the program starts, and only the game changes it
    uint8_t default_mono_attr;
 #endif
 };
 
 extern struct game_state_s game_state;
+
+// the attribute to draw a cell with, from its own (COLOR MODE=FULL; the CPC has
+// no attributes)
+#if defined( BUILD_FEATURE_GAMEAREA_COLOR_RUNTIME_MONO ) && ! defined( BUILD_FEATURE_PLATFORM_CPC_FLAT ) && ! defined( BUILD_FEATURE_PLATFORM_CPC_BANKED )
+    #define GAMEAREA_CELL_ATTR( attr )	( game_state.default_mono_attr ? game_state.default_mono_attr : ( attr ) )
+#else
+    #define GAMEAREA_CELL_ATTR( attr )	( attr )
+#endif
 
 // reset game state to initial state
 void game_state_reset_initial(void);

@@ -77,7 +77,7 @@ void btile_draw_frame( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type
                 c = col + dc;
                 if ( ( c >= bcmin ) && ( c <= bcmax ) ) {
 #ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
-                    gfx_tile_put( r, c, attrs[ dc ], (gfx_tile_id_t)tiles[ dc ] );
+                    gfx_tile_put( r, c, GAMEAREA_CELL_ATTR( attrs[ dc ] ), (gfx_tile_id_t)tiles[ dc ] );
 #else
                     gfx_tile_put( r, c, game_state.default_mono_attr, (gfx_tile_id_t)tiles[ dc ] );
 #endif
@@ -158,7 +158,7 @@ void btile_draw( uint8_t row, uint8_t col, struct btile_s *b, uint8_t type, gfx_
             c = col + dc;
             if ( ( r >= brmin ) && ( r <= brmax ) && ( c >= bcmin ) && ( c <= bcmax ) )  {
 #ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL
-                gfx_tile_put( r, c, b->attrs[n], (gfx_tile_id_t)b->tiles[n] );
+                gfx_tile_put( r, c, GAMEAREA_CELL_ATTR( b->attrs[n] ), (gfx_tile_id_t)b->tiles[n] );
 #else
                 gfx_tile_put( r, c, game_state.default_mono_attr, (gfx_tile_id_t)b->tiles[n] );
 #endif
