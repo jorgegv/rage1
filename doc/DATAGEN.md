@@ -1451,7 +1451,11 @@ including different data pieces.  Arguments:
     game loads its dataset again, and the engine stops the music before it
     does.  To go on with the same game, first stop or change the song and
     then call
-    `dataset_activate_force( game_state.active_dataset )`.
+    `dataset_activate_force( game_state.active_dataset )`.  Do it only in a
+    screen without enemies: their sprites are created when the screen is
+    entered, and the pointers to them are in the dataset, so they are lost.
+    With enemies on the screen, give the song an address above the largest
+    dataset.
   * Two packed songs may share an address: only the selected one is there.
 
   The player reads the song from that memory, so nothing else may write there
