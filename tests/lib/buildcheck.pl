@@ -641,10 +641,13 @@ my ( $loader_org ) = defined $loader_asm ? map { asm_num( $_ ) } $loader_asm =~ 
 if ( $target == 128 ) {
     my @fails;
 
-    # dataset_info.asm: per dataset, in dataset order: db bank, dw size, dw offset
+    # dataset_info.asm: per dataset, in dataset order: db bank, dw size, dw offset;
+    # after it, with SCREEN_STORE CELLMAP, the tables of the cell maps, and then
+    # the size of a dataset has the grids of its screens too, after the blob
     my @info;
     my $asm = slurp( "$gen/dataset_info.asm" );
-    my ( $body ) = defined $asm ? $asm =~ /^_dataset_info:[^\n]*\n(.*)/ms : ();
+    my ( $body ) = defined $asm ? $asm =~ /^_dataset_info:[^\n]*\n(.*?)(?=^_|\z)/ms : ();
+    my $cell_maps = ( defined $asm and $asm =~ /^_cell_map_table:/m );
     if ( not defined $body ) {
         push @fails, "no _dataset_info table in $gen/dataset_info.asm";
     } else {
@@ -691,7 +694,8 @@ if ( $target == 128 ) {
         my $got = slurp( "$tmp/blob.bin" );
         if ( not defined $want ) {
             push @fails, "dataset_$n: missing dataset_$n.bin.save";
-        } elsif ( $status or not defined $got ) {
+        } elsif ( ( $status and not $cell_maps ) or not defined $got ) {
+            # (with the grids it says that the input is too long, once it has written all)
             push @fails, "dataset_$n: z88dk-dzx0 failed on bank_$bank.bin offset $offset size $size";
         } elsif ( $got ne $want ) {
             push @fails, "dataset_$n: bank_$bank.bin offset $offset size $size decompresses to " . length( $got )

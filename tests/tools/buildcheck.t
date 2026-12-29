@@ -383,6 +383,19 @@ v128( 'B-04 dataset at datagen\'s old limit (D-01)', ds0( "\x55" x 8072 ), 'B-04
 
 # B-12: dataset_info.asm against bank_1.bin and the dataset binaries
 my $off1 = length( $blob[0] );
+# (with cell maps, the size of a dataset has the grids that are after it, and
+# after the table there are others)
+my $size1 = length( $blob[1] );
+my $grids = sub { s/dw\t$size1\t/dw\t@{[ $size1 + 5 ]}\t/ };
+my $cell_tables = sub {
+    $grids->();
+    $_ .= "\npublic\t\t_cell_map_table\n_cell_map_table:\n\t\tdb\t3\n\t\tdw\t0xc000\n\n_cell_map_pieces:\n\t\tdb\t3\n\t\tdw\t0xc00d\n";
+};
+my $bank_grids = sub { $_ .= "\x01\x02\x03\x03\x00" };
+v128( 'B-12 with cell maps', { 'build/generated/dataset_info.asm' => $cell_tables, 'build/generated/bank_1.bin' => $bank_grids } );
+v128( 'B-12 with cell maps, corrupted blob', { 'build/generated/dataset_info.asm' => $cell_tables,
+    'build/generated/bank_1.bin' => sub { $bank_grids->(); substr( $_, 5, 1 ) = chr( ord( substr( $_, 5, 1 ) ) ^ 0x01 ) } }, 'B-12' );
+v128( 'B-12 bytes after a dataset without cell maps', { 'build/generated/dataset_info.asm' => $grids, 'build/generated/bank_1.bin' => $bank_grids }, 'B-12' );
 v128( 'B-12 offset off by one', { 'build/generated/dataset_info.asm' => sub { s/dw\t$off1\t;; offset/dw\t@{[ $off1 + 1 ]}\t;; offset/ } }, 'B-12' );
 v128( 'B-12 size one byte short', { 'build/generated/dataset_info.asm' => sub { s/dw\t@{[ length( $blob[1] ) ]}\t/dw\t@{[ length( $blob[1] ) - 1 ]}\t/ } }, 'B-12' );
 v128( 'B-12 datasets swapped', { 'build/generated/dataset_info.asm' => sub { $_ = dataset_info( @blob[ 1, 0 ] ) } }, 'B-12' );
