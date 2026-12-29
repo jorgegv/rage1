@@ -313,7 +313,7 @@ BEGIN_SCREEN
 	DECORATION	NAME=Stairs	ROW=16 COL=10
 	HOTZONE		NAME=Stairs	ROW=17 COL=11 WIDTH=1 HEIGHT=2 ACTIVE=1
 
-	ENEMY  		NAME=Ghost1	SPRITE=Ghost01 MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=233 YMAX=8 INITX=70 INITY=8 DX=2 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1 SEQUENCE_A=Left SEQUENCE_B=Right INITIAL_SEQUENCE=Right CHANGE_SEQUENCE_HORIZ=1
+	ENEMY  		NAME=Ghost1	SPRITE=Ghost01 COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=233 YMAX=8 INITX=70 INITY=8 DX=2 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1 SEQUENCE_A=Left SEQUENCE_B=Right INITIAL_SEQUENCE=Right CHANGE_SEQUENCE_HORIZ=1
 
 	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
 
@@ -1439,7 +1439,10 @@ including different data pieces.  Arguments:
   is not whole inside it.  It does not check the song against the datasets,
   because what is right depends on when the song plays:
   * In the memory above the largest dataset (the build prints the size of
-    each one) a song can play at any time.
+    each one) a song can play at any time.  With `SCREEN_STORE CELLMAP` the
+    last `CELL_MAP_LOW_SIZE` bytes of the buffer
+    (`build/generated/game_data.h`) hold the cells of the current screen: the
+    song must end below them.  The build does not check it.
   * In the memory of the datasets it can only play while the game is not
     using them: a menu, an ending.  Selecting it destroys the current
     dataset, with the graphics of the current room: do not redraw anything of
@@ -1450,12 +1453,13 @@ including different data pieces.  Arguments:
     `gfx_update()` once before selecting the song, or clear the area.  A new
     game loads its dataset again, and the engine stops the music before it
     does.  To go on with the same game, first stop or change the song and
-    then call
-    `dataset_activate_force( game_state.active_dataset )`.  Do it only in a
-    screen without enemies: their sprites are created when the screen is
+    then call `dataset_activate_force( game_state.active_dataset )` and
+    `map_draw_screen( game_state.current_screen_ptr )`, which puts back the
+    cells of the cell map and starts the animated BTILEs again.  Do it only
+    in a screen without enemies: their sprites are created when the screen is
     entered, and the pointers to them are in the dataset, so they are lost.
     With enemies on the screen, give the song an address above the largest
-    dataset.
+    dataset, as said above.
   * Two packed songs may share an address: only the selected one is there.
 
   The player reads the song from that memory, so nothing else may write there
