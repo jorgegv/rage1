@@ -1,0 +1,168 @@
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+;; This file has been generated automatically, do not edit!
+;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
+
+;; The loader of the +3DOS disc (BIN_TARGET p3dsk, doc/BIN-TARGETS.md), the
+;; file LOADER, which the BASIC program DISK runs.  It:
+;;   1. (p3dsk_load) reads the files with +3DOS: each one to its place, but for
+;;      what goes where +3DOS works (bank 7 and the system variables), which
+;;      waits in free memory, and the program, which waits packed at the end
+;;      of bank 0;
+;;   2. switches +3DOS and the motor off and moves what waited to its place;
+;;   3. (p3dsk_run) unpacks the program, with the SUBs that are above it, over
+;;      itself, runs the SUBs as the loader of the tape does, and starts it.
+;; tools/loadertool.pl --p3dsk writes the addresses, and checks that nothing
+;; is loaded, moved or unpacked over something that is still needed.
+
+    defc DOS_OPEN	= 0x0106	;; B file, C access, D create, E open action, HL name
+    defc DOS_CLOSE	= 0x0109	;; B file
+    defc DOS_READ	= 0x0112	;; B file, C bank at 0xC000, DE bytes, HL address
+    defc DOS_SET_1346	= 0x013F	;; D, E cache; H, L RAM disc: first buffer and number
+    defc DOS_SET_MESSAGE = 0x014E	;; A = 0: no messages
+    defc DOS_OFF_MOTOR	= 0x019C
+
+    defc BANKM		= 0x5B5C	;; what was last written to 0x7FFD
+
+    org @@LOADER_ORG@@
+
+    jp p3dsk_load
+
+;; This part is below the program, as the loader of the tape, with the same
+;; stack.  What comes after it is lost when the program is unpacked
+p3dsk_run:
+    ld sp,@@MAIN_CODE_START@@
+
+    ld hl,@@MAIN_WAIT@@	;; the program, unpacked over itself
+    ld de,@@MAIN_CODE_START@@
+    call dzx0_standard
+@@MAIN_TAIL_BLOCK@@
+@@SUB_RUN_BLOCK@@    ;; Start execution
+    di
+    jp @@MAIN_CODE_START@@
+
+@@MEMSWAP_FUNCTION@@@@DECOMPRESS_FUNCTION@@
+@@MAIN_TAIL_BYTES@@p3dsk_run_end:
+
+p3dsk_load:
+    di
+    ld sp,@@DOS_STACK@@
+    ld a,7			;; what +3DOS needs: its ROM, bank 7 at 0xC000
+    ld (BANKM),a		;; and a stack below it
+    ld bc,@@BANK_SELECT_PORT@@
+    out (c),a
+    ei
+
+    xor a			;; the errors come back here, without the
+    call DOS_SET_MESSAGE	;; "Retry, Ignore or Cancel?" of BASIC
+    ld de,0			;; no cache and no RAM disc: banks 1, 3, 4 and 6
+    ld hl,0			;; are free
+    call DOS_SET_1346
+    ld hl,p3dsk_files
+    jr nc,p3dsk_error
+
+p3dsk_next_file:
+    ld a,(hl)
+    inc a
+    jr z,p3dsk_loaded
+    ld (p3dsk_file),hl
+    ld bc,0x0001		;; file 0, only to read
+    ld de,0x0001		;; it must exist; skip its header
+    call DOS_OPEN
+    ld hl,(p3dsk_file)
+    jr nc,p3dsk_error
+p3dsk_skip_name:
+    ld a,(hl)
+    inc hl
+    inc a
+    jr nz,p3dsk_skip_name
+p3dsk_next_read:
+    ld c,(hl)			;; bank, or 0xFF after the last read
+    inc hl
+    bit 7,c
+    jr nz,p3dsk_close
+    ld b,0
+    ld e,(hl)			;; bytes
+    inc hl
+    ld d,(hl)
+    inc hl
+    ld a,(hl)			;; address
+    inc hl
+    push hl
+    ld h,(hl)
+    ld l,a
+    call DOS_READ
+    pop hl
+    inc hl
+    jr c,p3dsk_next_read
+    jr p3dsk_error
+p3dsk_close:
+    push hl
+    ld b,0
+    call DOS_CLOSE
+    pop hl
+    jr c,p3dsk_next_file
+
+;; A file is missing or cannot be read: say which one, and stop
+p3dsk_error:
+    call DOS_OFF_MOTOR
+    di
+    ld a,@@BANK_SELECT_BASE@@	;; the 48K ROM, for its character set
+    ld bc,@@BANK_SELECT_PORT@@
+    out (c),a
+    ld de,0x4000
+    ld hl,p3dsk_error_text
+    call p3dsk_print
+    ld hl,(p3dsk_file)
+    call p3dsk_print
+p3dsk_hang:
+    jr p3dsk_hang
+
+;; Print the text at HL, up to its 0xFF, in the top line of the screen from DE
+p3dsk_print:
+    ld a,(hl)
+    inc hl
+    cp 0xFF
+    ret z
+    push hl
+    push de
+    ld h,0x58			;; its attribute: white on red
+    ld l,e
+    ld (hl),0x57
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    ld bc,0x3C00		;; the characters of the ROM
+    add hl,bc
+    ld b,8
+p3dsk_print_row:
+    ld a,(hl)
+    ld (de),a
+    inc hl
+    inc d
+    djnz p3dsk_print_row
+    pop de
+    pop hl
+    inc e
+    jr p3dsk_print
+
+p3dsk_loaded:
+    call DOS_OFF_MOTOR
+    di				;; from here on +3DOS and its interrupts are off
+    ld a,@@BANK_SELECT_BASE@@	;; the 48K ROM, as after the tape
+    ld (BANKM),a
+@@MOVE_BLOCK@@    ld a,@@BANK_SELECT_BASE@@	;; bank 0
+    ld bc,@@BANK_SELECT_PORT@@
+    out (c),a
+    jp p3dsk_run
+
+p3dsk_error_text:
+    defm "DISC ERROR: ",0xFF
+p3dsk_file:
+    defw p3dsk_files
+
+;; The files: the name, and for each read of it the bank, the bytes and the
+;; address
+p3dsk_files:
+@@FILE_BLOCK@@    defb 0xFF

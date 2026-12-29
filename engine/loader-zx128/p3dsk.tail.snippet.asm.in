@@ -1,0 +1,5 @@
+
+    ld hl,p3dsk_tail		;; its last bytes, that cannot be unpacked in place
+    ld de,@@TAIL_TO@@
+    ld bc,@@TAIL_SIZE@@
+    ldir

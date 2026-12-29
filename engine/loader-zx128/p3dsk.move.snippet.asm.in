@@ -1,0 +1,8 @@
+    ;; @@MOVE_WHAT@@
+    ld a,@@MOVE_BANK_VALUE@@
+    ld bc,@@BANK_SELECT_PORT@@
+    out (c),a
+    ld hl,@@MOVE_FROM@@
+    ld de,@@MOVE_TO@@
+    ld bc,@@MOVE_SIZE@@
+    ldir

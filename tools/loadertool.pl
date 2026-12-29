@@ -862,6 +862,251 @@ sub generate_assembler_loader {
     close $asm;
 }
 
+###############################################################################
+##
+## p3dsk (#532): the loader of the +3DOS disc, BIN_TARGET p3dsk
+## (doc/BIN-TARGETS.md).  It reads files with +3DOS, and leaves the memory as
+## the loader of the tape does when it runs the SUBs.
+##
+## While +3DOS works it needs bank 7 and the system variables, and the loader
+## and its stack are below p3dsk_free_start.  So:
+## - the banks are read into their place, but for bank 7, which waits in one or
+##   more pieces wherever there is free memory;
+## - the program and the SUBs above it are one packed image, MAIN, that waits at
+##   the end of bank 0 and is unpacked over itself, upwards;
+## - the SUBs below the loader are read into their place, but for what goes
+##   over the system variables, which waits too.
+## What waited is moved after the last read, with +3DOS off.
+##
+###############################################################################
+
+my $p3dsk_free_start	= 0x8400;	# the first byte after the loader and its stack
+my $p3dsk_dos_stack	= 192;		# the part of that for the stack, with +3DOS on
+my $p3dsk_sysvars_start	= 0x5B00;	# the system variables of the +3, up to CHANS;
+my $p3dsk_sysvars_end	= 0x5CB6;	# after them, only BASIC's memory
+
+# packs $bytes with ZX0 into $file.  Returns the packed size and the "delta" of
+# ZX0: how many bytes after the end of the unpacked data the packed ones must
+# end, at least, to unpack them over themselves
+sub p3dsk_zx0 {
+    my ( $bytes, $file ) = @_;
+    p3dsk_write( "$file.unpacked", $bytes );
+    my $output = `z88dk-zx0 -f '$file.unpacked' '$file' 2>&1`;
+    ( $? == 0 and $output =~ /delta (\d+)/ ) or
+        die "** Error: z88dk-zx0 could not pack $file.unpacked: $output\n";
+    return ( -s $file, $1 );
+}
+
+sub p3dsk_write {
+    my ( $file, $bytes ) = @_;
+    open my $fh, '>:raw', $file or
+        die "** Error: could not open $file for writing\n";
+    print $fh $bytes;
+    close $fh;
+}
+
+sub p3dsk_read {
+    my ( $file ) = @_;
+    open my $fh, '<:raw', $file or
+        die "** Error: could not open $file for reading\n";
+    local $/;
+    my $bytes = <$fh>;
+    close $fh;
+    return $bytes;
+}
+
+# decides where everything waits.  In: the size of the packed MAIN, that of bank
+# 7 (0: not used) and the SUBs below the loader, { name, start, size }.
+# Returns the reads of BANK7, [ address, size ]; those of each SUB, by name; and
+# the moves, { what, bank, from, to, size }, in order
+sub p3dsk_layout {
+    my ( $main_size, $bank7_size, $low_subs, $window ) = @_;
+    my $main_wait = 0x10000 - $main_size;
+
+    # the SUBs: what is read into its place and what waits
+    my ( %sub_reads, @waiting );
+    my @gaps = ( [ $p3dsk_sysvars_end, $loader_org_128 ] );
+    foreach my $sub ( @$low_subs ) {
+        my ( $start, $end ) = ( $sub->{'start'}, $sub->{'start'} + $sub->{'size'} );
+        foreach my $part ( [ 0, $p3dsk_sysvars_start, 0 ], [ $p3dsk_sysvars_start, $p3dsk_sysvars_end, 1 ], [ $p3dsk_sysvars_end, 0x10000, 0 ] ) {
+            my $from = ( $part->[0] > $start ? $part->[0] : $start );
+            my $to = ( $part->[1] < $end ? $part->[1] : $end );
+            next if $from >= $to;
+            my $read = [ $from, $to - $from ];
+            push @{ $sub_reads{ $sub->{'name'} } }, $read;
+            push @waiting, { what => "SUB '$sub->{'name'}', over the system variables", to => $from, size => $to - $from, read => $read } if $part->[2];
+        }
+        @gaps = grep { $_->[0] < $_->[1] } map {
+            ( [ $_->[0], ( $start < $_->[1] ? $start : $_->[1] ) ], [ ( $end > $_->[0] ? $end : $_->[0] ), $_->[1] ] )
+        } @gaps;
+    }
+
+    # the memory after the loader first, up to the packed MAIN; then the gaps
+    # below it, the largest first
+    my @free = ( [ $p3dsk_free_start, $main_wait ], sort { $b->[1] - $b->[0] <=> $a->[1] - $a->[0] } @gaps );
+    my $needed = $main_size + $bank7_size;
+    my $room = 0x10000 - $p3dsk_free_start;
+    $needed += $_->{'size'} foreach @waiting;
+    $room += $_->[1] - $_->[0] foreach @gaps;
+    my $too_big = sub {
+        die sprintf( "** Error: p3dsk: the game does not fit in memory while +3DOS loads it: %d bytes too many\n" .
+            "    What waits until the last read: the program and the SUBs above it, packed, %d bytes; bank 7, %d; SUBs over the system variables, %d\n" .
+            "    Free for it: %d bytes, in 0x%04X-0xFFFF and in what the SUBs leave of 0x%04X-0x%04X\n" .
+            "    What helps: COMPRESS=1 in a SUB below 0x%04X, less data in bank 7, or a smaller program\n",
+            $_[0], $main_size, $bank7_size, $needed - $main_size - $bank7_size,
+            $room, $p3dsk_free_start, $p3dsk_sysvars_end, $loader_org_128 - 1, $loader_org_128 );
+    };
+    $main_wait >= $p3dsk_free_start or $too_big->( $p3dsk_free_start - $main_wait );
+    $needed <= $room or $too_big->( $needed - $room );
+
+    # what goes over the system variables, in one piece: in the smallest gap
+    # where it fits, or right below MAIN
+    foreach my $wait ( @waiting ) {
+        my ( $gap ) = grep { $_->[1] - $_->[0] >= $wait->{'size'} } reverse @free;
+        defined( $gap ) or $too_big->( $wait->{'size'} );
+        $gap->[1] -= $wait->{'size'};
+        $wait->{'from'} = $wait->{'read'}[0] = $gap->[1];
+    }
+
+    # bank 7, in as many pieces as needed.  What waits in bank 0 cannot be copied
+    # to bank 7 directly: it goes after the rest, through the memory that the
+    # piece after the loader has left
+    my ( @bank7_reads, @moves, @from_bank0 );
+    my $done = 0;
+    foreach my $gap ( @free ) {
+        my $size = $gap->[1] - $gap->[0];
+        $size = $bank7_size - $done if $size > $bank7_size - $done;
+        next if $size <= 0;
+        push @bank7_reads, [ $gap->[0], $size ];
+        my $below = $window - $gap->[0];
+        $below = $size if $below > $size;
+        push @moves, { what => 'bank 7', bank => 7, from => $gap->[0], to => $window + $done, size => $below };
+        push @from_bank0, { what => 'bank 7, from bank 0', bank => 0, from => $window, to => $gap->[0], size => $size - $below },
+            { what => 'bank 7', bank => 7, from => $gap->[0], to => $window + $done + $below, size => $size - $below } if $size > $below;
+        $done += $size;
+    }
+    push @moves, @from_bank0, map { { what => $_->{'what'}, bank => 0, from => $_->{'from'}, to => $_->{'to'}, size => $_->{'size'} } } @waiting;
+    return ( \@bank7_reads, \%sub_reads, \@moves );
+}
+
+# writes to $outdir the loader, loader.asm; the packed program, MAIN; and the
+# list of the files of the disc for tools/plus3disc.pl, files.txt, one line per
+# file: "<name on the disc> <address> <file>"
+sub p3dsk_generate {
+    my ( $bank_bins, $sub_bins, $indir, $outdir ) = @_;
+    my $bank_cfg = _banking_cfg( '128' );
+    my $window = _num( $bank_cfg->{'swap_window'} );
+    my $main_start = get_main_code_start();
+    my @subs = sort { $sub_bins->{ $a }{'order'} <=> $sub_bins->{ $b }{'order'} } keys %$sub_bins;
+
+    # MAIN: the program and the SUBs above it, with zeros between them
+    my $image = p3dsk_read( $main_bin_filename );
+    my @low_subs;
+    foreach my $name ( @subs ) {
+        my $sub = $sub_bins->{ $name };
+        my $file = "$indir/" . $sub->{ $sub->{'compress'} ? 'compressed_name' : 'name' };
+        my ( $start, $size ) = ( $sub->{'load_address'}, -s $file );
+        ( $start >= 0x4000 and $start + $size <= 0x10000 ) or
+            die sprintf( "** Error: p3dsk: SUB '%s' at 0x%04X-0x%04X is not in RAM\n", $name, $start, $start + $size - 1 );
+        if ( $start < $main_start ) {
+            push @low_subs, { name => $name, start => $start, size => $size, file => $file };
+            next;
+        }
+        my $offset = $start - $main_start;
+        $image .= "\0" x ( $offset + $size - length( $image ) ) if length( $image ) < $offset + $size;
+        substr( $image, $offset, $size ) = p3dsk_read( $file );
+    }
+
+    # packed, it ends at 0xFFFF: if the unpacked one ends less than delta bytes
+    # before, its last bytes go apart, in the loader
+    my ( $main_size, $delta ) = p3dsk_zx0( $image, "$outdir/MAIN" );
+    my $tail = '';
+    while ( ( my $over = $main_start + length( $image ) + $delta - 0x10000 ) > 0 ) {
+        $tail = substr( $image, -$over, $over, '' ) . $tail;
+        ( $main_size, $delta ) = p3dsk_zx0( $image, "$outdir/MAIN" );
+    }
+
+    my ( $bank7_reads, $sub_reads, $moves ) = p3dsk_layout( $main_size,
+        ( exists( $bank_bins->{'7'} ) ? $bank_bins->{'7'}{'size'} : 0 ), \@low_subs, $window );
+
+    # the files, each one with its reads, [ bank, address, size ]
+    my @files;
+    foreach my $bank ( sort keys %$bank_bins ) {
+        push @files, { name => "BANK$bank", address => $window, file => "$indir/$bank_bins->{ $bank }{'name'}",
+            reads => ( $bank == 7 ? [ map { [ 0, @$_ ] } @$bank7_reads ] : [ [ $bank, $window, $bank_bins->{ $bank }{'size'} ] ] ) };
+    }
+    push @files, { name => 'MAIN', address => 0x10000 - $main_size, file => "$outdir/MAIN", reads => [ [ 0, 0x10000 - $main_size, $main_size ] ] };
+    push @files, { name => "SUB$sub_bins->{ $_->{'name'} }{'order'}", address => $_->{'start'}, file => $_->{'file'},
+        reads => [ map { [ 0, @$_ ] } @{ $sub_reads->{ $_->{'name'} } } ] } foreach @low_subs;
+    my $file_block = '';
+    foreach my $file ( @files ) {
+        $file_block .= "    defm \"$file->{'name'}\",0xFF\n";
+        $file_block .= sprintf( "    defb %d\n    defw %d,0x%04X\n", $_->[0], $_->[2], $_->[1] ) foreach @{ $file->{'reads'} };
+        $file_block .= "    defb 0xFF\n";
+    }
+
+    my %bank_select = (
+        BANK_SELECT_PORT => _normalize_addr( $bank_cfg->{'bank_select_port'} ),
+        BANK_SELECT_BASE => sprintf( '0x%02x', _num( $bank_cfg->{'bank_select_base'} ) ),
+    );
+    my $snip_move = _slurp( _template_path( '128', 'p3dsk.move.snippet.asm.in' ) );
+    my $move_block = join( '', map { _apply_substitutions( $snip_move, {
+        MOVE_WHAT	=> $_->{'what'},
+        MOVE_BANK_VALUE	=> sprintf( '0x%02x', _num( $bank_cfg->{'bank_select_base'} ) | $_->{'bank'} ),
+        MOVE_FROM	=> sprintf( '0x%04x', $_->{'from'} ),
+        MOVE_TO		=> sprintf( '0x%04x', $_->{'to'} ),
+        MOVE_SIZE	=> $_->{'size'},
+        %bank_select,
+    } ) } @$moves );
+
+    my ( $sub_run_block, $some_subs_are_swapped ) = _build_sub_run_block( '128', $sub_bins );
+    my $tail_block = '';
+    if ( $tail ne '' ) {
+        $tail_block = _apply_substitutions( _slurp( _template_path( '128', 'p3dsk.tail.snippet.asm.in' ) ), {
+            TAIL_TO	=> sprintf( '0x%04x', $main_start + length( $image ) ),
+            TAIL_SIZE	=> length( $tail ),
+        } );
+    }
+    my $tmpl = _apply_substitutions( _slurp( _template_path( '128', 'p3dsk.asm.in' ) ), {
+        LOADER_ORG		=> sprintf( '0x%04x', $loader_org_128 ),
+        DOS_STACK		=> sprintf( '0x%04x', $p3dsk_free_start ),
+        MAIN_CODE_START		=> sprintf( '0x%04x', $main_start ),
+        MAIN_WAIT		=> sprintf( '0x%04x', 0x10000 - $main_size ),
+        MAIN_TAIL_BLOCK		=> $tail_block,
+        MAIN_TAIL_BYTES		=> ( $tail eq '' ? '' : 'p3dsk_tail: defb ' . join( ',', unpack( 'C*', $tail ) ) . "\n" ),
+        SUB_RUN_BLOCK		=> $sub_run_block,
+        MEMSWAP_FUNCTION	=> ( $some_subs_are_swapped ? _memswap_function_block( '128' ) : '' ),
+        DECOMPRESS_FUNCTION	=> _decompress_function_block( '128' ),
+        MOVE_BLOCK		=> $move_block,
+        FILE_BLOCK		=> $file_block,
+        %bank_select,
+    } );
+    if ( $tmpl =~ /\@\@(\w+)\@\@/ ) {
+        die "** Error: loadertool.pl: the p3dsk loader templates reference an unknown placeholder '\@\@$1\@\@'\n";
+    }
+    p3dsk_write( "$outdir/loader.asm", $tmpl );
+    p3dsk_write( "$outdir/files.txt", join( '', map { sprintf( "%s 0x%04x %s\n", $_->{'name'}, $_->{'address'}, $_->{'file'} ) } @files ) );
+}
+
+# checks the assembled loader, with its map beside it: all of it and its stack
+# are below p3dsk_free_start, and the part that stays while the SUBs run, with
+# its stack, below the program, as the loader of the tape
+sub p3dsk_check_loader {
+    my ( $bin ) = @_;
+    my $size = -s $bin or
+        die "** Error: could not stat $bin\n";
+    ( my $map = $bin ) =~ s/\.bin$/.map/;
+    _slurp( $map ) =~ /^p3dsk_run_end\s*=\s*\$([0-9A-F]+)/m or
+        die "** Error: no p3dsk_run_end in $map\n";
+    my $over = hex( $1 ) + $loader_stack_128 - get_main_code_start();
+    $over <= 0 or
+        die "** Error: p3dsk: the part of the loader that runs the SUBs does not fit below the main binary: $over bytes too many\n";
+    $over = $loader_org_128 + $size + $p3dsk_dos_stack - $p3dsk_free_start;
+    $over <= 0 or
+        die "** Error: p3dsk: the loader does not fit in its memory: $over bytes too many\n";
+    return 1;
+}
+
 ##
 ## Main
 ##
@@ -873,16 +1118,20 @@ sub generate_assembler_loader {
 # -c: check that the assembled loader fits below the main binary, instead of
 #     generating it (#273); on cpc-banked, with -i, check the SUBs against
 #     the assembled boot stage and main.bin.zx0 (#422)
+# --p3dsk: the loader of the +3DOS disc instead of the one of the tape (zx128),
+#     to generate it or, with -c, to check it (#532)
 # T1-10: --platform <zx48|zx128|cpc-flat|cpc-banked>: the target by platform
 # name, instead of -t (zx48 = -t 48, zx128 = -t 128); -c is for ZX targets
 # and cpc-banked only.  ($opt_platform declared file-level near top.)
 my $usage = "usage: $0 -i <dataset_bin_dir> -o <output_dir> -t <48|128> [-s]\n" .
     "       $0 -c <asm_loader_bin> -t <48|128>\n" .
     "       $0 --platform cpc-banked -i <dataset_bin_dir> -c <boot_stage_bin>\n" .
+    "       $0 --p3dsk -t 128 { -i <dataset_bin_dir> -o <output_dir> | -c <loader_bin> }\n" .
     "       (--platform <zx48|zx128|cpc-flat|cpc-banked> may replace -t)\n";
 my %platform_target = ( 'zx48' => '48', 'zx128' => '128', 'cpc-flat' => 'cpc-flat', 'cpc-banked' => 'cpc-banked' );
 
-GetOptions( 'platform=s' => \$opt_platform ) or
+my $opt_p3dsk;
+GetOptions( 'platform=s' => \$opt_platform, 'p3dsk' => \$opt_p3dsk ) or
     die $usage;
 
 our( $opt_i, $opt_o, $opt_t, $opt_s, $opt_c );
@@ -907,8 +1156,13 @@ if ( defined( $opt_platform ) ) {
 
 $zx_target = $opt_t;
 
+( not $opt_p3dsk or $zx_target eq '128' ) or
+    die $usage;
+
 if ( defined( $opt_c ) ) {
-    if ( $zx_target eq 'cpc-banked' ) {
+    if ( $opt_p3dsk ) {
+        p3dsk_check_loader( $opt_c );
+    } elsif ( $zx_target eq 'cpc-banked' ) {
         # #422: the SUBs against the assembled boot stage
         check_cpc_banked_layout( gather_sub_binaries( $opt_i ), $opt_c, $opt_i );
     } else {
@@ -928,4 +1182,8 @@ my $sub_bins = gather_sub_binaries( $input_dir );
 sanity_check_sub_binaries( $sub_bins ) or
     die "** Error: some SUB consistency checks failed\n";
 
-generate_assembler_loader( $bank_bins, $sub_bins, $output_dir );
+if ( $opt_p3dsk ) {
+    p3dsk_generate( $bank_bins, $sub_bins, $input_dir, $output_dir );
+} else {
+    generate_assembler_loader( $bank_bins, $sub_bins, $output_dir );
+}
