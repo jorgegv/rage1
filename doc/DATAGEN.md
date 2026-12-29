@@ -1155,6 +1155,13 @@ END_GAME_CONFIG
   * `GAMEAREA_ATTR`: must be specified when `MODE` is `MONO` to set the
   global attribute used for map tiles. It takes the colour tokens of
   `DEFAULT_BG_ATTR` (below), with no spaces (`GAMEAREA_ATTR=FG_WHITE|BG_BLACK`).
+  * `RUNTIME_MONO`: (optional, only with `MODE=FULL`) 0, the default, or 1. With 1 the
+  game can choose while it runs, for example in its menu: it writes an attribute in
+  `game_state.default_mono_attr`, and all the BTILEs are drawn in it, in place of their own
+  attributes; or it writes 0, the value at the start, and each cell has its own. The engine
+  does not change the variable, so it stays from one game to the next. The attribute 0 itself
+  (`INK_BLACK | PAPER_BLACK`) cannot be the one for all. On the CPC it is accepted and
+  does nothing. [COLOUR-THEMES.md](COLOUR-THEMES.md) explains how to use it.
 
 * `CUSTOM_CHARSET`: allows to specify a custom character set for the game.
   Arguments:
@@ -1290,6 +1297,13 @@ END_GAME_CONFIG
     started.
     * `USER_GAME_LOOP`: this function runs once in every game loop. Use with
     care, this function can hurt performance badly!
+    * `USER_CELLS_LOADED`: only on `zx128` and `cpc6128`, with `SCREEN_STORE CELLMAP`, and not
+    in a CODESET. It runs each time that a screen is drawn, once the cells of its
+    cell map are in low memory and before they are drawn, and it can change them there:
+    for example, on the CPC, to draw in one pen what was in another. The functions to find
+    the cells are in `rage1/cell_map.h`. On a machine where the cells are drawn from the
+    program (`zx48`, `cpc464`) it is an error. See
+    [COLOUR-THEMES.md](COLOUR-THEMES.md#changing-the-cells-of-a-screen).
     * `CUSTOM`: a generic function which will be included in the final
     binary. Mainly used to include it in a specific CODE SET with the
     relevant directive (see below)

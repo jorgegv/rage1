@@ -190,7 +190,9 @@ background and the BTILEs:
    cell is copied to the next free place of low memory, mirrored if needed, and its byte
    in the table becomes the number of that place. The cells are walked in the order that
    they are stored, so each bank is paged once;
-5. pages the base memory again and puts the cells in the screen, as obstacles.
+5. pages the base memory again. If the game has a `GAME_FUNCTION TYPE=USER_CELLS_LOADED`, it is
+   called here, and can change the cells copied ([COLOUR-THEMES.md](COLOUR-THEMES.md));
+6. puts the cells in the screen, as obstacles.
 
 The low memory, below the tables of JSP, from the top down:
 

@@ -15,6 +15,9 @@
 * [SCREEN-STORE.md](SCREEN-STORE.md): the two ways to store the screens of a
   game, which one to choose, and what to do when a game does not fit
 
+* [COLOUR-THEMES.md](COLOUR-THEMES.md): how to let the player choose the colours
+  of the game in the menu, on the ZX and on the CPC
+
 ## General information
 
 * [TOOLS.md](TOOLS.md): an overview of the RAGE1 tools that can be found in

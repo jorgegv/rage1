@@ -1,5 +1,23 @@
 # RAGE1 ChangeLog
 
+## 0.7.5
+
+A game made with RAGE1 0.7.4 needs no change, and its bytes are the same.  JSP and the
+Docker images are the same.
+
+- A game can let the player choose its colours, for example in the menu, on the ZX and on
+  the CPC.  `doc/COLOUR-THEMES.md` is a new guide, step by step, and `games/colour_themes`
+  an example of it for the ZX 48 and the CPC 6128.  There are two new tools for it, below.
+- `COLOR MODE=FULL RUNTIME_MONO=1`, on the ZX: the game can draw all the scenery in one
+  attribute, that it writes in `game_state.default_mono_attr`, or, with 0, each cell in its
+  own, and change it while it runs.  It takes 6 to 14 bytes of the program, only in the games
+  that have it.
+- `GAME_FUNCTION TYPE=USER_CELLS_LOADED`, on the ZX 128 and the CPC 6128 with `SCREEN_STORE
+  CELLMAP`: a function of the game that is called when the cells of a screen are in low
+  memory and not yet drawn, and can change them, all or some, for example from one pen of
+  the CPC to another.  Three new functions in `rage1/cell_map.h` find the cells.  It takes
+  96 to 105 bytes of the program and what the function takes, only in the games that have it.
+
 ## 0.7.4 (2026-12-28)
 
 A game made with RAGE1 0.7.3 needs no change.  JSP and the Docker images are the same.

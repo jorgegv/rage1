@@ -967,6 +967,11 @@ Once the screen is drawn there is no difference: the game moves at the same spee
 with other positions in the list. The rules with `ENABLE_BTILE` and `DISABLE_BTILE` work
 as always: the build changes their numbers.
 
+**A function that changes the cells.** On the ZX 128 and the CPC 6128 with `CELLMAP` the game can
+have a function that is called when the cells of a screen are in low memory and not yet
+drawn, and changes them: `GAME_FUNCTION TYPE=USER_CELLS_LOADED`. It is there for
+the colour themes ([COLOUR-THEMES.md](COLOUR-THEMES.md)).
+
 ## Limits
 
 | Limit | Message | What to do |

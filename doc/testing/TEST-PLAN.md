@@ -1337,7 +1337,7 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 | B-09 | P1 | `etc/rage1-config.yml` interrupt constraints (`interrupts_128`, checked on every 128K build): IV table 256-aligned, `isr_vector_address == isr_vector_byte * 0x101`, `base_code_address == isr_vector_address + 3`, stack region between the IV table end (IV table + 257) and the ISR holds the configured stack size (`CRT_STACK_SIZE` in `main.map`), and the build's stack top (`REGISTER_SP` in `main.map`) is the ISR address |
 | B-10 | P1 | loader fits: assembled asm loader size (`asmloader.bin`) ≤ main org (`__CODE_head`) − loader org (`org` in `asmloader.asm`) (48K: 256 bytes; 128K: 388 bytes; sub_bufs_128 uses 271 today) |
 | B-11 | P1 | TAP structure: block sequence and sizes in `game.tap` (`tools/tapdump.pl`) match the load sequence in the generated asm loader (banks, main, SUBs): the blocks fill the file; the first is a PROGRAM header; every header is followed by a data block of its length, and all headers come before the headerless blocks; one CODE header at the loader org, of `asmloader.bin`'s size; the headerless blocks equal the loader's `LD_BYTES` calls in number, order, size and flag; every `bank_N.bin` is loaded once, into bank N, with its size (a load is into bank N when it goes to 0xC000 with bank N ≠ 0 paged in; a load to 0xC000 with bank 0 paged in is a SUB's); main is loaded once at `__CODE_head` (128K: with bank 0 paged in); one other load per `sub_*.bin` |
-| B-12 | P1 | `dataset_info` (bank, size and offset of each dataset, `dataset_info.asm` from banktool) has one entry per dataset of `bank_bins.cfg`, in the same bank; each ZX0 blob lies inside its `bank_N.bin` and decompresses (host `z88dk-dzx0`) byte-identical to `dataset_N.bin.save` |
+| B-12 | P1 | `dataset_info` (bank, size and offset of each dataset, `dataset_info.asm` from banktool) has one entry per dataset of `bank_bins.cfg`, in the same bank; each ZX0 blob lies inside its `bank_N.bin` and decompresses (host `z88dk-dzx0`) byte-identical to `dataset_N.bin.save`; with `SCREEN_STORE CELLMAP` the size of a dataset has the grids that are after its blob, so bytes after the blob are accepted there, and only there |
 | B-13 | P2 | codeset bank consistency: bank of codeset N in `bank_bins.cfg` == `codeset_valid_banks[N]` in `engine/src/codeset.c` (its initializer, `CODESET_VALID_BANKS`, from `game_data.h`) == `.bank_num` of every `all_codeset_functions` entry (`game_data.c`) whose function (index from `CODESET_FUNCTION_<NAME>` in `game_data.h`) `codeset_N.map` defines. D-29 fixed (#244): all three come from `codeset_valid_banks` in `etc/rage1-config.yml`; `buildcheck.t` passes a consistent second codeset and fails one whose bank is not in `CODESET_VALID_BANKS`; T-config-02 checks the tools follow the config |
 | B-14a | P1 | reproducibility: clean builds of `minimal` and of `default` with `PERL_HASH_SEED=0` and with `PERL_HASH_SEED=1` give byte-identical `game.tap` (two fixed seeds: a hash-order dependence makes the case fail every time, not at random). Was XFAIL D-02 on `default` until #217 |
 | B-14b | P1 | the same, both builds with `PERL_HASH_SEED=0` |
@@ -1410,6 +1410,7 @@ its internals.
 | T-datagen-34 | P2 | `CPC_SPRITE_SECOND_PEN`: on `cpc464` and `cpc6128` in `CPC_MODE 1_MONO` with a `CPC_PALETTE`, `1` adds `CPC_SPRITE_SECOND_PEN` to `features.h` and changes no other file (`-on`), and `0` gives the output of a game without it (`-default`), also without a palette; `1` without a palette or in any other `CPC_MODE` fails with file and line (`-mode`); ZX ignores it (`-zx`); any other value fails with file and line (`-bad`) |
 | T-datagen-35 | P2 | The cell maps, on a CPC 6128 game but where it says another (`SCREEN_STORE CELLMAP`, #530, `doc/CELL-MAPS.md`): the picture and the tile types of each screen, painted from the grid, the table of cells and the BTILEs that stay, are those of the output without it, with the BTILEs with state shown and hidden, in cells of 8 and 16 bytes (`-mono`, `-mode1`; those of 32, in T-datagen-36), with the cells packed with each algorithm (`-packing`, that also checks what the build says of the packing, and `packing.txt`), and on the ZX 128 and the ZX 48, with SP1 and `MODE=FULL`, where the attribute of each cell is compared too, and with JSP and `MODE=MONO`, that has none (`-zx128`, `-zx128-mono`, `-zx48`, `-zx48-mono`), and on the CPC 464 (`-cpc464-mono`, `-cpc464-mode1`); `cell_maps.asm`, of the platforms without banks; more than 255 cells there, and more than 256 in a screen (`-zx48-many`), and just 255 and 256, with numbers of one byte and of two (`-zx48-255`, `-zx48-256`); which BTILEs stay (`-stay`) and their numbers in the rules, also in one that two screens share (`-rules`); more than 255 cells (`-groups`); any hash seed (`-seed`); the sizes in `game_data.h` (`-low`); nothing to store gives the output without it (`-none`), as does `SCREEN_STORE BTILE`, on any platform, and the last `SCREEN_STORE` wins (`-default`); the errors: 257 different cells in a screen, when 256 are drawn (`-big`), `ENABLE_BTILE` in a rule of the game events (`-events`), an attribute that cannot be read (`-attr`), another value (`-bad`) |
 | T-datagen-36 | P2 | The packing of the cells of the cell maps (`doc/CELL-MAPS.md`), from the subs of `RAGE::Datagen::CellMaps`: with Jigsaw, the Greedy and the Chain each number gives back its cell, in cells of 8, 16 and 32 bytes, with 1, 40 and 300 of them, and one that is another one upside down or mirrored is stored once (`-cells`); each algorithm is the smallest, and selected, in a made case (`-wins`); the Chain is not if it wins less than its code takes (`-code`); a segment has 32 cells at most, and there are more segments when each screen has a few cells (`-segments`); the same bytes with any hash seed (`-seed`) |
+| T-datagen-37 | P2 | The settings of the colour themes (`doc/COLOUR-THEMES.md`): `-mono`: `COLOR MODE=FULL RUNTIME_MONO=1`, on the four platforms, gives its feature and keeps the attributes of the BTILEs, and 0, or not having it, does not give it; `-mono-bad`: another value, and `RUNTIME_MONO=1` with `MODE=MONO`, are errors; `-cells`: `GAME_FUNCTION TYPE=USER_CELLS_LOADED` with `SCREEN_STORE CELLMAP`, on `zx128` and `cpc6128`, gives its feature and the declaration and call of the function; `-cells-bad`: it is an error with `SCREEN_STORE BTILE`, on `zx48` and `cpc464`, in a CODESET, and in a game with no plain OBSTACLE, each with its message |
 | T-datagen-18 | P2 | JSP sprite limit (D-133, #303; #313): the JSP build sizes JSP's sprite registry (`JSP_SPRITE_REGISTRY_SIZE`) to the game's sprite pool (`GFX_JSP_MAX_SPRITES` = most enemies on one screen + hero + `MAX_BULLETS`), and the registry count is 8-bit (`external/jsp/include/jsp.h` accepts 1..255), so a JSP game needing more than 255 sprites stops datagen with a message naming the count, its parts and the limit: 251 enemies + hero + 4 bullets and 254 enemies + hero + 1 bullet (256 each) fail (until #504 the second case was 255 enemies + hero without a weapon; that screen needs 256 asset states, which datagen now rejects first); `-ok`: 12 enemies + hero + 4 bullets (17, more than JSP's default 16) passes with `GFX_JSP_MAX_SPRITES` 17; `-255`: 250 enemies + hero + 4 bullets passes with 255; `-sp1`: 17 sprites with `SPRITE_ENGINE SP1` are accepted, without `GFX_JSP_MAX_SPRITES`. As built for #303 the limit was 16 read from `jsp.h`; that datagen fails `-ok` (exits 1: "the game needs 17 sprites ... at most 16") |
 | T-datagen-19 | P2 | `PLATFORM` and `GFX_BACKEND` and their permanent aliases `ZX_TARGET` and `SPRITE_ENGINE` (decision D4 of epic #120; #330): `PLATFORM zx48` (`zx128`) gives the output of `ZX_TARGET 48` (`128`) and defines `PLATFORM_ZX48` (`ZX128`) and `ZX_TARGET_48` (`128`) (`-platform-zx48`, `-platform-zx128`); `PLATFORM zx128` forced to 48 with `-t 48` gives the output of `ZX_TARGET 128` forced to 48 (`-platform-forced`); an unknown `PLATFORM` fails with file and line (`-platform-bad`); `GFX_BACKEND SP1` (`JSP`) gives the output of `SPRITE_ENGINE SP1` (`JSP`) and defines both `GFX_BACKEND_*` and `SPRITE_ENGINE_*`, and JSP's output differs from SP1's (`-gfx-sp1`, `-gfx-jsp`); an unknown `GFX_BACKEND` fails with file and line (`-gfx-bad`) |
 | T-datagen-20 | P2 | generalised `PATCH_*` directives (`doc/DATAGEN.md`; #330), each patch file in `game_data/patches/<section>/`, read after the regular files: `PATCH_GAME_CONFIG` with a `COLOR MODE=MONO` line gives the output of the same line written in `GAME_CONFIG` (`-game-config`), and one read before any `GAME_CONFIG` fails with file and line (`-game-config-early`); `PATCH_HERO` with `HSTEP` gives the output of the hero written with it (`-hero`); `PATCH_HERO` with `LIVES` (#324: a patched `LIVES` left an empty `HERO_MAX_LIVES` define): `NUM_LIVES=5` gives `HERO_NUM_LIVES 5` and no `HERO_MAX_LIVES`, `MAX_LIVES=9` gives `HERO_MAX_LIVES 9`, both equal to the hero written with that line (`-hero-lives`), and `MAX_LIVES=0` or `NUM_LIVES` above `MAX_LIVES` fail as they do without a patch (`-hero-lives-max`, `-hero-lives-num`); `PATCH_BTILE` and `PATCH_SPRITE` adding a `SEQUENCE`: datagen exits 0 and the sequence is in the output (`-btile`, `-sprite`); that its frame list holds its frame is TODO (#337: `END_BTILE` and `END_SPRITE` skip the compile step in a patch, so the patched sequence has 0 frames); patching a name that does not exist (for `PATCH_HERO`, not the loaded hero's) fails with file and line (`-*-undefined`) |
@@ -1539,8 +1540,9 @@ guards are relied on.
 | `banking` | bank switching, datasets, codesets, banked functions, game functions in codesets | base @ 128:sp1 128:jsp; maxds @ 128:sp1 | base@128:sp1 |
 | `loading` | SUBs (incl. `RUN_ADDRESS`, compressed), loading screen, BINARY_DATA | sub48 @ 48:sp1 (uncompressed; datagen requires `LOAD_ADDRESS` ≥ 0xC000 on 48K, e.g. the SP1 data area as in `sub_bufs_48`); sub128 @ 128:sp1; scr @ 128:sp1; png @ 48:sp1 128:sp1; bindata @ 48:sp1 128:sp1 | sub128@128:sp1 |
 | `gfx` | backend parity, clipping, charset, mono | full @ 48:sp1 48:jsp 128:jsp; mono @ 48:sp1 48:jsp; charset, charset255 @ 48:sp1 | full@48:sp1, full@48:jsp |
+| `themes` | the one attribute of `COLOR RUNTIME_MONO`, and the function `USER_CELLS_LOADED` | btile, cellmap @ all four; cells @ 128:sp1 128:jsp | btile@48:sp1, cellmap@48:jsp, cellmap@128:sp1, cells@128:jsp |
 
-That is 15 programs: 28 builds per push and 79 for the full matrix.
+That is 16 programs: 32 builds per push and 89 for the full matrix.
 Variants named after a defect (`maxds`, `lost_warp`, `nostate`,
 `stale_map`, `charset255`) isolate a case whose defect can hang, crash or
 corrupt memory, or (`lost_warp`) leave the game on the wrong screen
@@ -3089,6 +3091,38 @@ the host's z88dk; with U-gfx-07 to U-gfx-10 and the offset sprites of
 U-gfx-02 (#304) at 0xB806 with the host's z88dk (container build not
 measured).
 
+### 6.18 `themes`
+
+What a game needs for colour themes chosen while it runs (`doc/COLOUR-THEMES.md`).
+
+| ID | Pri | Kind | Test |
+|---|---|---|---|
+| U-themes-01 | P1 | rt | with `COLOR MODE=FULL RUNTIME_MONO=1`, `game_state.default_mono_attr` is 0 at the start and all that a screen draws has its own attributes: obstacles, a decoration, an item, a crumb and the lives |
+| U-themes-02 | P1 | rt | with an attribute in the variable, all of them, and the inventory, are drawn again in that one, with the same pixels; an empty cell keeps `DEFAULT_BG_ATTR` |
+| U-themes-03 | P1 | rt | with 0 again, their own attributes |
+| U-themes-04 | P1 | rt | a second game keeps the attribute that the first one left |
+| U-themes-05 | P1 | rt | an animated BTILE has the one attribute in its two frames, for 60 iterations |
+| U-themes-06 | P1 | rt | `USER_CELLS_LOADED`: called once for the first draw of the first screen, with the number of the screen and of its cells, and the cells as they are in the game; the cells of the same drawing are the same one, and there is none where nothing is drawn nor where a BTILE is. The function inverts all of them but one, which is in two places: so is the screen, and the BTILEs are as always |
+| U-themes-07 | P1 | rt | another draw of the screen, with nothing changed: the cells are again as in the game |
+| U-themes-08 | P1 | rt | a screen with 256 different cells, the most: there are 256, not 0, and all are changed |
+
+As built: `tests/units/themes/game_src/themes_tests.c`. The guest reads the pixels and the
+attributes from the screen memory, an iteration after they were drawn, and compares them with a
+table made from the game data. Variants `btile` (`SCREEN_STORE BTILE`, no animated BTILE in the
+game, so `btile_draw()` is the short one) and `cellmap` (`CELLMAP`, and an animated BTILE, so
+`btile_draw_frame()` is used) have cases 01 to 05; `cells`, only on the ZX 128, 06 to 08.
+On the CPC 6128 the function is tested by C-colour_themes-cpc6128-dark (§7a).
+
+Each case was shown to fail on a copy with a fault: the attribute of the cell in place of
+`GAMEAREA_CELL_ATTR()` in `btile_draw()` (02, 04), in `btile_draw_frame()` (02, 04, 05) and in
+`cell_map_draw()`, on the ZX 48 and on the ZX 128 (02, 04); the variable set to 0 by
+`game_state_reset_initial()` (04); the number of cells from the 8-bit counter of the loader (08);
+`cell_map_loaded_cell_at()` without the high byte of the number (06, 07); and the function not
+called, or called before the cells are loaded (06, 07, 08). C-colour_themes-cpc6128-dark fails if
+the function is not called and if it does not leave the picture out, and
+C-colour_themes-cpc6128-again if a game does not load its dataset again. With 0 taken as an attribute
+and not as "each its own", 01 and 03 fail.
+
 ---
 
 ## 6a. Tier U on the CPC — programs under z88dk-ticks
@@ -3781,6 +3815,8 @@ the same with and without the font.
 | C-get_weapon-cpc6128-boot | P1 | `get_weapon`, the same case (#414), 150 frames earlier (`SYNC=450`, 1100 frames): at 600 the snapshot fell inside the interrupt routine (#522), and at 500 with JSP v0.6.1 (#526) |
 | C-monochrome-cpc6128-boot | P1 | `monochrome`, the same case (#414), 50 frames earlier (`KEYS="600:1 900:x"`, `SYNC=550`, 1200 frames): with the smaller program of #527 the snapshot at 600 fell inside the interrupt routine (#526) |
 | C-vortex2-cpc6128-boot | P1 | `vortex2`, the same case (#414): its Vortex2 player and both songs are in bank 4, with the engine's banked code; the music plays in the menu and in the game (checked by hand from the snapshots' PSG registers, #414). `PSG_FRAMES=1250` (#427): `C-vortex2-cpc6128-boot.psg` passes if the PSG registers of a second run at frame 1250, in the game, differ from those at 1200: the in-game song plays |
+| C-colour_themes-cpc6128-dark | P1 | `games/colour_themes` built for `cpc6128` through its `cpc6128/` overlay (`doc/COLOUR-THEMES.md`: `CPC_MODE 1`, `SCREEN_STORE CELLMAP`, a `GAME_FUNCTION TYPE=USER_CELLS_LOADED`), `KEYS="500:cc 700:1"`: the third theme of the menu, Dark, and the game; 1000 frames after `RUN"GAME.` the screen state equals the reference: the inks of the theme, and pen 3 only in the picture, that the function leaves out, and in the lives, that are not in the screen; the walls and the rug (cell map) and the door (a BTILE of the dataset) have pen 2 in its place |
+| C-colour_themes-cpc6128-again | P1 | the same build and start, then 20 taps of P (right) at frame 1000: at the door the game ends; C at 1400 (the theme Colourful) and 1 at 1600: 1900 frames after `RUN"GAME.` the second game is in the colours of the graphics, the door too: what the first one changed in the dataset is not there, as each game loads it again at its start (`game_state_reset_initial()`) |
 | C-sub_bufs_128-cpc6128-sub | P1 | `games/sub_bufs_128` built for `cpc6128` through its `cpc6128/` overlay (#419, #422: its own `Game.gdata`, three CPC SUBs run by the boot stage with the firmware off, as on ZX 128: `lowmem` loaded at 0x9000 and swapped to 0x1400, over the boot stage's payload; `codebuf` loaded compressed at 0xA000 and decompressed to 0x8000; `window` loaded and run at 0x6000, in the bank window); each sets the screen at 0xC000 itself, copies the ROM font, shows its name and waits for a key read from the keyboard matrix: the boot stage loads the bank files and the SUBs, then runs `lowmem` (from about frame 650); 800 frames after `RUN"GAME.` it still waits (no key is typed), both ROMs are off and the screen state equals the reference ("THIS IS LOWMEM SUB" in white on red, "** PRESS ANY KEY **") |
 | C-sub_bufs_128-cpc6128-sub2 | P1 | the same build with `KEYS="800:x"`: x ends `lowmem`'s wait, it is swapped back, and the boot stage decompresses and runs `codebuf`; 1100 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference ("THIS IS CODEBUF SUB" in white on blue) (#422) |
 | C-sub_bufs_128-cpc6128-sub3 | P1 | the same build with `KEYS="800:x 1100:x"`: the boot stage runs the third SUB, `window`; 1400 frames after `RUN"GAME.` it still waits for a key and the screen state equals the reference ("THIS IS WINDOW SUB" in white on green): with sub and sub2, the SUBs run in GAME_CONFIG order (#422) |
@@ -4946,6 +4982,7 @@ sections named in each heading.
 - [ ] T-datagen-34 `CPC_SPRITE_SECOND_PEN`
 - [ ] T-datagen-35 The cell maps, on every platform (#530)
 - [ ] T-datagen-36 The packing of the cells of the cell maps: Jigsaw, Greedy and Chain (#530)
+- [ ] T-datagen-37 The settings of the colour themes: `COLOR RUNTIME_MONO` and `USER_CELLS_LOADED`
 
 #### lib/RAGE modules
 
@@ -5166,6 +5203,17 @@ sections named in each heading.
 - [ ] U-gfx-09 Move by cell; off the screen with a NULL frame (#304)
 - [ ] U-gfx-10 Print control codes 13, 16, 19, 22 (#304)
 
+#### themes
+
+- [ ] U-themes-01 All in its own attributes at the start
+- [ ] U-themes-02 All in one attribute
+- [ ] U-themes-03 Its own attributes again
+- [ ] U-themes-04 A second game keeps the one attribute
+- [ ] U-themes-05 An animated BTILE in one attribute
+- [ ] U-themes-06 `USER_CELLS_LOADED` on the first draw, with a cell left out
+- [ ] U-themes-07 The cells are fresh in each draw
+- [ ] U-themes-08 A screen with 256 cells
+
 ### Tier U on the CPC (§6a)
 
 - [ ] UC-gfx-00 / UC-core-00 / UC-tracker-00 The program runs to `rt_done()` under z88dk-ticks
@@ -5288,6 +5336,8 @@ sections named in each heading.
 - [ ] C-get_weapon-cpc6128-boot `get_weapon` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
 - [ ] C-monochrome-cpc6128-boot `monochrome` on the CPC 6128 (its `cpc6128/` overlay, map S), keys typed: boots to gameplay; screen state (#414)
 - [ ] C-vortex2-cpc6128-boot `vortex2` on the CPC 6128 (its `cpc6128/` overlay, map S) (Vortex2 music in bank 4), keys typed: boots to gameplay; screen state (#414); the PSG registers change in the game (#427)
+- [ ] C-colour_themes-cpc6128-dark `colour_themes` on the CPC 6128, a theme with cells changed and a picture left out; screen state
+- [ ] C-colour_themes-cpc6128-again a second game in another theme; screen state
 - [ ] C-sub_bufs_128-cpc6128-sub `sub_bufs_128` on the CPC 6128: the boot stage runs its first SUB (swapped) with the firmware off; it waits for a key; screen state (#419, #422)
 - [ ] C-sub_bufs_128-cpc6128-sub2 `sub_bufs_128` on the CPC 6128, a key typed: its second SUB (compressed) runs; screen state (#419, #422)
 - [ ] C-sub_bufs_128-cpc6128-sub3 `sub_bufs_128` on the CPC 6128, two keys typed: its third SUB (in the bank window) runs; screen state (#422)

@@ -221,3 +221,29 @@ at their positions (so the auto hotzones get detected and generated).  Then
 manually add the open/closed door tiles with PATCH_SCREEN sections in patch
 files under `game_data/patches/map`.  Patching allows you to regenerate the
 map anytime without overwriting your additions.
+
+## Choosing a colour theme in the menu
+
+You want a line in the menu, `C: Theme - Classic`, that changes the colours of
+the game each time that C is pressed.
+
+- Keep the theme in a global variable of the game, and write a function
+  `set_theme()` that puts its colours. Call it when the menu starts and each
+  time that C is pressed. Nothing else in the menu depends on the machine.
+
+- On the ZX, for a theme of one colour and another one with all of them: add
+  `COLOR MODE=FULL RUNTIME_MONO=1` to `GAME_CONFIG`, and in `set_theme()` write
+  the attribute in `game_state.default_mono_attr`, or 0 for the colours of
+  each BTILE.
+
+- On the CPC, change the inks of the pens in `set_theme()`, with
+  `cpct_setPALColour()`.
+
+- On the CPC 6128, if in a theme two things of the same pen must have
+  different colours, use `SCREEN_STORE CELLMAP` and a function
+  `GAME_FUNCTION TYPE=USER_CELLS_LOADED`, that moves the cells of the screen
+  from one pen to another before they are drawn, and leaves out the ones that
+  you choose.
+
+[COLOUR-THEMES.md](COLOUR-THEMES.md) explains it step by step, with what to
+beware of, and `games/colour_themes` is a game that does it.
