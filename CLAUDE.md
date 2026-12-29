@@ -94,7 +94,7 @@ A game consists of two directories:
 4. Compile engine + generated + custom source into the main binary
 5. For 128K: compile datasets, codesets, banked code, and bank binaries separately
 6. Generate ASM loader and BASIC loader
-7. Package everything into `.tap` files, concatenate into final `game.tap`
+7. Package everything into `.tap` files, concatenate into final `game-<platform>.tap`
 
 ### Key Engine Concepts
 

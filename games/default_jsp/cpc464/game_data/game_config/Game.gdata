@@ -17,6 +17,8 @@ BEGIN_GAME_CONFIG
 	NAME		TestGame
 	CUSTOM_CHARSET	FILE=game_data/png/cinema.ch8 RANGE=32-90
 	PLATFORM	cpc464
+	// the disc, for tests/cpc (#532)
+	BIN_TARGET	dsk
 	GFX_BACKEND	JSP
 	CPC_MODE	1_IMASK
 	// the 32 ZX columns centred on the 40 of the CPC screen (#402)

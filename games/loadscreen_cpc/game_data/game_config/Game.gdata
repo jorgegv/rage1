@@ -10,6 +10,8 @@ BEGIN_GAME_CONFIG
 	NAME		MinimalGame
 	LOADING_SCREEN	PNG=game_data/png/loading_screen.png
 	PLATFORM	cpc464
+	// the disc, and the tape, for tests/cpc (#532)
+	BIN_TARGET	dsk,cdt
 	CPC_MODE	1
 	// pens 0-3: black, bright cyan, bright red, bright yellow
 	CPC_PALETTE	0,20,6,24

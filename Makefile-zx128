@@ -10,6 +10,7 @@
 
 .SILENT:
 
+BUILT_PLATFORM		= zx128
 MYMAKE			= $(MAKE) -s -f Makefile-zx128 -j$(or $(BUILD_JOBS),8)
 ZPRAGMA_INC             = zpragma-zx128.inc
 
@@ -78,11 +79,7 @@ build:
 	$(MYMAKE) main
 	$(MYMAKE) zx-map-check
 	$(MYMAKE) subs
-	$(MYMAKE) loader
-	$(MYMAKE) asmloader
-	cp $(ENGINE_DIR)/loader-zx128/$(BAS_LOADER_SRC) $(BAS_LOADER)
-	$(MYMAKE) taps
-	$(MYMAKE) final
+	$(MYMAKE) bins
 	$(MYMAKE) lowmemcheck
 	$(MYMAKE) section-check
 	echo "Build completed SUCCESSFULLY"
@@ -249,6 +246,13 @@ $(ASMLOADER_BIN):
 ## Taps
 ##
 
+bin-tap:
+	$(MYMAKE) loader
+	$(MYMAKE) asmloader
+	cp $(ENGINE_DIR)/loader-zx128/$(BAS_LOADER_SRC) $(BAS_LOADER)
+	$(MYMAKE) taps
+	$(MYMAKE) final
+
 taps: $(TAPS)
 
 # we set org at the swap window for the banks
@@ -267,6 +271,19 @@ $(ASMLOADER_TAP): $(ASMLOADER_BIN)
 	$(APPMAKE) --noloader --org 0x8000 -b $<
 
 ##
+## The disc for the +3 with files, for +3DOS (BIN_TARGET p3dsk)
+##
+
+bin-p3dsk:
+	echo "** Error: BIN_TARGET p3dsk: not done yet (#532)"
+	exit 1
+
+# to do (#532)
+bin-nex bin-vtdsk:
+	echo "** Error: BIN_TARGET $(@:bin-%=%): not done yet (#532)"
+	exit 1
+
+##
 ## Main
 ##
 
@@ -274,9 +291,3 @@ $(MAIN_BIN): $(OBJS) $(RAGE1_LIB)
 	echo "Bulding $(MAIN_BIN)...."
 	$(STAGE_MMAP); \
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) $(OBJS) $(RAGE1_LIB_LDFLAGS) -startup=31 -o $(MAIN_BIN)
-
-##
-## Run options
-##
-
-FUSE_RUN_OPTS		= --machine 128

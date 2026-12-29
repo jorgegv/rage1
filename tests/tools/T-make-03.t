@@ -27,7 +27,7 @@
 #              (#301): the game's error and the summary are there
 #   -sub       Makefile-48 refuses RAGE1_OUT_DIR (it would build in the tree)
 #   -game      Makefile.game passes RAGE1_OUT_DIR on as an absolute path
-#              and copies game.tap from it; without it, from RAGE1 (make -n)
+#              and copies its files from it; without it, from RAGE1 (make -n)
 #   -gamedir   make mem RAGE1_OUT_DIR=. in a game (the game directory) is
 #              refused, the game untouched
 #   -tree      last: nothing in the repository is newer than the start of
@@ -237,14 +237,14 @@ write_file( "$tmp/game/Makefile", "RAGE1DIR ?= rage1\ninclude \$(RAGE1DIR)/Makef
 ( $st, $out ) = run_in( "$tmp/game", "make -n RAGE1DIR='$root' build RAGE1_OUT_DIR=out" );
 ok( $st == 0
     && index( $out, "cd '$root' && make build target_game='$tmp/game' RAGE1_OUT_DIR='$tmp/game/out'" ) >= 0
-    && index( $out, "cp \"$tmp/game/out/game.tap\" ." ) >= 0,
-    'T-make-03-game: Makefile.game builds into the absolute RAGE1_OUT_DIR and copies game.tap from it' ) or diag( $out );
+    && $out =~ /-C "\Q$tmp\E\/game\/out" RAGE1_OUT_DIR= bin-files/ && index( $out, "cp \"$tmp/game/out/\$f\" ." ) >= 0,
+    'T-make-03-game: Makefile.game builds into the absolute RAGE1_OUT_DIR and copies its files from it' ) or diag( $out );
 ( $st, $out ) = run_in( "$tmp/game", "make -n RAGE1DIR='$root' build" );
 ok( $st == 0
     && index( $out, "cd '$root' && make build target_game='$tmp/game'" ) >= 0
-    && $out !~ /RAGE1_OUT_DIR/
-    && index( $out, "cp \"$root/game.tap\" ." ) >= 0,
-    'T-make-03-game: without RAGE1_OUT_DIR, Makefile.game builds in RAGE1 and copies its game.tap' ) or diag( $out );
+    && $out !~ /RAGE1_OUT_DIR='/
+    && $out =~ /-C "\Q$root\E" RAGE1_OUT_DIR= bin-files/ && index( $out, "cp \"$root/\$f\" ." ) >= 0,
+    'T-make-03-game: without RAGE1_OUT_DIR, Makefile.game builds in RAGE1 and copies its files' ) or diag( $out );
 
 # -gamedir: RAGE1_OUT_DIR=. from the game directory is the game itself: refused
 ( $st, $out ) = run_in( "$tmp/game", "make RAGE1DIR='$root' mem RAGE1_OUT_DIR=." );

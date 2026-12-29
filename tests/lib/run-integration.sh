@@ -43,7 +43,7 @@
 #                       POSTCHECK with tests/lib/audiocmp.pl (§3.8)
 #
 # Build cache (§3.10): each game (and each release copy) is built at most once
-# per run, into tests/results/integration/<game>[@release|@<platform>][@<MAKEVARS>]/: game.tap,
+# per run, into tests/results/integration/<game>[@release|@<platform>][@<MAKEVARS>]/: the TAP,
 # main.map, build/generated/, engine/banked_code/banked_code.{bin,map},
 # engine/src/{memory,interrupts}.c.lis (paths relative to the repository root),
 # offsets.c.lis (tests/lib/offsets.sh) and build.log. A cache is
@@ -237,7 +237,7 @@ ti_build() {
         ti_fail "offsets.sh failed for $tag, see $cache/build.log"; return
     fi
     if ! { mkdir -p "$cache/build" "$cache/engine/src" "$cache/engine/banked_code" &&
-           cp game.tap main.map "$cache/" &&
+           cp "game-zx$target.tap" main.map "$cache/" &&
            cp -r build/generated "$cache/build/" &&
            cp engine/src/memory.c.lis engine/src/interrupts.c.lis "$cache/engine/src/" &&
            { [ "$target" = 48 ] ||
@@ -342,7 +342,7 @@ ti_run() {
 
     local -a aud=()
     [ "$AUDIO_LOG" = 1 ] && aud=(--audio-log "$PWD/$run/audio.csv")
-    tests/lib/jnext.sh --out "$run" --machine "$machine" --tap "$cache/game.tap" --map "$cache/main.map" \
+    tests/lib/jnext.sh --out "$run" --machine "$machine" --tap "$cache/game-zx$target.tap" --map "$cache/main.map" \
         --script "$run/test.jds.out" --frames "$FRAMES" -- "${aud[@]}" || status=$?
 
     tl_ev_lines "$run/run.log" "$run/magic.out" >"$run/trace.ev"

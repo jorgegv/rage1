@@ -218,12 +218,12 @@ make build target_game=games/minimal
 El build tarda un par de minutos, y debería terminar con estas líneas:
 
 ```
-Building final TAP game.tap...
+Building final TAP game-zx48.tap...
 Checking all compiler sections in MMAP.INC...
 Build completed SUCCESSFULLY
 ```
 
-El juego es el fichero `game.tap` del directorio `rage1`.  Con una
+El juego es el fichero `game-zx48.tap` del directorio `rage1`.  Con una
 instalación nativa, lo ejecutas en JNext con:
 
 ```
@@ -231,7 +231,7 @@ make run
 ```
 
 (`make run-fuse` lo ejecuta en FUSE).  Con la imagen Docker, ejecuta
-`jnext --machine 48k game.tap` en tu propio directorio `rage1-games/rage1`,
+`jnext --machine 48k game-zx48.tap` en tu propio directorio `rage1-games/rage1`,
 fuera del contenedor.
 
 El juego arranca directamente, sin menú: un muñequito que mueves con las

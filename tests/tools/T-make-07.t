@@ -1,23 +1,23 @@
 #!/usr/bin/env perl
-# T-make-07: Makefile.game copies back the outputs of the platform built
-# (doc/USAGE-OVERVIEW.md; #390)
+# T-make-07: Makefile.game copies back the outputs of the build
+# (doc/USAGE-OVERVIEW.md; #390, #532)
 #
 # A game outside RAGE1 (the two-line Makefile of make new-game) builds with
-# RAGE1's 'make build' and then copies its outputs back: game.tap on the ZX;
-# game.dsk, game.cpc and game.cdt on the CPC.  The
-# RAGE1 here is a fake: Makefile.game and tools/detect-platform.sh linked from
-# the repository, and a Makefile whose 'build' writes all four files (no
-# game.cdt with NOCDT=1), each holding its name and the PLATFORM it was given
-# (no zcc):
-#   -cpc       a PLATFORM cpc464 game: game.dsk, game.cpc and game.cdt
-#              copied, no game.tap
-#   -nocdt     the same when the build made no game.cdt: fails (2cdt is a
+# RAGE1's 'make build' and then copies its outputs back: the files of its
+# BIN_TARGETs, or of the default one of the platform if it has none.  The RAGE1
+# here is a fake: Makefile.game, Makefile.common and etc/ linked from the
+# repository, and a Makefile whose 'build' writes the files of all the platforms
+# (no .cdt with NOCDT=1), each holding its name and the PLATFORM it was given,
+# and leaves what datagen does for Makefile.common's bin-files (no zcc):
+#   -default   a game of each platform: its tape image, or its disc on the
+#              cpc6128, and no other file
+#   -nocdt     a cpc464 game when the build made no .cdt: fails (2cdt is a
 #              required tool, #443)
-#   -zx        a PLATFORM zx48 game: game.tap copied, no CPC file
-#   -override  that game, with a cpc464 overlay, built with PLATFORM=cpc464:
-#              the CPC files, made by a build that was given cpc464
-#   -outdir    RAGE1_OUT_DIR=out: the CPC files are copied from <game>/out
-#   -debug     make build-debug copies the CPC files too
+#   -override  a zx48 game with a cpc464 overlay, built with PLATFORM=cpc464:
+#              the CPC file, made by a build that was given cpc464
+#   -outdir    RAGE1_OUT_DIR=out: the file is copied from <game>/out
+#   -debug     make build-debug copies it too
+#   -targets   BIN_TARGETs: their files only
 
 use strict;
 use warnings;
@@ -26,6 +26,9 @@ use Cwd qw( abs_path );
 use File::Path qw( make_path );
 use File::Temp qw( tempdir );
 use Test::More;
+
+my @FILES = qw( game-zx48.tap game-zx48.nex game-zx128.tap game-zx128.nex game-zx128-vtdsk.dsk game-zx128-p3dsk.dsk
+    game-cpc464.cdt game-cpc464.dsk game-cpc6128.cdt game-cpc6128.dsk game.cpc );
 
 my $root = abs_path( "$FindBin::Bin/../.." );
 my $tmp  = abs_path( tempdir( 'make07-XXXXXX', TMPDIR => 1, CLEANUP => 1 ) );
@@ -46,19 +49,30 @@ sub read_file {
 
 # the fake RAGE1
 my $rage1 = "$tmp/rage1";
-make_path( "$rage1/tools", "$rage1/etc" );
+make_path( "$rage1/etc" );
 symlink( "$root/Makefile.game", "$rage1/Makefile.game" ) or die "symlink: $!\n";
-symlink( "$root/tools/detect-platform.sh", "$rage1/tools/detect-platform.sh" ) or die "symlink: $!\n";
+symlink( "$root/Makefile.common", "$rage1/Makefile.common" ) or die "symlink: $!\n";
 write_file( "$rage1/etc/z88dk-version", "v0\n" );
-write_file( "$rage1/Makefile", <<'EOF' );
-OUT := $(or $(RAGE1_OUT_DIR),.)
+write_file( "$rage1/Makefile", "FILES := @FILES\n" . <<'EOF' =~ s/~/\$/gr );
+ifeq (~(MAKECMDGOALS),bin-files)
+include Makefile.common
+else
+.PHONY: build
+OUT := ~(or ~(RAGE1_OUT_DIR),.)
+GEN := ~(OUT)/build/generated
+P := ~(or ~(PLATFORM),~(shell awk '~~1 == "PLATFORM" { print ~~2 }' ~(target_game)/game_data/game_config/Game.gdata))
 build:
-	mkdir -p '$(OUT)'
-	for f in game.tap game.dsk game.cpc $(if $(NOCDT),,game.cdt); do echo "$$f $(PLATFORM)" > '$(OUT)'/$$f; done
+	mkdir -p '~(GEN)'
+	[ '~(OUT)' = . ] || cp -P Makefile Makefile.common '~(OUT)'
+	echo '#define BUILD_FEATURE_~(if ~(filter zx%,~(P)),ZX_TARGET_~(P:zx%=%),PLATFORM_CPC~(P:cpc%=%))' > '~(GEN)/features.h'
+	rm -f '~(GEN)/bin_targets'
+	~(if ~(TARGETS),echo '~(TARGETS)' > '~(GEN)/bin_targets')
+	for f in ~(if ~(NOCDT),~(filter-out %.cdt,~(FILES)),~(FILES)); do echo "~~f ~(PLATFORM)" > '~(OUT)'/~~f; done
+endif
 EOF
 
 # a fresh RAGE1 for each case: no outputs of an earlier build
-sub fresh { unlink( glob( "$rage1/game.*" ) ); }
+sub fresh { unlink( glob( "$rage1/game*" ) ); }
 
 # a game declaring <platform>, with a cpc464 overlay if $overlay
 my $n = 0;
@@ -77,18 +91,18 @@ sub game {
 sub make_in {
     my ( $g, $args ) = @_;
     local %ENV = %ENV;
-    delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL RAGE1_OUT_DIR PLATFORM NOCDT ) };
+    delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL RAGE1_OUT_DIR PLATFORM NOCDT TARGETS ) };
     $ENV{'LANG'} = 'C';
     my $out = `cd '$g' && make RAGE1DIR='$rage1' $args 2>&1`;
     return ( $?, $out );
 }
 
-# checks that game <g> has exactly the files of @want among the four, each
+# checks that game <g> has exactly the files of @want among them all, each
 # made by a build given <platform>
 sub has_files {
     my ( $name, $g, $platform, @want ) = @_;
     my %want = map { $_ => 1 } @want;
-    foreach my $f ( qw( game.tap game.dsk game.cpc game.cdt ) ) {
+    foreach my $f ( @FILES ) {
         if ( $want{ $f } ) {
             is( read_file( "$g/$f" ), "$f $platform\n", "$name: $f copied" );
         } else {
@@ -99,11 +113,14 @@ sub has_files {
 
 my ( $st, $out, $g );
 
-fresh();
-$g = game( 'cpc464' );
-( $st, $out ) = make_in( $g, 'build' );
-is( $st, 0, 'T-make-07-cpc: make build exits 0' ) or diag( $out );
-has_files( 'T-make-07-cpc', $g, '', qw( game.dsk game.cpc game.cdt ) );
+my %DEFAULT = ( zx48 => 'game-zx48.tap', zx128 => 'game-zx128.tap', cpc464 => 'game-cpc464.cdt', cpc6128 => 'game-cpc6128.dsk' );
+foreach my $platform ( sort keys %DEFAULT ) {
+    fresh();
+    $g = game( $platform );
+    ( $st, $out ) = make_in( $g, 'build' );
+    is( $st, 0, "T-make-07-default: $platform: make build exits 0" ) or diag( $out );
+    has_files( "T-make-07-default: $platform", $g, '', $DEFAULT{ $platform } );
+}
 
 fresh();
 $g = game( 'cpc464' );
@@ -112,27 +129,31 @@ isnt( $st, 0, 'T-make-07-nocdt: make build fails' ) or diag( $out );
 
 fresh();
 $g = game( 'zx48', 1 );
-( $st, $out ) = make_in( $g, 'build' );
-is( $st, 0, 'T-make-07-zx: make build exits 0' ) or diag( $out );
-has_files( 'T-make-07-zx', $g, '', qw( game.tap ) );
-
-fresh();
-$g = game( 'zx48', 1 );
 ( $st, $out ) = make_in( $g, 'build PLATFORM=cpc464' );
 is( $st, 0, 'T-make-07-override: make build PLATFORM=cpc464 exits 0' ) or diag( $out );
-has_files( 'T-make-07-override', $g, 'cpc464', qw( game.dsk game.cpc game.cdt ) );
+has_files( 'T-make-07-override', $g, 'cpc464', 'game-cpc464.cdt' );
 
 fresh();
 $g = game( 'cpc464' );
 ( $st, $out ) = make_in( $g, 'build RAGE1_OUT_DIR=out' );
 is( $st, 0, 'T-make-07-outdir: make build RAGE1_OUT_DIR=out exits 0' ) or diag( $out );
-has_files( 'T-make-07-outdir', $g, '', qw( game.dsk game.cpc game.cdt ) );
-ok( !-e "$rage1/game.dsk", 'T-make-07-outdir: nothing built in RAGE1' );
+has_files( 'T-make-07-outdir', $g, '', 'game-cpc464.cdt' );
+ok( !-e "$rage1/game-cpc464.cdt", 'T-make-07-outdir: nothing built in RAGE1' );
 
 fresh();
 $g = game( 'cpc464' );
 ( $st, $out ) = make_in( $g, 'build-debug' );
 is( $st, 0, 'T-make-07-debug: make build-debug exits 0' ) or diag( $out );
-has_files( 'T-make-07-debug', $g, '', qw( game.dsk game.cpc game.cdt ) );
+has_files( 'T-make-07-debug', $g, '', 'game-cpc464.cdt' );
+
+foreach my $c ( [ 'zx48', 'nex', 'game-zx48.nex' ], [ 'zx128', 'vtdsk tap p3dsk nex', qw( game-zx128.tap game-zx128-vtdsk.dsk game-zx128-p3dsk.dsk game-zx128.nex ) ],
+        [ 'cpc464', 'dsk', 'game-cpc464.dsk' ], [ 'cpc6128', 'dsk cdt', qw( game-cpc6128.dsk game-cpc6128.cdt ) ] ) {
+    my ( $platform, $targets, @want ) = @$c;
+    fresh();
+    $g = game( $platform );
+    ( $st, $out ) = make_in( $g, "build TARGETS='$targets'" );
+    is( $st, 0, "T-make-07-targets: $platform, $targets: make build exits 0" ) or diag( $out );
+    has_files( "T-make-07-targets: $platform, $targets", $g, '', @want );
+}
 
 done_testing();

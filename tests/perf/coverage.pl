@@ -19,7 +19,7 @@
 #   tier U  DIR/<program>/<variant>@<target>/coverage/
 #   tier I  DIR/integration/I-<name>/coverage/
 # (the other trees under DIR, integration/<game> caches, perf/ and build/,
-# are not U or I runs). The run's build is the directory of the game.tap the
+# are not U or I runs). The run's build is the directory of the TAP the
 # run loaded (the "JNEXT command:" line of its jnext.out): its main.map and,
 # on 128K, engine/banked_code/banked_code.map, in bank
 # ENGINE_CODE_MEMORY_BANK (engine/include/rage1/memory.h).

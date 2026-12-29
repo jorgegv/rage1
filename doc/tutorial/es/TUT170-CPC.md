@@ -105,10 +105,15 @@ es mi primera versión de
 
 ```
 PATCH_GAME_CONFIG
+	BIN_TARGET		dsk,cdt
 	CPC_MODE		1
 	CPC_SCREEN_POSITION	LEFT=4
 END_GAME_CONFIG
 ```
+
+- `BIN_TARGET dsk,cdt`: los ficheros a generar, un disco y una cinta.  Sin
+  él, un build para CPC 464 genera solo la cinta, que tarda minutos en
+  cargar.
 
 - `CPC_MODE 1`: modo 1, con 4 colores.  Es el valor por defecto, pero me
   gusta verlo escrito.
@@ -122,7 +127,7 @@ END_GAME_CONFIG
   izquierda de la pantalla.
 
 Como están en el subárbol `cpc464`, estos parámetros solo los ve el build
-de CPC 464.  Ver `CPC_MODE`, `CPC_SCREEN_POSITION` y `CPC_PALETTE` en
+de CPC 464.  Ver `BIN_TARGET`, `CPC_MODE`, `CPC_SCREEN_POSITION` y `CPC_PALETTE` en
 [DATAGEN.md](../../DATAGEN.md) (sección "GAME_CONFIG data"), y "Generalised
 PATCH directives" allí mismo para `PATCH_GAME_CONFIG`.
 
@@ -143,12 +148,11 @@ Checking the link map against the cpc-flat memory map (code from 0x0100)...
 Build completed SUCCESSFULLY (cpc-flat)
 ```
 
-y copia tres ficheros al directorio del juego:
+y copia dos ficheros al directorio del juego:
 
-- `game.dsk`: una imagen de disco.  El juego es el fichero `GAME` del
+- `game-cpc464.dsk`: una imagen de disco.  El juego es el fichero `GAME` del
   disco.
-- `game.cdt`: una imagen de cinta del mismo juego.
-- `game.cpc`: el programa solo, como fichero AMSDOS.
+- `game-cpc464.cdt`: una imagen de cinta del mismo juego.
 
 `make mem` dice cuánta memoria usa el juego en el CPC 464, como hacía en el
 Spectrum: ver "Reading `make mem` and the section check" en
@@ -162,8 +166,8 @@ PLATFORM=cpc464`.
 
 El emulador de CPC que uso es
 [Caprice32](https://github.com/ColinPitrat/caprice32).  Después de un build
-para CPC, `make run` lo arranca con `game.dsk`, como un CPC 464 con unidad
-de disco, y teclea `RUN"GAME.` por ti, así que el juego arranca enseguida.
+para CPC, `make run` lo arranca con `game-cpc464.dsk`, como un CPC 464 con
+unidad de disco, y teclea `RUN"GAME.` por ti, así que el juego arranca enseguida.
 
 `make run` necesita saber dónde está Caprice32.  Ejecuta `$(CAP32DIR)/cap32`
 con el fichero de configuración `$(CAP32DIR)/cap32.cfg`, y `CAP32DIR` es
@@ -196,7 +200,7 @@ Si usas la imagen Docker, dentro no hay emulador: ejecuta Caprice32 en tu
 propio ordenador, en el directorio de tu juego:
 
 ```
-cap32 -a 'run"GAME.' game.dsk
+cap32 -a 'run"GAME.' game-cpc464.dsk
 ```
 
 `-a` teclea el comando por ti cuando arranca el CPC (si Caprice32 no
@@ -272,6 +276,7 @@ brillante para las vidas:
 // palette is given here: firmware colours 0 (black), 3 (red), 13 (white)
 // and 24 (bright yellow)
 PATCH_GAME_CONFIG
+	BIN_TARGET		dsk,cdt
 	CPC_MODE		1
 	CPC_SCREEN_POSITION	LEFT=4
 	CPC_PALETTE		0,3,13,24

@@ -16,6 +16,8 @@
 BEGIN_GAME_CONFIG
 	NAME		MinimalAudioCpc
 	PLATFORM	cpc464
+	// the disc, for tests/cpc (#532)
+	BIN_TARGET	dsk
 	// mono, as before CPC_MODE 1 became the default (#403)
 	CPC_MODE	1_MONO
 	GFX_BACKEND	JSP

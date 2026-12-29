@@ -131,7 +131,7 @@ soak_run() {
     fi
 
     t0=$(date +%s)
-    tests/lib/jnext.sh --out "$run" --machine "${target}k" --tap "$cache/game.tap" --map "$cache/main.map" \
+    tests/lib/jnext.sh --out "$run" --machine "${target}k" --tap "$cache/game-zx$target.tap" --map "$cache/main.map" \
         --script "$run/test.jds.out" --frames "$bound" || status=$?
     t=$(($(date +%s) - t0))
     echo "$t" >"$run/time"

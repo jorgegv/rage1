@@ -3,6 +3,8 @@
 // adds the CPC settings: JSP, the only graphics engine on the CPC, in mode 1
 // with two colours
 PATCH_GAME_CONFIG
+	// the disc, for tests/cpc (#532)
+	BIN_TARGET	dsk
 	GFX_BACKEND	JSP
 	CPC_MODE	1_MONO
 	// the 32 ZX columns centred on the 40 of the CPC screen (#402)

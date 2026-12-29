@@ -138,9 +138,9 @@ y el banco 6 un codeset (`CS-0`), que explico más abajo.  Para qué sirve
 cada banco está en "Distribution of memory banks in 128K mode" en
 [MEMORY-MAP.md](../../MEMORY-MAP.md).
 
-El resultado vuelve a ser `game.tap`, ahora para el 128K.  `make run` sabe
+El resultado es ahora `game-zx128.tap`, para el 128K.  `make run` sabe
 para qué máquina fue el último build, y arranca JNext como un Spectrum 128K
-(`jnext --machine 128k game.tap`, si lo ejecutas a mano):
+(`jnext --machine 128k game-zx128.tap`, si lo ejecutas a mano):
 
 ```
 make run
