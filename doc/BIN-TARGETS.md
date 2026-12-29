@@ -49,8 +49,8 @@ tape leaves it just before the SUBs run, and a small loader
   loader does;
 - starts the game.
 
-With a `LOADING_SCREEN` the Next shows it, with a black border, while it loads the rest. There is no wait for
-a key.
+With a `LOADING_SCREEN` the Next shows it, with a black border, while it loads the rest. `WAIT_ANY_KEY=1`
+works as with the tape: the program itself waits for the key.
 
 The build stops if a dataset bank has more than 16384 bytes, if the program or a SUB goes past
 `0xFFFF`, or if a SUB is over the loader or the program.
