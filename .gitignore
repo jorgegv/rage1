@@ -31,6 +31,7 @@ build/*.log
 *.cpc
 *.dsk
 *.cdt
+*.nex
 # the root-level linked CPC binary written by `zcc -create-app -o game`
 /game
 # B7 step 9.5: the link-time memory map is a per-build staged artifact.

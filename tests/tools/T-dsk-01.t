@@ -132,14 +132,14 @@ SKIP: {
     like( interleave()->{'err'}, qr/^usage/, 'no file: the usage message' );
 }
 
-# the discs that the Makefiles make: zcc -create-app or z88dk-appmake writes
-# $(DSK_FILE), and the next command is the tool, which removes the disc if it
+# the discs that the Makefiles make: zcc -create-app ($(ZCC_DSK), copied) or
+# z88dk-appmake writes $(DSK_FILE), and the next command is the tool, which removes the disc if it
 # fails: it would stay as a good one, newer than its sources
 foreach my $case ( [ 'Makefile-cpc-banked', 1 ], [ 'Makefile-cpc-flat', 3 ] ) {
     my ( $makefile, $discs ) = @$case;
     my $text = slurp( "$ROOT/$makefile" ) =~ s/^#.*\n//mgr;
     is( scalar( () = $text =~ /-create-app -subtype=dsk|\+cpmdisk/g ), $discs, "$makefile: discs made" );
-    is( scalar( () = $text =~ /(?:-create-app -subtype=dsk[^\n]*|-o \$\(DSK_FILE\)[^\n]*)\n\t+\.\/tools\/dsk-interleave\.pl \$\(DSK_FILE\) \|\| \{ rm -f \$\(DSK_FILE\); exit 1; \}/g ), $discs, "$makefile: the tool after each one, no disc if it fails" );
+    is( scalar( () = $text =~ /(?:cp \$\(ZCC_DSK\) \$\(DSK_FILE\)|-o \$\(DSK_FILE\)[^\n]*)\n\t+\.\/tools\/dsk-interleave\.pl \$\(DSK_FILE\) \|\| \{ rm -f \$\(DSK_FILE\); exit 1; \}/g ), $discs, "$makefile: the tool after each one, no disc if it fails" );
 }
 
 done_testing();

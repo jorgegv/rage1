@@ -163,18 +163,18 @@ make build
 El build se ejecuta en el directorio `rage1` del juego.  Muestra los
 directorios del juego y de RAGE1 y la versión de RAGE1, y después el avance
 del build.  Al cabo de un par de minutos, tu juego estará compilado en un
-fichero TAP llamado `game.tap` en el directorio del juego, que luego puedes
+fichero TAP llamado `game-zx48.tap` en el directorio del juego, que luego puedes
 distribuir o usar como quieras; toda la salida del build se guarda también
 en `build.log`.
 
-Una vez creado el fichero `game.tap`, ejecútalo en JNext desde el directorio
+Una vez creado el fichero `game-zx48.tap`, ejecútalo en JNext desde el directorio
 del juego:
 
 ```
 make run
 ```
 
-Usuarios de Docker: en su lugar, teclea `jnext --machine 48k game.tap` en
+Usuarios de Docker: en su lugar, teclea `jnext --machine 48k game-zx48.tap` en
 el directorio del juego, fuera del contenedor, ya que la imagen no lleva
 emulador.  Si prefieres FUSE, `make run-fuse` carga el juego en él.
 Deberías ver la misma pantalla que la del juego `minimal` del [capítulo

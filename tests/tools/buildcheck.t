@@ -79,7 +79,7 @@ sub tap_bytes {
     return $tap;
 }
 
-# The asm loader and game.tap are generated from the tree's other files
+# The asm loader and the TAP are generated from the tree's other files
 # (target, __CODE_head, asmloader.bin, bank_N.bin and sub_N.bin sizes), so
 # they stay consistent when a test changes those; main is 100 bytes.
 sub loads {
@@ -149,7 +149,7 @@ my %t128 = (
     'build/generated/dataset_info.asm' => $dataset_info,
     'build/generated/asmloader/asmloader.asm' => \&gen_asm,
     'build/generated/asmloader/asmloader.bin' => 100,
-    'game.tap' => \&gen_tap,
+    'game-zx128.tap' => \&gen_tap,
     'main.map' => const( '__CODE_head', 0x8184 )
         . const( '__code_compiler_tail', 0xB200 )
         . const( '__data_user_tail', 0xCAC2 )
@@ -196,7 +196,7 @@ my %t48 = (
     'build/generated/features.h' => "#define BUILD_FEATURE_ZX_TARGET_48\n#define BUILD_FEATURE_SPRITE_ENGINE_SP1\n",
     'build/generated/asmloader/asmloader.asm' => \&gen_asm,
     'build/generated/asmloader/asmloader.bin' => 23,
-    'game.tap' => \&gen_tap,
+    'game-zx48.tap' => \&gen_tap,
     'main.map' => const( '__CODE_head', 0x5F00 )
         . const( '__data_user_tail', 0x9FDF )
         . map_line( 'REGISTER_SP', 0xD1D1, 'const', 'local', 'zx_crt_asm_m4', '', 'zx_crt.asm.m4:25' )
@@ -501,38 +501,38 @@ verdicts( 'B-10 48K loader overflowing its slot', tree( \%t48, 'build/generated/
 v128( 'B-10 asmloader.bin missing', { 'build/generated/asmloader/asmloader.bin' => undef }, 'B-10', 'B-11' );
 v128( 'B-10 loader org above main', { 'build/generated/asmloader/asmloader.asm' => sub { s/org 0x8000/org 0x9000/ } }, 'B-10', 'B-11' );
 
-# B-11: game.tap against the loader; t128 loads banks 1, 4, 6 (2271, 13093,
+# B-11: the TAP against the loader; t128 loads banks 1, 4, 6 (2271, 13093,
 # 76 bytes), main (100) at 0x8184; the loader is 100 bytes at 0x8000
 my @tap128 = ( [ PROGRAM => 38 ], [ CODE => 0x8000, 100 ], 2271, 13093, 76, 100 );
 sub v11 {
     my ( $name, $edits, $verdict ) = @_;
     verdicts( $name, tree( \%t128, %$edits ), [], want( \@c128, $verdict eq 'FAIL' ? 'B-11' : () ) );
 }
-v11( 'B-11 explicit TAP', { 'game.tap' => tap_bytes( @tap128 ) }, 'PASS' );
-v11( 'B-11 with a loading screen', { 'game.tap' => tap_bytes( [ PROGRAM => 38 ], [ CODE => 0x4000, 6912 ], @tap128[ 1 .. $#tap128 ] ) }, 'PASS' );
-v11( 'B-11 block size differs', { 'game.tap' => tap_bytes( @tap128[ 0 .. 2 ], 13092, @tap128[ 4, 5 ] ) }, 'FAIL' );
-v11( 'B-11 block missing', { 'game.tap' => tap_bytes( @tap128[ 0 .. 4 ] ) }, 'FAIL' );
-v11( 'B-11 extra block', { 'game.tap' => tap_bytes( @tap128, 10 ) }, 'FAIL' );
-v11( 'B-11 blocks out of order', { 'game.tap' => tap_bytes( @tap128[ 0 .. 2 ], 76, 13093, 100 ) }, 'FAIL' );
-v11( 'B-11 block flag differs', { 'game.tap' => tap_bytes( @tap128[ 0 .. 4 ], [ DATA => 254, 100 ] ) }, 'FAIL' );
-v11( 'B-11 truncated TAP', { 'game.tap' => sub { $_ = substr( $_, 0, -1 ) } }, 'FAIL' );
-v11( 'B-11 missing TAP', { 'game.tap' => undef }, 'FAIL' );
-v11( 'B-11 header length differs from its data block', { 'game.tap' => tap_bytes( $tap128[0], [ HEADER => 3, 100, 0x8000 ], 99, @tap128[ 2 .. 5 ] ) }, 'FAIL' );
-v11( 'B-11 header after headerless blocks', { 'game.tap' => tap_bytes( @tap128, [ CODE => 0x9000, 5 ] ) }, 'FAIL' );
-v11( 'B-11 first block not a PROGRAM', { 'game.tap' => tap_bytes( @tap128[ 1 .. 5 ] ) }, 'FAIL' );
-v11( 'B-11 loader CODE block elsewhere', { 'game.tap' => tap_bytes( $tap128[0], [ CODE => 0x8001, 100 ], @tap128[ 2 .. 5 ] ) }, 'FAIL' );
-v11( 'B-11 loader CODE block of another size', { 'game.tap' => tap_bytes( $tap128[0], [ CODE => 0x8000, 99 ], @tap128[ 2 .. 5 ] ) }, 'FAIL' );
+v11( 'B-11 explicit TAP', { 'game-zx128.tap' => tap_bytes( @tap128 ) }, 'PASS' );
+v11( 'B-11 with a loading screen', { 'game-zx128.tap' => tap_bytes( [ PROGRAM => 38 ], [ CODE => 0x4000, 6912 ], @tap128[ 1 .. $#tap128 ] ) }, 'PASS' );
+v11( 'B-11 block size differs', { 'game-zx128.tap' => tap_bytes( @tap128[ 0 .. 2 ], 13092, @tap128[ 4, 5 ] ) }, 'FAIL' );
+v11( 'B-11 block missing', { 'game-zx128.tap' => tap_bytes( @tap128[ 0 .. 4 ] ) }, 'FAIL' );
+v11( 'B-11 extra block', { 'game-zx128.tap' => tap_bytes( @tap128, 10 ) }, 'FAIL' );
+v11( 'B-11 blocks out of order', { 'game-zx128.tap' => tap_bytes( @tap128[ 0 .. 2 ], 76, 13093, 100 ) }, 'FAIL' );
+v11( 'B-11 block flag differs', { 'game-zx128.tap' => tap_bytes( @tap128[ 0 .. 4 ], [ DATA => 254, 100 ] ) }, 'FAIL' );
+v11( 'B-11 truncated TAP', { 'game-zx128.tap' => sub { $_ = substr( $_, 0, -1 ) } }, 'FAIL' );
+v11( 'B-11 missing TAP', { 'game-zx128.tap' => undef }, 'FAIL' );
+v11( 'B-11 header length differs from its data block', { 'game-zx128.tap' => tap_bytes( $tap128[0], [ HEADER => 3, 100, 0x8000 ], 99, @tap128[ 2 .. 5 ] ) }, 'FAIL' );
+v11( 'B-11 header after headerless blocks', { 'game-zx128.tap' => tap_bytes( @tap128, [ CODE => 0x9000, 5 ] ) }, 'FAIL' );
+v11( 'B-11 first block not a PROGRAM', { 'game-zx128.tap' => tap_bytes( @tap128[ 1 .. 5 ] ) }, 'FAIL' );
+v11( 'B-11 loader CODE block elsewhere', { 'game-zx128.tap' => tap_bytes( $tap128[0], [ CODE => 0x8001, 100 ], @tap128[ 2 .. 5 ] ) }, 'FAIL' );
+v11( 'B-11 loader CODE block of another size', { 'game-zx128.tap' => tap_bytes( $tap128[0], [ CODE => 0x8000, 99 ], @tap128[ 2 .. 5 ] ) }, 'FAIL' );
 v11( 'B-11 bank loaded with the size of another file', {
         'build/generated/asmloader/asmloader.asm' => sub { s/ld de,76$/ld de,77/m },
-        'game.tap' => tap_bytes( @tap128[ 0 .. 3 ], 77, 100 ) }, 'FAIL' );
+        'game-zx128.tap' => tap_bytes( @tap128[ 0 .. 3 ], 77, 100 ) }, 'FAIL' );
 v11( 'B-11 bank_N.bin never loaded', { 'build/generated/asmloader/asmloader.asm' => sub { s/ld a,6\n    call bswitch\n.*?jp nc,to_basic\n//s },
-        'game.tap' => tap_bytes( @tap128[ 0 .. 3 ], 100 ) }, 'FAIL' );
+        'game-zx128.tap' => tap_bytes( @tap128[ 0 .. 3 ], 100 ) }, 'FAIL' );
 v11( 'B-11 main loaded with a bank paged in', { 'build/generated/asmloader/asmloader.asm' => sub { s/xor a\n    call bswitch\n// } }, 'FAIL' );
 v11( 'B-11 SUB loaded', { 'build/generated/sub_buf.bin' => 300 }, 'PASS' );
 v11( 'B-11 SUB not loaded', { 'build/generated/sub_buf.bin' => 300, 'build/generated/asmloader/asmloader.asm' => sub { s/    ld a,0xff\n    ld de,300\n.*?jp nc,to_basic\n//s },
-        'game.tap' => tap_bytes( @tap128 ) }, 'FAIL' );
+        'game-zx128.tap' => tap_bytes( @tap128 ) }, 'FAIL' );
 verdicts( 'B-11 48K SUB loaded', tree( \%t48, 'build/generated/sub_buf.bin' => 300 ), [], want( \@c48 ) );
-verdicts( 'B-11 48K block size differs', tree( \%t48, 'game.tap' => tap_bytes( [ PROGRAM => 38 ], [ CODE => 0x5E00, 23 ], 99 ) ), [], want( \@c48, 'B-11' ) );
+verdicts( 'B-11 48K block size differs', tree( \%t48, 'game-zx48.tap' => tap_bytes( [ PROGRAM => 38 ], [ CODE => 0x5E00, 23 ], 99 ) ), [], want( \@c48, 'B-11' ) );
 
 # B-11: a SUB with LOAD_ADDRESS 0xC000 (loaded with bank 0 paged in) is not a bank load
 v11( 'B-11 SUB at 0xC000', { 'build/generated/sub_buf.bin' => 300, 'build/generated/asmloader/asmloader.asm' => sub { s/ld ix,0xd1ed/ld ix,0xc000/ } }, 'PASS' );

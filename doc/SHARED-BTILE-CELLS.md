@@ -598,7 +598,7 @@ to another place first.
 ### Disc, tape, loading screen and SUBs
 
 - **Disc**: the block is in `GAME`.
-- **Tape** (`game.cdt`): its `GAME` is another build of the boot stage, which
+- **Tape** (`game-cpc6128.cdt`): its `GAME` is another build of the boot stage, which
   does not restart the firmware. It has the block too.
 - **Loading screen**: `GAME` is then the stage that shows the picture, and the
   boot stage, with the block, is the file `MAIN`. It is the same build as the

@@ -869,6 +869,15 @@ if ( $is_cpc_platform and is_build_feature_enabled( $ctx, 'LOADING_SCREEN' ) ) {
         $ctx->{game_config}{'loading_screen'}{'cpc_mode'} // 1 );
 }
 
+# #532: the BIN_TARGETs, if the game gives them, for Makefile.common
+if ( my $bin_target = $ctx->{game_config}->{'bin_target'} ) {
+    my $file = ( $output_dest_dir // '.' ) . '/bin_targets';
+    open( my $fh, '>', $file ) or
+        die "Could not open $file for writing\n";
+    print $fh join( ' ', @{ $bin_target->{'targets'} } ), "\n";
+    close $fh;
+}
+
 # dump internal data if required to do so
 dump_internal_data
     if ( $opt_c );

@@ -48,8 +48,8 @@ my $loader_org_128	= 0x8000;
 # 0x1200 boots; 0x1400 leaves 512 bytes for longer loaders (about 30 bytes
 # per SUB)
 my $cpc_flat_basic_loader_name	= 'loader.bas';
-# cpc-flat SUBs on tape (#435): the same loader for the tape, GAME on the
-# game.cdt
+# cpc-flat SUBs on tape (#435): the same loader for the tape, GAME on
+# game-cpc464.cdt
 my $cpc_flat_tape_loader_name	= 'loader-tape.bas';
 my $cpc_flat_sub_list_name	= 'subs.txt';
 my $cpc_flat_sub_low		= 0x1400;

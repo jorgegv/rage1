@@ -10,6 +10,7 @@
 
 .SILENT:
 
+BUILT_PLATFORM		= zx48
 MYMAKE			= $(MAKE) -s -f Makefile-zx48
 ZPRAGMA_INC		= zpragma-zx48.inc
 
@@ -45,15 +46,11 @@ $(GENERATED_DIR)/cell_maps.o: $(CELL_MAPS_GRIDS)
 
 build:
 	$(MYMAKE) jsp-check
-	cp $(ENGINE_DIR)/loader-zx48/$(BAS_LOADER_SRC) $(BAS_LOADER)
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) main
 	$(MYMAKE) cell-maps-report
 	$(MYMAKE) zx-map-check
 	$(MYMAKE) -j$(or $(BUILD_JOBS),8) subs
-	$(MYMAKE) loader
-	$(MYMAKE) asmloader
-	$(MYMAKE) -j$(or $(BUILD_JOBS),8) taps
-	$(MYMAKE) final
+	$(MYMAKE) bins
 	$(MYMAKE) section-check
 	echo "Build completed SUCCESSFULLY"
 
@@ -65,7 +62,19 @@ zx-map-check:
 
 ## Taps
 
+bin-tap:
+	cp $(ENGINE_DIR)/loader-zx48/$(BAS_LOADER_SRC) $(BAS_LOADER)
+	$(MYMAKE) loader
+	$(MYMAKE) asmloader
+	$(MYMAKE) -j$(or $(BUILD_JOBS),8) taps
+	$(MYMAKE) final
+
 taps: $(TAPS)
+
+# to do (#532)
+bin-nex:
+	echo "** Error: BIN_TARGET $(@:bin-%=%): not done yet (#532)"
+	exit 1
 
 ##
 ## SUBs (Single Use Binaries) compilation to standalone binaries
@@ -118,7 +127,3 @@ $(MAIN_BIN): $(OBJS) $(RAGE1_LIB)
 	echo "Bulding $(MAIN_BIN)...."
 	$(STAGE_MMAP); \
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) $(OBJS) $(RAGE1_LIB_LDFLAGS) -startup=31 -o $(MAIN_BIN)
-
-## Run options
-
-FUSE_RUN_OPTS		= --machine 48

@@ -18,7 +18,7 @@
 #   1. stages the game (tests/lib/stage.sh) into
 #      tests/results/<program>/<variant>@<target>/game/ (target written 48-sp1)
 #   2. builds it with "make clean build target_game=... RAGE1_DEBUG=1"
-#      (CASE B-01), copies game.tap, main.map, build/generated/,
+#      (CASE B-01), copies the TAP, main.map, build/generated/,
 #      engine/banked_code/banked_code.{bin,map} and engine/src/{memory,interrupts}.c.lis
 #      into the run directory with their repository-relative paths, compiles
 #      tests/lib/offsets.c (offsets.sh) and runs tests/lib/buildcheck.pl -u -l
@@ -172,7 +172,7 @@ tu_build() {
 
     # build artifacts, laid out as buildcheck.pl -d reads them
     mkdir -p "$dir/engine/src" "$dir/build"
-    cp game.tap main.map "$dir/"
+    cp "game-zx$zx.tap" main.map "$dir/"
     cp -r build/generated "$dir/build/"
     cp engine/src/memory.c.lis engine/src/interrupts.c.lis "$dir/engine/src/"
     if [ -f engine/banked_code/banked_code.map ]; then
@@ -259,7 +259,7 @@ tu_run() {
     if perl tests/lib/jdspp.pl "${jdspp_args[@]}" "$jds" >"$dir/jdspp.log" 2>&1; then
         # harness options first: a JNEXT_ARGS option cannot take one as its value
         # shellcheck disable=SC2086  # JNEXT_ARGS is a list of options
-        tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" \
+        tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game-zx$zx.tap" \
             --map "$dir/main.map" --script "$dir/test.jds.out" --frames "$FRAMES" \
             -- "${jnext_extra[@]}" $JNEXT_ARGS >>"$dir/jnext.log" 2>&1 || status=$?
     else

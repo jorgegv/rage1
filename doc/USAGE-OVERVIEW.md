@@ -64,8 +64,9 @@ and the game gets:
   automatically.
 
 When this command is finished, run `make build` in the new game directory to
-build it: the game's `game.tap` (for a CPC game `game.dsk`, `game.cpc` and
-`game.cdt`) and `build.log` are left there. `make run`
+build it: the game (`game-zx48.tap`; the file's name says the platform, and
+`BIN_TARGET` in the game config chooses the kinds of file to make: see
+[BIN-TARGETS.md](BIN-TARGETS.md)) and `build.log` are left there. `make run`
 runs the game in JNext (`make run-fuse` in FUSE; a CPC game in Caprice32, see
 [Running in Caprice32](#running-in-caprice32)), and `make mem` shows its
 memory report. The build
@@ -133,16 +134,24 @@ The `<tag-or-commit>` must have this game build schema (the merge of #287 or
 later): checking out RELEASE_0_6_0 or an older tag breaks the build with the
 two-line `Makefile`.
 
+**The names of the files changed after RAGE1 0.7.5** (#532): a build made `game.tap`
+on the Spectrum and `game.dsk`, `game.cdt` and `game.cpc` on the CPC, and now it makes
+`game-<platform>.tap` and so on ([BIN-TARGETS.md](BIN-TARGETS.md)). If your game has
+scripts, a `Makefile.custom` or a `.gitignore` with the old names, change them, and
+remove the old files from the game directory: builds do not write them any more. A
+`cpc464` build makes only the tape and a `cpc6128` one only the disc: a game that
+wants both says so with `BIN_TARGET dsk,cdt`.
+
 You can also build any game from inside RAGE1 with `make build
 target_game=<game_directory>`; that is how RAGE1's own test games are built.
 
 Add `RAGE1_OUT_DIR=<dir>` to build in `<dir>` instead of inside RAGE1, e.g.
 `make build target_game=<game_directory> RAGE1_OUT_DIR=/tmp/mygame-build`:
 RAGE1's sources are copied there on every call and every output
-(`game.tap`, `main.map`, `build/`...) is written there, so several builds
+(`game-zx48.tap`, `main.map`, `build/`...) is written there, so several builds
 can run at the same time in one RAGE1 tree. `make build RAGE1_OUT_DIR=<dir>`
 in a game directory does the same (`<dir>` relative to the game) and copies
-`game.tap` from there. `<dir>` must be a new or empty directory, or one an
+the game's files from there. `<dir>` must be a new or empty directory, or one an
 earlier `RAGE1_OUT_DIR` build made (it leaves a `.rage1-out-dir` file
 there): a build starts by deleting build products such as `*.tap` and
 `*.log` at the top of `<dir>`, so any other directory is refused.
@@ -361,8 +370,8 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
   the edges, #427), `colour_themes` (colours chosen in the menu,
   [COLOUR-THEMES.md](COLOUR-THEMES.md)), `minimal_jsp` and `minimal_jsp_cpc_mode1` (#434), `minimal_jsp_cpc_mode2` (#430), `minimal_jsp_cpc_mode0` (#431) and `minimal_jsp_cpc_mode0_imask` (#432); `00cpc-banked-compile-test` only compiles the engine for the CPC 6128, it does not link.
 - A game outside RAGE1 (with the two-line `Makefile` of `make new-game`):
-  its `make build` copies `game.dsk`, `game.cpc` and `game.cdt`
-  back to the game directory (#390).
+  its `make build` copies the files of its `BIN_TARGET`
+  back to the game directory (#390, #532).
 
 ### Toolchain
 
@@ -377,18 +386,20 @@ are in the banks 4-7, paged in at `0x4000` (memory map S, see
 
 ### What the build makes
 
-In the RAGE1 directory (or in `RAGE1_OUT_DIR`):
+In the RAGE1 directory (or in `RAGE1_OUT_DIR`), the files of the game's
+`BIN_TARGET` ([BIN-TARGETS.md](BIN-TARGETS.md)); without it, the tape on the
+CPC 464 and the disc on the CPC 6128:
 
-- `game.dsk`: a bootable disc image, with the program as the file `GAME.`
+- `game-<platform>.dsk` (`BIN_TARGET dsk`): a bootable disc image, with the program as the file `GAME.`
   (empty extension). On the CPC 6128 `GAME` is a boot stage with the program
   inside, ZX0-packed, and the disc also holds one bank file, `GAME.B<n>`,
   for each bank the game uses: at boot `GAME` loads them into their banks,
   switches the firmware off and unpacks the program to `0x8000`. Its sectors
   are in the order of the CPC's own discs, which load faster
   ([CPC-LOADERS.md](CPC-LOADERS.md)).
-- `game.cpc`: the program as an AMSDOS file (a 128-byte AMSDOS header and
+- `game.cpc`: an intermediate file, not copied to the game directory: the program as an AMSDOS file (a 128-byte AMSDOS header and
   the binary). On the CPC 6128 it is `GAME` alone, without the bank files.
-- `game.cdt`: a tape image. On a CPC 464
+- `game-<platform>.cdt` (`BIN_TARGET cdt`): a tape image. On a CPC 464
   without a disc drive, `RUN"` (then PLAY on the tape and a key) loads and
   runs the game; on a CPC 664 or 6128, type `|TAPE` first (#380). On the
   CPC 6128 it holds `GAME`, built to read the rest from the tape, then the
@@ -416,27 +427,31 @@ against the memory map: both are explained in
 
 ### Running in Caprice32
 
-After a CPC build, `make run` starts Caprice32 on `game.dsk`, as a CPC 464
-or a CPC 6128 as the build was, and types `RUN"GAME.`. It runs
+After a CPC build, `make run` starts Caprice32 on the disc or the tape of the
+build (the first one of `BIN_TARGET`), as a CPC 464
+or a CPC 6128 as the build was, and types `RUN"GAME.`. A tape takes minutes to load, as
+on a real machine: F9 in Caprice32 switches its speed limit off and on. It runs
 `$(CAP32DIR)/cap32` with `$(CAP32DIR)/cap32.cfg`; `CAP32DIR` defaults to
 `~/src/cpc/caprice32`, and `CAP32=<path>` names another binary. By hand,
-the command is:
+the command for the disc is:
 
 ```
 <cap32 dir>/cap32 -c <cap32 dir>/cap32.cfg \
     -O system.model=0 -O system.ram_size=64 -O rom.slot07=amsdos.rom \
-    -O system.limit_speed=1 -a 'run"GAME.' game.dsk
+    -O system.limit_speed=1 -a 'run"GAME.' game-cpc464.dsk
 ```
 
 - `system.model=0` and `system.ram_size=64`: a CPC 464 with 64K
   (`system.model=2` with `system.ram_size=128` is a 6128; the same
-  `game.dsk` boots there too). A `cpc6128` game needs the 6128.
+  disc boots there too). A `cpc6128` game needs the 6128.
 - `rom.slot07=amsdos.rom`: AMSDOS, the disc ROM (a 464 has no disc drive
   of its own).
 - `system.limit_speed=1`: real speed.
 - `-a 'run"GAME.'`: Caprice32 types `run"GAME.` and Return after the
   machine boots (it adds the Return itself). Without it, type `RUN"GAME.`
   at the CPC's prompt.
+- For a tape, `-O rom.slot07=DEFAULT -a 'run"' -a CAP32_TAPEPLAY` instead (a CPC 464
+  without a disc drive); on a 6128, `-a '|tape'` before the other two.
 
 ### CPC video modes
 

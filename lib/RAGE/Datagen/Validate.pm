@@ -38,6 +38,14 @@ use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 use Exporter 'import';
 our @EXPORT_OK = qw( check_game_config_is_valid run_consistency_checks );
 
+# the BIN_TARGETs of each platform (#532); Makefile.common has the default ones
+my %BIN_TARGETS = (
+    zx48	=> [ qw( tap nex ) ],
+    zx128	=> [ qw( tap p3dsk vtdsk nex ) ],
+    cpc464	=> [ qw( cdt dsk ) ],
+    cpc6128	=> [ qw( dsk cdt ) ],
+);
+
 sub check_screen_sprites_are_valid {
     my $ctx = shift;
     my $errors = 0;
@@ -525,6 +533,18 @@ sub check_game_config_is_valid {
             $errors++;
         }
         add_build_feature( $ctx, 'USER_CELLS_LOADED' );
+    }
+
+    # BIN_TARGET (#532): only the targets of the platform that is built
+    if ( my $bin_target = $ctx->{game_config}->{'bin_target'} ) {
+        my $platform = $ctx->{game_config}->{'platform'} // '';
+        my @valid = @{ $BIN_TARGETS{ $platform } // [] };
+        foreach my $target ( @{ $bin_target->{'targets'} } ) {
+            next if grep { $_ eq $target } @valid;
+            warn sprintf( "BIN_TARGET: %s: '%s' is not a target of platform %s, whose targets are: %s (separated by commas). A platform overlay can give its own BIN_TARGET in a PATCH_GAME_CONFIG\n",
+                $bin_target->{'where'}, $target, $platform, join( ', ', @valid ) );
+            $errors++;
+        }
     }
 
     # check SUBs configuration
