@@ -91,7 +91,7 @@ The build takes some seconds more, to pack the program.
    the memory that the first part has left.
 4. The program is unpacked over itself: it is written from `0x8184` up, and never reaches
    the packed bytes that are still to be read. A SUB that ends at `0xFFFF` would spoil
-   that by two or three bytes, which the loader carries apart.
+   that by a few bytes, which the loader carries apart.
 5. The SUBs run and the game starts.
 
 `tools/plus3disc.pl` writes the disc. Two things there are for speed, measured in JNEXT with
