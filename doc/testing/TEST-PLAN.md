@@ -3900,6 +3900,17 @@ copy them). The run, with no wait on game state:
   `current_time.frame`; more than half mismatched means D-54 (host before
   #199: all, or all but one, of 980–15 000 checks; container: 0–7 of
   980–2900, an ISR between the store and the call).
+- **P-01 budgets re-recorded, no figure kept (2026-12-29).** The nightly run
+  failed `default_jsp` (worst 4.20 M, budget 2.22 M) with no change of the
+  engine's speed: the hero died, with its blocking beeper effect (2.1 M), in
+  the pass that drew a screen (2.1 M). That is the event behind the "two
+  values by the code layout" of the paragraphs below, with another: a warp
+  of the screen tour in the first pass of a game, that drew two screens.
+  Both are left out now, and all the budgets come from one container build of
+  5cde1069 (JNEXT 1.5.19). `blobs`, `crumbs`, `default`, `get_weapon`,
+  `monochrome` and `vortex2` go down from 3.8–4.8 M to 2.4–2.7 M. Builds of
+  06eef876 and b19d224a, whose layouts differ, agree within 2.3 % in the worst
+  figures and 8 % in the averages.
 - **P-01 budgets from one build (#257).** Since #217 fixed D-02 every
   clean build of a commit gives the same `game.tap` (two container builds
   of 4b345ca, 2026-12-08: all 13 identical; their `main.map` symbols too),
