@@ -298,10 +298,10 @@ $(CPC_NAME): $(CPC_SRC) $(CELL_MAPS_GRIDS) $(SDCC_IX_DEP) $(RAGE1_LIB)
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(SDCC_IX_LDFLAGS) -pragma-define:__crt_org_bss=-1 \
 		-create-app -subtype=dsk -o $(CPC_NAME) $(CPC_SRC) $(RAGE1_LIB_LDFLAGS)
 	mv $(CPC_NAME).dsk $(ZCC_DSK)
+	cp $(CPC_NAME).map main.map
 
 $(MAIN_BIN): $(CPC_NAME)
 	cp $(CPC_NAME) $(MAIN_BIN)
-	cp $(CPC_NAME).map main.map
 
 dsk: $(DSK_FILE)
 
