@@ -3862,7 +3862,8 @@ copy them). The run, with no wait on game state:
   to warp to the next screen (0, 1, …, `MAP_NUM_SCREENS` − 1), as a
   `WARP_TO_SCREEN` action does, keeping the hero's position: every game
   crosses all its screens and datasets, which P-01's worst case and P-06's
-  high-water mark need. It writes `game_state` (`MUTATES=1`).
+  high-water mark need. It writes `game_state` (`MUTATES=1`). The first
+  iteration of a game never warps, since it already draws a screen.
 - Window: 3000 frames from 100 frames after the first game start (the
   warm-up); then the PERF lines, exit 0.
 - P-01: the engine work of one game-loop iteration: `(CYCLE` difference`)
@@ -3871,7 +3872,9 @@ copy them). The run, with no wait on game state:
   Since #214 the loop executes `halt` when an iteration did not cross a
   frame, so a span is about one frame or more; the script times each halt
   from its execution (an `on execute` over `run_main_game_loop`'s range,
-  opcode 0x76 at `PC`) to the `on interrupt` that ends it. Worst, and the
+  opcode 0x76 at `PC`) to the `on interrupt` that ends it. The time of a
+  beeper effect, which stops the loop, is not counted either (from
+  `beeper_play_pending_fx` to the return to `check_loop_flags`). Worst, and the
   average from partial sums logged every 1000 iterations and added up by
   `check.pl`. FAIL when the worst or the average is more than the threshold
   (15 %) above the budget, or the game has no budget; a figure more than
@@ -4343,7 +4346,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   - `build-units` and `build-integration` (#215), two parallel jobs, each
     on `ubuntu-latest` in the container pinned by the same digest as
     `test-fast`, with `timeout-minutes: 60` (`build-units` 90, since run
-    51929032392 did not finish in 60): `BUILD_ONLY=1 make
+    51929032392 did not finish in 60; `build-integration` 90 too, since run
+    52585644585 did not finish in 60): `BUILD_ONLY=1 make
     test-units` (primary targets) and `BUILD_ONLY=1 make
     test-integration`. Each uploads its own `tests/results/` (staged
     games, builds, build checks; tier I caches) as `test-emu-builds-units`
