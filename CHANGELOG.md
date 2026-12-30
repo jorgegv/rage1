@@ -1,5 +1,30 @@
 # RAGE1 ChangeLog
 
+## 0.7.6 (2026-12-30)
+
+The names of the files that a build makes change, and some games need one line in their
+`GAME_CONFIG` (the first two points).  The tapes and discs that a game already had come out
+with the same bytes.  JSP and the Docker images are the same.
+
+- The files have the platform in their name: `game.tap` is now `game-zx48.tap` or
+  `game-zx128.tap`, `game.dsk` is `game-cpc464.dsk` or `game-cpc6128.dsk`, and `game.cdt`
+  is `game-cpc464.cdt` or `game-cpc6128.cdt`.  Scripts that use the old names have to
+  change, and also the `Makefile.custom` and the `.gitignore` of a game that has them.
+  `game.cpc` is not copied to the game directory any more.  Old files stay there: remove
+  them by hand.
+- `BIN_TARGET` in `GAME_CONFIG` says which files a build makes (#532; `doc/BIN-TARGETS.md`
+  is a new guide).  Without it the build makes one file: a tape on the ZX 48, the ZX 128
+  and the CPC 464, and a disc on the CPC 6128.  A CPC game that needs both, as builds made
+  them up to now, has to say `BIN_TARGET dsk,cdt`.  `make run` starts the first one of the
+  list: the tape, in a CPC 464 game that does not say it.
+- New files for the Spectrum games:
+  - `nex`, for the ZX 48 and the ZX 128: a program for the ZX Spectrum Next.
+  - `p3dsk`, for the ZX 128: a disc for the Spectrum +3 with regular files, read by +3DOS.
+  - `vtdsk`, for the ZX 128: a disc for the Spectrum +3 without files, read by tracks with
+    a loader of its own.
+  They have all the game, with its loading screen and its SUBs, and nothing changes in the
+  game's data or code.  They are tested in emulators, not on the real machines.
+
 ## 0.7.5 (2026-12-29)
 
 A game made with RAGE1 0.7.4 needs no change, and its bytes are the same.  JSP and the

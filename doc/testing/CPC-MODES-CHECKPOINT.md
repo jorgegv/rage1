@@ -9,7 +9,7 @@ screenshots. The modes are described in
 ## How to look at a demo
 
 From the root of a RAGE1 checkout of this branch, build the demo, then
-boot its `game.dsk` in Caprice32 (the build leaves it in the root):
+boot its `game-<platform>.dsk` in Caprice32 (the build leaves it in the root):
 
 ```
 make build target_game=games/<game> PLATFORM=<cpc464|cpc6128>
@@ -18,13 +18,13 @@ make build target_game=games/<game> PLATFORM=<cpc464|cpc6128>
 On a CPC 464:
 
 ```
-~/src/cpc/caprice32/cap32 -c ~/src/cpc/caprice32/cap32.cfg -O system.model=0 -O system.ram_size=64 -O rom.slot07=amsdos.rom -O system.limit_speed=1 -a $'run"GAME.\n' game.dsk
+~/src/cpc/caprice32/cap32 -c ~/src/cpc/caprice32/cap32.cfg -O system.model=0 -O system.ram_size=64 -O rom.slot07=amsdos.rom -O system.limit_speed=1 -a $'run"GAME.\n' game-cpc464.dsk
 ```
 
 On a CPC 6128:
 
 ```
-~/src/cpc/caprice32/cap32 -c ~/src/cpc/caprice32/cap32.cfg -O system.model=2 -O system.ram_size=128 -O rom.slot07=amsdos.rom -O system.limit_speed=1 -a $'run"GAME.\n' game.dsk
+~/src/cpc/caprice32/cap32 -c ~/src/cpc/caprice32/cap32.cfg -O system.model=2 -O system.ram_size=128 -O rom.slot07=amsdos.rom -O system.limit_speed=1 -a $'run"GAME.\n' game-cpc6128.dsk
 ```
 
 The game starts by itself (the menu of the `minimal_jsp*` games waits for

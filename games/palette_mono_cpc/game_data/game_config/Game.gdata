@@ -10,6 +10,8 @@
 BEGIN_GAME_CONFIG
 	NAME		MinimalGame
 	PLATFORM	cpc464
+	// the disc, for tests/cpc (#532)
+	BIN_TARGET	dsk
 	CPC_MODE	1_MONO
 	// pens 0-3: black, bright cyan, bright white, bright red
 	CPC_PALETTE	0,20,26,6

@@ -15,6 +15,9 @@
 * [SCREEN-STORE.md](SCREEN-STORE.md): the two ways to store the screens of a
   game, which one to choose, and what to do when a game does not fit
 
+* [BIN-TARGETS.md](BIN-TARGETS.md): the files that a build can make, tapes, discs
+  and `.nex`, and how to choose them
+
 * [COLOUR-THEMES.md](COLOUR-THEMES.md): how to let the player choose the colours
   of the game in the menu, on the ZX and on the CPC
 

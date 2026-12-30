@@ -429,7 +429,7 @@ program to `0x8000` (it cannot be loaded there: AMSDOS's RAM is at
 `0xA700-0xBFFF`), clears the screen and
 moves it to `0x4000`, and jumps to the program's startup,
 `crt0-cpc-banked.asm`, which uses no firmware. Nothing is loaded after
-boot. The tape (`game.cdt`, #380) has the same files, with `GAME`
+boot. The tape (`game-cpc6128.cdt`, #380) has the same files, with `GAME`
 assembled without the firmware restart at its start (`BOOT_NO_RESTART`:
 the restart brings AMSDOS back, which reads the disc), and with the
 cassette messages off, so the bank files load with no "Press PLAY then

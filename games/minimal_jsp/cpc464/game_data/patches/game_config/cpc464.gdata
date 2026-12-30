@@ -2,6 +2,8 @@
 // "make build target_game=games/minimal_jsp PLATFORM=cpc464"; this overlay
 // only adds the CPC settings
 PATCH_GAME_CONFIG
+	// the disc, and the tape, for tests/cpc (#532)
+	BIN_TARGET	dsk,cdt
 	CPC_MODE	1_MONO
 	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
 	CPC_SCREEN_POSITION	LEFT=4

@@ -24,7 +24,7 @@
 #   <game>@repro    B-14a/b/c for minimal and default: four more clean builds
 #                   (no build checks)
 #   invalid         B-03: staged invalid configurations must fail with their
-#                   message and leave no game.tap (they stop in datagen or
+#                   message and leave no TAP (they stop in datagen or
 #                   before it: no compiler runs)
 #   external        B-18: games made by make new-game, with RAGE1 (the
 #                   commit under test, HEAD) as their rage1 submodule or
@@ -50,7 +50,7 @@
 # For CI, where the builds and JNEXT run in different environments
 # (TEST-PLAN.md §9, test-full), B-21 splits in two, as tier U does:
 #   BUILD_ONLY=1 FULL=1  everything as above, but the forced builds that
-#                        built are not booted: their game.tap and main.map
+#                        built are not booted: their TAP and main.map
 #                        stay in their run directory, unaccounted (no
 #                        build.cases)
 #   NOBUILD=1 FULL=1     no builds: boots and accounts only the forced builds
@@ -220,8 +220,8 @@ tb_stage_maxds() {
 }
 
 # tb_repro <game>: B-14a/b/c, run <game>@repro. Four clean builds: two with
-# PERL_HASH_SEED=0 must give the same game.tap (B-14b), one with
-# PERL_HASH_SEED=1 must give that game.tap too (B-14a: the output does not
+# PERL_HASH_SEED=0 must give the same TAP (B-14b), one with
+# PERL_HASH_SEED=1 must give that TAP too (B-14a: the output does not
 # depend on Perl's hash order; fixed seeds make the outcome deterministic),
 # and so must one with no PERL_HASH_SEED in the environment (B-14c: the
 # build as users run it; D-02, #217).
@@ -236,7 +236,7 @@ tb_repro() {
     for n in 1 2 3 4; do
         # shellcheck disable=SC2086 # envs[n] is one or two env(1) arguments
         if env ${envs[n]} LANG=C make -s "build-$game" >"$dir/build-$n.log" 2>&1; then
-            cp game.tap "$dir/game-$n.tap"
+            cp game-zx*.tap "$dir/game-$n.tap"
         fi
     done
     for n in 2 3 4; do
@@ -246,7 +246,7 @@ tb_repro() {
         elif out=$(cmp "$dir/game-1.tap" "$dir/game-$n.tap" 2>&1); then
             echo "CASE $id@$game PASS"
         else
-            echo "CASE $id@$game FAIL game.tap of build 1 (${envs[1]}) and build $n (env ${envs[n]}) differ: $out"
+            echo "CASE $id@$game FAIL the TAP of build 1 (${envs[1]}) and build $n (env ${envs[n]}) differ: $out"
         fi
     done >>"$dir/build.cases"
 }
@@ -257,7 +257,7 @@ tb_repro() {
 # Game.gdata. "build" runs make build on it; "data" runs make clean and
 # make config, then the case is make data (datagen as the build runs it).
 # The case passes if make fails, the log has a line matching the extended
-# regex (case matters) and neither game.tap nor build/generated/game_data.c
+# regex (case matters) and neither a TAP nor build/generated/game_data.c
 # (removed first) exists afterwards. Appends its CASE line to
 # $RESULTS/invalid/build.cases.
 tb_invalid() {
@@ -272,7 +272,7 @@ tb_invalid() {
         echo "CASE $id FAIL staging failed: copy of games/$game, or the edit '$edit' changed nothing in Game.gdata" >>"$cases"
         return
     fi
-    rm -f game.tap build/generated/game_data.c
+    rm -f game-zx*.tap build/generated/game_data.c
     if [ "$mode" = data ]; then
         if ! { LANG=C make -s clean && LANG=C make -s config target_game="$dir/game"; } >"$dir/config.log" 2>&1; then
             echo "CASE $id FAIL make clean/config failed, see $dir/config.log" >>"$cases"
@@ -286,8 +286,8 @@ tb_invalid() {
         echo "CASE $id FAIL make $mode exited 0, see $dir/build.log" >>"$cases"
     elif ! grep -qE -- "$regex" "$dir/build.log"; then
         echo "CASE $id FAIL make $mode exit $status without a line matching '$regex', see $dir/build.log" >>"$cases"
-    elif [ -e game.tap ] || [ -e build/generated/game_data.c ]; then
-        echo "CASE $id FAIL make $mode exit $status, but it left game.tap or build/generated/game_data.c" >>"$cases"
+    elif compgen -G 'game-zx*.tap' >/dev/null || [ -e build/generated/game_data.c ]; then
+        echo "CASE $id FAIL make $mode exit $status, but it left a TAP or build/generated/game_data.c" >>"$cases"
     else
         echo "CASE $id PASS" >>"$cases"
     fi
@@ -335,7 +335,7 @@ tb_stage_git() {
 # made by make new-game with RAGE1REPO set to upstream.git, offline
 # (tb_stage_git). Cases:
 #   B-18   make build in the game made in an empty git repository exits 0
-#          and leaves its game.tap there
+#          and leaves its TAP there
 #   B-18b  that make new-game wrote the two-line Makefile and added RAGE1 as
 #          the submodule 'rage1' (in .gitmodules, staged at HEAD), with
 #          external/jsp at the commit HEAD records
@@ -374,8 +374,8 @@ tb_external() (
     ( cd "$dir/game" && make build ) >"$dir/build.log" 2>&1 || status=$?
     if [ "$status" -ne 0 ]; then
         echo "CASE B-18@external FAIL make build in the game directory exit $status, see $dir/build.log"
-    elif [ ! -s "$dir/game/game.tap" ]; then
-        echo "CASE B-18@external FAIL make build exited 0 but left no game.tap in the game directory"
+    elif [ ! -s "$dir/game/game-zx48.tap" ]; then
+        echo "CASE B-18@external FAIL make build exited 0 but left no game-zx48.tap in the game directory"
     else
         echo "CASE B-18@external PASS"
     fi >>"$dir/build.cases"
@@ -491,8 +491,8 @@ tb_forced() {
         fi
     elif [ "$status" -ne 0 ]; then
         echo "CASE B-21@$tag FAIL make build$zx exit $status, see $dir/build.log"
-    elif ! cp game.tap main.map "$dir/" 2>"$dir/jnext.log"; then
-        echo "CASE B-21-run@$tag FAIL cannot copy game.tap and main.map of the build, see $dir/jnext.log"
+    elif ! cp "game-zx$zx.tap" main.map "$dir/" 2>"$dir/jnext.log"; then
+        echo "CASE B-21-run@$tag FAIL cannot copy the TAP and main.map of the build, see $dir/jnext.log"
     elif [ "$BUILD_ONLY" != 1 ]; then
         tb_forced_boot "$tag" "$zx" "$dir"
     fi >"$dir/build.cases"
@@ -501,10 +501,10 @@ tb_forced() {
 }
 
 # tb_forced_boot <tag> <48|128> <dir>: the JNEXT half of a B-21 "build"
-# entry, on the game.tap and main.map in <dir>; prints its CASE lines
+# entry, on the TAP and main.map in <dir>; prints its CASE lines
 tb_forced_boot() {
     local tag="$1" zx="$2" dir="$3" jstatus=0 problems
-    tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game.tap" --map "$dir/main.map" \
+    tests/lib/jnext.sh --out "$dir" --machine "${zx}k" --tap "$dir/game-zx$zx.tap" --map "$dir/main.map" \
         --script tests/build/boot.jds --frames "$BOOT_FRAMES" >"$dir/jnext.log" 2>&1 || jstatus=$?
     problems=$(tl_log_problems "$dir/run.log" "$jstatus" 0 | tr '\n' ' ')
     if { [ "$jstatus" != 0 ] && [ "$jstatus" != 3 ]; } || [ -n "$problems" ]; then
@@ -528,7 +528,7 @@ tb_forced_nobuild() {
         if [ "$expect" != build ] || [ -e "$dir/build.cases" ]; then continue; fi
         echo "===== boot $tag"
         mkdir -p "$dir"
-        if [ -f "$dir/game.tap" ] && [ -f "$dir/main.map" ]; then
+        if [ -f "$dir/game-zx$zx.tap" ] && [ -f "$dir/main.map" ]; then
             tb_forced_boot "$tag" "$zx" "$dir" >"$dir/build.cases" </dev/null
         else
             echo "CASE B-21-run@$tag FAIL NOBUILD=1: no build in $dir (run BUILD_ONLY=1 FULL=1 first)" >"$dir/build.cases"

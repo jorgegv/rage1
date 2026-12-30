@@ -51,7 +51,7 @@ tp_profile() {
     local -a maps=(--map "$cache/main.map")
     mkdir -p "$base"
     { cat "$run/perf.jds.out"; printf '\n; P-03 base run (tests/perf/run.sh)\non execute @main do\n    exit 0\nend\n'; } >"$base/base.jds"
-    tests/lib/jnext.sh --out "$base" --machine "${target}k" --tap "$cache/game.tap" --map "$cache/main.map" \
+    tests/lib/jnext.sh --out "$base" --machine "${target}k" --tap "$cache/game-zx$target.tap" --map "$cache/main.map" \
         --script "$base/base.jds" --frames "$FRAMES" \
         -- --profile --profile-output "$(realpath "$base")/profile.dat" >"$base/jnext.log" 2>&1 || status=$?
     if [ "$status" != 0 ] || [ ! -f "$run/profile.dat" ] || [ ! -f "$base/profile.dat" ]; then
@@ -129,7 +129,7 @@ tp_run() {
 
     prof=()
     [ "$PROFILE" = 1 ] && prof=(-- --profile --profile-output "$(realpath "$run")/profile.dat")
-    tests/lib/jnext.sh --out "$run" --machine "${target}k" --tap "$cache/game.tap" --map "$cache/main.map" \
+    tests/lib/jnext.sh --out "$run" --machine "${target}k" --tap "$cache/game-zx$target.tap" --map "$cache/main.map" \
         --script "$run/perf.jds.out" --frames "$FRAMES" "${prof[@]}" || status=$?
     [ "$PROFILE" = 1 ] && tp_profile "$game" "$run" "$cache" "$target"
 

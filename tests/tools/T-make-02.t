@@ -194,10 +194,8 @@ ok( $st != 0 && $out =~ /\*\* Error: build\/generated\/codesets\/codeset_0\.map:
 
 # the success banner is the last step of 'build', after the checks (#302):
 # the steps run by $(MYMAKE) are stubbed by a script that logs its goal and
-# fails the one in FAIL_STEP; fake BASIC loaders for build's cp
+# fails the one in FAIL_STEP
 symlink( "$root/Makefile-zx48", "$tmp/Makefile-zx48" ) or die "symlink Makefile-zx48: $!\n";
-make_path( "$tmp/engine/loader-zx48", "$tmp/engine/loader-zx128" );
-write_file( "$tmp/engine/loader-zx$_/loader.bas", "10 REM loader $_\n" ) for qw( 48 128 );
 write_file( "$tmp/step.sh", "echo \"step: \$*\"\nfor a in \"\$@\"; do [ \"\$a\" = \"\$FAIL_STEP\" ] && exit 1; done\nexit 0\n" );
 my $banner = 'Build completed SUCCESSFULLY';
 sub build_steps {
@@ -211,14 +209,14 @@ sub build_steps {
 }
 
 ( $st, $out ) = build_steps( 48, '' );
-ok( $st == 0 && $out =~ /^step: final\nstep: section-check\n\Q$banner\E\n\z/m && $out =~ /^step: -j8 main$/m,
+ok( $st == 0 && $out =~ /^step: bins\nstep: section-check\n\Q$banner\E\n\z/m && $out =~ /^step: -j8 main$/m,
     'T-make-02-banner48: the 48K build prints the banner last, after section-check' ) or diag( $out );
 ( $st, $out ) = build_steps( 48, 'section-check' );
 ok( $st != 0 && $out =~ /^step: section-check$/m && $out !~ /\Q$banner\E/,
     'T-make-02-banner48-fail: a failing section-check prints no banner' ) or diag( $out );
 
 ( $st, $out ) = build_steps( 128, '' );
-ok( $st == 0 && $out =~ /^step: final\nstep: lowmemcheck\nstep: section-check\n\Q$banner\E\n\z/m && $out =~ /^step: main$/m,
+ok( $st == 0 && $out =~ /^step: bins\nstep: lowmemcheck\nstep: section-check\n\Q$banner\E\n\z/m && $out =~ /^step: main$/m,
     'T-make-02-banner128: the 128K build prints the banner last, after lowmemcheck and section-check' ) or diag( $out );
 ( $st, $out ) = build_steps( 128, 'lowmemcheck' );
 ok( $st != 0 && $out =~ /^step: lowmemcheck$/m && $out !~ /^step: section-check$/m && $out !~ /\Q$banner\E/,
@@ -229,7 +227,7 @@ ok( $st != 0 && $out =~ /^step: section-check$/m && $out !~ /\Q$banner\E/,
 
 write_file( "$tmp/a.tap", "tap a\n" );
 ( $st, $out ) = make( 'final', 'TAPS=a.tap' );
-ok( $st == 0 && $out =~ /^Building final TAP game\.tap\.\.\.$/m && $out !~ /\Q$banner\E/,
+ok( $st == 0 && $out =~ /^Building final TAP game-zx128\.tap\.\.\.$/m && $out !~ /\Q$banner\E/,
     'T-make-02-banner-final: the final TAP rule prints no banner' ) or diag( $out );
 
 done_testing();

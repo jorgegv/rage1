@@ -74,8 +74,8 @@ if ! PERL_HASH_SEED=0 make build-minimal >"$LOG" 2>&1; then
 fi
 
 # 4. Assert the build produced a tap.
-if [[ ! -f game.tap ]]; then
-    echo "** Error: build-minimal produced no game.tap" >&2
+if [[ ! -f game-zx48.tap ]]; then
+    echo "** Error: build-minimal produced no game-zx48.tap" >&2
     exit 1
 fi
 

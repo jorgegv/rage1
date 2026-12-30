@@ -248,8 +248,23 @@ CODESET_ASSETS_BASE_CPC	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"codeset_assets_base"} // "0x4000"')
 
+# The files that this build makes (#532, BIN_TARGET in doc/DATAGEN.md): the
+# targets of the game, which datagen leaves in generated/bin_targets when it
+# has a BIN_TARGET, already checked, or the platform's default.  bin-<target>
+# makes the file of one from a finished build, $(call bin_file,<target>).
+# The platform is the one of the Makefile-<platform> that includes this, or
+# the one of the last build
+BUILT_PLATFORM		?= $(if $(_BUILT_CPC),$(_BUILT_CPC:BUILD_FEATURE_PLATFORM_CPC%=cpc%),$(addprefix zx,$(_BUILT_ZX_TARGET)))
+BIN_TARGETS		= $(or $(shell cat $(GENERATED_DIR)/bin_targets 2>/dev/null),$(BIN_TARGET_DEFAULT_$(BUILT_PLATFORM)))
+BIN_TARGET_DEFAULT_zx48		= tap
+BIN_TARGET_DEFAULT_zx128	= tap
+BIN_TARGET_DEFAULT_cpc464	= cdt
+BIN_TARGET_DEFAULT_cpc6128	= dsk
+bin_file		= game-$(BUILT_PLATFORM)$(if $(filter vtdsk p3dsk,$(1)),-$(1).dsk,.$(1))
+BIN_FILES		= $(foreach t,$(BIN_TARGETS),$(call bin_file,$(t)))
+
 # Final game TAP
-FINAL_TAP		= game.tap
+FINAL_TAP		= $(call bin_file,tap)
 
 # A1-4: read PLATFORM from game .gdata (preferred); fall back to legacy
 # ZX_TARGET (permanent silent alias per README §5.6). The PLATFORM
@@ -425,7 +440,7 @@ cell-maps-report:
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(CFLAGS_TO_ASM) -c $*.c
 
 # build targets
-.PHONY: data all build clean clean-config data_depend build-data help final taps main
+.PHONY: data all build clean clean-config data_depend build-data help final taps main bins bin-files $(addprefix bin-,tap nex vtdsk p3dsk dsk cdt)
 
 final: $(FINAL_TAP)
 
@@ -468,6 +483,17 @@ data_depend:
 	ls -1 $(GDATA_FILES) $(GDATA_PATCHES) | xargs -l stat -c '%n%Y' | sha256sum > $(GENERATED_DIR)/game_data.dep.new
 	if ( ! cmp -s $(GENERATED_DIR)/game_data.dep $(GENERATED_DIR)/game_data.dep.new ) then rm $(GENERATED_DIR)/game_data.dep; mv $(GENERATED_DIR)/game_data.dep.new $(GENERATED_DIR)/game_data.dep; else rm $(GENERATED_DIR)/game_data.dep.new; fi
 
+##
+## The files of the BIN_TARGETS
+##
+
+bins:
+	for t in $(BIN_TARGETS); do $(MYMAKE) bin-$$t || exit 1; done
+
+# their names, for Makefile.game
+bin-files:
+	echo $(BIN_FILES)
+
 ## Taps
 
 taps: $(TAPS)
@@ -484,15 +510,14 @@ $(FINAL_TAP): $(TAPS)
 # parallel test path), NOT a shared /tmp file — otherwise concurrent builds race
 # on it and, since every loading screen is exactly 6912 bytes, a collision could
 # silently pack the wrong screen and still pass the size check.
-screen.tap:
-	echo "Adding loading SCREEN$$..."
-	-rm -f $(GENERATED_DIR)/screen.scr 2>/dev/null
-#	echo "PNG:" '"$(LOADING_SCREEN_PNG)"'
-#	echo "SCR:" '"$(LOADING_SCREEN_SCR)"'
+$(GENERATED_DIR)/screen.scr:
 	if [ ! -z "$(LOADING_SCREEN_SCR)" ] && [ ! -z "$(LOADING_SCREEN_PNG)" ]; then echo "** Error: LOADING_SCREEN: PNG and SCR cannot de used at the same time"; exit 1; fi
-	if [ ! -z "$(LOADING_SCREEN_SCR)" ]; then cp "$(BUILD_DIR)/$(LOADING_SCREEN_SCR)" $(GENERATED_DIR)/screen.scr; else ./tools/png2scr.pl "$(BUILD_DIR)/$(LOADING_SCREEN_PNG)" $(GENERATED_DIR)/screen.scr; fi
-	if [ "$$(wc -c $(GENERATED_DIR)/screen.scr | awk '{print $$1}')" -ne 6912 ]; then echo "** Error: LOADING_SCREEN must be exactly 6912 bytes long"; exit 1 ; fi
-	$(APPMAKE) --noloader --org 16384 -b $(GENERATED_DIR)/screen.scr -o screen.tap
+	if [ ! -z "$(LOADING_SCREEN_SCR)" ]; then cp "$(BUILD_DIR)/$(LOADING_SCREEN_SCR)" $@; else ./tools/png2scr.pl "$(BUILD_DIR)/$(LOADING_SCREEN_PNG)" $@; fi
+	if [ "$$(wc -c $@ | awk '{print $$1}')" -ne 6912 ]; then echo "** Error: LOADING_SCREEN must be exactly 6912 bytes long"; rm -f $@; exit 1 ; fi
+
+screen.tap: $(GENERATED_DIR)/screen.scr
+	echo "Adding loading SCREEN$$..."
+	$(APPMAKE) --noloader --org 16384 -b $< -o screen.tap
 
 ## Main game
 
@@ -520,41 +545,66 @@ JNEXT_SD_CARD	?=
 # that datagen wrote to features.h (it follows build48/build128 too); empty on CPC
 _BUILT_ZX_TARGET	= $(patsubst BUILD_FEATURE_ZX_TARGET_%,%,$(shell grep -m1 -ow 'BUILD_FEATURE_ZX_TARGET_\(48\|128\)' $(GENERATED_DIR)/features.h 2>/dev/null))
 
-# JNEXT command line: --machine is the last build's (48k/128k), none on CPC
-_JNEXT_RUN	= $(JNEXT) $(if $(JNEXT_SD_CARD),--sdcard $(JNEXT_SD_CARD) )$(addprefix --machine ,$(addsuffix k,$(_BUILT_ZX_TARGET))) $(FINAL_TAP)
+# The run goals load the first of the last build's BIN_TARGETS that the
+# emulator takes (make run BIN_TARGETS=nex: that one).  $(call run_target,<those
+# it takes>) is that target, and $(call run_check,<emulator>,<target>) stops
+# if there is none, or its file is not there
+run_target	= $(firstword $(filter $(1),$(BIN_TARGETS)))
+run_check	= if [ -z "$(BUILT_PLATFORM)" ]; then echo "** Error: there is no build to run: run 'make build' first"; exit 1; \
+		elif [ -z "$(2)" ]; then echo "** Error: $(1) cannot load what the last build makes ($(BIN_TARGETS), for $(BUILT_PLATFORM)): see BIN_TARGET in doc/DATAGEN.md"; exit 1; \
+		elif [ ! -e "$(call bin_file,$(2))" ]; then echo "** Error: there is no $(call bin_file,$(2)): run 'make build' first"; exit 1; fi
 
-# FUSE machine of the last build; none on CPC.
-# Makefile-zx48 / Makefile-zx128 set their own (make -f Makefile-zx48 run-fuse)
-FUSE_RUN_OPTS	?= $(addprefix --machine ,$(_BUILT_ZX_TARGET))
+# JNEXT command line: the last build's machine for the TAP (48k/128k), a Next
+# for the NEX, a +3 for the discs (its disc drive needs the board issue5)
+_JNEXT_TARGET	= $(call run_target,tap nex vtdsk p3dsk)
+_JNEXT_MACHINE	= $(if $(filter tap,$(_JNEXT_TARGET)),--machine $(_BUILT_ZX_TARGET)k,$(if $(filter nex,$(_JNEXT_TARGET)),--machine next,--machine plus3 --board issue5 --disk-a))
+_JNEXT_RUN	= $(JNEXT) $(if $(JNEXT_SD_CARD),--sdcard $(JNEXT_SD_CARD) )$(_JNEXT_MACHINE) $(call bin_file,$(_JNEXT_TARGET))
+
+# FUSE does not load the NEX; its machine is the last build's, or a +3 for the
+# discs
+_FUSE_TARGET	= $(call run_target,tap vtdsk p3dsk)
+FUSE_RUN_OPTS	?= --machine $(if $(filter tap,$(_FUSE_TARGET)),$(_BUILT_ZX_TARGET),plus3)
 
 # Caprice32 (make run after a CPC build): CAP32DIR is its install, with
 # cap32.cfg (as in tests/lib/cap32.sh); the machine is the last build's
 # (BUILD_FEATURE_PLATFORM_CPC464/6128 in features.h), and it types RUN"GAME.
+# From a tape, a CPC 464 without a disc drive (|TAPE on the 6128), RUN" and
+# the PLAY of cap32
 CAP32DIR	?= $(HOME)/src/cpc/caprice32
 CAP32		?= $(CAP32DIR)/cap32
 _BUILT_CPC	= $(shell grep -m1 -ow 'BUILD_FEATURE_PLATFORM_CPC\(464\|6128\)' $(GENERATED_DIR)/features.h 2>/dev/null)
+_CAP32_TARGET	= $(call run_target,dsk cdt)
 _CAP32_MACHINE	= $(if $(filter %6128,$(_BUILT_CPC)),-O system.model=2 -O system.ram_size=128,-O system.model=0 -O system.ram_size=64)
+
+_CAP32_LOAD	= $(if $(filter dsk,$(_CAP32_TARGET)),-O rom.slot07=amsdos.rom -a 'run"GAME.',-O rom.slot07=DEFAULT $(if $(filter %6128,$(_BUILT_CPC)),-a '|tape') -a 'run"' -a CAP32_TAPEPLAY)
 
 # run the built game: in JNEXT on the ZX, in Caprice32 on the CPC
 run:
 	if [ -n "$(_BUILT_CPC)" ]; then \
-		$(CAP32) -c $(CAP32DIR)/cap32.cfg $(_CAP32_MACHINE) -O rom.slot07=amsdos.rom -O system.limit_speed=1 -a 'run"GAME.' game.dsk; \
+		$(call run_check,Caprice32,$(_CAP32_TARGET)); \
+		$(if $(filter cdt,$(_CAP32_TARGET)),echo "The tape takes some minutes to load: F9 in Caprice32 switches its speed limit off and on";) \
+		$(CAP32) -c $(CAP32DIR)/cap32.cfg $(_CAP32_MACHINE) -O system.limit_speed=1 $(_CAP32_LOAD) $(call bin_file,$(_CAP32_TARGET)); \
 	else \
+		$(call run_check,JNEXT,$(_JNEXT_TARGET)); \
 		$(_JNEXT_RUN); \
 	fi
 
 # run the built ZX game in FUSE
 run-fuse:
-	fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command ''
+	$(call run_check,FUSE,$(_FUSE_TARGET))
+	fuse $(FUSE_RUN_OPTS) $(call bin_file,$(_FUSE_TARGET)) --debugger-command ''
 
 debug:
-	fuse $(FUSE_RUN_OPTS) $(FINAL_TAP) --debugger-command "$$(cat debug_script.cfg | ./tools/r1sym.pl -m main.map )"
+	$(call run_check,FUSE,$(_FUSE_TARGET))
+	fuse $(FUSE_RUN_OPTS) $(call bin_file,$(_FUSE_TARGET)) --debugger-command "$$(cat debug_script.cfg | ./tools/r1sym.pl -m main.map )"
 
 runz:
+	$(call run_check,ZEsarUX,$(call run_target,tap))
 	../zesarux/src/zesarux $(FINAL_TAP)
 
 # run the built game in the JNEXT emulator (GUI), as make run does on the ZX
 run-jnext:
+	$(call run_check,JNEXT,$(_JNEXT_TARGET))
 	$(_JNEXT_RUN)
 
 ##

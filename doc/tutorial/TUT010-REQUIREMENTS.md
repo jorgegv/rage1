@@ -40,7 +40,7 @@ tools already installed and configured; it is built from the
 [`docker/Dockerfile`](../../docker/Dockerfile) file in the RAGE1
 repository.  It is versioned with RAGE1: the image for RAGE1 version
 `<version>` is `zxjogv/rage1-z88dk:<version>-build`, e.g.
-`zxjogv/rage1-z88dk:0.7.0-build` for RAGE1 0.7.0 to 0.7.5 (see
+`zxjogv/rage1-z88dk:0.7.0-build` for RAGE1 0.7.0 to 0.7.6 (see
 [`docker/README.md`](../../docker/README.md)).  Use the one that matches
 the RAGE1 version you are going to work with.
 
@@ -213,12 +213,12 @@ make build target_game=games/minimal
 The build takes a couple of minutes, and it should end with these lines:
 
 ```
-Building final TAP game.tap...
+Building final TAP game-zx48.tap...
 Checking all compiler sections in MMAP.INC...
 Build completed SUCCESSFULLY
 ```
 
-The game is the `game.tap` file in the `rage1` directory.  With a native
+The game is the `game-zx48.tap` file in the `rage1` directory.  With a native
 install, run it in JNext with:
 
 ```
@@ -226,7 +226,7 @@ make run
 ```
 
 (`make run-fuse` runs it in FUSE instead).  With the Docker image, run
-`jnext --machine 48k game.tap` in your own `rage1-games/rage1` directory,
+`jnext --machine 48k game-zx48.tap` in your own `rage1-games/rage1` directory,
 outside the container.
 
 The game starts at once, with no menu: a little man that you move with the

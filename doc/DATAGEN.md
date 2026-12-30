@@ -925,6 +925,24 @@ END_GAME_CONFIG
   overlay of a platform. [SCREEN-STORE.md](SCREEN-STORE.md) explains how to
   choose. Any other value fails, naming the `.gdata` file and line.
 
+* `BIN_TARGET`: (optional, #532) the kinds of file to make for the platform that is
+  built, one or more, separated by commas, e.g. `BIN_TARGET tap,vtdsk,nex`:
+
+  | `PLATFORM` | Targets | Without `BIN_TARGET` |
+  |---|---|---|
+  | `zx48` | `tap`, `nex` | `tap` |
+  | `zx128` | `tap`, `p3dsk`, `vtdsk`, `nex` | `tap` |
+  | `cpc464` | `cdt`, `dsk` | `cdt` |
+  | `cpc6128` | `dsk`, `cdt` | `dsk` |
+
+  Upper and lower case are the same, and a target given twice counts once. If there is
+  more than one line, for example one in `game_data/` and another one in the
+  `PATCH_GAME_CONFIG` of an overlay, the last one counts whole, as with `PLATFORM`; so
+  a game for several platforms gives in each overlay the targets of its platform. A
+  target of another platform, or none at all, is an error that names the `.gdata` file
+  and line. [BIN-TARGETS.md](BIN-TARGETS.md) explains each target and the names of the
+  files.
+
 * `SHARED_BTILE_CELLS`: (optional, #516) stores once the BTile cells that several
   datasets use, in a block of memory that is always there, so that the datasets are
   smaller, e.g. `SHARED_BTILE_CELLS ENABLED=1 SIZE=2048`. For the ZX 128K and the

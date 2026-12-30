@@ -422,7 +422,7 @@ make  build target_game=games/mapgen
 ```
 
 At this point the test game has been compiled with the demo map and the file
-`game.tap` has been generated (`make build-mapgen` runs these same
+`game-zx48.tap` has been generated (`make build-mapgen` runs these same
 BTILEGEN, MAPGEN and build steps).  You can just run `make run` to execute the TAP file in
 JNext (or `make run-fuse` in FUSE) to test it.
 

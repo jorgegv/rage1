@@ -1175,6 +1175,20 @@ sub read_input_data {
                     $ctx->{game_config}->{'screen_store'} = $store;
                     next;
                 }
+                # BIN_TARGET (#532): the files to make for the platform that is
+                # built, separated by commas; the last one wins, so it is checked
+                # when everything is read (check_game_config_is_valid)
+                if ( $line =~ /^BIN_TARGET$/ or $line =~ /^BIN_TARGET\s+(.+)$/ ) {
+                    my %seen;
+                    my @targets = map { lc( $_ ) } split( /\s*,\s*/, $1 // '', -1 );
+                    die "BIN_TARGET: $file, line $current_line: BIN_TARGET needs one or more targets, separated by commas\n"
+                        if not @targets or grep { $_ eq '' } @targets;
+                    $ctx->{game_config}->{'bin_target'} = {
+                        targets	=> [ grep { not $seen{ $_ }++ } @targets ],
+                        where	=> "$file, line $current_line",
+                    };
+                    next;
+                }
                 # SHARED_BTILE_CELLS (#516): ENABLED=1 stores once the cells
                 # that several datasets use, in a block of at most SIZE bytes
                 # (zx128 and cpc6128; place_shared_btile_cells, Btiles.pm).

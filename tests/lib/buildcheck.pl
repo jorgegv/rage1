@@ -23,13 +23,13 @@
 # link map against its memory map, F3 since #382) and B-24 only; so does a
 # cpc-banked build (CPC 6128, BUILD_FEATURE_PLATFORM_CPC_BANKED, map S, #426).
 # B-24 runs tests/lib/ixcheck.pl on the build's C listings (*.c.lis).
-# Addresses and limits come from the map files, the generated files, game.tap
+# Addresses and limits come from the map files, the generated files, the TAP
 # and etc/rage1-config.yml.  The only constants are the hardware ones: the 16K
 # bank size, the 0xC000 paging window and the 257-byte IM2 vector table.
 # B-12 runs z88dk-dzx0 (from PATH).
 #
 # The build directory (-d) is laid out like the repository after a build:
-#   main.map, game.tap, build/generated/...,
+#   main.map, game-zx<48|128>.tap, build/generated/...,
 #   engine/banked_code/banked_code.{bin,map}, engine/src/memory.c.lis
 
 use strict;
@@ -515,7 +515,7 @@ my ( $loader_org ) = defined $loader_asm ? map { asm_num( $_ ) } $loader_asm =~ 
 }
 
 ##
-## B-11: game.tap blocks match the load sequence of the asm loader
+## B-11: TAP blocks match the load sequence of the asm loader
 ##
 
 {
@@ -523,7 +523,7 @@ my ( $loader_org ) = defined $loader_asm ? map { asm_num( $_ ) } $loader_asm =~ 
 
     # TAP blocks, from tools/tapdump.pl: { flag, size (data bytes), type, length, start }
     my @blocks;
-    my $tap = "$dir/game.tap";
+    my $tap = "$dir/game-zx$target.tap";
     my $tap_size = -s $tap;
     if ( not defined $tap_size ) {
         push @fails, "missing $tap";
@@ -588,11 +588,11 @@ my ( $loader_org ) = defined $loader_asm ? map { asm_num( $_ ) } $loader_asm =~ 
     push @fails, "no LD_BYTES loads in asmloader.asm" if not @loads;
 
     if ( @headerless != @loads ) {
-        push @fails, scalar( @headerless ) . " headerless blocks in game.tap, " . scalar( @loads ) . " loads in asmloader.asm";
+        push @fails, scalar( @headerless ) . " headerless blocks in $tap, " . scalar( @loads ) . " loads in asmloader.asm";
     }
     foreach my $n ( 0 .. ( @headerless < @loads ? $#headerless : $#loads ) ) {
         my ( $b, $l ) = ( $headerless[ $n ], $loads[ $n ] );
-        push @fails, "load $n: game.tap block size=$b->{'size'} flag=$b->{'flag'}, loader size="
+        push @fails, "load $n: TAP block size=$b->{'size'} flag=$b->{'flag'}, loader size="
             . ( $l->{'size'} // '?' ) . " flag=" . ( $l->{'flag'} // '?' )
             if not defined $l->{'size'} or not defined $l->{'flag'} or $b->{'size'} != $l->{'size'} or $b->{'flag'} != $l->{'flag'};
     }

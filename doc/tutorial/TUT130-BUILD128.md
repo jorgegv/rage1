@@ -134,9 +134,9 @@ Our dataset 0 is compressed to less than half its size, and goes to bank
 (`CS-0`), which I explain below.  What each bank is for is in "Distribution
 of memory banks in 128K mode" in [MEMORY-MAP.md](../MEMORY-MAP.md).
 
-The result is again `game.tap`, now for the 128K.  `make run` knows which
+The result is now `game-zx128.tap`, for the 128K.  `make run` knows which
 machine the last build was for, and starts JNext as a 128K Spectrum
-(`jnext --machine 128k game.tap`, if you run it by hand):
+(`jnext --machine 128k game-zx128.tap`, if you run it by hand):
 
 ```
 make run

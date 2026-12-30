@@ -397,7 +397,7 @@ has not been measured.
 
 ## The tape
 
-`game.cdt` has the same files in the same order, and the calls are the same ones.
+The `.cdt` has the same files in the same order, and the calls are the same ones.
 What changes:
 
 - Before `RUN"`, on a 6128, one has to type `|TAPE`. After `RUN"` the jump

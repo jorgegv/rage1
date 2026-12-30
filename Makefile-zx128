@@ -10,7 +10,9 @@
 
 .SILENT:
 
-MYMAKE			= $(MAKE) -s -f Makefile-zx128 -j$(or $(BUILD_JOBS),8)
+BUILT_PLATFORM		= zx128
+# -j only once: a make below another one with it (bins, bin-tap) shares its jobs
+MYMAKE			= $(MAKE) -s -f Makefile-zx128 $(if $(findstring --jobserver,$(MAKEFLAGS)),,-j$(or $(BUILD_JOBS),8))
 ZPRAGMA_INC             = zpragma-zx128.inc
 
 # B7 step 9.5: this platform's link-time memory map source (staged to the
@@ -78,11 +80,7 @@ build:
 	$(MYMAKE) main
 	$(MYMAKE) zx-map-check
 	$(MYMAKE) subs
-	$(MYMAKE) loader
-	$(MYMAKE) asmloader
-	cp $(ENGINE_DIR)/loader-zx128/$(BAS_LOADER_SRC) $(BAS_LOADER)
-	$(MYMAKE) taps
-	$(MYMAKE) final
+	$(MYMAKE) bins
 	$(MYMAKE) lowmemcheck
 	$(MYMAKE) section-check
 	echo "Build completed SUCCESSFULLY"
@@ -249,6 +247,13 @@ $(ASMLOADER_BIN):
 ## Taps
 ##
 
+bin-tap:
+	$(MYMAKE) loader
+	$(MYMAKE) asmloader
+	cp $(ENGINE_DIR)/loader-zx128/$(BAS_LOADER_SRC) $(BAS_LOADER)
+	$(MYMAKE) taps
+	$(MYMAKE) final
+
 taps: $(TAPS)
 
 # we set org at the swap window for the banks
@@ -267,6 +272,46 @@ $(ASMLOADER_TAP): $(ASMLOADER_BIN)
 	$(APPMAKE) --noloader --org 0x8000 -b $<
 
 ##
+## The disc for the +3 with files, for +3DOS (BIN_TARGET p3dsk)
+##
+
+# loadertool writes the loader for this game, with its memory plan, packs the
+# program, and lists the other files; DISK is what the "Loader" option of the
+# menu of the +3 runs
+
+P3DSK_DIR		= $(GENERATED_DIR)/p3dsk
+P3DSK_SCREEN		= $(if $(LOADING_SCREEN_TAP),$(GENERATED_DIR)/screen.scr)
+
+bin-p3dsk: $(P3DSK_SCREEN)
+	echo "Packaging $(call bin_file,p3dsk) (+3DOS disc)..."
+	rm -rf $(P3DSK_DIR); mkdir -p $(P3DSK_DIR)
+	./tools/loadertool.pl -t 128 --p3dsk -i $(GENERATED_DIR) -o $(P3DSK_DIR)
+	z88dk-z80asm -b -m -o$(P3DSK_DIR)/loader.bin $(P3DSK_DIR)/loader.asm
+	./tools/loadertool.pl -t 128 --p3dsk -c $(P3DSK_DIR)/loader.bin
+	bas2tap -sDISK -a10 -q $(ENGINE_DIR)/loader-zx128/p3dsk$(if $(P3DSK_SCREEN),-with-screen).bas $(P3DSK_DIR)/disk.tap
+	{ echo "DISK basic $(P3DSK_DIR)/disk.tap"; \
+		$(if $(P3DSK_SCREEN),echo "SCREEN 0x4000 $(P3DSK_SCREEN)";) \
+		echo "LOADER 0x8000 $(P3DSK_DIR)/loader.bin"; \
+		cat $(P3DSK_DIR)/files.txt; } > $(P3DSK_DIR)/disc.txt
+	./tools/plus3disc.pl $(P3DSK_DIR)/disc.txt $(call bin_file,p3dsk)
+
+##
+## The .nex for the ZX Spectrum Next (BIN_TARGET nex, #532)
+##
+
+bin-nex: $(if $(LOADING_SCREEN_TAP),$(GENERATED_DIR)/screen.scr)
+	echo "Building $(call bin_file,nex)..."
+	./tools/loadertool.pl --nex $(call bin_file,nex) -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 128 $(LOADING_SCREEN_FLAG)
+
+##
+## The disc by tracks for the +3 (BIN_TARGET vtdsk, #532)
+##
+
+bin-vtdsk: $(if $(LOADING_SCREEN_TAP),$(GENERATED_DIR)/screen.scr)
+	echo "Building $(call bin_file,vtdsk)..."
+	./tools/loadertool.pl --vtdsk $(call bin_file,vtdsk) -i $(GENERATED_DIR) -o $(GENERATED_DIR_ASMLOADER) -t 128 $(LOADING_SCREEN_FLAG)
+
+##
 ## Main
 ##
 
@@ -274,9 +319,3 @@ $(MAIN_BIN): $(OBJS) $(RAGE1_LIB)
 	echo "Bulding $(MAIN_BIN)...."
 	$(STAGE_MMAP); \
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) $(INCLUDE) $(LIBDIR) $(LIBS) $(OBJS) $(RAGE1_LIB_LDFLAGS) -startup=31 -o $(MAIN_BIN)
-
-##
-## Run options
-##
-
-FUSE_RUN_OPTS		= --machine 128

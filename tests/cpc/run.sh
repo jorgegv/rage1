@@ -16,7 +16,7 @@
 # C-<game>-<platform>-<scenario>).  Each is built as shipped (RAGE1_DEBUG
 # forced off) in the shared build/ with "make build target_game=<GAME>
 # PLATFORM=<PLATFORM> [MAKEVARS]" (or TARGET instead of build), booted from
-# its game.dsk in Caprice32 (tests/lib/cap32.sh: RUN"GAME., then FRAMES
+# its game-<platform>.dsk in Caprice32 (tests/lib/cap32.sh: RUN"GAME., then FRAMES
 # emulated frames, on a CPC 464, or a 6128 for cpc6128) and its
 # screen compared with the reference (tests/lib/cpcscr.pl).  test.conf keys
 # (tests/lib/testlib.sh, tl_conf_load):
@@ -33,8 +33,8 @@
 #                       the build says it did and the screen does not show
 #   FRAMES=N            emulated frames after RUN"GAME. (a multiple of 50,
 #                       at least 100)
-#   MEDIA=tape          optional (#380): boot from the build's game.cdt
-#                       instead of its game.dsk (tests/lib/cap32.sh --cdt:
+#   MEDIA=tape          optional (#380): boot from the build's .cdt instead
+#                       of its .dsk (tests/lib/cap32.sh --cdt:
 #                       RUN" from the tape, on a CPC 464 without a disc
 #                       drive, or a 6128 after |TAPE); FRAMES counts from
 #                       the PLAY and must cover the whole load.  Run only
@@ -95,8 +95,8 @@
 # Scenarios run in directory order; one with the GAME, PLATFORM and
 # MAKEVARS of the one before it reuses that one's disc and tape images
 # instead of building again.
-# Each run leaves its files in tests/results/cpc/<ID>/ (build.log, game.dsk,
-# game.cdt, main.map, run.sna, got.cpcscr, shot.png, cap32.log;
+# Each run leaves its files in tests/results/cpc/<ID>/ (build.log, the disc
+# and the tape, main.map, run.sna, got.cpcscr, shot.png, cap32.log;
 # psg/ for PSG_FRAMES, sync/ for SYNC).
 #
 # Environment:
@@ -106,7 +106,7 @@
 #                  from disc: they cover the tape loading paths only, and
 #                  run nightly (test-full) or when a change touches the tape
 #                  path (CPC loaders, loadertool.pl's tape output, the
-#                  game.cdt Makefile rules)
+#                  cdt Makefile rules)
 #   CPC_PLATFORM=cpc464|cpc6128  run only the scenarios of this PLATFORM
 #   CPC_MEDIA=disc|tape          run only the disc (no MEDIA) or only the
 #                  tape (MEDIA=tape) scenarios; the nightly tier C jobs
@@ -267,23 +267,21 @@ for dir in "$TESTS"/*/; do
     key="$GAME|$PLATFORM|${MAKEVARS-}|${TARGET-}"
     model=0
     [ "$PLATFORM" != cpc6128 ] || model=2
-    # the medium booted: the disc, or the tape (MEDIA=tape, #380)
-    if [ "${MEDIA-}" = tape ]; then media=game.cdt; else media=game.dsk; fi
+    # the medium booted: the disc, or the tape (MEDIA=tape, #380); the
+    # build makes both, whatever the game's BIN_TARGET is (#532)
+    dsk="game-$PLATFORM.dsk" cdt="game-$PLATFORM.cdt"
+    if [ "${MEDIA-}" = tape ]; then media=$cdt; else media=$dsk; fi
     built_ok=0
-    if [ "$key" = "$built" ] && cp "$built_dir/game.dsk" "$out/" &&
-            { [ ! -e "$built_dir/game.cdt" ] || cp "$built_dir/game.cdt" "$out/"; } &&
+    if [ "$key" = "$built" ] && cp "$built_dir/$media" "$out/" &&
             { [ ! -e "$built_dir/main.map" ] || cp "$built_dir/main.map" "$out/"; }; then
         echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dir" >"$out/build.log"
         built_ok=1
-    # a game.cdt of an earlier build (make clean leaves it) must not pass
-    # for this one's
-    elif ! rm -f game.cdt main.map || ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
-            make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
+    elif ! rm -f "$dsk" "$cdt" main.map || ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
+            make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" BIN_TARGETS="dsk cdt" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
-    elif ! cp game.dsk "$out/game.dsk"; then
-        echo "CASE $id FAIL the build left no game.dsk" >>"$cases"
     else
-        [ ! -e game.cdt ] || cp game.cdt "$out/game.cdt"
+        [ ! -e "$dsk" ] || cp "$dsk" "$out/"
+        [ ! -e "$cdt" ] || cp "$cdt" "$out/"
         [ ! -e main.map ] || cp main.map "$out/main.map"
         built_ok=1
         built_log="$out/build.log"
@@ -297,7 +295,7 @@ for dir in "$TESTS"/*/; do
         echo "CASE $id FAIL no line of $built_log matches $LOG" >>"$cases"
         built_ok=0
     fi
-    if [ "$media" = game.cdt ]; then media_arg=(--cdt "$out/game.cdt"); else media_arg=(--dsk "$out/game.dsk"); fi
+    if [ "$media" = "$cdt" ]; then media_arg=(--cdt "$out/$cdt"); else media_arg=(--dsk "$out/$dsk"); fi
     # the run starts from the medium, or from the snapshot at SYNC
     start_arg=("${media_arg[@]}") run_keys=${KEYS-} sync_off=0
     # the screen state, or without the sprites (NOSPRITES)
@@ -322,7 +320,7 @@ for dir in "$TESTS"/*/; do
             echo "CASE $id PASS" >>"$cases"
         elif [ $(( rom & 12 )) -ne 12 ]; then
             echo "CASE $id FAIL a ROM is enabled in the snapshot (gate array ROM/mode register $rom): the game does not own the machine" >>"$cases"
-        elif [ "$media" = game.dsk ] && [ "$motor" != 0 ]; then
+        elif [ "$media" = "$dsk" ] && [ "$motor" != 0 ]; then
             echo "CASE $id FAIL the motor of the disc drive is on in the snapshot ($motor): the loader did not turn it off" >>"$cases"
         else
             echo "CASE $id PASS" >>"$cases"

@@ -17,7 +17,7 @@ MYMAKE	= make -s
 #   make build target_game=games/minimal RAGE1_OUT_DIR=/tmp/out-minimal
 # Every call copies what a build reads (RAGE1_OUT_SOURCES, without the
 # objects and listings an in-tree build leaves there) into <dir> and runs
-# the goals there, so every output (build/, game.tap, main.map, engine
+# the goals there, so every output (build/, game-zx48.tap, main.map, engine
 # objects and listings, make mem/run) is in <dir>, at the path it has in
 # this tree after an in-tree build.  A relative target_game is taken from
 # where make runs.  <dir> must be new, empty, or made by an earlier
@@ -122,6 +122,8 @@ clean:
 		$(JSP_DIR)/lib/*.{lis,o,sym} \
 		$(JSP_DIR)/lib/zx/*.{lis,o,sym} \
 		$(JSP_DIR)/lib/cpc/*.{lis,o,sym} \
+		game-zx48.nex game-zx128.nex game-zx128-vtdsk.dsk game-zx128-p3dsk.dsk \
+		game-cpc464.cdt game-cpc464.dsk game-cpc6128.dsk game-cpc6128.cdt game.cpc \
 		2>/dev/null
 config:
 	-rm -rf $(GAME_SRC_DIR)/* $(GAME_DATA_DIR)/* $(GENERATED_DIR)/* 2>/dev/null
@@ -312,7 +314,7 @@ CPC_OVERLAY_BUILDS	= $(addsuffix -cpc464,$(filter-out $(MANUAL_TEST_GAMES),$(she
 # The all-test-builds* targets build each game in its OWN isolated copy of the
 # source tree under build/_tests/<game>/, so several games build in parallel
 # without sharing object files (engine/**/*.o, external/jsp/**/*.o) or repo-root
-# artifacts (main.bin/.map, game.tap, CPC images). The tree is copied with
+# artifacts (main.bin/.map, the game's TAP or CPC images). The tree is copied with
 # `cp -a` (modern coreutils default --reflink=auto: a near-instant, near-zero
 # disk CoW snapshot on btrfs; a plain copy elsewhere). Each game's artifacts
 # stay intact in build/_tests/<game>/ for later visual testing.

@@ -31,9 +31,9 @@
 ##     AMSDOS file GAME, loaded at boot_org by RUN"GAME: it loads each bank
 ##     file GAME.B<n> into its bank, switches the firmware off, unpacks the
 ##     program to 0x8000 and puts the screen at 0x4000;
-##   - packs GAME and the bank files into game.dsk; game.cpc is GAME, and
-##     game.cdt holds the tape's GAME (boot.asm with -DBOOT_NO_RESTART,
-##     #380) and the bank files;
+##   - makes the BIN_TARGETs (#532): game-cpc6128.dsk with GAME and the bank
+##     files, and game-cpc6128.cdt with the tape's GAME (boot.asm with
+##     -DBOOT_NO_RESTART, #380) and the bank files; game.cpc is GAME;
 ##   - a game with a loading screen (#381, LOADING_SCREEN PNG=...): GAME
 ##     on the disc and the tape is the loading screen stage
 ##     (engine/loader-cpc/loadscreen.asm), which shows the screen, loads
@@ -63,6 +63,7 @@
 
 .SILENT:
 
+BUILT_PLATFORM		= cpc6128
 MYMAKE			= $(MAKE) -s -f Makefile-cpc-banked
 ZPRAGMA_INC		= zpragma-cpc-banked.inc
 
@@ -110,8 +111,8 @@ CPC_MM_DEFINES		= -DBANKED_DATASET_BASE_ADDRESS=$(MM_BANKED_DATASET_BASE) \
 
 CPC_NAME		= game
 CPC_FILE		= $(CPC_NAME).cpc
-DSK_FILE		= $(CPC_NAME).dsk
-CDT_FILE		= $(CPC_NAME).cdt
+DSK_FILE		= $(call bin_file,dsk)
+CDT_FILE		= $(call bin_file,cdt)
 
 # JSP's screen is the screen of map S, at the window (JSP v0.4.2's
 # build-time screen base, jorgegv/jsp#31).  Set before Makefile.common is
@@ -239,7 +240,7 @@ BOOT_BANKS_INC		= $(GENERATED_DIR)/boot_banks.inc
 BOOT_BIN		= $(GENERATED_DIR)/boot.bin
 BOOT_FILE		= GAME
 # the tape's boot stage (#380): boot.asm with -DBOOT_NO_RESTART, the GAME
-# of game.cdt
+# of game-cpc6128.cdt
 BOOT_NR_BIN		= $(GENERATED_DIR)/boot_nr.bin
 BOOT_NR_FILE		= $(GENERATED_DIR)/boot_nr.cpc
 # LOADING_SCREEN ... WAIT_ANY_KEY (#436): the boot stage the loading screen
@@ -255,7 +256,7 @@ BOOT_NR_MODE		= $(shell sed -n 's/^\tdefc\tLS_MODE = \([02]\)$$/-DBOOT_LS_MODE=\
 build:
 	# repository-root files of a previous build: none of them may reach
 	# this disc (make clean only clears build/)
-	rm -f $(MAIN_BIN) main.map $(CPC_NAME) $(CPC_NAME).* $(BOOT_FILE) $(BOOT_FILE).B[0-7]
+	rm -f $(MAIN_BIN) main.map $(CPC_NAME) $(CPC_NAME).* $(DSK_FILE) $(CDT_FILE) $(BOOT_FILE) $(BOOT_FILE).B[0-7]
 	$(MYMAKE) subs
 	$(MYMAKE) loader
 	$(MYMAKE) datasets
@@ -266,10 +267,13 @@ build:
 	$(MYMAKE) section-check-cpc
 	$(MYMAKE) boot
 	$(MYMAKE) loadscreen
-	$(MYMAKE) dsk
 	$(MYMAKE) cpc
-	$(MYMAKE) cdt
+	$(MYMAKE) bins
 	echo "Build completed SUCCESSFULLY (cpc-banked)"
+
+# The BIN_TARGETS (#532)
+bin-dsk: dsk
+bin-cdt: cdt
 
 ##
 ## SUBs (#422, doc/SINGLE-USE-BLOBS.md): each built by its own Makefile
@@ -487,7 +491,7 @@ cpc: $(CPC_FILE)
 $(CPC_FILE):
 	cp $(BOOT_FILE) $(CPC_FILE)
 
-# game.cdt (2cdt: -n new file, -r the name on tape, #397): GAME, the
+# game-cpc6128.cdt (2cdt: -n new file, -r the name on tape, #397): GAME, the
 # tape's boot stage (#380), then the bank files, then the SUB files (#422),
 # in the order the boot stage loads them; with a loading screen (#381),
 # GAME is the loading screen stage built for the tape, then SCREEN and MAIN

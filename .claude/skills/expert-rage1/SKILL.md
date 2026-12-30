@@ -67,7 +67,7 @@ A game is split into two trees:
 4. Compile engine + generated + user sources with `zcc +zx ... -clib=sdcc_iy` (SDCC backend, IY-preserving runtime)
 5. **128K only:** compile datasets, codesets, banked code, and bank binaries separately; pack with `banktool.pl`
 6. Generate ASM loader; assemble BASIC loader with `bas2tap`
-7. Concatenate all parts into final `game.tap`
+7. Concatenate all parts into final `game-<platform>.tap`
 
 You never invoke `datagen.pl` by hand — always go through `make build` (or `make build48` / `make build128`). To rebuild from scratch use `make clean build`.
 
@@ -122,7 +122,7 @@ Pick the right Makefile when reading flags or rules — many things differ betwe
 - Individual games: `make build-<name>` (e.g. `make build-minimal`, `make build-minimal_jsp`)
 - Each test game exercises specific engine features (e.g. `crumbs` for the crumb trail, `damage_mode` for damage handling, `sub_bufs_*` for SUBs on 48K/128K)
 - Memory budgets are tight on 48K — use `make mem` after a build to check heap / stack / banked usage, and the `tools/mem-summary-*.sh` scripts for breakdowns
-- Run in emulator: `make run` (JNext on the ZX, with the built machine; Caprice32 on `game.dsk` after a CPC build); `make run-fuse` for FUSE
+- Run in emulator: `make run` (JNext on the ZX, with the built machine; Caprice32 after a CPC build); `make run-fuse` for FUSE
 
 ## Conventions & Pitfalls
 
