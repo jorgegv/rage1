@@ -83,6 +83,8 @@ is( join( ' ', sort keys %goal ), 'test-build test-integration test-perf test-so
     'build: every tier is in a shard' );
 is( join( ' ', sort map { $_->{PART} // '(all)' } @{ $goal{'test-build'} // [] } ), 'native variants',
     'build: both parts of tier B, once' );
+ok( !( grep { $_->{PART} eq 'variants' && !( $_->{FULL} && $_->{BUILD_ONLY} ) } @{ $goal{'test-build'} // [] } ),
+    'build: tier B has the forced builds (B-21), booted in emu' );
 ok( !( grep { !$_->{BUILD_ONLY} } map { @{ $goal{$_} // [] } } qw( test-units test-integration test-perf test-soak ) ),
     'build: tiers U, I and P only build' );
 ok( !( grep { !$_->{FULL} } @{ $goal{'test-units'} // [] } ), 'build: tier U is the full matrix' );

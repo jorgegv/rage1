@@ -4090,7 +4090,11 @@ fail.
 - **Menu keys pressed alone**: `1`, `2` and `3` come one step in 16, with
   every other key up, because the menus read `input_capture_scancode()`,
   which returns the first keyboard row with a key down (`in_inkey()`, which
-  reports no key while several are down, until #362). `4` (redefine) and `Y` (pause) never occur:
+  reports no key while several are down, until #362). Since 2026-12-30 every
+  key is up for 4 frames before a menu key: the menu of `colour_themes`
+  waits for that (`input_wait_nokey()`), and with seed 1 no `1` came after a
+  free keyboard, so no game started. That moved the input of every seed: the
+  counts and the frames given below are older. `4` (redefine) and `Y` (pause) never occur:
   `gen-input.pl` dies if they would.
 - **Lives**: the bound is `HERO_NUM_LIVES` plus, for each `INC_LIVES` action
   run in the current game, the largest `INC_LIVES` value in the game's flow
@@ -4115,8 +4119,8 @@ with other test runs, and about 700 s once the load dropped: the soak runs
 slightly slower than real time (30 000 frames = 600 s), so the 13 games
 take 3.3 to 3.5 h in sequence. That fits a nightly job but not a pull
 request job; per-game parallel runs would cut it. Its own CI job keeps it
-out of `emu`'s 6 h budget; the soak's time on a runner has not been
-measured.
+out of `emu`'s 6 h budget; on a runner the 16 games take 455 to 988 s
+each (§9 "`test-full` as built").
 
 Mutants, each in a scratch copy, seed 1: `active_bullets += 3` in
 `bullet_add()` (banked `bullet.c`) fails `P-05-bullets` on `minimal` at
@@ -4422,7 +4426,9 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   3 h the soak, which waits for them. `SHARD=i/n` (`tl_shard` of
   `tests/lib/testlib.sh`, for `test-units`, `test-soak` and `test-cpc`) runs
   one build in n, so a new test goes to a shard by itself; T-ci-01 (tier T)
-  checks that no shard is missing:
+  checks that no shard is missing. Times of the first run (52721658198):
+  `build` 31 to 71 min, `cpc` 20 to 53, `emu` 18, `soak` 25 to 44, about
+  1 h 54 min in all:
   - `build` (container), six shards: `native` (`PART=native make test-build`,
     `make test-tools`), `variants` (`PART=variants BUILD_ONLY=1 FULL=1 make
     test-build`), `units-1` to `units-3` (`BUILD_ONLY=1 FULL=1 SHARD=i/3
@@ -4447,8 +4453,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     does not save the card to the cache (`emu` does; two saves of one key
     would race), then `NOBUILD=1 make test-soak SHARD=i/5`; uploads
     `tests/results/soak/` minus every `jnext/` as `test-full-soak-results-<i>`.
-    The 13 games took 3.3–3.5 h locally (§8 "As built (task 43)"), too long
-    to add to `emu`.
+    In one job the soak took about 3 h, too long to add to `emu`.
   - `cpc` (container, #426; in parallel with the others, needs none,
     `timeout-minutes: 180` per job): tier C (§7a), all the cpc464 and
     cpc6128 scenarios, the tape ones included (#437), in a matrix of

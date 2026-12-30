@@ -12,7 +12,7 @@
 #          the host (NOBUILD=1);
 #   soak:  P-05, the random-input soak (make test-soak, task 43, about 3 h
 #          in one job), in JNEXT on the host (NOBUILD=1), in parallel with emu;
-#          a matrix of five jobs, three games each; its game builds are in
+#          a matrix of five jobs, 3 or 4 games each; its game builds are in
 #          build (BUILD_ONLY=1).
 #   cpc:   tier C (make test-cpc, #426), the CPC games in Caprice32, in the
 #          pinned container, on its own (it needs no JNEXT); a matrix of
