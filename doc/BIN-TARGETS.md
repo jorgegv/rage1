@@ -105,14 +105,16 @@ A `.nex` file that runs from the browser of the ZX Spectrum Next. It has the mem
 tape leaves it just before the SUBs run, and a small loader
 (`engine/loader-next/loader.asm.in`) that:
 
-- makes the Next a 48K or a 128K, by the platform, at 3.5 MHz: the game runs at the speed
-  of the original machine;
+- makes the Next a 48K or a 128K, by the platform, at the 3.5 MHz of the original machine.
+  The memory contention is not turned on, so the code in contended memory runs a little faster;
 - runs the SUBs in the order of the game config, swapping or unpacking them as the tape's
   loader does;
 - starts the game.
 
 With a `LOADING_SCREEN` the Next shows it, with a black border, while it loads the rest. `WAIT_ANY_KEY=1`
 works as with the tape: the program itself waits for the key.
+
+A SUB cannot count on BASIC's system variables: that memory is zero here.
 
 The build stops if a dataset bank has more than 16384 bytes, if the program or a SUB goes past
 `0xFFFF`, or if a SUB is over the loader or the program.
