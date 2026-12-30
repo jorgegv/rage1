@@ -35,8 +35,9 @@
 # At each step boundary only the keys that change are released or pressed
 # (a press and a release of the same key in one rule would land on the same
 # frame edge and the guest would never see it); after frame F+N every key is
-# released. Before a menu key every key is up for 4 frames: a menu may wait
-# for that (input_wait_nokey()) before it reads a key.
+# released. Before a menu key every key is up for 4 frames (or for the step
+# before, if that one had no keys): a menu may wait for that
+# (input_wait_nokey()) before it reads a key.
 
 use strict;
 use warnings;

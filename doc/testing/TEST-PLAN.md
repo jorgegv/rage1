@@ -4091,10 +4091,11 @@ fail.
   every other key up, because the menus read `input_capture_scancode()`,
   which returns the first keyboard row with a key down (`in_inkey()`, which
   reports no key while several are down, until #362). Since 2026-12-30 every
-  key is up for 4 frames before a menu key: the menu of `colour_themes`
+  key is up for some frames before a menu key (4, or less after a short step
+  with no keys): the menu of `colour_themes`
   waits for that (`input_wait_nokey()`), and with seed 1 no `1` came after a
   free keyboard, so no game started. That moved the input of every seed: the
-  counts and the frames given below are older. `4` (redefine) and `Y` (pause) never occur:
+  counts and the frames given above and below are older. `4` (redefine) and `Y` (pause) never occur:
   `gen-input.pl` dies if they would.
 - **Lives**: the bound is `HERO_NUM_LIVES` plus, for each `INC_LIVES` action
   run in the current game, the largest `INC_LIVES` value in the game's flow
@@ -4120,7 +4121,7 @@ slightly slower than real time (30 000 frames = 600 s), so the 13 games
 take 3.3 to 3.5 h in sequence. That fits a nightly job but not a pull
 request job; per-game parallel runs would cut it. Its own CI job keeps it
 out of `emu`'s 6 h budget; on a runner the 16 games take 455 to 988 s
-each (§9 "`test-full` as built").
+each, with JNEXT 1.5.0 (§9 "`test-full` as built").
 
 Mutants, each in a scratch copy, seed 1: `active_bullets += 3` in
 `bullet_add()` (banked `bullet.c`) fails `P-05-bullets` on `minimal` at
@@ -4426,9 +4427,11 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   3 h the soak, which waits for them. `SHARD=i/n` (`tl_shard` of
   `tests/lib/testlib.sh`, for `test-units`, `test-soak` and `test-cpc`) runs
   one build in n, so a new test goes to a shard by itself; T-ci-01 (tier T)
-  checks that no shard is missing. Times of the first run (52721658198):
-  `build` 31 to 71 min, `cpc` 20 to 53, `emu` 18, `soak` 25 to 44, about
-  1 h 54 min in all:
+  checks that no shard is missing. Times of the first two runs, 52721658198
+  (it failed in one soak game) and 52740071946 (all passed): `build` 31 to
+  71 min and 31 to 83, `cpc` 20 to 53 and 23 to 53, `emu` 18 and 21, `soak`
+  25 to 44 and 33 to 47. In all 1 h 54 min and 2 h 52 min, 43 min of the
+  second waiting for a free runner (GitHub gives an account 20 at a time):
   - `build` (container), six shards: `native` (`PART=native make test-build`,
     `make test-tools`), `variants` (`PART=variants BUILD_ONLY=1 FULL=1 make
     test-build`), `units-1` to `units-3` (`BUILD_ONLY=1 FULL=1 SHARD=i/3
