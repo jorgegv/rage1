@@ -11,7 +11,7 @@
 #   - the SUBs run with the same code as the tape's loader;
 #   - the start of the program waits in the lowest place above the screen that
 #     nothing else uses; no such place is an error;
-#   - a SUB loaded or run over the loader or the 64 bytes of its stack is
+#   - a SUB loaded or run over the loader or the 96 bytes of its stack is
 #     an error, the whole sectors of the load counted; one that touches them is not;
 #   - 39 tracks of game are accepted and 40 refused, with the tracks of each block;
 #   - a program shorter than the loader is refused.
@@ -109,7 +109,7 @@ sub rejected {
     ok( !defined( $res->{'dsk'} ), "$name: no disc" );
 }
 
-my $STACK = 0x8000 - 64;
+my $STACK = 0x8000 - 96;
 my ( $loader_size, $head );
 
 # the program alone
@@ -155,11 +155,26 @@ my ( $loader_size, $head );
     is( $l->{'buffer'}, 0x5B00, 'a hole just as big: it waits there' );
     ( $res, $l ) = accepted( 'where a SUB runs', subs => [ { name => 'a', size => 100, load => '0xF000', org => '0x5B00' } ] );
     is( $l->{'buffer'}, 0x5B00 + 100, 'where a SUB runs is not free either' );
-    my $low = { name => 'low', size => $STACK - 0x5B00 - 64 & ~511, load => '0x5B00' };
+    my $low = { name => 'low', size => $STACK - 0x5B00 & ~511, load => '0x5B00' };
     ( $res, $l ) = accepted( 'nothing free below the loader', subs => [ $low ] );
     is( $l->{'buffer'}, $MAIN + 20000, 'nothing free below the loader: it waits after the program' );
     rejected( 'nothing free at all', qr/the first $head bytes of the program have no place to wait/, main => 0x10000 - $MAIN - $head + 1, subs => [ $low ] );
     accepted( 'the last hole', main => 0x10000 - $MAIN - $head, subs => [ $low ] );
+}
+
+# a start that is not whole sectors: the rest of its last one cannot be over the stack
+{
+    my @subs = ( { name => 'zx0', size => 100, zsize => 50, load => '0xE000', org => '0xE100', compress => 1 },
+        { name => 'swap', size => 100, load => '0xE200', org => '0xE300' } );
+    my %game = ( screen => 1, banks => { map { $_ => 100 } 1, 3, 4, 6, 7 } );
+    my ( $res, $l ) = accepted( 'a bigger loader', %game, subs => \@subs );
+    my $big = $l->{'head'};
+    is( $big % 512, 256, 'a bigger loader: its start of the program is not whole sectors' );
+    my $low = { name => 'low', size => $STACK - $big - 256 - 0x5B00, load => '0x5B00' };
+    ( $res, $l ) = accepted( 'room for its whole sectors', %game, subs => [ @subs, $low ] );
+    is( $l->{'buffer'}, $STACK - $big - 256, 'room for its whole sectors: it waits below the stack' );
+    ( $res, $l ) = accepted( 'no room for them', %game, subs => [ @subs, { %$low, size => $low->{'size'} + 1 } ] );
+    is( $l->{'buffer'}, $MAIN + 20000, 'no room for them: it waits after the program' );
 }
 
 # the loader and its stack

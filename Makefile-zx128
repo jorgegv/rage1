@@ -11,7 +11,8 @@
 .SILENT:
 
 BUILT_PLATFORM		= zx128
-MYMAKE			= $(MAKE) -s -f Makefile-zx128 -j$(or $(BUILD_JOBS),8)
+# -j only once: a make below another one with it (bins, bin-tap) shares its jobs
+MYMAKE			= $(MAKE) -s -f Makefile-zx128 $(if $(findstring --jobserver,$(MAKEFLAGS)),,-j$(or $(BUILD_JOBS),8))
 ZPRAGMA_INC             = zpragma-zx128.inc
 
 # B7 step 9.5: this platform's link-time memory map source (staged to the

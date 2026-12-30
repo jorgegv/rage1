@@ -88,10 +88,11 @@ my $cpc_banked_main_bin		= 'main.bin.zx0';
 # 48K and 128K: 6.  (A SUB's own calls use the room left below that.)
 # The disc by tracks (vtdsk) has its stack below the loader, at 0x8000: a load
 # takes 28 bytes of it (call LD_BYTES, the driver's own calls and registers), and
-# its SUBs have the rest of $vtdsk_stack.
+# a SUB has $vtdsk_stack - 2, more than the tape loader leaves to a game with
+# several SUBs (83 bytes in sub_bufs_128).
 my $loader_stack_48	= 6;
 my $loader_stack_128	= 6;
-my $vtdsk_stack		= 64;
+my $vtdsk_stack		= 96;
 
 # auxiliary functions
 

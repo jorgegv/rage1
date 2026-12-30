@@ -111,8 +111,8 @@ tape leaves it just before the SUBs run, and a small loader
   loader does;
 - starts the game.
 
-With a `LOADING_SCREEN` the Next shows it, with a black border, while it loads the rest. There is no wait for
-a key.
+With a `LOADING_SCREEN` the Next shows it, with a black border, while it loads the rest. `WAIT_ANY_KEY=1`
+works as with the tape: the program itself waits for the key.
 
 The build stops if a dataset bank has more than 16384 bytes, if the program or a SUB goes past
 `0xFFFF`, or if a SUB is over the loader or the program.
@@ -138,13 +138,17 @@ The limits, that the build checks:
 - **39 tracks** of 4608 bytes for the game. Each part takes whole tracks: a bank of 16384 bytes takes
   4. If the game needs more, the build stops and lists the tracks of each part.
 - **The SUBs and the loader.** The loader goes from `0x8000` to about `0x8600`, with its stack in the
-  64 bytes below it. It is bigger than the tape's one, and a SUB cannot load nor run there. A SUB is loaded in
+  96 bytes below it. It is bigger than the tape's one, and a SUB cannot load nor run there. A SUB is loaded in
   whole sectors of 512 bytes, so one below the loader has to leave room for its last
   sector too. (What is after its end is put back.)
 - **A free place for the start of the program.** The program starts where the loader is, so its first
   1280 bytes or so wait elsewhere until the end. The tool looks for the lowest free place from `0x5B00` up,
   clear of the SUBs, where they load and where they run, and of the program. If there is none, the build
   stops.
+
+A SUB has 94 bytes of stack. What it uses beyond that goes over what is below: another SUB, or the start of
+the program. With the tape it can have more, if the game has few SUBs (see "A SUB runs on that stack" in
+[SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md)).
 
 A SUB must not write where the start of the program waits, and it cannot count on BASIC's system
 variables: that memory is not BASIC's here.

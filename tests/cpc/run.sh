@@ -267,8 +267,8 @@ for dir in "$TESTS"/*/; do
     key="$GAME|$PLATFORM|${MAKEVARS-}|${TARGET-}"
     model=0
     [ "$PLATFORM" != cpc6128 ] || model=2
-    # the medium booted: the disc, or the tape (MEDIA=tape, #380); the game's
-    # BIN_TARGET must have it (#532)
+    # the medium booted: the disc, or the tape (MEDIA=tape, #380); the
+    # build makes both, whatever the game's BIN_TARGET is (#532)
     dsk="game-$PLATFORM.dsk" cdt="game-$PLATFORM.cdt"
     if [ "${MEDIA-}" = tape ]; then media=$cdt; else media=$dsk; fi
     built_ok=0
@@ -277,7 +277,7 @@ for dir in "$TESTS"/*/; do
         echo "the build of $GAME for $PLATFORM${MAKEVARS:+ with $MAKEVARS} reused: $built_dir" >"$out/build.log"
         built_ok=1
     elif ! rm -f "$dsk" "$cdt" main.map || ! env -u RAGE1_DEBUG -u MAKEFLAGS -u MFLAGS -u MAKELEVEL LANG=C \
-            make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" ${MAKEVARS-} >"$out/build.log" 2>&1; then
+            make -s RAGE1_DEBUG= "${TARGET:-build}" target_game="$GAME" PLATFORM="$PLATFORM" BIN_TARGETS="dsk cdt" ${MAKEVARS-} >"$out/build.log" 2>&1; then
         echo "CASE $id FAIL make build failed, see $out/build.log" >>"$cases"
     else
         [ ! -e "$dsk" ] || cp "$dsk" "$out/"
