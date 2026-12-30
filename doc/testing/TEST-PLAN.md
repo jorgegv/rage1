@@ -355,10 +355,10 @@ trees no longer share files. The same holds for the `.aks` conversions of
 | `make test` | tiers B (native targets) + T + U (primary targets, ZX and CPC) + I + C |
 | `make test-build [FULL=1]` | tier B on native targets; with `FULL=1` also B-21 (forced targets, with a JNEXT step) |
 | `make test-tools` | tier T (`prove -r tests/tools`) |
-| `make test-units [ONLY=prog,...] [FULL=1]` | tier U, primary targets, or the full matrix with `FULL=1` |
+| `make test-units [ONLY=prog,...] [FULL=1] [SHARD=i/n]` | tier U, primary targets, or the full matrix with `FULL=1`; `SHARD=i/n` (also in `test-cpc` and `test-soak`) runs only one build in n (the nightly shards, §9) |
 | `make test-cpc-units [ONLY=prog,...] [FULL=1]` | tier U on the CPC (§6a; needs z88dk-ticks) |
 | `make test-integration [ONLY=...]` | tier I |
-| `make test-cpc [ONLY=...] [CPC_TAPE=1] [CPC_PLATFORM=cpc464\|cpc6128] [CPC_MEDIA=disc\|tape]` | tier C (§7a; needs Caprice32 and Xvfb); `CPC_TAPE=1` also runs the tape (`MEDIA=tape`) scenarios; `CPC_PLATFORM` and `CPC_MEDIA` run only the scenarios of that platform, or only the disc or only the tape ones (the nightly shards, §9, #445) |
+| `make test-cpc [ONLY=...] [CPC_TAPE=1] [CPC_PLATFORM=cpc464\|cpc6128] [CPC_MEDIA=disc\|tape] [SHARD=i/n]` | tier C (§7a; needs Caprice32 and Xvfb); `CPC_TAPE=1` also runs the tape (`MEDIA=tape`) scenarios; `CPC_PLATFORM` and `CPC_MEDIA` run only the scenarios of that platform, or only the disc or only the tape ones (the nightly shards, §9, #445) |
 | `make test-perf` | tier P |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (the nightly job) |
 | `make test-update-refs ONLY=...` | regenerate reference files for the named tests (review before committing): an update rewrites the file the §3.2 lookup resolves, and a new reference is created shared (`<name>.<ext>`) unless the test's table row says per backend or per target (e.g. U-gfx-02); a reference shared by several targets or variants is written by the first variant@target in `VARIANTS` that runs the case, and a tier I parity reference by the SP1 game of the pair; a reference that would record a known defect (e.g. U-gfx-01's trace, whose first target is SP1, affected by D-19 until #234) is written by hand as the expected result; a tier T name (`tests/tools/<ID>.t` exists) is run as `UPDATE_REFS=1 perl tests/tools/<ID>.t`, which rewrites that test's goldens; an `I-*` name goes to the tier I runner, a `U-*` name to the tier U runner, a `UC-*` name to the CPC tier U runner and a `C-*` name to the tier C runner (any other name is an error); tier I references come from builds of the pinned container (§3.10, as built); a tier C tape scenario (`MEDIA=tape`, §7a) is a SKIP and its reference is not written unless `CPC_TAPE=1` is set (`make test-update-refs ONLY=C-... CPC_TAPE=1`); a local `make test-full` does not set `CPC_TAPE` either, so it skips the tape scenarios (only the nightly workflow's `cpc` job, its `tape` shard, runs `make test-cpc CPC_MEDIA=tape CPC_TAPE=1`, #437, #445) |
@@ -1516,7 +1516,7 @@ D-21). Fixture-driven, no emulator:
 | T-lib-05 | P1 | `buildcheck.pl` on hand-made build trees (`tests/tools/buildcheck.t`): each check passes on a consistent 48K/128K, SP1/JSP tree and fails on a doctored one (oversize binary, misplaced section, end above a fixed structure, dataset overlapping the heap, test code crossing 0xC000, unlisted warning, missing inputs; B-09 config and stack, B-10 loader slot, B-11 TAP blocks against the loader, B-17 banked definitions; a cpc-flat tree gets B-02, B-20, B-23 and B-24 only, and B-23 fails on a program not at `crt_org_code`, reaching into JSP's tables, a loaded image past `load_limit` (#457: a bss past it, up to JSP's tables, passes), a stack top above the program or less than 192 bytes above `0x0040` (#461), no `REGISTER_SP` or no `main.map`, #348, #369; a JSP tree missing `REGISTER_SP` and the tables fails B-20 and B-23, one missing a table fails B-23, #377; a tree without JSP fails B-20 and B-23, #405, it passed from #374 to #405; a cpc-banked tree, #426, also gets B-02, B-20, B-23 and B-24 only, and B-23 fails on a program not at `crt_org_code`, a symbol or a JSP table in the bank window, or no `main.map`, B-20 on its `code`, `databuf` or `jspdata` row elsewhere, no `databuf` row or the CPC 464 report; B-24, #483, on every tree: a function that calls a `deix`/`bcix` helper or reads `(ix+n)` with no frame setup fails, one set by `___sdcc_enter_ix` or `pop ix` passes, IY used before `ld iy` fails, no listing fails, `build/_tests/` is not read, `-i` reads another tree) |
 | T-lib-06 | P3 | the tier P reports on synthetic inputs (`tests/tools/T-lib-06.t`, task 44): `profile.pl` subtracts the base run per key (a ROM/RAM shared key), sends each key to the map of its bank (home, banked code, codeset), keeps ROM and unlabelled time apart, fails on a base run with more time than the run; `coverage.pl` reports covered and uncovered engine functions, ignores non-engine functions, tells bank 4 from bank 0 at the same address, drops the loader/SUB blocks (a function executed only there is uncovered, so marked), counts tier U and I runs only (perf/ and build/ runs ignored, a run without coverage counted apart) and fails with no run; `check.pl` (#265) FAILs a P-01 figure over the threshold on a build of the budgets' toolchain or of an unnamed one, reports it SKIP on a build of another toolchain, and fails on budgets without a `toolchain` line, and FAILs P-06 on any allocation in a game without a heap. Each check reacts to a mutated copy of its script |
 | T-bincmp-01 | P3 | `tools/binary-compare/binary-compare.sh`'s reference-build cache, `BC_REF_CACHE=<dir>` (#384; `tests/tools/T-bincmp-01.t`): the script runs in a temporary git tree with a fake `Makefile` and a stub `zcc` (its banner on stderr, as z88dk's, exit 1) that logs each `build-<game>` (reference or tree) and fails a game that has a `fail` file; the reference commit has `same`, `chg` (other data in the tree) and `bad` (fails at the reference). `-nocache`: without the variable every game is built twice; `-fill`: with an empty cache the stdout, `cmp-*.txt` and `out/ref/` equal the uncached run's, `<dir>/<toolchain>/<sha>/` then holds `same` and `chg` (the whole `out/ref/<game>/`) and neither `bad` nor a temporary directory; `-hit`: a second run with the same reference builds only `bad` at the reference, reports the two hits on stderr, and its stdout, `cmp-*.txt` and `out/ref/` equal the uncached run's; `-toolchain`: the `<toolchain>` level is a hash of the resolved path of `zcc` and its banner line: a changed banner at the same path misses (a new level), the same `zcc` through a symlink elsewhere hits, a copy at another path misses; `-platform` (#389): without game arguments the games declaring no PLATFORM or `PLATFORM zx48` are compared and `mode1` (`PLATFORM CPC464`, no cpc name pattern) is skipped, the rule of the Makefile's test-game lists (#375); `-race`: an entry stored by another run during this run's build (the fake make writes it) is kept, this run's temporary removed. Shown to fail on the script before #384 (`-fill`, `-hit`), with a failed build stored (`-fill`, `-hit`) with an entry overwritten instead of renamed (`-fill`, `-race`), without the toolchain level (`-fill`, `-hit`, `-toolchain`), keyed on the unresolved `zcc` path (`-toolchain`) and without the banner (`-fill`, `-hit`, `-toolchain`); `-platform` fails on the name-pattern selection before #389 |
-| T-ci-01 | P2 | the nightly tier C shards (#445; `tests/tools/T-ci-01.t`): `test-full.yaml`'s `cpc` job is a matrix with `fail-fast: false`, its make step is `make test-cpc ${{ matrix.vars }}` and its results artifact is named after `matrix.shard`; for each matrix entry, `tests/cpc/run.sh` with the entry's `vars` and `CPC_LIST=1` lists its scenarios, and every scenario of `tests/cpc/` (a directory with a `test.conf`) is in exactly one list, with no other name in any. A new scenario that no shard selects (a new platform, say) fails it |
+| T-ci-01 | P2 | the nightly tier C shards (#445; `tests/tools/T-ci-01.t`): `test-full.yaml`'s `cpc` job is a matrix with `fail-fast: false`, its make step is `make test-cpc ${{ matrix.vars }}` and its results artifact is named after `matrix.shard`; for each matrix entry, `tests/cpc/run.sh` with the entry's `vars` and `CPC_LIST=1` lists its scenarios, and every scenario of `tests/cpc/` (a directory with a `test.conf`) is in exactly one list, with no other name in any. A new scenario that no shard selects (a new platform, say) fails it. The `build` and `soak` jobs too: `fail-fast: false`, every tier that builds is in a shard of `build`, tier B with both `PART`s once, tier U with `FULL=1`, and all of `SHARD=1/n` to `n/n` once each in tier U and in the soak |
 | T-bincmp-02 | P3 | `tools/binary-compare/binary-compare.sh` compares the CPC outputs (#410, #428; `tests/tools/T-bincmp-02.t`): in a temporary git tree with a fake `Makefile` that copies each game's files to `build/`, every fake CPC game builds the files of a real CPC build by their real names: the cpc6128 (map S) boot file `GAME` and bank file `GAME.B4` (#408), the cpc464 disc files of a game with SUBs, `generated/cpcdisc/MAIN` and `generated/cpcdisc/SUB1.BIN` (uppercase `.BIN`: `compare.sh` matches `.bin` in any case), and a disc, a `.cpc` and a tape; in the tree one of them changes per game. `-same`: nothing changed, `IDENTICAL`; `-differs`: each of the seven changed alone reads `DIFFERS` with that file, its `cmp-<game>.txt` a `DIFF` line and the other six `SAME`; `-onlytree`: a `GAME.B5` only in the tree reads `DIFFERS` (`ONLY-TREE`); `-zx`: a ZX game's `main.bin` and TAP compared as before (a changed `.tap` `DIFFERS`, `.bin` `SAME`). Shown to fail on `compare.sh` before #410 (lowercase `.bin` and `.tap` only: `-differs`, `-onlytree`) and before #428 (no `GAME`, `MAIN`, `GAME.B<n>`: `-differs`, `-onlytree`) |
 
 Besides these, task 5 shows each standard guard firing once (a throwaway
@@ -4058,7 +4058,7 @@ copy them). The run, with no wait on game state:
 `tests/soak/run.sh`; `make test-full` runs it last, after `test-perf` and
 `test-coverage`, with `JNEXT_COVERAGE=0` (no coverage export). In the
 nightly CI its games build in the `build` job (`BUILD_ONLY=1`) and it runs
-in its own `soak` job (`NOBUILD=1`, 300-minute limit), in parallel with
+in its own `soak` job (`NOBUILD=1`, five shards, 120-minute limit each), in parallel with
 `emu` (§9 "`test-full` as built"). Files: `tests/soak/run.sh`, `soak.jds`,
 `gen-input.pl` and `test.conf` (`SEED=1`, `START=1`, `FRAMES=30000`,
 `XFAIL`). The runner sources `tests/lib/run-integration.sh` and reuses the
@@ -4413,17 +4413,26 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   the test with a `(uint8_t)` cast on `p / 8` (#145).
 - **`test-full` as built** (task 23, #146): `.github/workflows/test-full.yaml`,
   triggered by `schedule` (daily at 03:17 UTC) and `workflow_dispatch`,
-  `permissions: contents: read`, no `timeout-minutes` except on `soak`
-  (GitHub's 6 h job limit applies). It runs the tiers of `make test-full`
+  `permissions: contents: read`, no `timeout-minutes` except on `soak` and
+  `cpc` (GitHub's 6 h job limit applies). It runs the tiers of `make test-full`
   split into the two jobs of `test-emu`, plus a third for P-05, with the same container digest, JNEXT `.deb`, SD-card
-  cache key and SHA-256 pins:
-  - `build` (container): `BUILD_ONLY=1 FULL=1 make test-build`, `make
-    test-tools`, `BUILD_ONLY=1 FULL=1 make test-units` (full matrix) and
-    `BUILD_ONLY=1 make test-integration`, `BUILD_ONLY=1 make test-perf`
-    (task 42) and `BUILD_ONLY=1 make test-soak` (task 43, all its games
-    already built by then), each after the previous one even
-    if it failed (`success() || failure()`); uploads `tests/results/`
-    (tier B and T results included) as `test-full-builds` (kept 1 day).
+  cache key and SHA-256 pins. Since 2026-12-30 `build`, `soak` and `cpc` are
+  matrices of jobs (`fail-fast: false`): with one `build` and one `soak` job
+  the run took 7 to 9 h, 4 to 6 h of it some 150 builds in a row, and
+  3 h the soak, which waits for them. `SHARD=i/n` (`tl_shard` of
+  `tests/lib/testlib.sh`, for `test-units`, `test-soak` and `test-cpc`) runs
+  one build in n, so a new test goes to a shard by itself; T-ci-01 (tier T)
+  checks that no shard is missing:
+  - `build` (container), six shards: `native` (`PART=native make test-build`,
+    `make test-tools`), `variants` (`PART=variants BUILD_ONLY=1 FULL=1 make
+    test-build`), `units-1` to `units-3` (`BUILD_ONLY=1 FULL=1 SHARD=i/3
+    make test-units`, the full matrix) and `games` (`BUILD_ONLY=1` with
+    `test-integration`, `test-perf` (task 42) and `test-soak` (task 43),
+    which share the build cache, so one job builds their games), each tier
+    even if the one before failed; each uploads `tests/results/`
+    (tier B and T results included) as `test-full-builds-<shard>` (kept 1
+    day). `emu` downloads them all into one `tests/results/`, `soak` only
+    `games`.
   - `emu` (host, runs unless cancelled): card as in `test-emu`, the
     distribution's `libyaml-perl` (`jdspp.pl` reads `etc/rage1-config.yml`
     for 128K targets; YAML is the only non-core Perl module the host side
@@ -4434,20 +4443,21 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     the previous one failed; uploads `tests/results/` minus every `jnext/`
     as `test-full-results`.
   - `soak` (host, task 43, #166; runs unless cancelled, in parallel with
-    `emu`, `timeout-minutes: 300`): the same setup as `emu` except that it
+    `emu`, five shards, `timeout-minutes: 120` each): the same setup as `emu` except that it
     does not save the card to the cache (`emu` does; two saves of one key
-    would race), then `NOBUILD=1 make test-soak`; uploads
-    `tests/results/soak/` minus every `jnext/` as `test-full-soak-results`.
+    would race), then `NOBUILD=1 make test-soak SHARD=i/5`; uploads
+    `tests/results/soak/` minus every `jnext/` as `test-full-soak-results-<i>`.
     The 13 games took 3.3–3.5 h locally (§8 "As built (task 43)"), too long
     to add to `emu`.
   - `cpc` (container, #426; in parallel with the others, needs none,
     `timeout-minutes: 180` per job): tier C (§7a), all the cpc464 and
-    cpc6128 scenarios, the tape ones included (#437), in a matrix of three
+    cpc6128 scenarios, the tape ones included (#437), in a matrix of
     jobs since #445, one per shard, `fail-fast: false` (each shard runs
-    even if another fails; any failure fails the workflow): `cpc464-disc`
-    (`make test-cpc CPC_PLATFORM=cpc464 CPC_MEDIA=disc`), `cpc6128-disc`
-    (`CPC_PLATFORM=cpc6128 CPC_MEDIA=disc`) and `tape` (`CPC_MEDIA=tape
-    CPC_TAPE=1`); T-ci-01 (tier T) checks that the shards run every
+    even if another fails; any failure fails the workflow): `cpc464-disc-1`
+    and `-2` (`make test-cpc CPC_PLATFORM=cpc464 CPC_MEDIA=disc SHARD=i/2`),
+    `cpc6128-disc-1` to `-3` (`CPC_PLATFORM=cpc6128 CPC_MEDIA=disc
+    SHARD=i/3`) and `tape` (`CPC_MEDIA=tape CPC_TAPE=1`); until 2026-12-30
+    the two platforms had one job each. T-ci-01 (tier T) checks that the shards run every
     scenario once. All in the same pinned image (`:test`, with Caprice32 and Xvfb since #417;
     the job installs xdotool, which
     `tests/lib/cap32.sh` needs and the image lacks, and sets `CAP32DIR` to a

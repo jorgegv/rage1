@@ -3,20 +3,25 @@
 # cannot share an environment (the pinned container has no JNEXT package,
 # the ubuntu-24.04 host has no z88dk):
 #
-#   build: tier B with FULL=1 and tier T, then the full-matrix tier U builds,
-#          the tier I builds and the tier P builds, in the rage1-z88dk
+#   build: tier B with FULL=1, tier T, the full-matrix tier U builds, the
+#          tier I builds and the tier P builds, in the rage1-z88dk
 #          container pinned by digest (BUILD_ONLY=1: B-21's forced builds
-#          are built here but booted in emu, as tiers U, I and P are);
+#          are built here but booted in emu, as tiers U, I and P are); a
+#          matrix of jobs, as one alone took 4 to 6 h;
 #   emu:   B-21's boots, tier U (full matrix), tier I and tier P in JNEXT on
 #          the host (NOBUILD=1);
-#   soak:  P-05, the random-input soak (make test-soak, task 43, about 3.5 h),
-#          in JNEXT on the host (NOBUILD=1), in parallel with emu so that emu
-#          stays well inside GitHub's 6 h job limit; its game builds are in
+#   soak:  P-05, the random-input soak (make test-soak, task 43, about 3 h
+#          in one job), in JNEXT on the host (NOBUILD=1), in parallel with emu;
+#          a matrix of five jobs, three games each; its game builds are in
 #          build (BUILD_ONLY=1).
 #   cpc:   tier C (make test-cpc, #426), the CPC games in Caprice32, in the
 #          pinned container, on its own (it needs no JNEXT); a matrix of
-#          three jobs (#445), each a shard of the scenarios: cpc464 disc,
-#          cpc6128 disc and tape.
+#          jobs (#445), each a shard of the scenarios: cpc464 disc, cpc6128
+#          disc and tape, the first two shared out again.
+#
+# SHARD=i/n (tests/lib/testlib.sh, tl_shard) runs one build in n: a new test
+# goes to one of the shards by itself. tests/tools/T-ci-01.t (tier T) checks
+# that no shard is missing.
 #
 # Every tier runs even if another failed, and any failure fails the workflow.
 # Tier P (make test-perf) is P-01, P-02 and P-06 (task 42); its figures are in
@@ -25,8 +30,8 @@
 # the P-03 report is tests/results/perf/profile.txt, the P-04 report
 # (make test-coverage) tests/results/coverage/report.txt (task 44).
 #
-# No time limit beyond GitHub's 6 h default, except soak (300 min) and each
-# cpc job (180 min); results go to artifacts.
+# No time limit beyond GitHub's 6 h default, except each soak job (120 min)
+# and each cpc job (180 min); results go to artifacts.
 # The SD card (NextZXOS, copyrighted) is handled as in test-emu.yaml: SHA-256
 # checked, cached with actions/cache, NEVER committed or uploaded (the results
 # upload excludes every jnext/ run directory).
@@ -58,8 +63,33 @@ defaults:
 
 jobs:
   build:
-    name: Tier B + tier T, tier U + tier I + tier P builds
+    name: Builds (${{ matrix.shard }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The games of tiers I and P and of the soak share a build cache: one
+        # job builds them all. B-21's forced builds (in variants) that build
+        # are booted in emu.
+        include:
+          - shard: native
+            tiers: test-build test-tools
+            vars: PART=native
+          - shard: variants
+            tiers: test-build
+            vars: PART=variants BUILD_ONLY=1 FULL=1
+          - shard: units-1
+            tiers: test-units
+            vars: BUILD_ONLY=1 FULL=1 SHARD=1/3
+          - shard: units-2
+            tiers: test-units
+            vars: BUILD_ONLY=1 FULL=1 SHARD=2/3
+          - shard: units-3
+            tiers: test-units
+            vars: BUILD_ONLY=1 FULL=1 SHARD=3/3
+          - shard: games
+            tiers: test-integration test-perf test-soak
+            vars: BUILD_ONLY=1
     container:
       # zxjogv/rage1-z88dk (built from docker/), pinned: reference files depend on its z88dk
       image: zxjogv/rage1-z88dk:0.7.0-build@sha256:21d6398912f653ebd3851dad09d8717824b40dac4f8f2a73ee97d171db0c1f56
@@ -85,39 +115,19 @@ jobs:
       - name: Trust the checkout for git
         run: git config --global --add safe.directory '*'
 
-      # B-21's forced builds that build are booted in the emu job
-      - name: Tier B (BUILD_ONLY=1 FULL=1 make test-build)
-        run: BUILD_ONLY=1 FULL=1 make test-build
-
-      # every later step runs even if an earlier one failed, one at a time (shared build/)
-      - name: Tier T (make test-tools)
-        if: success() || failure()
-        run: make test-tools
-
-      - name: Tier U builds (BUILD_ONLY=1 FULL=1 make test-units)
-        if: success() || failure()
-        run: BUILD_ONLY=1 FULL=1 make test-units
-
-      - name: Tier I builds (BUILD_ONLY=1 make test-integration)
-        if: success() || failure()
-        run: BUILD_ONLY=1 make test-integration
-
-      # every game of games/, in tier I's build cache (games tier I built are reused)
-      - name: Tier P builds (BUILD_ONLY=1 make test-perf)
-        if: success() || failure()
-        run: BUILD_ONLY=1 make test-perf
-
-      # the soak's games, in the same cache (all built already by now)
-      - name: P-05 soak builds (BUILD_ONLY=1 make test-soak)
-        if: success() || failure()
-        run: BUILD_ONLY=1 make test-soak
+      # every tier runs even if an earlier one failed, one at a time (shared build/)
+      - name: ${{ matrix.vars }} make ${{ matrix.tiers }}
+        run: |
+          rc=0
+          for t in ${{ matrix.tiers }}; do ${{ matrix.vars }} make "$t" || rc=1; done
+          exit $rc
 
       # tiers B and T results ride along and end up in test-full-results too
       - name: Upload builds
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-full-builds
+          name: test-full-builds-${{ matrix.shard }}
           path: tests/results/
           if-no-files-found: error
           retention-days: 1
@@ -138,7 +148,8 @@ jobs:
       - name: Download builds
         uses: actions/download-artifact@v4
         with:
-          name: test-full-builds
+          pattern: test-full-builds-*
+          merge-multiple: true
           path: tests/results
 
       - name: Install JNEXT ${{ env.JNEXT_PKG_VERSION }}
@@ -228,13 +239,17 @@ jobs:
           if-no-files-found: warn
 
   soak:
-    name: P-05 soak in JNEXT
+    name: P-05 soak in JNEXT (${{ matrix.shard }} of 5)
     needs: build
     # also after a failed build: the soak then accounts it as CASE B-01 FAIL
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    # 13 games x 30 000 frames took 3.3-3.5 h on a desktop host (TEST-PLAN.md §8)
-    timeout-minutes: 300
+    # about 12 min a game here
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
     steps:
 
       - name: Checkout RAGE1 repo
@@ -245,7 +260,7 @@ jobs:
       - name: Download builds
         uses: actions/download-artifact@v4
         with:
-          name: test-full-builds
+          name: test-full-builds-games
           path: tests/results
 
       - name: Install JNEXT ${{ env.JNEXT_PKG_VERSION }}
@@ -286,16 +301,16 @@ jobs:
           echo "$JNEXT_SD_SHA256  $HOME/jnext-card/jnext-sdcard.img" | sha256sum -c -
 
       # no cache save here: emu saves the card (two jobs saving one key would race)
-      - name: P-05 soak (NOBUILD=1 make test-soak)
+      - name: P-05 soak (NOBUILD=1 make test-soak SHARD=${{ matrix.shard }}/5)
         run: |
           export JNEXT_SD_CARD="$HOME/jnext-card/jnext-sdcard.img"
-          NOBUILD=1 make test-soak
+          NOBUILD=1 make test-soak SHARD=${{ matrix.shard }}/5
 
       - name: Upload soak results (never the card)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-full-soak-results
+          name: test-full-soak-results-${{ matrix.shard }}
           path: |
             tests/results/soak/
             !tests/results/**/jnext/**
@@ -329,10 +344,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: cpc464-disc
-            vars: CPC_PLATFORM=cpc464 CPC_MEDIA=disc
-          - shard: cpc6128-disc
-            vars: CPC_PLATFORM=cpc6128 CPC_MEDIA=disc
+          - shard: cpc464-disc-1
+            vars: CPC_PLATFORM=cpc464 CPC_MEDIA=disc SHARD=1/2
+          - shard: cpc464-disc-2
+            vars: CPC_PLATFORM=cpc464 CPC_MEDIA=disc SHARD=2/2
+          - shard: cpc6128-disc-1
+            vars: CPC_PLATFORM=cpc6128 CPC_MEDIA=disc SHARD=1/3
+          - shard: cpc6128-disc-2
+            vars: CPC_PLATFORM=cpc6128 CPC_MEDIA=disc SHARD=2/3
+          - shard: cpc6128-disc-3
+            vars: CPC_PLATFORM=cpc6128 CPC_MEDIA=disc SHARD=3/3
           - shard: tape
             vars: CPC_MEDIA=tape CPC_TAPE=1
     container:

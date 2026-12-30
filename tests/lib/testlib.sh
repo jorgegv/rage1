@@ -35,6 +35,21 @@ tl_err() {
     echo "ERROR: $*" >&2
 }
 
+# tl_shard
+# With SHARD=<i>/<n> in the environment (i from 1), true for one call in n:
+# the runner calls it once per build and skips it if false, so n runs with
+# SHARD=1/n to n/n share out the builds (test-full.yaml). Without SHARD, true.
+TL_SHARD_K=0
+if [ -n "${SHARD:-}" ] && { ! [[ "$SHARD" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; }; then
+    tl_err "SHARD must be <i>/<n>, i from 1 to n: '$SHARD'"
+    exit 1
+fi
+tl_shard() {
+    [ -n "${SHARD:-}" ] || return 0
+    TL_SHARD_K=$((TL_SHARD_K + 1))
+    [ $(((TL_SHARD_K - 1) % ${SHARD#*/} + 1)) -eq "${SHARD%/*}" ]
+}
+
 # tl_conf_load <test.conf>
 # Sources a test.conf and validates it. Keys: VARIANTS, PRIMARY, CASES_<variant>,
 # XFAIL, FRAMES, MUTATES, POSTCHECK, AUDIO_LOG, JNEXT_ARGS (tier U); CASES, GAME,

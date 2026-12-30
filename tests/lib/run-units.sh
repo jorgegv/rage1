@@ -36,6 +36,7 @@
 # Environment:
 #   ONLY=prog,...     only these programs (with UPDATE_REFS=1: case IDs)
 #   FULL=1            the full matrix (every pair of VARIANTS)
+#   SHARD=i/n         only one pair in n (testlib.sh, tl_shard)
 #   UPDATE_REFS=1     reference update (make test-update-refs ONLY=<id>,...):
 #                     runs every pair of VARIANTS that lists one of the named
 #                     cases (U-x-nn or U-x-nn.scr) and, before scrcmp.pl,
@@ -320,6 +321,7 @@ for prog in "${programs[@]}"; do
     [ "$UPDATE_REFS" = 1 ] && pairs_full=1
     while read -r v t; do
         if [ "$UPDATE_REFS" = 1 ] && ! tu_lists_update_case "$v" "$t"; then continue; fi
+        tl_shard || continue
         tu_run "$prog" "$v" "$t" </dev/null
     done < <(tl_conf_pairs "$pairs_full")
 done
