@@ -35,7 +35,9 @@
 # At each step boundary only the keys that change are released or pressed
 # (a press and a release of the same key in one rule would land on the same
 # frame edge and the guest would never see it); after frame F+N every key is
-# released.
+# released. Before a menu key every key is up for 4 frames (or for the step
+# before, if that one had no keys): a menu may wait for that
+# (input_wait_nokey()) before it reads a key.
 
 use strict;
 use warnings;
@@ -77,7 +79,18 @@ while ( $f < $end ) {
     my $hold = ( rnd( 4 ) == 0 ) ? 25 + rnd( 76 ) : 1 + rnd( 24 );
     # a menu key is pressed alone: the menus read it with
     # input_capture_scancode(), which returns the first row with a key down
-    if ( $menu ne '' ) { $dir = ''; $fire = 0; }
+    if ( $menu ne '' ) {
+        $dir = ''; $fire = 0;
+        if ( %held ) {
+            my @up = map { "release \"$_\"" } sort keys %held;
+            push @up, "joystick 1 0x00" if $joy;
+            push @lines, "on frame $f when soak_input == 1 do " . join( ' ', @up ) . " end";
+            %held = ();
+            $joy = 0;
+            $f += 4;
+            last if $f >= $end;
+        }
+    }
 
     my %want;
     my $bits = 0;

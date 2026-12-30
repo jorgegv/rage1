@@ -24,6 +24,7 @@
 #
 # Environment:
 #   ONLY=game,...  run only these games
+#   SHARD=i/n      only one game in n (testlib.sh, tl_shard)
 #   SOAK_SEED=N    use this seed instead of test.conf's SEED
 #   SOAK_FRAMES=N  use this many frames instead of test.conf's FRAMES
 #   BUILD_ONLY=1, NOBUILD=1, JNEXT, JNEXT_SD_CARD, JNEXT_SD_SHA256: as in
@@ -157,7 +158,10 @@ else
 fi
 
 t_all=$(date +%s)
+n_games=0
 for g in "${games[@]}"; do
+    tl_shard || continue
+    n_games=$((n_games + 1))
     soak_run "$g"
 done
 
@@ -169,6 +173,6 @@ if [ "$BUILD_ONLY" = 1 ]; then
     exit $rc
 fi
 
-echo "TIME    total $(($(date +%s) - t_all)) s (seed $SEED, frames $START..$end, ${#games[@]} games)"
+echo "TIME    total $(($(date +%s) - t_all)) s (seed $SEED, frames $START..$end, $n_games games)"
 tl_summary || rc=1
 exit $rc

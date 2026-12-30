@@ -109,13 +109,14 @@
 #                  cdt Makefile rules)
 #   CPC_PLATFORM=cpc464|cpc6128  run only the scenarios of this PLATFORM
 #   CPC_MEDIA=disc|tape          run only the disc (no MEDIA) or only the
-#                  tape (MEDIA=tape) scenarios; the nightly tier C jobs
-#                  (test-full.yaml, #445) are one shard each: CPC_PLATFORM=
-#                  cpc464 CPC_MEDIA=disc, CPC_PLATFORM=cpc6128 CPC_MEDIA=disc
-#                  and CPC_MEDIA=tape CPC_TAPE=1 (tests/tools/T-ci-01.t
-#                  checks that they run every scenario once)
+#                  tape (MEDIA=tape) scenarios
+#   SHARD=i/n      only one build in n of the selected ones, with all its
+#                  scenarios (testlib.sh, tl_shard). The nightly tier C jobs
+#                  (test-full.yaml, #445) use CPC_PLATFORM, CPC_MEDIA and
+#                  SHARD (tests/tools/T-ci-01.t checks that they run every
+#                  scenario once)
 #   CPC_LIST=1     only print the ID of each scenario that would run (after
-#                  ONLY, CPC_PLATFORM, CPC_MEDIA and CPC_TAPE), one a line:
+#                  ONLY, CPC_PLATFORM, CPC_MEDIA, CPC_TAPE and SHARD), one a line:
 #                  no build, no Caprice32
 #   UPDATE_REFS=1  copy each run's screen state and screenshot into ref/,
 #                  replacing the old ones, when the run got that far
@@ -205,6 +206,8 @@ rc=0
 n=0
 built=""
 built_dir=""
+shard_key=""
+in_shard=1
 # what tests/lib/cap32.sh needs, checked before any build: a host without
 # Caprice32 or Xvfb fails now, not after a CPC build
 CAP32DIR="${CAP32DIR:-$HOME/src/cpc/caprice32}"
@@ -233,6 +236,12 @@ for dir in "$TESTS"/*/; do
     if [ "$conf_ok" = 1 ]; then
         [ -z "$CPC_PLATFORM" ] || [ "$PLATFORM" = "$CPC_PLATFORM" ] || continue
         if [ "${MEDIA-}" = tape ]; then [ "$CPC_MEDIA" != disc ] || continue; else [ "$CPC_MEDIA" != tape ] || continue; fi
+        # SHARD shares out the builds: scenarios that reuse one stay together
+        if [ "$GAME|$PLATFORM|${MAKEVARS-}|${TARGET-}" != "$shard_key" ]; then
+            shard_key="$GAME|$PLATFORM|${MAKEVARS-}|${TARGET-}"
+            if tl_shard; then in_shard=1; else in_shard=0; fi
+        fi
+        [ "$in_shard" = 1 ] || continue
     fi
     if [ "$CPC_LIST" = 1 ]; then
         if [ "$conf_ok" = 0 ] || [ "${MEDIA-}" != tape ] || [ "$CPC_TAPE" = 1 ]; then echo "$id"; n=$((n + 1)); fi
