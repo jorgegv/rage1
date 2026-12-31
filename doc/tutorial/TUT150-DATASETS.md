@@ -201,7 +201,7 @@ dataset, *uncompressed*, must fit in the buffer: if one does not, the build
 stops with
 
 ```
-** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes: <n> bytes too many: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/design/SCREEN-STORE.md)
+** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes: <n> bytes too many: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/manual/16-MEMORY.md)
 ```
 
 `SCREEN_STORE` is the way the screens are stored.  Our game uses the default,

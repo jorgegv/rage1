@@ -374,7 +374,8 @@ defaults:
 | `SOUND`, `CPC_SOUND_MAP`, `CPC_COLOR_MAP` | Replaces only the events, or the colours, that the patch names |
 | `TRACKER` | Replaces only the arguments that the patch gives. `TYPE` must always be there |
 | `GAME_FUNCTION` | Replaces the function of that `TYPE`. If the old one is in a codeset (`CODESET=`), it must still exist in your code. `TYPE=CUSTOM` is added |
-| `TRACKER_SONG`, `CRUMB_TYPE`, `SINGLE_USE_BLOB` | Added. The name must be new: one that is already there is an error |
+| `TRACKER_SONG`, `CRUMB_TYPE` | Added. The name must be new: one that is already there is an error |
+| `SINGLE_USE_BLOB` | Not in a patch: the build only sees the ones that are in `game_config/Game.gdata` |
 | `BINARY_DATA` | Added |
 
 `games/tutorial` has this one for the ZX Spectrum 128K, which adds the music:
