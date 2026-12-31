@@ -410,22 +410,18 @@ void count_game( void ) {
 | `CODESET=<n>` | está en el codeset `n`. `zx128`: solo 0. `cpc6128`: 0, 1 o 2 |
 
 Admiten `CODESET` las directivas `GAME_FUNCTION`, `CRUMB_TYPE` con una función de acción, y
-`BINARY_DATA`. Usa los números en orden, desde 0, sin huecos. Todos los tipos de funciones están en
-[Tu propio código](12-GAME-FUNCTIONS.md).
+`BINARY_DATA`. Usa los números en orden, desde 0, sin huecos: si hay uno, el build se para. Todos los
+tipos de funciones están en [Tu propio código](12-GAME-FUNCTIONS.md).
 
 Para llamar tú mismo a una desde el programa, declárala con `TYPE=CUSTOM`. El build crea una macro
-con su nombre en mayúsculas, y el fichero que la usa necesita estos dos `#include` y la declaración
-de la función:
+con su nombre en mayúsculas, y el fichero que la usa necesita este `#include`:
 
 ```
 GAME_FUNCTION	TYPE=CUSTOM NAME=add_score CODESET=0
 ```
 
 ```c
-#include "rage1/codeset.h"
 #include "game_data.h"
-
-void add_score( void );
 
 void bonus( void ) {
     CALL_CODESET_FUNCTION_ADD_SCORE();
@@ -539,7 +535,7 @@ void show_picture( void ) {
 ```
 
 Declárala con `GAME_FUNCTION TYPE=CUSTOM NAME=show_picture CODESET=0`, y en tu menú escribe
-`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, con las líneas `#include` y la declaración como en
+`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, con la línea `#include` como en
 [el ejemplo de arriba](#codesets). La librería de sprites no sabe que la pantalla ha cambiado:
 bórrala con `gfx_clear_rect()` antes de volver a dibujar con RAGE1.
 
@@ -899,7 +895,7 @@ escribirlo para que ocupe menos al compilarlo.
 | Un BTile que dibuja tu código sale como basura en algunas pantallas | solo está en el dataset de sus pantallas | escribe `DATASET home` en ese BTile, en minúsculas: ahí `HOME` no da error y no hace nada |
 | `invalid CODESET '1', it must be 'home' or in range 0..0` | el ZX 128 solo tiene el codeset 0 | usa `CODESET=0` |
 | `undefined symbol: _name`, solo para las máquinas de 128K | una función de un codeset usa algo del programa | pásalo en `custom_data`, o deja la función en el programa |
-| `error 101: too many parameters` en un `CALL_CODESET_FUNCTION_...()` | el fichero no incluye `rage1/codeset.h` | inclúyelo |
+| `CODESET: codeset 2 is used but codeset 1 is not...` | los números de los codesets tienen un hueco | úsalos en orden, desde 0 |
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | un codeset usa la librería de sprites | dibuja desde el programa |
 | `BINARY_DATA` toma el fichero entero, o los bytes que no son | solo hay uno de `OFFSET` y `SIZE`, o un número con `0x` | escribe los dos, en decimal |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` más `SIZE` pasa del final del fichero | corrígelos |

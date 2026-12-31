@@ -394,13 +394,12 @@ compruébalo antes (`FLOW_VAR_LESS_THAN VAR_ID=0 VALUE=255`).
 
 | Acción | Qué hace |
 |---|---|
-| `CALL_CUSTOM_FUNCTION NAME=<function> PARAM=<n>` | Ejecuta una función C tuya, y le da el número `n` (de 0 a 255) |
+| `CALL_CUSTOM_FUNCTION NAME=<function> [PARAM=<n>]` | Ejecuta una función C tuya, y le da el número `n` (de 0 a 255; 0 si no lo pones) |
 
 ```
 	DO	CALL_CUSTOM_FUNCTION NAME=show_message PARAM=2
 ```
 
-Escribe siempre `PARAM`, también cuando la función no lo necesita (`PARAM=0`): sin él el build se para.
 Los detalles están en [Tu propio código](12-GAME-FUNCTIONS.md).
 
 ### Los colores del CPC
@@ -692,7 +691,7 @@ BEGIN_RULE
 	SCREEN	Garden
 	WHEN	GAME_LOOP
 	CHECK	GAME_TIME_MORE_THAN 300
-	DO	CALL_CUSTOM_FUNCTION NAME=time_is_over PARAM=0
+	DO	CALL_CUSTOM_FUNCTION NAME=time_is_over
 END_RULE
 ```
 

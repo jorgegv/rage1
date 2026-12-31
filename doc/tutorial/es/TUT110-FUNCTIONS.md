@@ -322,9 +322,9 @@ void show_message( uint8_t param );
 
 Así que nuestras funciones tienen que tener exactamente estas formas:
 `uint8_t name( uint8_t param )` para una condición, y
-`void name( uint8_t param )` para una acción (una acción a la que las
-reglas llaman sin `PARAM` se declara `void name( void )`).  Dos cosas más
-que hay que tener en cuenta:
+`void name( uint8_t param )` para una acción, también cuando la regla no
+lleva `PARAM` (entonces `param` es 0).  Dos cosas más que hay que tener en
+cuenta:
 
 - Tienen que estar en el propio `game_src`, no en un directorio
   `codeset_N`: las reglas las llaman a través de una tabla que siempre está
