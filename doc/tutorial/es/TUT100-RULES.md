@@ -192,8 +192,8 @@ otra enseguida, porque nuestro juego todavía no tiene una pantalla de
 
 ## Otros tipos de reglas
 
-Además de las reglas de una pantalla, hay un tipo más: las reglas de la
-pantalla especial `__EVENTS__`, que no pertenecen a ninguna pantalla y se
+Además de las reglas de una pantalla, hay un tipo más: las reglas con
+`WHEN GAME_EVENT`, que no pertenecen a ninguna pantalla y se
 comprueban cuando pasa algo en el juego (se elimina un enemigo, se recoge
 un objeto, el héroe muere...).  Las usaremos en el [capítulo
 11](TUT110-FUNCTIONS.md), para un mensaje que puede llegar en cualquier

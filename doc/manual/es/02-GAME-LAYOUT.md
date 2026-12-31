@@ -219,8 +219,8 @@ Una vuelta del bucle es un paso de todo lo que ocurre en el juego. El orden es s
    daño. Si el jugador dispara, añade una bala.
 8. Busca colisiones: el héroe con los enemigos, las balas con los enemigos.
 9. Ejecuta las reglas de los *eventos* de esta vuelta: se ha dado a un enemigo, el héroe ha muerto, se
-   ha cogido un objeto... Son las reglas de la pantalla especial `__EVENTS__`, que funcionan en todas
-   las pantallas.
+   ha cogido un objeto... Son las reglas con `WHEN GAME_EVENT`, que funcionan en todas las
+   pantallas.
 10. Llama a tu función `USER_GAME_LOOP`, si la hay.
 11. Vuelve a dibujar lo que ha cambiado, toca los efectos de sonido que están esperando, y anima los
     BTiles que tienen frames.

@@ -5,7 +5,7 @@
 #   -args     each directive, CHECK and DO that takes arguments: a line with an
 #             unknown argument and none of the needed ones is an error that names
 #             them, the directive, the file and the line
-#   -value    each CHECK and DO that takes one value: without it, an error; and
+#   -value    each CHECK and DO that takes one value, and WHEN GAME_EVENT: without it, an error; and
 #             each one that takes nothing: with a value, an error
 #   -all      every directive of the table has its case above
 #   -unused   the arguments that datagen accepted and did not use, and those of
@@ -48,6 +48,10 @@ sub with_line {
         write_file( $t, $RULE, "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\t$line\n" . ( $block eq 'CHECK' ? "\tDO END_OF_GAME\n" : '' ) . "END_RULE\n" );
         return ( run_datagen( $t ), "$RULE, line 4" );
     }
+    if ( $block eq 'WHEN' ) {
+        write_file( $t, $RULE, "BEGIN_RULE\n\t$line\n\tDO END_OF_GAME\nEND_RULE\n" );
+        return ( run_datagen( $t ), "$RULE, line 2" );
+    }
     my ( $file, $before, $n ) = @{ $FILE{ $block } };
     add_lines( $t, $file, $before, $line );
     return ( run_datagen( $t ), "$file, line $n" );
@@ -59,7 +63,7 @@ sub fails {
     my ( $r, $where ) = with_line( $directive, $line );
     isnt( $r->{status}, 0, "$name: '$line' fails" );
     my ( $block, $what ) = split( / /, $directive );
-    my $start = ( $block =~ /^(CHECK|DO)$/ ? "RULE: build/game_data/$where: $directive: " : "$what: build/game_data/$where: " );
+    my $start = ( $block =~ /^(CHECK|DO|WHEN)$/ ? "RULE: build/game_data/$where: $directive: " : "$what: build/game_data/$where: " );
     like( $r->{err}, qr/^\Q$start$text\E/m, "$name: '$line': the message" );
 }
 
@@ -126,6 +130,7 @@ my @VALUE = (
     ( map { ( "CHECK ${_}_FLAG_IS_SET", "CHECK ${_}_FLAG_IS_RESET" ) } qw( GAME LOOP USER SCREEN ) ),
     ( map { ( "CHECK ${_}_EQUAL", "CHECK ${_}_MORE_THAN", "CHECK ${_}_LESS_THAN" ) } qw( LIVES ENEMIES_ALIVE ENEMIES_KILLED GAME_TIME ) ),
     ( map { "CHECK $_" } qw( ITEM_IS_OWNED ITEM_IS_NOT_OWNED HERO_OVER_HOTZONE GAME_EVENT_HAPPENED ) ),
+    'WHEN GAME_EVENT',
     ( map { ( "DO ENABLE_$_", "DO DISABLE_$_" ) } qw( HOTZONE BTILE ENEMY ) ),
     ( map { "DO $_" } qw( SET_USER_FLAG RESET_USER_FLAG INC_LIVES PLAY_SOUND ADD_TO_INVENTORY REMOVE_FROM_INVENTORY TRACKER_SELECT_SONG TRACKER_PLAY_FX ) ),
 );

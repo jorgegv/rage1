@@ -139,9 +139,14 @@ sub check_names {
     my $game = $ctx->{game_config};
     my @valid = @{ $ENGINE_NAMES{ $kind } // [] };
     my %also;		# valid too, but not in the message
+    my $note = '';
     if ( $kind eq 'item' ) {
-        @valid = map { 'INVENTORY_ITEM_' . uc( $_->{'name'} ) } @{ $ctx->{all_items} };
-        push @valid, 'INVENTORY_ALL_ITEMS_MASK' if @valid;
+        my @names = map { $_->{'name'} } @{ $ctx->{all_items} };
+        # a name with a hyphen is accepted, but it is not a name in C
+        @valid = map { 'INVENTORY_ITEM_' . uc( $_ ) } grep { !/\W/a } @names;
+        push @valid, 'INVENTORY_ALL_ITEMS_MASK' if @names;
+        my $bad = join( ', ', map { "'$_'" } grep { /\W/a } @names );
+        $note = ". To be used here, the name of an item can't have a hyphen, only letters, digits and '_': change $bad" if $bad ne '';
         my $bullet = ( $ctx->{hero} // {} )->{'bullet'} // {};
         $also{'WEAPON_ITEM'} = 1 if defined( $bullet->{'weapon_item'} );
         # the number of an item is not its flag, but (1<<..._NUM) is
@@ -162,7 +167,7 @@ sub check_names {
     $also{ $_ } = 1 foreach @valid;
     my $errors = 0;
     foreach my $name ( grep { /^[A-Za-z_]/ and not exists( $also{ $_ } ) } $value =~ /\w+/g ) {
-        warn "$where: unknown $kind '$name': " . ( @valid ? 'use ' . join( ', ', @valid ) . ' or a number' : "the game has no ${kind}s" ) . "\n";
+        warn "$where: unknown $kind '$name': " . ( @valid ? 'use ' . join( ', ', @valid ) . ' or a number' : "the game has no ${kind}s" ) . "$note\n";
         $errors++;
     }
     return $errors;
@@ -177,13 +182,14 @@ sub check_rule_names {
 }
 
 # the number, in the lists of its screen, of the HOTZONE, BTILE or ENEMY that a
-# rule names.  A rule of the events is run in all the screens, so it can't name
-# one; and with two of the same name the rule would reach the last one only (#536)
+# rule names.  A rule with WHEN GAME_EVENT is run in all the screens, so it can't
+# name one; and with two of the same name the rule would reach the last one only
+# (#536)
 sub element_index {
     my ( $ctx, $screen_name, $what, $name, $where ) = @_;
-    die "$where can't be in a rule of the events, which runs in all the screens: a $what belongs to one screen. " .
+    die "$where can't be in a rule with WHEN GAME_EVENT, which runs in all the screens: a $what belongs to one screen. " .
         "Set a user flag here (DO SET_USER_FLAG), and look at it with CHECK USER_FLAG_IS_SET in a rule of the screen\n"
-        if $screen_name eq '__EVENTS__';
+        if not defined( $screen_name );
     my $screen = $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $screen_name } ];
     my $index = $screen->{"${what}_name_to_index"}{ $name };
     defined( $index ) or
@@ -193,6 +199,13 @@ sub element_index {
     ( @same == 1 ) or
         die "$where: screen '$screen_name' has " . scalar( @same ) . " $list with the name '$name', and the rule would reach only the last one: give them different names\n";
     return $index;
+}
+
+# the value of a CHECK GAME_EVENT_HAPPENED as WHEN GAME_EVENT would have it, for
+# the messages: E_A|E_B is E_A E_B.  undef for other expressions
+sub when_events {
+    my $value = shift;
+    return ( $value =~ /^[\w\s|()]+$/ ? join( ' ', $value =~ /\w+/g ) : undef );
 }
 
 sub find_existing_rule_index {
@@ -209,21 +222,30 @@ sub validate_and_compile_rule {
     my $rule = shift;
 
     # validate rule
-    defined( $rule->{'screen'} ) or
-        die "Rule has no SCREEN\n";
     my $screen = $rule->{'screen'};
-    if ( $screen ne '__EVENTS__' ) {
-        exists( $ctx->{screen_name_to_index}{ $screen } ) or
-            die "Screen '$screen' is not defined\n";
-    }
-
-    # WHEN clause is optional when the rule is assigned to __EVENTS__
-    if ( $rule->{'screen'} ne '__EVENTS__' ) {
+    my $screen_where = delete( $rule->{'screen_where'} );
+    my ( $events, $events_where ) = @{ delete( $rule->{'events'} ) // [] };
+    if ( defined( $events ) ) {
+        # WHEN GAME_EVENT: the rule works in all the screens (#543)
+        defined( $screen ) and
+            die "RULE: $screen_where: a rule with WHEN GAME_EVENT works in the whole game and can't have a SCREEN: take out the line SCREEN $screen. " .
+                "If it is for that screen only, set a user flag here (DO SET_USER_FLAG), and look at it with CHECK USER_FLAG_IS_SET in a rule of the screen\n";
+    } else {
+        defined( $screen ) or
+            die "Rule has no SCREEN\n";
+        if ( not exists( $ctx->{screen_name_to_index}{ $screen } ) ) {
+            die "Screen '$screen' is not defined\n" if $screen ne '__EVENTS__';
+            # how the rules of the events were written before #543
+            my ( $value ) = map { $_->[1] } grep { $_->[0] eq 'GAME_EVENT_HAPPENED' } map { [ split( ' ', $_, 2 ) ] } @{ $rule->{'check'} // [] };
+            my $names = when_events( $value // '' );
+            die "RULE: $screen_where: there is no SCREEN __EVENTS__: write WHEN GAME_EVENT " .
+                ( defined( $names ) ? "$names in place of this line and of CHECK GAME_EVENT_HAPPENED $value\n" : "ANY in place of this line\n" );
+        }
         defined( $rule->{'when'} ) or
             die "Rule has no WHEN clause\n";
         my $when = $rule->{'when'};
         grep { $when eq $_ } @{ $ctx->{syntax}->{'valid_whens'} } or
-            die "WHEN must be one of ".join( ", ", map { uc } @{ $ctx->{syntax}->{'valid_whens'} } )."\n";
+            die "WHEN must be one of ".join( ", ", map { uc } @{ $ctx->{syntax}->{'valid_whens'} } ).", GAME_EVENT <event>\n";
     }
 
     # we explictly allow rules with no checks, which are run always
@@ -291,6 +313,12 @@ sub validate_and_compile_rule {
 
         # regenerate the check with filtered data
         $chk = sprintf( "%s\t%s", $check, $check_data );
+    }
+
+    # the events of WHEN GAME_EVENT are the first check, none for ANY (#543)
+    if ( length( $events // '' ) ) {
+        push @{ $ctx->{rule_names} }, [ 'event', $events, "RULE: $events_where: WHEN GAME_EVENT" ];
+        unshift @{ $rule->{'check'} }, "GAME_EVENT_HAPPENED\t$events";
     }
 
     # action filtering
@@ -448,13 +476,13 @@ sub check_flow_rule_name_is_known {
 # earlier rule, and then the check sees them
 sub check_flow_rule_events_are_seen {
     my ( $ctx, $screen, $checks, $file ) = @_;
-    return if $screen eq '__EVENTS__';
+    return if not defined( $screen );	# WHEN GAME_EVENT
     foreach my $chk ( @$checks ) {
         my ( $event, $line ) = @$chk;
         next if grep { ( /^0x/i ? hex( $_ ) : $_ ) & 0xC0 } $event =~ /\b(0x[0-9a-f]+|\d+)\b/gi;
         warn "RULE: $file, line $line: GAME_EVENT_HAPPENED $event is never true in a rule of a screen ('$screen'): " .
-            "write SCREEN __EVENTS__ in its place, or, for this screen only, set a user flag in an __EVENTS__ rule " .
-            "and look at it here with CHECK USER_FLAG_IS_SET\n";
+            "write WHEN GAME_EVENT " . ( when_events( $event ) // '<event>' ) . " in place of the SCREEN, the WHEN and this CHECK, or, for this screen only, " .
+            "set a user flag in a rule with WHEN GAME_EVENT and look at it here with CHECK USER_FLAG_IS_SET\n";
         $ctx->{input_errors}++;
     }
 }

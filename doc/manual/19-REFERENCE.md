@@ -253,8 +253,8 @@ See [Rules](11-RULES.md).
 
 | Directive | Value | What it does |
 |---|---|---|
-| `SCREEN` | **name**, or **`__EVENTS__`** | The screen of the rule. `__EVENTS__`: the rule is for the events of the whole game |
-| `WHEN` | **`ENTER_SCREEN`**, **`EXIT_SCREEN`** or **`GAME_LOOP`** | When to check it. Not used with `__EVENTS__` |
+| `SCREEN` | **name** | The screen of the rule. All need it, except those with `WHEN GAME_EVENT`, which can't have it |
+| `WHEN` | **`ENTER_SCREEN`**, **`EXIT_SCREEN`**, **`GAME_LOOP`**, or **`GAME_EVENT`** and one or more [events](#flags-and-events), or `ANY` | When to check it. `GAME_EVENT`: when one of those events happens, or any of them, in the whole game |
 | `CHECK` | a check | A condition. All the checks of a rule must be true. With none, the rule always runs |
 | `DO` | an action | What to do. At least one; they run in order |
 
@@ -273,7 +273,7 @@ See [Rules](11-RULES.md).
 | `ENEMIES_KILLED_EQUAL`, `ENEMIES_KILLED_MORE_THAN`, `ENEMIES_KILLED_LESS_THAN` | number | The same, for the enemies killed |
 | `FLOW_VAR_EQUAL`, `FLOW_VAR_MORE_THAN`, `FLOW_VAR_LESS_THAN` | **`VAR_ID`** **`VALUE`** | The variable `VAR_ID` is equal to `VALUE`, more, or less |
 | `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN`, `GAME_TIME_LESS_THAN` | seconds | That time has passed in this game, more, or less |
-| `GAME_EVENT_HAPPENED` | event | The [event](#flags-and-events) has happened. Only for `SCREEN __EVENTS__`: in the rules of a screen it is an error |
+| `GAME_EVENT_HAPPENED` | event | The [event](#flags-and-events) has happened. Only for rules with `WHEN GAME_EVENT`: in the rules of a screen it is an error |
 | `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | The function of yours returns something other than 0 |
 
 ### Actions (DO)

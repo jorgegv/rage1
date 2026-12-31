@@ -1314,13 +1314,17 @@ sub read_input_data {
 
             } elsif ( $state eq 'RULE' ) {
                 if ( $line =~ /^SCREEN\s+(\w+)$/ ) {
-                    # if screen is __EVENTS__ then this rule goes into the game events rule table
                     $cur_rule->{'screen'} = $1;
+                    $cur_rule->{'screen_where'} = $where;
                     next;
                 }
-                if ( $line =~ /^WHEN\s+(\w+)$/ ) {
-                    # the WHEN clause is ignored if screen is __EVENTS__
-                    $cur_rule->{'when'} = lc( $1 );
+                if ( $line =~ /^WHEN\s+(\w+)$/ or $line =~ /^WHEN\s+((?i)GAME_EVENT)\s+(.*)$/ ) {
+                    my ( $when, $events ) = ( lc( $1 ), $2 );
+                    die "RULE: $where: a rule with WHEN GAME_EVENT can't have another WHEN: write all its events in one, separated by blanks\n"
+                        if defined( $cur_rule->{'when'} ) and grep { $_ eq 'game_event' } $when, $cur_rule->{'when'};
+                    $cur_rule->{'when'} = $when;
+                    # this rule goes into the game events rule table (#543)
+                    $cur_rule->{'events'} = [ parse_arguments( 'WHEN GAME_EVENT', $events // '', $where ), $where ] if $when eq 'game_event';
                     next;
                 }
                 if ( $line =~ /^CHECK\s+(.+)$/ ) {
@@ -1361,7 +1365,7 @@ sub read_input_data {
                     }
 
                     # add the rule index to the proper screen rule table, or the events rule table
-                    if ( $screen eq '__EVENTS__' ) {
+                    if ( $when eq 'game_event' ) {
                         push @{ $ctx->{game_events_rule_table} }, $index;
                     } else {
                         push @{ $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $screen } ]{'rules'}{ $when } }, $index;

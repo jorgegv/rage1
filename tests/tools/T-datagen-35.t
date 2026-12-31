@@ -112,9 +112,9 @@ my @SCREENS = (
 );
 my @STAY = ( [ qw( Door W2 D1 W5 H1 Named ) ], [ qw( Gate Fire ) ], [ qw( Door Gate ) ] );
 
-sub rule {
+sub rule {	# without a screen, one of the events
     my ( $screen, @lines ) = @_;
-    return "BEGIN_RULE\n\tSCREEN\t$screen\n" . ( $screen eq '__EVENTS__' ? '' : "\tWHEN\tenter_screen\n" )
+    return "BEGIN_RULE\n" . ( defined( $screen ) ? "\tSCREEN\t$screen\n\tWHEN\tenter_screen\n" : "\tWHEN\tGAME_EVENT ANY\n" )
         . join( '', map { "\t$_\n" } @lines ) . "END_RULE\n";
 }
 # number 1 is Door in Main and Gate in S1 and S2, so the second rule is one for
@@ -397,8 +397,8 @@ sub error_is {
     error_is( '-big', qr/Screen 'Main': the grid of its cell map has 257 different cells, and the most is 256/, %o,
         screens => [ [ @full, 'OBSTACLE NAME=D BTILE=Dot ROW=15 COL=1' ] ] );
 }
-error_is( '-events', qr/^RULE: .*: DO DISABLE_BTILE can't be in a rule of the events/m,
-    rules => rule( '__EVENTS__', 'CHECK USER_FLAG_IS_SET 1', 'DO DISABLE_BTILE Door' ) );
+error_is( '-events', qr/^RULE: .*: DO DISABLE_BTILE can't be in a rule with WHEN GAME_EVENT/m,
+    rules => rule( undef, 'CHECK USER_FLAG_IS_SET 1', 'DO DISABLE_BTILE Door' ) );
 {
     my $t = game( store => [ 'CELLMAP' ], config => 'PLATFORM	zx128' );
     edit_file( $t, 'btiles/Wall.gdata', 'INK_WHITE \| PAPER_BLACK', 'INK_WHITE + PAPER_BLACK' );

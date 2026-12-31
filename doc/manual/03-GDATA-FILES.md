@@ -98,7 +98,6 @@ This is so even inside quotes: `TITLE "a // b"` is an error, as datagen reads on
   the names are in capitals (`BTILE_TREE01`), and they would be the same.
 - Two things of the same kind cannot have the same name: two BTiles, two sprites, two screens, two
   items in the whole game. A BTile and a sprite can, because they are of different kinds.
-- The screen name `__EVENTS__` is reserved: it is for the [rules of the events](11-RULES.md).
 
 ### Numbers
 

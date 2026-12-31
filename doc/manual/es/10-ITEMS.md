@@ -211,13 +211,12 @@ Un sonido para todos los crumbs solo necesita una regla:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_CRUMB_WAS_GRABBED
+	WHEN	GAME_EVENT E_CRUMB_WAS_GRABBED
 	DO	PLAY_SOUND SOUND_ITEM_GRABBED
 END_RULE
 ```
 
-Una regla sobre un evento tiene que llevar `SCREEN __EVENTS__`: ver [Reglas](11-RULES.md). El evento no
+Una regla sobre un evento no lleva `SCREEN`: ver [Reglas](11-RULES.md#eventos). El evento no
 dice de qué tipo era el crumb, y dos crumbs tocados en el mismo momento producen un solo evento. Para
 distinguirlos, o para contarlos, usa la función o el contador.
 
@@ -294,8 +293,7 @@ variable del juego:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_CRUMB_WAS_GRABBED
+	WHEN	GAME_EVENT E_CRUMB_WAS_GRABBED
 	DO	FLOW_VAR_INC VAR_ID=1
 END_RULE
 

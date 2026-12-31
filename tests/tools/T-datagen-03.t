@@ -14,9 +14,13 @@
 # Hexadecimal values of the LIVES_*/ENEMIES_* checks, TRACKER_PLAY_FX and the
 # WARP_TO_SCREEN hero position must reach the tables as written (D-64, #206).
 #
-# An unknown CHECK or DO name, in a screen rule or a game events (__EVENTS__)
-# rule, must be rejected by datagen with the file and line (D-13, fixed by
+# An unknown CHECK or DO name, in a screen rule or a game events (WHEN
+# GAME_EVENT) rule, must be rejected by datagen with the file and line (D-13, fixed by
 # #228: datagen accepted it and the C compiler failed later).
+#
+# WHEN GAME_EVENT (#543): its events are the first check of the rule, joined by
+# '|', and with ANY there is none; the rule is in the table of the events, also
+# when it is in a patch, and it can be one with a rule of a screen.
 #
 # TRACKER_SELECT_SONG by NAME gives the index of a song of a patch too, from a
 # rule in flow/ or in patches/flow/, both read before patches/game_config/
@@ -278,23 +282,48 @@ for my $m ( [ '1_MONO', 1 ], [ '1_MONO', 3, 'CPC_PALETTE 0,20,26,6' ], [ '2', 1 
         'CPC_SET_INK on ZX: the second rule has no actions' );
 }
 
-# the events of the engine in a game events rule (#539: T-datagen-04 has
-# them in the rules of a screen, where they are an error), also when WHEN is
-# given, that is ignored there
+# the rules of the events (#543; T-datagen-04 has GAME_EVENT_HAPPENED in the
+# rules of a screen, where it is an error, #539), the last one in a patch.  A
+# screen can be called __EVENTS__
 {
-    my $tmp = flow_game();
-    write_file( $tmp, 'flow/Rules.gdata', join( '', "BEGIN_RULE\n", map( { "\t$_\n" }
-        'SCREEN __EVENTS__', 'WHEN GAME_LOOP', 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'CHECK GAME_EVENT_HAPPENED 3', 'DO END_OF_GAME' ), "END_RULE\n" ) );
+    my $tmp = make_game();
+    my $event_rule = sub { return join( '', "BEGIN_RULE\n", map( { "\t$_\n" } @_ ), "END_RULE\n" ) };
+    write_file( $tmp, 'map/Events.gdata', slurp( "$tmp/build/game_data/map/Main.gdata" ) =~ s/^\tNAME\t+Main$/\tNAME\t__EVENTS__/mr );
+    write_file( $tmp, 'flow/Rules.gdata', join( '',
+        $event_rule->( 'WHEN GAME_EVENT E_HERO_DIED', 'DO SET_USER_FLAG 1' ),
+        $event_rule->( "WHEN\tgame_event  E_ITEM_WAS_GRABBED  E_CRUMB_WAS_GRABBED\t0x40", 'DO SET_USER_FLAG 2' ),
+        $event_rule->( 'WHEN GAME_EVENT ANY', 'DO SET_USER_FLAG 3' ),
+        $event_rule->( 'WHEN GAME_EVENT any', 'CHECK LIVES_EQUAL 1', 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'DO SET_USER_FLAG 4' ),
+        $event_rule->( 'CHECK LIVES_EQUAL 1', 'CHECK GAME_EVENT_HAPPENED 3', 'DO SET_USER_FLAG 5', 'WHEN GAME_EVENT E_HERO_WAS_HIT' ),
+        $event_rule->( 'SCREEN __EVENTS__', 'WHEN GAME_LOOP', 'DO SET_USER_FLAG 3' ),
+    ) );
+    write_file( $tmp, 'patches/flow/Rules.gdata', $event_rule->( 'WHEN GAME_EVENT E_BULLET_WAS_SHOT', 'DO SET_USER_FLAG 6' ) );
     my $res = run_datagen( $tmp );
-    is( $res->{status}, 0, 'GAME_EVENT_HAPPENED in __EVENTS__: datagen exits 0' ) or diag( $res->{err} );
-    like( slurp( "$res->{gen}/game_data.c" ),
-        qr/^\t\{ \.type = RULE_CHECK_GAME_EVENT_HAPPENED, \.data\.game_event\.event = E_HERO_DIED \},\n\t\{ \.type = RULE_CHECK_GAME_EVENT_HAPPENED, \.data\.game_event\.event = 3 \},$/m,
-        'GAME_EVENT_HAPPENED in __EVENTS__: table entries' );
+    is( $res->{status}, 0, 'WHEN GAME_EVENT: datagen exits 0' ) or diag( $res->{err} );
+    is( $res->{err}, '', 'WHEN GAME_EVENT: no warnings' );
+    my $c = slurp( "$res->{gen}/game_data.c" );
+    my ( %checks, %flag );
+    while ( $c =~ /^struct flow_rule_check_s flow_rule_checks_(\d+)\[\d+\] = \{\n(.*?)^\};/msg ) {
+        my ( $n, $table ) = ( $1, $2 );
+        $checks{ $n + 0 } = [ $table =~ /RULE_CHECK_(\w+), \.data\.\w+\.\w+ = ([^ ]+) \}/g ];
+    }
+    $flag{ $1 + 0 } = $2 while $c =~ /flow_rule_actions_(\d+)\[1\] = \{\n\t\{ \.type = RULE_ACTION_SET_USER_FLAG, \.data\.user_flag\.flag = (\d)/g;
+    my ( $table ) = $c =~ /^struct flow_rule_s \*game_events_rule_table_rules\[ 6 \] = \{\n(.*?)^\};/ms;
+    is_deeply( [ map { [ $flag{ $_ }, @{ $checks{ $_ } // [] } ] } ( $table // '' ) =~ /all_flow_rules\[ (\d+) \]/g ], [
+        [ 1, GAME_EVENT_HAPPENED => 'E_HERO_DIED' ],
+        [ 2, GAME_EVENT_HAPPENED => 'E_ITEM_WAS_GRABBED|E_CRUMB_WAS_GRABBED|0x40' ],
+        [ 3 ],
+        [ 4, LIVES_EQUAL => 1, GAME_EVENT_HAPPENED => 'E_HERO_DIED' ],
+        [ 5, GAME_EVENT_HAPPENED => 'E_HERO_WAS_HIT', LIVES_EQUAL => 1, GAME_EVENT_HAPPENED => 3 ],
+        [ 6, GAME_EVENT_HAPPENED => 'E_BULLET_WAS_SHOT' ],
+    ], 'WHEN GAME_EVENT: the rules of the events, and their checks' );
+    is( scalar( grep { $_ == 3 } values %flag ), 1, 'WHEN GAME_EVENT ANY: one rule with the same one of a screen' );
+    like( $c, qr/^struct flow_rule_s \*screen___EVENTS___game_loop_rules\[ 1 \] = /m, 'the rule of a screen called __EVENTS__ is in the table of the screen' );
 }
 
 # unknown names: rejected with file and line (D-13, #228), in a screen rule and
 # in a game events rule; the unknown name is on line 4 of the rule file
-my @events = ( 'SCREEN __EVENTS__', 'CHECK GAME_EVENT_HAPPENED 1' );
+my @events = ( 'WHEN GAME_EVENT 1', 'CHECK LIVES_EQUAL 1' );
 for my $case (
     [ 'screen', 'CHECK', 'NO_SUCH_CHECK', rule_text( 'CHECK NO_SUCH_CHECK 1', 'DO END_OF_GAME' ) ],
     [ 'screen', 'DO', 'NO_SUCH_ACTION', rule_text( 'DO NO_SUCH_ACTION 1' ) ],

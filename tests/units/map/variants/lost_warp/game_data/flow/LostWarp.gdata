@@ -2,10 +2,9 @@
 // Every warp of the case ends on Screen04 (ENTER_SCREEN code 0x44;
 // Screen06's EXIT_SCREEN code 0x61).
 
-// a warp from an __EVENTS__ rule: the hook asks for a shot
+// a warp from a WHEN GAME_EVENT rule: the hook asks for a shot
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_BULLET_WAS_SHOT
+	WHEN	GAME_EVENT E_BULLET_WAS_SHOT
 	DO	WARP_TO_SCREEN DEST_SCREEN=Screen04 DEST_HERO_X=120 DEST_HERO_Y=120
 END_RULE
 

@@ -101,8 +101,6 @@ Es así incluso dentro de comillas: `TITLE "a // b"` es un error, porque datagen
   todos los nombres están en mayúsculas (`BTILE_TREE01`), y serían el mismo.
 - Dos cosas del mismo tipo no pueden llamarse igual: dos BTiles, dos sprites, dos pantallas, dos
   objetos en todo el juego. Un BTile y un sprite sí pueden, porque son de tipos distintos.
-- El nombre de pantalla `__EVENTS__` está reservado: es para las [reglas de los
-  eventos](11-RULES.md).
 
 ### Números
 

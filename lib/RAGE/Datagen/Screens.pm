@@ -51,11 +51,6 @@ sub validate_screen {
     defined( $screen->{'hero'} ) or
         die "Screen '$screen->{name}' has no Hero\n";
 
-    # check for reserved names
-    if ( uc( $screen->{'name'} ) eq '__EVENTS__' ) {
-        die "The screen name __EVENTS__ is reserved for internal purposes and cannot be used\n";
-    }
-
     # if no dataset is specified, store the screen in home dataset
     if ( not defined( $screen->{'dataset'} ) ) {
         $screen->{'dataset'} = 'home';	# must be lowercase

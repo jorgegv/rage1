@@ -340,8 +340,8 @@ But which screen does the rule belong to?  The father's call can happen in
 any of them, and the rules of a screen are only checked while Marcos is in
 it: we would need the same rule in the flow file of each of the four
 screens.  Instead, I used the other kind of rule that we saw at the end of
-[chapter 10](TUT100-RULES.md): an event rule, for the special screen
-`__EVENTS__`.  Event rules belong to no screen: they are checked, whatever
+[chapter 10](TUT100-RULES.md): an event rule, with `WHEN GAME_EVENT` and
+no `SCREEN`.  Event rules belong to no screen: they are checked, whatever
 the screen, each time something happens in the game (Marcos shoots, a
 bubble kills an enemy, Marcos picks up a toy or loses a life), and not
 the rest of the time.  So one rule is enough.  It goes in a new file,
@@ -352,7 +352,7 @@ the rest of the time.  So one rule is enough.  It goes in a new file,
 // a bubble kills an enemy, Marcos picks up a toy or loses a life): his
 // father calls him (user flag 0x01: only once)
 BEGIN_RULE
-	SCREEN	__EVENTS__
+	WHEN	GAME_EVENT ANY
 	CHECK	GAME_TIME_MORE_THAN 60
 	CHECK	USER_FLAG_IS_RESET 0x01
 	DO	SET_USER_FLAG 0x01
@@ -362,8 +362,8 @@ END_RULE
 
 Some decisions I made here:
 
-- An event rule needs no `WHEN`.  This one does not check which event
-  happened, so any of them will do: the message does not come exactly at
+- `WHEN GAME_EVENT` takes the names of the events that the rule is for, or
+  `ANY`.  Here any of them will do: the message does not come exactly at
   second 60, but at the first event after it, which is good enough for our
   story, and costs almost nothing.  In [chapter 12](TUT120-SOUND.md) we
   will add more rules to this file, for one event each.

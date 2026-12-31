@@ -259,8 +259,8 @@ Ver [Reglas](11-RULES.md).
 
 | Directiva | Valor | Qué hace |
 |---|---|---|
-| `SCREEN` | **nombre**, o **`__EVENTS__`** | La pantalla de la regla. `__EVENTS__`: la regla es para los eventos de todo el juego |
-| `WHEN` | **`ENTER_SCREEN`**, **`EXIT_SCREEN`** o **`GAME_LOOP`** | Cuándo comprobarla. No se usa con `__EVENTS__` |
+| `SCREEN` | **nombre** | La pantalla de la regla. La necesitan todas, excepto las que tienen `WHEN GAME_EVENT`, que no pueden llevarla |
+| `WHEN` | **`ENTER_SCREEN`**, **`EXIT_SCREEN`**, **`GAME_LOOP`**, o **`GAME_EVENT`** y uno o más [eventos](#flags-y-eventos), o `ANY` | Cuándo comprobarla. `GAME_EVENT`: cuando ocurre uno de esos eventos, o cualquiera, en todo el juego |
 | `CHECK` | una condición | Una condición. Tienen que cumplirse todas las de una regla. Si no hay ninguna, la regla se ejecuta siempre |
 | `DO` | una acción | Qué hacer. Al menos una; se ejecutan en orden |
 
@@ -279,7 +279,7 @@ Ver [Reglas](11-RULES.md).
 | `ENEMIES_KILLED_EQUAL`, `ENEMIES_KILLED_MORE_THAN`, `ENEMIES_KILLED_LESS_THAN` | número | Lo mismo, para los enemigos matados |
 | `FLOW_VAR_EQUAL`, `FLOW_VAR_MORE_THAN`, `FLOW_VAR_LESS_THAN` | **`VAR_ID`** **`VALUE`** | La variable `VAR_ID` es igual a `VALUE`, mayor, o menor |
 | `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN`, `GAME_TIME_LESS_THAN` | segundos | Ha pasado ese tiempo en esta partida, más, o menos |
-| `GAME_EVENT_HAPPENED` | evento | Ha ocurrido el [evento](#flags-y-eventos). Solo para `SCREEN __EVENTS__`: en las reglas de una pantalla es un error |
+| `GAME_EVENT_HAPPENED` | evento | Ha ocurrido el [evento](#flags-y-eventos). Solo para reglas con `WHEN GAME_EVENT`: en las reglas de una pantalla es un error |
 | `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | La función tuya devuelve algo distinto de 0 |
 
 ### Acciones (DO)

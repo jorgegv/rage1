@@ -41,16 +41,18 @@ migrated to it, so the game author chooses them.
   `SET_GAME_EVENT()` where the thing happens: `hero.c`, `collision.c` and
   `bullet.c`.
 
-- DATAGEN puts the rules of the reserved screen name `__EVENTS__` in
-  `game_events_rule_table`, always in the home dataset, since they can run
-  with any screen.
+- DATAGEN puts the rules with `WHEN GAME_EVENT` in `game_events_rule_table`,
+  always in the home dataset, since they can run with any screen. They have
+  no `SCREEN`. The events in the `WHEN` become the first check of the rule, a
+  `GAME_EVENT_HAPPENED` with their names joined with `|`; with `ANY` there is
+  no such check (#543). So the engine has no code of its own for them.
 
 - `check_game_event_rules()` runs that table, near the end of each turn of the
   game loop, after the rules of the screen.
 
 - All the bits are cleared at the start of each turn. The rules of a screen
   run before the things of that turn happen, so `GAME_EVENT_HAPPENED` can only
-  be true in the rules of `__EVENTS__`. In the rules of a screen it is an error
+  be true in the rules with `WHEN GAME_EVENT`. In the rules of a screen it is an error
   of DATAGEN, that names the file and the line (#539). Only the bits `0x40` and
   `0x80` are accepted there: the engine does not use them, so a function of the
   game can have set one in an earlier rule of the same turn. If the engine

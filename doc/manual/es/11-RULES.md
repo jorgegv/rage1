@@ -38,8 +38,8 @@ tener todas las reglas que quieras.
 | Línea | ¿Obligatoria? | Qué es |
 |---|---|---|
 | `BEGIN_RULE` | sí | Empieza la regla |
-| `SCREEN <name>` | sí | La pantalla donde funciona la regla, o `__EVENTS__` (ver [Eventos](#eventos)) |
-| `WHEN <moment>` | sí, excepto con `__EVENTS__` | `ENTER_SCREEN`, `EXIT_SCREEN` o `GAME_LOOP` |
+| `SCREEN <name>` | sí, excepto con `WHEN GAME_EVENT` | La pantalla donde funciona la regla |
+| `WHEN <moment>` | sí | `ENTER_SCREEN`, `EXIT_SCREEN`, `GAME_LOOP` o `GAME_EVENT <event>` |
 | `CHECK <check>` | no, las que quieras | Una condición |
 | `DO <action>` | sí, una o más | Algo que hacer |
 | `END_RULE` | sí | Termina la regla |
@@ -49,10 +49,12 @@ tener todas las reglas que quieras.
   falsa casi siempre: el juego va más rápido.
 * Una regla sin ningún `CHECK` hace siempre sus acciones.
 * Las acciones se hacen en el orden en que las escribes.
-* No hay "o" ni "si no". Para "A o B", escribe dos reglas con las mismas acciones. Para "si no",
+* No hay "o" ni "si no". Para "A o B", escribe dos reglas con las mismas acciones (solo los eventos
+  de un `WHEN GAME_EVENT` pueden ser varios). Para "si no",
   escribe otra regla con la condición contraria: la mayoría tienen una (`..._IS_SET` y
   `..._IS_RESET`, `ITEM_IS_OWNED` e `ITEM_IS_NOT_OWNED`).
-* Una regla pertenece a una pantalla. Para algo que tiene que funcionar en todas las pantallas,
+* Una regla pertenece a una pantalla, excepto las reglas de [eventos](#eventos), que funcionan en
+  todas. Para otra cosa que tiene que funcionar en todas las pantallas,
   escribe la regla una vez para cada una, o usa una función tuya que se ejecuta en cada vuelta del
   bucle (`USER_GAME_LOOP`, en [Tu propio código](12-GAME-FUNCTIONS.md)).
 
@@ -63,6 +65,7 @@ tener todas las reglas que quieras.
 | `GAME_LOOP` | En cada vuelta del *bucle del juego*, mientras el héroe está en la pantalla |
 | `ENTER_SCREEN` | Una vez, cuando el héroe entra en la pantalla. En la primera pantalla, también cuando empieza una partida |
 | `EXIT_SCREEN` | Una vez, cuando el héroe sale de la pantalla para ir a otra |
+| `GAME_EVENT <event>` | Cuando ocurre ese evento, en cualquier pantalla: ver [Eventos](#eventos) |
 
 El *bucle del juego* es lo que el motor repite todo el rato mientras juegas: lo mueve todo, lo dibuja,
 y vuelve a empezar. Da como mucho 50 vueltas por segundo. Si hay demasiado que hacer en una vuelta, va
@@ -92,7 +95,7 @@ Esto es lo que pasa en cada vuelta del bucle del juego:
    el cambio
 2. se mueven los enemigos, después los disparos, y después el héroe, que además recoge lo que toca
 3. el motor mira qué ha tocado a qué
-4. las reglas `__EVENTS__`, si ha habido algún [evento](#eventos)
+4. las reglas `GAME_EVENT`, si ha habido algún [evento](#eventos)
 5. tu función `USER_GAME_LOOP`, si tienes una
 6. se dibuja todo, y suenan los efectos que se han pedido
 
@@ -206,7 +209,7 @@ necesitarás:
 | `F_LOOP_REDRAW_HERO` | El héroe se ha movido |
 
 Se desactivan cuando empieza cada vuelta (`F_LOOP_WARP_TO_SCREEN`, cuando se hace el cambio). Así que
-una regla `GAME_LOOP` solo ve los que han activado las reglas anteriores; una regla `__EVENTS__` los ve
+una regla `GAME_LOOP` solo ve los que han activado las reglas anteriores; una regla `GAME_EVENT` los ve
 todos. Para saber que se ha recogido un objeto, usa el evento `E_ITEM_WAS_GRABBED`.
 
 ### Números tuyos: las variables de flujo
@@ -248,7 +251,7 @@ de ese segundo, así que añade un flag si la regla tiene que funcionar una sola
 
 | Condición | Se cumple cuando |
 |---|---|
-| `GAME_EVENT_HAPPENED <event>` | Ese evento ha ocurrido en esta vuelta. Solo para reglas `__EVENTS__`: ver [Eventos](#eventos) |
+| `GAME_EVENT_HAPPENED <event>` | Ese evento ha ocurrido en esta vuelta. Solo para reglas `GAME_EVENT`: ver [Eventos](#eventos) |
 | `CALL_CUSTOM_FUNCTION NAME=<function> [PARAM=<n>]` | Lo dice una función C tuya |
 
 ```
@@ -437,13 +440,11 @@ parpadee una luz de aviso.
 ## Eventos
 
 Un *evento* es algo que le acaba de pasar al héroe. Las reglas de los eventos no pertenecen a una
-pantalla: funcionan en todas. Escribe `__EVENTS__` en lugar de la pantalla, y ningún `WHEN` (si pones
-uno, no se tiene en cuenta):
+pantalla: funcionan en todas. Por eso no llevan `SCREEN`, y su `WHEN` dice el evento:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_BULLET_WAS_SHOT
+	WHEN	GAME_EVENT E_BULLET_WAS_SHOT
 	DO	PLAY_SOUND SOUND_BULLET_SHOT
 END_RULE
 ```
@@ -457,21 +458,37 @@ END_RULE
 | `E_HERO_WAS_HIT` | Algo le ha hecho daño al héroe, pero no ha perdido una vida. Solo si el héroe tiene un `DAMAGE_MODE` |
 | `E_HERO_DIED` | El héroe ha perdido una vida |
 
-* Las reglas `__EVENTS__` se ejecutan casi al final de cada vuelta del bucle, y solo en las vueltas con
+| Cómo se escribe | Cuándo se mira la regla |
+|---|---|
+| `WHEN GAME_EVENT E_HERO_DIED` | Con ese evento |
+| `WHEN GAME_EVENT E_ITEM_WAS_GRABBED E_CRUMB_WAS_GRABBED` | Con cualquiera de ellos. Sepáralos con espacios, en una sola línea `WHEN` |
+| `WHEN GAME_EVENT ANY` | Con cualquier evento. El juego del tutorial lo usa para un mensaje en el primer evento después de un minuto |
+
+* Una regla `GAME_EVENT` puede tener más condiciones, en líneas `CHECK`, como cualquier otra regla.
+* Las reglas `GAME_EVENT` se ejecutan casi al final de cada vuelta del bucle, y solo en las vueltas con
   algún evento.
-* Una regla `__EVENTS__` sin `GAME_EVENT_HAPPENED` se ejecuta con *cualquier* evento. El juego del
-  tutorial lo usa para un mensaje en el primer evento después de un minuto.
-* En la misma vuelta pueden ocurrir varios eventos: cada regla mira el suyo.
-* **Usa `GAME_EVENT_HAPPENED` solo en reglas `__EVENTS__`.** Los eventos se olvidan al empezar cada
-  vuelta, antes de que se ejecuten las reglas de la pantalla, así que en una regla de una pantalla no
-  se cumpliría nunca, y el build se para con un error. Los números `0x40` y `0x80` son la excepción:
-  RAGE1 no los usa, así que están libres para un evento que active una función tuya con
-  `SET_GAME_EVENT( 0x40 )` en una regla anterior de la misma vuelta.
-* Una regla `__EVENTS__` no puede tener las condiciones y acciones que necesitan el nombre de una
+* En la misma vuelta pueden ocurrir varios eventos: cada regla mira el suyo. Para una regla que
+  necesita dos eventos en la misma vuelta, escribe uno en el `WHEN` y el otro en un `CHECK`:
+
+  ```
+  BEGIN_RULE
+  	WHEN	GAME_EVENT E_ITEM_WAS_GRABBED
+  	CHECK	GAME_EVENT_HAPPENED E_HERO_DIED
+  	DO	INC_LIVES 1
+  END_RULE
+  ```
+
+* **Usa la condición `GAME_EVENT_HAPPENED` solo en reglas `GAME_EVENT`.** Los eventos se olvidan al
+  empezar cada vuelta, antes de que se ejecuten las reglas de la pantalla, así que en una regla de una
+  pantalla no se cumpliría nunca, y el build se para con un error. Los números `0x40` y `0x80` son la
+  excepción: RAGE1 no los usa, así que están libres para un evento que active una función tuya con
+  `SET_GAME_EVENT( 0x40 )` en una regla anterior de la misma vuelta. En un `WHEN` se escribe
+  `WHEN GAME_EVENT 0x40`.
+* Una regla `GAME_EVENT` no puede tener las condiciones y acciones que necesitan el nombre de una
   hotzone, un BTile o un enemigo (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...): el build se para. Esos
   nombres pertenecen a una pantalla, y un evento puede ocurrir en cualquiera. Para hacerlo, activa un
   flag con el evento, y mira el flag en una regla `GAME_LOOP` de la pantalla.
-* Un `WARP_TO_SCREEN` de una regla `__EVENTS__` se hace en la vuelta siguiente.
+* Un `WARP_TO_SCREEN` de una regla `GAME_EVENT` se hace en la vuelta siguiente.
 
 ## Recetas
 
@@ -531,8 +548,7 @@ que ganar en el sitio donde recoja el último, sea cual sea, escríbela como un 
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_ITEM_WAS_GRABBED
+	WHEN	GAME_EVENT E_ITEM_WAS_GRABBED
 	CHECK	GAME_FLAG_IS_SET F_GAME_GOT_ALL_ITEMS
 	DO	END_OF_GAME
 END_RULE
@@ -672,7 +688,7 @@ Un mensaje, una vez, después de un minuto:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
+	WHEN	GAME_EVENT ANY
 	CHECK	GAME_TIME_MORE_THAN 60
 	CHECK	USER_FLAG_IS_RESET 0x01
 	DO	SET_USER_FLAG 0x01
@@ -760,15 +776,17 @@ ficheros GDATA](03-GDATA-FILES.md).
 | Qué ves | Por qué | Qué hacer |
 |---|---|---|
 | `Screen 'X' is not defined` | Ninguna pantalla tiene el nombre que hay en el `SCREEN` de la regla | Comprueba el nombre: las mayúsculas cuentan |
-| `Rule has no SCREEN` | Falta la línea `SCREEN` | Añádela, o usa `__EVENTS__` |
+| `Rule has no SCREEN` | Falta la línea `SCREEN` | Añádela, o `WHEN GAME_EVENT` si la regla es para un evento |
 | `Rule has no WHEN clause` | Falta la línea `WHEN` | Añádela |
-| `WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP` | Un momento que no existe | Usa uno de los tres |
+| `WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP, GAME_EVENT <event>` | Un momento que no existe. Un evento necesita `GAME_EVENT` delante | Usa uno de los cuatro |
+| `RULE: <file>, line N: a rule with WHEN GAME_EVENT works in the whole game and can't have a SCREEN...` | Los eventos no pertenecen a una pantalla | Quita la línea `SCREEN`. Si es solo para esa pantalla, activa un flag de usuario y míralo en una regla de la pantalla |
+| `RULE: <file>, line N: WHEN GAME_EVENT: the value must be one event, or several separated by blanks (...), or ANY alone...` | Hay otro signo entre los eventos, como `\|` o una coma, o `ANY` no está solo | Deja solo espacios entre ellos |
 | `At least one DO clause must be specified` | La regla no hace nada | Añade un `DO` |
 | `RULE: <file>, line N: unknown CHECK name 'X'` (o `unknown DO name`) | El nombre no es uno de los de este capítulo | Compruébalo. También sale con el nombre de un `DO` después de `CHECK`, o al revés |
-| `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | Las reglas de una pantalla no ven los eventos | Escribe `SCREEN __EVENTS__`. Si es solo para esa pantalla, activa ahí un flag de usuario y míralo en la regla de la pantalla |
+| `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | Las reglas de una pantalla no ven los eventos | Escribe `WHEN GAME_EVENT E` y quita el `SCREEN`. Si es solo para esa pantalla, activa ahí un flag de usuario y míralo en la regla de la pantalla |
 | `RULE: <file>, line N: CHECK HERO_OVER_HOTZONE: undefined hotzone 'X'` (lo mismo para un BTile o un enemigo) | En la pantalla de la regla no hay nada con ese `NAME` | Usa el `NAME` de su línea en esa pantalla |
 | `RULE: <file>, line N: DO ENABLE_BTILE: screen 'S' has 2 btiles with the name 'X', ...` | La regla no sabría cuál es | Dales nombres distintos |
-| `RULE: <file>, line N: DO ENABLE_BTILE can't be in a rule of the events, ...` | Un BTile, una hotzone o un enemigo es de una pantalla | Ver [Eventos](#eventos) |
+| `RULE: <file>, line N: DO ENABLE_BTILE can't be in a rule with WHEN GAME_EVENT, ...` | Un BTile, una hotzone o un enemigo es de una pantalla | Ver [Eventos](#eventos) |
 | `RULE: <file>, line N: ... unknown event 'X': use ... or a number` (lo mismo para un flag del juego, un objeto, un sonido o una canción) | El juego no tiene ese nombre | Usa uno de los que da el mensaje |
 | `RULE: <file>, line N: DO WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | La pantalla no existe | Comprueba el nombre |
 | `RULE: <file>, line N: DO WARP_TO_SCREEN: DEST_HERO_X=300 is out of the screen, ...` (o `puts the hero out of the GAME_AREA`) | El héroe aparecería donde no puede estar | Corrige la posición |

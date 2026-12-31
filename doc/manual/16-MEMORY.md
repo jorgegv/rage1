@@ -893,7 +893,7 @@ write it so that it compiles to less.
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | a codeset uses the sprite library | draw from the program |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` plus `SIZE` is past the end of the file | correct them |
 | `SCREEN_STORE must be BTILE or CELLMAP` | another word | correct it |
-| `RULE: ... DO ENABLE_BTILE can't be in a rule of the events, ...` | a BTILE belongs to one screen | see [Rules](11-RULES.md#events) |
+| `RULE: ... DO ENABLE_BTILE can't be in a rule with WHEN GAME_EVENT, ...` | a BTILE belongs to one screen | see [Rules](11-RULES.md#events) |
 | `SHARED_BTILE_CELLS: ... SIZE must be a number from 1 to 16384, not '2K'` | `SIZE=0`, or `SIZE=2K` | write the bytes; to turn it off, `ENABLED=0` |
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | a SUB in the dataset buffer, on the ZX 48 | load it at `0xC000` or higher |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | it cannot be unpacked over itself | give another `ORG_ADDRESS` |

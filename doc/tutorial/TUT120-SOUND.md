@@ -69,7 +69,7 @@ While the game runs, the engine raises an event each time something
 happens: `E_BULLET_WAS_SHOT` when Marcos shoots, `E_ENEMY_WAS_HIT` when a
 bubble kills a ghost or a bee, `E_HERO_DIED` when Marcos loses a life, and
 `E_ITEM_WAS_GRABBED` when he picks up a toy.  We react to them with event
-rules, for the special screen `__EVENTS__`, as the father's call of
+rules, with `WHEN GAME_EVENT`, as the father's call of
 [chapter 11](TUT110-FUNCTIONS.md).  These are the new rules of this
 chapter, and I put them in `game_data/flow/Events.gdata`, after that one:
 
@@ -77,40 +77,35 @@ chapter, and I put them in `game_data/flow/Events.gdata`, after that one:
 // sounds for the game events: the engine does not play the SOUND events of
 // Game.gdata by itself, these rules do (see doc/design/GAME-EVENTS.md)
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_BULLET_WAS_SHOT
+	WHEN	GAME_EVENT E_BULLET_WAS_SHOT
 	DO	PLAY_SOUND SOUND_BULLET_SHOT
 END_RULE
 
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_ENEMY_WAS_HIT
+	WHEN	GAME_EVENT E_ENEMY_WAS_HIT
 	DO	PLAY_SOUND SOUND_ENEMY_KILLED
 END_RULE
 
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_HERO_DIED
+	WHEN	GAME_EVENT E_HERO_DIED
 	DO	PLAY_SOUND SOUND_HERO_DIED
 END_RULE
 
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_ITEM_WAS_GRABBED
+	WHEN	GAME_EVENT E_ITEM_WAS_GRABBED
 	DO	PLAY_SOUND SOUND_ITEM_GRABBED
 END_RULE
 ```
 
 As we saw in chapter 11, event rules are a bit different from the others:
 
-- Their screen is `__EVENTS__`, which is not a real screen: the rules are
-  for the whole game.
-- They need no `WHEN`: they are checked only when an event has happened,
-  so they cost nothing the rest of the time.
+- They have no `SCREEN`: they are for the whole game.
+- They are checked only when an event has happened, so they cost nothing
+  the rest of the time.
 
-The father's call is for any event; each of these rules is for one:
-the `CHECK GAME_EVENT_HAPPENED` says which event the rule is for, and
-`PLAY_SOUND` plays the sound.
+The father's call is for any event (`ANY`); each of these rules is for one:
+the `WHEN GAME_EVENT` says which event the rule is for, and `PLAY_SOUND`
+plays the sound.
 
 The engine also has an `E_HERO_WAS_HIT` event, but only for heroes that
 have a health bar (`DAMAGE_MODE`); Marcos loses a life at the first touch,

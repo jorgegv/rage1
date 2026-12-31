@@ -77,7 +77,7 @@ my $RULE = 'flow/Rule.gdata';
 my $BT   = 'btiles/Block.gdata';
 my $SPR  = 'sprites/Hero.gdata';
 sub main_rule { my ( $t, @l ) = @_; rule( $t, 'SCREEN Main', 'WHEN GAME_LOOP', @l ) }	# the first of @l is line 4
-sub events    { my ( $t, @l ) = @_; rule( $t, 'SCREEN __EVENTS__', @l ) }		# and here line 3
+sub events    { my ( $t, @l ) = @_; rule( $t, 'WHEN GAME_EVENT ANY', @l ) }		# and here line 3
 sub patch     { my ( $t, $what, $end, @l ) = @_; write_file( $t, 'patches/map/P.gdata', join( '', "PATCH_$what\n", map( { "\t$_\n" } @l ), "END_$end\n" ) ) }
 sub png {	# a 16x8 image, with white and red on black
     my $img = GD::Image->new( 16, 8, 1 );
@@ -213,10 +213,7 @@ my @cases = (
     [ 'range-charset-range', sub { gc( $_[0], 'CUSTOM_CHARSET FILE=game_data/f.ch8 RANGE=a-b' ) },
         qr/CUSTOM_CHARSET: .*RANGE option must be integers MM-NN/, [ $GC, 7 ] ],
     [ 'range-when', sub { rule( $_[0], 'SCREEN Main', 'WHEN NEVER', 'DO END_OF_GAME' ) },
-        qr/WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP/ ],
-    [ 'range-screen-events-name', sub { screen( $_[0] ); edit_file( $_[0], $SCR, qr/^\tNAME\t\tMain$/m, "\tNAME\t\t__EVENTS__" );
-          edit_file( $_[0], $GC, qr/INITIAL=Main/, 'INITIAL=__EVENTS__' ) },
-        qr/The screen name __EVENTS__ is reserved/ ],
+        qr/WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP, GAME_EVENT <event>$/m ],
     # CPC_SET_INK (#433): a pen of the gate array, a firmware colour
     [ 'range-cpc-set-ink-pen', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=16 FW=0' ) },
         qr/RULE: .*: DO CPC_SET_INK: PEN must be a pen 0\.\.15 or BORDER \(got '16'\)/, [ 'flow/Rule.gdata', 4 ] ],
@@ -230,7 +227,7 @@ my @cases = (
     # GAME_EVENT_HAPPENED in a rule of a screen (#539): the events are
     # forgotten before those rules run, so it is never true
     [ 'event-game-loop', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'CHECK LIVES_EQUAL 1', 'CHECK GAME_EVENT_HAPPENED E_ENEMY_WAS_HIT', 'DO END_OF_GAME' ) },
-        qr/^RULE: .*, line 5: GAME_EVENT_HAPPENED E_ENEMY_WAS_HIT is never true in a rule of a screen \('Main'\): write SCREEN __EVENTS__ .*USER_FLAG_IS_SET/m, [ 'flow/Rule.gdata', 5 ] ],
+        qr/^RULE: .*, line 5: GAME_EVENT_HAPPENED E_ENEMY_WAS_HIT is never true in a rule of a screen \('Main'\): write WHEN GAME_EVENT E_ENEMY_WAS_HIT in place of the SCREEN, .*USER_FLAG_IS_SET/m, [ 'flow/Rule.gdata', 5 ] ],
     [ 'event-enter-screen', sub { rule( $_[0], 'SCREEN Main', 'WHEN ENTER_SCREEN', 'CHECK GAME_EVENT_HAPPENED 0x01', 'DO END_OF_GAME' ) },
         qr/^RULE: .*, line 4: GAME_EVENT_HAPPENED 0x01 is never true in a rule of a screen/m, [ 'flow/Rule.gdata', 4 ] ],
     [ 'event-exit-screen', sub { rule( $_[0], 'SCREEN Main', 'WHEN EXIT_SCREEN', 'CHECK GAME_EVENT_HAPPENED 63', 'DO END_OF_GAME' ) },
@@ -239,6 +236,33 @@ my @cases = (
         qr/^RULE: .*, line 2: GAME_EVENT_HAPPENED E_HERO_DIED is never true in a rule of a screen/m, [ 'flow/Rule.gdata', 2 ] ],
     [ 'event-two-rules', sub { my $r = "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tCHECK GAME_EVENT_HAPPENED E_HERO_DIED\n\tDO END_OF_GAME\nEND_RULE\n"; write_file( $_[0], 'flow/Rule.gdata', $r x 2 ) },
         qr/^\*\*\* 2 errors were found in configuration$/m, [ 'flow/Rule.gdata', 10 ] ],
+
+    # WHEN GAME_EVENT (#543): its events
+    [ 'when-event-none', sub { rule( $_[0], 'WHEN GAME_EVENT', 'DO END_OF_GAME' ) }, qr/^RULE: .*, line 2: WHEN GAME_EVENT: GAME_EVENT needs a value$/m, [ $RULE, 2 ] ],
+    ( map { my ( $case, $value ) = @$_; [ "when-event-$case", sub { rule( $_[0], "WHEN GAME_EVENT $value", 'DO END_OF_GAME' ) },
+            qr/^RULE: .*, line 2: WHEN GAME_EVENT: the value must be one event, or several separated by blanks \(.*\), or ANY alone, not '\Q$value\E'$/m, [ $RULE, 2 ] ] }
+        [ 'any-first', 'ANY E_HERO_DIED' ], [ 'any-last', 'E_HERO_DIED any' ], [ 'any-two', 'ANY ANY' ], [ 'bar', 'E_HERO_DIED|E_HERO_WAS_HIT' ], [ 'bar-blanks', 'E_HERO_DIED | E_HERO_WAS_HIT' ],
+        [ 'comma', 'E_HERO_DIED, E_HERO_WAS_HIT' ], [ 'zero', '0x00' ], [ 'high', '256' ], [ 'digit', '3E' ] ),
+    [ 'when-event-unknown', sub { rule( $_[0], 'WHEN GAME_EVENT E_HERO_DIED E_NOPE', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 2: WHEN GAME_EVENT: unknown event 'E_NOPE': use E_HERO_WAS_HIT, /m, [ $RULE, 2 ] ],
+    [ 'when-event-small', sub { rule( $_[0], 'WHEN GAME_EVENT e_hero_died', 'DO END_OF_GAME' ) }, qr/^RULE: .*, line 2: WHEN GAME_EVENT: unknown event 'e_hero_died'/m, [ $RULE, 2 ] ],
+    [ 'when-loop-event', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP E_HERO_DIED', 'DO END_OF_GAME' ) }, qr/^Syntax error: .*'WHEN GAME_LOOP E_HERO_DIED' not recognized \(RULE section\)/m, [ $RULE, 3 ] ],
+    ( map { my ( $case, @when ) = @$_; [ "when-event-two-$case", sub { rule( $_[0], ( map { "WHEN $_" } @when ), 'DO END_OF_GAME' ) },
+            qr/^RULE: .*, line 3: a rule with WHEN GAME_EVENT can't have another WHEN: /m, [ $RULE, 3 ] ] }
+        [ 'events', 'GAME_EVENT E_HERO_DIED', 'GAME_EVENT E_HERO_WAS_HIT' ], [ 'event-first', 'GAME_EVENT ANY', 'GAME_LOOP' ], [ 'event-last', 'GAME_LOOP', 'GAME_EVENT ANY' ] ),
+    # it has no screen, in any order
+    [ 'when-event-screen', sub { rule( $_[0], 'WHEN GAME_EVENT E_HERO_DIED', 'SCREEN Main', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 3: a rule with WHEN GAME_EVENT works in the whole game and can't have a SCREEN: take out the line SCREEN Main\. .*USER_FLAG_IS_SET/m, [ $RULE, 3 ] ],
+    [ 'when-event-screen-first', sub { rule( $_[0], 'SCREEN Main', 'CHECK LIVES_EQUAL 1', 'WHEN GAME_EVENT ANY', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 2: a rule with WHEN GAME_EVENT works in the whole game/m, [ $RULE, 2 ] ],
+    [ 'when-event-screen-events', sub { rule( $_[0], 'SCREEN __EVENTS__', 'WHEN GAME_EVENT ANY', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 2: a rule with WHEN GAME_EVENT .* take out the line SCREEN __EVENTS__\./m, [ $RULE, 2 ] ],
+    # how they were written before it
+    ( map { my ( $case, $new, @lines ) = @$_; [ "old-events-$case", sub { rule( $_[0], 'SCREEN __EVENTS__', @lines, 'DO END_OF_GAME' ) },
+            qr/^RULE: .*, line 2: there is no SCREEN __EVENTS__: write WHEN GAME_EVENT \Q$new\E$/m, [ $RULE, 2 ] ] }
+        [ 'one', 'E_HERO_DIED in place of this line and of CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'CHECK LIVES_EQUAL 1', 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED' ],
+        [ 'several', 'E_HERO_DIED E_HERO_WAS_HIT in place of this line and of CHECK GAME_EVENT_HAPPENED (E_HERO_DIED | E_HERO_WAS_HIT)', 'CHECK GAME_EVENT_HAPPENED (E_HERO_DIED | E_HERO_WAS_HIT)' ],
+        [ 'expression', 'ANY in place of this line', 'CHECK GAME_EVENT_HAPPENED (1<<6)' ], [ 'when', 'ANY in place of this line', 'WHEN GAME_LOOP' ], [ 'none', 'ANY in place of this line' ] ),
 
     # missing mandatory values
     [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
@@ -351,7 +375,7 @@ my @cases = (
 
     # a rule of the events is run in all the screens, and these names are of one
     ( map { my $c = $_; [ 'events-' . lc( $c =~ s/ .*//r ), sub { events( $_[0], $c =~ /^HERO/ ? ( "CHECK $c", 'DO END_OF_GAME' ) : "DO $c" ) },
-            qr/^RULE: .*, line 3: \w+ \w+ can't be in a rule of the events, which runs in all the screens: a \w+ belongs to one screen\. .*USER_FLAG_IS_SET/m, [ $RULE, 3 ] ] }
+            qr/^RULE: .*, line 3: \w+ \w+ can't be in a rule with WHEN GAME_EVENT, which runs in all the screens: a \w+ belongs to one screen\. .*USER_FLAG_IS_SET/m, [ $RULE, 3 ] ] }
         'HERO_OVER_HOTZONE H', map { ( "ENABLE_$_ Deco", "DISABLE_$_ Deco" ) } qw( HOTZONE BTILE ENEMY ) ),
 
     # what a game needs
@@ -479,6 +503,9 @@ my @cases = (
         qr/^RULE: .*, line 3: CHECK GAME_EVENT_HAPPENED: unknown event 'E_NOPE': use E_HERO_WAS_HIT, /m, [ $RULE, 3 ] ],
     [ 'name-item', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Heart BTILE=Block ROW=2 COL=2' ); main_rule( $_[0], 'CHECK ITEM_IS_OWNED Heart', 'DO END_OF_GAME' ) },
         qr/^RULE: .*, line 4: CHECK ITEM_IS_OWNED: unknown item 'Heart': use INVENTORY_ITEM_HEART, INVENTORY_ALL_ITEMS_MASK or a number$/m, [ $RULE, 4 ] ],
+    ( map { my ( $case, $value, $name ) = @$_; [ "name-item-hyphen-$case", sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=my-key BTILE=Block ROW=2 COL=2', 'ITEM NAME=Ball BTILE=Block ROW=2 COL=4' ); main_rule( $_[0], "DO ADD_TO_INVENTORY $value" ) },
+        qr/^RULE: .*, line 4: DO ADD_TO_INVENTORY: unknown item '$name': use INVENTORY_ITEM_BALL, INVENTORY_ALL_ITEMS_MASK or a number\. To be used here, the name of an item can't have a hyphen, .*: change 'my-key'$/m, [ $RULE, 4 ] ] }
+        [ 'same', 'INVENTORY_ITEM_MY-KEY', 'INVENTORY_ITEM_MY' ], [ 'underscore', 'INVENTORY_ITEM_MY_KEY', 'INVENTORY_ITEM_MY_KEY' ] ),
     [ 'name-item-num', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Heart BTILE=Block ROW=2 COL=2' ); main_rule( $_[0], 'DO ADD_TO_INVENTORY INVENTORY_ITEM_HEART_NUM' ) },
         qr/^RULE: .*, line 4: DO ADD_TO_INVENTORY: unknown item 'INVENTORY_ITEM_HEART_NUM'/m, [ $RULE, 4 ] ],
     [ 'name-item-none', sub { main_rule( $_[0], 'DO REMOVE_FROM_INVENTORY INVENTORY_ITEM_NOPE' ) },
@@ -640,6 +667,8 @@ my @accepted = (
     [ 'an area of one cell', sub { gc( $_[0], 'LIVES_AREA TOP=0 LEFT=9 BOTTOM=0 RIGHT=9' ) } ],
     [ '16 crumb types', sub { gc( $_[0], map { "CRUMB_TYPE NAME=T$_ BTILE=Block" } 1 .. 16 ) } ],
     [ '255 hotzones', sub { screen( $_[0], ( 'HOTZONE NAME=H ROW=1 COL=1 WIDTH=1 HEIGHT=1' ) x 255 ) } ],
+    [ 'a screen called __EVENTS__', sub { edit_file( $_[0], $SCR, qr/^\tNAME\t\tMain$/m, "\tNAME\t\t__EVENTS__" ); edit_file( $_[0], $GC, qr/INITIAL=Main/, 'INITIAL=__EVENTS__' );
+        patch( $_[0], 'SCREEN NAME=__EVENTS__', 'SCREEN', 'HOTZONE NAME=H ROW=2 COL=2 WIDTH=1 HEIGHT=1' ) } ],
     [ '255 screens', sub { my $s = slurp( "$_[0]/build/game_data/$SCR" ); write_file( $_[0], 'map/More.gdata', join( '', map { $s =~ s/Main/S$_/r } 1 .. 254 ) ) } ],
     [ 'two btiles with a name that no rule uses', sub { screen( $_[0], sprintf( $wall, 2, 2 ), sprintf( $wall, 3, 3 ) ); main_rule( $_[0], 'DO END_OF_GAME' ) } ],
     [ 'BTILE DATASET (128K)', sub { zx128( $_[0] ); add_lines( $_[0], $BT, 'ROWS', 'DATASET home' ) } ],

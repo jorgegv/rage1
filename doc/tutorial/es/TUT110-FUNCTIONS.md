@@ -353,8 +353,8 @@ ocurrir en cualquiera de ellas, y las reglas de una pantalla solo se
 comprueban mientras Marcos está en ella: necesitaríamos la misma regla en
 el fichero de flow de cada una de las cuatro pantallas.  En su lugar, usé
 el otro tipo de regla que vimos al final del [capítulo
-10](TUT100-RULES.md): una regla de eventos, para la pantalla especial
-`__EVENTS__`.  Las reglas de eventos no pertenecen a ninguna pantalla: se
+10](TUT100-RULES.md): una regla de eventos, con `WHEN GAME_EVENT` y sin
+`SCREEN`.  Las reglas de eventos no pertenecen a ninguna pantalla: se
 comprueban, sea cual sea la pantalla, cada vez que pasa algo en el juego
 (Marcos dispara, una pompa elimina a un enemigo, Marcos recoge un juguete
 o pierde una vida), y no el resto del tiempo.  Así que basta con una
@@ -365,7 +365,7 @@ regla.  Va en un fichero nuevo, `game_data/flow/Events.gdata`:
 // a bubble kills an enemy, Marcos picks up a toy or loses a life): his
 // father calls him (user flag 0x01: only once)
 BEGIN_RULE
-	SCREEN	__EVENTS__
+	WHEN	GAME_EVENT ANY
 	CHECK	GAME_TIME_MORE_THAN 60
 	CHECK	USER_FLAG_IS_RESET 0x01
 	DO	SET_USER_FLAG 0x01
@@ -375,8 +375,8 @@ END_RULE
 
 Algunas decisiones que tomé aquí:
 
-- Una regla de eventos no necesita `WHEN`.  Esta no comprueba qué evento
-  ha ocurrido, así que vale cualquiera: el mensaje no llega exactamente en
+- `WHEN GAME_EVENT` lleva los nombres de los eventos para los que es la
+  regla, o `ANY`.  Aquí vale cualquiera: el mensaje no llega exactamente en
   el segundo 60, sino en el primer evento después, lo que es suficiente
   para nuestra historia, y no cuesta casi nada.  En el [capítulo
   12](TUT120-SOUND.md) añadiremos más reglas a este fichero, cada una para
