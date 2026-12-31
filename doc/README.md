@@ -39,8 +39,8 @@ The game data and the tools:
 The engine:
 
 * [DESIGN.md](design/DESIGN.md): the game flow and the main loop
-* [GAME-EVENTS.md](design/GAME-EVENTS.md): the game events and their rules
-* [RECIPES.md](design/RECIPES.md): common behaviours of adventure games, and how to do them
+* [GAME-EVENTS.md](design/GAME-EVENTS.md): why the game events exist, and how they work
+* [RECIPES.md](design/RECIPES.md): where the manual has each recipe
 * [COLOUR-THEMES.md](design/COLOUR-THEMES.md): letting the player choose the colours
 * [CONDITIONAL-COMPILATION.md](design/CONDITIONAL-COMPILATION.md): how only the functions that
   a game uses go into the program

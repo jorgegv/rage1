@@ -771,5 +771,4 @@ has. See [The GDATA files](03-GDATA-FILES.md).
 * [Screens](07-SCREENS.md), for the hotzones and the things that can change, and [Items and
   crumbs](10-ITEMS.md)
 * [Your own code](12-GAME-FUNCTIONS.md), for the functions that the rules call
-* [RECIPES.md](../design/RECIPES.md) and [GAME-EVENTS.md](../design/GAME-EVENTS.md), notes about the
-  design of the engine
+* [GAME-EVENTS.md](../design/GAME-EVENTS.md), about the design of the events in the engine
