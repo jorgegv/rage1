@@ -370,7 +370,7 @@ defaults:
 | Directive | In a patch |
 |---|---|
 | `SCREEN`, `DEFAULT_BG_ATTR`, the `*_AREA`, `COLOR`, `CUSTOM_CHARSET`, `GFX_BACKEND`, `BIN_TARGET`, `CPC_MODE`, `CPC_PALETTE`, and all others with only one line in the configuration | The line replaces the old one, with all its arguments: `GAME_AREA TOP=2` alone is an error, as the other three sides are missing |
-| `LOADING_SCREEN` | Replaces the old one. But if that one had `WAIT_ANY_KEY=1` the game still waits for the key |
+| `LOADING_SCREEN` | On the CPC it replaces the old one, but if that one had `WAIT_ANY_KEY=1` the game still waits for the key. **On the ZX a patch cannot change the picture**: write the line in the configuration itself, or in a whole configuration file in the overlay |
 | `SOUND`, `CPC_SOUND_MAP`, `CPC_COLOR_MAP` | Replaces only the events, or the colours, that the patch names |
 | `TRACKER` | Replaces only the arguments that the patch gives. `TYPE` must always be there |
 | `GAME_FUNCTION` | Replaces the function of that `TYPE`. If the old one is in a codeset (`CODESET=`), it must still exist in your code. `TYPE=CUSTOM` is added |

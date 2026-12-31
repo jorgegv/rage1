@@ -44,7 +44,7 @@ See [The game configuration](04-GAME-CONFIG.md).
 
 | Directive | Arguments or value | What it does |
 |---|---|---|
-| `NAME` | **name** | The name of the game |
+| `NAME` | name | The name of the game. Only a note for you: the build does not use it |
 | `PLATFORM` | **`zx48`**, **`zx128`**, **`cpc464`** or **`cpc6128`** | The machine the game is for |
 | `ZX_TARGET` | `48` or `128` | The old way to write `PLATFORM zx48` and `PLATFORM zx128` |
 | `GFX_BACKEND` | `SP1` or `JSP` | The sprite library. By default `SP1` on ZX and `JSP` on CPC, where it is the only one |
