@@ -213,7 +213,7 @@ to put a BTile on a screen.  Its BTile is gone, so in
 line:
 
 ```
-        DECORATION      NAME=Test    BTILE=Life ROW=16 COL=18 ACTIVE=1 CAN_CHANGE_STATE=0
+        DECORATION      NAME=Test    BTILE=Life ROW=16 COL=18
 ```
 
 (We cannot just delete the line: every screen must have at least one

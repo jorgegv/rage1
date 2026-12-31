@@ -1980,7 +1980,7 @@ EOF_MAP_GDATA_HEADER
         $hotzone->{'name'} = $hotzone_name;
 
         # hotzone coordinates must be offset by the game area top,left coords!
-        printf GDATA "\tHOTZONE\tNAME=%s\tX=%d Y=%d PIX_WIDTH=%d PIX_HEIGHT=%d ACTIVE=1 CAN_CHANGE_STATE=0\n",
+        printf GDATA "\tHOTZONE\tNAME=%s\tX=%d Y=%d PIX_WIDTH=%d PIX_HEIGHT=%d\n",
             $hotzone_name,
             $hotzone->{ 'local_x_min' } + $game_area_left * 8,
             $hotzone->{ 'local_y_min' } + $game_area_top * 8,

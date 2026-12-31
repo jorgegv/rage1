@@ -4,7 +4,7 @@ BEGIN_SCREEN
 	TITLE		"RAGE1 - 1_MONO, CPC_PALETTE"
 
 	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
-        DECORATION      NAME=Test    BTILE=Live ROW=16 COL=18 ACTIVE=1 CAN_CHANGE_STATE=0
+        DECORATION      NAME=Test    BTILE=Live ROW=16 COL=18
 
 	// still enemies, so that the screen does not depend on the time: one of
 	// each pen, a pair and a trio that share cells, and one over the BTile
