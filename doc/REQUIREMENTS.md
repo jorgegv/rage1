@@ -12,7 +12,7 @@
   * `YAML`
   * `Algorithm::FastPermute`
   * `Digest::SHA1`
-  * `Modern::Perl` (only for `tools/itemgen.pl`)
+  * `Modern::Perl`
 * M4
 * [JNext (ZX Spectrum Emulator)](https://www.jnext.es): `make run` on the ZX
 * Fuse (ZX Spectrum Emulator): optional, `make run-fuse` and `make debug`
