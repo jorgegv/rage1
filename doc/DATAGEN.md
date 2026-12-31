@@ -818,7 +818,7 @@ END_GAME_CONFIG
   the CPC colour the `COLOR` becomes (`CPC_COLOR_MAP`), or of the nearest
   one, without a warning, as in `1`, but never pen 0's: a `COLOR` with no
   `BRIGHT` becomes one of the darker CPC colours, so map the ones used to
-  the palette's (`WHITE FW=26` for white sprites in a pen of colour 26).
+  the palette's (`CPC_COLOR_MAP WHITE=26` for white sprites in a pen of colour 26).
   All the sprites pay for it, those in pen 1 too: JSP's redraw of moving
   sprites takes 8 to 10 % longer, while the program is about 2 KB smaller
   (`external/jsp/doc/CPC-SPEED-OPTIMIZATION.md`, "Coloured MONO sprites").
