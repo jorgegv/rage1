@@ -317,7 +317,9 @@ A patch can have any line of a screen: `ENEMY`, `BACKGROUND`, `HOTZONE`, `OBSTAC
 be in the `.mapdef`.
 
 **Rules**, in any file of `game_data/flow/` that does not have the name of a screen, for example
-`game_data/flow/MyRules.gdata`.
+`game_data/flow/MyRules.gdata`. A rule that names something of a patch, such as a hotzone that you
+have added in `game_data/patches/map/`, must go in `game_data/patches/flow/`: the files of `flow/` are
+read before the patches.
 
 **BTiles and whole screens** of yours, in files with other names in `game_data/btiles/` and
 `game_data/map/`. The game can have both kinds of screens.

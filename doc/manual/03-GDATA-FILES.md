@@ -393,7 +393,8 @@ END_GAME_CONFIG
 - **Take something out.** There is no way to remove an obstacle, an enemy or a sound with a patch.
   If it is for one machine, replace the whole file in an overlay.
 - **Change a rule.** There is no `PATCH_RULE`, as rules have no name. You can *add* rules: a file
-  with normal `BEGIN_RULE` blocks, in `flow/` or in `patches/flow/`.
+  with normal `BEGIN_RULE` blocks, in `flow/` or in `patches/flow/`. If a rule names something that a
+  patch adds (a hotzone, an enemy, a song), it must be in `patches/flow/`: `flow/` is read before.
 - **Define the thing.** `PATCH_BTILE NAME=Foo` is an error if there is no BTile `Foo`.
 
 ## Files for one machine only: overlays

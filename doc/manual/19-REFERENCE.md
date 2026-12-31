@@ -105,7 +105,7 @@ See [Sound and music](13-SOUND.md).
 |---|---|---|
 | `SOUND` | `<event>`=`<effect>`, one or more | The sound of an event: `ENEMY_KILLED`, `BULLET_SHOT`, `HERO_DIED`, `ITEM_GRABBED`, `CONTROLLER_SELECTED`, `GAME_WON`, `GAME_OVER`. The effect is a `BEEPFX_*` name |
 | `CPC_SOUND_MAP` | `<event>`=`<effect>`, one or more | (CPC only) Another effect for the event: `SHOT`, `HIT`, `BOOM`, `JUMP`, `ITEM`, `BEEP`, `NOPE`, `ALARM` |
-| `TRACKER` | **`TYPE`** (`arkos2` or `vortex2`), `IN_GAME_SONG` `FX_CHANNEL` `FX_VOLUME`=16 | Turns the music on. `FX_CHANNEL` (0 to 2) and `FX_VOLUME` (0 to 16) are for the sound effects of `arkos2` |
+| `TRACKER` | **`TYPE`** (`arkos2` or `vortex2`), **`IN_GAME_SONG`** `FX_CHANNEL` `FX_VOLUME`=16 | Turns the music on. `FX_CHANNEL` (0 to 2) and `FX_VOLUME` (0 to 16) are for the sound effects of `arkos2` |
 | `TRACKER_SONG` | **`NAME`** **`FILE`** `ADDRESS` | A song. `ADDRESS` (`vortex2`, on zx128 and cpc6128) keeps it packed, and says where to unpack it |
 | `TRACKER_FXTABLE` | **`FILE`** | The table of sound effects, for `arkos2` |
 
@@ -276,7 +276,7 @@ See [Rules](11-RULES.md).
 | `FLOW_VAR_EQUAL`, `FLOW_VAR_MORE_THAN`, `FLOW_VAR_LESS_THAN` | **`VAR_ID`** **`VALUE`** | The variable `VAR_ID` is equal to `VALUE`, more, or less |
 | `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN`, `GAME_TIME_LESS_THAN` | seconds | That time has passed in this game, more, or less |
 | `GAME_EVENT_HAPPENED` | event | The [event](#flags-and-events) has happened. Only for `SCREEN __EVENTS__`: in the rules of a screen it is never true |
-| `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM` | The function of yours returns something other than 0 |
+| `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | The function of yours returns something other than 0 |
 
 ### Actions (DO)
 
@@ -296,11 +296,11 @@ See [Rules](11-RULES.md).
 | `ENABLE_ENEMY`, `DISABLE_ENEMY` | enemy | Shows, or removes, an enemy of this screen |
 | `HERO_ENABLE_WEAPON`, `HERO_DISABLE_WEAPON` | | Lets the hero shoot, or not |
 | `PLAY_SOUND` | `SOUND_<EVENT>` | Plays the sound of an event of `SOUND` |
-| `TRACKER_SELECT_SONG` | song | Changes the song |
+| `TRACKER_SELECT_SONG` | `TRACKER_SONG_<NAME>` | Changes the song |
 | `TRACKER_MUSIC_START`, `TRACKER_MUSIC_STOP` | | Starts the music, or stops it |
 | `TRACKER_PLAY_FX` | number, from 1 | Plays an effect of the `TRACKER_FXTABLE` |
 | `CPC_SET_INK` | **`PEN`** (0 to 15, or `BORDER`), **`FW`** (0 to 26, or a colour name) | (CPC only) Changes the colour of a pen |
-| `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM` | Calls a function of yours |
+| `CALL_CUSTOM_FUNCTION` | **`NAME`** **`PARAM`** | Calls a function of yours with that number. Write `PARAM=0` if it does not use it |
 
 ### Flags and events
 
