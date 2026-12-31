@@ -108,7 +108,8 @@ Write the numbers in decimal: `ROW=16`. Only some values can also be in hexadeci
 - the memory addresses: `ADDRESS` of a song, and `LOAD_ADDRESS`, `ORG_ADDRESS` and `RUN_ADDRESS` of
   a SUB
 - the `SIZE` of `SHARED_BTILE_CELLS`, and `NUM_LIVES` and `MAX_LIVES` of the hero
-- the flags and the amounts in the `CHECK` and `DO` lines of the rules, such as `SET_USER_FLAG 0x04`
+- the flags and the amounts in the `CHECK` and `DO` lines of the rules, such as `SET_USER_FLAG 0x04`,
+  except `VAR_ID`, and the `PEN` and `FW` of `CPC_SET_INK`, which must be in decimal
 - a colour attribute written as a number: `ATTR 0x46`
 
 Anywhere else a hexadecimal number is an error or, worse, counts as 0: `ROW=0x10` puts the thing in

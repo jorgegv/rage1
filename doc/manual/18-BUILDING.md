@@ -102,8 +102,8 @@ These are the ones that you will use:
 | `make mem_main`, `make mem_bank` | the parts ("sections") of the program, and those of the engine's code in a bank |
 | `make new-game target=<dir>` | a new game |
 | `make clean` | removes what the builds have made |
-| `make all-test-builds` | builds all the demo games, to see that nothing is broken. It takes long |
-| `make all-test-builds-zx`, `make all-test-builds-cpc` | only those of one machine, several at once |
+| `make all-test-builds` | builds the demo games of the ZX, one after another, to see that nothing is broken. It takes long |
+| `make all-test-builds-zx`, `make all-test-builds-cpc` | those of the ZX, or those of the CPC, several at once |
 
 To see a demo game, for example:
 
@@ -470,8 +470,8 @@ Two changes that old games find:
 - After 0.7.5, the names of the files have the machine in them: `game.tap` is now `game-zx48.tap`.
   Change your scripts and your `.gitignore`, and remove the old files. A CPC game that wants the
   disc and the tape must say `BIN_TARGET dsk,cdt`.
-- From 0.7.7, `ACTIVE` and `CAN_CHANGE_STATE` go together, both or none, and `CPC_COLOR_MAP` is one
-  line.
+- From 0.7.7, `ACTIVE` and `CAN_CHANGE_STATE` go together, both or none, and `CPC_COLOR_MAP` is
+  a line of the game configuration, not a block.
 
 If the game is from 0.6.0 or before, its `Makefile` is a long one, and must be changed for the two
 lines [above](#two-places-to-build-from). Follow the steps of "Migrating a game created with an
@@ -517,7 +517,7 @@ them for you.
 | `map.sh <map>` | the names of a map file, in the order of the addresses |
 | `r1size.sh` | the size of each compiled file (`make mem_obj`) |
 | `r1sym.pl -m <map>` | changes `{_name}` for its address in the text that it gets |
-| `dsinfo.sh` | what each dataset has, in bytes (`zx128` and `cpc6128`) |
+| `dsinfo.sh` | what each dataset has, in bytes (`zx128`) |
 | `dsopt.pl [-p] [-n <screens>] <report>` | proposes how to share the screens among the datasets, `<screens>` in each (5 if you don't say), so that they repeat fewer BTiles. It reads the report that MAPGEN writes with `--generate-btile-report <file>`. With `-p` it writes the patches |
 | `tapdump.pl <tap>` | the blocks of a tape |
 

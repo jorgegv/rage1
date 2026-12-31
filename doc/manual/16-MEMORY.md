@@ -412,7 +412,8 @@ Use the numbers in order, from 0, with no gaps. All the types of functions are i
 [Your own functions](12-GAME-FUNCTIONS.md).
 
 To call one yourself from the program, declare it with `TYPE=CUSTOM`. The build makes a macro
-with its name in capitals, and the file that uses it needs these two `#include`:
+with its name in capitals, and the file that uses it needs these two `#include` and the
+declaration of the function:
 
 ```
 GAME_FUNCTION	TYPE=CUSTOM NAME=add_score CODESET=0
@@ -421,6 +422,8 @@ GAME_FUNCTION	TYPE=CUSTOM NAME=add_score CODESET=0
 ```c
 #include "rage1/codeset.h"
 #include "game_data.h"
+
+void add_score( void );
 
 void bonus( void ) {
     CALL_CODESET_FUNCTION_ADD_SCORE();
@@ -533,7 +536,8 @@ void show_picture( void ) {
 ```
 
 Declare it with `GAME_FUNCTION TYPE=CUSTOM NAME=show_picture CODESET=0`, and in your menu
-write `CALL_CODESET_FUNCTION_SHOW_PICTURE();`. The sprite library does not know that the
+write `CALL_CODESET_FUNCTION_SHOW_PICTURE();`, with the `#include` lines and the declaration as in
+[the example above](#codesets). The sprite library does not know that the
 screen changed: clear it with `gfx_clear_rect()` before you draw with RAGE1 again.
 
 The 6,912 bytes of a ZX picture usually take 2,000 to 5,000 packed. Take care that the place

@@ -76,10 +76,10 @@ When the hero goes from one screen to another, this is the order:
 
 ### The order of the rules
 
-The rules of a screen for the same moment run in the order in which they are written. If they are in
-several files, the files go in alphabetical order. A rule sees what the rules before it have
-changed: if the first one sets a flag, the second one finds it set. If two rules are to be a chain,
-write them together in one file.
+The rules of a screen for the same moment run in the order in which they are written in their file.
+Do not count on the order of the files: it can change from one computer to another. A rule sees what
+the rules before it have changed: if the first one sets a flag, the second one finds it set. If two
+rules are to be a chain, write them together in one file.
 
 This is what happens in each turn of the game loop:
 
@@ -94,7 +94,8 @@ This is what happens in each turn of the game loop:
 ## Checks
 
 A flag, a number or a name goes after the name of the check, on the same line. Numbers can be
-decimal (`16`) or hexadecimal (`0x10`).
+decimal (`16`) or hexadecimal (`0x10`), except `VAR_ID`, and the `PEN` and `FW` of `CPC_SET_INK`,
+which must be in decimal.
 
 ### The hero
 
@@ -179,7 +180,7 @@ means. Write it down in a comment, or you will use one twice:
 | Flag | It is on when |
 |---|---|
 | `F_GAME_START` | It is the first turn of the loop of a new game |
-| `F_GAME_GOT_ALL_ITEMS` | The hero has got all the items of the game. It stays on if you take an item from him later |
+| `F_GAME_GOT_ALL_ITEMS` | The hero has carried all the items of the game at the same time. It stays on if you take an item from him later |
 | `F_GAME_ALL_ENEMIES_KILLED` | There is no enemy left alive in the game |
 | `F_GAME_END` | The game is won: it ends after this turn |
 | `F_GAME_OVER` | The hero has no lives left: the game ends after this turn |
@@ -219,7 +220,7 @@ change and look at.
 	CHECK	FLOW_VAR_EQUAL VAR_ID=0 VALUE=3
 ```
 
-`VAR_ID` says which variable: 0, 1, 2... up to 255. Both arguments are needed. All the variables are
+`VAR_ID` says which variable: 0, 1, 2... up to 254. Both arguments are needed. All the variables are
 0 when a game starts, and you do not have to declare them. Use the numbers from 0 up without gaps:
 each one takes a byte of memory, and if you use only the 200, you pay for 201.
 
@@ -311,12 +312,15 @@ hero](08-HERO.md).
   `SPRITE`.
 * The thing must be in the screen of the rule. To change another screen, see [Change something in
   another screen](#change-something-in-another-screen).
-* **The line of the thing must have `CAN_CHANGE_STATE=1`**, with `ACTIVE=1` or `ACTIVE=0` for how it
-  is when a game starts. Without it the action does nothing, and there is no error:
+* **The line of a BTile or a hotzone must have `CAN_CHANGE_STATE=1`**, with `ACTIVE=1` or `ACTIVE=0`
+  for how it is when a game starts. Without it the action does nothing, and there is no error:
 
   ```
   OBSTACLE	NAME=BallInPlace	BTILE=Ball	ROW=3 COL=15 ACTIVE=0 CAN_CHANGE_STATE=1
   ```
+
+  An enemy does not need it: it can always be turned on and off, and `ACTIVE=0` alone makes it start
+  hidden.
 
 * Things stay as you left them when the hero leaves the screen and comes back. A new game puts them
   all as they were at the start.
@@ -507,6 +511,10 @@ BEGIN_RULE
 END_RULE
 ```
 
+The hero must have them all at the same time. If another rule takes an item from him before that, as
+the key of a door, this flag is never set: count the items with a [flow variable](#numbers-of-your-own-flow-variables), or
+do not take them away.
+
 It works in the screen `Bedroom` only, so the hero has to bring them home. If he is to win wherever
 he picks up the last one, write it as an event:
 
@@ -619,8 +627,8 @@ BEGIN_RULE
 END_RULE
 ```
 
-The enemy `SleepingGhost` has `ACTIVE=0 CAN_CHANGE_STATE=1` in its line. The same works for BTiles
-and hotzones.
+The enemy `SleepingGhost` has `ACTIVE=0` in its line. The same works for BTiles and hotzones, with
+`ACTIVE=0 CAN_CHANGE_STATE=1`.
 
 ### Do something every N turns of the loop
 
@@ -748,7 +756,7 @@ has. See [The GDATA files](03-GDATA-FILES.md).
 | `CALL_CUSTOM_FUNCTION: NAME parameter is mandatory` | `NAME=` is missing | Add it |
 | `RULE: <file>, line N: BEGIN_RULE without END_RULE` | The rule is not closed | Add `END_RULE` |
 | `... CPC_SET_INK: PEN=7, but CPC_MODE 1 has pens 0..3 (and BORDER)` | The video mode does not have that pen | Use one that it has |
-| `ENABLE_...` or `DISABLE_...` does nothing | The thing has no `CAN_CHANGE_STATE=1` | Add `ACTIVE` and `CAN_CHANGE_STATE=1` to its line |
+| `ENABLE_...` or `DISABLE_...` does nothing | The BTile or hotzone has no `CAN_CHANGE_STATE=1` | Add `ACTIVE` and `CAN_CHANGE_STATE=1` to its line |
 | A rule with `GAME_EVENT_HAPPENED` never works | It is in the rules of a screen | Put it in `__EVENTS__` |
 | The hero jumps between two screens without end | He comes out over the hotzone that takes him back | Move `DEST_HERO_X` or `DEST_HERO_Y` some pixels away from it |
 | A sound or a message repeats all the time | A `GAME_LOOP` rule that is true in every turn | Add a flag: [Do something only once](#do-something-only-once) |

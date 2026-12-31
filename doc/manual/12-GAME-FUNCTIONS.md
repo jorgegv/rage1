@@ -68,7 +68,7 @@ Start each `.c` file with these lines, in this order:
 | `INVENTORY_ITEM_<NAME>` | Each item |
 | `SOUND_<EVENT>` | Each sound of your `SOUND` lines |
 | `TRACKER_SONG_<NAME>`, `TRACKER_IN_GAME_SONG` | The songs |
-| `game_area`, `lives_area`, `inventory_area`, `title_area`, `debug_area` | Rectangles with the screen areas that you have defined |
+| `game_area`, `lives_area`, `inventory_area`, `title_area`, `debug_area` | Rectangles with the screen areas that you have defined. `inventory_area` is only there if the game has items, and `title_area` if some screen has a title |
 | `GAME_AREA_TOP`, `GAME_AREA_LEFT`, `GAME_AREA_BOTTOM`, `GAME_AREA_RIGHT`... | The same, as numbers. There are the same four for each area |
 | `MAP_NUM_SCREENS`, `MAP_INITIAL_SCREEN` | How many screens there are, and the number of the first one |
 | `GAME_NUM_TOTAL_ENEMIES` | How many enemies the whole game has |
@@ -454,7 +454,7 @@ it. Write only where the table says how.
 | Win or lose the game | `SET_GAME_FLAG( F_GAME_END )`, `SET_GAME_FLAG( F_GAME_OVER )` |
 | Your user flags | `GET_USER_FLAG( 0x01 )`, `SET_USER_FLAG( 0x01 )`, `RESET_USER_FLAG( 0x01 )` |
 | Events of this turn | `GET_GAME_EVENT( E_ENEMY_WAS_HIT )`, in `USER_GAME_LOOP` |
-| Flow variables | `all_flow_vars[ 0 ]` (`rage1/flow.h`), if some rule uses them |
+| Flow variables | `all_flow_vars[ 0 ]` (`rage1/game_state.h`), if some rule uses them |
 | Seconds since the game started | `game_state.game_time`, if some rule uses a `GAME_TIME_...` check |
 | Clock of the program | `current_time.sec`, `current_time.frame` (0 to 49) (`rage1/interrupts.h`) |
 | A random number | `rand()` (`<stdlib.h>`): a new series in each game |
@@ -470,8 +470,8 @@ void give_lives( uint8_t param ) {
 }
 ```
 
-To go to another screen from your code, ask for it as the rules do. The change is done in the next
-turn:
+To go to another screen from your code, ask for it as the rules do. The change is done when the
+`GAME_LOOP` rules of the screen have run, in this turn or in the next one:
 
 ```c
 game_state.warp_next_screen.num_screen = 2;

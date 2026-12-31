@@ -359,7 +359,7 @@ cell. Two options help:
 
 - `--coalesce-tiny-btiles` takes the obstacles of one cell that are left, and joins those that form
   a rectangle of 6 cells or more into a new BTile, called `synth_<map>_<number>`. In
-  `games/mapgen`, the screens go from between 62 and 119 BTiles each to between 22 and 40. This is
+  `games/mapgen`, the screens go from about 60 to 120 BTiles each to about 20 to 50. This is
   the one to try first.
 - `--auto-tileset-btiles` also looks for any part of 6 cells or more of each BTile of the `.tiledef`.
   It finds large pieces that you did not list, but MAPGEN is slower.

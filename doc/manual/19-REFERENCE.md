@@ -54,7 +54,7 @@ See [The game configuration](04-GAME-CONFIG.md).
 | `LIVES_AREA` | **`TOP`** **`LEFT`** **`BOTTOM`** **`RIGHT`** | Where the lives are drawn |
 | `INVENTORY_AREA` | **`TOP`** **`LEFT`** **`BOTTOM`** **`RIGHT`** | Where the items that the hero carries are drawn |
 | `TITLE_AREA` | **`TOP`** **`LEFT`** **`BOTTOM`** **`RIGHT`** | Where the title of the screen is written |
-| `DEBUG_AREA` | **`TOP`** **`LEFT`** **`BOTTOM`** **`RIGHT`** | Where debug builds write their numbers |
+| `DEBUG_AREA` | **`TOP`** **`LEFT`** **`BOTTOM`** **`RIGHT`** | Where `debug_out()` prints the texts of your code. A debug build needs it |
 | `LOADING_SCREEN` | **`PNG`** or **`SCR`** (one of them), `WAIT_ANY_KEY`=0, `CPC_MODE`=1 | The picture shown while the game loads |
 | `CUSTOM_CHARSET` | **`FILE`** `RANGE`=32-127 | A font of your own, and the characters that it has |
 | `ENEMY_FRAME_ON_MOVE` | `0` or `1`, =0 | `1` draws the new frame of an enemy together with its next move, which is faster. See [Enemies](09-ENEMIES.md) |
@@ -120,7 +120,7 @@ See [Memory](16-MEMORY.md).
 
 ### Amstrad CPC
 
-A ZX build ignores all of them. See [The Amstrad CPC](17-CPC.md).
+A ZX build checks them, but does not use them. See [The Amstrad CPC](17-CPC.md).
 
 | Directive | Arguments or value | What it does |
 |---|---|---|
@@ -309,7 +309,7 @@ See [Rules](11-RULES.md).
 | `F_GAME_START` | A game is going to start |
 | `F_GAME_OVER` | The hero has lost all the lives |
 | `F_GAME_END` | The player has won |
-| `F_GAME_GOT_ALL_ITEMS` | The hero has all the items of the game |
+| `F_GAME_GOT_ALL_ITEMS` | The hero has had all the items of the game at the same time |
 | `F_GAME_ALL_ENEMIES_KILLED` | No enemy is alive in the game (one that is disabled does not count as alive) |
 
 | Loop flag | In this turn of the game loop |

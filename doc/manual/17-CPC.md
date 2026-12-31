@@ -265,7 +265,7 @@ If you draw a sprite with `CPC_PNG_DATA` and it has pixels in the colour of pen 
 you:
 
 ```
-Sprite 'Hero': frame 7: 8 opaque pixels in pen 0, which CPC_MODE 0_IMASK draws transparent (the first at row 7, column 6)
+Sprite 'Hero': frame 7: 8 opaque pixels in pen 0, which CPC_MODE 1_IMASK draws transparent (the first at row 7, column 6)
 ```
 
 (Rows and columns count from 0.) Repeating the colour in another pen does not help: art always takes
