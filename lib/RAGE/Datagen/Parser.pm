@@ -1320,7 +1320,7 @@ sub read_input_data {
                 }
                 if ( $line =~ /^WHEN\s+(\w+)$/ or $line =~ /^WHEN\s+((?i)GAME_EVENT)\s+(.*)$/ ) {
                     my ( $when, $events ) = ( lc( $1 ), $2 );
-                    die "RULE: $where: a rule with WHEN GAME_EVENT can't have another WHEN: write all its events in one, separated by blanks\n"
+                    die "RULE: $where: a rule with WHEN GAME_EVENT can't have another WHEN: take one out. For any of several events, write them in one WHEN, separated by blanks; for two in the same turn, add CHECK GAME_EVENT_HAPPENED\n"
                         if defined( $cur_rule->{'when'} ) and grep { $_ eq 'game_event' } $when, $cur_rule->{'when'};
                     $cur_rule->{'when'} = $when;
                     # this rule goes into the game events rule table (#543)

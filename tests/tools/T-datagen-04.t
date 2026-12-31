@@ -248,7 +248,7 @@ my @cases = (
     [ 'when-event-small', sub { rule( $_[0], 'WHEN GAME_EVENT e_hero_died', 'DO END_OF_GAME' ) }, qr/^RULE: .*, line 2: WHEN GAME_EVENT: unknown event 'e_hero_died'/m, [ $RULE, 2 ] ],
     [ 'when-loop-event', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP E_HERO_DIED', 'DO END_OF_GAME' ) }, qr/^Syntax error: .*'WHEN GAME_LOOP E_HERO_DIED' not recognized \(RULE section\)/m, [ $RULE, 3 ] ],
     ( map { my ( $case, @when ) = @$_; [ "when-event-two-$case", sub { rule( $_[0], ( map { "WHEN $_" } @when ), 'DO END_OF_GAME' ) },
-            qr/^RULE: .*, line 3: a rule with WHEN GAME_EVENT can't have another WHEN: /m, [ $RULE, 3 ] ] }
+            qr/^RULE: .*, line 3: a rule with WHEN GAME_EVENT can't have another WHEN: take one out\. .*add CHECK GAME_EVENT_HAPPENED$/m, [ $RULE, 3 ] ] }
         [ 'events', 'GAME_EVENT E_HERO_DIED', 'GAME_EVENT E_HERO_WAS_HIT' ], [ 'event-first', 'GAME_EVENT ANY', 'GAME_LOOP' ], [ 'event-last', 'GAME_LOOP', 'GAME_EVENT ANY' ] ),
     # it has no screen, in any order
     [ 'when-event-screen', sub { rule( $_[0], 'WHEN GAME_EVENT E_HERO_DIED', 'SCREEN Main', 'DO END_OF_GAME' ) },
@@ -262,7 +262,8 @@ my @cases = (
             qr/^RULE: .*, line 2: there is no SCREEN __EVENTS__: write WHEN GAME_EVENT \Q$new\E$/m, [ $RULE, 2 ] ] }
         [ 'one', 'E_HERO_DIED in place of this line and of CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'CHECK LIVES_EQUAL 1', 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED' ],
         [ 'several', 'E_HERO_DIED E_HERO_WAS_HIT in place of this line and of CHECK GAME_EVENT_HAPPENED (E_HERO_DIED | E_HERO_WAS_HIT)', 'CHECK GAME_EVENT_HAPPENED (E_HERO_DIED | E_HERO_WAS_HIT)' ],
-        [ 'expression', 'ANY in place of this line', 'CHECK GAME_EVENT_HAPPENED (1<<6)' ], [ 'when', 'ANY in place of this line', 'WHEN GAME_LOOP' ], [ 'none', 'ANY in place of this line' ] ),
+        [ 'expression', 'ANY in place of this line', 'CHECK GAME_EVENT_HAPPENED (1<<6)' ], [ 'when', 'ANY in place of this line and of WHEN GAME_LOOP', 'WHEN GAME_LOOP' ],
+        [ 'when-one', 'E_HERO_DIED in place of this line, of WHEN GAME_LOOP and of CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'WHEN GAME_LOOP', 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED' ], [ 'none', 'ANY in place of this line' ] ),
 
     # missing mandatory values
     [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
