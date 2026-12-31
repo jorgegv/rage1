@@ -77,9 +77,10 @@ When the hero goes from one screen to another, this is the order:
 ### The order of the rules
 
 The rules of a screen for the same moment run in the order in which they are written in their file.
-Do not count on the order of the files: it can change from one computer to another. A rule sees what
-the rules before it have changed: if the first one sets a flag, the second one finds it set. If two
-rules are to be a chain, write them together in one file.
+If they are in several files, those of the file whose name goes first run first
+([the order of the files](03-GDATA-FILES.md#files)). A rule sees what the rules before it have
+changed: if the first one sets a flag, the second one finds it set. If two rules are to be a chain, it
+is clearer to write them together in one file.
 
 This is what happens in each turn of the game loop:
 

@@ -76,15 +76,24 @@ my $B = sh( "git -C '$jsp' rev-parse HEAD" );
 # the tree: what make reads, and what a RAGE1_OUT_DIR call copies
 my $tree = "$tmp/tree";
 make_path( map { "$tree/$_" } qw( build/game_data/game_config engine games lib tools tests ) );
-symlink( "$root/$_", "$tree/$_" ) or die "symlink $_: $!\n" for qw( Makefile Makefile.common Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 mmap-zx.inc etc );
+symlink( "$root/$_", "$tree/$_" ) or die "symlink $_: $!\n" for qw( Makefile Makefile.common Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 mmap-zx.inc etc debug_script.cfg );
 write_file( "$tree/tests/Makefile", '' );
 sh( "git init -q '$tree' && git clone -q '$jsp' '$tree/external/jsp'" );
 sh( "git -C '$tree' update-index --add --cacheinfo 160000,$B,external/jsp" );
 
-my $gdata = "$tree/build/game_data/game_config/Game.gdata";
 my $jsp_game = "BEGIN_GAME_CONFIG\n    NAME T\n    ZX_TARGET 48\n    SPRITE_ENGINE JSP\nEND_GAME_CONFIG\n";
 my $sp1_game = "BEGIN_GAME_CONFIG\n    NAME T\n    ZX_TARGET 48\nEND_GAME_CONFIG\n";
-write_file( $gdata, $jsp_game );
+
+# the game data of a build directory, and the features.h that datagen writes
+# from them: the Makefiles read the backend there
+sub game_in {
+    my ( $build, $game ) = @_;
+    make_path( "$build/game_data/game_config", "$build/generated" );
+    write_file( "$build/game_data/game_config/Game.gdata", $game );
+    write_file( "$build/generated/features.h",
+        '#define BUILD_FEATURE_GFX_BACKEND_' . ( $game =~ /JSP/ ? 'JSP' : 'SP1' ) . "\n" );
+}
+game_in( "$tree/build", $jsp_game );
 
 sub make_in {
     my ( $dir, @args ) = @_;
@@ -105,10 +114,10 @@ jsp_at( $A );
 ( $st, $out ) = make_in( $tree, 'jsp-check' );
 ok( $st != 0 && $out =~ $stale_msg, 'T-make-04-stale: JSP at another commit fails with the message' ) or diag( $out );
 
-write_file( $gdata, $sp1_game );
+game_in( "$tree/build", $sp1_game );
 ( $st, $out ) = make_in( $tree, 'jsp-check' );
 ok( $st == 0 && $out eq '', 'T-make-04-sp1: an SP1 game is not checked' ) or diag( $out );
-write_file( $gdata, $jsp_game );
+game_in( "$tree/build", $jsp_game );
 
 for my $zx ( 48, 128 ) {
     ( $st, $out ) = make_in( $tree, "-f Makefile-zx$zx", 'build' );
@@ -118,9 +127,8 @@ for my $zx ( 48, 128 ) {
 
 # RAGE1_OUT_DIR: the copy is made by this call, the game data are the build's
 my $outdir = "$tmp/out";
-make_path( "$outdir/build/game_data/game_config" );
+game_in( "$outdir/build", $jsp_game );
 write_file( "$outdir/.rage1-out-dir", '' );
-write_file( "$outdir/build/game_data/game_config/Game.gdata", $jsp_game );
 ( $st, $out ) = make_in( $tree, 'jsp-check', "RAGE1_OUT_DIR='$outdir'" );
 my $copied = -f "$outdir/external/jsp/lib/zx/jsp_frame.asm" && ! -e "$outdir/external/jsp/.git";
 ok( $st != 0 && $out =~ $stale_msg && $copied, 'T-make-04-outdir: a RAGE1_OUT_DIR build checks the tree\'s gitlink (stale)' ) or diag( $out );
@@ -152,8 +160,7 @@ ok( $st == 0 && !@left && -f "$tree/external/jsp/lib/zx/jsp_frame.asm" && -f "$t
 
 # last: the git tree with external/jsp never initialised (an empty directory)
 # (make clean above removed build/: the game data again)
-make_path( "$tree/build/game_data/game_config" );
-write_file( $gdata, $jsp_game );
+game_in( "$tree/build", $jsp_game );
 remove_tree( "$tree/external/jsp" );
 make_path( "$tree/external/jsp" );
 ( $st, $out ) = make_in( $tree, 'jsp-check' );

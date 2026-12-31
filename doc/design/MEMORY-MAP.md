@@ -120,7 +120,8 @@ The same map as a diagram (128K, SP1), with the RAM bank in each 16K slot:
        ┌──────────────────────────────────────────┐
        │ bank 4: RAGE1 banked code                │
        │ bank 6: CODESET 0                        │
-       │ banks 1, 3, 7 (then 6, 4): DATASETs      │
+       │ banks 1, 3, 4, 6, 7, in this order, in   │
+       │   what the code leaves free: DATASETs    │
        └──────────────────────────────────────────┘
 ```
 

@@ -13,11 +13,13 @@
 ##
 ## Fields (per platform):
 ##   dataset_valid_banks
-##     Ordered list of physical RAM banks where datasets may be placed.
-##     The order encodes the storage preference used by `banktool.pl`
-##     when laying out datasets (first entry tried first). For ZX 128
-##     the contended banks come first so non-contended banks remain
-##     available for code that benefits from no-wait-state access.
+##     RAM banks where datasets may be placed.  The order of the list does
+##     not count: `banktool.pl` orders the banks itself, by their numbers.
+##     And the list only adds banks to those of codeset_valid_banks and
+##     engine_code_memory_bank, which may get datasets too, after the codeset
+##     or the banked code, whether they are in the list or not.
+##     On cpc-banked the bank of engine_code_memory_bank gets no datasets,
+##     even if it is in the list.
 ##   codeset_valid_banks
 ##     Memory banks for CODESETs: codeset N is stored at the start of the
 ##     Nth bank of the list, so the list also limits the number of
@@ -238,7 +240,10 @@ build:
 ##
 tools:
   arkos:
-    dir: '/home/jorgegv/src/spectrum/arkos/Arkos Tracker 2'
+    ## the directory where Arkos Tracker 2 is installed (the one that has
+    ## tools/SongToAkg in it), for the games with .aks files.  It has no
+    ## default: give it in the game's rage1-config.yml, or here
+    dir: ''
 
 ##
 ## IM2 interrupt configuration (per-platform)

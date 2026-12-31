@@ -36,7 +36,7 @@ is( $cfg->{'build'}{'banked_functions'}{'asm_table_filename'}, 'build/generated/
     'build.banked_functions.asm_table_filename' );
 is( $cfg->{'build'}{'banked_functions'}{'c_macros_filename'}, 'build/generated/banked_function_defs.h',
     'build.banked_functions.c_macros_filename' );
-is( $cfg->{'tools'}{'arkos'}{'dir'}, '/home/jorgegv/src/spectrum/arkos/Arkos Tracker 2', 'tools.arkos.dir (quoted, with spaces)' );
+is( $cfg->{'tools'}{'arkos'}{'dir'}, '', 'tools.arkos.dir: no default, no path of any machine (#541)' );
 # the active interrupts_128 block, not the commented-out alternative (0x8400...); hex values stay strings
 is_deeply( $cfg->{'interrupts_128'},
     { iv_table_addr => '0x8000', isr_vector_byte => '0x81', isr_vector_address => '0x8181', base_code_address => '0x8184' },

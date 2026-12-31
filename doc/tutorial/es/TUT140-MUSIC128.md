@@ -34,8 +34,8 @@ directorio `zx128/` del [capítulo 13](TUT130-BUILD128.md).
 
 RAGE1 puede tomar directamente los ficheros `.aks` y exportarlos él mismo,
 pero para eso necesita saber dónde está instalado tu Arkos Tracker 2: el
-parámetro `tools`, `arkos`, `dir` del `etc/rage1-config.yml` de RAGE1 (en
-el directorio `rage1` del juego).  A mí me resulta más sencillo exportar
+parámetro `tools`, `arkos`, `dir` de un fichero `rage1-config.yml` en el
+directorio del juego.  A mí me resulta más sencillo exportar
 las canciones a ficheros `.asm` yo mismo y poner esos en el juego, para que
 el juego compile en cualquier sitio, con o sin Arkos Tracker 2.
 

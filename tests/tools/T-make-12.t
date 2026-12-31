@@ -14,6 +14,8 @@
 #   -subs      zx128 and cpc6128: the SUBs of both files are compiled, each
 #              one compressed if it has COMPRESS=1, and are in the loader, in
 #              the order of their lines
+#   -backend   the GFX_BACKEND and the SCREEN_STORE that the Makefiles use are
+#              those of datagen: of a patch, or in a line cut with '\' (#541)
 #   -platform  tools/detect-platform.sh, and the platform that 'make build'
 #              takes from it: a PLATFORM (or ZX_TARGET) line with a comment
 #              after it, cut with '\', or in the second file; not the ones in
@@ -117,6 +119,25 @@ foreach my $platform ( qw( zx48 zx128 cpc6128 ) ) {
     is( make_var( 'BAS_LOADER_SRC', "-f $makefile" ), 'loader.bas', "T-make-12-screen: $platform: and the other BASIC loader" );
     ( $st, $out ) = run_make( "-s -f $makefile loader" );
     is( $st, 0, "T-make-12-subs: $platform: make loader without SUBs exits 0" ) or diag( $out );
+}
+
+# [ platform, the lines of the configuration, those of a patch, the backend, the SCREEN_STORE ]
+foreach my $row (
+    [ 'zx48',		'', undef, 'sp1', '' ],
+    [ 'zx48',		"\tGFX_BACKEND \\\n\t\tJSP // cut\n\tSCREEN_STORE \\\n\t\tcellmap\n", undef, 'jsp', 'CELLMAP' ],
+    [ 'zx128',		"\tSPRITE_ENGINE\tSP1\n\tSCREEN_STORE\tCELLMAP\n", "\tSPRITE_ENGINE \\\n\t\tJSP\n\tSCREEN_STORE \\\n\t\tBTILE\n", 'jsp', 'BTILE' ],
+    [ 'zx128',		"\tGFX_BACKEND\tJSP\n", "\tGFX_BACKEND \\\n\t\tSP1\n", 'sp1', '' ],
+    [ 'cpc6128',	'', "\tSCREEN_STORE \\\n\t\t CELLMAP\n", 'jsp', 'CELLMAP' ],
+) {
+    my ( $platform, $config, $patch, $backend, $store ) = @$row;
+    my ( $makefile, $vars, $data ) = $platform eq 'cpc6128' ? ( 'Makefile-cpc-banked', '', 'data-cpc6128' ) : ( "Makefile-$platform", 'ZX_TARGET=' . $platform =~ s/zx//r, 'data' );
+    my $name = "T-make-12-backend: $platform: $backend, " . ( $store || 'no SCREEN_STORE' );
+    make_test_game( "\tPLATFORM\t$platform\n$config", $patch );
+    run_make( "-s $vars PLATFORM=$platform target_game=game config" );
+    my ( $st, $out ) = run_make( "-s $vars $data" );
+    is( $st, 0, "$name: make $data exits 0" ) or diag( $out );
+    is( make_var( 'BUILD_GFX_BACKEND', "-f $makefile" ), $backend, "$name: the backend" );
+    is( make_var( 'GAME_SCREEN_STORE', "-f $makefile" ), $store, "$name: the store" );
 }
 
 # [ case, the platform, the lines of the configuration, another file read before ]

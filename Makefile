@@ -35,7 +35,7 @@ RAGE1_OUT_PATH		:= $(shell realpath -m -- '$(RAGE1_OUT_DIR)')
 RAGE1_TREE_PATH		:= $(realpath $(CURDIR))
 RAGE1_OUT_SOURCES	= Makefile Makefile.common Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 \
 			  $(wildcard Makefile-cpc-*) $(wildcard mmap-*.inc) $(wildcard zpragma*.inc) $(wildcard crt0-*.asm) \
-			  engine etc external games lib tools tests/Makefile
+			  debug_script.cfg engine etc external games lib tools tests/Makefile
 # what builds write next to the sources (see 'clean'), and git metadata
 RAGE1_OUT_EXCLUDE	= .git '*.o' '*.lis' '*.sym' '*.map' '*.bin' '*.linked' '*.c.asm'
 RAGE1_OUT_TEST_GOALS	= test test-full test-build test-tools test-units test-integration test-perf test-soak test-coverage test-update-refs
@@ -79,13 +79,13 @@ help:
 	echo "Usage: make <target> [options]..."
 	echo ""
 	echo "Available targets:"
-	grep -P '^[\w\-]+:' Makefile | grep -v ":=" | cut -f1 -d: | grep -v -E '^default' | sed 's/^/    /g'
+	grep -hP '^[\w\-]+:' Makefile tests/Makefile | grep -v ":=" | cut -f1 -d: | grep -v -E '^(default|rage1-out-dir)' | sed 's/^/    /g'
 	echo ""
 	echo "Platform build targets:"
 	echo "    build-zx48     force ZX Spectrum 48K build"
 	echo "    build-zx128    force ZX Spectrum 128K build"
-	echo "    build48        legacy silent alias for build-zx48 (permanent, README §5.6)"
-	echo "    build128       legacy silent alias for build-zx128 (permanent, README §5.6)"
+	echo "    build48        old name of build-zx48"
+	echo "    build128       old name of build-zx128"
 	echo "    build-cpc464   force CPC464/664 (cpc-flat) build"
 	echo "    build-cpc6128  force CPC 6128 (cpc-banked) build"
 	echo ""
@@ -100,7 +100,10 @@ help:
 	echo "    run-fuse       FUSE"
 	echo "    debug          FUSE with its debugger fed from debug_script.cfg"
 	echo ""
-	echo "* Use 'make new-game' for creating a new template game using the library"
+	echo "Other targets:"
+	echo "    new-game       create a new game that uses the library: make new-game target=<directory>"
+	echo "    mem            memory usage of the last build (parts of it: mem_obj, mem_main, mem_bank)"
+	echo "    data           only the step of datagen of a build, on the game in build/ (ZX)"
 	echo ""
 
 clean:
@@ -260,9 +263,8 @@ ALL_TEST_GAMES		= $(shell cd $(TEST_GAMES_DIR)/ && ls -1 )
 # The split keeps CPC binary output out of the ZX pass/fail log scrape and
 # lets `make all-test-builds-zx` (toolchain.md T2 phase-exit criterion) build
 # ONLY the ZX games.
-# #375: a game is a CPC game when the platform it declares (the first
-# PLATFORM line of its game_data/game_config/*.gdata, as for `make build`, but
-# here with no comment after it, nor cut with '\') is a CPC one, whatever its
+# #375: a game is a CPC game when the platform it declares (as for `make
+# build`: tools/detect-platform.sh) is a CPC one, whatever its
 # name; any other game (PLATFORM zx48 or zx128, the legacy ZX_TARGET, or none)
 # is in the ZX subset, as before.
 # MANUAL_TEST_GAMES are exercised by hand (e.g. `make data-cpc464`), NOT by the
@@ -271,10 +273,8 @@ ALL_TEST_GAMES		= $(shell cd $(TEST_GAMES_DIR)/ && ls -1 )
 # converter test) along with the converter itself. Kept as a hook for future
 # manual-only games.
 MANUAL_TEST_GAMES	=
-CPC_DECLARED_GAMES	= $(shell cd $(TEST_GAMES_DIR)/ && for g in *; do \
-				p=$$(grep -hE '^\s*PLATFORM\s+\w+\s*$$' $$g/game_data/game_config/*.gdata 2>/dev/null \
-					| head -1 | awk '{print tolower($$2)}'); \
-				if [ "$${p#cpc}" != "$$p" ]; then echo $$g; fi; \
+CPC_DECLARED_GAMES	= $(shell for g in $(ALL_TEST_GAMES); do \
+				case $$(./tools/detect-platform.sh $(TEST_GAMES_DIR)/$$g 2>/dev/null) in (cpc*) echo $$g ;; esac; \
 			  done)
 CPC_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter $(CPC_DECLARED_GAMES),$(ALL_TEST_GAMES)))
 ZX_TEST_GAMES		= $(filter-out $(MANUAL_TEST_GAMES),$(filter-out $(CPC_DECLARED_GAMES),$(ALL_TEST_GAMES)))
@@ -324,9 +324,9 @@ SPLIT_COPY_ITEMS	= engine external tools lib etc games \
 # #462: a ZX 48K game (PLATFORM zx48) with a zx128/game_data/ overlay also
 # builds for the 128K; all-test-builds and all-test-builds-zx build it as
 # <game>-zx128 (build-%-zx128)
-ZX_OVERLAY_BUILDS	= $(addsuffix -zx128,$(filter-out $(MANUAL_TEST_GAMES),$(shell cd $(TEST_GAMES_DIR)/ && \
-				for g in $(ZX_TEST_GAMES); do [ -d $$g/zx128/game_data ] && \
-					grep -qE '^\s*PLATFORM\s+zx48\s*$$' $$g/game_data/game_config/*.gdata && echo $$g; done)))
+ZX_OVERLAY_BUILDS	= $(addsuffix -zx128,$(filter-out $(MANUAL_TEST_GAMES),$(shell \
+				for g in $(ZX_TEST_GAMES); do [ -d $(TEST_GAMES_DIR)/$$g/zx128/game_data ] && \
+					[ "$$(./tools/detect-platform.sh $(TEST_GAMES_DIR)/$$g)" = zx48 ] && echo $$g; done)))
 
 ZX_SPLIT_TARGETS	= $(addprefix test-build-split-,$(ZX_TEST_GAMES) $(ZX_OVERLAY_BUILDS))
 CPC_SPLIT_TARGETS	= $(addprefix test-build-split-,$(CPC_TEST_GAMES) $(CPC_OVERLAY_BUILDS))

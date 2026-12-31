@@ -122,7 +122,7 @@ Pick the right Makefile when reading flags or rules — many things differ betwe
 
 ## Testing & CI
 
-- `make all-test-builds` runs every test game in `games/`; this is the canonical pre-commit / pre-PR check
+- `make all-test-builds` builds the ZX test games of `games/`, and `make all-test-builds-cpc` the CPC ones (and the ZX games with a CPC overlay); together they are the canonical pre-commit / pre-PR check
 - Individual games: `make build-<name>` (e.g. `make build-minimal`, `make build-minimal_jsp`)
 - Each test game exercises specific engine features (e.g. `crumbs` for the crumb trail, `damage_mode` for damage handling, `sub_bufs_*` for SUBs on 48K/128K)
 - Memory budgets are tight on 48K — use `make mem` after a build to check heap / stack / banked usage, and the `tools/mem-summary-*.sh` scripts for breakdowns
