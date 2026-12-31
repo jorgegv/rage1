@@ -9,8 +9,7 @@ How to read the tables:
 
 - An argument in **bold** is needed. The others can be left out.
 - "=n" after an argument is its default value: what you get when you leave it out.
-- "(ZX only)" and "(CPC only)": a build for the other machine accepts the line and ignores it, unless
-  the table says something else.
+- "(CPC only)": a ZX build accepts the line and ignores it, unless the table says something else.
 - A position "in cells" counts cells of 8x8 pixels from the top left corner of the screen; a position
   "in pixels" counts pixels from the same corner. A time "in frames" counts 1/50 s.
 
@@ -167,7 +166,7 @@ See [Sprites](06-SPRITES.md).
 | `PNG_MASK` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`MASKCOLOR`** `HMIRROR`=0 `VMIRROR`=0 | Takes the mask from a PNG image: the pixels of the colour `MASKCOLOR` |
 | `CPC_PNG_DATA` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`MASKCOLOR`** | (CPC only) Takes the CPC graphic and its mask from a PNG image, in several colours |
 | `SEQUENCE` | **`NAME`** **`FRAMES`** | An animation. `Main`, with all the frames, always exists |
-| `REAL_PIXEL_WIDTH` | number | The width in pixels that counts for collisions, when it is less than that of the cells |
+| `REAL_PIXEL_WIDTH` | number | The width of the drawing of a bullet, in pixels, so that it is drawn faster. Only with `SP1` |
 | `REAL_PIXEL_HEIGHT` | number | The same, for the height |
 
 ## SCREEN
