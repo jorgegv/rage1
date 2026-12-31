@@ -10,7 +10,7 @@ con ejemplos.
 
 Cómo leer las tablas:
 
-- Un argumento en **negrita** es obligatorio. Los demás se pueden omitir.
+- Un argumento en **negrita** es obligatorio. Los demás se pueden omitir. Cualquier otro es un error.
 - "=n" después de un argumento es su valor por defecto: el que toma cuando no lo pones.
 - "(solo CPC)": un build de ZX acepta la línea y no la tiene en cuenta, salvo que la tabla diga otra
   cosa.
@@ -64,7 +64,6 @@ Ver [La configuración del juego](04-GAME-CONFIG.md).
 | `CUSTOM_CHARSET` | **`FILE`** `RANGE`=32-127 | Una fuente propia, y los caracteres que tiene |
 | `ENEMY_FRAME_ON_MOVE` | `0` o `1`, =0 | `1` dibuja el nuevo frame de un enemigo junto con su siguiente movimiento, que es más rápido. Ver [Enemigos](09-ENEMIES.md) |
 | `BIN_TARGET` | lista, separada por comas | Los ficheros que se generan: `tap`, `nex` (zx48), `tap`, `p3dsk`, `vtdsk`, `nex` (zx128), `cdt`, `dsk` (CPC). Por defecto `tap` en el ZX, `cdt` en cpc464 y `dsk` en cpc6128. Ver [Compilar](18-BUILDING.md) |
-| `HERO` | cualquiera | Se acepta y no se usa. El héroe se define en su propio bloque, `BEGIN_HERO` |
 
 ### Color
 
@@ -82,8 +81,8 @@ Ver [Tu propio código](12-GAME-FUNCTIONS.md); para `CRUMB_TYPE`, [Objetos y cru
 
 | Directiva | Argumentos | Qué hace |
 |---|---|---|
-| `GAME_FUNCTION` | **`TYPE`** **`NAME`** `FILE` `CODESET`=home | Una función C tuya a la que llama el motor. `FILE` se acepta y no se usa |
-| `CRUMB_TYPE` | **`NAME`** **`BTILE`** `REQUIRED_ITEMS` `ACTION_FUNCTION` `FILE` `CODESET`=home | Un tipo de crumb: su gráfico, los objetos que hacen falta para cogerlo, y la función a la que se llama cuando se coge |
+| `GAME_FUNCTION` | **`TYPE`** **`NAME`** `CODESET`=home | Una función C tuya a la que llama el motor. |
+| `CRUMB_TYPE` | **`NAME`** **`BTILE`** `REQUIRED_ITEMS` `ACTION_FUNCTION` `CODESET`=home | Un tipo de crumb: su gráfico, los objetos que hacen falta para cogerlo, y la función a la que se llama cuando se coge |
 | `CUSTOM_STATE_DATA` | **`SIZE`** | Guarda `SIZE` bytes para ti en `game_state.custom_data` |
 | `BINARY_DATA` | **`FILE`** **`SYMBOL`** `OFFSET`=0 `SIZE` `CODESET`=home `COMPRESS`=0 | Mete un fichero, o una parte de él, en el programa, como el array de C `SYMBOL` |
 | `SINGLE_USE_BLOB` | **`NAME`** **`LOAD_ADDRESS`** `ORG_ADDRESS` `RUN_ADDRESS` `COMPRESS`=0 | Un programa que se ejecuta una vez, cuando ha terminado de cargar el juego |
@@ -110,9 +109,9 @@ Ver [Sonido y música](13-SOUND.md).
 |---|---|---|
 | `SOUND` | `<event>`=`<effect>`, uno o más | El sonido de un evento: `ENEMY_KILLED`, `BULLET_SHOT`, `HERO_DIED`, `ITEM_GRABBED`, `CONTROLLER_SELECTED`, `GAME_WON`, `GAME_OVER`. El efecto es un nombre `BEEPFX_*` |
 | `CPC_SOUND_MAP` | `<event>`=`<effect>`, uno o más | (solo CPC) Otro efecto para el evento: `SHOT`, `HIT`, `BOOM`, `JUMP`, `ITEM`, `BEEP`, `NOPE`, `ALARM` |
-| `TRACKER` | **`TYPE`** (`arkos2` o `vortex2`), **`IN_GAME_SONG`** `FX_CHANNEL` `FX_VOLUME`=16 | Activa la música. `FX_CHANNEL` (de 0 a 2) y `FX_VOLUME` (de 0 a 16) son para los efectos de sonido de `arkos2` |
+| `TRACKER` | **`TYPE`** (`arkos2` o `vortex2`), `IN_GAME_SONG` `FX_CHANNEL` `FX_VOLUME`=16 | Activa la música. `IN_GAME_SONG` es la canción que empieza con la partida. `FX_CHANNEL` (de 0 a 2) y `FX_VOLUME` (de 0 a 16) son para los efectos de sonido de `arkos2` |
 | `TRACKER_SONG` | **`NAME`** **`FILE`** `ADDRESS` | Una canción. `ADDRESS` (`vortex2`, en zx128 y cpc6128) hace que se guarde comprimida, y dice dónde descomprimirla |
-| `TRACKER_FXTABLE` | **`FILE`** | La tabla de efectos de sonido, para `arkos2` |
+| `TRACKER_FXTABLE` | **`FILE`** | La tabla de efectos de sonido, para `arkos2`. `FX_CHANNEL` la necesita |
 
 ### Memoria
 
@@ -166,7 +165,6 @@ Ver [Sprites](06-SPRITES.md).
 | `FRAMES` | **número** | Cuántos frames tiene |
 | `PIXELS` | `##` y `..` | Una línea de píxeles |
 | `MASK` | `##` y `..` | Una línea de la máscara: `##` deja ver el fondo, `..` lo tapa |
-| `ATTR` | atributo | Se acepta y no se usa: el color de un sprite es el `COLOR` del héroe, de la bala o del enemigo |
 | `PNG_DATA` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`FGCOLOR`** `HMIRROR`=0 `VMIRROR`=0 | Toma los píxeles de una imagen PNG: los que son del color `FGCOLOR` |
 | `PNG_MASK` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`MASKCOLOR`** `HMIRROR`=0 `VMIRROR`=0 | Toma la máscara de una imagen PNG: los píxeles del color `MASKCOLOR` |
 | `CPC_PNG_DATA` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`MASKCOLOR`** | (solo CPC) Toma el gráfico del CPC y su máscara de una imagen PNG, en varios colores |
@@ -250,8 +248,8 @@ Los argumentos de `BULLET`:
 | **`MAX_BULLETS`** | Cuántas balas puede haber como mucho en la pantalla a la vez |
 | **`RELOAD_DELAY`** | Frames entre dos disparos |
 | `SPRITE_FRAME_UP`=0 `SPRITE_FRAME_DOWN`=0 `SPRITE_FRAME_LEFT`=0 `SPRITE_FRAME_RIGHT`=0 | El frame del sprite para cada dirección |
-| `INITIALLY_ENABLED` | `0`, siempre con un `WEAPON_ITEM`: el héroe no puede disparar hasta que coge ese objeto. No lo pongas para un héroe que puede disparar desde el principio |
-| `WEAPON_ITEM` | El objeto que es el arma |
+| `INITIALLY_ENABLED`=1 | `0`, siempre con un `WEAPON_ITEM`: el héroe no puede disparar hasta que coge ese objeto |
+| `WEAPON_ITEM` | El objeto que es el arma, con `INITIALLY_ENABLED=0` |
 | `AUTOFIRE`=0 | `1`: sigue disparando mientras se mantiene pulsada la tecla de fuego |
 | `COLOR` | El color de las balas, un nombre `INK_*` |
 
@@ -261,8 +259,8 @@ Ver [Reglas](11-RULES.md).
 
 | Directiva | Valor | Qué hace |
 |---|---|---|
-| `SCREEN` | **nombre**, o **`__EVENTS__`** | La pantalla de la regla. `__EVENTS__`: la regla es para los eventos de todo el juego |
-| `WHEN` | **`ENTER_SCREEN`**, **`EXIT_SCREEN`** o **`GAME_LOOP`** | Cuándo comprobarla. No se usa con `__EVENTS__` |
+| `SCREEN` | **nombre** | La pantalla de la regla. La necesitan todas, excepto las que tienen `WHEN GAME_EVENT`, que no pueden llevarla |
+| `WHEN` | **`ENTER_SCREEN`**, **`EXIT_SCREEN`**, **`GAME_LOOP`**, o **`GAME_EVENT`** y uno o más [eventos](#flags-y-eventos), o `ANY` | Cuándo comprobarla. `GAME_EVENT`: cuando ocurre uno de esos eventos, o cualquiera, en todo el juego |
 | `CHECK` | una condición | Una condición. Tienen que cumplirse todas las de una regla. Si no hay ninguna, la regla se ejecuta siempre |
 | `DO` | una acción | Qué hacer. Al menos una; se ejecutan en orden |
 
@@ -281,7 +279,7 @@ Ver [Reglas](11-RULES.md).
 | `ENEMIES_KILLED_EQUAL`, `ENEMIES_KILLED_MORE_THAN`, `ENEMIES_KILLED_LESS_THAN` | número | Lo mismo, para los enemigos matados |
 | `FLOW_VAR_EQUAL`, `FLOW_VAR_MORE_THAN`, `FLOW_VAR_LESS_THAN` | **`VAR_ID`** **`VALUE`** | La variable `VAR_ID` es igual a `VALUE`, mayor, o menor |
 | `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN`, `GAME_TIME_LESS_THAN` | segundos | Ha pasado ese tiempo en esta partida, más, o menos |
-| `GAME_EVENT_HAPPENED` | evento | Ha ocurrido el [evento](#flags-y-eventos). Solo para `SCREEN __EVENTS__`: en las reglas de una pantalla no se cumple nunca |
+| `GAME_EVENT_HAPPENED` | evento | Ha ocurrido el [evento](#flags-y-eventos). Solo para reglas con `WHEN GAME_EVENT`: en las reglas de una pantalla es un error |
 | `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | La función tuya devuelve algo distinto de 0 |
 
 ### Acciones (DO)
@@ -306,7 +304,7 @@ Ver [Reglas](11-RULES.md).
 | `TRACKER_MUSIC_START`, `TRACKER_MUSIC_STOP` | | Arranca la música, o la detiene |
 | `TRACKER_PLAY_FX` | número, desde 1 | Toca un efecto de la `TRACKER_FXTABLE` |
 | `CPC_SET_INK` | **`PEN`** (de 0 a 15, o `BORDER`), **`FW`** (de 0 a 26, o el nombre de un color) | (solo CPC) Cambia el color de una pluma |
-| `CALL_CUSTOM_FUNCTION` | **`NAME`** **`PARAM`** | Llama a una función tuya con ese número. Escribe `PARAM=0` si no lo usa |
+| `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | Llama a una función tuya con ese número |
 
 ### Flags y eventos
 
@@ -322,7 +320,6 @@ Ver [Reglas](11-RULES.md).
 |---|---|
 | `F_LOOP_REDRAW_HERO` | Hay que volver a dibujar al héroe |
 | `F_LOOP_WARP_TO_SCREEN` | El juego va a otra pantalla |
-| `F_LOOP_ITEM_GRABBED` | El motor no lo activa nunca: usa el evento `E_ITEM_WAS_GRABBED` |
 | `F_LOOP_PLAY_BEEPER_FX` | Hay un sonido de `PLAY_SOUND` esperando a que se toque |
 | `F_LOOP_PLAY_TRACKER_FX` | Hay un efecto de `TRACKER_PLAY_FX` esperando a que se toque |
 

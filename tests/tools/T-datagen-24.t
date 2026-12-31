@@ -36,6 +36,9 @@
 #                datagen's when the colour did not fit): fail, naming the
 #                BTile or sprite, the file, the colour and the palette
 #   -png-level   a colour off the CPC levels: a warning, then the nearest
+#   -png-transparent transparent pixels (#548) are read as black, whatever
+#                colour they have under the transparency (the MASKCOLOR too):
+#                RGBA, palette, and RGB with a transparent colour
 #   -one-colour  a palette of one colour only: a warning
 #   -imask       CPC_MODE 1_IMASK (#399): the palette and BTiles of 1, the
 #                feature CPC_MODE_1_IMASK, and graph-only sprites: 8 blank
@@ -287,9 +290,9 @@ sub placed_game {
     run_bad( "$name (3 colours)", game( 1, 'CPC_PALETTE 0,1,2' ), $msg );
     run_bad( "$name (colour 27)", game( 1, 'CPC_PALETTE 0,1,2,27' ), $msg );
     my $map = qr{CPC_COLOR_MAP: build/game_data/game_config/Game\.gdata, line \d+};
-    run_bad( "$name (map key)", game( 1, 'CPC_COLOR_MAP RED=6 PURPLE=7' ), qr{$map: PURPLE is not a ZX colour} );
-    run_bad( "$name (map $_)", game( 1, "CPC_COLOR_MAP $_" ), qr{$map: $_: it must be RED=<n>, with <n> a CPC firmware colour 0\.\.26} )
-        foreach 'RED=27', 'RED=x', 'RED=', 'RED';
+    run_bad( "$name (map key)", game( 1, 'CPC_COLOR_MAP RED=6 PURPLE=7' ), qr{$map: unknown argument PURPLE} );
+    run_bad( "$name (map RED=$_)", game( 1, "CPC_COLOR_MAP RED=$_" ), qr{$map: RED must be a number from 0 to 26, not '$_'$}m ) foreach '27', 'x';
+    run_bad( "$name (map $_)", game( 1, "CPC_COLOR_MAP $_" ), qr{$map: '$_' is not ARGUMENT=value} ) foreach 'RED=', 'RED';
     run_bad( "$name (map block)", game( 1, 'BEGIN_CPC_COLOR_MAP', 'RED FW=6', 'END_CPC_COLOR_MAP' ),
         qr{Syntax error: build/game_data/game_config/Game\.gdata, line \d+: 'BEGIN_CPC_COLOR_MAP' not recognized} );
 }
@@ -397,6 +400,30 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
     unlike( $r->{err}, qr{colour (?!404040)\w+ is not a CPC colour}, "$name: no warning for the CPC colours" );
     # @art, where the grey pixel is white: the same bytes
     is_deeply( btile_bytes( $r ), m1_tile( art_pens( 0, K => 0, W => 1, R => 2, C => 3 ) ), "$name: grey in white's pen" );
+}
+
+{
+    my $name = 'T-datagen-24-png-transparent';
+    # @art with its black pixels transparent, magenta (the MASKCOLOR) under the
+    # transparency; orange in the RGB image, where every pixel of the colour is
+    foreach my $kind ( 'RGBA', 'palette', 'RGB with a transparent colour' ) {
+        my $img = GD::Image->new( 16, 8, $kind ne 'palette' );
+        $img->alphaBlending( 0 );
+        my %index = map { $_ => $img->colorAllocate( @{ $rgb{ $_ } } ) } qw( W R C M );
+        if ( $kind eq 'RGBA' ) {
+            $index{'K'} = $img->colorAllocateAlpha( @{ $rgb{'M'} }, 127 );
+            $img->saveAlpha( 1 );
+        } else {
+            $index{'K'} = $img->colorAllocate( @{ $rgb{ $kind eq 'palette' ? 'M' : 'O' } } );
+            $img->transparent( $index{'K'} );
+        }
+        foreach my $y ( 0 .. $#art ) { $img->setPixel( $_, $y, $index{ substr( $art[ $y ], $_, 1 ) } ) foreach 0 .. 15 }
+        my $t = png_game( 1, $BT, $SP, lines => [ 'CPC_PALETTE 0,13,6,20' ] );
+        write_file( $t, 'png/art.png', $img->png );
+        my $r = run_ok( "$name: $kind", $t );
+        is_deeply( btile_bytes( $r ), m1_tile( art_pens( 0, K => 0, W => 1, R => 2, C => 3 ) ), "$name: $kind: Block, black" );
+        is_deeply( sprite_bytes( $r ), m1_sprite( art_pens( 8, K => 0, W => 1, R => 2, M => undef ) ), "$name: $kind: Hero, black, not the mask" );
+    }
 }
 
 {

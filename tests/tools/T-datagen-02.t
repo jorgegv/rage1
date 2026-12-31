@@ -23,6 +23,12 @@
 # A TRACKER_SONG with an ADDRESS (#517, zx128 and cpc6128) adds
 # TRACKER_PACKED_SONGS: the song's ZX0 stream instead of the song, its address
 # in all_songs[], the table of the streams and the memory they unpack to.
+#
+# BULLET INITIALLY_ENABLED=1 without a WEAPON_ITEM is the default, a hero that
+# shoots from the start (#538: it did not compile).
+#
+# The default FX_VOLUME is there also when TRACKER comes after TRACKER_SONG or
+# TRACKER_FXTABLE (#538), and TRACKER_IN_GAME_SONG only with an IN_GAME_SONG.
 
 use strict;
 use warnings;
@@ -48,7 +54,8 @@ sub rule {
     write_file( $t, 'flow/Rule.gdata', join( '', "BEGIN_RULE\n", map( { "\t$_\n" } 'SCREEN Main', 'WHEN GAME_LOOP', @lines ), "END_RULE\n" ) );
 }
 my $bullet = 'BULLET SPRITE=Hero DX=1 DY=1 DELAY=0 MAX_BULLETS=1 RELOAD_DELAY=1';
-my $song   = sub { write_file( $_[0], 'music/song.asm', "; song stub\n" ) };
+my $song   = sub { write_file( $_[0], 'music/song.asm', "_tracker_song_s:\n" ) };
+my $fxtable = sub { write_file( $_[0], 'music/fx.asm', "; sound effects stub\nSoundEffects:\n\tdw SoundEffects_Sound1\n" ); 'TRACKER_FXTABLE FILE=game_data/music/fx.asm' };
 
 # [ name, edit sub, added features, removed features, run options ]
 my @rows = (
@@ -85,9 +92,13 @@ my @rows = (
     [ 'hero BULLET', sub { hero( $_[0], $bullet ) }, [ 'HERO_HAS_WEAPON', 'HERO_WEAPON_ALWAYS_ENABLED' ], [] ],
     [ 'hero BULLET AUTOFIRE=1', sub { hero( $_[0], "$bullet AUTOFIRE=1" ) },
         [ 'HERO_HAS_WEAPON', 'HERO_WEAPON_ALWAYS_ENABLED', 'HERO_WEAPON_AUTOFIRE' ], [] ],
-    [ 'hero BULLET INITIALLY_ENABLED=1 (with INVENTORY_AREA)',
-        sub { gc( $_[0], 'INVENTORY_AREA TOP=23 LEFT=21 BOTTOM=23 RIGHT=30' ); hero( $_[0], "$bullet INITIALLY_ENABLED=1" ) },
-        [ 'HERO_HAS_WEAPON', 'INVENTORY', 'SCREEN_AREA_INVENTORY_AREA' ], [] ],
+    [ 'hero BULLET INITIALLY_ENABLED=1 (#538: as BULLET)', sub { hero( $_[0], "$bullet INITIALLY_ENABLED=1" ) },
+        [ 'HERO_HAS_WEAPON', 'HERO_WEAPON_ALWAYS_ENABLED' ], [] ],
+    ( map { my $enabled = $_;
+        [ "hero BULLET INITIALLY_ENABLED=$enabled WEAPON_ITEM (with INVENTORY_AREA)",
+        sub { gc( $_[0], 'INVENTORY_AREA TOP=23 LEFT=21 BOTTOM=23 RIGHT=30' ); screen( $_[0], 'ITEM NAME=Gun BTILE=Block ROW=8 COL=8' );
+              hero( $_[0], "$bullet INITIALLY_ENABLED=$enabled WEAPON_ITEM=Gun" ) },
+        [ 'HERO_HAS_WEAPON', 'INVENTORY', 'SCREEN_AREA_INVENTORY_AREA', 'HERO_CHECK_TILES_BELOW' ], [] ] } ( 0, 1 ) ),
     [ 'hero COLOR (#510)', sub { hero( $_[0], 'COLOR INK_WHITE' ) }, [ 'HERO_SPRITE_COLOR' ], [] ],
     [ 'hero BULLET COLOR (#510)', sub { hero( $_[0], "$bullet COLOR=INK_RED" ) },
         [ 'HERO_HAS_WEAPON', 'HERO_WEAPON_ALWAYS_ENABLED', 'HERO_BULLET_COLOR' ], [] ],
@@ -108,7 +119,7 @@ my @rows = (
         [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_ARKOS2',
             'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'TRACKER arkos2 FX_CHANNEL (128K)',
-        sub { zx128( $_[0] ); $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' ) },
+        sub { zx128( $_[0] ); $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm', $fxtable->( $_[0] ) ) },
         [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_ARKOS2', 'TRACKER_SOUNDFX',
             'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY', 'AUDIO_SFX_TRACKER', 'AUDIO_SFX_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'TRACKER vortex2 (128K)',
@@ -117,7 +128,7 @@ my @rows = (
         [ 'ZX_TARGET_128', 'PLATFORM_ZX128', 'TRACKER', 'TRACKER_VORTEX2',
             'AUDIO_MUSIC', 'AUDIO_MUSIC_VORTEX2', 'AUDIO_MUSIC_BACKEND_ZX_AY' ], [ 'ZX_TARGET_48', 'PLATFORM_ZX48' ] ],
     [ 'TRACKER arkos2 FX_CHANNEL (48K, #107)',
-        sub { $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm' ) },
+        sub { $song->( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2', 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm', $fxtable->( $_[0] ) ) },
         [ 'TRACKER', 'TRACKER_ARKOS2', 'TRACKER_SOUNDFX',
             'AUDIO_MUSIC', 'AUDIO_MUSIC_ARKOS2', 'AUDIO_MUSIC_BACKEND_ZX_AY', 'AUDIO_SFX_TRACKER', 'AUDIO_SFX_BACKEND_ZX_AY' ], [] ],
     [ 'TRACKER vortex2 (48K, #107)',
@@ -227,6 +238,23 @@ for my $row ( @rows ) {
     is_deeply( [ grep { m{^banked/} } @{ gen_files( $res->{gen} ) } ],
         [ 'banked/common/game_data_tracker_zx48.c', 'banked/common/song.pt3', 'banked/common/vortex2_song_tracker_song_s.asm' ],
         'TRACKER vortex2 48K: songs table, song and its asm shim in banked/common' );
+}
+
+# FX_CHANNEL without FX_VOLUME gives the default, 16, wherever the TRACKER line
+# is (#538), and an FX_VOLUME of an earlier TRACKER line is kept
+for my $case ( [ 'first', 16, 'TRACKER', 'SONG', 'FXTABLE' ], [ 'after TRACKER_SONG', 16, 'SONG', 'TRACKER', 'FXTABLE' ],
+        [ 'after TRACKER_FXTABLE', 16, 'FXTABLE', 'TRACKER', 'SONG' ], [ 'after one with FX_VOLUME=5', 5, 'VOLUME5', 'TRACKER', 'SONG', 'FXTABLE' ] ) {
+    my ( $name, $volume, @order ) = @$case;
+    my $tmp = make_game();
+    $song->( $tmp );
+    my %line = ( TRACKER => 'TRACKER TYPE=arkos2 FX_CHANNEL=2', VOLUME5 => 'TRACKER TYPE=arkos2 FX_CHANNEL=1 FX_VOLUME=5',
+        SONG => 'TRACKER_SONG NAME=s FILE=game_data/music/song.asm', FXTABLE => $fxtable->( $tmp ) );
+    gc( $tmp, @line{ @order } );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, "TRACKER line $name: datagen exits 0" ) or do { diag( $res->{err} ); next };
+    my $h = slurp( "$res->{gen}/game_data.h" );
+    is_deeply( [ $h =~ /^#define TRACKER_SOUNDFX_VOLUME (\d+)$/mg ], [ $volume ], "TRACKER line $name: FX_VOLUME $volume" );
+    unlike( $h, qr/TRACKER_IN_GAME_SONG/, "TRACKER line $name: no IN_GAME_SONG, no TRACKER_IN_GAME_SONG" );
 }
 
 # packed songs (#517): the same files on zx128 and cpc6128

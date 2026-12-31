@@ -113,7 +113,7 @@ for my $case ( [ 255, 1 ], [ 254, 0 ] ) {
     my $num = $n + 1;
     if ( $fails ) {
         isnt( $r->{status}, 0, "T-datagen-06-anim-index: patched animated btile number $num fails" );
-        like( $r->{err}, qr/^Screen 'Other': animated btile 'Anim' is btile number 256 of the screen, but an animated btile must be one of the first 256 \(0\.\.255\)/m,
+        like( $r->{err}, qr/^DECORATION: .*, line 257: Screen 'Other': animated btile 'Anim' is btile number 256 of the screen, but an animated btile must be one of the first 256 \(0\.\.255\)/m,
             "T-datagen-06-anim-index: btile number $num: message" );
     } else {
         is( $r->{status}, 0, "T-datagen-06-anim-index: patched animated btile number $num builds" ) or diag( $r->{err} );
@@ -194,7 +194,7 @@ $t = three_screens();
 patch_with( $t, $wall, ( sd_rows( [ 9, 11, 'WW' ] ) )[ 0 .. 19 ] );
 $r = run_datagen( $t );
 isnt( $r->{status}, 0, 'T-datagen-06-screendata-rows: datagen fails' );
-like( $r->{err}, qr/^Screen 'Other': there must be exactly 21 SCREEN_DATA lines$/m, 'T-datagen-06-screendata-rows: message' );
+like( $r->{err}, qr/^SCREEN: .*P\.gdata, line 1: Screen 'Other': there must be exactly 21 SCREEN_DATA lines$/m, 'T-datagen-06-screendata-rows: message' );
 
 # a SCREEN_DATA line of 58 characters fails, and the message gives the
 # width the check uses (2 * 30 columns), not 2 * the 21 rows
@@ -204,6 +204,6 @@ $short[ 4 ] =~ s/  "$/"/;
 patch_with( $t, $wall, @short );
 $r = run_datagen( $t );
 isnt( $r->{status}, 0, 'T-datagen-06-screendata-cols: datagen fails' );
-like( $r->{err}, qr/^Screen 'Other': SCREEN_DATA lines must be exactly 60 characters long$/m, 'T-datagen-06-screendata-cols: message' );
+like( $r->{err}, qr/^SCREEN: .*P\.gdata, line 1: Screen 'Other': SCREEN_DATA lines must be exactly 60 characters long$/m, 'T-datagen-06-screendata-cols: message' );
 
 done_testing();

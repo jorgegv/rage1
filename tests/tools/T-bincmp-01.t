@@ -69,6 +69,7 @@ my $tree = "$tmp/tree";
 my $log  = "$tmp/builds.log";
 make_path( "$tree/tools/binary-compare", map { "$tree/games/$_" } qw( same chg bad ) );
 sh( "cp '$root'/tools/binary-compare/* '$tree/tools/binary-compare/'" );
+sh( "cp '$root/tools/detect-platform.sh' '$tree/tools/'" );
 write_file( "$tree/Makefile", <<'EOF' );
 clean:
 	rm -rf build

@@ -244,9 +244,8 @@ at `Y=128`, over the bottom wall (he is 24 pixels high).
 
 These are our first rules; there will be many more in the next chapters.
 The rules, their checks and their actions are in
-[DATAGEN.md](../design/DATAGEN.md), section "FLOWGEN", and the recipe for doors
-in [RECIPES.md](../design/RECIPES.md), section "Jumping from one screen to
-another".
+[Rules](../manual/11-RULES.md), in the manual, with
+[the recipe for doors](../manual/11-RULES.md#go-from-one-screen-to-the-next-and-back).
 
 ## Exploring the house
 
@@ -287,7 +286,8 @@ mapgen writes ordinary `.gdata` files, like ours, so both ways make the
 same kind of game.  My advice: with 3 or 4 screens, define them by hand, as
 we did; with more, use mapgen.  Our game keeps its hand-made screens, but
 it has all the files needed to make the same house with mapgen, so let's
-try it.  mapgen's manual is [MAPGEN.md](../design/MAPGEN.md).
+try it.  The manual explains mapgen in [Drawing the map with
+MAPGEN](../manual/15-MAPGEN.md).
 
 ### The BTiles: TILEDEF files
 
@@ -341,12 +341,16 @@ Our house is 2 x 2 screens, so its map, `game_data/png/map.png`, is 480 x
 It is drawn by copying and pasting the BTiles from their PNG files, in an
 image editor with an 8 x 8 pixel grid: each BTile must be pasted on the
 grid, and nothing else may be drawn, or mapgen will not recognise it.  The
-empty space is black.
+empty space is black.  With many screens, the free map editor
+[Tiled](https://www.mapeditor.org/) makes this much easier: the manual
+explains [how to draw the map with
+it](../manual/15-MAPGEN.md#drawing-the-map-with-tiled).
 
 The doors are just holes in the walls: with the option `--auto-hotzones`,
 mapgen looks for black holes across the border between two screens, and
 makes a door of each one.  (The other way is to draw each door on the map
-as a green rectangle, `00FF00`, across the border: see MAPGEN.md.)
+as a green rectangle, `00FF00`, across the border: see [the
+manual](../manual/15-MAPGEN.md#doors-that-you-draw).)
 
 The map has no floor: the floor speckles are scattered at random by a
 `BACKGROUND` line, which mapgen cannot take from a picture, and on the map
@@ -558,8 +562,7 @@ by hand: what the map does not have goes in other files.
   ```
 
   The enemies and the items of the next chapters would go in patches too
-  (see [DATAGEN.md](../design/DATAGEN.md), section "Patching automatically
-  generated SCREEN definitions").
+  (see [`PATCH_SCREEN`](../manual/03-GDATA-FILES.md#patch_screen) in the manual).
 
 I built a copy of our game in this way: the screens and the door rules
 made by mapgen, plus this floor patch.  Marcos goes through every door,

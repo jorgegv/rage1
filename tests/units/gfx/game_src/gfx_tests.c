@@ -48,7 +48,7 @@
 // in engine/include/rage1/gfx.h: SP1 and JSP draw the cells of a sprite
 // inside the clip rectangle and not those outside (#303). A sprite's colour
 // replaces only the ink (attribute mask 0xF8, sprite.c and gfx_jsp.c; ENEMY
-// COLOR in DATAGEN.md).
+// COLOR in doc/manual/14-COLOUR.md).
 // The row under an aligned sprite is checked blank in DEFAULT_BG_ATTR:
 // JSP coloured it until JSP v0.2.0 (#307, D-134). The column right of it
 // (SP1's extra column, TEST-PLAN.md 3.8) is not checked.

@@ -68,7 +68,7 @@ Marcos to the next screen.
 ## Elements and their graphics
 
 All the graphics are PNG files in `games/tutorial/game_data/png/`, cut with
-`PNG_DATA` / `PNG_MASK` lines (see [DATAGEN.md](../design/DATAGEN.md)).  The first
+`PNG_DATA` / `PNG_MASK` lines (see [Sprites](../manual/06-SPRITES.md) in the manual).  The first
 four files are Famargon's PNGs as they are; the last one holds the Famargon
 graphics that were drawn as text (`PIXELS` / `MASK` lines) in Famargon,
 drawn again as a PNG for the tutorial.
@@ -125,8 +125,8 @@ The base tree, `games/tutorial/game_data` and `games/tutorial/game_src`, is
 the finished 48K game of chapters 3-12.  The 128K stage of chapters 13-16 is
 in the `zx128/` subtree, and the CPC port of chapter 17 in the `cpc464/`
 subtree: the build copies the subtree of the platform being built over the
-base tree (see [USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md) and `PLATFORM` in
-[DATAGEN.md](../design/DATAGEN.md)).  Each chapter tells how the files grew; the
+base tree (see [overlays](../manual/03-GDATA-FILES.md#files-for-one-machine-only-overlays)
+in the manual).  Each chapter tells how the files grew; the
 repository has only the final state.
 
 | Ch. | Chapter | Adds | Files |
@@ -139,8 +139,8 @@ repository has only the final state.
 | 8 | Enemies | ghosts and bees with their movement and animation sequences; the hero's bullet | `png/sprite.png`, `png/sprites-enemigos.png`, `sprites/Ghost.gdata`, `sprites/Bee.gdata`, `sprites/Bubble.gdata`, `heroes/Marcos.gdata` (`BULLET`), `ENEMY` lines in `map/*.gdata` |
 | 9 | Items | the three toys as inventory items, the inventory area | `btiles/Toys.gdata`, `ITEM` lines in `map/*.gdata`, `Game.gdata` (`INVENTORY_AREA`) |
 | 10 | Rules | the toy places (hotzone + decoration + obstacle that change state), leaving a toy, counting the toys with a flow variable, the end of the game | `map/Bedroom.gdata`, `flow/Bedroom.gdata` |
-| 11 | Game functions | menu, intro, game end and game over screens in C; the games-played counter (`USER_GAME_INIT`, `CUSTOM_STATE_DATA`); custom functions called from rules: the check `toys_carried` (`CHECK CALL_CUSTOM_FUNCTION`) and the action `show_message` (`DO CALL_CUSTOM_FUNCTION`), in the three-toys bonus rule and in the timed rule (`GAME_TIME_MORE_THAN`, an `__EVENTS__` rule), each once per game with a user flag | `Game.gdata` (`GAME_FUNCTION`), `game_src/game_functions.c`, `game_src/codeset_0/stats.c`, `game_src/custom_functions.c`, `flow/Bedroom.gdata` (its last rule), `flow/Events.gdata` (the timed rule) |
-| 12 | Sound effects | beeper effects (`SOUND`) played by `__EVENTS__` rules on the game events (the engine does not play them by itself), by a rule when a toy is left, and by the menu, game end and game over screens (`audio_sfx_play()`) | `Game.gdata` (`SOUND`), `flow/Events.gdata` (the sound rules), `PLAY_SOUND` in `flow/Bedroom.gdata`, `game_src/game_functions.c` |
+| 11 | Game functions | menu, intro, game end and game over screens in C; the games-played counter (`USER_GAME_INIT`, `CUSTOM_STATE_DATA`); custom functions called from rules: the check `toys_carried` (`CHECK CALL_CUSTOM_FUNCTION`) and the action `show_message` (`DO CALL_CUSTOM_FUNCTION`), in the three-toys bonus rule and in the timed rule (`GAME_TIME_MORE_THAN`, a `WHEN GAME_EVENT ANY` rule), each once per game with a user flag | `Game.gdata` (`GAME_FUNCTION`), `game_src/game_functions.c`, `game_src/codeset_0/stats.c`, `game_src/custom_functions.c`, `flow/Bedroom.gdata` (its last rule), `flow/Events.gdata` (the timed rule) |
+| 12 | Sound effects | beeper effects (`SOUND`) played by `WHEN GAME_EVENT` rules (the engine does not play them by itself), by a rule when a toy is left, and by the menu, game end and game over screens (`audio_sfx_play()`) | `Game.gdata` (`SOUND`), `flow/Events.gdata` (the sound rules), `PLAY_SOUND` in `flow/Bedroom.gdata`, `game_src/game_functions.c` |
 | 13 | 128K | building for the 128K with `make build target_game=games/tutorial PLATFORM=zx128`; the `zx128/` subtree; every screen needs a dataset | `zx128/game_data/patches/map/datasets.gdata` |
 | 14 | Music | an Arkos Tracker 2 song played during the game, an AY sound effects table and a rule that plays one effect | `zx128/game_data/music/`, `zx128/game_data/patches/game_config/zx128.gdata` (`TRACKER*`), `zx128/game_data/flow/Music.gdata` |
 | 15 | Datasets | the screens split into two datasets: `Bedroom` and `Hallway` in dataset 0, `LivingRoom` and `Garden` in dataset 1 | `zx128/game_data/patches/map/datasets.gdata` |
@@ -155,7 +155,8 @@ repository has only the final state.
   target_game=games/tutorial PLATFORM=zx128` and `PLATFORM=cpc464` build the
   other two through their subtrees.
 - **The subtrees only add files and patches.**  They use the `PATCH_*`
-  directives of [DATAGEN.md](../design/DATAGEN.md) instead of replacing whole files,
+  directives (see [patches](../manual/03-GDATA-FILES.md#patches-changing-what-is-already-defined)
+  in the manual) instead of replacing whole files,
   so each stage shows only what changes: the 128K stage adds the datasets
   (`PATCH_SCREEN`), the music (`PATCH_GAME_CONFIG` and a music flow file);
   the CPC stage adds the CPC settings (`PATCH_GAME_CONFIG`).
@@ -171,7 +172,7 @@ repository has only the final state.
   over screens, in home memory, print it.
 - **Custom functions need no `GAME_FUNCTION` line.**  A function that a
   rule calls with `CALL_CUSTOM_FUNCTION` is declared by datagen from the
-  rule (see [DATAGEN.md](../design/DATAGEN.md), "Rule design"), and must be in home
+  rule (see [Your own code](../manual/12-GAME-FUNCTIONS.md)), and must be in home
   memory (`game_src/`): the rules call it through a table of pointers.
   `GAME_FUNCTION TYPE=CUSTOM` is something else: a function that C code
   calls with `CALL_CODESET_FUNCTION_<NAME>()`, usually to put it in a
@@ -179,7 +180,7 @@ repository has only the final state.
 - **Timed events are rules on the game time.**  RAGE1 has no user timers:
   a rule checks the seconds since the game started (`GAME_TIME_*`).  The
   rules of a screen are only checked in that screen, so the "hurry up" rule
-  is a single `__EVENTS__` rule instead (checked, in any screen, only when a
+  is a single `WHEN GAME_EVENT ANY` rule instead (checked, in any screen, only when a
   game event happens, not in every game loop), and a user flag makes it
   happen only once.  A `USER_GAME_LOOP` function could show it exactly at
   second 61, but it runs in every game loop, which the engine warns

@@ -42,6 +42,8 @@ my %zx_colors = (
 # Returns a ref to a list of refs to lists of pixels
 # i.e. each pixel can addressed as $png->[y][x]
 # Each pixel is represented as RRGGBB, with the components in hex format, e.g. FFCB00
+# Fully transparent pixels are black, whatever color they have under the
+# transparency; partly transparent ones have their color as if they were opaque
 my $png_file_cache;
 
 sub load_png_file {
@@ -52,14 +54,21 @@ sub load_png_file {
         return $png_file_cache->{ $file };
     }
 
-    my $png = GD::Image->newFromPng( $file );
+    # truecolor: without it GD reduces an RGB image to a palette, and that
+    # loses the transparent color of the images that have one
+    my $png = GD::Image->newFromPng( $file, 1 );
     defined( $png ) or
         die "Could not load PNG file $file\n";
 
+    # the color of each GD color index found; an index is transparent if its
+    # alpha is 127, or if it is the transparent color of the image
+    my %color = ( $png->transparent => '000000' );
     my $pixels;
     foreach my $row ( 0 .. ( $png->height - 1 ) ) {
       foreach my $col ( 0 .. ( $png->width - 1 ) ) {
-          $pixels->[ $row ][ $col ] = sprintf( '%02x%02x%02x', $png->rgb( $png->getPixel( $col, $row ) ) );
+          my $index = $png->getPixel( $col, $row );
+          $pixels->[ $row ][ $col ] = $color{ $index } //=
+              $png->alpha( $index ) == 127 ? '000000' : sprintf( '%02x%02x%02x', $png->rgb( $index ) );
       }
     }
 
@@ -308,6 +317,12 @@ sub zx_colors_best_fit {
 
     # now it is positively in the cache, return it
     return $color_map_cache{ $color };
+}
+
+# returns true if a color, in RRGGBB format, is of the standard ZX color palette
+sub is_zx_color {
+    my $color = shift;
+    return exists $zx_colors{ $color };
 }
 
 # processes a PNG replacing each pixel's color with the nearest ZX color

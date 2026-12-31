@@ -1,0 +1,21 @@
+// C-vortex2-cpc6128-bank4: BINARY_DATA that fills the banks 5, 6 and 7 (codeset
+// 0 is in 5) but for some 200 bytes in each one, so that the datasets go in
+// bank 4
+PATCH_GAME_CONFIG
+	BINARY_DATA	SYMBOL=fill0 FILE=../LICENSE OFFSET=0 SIZE=16100 CODESET=0
+	BINARY_DATA	SYMBOL=fill1 FILE=../LICENSE OFFSET=0 SIZE=16200 CODESET=1
+	BINARY_DATA	SYMBOL=fill2 FILE=../LICENSE OFFSET=0 SIZE=16200 CODESET=2
+END_GAME_CONFIG
+
+// from Screen02 (dataset 1), where the hero starts, to Screen01 (dataset 0) a
+// few steps to the right
+PATCH_SCREEN NAME=Screen02
+	HOTZONE		NAME=ToScreen01	ROW=1 COL=5 WIDTH=1 HEIGHT=10
+END_SCREEN
+
+BEGIN_RULE
+	SCREEN	Screen02
+	WHEN	GAME_LOOP
+	CHECK	HERO_OVER_HOTZONE ToScreen01
+	DO	WARP_TO_SCREEN DEST_SCREEN=Screen01 DEST_HERO_X=200 DEST_HERO_Y=40
+END_RULE

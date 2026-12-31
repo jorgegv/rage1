@@ -47,8 +47,8 @@ quedé con su elección:
 	SOUND		GAME_OVER=BEEPFX_JET_BURST
 ```
 
-(Ver `SOUND` en la sección "GAME_CONFIG data" de
-[DATAGEN.md](../../design/DATAGEN.md) para la lista de eventos.)
+(Ver `SOUND` en [Sonido y música](../../manual/es/13-SOUND.md), en el manual, para
+la lista de eventos.)
 
 Para cada línea `SOUND`, el build define un nombre `SOUND_<EVENT>` para el
 efecto, que usamos en el resto del juego: `SOUND_BULLET_SHOT` es
@@ -71,8 +71,7 @@ Mientras se juega, el motor lanza un evento cada vez que pasa algo:
 `E_BULLET_WAS_SHOT` cuando Marcos dispara, `E_ENEMY_WAS_HIT` cuando una
 pompa elimina a un fantasma o a una abeja, `E_HERO_DIED` cuando Marcos
 pierde una vida, y `E_ITEM_WAS_GRABBED` cuando recoge un juguete.
-Reaccionamos a ellos con reglas de eventos, para la pantalla especial
-`__EVENTS__`, como la llamada del padre del [capítulo
+Reaccionamos a ellos con reglas de eventos, con `WHEN GAME_EVENT`, como la llamada del padre del [capítulo
 11](TUT110-FUNCTIONS.md).  Estas son las reglas nuevas de este capítulo, y
 las puse en `game_data/flow/Events.gdata`, después de esa:
 
@@ -80,26 +79,22 @@ las puse en `game_data/flow/Events.gdata`, después de esa:
 // sounds for the game events: the engine does not play the SOUND events of
 // Game.gdata by itself, these rules do (see doc/design/GAME-EVENTS.md)
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_BULLET_WAS_SHOT
+	WHEN	GAME_EVENT E_BULLET_WAS_SHOT
 	DO	PLAY_SOUND SOUND_BULLET_SHOT
 END_RULE
 
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_ENEMY_WAS_HIT
+	WHEN	GAME_EVENT E_ENEMY_WAS_HIT
 	DO	PLAY_SOUND SOUND_ENEMY_KILLED
 END_RULE
 
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_HERO_DIED
+	WHEN	GAME_EVENT E_HERO_DIED
 	DO	PLAY_SOUND SOUND_HERO_DIED
 END_RULE
 
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_ITEM_WAS_GRABBED
+	WHEN	GAME_EVENT E_ITEM_WAS_GRABBED
 	DO	PLAY_SOUND SOUND_ITEM_GRABBED
 END_RULE
 ```
@@ -107,20 +102,19 @@ END_RULE
 Como vimos en el capítulo 11, las reglas de eventos son un poco distintas
 de las demás:
 
-- Su pantalla es `__EVENTS__`, que no es una pantalla de verdad: las
-  reglas son para todo el juego.
-- No necesitan `WHEN`: solo se comprueban cuando ha ocurrido un evento,
-  así que el resto del tiempo no cuestan nada.
+- No llevan `SCREEN`: son para todo el juego.
+- Solo se comprueban cuando ha ocurrido un evento, así que el resto del
+  tiempo no cuestan nada.
 
-La llamada del padre es para cualquier evento; cada una de estas reglas
-es para uno: el `CHECK GAME_EVENT_HAPPENED` dice para qué evento es la
+La llamada del padre es para cualquier evento (`ANY`); cada una de estas
+reglas es para uno: el `WHEN GAME_EVENT` dice para qué evento es la
 regla, y `PLAY_SOUND` toca el sonido.
 
 El motor también tiene un evento `E_HERO_WAS_HIT`, pero solo para héroes
 que tienen barra de energía (`DAMAGE_MODE`); Marcos pierde una vida al
 primer toque, así que `E_HERO_DIED` es el que le corresponde.  La lista
 completa de eventos y los detalles están en
-[GAME-EVENTS.md](../../design/GAME-EVENTS.md).
+[Eventos](../../manual/es/11-RULES.md#eventos), en el manual.
 
 ### En el menú y en las pantallas de final: código C
 

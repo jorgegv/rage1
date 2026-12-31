@@ -112,9 +112,9 @@ my @SCREENS = (
 );
 my @STAY = ( [ qw( Door W2 D1 W5 H1 Named ) ], [ qw( Gate Fire ) ], [ qw( Door Gate ) ] );
 
-sub rule {
+sub rule {	# without a screen, one of the events
     my ( $screen, @lines ) = @_;
-    return "BEGIN_RULE\n\tSCREEN\t$screen\n" . ( $screen eq '__EVENTS__' ? '' : "\tWHEN\tenter_screen\n" )
+    return "BEGIN_RULE\n" . ( defined( $screen ) ? "\tSCREEN\t$screen\n\tWHEN\tenter_screen\n" : "\tWHEN\tGAME_EVENT ANY\n" )
         . join( '', map { "\t$_\n" } @lines ) . "END_RULE\n";
 }
 # number 1 is Door in Main and Gate in S1 and S2, so the second rule is one for
@@ -366,6 +366,7 @@ foreach my $c ( [ 255, 5, 11 ], [ 256, 4, 14 ] ) {
 {
     my @screens = ( [ 'Main', 0, 'DECORATION NAME=D1 BTILE=Dot ROW=12 COL=12' ] );
     my ( $off, $on ) = map { run_game( '-none', $_, screens => \@screens, rules => '' ) } 0, 1;
+    unlink( "$_->{gen}/screen_store" ) foreach $off, $on;	# the SCREEN_STORE of the game, if it has one: they differ in that
     is( gen_diff( $off->{gen}, $on->{gen} ), undef, '-none: no plain obstacles: the output without it' );
 }
 
@@ -373,6 +374,7 @@ foreach my $c ( [ 255, 5, 11 ], [ 256, 4, 14 ] ) {
 foreach my $platform ( qw( cpc6128 cpc464 zx48 zx128 ) ) {
     my %o = ( platform => $platform, config => "PLATFORM	$platform", rules => '' );
     my ( $off, $on ) = map { run_game( "-default ($platform)", 0, %o, store => $_ ) } [], [ 'BTILE' ];
+    unlink( "$_->{gen}/screen_store" ) foreach $off, $on;	# the SCREEN_STORE of the game, if it has one: they differ in that
     is( gen_diff( $off->{gen}, $on->{gen} ), undef, "-default ($platform): BTILE is the output without it" );
 }
 {
@@ -395,14 +397,14 @@ sub error_is {
     error_is( '-big', qr/Screen 'Main': the grid of its cell map has 257 different cells, and the most is 256/, %o,
         screens => [ [ @full, 'OBSTACLE NAME=D BTILE=Dot ROW=15 COL=1' ] ] );
 }
-error_is( '-events', qr/SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE/,
-    rules => rule( '__EVENTS__', 'CHECK USER_FLAG_IS_SET 1', 'DO DISABLE_BTILE Door' ) );
+error_is( '-events', qr/^RULE: .*: DO DISABLE_BTILE can't be in a rule with WHEN GAME_EVENT/m,
+    rules => rule( undef, 'CHECK USER_FLAG_IS_SET 1', 'DO DISABLE_BTILE Door' ) );
 {
     my $t = game( store => [ 'CELLMAP' ], config => 'PLATFORM	zx128' );
-    edit_file( $t, 'btiles/Wall.gdata', 'INK_WHITE \| PAPER_BLACK', 'INK_WHITE | MY_PAPER' );
+    edit_file( $t, 'btiles/Wall.gdata', 'INK_WHITE \| PAPER_BLACK', 'INK_WHITE + PAPER_BLACK' );
     my $r = run_datagen( $t, platform => 'zx128' );
     isnt( $r->{status}, 0, '-attr: datagen fails' );
-    like( $r->{err}, qr/^SCREEN_STORE CELLMAP: Btile 'Wall': cannot read the attribute 'INK_WHITE \| MY_PAPER' \('MY_PAPER'\)$/m, '-attr: the message' );
+    like( $r->{err}, qr/^SCREEN_STORE CELLMAP: Btile 'Wall': cannot read the attribute 'INK_WHITE \+ PAPER_BLACK' \('INK_WHITE\+PAPER_BLACK'\)$/m, '-attr: the message' );
 }
 error_is( '-bad', qr{^SCREEN_STORE: .*Game\.gdata, line \d+: SCREEN_STORE must be BTILE or CELLMAP$}m, store => [ 'CELLS' ] );
 

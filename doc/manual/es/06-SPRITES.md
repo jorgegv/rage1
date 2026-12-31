@@ -62,7 +62,6 @@ un juego de 128K: datagen, la herramienta que lee los ficheros GDATA, lo pone do
 | [`SEQUENCE`](#animación-frames-y-sequence) | no | Un orden en el que mostrar los frames |
 | [`CPC_PNG_DATA`](#gráficos-para-el-cpc-cpc_png_data-solo-cpc) | no | Otro dibujo para el CPC, con más colores |
 | [`REAL_PIXEL_WIDTH`, `REAL_PIXEL_HEIGHT`](#real_pixel_width-y-real_pixel_height-balas-en-el-zx) | no | El tamaño real de una bala |
-| [`ATTR`](#el-color-de-un-sprite) | no | Se acepta, pero no hace nada |
 
 ## NAME, ROWS, COLS y FRAMES
 
@@ -197,7 +196,6 @@ Y así se sacan de ella el frame 0 y el frame 1:
 - Estos colores solo separan las partes del dibujo. No son el color del sprite en el juego.
 - Los píxeles transparentes del PNG no cuentan como transparentes. Píntalos con el color de la
   máscara.
-- Se acepta un argumento `BGCOLOR`, pero no hace nada.
 
 ### Frames reflejados
 
@@ -219,8 +217,8 @@ hacia la derecha:
 las dos líneas, `PNG_DATA` y `PNG_MASK`. Un frame reflejado te ahorra dibujar, pero no memoria: ocupa
 lo mismo que cualquier otro.
 
-> En un BTile los argumentos tienen otros nombres (`PNG_HMIRROR`, `PNG_VMIRROR`, `PNG_ROTATE`). Un
-> sprite los ignora, sin ningún mensaje, y no se puede girar.
+> En un BTile los argumentos tienen otros nombres (`PNG_HMIRROR`, `PNG_VMIRROR`, `PNG_ROTATE`). En un
+> sprite son un error, y no se puede girar.
 
 ## El color de un sprite
 
@@ -245,7 +243,7 @@ Pasa en todos los juegos del ZX. Para que se note menos, deja el suelo despejado
 cosas, usa un papel negro, o dale al sprite la tinta del decorado. Un héroe sin `COLOR` toma la tinta
 que tiene cada celda. Más en [Color](14-COLOUR.md).
 
-Las líneas `ATTR`, como las de un BTile, se aceptan en un sprite, pero no se usan.
+Las líneas `ATTR` son solo para los BTiles: en un sprite son un error.
 
 ## Animación: FRAMES y SEQUENCE
 
@@ -262,8 +260,8 @@ empezar.
 | `NAME` | sí | Letras, dígitos y `_`. No puede ser `Main` |
 | `FRAMES` | sí | Números de frame separados por comas, **sin espacios**. El primer frame es el 0 |
 
-Puedes repetir frames (`FRAMES=0,1,2,1`), o usar el mismo frame en varias secuencias. datagen no
-comprueba que los frames existan: con `FRAMES 8` van del 0 al 7.
+Puedes repetir frames (`FRAMES=0,1,2,1`), o usar el mismo frame en varias secuencias. Los frames
+tienen que existir: con `FRAMES 8` van del 0 al 7.
 
 Todos los sprites tienen una secuencia llamada `Main` sin escribirla: todos sus frames, del primero al
 último. El nombre está reservado, así que no puedes definirla. Si ese orden es todo lo que necesitas,
@@ -332,6 +330,8 @@ Depende del modo de vídeo del juego, `CPC_MODE`:
 
 - Los colores tienen que ser colores del CPC (componentes `00`, `80` o `FF`) y estar en la paleta del
   juego, como en los [BTiles](05-BTILES.md).
+- Los píxeles transparentes del PNG cuentan como negros, no como transparentes. Píntalos con el
+  `MASKCOLOR`.
 - En los modos `1_IMASK` y `0_IMASK`, la pluma 0 (el primer color de la paleta) es siempre
   transparente en un sprite. Si tu dibujo la usa, recibes un aviso, y el fondo se ve a través de ella.
 - En los modos `1` y `1_IMASK`, un sprite sin `CPC_PNG_DATA` no puede tener un píxel a la vez en
@@ -397,20 +397,23 @@ En estos mensajes, `T` representa el nombre de tu sprite.
 |---|---|---|
 | `Sprite 'T' has no ROWS`, `... no COLS`, `... no FRAMES` | Falta una directiva obligatoria | Añádela. `FRAMES` es obligatoria también cuando es 1 |
 | `Sprite 'T' has no PIXELS`, `Sprite 'T' has no MASK` | Falta la mitad del dibujo | Añade `PIXELS` y `MASK`, o `PNG_DATA` y `PNG_MASK` |
-| `Sprite should have 16 PIXELS elements`, `Sprite should have 8 MASK elements` | El número de líneas está mal: falta un frame, o `HEIGHT` está mal | Pon `ROWS` x 8 líneas por cada uno de los `FRAMES`, o un `PNG_DATA` y un `PNG_MASK` por cada uno |
-| `Sprite 'T': PIXELS line should be of length ...` (o `MASK`) | Una línea es demasiado larga o demasiado corta, o `WIDTH` está mal | Escribe `COLS` x 16 caracteres, o `WIDTH` = `COLS` x 8. El número del mensaje solo es correcto si el sprite tiene tantas filas como columnas |
+| `Sprite 'T' should have 16 PIXELS elements`, `Sprite 'T' should have 8 MASK elements` | El número de líneas está mal: falta un frame, o `HEIGHT` está mal | Pon `ROWS` x 8 líneas por cada uno de los `FRAMES`, o un `PNG_DATA` y un `PNG_MASK` por cada uno |
+| `Sprite 'T': PIXELS lines should be of length 32 (COLS x 16), not 30` (o `MASK`) | Una línea es demasiado larga o demasiado corta, o `WIDTH` está mal | Escribe `COLS` x 16 caracteres, o `WIDTH` = `COLS` x 8 |
+| `SEQUENCE: ... 'FlyRight': there is no frame 8: with FRAMES 8 they are 0..7` | Una secuencia nombra un frame que no existe | Los frames van de 0 a `FRAMES` - 1 |
 | `Sprite 'T': SEQUENCE name 'Main' is reserved and should not be used` | Has definido `Main` | Dale otro nombre, o quítala si tiene todos los frames en orden |
 | `SPRITE: <file>, line 2: duplicate SPRITE name 'T'` | Dos sprites con el mismo nombre | Cambia uno de ellos |
-| `Syntax error: ... 'DATASET home' not recognized (SPRITE section)` | Un sprite no tiene `DATASET` | Quita la línea |
+| `Syntax error: ... 'DATASET home' not recognized (SPRITE section)`, `... 'ATTR INK_RED' not recognized ...` | Un sprite no tiene `DATASET` ni `ATTR` | Quita la línea |
 | `Syntax error: ... 'TYPE MASK' not recognized (SPRITE section)` | No existe la directiva `TYPE` (algunos ejemplos antiguos la tienen en un comentario) | Quita la línea |
-| `SCREEN X: ENEMY Y: sequence specified with SEQUENCE_A is not defined` | El enemigo nombra una secuencia que su sprite no tiene | Comprueba el nombre, también las mayúsculas |
-| `Use of uninitialized value ...` | Falta `FGCOLOR` o `MASKCOLOR`, o el rectángulo se sale en parte de la imagen | Corrige esa línea. Puede que el juego compile, pero el sprite saldrá mal |
-| `build/game_data/png/nope.png not found: No such file or directory` | `FILE` está mal | Escribe la ruta desde el directorio del juego, empezando por `game_data/` |
+| `ENEMY: ... ENEMY Bee1: sequence specified with SEQUENCE_A is not defined: sprite 'Bee' has no sequence 'Fly'` | El enemigo nombra una secuencia que su sprite no tiene | Comprueba el nombre, también las mayúsculas |
+| `PNG_DATA: ... missing FGCOLOR argument`, `PNG_MASK: ... missing MASKCOLOR argument` | Falta el color, o está en la otra línea | `FGCOLOR` es para `PNG_DATA`, `MASKCOLOR` para `PNG_MASK` |
+| `PNG_DATA: ... could not load PNG file build/game_data/png/nope.png` | `FILE` está mal | Escribe la ruta desde el directorio del juego, empezando por `game_data/` |
+| `PNG_DATA: ... PNG file ... is 256x128, the region 16x16 at 4800,0 does not fit` | El rectángulo está fuera de la imagen, o una parte de él | Corrige esa línea |
+| `PNG_DATA: ... FGCOLOR must be a colour of the ZX, RRGGBB in hexadecimal: ..., not 'D7D7D7'` (o `MASKCOLOR`) | No es un color del ZX | Usa el más cercano del ZX |
 | `PATCH_SPRITE: ... is not the name of an existing SPRITE` | Parcheas un sprite que no existe | Comprueba el nombre |
-| El sprite no se ve, o es una caja sólida | `FGCOLOR` o `MASKCOLOR` no es el color de la imagen, o no es un color del ZX | Mira el color en el editor de imágenes, y usa el más cercano del ZX |
+| El sprite no se ve, o es una caja sólida | `FGCOLOR` o `MASKCOLOR` no es el color de la imagen | Mira el color en el editor de imágenes, y usa el más cercano del ZX |
 | Hay una caja alrededor del sprite | Los píxeles transparentes no están en la máscara | Píntalos con el color de `MASKCOLOR` |
 | El dibujo mira a la izquierda y el hueco de la máscara a la derecha | `HMIRROR=1` está solo en una de las dos líneas | Escríbelo en las dos |
-| El reflejo no hace nada | Has escrito `PNG_HMIRROR` | En un sprite es `HMIRROR` |
+| `PNG_DATA: ... unknown argument PNG_HMIRROR` | Es el nombre que usan los BTiles | En un sprite es `HMIRROR` |
 | La bala sale cortada por la derecha o por abajo | `REAL_PIXEL_WIDTH` o `REAL_PIXEL_HEIGHT` es demasiado pequeño, o el dibujo no está en la esquina superior izquierda | Corrígelos, o quítalos |
 
 Y para el CPC:
@@ -420,7 +423,7 @@ Y para el CPC:
 | `Sprite 'Bullet01': frame 0, row 0, column 1: pixel set in both PIXELS and MASK, which CPC_MODE 1 cannot draw (...): clear it in one of them` | Un píxel está en el dibujo y en la máscara | Quítalo de `MASK`. En el ZX se ve igual |
 | `Sprite 'Bullet01': frame 0: 32 opaque pixels in pen 0, which CPC_MODE 1_IMASK draws transparent (the first at row 0, column 4)` | Un aviso: píxeles sólidos en el primer color de la paleta | Usa otro color, u otro orden en `CPC_PALETTE` |
 | `CPC_PNG_DATA: ... missing MASKCOLOR argument` | Siempre es obligatorio en un sprite | Añádelo |
-| `CPC_PNG_DATA: ... MASKCOLOR must be a colour RRGGBB in hex` | No son seis dígitos hexadecimales | Corrígelo |
+| `CPC_PNG_DATA: ... MASKCOLOR must be a colour RRGGBB in hexadecimal, not 'RED'` | No son seis dígitos hexadecimales | Corrígelo |
 | `... MASKCOLOR must be the same in all the CPC_PNG_DATA lines of a sprite` | Dos líneas tienen colores distintos | Usa un solo color |
 
 Los errores sobre el tamaño, la paleta y los colores de los gráficos son los mismos que los de los

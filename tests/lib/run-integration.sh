@@ -131,18 +131,10 @@ ti_src_key() {
         sha256sum | cut -d' ' -f1
 }
 
-# ti_target <game dir>: 48 or 128, as the Makefiles read it: the first
-# PLATFORM line (zx48 or zx128; nothing for another platform), else the first
-# ZX_TARGET line (the legacy alias)
+# ti_target <game dir>: 48 or 128, as the Makefiles read it (nothing for another
+# platform)
 ti_target() {
-    local p
-    p=$(grep -hE '^[[:space:]]*PLATFORM[[:space:]]+[A-Za-z0-9_]+[[:space:]]*$' "$1"/game_data/game_config/*.gdata 2>/dev/null |
-        head -1 | awk '{print tolower($2)}') || true
-    if [ -n "$p" ]; then
-        case "$p" in zx48) echo 48 ;; zx128) echo 128 ;; esac
-        return 0
-    fi
-    grep -hE 'ZX_TARGET.+(48|128)$' "$1"/game_data/game_config/*.gdata 2>/dev/null | head -1 | awk '{print $2}' || true
+    case "$(tools/detect-platform.sh "$1" 2>/dev/null)" in zx48) echo 48 ;; zx128) echo 128 ;; esac
 }
 
 # ti_endgame <game dir> <out>: endgame.jds, the verdict points of the game's

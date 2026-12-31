@@ -87,8 +87,8 @@ Las funciones de juego se declaran con líneas `GAME_FUNCTION` en
 `TYPE` es el momento en que se llama a la función, y `NAME` es el nombre de
 la función en C.  Una función de juego no recibe argumentos ni devuelve
 nada: `void my_function( void )`.  Trabaja con la variable global
-`game_state`, donde el motor guarda el estado del juego.  La sección
-"GAME_CONFIG data" de [DATAGEN.md](../../design/DATAGEN.md) describe todos los
+`game_state`, donde el motor guarda el estado del juego.  [Tu propio
+código](../../manual/es/12-GAME-FUNCTIONS.md), en el manual, describe todos los
 tipos.
 
 ¿Te acuerdas del fichero `menu.c` que creó `make new-game` en el [capítulo
@@ -322,9 +322,9 @@ void show_message( uint8_t param );
 
 Así que nuestras funciones tienen que tener exactamente estas formas:
 `uint8_t name( uint8_t param )` para una condición, y
-`void name( uint8_t param )` para una acción (una acción a la que las
-reglas llaman sin `PARAM` se declara `void name( void )`).  Dos cosas más
-que hay que tener en cuenta:
+`void name( uint8_t param )` para una acción, también cuando la regla no
+lleva `PARAM` (entonces `param` es 0).  Dos cosas más que hay que tener en
+cuenta:
 
 - Tienen que estar en el propio `game_src`, no en un directorio
   `codeset_N`: las reglas las llaman a través de una tabla que siempre está
@@ -335,7 +335,7 @@ que hay que tener en cuenta:
   [capítulo 16](TUT160-CODESETS.md)).  Las funciones a las que llaman las
   reglas no lo necesitan.
 
-La sección "Rule design" de [DATAGEN.md](../../design/DATAGEN.md) incluye
+[Reglas](../../manual/es/11-RULES.md), en el manual, incluye
 `CALL_CUSTOM_FUNCTION` junto con las demás condiciones y acciones.
 
 ## Cosas que pasan con el tiempo
@@ -353,8 +353,8 @@ ocurrir en cualquiera de ellas, y las reglas de una pantalla solo se
 comprueban mientras Marcos está en ella: necesitaríamos la misma regla en
 el fichero de flow de cada una de las cuatro pantallas.  En su lugar, usé
 el otro tipo de regla que vimos al final del [capítulo
-10](TUT100-RULES.md): una regla de eventos, para la pantalla especial
-`__EVENTS__`.  Las reglas de eventos no pertenecen a ninguna pantalla: se
+10](TUT100-RULES.md): una regla de eventos, con `WHEN GAME_EVENT` y sin
+`SCREEN`.  Las reglas de eventos no pertenecen a ninguna pantalla: se
 comprueban, sea cual sea la pantalla, cada vez que pasa algo en el juego
 (Marcos dispara, una pompa elimina a un enemigo, Marcos recoge un juguete
 o pierde una vida), y no el resto del tiempo.  Así que basta con una
@@ -365,7 +365,7 @@ regla.  Va en un fichero nuevo, `game_data/flow/Events.gdata`:
 // a bubble kills an enemy, Marcos picks up a toy or loses a life): his
 // father calls him (user flag 0x01: only once)
 BEGIN_RULE
-	SCREEN	__EVENTS__
+	WHEN	GAME_EVENT ANY
 	CHECK	GAME_TIME_MORE_THAN 60
 	CHECK	USER_FLAG_IS_RESET 0x01
 	DO	SET_USER_FLAG 0x01
@@ -375,8 +375,8 @@ END_RULE
 
 Algunas decisiones que tomé aquí:
 
-- Una regla de eventos no necesita `WHEN`.  Esta no comprueba qué evento
-  ha ocurrido, así que vale cualquiera: el mensaje no llega exactamente en
+- `WHEN GAME_EVENT` lleva los nombres de los eventos para los que es la
+  regla, o `ANY`.  Aquí vale cualquiera: el mensaje no llega exactamente en
   el segundo 60, sino en el primer evento después, lo que es suficiente
   para nuestra historia, y no cuesta casi nada.  En el [capítulo
   12](TUT120-SOUND.md) añadiremos más reglas a este fichero, cada una para
@@ -416,9 +416,9 @@ void hurry_up( void ) {
 `game_state.game_time` es el tiempo de juego, en segundos.)  Pero no lo
 hice: esta función se ejecuta en cada bucle del juego, todo el rato,
 también cuando no hay nada que hacer.  El bucle del juego tiene que ser
-rápido, o el juego se ralentiza: la documentación de DATAGEN avisa de que
-esta función "can hurt performance badly" (puede perjudicar mucho al
-rendimiento).  Nuestra regla solo se comprueba cuando pasa algo.
+rápido, o el juego se ralentiza: [el
+manual](../../manual/es/12-GAME-FUNCTIONS.md#user_game_loop-algo-en-cada-vuelta)
+avisa de que esta función tiene que ser muy corta.  Nuestra regla solo se comprueba cuando pasa algo.
 
 `USER_GAME_LOOP` es la herramienta adecuada para algo que de verdad hay que
 hacer todo el rato, p. ej. una animación o un efecto que cambia en cada

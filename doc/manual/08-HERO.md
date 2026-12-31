@@ -252,8 +252,8 @@ With a `BULLET` line, the hero shoots when the player presses fire. Without it, 
 | `SPRITE_FRAME_UP`, `SPRITE_FRAME_DOWN`, `SPRITE_FRAME_LEFT`, `SPRITE_FRAME_RIGHT` | no | the frame of the sprite to use in each direction. 0 by default |
 | `AUTOFIRE` | no | 1: he shoots again and again while fire is held. 0 (default): the player must release fire and press it again |
 | `COLOR` | no | the colour of the bullets, [as for the hero](#color) |
-| `WEAPON_ITEM` | no | the item that is the weapon: see [below](#a-weapon-that-must-be-found) |
-| `INITIALLY_ENABLED` | no | 0, together with `WEAPON_ITEM`. For a hero who can shoot from the start, leave it out |
+| `WEAPON_ITEM` | no | the item that is the weapon, with `INITIALLY_ENABLED=0`: see [below](#a-weapon-that-must-be-found) |
+| `INITIALLY_ENABLED` | no | 1 (default): he can shoot from the start. 0: not until he finds the weapon, and then `WEAPON_ITEM` is needed |
 
 - For a round bullet, one frame is enough: leave the `SPRITE_FRAME_...` out. For an arrow, draw
   four frames and say which is which: `SPRITE_FRAME_UP=0 SPRITE_FRAME_DOWN=1 SPRITE_FRAME_LEFT=2
@@ -298,8 +298,6 @@ When he picks up the knife, he can shoot.
 - Only picking up the item gives the weapon. The rule action `ADD_TO_INVENTORY` puts the item in
   the inventory but doesn't let him shoot, and `REMOVE_FROM_INVENTORY` takes it out but he still
   can. Add `HERO_ENABLE_WEAPON` or `HERO_DISABLE_WEAPON` to the same rule.
-- **Don't write `INITIALLY_ENABLED=1` without a `WEAPON_ITEM`.** Leave it out: that is how he
-  shoots from the start. With it, a game that has items doesn't build.
 
 ## The controls
 
@@ -354,11 +352,11 @@ one. `games/default` has all of this: the menu in `game_src/game_functions.c`, a
 |---|---|---|
 | `Hero has no HSTEP` (or another directive) | one that is needed is missing | add it: see the table [at the start](#in-short) |
 | `Hero 'Marcos': SEQUENCE_UP: undefined sequence 'WalkUpp' for sprite 'Marcos'` | the sprite has no sequence with that name | check the name, in the `.gdata` file of the sprite |
-| `HERO: ... COLOR must be one of INK_BLACK, ... , not 'WHITE'` | the colour isn't one of the eight constants | write `INK_WHITE` |
-| `HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES (3), not '5'` | more lives at the start than allowed | change one of them |
-| `HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed` | a weapon that could never be found | add `WEAPON_ITEM`, or take out `INITIALLY_ENABLED` |
+| `COLOR: ... the value must be one of INK_BLACK, ... , not 'WHITE'` | the colour isn't one of the eight constants | write `INK_WHITE` |
+| `LIVES: ... NUM_LIVES must be a number not above MAX_LIVES (3), not '5'` | more lives at the start than allowed | change one of them |
+| `STEADY_FRAMES: ... LEFT=28: sprite 'Marcos' has only the frames 0..27` | the sprite doesn't have that frame | count them from 0 |
+| `BULLET: ... INITIALLY_ENABLED=0 needs a WEAPON_ITEM, the item that enables the weapon` | a weapon that could never be found | add `WEAPON_ITEM`, or take out `INITIALLY_ENABLED` |
 | `Hero 'Marcos': BULLET: undefined WEAPON_ITEM 'Gun'` | no `ITEM` has that name | put an `ITEM NAME=Gun` in a screen |
-| `Undefined identifier 'WEAPON_ITEM_NUM'` when compiling | `INITIALLY_ENABLED=1` without a `WEAPON_ITEM` | take out `INITIALLY_ENABLED` |
 | The hero can't be seen in some places | he has no `COLOR`, and those cells have the same ink and paper | add `COLOR` |
 | He loses all his health at once | `IMMUNITY_PERIOD` is missing | give it, for example, 50 (one second) |
 | He can't get into a corridor | it is as wide as he is | make it one cell wider |

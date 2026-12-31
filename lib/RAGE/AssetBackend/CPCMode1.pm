@@ -159,8 +159,8 @@ sub sprite_frame_data {
                 # pen OR the sprite pen would give a third colour
                 foreach my $y ( 0 .. $#$pen ) {
                     foreach my $x ( grep { $pen->[ $y ][ $_ ] and $transp->[ $y ][ $_ ] } 0 .. $#{ $pen->[ $y ] } ) {
-                        die sprintf( "Sprite '%s': frame %d, row %d, column %d: pixel set in both PIXELS and MASK, which CPC_MODE 1 cannot draw (the background pen OR the sprite pen would give a third colour): clear it in one of them\n",
-                            $sprite->{'name'}, $frm, $y, $x );
+                        die sprintf( "Sprite '%s': frame %d, row %d, column %d: pixel set in both PIXELS and MASK, which CPC_MODE %s cannot draw (the background pen OR the sprite pen would give a third colour): clear it in one of them\n",
+                            $sprite->{'name'}, $frm, $y, $x, $self->{'cpc_mode'} // '1' );
                     }
                 }
                 my $sp = $colours->sprite_pen( $sprite );

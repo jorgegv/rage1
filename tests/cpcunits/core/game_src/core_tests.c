@@ -329,7 +329,7 @@ static void case_core_04( void ) {
 // last action, SET_USER_FLAG 0x01.  The inks themselves are not checked:
 // z88dk-ticks keeps no OUT (tier C does, C-palette_cpc-*).  The expected ink
 // numbers are the gate array's for firmware colours 1 (blue) and 18 (bright
-// green, BRIGHT_GREEN in the default CPC_COLOR_MAP, doc/design/DATAGEN.md)
+// green, BRIGHT_GREEN in the default CPC_COLOR_MAP, doc/manual/17-CPC.md)
 ////////////////////////////////////////////////////////////////////////////////
 
 typedef void (*act_fn)( struct flow_rule_action_s * ) __z88dk_fastcall;

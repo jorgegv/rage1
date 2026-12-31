@@ -91,7 +91,9 @@ tutorial](../../tutorial/es/TUT010-REQUIREMENTS.md) explica las dos formas de in
 con una prueba al final.
 
 También necesitas un editor de texto y, para los gráficos, un editor de imágenes que pueda guardar
-ficheros PNG, como GIMP.
+ficheros PNG, como GIMP. Si dibujas el mapa del juego como una imagen,
+[Tiled](https://www.mapeditor.org/), un editor de mapas gratuito, lo hace mucho más fácil: ver [Dibujar el
+mapa con MAPGEN](15-MAPGEN.md#dibujar-el-mapa-con-tiled).
 
 ## Tu primer build
 

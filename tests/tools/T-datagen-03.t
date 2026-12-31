@@ -14,14 +14,27 @@
 # Hexadecimal values of the LIVES_*/ENEMIES_* checks, TRACKER_PLAY_FX and the
 # WARP_TO_SCREEN hero position must reach the tables as written (D-64, #206).
 #
-# An unknown CHECK or DO name, in a screen rule or a game events (__EVENTS__)
-# rule, must be rejected by datagen with the file and line (D-13, fixed by
+# An unknown CHECK or DO name, in a screen rule or a game events (WHEN
+# GAME_EVENT) rule, must be rejected by datagen with the file and line (D-13, fixed by
 # #228: datagen accepted it and the C compiler failed later).
+#
+# WHEN GAME_EVENT (#543): its events are the first check of the rule, joined by
+# '|', and with ANY there is none; the rule is in the table of the events, also
+# when it is in a patch, and it can be one with a rule of a screen.
+#
+# TRACKER_SELECT_SONG by NAME gives the index of a song of a patch too, from a
+# rule in flow/ or in patches/flow/, both read before patches/game_config/
+# (#537); a number and a C name go to the table as they are; without a
+# TRACKER it is an error.
 #
 # CPC_SET_INK (#433, #441) on a CPC 6128: its table entries and feature; its
 # PEN must be one of the CPC_MODE's pens, or BORDER, which fails with the
 # file and line otherwise; on ZX it generates nothing: no feature, no table
 # entry, and a rule left without actions has none (.actions NULL).
+#
+# The functions of CALL_CUSTOM_FUNCTION always have a uint8_t argument in their
+# game_data.h declarations, also without PARAM (#538: a DO without PARAM did not
+# compile).
 
 use strict;
 use warnings;
@@ -58,7 +71,8 @@ my @checks = (
     [ 'GAME_TIME_EQUAL 12',			'.data.game_time.seconds = 12' ],
     [ 'GAME_TIME_MORE_THAN 13',			'.data.game_time.seconds = 13' ],
     [ 'GAME_TIME_LESS_THAN 14',			'.data.game_time.seconds = 14' ],
-    [ 'GAME_EVENT_HAPPENED 3',			'.data.game_event.event = 3' ],
+    # an event of the game's own (0x40, 0x80): a rule of a screen can see it (#539)
+    [ 'GAME_EVENT_HAPPENED 0x40',		'.data.game_event.event = 0x40' ],
 );
 
 my @actions = (
@@ -100,7 +114,7 @@ sub flow_game {
     my $tmp = make_game();
     edit_file( $tmp, 'game_config/Game.gdata', qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t128" );
     add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2',
-        map { write_file( $tmp, "music/$_.asm", "; song stub\n" ); "TRACKER_SONG NAME=$_ FILE=game_data/music/$_.asm" } qw( first second third ) );
+        map { write_file( $tmp, "music/$_.asm", "_tracker_song_$_:\n" ); "TRACKER_SONG NAME=$_ FILE=game_data/music/$_.asm" } qw( first second third ) );
     my $enemy = 'SPRITE=Hero COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=8 INITX=8 INITY=8 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
     add_lines( $tmp, 'map/Main.gdata', 'END_SCREEN',
         'OBSTACLE NAME=Gate BTILE=Block ROW=8 COL=8 CAN_CHANGE_STATE=1 ACTIVE=1',
@@ -143,6 +157,17 @@ sub rule_text {
         'rule table entry' );
     like( $c, qr/^struct flow_rule_s \*screen_Main_game_loop_rules\[ 1 \] = \{\n\t&all_flow_rules\[ 0 \]\n\};$/m,
         'screen GAME_LOOP rule table points to the rule' );
+}
+
+# CALL_CUSTOM_FUNCTION without PARAM (#538)
+{
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( 'CHECK CALL_CUSTOM_FUNCTION NAME=my_check', 'DO CALL_CUSTOM_FUNCTION NAME=my_action' ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'CALL_CUSTOM_FUNCTION without PARAM: datagen exits 0' ) or diag( $res->{err} );
+    my $h = slurp( "$res->{gen}/game_data.h" );
+    like( $h, qr/^uint8_t my_check\( uint8_t param \);$/m, 'CALL_CUSTOM_FUNCTION without PARAM: declaration of the CHECK function' );
+    like( $h, qr/^void my_action\( uint8_t param \);$/m, 'CALL_CUSTOM_FUNCTION without PARAM: declaration of the DO function' );
 }
 
 # hexadecimal values of the LIVES_*/ENEMIES_* checks, TRACKER_PLAY_FX and the
@@ -257,9 +282,48 @@ for my $m ( [ '1_MONO', 1 ], [ '1_MONO', 3, 'CPC_PALETTE 0,20,26,6' ], [ '2', 1 
         'CPC_SET_INK on ZX: the second rule has no actions' );
 }
 
+# the rules of the events (#543; T-datagen-04 has GAME_EVENT_HAPPENED in the
+# rules of a screen, where it is an error, #539), the last one in a patch.  A
+# screen can be called __EVENTS__
+{
+    my $tmp = make_game();
+    my $event_rule = sub { return join( '', "BEGIN_RULE\n", map( { "\t$_\n" } @_ ), "END_RULE\n" ) };
+    write_file( $tmp, 'map/Events.gdata', slurp( "$tmp/build/game_data/map/Main.gdata" ) =~ s/^\tNAME\t+Main$/\tNAME\t__EVENTS__/mr );
+    write_file( $tmp, 'flow/Rules.gdata', join( '',
+        $event_rule->( 'WHEN GAME_EVENT E_HERO_DIED', 'DO SET_USER_FLAG 1' ),
+        $event_rule->( "WHEN\tgame_event  E_ITEM_WAS_GRABBED  E_CRUMB_WAS_GRABBED\t0x40", 'DO SET_USER_FLAG 2' ),
+        $event_rule->( 'WHEN GAME_EVENT ANY', 'DO SET_USER_FLAG 3' ),
+        $event_rule->( 'WHEN GAME_EVENT any', 'CHECK LIVES_EQUAL 1', 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'DO SET_USER_FLAG 4' ),
+        $event_rule->( 'CHECK LIVES_EQUAL 1', 'CHECK GAME_EVENT_HAPPENED 3', 'DO SET_USER_FLAG 5', 'WHEN GAME_EVENT E_HERO_WAS_HIT' ),
+        $event_rule->( 'SCREEN __EVENTS__', 'WHEN GAME_LOOP', 'DO SET_USER_FLAG 3' ),
+    ) );
+    write_file( $tmp, 'patches/flow/Rules.gdata', $event_rule->( 'WHEN GAME_EVENT E_BULLET_WAS_SHOT', 'DO SET_USER_FLAG 6' ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'WHEN GAME_EVENT: datagen exits 0' ) or diag( $res->{err} );
+    is( $res->{err}, '', 'WHEN GAME_EVENT: no warnings' );
+    my $c = slurp( "$res->{gen}/game_data.c" );
+    my ( %checks, %flag );
+    while ( $c =~ /^struct flow_rule_check_s flow_rule_checks_(\d+)\[\d+\] = \{\n(.*?)^\};/msg ) {
+        my ( $n, $table ) = ( $1, $2 );
+        $checks{ $n + 0 } = [ $table =~ /RULE_CHECK_(\w+), \.data\.\w+\.\w+ = ([^ ]+) \}/g ];
+    }
+    $flag{ $1 + 0 } = $2 while $c =~ /flow_rule_actions_(\d+)\[1\] = \{\n\t\{ \.type = RULE_ACTION_SET_USER_FLAG, \.data\.user_flag\.flag = (\d)/g;
+    my ( $table ) = $c =~ /^struct flow_rule_s \*game_events_rule_table_rules\[ 6 \] = \{\n(.*?)^\};/ms;
+    is_deeply( [ map { [ $flag{ $_ }, @{ $checks{ $_ } // [] } ] } ( $table // '' ) =~ /all_flow_rules\[ (\d+) \]/g ], [
+        [ 1, GAME_EVENT_HAPPENED => 'E_HERO_DIED' ],
+        [ 2, GAME_EVENT_HAPPENED => 'E_ITEM_WAS_GRABBED|E_CRUMB_WAS_GRABBED|0x40' ],
+        [ 3 ],
+        [ 4, LIVES_EQUAL => 1, GAME_EVENT_HAPPENED => 'E_HERO_DIED' ],
+        [ 5, GAME_EVENT_HAPPENED => 'E_HERO_WAS_HIT', LIVES_EQUAL => 1, GAME_EVENT_HAPPENED => 3 ],
+        [ 6, GAME_EVENT_HAPPENED => 'E_BULLET_WAS_SHOT' ],
+    ], 'WHEN GAME_EVENT: the rules of the events, and their checks' );
+    is( scalar( grep { $_ == 3 } values %flag ), 1, 'WHEN GAME_EVENT ANY: one rule with the same one of a screen' );
+    like( $c, qr/^struct flow_rule_s \*screen___EVENTS___game_loop_rules\[ 1 \] = /m, 'the rule of a screen called __EVENTS__ is in the table of the screen' );
+}
+
 # unknown names: rejected with file and line (D-13, #228), in a screen rule and
 # in a game events rule; the unknown name is on line 4 of the rule file
-my @events = ( 'SCREEN __EVENTS__', 'CHECK GAME_EVENT_HAPPENED 1' );
+my @events = ( 'WHEN GAME_EVENT 1', 'CHECK LIVES_EQUAL 1' );
 for my $case (
     [ 'screen', 'CHECK', 'NO_SUCH_CHECK', rule_text( 'CHECK NO_SUCH_CHECK 1', 'DO END_OF_GAME' ) ],
     [ 'screen', 'DO', 'NO_SUCH_ACTION', rule_text( 'DO NO_SUCH_ACTION 1' ) ],
@@ -274,6 +338,39 @@ for my $case (
     like( $res->{err}, qr{^RULE: \S*flow/Rules\.gdata, line 4: unknown $keyword name '$name'$}m,
         "unknown $keyword name in a $where rule: message names it, the file and the line" );
     like( $res->{err}, qr/^\*\*\* 1 errors were found in configuration$/m, "unknown $keyword name in a $where rule: one error" );
+}
+
+# TRACKER_SELECT_SONG: the songs of the GAME_CONFIG and those of a patch (#537)
+{
+    my $rule = sub { return join( '', "BEGIN_RULE\n\tSCREEN\tMain\n\tWHEN\tENTER_SCREEN\n", ( map { "\tDO\tTRACKER_SELECT_SONG $_\n" } @_ ), "END_RULE\n" ) };
+    my $song = sub { return "TRACKER_SONG NAME=$_[0] FILE=game_data/music/$_[0].asm" };
+    my $tmp = make_game();
+    write_file( $tmp, "music/$_.asm", "_tracker_song_$_:\n" ) for qw( first second third );
+    add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2 IN_GAME_SONG=first', $song->( 'first' ) );
+    write_file( $tmp, 'patches/game_config/Songs.gdata', join( "\n\t", 'PATCH_GAME_CONFIG', $song->( 'second' ), $song->( 'third' ) ) . "\nEND_GAME_CONFIG\n" );
+    write_file( $tmp, 'flow/Songs.gdata', $rule->( 'second', 'first' ) );
+    write_file( $tmp, 'patches/flow/Songs.gdata', $rule->( 'third', 1, 'TRACKER_SONG_THIRD', 'TRACKER_IN_GAME_SONG' ) );
+    my $r = run_datagen( $tmp );
+    is( $r->{status}, 0, 'songs of a patch: datagen exits 0' ) or diag( $r->{err} );
+    is( $r->{err}, '', 'songs of a patch: no warnings' );
+    is_deeply( [ slurp( "$r->{gen}/game_data.c" ) =~ /\.num_song = (\w+)/g ], [ qw( 1 0 2 1 TRACKER_SONG_THIRD TRACKER_IN_GAME_SONG ) ],
+        'songs of a patch: a NAME is its index, also in a patch; a number and a C name stay' );
+
+    # all the songs in the patch, and no IN_GAME_SONG (#538)
+    $tmp = make_game();
+    write_file( $tmp, 'music/only.asm', "_tracker_song_only:\n" );
+    add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2' );
+    write_file( $tmp, 'patches/game_config/Songs.gdata', "PATCH_GAME_CONFIG\n\t" . $song->( 'only' ) . "\nEND_GAME_CONFIG\n" );
+    write_file( $tmp, 'flow/Songs.gdata', $rule->( 'only' ) );
+    $r = run_datagen( $tmp );
+    is( $r->{status}, 0, 'songs only in a patch: datagen exits 0' ) or diag( $r->{err} );
+    like( slurp( "$r->{gen}/game_data.c" ), qr/\.num_song = 0\b/, 'songs only in a patch: the index of the NAME' );
+
+    $tmp = make_game();
+    write_file( $tmp, 'flow/Songs.gdata', $rule->( 'first' ) );
+    $r = run_datagen( $tmp );
+    isnt( $r->{status}, 0, 'TRACKER_SELECT_SONG without a TRACKER: datagen fails' );
+    like( $r->{err}, qr/^RULE: .*, line 4: DO TRACKER_SELECT_SONG: it needs a TRACKER in the GAME_CONFIG$/m, 'TRACKER_SELECT_SONG without a TRACKER: the message' );
 }
 
 done_testing();

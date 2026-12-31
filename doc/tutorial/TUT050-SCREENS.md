@@ -116,8 +116,9 @@ Finally, the game must know which screen to start at: in `Game.gdata`, the
 ```
 
 The `SCREEN` element has many more settings, which the next chapters add
-to our bedroom: see [DATAGEN.md](../design/DATAGEN.md), section "SCREEN data", for
-all of them, and section "GAME_CONFIG data" for the areas and colours.
+to our bedroom: see [Screens](../manual/07-SCREENS.md) in the manual for all of
+them, and [The game configuration](../manual/04-GAME-CONFIG.md) for the areas and
+colours.
 
 ## The result
 
@@ -137,7 +138,7 @@ BEGIN_GAME_CONFIG
 	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
 	SOUND		GAME_WON=BEEPFX_SELECT_7
 	SOUND		GAME_OVER=BEEPFX_JET_BURST
-	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=20 RIGHT=30
 	TITLE_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=30
 	LIVES_AREA	TOP=22 LEFT=1 BOTTOM=23 RIGHT=8

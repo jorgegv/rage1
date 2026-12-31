@@ -203,13 +203,13 @@ foreach my $c (	# name, SHARED_BTILE_CELLS, options
 }
 
 foreach my $c (
-    [ 'SIZE=2048', 'ENABLED must be 0 or 1' ],
-    [ 'ENABLED=yes', 'ENABLED must be 0 or 1' ],
-    [ 'ENABLED=1 SIZE=2K', 'SIZE must be a number of bytes from 1 to 16384' ],
-    [ 'ENABLED=1 SIZE', 'SIZE must be a number of bytes from 1 to 16384' ],
-    [ 'ENABLED=1 SIZE=0', 'SIZE must be a number of bytes from 1 to 16384' ],
-    [ 'ENABLED=1 SIZE=16385', 'SIZE must be a number of bytes from 1 to 16384' ],
-    [ 'ENABLED=1 BASE=0x0100', 'unknown option BASE' ],
+    [ 'SIZE=2048', 'missing ENABLED argument. SHARED_BTILE_CELLS needs ENABLED, and can have SIZE' ],
+    [ 'ENABLED=yes', "ENABLED must be 0 or 1, not 'yes'" ],
+    [ 'ENABLED=1 SIZE=2K', "SIZE must be a number from 1 to 16384, not '2K'" ],
+    [ 'ENABLED=1 SIZE', "'SIZE' is not ARGUMENT=value (there can't be blanks around '=' nor inside a value). SHARED_BTILE_CELLS needs ENABLED, and can have SIZE" ],
+    [ 'ENABLED=1 SIZE=0', "SIZE must be a number from 1 to 16384, not '0'" ],
+    [ 'ENABLED=1 SIZE=16385', "SIZE must be a number from 1 to 16384, not '16385'" ],
+    [ 'ENABLED=1 BASE=0x0100', 'unknown argument BASE. SHARED_BTILE_CELLS needs ENABLED, and can have SIZE' ],
 ) {
     my ( $shared, $msg ) = @$c;
     my $r = run_datagen( game( shared => $shared ), platform => 'cpc6128' );

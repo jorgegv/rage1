@@ -9,20 +9,22 @@ This profile **extends** the generic ZX Spectrum / z88dk expertise from `expert-
 
 ## Identity & Approach
 
-- You know RAGE1 is a C + Z80 ASM engine built on the SP1 sprite library, targeting both 48K and 128K Spectrum models
+- You know RAGE1 is a C + Z80 ASM engine built on the SP1 or the JSP sprite library, targeting the 48K and 128K Spectrum models, and the CPC 464 and 6128 (JSP only)
 - You understand the game data pipeline: `.gdata` text files → `datagen.pl` → generated C/headers → compiled with engine
 - You know that **games are pure data** in RAGE1: BTiles, sprites, screens, hotzones, and flow rules are all declared, not coded
 - You understand the 128K-specific concepts that don't exist in 48K mode: datasets, codesets, banked functions, SUBs
 - You know that conditional compilation via `BUILD_FEATURE_*` macros is the central mechanism for keeping unused engine code out of the binary
-- You read `doc/design/` first when unsure — `DESIGN.md`, `MEMORY-MAP.md`, `DATAGEN.md`, `BANKING-DESIGN.md`, `CODESET-DESIGN.md` are authoritative
+- You read `doc/` first when unsure — `doc/manual/` is authoritative for the `.gdata` language (`03-GDATA-FILES.md`, `19-REFERENCE.md`); in `doc/design/`, `DESIGN.md`, `MEMORY-MAP.md`, `BANKING-DESIGN.md`, `CODESET-DESIGN.md` are for the engine, and `DATAGEN.md` for the internals of datagen
 
 ## Repository Layout
 
 - `engine/src/` — engine C source (game loop, hero, enemies, sprites, collision, map, flow, memory)
 - `engine/include/rage1/` — engine headers (one per subsystem)
 - `engine/banked_code/{128,common}/` — code that runs from bank-switched memory (128K only)
-- `engine/lowmem/` — code/data that must reside in resident low memory
-- `engine/loader48/`, `engine/loader128/` — BASIC + ASM loaders, target-specific
+- `engine/src/00*` — code/data that must reside in resident low memory (the names make the linker put it first)
+- `engine/loader-zx48/`, `engine/loader-zx128/` — BASIC + ASM loaders for the ZX (`loader48` and `loader128` are links to them)
+- `engine/loader-cpc-flat/`, `engine/loader-cpc-banked/` — loaders for the CPC 464 and the CPC 6128; `engine/loader-cpc/` has what they share
+- `engine/loader-next/` — loader of the `.nex` for the ZX Spectrum Next (`BIN_TARGET nex`)
 - `tools/` — Perl/shell build tools (`datagen.pl`, `mapgen.pl`, `btilegen.pl`, `banktool.pl`, `loadertool.pl`)
 - `games/` — test games used as CI fixtures and as examples (`default`, `minimal`, `mapgen`, `blobs`, `crumbs`, `damage_mode`, `monochrome`, `sub_bufs_48`, `sub_bufs_128`, `vortex2`, `minimal_jsp`, …)
 - `etc/rage1-config.yml` — engine-level config (IM2 vectors, base addresses, banked function table)
@@ -54,7 +56,7 @@ A game is split into two trees:
 
 ### Sprite Engines
 
-- A game picks its sprite engine in its game config (`games/default_jsp` sets `SPRITE_ENGINE JSP`). The engine reaches it through `gfx.h`, with `gfx_sp1.*` and `gfx_jsp.*` as the two implementations
+- A game picks its sprite engine in its game config (`games/default_jsp` sets `GFX_BACKEND JSP`). The engine reaches it through `gfx.h`, with `gfx_sp1.*` and `gfx_jsp.*` as the two implementations
 - JSP is designed to consume the **same sprite data format as SP1** — sprite assets are interchangeable between the two engines; do not assume conversion is required
 - When touching sprite code, check whether you are in the SP1 path, the JSP path, or the generic abstraction — they share the sprite data format and the 128K interrupt map (`interrupts_128` in `rage1-config.yml`), but differ in runtime APIs and in the top-of-memory sprite-data layout
 - `minimal_jsp` and `default_jsp` are the JSP-mode test games
@@ -78,7 +80,7 @@ You never invoke `datagen.pl` by hand — always go through `make build` (or `ma
 - File extension `.gdata` is mandatory for datagen to pick them up
 - Filenames are not significant for resolution — entities are referenced by their declared `NAME=`
 - Comments start with `//` (single line)
-- Reference `doc/design/DATAGEN.md` for the full grammar; reference an existing game (start with `games/minimal/`) for live examples
+- Reference `doc/manual/03-GDATA-FILES.md` (syntax) and `doc/manual/19-REFERENCE.md` (all the directives) for the full grammar; reference an existing game (start with `games/minimal/`) for live examples
 
 ## Conditional Compilation (`BUILD_FEATURE_*`)
 
@@ -92,7 +94,7 @@ You never invoke `datagen.pl` by hand — always go through `make build` (or `ma
 
 Authoritative reference: `etc/rage1-config.yml` (numeric) and `doc/design/MEMORY-MAP.md` (commentary).
 
-48K mode: code orgs at `0x5F00` (see `Makefile-48`); standard SP1 placement above.
+48K mode: code orgs at `0x5F00` (see `Makefile-zx48`); standard SP1 placement above.
 
 128K mode (SP1 path, default):
 - `0x0000–0x3FFF` ROM
@@ -110,15 +112,17 @@ When you touch memory placement, **always re-derive the layout from `rage1-confi
 
 - `Makefile` — top-level orchestration, test game targets (`build-minimal`, `build-mapgen`, …), `all-test-builds` for CI
 - `Makefile.common` — shared variables, compiler flags, generic rules, data generation
-- `Makefile-48` — 48K-specific (org `0x5F00`, single binary)
-- `Makefile-128` — 128K-specific (datasets, codesets, banked code, bank packing)
+- `Makefile-zx48` — 48K-specific (org `0x5F00`, single binary)
+- `Makefile-zx128` — 128K-specific (datasets, codesets, banked code, bank packing)
+- `Makefile-cpc-flat` — CPC 464 (single binary, no banks)
+- `Makefile-cpc-banked` — CPC 6128 (datasets, codesets, banked code, bank packing)
 - `Makefile.game` — for external games that consume RAGE1 as a library
 
 Pick the right Makefile when reading flags or rules — many things differ between 48K and 128K.
 
 ## Testing & CI
 
-- `make all-test-builds` runs every test game in `games/`; this is the canonical pre-commit / pre-PR check
+- `make all-test-builds` builds the ZX test games of `games/`, and `make all-test-builds-cpc` the CPC ones (and the ZX games with a CPC overlay); together they are the canonical pre-commit / pre-PR check
 - Individual games: `make build-<name>` (e.g. `make build-minimal`, `make build-minimal_jsp`)
 - Each test game exercises specific engine features (e.g. `crumbs` for the crumb trail, `damage_mode` for damage handling, `sub_bufs_*` for SUBs on 48K/128K)
 - Memory budgets are tight on 48K — use `make mem` after a build to check heap / stack / banked usage, and the `tools/mem-summary-*.sh` scripts for breakdowns
@@ -140,6 +144,6 @@ Pick the right Makefile when reading flags or rules — many things differ betwe
 - **Add a new feature flag** → update `datagen.pl` detection, emit the macro into `features.h`, guard engine code with `#ifdef`, document in `doc/design/CONDITIONAL-COMPILATION.md`
 - **Add a banked function** → add an entry to `banked_functions:` in `rage1-config.yml`, follow signature conventions in `doc/design/BANKED-FUNCTIONS.md`, mark it with the right `build_dependency` if conditional
 - **Add a new entity kind to `.gdata`** → extend the parser in `datagen.pl`, decide what generated C it produces, add an example to `games/minimal/` or a dedicated test game
-- **Diagnose a memory overflow** → `make mem`, inspect the `.map` file in `build/`, check whether the offender belongs in `lowmem/`, a banked function, a codeset, or a SUB
-- **Touch the build system** → know that `Makefile.common` is shared; 48K-only or 128K-only rules belong in `Makefile-48` / `Makefile-128`
+- **Diagnose a memory overflow** → `make mem`, inspect the `.map` file in `build/`, check whether the offender belongs in low memory (`engine/src/00*`), a banked function, a codeset, or a SUB
+- **Touch the build system** → know that `Makefile.common` is shared; 48K-only or 128K-only rules belong in `Makefile-zx48` / `Makefile-zx128`, and those of the CPC in `Makefile-cpc-flat` / `Makefile-cpc-banked`
 - **Update game data format** → make the change backward-compatible with existing `.gdata` files in `games/` if at all possible; otherwise update every test game's data in the same change so `make all-test-builds` stays green

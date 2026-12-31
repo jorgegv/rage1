@@ -29,7 +29,7 @@
 // at the end; a case also checks that all its parts ran (check 99).
 //
 // Expected values come from the game data (game_data/, the common game) and
-// the documented semantics (doc/design/DATAGEN.md: SCREEN, HOTZONE, BACKGROUND,
+// the documented semantics (doc/manual/07-SCREENS.md: SCREEN, HOTZONE, BACKGROUND,
 // TITLE, WARP_TO_SCREEN with omitted DEST_HERO_X/Y keeping the hero's
 // coordinate, flow rule moments; TEST-PLAN.md 6.8), never from the engine
 // code under test. Pixel rows below are the btiles' PIXELS lines, one bit
@@ -737,7 +737,7 @@ static void phase_base( void ) {
 #endif // TEST_VARIANT_base
 
 #ifdef TEST_VARIANT_lost_warp
-// U-map-03: WARP_TO_SCREEN from an __EVENTS__ rule (on E_BULLET_WAS_SHOT)
+// U-map-03: WARP_TO_SCREEN from a WHEN GAME_EVENT rule (on E_BULLET_WAS_SHOT)
 // and from Screen05's ENTER_SCREEN rule after a screen switch must take
 // effect: the game ends up on Screen04 at (120,120) (D-03, fixed in #220).
 // U-map-03-exit: a warp asked by Screen06's EXIT_SCREEN rule while leaving

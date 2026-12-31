@@ -141,8 +141,7 @@ bss had 256 bytes less above `load_limit` there:
 | `0_IMASK` | `0xB7CD` | 42,492 (up to `load_limit`) | 46,797 (up to JSP's tables) | 4,305 | 192, `0x0040-0x00FF` | 2,099 |
 | `2` | `0xA066` | 40,806 (up to JSP's tables) | 40,806 (up to JSP's tables) | none | 192, `0x0040-0x00FF` | 8,090 |
 
-What the demo games gained, from `make mem` (z88dk 2.4, JSP v0.4.4; the
-z88dk 2.5 figures are in `doc/design/USAGE-OVERVIEW.md`, #271): the loaded image
+What the demo games gained, from `make mem` (z88dk 2.4, JSP v0.4.4): the loaded image
 and the room left (`FREE`) built for #456, with the bss loaded and the
 stack below JSP's tables but in mode 2, and now. The image is smaller by
 the bss; `FREE` grows by as much of the bss as fits above `load_limit`
@@ -498,9 +497,10 @@ enabled).
 
 `tools/banktool.pl -p cpc-banked` lays them out (codeset N at the start of
 bank `codeset_valid_banks[N]`); each populated bank is the disc file
-`GAME.B<n>`. Datasets are stored ZX0-compressed and decompressed into DSBUF
-by `dataset_activate()`; codesets are paged in and called in place at
-`0x4000`.
+`GAME.B<n>`. For the datasets, banks 5, 6 and 7 are filled first, and bank
+4 last, after the engine's banked code (#542). Datasets are stored
+ZX0-compressed and decompressed into DSBUF by `dataset_activate()`;
+codesets are paged in and called in place at `0x4000`.
 
 ### BTile cells shared by the datasets (#516)
 
@@ -596,9 +596,10 @@ BANK 5
   (`JSP_CPC_DATA_START`) up to the window. A game with the block of shared
   BTile cells (above) has it as `sharedcells`, and the buffer after it.
 - Each bank of `banking.cpc-banked` (4-7) lists what banktool put in it: the
-  banked code in bank 4, the codesets and the datasets (their size in the
-  bank, compressed, and uncompressed); `USED` is the size of its bank file,
-  `bank_<n>.bin` (`GAME.B<n>` on the disc), and a bank without one is empty.
+  banked code in bank 4, the codesets and the datasets (any bank can have
+  them; their size in the bank, compressed, and uncompressed); `USED` is the
+  size of its bank file, `bank_<n>.bin` (`GAME.B<n>` on the disc), and a
+  bank without one is empty.
 
 The figures agree with those the build prints: the section check's
 `OK: program ...` line (program end and bytes free), its `low memory:` line

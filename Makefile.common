@@ -10,6 +10,10 @@
 
 .SILENT:
 
+# 'make' with no goal, with any of the Makefiles that include this one: without
+# it, it would be the first rule below, $(RAGE1_LIB)
+.DEFAULT_GOAL		:= help
+
 # RAGE1_OUT_DIR is the top Makefile's (#168): here it would build in this tree
 ifneq ($(RAGE1_OUT_DIR),)
 $(error RAGE1_OUT_DIR=$(RAGE1_OUT_DIR) is honoured by the top Makefile only: make <goal> RAGE1_OUT_DIR=...)
@@ -55,19 +59,11 @@ TEST_GAMES_DIR		= games
 DEFAULT_TARGET_GAME	= $(TEST_GAMES_DIR)/default
 TARGET_GAME		:= $(if $(target_game),$(target_game),$(DEFAULT_TARGET_GAME))
 
-# gfx backend selection: read from game config .gdata (same pattern as ZX_TARGET)
-# Accepts both the new GFX_BACKEND keyword and the legacy SPRITE_ENGINE alias
-# (silent, indefinite — per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
-# Defaults to 'sp1' when not specified; in a CPC build (ZCC_TARGET +cpc,
-# set by Makefile-cpc-* before including this file) to 'jsp', as datagen
-# does for every CPC game (#403, #405).  A PATCH_GAME_CONFIG of a platform
-# overlay may set it too (#364: games/minimal on cpc464), and wins, as it
-# does in datagen: patches are read last
-BUILD_GFX_BACKEND	:= $(shell grep -hE '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
-			   $(BUILD_DIR)/game_data/game_config/*.gdata \
-			   $(BUILD_DIR)/game_data/patches/game_config/*.gdata 2>/dev/null | \
-			   grep -vP '^\s*//' | tail -1 | awk '{print tolower($$2)}')
-BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),$(if $(filter +cpc,$(ZCC_TARGET)),jsp,sp1))
+# gfx backend: the one that datagen left in features.h, from the GFX_BACKEND (or
+# SPRITE_ENGINE, its old name) of the game or of its patches; 'sp1' if there is
+# no JSP in it.  In a CPC build (ZCC_TARGET +cpc, set by Makefile-cpc-* before
+# including this file), always 'jsp' (#403, #405)
+BUILD_GFX_BACKEND	:= $(if $(filter +cpc,$(ZCC_TARGET))$(shell grep -sw BUILD_FEATURE_GFX_BACKEND_JSP $(GENERATED_DIR)/features.h),jsp,sp1)
 
 # Main sources and objs (the ZX list: the CPC Makefiles reassign CSRC/ASMSRC
 # from their own wildcards).  CPC-only engine sources hold no ZX code and
@@ -86,8 +82,10 @@ ENGINE_LIB_CSRC		:= $(addprefix $(ENGINE_DIR)/src/,btile_remove.c controller_res
 			   gfx_jsp_print_string.c hotzone.c sprite_free.c util.c) \
 			   $(if $(shell grep -sw BUILD_FEATURE_ANIMATED_BTILES $(GENERATED_DIR)/features.h),,$(ENGINE_DIR)/src/00lowmem_a16_a8_r8.c) \
 			   $(if $(filter +cpc,$(ZCC_TARGET)),$(ENGINE_LIB_CPC_CSRC))
-CSRC 			= $(filter-out $(ENGINE_CPC_ONLY_CSRC) $(ENGINE_LIB_CSRC),$(wildcard $(ENGINE_DIR)/src/*.c)) $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
-ASMSRC			= $(wildcard $(ENGINE_DIR)/src/*.asm) $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
+# $(sort): the order of the sources is that of the link, and must not depend on
+# the locale
+CSRC 			= $(filter-out $(ENGINE_CPC_ONLY_CSRC) $(ENGINE_LIB_CSRC),$(sort $(wildcard $(ENGINE_DIR)/src/*.c))) $(sort $(wildcard $(GAME_SRC_DIR)/*.c)) $(sort $(wildcard $(GENERATED_DIR)/*.c))
+ASMSRC			= $(sort $(wildcard $(ENGINE_DIR)/src/*.asm)) $(sort $(wildcard $(GAME_SRC_DIR)/*.asm)) $(sort $(wildcard $(GENERATED_DIR)/*.asm))
 SRC			= $(CSRC) $(ASMSRC)
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 
@@ -109,10 +107,11 @@ CELL_MAP_CELL_SIZE	= $(if $(CELL_MAPS_TAB),$(shell sed -n 's/^[#]define CELL_MAP
 # generated/cell_maps.asm, that includes these packed grids
 CELL_MAPS_GRIDS		= $(if $(wildcard $(GENERATED_DIR)/cell_maps.asm),$(patsubst %.bin,%.zx0,$(wildcard $(CELL_MAPS_DIR)/grid_*.bin)))
 
-# banktool's -m: the size of a cell, or 0 if the game has SCREEN_STORE CELLMAP but
-# no plain obstacles, so no cell maps.  The last SCREEN_STORE wins, as in datagen.
-# And -C if datagen packed the cells with the Chain
-GAME_SCREEN_STORE	= $(shell cat $(GDATA_FILES) $(GDATA_PATCHES) /dev/null 2>/dev/null | awk '$$1 == "SCREEN_STORE" { s = toupper( $$2 ) } END { print s }')
+# banktool's -m: the size of a cell, or 0 if the game has SCREEN_STORE CELLMAP
+# (datagen leaves the SCREEN_STORE of the game in generated/screen_store) but
+# no plain obstacles, so no cell maps.  And -C if datagen packed the cells with
+# the Chain
+GAME_SCREEN_STORE	= $(shell cat $(GENERATED_DIR)/screen_store 2>/dev/null)
 BANKTOOL_CELL_MAPS	= $(if $(CELL_MAPS_TAB),-m $(CELL_MAP_CELL_SIZE)$(if $(shell grep -sw BUILD_FEATURE_CELL_MAPS_CHAIN $(GENERATED_DIR)/features.h), -C),$(if $(filter CELLMAP,$(GAME_SCREEN_STORE)),-m 0))
 
 # The end of the message of a dataset that does not fit in the buffer
@@ -148,13 +147,13 @@ BANKED_CODE_DIR_128		= $(BANKED_CODE_DIR)/128
 # generated 128 sources and engine/banked_code/128, where it was before it
 # moved here, so the 128K banked code keeps its layout.
 BANKED_CODE_DIR_AUDIO		= $(BANKED_CODE_DIR)/audio
-BANKED_CODE_CSRC_AUDIO		= $(wildcard $(BANKED_CODE_DIR_AUDIO)/*.c )
-BANKED_CODE_ASMSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.asm ) $(wildcard $(BANKED_CODE_DIR_128)/*.asm )
-BANKED_CODE_CSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.c )   $(BANKED_CODE_CSRC_AUDIO) $(wildcard $(BANKED_CODE_DIR_128)/*.c )
+BANKED_CODE_CSRC_AUDIO		= $(sort $(wildcard $(BANKED_CODE_DIR_AUDIO)/*.c))
+BANKED_CODE_ASMSRC_128		= $(sort $(wildcard $(GENERATED_DIR_BANKED_128)/*.asm)) $(sort $(wildcard $(BANKED_CODE_DIR_128)/*.asm))
+BANKED_CODE_CSRC_128		= $(sort $(wildcard $(GENERATED_DIR_BANKED_128)/*.c))   $(BANKED_CODE_CSRC_AUDIO) $(sort $(wildcard $(BANKED_CODE_DIR_128)/*.c))
 BANKED_CODE_SRC_128		= $(BANKED_CODE_ASMSRC_128) $(BANKED_CODE_CSRC_128)
 BANKED_CODE_OBJS_128		= $(BANKED_CODE_ASMSRC_128:.asm=.o) $(BANKED_CODE_CSRC_128:.c=.o)
-BANKED_CODE_ASMSRC_COMMON	= $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm ) $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.asm )
-BANKED_CODE_CSRC_COMMON		= $(wildcard $(BANKED_CODE_DIR_COMMON)/*.c ) $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.c )
+BANKED_CODE_ASMSRC_COMMON	= $(sort $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm)) $(sort $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.asm))
+BANKED_CODE_CSRC_COMMON		= $(sort $(wildcard $(BANKED_CODE_DIR_COMMON)/*.c)) $(sort $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.c))
 BANKED_CODE_SRC_COMMON		= $(BANKED_CODE_ASMSRC_COMMON) $(BANKED_CODE_CSRC_COMMON)
 BANKED_CODE_OBJS_COMMON		= $(BANKED_CODE_ASMSRC_COMMON:.asm=.o) $(BANKED_CODE_CSRC_COMMON:.c=.o)
 # cpc-banked banked-code sources (B6 step 7): CPC-6128 counterpart of the _128
@@ -163,8 +162,8 @@ BANKED_CODE_OBJS_COMMON		= $(BANKED_CODE_ASMSRC_COMMON:.asm=.o) $(BANKED_CODE_CS
 # Stage B7. Empty wildcards on the ZX / cpc-flat builds (which never reference
 # these vars) -> inert there. Mirrors engine/banked_code/cpc-banked/README.md.
 BANKED_CODE_DIR_CPC_BANKED	= $(BANKED_CODE_DIR)/cpc-banked
-BANKED_CODE_ASMSRC_CPC_BANKED	= $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.asm ) $(wildcard $(BANKED_CODE_DIR_CPC_BANKED)/*.asm )
-BANKED_CODE_CSRC_CPC_BANKED	= $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.c )   $(wildcard $(BANKED_CODE_DIR_CPC_BANKED)/*.c )
+BANKED_CODE_ASMSRC_CPC_BANKED	= $(sort $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.asm)) $(sort $(wildcard $(BANKED_CODE_DIR_CPC_BANKED)/*.asm))
+BANKED_CODE_CSRC_CPC_BANKED	= $(sort $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.c))   $(sort $(wildcard $(BANKED_CODE_DIR_CPC_BANKED)/*.c))
 BANKED_CODE_SRC_CPC_BANKED	= $(BANKED_CODE_ASMSRC_CPC_BANKED) $(BANKED_CODE_CSRC_CPC_BANKED)
 BANKED_CODE_OBJS_CPC_BANKED	= $(BANKED_CODE_ASMSRC_CPC_BANKED:.asm=.o) $(BANKED_CODE_CSRC_CPC_BANKED:.c=.o)
 BIN_BANKED_CODE			= $(BANKED_CODE_DIR)/banked_code.bin
@@ -176,9 +175,11 @@ BANK_BINS		= $(wildcard $(GENERATED_DIR)/bank_*.bin )
 BANK_TAPS		= $(BANK_BINS:.bin=.tap)
 
 # SUB binaries and taps
-# The order of the SUBs must be _always_ the one of the GAME_CONFIG file
-SUB_DIRS		= $(shell grep -P '^\s*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/Game.gdata |sed 's://.*$$::' |grep -Poi 'NAME=\w+'|cut -f2 -d=|sed 's/^/sub_/g')
-SUB_BINS		= $(shell grep -P '^\s*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/Game.gdata |sed 's://.*$$::' |grep -Poi 'NAME=\w+'|cut -f2 -d=|sed 's/^/sub_/g'|sed 's/$$/.bin/g')
+# datagen leaves them in generated/single_use_blobs, one line per SUB, in the
+# order that they run in, which must be _always_ the one of the
+# SINGLE_USE_BLOB lines of the game
+SUB_LIST		= $(GENERATED_DIR)/single_use_blobs
+SUB_BINS		= $(patsubst NAME=%,sub_%.bin,$(filter NAME=%,$(shell cat $(SUB_LIST) 2>/dev/null)))
 SUB_TAPS		= $(SUB_BINS:.bin=.tap)
 
 # Loader routine and tap
@@ -248,7 +249,7 @@ CODESET_ASSETS_BASE_CPC	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"codeset_assets_base"} // "0x4000"')
 
-# The files that this build makes (#532, BIN_TARGET in doc/design/DATAGEN.md): the
+# The files that this build makes (#532, BIN_TARGET in doc/design/BIN-TARGETS.md): the
 # targets of the game, which datagen leaves in generated/bin_targets when it
 # has a BIN_TARGET, already checked, or the platform's default.  bin-<target>
 # makes the file of one from a finished build, $(call bin_file,<target>).
@@ -271,16 +272,17 @@ FINAL_TAP		= $(call bin_file,tap)
 # directive carries 'zx48' / 'zx128'; we map back to the legacy
 # 48 / 128 internal token so the Makefile-48 / Makefile-128 selection
 # (and every other ZX_TARGET-keyed lookup downstream) keeps working.
-_PLATFORM_RAW		= $(shell grep -E '^\s*PLATFORM\s+(zx48|zx128)\s*$$' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|grep -vP '^\s*//'|head -1|awk '{print $$2}')
-_ZXTARGET_RAW		= $(shell grep -E '^\s*ZX_TARGET\s+(48|128)\s*$$' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|grep -vP '^\s*//'|head -1|awk '{print $$2}')
-ZX_TARGET		= $(if $(_PLATFORM_RAW),$(if $(filter zx48,$(_PLATFORM_RAW)),48,128),$(_ZXTARGET_RAW))
+# Empty for a CPC game
+ZX_TARGET		= $(patsubst zx%,%,$(filter zx%,$(shell ./tools/detect-platform.sh $(BUILD_DIR) 2>/dev/null)))
 
-# the TAP for the loading SCREEN$ if the game is configured for it
-LOADING_SCREEN_TAP	= $(shell grep -qP '^\s*LOADING_SCREEN' $(BUILD_DIR)/game_data/game_config/*.gdata && echo "screen.tap")
-LOADING_SCREEN_PNG	= $(shell grep -oP '^\s*LOADING_SCREEN.*' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|head -1|perl -ne '/PNG=(.*?)\s/i; print $$1;')
-LOADING_SCREEN_SCR	= $(shell grep -oP '^\s*LOADING_SCREEN.*' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|head -1|perl -ne '/SCR=(.*?)\s/i; print $$1;')
-LOADING_SCREEN_FLAG	= $(shell grep -qP '^\s*LOADING_SCREEN' $(BUILD_DIR)/game_data/game_config/*.gdata && echo "-s")
-BAS_LOADER_SRC		= loader$(shell grep -qP '^\s*LOADING_SCREEN' $(BUILD_DIR)/game_data/game_config/*.gdata && echo "-with-screen").bas
+# the TAP for the loading SCREEN$ if the game is configured for it: datagen
+# leaves its PNG=<file> or SCR=<file> in generated/loading_screen (ZX only)
+LOADING_SCREEN_ARG	= $(shell cat $(GENERATED_DIR)/loading_screen 2>/dev/null)
+LOADING_SCREEN_TAP	= $(if $(LOADING_SCREEN_ARG),screen.tap)
+LOADING_SCREEN_PNG	= $(patsubst PNG=%,%,$(filter PNG=%,$(LOADING_SCREEN_ARG)))
+LOADING_SCREEN_SCR	= $(patsubst SCR=%,%,$(filter SCR=%,$(LOADING_SCREEN_ARG)))
+LOADING_SCREEN_FLAG	= $(if $(LOADING_SCREEN_ARG),-s)
+BAS_LOADER_SRC		= loader$(if $(LOADING_SCREEN_ARG),-with-screen).bas
 
 #######################################################################
 
@@ -323,9 +325,9 @@ JSP_CSRC		=
 JSP_ASMSRC		=
 JSP_CPC_CFLAGS		=
 ifeq ($(BUILD_GFX_BACKEND),jsp)
-    JSP_CSRC		:= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(wildcard $(JSP_DIR)/lib/*.c))
+    JSP_CSRC		:= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(sort $(wildcard $(JSP_DIR)/lib/*.c)))
     ifeq ($(ZCC_TARGET),+cpc)
-        JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/cpc/*.asm)
+        JSP_ASMSRC	:= $(sort $(wildcard $(JSP_DIR)/lib/*.asm)) $(sort $(wildcard $(JSP_DIR)/lib/cpc/*.asm))
         JSP_CPC_MODE	:= CPC_MODE$(shell sed -n 's/^\#define BUILD_FEATURE_CPC_MODE_\([0-9A-Z_]*\)$$/\1/p' $(GENERATED_DIR)/features.h 2>/dev/null)
         # JSP stack: just below JSP's data block, which JSP packs for the
         # built mode below its screen (external/jsp/doc/CPC-USAGE.md §8), or
@@ -356,7 +358,7 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
 				   -Ca-I$(JSP_DIR) -pragma-define:REGISTER_SP=$(or $(CPC_STACK_TOP),$(JSP_REGISTER_SP)) \
 				   $(if $(JSP_CPC_SCREEN_CFLAGS),$(JSP_CPC_SCREEN_CFLAGS) -Ca$(JSP_CPC_SCREEN_CFLAGS))
     else
-        JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/zx/*.asm)
+        JSP_ASMSRC	:= $(sort $(wildcard $(JSP_DIR)/lib/*.asm)) $(sort $(wildcard $(JSP_DIR)/lib/zx/*.asm))
     endif
     INC			+= -I$(JSP_DIR)/include
 endif
@@ -456,23 +458,25 @@ $(GENERATED_DIR_DATASETS)/game_data_banked.c: $(GENERATED_DIR)/game_data.dep
 
 $(GENERATED_DIR)/game_data.dep: data_depend
 
-GDATA_FILES =	$(wildcard $(GAME_DATA_DIR)/game_config/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/btiles/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/sprites/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/map/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/heroes/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/flow/*.gdata)
+# $(sort): the files of a directory go in the order of the codes of their characters,
+# not in that of the locale
+GDATA_FILES =	$(sort $(wildcard $(GAME_DATA_DIR)/game_config/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/btiles/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/sprites/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/map/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/heroes/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/flow/*.gdata))
 # A2-4: extend GDATA_PATCHES to cover the new generalised PATCH directives
 # (README §5.11). datagen.pl itself stays directory-unaware — the Makefile is
-# the contract: regular files first, patches last. Load order across patch
-# subdirs is unspecified, but each PATCH_* directive references its target
+# the contract: regular files first, patches last. The patch subdirs go in the
+# order below, but each PATCH_* directive references its target
 # entity by name (so ordering between e.g. game_config and btiles is safe).
-GDATA_PATCHES =	$(wildcard $(GAME_DATA_DIR)/patches/map/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/patches/flow/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/patches/game_config/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/patches/btiles/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/patches/sprites/*.gdata) \
-		$(wildcard $(GAME_DATA_DIR)/patches/heroes/*.gdata)
+GDATA_PATCHES =	$(sort $(wildcard $(GAME_DATA_DIR)/patches/map/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/patches/flow/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/patches/game_config/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/patches/btiles/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/patches/sprites/*.gdata)) \
+		$(sort $(wildcard $(GAME_DATA_DIR)/patches/heroes/*.gdata))
 
 data:
 	$(DATAGEN) $(if $(ZX_TARGET),-p zx$(ZX_TARGET)) -c -d $(GENERATED_DIR) $(GDATA_FILES) $(GDATA_PATCHES)
@@ -511,7 +515,6 @@ $(FINAL_TAP): $(TAPS)
 # on it and, since every loading screen is exactly 6912 bytes, a collision could
 # silently pack the wrong screen and still pass the size check.
 $(GENERATED_DIR)/screen.scr:
-	if [ ! -z "$(LOADING_SCREEN_SCR)" ] && [ ! -z "$(LOADING_SCREEN_PNG)" ]; then echo "** Error: LOADING_SCREEN: PNG and SCR cannot de used at the same time"; exit 1; fi
 	if [ ! -z "$(LOADING_SCREEN_SCR)" ]; then cp "$(BUILD_DIR)/$(LOADING_SCREEN_SCR)" $@; else ./tools/png2scr.pl "$(BUILD_DIR)/$(LOADING_SCREEN_PNG)" $@; fi
 	if [ "$$(wc -c $@ | awk '{print $$1}')" -ne 6912 ]; then echo "** Error: LOADING_SCREEN must be exactly 6912 bytes long"; rm -f $@; exit 1 ; fi
 
@@ -528,7 +531,7 @@ main: $(MAIN_BIN)
 ##
 
 show:
-	echo "Game Configuration : $(shell grep -E '^\s*NAME\s+' build/game_data/game_config/Game.gdata | head -1 | awk '{print $$2}' )"
+	echo "Game Configuration : $(shell grep -hE '^\s*NAME\s+' build/game_data/game_config/*.gdata | head -1 | awk '{print $$2}' )"
 	# #477: a CPC build (PLATFORM=cpc464|cpc6128) shows its platform
 	echo "Build Configuration: $(if $(filter cpc%,$(PLATFORM)),$(PLATFORM),$(ZX_TARGET)K)"
 
@@ -594,9 +597,13 @@ run-fuse:
 	$(call run_check,FUSE,$(_FUSE_TARGET))
 	fuse $(FUSE_RUN_OPTS) $(call bin_file,$(_FUSE_TARGET)) --debugger-command ''
 
+# the same, with the commands of DEBUG_SCRIPT for its debugger: Makefile.game
+# gives the one of the game, if it has one
+DEBUG_SCRIPT	= debug_script.cfg
 debug:
 	$(call run_check,FUSE,$(_FUSE_TARGET))
-	fuse $(FUSE_RUN_OPTS) $(call bin_file,$(_FUSE_TARGET)) --debugger-command "$$(cat debug_script.cfg | ./tools/r1sym.pl -m main.map )"
+	commands="$$(./tools/r1sym.pl -m main.map < '$(DEBUG_SCRIPT)')" || exit 1; \
+	fuse $(FUSE_RUN_OPTS) $(call bin_file,$(_FUSE_TARGET)) --debugger-command "$$commands"
 
 runz:
 	$(call run_check,ZEsarUX,$(call run_target,tap))

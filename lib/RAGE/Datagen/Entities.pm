@@ -31,28 +31,22 @@ use warnings;
 use utf8;
 
 use RAGE::Datagen::BuildFeatures qw( add_build_feature cpc_mono_pens );
-use RAGE::Datagen::Util qw( optional_hex_decode );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
-    validate_and_compile_hero validate_hero_lives generate_hero generate_bullets
+    validate_and_compile_hero generate_hero generate_bullets
     generate_items generate_crumb_types
 );
 
-# LIVES checks, also run after a PATCH_HERO (which may replace LIVES)
+# LIVES checks
 sub validate_hero_lives {
     my ( $ctx, $hero ) = @_;
     # LIVES MAX_LIVES: optional, 1..255, default 255; INC_LIVES saturates at
     # it, and the initial NUM_LIVES must not exceed it (#175)
-    my $max_raw = exists( $hero->{'lives'}{'max_lives'} ) ? ( $hero->{'lives'}{'max_lives'} // '' ) : 255;
-    my $max_lives = optional_hex_decode( $max_raw );
-    ( $max_lives =~ /^\d+$/ and $max_lives >= 1 and $max_lives <= 255 ) or
-        die "HERO: LIVES MAX_LIVES must be a number in 1..255, not '$max_raw'\n";
-    my $num_lives = optional_hex_decode( $hero->{'lives'}{'num_lives'} // '' );
-    ( $num_lives =~ /^\d+$/ and $num_lives <= $max_lives ) or
-        die "HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES ($max_lives), not '" .
-            ( $hero->{'lives'}{'num_lives'} // '' ) . "'\n";
-    $hero->{'lives'}{'max_lives'} = $max_lives + 0;
+    my $lives = $hero->{'lives'};
+    $lives->{'max_lives'} //= 255;
+    ( $lives->{'num_lives'} <= $lives->{'max_lives'} ) or
+        die "LIVES: $lives->{'where'}: NUM_LIVES must be a number not above MAX_LIVES ($lives->{'max_lives'}), not '$lives->{'num_lives'}'\n";
 }
 
 # the optional COLOR of the hero, or of its bullets (#510), checked by the
@@ -104,6 +98,10 @@ sub validate_and_compile_hero {
     };
     my $damage_mode;
     if ( defined( $hero->{'damage_mode'} ) ) {
+        add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE' );
+        if ( defined( $hero->{'damage_mode'}{'health_display_function'} ) ) {
+            add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE_USE_HEALTH_DISPLAY_FUNCTION' );
+        }
         # merge the provided parameters with the defaults
         $damage_mode = { %{ $default_damage_mode }, %{ $hero->{'damage_mode'} } };
     } else {
@@ -114,10 +112,12 @@ sub validate_and_compile_hero {
     # check for bullet
     if ( defined( $hero->{'bullet'} ) ) {
         add_build_feature( $ctx, 'HERO_HAS_WEAPON' );
-        if ( defined( $hero->{'bullet'}{'initially_enabled'} ) ) {
+        # (INITIALLY_ENABLED=1 without a WEAPON_ITEM is the default; #538)
+        if ( defined( $hero->{'bullet'}{'initially_enabled'} ) and
+            ( not $hero->{'bullet'}{'initially_enabled'} or defined( $hero->{'bullet'}{'weapon_item'} ) ) ) {
             add_build_feature( $ctx, 'INVENTORY' );	# if it not initially enabled we need inventory
             if ( ( not $hero->{'bullet'}{'initially_enabled'} ) and not defined( $hero->{'bullet'}{'weapon_item'} ) ) {
-                die "HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed\n";
+                die "BULLET: $hero->{'bullet'}{'where'}: INITIALLY_ENABLED=0 needs a WEAPON_ITEM, the item that enables the weapon\n";
             }
         } else {
             $hero->{'bullet'}{'initially_enabled'} = 1;

@@ -208,7 +208,7 @@ Así que los mejores candidatos son funciones que:
 
 El motor ayuda con el resto: además de en las líneas `GAME_FUNCTION`, el
 parámetro `CODESET` también funciona para las funciones de acción de
-`CRUMB_TYPE` y para `BINARY_DATA` (ver [DATAGEN.md](../../design/DATAGEN.md)).  Y
+`CRUMB_TYPE` y para `BINARY_DATA` (ver [Memoria](../../manual/es/16-MEMORY.md#codesets) en el manual).  Y
 si tu propio código C necesita llamar a una función de un codeset,
 declárala con `GAME_FUNCTION TYPE=CUSTOM` y su `CODESET`, y llámala con la
 macro que `datagen` crea para ella, `CALL_CODESET_FUNCTION_<NAME>()` (con

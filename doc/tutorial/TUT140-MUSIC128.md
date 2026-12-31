@@ -33,8 +33,8 @@ directory of [chapter 13](TUT130-BUILD128.md).
 
 RAGE1 can take the `.aks` files directly and export them itself, but for
 that it needs to know where your Arkos Tracker 2 is installed: the
-`tools`, `arkos`, `dir` setting in RAGE1's `etc/rage1-config.yml` (in the
-game's `rage1` directory).  I find
+`tools`, `arkos`, `dir` setting in a `rage1-config.yml` file in the game
+directory.  I find
 it simpler to export the songs to `.asm` files myself and put those in the
 game, so that the game builds anywhere, with or without Arkos Tracker 2.
 
@@ -103,15 +103,15 @@ END_GAME_CONFIG
 The file paths are relative to the game directory, as the build sees it:
 `game_data/music/song.asm`, not `zx128/game_data/music/song.asm`, because
 the build copies the `zx128/` files over the game's own before reading
-them.  The full description of the three lines is in the "GAME_CONFIG data"
-section of [DATAGEN.md](../design/DATAGEN.md).
+them.  The full description of the three lines is in [Sound and
+music](../manual/13-SOUND.md#music), in the manual.
 
 With this, the song starts from the beginning each time a game starts, and
 stops when the game ends: it does not play in the menu nor in the game end
 and game over screens.  If you want more, there are flow rule actions to
 change the song (`TRACKER_SELECT_SONG`), and to stop it and start it again
-(`TRACKER_MUSIC_STOP`, `TRACKER_MUSIC_START`): see the "Rule design"
-section of [DATAGEN.md](../design/DATAGEN.md).
+(`TRACKER_MUSIC_STOP`, `TRACKER_MUSIC_START`): see [Sound and
+music](../manual/11-RULES.md#sound-and-music) in the chapter on rules.
 
 ## AY sound effects
 

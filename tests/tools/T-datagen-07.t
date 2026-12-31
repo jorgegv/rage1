@@ -61,7 +61,7 @@ my $GC   = 'game_config/Game.gdata';
 my $HERO = 'heroes/Hero.gdata';
 
 my %area = ( top => 2, left => 1, bottom => 20, right => 29 );
-my $enemy = 'COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=8 INITX=8 INITY=8 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
+my $enemy = 'COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=16 XMAX=100 YMAX=16 INITX=8 INITY=16 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
 
 # sprite file: name, rows, cols, extra lines
 sub sprite {
@@ -209,7 +209,7 @@ for my $g ( @games ) {
     my @anim = ( [ 'HARMFUL', 3, 5, 'S1', 1 ], [ 'OBSTACLE', 4, 6, 'S0', 0 ] );
     add_lines( $t, 'map/Main.gdata', 'END_SCREEN', map {
         my ( $type, $ad, $sd, $seq ) = @$_;
-        "$type NAME=A$type BTILE=Anim ROW=8 COL=" . ( 8 + 4 * length( $type ) ) . " ANIMATION_DELAY=$ad SEQUENCE_DELAY=$sd SEQUENCE=$seq"
+        "$type NAME=A$type BTILE=Anim ROW=8 COL=" . ( 8 + length( $type ) ) . " ANIMATION_DELAY=$ad SEQUENCE_DELAY=$sd SEQUENCE=$seq"
     } @anim );
     my $res = run_datagen( $t );
     is( $res->{status}, 0, 'anim: datagen exits 0' ) or diag( $res->{err} );

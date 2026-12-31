@@ -40,9 +40,8 @@ ir en cualquier orden, y son estos:
 | `SEQUENCE_A`, `SEQUENCE_B` | no | las animaciones de cada dirección. `Main` por defecto |
 | `CHANGE_SEQUENCE_HORIZ`, `CHANGE_SEQUENCE_VERT` | no | 1: cambia entre A y B cuando se da la vuelta. 0 por defecto |
 
-**Comprueba los nombres de los argumentos.** El build no se para si uno está mal escrito o falta
-(excepto `COLOR`). Un número que falta cuenta como 0, con un aviso como `Use of uninitialized value`, y
-un argumento desconocido se ignora sin decir nada.
+El build se para si falta uno de los argumentos obligatorios, si un nombre está mal escrito, o si un
+valor no puede ser correcto. El mensaje dice qué argumentos hay.
 
 ## El rectángulo
 
@@ -51,7 +50,7 @@ para la **esquina superior izquierda** del sprite, no para todo él:
 
 ![El rectángulo de un enemigo: la línea continua es para su esquina superior izquierda, la discontinua es todo lo que ocupa](../img/09-enemy-box.png)
 
-El fantasma de la imagen tiene `XMIN=8 YMIN=8 XMAX=233 YMAX=159`. La línea continua es el rectángulo: su
+El fantasma de la imagen tiene `XMIN=8 YMIN=8 XMAX=232 YMAX=159`. La línea continua es el rectángulo: su
 esquina nunca sale de él. La línea discontinua es todo el espacio que puede ocupar, porque su dibujo
 llega 16 píxeles más a la derecha y hacia abajo.
 
@@ -63,8 +62,8 @@ inferior:
   su alto.
 
 Para un sprite de 16x16 en la zona de juego por defecto, cuyas columnas van de la 1 a la 30 (píxeles 8 a
-247), `XMAX` puede llegar hasta `248 - 16 = 232`. El fantasma de la imagen tiene 233, así que en el
-extremo derecho se sale 1 píxel del borde de la zona de juego.
+247), `XMAX` puede llegar hasta `248 - 16 = 232`, como en el fantasma de la imagen. Con 233, en el extremo
+derecho se saldría 1 píxel del borde de la zona de juego.
 
 Si el enemigo no se mueve en una dirección, escribe su posición en los dos límites. El fantasma del
 pasillo tiene `DX=0`, y sus `XMIN`, `XMAX` e `INITX` son todos 184:
@@ -258,11 +257,14 @@ horizontal como en vertical. Lo que pasa entonces está en [El héroe](08-HERO.m
 
 | Qué ves | Por qué | Qué hacer |
 |---|---|---|
-| `SCREEN Hallway: ENEMY HallGhost has no COLOR: it is mandatory, and must be an INK_* constant` | falta `COLOR` | añádelo |
+| `ENEMY: ... missing COLOR argument`, u otro | falta un argumento obligatorio | añádelo |
 | `Screen 'Garden': undefined sprite 'Wasp' for enemy 'Bee1'` | ningún sprite tiene ese nombre | compruébalo: las mayúsculas y las minúsculas son distintas |
-| `SCREEN Garden: ENEMY Bee1: sequence specified with SEQUENCE_A is not defined` | el sprite no tiene esa secuencia | defínela en el sprite, o corrige el nombre |
-| `Use of uninitialized value` en los mensajes del build | falta un argumento obligatorio, o está mal escrito | compara la línea con [la tabla](#en-pocas-palabras) |
-| Un error del compilador de C en los datos del juego | falta `MOVEMENT` o no es `LINEAR`, o el nombre del color está mal | corrígelo |
+| `ENEMY: ... ENEMY Bee1: sequence specified with SEQUENCE_A is not defined: sprite 'Bee' has no sequence 'Fly'` | el sprite no tiene esa secuencia | defínela en el sprite, o corrige el nombre |
+| `ENEMY: ... unknown argument SPEEDDELAY` | el nombre está mal escrito | compáralo con [la tabla](#en-pocas-palabras) |
+| `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be a number, or names ...; it is 'WHITE'` | solo existe ese tipo de movimiento; el nombre del color empieza por `INK_` | corrígelo |
+| `ENEMY: ... XMIN=200 is greater than XMAX=184` | los límites del rectángulo están al revés | cámbialos de sitio |
+| `ENEMY: ... its box is out of the screen: ...`, o `XMAX=300 is too big, XMAX must be 0..255` | el rectángulo no está en la pantalla; o, en el ZX, un número es mayor que 255 | corrígelo: ver [El rectángulo](#el-rectángulo) |
+| `Warning: ENEMY: ... nothing of it is in the GAME_AREA, ...` | el rectángulo no está en la zona de juego, así que el enemigo no se verá nunca. No para el build | si no lo querías así, corrige el rectángulo |
 | El enemigo se mete en la pared de la derecha o en la de abajo | el rectángulo es para su esquina superior izquierda | resta el tamaño del sprite a `XMAX`, `YMAX`: ver [El rectángulo](#el-rectángulo) |
 | Pasa por encima de las paredes | `BOUNCE` es 0 | escribe `BOUNCE=1`, o haz más pequeño el rectángulo |
 | Se mueve a saltos, o muy despacio | `SPEED_DELAY` es grande, o es 0 | usa 1 o 2 |

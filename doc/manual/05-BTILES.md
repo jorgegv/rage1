@@ -197,8 +197,8 @@ The PNG should use only the 15 colours of the ZX:
 
 `tools/ZX-Spectrum.gpl` is a palette with these colours for GIMP and other image editors. Any
 other colour is taken as the nearest one of the table (a normal white drawn as `D7D7D7`, as many
-programs do, works). Transparency is ignored: a transparent pixel counts with the colour that it
-has under the transparency, very often black. Paint the background of your tiles.
+programs do, works). A transparent pixel counts as black. One that is only partly transparent
+counts with its own colour, as if it were solid.
 
 ### How the ink and the paper are found
 
@@ -276,8 +276,8 @@ END_BTILE
 If you give several of them, the image is rotated first, then mirrored left to right, and then top
 to bottom.
 
-> In a sprite the arguments have other names (`HMIRROR`, `VMIRROR`) and work in another way. An
-> argument with a wrong name is ignored, without any message.
+> In a sprite the arguments have other names (`HMIRROR`, `VMIRROR`) and work in another way. Each
+> one is an error in the other.
 
 ## Animated BTiles: FRAMES and SEQUENCE
 
@@ -318,8 +318,7 @@ again.
 You can repeat frames in a sequence, for example `FRAMES=0,1,2,1`.
 
 For a BTile you must always write the sequence yourself; there is none by default (sprites do have
-one). datagen does not check that the frames in the list exist, so count them well: with
-`FRAMES 2` the frames are 0 and 1.
+one). The frames in the list must exist: with `FRAMES 2` they are 0 and 1.
 
 To see the BTile move, name the sequence where you place it, and give the two speeds:
 
@@ -413,7 +412,7 @@ It depends on the video mode of the game, `CPC_MODE`:
 | (a ZX game) | not used | needed |
 
 - Draw it with CPC colours: each of the three components (red, green, blue) is `00`, `80` or `FF`.
-  Any other colour is taken as the nearest one, with a warning.
+  Any other colour is taken as the nearest one, with a warning. A transparent pixel counts as black.
 - Each colour must be in the palette of the game, `CPC_PALETTE`. If it is not, the build stops:
   datagen never takes a similar colour in its place.
 - Without `CPC_PALETTE`, datagen chooses the palette: the colours of `DEFAULT_BG_ATTR`, and the
@@ -465,21 +464,22 @@ In these messages, `T` stands for the name of your BTile.
 | `Btile 'T' should have 24 PIXELS elements` | The number of `PIXELS` lines is wrong | Write `ROWS` x 8 lines for each frame |
 | `Btile 'T' should have 6 ATTR elements` | The number of `ATTR` lines is wrong | Write `ROWS` x `COLS` lines for each frame |
 | `Btile 'T' should have 6 elements in PNG_ATTR` | `WIDTH` and `HEIGHT` are not the size of the BTile | `WIDTH` is `COLS` x 8, `HEIGHT` is `ROWS` x 8 x `FRAMES` |
-| `Btile PIXELS line should be of length ...` | A `PIXELS` line is too long or too short | Write `COLS` x 16 characters. The number in the message is right only if the BTile has as many rows as columns |
+| `Btile 'T': PIXELS lines should be of length 16 (COLS x 16), not 14` | A `PIXELS` line is too long or too short | Write `COLS` x 16 characters |
 | `Syntax error: <file>, line 5: 'PIXELS ##xx............' not recognized (BTILE section)` | A character that is not `#` or `.` | Correct that line |
 | `BTILE: <file>, line 2: duplicate BTILE name 'Live'` | Two BTiles with the same name | Change one of them |
 | `BTILE: <file>, line 1: BEGIN_BTILE without END_BTILE` | `END_BTILE` is missing | Add it |
-| `build/game_data/png/nope.png not found: No such file or directory` | `FILE` is wrong | Write the path from the game directory, beginning with `game_data/` |
-| `Invalid xpos 400, should be less than 160`, `Invalid ypos ...` | The rectangle is outside the image | Check the position. If the image is mirrored or rotated, see [above](#mirrored-and-rotated-btiles) |
-| `Invalid rotation count '4', must be 0-3` | `PNG_ROTATE` is wrong | Use 0 to 3 |
+| `PNG_DATA: ... could not load PNG file build/game_data/png/nope.png` | `FILE` is wrong | Write the path from the game directory, beginning with `game_data/` |
+| `PNG_DATA: ... PNG file ... is 72x24, the region 16x16 at 400,0 does not fit` | The rectangle is outside the image, or a part of it is | Check the position. If the image is mirrored or rotated, see [above](#mirrored-and-rotated-btiles) |
+| `PNG_DATA: ... PNG_ROTATE must be a number from 0 to 3, not '4'` | `PNG_ROTATE` is wrong | Use 0 to 3 |
 | `Warning: color #... detected but ignored` | A cell with three colours or more | Leave two colours in each cell |
-| `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | One of the three is missing where you place it | Give the three, or none |
+| `OBSTACLE: ... Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | One of the three is missing where you place it | Give the three, or none |
 | `PATCH_BTILE: <file>, line 1: 'Nope' is not the name of an existing BTILE` | You patch a BTile that does not exist | Check the name |
-| The C compiler complains about `INK_ORANGE` or a similar word | A colour that does not exist | Use the eight names of [`ATTR`](#attr) |
+| `ATTR: ... the value must be a number, or names joined by '\|': ...` | A colour that does not exist (`INK_ORANGE`), or a name that begins with `FG_` or `BG_` | Use the eight names of [`ATTR`](#attr) |
+| `DATASET: ... the value must be a number or 'home', not 'HOME'` | Capitals | `home` in lower case, or a number |
 | The C compiler does not know `BTILE_LOGO` | No screen uses the BTile | Add `DATASET home` |
-| The BTile is not mirrored | You wrote `HMIRROR` | In a BTile it is `PNG_HMIRROR` |
+| `PNG_DATA: ... unknown argument HMIRROR` | It is the name that sprites use | In a BTile it is `PNG_HMIRROR` |
 | When a sprite passes over the BTile, the background changes colour, not the drawing | In a cell without black, the colour with more pixels is the ink, and here it is the background | Use black as the background |
-| The animation shows garbage at times | A sequence names a frame that does not exist | Frames go from 0 to `FRAMES` - 1 |
+| `SEQUENCE: ... 'S': there is no frame 2: with FRAMES 2 they are 0..1` | A sequence names a frame that does not exist | Frames go from 0 to `FRAMES` - 1 |
 
 And for the CPC:
 

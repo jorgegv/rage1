@@ -177,7 +177,6 @@ Los crumbs se definen en dos pasos. Primero, en la [configuración del juego](04
 | `REQUIRED_ITEMS` | no | los objetos que tiene que tener el héroe para recogerlo. Une varios con `\|`, sin espacios: los necesita **todos** |
 | `ACTION_FUNCTION` | no | una función C tuya, que se llama por cada uno que recoge: ver [más abajo](#hacer-algo-con-cada-crumb) |
 | `CODESET` | no | dónde está la función, en las máquinas con 128K: `home` (por defecto) o el número de un codeset. Ver [Memoria](16-MEMORY.md) |
-| `FILE` | no | el fichero de la función. Se acepta, pero no se usa: se compilan todos los ficheros C de `game_src/` |
 
 Si no tiene los `REQUIRED_ITEMS`, el héroe pasa por encima del crumb y este se queda ahí.
 
@@ -212,13 +211,12 @@ Un sonido para todos los crumbs solo necesita una regla:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_CRUMB_WAS_GRABBED
+	WHEN	GAME_EVENT E_CRUMB_WAS_GRABBED
 	DO	PLAY_SOUND SOUND_ITEM_GRABBED
 END_RULE
 ```
 
-Una regla sobre un evento tiene que llevar `SCREEN __EVENTS__`: ver [Reglas](11-RULES.md). El evento no
+Una regla sobre un evento no lleva `SCREEN`: ver [Reglas](11-RULES.md#eventos). El evento no
 dice de qué tipo era el crumb, y dos crumbs tocados en el mismo momento producen un solo evento. Para
 distinguirlos, o para contarlos, usa la función o el contador.
 
@@ -295,8 +293,7 @@ variable del juego:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_CRUMB_WAS_GRABBED
+	WHEN	GAME_EVENT E_CRUMB_WAS_GRABBED
 	DO	FLOW_VAR_INC VAR_ID=1
 END_RULE
 
@@ -315,22 +312,22 @@ En ese caso separa bien los crumbs, porque dos que se tocan en el mismo momento 
 | Qué | Límite |
 |---|---|
 | Objetos en un juego | 16 |
-| Tipos de crumb | 16. El build no lo comprueba |
+| Tipos de crumb | 16 |
 | Crumbs en una pantalla | cada uno cuenta para las 255 cosas con estado que puede tener una [pantalla](07-SCREENS.md) |
 
 ## Errores frecuentes
 
 | Qué ves | Por qué | Qué hacer |
 |---|---|---|
-| `Items: 18 items defined, the maximum is 16` | demasiados objetos | convierte en crumbs los que solo se cuentan |
+| `ITEM: ... 18 items defined, the maximum is 16` | demasiados objetos | convierte en crumbs los que solo se cuentan |
 | `ITEM: ... duplicate ITEM name 'Ball'` | dos objetos con el mismo nombre, quizá en pantallas distintas | cambia uno |
 | `Screen 'LivingRoom': undefined btile 'Trukc' for item 'Truck'` | ningún BTile tiene ese nombre | corrígelo |
 | `Game Config: using INVENTORY feature, but no INVENTORY_AREA defined` | el juego tiene objetos y ningún sitio donde mostrarlos | añade una `INVENTORY_AREA` a la configuración |
 | `CRUMB: ... undefined crumb TYPE 'Coin'` | no hay ningún `CRUMB_TYPE` con ese nombre | añádelo a la configuración del juego |
-| `CRUMB_TYPE: ... BTILE field is mandatory` | falta `BTILE` | añádelo |
-| `Game Config: CRUMB_TYPE 'Coin': undefined BTILE 'Coin'` | ningún BTile tiene ese nombre | corrígelo |
+| `CRUMB_TYPE: ... missing BTILE argument` | falta `BTILE` | añádelo |
+| `CRUMB_TYPE: ... CRUMB_TYPE 'Coin': undefined BTILE 'Coin'` | ningún BTile tiene ese nombre | corrígelo |
 | `CRUMB_TYPE: ... invalid CODESET '9', it must be 'home' or in range 0..0` | no hay un codeset 9 | usa uno que exista, o no lo pongas |
-| El compilador dice que `INVENTORY_ITEM_KEY` no está definido | ningún `ITEM` se llama `Key` | comprueba el nombre, y que el objeto está en alguna pantalla |
+| `unknown item 'INVENTORY_ITEM_KEY': use ... or a number`, en una regla o en `REQUIRED_ITEMS`; en tu código C, el compilador dice que no está definido | ningún `ITEM` se llama `Key` | comprueba el nombre, y que el objeto está en alguna pantalla |
 | El compilador no encuentra la función de un crumb | el nombre en el fichero `.c` es distinto | escribe el mismo en los dos sitios |
 | El héroe no puede recoger un crumb | no tiene todos sus `REQUIRED_ITEMS` | funciona así: dale antes los objetos |
 | Una regla que pide dos objetos funciona con uno solo | están unidos con `\|` | escribe dos líneas `CHECK` |
@@ -344,5 +341,4 @@ En ese caso separa bien los crumbs, porque dos que se tocan en el mismo momento 
 - `games/crumbs`: una pantalla con crumbs.
 - `games/get_weapon`: un objeto que es un arma.
 - [Pantallas](07-SCREENS.md), [Reglas](11-RULES.md), [Tu propio código](12-GAME-FUNCTIONS.md).
-- Documentos de diseño (en inglés): [RECIPES](../../design/RECIPES.md) y
-  [GAME-EVENTS](../../design/GAME-EVENTS.md).
+- Documento de diseño (en inglés): [GAME-EVENTS](../../design/GAME-EVENTS.md).

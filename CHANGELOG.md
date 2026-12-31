@@ -2,27 +2,140 @@
 
 ## 0.7.7
 
-Some `.gdata` files need a change, in these two points.  datagen names the file and the
-line of each one, and the games come out with the same bytes after it.
+datagen checks much more now, so many games need a change in their `.gdata` files.  Most
+changes only take out things that never did anything.
 
-- `CPC_COLOR_MAP` is one line of `GAME_CONFIG`, and the `BEGIN_CPC_COLOR_MAP` ...
-  `END_CPC_COLOR_MAP` block is gone.  Instead of a line `RED FW=6` inside the block, write
-  `CPC_COLOR_MAP RED=6`.  A line can have several colours (`CPC_COLOR_MAP RED=6
-  BRIGHT_RED=15`), and there can be several lines.  A ZX build ignores it, without the
-  warning that the block gave.
+Two changes give no error, so look for them in your game:
+
+- The transparent pixels of a PNG are read as black by all the tools, whatever colour the
+  editor keeps under them.  In a sprite, paint them with the `MASKCOLOR`, also if that is the
+  transparent colour of the PNG, which worked before: now they are solid.
+- ZX with JSP: a sprite with `COLOR INK_BLACK` is now black, as with SP1.  Before, it kept the
+  ink of each cell.  Give it another colour if you do not want that.
+
+The others stop the build, with a message that says what is wrong, nearly always with the
+file and the line.  What you may have to change:
+
+- The rules of the events are written with `WHEN GAME_EVENT <event>`, without `SCREEN`.
+  `SCREEN __EVENTS__` is an error, which gives the new line.  To convert a rule, take out
+  `SCREEN __EVENTS__`, and its `WHEN` if it has one (it was ignored), and then:
+  - One event: `CHECK GAME_EVENT_HAPPENED E_HERO_DIED` becomes `WHEN GAME_EVENT E_HERO_DIED`.
+  - Any of several: `CHECK GAME_EVENT_HAPPENED E_ITEM_WAS_GRABBED|E_CRUMB_WAS_GRABBED` becomes
+    `WHEN GAME_EVENT E_ITEM_WAS_GRABBED E_CRUMB_WAS_GRABBED`, with blanks.
+  - No such check: add `WHEN GAME_EVENT ANY`.
+  - Two of those checks, for two events in the same turn: the first goes to the `WHEN`, and
+    the second stays as a `CHECK`.
+  - The other `CHECK` lines stay as they are.  If the event is not the first check and the
+    order matters, or it is an expression such as `(1<<6)`, write `WHEN GAME_EVENT ANY` and
+    leave all the checks.
+- `GAME_EVENT_HAPPENED` in the rule of a screen was never true, and is an error.  So are
+  `HERO_OVER_HOTZONE` and `ENABLE_`/`DISABLE_` of a hotzone, a BTile or an enemy in an event
+  rule: set a user flag there, and check it in a rule of the screen.
 - `ACTIVE` and `CAN_CHANGE_STATE` go together in an `OBSTACLE`, `DECORATION`, `HARMFUL` or
   `HOTZONE`: both or none.  From a line with only `ACTIVE=1`, take it out: always active
   is the default.  To one with only `ACTIVE=0`, add `CAN_CHANGE_STATE=1`.
   `ACTIVE=0 CAN_CHANGE_STATE=0` is an error too, as nothing could ever make it active.
   `ENEMY` does not change: it can always change state, and has only `ACTIVE`.  MAPGEN
-  writes none in its hotzones: run it again if you keep its output in your game.
+  writes none in its hotzones and items: run it again if you keep its output in your game.
+- An argument that does not exist, or that is misspelt, is an error, and also a needed one
+  that is missing, a number out of range and a flag that is not 0 or 1.  These were never
+  used, so take them out:
+  - `FILE` and `PARAM` in `GAME_FUNCTION`; `FILE` in `CRUMB_TYPE`; `HERO` in `GAME_CONFIG`.
+  - `ATTR` and `BGCOLOR` in a sprite.
+  - `ANIMATION_SEQUENCE` and `CAN_CHANGE_STATE` in `ENEMY`.
+  - `TYPE` in `HOTZONE`, `OBSTACLE`, `DECORATION` and `HARMFUL`.
+  - `ACTIVE`, `CAN_CHANGE_STATE` and `ITEM_ID` in `ITEM`.
+- A sprite takes `HMIRROR` and `VMIRROR`, and a BTile `PNG_HMIRROR` and `PNG_VMIRROR`: the
+  names of the other are errors.  A `HOTZONE` takes `ROW` or `Y`, `COL` or `X`, `WIDTH` or
+  `PIX_WIDTH`, `HEIGHT` or `PIX_HEIGHT`, not both.
+- Blanks round the `=`, or round the `|` of an argument, are an error:
+  `GAMEAREA_ATTR=INK_WHITE|PAPER_BLACK`.
+- A `CHECK` or a `DO` without its value, or with one where it takes none, is an error, and so
+  is a name that does not exist: a game or loop flag, an event, an item, a sound, a song.
+- Every game needs `GAME_AREA`, `SCREEN INITIAL`, `DEFAULT_BG_ATTR` and a hero, and on the
+  CPC 6128 each `SCREEN` needs its `DATASET`.
+- Errors in positions: an area or the limits of an enemy the wrong way round; an element
+  out of the screen; the start of the hero, or the end of a warp, out of the `GAME_AREA`;
+  a `BACKGROUND` that is not whole in it.  An element that is on the screen with nothing in
+  the `GAME_AREA` gives only a warning.
+- Other errors: frames and sequences that do not exist; a misspelt colour; a `FGCOLOR` or
+  `MASKCOLOR` of `PNG_DATA` and `PNG_MASK` that is not one of the ZX; a piece of a PNG that
+  does not fit in it; more than 16 types of crumb, 255 screens, or 255 hotzones in a screen;
+  two elements of a screen with the same name, if a rule uses it; on the ZX, a hotzone or the
+  limit of an enemy past pixel 255; an Arkos song in `.asm` without `_tracker_song_<NAME>`.
+- The numbers of `CODESET` go in order from 0.  With a gap, the game hung.  A codeset
+  with only `BINARY_DATA` works, in any position.
+- The same function in a `CHECK CALL_CUSTOM_FUNCTION` and in a `DO` is an error.  So are
+  `FX_CHANNEL` without a `TRACKER_FXTABLE`, and a `TRACKER` without songs.
+- In patches: `PLATFORM` or `ZX_TARGET` in a `PATCH_GAME_CONFIG` is an error, as it never
+  chose the machine: use `make build PLATFORM=<platform>`.  A `NAME` in a `PATCH_SCREEN` or
+  `PATCH_BTILE` that is not the one of the patched element is an error too.
+- `CPC_COLOR_MAP` is one line of `GAME_CONFIG`, and the `BEGIN_CPC_COLOR_MAP` ...
+  `END_CPC_COLOR_MAP` block is gone.  Instead of a line `RED FW=6` inside the block, write
+  `CPC_COLOR_MAP RED=6`.  A line can have several colours (`CPC_COLOR_MAP RED=6
+  BRIGHT_RED=15`), and there can be several lines.  A ZX build ignores it, without the
+  warning that the block gave.
+- `tools.arkos.dir`, where Arkos Tracker is installed, has no default: a game with `.aks`
+  files must set it in its `rage1-config.yml`.
+- `F_LOOP_ITEM_GRABBED` is gone, as nothing set it: use the event `E_ITEM_WAS_GRABBED`.  In
+  the code of a game, the error is one of the C compiler.
+
+New in the `.gdata` files:
+
+- `IN_GAME_SONG` is optional in `TRACKER`: without it no music starts with the game, and
+  your rules or your code start it.
+- `DO CALL_CUSTOM_FUNCTION` works without `PARAM`, and `BULLET INITIALLY_ENABLED=1` without a
+  `WEAPON_ITEM`.  `BINARY_DATA` can have only `OFFSET` or only `SIZE`.
+- The numbers of the arguments can be hexadecimal (`ROW=0x10`, `ROW=$10`), except `CODESET`,
+  and `PEN` and `FW` in `CPC_SET_INK`.
+- `LOADING_SCREEN` and `SINGLE_USE_BLOB` work in a `PATCH_GAME_CONFIG`, in any file of
+  `game_config/`, and in lines cut with `\`; `GFX_BACKEND`, `SCREEN_STORE` and `PLATFORM` in cut
+  lines too.  `BULLET` and `DAMAGE_MODE` in a `PATCH_HERO` work as in the file of the hero,
+  and `TRACKER_SELECT_SONG` finds the songs of a patch.
+- CPC 6128: when banks 5, 6 and 7 are full, the datasets go also in what the engine and the
+  music leave free in bank 4: up to some 60,000 bytes of packed datasets without music,
+  instead of 49,152.
+- `game_data.h` has all that the `CALL_CODESET_FUNCTION_...()` macros need.  It declares the
+  functions `TYPE=CUSTOM` as `void f( void )`, the form that the documentation gives.
+
+MAPGEN and the other tools:
+
+- The screens of a map can have up to 80x25 cells, for the CPC.  The limit was 32x24.
+- A hotzone that you draw beside a BTile with pixels of the same colour has the size that you
+  drew.  If you corrected one by hand, run MAPGEN again and take your correction out.
+- MAPGEN stops, with a message, where it misread its input: a line of the `.mapdef` that does
+  not begin with the row and the column, or with a word without `=` (`title=The_Hall`, with
+  `_` for each blank); two screens with the same `name`; a colour of hotzone that is not one
+  of the 15 of the ZX; no image of the map; a drawn hotzone smaller than 4x4 pixels.
+- MAPGEN warns about the BTiles that have cells all of the colour of the hotzones, and about
+  each hotzone that it leaves out because one of its screens has no BTiles.  The check map
+  has the borders of all the screens.
+- itemgen stops if a position or a size is not an integer.
+- `tileset-rotate.sh` turns the PNG the way the option says, `-r` to the right and `-l` to the
+  left, as it does with the `.tiledef`: it turned it the other way.  It and
+  `tileset-mirror.sh` keep the transparency.
+- `make debug` works in a game, with its own `debug_script.cfg` or that of RAGE1.  If your
+  `Makefile.custom` has a `debug:` target, make uses yours, with a warning.
+- `make` alone shows the help, with all the targets, as `make help`, and `build.log` has the
+  errors too.  `env.sh` no longer sets `EDITOR`.
+
+Fixed in the engine:
+
+- ZX 48 and CPC 464: the hero could lose a life as soon as a second game started, if an enemy
+  of the first screen had been left over his start position.
+- CPC: a bullet no longer hits, wherever it is, an enemy that has no position yet.
+- A bullet that is removed with a redraw pending no longer stays on the screen.  It could only
+  happen in games that move the bullets themselves.
 
 The documentation has a new layout:
 
 - There is a manual, in `doc/manual`: a guide to all the parts of a game, with examples and
-  a reference of all the directives, in English and Spanish.
-- The design documents, `DATAGEN.md` among them, are now in `doc/design`, and those that no
-  longer apply in `doc/obsolete`.  Links to the old places have to change.
+  a reference of all the directives, in English and Spanish.  It is now the only description
+  of the `.gdata` files, the events, MAPGEN and the build, and shows how to draw a map with
+  Tiled.
+- The design documents, `DATAGEN.md` among them, are now in `doc/design`, with only the
+  internals of the engine and the tools, and those that no longer apply in `doc/obsolete`.
+  Links to the old places have to change.
 
 ## 0.7.6 (2026-12-30)
 

@@ -35,9 +35,8 @@ file with a new name is added, and a file with the same path replaces the
 game's one.  `make build PLATFORM=zx128` on a `zx48` game needs the
 `zx128/game_data` directory, or it stops at once: the game "does not
 declare an overlay for platform 'zx128'".  The details are in
-"Per-platform overlays" in
-[USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md); the section talks about the CPC,
-but it works the same for `zx128`.
+[Files for one machine only](../manual/03-GDATA-FILES.md#files-for-one-machine-only-overlays),
+in the manual.
 
 ## Every screen needs a dataset
 
@@ -83,10 +82,9 @@ PATCH_SCREEN NAME=Garden
 END_SCREEN
 ```
 
-`DATASET` is described in the "SCREEN data" section of
-[DATAGEN.md](../design/DATAGEN.md), and the patches in its sections "Patching
-automatically generated SCREEN definitions" and "Generalised PATCH
-directives".  Our four screens are small and fit in one dataset; in
+In the manual, `DATASET` is described in
+[Screens](../manual/07-SCREENS.md#dataset), and the patches in [The GDATA
+files](../manual/03-GDATA-FILES.md#patches-changing-what-is-already-defined).  Our four screens are small and fit in one dataset; in
 [chapter 15](TUT150-DATASETS.md) we split them into two, and see why and
 when it is worth doing.
 
@@ -94,7 +92,7 @@ If you forget a screen, the build tells you.  This is what I got when I
 left out the `Garden` one:
 
 ```
-SCREEN: build/game_data/map/Garden.gdata, line 2: screen 'Garden' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>, the 'home' default only applies on 48K
+SCREEN: build/game_data/map/Garden.gdata, line 2: screen 'Garden' has no numeric DATASET ('home'): on zx128 and cpc6128 every SCREEN needs DATASET <n>, the 'home' default only applies on zx48 and cpc464
 *** 1 errors were found in configuration
 ```
 

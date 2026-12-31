@@ -45,7 +45,7 @@
 //
 // Expected values come from the game data (game_data/, game_config.extra,
 // the common hero: LIVES NUM_LIVES=3) and the documented semantics
-// (doc/design/DATAGEN.md GAME_FUNCTION, CUSTOM_STATE_DATA, GAME_TIME_* checks:
+// (doc/manual/12-GAME-FUNCTIONS.md GAME_FUNCTION, CUSTOM_STATE_DATA; 11-RULES.md GAME_TIME_* checks:
 // "seconds since game start"; TEST-PLAN.md 6.12 and 13 Q6b), never from the
 // engine code under test. The code is kept small: on 128K all of it is home
 // code, which must end below 0xC000.
@@ -284,11 +284,6 @@ void gs_tick( uint8_t param ) {
     rule_ticks++;
 }
 
-// GAME_FUNCTION TYPE=CUSTOM, called from USER_GAME_INIT through its macro
-void gs_custom( void ) {
-    n_custom++;
-}
-
 void gs_user_init( void ) {
     tr( 'U' );
     n_user_init++;
@@ -356,6 +351,12 @@ void gs_user_game_init( void ) {
     rule_ticks = hook_ticks = 0;
     first = 1;
     wait = 0;
+}
+
+// GAME_FUNCTION TYPE=CUSTOM, called above from USER_GAME_INIT through its
+// macro: game_data.h declares it (#538)
+void gs_custom( void ) {
+    n_custom++;
 }
 
 static void report_and_finish( void ) {

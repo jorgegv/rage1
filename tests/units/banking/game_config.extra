@@ -4,18 +4,18 @@
 	// codeset 0 (game_src/codeset_0/bk_codeset.c, U-banking-04): the four
 	// screen functions and two custom ones; each writes its marker into
 	// game_state.custom_data
-	GAME_FUNCTION	TYPE=MENU	NAME=bk_cs_menu		FILE=bk_codeset.c CODESET=0
-	GAME_FUNCTION	TYPE=INTRO	NAME=bk_cs_intro	FILE=bk_codeset.c CODESET=0
-	GAME_FUNCTION	TYPE=GAME_END	NAME=bk_cs_game_end	FILE=bk_codeset.c CODESET=0
-	GAME_FUNCTION	TYPE=GAME_OVER	NAME=bk_cs_game_over	FILE=bk_codeset.c CODESET=0
-	GAME_FUNCTION	TYPE=CUSTOM	NAME=bk_cs_f0		FILE=bk_codeset.c CODESET=0
-	GAME_FUNCTION	TYPE=CUSTOM	NAME=bk_cs_f1		FILE=bk_codeset.c CODESET=0
+	GAME_FUNCTION	TYPE=MENU	NAME=bk_cs_menu CODESET=0
+	GAME_FUNCTION	TYPE=INTRO	NAME=bk_cs_intro CODESET=0
+	GAME_FUNCTION	TYPE=GAME_END	NAME=bk_cs_game_end CODESET=0
+	GAME_FUNCTION	TYPE=GAME_OVER	NAME=bk_cs_game_over CODESET=0
+	GAME_FUNCTION	TYPE=CUSTOM	NAME=bk_cs_f0 CODESET=0
+	GAME_FUNCTION	TYPE=CUSTOM	NAME=bk_cs_f1 CODESET=0
 	// crumb type with its action in codeset 0 (U-banking-07, #248); its
 	// crumb is on Screen03, never visited (the guest calls the engine's
 	// crumb_was_grabbed() itself)
-	CRUMB_TYPE	NAME=CsPill BTILE=Mark2 ACTION_FUNCTION=bk_cs_crumb FILE=bk_codeset.c CODESET=0
+	CRUMB_TYPE	NAME=CsPill BTILE=Mark2 ACTION_FUNCTION=bk_cs_crumb CODESET=0
 	CUSTOM_STATE_DATA	SIZE=8
 	// Arkos2 tracker (U-banking-06: ISR banked calls); the song of
-	// games/default (menu_song)
-	TRACKER		TYPE=arkos2 IN_GAME_SONG=menu_song
+	// games/default (menu_song).  No IN_GAME_SONG: the guest starts it (#538)
+	TRACKER		TYPE=arkos2
 	TRACKER_SONG	NAME=menu_song FILE=game_data/music/song.asm

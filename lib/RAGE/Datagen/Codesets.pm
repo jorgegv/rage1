@@ -35,8 +35,7 @@ package RAGE::Datagen::Codesets;
 ## generate_c_banked_data_128_header, generate_global_codeset_data,
 ## generate_codeset_headers, generate_codeset_functions,
 ## generate_custom_function_tables, generate_binary_data_items,
-## generate_tracker_data.  all_codesets_except_home is module-private (only
-## called by generate_codeset_headers and generate_codeset_functions).
+## generate_tracker_data, and all_codesets_except_home (also used by Validate).
 ##
 ################################################################################
 
@@ -55,7 +54,7 @@ our @EXPORT_OK = qw(
     generate_c_banked_data_128_header generate_global_codeset_data
     generate_codeset_headers generate_codeset_functions
     generate_custom_function_tables generate_binary_data_items
-    generate_tracker_data
+    generate_tracker_data all_codesets_except_home
 );
 
 sub generate_c_home_header {
@@ -180,7 +179,7 @@ sub generate_global_codeset_data {
 
 EOF_CODESET_1
 ;
-    push @{ $ctx->{h_game_data_lines} }, sprintf( "#define	NUM_CODESETS	%d\n\n", scalar( grep { "$_" ne 'home' } keys %{ $ctx->{codeset_functions_by_codeset} } ) );
+    push @{ $ctx->{h_game_data_lines} }, sprintf( "#define	NUM_CODESETS	%d\n\n", scalar( all_codesets_except_home( $ctx ) ) );
     push @{ $ctx->{c_game_data_lines} }, <<EOF_CODESET_3
 
 //////////////////////////////////////////
@@ -409,7 +408,11 @@ sub generate_custom_function_tables {
             scalar( @{ $ctx->{action_custom_functions} } )
         );
         foreach my $f ( @{ $ctx->{action_custom_functions} } ) {
-            push @{ $ctx->{h_game_data_lines} }, sprintf( "void %s( %s );\n", $f->{'function'}, ( $f->{'uses_param'} ? 'uint8_t param' : 'void' ) );
+            if ( defined( $ctx->{check_custom_function_id}{ $f->{'function'} } ) ) {
+                die "CALL_CUSTOM_FUNCTION: function '$f->{function}' is used in a CHECK and in a DO: use two functions, the one of a CHECK returns a value and the one of a DO does not\n";
+            }
+            # all action functions must accept a single 1-byte param, even if they ignore it
+            push @{ $ctx->{h_game_data_lines} }, sprintf( "void %s( %s );\n", $f->{'function'}, 'uint8_t param' );
             push @{ $ctx->{c_game_data_lines} }, sprintf( "\t%s,\n", $f->{'function'} );
         }
         push @{ $ctx->{h_game_data_lines} }, "\n";

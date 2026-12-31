@@ -21,8 +21,8 @@
 #   -cellmaps  not of the block: with cell maps (#530) their memory is not for
 #             the datasets (a dataset as big as the rest is accepted, and one
 #             with a byte more stops the build), and banktool gets the size of a
-#             cell, and -C with the Chain; or 0 if the last SCREEN_STORE of the game is CELLMAP but
-#             there are none
+#             cell, and -C with the Chain; or 0 if the SCREEN_STORE that datagen left in
+#             generated/screen_store is CELLMAP but there are none
 
 use strict;
 use warnings;
@@ -121,12 +121,11 @@ foreach my $c ( [ 3000, 1 ], [ 3001, 0 ] ) {
 
 unlink( $block );
 game_data_h();
-make_path( "$tmp/build/game_data/game_config", "$tmp/build/game_data/patches/game_config" );
 is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '', 'T-loader-06-cellmaps: no SCREEN_STORE: no -m' );
-write_file( "$tmp/build/game_data/game_config/Game.gdata", "BEGIN_GAME_CONFIG\n\t// SCREEN_STORE\tBTILE\n\tSCREEN_STORE\tcellmap\nEND_GAME_CONFIG\n" );
+write_file( "$gen/screen_store", "CELLMAP\n" );
 is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '-m 0', 'T-loader-06-cellmaps: CELLMAP and no cell maps: -m 0' );
-write_file( "$tmp/build/game_data/patches/game_config/Store.gdata", "PATCH_GAME_CONFIG\n\tSCREEN_STORE\tBTILE\nEND_GAME_CONFIG\n" );
-is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '', 'T-loader-06-cellmaps: the last SCREEN_STORE is BTILE: no -m' );
+write_file( "$gen/screen_store", "BTILE\n" );
+is( join( ' ', words( 'BANKTOOL_CELL_MAPS' ) ), '', 'T-loader-06-cellmaps: SCREEN_STORE BTILE: no -m' );
 foreach my $m ( qw( zx128 cpc-banked ) ) {
     like( slurp( "$ROOT/Makefile-$m" ), qr/^\t\.\/tools\/banktool\.pl .* \$\(BANKTOOL_CELL_MAPS\)$/m, "T-loader-06-cellmaps: Makefile-$m gives it to banktool" );
 }

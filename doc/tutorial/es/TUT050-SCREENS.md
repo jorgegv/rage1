@@ -121,8 +121,9 @@ plantilla a la nuestra:
 
 El elemento `SCREEN` tiene muchos más parámetros, que los siguientes
 capítulos irán añadiendo a nuestro dormitorio: ver
-[DATAGEN.md](../../design/DATAGEN.md), sección "SCREEN data", para todos ellos, y
-la sección "GAME_CONFIG data" para las zonas y los colores.
+[Pantallas](../../manual/es/07-SCREENS.md), en el manual, para todos ellos, y [La
+configuración del juego](../../manual/es/04-GAME-CONFIG.md) para las zonas y los
+colores.
 
 ## El resultado
 
@@ -142,7 +143,7 @@ BEGIN_GAME_CONFIG
 	SOUND		CONTROLLER_SELECTED=BEEPFX_ITEM_3
 	SOUND		GAME_WON=BEEPFX_SELECT_7
 	SOUND		GAME_OVER=BEEPFX_JET_BURST
-	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=20 RIGHT=30
 	TITLE_AREA	TOP=0 LEFT=1 BOTTOM=0 RIGHT=30
 	LIVES_AREA	TOP=22 LEFT=1 BOTTOM=23 RIGHT=8

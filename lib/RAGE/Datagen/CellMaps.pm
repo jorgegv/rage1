@@ -77,13 +77,6 @@ sub split_cell_map_btiles {
     my $backend = main::asset_backend( $ctx );
     my $btile_action = qr/^((?:EN|DIS)ABLE_BTILE)\t(\d+)$/;
 
-    # the number of a BTILE in a rule of the game events is one for all the
-    # screens
-    foreach my $rule ( map { $ctx->{all_rules}[ $_ ] } @{ $ctx->{game_events_rule_table} } ) {
-        die "SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE, and the BTILEs of each screen are numbered again\n"
-            if grep { $_ =~ $btile_action } @{ $rule->{'do'} };
-    }
-
     my $attrs = has_attrs( $ctx );
     my $grid_btiles = 0;
     foreach my $screen ( @{ $ctx->{all_screens} } ) {

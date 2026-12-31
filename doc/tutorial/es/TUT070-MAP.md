@@ -249,9 +249,8 @@ pared de abajo (mide 24 píxeles de alto).
 
 Estas son nuestras primeras reglas; habrá muchas más en los siguientes
 capítulos.  Las reglas, sus condiciones y sus acciones están en
-[DATAGEN.md](../../design/DATAGEN.md), sección "FLOWGEN", y la receta para las
-puertas en [RECIPES.md](../../design/RECIPES.md), sección "Jumping from one screen
-to another".
+[Reglas](../../manual/es/11-RULES.md), en el manual, con [la receta para las
+puertas](../../manual/es/11-RULES.md#ir-de-una-pantalla-a-la-siguiente-y-volver).
 
 ## Explorar la casa
 
@@ -295,7 +294,8 @@ dos formas hacen el mismo tipo de juego.  Mi consejo: con 3 o 4 pantallas,
 defínelas a mano, como hemos hecho; con más, usa mapgen.  Nuestro juego se
 queda con sus pantallas hechas a mano, pero tiene todos los ficheros
 necesarios para hacer la misma casa con mapgen, así que vamos a probarlo.
-El manual de mapgen es [MAPGEN.md](../../design/MAPGEN.md).
+El manual explica mapgen en [Dibujar el mapa con
+MAPGEN](../../manual/es/15-MAPGEN.md).
 
 ### Los BTiles: ficheros TILEDEF
 
@@ -350,13 +350,16 @@ su mapa, `game_data/png/map.png`, mide 480 x 320 píxeles:
 Se dibuja copiando y pegando los BTiles desde sus ficheros PNG, en un
 editor de imágenes con una cuadrícula de 8 x 8 píxeles: cada BTile tiene
 que pegarse sobre la cuadrícula, y no se puede dibujar nada más, o mapgen
-no lo reconocerá.  El espacio vacío es negro.
+no lo reconocerá.  El espacio vacío es negro.  Con muchas pantallas, el
+editor de mapas gratuito [Tiled](https://www.mapeditor.org/) lo hace mucho
+más fácil: el manual explica [cómo dibujar el mapa con
+él](../../manual/es/15-MAPGEN.md#dibujar-el-mapa-con-tiled).
 
 Las puertas son simplemente huecos en las paredes: con la opción
 `--auto-hotzones`, mapgen busca huecos negros que crucen el borde entre dos
 pantallas, y hace una puerta de cada uno.  (La otra forma es dibujar cada
 puerta en el mapa como un rectángulo verde, `00FF00`, que cruce el borde:
-ver MAPGEN.md.)
+ver [el manual](../../manual/es/15-MAPGEN.md#puertas-que-dibujas-tú).)
 
 El mapa no tiene suelo: las motas del suelo las reparte al azar una línea
 `BACKGROUND`, que mapgen no puede sacar de una imagen, y en el mapa además
@@ -570,8 +573,8 @@ no se editan nunca a mano: lo que el mapa no tiene va en otros ficheros.
   ```
 
   Los enemigos y los objetos de los siguientes capítulos irían también en
-  parches (ver [DATAGEN.md](../../design/DATAGEN.md), sección "Patching
-  automatically generated SCREEN definitions").
+  parches (ver [`PATCH_SCREEN`](../../manual/es/03-GDATA-FILES.md#patch_screen) en el
+  manual).
 
 He compilado una copia de nuestro juego de esta forma: las pantallas y las
 reglas de las puertas hechas por mapgen, más este parche del suelo.  Marcos

@@ -259,8 +259,8 @@ nada.
 | `SPRITE_FRAME_UP`, `SPRITE_FRAME_DOWN`, `SPRITE_FRAME_LEFT`, `SPRITE_FRAME_RIGHT` | no | el frame del sprite que se usa en cada dirección. 0 por defecto |
 | `AUTOFIRE` | no | 1: dispara una y otra vez mientras se mantiene el fuego. 0 (por defecto): el jugador tiene que soltar el fuego y volver a pulsarlo |
 | `COLOR` | no | el color de las balas, [como el del héroe](#color) |
-| `WEAPON_ITEM` | no | el objeto que es el arma: ver [más abajo](#un-arma-que-hay-que-encontrar) |
-| `INITIALLY_ENABLED` | no | 0, junto con `WEAPON_ITEM`. Para un héroe que puede disparar desde el principio, no lo pongas |
+| `WEAPON_ITEM` | no | el objeto que es el arma, con `INITIALLY_ENABLED=0`: ver [más abajo](#un-arma-que-hay-que-encontrar) |
+| `INITIALLY_ENABLED` | no | 1 (por defecto): puede disparar desde el principio. 0: no puede hasta que encuentra el arma, y entonces hace falta `WEAPON_ITEM` |
 
 - Para una bala redonda basta con un frame: no pongas los `SPRITE_FRAME_...`. Para una flecha, dibuja
   cuatro frames y di cuál es cada uno: `SPRITE_FRAME_UP=0 SPRITE_FRAME_DOWN=1 SPRITE_FRAME_LEFT=2
@@ -306,8 +306,6 @@ Cuando recoge el cuchillo, puede disparar.
 - Solo recoger el objeto da el arma. La acción de regla `ADD_TO_INVENTORY` pone el objeto en el
   inventario pero no le permite disparar, y `REMOVE_FROM_INVENTORY` lo saca pero él puede seguir
   disparando. Añade `HERO_ENABLE_WEAPON` o `HERO_DISABLE_WEAPON` a la misma regla.
-- **No escribas `INITIALLY_ENABLED=1` sin un `WEAPON_ITEM`.** No lo pongas: así es como dispara desde
-  el principio. Con él, un juego que tiene objetos no compila.
 
 ## Los controles
 
@@ -362,11 +360,11 @@ Las teclas son `up`, `down`, `left`, `right` y `fire`. En el ZX, `input_capture_
 |---|---|---|
 | `Hero has no HSTEP` (u otra directiva) | falta una que es obligatoria | añádela: ver la tabla [del principio](#en-pocas-palabras) |
 | `Hero 'Marcos': SEQUENCE_UP: undefined sequence 'WalkUpp' for sprite 'Marcos'` | el sprite no tiene ninguna secuencia con ese nombre | comprueba el nombre, en el fichero `.gdata` del sprite |
-| `HERO: ... COLOR must be one of INK_BLACK, ... , not 'WHITE'` | el color no es una de las ocho constantes | escribe `INK_WHITE` |
-| `HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES (3), not '5'` | más vidas al principio de las permitidas | cambia uno de los dos |
-| `HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed` | un arma que no se podría encontrar nunca | añade `WEAPON_ITEM`, o quita `INITIALLY_ENABLED` |
+| `COLOR: ... the value must be one of INK_BLACK, ... , not 'WHITE'` | el color no es una de las ocho constantes | escribe `INK_WHITE` |
+| `LIVES: ... NUM_LIVES must be a number not above MAX_LIVES (3), not '5'` | más vidas al principio de las permitidas | cambia uno de los dos |
+| `STEADY_FRAMES: ... LEFT=28: sprite 'Marcos' has only the frames 0..27` | el sprite no tiene ese frame | cuéntalos desde 0 |
+| `BULLET: ... INITIALLY_ENABLED=0 needs a WEAPON_ITEM, the item that enables the weapon` | un arma que no se podría encontrar nunca | añade `WEAPON_ITEM`, o quita `INITIALLY_ENABLED` |
 | `Hero 'Marcos': BULLET: undefined WEAPON_ITEM 'Gun'` | ningún `ITEM` tiene ese nombre | pon un `ITEM NAME=Gun` en una pantalla |
-| `Undefined identifier 'WEAPON_ITEM_NUM'` al compilar | `INITIALLY_ENABLED=1` sin un `WEAPON_ITEM` | quita `INITIALLY_ENABLED` |
 | No se ve al héroe en algunos sitios | no tiene `COLOR`, y esas celdas tienen la tinta y el papel iguales | añade `COLOR` |
 | Pierde toda la salud de golpe | falta `IMMUNITY_PERIOD` | ponle, por ejemplo, 50 (un segundo) |
 | No puede entrar en un pasillo | es igual de ancho que él | hazlo una celda más ancho |

@@ -48,7 +48,7 @@ here. `N`, `X`, `Y` and `$....` stand for the numbers.
 | `...: there are no datasets, as no screen has a DATASET` | Write `DATASET <n>` in the screens |
 | `the cell maps (N bytes of cells and N of their table) do not fit in what is left of the banks (N bytes): N bytes too many` | Repeat more cells in your graphics, or try `SCREEN_STORE BTILE` |
 | `codeset_N.bin size is greater than 16384 bytes`, `codeset_N.bin > 16384b`, or `codeset codeset_N.bin is too big (N)` | A [codeset](#codesets) is one bank at most. Take something out of it, or use another codeset (CPC 6128) |
-| `banked_code.bin size is greater than 16384 bytes` (ZX 128) | The bank of RAGE1's own code is full, and what you put there is the music. See the packed songs in [Sound and music](13-SOUND.md) |
+| `banked_code.bin size is greater than 16384 bytes` | The bank of RAGE1's own code is full, and what you put there is the music. See the packed songs in [Sound and music](13-SOUND.md) |
 
 **The program is too big**
 
@@ -178,8 +178,9 @@ there up to the tables there is only room for variables.
 0x30B3  +--------------------------------------+  this address depends on CPC_MODE
         | tables of the sprite library         |   3,917 bytes in modes 1 and 1_MONO
 0x4000  +--------------------------------------+        banks seen here:
-        | the picture, and also the window     |  <---  4: RAGE1's code and music
-        | of the banks                         |        5, 6, 7: datasets and codesets
+        | the picture, and also the window     |  <---  5, 6, 7: datasets and codesets
+        | of the banks                         |        4: RAGE1's code and music,
+        |                                      |           then datasets
 0x8000  +--------------------------------------+
         | THE PROGRAM: code, home graphics,    |  32,768 bytes
         | rules of the game, variables         |
@@ -214,23 +215,23 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   startup       $8184  $8489    774
   data          $848a  $8dd7   2381
   bss           $8dd7  $9166    911
-  code          $9166  $c90c  14246
+  code          $9166  $c8d2  14188
   sp1data       $d1ed  $ffff  11795
 
-  TOTAL                       46881
-  FREE                         2271
+  TOTAL                       46823
+  FREE                         2329
 
 BANK 1 [codeset/dataset]
 
   DATASET              SIZE   CSIZE
-  dataset_0            1565     986
-  dataset_1             676     443
+  dataset_0            1507     953
+  dataset_1             660     432
   dataset_2            1354     811
 
   Max. allowed dataset size: 7684
 
-  TOTAL                        2240
-  FREE                        14144
+  TOTAL                        2196
+  FREE                        14188
 ```
 
 (It goes on with bank 4, RAGE1's own code, and bank 6, the codeset.)
@@ -249,10 +250,10 @@ BANK 1 [codeset/dataset]
 
 How to read it:
 
-1. **`FREE` of the first block** is what the program can still grow: 2,271 bytes here. On the
+1. **`FREE` of the first block** is what the program can still grow: 2,329 bytes here. On the
    ZX 48 it is the only `FREE` there is.
 2. **`SIZE` of a dataset** is what it takes unpacked. It must not be greater than `Max.
-   allowed dataset size`. Here the largest has 1,565 bytes of 7,684, so it can take many
+   allowed dataset size`. Here the largest has 1,507 bytes of 7,684, so it can take many
    more screens.
 3. **`CSIZE`** is what the dataset takes packed, in the bank. The `FREE` of each bank says
    how much more fits. On the ZX 128 an empty bank is not in the report: count 16,384 bytes
@@ -337,7 +338,7 @@ A dataset has two sizes, and each has its limit:
 | Limit | ZX 128 | CPC 6128 |
 |---|---|---|
 | each dataset, **unpacked**, must fit in the buffer | 9,472 bytes with JSP; less with SP1 (`databuf` in `make mem`) | 8,038 to 14,285 bytes, by `CPC_MODE` |
-| all of them, **packed**, must fit in the banks | banks 1, 3, 7 and what is free in 6 and 4: some 69,000 bytes at most | banks 5, 6 and 7, less the codesets: 49,152 bytes at most |
+| all of them, **packed**, must fit in the banks | banks 1, 3, 7 and what is free in 6 and 4: some 69,000 bytes at most | banks 5, 6 and 7, less the codesets, and what is free in 4: some 60,000 bytes at most, without music |
 
 A BTILE is stored once in a dataset, even if 10 of its screens use it. But if two datasets
 use it, it is stored in both. From this come all the advice:
@@ -408,22 +409,18 @@ void count_game( void ) {
 | `CODESET=<n>` | it is in codeset `n`. `zx128`: only 0. `cpc6128`: 0, 1 or 2 |
 
 `GAME_FUNCTION`, the `CRUMB_TYPE` with an action function, and `BINARY_DATA` take `CODESET`.
-Use the numbers in order, from 0, with no gaps. All the types of functions are in
+Use the numbers in order, from 0, with no gaps: the build stops if there is one. All the types of functions are in
 [Your own code](12-GAME-FUNCTIONS.md).
 
 To call one yourself from the program, declare it with `TYPE=CUSTOM`. The build makes a macro
-with its name in capitals, and the file that uses it needs these two `#include` and the
-declaration of the function:
+with its name in capitals, and the file that uses it needs this `#include`:
 
 ```
 GAME_FUNCTION	TYPE=CUSTOM NAME=add_score CODESET=0
 ```
 
 ```c
-#include "rage1/codeset.h"
 #include "game_data.h"
-
-void add_score( void );
 
 void bonus( void ) {
     CALL_CODESET_FUNCTION_ADD_SCORE();
@@ -489,16 +486,13 @@ BINARY_DATA	FILE=game_data/png/loading_screen.scr SYMBOL=picture COMPRESS=1 CODE
 |---|---|---|
 | `FILE` | yes | the file, with its path from the directory of the game: it starts with `game_data/` |
 | `SYMBOL` | yes | the name of the array in C |
-| `OFFSET` | no | the first byte to take, from 0. Only together with `SIZE` |
-| `SIZE` | no | how many bytes to take. Only together with `OFFSET` |
+| `OFFSET` | no | the first byte to take. Default 0, the start of the file |
+| `SIZE` | no | how many bytes to take, up to 65535. Default: all from `OFFSET` to the end |
 | `COMPRESS` | no | `1` stores the data packed with ZX0, and your code unpacks them. `0`, as they are. Default `0` |
 | `CODESET` | no | the codeset where the data go, or `home`, the default |
 
 Notes:
 
-- `OFFSET` and `SIZE` go together. With only one of them the whole file is taken, and nothing
-  warns you.
-- Write them in decimal: `OFFSET=6144`. A number with `0x` is taken as 0.
 - Data in a codeset can only be used by the functions of **that** codeset.
 - Data in `home` take memory from the program, and on the ZX 128 must be below `0xC000`.
 
@@ -536,7 +530,7 @@ void show_picture( void ) {
 ```
 
 Declare it with `GAME_FUNCTION TYPE=CUSTOM NAME=show_picture CODESET=0`, and in your menu write
-`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, with the `#include` lines and the declaration as in
+`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, with the `#include` line as in
 [the example above](#codesets). The sprite library does not know that the screen changed: clear it
 with `gfx_clear_rect()` before you draw with RAGE1 again.
 
@@ -724,9 +718,8 @@ SINGLE_USE_BLOB	NAME=sp1buf LOAD_ADDRESS=0xD1ED
 
 The addresses can be decimal, or hexadecimal with `0x` or `$`.
 
-- Write these lines in the file `game_config/Game.gdata` itself. The build looks for them
-  only there: not in other files, and not in a patch.
-- The SUBs are all loaded first, and then run in the order of the lines.
+- The SUBs are all loaded first, and then run in the order of the lines. Those of a
+  patch go after the others.
 - If `ORG_ADDRESS` is not `LOAD_ADDRESS`, and it is not packed, the SUB is swapped with what
   is at `ORG_ADDRESS`, runs, and is swapped back. Nothing is lost.
 
@@ -891,22 +884,20 @@ write it so that it compiles to less.
 
 | What you see | Why | What to do |
 |---|---|---|
-| `screen 'X' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | a screen without `DATASET`, on the `zx128`. The `cpc6128` needs it too, but the build does not warn | write `DATASET <n>` in it |
+| `screen 'X' has no numeric DATASET ('home'): on zx128 and cpc6128 every SCREEN needs DATASET <n>` | a screen without `DATASET` | write `DATASET <n>` in it |
 | `has DATASET 'HOME': DATASET must be a number or 'home'` | capitals | `home` in lower case, or a number |
-| A BTILE that your code draws comes out as garbage in some screens | it is only in the dataset of its screens | write `DATASET home` in that BTILE, in lower case: `HOME` there gives no error and does nothing |
+| A BTILE that your code draws comes out as garbage in some screens | it is only in the dataset of its screens | write `DATASET home` in that BTILE |
 | `invalid CODESET '1', it must be 'home' or in range 0..0` | the ZX 128 has only codeset 0 | use `CODESET=0` |
 | `undefined symbol: _name`, only for the 128K machines | a function of a codeset uses something of the program | pass it in `custom_data`, or leave the function in the program |
-| `error 101: too many parameters` in a `CALL_CODESET_FUNCTION_...()` | the file does not include `rage1/codeset.h` | include it |
+| `CODESET: codeset 2 is used but codeset 1 is not...` | the numbers of the codesets have a gap | use them in order, from 0 |
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | a codeset uses the sprite library | draw from the program |
-| `BINARY_DATA` takes the whole file, or the wrong bytes | only one of `OFFSET` and `SIZE`, or a number with `0x` | write both, in decimal |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` plus `SIZE` is past the end of the file | correct them |
 | `SCREEN_STORE must be BTILE or CELLMAP` | another word | correct it |
-| `SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE` | with `CELLMAP` they are only for the rules of the screens | put the rule in its screens, or use `BTILE` |
-| `SHARED_BTILE_CELLS: ... SIZE must be a number of bytes from 1 to 16384` | `SIZE=0`, or `SIZE=2K` | write the bytes; to turn it off, `ENABLED=0` |
+| `RULE: ... DO ENABLE_BTILE can't be in a rule with WHEN GAME_EVENT, ...` | a BTILE belongs to one screen | see [Rules](11-RULES.md#events) |
+| `SHARED_BTILE_CELLS: ... SIZE must be a number from 1 to 16384, not '2K'` | `SIZE=0`, or `SIZE=2K` | write the bytes; to turn it off, `ENABLED=0` |
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | a SUB in the dataset buffer, on the ZX 48 | load it at `0xC000` or higher |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | it cannot be unpacked over itself | give another `ORG_ADDRESS` |
 | `SUB 'a' LOAD_ADDRESS overlaps with SUB 'b'` | two SUBs in the same place | move one |
-| The SUB is not in the game, and there is no error | its line is in a patch or in another file | write it in `game_config/Game.gdata` |
 | The SUB hangs the machine | its `ORG` is not its `ORG_ADDRESS`, it enables the interrupts (ZX), or uses too much stack | see [Writing one](#writing-one) |
 | The CPC stops with a red border | the stack is full | use fewer local variables, above all arrays: make them `static` |
 | `'memory_map.cpc-banked.shared_btile_cells_size' is not in this file any more` | an old `rage1-config.yml` | take that line out, and write `SHARED_BTILE_CELLS` in the `GAME_CONFIG` |

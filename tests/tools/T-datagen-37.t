@@ -55,12 +55,12 @@ for my $platform ( qw( zx48 zx128 cpc464 cpc6128 ) ) {
 for my $value ( '2', 'YES', '' ) {
     my $r = run_game( 'zx48', "COLOR MODE=FULL RUNTIME_MONO=$value" );
     isnt( $r->{status}, 0, "T-datagen-37-mono-bad ($value): datagen fails" );
-    like( $r->{err}, qr/^COLOR: RUNTIME_MONO must be 0 or 1$/m, "T-datagen-37-mono-bad ($value): the message" );
+    like( $r->{err}, qr/^COLOR: .*, line \d+: (?:RUNTIME_MONO must be 0 or 1, not|'RUNTIME_MONO=' is not ARGUMENT=value)/m, "T-datagen-37-mono-bad ($value): the message" );
 }
 {
     my $r = run_game( 'zx48', 'COLOR MODE=MONO GAMEAREA_ATTR=INK_WHITE RUNTIME_MONO=1' );
     isnt( $r->{status}, 0, 'T-datagen-37-mono-bad (MODE=MONO): datagen fails' );
-    like( $r->{err}, qr/^COLOR: RUNTIME_MONO=1 is for MODE=FULL: /m, 'T-datagen-37-mono-bad (MODE=MONO): the message' );
+    like( $r->{err}, qr/^COLOR: .*, line \d+: RUNTIME_MONO=1 is for MODE=FULL: /m, 'T-datagen-37-mono-bad (MODE=MONO): the message' );
 }
 
 for my $platform ( qw( zx128 cpc6128 ) ) {
@@ -78,10 +78,10 @@ for my $platform ( qw( zx128 cpc6128 ) ) {
 }
 
 for my $bad (
-    [ 'BTILE', 'zx128', [ $FN ], qr/^GAME_FUNCTION: TYPE=USER_CELLS_LOADED needs SCREEN_STORE CELLMAP$/m ],
-    [ 'zx48', 'zx48', [ 'SCREEN_STORE CELLMAP', $FN ], qr/^GAME_FUNCTION: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: /m ],
-    [ 'cpc464', 'cpc464', [ 'SCREEN_STORE CELLMAP', $FN ], qr/^GAME_FUNCTION: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: /m ],
-    [ 'CODESET', 'zx128', [ 'SCREEN_STORE CELLMAP', "$FN CODESET=0" ], qr/^GAME_FUNCTION: TYPE=USER_CELLS_LOADED can't be in a CODESET, .*: remove CODESET=0$/m ],
+    [ 'BTILE', 'zx128', [ $FN ], qr/^GAME_FUNCTION: .*, line \d+: TYPE=USER_CELLS_LOADED needs SCREEN_STORE CELLMAP$/m ],
+    [ 'zx48', 'zx48', [ 'SCREEN_STORE CELLMAP', $FN ], qr/^GAME_FUNCTION: .*, line \d+: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: /m ],
+    [ 'cpc464', 'cpc464', [ 'SCREEN_STORE CELLMAP', $FN ], qr/^GAME_FUNCTION: .*, line \d+: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: /m ],
+    [ 'CODESET', 'zx128', [ 'SCREEN_STORE CELLMAP', "$FN CODESET=0" ], qr/^GAME_FUNCTION: .*, line \d+: TYPE=USER_CELLS_LOADED can't be in a CODESET, .*: remove CODESET=0$/m ],
 ) {
     my ( $name, $platform, $lines, $message ) = @$bad;
     my $r = run_game( $platform, @$lines );

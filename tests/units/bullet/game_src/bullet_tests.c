@@ -109,13 +109,14 @@ static int8_t dir_sy[ 4 ] = { -B_DY, B_DY, 0, 0 };
 #define AREA_Y0		( (int16_t) GAME_AREA_TOP * 8 )
 #define AREA_Y1		( ( (int16_t) GAME_AREA_BOTTOM + 1 ) * 8 - 1 )
 
-// Wall cells of the arena (game_data/map/Screen01.gdata): row, col
+// Wall cells of the arena (game_data/map/Screen01.gdata; EL and ER,
+// variants/right31/game_data/patches/map/Edges.gdata): row, col
 static const uint8_t walls[][ 2 ] = {
     { 5, 20 }, { 6, 20 },	// WR
     { 5, 5 }, { 6, 5 },		// WL
     { 3, 12 }, { 3, 13 },	// WU
     { 19, 12 }, { 19, 13 },	// WD
-    { 20, 0 }, { 18, 31 },	// EL, ER: only in right31 (outside the area elsewhere)
+    { 20, 0 }, { 18, 31 },	// EL, ER: only in right31
 };
 #define NUM_WALLS	( sizeof( walls ) / sizeof( walls[ 0 ] ) )
 
@@ -1056,7 +1057,7 @@ static void report_all( void ) {
     report( C04, "U-bullet-04" );
 
     // U-bullet-04-diag: a bullet fired while moving diagonally is a
-    // horizontal shot (intended, #173, DATAGEN.md BULLET): one shot and one
+    // horizontal shot (intended, #173, doc/manual/08-HERO.md BULLET): one shot and one
     // first move in each of the four diagonals
     chk16( C11, diag_shots, 4, 4 );
     chk16( C11, diag_moves, 4, 5 );

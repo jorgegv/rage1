@@ -58,7 +58,7 @@ void rt_reset_game( void ) {
 #ifdef BUILD_FEATURE_INVENTORY
     inventory_show();
 #endif
-#ifdef BUILD_FEATURE_TRACKER
+#ifdef TRACKER_IN_GAME_SONG
     tracker_select_song( TRACKER_IN_GAME_SONG );
     tracker_rewind();
     tracker_start();

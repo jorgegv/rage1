@@ -34,16 +34,15 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::ColorTokens qw( resolve_color_tokens );
 use RAGE::Datagen::PngDispatch qw( dispatch_png_asset_handling );
-use RAGE::Datagen::CpcColours qw( load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key );
+use RAGE::Datagen::CpcColours qw( load_cpc_png_region fw_of_rgb is_cpc_rgb );
 use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platform );
-use RAGE::Datagen::Util qw( optional_hex_decode integer_in_range );
+use RAGE::Datagen::Arguments qw( parse_arguments );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
-use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
+use RAGE::Datagen::Entities qw( validate_and_compile_hero );
 use RAGE::Datagen::Screens qw( validate_screen compile_screen compile_screen_data compile_screen_harmful_btiles compile_screen_animated_btiles );
-use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known );
+use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known check_flow_rule_events_are_seen );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( read_input_data );
@@ -59,13 +58,39 @@ sub check_name_is_new {
     }
 }
 
-# the hero's and its bullets' COLOR (#510): one of the 8 INK_* colours, as
-# the games give an enemy's COLOR; dies with $where otherwise
-sub check_ink_color {
-    my ( $color, $where ) = @_;
-    ( defined( $color ) and $color =~ /^INK_(BLACK|BLUE|RED|MAGENTA|GREEN|CYAN|YELLOW|WHITE)$/ ) or
-        die "$where must be one of INK_BLACK, INK_BLUE, INK_RED, INK_MAGENTA, INK_GREEN, INK_CYAN, INK_YELLOW, INK_WHITE, not '" . ( $color // '' ) . "'\n";
-    return $color;
+# a patch can't change the NAME of what it patches ($block: how it begins): the
+# name is in the lists of names already (#536)
+sub check_patch_name {
+    my ( $block, $object, $name, $where ) = @_;
+    return if index( $block, 'PATCH_' ) != 0 or $name eq $object->{'name'};
+    die "$block: $where: a patch can't change the NAME of " . lc( substr( $block, 6 ) ) . " '$object->{'name'}' to '$name'\n";
+}
+
+# runs the checks of a block that are made when it ends, and gives the messages
+# that don't have a file and a line those of the block (#536)
+sub check_block {
+    my ( $kind, $where, $check ) = @_;
+    return if eval { $check->(); 1 };
+    die( ( $@ =~ /^\w+: .+, line \d+: / ? '' : "$kind: $where: " ) . $@ );
+}
+
+# loads the image of a PNG_DATA or PNG_MASK
+sub load_png {
+    my ( $ctx, $directive, $vars, $where ) = @_;
+    my $path = $ctx->{build_dir} . '/' . $vars->{'file'};
+    return eval { dispatch_png_asset_handling( $ctx, $ctx->{game_config}->{'platform'}, 'load_png_file', $path ) } ||
+        die "$directive: $where: could not load PNG file $path\n";
+}
+
+# the region of a PNG_DATA or PNG_MASK must be inside its image, which has been
+# rotated already: out of it there would be only empty pixels (#536)
+sub check_png_region {
+    my ( $directive, $png, $vars, $where ) = @_;
+    my ( $width, $height ) = ( main::png_get_width_pixels( $png ), main::png_get_height_pixels( $png ) );
+    return if $vars->{'xpos'} + $vars->{'width'} <= $width and $vars->{'ypos'} + $vars->{'height'} <= $height;
+    die sprintf( "%s: %s: PNG file %s is %dx%d%s, the region %dx%d at %d,%d does not fit\n",
+        $directive, $where, $vars->{'file'}, $width, $height, ( $vars->{'png_rotate'} ? ' when rotated' : '' ),
+        map { $vars->{ $_ } } qw( width height xpos ypos ) );
 }
 
 # ACTIVE and CAN_CHANGE_STATE of an OBSTACLE, DECORATION, HARMFUL or HOTZONE go
@@ -95,27 +120,14 @@ sub normalise_codeset {
 # MASKCOLOR=<rrggbb> for a sprite: { pixels => rows of 'rrggbb', mask =>
 # the mask colour in lower case }
 sub _cpc_png_region {
-    my ( $ctx, $args, $file, $line, $sprite ) = @_;
-    my $vars = { map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args ) };
-    my @need = ( qw( file xpos ypos width height ), $sprite ? ( 'maskcolor' ) : () );
-    foreach my $k ( @need ) {
-        defined( $vars->{ $k } ) or
-            die sprintf( "CPC_PNG_DATA: $file, line $line: missing %s argument\n", uc( $k ) );
-        $k eq 'file' or $k eq 'maskcolor' or $vars->{ $k } =~ /^\d+$/ or
-            die sprintf( "CPC_PNG_DATA: $file, line $line: %s must be a number\n", uc( $k ) );
-    }
-    foreach my $k ( keys %$vars ) {
-        grep { $_ eq $k } @need or
-            die sprintf( "CPC_PNG_DATA: $file, line $line: unknown argument %s\n", uc( $k ) );
-    }
-    ( not $sprite or $vars->{'maskcolor'} =~ /^[0-9a-f]{6}$/i ) or
-        die "CPC_PNG_DATA: $file, line $line: MASKCOLOR must be a colour RRGGBB in hex\n";
+    my ( $ctx, $args, $where, $sprite ) = @_;
+    my $vars = parse_arguments( ( $sprite ? 'SPRITE' : 'BTILE' ) . ' CPC_PNG_DATA', $args, $where );
     my $pixels = eval { load_cpc_png_region( "$ctx->{build_dir}/$vars->{'file'}", map { $vars->{ $_ } } qw( xpos ypos width height ) ) };
-    defined( $pixels ) or die "CPC_PNG_DATA: $file, line $line: $@";
+    defined( $pixels ) or die "CPC_PNG_DATA: $where: $@";
     # colours off the CPC levels are taken as the nearest CPC colour
     my $mask = $sprite ? lc( $vars->{'maskcolor'} ) : '';
     my %off = map { $_ => 1 } grep { $_ ne $mask and !is_cpc_rgb( $_ ) } map { @$_ } @$pixels;
-    warn sprintf( "CPC_PNG_DATA: $file, line $line: %s: colour %s is not a CPC colour (each component 00, 80 or FF), taken as firmware colour %d\n",
+    warn sprintf( "CPC_PNG_DATA: $where: %s: colour %s is not a CPC colour (each component 00, 80 or FF), taken as firmware colour %d\n",
         $vars->{'file'}, $_, fw_of_rgb( $_ ) ) foreach sort keys %off;
     return { pixels => $pixels, file => $vars->{'file'}, mask => ( $sprite ? $mask : undef ) };
 }
@@ -158,16 +170,16 @@ sub read_input_data {
     # read and process input
     # A2-4: generalised PATCH directives — each *_patching flag suppresses
     # the normal "push new struct + register in name_to_index" path at the
-    # matching END_*, and (for HERO) skips re-running validate_and_compile_*
-    # on the already-compiled entity; BTILE/SPRITE compile again (#337).
+    # matching END_*; BTILE/SPRITE compile again there (#337).  The HERO is
+    # compiled once, when all the files are read, with its patches (#537).
     # See doc/design/DATAGEN.md "Generalised PATCH directives".
     my $screen_patching     = 0;
     my $btile_patching      = 0;
     my $sprite_patching     = 0;
-    my $hero_patching       = 0;
     my $game_config_patching = 0;
     my %patch_cleared;		# #337: see _patch_replace
     my @patch_screen_data;	# #508: the SCREEN_DATA lines of a PATCH_SCREEN
+    my @rule_events;		# #539: [ event, line ] of each GAME_EVENT_HAPPENED of the rule
     my $pending_split_lines;
     my $pending_line;		# line of the last '\' continuation
 
@@ -214,12 +226,13 @@ sub read_input_data {
             }
 
             # process the line
+            my $where = "$file, line $current_line";
             if ( $state eq 'NONE' ) {
                 ( $block_begin ) = split( /\s+/, $line );
                 $block_line = $current_line;
                 if ( $line =~ /^BEGIN_BTILE$/ ) {
                     $state = 'BTILE';
-                    $cur_btile = undef;
+                    $cur_btile = { where => $where };
                     next;
                 }
                 if ( $line =~ /^BEGIN_SCREEN$/ ) {
@@ -227,7 +240,7 @@ sub read_input_data {
                     # we start with empty lists, and with one reserved
                     # asset_state: the first one (0) for this screen, with all
                     # flags reset
-                    $cur_screen = { btiles => [ ], items => [ ], hotzones => [ ], sprites => [ ], asset_states => [ { value => 0, comment => 'Screen state' } ] };
+                    $cur_screen = { where => $where, btiles => [ ], items => [ ], hotzones => [ ], sprites => [ ], asset_states => [ { value => 0, comment => 'Screen state' } ] };
                     next;
                 }
                 if ( $line =~ /^PATCH_SCREEN\s+NAME=(.+)$/ ) {
@@ -295,12 +308,11 @@ sub read_input_data {
                         die "PATCH_HERO: $file, line $current_line: '$name' is not the name of the loaded HERO (loaded: '" . ( $ctx->{hero}->{'name'} // '<unnamed>' ) . "')\n";
                     }
                     $state = 'HERO';
-                    $hero_patching = 1;
                     next;
                 }
                 if ( $line =~ /^BEGIN_SPRITE$/ ) {
                     $state = 'SPRITE';
-                    $cur_sprite = undef;
+                    $cur_sprite = { where => $where };
                     next;
                 }
                 if ( $line =~ /^BEGIN_HERO$/ ) {
@@ -308,7 +320,7 @@ sub read_input_data {
                         die "HERO: $file, line $current_line: a HERO is already defined, there can be only one\n";
                     }
                     $state = 'HERO';
-                    $cur_sprite = undef;
+                    $ctx->{hero} = { where => $where };
                     next;
                 }
                 if ( $line =~ /^BEGIN_GAME_CONFIG$/ ) {
@@ -321,6 +333,7 @@ sub read_input_data {
                 if ( $line =~ /^BEGIN_RULE$/ ) {
                     $state = 'RULE';
                     $cur_rule = undef;
+                    @rule_events = ();
                     next;
                 }
                 die "Syntax error: $file, line $current_line: '$line' not recognized (global section)\n";
@@ -328,13 +341,14 @@ sub read_input_data {
             } elsif ( $state eq 'BTILE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_patch_name( $block_begin, $cur_btile, $1, $where );
                     check_name_is_new( $ctx, 'BTILE', $ctx->{btile_name_to_index}, $1, $file, $current_line )
                         if not $btile_patching;
                     $cur_btile->{'name'} = $1;
                     next;
                 }
-                if ( $line =~ /^DATASET\s+(\w+)$/ ) {
-                    $cur_btile->{'dataset'} = $1;
+                if ( $line =~ /^DATASET\s+(.+)$/ ) {
+                    $cur_btile->{'dataset'} = parse_arguments( 'BTILE DATASET', $1, $where );
                     next;
                 }
                 if ( $line =~ /^ROWS\s+(\d+)$/ ) {
@@ -352,21 +366,15 @@ sub read_input_data {
                 }
                 if ( $line =~ /^ATTR\s+(.+)$/ ) {
                     _patch_replace( $cur_btile, \%patch_cleared, 'attr' ) if $btile_patching;
-                    push @{$cur_btile->{'attr'}}, $1;
+                    push @{$cur_btile->{'attr'}}, parse_arguments( 'BTILE ATTR', $1, $where );
                     next;
                 }
                 if ( $line =~ /^PNG_DATA\s+(.*)$/ ) {
-                    my $args = $1;
-                    my $vars = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $vars = parse_arguments( 'BTILE PNG_DATA', $1, $where );
                     # A3-2: route PNG asset handling through the
                     # per-platform dispatcher (BTILE branch).
                     my $platform = $ctx->{game_config}->{'platform'};
-                    my $png = dispatch_png_asset_handling( $ctx, $platform,
-                        'load_png_file', $ctx->{build_dir} . '/' . $vars->{'file'} ) or
-                        die "** Error: $file, line $current_line: could not load PNG file " . $ctx->{build_dir} . '/' . $vars->{'file'} . "\n";
+                    my $png = load_png( $ctx, 'PNG_DATA', $vars, $where );
 
                     if ( $vars->{'png_rotate'} || 0 ) {
                         $png = dispatch_png_asset_handling( $ctx, $platform,
@@ -380,6 +388,8 @@ sub read_input_data {
                         $png = dispatch_png_asset_handling( $ctx, $platform,
                             'png_vmirror', $png );
                     }
+
+                    check_png_region( 'PNG_DATA', $png, $vars, $where );
 
                     dispatch_png_asset_handling( $ctx, $platform,
                         'map_png_colors_to_zx_colors', $png );
@@ -400,7 +410,7 @@ sub read_input_data {
                 # CPC_PNG_DATA (#354): CPC art for CPC_MODE 1, in any of
                 # its 4 pens; ignored by the other modes and on ZX
                 if ( $line =~ /^CPC_PNG_DATA\s+(.*)$/ ) {
-                    my $r = _cpc_png_region( $ctx, $1, $file, $current_line, 0 );
+                    my $r = _cpc_png_region( $ctx, $1, $where, 0 );
                     _patch_replace( $cur_btile, \%patch_cleared, 'cpc_png', 'cpc_png_file' ) if $btile_patching;
                     push @{ $cur_btile->{'cpc_png'} }, @{ $r->{'pixels'} };
                     push @{ $cur_btile->{'cpc_png_file'} }, ( $r->{'file'} ) x scalar( @{ $r->{'pixels'} } );
@@ -411,16 +421,12 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^SEQUENCE\s+(.*)$/ ) {
-                    my $args = $1;
-                    my $vars = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $vars = parse_arguments( 'BTILE SEQUENCE', $1, $where );
                     _add_sequence( $cur_btile, $vars, $btile_patching );
                     next;
                 }
                 if ( $line =~ /^END_BTILE$/ ) {
-                    validate_and_compile_btile( $ctx, $cur_btile );
+                    check_block( 'BTILE', "$file, line $block_line", sub { validate_and_compile_btile( $ctx, $cur_btile ) } );
                     if ( not $btile_patching ) {
                         my $index = scalar( @{ $ctx->{all_btiles} } );
                         push @{ $ctx->{all_btiles} }, $cur_btile;
@@ -474,18 +480,13 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^PNG_DATA\s+(.*)$/ ) {
-                    my $args = $1;
-                    my $vars = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $vars = parse_arguments( 'SPRITE PNG_DATA', $1, $where );
                     # A3-2: route PNG asset handling through the
                     # per-platform dispatcher (SPRITE PNG_DATA branch).
                     my $platform = $ctx->{game_config}->{'platform'};
                     my $fgcolor = uc( $vars->{'fgcolor'} );
-                    my $png = dispatch_png_asset_handling( $ctx, $platform,
-                        'load_png_file', $ctx->{build_dir} . '/' . $vars->{'file'} ) or
-                        die "** Error: $file, line $current_line: could not load PNG file " . $ctx->{build_dir} . '/' . $vars->{'file'} . "\n";
+                    my $png = load_png( $ctx, 'PNG_DATA', $vars, $where );
+                    check_png_region( 'PNG_DATA', $png, $vars, $where );
 
                     dispatch_png_asset_handling( $ctx, $platform,
                         'map_png_colors_to_zx_colors', $png );
@@ -500,18 +501,13 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^PNG_MASK\s+(.*)$/ ) {
-                    my $args = $1;
-                    my $vars = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $vars = parse_arguments( 'SPRITE PNG_MASK', $1, $where );
                     # A3-2: route PNG asset handling through the
                     # per-platform dispatcher (SPRITE PNG_MASK branch).
                     my $platform = $ctx->{game_config}->{'platform'};
                     my $maskcolor = uc( $vars->{'maskcolor'} );
-                    my $png = dispatch_png_asset_handling( $ctx, $platform,
-                        'load_png_file', $ctx->{build_dir} . '/' . $vars->{'file'} ) or
-                        die "** Error: $file, line $current_line: could not load PNG file " . $ctx->{build_dir} . '/' . $vars->{'file'} . "\n";
+                    my $png = load_png( $ctx, 'PNG_MASK', $vars, $where );
+                    check_png_region( 'PNG_MASK', $png, $vars, $where );
 
                     dispatch_png_asset_handling( $ctx, $platform,
                         'map_png_colors_to_zx_colors', $png );
@@ -529,7 +525,7 @@ sub read_input_data {
                 # its 4 pens, MASKCOLOR transparent; ignored by the other
                 # modes and on ZX
                 if ( $line =~ /^CPC_PNG_DATA\s+(.*)$/ ) {
-                    my $r = _cpc_png_region( $ctx, $1, $file, $current_line, 1 );
+                    my $r = _cpc_png_region( $ctx, $1, $where, 1 );
                     _patch_replace( $cur_sprite, \%patch_cleared, 'cpc_png', 'cpc_png_file', 'cpc_png_mask' ) if $sprite_patching;
                     ( not defined( $cur_sprite->{'cpc_png_mask'} ) or $cur_sprite->{'cpc_png_mask'} eq $r->{'mask'} ) or
                         die "CPC_PNG_DATA: $file, line $current_line: MASKCOLOR must be the same in all the CPC_PNG_DATA lines of a sprite\n";
@@ -538,22 +534,13 @@ sub read_input_data {
                     push @{ $cur_sprite->{'cpc_png_file'} }, ( $r->{'file'} ) x scalar( @{ $r->{'pixels'} } );
                     next;
                 }
-                if ( $line =~ /^ATTR\s+(.+)$/ ) {
-                    _patch_replace( $cur_sprite, \%patch_cleared, 'attr' ) if $sprite_patching;
-                    push @{$cur_sprite->{'attr'}}, $1;
-                    next;
-                }
                 if ( $line =~ /^SEQUENCE\s+(.*)$/ ) {
-                    my $args = $1;
-                    my $vars = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $vars = parse_arguments( 'SPRITE SEQUENCE', $1, $where );
                     _add_sequence( $cur_sprite, $vars, $sprite_patching );
                     next;
                 }
                 if ( $line =~ /^END_SPRITE$/ ) {
-                    validate_and_compile_sprite( $ctx, $cur_sprite );
+                    check_block( 'SPRITE', "$file, line $block_line", sub { validate_and_compile_sprite( $ctx, $cur_sprite ) } );
                     if ( not $sprite_patching ) {
                         $ctx->{sprite_name_to_index}{ $cur_sprite->{'name'}} = scalar( @{ $ctx->{all_sprites} } );
                         push @{ $ctx->{all_sprites} }, $cur_sprite;
@@ -570,6 +557,7 @@ sub read_input_data {
             } elsif ( $state eq 'SCREEN' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
+                    check_patch_name( $block_begin, $cur_screen, $1, $where );
                     check_name_is_new( $ctx, 'SCREEN', $ctx->{screen_name_to_index}, $1, $file, $current_line )
                         if not $screen_patching;
                     $cur_screen->{'name'} = $1;
@@ -585,12 +573,8 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^DECORATION\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = "$1 TYPE=DECORATION";
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'SCREEN DECORATION', $1, $where );
+                    $item->{'type'} = 'DECORATION';
 
                     # check if it can change state during the game, and assign a
                     # state slot if it can
@@ -608,12 +592,8 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^HARMFUL\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = "$1 TYPE=HARMFUL";
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'SCREEN HARMFUL', $1, $where );
+                    $item->{'type'} = 'HARMFUL';
 
                     # check if it can change state during the game, and assign a
                     # state slot if it can
@@ -631,12 +611,8 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^OBSTACLE\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = "$1 TYPE=OBSTACLE";
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'SCREEN OBSTACLE', $1, $where );
+                    $item->{'type'} = 'OBSTACLE';
 
                     # check if it can change state during the game, and assign a
                     # state slot if it can
@@ -654,12 +630,7 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^ENEMY\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'SCREEN ENEMY', $1, $where );
 
                     # enemies can always change state (=killed or disabled), so assign a state slot
                     $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
@@ -676,21 +647,11 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^HERO\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $cur_screen->{'hero'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    $cur_screen->{'hero'} = parse_arguments( 'SCREEN HERO', $1, $where );
                     next;
                 }
                 if ( $line =~ /^ITEM\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'SCREEN ITEM', $1, $where );
                     check_name_is_new( $ctx, 'ITEM', $ctx->{item_name_to_index}, $item->{'name'}, $file, $current_line );
                     $item->{'screen'} = $cur_screen->{'name'};
                     my $item_index = scalar( @{ $ctx->{all_items} } );
@@ -702,12 +663,7 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^CRUMB\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'SCREEN CRUMB', $1, $where );
 
                     if ( not defined( $ctx->{crumb_type_name_to_index}{ $item->{'type'} } ) ) {
                         die "CRUMB: $file, line $current_line: undefined crumb TYPE '$item->{type}'\n";
@@ -724,12 +680,7 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^HOTZONE\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'SCREEN HOTZONE', $1, $where );
 
                     # check if it can change state during the game, and assign a
                     # state slot if it can
@@ -747,21 +698,11 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^BACKGROUND\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $cur_screen->{'background'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    $cur_screen->{'background'} = parse_arguments( 'SCREEN BACKGROUND', $1, $where );
                     next;
                 }
                 if ( $line =~ /^DEFINE\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'SCREEN DEFINE', $1, $where );
                     $cur_screen->{'digraphs'}{ $item->{'digraph'} } = $item;
                     next;
                 }
@@ -774,26 +715,27 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^END_SCREEN$/ ) {
-                    validate_screen( $ctx, $cur_screen );
-                    if ( not $screen_patching ) {
-                        compile_screen( $ctx, $cur_screen );
-                        $ctx->{screen_location}{ $cur_screen->{'name'} } = "$file, line $block_line";
-                        $ctx->{screen_name_to_index}{ $cur_screen->{'name'}} = scalar( @{ $ctx->{all_screens} } );
-                        push @{ $ctx->{all_screens} }, $cur_screen;
-                    } else {
-                        # the patch's SCREEN_DATA lines are a grid of their
-                        # own: compiled alone, with the screen's DEFINEs and
-                        # the patch's, and their btiles go after the screen's
-                        # (#508)
-                        if ( @patch_screen_data ) {
-                            local $cur_screen->{'screen_data'} = [ @patch_screen_data ];
-                            compile_screen_data( $ctx, $cur_screen );
+                    check_block( 'SCREEN', "$file, line $block_line", sub {
+                        validate_screen( $ctx, $cur_screen );
+                        if ( not $screen_patching ) {
+                            compile_screen( $ctx, $cur_screen );
+                            $ctx->{screen_name_to_index}{ $cur_screen->{'name'}} = scalar( @{ $ctx->{all_screens} } );
+                            push @{ $ctx->{all_screens} }, $cur_screen;
+                        } else {
+                            # the patch's SCREEN_DATA lines are a grid of their
+                            # own: compiled alone, with the screen's DEFINEs and
+                            # the patch's, and their btiles go after the screen's
+                            # (#508)
+                            if ( @patch_screen_data ) {
+                                local $cur_screen->{'screen_data'} = [ @patch_screen_data ];
+                                compile_screen_data( $ctx, $cur_screen );
+                            }
+                            # the patch may add HARMFUL (#507) and animated (#503) btiles
+                            compile_screen_harmful_btiles( $ctx, $cur_screen );
+                            compile_screen_animated_btiles( $ctx, $cur_screen );
+                            $screen_patching = 0;
                         }
-                        # the patch may add HARMFUL (#507) and animated (#503) btiles
-                        compile_screen_harmful_btiles( $ctx, $cur_screen );
-                        compile_screen_animated_btiles( $ctx, $cur_screen );
-                        $screen_patching = 0;
-                    }
+                    } );
                     $state = 'NONE';
                     next;
                 }
@@ -806,25 +748,11 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^LIVES\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $ctx->{hero}->{'lives'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    $ctx->{hero}->{'lives'} = parse_arguments( 'HERO LIVES', $1, $where );
                     next;
                 }
                 if ( $line =~ /^DAMAGE_MODE\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $ctx->{hero}->{'damage_mode'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE' );
-                    if ( defined( $ctx->{hero}->{'damage_mode'}{'health_display_function'} ) ) {
-                        add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE_USE_HEALTH_DISPLAY_FUNCTION' );
-                    }
+                    $ctx->{hero}->{'damage_mode'} = parse_arguments( 'HERO DAMAGE_MODE', $1, $where );
                     next;
                 }
                 if ( $line =~ /^HSTEP\s+([\d\.]+)$/ ) {
@@ -844,8 +772,7 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^COLOR\s+(\S+)$/ ) {
-                    # an INK_* colour, as an enemy's COLOR (#510)
-                    $ctx->{hero}->{'color'} = check_ink_color( $1, "HERO: $file, line $current_line: COLOR" );
+                    $ctx->{hero}->{'color'} = parse_arguments( 'HERO COLOR', $1, $where );
                     next;
                 }
                 if ( $line =~ /^SEQUENCE_UP\s+(\w+)$/ ) {
@@ -865,35 +792,15 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^STEADY_FRAMES\s+(.*)$/ ) {
-                    my $args = $1;
-                    my $vars = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $vars = parse_arguments( 'HERO STEADY_FRAMES', $1, $where );
                     $ctx->{hero}->{'steady_frames'} = $vars;
                     next;
                 }
                 if ( $line =~ /^BULLET\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $ctx->{hero}->{'bullet'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    check_ink_color( $ctx->{hero}->{'bullet'}{'color'}, "HERO: $file, line $current_line: BULLET COLOR" )
-                        if exists( $ctx->{hero}->{'bullet'}{'color'} );
+                    $ctx->{hero}->{'bullet'} = parse_arguments( 'HERO BULLET', $1, $where );
                     next;
                 }
                 if ( $line =~ /^END_HERO$/ ) {
-                    if ( not $hero_patching ) {
-                        validate_and_compile_hero( $ctx, $ctx->{hero} );
-                    } else {
-                        # A2-4: PATCH_HERO — hero already validated/compiled
-                        # at first load; skip re-validation, except LIVES,
-                        # which the patch may have replaced (#175)
-                        validate_hero_lives( $ctx, $ctx->{hero} );
-                        $hero_patching = 0;
-                    }
                     $state = 'NONE';
                     next;
                 }
@@ -904,6 +811,11 @@ sub read_input_data {
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
                     $ctx->{game_config}->{'name'} = $1;
                     next;
+                }
+                # the Makefiles need the platform before datagen reads the
+                # patches: one given here would come too late (#537)
+                if ( $game_config_patching and $line =~ /^(PLATFORM|ZX_TARGET)\s/ ) {
+                    die "$1: $file, line $current_line: $1 can't be in a PATCH_GAME_CONFIG: write it in the GAME_CONFIG, in game_data/game_config/. To build for another platform, use 'make build PLATFORM=<platform>'\n";
                 }
                 # A1-1: PLATFORM <name> — preferred multiplatform directive.
                 # Accepted values: zx48, zx128, cpc464 (T2-6 adds cpc464).
@@ -994,37 +906,15 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^DEFAULT_BG_ATTR\s+(.*)$/ ) {
-                    # A1-7: resolve generic FG_/BG_ tokens to their ZX
-                    # INK_*/PAPER_*/BRIGHT/FLASH form (byte-identical;
-                    # legacy spellings pass through unchanged).
-                    $ctx->{game_config}->{'default_bg_attr'} = resolve_color_tokens( $1 );
-                    next;
-                }
-                if ( $line =~ /^HERO\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $ctx->{game_config}->{'hero'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    $ctx->{game_config}->{'default_bg_attr'} = parse_arguments( 'GAME_CONFIG DEFAULT_BG_ATTR', $1, $where );
                     next;
                 }
                 if ( $line =~ /^SCREEN\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $ctx->{game_config}->{'screen'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    $ctx->{game_config}->{'screen'} = parse_arguments( 'GAME_CONFIG SCREEN', $1, $where );
                     next;
                 }
                 if ( $line =~ /^GAME_FUNCTION\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'GAME_CONFIG GAME_FUNCTION', $1, $where );
 
                     # check that codeset is a valid value
                     # ('home' or digits in range, as for BINARY_DATA; #296)
@@ -1053,14 +943,15 @@ sub read_input_data {
 
                     # crumb_action is a valid function type, but only for
                     # CRUMB_TYPE ... ACTION_FUNCTION=, not here (#298)
-                    if ( lc( $item->{'type'} // '' ) eq 'crumb_action' ) {
+                    if ( lc( $item->{'type'} ) eq 'crumb_action' ) {
                         die sprintf( "GAME_FUNCTION: $file, line $current_line: TYPE=%s is not a game function type, declare a crumb action with CRUMB_TYPE ... ACTION_FUNCTION=%s\n",
-                            $item->{'type'}, $item->{'name'} // '<name>' );
+                            $item->{'type'}, $item->{'name'} );
                     }
 
                     # check that the type is a valid function type
                     if ( not scalar( grep { lc( $item->{'type'} ) eq $_ } @{ $ctx->{valid_game_functions} } ) ) {
-                        die sprintf( "GAME_FUNCTION:  $file, line $current_line: Invalid game function type: %s\n", lc( $item->{'type'} ) );
+                        die sprintf( "GAME_FUNCTION: $where: Invalid game function type: %s, it must be one of %s\n",
+                            lc( $item->{'type'} ), join( ', ', map { uc } grep { $_ ne 'crumb_action' } @{ $ctx->{valid_game_functions} } ) );
                     }
 
                     # add the function to the game config
@@ -1077,12 +968,7 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^SOUND\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $vars = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $vars = parse_arguments( 'GAME_CONFIG SOUND', $1, $where );
                     foreach my $k ( keys %$vars ) {
                         $ctx->{game_config}->{'sounds'}{ $k } = $vars->{ $k };
                     }
@@ -1091,10 +977,9 @@ sub read_input_data {
                 # CPC_SOUND_MAP (#358): the CPC AY effect of a SOUND event,
                 # EVENT=EFFECT... (ignored on ZX; checked by Validate.pm)
                 if ( $line =~ /^CPC_SOUND_MAP\s+(\w.*)$/ ) {
-                    my $args = $1;
-                    foreach my $kv ( split( /\s+/, $args ) ) {
-                        my ( $k, $v ) = split( /=/, $kv, 2 );
-                        $ctx->{game_config}->{'sound_map'}{ lc( $k ) } = uc( $v // '' );
+                    my $vars = parse_arguments( 'GAME_CONFIG CPC_SOUND_MAP', $1, $where );
+                    foreach my $k ( keys %$vars ) {
+                        $ctx->{game_config}->{'sound_map'}{ $k } = uc( $vars->{ $k } );
                     }
                     next;
                 }
@@ -1210,21 +1095,8 @@ sub read_input_data {
                 # The dataset buffer, or the low RAM of the CPC, is less than
                 # 16384 bytes
                 if ( $line =~ /^SHARED_BTILE_CELLS\s+(\w.*)$/ ) {
-                    my $args = $1;
-                    my $shared = {
-                        size => 2048,
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    foreach my $k ( sort keys %$shared ) {
-                        ( $k eq 'enabled' or $k eq 'size' ) or
-                            die sprintf( "SHARED_BTILE_CELLS: $file, line $current_line: unknown option %s\n", uc( $k ) );
-                    }
-                    ( $shared->{'enabled'} // '' ) =~ /^[01]$/ or
-                        die "SHARED_BTILE_CELLS: $file, line $current_line: ENABLED must be 0 or 1\n";
-                    $shared->{'size'} = optional_hex_decode( $shared->{'size'} // '' );
-                    ( $shared->{'size'} =~ /^\d+$/ and integer_in_range( $shared->{'size'}, 1, 16384 ) ) or
-                        die "SHARED_BTILE_CELLS: $file, line $current_line: SIZE must be a number of bytes from 1 to 16384\n";
+                    my $shared = parse_arguments( 'GAME_CONFIG SHARED_BTILE_CELLS', $1, $where );
+                    $shared->{'size'} //= 2048;
                     $ctx->{game_config}->{'shared_btile_cells'} = $shared;
                     next;
                 }
@@ -1237,63 +1109,36 @@ sub read_input_data {
                 # checked once CPC_MODE is known, which may come later
                 # (Validate.pm, check_game_config_is_valid)
                 if ( $line =~ /^CPC_SCREEN_POSITION\s+(\w.*)$/ ) {
-                    my $args = $1;
-                    my $pos = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    foreach my $k ( sort keys %$pos ) {
-                        ( $k eq 'top' or $k eq 'left' ) or
-                            die sprintf( "CPC_SCREEN_POSITION: $file, line $current_line: unknown option %s\n", uc( $k ) );
-                    }
+                    my $pos = parse_arguments( 'GAME_CONFIG CPC_SCREEN_POSITION', $1, $where );
                     $ctx->{game_config}->{'cpc_screen_position'} = $pos;
-                    $ctx->{cpc_screen_position_location} = "$file, line $current_line";
                     next;
                 }
                 if ( $line =~ /^(GAME_AREA|LIVES_AREA|INVENTORY_AREA|DEBUG_AREA|TITLE_AREA)\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my ( $directive, $args ) = ( $1, $2 );
-                    $ctx->{game_config}->{ lc( $directive ) } = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    # where it was given, for the CPC fit check (#372)
-                    $ctx->{area_location}{ lc( $directive ) } = "$file, line $current_line";
+                    my $directive = $1;
+                    my $area = parse_arguments( "GAME_CONFIG $directive", $2, $where );
+                    foreach my $sides ( [ qw( top bottom ) ], [ qw( left right ) ] ) {
+                        my ( $first, $last ) = @{ $area }{ @$sides };
+                        $first <= $last or
+                            die sprintf( "%s: %s: %s=%d is greater than %s=%d\n", $directive, $where, uc( $sides->[0] ), $first, uc( $sides->[1] ), $last );
+                    }
+                    $ctx->{game_config}->{ lc( $directive ) } = $area;
                     add_build_feature( $ctx, 'SCREEN_AREA_' . $directive );
                     next;
                 }
                 if ( $line =~ /^LOADING_SCREEN\s+(.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $ctx->{game_config}->{'loading_screen'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    if ( scalar( grep { defined } map { $ctx->{game_config}->{'loading_screen'}{ $_ } } qw( png scr ) ) != 1 ) {
-                        die "LOADING_SCREEN: $file, line $current_line: exactly one of PNG or SCR options (but not both) must be specified\n";
-                    }
-                    # CPC_MODE (#442): the CPC screen mode of the loading
+                    $ctx->{game_config}->{'loading_screen'} = parse_arguments( 'GAME_CONFIG LOADING_SCREEN', $1, $where );
+                    # its CPC_MODE (#442) is the CPC screen mode of the loading
                     # screen, whatever the game's own; ignored on ZX
-                    my $ls_mode = $ctx->{game_config}->{'loading_screen'}{'cpc_mode'};
-                    if ( defined( $ls_mode ) and $ls_mode !~ /^[012]$/ ) {
-                        die "LOADING_SCREEN: $file, line $current_line: CPC_MODE must be 0, 1 or 2\n";
-                    }
                     add_build_feature( $ctx, "LOADING_SCREEN" );
+                    # this line replaces the one before, if any
+                    delete $ctx->{conditional_build_features}{'LOADING_SCREEN_WAIT_ANY_KEY'};
                     if ( $ctx->{game_config}->{'loading_screen'}{'wait_any_key'} ) {
                         add_build_feature( $ctx, "LOADING_SCREEN_WAIT_ANY_KEY" );
                     }
                     next;
                 }
                 if ( $line =~ /^CUSTOM_CHARSET\s+(.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    $ctx->{game_config}->{'custom_charset'} = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    if ( not defined( $ctx->{game_config}->{'custom_charset'}{'file'} ) ) {
-                        die "CUSTOM_CHARSET: $file, line $current_line: FILE must be specified\n";
-                    }
+                    $ctx->{game_config}->{'custom_charset'} = parse_arguments( 'GAME_CONFIG CUSTOM_CHARSET', $1, $where );
                     if ( defined( $ctx->{game_config}->{'custom_charset'}{'range'} ) ) {
                         my $range = $ctx->{game_config}->{'custom_charset'}{'range'};
                         if ( $range !~ m/^\d+\-\d+$/ ) {
@@ -1310,23 +1155,7 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^BINARY_DATA\s+(.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $blob_info = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    if ( not defined( $blob_info->{'file'} ) ) {
-                        die "BINARY_DATA: $file, line $current_line: FILE must be specified\n";
-                    }
-                    if ( not defined( $blob_info->{'symbol'} ) ) {
-                        die "BINARY_DATA: $file, line $current_line: SYMBOL must be specified\n";
-                    }
-                    if ( defined( $blob_info->{'compress'} ) ) {
-                        if ( $blob_info->{'compress'} !~ m/^[01]$/ ) {
-                            die "BINARY_DATA: $file, line $current_line: COMPRESS option must be 0 or 1\n";
-                        }
-                    }
+                    my $blob_info = parse_arguments( 'GAME_CONFIG BINARY_DATA', $1, $where );
                     if ( not defined( $blob_info->{'codeset'} ) ) {
                         $blob_info->{'codeset'} = 'home';
                     }
@@ -1337,6 +1166,7 @@ sub read_input_data {
                         warn sprintf( "BINARY_DATA: $file, line $current_line: SYMBOL '%s': invalid CODESET '%s', it must be 'home' or in range 0..%d\n",
                             $blob_info->{'symbol'}, $codeset, scalar( @{ $ctx->{codeset_valid_banks} } ) - 1 );
                         $ctx->{input_errors}++;
+                        next;
                     }
                     $blob_info->{'codeset'} = normalise_codeset( $codeset );
                     # there can be more than one instance of BINARY_DATA for
@@ -1345,21 +1175,7 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^CRUMB_TYPE\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-
-                    # check mandatory fields
-                    if ( not defined( $item->{'name'} ) ) {
-                        die "CRUMB_TYPE: $file, line $current_line: NAME field is mandatory\n";
-                    }
-
-                    if ( not defined( $item->{'btile'} ) ) {
-                        die "CRUMB_TYPE:  $file, line $current_line: BTILE field is mandatory\n";
-                    }
+                    my $item = parse_arguments( 'GAME_CONFIG CRUMB_TYPE', $1, $where );
 
                     # if an action_function is defined, do some checks
                     if ( defined( $item->{'action_function' } ) ) {
@@ -1411,12 +1227,7 @@ sub read_input_data {
                     next;	# $line
                 }
                 if ( $line =~ /^TRACKER\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
+                    my $item = parse_arguments( 'GAME_CONFIG TRACKER', $1, $where );
 
                     if ( not defined( $ctx->{game_config}->{'tracker'} ) ) {
                         $ctx->{game_config}->{'tracker'} = $item;
@@ -1425,50 +1236,26 @@ sub read_input_data {
                     }
 
                     add_build_feature( $ctx, 'TRACKER' );
-                    ( defined( $item->{'type'} ) and grep { $item->{'type'} eq $_ } @{ $ctx->{valid_trackers} } ) or
-                        die "TRACKER: TYPE is mandatory, must be one of ".join(",",@{ $ctx->{valid_trackers} })."\n";
+                    ( grep { $item->{'type'} eq $_ } @{ $ctx->{valid_trackers} } ) or
+                        die "TRACKER: $where: TYPE must be one of ".join(",",@{ $ctx->{valid_trackers} }).", not '$item->{'type'}'\n";
                     add_build_feature( $ctx, 'TRACKER_'.uc( $item->{'type'} ) );
 
                     if ( ( lc( $item->{'type'} ) eq 'vortex2' ) and
                         ( defined( $item->{'fx_channel'} ) or defined( $item->{'fx_volume'} ) ) ) {
-                        die "TRACKER: tracker type vortex2 does not support Sound FX\n";
+                        die "TRACKER: $where: tracker type vortex2 does not support Sound FX\n";
                     }
 
                     if ( defined( $item->{'fx_channel'} ) ) {
-                        if ( not grep { $_ == $item->{'fx_channel'} } ( 0, 1, 2 ) ) {
-                            die "TRACKER: $file, line $current_line: FX_CHANNEL can only be 0, 1 or 2\n";
-                        }
                         add_build_feature( $ctx, 'TRACKER_SOUNDFX' );
-                        if ( defined( $item->{'fx_volume'} ) ) {
-                            if ( not grep { $_ == $item->{'fx_volume'} } ( 0 .. 16 ) ) {
-                                die "TRACKER: $file, line $current_line: FX_VOLUME must be in range 0-16\n";
-                            }
-                        } else {
-                            # fx_volume is always defined
-                            $item->{'fx_volume'} = 16;	# default value
-                        }
+                        # fx_volume is always defined
+                        $ctx->{game_config}->{'tracker'}{'fx_volume'} //= 16;	# default value
                     }
                     next;
                 }
                 if ( $line =~ /^TRACKER_SONG\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    if ( not defined( $item->{'name'} ) ) {
-                        die "TRACKER_SONG: $file, line $current_line: missing NAME argument\n";
-                    }
-                    if ( not defined( $item->{'file'} ) ) {
-                        die "TRACKER_SONG: $file, line $current_line: missing FILE argument\n";
-                    }
+                    my $item = parse_arguments( 'GAME_CONFIG TRACKER_SONG', $1, $where );
                     if ( defined( $item->{'address'} ) ) {
                         # packed song (#517); Validate.pm checks where it can be used
-                        $item->{'address'} = optional_hex_decode( $item->{'address'} );
-                        if ( $item->{'address'} !~ /^\d+$/ or $item->{'address'} > 65535 ) {
-                            die "TRACKER_SONG: $file, line $current_line: ADDRESS must be a number in range 0-65535 (0xNNNN for hexadecimal)\n";
-                        }
                         add_build_feature( $ctx, 'TRACKER_PACKED_SONGS' );
                     }
                     check_name_is_new( $ctx, 'TRACKER_SONG', $ctx->{game_config}->{'tracker'}{'song_index'} // {}, $item->{'name'}, $file, $current_line );
@@ -1480,68 +1267,22 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^TRACKER_FXTABLE\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    if ( not defined( $item->{'file'} ) ) {
-                        die "TRACKER_FXTABLE: $file, line $current_line: missing FILE argument\n";
-                    }
+                    my $item = parse_arguments( 'GAME_CONFIG TRACKER_FXTABLE', $1, $where );
                     $ctx->{game_config}->{'tracker'}{'fxtable'} = $item;
                     next;
                 }
                 if ( $line =~ /^COLOR\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    if ( not defined( $item->{'mode'} ) ) {
-                        die "COLOR: $file, line $current_line: missing MODE argument\n";
-                    }
-                    # A1-7: resolve generic FG_/BG_ tokens in the
-                    # GAMEAREA_ATTR value to their ZX form. Legacy
-                    # INK_*/PAPER_*/BRIGHT/FLASH spellings pass through
-                    # byte-identically.
-                    if ( defined( $item->{'gamearea_attr'} ) ) {
-                        $item->{'gamearea_attr'} = resolve_color_tokens( $item->{'gamearea_attr'} );
-                    }
-                    $ctx->{game_config}->{'color'} = $item;
+                    $ctx->{game_config}->{'color'} = parse_arguments( 'GAME_CONFIG COLOR', $1, $where );
                     next;
                 }
                 if ( $line =~ /^CUSTOM_STATE_DATA\s+(\w.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    if ( not defined( $item->{'size'} ) ) {
-                        die "CUSTOM_STATE_DATA: $file, line $current_line: missing SIZE argument\n";
-                    }
+                    my $item = parse_arguments( 'GAME_CONFIG CUSTOM_STATE_DATA', $1, $where );
                     $ctx->{game_config}->{'custom_state_data'} = $item;
                     add_build_feature( $ctx, 'CUSTOM_STATE_DATA' );
                     next;
                 }
                 if ( $line =~ /^SINGLE_USE_BLOB\s+(.*)$/ ) {
-                    # ARG1=val1 ARG2=va2 ARG3=val3...
-                    my $args = $1;
-                    my $item = {
-                        map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                        split( /\s+/, $args )
-                    };
-                    if ( not defined( $item->{'name'} ) ) {
-                        die "SINGLE_USE_BLOB: $file, line $current_line: missing NAME argument\n";
-                    }
-                    if ( $item->{'name'} !~ /^[A-Za-z0-9_]+$/ ) {
-                        die "SINGLE_USE_BLOB: $file, line $current_line: invalid NAME '$item->{'name'}', only letters, digits and '_' are allowed\n";
-                    }
-                    if ( not defined( $item->{'load_address'} ) ) {
-                        die "SINGLE_USE_BLOB: $file, line $current_line: missing LOAD_ADDRESS argument\n";
-                    }
+                    my $item = parse_arguments( 'GAME_CONFIG SINGLE_USE_BLOB', $1, $where );
                     push @{ $ctx->{game_config}->{'single_use_blobs'} }, $item;
                     add_build_feature( $ctx, 'SINGLE_USE_BLOB' );
                     next;
@@ -1551,22 +1292,20 @@ sub read_input_data {
                 # given keep the default table (CpcColours.pm).  ZX builds
                 # check it and do not use it
                 if ( $line =~ /^CPC_COLOR_MAP\s+(\w.*)$/ ) {
-                    my $args = $1;
-                    foreach my $kv ( split( /\s+/, $args ) ) {
-                        my ( $k, $fw ) = split( /=/, $kv, 2 );
-                        my $tok = uc( $k );
-                        is_color_map_key( $tok ) or
-                            die "CPC_COLOR_MAP: $file, line $current_line: $tok is not a ZX colour (BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, with or without BRIGHT_)\n";
-                        ( defined( $fw ) and $fw =~ /^\d+$/ and $fw <= 26 ) or
-                            die "CPC_COLOR_MAP: $file, line $current_line: $kv: it must be $tok=<n>, with <n> a CPC firmware colour 0..26\n";
-                        $ctx->{game_config}->{'cpc_color_map'}{ $tok } = $fw + 0;
+                    my $vars = parse_arguments( 'GAME_CONFIG CPC_COLOR_MAP', $1, $where );
+                    foreach my $k ( grep { $_ ne 'where' } keys %$vars ) {
+                        $ctx->{game_config}->{'cpc_color_map'}{ uc( $k ) } = $vars->{ $k };
                     }
                     next;
                 }
                 if ( $line =~ /^END_GAME_CONFIG$/ ) {
-                    # A2-4: PATCH_GAME_CONFIG — every directive above is
-                    # replace-by-key, so just clear the flag and return to
-                    # NONE state. No push / register step in this section.
+                    # A2-4: PATCH_GAME_CONFIG — every directive above works
+                    # as in GAME_CONFIG: it replaces its value, merges with
+                    # it (TRACKER, SOUND, CPC_SOUND_MAP, CPC_COLOR_MAP) or
+                    # adds one (GAME_FUNCTION TYPE=CUSTOM, BINARY_DATA,
+                    # CRUMB_TYPE, TRACKER_SONG, SINGLE_USE_BLOB); PLATFORM
+                    # and ZX_TARGET are an error. So just clear the flag and
+                    # return to NONE state. No push / register step here.
                     $game_config_patching = 0;
                     $state = 'NONE';
                     next;
@@ -1575,34 +1314,37 @@ sub read_input_data {
 
             } elsif ( $state eq 'RULE' ) {
                 if ( $line =~ /^SCREEN\s+(\w+)$/ ) {
-                    # if screen is __EVENTS__ then this rule goes into the game events rule table
                     $cur_rule->{'screen'} = $1;
+                    $cur_rule->{'screen_where'} = $where;
                     next;
                 }
-                if ( $line =~ /^WHEN\s+(\w+)$/ ) {
-                    # the WHEN clause is ignored if screen is __EVENTS__
-                    $cur_rule->{'when'} = lc( $1 );
+                if ( $line =~ /^WHEN\s+(\w+)$/ or $line =~ /^WHEN\s+((?i)GAME_EVENT)\s+(.*)$/ ) {
+                    my ( $when, $events ) = ( lc( $1 ), $2 );
+                    die "RULE: $where: a rule with WHEN GAME_EVENT can't have another WHEN: take one out. For any of several events, write them in one WHEN, separated by blanks; for two in the same turn, add CHECK GAME_EVENT_HAPPENED\n"
+                        if defined( $cur_rule->{'when'} ) and grep { $_ eq 'game_event' } $when, $cur_rule->{'when'};
+                    $cur_rule->{'when'} = $when;
+                    # this rule goes into the game events rule table (#543)
+                    $cur_rule->{'events'} = [ parse_arguments( 'WHEN GAME_EVENT', $events // '', $where ), $where ] if $when eq 'game_event';
                     next;
                 }
                 if ( $line =~ /^CHECK\s+(.+)$/ ) {
                     push @{$cur_rule->{'check'}}, $1;
+                    push @{$cur_rule->{'check_where'}}, $where;
                     check_flow_rule_name_is_known( $ctx, 'CHECK', $1, $file, $current_line );
+                    push @rule_events, [ $1, $current_line ] if $line =~ /^CHECK\s+GAME_EVENT_HAPPENED\s+(.+)$/;
                     next;
                 }
                 if ( $line =~ /^DO\s+(.+)$/ ) {
                     my $do = $1;
                     push @{$cur_rule->{'do'}}, $do;
+                    push @{$cur_rule->{'do_where'}}, $where;
                     check_flow_rule_name_is_known( $ctx, 'DO', $do, $file, $current_line );
-                    # #441: each CPC_SET_INK and where it is, for the pen
-                    # range of the CPC_MODE (Validate.pm), known at the end
-                    my ( $name, $args ) = split( /\s+/, $do, 2 );
-                    push @{ $ctx->{cpc_set_ink_actions} }, [ $args // '', "$file, line $current_line" ]
-                        if $name eq 'CPC_SET_INK';
                     next;
                 }
                 if ( $line =~ /^END_RULE$/ ) {
                     # validate rule before deduplicating it
-                    validate_and_compile_rule( $ctx, $cur_rule );
+                    check_block( 'RULE', "$file, line $block_line", sub { validate_and_compile_rule( $ctx, $cur_rule ) } );
+                    check_flow_rule_events_are_seen( $ctx, $cur_rule->{'screen'}, \@rule_events, $file );
 
                     # we must delete WHEN and SCREEN for deduplicating rules,
                     # but we must keep them for properly storing the rule
@@ -1623,7 +1365,7 @@ sub read_input_data {
                     }
 
                     # add the rule index to the proper screen rule table, or the events rule table
-                    if ( $screen eq '__EVENTS__' ) {
+                    if ( $when eq 'game_event' ) {
                         push @{ $ctx->{game_events_rule_table} }, $index;
                     } else {
                         push @{ $ctx->{all_screens}[ $ctx->{screen_name_to_index}{ $screen } ]{'rules'}{ $when } }, $index;
@@ -1652,7 +1394,6 @@ sub read_input_data {
             $screen_patching = 0;
             $btile_patching = 0;
             $sprite_patching = 0;
-            $hero_patching = 0;
             $game_config_patching = 0;
         } elsif ( defined( $pending_split_lines ) ) {
             # and so must a '\' continuation (inside a block, the error above covers it)
@@ -1668,6 +1409,9 @@ sub read_input_data {
         }
     }	# end foreach my $file
     printf "\rGDATA files read: %d/%d\n", $num_files_read, $num_files;
+
+    # with the lines of its patches in place of its own (#537)
+    check_block( 'HERO', $ctx->{hero}{'where'}, sub { validate_and_compile_hero( $ctx, $ctx->{hero} ) } ) if defined( $ctx->{hero} );
 }
 
 1;

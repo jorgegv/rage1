@@ -282,7 +282,8 @@ is a tall rectangle here, and the 32 columns of a ZX screen take only 32 of the 
 `CPC_SCREEN_POSITION LEFT=24` puts them in the centre.
 
 For art that looks right, draw it for this mode, with twice as many pixels across. RAGE1 does not
-stretch it. A game only for the CPC can use the 80 columns.
+stretch it. A game only for the CPC can use the 80 columns, also in a map drawn for
+[MAPGEN](15-MAPGEN.md#the-size-of-the-screens).
 
 - `CPC_COLOR_MAP` and `CPC_PNG_DATA` are ignored.
 - `CPC_PALETTE` is an error: the two colours are those of `DEFAULT_BG_ATTR`.
@@ -297,7 +298,8 @@ this mode you can leave out `PIXELS`, `MASK` and `ATTR`.
 The screen has only 20 columns, so a map for the ZX does not fit. The game needs a map of its own,
 with screens of 20 columns at most, and all its areas and positions inside them. If you share a game
 with the ZX, put in the overlay a whole game config and the files of `map/`, with the same names as
-the shared ones, so that they take their place.
+the shared ones, so that they take their place. If you draw the map for MAPGEN, it can [write them
+there](15-MAPGEN.md#the-size-of-the-screens).
 
 The text is in the colours of `DEFAULT_BG_ATTR`.
 
@@ -445,7 +447,8 @@ centre:
   change any of them.
 - The cells above and to the left of the game stay empty.
 - The cells to the right and below can be used. A game for the CPC can have an area as wide as
-  `40 - LEFT` columns (`80 - LEFT` in mode 2, 20 in mode 0) and as tall as `25 - TOP` rows.
+  `40 - LEFT` columns (`80 - LEFT` in mode 2, 20 in mode 0) and as tall as `25 - TOP` rows. The
+  screens of a map drawn for [MAPGEN](15-MAPGEN.md#the-size-of-the-screens) can be that large too.
 - The build checks that `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA` and `TITLE_AREA`
   are inside those limits. An area that fits on the ZX fits here, but not in mode 0.
 - A ZX build ignores it.
@@ -604,7 +607,7 @@ How to do it:
    of its `ROWS`, times its `FRAMES` (one frame below the other). In mode 0 too: a cell has 8x8
    pixels, but they are wide.
 4. **In a sprite, paint what is transparent** in a colour that is not in the sprite, and say it in
-   `MASKCOLOR`.
+   `MASKCOLOR`. The transparent pixels of the PNG itself count as black, also in a BTile.
 
 You can write several lines in one BTile or sprite: their pieces go one below the other. The
 arguments, one by one, are in [BTiles](05-BTILES.md) and [Sprites](06-SPRITES.md).
@@ -681,7 +684,7 @@ own size, not with that of the ZX:
 
 - This `CPC_MODE` is only for the loading screen. It can be different from that of the game.
 - The image can have any of the 27 colours: it does not use the palette of the game. The colour with
-  most pixels is also that of the border.
+  most pixels is also that of the border. A transparent pixel counts as black.
 - `WAIT_ANY_KEY=1` waits for a key, or for a joystick, when all is loaded.
 - `SCR=` is a file of a ZX screen. A CPC build ignores that line, with a warning, also its
   `WAIT_ANY_KEY`, and the game has no loading screen.

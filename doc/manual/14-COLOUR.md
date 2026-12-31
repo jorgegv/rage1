@@ -562,17 +562,17 @@ cell.
 | `Warning: color #FFFF00 ... detected but ignored` | an image has more than two colours in a cell of 8x8 pixels | use two in each cell |
 | the hero changes colour as it walks | it has no `COLOR`, and takes that of each cell | give it one |
 | `COLOR: ... missing MODE argument` | `COLOR` without `MODE=` | add it |
-| `COLOR: parameter MODE must be one of MONO, FULL` | another value | write one of the two |
-| `COLOR: when MODE=MONO, GAMEAREA_ATTR parameter is mandatory` | it is not there | add it |
-| the paper or the bright of `GAMEAREA_ATTR` is not used | it was written with spaces, and only the part before the first one is read | `INK_WHITE\|PAPER_BLACK\|BRIGHT`, without spaces |
-| `COLOR: RUNTIME_MONO must be 0 or 1` | another value | write one of the two |
-| `COLOR: RUNTIME_MONO=1 is for MODE=FULL: a game with MODE=MONO already draws all with one attribute, game_state.default_mono_attr` | the two together | take `RUNTIME_MONO=1` out and [change the variable](#changing-the-one-colour-during-the-game), or use `MODE=FULL` to have the colours of each cell too |
+| `COLOR: ... MODE must be one of MONO, FULL, not 'GREY'` | another value | write one of the two |
+| `COLOR: ... when MODE=MONO, GAMEAREA_ATTR parameter is mandatory` | it is not there | add it |
+| `COLOR: ... '\|' is not ARGUMENT=value (there can't be blanks around '=' nor inside a value, ...` | `GAMEAREA_ATTR` was written with spaces | `INK_WHITE\|PAPER_BLACK\|BRIGHT`, without spaces |
+| `COLOR: ... RUNTIME_MONO must be 0 or 1, not '2'` | another value | write one of the two |
+| `COLOR: ... RUNTIME_MONO=1 is for MODE=FULL: a game with MODE=MONO already draws all with one attribute, game_state.default_mono_attr` | the two together | take `RUNTIME_MONO=1` out and [change the variable](#changing-the-one-colour-during-the-game), or use `MODE=FULL` to have the colours of each cell too |
 | `default_mono_attr` is not a member of `game_state` (an error of the C compiler) | the game is `MODE=FULL` without `RUNTIME_MONO=1` | add it |
 | the colour written in the menu does not stay, in a `MODE=MONO` game | the engine puts `GAMEAREA_ATTR` again when the game starts | write it in `USER_GAME_INIT` |
 | the new colour is only seen in the next screen | what is already drawn does not change alone | draw again: see [above](#both-in-the-same-game-runtime_mono) |
-| `GAME_FUNCTION: TYPE=USER_CELLS_LOADED needs SCREEN_STORE CELLMAP` | without it there are no cells to change | add the line |
-| `GAME_FUNCTION: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: ...` | on the other two the cells are not copied | put the line in the patches of the machines that can have it |
-| `GAME_FUNCTION: TYPE=USER_CELLS_LOADED can't be in a CODESET, ...` | the functions that it calls cannot be reached from there | take `CODESET=` out |
+| `GAME_FUNCTION: ... TYPE=USER_CELLS_LOADED needs SCREEN_STORE CELLMAP` | without it there are no cells to change | add the line |
+| `GAME_FUNCTION: ... TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: ...` | on the other two the cells are not copied | put the line in the patches of the machines that can have it |
+| `GAME_FUNCTION: ... TYPE=USER_CELLS_LOADED can't be in a CODESET, ...` | the functions that it calls cannot be reached from there | take `CODESET=` out |
 | `GAME_FUNCTION: TYPE=USER_CELLS_LOADED: no screen has a plain OBSTACLE, so there are no cells to load` | all the BTiles are decorations, or have a state | take the function out |
 | `undefined symbol: _cell_map_loaded_cells` | the function is not in a `GAME_FUNCTION TYPE=USER_CELLS_LOADED` line | add it |
 

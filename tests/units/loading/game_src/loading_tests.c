@@ -79,11 +79,6 @@ static uint8_t zx0_eq( const uint8_t *src, uint16_t off, uint16_t n ) {
         ( buf[ n + 2 ] == GUARD_BYTE ) && ( buf[ n + 3 ] == GUARD_BYTE );
 }
 
-// not declared by game_data.h: TYPE=CUSTOM, in codeset 0 (game_src/codeset_0/,
-// compiled into the main program on 48K)
-void ld_cs_addrs( void );
-void ld_cs_assets( void );
-
 static void ld_bindata_case( void ) {
     uint16_t cs, cs_zx0;
 #ifdef BUILD_FEATURE_ZX_TARGET_128

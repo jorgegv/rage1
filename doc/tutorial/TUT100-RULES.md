@@ -44,9 +44,9 @@ choice: the `SCREEN` line of each rule is what counts.
 There are many checks (the hero's lives, the items he has, the enemies
 killed, flags, counters, the game time...) and many actions (change the
 lives, the inventory, the BTiles and the hotzones of the screen, play a
-sound, end the game...): see the "Rule design" section of
-[DATAGEN.md](../design/DATAGEN.md) for the full list, and
-[RECIPES.md](../design/RECIPES.md) for some common uses.
+sound, end the game...): see [Rules](../manual/11-RULES.md) in the
+manual for the full list, and [its recipes](../manual/11-RULES.md#recipes) for
+some common uses.
 
 ## The places of the toys
 
@@ -90,7 +90,7 @@ These are the lines for the ball:
 
 The truck and the shovel have the same three lines, with other names and
 positions.  All the arguments of `DECORATION`, `OBSTACLE` and `HOTZONE`
-are in the "SCREEN data" section of [DATAGEN.md](../design/DATAGEN.md).
+are in [Screens](../manual/07-SCREENS.md), in the manual.
 
 ## Leaving a toy
 
@@ -184,14 +184,14 @@ write it in the next chapter.
 
 ## Other kinds of rules
 
-Besides the rules of a screen, there is one more kind: rules for the
-special screen `__EVENTS__`, which do not belong to any screen and are
+Besides the rules of a screen, there is one more kind: the rules with
+`WHEN GAME_EVENT`, which do not belong to any screen and are
 checked when something happens in the game (an enemy is killed, an item
 is picked up, the hero dies...).  We will use them in [chapter
 11](TUT110-FUNCTIONS.md), for a message that can come in any screen, and
 in [chapter 12](TUT120-SOUND.md) to play the sounds of those events.  They
-are described in [GAME-EVENTS.md](../design/GAME-EVENTS.md).
+are described in [Events](../manual/11-RULES.md#events), in the manual.
 
-Also, [RECIPES.md](../design/RECIPES.md) shows how to do some common things with
-rules: a door that can be open or closed, a rule in one screen that
+Also, [the recipes of the manual](../manual/11-RULES.md#recipes) show how to do
+some common things with rules: a door that can be open or closed, a rule in one screen that
 changes something in another one, and more.

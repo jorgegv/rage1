@@ -102,19 +102,63 @@ Copia los gráficos del tileset y pégalos **sobre la cuadrícula de 8x8 píxele
 que ser un múltiplo del ancho de una pantalla, y el alto un múltiplo de su alto. Con pantallas de 24x16
 celdas, es decir, 192x128 píxeles, un mapa de 3x2 pantallas tiene 576x256 píxeles.
 
-- El espacio vacío es negro puro (`000000`).
+- El espacio vacío es negro puro (`000000`), o transparente, que MAPGEN lee como negro.
 - En el mapa no puede haber nada más: ni texto, ni píxeles retocados, ni enemigos. Cada celda que no es
   negra tiene que ser igual a una celda del tileset, también en sus colores.
 - Puedes reflejar o girar un gráfico cuando lo pegas. MAPGEN lo reconoce, y escribe el BTile que hace
   falta.
 - Un gráfico tiene que estar entero dentro de una pantalla. Si lo corta el borde entre dos pantallas, sus
   celdas se colocan como obstáculos, sea cual sea su tipo.
-- Una pantalla toda negra no es una pantalla del juego: no se escribe nada para ella.
+- Una pantalla toda negra no es una pantalla del juego: no se escribe nada para ella. Una que solo tiene
+  hotzones dibujadas tampoco lo es.
 
 > Un **obstáculo** de menos de 6 celdas (una silla de 2x2, por ejemplo) no se busca entero. Se coloca como
 > BTiles separados de una celda. En el juego se ve igual. Los demás tipos se buscan enteros sea cual sea su
 > tamaño. Y como cualquier celda del tileset se puede reconocer por sí sola, una celda sin línea en el
 > `.tiledef` también es un obstáculo.
+
+### Dibujar el mapa con Tiled
+
+[Tiled](https://www.mapeditor.org/) es un editor de mapas gratuito, y hace este paso mucho más fácil que un
+editor de imágenes: eliges gráficos de tus tilesets y pintas con ellos, siempre sobre la cuadrícula. MAPGEN
+no lee los ficheros propios de Tiled: el mapa se exporta como una imagen PNG. Los nombres de abajo son los
+de Tiled 1.12, en inglés.
+
+1. **Crea el mapa**: *File > New > New Map...*, con orientación `Orthogonal`, tamaño `Fixed` y tiles de
+   8 px x 8 px. El tamaño del mapa va en celdas y cuenta todas sus pantallas: 3x2 pantallas de 24x16
+   celdas son 72x32 tiles.
+2. **Añade cada tileset**: *File > New > New Tileset...*, de tipo `Based on Tileset Image`. La imagen es el
+   mismo PNG que le das a MAPGEN. Los tiles son de 8 px x 8 px, `Margin` y `Spacing` valen 0, y `Use
+   transparent color` está desactivado.
+3. **Dibuja** en una capa de tiles. En la vista *Tilesets*, arrastra el ratón por todas las celdas de un
+   gráfico, y colócalo con el *Stamp Brush* (`B`). `X` e `Y` lo reflejan, y `Z` lo gira: MAPGEN lo
+   reconoce. Deja sin tiles el espacio vacío: en la imagen es transparente, y MAPGEN lo lee como negro.
+4. **Exporta la imagen**: *File > Export As Image...*, a `game_data/png/map.png`, con `Use current zoom
+   level` y `Draw tile grid` desactivados. La imagen tiene que tener el tamaño exacto del mapa: 72x32 tiles
+   son 576x256 píxeles. Una capa que está oculta en Tiled, por ejemplo una con las puertas, no sale en la
+   imagen, y nada te avisa: muestra todas las capas antes de exportar.
+5. **Ejecuta MAPGEN** con esa imagen, como en el [paso 4](#paso-4-ejecutar-mapgen).
+
+Para ver dónde acaba cada pantalla, ve a *Edit > Preferences*, `Interface`, y pon en `Major grid` el tamaño
+de una pantalla, aquí 24 por 16 tiles. Esas líneas de la cuadrícula se ven más marcadas. No salen en la
+imagen.
+
+**Las hotzones que dibujas tú** (ver [más abajo](#puertas-que-dibujas-tú)) también pueden ser tiles. Haz un
+PNG de 8x8 píxeles, todo del color de las hotzones (`00FF00`), y añádelo a Tiled como un tileset más. Pinta
+con él las puertas en una capa propia, encima de las demás. **No le des ese PNG a MAPGEN**, ni pongas esa
+celda en tus tilesets, o se tomará por un BTile. Los rectángulos de las capas de objetos de Tiled no
+sirven para esto: no están rellenos de un color liso.
+
+**Desde la línea de comandos**, `tmxrasterizer`, una herramienta que viene con Tiled, hace la misma imagen
+sin abrir el editor:
+
+```
+QT_QPA_PLATFORM=offscreen tmxrasterizer --no-smoothing map.tmx game_data/png/map.png
+```
+
+`map.tmx` es el mapa tal como lo guarda Tiled. `QT_QPA_PLATFORM=offscreen` es para un ordenador sin
+pantalla, como un servidor. Las capas ocultas tampoco salen aquí. Puedes poner el comando
+[en el Makefile](#ejecutarlo-desde-el-makefile).
 
 ### El fichero .mapdef
 
@@ -138,9 +182,10 @@ Da un nombre y otros datos a cada pantalla. Tiene el mismo nombre que el mapa, c
 | `<key>=<value>` | no | Cualquier otra pareja se escribe en la pantalla como una línea `KEY value` |
 | `<line>.<key>=<value>` | no | Las parejas con la misma palabra antes del punto se escriben en una sola línea: `LINE KEY=value KEY=value` |
 
-- Empieza cada línea en la primera columna, sin espacios delante.
-- Un valor no puede tener espacios dentro.
-- No uses dos veces el mismo nombre de pantalla.
+- Un valor no puede tener espacios dentro, ni los hay alrededor del `=`. MAPGEN se para si encuentra una
+  palabra sin `=`.
+- No uses dos veces el mismo nombre de pantalla: MAPGEN se para si dos pantallas tienen el mismo.
+- Las líneas vacías se ignoran, y también todo lo que va detrás de un `#`.
 
 El fichero es opcional para MAPGEN, pero el juego necesita la posición del héroe, así que en la práctica lo
 escribes siempre, con una línea para cada pantalla que no esté vacía.
@@ -183,11 +228,18 @@ color que indiques en `--hotzone-color`. Esto funciona con `--auto-hotzones` y s
 | Encima de más de dos pantallas | Un error |
 
 - Puede empezar en cualquier píxel, no solo en la cuadrícula. Su tamaño mínimo es de 4x4 píxeles, y el
-  máximo, una pantalla.
+  máximo, una pantalla. MAPGEN se para si encuentra una más pequeña.
+- Deja separadas las hotzones que dibujas. Dos que se tocan pueden salir como una sola, o con
+  otros tamaños, y una demasiado pequeña que toca otra más grande se ignora sin ningún mensaje.
 - El resto de las celdas que toca tiene que ser negro.
 - El rectángulo verde del centro de la segunda pantalla es una hotzone dentro de una sola pantalla.
-- Si tus gráficos tienen zonas de verde brillante, elige otro color para las hotzones con
-  `--hotzone-color`, uno que no uses en ningún gráfico.
+- Una hotzone en una pantalla sin BTiles, o que cruza el borde con una así, se deja fuera. MAPGEN te dice
+  cuál es.
+- Tus gráficos pueden tener verde brillante: los píxeles de un BTile nunca son parte de una hotzone. Pero si
+  un tileset tiene celdas solo de verde brillante y negro, una celda de una hotzone puede ser igual a una de
+  ellas, y MAPGEN la toma por ese BTile, no por la hotzone. En ese caso, elige otro color para las
+  hotzones con `--hotzone-color`, uno que no uses en ningún gráfico. MAPGEN te avisa si la celda es toda
+  verde, pero no si tiene algo de negro.
 
 ## Paso 4: ejecutar MAPGEN
 
@@ -201,10 +253,10 @@ Dale el mapa y todos los tilesets, en cualquier orden. La imagen que no tiene `.
 
 | Opción | Qué es |
 |---|---|
-| `--screen-cols <n>` | Ancho de cada pantalla del mapa, en celdas, de 1 a 32 |
-| `--screen-rows <n>` | Alto de cada pantalla del mapa, en celdas, de 1 a 24 |
-| `--game-area-top <n>` | Primera fila de la zona de juego, de 0 a 23: lo mismo que el `TOP` de `GAME_AREA` |
-| `--game-area-left <n>` | Primera columna de la zona de juego, de 0 a 31: lo mismo que el `LEFT` de `GAME_AREA` |
+| `--screen-cols <n>` | Ancho de cada pantalla del mapa, en celdas, de 1 a 80: ver [más abajo](#el-tamaño-de-las-pantallas) |
+| `--screen-rows <n>` | Alto de cada pantalla del mapa, en celdas, de 1 a 25 |
+| `--game-area-top <n>` | Primera fila de la zona de juego, de 0 a 24: lo mismo que el `TOP` de `GAME_AREA` |
+| `--game-area-left <n>` | Primera columna de la zona de juego, de 0 a 79: lo mismo que el `LEFT` de `GAME_AREA` |
 | `--hero-sprite-width <n>` | Ancho del sprite del héroe, en píxeles: sus `COLS` x 8 |
 | `--hero-sprite-height <n>` | Alto del sprite del héroe, en píxeles: sus `ROWS` x 8 |
 | `--game-data-dir <dir>` | Dónde escribir los ficheros, normalmente `game_data` |
@@ -212,6 +264,31 @@ Dale el mapa y todos los tilesets, en cualquier orden. La imagen que no tiene `.
 La zona de juego es la parte de la pantalla donde ocurre el juego. Se define en la
 [configuración del juego](04-GAME-CONFIG.md). Las pantallas del mapa tienen que caber en ella. Si cambias
 la zona de juego o el tamaño del héroe, vuelve a ejecutar MAPGEN.
+
+### El tamaño de las pantallas
+
+Una pantalla del mapa puede ser tan grande como la pantalla de la máquina:
+
+| Máquina | Columnas x filas, como máximo |
+|---|---|
+| ZX | 32x24 |
+| CPC, modos `1`, `1_MONO` y `1_IMASK` | 40x25 |
+| CPC, modo `2` | 80x25 |
+| CPC, modos `0` y `0_IMASK` | 20x25 |
+
+- Con `CPC_SCREEN_POSITION`, el CPC tiene menos: resta `LEFT` de las columnas y `TOP` de las filas
+  (ver [El Amstrad CPC](17-CPC.md#cpc_screen_position-dónde-está-el-juego-en-la-pantalla)).
+- MAPGEN no sabe cuál es la máquina, así que siempre acepta hasta 80x25. Es el build el que comprueba
+  los tamaños. `GAME_AREA` tiene que caber en la pantalla de la máquina. Si las pantallas del mapa son
+  más grandes que esa pantalla, el build se para. Si solo son más grandes que `GAME_AREA`, sigue, con
+  un aviso para cada cosa que no tiene nada dentro de ella: **mira los avisos**, porque esas cosas no
+  se verán. Lo que solo se sale en parte se recorta, y no hay ningún aviso.
+- **Un juego para el ZX y el CPC** puede tener un solo mapa para los dos, con pantallas que quepan en
+  el más pequeño: hasta 32x24, o hasta 20 columnas si el juego de CPC está en modo 0.
+- O puede tener un mapa para cada máquina. Ejecuta MAPGEN otra vez con el mapa del CPC, sus tamaños y
+  `--game-data-dir cpc464/game_data`: los ficheros van al
+  [overlay](17-CPC.md#un-solo-juego-para-el-zx-y-el-cpc-overlays) del CPC 464. Da a las pantallas los mismos nombres en los dos
+  ficheros `.mapdef`, para que las del CPC sustituyan a las otras.
 
 ### Las opcionales
 
@@ -229,8 +306,8 @@ la zona de juego o el tamaño del héroe, vuelve a ejecutar MAPGEN.
 | `--update-tileset-cache` | no | Escribe ese fichero |
 | `--tileset-cache-file <file>` | `mapgen-tileset-cache.gz` | El nombre de ese fichero |
 
-Escribe los colores en **mayúsculas**, y usa solo los 15 colores del ZX (su tabla está en
-[BTiles](05-BTILES.md)). Con `00ff00`, los rectángulos verdes no se reconocen.
+Los colores tienen que ser de los 15 del ZX (su tabla está en [BTiles](05-BTILES.md)). Da igual escribirlos
+en mayúsculas o en minúsculas: `00FF00` o `00ff00`.
 
 ## Paso 5: mira el mapa de comprobación
 
@@ -355,6 +432,15 @@ esta línea:
 build: map
 ```
 
+Si dibujas el mapa [con Tiled](#dibujar-el-mapa-con-tiled), estas líneas vuelven a hacer la imagen cuando
+cambia `map.tmx` o el tileset, antes de que se ejecute MAPGEN:
+
+```
+map: game_data/png/map.png
+game_data/png/map.png: map.tmx game_data/png/test-tiles.png
+	QT_QPA_PLATFORM=offscreen tmxrasterizer --no-smoothing map.tmx $@
+```
+
 ## Para ahorrar memoria
 
 Cada BTile que se coloca en una pantalla ocupa memoria, y un mapa dibujado a mano tiene muchas piezas de
@@ -413,18 +499,25 @@ END_BTILE
 | Qué ves | Por qué | Qué hacer |
 |---|---|---|
 | La lista de opciones (`Usage: ...`) | Falta una opción obligatoria o está mal escrita, o hay menos de dos imágenes | Comprueba las opciones |
-| `--screen-cols must be in 1-32 range` (u otra opción) | Un valor fuera de su rango | Corrígelo |
+| `--screen-cols must be in 1-80 range` (u otra opción) | Un valor fuera de su rango | Corrígelo |
 | `** Error: all PNG files except the main map must have associated .tiledef files`, y una lista | Un tileset sin `.tiledef`, o con otro nombre | Dale uno con el mismo nombre, en el mismo directorio |
-| `Use of uninitialized value ...`, y después `not found: No such file or directory` | No has dado ningún mapa: todas las imágenes tienen un `.tiledef` | Añade el mapa. No debe tener un `.tiledef` |
+| `** Error: there is no main map: all PNG files have an associated .tiledef file` | No has dado ningún mapa | Añade el mapa. No debe tener un `.tiledef` |
+| `--hotzone-color must be one of the 15 ZX colors` (o `--auto-hotzone-bgcolor`) | El color no es uno de los del ZX, o no está escrito como `RRGGBB` | Tómalo de la tabla de [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | El tamaño del mapa está mal | Haz que sea un número exacto de celdas |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (o filas) | Está mal `--screen-cols` o `--screen-rows`, o lo está el mapa | Corrige el que esté mal |
-| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color, o es más pequeña de 4x4 píxeles | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
+| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color; o una parte de ella es [igual a una celda de un tileset](#puertas-que-dibujas-tú) | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala, o usa otro `--hotzone-color` |
+| `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | Un gráfico tiene celdas todas del color de las hotzones. Si dibujaste ahí una hotzone, toda ella o una parte se ha [tomado por ese BTile](#puertas-que-dibujas-tú) | Usa otro `--hotzone-color`. Si es un gráfico y no una hotzone, no hay que hacer nada |
+| `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | Has dibujado una hotzone en una pantalla vacía, o cruzando el borde con una. Los números son píxeles del mapa, y la fila y la columna de la pantalla | Dibuja algo en esa pantalla, o borra la hotzone |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | Un rectángulo en una esquina de cuatro pantallas | Dibuja uno para cada borde |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | Una línea del `.mapdef` tiene una posición equivocada | Corrígela. Son pantallas, no celdas, y empiezan en 0 |
+| `...mapdef:2: row must be an integer value` (o column) | Una línea del `.mapdef` no empieza con la fila y la columna | Corrígela |
+| `...mapdef:2: 'Hall': metadata syntax error, both key and value are needed` | Una palabra sin `=` en el `.mapdef`, muchas veces por un espacio en un valor | Escribe `<key>=<value>`, y `_` por cada espacio de un título |
+| `...mapdef: screens (0,0) and (0,1) have the same name 'Hall'` | Dos líneas del `.mapdef` tienen el mismo `name=` | Cambia uno |
 | `...tiledef:1: height must be an integer value`, `'wall' is not a valid BTILE type`, `BTILE name 'a' is duplicated (previous: line 1)`, `metadata syntax error, both key and value are needed` | Una línea incorrecta en el `.tiledef` | Corrígela |
 | `TILEDEF: Definition '...' is not compatible with PNG file ...` | El BTile está en parte fuera de la imagen | Comprueba la fila, la columna y el tamaño. El ancho va antes que el alto |
 | `ATTENTION!  Some CRUMB_TYPE configuration is missing` | En la configuración no está ese crumb | Copia la línea que muestra en `GAME_CONFIG` |
-| `Could not open .../game_config/Game.gdata, will not check CRUMB_TYPE definitions!` | Un aviso: tu configuración tiene otro nombre, o `--game-data-dir` no es el del juego | Comprueba tú los crumbs |
+| `There are no files .../game_config/*.gdata, will not check CRUMB_TYPE definitions!` | Un aviso: `--game-data-dir` no es el del juego | Corrige el directorio, o comprueba tú los crumbs |
 
 Cuando compilas el juego:
 
@@ -436,6 +529,8 @@ Cuando compilas el juego:
 | Una pantalla a la que cambiaste el nombre sigue en el juego | MAPGEN no borra los ficheros antiguos | Bórralos |
 | Los cambios que hiciste en una pantalla han desaparecido | Los escribiste en un fichero generado | Usa un `PATCH_SCREEN` |
 | El héroe aparece dentro de una pared cuando cambia de pantalla | Hay una pared justo detrás de la puerta, donde aparece él | Deja libre el tamaño del héroe al lado de cada hotzone |
+| `OBSTACLE: ... COL=32 is out of the screen, COL must be 0..31`, o `HOTZONE: ... is out of the screen`, en los ficheros que ha escrito MAPGEN | Las pantallas del mapa son más grandes que la pantalla de la máquina | Hazlas del mismo tamaño que `GAME_AREA`: ver [El tamaño de las pantallas](#el-tamaño-de-las-pantallas) |
+| `Warning: OBSTACLE: ... nothing of it is in the GAME_AREA`, en los ficheros que ha escrito MAPGEN | Las pantallas del mapa son más grandes que `GAME_AREA`: lo demás no se verá | Hazlas del mismo tamaño: ver [El tamaño de las pantallas](#el-tamaño-de-las-pantallas) |
 | Todo está a unas celdas de su sitio | `--game-area-top` o `--game-area-left` no es el de `GAME_AREA` | Corrígelo, y vuelve a ejecutar MAPGEN |
 | Un tileset ha cambiado y el mapa no | Un fichero antiguo de `--use-tileset-cache` | Bórralo |
 
