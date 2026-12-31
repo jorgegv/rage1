@@ -304,6 +304,7 @@ Almost all is added:
 | `HERO`, `BACKGROUND`, `TITLE`, `DATASET` | The line replaces the one of the screen |
 | `DEFINE` | Added. If its `DIGRAPH` is already defined, it replaces that one |
 | `SCREEN_DATA` | A new drawing of the whole game area: see below |
+| `NAME` | It cannot change: a name that is not the screen's own is an error |
 
 A line with the name of an obstacle that the screen already has does not replace it: you get both.
 
@@ -357,27 +358,22 @@ PATCH_HERO NAME=Hero
 END_HERO
 ```
 
-Two directives need more care, because in a patch the values that you leave out do *not* take their
-defaults:
-
-- `DAMAGE_MODE`: write `HEALTH_MAX`, `ENEMY_DAMAGE` and `IMMUNITY_PERIOD`, all three.
-- `BULLET`: a patch can change the shot of a hero that already has one from the start of the game,
-  and must say `INITIALLY_ENABLED=1`; without it the hero cannot shoot. A patch cannot give a shot
-  to a hero that has none, nor make the hero find the weapon in the game (`WEAPON_ITEM`) if it was
-  not so before. For those, replace the whole file of the hero in an overlay.
+The result is the same as if you had written the line in the file of the hero: an argument that you
+leave out takes its default, not the value that it had there. A patch can also give the hero something
+that it does not have, such as a `BULLET`.
 
 ### `PATCH_GAME_CONFIG`
 
 | Directive | In a patch |
 |---|---|
-| `SCREEN`, `DEFAULT_BG_ATTR`, the `*_AREA`, `COLOR`, `CUSTOM_CHARSET`, `GFX_BACKEND`, `BIN_TARGET`, `CPC_MODE`, `CPC_PALETTE`, and all others with only one line in the configuration | The line replaces the old one, with all its arguments: `GAME_AREA TOP=2` alone is an error, as the other three sides are missing |
-| `LOADING_SCREEN` | On the CPC it replaces the old one, but if that one had `WAIT_ANY_KEY=1` the game still waits for the key. **On the ZX a patch cannot change the picture**: write the line in the configuration itself, or in a whole configuration file in the overlay |
+| `SCREEN`, `DEFAULT_BG_ATTR`, the `*_AREA`, `COLOR`, `CUSTOM_CHARSET`, `GFX_BACKEND`, `BIN_TARGET`, `LOADING_SCREEN`, `CPC_MODE`, `CPC_PALETTE`, and all others with only one line in the configuration | The line replaces the old one, with all its arguments: `GAME_AREA TOP=2` alone is an error, as the other three sides are missing |
 | `SOUND`, `CPC_SOUND_MAP`, `CPC_COLOR_MAP` | Replaces only the events, or the colours, that the patch names |
 | `TRACKER` | Replaces only the arguments that the patch gives. `TYPE` must always be there |
 | `GAME_FUNCTION` | Replaces the function of that `TYPE`. If the old one is in a codeset (`CODESET=`), it must still exist in your code. `TYPE=CUSTOM` is added |
 | `TRACKER_SONG`, `CRUMB_TYPE` | Added. The name must be new: one that is already there is an error |
-| `SINGLE_USE_BLOB` | Not in a patch: the build only sees the ones that are in `game_config/Game.gdata` |
+| `SINGLE_USE_BLOB` | Added, after those of the configuration. The name must be new |
 | `BINARY_DATA` | Added |
+| `PLATFORM`, `ZX_TARGET` | They cannot be in a patch: it is an error. To build for another machine, see [below](#files-for-one-machine-only-overlays) |
 
 `games/tutorial` has this one for the ZX Spectrum 128K, which adds the music:
 
@@ -395,7 +391,7 @@ END_GAME_CONFIG
   If it is for one machine, replace the whole file in an overlay.
 - **Change a rule.** There is no `PATCH_RULE`, as rules have no name. You can *add* rules: a file
   with normal `BEGIN_RULE` blocks, in `flow/` or in `patches/flow/`. If a rule names something that a
-  patch adds (a hotzone, an enemy, a song), it must be in `patches/flow/`: `flow/` is read before.
+  patch adds (a hotzone, an enemy), it must be in `patches/flow/`: `flow/` is read before.
 - **Define the thing.** `PATCH_BTILE NAME=Foo` is an error if there is no BTile `Foo`.
 
 ## Files for one machine only: overlays
@@ -446,7 +442,7 @@ PATCH_GAME_CONFIG
 END_GAME_CONFIG
 ```
 
-You do not write `PLATFORM` in it: the build already knows.
+You do not write `PLATFORM` in it, and it would be an error: the build already knows.
 
 There are three ways of using an overlay:
 
@@ -521,7 +517,8 @@ belongs to another kind of block, or what goes after it is not what it wants.
 ### Errors in a block
 
 They come out at the `END_` line, when datagen has the whole block and something is missing in it,
-or left over. They stop the build too. They say the name of the thing, but not always the file:
+or left over; those of the hero, when all the files have been read. They stop the build too. They say
+the name of the thing, but not always the file:
 
 ```
 Btile 'Live' should have 8 PIXELS elements

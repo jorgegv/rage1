@@ -71,6 +71,10 @@ for a CPC must have `PLATFORM`.
 `make build PLATFORM=<platform>` runs `datagen.pl -p <platform>`, which replaces the platform
 of the game. A ZX build of a game that declares a CPC `PLATFORM` is an error.
 
+The Makefiles need the platform before datagen runs, so `tools/detect-platform.sh` reads it from
+the shared `game_config/`. One in a `PATCH_GAME_CONFIG` would come too late, and datagen stops
+with an error (#537).
+
 ### `GFX_BACKEND`
 
 - SP1 takes the sprites from the heap. JSP takes them from a fixed pool of
@@ -176,13 +180,15 @@ Phase A2 of the multiplatform work: the reasons are in §5.11 of
 
 - A BTile or a sprite is compiled again after its patch, so the output is that of the
   original block with the lines of the patch written in place of the ones that they replace.
-  A hero is not.
+  The hero is compiled only once, when all the files have been read, with the same result
+  (#537).
 
 - In `PATCH_GAME_CONFIG` there is no code for the patch: each directive does what it does in
   `GAME_CONFIG`. So those that set a value replace it, those that fill a table by key
   (`SOUND`, `CPC_SOUND_MAP`, `CPC_COLOR_MAP`, the arguments of `TRACKER`) are merged with it, and
   those that add to a list (`GAME_FUNCTION TYPE=CUSTOM`, `BINARY_DATA`, `CRUMB_TYPE`,
-  `TRACKER_SONG`) add to it.
+  `TRACKER_SONG`, `SINGLE_USE_BLOB`) add to it. Only `PLATFORM` and `ZX_TARGET` are an error
+  (see above).
 
 - `SCREEN_DATA` in a `PATCH_SCREEN` is compiled alone, after the screen's own, which is not
   compiled again (#508).
@@ -194,6 +200,21 @@ Phase A2 of the multiplatform work: the reasons are in §5.11 of
 
 - There is no `PATCH_RULE`, because rules have no name and a `BEGIN_RULE` block already adds
   one, and no way to take an element out of a list.
+
+## Files for the Makefiles
+
+The Makefiles do not look in the `.gdata` files for what datagen can tell them: a `grep` there
+does not see the patches, the comments and the lines cut with `\` as datagen does (#537).
+datagen writes these files in `build/generated/`, each one only if the game has the directive:
+
+| File | What it has | Who reads it |
+|---|---|---|
+| `bin_targets` | the targets of `BIN_TARGET`, in one line (#532) | `Makefile.common` |
+| `single_use_blobs` | one line for each `SINGLE_USE_BLOB`, in the order in which they run: `NAME=... LOAD_ADDRESS=... ORG_ADDRESS=... RUN_ADDRESS=... COMPRESS=<0 or 1>` | `Makefile.common`, for the list of SUBs; `Makefile-zx128` and `Makefile-cpc-banked`, to know which ones to compress; `tools/loadertool.pl`, for the addresses and the order |
+| `loading_screen` | `PNG=<file>` or `SCR=<file>`, on the ZX only | `Makefile.common`, to make the screen block of the tape and choose the BASIC loader |
+
+What the Makefiles still read from the `.gdata` files is in "Per-platform overlays" in
+[USAGE-OVERVIEW.md](USAGE-OVERVIEW.md#per-platform-overlays).
 
 ## Internals: per-platform PNG asset dispatcher
 
@@ -213,7 +234,7 @@ dispatch_png_asset_handling( $ctx, $platform, $function_name, @args )
 * `$ctx` is datagen's state (`RAGE::Datagen::Context`); the dispatcher
   reads the game's `CPC_MODE` and `COLOR` from `$ctx->{game_config}`.
 * `$platform` is the value resolved from the `PLATFORM` directive in
-  `game_config/Game.gdata` (see "`PLATFORM` and `ZX_TARGET`"
+  `game_config/*.gdata` (see "`PLATFORM` and `ZX_TARGET`"
   above); the parser passes `$ctx->{game_config}->{'platform'}`
   as it is at parse time.
 * `$function_name` is the bare name of one of the PNG utility subs

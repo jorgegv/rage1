@@ -422,6 +422,10 @@ sub check_game_config_is_valid {
     }
 
     # tracker configuration
+    if ( is_build_feature_enabled( $ctx, 'FLOW_RULE_ACTION_TRACKER_SELECT_SONG' ) and not defined( $ctx->{game_config}->{'tracker'} ) ) {
+        warn "RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG\n";
+        $errors++;
+    }
     if ( defined( $ctx->{game_config}->{'tracker'} ) ) {
         if ( not defined( $ctx->{game_config}->{'tracker'}{'type'} ) ) {
             warn "TRACKER: tracker TYPE must be specified\n";

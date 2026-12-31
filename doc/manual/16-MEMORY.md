@@ -720,9 +720,8 @@ SINGLE_USE_BLOB	NAME=sp1buf LOAD_ADDRESS=0xD1ED
 
 The addresses can be decimal, or hexadecimal with `0x` or `$`.
 
-- Write these lines in the file `game_config/Game.gdata` itself. The build looks for them
-  only there: not in other files, and not in a patch.
-- The SUBs are all loaded first, and then run in the order of the lines.
+- The SUBs are all loaded first, and then run in the order of the lines. Those of a
+  patch go after the others.
 - If `ORG_ADDRESS` is not `LOAD_ADDRESS`, and it is not packed, the SUB is swapped with what
   is at `ORG_ADDRESS`, runs, and is swapped back. Nothing is lost.
 
@@ -902,7 +901,6 @@ write it so that it compiles to less.
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | a SUB in the dataset buffer, on the ZX 48 | load it at `0xC000` or higher |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | it cannot be unpacked over itself | give another `ORG_ADDRESS` |
 | `SUB 'a' LOAD_ADDRESS overlaps with SUB 'b'` | two SUBs in the same place | move one |
-| The SUB is not in the game, and there is no error | its line is in a patch or in another file | write it in `game_config/Game.gdata` |
 | The SUB hangs the machine | its `ORG` is not its `ORG_ADDRESS`, it enables the interrupts (ZX), or uses too much stack | see [Writing one](#writing-one) |
 | The CPC stops with a red border | the stack is full | use fewer local variables, above all arrays: make them `static` |
 | `'memory_map.cpc-banked.shared_btile_cells_size' is not in this file any more` | an old `rage1-config.yml` | take that line out, and write `SHARED_BTILE_CELLS` in the `GAME_CONFIG` |

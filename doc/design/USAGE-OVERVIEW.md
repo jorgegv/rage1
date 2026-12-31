@@ -220,11 +220,17 @@ the command for the disc is:
 one stops if there is no `<platform>/game_data/` directory; an empty one is enough. `make
 build-<platform>` does not check it.
 
-The Makefiles need some directives before datagen runs, and read them from the `.gdata` files with
-`grep`: `PLATFORM`, from the first line of the shared `game_config/` that has it
-(`tools/detect-platform.sh`); `GFX_BACKEND`, from the last one, those of `patches/game_config/`
-included; and on the ZX the picture of `LOADING_SCREEN`, from the first one of `game_config/`, which
-is why a patch cannot change it.
+The Makefiles take the SUBs, the loading screen of the ZX and the `BIN_TARGET` from files that datagen
+writes (see "Files for the Makefiles" in [DATAGEN.md](DATAGEN.md#files-for-the-makefiles)). They read
+only these from the `.gdata` files:
+
+- `PLATFORM`, or `ZX_TARGET` if there is none, which they need before datagen runs:
+  `tools/detect-platform.sh` takes the first line of the shared `game_config/*.gdata` that has it, and
+  reads comments and lines cut with `\` as datagen does. The lists of test games in the `Makefile`
+  look for that line with `grep`, so there it must have no comment after it.
+- `GFX_BACKEND` and `SCREEN_STORE`, in `Makefile.common`: the last line, those of the patches
+  included.
+- `NAME`, only for `make show`.
 
 How to use overlays is in [The Amstrad
 CPC](../manual/17-CPC.md#one-game-for-the-zx-and-the-cpc-overlays).

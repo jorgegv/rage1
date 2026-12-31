@@ -299,9 +299,7 @@ BEGIN_RULE
 END_RULE
 ```
 
-* In some games you will see the `NAME` alone: `TRACKER_SELECT_SONG menu_song`. It works too, but
-  only if the `TRACKER_SONG` line is in the `GAME_CONFIG` itself, not in a patch. The long name
-  always works.
+* You can also write the `NAME` alone, as some games do: `TRACKER_SELECT_SONG menu_song`.
 * After `TRACKER_SELECT_SONG` you need `TRACKER_MUSIC_START`: without it there is silence.
 * Choosing a song also stops the effects, so choose it first and play the effect after.
 * With `vortex2`, or without `FX_CHANNEL`, `TRACKER_PLAY_FX` does nothing. A number that is not in
@@ -466,7 +464,8 @@ And with any packed song:
 | `TRACKER: TYPE is mandatory, must be one of arkos2,vortex2` | `TYPE` is missing, or it is in capitals | Write it as in the message |
 | `TRACKER: unknown song name in IN_GAME_SONG parameter` | No `TRACKER_SONG` has that name | Check the names |
 | `TRACKER: no music songs defined (TRACKER_SONG directive)` | There is a `TRACKER` and no `TRACKER_SONG` | Add the song |
-| `Undefined identifier 'menu_song'` | A rule names a song that does not exist, or that is in a patch | Write `TRACKER_SONG_MENU_SONG`, and check the name |
+| `RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG` | A rule chooses a song, and the game has no music | Add the `TRACKER` and the song, or take out the rule |
+| `Undefined identifier 'menu_song'` | A rule names a song that does not exist | Check the name |
 | `Undefined identifier 'TRACKER_IN_GAME_SONG'` | A rule or your code uses it, and there is no `IN_GAME_SONG` | Add it, or write the name of a song |
 | `TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)` | There is no file with the effects | Add the `TRACKER_FXTABLE`, or take out `FX_CHANNEL` |
 | `TRACKER: <file>, line N: FX_CHANNEL can only be 0, 1 or 2` | A channel that does not exist | Use one of the three |
