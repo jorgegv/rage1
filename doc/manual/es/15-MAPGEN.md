@@ -192,8 +192,9 @@ color que indiques en `--hotzone-color`. Esto funciona con `--auto-hotzones` y s
   cuál es.
 - Tus gráficos pueden tener verde brillante: los píxeles de un BTile nunca son parte de una hotzone. Pero si
   un tileset tiene celdas solo de verde brillante y negro, una celda de una hotzone puede ser igual a una de
-  ellas, y MAPGEN la toma por ese BTile, no por la hotzone. En ese caso, elige otro color para las hotzones con
-  `--hotzone-color`, uno que no uses en ningún gráfico.
+  ellas, y MAPGEN la toma por ese BTile, no por la hotzone. En ese caso, elige otro color para las
+  hotzones con `--hotzone-color`, uno que no uses en ningún gráfico. MAPGEN te avisa si la celda es toda
+  verde, pero no si tiene algo de negro.
 
 ## Paso 4: ejecutar MAPGEN
 
@@ -427,6 +428,7 @@ END_BTILE
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (o filas) | Está mal `--screen-cols` o `--screen-rows`, o lo está el mapa | Corrige el que esté mal |
 | `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color; o una parte de ella es [igual a una celda de un tileset](#puertas-que-dibujas-tú) | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala, o usa otro `--hotzone-color` |
+| `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | Un gráfico tiene celdas todas del color de las hotzones. Si dibujaste ahí una hotzone, toda ella o una parte se ha [tomado por ese BTile](#puertas-que-dibujas-tú) | Usa otro `--hotzone-color`. Si es un gráfico y no una hotzone, no hay que hacer nada |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | Has dibujado una hotzone en una pantalla vacía, o cruzando el borde con una. Los números son píxeles del mapa, y la fila y la columna de la pantalla | Dibuja algo en esa pantalla, o borra la hotzone |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | Un rectángulo en una esquina de cuatro pantallas | Dibuja uno para cada borde |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | Una línea del `.mapdef` tiene una posición equivocada | Corrígela. Son pantallas, no celdas, y empiezan en 0 |

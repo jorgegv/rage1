@@ -50,9 +50,12 @@
 #    message names Game.gdata;
 #  - the pixels of a BTILE with the hotzone colour are in no hotzone, nor
 #    change the size of the one that touches them; a drawn hotzone on a screen
-#    without BTILEs is left out with a warning, an automatic one without it; a
-#    MAPDEF value without '=' is an error; the check map has the border of
-#    every screen, also with more screens than cells in a screen (#544).
+#    without BTILEs is left out with a warning, an automatic one without it;
+#    one warning for each BTILE on the map with a cell filled with the hotzone
+#    colour, which a hotzone cell can be taken for, and none for a BTILE with
+#    only some pixels of it; a MAPDEF value without '=' is an error; the check
+#    map has the border of every screen, also with more screens than cells in a
+#    screen (#544).
 
 use strict;
 use warnings;
@@ -430,6 +433,7 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
         is( $res->{'status'}, 0, "hotzone on a floor with $n green pixels: exit 0" ) or diag( $res->{'all'} );
         like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=24 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16$/m,
             "hotzone on a floor with $n green pixels: its size as drawn" );
+        unlike( $res->{'err'}, qr/WARNING/, "hotzone on a floor with $n green pixels: no warning" );
     }
 
     # an 8x8 hotzone to the right of a wall whose last column is green in 6 rows of each cell
@@ -447,6 +451,7 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
     is( $res->{'status'}, 0, 'hotzone beside a BTILE with a green area: exit 0' ) or diag( $res->{'all'} );
     my @hz = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+(.*)$/mg;
     is( "@hz", 'X=40 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16', 'hotzone beside a BTILE with a green area: the drawn hotzone only' );
+    unlike( $res->{'err'}, qr/WARNING/, 'hotzone beside a BTILE with a green area, no cell filled: no warning' );
 
     # a hotzone of 3x3 pixels at the left of that green area, with one of 8x16
     # at the right of it: still an error
@@ -456,6 +461,26 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
     fill_rect( "$dir/map.png", $img, 5, 21, 7, 23, '00FF00' );
     fails( 'hotzone of 3x3 pixels joined to another one by green graphics', mapgen( $dir, @STD, 'tiles.png', 'map.png' ),
         qr/too small for a HOTZONE.*Cell \(2,0\) \(pixel x=5,y=21\)/s );
+}
+
+# hotzone cells equal to a green cell of the tileset are taken as that BTILE:
+# one warning for the BTILE, not one for each cell
+{
+    my $dir = new_dir();
+    my $green = GD::Image->new( 40, 16, 1 );	# the tileset and a green cell at 0,4
+    $green->copy( $tiles, 0, 0, 0, 0, 32, 16 );
+    $green->filledRectangle( 32, 0, 39, 7, $green->colorAllocate( 0, 255, 0 ) );
+    write_file( "$dir/tiles.png", $green->png );
+    my $img = draw_map( "$dir/map.png", 64, 48, [ 0, 0, 0, 0, 4, 2 ] );
+    fill_rect( "$dir/map.png", $img, 24, 24, 47, 39, '00FF00' );
+    for my $opt ( [], [ '--coalesce-tiny-btiles' ] ) {
+        my $res = mapgen( $dir, @STD, @$opt, 'tiles.png', 'map.png' );
+        is( $res->{'status'}, 0, "hotzone equal to a BTILE @$opt: exit 0" ) or diag( $res->{'all'} );
+        my @warnings = grep { /WARNING/ } split( /\n/, $res->{'err'} );
+        is( scalar( @warnings ), 1, "hotzone equal to a BTILE @$opt: one warning" );
+        like( $warnings[0] // '', qr/BTILE tiles_r0_cell_r000c004, first found at cell \(3,3\) \(pixel x=24,y=24\), has cells filled with the HOTZONE color.*--hotzone-color/,
+            "hotzone equal to a BTILE @$opt: the BTILE and the cell" );
+    }
 }
 
 # two drawn hotzones that touch, of 8x8 and 5x8 pixels, are matched as one:

@@ -992,6 +992,25 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
     }
 } # end of screen-walk
 
+# A cell of a drawn hotzone can be equal to a BTILE cell filled with the
+# hotzone color, and is matched above as that BTILE: warn once for each BTILE
+# with such cells
+my %btile_seen;
+foreach my $bt ( @matched_btiles, @matched_btiles_1x1 ) {
+    next if $btile_seen{ $bt->{'btile_index'} }++;
+    my $btile = $all_btiles[ $bt->{'btile_index'} ];
+    my ( $x, $y ) = ( $bt->{'global_cell_col'} * 8, $bt->{'global_cell_row'} * 8 );
+    my $filled_cells = 0;
+    foreach my $r ( 0 .. ( scalar( @{ $btile->{'cell_data'} } ) - 1 ) ) {
+        foreach my $c ( 0 .. ( scalar( @{ $btile->{'cell_data'}[0] } ) - 1 ) ) {
+            my ( $cell_x, $cell_y ) = ( $x + $c * 8, $y + $r * 8 );
+            my @pixels = map { @{ $main_map_png->[ $_ ] }[ $cell_x .. $cell_x + 7 ] } ( $cell_y .. $cell_y + 7 );
+            $filled_cells++ if not grep { $_ ne $hotzone_color } @pixels;
+        }
+    }
+    warn sprintf( "** WARNING: BTILE %s, first found at cell (%d,%d) (pixel x=%d,y=%d), has cells filled with the HOTZONE color: they are taken as that BTILE and not as a HOTZONE. Another --hotzone-color avoids it\n",
+        $btile->{'name'}, $bt->{'global_cell_row'}, $bt->{'global_cell_col'}, $x, $y ) if $filled_cells;
+}
 
 
 ###########################################################################

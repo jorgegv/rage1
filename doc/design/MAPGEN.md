@@ -200,7 +200,9 @@ Output:
   `--hotzone-color` (default: green, 00FF00), of 4x4 pixels or more.
   An area of that color drawn out of the BTILEs that gives no HOTZONE
   because it is smaller is an error.  The pixels of that color in the
-  graphics of the BTILEs are not part of any HOTZONE.
+  graphics of the BTILEs are not part of any HOTZONE.  A cell of a drawn
+  HOTZONE that is equal to a BTILE cell is taken as that BTILE: there is a
+  warning for each BTILE on the map with cells filled with that color.
 
 - The colors of `--hotzone-color` and `--auto-hotzone-bgcolor` must be among
   the 15 ZX colors, in capitals or in lower case.
