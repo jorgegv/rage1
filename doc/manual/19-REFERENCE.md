@@ -178,7 +178,7 @@ See [Screens](07-SCREENS.md), [Enemies](09-ENEMIES.md) and [Items and crumbs](10
 | `NAME` | **name** | The name of the screen |
 | `DATASET` | number | The dataset of the screen. Needed on zx128 and cpc6128 |
 | `TITLE` | `"text"` | The title, written in the `TITLE_AREA` |
-| `HERO` | **`STARTUP_XPOS`** **`STARTUP_YPOS`** | Where the hero starts if the game begins here, in pixels. All the screens need it |
+| `HERO` | **`STARTUP_XPOS`** **`STARTUP_YPOS`** | Where the hero starts if the game begins here, and where it goes back after losing a life here, in pixels. All the screens need it |
 | `OBSTACLE` | **`NAME`** **`BTILE`** **`ROW`** **`COL`** `ACTIVE` `CAN_CHANGE_STATE` `SEQUENCE` `SEQUENCE_DELAY` `ANIMATION_DELAY` | A BTile that stops the hero |
 | `DECORATION` | the same | A BTile that the hero can walk over |
 | `HARMFUL` | the same | A BTile that hurts the hero |
@@ -244,7 +244,7 @@ The arguments of `BULLET`:
 | **`MAX_BULLETS`** | The most bullets on the screen at once |
 | **`RELOAD_DELAY`** | Frames between two shots |
 | `SPRITE_FRAME_UP`=0 `SPRITE_FRAME_DOWN`=0 `SPRITE_FRAME_LEFT`=0 `SPRITE_FRAME_RIGHT`=0 | The frame of the sprite for each direction |
-| `INITIALLY_ENABLED`=1 | `0`: the hero cannot shoot until it takes the `WEAPON_ITEM`, which is then needed |
+| `INITIALLY_ENABLED` | `0`, always with a `WEAPON_ITEM`: the hero cannot shoot until it takes that item. Leave it out for a hero that can shoot from the start |
 | `WEAPON_ITEM` | The item that is the weapon |
 | `AUTOFIRE`=0 | `1`: it keeps shooting while the fire key is held |
 | `COLOR` | The colour of the bullets, an `INK_*` name |
@@ -275,7 +275,7 @@ See [Rules](11-RULES.md).
 | `ENEMIES_KILLED_EQUAL`, `ENEMIES_KILLED_MORE_THAN`, `ENEMIES_KILLED_LESS_THAN` | number | The same, for the enemies killed |
 | `FLOW_VAR_EQUAL`, `FLOW_VAR_MORE_THAN`, `FLOW_VAR_LESS_THAN` | **`VAR_ID`** **`VALUE`** | The variable `VAR_ID` is equal to `VALUE`, more, or less |
 | `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN`, `GAME_TIME_LESS_THAN` | seconds | That time has passed in this game, more, or less |
-| `GAME_EVENT_HAPPENED` | event | The [event](#flags-and-events) has happened. For `SCREEN __EVENTS__` |
+| `GAME_EVENT_HAPPENED` | event | The [event](#flags-and-events) has happened. Only for `SCREEN __EVENTS__`: in the rules of a screen it is never true |
 | `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM` | The function of yours returns something other than 0 |
 
 ### Actions (DO)
