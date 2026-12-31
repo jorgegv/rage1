@@ -109,7 +109,8 @@ celdas, es decir, 192x128 píxeles, un mapa de 3x2 pantallas tiene 576x256 píxe
   falta.
 - Un gráfico tiene que estar entero dentro de una pantalla. Si lo corta el borde entre dos pantallas, sus
   celdas se colocan como obstáculos, sea cual sea su tipo.
-- Una pantalla toda negra no es una pantalla del juego: no se escribe nada para ella.
+- Una pantalla toda negra no es una pantalla del juego: no se escribe nada para ella. Una que solo tiene
+  hotzones dibujadas tampoco lo es.
 
 > Un **obstáculo** de menos de 6 celdas (una silla de 2x2, por ejemplo) no se busca entero. Se coloca como
 > BTiles separados de una celda. En el juego se ve igual. Los demás tipos se buscan enteros sea cual sea su
@@ -138,7 +139,8 @@ Da un nombre y otros datos a cada pantalla. Tiene el mismo nombre que el mapa, c
 | `<key>=<value>` | no | Cualquier otra pareja se escribe en la pantalla como una línea `KEY value` |
 | `<line>.<key>=<value>` | no | Las parejas con la misma palabra antes del punto se escriben en una sola línea: `LINE KEY=value KEY=value` |
 
-- Un valor no puede tener espacios dentro.
+- Un valor no puede tener espacios dentro, ni los hay alrededor del `=`. MAPGEN se para si encuentra una
+  palabra sin `=`.
 - No uses dos veces el mismo nombre de pantalla: MAPGEN se para si dos pantallas tienen el mismo.
 - Las líneas vacías se ignoran, y también todo lo que va detrás de un `#`.
 
@@ -186,7 +188,11 @@ color que indiques en `--hotzone-color`. Esto funciona con `--auto-hotzones` y s
   máximo, una pantalla. MAPGEN se para si encuentra una más pequeña.
 - El resto de las celdas que toca tiene que ser negro.
 - El rectángulo verde del centro de la segunda pantalla es una hotzone dentro de una sola pantalla.
-- Si tus gráficos tienen zonas de verde brillante, elige otro color para las hotzones con
+- Una hotzone en una pantalla sin BTiles, o que cruza el borde con una así, se deja fuera. MAPGEN te dice
+  cuál es.
+- Tus gráficos pueden tener verde brillante: los píxeles de un BTile nunca son parte de una hotzone. Pero si
+  un tileset tiene celdas solo de verde brillante y negro, una celda de una hotzone puede ser igual a una de
+  ellas, y MAPGEN la toma por ese BTile, no por la hotzone. En ese caso, elige otro color para las hotzones con
   `--hotzone-color`, uno que no uses en ningún gráfico.
 
 ## Paso 4: ejecutar MAPGEN
@@ -420,10 +426,12 @@ END_BTILE
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | El tamaño del mapa está mal | Haz que sea un número exacto de celdas |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (o filas) | Está mal `--screen-cols` o `--screen-rows`, o lo está el mapa | Corrige el que esté mal |
 | `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
-| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala |
+| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color; o una parte de ella es [igual a una celda de un tileset](#puertas-que-dibujas-tú) | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala, o usa otro `--hotzone-color` |
+| `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | Has dibujado una hotzone en una pantalla vacía, o cruzando el borde con una. Los números son píxeles del mapa, y la fila y la columna de la pantalla | Dibuja algo en esa pantalla, o borra la hotzone |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | Un rectángulo en una esquina de cuatro pantallas | Dibuja uno para cada borde |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | Una línea del `.mapdef` tiene una posición equivocada | Corrígela. Son pantallas, no celdas, y empiezan en 0 |
 | `...mapdef:2: row must be an integer value` (o column) | Una línea del `.mapdef` no empieza con la fila y la columna | Corrígela |
+| `...mapdef:2: 'Hall': metadata syntax error, both key and value are needed` | Una palabra sin `=` en el `.mapdef`, muchas veces por un espacio en un valor | Escribe `<key>=<value>`, y `_` por cada espacio de un título |
 | `...mapdef: screens (0,0) and (0,1) have the same name 'Hall'` | Dos líneas del `.mapdef` tienen el mismo `name=` | Cambia uno |
 | `...tiledef:1: height must be an integer value`, `'wall' is not a valid BTILE type`, `BTILE name 'a' is duplicated (previous: line 1)`, `metadata syntax error, both key and value are needed` | Una línea incorrecta en el `.tiledef` | Corrígela |
 | `TILEDEF: Definition '...' is not compatible with PNG file ...` | El BTile está en parte fuera de la imagen | Comprueba la fila, la columna y el tamaño. El ancho va antes que el alto |

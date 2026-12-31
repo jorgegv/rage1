@@ -46,9 +46,13 @@
 #    only when there is a MAPDEF file; the two colour options are accepted in
 #    lower case and must be one of the 15 ZX colours; no map PNG is an error;
 #    a drawn hotzone smaller than 4x4 pixels is an error naming its cell, but
-#    the hotzone colour in the graphics of a BTILE is not, nor the pixels left
-#    over of a hotzone that touches a BTILE with that colour; the CRUMB_TYPE
-#    message names Game.gdata.
+#    the hotzone colour in the graphics of a BTILE is not; the CRUMB_TYPE
+#    message names Game.gdata;
+#  - the pixels of a BTILE with the hotzone colour are in no hotzone, nor
+#    change the size of the one that touches them; a drawn hotzone on a screen
+#    without BTILEs is left out with a warning, an automatic one without it; a
+#    MAPDEF value without '=' is an error; the check map has the border of
+#    every screen, also with more screens than cells in a screen (#544).
 
 use strict;
 use warnings;
@@ -197,6 +201,14 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
         fails( "MAPDEF line '$case->[0]'", mapgen( $dir, @STD, 'tiles.png', 'map.png' ), qr/map\.mapdef:2: $case->[1] must be an integer value/ );
     }
 
+    # a value without '=' (#544)
+    for my $case ( [ '0 0 name', 'name' ], [ '0 0 title=The Hall', 'Hall' ] ) {
+        write_file( "$dir/map.mapdef", "# comment\n$case->[0]\n" );
+        my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+        fails( "MAPDEF line '$case->[0]'", $res, qr/map\.mapdef:2: '$case->[1]': metadata syntax error, both key and value are needed/ );
+        unlike( $res->{'all'}, qr/uninitialized/, "MAPDEF line '$case->[0]': no Perl warnings" );
+    }
+
     write_file( "$dir/map.mapdef", "0 0 name=Same\n0 1 name=Same\n" );
     fails( 'MAPDEF: two screens with one name', mapgen( $dir, @STD, 'tiles.png', 'map.png' ), qr/screens \(0,0\) and \(0,1\) have the same name 'Same'/ );
 }
@@ -237,6 +249,26 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     is( $res->{'status'}, 0, 'area 2,3: exit 0' ) or diag( $res->{'all'} );
     like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*OBSTACLE\s+NAME=\S+\s+BTILE=tiles_r0_wall_4x2\s+ROW=5 COL=7\b/m, 'area 2,3: ROW=5 COL=7' );
     ok( -f "$dir/gd/check/map-check-map.png", '--generate-check-map: gd/check/map-check-map.png' );
+}
+
+# the check map has the border of every screen, also when there are more
+# screens across or down than cells in a screen of 8x6 (#544)
+for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
+    my ( $cols, $rows ) = @$size;
+    my $dir = new_dir();
+    draw_map( "$dir/map.png", 64 * $cols, 48 * $rows, [ 1, 1, 0, 0, 4, 2 ] );
+    my $res = mapgen( $dir, @STD, '--generate-check-map', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, "check map of ${cols}x$rows screens: exit 0" ) or diag( $res->{'all'} );
+    my $check = GD::Image->newFromPng( "$dir/gd/check/map-check-map.png", 1 );
+    my @missing;
+    for my $r ( 0 .. $rows - 1 ) {
+        for my $c ( 0 .. $cols - 1 ) {
+            my ( $x, $y ) = ( 64 * $c, 48 * $r );
+            push @missing, "($r,$c)" if grep { join( ',', $check->rgb( $check->getPixel( @$_ ) ) ) ne '255,255,255' }
+                [ $x, $y + 24 ], [ $x + 63, $y + 24 ], [ $x + 32, $y ], [ $x + 32, $y + 47 ];
+        }
+    }
+    is( "@missing", '', "check map of ${cols}x$rows screens: every screen has its border" );
 }
 
 # two screens side by side, open border; hotzones drawn or automatic
@@ -368,8 +400,7 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
         qr/too small for a HOTZONE.*Cell \(1,5\) \(pixel x=40,y=10\)/s );
 }
 
-# hotzones that touch a BTILE with green pixels are matched partly over it;
-# what is left of them is no error
+# the green pixels of a BTILE are not part of the hotzones that touch it (#544)
 {
     my $dir = new_dir();
     # green_btile( $rect... ): the tileset with green rectangles [ x1, y1, x2, y2 ]
@@ -397,8 +428,8 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
         $draw->( $floor, 4, 2, [ 24, 16, 31, 31 ] );
         my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
         is( $res->{'status'}, 0, "hotzone on a floor with $n green pixels: exit 0" ) or diag( $res->{'all'} );
-        like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=24 Y=16 PIX_WIDTH=$n PIX_HEIGHT=17$/m,
-            "hotzone on a floor with $n green pixels: as before" );
+        like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=24 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16$/m,
+            "hotzone on a floor with $n green pixels: its size as drawn" );
     }
 
     # an 8x8 hotzone to the right of a wall whose last column is green in 6 rows of each cell
@@ -406,8 +437,59 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     $draw->( $wall, 2, 0, [ 32, 16, 39, 23 ] );
     my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, 'hotzone beside a wall with green pixels: exit 0' ) or diag( $res->{'all'} );
-    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=31 Y=16 PIX_WIDTH=9 PIX_HEIGHT=6$/m,
-        'hotzone beside a wall with green pixels: as before' );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=32 Y=16 PIX_WIDTH=8 PIX_HEIGHT=8$/m,
+        'hotzone beside a wall with green pixels: its size as drawn' );
+
+    # a BTILE with a green area of 32x8 pixels: no hotzone over it, only the drawn one
+    my $grass = $green_btile->( [ 0, 4, 31, 11 ] );
+    $draw->( $grass, 2, 1, [ 40, 16, 47, 31 ] );
+    $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'hotzone beside a BTILE with a green area: exit 0' ) or diag( $res->{'all'} );
+    my @hz = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+(.*)$/mg;
+    is( "@hz", 'X=40 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16', 'hotzone beside a BTILE with a green area: the drawn hotzone only' );
+
+    # a hotzone of 3x3 pixels at the left of that green area, with one of 8x16
+    # at the right of it: still an error
+    my $img = GD::Image->new( 64, 48, 1 );
+    $img->copy( $grass, 8, 16, 0, 0, 32, 16 );
+    fill_rect( "$dir/map.png", $img, 40, 16, 47, 31, '00FF00' );
+    fill_rect( "$dir/map.png", $img, 5, 21, 7, 23, '00FF00' );
+    fails( 'hotzone of 3x3 pixels joined to another one by green graphics', mapgen( $dir, @STD, 'tiles.png', 'map.png' ),
+        qr/too small for a HOTZONE.*Cell \(2,0\) \(pixel x=5,y=21\)/s );
+}
+
+# two drawn hotzones that touch, of 8x8 and 5x8 pixels, are matched as one:
+# what is left of them is no error
+{
+    my $dir = new_dir();
+    my $img = draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    fill_rect( "$dir/map.png", $img, 40, 24, 47, 31, '00FF00' );
+    fill_rect( "$dir/map.png", $img, 40, 32, 44, 39, '00FF00' );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'two hotzones that touch: exit 0' ) or diag( $res->{'all'} );
+}
+
+######## hotzones on screens without BTILEs (#544)
+
+# three screens side by side, BTILEs on the first one only
+{
+    my $dir = new_dir();
+    my $img = draw_map( "$dir/map.png", 192, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    my $res = mapgen( $dir, @STD, '--auto-hotzones', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'automatic hotzones on empty screens: exit 0' ) or diag( $res->{'all'} );
+    is( $res->{'err'}, '', 'automatic hotzones on empty screens: no message' );
+
+    fill_rect( "$dir/map.png", $img, @$_, '00FF00' ) for [ 40, 32, 47, 39 ], [ 56, 16, 71, 31 ], [ 80, 16, 87, 23 ], [ 120, 16, 135, 31 ];
+    $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'drawn hotzones on empty screens: exit 0' ) or diag( $res->{'all'} );
+    is( $res->{'err'},
+        "** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)\n" .
+        "** WARNING: Hotzone (80,16)-(87,23) left out: no BTILEs in screen (0,1)\n" .
+        "** WARNING: Hotzone (120,16)-(135,31) left out: no BTILEs in screen (0,1) nor (0,2)\n",
+        'drawn hotzones on empty screens: a warning for each one, with its screens' );
+    my @hz = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+(.*)$/mg;
+    is( "@hz", 'X=40 Y=32 PIX_WIDTH=8 PIX_HEIGHT=8', 'drawn hotzones on empty screens: the one on the first screen is written' );
+    ok( !-e "$dir/gd/map/AutoScreen_000_001.gdata", 'drawn hotzones on empty screens: the empty screen is not written' );
 }
 
 ######## the defaults shown by the usage text are the ones used (#493)

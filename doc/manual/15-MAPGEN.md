@@ -107,7 +107,8 @@ cells, that is, 192x128 pixels, a map of 3x2 screens has 576x256 pixels.
   that is needed.
 - A graphic must be whole inside one screen. If the border between two screens cuts it, its cells are
   placed as obstacles, whatever its type.
-- An all-black screen is not a screen of the game: nothing is written for it.
+- An all-black screen is not a screen of the game: nothing is written for it. A screen that only has
+  hotzones drawn on it is not one either.
 
 > An **obstacle** of fewer than 6 cells (a chair of 2x2, for example) is not looked for whole. It is
 > placed as separate BTiles of one cell. It looks the same in the game. The other types are looked
@@ -136,7 +137,8 @@ instead of `.png`. Each line is a screen:
 | `<key>=<value>` | no | Any other pair is written on the screen as a line `KEY value` |
 | `<line>.<key>=<value>` | no | Pairs with the same word before the dot are written in one line: `LINE KEY=value KEY=value` |
 
-- A value cannot have spaces in it.
+- A value cannot have spaces in it, and there are none around the `=`. MAPGEN stops if it finds a word
+  without `=`.
 - Don't use a screen name twice: MAPGEN stops if two screens have the same one.
 - Empty lines are ignored, and also all that follows a `#`.
 
@@ -184,7 +186,11 @@ colour that you give in `--hotzone-color`. This works with and without `--auto-h
   one screen. MAPGEN stops if it finds a smaller one.
 - The rest of the cells that it touches must be black.
 - The green rectangle in the middle of the second screen is a hotzone inside one screen.
-- If your graphics have areas of bright green, choose another colour for the hotzones with
+- A hotzone on a screen without BTiles, or across the border with one, is left out. MAPGEN tells you
+  which one.
+- Your graphics can have bright green: the pixels of a BTile are never part of a hotzone. But if a
+  tileset has cells of only bright green and black, a cell of a hotzone can be equal to one of them,
+  and MAPGEN takes it for that BTile, not for the hotzone. Then choose another colour for the hotzones with
   `--hotzone-color`, one that you don't use in any graphic.
 
 ## Step 4: run MAPGEN
@@ -417,10 +423,12 @@ END_BTILE
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | The size of the map is wrong | Make it an exact number of cells |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (or rows) | `--screen-cols` or `--screen-rows` is wrong, or the map is | Correct the one that is wrong |
 | `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
-| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour | Go to that pixel of the map in your editor, and make it larger or delete it |
+| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour; or a part of it is [equal to a cell of a tileset](#doors-that-you-draw) | Go to that pixel of the map in your editor, and make it larger or delete it, or use another `--hotzone-color` |
+| `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | You drew a hotzone on an empty screen, or across the border with one. The numbers are pixels of the map, and the row and the column of the screen | Draw something on that screen, or delete the hotzone |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | A rectangle on a corner of four screens | Draw one for each border |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | A line of the `.mapdef` has a wrong position | Correct it. They are screens, not cells, and start at 0 |
 | `...mapdef:2: row must be an integer value` (or column) | A line of the `.mapdef` does not begin with the row and the column | Correct it |
+| `...mapdef:2: 'Hall': metadata syntax error, both key and value are needed` | A word without `=` in the `.mapdef`, often because of a space in a value | Write `<key>=<value>`, and `_` for each space of a title |
 | `...mapdef: screens (0,0) and (0,1) have the same name 'Hall'` | Two lines of the `.mapdef` have the same `name=` | Change one |
 | `...tiledef:1: height must be an integer value`, `'wall' is not a valid BTILE type`, `BTILE name 'a' is duplicated (previous: line 1)`, `metadata syntax error, both key and value are needed` | A wrong line in the `.tiledef` | Correct it |
 | `TILEDEF: Definition '...' is not compatible with PNG file ...` | The BTile is partly outside the image | Check the row, the column and the size. The width goes before the height |
