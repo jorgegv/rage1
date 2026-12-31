@@ -37,6 +37,10 @@ only recognises cells that are equal to those of the BTILE files.
   and `title`: it copies any other one to the screen as it is, so new SCREEN settings need no change
   in the tool.
 
+- MAPGEN does not know the machine: one map can be for several. So its limits are those of the largest
+  screen, 80x25 cells (CPC mode 2), and datagen checks the `GAME_AREA` of each machine. The sizes are in
+  the [manual](../manual/15-MAPGEN.md#the-size-of-the-screens).
+
 - The place of the game area is an option because the coordinates of a HOTZONE are relative to the
   full Spectrum screen. The size of the hero is another one because he must be put outside of the
   HOTZONE of the screen where he arrives, or he would go back at once.

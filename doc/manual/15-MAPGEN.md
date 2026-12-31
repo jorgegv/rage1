@@ -208,10 +208,10 @@ Give it the map and all the tilesets, in any order. The image without a `.tilede
 
 | Option | What it is |
 |---|---|
-| `--screen-cols <n>` | Width of each screen of the map, in cells, 1 to 32 |
-| `--screen-rows <n>` | Height of each screen of the map, in cells, 1 to 24 |
-| `--game-area-top <n>` | First row of the game area, 0 to 23: the same as `TOP` of `GAME_AREA` |
-| `--game-area-left <n>` | First column of the game area, 0 to 31: the same as `LEFT` of `GAME_AREA` |
+| `--screen-cols <n>` | Width of each screen of the map, in cells, 1 to 80: see [below](#the-size-of-the-screens) |
+| `--screen-rows <n>` | Height of each screen of the map, in cells, 1 to 25 |
+| `--game-area-top <n>` | First row of the game area, 0 to 24: the same as `TOP` of `GAME_AREA` |
+| `--game-area-left <n>` | First column of the game area, 0 to 79: the same as `LEFT` of `GAME_AREA` |
 | `--hero-sprite-width <n>` | Width of the hero's sprite, in pixels: its `COLS` x 8 |
 | `--hero-sprite-height <n>` | Height of the hero's sprite, in pixels: its `ROWS` x 8 |
 | `--game-data-dir <dir>` | Where to write the files, usually `game_data` |
@@ -219,6 +219,29 @@ Give it the map and all the tilesets, in any order. The image without a `.tilede
 The game area is the part of the screen where the game happens. You set it in the
 [game configuration](04-GAME-CONFIG.md). The screens of the map must fit in it. If you change the
 game area or the size of the hero, run MAPGEN again.
+
+### The size of the screens
+
+A screen of the map can be as large as the screen of the machine:
+
+| Machine | Columns x rows, at most |
+|---|---|
+| ZX | 32x24 |
+| CPC, modes `1`, `1_MONO` and `1_IMASK` | 40x25 |
+| CPC, mode `2` | 80x25 |
+| CPC, modes `0` and `0_IMASK` | 20x25 |
+
+- With `CPC_SCREEN_POSITION`, the CPC has fewer: take `LEFT` from the columns and `TOP` from the rows
+  (see [The Amstrad CPC](17-CPC.md#cpc_screen_position-where-the-game-is-on-the-screen)).
+- MAPGEN does not know the machine, so it accepts up to 80x25 always. The build checks that
+  `GAME_AREA` fits on the screen of the machine, but **nothing checks that the screens of the map fit
+  in `GAME_AREA`**. If they are larger, the game builds, and is wrong.
+- **A game for the ZX and the CPC** can have one map for both, with screens that fit on the smaller
+  one: up to 32x24, or up to 20 columns if the CPC game is in mode 0.
+- Or it can have a map for each machine. Run MAPGEN a second time with the map of the CPC, its sizes,
+  and `--game-data-dir cpc464/game_data`: the files go to the
+  [overlay](17-CPC.md#one-game-for-the-zx-and-the-cpc-overlays) of the CPC 464. Give the screens the
+  same names in the two `.mapdef` files, so that those of the CPC take the place of the others.
 
 ### Optional ones
 
@@ -419,7 +442,7 @@ END_BTILE
 | What you see | Cause | What to do |
 |---|---|---|
 | The list of options (`Usage: ...`) | A required option is missing or misspelt, or there are fewer than two images | Check the options |
-| `--screen-cols must be in 1-32 range` (or another option) | A value out of its range | Correct it |
+| `--screen-cols must be in 1-80 range` (or another option) | A value out of its range | Correct it |
 | `** Error: all PNG files except the main map must have associated .tiledef files`, and a list | A tileset without `.tiledef`, or with another name | Give it one with the same name, in the same directory |
 | `** Error: there is no main map: all PNG files have an associated .tiledef file` | You gave no map | Add the map. It must not have a `.tiledef` |
 | `--hotzone-color must be one of the 15 ZX colors` (or `--auto-hotzone-bgcolor`) | The colour is not one of the ZX, or is not written as `RRGGBB` | Take it from the table in [BTiles](05-BTILES.md) |
@@ -449,6 +472,7 @@ When you build the game:
 | A screen that you renamed is still in the game | MAPGEN does not delete the old files | Delete them |
 | The changes that you made on a screen are gone | You wrote them in a generated file | Use a `PATCH_SCREEN` |
 | The hero appears in a wall when he changes screen | There is a wall just beyond the door, where he appears | Leave free the size of the hero next to each hotzone |
+| The right part or the bottom of each screen is missing, and its doors are not in their place. On the ZX the compiler warned with `overflow in implicit constant conversion` | The screens of the map are larger than `GAME_AREA` | Make them the same size: see [The size of the screens](#the-size-of-the-screens) |
 | All is some cells away from its place | `--game-area-top` or `--game-area-left` is not that of `GAME_AREA` | Correct it, and run MAPGEN again |
 | A tileset has changed and the map has not | An old file of `--use-tileset-cache` | Delete it |
 

@@ -92,11 +92,11 @@ Where <options> can be the following:
 
 Required:
 
-    --screen-cols <cols>		Width of each screen, in 8x8 cells [1-32]
-    --screen-rows <rows>		Height of each screen, in 8x8 cells [1-24]
+    --screen-cols <cols>		Width of each screen, in 8x8 cells [1-80]
+    --screen-rows <rows>		Height of each screen, in 8x8 cells [1-25]
     --game-data-dir <dir>		game_data directory where Map and Flow GDATA files will be generated
-    --game-area-top <row>		Top row of the Game Area [0-23]
-    --game-area-left <col>		Left column of the Game Area [0-31]
+    --game-area-top <row>		Top row of the Game Area [0-24]
+    --game-area-left <col>		Left column of the Game Area [0-79]
     --hero-sprite-width <n>		Width of the Hero sprite, in pixels [>0]
     --hero-sprite-height <n>		Height of the Hero sprite, in pixels [>0]
 
@@ -114,6 +114,11 @@ Optional:
     --update-tileset-cache		Force an update of the tileset cache file after creating the BTILE lists
     --tileset-cache-file		Specify an alternate tileset cache (default: mapgen-tileset-cache.gz)
 
+The ranges are those of the largest screen, 80x25 cells (CPC mode 2).  The
+screens of the map must fit in the Game Area of each machine that uses it:
+32x24 cells at most on the ZX, and 40x25, 80x25 or 20x25 on the CPC in modes
+1, 2 or 0
+
 Colors are specified as RRGGBB (RGB components in hex notation), and must be one of the 15 ZX colors
 
 EOF_HELP
@@ -123,14 +128,16 @@ EOF_HELP
 ## 0. Validate args
 ##########################
 
-( ( $screen_cols >= 1 ) and ( $screen_cols <= 32 ) ) or
-    die "--screen-cols must be in 1-32 range\n";
-( ( $screen_rows >= 1 ) and ( $screen_rows <= 24 ) ) or
-    die "--screen-rows must be in 1-24 range\n";
-( ( $game_area_top >= 0 ) and ( $game_area_top <= 23 ) ) or
-    die "--game-area-top must be in 0-23 range\n";
-( ( $game_area_left >= 0 ) and ( $game_area_left <= 31 ) ) or
-    die "--game-area-left must be in 0-31 range\n";
+# the largest screen is that of the CPC in mode 2, 80x25 cells: a map can be
+# for several machines, and datagen checks the Game Area of each one (#546)
+( ( $screen_cols >= 1 ) and ( $screen_cols <= 80 ) ) or
+    die "--screen-cols must be in 1-80 range\n";
+( ( $screen_rows >= 1 ) and ( $screen_rows <= 25 ) ) or
+    die "--screen-rows must be in 1-25 range\n";
+( ( $game_area_top >= 0 ) and ( $game_area_top <= 24 ) ) or
+    die "--game-area-top must be in 0-24 range\n";
+( ( $game_area_left >= 0 ) and ( $game_area_left <= 79 ) ) or
+    die "--game-area-left must be in 0-79 range\n";
 ( $hero_sprite_width > 0 ) or
     die "--hero-sprite-width must be greater than 0\n";
 ( $hero_sprite_height > 0 ) or

@@ -210,10 +210,10 @@ Dale el mapa y todos los tilesets, en cualquier orden. La imagen que no tiene `.
 
 | Opción | Qué es |
 |---|---|
-| `--screen-cols <n>` | Ancho de cada pantalla del mapa, en celdas, de 1 a 32 |
-| `--screen-rows <n>` | Alto de cada pantalla del mapa, en celdas, de 1 a 24 |
-| `--game-area-top <n>` | Primera fila de la zona de juego, de 0 a 23: lo mismo que el `TOP` de `GAME_AREA` |
-| `--game-area-left <n>` | Primera columna de la zona de juego, de 0 a 31: lo mismo que el `LEFT` de `GAME_AREA` |
+| `--screen-cols <n>` | Ancho de cada pantalla del mapa, en celdas, de 1 a 80: ver [más abajo](#el-tamaño-de-las-pantallas) |
+| `--screen-rows <n>` | Alto de cada pantalla del mapa, en celdas, de 1 a 25 |
+| `--game-area-top <n>` | Primera fila de la zona de juego, de 0 a 24: lo mismo que el `TOP` de `GAME_AREA` |
+| `--game-area-left <n>` | Primera columna de la zona de juego, de 0 a 79: lo mismo que el `LEFT` de `GAME_AREA` |
 | `--hero-sprite-width <n>` | Ancho del sprite del héroe, en píxeles: sus `COLS` x 8 |
 | `--hero-sprite-height <n>` | Alto del sprite del héroe, en píxeles: sus `ROWS` x 8 |
 | `--game-data-dir <dir>` | Dónde escribir los ficheros, normalmente `game_data` |
@@ -221,6 +221,29 @@ Dale el mapa y todos los tilesets, en cualquier orden. La imagen que no tiene `.
 La zona de juego es la parte de la pantalla donde ocurre el juego. Se define en la
 [configuración del juego](04-GAME-CONFIG.md). Las pantallas del mapa tienen que caber en ella. Si cambias
 la zona de juego o el tamaño del héroe, vuelve a ejecutar MAPGEN.
+
+### El tamaño de las pantallas
+
+Una pantalla del mapa puede ser tan grande como la pantalla de la máquina:
+
+| Máquina | Columnas x filas, como máximo |
+|---|---|
+| ZX | 32x24 |
+| CPC, modos `1`, `1_MONO` y `1_IMASK` | 40x25 |
+| CPC, modo `2` | 80x25 |
+| CPC, modos `0` y `0_IMASK` | 20x25 |
+
+- Con `CPC_SCREEN_POSITION`, el CPC tiene menos: resta `LEFT` de las columnas y `TOP` de las filas
+  (ver [El Amstrad CPC](17-CPC.md#cpc_screen_position-dónde-está-el-juego-en-la-pantalla)).
+- MAPGEN no sabe cuál es la máquina, así que siempre acepta hasta 80x25. El build comprueba que
+  `GAME_AREA` cabe en la pantalla de la máquina, pero **nada comprueba que las pantallas del mapa
+  quepan en `GAME_AREA`**. Si son más grandes, el juego compila, y sale mal.
+- **Un juego para el ZX y el CPC** puede tener un solo mapa para los dos, con pantallas que quepan en
+  el más pequeño: hasta 32x24, o hasta 20 columnas si el juego de CPC está en modo 0.
+- O puede tener un mapa para cada máquina. Ejecuta MAPGEN otra vez con el mapa del CPC, sus tamaños y
+  `--game-data-dir cpc464/game_data`: los ficheros van al
+  [overlay](17-CPC.md#un-solo-juego-para-el-zx-y-el-cpc-overlays) del CPC 464. Da a las pantallas los mismos nombres en los dos
+  ficheros `.mapdef`, para que las del CPC sustituyan a las otras.
 
 ### Las opcionales
 
@@ -422,7 +445,7 @@ END_BTILE
 | Qué ves | Por qué | Qué hacer |
 |---|---|---|
 | La lista de opciones (`Usage: ...`) | Falta una opción obligatoria o está mal escrita, o hay menos de dos imágenes | Comprueba las opciones |
-| `--screen-cols must be in 1-32 range` (u otra opción) | Un valor fuera de su rango | Corrígelo |
+| `--screen-cols must be in 1-80 range` (u otra opción) | Un valor fuera de su rango | Corrígelo |
 | `** Error: all PNG files except the main map must have associated .tiledef files`, y una lista | Un tileset sin `.tiledef`, o con otro nombre | Dale uno con el mismo nombre, en el mismo directorio |
 | `** Error: there is no main map: all PNG files have an associated .tiledef file` | No has dado ningún mapa | Añade el mapa. No debe tener un `.tiledef` |
 | `--hotzone-color must be one of the 15 ZX colors` (o `--auto-hotzone-bgcolor`) | El color no es uno de los del ZX, o no está escrito como `RRGGBB` | Tómalo de la tabla de [BTiles](05-BTILES.md) |
@@ -452,6 +475,7 @@ Cuando compilas el juego:
 | Una pantalla a la que cambiaste el nombre sigue en el juego | MAPGEN no borra los ficheros antiguos | Bórralos |
 | Los cambios que hiciste en una pantalla han desaparecido | Los escribiste en un fichero generado | Usa un `PATCH_SCREEN` |
 | El héroe aparece dentro de una pared cuando cambia de pantalla | Hay una pared justo detrás de la puerta, donde aparece él | Deja libre el tamaño del héroe al lado de cada hotzone |
+| Falta la parte derecha o la de abajo de cada pantalla, y sus puertas no están en su sitio. En el ZX el compilador ha avisado con `overflow in implicit constant conversion` | Las pantallas del mapa son más grandes que `GAME_AREA` | Hazlas del mismo tamaño: ver [El tamaño de las pantallas](#el-tamaño-de-las-pantallas) |
 | Todo está a unas celdas de su sitio | `--game-area-top` o `--game-area-left` no es el de `GAME_AREA` | Corrígelo, y vuelve a ejecutar MAPGEN |
 | Un tileset ha cambiado y el mapa no | Un fichero antiguo de `--use-tileset-cache` | Bórralo |
 
