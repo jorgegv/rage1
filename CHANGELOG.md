@@ -2,11 +2,19 @@
 
 ## 0.7.7
 
-datagen checks much more now, so many games need a change in their `.gdata` files.  The
-build stops at each point with the file, the line and what is allowed.  Most changes only
-take out things that never did anything.
+datagen checks much more now, so many games need a change in their `.gdata` files.  Most
+changes only take out things that never did anything.
 
-What you may have to change:
+Two changes give no error, so look for them in your game:
+
+- The transparent pixels of a PNG are read as black by all the tools, whatever colour the
+  editor keeps under them.  In a sprite, paint them with the `MASKCOLOR`, also if that is the
+  transparent colour of the PNG, which worked before: now they are solid.
+- ZX with JSP: a sprite with `COLOR INK_BLACK` is now black, as with SP1.  Before, it kept the
+  ink of each cell.  Give it another colour if you do not want that.
+
+The others stop the build, with a message that says what is wrong, nearly always with the
+file and the line.  What you may have to change:
 
 - The rules of the events are written with `WHEN GAME_EVENT <event>`, without `SCREEN`.
   `SCREEN __EVENTS__` is an error, which gives the new line.  To convert a rule, take out
@@ -51,11 +59,12 @@ What you may have to change:
   a `BACKGROUND` that is not whole in it.  An element that is on the screen with nothing in
   the `GAME_AREA` gives only a warning.
 - Other errors: frames and sequences that do not exist; a misspelt colour; a `FGCOLOR` or
-  `MASKCOLOR` that is not one of the ZX; a piece of a PNG that does not fit in it; more than
-  16 types of crumb, 255 screens, or 255 hotzones in a screen; two elements of a screen with
-  the same name, if a rule uses it; an Arkos song in `.asm` without `_tracker_song_<NAME>`.
-- The numbers of `CODESET` go in order from 0.  With a gap, the game hung.  A codeset can
-  have only `BINARY_DATA`, in any position.
+  `MASKCOLOR` of `PNG_DATA` and `PNG_MASK` that is not one of the ZX; a piece of a PNG that
+  does not fit in it; more than 16 types of crumb, 255 screens, or 255 hotzones in a screen;
+  two elements of a screen with the same name, if a rule uses it; on the ZX, a hotzone or the
+  limit of an enemy past pixel 255; an Arkos song in `.asm` without `_tracker_song_<NAME>`.
+- The numbers of `CODESET` go in order from 0.  With a gap, the game hung.  A codeset
+  with only `BINARY_DATA` works, in any position.
 - The same function in a `CHECK CALL_CUSTOM_FUNCTION` and in a `DO` is an error.  So are
   `FX_CHANNEL` without a `TRACKER_FXTABLE`, and a `TRACKER` without songs.
 - In patches: `PLATFORM` or `ZX_TARGET` in a `PATCH_GAME_CONFIG` is an error, as it never
@@ -68,12 +77,8 @@ What you may have to change:
   warning that the block gave.
 - `tools.arkos.dir`, where Arkos Tracker is installed, has no default: a game with `.aks`
   files must set it in its `rage1-config.yml`.
-- `F_LOOP_ITEM_GRABBED` is gone, as nothing set it: use the event `E_ITEM_WAS_GRABBED`.
-- The transparent pixels of a PNG are read as black by all the tools, whatever colour the
-  editor keeps under them.  In a sprite, paint them with the `MASKCOLOR`, also if that is the
-  transparent colour of the PNG, which worked before.
-- ZX with JSP: a sprite with `COLOR INK_BLACK` is now black, as with SP1.  Before, it kept the
-  ink of each cell.  Give it another colour if you do not want that.
+- `F_LOOP_ITEM_GRABBED` is gone, as nothing set it: use the event `E_ITEM_WAS_GRABBED`.  In
+  the code of a game, the error is one of the C compiler.
 
 New in the `.gdata` files:
 
@@ -81,7 +86,8 @@ New in the `.gdata` files:
   your rules or your code start it.
 - `DO CALL_CUSTOM_FUNCTION` works without `PARAM`, and `BULLET INITIALLY_ENABLED=1` without a
   `WEAPON_ITEM`.  `BINARY_DATA` can have only `OFFSET` or only `SIZE`.
-- Every number can be hexadecimal (`0x10`, `$10`), except `PEN` and `FW` in `CPC_SET_INK`.
+- The numbers of the arguments can be hexadecimal (`ROW=0x10`, `ROW=$10`), except `CODESET`,
+  and `PEN` and `FW` in `CPC_SET_INK`.
 - `LOADING_SCREEN` and `SINGLE_USE_BLOB` work in a `PATCH_GAME_CONFIG`, in any file of
   `game_config/`, and in lines cut with `\`; `GFX_BACKEND`, `SCREEN_STORE` and `PLATFORM` in cut
   lines too.  `BULLET` and `DAMAGE_MODE` in a `PATCH_HERO` work as in the file of the hero,
@@ -89,7 +95,8 @@ New in the `.gdata` files:
 - CPC 6128: when banks 5, 6 and 7 are full, the datasets go also in what the engine and the
   music leave free in bank 4: up to some 60,000 bytes of packed datasets without music,
   instead of 49,152.
-- `game_data.h` has all that the `CALL_CODESET_FUNCTION_...()` macros need.
+- `game_data.h` has all that the `CALL_CODESET_FUNCTION_...()` macros need.  It declares the
+  functions `TYPE=CUSTOM` as `void f( void )`, the form that the documentation gives.
 
 MAPGEN and the other tools:
 
@@ -109,15 +116,14 @@ MAPGEN and the other tools:
   `tileset-mirror.sh` keep the transparency.
 - `make debug` works in a game, with its own `debug_script.cfg` or that of RAGE1.  If your
   `Makefile.custom` has a `debug:` target, make uses yours, with a warning.
-- `make` alone shows the help, `make help` all the targets, and `build.log` has the errors
-  too.  `env.sh` no longer sets `EDITOR`.
+- `make` alone shows the help, with all the targets, as `make help`, and `build.log` has the
+  errors too.  `env.sh` no longer sets `EDITOR`.
 
 Fixed in the engine:
 
 - ZX 48 and CPC 464: the hero could lose a life as soon as a second game started, if an enemy
   of the first screen had been left over his start position.
-- CPC: a bullet no longer hits an enemy that has no position yet, or one less than 4 pixels
-  from the left or the top edge, wherever the bullet is.
+- CPC: a bullet no longer hits, wherever it is, an enemy that has no position yet.
 - A bullet that is removed with a redraw pending no longer stays on the screen.  It could only
   happen in games that move the bullets themselves.
 
