@@ -36,9 +36,12 @@ my %CODE = (
     0x9C41 => 'c9',                                                             # the periodic tasks
     0x9C5A => '2a3e00115aa5bfed522803cd4f9ccd069c3a1881b7c2419cc9',             # rage1_50hz_tick()
 );
-my %SYM = ( _current_time => $TIME, _cpc_isr_div_counter => $DIV, _isr_busy => $BUSY,
-    _rage1_cpc_isr => 0x8123, _rage1_cpc_isr_exit => 0x8166,
-    _do_timer_tick => 0x9C06, _do_periodic_isr_tasks => 0x9C41, _rage1_50hz_tick => 0x9C5A );
+# as in that build's main.map, with the labels inside the functions
+my %SYM = ( _current_time => $TIME, _periodic_tasks_enabled => $TASKS, _cpc_isr_div_counter => $DIV, _isr_busy => $BUSY,
+    _rage1_cpc_isr => 0x8123, _rage1_cpc_isr_tick => 0x8132, _rage1_cpc_isr_exit => 0x8166,
+    _do_timer_tick => 0x9C06, l_do_timer_tick_00133 => 0x9C14, _do_periodic_isr_tasks => 0x9C41,
+    _interrupt_enable_periodic_isr_tasks => 0x9C4A, _cpc_stack_overflow => 0x9C4F,
+    _rage1_50hz_tick => 0x9C5A, l_rage1_50hz_tick_00102 => 0x9C68, _init_interrupts => 0x9C73 );
 # the registers: at their offsets in a snapshot
 my %REG = ( af => 0x11, bc => 0x13, de => 0x15, hl => 0x17, ix => 0x1D, iy => 0x1F, sp => 0x21, pc => 0x23,
     af2 => 0x26, bc2 => 0x28, de2 => 0x2A, hl2 => 0x2C );
@@ -48,7 +51,7 @@ my %AT_MAIN = ( af => 0x5A81, bc => 0x0102, de => 0x0304, hl => 0x0506, ix => 0x
 sub spew { my ( $f, $c ) = @_; open( my $h, '>:raw', "$tmp/$f" ) or die "$f: $!"; print $h $c; close( $h ) or die "$f: $!"; }
 sub slurp { my $f = shift; open( my $h, '<:raw', "$tmp/$f" ) or die "$f: $!"; local $/; return scalar( <$h> ); }
 
-spew( 'main.map', join( '', map { sprintf( "%-32s= \$%04X ; addr, public, , x, x, x:1\n", $_, $SYM{ $_ } ) } sort( keys( %SYM ) ) ) );
+spew( 'main.map', join( '', map { sprintf( "%-32s= \$%04X ; addr, %s, , x, x, x:1\n", $_, $SYM{ $_ }, /^l_|^_rage1_cpc_isr_|^_cpc_stack/ ? 'local' : 'public' ) } sort( keys( %SYM ) ) ) );
 
 # a machine: its registers and its 64K of RAM
 sub rb { my ( $m, $a ) = @_; return ord( substr( $m->{ ram }, $a, 1 ) ); }

@@ -63,9 +63,10 @@ close( $mf );
 for ( qw( _current_time _cpc_isr_div_counter _isr_busy _rage1_cpc_isr _rage1_cpc_isr_exit _rage1_50hz_tick _do_timer_tick ) ) {
     defined( $sym{ $_ } ) or die "cpcsync.pl: $map: no symbol $_\n";
 }
-# the end of do_timer_tick(): the first symbol after it
-my ( $timer_end ) = sort { $a <=> $b } grep { $_ > $sym{ _do_timer_tick } } values( %sym );
-defined( $timer_end ) or die "cpcsync.pl: $map: no symbol after _do_timer_tick\n";
+# the end of do_timer_tick(): the next C function (_name).  The map also has
+# the labels inside a function (l_name_00133)
+my ( $timer_end ) = sort { $a <=> $b } grep { $_ > $sym{ _do_timer_tick } } map { $sym{ $_ } } grep { /^_/ } keys( %sym );
+defined( $timer_end ) or die "cpcsync.pl: $map: no function after _do_timer_tick\n";
 
 open( my $fh, '<:raw', $in ) or die "cpcsync.pl: $in: $!\n";
 my $d = do { local $/; <$fh> };
