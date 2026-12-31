@@ -1,0 +1,446 @@
+# Drawing the map with MAPGEN
+
+[Manual](README.md) · previous: [Colour](14-COLOUR.md) · next: [Memory](16-MEMORY.md)
+
+You can write the screens of your game by hand, with one line for each wall, as in
+[Screens](07-SCREENS.md). Or you can draw the whole map as one picture in an image editor, and
+let a tool, MAPGEN, write the screens for you: the walls, the items, the doors, and the rules that
+take the hero from one screen to the next. This chapter explains how to prepare the images, how to
+run the tool, and how to add the rest by hand.
+
+![The map of games/mapgen: six screens in one image](img/15-map.png)
+
+(The blue lines and the names are not in the image. They show where each screen is.)
+
+## In short
+
+You need two PNG images, and a text file for each one:
+
+| File | What it is |
+|---|---|
+| `test-tiles.png` | The **tileset**: the graphics that you use to build the map |
+| `test-tiles.tiledef` | A list of the graphics in the tileset: name, position and size |
+| `map.png` | The **map**: all the screens, side by side, drawn with those graphics |
+| `map.mapdef` | A list of the screens: name, title, and where the hero starts |
+
+Put the four in `game_data/png/`. Then, in the directory of your game:
+
+```
+rage1/tools/mapgen.pl --screen-cols 24 --screen-rows 16 \
+	--game-area-top 1 --game-area-left 1 \
+	--hero-sprite-width 16 --hero-sprite-height 16 \
+	--auto-hotzones --generate-check-map \
+	--game-data-dir game_data \
+	game_data/png/test-tiles.png game_data/png/map.png
+```
+
+MAPGEN writes the BTiles, the screens and the rules into `game_data`, as ordinary GDATA files, and
+you build the game as always. This is the second screen of the map above, in the game:
+
+![The Corridor screen of games/mapgen, running](img/zx-mapgen-3.png)
+
+The files of the examples are those of `games/mapgen`, where the map has a longer name.
+
+## Step 1: the tileset
+
+Draw your scenery in a PNG, on a grid of **cells** of 8x8 pixels. A **BTile** is a graphic made of
+one or more cells (see [BTiles](05-BTILES.md)). This is `test-tiles.png` enlarged, with the numbers
+of its columns and rows of cells:
+
+![The tileset with its grid of cells](img/05-tiles.png)
+
+- Use the 15 colours of the ZX, and no more than two in each cell. The rules are in
+  [BTiles](05-BTILES.md).
+- Paint the background in pure black.
+- You can have several tilesets, each one with its `.tiledef`.
+
+### The .tiledef file
+
+It has the same name as the PNG, with `.tiledef` instead of `.png`, and is in the same directory.
+Each line is a BTile:
+
+```
+# name          row col width height type
+candy           0 0 2 2 item
+candy_holder    0 2 2 2 decoration
+desk            0 12 4 3 obstacle
+bed             4 0 5 3 obstacle
+wall_1x1        4 5 1 1 obstacle
+wall_4x2        4 5 4 2 obstacle
+redpill         4 9 1 1 crumb type=RedPill
+```
+
+| Field | Needed? | What it is |
+|---|---|---|
+| name | yes | Letters, digits and `_`. It cannot be repeated in the file |
+| row, col | yes | The top left cell. The first cell of the image is 0 0 |
+| width, height | yes | The size in cells. **The width goes first** |
+| type | no | What it is on the map: see below. Default `obstacle` |
+| `type=<name>` | for a crumb | The name of its `CRUMB_TYPE` in the game configuration |
+
+The types are:
+
+| Type | What MAPGEN writes on the screen | More about it |
+|---|---|---|
+| `obstacle` | `OBSTACLE` | [Screens](07-SCREENS.md) |
+| `decoration` | `DECORATION` | [Screens](07-SCREENS.md) |
+| `harmful` | `HARMFUL` | [Screens](07-SCREENS.md) |
+| `item` | `ITEM` | [Items and crumbs](10-ITEMS.md) |
+| `crumb` | `CRUMB` | [Items and crumbs](10-ITEMS.md) |
+
+Fields are separated by blanks. Empty lines are ignored, and also all that follows a `#`.
+
+Two BTiles can share cells, as `wall_1x1` and `wall_4x2` above. MAPGEN tries the largest ones
+first, and a large BTile takes less memory than many small ones.
+
+## Step 2: the map
+
+Draw all the screens in one PNG, side by side, as in the first picture of this chapter. Copy the
+graphics from the tileset and paste them **on the grid of 8x8 pixels**. The width of the map must be
+a multiple of the width of a screen, and the height a multiple of its height. With screens of 24x16
+cells, that is, 192x128 pixels, a map of 3x2 screens has 576x256 pixels.
+
+- The empty space is pure black (`000000`).
+- Nothing else can be on the map: no text, no retouched pixels, no enemies. Each cell that is not
+  black must be equal to a cell of the tileset, also in its colours.
+- You can mirror or rotate a graphic when you paste it. MAPGEN recognises it, and writes the BTile
+  that is needed.
+- A graphic must be whole inside one screen. If the border between two screens cuts it, its cells are
+  placed as obstacles, whatever its type.
+- An all-black screen is not a screen of the game: nothing is written for it.
+
+> An **obstacle** of fewer than 6 cells (a chair of 2x2, for example) is not looked for whole. It is
+> placed as separate BTiles of one cell. It looks the same in the game. The other types are looked
+> for whole at any size. And because any cell of the tileset can be recognised by itself, a cell
+> without a line in the `.tiledef` is an obstacle too.
+
+### The .mapdef file
+
+It gives a name and other data to each screen. It has the same name as the map, with `.mapdef`
+instead of `.png`. Each line is a screen:
+
+```
+# row col values
+0 0 name=StartScreen title=The_Start hero.startup_xpos=28 hero.startup_ypos=28
+0 1 name=Corridor title=The_Corridor hero.startup_xpos=28 hero.startup_ypos=28
+1 0 hero.startup_xpos=58 hero.startup_ypos=58
+```
+
+| Field | Needed? | What it is |
+|---|---|---|
+| row, col | yes | The position of the screen on the map, in screens. The first is 0 0 |
+| `name=` | no | The name of the screen. Without it, `AutoScreen_<row>_<column>`: `AutoScreen_001_000` |
+| `title=` | no | The title that the game shows. Write `_` for each space |
+| `hero.startup_xpos=`, `hero.startup_ypos=` | **yes** | Where the hero starts on that screen, in pixels. The build stops if a screen has none |
+| `dataset=` | in 128K games | The number of the dataset, the group of screens in memory: see [Memory](16-MEMORY.md) |
+| `<key>=<value>` | no | Any other pair is written on the screen as a line `KEY value` |
+| `<line>.<key>=<value>` | no | Pairs with the same word before the dot are written in one line: `LINE KEY=value KEY=value` |
+
+- Begin each line in the first column, without spaces before it.
+- A value cannot have spaces in it.
+- Don't use a screen name twice.
+
+The file is optional for MAPGEN, but the game needs the position of the hero, so in practice you
+always write it, with a line for each screen that is not empty.
+
+## Step 3: the doors
+
+A **hotzone** is an invisible rectangle that does something when the hero is over it (see
+[Screens](07-SCREENS.md)). A door between two screens is two hotzones, one on each side, and two
+[rules](11-RULES.md) that take the hero to the other side. MAPGEN makes them all, in one of
+two ways.
+
+### Automatic doors: --auto-hotzones
+
+With `--auto-hotzones`, a door is a **black hole in the wall between two screens**. You draw
+nothing. This is the hole between `StartScreen` and `Corridor`, enlarged:
+
+![The hole between two screens, with a hotzone at each side of the border, and the two places where the hero appears](img/15-door.png)
+
+- In green, the two hotzones, 8 pixels wide, one at each side of the border (the blue line).
+- In yellow, where the hero appears when he goes to the right. He is just outside the other hotzone,
+  so he does not come back at once. In magenta, where he appears when he goes to the left.
+- He keeps his height: going left or right only changes his X, and going up or down only his Y.
+
+MAPGEN writes a hotzone for each hole of 4 pixels or more along the border. For the corners of
+the screens, the first pixels (as many as the width of the hotzone) don't count.
+
+If you don't want a door there, close the wall.
+
+### Doors that you draw
+
+You can also draw a hotzone on the map: a filled rectangle of bright green (`00FF00`), or of the
+colour that you give in `--hotzone-color`. This works with and without `--auto-hotzones`.
+
+![A map with a green rectangle on each border between two screens](img/demo-map-3x2-screens-24x16-with-switch-zones.png)
+
+| You draw it | You get |
+|---|---|
+| Across the border of two screens | A door: a hotzone on each side, and the two rules |
+| Inside one screen | A hotzone without rules. You write the rules: a trap, a switch, a stair to another floor... |
+| Over more than two screens | An error |
+
+- It can start at any pixel, not only on the grid. Its smallest size is 4x4 pixels, and its largest,
+  one screen.
+- The rest of the cells that it touches must be black.
+- The green rectangle in the middle of the second screen is a hotzone inside one screen.
+- If your graphics have areas of bright green, choose another colour for the hotzones with
+  `--hotzone-color`, one that you don't use in any graphic.
+
+## Step 4: run MAPGEN
+
+**Run it from the directory of your game**, and write the names of the images from there, beginning
+with `game_data/`. MAPGEN writes these names as they are in the BTiles, and the build looks for them
+from the directory of the game.
+
+Give it the map and all the tilesets, in any order. The image without a `.tiledef` is the map.
+
+### Required options
+
+| Option | What it is |
+|---|---|
+| `--screen-cols <n>` | Width of each screen of the map, in cells, 1 to 32 |
+| `--screen-rows <n>` | Height of each screen of the map, in cells, 1 to 24 |
+| `--game-area-top <n>` | First row of the game area, 0 to 23: the same as `TOP` of `GAME_AREA` |
+| `--game-area-left <n>` | First column of the game area, 0 to 31: the same as `LEFT` of `GAME_AREA` |
+| `--hero-sprite-width <n>` | Width of the hero's sprite, in pixels: its `COLS` x 8 |
+| `--hero-sprite-height <n>` | Height of the hero's sprite, in pixels: its `ROWS` x 8 |
+| `--game-data-dir <dir>` | Where to write the files, usually `game_data` |
+
+The game area is the part of the screen where the game happens. You set it in the
+[game configuration](04-GAME-CONFIG.md). The screens of the map must fit in it. If you change the
+game area or the size of the hero, run MAPGEN again.
+
+### Optional ones
+
+| Option | Default | What it does |
+|---|---|---|
+| `--auto-hotzones` | no | Makes doors in the holes between screens |
+| `--auto-hotzone-bgcolor <RRGGBB>` | `000000` | The colour of the holes |
+| `--auto-hotzone-width <n>` | 8 | Width of the automatic hotzones, in pixels, on each side of the border |
+| `--hotzone-color <RRGGBB>` | `00FF00` | The colour of the hotzones that you draw |
+| `--generate-check-map` | no | Draws an image with all that was recognised: see [below](#step-5-look-at-the-check-map) |
+| `--coalesce-tiny-btiles` | no | Joins neighbour BTiles of one cell into larger ones, to save memory: see [below](#to-save-memory) |
+| `--auto-tileset-btiles` | no | Also looks for parts of the BTiles of the tileset: see [below](#to-save-memory) |
+| `--generate-btile-report <file>` | no | Writes a text file with the BTiles that each screen uses, and how many times |
+| `--use-tileset-cache` | no | Reads the prepared tilesets from a file, to go faster: see [below](#to-go-faster-with-large-tilesets) |
+| `--update-tileset-cache` | no | Writes that file |
+| `--tileset-cache-file <file>` | `mapgen-tileset-cache.gz` | The name of that file |
+
+Write the colours in **capitals**, and use only the 15 colours of the ZX (their table is in
+[BTiles](05-BTILES.md)). With `00ff00`, the green rectangles are not recognised.
+
+## Step 5: look at the check map
+
+With `--generate-check-map` you get `game_data/check/<map>-check-map.png`, the map as MAPGEN
+understood it:
+
+![The check map of games/mapgen](img/15-check-map.png)
+
+| Outline | What it is |
+|---|---|
+| White | A screen |
+| Red | A BTile: obstacle, decoration or harmful |
+| Blue | An item |
+| Yellow | A crumb |
+| Green | A hotzone |
+
+Compare it with your map. Look for a door that is missing, a door that you did not want (a hole in a
+wall), and large things that are cut into many small squares, which take more memory.
+
+## What MAPGEN writes
+
+| File, in `--game-data-dir` | What is in it |
+|---|---|
+| `btiles/auto_<name>.gdata` | One BTile. Only those that the map uses |
+| `map/<screen>.gdata` | One screen |
+| `flow/<screen>.gdata` | The rules of the doors of that screen |
+| `check/<map>-check-map.png` | The check map |
+
+A screen looks like this (some lines are left out):
+
+```
+BEGIN_SCREEN
+	NAME	Corridor
+	DATASET	0
+	HERO	STARTUP_XPOS=28 STARTUP_YPOS=28
+	TITLE	"The Corridor"
+	OBSTACLE	NAME=GeneratedBTile_39	BTILE=test_tiles_r0_wall_4x2	ROW=8 COL=1 ACTIVE=1 CAN_CHANGE_STATE=0
+	CRUMB	NAME=GeneratedBTile_45	TYPE=RedPill ROW=10 COL=17
+	HOTZONE	NAME=GeneratedHotzone_0	X=8 Y=24 PIX_WIDTH=8 PIX_HEIGHT=32
+END_SCREEN
+```
+
+And the rule of a door:
+
+```
+BEGIN_RULE
+	SCREEN	StartScreen
+	WHEN	GAME_LOOP
+	CHECK	HERO_OVER_HOTZONE GeneratedHotzone_0
+	DO	WARP_TO_SCREEN DEST_SCREEN=Corridor DEST_HERO_X=16
+END_RULE
+```
+
+- BTiles are named after the file and the line of the `.tiledef`: `test_tiles_r0_bed` is `bed` of
+  `test-tiles.png`. A mirrored or rotated one has another code in the middle, for example `r0mv` or
+  `r1`. One cell alone is named after its position: `test_tiles_r0_cell_r004c005`.
+- `GAME_CONFIG` must have a `CRUMB_TYPE` for each type of crumb. If one is missing, MAPGEN tells
+  you the line that you have to add:
+
+```
+	CRUMB_TYPE	NAME=RedPill BTILE=test_tiles_r0_redpill
+```
+
+- An item takes the name of its BTile, and all the items of a game must have different names. So
+  the same item can be only once on the whole map.
+
+## Adding things by hand
+
+Enemies, backgrounds and most of the rules are not on the map. **Don't write them in the generated
+files: MAPGEN writes those again each time.** Put them in files of yours:
+
+**Things on a screen**, in a patch. `PATCH_SCREEN` adds lines to a screen that is already defined.
+For example, in `game_data/patches/map/StartScreen.gdata`:
+
+```
+PATCH_SCREEN NAME=StartScreen
+	ENEMY	NAME=Ghost1	SPRITE=Ghost COLOR=INK_MAGENTA \
+		MOVEMENT=LINEAR XMIN=24 YMIN=88 XMAX=160 YMAX=88 INITX=60 INITY=88 DX=1 DY=0 \
+		SPEED_DELAY=1 ANIMATION_DELAY=10 BOUNCE=1
+	BACKGROUND	BTILE=Floor ROW=3 COL=3 WIDTH=18 HEIGHT=12 PROBABILITY=40
+END_SCREEN
+```
+
+A patch can have any line of a screen: `ENEMY`, `BACKGROUND`, `HOTZONE`, `OBSTACLE`... More in
+[The GDATA files](03-GDATA-FILES.md). The position of the hero cannot be added in this way: it must
+be in the `.mapdef`.
+
+**Rules**, in any file of `game_data/flow/` that does not have the name of a screen, for example
+`game_data/flow/MyRules.gdata`.
+
+**BTiles and whole screens** of yours, in files with other names in `game_data/btiles/` and
+`game_data/map/`. The game can have both kinds of screens.
+
+MAPGEN never deletes a file. If you change the name of a screen or take it out of the map, delete its
+old files in `map/` and `flow/` yourself, or the old screen will still be in the game. The same goes
+for the files `btiles/auto_*` that are no longer used, though these do no harm.
+
+## Running it from the Makefile
+
+If your game was made with `make new-game`, write a file `Makefile.custom` in its directory. The
+`Makefile` of the game reads it:
+
+```
+# writes the screens from the map image
+map:
+	$(RAGE1DIR)/tools/mapgen.pl --screen-cols 24 --screen-rows 16 \
+		--game-area-top 1 --game-area-left 1 \
+		--hero-sprite-width 16 --hero-sprite-height 16 \
+		--auto-hotzones --generate-check-map \
+		--game-data-dir game_data \
+		game_data/png/test-tiles.png game_data/png/map.png
+.PHONY: map
+```
+
+Then `make map` writes the screens and `make build` builds the game. The lines under `map:` must
+begin with a tab. If you want each `make build` to run MAPGEN first, add this line:
+
+```
+build: map
+```
+
+## To save memory
+
+Each BTile that is placed on a screen takes memory, and a map drawn by hand has many pieces of one
+cell. Two options help:
+
+- `--coalesce-tiny-btiles` takes the obstacles of one cell that are left, and joins those that form
+  a rectangle of 6 cells or more into a new BTile, called `synth_<map>_<number>`. In
+  `games/mapgen`, the screens go from between 62 and 119 BTiles each to between 22 and 40. This is
+  the one to try first.
+- `--auto-tileset-btiles` also looks for any part of 6 cells or more of each BTile of the `.tiledef`.
+  It finds large pieces that you did not list, but MAPGEN is slower.
+
+The game looks the same with them. `--generate-btile-report` shows what each screen uses. And you can
+always add larger BTiles to the `.tiledef`: a wall of 4x2 instead of 1x1.
+
+## To go faster with large tilesets
+
+Before it looks at the map, MAPGEN prepares all the BTiles, in all their positions. If this takes
+long, keep the result in a file:
+
+```
+rage1/tools/mapgen.pl --use-tileset-cache --update-tileset-cache (the other options and files)
+```
+
+The first time, the file does not exist: you see a warning, MAPGEN does all the work, and writes it.
+The next times it reads it. **It does not notice that you changed a tileset or a `.tiledef`: delete
+the file when you do.**
+
+## BTILEGEN: only the BTiles
+
+If you want to place your BTiles by hand, but not to write their definitions, there is a smaller tool,
+`btilegen.pl`. It reads the same tilesets and `.tiledef` files, and prints a BTile for each line:
+
+```
+rage1/tools/btilegen.pl game_data/png/test-tiles.png > game_data/btiles/tiles.gdata
+```
+
+This is the result for the line `bed 4 0 5 3 obstacle`:
+
+```
+BEGIN_BTILE
+	NAME	bed
+	ROWS	3
+	COLS	5
+	PNG_DATA	FILE=game_data/png/test-tiles.png XPOS=0 YPOS=32 WIDTH=40 HEIGHT=24
+END_BTILE
+```
+
+- You can give it several PNG files. Each one needs its `.tiledef`.
+- Run it from the directory of the game too, for the same reason.
+- It ignores the types: you decide what each BTile is when you place it.
+- You don't need it for MAPGEN, which writes its own BTiles.
+
+## Common mistakes
+
+| What you see | Cause | What to do |
+|---|---|---|
+| The list of options (`Usage: ...`) | A required option is missing or misspelt, or there are fewer than two images | Check the options |
+| `--screen-cols must be in 1-32 range` (or another option) | A value out of its range | Correct it |
+| `** Error: all PNG files except the main map must have associated .tiledef files`, and a list | A tileset without `.tiledef`, or with another name | Give it one with the same name, in the same directory |
+| `Use of uninitialized value ...`, and then `not found: No such file or directory` | You gave no map: all the images have a `.tiledef` | Add the map. It must not have a `.tiledef` |
+| `** Error: dimensions of PNG map file ... are not a multiple of 8` | The size of the map is wrong | Make it an exact number of cells |
+| `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (or rows) | `--screen-cols` or `--screen-rows` is wrong, or the map is | Correct the one that is wrong |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour, or is smaller than 4x4 pixels | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
+| `** Error: Hotzone (..)-(..) covers more than 2 screens` | A rectangle on a corner of four screens | Draw one for each border |
+| `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | A line of the `.mapdef` has a wrong position | Correct it. They are screens, not cells, and start at 0 |
+| `...tiledef:1: height must be an integer value`, `'wall' is not a valid BTILE type`, `BTILE name 'a' is duplicated (previous: line 1)`, `metadata syntax error, both key and value are needed` | A wrong line in the `.tiledef` | Correct it |
+| `TILEDEF: Definition '...' is not compatible with PNG file ...` | The BTile is partly outside the image | Check the row, the column and the size. The width goes before the height |
+| `ATTENTION!  Some CRUMB_TYPE configuration is missing` | The configuration has no such crumb | Copy the line that it shows into `GAME_CONFIG` |
+| `Could not open .../game_config/Game.gdata, will not check CRUMB_TYPE definitions!` | A warning: your configuration has another name, or `--game-data-dir` is not the one of the game | Check the crumbs yourself |
+
+When you build the game:
+
+| What you see | Cause | What to do |
+|---|---|---|
+| `build/games/mygame/game_data/png/test-tiles.png not found` | You ran MAPGEN from another directory | Run it from the directory of the game |
+| `Screen 'Stairs' has no Hero` | The screen has no `hero.startup_xpos` and `hero.startup_ypos` | Add them in the `.mapdef` |
+| `duplicate ITEM name` | The same item is twice on the map | Leave one. For things that repeat, use a crumb |
+| A screen that you renamed is still in the game | MAPGEN does not delete the old files | Delete them |
+| The changes that you made on a screen are gone | You wrote them in a generated file | Use a `PATCH_SCREEN` |
+| The hero appears in a wall when he changes screen | There is a wall just beyond the door, where he appears | Leave free the size of the hero next to each hotzone |
+| All is some cells away from its place | `--game-area-top` or `--game-area-left` is not that of `GAME_AREA` | Correct it, and run MAPGEN again |
+| A tileset has changed and the map has not | An old file of `--use-tileset-cache` | Delete it |
+
+## See also
+
+- `games/mapgen`: the map of this chapter. From the directory of RAGE1, `make build-mapgen` runs
+  BTILEGEN and MAPGEN, and builds it
+- `games/tutorial`: the images of its house, and the page
+  [Generating the map](../tutorial/TUT070-MAP.md) of the tutorial, which does it by hand and with
+  MAPGEN
+- [BTiles](05-BTILES.md), [Screens](07-SCREENS.md), [Rules](11-RULES.md)
+- Design documents: [MAPGEN](../design/MAPGEN.md), [MAPGEN design](../design/MAPGEN-DESIGN.md),
+  [BTILEGEN](../design/BTILEGEN.md)
