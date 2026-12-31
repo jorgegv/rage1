@@ -366,6 +366,7 @@ foreach my $c ( [ 255, 5, 11 ], [ 256, 4, 14 ] ) {
 {
     my @screens = ( [ 'Main', 0, 'DECORATION NAME=D1 BTILE=Dot ROW=12 COL=12' ] );
     my ( $off, $on ) = map { run_game( '-none', $_, screens => \@screens, rules => '' ) } 0, 1;
+    unlink( "$_->{gen}/screen_store" ) foreach $off, $on;	# the SCREEN_STORE of the game, if it has one: they differ in that
     is( gen_diff( $off->{gen}, $on->{gen} ), undef, '-none: no plain obstacles: the output without it' );
 }
 
@@ -373,6 +374,7 @@ foreach my $c ( [ 255, 5, 11 ], [ 256, 4, 14 ] ) {
 foreach my $platform ( qw( cpc6128 cpc464 zx48 zx128 ) ) {
     my %o = ( platform => $platform, config => "PLATFORM	$platform", rules => '' );
     my ( $off, $on ) = map { run_game( "-default ($platform)", 0, %o, store => $_ ) } [], [ 'BTILE' ];
+    unlink( "$_->{gen}/screen_store" ) foreach $off, $on;	# the SCREEN_STORE of the game, if it has one: they differ in that
     is( gen_diff( $off->{gen}, $on->{gen} ), undef, "-default ($platform): BTILE is the output without it" );
 }
 {

@@ -326,6 +326,7 @@ It depends on the video mode of the game, `CPC_MODE`:
 
 - The colours must be CPC colours (components `00`, `80` or `FF`) and be in the palette of the game,
   as in [BTiles](05-BTILES.md).
+- Transparent pixels of the PNG count as black, not as transparent. Paint them with the `MASKCOLOR`.
 - In modes `1_IMASK` and `0_IMASK`, pen 0 (the first colour of the palette) is always transparent
   in a sprite. If your drawing uses it, you get a warning, and see the background through it.
 - In modes `1` and `1_IMASK`, a sprite without `CPC_PNG_DATA` cannot have a pixel in both `PIXELS`

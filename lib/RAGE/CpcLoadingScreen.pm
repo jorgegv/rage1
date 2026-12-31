@@ -21,7 +21,8 @@ package RAGE::CpcLoadingScreen;
 ## given) or 2, LOADING_SCREEN CPC_MODE=..., whatever the game's own mode.
 ## The PNG is a screen in that mode: 160x200 pixels and at most 16 colours
 ## in mode 0, 320x200 and 4 in mode 1, 640x200 and 2 in mode 2, each read
-## as the nearest CPC firmware colour (levels 0x00, 0x80, 0xFF).  Pens are
+## as the nearest CPC firmware colour (levels 0x00, 0x80, 0xFF), and a
+## transparent pixel as black.  Pens are
 ## given by use: pen 0 is the colour most pixels have (the border too),
 ## then the others; a tie goes to the lower firmware colour.
 ##
@@ -45,7 +46,7 @@ use utf8;
 # own, and loading it from this package would take its subs away from
 # datagen's (main)
 use GD;
-use RAGE::Datagen::CpcColours qw( fw_of_rgb );
+use RAGE::Datagen::CpcColours qw( fw_of_rgb png_pixel_rgb );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( cpc_loading_screen write_cpc_loading_screen );
@@ -79,7 +80,7 @@ sub cpc_loading_screen {
     my ( @fw, %count );
     foreach my $y ( 0 .. 199 ) {
         foreach my $x ( 0 .. $width - 1 ) {
-            my $c = fw_of_rgb( sprintf( '%02x%02x%02x', $png->rgb( $png->getPixel( $x, $y ) ) ) );
+            my $c = fw_of_rgb( png_pixel_rgb( $png, $x, $y ) );
             $fw[ $y ][ $x ] = $c;
             $count{ $c }++;
         }

@@ -416,7 +416,8 @@ Depende del modo de vídeo del juego, `CPC_MODE`:
 | (un juego de ZX) | no se usa | necesario |
 
 - Dibuja con los colores del CPC: cada uno de los tres componentes (rojo, verde, azul) es `00`, `80` o
-  `FF`. Cualquier otro color se toma como el más cercano, con un aviso.
+  `FF`. Cualquier otro color se toma como el más cercano, con un aviso. Un píxel transparente cuenta
+  como negro.
 - Cada color tiene que estar en la paleta del juego, `CPC_PALETTE`. Si no está, el build se para:
   datagen nunca pone un color parecido en su lugar.
 - Sin `CPC_PALETTE`, datagen elige la paleta: los colores de `DEFAULT_BG_ATTR`, y los 2 más usados

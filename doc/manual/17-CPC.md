@@ -607,7 +607,7 @@ How to do it:
    of its `ROWS`, times its `FRAMES` (one frame below the other). In mode 0 too: a cell has 8x8
    pixels, but they are wide.
 4. **In a sprite, paint what is transparent** in a colour that is not in the sprite, and say it in
-   `MASKCOLOR`.
+   `MASKCOLOR`. The transparent pixels of the PNG itself count as black, also in a BTile.
 
 You can write several lines in one BTile or sprite: their pieces go one below the other. The
 arguments, one by one, are in [BTiles](05-BTILES.md) and [Sprites](06-SPRITES.md).
@@ -684,7 +684,7 @@ own size, not with that of the ZX:
 
 - This `CPC_MODE` is only for the loading screen. It can be different from that of the game.
 - The image can have any of the 27 colours: it does not use the palette of the game. The colour with
-  most pixels is also that of the border.
+  most pixels is also that of the border. A transparent pixel counts as black.
 - `WAIT_ANY_KEY=1` waits for a key, or for a joystick, when all is loaded.
 - `SCR=` is a file of a ZX screen. A CPC build ignores that line, with a warning, also its
   `WAIT_ANY_KEY`, and the game has no loading screen.
