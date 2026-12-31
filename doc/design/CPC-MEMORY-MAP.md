@@ -498,9 +498,10 @@ enabled).
 
 `tools/banktool.pl -p cpc-banked` lays them out (codeset N at the start of
 bank `codeset_valid_banks[N]`); each populated bank is the disc file
-`GAME.B<n>`. Datasets are stored ZX0-compressed and decompressed into DSBUF
-by `dataset_activate()`; codesets are paged in and called in place at
-`0x4000`.
+`GAME.B<n>`. The datasets fill banks 5, 6 and 7, and those that do not fit
+there go in bank 4, after the engine's banked code (#542). Datasets are
+stored ZX0-compressed and decompressed into DSBUF by `dataset_activate()`;
+codesets are paged in and called in place at `0x4000`.
 
 ### BTile cells shared by the datasets (#516)
 
@@ -596,9 +597,10 @@ BANK 5
   (`JSP_CPC_DATA_START`) up to the window. A game with the block of shared
   BTile cells (above) has it as `sharedcells`, and the buffer after it.
 - Each bank of `banking.cpc-banked` (4-7) lists what banktool put in it: the
-  banked code in bank 4, the codesets and the datasets (their size in the
-  bank, compressed, and uncompressed); `USED` is the size of its bank file,
-  `bank_<n>.bin` (`GAME.B<n>` on the disc), and a bank without one is empty.
+  banked code in bank 4, the codesets and the datasets (any bank can have
+  them; their size in the bank, compressed, and uncompressed); `USED` is the
+  size of its bank file, `bank_<n>.bin` (`GAME.B<n>` on the disc), and a
+  bank without one is empty.
 
 The figures agree with those the build prints: the section check's
 `OK: program ...` line (program end and bytes free), its `low memory:` line

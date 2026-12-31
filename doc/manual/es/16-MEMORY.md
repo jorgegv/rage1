@@ -50,7 +50,7 @@ tuyo. `N`, `X`, `Y` y `$....` representan los números.
 | `...: there are no datasets, as no screen has a DATASET` | Escribe `DATASET <n>` en las pantallas |
 | `the cell maps (N bytes of cells and N of their table) do not fit in what is left of the banks (N bytes): N bytes too many` | Repite más celdas en tus gráficos, o prueba `SCREEN_STORE BTILE` |
 | `codeset_N.bin size is greater than 16384 bytes`, `codeset_N.bin > 16384b`, o `codeset codeset_N.bin is too big (N)` | Un [codeset](#codesets) es un banco como máximo. Saca algo de él, o usa otro codeset (CPC 6128) |
-| `banked_code.bin size is greater than 16384 bytes` (ZX 128) | El banco del código de RAGE1 está lleno, y lo que tú pones ahí es la música. Ver las canciones comprimidas en [Sonido y música](13-SOUND.md) |
+| `banked_code.bin size is greater than 16384 bytes` | El banco del código de RAGE1 está lleno, y lo que tú pones ahí es la música. Ver las canciones comprimidas en [Sonido y música](13-SOUND.md) |
 
 **El programa es demasiado grande**
 
@@ -181,8 +181,9 @@ Desde ahí hasta las tablas solo hay sitio para variables.
 0x30B3  +--------------------------------------+  this address depends on CPC_MODE
         | tables of the sprite library         |   3,917 bytes in modes 1 and 1_MONO
 0x4000  +--------------------------------------+        banks seen here:
-        | the picture, and also the window     |  <---  4: RAGE1's code and music
-        | of the banks                         |        5, 6, 7: datasets and codesets
+        | the picture, and also the window     |  <---  5, 6, 7: datasets and codesets
+        | of the banks                         |        4: RAGE1's code and music,
+        |                                      |           then datasets
 0x8000  +--------------------------------------+
         | THE PROGRAM: code, home graphics,    |  32,768 bytes
         | rules of the game, variables         |
@@ -339,7 +340,7 @@ Un dataset tiene dos tamaños, y cada uno tiene su límite:
 | Límite | ZX 128 | CPC 6128 |
 |---|---|---|
 | cada dataset, **descomprimido**, tiene que caber en el buffer | 9.472 bytes con JSP; menos con SP1 (`databuf` en `make mem`) | de 8.038 a 14.285 bytes, según `CPC_MODE` |
-| todos ellos, **comprimidos**, tienen que caber en los bancos | los bancos 1, 3, 7 y lo que queda libre en el 6 y el 4: unos 69.000 bytes como máximo | los bancos 5, 6 y 7, menos los codesets: 49.152 bytes como máximo |
+| todos ellos, **comprimidos**, tienen que caber en los bancos | los bancos 1, 3, 7 y lo que queda libre en el 6 y el 4: unos 69.000 bytes como máximo | los bancos 5, 6 y 7, menos los codesets, y lo que queda libre en el 4: unos 60.000 bytes como máximo, sin música |
 
 Un BTile se guarda una sola vez en un dataset, aunque lo usen 10 de sus pantallas. Pero si lo usan
 dos datasets, se guarda en los dos. De aquí salen todos los consejos:

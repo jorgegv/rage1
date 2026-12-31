@@ -18,6 +18,7 @@
 ##     when laying out datasets (first entry tried first). For ZX 128
 ##     the contended banks come first so non-contended banks remain
 ##     available for code that benefits from no-wait-state access.
+##     On cpc-banked, banktool.pl fills the engine-code bank the last one.
 ##   codeset_valid_banks
 ##     Memory banks for CODESETs: codeset N is stored at the start of the
 ##     Nth bank of the list, so the list also limits the number of

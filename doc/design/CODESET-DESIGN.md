@@ -133,7 +133,8 @@ with other addresses:
 - CODESET N is at the start of bank `codeset_valid_banks[N]` of
   `banking.cpc-banked` in `etc/rage1-config.yml`: banks 5, 6 and 7, so up
   to three CODESETs.  Bank 4 holds the engine's banked code.  banktool may
-  put datasets after a CODESET in its bank.
+  put datasets after a CODESET in its bank, and after the banked code in
+  bank 4.
 
 - The bank window is `0x4000-0x7FFF` (`codeset_assets_base`), not
   `0xC000`: a CODESET is linked at `0x4000` and its `codeset_assets_s` is
