@@ -906,16 +906,35 @@ END_GAME_CONFIG
   check them yourself. A game that draws its text with its own code or
   BTiles loses nothing. A ZX build checks the value but ignores it.
 
-* `ENEMY_FRAME_ON_MOVE`: (optional, #524) `0` (the default) or `1`. An enemy is
-  drawn again when its animation shows a new frame and also when it moves.
-  With `1` the new frame of an enemy that moves (`DX` or `DY` not 0) waits
-  for its next move, so both are drawn at once. The game loop is faster, and
-  a frame shows up to `SPEED_DELAY` - 1 loops late. Use it only if no enemy
-  has a `SPEED_DELAY` longer than its `ANIMATION_DELAY`: of the frames that
-  change between two moves, only the last one is seen. If an enemy turns and
-  changes its sequence (`CHANGE_SEQUENCE_HORIZ`, `CHANGE_SEQUENCE_VERT`) in
-  the move that would show a waiting frame, that frame is never seen: the new
-  sequence starts instead. Enemies that stand still are not affected.
+* `ENEMY_FRAME_ON_MOVE`: (optional, #524) `0` (the default) or `1`. With `1`, an
+  enemy that moves shows its new animation frame at its next move, and not
+  before. The enemies are drawn fewer times, so the game loop is faster. It is
+  for every platform.
+
+  An enemy has two independent delays: `ANIMATION_DELAY`, when its frame
+  changes, and `SPEED_DELAY`, when it moves. With `0`, each of the two draws
+  the enemy again. If they come in different game loops, the enemy is drawn
+  twice: with the new frame in the old place, and then in the new place. With
+  `1`, the new frame waits and is drawn with the next move. For example, with
+  `SPEED_DELAY=3`:
+
+  | Game loop | With `0` | With `1` |
+  |---|---|---|
+  | 1: the frame changes | drawn | not drawn, the new frame waits |
+  | 2: nothing changes | not drawn | not drawn |
+  | 3: the enemy moves | drawn | drawn, in the new place with the new frame |
+
+  - A frame shows up to `SPEED_DELAY` - 1 loops late. The frames change at the
+    same time as with `0`: only the drawing waits.
+  - Use it only if no enemy has a `SPEED_DELAY` longer than its
+    `ANIMATION_DELAY`. If not, several frames can change between two moves, and
+    only the last one is seen.
+  - An enemy with `SPEED_DELAY=1` moves in every loop, so it gains nothing.
+  - If an enemy turns and changes its sequence (`CHANGE_SEQUENCE_HORIZ`,
+    `CHANGE_SEQUENCE_VERT`) in the move that would show a waiting frame, that
+    frame is never seen: the new sequence starts instead.
+  - Enemies that stand still (`DX=0 DY=0`) are not affected: each new frame is
+    drawn at once.
 
 * `SCREEN_STORE`: (optional, #530) how the scenery of the screens is stored.
   `BTILE` (the default): the BTILEs, and the list of the ones of each screen.
