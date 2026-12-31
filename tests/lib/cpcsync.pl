@@ -28,14 +28,19 @@
 # translated with the gate array's RAM configuration at SNA offset 0x41
 # (the 6128's configurations 0-7; no expansion RAM).
 #
-# Fails (a message on stderr, exit status not 0) if a symbol is missing, the snapshot
-# is not one, a ROM is enabled or the clock has not run (the game does not
-# own the machine yet, or has not set up its interrupts: its load has not
-# ended) or the snapshot was taken inside the ISR's 50 Hz body (isr_busy
-# set: the body would move the clock on after it is set) or inside the ISR
-# itself (PC from _rage1_cpc_isr to the first symbol after
-# _rage1_cpc_isr_exit: between the read and the write-back of the counter,
-# or before isr_busy is set, the ISR would undo the zeroing).
+# A snapshot taken inside the ISR (#526) gives the same clock: zero once the
+# ISR has ended.
+# - In its short part, with at most AF on the stack (the count to six, up to
+#   the 50 Hz body, and the exit), the ISR is ended in the snapshot: AF and PC
+#   are taken from the stack, and the interrupts are on.
+# - In its 50 Hz body (isr_busy set) the counter is zero already.  If
+#   do_timer_tick() has not ended yet, it is run from its start with the clock
+#   one tick before zero (it has no arguments and nothing on the stack).
+#
+# Fails (a message on stderr, exit status not 0) if a symbol is missing, the
+# snapshot is not one, the code of the ISR or of its body is not as described
+# here, a ROM is enabled or the clock has not run (the game does not own the
+# machine yet, or has not set up its interrupts: its load has not ended).
 
 use strict;
 use warnings;
@@ -55,12 +60,13 @@ while ( <$mf> ) {
     $sym{ $f[0] } = hex( substr( $f[2], 1 ) ) if @f > 4 and $f[1] eq '=' and $f[2] =~ /^\$[0-9A-Fa-f]{1,4}$/ and $f[4] eq 'addr,';
 }
 close( $mf );
-for ( qw( _current_time _cpc_isr_div_counter _isr_busy _rage1_cpc_isr _rage1_cpc_isr_exit ) ) {
+for ( qw( _current_time _cpc_isr_div_counter _isr_busy _rage1_cpc_isr _rage1_cpc_isr_exit _rage1_50hz_tick _do_timer_tick ) ) {
     defined( $sym{ $_ } ) or die "cpcsync.pl: $map: no symbol $_\n";
 }
-# the ISR's end: the first symbol after its exit path
-my ( $isr_end ) = sort { $a <=> $b } grep { $_ > $sym{ _rage1_cpc_isr_exit } } values( %sym );
-defined( $isr_end ) or die "cpcsync.pl: $map: no symbol after _rage1_cpc_isr_exit\n";
+# the end of do_timer_tick(): the next C function (_name).  The map also has
+# the labels inside a function (l_name_00133)
+my ( $timer_end ) = sort { $a <=> $b } grep { $_ > $sym{ _do_timer_tick } } map { $sym{ $_ } } grep { /^_/ } keys( %sym );
+defined( $timer_end ) or die "cpcsync.pl: $map: no function after _do_timer_tick\n";
 
 open( my $fh, '<:raw', $in ) or die "cpcsync.pl: $in: $!\n";
 my $d = do { local $/; <$fh> };
@@ -81,14 +87,55 @@ sub offset {
     return $off;
 }
 
-my $pc = unpack( 'v', substr( $d, 0x23, 2 ) );
-( $pc < $sym{ _rage1_cpc_isr } or $pc >= $isr_end )
-    or die sprintf( "cpcsync.pl: %s: taken inside the ISR (PC 0x%04X, _rage1_cpc_isr 0x%04X-0x%04X)\n", $in, $pc, $sym{ _rage1_cpc_isr }, $isr_end - 1 );
-ord( substr( $d, offset( $sym{ _isr_busy } ), 1 ) ) == 0
-    or die "cpcsync.pl: $in: taken inside the ISR's 50 Hz body (isr_busy set)\n";
 join( '', map { substr( $d, offset( $sym{ _current_time } + $_ ), 1 ) } 4 .. 7 ) ne "\0" x 4
     or die "cpcsync.pl: $in: the clock has not run (current_time.ticks is 0): the game has not set up its interrupts yet\n";
-substr( $d, offset( $sym{ _current_time } + $_ ), 1 ) = "\0" for 0 .. 7;
+
+# $n bytes of the CPU's memory, and a word
+sub bytes { my ( $a, $n ) = @_; return join( '', map { substr( $d, offset( ( $a + $_ ) & 0xFFFF ), 1 ) } 0 .. $n - 1 ); }
+sub word { return unpack( 'v', bytes( shift, 2 ) ); }
+
+# the address of some code between two addresses
+sub find {
+    my ( $code, $from, $to, $what ) = @_;
+    my $i = index( bytes( $from, $to - $from ), $code );
+    $i >= 0 or die sprintf( "cpcsync.pl: %s: no %s from 0x%04X to 0x%04X: not the interrupt routine expected\n", $in, $what, $from, $to - 1 );
+    return $from + $i;
+}
+
+my ( $isr, $exit, $body, $timer ) = @sym{ qw( _rage1_cpc_isr _rage1_cpc_isr_exit _rage1_50hz_tick _do_timer_tick ) };
+bytes( $isr, 1 ) eq "\xF5" or die "cpcsync.pl: $in: no push af at _rage1_cpc_isr: not the interrupt routine expected\n";
+my $count_exit = find( "\xF1\xFB\xC9", $isr, $exit, 'pop af, ei, ret' );              # after the count to six
+my $save = find( "\xC5\xD5\xE5", $isr, $exit, 'push bc, de, hl' );                   # the 50 Hz body starts
+my $call = find( pack( 'Cv', 0xCD, $body ), $save, $exit, 'call _rage1_50hz_tick' );
+find( "\xF1\xFB\xC9", $exit, $exit + 3, 'pop af, ei, ret' );
+my $timer_call = find( pack( 'Cv', 0xCD, $timer ), $body, $body + 32, 'call _do_timer_tick' );
+
+my ( $sp, $pc ) = unpack( 'vv', substr( $d, 0x21, 4 ) );
+# the short part of the ISR: end it
+my $no_af = grep { $pc == $_ } 0x38, $isr, map { ( $_ + 1, $_ + 2 ) } $count_exit, $exit;
+if ( $no_af or ( $pc > $isr and $pc < $save ) or $pc == $exit ) {
+    if ( not $no_af ) {
+        substr( $d, 0x11, 2 ) = bytes( $sp, 2 );
+        $sp += 2;
+    }
+    $pc = word( $sp );
+    $sp += 2;
+    substr( $d, 0x1B, 2 ) = "\1\1";
+}
+# the 50 Hz body: is this tick still to be counted?
+my $clock = "\0" x 8;
+if ( ord( bytes( $sym{ _isr_busy }, 1 ) ) ) {
+    my $in_timer = ( $pc >= $timer and $pc < $timer_end );
+    if ( $in_timer ) {
+        word( $sp ) == $timer_call + 3 or die "cpcsync.pl: $in: do_timer_tick() has something on the stack: not the interrupt routine expected\n";
+        $pc = $timer;
+    }
+    if ( $in_timer or ( $pc >= $save and $pc <= $call ) or ( $pc >= $body and $pc <= $timer_call ) ) {
+        $clock = pack( 'C4V', 255, 59, 59, 49, 0xFFFFFFFF );
+    }
+}
+substr( $d, 0x21, 4 ) = pack( 'vv', $sp, $pc );
+substr( $d, offset( $sym{ _current_time } + $_ ), 1 ) = substr( $clock, $_, 1 ) for 0 .. 7;
 substr( $d, offset( $sym{ _cpc_isr_div_counter } ), 1 ) = "\0";
 
 open( $fh, '>:raw', $out ) or die "cpcsync.pl: $out: $!\n";

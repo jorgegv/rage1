@@ -1494,6 +1494,7 @@ tests found are D-43 … D-46.
 | T-png2cpcscr-01 | P2 | `tools/png2cpcscr.pl` (`lib/RAGE/CpcLoadingScreen.pm`, what datagen does for a CPC `LOADING_SCREEN PNG=...`, #381) writes a CPC mode 1 screen of 16384 bytes and the inks of its pens (`tests/tools/T-png2cpcscr-01.t`): `-render` an image of 4 CPC colours of unequal counts, pixels at the corners of the character rows and bytes, rendered back through the inks file from the screen address arithmetic (`(y % 8) * 0x800 + int(y / 8) * 80 + int(x / 4)`, pen bit 0 at bit `7 - x % 4`, bit 1 at `3 - x % 4`) equals the image, the 48-byte gaps are 0, pens by use; `-ties` equal counts in firmware colour order; `-fewer` unused pens get pen 0's colour; `-nearest` an off-level colour reads as the nearest CPC colour; `-colours` 5 colours fail, named; `-size` a 256x192 image fails. With a mode argument (`LOADING_SCREEN CPC_MODE=...`, #442), the inks file starting with `defc LS_MODE = <mode>`: `-render` also in mode 1 given, the same screen and inks; `-mode0` a 160x200 image of 16 colours renders back pixel for pixel through 16 inks (`int(x / 2)`, pen bits 0-3 at bits 7, 3, 5, 1 less `x % 2`), 17 colours or 320x200 fail; `-mode2` a 640x200 image of 2 colours through 2 inks (`int(x / 8)`, bit `7 - x % 8`), 3 colours or 320x200 fail; `-badmode` mode 3 fails |
 | T-tapdump-01 | P3 | parses a checked-in fixture TAP correctly (B-11 depends on it) |
 | T-dsk-01 | P1 | `tools/dsk-interleave.pl` (`tests/tools/T-dsk-01.t`): in a disc image written by the test, the sectors of every track are 1 6 2 7 3 8 4 9 5, two places later than in the track before it, each with its own header and data, the disc header as it was, and a second run changes nothing; in a disc made by `z88dk-appmake` as the build does (SKIP without it) the files, read by sector number through the directory, are the same bytes as before, one of them with two directory entries, and the directory has their entries and nothing else, though `z88dk-appmake` adds an empty one after a file of 16 blocks; another file, and an image cut at the end, are refused and left as they were; both CPC Makefiles run it after each command that makes a disc, and remove the disc if it fails |
+| T-cpcsync-01 | P2 | `tests/lib/cpcsync.pl`, tier C's `SYNC` (§7a), on snapshots taken inside the CPC interrupt routine (#526; `tests/tools/T-cpcsync-01.t`). The test runs an interrupt with a small Z80 interpreter, on the code of a `cpc6128` build (the ISR, `rage1_50hz_tick()`, `do_timer_tick()`; the periodic tasks only return), and gives `cpcsync.pl` a snapshot before each instruction; run on, each must return to the interrupted program with its registers, the interrupts on, and the clock, the divide-by-six counter and `isr_busy` at zero. `-count` an interrupt that only counts, `-tick` a 50 Hz one, `-tick-hour` one that moves the clock to the next hour, `-count-in-body` and `-tick-in-body` one at each instruction of the 50 Hz body of another. Refused: `-not-run` a clock at zero, `-other-isr` a routine with other code |
 
 ### 5.5 Coverage checker
 
@@ -3646,9 +3647,14 @@ For each:
    (`tests/lib/cap32.sh --sna`, whose first 50 frames are Caprice32's
    boot wait). `F` is after the load, before the game starts: the run
    fails if a ROM is still on or the clock has not run (the game has not
-   set up its interrupts), or if the snapshot is inside the ISR
-   (`_rage1_cpc_isr`, by its PC) or its 50 Hz body. `PSG_FRAMES` runs
-   from the same snapshot.
+   set up its interrupts). `PSG_FRAMES` runs from the same snapshot. A
+   snapshot can be inside the ISR, and then so are nearly all those of
+   that build, whatever `F` is: they are taken at nearly the same point of
+   the 50 Hz cycle, which the length of the load sets (#526).
+   `cpcsync.pl` then leaves the snapshot so that the clock is zero when the
+   ISR ends: it ends the ISR in the snapshot if only its count to six or
+   its exit was running, and sets the clock one tick back if its 50 Hz
+   body has not counted the tick yet.
 8. with `NOSPRITES=1` (#482), the screen state of `<ID>.scr` (and of
    `<ID>.text`) is taken without the sprites (`tests/lib/cpcscr.pl -b`):
    each cell of JSP's grid shows the tile its background tile table (BTT)
@@ -5081,6 +5087,7 @@ sections named in each heading.
 - [ ] T-png2cpcscr-01 CPC mode 1 loading screen layout and inks (#381)
 - [ ] T-tapdump-01 Fixture TAP parsing
 - [ ] T-dsk-01 Order of the sectors of a CPC disc, and no empty entries in its directory
+- [ ] T-cpcsync-01 Tier C's `SYNC` on a snapshot inside the interrupt routine (#526)
 
 #### Coverage and harness self-tests
 
