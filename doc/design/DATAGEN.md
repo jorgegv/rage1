@@ -47,7 +47,7 @@ entries of its block. This is a line of it:
   1`), `''` for one that takes nothing, and `'*'` for `SOUND` and `CPC_SOUND_MAP`, whose
   arguments are the names of events that the game chooses.
 - The kinds are described above the table: a range (`0..255`), a list of words (`MONO|FULL`), a
-  name of `%KINDS`, `attr` or `colours`, and `~255`, for what goes to the C source as it is: a
+  name of `%KINDS`, `attr` or `colours`, `events` (those of `WHEN GAME_EVENT`), and `~255`, for what goes to the C source as it is: a
   number, a constant or an expression, where only a plain number can be checked.
 
 **To add an argument** to a directive, add it to its line of the table: `parse_arguments()`
@@ -352,7 +352,7 @@ the actions and the events. This is how they work inside.
 
 * Each screen has a table of rules for each moment, `ENTER_SCREEN`, `EXIT_SCREEN` and
   `GAME_LOOP` (`flow_data.rule_tables` in `struct map_screen_s`). Only the tables of the
-  current screen are run, to save time. The rules of `__EVENTS__` are in a table of their
+  current screen are run, to save time. The rules with `WHEN GAME_EVENT` are in a table of their
   own, `game_events_rule_table`, in home memory (see [GAME-EVENTS.md](GAME-EVENTS.md)).
 
 * A rule is stored without its screen and its moment. Two rules with the same checks and
@@ -386,7 +386,7 @@ the actions and the events. This is how they work inside.
    the `ENTER_SCREEN` rules of the new screen.
 3. The enemies, the bullets and the hero move, and the collisions are checked. These set loop
    flags and game events.
-4. `check_game_event_rules()` runs the `__EVENTS__` rules, if there is any event.
+4. `check_game_event_rules()` runs the rules with `WHEN GAME_EVENT`, if there is any event.
 5. `USER_GAME_LOOP`, if the game has it.
 6. `check_loop_flags()` acts on the loop flags: it draws the hero and plays the sounds that
    were asked for.
@@ -399,7 +399,7 @@ sets the game flag `F_GAME_END`, and `WARP_TO_SCREEN` the loop flag `F_LOOP_WARP
 A `WARP_TO_SCREEN` only writes the destination and sets `F_LOOP_WARP_TO_SCREEN`, for
 `check_flow_rules()` to do it. From this come the special cases:
 
-* A warp asked by an `__EVENTS__` rule, or by an `ENTER_SCREEN` rule, is done in the next
+* A warp asked by a rule with `WHEN GAME_EVENT`, or by an `ENTER_SCREEN` rule, is done in the next
   turn. This is why step 1 keeps the flag.
 
 * A warp asked by an `EXIT_SCREEN` rule redirects the one in progress, because the rules run

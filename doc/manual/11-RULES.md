@@ -35,8 +35,8 @@ of rules.
 | Line | Needed? | What it is |
 |---|---|---|
 | `BEGIN_RULE` | yes | Starts the rule |
-| `SCREEN <name>` | yes | The screen where the rule works, or `__EVENTS__` (see [Events](#events)) |
-| `WHEN <moment>` | yes, except with `__EVENTS__` | `ENTER_SCREEN`, `EXIT_SCREEN` or `GAME_LOOP` |
+| `SCREEN <name>` | yes, except with `WHEN GAME_EVENT` | The screen where the rule works |
+| `WHEN <moment>` | yes | `ENTER_SCREEN`, `EXIT_SCREEN`, `GAME_LOOP` or `GAME_EVENT <event>` |
 | `CHECK <check>` | no, any number | A condition |
 | `DO <action>` | yes, one or more | Something to do |
 | `END_RULE` | yes | Ends the rule |
@@ -46,10 +46,12 @@ of rules.
   check that is false most of the time: the game runs faster.
 * A rule without any `CHECK` always does its actions.
 * The actions are done in the order that you write them.
-* There is no "or" and no "else". For "A or B", write two rules with the same actions. For "else",
+* There is no "or" and no "else". For "A or B", write two rules with the same actions (only the
+  events of a `WHEN GAME_EVENT` can be several). For "else",
   write another rule with the opposite check: most checks have one (`..._IS_SET` and `..._IS_RESET`,
   `ITEM_IS_OWNED` and `ITEM_IS_NOT_OWNED`).
-* A rule belongs to one screen. For something that must work in every screen, write the rule once
+* A rule belongs to one screen, except the rules for [events](#events), which work in all of them. For
+  something else that must work in every screen, write the rule once
   for each screen, or use a function of your own that runs in each loop (`USER_GAME_LOOP`, in [Your
   own code](12-GAME-FUNCTIONS.md)).
 
@@ -60,6 +62,7 @@ of rules.
 | `GAME_LOOP` | In each turn of the *game loop*, while the hero is in the screen |
 | `ENTER_SCREEN` | Once, when the hero comes into the screen. For the first screen, also when a game starts |
 | `EXIT_SCREEN` | Once, when the hero leaves the screen for another one |
+| `GAME_EVENT <event>` | When that event happens, in any screen: see [Events](#events) |
 
 The *game loop* is what the engine repeats all the time while you play: it moves everything, draws
 it, and starts again. It goes round at most 50 times in a second. If there is too much to do in one
@@ -88,7 +91,7 @@ This is what happens in each turn of the game loop:
    change
 2. the enemies move, then the shots, then the hero, who also picks up what he touches
 3. the engine looks at what has touched what
-4. the `__EVENTS__` rules, if there was any [event](#events)
+4. the `GAME_EVENT` rules, if there was any [event](#events)
 5. your `USER_GAME_LOOP` function, if you have one
 6. everything is drawn, and the effects that were asked for sound
 
@@ -202,7 +205,7 @@ means. Write it down in a comment, or you will use one twice:
 | `F_LOOP_REDRAW_HERO` | The hero has moved |
 
 They go off when each turn starts (`F_LOOP_WARP_TO_SCREEN`, when the change is done). So a
-`GAME_LOOP` rule only sees those that the rules before it have set; an `__EVENTS__` rule sees all of
+`GAME_LOOP` rule only sees those that the rules before it have set; a `GAME_EVENT` rule sees all of
 them. To know that an item was picked up, use the event `E_ITEM_WAS_GRABBED`.
 
 ### Numbers of your own: flow variables
@@ -244,7 +247,7 @@ a flag if the rule must work once.
 
 | Check | True when |
 |---|---|
-| `GAME_EVENT_HAPPENED <event>` | That event has happened in this turn. Only for `__EVENTS__` rules: see [Events](#events) |
+| `GAME_EVENT_HAPPENED <event>` | That event has happened in this turn. Only for `GAME_EVENT` rules: see [Events](#events) |
 | `CALL_CUSTOM_FUNCTION NAME=<function> [PARAM=<n>]` | A C function of yours says so |
 
 ```
@@ -429,13 +432,11 @@ changes at once, so you can make a room dark, or make a warning light blink.
 ## Events
 
 An *event* is something that has just happened to the hero. The rules for events do not belong to a
-screen: they work in all of them. Write `__EVENTS__` in place of the screen, and no `WHEN` (if you
-write one, it is ignored):
+screen: they work in all of them. So they have no `SCREEN`, and their `WHEN` says the event:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_BULLET_WAS_SHOT
+	WHEN	GAME_EVENT E_BULLET_WAS_SHOT
 	DO	PLAY_SOUND SOUND_BULLET_SHOT
 END_RULE
 ```
@@ -449,21 +450,37 @@ END_RULE
 | `E_HERO_WAS_HIT` | Something has hurt the hero, but he has not lost a life. Only if the hero has a `DAMAGE_MODE` |
 | `E_HERO_DIED` | The hero has lost a life |
 
-* The `__EVENTS__` rules run near the end of each turn of the loop, and only in the turns with some
+| How you write it | When the rule is looked at |
+|---|---|
+| `WHEN GAME_EVENT E_HERO_DIED` | With that event |
+| `WHEN GAME_EVENT E_ITEM_WAS_GRABBED E_CRUMB_WAS_GRABBED` | With any of them. Separate them with blanks, in one `WHEN` line |
+| `WHEN GAME_EVENT ANY` | With any event. The tutorial game uses it for a message at the first event after one minute |
+
+* A `GAME_EVENT` rule can have more conditions, in `CHECK` lines, as any other rule.
+* The `GAME_EVENT` rules run near the end of each turn of the loop, and only in the turns with some
   event.
-* An `__EVENTS__` rule without `GAME_EVENT_HAPPENED` runs with *any* event. The tutorial game uses
-  that for a message at the first event after one minute.
-* Several events can happen in the same turn: each rule looks at its own.
-* **Use `GAME_EVENT_HAPPENED` only in `__EVENTS__` rules.** The events are forgotten at the start of
-  each turn, before the rules of the screen run, so in a rule of a screen it would never be true, and
-  the build stops with an error. The numbers `0x40` and `0x80` are the exception: RAGE1 does not use
-  them, so they are free for an event that a function of yours sets with `SET_GAME_EVENT( 0x40 )` in
-  an earlier rule of the same turn.
-* An `__EVENTS__` rule can't have the checks and actions that need the name of a hotzone, a BTile
+* Several events can happen in the same turn: each rule looks at its own. For a rule that needs two
+  events in the same turn, write one in the `WHEN` and the other in a `CHECK`:
+
+  ```
+  BEGIN_RULE
+  	WHEN	GAME_EVENT E_ITEM_WAS_GRABBED
+  	CHECK	GAME_EVENT_HAPPENED E_HERO_DIED
+  	DO	INC_LIVES 1
+  END_RULE
+  ```
+
+* **Use the check `GAME_EVENT_HAPPENED` only in `GAME_EVENT` rules.** The events are forgotten at the
+  start of each turn, before the rules of the screen run, so in a rule of a screen it would never be
+  true, and the build stops with an error. The numbers `0x40` and `0x80` are the exception: RAGE1
+  does not use them, so they are free for an event that a function of yours sets with
+  `SET_GAME_EVENT( 0x40 )` in an earlier rule of the same turn. In a `WHEN` it is written
+  `WHEN GAME_EVENT 0x40`.
+* A `GAME_EVENT` rule can't have the checks and actions that need the name of a hotzone, a BTile
   or an enemy (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...): the build stops. Those names belong to one
   screen, and an event can happen in any of them. To do it, set a flag with the
   event, and look at the flag in a `GAME_LOOP` rule of the screen.
-* A `WARP_TO_SCREEN` of an `__EVENTS__` rule is done in the next turn.
+* A `WARP_TO_SCREEN` of a `GAME_EVENT` rule is done in the next turn.
 
 ## Recipes
 
@@ -522,8 +539,7 @@ he picks up the last one, write it as an event:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
-	CHECK	GAME_EVENT_HAPPENED E_ITEM_WAS_GRABBED
+	WHEN	GAME_EVENT E_ITEM_WAS_GRABBED
 	CHECK	GAME_FLAG_IS_SET F_GAME_GOT_ALL_ITEMS
 	DO	END_OF_GAME
 END_RULE
@@ -662,7 +678,7 @@ A message, once, after one minute:
 
 ```
 BEGIN_RULE
-	SCREEN	__EVENTS__
+	WHEN	GAME_EVENT ANY
 	CHECK	GAME_TIME_MORE_THAN 60
 	CHECK	USER_FLAG_IS_RESET 0x01
 	DO	SET_USER_FLAG 0x01
@@ -748,15 +764,17 @@ has. See [The GDATA files](03-GDATA-FILES.md).
 | What you see | Why | What to do |
 |---|---|---|
 | `Screen 'X' is not defined` | The `SCREEN` of the rule has no screen with that name | Check the name: capital letters count |
-| `Rule has no SCREEN` | The `SCREEN` line is missing | Add it, or use `__EVENTS__` |
+| `Rule has no SCREEN` | The `SCREEN` line is missing | Add it, or `WHEN GAME_EVENT` if the rule is for an event |
 | `Rule has no WHEN clause` | The `WHEN` line is missing | Add it |
-| `WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP` | A moment that does not exist | Use one of the three |
+| `WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP, GAME_EVENT <event>` | A moment that does not exist. An event needs `GAME_EVENT` before it | Use one of the four |
+| `RULE: <file>, line N: a rule with WHEN GAME_EVENT works in the whole game and can't have a SCREEN...` | The events don't belong to a screen | Take out the `SCREEN` line. If it is for that screen only, set a user flag, and look at it in a rule of the screen |
+| `RULE: <file>, line N: WHEN GAME_EVENT: the value must be one event, or several separated by blanks (...), or ANY alone...` | There is another sign between the events, such as `\|` or a comma, or `ANY` is not alone | Leave only blanks between them |
 | `At least one DO clause must be specified` | The rule does nothing | Add a `DO` |
 | `RULE: <file>, line N: unknown CHECK name 'X'` (or `unknown DO name`) | The name is not one of this chapter | Check it. A `DO` name after `CHECK`, or the other way round, gives this too |
-| `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | The rules of a screen don't see the events | Write `SCREEN __EVENTS__`. If it is for that screen only, set a user flag there, and look at it in the rule of the screen |
+| `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | The rules of a screen don't see the events | Write `WHEN GAME_EVENT E` and take out the `SCREEN`. If it is for that screen only, set a user flag there, and look at it in the rule of the screen |
 | `RULE: <file>, line N: CHECK HERO_OVER_HOTZONE: undefined hotzone 'X'` (the same for a BTile or an enemy) | The screen of the rule has nothing with that `NAME` | Use the `NAME` of its line in that screen |
 | `RULE: <file>, line N: DO ENABLE_BTILE: screen 'S' has 2 btiles with the name 'X', ...` | The rule would not know which one | Give them different names |
-| `RULE: <file>, line N: DO ENABLE_BTILE can't be in a rule of the events, ...` | A BTile, a hotzone or an enemy is of one screen | See [Events](#events) |
+| `RULE: <file>, line N: DO ENABLE_BTILE can't be in a rule with WHEN GAME_EVENT, ...` | A BTile, a hotzone or an enemy is of one screen | See [Events](#events) |
 | `RULE: <file>, line N: ... unknown event 'X': use ... or a number` (the same for a flag of the game, an item, a sound or a song) | The game doesn't have that name | Use one of those that the message gives |
 | `RULE: <file>, line N: DO WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | The screen does not exist | Check the name |
 | `RULE: <file>, line N: DO WARP_TO_SCREEN: DEST_HERO_X=300 is out of the screen, ...` (or `puts the hero out of the GAME_AREA`) | The hero would appear where he can't be | Correct the position |

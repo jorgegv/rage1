@@ -86,8 +86,7 @@ juego: `INITIAL=Bedroom` en la línea `SCREEN` de `GAME_CONFIG` hace que esta se
 	NAME		Bedroom
 ```
 
-Usa letras, dígitos y `_`. Dos pantallas no pueden tener el mismo nombre, y no se puede usar
-`__EVENTS__`, porque tiene un significado especial en las [reglas](11-RULES.md).
+Usa letras, dígitos y `_`. Dos pantallas no pueden tener el mismo nombre.
 
 ## DATASET
 

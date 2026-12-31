@@ -39,6 +39,8 @@ our @EXPORT_OK = qw( parse_arguments );
 #   attr	a ZX attribute: INK_<colour>, PAPER_<colour>, BRIGHT, FLASH and
 #		numbers, joined by '|' or in a C expression
 #   colours	the same, with FG_ and BG_ names too; the caller gets the ZX ones
+#   events	names of events (or numbers) separated by blanks, that the caller gets
+#		joined by '|', or ANY, that it gets as ''
 #   <n>..<m>	a number in that range, decimal or hexadecimal (0xNN, $NN); the
 #		caller gets it in decimal
 #   ~<m>	what goes to the C source as it is: a number up to <m>, a constant
@@ -139,6 +141,8 @@ our %ARGUMENTS = (
     'CHECK HERO_OVER_HOTZONE'	=> '=word',
     'CHECK GAME_EVENT_HAPPENED'	=> '=~255',
 
+    'WHEN GAME_EVENT'		=> '=events',
+
     ( map { ( "DO $_" => '' ) } qw( END_OF_GAME TRACKER_MUSIC_START TRACKER_MUSIC_STOP HERO_ENABLE_WEAPON HERO_DISABLE_WEAPON ) ),
     ( map { ( "DO ENABLE_$_" => '=word', "DO DISABLE_$_" => '=word' ) } qw( HOTZONE BTILE ENEMY ) ),
     'DO SET_USER_FLAG'		=> '=~255',
@@ -182,6 +186,13 @@ sub check_value {
         my ( $word ) = grep { $_ eq uc( $value ) } @words;
         return ( $word, ( defined( $word ) ? undef : ( @words > 1 ? 'one of ' : '' ) . join( ', ', @words ) ) );
     }
+    if ( $kind eq 'events' ) {
+        return ( '', undef ) if uc( $value ) eq 'ANY';
+        my @events = map { ( check_value( '~255', $_ ) )[0] // '' } split( ' ', $value );
+        return ( join( '|', @events ), undef )
+            if not grep { uc( $_ ) eq 'ANY' or !/^(?:[A-Z_]\w*|0x[0-9A-F]+|\d+)$/ai or /^0x?0*$/i } @events;
+        return ( undef, 'one event, or several separated by blanks (E_ITEM_WAS_GRABBED E_CRUMB_WAS_GRABBED), or ANY alone' );
+    }
     if ( $kind eq 'attr' or $kind eq 'colours' ) {
         my $attr = ( $kind eq 'attr' ? $value : resolve_color_tokens( $value ) );
         $attr =~ s/\$([0-9a-f]+)/0x$1/gi;
@@ -206,7 +217,7 @@ sub parse_arguments {
     my ( $directive, $text, $where ) = @_;
     my $spec = $ARGUMENTS{ $directive };
     my ( $block, $name ) = split( / /, $directive );
-    my $error = ( ( $block eq 'CHECK' or $block eq 'DO' ) ? "RULE: $where: $directive" : "$name: $where" );
+    my $error = ( ( grep { $block eq $_ } qw( CHECK DO WHEN ) ) ? "RULE: $where: $directive" : "$name: $where" );
 
     if ( $spec eq '' ) {
         die "$error: $name takes no value, and it has '$text'\n" if $text ne '';
@@ -215,7 +226,7 @@ sub parse_arguments {
     if ( $spec =~ /^=(.+)/ ) {
         my $kind = $1;
         die "$error: $name needs a value\n" if $text eq '';
-        die "$error: $name takes only one value, and it has '$text'\n" if $kind !~ /^(~|attr|colours)/ and $text =~ /\s/;
+        die "$error: $name takes only one value, and it has '$text'\n" if $kind !~ /^(~|attr|colours|events)/ and $text =~ /\s/;
         my ( $value, $must ) = check_value( $kind, $text );
         die "$error: the value must be $must" . ( $must =~ /\. / ? "; it is '$text'" : ", not '$text'" ) . "\n" if defined( $must );
         return $value;

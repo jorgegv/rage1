@@ -219,7 +219,7 @@ same:
    harm. If the player shoots, add a bullet.
 8. Look for collisions: hero with enemies, bullets with enemies.
 9. Run the rules for the *events* of this turn: an enemy was hit, the hero died, an item was
-   taken... These are the rules of the special screen `__EVENTS__`, which work in all the screens.
+   taken... These are the rules with `WHEN GAME_EVENT`, which work in all the screens.
 10. Call your `USER_GAME_LOOP` function, if there is one.
 11. Draw again what has changed, play the sound effects that are waiting, and animate the BTiles
     that have frames.

@@ -16,7 +16,7 @@
 #              BULLET with weapon item and autofire
 #   screen     SCREEN: TITLE, DEFINE + SCREEN_DATA, OBSTACLE/DECORATION/HARMFUL
 #              with state, ENEMY, ITEM, CRUMB, HOTZONE (cells and pixels), BACKGROUND
-#   flow       RULE: the three WHENs, __EVENTS__, rule deduplication, custom
+#   flow       RULE: the four WHENs, rule deduplication, custom
 #              check/action functions, flow vars, name resolution (hotzone, screen, btile)
 #   config     GAME_CONFIG: SPRITE_ENGINE JSP, areas, SOUND, COLOR MONO,
 #              CUSTOM_CHARSET, CUSTOM_STATE_DATA, LOADING_SCREEN, BINARY_DATA

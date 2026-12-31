@@ -83,8 +83,7 @@ The name of the screen. Rules, warps and the game configuration use it: `INITIAL
 	NAME		Bedroom
 ```
 
-Use letters, digits and `_`. Two screens can't have the same name, and `__EVENTS__` can't be used,
-because it has a special meaning in [rules](11-RULES.md).
+Use letters, digits and `_`. Two screens can't have the same name.
 
 ## DATASET
 

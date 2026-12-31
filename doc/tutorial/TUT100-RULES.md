@@ -184,8 +184,8 @@ write it in the next chapter.
 
 ## Other kinds of rules
 
-Besides the rules of a screen, there is one more kind: rules for the
-special screen `__EVENTS__`, which do not belong to any screen and are
+Besides the rules of a screen, there is one more kind: the rules with
+`WHEN GAME_EVENT`, which do not belong to any screen and are
 checked when something happens in the game (an enemy is killed, an item
 is picked up, the hero dies...).  We will use them in [chapter
 11](TUT110-FUNCTIONS.md), for a message that can come in any screen, and

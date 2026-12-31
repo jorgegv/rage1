@@ -239,7 +239,7 @@ void run_main_game_loop(void) {
 
       // reset all loop flags and game events for a clear iteration, but
       // keep a pending warp: it may have been asked after check_flow_rules()
-      // in the previous iteration (__EVENTS__ rules, ENTER_SCREEN rules after
+      // in the previous iteration (GAME_EVENT rules, ENTER_SCREEN rules after
       // a switch), and check_flow_rules() below consumes it
       game_state.loop_flags &= F_LOOP_WARP_TO_SCREEN;
       RESET_ALL_GAME_EVENTS();
