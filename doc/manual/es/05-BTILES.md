@@ -200,9 +200,8 @@ El PNG debería usar solo los 15 colores del ZX:
 
 `tools/ZX-Spectrum.gpl` es una paleta con estos colores para GIMP y otros editores de imágenes.
 Cualquier otro color se toma como el más cercano de la tabla (un blanco normal dibujado como
-`D7D7D7`, como hacen muchos programas, funciona). La transparencia se ignora: un píxel transparente
-cuenta con el color que tiene debajo de la transparencia, que muchas veces es el negro. Pinta el
-fondo de tus tiles.
+`D7D7D7`, como hacen muchos programas, funciona). Un píxel transparente cuenta como negro. Uno que
+solo es transparente en parte cuenta con su propio color, como si fuera sólido.
 
 ### Cómo se eligen la tinta y el papel
 

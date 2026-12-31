@@ -197,8 +197,8 @@ The PNG should use only the 15 colours of the ZX:
 
 `tools/ZX-Spectrum.gpl` is a palette with these colours for GIMP and other image editors. Any
 other colour is taken as the nearest one of the table (a normal white drawn as `D7D7D7`, as many
-programs do, works). Transparency is ignored: a transparent pixel counts with the colour that it
-has under the transparency, very often black. Paint the background of your tiles.
+programs do, works). A transparent pixel counts as black. One that is only partly transparent
+counts with its own colour, as if it were solid.
 
 ### How the ink and the paper are found
 
