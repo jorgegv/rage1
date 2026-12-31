@@ -68,7 +68,7 @@ de `game_data/map/Garden.gdata`:
 
 No hace falta nada más: recoger los objetos y mostrarlos en el inventario
 lo hace el motor (ver "Putting an item on a map screen" en
-[RECIPES.md](../../RECIPES.md)).
+[RECIPES.md](../../design/RECIPES.md)).
 
 ## La zona de inventario
 
@@ -86,7 +86,7 @@ La zona tiene 8 celdas de ancho y 2 de alto: suficiente para nuestros tres
 juguetes de 2x2 celdas, dibujados uno al lado del otro.  Las columnas entre
 las dos zonas quedan libres: las usaremos para mensajes en el [capítulo
 11](TUT110-FUNCTIONS.md).  Las zonas de la pantalla se describen en la
-sección "GAME_CONFIG data" de [DATAGEN.md](../../DATAGEN.md).
+sección "GAME_CONFIG data" de [DATAGEN.md](../../design/DATAGEN.md).
 
 ## Recoger los juguetes
 
@@ -120,7 +120,7 @@ Algunas cosas que conviene saber sobre los objetos:
 
 - Un objeto también puede ser el arma del héroe: con `WEAPON_ITEM` en la
   línea `BULLET` del héroe, el héroe no puede disparar hasta que recoge ese
-  objeto (ver la sección "HERO data" de [DATAGEN.md](../../DATAGEN.md)).
+  objeto (ver la sección "HERO data" de [DATAGEN.md](../../design/DATAGEN.md)).
   Marcos tiene su pistola de pompas desde el principio, así que nuestro
   juego no lo usa.
 

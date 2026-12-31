@@ -484,7 +484,7 @@ sub generate_configuration_values {
     # the block of BTile cells shared by the datasets, if any (#516): for the
     # Makefiles and tools/mem-summary-*.sh
     if ( $ctx->{shared_btile_cells_size} ) {
-        push @{ $ctx->{h_game_data_lines} }, "// BTile cells shared by the datasets (doc/SHARED-BTILE-CELLS.md)\n",
+        push @{ $ctx->{h_game_data_lines} }, "// BTile cells shared by the datasets (doc/design/SHARED-BTILE-CELLS.md)\n",
             sprintf( "#define BUILD_SHARED_BTILE_CELLS_BASE     0x%04X\n", $ctx->{shared_btile_cells_base} ),
             sprintf( "#define BUILD_SHARED_BTILE_CELLS_MAXSIZE  %d\n", $ctx->{shared_btile_cells_size} ),
             ( is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) ?

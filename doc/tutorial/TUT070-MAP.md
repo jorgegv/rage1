@@ -244,8 +244,8 @@ at `Y=128`, over the bottom wall (he is 24 pixels high).
 
 These are our first rules; there will be many more in the next chapters.
 The rules, their checks and their actions are in
-[DATAGEN.md](../DATAGEN.md), section "FLOWGEN", and the recipe for doors
-in [RECIPES.md](../RECIPES.md), section "Jumping from one screen to
+[DATAGEN.md](../design/DATAGEN.md), section "FLOWGEN", and the recipe for doors
+in [RECIPES.md](../design/RECIPES.md), section "Jumping from one screen to
 another".
 
 ## Exploring the house
@@ -287,7 +287,7 @@ mapgen writes ordinary `.gdata` files, like ours, so both ways make the
 same kind of game.  My advice: with 3 or 4 screens, define them by hand, as
 we did; with more, use mapgen.  Our game keeps its hand-made screens, but
 it has all the files needed to make the same house with mapgen, so let's
-try it.  mapgen's manual is [MAPGEN.md](../MAPGEN.md).
+try it.  mapgen's manual is [MAPGEN.md](../design/MAPGEN.md).
 
 ### The BTiles: TILEDEF files
 
@@ -297,7 +297,7 @@ same name and the extension `.tiledef`, in the same directory, which lists
 its BTiles, one per line.  These are ours, `game_data/png/house.tiledef`:
 
 ```
-# the BTiles of house.png, for mapgen (doc/MAPGEN.md):
+# the BTiles of house.png, for mapgen (doc/design/MAPGEN.md):
 # name, row, column, width and height (in cells, from 0), and type
 Wall	0 0 2 2 obstacle
 Tree	0 6 2 3 obstacle
@@ -306,7 +306,7 @@ Tree	0 6 2 3 obstacle
 and `game_data/png/tiles.tiledef`:
 
 ```
-# the BTiles of tiles.png, for mapgen (doc/MAPGEN.md):
+# the BTiles of tiles.png, for mapgen (doc/design/MAPGEN.md):
 # name, row, column, width and height (in cells, from 0), and type
 Table		0 12 4 3 obstacle
 ChairRight	0 16 2 2 obstacle
@@ -360,7 +360,7 @@ a MAPDEF file, with the name of the map and the extension `.mapdef`:
 `game_data/png/map.mapdef`:
 
 ```
-# the screens of map.png, for mapgen (doc/MAPGEN.md): row and column of the
+# the screens of map.png, for mapgen (doc/design/MAPGEN.md): row and column of the
 # screen in the map (from 0), and its settings (an _ in the title is a space)
 0 0 name=Bedroom title=MARCOS'S_BEDROOM hero.startup_xpos=120 hero.startup_ypos=88
 0 1 name=Hallway title=THE_HALLWAY hero.startup_xpos=56 hero.startup_ypos=88
@@ -558,7 +558,7 @@ by hand: what the map does not have goes in other files.
   ```
 
   The enemies and the items of the next chapters would go in patches too
-  (see [DATAGEN.md](../DATAGEN.md), section "Patching automatically
+  (see [DATAGEN.md](../design/DATAGEN.md), section "Patching automatically
   generated SCREEN definitions").
 
 I built a copy of our game in this way: the screens and the door rules

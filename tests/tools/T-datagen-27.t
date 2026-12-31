@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-27: SOUND events on the CPC, built-in AY effects and CPC_SOUND_MAP
-# (doc/DATAGEN.md; #358)
+# (doc/design/DATAGEN.md; #358)
 #
 #   -cpc-default  on a CPC 464 game each SOUND event is the built-in AY effect
 #                 of the kind of BEEPFX it names (BEEP for anything else):

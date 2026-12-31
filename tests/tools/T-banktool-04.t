@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-banktool-04: tools/banktool.pl -m, the cell maps in what
-# the datasets and codesets leave free in the banks (#530, doc/CELL-MAPS.md)
+# the datasets and codesets leave free in the banks (#530, doc/design/CELL-MAPS.md)
 #
 #   -pieces  the table (cells.tab.zx0) and the string of cells (cells.bin) are
 #            in the banks at the addresses of _cell_map_table and
@@ -135,7 +135,7 @@ foreach my $m ( [ 'without -m' ], [ '-m 0', '-m', 0 ] ) {
     is( slurp( "$dir/out/$_" ), slurp( "$plain->{tree}{dir}/out/$_" ), "-zero: $name: $_ without cell maps" ) foreach qw( dataset_info.asm bank_bins.cfg );
     $tree = make_bank_tree( banked_code => 100, datasets => { map { $_ => 16000 } 0 .. 3 } );
     like( run_tool( cwd => $tree->{'dir'}, cmd => \@cmd )->{'err'},
-        @opts ? qr/ more than what is free \(49152\)$/ : qr/ more than what is free \(49152\); try SCREEN_STORE CELLMAP \(doc\/SCREEN-STORE\.md\)$/, "-zero: $name: the message" );
+        @opts ? qr/ more than what is free \(49152\)$/ : qr/ more than what is free \(49152\); try SCREEN_STORE CELLMAP \(doc\/manual\/16-MEMORY\.md\)$/, "-zero: $name: the message" );
 }
 
 # the same on the ZX 128: other banks, at 0xC000

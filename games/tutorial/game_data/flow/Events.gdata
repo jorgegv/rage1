@@ -10,7 +10,7 @@ BEGIN_RULE
 END_RULE
 
 // sounds for the game events: the engine does not play the SOUND events of
-// Game.gdata by itself, these rules do (see doc/GAME-EVENTS.md)
+// Game.gdata by itself, these rules do (see doc/design/GAME-EVENTS.md)
 BEGIN_RULE
 	SCREEN	__EVENTS__
 	CHECK	GAME_EVENT_HAPPENED E_BULLET_WAS_SHOT

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-19: PLATFORM and GFX_BACKEND, and their aliases ZX_TARGET and
-# SPRITE_ENGINE (doc/DATAGEN.md; #330)
+# SPRITE_ENGINE (doc/design/DATAGEN.md; #330)
 #
 # PLATFORM zx48|zx128 is the GAME_CONFIG directive, ZX_TARGET 48|128 its
 # permanent alias; GFX_BACKEND SP1|JSP likewise, with SPRITE_ENGINE as alias.

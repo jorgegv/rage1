@@ -45,8 +45,8 @@ There are many checks (the hero's lives, the items he has, the enemies
 killed, flags, counters, the game time...) and many actions (change the
 lives, the inventory, the BTiles and the hotzones of the screen, play a
 sound, end the game...): see the "Rule design" section of
-[DATAGEN.md](../DATAGEN.md) for the full list, and
-[RECIPES.md](../RECIPES.md) for some common uses.
+[DATAGEN.md](../design/DATAGEN.md) for the full list, and
+[RECIPES.md](../design/RECIPES.md) for some common uses.
 
 ## The places of the toys
 
@@ -90,7 +90,7 @@ These are the lines for the ball:
 
 The truck and the shovel have the same three lines, with other names and
 positions.  All the arguments of `DECORATION`, `OBSTACLE` and `HOTZONE`
-are in the "SCREEN data" section of [DATAGEN.md](../DATAGEN.md).
+are in the "SCREEN data" section of [DATAGEN.md](../design/DATAGEN.md).
 
 ## Leaving a toy
 
@@ -190,8 +190,8 @@ checked when something happens in the game (an enemy is killed, an item
 is picked up, the hero dies...).  We will use them in [chapter
 11](TUT110-FUNCTIONS.md), for a message that can come in any screen, and
 in [chapter 12](TUT120-SOUND.md) to play the sounds of those events.  They
-are described in [GAME-EVENTS.md](../GAME-EVENTS.md).
+are described in [GAME-EVENTS.md](../design/GAME-EVENTS.md).
 
-Also, [RECIPES.md](../RECIPES.md) shows how to do some common things with
+Also, [RECIPES.md](../design/RECIPES.md) shows how to do some common things with
 rules: a door that can be open or closed, a rule in one screen that
 changes something in another one, and more.

@@ -743,9 +743,9 @@ The changes needed inside datagen are:
    `build/game_data/png/foo.png` — the post-`make config` location
    where the overlay copy has already taken precedence. Today the
    doc convention says PNG paths are "relative to the repository
-   top" (`doc/DATAGEN.md:88-89`); the Phase A1 work updates the
+   top" (`doc/design/DATAGEN.md:88-89`); the Phase A1 work updates the
    Makefile invocation to `cd build && datagen.pl …` and updates
-   `doc/DATAGEN.md` to match. This is the only fix needed for
+   `doc/design/DATAGEN.md` to match. This is the only fix needed for
    overlay-aware PNG resolution.
 8. **Per-platform GAME_CONFIG directive dispatch** (per OQ1, OQ5,
    OQ8 resolutions). A small table in `datagen.pl` declares which
@@ -899,7 +899,7 @@ No CPC work yet.
   `ZX_TARGET <value>` in `.gdata` as a permanent fallback.
   *Test*: `make build48`, `make build128`, `make build`,
   `make all-test-builds`.
-- **A1-5** Update `doc/DATAGEN.md` to document `PLATFORM` as the
+- **A1-5** Update `doc/design/DATAGEN.md` to document `PLATFORM` as the
   preferred directive and `ZX_TARGET` as a **permanent silent
   alias** (NOT deprecated; per README §5.6).
   *Test*: doc-only; visual review.
@@ -1029,7 +1029,7 @@ exists).
   *Test*: under `tests/00regression/` or a new `tests/datagen/`
   dir, depending on what's available at A2 time.
 - **A2-6** Document the sibling-tree convention in
-  `doc/DATAGEN.md` and in `doc/multiplatform-plan/README.md`
+  `doc/design/DATAGEN.md` and in `doc/multiplatform-plan/README.md`
   (cross-link). Include a short worked example of
   `PATCH_GAME_CONFIG` in an overlay file.
   *Test*: doc-only.
@@ -1075,7 +1075,7 @@ lives in `datagen.pl`'s asset-processing routines, not in
   through the new dispatcher. ZX paths unchanged.
   *Test*: `make all-test-builds` byte-identical; ZX
   `tests/00regression/` green.
-- **A3-3** Document the dispatcher in `doc/DATAGEN.md` — name the
+- **A3-3** Document the dispatcher in `doc/design/DATAGEN.md` — name the
   function, the dispatch keys, and the convention that CPC paths
   shell out rather than going through `RAGE::PNGFileUtils`.
 
@@ -1183,7 +1183,7 @@ top-level plan.
   contract: which arguments the wrapper expects, which output paths
   it writes to, and how cpctelera's variable-naming conventions
   feed into `build/generated/cpc/`. Document the contract in a new
-  `doc/CPC-ASSET-WRAPPER.md` (or as a section of `cpc-renderer.md`).
+  `doc/obsolete/CPC-ASSET-WRAPPER.md` (or as a section of `cpc-renderer.md`).
   *Test*: doc-only.
 - **A5-5** Add a CPC loading-screen path. The Tier-1 default is
   to invoke `cpct_img2tileset` in a screen-encoding mode (one of
@@ -1226,7 +1226,7 @@ story.
   *Test*: ad-hoc — add the files, build, inspect `build/`, then
   inspect the generated screen layout and rule table in
   `build/generated/` for the patched changes.
-- **A6-2** Document the layering in `doc/DATAGEN.md`:
+- **A6-2** Document the layering in `doc/design/DATAGEN.md`:
   - Shared regular `.gdata` is loaded first.
   - Shared `patches/` are loaded next (post-load, additive on top
     of shared `.gdata`).
@@ -1312,7 +1312,7 @@ build links directly.
   placeholder / cpctelera path) to call the re-pointed wrapper.
 - **A8-3** Smoke-test: `games/minimal_cpc` assets convert to JSP-format
   ASM and link into the cpc-flat JSP build (cpc-renderer.md R9).
-- **A8-4** Rewrite `doc/CPC-ASSET-WRAPPER.md` for the JSP tools (byte
+- **A8-4** Rewrite `doc/obsolete/CPC-ASSET-WRAPPER.md` for the JSP tools (byte
   formats per [external/jsp/doc/CPC-ASSETS-FORMAT.md](../../external/jsp/doc/CPC-ASSETS-FORMAT.md));
   drop the cpctelera `CPCT_PATH`/R3-2 coordination.
 - **A8-5** Re-evaluate the README §5.9 mono-mode BTile optimisation: JSP's
@@ -1331,7 +1331,7 @@ build links directly.
   tools); avoids a parallel `PIXELS`→Mode-1 encoder in Perl (the divergence
   §5.1 rejects — rendering ASCII to a *platform-neutral* PNG is not CPC
   encoding). **Bridge contract** (the load-bearing detail — document in
-  `doc/CPC-ASSET-WRAPPER.md`):
+  `doc/obsolete/CPC-ASSET-WRAPPER.md`):
   - **Inputs are two parallel ASCII blocks**, a `PIXELS` block (`.`=bg,
     `#`=fg) and, for sprites, a separate `MASK` block (`.`/`#`). Tri-state
     merge per pixel: `MASK`=`#` → **transparent** (paint the `-m` colour,
@@ -1427,7 +1427,7 @@ build links directly.
   mapgen (which rewrites only the *shared* version), the shared
   changes will be silently overridden by the platform overlay at
   copy time — confusing to debug. Document the convention in
-  `doc/MAPGEN.md` that hand-edits to tile metadata belong in
+  `doc/design/MAPGEN.md` that hand-edits to tile metadata belong in
   overlays (and that the convention is "re-run mapgen, then
   inspect overlay deltas, not the other way around").
 
@@ -1552,13 +1552,13 @@ this list.
 
 7. **`PNG_DATA FILE=…` paths.**
    Today PNG paths are *relative to the repository top*
-   (`doc/DATAGEN.md:88-89`), but the per-platform overlay copy
+   (`doc/design/DATAGEN.md:88-89`), but the per-platform overlay copy
    lands the right per-platform PNG at
    `build/game_data/png/foo.png`.
    **Decision (2026-05-23): fix datagen invocation to run with
    `cwd = build/`** so `PNG_DATA FILE=game_data/png/foo.png`
    resolves to the overlay-copied file under `build/`. The
-   Makefile and `doc/DATAGEN.md` are updated as part of Phase A1.
+   Makefile and `doc/design/DATAGEN.md` are updated as part of Phase A1.
 
 8. **CPC SOUND ID mapping.**
    ZX `Game.gdata` declares `SOUND ENEMY_KILLED=BEEPFX_HIT_3`,

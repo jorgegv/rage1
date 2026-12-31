@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-png2scr-01: tools/png2scr.pl writes a 6912-byte SCREEN$ (doc/testing/TEST-PLAN.md
-# §5.4; doc/DATAGEN.md LOADING_SCREEN).
+# §5.4; doc/design/DATAGEN.md LOADING_SCREEN).
 #
 # The expected layout is the Spectrum screen memory map, computed here from
 # its address arithmetic and not from png2scr's line table: the byte of pixel

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-38: BIN_TARGET (#532), the files that a build makes
-# (doc/BIN-TARGETS.md; doc/testing/TEST-PLAN.md §5.1)
+# (doc/design/BIN-TARGETS.md; doc/testing/TEST-PLAN.md §5.1)
 #
 #   -valid   the targets of each platform are in generated/bin_targets, once each,
 #            in lower case, whatever the case and the blanks; nothing else changes

@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # T-datagen-09: CUSTOM_CHARSET RANGE (doc/testing/TEST-PLAN.md §5.1)
 #
-# The font file is 768 bytes (chars 32..127, 8 bytes each, doc/DATAGEN.md);
+# The font file is 768 bytes (chars 32..127, 8 bytes each, doc/design/DATAGEN.md);
 # byte j of char c is ( c * 13 + j * 7 ) & 0xFF: 13 is odd, so no two of the
 # 96 glyphs share a first byte and a glyph read from the wrong offset is
 # caught (with ( c * 8 + j ) & 0xFF, chars c and c + 32 had the same glyph

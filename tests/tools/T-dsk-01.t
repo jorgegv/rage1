@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # T-dsk-01: tools/dsk-interleave.pl puts the sectors of a CPC disc image in
 # the order of the CPC's own discs, each track two places later (doc/testing/TEST-PLAN.md §5.4,
-# doc/CPC-LOADERS.md).
+# doc/design/CPC-LOADERS.md).
 #
 #   - a disc image written here, each sector with its own data: in every
 #     track the sectors are 1 6 2 7 3 8 4 9 5, two places later than in the

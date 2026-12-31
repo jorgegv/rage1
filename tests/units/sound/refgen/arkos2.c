@@ -8,7 +8,7 @@
 // rg_tick(); test.jds-style "AUD" lines are logged by refgen.jds.
 //
 // FX_CHANNEL and FX_VOLUME come from the variant's TRACKER line (refgen.sh;
-// doc/DATAGEN.md: FX_VOLUME 0-16, low to high); the effect is played with the
+// doc/design/DATAGEN.md: FX_VOLUME 0-16, low to high); the effect is played with the
 // Arkos player API (PlayerAkg_SoundEffects.asm: A = effect number from 1,
 // C = channel 0-2, B = inverted volume, 0 = full volume, 16 = no sound).
 

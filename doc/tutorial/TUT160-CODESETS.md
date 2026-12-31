@@ -23,8 +23,8 @@ when it returns.  This is quick, but it has a price that we will see in a
 moment: while the function runs, everything that bank 0 holds above
 `0xC000` is out of sight.
 
-The design is in [CODESET-DESIGN.md](../CODESET-DESIGN.md), and the
-practical steps in [CODESET-TIPS.md](../CODESET-TIPS.md).
+The design is in [CODESET-DESIGN.md](../design/CODESET-DESIGN.md), and the
+practical steps in [CODESET-TIPS.md](../design/CODESET-TIPS.md).
 
 ## The games-played counter
 
@@ -72,7 +72,7 @@ engine calls `count_game` through the codeset, with bank 6 paged in.
 Remember that while `count_game` runs, bank 6 is at `0xC000-0xFFFF`
 instead of bank 0.  Bank 0 holds there the end of the main program and the
 sprite library's data, so a codeset function lives with these rules (the
-full list, with the reasons, is in [CODESET-DESIGN.md](../CODESET-DESIGN.md)):
+full list, with the reasons, is in [CODESET-DESIGN.md](../design/CODESET-DESIGN.md)):
 
 - **It cannot draw.**  The sprite library (JSP) is not linked into the
   codeset, and its tables are out of sight.  This is why the counter only
@@ -150,7 +150,7 @@ enforces the rules.
 The CPC 6128 has memory banks, and RAGE1 does use codesets there, with
 other addresses (the bank window is at `0x4000`, which is also the
 screen): see "CODESETs on the CPC 6128" in
-[CODESET-DESIGN.md](../CODESET-DESIGN.md).  Our game is built for the CPC
+[CODESET-DESIGN.md](../design/CODESET-DESIGN.md).  Our game is built for the CPC
 464, as we will see in [chapter 17](TUT170-CPC.md).
 
 ## Checking the bank
@@ -206,7 +206,7 @@ candidates are functions that:
 
 The engine helps with the rest: besides `GAME_FUNCTION` lines, the
 `CODESET` parameter also works for `CRUMB_TYPE` action functions and for
-`BINARY_DATA` (see [DATAGEN.md](../DATAGEN.md)).  And if your own C code
+`BINARY_DATA` (see [DATAGEN.md](../design/DATAGEN.md)).  And if your own C code
 needs to call a codeset function, declare it with `GAME_FUNCTION
 TYPE=CUSTOM` and its `CODESET`, and call it with the macro that `datagen`
 creates for it, `CALL_CODESET_FUNCTION_<NAME>()` (with the function name in

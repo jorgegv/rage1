@@ -69,7 +69,7 @@ shovel to the top left corner of the garden.  Add their lines after the
 
 That's all that is needed: picking items up and showing them in the
 inventory is done by the engine (see "Putting an item on a map screen" in
-[RECIPES.md](../RECIPES.md)).
+[RECIPES.md](../design/RECIPES.md)).
 
 ## The inventory area
 
@@ -86,7 +86,7 @@ The area is 8 cells wide and 2 cells high: enough for our three toys of
 2x2 cells, drawn one beside the other.  The columns between the two areas
 stay free: we will use them for messages in [chapter
 11](TUT110-FUNCTIONS.md).  The screen areas are described in the
-"GAME_CONFIG data" section of [DATAGEN.md](../DATAGEN.md).
+"GAME_CONFIG data" section of [DATAGEN.md](../design/DATAGEN.md).
 
 ## Picking up the toys
 
@@ -118,7 +118,7 @@ A few things that are good to know about items:
 
 - An item can also be the hero's weapon: with `WEAPON_ITEM` in the hero's
   `BULLET` line, the hero cannot shoot until he picks that item up (see
-  the "HERO data" section of [DATAGEN.md](../DATAGEN.md)).  Marcos has his
+  the "HERO data" section of [DATAGEN.md](../design/DATAGEN.md)).  Marcos has his
   bubble gun from the start, so our game does not use it.
 
 Now Marcos can collect his toys, but nothing happens when he brings them

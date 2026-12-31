@@ -29,7 +29,7 @@
 // is reported from the GAME_OVER / GAME_END hooks.
 //
 // Expected values come from the game data and the documented semantics
-// (doc/DATAGEN.md HERO LIVES/DAMAGE_MODE, doc/GAME-EVENTS.md, TEST-PLAN.md
+// (doc/design/DATAGEN.md HERO LIVES/DAMAGE_MODE, doc/design/GAME-EVENTS.md, TEST-PLAN.md
 // 6.5), never from the engine code under test.
 
 #include <stdint.h>
@@ -749,7 +749,7 @@ void dmg_user_game_loop( void ) {
     health_changed = ( HEALTH != prev_health );
 
 #ifdef TEST_VARIANT_simple
-    // simple mode never raises E_HERO_WAS_HIT (doc/GAME-EVENTS.md)
+    // simple mode never raises E_HERO_WAS_HIT (doc/design/GAME-EVENTS.md)
     chk( state < ST_02A_HIT ? C06 : state < ST_01_FIRE ? C02 : state < ST_07A_GO ? C01 : C07, ! GET_GAME_EVENT( E_HERO_WAS_HIT ), 30 );
 #endif
 

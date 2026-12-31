@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-21: CPC_MODE, the CPC video mode of a game, and datagen -p cpc464
-# (doc/DATAGEN.md; #342, #346)
+# (doc/design/DATAGEN.md; #342, #346)
 #
 # The base fixture says ZX_TARGET 48; the CPC cases replace it with PLATFORM
 # cpc464 and GFX_BACKEND JSP (the CPC sprite engine, #391):

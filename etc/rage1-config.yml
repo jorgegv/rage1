@@ -1,6 +1,6 @@
 ##
 ## Engine configuration.  A game changes values with its own rage1-config.yml,
-## not here: see doc/USAGE-OVERVIEW.md
+## not here: see doc/design/USAGE-OVERVIEW.md
 ##
 
 ##
@@ -122,7 +122,7 @@ banking:
 ##
 memory_map:
   ## cpc-flat (cpc464, also 664 and 6128 without banking): map F3 of
-  ## doc/MULTIPLATFORM-PLAN.md section 5.1 (#382): map F2 (#367, the default
+  ## doc/obsolete/MULTIPLATFORM-PLAN.md section 5.1 (#382): map F2 (#367, the default
   ## since then: F1 with the program from 0x0200 instead of 0x1200, 4 KB
   ## more, loaded by AMSDOS on a CPC 464 and 6128 in Caprice32, and from tape
   ## on a CPC 464 without a disc drive, #380) with JSP's tables packed for
@@ -171,7 +171,7 @@ memory_map:
     ## loaded here, below the program, and loads the program; the build
     ## checks that it ends at or below crt_org_code
     loadscreen_org:             0x0040
-  ## cpc-banked (cpc6128): map S of doc/MULTIPLATFORM-PLAN.md section 5.2
+  ## cpc-banked (cpc6128): map S of doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2
   ## (#406, #408, #412), read by Makefile-cpc-banked:
   ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler;
   ##                  0x003E-0x003F the stack guard word (below)
@@ -312,7 +312,7 @@ interrupts_128: *interrupts_zx128
 ## BUILD_FEATURE_xx is enabled in features.h, or no build_dependency is
 ## present
 ##
-## See doc/BANKED-FUNCTIONS.md for details
+## See doc/design/BANKED-FUNCTIONS.md for details
 ##
 banked_functions:
 

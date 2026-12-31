@@ -9,7 +9,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; crt0-cpc-banked.asm - startup of the cpc6128 (cpc-banked) main program,
-;; memory map S (doc/MULTIPLATFORM-PLAN.md section 5.2, #406, #408).
+;; memory map S (doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2, #406, #408).
 ;;
 ;; The program (code, data, bss) runs at CRT_ORG_CODE (0x8000) up to 0xFFFF.
 ;; It is not loaded there by AMSDOS: the boot stage

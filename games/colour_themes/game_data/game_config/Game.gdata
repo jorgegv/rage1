@@ -1,5 +1,5 @@
 // The example of colour themes that the player chooses in the menu
-// (doc/COLOUR-THEMES.md). On the ZX there are two: all in one attribute, or each
+// (doc/design/COLOUR-THEMES.md). On the ZX there are two: all in one attribute, or each
 // cell in its own. On the CPC 6128 (its cpc6128/ overlay) there are three: two
 // sets of inks, and one that also takes the red out of the cells of the screen
 BEGIN_GAME_CONFIG

@@ -1,6 +1,6 @@
 // cpc-banked-test (#418): what smoke_checks() (game_functions.c) and the
 // codeset functions (codeset_<n>/) share.  A codeset is linked on its own
-// and cannot name home code or data (doc/CODESET-DESIGN.md): the menu puts
+// and cannot name home code or data (doc/design/CODESET-DESIGN.md): the menu puts
 // the address of the home smoke_hooks in game_state.beeper_fx, unused on
 // the CPC, where the codeset functions find it.
 

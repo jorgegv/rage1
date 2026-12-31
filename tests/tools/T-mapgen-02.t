@@ -8,8 +8,8 @@
 # map drawn here with GD by copying tileset cells, so the expected output
 # follows from how the map was drawn.  Screens are 8x6 cells (64x48 pixels).
 # Expected
-# behaviour comes from mapgen's usage text and doc/MAPGEN.md,
-# doc/MAPGEN-DESIGN.md:
+# behaviour comes from mapgen's usage text and doc/design/MAPGEN.md,
+# doc/design/MAPGEN-DESIGN.md:
 #  - errors: missing options and out-of-range values (usage text ranges); a
 #    BTILE PNG without its .tiledef, or missing; map pixel size not a multiple
 #    of 8, cell size not a multiple of the screen size; a MAPDEF screen outside

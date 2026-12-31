@@ -51,9 +51,9 @@ juego no puede llamar al firmware; no te hará falta, ya que el motor lo
 hace todo.
 
 Cómo distribuye RAGE1 la memoria del CPC está en
-[CPC-MEMORY-MAP.md](../../CPC-MEMORY-MAP.md), y todo lo que hay que saber
+[CPC-MEMORY-MAP.md](../../design/CPC-MEMORY-MAP.md), y todo lo que hay que saber
 para compilar para el CPC está en
-[USAGE-OVERVIEW.md](../../USAGE-OVERVIEW.md), sección "Building for the
+[USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md), sección "Building for the
 Amstrad CPC".  Solo necesitamos una pequeña parte.
 
 ## Elegir el modelo de CPC y el modo
@@ -128,7 +128,7 @@ END_GAME_CONFIG
 
 Como están en el subárbol `cpc464`, estos parámetros solo los ve el build
 de CPC 464.  Ver `BIN_TARGET`, `CPC_MODE`, `CPC_SCREEN_POSITION` y `CPC_PALETTE` en
-[DATAGEN.md](../../DATAGEN.md) (sección "GAME_CONFIG data"), y "Generalised
+[DATAGEN.md](../../design/DATAGEN.md) (sección "GAME_CONFIG data"), y "Generalised
 PATCH directives" allí mismo para `PATCH_GAME_CONFIG`.
 
 ## Compilar para el CPC
@@ -156,7 +156,7 @@ y copia dos ficheros al directorio del juego:
 
 `make mem` dice cuánta memoria usa el juego en el CPC 464, como hacía en el
 Spectrum: ver "Reading `make mem` and the section check" en
-[CPC-MEMORY-MAP.md](../../CPC-MEMORY-MAP.md).
+[CPC-MEMORY-MAP.md](../../design/CPC-MEMORY-MAP.md).
 
 Si estás trabajando en el repositorio de RAGE1 en vez de en tu propia copia
 del juego, el comando es `make build target_game=games/tutorial
@@ -208,7 +208,7 @@ encuentra sus ROMs, dale también su fichero de configuración: `-c
 <path>/cap32.cfg`).  Sin `-a`, teclea `RUN"GAME` y Return en el prompt del
 CPC.  Tal como viene, Caprice32 es un CPC 6128, y nuestro juego también
 funciona en él.  La línea de comandos completa que usa `make run`, como un
-CPC 464, está en [USAGE-OVERVIEW.md](../../USAGE-OVERVIEW.md), sección
+CPC 464, está en [USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md), sección
 "Running in Caprice32".
 
 En Windows y macOS, puede que JNext y Caprice32 no estén en tu `PATH`
@@ -287,7 +287,7 @@ Este es el `cpc464/game_data/patches/game_config/cpc464.gdata` final del
 juego.  El color del firmware 3 es el rojo, el 13 el blanco y el 24 el
 amarillo brillante (el color del CPC en el que se convierte cada color del
 Spectrum está en la tabla de `CPC_COLOR_MAP` en
-[DATAGEN.md](../../DATAGEN.md)).  El pen 0 es el fondo, el color de las
+[DATAGEN.md](../../design/DATAGEN.md)).  El pen 0 es el fondo, el color de las
 celdas donde no se dibuja nada, así que es el negro de nuestro
 `DEFAULT_BG_ATTR`.  Volvemos a compilar y ejecutar:
 
@@ -307,7 +307,7 @@ construimos para el Spectrum:
 - **Los gráficos** son los mismos ficheros PNG.  Para gráficos con más de
   dos colores en una celda, o dibujados para el CPC, un BTile o un sprite
   también puede tener sus propios gráficos de CPC, `CPC_PNG_DATA` (ver
-  [DATAGEN.md](../../DATAGEN.md)).
+  [DATAGEN.md](../../design/DATAGEN.md)).
 
 - **El texto** se dibuja con la tinta y el papel de `DEFAULT_BG_ATTR` en
   modo 1, sea cual sea el color con el que lo imprime el juego: el menú,
@@ -318,7 +318,7 @@ construimos para el Spectrum:
   porque solo usa funciones del motor: p. ej. `input_wait_key()` de
   `rage1/input.h` en vez de las funciones propias de z88dk para el
   Spectrum.  Si tu juego tiene código propio, lee "Game code for both
-  machines" en [USAGE-OVERVIEW.md](../../USAGE-OVERVIEW.md).
+  machines" en [USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md).
 
 - **Los efectos de sonido** del capítulo 12 son efectos de beeper, y el CPC
   no tiene beeper: RAGE1 toca un efecto del AY parecido para cada uno, sin
@@ -338,7 +338,7 @@ construimos para el Spectrum:
 
 El CPC 6128 tiene 128K en bancos, como el Spectrum 128K, y RAGE1 los usa de
 la misma forma: datasets, codesets y música en los bancos (ver
-[CPC-MEMORY-MAP.md](../../CPC-MEMORY-MAP.md), mapa de memoria S).  Un build
+[CPC-MEMORY-MAP.md](../../design/CPC-MEMORY-MAP.md), mapa de memoria S).  Un build
 de CPC 6128 de nuestro juego necesitaría un subárbol `cpc6128` con los
 parámetros del CPC, como `cpc464`, y otra vez los datasets de la etapa de
 128K (el `zx128/game_data/patches/map/datasets.gdata` del [capítulo
@@ -360,7 +360,7 @@ El modo 1 con 4 colores no es la única forma de dibujar el juego en el CPC.
   propio mapa y sus propios gráficos de CPC.
 
 Se comparan uno al lado del otro, con su memoria, en
-[USAGE-OVERVIEW.md](../../USAGE-OVERVIEW.md), sección "CPC video modes".
+[USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md), sección "CPC video modes".
 
 ## El final
 

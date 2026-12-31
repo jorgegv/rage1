@@ -23,8 +23,8 @@ allí, y vuelve a paginar el banco 0 cuando termina.  Es rápido, pero tiene
 un precio que veremos en un momento: mientras se ejecuta la función, todo
 lo que el banco 0 tiene por encima de `0xC000` queda fuera de la vista.
 
-El diseño está en [CODESET-DESIGN.md](../../CODESET-DESIGN.md), y los
-pasos prácticos en [CODESET-TIPS.md](../../CODESET-TIPS.md).
+El diseño está en [CODESET-DESIGN.md](../../design/CODESET-DESIGN.md), y los
+pasos prácticos en [CODESET-TIPS.md](../../design/CODESET-TIPS.md).
 
 ## El contador de partidas jugadas
 
@@ -74,7 +74,7 @@ Recuerda que mientras se ejecuta `count_game`, el banco 6 está en
 `0xC000-0xFFFF` en lugar del banco 0.  Ahí el banco 0 tiene el final del
 programa principal y los datos de la librería de sprites, así que una
 función de un codeset vive con estas reglas (la lista completa, con los
-motivos, está en [CODESET-DESIGN.md](../../CODESET-DESIGN.md)):
+motivos, está en [CODESET-DESIGN.md](../../design/CODESET-DESIGN.md)):
 
 - **No puede dibujar.**  La librería de sprites (JSP) no se enlaza en el
   codeset, y sus tablas quedan fuera de la vista.  Por eso el contador
@@ -152,7 +152,7 @@ principal.  Solo el build de 128K obliga a cumplir las reglas.
 El CPC 6128 tiene bancos de memoria, y RAGE1 sí usa codesets allí, con
 otras direcciones (la ventana de los bancos está en `0x4000`, que también
 es la pantalla): ver "CODESETs on the CPC 6128" en
-[CODESET-DESIGN.md](../../CODESET-DESIGN.md).  Nuestro juego se compila
+[CODESET-DESIGN.md](../../design/CODESET-DESIGN.md).  Nuestro juego se compila
 para el CPC 464, como veremos en el [capítulo 17](TUT170-CPC.md).
 
 ## Comprobar el banco
@@ -208,7 +208,7 @@ Así que los mejores candidatos son funciones que:
 
 El motor ayuda con el resto: además de en las líneas `GAME_FUNCTION`, el
 parámetro `CODESET` también funciona para las funciones de acción de
-`CRUMB_TYPE` y para `BINARY_DATA` (ver [DATAGEN.md](../../DATAGEN.md)).  Y
+`CRUMB_TYPE` y para `BINARY_DATA` (ver [DATAGEN.md](../../design/DATAGEN.md)).  Y
 si tu propio código C necesita llamar a una función de un codeset,
 declárala con `GAME_FUNCTION TYPE=CUSTOM` y su `CODESET`, y llámala con la
 macro que `datagen` crea para ella, `CALL_CODESET_FUNCTION_<NAME>()` (con

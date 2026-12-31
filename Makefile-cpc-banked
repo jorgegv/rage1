@@ -9,7 +9,7 @@
 ################################################################################
 ##
 ## Makefile-cpc-banked: the CPC 6128 (cpc6128) banked build, memory map S
-## (doc/MULTIPLATFORM-PLAN.md section 5.2; #406, #408)
+## (doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2; #406, #408)
 ##
 ##   0x0000-0x003F  restart vectors; 0x0038 = jp to the IM 1 handler
 ##   0x0040-0x00FF  the stack, down from 0x0100 (#415)
@@ -39,7 +39,7 @@
 ##     (engine/loader-cpc/loadscreen.asm), which shows the screen, loads
 ##     the file SCREEN into it, then the boot stage, MAIN (built with
 ##     -DBOOT_NO_RESTART, so that it keeps the screen), and runs it;
-##   - a game with SUBs (#422, doc/SINGLE-USE-BLOBS.md): the boot stage also
+##   - a game with SUBs (#422, doc/design/SINGLE-USE-BLOBS.md): the boot stage also
 ##     loads the SUB files, SUB<n>.BIN on the disc and the tape, after the
 ##     bank files, and runs them once the firmware is off, before it unpacks
 ##     the program.
@@ -276,7 +276,7 @@ bin-dsk: dsk
 bin-cdt: cdt
 
 ##
-## SUBs (#422, doc/SINGLE-USE-BLOBS.md): each built by its own Makefile
+## SUBs (#422, doc/design/SINGLE-USE-BLOBS.md): each built by its own Makefile
 ## (game_src/sub_<name>/, target sub_bin) and compressed when its
 ## SINGLE_USE_BLOB has COMPRESS=1, as on ZX 128.  loadertool checks them
 ## and writes the SUB code of the boot stage, $(CPC_BOOT_SUBS_INC), and the

@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-make-06: the cpc-flat code origin has a lower bound (doc/CPC-MEMORY-MAP.md;
+# T-make-06: the cpc-flat code origin has a lower bound (doc/design/CPC-MEMORY-MAP.md;
 # #393, #461)
 #
 # Makefile-cpc-flat refuses a code origin (CPC_CRT_ORG_CODE on the make
@@ -116,7 +116,7 @@ foreach my $c ( [ 0xA6FD, 0xA800, "past load_limit" ], [ 0xA000, 0xB0B4, "inside
         printf $fh "%-31s = \$%04X ; addr, public, , mod_c, code_compiler, mod.c:1\n", $_, $sym{ $_ } foreach sort keys %sym;
         close( $fh );
         my $out = `'$root/tools/check-cpc-flat-map.sh' '$tmp/flat.map' 0x0100 0xA6FC 192 2>&1`;
-        ok( $? != 0 && $out =~ /^  ERROR: .*\Q$what\E.*: 1 bytes too many: reduce the program size, or try SCREEN_STORE $store \(doc\/SCREEN-STORE\.md\)$/m,
+        ok( $? != 0 && $out =~ /^  ERROR: .*\Q$what\E.*: 1 bytes too many: reduce the program size, or try SCREEN_STORE $store \(doc\/manual\/16-MEMORY\.md\)$/m,
             "T-make-06-store: a program $what: try $store" ) or diag( $out );
     }
 }

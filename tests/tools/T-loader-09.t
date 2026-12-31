@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # T-loader-09: the disc by tracks of a ZX 128 game for the +3 (BIN_TARGET
 # vtdsk), tools/loadertool.pl --vtdsk (doc/testing/TEST-PLAN.md §5.3, #532,
-# doc/BIN-TARGETS.md).
+# doc/design/BIN-TARGETS.md).
 #
 #   - the boot sector: the disc specification, and bytes that add up to 3;
 #   - the loads of the generated loader, done here on the disc as its driver

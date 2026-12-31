@@ -4,7 +4,7 @@
 // platform address (loadertool and the Makefiles read SINGLE_USE_BLOB from
 // Game.gdata only).  The rest is the cpc6128 one of sub_bufs_128 (#422),
 // whose shared data is this game's, with three SUBs at the edges of what a
-// 6128 SUB may use (doc/SINGLE-USE-BLOBS.md) instead of sub_bufs_128's
+// 6128 SUB may use (doc/design/SINGLE-USE-BLOBS.md) instead of sub_bufs_128's
 BEGIN_GAME_CONFIG
 	NAME		MinimalGameWithSUBs
 	PLATFORM	cpc6128
@@ -30,7 +30,7 @@ BEGIN_GAME_CONFIG
 	// Single Use Blob definitions - Attention! order matters!  On the CPC
 	// 6128 the boot stage loads them all after the bank files, in this
 	// order, switches the firmware off and runs them in this order, before
-	// it unpacks the program to 0x8000 (doc/SINGLE-USE-BLOBS.md, #422).
+	// it unpacks the program to 0x8000 (doc/design/SINGLE-USE-BLOBS.md, #422).
 	// Each one's game_src/sub_<name>/Makefile has its LOAD_ADDRESS (ORG)
 	// and its main_cpc.asm pads it to its size
 

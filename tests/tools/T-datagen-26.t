@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-26: a sprite pixel set in both PIXELS and MASK on the CPC
-# (doc/DATAGEN.md; #373)
+# (doc/design/DATAGEN.md; #373)
 #
 # ZX draws such a pixel in ink: (background AND mask) OR graphic, both bits
 # 1.  The base fixture's sprite Hero gets a second frame, the first one with

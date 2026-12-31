@@ -37,7 +37,7 @@ sym() {
 # the scenery is in the program: it may be smaller stored the other way
 OTHER=CELLMAP
 grep -q '^_cell_map_draw ' "$MAP" && OTHER=BTILE
-HINT=": reduce the program size, or try SCREEN_STORE $OTHER (doc/SCREEN-STORE.md)"
+HINT=": reduce the program size, or try SCREEN_STORE $OTHER (doc/manual/16-MEMORY.md)"
 
 fail=0
 err() { echo "  ERROR: $*"; fail=1; }

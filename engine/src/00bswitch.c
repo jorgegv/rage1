@@ -70,7 +70,7 @@ uint8_t memory_current_memory_bank;
 //     // IO_7FDD.  Then save the bank that is currently mapped.
 // 
 //     // atomically update the bank port and the bank state variable.  See
-//     // doc/BANKED-FUNCTIONS.md, section "Interrupts" for a detailed
+//     // doc/design/BANKED-FUNCTIONS.md, section "Interrupts" for a detailed
 //     // explanation
 // 
 //     // Returns the previous bank to avoid race conditions between getting

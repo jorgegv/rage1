@@ -11,8 +11,8 @@
 # check-map PNG.
 #
 # The golden is not taken on trust: the properties below are checked on the
-# output with GD and the documented formats only (doc/MAPGEN.md,
-# doc/MAPGEN-DESIGN.md, doc/DATAGEN.md), never with mapgen's code:
+# output with GD and the documented formats only (doc/design/MAPGEN.md,
+# doc/design/MAPGEN-DESIGN.md, doc/design/DATAGEN.md), never with mapgen's code:
 #  - render: drawing each screen's BTILE placements (ROW/COL minus the game
 #    area origin) from the PNG regions of their BTILE definitions rebuilds
 #    the map PNG's screen; no two placements share a cell; every cell left
@@ -33,7 +33,7 @@
 #  - check map: same size as the map; screen borders white, BTILE outlines red
 #    (obstacles, decorations), blue (items) and yellow (crumbs), hotzone outlines green
 #    (drawn last), black elsewhere
-#    (doc/MAPGEN.md "--generate-check-map").
+#    (doc/design/MAPGEN.md "--generate-check-map").
 #  - auto hotzones only over holes: 12 border hotzones, on the 6 holes of
 #    the 7 shared borders (the StartScreen-AutoScreen_001_000 and
 #    Dungeon-AutoScreen_001_002 borders are walled end to end and get none;

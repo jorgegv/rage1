@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-make-07: Makefile.game copies back the outputs of the build
-# (doc/USAGE-OVERVIEW.md; #390, #532)
+# (doc/design/USAGE-OVERVIEW.md; #390, #532)
 #
 # A game outside RAGE1 (the two-line Makefile of make new-game) builds with
 # RAGE1's 'make build' and then copies its outputs back: the files of its

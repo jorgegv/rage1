@@ -265,7 +265,7 @@ is_deeply( pick_pixel_data_by_background_from_png( $syn, 0, 8, 8, 8, 'C00000', 1
 is_deeply( [ compile_pixel_line( '##' . '..' x 7 . '..' x 7 . '##' . '##..' x 4 ) ], [ 0x80, 0x01, 0xAA ], 'compile_pixel_line' );
 is( numeric_attr_value( 'INK_WHITE | PAPER_BLUE | BRIGHT' ), 7 + 8 + 64, 'numeric_attr_value: ink + paper + bright' );
 
-######## PNG_HMIRROR / PNG_VMIRROR / PNG_ROTATE (rotation is counter-clockwise, doc/DATAGEN.md)
+######## PNG_HMIRROR / PNG_VMIRROR / PNG_ROTATE (rotation is counter-clockwise, doc/design/DATAGEN.md)
 
 my $abc = [ [qw( a b c )], [qw( d e f )] ];
 is_deeply( png_hmirror( $abc ), [ [qw( c b a )], [qw( f e d )] ], 'png_hmirror by hand' );

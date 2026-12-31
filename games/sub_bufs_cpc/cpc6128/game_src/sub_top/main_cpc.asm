@@ -3,7 +3,7 @@
 ;; 0xFFFF, in the screen of the firmware.  The boot stage gives AMSDOS's
 ;; CAS IN OPEN this SUB's LOAD_ADDRESS as its 2K buffer, which would wrap
 ;; past 0xFFFF onto the boot stage at 0x0000-0x079F if AMSDOS used it
-;; (doc/SINGLE-USE-BLOBS.md).
+;; (doc/design/SINGLE-USE-BLOBS.md).
 ;; Run by the boot stage first of the SUBs, with the firmware and both ROMs
 ;; off and interrupts disabled: it turns pen 0 (the paper of the firmware's
 ;; screen) and the border red, with the colour at its last byte, 0xFFFF,

@@ -7,7 +7,7 @@
 ;; (zpragma-cpc-flat.inc does not set __MMAP = -1, and Makefile-cpc-flat
 ;; does not stage this file as mmap.inc); the map is checked by
 ;; tools/check-cpc-flat-map.sh.  The cpc-flat memory map (map F3) is in
-;; doc/CPC-MEMORY-MAP.md and etc/rage1-config.yml, memory_map.cpc-flat:
+;; doc/design/CPC-MEMORY-MAP.md and etc/rage1-config.yml, memory_map.cpc-flat:
 ;;
 ;;   0x0000-0x003F  Z80 vectors; 0x0038 = jp rage1_cpc_isr
 ;;   0x0040-0x00FF  the stack, in every CPC_MODE (#456 mode 2, #459)

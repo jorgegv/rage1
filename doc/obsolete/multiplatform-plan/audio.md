@@ -1609,7 +1609,7 @@ working without migration.
   *What to test*: `games/default` on ZX48, ZX128, CPC6128
   all build and audibly match (a different SFX, but a
   defined one, on CPC).
-- **AU6-4** Document the directive in `doc/DATAGEN.md`
+- **AU6-4** Document the directive in `doc/design/DATAGEN.md`
   alongside `SOUND`. Update Open Question 8 of
   `assets.md` to closed.
   *What to test*: doc-only.
@@ -1635,7 +1635,7 @@ working without migration.
   accepted indefinitely as silent aliases.
 - **AU7-3** Add CPC audio to the CI matrix line introduced
   by `cpc-renderer.md` / `testing.md`.
-- **AU7-4** Update `doc/DATAGEN.md` audio section: name
+- **AU7-4** Update `doc/design/DATAGEN.md` audio section: name
   the HAL, the backend matrix, the `SOUND_MAP` directive,
   and note that `PLAY_SOUND` / `TRACKER_*` / `MUSIC` /
   `BUILD_FEATURE_TRACKER*` all remain accepted as

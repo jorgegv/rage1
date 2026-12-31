@@ -1,7 +1,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;; RAGE1 memory map for the linker: cpc-banked (CPC 6128), memory map S
-;; (doc/MULTIPLATFORM-PLAN.md section 5.2, #408)
+;; (doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2, #408)
 ;;
 ;; Enabled by `#pragma output MMAP = -1` (zpragma-cpc-banked.inc) and staged
 ;; as ./mmap.inc by Makefile-cpc-banked (crt/classic/crt_section.inc includes

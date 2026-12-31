@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-datagen-29: CPC_MODE 0, 16-colour mode 0 on the CPC (doc/DATAGEN.md;
+# T-datagen-29: CPC_MODE 0, 16-colour mode 0 on the CPC (doc/design/DATAGEN.md;
 # #431): the 16-colour palette (CPC_PALETTE, or datagen's choice), the 4 bpp
 # cells of BTiles, sprites and custom charset glyphs, and CPC art only
 #

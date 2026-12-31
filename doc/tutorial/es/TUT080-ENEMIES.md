@@ -78,7 +78,7 @@ necesita nada más: solo se bambolea entre sus dos frames.
 
 Como con el héroe, también podrías dibujar el sprite con líneas `PIXELS` y
 `MASK`, una línea de texto por cada fila de píxeles (ver el ejemplo en la
-sección "SPRITE data" de [DATAGEN.md](../../DATAGEN.md)).  Funciona, pero es
+sección "SPRITE data" de [DATAGEN.md](../../design/DATAGEN.md)).  Funciona, pero es
 mucho más engorroso que dibujar en un editor de imágenes y exportar un
 fichero PNG, y hace que los ficheros `.gdata` sean muy largos.  Yo siempre
 uso ficheros PNG.
@@ -166,7 +166,7 @@ El fantasma del salón es igual, pero flota de izquierda a derecha
 ```
 
 Todos los argumentos de `ENEMY` se describen en la sección "SCREEN data"
-de [DATAGEN.md](../../DATAGEN.md).
+de [DATAGEN.md](../../design/DATAGEN.md).
 
 ## Colocar las abejas
 
@@ -266,7 +266,7 @@ Un enemigo al que le da una pompa desaparece para el resto de la partida,
 aunque Marcos salga de la pantalla y vuelva.  La línea `BULLET` tiene más
 opciones (un frame distinto para cada dirección, un arma que hay que
 encontrar primero, autodisparo): ver la sección "HERO data" de
-[DATAGEN.md](../../DATAGEN.md).
+[DATAGEN.md](../../design/DATAGEN.md).
 
 ## A jugar
 

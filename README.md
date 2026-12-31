@@ -5,7 +5,8 @@ sprite library by Alvin Albrecht.
 
 A game that uses the JSP sprite library can also be built for the Amstrad
 CPC 464 (a ZX game through a `cpc464/game_data/` overlay): see "Building
-for the Amstrad CPC" in [USAGE-OVERVIEW](doc/USAGE-OVERVIEW.md).
+for the Amstrad CPC" in [USAGE-OVERVIEW](doc/design/USAGE-OVERVIEW.md), and the
+chapter on [the Amstrad CPC](doc/manual/17-CPC.md) of the manual.
 
 Its initial purpose is the generation of adventure games with zenital
 pespective, but it will evolve to support other types of games, e.g.
@@ -18,14 +19,15 @@ The public GIT repository for this engine is https://github.com/jorgegv/rage1
 
 Bug reports, comments, enhancements and pull requests are very welcome.
 
-See `doc` directory for engine usage and development documentation.
-Apologies for not being complete; if in doubt, navigate the source :-)
+## Documentation
 
-See [TODO](doc/TODO.md) for some short term enhancements which are in the works,
-and feel free to suggest more by opening GitHub issues!
+* The [manual](doc/manual/README.md) explains how a game is made up and each of its parts, with
+  examples and a reference of all the directives. Also [in Spanish](doc/manual/es/README.md)
+* The [tutorial](doc/tutorial/README.md) makes a full game, step by step
+* The [documentation index](doc/README.md) lists the rest, with the design documents of the
+  engine
 
-See [USAGE-OVERVIEW](doc/USAGE-OVERVIEW.md) for detailed info about how a RAGE1 game can be
-developed, understanding the inputs and outputs of the engine, etc.
+Feel free to suggest enhancements by opening GitHub issues!
 
 You can also chat about the engine, your ideas, proposals and possibly games
 built around it in the [GitHub RAGE1 Discussions forum](https://github.com/jorgegv/rage1/discussions/12)

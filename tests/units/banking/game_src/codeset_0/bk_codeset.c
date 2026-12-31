@@ -12,7 +12,7 @@
 // doc/testing/TEST-PLAN.md 6.15). Codeset code cannot call rt (it is linked
 // on its own, at 0xC000 in its bank), so each function leaves a marker in
 // game_state.custom_data, reached through the codeset assets struct at
-// 0xC000 (doc/DATAGEN.md CUSTOM_STATE_DATA), which home code checks:
+// 0xC000 (doc/design/DATAGEN.md CUSTOM_STATE_DATA), which home code checks:
 // custom_data[0]/[1] are set by the custom functions, [2]..[5] count the
 // MENU, INTRO, GAME_END and GAME_OVER calls, [6]/[7] get the argument of
 // the crumb action (U-banking-07).

@@ -872,7 +872,7 @@ sub generate_assembler_loader {
 
 ###############################################################################
 ##
-## Whole files of the game for other media (#532, doc/BIN-TARGETS.md): the
+## Whole files of the game for other media (#532, doc/design/BIN-TARGETS.md): the
 ## tool writes the loader's source, assembles it and packs the file.
 ##
 ###############################################################################
@@ -1116,7 +1116,7 @@ sub generate_vtdsk {
 ###############################################################################
 ##
 ## p3dsk (#532): the loader of the +3DOS disc, BIN_TARGET p3dsk
-## (doc/BIN-TARGETS.md).  It reads files with +3DOS, and leaves the memory as
+## (doc/design/BIN-TARGETS.md).  It reads files with +3DOS, and leaves the memory as
 ## the loader of the tape does when it runs the SUBs.
 ##
 ## While +3DOS works it needs bank 7 and the system variables, and the loader

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-22: CPC_SCREEN_POSITION, where the 32x24 game screen sits on the
-# 40x25 CPC screen, 80x25 in CPC_MODE 2 (doc/DATAGEN.md; #347, #430)
+# 40x25 CPC screen, 80x25 in CPC_MODE 2 (doc/design/DATAGEN.md; #347, #430)
 #
 # The base fixture says ZX_TARGET 48; the CPC cases replace it with PLATFORM
 # cpc464:

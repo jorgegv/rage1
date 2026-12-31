@@ -194,7 +194,7 @@ sub btile_pointers {
 
 # cell_map_cells( $bytes, $table, $size, $chain ): the cell of each number of the
 # cell maps (undef for 0), from the bytes of the cells and their table, as the
-# engine reads them (doc/CELL-MAPS.md): packed with the Chain, or overlapped.
+# engine reads them (doc/design/CELL-MAPS.md): packed with the Chain, or overlapped.
 # Dies if something in them is not right.  Returns them, and in the second place
 # the number of segments with the Chain, or the bytes used without it
 sub cell_map_cells {

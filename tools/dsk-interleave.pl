@@ -20,7 +20,7 @@
 # them one by one and is not ready for the next one in time, so in that order
 # it waits a whole turn of the disc, 0.2 seconds, for almost every sector.
 # The two places are the time that the head takes to go to the next track
-# (doc/CPC-LOADERS.md).
+# (doc/design/CPC-LOADERS.md).
 #
 # It also frees the empty entries of the directory.  z88dk-appmake writes one,
 # all zeros, after each file of 16 blocks (from 15,361 to 16,384 bytes with its

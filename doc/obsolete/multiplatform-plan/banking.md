@@ -39,7 +39,7 @@ Conventions used in this file:
 
 ### 1.1 ZX 128K paging model (port 0x7FFD)
 
-The ZX 128 paging model is documented in `doc/BANKING-DESIGN.md` and
+The ZX 128 paging model is documented in `doc/design/BANKING-DESIGN.md` and
 implemented in `engine/src/00bswitch.c`. The salient mechanics:
 
 - The upper 16 KB page (`0xC000–0xFFFF`) is the **only** memory
@@ -68,10 +68,10 @@ implemented in `engine/src/00bswitch.c`. The salient mechanics:
   Bank tracking is interrupt-safe via `interrupt_nesting_level`
   bookkeeping
   (`engine/src/00bswitch.c:86-104`,
-  `doc/BANKED-FUNCTIONS.md:160-198`).
+  `doc/design/BANKED-FUNCTIONS.md:160-198`).
 
 Memory map at runtime (default SP1 / 128K profile from
-`doc/BANKING-DESIGN.md:30-39`):
+`doc/design/BANKING-DESIGN.md:30-39`):
 
 ```
 0x0000–0x3FFF  ROM (48K)                       16384 B
@@ -95,7 +95,7 @@ and consumed by `Makefile.common:96-100` and
 
 ### 1.2 Datasets — what they are, how they're emitted, how they're loaded
 
-**Concept** (`doc/BANKING-DESIGN.md:256-301`). A *dataset* is a
+**Concept** (`doc/design/BANKING-DESIGN.md:256-301`). A *dataset* is a
 self-contained blob of game data (screens, BTiles, sprites, flow
 rules, enemy graphics) whose pointers reference only its own
 contents or fixed home-bank symbols. Each screen belongs to exactly
@@ -109,7 +109,7 @@ already current).
    dataset).
 2. Each `dataset_N.bin` is compiled by `zcc +zx --no-crt` (no CRT,
    standalone) with `ORG 0x5B00` enforced via the **"__orgit" trick**
-   (`doc/BANKING-DESIGN.md:312-321`) so every internal pointer is
+   (`doc/design/BANKING-DESIGN.md:312-321`) so every internal pointer is
    already resolved for the runtime load address.
 3. `dataset_N.bin` is checked against `DATASET_MAXSIZE` (computed by
    `datagen.pl` and exposed in `build/generated/game_data.h`,
@@ -170,14 +170,14 @@ not portable as written:
 
 ### 1.3 Codesets — same
 
-**Concept** (`doc/CODESET-DESIGN.md`). A *codeset* is a 16 KB block
+**Concept** (`doc/design/CODESET-DESIGN.md`). A *codeset* is a 16 KB block
 of **executable** code that lives at `0xC000` while its bank is
 paged. Unlike datasets, codesets are **not** decompressed into low
 memory; the code is run directly from the swap window. Used for
 optional game functions and (for codeset 0) engine code that the
 team has chosen to migrate out of low memory.
 
-**Constraints** (`doc/CODESET-DESIGN.md:31-48`, also
+**Constraints** (`doc/design/CODESET-DESIGN.md:31-48`, also
 `engine/src/codeset.c`):
 
 - A codeset can mutate **only** global home-bank state and its own
@@ -213,15 +213,15 @@ team has chosen to migrate out of low memory.
 - `banktool.pl` emits `codeset_info.asm` (analogous to
   `dataset_info.asm`).
 - Engine code that *is* migrated to codeset 0 lives under
-  `engine/codeset/N/` (per `doc/CODESET-DESIGN.md:218-237`) and is
+  `engine/codeset/N/` (per `doc/design/CODESET-DESIGN.md:218-237`) and is
   copied to the appropriate build directory by the build glue.
 - A **48K fallback path**: in 48K builds, `codeset_call_function()`
   is `#define`d away to a direct call
-  (`doc/CODESET-DESIGN.md:218-263`); no infrastructure cost.
+  (`doc/design/CODESET-DESIGN.md:218-263`); no infrastructure cost.
 
 ### 1.4 SUBs — same
 
-**Concept** (`doc/SINGLE-USE-BLOBS.md`). A *Single Use Blob* is a
+**Concept** (`doc/design/SINGLE-USE-BLOBS.md`). A *Single Use Blob* is a
 self-contained binary (typically intro / credits / preboot demo)
 that runs once after load, **before** RAGE1's main() takes control.
 It uses buffers (the dataset decompression buffer at `0x5B00`, the
@@ -229,7 +229,7 @@ SP1 buffer at `0xD1ED`) that are not yet populated, then discards
 itself when RAGE1 boots.
 
 **`.gdata` declaration**
-(`doc/SINGLE-USE-BLOBS.md:36-69`,
+(`doc/design/SINGLE-USE-BLOBS.md:36-69`,
 `tools/loadertool.pl:102-117`,
 `games/sub_bufs_128/game_data/game_config/Game.gdata`):
 
@@ -246,7 +246,7 @@ SINGLE_USE_BLOB NAME=foo LOAD_ADDRESS=0x6500 ORG_ADDRESS=0xD200 \
   contents of `ORG_ADDRESS..(ORG_ADDRESS+size)` into
   `LOAD_ADDRESS..` before running the SUB, and swaps them back
   afterwards (`tools/loadertool.pl:323-348`,
-  `doc/SINGLE-USE-BLOBS.md:55-66`).
+  `doc/design/SINGLE-USE-BLOBS.md:55-66`).
 
 **Build** (`Makefile-128:104-124`,
 `games/sub_bufs_128/game_src/sub_dsbuf*/Makefile`):
@@ -266,7 +266,7 @@ SINGLE_USE_BLOB NAME=foo LOAD_ADDRESS=0x6500 ORG_ADDRESS=0xD200 \
    swap; `di`; `call RUN_ADDRESS`; optional unswap.
 3. Finally `jp` into main.
 4. SUBs must run with interrupts disabled
-   (`doc/SINGLE-USE-BLOBS.md:88-94`) because the bank 7 / SYSVARS
+   (`doc/design/SINGLE-USE-BLOBS.md:88-94`) because the bank 7 / SYSVARS
    area is repurposed.
 
 The SUB infrastructure is **almost** ZX-agnostic. The only
@@ -296,7 +296,7 @@ The current low-memory contract is enforced by:
 1. **`mmap.inc`** (248 lines, all `section …` directives). It
    reorders the linker section sequence so that `data_*`, `bss_*`
    and `rodata_*` are placed *before* code, preventing data drift
-   above `0xC000` (`doc/BANKING-DESIGN.md:485-513`).
+   above `0xC000` (`doc/design/BANKING-DESIGN.md:485-513`).
 2. **`tools/lowmemsym.pl`** (called from `Makefile-128:64`,
    target `lowmemcheck`). Reads `main.map`, asserts that every
    symbol listed in `ALL_LOWMEM_SYMBOLS` is linked below `0xC000`.
@@ -335,7 +335,7 @@ is paged. The locked-down set is small and well-identified:
 ### 1.6 ZX 48K (no banking)
 
 The 48K build sidesteps banking entirely
-(`doc/BANKING-DESIGN.md:452-468`,
+(`doc/design/BANKING-DESIGN.md:452-468`,
 `zpragma-48.inc`,
 `Makefile-48`):
 
@@ -355,11 +355,11 @@ The 48K build sidesteps banking entirely
   (`Makefile-48:28-30`). The `banked_code/128/` files are simply
   not compiled.
 - No codesets at runtime (codeset macros expand to direct calls
-  per `doc/CODESET-DESIGN.md:173-198`).
-- SUBs **still work** in 48K (`doc/SINGLE-USE-BLOBS.md:6-9, 70-72`,
+  per `doc/design/CODESET-DESIGN.md:173-198`).
+- SUBs **still work** in 48K (`doc/design/SINGLE-USE-BLOBS.md:6-9, 70-72`,
   `games/sub_bufs_48`). Only the DSBUF-target SUB is gated to 128K
   by the documented check
-  (`doc/SINGLE-USE-BLOBS.md:70-72`). SP1-buffer SUBs work on both.
+  (`doc/design/SINGLE-USE-BLOBS.md:70-72`). SP1-buffer SUBs work on both.
 
 So ZX 48K is a *degenerate case* of the banking model: same
 `.gdata` syntax, same engine source compiled with
@@ -606,7 +606,7 @@ above).
 
 #### 3.1.1 zx48
 
-Status quo (`doc/BANKING-DESIGN.md:452-468`, `zpragma-48.inc`):
+Status quo (`doc/design/BANKING-DESIGN.md:452-468`, `zpragma-48.inc`):
 
 ```
 0x0000–0x3FFF  ROM
@@ -626,7 +626,7 @@ no-op (assets live in `home_assets`).
 
 #### 3.1.2 zx128
 
-Status quo (`doc/BANKING-DESIGN.md:30-39`):
+Status quo (`doc/design/BANKING-DESIGN.md:30-39`):
 
 ```
 0x0000–0x3FFF  ROM
@@ -976,7 +976,7 @@ ORG = DEST = `0x5B00`; the swap window at `0xC000` is only the
 **Banked engine code on cpc-banked**:
 - `banked_code.bin` compiled ORG `0x4000`. The "table of function
   pointers at the start of the bank" pattern
-  (`doc/BANKED-FUNCTIONS.md:23-31`, also
+  (`doc/design/BANKED-FUNCTIONS.md:23-31`, also
   `tools/generate_banked_function_defs.pl:57`) is unchanged: the
   table is at the bank's base, which is `0x4000` on cpc-banked,
   `0xC000` on ZX 128.
@@ -1755,7 +1755,7 @@ producing real CPC bank binaries and a working CPC asmloader.
      after setting the right MMR config.
   2. Optionally decompress (datasets are ZX0; codesets and
      banked-code are uncompressed).
-  3. Load SUBs (§3.2 / `doc/SINGLE-USE-BLOBS.md`).
+  3. Load SUBs (§3.2 / `doc/design/SINGLE-USE-BLOBS.md`).
   4. Reset MMR to Config 0; `jp $MAIN_CODE_START`.
 - **B7-3** Update `tools/loadertool.pl` to read templates from
   `engine/loader-<platform>/asmloader.asm.in` and do variable
@@ -1766,7 +1766,7 @@ producing real CPC bank binaries and a working CPC asmloader.
   DSBUF-equivalent live (`0x8000`-region)? Where does
   SP1-buffer-equivalent live (depends on cpctelera —
   `cpc-renderer.md` Phase R2 should have surfaced this)? Document
-  defaults in `doc/SINGLE-USE-BLOBS.md`.
+  defaults in `doc/design/SINGLE-USE-BLOBS.md`.
 - **B7-5** Add a CPC-banked smoke-test game
   (`games/cpc-banked-test/`) with one trivial dataset, one
   trivial codeset, no SUBs. Build, run on emulator, observe
@@ -1786,7 +1786,7 @@ the swap/restore and decompress paths.
 - **B8-1** Define SUB-target buffer addresses for cpc-flat (likely
   the cpctelera sprite library's scratch buffer if it has one)
   and cpc-banked (the dataset buffer). Update
-  `doc/SINGLE-USE-BLOBS.md` with a per-platform table.
+  `doc/design/SINGLE-USE-BLOBS.md` with a per-platform table.
 - **B8-2** Update the CPC asmloader template (B7-2 already in
   place) with SUB load + swap + decompress + run logic, mirroring
   `tools/loadertool.pl:274-348`. Use cpctelera firmware-disabled
@@ -1828,8 +1828,8 @@ removed — old spellings stay accepted indefinitely.
   the old macros keep building. Documentation pass only: record
   in `CHANGELOG.md` that the canonical macros are the new
   `BUILD_FEATURE_PLATFORM_*` family.
-- **B9-5** Update `doc/BANKING-DESIGN.md`, `doc/CODESET-DESIGN.md`,
-  `doc/SINGLE-USE-BLOBS.md`, `doc/BANKED-FUNCTIONS.md` to reflect
+- **B9-5** Update `doc/design/BANKING-DESIGN.md`, `doc/design/CODESET-DESIGN.md`,
+  `doc/design/SINGLE-USE-BLOBS.md`, `doc/design/BANKED-FUNCTIONS.md` to reflect
   the per-platform model. Add cross-links to this document.
 - **Phase-exit criteria**:
   - No reference to "zx-only" naming in the banking code path

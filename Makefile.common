@@ -97,7 +97,7 @@ BIN_DATASETS		= $(DATASET_DIRS:.src=.bin)
 ZX0_DATASETS		= $(BIN_DATASETS:.bin=.zx0)
 DATASET_MAXSIZE		= $(shell grep BUILD_MAX_DATASET_SIZE $(GENERATED_DIR)/game_data.h | awk '{print $$3}' )
 
-# The cell maps (#530, doc/CELL-MAPS.md): when datagen wrote
+# The cell maps (#530, doc/design/CELL-MAPS.md): when datagen wrote
 # generated/cell_maps/, the memory that they take from the end of the dataset
 # buffer, and the size of a cell for banktool
 CELL_MAPS_DIR		= $(GENERATED_DIR)/cell_maps
@@ -116,7 +116,7 @@ GAME_SCREEN_STORE	= $(shell cat $(GDATA_FILES) $(GDATA_PATCHES) /dev/null 2>/dev
 BANKTOOL_CELL_MAPS	= $(if $(CELL_MAPS_TAB),-m $(CELL_MAP_CELL_SIZE)$(if $(shell grep -sw BUILD_FEATURE_CELL_MAPS_CHAIN $(GENERATED_DIR)/features.h), -C),$(if $(filter CELLMAP,$(GAME_SCREEN_STORE)),-m 0))
 
 # The end of the message of a dataset that does not fit in the buffer
-DATASET_TOO_BIG_HINT	= $(if $(CELL_MAPS_TAB), (the cell maps take $(CELL_MAP_LOW_SIZE) of the buffer): move screens to another dataset or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md),: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/SCREEN-STORE.md))
+DATASET_TOO_BIG_HINT	= $(if $(CELL_MAPS_TAB), (the cell maps take $(CELL_MAP_LOW_SIZE) of the buffer): move screens to another dataset or try SCREEN_STORE BTILE (doc/manual/16-MEMORY.md),: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/manual/16-MEMORY.md))
 
 # Puts after the packed dataset $@ the packed grids of its screens, if any, from
 # the last screen to the first, each one with its size (2 bytes) after it
@@ -248,7 +248,7 @@ CODESET_ASSETS_BASE_CPC	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"codeset_assets_base"} // "0x4000"')
 
-# The files that this build makes (#532, BIN_TARGET in doc/DATAGEN.md): the
+# The files that this build makes (#532, BIN_TARGET in doc/design/DATAGEN.md): the
 # targets of the game, which datagen leaves in generated/bin_targets when it
 # has a BIN_TARGET, already checked, or the platform's default.  bin-<target>
 # makes the file of one from a finished build, $(call bin_file,<target>).
@@ -551,7 +551,7 @@ _BUILT_ZX_TARGET	= $(patsubst BUILD_FEATURE_ZX_TARGET_%,%,$(shell grep -m1 -ow '
 # if there is none, or its file is not there
 run_target	= $(firstword $(filter $(1),$(BIN_TARGETS)))
 run_check	= if [ -z "$(BUILT_PLATFORM)" ]; then echo "** Error: there is no build to run: run 'make build' first"; exit 1; \
-		elif [ -z "$(2)" ]; then echo "** Error: $(1) cannot load what the last build makes ($(BIN_TARGETS), for $(BUILT_PLATFORM)): see BIN_TARGET in doc/DATAGEN.md"; exit 1; \
+		elif [ -z "$(2)" ]; then echo "** Error: $(1) cannot load what the last build makes ($(BIN_TARGETS), for $(BUILT_PLATFORM)): see BIN_TARGET in doc/manual/18-BUILDING.md"; exit 1; \
 		elif [ ! -e "$(call bin_file,$(2))" ]; then echo "** Error: there is no $(call bin_file,$(2)): run 'make build' first"; exit 1; fi
 
 # JNEXT command line: the last build's machine for the TAP (48k/128k), a Next

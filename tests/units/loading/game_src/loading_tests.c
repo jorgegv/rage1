@@ -16,7 +16,7 @@
 // U-loading-04: the BINARY_DATA items of variants/bindata/game_config.extra
 // are slices of bindata.dat, whose byte i is BD_BYTE(i) (the formula
 // mkdata.pl writes the file with). For each item the expected bytes are the
-// slice the directive names (doc/DATAGEN.md: the whole file without
+// slice the directive names (doc/design/DATAGEN.md: the whole file without
 // OFFSET/SIZE); a COMPRESS=1 item is ZX0 data, so it is decompressed with
 // z88dk's dzx0_standard() and the result must be the slice and nothing
 // more (four guard bytes after it untouched). An uncompressed item must

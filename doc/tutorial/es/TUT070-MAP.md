@@ -249,8 +249,8 @@ pared de abajo (mide 24 píxeles de alto).
 
 Estas son nuestras primeras reglas; habrá muchas más en los siguientes
 capítulos.  Las reglas, sus condiciones y sus acciones están en
-[DATAGEN.md](../../DATAGEN.md), sección "FLOWGEN", y la receta para las
-puertas en [RECIPES.md](../../RECIPES.md), sección "Jumping from one screen
+[DATAGEN.md](../../design/DATAGEN.md), sección "FLOWGEN", y la receta para las
+puertas en [RECIPES.md](../../design/RECIPES.md), sección "Jumping from one screen
 to another".
 
 ## Explorar la casa
@@ -295,7 +295,7 @@ dos formas hacen el mismo tipo de juego.  Mi consejo: con 3 o 4 pantallas,
 defínelas a mano, como hemos hecho; con más, usa mapgen.  Nuestro juego se
 queda con sus pantallas hechas a mano, pero tiene todos los ficheros
 necesarios para hacer la misma casa con mapgen, así que vamos a probarlo.
-El manual de mapgen es [MAPGEN.md](../../MAPGEN.md).
+El manual de mapgen es [MAPGEN.md](../../design/MAPGEN.md).
 
 ### Los BTiles: ficheros TILEDEF
 
@@ -306,7 +306,7 @@ enumera sus BTiles, uno por línea.  Estos son los nuestros,
 `game_data/png/house.tiledef`:
 
 ```
-# the BTiles of house.png, for mapgen (doc/MAPGEN.md):
+# the BTiles of house.png, for mapgen (doc/design/MAPGEN.md):
 # name, row, column, width and height (in cells, from 0), and type
 Wall	0 0 2 2 obstacle
 Tree	0 6 2 3 obstacle
@@ -315,7 +315,7 @@ Tree	0 6 2 3 obstacle
 y `game_data/png/tiles.tiledef`:
 
 ```
-# the BTiles of tiles.png, for mapgen (doc/MAPGEN.md):
+# the BTiles of tiles.png, for mapgen (doc/design/MAPGEN.md):
 # name, row, column, width and height (in cells, from 0), and type
 Table		0 12 4 3 obstacle
 ChairRight	0 16 2 2 obstacle
@@ -369,7 +369,7 @@ pantallas van en un fichero MAPDEF, con el nombre del mapa y la extensión
 `.mapdef`: `game_data/png/map.mapdef`:
 
 ```
-# the screens of map.png, for mapgen (doc/MAPGEN.md): row and column of the
+# the screens of map.png, for mapgen (doc/design/MAPGEN.md): row and column of the
 # screen in the map (from 0), and its settings (an _ in the title is a space)
 0 0 name=Bedroom title=MARCOS'S_BEDROOM hero.startup_xpos=120 hero.startup_ypos=88
 0 1 name=Hallway title=THE_HALLWAY hero.startup_xpos=56 hero.startup_ypos=88
@@ -570,7 +570,7 @@ no se editan nunca a mano: lo que el mapa no tiene va en otros ficheros.
   ```
 
   Los enemigos y los objetos de los siguientes capítulos irían también en
-  parches (ver [DATAGEN.md](../../DATAGEN.md), sección "Patching
+  parches (ver [DATAGEN.md](../../design/DATAGEN.md), sección "Patching
   automatically generated SCREEN definitions").
 
 He compilado una copia de nuestro juego de esta forma: las pantallas y las

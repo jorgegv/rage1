@@ -354,7 +354,7 @@ $(ASMLOADER_BIN):
 	$(ZCC) $(ZCC_TARGET) $(CFLAGS) $(CFLAGS_LIST) --no-crt $(ASMLOADER_SRC) -o $(ASMLOADER_BIN)
 
 ##
-## SUBs (#364, doc/SINGLE-USE-BLOBS.md): each built by its own Makefile
+## SUBs (#364, doc/design/SINGLE-USE-BLOBS.md): each built by its own Makefile
 ## (game_src/sub_<name>/, target sub_bin), as on ZX.  A game with SUBs boots
 ## from the BASIC loader loadertool writes: sub-dsk replaces the disc with
 ## one holding GAME (that loader, ASCII), MAIN (the main binary) and the
@@ -429,7 +429,7 @@ $(CDT_FILE): $(CPC_FILE)
 	fi
 
 ##
-## The loading screen (#381, doc/DATAGEN.md LOADING_SCREEN): when datagen
+## The loading screen (#381, doc/design/DATAGEN.md LOADING_SCREEN): when datagen
 ## wrote $(LOADSCREEN_SCR) (LOADING_SCREEN PNG=...), the disc and the tape
 ## start with the loading screen stage (engine/loader-cpc/loadscreen.asm)
 ## as GAME, loaded at loadscreen_org (memory_map.cpc-flat), which shows the

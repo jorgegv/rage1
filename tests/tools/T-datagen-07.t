@@ -43,7 +43,7 @@
 #   -seqdelay enemies with SEQUENCE_DELAY=5, =0 and none get sequence_delay 5,
 #             0 and the documented default 1 (D-10, fixed in #225)
 #   -png      PNG transformations: a btile's PNG_HMIRROR=1, PNG_VMIRROR=1 and
-#             PNG_ROTATE=1 (90 degrees counter-clockwise, doc/DATAGEN.md), a
+#             PNG_ROTATE=1 (90 degrees counter-clockwise, doc/design/DATAGEN.md), a
 #             sprite's PNG_DATA and PNG_MASK HMIRROR=1 / VMIRROR=1: the game
 #             gives the same output as a reference that reads, without the
 #             option, a PNG transformed here pixel by pixel (control: without

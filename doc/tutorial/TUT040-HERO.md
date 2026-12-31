@@ -129,7 +129,7 @@ A sequence is a list of frames, which the engine shows in a loop while the
 sequence is running.  Marcos has one for each direction.  Frames 24 to 27,
 the steady frames, are in no sequence: the hero uses them when he stops.
 
-The full syntax of sprites is in [DATAGEN.md](../DATAGEN.md), section
+The full syntax of sprites is in [DATAGEN.md](../design/DATAGEN.md), section
 "SPRITE data".
 
 ## The hero
@@ -179,7 +179,7 @@ END_HERO
   with the template's bullet sprite `Bullet01`; Marcos gets his soap
   bubbles in [chapter 8](TUT080-ENEMIES.md).
 
-All the hero settings are in [DATAGEN.md](../DATAGEN.md), section "HERO
+All the hero settings are in [DATAGEN.md](../design/DATAGEN.md), section "HERO
 data".
 
 ## The lives

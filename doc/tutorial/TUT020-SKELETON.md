@@ -73,7 +73,7 @@ git commit -m "New game from the RAGE1 template"
 (If GIT asks who you are, it shows the two `git config` commands to type
 first.)
 
-See [USAGE-OVERVIEW.md](../USAGE-OVERVIEW.md) (section "New game
+See [USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md) (section "New game
 creation") for all the details, e.g. how to create the game in a directory
 that is not a GIT repository, how to build it with another RAGE1 checkout,
 or how to move it to a newer RAGE1 version.
@@ -113,7 +113,7 @@ mygame
 
   As the game grows we will add more of them, e.g. `flow` for the game
   rules (chapter 10).  The build reads the `.gdata` files of these
-  directories; their syntax is described in [DATAGEN.md](../DATAGEN.md).
+  directories; their syntax is described in [DATAGEN.md](../design/DATAGEN.md).
 
 - `game_src`: your custom game code (C or assembler).  The template has
   just a menu function in `menu.c`, which selects the keyboard as the

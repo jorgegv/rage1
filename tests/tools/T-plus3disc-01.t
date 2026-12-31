@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # T-plus3disc-01: tools/plus3disc.pl, the +3DOS disc of BIN_TARGET p3dsk, and
 # RAGE::DSK, the container of its image (doc/testing/TEST-PLAN.md §5.3,
-# doc/BIN-TARGETS.md, #532).  The image is read back here from its sectors and
+# doc/design/BIN-TARGETS.md, #532).  The image is read back here from its sectors and
 # its directory, as +3DOS does: 40 tracks of 9 sectors of 512 bytes, one
 # reserved, blocks of 1K, two of them the directory.  Checks:
 #   - every file has its name, its size and its bytes after a right header of

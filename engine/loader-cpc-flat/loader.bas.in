@@ -1,5 +1,5 @@
 ; RAGE1 cpc-flat BASIC loader, for a game with SUBs (#364,
-; doc/SINGLE-USE-BLOBS.md).  tools/loadertool.pl numbers the lines that do
+; doc/design/SINGLE-USE-BLOBS.md).  tools/loadertool.pl numbers the lines that do
 ; not start with ';' and writes them as an ASCII BASIC file, GAME on the
 ; disc, so RUN"GAME. boots the game as it does a game without SUBs.
 ; It keeps BASIC's variables below the SUBs (MEMORY), loads them all, runs

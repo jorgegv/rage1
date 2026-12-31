@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# T-datagen-36: the packing of the cells of the cell maps (doc/CELL-MAPS.md,
-# doc/BTILE-DATA-DEDUPE.md), from the subs of RAGE::Datagen::CellMaps: Jigsaw, the
+# T-datagen-36: the packing of the cells of the cell maps (doc/design/CELL-MAPS.md,
+# doc/design/BTILE-DATA-DEDUPE.md), from the subs of RAGE::Datagen::CellMaps: Jigsaw, the
 # Greedy and the Chain
 #   -cells    in cells of 8, 16 and 32 bytes, with less and with more than 255
 #             of them, each algorithm gives back the same cells from its bytes

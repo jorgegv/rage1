@@ -3,7 +3,7 @@
 # (doc/testing/TEST-PLAN.md §5.3)
 #
 # JSP's code and data above 0xC000 are not there while another bank is paged
-# in (doc/CODESET-DESIGN.md).  The rules of Makefile-zx128 run on their own in
+# in (doc/design/CODESET-DESIGN.md).  The rules of Makefile-zx128 run on their own in
 # a temporary directory (Makefile-zx128, Makefile.common, mmap-zx.inc, etc/,
 # tools/ and external/ linked from the repository):
 #   -call     a CODESET that calls jsp_redraw(): its link fails, naming the

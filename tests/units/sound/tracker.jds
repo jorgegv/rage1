@@ -9,7 +9,7 @@
 ; player running (muted == 0); it must stay below one 128K frame,
 ; 228 x 311 = 70908 T-states (567264 master cycles; CYCLE differences are
 ; exact across its 32-bit wrap). The ISR runs with interrupts enabled after
-; its first banked call (memory_switch_bank's EI, doc/BANKED-FUNCTIONS.md
+; its first banked call (memory_switch_bank's EI, doc/design/BANKED-FUNCTIONS.md
 ; "Interrupts", case a), so an ISR longer than a frame is re-entered: the
 ; span is taken from the outermost entry to its RETI, and any nested entry
 ; fails the case by itself.

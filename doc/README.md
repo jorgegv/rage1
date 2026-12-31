@@ -1,96 +1,86 @@
-# RAGE1 Game library
+# RAGE1 documentation
 
-## Quick Start
+## To make a game
 
-* **NEW!** [TUTORIAL](tutorial/README.md): a detailed walkthrough of the
-  creation of a full game, using the first phase of Famargon as an example. 
-  Famargon is my little Spectrum family game
+* [MANUAL](manual/README.md): the user's guide. What a game is made of, and each of its
+  parts in a chapter of its own, with examples and a reference of all the directives. Also
+  [in Spanish](manual/es/README.md)
+
+* [TUTORIAL](tutorial/README.md): a detailed walkthrough of the creation of a full game,
+  using the first phase of Famargon as an example. Famargon is my little Spectrum family
+  game
 
 * [REQUIREMENTS.md](REQUIREMENTS.md): requirements needed to compile and run
 
-* [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md): how to use the engine to create your own
-  game - Start with this one! Its section "Building for the Amstrad CPC"
-  explains how to build a game for the CPC 464
+* [credits.md](credits.md): the libraries and tools of others that RAGE1 uses, and
+  what their licences ask of you if you publish a game
 
-* [SCREEN-STORE.md](SCREEN-STORE.md): the two ways to store the screens of a
-  game, which one to choose, and what to do when a game does not fit
+## Design documents
 
-* [BIN-TARGETS.md](BIN-TARGETS.md): the files that a build can make, tapes, discs
-  and `.nex`, and how to choose them
+How each part of RAGE1 works, in detail. You do not need them to make a game; read them if
+you want to contribute to the engine, or to know more than the manual tells.
 
-* [COLOUR-THEMES.md](COLOUR-THEMES.md): how to let the player choose the colours
-  of the game in the menu, on the ZX and on the CPC
+The game data and the tools:
 
-## General information
+* [DATAGEN.md](design/DATAGEN.md): the full specification of the `.gdata` language
+* [TOOLS.md](design/TOOLS.md): the tools in the `tools` directory
+* [USAGE-OVERVIEW.md](design/USAGE-OVERVIEW.md): the inputs and outputs of a build, and
+  building for the Amstrad CPC
+* [MAPGEN.md](design/MAPGEN.md) and [MAPGEN-DESIGN.md](design/MAPGEN-DESIGN.md): the tool
+  that makes the screens from a PNG map, its use and its design
+* [BTILEGEN.md](design/BTILEGEN.md): the tool that makes the BTiles from a PNG image
+* [MAP-SCREEN-DATA-DESIGN.md](design/MAP-SCREEN-DATA-DESIGN.md): how `SCREEN_DATA` maps are
+  compiled
+* [BIN-TARGETS.md](design/BIN-TARGETS.md): the files that a build can make, and how to
+  choose them
+* [FUSE-DEBUG.md](design/FUSE-DEBUG.md): debugging aids for the FUSE emulator
 
-* [TOOLS.md](TOOLS.md): an overview of the RAGE1 tools that can be found in
-  the `tools` directory
+The engine:
 
-* [DATAGEN.md](DATAGEN.md): design and manual of DataGen, a game data
-  generation and scripting tool (sprites, tiles, items, game flow,
-  conditions, actions, etc.)
+* [DESIGN.md](design/DESIGN.md): the game flow and the main loop
+* [GAME-EVENTS.md](design/GAME-EVENTS.md): the game events and their rules
+* [RECIPES.md](design/RECIPES.md): common behaviours of adventure games, and how to do them
+* [COLOUR-THEMES.md](design/COLOUR-THEMES.md): letting the player choose the colours
+* [CONDITIONAL-COMPILATION.md](design/CONDITIONAL-COMPILATION.md): how only the functions that
+  a game uses go into the program
+* [OPTIMIZATIONS.md](design/OPTIMIZATIONS.md): general directions to optimize code and data
+  for the Z80
 
-* [RECIPES.md](RECIPES.md): common behaviours which are commonly used in
-  adventure games, and how you would implement within RAGE1
+Memory:
 
-* [FUSE-DEBUG.md](FUSE-DEBUG.md): debugging aids implemented in RAGE1 if you
-  are using FUSE spectrum emulator
+* [MEMORY-MAP.md](design/MEMORY-MAP.md) and [CPC-MEMORY-MAP.md](design/CPC-MEMORY-MAP.md): the
+  memory maps on the ZX and on the CPC
+* [MEMORY-BUILD-TIPS.md](design/MEMORY-BUILD-TIPS.md),
+  [DATASET-TIPS.md](design/DATASET-TIPS.md) and [CODESET-TIPS.md](design/CODESET-TIPS.md):
+  advice to make a game fit
+* [SCREEN-STORE.md](design/SCREEN-STORE.md) and [CELL-MAPS.md](design/CELL-MAPS.md): the two
+  ways to store the screens, and the format of the packed one
+* [SHARED-BTILE-CELLS.md](design/SHARED-BTILE-CELLS.md) and
+  [BTILE-DATA-DEDUPE.md](design/BTILE-DATA-DEDUPE.md): storing equal BTile data once
+* [BANKING-DESIGN.md](design/BANKING-DESIGN.md), [CODESET-DESIGN.md](design/CODESET-DESIGN.md)
+  and [BANKED-FUNCTIONS.md](design/BANKED-FUNCTIONS.md): how the memory banks hold data, code
+  of the game and code of the engine
+* [SINGLE-USE-BLOBS.md](design/SINGLE-USE-BLOBS.md): programs that run once and leave their
+  memory free
+* [CPC-LOADERS.md](design/CPC-LOADERS.md): how a game is loaded on the CPC, from disc and tape
 
-## Design details
-
-THe following documents decribe the internals of several subsystems in RAGE1
-and their implementation details. Please read carefully if you wish to
-contribute to the engine!
-
-* [DESIGN.md](DESIGN.md): general design of the game flow and main loop
-
-* [OPTIMIZATIONS.md](OPTIMIZATIONS.md): some general directions on
-  optimizing code and data for Z80
-
-* [MAP-SCREEN-DATA-DESIGN.md](MAP-SCREEN-DATA-DESIGN.md): internal design
-  for the text-mode map compiler.
-
-* [MEMORY-MAP.md](MEMORY-MAP.md): memory map for a RAGE1 game
-
-* [CPC-MEMORY-MAP.md](CPC-MEMORY-MAP.md): memory maps on the Amstrad CPC,
-  and how to read `make mem` there
-
-* [CPC-LOADERS.md](CPC-LOADERS.md): how a game is loaded on the Amstrad CPC,
-  from disc and tape, compared with the ZX loader
-
-* [SHARED-BTILE-CELLS.md](SHARED-BTILE-CELLS.md): on the CPC 6128 and the ZX 128K, how to
-  store once the BTile cells that several datasets use, to fit more screens, with one
-  line, `SHARED_BTILE_CELLS`
-
-* [CELL-MAPS.md](CELL-MAPS.md): how the scenery of the screens is stored as packed
-  grids of cells with `SCREEN_STORE CELLMAP`, on each platform. For its use, see
-  [SCREEN-STORE.md](SCREEN-STORE.md)
-
-* [MULTIPLATFORM-PLAN.md](MULTIPLATFORM-PLAN.md): the plan and the
-  decisions of the ZX Spectrum + Amstrad CPC work (issue #120)
-
-* [BANKING-DESIGN.md](BANKING-DESIGN.md): describes how banking is
-  implemented for using the extra memory banks available in the 128K
-  Spectrum models
-
-* [CODESET-DESIGN.md](CODESET-DESIGN.md): describes how RAGE1 stores extra
-  code (not data!) in higher memory banks
-
-* [BANKED-FUNCTIONS.md](BANKED-FUNCTIONS.md): describes how extra code
-  stored in CODESETs can be used and called from the main game code
-
-* [CONDITIONAL-COMPILATION.md](CONDITIONAL-COMPILATION.md): describes the
-  conditional compilation techniques used in the RAGE1 source so that only
-  the used functionality is included in the final binary
-
-* [ROADMAP.md](): lists released versions with main functionalities, and
-  future versions with expected features
+Tests: [TEST-PLAN.md](testing/TEST-PLAN.md) and
+[CPC-MODES-CHECKPOINT.md](testing/CPC-MODES-CHECKPOINT.md).
 
 ## Obsolete documents
 
-* [TODO.md](TODO.md): general checklist of desired items for the game/engine
-  (obsolete, use GitHub issue list)
+Finished plans, and studies of things that are now done in another way. They are kept for
+their history, and what they say may not be true any more.
 
-* [DEBUG-NOTES.md](DEBUG-NOTES.md): a trace of a couple of debug sessions
-  held while implementing 128K support. Only interesting for historical
-  purposes, and if you like reading about some debugging/deductions...
+* [MULTIPLATFORM-PLAN.md](obsolete/MULTIPLATFORM-PLAN.md) and its
+  [detailed plans](obsolete/multiplatform-plan/): the ZX Spectrum + Amstrad CPC work
+* [ADDING-JSP-SPRITES.md](obsolete/ADDING-JSP-SPRITES.md),
+  [GENERIC-SPRITE-LIB-REFACTOR.md](obsolete/GENERIC-SPRITE-LIB-REFACTOR.md),
+  [CPC-SPRITE-ENGINE-ANALYSIS.md](obsolete/CPC-SPRITE-ENGINE-ANALYSIS.md) and
+  [CPC-ASSET-WRAPPER.md](obsolete/CPC-ASSET-WRAPPER.md): how the JSP library and the CPC
+  graphics came to be
+* [ROADMAP.md](obsolete/ROADMAP.md): the old plan of versions (see the
+  [ChangeLog](../CHANGELOG.md) for what each version has)
+* [TODO.md](obsolete/TODO.md): an old list of wishes (use the GitHub issues)
+* [DEBUG-NOTES.md](obsolete/DEBUG-NOTES.md): a trace of some debug sessions held while the
+  128K support was made

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-20: PATCH_GAME_CONFIG, PATCH_HERO, PATCH_BTILE, PATCH_SPRITE
-# (doc/DATAGEN.md "Generalised PATCH directives"; #330)
+# (doc/design/DATAGEN.md "Generalised PATCH directives"; #330)
 #
 # Each patch file goes in game_data/patches/<section>/, which "make data"
 # (and DatagenTest's run_datagen) passes after the regular files.  Patches

@@ -19,7 +19,7 @@ package BankTest;
 #
 # The expected layout comes from the tool's contract: banks are 16 KB
 # (banktool.pl header, Makefile-128 BANK_MAXSIZE); bank 4 starts with the
-# RAGE1 banked code (doc/BANKED-FUNCTIONS.md, doc/MEMORY-MAP.md); codeset 0
+# RAGE1 banked code (doc/design/BANKED-FUNCTIONS.md, doc/design/MEMORY-MAP.md); codeset 0
 # goes to bank 6 (codeset_valid_banks in etc/rage1-config.yml); datasets go to
 # the banks listed in banktool.pl (1, 3, 7, 6, 4); dataset_info[] gives bank,
 # size and offset from 0xC000 (engine/include/rage1/dataset.h) and is read by

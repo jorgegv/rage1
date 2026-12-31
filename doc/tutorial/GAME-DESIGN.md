@@ -68,7 +68,7 @@ Marcos to the next screen.
 ## Elements and their graphics
 
 All the graphics are PNG files in `games/tutorial/game_data/png/`, cut with
-`PNG_DATA` / `PNG_MASK` lines (see [DATAGEN.md](../DATAGEN.md)).  The first
+`PNG_DATA` / `PNG_MASK` lines (see [DATAGEN.md](../design/DATAGEN.md)).  The first
 four files are Famargon's PNGs as they are; the last one holds the Famargon
 graphics that were drawn as text (`PIXELS` / `MASK` lines) in Famargon,
 drawn again as a PNG for the tutorial.
@@ -125,8 +125,8 @@ The base tree, `games/tutorial/game_data` and `games/tutorial/game_src`, is
 the finished 48K game of chapters 3-12.  The 128K stage of chapters 13-16 is
 in the `zx128/` subtree, and the CPC port of chapter 17 in the `cpc464/`
 subtree: the build copies the subtree of the platform being built over the
-base tree (see [USAGE-OVERVIEW.md](../USAGE-OVERVIEW.md) and `PLATFORM` in
-[DATAGEN.md](../DATAGEN.md)).  Each chapter tells how the files grew; the
+base tree (see [USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md) and `PLATFORM` in
+[DATAGEN.md](../design/DATAGEN.md)).  Each chapter tells how the files grew; the
 repository has only the final state.
 
 | Ch. | Chapter | Adds | Files |
@@ -155,14 +155,14 @@ repository has only the final state.
   target_game=games/tutorial PLATFORM=zx128` and `PLATFORM=cpc464` build the
   other two through their subtrees.
 - **The subtrees only add files and patches.**  They use the `PATCH_*`
-  directives of [DATAGEN.md](../DATAGEN.md) instead of replacing whole files,
+  directives of [DATAGEN.md](../design/DATAGEN.md) instead of replacing whole files,
   so each stage shows only what changes: the 128K stage adds the datasets
   (`PATCH_SCREEN`), the music (`PATCH_GAME_CONFIG` and a music flow file);
   the CPC stage adds the CPC settings (`PATCH_GAME_CONFIG`).
 - **The codeset is in the base tree.**  A subtree cannot remove a file of
   the base tree, and a codeset function must be in `game_src/codeset_N/`
   with `CODESET=N` on its `GAME_FUNCTION` line (see
-  [CODESET-TIPS.md](../CODESET-TIPS.md)).  So the games-played counter is
+  [CODESET-TIPS.md](../design/CODESET-TIPS.md)).  So the games-played counter is
   in `game_src/codeset_0/` and declared `CODESET=0` from chapter 11 on: on
   48K and on the CPC 464 there are no codesets, and datagen compiles it into
   the main program; on 128K it goes to a memory bank.  Chapter 11 mentions
@@ -171,7 +171,7 @@ repository has only the final state.
   over screens, in home memory, print it.
 - **Custom functions need no `GAME_FUNCTION` line.**  A function that a
   rule calls with `CALL_CUSTOM_FUNCTION` is declared by datagen from the
-  rule (see [DATAGEN.md](../DATAGEN.md), "Rule design"), and must be in home
+  rule (see [DATAGEN.md](../design/DATAGEN.md), "Rule design"), and must be in home
   memory (`game_src/`): the rules call it through a table of pointers.
   `GAME_FUNCTION TYPE=CUSTOM` is something else: a function that C code
   calls with `CALL_CODESET_FUNCTION_<NAME>()`, usually to put it in a

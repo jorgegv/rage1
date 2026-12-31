@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # T-loader-08: the .nex of a game for the ZX Spectrum Next (BIN_TARGET nex),
 # tools/loadertool.pl --nex (doc/testing/TEST-PLAN.md §5.3, #532,
-# doc/BIN-TARGETS.md).
+# doc/design/BIN-TARGETS.md).
 #
 #   - the header: V1.2, the number of banks and which ones, the loading
 #     screen and the border, SP at the start of the program and PC at the

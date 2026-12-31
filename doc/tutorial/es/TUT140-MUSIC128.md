@@ -108,14 +108,14 @@ lo ve el build: `game_data/music/song.asm`, no
 `zx128/game_data/music/song.asm`, porque el build copia los ficheros de
 `zx128/` encima de los del juego antes de leerlos.  La descripción completa
 de las tres líneas está en la sección "GAME_CONFIG data" de
-[DATAGEN.md](../../DATAGEN.md).
+[DATAGEN.md](../../design/DATAGEN.md).
 
 Con esto, la canción empieza desde el principio cada vez que empieza una
 partida, y se para cuando termina la partida: no suena en el menú ni en las
 pantallas de final y de game over.  Si quieres más, hay acciones de flow
 rules para cambiar la canción (`TRACKER_SELECT_SONG`), y para pararla y
 volver a arrancarla (`TRACKER_MUSIC_STOP`, `TRACKER_MUSIC_START`): ver la
-sección "Rule design" de [DATAGEN.md](../../DATAGEN.md).
+sección "Rule design" de [DATAGEN.md](../../design/DATAGEN.md).
 
 ## Efectos de sonido del AY
 

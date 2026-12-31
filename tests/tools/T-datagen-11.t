@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # T-datagen-11: SOUND defines; crumb action placement (doc/testing/TEST-PLAN.md §5.1)
 #
-#   -sound    every SOUND <KEY>=<value> (the 7 events of doc/DATAGEN.md, over
+#   -sound    every SOUND <KEY>=<value> (the 7 events of doc/design/DATAGEN.md, over
 #             two SOUND lines, numbers and beeper symbols) gives exactly one
 #             "#define SOUND_<KEY> <value>" and there are no other SOUND_
 #             defines; they come in key order (D-02, fixed in #217: they

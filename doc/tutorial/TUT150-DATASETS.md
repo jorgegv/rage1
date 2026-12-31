@@ -35,8 +35,8 @@ dataset into the buffer, and pages bank 0 in again.  Going into a screen of
 the dataset that is already unpacked costs nothing.
 
 The full memory maps, with all the addresses, are in
-[MEMORY-MAP.md](../MEMORY-MAP.md); the design of datasets is in
-[BANKING-DESIGN.md](../BANKING-DESIGN.md).
+[MEMORY-MAP.md](../design/MEMORY-MAP.md); the design of datasets is in
+[BANKING-DESIGN.md](../design/BANKING-DESIGN.md).
 
 ## What goes into a dataset
 
@@ -52,7 +52,7 @@ Some things are needed everywhere, so they always stay in the main program
 (the *home* dataset): the hero's sprite and his bullet's, the BTiles of the
 inventory items and of the lives, the rules of the game events, and any
 BTile with `DATASET home` in its definition (see `BTILE` in
-[DATAGEN.md](../DATAGEN.md)), e.g. for a menu screen that draws BTiles.
+[DATAGEN.md](../design/DATAGEN.md)), e.g. for a menu screen that draws BTiles.
 
 A BTile or a sprite that screens of two datasets use is stored in both.
 And our toys are in two places: in the home dataset, because they are
@@ -201,11 +201,11 @@ dataset, *uncompressed*, must fit in the buffer: if one does not, the build
 stops with
 
 ```
-** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes: <n> bytes too many: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/SCREEN-STORE.md)
+** ERROR: dataset_N.bin size (<size> bytes) is greater than <max> bytes: <n> bytes too many: move screens to another dataset or try SCREEN_STORE CELLMAP (doc/manual/16-MEMORY.md)
 ```
 
 `SCREEN_STORE` is the way the screens are stored.  Our game uses the default,
-and so does this tutorial; [SCREEN-STORE.md](../SCREEN-STORE.md) explains the other
+and so does this tutorial; [SCREEN-STORE.md](../design/SCREEN-STORE.md) explains the other
 one, for games with many full screens.
 
 Now compare with a single dataset.  Chapter 13 showed one, 3660 bytes
@@ -253,7 +253,7 @@ So how do we choose which screens go together?  A few rules of thumb:
 - **Keep every dataset below the limit** that `make mem` shows, with some
   room to spare for the screens you have not drawn yet.
 
-[DATASET-TIPS.md](../DATASET-TIPS.md) has more tips, and RAGE1 also has a
+[DATASET-TIPS.md](../design/DATASET-TIPS.md) has more tips, and RAGE1 also has a
 tool, `tools/dsopt.pl`, which groups the screens by the BTiles they share.
 
 Our game now changes dataset when Marcos goes from the hallway down to the
@@ -266,4 +266,4 @@ On the 48K Spectrum and the CPC 464 none of this applies: there are no
 memory banks, all the screens are in the main program, and the `DATASET`
 lines (which are only in the `zx128/` subtree of our game) are not even
 read.  The CPC 6128 does have memory banks, and RAGE1 uses datasets there
-too (see [CPC-MEMORY-MAP.md](../CPC-MEMORY-MAP.md)).
+too (see [CPC-MEMORY-MAP.md](../design/CPC-MEMORY-MAP.md)).

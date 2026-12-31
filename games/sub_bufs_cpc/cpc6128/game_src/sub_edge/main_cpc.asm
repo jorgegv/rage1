@@ -1,6 +1,6 @@
 ;; The SUB edge of sub_bufs_cpc on the CPC 6128 (#427): loaded and run at
 ;; 0xA2FC, its 0x400 bytes ending at 0xA6FB, load_limit - 1, the last byte
-;; AMSDOS loads (doc/SINGLE-USE-BLOBS.md).  The SUB loaded after it, below,
+;; AMSDOS loads (doc/design/SINGLE-USE-BLOBS.md).  The SUB loaded after it, below,
 ;; sits right below it: its AMSDOS buffer, at its own LOAD_ADDRESS, would
 ;; reach into this one if AMSDOS used it.
 ;; The boot stage (engine/loader-cpc-banked/boot.asm) runs it with the

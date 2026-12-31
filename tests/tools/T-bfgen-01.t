@@ -11,7 +11,7 @@
 #
 # Expected values come from the "banked_functions:" entries of
 # etc/rage1-config.yml, read here line by line, and from
-# doc/BANKED-FUNCTIONS.md: a function is generated if it has no
+# doc/design/BANKED-FUNCTIONS.md: a function is generated if it has no
 # build_dependency or its BUILD_FEATURE_* is in features.h; IDs are 0, 1, ...
 # in config order; the table at 0xC000 lists the functions in ID order;
 # BANKED_FUNCTION_MAX_ID is the last ID; a function without signature gets
