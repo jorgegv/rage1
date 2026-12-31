@@ -76,8 +76,8 @@ git commit -m "New game from the RAGE1 template"
 (Si GIT te pregunta quién eres, te muestra los dos comandos `git config`
 que tienes que teclear antes.)
 
-Consulta [USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md) (sección "New game
-creation") para todos los detalles, p. ej. cómo crear el juego en un
+Consulta [Compilar, ejecutar y depurar](../../manual/es/18-BUILDING.md), en el
+manual, para todos los detalles, p. ej. cómo crear el juego en un
 directorio que no es un repositorio GIT, cómo compilarlo con otro checkout
 de RAGE1, o cómo pasarlo a una versión más nueva de RAGE1.
 
@@ -117,7 +117,7 @@ mygame
   A medida que el juego crezca añadiremos más, p. ej. `flow` para las
   reglas del juego (capítulo 10).  El build lee los ficheros `.gdata` de
   estos directorios; su sintaxis se describe en
-  [DATAGEN.md](../../design/DATAGEN.md).
+  [Los ficheros GDATA](../../manual/es/03-GDATA-FILES.md).
 
 - `game_src`: el código propio de tu juego (C o ensamblador).  La plantilla
   solo tiene una función de menú en `menu.c`, que selecciona el teclado como
