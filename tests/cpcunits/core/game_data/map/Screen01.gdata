@@ -1,0 +1,11 @@
+// The base screen (tests/units/common/) with an enemy, for UC-core-06
+// (doc/testing/TEST-PLAN.md §6a.3): it is far from the hero, and static, so
+// that it has no position until the end of the first game-loop iteration
+BEGIN_SCREEN
+	NAME		Screen01
+	DATASET		0
+
+	HERO		STARTUP_XPOS=20 STARTUP_YPOS=20
+	OBSTACLE	NAME=Wall	BTILE=Wall1x1	ROW=1 COL=1
+	ENEMY		NAME=Far	SPRITE=Enemy01 MOVEMENT=LINEAR XMIN=160 XMAX=160 YMIN=120 YMAX=120 INITX=160 INITY=120 DX=0 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 INITIAL_SEQUENCE=Right COLOR=INK_WHITE
+END_SCREEN

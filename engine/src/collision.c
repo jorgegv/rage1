@@ -22,11 +22,14 @@
 
 #define COLLISION_TOLERANCE	2
 
+// both tolerances are added on one side, none subtracted: the positions are
+// unsigned, and xmax or ymax less a tolerance would wrap in a box at the
+// screen's edge or in an enemy without a position yet (#519)
 uint8_t collision_check( struct position_data_s *a,struct position_data_s *b ) {
-    if ( a->xmax - COLLISION_TOLERANCE < b->x.part.integer + COLLISION_TOLERANCE    ) return 0;
-    if ( a->x.part.integer + COLLISION_TOLERANCE    > b->xmax - COLLISION_TOLERANCE ) return 0;
-    if ( a->ymax - COLLISION_TOLERANCE < b->y.part.integer + COLLISION_TOLERANCE    ) return 0;
-    if ( a->y.part.integer + COLLISION_TOLERANCE    > b->ymax - COLLISION_TOLERANCE ) return 0;
+    if ( b->x.part.integer + 2 * COLLISION_TOLERANCE > a->xmax ) return 0;
+    if ( a->x.part.integer + 2 * COLLISION_TOLERANCE > b->xmax ) return 0;
+    if ( b->y.part.integer + 2 * COLLISION_TOLERANCE > a->ymax ) return 0;
+    if ( a->y.part.integer + 2 * COLLISION_TOLERANCE > b->ymax ) return 0;
     return 1;
 }
 

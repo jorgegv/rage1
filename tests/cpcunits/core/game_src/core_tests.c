@@ -17,7 +17,7 @@
 // program ends at the second game-loop iteration (rt_done): the first one
 // drew the screen and waited for the next frame, which takes interrupts.
 // UC-core-05 (CPC_SET_INK, #438) runs in the first game-loop iteration,
-// after its flow rules.
+// after its flow rules, and so does UC-core-06 (#519), after its collisions.
 
 #include <stdint.h>
 #include <intrinsic.h>
@@ -27,6 +27,8 @@
 #include "rage1/types.h"
 #include "rage1/interrupts.h"
 #include "rage1/collision.h"
+#include "rage1/enemy.h"
+#include "rage1/hero.h"
 #include "rage1/hotzone.h"
 #include "rage1/util.h"
 #include "rage1/flow.h"
@@ -261,14 +263,13 @@ static void case_core_03( void ) {
     check_pair( 0, 204 );
 
     // boxes 1 and 2 px wide or high at the screen's edge, where xmax - 2 or
-    // ymax - 2 would wrap: no collision with a hero far away (#523). Only
-    // collision_check_hero(): collision_check() wraps there (#519)
+    // ymax - 2 would wrap: no collision with a box far away (#519, #523)
     box( &a, 100, 80, 16, 16 );
     for ( i = 1; i < 3; i++ ) {
         box( &b, 0, 84, i, 8 );
-        check_hero( 0, 205 + i );
+        check_pair( 0, 204 + i * 2 );
         box( &b, 104, 0, 8, i );
-        check_hero( 0, 207 + i );
+        check_pair( 0, 208 + i * 2 );
     }
 
     rt_case_end();
@@ -362,6 +363,28 @@ static void case_core_05( void ) {
     rt_case_end();
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// UC-core-06 (#519): an active enemy of the initial screen has no position
+// (x, y, xmax and ymax are 0) until the end of the first game-loop
+// iteration, after check_collisions(): it must not hit the hero, who is far
+// from 0,0.  Runs in that iteration; the check is also made here, because
+// check_collisions() may skip it (RUN_ONLY_ONCE_PER_FRAME)
+////////////////////////////////////////////////////////////////////////////////
+
+static void case_core_06( void ) {
+    struct enemy_info_s *e = &game_state.current_screen_ptr->enemy_data.enemies[ 0 ];
+
+    rt_case_begin( "UC-core-06" );
+    rt_check_eq16( game_state.hero.health.num_lives, 3, 1 );	// LIVES of the common Hero01.gdata
+    rt_check_eq16( game_state.current_screen_ptr->enemy_data.num_enemies, 1, 2 );
+    rt_check( IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ e->state_index ].asset_state ) != 0, 3 );
+    rt_check_eq16( e->position.xmax, 0, 4 );
+    rt_check_eq16( e->position.ymax, 0, 5 );
+    collision_check_hero_with_sprites();
+    rt_check_eq16( game_state.hero.health.num_lives, 3, 6 );
+    rt_case_end();
+}
+
 #endif // TEST_VARIANT_base
 
 void core_user_init( void ) {
@@ -377,8 +400,10 @@ static uint8_t loops;
 
 void core_user_game_loop( void ) {
 #ifdef TEST_VARIANT_base
-    if ( loops == 0 )
+    if ( loops == 0 ) {
         case_core_05();
+        case_core_06();
+    }
 #endif
     if ( ++loops == 2 )
         rt_done();

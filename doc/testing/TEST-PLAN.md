@@ -3236,7 +3236,7 @@ The 50 Hz timer and the CPC interrupt handler (`engine/src/interrupts.c`,
 `engine/src/cpc/rage1_cpc_isr_body.inc`), and the collision and coordinate
 helpers at the CPC's 16-bit pixel coordinates (decision D3; on the ZX they
 are 8-bit), and the flow action `CPC_SET_INK` (#438). All in `USER_INIT`
-but UC-core-05, in the first game-loop iteration; the run ends in the second game-loop
+but UC-core-05 and UC-core-06, in the first game-loop iteration; the run ends in the second game-loop
 iteration, after the first one has waited for its next frame (HALTs until
 the interrupt handler advances it).
 
@@ -3245,9 +3245,10 @@ the interrupt handler advances it).
 | UC-core-00 | P1 | the run, as UC-gfx-00 |
 | UC-core-01 | P1 | `do_timer_tick()`: +1 frame and tick per call; frame 50, second 60 and minute 60 roll over; the 32-bit tick count carries across its bytes |
 | UC-core-02 | P1 | the IM 1 handler under real interrupts (one per HALT): 60 interrupts are 10 frame ticks; one at a time the divide-by-six counter advances mod 6 and the tick comes when it wraps; with `isr_busy` set the frame ticks are dropped and the counter still turns; then ticks come again |
-| UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision; `collision_check_hero()` (#523) gives the same with the hero in the place of the first box, and no collision with boxes 1 and 2 px wide or high at x 0 or y 0 far from the hero (`xmax` or `ymax` 0 and 1, where a subtraction of the tolerance would wrap) |
+| UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision; `collision_check_hero()` (#523) gives the same with the hero in the place of the first box, and both give no collision with boxes 1 and 2 px wide or high at x 0 or y 0 far from the other box (#519; `xmax` or `ymax` 0 and 1, where a subtraction of the tolerance would wrap) |
 | UC-core-04 | P1 | `pixel_to_cell_coord()` over x 0..319, `cell_to_pixel_coord()` over cells 0..39 and their round trip; `hotzone_is_inside()` on a hotzone across x 255/256 and one at the right edge (319), not at the 8-bit wrapped x |
 | UC-core-05 | P2 | the flow action `CPC_SET_INK` (#433) through a `GAME_LOOP` rule of Screen01 (`game_data/flow/Ink.gdata`: `PEN=1 FW=1`, `PEN=BORDER FW=BRIGHT_GREEN`, then `SET_USER_FLAG 0x01`; pen 3 until #441, which made a pen the `CPC_MODE` does not have, here `1_MONO`'s 0 and 1, a datagen error), checked in the first game-loop iteration, after the rules: the action table's `CPC_SET_INK` entry is `do_rule_action_cpc_set_ink()`, the rule's actions hold gate array pen 1 with ink 0x04 (firmware colour 1) and pen 16 (the border) with ink 0x12 (firmware colour 18, `BRIGHT_GREEN` in the default `CPC_COLOR_MAP`), and user flag 0x01 is set (the rule ran to its end). The inks on the gate array are not checked: z88dk-ticks keeps no OUT; tier C does (`C-palette_cpc-*`). Added for T-cov-01 (#438) |
+| UC-core-06 | P1 | an active enemy of the initial screen (`game_data/map/Screen01.gdata`), whose `x`, `y`, `xmax` and `ymax` are still 0 in the first game-loop iteration, does not hit the hero, far from it: 3 lives after `check_collisions()` and after one more `collision_check_hero_with_sprites()` (#519; fails with the engine of `RELEASE_0_7_0`) |
 
 ### 6a.4 `tracker`
 
@@ -5272,6 +5273,7 @@ sections named in each heading.
 - [ ] UC-core-03 Collision truth table at 16-bit x
 - [ ] UC-core-04 Coordinate helpers and hotzones at 16-bit x
 - [ ] UC-core-05 Flow action `CPC_SET_INK` through a rule (#438)
+- [ ] UC-core-06 An enemy without a position yet does not hit the hero (#519)
 - [ ] UC-tracker-01 Music tick under interrupts: the song is not overwritten (#421)
 - [ ] UC-tracker-02 Music tick keeps the caller's interrupt state (#421)
 
