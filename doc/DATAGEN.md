@@ -1056,10 +1056,10 @@ END_GAME_CONFIG
   |---|---|
   | the hero and an enemy move, apart from each other | the two in the fast way |
   | the hero moves and touches an enemy | the two together, in the fast way |
-  | anything else changes a cell, **anywhere on the screen**: a tile, an animated BTILE, a counter, a text | **all** by cells |
-  | a sprite is over a cell that is drawn in front of the sprites | that one by cells |
+  | anything else changes a cell, **anywhere on the screen**: a tile, an animated BTILE, a counter, a text, a sprite that appears or disappears (a bullet, an enemy killed) | **all** by cells |
+  | a sprite is over a cell that is drawn in front of the sprites (RAGE1 makes none, only game code that calls JSP) | that one by cells |
   | a sprite is partly outside its area | that one by cells |
-  | a sprite is more than 8 cells wide, or moved 16 pixels or more | that one by cells |
+  | the old and new places of a sprite take more than 8 cells across, or it moved 16 pixels or more | that one by cells |
 
   If a sprite that has to be drawn by cells touches another one, all the sprites
   that touch another one are drawn by cells in that frame. It is the same if two
@@ -1238,12 +1238,14 @@ END_GAME_CONFIG
   - **When it is seen:** the variable is read when something is drawn. If the game writes it
     in the menu, the first screen has it already. To change it in the middle of a game, draw
     again after it, with `map_draw_screen( game_state.current_screen_ptr )`,
-    `hero_update_lives_display()` and, if there is an inventory, `inventory_show()`.
+    `hero_update_lives_display()` if the game has a `LIVES_AREA`, and `inventory_show()` if
+    it has an inventory.
   - **What takes the attribute:** all the BTILEs, that is, obstacles, decorations, harmful
     BTILEs, backgrounds, items, crumbs, and those of the inventory and the lives.
   - **What does not:** the empty cells, and the place where a BTILE was taken out
-    (`DEFAULT_BG_ATTR`); the text; and the sprites with `COLOR`, as all the enemies. The hero
-    and the bullets without `COLOR` take the attribute of the cells where they are.
+    (`DEFAULT_BG_ATTR`); the text; and the ink of the sprites with `COLOR`, as all the enemies
+    (their paper is that of the cells where they are). The hero and the bullets without
+    `COLOR` take the whole attribute of those cells.
   - **Black on black** (`INK_BLACK | PAPER_BLACK`) is the value 0, so it cannot be the one for
     all. With `| BRIGHT` it looks the same and is not 0.
   - **Cost:** 6 to 14 bytes of the program, over a `MODE=FULL` game.

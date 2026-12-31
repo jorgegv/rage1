@@ -95,7 +95,7 @@ there in the first screen of the game. To change it in the middle of a game, dra
 
 game_state.default_mono_attr = attr;
 map_draw_screen( game_state.current_screen_ptr );
-hero_update_lives_display();
+hero_update_lives_display();	// if the game has a LIVES_AREA
 inventory_show();		// if the game has an inventory
 ```
 
