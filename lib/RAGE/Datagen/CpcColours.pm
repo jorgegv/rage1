@@ -36,7 +36,7 @@ use RAGE::CPCGfx;
 use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 
 use Exporter 'import';
-our @EXPORT_OK = qw( cpc_pens cpc_colours load_cpc_png_region fw_of_rgb is_cpc_rgb is_color_map_key hw_ink_of_fw fw_of_color_name );
+our @EXPORT_OK = qw( cpc_pens cpc_colours load_cpc_png_region png_pixel_rgb fw_of_rgb is_cpc_rgb is_color_map_key hw_ink_of_fw fw_of_color_name );
 
 my @zx_names = qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE );
 my %zx_index = map { $zx_names[ $_ ] => $_ } 0 .. 7;
@@ -360,16 +360,27 @@ sub png_pens {
     return \@pens;
 }
 
+# png_pixel_rgb( $png, $x, $y ): the colour of a pixel of a GD image loaded in
+# truecolor, 'rrggbb'; black if the pixel is transparent, as load_png_file of
+# RAGE::PNGFileUtils gives it: its alpha is 127, or it is the transparent
+# colour of the image
+sub png_pixel_rgb {
+    my ( $png, $x, $y ) = @_;
+    my $index = $png->getPixel( $x, $y );
+    return '000000' if $index == $png->transparent or $png->alpha( $index ) == 127;
+    return sprintf( '%02x%02x%02x', $png->rgb( $index ) );
+}
+
 # load_cpc_png_region( $file, $x, $y, $w, $h ): the colours of a region of a
 # PNG file, rows of 'rrggbb' strings (its own loader: RAGE::PNGFileUtils
 # caches its images and maps them to ZX colours in place)
 sub load_cpc_png_region {
     my ( $file, $x, $y, $w, $h ) = @_;
-    my $png = GD::Image->newFromPng( $file ) or die "could not load PNG file $file\n";
+    my $png = GD::Image->newFromPng( $file, 1 ) or die "could not load PNG file $file\n";
     ( $x + $w <= $png->width and $y + $h <= $png->height ) or
         die sprintf( "PNG file %s is %dx%d, the region %dx%d at %d,%d does not fit\n",
             $file, $png->width, $png->height, $w, $h, $x, $y );
-    return [ map { my $row = $_; [ map { sprintf( '%02x%02x%02x', $png->rgb( $png->getPixel( $_, $row ) ) ) } $x .. $x + $w - 1 ] } $y .. $y + $h - 1 ];
+    return [ map { my $row = $_; [ map { png_pixel_rgb( $png, $_, $row ) } $x .. $x + $w - 1 ] } $y .. $y + $h - 1 ];
 }
 
 1;

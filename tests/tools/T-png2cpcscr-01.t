@@ -20,6 +20,9 @@
 #   -ties     colours of equal counts take pens in firmware colour order
 #   -fewer    2 colours: pens 2 and 3 get pen 0's colour
 #   -nearest  a colour off the CPC levels is read as the nearest CPC colour
+#   -transparent transparent pixels (#548) are read as black, whatever colour
+#             they have under the transparency: RGBA, palette, and RGB with a
+#             transparent colour
 #   -colours  5 colours fail, naming them
 #   -size     an image not 320x200 fails, saying so
 #   -mode0    mode 0: a 160x200 image of 16 colours renders back pixel for
@@ -140,6 +143,33 @@ sub fw { my ( $r, $g, $b ) = map { $_ == 0 ? 0 : $_ == 0xFF ? 2 : 1 } @_; return
     $img->filledRectangle( 0, 0, 9, 9, $img->colorAllocate( 0xF0, 0x70, 0x10 ) );    # R 2, G 1, B 0: fw 15
     my ( $r, $scr, $inks ) = convert( $img );
     is_deeply( $inks, [ 0, 15, 0, 0 ], "$name: read as the nearest CPC colour" );
+}
+
+{
+    my $name = 'T-png2cpcscr-01-transparent';
+    # $black->( $img ): the colour of the background, the most used one
+    my $draw = sub {
+        my ( $truecolor, $black ) = @_;
+        my $img = GD::Image->new( 320, 200, $truecolor );
+        $img->alphaBlending( 0 );
+        $img->filledRectangle( 0, 0, 319, 199, $black->( $img ) );
+        $img->filledRectangle( 0, 0, 9, 9, $img->colorAllocate( 0, 0, 0 ) );
+        $img->filledRectangle( 20, 0, 29, 9, $img->colorAllocate( 0, 255, 255 ) );
+        return $img;
+    };
+    my ( undef, $scr, $inks ) = convert( $draw->( 1, sub { $_[0]->colorAllocate( 0, 0, 0 ) } ) );
+    is_deeply( $inks, [ 0, 20, 0, 0 ], "$name: solid black: black, cyan" );
+    my $transparent = sub { my $c = $_[0]->colorAllocate( 255, 128, 0 ); $_[0]->transparent( $c ); return $c };
+    my %image = (
+        'RGBA' => $draw->( 1, sub { $_[0]->saveAlpha( 1 ); $_[0]->colorAllocateAlpha( 255, 128, 0, 127 ) } ),
+        'palette' => $draw->( 0, $transparent ),
+        'RGB with a transparent colour' => $draw->( 1, $transparent ) );
+    foreach my $kind ( sort keys %image ) {
+        my ( $r, $scr1, $inks1 ) = convert( $image{ $kind } );
+        is( $r->{status}, 0, "$name: $kind: exits 0" ) or diag( $r->{err} );
+        is_deeply( $inks1, $inks, "$name: $kind: the inks of the solid black image" );
+        ok( "@{ $scr1 || [] }" eq "@$scr", "$name: $kind: its screen" );
+    }
 }
 
 {

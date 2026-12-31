@@ -332,6 +332,8 @@ Depende del modo de vídeo del juego, `CPC_MODE`:
 
 - Los colores tienen que ser colores del CPC (componentes `00`, `80` o `FF`) y estar en la paleta del
   juego, como en los [BTiles](05-BTILES.md).
+- Los píxeles transparentes del PNG cuentan como negros, no como transparentes. Píntalos con el
+  `MASKCOLOR`.
 - En los modos `1_IMASK` y `0_IMASK`, la pluma 0 (el primer color de la paleta) es siempre
   transparente en un sprite. Si tu dibujo la usa, recibes un aviso, y el fondo se ve a través de ella.
 - En los modos `1` y `1_IMASK`, un sprite sin `CPC_PNG_DATA` no puede tener un píxel a la vez en
