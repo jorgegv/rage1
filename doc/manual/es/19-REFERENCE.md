@@ -281,7 +281,7 @@ Ver [Reglas](11-RULES.md).
 | `ENEMIES_KILLED_EQUAL`, `ENEMIES_KILLED_MORE_THAN`, `ENEMIES_KILLED_LESS_THAN` | número | Lo mismo, para los enemigos matados |
 | `FLOW_VAR_EQUAL`, `FLOW_VAR_MORE_THAN`, `FLOW_VAR_LESS_THAN` | **`VAR_ID`** **`VALUE`** | La variable `VAR_ID` es igual a `VALUE`, mayor, o menor |
 | `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN`, `GAME_TIME_LESS_THAN` | segundos | Ha pasado ese tiempo en esta partida, más, o menos |
-| `GAME_EVENT_HAPPENED` | evento | Ha ocurrido el [evento](#flags-y-eventos). Solo para `SCREEN __EVENTS__`: en las reglas de una pantalla no se cumple nunca |
+| `GAME_EVENT_HAPPENED` | evento | Ha ocurrido el [evento](#flags-y-eventos). Solo para `SCREEN __EVENTS__`: en las reglas de una pantalla es un error |
 | `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | La función tuya devuelve algo distinto de 0 |
 
 ### Acciones (DO)
@@ -322,7 +322,6 @@ Ver [Reglas](11-RULES.md).
 |---|---|
 | `F_LOOP_REDRAW_HERO` | Hay que volver a dibujar al héroe |
 | `F_LOOP_WARP_TO_SCREEN` | El juego va a otra pantalla |
-| `F_LOOP_ITEM_GRABBED` | El motor no lo activa nunca: usa el evento `E_ITEM_WAS_GRABBED` |
 | `F_LOOP_PLAY_BEEPER_FX` | Hay un sonido de `PLAY_SOUND` esperando a que se toque |
 | `F_LOOP_PLAY_TRACKER_FX` | Hay un efecto de `TRACKER_PLAY_FX` esperando a que se toque |
 

@@ -50,4 +50,9 @@ migrated to it, so the game author chooses them.
 
 - All the bits are cleared at the start of each turn. The rules of a screen
   run before the things of that turn happen, so `GAME_EVENT_HAPPENED` can only
-  be true in the rules of `__EVENTS__`.
+  be true in the rules of `__EVENTS__`. In the rules of a screen it is an error
+  of DATAGEN, that names the file and the line (#539). Only the bits `0x40` and
+  `0x80` are accepted there: the engine does not use them, so a function of the
+  game can have set one in an earlier rule of the same turn. If the engine
+  starts to use one, change `check_flow_rule_events_are_seen()` in
+  `lib/RAGE/Datagen/FlowRules.pm` too.

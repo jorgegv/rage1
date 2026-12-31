@@ -43,7 +43,7 @@ use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
 use RAGE::Datagen::Entities qw( validate_and_compile_hero );
 use RAGE::Datagen::Screens qw( validate_screen compile_screen compile_screen_data compile_screen_harmful_btiles compile_screen_animated_btiles );
-use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known );
+use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known check_flow_rule_events_are_seen );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( read_input_data );
@@ -167,6 +167,7 @@ sub read_input_data {
     my $game_config_patching = 0;
     my %patch_cleared;		# #337: see _patch_replace
     my @patch_screen_data;	# #508: the SCREEN_DATA lines of a PATCH_SCREEN
+    my @rule_events;		# #539: [ event, line ] of each GAME_EVENT_HAPPENED of the rule
     my $pending_split_lines;
     my $pending_line;		# line of the last '\' continuation
 
@@ -319,6 +320,7 @@ sub read_input_data {
                 if ( $line =~ /^BEGIN_RULE$/ ) {
                     $state = 'RULE';
                     $cur_rule = undef;
+                    @rule_events = ();
                     next;
                 }
                 die "Syntax error: $file, line $current_line: '$line' not recognized (global section)\n";
@@ -1588,6 +1590,7 @@ sub read_input_data {
                 if ( $line =~ /^CHECK\s+(.+)$/ ) {
                     push @{$cur_rule->{'check'}}, $1;
                     check_flow_rule_name_is_known( $ctx, 'CHECK', $1, $file, $current_line );
+                    push @rule_events, [ $1, $current_line ] if $line =~ /^CHECK\s+GAME_EVENT_HAPPENED\s+(.+)$/;
                     next;
                 }
                 if ( $line =~ /^DO\s+(.+)$/ ) {
@@ -1604,6 +1607,7 @@ sub read_input_data {
                 if ( $line =~ /^END_RULE$/ ) {
                     # validate rule before deduplicating it
                     validate_and_compile_rule( $ctx, $cur_rule );
+                    check_flow_rule_events_are_seen( $ctx, $cur_rule->{'screen'}, \@rule_events, $file );
 
                     # we must delete WHEN and SCREEN for deduplicating rules,
                     # but we must keep them for properly storing the rule

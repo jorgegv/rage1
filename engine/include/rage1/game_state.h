@@ -182,8 +182,7 @@ void game_state_switch_to_next_screen( void );
 #define F_LOOP_REDRAW_HERO		0x0002
 // inside EXIT hotzone
 #define F_LOOP_WARP_TO_SCREEN		0x0004
-// an item was picked up
-#define F_LOOP_ITEM_GRABBED		0x0008
+// 0x0008 value unused
 // play pending beeper effect
 #define F_LOOP_PLAY_BEEPER_FX		0x0010
 // play pending tracker effect
@@ -210,6 +209,8 @@ void game_state_switch_to_next_screen( void );
 #define E_HERO_DIED			0x0010
 // a bullet was shot
 #define E_BULLET_WAS_SHOT		0x0020
+// 0x0040 and 0x0080 values unused (check_flow_rule_events_are_seen() in
+// lib/RAGE/Datagen/FlowRules.pm must know it if one is used)
 
 ///////////////////////////////////////////////
 // user flags macros and definitions
