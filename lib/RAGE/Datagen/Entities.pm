@@ -31,7 +31,6 @@ use warnings;
 use utf8;
 
 use RAGE::Datagen::BuildFeatures qw( add_build_feature cpc_mono_pens );
-use RAGE::Datagen::Util qw( optional_hex_decode );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
@@ -44,15 +43,10 @@ sub validate_hero_lives {
     my ( $ctx, $hero ) = @_;
     # LIVES MAX_LIVES: optional, 1..255, default 255; INC_LIVES saturates at
     # it, and the initial NUM_LIVES must not exceed it (#175)
-    my $max_raw = exists( $hero->{'lives'}{'max_lives'} ) ? ( $hero->{'lives'}{'max_lives'} // '' ) : 255;
-    my $max_lives = optional_hex_decode( $max_raw );
-    ( $max_lives =~ /^\d+$/ and $max_lives >= 1 and $max_lives <= 255 ) or
-        die "HERO: LIVES MAX_LIVES must be a number in 1..255, not '$max_raw'\n";
-    my $num_lives = optional_hex_decode( $hero->{'lives'}{'num_lives'} // '' );
-    ( $num_lives =~ /^\d+$/ and $num_lives <= $max_lives ) or
-        die "HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES ($max_lives), not '" .
-            ( $hero->{'lives'}{'num_lives'} // '' ) . "'\n";
-    $hero->{'lives'}{'max_lives'} = $max_lives + 0;
+    my $lives = $hero->{'lives'};
+    $lives->{'max_lives'} //= 255;
+    ( $lives->{'num_lives'} <= $lives->{'max_lives'} ) or
+        die "LIVES: $lives->{'where'}: NUM_LIVES must be a number not above MAX_LIVES ($lives->{'max_lives'}), not '$lives->{'num_lives'}'\n";
 }
 
 # the optional COLOR of the hero, or of its bullets (#510), checked by the

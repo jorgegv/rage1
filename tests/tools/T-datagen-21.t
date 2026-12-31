@@ -342,7 +342,7 @@ sub tracker_game {
     $png->( $t, 'l.png', 320, 200 );
     $r = run_datagen( $t );
     isnt( $r->{status}, 0, "$name (CPC_MODE=3): datagen fails" );
-    like( $r->{err}, qr{LOADING_SCREEN: .*: CPC_MODE must be 0, 1 or 2}, "$name (CPC_MODE=3): the message says why" ) or diag( $r->{err} );
+    like( $r->{err}, qr{LOADING_SCREEN: .*: CPC_MODE must be a number from 0 to 2, not '3'}, "$name (CPC_MODE=3): the message says why" ) or diag( $r->{err} );
 
     my $zx = run_ok( "$name (ZX)", game( 0, 'LOADING_SCREEN PNG=game_data/png/l.png WAIT_ANY_KEY=1 CPC_MODE=0' ) );
     unlike( $zx->{err}, qr{LOADING_SCREEN}, "$name: no warning on ZX" ) or diag( $zx->{err} );

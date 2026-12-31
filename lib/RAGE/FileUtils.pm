@@ -24,7 +24,10 @@ sub file_to_bytes {
     binmode DATA;
     my $data;
 
-    if ( defined( $offset ) and defined( $size ) ) {
+    if ( defined( $offset ) or defined( $size ) ) {
+        # without an offset, from the start; without a size, up to the end
+        $offset //= 0;
+        $size //= ( ( -s DATA ) > $offset ? ( -s DATA ) - $offset : 1 );
         seek( DATA, $offset, 0 );
         if ( read( DATA, $data, $size ) != $size ) {
             die "Error: could not read $size bytes from $f, offset $offset\n";

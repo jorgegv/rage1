@@ -80,6 +80,12 @@ sub bad {
     my $line = line_of( $t, $area );
     my $res = run_datagen( $t );
     isnt( $res->{status}, 0, "$name: datagen fails" );
+    # what is not a number from 0 to 255 fails where it is read (#535)
+    if ( $shown !~ /^\d+$/ ) {
+        my $msg = ( $shown eq '(not given)' ) ? "missing $key argument" : "$key must be a number from 0 to 255, not '$shown'";
+        like( $res->{err}, qr{^\Q$area: build/game_data/$GC, line $line: $msg\E}m, "$name: message names the argument, file and line" ) or diag( $res->{err} );
+        return;
+    }
     like( $res->{err},
         qr{^\Q$area: build/game_data/$GC, line $line: $key=$shown does not fit on the $screen, $key must be 0..$max{ $key }\E$}m,
         "$name: message names the setting, file, line and limit" ) or diag( $res->{err} );

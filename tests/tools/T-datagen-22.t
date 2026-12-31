@@ -61,7 +61,7 @@ for my $c ( [ 'TOP=1 LEFT=4', 1, 4 ], [ 'LEFT=8', 0, 8 ], [ 'TOP=1', 1, 0 ] ) {
 }
 
 for my $c ( [ 'TOP=2', 'TOP must be 0..1' ], [ 'LEFT=9', 'LEFT must be 0..8' ],
-            [ 'LEFT=x', 'LEFT must be 0..8' ], [ 'ROW=1', 'unknown option ROW' ] ) {
+            [ 'LEFT=x', "LEFT must be a number from 0 to 255, not 'x'" ], [ 'ROW=1', 'unknown argument ROW' ] ) {
     my ( $args, $msg ) = @$c;
     my $r = run_datagen( game( 1, "CPC_SCREEN_POSITION $args" ) );
     isnt( $r->{status}, 0, "T-datagen-22-bad: $args fails" );

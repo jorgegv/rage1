@@ -16,12 +16,12 @@ package RAGE::Datagen::Validate;
 ## first positional arg of each sub and reached as $ctx->{all_btiles},
 ## $ctx->{all_screens}, $ctx->{all_sprites}, $ctx->{all_items},
 ## $ctx->{game_config}; the helper subs from sibling modules
-## (is_build_feature_enabled / add_build_feature from BuildFeatures,
-## optional_hex_decode from Util) are imported here.  Behaviour (and any emitted
+## (is_build_feature_enabled / add_build_feature from BuildFeatures) are
+## imported here.  Behaviour (and any emitted
 ## bytes / warnings / fatal-error counts) is unchanged.
 ##
 ## NOTE: check_game_config_is_valid intentionally MUTATES $ctx->{game_config}
-## (defaults zx_target / color mode, decodes SUB addresses) and calls
+## (defaults zx_target / color mode / SUB addresses) and calls
 ## add_build_feature — those writes act on the same shared state datagen.pl uses
 ## afterwards.
 ##
@@ -32,7 +32,6 @@ use warnings;
 use utf8;
 
 use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode cpc_mono_pens );
-use RAGE::Datagen::Util qw( optional_hex_decode );
 use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 use RAGE::Datagen::Codesets qw( all_codesets_except_home );
 
@@ -320,12 +319,9 @@ sub check_game_config_is_valid {
     {
         my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
         my %max = ( top => 25 - 24, left => $cpc_cols - ( $cpc_cols < 32 ? $cpc_cols : 32 ) );
-        foreach my $k ( sort keys %$pos ) {
-            if ( defined( $pos->{ $k } ) and $pos->{ $k } =~ /^\d+$/ and $pos->{ $k } <= $max{ $k } ) {
-                $pos->{ $k } += 0;
-                next;
-            }
-            warn sprintf( "CPC_SCREEN_POSITION: %s: %s must be 0..%d\n", $ctx->{cpc_screen_position_location}, uc( $k ), $max{ $k } );
+        foreach my $k ( grep { defined( $pos->{ $_ } ) } qw( left top ) ) {
+            next if $pos->{ $k } <= $max{ $k };
+            warn sprintf( "CPC_SCREEN_POSITION: %s: %s must be 0..%d\n", $pos->{'where'}, uc( $k ), $max{ $k } );
             $errors++;
             $pos->{ $k } = 0;   # for the *_AREA check below
         }
@@ -413,9 +409,9 @@ sub check_game_config_is_valid {
             next if not defined( $rect );
             foreach my $k ( qw( top left bottom right ) ) {
                 my $v = $rect->{ $k };
-                next if defined( $v ) and $v =~ /^\d+$/ and $v <= $max{ $k };
+                next if $v <= $max{ $k };
                 warn sprintf( "%s: %s: %s=%s does not fit on the %s, %s must be 0..%d\n",
-                    uc( $area ), $ctx->{area_location}{ $area }, uc( $k ), $v // '(not given)', $screen, uc( $k ), $max{ $k } );
+                    uc( $area ), $rect->{'where'}, uc( $k ), $v, $screen, uc( $k ), $max{ $k } );
                 $errors++;
             }
         }
@@ -578,9 +574,6 @@ sub check_game_config_is_valid {
         if ( not defined( $sub->{'compress'} ) ) {
             $sub->{'compress'} = 0;
         }
-        $sub->{'load_address'} = optional_hex_decode( $sub->{'load_address'} );
-        $sub->{'org_address'} = optional_hex_decode( $sub->{'org_address'} );
-        $sub->{'run_address'} = optional_hex_decode( $sub->{'run_address'} );
 
         # at this point, NAME,LOAD_ADDRESS,ORG_ADDRESS,RUN_ADDRESS and COMPRESS are always defined
         # Now with the logic checks
@@ -654,10 +647,8 @@ sub check_cpc_set_ink {
     my $pens = { '1_MONO' => 2, '2' => 2, '1' => 4, '1_IMASK' => 4, '0' => 16, '0_IMASK' => 16 }->{ cpc_mode( $ctx ) };
     $pens = 4 if cpc_mono_pens( $ctx );
     foreach my $act ( @{ $ctx->{cpc_set_ink_actions} // [] } ) {
-        my ( $args, $where ) = @$act;
-        my %v = map { my ( $k, $v ) = split( /=/, $_, 2 ); lc( $k ), $v } split( /\s+/, $args );
-        my $pen = uc( $v{'pen'} // '' );
-        next if $pen !~ /^\d+$/ or $pen < $pens;     # BORDER; a bad PEN fails at END_RULE
+        my ( $pen, $where ) = @$act;
+        next if $pen < $pens;
         warn sprintf( "RULE: %s: CPC_SET_INK: PEN=%d, but CPC_MODE %s has pens 0..%d (and BORDER)\n", $where, $pen, cpc_mode( $ctx ), $pens - 1 );
         $errors++;
     }
