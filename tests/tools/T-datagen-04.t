@@ -28,6 +28,7 @@ sub gc     { my ( $t, @l ) = @_; add_lines( $t, $GC,   'END_GAME_CONFIG', @l ) }
 sub screen { my ( $t, @l ) = @_; add_lines( $t, $SCR,  'END_SCREEN',      @l ) }
 sub hero   { my ( $t, @l ) = @_; add_lines( $t, $HERO, 'END_HERO',        @l ) }
 sub zx128  { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t128" ) }
+sub game_area { my ( $t, $bottom, $right ) = @_; edit_file( $t, $GC, qr/(GAME_AREA\s).*/, "GAME_AREA TOP=0 LEFT=0 BOTTOM=$bottom RIGHT=$right" ) }
 sub inventory { gc( $_[0], 'INVENTORY_AREA TOP=23 LEFT=21 BOTTOM=23 RIGHT=30' ) }
 sub rule {
     my ( $t, @lines ) = @_;
@@ -373,6 +374,18 @@ my @cases = (
         qr/^OBSTACLE: .*, line 6: 'Wall': ROW=24 is out of the screen, ROW must be 0\.\.23$/m, [ $SCR, 6 ] ],
     [ 'position-col', sub { screen( $_[0], sprintf( $wall, 1, 32 ) ) },
         qr/^OBSTACLE: .*, line 6: 'Wall': COL=32 is out of the screen, COL must be 0\.\.31$/m, [ $SCR, 6 ] ],
+    # nothing of it in the GAME_AREA, rows 1..21 and columns 1..30 (Block is
+    # one cell, and Hero one cell)
+    ( map { my ( $id, $what, $line ) = @$_; [ "position-area-$id", sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill BTILE=Block' ); inventory( $_[0] ); screen( $_[0], $line ) },
+        qr/^$what: .*, line 6: '\w+': nothing of it is in the GAME_AREA, rows 1\.\.21 and columns 1\.\.30$/m, [ $SCR, 6 ] ] }
+        [ 'row', 'DECORATION', 'DECORATION NAME=D BTILE=Block ROW=22 COL=1' ], [ 'col', 'OBSTACLE', sprintf( $wall, 1, 31 ) ],
+        [ 'left', 'HARMFUL', 'HARMFUL NAME=F BTILE=Block ROW=1 COL=0' ], [ 'item', 'ITEM', 'ITEM NAME=Key BTILE=Block ROW=0 COL=1' ],
+        [ 'crumb', 'CRUMB', 'CRUMB NAME=C1 TYPE=Pill ROW=1 COL=31' ], [ 'hotzone', 'HOTZONE', 'HOTZONE NAME=H X=248 Y=8 PIX_WIDTH=8 PIX_HEIGHT=8' ],
+        [ 'enemy', 'ENEMY', enemy_with( 'XMIN', 248 ) =~ s/XMAX=\d+/XMAX=250/r ] ),
+    [ 'position-area-hero', sub { edit_file( $_[0], $SCR, qr/STARTUP_YPOS=16/, 'STARTUP_YPOS=176' ) },
+        qr/^HERO: .*: STARTUP_YPOS=176 puts the hero out of the GAME_AREA, rows 1\.\.21$/m, [ $SCR, 4 ] ],
+    [ 'position-area-warp', sub { main_rule( $_[0], 'DO WARP_TO_SCREEN DEST_SCREEN=Main DEST_HERO_X=0' ) },
+        qr/^RULE: .*, line 4: DO WARP_TO_SCREEN: DEST_HERO_X=0 puts the hero out of the GAME_AREA, columns 1\.\.30$/m, [ $RULE, 4 ] ],
     [ 'position-patch', sub { patch( $_[0], 'SCREEN NAME=Main', 'SCREEN', 'DECORATION NAME=D BTILE=Block ROW=40 COL=1' ) },
         qr/^DECORATION: .*, line 2: 'D': ROW=40 is out of the screen/m, [ 'patches/map/P.gdata', 2 ] ],
     [ 'position-item', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Key BTILE=Block ROW=40 COL=1' ) },
@@ -391,6 +404,8 @@ my @cases = (
     [ 'enemy-ymin-ymax', sub { screen( $_[0], enemy_with( 'YMIN', 9 ) ) }, qr/^ENEMY: .*, line 6: 'E1': YMIN=9 is greater than YMAX=8$/m, [ $SCR, 6 ] ],
     [ 'position-hotzone', sub { screen( $_[0], 'HOTZONE NAME=H X=250 Y=8 PIX_WIDTH=7 PIX_HEIGHT=8' ) },
         qr/^HOTZONE: .*, line 6: 'H' goes out of the screen: it ends at pixel X=256 Y=15, and the last one is X=255 Y=191$/m, [ $SCR, 6 ] ],
+    [ 'position-hotzone-cpc', sub { screen( $_[0], 'HOTZONE NAME=H X=312 Y=8 PIX_WIDTH=8 PIX_HEIGHT=8' ) },	# column 39, in a map for 40
+        qr/^HOTZONE: .*, line 6: 'H' goes out of the screen: it ends at pixel X=319 Y=15, and the last one is X=255 Y=191$/m, [ $SCR, 6 ] ],
     [ 'position-hotzone-cells', sub { screen( $_[0], 'HOTZONE NAME=H ROW=20 COL=1 WIDTH=1 HEIGHT=5' ) },
         qr/^HOTZONE: .*, line 6: 'H' goes out of the screen: it ends at pixel X=15 Y=199/m, [ $SCR, 6 ] ],
     ( map { my ( $id, $args ) = @$_; [ "position-background-$id", sub { screen( $_[0], "BACKGROUND BTILE=Block $args" ) },
@@ -547,7 +562,8 @@ for my $case ( [ 'cpc6128-no-dataset', 'cpc6128', sub { edit_file( $_[0], $SCR, 
                  qr/^SCREEN: .*Main\.gdata, line 1: screen 'Main' has no numeric DATASET \('home'\): on zx128 and cpc6128 every SCREEN needs DATASET <n>/m ],
                [ 'cpc464-no-dataset', 'cpc464', sub { edit_file( $_[0], $SCR, qr/^\tDATASET.*\n/m, '' ) } ],
                [ 'cpc-position-col', 'cpc464', sub { screen( $_[0], sprintf( $wall, 24, 40 ) ) }, qr/^OBSTACLE: .*, line 6: 'Wall': COL=40 is out of the screen, COL must be 0\.\.39$/m ],
-               [ 'cpc-position', 'cpc464', sub { screen( $_[0], sprintf( $wall, 24, 39 ), enemy_with( 'XMAX', 319 ) ) } ],
+               [ 'cpc-position-area', 'cpc464', sub { screen( $_[0], sprintf( $wall, 1, 31 ) ) }, qr/^OBSTACLE: .*, line 6: 'Wall': nothing of it is in the GAME_AREA, rows 1\.\.21 and columns 1\.\.30$/m ],
+               [ 'cpc-position', 'cpc464', sub { game_area( $_[0], 24, 39 ); screen( $_[0], sprintf( $wall, 24, 39 ), enemy_with( 'XMAX', 319 ) ) } ],
                [ 'cpc-beepfx', 'cpc464', sub { events( $_[0], 'DO PLAY_SOUND BEEPFX_SHOT_1' ) }, qr/^RULE: .*, line 3: DO PLAY_SOUND: unknown sound 'BEEPFX_SHOT_1'/m ] ) {
     my ( $id, $platform, $edit, $msg ) = @$case;
     my $tmp = make_game();
@@ -615,8 +631,10 @@ my @accepted = (
     [ 'BINARY_DATA CODESET=0 (48K)', sub { write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=0' ) } ],
     [ 'packed TRACKER_SONG (128K, #517)', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=0x7000' ) } ],
     # #536
-    [ 'the edges of the screen', sub { screen( $_[0], sprintf( $wall, 23, 31 ), sprintf( $wall, 0, 0 ), 'HOTZONE NAME=H X=248 Y=184 PIX_WIDTH=8 PIX_HEIGHT=8',
+    [ 'the edges of the screen', sub { game_area( $_[0], 23, 31 ); screen( $_[0], sprintf( $wall, 23, 31 ), sprintf( $wall, 0, 0 ), 'HOTZONE NAME=H X=248 Y=184 PIX_WIDTH=8 PIX_HEIGHT=8',
         'BACKGROUND BTILE=Block ROW=1 COL=1 WIDTH=30 HEIGHT=21', "ENEMY NAME=E SPRITE=Hero $enemy" =~ s/XMAX=100 YMAX=8/XMAX=255 YMAX=191/r ) } ],
+    [ 'only a part in the GAME_AREA', sub { screen( $_[0], 'HOTZONE NAME=H X=247 Y=175 PIX_WIDTH=9 PIX_HEIGHT=9', 'HOTZONE NAME=L X=0 Y=0 PIX_WIDTH=9 PIX_HEIGHT=9',
+        "ENEMY NAME=E SPRITE=Hero $enemy" =~ s/XMAX=100/XMAX=255/r, "ENEMY NAME=L SPRITE=Hero $enemy" =~ s/XMIN=\d+/XMIN=0/r ) } ],
     [ 'an area of one cell', sub { gc( $_[0], 'LIVES_AREA TOP=0 LEFT=9 BOTTOM=0 RIGHT=9' ) } ],
     [ '16 crumb types', sub { gc( $_[0], map { "CRUMB_TYPE NAME=T$_ BTILE=Block" } 1 .. 16 ) } ],
     [ '255 hotzones', sub { screen( $_[0], ( 'HOTZONE NAME=H ROW=1 COL=1 WIDTH=1 HEIGHT=1' ) x 255 ) } ],

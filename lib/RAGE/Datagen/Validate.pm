@@ -173,9 +173,10 @@ sub cpc_columns {
     return { '2' => 80, '0' => 20, '0_IMASK' => 20 }->{ cpc_mode( $ctx ) } // 40;
 }
 
-# the positions of what is in the screens must be positions of the screen (#536).
-# The engine draws only the part of a BTILE that is in the GAME_AREA, but a
-# BACKGROUND is drawn whole
+# the positions of what is in the screens must be positions of the screen, and
+# something of it must be in the GAME_AREA (#536): the engine draws only the part
+# of a BTILE that is there, and the hero can't leave it.  A BACKGROUND is not cut,
+# so it must be whole in the GAME_AREA
 sub check_positions_are_valid {
     my $ctx = shift;
     my $errors = 0;
@@ -192,33 +193,84 @@ sub check_positions_are_valid {
         }
     };
 
+    # nothing of the pixels $first..$last of an axis is in the GAME_AREA (without
+    # one, it is reported by check_game_is_complete)
     my $area = $ctx->{game_config}->{'game_area'};
+    my $is_out = sub {
+        my ( $axis, $first, $last ) = @_;
+        return 0 if not defined( $area );
+        my ( $min, $max ) = @{ $area }{ $axis eq 'X' ? qw( left right ) : qw( top bottom ) };
+        return ( $first > 8 * $max + 7 or $last < 8 * $min );
+    };
+    my $check_area = sub {
+        my ( $what, $left, $right, $top, $bottom ) = @_;
+        return if not $is_out->( 'X', $left, $right ) and not $is_out->( 'Y', $top, $bottom );
+        $report->( "$what: nothing of it is in the GAME_AREA, rows $area->{'top'}..$area->{'bottom'} and columns $area->{'left'}..$area->{'right'}" );
+    };
+    # what has the size of a BTILE or of a sprite; one that is not defined is
+    # reported by other checks
+    my %btile = map { $_->{'name'}, $_ } @{ $ctx->{all_btiles} };
+    my %sprite = map { $_->{'name'}, $_ } @{ $ctx->{all_sprites} };
+    my %crumb_type = map { $_->{'name'}, $_ } @{ $ctx->{all_crumb_types} };
+    my $check_btile = sub {
+        my ( $kind, $element, $name ) = @_;
+        my $what = "$kind: $element->{'where'}: '$element->{'name'}'";
+        my $before = $errors;
+        $check->( $what, $element, qw( ROW COL ) );
+        my $btile = $btile{ $name // '' };
+        return if $errors != $before or not defined( $btile );
+        my ( $x, $y ) = ( 8 * $element->{'col'}, 8 * $element->{'row'} );
+        $check_area->( $what, $x, $x + 8 * $btile->{'cols'} - 1, $y, $y + 8 * $btile->{'rows'} - 1 );
+    };
+    # a position of the hero.  A warp can give only one of the two coordinates,
+    # and an expression can't be checked
+    my $hero_sprite = $sprite{ ( $ctx->{hero} // {} )->{'sprite'} // '' };
+    my $check_hero = sub {
+        my ( $what, $position, $x_arg, $y_arg ) = @_;
+        my $before = $errors;
+        $check->( $what, $position, $x_arg, $y_arg );
+        return if $errors != $before or not defined( $hero_sprite );
+        foreach my $c ( [ 'X', $x_arg, 'cols', 'left', 'right', 'columns' ], [ 'Y', $y_arg, 'rows', 'top', 'bottom', 'rows' ] ) {
+            my ( $axis, $arg, $size, $first, $last, $cells ) = @$c;
+            my $value = $position->{ lc( $arg ) } // '';
+            next if $value !~ /^\d+$/ or not $is_out->( $axis, $value, $value + 8 * $hero_sprite->{ $size } - 1 );
+            $report->( "$what: $arg=$value puts the hero out of the GAME_AREA, $cells $area->{ $first }..$area->{ $last }" );
+        }
+    };
+
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
-        $check->( "$_->{'type'}: $_->{'where'}: '$_->{'name'}'", $_, qw( ROW COL ) ) foreach @{ $screen->{'btiles'} };
-        $check->( "ITEM: $_->{'where'}: '$_->{'name'}'", $_, qw( ROW COL ) ) foreach map { $ctx->{all_items}[ $_ ] } @{ $screen->{'items'} };
-        $check->( "CRUMB: $_->{'where'}: '$_->{'name'}'", $_, qw( ROW COL ) ) foreach @{ $screen->{'crumbs'} // [] };
-        $check->( "HERO: $screen->{'hero'}{'where'}", $screen->{'hero'}, qw( STARTUP_XPOS STARTUP_YPOS ) );
+        $check_btile->( $_->{'type'}, $_, $_->{'btile'} ) foreach @{ $screen->{'btiles'} };
+        $check_btile->( 'ITEM', $_, $_->{'btile'} ) foreach map { $ctx->{all_items}[ $_ ] } @{ $screen->{'items'} };
+        $check_btile->( 'CRUMB', $_, $crumb_type{ $_->{'type'} }{'btile'} ) foreach @{ $screen->{'crumbs'} // [] };
+        $check_hero->( "HERO: $screen->{'hero'}{'where'}", $screen->{'hero'}, qw( STARTUP_XPOS STARTUP_YPOS ) );
         foreach my $enemy ( @{ $screen->{'enemies'} } ) {
             my $what = "ENEMY: $enemy->{'where'}: '$enemy->{'name'}'";
+            my $before = $errors;
             $check->( $what, $enemy, qw( XMIN XMAX INITX YMIN YMAX INITY ) );
             foreach my $axis ( qw( X Y ) ) {
                 my ( $min, $max ) = map { $enemy->{ lc( $axis ) . $_ } } qw( min max );
                 $report->( "$what: ${axis}MIN=$min is greater than ${axis}MAX=$max" ) if $min > $max;
             }
+            my $sprite = $sprite{ $enemy->{'sprite'} };
+            next if $errors != $before or not defined( $sprite );
+            $check_area->( $what, $enemy->{'xmin'}, $enemy->{'xmax'} + 8 * $sprite->{'cols'} - 1, $enemy->{'ymin'}, $enemy->{'ymax'} + 8 * $sprite->{'rows'} - 1 );
         }
         foreach my $hz ( @{ $screen->{'hotzones'} } ) {
-            my $right = ( $hz->{'x'} // $hz->{'col'} * 8 ) + ( $hz->{'pix_width'} // $hz->{'width'} * 8 ) - 1;
-            my $bottom = ( $hz->{'y'} // $hz->{'row'} * 8 ) + ( $hz->{'pix_height'} // $hz->{'height'} * 8 ) - 1;
-            $report->( "HOTZONE: $hz->{'where'}: '$hz->{'name'}' goes out of the screen: it ends at pixel X=$right Y=$bottom, and the last one is X=$xmax Y=$ymax" )
-                if $right > $xmax or $bottom > $ymax;
+            my ( $left, $top ) = ( $hz->{'x'} // $hz->{'col'} * 8, $hz->{'y'} // $hz->{'row'} * 8 );
+            my ( $right, $bottom ) = ( $left + ( $hz->{'pix_width'} // $hz->{'width'} * 8 ) - 1, $top + ( $hz->{'pix_height'} // $hz->{'height'} * 8 ) - 1 );
+            if ( $right > $xmax or $bottom > $ymax ) {
+                $report->( "HOTZONE: $hz->{'where'}: '$hz->{'name'}' goes out of the screen: it ends at pixel X=$right Y=$bottom, and the last one is X=$xmax Y=$ymax" );
+                next;
+            }
+            $check_area->( "HOTZONE: $hz->{'where'}: '$hz->{'name'}'", $left, $right, $top, $bottom );
         }
         my $bg = $screen->{'background'};
-        next if not defined( $bg ) or not defined( $area );	# (no GAME_AREA: reported by check_game_is_complete)
+        next if not defined( $bg ) or not defined( $area );
         my ( $bottom, $right ) = ( $bg->{'row'} + $bg->{'height'} - 1, $bg->{'col'} + $bg->{'width'} - 1 );
         $report->( "BACKGROUND: $bg->{'where'}: its rows $bg->{'row'}..$bottom and columns $bg->{'col'}..$right go out of the GAME_AREA, rows $area->{'top'}..$area->{'bottom'} and columns $area->{'left'}..$area->{'right'}" )
             if $bg->{'row'} < $area->{'top'} or $bottom > $area->{'bottom'} or $bg->{'col'} < $area->{'left'} or $right > $area->{'right'};
     }
-    $check->( $_->[2], { dest_hero_x => $_->[0], dest_hero_y => $_->[1] }, qw( DEST_HERO_X DEST_HERO_Y ) ) foreach @{ $ctx->{hero_positions} // [] };
+    $check_hero->( $_->[2], { dest_hero_x => $_->[0], dest_hero_y => $_->[1] }, qw( DEST_HERO_X DEST_HERO_Y ) ) foreach @{ $ctx->{hero_positions} // [] };
     return $errors;
 }
 
