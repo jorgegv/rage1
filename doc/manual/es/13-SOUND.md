@@ -296,9 +296,7 @@ BEGIN_RULE
 END_RULE
 ```
 
-* En algunos juegos verás el `NAME` solo: `TRACKER_SELECT_SONG menu_song`. También funciona, pero solo
-  si la línea `TRACKER_SONG` está en el propio `GAME_CONFIG`, no en un parche. El nombre largo funciona
-  siempre.
+* También puedes escribir el `NAME` solo, como hacen algunos juegos: `TRACKER_SELECT_SONG menu_song`.
 * Después de `TRACKER_SELECT_SONG` necesitas `TRACKER_MUSIC_START`: sin él hay silencio.
 * Elegir una canción también detiene los efectos, así que elígela primero y toca el efecto después.
 * Con `vortex2`, o sin `FX_CHANNEL`, `TRACKER_PLAY_FX` no hace nada. Un número que no está en la tabla
@@ -461,7 +459,7 @@ Y con cualquier canción comprimida:
 | `TRACKER: TYPE is mandatory, must be one of arkos2,vortex2` | Falta `TYPE`, o está en mayúsculas | Escríbelo como en el mensaje |
 | `TRACKER: unknown song name in IN_GAME_SONG parameter` | Ninguna `TRACKER_SONG` tiene ese nombre | Comprueba los nombres |
 | `Can't use an undefined value as an ARRAY reference` | Hay un `TRACKER` y ninguna `TRACKER_SONG` | Añade la canción |
-| `Undefined identifier 'menu_song'` | Una regla nombra una canción que no existe, o que está en un parche | Escribe `TRACKER_SONG_MENU_SONG`, y comprueba el nombre |
+| `Undefined identifier 'menu_song'` | Una regla nombra una canción que no existe | Comprueba el nombre |
 | `Undefined identifier 'TRACKER_IN_GAME_SONG'` | Falta `IN_GAME_SONG` | Añádelo |
 | `TRACKER: <file>, line N: FX_CHANNEL can only be 0, 1 or 2` | Un canal que no existe | Usa uno de los tres |
 | `TRACKER: <file>, line N: FX_VOLUME must be in range 0-16` | Un volumen fuera de los límites | 16 es el más alto |
