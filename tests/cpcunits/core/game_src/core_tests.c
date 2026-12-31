@@ -17,7 +17,8 @@
 // program ends at the second game-loop iteration (rt_done): the first one
 // drew the screen and waited for the next frame, which takes interrupts.
 // UC-core-05 (CPC_SET_INK, #438) runs in the first game-loop iteration,
-// after its flow rules, and so does UC-core-06 (#519), after its collisions.
+// after its flow rules, and so do UC-core-07 (#545) and UC-core-06 (#519),
+// after its collisions.
 
 #include <stdint.h>
 #include <intrinsic.h>
@@ -34,6 +35,7 @@
 #include "rage1/flow.h"
 #include "rage1/game_state.h"
 #include "rage1/map.h"
+#include "rage1/dataset.h"
 
 #include "rt.h"
 #include "test_variant.h"
@@ -376,13 +378,34 @@ static void case_core_06( void ) {
 
     rt_case_begin( "UC-core-06" );
     rt_check_eq16( game_state.hero.health.num_lives, 3, 1 );	// LIVES of the common Hero01.gdata
-    rt_check_eq16( game_state.current_screen_ptr->enemy_data.num_enemies, 1, 2 );
+    rt_check_eq16( game_state.current_screen_ptr->enemy_data.num_enemies, 2, 2 );
     rt_check( IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ e->state_index ].asset_state ) != 0, 3 );
     rt_check_eq16( e->position.xmax, 0, 4 );
     rt_check_eq16( e->position.ymax, 0, 5 );
     collision_check_hero_with_sprites();
     rt_check_eq16( game_state.hero.health.num_lives, 3, 6 );
     rt_case_end();
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// UC-core-07 (#545): an enemy of the initial screen that the last game left
+// over the hero's start does not hit him in the first game-loop iteration.
+// The program plays one game: USER_INIT puts the enemy there.  Its position
+// is cleared after the check, for UC-core-06
+////////////////////////////////////////////////////////////////////////////////
+
+static void leave_enemy_over_start( void ) {
+    box( &banked_assets->all_screens[ 0 ].enemy_data.enemies[ 1 ].position, 20, 20, 16, 16 );
+}
+
+static void case_core_07( void ) {
+    struct enemy_info_s *e = &game_state.current_screen_ptr->enemy_data.enemies[ 1 ];
+
+    rt_case_begin( "UC-core-07" );
+    rt_check( IS_ENEMY_ACTIVE( game_state.current_screen_asset_state_table_ptr[ e->state_index ].asset_state ) != 0, 1 );
+    rt_check_eq16( game_state.hero.health.num_lives, 3, 2 );	// LIVES of the common Hero01.gdata
+    rt_case_end();
+    box( &e->position, 0, 0, 1, 1 );
 }
 
 #endif // TEST_VARIANT_base
@@ -393,6 +416,7 @@ void core_user_init( void ) {
     case_core_02();
     case_core_03();
     case_core_04();
+    leave_enemy_over_start();
 #endif
 }
 
@@ -402,6 +426,7 @@ void core_user_game_loop( void ) {
 #ifdef TEST_VARIANT_base
     if ( loops == 0 ) {
         case_core_05();
+        case_core_07();
         case_core_06();
     }
 #endif

@@ -206,7 +206,9 @@ Phase A2 of the multiplatform work: the reasons are in §5.11 of
 - The order is that of `Makefile.common`: the regular files first, and then `GDATA_PATCHES`,
   the files of `game_data/patches/` in `map`, `flow`, `game_config`, `btiles`, `sprites` and
   `heroes`, in that order. Those of an overlay are there too, because `make config` copies the
-  overlay over `build/game_data/` before.
+  overlay over `build/game_data/` before. The files of each directory go in the order of the codes
+  of the characters of their names (`$(sort)` of make), which does not depend on the locale
+  (#541).
 
 - There is no `PATCH_RULE`, because rules have no name and a `BEGIN_RULE` block already adds
   one, and no way to take an element out of a list.
@@ -222,6 +224,10 @@ datagen writes these files in `build/generated/`, each one only if the game has 
 | `bin_targets` | the targets of `BIN_TARGET`, in one line (#532) | `Makefile.common` |
 | `single_use_blobs` | one line for each `SINGLE_USE_BLOB`, in the order in which they run: `NAME=... LOAD_ADDRESS=... ORG_ADDRESS=... RUN_ADDRESS=... COMPRESS=<0 or 1>` | `Makefile.common`, for the list of SUBs; `Makefile-zx128` and `Makefile-cpc-banked`, to know which ones to compress; `tools/loadertool.pl`, for the addresses and the order |
 | `loading_screen` | `PNG=<file>` or `SCR=<file>`, on the ZX only | `Makefile.common`, to make the screen block of the tape and choose the BASIC loader |
+| `screen_store` | `BTILE` or `CELLMAP`, the `SCREEN_STORE` of the game (#541) | `Makefile.common`, for the `-m 0` of `tools/banktool.pl`: a game with `CELLMAP` that has no cell maps |
+
+The sprite library comes from `features.h`: `Makefile.common` looks there for
+`BUILD_FEATURE_GFX_BACKEND_JSP` (#541). A CPC build always uses JSP.
 
 What the Makefiles still read from the `.gdata` files is in "Per-platform overlays" in
 [USAGE-OVERVIEW.md](USAGE-OVERVIEW.md#per-platform-overlays).

@@ -156,6 +156,11 @@ void do_hero_actions(void) {
 void check_collisions(void) {
     RUN_ONLY_ONCE_PER_FRAME;
 
+    // in the first iteration of a game the enemies still have the positions
+    // that the last game left: check_loop_flags() resets them at its end (#545)
+    if ( GET_GAME_FLAG( F_GAME_START ) )
+        return;
+
     collision_check_hero_with_sprites();
 #ifdef BUILD_FEATURE_HERO_HAS_WEAPON
     // most of the time there is no bullet in the air.  This is asked here: with

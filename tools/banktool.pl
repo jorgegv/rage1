@@ -21,8 +21,11 @@ use lib "$Bin/../lib";
 require RAGE::Config;
 
 # The bank lists come from etc/rage1-config.yml, banking.<platform>:
-# dataset_valid_banks shows the preference for storing datasets (data is
-# stored in each bank starting by the first one on the list);
+# dataset_valid_banks only adds banks to those of the other two settings,
+# where datasets may go too, and its order does not count: the banks are
+# ordered by their numbers (@sorted_banks).
+# On cpc-banked the bank of engine_code_memory_bank gets no datasets, even if
+# it is in the list (do_dataset_layout).
 # codeset_valid_banks is the only definition of the codeset banks: codeset N
 # goes at the start of bank $codeset_valid_banks[ N ] (also read by
 # datagen.pl).

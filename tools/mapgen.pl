@@ -22,6 +22,7 @@ require RAGE::BTileUtils;
 
 use Data::Dumper;
 use File::Basename qw( basename );
+use File::Glob qw( bsd_glob );
 use Getopt::Long;
 use GD;
 use List::Util qw( uniq );
@@ -92,11 +93,11 @@ Where <options> can be the following:
 
 Required:
 
-    --screen-cols <cols>		Width of each screen, in 8x8 cells [1-32]
-    --screen-rows <rows>		Height of each screen, in 8x8 cells [1-24]
+    --screen-cols <cols>		Width of each screen, in 8x8 cells [1-80]
+    --screen-rows <rows>		Height of each screen, in 8x8 cells [1-25]
     --game-data-dir <dir>		game_data directory where Map and Flow GDATA files will be generated
-    --game-area-top <row>		Top row of the Game Area [0-23]
-    --game-area-left <col>		Left column of the Game Area [0-31]
+    --game-area-top <row>		Top row of the Game Area [0-24]
+    --game-area-left <col>		Left column of the Game Area [0-79]
     --hero-sprite-width <n>		Width of the Hero sprite, in pixels [>0]
     --hero-sprite-height <n>		Height of the Hero sprite, in pixels [>0]
 
@@ -114,6 +115,11 @@ Optional:
     --update-tileset-cache		Force an update of the tileset cache file after creating the BTILE lists
     --tileset-cache-file		Specify an alternate tileset cache (default: mapgen-tileset-cache.gz)
 
+The ranges are those of the largest screen, 80x25 cells (CPC mode 2).  The
+screens of the map must fit in the Game Area of each machine that uses it:
+32x24 cells at most on the ZX, and 40x25, 80x25 or 20x25 on the CPC in modes
+1, 2 or 0
+
 Colors are specified as RRGGBB (RGB components in hex notation), and must be one of the 15 ZX colors
 
 EOF_HELP
@@ -123,14 +129,16 @@ EOF_HELP
 ## 0. Validate args
 ##########################
 
-( ( $screen_cols >= 1 ) and ( $screen_cols <= 32 ) ) or
-    die "--screen-cols must be in 1-32 range\n";
-( ( $screen_rows >= 1 ) and ( $screen_rows <= 24 ) ) or
-    die "--screen-rows must be in 1-24 range\n";
-( ( $game_area_top >= 0 ) and ( $game_area_top <= 23 ) ) or
-    die "--game-area-top must be in 0-23 range\n";
-( ( $game_area_left >= 0 ) and ( $game_area_left <= 31 ) ) or
-    die "--game-area-left must be in 0-31 range\n";
+# the largest screen is that of the CPC in mode 2, 80x25 cells: a map can be
+# for several machines, and datagen checks the Game Area of each one (#546)
+( ( $screen_cols >= 1 ) and ( $screen_cols <= 80 ) ) or
+    die "--screen-cols must be in 1-80 range\n";
+( ( $screen_rows >= 1 ) and ( $screen_rows <= 25 ) ) or
+    die "--screen-rows must be in 1-25 range\n";
+( ( $game_area_top >= 0 ) and ( $game_area_top <= 24 ) ) or
+    die "--game-area-top must be in 0-24 range\n";
+( ( $game_area_left >= 0 ) and ( $game_area_left <= 79 ) ) or
+    die "--game-area-left must be in 0-79 range\n";
 ( $hero_sprite_width > 0 ) or
     die "--hero-sprite-width must be greater than 0\n";
 ( $hero_sprite_height > 0 ) or
@@ -2301,16 +2309,23 @@ if ( scalar( keys %map_crumb_types ) ) {
     # if we detected CRUMBs in the map, do some additional checks
     print "CRUMBs were detected on the map, checking GAME_CONFIG definitions...\n";
 
-    # load the GAME_CONFIG section from the game_data directory and load the
-    # CRUMB_TYPE directives if they exist
-    my $game_config_file = "$game_data_dir/game_config/Game.gdata";
+    # load the CRUMB_TYPE directives, if they exist, from the files of the
+    # GAME_CONFIG in the game_data directory, and its patches
     my %config_crumb_types;
-    if ( open GAME_CONFIG, $game_config_file ) {
+    my @game_config_files = bsd_glob( "$game_data_dir/{,patches/}game_config/*.gdata" );
+    foreach my $game_config_file ( @game_config_files ) {
+        open GAME_CONFIG, $game_config_file or
+            die "** Error: could not open file $game_config_file for reading\n";
+        my $pending = '';
         while ( my $line = <GAME_CONFIG> ) {
             chomp $line;
             $line =~ s#//.*$##g;	# remove comments to EOL
             $line =~ s/^\s*//g;	# remove leading whitespace
+            $line =~ s/\s*$//g;	# and trailing whitespace
             next if $line =~ /^$/;	# skip empty lines
+            $line = $pending . $line;	# join the lines cut with '\'
+            $pending = ( $line =~ s/\\$// ) ? $line : '';
+            next if $pending ne '';
             if ( $line =~ /^CRUMB_TYPE\s+(\w.*)$/ ) {
                 # ARG1=val1 ARG2=va2 ARG3=val3...
                 my $args = $1;
@@ -2328,9 +2343,9 @@ if ( scalar( keys %map_crumb_types ) ) {
             }
         }
         close GAME_CONFIG;
-    } else {
-        warn "** Could not open $game_config_file, will not check CRUMB_TYPE definitions!\n";
     }
+    warn "** There are no files $game_data_dir/game_config/*.gdata, will not check CRUMB_TYPE definitions!\n"
+        if not @game_config_files;
 
     # try to match the crumbs found on the map with definitions in the
     # config file

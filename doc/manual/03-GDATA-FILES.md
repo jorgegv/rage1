@@ -122,10 +122,13 @@ What is a yes or a no, such as `ACTIVE` or `BOUNCE`, is `1` or `0`.
   that go together (the pieces of a wall, the rules of one screen) is good in one file.
 - A block must begin and end in the same file.
 - datagen reads the directories in this order: `game_config`, `btiles`, `sprites`, `map`, `heroes`,
-  `flow`, and after them the ones inside `patches`. A thing that is used before it is defined can be
+  `flow`, and after them the ones inside `patches`, in this other one: `map`, `flow`, `game_config`,
+  `btiles`, `sprites`, `heroes`. A thing that is used before it is defined can be
   an error, and this order avoids it. So put each kind of block in its directory, as in the table
   above.
-- Do not trust the order of the files of one directory.
+- The files of one directory are read in the order of their names, the same on any computer:
+  first the digits, then the capital letters, then `_`, and then the small letters. So `Zoo.gdata` goes
+  before `attic.gdata`, and `Room10.gdata` before `Room2.gdata`.
 - Only files that end in `.gdata`, and that are directly in those directories, are read. To take a
   file out of the game for a while, change the end of its name.
 
@@ -496,8 +499,7 @@ one before them**. It says:
 - the line: for a long line cut with `\`, the last of its pieces
 - what datagen has read, and in which kind of block it was
 
-The messages are in the terminal, but not in the file `build.log` that the build leaves in your
-game.
+The messages are in the terminal, and in the file `build.log` that the build leaves in your game.
 
 There are three kinds of errors, and it helps to know which one you have.
 
