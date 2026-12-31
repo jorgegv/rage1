@@ -422,7 +422,7 @@ Depende del modo de vídeo del juego, `CPC_MODE`:
 - Cada color tiene que estar en la paleta del juego, `CPC_PALETTE`. Si no está, el build se para:
   datagen nunca pone un color parecido en su lugar.
 - Sin `CPC_PALETTE`, datagen elige la paleta: los colores de `DEFAULT_BG_ATTR`, y los 2 más usados
-  del resto (14 en el modo 0). Si tus gráficos necesitan otros, escribe un `CPC_PALETTE`.
+  del resto (14 en el modo 0). Si tus gráficos necesitan otros, escribe una `CPC_PALETTE`.
 - Si un juego es para las dos máquinas, pon el `CPC_PNG_DATA` en un `PATCH_BTILE` en el directorio del
   CPC, por ejemplo `cpc464/game_data/patches/btiles/`, como arriba. El ZX no lo ve nunca.
 

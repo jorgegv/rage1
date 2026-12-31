@@ -891,7 +891,7 @@ write it so that it compiles to less.
 
 | What you see | Why | What to do |
 |---|---|---|
-| `screen 'X' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | a screen without `DATASET`, on the `zx128` or the `cpc6128` | write `DATASET <n>` in it |
+| `screen 'X' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | a screen without `DATASET`, on the `zx128`. The `cpc6128` needs it too, but the build does not warn | write `DATASET <n>` in it |
 | `has DATASET 'HOME': DATASET must be a number or 'home'` | capitals | `home` in lower case, or a number |
 | A BTILE that your code draws comes out as garbage in some screens | it is only in the dataset of its screens | write `DATASET home` in that BTILE, in lower case: `HOME` there gives no error and does nothing |
 | `invalid CODESET '1', it must be 'home' or in range 0..0` | the ZX 128 has only codeset 0 | use `CODESET=0` |
