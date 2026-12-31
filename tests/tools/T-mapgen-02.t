@@ -380,7 +380,7 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
             "\tCRUMB\tNAME=*\tTYPE=RedPill ROW=1 COL=4",
             "\tDECORATION\tNAME=*\tBTILE=small_r0_post\tROW=1 COL=6 ACTIVE=1 CAN_CHANGE_STATE=0",
             "\tHARMFUL\tNAME=*\tBTILE=small_r0_spike\tROW=3 COL=4 ACTIVE=1 CAN_CHANGE_STATE=0",
-            "\tITEM\tNAME=small_r0_candy\tBTILE=small_r0_candy\tROW=1 COL=1 ACTIVE=1 CAN_CHANGE_STATE=0",
+            "\tITEM\tNAME=small_r0_candy\tBTILE=small_r0_candy\tROW=1 COL=1",
             "\tOBSTACLE\tNAME=*\tBTILE=small_r0_cell_r000c004\tROW=4 COL=1 ACTIVE=1 CAN_CHANGE_STATE=0",
         ], 'small decoration, item, crumb, harmful: placed whole with their types, the wall as a 1x1 obstacle cell' );
     like( $res->{'out'}, qr/^-- Screen \(0,0\): matched 4 BTILEs, 1 tiny 1x1 BTILEs$/m,

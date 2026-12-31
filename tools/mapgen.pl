@@ -1961,12 +1961,14 @@ EOF_MAP_GDATA_HEADER
                 $btile->{'cell_col'} + $game_area_left,
             ;
         } else {
-            printf GDATA "\t%s\tNAME=%s\tBTILE=%s\tROW=%d COL=%d ACTIVE=1 CAN_CHANGE_STATE=0\n",
+            # an ITEM has no ACTIVE nor CAN_CHANGE_STATE
+            printf GDATA "\t%s\tNAME=%s\tBTILE=%s\tROW=%d COL=%d%s\n",
                 uc( $btile_data->{'default_type'} ),
                 ( $btile_data->{'default_type'} eq 'item' ? $btile_data->{'name'} : $btile_instance_name ),
                 $btile_data->{'name'},
                 $btile->{'cell_row'} + $game_area_top,
                 $btile->{'cell_col'} + $game_area_left,
+                ( $btile_data->{'default_type'} eq 'item' ? '' : ' ACTIVE=1 CAN_CHANGE_STATE=0' ),
             ;
         }
     }
