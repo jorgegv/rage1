@@ -29,7 +29,7 @@
 // is reported from the GAME_OVER / GAME_END hooks.
 //
 // Expected values come from the game data and the documented semantics
-// (doc/design/DATAGEN.md HERO LIVES/DAMAGE_MODE, doc/design/GAME-EVENTS.md, TEST-PLAN.md
+// (doc/manual/08-HERO.md LIVES/DAMAGE_MODE, doc/design/GAME-EVENTS.md, TEST-PLAN.md
 // 6.5), never from the engine code under test.
 
 #include <stdint.h>

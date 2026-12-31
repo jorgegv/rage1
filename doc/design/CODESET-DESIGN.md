@@ -34,9 +34,11 @@ The design constraints for a CODESET are:
 - It can only change DATA either in the global state or in its own memory
   bank, but not in other memory banks.
 
-- It can run or call CODE  either in the low memory area or in its own
-  memory bank, or in other memory banks via the `codeset_call_function`
-  function
+- It can run or call CODE in its own memory bank.  It cannot call by name a
+  function of the main program (`codeset_call_function`, and with it the
+  `CALL_CODESET_FUNCTION_*()` macros for the functions of other CODESETs,
+  are in it), and one reached through a pointer must be in low memory (see the
+  next section)
 
 - The CODESET is loaded at a fixed address of 0xC000
 
@@ -79,7 +81,7 @@ Each `codeset_N.bin` and `banked_code.bin` is linked on its own (`zcc
     z88dk zx library is built; RAGE1 uses z88dk's library as shipped, with
     these defaults.  An SP1 function called from a bank works on whatever
     that bank has at those addresses, and corrupts it.  **The 128K build
-    checks this**: `lowmemcheck` (`Makefile-128`, `tools/lowmemsym.pl -b`)
+    checks this**: `lowmemcheck` (`Makefile-zx128`, `tools/lowmemsym.pl -b`)
     fails if a CODESET map (`build/generated/codesets/codeset_N.map`) or
     the banked code map (`engine/banked_code/banked_code.map`) contains
     SP1 library code (section `code_temp_sp1` or a module under
@@ -121,8 +123,7 @@ Each `codeset_N.bin` and `banked_code.bin` is linked on its own (`zcc
 
 Display work must therefore stay in home code: a CODESET or banked
 function can set a flag (e.g. in `game_state.loop_flags`) for home code to
-act on, as suggested in "Design of engine code migration to CODESET 0"
-below.
+act on.
 
 ## CODESETs on the CPC 6128 (memory map S)
 
@@ -174,8 +175,8 @@ paged in while the music tick pages bank 4 in and out (#418).
 
 ## Data structures and memory layout
 
-- A CODESET owns a memory bank. Banks dedicated to CODESETs cannot be used
-  for DATASETs.
+- A CODESET is at the start of a memory bank, and there is only one in each
+  bank. BANKTOOL can put DATASETs after it.
 
 - Similar to DATASETs, each CODESET has at address 0xC000 a data structure
   of type `struct codeset_assets_s` which contains info about the assets in
@@ -194,16 +195,17 @@ paged in while the music tick pages bank 4 in and out (#418).
 
 - CODESET code reaches its assets structure through the symbol
   `all_codeset_assets` (`extern struct codeset_assets_s
-  all_codeset_assets;`), and home code reaches the one of the CODESET that
+  all_codeset_assets;`, with `#include "rage1/codeset.h"` for the struct), and
+  home code reaches the one of the CODESET that
   is paged in through the `codeset_assets` pointer.  The same CODESET source
   builds and gets the same view in 48K mode (see Case 2 below).
 
 - A global table `all_codeset_functions`is generated in low memory with data
   for all the CODESET functions in all CODESETS.  A global index is assigned
-  to each function.  The function data includes the CODESET where it lives,
-  and the local index into the CODESET function table.  The
+  to each function.  The function data includes the memory bank of the CODESET
+  where it lives, and the local index into the CODESET function table.  The
   `all_codeset_functions` table is indexed with the global function index to
-  get the CODESET and the local function index in that CODESET.
+  get the bank and the local function index in that CODESET.
 
 ## Mechanism for calling a CODESET function from low memory
 
@@ -214,11 +216,8 @@ paged in while the music tick pages bank 4 in and out (#418).
   the codeset function requested:
 
   - Index the `all_codeset_functions` table with the global function index
-    received as its parameter, to get the codeset number and the local
-    function index into its codeset
-
-  - Index the `codeset_info` table with the codeset number from the previous
-    step to get the memory bank number which we need to activate
+    received as its parameter, to get the memory bank number which we need to
+    activate and the local function index into its codeset
 
   - Switch to the new memory bank (via call to `memory_switch_bank`
     function)
@@ -228,26 +227,23 @@ paged in while the music tick pages bank 4 in and out (#418).
     first step to access the codeset functions table and invoke the
     function.
 
-  - Switch back to bank 0 and return
+  - Switch back to the memory bank that was active before, and return
 
 - As it was said before, the codeset functions accept no parameters and
   return no value.  All interaction with the program has to be done via the
   global `game_state` variable and the asset pointers that are setup with
   the codeset init function.
 
-## Mechanism for calling low memory code from a CODESET function
-
-(TBD)
-
 ## DATAGEN and BANKTOOL options for CODESETs
 
 (To be refined)
 
-- Parts of the RAGE1 Engine code can be moved to CODESETs, and also game
-  functions specified as GAME_FUNCTIONS in GDATA files
+- The game functions specified as GAME_FUNCTION in GDATA files can be moved
+  to CODESETs. The engine's own code cannot (see [Engine code in the
+  banks](#engine-code-in-the-banks))
 
 - CODESET N is mapped to memory bank `codeset_valid_banks[N]` from
-  `etc/rage1-config.yml` (currently only CODESET 0, in bank 6).  Bank 4
+  `etc/rage1-config.yml` (on the ZX 128 only CODESET 0, in bank 6).  Bank 4
   holds the RAGE1 banked code and cannot be used for a CODESET
 
 DATAGEN Changes:
@@ -258,7 +254,7 @@ DATAGEN Changes:
   for the same function.
 
 - New syntax: GAME_FUNCTION NAME=function_name TYPE=MENU,INTRO,GAME_END,GAME_OVER
-  CODESET=1 FILE=function_name.c
+  CODESET=0 FILE=function_name.c
 
 - The FILE component is accepted but not used.  The functions with no
   CODESET are compiled from the `.c` and `.asm` files in the `game_src`
@@ -280,10 +276,10 @@ DATAGEN Changes:
   Makefile compiles them into the CODESET binary.  In 48K mode it moves
   them to `game_src` instead, so they are compiled into the main program
 
-BANKTOOL Changes:
+BANKTOOL and LOADERTOOL Changes:
 
-- The 128K BASIC loader generated by BANKTOOL must be modified to take into
-  account the loading of the new CODESETs (= banks)
+- BANKTOOL puts each CODESET in its bank (`bank_N.bin`), and LOADERTOOL writes
+  the 128K loader, which loads the banks
 
 - In 48K mode everything goes into low memory and the codeset function calls
   are #defined to be just calls to the regular functions, with no CODESET
@@ -360,58 +356,10 @@ So, 4 different cases:
   codeset infrastructure is not compiled, and all codeset function calls
   must be resolved to regular function calls, so no loss of efficiency.
 
-## Migration of engine code to CODESET 0
+## Engine code in the banks
 
-It is convenient to migrate some of the engine functionality to CODESET 0,
-so that more low memory is freed for assets that need to be in low memory:
-hero graphics, etc.
-
-### Design of engine code migration to CODESET 0
-
-- Engine code which runs in CODESETs must be stored separately, in
-  `engine/codeset/N`, with N being the codeset (normally 0)
-
-- Files under `engine/codeset/N` will not be included in the normal build
-  target
-
-- If building in 48K mode, files under `engine/codeset/N` will be copied to
-  `build/game_src` so that they are included in the general compilation
-
-- If building in 128K mode, files under `engine/codeset/N` will be copied to
-  `build/generated/codesets/codeset_N.src` so that they are compiled inside
-  the proper CODESET
-
-- Engine functions that are moved to a CODESET must have a definition in
-  `engine/include/rage1/codeset.h`, similar to the following:
-
-~~~
-#ifdef BUILD_FEATURE_ZX_TARGET_48
-    #define CALL_ENGINE_FUNCTION_MY_FUNCTION()	(my_function())
-#endif
-#ifdef BUILD_FEATURE_ZX_TARGET_128
-    #define CODESET_FUNCTION_MY_FUNCTION	1
-    #define CALL_ENGINE_FUNCTION_MY_FUNCTION()	(codeset_call_function( CODESET_FUNCTION_MY_FUNCTION ))
-#endif
-~~~
-
-- Also in `engine/include/rage1/codeset.h`, the
-  `CODESET_GLOBAL_INDEX_RESERVED_MAX` must be always updated with the higher
-  function ID that has been reserved for engine codeset functions.  This is
-  meant so that user functions which are requested to be in codesets are
-  assigned IDs starting from the next free ID.  Function IDs are
-  consecutive.
-
-- Finally, functions that have been migrated to CODESET functions must be
-  always called with the above macro definition (e.g.
-  `CALL_ENGINE_FUNCTION_MY_FUNCTION()`) so that the correct function call is
-  resolved at compile time depending on the build type: if building for 48K,
-  a regular function call will be done, and if 128K the call will be done
-  through the `codeset_call_function` trampoline.
-
-- Best initial candidates for migration to CODESET are functions that only
-  access global game state or data (i.e. no display).
-
-- Some functions may be refactored so that display calls can be diverted to
-  other moments in the main game loop (e.g. via some flag in `loop_flags`),
-  and those calls are avoided in the function, which may make it easy to
-  migrate it to a codeset.
+The first plan was to move engine functions to CODESET 0 too. It was not done
+that way: the engine code that runs from a bank is the BANKED code, in a bank
+of its own (see [BANKED-FUNCTIONS.md](BANKED-FUNCTIONS.md)), so the CODESETs are
+only for the functions of the game. `CODESET_GLOBAL_INDEX_RESERVED_MAX`, in
+`engine/include/rage1/codeset.h`, is what is left of that plan.

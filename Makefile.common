@@ -247,7 +247,7 @@ CODESET_ASSETS_BASE_CPC	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"codeset_assets_base"} // "0x4000"')
 
-# The files that this build makes (#532, BIN_TARGET in doc/design/DATAGEN.md): the
+# The files that this build makes (#532, BIN_TARGET in doc/design/BIN-TARGETS.md): the
 # targets of the game, which datagen leaves in generated/bin_targets when it
 # has a BIN_TARGET, already checked, or the platform's default.  bin-<target>
 # makes the file of one from a finished build, $(call bin_file,<target>).

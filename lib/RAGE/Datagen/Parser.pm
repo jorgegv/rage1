@@ -1561,9 +1561,13 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^END_GAME_CONFIG$/ ) {
-                    # A2-4: PATCH_GAME_CONFIG — every directive above is
-                    # replace-by-key, so just clear the flag and return to
-                    # NONE state. No push / register step in this section.
+                    # A2-4: PATCH_GAME_CONFIG — every directive above works
+                    # as in GAME_CONFIG: it replaces its value, merges with
+                    # it (TRACKER, SOUND, CPC_SOUND_MAP, CPC_COLOR_MAP) or
+                    # adds one (GAME_FUNCTION TYPE=CUSTOM, BINARY_DATA,
+                    # CRUMB_TYPE, TRACKER_SONG, SINGLE_USE_BLOB); PLATFORM
+                    # and ZX_TARGET are an error. So just clear the flag and
+                    # return to NONE state. No push / register step here.
                     $game_config_patching = 0;
                     $state = 'NONE';
                     next;

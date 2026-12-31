@@ -47,8 +47,8 @@ quedé con su elección:
 	SOUND		GAME_OVER=BEEPFX_JET_BURST
 ```
 
-(Ver `SOUND` en la sección "GAME_CONFIG data" de
-[DATAGEN.md](../../design/DATAGEN.md) para la lista de eventos.)
+(Ver `SOUND` en [Sonido y música](../../manual/es/13-SOUND.md), en el manual, para
+la lista de eventos.)
 
 Para cada línea `SOUND`, el build define un nombre `SOUND_<EVENT>` para el
 efecto, que usamos en el resto del juego: `SOUND_BULLET_SHOT` es
@@ -120,7 +120,7 @@ El motor también tiene un evento `E_HERO_WAS_HIT`, pero solo para héroes
 que tienen barra de energía (`DAMAGE_MODE`); Marcos pierde una vida al
 primer toque, así que `E_HERO_DIED` es el que le corresponde.  La lista
 completa de eventos y los detalles están en
-[GAME-EVENTS.md](../../design/GAME-EVENTS.md).
+[Eventos](../../manual/es/11-RULES.md#eventos), en el manual.
 
 ### En el menú y en las pantallas de final: código C
 

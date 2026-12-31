@@ -63,9 +63,8 @@ mode and colours of the CPC) goes in a small per-platform directory inside
 the game, which the build copies over the common files.  In this tutorial
 we will first build our game for the 48K Spectrum, then move it to the 128K
 Spectrum, and finally port it to the CPC (chapter 17).  The `PLATFORM`
-setting is explained in [DATAGEN.md](../design/DATAGEN.md) (section "GAME_CONFIG
-data"), and the CPC builds in [USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md)
-(section "Building for the Amstrad CPC").
+setting is explained in [The game configuration](../manual/04-GAME-CONFIG.md), in
+the manual, and the CPC in [The Amstrad CPC](../manual/17-CPC.md).
 
 ## Sprite libraries: JSP and SP1
 
@@ -87,8 +86,8 @@ configuration:
   SP1, or if you are working on an existing SP1 game; but you get less free
   memory and no CPC port.
 
-See `GFX_BACKEND` in [DATAGEN.md](../design/DATAGEN.md) (section "GAME_CONFIG
-data") for the setting, the [JSP comparison with
+See `GFX_BACKEND` in [The game configuration](../manual/04-GAME-CONFIG.md)
+for the setting, the [JSP comparison with
 SP1](https://github.com/jorgegv/jsp/blob/main/doc/SP1-COMPARISON.md) for the
 differences between the two libraries, and the [SP1
 documentation](https://github.com/z88dk/z88dk/wiki/LIBRARY-SP1-Software-Sprites-(sp1.h))

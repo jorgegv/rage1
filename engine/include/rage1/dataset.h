@@ -70,7 +70,7 @@ struct dataset_assets_s {
 };
 
 // Global structs that hold the current banked and home asset tables.  They
-// must go in low memory, so they are included in lowmem/asmdata.asm
+// must go in low memory, so they are included in engine/src/00asmdata.asm
 extern struct dataset_assets_s *banked_assets;
 extern struct dataset_assets_s *home_assets;
 

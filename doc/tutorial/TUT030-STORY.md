@@ -43,7 +43,7 @@ P (right), and shoots bubbles with SPACE.
 
 From the story we can already list what we will need.  These are the
 kinds of things that RAGE1 knows about (see
-[USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md), section "Game Entities", for a
+[What a game is made of](../manual/02-GAME-LAYOUT.md), in the manual, for a
 short description of each):
 
 - **The hero**: Marcos, and his bubbles (the hero's bullets).

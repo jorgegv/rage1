@@ -51,8 +51,8 @@ in each dataset:
 Some things are needed everywhere, so they always stay in the main program
 (the *home* dataset): the hero's sprite and his bullet's, the BTiles of the
 inventory items and of the lives, the rules of the game events, and any
-BTile with `DATASET home` in its definition (see `BTILE` in
-[DATAGEN.md](../design/DATAGEN.md)), e.g. for a menu screen that draws BTiles.
+BTile with `DATASET home` in its definition (see
+[BTiles](../manual/05-BTILES.md) in the manual), e.g. for a menu screen that draws BTiles.
 
 A BTile or a sprite that screens of two datasets use is stored in both.
 And our toys are in two places: in the home dataset, because they are

@@ -315,6 +315,7 @@ Casi todo se añade:
 | `HERO`, `BACKGROUND`, `TITLE`, `DATASET` | La línea sustituye a la de la pantalla |
 | `DEFINE` | Se añade. Si su `DIGRAPH` ya está definido, sustituye a ese |
 | `SCREEN_DATA` | Un dibujo nuevo de toda la zona de juego: ver más abajo |
+| `NAME` | No se puede cambiar: un nombre que no es el de la pantalla es un error |
 
 Una línea con el nombre de un obstáculo que la pantalla ya tiene no lo sustituye: te quedas con los
 dos.
@@ -384,7 +385,7 @@ que no tiene, como un `BULLET`.
 | `TRACKER_SONG`, `CRUMB_TYPE` | Se añaden. El nombre tiene que ser nuevo: uno que ya está es un error |
 | `SINGLE_USE_BLOB` | Se añade, después de los de la configuración. El nombre tiene que ser nuevo |
 | `BINARY_DATA` | Se añade |
-| `PLATFORM` | No puede estar en un parche: es un error. Para compilar para otra máquina, ver [más abajo](#ficheros-para-una-sola-máquina-overlays) |
+| `PLATFORM`, `ZX_TARGET` | No pueden estar en un parche: es un error. Para compilar para otra máquina, ver [más abajo](#ficheros-para-una-sola-máquina-overlays) |
 
 `games/tutorial` tiene este para el ZX Spectrum 128K, que añade la música:
 

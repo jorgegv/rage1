@@ -86,7 +86,7 @@ Necesita 16 líneas `PIXELS` y 4 líneas `ATTR` para este ladrillo pequeño, y
 no ves lo que estás dibujando.  Puede valer para un gráfico diminuto, pero
 es mucho más engorroso que dibujarlo en un editor de imágenes, así que el
 juego del tutorial usa ficheros PNG para todo.  La sintaxis está en
-[DATAGEN.md](../../design/DATAGEN.md), sección "BTILE data".
+[BTiles](../../manual/es/05-BTILES.md), en el manual.
 
 ## Definir los BTiles
 
@@ -222,7 +222,7 @@ después de todas las demás líneas, para que el bloque largo de paredes no
 tape el resto.
 
 Todas las formas de colocar BTiles en una pantalla están en
-[DATAGEN.md](../../design/DATAGEN.md), sección "SCREEN data".
+[Pantallas](../../manual/es/07-SCREENS.md), en el manual.
 
 ## El dormitorio amueblado
 

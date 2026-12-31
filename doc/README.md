@@ -22,12 +22,13 @@ you want to contribute to the engine, or to know more than the manual tells.
 
 The game data and the tools:
 
-* [DATAGEN.md](design/DATAGEN.md): the full specification of the `.gdata` language
+* [DATAGEN.md](design/DATAGEN.md): what is inside the `.gdata` language, and which chapter of
+  the manual describes each block
 * [TOOLS.md](design/TOOLS.md): the tools in the `tools` directory
-* [USAGE-OVERVIEW.md](design/USAGE-OVERVIEW.md): the inputs and outputs of a build, and
-  building for the Amstrad CPC
+* [USAGE-OVERVIEW.md](design/USAGE-OVERVIEW.md): how a game is built, also for the Amstrad
+  CPC
 * [MAPGEN.md](design/MAPGEN.md) and [MAPGEN-DESIGN.md](design/MAPGEN-DESIGN.md): the tool
-  that makes the screens from a PNG map, its use and its design
+  that makes the screens from a PNG map: its reasons and its design
 * [BTILEGEN.md](design/BTILEGEN.md): the tool that makes the BTiles from a PNG image
 * [MAP-SCREEN-DATA-DESIGN.md](design/MAP-SCREEN-DATA-DESIGN.md): how `SCREEN_DATA` maps are
   compiled
@@ -38,8 +39,8 @@ The game data and the tools:
 The engine:
 
 * [DESIGN.md](design/DESIGN.md): the game flow and the main loop
-* [GAME-EVENTS.md](design/GAME-EVENTS.md): the game events and their rules
-* [RECIPES.md](design/RECIPES.md): common behaviours of adventure games, and how to do them
+* [GAME-EVENTS.md](design/GAME-EVENTS.md): why the game events exist, and how they work
+* [RECIPES.md](design/RECIPES.md): where the manual has each recipe
 * [COLOUR-THEMES.md](design/COLOUR-THEMES.md): letting the player choose the colours
 * [CONDITIONAL-COMPILATION.md](design/CONDITIONAL-COMPILATION.md): how only the functions that
   a game uses go into the program

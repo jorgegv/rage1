@@ -184,6 +184,8 @@ colour that you give in `--hotzone-color`. This works with and without `--auto-h
 
 - It can start at any pixel, not only on the grid. Its smallest size is 4x4 pixels, and its largest,
   one screen. MAPGEN stops if it finds a smaller one.
+- Keep the hotzones that you draw apart from each other. Two that touch can come out as one, or
+  with other sizes, and one that is too small and touches a larger one is ignored with no message.
 - The rest of the cells that it touches must be black.
 - The green rectangle in the middle of the second screen is a hotzone inside one screen.
 - A hotzone on a screen without BTiles, or across the border with one, is left out. MAPGEN tells you

@@ -96,7 +96,7 @@ END_GAME_CONFIG
 ```
 
 If that overlay has a whole `GAME_CONFIG` of its own, the line can go in it, and
-no patch is needed ([USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Per-platform overlays").
+no patch is needed ([The GDATA files](../manual/03-GDATA-FILES.md#files-for-one-machine-only-overlays)).
 
 **A game for the ZX 128K only.** The line goes in its `GAME_CONFIG`, in
 `game_data/game_config/`:

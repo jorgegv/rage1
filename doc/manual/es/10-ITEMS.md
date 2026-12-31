@@ -344,5 +344,4 @@ En ese caso separa bien los crumbs, porque dos que se tocan en el mismo momento 
 - `games/crumbs`: una pantalla con crumbs.
 - `games/get_weapon`: un objeto que es un arma.
 - [Pantallas](07-SCREENS.md), [Reglas](11-RULES.md), [Tu propio código](12-GAME-FUNCTIONS.md).
-- Documentos de diseño (en inglés): [RECIPES](../../design/RECIPES.md) y
-  [GAME-EVENTS](../../design/GAME-EVENTS.md).
+- Documento de diseño (en inglés): [GAME-EVENTS](../../design/GAME-EVENTS.md).

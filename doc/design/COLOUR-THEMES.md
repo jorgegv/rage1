@@ -55,7 +55,7 @@ The pieces of code of this guide come from there.
 
 ## ZX: one attribute for all the screen
 
-On the ZX a game is in one of two modes (`COLOR`, in [DATAGEN.md](DATAGEN.md)). With
+On the ZX a game is in one of two modes (`COLOR`, in [Colour](../manual/14-COLOUR.md)). With
 `MODE=MONO` all the scenery has one attribute, and the attributes of the BTILEs are not
 stored. With `MODE=FULL`, the default, each cell has its own. `RUNTIME_MONO=1` is for a game
 that wants both: it stores the attributes, as any `MODE=FULL` game, and can put one in place
@@ -194,7 +194,7 @@ void my_menu_screen( void ) {
 - `input_wait_nokey()` waits until the key is released. Without it one press of C would go
   through several themes.
 - On the ZX, one file of `game_src` has to include `rage1/input_capture_scancode.h` (see
-  `GAME_FUNCTION`, in [DATAGEN.md](DATAGEN.md)).
+  `GAME_FUNCTION`, in [Your own code](../manual/12-GAME-FUNCTIONS.md)).
 
 ## CPC: the inks of the pens
 

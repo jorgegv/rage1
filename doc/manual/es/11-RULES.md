@@ -785,5 +785,4 @@ ficheros GDATA](03-GDATA-FILES.md).
 * [Pantallas](07-SCREENS.md), para las hotzones y las cosas que pueden cambiar, y [Objetos y
   crumbs](10-ITEMS.md)
 * [Tu propio código](12-GAME-FUNCTIONS.md), para las funciones a las que llaman las reglas
-* [RECIPES.md](../../design/RECIPES.md) y [GAME-EVENTS.md](../../design/GAME-EVENTS.md) (en inglés),
-  notas sobre el diseño del motor
+* [GAME-EVENTS.md](../../design/GAME-EVENTS.md) (en inglés), sobre el diseño de los eventos en el motor
