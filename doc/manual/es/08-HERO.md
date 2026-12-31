@@ -103,7 +103,7 @@ Los píxeles que se mueve el héroe cada vez, en horizontal (`HSTEP`) y hacia ar
   pantalla en unos dos segundos y medio. Si el juego tiene demasiado que hacer en una pantalla, se
   mueve menos veces.
 - Puede tener decimales: `1.2`, `0.5`.
-- En diagonal, el motor acorta cada paso (1 pasa a ser más o menos 0.7), así que no va más rápido que
+- En diagonal, el motor acorta cada paso (1 pasa a ser más o menos 0,7), así que no va más rápido que
   en línea recta.
 - No pases de 8: podría saltarse una pared delgada.
 

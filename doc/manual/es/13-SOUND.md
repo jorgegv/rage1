@@ -371,10 +371,10 @@ El capítulo del tutorial sobre la música, [Añadir música en
 
 ### La misma canción en el ZX y en el CPC
 
-El AY del CPC va a otra velocidad (1 MHz, y 1.77 MHz en el ZX). Los reproductores lo saben, y las notas
+El AY del CPC va a otra velocidad (1 MHz, y 1,77 MHz en el ZX). Los reproductores lo saben, y las notas
 son las mismas en las dos máquinas. Hay dos pequeñas diferencias:
 
-* Con `arkos2`, los deslizamientos y el vibrato son unas 1.77 veces más amplios en el CPC.
+* Con `arkos2`, los deslizamientos y el vibrato son unas 1,77 veces más amplios en el CPC.
   `tools/ay-music-check.sh <song.asm>` compara una canción en las dos máquinas.
 * Con `vortex2` se convierte todo, y las notas muy agudas pueden quedar un poco desafinadas (unas
   centésimas de semitono).
@@ -437,7 +437,7 @@ Y con cualquier canción comprimida:
   `build/generated/game_data.h`) son para la pantalla actual. La canción tiene que terminar antes de
   ellos. El build no lo comprueba.
 * Descomprimir tarda unos frames, en silencio: 3 frames (6 centésimas de segundo) para una canción de
-  2,835 bytes. No llames a `audio_music_rewind()` después de elegir la canción: la descomprimiría dos
+  2.835 bytes. No llames a `audio_music_rewind()` después de elegir la canción: la descomprimiría dos
   veces.
 
 ## Lo que no se puede juntar

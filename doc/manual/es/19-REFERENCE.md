@@ -185,7 +185,7 @@ Ver [Pantallas](07-SCREENS.md), [Enemigos](09-ENEMIES.md) y [Objetos y crumbs](1
 | `TITLE` | `"text"` | El título, que se escribe en la `TITLE_AREA` |
 | `HERO` | **`STARTUP_XPOS`** **`STARTUP_YPOS`** | Dónde empieza el héroe si la partida comienza aquí, y adónde vuelve después de perder una vida aquí, en píxeles. La necesitan todas las pantallas |
 | `OBSTACLE` | **`NAME`** **`BTILE`** **`ROW`** **`COL`** `ACTIVE` `CAN_CHANGE_STATE` `SEQUENCE` `SEQUENCE_DELAY` `ANIMATION_DELAY` | Un BTile que detiene al héroe |
-| `DECORATION` | los mismos | Un BTile por el que el héroe pasa por encima |
+| `DECORATION` | los mismos | Un BTile por encima del que puede pasar el héroe |
 | `HARMFUL` | los mismos | Un BTile que hace daño al héroe |
 | `HOTZONE` | **`NAME`** **`ROW`** **`COL`** **`WIDTH`** **`HEIGHT`** `ACTIVE` `CAN_CHANGE_STATE` | Una zona, en celdas, para que la comprueben las reglas. No se ve |
 | `HOTZONE` | **`NAME`** **`X`** **`Y`** **`PIX_WIDTH`** **`PIX_HEIGHT`** `ACTIVE` `CAN_CHANGE_STATE` | Lo mismo, en píxeles |
@@ -219,8 +219,8 @@ Los argumentos de `ENEMY`:
 | `BOUNCE`=0 | `1`: los obstáculos le hacen dar la vuelta. `0`: los atraviesa |
 | `INITIAL_SEQUENCE`=Main | La animación con la que empieza |
 | `SEQUENCE_A`=Main `SEQUENCE_B`=Main | Las animaciones para ir hacia la derecha (o abajo) y hacia la izquierda (o arriba) |
-| `CHANGE_SEQUENCE_HORIZ`=0 | `1`: cambia entre A y B cuando da la vuelta en horizontal |
-| `CHANGE_SEQUENCE_VERT`=0 | `1`: cambia entre A y B cuando da la vuelta en vertical. No uses los dos en un mismo enemigo |
+| `CHANGE_SEQUENCE_HORIZ`=0 | `1`: cambia entre A y B cuando se da la vuelta en horizontal |
+| `CHANGE_SEQUENCE_VERT`=0 | `1`: cambia entre A y B cuando se da la vuelta en vertical. No uses los dos en un mismo enemigo |
 | `SEQUENCE_DELAY`=1 | Frames que espera antes de que la animación vuelva a empezar (0 significa 256) |
 
 ## HERO
@@ -342,12 +342,12 @@ y `WHITE`.
 
 | Nombre | Qué es | Dónde |
 |---|---|---|
-| `INK_<COLOUR>` | El color de los píxeles encendidos | atributos, `COLOR` del héroe, de las balas y de los enemigos |
-| `PAPER_<COLOUR>` | El color de los píxeles apagados | atributos |
+| `INK_<COLOR>` | El color de los píxeles encendidos | atributos, `COLOR` del héroe, de las balas y de los enemigos |
+| `PAPER_<COLOR>` | El color de los píxeles apagados | atributos |
 | `BRIGHT` | La versión brillante de los dos | atributos |
 | `FLASH` | La celda parpadea | atributos |
-| `FG_<COLOUR>`, `BG_<COLOUR>` | Otros nombres de `INK_` y `PAPER_` | `DEFAULT_BG_ATTR` y `GAMEAREA_ATTR` |
-| `FG_BRIGHT_<COLOUR>`, `BG_BRIGHT_<COLOUR>` | Lo mismo, con `BRIGHT` | `DEFAULT_BG_ATTR` y `GAMEAREA_ATTR` |
-| `<COLOUR>`, `BRIGHT_<COLOUR>` | El color del ZX que se cambia | `CPC_COLOR_MAP`, y el `FW` de `CPC_SET_INK` |
+| `FG_<COLOR>`, `BG_<COLOR>` | Otros nombres de `INK_` y `PAPER_` | `DEFAULT_BG_ATTR` y `GAMEAREA_ATTR` |
+| `FG_BRIGHT_<COLOR>`, `BG_BRIGHT_<COLOR>` | Lo mismo, con `BRIGHT` | `DEFAULT_BG_ATTR` y `GAMEAREA_ATTR` |
+| `<COLOR>`, `BRIGHT_<COLOR>` | El color del ZX que se cambia | `CPC_COLOR_MAP`, y el `FW` de `CPC_SET_INK` |
 
 Un atributo son varios de ellos unidos con `|`: `INK_YELLOW | PAPER_BLUE | BRIGHT`.

@@ -172,8 +172,8 @@ directiva, y hace lo mismo.
 
   | | `SP1` | `JSP` |
   |---|---|---|
-  | `zx48` | 28,928 bytes | 34,560 bytes |
-  | `zx128`, sin los bancos | 20,585 bytes | 26,300 bytes |
+  | `zx48` | 28.928 bytes | 34.560 bytes |
+  | `zx128`, sin los bancos | 20.585 bytes | 26.300 bytes |
 
   JSP tiene más código propio, así que una parte de la diferencia se va en él.
 - Es más rápida.
