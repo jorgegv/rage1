@@ -615,7 +615,7 @@ más ayuda:
 | `CODESET: <file>, line N: invalid CODESET '1', it must be 'home' or in range 0..0` | La máquina no tiene ese codeset | Usa un número que tenga |
 | `GAME_FUNCTION: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128...` | Las otras máquinas dibujan las celdas de otra manera | Pon la línea en el directorio de esas máquinas |
 | `Syntax error: ... 'CUSTOM_STATE_DATA' not recognized (GAME_CONFIG section)` | Falta el `SIZE` | `CUSTOM_STATE_DATA SIZE=<bytes>` |
-| `GAME_FUNCTION: ... unknown argument FILE` | Los ejemplos antiguos tienen ahí el nombre del fichero. El build compila todos los ficheros de `game_src/` | Quítalo |
+| `GAME_FUNCTION: ... unknown argument FILE`, o `PARAM` | Los juegos y ejemplos antiguos pueden tenerlos, pero nunca se usaron. El build compila todos los ficheros de `game_src/`, y `PARAM` es para el `CALL_CUSTOM_FUNCTION` de una [regla](#funciones-llamadas-desde-las-reglas) | Quítalos |
 | `CALL_CUSTOM_FUNCTION: function 'x' is used in a CHECK and in a DO...` | La de un `CHECK` devuelve un valor, y la de un `DO` no | Escribe dos funciones |
 | `undefined symbol: _my_menu_screen` cuando se enlaza el programa | No hay ninguna función con el `NAME` de la línea, o su fichero no está en `game_src/` | Comprueba el nombre y el sitio |
 | `undefined symbol: _input_capture_scancode` (ZX) | Ningún fichero incluye `rage1/input_capture_scancode.h` | Añade la línea a un fichero |

@@ -611,7 +611,7 @@ What helps most:
 | `CODESET: <file>, line N: invalid CODESET '1', it must be 'home' or in range 0..0` | The machine does not have that codeset | Use a number that it has |
 | `GAME_FUNCTION: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128...` | The other machines draw the cells in another way | Put the line in the directory of those machines |
 | `Syntax error: ... 'CUSTOM_STATE_DATA' not recognized (GAME_CONFIG section)` | The `SIZE` is missing | `CUSTOM_STATE_DATA SIZE=<bytes>` |
-| `GAME_FUNCTION: ... unknown argument FILE` | Old examples have the name of the file there. The build compiles all the files of `game_src/` | Take it out |
+| `GAME_FUNCTION: ... unknown argument FILE`, or `PARAM` | Older games and examples can have them, but they were never used. The build compiles all the files of `game_src/`, and `PARAM` is for the `CALL_CUSTOM_FUNCTION` of a [rule](#functions-called-from-the-rules) | Take them out |
 | `CALL_CUSTOM_FUNCTION: function 'x' is used in a CHECK and in a DO...` | The one of a `CHECK` returns a value, and the one of a `DO` does not | Write two functions |
 | `undefined symbol: _my_menu_screen` when the program is linked | There is no function with the `NAME` of the line, or its file is not in `game_src/` | Check the name and the place |
 | `undefined symbol: _input_capture_scancode` (ZX) | No file includes `rage1/input_capture_scancode.h` | Add the line to one file |
