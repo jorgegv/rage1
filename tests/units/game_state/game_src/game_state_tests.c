@@ -282,11 +282,6 @@ void gs_tick( uint8_t param ) {
     rule_ticks++;
 }
 
-// GAME_FUNCTION TYPE=CUSTOM, called from USER_GAME_INIT through its macro
-void gs_custom( void ) {
-    n_custom++;
-}
-
 void gs_user_init( void ) {
     tr( 'U' );
     n_user_init++;
@@ -354,6 +349,12 @@ void gs_user_game_init( void ) {
     rule_ticks = hook_ticks = 0;
     first = 1;
     wait = 0;
+}
+
+// GAME_FUNCTION TYPE=CUSTOM, called above from USER_GAME_INIT through its
+// macro: game_data.h declares it (#538)
+void gs_custom( void ) {
+    n_custom++;
 }
 
 static void report_and_finish( void ) {

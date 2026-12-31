@@ -114,7 +114,7 @@ Optional:
     --update-tileset-cache		Force an update of the tileset cache file after creating the BTILE lists
     --tileset-cache-file		Specify an alternate tileset cache (default: mapgen-tileset-cache.gz)
 
-Colors are specified as RRGGBB (RGB components in hex notation)
+Colors are specified as RRGGBB (RGB components in hex notation), and must be one of the 15 ZX colors
 
 EOF_HELP
 ;
@@ -135,6 +135,15 @@ EOF_HELP
     die "--hero-sprite-width must be greater than 0\n";
 ( $hero_sprite_height > 0 ) or
     die "--hero-sprite-height must be greater than 0\n";
+
+# the colors are compared with those of the map, which are converted to ZX
+# colors, in capitals
+$hotzone_color = uc( $hotzone_color );
+$auto_hotzone_bgcolor = uc( $auto_hotzone_bgcolor );
+is_zx_color( $hotzone_color ) or
+    die "--hotzone-color must be one of the 15 ZX colors, as RRGGBB with components 00 and C0, or 00 and FF\n";
+is_zx_color( $auto_hotzone_bgcolor ) or
+    die "--auto-hotzone-bgcolor must be one of the 15 ZX colors, as RRGGBB with components 00 and C0, or 00 and FF\n";
 
 # continue
 
@@ -176,6 +185,9 @@ if ( scalar( @map_files ) > 1 ) {
     print STDERR "** Error: all PNG files except the main map must have associated .tiledef files\n";
     printf STDERR "** Files with no associated .tiledef:\n   %s", join( "\n   ", @map_files );
     die "\n";
+}
+if ( not scalar( @map_files ) ) {
+    die "** Error: there is no main map: all PNG files have an associated .tiledef file\n";
 }
 my $map_png_file = $map_files[0];	# first and only element
 
@@ -641,15 +653,23 @@ if ( -e $mapdef_file ) {
     open MAPDEF, $mapdef_file or
         die "** Error: could not open MAPDEF file $mapdef_file for reading\n";
 
+    my $linecount = 0;
     while ( my $line = <MAPDEF> ) {
+        $linecount++;
         chomp( $line );
         $line =~ s/#.*$//g;		# remove comments
+        $line =~ s/^\s+//;		# remove leading blanks
         next if ( $line =~ /^$/ );	# skip blank lines
 
         # The first two fields are the screen row and column numbers in the
         # main map.  The metadata is the rest of the fields, which are in
         # the form key=value, space separated
         my ( $map_screen_row, $map_screen_col, @rest ) = split( /\s+/, $line );
+
+        ( $map_screen_row =~ /^\d+$/ ) or
+            die "** Error: $mapdef_file:$linecount: row must be an integer value\n";
+        ( defined( $map_screen_col ) and $map_screen_col =~ /^\d+$/ ) or
+            die "** Error: $mapdef_file:$linecount: column must be an integer value\n";
 
         # bound checking
         if ( $map_screen_row >= $map_screen_rows ) {
@@ -664,6 +684,8 @@ if ( -e $mapdef_file ) {
         # process and save screen metadata at the proper position
         foreach my $meta ( @rest ) {
             my ( $key, $value ) = split( /=/, $meta, 2 );	# split into key=value
+            defined( $value ) or
+                die "** Error: $mapdef_file:$linecount: '$meta': metadata syntax error, both key and value are needed\n";
             $key = lc( $key );				# canonicalize key
 
             $value =~ s/_/ /g
@@ -680,9 +702,23 @@ if ( -e $mapdef_file ) {
     }
 
     close MAPDEF;
-}
 
-print "-- Screen metadata loaded from MAPDEF file\n";
+    # two screens with the same name would be merged into one
+    my %screen_by_name;
+    foreach my $r ( 0 .. ( $map_screen_rows - 1 ) ) {
+        foreach my $c ( 0 .. ( $map_screen_cols - 1 ) ) {
+            next if not defined( $screen_metadata->[ $r ][ $c ] );
+            my $name = $screen_metadata->[ $r ][ $c ]{'name'};
+            next if not defined( $name );
+            if ( defined( $screen_by_name{ $name } ) ) {
+                die "** Error: $mapdef_file: screens $screen_by_name{ $name } and ($r,$c) have the same name '$name'\n";
+            }
+            $screen_by_name{ $name } = "($r,$c)";
+        }
+    }
+
+    print "-- Screen metadata loaded from MAPDEF file\n";
+}
 
 # At this point we also have the cell data and optional screen metadata for
 # the main map.  Now we only need to walk the main map cells trying to match
@@ -956,6 +992,25 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
     }
 } # end of screen-walk
 
+# A cell of a drawn hotzone can be equal to a BTILE cell filled with the
+# hotzone color, and is matched above as that BTILE: warn once for each BTILE
+# with such cells
+my %btile_seen;
+foreach my $bt ( @matched_btiles, @matched_btiles_1x1 ) {
+    next if $btile_seen{ $bt->{'btile_index'} }++;
+    my $btile = $all_btiles[ $bt->{'btile_index'} ];
+    my ( $x, $y ) = ( $bt->{'global_cell_col'} * 8, $bt->{'global_cell_row'} * 8 );
+    my $filled_cells = 0;
+    foreach my $r ( 0 .. ( scalar( @{ $btile->{'cell_data'} } ) - 1 ) ) {
+        foreach my $c ( 0 .. ( scalar( @{ $btile->{'cell_data'}[0] } ) - 1 ) ) {
+            my ( $cell_x, $cell_y ) = ( $x + $c * 8, $y + $r * 8 );
+            my @pixels = map { @{ $main_map_png->[ $_ ] }[ $cell_x .. $cell_x + 7 ] } ( $cell_y .. $cell_y + 7 );
+            $filled_cells++ if not grep { $_ ne $hotzone_color } @pixels;
+        }
+    }
+    warn sprintf( "** WARNING: BTILE %s, first found at cell (%d,%d) (pixel x=%d,y=%d), has cells filled with the HOTZONE color: they are taken as that BTILE and not as a HOTZONE. Another --hotzone-color avoids it\n",
+        $btile->{'name'}, $bt->{'global_cell_row'}, $bt->{'global_cell_col'}, $x, $y ) if $filled_cells;
+}
 
 
 ###########################################################################
@@ -1269,7 +1324,7 @@ foreach my $bt ( @matched_btiles ) {
 # - HOTZONEs are marked on the main map as solid rectangles of the
 #   predefined color
 #
-# - They must have minimum dimensions (8x8 pixels)
+# - They must have minimum dimensions (4x4 pixels)
 #
 # - They must not be greater than maximum dimensions (1 screen wide/high)
 #
@@ -1290,7 +1345,8 @@ my $hotzone_max_width = $screen_cols * 8;	# screen width, in pixels
 # match_rectangle_in_map (auxiliary function): tries to match a solid
 # rectangle of a given color in a PNG map, starting from a specific origin.
 # Additional image limits are passed to ensure that the matched rectangle
-# fits inside a given zone of the image
+# fits inside a given zone of the image.  The pixels of the cells matched to
+# a BTILE do not count: its graphics can have the same color
 #
 # match_origin can be 0 (top-left), 1 (top-right), 2 (bottom-left), or 3
 # (bottom-right)
@@ -1299,7 +1355,8 @@ sub match_rectangle_in_map {
 
     # extra-fast return for the general case of non-matching pixel
     return undef
-        if ( $map->[ $pos_y ][ $pos_x ] ne $match_color );
+        if ( ( $map->[ $pos_y ][ $pos_x ] ne $match_color ) or
+            $matched_cells->[ int( $pos_y / 8 ) ][ int( $pos_x / 8 ) ] );
 
     # if the first pixel matches, then take the slow path and start matching
     
@@ -1332,7 +1389,8 @@ sub match_rectangle_in_map {
         my $matched_x = 0;
         while ( ( $new_pos_x >= $min_x ) and ( $new_pos_x <= $max_x ) and 
                 ( $matched_x < $hotzone_max_width ) and
-                ( $map->[ $new_pos_y ][ $new_pos_x ] eq $match_color ) ) {
+                ( $map->[ $new_pos_y ][ $new_pos_x ] eq $match_color ) and
+                not $matched_cells->[ int( $new_pos_y / 8 ) ][ int( $new_pos_x / 8 ) ] ) {
             $new_pos_x += $dx;
             $matched_x++;
         }
@@ -1526,6 +1584,11 @@ print "Scanning HOTZONEs...\n";
 # auto-hotzone code
 undef $checked_pixels;
 
+# pixels that are in a hotzone, and pixels of the hotzone color that are in
+# no hotzone nor BTILE (the graphics of a BTILE can have that color)
+my $hotzone_pixels;
+my @pixels_out_of_hotzones;
+
 # first, sweep all the image identifying hotzones globally
 foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
     foreach my $pos_y ( 0 .. ( $map_height - 1 ) ) {
@@ -1544,18 +1607,56 @@ foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
         );
 
         # quickly return if no match
-        next if not defined $match;
+        if ( not defined $match ) {
+            push @pixels_out_of_hotzones, [ $pos_x, $pos_y ]
+                if ( ( $main_map_png->[ $pos_y ][ $pos_x ] eq $hotzone_color ) and
+                    not $matched_cells->[ int( $pos_y / 8 ) ][ int( $pos_x / 8 ) ] );
+            next;
+        }
 
         # a match was found, mark its pixels as checked
         foreach my $x ( $match->{'x_min'} .. $match->{'x_max'} ) {
             foreach my $y ( $match->{'y_min'} .. $match->{'y_max'} ) {
                 $checked_pixels->[ $x ][ $y ]++;
+                $hotzone_pixels->[ $x ][ $y ]++;
             }
         }
 
         # ...then save the matched hotzone
+        $match->{'drawn'} = 1;
         push @matched_hotzones, $match;
     }
+}
+
+# Check that each area of connected pixels of the hotzone color drawn out of
+# the BTILEs has given some hotzone.  If it has, the pixels left over are
+# ignored: two hotzones that touch can be matched as one, and leave some of
+# their pixels out
+my @areas_with_no_hotzone;
+my $area_pixels;
+foreach my $first ( @pixels_out_of_hotzones ) {
+    my ( $first_x, $first_y ) = @$first;
+    next if $area_pixels->[ $first_x ][ $first_y ]++;
+    my $has_hotzone = 0;
+    my @pending = ( $first );
+    while ( my $pixel = pop @pending ) {
+        my ( $x, $y ) = @$pixel;
+        $has_hotzone = 1 if $hotzone_pixels->[ $x ][ $y ];
+        foreach my $next ( [ $x - 1, $y ], [ $x + 1, $y ], [ $x, $y - 1 ], [ $x, $y + 1 ] ) {
+            my ( $next_x, $next_y ) = @$next;
+            next if ( ( $next_x < 0 ) or ( $next_x >= $map_width ) or ( $next_y < 0 ) or ( $next_y >= $map_height ) );
+            next if ( $main_map_png->[ $next_y ][ $next_x ] ne $hotzone_color );
+            next if $matched_cells->[ int( $next_y / 8 ) ][ int( $next_x / 8 ) ];
+            push @pending, $next if not $area_pixels->[ $next_x ][ $next_y ]++;
+        }
+    }
+    push @areas_with_no_hotzone, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d)",
+        int( $first_y / 8 ), int( $first_x / 8 ), $first_x, $first_y ) if not $has_hotzone;
+}
+if ( scalar( @areas_with_no_hotzone ) ) {
+    die sprintf( "** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE (a filled rectangle of %dx%d pixels or more):\n",
+        $hotzone_min_width, $hotzone_min_height ) .
+        join( "\n", @areas_with_no_hotzone ) . "\n";
 }
 
 printf "-- Identified %d global HOTZONEs\n", scalar( @matched_hotzones );
@@ -1599,6 +1700,17 @@ foreach my $hotzone ( @matched_hotzones ) {
         [ $hotzone->{'x_min'}, $hotzone->{'y_max'} ],
         [ $hotzone->{'x_max'}, $hotzone->{'y_max'} ],
         );
+
+    # the hotzones on empty screens (with no btiles) are left out below: say
+    # it for those that the user has drawn
+    if ( $hotzone->{'drawn'} and ( scalar( keys %covered_screens ) <= 2 ) ) {
+        my @empty_screens = grep { not $btile_count_by_screen->[ $_->{'row'} ][ $_->{'col'} ] }
+            map { $covered_screens{ $_ } } sort keys %covered_screens;
+        warn sprintf( "** WARNING: Hotzone (%d,%d)-(%d,%d) left out: no BTILEs in screen %s\n",
+            ( map { $hotzone->{ $_ } } qw( x_min y_min x_max y_max ) ),
+            join( ' nor ', map { sprintf( "(%d,%d)", $_->{'row'}, $_->{'col'} ) } @empty_screens ) )
+            if scalar( @empty_screens );
+    }
 
     if ( scalar( keys %covered_screens ) == 1 ) {
         # if only one screen is covered, just save the hotzone to the final list
@@ -1780,8 +1892,8 @@ if ( $generate_check_map ) {
     $img->fill( 0, 0, $black );
 
     # draw screen borders
-    foreach my $i ( 0 .. ( $screen_rows - 1 ) ) {
-        foreach my $j ( 0 .. ( $screen_cols - 1 ) ) {
+    foreach my $i ( 0 .. ( $map_screen_rows - 1 ) ) {
+        foreach my $j ( 0 .. ( $map_screen_cols - 1 ) ) {
             $img->rectangle(
                 $j * $screen_width, $i * $screen_height,				# xmin, ymin
                 ( $j + 1 ) * $screen_width - 1, ( $i + 1 ) * $screen_height - 1,	# xmax, ymax
@@ -1961,12 +2073,14 @@ EOF_MAP_GDATA_HEADER
                 $btile->{'cell_col'} + $game_area_left,
             ;
         } else {
-            printf GDATA "\t%s\tNAME=%s\tBTILE=%s\tROW=%d COL=%d ACTIVE=1 CAN_CHANGE_STATE=0\n",
+            # an ITEM has no ACTIVE nor CAN_CHANGE_STATE
+            printf GDATA "\t%s\tNAME=%s\tBTILE=%s\tROW=%d COL=%d%s\n",
                 uc( $btile_data->{'default_type'} ),
                 ( $btile_data->{'default_type'} eq 'item' ? $btile_data->{'name'} : $btile_instance_name ),
                 $btile_data->{'name'},
                 $btile->{'cell_row'} + $game_area_top,
                 $btile->{'cell_col'} + $game_area_left,
+                ( $btile_data->{'default_type'} eq 'item' ? '' : ' ACTIVE=1 CAN_CHANGE_STATE=0' ),
             ;
         }
     }
@@ -2237,7 +2351,7 @@ if ( scalar( keys %map_crumb_types ) ) {
 
 -- ATTENTION!  Some CRUMB_TYPE configuration is missing.  Make sure
 -- appropriate CRUMB_TYPE lines appear inside the GAME_CONFIG section
--- (normally in game_data/game_config/Game.config file).  The needed
+-- (normally in game_data/game_config/Game.gdata file).  The needed
 -- configuration lines follow:
 
 EOF_CRUMBS_DETECTED

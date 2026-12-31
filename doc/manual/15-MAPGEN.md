@@ -107,7 +107,8 @@ cells, that is, 192x128 pixels, a map of 3x2 screens has 576x256 pixels.
   that is needed.
 - A graphic must be whole inside one screen. If the border between two screens cuts it, its cells are
   placed as obstacles, whatever its type.
-- An all-black screen is not a screen of the game: nothing is written for it.
+- An all-black screen is not a screen of the game: nothing is written for it. A screen that only has
+  hotzones drawn on it is not one either.
 
 > An **obstacle** of fewer than 6 cells (a chair of 2x2, for example) is not looked for whole. It is
 > placed as separate BTiles of one cell. It looks the same in the game. The other types are looked
@@ -136,9 +137,10 @@ instead of `.png`. Each line is a screen:
 | `<key>=<value>` | no | Any other pair is written on the screen as a line `KEY value` |
 | `<line>.<key>=<value>` | no | Pairs with the same word before the dot are written in one line: `LINE KEY=value KEY=value` |
 
-- Begin each line in the first column, without spaces before it.
-- A value cannot have spaces in it.
-- Don't use a screen name twice.
+- A value cannot have spaces in it, and there are none around the `=`. MAPGEN stops if it finds a word
+  without `=`.
+- Don't use a screen name twice: MAPGEN stops if two screens have the same one.
+- Empty lines are ignored, and also all that follows a `#`.
 
 The file is optional for MAPGEN, but the game needs the position of the hero, so in practice you
 always write it, with a line for each screen that is not empty.
@@ -181,11 +183,16 @@ colour that you give in `--hotzone-color`. This works with and without `--auto-h
 | Over more than two screens | An error |
 
 - It can start at any pixel, not only on the grid. Its smallest size is 4x4 pixels, and its largest,
-  one screen.
+  one screen. MAPGEN stops if it finds a smaller one.
 - The rest of the cells that it touches must be black.
 - The green rectangle in the middle of the second screen is a hotzone inside one screen.
-- If your graphics have areas of bright green, choose another colour for the hotzones with
-  `--hotzone-color`, one that you don't use in any graphic.
+- A hotzone on a screen without BTiles, or across the border with one, is left out. MAPGEN tells you
+  which one.
+- Your graphics can have bright green: the pixels of a BTile are never part of a hotzone. But if a
+  tileset has cells of only bright green and black, a cell of a hotzone can be equal to one of them,
+  and MAPGEN takes it for that BTile, not for the hotzone. Then choose another colour for
+  the hotzones with `--hotzone-color`, one that you don't use in any graphic. MAPGEN warns you if the
+  cell is all green, but not if it has some black.
 
 ## Step 4: run MAPGEN
 
@@ -227,8 +234,8 @@ game area or the size of the hero, run MAPGEN again.
 | `--update-tileset-cache` | no | Writes that file |
 | `--tileset-cache-file <file>` | `mapgen-tileset-cache.gz` | The name of that file |
 
-Write the colours in **capitals**, and use only the 15 colours of the ZX (their table is in
-[BTiles](05-BTILES.md)). With `00ff00`, the green rectangles are not recognised.
+The colours must be among the 15 of the ZX (their table is in [BTiles](05-BTILES.md)). You can write
+them in capitals or in lower case: `00FF00` or `00ff00`.
 
 ## Step 5: look at the check map
 
@@ -412,12 +419,19 @@ END_BTILE
 | The list of options (`Usage: ...`) | A required option is missing or misspelt, or there are fewer than two images | Check the options |
 | `--screen-cols must be in 1-32 range` (or another option) | A value out of its range | Correct it |
 | `** Error: all PNG files except the main map must have associated .tiledef files`, and a list | A tileset without `.tiledef`, or with another name | Give it one with the same name, in the same directory |
-| `Use of uninitialized value ...`, and then `not found: No such file or directory` | You gave no map: all the images have a `.tiledef` | Add the map. It must not have a `.tiledef` |
+| `** Error: there is no main map: all PNG files have an associated .tiledef file` | You gave no map | Add the map. It must not have a `.tiledef` |
+| `--hotzone-color must be one of the 15 ZX colors` (or `--auto-hotzone-bgcolor`) | The colour is not one of the ZX, or is not written as `RRGGBB` | Take it from the table in [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | The size of the map is wrong | Make it an exact number of cells |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (or rows) | `--screen-cols` or `--screen-rows` is wrong, or the map is | Correct the one that is wrong |
-| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour, or is smaller than 4x4 pixels | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
+| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour; or a part of it is [equal to a cell of a tileset](#doors-that-you-draw) | Go to that pixel of the map in your editor, and make it larger or delete it, or use another `--hotzone-color` |
+| `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | A graphic has cells all of the colour of the hotzones. If you drew a hotzone there, it, or a part of it, was [taken for that BTile](#doors-that-you-draw) | Use another `--hotzone-color`. If it is a graphic and not a hotzone, there is nothing to do |
+| `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | You drew a hotzone on an empty screen, or across the border with one. The numbers are pixels of the map, and the row and the column of the screen | Draw something on that screen, or delete the hotzone |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | A rectangle on a corner of four screens | Draw one for each border |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | A line of the `.mapdef` has a wrong position | Correct it. They are screens, not cells, and start at 0 |
+| `...mapdef:2: row must be an integer value` (or column) | A line of the `.mapdef` does not begin with the row and the column | Correct it |
+| `...mapdef:2: 'Hall': metadata syntax error, both key and value are needed` | A word without `=` in the `.mapdef`, often because of a space in a value | Write `<key>=<value>`, and `_` for each space of a title |
+| `...mapdef: screens (0,0) and (0,1) have the same name 'Hall'` | Two lines of the `.mapdef` have the same `name=` | Change one |
 | `...tiledef:1: height must be an integer value`, `'wall' is not a valid BTILE type`, `BTILE name 'a' is duplicated (previous: line 1)`, `metadata syntax error, both key and value are needed` | A wrong line in the `.tiledef` | Correct it |
 | `TILEDEF: Definition '...' is not compatible with PNG file ...` | The BTile is partly outside the image | Check the row, the column and the size. The width goes before the height |
 | `ATTENTION!  Some CRUMB_TYPE configuration is missing` | The configuration has no such crumb | Copy the line that it shows into `GAME_CONFIG` |

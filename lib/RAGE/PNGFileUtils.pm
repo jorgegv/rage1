@@ -310,6 +310,12 @@ sub zx_colors_best_fit {
     return $color_map_cache{ $color };
 }
 
+# returns true if a color, in RRGGBB format, is of the standard ZX color palette
+sub is_zx_color {
+    my $color = shift;
+    return exists $zx_colors{ $color };
+}
+
 # processes a PNG replacing each pixel's color with the nearest ZX color
 sub map_png_colors_to_zx_colors {
     my $png = shift;

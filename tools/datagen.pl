@@ -356,8 +356,7 @@ sub asset_backend {
 # generate_custom_function_tables, generate_binary_data_items,
 # generate_c_banked_data_128_header and generate_tracker_data moved to
 # RAGE::Datagen::Codesets (Task 6 Stage 2 extraction); imported at the top of
-# this file.  all_codesets_except_home stays module-private there (only called
-# by generate_codeset_headers / generate_codeset_functions).
+# this file.  all_codesets_except_home is not: Validate uses it too.
 
 # generate_game_events_rule_table moved to RAGE::Datagen::FlowRules (Task 6
 # Stage 2 extraction); imported at the top of this file.

@@ -313,9 +313,8 @@ void show_message( uint8_t param );
 
 So our functions must have exactly these forms:
 `uint8_t name( uint8_t param )` for a check, and
-`void name( uint8_t param )` for an action (an action that the rules call
-without `PARAM` is declared `void name( void )`).  Two more things to keep
-in mind:
+`void name( uint8_t param )` for an action, also when the rule has no
+`PARAM` (then `param` is 0).  Two more things to keep in mind:
 
 - They must be in `game_src` itself, not in a `codeset_N` directory: the
   rules call them through a table that is always in memory.

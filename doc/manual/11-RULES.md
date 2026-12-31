@@ -387,14 +387,13 @@ check it first (`FLOW_VAR_LESS_THAN VAR_ID=0 VALUE=255`).
 
 | Action | What it does |
 |---|---|
-| `CALL_CUSTOM_FUNCTION NAME=<function> PARAM=<n>` | Runs a C function of yours, and gives it the number `n` (0 to 255) |
+| `CALL_CUSTOM_FUNCTION NAME=<function> [PARAM=<n>]` | Runs a C function of yours, and gives it the number `n` (0 to 255; 0 if you leave it out) |
 
 ```
 	DO	CALL_CUSTOM_FUNCTION NAME=show_message PARAM=2
 ```
 
-Write `PARAM` always, also when the function does not need it (`PARAM=0`): without it the build
-stops. The details are in [Your own code](12-GAME-FUNCTIONS.md).
+The details are in [Your own code](12-GAME-FUNCTIONS.md).
 
 ### Colours of the CPC
 
@@ -681,7 +680,7 @@ BEGIN_RULE
 	SCREEN	Garden
 	WHEN	GAME_LOOP
 	CHECK	GAME_TIME_MORE_THAN 300
-	DO	CALL_CUSTOM_FUNCTION NAME=time_is_over PARAM=0
+	DO	CALL_CUSTOM_FUNCTION NAME=time_is_over
 END_RULE
 ```
 

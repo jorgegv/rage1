@@ -97,6 +97,23 @@ sub generate_game_functions {
         } sort keys %{ $ctx->{game_config}->{'game_functions'} } );
     push @{ $ctx->{h_game_data_lines} }, "\n\n";
 
+    # the same for the TYPE=CUSTOM ones, for their CALL_CODESET_FUNCTION_*()
+    # macros, but not for a function that a rule or a crumb also calls: that one
+    # has an argument, and its own declaration (#538)
+    my %with_argument = map { $_ => 1 } (
+        ( map { $_->{'function'} } @{ $ctx->{check_custom_functions} }, @{ $ctx->{action_custom_functions} } ),
+        ( map { $_->{'name'} } grep { $_->{'type'} eq 'crumb_action' } @{ $ctx->{all_codeset_functions} } ),
+    );
+    my @custom_functions = grep {
+        ( ( $ctx->{game_config}->{'zx_target'} eq '48' ) or ( $_->{'codeset'} eq 'home' ) ) and
+        not $with_argument{ $_->{'name'} }
+    } @{ $ctx->{game_config}->{'game_functions'}{'custom'} // [] };
+    if ( scalar( @custom_functions ) ) {
+        push @{ $ctx->{h_game_data_lines} }, "// custom functions\n";
+        push @{ $ctx->{h_game_data_lines} }, map { sprintf( "void %s( void );\n", $_->{'name'} ) } @custom_functions;
+        push @{ $ctx->{h_game_data_lines} }, "\n";
+    }
+
     # generate macro calls for all functions
     push @{ $ctx->{h_game_data_lines} }, join( "\n",
         map {
@@ -174,6 +191,11 @@ GAME_DATA_H_1
 
 sub generate_h_ending {
     my $ctx = shift;
+    # at the end: it includes game_state.h, which needs the definitions above
+    if ( is_build_feature_enabled( $ctx, 'CODESETS' ) ) {
+        push @{ $ctx->{h_game_data_lines} }, "// codeset_call_function(), for the CALL_CODESET_FUNCTION_*() macros\n";
+        push @{ $ctx->{h_game_data_lines} }, "#include \"rage1/codeset.h\"\n\n";
+    }
     push @{ $ctx->{h_game_data_lines} }, <<GAME_DATA_H_4
 #endif // _GAME_DATA_H
 GAME_DATA_H_4

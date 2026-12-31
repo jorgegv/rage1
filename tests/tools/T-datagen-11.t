@@ -28,6 +28,15 @@
 #             CODESET (foo) with the file and line, as BINARY_DATA does (#296:
 #             it compared as 0 and reached the generated code), and the
 #             message shows the rejected value (#298); 'home' stays accepted
+#   -codeset-numbers  the CODESET numbers can't have a gap, and NUM_CODESETS
+#             counts also a codeset with BINARY_DATA only, first or last: the
+#             engine prepares the codesets 0 to NUM_CODESETS - 1 (#538: the
+#             game hung)
+#   -custom-declared  a TYPE=CUSTOM function in the program (48K, or home) is
+#             declared in game_data.h, for its CALL_CODESET_FUNCTION macro;
+#             one in a codeset is not, and there game_data.h includes
+#             rage1/codeset.h, after its own definitions (#538).  A function
+#             that a rule or a crumb calls keeps its only declaration
 
 use strict;
 use warnings;
@@ -146,6 +155,57 @@ for my $case ( [ 'GAME_FUNCTION TYPE=MENU NAME=menu_fn', qr/^CODESET: \S*game_co
             is( $res->{status}, 0, "T-datagen-11-codeset-nonnumeric: $directive CODESET=home: accepted" ) or diag( $res->{err} );
         }
     }
+}
+
+# the base game on $platform, with @lines added to its GAME_CONFIG
+sub platform_game {
+    my ( $platform, @lines ) = @_;
+    my $t = make_game();
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\t$platform\n\tGFX_BACKEND\tJSP" );
+    write_file( $t, 'b.dat', 'abcd' );
+    add_lines( $t, $GC, 'END_GAME_CONFIG', @lines );
+    return run_datagen( $t, platform => $platform );
+}
+# the codeset numbers (#538)
+my @fn  = map { "GAME_FUNCTION TYPE=CUSTOM NAME=f$_ CODESET=$_" } 0 .. 2;
+my @bin = map { "BINARY_DATA FILE=game_data/b.dat SYMBOL=b$_ CODESET=$_" } 0 .. 2;
+for my $case ( [ 'functions in 0 and 2', 2, 1, @fn[ 0, 2 ] ], [ 'functions in 1', 1, 0, $fn[1] ],
+        [ 'functions in 0, binary data in 2', 2, 1, $fn[0], $bin[2] ], [ 'binary data in 2, functions in 1', 1, 0, $fn[1], $bin[2] ] ) {
+    my ( $name, $used, $gap, @lines ) = @$case;
+    my $res = platform_game( 'cpc6128', @lines );
+    isnt( $res->{status}, 0, "T-datagen-11-codeset-numbers: $name: datagen fails" );
+    like( $res->{err}, qr/^CODESET: codeset $used is used but codeset $gap is not: /m, "T-datagen-11-codeset-numbers: $name: the message" );
+}
+for my $case ( [ 'functions in 2, 0 and 1', 3, @fn[ 2, 0, 1 ] ], [ 'binary data in 0, functions in 1', 2, $bin[0], $fn[1] ],
+        [ 'functions in 0, binary data in 1', 2, $fn[0], $bin[1] ], [ 'functions and binary data in 0', 1, $fn[0], $bin[0] ] ) {
+    my ( $name, $num, @lines ) = @$case;
+    my $res = platform_game( 'cpc6128', @lines );
+    is( $res->{status}, 0, "T-datagen-11-codeset-numbers: $name: datagen exits 0" ) or do { diag( $res->{err} ); next };
+    like( slurp( "$res->{gen}/game_data.h" ), qr/^#define\tNUM_CODESETS\t$num$/m, "T-datagen-11-codeset-numbers: $name: NUM_CODESETS $num" );
+}
+
+# the declaration of a TYPE=CUSTOM function (#538)
+for my $case ( [ 'zx48', 1, 0, 'CODESET=0' ], [ 'cpc464', 1, 0, 'CODESET=0' ], [ 'zx128', 1, 0, '' ], [ 'zx128', 0, 1, 'CODESET=0' ], [ 'cpc6128', 0, 1, 'CODESET=0' ] ) {
+    my ( $platform, $declared, $included, $codeset ) = @$case;
+    my $name = "T-datagen-11-custom-declared: $platform $codeset";
+    my $res = platform_game( $platform, "GAME_FUNCTION TYPE=CUSTOM NAME=my_sums $codeset" );
+    is( $res->{status}, 0, "$name: datagen exits 0" ) or do { diag( $res->{err} ); next };
+    my $h = slurp( "$res->{gen}/game_data.h" );
+    is( scalar( () = $h =~ /^void my_sums\( void \);$/mg ), $declared, "$name: " . ( $declared ? 'declared' : 'not declared' ) );
+    my $last = $h =~ /^#include "rage1\/codeset\.h"\n\n#endif \/\/ _GAME_DATA_H\n\z/m;
+    is( $h =~ /codeset\.h"/ ? 1 : 0, $included, "$name: rage1/codeset.h " . ( $included ? 'included' : 'not included' ) );
+    ok( $last, "$name: after the definitions" ) if $included;
+}
+{
+    my $t = make_game();
+    add_lines( $t, $GC, 'END_GAME_CONFIG', 'CRUMB_TYPE NAME=Pill BTILE=Block ACTION_FUNCTION=in_crumb',
+        map { "GAME_FUNCTION TYPE=CUSTOM NAME=$_" } qw( in_check in_do in_crumb free ) );
+    write_file( $t, 'flow/Rule.gdata', "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tCHECK CALL_CUSTOM_FUNCTION NAME=in_check\n\tDO CALL_CUSTOM_FUNCTION NAME=in_do\nEND_RULE\n" );
+    my $res = run_datagen( $t );
+    is( $res->{status}, 0, 'T-datagen-11-custom-declared: also called by rules and crumbs: datagen exits 0' ) or diag( $res->{err} );
+    is_deeply( [ slurp( "$res->{gen}/game_data.h" ) =~ /^(.*\b(?:in_check|in_do|in_crumb|free)\(.*;)$/mg ],
+        [ 'void free( void );', 'uint8_t in_check( uint8_t param );', 'void in_do( uint8_t param );', 'extern void in_crumb(  struct crumb_info_s *c );' ],
+        'T-datagen-11-custom-declared: one declaration of each, with its argument' );
 }
 
 done_testing();

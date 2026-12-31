@@ -125,7 +125,7 @@ USER_INIT
 repeat for ever:
     MENU
     INTRO
-    lives, inventory, flags... go back to the start; the music of the game starts
+    lives, inventory, flags... go back to the start; the IN_GAME_SONG starts, if there is one
     USER_GAME_INIT
     game loop, with USER_GAME_LOOP in each turn
     the music stops
@@ -257,7 +257,7 @@ No necesitas una línea `GAME_FUNCTION` para ellas.
 | En la regla | La función en C |
 |---|---|
 | `CHECK`, con `PARAM` o sin él | `uint8_t toys_carried( uint8_t param )`: devuelve 0 para falso, cualquier otro número para verdadero |
-| `DO`, siempre con `PARAM` | `void show_message( uint8_t param )` |
+| `DO`, con `PARAM` o sin él | `void show_message( uint8_t param )` |
 
 Esta es del juego del tutorial. Cuenta los objetos que tiene el héroe:
 
@@ -273,11 +273,11 @@ uint8_t toys_carried( uint8_t param ) {
 }
 ```
 
-* `PARAM` es un número de 0 a 255 (0 si no lo pones en un `CHECK`). Con él, una función hace varios
+* `PARAM` es un número de 0 a 255 (0 si no lo pones). Con él, una función hace varios
   trabajos: `show_message` muestra el mensaje 1 o el mensaje 2.
-* En un `DO`, escribe siempre `PARAM`, también cuando la función no lo usa (`PARAM=0`). Sin él, el build
-  se para con `error 78: incompatible types`.
-* `game_data.h` declara estas funciones. Si la tuya no es como en la tabla, el compilador se queja.
+* `game_data.h` declara estas funciones. Si la tuya no es como en la tabla, el compilador se queja,
+  también cuando no usa `param`.
+* La misma función no puede estar en un `CHECK` y en un `DO`.
 * Tienen que estar en `game_src/`, no en un codeset.
 
 Hay otras dos clases de funciones que puede llamar el motor: la acción de un [crumb](10-ITEMS.md), y la
@@ -539,21 +539,18 @@ En `zx128` y `cpc6128` puedes sacar funciones de la memoria principal. Pon el fi
 * Así que los menús, las intros y las pantallas finales no pueden ir en un codeset. Un cálculo largo,
   sí.
 * `TYPE=CUSTOM` es para una función de un codeset que quieres llamar tú mismo, desde el programa
-  principal. Si se llama `my_sums`:
+  principal. No recibe ni devuelve nada. Si es `void my_sums( void )`:
 
   ```c
-  #include "rage1/codeset.h"
   #include "game_data.h"
-
-  void my_sums( void );
 
   void do_my_sums( uint8_t param ) {
      CALL_CODESET_FUNCTION_MY_SUMS();
   }
   ```
 
-  Las máquinas sin bancos necesitan la línea que la declara. `do_my_sums` está en `game_src/`, así que
-  puede llamarla una regla: así es como llega una regla a una función de un codeset.
+  `do_my_sums` está en `game_src/`, así que puede llamarla una regla: así es como llega una regla a una
+  función de un codeset.
 
 [Memoria](16-MEMORY.md) dice cuándo merece la pena, y [CODESET-TIPS.md](../../design/CODESET-TIPS.md)
 (en inglés) tiene más consejos.
@@ -619,7 +616,7 @@ más ayuda:
 | `CODESET: <file>, line N: invalid CODESET '1', it must be 'home' or in range 0..0` | La máquina no tiene ese codeset | Usa un número que tenga |
 | `GAME_FUNCTION: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128...` | Las otras máquinas dibujan las celdas de otra manera | Pon la línea en el directorio de esas máquinas |
 | `Syntax error: ... 'CUSTOM_STATE_DATA' not recognized (GAME_CONFIG section)` | Falta el `SIZE` | `CUSTOM_STATE_DATA SIZE=<bytes>` |
-| `error 78: incompatible types` en `game_data.c` | Un `DO CALL_CUSTOM_FUNCTION` no tiene `PARAM` | Añade `PARAM=0` |
+| `CALL_CUSTOM_FUNCTION: function 'x' is used in a CHECK and in a DO...` | La de un `CHECK` devuelve un valor, y la de un `DO` no | Escribe dos funciones |
 | `undefined symbol: _my_menu_screen` cuando se enlaza el programa | No hay ninguna función con el `NAME` de la línea, o su fichero no está en `game_src/` | Comprueba el nombre y el sitio |
 | `undefined symbol: _input_capture_scancode` (ZX) | Ningún fichero incluye `rage1/input_capture_scancode.h` | Añade la línea a un fichero |
 | Has impreso algo y no hay nada en la pantalla | No hay un `gfx_update()`, o no hay una posición antes del primer texto | Añádelos |

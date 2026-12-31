@@ -34,6 +34,7 @@ use utf8;
 use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode cpc_mono_pens );
 use RAGE::Datagen::Util qw( optional_hex_decode );
 use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
+use RAGE::Datagen::Codesets qw( all_codesets_except_home );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( check_game_config_is_valid run_consistency_checks );
@@ -430,7 +431,7 @@ sub check_game_config_is_valid {
             warn "TRACKER: tracker TYPE must be specified\n";
             $errors++;
         }
-        if ( not scalar( @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) ) {
+        if ( not scalar( @{ $ctx->{game_config}->{'tracker'}{'songs'} // [] } ) ) {
             warn "TRACKER: no music songs defined (TRACKER_SONG directive)\n";
             $errors++;
         }
@@ -438,6 +439,11 @@ sub check_game_config_is_valid {
                 not grep { $_->{'name'} eq $ctx->{game_config}->{'tracker'}{'in_game_song'} }
                 @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) {
             warn "TRACKER: unknown song name in IN_GAME_SONG parameter\n";
+            $errors++;
+        }
+        if ( defined( $ctx->{game_config}->{'tracker'}{'fx_channel'} ) and
+                not defined( $ctx->{game_config}->{'tracker'}{'fxtable'} ) ) {
+            warn "TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)\n";
             $errors++;
         }
         # TRACKER (arkos2 or vortex2) is supported on ZX128 (AY), on ZX48
@@ -537,6 +543,15 @@ sub check_game_config_is_valid {
             $errors++;
         }
         add_build_feature( $ctx, 'USER_CELLS_LOADED' );
+    }
+
+    # the engine goes through the codesets from 0 to NUM_CODESETS - 1, so their
+    # numbers can't have a gap (#538)
+    my @codesets = sort { $a <=> $b } all_codesets_except_home( $ctx );
+    my ( $gap ) = grep { $codesets[ $_ ] != $_ } 0 .. $#codesets;
+    if ( defined( $gap ) ) {
+        warn "CODESET: codeset $codesets[ $gap ] is used but codeset $gap is not: use the CODESET numbers in order, from 0, with no gaps\n";
+        $errors++;
     }
 
     # BIN_TARGET (#532): only the targets of the platform that is built

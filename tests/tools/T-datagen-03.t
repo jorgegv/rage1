@@ -27,6 +27,10 @@
 # PEN must be one of the CPC_MODE's pens, or BORDER, which fails with the
 # file and line otherwise; on ZX it generates nothing: no feature, no table
 # entry, and a rule left without actions has none (.actions NULL).
+#
+# The functions of CALL_CUSTOM_FUNCTION always have a uint8_t argument in their
+# game_data.h declarations, also without PARAM (#538: a DO without PARAM did not
+# compile).
 
 use strict;
 use warnings;
@@ -148,6 +152,17 @@ sub rule_text {
         'rule table entry' );
     like( $c, qr/^struct flow_rule_s \*screen_Main_game_loop_rules\[ 1 \] = \{\n\t&all_flow_rules\[ 0 \]\n\};$/m,
         'screen GAME_LOOP rule table points to the rule' );
+}
+
+# CALL_CUSTOM_FUNCTION without PARAM (#538)
+{
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( 'CHECK CALL_CUSTOM_FUNCTION NAME=my_check', 'DO CALL_CUSTOM_FUNCTION NAME=my_action' ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'CALL_CUSTOM_FUNCTION without PARAM: datagen exits 0' ) or diag( $res->{err} );
+    my $h = slurp( "$res->{gen}/game_data.h" );
+    like( $h, qr/^uint8_t my_check\( uint8_t param \);$/m, 'CALL_CUSTOM_FUNCTION without PARAM: declaration of the CHECK function' );
+    like( $h, qr/^void my_action\( uint8_t param \);$/m, 'CALL_CUSTOM_FUNCTION without PARAM: declaration of the DO function' );
 }
 
 # hexadecimal values of the LIVES_*/ENEMIES_* checks, TRACKER_PLAY_FX and the
@@ -296,6 +311,16 @@ for my $case (
     is( $r->{err}, '', 'songs of a patch: no warnings' );
     is_deeply( [ slurp( "$r->{gen}/game_data.c" ) =~ /\.num_song = (\w+)/g ], [ qw( 1 0 2 1 TRACKER_SONG_THIRD TRACKER_IN_GAME_SONG ) ],
         'songs of a patch: a NAME is its index, also in a patch; a number and a C name stay' );
+
+    # all the songs in the patch, and no IN_GAME_SONG (#538)
+    $tmp = make_game();
+    write_file( $tmp, 'music/only.asm', "; song stub\n" );
+    add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2' );
+    write_file( $tmp, 'patches/game_config/Songs.gdata', "PATCH_GAME_CONFIG\n\t" . $song->( 'only' ) . "\nEND_GAME_CONFIG\n" );
+    write_file( $tmp, 'flow/Songs.gdata', $rule->( 'only' ) );
+    $r = run_datagen( $tmp );
+    is( $r->{status}, 0, 'songs only in a patch: datagen exits 0' ) or diag( $r->{err} );
+    like( slurp( "$r->{gen}/game_data.c" ), qr/\.num_song = 0\b/, 'songs only in a patch: the index of the NAME' );
 
     $tmp = make_game();
     write_file( $tmp, 'flow/Songs.gdata', $rule->( 'first' ) );
