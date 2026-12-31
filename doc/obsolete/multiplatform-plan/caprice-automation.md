@@ -9,7 +9,7 @@ run your program, capture a result (a screenshot or a printer dump), and exit �
 all unattended and repeatably.
 
 It is **not** a guide to interactive use of the emulator (for that, run `cap32`
-and press F1, or read the [man page](doc/man.html)), and it does **not** describe
+and press F1, or read the man page, `doc/man.html`), and it does **not** describe
 how the feature is implemented inside Caprice. Everything here is about *what you
 type on the command line* and *what you get back*, so you can wire Caprice into a
 `make test`, a shell script, or a GitHub Actions job.
@@ -411,7 +411,7 @@ fi
 ```
 
 You can see real, working examples of all of this in the repository under
-[test/integrated/](test/integrated/) — each `*/test.sh` is a self-contained
+`test/integrated/` — each `*/test.sh` is a self-contained
 automated test built exactly with the options above.
 
 ---

@@ -52,7 +52,7 @@
 On `games/minimal_cpc` the hero responds to QAOP but visibly **steps in ~8-pixel
 jumps** instead of gliding 1–2px/frame as it does on ZX.
 
-Trace of the cause ([engine/src/gfx_cpctel.c](../engine/src/gfx_cpctel.c),
+Trace of the cause (`engine/src/gfx_cpctel.c`,
 `gfx_cpctel_move_sprite_clipped`):
 
 ```c

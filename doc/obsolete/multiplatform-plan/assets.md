@@ -991,7 +991,7 @@ exists).
   `datagen.pl` per [README §5.11](README.md#511-generalised-patch-directives-across-gdata-sections)
   and §1.4 above. Add the following top-level directives, each
   mirroring the existing `PATCH_SCREEN` pattern
-  ([tools/datagen.pl:250-258](../../tools/datagen.pl#L250-L258)):
+  ([tools/datagen.pl:250-258](../../../tools/datagen.pl#L250-L258)):
   - `PATCH_GAME_CONFIG` — looks up the existing `$game_config`,
     enters `GAME_CONFIG` state, replace-by-key for every directive
     inside.
@@ -1313,7 +1313,7 @@ build links directly.
 - **A8-3** Smoke-test: `games/minimal_cpc` assets convert to JSP-format
   ASM and link into the cpc-flat JSP build (cpc-renderer.md R9).
 - **A8-4** Rewrite `doc/obsolete/CPC-ASSET-WRAPPER.md` for the JSP tools (byte
-  formats per [external/jsp/doc/CPC-ASSETS-FORMAT.md](../../external/jsp/doc/CPC-ASSETS-FORMAT.md));
+  formats per [external/jsp/doc/CPC-ASSETS-FORMAT.md](../../../external/jsp/doc/CPC-ASSETS-FORMAT.md));
   drop the cpctelera `CPCT_PATH`/R3-2 coordination.
 - **A8-5** Re-evaluate the README §5.9 mono-mode BTile optimisation: JSP's
   blitter can expand 1bpp `gfxgen.pl` output at blit time, so the bespoke
