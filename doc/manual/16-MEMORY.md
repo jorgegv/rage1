@@ -215,11 +215,11 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   startup       $8184  $8489    774
   data          $848a  $8dd7   2381
   bss           $8dd7  $9166    911
-  code          $9166  $c8f1  14219
+  code          $9166  $c8d2  14188
   sp1data       $d1ed  $ffff  11795
 
-  TOTAL                       46854
-  FREE                         2298
+  TOTAL                       46823
+  FREE                         2329
 
 BANK 1 [codeset/dataset]
 
@@ -250,7 +250,7 @@ BANK 1 [codeset/dataset]
 
 How to read it:
 
-1. **`FREE` of the first block** is what the program can still grow: 2,298 bytes here. On the
+1. **`FREE` of the first block** is what the program can still grow: 2,329 bytes here. On the
    ZX 48 it is the only `FREE` there is.
 2. **`SIZE` of a dataset** is what it takes unpacked. It must not be greater than `Max.
    allowed dataset size`. Here the largest has 1,507 bytes of 7,684, so it can take many
