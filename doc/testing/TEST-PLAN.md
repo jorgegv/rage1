@@ -1961,6 +1961,7 @@ the enemy's last move, shifted to its column. An engine that looks only at
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
 | U-bullet-07 | P2 | scn | `color` (`COLOR INK_WHITE` for the hero, `COLOR=INK_RED` for the bullets, #510): the cells under the hero and under a bullet take that ink and keep the paper of the background |
+| U-bullet-08 | P2 | rt | `color` (the variant with room for it): `bullet_redraw_all()` with a bullet that has both `F_BULLET_MOVE_OFFSCREEN` and `F_BULLET_NEEDS_REDRAW` removes it and does not draw it again (#528) |
 
 As built (task 27): every case is a scenario driven by the guest
 (`tests/units/bullet/game_src/bullet_tests.c`), as in `hero`: the
@@ -2083,7 +2084,11 @@ iteration in which the bullet has not moved, that of its top left cell must
 be INK_RED (check 5); not at its first position, where it is not drawn yet
 (it is from its first move on). The paper is the background's PAPER_BLACK;
 checks 6 and 7 count the looks. Without the engine's `gfx_sprite_set_color()`
-call of the hero, or of the bullets, it fails. Deviations: the extra
+call of the hero, or of the bullets, it fails. U-bullet-08 (`color`, #528),
+after the last step, when no bullet flies: the guest makes a bullet active,
+has it drawn (check 1), then sets both flags; after `bullet_redraw_all()` its
+sprite is off the screen (check 2), the bullet not active (check 3) and
+`active_bullets` 0 (check 4). Deviations: the extra
 cases `-frame` and `-blank`; `RELOAD_DELAY` 12 (not a value from
 `games/`) so that 3 bullets are in flight at once with this `DELAY`; the
 plan matrix is kept (`always` @48:sp1 48:jsp 128:sp1, `right31` and
@@ -5148,6 +5153,7 @@ sections named in each heading.
 - [ ] U-bullet-05 Weapon item required
 - [ ] U-bullet-06 Bullet kills enemy; counters, events, flag
 - [ ] U-bullet-07 `COLOR` of the hero and of the bullets on the screen (#510)
+- [ ] U-bullet-08 A bullet removed with its redraw flag set is not drawn again (#528)
 
 #### map
 

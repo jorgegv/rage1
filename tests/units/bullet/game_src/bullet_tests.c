@@ -561,6 +561,28 @@ static void observe_colors( void ) {
 }
 #endif
 
+#ifdef TEST_VARIANT_color
+// U-bullet-08 (#528): a bullet with both F_BULLET_MOVE_OFFSCREEN and
+// F_BULLET_NEEDS_REDRAW (a game that moves the bullets more than once per
+// redraw) is removed, and not drawn again. Run once no bullet flies
+static void case_bullet_08( void ) {
+    rt_case_begin( "U-bullet-08" );
+    BS( 0 ).frame = bullet_frame( 0 );
+    BS( 0 ).position.x.part.integer = 120;
+    BS( 0 ).position.y.part.integer = 96;
+    BS( 0 ).flags = F_BULLET_ACTIVE | F_BULLET_NEEDS_REDRAW;
+    game_state.bullet.active_bullets = 1;
+    bullet_redraw_all();
+    rt_check( ! sprite_removed( BS( 0 ).sprite ), 1 );	// it is drawn
+    BS( 0 ).flags = F_BULLET_ACTIVE | F_BULLET_NEEDS_REDRAW | F_BULLET_MOVE_OFFSCREEN;
+    bullet_redraw_all();
+    rt_check( sprite_removed( BS( 0 ).sprite ), 2 );
+    rt_check( ! IS_BULLET_ACTIVE( BS( 0 ) ), 3 );
+    rt_check_eq16( game_state.bullet.active_bullets, 0, 4 );
+    rt_case_end();
+}
+#endif
+
 ////////////////////////////////////////////////////////////////////////////////
 // steps
 ////////////////////////////////////////////////////////////////////////////////
@@ -1062,6 +1084,7 @@ static void report_all( void ) {
     chk( C13, hero_looks >= 100, 6 );
     chk( C13, bullet_looks >= 40, 7 );
     report( C13, "U-bullet-07" );
+    case_bullet_08();
 #endif
 }
 
