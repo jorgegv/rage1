@@ -138,9 +138,9 @@ Da un nombre y otros datos a cada pantalla. Tiene el mismo nombre que el mapa, c
 | `<key>=<value>` | no | Cualquier otra pareja se escribe en la pantalla como una línea `KEY value` |
 | `<line>.<key>=<value>` | no | Las parejas con la misma palabra antes del punto se escriben en una sola línea: `LINE KEY=value KEY=value` |
 
-- Empieza cada línea en la primera columna, sin espacios delante.
 - Un valor no puede tener espacios dentro.
-- No uses dos veces el mismo nombre de pantalla.
+- No uses dos veces el mismo nombre de pantalla: MAPGEN se para si dos pantallas tienen el mismo.
+- Las líneas vacías se ignoran, y también todo lo que va detrás de un `#`.
 
 El fichero es opcional para MAPGEN, pero el juego necesita la posición del héroe, así que en la práctica lo
 escribes siempre, con una línea para cada pantalla que no esté vacía.
@@ -183,7 +183,7 @@ color que indiques en `--hotzone-color`. Esto funciona con `--auto-hotzones` y s
 | Encima de más de dos pantallas | Un error |
 
 - Puede empezar en cualquier píxel, no solo en la cuadrícula. Su tamaño mínimo es de 4x4 píxeles, y el
-  máximo, una pantalla.
+  máximo, una pantalla. MAPGEN se para si encuentra una más pequeña.
 - El resto de las celdas que toca tiene que ser negro.
 - El rectángulo verde del centro de la segunda pantalla es una hotzone dentro de una sola pantalla.
 - Si tus gráficos tienen zonas de verde brillante, elige otro color para las hotzones con
@@ -229,8 +229,8 @@ la zona de juego o el tamaño del héroe, vuelve a ejecutar MAPGEN.
 | `--update-tileset-cache` | no | Escribe ese fichero |
 | `--tileset-cache-file <file>` | `mapgen-tileset-cache.gz` | El nombre de ese fichero |
 
-Escribe los colores en **mayúsculas**, y usa solo los 15 colores del ZX (su tabla está en
-[BTiles](05-BTILES.md)). Con `00ff00`, los rectángulos verdes no se reconocen.
+Los colores tienen que ser de los 15 del ZX (su tabla está en [BTiles](05-BTILES.md)). Da igual escribirlos
+en mayúsculas o en minúsculas: `00FF00` o `00ff00`.
 
 ## Paso 5: mira el mapa de comprobación
 
@@ -415,12 +415,16 @@ END_BTILE
 | La lista de opciones (`Usage: ...`) | Falta una opción obligatoria o está mal escrita, o hay menos de dos imágenes | Comprueba las opciones |
 | `--screen-cols must be in 1-32 range` (u otra opción) | Un valor fuera de su rango | Corrígelo |
 | `** Error: all PNG files except the main map must have associated .tiledef files`, y una lista | Un tileset sin `.tiledef`, o con otro nombre | Dale uno con el mismo nombre, en el mismo directorio |
-| `Use of uninitialized value ...`, y después `not found: No such file or directory` | No has dado ningún mapa: todas las imágenes tienen un `.tiledef` | Añade el mapa. No debe tener un `.tiledef` |
+| `** Error: there is no main map: all PNG files have an associated .tiledef file` | No has dado ningún mapa | Añade el mapa. No debe tener un `.tiledef` |
+| `--hotzone-color must be one of the 15 ZX colors` (o `--auto-hotzone-bgcolor`) | El color no es uno de los del ZX, o no está escrito como `RRGGBB` | Tómalo de la tabla de [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | El tamaño del mapa está mal | Haz que sea un número exacto de celdas |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (o filas) | Está mal `--screen-cols` o `--screen-rows`, o lo está el mapa | Corrige el que esté mal |
-| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color, o es más pequeña de 4x4 píxeles | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
+| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | Un rectángulo en una esquina de cuatro pantallas | Dibuja uno para cada borde |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | Una línea del `.mapdef` tiene una posición equivocada | Corrígela. Son pantallas, no celdas, y empiezan en 0 |
+| `...mapdef:2: row must be an integer value` (o column) | Una línea del `.mapdef` no empieza con la fila y la columna | Corrígela |
+| `...mapdef: screens (0,0) and (0,1) have the same name 'Hall'` | Dos líneas del `.mapdef` tienen el mismo `name=` | Cambia uno |
 | `...tiledef:1: height must be an integer value`, `'wall' is not a valid BTILE type`, `BTILE name 'a' is duplicated (previous: line 1)`, `metadata syntax error, both key and value are needed` | Una línea incorrecta en el `.tiledef` | Corrígela |
 | `TILEDEF: Definition '...' is not compatible with PNG file ...` | El BTile está en parte fuera de la imagen | Comprueba la fila, la columna y el tamaño. El ancho va antes que el alto |
 | `ATTENTION!  Some CRUMB_TYPE configuration is missing` | En la configuración no está ese crumb | Copia la línea que muestra en `GAME_CONFIG` |

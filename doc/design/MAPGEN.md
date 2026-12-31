@@ -197,7 +197,12 @@ Output:
 
 - HOTZONEs drawn on the map are always identified, with or without
   `--auto-hotzones`: they are rectangles of the color given with
-  `--hotzone-color` (default: green, 00FF00).
+  `--hotzone-color` (default: green, 00FF00), of 4x4 pixels or more.
+  An area of that color drawn out of the BTILEs that gives no HOTZONE
+  because it is smaller is an error.
+
+- The colors of `--hotzone-color` and `--auto-hotzone-bgcolor` must be among
+  the 15 ZX colors, in capitals or in lower case.
 
 Remarks:
 
@@ -269,10 +274,12 @@ The following section illustrates the workflow previously indicated.
   ```
 
   Each line gives the row and column of a screen in the map (from 0) and
-  then its settings, separated by spaces; keys are case-insensitive:
+  then its settings, separated by blanks; keys are case-insensitive.  Blank
+  lines and `#` comments are ignored:
 
   - `name`: the screen name.  A screen with no name is called
-    `AutoScreen_<row>_<col>` (e.g. `AutoScreen_001_000`).
+    `AutoScreen_<row>_<col>` (e.g. `AutoScreen_001_000`).  Two screens with
+    the same name are an error.
   - `title`: the screen `TITLE`, with each `_` turned into a space.
   - any other `key=value` becomes the line `KEY value` of the screen, e.g.
     `dataset=0` gives `DATASET 0`.
