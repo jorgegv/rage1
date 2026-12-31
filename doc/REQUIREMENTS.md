@@ -12,6 +12,7 @@
   * `YAML`
   * `Algorithm::FastPermute`
   * `Digest::SHA1`
+  * `Modern::Perl` (only for `tools/itemgen.pl`)
 * M4
 * [JNext (ZX Spectrum Emulator)](https://www.jnext.es): `make run` on the ZX
 * Fuse (ZX Spectrum Emulator): optional, `make run-fuse` and `make debug`
@@ -23,22 +24,24 @@
 * git
 * rsync (`make new-game`)
 
-With the exception of Z88DK, all the other modules and requirements are available in standard repos for most distributions
+With the exception of Z88DK, the other modules and requirements are available in the standard repos of most distributions, or in CPAN
 
 ## Specific instructions for Fedora
 
 Enter the following command for installing the required packages:
 
 ```
-sudo dnf install -y perl perl-Data-Compare perl-List-MoreUtils perl-File-Copy perl-GD perl-YAML m4 make perl-Algorithm-FastPermute rsync
+sudo dnf install -y perl perl-Data-Compare perl-List-MoreUtils perl-File-Copy perl-GD perl-YAML m4 make perl-Algorithm-FastPermute perl-Digest-SHA1 perl-Modern-Perl rsync
 ```
 
 ## Specific instructions for Ubuntu, Debian and Linux Mint
 
-Enter the following command for installing the required packages:
+Enter the following commands for installing the required packages. `Algorithm::FastPermute` and
+`Digest::SHA1` have no package there, so they come from CPAN:
 
 ```
-sudo apt install -y perl libdata-compare-perl liblist-moreutils-perl libgd-perl libyaml-perl m4 make rsync
+sudo apt install -y perl libdata-compare-perl liblist-moreutils-perl libgd-perl libyaml-perl libmodern-perl-perl m4 make rsync gcc cpanminus
+sudo cpanm Algorithm::FastPermute Digest::SHA1
 ```
 
 # Windows Requirements
