@@ -1960,7 +1960,7 @@ the enemy's last move, shifted to its column. An engine that looks only at
 | U-bullet-04 | P2 | scn | per-direction bullet sprites; firing while moving diagonally shoots horizontally, as a left or right shot (intended, documented in DATAGEN.md `BULLET`; case `U-bullet-04-diag`, #173, Q6h) |
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
-| U-bullet-07 | P2 | scn | `color` (`COLOR INK_WHITE` for the hero, `COLOR=INK_RED` for the bullets, #510): the cells under the hero and under a bullet take that ink and keep the paper of the background |
+| U-bullet-07 | P2 | scn | `color` (`COLOR INK_WHITE` for the hero, `COLOR=INK_BLACK` for the bullets, #510, #511): the cells under the hero and under a bullet take that ink and keep the paper of the background |
 | U-bullet-08 | P2 | rt | `color` (the variant with room for it): `bullet_redraw_all()` with a bullet that has both `F_BULLET_MOVE_OFFSCREEN` and `F_BULLET_NEEDS_REDRAW` removes it and does not draw it again (#528) |
 
 As built (task 27): every case is a scenario driven by the guest
@@ -2081,7 +2081,8 @@ nothing; after walking onto it, a press shoots. U-bullet-07 (`color`,
 the right. From the fourth iteration in a row that it stands there, the
 attributes of its 4 cells must be INK_WHITE (checks 1 to 4). In every
 iteration in which the bullet has not moved, that of its top left cell must
-be INK_RED (check 5); not at its first position, where it is not drawn yet
+be INK_BLACK (check 5; INK_RED until #511, when JSP took INK_BLACK, 0, as
+no colour); not at its first position, where it is not drawn yet
 (it is from its first move on). The paper is the background's PAPER_BLACK;
 checks 6 and 7 count the looks. Without the engine's `gfx_sprite_set_color()`
 call of the hero, or of the bullets, it fails. U-bullet-08 (`color`, #528),
@@ -5152,7 +5153,7 @@ sections named in each heading.
 - [ ] U-bullet-04 Per-direction sprites; diagonal fire shoots horizontally (`-diag`, intended, #173)
 - [ ] U-bullet-05 Weapon item required
 - [ ] U-bullet-06 Bullet kills enemy; counters, events, flag
-- [ ] U-bullet-07 `COLOR` of the hero and of the bullets on the screen (#510)
+- [ ] U-bullet-07 `COLOR` of the hero and of the bullets on the screen (#510); `INK_BLACK` (#511)
 - [ ] U-bullet-08 A bullet removed with its redraw flag set is not drawn again (#528)
 
 #### map

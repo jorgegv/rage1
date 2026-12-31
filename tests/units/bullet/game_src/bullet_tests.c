@@ -522,10 +522,10 @@ static void observe( void ) {
 
 #ifdef TEST_VARIANT_color
 // U-bullet-07 (#510): the cells under the hero and under a bullet have the
-// ink of their COLOR (hero.extra: INK_WHITE, INK_RED) and keep the paper of
+// ink of their COLOR (hero.extra: INK_WHITE, INK_BLACK) and keep the paper of
 // the background (DEFAULT_BG_ATTR INK_CYAN | PAPER_BLACK, common Game.gdata)
 #define HERO_ATTR	0x07
-#define BULLET_ATTR	0x02
+#define BULLET_ATTR	0x00	// 0: JSP took it as no colour (#511)
 // the hero stands on whole cells: 2x2 of them
 #define COLOR_HX	64
 #define COLOR_HY	104

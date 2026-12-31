@@ -378,6 +378,11 @@ void gfx_sprite_set_color( gfx_sprite_t *s, gfx_attr_t color ) {
 #ifdef BUILD_FEATURE_CPC_MONO_SPRITE_PENS
     color = _cpc_sprite_pen[ ( color & 0x07 ) | ( ( color & BRIGHT ) ? 8 : 0 ) ];
 #endif
+#ifndef GFX_JSP_CPC
+    // JSP takes a color of 0, INK_BLACK, as no colour (#511): never pass 0. It
+    // discards the bits of the mask
+    color |= 0xF8;
+#endif
     // 0xF8 mask: preserve PAPER and BRIGHT bits, replace INK only
     // (matches SP1's attr_mask = 0xF8 used in sprite.c)
     jsp_sprite_set_color( s, color, 0xF8 );
