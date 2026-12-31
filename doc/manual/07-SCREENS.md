@@ -396,8 +396,6 @@ When things share cells, the later one is seen, and it decides whether the cell 
 5. items, and then crumbs
 6. the hero, enemies and bullets, which move over all of it
 
-With [`SCREEN_STORE CELLMAP`](16-MEMORY.md) some of this changes: that chapter says what.
-
 Note that the text map goes **over** the lines. If a door has a wall of the map in its cells, you
 see the wall: leave those cells empty in the map.
 
