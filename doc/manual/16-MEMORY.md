@@ -535,10 +535,10 @@ void show_picture( void ) {
 }
 ```
 
-Declare it with `GAME_FUNCTION TYPE=CUSTOM NAME=show_picture CODESET=0`, and in your menu
-write `CALL_CODESET_FUNCTION_SHOW_PICTURE();`, with the `#include` lines and the declaration as in
-[the example above](#codesets). The sprite library does not know that the
-screen changed: clear it with `gfx_clear_rect()` before you draw with RAGE1 again.
+Declare it with `GAME_FUNCTION TYPE=CUSTOM NAME=show_picture CODESET=0`, and in your menu write
+`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, with the `#include` lines and the declaration as in
+[the example above](#codesets). The sprite library does not know that the screen changed: clear it
+with `gfx_clear_rect()` before you draw with RAGE1 again.
 
 The 6,912 bytes of a ZX picture usually take 2,000 to 5,000 packed. Take care that the place
 where you unpack has room for all: nothing checks it. `games/blobs` has a working example.

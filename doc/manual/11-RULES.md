@@ -512,10 +512,10 @@ END_RULE
 ```
 
 The hero must have them all at the same time. If another rule takes an item from him before that, as
-the key of a door, this flag is never set: count the items with a [flow variable](#numbers-of-your-own-flow-variables), or
-do not take them away.
+the key of a door, this flag is never set: count the items with a
+[flow variable](#numbers-of-your-own-flow-variables), or do not take them away.
 
-It works in the screen `Bedroom` only, so the hero has to bring them home. If he is to win wherever
+This rule works in the screen `Bedroom` only, so the hero has to bring them home. If he is to win wherever
 he picks up the last one, write it as an event:
 
 ```
