@@ -818,7 +818,7 @@ END_GAME_CONFIG
   the CPC colour the `COLOR` becomes (`CPC_COLOR_MAP`), or of the nearest
   one, without a warning, as in `1`, but never pen 0's: a `COLOR` with no
   `BRIGHT` becomes one of the darker CPC colours, so map the ones used to
-  the palette's (`WHITE FW=26` for white sprites in a pen of colour 26).
+  the palette's (`CPC_COLOR_MAP WHITE=26` for white sprites in a pen of colour 26).
   All the sprites pay for it, those in pen 1 too: JSP's redraw of moving
   sprites takes 8 to 10 % longer, while the program is about 2 KB smaller
   (`external/jsp/doc/CPC-SPEED-OPTIMIZATION.md`, "Coloured MONO sprites").
@@ -1032,35 +1032,54 @@ END_GAME_CONFIG
   for the pens of sprites with a `CPC_PALETTE`. Ignored on ZX.
 
 * `CPC_FAST_SPRITES`: (optional, `CPC_MODE 1_MONO` only, #521) `1` or `0`
-  (the default). With `1`, a sprite that moved is drawn straight to the screen
-  in one go, only the pixel lines of its old and new places, instead of cell by
-  cell: about a third less time to draw it. Sprites that touch each other (they
-  share cell columns and pixel lines) are put together in a small buffer and
-  drawn in one go too: about a fifth less time for two of them. The picture is
+  (the default). With `1`, the sprites that move are drawn in about a third less
+  time, in the frames where nothing else changes on the screen. The picture is
   the same, and the game's data and code do not change.
 
-  Some sprites are drawn as without the option in that frame: one that is over
-  a cell that is drawn in front of the sprites, is partly outside its area, is
-  more than 8 cells wide or moved 16 pixels or more. If it touches others, all
-  the sprites that touch another one are drawn so too; and also if two of those
-  are one above the other without touching (in a column of three, the first and
-  the last), or if together they are more than 64 lines high in one cell column.
-  And in a frame where anything else changes a cell, **anywhere on the screen**
-  (a tile, a counter, a text), **all** the sprites are drawn as without the
-  option.
+  With `0`, the screen is drawn by cells of 8x8 pixels. A sprite that moves marks
+  all the cells of its old and its new place. Then each marked cell is made
+  again, the background and the sprites over it, and copied to the screen. This
+  is right in all cases, but it does the work of a whole cell also where the
+  sprite is only in one or two of its lines.
 
-  It pays when the drawing of sprites is what slows the game loop: a room with
-  an enemy or two and the hero walking, and nothing else changing on the screen
-  in most frames. A game that changes a tile, a counter or a text in most frames
-  pays the memory and the slower full redraw for almost nothing. It does little
-  for a loop that is slow for another reason. In a game of 56
-  screens for the CPC 6128, hero walking and music on, a loop went from
-  35.0-47.8 ms to 25.8-41.1 ms in four rooms of 2 and 3 enemies. Measure your
-  own. It costs:
-  * memory: about 1.6 KB of the program, 2.3 KB with coloured sprites
-  (a `CPC_PALETTE`), the buffer in them, and 3 bytes per sprite;
-  * a full redraw of the screen, as on entering a screen, takes 21 % longer,
-  about 43 ms more: the code that draws cells is made shorter to pay for the rest.
+  With `1`, a sprite that moved does not mark cells. It is drawn over the
+  background straight to the screen, in one go, and only the pixel lines of its
+  old and new places. Sprites that touch each other (their old and new places
+  share cell columns and pixel lines) are first put together in a small buffer,
+  and then drawn in one go too: about a fifth less time for two of them.
+
+  This way cannot be used always. It is decided again in each frame, and a sprite
+  that cannot be drawn so is drawn by cells, as with `0`. The picture is never
+  wrong: that frame only takes longer.
+
+  | In this frame | How the sprites are drawn with `1` |
+  |---|---|
+  | the hero and an enemy move, apart from each other | the two in the fast way |
+  | the hero moves and touches an enemy | the two together, in the fast way |
+  | anything else changes a cell, **anywhere on the screen**: a tile, an animated BTILE, a counter, a text, a sprite that appears or disappears (a bullet, an enemy killed) | **all** by cells |
+  | a sprite is over a cell that is drawn in front of the sprites (RAGE1 makes none, only game code that calls JSP) | that one by cells |
+  | a sprite is partly outside its area | that one by cells |
+  | the old and new places of a sprite take more than 8 cells across, or it moved 16 pixels or more | that one by cells |
+
+  If a sprite that has to be drawn by cells touches another one, all the sprites
+  that touch another one are drawn by cells in that frame. It is the same if two
+  of those are one above the other without touching (in a column of three, the
+  first and the last), or if together they are more than 64 lines high in one
+  cell column.
+
+  - **When to use it:** when the drawing of sprites is what slows the game loop,
+    and the rest of the screen does not change in most frames. For example, a
+    room with an enemy or two and the hero walking. In a game of 56 screens for
+    the CPC 6128, hero walking and music on, a loop went from 35.0-47.8 ms to
+    25.8-41.1 ms in four rooms of 2 and 3 enemies. Measure your own.
+  - **When not to use it:** in a game that changes a tile, a counter or a text in
+    most frames. It pays the memory and the slower full redraw for almost
+    nothing. It also does little for a loop that is slow for another reason.
+  - **Memory:** about 1.6 KB of the program, or 2.3 KB with coloured sprites (a
+    `CPC_PALETTE`), with the buffer in them, and 3 bytes per sprite.
+  - **Full redraw:** drawing the whole screen, as on entering one, takes 21 %
+    longer, about 43 ms more: the code that draws cells is made shorter to pay
+    for the rest.
 
   Only code that uses JSP's internals can notice it: its dirty cells and its
   table `jsp_frame_sprites` no longer say what moved
@@ -1189,18 +1208,52 @@ END_GAME_CONFIG
 * `COLOR`: (optional) specify is the game map is monochrome or has color
   attributes (btiles in monochrome maps are drawn with a single attribute,
   and ocuppy less memory).  If not specified, defaults to full color games. 
-  Accepts 2 parameters:
+  Accepts 3 parameters:
   * `MODE`: can be either `FULL` or `MONO`
   * `GAMEAREA_ATTR`: must be specified when `MODE` is `MONO` to set the
   global attribute used for map tiles. It takes the colour tokens of
   `DEFAULT_BG_ATTR` (below), with no spaces (`GAMEAREA_ATTR=FG_WHITE|BG_BLACK`).
   * `RUNTIME_MONO`: (optional, only with `MODE=FULL`) 0, the default, or 1. With 1 the
-  game can choose while it runs, for example in its menu: it writes an attribute in
-  `game_state.default_mono_attr`, and all the BTILEs are drawn in it, in place of their own
-  attributes; or it writes 0, the value at the start, and each cell has its own. The engine
-  does not change the variable, so it stays from one game to the next. The attribute 0 itself
-  (`INK_BLACK | PAPER_BLACK`) cannot be the one for all. On the CPC it is accepted and
-  does nothing. [COLOUR-THEMES.md](COLOUR-THEMES.md) explains how to use it.
+  game can choose while it runs between the two looks: all the scenery in one attribute, or
+  each cell in its own.
+
+  `MODE` is fixed when the game is built. `RUNTIME_MONO=1` is for a game that wants both, for
+  example to let the player choose a colour theme in the menu:
+
+  | Setting | Attributes of the BTILEs | The scenery on the screen |
+  |---|---|---|
+  | `MODE=MONO GAMEAREA_ATTR=...` | not stored: less memory | all in one attribute |
+  | `MODE=FULL` | stored | each cell in its own |
+  | `MODE=FULL RUNTIME_MONO=1` | stored | the one or the other, as the game says |
+
+  The game says it with one variable, `game_state.default_mono_attr`:
+
+  ```c
+  game_state.default_mono_attr = INK_GREEN | PAPER_BLACK;   // all the scenery in green
+  game_state.default_mono_attr = 0;                         // each cell in its own colours
+  ```
+
+  - **At the start** it is 0, so a game that does not write it looks as without
+    `RUNTIME_MONO`. The engine never changes it, so it stays from one game to the next.
+  - **When it is seen:** the variable is read when something is drawn. If the game writes it
+    in the menu, the first screen has it already. To change it in the middle of a game, draw
+    again after it, with `map_draw_screen( game_state.current_screen_ptr )`,
+    `hero_update_lives_display()` if the game has a `LIVES_AREA`, and `inventory_show()` if
+    it has an inventory.
+  - **What takes the attribute:** all the BTILEs, that is, obstacles, decorations, harmful
+    BTILEs, backgrounds, items, crumbs, and those of the inventory and the lives.
+  - **What does not:** the empty cells, and the place where a BTILE was taken out
+    (`DEFAULT_BG_ATTR`); the text; and the ink of the sprites with `COLOR`, as all the enemies
+    (their paper is that of the cells where they are). The hero and the bullets without
+    `COLOR` take the whole attribute of those cells.
+  - **Black on black** (`INK_BLACK | PAPER_BLACK`) is the value 0, so it cannot be the one for
+    all. With `| BRIGHT` it looks the same and is not 0.
+  - **Cost:** 6 to 14 bytes of the program, over a `MODE=FULL` game.
+  - With `MODE=MONO` it is an error. On the CPC it is accepted and does nothing: there are no
+    attributes there, and the colours are changed with the inks.
+
+  [COLOUR-THEMES.md](COLOUR-THEMES.md) explains how to make the themes and their line in the
+  menu, also on the CPC, and `games/colour_themes` is a complete example.
 
 * `CUSTOM_CHARSET`: allows to specify a custom character set for the game.
   Arguments:
