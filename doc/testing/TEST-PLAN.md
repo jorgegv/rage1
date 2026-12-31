@@ -2501,13 +2501,14 @@ below it), host / CI container z88dk: `checks` 0xBCE5 / 0xBDB2, `actions`
 | U-game_state-06 | P1 | scn | `current_time` advances one frame per interrupt and one second every 50 frames; `game_time` +1 per second of play, 0 at game start, first increment at the first change of `current_time.sec` after game start (D-18, fixed by #233) |
 | U-game_state-07 | P2 | scn | `interrupt_nesting_level` is 0 at every iteration start |
 | U-game_state-08 | P1 | scn | no sprite is moved after it was deleted: every sprite is moved off-screen before `sp1_DeleteSpr()` (screen switch, game over, game end) (D-37) |
+| U-game_state-09 | P1 | scn | the second game starts with every life: game 1 leaves the initial screen when its enemy is over the hero's start, and game 2 loses no life there (#545). Only 48K keeps the screen data between games; on 128K each game loads the dataset again |
 
 As built (task 32): variants `base` on 48:sp1 and 128:sp1 and `stale_map`
 on 48:sp1. Every game function is a hook of the test
 (`tests/units/game_state/game_src/game_state_tests.c`, game functions in
 `game_config.extra`) that appends a letter to a trace. Two screens: the
 initial `Screen01` (hero start (24,24), two obstacles with state, one
-active and one not, a static enemy) and `Screen02` (two static enemies);
+active and one not, an enemy that goes up and down over the hero's start) and `Screen02` (two static enemies);
 both screens have a GAME_LOOP rule without checks whose
 `CALL_CUSTOM_FUNCTION` counts iterations. `base` plays two games and stops
 at the third menu; no input except the pause key. U-game_state-01: in
@@ -2530,7 +2531,10 @@ over). Game 1 ends with a game over with two enemies on the screen, through
 the D-37 cleanup (#178): no guard fired and game 2 started right on 48:sp1
 and 128:sp1 even before the fix, so this case does not reproduce D-37 (the
 freed sprites are not reused before they are moved); U-game_state-08
-does. U-game_state-04: the guest sets
+does. U-game_state-09 (#545): on Screen01 the hook keeps the hero out of the
+way of the enemy in game 1, and asks for the warp when the enemy is over the
+hero's start; the 10 iterations of game 2 have 3 lives. Before #545 the first
+one had 2 on 48:sp1. U-game_state-04: the guest sets
 `gs_pause`; the script presses Y, releases it at the first
 `in_wait_nokey`, and presses it for 3 frames 150 frames later; the guest
 sees one iteration spanning at least 150 ticks (the loop froze and
@@ -3241,7 +3245,7 @@ The 50 Hz timer and the CPC interrupt handler (`engine/src/interrupts.c`,
 `engine/src/cpc/rage1_cpc_isr_body.inc`), and the collision and coordinate
 helpers at the CPC's 16-bit pixel coordinates (decision D3; on the ZX they
 are 8-bit), and the flow action `CPC_SET_INK` (#438). All in `USER_INIT`
-but UC-core-05 and UC-core-06, in the first game-loop iteration; the run ends in the second game-loop
+but UC-core-05 to UC-core-07, in the first game-loop iteration; the run ends in the second game-loop
 iteration, after the first one has waited for its next frame (HALTs until
 the interrupt handler advances it).
 
@@ -3254,6 +3258,7 @@ the interrupt handler advances it).
 | UC-core-04 | P1 | `pixel_to_cell_coord()` over x 0..319, `cell_to_pixel_coord()` over cells 0..39 and their round trip; `hotzone_is_inside()` on a hotzone across x 255/256 and one at the right edge (319), not at the 8-bit wrapped x |
 | UC-core-05 | P2 | the flow action `CPC_SET_INK` (#433) through a `GAME_LOOP` rule of Screen01 (`game_data/flow/Ink.gdata`: `PEN=1 FW=1`, `PEN=BORDER FW=BRIGHT_GREEN`, then `SET_USER_FLAG 0x01`; pen 3 until #441, which made a pen the `CPC_MODE` does not have, here `1_MONO`'s 0 and 1, a datagen error), checked in the first game-loop iteration, after the rules: the action table's `CPC_SET_INK` entry is `do_rule_action_cpc_set_ink()`, the rule's actions hold gate array pen 1 with ink 0x04 (firmware colour 1) and pen 16 (the border) with ink 0x12 (firmware colour 18, `BRIGHT_GREEN` in the default `CPC_COLOR_MAP`), and user flag 0x01 is set (the rule ran to its end). The inks on the gate array are not checked: z88dk-ticks keeps no OUT; tier C does (`C-palette_cpc-*`). Added for T-cov-01 (#438) |
 | UC-core-06 | P1 | an active enemy of the initial screen (`game_data/map/Screen01.gdata`), whose `x`, `y`, `xmax` and `ymax` are still 0 in the first game-loop iteration, does not hit the hero, far from it: 3 lives after `check_collisions()` and after one more `collision_check_hero_with_sprites()` (#519; fails with the engine of `RELEASE_0_7_0`) |
+| UC-core-07 | P1 | an active enemy of the initial screen that is over the hero's start when the game starts, as the last game can leave it (`USER_INIT` puts it there), does not hit the hero in the first game-loop iteration: 3 lives after `check_collisions()` (#545) |
 
 ### 6a.4 `tracker`
 
@@ -5210,6 +5215,7 @@ sections named in each heading.
 - [ ] U-game_state-06 Timers (D-18)
 - [ ] U-game_state-07 Interrupt nesting level 0
 - [ ] U-game_state-08 No sprite moved after it was deleted (D-37)
+- [ ] U-game_state-09 The second game starts with every life (#545)
 
 #### controller
 
@@ -5288,6 +5294,7 @@ sections named in each heading.
 - [ ] UC-core-04 Coordinate helpers and hotzones at 16-bit x
 - [ ] UC-core-05 Flow action `CPC_SET_INK` through a rule (#438)
 - [ ] UC-core-06 An enemy without a position yet does not hit the hero (#519)
+- [ ] UC-core-07 An enemy left over the hero's start does not hit him (#545)
 - [ ] UC-tracker-01 Music tick under interrupts: the song is not overwritten (#421)
 - [ ] UC-tracker-02 Music tick keeps the caller's interrupt state (#421)
 
