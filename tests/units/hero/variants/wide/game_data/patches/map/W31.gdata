@@ -1,0 +1,6 @@
+// Wall W31 (row 20, col 31: x 248-255, y 160-167), outside the game area of the
+// other variants: a diagonal move to the left at the other side of its row must
+// not check it (U-hero-04-wrap).
+PATCH_SCREEN NAME=Screen02
+	OBSTACLE	NAME=W31	BTILE=Wall1x1	ROW=20 COL=31
+END_SCREEN

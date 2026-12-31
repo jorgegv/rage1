@@ -2028,8 +2028,9 @@ late, so that its verdict does not depend on D-54: the rate in real time
 (one shot every `RELOAD_DELAY` + 1 iterations) is `U-bullet-01-frame`'s. U-bullet-03 (`right31`): the four border shots
 of U-bullet-01 with `GAME_AREA RIGHT=31` (was XFAIL D-12 on both targets; D-12 fixed by #227: PASS).
 `right31` has `LEFT=0` too (since #254), the full screen width: the arena's
-walls EL (column 0, row 20) and ER (column 31, row 18) are inside its game
-area only (`btile_draw()` clips the others' to theirs). `U-bullet-03-edge`
+walls EL (column 0, row 20) and ER (column 31, row 18) are of this variant only
+(`game_data/patches/map/Edges.gdata`), as they are out of the game area of the
+others. `U-bullet-03-edge`
 (D-105): a shot to the right on row 20 whose last position, x 248, is flush
 with the right edge, and one to the left on row 18 that ends at x 0: each
 must be drawn there and vanish at the border on its next move, not one move
