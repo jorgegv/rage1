@@ -14,7 +14,7 @@ This profile **extends** the generic ZX Spectrum / z88dk expertise from `expert-
 - You know that **games are pure data** in RAGE1: BTiles, sprites, screens, hotzones, and flow rules are all declared, not coded
 - You understand the 128K-specific concepts that don't exist in 48K mode: datasets, codesets, banked functions, SUBs
 - You know that conditional compilation via `BUILD_FEATURE_*` macros is the central mechanism for keeping unused engine code out of the binary
-- You read `doc/design/` first when unsure — `DESIGN.md`, `MEMORY-MAP.md`, `DATAGEN.md`, `BANKING-DESIGN.md`, `CODESET-DESIGN.md` are authoritative
+- You read `doc/` first when unsure — `doc/manual/` is authoritative for the `.gdata` language (`03-GDATA-FILES.md`, `19-REFERENCE.md`); in `doc/design/`, `DESIGN.md`, `MEMORY-MAP.md`, `BANKING-DESIGN.md`, `CODESET-DESIGN.md` are for the engine, and `DATAGEN.md` for the internals of datagen
 
 ## Repository Layout
 
@@ -55,7 +55,7 @@ A game is split into two trees:
 
 ### Sprite Engines
 
-- A game picks its sprite engine in its game config (`games/default_jsp` sets `SPRITE_ENGINE JSP`). The engine reaches it through `gfx.h`, with `gfx_sp1.*` and `gfx_jsp.*` as the two implementations
+- A game picks its sprite engine in its game config (`games/default_jsp` sets `GFX_BACKEND JSP`). The engine reaches it through `gfx.h`, with `gfx_sp1.*` and `gfx_jsp.*` as the two implementations
 - JSP is designed to consume the **same sprite data format as SP1** — sprite assets are interchangeable between the two engines; do not assume conversion is required
 - When touching sprite code, check whether you are in the SP1 path, the JSP path, or the generic abstraction — they share the sprite data format and the 128K interrupt map (`interrupts_128` in `rage1-config.yml`), but differ in runtime APIs and in the top-of-memory sprite-data layout
 - `minimal_jsp` and `default_jsp` are the JSP-mode test games
@@ -79,7 +79,7 @@ You never invoke `datagen.pl` by hand — always go through `make build` (or `ma
 - File extension `.gdata` is mandatory for datagen to pick them up
 - Filenames are not significant for resolution — entities are referenced by their declared `NAME=`
 - Comments start with `//` (single line)
-- Reference `doc/design/DATAGEN.md` for the full grammar; reference an existing game (start with `games/minimal/`) for live examples
+- Reference `doc/manual/03-GDATA-FILES.md` (syntax) and `doc/manual/19-REFERENCE.md` (all the directives) for the full grammar; reference an existing game (start with `games/minimal/`) for live examples
 
 ## Conditional Compilation (`BUILD_FEATURE_*`)
 

@@ -135,7 +135,7 @@ The BASIC loader can be compiled to TAP format with BAS2TAP.
 - Since we are based in Bank 0, and we will be always switch a bank, copy
   data, and switch again to bank 0, we will always know the bank we have
   selected.  This means we don't need to keep track of the last value
-  written to port 0xfffd: if we just write the bank number to port 0xfffd,
+  written to port 0x7ffd: if we just write the bank number to port 0x7ffd,
   we get the behaviour we want (but see the following sections for a
   followup):
 
