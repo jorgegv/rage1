@@ -20,6 +20,8 @@
 #   -zero    -m 0, a game with SCREEN_STORE CELLMAP and nothing for the cell
 #            maps: the output without -m, and when the datasets do not fit the
 #            message names no other SCREEN_STORE
+#   -bank4   a dataset in bank 4 of the CPC 6128 (#542): the cell maps go after it,
+#            up to the end of the bank, and one byte more is the error
 
 use strict;
 use warnings;
@@ -133,9 +135,25 @@ foreach my $m ( [ 'without -m' ], [ '-m 0', '-m', 0 ] ) {
     my $dir = ( my $tree = make_bank_tree( %INPUTS ) )->{'dir'};
     is( run_tool( cwd => $dir, cmd => \@cmd )->{'status'}, 0, "-zero: $name: exit 0" );
     is( slurp( "$dir/out/$_" ), slurp( "$plain->{tree}{dir}/out/$_" ), "-zero: $name: $_ without cell maps" ) foreach qw( dataset_info.asm bank_bins.cfg );
-    $tree = make_bank_tree( banked_code => 100, datasets => { map { $_ => 16000 } 0 .. 3 } );
+    $tree = make_bank_tree( banked_code => 100, datasets => { map { $_ => 16000 } 0 .. 4 } );
     like( run_tool( cwd => $tree->{'dir'}, cmd => \@cmd )->{'err'},
-        @opts ? qr/ more than what is free \(49152\)$/ : qr/ more than what is free \(49152\); try SCREEN_STORE CELLMAP \(doc\/manual\/16-MEMORY\.md\)$/, "-zero: $name: the message" );
+        @opts ? qr/ more than what is free \(65436\)$/ : qr/ more than what is free \(65436\); try SCREEN_STORE CELLMAP \(doc\/manual\/16-MEMORY\.md\)$/, "-zero: $name: the message" );
+}
+
+# 10000 of banked code, a dataset of 4000, a table of 700 and the cells
+foreach my $cells ( 1684, 1685 ) {
+    my $tree = make_bank_tree( banked_code => 10000, datasets => { 0 => 16384, 1 => 16384, 2 => 16384, 3 => 4000 } );
+    my $dir = $tree->{'dir'};
+    write_file( "$dir/out/cell_maps/cells.bin", BankTest::bytes( 7, $cells ) );
+    write_file( "$dir/out/cell_maps/cells.tab.zx0", BankTest::bytes( 8, 700 ) );
+    my $res = run_tool( cwd => $dir, cmd => [ $^X, "$ROOT/tools/banktool.pl", qw( -p cpc-banked -i ds -c cs -o out -m 16 ) ] );
+    if ( $cells == 1684 ) {
+        is( $res->{'status'}, 0, '-bank4: exit 0' ) or diag( $res->{'err'} );
+        ok( slurp( "$dir/out/bank_4.bin" ) eq join( '', $tree->{'data'}{'banked_code'}, $tree->{'data'}{'dataset 3'}, BankTest::bytes( 8, 700 ), BankTest::bytes( 7, $cells ) ),
+            '-bank4: the banked code, the dataset, the table and the cells' );
+    } else {
+        like( $res->{'err'}, qr/the cell maps .* do not fit in what is left of the banks \(2384 bytes\): 1 bytes too many/, '-bank4: one byte more: the message' );
+    }
 }
 
 # the same on the ZX 128: other banks, at 0xC000

@@ -265,6 +265,42 @@ is_deeply( pick_pixel_data_by_background_from_png( $syn, 0, 8, 8, 8, 'C00000', 1
 is_deeply( [ compile_pixel_line( '##' . '..' x 7 . '..' x 7 . '##' . '##..' x 4 ) ], [ 0x80, 0x01, 0xAA ], 'compile_pixel_line' );
 is( numeric_attr_value( 'INK_WHITE | PAPER_BLUE | BRIGHT' ), 7 + 8 + 64, 'numeric_attr_value: ink + paper + bright' );
 
+######## transparent pixels (#547): black, whatever colour they have under the
+# transparency; the partly transparent ones have their own colour
+
+{
+    # 4 pixels: transparent, black, orange and red, the colour under the transparency of the first
+    my @rgb = ( [ 255, 0, 0 ], [ 0, 0, 0 ], [ 255, 128, 0 ], [ 255, 0, 0 ] );
+    my $draw = sub {
+        my ( $truecolor, @alpha ) = @_;
+        my $img = GD::Image->new( 4, 1, $truecolor );
+        $img->alphaBlending( 0 );
+        $img->setPixel( $_, 0, $img->colorAllocateAlpha( @{ $rgb[ $_ ] }, $alpha[ $_ ] // 0 ) ) for 0 .. 3;
+        return $img;
+    };
+    my %image;
+    ( $image{'RGBA'} = $draw->( 1, 127 ) )->saveAlpha( 1 );
+    ( $image{'RGBA, the others partly transparent'} = $draw->( 1, 127, 1, 64, 126 ) )->saveAlpha( 1 );
+    $image{'palette'} = $draw->( 0, 127 );
+    ( $image{'palette, transparent colour'} = $draw->( 0 ) )->transparent( 0 );
+    foreach my $kind ( sort keys %image ) {
+        my $file = "$tmp/transparent.$kind.png";
+        open( my $fh, '>', $file ) or die "$file: $!";
+        binmode( $fh );
+        print $fh $image{ $kind }->png;
+        close( $fh );
+        is( join( ' ', @{ load_png_file( $file )->[0] } ), '000000 000000 ff8000 ff0000', "transparent pixel, $kind: black" );
+    }
+    # without alpha, one colour of the image is the transparent one (tRNS chunk): both red pixels
+    my $rgb = $draw->( 1 );
+    $rgb->transparent( $rgb->getPixel( 0, 0 ) );
+    open( my $fh, '>', "$tmp/rgb.png" ) or die "$tmp/rgb.png: $!";
+    binmode( $fh );
+    print $fh $rgb->png;
+    close( $fh );
+    is( join( ' ', @{ load_png_file( "$tmp/rgb.png" )->[0] } ), '000000 000000 ff8000 000000', 'transparent colour of an RGB image: black' );
+}
+
 ######## PNG_HMIRROR / PNG_VMIRROR / PNG_ROTATE (rotation is counter-clockwise, doc/design/DATAGEN.md)
 
 my $abc = [ [qw( a b c )], [qw( d e f )] ];

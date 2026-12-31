@@ -41,9 +41,10 @@ only recognises cells that are equal to those of the BTILE files.
   screen, 80x25 cells (CPC mode 2), and datagen checks the `GAME_AREA` of each machine. The sizes are in
   the [manual](../manual/15-MAPGEN.md#the-size-of-the-screens).
 
-- The place of the game area is an option because the coordinates of a HOTZONE are relative to the
-  full Spectrum screen. The size of the hero is another one because he must be put outside of the
-  HOTZONE of the screen where he arrives, or he would go back at once.
+- The place of the game area is an option because the positions of the BTILEs and the HOTZONEs of a
+  SCREEN are relative to the whole screen of the machine, ZX or CPC, not to the game area. The size of
+  the hero is another one because he must be put outside of the HOTZONE of the screen where he arrives,
+  or he would go back at once.
 
 - Empty screens are not written, so no memory is wasted on them.
 
