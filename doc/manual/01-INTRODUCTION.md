@@ -55,9 +55,9 @@ configuration, and the same game can be built for several of them.
 
 Start with `zx48`: it is the smallest and the one with the fewest things to learn. You need `zx128`
 or `cpc6128` when the game does not fit. On the Spectrum you also need `zx128` for music, as a 48K
-has only its beeper; both CPCs can play it. The other kinds of file (discs for the +3, programs for the ZX Spectrum Next, discs for the
-CPC 464...) are in [Building, running and debugging](18-BUILDING.md); what changes on the CPC is in
-[The Amstrad CPC](17-CPC.md).
+has only its beeper; both CPCs can play it. The other kinds of file (discs for the +3, programs for
+the ZX Spectrum Next, discs for the CPC 464...) are in [Building, running and
+debugging](18-BUILDING.md); what changes on the CPC is in [The Amstrad CPC](17-CPC.md).
 
 RAGE1 draws with one of two libraries. A ZX game can use either, with the `GFX_BACKEND` line of its
 configuration:
