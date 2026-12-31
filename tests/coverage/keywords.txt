@@ -12,9 +12,7 @@
 #            parses options generically, so they cannot be extracted).  Not
 #            listed: arguments of flow CHECK/DO (part (c) of T-cov-01), SOUND
 #            events other than the 7 documented ones (SOUND accepts any
-#            name), and options the games use but datagen never reads
-#            (HOTZONE TYPE, ITEM ITEM_ID, ENEMY ANIMATION_SEQUENCE, DEFINE
-#            GRAPH: datagen reads DIGRAPH)
+#            name), and options that datagen never reads
 #   owner    the test that exercises it: T-<tool>-<nn> (tests/tools/<owner>.t)
 #            or a tier U case listed in a tests/units/*/test.conf; UNOWNED
 #            if no test does yet (T-cov-01 fails on those); ALLOWED, followed
