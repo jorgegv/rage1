@@ -869,13 +869,33 @@ if ( $is_cpc_platform and is_build_feature_enabled( $ctx, 'LOADING_SCREEN' ) ) {
         $ctx->{game_config}{'loading_screen'}{'cpc_mode'} // 1 );
 }
 
-# #532: the BIN_TARGETs, if the game gives them, for Makefile.common
-if ( my $bin_target = $ctx->{game_config}->{'bin_target'} ) {
-    my $file = ( $output_dest_dir // '.' ) . '/bin_targets';
+# what the Makefiles and loadertool.pl need of the game's lines: they read
+# these files, not the .gdata
+sub output_build_file {
+    my ( $name, @lines ) = @_;
+    my $file = ( $output_dest_dir // '.' ) . "/$name";
     open( my $fh, '>', $file ) or
         die "Could not open $file for writing\n";
-    print $fh join( ' ', @{ $bin_target->{'targets'} } ), "\n";
+    print $fh map { "$_\n" } @lines;
     close $fh;
+}
+
+# #532: the BIN_TARGETs, if the game gives them, for Makefile.common
+if ( my $bin_target = $ctx->{game_config}->{'bin_target'} ) {
+    output_build_file( 'bin_targets', join( ' ', @{ $bin_target->{'targets'} } ) );
+}
+
+# #537: the SUBs, if any, one per line, in the order of the game's lines
+if ( my @subs = @{ $ctx->{game_config}->{'single_use_blobs'} // [] } ) {
+    output_build_file( 'single_use_blobs', map {
+        sprintf( 'NAME=%s LOAD_ADDRESS=%s ORG_ADDRESS=%s RUN_ADDRESS=%s COMPRESS=%d',
+            @{ $_ }{ qw( name load_address org_address run_address ) }, $_->{'compress'} ? 1 : 0 )
+    } @subs );
+}
+
+# #537: the loading screen of a ZX game (the CPC one is above)
+if ( not $is_cpc_platform and my $ls = $ctx->{game_config}->{'loading_screen'} ) {
+    output_build_file( 'loading_screen', defined( $ls->{'png'} ) ? "PNG=$ls->{'png'}" : "SCR=$ls->{'scr'}" );
 }
 
 # dump internal data if required to do so

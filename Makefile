@@ -169,29 +169,9 @@ _DETECT_PLATFORM_RC	= $(shell ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFO
 _RESOLVED_ZX_TARGET	= $(patsubst zx%,%,$(_RESOLVED_PLATFORM))
 
 # A2-1: full platform name (zx48/zx128/cpc464/cpc6128), which selects
-# `Makefile-$(_RESOLVED_PLATFORM)`. Mirrors the resolution logic in
-# tools/detect-platform.sh and emits the canonical platform token instead
-# of the internal ZX_TARGET (48/128). Honours the CLI override $(PLATFORM)
-# first, then the game's declared default.
-_RESOLVED_PLATFORM	= $(shell \
-				if [ -n "$(PLATFORM)" ]; then \
-					echo "$(PLATFORM)" | tr '[:upper:]' '[:lower:]' ; \
-				else \
-					grep -hE '^\s*PLATFORM\s+\w+\s*$$' $(TARGET_GAME)/game_data/game_config/*.gdata 2>/dev/null \
-						| grep -vP '^\s*//' \
-						| head -1 \
-						| awk '{print tolower($$2)}' \
-						| { read p; \
-						    if [ -n "$$p" ]; then echo "$$p"; \
-						    else \
-						        z=$$(grep -hE '^\s*ZX_TARGET\s+(48|128)\s*$$' $(TARGET_GAME)/game_data/game_config/*.gdata 2>/dev/null \
-						                | grep -vP '^\s*//' | head -1 | awk '{print $$2}') ; \
-						        if [ "$$z" = "48" ]; then echo zx48 ; \
-						        elif [ "$$z" = "128" ]; then echo zx128 ; \
-						        fi ; \
-						    fi ; \
-						  } ; \
-				fi)
+# `Makefile-$(_RESOLVED_PLATFORM)`, from tools/detect-platform.sh: the CLI
+# override $(PLATFORM) first, then the game's declared default.
+_RESOLVED_PLATFORM	= $(shell ./tools/detect-platform.sh $(TARGET_GAME) $(PLATFORM) 2>/dev/null)
 
 # build: starts a build of the target game in the mode specified in the game config
 # (or in PLATFORM=...); cpc464 builds with build-cpc464 (#346), cpc6128 with

@@ -32,7 +32,7 @@ our $opt_platform;
 
 my $basic_loader_name	= 'loader.bas';
 my $asm_loader_name	= 'asmloader.asm';
-my $game_config_name	= 'build/game_data/game_config/Game.gdata';
+my $sub_list_name	= 'single_use_blobs';
 my $main_bin_filename	= 'main_CODE.bin';
 
 my $cfg = rage1_get_config();
@@ -151,32 +151,29 @@ sub gather_sub_binaries {
     }
     close BINDIR;
 
+    # the arguments of each SUB, one line per SUB in the order of the game's
+    # SINGLE_USE_BLOB lines: datagen writes them, if the game has SUBs
+    return \%binaries if not -e "$dir/$sub_list_name";
     my $order = 0;
-    open GAME_CONFIG, $game_config_name or
-        die "** Error: could not open $game_config_name for reading\n";
-    while ( my $line = <GAME_CONFIG> ) {
+    open SUB_LIST, "$dir/$sub_list_name" or
+        die "** Error: could not open $dir/$sub_list_name for reading\n";
+    while ( my $line = <SUB_LIST> ) {
         chomp( $line );
-        $line =~ s/^\s*//g;         # remove leading blanks
-        $line =~ s/\/\/.*$//g;      # remove comments (//...)
-        $line =~ s/\s*$//g;         # remove trailing blanks
-        next if $line eq '';                # ignore blank lines
-        if ( $line =~ /^SINGLE_USE_BLOB\s+(\w.*)$/ ) {
-            # ARG1=val1 ARG2=va2 ARG3=val3...
-            my $args = $1;
-            my $item = {
-                map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
-                split( /\s+/, $args )
-            };
-            my $org_address = $item->{'org_address'} || $item->{'load_address'};
-            my $run_address = $item->{'run_address'} || $org_address;
-            $binaries{ $item->{'name'} }{'load_address'} = optional_hex_decode( $item->{'load_address'} );
-            $binaries{ $item->{'name'} }{'org_address'} = optional_hex_decode( $org_address );
-            $binaries{ $item->{'name'} }{'run_address'} = optional_hex_decode( $run_address );
-            $binaries{ $item->{'name'} }{'order'} = $order;
-            $binaries{ $item->{'name'} }{'compress'} = $item->{'compress'} || 0;
-            $order++;
-        }
+        # ARG1=val1 ARG2=va2 ARG3=val3...
+        my $item = {
+            map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
+            split( /\s+/, $line )
+        };
+        my $org_address = $item->{'org_address'} || $item->{'load_address'};
+        my $run_address = $item->{'run_address'} || $org_address;
+        $binaries{ $item->{'name'} }{'load_address'} = optional_hex_decode( $item->{'load_address'} );
+        $binaries{ $item->{'name'} }{'org_address'} = optional_hex_decode( $org_address );
+        $binaries{ $item->{'name'} }{'run_address'} = optional_hex_decode( $run_address );
+        $binaries{ $item->{'name'} }{'order'} = $order;
+        $binaries{ $item->{'name'} }{'compress'} = $item->{'compress'} || 0;
+        $order++;
     }
+    close SUB_LIST;
 
     return \%binaries;
 }
@@ -505,25 +502,6 @@ sub generate_cpc_banked_boot_subs {
 my $zx_target;
 sub get_zx_target {
     return $zx_target;
-}
-
-sub get_gfx_backend {
-    open GAME_CONFIG, $game_config_name or
-        die "** Error: could not open $game_config_name for reading\n";
-    while ( my $line = <GAME_CONFIG> ) {
-        chomp( $line );
-        $line =~ s/^\s*//g;
-        $line =~ s/\/\/.*$//g;
-        $line =~ s/\s*$//g;
-        next if $line eq '';
-        # Accept both the new GFX_BACKEND keyword and the legacy
-        # SPRITE_ENGINE alias (silent, indefinite — per
-        # doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
-        if ( $line =~ /^(?:GFX_BACKEND|SPRITE_ENGINE)\s+(\w+)$/i ) {
-            return lc($1);
-        }
-    }
-    return 'sp1'; # default
 }
 
 # get the size of the main.bin file
