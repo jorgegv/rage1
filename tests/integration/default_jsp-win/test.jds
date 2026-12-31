@@ -67,10 +67,9 @@
 ;                              stopped, and restored once the game runs again
 ;                              (cap_count); the route waits meanwhile.
 ;
-; Not asserted: lives (Screen01's rules on E_ENEMY_WAS_HIT are GAME_LOOP rules,
-; which cannot see game events, TEST-PLAN.md U-flow-06; Screen03's
-; GAME_TIME_LESS_THAN 10 rule is avoided by entering Screen03 only when
-; game_time >= 10, whatever the toolchain's timer, #199).
+; Not asserted: lives (Screen03's GAME_TIME_LESS_THAN 10 rule, the only one that
+; gives any, is avoided by entering Screen03 only when game_time >= 10,
+; whatever the toolchain's timer, #199).
 
 #include "tier-i.jds"
 #include "capture.jds"
