@@ -516,7 +516,7 @@ empiezan por `build/`, porque el build trabaja sobre una copia: cambia el ficher
 | `Screen 'Bedroom': undefined BACKGROUND btile 'Bad'` | lo mismo, en `BACKGROUND` | lo mismo |
 | `'Bed' has ACTIVE but not CAN_CHANGE_STATE: write both or none` | solo está uno de los dos | bórralo, o añade el otro si las reglas tienen que cambiar la cosa |
 | `'Bed' has ACTIVE=0 and CAN_CHANGE_STATE=0: it would never be active, ACTIVE=0 needs CAN_CHANGE_STATE=1` | la cosa no podría verse nunca | escribe `CAN_CHANGE_STATE=1` |
-| `screen 'Bedroom' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | un juego de 128K, y una pantalla sin `DATASET` | añade `DATASET 0` |
+| `screen 'Bedroom' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | un juego de `zx128`, y una pantalla sin `DATASET` | añade `DATASET 0` |
 | `Game Config: using SCREEN_TITLES feature, but no TITLE_AREA defined` | una pantalla tiene un `TITLE`, y no hay dónde mostrarlo | añade una `TITLE_AREA` a la configuración |
 | `Syntax error: ... 'TITLE "THE CAVE' not recognized (SCREEN section)` | el título no tiene comillas, o tiene `//` dentro | cierra las comillas; quita el `//` |
 | `Screen 'Bedroom': there must be exactly 20 SCREEN_DATA lines` | al mapa de texto le sobran o le faltan líneas | una línea por cada fila de la zona de juego |

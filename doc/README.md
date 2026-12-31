@@ -3,7 +3,8 @@
 ## To make a game
 
 * [MANUAL](manual/README.md): the user's guide. What a game is made of, and each of its
-  parts in a chapter of its own, with examples and a reference of all the directives
+  parts in a chapter of its own, with examples and a reference of all the directives. Also
+  [in Spanish](manual/es/README.md)
 
 * [TUTORIAL](tutorial/README.md): a detailed walkthrough of the creation of a full game,
   using the first phase of Famargon as an example. Famargon is my little Spectrum family

@@ -409,7 +409,7 @@ void count_game( void ) {
 
 `GAME_FUNCTION`, the `CRUMB_TYPE` with an action function, and `BINARY_DATA` take `CODESET`.
 Use the numbers in order, from 0, with no gaps. All the types of functions are in
-[Your own functions](12-GAME-FUNCTIONS.md).
+[Your own code](12-GAME-FUNCTIONS.md).
 
 To call one yourself from the program, declare it with `TYPE=CUSTOM`. The build makes a macro
 with its name in capitals, and the file that uses it needs these two `#include` and the
@@ -917,7 +917,7 @@ write it so that it compiles to less.
   datasets, a codeset), `games/blobs` (`BINARY_DATA`), `games/sub_bufs_48`,
   `games/sub_bufs_128` and `games/sub_bufs_cpc` (SUBs).
 - Chapters: [BTiles](05-BTILES.md), [Screens](07-SCREENS.md),
-  [Your own functions](12-GAME-FUNCTIONS.md), [Building and running](18-BUILDING.md).
+  [Your own code](12-GAME-FUNCTIONS.md), [Building, running and debugging](18-BUILDING.md).
 - Design documents: [MEMORY-MAP.md](../design/MEMORY-MAP.md),
   [CPC-MEMORY-MAP.md](../design/CPC-MEMORY-MAP.md),
   [SCREEN-STORE.md](../design/SCREEN-STORE.md),

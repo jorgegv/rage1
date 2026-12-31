@@ -505,7 +505,7 @@ In the messages, `Bedroom` is the screen and `Bed` the thing with the problem. F
 | `Screen 'Bedroom': undefined BACKGROUND btile 'Bad'` | the same, in `BACKGROUND` | the same |
 | `'Bed' has ACTIVE but not CAN_CHANGE_STATE: write both or none` | only one of the two | delete it, or add the other if rules must change the thing |
 | `'Bed' has ACTIVE=0 and CAN_CHANGE_STATE=0: it would never be active, ACTIVE=0 needs CAN_CHANGE_STATE=1` | the thing could never be seen | write `CAN_CHANGE_STATE=1` |
-| `screen 'Bedroom' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | a 128K game, and a screen with no `DATASET` | add `DATASET 0` |
+| `screen 'Bedroom' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | a `zx128` game, and a screen with no `DATASET` | add `DATASET 0` |
 | `Game Config: using SCREEN_TITLES feature, but no TITLE_AREA defined` | a screen has a `TITLE`, and there is nowhere to show it | add a `TITLE_AREA` to the configuration |
 | `Syntax error: ... 'TITLE "THE CAVE' not recognized (SCREEN section)` | the title has no quotes, or has `//` in it | close the quotes; take out the `//` |
 | `Screen 'Bedroom': there must be exactly 20 SCREEN_DATA lines` | the text map has too many or too few | one line for each row of the game area |

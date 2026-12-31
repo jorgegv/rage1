@@ -505,7 +505,7 @@ ellas por ti.
 | `tileset-mirror.sh -h\|-v <png>` | refleja un PNG de tiles y su `.tiledef` |
 | `tileset-rotate.sh -r\|-l <png>` | los gira a la derecha o a la izquierda |
 | `itemgen.pl` | crea los parches que ponen objetos en las pantallas, y que los quitan cuando el héroe llega a un lugar, a partir de una lista con una línea por cada objeto. Lo explica el principio del fichero |
-| `inverse.pl <file>` | activa los píxeles que están inactivos en las líneas `PIXELS` y `MASK`, y al revés. El resultado sale en el terminal |
+| `inverse.pl <file>` | enciende los píxeles que están apagados en las líneas `PIXELS` y `MASK`, y al revés. El resultado sale en el terminal |
 | `vmirror.pl <file>` | refleja esas líneas: la izquierda pasa a ser la derecha |
 | `png2scr.pl <png>` | convierte un PNG de 256x192 en una pantalla de ZX (`.scr`) |
 | `png2cpcscr.pl` | lo mismo para un CPC. No lo necesitas para `LOADING_SCREEN`: lo hace el build |

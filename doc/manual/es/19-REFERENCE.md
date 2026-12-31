@@ -131,7 +131,7 @@ Un build de ZX las comprueba, pero no las usa. Ver [El Amstrad CPC](17-CPC.md).
 |---|---|---|
 | `CPC_MODE` | `1`, `1_MONO`, `1_IMASK`, `2`, `0` o `0_IMASK`, =1 | El modo de vídeo |
 | `CPC_PALETTE` | 4 colores, o 16 en el modo 0, separados por comas | El color del CPC (de 0 a 26) de cada pluma |
-| `CPC_COLOR_MAP` | `<ZX colour>`=n, uno o más | El color del CPC (de 0 a 26) que sustituye a un color del ZX |
+| `CPC_COLOR_MAP` | `<COLOR>`=n, uno o más | El color del CPC (de 0 a 26) que sustituye a un color del ZX |
 | `CPC_SCREEN_POSITION` | `TOP`=0 `LEFT`=0 | La celda de la pantalla del CPC donde va la fila 0, columna 0 del juego |
 | `CPC_ROM_FONT` | `0` o `1`, =1 | `0` deja la fuente del CPC fuera del programa, para ahorrar memoria |
 | `CPC_FAST_SPRITES` | `0` o `1`, =0 | `1` dibuja los sprites de una forma más rápida que usa más memoria. Solo con `CPC_MODE 1_MONO` |

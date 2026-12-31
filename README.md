@@ -22,7 +22,7 @@ Bug reports, comments, enhancements and pull requests are very welcome.
 ## Documentation
 
 * The [manual](doc/manual/README.md) explains how a game is made up and each of its parts, with
-  examples and a reference of all the directives
+  examples and a reference of all the directives. Also [in Spanish](doc/manual/es/README.md)
 * The [tutorial](doc/tutorial/README.md) makes a full game, step by step
 * The [documentation index](doc/README.md) lists the rest, with the design documents of the
   engine

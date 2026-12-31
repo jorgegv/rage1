@@ -346,7 +346,7 @@ dos datasets, se guarda en los dos. De aquí salen todos los consejos:
 
 - **Pon juntas las pantallas que usan los mismos BTiles.** Es lo que más cuenta.
 - **Repite BTiles.** Una pantalla nueva hecha con las piezas de las otras ocupa muy poco.
-- **Si el juego tiene fases, dale a cada una su propio juego de gráficos**, y dibuja sus pantallas
+- **Si el juego tiene fases, dale a cada una su propio conjunto de gráficos**, y dibuja sus pantallas
   solo con él. Una fase, un dataset (o dos).
 - **No los hagas tan grandes como el buffer.** Deja sitio para el próximo enemigo o la próxima regla.
   Muchos datasets medianos caben en los bancos mejor que unos pocos grandes.

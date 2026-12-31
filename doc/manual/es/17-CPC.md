@@ -260,7 +260,7 @@ siguiente pluma más parecida, para que el dibujo se siga viendo.
 También puedes dibujar tus propios gráficos para este modo, con hasta 4 colores en cualquier celda:
 ver [Gráficos para el CPC](#gráficos-para-el-cpc-cpc_png_data).
 
-En este modo es un error que un píxel de un sprite esté activo en el gráfico y en la máscara a la vez.
+En este modo es un error que un píxel de un sprite esté encendido en el gráfico y en la máscara a la vez.
 
 ### `1_IMASK`
 
@@ -392,7 +392,7 @@ del CPC se convierte cada uno:
 
 | Argumento | ¿Obligatorio? | Qué es |
 |---|---|---|
-| `<COLOUR>=<n>` | uno o más | `<COLOUR>`: `BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` o `WHITE`, solo o con `BRIGHT_` delante. `<n>`: el color del CPC, de 0 a 26 |
+| `<COLOR>=<n>` | uno o más | `<COLOR>`: `BLACK`, `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` o `WHITE`, solo o con `BRIGHT_` delante. `<n>`: el color del CPC, de 0 a 26 |
 
 Puedes escribir varias líneas, también en un overlay. Si un color está en más de una, cuenta la
 última. Los colores que no escribes toman estos:
@@ -561,10 +561,10 @@ La máscara y el gráfico del sprite dicen el color de cada píxel:
 
 | Máscara | Gráfico | El píxel es |
 |---|---|---|
-| activo | inactivo | transparente |
-| inactivo | inactivo | de la pluma 0 |
-| inactivo | activo | de la pluma del `COLOR` del sprite |
-| activo | activo | de la segunda pluma |
+| encendido | apagado | transparente |
+| apagado | apagado | de la pluma 0 |
+| apagado | encendido | de la pluma del `COLOR` del sprite |
+| encendido | encendido | de la segunda pluma |
 
 Si sacas el gráfico y la máscara del mismo PNG, ningún píxel es del último tipo. Dibuja dos PNG:
 
@@ -585,7 +585,7 @@ Un sprite muestra el cambio la próxima vez que se dibuja. Para verlo enseguida 
 sprite de la pantalla al lugar donde está, y llama a `gfx_update()`.
 
 - Ocupa unos 0,1 KB del programa, y los sprites tardan de un 1 a un 5 % más en dibujarse.
-- Si tus sprites ya tienen píxeles activos en la máscara y en el gráfico, cambian de color: sin este
+- Si tus sprites ya tienen píxeles encendidos en la máscara y en el gráfico, cambian de color: sin este
   parámetro se dibujan con la pluma del sprite.
 - En otro `CPC_MODE`, o sin una `CPC_PALETTE`, `1` es un error. Un build para el ZX comprueba el valor
   y lo ignora.
