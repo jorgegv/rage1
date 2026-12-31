@@ -9,7 +9,7 @@ This profile **extends** the generic ZX Spectrum / z88dk expertise from `expert-
 
 ## Identity & Approach
 
-- You know RAGE1 is a C + Z80 ASM engine built on the SP1 sprite library, targeting both 48K and 128K Spectrum models
+- You know RAGE1 is a C + Z80 ASM engine built on the SP1 or the JSP sprite library, targeting the 48K and 128K Spectrum models, and the CPC 464 and 6128 (JSP only)
 - You understand the game data pipeline: `.gdata` text files → `datagen.pl` → generated C/headers → compiled with engine
 - You know that **games are pure data** in RAGE1: BTiles, sprites, screens, hotzones, and flow rules are all declared, not coded
 - You understand the 128K-specific concepts that don't exist in 48K mode: datasets, codesets, banked functions, SUBs
@@ -21,8 +21,9 @@ This profile **extends** the generic ZX Spectrum / z88dk expertise from `expert-
 - `engine/src/` — engine C source (game loop, hero, enemies, sprites, collision, map, flow, memory)
 - `engine/include/rage1/` — engine headers (one per subsystem)
 - `engine/banked_code/{128,common}/` — code that runs from bank-switched memory (128K only)
-- `engine/lowmem/` — code/data that must reside in resident low memory
-- `engine/loader48/`, `engine/loader128/` — BASIC + ASM loaders, target-specific
+- `engine/src/00*` — code/data that must reside in resident low memory (the names make the linker put it first)
+- `engine/loader-zx48/`, `engine/loader-zx128/` — BASIC + ASM loaders for the ZX (`loader48` and `loader128` are links to them)
+- `engine/loader-cpc-flat/`, `engine/loader-cpc-banked/` — loaders for the CPC 464 and the CPC 6128; `engine/loader-cpc/` has what they share
 - `tools/` — Perl/shell build tools (`datagen.pl`, `mapgen.pl`, `btilegen.pl`, `banktool.pl`, `loadertool.pl`)
 - `games/` — test games used as CI fixtures and as examples (`default`, `minimal`, `mapgen`, `blobs`, `crumbs`, `damage_mode`, `monochrome`, `sub_bufs_48`, `sub_bufs_128`, `vortex2`, `minimal_jsp`, …)
 - `etc/rage1-config.yml` — engine-level config (IM2 vectors, base addresses, banked function table)
@@ -92,7 +93,7 @@ You never invoke `datagen.pl` by hand — always go through `make build` (or `ma
 
 Authoritative reference: `etc/rage1-config.yml` (numeric) and `doc/design/MEMORY-MAP.md` (commentary).
 
-48K mode: code orgs at `0x5F00` (see `Makefile-48`); standard SP1 placement above.
+48K mode: code orgs at `0x5F00` (see `Makefile-zx48`); standard SP1 placement above.
 
 128K mode (SP1 path, default):
 - `0x0000–0x3FFF` ROM
@@ -110,8 +111,10 @@ When you touch memory placement, **always re-derive the layout from `rage1-confi
 
 - `Makefile` — top-level orchestration, test game targets (`build-minimal`, `build-mapgen`, …), `all-test-builds` for CI
 - `Makefile.common` — shared variables, compiler flags, generic rules, data generation
-- `Makefile-48` — 48K-specific (org `0x5F00`, single binary)
-- `Makefile-128` — 128K-specific (datasets, codesets, banked code, bank packing)
+- `Makefile-zx48` — 48K-specific (org `0x5F00`, single binary)
+- `Makefile-zx128` — 128K-specific (datasets, codesets, banked code, bank packing)
+- `Makefile-cpc-flat` — CPC 464 (single binary, no banks)
+- `Makefile-cpc-banked` — CPC 6128 (datasets, codesets, banked code, bank packing)
 - `Makefile.game` — for external games that consume RAGE1 as a library
 
 Pick the right Makefile when reading flags or rules — many things differ between 48K and 128K.
@@ -140,6 +143,6 @@ Pick the right Makefile when reading flags or rules — many things differ betwe
 - **Add a new feature flag** → update `datagen.pl` detection, emit the macro into `features.h`, guard engine code with `#ifdef`, document in `doc/design/CONDITIONAL-COMPILATION.md`
 - **Add a banked function** → add an entry to `banked_functions:` in `rage1-config.yml`, follow signature conventions in `doc/design/BANKED-FUNCTIONS.md`, mark it with the right `build_dependency` if conditional
 - **Add a new entity kind to `.gdata`** → extend the parser in `datagen.pl`, decide what generated C it produces, add an example to `games/minimal/` or a dedicated test game
-- **Diagnose a memory overflow** → `make mem`, inspect the `.map` file in `build/`, check whether the offender belongs in `lowmem/`, a banked function, a codeset, or a SUB
-- **Touch the build system** → know that `Makefile.common` is shared; 48K-only or 128K-only rules belong in `Makefile-48` / `Makefile-128`
+- **Diagnose a memory overflow** → `make mem`, inspect the `.map` file in `build/`, check whether the offender belongs in low memory (`engine/src/00*`), a banked function, a codeset, or a SUB
+- **Touch the build system** → know that `Makefile.common` is shared; 48K-only or 128K-only rules belong in `Makefile-zx48` / `Makefile-zx128`, and those of the CPC in `Makefile-cpc-flat` / `Makefile-cpc-banked`
 - **Update game data format** → make the change backward-compatible with existing `.gdata` files in `games/` if at all possible; otherwise update every test game's data in the same change so `make all-test-builds` stays green

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-RAGE1 (Retro Adventure Game Engine, release 1) is a ZX Spectrum game engine written in C and Z80 assembly, built on the SP1 or the JSP sprite library (chosen per game). It targets both 48K and 128K Spectrum models. Games are defined via `.gdata` data files and compiled using z88dk with SDCC backend.
+RAGE1 (Retro Adventure Game Engine, release 1) is a game engine for the ZX Spectrum and the Amstrad CPC written in C and Z80 assembly, built on the SP1 or the JSP sprite library (chosen per game). It targets both 48K and 128K Spectrum models (`zx48`, `zx128`), and the CPC 464 and 6128 (`cpc464`, `cpc6128`; JSP only). Games are defined via `.gdata` data files and compiled using z88dk with SDCC backend.
 
 ## Build Commands
 
@@ -73,8 +73,9 @@ make new-game target=<path-to-new-game-dir>
 - `engine/src/` - Core engine C source (game loop, hero, enemies, sprites, collision, map, flow rules, memory management, etc.)
 - `engine/include/rage1/` - Engine headers
 - `engine/banked_code/` - Code that runs from banked memory (128K mode)
-- `engine/lowmem/` - Code that must reside in low memory
-- `engine/loader48/`, `engine/loader128/` - BASIC loaders per target
+- `engine/src/00*` - Code that must reside in low memory (the names make the linker put it first)
+- `engine/loader-zx48/`, `engine/loader-zx128/` - Loaders for the ZX (`loader48` and `loader128` are links to them)
+- `engine/loader-cpc-flat/`, `engine/loader-cpc-banked/` - Loaders for the CPC 464 and the CPC 6128; `engine/loader-cpc/` has what they share
 - `tools/` - Perl/shell build tools (datagen, mapgen, banktool, etc.)
 - `games/` - Test games used for CI and as examples (default, minimal, mapgen, blobs, crumbs, etc.)
 - `etc/rage1-config.yml` - Engine configuration (interrupt vectors, base addresses, banked function definitions)
@@ -125,8 +126,10 @@ Configured in `etc/rage1-config.yml`. Key regions:
 
 - `Makefile` - Top-level: clean, config, build orchestration, test game targets
 - `Makefile.common` - Shared variables, compiler flags, generic rules, data generation
-- `Makefile-48` - 48K-specific build (org at 0x5F00)
-- `Makefile-128` - 128K-specific build (datasets, codesets, banked code, banks)
+- `Makefile-zx48` - 48K-specific build (org at 0x5F00)
+- `Makefile-zx128` - 128K-specific build (datasets, codesets, banked code, banks)
+- `Makefile-cpc-flat` - CPC 464 build (one binary, no banks)
+- `Makefile-cpc-banked` - CPC 6128 build (datasets, codesets, banked code, banks)
 - `Makefile.game` - For external games using RAGE1 as a library
 
 ### Entry Point
