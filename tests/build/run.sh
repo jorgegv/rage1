@@ -120,8 +120,7 @@ tb_build() {
 # tb_zx_game <game>: games/<game> declares a ZX platform (PLATFORM zx48 or
 # zx128, or the legacy ZX_TARGET 48 or 128), as tools/detect-platform.sh reads it
 tb_zx_game() {
-    grep -qE '^[[:space:]]*(PLATFORM[[:space:]]+[zZ][xX](48|128)|ZX_TARGET[[:space:]]+(48|128))[[:space:]]*$' \
-        "games/$1"/game_data/game_config/*.gdata 2>/dev/null
+    [[ "$(tools/detect-platform.sh "games/$1" 2>/dev/null)" == zx* ]]
 }
 
 # tb_account <tag>: accounts $RESULTS/<tag>/build.cases as run <tag>

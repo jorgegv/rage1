@@ -435,7 +435,7 @@ END_BTILE
 | `...tiledef:1: height must be an integer value`, `'wall' is not a valid BTILE type`, `BTILE name 'a' is duplicated (previous: line 1)`, `metadata syntax error, both key and value are needed` | A wrong line in the `.tiledef` | Correct it |
 | `TILEDEF: Definition '...' is not compatible with PNG file ...` | The BTile is partly outside the image | Check the row, the column and the size. The width goes before the height |
 | `ATTENTION!  Some CRUMB_TYPE configuration is missing` | The configuration has no such crumb | Copy the line that it shows into `GAME_CONFIG` |
-| `Could not open .../game_config/Game.gdata, will not check CRUMB_TYPE definitions!` | A warning: your configuration has another name, or `--game-data-dir` is not the one of the game | Check the crumbs yourself |
+| `There are no files .../game_config/*.gdata, will not check CRUMB_TYPE definitions!` | A warning: `--game-data-dir` is not the one of the game | Correct the directory, or check the crumbs yourself |
 
 When you build the game:
 

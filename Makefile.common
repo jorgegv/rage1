@@ -59,19 +59,11 @@ TEST_GAMES_DIR		= games
 DEFAULT_TARGET_GAME	= $(TEST_GAMES_DIR)/default
 TARGET_GAME		:= $(if $(target_game),$(target_game),$(DEFAULT_TARGET_GAME))
 
-# gfx backend selection: read from game config .gdata (same pattern as ZX_TARGET)
-# Accepts both the new GFX_BACKEND keyword and the legacy SPRITE_ENGINE alias
-# (silent, indefinite — per doc/obsolete/multiplatform-plan/gfx.md §5.6 / README §5.6).
-# Defaults to 'sp1' when not specified; in a CPC build (ZCC_TARGET +cpc,
-# set by Makefile-cpc-* before including this file) to 'jsp', as datagen
-# does for every CPC game (#403, #405).  A PATCH_GAME_CONFIG of a platform
-# overlay may set it too (#364: games/minimal on cpc464), and wins, as it
-# does in datagen: patches are read last
-BUILD_GFX_BACKEND	:= $(shell grep -hE '^\s*(GFX_BACKEND|SPRITE_ENGINE)\s+\w+' \
-			   $(BUILD_DIR)/game_data/game_config/*.gdata \
-			   $(BUILD_DIR)/game_data/patches/game_config/*.gdata 2>/dev/null | \
-			   grep -vP '^\s*//' | tail -1 | awk '{print tolower($$2)}')
-BUILD_GFX_BACKEND	:= $(or $(BUILD_GFX_BACKEND),$(if $(filter +cpc,$(ZCC_TARGET)),jsp,sp1))
+# gfx backend: the one that datagen left in features.h, from the GFX_BACKEND (or
+# SPRITE_ENGINE, its old name) of the game or of its patches; 'sp1' if there is
+# no JSP in it.  In a CPC build (ZCC_TARGET +cpc, set by Makefile-cpc-* before
+# including this file), always 'jsp' (#403, #405)
+BUILD_GFX_BACKEND	:= $(if $(filter +cpc,$(ZCC_TARGET))$(shell grep -sw BUILD_FEATURE_GFX_BACKEND_JSP $(GENERATED_DIR)/features.h),jsp,sp1)
 
 # Main sources and objs (the ZX list: the CPC Makefiles reassign CSRC/ASMSRC
 # from their own wildcards).  CPC-only engine sources hold no ZX code and
@@ -113,10 +105,11 @@ CELL_MAP_CELL_SIZE	= $(if $(CELL_MAPS_TAB),$(shell sed -n 's/^[#]define CELL_MAP
 # generated/cell_maps.asm, that includes these packed grids
 CELL_MAPS_GRIDS		= $(if $(wildcard $(GENERATED_DIR)/cell_maps.asm),$(patsubst %.bin,%.zx0,$(wildcard $(CELL_MAPS_DIR)/grid_*.bin)))
 
-# banktool's -m: the size of a cell, or 0 if the game has SCREEN_STORE CELLMAP but
-# no plain obstacles, so no cell maps.  The last SCREEN_STORE wins, as in datagen.
-# And -C if datagen packed the cells with the Chain
-GAME_SCREEN_STORE	= $(shell cat $(GDATA_FILES) $(GDATA_PATCHES) /dev/null 2>/dev/null | awk '$$1 == "SCREEN_STORE" { s = toupper( $$2 ) } END { print s }')
+# banktool's -m: the size of a cell, or 0 if the game has SCREEN_STORE CELLMAP
+# (datagen leaves the SCREEN_STORE of the game in generated/screen_store) but
+# no plain obstacles, so no cell maps.  And -C if datagen packed the cells with
+# the Chain
+GAME_SCREEN_STORE	= $(shell cat $(GENERATED_DIR)/screen_store 2>/dev/null)
 BANKTOOL_CELL_MAPS	= $(if $(CELL_MAPS_TAB),-m $(CELL_MAP_CELL_SIZE)$(if $(shell grep -sw BUILD_FEATURE_CELL_MAPS_CHAIN $(GENERATED_DIR)/features.h), -C),$(if $(filter CELLMAP,$(GAME_SCREEN_STORE)),-m 0))
 
 # The end of the message of a dataset that does not fit in the buffer
