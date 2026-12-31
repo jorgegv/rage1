@@ -55,7 +55,7 @@ for my $platform ( qw( zx48 zx128 cpc464 cpc6128 ) ) {
 for my $value ( '2', 'YES', '' ) {
     my $r = run_game( 'zx48', "COLOR MODE=FULL RUNTIME_MONO=$value" );
     isnt( $r->{status}, 0, "T-datagen-37-mono-bad ($value): datagen fails" );
-    like( $r->{err}, qr/^COLOR: RUNTIME_MONO must be 0 or 1$/m, "T-datagen-37-mono-bad ($value): the message" );
+    like( $r->{err}, qr/^COLOR: .*, line \d+: (?:RUNTIME_MONO must be 0 or 1, not|'RUNTIME_MONO=' is not ARGUMENT=value)/m, "T-datagen-37-mono-bad ($value): the message" );
 }
 {
     my $r = run_game( 'zx48', 'COLOR MODE=MONO GAMEAREA_ATTR=INK_WHITE RUNTIME_MONO=1' );
