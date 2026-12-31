@@ -10,8 +10,8 @@
 # bank overlap and nothing else is in the bank; bank_bins.cfg lists each
 # dataset and codeset once, in the bank that holds it.  Layouts that cannot
 # fit make banktool die with a message.  The -cpc6128 cases (#542) are the same
-# with -p cpc-banked: the datasets go in banks 5, 6 and 7, and those that do
-# not fit there in bank 4, after the banked code.
+# with -p cpc-banked: banks 5, 6 and 7 are filled first, and bank 4 last,
+# after the banked code.
 
 use strict;
 use warnings;
@@ -96,7 +96,7 @@ $res = layout_ok( '-cpc6128, banks 5 to 7', %cpc, datasets => { 0 => 384, 1 => 1
 is_deeply( [ map { $_->{'bank'} } @{ $res->{'info'} } ], [ 5, 5, 6, 7 ], '-cpc6128, banks 5 to 7: the bank of each one' );
 is( length( $res->{'banks'}{4} ), 10000, '-cpc6128, banks 5 to 7: only the banked code in bank 4' );
 
-# the ones that do not: in bank 4, up to its last byte
+# bank 4 is the last one: the datasets there, up to its last byte
 $res = layout_ok( '-cpc6128, bank 4', %cpc, datasets => { 0 => 14000, 1 => 16000, 2 => 16000, 3 => 6000, 4 => 384 } );
 is_deeply( [ map { "$_->{bank}:$_->{offset}" } @{ $res->{'info'} } ], [ qw( 5:2000 6:0 7:0 4:10000 4:16000 ) ], '-cpc6128, bank 4: the bank and offset of each one' );
 

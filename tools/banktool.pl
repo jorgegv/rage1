@@ -200,7 +200,7 @@ my @dataset_sizes = map { defined( $_ ) ? $_->{'size'} : 0 } @all_datasets;
 my @sorted_banks = sort { $a <=> $b } keys %$bank_layout;
 
 # the order to fill the banks: on cpc-banked the engine-code bank is the last
-# one, for the datasets that do not fit in the others
+# one
 my @dataset_banks = ( $platform eq 'cpc-banked' ) ?
     ( ( grep { $_ != $engine_code_memory_bank } @sorted_banks ), $engine_code_memory_bank ) :
     @sorted_banks;

@@ -497,9 +497,8 @@ enabled).
 
 `tools/banktool.pl -p cpc-banked` lays them out (codeset N at the start of
 bank `codeset_valid_banks[N]`); each populated bank is the disc file
-`GAME.B<n>`. The datasets fill banks 5, 6 and 7, and those that do not fit
-there go in bank 4, after the engine's banked code (#542). Datasets are
-stored ZX0-compressed and decompressed into DSBUF by `dataset_activate()`;
+`GAME.B<n>`. For the datasets, banks 5, 6 and 7 are filled first, and bank
+4 last, after the engine's banked code (#542). Datasets are stored ZX0-compressed and decompressed into DSBUF by `dataset_activate()`;
 codesets are paged in and called in place at `0x4000`.
 
 ### BTile cells shared by the datasets (#516)

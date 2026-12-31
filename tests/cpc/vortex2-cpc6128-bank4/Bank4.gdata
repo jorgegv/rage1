@@ -1,0 +1,7 @@
+// Fills the banks 5, 6 and 7 (codeset 0 is in 5) but for some 200 bytes in each
+// one, so that the datasets go in bank 4 (C-vortex2-cpc6128-bank4)
+PATCH_GAME_CONFIG
+	BINARY_DATA	SYMBOL=fill0 FILE=../LICENSE OFFSET=0 SIZE=16100 CODESET=0
+	BINARY_DATA	SYMBOL=fill1 FILE=../LICENSE OFFSET=0 SIZE=16200 CODESET=1
+	BINARY_DATA	SYMBOL=fill2 FILE=../LICENSE OFFSET=0 SIZE=16200 CODESET=2
+END_GAME_CONFIG
