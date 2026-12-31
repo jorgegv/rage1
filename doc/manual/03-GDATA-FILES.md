@@ -85,11 +85,10 @@ This is so even inside quotes: `TITLE "a // b"` is an error, as datagen reads on
 - **Quotes are only for `TITLE` and `SCREEN_DATA`**, whose text can have blanks:
   `TITLE "THE GARDEN"`. In an argument the quotes would be part of the value: `BTILE="Tree01"` looks
   for a BTile with quotes in its name.
-- **datagen does not know the arguments that do not exist.** In most directives, `COLUMN=4` in place
-  of `COL=4` is not reported as an error: the argument that you wrote is ignored, and the one that
-  is missing counts as 0. There is only a [strange warning](#warnings-that-do-not-stop-the-build) to
-  see. If a thing is at the left or the top of the screen and should not be, look at how you wrote
-  its arguments.
+- **datagen knows the arguments of each directive.** An argument that does not exist, such as
+  `COLUMN=4` in place of `COL=4`, one that is missing, or a value that cannot be right, such as
+  `ROW=300` or `ACTIVE=yes`, stops the build. The [error](#errors-in-one-line) says which arguments
+  or which values you can write.
 
 ### Names
 
@@ -103,17 +102,19 @@ This is so even inside quotes: `TITLE "a // b"` is an error, as datagen reads on
 
 ### Numbers
 
-Write the numbers in decimal: `ROW=16`. Only some values can also be in hexadecimal, as `0x10`:
+The number of an argument is in decimal, `ROW=16`, or in hexadecimal, with `0x` or `$` before it:
+`ROW=0x10` and `ROW=$10` are the same. So are the flags and the amounts in the `CHECK` and `DO` lines
+of the rules, such as `SET_USER_FLAG 0x04`, and a colour attribute written as a number: `ATTR 0x46`.
 
-- the memory addresses: `ADDRESS` of a song, and `LOAD_ADDRESS`, `ORG_ADDRESS` and `RUN_ADDRESS` of
-  a SUB
-- the `SIZE` of `SHARED_BTILE_CELLS`, and `NUM_LIVES` and `MAX_LIVES` of the hero
-- the flags and the amounts in the `CHECK` and `DO` lines of the rules, such as `SET_USER_FLAG 0x04`,
-  except `VAR_ID`, and the `PEN` and `FW` of `CPC_SET_INK`, which must be in decimal
-- a colour attribute written as a number: `ATTR 0x46`
+These are only in decimal:
 
-Anywhere else a hexadecimal number is an error or, worse, counts as 0: `ROW=0x10` puts the thing in
-row 0. The steps of the hero, `HSTEP` and `VSTEP`, can have decimals: `HSTEP 1.5`.
+- a number that is alone after its directive, or in a list: `ROWS 3`, `FRAMES 2`, `DATASET 1`,
+  `CPC_PALETTE 0,3,13,24`, the `FRAMES=0,1` of a sequence, the `RANGE=32-90` of a font
+- the `PEN` and the `FW` of `CPC_SET_INK`, and the number of a `CODESET`
+
+The steps of the hero, `HSTEP` and `VSTEP`, can have decimals: `HSTEP 1.5`.
+
+What is a yes or a no, such as `ACTIVE` or `BOUNCE`, is `1` or `0`.
 
 ### Files
 
@@ -209,7 +210,7 @@ An attribute is written with an ink, a paper and, if you want, `BRIGHT` and `FLA
 - The words are in capitals.
 - Where the attribute is all that the line has (`ATTR`, `DEFAULT_BG_ATTR`) you can put blanks around
   the `|`. Where it is the value of an argument you cannot: `GAMEAREA_ATTR=INK_WHITE|PAPER_BLACK`.
-  If you put them there, only the first word is taken, and there is no error.
+  If you put them there, it is an error.
 - The `COLOR` of an enemy, of the hero or of the bullets is only an ink: `COLOR=INK_RED`. The paper
   is the one of the cells that they pass over.
 
@@ -229,7 +230,7 @@ the same colours, which do not sound so much like a Spectrum: `FG_` (foreground)
 
 It is the same as `INK_CYAN | BRIGHT | PAPER_BLACK`, also on the CPC, and there is nothing to gain
 or lose in using them. **They do not work anywhere else**: with `ATTR FG_RED | BG_BLACK` in a BTile,
-the build stops later, in the C compiler, with `error 20: Undefined identifier 'FG_RED'`.
+datagen stops with an error.
 
 ## Graphics
 
@@ -510,20 +511,30 @@ say the file and the line:
 
 ```
 Syntax error: build/game_data/btiles/Live.gdata, line 2: 'NAME	Árbol' not recognized (BTILE section)
+OBSTACLE: build/game_data/map/Garden.gdata, line 7: ROW must be a number from 0 to 255, not '300'
 PATCH_BTILE: build/game_data/patches/btiles/heart.gdata, line 1: 'Lives' is not the name of an existing BTILE
 ```
 
 "not recognized" means that this line cannot be in this block: the directive is not well written, or
 belongs to another kind of block, or what goes after it is not what it wants.
 
+When an argument is wrong or is missing, the message also says all the ones that the directive needs
+and can have:
+
+```
+OBSTACLE: build/game_data/map/Garden.gdata, line 7: unknown argument COLUMN; missing COL argument. OBSTACLE needs NAME, BTILE, ROW, COL, and can have ACTIVE, CAN_CHANGE_STATE, SEQUENCE, SEQUENCE_DELAY, ANIMATION_DELAY
+```
+
+It gives all that is wrong in that line at the same time.
+
 ### Errors in a block
 
 They come out at the `END_` line, when datagen has the whole block and something is missing in it,
-or left over; those of the hero, when all the files have been read. They stop the build too. They say
-the name of the thing, but not always the file:
+or left over; those of the hero, when all the files have been read. They stop the build too. The line is
+the one where the block begins:
 
 ```
-Btile 'Live' should have 8 PIXELS elements
+BTILE: build/game_data/btiles/Live.gdata, line 1: Btile 'Live' should have 8 PIXELS elements
 ```
 
 ### Errors between blocks
@@ -533,8 +544,8 @@ at the first error: it shows them all, and then how many they are.
 
 ```
 Running consistency checks...
-Screen 'Screen01': undefined btile 'Lives'
-Hero 'Hero': LIVES: undefined BTILE 'Lives'
+DECORATION: build/game_data/map/Screen01.gdata, line 6: Screen 'Screen01': undefined btile 'Live'
+LIVES: build/game_data/heroes/Hero01.gdata, line 11: Hero 'Hero': LIVES: undefined BTILE 'Live'
 *** 2 errors were found in configuration
 ```
 
@@ -544,30 +555,15 @@ in the two places, or the file that defines it is not in its directory.
 Read them from the first one. One mistake can make several errors: a BTile without its `END_BTILE`
 does not exist, so it is also "undefined" in all the screens that use it.
 
-### Warnings that do not stop the build
-
-A line like these, after "Generating game data...", is a mistake in your files, though the build
-goes on:
-
-```
-Use of uninitialized value in sprintf at .../lib/RAGE/Datagen/Screens.pm line 285.
-Argument "0x10" isn't numeric in sprintf at .../lib/RAGE/Datagen/Screens.pm line 285.
-```
-
-The first says that an argument is missing, or not well written (`COLUMN=` and not `COL=`, `ROW = 8`
-and not `ROW=8`), and that it counts as 0. The second, that a number is not a number, or that it is
-in hexadecimal where it cannot be. The file that they name is one of RAGE1, not one of yours, but
-its name helps: `Screens.pm` is about a screen, `Entities.pm` about the hero or the items. Look at
-the last things that you wrote.
-
 ### Errors of the C compiler
 
-datagen copies some words into the C code as you wrote them: colours, the names of flags, events and
-sounds, the names of your functions. If one is not right, the error comes later, from the compiler,
-and talks about a file that you have not written:
+datagen cannot check the words that it copies into the C code and that it does not know: the names of
+your functions, the `BEEPFX_` effects, and a name for one of your flags, where a rule needs its number
+(the rules do not know the constants of your C code). If one is not right, the error comes later, from
+the compiler, and talks about a file that you have not written:
 
 ```
-build/generated/game_data.c:72: error 20: Undefined identifier 'FG_RED'
+build/generated/game_data.c:890: error 20: Undefined identifier 'F_DAD_CALLED'
 ```
 
 Look for that word in your `.gdata` files.
@@ -583,9 +579,9 @@ Look for that word in your `.gdata` files.
 | `duplicate BTILE name 'Tree01'` | Two blocks with the same name; perhaps you copied a file | Change one of the names |
 | `a HERO is already defined, there can be only one` | There are two `BEGIN_HERO`; perhaps an overlay adds a file with another name, and does not replace the first | Give both files the same path |
 | `undefined btile '"Tree01"'` | The value has quotes | Take them out |
-| Something is in row 0 or column 0, and should not be | Its argument is not well written, or is in hexadecimal | See [Arguments](#arguments) and [Numbers](#numbers) |
-| After you cut a line in two, an argument has a wrong value | There is no blank before the `\`, so two arguments are now one | Put a blank there |
-| `MODE=MONO` with a paper that is black, and not the one you wrote | There are blanks in `GAMEAREA_ATTR` | `GAMEAREA_ATTR=INK_WHITE\|PAPER_BLUE` |
+| `unknown argument ...`, `missing ... argument` | An argument is misspelt, is not of this directive, or is not there | Compare it with the ones that the message gives |
+| `'ROW' is not ARGUMENT=value (there can't be blanks around '=' nor inside a value)` | A blank where there cannot be one: `ROW = 8`, or `GAMEAREA_ATTR=INK_WHITE \| PAPER_BLUE` | `ROW=8`, `GAMEAREA_ATTR=INK_WHITE\|PAPER_BLUE` |
+| After you cut a line in two, an argument is missing, or its value has the next one inside | There is no blank before the `\`, so two arguments are now one | Put a blank there |
 | A file that you have added has no effect | It is not in one of the directories that are read | See [Files](#files) |
 | `** Error: game '...' does not declare an overlay for platform 'cpc464'` | There is no `cpc464/game_data/` | Create it, with a patch as in [the example](#files-for-one-machine-only-overlays) |
 

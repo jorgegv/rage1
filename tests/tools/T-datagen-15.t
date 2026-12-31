@@ -50,13 +50,13 @@ for my $c ( @ok ) {
 
 # [ LIVES arguments, error message ]
 my @bad = (
-    [ 'NUM_LIVES=3 MAX_LIVES=0 BTILE=Block',     qr/MAX_LIVES must be a number in 1\.\.255, not '0'/ ],
-    [ 'NUM_LIVES=3 MAX_LIVES=256 BTILE=Block',   qr/MAX_LIVES must be a number in 1\.\.255, not '256'/ ],
-    [ 'NUM_LIVES=3 MAX_LIVES=0x100 BTILE=Block', qr/MAX_LIVES must be a number in 1\.\.255, not '0x100'/ ],
-    [ 'NUM_LIVES=3 MAX_LIVES=many BTILE=Block',  qr/MAX_LIVES must be a number in 1\.\.255, not 'many'/ ],
-    [ 'NUM_LIVES=3 MAX_LIVES= BTILE=Block',      qr/MAX_LIVES must be a number in 1\.\.255, not ''/ ],
+    [ 'NUM_LIVES=3 MAX_LIVES=0 BTILE=Block',     qr/MAX_LIVES must be a number from 1 to 255, not '0'/ ],
+    [ 'NUM_LIVES=3 MAX_LIVES=256 BTILE=Block',   qr/MAX_LIVES must be a number from 1 to 255, not '256'/ ],
+    [ 'NUM_LIVES=3 MAX_LIVES=0x100 BTILE=Block', qr/MAX_LIVES must be a number from 1 to 255, not '0x100'/ ],
+    [ 'NUM_LIVES=3 MAX_LIVES=many BTILE=Block',  qr/MAX_LIVES must be a number from 1 to 255, not 'many'/ ],
+    [ 'NUM_LIVES=3 MAX_LIVES= BTILE=Block',      qr/'MAX_LIVES=' is not ARGUMENT=value/ ],
     [ 'NUM_LIVES=10 MAX_LIVES=9 BTILE=Block',    qr/NUM_LIVES must be a number not above MAX_LIVES \(9\), not '10'/ ],
-    [ 'NUM_LIVES=256 BTILE=Block',               qr/NUM_LIVES must be a number not above MAX_LIVES \(255\), not '256'/ ],
+    [ 'NUM_LIVES=256 BTILE=Block',               qr/NUM_LIVES must be a number from 0 to 255, not '256'/ ],
 );
 for my $c ( @bad ) {
     my ( $lives, $re ) = @$c;

@@ -169,9 +169,9 @@ for my $row ( [ 'NUM_LIVES=5 BTILE=Block', 5, undef ], [ 'NUM_LIVES=5 MAX_LIVES=
 }
 
 fails_with( 'T-datagen-20-hero-lives-max', patched_game( 'heroes', "PATCH_HERO NAME=Hero\n\tLIVES NUM_LIVES=3 MAX_LIVES=0 BTILE=Block\nEND_HERO\n" ),
-    qr/HERO: LIVES MAX_LIVES must be a number in 1\.\.255, not '0'/ );
+    qr{LIVES: build/game_data/patches/heroes/P\.gdata, line 3: MAX_LIVES must be a number from 1 to 255, not '0'} );
 fails_with( 'T-datagen-20-hero-lives-num', patched_game( 'heroes', "PATCH_HERO NAME=Hero\n\tLIVES NUM_LIVES=10 MAX_LIVES=9 BTILE=Block\nEND_HERO\n" ),
-    qr/HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES \(9\), not '10'/ );
+    qr{LIVES: build/game_data/patches/heroes/P\.gdata, line 3: NUM_LIVES must be a number not above MAX_LIVES \(9\), not '10'} );
 fails_with( 'T-datagen-20-hero-undefined', patched_game( 'heroes', "PATCH_HERO NAME=Nope\n\tHSTEP 2\nEND_HERO\n" ),
     qr{PATCH_HERO: build/game_data/patches/heroes/P\.gdata, line 2: 'Nope' is not the name of the loaded HERO \(loaded: 'Hero'\)} );
 
@@ -219,7 +219,7 @@ foreach my $row (
         'T-datagen-20-hero-can-shoot: a patched BULLET without INITIALLY_ENABLED shoots from the start' );
 }
 fails_with( 'T-datagen-20-hero-weapon-item', patched_game( 'heroes', "PATCH_HERO NAME=Hero\n\t$B INITIALLY_ENABLED=0\nEND_HERO\n" ),
-    qr/HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed/ );
+    qr/^BULLET: .*, line 3: INITIALLY_ENABLED=0 needs a WEAPON_ITEM/m );
 
 ######## PATCH_BTILE
 

@@ -211,8 +211,7 @@ Solo si tu propio código crea más sprites, con JSP, hay que saber esto:
 
 El sitio del héroe en ella está en la propia pantalla: ver [Pantallas](07-SCREENS.md).
 
-Sin esta línea, o con `INITIAL` mal escrito, el build no se para: el juego empieza en la primera
-pantalla que ha leído.
+Sin esta línea, el build se para.
 
 ## Las zonas de la pantalla
 
@@ -316,9 +315,8 @@ hay menos: con `TOP=1 LEFT=4` en modo 1, filas 0 a 23 y columnas 0 a 35. Si no l
 cabe en el ZX cabe en el CPC, salvo en modo 0, que solo tiene 20 columnas. Ver
 [El Amstrad CPC](17-CPC.md).
 
-Si una zona no cabe, el build se para. Pero **nadie comprueba que las zonas estén separadas**, ni que
-`TOP` esté por encima de `BOTTOM`: dos zonas en las mismas celdas se borran la una a la otra durante
-el juego.
+Si una zona no cabe, el build se para. Pero **nadie comprueba que las zonas estén separadas**:
+dos zonas en las mismas celdas se borran la una a la otra durante el juego.
 
 ## El color de las celdas vacías: `DEFAULT_BG_ATTR`
 
@@ -525,17 +523,18 @@ se ha leído, y deja los demás: así da el overlay de una máquina los suyos.
 | `game '...' does not declare an overlay for platform 'cpc464'` | `make build PLATFORM=cpc464`, y el juego no tiene `cpc464/game_data/` | crea el directorio. Puede estar vacío, pero un `cpc464/game_src/` por sí solo no basta |
 | `the CPC sprite engine is JSP, not SP1` | un build para CPC de un juego con `GFX_BACKEND SP1` | `GFX_BACKEND JSP` en el `PATCH_GAME_CONFIG` del overlay del CPC |
 | `SPRITE_ENGINE JSP: the game needs 260 sprites ...` | más de 255 sprites, entre los enemigos de una pantalla, el héroe y las balas | menos enemigos en esa pantalla, o un `MAX_BULLETS` más pequeño |
-| `Game Config: SCREEN: undefined INITIAL screen 'Nowhere'` | ninguna pantalla tiene ese `NAME` | escríbelo como en su `BEGIN_SCREEN`, con las mismas mayúsculas |
-| el juego empieza en otra pantalla, sin ningún error | no hay línea `SCREEN`, o hay algo como `INITAL=`: un argumento que no existe no es un error | revisa cómo está escrito el argumento |
-| `BOTTOM=24 does not fit on the ZX screen, BOTTOM must be 0..23` | las filas y las columnas empiezan en 0 | la última fila es la 23, y la última columna la 31 |
-| `BOTTOM=(not given) does not fit ...` | falta un argumento en la zona, o está mal escrito | escribe los cuatro |
+| `SCREEN: ... undefined INITIAL screen 'Nowhere'` | ninguna pantalla tiene ese `NAME` | escríbelo como en su `BEGIN_SCREEN`, con las mismas mayúsculas |
+| `Game Config: GAME_CONFIG has no SCREEN INITIAL=<screen>...`, `... no GAME_AREA...`, `... no DEFAULT_BG_ATTR...` | falta una línea que necesitan todos los juegos | añádela |
+| `GAME_AREA: ... BOTTOM=24 does not fit on the ZX screen, BOTTOM must be 0..23` | las filas y las columnas empiezan en 0 | la última fila es la 23, y la última columna la 31 |
+| `GAME_AREA: ... TOP=21 is greater than BOTTOM=20` | la zona está al revés | cámbialos de sitio |
+| `GAME_AREA: ... missing BOTTOM argument` | falta un argumento en la zona, o está mal escrito | escribe los cuatro |
 | `Screen '...': there must be exactly 21 SCREEN_DATA lines` | la pantalla y `GAME_AREA` no tienen el mismo tamaño | cambia una de las dos. Ver [Pantallas](07-SCREENS.md) |
 | `using INVENTORY feature, but no INVENTORY_AREA defined` | una pantalla tiene un `ITEM` | añade la zona |
 | `using SCREEN_TITLES feature, but no TITLE_AREA defined` | una pantalla tiene un `TITLE` | añade la zona |
-| errores del compilador de C que nombran `DEFAULT_BG_ATTR` | falta la línea, o un color no existe (`FG_ORANGE`): las palabras no se comprueban antes | escríbela con las palabras de la tabla |
+| `DEFAULT_BG_ATTR: ... the value must be a number, or names joined by '\|': ...` | un color no existe (`FG_ORANGE`) | escríbela con las palabras de la tabla |
 | `CUSTOM_CHARSET: ... invalid RANGE '20-90', it must be MIN-MAX with 32 <= MIN <= MAX <= 255` | el rango empieza antes del 32, o está al revés | corrígelo |
 | `CUSTOM_CHARSET: error reading 1352 bytes from ...` | el rango va más allá del final del fichero | un rango más corto, o un fichero más largo |
-| `LOADING_SCREEN: ... exactly one of PNG or SCR options (but not both) must be specified` | están los dos, o ninguno | deja uno |
+| `LOADING_SCREEN: ... exactly one of PNG or SCR must be given` | están los dos, o ninguno | deja uno |
 | `PNG image must be exactly 256x192 pixels` | la pantalla de carga tiene otro tamaño | cambia el tamaño de la imagen |
 | `LOADING_SCREEN must be exactly 6912 bytes long` | el fichero `SCR` no es una pantalla de ZX entera | guárdalo otra vez, o usa un `PNG` |
 | `a CPC loading screen must be 320x200 pixels (mode 1)` | el tamaño no es el de su `CPC_MODE` | cambia la imagen, o indica `CPC_MODE=` |

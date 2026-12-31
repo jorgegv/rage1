@@ -22,7 +22,7 @@ use warnings;
 use utf8;
 
 use Exporter 'import';
-our @EXPORT_OK = qw( optional_hex_decode pixels_to_byte integer_in_range );
+our @EXPORT_OK = qw( optional_hex_decode pixels_to_byte integer_in_range check_sequence_frames );
 
 # decode "0xNN" / "$NN" hex literals to a number; pass any other value through
 # unchanged.
@@ -44,6 +44,14 @@ sub pixels_to_byte {
     return -1 if ( length( $pixels ) != 16 );
     # yes 'oct' function in perl converts _binary_ strings to number
     return oct( '0b' . join( '', map { ( $_ eq '..' ? '0' : '1' ) } unpack("(A2)*", $pixels ) ) );
+}
+
+# the frames of a SEQUENCE must exist in its BTILE or SPRITE, which has $frames
+sub check_sequence_frames {
+    my ( $seq, $frames ) = @_;
+    foreach my $f ( grep { $_ >= $frames } @{ $seq->{'frame_list'} } ) {
+        die "SEQUENCE: $seq->{'where'}: '$seq->{'name'}': there is no frame $f: with FRAMES $frames they are 0.." . ( $frames - 1 ) . "\n";
+    }
 }
 
 sub integer_in_range {

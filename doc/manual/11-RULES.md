@@ -95,8 +95,8 @@ This is what happens in each turn of the game loop:
 ## Checks
 
 A flag, a number or a name goes after the name of the check, on the same line. Numbers can be
-decimal (`16`) or hexadecimal (`0x10`), except `VAR_ID`, and the `PEN` and `FW` of `CPC_SET_INK`,
-which must be in decimal.
+decimal (`16`) or hexadecimal (`0x10`), except the `PEN` and `FW` of `CPC_SET_INK`, which must be in
+decimal.
 
 ### The hero
 
@@ -459,9 +459,9 @@ END_RULE
   the build stops with an error. The numbers `0x40` and `0x80` are the exception: RAGE1 does not use
   them, so they are free for an event that a function of yours sets with `SET_GAME_EVENT( 0x40 )` in
   an earlier rule of the same turn.
-* In an `__EVENTS__` rule do not use the checks and actions that need the name of a hotzone, a BTile
-  or an enemy (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...). Those names belong to one screen, and an
-  event can happen in any of them: the wrong thing would change. To do it, set a flag with the
+* An `__EVENTS__` rule can't have the checks and actions that need the name of a hotzone, a BTile
+  or an enemy (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...): the build stops. Those names belong to one
+  screen, and an event can happen in any of them. To do it, set a flag with the
   event, and look at the flag in a `GAME_LOOP` rule of the screen.
 * A `WARP_TO_SCREEN` of an `__EVENTS__` rule is done in the next turn.
 
@@ -754,9 +754,14 @@ has. See [The GDATA files](03-GDATA-FILES.md).
 | `At least one DO clause must be specified` | The rule does nothing | Add a `DO` |
 | `RULE: <file>, line N: unknown CHECK name 'X'` (or `unknown DO name`) | The name is not one of this chapter | Check it. A `DO` name after `CHECK`, or the other way round, gives this too |
 | `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | The rules of a screen don't see the events | Write `SCREEN __EVENTS__`. If it is for that screen only, set a user flag there, and look at it in the rule of the screen |
-| `Rule for screen 'S': HERO_OVER_HOTZONE: undefined hotzone 'X'` (the same for a btile or an enemy) | The screen of the rule has nothing with that `NAME` | Use the `NAME` of its line in that screen |
-| `Rule for screen 'S': WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | The screen does not exist | Check the name |
-| `CALL_CUSTOM_FUNCTION: NAME parameter is mandatory` | `NAME=` is missing | Add it |
+| `RULE: <file>, line N: CHECK HERO_OVER_HOTZONE: undefined hotzone 'X'` (the same for a BTile or an enemy) | The screen of the rule has nothing with that `NAME` | Use the `NAME` of its line in that screen |
+| `RULE: <file>, line N: DO ENABLE_BTILE: screen 'S' has 2 btiles with the name 'X', ...` | The rule would not know which one | Give them different names |
+| `RULE: <file>, line N: DO ENABLE_BTILE can't be in a rule of the events, ...` | A BTile, a hotzone or an enemy is of one screen | See [Events](#events) |
+| `RULE: <file>, line N: ... unknown event 'X': use ... or a number` (the same for a flag of the game, an item, a sound or a song) | The game doesn't have that name | Use one of those that the message gives |
+| `RULE: <file>, line N: DO WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | The screen does not exist | Check the name |
+| `RULE: <file>, line N: DO WARP_TO_SCREEN: DEST_HERO_X=300 is out of the screen, ...` (or `puts the hero out of the GAME_AREA`) | The hero would appear where he can't be | Correct the position |
+| `RULE: <file>, line N: DO CALL_CUSTOM_FUNCTION: missing NAME argument...` | An argument is missing, or is misspelt | Compare it with the ones that the message gives |
+| `RULE: <file>, line N: CHECK LIVES_EQUAL: LIVES_EQUAL needs a value` (or `takes no value, and it has 'X'`) | The number or the name after it is missing, or there should be none | Write it, or take it out |
 | `RULE: <file>, line N: BEGIN_RULE without END_RULE` | The rule is not closed | Add `END_RULE` |
 | `... CPC_SET_INK: PEN=7, but CPC_MODE 1 has pens 0..3 (and BORDER)` | The video mode does not have that pen | Use one that it has |
 | `ENABLE_...` or `DISABLE_...` does nothing | The BTile or hotzone has no `CAN_CHANGE_STATE=1` | Add `ACTIVE` and `CAN_CHANGE_STATE=1` to its line |

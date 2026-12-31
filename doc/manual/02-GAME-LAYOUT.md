@@ -267,8 +267,7 @@ game_src/menu.c                         the menu
 
 **`game_config/Game.gdata`**: a ZX Spectrum 48K game that starts in `Screen01`, with cyan ink on
 black paper where nothing else is drawn. The `*_AREA` lines divide the screen, in rows and columns.
-The file also has one `SOUND` line for each effect. (`FILE=menu.c` is only a note for you: the build
-compiles all the files of `game_src/`.)
+The file also has one `SOUND` line for each effect.
 
 ```
 BEGIN_GAME_CONFIG
@@ -278,7 +277,7 @@ BEGIN_GAME_CONFIG
 	DEFAULT_BG_ATTR	INK_CYAN | PAPER_BLACK
 	SOUND		ENEMY_KILLED=BEEPFX_HIT_3
 	...
-	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen FILE=menu.c
+	GAME_FUNCTION	TYPE=MENU NAME=my_menu_screen
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
 	LIVES_AREA	TOP=23 LEFT=1 BOTTOM=23 RIGHT=10
 	...

@@ -360,9 +360,10 @@ Las teclas son `up`, `down`, `left`, `right` y `fire`. En el ZX, `input_capture_
 |---|---|---|
 | `Hero has no HSTEP` (u otra directiva) | falta una que es obligatoria | añádela: ver la tabla [del principio](#en-pocas-palabras) |
 | `Hero 'Marcos': SEQUENCE_UP: undefined sequence 'WalkUpp' for sprite 'Marcos'` | el sprite no tiene ninguna secuencia con ese nombre | comprueba el nombre, en el fichero `.gdata` del sprite |
-| `HERO: ... COLOR must be one of INK_BLACK, ... , not 'WHITE'` | el color no es una de las ocho constantes | escribe `INK_WHITE` |
-| `HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES (3), not '5'` | más vidas al principio de las permitidas | cambia uno de los dos |
-| `HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed` | un arma que no se podría encontrar nunca | añade `WEAPON_ITEM`, o quita `INITIALLY_ENABLED` |
+| `COLOR: ... the value must be one of INK_BLACK, ... , not 'WHITE'` | el color no es una de las ocho constantes | escribe `INK_WHITE` |
+| `LIVES: ... NUM_LIVES must be a number not above MAX_LIVES (3), not '5'` | más vidas al principio de las permitidas | cambia uno de los dos |
+| `STEADY_FRAMES: ... LEFT=28: sprite 'Marcos' has only the frames 0..27` | el sprite no tiene ese frame | cuéntalos desde 0 |
+| `BULLET: ... INITIALLY_ENABLED=0 needs a WEAPON_ITEM, the item that enables the weapon` | un arma que no se podría encontrar nunca | añade `WEAPON_ITEM`, o quita `INITIALLY_ENABLED` |
 | `Hero 'Marcos': BULLET: undefined WEAPON_ITEM 'Gun'` | ningún `ITEM` tiene ese nombre | pon un `ITEM NAME=Gun` en una pantalla |
 | No se ve al héroe en algunos sitios | no tiene `COLOR`, y esas celdas tienen la tinta y el papel iguales | añade `COLOR` |
 | Pierde toda la salud de golpe | falta `IMMUNITY_PERIOD` | ponle, por ejemplo, 50 (un segundo) |

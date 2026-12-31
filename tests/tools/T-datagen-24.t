@@ -290,9 +290,9 @@ sub placed_game {
     run_bad( "$name (3 colours)", game( 1, 'CPC_PALETTE 0,1,2' ), $msg );
     run_bad( "$name (colour 27)", game( 1, 'CPC_PALETTE 0,1,2,27' ), $msg );
     my $map = qr{CPC_COLOR_MAP: build/game_data/game_config/Game\.gdata, line \d+};
-    run_bad( "$name (map key)", game( 1, 'CPC_COLOR_MAP RED=6 PURPLE=7' ), qr{$map: PURPLE is not a ZX colour} );
-    run_bad( "$name (map $_)", game( 1, "CPC_COLOR_MAP $_" ), qr{$map: $_: it must be RED=<n>, with <n> a CPC firmware colour 0\.\.26} )
-        foreach 'RED=27', 'RED=x', 'RED=', 'RED';
+    run_bad( "$name (map key)", game( 1, 'CPC_COLOR_MAP RED=6 PURPLE=7' ), qr{$map: unknown argument PURPLE} );
+    run_bad( "$name (map RED=$_)", game( 1, "CPC_COLOR_MAP RED=$_" ), qr{$map: RED must be a number from 0 to 26, not '$_'$}m ) foreach '27', 'x';
+    run_bad( "$name (map $_)", game( 1, "CPC_COLOR_MAP $_" ), qr{$map: '$_' is not ARGUMENT=value} ) foreach 'RED=', 'RED';
     run_bad( "$name (map block)", game( 1, 'BEGIN_CPC_COLOR_MAP', 'RED FW=6', 'END_CPC_COLOR_MAP' ),
         qr{Syntax error: build/game_data/game_config/Game\.gdata, line \d+: 'BEGIN_CPC_COLOR_MAP' not recognized} );
 }

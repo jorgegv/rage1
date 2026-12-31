@@ -278,9 +278,11 @@ Una pantalla del mapa puede ser tan grande como la pantalla de la máquina:
 
 - Con `CPC_SCREEN_POSITION`, el CPC tiene menos: resta `LEFT` de las columnas y `TOP` de las filas
   (ver [El Amstrad CPC](17-CPC.md#cpc_screen_position-dónde-está-el-juego-en-la-pantalla)).
-- MAPGEN no sabe cuál es la máquina, así que siempre acepta hasta 80x25. El build comprueba que
-  `GAME_AREA` cabe en la pantalla de la máquina, pero **nada comprueba que las pantallas del mapa
-  quepan en `GAME_AREA`**. Si son más grandes, el juego compila, y sale mal.
+- MAPGEN no sabe cuál es la máquina, así que siempre acepta hasta 80x25. Es el build el que comprueba
+  los tamaños. `GAME_AREA` tiene que caber en la pantalla de la máquina. Si las pantallas del mapa son
+  más grandes que esa pantalla, el build se para. Si solo son más grandes que `GAME_AREA`, sigue, con
+  un aviso para cada cosa que no tiene nada dentro de ella: **mira los avisos**, porque esas cosas no
+  se verán. Lo que solo se sale en parte se recorta, y no hay ningún aviso.
 - **Un juego para el ZX y el CPC** puede tener un solo mapa para los dos, con pantallas que quepan en
   el más pequeño: hasta 32x24, o hasta 20 columnas si el juego de CPC está en modo 0.
 - O puede tener un mapa para cada máquina. Ejecuta MAPGEN otra vez con el mapa del CPC, sus tamaños y
@@ -527,7 +529,8 @@ Cuando compilas el juego:
 | Una pantalla a la que cambiaste el nombre sigue en el juego | MAPGEN no borra los ficheros antiguos | Bórralos |
 | Los cambios que hiciste en una pantalla han desaparecido | Los escribiste en un fichero generado | Usa un `PATCH_SCREEN` |
 | El héroe aparece dentro de una pared cuando cambia de pantalla | Hay una pared justo detrás de la puerta, donde aparece él | Deja libre el tamaño del héroe al lado de cada hotzone |
-| Falta la parte derecha o la de abajo de cada pantalla, y sus puertas no están en su sitio. En el ZX el compilador ha avisado con `overflow in implicit constant conversion` | Las pantallas del mapa son más grandes que `GAME_AREA` | Hazlas del mismo tamaño: ver [El tamaño de las pantallas](#el-tamaño-de-las-pantallas) |
+| `OBSTACLE: ... COL=32 is out of the screen, COL must be 0..31`, o `HOTZONE: ... is out of the screen`, en los ficheros que ha escrito MAPGEN | Las pantallas del mapa son más grandes que la pantalla de la máquina | Hazlas del mismo tamaño que `GAME_AREA`: ver [El tamaño de las pantallas](#el-tamaño-de-las-pantallas) |
+| `Warning: OBSTACLE: ... nothing of it is in the GAME_AREA`, en los ficheros que ha escrito MAPGEN | Las pantallas del mapa son más grandes que `GAME_AREA`: lo demás no se verá | Hazlas del mismo tamaño: ver [El tamaño de las pantallas](#el-tamaño-de-las-pantallas) |
 | Todo está a unas celdas de su sitio | `--game-area-top` o `--game-area-left` no es el de `GAME_AREA` | Corrígelo, y vuelve a ejecutar MAPGEN |
 | Un tileset ha cambiado y el mapa no | Un fichero antiguo de `--use-tileset-cache` | Bórralo |
 

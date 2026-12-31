@@ -110,7 +110,7 @@ sub flow_game {
     my $tmp = make_game();
     edit_file( $tmp, 'game_config/Game.gdata', qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t128" );
     add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2',
-        map { write_file( $tmp, "music/$_.asm", "; song stub\n" ); "TRACKER_SONG NAME=$_ FILE=game_data/music/$_.asm" } qw( first second third ) );
+        map { write_file( $tmp, "music/$_.asm", "_tracker_song_$_:\n" ); "TRACKER_SONG NAME=$_ FILE=game_data/music/$_.asm" } qw( first second third ) );
     my $enemy = 'SPRITE=Hero COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=8 INITX=8 INITY=8 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
     add_lines( $tmp, 'map/Main.gdata', 'END_SCREEN',
         'OBSTACLE NAME=Gate BTILE=Block ROW=8 COL=8 CAN_CHANGE_STATE=1 ACTIVE=1',
@@ -316,7 +316,7 @@ for my $case (
     my $rule = sub { return join( '', "BEGIN_RULE\n\tSCREEN\tMain\n\tWHEN\tENTER_SCREEN\n", ( map { "\tDO\tTRACKER_SELECT_SONG $_\n" } @_ ), "END_RULE\n" ) };
     my $song = sub { return "TRACKER_SONG NAME=$_[0] FILE=game_data/music/$_[0].asm" };
     my $tmp = make_game();
-    write_file( $tmp, "music/$_.asm", "; song stub\n" ) for qw( first second third );
+    write_file( $tmp, "music/$_.asm", "_tracker_song_$_:\n" ) for qw( first second third );
     add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2 IN_GAME_SONG=first', $song->( 'first' ) );
     write_file( $tmp, 'patches/game_config/Songs.gdata', join( "\n\t", 'PATCH_GAME_CONFIG', $song->( 'second' ), $song->( 'third' ) ) . "\nEND_GAME_CONFIG\n" );
     write_file( $tmp, 'flow/Songs.gdata', $rule->( 'second', 'first' ) );
@@ -329,7 +329,7 @@ for my $case (
 
     # all the songs in the patch, and no IN_GAME_SONG (#538)
     $tmp = make_game();
-    write_file( $tmp, 'music/only.asm', "; song stub\n" );
+    write_file( $tmp, 'music/only.asm', "_tracker_song_only:\n" );
     add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2' );
     write_file( $tmp, 'patches/game_config/Songs.gdata', "PATCH_GAME_CONFIG\n\t" . $song->( 'only' ) . "\nEND_GAME_CONFIG\n" );
     write_file( $tmp, 'flow/Songs.gdata', $rule->( 'only' ) );
@@ -341,7 +341,7 @@ for my $case (
     write_file( $tmp, 'flow/Songs.gdata', $rule->( 'first' ) );
     $r = run_datagen( $tmp );
     isnt( $r->{status}, 0, 'TRACKER_SELECT_SONG without a TRACKER: datagen fails' );
-    like( $r->{err}, qr/^RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG$/m, 'TRACKER_SELECT_SONG without a TRACKER: the message' );
+    like( $r->{err}, qr/^RULE: .*, line 4: DO TRACKER_SELECT_SONG: it needs a TRACKER in the GAME_CONFIG$/m, 'TRACKER_SELECT_SONG without a TRACKER: the message' );
 }
 
 done_testing();

@@ -10,7 +10,7 @@ con ejemplos.
 
 Cómo leer las tablas:
 
-- Un argumento en **negrita** es obligatorio. Los demás se pueden omitir.
+- Un argumento en **negrita** es obligatorio. Los demás se pueden omitir. Cualquier otro es un error.
 - "=n" después de un argumento es su valor por defecto: el que toma cuando no lo pones.
 - "(solo CPC)": un build de ZX acepta la línea y no la tiene en cuenta, salvo que la tabla diga otra
   cosa.
@@ -64,7 +64,6 @@ Ver [La configuración del juego](04-GAME-CONFIG.md).
 | `CUSTOM_CHARSET` | **`FILE`** `RANGE`=32-127 | Una fuente propia, y los caracteres que tiene |
 | `ENEMY_FRAME_ON_MOVE` | `0` o `1`, =0 | `1` dibuja el nuevo frame de un enemigo junto con su siguiente movimiento, que es más rápido. Ver [Enemigos](09-ENEMIES.md) |
 | `BIN_TARGET` | lista, separada por comas | Los ficheros que se generan: `tap`, `nex` (zx48), `tap`, `p3dsk`, `vtdsk`, `nex` (zx128), `cdt`, `dsk` (CPC). Por defecto `tap` en el ZX, `cdt` en cpc464 y `dsk` en cpc6128. Ver [Compilar](18-BUILDING.md) |
-| `HERO` | cualquiera | Se acepta y no se usa. El héroe se define en su propio bloque, `BEGIN_HERO` |
 
 ### Color
 
@@ -82,8 +81,8 @@ Ver [Tu propio código](12-GAME-FUNCTIONS.md); para `CRUMB_TYPE`, [Objetos y cru
 
 | Directiva | Argumentos | Qué hace |
 |---|---|---|
-| `GAME_FUNCTION` | **`TYPE`** **`NAME`** `FILE` `CODESET`=home | Una función C tuya a la que llama el motor. `FILE` se acepta y no se usa |
-| `CRUMB_TYPE` | **`NAME`** **`BTILE`** `REQUIRED_ITEMS` `ACTION_FUNCTION` `FILE` `CODESET`=home | Un tipo de crumb: su gráfico, los objetos que hacen falta para cogerlo, y la función a la que se llama cuando se coge |
+| `GAME_FUNCTION` | **`TYPE`** **`NAME`** `CODESET`=home | Una función C tuya a la que llama el motor. |
+| `CRUMB_TYPE` | **`NAME`** **`BTILE`** `REQUIRED_ITEMS` `ACTION_FUNCTION` `CODESET`=home | Un tipo de crumb: su gráfico, los objetos que hacen falta para cogerlo, y la función a la que se llama cuando se coge |
 | `CUSTOM_STATE_DATA` | **`SIZE`** | Guarda `SIZE` bytes para ti en `game_state.custom_data` |
 | `BINARY_DATA` | **`FILE`** **`SYMBOL`** `OFFSET`=0 `SIZE` `CODESET`=home `COMPRESS`=0 | Mete un fichero, o una parte de él, en el programa, como el array de C `SYMBOL` |
 | `SINGLE_USE_BLOB` | **`NAME`** **`LOAD_ADDRESS`** `ORG_ADDRESS` `RUN_ADDRESS` `COMPRESS`=0 | Un programa que se ejecuta una vez, cuando ha terminado de cargar el juego |
@@ -166,7 +165,6 @@ Ver [Sprites](06-SPRITES.md).
 | `FRAMES` | **número** | Cuántos frames tiene |
 | `PIXELS` | `##` y `..` | Una línea de píxeles |
 | `MASK` | `##` y `..` | Una línea de la máscara: `##` deja ver el fondo, `..` lo tapa |
-| `ATTR` | atributo | Se acepta y no se usa: el color de un sprite es el `COLOR` del héroe, de la bala o del enemigo |
 | `PNG_DATA` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`FGCOLOR`** `HMIRROR`=0 `VMIRROR`=0 | Toma los píxeles de una imagen PNG: los que son del color `FGCOLOR` |
 | `PNG_MASK` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`MASKCOLOR`** `HMIRROR`=0 `VMIRROR`=0 | Toma la máscara de una imagen PNG: los píxeles del color `MASKCOLOR` |
 | `CPC_PNG_DATA` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`MASKCOLOR`** | (solo CPC) Toma el gráfico del CPC y su máscara de una imagen PNG, en varios colores |

@@ -53,7 +53,7 @@ sub validate_screen {
 
     # check for reserved names
     if ( uc( $screen->{'name'} ) eq '__EVENTS__' ) {
-        die "SCREEN: The screen name __EVENTS__ is reserved for internal purposes and cannot be used\n";
+        die "The screen name __EVENTS__ is reserved for internal purposes and cannot be used\n";
     }
 
     # if no dataset is specified, store the screen in home dataset
@@ -79,19 +79,13 @@ sub validate_screen {
         if ( not defined( $s->{'initial_sequence'} ) ) {
             $s->{'initial_sequence'} = 'Main';
         }
-        # check that it has an associated sprite
-        defined( $s->{'sprite'} ) or
-            die "SCREEN $screen->{name}: ENEMY $s->{name} has no associated sprite\n";
-        # the engine always gives the sprite a color
-        length( $s->{'color'} // '' ) or
-            die "SCREEN $screen->{name}: ENEMY $s->{name} has no COLOR: it is mandatory, and must be an INK_* constant\n";
         # an undefined sprite is reported by check_screen_sprites_are_valid
         next if not defined( $ctx->{sprite_name_to_index}{ $s->{'sprite'} } );
         # check that defined sequences exist for the given sprite
         foreach my $seq_param ( qw( sequence_a sequence_b initial_sequence ) ) {
             if ( defined( $s->{ $seq_param } ) and
                 not defined( $ctx->{all_sprites}[ $ctx->{sprite_name_to_index}{ $s->{'sprite'} } ]{'sequence_name_to_index'}{ $s->{ $seq_param } } ) ) {
-                    die "SCREEN $screen->{name}: ENEMY $s->{name}: sequence specified with ".uc($seq_param)." is not defined\n";
+                    die "ENEMY: $s->{'where'}: ENEMY $s->{name}: sequence specified with ".uc($seq_param)." is not defined: sprite '$s->{'sprite'}' has no sequence '$s->{ $seq_param }'\n";
             }
         }
     }
@@ -104,7 +98,7 @@ sub compile_screen {
     compile_screen_data( $ctx, $screen );
 
     ( scalar( @{$screen->{'btiles'}} ) > 0 ) or
-        die "SCREEN: Screen '$screen->{name}' has no Btiles\n";
+        die "Screen '$screen->{name}' has no Btiles\n";
 
     compile_screen_harmful_btiles( $ctx, $screen );
     compile_screen_animated_btiles( $ctx, $screen );
@@ -141,7 +135,7 @@ sub compile_screen_animated_btiles {
                 add_build_feature( $ctx, 'ANIMATED_BTILES' );
                 $btile->{'is_animated'} = 1;
             } else {
-                die "SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY\n";
+                die "$btile->{'type'}: $btile->{'where'}: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY\n";
             }
         } else {
             $btile->{'is_animated'} = 0;
@@ -168,6 +162,9 @@ sub compile_screen_data {
 
     # if no SCREEN_DATA lines exist, nothing to compile, return
     return if not defined( $screen->{'screen_data'} );
+
+    defined( $ctx->{game_config}->{'game_area'} ) or
+        die "Screen '$screen->{name}': SCREEN_DATA needs the GAME_AREA of the GAME_CONFIG, which gives its lines and columns\n";
 
     # check that there are the right number of rows and columns according to GAME_AREA
     my $game_area_width = $ctx->{game_config}->{'game_area'}{'right'} - $ctx->{game_config}->{'game_area'}{'left'} + 1;
@@ -228,6 +225,7 @@ sub compile_screen_data {
                         ),
                     btile => $screen_digraphs->{ $data_dg }{'btile'},
                     type => $screen_digraphs->{ $data_dg }{'type'},
+                    where => $screen_digraphs->{ $data_dg }{'where'},
                     row => $game_area_top + $r,
                     col => $game_area_left + $c,
                     active => 1,

@@ -397,14 +397,14 @@ sub error_is {
     error_is( '-big', qr/Screen 'Main': the grid of its cell map has 257 different cells, and the most is 256/, %o,
         screens => [ [ @full, 'OBSTACLE NAME=D BTILE=Dot ROW=15 COL=1' ] ] );
 }
-error_is( '-events', qr/SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE/,
+error_is( '-events', qr/^RULE: .*: DO DISABLE_BTILE can't be in a rule of the events/m,
     rules => rule( '__EVENTS__', 'CHECK USER_FLAG_IS_SET 1', 'DO DISABLE_BTILE Door' ) );
 {
     my $t = game( store => [ 'CELLMAP' ], config => 'PLATFORM	zx128' );
-    edit_file( $t, 'btiles/Wall.gdata', 'INK_WHITE \| PAPER_BLACK', 'INK_WHITE | MY_PAPER' );
+    edit_file( $t, 'btiles/Wall.gdata', 'INK_WHITE \| PAPER_BLACK', 'INK_WHITE + PAPER_BLACK' );
     my $r = run_datagen( $t, platform => 'zx128' );
     isnt( $r->{status}, 0, '-attr: datagen fails' );
-    like( $r->{err}, qr/^SCREEN_STORE CELLMAP: Btile 'Wall': cannot read the attribute 'INK_WHITE \| MY_PAPER' \('MY_PAPER'\)$/m, '-attr: the message' );
+    like( $r->{err}, qr/^SCREEN_STORE CELLMAP: Btile 'Wall': cannot read the attribute 'INK_WHITE \+ PAPER_BLACK' \('INK_WHITE\+PAPER_BLACK'\)$/m, '-attr: the message' );
 }
 error_is( '-bad', qr{^SCREEN_STORE: .*Game\.gdata, line \d+: SCREEN_STORE must be BTILE or CELLMAP$}m, store => [ 'CELLS' ] );
 

@@ -38,9 +38,8 @@ order, and are these:
 | `SEQUENCE_A`, `SEQUENCE_B` | no | the animations for each direction. `Main` by default |
 | `CHANGE_SEQUENCE_HORIZ`, `CHANGE_SEQUENCE_VERT` | no | 1: change between A and B when it turns. 0 by default |
 
-**Check the names of the arguments.** The build doesn't stop if one is misspelt or missing (except
-`COLOR`). A missing number is taken as 0, with a warning like `Use of uninitialized value`, and an
-unknown argument is ignored without a word.
+The build stops if one of the needed arguments is missing, if a name is misspelt, or if a value
+cannot be right. The message gives the arguments that there are.
 
 ## The box
 
@@ -252,11 +251,14 @@ What happens then is in [The hero](08-HERO.md).
 
 | You see | Why | What to do |
 |---|---|---|
-| `SCREEN Hallway: ENEMY HallGhost has no COLOR: it is mandatory, and must be an INK_* constant` | `COLOR` is missing | add it |
+| `ENEMY: ... missing COLOR argument`, or another one | a needed argument is missing | add it |
 | `Screen 'Garden': undefined sprite 'Wasp' for enemy 'Bee1'` | no sprite has that name | check it: upper and lower case are different |
-| `SCREEN Garden: ENEMY Bee1: sequence specified with SEQUENCE_A is not defined` | the sprite doesn't have that sequence | define it in the sprite, or correct the name |
-| `Use of uninitialized value` in the messages of the build | a needed argument is missing or misspelt | compare the line with [the table](#in-short) |
-| An error of the C compiler in the data of the game | `MOVEMENT` is missing or isn't `LINEAR`, or the name of the colour is wrong | correct it |
+| `ENEMY: ... ENEMY Bee1: sequence specified with SEQUENCE_A is not defined: sprite 'Bee' has no sequence 'Fly'` | the sprite doesn't have that sequence | define it in the sprite, or correct the name |
+| `ENEMY: ... unknown argument SPEEDDELAY` | the name is misspelt | compare it with [the table](#in-short) |
+| `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be a number, or names ...; it is 'WHITE'` | there is only that kind of movement; the name of the colour begins with `INK_` | correct it |
+| `ENEMY: ... XMIN=200 is greater than XMAX=184` | the limits of the box are the other way round | exchange them |
+| `ENEMY: ... its box is out of the screen: ...`, or `XMAX=300 is too big, XMAX must be 0..255` | the box isn't on the screen; or, on the ZX, a number is larger than 255 | correct it: see [The box](#the-box) |
+| `Warning: ENEMY: ... nothing of it is in the GAME_AREA, ...` | the box isn't in the game area, so the enemy will never be seen. It doesn't stop the build | if you didn't want it so, correct the box |
 | The enemy goes into the right or the bottom wall | the box is for its top left corner | take the size of the sprite from `XMAX`, `YMAX`: see [The box](#the-box) |
 | It goes over the walls | `BOUNCE` is 0 | write `BOUNCE=1`, or make the box smaller |
 | It moves in jumps, or very slowly | `SPEED_DELAY` is large, or is 0 | use 1 or 2 |

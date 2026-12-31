@@ -88,11 +88,10 @@ Es así incluso dentro de comillas: `TITLE "a // b"` es un error, porque datagen
 - **Las comillas son solo para `TITLE` y `SCREEN_DATA`**, cuyo texto puede tener espacios:
   `TITLE "THE GARDEN"`. En un argumento, las comillas serían parte del valor: `BTILE="Tree01"` busca
   un BTile con comillas en el nombre.
-- **datagen no reconoce los argumentos que no existen.** En la mayoría de las directivas, `COLUMN=4`
-  en lugar de `COL=4` no se señala como error: el argumento que has escrito se ignora, y el que falta
-  cuenta como 0. Lo único que se ve es un [aviso extraño](#avisos-que-no-paran-el-build). Si una cosa
-  está a la izquierda o arriba del todo en la pantalla y no debería, mira cómo has escrito sus
-  argumentos.
+- **datagen conoce los argumentos de cada directiva.** Un argumento que no existe, como `COLUMN=4` en
+  lugar de `COL=4`, uno que falta, o un valor que no puede ser correcto, como `ROW=300` o
+  `ACTIVE=yes`, para el build. El [error](#errores-en-una-línea) dice qué argumentos o qué valores
+  puedes escribir.
 
 ### Nombres
 
@@ -107,18 +106,19 @@ Es así incluso dentro de comillas: `TITLE "a // b"` es un error, porque datagen
 
 ### Números
 
-Escribe los números en decimal: `ROW=16`. Solo algunos valores pueden ir también en hexadecimal, como
-`0x10`:
+El número de un argumento va en decimal, `ROW=16`, o en hexadecimal, con `0x` o `$` delante:
+`ROW=0x10` y `ROW=$10` son lo mismo. También los flags y las cantidades de las líneas `CHECK` y `DO`
+de las reglas, como `SET_USER_FLAG 0x04`, y un atributo de color escrito como un número: `ATTR 0x46`.
 
-- las direcciones de memoria: `ADDRESS` de una canción, y `LOAD_ADDRESS`, `ORG_ADDRESS` y
-  `RUN_ADDRESS` de un SUB
-- el `SIZE` de `SHARED_BTILE_CELLS`, y `NUM_LIVES` y `MAX_LIVES` del héroe
-- los flags y las cantidades de las líneas `CHECK` y `DO` de las reglas, como `SET_USER_FLAG 0x04`,
-  salvo `VAR_ID`, y el `PEN` y el `FW` de `CPC_SET_INK`, que tienen que ir en decimal
-- un atributo de color escrito como un número: `ATTR 0x46`
+Estos van solo en decimal:
 
-En cualquier otro sitio un número hexadecimal es un error o, peor, cuenta como 0: `ROW=0x10` pone la
-cosa en la fila 0. Los pasos del héroe, `HSTEP` y `VSTEP`, pueden tener decimales: `HSTEP 1.5`.
+- un número que va solo detrás de su directiva, o en una lista: `ROWS 3`, `FRAMES 2`, `DATASET 1`,
+  `CPC_PALETTE 0,3,13,24`, el `FRAMES=0,1` de una secuencia, el `RANGE=32-90` de un tipo de letra
+- el `PEN` y el `FW` de `CPC_SET_INK`, y el número de un `CODESET`
+
+Los pasos del héroe, `HSTEP` y `VSTEP`, pueden tener decimales: `HSTEP 1.5`.
+
+Lo que es un sí o un no, como `ACTIVE` o `BOUNCE`, es `1` o `0`.
 
 ### Ficheros
 
@@ -216,7 +216,7 @@ Un atributo se escribe con una tinta, un papel y, si quieres, `BRIGHT` y `FLASH`
 - Las palabras van en mayúsculas.
 - Donde el atributo es todo lo que tiene la línea (`ATTR`, `DEFAULT_BG_ATTR`) puedes poner espacios
   alrededor de `|`. Donde es el valor de un argumento no puedes: `GAMEAREA_ATTR=INK_WHITE|PAPER_BLACK`.
-  Si los pones ahí, solo se toma la primera palabra, y no hay ningún error.
+  Si los pones ahí, es un error.
 - El `COLOR` de un enemigo, del héroe o de las balas es solo una tinta: `COLOR=INK_RED`. El papel es
   el de las celdas por las que pasan.
 
@@ -235,8 +235,8 @@ mismos colores, que no suenan tanto a Spectrum: `FG_` (foreground, primer plano)
 ```
 
 Es lo mismo que `INK_CYAN | BRIGHT | PAPER_BLACK`, también en el CPC, y no se gana ni se pierde nada
-por usarlos. **No funcionan en ningún otro sitio**: con `ATTR FG_RED | BG_BLACK` en un BTile, el build
-se para más tarde, en el compilador de C, con `error 20: Undefined identifier 'FG_RED'`.
+por usarlos. **No funcionan en ningún otro sitio**: con `ATTR FG_RED | BG_BLACK` en un BTile,
+datagen se para con un error.
 
 ## Gráficos
 
@@ -520,20 +520,30 @@ fichero y la línea:
 
 ```
 Syntax error: build/game_data/btiles/Live.gdata, line 2: 'NAME	Árbol' not recognized (BTILE section)
+OBSTACLE: build/game_data/map/Garden.gdata, line 7: ROW must be a number from 0 to 255, not '300'
 PATCH_BTILE: build/game_data/patches/btiles/heart.gdata, line 1: 'Lives' is not the name of an existing BTILE
 ```
 
 "not recognized" (no reconocido) significa que esta línea no puede estar en este bloque: la directiva
 no está bien escrita, o es de otro tipo de bloque, o lo que va detrás no es lo que ella quiere.
 
+Cuando un argumento está mal o falta, el mensaje dice también todos los que la directiva necesita
+("needs") y los que puede tener ("can have"):
+
+```
+OBSTACLE: build/game_data/map/Garden.gdata, line 7: unknown argument COLUMN; missing COL argument. OBSTACLE needs NAME, BTILE, ROW, COL, and can have ACTIVE, CAN_CHANGE_STATE, SEQUENCE, SEQUENCE_DELAY, ANIMATION_DELAY
+```
+
+Da a la vez todo lo que está mal en esa línea.
+
 ### Errores en un bloque
 
 Salen en la línea `END_`, cuando datagen tiene el bloque entero y en él falta algo, o sobra; los del
-héroe, cuando ya se han leído todos los ficheros. También paran el build. Dicen el nombre de la cosa,
-pero no siempre el fichero:
+héroe, cuando ya se han leído todos los ficheros. También paran el build. La línea es la del
+principio del bloque:
 
 ```
-Btile 'Live' should have 8 PIXELS elements
+BTILE: build/game_data/btiles/Live.gdata, line 1: Btile 'Live' should have 8 PIXELS elements
 ```
 
 ### Errores entre bloques
@@ -543,8 +553,8 @@ error: los muestra todos, y después cuántos son.
 
 ```
 Running consistency checks...
-Screen 'Screen01': undefined btile 'Lives'
-Hero 'Hero': LIVES: undefined BTILE 'Lives'
+DECORATION: build/game_data/map/Screen01.gdata, line 6: Screen 'Screen01': undefined btile 'Live'
+LIVES: build/game_data/heroes/Hero01.gdata, line 11: Hero 'Hero': LIVES: undefined BTILE 'Live'
 *** 2 errors were found in configuration
 ```
 
@@ -554,30 +564,15 @@ en los dos sitios, o el fichero que lo define no está en su directorio.
 Léelos desde el primero. Una sola equivocación puede dar varios errores: un BTile sin su `END_BTILE`
 no existe, así que también está "undefined" en todas las pantallas que lo usan.
 
-### Avisos que no paran el build
-
-Una línea como estas, después de "Generating game data...", es un error en tus ficheros, aunque el
-build siga adelante:
-
-```
-Use of uninitialized value in sprintf at .../lib/RAGE/Datagen/Screens.pm line 285.
-Argument "0x10" isn't numeric in sprintf at .../lib/RAGE/Datagen/Screens.pm line 285.
-```
-
-La primera dice que falta un argumento, o que no está bien escrito (`COLUMN=` y no `COL=`, `ROW = 8` y
-no `ROW=8`), y que cuenta como 0. La segunda, que un número no es un número, o que está en hexadecimal
-donde no puede estarlo. El fichero que nombran es uno de RAGE1, no uno tuyo, pero su nombre ayuda:
-`Screens.pm` trata de una pantalla, `Entities.pm` del héroe o de los objetos. Mira lo último que has
-escrito.
-
 ### Errores del compilador de C
 
-datagen copia algunas palabras en el código C tal como las has escrito: los colores, los nombres de
-flags, eventos y sonidos, los nombres de tus funciones. Si una no es correcta, el error llega más
-tarde, del compilador, y habla de un fichero que no has escrito tú:
+datagen no puede comprobar las palabras que copia en el código C y que no conoce: los nombres de tus
+funciones, los efectos `BEEPFX_`, y un nombre para uno de tus flags, donde la regla necesita su número
+(las reglas no conocen las constantes de tu código C). Si una no es correcta, el error llega más tarde,
+del compilador, y habla de un fichero que no has escrito tú:
 
 ```
-build/generated/game_data.c:72: error 20: Undefined identifier 'FG_RED'
+build/generated/game_data.c:890: error 20: Undefined identifier 'F_DAD_CALLED'
 ```
 
 Busca esa palabra en tus ficheros `.gdata`.
@@ -593,9 +588,9 @@ Busca esa palabra en tus ficheros `.gdata`.
 | `duplicate BTILE name 'Tree01'` | Dos bloques con el mismo nombre; quizá has copiado un fichero | Cambia uno de los nombres |
 | `a HERO is already defined, there can be only one` | Hay dos `BEGIN_HERO`; quizá un overlay añade un fichero con otro nombre, y no sustituye al primero | Da a los dos ficheros la misma ruta |
 | `undefined btile '"Tree01"'` | El valor tiene comillas | Quítalas |
-| Algo está en la fila 0 o la columna 0, y no debería | Su argumento no está bien escrito, o está en hexadecimal | Ver [Argumentos](#argumentos) y [Números](#números) |
-| Después de cortar una línea en dos, un argumento tiene un valor incorrecto | No hay un espacio antes de la `\`, así que dos argumentos son ahora uno solo | Pon un espacio ahí |
-| `MODE=MONO` con un papel que es negro, y no el que has escrito | Hay espacios en `GAMEAREA_ATTR` | `GAMEAREA_ATTR=INK_WHITE\|PAPER_BLUE` |
+| `unknown argument ...`, `missing ... argument` | Un argumento está mal escrito, no es de esta directiva, o no está | Compáralo con los que da el mensaje |
+| `'ROW' is not ARGUMENT=value (there can't be blanks around '=' nor inside a value)` | Hay un espacio donde no puede haberlo: `ROW = 8`, o `GAMEAREA_ATTR=INK_WHITE \| PAPER_BLUE` | `ROW=8`, `GAMEAREA_ATTR=INK_WHITE\|PAPER_BLUE` |
+| Después de cortar una línea en dos, falta un argumento, o su valor tiene dentro el siguiente | No hay un espacio antes de la `\`, así que dos argumentos son ahora uno solo | Pon un espacio ahí |
 | Un fichero que has añadido no tiene efecto | No está en uno de los directorios que se leen | Ver [Ficheros](#ficheros) |
 | `** Error: game '...' does not declare an overlay for platform 'cpc464'` | No hay `cpc464/game_data/` | Créalo, con un parche como en [el ejemplo](#ficheros-para-una-sola-máquina-overlays) |
 

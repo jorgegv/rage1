@@ -26,7 +26,7 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::Util qw( pixels_to_byte );
+use RAGE::Datagen::Util qw( check_sequence_frames pixels_to_byte );
 use RAGE::Datagen::BuildFeatures qw( get_gfx_backend );
 
 use Exporter 'import';
@@ -59,16 +59,16 @@ sub validate_and_compile_sprite {
 #    ( scalar( @{$sprite->{'attr'}} ) == $num_attrs ) or
 #        die "Sprite should have $num_attrs ATTR elements\n";
     ( not defined( $sprite->{'pixels'} ) or scalar( @{$sprite->{'pixels'}} ) == $sprite->{'rows'} * 8 * $sprite->{'frames'} ) or
-        die "Sprite should have ".( $sprite->{'rows'} * 8 * $sprite->{'frames'} )." PIXELS elements\n";
+        die "Sprite '$sprite->{name}' should have ".( $sprite->{'rows'} * 8 * $sprite->{'frames'} )." PIXELS elements\n";
     ( not defined( $sprite->{'mask'} ) or scalar( @{$sprite->{'mask'}} ) == $sprite->{'rows'} * 8 * $sprite->{'frames'} ) or
-        die "Sprite should have ".( $sprite->{'rows'} * 8 * $sprite->{'frames'} )." MASK elements\n";
+        die "Sprite '$sprite->{name}' should have ".( $sprite->{'rows'} * 8 * $sprite->{'frames'} )." MASK elements\n";
     foreach my $p ( @{ $sprite->{'pixels'} // [] } ) {
         ( length( $p ) == $sprite->{'cols'} * 2 * 8 ) or
-            die "Sprite '$sprite->{name}': PIXELS line should be of length ".( $sprite->{'rows'} * 2 * 8 );
+            die "Sprite '$sprite->{name}': PIXELS lines should be of length ".( $sprite->{'cols'} * 2 * 8 )." (COLS x 16), not ".length( $p )."\n";
     }
     foreach my $p ( @{ $sprite->{'mask'} // [] } ) {
         ( length( $p ) == $sprite->{'cols'} * 2 * 8 ) or
-            die "Sprite '$sprite->{name}': MASK line should be of length ".( $sprite->{'rows'} * 2 * 8 );
+            die "Sprite '$sprite->{name}': MASK lines should be of length ".( $sprite->{'cols'} * 2 * 8 )." (COLS x 16), not ".length( $p )."\n";
     }
 
     # compile PIXELS string data to numeric data for output
@@ -115,6 +115,7 @@ sub validate_and_compile_sprite {
     # compile animation sequences
     foreach my $seq ( @{ $sprite->{'sequences'} } ) {
         $seq->{'frame_list'} = [ split( /,/, $seq->{'frames'} ) ];
+        check_sequence_frames( $seq, $sprite->{'frames'} );
     }
 }
 

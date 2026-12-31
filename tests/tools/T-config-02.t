@@ -49,7 +49,7 @@ write_file( "$alt/etc/rage1-config.yml", $cfg );
 
 # datagen: the banked128 game with a second codeset function in codeset 1
 my $t = make_game( '01/banked128/overlay' );
-add_lines( $t, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'GAME_FUNCTION	TYPE=CUSTOM NAME=cs1_fn FILE=cs1_fn.c CODESET=1' );
+add_lines( $t, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'GAME_FUNCTION	TYPE=CUSTOM NAME=cs1_fn CODESET=1' );
 my $res = run_datagen( $t, datagen => "$alt/tools/datagen.pl" );
 is( $res->{'status'}, 0, 'datagen accepts codeset 1 with two banks in the list' ) or diag( $res->{'err'} );
 my $h = slurp( "$res->{gen}/game_data.h" );
@@ -82,9 +82,9 @@ BEGIN_GAME_CONFIG
 	SCREEN		INITIAL=Main
 	DEFAULT_BG_ATTR	INK_WHITE | PAPER_BLACK
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
-	GAME_FUNCTION	TYPE=MENU NAME=menu_fn FILE=menu_fn.c CODESET=0
-	GAME_FUNCTION	TYPE=CUSTOM NAME=cs1_fn FILE=cs1_fn.c CODESET=1
-	GAME_FUNCTION	TYPE=CUSTOM NAME=cs2_fn FILE=cs2_fn.c CODESET=2
+	GAME_FUNCTION	TYPE=MENU NAME=menu_fn CODESET=0
+	GAME_FUNCTION	TYPE=CUSTOM NAME=cs1_fn CODESET=1
+	GAME_FUNCTION	TYPE=CUSTOM NAME=cs2_fn CODESET=2
 END_GAME_CONFIG
 END
 my $rc = run_datagen( $tc, platform => 'cpc6128', datagen => "$alt/tools/datagen.pl" );

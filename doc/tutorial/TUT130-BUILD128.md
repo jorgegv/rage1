@@ -92,7 +92,7 @@ If you forget a screen, the build tells you.  This is what I got when I
 left out the `Garden` one:
 
 ```
-SCREEN: build/game_data/map/Garden.gdata, line 2: screen 'Garden' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>, the 'home' default only applies on 48K
+SCREEN: build/game_data/map/Garden.gdata, line 2: screen 'Garden' has no numeric DATASET ('home'): on zx128 and cpc6128 every SCREEN needs DATASET <n>, the 'home' default only applies on zx48 and cpc464
 *** 1 errors were found in configuration
 ```
 

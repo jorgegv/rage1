@@ -86,6 +86,8 @@ my $zx = run_ok( 'T-datagen-26-zx', game( undef, @BOTH ) );
 
 {
     my $name = 'T-datagen-26-mode1';
+    my $imask = run_datagen( game( '1_IMASK', @BOTH ) );
+    like( $imask->{err}, qr/pixel set in both PIXELS and MASK, which CPC_MODE 1_IMASK cannot draw/, "$name: the message names CPC_MODE 1_IMASK (#536)" );
     run_ok( "$name (no pixel in both)", game( '1', [ \@PIX, \@MSK ], [ \@PIX, \@MSK ] ) );
     foreach my $c ( [ 1, 3, 5, @BOTH ],
                     [ 0, 0, 0, [ [ set_px( 0, 0, @PIX ) ], \@MSK ], [ \@PIX, \@MSK ] ] ) {

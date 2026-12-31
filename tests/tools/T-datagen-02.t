@@ -54,7 +54,7 @@ sub rule {
     write_file( $t, 'flow/Rule.gdata', join( '', "BEGIN_RULE\n", map( { "\t$_\n" } 'SCREEN Main', 'WHEN GAME_LOOP', @lines ), "END_RULE\n" ) );
 }
 my $bullet = 'BULLET SPRITE=Hero DX=1 DY=1 DELAY=0 MAX_BULLETS=1 RELOAD_DELAY=1';
-my $song   = sub { write_file( $_[0], 'music/song.asm', "; song stub\n" ) };
+my $song   = sub { write_file( $_[0], 'music/song.asm', "_tracker_song_s:\n" ) };
 my $fxtable = sub { write_file( $_[0], 'music/fx.asm', "; sound effects stub\nSoundEffects:\n\tdw SoundEffects_Sound1\n" ); 'TRACKER_FXTABLE FILE=game_data/music/fx.asm' };
 
 # [ name, edit sub, added features, removed features, run options ]
