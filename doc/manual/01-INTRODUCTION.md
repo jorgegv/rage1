@@ -54,8 +54,8 @@ configuration, and the same game can be built for several of them.
 | `cpc6128` | Amstrad CPC 6128 | 128K | a disc, `game-cpc6128.dsk` |
 
 Start with `zx48`: it is the smallest and the one with the fewest things to learn. You need `zx128`
-or `cpc6128` when the game does not fit, or when you want music (a Spectrum 48K has only its
-beeper). The other kinds of file (discs for the +3, programs for the ZX Spectrum Next, discs for the
+or `cpc6128` when the game does not fit. On the Spectrum you also need `zx128` for music, as a 48K
+has only its beeper; both CPCs can play it. The other kinds of file (discs for the +3, programs for the ZX Spectrum Next, discs for the
 CPC 464...) are in [Building, running and debugging](18-BUILDING.md); what changes on the CPC is in
 [The Amstrad CPC](17-CPC.md).
 

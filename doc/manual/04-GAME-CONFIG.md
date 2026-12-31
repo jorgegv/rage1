@@ -44,12 +44,13 @@ rows 1 to 21 of the screen, the lives are shown in the last row, and what has no
 cyan on black.
 The menu is `my_menu_screen()`, a C function of the game ([Your own code](12-GAME-FUNCTIONS.md)).
 
-Four things must always be there: `PLATFORM`, `SCREEN`, `DEFAULT_BG_ATTR` and `GAME_AREA`. The rest
+Always write these four: `PLATFORM`, `SCREEN`, `DEFAULT_BG_ATTR` and `GAME_AREA`. The rest
 is optional, or needed only by the games that use it.
 
 The order of the lines does not matter. If a directive is written twice, the last one counts, except
 for those that add one thing with each line: `GAME_FUNCTION`, `CRUMB_TYPE`, `SOUND`, `CPC_SOUND_MAP`,
-`TRACKER_SONG`, `BINARY_DATA`, `SINGLE_USE_BLOB` and `CPC_COLOR_MAP`.
+`TRACKER_SONG`, `BINARY_DATA`, `SINGLE_USE_BLOB` and `CPC_COLOR_MAP`. A second `TRACKER` line is
+joined with the first.
 
 ## All the directives
 
@@ -252,8 +253,8 @@ anything.
 
 ### `GAME_AREA`
 
-- **The hero and its bullets cannot leave it.** Nothing of a screen is drawn outside it: the part of
-  a BTile that goes out is cut.
+- **The hero and its bullets cannot leave it.** The part of a BTile that goes out of it is
+  cut. Only a `BACKGROUND` is not: its rectangle must be inside the area.
 - **It is cleared each time that the hero enters a screen**, and drawn again.
 - **The size of the map depends on it.** If you draw your screens with letters (`SCREEN_DATA`), each
   screen must have as many lines as rows has the area, and two letters in each line for each column.

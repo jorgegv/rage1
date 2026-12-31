@@ -66,7 +66,8 @@ are not in the picture.
 
 They count from the corner of the screen, not from the corner of the game area. The **game area**
 is the part of the screen where the game happens, and you choose it in
-[the game configuration](04-GAME-CONFIG.md). What falls out of the game area isn't drawn.
+[the game configuration](04-GAME-CONFIG.md). What falls out of the game area isn't drawn,
+except a `BACKGROUND`: keep its rectangle inside.
 
 On the CPC, where the screen may be placed inside a bigger one, they count from the corner of the
 game's own screen: see [The Amstrad CPC](17-CPC.md).
@@ -97,7 +98,8 @@ is in reach at a time. `DATASET` says which group this screen goes to.
 | a number, from 0 | the dataset of the screen |
 | `home` (default) | the memory that is always there; only for 48K and 64K machines |
 
-- With `PLATFORM zx128` or `cpc6128`, **every** screen needs a number.
+- With `PLATFORM zx128` or `cpc6128`, **every** screen needs a number. The build tells you if one is
+  missing on the `zx128`, but not on the `cpc6128`.
 - With `zx48` or `cpc464` the line has no effect, and you can leave it out.
 - `home` is written in lower case. `HOME`, or any other word, is an error on all machines.
 
@@ -283,8 +285,9 @@ You can give the rectangle in pixels or in cells:
 | `ACTIVE`, `CAN_CHANGE_STATE` | no | for a hotzone that rules turn on and off: [as in an obstacle](#things-that-appear-and-disappear-active-and-can_change_state) |
 
 - Don't write the same thing in both ways. If you do, the pixels win.
-- The hero is over the hotzone when they overlap by at least 5 pixels, both across and down. A
-  hotzone narrower than that never works: make it at least 8 pixels wide and high.
+- The hero is over the hotzone when it goes at least 5 pixels into his rectangle, both across and
+  down: a touch at the edge does not count. Make it at least 8 pixels wide and high. A thinner one
+  works only when he is well over it.
 - The hero can't walk into an obstacle, so a hotzone completely inside a wall is never reached. Let
   it come out of the wall by 8 pixels.
 - To show the player where it is, put a `DECORATION` in the same place:
@@ -310,9 +313,11 @@ grass, stars, stones, dust.
 | `BTILE` | yes | the BTile to repeat |
 | `ROW`, `COL` | yes | the cell of the top left corner of the rectangle |
 | `WIDTH`, `HEIGHT` | yes | its size, in cells |
-| `PROBABILITY` | no | 0 to 255: how often each copy is drawn. 255 (the default) is always, 128 is about half of them, 20 about one in 13, and 0 is never |
+| `PROBABILITY` | no | 0 to 255: how often each copy is drawn. 255 (the default) is always, 128 is about half of them, 20 about one in 12, and 0 is never |
 
 - One for each screen. If you write two, only the last one counts.
+- Keep the rectangle inside the game area. Nobody checks it, and what goes out is drawn over the
+  lives, the title or the frame.
 - The hero walks over it, as over a decoration.
 - The random places are chosen again each time that the screen is drawn, so the grass is not the
   same when the hero comes back.
@@ -337,7 +342,7 @@ screen with text instead. Each cell of the game area is **two characters**, call
 
 | Argument | Needed? | What it is |
 |---|---|---|
-| `NAME` | yes | a name; the BTiles in the map are called `<NAME>_001`, `<NAME>_002`... |
+| `NAME` | yes | a name for you. Rules cannot use it: the BTiles of the map are always there |
 | `DIGRAPH` | yes | the two characters. Not two spaces, which mean "nothing here" |
 | `BTILE` | yes | the BTile to draw |
 | `TYPE` | yes | `OBSTACLE`, `DECORATION` or `HARMFUL` |
@@ -390,6 +395,8 @@ When things share cells, the later one is seen, and it decides whether the cell 
 4. the same things added by a `PATCH_SCREEN`
 5. items, and then crumbs
 6. the hero, enemies and bullets, which move over all of it
+
+With [`SCREEN_STORE CELLMAP`](16-MEMORY.md) some of this changes: that chapter says what.
 
 Note that the text map goes **over** the lines. If a door has a wall of the map in its cells, you
 see the wall: leave those cells empty in the map.
@@ -509,7 +516,7 @@ In the messages, `Bedroom` is the screen and `Bed` the thing with the problem. F
 | `Screen 'Hallway': mismatching btiles at row=2, col=2`, `Screen 'Bedroom': overlapping btiles at row=0, col=1` | a BTile of the map doesn't have all its cells, or a line has moved by one character. Rows and columns count from 0 in the map | fill the rectangle of the BTile with its digraph |
 | `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | one of the three is missing | write the three |
 | The hero goes from one screen to the other and back without stopping | he arrives over the hotzone that goes back | change `DEST_HERO_X` or `DEST_HERO_Y` |
-| Nothing happens in a hotzone | it is too small, or inside a wall; or the rule is of another screen | see [HOTZONE](#hotzone) |
+| Nothing happens in a hotzone | the hero does not go far enough into it, or it is inside a wall; or the rule is of another screen | see [HOTZONE](#hotzone) |
 | The door opens but there is still a wall | the text map, or another line, has a wall in those cells | leave them empty |
 | A thing is there, but the hero can't get near it | the empty cells of its BTile count too | cut the BTile, or make it in two pieces |
 

@@ -181,7 +181,7 @@ And this is how frame 0 and frame 1 are taken from it:
 | `FGCOLOR` | yes, in `PNG_DATA` | The colour of the drawing, `RRGGBB` in hexadecimal |
 | `MASKCOLOR` | yes, in `PNG_MASK` | The colour of the transparent part, `RRGGBB` in hexadecimal |
 | `HMIRROR` | no | `1`: mirror the frame, left to right |
-| `VMIRROR` | no | `1`: mirror the frame, top to bottom |
+| `VMIRROR` | no | `1`: mirror the rectangle, top to bottom. If it has several frames, their order is reversed too |
 
 - **Each line adds one frame**, in the order in which you write them. The frames can be anywhere in
   the image, and even in different images.

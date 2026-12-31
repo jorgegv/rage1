@@ -326,8 +326,9 @@ C function of yours. In it, set the type of control:
 | `CTRL_TYPE_SINCLAIR1` | ZX only | a joystick in the first Sinclair port |
 | `CTRL_TYPE_JOY1`, `CTRL_TYPE_JOY2` | CPC only | the first and the second joystick |
 
-A type of the other machine doesn't compile. In a game for both, put each one between
-`#ifdef` lines, as `games/default` does.
+A type of the other machine doesn't compile. In a game for both, put the types in a small `.h` file,
+and give another one with the same name in the overlay of the CPC, as `games/default` does with
+`game_src/menu_controllers.h`.
 
 To let the player choose a key, wait for it and keep its code:
 

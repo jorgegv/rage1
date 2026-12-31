@@ -16,7 +16,9 @@ This is the ghost in the picture. It goes up and down, one pixel at a time:
 	ENEMY		NAME=HallGhost	SPRITE=Ghost COLOR=INK_WHITE MOVEMENT=LINEAR XMIN=184 YMIN=24 XMAX=184 YMAX=136 INITX=184 INITY=40 DX=0 DY=1 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1
 ```
 
-An `ENEMY` is **one long line**, with no breaks. Its arguments can go in any order, and are these:
+An `ENEMY` is one directive with many arguments. You can write it in one long line, or cut it with a
+`\` at the end of each piece (see [The GDATA files](03-GDATA-FILES.md)). Its arguments can go in any
+order, and are these:
 
 | Argument | Needed? | What it is |
 |---|---|---|
@@ -123,8 +125,8 @@ that it finds before that:
 - `BOUNCE=0`: it goes over them, as a ghost or a bee.
 - `BOUNCE=1`: it turns round, as if it were a side of the box.
 
-With `BOUNCE=1` it looks for obstacles only at the corners of its sprite. An enemy bigger than 2
-cells can go over a small obstacle that is in the middle of its side.
+With `BOUNCE=1` it looks for obstacles only at the corners of its sprite. An enemy of 2
+cells or more can go over a small obstacle that is in the middle of its side.
 
 `BOUNCE=0` needs less work from the machine. If the way of the enemy is clear, use it.
 
@@ -139,8 +141,9 @@ order. It is the one used if you don't say another, so for most enemies this is 
 ```
 
 - `ANIMATION_DELAY` is how long each frame is shown. 10 is 5 frames a second.
-- `SEQUENCE_DELAY` is how long the last frame stays before it starts again. Use it for something
-  that blinks now and then. 1 (the default) is no pause.
+- `SEQUENCE_DELAY` is the pause before the animation starts again. In the pause, an enemy that stands
+  still keeps the last frame, and one that moves shows the first frame from its next move on. Use it
+  for something that blinks now and then. 1 (the default) is no pause.
 - In both, 0 means 256, about 5 seconds.
 - To start with another sequence, write `INITIAL_SEQUENCE=<name>`.
 

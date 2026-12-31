@@ -152,7 +152,8 @@ In a game of one colour (`COLOR MODE=MONO`), the attributes of the BTiles are no
 
 `PNG_DATA` takes a rectangle of a PNG image, and gets from it both the pixels and the colours. You
 write no `PIXELS` and no `ATTR`. One image can hold all the BTiles of the game, and also the
-sprites. This is the image of `games/mapgen`, enlarged, with the number of each column and row of
+sprites. This is the image of `games/mapgen` (the `tiles.png` of `games/tutorial` is the same,
+but without the bricks and the pill), enlarged, with the number of each column and row of
 cells (multiply it by 8 to get the pixel):
 
 ![A PNG with toys, furniture and bricks, all in the same image](img/05-tiles.png)
