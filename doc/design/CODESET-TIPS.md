@@ -13,7 +13,7 @@
   - Define each function in the GAME_CONFIG section with a GAME_FUNCTION
     line with the CODESET parameter, e.g. `GAME_FUNCTION TYPE=USER_INIT
     NAME=my_user_init FILE=user_functions.c CODESET=0` (see `GAME_FUNCTION`
-    in [DATAGEN.md](DATAGEN.md)).
+    in [the manual](../manual/12-GAME-FUNCTIONS.md)).
   - No low memory stub is needed: datagen generates the calls to the
     function.  In 128K mode they go through `codeset_call_function`, which
     switches to the CODESET bank.
