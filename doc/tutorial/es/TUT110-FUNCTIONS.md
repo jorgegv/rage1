@@ -87,8 +87,8 @@ Las funciones de juego se declaran con líneas `GAME_FUNCTION` en
 `TYPE` es el momento en que se llama a la función, y `NAME` es el nombre de
 la función en C.  Una función de juego no recibe argumentos ni devuelve
 nada: `void my_function( void )`.  Trabaja con la variable global
-`game_state`, donde el motor guarda el estado del juego.  La sección
-"GAME_CONFIG data" de [DATAGEN.md](../../design/DATAGEN.md) describe todos los
+`game_state`, donde el motor guarda el estado del juego.  [Tu propio
+código](../../manual/es/12-GAME-FUNCTIONS.md), en el manual, describe todos los
 tipos.
 
 ¿Te acuerdas del fichero `menu.c` que creó `make new-game` en el [capítulo
@@ -335,7 +335,7 @@ cuenta:
   [capítulo 16](TUT160-CODESETS.md)).  Las funciones a las que llaman las
   reglas no lo necesitan.
 
-La sección "Rule design" de [DATAGEN.md](../../design/DATAGEN.md) incluye
+[Reglas](../../manual/es/11-RULES.md), en el manual, incluye
 `CALL_CUSTOM_FUNCTION` junto con las demás condiciones y acciones.
 
 ## Cosas que pasan con el tiempo
@@ -416,9 +416,9 @@ void hurry_up( void ) {
 `game_state.game_time` es el tiempo de juego, en segundos.)  Pero no lo
 hice: esta función se ejecuta en cada bucle del juego, todo el rato,
 también cuando no hay nada que hacer.  El bucle del juego tiene que ser
-rápido, o el juego se ralentiza: la documentación de DATAGEN avisa de que
-esta función "can hurt performance badly" (puede perjudicar mucho al
-rendimiento).  Nuestra regla solo se comprueba cuando pasa algo.
+rápido, o el juego se ralentiza: [el
+manual](../../manual/es/12-GAME-FUNCTIONS.md#user_game_loop-algo-en-cada-vuelta)
+avisa de que esta función tiene que ser muy corta.  Nuestra regla solo se comprueba cuando pasa algo.
 
 `USER_GAME_LOOP` es la herramienta adecuada para algo que de verdad hay que
 hacer todo el rato, p. ej. una animación o un efecto que cambia en cada

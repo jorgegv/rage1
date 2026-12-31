@@ -10,6 +10,11 @@
 #                  GAMEAREA_COLOR_MONO_ATTR; -game-config-early: a
 #                  PATCH_GAME_CONFIG read before the GAME_CONFIG fails with
 #                  file and line
+#   -loading-screen*, -subs, -platform  (#537) the lines that the Makefiles
+#                  need: see each one
+#   -screen-name   (#537) PATCH_SCREEN with another NAME fails
+#   -hero-bullet*, -hero-damage*  (#537) PATCH_HERO with BULLET or DAMAGE_MODE:
+#                  the output equals that of the hero written with that line
 #   -hero          PATCH_HERO with HSTEP: the output equals that of the hero
 #                  written with it
 #   -hero-lives    PATCH_HERO with LIVES (#324: a patched LIVES left an
@@ -93,6 +98,51 @@ my $plain = run_ok( 'T-datagen-20-plain', make_game() );
         'T-datagen-20-game-config-early: message names the file and line' );
 }
 
+# (#537) LOADING_SCREEN: the line of the patch replaces the other one, its
+# WAIT_ANY_KEY too, and generated/loading_screen, for the Makefiles, has its file
+{
+    my $wait = 'LOADING_SCREEN SCR=game_data/a.scr WAIT_ANY_KEY=1';
+    foreach my $row ( [ 'loading-screen', $wait, 'LOADING_SCREEN PNG=game_data/b.png', 'PNG=game_data/b.png' ],
+        [ 'loading-screen-wait', 'LOADING_SCREEN PNG=game_data/b.png', $wait, 'SCR=game_data/a.scr' ],
+        [ 'loading-screen-new', undef, $wait, 'SCR=game_data/a.scr' ] ) {
+        my ( $case, $old, $new, $file ) = @$row;
+        my $t = patched_game( 'game_config', "PATCH_GAME_CONFIG\n\t$new\nEND_GAME_CONFIG\n" );
+        add_lines( $t, $GC, 'END_GAME_CONFIG', $old ) if $old;
+        my $patched = run_ok( "T-datagen-20-$case", $t );
+        $t = make_game();
+        add_lines( $t, $GC, 'END_GAME_CONFIG', $new );
+        same_output( "T-datagen-20-$case", run_ok( "T-datagen-20-$case (inline)", $t ), $patched );
+        is( -e "$patched->{gen}/loading_screen" ? slurp( "$patched->{gen}/loading_screen" ) : undef, "$file\n", "T-datagen-20-$case: generated/loading_screen" );
+    }
+    ok( !-e "$plain->{gen}/$_", "T-datagen-20-plain: no generated/$_" ) for qw( loading_screen single_use_blobs );
+}
+
+# (#537) SINGLE_USE_BLOB: generated/single_use_blobs, for the Makefiles and
+# loadertool.pl, has the SUBs in the order of their lines, those of a patch last
+{
+    my $t = patched_game( 'game_config', "PATCH_GAME_CONFIG\n\tSINGLE_USE_BLOB NAME=a \\\n\t\tLOAD_ADDRESS=\$7000 ORG_ADDRESS=0xD200 RUN_ADDRESS=0xD203 COMPRESS=1\nEND_GAME_CONFIG\n" );
+    edit_file( $t, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tzx128" );
+    add_lines( $t, $GC, 'END_GAME_CONFIG', 'SINGLE_USE_BLOB NAME=z LOAD_ADDRESS=0xC000', 'SINGLE_USE_BLOB name=b load_address=24576 // NAME=c' );
+    my $file = run_ok( 'T-datagen-20-subs', $t )->{gen} . '/single_use_blobs';
+    is( -e $file ? slurp( $file ) : undef,
+        "NAME=z LOAD_ADDRESS=49152 ORG_ADDRESS=49152 RUN_ADDRESS=49152 COMPRESS=0\n"
+        . "NAME=b LOAD_ADDRESS=24576 ORG_ADDRESS=24576 RUN_ADDRESS=24576 COMPRESS=0\n"
+        . "NAME=a LOAD_ADDRESS=28672 ORG_ADDRESS=53760 RUN_ADDRESS=53763 COMPRESS=1\n", 'T-datagen-20-subs: generated/single_use_blobs' );
+}
+
+# (#537) the platform is known before the patches are read
+fails_with( 'T-datagen-20-platform', patched_game( 'game_config', "PATCH_GAME_CONFIG\n\t$_\nEND_GAME_CONFIG\n" ),
+    qr{@{[ ( split )[0] ]}: build/game_data/patches/game_config/P\.gdata, line 3: @{[ ( split )[0] ]} can't be in a PATCH_GAME_CONFIG: } )
+    foreach 'PLATFORM zx128', 'PLATFORM zx48', 'ZX_TARGET 128';
+
+######## PATCH_SCREEN (T-datagen-06 has the rest)
+
+# (#537) its NAME can't be another one; the same one changes nothing
+fails_with( 'T-datagen-20-screen-name', patched_game( 'map', "PATCH_SCREEN NAME=Main\n\tNAME Other\nEND_SCREEN\n" ),
+    qr{PATCH_SCREEN: build/game_data/patches/map/P\.gdata, line 3: a patch can't change the NAME of screen 'Main' to 'Other'} );
+same_output( 'T-datagen-20-screen-same-name', $plain,
+    run_ok( 'T-datagen-20-screen-same-name', patched_game( 'map', "PATCH_SCREEN NAME=Main\n\tNAME Main\nEND_SCREEN\n" ) ) );
+
 ######## PATCH_HERO
 
 {
@@ -124,6 +174,52 @@ fails_with( 'T-datagen-20-hero-lives-num', patched_game( 'heroes', "PATCH_HERO N
     qr/HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES \(9\), not '10'/ );
 fails_with( 'T-datagen-20-hero-undefined', patched_game( 'heroes', "PATCH_HERO NAME=Nope\n\tHSTEP 2\nEND_HERO\n" ),
     qr{PATCH_HERO: build/game_data/patches/heroes/P\.gdata, line 2: 'Nope' is not the name of the loaded HERO \(loaded: 'Hero'\)} );
+
+# (#537) DAMAGE_MODE and BULLET, with all their arguments and without, in a hero
+# that has the line or not: [ the hero's lines, the patch's lines, the hero's
+# lines that the patch leaves ]
+my $B = 'BULLET SPRITE=Hero DX=1 DY=1 DELAY=0 MAX_BULLETS=1 RELOAD_DELAY=1';
+my $W = "$B INITIALLY_ENABLED=0 WEAPON_ITEM=Knife";
+my $D = 'DAMAGE_MODE HEALTH_MAX=5';
+foreach my $row (
+    [ 'bullet-new',	[],			[ $B ],				[] ],
+    [ 'bullet-none',	[ $B ],			[ 'HSTEP 2' ],			[ $B ] ],
+    [ 'bullet',		[ $B ],			[ "$B COLOR=INK_RED" ],		[] ],
+    [ 'bullet-autofire',	[ $B ],			[ "$B AUTOFIRE=1" ],		[] ],
+    [ 'bullet-no-autofire', [ "$B AUTOFIRE=1" ],	[ "$B AUTOFIRE=0" ],		[] ],
+    [ 'bullet-enabled',	[ $B ],			[ "$B INITIALLY_ENABLED=1" ],	[] ],
+    [ 'bullet-weapon',	[ $B ],			[ $W ],				[] ],
+    [ 'bullet-no-weapon',	[ $W ],			[ $B ],				[] ],
+    [ 'damage-new',	[],			[ $D ],				[] ],
+    [ 'damage-none',	[ $D ],			[ 'HSTEP 2' ],			[ $D ] ],
+    [ 'damage',		[ "$D ENEMY_DAMAGE=2 IMMUNITY_PERIOD=9 HEALTH_DISPLAY_FUNCTION=show" ], [ $D ], [] ],
+    [ 'damage-function', [ $D ],			[ "$D HEALTH_DISPLAY_FUNCTION=show" ], [] ],
+    [ 'twice',		[ $W, $D ],		[ $B, $D, "$B AUTOFIRE=1" ],	[] ],
+) {
+    my ( $case, $hero, $patch, $left ) = @$row;
+    my $name = "T-datagen-20-hero-$case";
+    my $game = sub {
+        my $t = make_game();
+        add_lines( $t, $GC, 'END_GAME_CONFIG', 'INVENTORY_AREA TOP=23 LEFT=21 BOTTOM=23 RIGHT=30' );
+        add_lines( $t, 'map/Main.gdata', 'END_SCREEN', 'ITEM NAME=Knife BTILE=Block ROW=8 COL=8' );
+        edit_file( $t, $HERO, qr/^\tHSTEP\t.*\n/m, '' ) if grep { /^HSTEP/ } @_;
+        add_lines( $t, $HERO, 'END_HERO', @_ ) if @_;
+        return $t;
+    };
+    my $t = $game->( @$hero );
+    write_file( $t, 'patches/heroes/P.gdata', join( "\n\t", 'PATCH_HERO NAME=Hero', @$patch ) . "\nEND_HERO\n" );
+    my $r = run_ok( $name, $t );
+    is( $r->{err}, '', "$name: no warnings" );
+    same_output( $name, run_ok( "$name (inline)", $game->( @$left, @$patch ) ), $r );
+}
+{
+    my $t = patched_game( 'heroes', "PATCH_HERO NAME=Hero\n\t$B\nEND_HERO\n" );
+    add_lines( $t, $HERO, 'END_HERO', $B );
+    like( slurp( run_ok( 'T-datagen-20-hero-can-shoot', $t )->{gen} . '/game_data.h' ), qr/^#define BULLET_INITIAL_ENABLE\s+F_HERO_CAN_SHOOT$/m,
+        'T-datagen-20-hero-can-shoot: a patched BULLET without INITIALLY_ENABLED shoots from the start' );
+}
+fails_with( 'T-datagen-20-hero-weapon-item', patched_game( 'heroes', "PATCH_HERO NAME=Hero\n\t$B INITIALLY_ENABLED=0\nEND_HERO\n" ),
+    qr/HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed/ );
 
 ######## PATCH_BTILE
 

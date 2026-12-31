@@ -22,9 +22,10 @@
 //           (-06), a pause (-04, test.jds presses Y when gs_pause is set), a
 //           warp to Screen02 that also stores a flow var, more state
 //           changed by hand, and the hero put on enemy E2 until the lives
-//           run out (game over);
-//   game 2: starts from the same state as game 1 (-02), ends after 10
-//           iterations with an END_OF_GAME rule;
+//           run out (game over). On Screen01 the hero is kept out of the
+//           way of E1, and the warp waits until E1 is over his start;
+//   game 2: starts from the same state as game 1 (-02), loses no life (-09,
+//           #545), ends after 10 iterations with an END_OF_GAME rule;
 //   third menu: the trace (-02), hook counts (-05), reports, rt_done.
 //
 // Every iteration checks that the GAME_LOOP rule's custom action and the
@@ -44,7 +45,7 @@
 //
 // Expected values come from the game data (game_data/, game_config.extra,
 // the common hero: LIVES NUM_LIVES=3) and the documented semantics
-// (doc/design/DATAGEN.md GAME_FUNCTION, CUSTOM_STATE_DATA, GAME_TIME_* checks:
+// (doc/manual/12-GAME-FUNCTIONS.md GAME_FUNCTION, CUSTOM_STATE_DATA; 11-RULES.md GAME_TIME_* checks:
 // "seconds since game start"; TEST-PLAN.md 6.12 and 13 Q6b), never from the
 // engine code under test. The code is kept small: on 128K all of it is home
 // code, which must end below 0xC000.
@@ -115,6 +116,7 @@ void gs_intro( void ) {
 #define NUM_LIVES	3	// common Hero01.gdata
 #define NUM_ENEMIES	3	// E1 (Screen01), E2, E3 (Screen02)
 #define NUM_VARS	3	// flow vars 0-2 (Rules.gdata uses VAR_ID=2)
+#define HERO_AWAY_X	100	// Screen01: clear of E1's way
 #define E2_X		120	// Screen02 E2
 #define E2_Y		80
 #define DATA_SIZE	8	// CUSTOM_STATE_DATA SIZE=8
@@ -126,22 +128,22 @@ void gs_intro( void ) {
 // per-case accounting (as in the inventory program)
 ////////////////////////////////////////////////////////////////////////////////
 
-enum { C01, C02, C04, C05, C06, C06F, C06R, NCASES };
+enum { C01, C02, C04, C05, C06, C06F, C06R, C09, NCASES };
 static struct {
     uint8_t fails, check;
     uint16_t got, want;
 } acc[ NCASES ];
 
-// a check: id is ID( case, check number ), check numbers below 40
-#define ID( c, n )	( (uint8_t) ( (c) * 40 + (n) ) )
+// a check: id is ID( case, check number ), check numbers below 32
+#define ID( c, n )	( (uint8_t) ( (c) * 32 + (n) ) )
 
 static void chk16( uint8_t id, uint16_t got, uint16_t want ) __z88dk_callee {
     uint8_t c;
     if ( got == want )
         return;
-    c = id / 40;
+    c = id / 32;
     if ( ! acc[ c ].fails ) {
-        acc[ c ].check = id % 40;
+        acc[ c ].check = id % 32;
         acc[ c ].got = got;
         acc[ c ].want = want;
     }
@@ -385,6 +387,7 @@ static void report_and_finish( void ) {
     report( C06, "U-game_state-06" );
     report( C06F, "U-game_state-06-first" );
     report( C06R, "U-game_state-06-rate" );
+    report( C09, "U-game_state-09" );
     done = 1;
     rt_done();
 }
@@ -414,6 +417,10 @@ void gs_user_game_loop( void ) {
         gt_first = gt;
     } else if ( gt != gt_prev )
         chk16( ID( C06, 3 ), gt, gt_prev + 1 );
+
+    // game 1, Screen01: the hero out of E1's way
+    if ( phase <= PH_WARP && game_state.current_screen == MAP_INITIAL_SCREEN )
+        hero_set_position_x( &game_state.hero, HERO_AWAY_X );
 
     switch ( phase ) {
         case PH_WINDOW:
@@ -449,9 +456,12 @@ void gs_user_game_loop( void ) {
             }
             break;
         case PH_WARP:
-            if ( ! wait++ )
+            // leave Screen01 with E1 over the hero's start: the rule warps
+            // before E1 moves again (U-game_state-09)
+            if ( game_state.current_screen == MAP_INITIAL_SCREEN &&
+                game_state.current_screen_ptr->enemy_data.enemies[ 0 ].position.y.part.integer == S1_Y )
                 SET_USER_FLAG( 0x01 );
-            else if ( game_state.current_screen != MAP_INITIAL_SCREEN ) {
+            if ( game_state.current_screen != MAP_INITIAL_SCREEN ) {
                 // the warp rule stored flow var 2; more state changed for
                 // game 2 to start without (U-game_state-02)
                 chk16( ID( C02, 4 ), all_flow_vars[ 2 ], 7 );
@@ -461,7 +471,7 @@ void gs_user_game_loop( void ) {
                 invert_states( MAP_INITIAL_SCREEN );
                 phase = PH_DIE;
                 wait = 0;
-            } else if ( wait > TIMEOUT ) {
+            } else if ( ++wait > TIMEOUT ) {
                 chk( ID( C02, 5 ), 0 );			// no warp
                 report_and_finish();
             }
@@ -478,6 +488,8 @@ void gs_user_game_loop( void ) {
             }
             break;
         default:	// PH_G2: game 2 ends after 10 iterations
+            // U-game_state-09: E1 was left over the hero's start
+            chk16( ID( C09, 1 ), game_state.hero.health.num_lives, NUM_LIVES );
             if ( ++wait == 10 )
                 SET_USER_FLAG( 0x02 );
             else if ( wait > TIMEOUT ) {

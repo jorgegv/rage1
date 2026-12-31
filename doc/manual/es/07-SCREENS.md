@@ -539,5 +539,4 @@ empiezan por `build/`, porque el build trabaja sobre una copia: cambia el ficher
 - El [capítulo del tutorial sobre las pantallas](../../tutorial/es/TUT050-SCREENS.md).
 - [Reglas](11-RULES.md), para todo lo que pueden hacer las hotzones y los estados;
   [BTiles](05-BTILES.md); [Dibujar el mapa con MAPGEN](15-MAPGEN.md).
-- Documentos de diseño (en inglés): [MAP-SCREEN-DATA-DESIGN](../../design/MAP-SCREEN-DATA-DESIGN.md) y
-  [RECIPES](../../design/RECIPES.md).
+- Documento de diseño (en inglés): [MAP-SCREEN-DATA-DESIGN](../../design/MAP-SCREEN-DATA-DESIGN.md).

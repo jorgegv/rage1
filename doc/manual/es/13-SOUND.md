@@ -302,9 +302,7 @@ BEGIN_RULE
 END_RULE
 ```
 
-* En algunos juegos verás el `NAME` solo: `TRACKER_SELECT_SONG menu_song`. También funciona, pero solo
-  si la línea `TRACKER_SONG` está en el propio `GAME_CONFIG`, no en un parche. El nombre largo funciona
-  siempre.
+* También puedes escribir el `NAME` solo, como hacen algunos juegos: `TRACKER_SELECT_SONG menu_song`.
 * Después de `TRACKER_SELECT_SONG` necesitas `TRACKER_MUSIC_START`: sin él hay silencio.
 * Elegir una canción también detiene los efectos, así que elígela primero y toca el efecto después.
 * Con `vortex2`, o sin `FX_CHANNEL`, `TRACKER_PLAY_FX` no hace nada. Un número que no está en la tabla
@@ -322,7 +320,7 @@ Con `#include "rage1/audio.h"`:
 
 | Función | Qué hace |
 |---|---|
-| `audio_music_select_song( TRACKER_SONG_MENU_SONG )` | Elige una canción: `TRACKER_SONG_` y su nombre en mayúsculas. Si es la que ya está elegida, no cambia nada |
+| `audio_music_select_song( TRACKER_SONG_MENU_SONG )` | Elige una canción: `TRACKER_SONG_` y su nombre en mayúsculas. Si es la que ya está elegida, no cambia nada, salvo con una [canción comprimida](#canciones-comprimidas), que vuelve a empezar |
 | `audio_music_rewind()` | Vuelve al principio de la canción |
 | `audio_music_start()` | Arranca, o sigue |
 | `audio_music_stop()` | Se detiene |
@@ -471,7 +469,8 @@ Y con cualquier canción comprimida:
 | `TRACKER: TYPE is mandatory, must be one of arkos2,vortex2` | Falta `TYPE`, o está en mayúsculas | Escríbelo como en el mensaje |
 | `TRACKER: unknown song name in IN_GAME_SONG parameter` | Ninguna `TRACKER_SONG` tiene ese nombre | Comprueba los nombres |
 | `TRACKER: no music songs defined (TRACKER_SONG directive)` | Hay un `TRACKER` y ninguna `TRACKER_SONG` | Añade la canción |
-| `Undefined identifier 'menu_song'` | Una regla nombra una canción que no existe, o que está en un parche | Escribe `TRACKER_SONG_MENU_SONG`, y comprueba el nombre |
+| `RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG` | Una regla elige una canción, y el juego no tiene música | Añade el `TRACKER` y la canción, o quita la regla |
+| `Undefined identifier 'menu_song'` | Una regla nombra una canción que no existe | Comprueba el nombre |
 | `Undefined identifier 'TRACKER_IN_GAME_SONG'` | Una regla o tu código lo usa, y no hay `IN_GAME_SONG` | Añádelo, o escribe el nombre de una canción |
 | `TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)` | No hay un fichero con los efectos | Añade la `TRACKER_FXTABLE`, o quita `FX_CHANNEL` |
 | `TRACKER: <file>, line N: FX_CHANNEL can only be 0, 1 or 2` | Un canal que no existe | Usa uno de los tres |

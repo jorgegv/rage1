@@ -298,33 +298,34 @@ sub layout_problems {
 # tree for loadertool.pl, laid out as it reads it from its working directory
 # (Makefile-128/-48 "-i build/generated -o build/generated/asmloader"):
 #
-#   <tmp>/build/game_data/game_config/Game.gdata   ZX_TARGET, SINGLE_USE_BLOBs
+#   <tmp>/build/game_data/game_config/Game.gdata   ZX_TARGET
+#   <tmp>/build/generated/single_use_blobs         the SUBs, as datagen leaves them
 #   <tmp>/main_CODE.bin                            main binary
 #   <tmp>/build/generated/bank_N.bin, sub_<name>.bin[.zx0]
 #
 # The gdata's ZX_TARGET is gdata_target if given, else target (a forced build
 # runs loadertool with a target the gdata does not declare).
-# load/org/run are written to the SINGLE_USE_BLOB line as given (strings, so
+# load/org/run are written to the line of the SUB as given (strings, so
 # a case can use decimal, 0x or $ notation); org/run/compress only if
-# defined.  A commented-out SINGLE_USE_BLOB line is added: it must be ignored.
+# defined.
 sub make_loader_tree {
     my %o = @_;
     my $dir = tempdir( 'loadertool-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my $gen = "$dir/build/generated";
     make_path( "$gen/asmloader" );
-    my $gdata = "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t" . ( $o{'gdata_target'} // $o{'target'} ) . "\n"
-        . "//\tSINGLE_USE_BLOB\tNAME=ghost LOAD_ADDRESS=0x6000\n";
+    my $gdata = "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t" . ( $o{'gdata_target'} // $o{'target'} ) . "\nEND_GAME_CONFIG\n";
+    my $list = '';
     for my $s ( @{ $o{'subs'} || [] } ) {
-        $gdata .= "\tSINGLE_USE_BLOB\tNAME=$s->{name} LOAD_ADDRESS=$s->{load}";
-        $gdata .= " ORG_ADDRESS=$s->{org}" if defined $s->{'org'};
-        $gdata .= " RUN_ADDRESS=$s->{run}" if defined $s->{'run'};
-        $gdata .= " COMPRESS=$s->{compress}" if defined $s->{'compress'};
-        $gdata .= "\n";
+        $list .= "NAME=$s->{name} LOAD_ADDRESS=$s->{load}";
+        $list .= " ORG_ADDRESS=$s->{org}" if defined $s->{'org'};
+        $list .= " RUN_ADDRESS=$s->{run}" if defined $s->{'run'};
+        $list .= " COMPRESS=$s->{compress}" if defined $s->{'compress'};
+        $list .= "\n";
         write_file( "$gen/sub_$s->{name}.bin", bytes( 300, $s->{'size'} ) );
         write_file( "$gen/sub_$s->{name}.bin.zx0", bytes( 301, $s->{'zsize'} ) ) if $s->{'compress'};
     }
-    $gdata .= "END_GAME_CONFIG\n";
     write_file( "$dir/build/game_data/game_config/Game.gdata", $gdata );
+    write_file( "$gen/single_use_blobs", $list ) if $list ne '';
     write_file( "$dir/main_CODE.bin", bytes( 2, $o{'main'} ) );
     write_file( "$gen/bank_$_.bin", bytes( 400 + $_, $o{'banks'}{ $_ } ) ) for keys %{ $o{'banks'} || {} };
     return $dir;

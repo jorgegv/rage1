@@ -59,7 +59,7 @@ Están también los bloques `PATCH_`, que cambian un bloque ya definido: ver
 
 ```
 	ENEMY	NAME=Ghost3 SPRITE=GhostPNG MOVEMENT=LINEAR \
-		XMIN=8 YMIN=8 XMAX=233 YMAX=159 \
+		XMIN=8 YMIN=8 XMAX=232 YMAX=159 \
 		INITX=50 INITY=108 DX=1 DY=2 \
 		SPEED_DELAY=1 ANIMATION_DELAY=25 \
 		BOUNCE=1 COLOR=INK_GREEN
@@ -274,7 +274,7 @@ Este añade un enemigo a la pantalla `Screen01`:
 // game_data/patches/map/Screen01.gdata
 PATCH_SCREEN NAME=Screen01
 	ENEMY	NAME=Ghost3 SPRITE=GhostPNG MOVEMENT=LINEAR \
-		XMIN=8 YMIN=8 XMAX=233 YMAX=159 \
+		XMIN=8 YMIN=8 XMAX=232 YMAX=159 \
 		INITX=50 INITY=108 DX=1 DY=2 \
 		SPEED_DELAY=1 ANIMATION_DELAY=25 \
 		BOUNCE=1 COLOR=INK_GREEN
@@ -312,6 +312,7 @@ Casi todo se añade:
 | `HERO`, `BACKGROUND`, `TITLE`, `DATASET` | La línea sustituye a la de la pantalla |
 | `DEFINE` | Se añade. Si su `DIGRAPH` ya está definido, sustituye a ese |
 | `SCREEN_DATA` | Un dibujo nuevo de toda la zona de juego: ver más abajo |
+| `NAME` | No se puede cambiar: un nombre que no es el de la pantalla es un error |
 
 Una línea con el nombre de un obstáculo que la pantalla ya tiene no lo sustituye: te quedas con los
 dos.
@@ -366,28 +367,22 @@ PATCH_HERO NAME=Hero
 END_HERO
 ```
 
-Dos directivas necesitan más cuidado, porque en un parche los valores que no escribes *no* toman su
-valor por defecto:
-
-- `DAMAGE_MODE`: escribe `HEALTH_MAX`, `ENEMY_DAMAGE` e `IMMUNITY_PERIOD`, los tres.
-- `BULLET`: un parche puede cambiar el disparo de un héroe que ya lo tiene desde el principio de la
-  partida, y tiene que decir `INITIALLY_ENABLED=1`; sin eso el héroe no puede disparar. Un parche no
-  puede dar un disparo a un héroe que no lo tiene, ni hacer que el héroe encuentre el arma durante la
-  partida (`WEAPON_ITEM`) si antes no era así. Para eso, sustituye el fichero entero del héroe en un
-  overlay.
+El resultado es el mismo que si hubieras escrito la línea en el fichero del héroe: un argumento que no
+escribes toma su valor por defecto, no el que tenía allí. Un parche también puede darle al héroe algo
+que no tiene, como un `BULLET`.
 
 ### `PATCH_GAME_CONFIG`
 
 | Directiva | En un parche |
 |---|---|
-| `SCREEN`, `DEFAULT_BG_ATTR`, las `*_AREA`, `COLOR`, `CUSTOM_CHARSET`, `GFX_BACKEND`, `BIN_TARGET`, `CPC_MODE`, `CPC_PALETTE`, y todas las demás que solo tienen una línea en la configuración | La línea sustituye a la vieja, con todos sus argumentos: `GAME_AREA TOP=2` sola es un error, porque faltan los otros tres lados |
-| `LOADING_SCREEN` | En el CPC sustituye a la vieja, pero si esa tenía `WAIT_ANY_KEY=1` el juego sigue esperando la tecla. **En el ZX un parche no puede cambiar la imagen**: escribe la línea en la propia configuración, o en un fichero de configuración entero en el overlay |
+| `SCREEN`, `DEFAULT_BG_ATTR`, las `*_AREA`, `COLOR`, `CUSTOM_CHARSET`, `GFX_BACKEND`, `BIN_TARGET`, `LOADING_SCREEN`, `CPC_MODE`, `CPC_PALETTE`, y todas las demás que solo tienen una línea en la configuración | La línea sustituye a la vieja, con todos sus argumentos: `GAME_AREA TOP=2` sola es un error, porque faltan los otros tres lados |
 | `SOUND`, `CPC_SOUND_MAP`, `CPC_COLOR_MAP` | Sustituye solo los eventos, o los colores, que nombra el parche |
 | `TRACKER` | Sustituye solo los argumentos que da el parche. `TYPE` tiene que estar siempre |
 | `GAME_FUNCTION` | Sustituye la función de ese `TYPE`. Si la vieja está en un codeset (`CODESET=`), tiene que seguir existiendo en tu código. `TYPE=CUSTOM` se añade |
 | `TRACKER_SONG`, `CRUMB_TYPE` | Se añaden. El nombre tiene que ser nuevo: uno que ya está es un error |
-| `SINGLE_USE_BLOB` | No en un parche: el build solo ve los que están en `game_config/Game.gdata` |
+| `SINGLE_USE_BLOB` | Se añade, después de los de la configuración. El nombre tiene que ser nuevo |
 | `BINARY_DATA` | Se añade |
+| `PLATFORM`, `ZX_TARGET` | No pueden estar en un parche: es un error. Para compilar para otra máquina, ver [más abajo](#ficheros-para-una-sola-máquina-overlays) |
 
 `games/tutorial` tiene este para el ZX Spectrum 128K, que añade la música:
 
@@ -405,7 +400,7 @@ END_GAME_CONFIG
   para una sola máquina, sustituye el fichero entero en un overlay.
 - **Cambiar una regla.** No existe `PATCH_RULE`, porque las reglas no tienen nombre. Sí puedes
   *añadir* reglas: un fichero con bloques `BEGIN_RULE` normales, en `flow/` o en `patches/flow/`. Si
-  una regla nombra algo que añade un parche (una hotzone, un enemigo, una canción), tiene que estar en
+  una regla nombra algo que añade un parche (una hotzone, un enemigo), tiene que estar en
   `patches/flow/`: `flow/` se lee antes.
 - **Definir la cosa.** `PATCH_BTILE NAME=Foo` es un error si no hay un BTile `Foo`.
 
@@ -456,7 +451,7 @@ PATCH_GAME_CONFIG
 END_GAME_CONFIG
 ```
 
-No escribas `PLATFORM` en él: el build ya lo sabe.
+No escribas `PLATFORM` en él, que sería un error: el build ya lo sabe.
 
 Hay tres formas de usar un overlay:
 
@@ -530,8 +525,9 @@ no está bien escrita, o es de otro tipo de bloque, o lo que va detrás no es lo
 
 ### Errores en un bloque
 
-Salen en la línea `END_`, cuando datagen tiene el bloque entero y en él falta algo, o sobra. También
-paran el build. Dicen el nombre de la cosa, pero no siempre el fichero:
+Salen en la línea `END_`, cuando datagen tiene el bloque entero y en él falta algo, o sobra; los del
+héroe, cuando ya se han leído todos los ficheros. También paran el build. Dicen el nombre de la cosa,
+pero no siempre el fichero:
 
 ```
 Btile 'Live' should have 8 PIXELS elements

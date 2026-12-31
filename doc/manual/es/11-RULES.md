@@ -206,8 +206,7 @@ necesitarás:
 
 Se desactivan cuando empieza cada vuelta (`F_LOOP_WARP_TO_SCREEN`, cuando se hace el cambio). Así que
 una regla `GAME_LOOP` solo ve los que han activado las reglas anteriores; una regla `__EVENTS__` los ve
-todos. Hay uno más, `F_LOOP_ITEM_GRABBED`, que el motor no activa nunca: para saber que se ha recogido
-un objeto, usa el evento `E_ITEM_WAS_GRABBED`.
+todos. Para saber que se ha recogido un objeto, usa el evento `E_ITEM_WAS_GRABBED`.
 
 ### Números tuyos: las variables de flujo
 
@@ -464,7 +463,9 @@ END_RULE
 * En la misma vuelta pueden ocurrir varios eventos: cada regla mira el suyo.
 * **Usa `GAME_EVENT_HAPPENED` solo en reglas `__EVENTS__`.** Los eventos se olvidan al empezar cada
   vuelta, antes de que se ejecuten las reglas de la pantalla, así que en una regla de una pantalla no
-  se cumple nunca.
+  se cumpliría nunca, y el build se para con un error. Los números `0x40` y `0x80` son la excepción:
+  RAGE1 no los usa, así que están libres para un evento que active una función tuya con
+  `SET_GAME_EVENT( 0x40 )` en una regla anterior de la misma vuelta.
 * En una regla `__EVENTS__` no uses las condiciones y acciones que necesitan el nombre de una hotzone,
   un BTile o un enemigo (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...). Esos nombres pertenecen a una
   pantalla, y un evento puede ocurrir en cualquiera: cambiaría lo que no es. Para hacerlo, activa un
@@ -763,13 +764,13 @@ ficheros GDATA](03-GDATA-FILES.md).
 | `WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP` | Un momento que no existe | Usa uno de los tres |
 | `At least one DO clause must be specified` | La regla no hace nada | Añade un `DO` |
 | `RULE: <file>, line N: unknown CHECK name 'X'` (o `unknown DO name`) | El nombre no es uno de los de este capítulo | Compruébalo. También sale con el nombre de un `DO` después de `CHECK`, o al revés |
+| `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | Las reglas de una pantalla no ven los eventos | Escribe `SCREEN __EVENTS__`. Si es solo para esa pantalla, activa ahí un flag de usuario y míralo en la regla de la pantalla |
 | `Rule for screen 'S': HERO_OVER_HOTZONE: undefined hotzone 'X'` (lo mismo para un BTile o un enemigo) | En la pantalla de la regla no hay nada con ese `NAME` | Usa el `NAME` de su línea en esa pantalla |
 | `Rule for screen 'S': WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | La pantalla no existe | Comprueba el nombre |
 | `CALL_CUSTOM_FUNCTION: NAME parameter is mandatory` | Falta `NAME=` | Añádelo |
 | `RULE: <file>, line N: BEGIN_RULE without END_RULE` | La regla no está cerrada | Añade `END_RULE` |
 | `... CPC_SET_INK: PEN=7, but CPC_MODE 1 has pens 0..3 (and BORDER)` | El modo de vídeo no tiene esa pluma | Usa una que tenga |
 | `ENABLE_...` o `DISABLE_...` no hace nada | El BTile o la hotzone no tiene `CAN_CHANGE_STATE=1` | Añade `ACTIVE` y `CAN_CHANGE_STATE=1` a su línea |
-| Una regla con `GAME_EVENT_HAPPENED` no funciona nunca | Está en las reglas de una pantalla | Ponla en `__EVENTS__` |
 | El héroe salta de una pantalla a otra sin parar | Aparece encima de la hotzone que lo lleva de vuelta | Aleja de ella unos píxeles `DEST_HERO_X` o `DEST_HERO_Y` |
 | Un sonido o un mensaje se repite todo el rato | Una regla `GAME_LOOP` que se cumple en todas las vueltas | Añade un flag: [Hacer algo una sola vez](#hacer-algo-una-sola-vez) |
 | Dos reglas, y la segunda actúa en el momento equivocado | La primera ha cambiado lo que comprueba la segunda | Cambia el orden de las reglas |
@@ -784,5 +785,4 @@ ficheros GDATA](03-GDATA-FILES.md).
 * [Pantallas](07-SCREENS.md), para las hotzones y las cosas que pueden cambiar, y [Objetos y
   crumbs](10-ITEMS.md)
 * [Tu propio código](12-GAME-FUNCTIONS.md), para las funciones a las que llaman las reglas
-* [RECIPES.md](../../design/RECIPES.md) y [GAME-EVENTS.md](../../design/GAME-EVENTS.md) (en inglés),
-  notas sobre el diseño del motor
+* [GAME-EVENTS.md](../../design/GAME-EVENTS.md) (en inglés), sobre el diseño de los eventos en el motor

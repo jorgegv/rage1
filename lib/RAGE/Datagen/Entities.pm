@@ -35,11 +35,11 @@ use RAGE::Datagen::Util qw( optional_hex_decode );
 
 use Exporter 'import';
 our @EXPORT_OK = qw(
-    validate_and_compile_hero validate_hero_lives generate_hero generate_bullets
+    validate_and_compile_hero generate_hero generate_bullets
     generate_items generate_crumb_types
 );
 
-# LIVES checks, also run after a PATCH_HERO (which may replace LIVES)
+# LIVES checks
 sub validate_hero_lives {
     my ( $ctx, $hero ) = @_;
     # LIVES MAX_LIVES: optional, 1..255, default 255; INC_LIVES saturates at
@@ -104,6 +104,10 @@ sub validate_and_compile_hero {
     };
     my $damage_mode;
     if ( defined( $hero->{'damage_mode'} ) ) {
+        add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE' );
+        if ( defined( $hero->{'damage_mode'}{'health_display_function'} ) ) {
+            add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE_USE_HEALTH_DISPLAY_FUNCTION' );
+        }
         # merge the provided parameters with the defaults
         $damage_mode = { %{ $default_damage_mode }, %{ $hero->{'damage_mode'} } };
     } else {

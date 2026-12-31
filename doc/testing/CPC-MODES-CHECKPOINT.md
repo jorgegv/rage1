@@ -3,8 +3,7 @@
 Epic #420, phase 6, task 6.7 (#434). One demo game per `CPC_MODE` value,
 each built for the CPC 464 and the CPC 6128, with its tier C reference
 screenshots. The modes are described in
-[USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md), "CPC video modes", and in
-[DATAGEN.md](../design/DATAGEN.md), `CPC_MODE`.
+[The Amstrad CPC](../manual/17-CPC.md#cpc_mode-the-screen-mode).
 
 ## How to look at a demo
 

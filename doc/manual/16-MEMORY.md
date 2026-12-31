@@ -215,23 +215,23 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   startup       $8184  $8489    774
   data          $848a  $8dd7   2381
   bss           $8dd7  $9166    911
-  code          $9166  $c90c  14246
+  code          $9166  $c8f1  14219
   sp1data       $d1ed  $ffff  11795
 
-  TOTAL                       46881
-  FREE                         2271
+  TOTAL                       46854
+  FREE                         2298
 
 BANK 1 [codeset/dataset]
 
   DATASET              SIZE   CSIZE
-  dataset_0            1565     986
-  dataset_1             676     443
+  dataset_0            1507     953
+  dataset_1             660     432
   dataset_2            1354     811
 
   Max. allowed dataset size: 7684
 
-  TOTAL                        2240
-  FREE                        14144
+  TOTAL                        2196
+  FREE                        14188
 ```
 
 (It goes on with bank 4, RAGE1's own code, and bank 6, the codeset.)
@@ -250,10 +250,10 @@ BANK 1 [codeset/dataset]
 
 How to read it:
 
-1. **`FREE` of the first block** is what the program can still grow: 2,271 bytes here. On the
+1. **`FREE` of the first block** is what the program can still grow: 2,298 bytes here. On the
    ZX 48 it is the only `FREE` there is.
 2. **`SIZE` of a dataset** is what it takes unpacked. It must not be greater than `Max.
-   allowed dataset size`. Here the largest has 1,565 bytes of 7,684, so it can take many
+   allowed dataset size`. Here the largest has 1,507 bytes of 7,684, so it can take many
    more screens.
 3. **`CSIZE`** is what the dataset takes packed, in the bank. The `FREE` of each bank says
    how much more fits. On the ZX 128 an empty bank is not in the report: count 16,384 bytes
@@ -721,9 +721,8 @@ SINGLE_USE_BLOB	NAME=sp1buf LOAD_ADDRESS=0xD1ED
 
 The addresses can be decimal, or hexadecimal with `0x` or `$`.
 
-- Write these lines in the file `game_config/Game.gdata` itself. The build looks for them
-  only there: not in other files, and not in a patch.
-- The SUBs are all loaded first, and then run in the order of the lines.
+- The SUBs are all loaded first, and then run in the order of the lines. Those of a
+  patch go after the others.
 - If `ORG_ADDRESS` is not `LOAD_ADDRESS`, and it is not packed, the SUB is swapped with what
   is at `ORG_ADDRESS`, runs, and is swapped back. Nothing is lost.
 
@@ -903,7 +902,6 @@ write it so that it compiles to less.
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | a SUB in the dataset buffer, on the ZX 48 | load it at `0xC000` or higher |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | it cannot be unpacked over itself | give another `ORG_ADDRESS` |
 | `SUB 'a' LOAD_ADDRESS overlaps with SUB 'b'` | two SUBs in the same place | move one |
-| The SUB is not in the game, and there is no error | its line is in a patch or in another file | write it in `game_config/Game.gdata` |
 | The SUB hangs the machine | its `ORG` is not its `ORG_ADDRESS`, it enables the interrupts (ZX), or uses too much stack | see [Writing one](#writing-one) |
 | The CPC stops with a red border | the stack is full | use fewer local variables, above all arrays: make them `static` |
 | `'memory_map.cpc-banked.shared_btile_cells_size' is not in this file any more` | an old `rage1-config.yml` | take that line out, and write `SHARED_BTILE_CELLS` in the `GAME_CONFIG` |

@@ -116,8 +116,9 @@ Finally, the game must know which screen to start at: in `Game.gdata`, the
 ```
 
 The `SCREEN` element has many more settings, which the next chapters add
-to our bedroom: see [DATAGEN.md](../design/DATAGEN.md), section "SCREEN data", for
-all of them, and section "GAME_CONFIG data" for the areas and colours.
+to our bedroom: see [Screens](../manual/07-SCREENS.md) in the manual for all of
+them, and [The game configuration](../manual/04-GAME-CONFIG.md) for the areas and
+colours.
 
 ## The result
 

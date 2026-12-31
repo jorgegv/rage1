@@ -26,7 +26,8 @@ package RAGE::Datagen::FlowRules;
 ## emitters here, are module-private lexicals (moved verbatim).  Behaviour (and
 ## emitted bytes — including rule dedup ordering) is unchanged.
 ##
-## Exported: find_existing_rule_index, validate_and_compile_rule (parse-time),
+## Exported: find_existing_rule_index, validate_and_compile_rule,
+## check_flow_rule_name_is_known, check_flow_rule_events_are_seen (parse-time),
 ## generate_flow_rules, generate_game_events_rule_table (emit-time).
 ## generate_rule_checks and generate_rule_actions are internal helpers.
 ##
@@ -44,7 +45,7 @@ use Exporter 'import';
 our @EXPORT_OK = qw(
     find_existing_rule_index validate_and_compile_rule
     generate_flow_rules generate_game_events_rule_table
-    check_flow_rule_name_is_known
+    check_flow_rule_name_is_known check_flow_rule_events_are_seen
 );
 
 sub find_existing_rule_index {
@@ -277,15 +278,6 @@ sub validate_and_compile_rule {
             $action_data = sprintf( "{ .pen = %d, .hw_ink = %s }", ( $pen eq 'BORDER' ? 16 : $pen ), $ink );
         }
 
-        # tracker_select_song specific
-        if ( $action =~ /^TRACKER_SELECT_SONG/ ) {
-            # $action_data may contain the song name - convert into the song
-            # index into the songs table
-            if ( defined( $ctx->{game_config}->{'tracker'}{'song_index'}{ $action_data } ) ) {
-                $action_data = $ctx->{game_config}->{'tracker'}{'song_index'}{ $action_data };
-            }
-        }
-
         # regenerate the value with the filtered data
         $do = sprintf( "%s\t%s", $action, $action_data );
     }
@@ -383,6 +375,24 @@ sub check_flow_rule_name_is_known {
     }
 }
 
+# reports the GAME_EVENT_HAPPENED checks ($checks: [ event, line ]) of a rule
+# of a screen (#539): the engine forgets the events before it runs those rules
+# (game_loop.c), so they are never true.  0x40 and 0x80 are not events of the
+# engine (E_* in game_state.h): a function of the game can set them in an
+# earlier rule, and then the check sees them
+sub check_flow_rule_events_are_seen {
+    my ( $ctx, $screen, $checks, $file ) = @_;
+    return if $screen eq '__EVENTS__';
+    foreach my $chk ( @$checks ) {
+        my ( $event, $line ) = @$chk;
+        next if grep { ( /^0x/i ? hex( $_ ) : $_ ) & 0xC0 } $event =~ /\b(0x[0-9a-f]+|\d+)\b/gi;
+        warn "RULE: $file, line $line: GAME_EVENT_HAPPENED $event is never true in a rule of a screen ('$screen'): " .
+            "write SCREEN __EVENTS__ in its place, or, for this screen only, set a user flag in an __EVENTS__ rule " .
+            "and look at it here with CHECK USER_FLAG_IS_SET\n";
+        $ctx->{input_errors}++;
+    }
+}
+
 sub generate_rule_checks {
     my ( $ctx, $rule, $index ) = @_;
     my $num_checks = scalar( @{ $rule->{'check'} } );
@@ -418,6 +428,10 @@ sub generate_rule_actions {
         # CPC_SET_INK: a colour name, now that the CPC_COLOR_MAP is known
         $action_data =~ s/\.hw_ink = ([A-Z_]+)/sprintf( '.hw_ink = 0x%02x', hw_ink_of_fw( fw_of_color_name( $ctx, $1 ) ) )/e
             if $action eq 'CPC_SET_INK';
+        # TRACKER_SELECT_SONG: a song name, now that those of the patches are
+        # known (#537), as its index into the songs table
+        $action_data = $ctx->{game_config}->{'tracker'}{'song_index'}{ $action_data } // $action_data
+            if $action eq 'TRACKER_SELECT_SONG';
         $output .= sprintf( "\t{ .type = RULE_ACTION_%s, %s },\n",
             $action,
             sprintf( $action_data_output_format->{ $action }, $action_data || 0 )

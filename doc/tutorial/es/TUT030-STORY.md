@@ -45,7 +45,7 @@ El jugador mueve a Marcos con las teclas por defecto: Q (arriba), A
 
 A partir de la historia ya podemos hacer la lista de lo que vamos a
 necesitar.  Estos son los tipos de cosas que conoce RAGE1 (ver
-[USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md), sección "Game Entities", para
+[De qué está hecho un juego](../../manual/es/02-GAME-LAYOUT.md), en el manual, para
 una descripción corta de cada uno):
 
 - **El héroe**: Marcos, y sus pompas (los disparos del héroe).

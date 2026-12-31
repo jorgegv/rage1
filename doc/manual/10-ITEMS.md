@@ -343,4 +343,4 @@ Then put the crumbs well apart, because two that are touched at the same moment 
 - `games/crumbs`: a screen with crumbs.
 - `games/get_weapon`: an item that is a weapon.
 - [Screens](07-SCREENS.md), [Rules](11-RULES.md), [Your own code](12-GAME-FUNCTIONS.md).
-- Design documents: [RECIPES](../design/RECIPES.md) and [GAME-EVENTS](../design/GAME-EVENTS.md).
+- Design document: [GAME-EVENTS](../design/GAME-EVENTS.md).

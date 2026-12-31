@@ -18,6 +18,11 @@
 # rule, must be rejected by datagen with the file and line (D-13, fixed by
 # #228: datagen accepted it and the C compiler failed later).
 #
+# TRACKER_SELECT_SONG by NAME gives the index of a song of a patch too, from a
+# rule in flow/ or in patches/flow/, both read before patches/game_config/
+# (#537); a number and a C name go to the table as they are; without a
+# TRACKER it is an error.
+#
 # CPC_SET_INK (#433, #441) on a CPC 6128: its table entries and feature; its
 # PEN must be one of the CPC_MODE's pens, or BORDER, which fails with the
 # file and line otherwise; on ZX it generates nothing: no feature, no table
@@ -62,7 +67,8 @@ my @checks = (
     [ 'GAME_TIME_EQUAL 12',			'.data.game_time.seconds = 12' ],
     [ 'GAME_TIME_MORE_THAN 13',			'.data.game_time.seconds = 13' ],
     [ 'GAME_TIME_LESS_THAN 14',			'.data.game_time.seconds = 14' ],
-    [ 'GAME_EVENT_HAPPENED 3',			'.data.game_event.event = 3' ],
+    # an event of the game's own (0x40, 0x80): a rule of a screen can see it (#539)
+    [ 'GAME_EVENT_HAPPENED 0x40',		'.data.game_event.event = 0x40' ],
 );
 
 my @actions = (
@@ -272,6 +278,20 @@ for my $m ( [ '1_MONO', 1 ], [ '1_MONO', 3, 'CPC_PALETTE 0,20,26,6' ], [ '2', 1 
         'CPC_SET_INK on ZX: the second rule has no actions' );
 }
 
+# the events of the engine in a game events rule (#539: T-datagen-04 has
+# them in the rules of a screen, where they are an error), also when WHEN is
+# given, that is ignored there
+{
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', join( '', "BEGIN_RULE\n", map( { "\t$_\n" }
+        'SCREEN __EVENTS__', 'WHEN GAME_LOOP', 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'CHECK GAME_EVENT_HAPPENED 3', 'DO END_OF_GAME' ), "END_RULE\n" ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'GAME_EVENT_HAPPENED in __EVENTS__: datagen exits 0' ) or diag( $res->{err} );
+    like( slurp( "$res->{gen}/game_data.c" ),
+        qr/^\t\{ \.type = RULE_CHECK_GAME_EVENT_HAPPENED, \.data\.game_event\.event = E_HERO_DIED \},\n\t\{ \.type = RULE_CHECK_GAME_EVENT_HAPPENED, \.data\.game_event\.event = 3 \},$/m,
+        'GAME_EVENT_HAPPENED in __EVENTS__: table entries' );
+}
+
 # unknown names: rejected with file and line (D-13, #228), in a screen rule and
 # in a game events rule; the unknown name is on line 4 of the rule file
 my @events = ( 'SCREEN __EVENTS__', 'CHECK GAME_EVENT_HAPPENED 1' );
@@ -289,6 +309,39 @@ for my $case (
     like( $res->{err}, qr{^RULE: \S*flow/Rules\.gdata, line 4: unknown $keyword name '$name'$}m,
         "unknown $keyword name in a $where rule: message names it, the file and the line" );
     like( $res->{err}, qr/^\*\*\* 1 errors were found in configuration$/m, "unknown $keyword name in a $where rule: one error" );
+}
+
+# TRACKER_SELECT_SONG: the songs of the GAME_CONFIG and those of a patch (#537)
+{
+    my $rule = sub { return join( '', "BEGIN_RULE\n\tSCREEN\tMain\n\tWHEN\tENTER_SCREEN\n", ( map { "\tDO\tTRACKER_SELECT_SONG $_\n" } @_ ), "END_RULE\n" ) };
+    my $song = sub { return "TRACKER_SONG NAME=$_[0] FILE=game_data/music/$_[0].asm" };
+    my $tmp = make_game();
+    write_file( $tmp, "music/$_.asm", "; song stub\n" ) for qw( first second third );
+    add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2 IN_GAME_SONG=first', $song->( 'first' ) );
+    write_file( $tmp, 'patches/game_config/Songs.gdata', join( "\n\t", 'PATCH_GAME_CONFIG', $song->( 'second' ), $song->( 'third' ) ) . "\nEND_GAME_CONFIG\n" );
+    write_file( $tmp, 'flow/Songs.gdata', $rule->( 'second', 'first' ) );
+    write_file( $tmp, 'patches/flow/Songs.gdata', $rule->( 'third', 1, 'TRACKER_SONG_THIRD', 'TRACKER_IN_GAME_SONG' ) );
+    my $r = run_datagen( $tmp );
+    is( $r->{status}, 0, 'songs of a patch: datagen exits 0' ) or diag( $r->{err} );
+    is( $r->{err}, '', 'songs of a patch: no warnings' );
+    is_deeply( [ slurp( "$r->{gen}/game_data.c" ) =~ /\.num_song = (\w+)/g ], [ qw( 1 0 2 1 TRACKER_SONG_THIRD TRACKER_IN_GAME_SONG ) ],
+        'songs of a patch: a NAME is its index, also in a patch; a number and a C name stay' );
+
+    # all the songs in the patch, and no IN_GAME_SONG (#538)
+    $tmp = make_game();
+    write_file( $tmp, 'music/only.asm', "; song stub\n" );
+    add_lines( $tmp, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'TRACKER TYPE=arkos2' );
+    write_file( $tmp, 'patches/game_config/Songs.gdata', "PATCH_GAME_CONFIG\n\t" . $song->( 'only' ) . "\nEND_GAME_CONFIG\n" );
+    write_file( $tmp, 'flow/Songs.gdata', $rule->( 'only' ) );
+    $r = run_datagen( $tmp );
+    is( $r->{status}, 0, 'songs only in a patch: datagen exits 0' ) or diag( $r->{err} );
+    like( slurp( "$r->{gen}/game_data.c" ), qr/\.num_song = 0\b/, 'songs only in a patch: the index of the NAME' );
+
+    $tmp = make_game();
+    write_file( $tmp, 'flow/Songs.gdata', $rule->( 'first' ) );
+    $r = run_datagen( $tmp );
+    isnt( $r->{status}, 0, 'TRACKER_SELECT_SONG without a TRACKER: datagen fails' );
+    like( $r->{err}, qr/^RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG$/m, 'TRACKER_SELECT_SONG without a TRACKER: the message' );
 }
 
 done_testing();

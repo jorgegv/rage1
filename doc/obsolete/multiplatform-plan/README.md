@@ -1,7 +1,7 @@
 # RAGE1 cross-platform plan (ZX + CPC)
 
 This directory is the **plan deliverable** for [Task 1 of
-`.prompts/2026-05-23.md`](../../.prompts/2026-05-23.md): turn RAGE1
+`.prompts/2026-05-23.md`](../../../.prompts/2026-05-23.md): turn RAGE1
 from a ZX-only engine into a cross-platform engine that builds the
 same game (mostly shared `.gdata` plus minimal per-platform overlays)
 for both **ZX Spectrum** (48 / 128) and **Amstrad CPC** (464 / 664 /
@@ -31,7 +31,7 @@ contact with reality.
 - [3. Subsystem documents](#3-subsystem-documents)
 - [4. Cross-cutting phase sequence](#4-cross-cutting-phase-sequence)
 - [5. Cross-doc decisions reconciled here](#5-cross-doc-decisions-reconciled-here)
-  - [5.1 CPC asset conversion: cpctelera subprocess, not Perl-side encoders](#51-cpc-asset-conversion-cpctelera-subprocess-not-perl-side-encoders)
+  - [5.1 CPC asset conversion: cpctelera subprocess, not Perl-side encoders](#51-cpc-asset-conversion-in-datagen-asset-backend-reversed--was-subprocess)
   - [5.2 Per-platform overlay tree: sibling, not sub-tree](#52-per-platform-overlay-tree-sibling-not-sub-tree)
   - [5.3 Platform-selection rule: CLI \> Game.gdata; no fallback](#53-platform-selection-rule-cli--gamegdata-no-fallback)
   - [5.4 GFX\_BACKEND naming rule: value = library short-name](#54-gfx_backend-naming-rule-value--library-short-name)
@@ -548,7 +548,7 @@ default pen pair configuration).
 **Decision (2026-05-26)**: when a game is in mono mode (existing
 `BUILD_FEATURE_GAMEAREA_COLOR_MONO` build feature, emitted by
 `datagen.pl` from the absence of per-BTile colour data — see
-[tools/datagen.pl:2741-2743](../../tools/datagen.pl#L2741-L2743)),
+[tools/datagen.pl:2741-2743](../../../tools/datagen.pl#L2741-L2743)),
 the CPC backend keeps BTile cell graphic data as **1bpp UDG bytes
 (8 bytes/cell, byte-identical to the ZX version)** and expands each
 cell to a 16-byte mode-1 block **at blit time** via a 512-byte
@@ -580,7 +580,7 @@ Concrete shape on CPC:
 - **BTile struct shape on CPC** under mono mode is identical to ZX
   mono: the `#ifdef BUILD_FEATURE_GAMEAREA_COLOR_FULL`-gated `attrs`
   field stays compiled out
-  ([engine/include/rage1/btile.h:42-44](../../engine/include/rage1/btile.h#L42-L44));
+  ([engine/include/rage1/btile.h:42-44](../../../engine/include/rage1/btile.h#L42-L44));
   no per-BTile colour metadata on either platform.
 
 **Why**: CPC mode-1 doubles BTile graphic bytes vs ZX (16 vs 8); on
@@ -609,8 +609,8 @@ for the new spelling per §5.6.
 **Phase 1 scope**: applies to the **global mono-mode directives
 only** — `gamearea_attr` (the `BUILD_FEATURE_GAMEAREA_COLOR_MONO`
 reference attr, see
-[tools/datagen.pl:3425](../../tools/datagen.pl#L3425)) and
-`DEFAULT_BG_ATTR` ([tools/datagen.pl:782-783, :3309](../../tools/datagen.pl#L782-L783)).
+[tools/datagen.pl:3425](../../../tools/datagen.pl#L3425)) and
+`DEFAULT_BG_ATTR` ([tools/datagen.pl:782-783, :3309](../../../tools/datagen.pl#L782-L783)).
 Per-BTile attrs (full-colour ZX mode) and per-sprite attrs are not
 unified — full-colour CPC bakes colour into the bitmap layer (§5.5),
 and synthesised per-BTile colour tokens are out of scope on CPC
@@ -700,7 +700,7 @@ that could plausibly be partially overridden by either a same-
 platform `patches/` file or a per-platform overlay's `patches/`.
 
 Today the patch mechanism is **screen-only**
-([tools/datagen.pl:250-258](../../tools/datagen.pl#L250-L258),
+([tools/datagen.pl:250-258](../../../tools/datagen.pl#L250-L258),
 [assets.md §1.4](assets.md)). Phase 1 of the multiplatform refactor
 adds at minimum:
 
@@ -724,7 +724,7 @@ out of scope here.
 - The named entity must already exist when the `PATCH_*` directive
   is encountered. Load order is the existing Makefile contract —
   regular files first, patches last
-  ([Makefile.common GDATA_FILES / GDATA_PATCHES](../../Makefile.common)).
+  ([Makefile.common GDATA_FILES / GDATA_PATCHES](../../../Makefile.common)).
 - `PATCH_*` puts the parser into the matching section's state with
   `$cur_*` pointing at the already-loaded struct (no copy), and
   sets a `*_patching` flag that suppresses the normal "push new
@@ -909,7 +909,7 @@ LGPL-3.0" header.) Kept files:
 
 - `cpct_video.asm` — set video mode + program palette (`gfx_init` needs this
   before the first `jsp_redraw`; JSP leaves mode/palette to the caller's `main`,
-  per [external/jsp/doc/CPC-USAGE.md §5](../../external/jsp/doc/CPC-USAGE.md)).
+  per [external/jsp/doc/CPC-USAGE.md §5](../../../external/jsp/doc/CPC-USAGE.md)).
 - `cpct_keyboard.asm` — PPI keyboard-matrix scan + status buffer (JSP provides
   no input; this is RAGE1's only CPC keyboard source — input.md IN6 already
   depends on it, not on the cpctelera library).
@@ -987,8 +987,8 @@ an explicit goal of the JSP switch.
 **The asset-reuse wrinkle (the reason this is a §5 decision):** the ZX test
 games author their graphics **in text mode inside `.gdata`** — `PIXELS` / `MASK`
 ASCII-art blocks (e.g.
-[games/minimal/game_data/sprites/Hero.gdata](../../games/minimal/game_data/sprites/Hero.gdata),
-[games/minimal/game_data/btiles/Live.gdata](../../games/minimal/game_data/btiles/Live.gdata)),
+[games/minimal/game_data/sprites/Hero.gdata](../../../games/minimal/game_data/sprites/Hero.gdata),
+[games/minimal/game_data/btiles/Live.gdata](../../../games/minimal/game_data/btiles/Live.gdata)),
 **not** PNG files. But JSP's CPC asset converters (`cpcgfx.pl`, `gfxgen.pl`,
 A8) consume **PNG** input. To reuse the very same authored assets on CPC, the
 asset pipeline therefore needs a **text-mode → PNG bridge**: synthesise a PNG

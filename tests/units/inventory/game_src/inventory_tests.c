@@ -34,10 +34,10 @@
 // small: on 128K all of it is home code, which must end below 0xC000.
 //
 // Expected values come from the game data (game_data/, game_config.extra)
-// and the documented semantics (doc/design/DATAGEN.md ITEM, CRUMB, CRUMB_TYPE,
+// and the documented semantics (doc/manual/10-ITEMS.md ITEM, CRUMB, CRUMB_TYPE,
 // INVENTORY_AREA; doc/design/GAME-EVENTS.md), never from the engine code under
 // test. The items' masks are the INVENTORY_ITEM_<NAME> constants, the
-// documented way to name an item (DATAGEN.md, CRUMB_TYPE REQUIRED_ITEMS);
+// documented way to name an item (doc/manual/10-ITEMS.md, CRUMB_TYPE REQUIRED_ITEMS);
 // the program checks that they are 16 different single bits.
 
 #include <stdint.h>

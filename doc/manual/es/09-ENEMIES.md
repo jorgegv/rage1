@@ -51,7 +51,7 @@ para la **esquina superior izquierda** del sprite, no para todo él:
 
 ![El rectángulo de un enemigo: la línea continua es para su esquina superior izquierda, la discontinua es todo lo que ocupa](../img/09-enemy-box.png)
 
-El fantasma de la imagen tiene `XMIN=8 YMIN=8 XMAX=233 YMAX=159`. La línea continua es el rectángulo: su
+El fantasma de la imagen tiene `XMIN=8 YMIN=8 XMAX=232 YMAX=159`. La línea continua es el rectángulo: su
 esquina nunca sale de él. La línea discontinua es todo el espacio que puede ocupar, porque su dibujo
 llega 16 píxeles más a la derecha y hacia abajo.
 
@@ -63,8 +63,8 @@ inferior:
   su alto.
 
 Para un sprite de 16x16 en la zona de juego por defecto, cuyas columnas van de la 1 a la 30 (píxeles 8 a
-247), `XMAX` puede llegar hasta `248 - 16 = 232`. El fantasma de la imagen tiene 233, así que en el
-extremo derecho se sale 1 píxel del borde de la zona de juego.
+247), `XMAX` puede llegar hasta `248 - 16 = 232`, como en el fantasma de la imagen. Con 233, en el extremo
+derecho se saldría 1 píxel del borde de la zona de juego.
 
 Si el enemigo no se mueve en una dirección, escribe su posición en los dos límites. El fantasma del
 pasillo tiene `DX=0`, y sus `XMIN`, `XMAX` e `INITX` son todos 184:

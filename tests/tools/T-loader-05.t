@@ -374,8 +374,7 @@ SKIP: {
     my $with_sub = sub {
         my ( $sub_addr, @vars ) = @_;
         my $addr = sprintf( '0x%04X', $sub_addr );
-        write_file( "$mk/build/game_data/game_config/Game.gdata",
-            "BEGIN_GAME_CONFIG\n\tNAME\tTest\n\tZX_TARGET\t48\n\tSINGLE_USE_BLOB\tNAME=late LOAD_ADDRESS=$addr\nEND_GAME_CONFIG\n" );
+        write_file( "$mk/build/generated/single_use_blobs", "NAME=late LOAD_ADDRESS=$addr\n" );
         write_file( "$mk/build/generated/sub_late.bin", 's' x 0x10 );
         my $g = gen( $mk );
         $g->{'status'} == 0 or die "loadertool: $g->{'err'}";
@@ -388,7 +387,7 @@ SKIP: {
     is( $res->{'status'}, 0, 'make boot: a SUB far from GAME' ) or diag( $res->{'out'} . $res->{'err'} );
     $res = $with_sub->( $end_of->( 'boot.bin' ) - 1 );
     ok( $res->{'status'} != 0 && $res->{'err'} =~ /'late'/, 'make boot: a SUB on the last byte of boot.bin: refused' );
-    unlink( "$mk/build/game_data/game_config/Game.gdata" );
+    unlink( "$mk/build/generated/single_use_blobs" );
 
     # WAIT_ANY_KEY: boot_nr.bin is the longer one
     write_file( "$mk/build/generated/features.h", "$features#define BUILD_FEATURE_LOADING_SCREEN_WAIT_ANY_KEY\n" );
@@ -411,7 +410,7 @@ SKIP: {
         write_file( "$mk/build/generated/game_data.h", sprintf( "#define BUILD_SHARED_BTILE_CELLS_BASE     0x%04X\n#define BUILD_SHARED_BTILE_CELLS_MAXSIZE  2048\n#define BUILD_DATASET_BASE_ADDRESS        0x%04X\n",
             $_[0], $_[0] + 2048 ) );
     };
-    unlink( "$mk/build/game_data/game_config/Game.gdata", glob( "$mk/build/generated/asmloader/*" ) );
+    unlink( "$mk/build/generated/single_use_blobs", glob( "$mk/build/generated/asmloader/*" ) );
     write_file( "$mk/build/generated/features.h", $features );
     $res = $game->( 0x100 );
     my $without = $end_of->( 'boot.bin' );
@@ -433,7 +432,7 @@ SKIP: {
     is( $res->{'status'}, 0, 'make boot, shared cells: a SUB right after GAME' ) or diag( $res->{'out'} . $res->{'err'} );
     $res = $with_sub->( $with - 1 );
     ok( $res->{'status'} != 0 && $res->{'err'} =~ /'late'/, 'make boot, shared cells: a SUB on its last byte: refused' );
-    unlink( "$mk/build/game_data/game_config/Game.gdata" );
+    unlink( "$mk/build/generated/single_use_blobs" );
     # a dataset one byte longer than what the block leaves of the buffer: its
     # .bin is there, and make runs only the packing and the checks
     like( $make->( '--eval', "show-var: ; \@echo 'max=\$(DATASET_MAXSIZE)'", 'show-var' )->{'out'}, qr/^max=@{[ 0x30B3 - 0x0900 ]}$/m, 'shared cells: the largest dataset' );

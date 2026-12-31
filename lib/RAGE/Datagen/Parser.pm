@@ -41,9 +41,9 @@ use RAGE::Datagen::BuildFeatures qw( add_build_feature input_backend_for_platfor
 use RAGE::Datagen::Util qw( optional_hex_decode integer_in_range );
 use RAGE::Datagen::Btiles qw( validate_and_compile_btile );
 use RAGE::Datagen::Sprites qw( validate_and_compile_sprite );
-use RAGE::Datagen::Entities qw( validate_and_compile_hero validate_hero_lives );
+use RAGE::Datagen::Entities qw( validate_and_compile_hero );
 use RAGE::Datagen::Screens qw( validate_screen compile_screen compile_screen_data compile_screen_harmful_btiles compile_screen_animated_btiles );
-use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known );
+use RAGE::Datagen::FlowRules qw( validate_and_compile_rule find_existing_rule_index check_flow_rule_name_is_known check_flow_rule_events_are_seen );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( read_input_data );
@@ -158,16 +158,16 @@ sub read_input_data {
     # read and process input
     # A2-4: generalised PATCH directives — each *_patching flag suppresses
     # the normal "push new struct + register in name_to_index" path at the
-    # matching END_*, and (for HERO) skips re-running validate_and_compile_*
-    # on the already-compiled entity; BTILE/SPRITE compile again (#337).
+    # matching END_*; BTILE/SPRITE compile again there (#337).  The HERO is
+    # compiled once, when all the files are read, with its patches (#537).
     # See doc/design/DATAGEN.md "Generalised PATCH directives".
     my $screen_patching     = 0;
     my $btile_patching      = 0;
     my $sprite_patching     = 0;
-    my $hero_patching       = 0;
     my $game_config_patching = 0;
     my %patch_cleared;		# #337: see _patch_replace
     my @patch_screen_data;	# #508: the SCREEN_DATA lines of a PATCH_SCREEN
+    my @rule_events;		# #539: [ event, line ] of each GAME_EVENT_HAPPENED of the rule
     my $pending_split_lines;
     my $pending_line;		# line of the last '\' continuation
 
@@ -295,7 +295,6 @@ sub read_input_data {
                         die "PATCH_HERO: $file, line $current_line: '$name' is not the name of the loaded HERO (loaded: '" . ( $ctx->{hero}->{'name'} // '<unnamed>' ) . "')\n";
                     }
                     $state = 'HERO';
-                    $hero_patching = 1;
                     next;
                 }
                 if ( $line =~ /^BEGIN_SPRITE$/ ) {
@@ -321,6 +320,7 @@ sub read_input_data {
                 if ( $line =~ /^BEGIN_RULE$/ ) {
                     $state = 'RULE';
                     $cur_rule = undef;
+                    @rule_events = ();
                     next;
                 }
                 die "Syntax error: $file, line $current_line: '$line' not recognized (global section)\n";
@@ -570,8 +570,13 @@ sub read_input_data {
             } elsif ( $state eq 'SCREEN' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
-                    check_name_is_new( $ctx, 'SCREEN', $ctx->{screen_name_to_index}, $1, $file, $current_line )
-                        if not $screen_patching;
+                    if ( $screen_patching ) {
+                        # the name of the screen is in the lists of screens
+                        $1 eq $cur_screen->{'name'} or
+                            die "PATCH_SCREEN: $file, line $current_line: a patch can't change the NAME of screen '$cur_screen->{'name'}' to '$1'\n";
+                        next;
+                    }
+                    check_name_is_new( $ctx, 'SCREEN', $ctx->{screen_name_to_index}, $1, $file, $current_line );
                     $cur_screen->{'name'} = $1;
                     next;
                 }
@@ -821,10 +826,6 @@ sub read_input_data {
                         map { my ($k,$v) = split( /=/, $_, 2 ); lc($k), $v }
                         split( /\s+/, $args )
                     };
-                    add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE' );
-                    if ( defined( $ctx->{hero}->{'damage_mode'}{'health_display_function'} ) ) {
-                        add_build_feature( $ctx, 'HERO_ADVANCED_DAMAGE_MODE_USE_HEALTH_DISPLAY_FUNCTION' );
-                    }
                     next;
                 }
                 if ( $line =~ /^HSTEP\s+([\d\.]+)$/ ) {
@@ -885,15 +886,6 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^END_HERO$/ ) {
-                    if ( not $hero_patching ) {
-                        validate_and_compile_hero( $ctx, $ctx->{hero} );
-                    } else {
-                        # A2-4: PATCH_HERO — hero already validated/compiled
-                        # at first load; skip re-validation, except LIVES,
-                        # which the patch may have replaced (#175)
-                        validate_hero_lives( $ctx, $ctx->{hero} );
-                        $hero_patching = 0;
-                    }
                     $state = 'NONE';
                     next;
                 }
@@ -904,6 +896,11 @@ sub read_input_data {
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
                     $ctx->{game_config}->{'name'} = $1;
                     next;
+                }
+                # the Makefiles need the platform before datagen reads the
+                # patches: one given here would come too late (#537)
+                if ( $game_config_patching and $line =~ /^(PLATFORM|ZX_TARGET)\s/ ) {
+                    die "$1: $file, line $current_line: $1 can't be in a PATCH_GAME_CONFIG: write it in the GAME_CONFIG, in game_data/game_config/. To build for another platform, use 'make build PLATFORM=<platform>'\n";
                 }
                 # A1-1: PLATFORM <name> — preferred multiplatform directive.
                 # Accepted values: zx48, zx128, cpc464 (T2-6 adds cpc464).
@@ -1279,6 +1276,8 @@ sub read_input_data {
                         die "LOADING_SCREEN: $file, line $current_line: CPC_MODE must be 0, 1 or 2\n";
                     }
                     add_build_feature( $ctx, "LOADING_SCREEN" );
+                    # this line replaces the one before, if any
+                    delete $ctx->{conditional_build_features}{'LOADING_SCREEN_WAIT_ANY_KEY'};
                     if ( $ctx->{game_config}->{'loading_screen'}{'wait_any_key'} ) {
                         add_build_feature( $ctx, "LOADING_SCREEN_WAIT_ANY_KEY" );
                     }
@@ -1564,9 +1563,13 @@ sub read_input_data {
                     next;
                 }
                 if ( $line =~ /^END_GAME_CONFIG$/ ) {
-                    # A2-4: PATCH_GAME_CONFIG — every directive above is
-                    # replace-by-key, so just clear the flag and return to
-                    # NONE state. No push / register step in this section.
+                    # A2-4: PATCH_GAME_CONFIG — every directive above works
+                    # as in GAME_CONFIG: it replaces its value, merges with
+                    # it (TRACKER, SOUND, CPC_SOUND_MAP, CPC_COLOR_MAP) or
+                    # adds one (GAME_FUNCTION TYPE=CUSTOM, BINARY_DATA,
+                    # CRUMB_TYPE, TRACKER_SONG, SINGLE_USE_BLOB); PLATFORM
+                    # and ZX_TARGET are an error. So just clear the flag and
+                    # return to NONE state. No push / register step here.
                     $game_config_patching = 0;
                     $state = 'NONE';
                     next;
@@ -1587,6 +1590,7 @@ sub read_input_data {
                 if ( $line =~ /^CHECK\s+(.+)$/ ) {
                     push @{$cur_rule->{'check'}}, $1;
                     check_flow_rule_name_is_known( $ctx, 'CHECK', $1, $file, $current_line );
+                    push @rule_events, [ $1, $current_line ] if $line =~ /^CHECK\s+GAME_EVENT_HAPPENED\s+(.+)$/;
                     next;
                 }
                 if ( $line =~ /^DO\s+(.+)$/ ) {
@@ -1603,6 +1607,7 @@ sub read_input_data {
                 if ( $line =~ /^END_RULE$/ ) {
                     # validate rule before deduplicating it
                     validate_and_compile_rule( $ctx, $cur_rule );
+                    check_flow_rule_events_are_seen( $ctx, $cur_rule->{'screen'}, \@rule_events, $file );
 
                     # we must delete WHEN and SCREEN for deduplicating rules,
                     # but we must keep them for properly storing the rule
@@ -1652,7 +1657,6 @@ sub read_input_data {
             $screen_patching = 0;
             $btile_patching = 0;
             $sprite_patching = 0;
-            $hero_patching = 0;
             $game_config_patching = 0;
         } elsif ( defined( $pending_split_lines ) ) {
             # and so must a '\' continuation (inside a block, the error above covers it)
@@ -1668,6 +1672,9 @@ sub read_input_data {
         }
     }	# end foreach my $file
     printf "\rGDATA files read: %d/%d\n", $num_files_read, $num_files;
+
+    # with the lines of its patches in place of its own (#537)
+    validate_and_compile_hero( $ctx, $ctx->{hero} ) if defined( $ctx->{hero} );
 }
 
 1;
