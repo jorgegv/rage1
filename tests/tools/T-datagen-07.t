@@ -61,7 +61,7 @@ my $GC   = 'game_config/Game.gdata';
 my $HERO = 'heroes/Hero.gdata';
 
 my %area = ( top => 2, left => 1, bottom => 20, right => 29 );
-my $enemy = 'COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=8 INITX=8 INITY=8 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
+my $enemy = 'COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=16 XMAX=100 YMAX=16 INITX=8 INITY=16 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
 
 # sprite file: name, rows, cols, extra lines
 sub sprite {
