@@ -60,7 +60,8 @@ So, to keep an enemy inside a room, take its size from the right and bottom side
   with its height.
 
 For a 16x16 sprite in the default game area, whose columns are 1 to 30 (pixels 8 to 247), `XMAX`
-can be up to `248 - 16 = 232`.
+can be up to `248 - 16 = 232`. The ghost in the picture has 233, so at its right end it goes 1 pixel
+over the edge of the game area.
 
 If the enemy doesn't move in one direction, write its position in both limits. The ghost of the
 hallway has `DX=0`, and its `XMIN`, `XMAX` and `INITX` are all 184:

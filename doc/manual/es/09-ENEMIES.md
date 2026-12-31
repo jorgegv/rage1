@@ -63,7 +63,8 @@ inferior:
   su alto.
 
 Para un sprite de 16x16 en la zona de juego por defecto, cuyas columnas van de la 1 a la 30 (píxeles 8 a
-247), `XMAX` puede llegar hasta `248 - 16 = 232`.
+247), `XMAX` puede llegar hasta `248 - 16 = 232`. El fantasma de la imagen tiene 233, así que en el
+extremo derecho se sale 1 píxel del borde de la zona de juego.
 
 Si el enemigo no se mueve en una dirección, escribe su posición en los dos límites. El fantasma del
 pasillo tiene `DX=0`, y sus `XMIN`, `XMAX` e `INITX` son todos 184:

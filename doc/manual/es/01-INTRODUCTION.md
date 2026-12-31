@@ -62,7 +62,7 @@ Empieza con `zx48`: es la más pequeña y la que tiene menos cosas que aprender.
 programas para el ZX Spectrum Next, discos para el CPC 464...) están en [Compilar, ejecutar y
 depurar](18-BUILDING.md); lo que cambia en el CPC está en [El Amstrad CPC](17-CPC.md).
 
-RAGE1 dibuja con una de dos bibliotecas. Un juego de ZX puede usar cualquiera de ellas, con la línea
+RAGE1 dibuja con una de dos librerías. Un juego de ZX puede usar cualquiera de ellas, con la línea
 `GFX_BACKEND` de su configuración:
 
 - **SP1** es la que se usa por defecto en el ZX. Solo funciona ahí.
@@ -95,7 +95,7 @@ ficheros PNG, como GIMP.
 
 ## Tu primer build
 
-Descarga RAGE1 con git. `--recursive` es necesario: trae también la biblioteca JSP.
+Descarga RAGE1 con git. `--recursive` es necesario: trae también la librería JSP.
 
 ```
 git clone --recursive https://github.com/jorgegv/rage1.git
@@ -181,7 +181,7 @@ make run
 `make build` deja allí el juego (`game-zx48.tap`). `make mem` dice cuánta memoria usa.
 
 Si descargas tu juego de su propio repositorio git en otro ordenador, usa `git clone --recursive`,
-para que RAGE1 venga con él. Cómo cambiar a un RAGE1 más nuevo, y las demás opciones del build, está
+para que RAGE1 venga con él. Cómo cambiar a un RAGE1 más nuevo, y las demás opciones del build, están
 en [Compilar, ejecutar y depurar](18-BUILDING.md).
 
 ¿Qué cambiar primero? Abre los ficheros de `game_data/` en tu editor y míralos junto a [De qué está
@@ -256,20 +256,20 @@ el motor por dentro.
 | **directiva** | Una línea de un fichero `.gdata`: una palabra como `NAME` u `OBSTACLE`, y sus valores |
 | **flag** | Un valor que solo es "sí" o "no", y que las reglas ponen y comprueban: "la puerta está abierta" |
 | **frame** | Un dibujo de una animación. También, el tiempo que tarda la pantalla en dibujarse una vez: 1/50 de segundo |
-| **zona de juego** | La parte de la pantalla donde ocurre el juego, y dentro de la cual se mueve el héroe |
 | **GDATA** | Los ficheros de texto que describen el juego, y la forma de escribirlos |
 | **hotzone** | Un rectángulo invisible de una pantalla. Las reglas comprueban si el héroe está en ella: así se hacen las salidas |
-| **objeto** | Una cosa que el héroe coge y lleva en el inventario |
 | **máscara** | La parte de un sprite que dice cuáles de sus píxeles dejan ver el fondo |
+| **objeto** | Una cosa que el héroe coge y lleva en el inventario |
 | **overlay** | Los ficheros que un juego cambia o añade para una sola máquina |
-| **parche** | Un bloque de un fichero `.gdata` que cambia algo que ha definido otro fichero |
-| **pluma** | En el CPC, uno de los pocos colores (2, 4 o 16) que puede tener a la vez toda la pantalla |
-| **plataforma** | La máquina para la que se compila un juego: `zx48`, `zx128`, `cpc464` o `cpc6128` |
-| **regla** | "Si se cumplen estas condiciones, haz estas acciones": la lógica del juego |
 | **pantalla** | Una de las habitaciones o lugares del juego |
+| **parche** | Un bloque de un fichero `.gdata` que cambia algo que ha definido otro fichero |
+| **plataforma** | La máquina para la que se compila un juego: `zx48`, `zx128`, `cpc464` o `cpc6128` |
+| **pluma** (*pen*) | En el CPC, uno de los pocos colores (2, 4 o 16) que puede tener a la vez toda la pantalla |
+| **regla** | "Si se cumplen estas condiciones, haz estas acciones": la lógica del juego |
 | **secuencia** | Los frames de una animación, en el orden en que se muestran |
 | **sprite** | Un gráfico que se mueve: el héroe, un enemigo, una bala |
 | **SUB** | Un "single use binary" (binario de un solo uso): código que se ejecuta una vez, cuando carga el juego, y deja libre su memoria |
+| **zona de juego** | La parte de la pantalla donde ocurre el juego, y dentro de la cual se mueve el héroe |
 
 ## Errores frecuentes
 

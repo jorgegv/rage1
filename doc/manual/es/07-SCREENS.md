@@ -42,7 +42,7 @@ Lo que puedes escribir en el bloque:
 | [`TITLE`](#title) | una | un texto que se muestra mientras el héroe está en la pantalla |
 | [`HERO`](#hero) | una, obligatoria | dónde empieza el héroe |
 | [`OBSTACLE`](#obstacle-decoration-y-harmful) | las que quieras | decorado que detiene al héroe |
-| [`DECORATION`](#obstacle-decoration-y-harmful) | las que quieras | decorado por el que pasa por encima |
+| [`DECORATION`](#obstacle-decoration-y-harmful) | las que quieras | decorado por encima del que pasa |
 | [`HARMFUL`](#obstacle-decoration-y-harmful) | las que quieras | decorado que le hace daño |
 | [`BACKGROUND`](#background) | una | un rectángulo relleno con un BTile, al azar si quieres |
 | [`DEFINE`, `SCREEN_DATA`](#define-y-screen_data-la-pantalla-como-un-mapa-de-texto) | las que quieras | el decorado dibujado como un mapa hecho de texto |
@@ -118,7 +118,7 @@ está ahí.
 	TITLE		"THE HALLWAY"
 ```
 
-- El juego necesita un `TITLE_AREA` en su [configuración](04-GAME-CONFIG.md).
+- El juego necesita una `TITLE_AREA` en su [configuración](04-GAME-CONFIG.md).
 - Un título más largo que la zona se corta.
 - Una pantalla sin `TITLE` deja la zona en blanco.
 - No escribas `//` en el texto: empieza un comentario, incluso entre comillas.
@@ -517,7 +517,7 @@ empiezan por `build/`, porque el build trabaja sobre una copia: cambia el ficher
 | `'Bed' has ACTIVE but not CAN_CHANGE_STATE: write both or none` | solo está uno de los dos | bórralo, o añade el otro si las reglas tienen que cambiar la cosa |
 | `'Bed' has ACTIVE=0 and CAN_CHANGE_STATE=0: it would never be active, ACTIVE=0 needs CAN_CHANGE_STATE=1` | la cosa no podría verse nunca | escribe `CAN_CHANGE_STATE=1` |
 | `screen 'Bedroom' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | un juego de 128K, y una pantalla sin `DATASET` | añade `DATASET 0` |
-| `Game Config: using SCREEN_TITLES feature, but no TITLE_AREA defined` | una pantalla tiene un `TITLE`, y no hay dónde mostrarlo | añade un `TITLE_AREA` a la configuración |
+| `Game Config: using SCREEN_TITLES feature, but no TITLE_AREA defined` | una pantalla tiene un `TITLE`, y no hay dónde mostrarlo | añade una `TITLE_AREA` a la configuración |
 | `Syntax error: ... 'TITLE "THE CAVE' not recognized (SCREEN section)` | el título no tiene comillas, o tiene `//` dentro | cierra las comillas; quita el `//` |
 | `Screen 'Bedroom': there must be exactly 20 SCREEN_DATA lines` | al mapa de texto le sobran o le faltan líneas | una línea por cada fila de la zona de juego |
 | `Screen 'Bedroom': SCREEN_DATA lines must be exactly 60 characters long` | una línea es demasiado larga o demasiado corta | dos caracteres por cada columna. Usa un editor con una fuente de ancho fijo, y espacios, no tabuladores, en el mapa |

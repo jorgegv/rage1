@@ -114,7 +114,7 @@ BTile, un sprite y una pantalla. Los demás existen cuando el juego los necesita
   ninguna lista de ficheros que mantener.
 - `game_src/codeset_0/`, `codeset_1/`... tienen funciones que van a un banco de memoria en una
   máquina de 128K. Ver [Memoria](16-MEMORY.md).
-- `game_src/sub_<nombre>/` tiene las fuentes de un SUB, código que se ejecuta una vez mientras carga
+- `game_src/sub_<name>/` tiene las fuentes de un SUB, código que se ejecuta una vez mientras carga
   el juego. Ver también [Memoria](16-MEMORY.md).
 
 ### Los directorios de una máquina

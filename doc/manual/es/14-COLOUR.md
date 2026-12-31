@@ -78,7 +78,7 @@ propios para el CPC.
 
 ## De dónde sale cada color
 
-![Una pantalla del juego default, con muchos colores](../img/zx-default-exit.png)
+![Una pantalla del juego por defecto, con muchos colores](../img/zx-default-exit.png)
 
 En el ZX:
 

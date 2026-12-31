@@ -96,7 +96,7 @@ Es así incluso dentro de comillas: `TITLE "a // b"` es un error, porque datagen
 
 ### Nombres
 
-- Un nombre lleva letras de la A a la Z, cifras y `_`: `Tree01`, `front_door`. Sin espacios, sin
+- Un nombre lleva letras de la A a la Z, dígitos y `_`: `Tree01`, `front_door`. Sin espacios, sin
   acentos, sin `ñ` y sin guiones.
 - Las mayúsculas cuentan: `Tree01` y `tree01` son nombres distintos. No tengas los dos: en tu código C
   todos los nombres están en mayúsculas (`BTILE_TREE01`), y serían el mismo.
@@ -254,7 +254,7 @@ O puedes tomarlo de una imagen PNG, dando el sitio y el tamaño, en píxeles, de
 
 La primera va bien para cosas muy pequeñas, y la segunda para todo lo demás: dibujas todos los
 gráficos en una o dos imágenes, con tu editor de imágenes. La explicación completa está en
-[BTiles](05-BTILES.md) y [Sprites](06-SPRITES.md). Si la imagen es un juego entero de BTiles, o el
+[BTiles](05-BTILES.md) y [Sprites](06-SPRITES.md). Si la imagen es una colección entera de BTiles, o el
 mapa del juego, RAGE1 también puede escribir los ficheros `.gdata` por ti: ver [Dibujar el mapa con
 MAPGEN](15-MAPGEN.md).
 
@@ -288,10 +288,10 @@ después de todos los demás ficheros.
 | Parche | Cambia | Su directorio |
 |---|---|---|
 | `PATCH_GAME_CONFIG` ... `END_GAME_CONFIG` | la configuración | `patches/game_config/` |
-| `PATCH_BTILE NAME=<nombre>` ... `END_BTILE` | un BTile | `patches/btiles/` |
-| `PATCH_SPRITE NAME=<nombre>` ... `END_SPRITE` | un sprite | `patches/sprites/` |
-| `PATCH_SCREEN NAME=<nombre>` ... `END_SCREEN` | una pantalla | `patches/map/` |
-| `PATCH_HERO NAME=<nombre>` ... `END_HERO` | el héroe | `patches/heroes/` |
+| `PATCH_BTILE NAME=<name>` ... `END_BTILE` | un BTile | `patches/btiles/` |
+| `PATCH_SPRITE NAME=<name>` ... `END_SPRITE` | un sprite | `patches/sprites/` |
+| `PATCH_SCREEN NAME=<name>` ... `END_SCREEN` | una pantalla | `patches/map/` |
+| `PATCH_HERO NAME=<name>` ... `END_HERO` | el héroe | `patches/heroes/` |
 
 `NAME=` va aquí en mayúsculas, y tiene que ser el nombre de algo que existe. `PATCH_GAME_CONFIG` no
 tiene nombre, porque solo hay una configuración. No escribas una directiva `NAME` dentro de un

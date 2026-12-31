@@ -12,7 +12,7 @@ normalmente en `game_data/game_config/Game.gdata`.
 - [Todas las directivas](#todas-las-directivas)
 - [El nombre del juego: `NAME`](#el-nombre-del-juego-name)
 - [La máquina: `PLATFORM`](#la-máquina-platform)
-- [La biblioteca de sprites: `GFX_BACKEND`](#la-biblioteca-de-sprites-gfx_backend)
+- [La librería de sprites: `GFX_BACKEND`](#la-librería-de-sprites-gfx_backend)
 - [La primera pantalla: `SCREEN`](#la-primera-pantalla-screen)
 - [Las zonas de la pantalla](#las-zonas-de-la-pantalla)
 - [El color de las celdas vacías: `DEFAULT_BG_ATTR`](#el-color-de-las-celdas-vacías-default_bg_attr)
@@ -63,7 +63,7 @@ Las directivas con "este" se explican más abajo. Las otras tienen su propio cap
 | `NAME` | el nombre del juego | este |
 | `PLATFORM` | la máquina: `zx48`, `zx128`, `cpc464` o `cpc6128` | este |
 | `ZX_TARGET` | la forma antigua de escribir `PLATFORM` | este |
-| `GFX_BACKEND` | la biblioteca que dibuja los sprites: `SP1` o `JSP` | este |
+| `GFX_BACKEND` | la librería que dibuja los sprites: `SP1` o `JSP` | este |
 | `SPRITE_ENGINE` | el nombre antiguo de `GFX_BACKEND` | este |
 | `SCREEN` | la primera pantalla del juego | este |
 | `GAME_AREA` | dónde se juega | este |
@@ -106,7 +106,7 @@ para las dos máquinas. Pero las lee, y un valor incorrecto también puede parar
 	NAME	TestGame
 ```
 
-Una palabra, de letras, cifras y `_`, sin espacios. Está ahí para ti: el jugador no la ve, y los
+Una palabra, de letras, dígitos y `_`, sin espacios. Está ahí para ti: el jugador no la ve, y los
 ficheros que genera el build no la llevan. Puedes no ponerla.
 
 ## La máquina: `PLATFORM`
@@ -140,7 +140,7 @@ directorio `game_data` dentro (puede estar vacío) y, si hace falta, un `game_sr
 Lo que hay en el overlay ocupa el lugar de los ficheros del juego que tienen el mismo nombre.
 [El Amstrad CPC](17-CPC.md) muestra cómo hacer un juego para las dos máquinas.
 
-Un juego para el CPC dibuja sus sprites con JSP ([más abajo](#la-biblioteca-de-sprites-gfx_backend)),
+Un juego para el CPC dibuja sus sprites con JSP ([más abajo](#la-librería-de-sprites-gfx_backend)),
 y tiene los parámetros que empiezan por `CPC_`.
 
 ### La forma antigua: `ZX_TARGET`
@@ -149,9 +149,9 @@ y tiene los parámetros que empiezan por `CPC_`.
 juegos más antiguos la tienen, y funciona como siempre. En un juego nuevo escribe `PLATFORM`; un juego
 que también se compila para el CPC tiene que tener `PLATFORM`.
 
-## La biblioteca de sprites: `GFX_BACKEND`
+## La librería de sprites: `GFX_BACKEND`
 
-La *biblioteca de sprites* es la parte del programa que dibuja los gráficos: los sprites (lo que se
+La *librería de sprites* es la parte del programa que dibuja los gráficos: los sprites (lo que se
 mueve) y los decorados que hay detrás. RAGE1 puede usar dos.
 
 ```
@@ -187,7 +187,7 @@ Un juego de ZX que dice `GFX_BACKEND SP1` y se compila también para el CPC tien
 
 ### Cuántos sprites
 
-Con las dos bibliotecas hay sitio para todos los sprites que crea el motor: el héroe, todas sus balas
+Con las dos librerías hay sitio para todos los sprites que crea el motor: el héroe, todas sus balas
 (`MAX_BULLETS`) y los enemigos de la pantalla que tiene más. El build los cuenta. Con JSP pueden ser
 255 como máximo.
 
@@ -366,7 +366,7 @@ parte.
 	CUSTOM_CHARSET	FILE=game_data/png/cinema.ch8 RANGE=32-90
 ```
 
-![El título "ExitScreen": las mayúsculas son de la fuente del juego, y las minúsculas de la de la máquina](../img/04-charset.png)
+![El título "ExitScreen": las mayúsculas son de la fuente del juego, y las minúsculas, de la fuente de la máquina](../img/04-charset.png)
 
 Este es el título de una pantalla de `games/default`, que tiene esa línea. Las mayúsculas están en su
 propia fuente. Las minúsculas están fuera del `RANGE`, así que son las de la máquina.
@@ -385,9 +385,9 @@ CPC 16 en `CPC_MODE 1` y 32 en `CPC_MODE 0`. Estos son los habituales:
 
 | `RANGE` | Qué tiene | Bytes (a 8 cada uno) |
 |---|---|---|
-| `48-57` | las cifras | 80 |
+| `48-57` | los dígitos | 80 |
 | `65-90` | las letras mayúsculas | 208 |
-| `32-90` | el espacio, los signos, las cifras y las mayúsculas | 472 |
+| `32-90` | el espacio, los signos, los dígitos y las mayúsculas | 472 |
 | `32-127` | todos | 768 |
 
 El primer número tiene que ser 32 o más, y el último 255 o menos. Para los caracteres por encima de
@@ -459,7 +459,7 @@ máquinas.
 El valor es `1` o `0`. `0` es lo mismo que no tener la línea.
 
 Una animación es una serie de dibujos, los *frames*, que se muestran uno detrás de otro. Un
-[enemigo](09-ENEMIES.md) tiene dos retardos, que no dependen el uno del otro: `ANIMATION_DELAY`, para
+[enemigo](09-ENEMIES.md) tiene dos esperas, que no dependen la una de la otra: `ANIMATION_DELAY`, para
 cuándo cambia su frame, y `SPEED_DELAY`, para cuándo se mueve. Los dos cuentan vueltas del *bucle del
 juego*, el trabajo que el motor repite todo el rato.
 
@@ -481,7 +481,7 @@ animados y no se mueven en todas las vueltas. Antes de activarlo, ten en cuenta 
 - **Ningún enemigo debería tener un `SPEED_DELAY` más largo que su `ANIMATION_DELAY`.** Con un
   `SPEED_DELAY` más largo, pueden cambiar varios frames entre dos movimientos, y solo se ve el último.
 - Un enemigo con `SPEED_DELAY=1` se mueve en todas las vueltas, así que no gana nada.
-- Si un enemigo da la vuelta y cambia de secuencia (`CHANGE_SEQUENCE_HORIZ`, `CHANGE_SEQUENCE_VERT`)
+- Si un enemigo se da la vuelta y cambia de secuencia (`CHANGE_SEQUENCE_HORIZ`, `CHANGE_SEQUENCE_VERT`)
   en el movimiento que mostraría un frame que espera, ese frame no se ve nunca: en su lugar empieza la
   secuencia nueva.
 - A los enemigos que están quietos (`DX=0 DY=0`) no les afecta: cada frame nuevo se dibuja enseguida.

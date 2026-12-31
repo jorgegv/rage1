@@ -274,7 +274,7 @@ Cada uno de los que usan un sprite tiene su propia forma de nombrar las secuenci
 | Quién | Cómo elige el frame |
 |---|---|
 | El héroe | Una secuencia para cada dirección (`SEQUENCE_UP`, `SEQUENCE_DOWN`, `SEQUENCE_LEFT`, `SEQUENCE_RIGHT`), y un frame para estar parado en cada una (`STEADY_FRAMES`) |
-| Un enemigo | `Main`, o la de `INITIAL_SEQUENCE`. Puede cambiar entre dos, `SEQUENCE_A` y `SEQUENCE_B`, cuando da la vuelta |
+| Un enemigo | `Main`, o la de `INITIAL_SEQUENCE`. Puede cambiar entre dos, `SEQUENCE_A` y `SEQUENCE_B`, cuando se da la vuelta |
 | Una bala | No está animada. Tiene un frame para cada dirección: `SPRITE_FRAME_UP`, `SPRITE_FRAME_DOWN`, `SPRITE_FRAME_LEFT`, `SPRITE_FRAME_RIGHT`; sin ellos, el frame 0 |
 
 Marcos tiene cuatro secuencias de seis frames, y los frames 24 a 27 para estar parado:
@@ -383,8 +383,8 @@ no comparten nada entre ellos. En el ZX, cada frame ocupa 16 x (`ROWS` + 1) x `C
 | 2x2 | 96 bytes | 768 bytes |
 | 3x2 (filas x columnas) | 128 bytes | 1024 bytes |
 
-- En el CPC un frame ocupa lo mismo en los modos `1_MONO` y `2`, el doble en el modo `1`, y cuatro
-  veces más en el modo `0`. En `1_IMASK` y `0_IMASK` ocupa la mitad de lo que ocupa en `1` y `0`.
+- En el CPC un frame ocupa lo mismo en los modos `1_MONO` y `2`, el doble en el modo `1`, y el
+  cuádruple en el modo `0`. En `1_IMASK` y `0_IMASK` ocupa la mitad de lo que ocupa en `1` y `0`.
 - Un frame usado dos veces en una secuencia se guarda una sola vez. Para andar en cuatro pasos,
   `FRAMES=0,1,2,1` solo necesita tres frames.
 - Ver [Memoria](16-MEMORY.md) si tu juego no cabe.

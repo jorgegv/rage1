@@ -59,9 +59,9 @@ is a plain copy.
 | `make run-jnext` | the same in JNext (ZX only) |
 | `make mem` | the memory that the last build takes ([Memory](16-MEMORY.md)) |
 
-`make build` leaves the game there, with the name of the machine (`game-zx128.tap`...), and all the
-messages of the build in `build.log`. The work itself is done inside `rage1/`: your files do not
-change.
+`make build` leaves the game there, with the name of the machine (`game-zx128.tap`...), and what the
+build prints in `build.log`. The error messages are not in that file: they are only in the terminal.
+The work itself is done inside `rage1/`: your files do not change.
 
 You can add your own commands in a file `Makefile.custom`, beside the `Makefile`. It is read if it
 is there:
@@ -537,8 +537,8 @@ The other files of the directory are for those who work on the engine.
 
 ## Common mistakes
 
-When a build fails, look for the **first** error: the rest often come from it. It is on the screen
-and in `build.log`. If it names a `.gdata` file and a line, look there first.
+When a build fails, look for the **first** error: the rest often come from it. It is in the terminal,
+not in `build.log`. If it names a `.gdata` file and a line, look there first.
 
 | Message or symptom | Why | What to do |
 |---|---|---|

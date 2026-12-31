@@ -111,7 +111,7 @@ which must be in decimal.
 	CHECK	LIVES_LESS_THAN 3
 ```
 
-For `HERO_OVER_HOTZONE` the hero must be some pixels (4) inside the hotzone: to touch its edge is
+For `HERO_OVER_HOTZONE` the hero must be some pixels (5) inside the hotzone: to touch its edge is
 not enough. Do not make hotzones thinner than 8 pixels.
 
 ### Things that he carries
