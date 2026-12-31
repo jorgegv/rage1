@@ -16,11 +16,7 @@ BEGIN_GAME_CONFIG
 	// pens 0-3: black, bright cyan, bright white, bright red
 	CPC_PALETTE	0,20,26,6
 	// the colours of COLOR in those pens
-	BEGIN_CPC_COLOR_MAP
-		CYAN	FW=20
-		WHITE	FW=26
-		RED	FW=6
-	END_CPC_COLOR_MAP
+	CPC_COLOR_MAP	CYAN=20 WHITE=26 RED=6
 	// the 32 ZX columns centred on the 40 of the CPC screen (#402)
 	CPC_SCREEN_POSITION	LEFT=4
 	GFX_BACKEND	JSP

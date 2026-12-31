@@ -1531,15 +1531,21 @@ sub read_input_data {
                     add_build_feature( $ctx, 'SINGLE_USE_BLOB' );
                     next;
                 }
-                # A1-7: BEGIN_CPC_COLOR_MAP ... END_CPC_COLOR_MAP block.
-                # Per README §5.10 / §5.6, the block is platform-overlay-
-                # scoped: ZX builds parse and silently drop it. Phase A5
-                # CPC bring-up will consume the parsed map. OQ-A9
-                # (canonical FG/BG → CPC firmware-colour mapping) must
-                # be verified before CPC bring-up uses these values.
-                if ( $line =~ /^BEGIN_CPC_COLOR_MAP$/ ) {
-                    $state = 'CPC_COLOR_MAP';
-                    $ctx->{game_config}->{'cpc_color_map'} ||= {};
+                # CPC_COLOR_MAP: the CPC firmware colour (0..26) of ZX
+                # colours, COLOUR=FW..., in any number of lines.  Those not
+                # given keep the default table (CpcColours.pm).  ZX builds
+                # check it and do not use it
+                if ( $line =~ /^CPC_COLOR_MAP\s+(\w.*)$/ ) {
+                    my $args = $1;
+                    foreach my $kv ( split( /\s+/, $args ) ) {
+                        my ( $k, $fw ) = split( /=/, $kv, 2 );
+                        my $tok = uc( $k );
+                        is_color_map_key( $tok ) or
+                            die "CPC_COLOR_MAP: $file, line $current_line: $tok is not a ZX colour (BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, with or without BRIGHT_)\n";
+                        ( defined( $fw ) and $fw =~ /^\d+$/ and $fw <= 26 ) or
+                            die "CPC_COLOR_MAP: $file, line $current_line: $kv: it must be $tok=<n>, with <n> a CPC firmware colour 0..26\n";
+                        $ctx->{game_config}->{'cpc_color_map'}{ $tok } = $fw + 0;
+                    }
                     next;
                 }
                 if ( $line =~ /^END_GAME_CONFIG$/ ) {
@@ -1551,39 +1557,6 @@ sub read_input_data {
                     next;
                 }
                 die "Syntax error: $file, line $current_line: '$line' not recognized (GAME_CONFIG section)\n";
-
-            } elsif ( $state eq 'CPC_COLOR_MAP' ) {
-                # A1-7: each line maps one colour token (with or without
-                # BRIGHT) to an explicit CPC firmware-colour number.
-                # Format:  <COLOR_TOKEN>   FW=<n>
-                # Unspecified tokens fall back to the canonical table
-                # (README §5.10). ZX builds keep the map but never emit
-                # it. CPC builds will consume it in Phase A5.
-                if ( $line =~ /^END_CPC_COLOR_MAP$/ ) {
-                    $state = 'GAME_CONFIG';
-                    # A1-7: heads-up warning on ZX builds — the block is
-                    # parsed and stored but never emitted to features.h /
-                    # game_data.h on ZX. Authors usually want this in a
-                    # CPC overlay's game_config/, not in shared .gdata.
-                    my $platform = $ctx->{game_config}->{'platform'} // '';
-                    if ( $platform =~ /^zx/ or $platform eq '' ) {
-                        warn "CPC_COLOR_MAP: $file: block defined on a non-CPC build (platform=" .
-                             ( $platform || '<unset>' ) .
-                             "); parsed and dropped. Move it to a CPC overlay's game_config/ to take effect.\n";
-                    }
-                    next;
-                }
-                if ( $line =~ /^(\w+)\s+FW=(\d+)$/ ) {
-                    my ( $tok, $fw ) = ( uc( $1 ), $2 + 0 );
-                    is_color_map_key( $tok ) or
-                        die "CPC_COLOR_MAP: $file, line $current_line: $tok is not a ZX colour (BLACK, BLUE, RED, MAGENTA, GREEN, CYAN, YELLOW, WHITE, with or without BRIGHT_)\n";
-                    if ( $fw < 0 or $fw > 26 ) {
-                        die "CPC_COLOR_MAP: $file, line $current_line: FW must be a CPC firmware-colour number 0..26 (got $fw)\n";
-                    }
-                    $ctx->{game_config}->{'cpc_color_map'}{ $tok } = $fw;
-                    next;
-                }
-                die "Syntax error: $file, line $current_line: '$line' not recognized (CPC_COLOR_MAP section)\n";
 
             } elsif ( $state eq 'RULE' ) {
                 if ( $line =~ /^SCREEN\s+(\w+)$/ ) {

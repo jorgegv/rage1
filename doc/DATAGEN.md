@@ -550,7 +550,7 @@ generalised `PATCH_*` directives for the other top-level sections
 - `PATCH_GAME_CONFIG` — enters `GAME_CONFIG` state on the already-loaded
   `$game_config`; every directive is replace-by-key. Use it to surgically
   override individual `GAME_CONFIG` fields (e.g. a per-platform overlay
-  that adds a `BEGIN_CPC_COLOR_MAP` block without restating the rest
+  that adds a `CPC_COLOR_MAP` without restating the rest
   of the shared config).
 - `PATCH_BTILE  NAME=<name>` — enters `BTILE` state on the named BTile
   (must already be loaded). The BTile is then compiled again, so the
@@ -591,11 +591,7 @@ without restating the shared `GAME_CONFIG`:
 ```
 // games/<game>/cpc6128/game_data/patches/game_config/cpc_palette.gdata
 PATCH_GAME_CONFIG
-	BEGIN_CPC_COLOR_MAP
-		BLACK	FW=0
-		WHITE	FW=26
-		RED	FW=6
-	END_CPC_COLOR_MAP
+	CPC_COLOR_MAP	BLACK=0 WHITE=26 RED=6
 END_GAME_CONFIG
 ```
 
@@ -984,14 +980,16 @@ END_GAME_CONFIG
   `DEFAULT_BG_ATTR`'s paper and ink, it fails, naming the file and line
   (#441; it was ignored). Ignored on ZX.
 
-* `BEGIN_CPC_COLOR_MAP` ... `END_CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
+* `CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
   and `0`, their `_IMASK`, and `1_MONO` with a `CPC_PALETTE` only; in `0` and `0_IMASK` it decides only the colours of text, the art being
-  CPC colours) which CPC firmware colour (0 to 26) a ZX colour becomes, one line
-  per colour: `<COLOUR> FW=<n>`, where `<COLOUR>` is `BLACK`, `BLUE`,
-  `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` or `WHITE`, or one of them
+  CPC colours) which CPC firmware colour (0 to 26) each ZX colour becomes:
+  `CPC_COLOR_MAP <COLOUR>=<n> [<COLOUR>=<n>...]`, where `<COLOUR>` is `BLACK`,
+  `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` or `WHITE`, or one of them
   with `BRIGHT_` before it for the colour with `BRIGHT` (e.g.
-  `BRIGHT_RED FW=15`). The colours not in the map take the CPC colours
-  nearest to the ZX ones:
+  `CPC_COLOR_MAP RED=6 BRIGHT_RED=15`). There can be several `CPC_COLOR_MAP`
+  lines, also in a `PATCH_GAME_CONFIG`; if a colour is in more than one, the
+  last counts. The colours not in any line take the CPC colours nearest to the
+  ZX ones:
 
   | ZX colour | FW | with BRIGHT | FW |
   |---|---|---|---|
@@ -1006,9 +1004,8 @@ END_GAME_CONFIG
 
   The map decides the palette datagen chooses, and the pen of each ZX
   colour: to draw a ZX colour in a pen of `CPC_PALETTE`, map it to that
-  pen's firmware colour. A ZX build reads the block and warns that it does
-  nothing there; `CPC_MODE 1_MONO` ignores it, except for the pens of
-  sprites with a `CPC_PALETTE`.
+  pen's firmware colour. `CPC_MODE 1_MONO` ignores the map, except
+  for the pens of sprites with a `CPC_PALETTE`. Ignored on ZX.
 
 * `CPC_FAST_SPRITES`: (optional, `CPC_MODE 1_MONO` only, #521) `1` or `0`
   (the default). With `1`, a sprite that moved is drawn straight to the screen

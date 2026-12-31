@@ -3,7 +3,7 @@
 # A2-5: End-to-end regression smoke test for PATCH_GAME_CONFIG.
 #
 # Drops a transient patches/game_config/override.gdata into games/minimal
-# that adds a BEGIN_CPC_COLOR_MAP block (a per-platform tweak that touches
+# that adds a CPC_COLOR_MAP line (a per-platform tweak that touches
 # only a small subset of GAME_CONFIG fields), builds the game, asserts:
 #
 #   1. The build succeeds.
@@ -15,8 +15,8 @@
 # what changes, and the rest stays inherited.
 #
 # Per assets.md A2-5 — synthetic ZX-side overlay form, since CPC isn't
-# standing yet. On ZX the CPC_COLOR_MAP block is parsed and dropped (with
-# a 'parsed and dropped' warning); the build succeeds either way.
+# standing yet. On ZX the CPC_COLOR_MAP is parsed and ignored; the
+# build succeeds either way.
 #
 # Usage:
 #   bash tests/datagen/test_patch_game_config.sh
@@ -54,14 +54,10 @@ cat > "$PATCH_FILE" <<'EOF'
 // A2-5 regression: PATCH_GAME_CONFIG with a CPC_COLOR_MAP-only override.
 // The shared GAME_CONFIG defines all the standard fields (LIVES_AREA,
 // GAME_AREA, HERO, etc.); this patch only adds a CPC firmware-colour map.
-// On ZX the map is parsed and dropped (a warning is emitted, expected).
+// On ZX the map is parsed and ignored.
 
 PATCH_GAME_CONFIG
-	BEGIN_CPC_COLOR_MAP
-		BLACK	FW=0
-		WHITE	FW=26
-		RED	FW=6
-	END_CPC_COLOR_MAP
+	CPC_COLOR_MAP	BLACK=0 WHITE=26 RED=6
 END_GAME_CONFIG
 EOF
 
@@ -102,8 +98,7 @@ if [[ "$ACTUAL_LIVES_LEFT" != "$EXPECTED_LIVES_LEFT" ]]; then
 fi
 
 # 6. Confirm CPC_COLOR_MAP was parsed without dying (the build succeeded;
-#    on ZX the block is dropped with a warning, which is the expected
-#    behaviour per A1-7 / assets.md §5.10).
+#    on ZX the map is ignored).
 if grep -q "CPC_COLOR_MAP:.*not.*recognized" "$LOG"; then
     echo "** Error: CPC_COLOR_MAP parser failure detected in $LOG" >&2
     grep "CPC_COLOR_MAP" "$LOG" >&2
@@ -113,5 +108,5 @@ fi
 echo "PASS: PATCH_GAME_CONFIG end-to-end smoke test"
 echo "      - build-minimal succeeded with transient PATCH_GAME_CONFIG patch"
 echo "      - non-patched fields (LIVES_AREA: TOP=$ACTUAL_LIVES_TOP LEFT=$ACTUAL_LIVES_LEFT) inherited verbatim from shared"
-echo "      - CPC_COLOR_MAP block parsed cleanly (dropped on ZX as expected)"
+echo "      - CPC_COLOR_MAP parsed cleanly (ignored on ZX as expected)"
 exit 0

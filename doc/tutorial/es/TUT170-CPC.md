@@ -286,7 +286,7 @@ END_GAME_CONFIG
 Este es el `cpc464/game_data/patches/game_config/cpc464.gdata` final del
 juego.  El color del firmware 3 es el rojo, el 13 el blanco y el 24 el
 amarillo brillante (el color del CPC en el que se convierte cada color del
-Spectrum está en la tabla de `BEGIN_CPC_COLOR_MAP` en
+Spectrum está en la tabla de `CPC_COLOR_MAP` en
 [DATAGEN.md](../../DATAGEN.md)).  El pen 0 es el fondo, el color de las
 celdas donde no se dibuja nada, así que es el negro de nuestro
 `DEFAULT_BG_ATTR`.  Volvemos a compilar y ejecutar:

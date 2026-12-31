@@ -199,7 +199,7 @@ sub cpc_game {
     my $tmp = cpc_game( 'cpc6128' );
     write_file( $tmp, 'flow/Rules.gdata', rule_text( 'DO CPC_SET_INK PEN=BORDER FW=BRIGHT_RED', 'DO CPC_SET_INK PEN=border FW=0',
         'DO CPC_SET_INK PEN=1 FW=green', 'DO CPC_SET_INK PEN=3 FW=RED', 'DO CPC_SET_INK PEN=2 FW=15' ) );
-    write_file( $tmp, 'patches/game_config/Map.gdata', "PATCH_GAME_CONFIG\n\tBEGIN_CPC_COLOR_MAP\n\t\tRED FW=15\n\tEND_CPC_COLOR_MAP\nEND_GAME_CONFIG\n" );
+    write_file( $tmp, 'patches/game_config/Map.gdata', "PATCH_GAME_CONFIG\n\tCPC_COLOR_MAP\tRED=15\nEND_GAME_CONFIG\n" );
     my $res = run_datagen( $tmp, platform => 'cpc6128' );
     is( $res->{status}, 0, 'CPC_SET_INK border and names: datagen exits 0' ) or diag( $res->{err} );
     ok( ( grep { $_ eq 'FLOW_RULE_ACTION_CPC_SET_INK' } @{ features( $res ) } ), 'CPC_SET_INK: feature FLOW_RULE_ACTION_CPC_SET_INK' );
@@ -210,7 +210,7 @@ sub cpc_game {
         [ 'PEN=BORDER FW=BRIGHT_RED', '{ .pen = 16, .hw_ink = 0x0c }' ],
         [ 'PEN=border FW=0', '{ .pen = 16, .hw_ink = 0x14 }' ],
         [ 'PEN=1 FW=green', '{ .pen = 1, .hw_ink = 0x16 }' ],
-        [ 'PEN=3 FW=RED, CPC_COLOR_MAP RED FW=15 in a patch', '{ .pen = 3, .hw_ink = 0x0e }' ],
+        [ 'PEN=3 FW=RED, CPC_COLOR_MAP RED=15 in a patch', '{ .pen = 3, .hw_ink = 0x0e }' ],
         [ 'PEN=2 FW=15', '{ .pen = 2, .hw_ink = 0x0e }' ],
     );
     is( scalar @alines, scalar @want, 'CPC_SET_INK border and names: one entry per DO' );

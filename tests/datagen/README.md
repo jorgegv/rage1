@@ -12,9 +12,9 @@ failure, via `trap cleanup EXIT`).
 Tests:
 
 - `test_patch_game_config.sh` — A2-5. Asserts that
-  `PATCH_GAME_CONFIG` with a `BEGIN_CPC_COLOR_MAP`-only override
+  `PATCH_GAME_CONFIG` with a `CPC_COLOR_MAP`-only override
   builds cleanly, leaves non-patched shared fields verbatim
-  (LIVES_AREA, etc.), and parses the CPC block without error
+  (LIVES_AREA, etc.), and parses the CPC directive without error
   (dropped on ZX as expected; consumed by CPC builds in Phase A5+).
   See `doc/obsolete/multiplatform-plan/README.md` §5.11 and
   `doc/obsolete/multiplatform-plan/assets.md` §1.4 / Phase A2.

@@ -276,7 +276,7 @@ END_GAME_CONFIG
 This is the final `cpc464/game_data/patches/game_config/cpc464.gdata` of
 the game.  Firmware colour 3 is red, 13 white and 24 bright yellow (the
 CPC colour that each Spectrum colour becomes is in the table of
-`BEGIN_CPC_COLOR_MAP` in [DATAGEN.md](../DATAGEN.md)).  Pen 0 is the
+`CPC_COLOR_MAP` in [DATAGEN.md](../DATAGEN.md)).  Pen 0 is the
 background, the colour of the cells where nothing is drawn, so it is the
 black of our `DEFAULT_BG_ATTR`.  We build and run again:
 
