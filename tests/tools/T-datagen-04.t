@@ -503,6 +503,9 @@ my @cases = (
         qr/^RULE: .*, line 3: CHECK GAME_EVENT_HAPPENED: unknown event 'E_NOPE': use E_HERO_WAS_HIT, /m, [ $RULE, 3 ] ],
     [ 'name-item', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Heart BTILE=Block ROW=2 COL=2' ); main_rule( $_[0], 'CHECK ITEM_IS_OWNED Heart', 'DO END_OF_GAME' ) },
         qr/^RULE: .*, line 4: CHECK ITEM_IS_OWNED: unknown item 'Heart': use INVENTORY_ITEM_HEART, INVENTORY_ALL_ITEMS_MASK or a number$/m, [ $RULE, 4 ] ],
+    ( map { my ( $case, $value, $name ) = @$_; [ "name-item-hyphen-$case", sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=my-key BTILE=Block ROW=2 COL=2', 'ITEM NAME=Ball BTILE=Block ROW=2 COL=4' ); main_rule( $_[0], "DO ADD_TO_INVENTORY $value" ) },
+        qr/^RULE: .*, line 4: DO ADD_TO_INVENTORY: unknown item '$name': use INVENTORY_ITEM_BALL, INVENTORY_ALL_ITEMS_MASK or a number\. To be used here, the name of an item can't have a hyphen, .*: change 'my-key'$/m, [ $RULE, 4 ] ] }
+        [ 'same', 'INVENTORY_ITEM_MY-KEY', 'INVENTORY_ITEM_MY' ], [ 'underscore', 'INVENTORY_ITEM_MY_KEY', 'INVENTORY_ITEM_MY_KEY' ] ),
     [ 'name-item-num', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Heart BTILE=Block ROW=2 COL=2' ); main_rule( $_[0], 'DO ADD_TO_INVENTORY INVENTORY_ITEM_HEART_NUM' ) },
         qr/^RULE: .*, line 4: DO ADD_TO_INVENTORY: unknown item 'INVENTORY_ITEM_HEART_NUM'/m, [ $RULE, 4 ] ],
     [ 'name-item-none', sub { main_rule( $_[0], 'DO REMOVE_FROM_INVENTORY INVENTORY_ITEM_NOPE' ) },

@@ -376,8 +376,7 @@ sub png_pixel_rgb {
 # caches its images and maps them to ZX colours in place)
 sub load_cpc_png_region {
     my ( $file, $x, $y, $w, $h ) = @_;
-    my $png = eval { GD::Image->newFromPng( $file, 1 ) } or die "could not load PNG file $file
-";
+    my $png = eval { GD::Image->newFromPng( $file, 1 ) } or die "could not load PNG file $file\n";
     ( $x + $w <= $png->width and $y + $h <= $png->height ) or
         die sprintf( "PNG file %s is %dx%d, the region %dx%d at %d,%d does not fit\n",
             $file, $png->width, $png->height, $w, $h, $x, $y );

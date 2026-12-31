@@ -75,8 +75,10 @@ What cannot be checked in one line is checked in two places (#536):
 
 **Positions** (`check_positions_are_valid()`): a position must be on the screen of the machine,
 with its `CPC_MODE` and `CPC_SCREEN_POSITION`. A hotzone, and the box where an enemy moves, only
-have to begin on it: there are games where they end past it, and that works while the numbers
-fit in a `pos_int_t` (255 on the ZX, 65535 on the CPC). If nothing of a BTile, item, crumb,
+have to begin on it: there are games where they end past it, and that works. Each number has its
+limit in the table of arguments (639 for an X, 255 for a Y, 640 for `WIDTH` and `PIX_WIDTH`, 255
+for `HEIGHT` and `PIX_HEIGHT`), and on the ZX they can't end past 255 either, what a `pos_int_t`
+holds there. If nothing of a BTile, item, crumb,
 hotzone or enemy is in the `GAME_AREA`, there is only a warning, which is not counted as an
 error: the engine doesn't draw it, but a rule can give an item that is there. The start of the
 hero, and the place where a warp puts him, must be in the area in each of the two directions. A

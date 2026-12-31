@@ -139,9 +139,14 @@ sub check_names {
     my $game = $ctx->{game_config};
     my @valid = @{ $ENGINE_NAMES{ $kind } // [] };
     my %also;		# valid too, but not in the message
+    my $note = '';
     if ( $kind eq 'item' ) {
-        @valid = map { 'INVENTORY_ITEM_' . uc( $_->{'name'} ) } @{ $ctx->{all_items} };
-        push @valid, 'INVENTORY_ALL_ITEMS_MASK' if @valid;
+        my @names = map { $_->{'name'} } @{ $ctx->{all_items} };
+        # a name with a hyphen is accepted, but it is not a name in C
+        @valid = map { 'INVENTORY_ITEM_' . uc( $_ ) } grep { !/\W/a } @names;
+        push @valid, 'INVENTORY_ALL_ITEMS_MASK' if @names;
+        my $bad = join( ', ', map { "'$_'" } grep { /\W/a } @names );
+        $note = ". To be used here, the name of an item can't have a hyphen, only letters, digits and '_': change $bad" if $bad ne '';
         my $bullet = ( $ctx->{hero} // {} )->{'bullet'} // {};
         $also{'WEAPON_ITEM'} = 1 if defined( $bullet->{'weapon_item'} );
         # the number of an item is not its flag, but (1<<..._NUM) is
@@ -162,7 +167,7 @@ sub check_names {
     $also{ $_ } = 1 foreach @valid;
     my $errors = 0;
     foreach my $name ( grep { /^[A-Za-z_]/ and not exists( $also{ $_ } ) } $value =~ /\w+/g ) {
-        warn "$where: unknown $kind '$name': " . ( @valid ? 'use ' . join( ', ', @valid ) . ' or a number' : "the game has no ${kind}s" ) . "\n";
+        warn "$where: unknown $kind '$name': " . ( @valid ? 'use ' . join( ', ', @valid ) . ' or a number' : "the game has no ${kind}s" ) . "$note\n";
         $errors++;
     }
     return $errors;
