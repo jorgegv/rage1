@@ -141,8 +141,7 @@ bss had 256 bytes less above `load_limit` there:
 | `0_IMASK` | `0xB7CD` | 42,492 (up to `load_limit`) | 46,797 (up to JSP's tables) | 4,305 | 192, `0x0040-0x00FF` | 2,099 |
 | `2` | `0xA066` | 40,806 (up to JSP's tables) | 40,806 (up to JSP's tables) | none | 192, `0x0040-0x00FF` | 8,090 |
 
-What the demo games gained, from `make mem` (z88dk 2.4, JSP v0.4.4; the
-z88dk 2.5 figures are in `doc/design/USAGE-OVERVIEW.md`, #271): the loaded image
+What the demo games gained, from `make mem` (z88dk 2.4, JSP v0.4.4): the loaded image
 and the room left (`FREE`) built for #456, with the bss loaded and the
 stack below JSP's tables but in mode 2, and now. The image is smaller by
 the bss; `FREE` grows by as much of the bss as fits above `load_limit`
