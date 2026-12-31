@@ -127,10 +127,13 @@ cosa en la fila 0. Los pasos del héroe, `HSTEP` y `VSTEP`, pueden tener decimal
   pantalla) está bien en un solo fichero.
 - Un bloque tiene que empezar y terminar en el mismo fichero.
 - datagen lee los directorios en este orden: `game_config`, `btiles`, `sprites`, `map`, `heroes`,
-  `flow`, y después de ellos los que hay dentro de `patches`. Usar una cosa antes de definirla puede
+  `flow`, y después de ellos los que hay dentro de `patches`, en este otro: `map`, `flow`,
+  `game_config`, `btiles`, `sprites`, `heroes`. Usar una cosa antes de definirla puede
   ser un error, y este orden lo evita. Así que pon cada tipo de bloque en su directorio, como en la
   tabla de arriba.
-- No te fíes del orden de los ficheros de un mismo directorio.
+- Los ficheros de un mismo directorio se leen en el orden de sus nombres, el mismo en cualquier
+  ordenador: primero los números, después las mayúsculas, después `_`, y después las minúsculas. Así que
+  `Zoo.gdata` va antes que `attic.gdata`, y `Room10.gdata` antes que `Room2.gdata`.
 - Solo se leen los ficheros que terminan en `.gdata` y que están directamente en esos directorios.
   Para sacar un fichero del juego durante un tiempo, cambia el final de su nombre.
 
@@ -504,7 +507,7 @@ está antes de ellas**. Dice:
 - la línea: si es una línea larga cortada con `\`, la del último de sus trozos
 - lo que ha leído datagen, y en qué tipo de bloque estaba
 
-Los mensajes están en el terminal, pero no en el fichero `build.log` que el build deja en tu juego.
+Los mensajes están en el terminal, y en el fichero `build.log` que el build deja en tu juego.
 
 Hay tres tipos de errores, y ayuda saber cuál tienes.
 

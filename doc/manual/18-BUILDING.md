@@ -50,18 +50,20 @@ is a plain copy.
 
 | Command | What it does |
 |---|---|
-| `make` or `make info` | says the directories of the game and of RAGE1, and the version of RAGE1 |
+| `make` or `make help` | shows these commands |
+| `make info` | says the directories of the game and of RAGE1, and the version of RAGE1 |
 | `make build` | builds the game for the machine of its `PLATFORM` |
 | `make build PLATFORM=cpc464` | builds it for another machine, if the game has an overlay for it ([The Amstrad CPC](17-CPC.md)) |
 | `make build-debug` | builds it with the checks for debugging: see [`RAGE1_DEBUG`](#checks-in-a-debug-build-rage1_debug) |
 | `make run` | starts the last build in an emulator: JNext for the ZX, Caprice32 for the CPC |
 | `make run-fuse` | the same in FUSE (ZX only) |
 | `make run-jnext` | the same in JNext (ZX only) |
+| `make debug` | starts the last build in FUSE, with its debugger (ZX only): see [Debugging](#stopping-at-a-function-make-debug) |
 | `make mem` | the memory that the last build takes ([Memory](16-MEMORY.md)) |
 
-`make build` leaves the game there, with the name of the machine (`game-zx128.tap`...), and what the
-build prints in `build.log`. The error messages are not in that file: they are only in the terminal.
-The work itself is done inside `rage1/`: your files do not change.
+`make build` leaves the game there, with the name of the machine (`game-zx128.tap`...), and all that
+the build prints, errors included, in `build.log`. The work itself is done inside `rage1/`: your files
+do not change.
 
 You can add your own commands in a file `Makefile.custom`, beside the `Makefile`. It is read if it
 is there:
@@ -85,8 +87,7 @@ The directories of the game and of RAGE1 cannot have spaces in their names.
 
 ## Commands in the RAGE1 directory
 
-`make help` shows them all. (`make` alone does not: it starts to compile, and stops with an error.)
-These are the ones that you will use:
+`make`, or `make help`, shows them all. These are the ones that you will use:
 
 | Command | What it does |
 |---|---|
@@ -363,9 +364,8 @@ A debug build needs a `DEBUG_AREA` in the game config.
 
 ### Stopping at a function: make debug
 
-(ZX only.) `make debug`, in the RAGE1 directory, starts the last build in FUSE with *breakpoints*:
-places where the game stops and the debugger opens. They are in the file `debug_script.cfg` of the
-RAGE1 directory:
+(ZX only.) `make debug` starts the last build in FUSE with *breakpoints*: places where the game stops
+and the debugger opens. Write them in a file `debug_script.cfg`, in the directory of your game:
 
 ```
 # stop at the start of the program
@@ -383,16 +383,12 @@ br $8184
 - `#` begins a comment.
 - To stop in the middle of a function, open the `.c.lis` file beside its source. The numbers at the
   left are the bytes from the start of the file: subtract that of the start of your function.
-- If the name is not in the game, there is a message (`Use of uninitialized value`) and the address
-  is wrong.
+- If the name is not in `main.map`, FUSE does not start, and a message says which name and in which
+  line of the script: `there is no symbol '_name' in main.map`.
 
-`make debug` is not in the `Makefile` of a game. Use `make -C rage1 debug`, that reads
-`rage1/debug_script.cfg`. Or write your own in `Makefile.custom`, to have the script with your game:
-
-```
-debug:
-	fuse --machine 48 game-zx48.tap --debugger-command "$$(rage1/tools/r1sym.pl -m rage1/main.map < debug_script.cfg)"
-```
+A game without a `debug_script.cfg` uses the one of RAGE1, `rage1/debug_script.cfg`, that stops at
+the start of the program. A new game has none. `make debug` in the RAGE1 directory always uses that
+one.
 
 JNext has a debugger too, that can read `main.map`: see `jnext --help`.
 
@@ -432,7 +428,8 @@ interrupts:
 - One file is enough for all the machines, as the values are separate for each one: `zx128`,
   `cpc-flat` (the CPC 464) and `cpc-banked` (the CPC 6128). An overlay cannot have one.
 - What you can change: the four values above, the banks for datasets and codesets (`banking`) and
-  the addresses of the memory of the CPC (`memory_map`). The comments of the engine's file explain
+  the addresses of the memory of the CPC (`memory_map`), and the directory where you have Arkos Tracker
+  (`tools`, see [Sound](13-SOUND.md#making-the-songs)). The comments of the engine's file explain
   each one. `banked_functions` is the engine's own, and cannot be changed.
 - The build stops if a name does not exist in the engine's file, if a value is empty, is not a
   number or is of another kind, or if the four values above do not agree with each other. The other
@@ -538,11 +535,10 @@ The other files of the directory are for those who work on the engine.
 ## Common mistakes
 
 When a build fails, look for the **first** error: the rest often come from it. It is in the terminal,
-not in `build.log`. If it names a `.gdata` file and a line, look there first.
+and in `build.log`. If it names a `.gdata` file and a line, look there first.
 
 | Message or symptom | Why | What to do |
 |---|---|---|
-| `A config file must be specified...` after `make` | `make` alone, in the RAGE1 directory | `make help`, or `make build-minimal` |
 | `does not declare a PLATFORM` | there is no `PLATFORM` in `game_data/game_config/` | write it in the game config |
 | `unknown platform '...' (accepted: zx48, zx128, cpc464, cpc6128)` | a name that is not one of them, as `cpc` or `48` | use one of the four |
 | `does not declare an overlay for platform '...'` | you ask for a machine that the game has nothing for | make `<platform>/game_data/` in the game, even if it is empty |
@@ -557,7 +553,7 @@ not in `build.log`. If it names a `.gdata` file and a line, look there first.
 | `undefined symbol: __malloc_heap` | your code calls `malloc()`, and with JSP there is none | use a fixed array |
 | `undefined symbol: _...` | you call a function that does not exist, or a part of the engine that the game has not | look at the name, without its first `_`. See also `features.h` |
 | `undefined symbol: _debug_panic` in a debug build | there is no `DEBUG_AREA` | add it |
-| `__DEBUG_AREA_should_be_defined_when_usng_debug_out__` | there is a `debug_out()`, and no `DEBUG_AREA` | add the area, or remove the call |
+| `__DEBUG_AREA_should_be_defined_when_using_debug_out__` | there is a `debug_out()`, and no `DEBUG_AREA` | add the area, or remove the call |
 | `LOADING_SCREEN must be exactly 6912 bytes long` | the file of `SCR=` is not a ZX screen | make it again, or use `PNG=` |
 | `there is no build to run: run 'make build' first` | you ran `make run` before the first build, or after `make clean` | `make build` |
 | `FUSE cannot load what the last build makes` | the game only makes a `nex` | add `tap` to `BIN_TARGET`, or `make run` |

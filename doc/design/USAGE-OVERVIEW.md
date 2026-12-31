@@ -71,7 +71,9 @@ build it: the game (`game-zx48.tap`; the file's name says the platform, and
 `BIN_TARGET` in the game config chooses the kinds of file to make: see
 [BIN-TARGETS.md](BIN-TARGETS.md)) and `build.log` are left there. `make run`
 runs the game in JNext (`make run-fuse` in FUSE; a CPC game in Caprice32, see
-[Running in Caprice32](#running-in-caprice32)), and `make mem` shows its
+[Running in Caprice32](#running-in-caprice32)), `make debug` starts it in FUSE
+with the debugger commands of the game's `debug_script.cfg` (see
+[FUSE-DEBUG.md](FUSE-DEBUG.md)), and `make mem` shows its
 memory report. The build
 itself runs in the game's `rage1` directory, so each game has its own build
 directory.

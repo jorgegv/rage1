@@ -580,7 +580,10 @@ generalised `PATCH_*` directives for the other top-level sections
 All four die with a clear "name not found" (or "not loaded yet") error
 if the referenced entity hasn't been loaded yet. Load order is the
 existing `Makefile.common` contract: regular files first, then every
-file under `game_data/patches/<section>/`.
+file under `game_data/patches/<section>/`. The directories go in the order
+of `GDATA_FILES` and `GDATA_PATCHES`, and the files of each one in the order
+of the codes of the characters of their names (`$(sort)` of make), which does
+not depend on the locale (#541).
 
 The `Makefile.common` `GDATA_PATCHES` glob covers:
 
@@ -1526,7 +1529,8 @@ including different data pieces.  Arguments:
 
 * `TRACKER_SONG`: specifies a tracker song to be used for the game.  More
   than one song may be included.  Arkos files (`.aks`) can be used directly,
-  provided that you configure your Arkos Tracker 2 directory so that RAGE1
+  provided that you configure your Arkos Tracker 2 directory (`tools`, `arkos`,
+  `dir` in the game's `rage1-config.yml`) so that RAGE1
   can use the proper conversion tools.  Arguments:
   * `NAME`: the name of the song. It must be a valid C identifier (in short:
   letters, numbers and `_`)

@@ -35,7 +35,7 @@ RAGE1_OUT_PATH		:= $(shell realpath -m -- '$(RAGE1_OUT_DIR)')
 RAGE1_TREE_PATH		:= $(realpath $(CURDIR))
 RAGE1_OUT_SOURCES	= Makefile Makefile.common Makefile-48 Makefile-128 Makefile-zx48 Makefile-zx128 \
 			  $(wildcard Makefile-cpc-*) $(wildcard mmap-*.inc) $(wildcard zpragma*.inc) $(wildcard crt0-*.asm) \
-			  engine etc external games lib tools tests/Makefile
+			  debug_script.cfg engine etc external games lib tools tests/Makefile
 # what builds write next to the sources (see 'clean'), and git metadata
 RAGE1_OUT_EXCLUDE	= .git '*.o' '*.lis' '*.sym' '*.map' '*.bin' '*.linked' '*.c.asm'
 RAGE1_OUT_TEST_GOALS	= test test-full test-build test-tools test-units test-integration test-perf test-soak test-coverage test-update-refs
@@ -79,13 +79,13 @@ help:
 	echo "Usage: make <target> [options]..."
 	echo ""
 	echo "Available targets:"
-	grep -P '^[\w\-]+:' Makefile | grep -v ":=" | cut -f1 -d: | grep -v -E '^default' | sed 's/^/    /g'
+	grep -hP '^[\w\-]+:' Makefile tests/Makefile | grep -v ":=" | cut -f1 -d: | grep -v -E '^(default|rage1-out-dir)' | sed 's/^/    /g'
 	echo ""
 	echo "Platform build targets:"
 	echo "    build-zx48     force ZX Spectrum 48K build"
 	echo "    build-zx128    force ZX Spectrum 128K build"
-	echo "    build48        legacy silent alias for build-zx48 (permanent, README §5.6)"
-	echo "    build128       legacy silent alias for build-zx128 (permanent, README §5.6)"
+	echo "    build48        old name of build-zx48"
+	echo "    build128       old name of build-zx128"
 	echo "    build-cpc464   force CPC464/664 (cpc-flat) build"
 	echo "    build-cpc6128  force CPC 6128 (cpc-banked) build"
 	echo ""
@@ -100,7 +100,10 @@ help:
 	echo "    run-fuse       FUSE"
 	echo "    debug          FUSE with its debugger fed from debug_script.cfg"
 	echo ""
-	echo "* Use 'make new-game' for creating a new template game using the library"
+	echo "Other targets:"
+	echo "    new-game       create a new game that uses the library: make new-game target=<directory>"
+	echo "    mem            memory usage of the last build (parts of it: mem_obj, mem_main, mem_bank)"
+	echo "    data           only the step of datagen of a build, on the game in build/ (ZX)"
 	echo ""
 
 clean:

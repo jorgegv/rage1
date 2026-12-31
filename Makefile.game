@@ -26,6 +26,19 @@ OUT_PATH := $(if $(RAGE1_OUT_DIR),$(abspath $(RAGE1_OUT_DIR)),$(RAGE1_PATH))
 OUT_ARG := $(if $(RAGE1_OUT_DIR), RAGE1_OUT_DIR='$(OUT_PATH)')
 
 # game targets
+help: info
+	echo ""
+	echo "Usage: make <target>"
+	echo ""
+	echo "    build          build the game (its output is also saved in build.log)"
+	echo "    build-debug    the same, with the debug code"
+	echo "    run            run the last build: JNEXT on the ZX, Caprice32 on the CPC"
+	echo "    run-jnext      run the last build in JNEXT (ZX)"
+	echo "    run-fuse       run the last build in FUSE (ZX)"
+	echo "    debug          run-fuse with the debugger commands of debug_script.cfg (ZX)"
+	echo "    mem            memory usage of the last build"
+	echo "    info           the directories and the version of RAGE1"
+
 info:
 	echo "Game Directory: $(GAMEDIR)"
 	echo "RAGE1 Directory: $(RAGE1_PATH)"
@@ -56,12 +69,12 @@ COPY_OUTPUTS = \
 	for f in $$files; do cp "$(OUT_PATH)/$$f" . || exit 1; done
 
 build: info z88dk-check
-	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build target_game='$(GAMEDIR)'$(OUT_ARG)" | tee build.log
+	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build target_game='$(GAMEDIR)'$(OUT_ARG)" 2>&1 | tee build.log
 	$(COPY_OUTPUTS)
 
 # debug build: RAGE1 has no build-debug target, RAGE1_DEBUG=1 enables the debug code
 build-debug: info z88dk-check
-	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build RAGE1_DEBUG=1 target_game='$(GAMEDIR)'$(OUT_ARG)" | tee build.log
+	set -o pipefail && bash -c "cd '$(RAGE1_PATH)' && make build RAGE1_DEBUG=1 target_game='$(GAMEDIR)'$(OUT_ARG)" 2>&1 | tee build.log
 	$(COPY_OUTPUTS)
 
 run:
@@ -69,6 +82,12 @@ run:
 
 run-fuse:
 	bash -c "cd '$(RAGE1_PATH)' && make run-fuse$(OUT_ARG)"
+
+# FUSE with the debugger commands of the game's debug_script.cfg, or of RAGE1's
+# if the game has none.  .PHONY: a game may have a 'debug' directory
+.PHONY: debug
+debug:
+	bash -c "cd '$(RAGE1_PATH)' && make debug$(if $(wildcard debug_script.cfg), DEBUG_SCRIPT='$(GAMEDIR)/debug_script.cfg')$(OUT_ARG)"
 
 run-jnext:
 	bash -c "cd '$(RAGE1_PATH)' && make run-jnext$(OUT_ARG)"
