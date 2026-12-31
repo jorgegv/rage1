@@ -209,6 +209,8 @@ void game_state_switch_to_next_screen( void );
 #define E_HERO_DIED			0x0010
 // a bullet was shot
 #define E_BULLET_WAS_SHOT		0x0020
+// 0x0040 and 0x0080 values unused (check_flow_rule_events_are_seen() in
+// lib/RAGE/Datagen/FlowRules.pm must know it if one is used)
 
 ///////////////////////////////////////////////
 // user flags macros and definitions

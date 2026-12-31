@@ -455,7 +455,8 @@ END_RULE
   that for a message at the first event after one minute.
 * Several events can happen in the same turn: each rule looks at its own.
 * **Use `GAME_EVENT_HAPPENED` only in `__EVENTS__` rules.** The events are forgotten at the start of
-  each turn, before the rules of the screen run, so in a rule of a screen it is never true.
+  each turn, before the rules of the screen run, so in a rule of a screen it would never be true, and
+  the build stops with an error.
 * In an `__EVENTS__` rule do not use the checks and actions that need the name of a hotzone, a BTile
   or an enemy (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...). Those names belong to one screen, and an
   event can happen in any of them: the wrong thing would change. To do it, set a flag with the
@@ -750,13 +751,13 @@ has. See [The GDATA files](03-GDATA-FILES.md).
 | `WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP` | A moment that does not exist | Use one of the three |
 | `At least one DO clause must be specified` | The rule does nothing | Add a `DO` |
 | `RULE: <file>, line N: unknown CHECK name 'X'` (or `unknown DO name`) | The name is not one of this chapter | Check it. A `DO` name after `CHECK`, or the other way round, gives this too |
+| `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | The rules of a screen don't see the events | Write `SCREEN __EVENTS__`. If it is for that screen only, set a user flag there, and look at it in the rule of the screen |
 | `Rule for screen 'S': HERO_OVER_HOTZONE: undefined hotzone 'X'` (the same for a btile or an enemy) | The screen of the rule has nothing with that `NAME` | Use the `NAME` of its line in that screen |
 | `Rule for screen 'S': WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | The screen does not exist | Check the name |
 | `CALL_CUSTOM_FUNCTION: NAME parameter is mandatory` | `NAME=` is missing | Add it |
 | `RULE: <file>, line N: BEGIN_RULE without END_RULE` | The rule is not closed | Add `END_RULE` |
 | `... CPC_SET_INK: PEN=7, but CPC_MODE 1 has pens 0..3 (and BORDER)` | The video mode does not have that pen | Use one that it has |
 | `ENABLE_...` or `DISABLE_...` does nothing | The BTile or hotzone has no `CAN_CHANGE_STATE=1` | Add `ACTIVE` and `CAN_CHANGE_STATE=1` to its line |
-| A rule with `GAME_EVENT_HAPPENED` never works | It is in the rules of a screen | Put it in `__EVENTS__` |
 | The hero jumps between two screens without end | He comes out over the hotzone that takes him back | Move `DEST_HERO_X` or `DEST_HERO_Y` some pixels away from it |
 | A sound or a message repeats all the time | A `GAME_LOOP` rule that is true in every turn | Add a flag: [Do something only once](#do-something-only-once) |
 | Two rules, and the second one works at the wrong moment | The first one has changed what the second one checks | Change the order of the rules |

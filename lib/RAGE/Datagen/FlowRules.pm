@@ -26,7 +26,8 @@ package RAGE::Datagen::FlowRules;
 ## emitters here, are module-private lexicals (moved verbatim).  Behaviour (and
 ## emitted bytes — including rule dedup ordering) is unchanged.
 ##
-## Exported: find_existing_rule_index, validate_and_compile_rule (parse-time),
+## Exported: find_existing_rule_index, validate_and_compile_rule,
+## check_flow_rule_name_is_known, check_flow_rule_events_are_seen (parse-time),
 ## generate_flow_rules, generate_game_events_rule_table (emit-time).
 ## generate_rule_checks and generate_rule_actions are internal helpers.
 ##
@@ -44,7 +45,7 @@ use Exporter 'import';
 our @EXPORT_OK = qw(
     find_existing_rule_index validate_and_compile_rule
     generate_flow_rules generate_game_events_rule_table
-    check_flow_rule_name_is_known
+    check_flow_rule_name_is_known check_flow_rule_events_are_seen
 );
 
 sub find_existing_rule_index {
@@ -379,6 +380,24 @@ sub check_flow_rule_name_is_known {
     my ( $name ) = $text =~ m/^(\w+)/;
     if ( not ( defined( $name ) and exists( $known->{ $name } ) ) ) {
         warn "RULE: $file, line $line: unknown $keyword name '" . ( $name // $text ) . "'\n";
+        $ctx->{input_errors}++;
+    }
+}
+
+# reports the GAME_EVENT_HAPPENED checks ($checks: [ event, line ]) of a rule
+# of a screen (#539): the engine forgets the events before it runs those rules
+# (game_loop.c), so they are never true.  0x40 and 0x80 are not events of the
+# engine (E_* in game_state.h): a function of the game can set them in an
+# earlier rule, and then the check sees them
+sub check_flow_rule_events_are_seen {
+    my ( $ctx, $screen, $checks, $file ) = @_;
+    return if $screen eq '__EVENTS__';
+    foreach my $chk ( @$checks ) {
+        my ( $event, $line ) = @$chk;
+        next if grep { ( /^0x/i ? hex( $_ ) : $_ ) & 0xC0 } $event =~ /\b(0x[0-9a-f]+|\d+)\b/gi;
+        warn "RULE: $file, line $line: GAME_EVENT_HAPPENED $event is never true in a rule of a screen ('$screen'): " .
+            "write SCREEN __EVENTS__ in its place, or, for this screen only, set a user flag in an __EVENTS__ rule " .
+            "and look at it here with CHECK USER_FLAG_IS_SET\n";
         $ctx->{input_errors}++;
     }
 }

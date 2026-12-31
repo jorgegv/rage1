@@ -57,7 +57,9 @@ There are some special considerations for these rules:
 - You can filter the event that has happened by using the new FLOW check
   GAME_EVENT_HAPPENED (see below for the complete list of events available). 
   You can also have no `CHECK` clauses in the rule, in which case the
-  actions will be run whenever _any_ event happens.
+  actions will be run whenever _any_ event happens. In a rule of a regular
+  screen this check is an error: the events are reset before those rules
+  are run, so it would never be true.
 
 - You can add also additional `CHECK` clauses as needed if you want to
   filter more: e.g.  you may be interested in doing something only if some

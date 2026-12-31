@@ -1789,7 +1789,7 @@ check is successful. Options:
   - [x] GAME_TIME_EQUAL <value> - value: seconds since game start
   - [x] GAME_TIME_MORE_THAN <value> - value: seconds since game start
   - [x] GAME_TIME_LESS_THAN <value> - value: seconds since game start
-  - [x] GAME_EVENT_HAPPENED <event> - event: one of the `E_*` game events, see GAME-EVENTS.md
+  - [x] GAME_EVENT_HAPPENED <event> - event: one of the `E_*` game events, see GAME-EVENTS.md. Only in the rules of `SCREEN __EVENTS__`: the engine forgets the events before it runs the rules of the screens, so in one of those it is an error, naming the file and line (#539). A number with bit `0x40` or `0x80`, which the engine does not use, is accepted: a function of the game can have set it in an earlier rule
 
 * ACTION_TO_EXECUTE:
   - [x] SET_USER_FLAG <flag>

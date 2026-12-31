@@ -464,7 +464,7 @@ END_RULE
 * En la misma vuelta pueden ocurrir varios eventos: cada regla mira el suyo.
 * **Usa `GAME_EVENT_HAPPENED` solo en reglas `__EVENTS__`.** Los eventos se olvidan al empezar cada
   vuelta, antes de que se ejecuten las reglas de la pantalla, así que en una regla de una pantalla no
-  se cumple nunca.
+  se cumpliría nunca, y el build se para con un error.
 * En una regla `__EVENTS__` no uses las condiciones y acciones que necesitan el nombre de una hotzone,
   un BTile o un enemigo (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...). Esos nombres pertenecen a una
   pantalla, y un evento puede ocurrir en cualquiera: cambiaría lo que no es. Para hacerlo, activa un
@@ -763,13 +763,13 @@ ficheros GDATA](03-GDATA-FILES.md).
 | `WHEN must be one of ENTER_SCREEN, EXIT_SCREEN, GAME_LOOP` | Un momento que no existe | Usa uno de los tres |
 | `At least one DO clause must be specified` | La regla no hace nada | Añade un `DO` |
 | `RULE: <file>, line N: unknown CHECK name 'X'` (o `unknown DO name`) | El nombre no es uno de los de este capítulo | Compruébalo. También sale con el nombre de un `DO` después de `CHECK`, o al revés |
+| `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | Las reglas de una pantalla no ven los eventos | Escribe `SCREEN __EVENTS__`. Si es solo para esa pantalla, activa ahí un flag de usuario y míralo en la regla de la pantalla |
 | `Rule for screen 'S': HERO_OVER_HOTZONE: undefined hotzone 'X'` (lo mismo para un BTile o un enemigo) | En la pantalla de la regla no hay nada con ese `NAME` | Usa el `NAME` de su línea en esa pantalla |
 | `Rule for screen 'S': WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | La pantalla no existe | Comprueba el nombre |
 | `CALL_CUSTOM_FUNCTION: NAME parameter is mandatory` | Falta `NAME=` | Añádelo |
 | `RULE: <file>, line N: BEGIN_RULE without END_RULE` | La regla no está cerrada | Añade `END_RULE` |
 | `... CPC_SET_INK: PEN=7, but CPC_MODE 1 has pens 0..3 (and BORDER)` | El modo de vídeo no tiene esa pluma | Usa una que tenga |
 | `ENABLE_...` o `DISABLE_...` no hace nada | El BTile o la hotzone no tiene `CAN_CHANGE_STATE=1` | Añade `ACTIVE` y `CAN_CHANGE_STATE=1` a su línea |
-| Una regla con `GAME_EVENT_HAPPENED` no funciona nunca | Está en las reglas de una pantalla | Ponla en `__EVENTS__` |
 | El héroe salta de una pantalla a otra sin parar | Aparece encima de la hotzone que lo lleva de vuelta | Aleja de ella unos píxeles `DEST_HERO_X` o `DEST_HERO_Y` |
 | Un sonido o un mensaje se repite todo el rato | Una regla `GAME_LOOP` que se cumple en todas las vueltas | Añade un flag: [Hacer algo una sola vez](#hacer-algo-una-sola-vez) |
 | Dos reglas, y la segunda actúa en el momento equivocado | La primera ha cambiado lo que comprueba la segunda | Cambia el orden de las reglas |

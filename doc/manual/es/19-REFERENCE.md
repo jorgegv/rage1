@@ -281,7 +281,7 @@ Ver [Reglas](11-RULES.md).
 | `ENEMIES_KILLED_EQUAL`, `ENEMIES_KILLED_MORE_THAN`, `ENEMIES_KILLED_LESS_THAN` | número | Lo mismo, para los enemigos matados |
 | `FLOW_VAR_EQUAL`, `FLOW_VAR_MORE_THAN`, `FLOW_VAR_LESS_THAN` | **`VAR_ID`** **`VALUE`** | La variable `VAR_ID` es igual a `VALUE`, mayor, o menor |
 | `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN`, `GAME_TIME_LESS_THAN` | segundos | Ha pasado ese tiempo en esta partida, más, o menos |
-| `GAME_EVENT_HAPPENED` | evento | Ha ocurrido el [evento](#flags-y-eventos). Solo para `SCREEN __EVENTS__`: en las reglas de una pantalla no se cumple nunca |
+| `GAME_EVENT_HAPPENED` | evento | Ha ocurrido el [evento](#flags-y-eventos). Solo para `SCREEN __EVENTS__`: en las reglas de una pantalla es un error |
 | `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | La función tuya devuelve algo distinto de 0 |
 
 ### Acciones (DO)

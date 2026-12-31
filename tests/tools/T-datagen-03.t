@@ -58,7 +58,8 @@ my @checks = (
     [ 'GAME_TIME_EQUAL 12',			'.data.game_time.seconds = 12' ],
     [ 'GAME_TIME_MORE_THAN 13',			'.data.game_time.seconds = 13' ],
     [ 'GAME_TIME_LESS_THAN 14',			'.data.game_time.seconds = 14' ],
-    [ 'GAME_EVENT_HAPPENED 3',			'.data.game_event.event = 3' ],
+    # an event of the game's own (0x40, 0x80): a rule of a screen can see it (#539)
+    [ 'GAME_EVENT_HAPPENED 0x40',		'.data.game_event.event = 0x40' ],
 );
 
 my @actions = (
@@ -255,6 +256,20 @@ for my $m ( [ '1_MONO', 1 ], [ '1_MONO', 3, 'CPC_PALETTE 0,20,26,6' ], [ '2', 1 
     unlike( $c, qr/flow_rule_actions_00001/, 'CPC_SET_INK on ZX: no action table for the second rule' );
     like( $c, qr/^\t\{ \.num_checks = 1, \.checks = &flow_rule_checks_00001\[0\], \.num_actions = 0, \.actions = NULL, \},$/m,
         'CPC_SET_INK on ZX: the second rule has no actions' );
+}
+
+# the events of the engine in a game events rule (#539: T-datagen-04 has
+# them in the rules of a screen, where they are an error), also when WHEN is
+# given, that is ignored there
+{
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', join( '', "BEGIN_RULE\n", map( { "\t$_\n" }
+        'SCREEN __EVENTS__', 'WHEN GAME_LOOP', 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'CHECK GAME_EVENT_HAPPENED 3', 'DO END_OF_GAME' ), "END_RULE\n" ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'GAME_EVENT_HAPPENED in __EVENTS__: datagen exits 0' ) or diag( $res->{err} );
+    like( slurp( "$res->{gen}/game_data.c" ),
+        qr/^\t\{ \.type = RULE_CHECK_GAME_EVENT_HAPPENED, \.data\.game_event\.event = E_HERO_DIED \},\n\t\{ \.type = RULE_CHECK_GAME_EVENT_HAPPENED, \.data\.game_event\.event = 3 \},$/m,
+        'GAME_EVENT_HAPPENED in __EVENTS__: table entries' );
 }
 
 # unknown names: rejected with file and line (D-13, #228), in a screen rule and

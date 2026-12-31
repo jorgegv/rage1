@@ -207,6 +207,19 @@ my @cases = (
     [ 'range-cpc-set-ink-fw', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=1 FW=27' ) },
         qr/Rule for screen 'Main': CPC_SET_INK: FW must be a CPC firmware colour 0\.\.26 or a colour name .* \(got '27'\)/ ],
 
+    # GAME_EVENT_HAPPENED in a rule of a screen (#539): the events are
+    # forgotten before those rules run, so it is never true
+    [ 'event-game-loop', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'CHECK LIVES_EQUAL 1', 'CHECK GAME_EVENT_HAPPENED E_ENEMY_WAS_HIT', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 5: GAME_EVENT_HAPPENED E_ENEMY_WAS_HIT is never true in a rule of a screen \('Main'\): write SCREEN __EVENTS__ .*USER_FLAG_IS_SET/m, [ 'flow/Rule.gdata', 5 ] ],
+    [ 'event-enter-screen', sub { rule( $_[0], 'SCREEN Main', 'WHEN ENTER_SCREEN', 'CHECK GAME_EVENT_HAPPENED 0x01', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 4: GAME_EVENT_HAPPENED 0x01 is never true in a rule of a screen/m, [ 'flow/Rule.gdata', 4 ] ],
+    [ 'event-exit-screen', sub { rule( $_[0], 'SCREEN Main', 'WHEN EXIT_SCREEN', 'CHECK GAME_EVENT_HAPPENED 63', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 4: GAME_EVENT_HAPPENED 63 is never true in a rule of a screen/m, [ 'flow/Rule.gdata', 4 ] ],
+    [ 'event-before-screen', sub { rule( $_[0], 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED', 'WHEN GAME_LOOP', 'DO END_OF_GAME', 'SCREEN Main' ) },
+        qr/^RULE: .*, line 2: GAME_EVENT_HAPPENED E_HERO_DIED is never true in a rule of a screen/m, [ 'flow/Rule.gdata', 2 ] ],
+    [ 'event-two-rules', sub { my $r = "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tCHECK GAME_EVENT_HAPPENED E_HERO_DIED\n\tDO END_OF_GAME\nEND_RULE\n"; write_file( $_[0], 'flow/Rule.gdata', $r x 2 ) },
+        qr/^\*\*\* 2 errors were found in configuration$/m, [ 'flow/Rule.gdata', 10 ] ],
+
     # missing mandatory values
     [ 'missing-zx-target', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48\n/m, '' ) },
         qr/Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 \(or ZX_TARGET to 48 or 128\)/ ],
