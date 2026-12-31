@@ -540,7 +540,8 @@ END_SCREEN
 For the patch to be applied, a new `PATCH_SCREEN` directive has to be used,
 which requires a `NAME=<some_name>` parameter.  Besides this, the elements
 that can be included in the patching section are the same ones as indicated
-above for a regular `BEGIN_SCREEN` section.
+above for a regular `BEGIN_SCREEN` section, but for a `NAME` other than the
+screen's own, which is an error (#537).
 
 `SCREEN_DATA` lines in a patch are a grid of their own: exactly
 `GAME_AREA_HEIGHT` lines, compiled alone (the screen's own `SCREEN_DATA` is
@@ -559,7 +560,9 @@ generalised `PATCH_*` directives for the other top-level sections
   `$game_config`; every directive is replace-by-key. Use it to surgically
   override individual `GAME_CONFIG` fields (e.g. a per-platform overlay
   that adds a `CPC_COLOR_MAP` without restating the rest
-  of the shared config).
+  of the shared config). `TRACKER_SONG`, `SINGLE_USE_BLOB`... add to the
+  list, after the original's. `PLATFORM` and `ZX_TARGET` are an error here:
+  the Makefiles need the platform before datagen runs (#537).
 - `PATCH_BTILE  NAME=<name>` — enters `BTILE` state on the named BTile
   (must already be loaded). The BTile is then compiled again, so the
   output is that of the original block with the patch's lines written
@@ -570,7 +573,9 @@ generalised `PATCH_*` directives for the other top-level sections
   replaces the original sequence of its `NAME`, or adds one.
 - `PATCH_SPRITE NAME=<name>` — same shape for sprites: `PIXELS` and
   `PNG_DATA` replace the pixels, `MASK` and `PNG_MASK` the mask.
-- `PATCH_HERO   NAME=<name>` — same shape for the loaded hero.
+- `PATCH_HERO   NAME=<name>` — same shape for the loaded hero. The hero is
+  compiled once, when all the files have been read, so each line of the
+  patch gives the output of the same line written in the `HERO` (#537).
 
 All four die with a clear "name not found" (or "not loaded yet") error
 if the referenced entity hasn't been loaded yet. Load order is the
@@ -764,7 +769,8 @@ END_GAME_CONFIG
   assets), `cpc464` (Amstrad CPC 464, 64K, no banking; the same build boots
   on a 6128) or `cpc6128` (CPC 6128 with banking, memory map S, #413). Any other value
   is an error. `make build` builds the
-  platform of the first `PLATFORM` line in `game_data/game_config/*.gdata`;
+  platform of the first `PLATFORM` line in `game_data/game_config/*.gdata`
+  (`tools/detect-platform.sh`), it can't be in a `PATCH_GAME_CONFIG`;
   `make build PLATFORM=<platform>` builds another one, if the game has an
   overlay for it (`<game>/<platform>/game_data/`, see below; without one
   the build stops). A game built for a CPC platform must declare its
@@ -960,7 +966,7 @@ END_GAME_CONFIG
 
   Upper and lower case are the same, and a target given twice counts once. If there is
   more than one line, for example one in `game_data/` and another one in the
-  `PATCH_GAME_CONFIG` of an overlay, the last one counts whole, as with `PLATFORM`; so
+  `PATCH_GAME_CONFIG` of an overlay, the last one counts whole; so
   a game for several platforms gives in each overlay the targets of its platform. A
   target of another platform, or none at all, is an error that names the `.gdata` file
   and line. [BIN-TARGETS.md](BIN-TARGETS.md) explains each target and the names of the
@@ -1172,7 +1178,8 @@ END_GAME_CONFIG
 
 * `LOADING_SCREEN`: allows to specify a 256x192 PNG/SCR image which will be used
   as a loading screen. One of `PNG` or `SCR` is mandatory, and only one can
-  be specified. Arguments:
+  be specified. The last line counts, whole. On the ZX datagen writes the file
+  to `build/generated/loading_screen` for the Makefiles (#537). Arguments:
   * `PNG`: The specified PNG will be converted to ZX format (SCR) and used
   for the SCREEN$ block
   * `SCR`: The specified SCR file (exactly 6912 bytes long) will be used
@@ -1597,7 +1604,10 @@ including different data pieces.  Arguments:
   `game_state.custom_data` byte array, and will have a maximum size of
   `CUSTOM_STATE_DATA_SIZE` bytes.
 
-* `SINGLE_USE_BLOB`: load and runs a SUB (Single Use Blob). Arguments:
+* `SINGLE_USE_BLOB`: load and runs a SUB (Single Use Blob). The SUBs run in
+  the order of their lines, those of a `PATCH_GAME_CONFIG` after the others.
+  Datagen writes the list to `build/generated/single_use_blobs`, one line per
+  SUB, for the Makefiles and `loadertool.pl` (#537). Arguments:
   * `NAME`: (mandatory) a regular RAGE1 identifier used to refer to the SUB.
   * `LOAD_ADDRESS`: (mandatory) indicates where the blob will be loaded in
     the load stage

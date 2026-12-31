@@ -420,9 +420,6 @@ Da `PNG` o `SCR`, no los dos. La ruta empieza en el directorio del juego: `game_
 - **`SCR`**: una copia de la memoria de la pantalla, de exactamente 6912 bytes. La escriben los
   programas de dibujo para el Spectrum. Se usa tal como está.
 
-La línea tiene que estar en un fichero de `game_data/game_config/`, no en un parche de
-`game_data/patches/`: ahí el build del ZX no ve la imagen.
-
 ### En el CPC
 
 ![Una pantalla de carga del CPC en modo 1](../img/cpc-loading-mode1.png)
@@ -524,6 +521,7 @@ se ha leído, y deja los demás: así da el overlay de una máquina los suyos.
 | `GAME_CONFIG: ... a GAME_CONFIG is already defined, there can be only one` | dos bloques `BEGIN_GAME_CONFIG` | júntalos, o convierte el segundo en un `PATCH_GAME_CONFIG` |
 | `game '...' does not declare a PLATFORM (or legacy ZX_TARGET) directive in its game_config/*.gdata` | no hay una línea `PLATFORM` en `game_data/game_config/` | añádela |
 | `PLATFORM must be one of: zx48, zx128, cpc464, cpc6128` | el valor es otro | escribe uno de esos |
+| `PLATFORM can't be in a PATCH_GAME_CONFIG` | la máquina no se puede cambiar en un parche | quita la línea del parche, y compila con `make build PLATFORM=<platform>` |
 | `game '...' does not declare an overlay for platform 'cpc464'` | `make build PLATFORM=cpc464`, y el juego no tiene `cpc464/game_data/` | crea el directorio. Puede estar vacío, pero un `cpc464/game_src/` por sí solo no basta |
 | `the CPC sprite engine is JSP, not SP1` | un build para CPC de un juego con `GFX_BACKEND SP1` | `GFX_BACKEND JSP` en el `PATCH_GAME_CONFIG` del overlay del CPC |
 | `SPRITE_ENGINE JSP: the game needs 260 sprites ...` | más de 255 sprites, entre los enemigos de una pantalla, el héroe y las balas | menos enemigos en esa pantalla, o un `MAX_BULLETS` más pequeño |

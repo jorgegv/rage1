@@ -33,10 +33,8 @@
 #   <outdir>   the staged game directory; removed and created anew
 #
 # Fragments and the variant directory are optional. A fragment that sets
-# ZX_TARGET or SPRITE_ENGINE, a final Game.gdata with more than one
-# LOADING_SCREEN line, or a staged game without exactly one END_HERO is an
-# error (the Makefiles read those three from the first matching line, datagen
-# from the last).
+# ZX_TARGET, SPRITE_ENGINE, PLATFORM or CPC_MODE (step 2 sets them), or a
+# staged game without exactly one END_HERO is an error.
 
 set -euo pipefail
 
@@ -99,8 +97,8 @@ done
 
 echo "#define TEST_VARIANT_$variant" > "$out/game_src/test_variant.h"
 
-# step 2: target; the first ZX_TARGET / SPRITE_ENGINE line is rewritten (the
-# one the Makefiles read), or one is inserted after BEGIN_GAME_CONFIG
+# step 2: target; the ZX_TARGET / SPRITE_ENGINE line is rewritten, or one is
+# inserted after BEGIN_GAME_CONFIG
 set_directive() {
     local key="$1" value="$2"
     if grep -qE "^[[:space:]]*$key([[:space:]]|\$)" "$config"; then
@@ -124,8 +122,6 @@ case "$target" in
         set_directive SPRITE_ENGINE "$engine"
         ;;
 esac
-[ "$(grep -cE '^[[:space:]]*LOADING_SCREEN([[:space:]]|$)' "$config")" -le 1 ] ||
-    die "$config: more than one LOADING_SCREEN line"
 
 # step 3: rt library at the top level of game_src (the only sources compiled
 # into the main binary)
