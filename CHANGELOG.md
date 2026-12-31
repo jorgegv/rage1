@@ -1,5 +1,22 @@
 # RAGE1 ChangeLog
 
+## 0.7.7
+
+Some `.gdata` files need a change, in these two points.  datagen names the file and the
+line of each one, and the games come out with the same bytes after it.
+
+- `CPC_COLOR_MAP` is one line of `GAME_CONFIG`, and the `BEGIN_CPC_COLOR_MAP` ...
+  `END_CPC_COLOR_MAP` block is gone.  Instead of a line `RED FW=6` inside the block, write
+  `CPC_COLOR_MAP RED=6`.  A line can have several colours (`CPC_COLOR_MAP RED=6
+  BRIGHT_RED=15`), and there can be several lines.  A ZX build ignores it, without the
+  warning that the block gave.
+- `ACTIVE` and `CAN_CHANGE_STATE` go together in an `OBSTACLE`, `DECORATION`, `HARMFUL` or
+  `HOTZONE`: both or none.  To a line with only `ACTIVE=1`, add `CAN_CHANGE_STATE=0`; to one
+  with only `ACTIVE=0`, add `CAN_CHANGE_STATE=1`.  `ACTIVE=0 CAN_CHANGE_STATE=0` is an error
+  too, as nothing could ever make it active.  `ENEMY` does not change: it can always change
+  state, and has only `ACTIVE`.  MAPGEN writes both in its hotzones: run it again if you
+  keep its output in your game.
+
 ## 0.7.6 (2026-12-30)
 
 The names of the files that a build makes change, and some games need one line in their

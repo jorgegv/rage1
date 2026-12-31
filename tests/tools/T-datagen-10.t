@@ -23,7 +23,7 @@ sub game {
     edit_file( $t, 'game_config/Game.gdata', qr/^\tZX_TARGET\t48$/m, "\tZX_TARGET\t128" );
     add_lines( $t, 'game_config/Game.gdata', 'END_GAME_CONFIG', 'SOUND ENEMY_KILLED=1 HERO_DIED=2 GAME_OVER=3',
         'INVENTORY_AREA TOP=23 LEFT=21 BOTTOM=23 RIGHT=30' );
-    add_lines( $t, 'map/Main.gdata', 'END_SCREEN', 'ITEM NAME=Key BTILE=Block ROW=8 COL=8', 'HOTZONE NAME=Z ROW=8 COL=8 WIDTH=1 HEIGHT=1 ACTIVE=1' );
+    add_lines( $t, 'map/Main.gdata', 'END_SCREEN', 'ITEM NAME=Key BTILE=Block ROW=8 COL=8', 'HOTZONE NAME=Z ROW=8 COL=8 WIDTH=1 HEIGHT=1 ACTIVE=1 CAN_CHANGE_STATE=0' );
     write_file( $t, 'map/Second.gdata', join( '', "BEGIN_SCREEN\n", map( { "\t$_\n" }
         'NAME Second', 'DATASET 1', 'HERO STARTUP_XPOS=16 STARTUP_YPOS=16', 'DECORATION NAME=D BTILE=Block ROW=2 COL=2' ), "END_SCREEN\n" ) );
     return $t;

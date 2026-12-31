@@ -76,7 +76,7 @@ Estas son las líneas de la pelota:
 	// appears before Marcos walks onto it
 	DECORATION	NAME=BallPlace	BTILE=BallPlace	ROW=3 COL=15 ACTIVE=1 CAN_CHANGE_STATE=1
 	OBSTACLE	NAME=BallInPlace	BTILE=Ball	ROW=3 COL=15 ACTIVE=0 CAN_CHANGE_STATE=1
-	HOTZONE		NAME=BallPlace	X=120 Y=24 PIX_WIDTH=16 PIX_HEIGHT=24 ACTIVE=1
+	HOTZONE		NAME=BallPlace	X=120 Y=24 PIX_WIDTH=16 PIX_HEIGHT=24 ACTIVE=1 CAN_CHANGE_STATE=0
 ```
 
 - El contorno, `BallPlace`, es una `DECORATION`: Marcos
@@ -86,8 +86,8 @@ Estas son las líneas de la pelota:
   mismo BTile `Ball` que el objeto del [capítulo 9](TUT090-INVENTORY.md), y
   no se muestra al principio (`ACTIVE=0`).
 - `CAN_CHANGE_STATE=1` en los dos dice que una regla puede mostrarlos u
-  ocultarlos más tarde.  Sin él, un BTile que se muestra al principio se
-  queda siempre en la pantalla: las reglas no pueden ocultarlo.
+  ocultarlos más tarde.  Con `CAN_CHANGE_STATE=0`, un BTile se queda siempre
+  en la pantalla: las reglas no pueden ocultarlo.
 - La `HOTZONE` es la zona donde la regla detecta a Marcos.  Es 8 píxeles
   más alta que el contorno, y su parte de abajo queda por debajo de él:
   Marcos viene desde abajo, así que entra en la hotzone antes de llegar al

@@ -311,7 +311,7 @@ BEGIN_SCREEN
 
 	// Decoration for a hotzone must defined separately
 	DECORATION	NAME=Stairs	ROW=16 COL=10
-	HOTZONE		NAME=Stairs	ROW=17 COL=11 WIDTH=1 HEIGHT=2 ACTIVE=1
+	HOTZONE		NAME=Stairs	ROW=17 COL=11 WIDTH=1 HEIGHT=2 ACTIVE=1 CAN_CHANGE_STATE=0
 
 	ENEMY  		NAME=Ghost1	SPRITE=Ghost01 COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=233 YMAX=8 INITX=70 INITY=8 DX=2 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1 SEQUENCE_A=Left SEQUENCE_B=Right INITIAL_SEQUENCE=Right CHANGE_SEQUENCE_HORIZ=1
 
@@ -353,14 +353,19 @@ animated (see below for details). Arguments:
   * `NAME`: the name of this obstacle
   * `BTILE`: the Btile that will be used to draw this obstacle
   * `ROW`, `COL`: position of the obstacle on the screen
-  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not.  An obstacle
-  that has `ACTIVE` and either `CAN_CHANGE_STATE=1` or `ACTIVE=0` has a
-  state, which the `ENABLE_BTILE` and `DISABLE_BTILE` flow actions change. 
-  Otherwise (`ACTIVE=1` without `CAN_CHANGE_STATE=1`, or no `ACTIVE`) it
-  has no state: it is always active and those actions ignore it.
+  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not.  With 1, the
+  obstacle has a state, which the `ENABLE_BTILE` and `DISABLE_BTILE` flow
+  actions change.  With 0 it has no state: it is always active and those
+  actions ignore it.
   * `ACTIVE`: 1 if this obstacle is active at game start, 0 if not. 
-  Obstacles can be activated and deactivated during the game, this setting
-  defines the initial state.
+  Obstacles with `CAN_CHANGE_STATE=1` can be activated and deactivated
+  during the game, this setting defines the initial state.
+
+  `ACTIVE` and `CAN_CHANGE_STATE` go together: write both or none. An
+  obstacle with none of them is always active, as with `ACTIVE=1
+  CAN_CHANGE_STATE=0`. datagen stops with an error, with the file and the
+  line, if one is without the other, and also with `ACTIVE=0
+  CAN_CHANGE_STATE=0`, an obstacle that would never be active.
 
 * `DECORATION`: places a decoration on the screen. The hero can go over it.
   Arguments are the same as for OBSTACLEs. A DECORATION can be animated (see
@@ -384,11 +389,11 @@ animated (see below for details). Arguments:
   * `ACTIVE`: 1 if this hotzone is active, 0 if not. Hot zones can be
   activated and deactivated during the game, this setting defined the
   initial state.
-  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not. A hotzone that
-  has `ACTIVE` and either `CAN_CHANGE_STATE=1` or `ACTIVE=0` has a state,
-  which the `ENABLE_HOTZONE` and `DISABLE_HOTZONE` flow actions change.
-  Otherwise (`ACTIVE=1` without `CAN_CHANGE_STATE=1`, or no `ACTIVE`) it has
-  no state: it is always active and those actions ignore it.
+  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not. With 1, the
+  hotzone has a state, which the `ENABLE_HOTZONE` and `DISABLE_HOTZONE` flow
+  actions change. With 0 it has no state: it is always active and those
+  actions ignore it. `ACTIVE` and `CAN_CHANGE_STATE` go together, with the
+  same errors as in an `OBSTACLE`.
 
 * `HERO`: defines hero properties in this screen. Arguments:
   * `STARTUP_XPOS`,`STARTUP_YPOS`: startup hero coordinates in this screen,
@@ -500,8 +505,8 @@ characters long.
 
 - A screen can have at most 255 asset states: one for the screen itself,
   one for each `ENEMY` and `CRUMB`, and one for each `OBSTACLE`,
-  `DECORATION`, `HARMFUL` and `HOTZONE` that has a state (`ACTIVE` and
-  either `CAN_CHANGE_STATE=1` or `ACTIVE=0`), counting those a
+  `DECORATION`, `HARMFUL` and `HOTZONE` that has a state
+  (`CAN_CHANGE_STATE=1`), counting those a
   `PATCH_SCREEN` adds.  The engine keeps the state index in 8 bits, and
   0xFF means "no state".  datagen stops with an error otherwise.
 

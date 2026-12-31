@@ -68,6 +68,21 @@ sub check_ink_color {
     return $color;
 }
 
+# ACTIVE and CAN_CHANGE_STATE of an OBSTACLE, DECORATION, HARMFUL or HOTZONE go
+# together, both or none (an element without them is always active).  What
+# cannot change state must start active: it could never be used otherwise
+sub check_active_args {
+    my ( $kind, $item, $file, $line ) = @_;
+    my $where = "$kind: $file, line $line: '" . ( $item->{'name'} // '' ) . "'";
+    if ( defined( $item->{'active'} ) != defined( $item->{'can_change_state'} ) ) {
+        my ( $has, $lacks ) = defined( $item->{'active'} ) ? qw( ACTIVE CAN_CHANGE_STATE ) : qw( CAN_CHANGE_STATE ACTIVE );
+        die "$where has $has but not $lacks: write both or none\n";
+    }
+    if ( defined( $item->{'active'} ) and not $item->{'active'} and not $item->{'can_change_state'} ) {
+        die "$where has ACTIVE=0 and CAN_CHANGE_STATE=0: it would never be active, ACTIVE=0 needs CAN_CHANGE_STATE=1\n";
+    }
+}
+
 # a numeric CODESET, once validated, is kept as its integer's decimal string,
 # so '00' and '0' are the same codeset in hash keys and generated names
 # (GAME_FUNCTION, CRUMB_TYPE, BINARY_DATA; #285)
@@ -578,9 +593,9 @@ sub read_input_data {
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can; an inactive btile also needs one,
-                    # since ASSET_NO_STATE means always active
-                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
+                    # state slot if it can
+                    check_active_args( 'DECORATION', $item, $file, $current_line );
+                    if ( $item->{'can_change_state'} ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Decoration '$item->{name}'" } ;
                     } else {
@@ -601,9 +616,9 @@ sub read_input_data {
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can; an inactive btile also needs one,
-                    # since ASSET_NO_STATE means always active
-                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
+                    # state slot if it can
+                    check_active_args( 'HARMFUL', $item, $file, $current_line );
+                    if ( $item->{'can_change_state'} ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Harmful '$item->{name}'" } ;
                     } else {
@@ -624,9 +639,9 @@ sub read_input_data {
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can; an inactive btile also needs one,
-                    # since ASSET_NO_STATE means always active
-                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
+                    # state slot if it can
+                    check_active_args( 'OBSTACLE', $item, $file, $current_line );
+                    if ( $item->{'can_change_state'} ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Obstacle '$item->{name}'" };
                     } else {
@@ -717,9 +732,9 @@ sub read_input_data {
                     };
 
                     # check if it can change state during the game, and assign a
-                    # state slot if it can; an inactive hotzone also needs one,
-                    # since ASSET_NO_STATE means always active
-                    if ( defined( $item->{'active'} ) and ( ( $item->{'can_change_state'} || 0 ) or not $item->{'active'} ) ) {
+                    # state slot if it can
+                    check_active_args( 'HOTZONE', $item, $file, $current_line );
+                    if ( $item->{'can_change_state'} ) {
                         $item->{'asset_state_index'} = scalar( @{ $cur_screen->{'asset_states'} } );
                         push @{ $cur_screen->{'asset_states'} }, { value => $item->{'active'}, comment => "Hotzone '$item->{name}'" };
                     } else {

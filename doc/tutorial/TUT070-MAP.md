@@ -70,8 +70,8 @@ BEGIN_SCREEN
 	HERO		STARTUP_XPOS=56 STARTUP_YPOS=88
 
 	// door west, to Bedroom; door south, to LivingRoom
-	HOTZONE		NAME=DoorWest	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
-	HOTZONE		NAME=DoorSouth	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1
+	HOTZONE		NAME=DoorWest	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1 CAN_CHANGE_STATE=0
+	HOTZONE		NAME=DoorSouth	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1 CAN_CHANGE_STATE=0
 
 	BACKGROUND	BTILE=Floor	ROW=1 COL=1 WIDTH=30 HEIGHT=20 PROBABILITY=20
 
@@ -121,7 +121,8 @@ chapter](TUT060-BTILES.md):
 
 Each door of the hallway has a `HOTZONE` line.  A hotzone has a `NAME` in
 its screen (the rules refer to it by this name), a position and a size,
-and `ACTIVE=1`: it is active from the start of the game.  The position and
+and `ACTIVE=1 CAN_CHANGE_STATE=0`: it is active from the start of the game,
+and no rule can change that (the two always go together).  The position and
 the size can be given in cells (`ROW`, `COL`, `WIDTH`, `HEIGHT`) or, as
 here, in pixels (`X`, `Y`, `PIX_WIDTH`, `PIX_HEIGHT`), on the whole
 Spectrum screen as the hero's start position.
@@ -140,7 +141,7 @@ The bedroom needs a hotzone for its door too.  Add it to
 
 ```
 	// door east, to Hallway
-	HOTZONE		NAME=DoorEast	X=240 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
+	HOTZONE		NAME=DoorEast	X=240 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1 CAN_CHANGE_STATE=0
 ```
 
 It is on column 30, the last one of the game area: `X=240`.
@@ -468,8 +469,8 @@ BEGIN_SCREEN
 	OBSTACLE	NAME=GeneratedBTile_1	BTILE=house_r0_cell_r000c000	ROW=1 COL=2 ACTIVE=1 CAN_CHANGE_STATE=0
 	...
 	OBSTACLE	NAME=GeneratedBTile_191	BTILE=house_r0_cell_r000c000	ROW=20 COL=30 ACTIVE=1 CAN_CHANGE_STATE=0
-	HOTZONE	NAME=GeneratedHotzone_0	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1
-	HOTZONE	NAME=GeneratedHotzone_1	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1
+	HOTZONE	NAME=GeneratedHotzone_0	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1 CAN_CHANGE_STATE=0
+	HOTZONE	NAME=GeneratedHotzone_1	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1 CAN_CHANGE_STATE=0
 END_SCREEN
 ```
 

@@ -217,7 +217,7 @@ así que en `game_data/map/Screen01.gdata` cambia `BTILE=Live` por
 `BTILE=Life` en esta línea:
 
 ```
-        DECORATION      NAME=Test    BTILE=Life ROW=16 COL=18 ACTIVE=1
+        DECORATION      NAME=Test    BTILE=Life ROW=16 COL=18 ACTIVE=1 CAN_CHANGE_STATE=0
 ```
 
 (No podemos borrar la línea sin más: cada pantalla tiene que tener al menos
