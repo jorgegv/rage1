@@ -81,9 +81,10 @@ Cuando el héroe va de una pantalla a otra, este es el orden:
 ### El orden de las reglas
 
 Las reglas de una pantalla para el mismo momento se ejecutan en el orden en que están escritas en su
-fichero. No cuentes con el orden de los ficheros: puede cambiar de un ordenador a otro. Una regla ve lo
-que han cambiado las reglas anteriores: si la primera activa un flag, la segunda lo encuentra activado.
-Si dos reglas forman una cadena, escríbelas juntas en un fichero.
+fichero. Si están en varios ficheros, van primero las del fichero cuyo nombre va primero
+([el orden de los ficheros](03-GDATA-FILES.md#ficheros)). Una regla ve lo que han cambiado las reglas
+anteriores: si la primera activa un flag, la segunda lo encuentra activado. Si dos reglas forman una
+cadena, es más claro escribirlas juntas en un fichero.
 
 Esto es lo que pasa en cada vuelta del bucle del juego:
 

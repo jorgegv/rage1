@@ -9,8 +9,8 @@
 #   <ref>      reference commit, e.g. main
 #   <workdir>  new or empty directory outside the tree (about 30 MB per game)
 #   game...    games to compare (default: every ZX test game in games/ that
-#              both trees have; a game whose first PLATFORM line in its
-#              game_data/game_config/*.gdata names a cpc* platform is a CPC
+#              both trees have; a game that declares a cpc* platform
+#              (tools/detect-platform.sh) is a CPC
 #              game and skipped, the rule of the Makefile's test-game lists;
 #              a CPC game named here is compared)
 # Environment:
@@ -81,8 +81,7 @@ jsp_copy "$WD/tree" "$( git -C "$TREE" ls-files -s external/jsp | awk '{print $2
 # PLATFORM (#389; CPC_DECLARED_GAMES in the Makefile, #375)
 zx_games() {
     ( cd "$1/games" && for g in *; do
-        p=$( grep -hE '^\s*PLATFORM\s+\w+\s*$' "$g"/game_data/game_config/*.gdata 2>/dev/null | head -1 | awk '{print tolower($2)}' )
-        [ "${p#cpc}" != "$p" ] || echo "$g"
+        case $( "$HERE/../detect-platform.sh" "$g" 2>/dev/null ) in cpc*) ;; *) echo "$g" ;; esac
     done )
 }
 if [ $# -eq 0 ]; then

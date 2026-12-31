@@ -22,6 +22,7 @@ require RAGE::BTileUtils;
 
 use Data::Dumper;
 use File::Basename qw( basename );
+use File::Glob qw( bsd_glob );
 use Getopt::Long;
 use GD;
 use List::Util qw( uniq );
@@ -2308,16 +2309,23 @@ if ( scalar( keys %map_crumb_types ) ) {
     # if we detected CRUMBs in the map, do some additional checks
     print "CRUMBs were detected on the map, checking GAME_CONFIG definitions...\n";
 
-    # load the GAME_CONFIG section from the game_data directory and load the
-    # CRUMB_TYPE directives if they exist
-    my $game_config_file = "$game_data_dir/game_config/Game.gdata";
+    # load the CRUMB_TYPE directives, if they exist, from the files of the
+    # GAME_CONFIG in the game_data directory, and its patches
     my %config_crumb_types;
-    if ( open GAME_CONFIG, $game_config_file ) {
+    my @game_config_files = bsd_glob( "$game_data_dir/{,patches/}game_config/*.gdata" );
+    foreach my $game_config_file ( @game_config_files ) {
+        open GAME_CONFIG, $game_config_file or
+            die "** Error: could not open file $game_config_file for reading\n";
+        my $pending = '';
         while ( my $line = <GAME_CONFIG> ) {
             chomp $line;
             $line =~ s#//.*$##g;	# remove comments to EOL
             $line =~ s/^\s*//g;	# remove leading whitespace
+            $line =~ s/\s*$//g;	# and trailing whitespace
             next if $line =~ /^$/;	# skip empty lines
+            $line = $pending . $line;	# join the lines cut with '\'
+            $pending = ( $line =~ s/\\$// ) ? $line : '';
+            next if $pending ne '';
             if ( $line =~ /^CRUMB_TYPE\s+(\w.*)$/ ) {
                 # ARG1=val1 ARG2=va2 ARG3=val3...
                 my $args = $1;
@@ -2335,9 +2343,9 @@ if ( scalar( keys %map_crumb_types ) ) {
             }
         }
         close GAME_CONFIG;
-    } else {
-        warn "** Could not open $game_config_file, will not check CRUMB_TYPE definitions!\n";
     }
+    warn "** There are no files $game_data_dir/game_config/*.gdata, will not check CRUMB_TYPE definitions!\n"
+        if not @game_config_files;
 
     # try to match the crumbs found on the map with definitions in the
     # config file

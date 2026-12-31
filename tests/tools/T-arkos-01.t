@@ -4,10 +4,13 @@
 #  - arkos2_count_sound_effects on the converted songs of games/default:
 #    soundfx.asm lists 5 effects ("dw SoundEffects_Sound1" ... 5), the two
 #    songs none; and on a synthetic file.
-#  - .aks conversion with the Arkos Tracker tools at tools.arkos.dir of
-#    etc/rage1-config.yml: the converted songs of games/default were made
-#    from the .aks files next to them, so converting those must give the same
-#    files.  Each conversion is SKIPped when its Arkos tool is absent.
+#  - .aks conversion with the Arkos Tracker tools at ARKOS_DIR (of the
+#    environment; tools.arkos.dir of etc/rage1-config.yml has no default):
+#    the converted songs of games/default were made from the .aks files next
+#    to them, so converting those must give the same files.  Each conversion
+#    is SKIPped when its Arkos tool is absent.
+#  - without tools.arkos.dir, or with one where the tools are not, the error
+#    names the setting and the files where it can be (#541)
 #
 # The conversion functions write into the output directory they are given
 # (datagen passes build/generated/, #277, #280): the converted file is there,
@@ -63,7 +66,20 @@ is( arkos2_count_sound_effects( "$tmp/fx.asm" ), 3, 'synthetic: the 3 table entr
 ok( !eval { arkos2_count_sound_effects( "$tmp/missing.asm" ); 1 }, 'missing file: dies' );
 like( $@, qr/Could not open .*missing\.asm/, 'missing file: message names it' );
 
-my $arkos = rage1_get_config()->{'tools'}{'arkos'}{'dir'} . '/tools';
+# the setting: none, and a directory without the tools
+foreach my $c ( [ '', qr/tools\.arkos\.dir has no value/ ], [ "$tmp/my tracker", qr/there is no program '\Q$tmp\E\/my tracker\/tools\/SongTo\w+' \(tools\.arkos\.dir is '\Q$tmp\E\/my tracker'\)/ ] ) {
+    my ( $dir, $what ) = @$c;
+    rage1_get_config()->{'tools'}{'arkos'}{'dir'} = $dir;
+    foreach my $convert ( \&arkos2_convert_song_to_asm, \&arkos2_convert_effects_to_asm ) {
+        ok( !eval { $convert->( "$music/music1.aks", 'x', $out ); 1 }, "tools.arkos.dir '$dir': dies" );
+        like( $@, qr/^\*\* Error: a game with \.aks files needs Arkos Tracker 2, but $what: .*'tools: arkos: dir:', in the game's rage1-config\.yml or in RAGE1's etc\/rage1-config\.yml$/,
+            "tools.arkos.dir '$dir': the message" );
+    }
+}
+
+my $arkos_dir = $ENV{'ARKOS_DIR'} // ( $ENV{'HOME'} // '' ) . '/src/spectrum/arkos/Arkos Tracker 2';
+rage1_get_config()->{'tools'}{'arkos'}{'dir'} = $arkos_dir;
+my $arkos = "$arkos_dir/tools";
 
 SKIP: {
     skip( "Arkos Tracker SongToAkg not found in $arkos", 6 ) unless -x "$arkos/SongToAkg";

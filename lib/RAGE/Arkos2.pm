@@ -15,6 +15,17 @@ use utf8;
 
 require RAGE::Config;
 
+# arkos2_tool: returns the path of one of the command line tools of Arkos
+# Tracker 2, which is where the configuration says (tools.arkos.dir)
+sub arkos2_tool {
+    my $tool = shift;
+    my $dir = rage1_get_config()->{'tools'}{'arkos'}{'dir'} // '';
+    return "$dir/tools/$tool" if $dir ne '' and -x "$dir/tools/$tool";
+    die "** Error: a game with .aks files needs Arkos Tracker 2, but " .
+        ( $dir eq '' ? "tools.arkos.dir has no value" : "there is no program '$dir/tools/$tool' (tools.arkos.dir is '$dir')" ) .
+        ": write the directory where you have it in 'tools: arkos: dir:', in the game's rage1-config.yml or in RAGE1's etc/rage1-config.yml\n";
+}
+
 # arkos2_convert_song_to_asm: receives a file name (an song in AKS format),
 # a C symbol name which will be the name of the song during the game, and
 # an output directory (in the build tree).  Returns a file name under the
@@ -22,13 +33,10 @@ require RAGE::Config;
 sub arkos2_convert_song_to_asm {
     my ( $song_file, $song_symbol, $out_dir ) = @_;
 
-    # for arkos tools location
-    my $cfg = rage1_get_config();
-
     my $tmp_file = "$out_dir/song-$$.asm";
 
     my $command = sprintf( '"%s" "%s" "%s" "%s" "%s" >/dev/null 2>&1',
-        $cfg->{'tools'}{'arkos'}{'dir'} ."/tools/SongToAkg",
+        arkos2_tool( 'SongToAkg' ),
         '-sppostlbl',
         ':',
         $song_file,
@@ -71,13 +79,10 @@ sub arkos2_convert_song_to_asm {
 sub arkos2_convert_effects_to_asm {
     my ( $song_file, $song_symbol, $out_dir ) = @_;
 
-    # for arkos tools location
-    my $cfg = rage1_get_config();
-
     my $tmp_file = "$out_dir/song-$$.asm";
 
     my $command = sprintf( '"%s" "%s" "%s" "%s" "%s" >/dev/null 2>&1',
-        $cfg->{'tools'}{'arkos'}{'dir'} ."/tools/SongToSoundEffects",
+        arkos2_tool( 'SongToSoundEffects' ),
         '-sppostlbl',
         ':',
         $song_file,

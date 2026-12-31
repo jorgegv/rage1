@@ -10,6 +10,3 @@ else
     echo "env.sh: no z88dk at $_rage1_z88dk; set Z88DK to the z88dk directory" >&2
 fi
 unset _rage1_z88dk
-
-# everyone has their own addictions :-)
-export EDITOR=joe

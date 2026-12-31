@@ -47,7 +47,8 @@
 #    lower case and must be one of the 15 ZX colours; no map PNG is an error;
 #    a drawn hotzone smaller than 4x4 pixels is an error naming its cell, but
 #    the hotzone colour in the graphics of a BTILE is not; the CRUMB_TYPE
-#    message names Game.gdata;
+#    message names Game.gdata; it can be in any file of the GAME_CONFIG, or in a
+#    patch, and in a line cut with '\' (#541);
 #  - the pixels of a BTILE with the hotzone colour are in no hotzone, nor
 #    change the size of the one that touches them; a drawn hotzone on a screen
 #    without BTILEs is left out with a warning, an automatic one without it;
@@ -701,6 +702,27 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
     like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\tCRUMB\tNAME=\S+\tTYPE=a=b ROW=1 COL=1$/m, "CRUMB_TYPE NAME=a=b: crumb of type a=b on the map" );
     like( $res->{'out'}, qr/^-- All needed CRUMB_TYPE definitions are present in GAME_CONFIG$/m,
         "CRUMB_TYPE NAME=a=b: the definition matches the crumb" );
+}
+
+# in another file, in a patch, and in a line cut with '\' (#541)
+foreach my $c ( [ 'game_config/Crumbs.gdata', 'BEGIN' ], [ 'patches/game_config/p.gdata', 'PATCH' ] ) {
+    my ( $file, $begin ) = @$c;
+    my $dir = new_dir();
+    write_file( "$dir/tiles.tiledef", "wall_4x2 0 0 4 2 crumb type=Pill\n" );
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    write_file( "$dir/gd/game_config/Game.gdata", "BEGIN_GAME_CONFIG\nEND_GAME_CONFIG\n" ) if $begin eq 'PATCH';
+    write_file( "$dir/gd/$file", "${begin}_GAME_CONFIG\n\tCRUMB_TYPE\tNAME=Pill \\\n\n\t\tBTILE=tiles_r0_wall_4x2 // a pill\nEND_GAME_CONFIG\n" );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, "CRUMB_TYPE in $file: exit 0" ) or diag( $res->{'all'} );
+    like( $res->{'out'}, qr/^-- All needed CRUMB_TYPE definitions are present in GAME_CONFIG$/m, "CRUMB_TYPE in $file: found" );
+    unlike( $res->{'all'}, qr/will not check/, "CRUMB_TYPE in $file: no warning" );
+}
+{
+    my $dir = new_dir();
+    write_file( "$dir/tiles.tiledef", "wall_4x2 0 0 4 2 crumb type=Pill\n" );
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    like( $res->{'all'}, qr{^\*\* There are no files \S*gd/game_config/\*\.gdata, will not check CRUMB_TYPE definitions!$}m, 'no GAME_CONFIG: a warning' );
 }
 
 # the CRUMB_TYPE is missing: the message names the file that mapgen reads (#540)

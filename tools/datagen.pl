@@ -884,6 +884,11 @@ if ( my $bin_target = $ctx->{game_config}->{'bin_target'} ) {
     output_build_file( 'bin_targets', join( ' ', @{ $bin_target->{'targets'} } ) );
 }
 
+# the SCREEN_STORE, if the game gives it, for Makefile.common (#541)
+if ( my $store = $ctx->{game_config}->{'screen_store'} ) {
+    output_build_file( 'screen_store', $store );
+}
+
 # #537: the SUBs, if any, one per line, in the order of the game's lines
 if ( my @subs = @{ $ctx->{game_config}->{'single_use_blobs'} // [] } ) {
     output_build_file( 'single_use_blobs', map {
