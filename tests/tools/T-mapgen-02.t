@@ -46,7 +46,8 @@
 #    only when there is a MAPDEF file; the two colour options are accepted in
 #    lower case and must be one of the 15 ZX colours; no map PNG is an error;
 #    a drawn hotzone smaller than 4x4 pixels is an error naming its cell, but
-#    the hotzone colour in the graphics of a BTILE is not; the CRUMB_TYPE
+#    the hotzone colour in the graphics of a BTILE is not, nor the pixels left
+#    over of a hotzone that touches a BTILE with that colour; the CRUMB_TYPE
 #    message names Game.gdata.
 
 use strict;
@@ -342,7 +343,7 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
         my $img = draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
         fill_rect( "$dir/map.png", $img, 42, 33, 42 + $w - 1, 33 + $h - 1, '00FF00' );
         fails( "hotzone of ${w}x$h pixels", mapgen( $dir, @STD, 'tiles.png', 'map.png' ),
-            qr/pixels of the HOTZONE color that make no HOTZONE.*4x4 pixels.*Cell \(4,5\) \(pixel x=42,y=33\)/s );
+            qr/areas of the HOTZONE color.*too small for a HOTZONE.*4x4 pixels.*Cell \(4,5\) \(pixel x=42,y=33\)/s );
     }
     my $img = draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
     fill_rect( "$dir/map.png", $img, 42, 33, 45, 36, '00FF00' );
@@ -360,6 +361,53 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     write_file( "$dir/map.png", $img->png );
     $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, 'BTILE with thin green graphics: exit 0' ) or diag( $res->{'all'} );
+
+    # a hotzone of 3x3 pixels that touches that line: still an error
+    fill_rect( "$dir/map.png", $img, 40, 10, 42, 12, '00FF00' );
+    fails( 'hotzone of 3x3 pixels that touches green graphics', mapgen( $dir, @STD, 'tiles.png', 'map.png' ),
+        qr/too small for a HOTZONE.*Cell \(1,5\) \(pixel x=40,y=10\)/s );
+}
+
+# hotzones that touch a BTILE with green pixels are matched partly over it;
+# what is left of them is no error
+{
+    my $dir = new_dir();
+    # green_btile( $rect... ): the tileset with green rectangles [ x1, y1, x2, y2 ]
+    my $green_btile = sub {
+        my $img = GD::Image->new( 32, 16, 1 );
+        $img->copy( $tiles, 0, 0, 0, 0, 32, 16 );
+        $img->filledRectangle( @$_, $img->colorAllocate( 0, 255, 0 ) ) for @_;
+        write_file( "$dir/tiles.png", $img->png );
+        return $img;
+    };
+    # draw( $tiles, $cell_row, $cell_col, $rect ): a map with the BTILE there and the hotzone $rect
+    my $draw = sub {
+        my ( $btile, $row, $col, $rect ) = @_;
+        my $img = GD::Image->new( 64, 48, 1 );
+        $img->copy( $btile, 8 * $col, 8 * $row, 0, 0, 32, 16 );
+        fill_rect( "$dir/map.png", $img, @$rect, '00FF00' );
+    };
+
+    # an 8x16 hotzone on a floor whose top line is green in 5, 6 or 7 pixels of each cell
+    for my $n ( 5 .. 7 ) {
+        my $floor = $green_btile->( map { [ 8 * $_, 0, 8 * $_ + $n - 1, 0 ] } 0 .. 3 );
+        # black after the green pixels, as in a tuft of grass
+        $floor->filledRectangle( 8 * $_ + $n, 0, 8 * $_ + 7, 0, $floor->colorAllocate( 0, 0, 0 ) ) for 0 .. 3;
+        write_file( "$dir/tiles.png", $floor->png );
+        $draw->( $floor, 4, 2, [ 24, 16, 31, 31 ] );
+        my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+        is( $res->{'status'}, 0, "hotzone on a floor with $n green pixels: exit 0" ) or diag( $res->{'all'} );
+        like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=24 Y=16 PIX_WIDTH=$n PIX_HEIGHT=17$/m,
+            "hotzone on a floor with $n green pixels: as before" );
+    }
+
+    # an 8x8 hotzone to the right of a wall whose last column is green in 6 rows of each cell
+    my $wall = $green_btile->( [ 31, 0, 31, 5 ], [ 31, 8, 31, 13 ] );
+    $draw->( $wall, 2, 0, [ 32, 16, 39, 23 ] );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'hotzone beside a wall with green pixels: exit 0' ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=31 Y=16 PIX_WIDTH=9 PIX_HEIGHT=6$/m,
+        'hotzone beside a wall with green pixels: as before' );
 }
 
 ######## the defaults shown by the usage text are the ones used (#493)

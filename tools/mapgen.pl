@@ -1560,9 +1560,10 @@ print "Scanning HOTZONEs...\n";
 # auto-hotzone code
 undef $checked_pixels;
 
-# cells with pixels of the hotzone color that are not in any hotzone nor BTILE
-my @dropped_hotzone_cells;
-my %dropped_hotzone_cell_seen;
+# pixels that are in a hotzone, and pixels of the hotzone color that are in
+# no hotzone nor BTILE (the graphics of a BTILE can have that color)
+my $hotzone_pixels;
+my @pixels_out_of_hotzones;
 
 # first, sweep all the image identifying hotzones globally
 foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
@@ -1583,14 +1584,9 @@ foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
 
         # quickly return if no match
         if ( not defined $match ) {
-            # a pixel of the hotzone color out of the BTILEs (their graphics
-            # can have that color) should be in a hotzone: note its cell
-            if ( $main_map_png->[ $pos_y ][ $pos_x ] eq $hotzone_color ) {
-                my ( $row, $col ) = ( int( $pos_y / 8 ), int( $pos_x / 8 ) );
-                if ( not $matched_cells->[ $row ][ $col ] and not $dropped_hotzone_cell_seen{ "$row,$col" }++ ) {
-                    push @dropped_hotzone_cells, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d)", $row, $col, $pos_x, $pos_y );
-                }
-            }
+            push @pixels_out_of_hotzones, [ $pos_x, $pos_y ]
+                if ( ( $main_map_png->[ $pos_y ][ $pos_x ] eq $hotzone_color ) and
+                    not $matched_cells->[ int( $pos_y / 8 ) ][ int( $pos_x / 8 ) ] );
             next;
         }
 
@@ -1598,6 +1594,7 @@ foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
         foreach my $x ( $match->{'x_min'} .. $match->{'x_max'} ) {
             foreach my $y ( $match->{'y_min'} .. $match->{'y_max'} ) {
                 $checked_pixels->[ $x ][ $y ]++;
+                $hotzone_pixels->[ $x ][ $y ]++;
             }
         }
 
@@ -1606,10 +1603,34 @@ foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
     }
 }
 
-if ( scalar( @dropped_hotzone_cells ) ) {
-    die sprintf( "** Error: The following main map cells (row,col) have pixels of the HOTZONE color that make no HOTZONE (a filled rectangle of %dx%d pixels or more):\n",
+# Check that each area of connected pixels of the hotzone color drawn out of
+# the BTILEs has given some hotzone.  If it has, the pixels left over are
+# ignored: a hotzone that touches a BTILE with pixels of that color can be
+# matched partly over the BTILE, and leave some of its own pixels out
+my @areas_with_no_hotzone;
+my $area_pixels;
+foreach my $first ( @pixels_out_of_hotzones ) {
+    my ( $first_x, $first_y ) = @$first;
+    next if $area_pixels->[ $first_x ][ $first_y ]++;
+    my $has_hotzone = 0;
+    my @pending = ( $first );
+    while ( my $pixel = pop @pending ) {
+        my ( $x, $y ) = @$pixel;
+        $has_hotzone = 1 if $hotzone_pixels->[ $x ][ $y ];
+        foreach my $next ( [ $x - 1, $y ], [ $x + 1, $y ], [ $x, $y - 1 ], [ $x, $y + 1 ] ) {
+            my ( $next_x, $next_y ) = @$next;
+            next if ( ( $next_x < 0 ) or ( $next_x >= $map_width ) or ( $next_y < 0 ) or ( $next_y >= $map_height ) );
+            next if ( $main_map_png->[ $next_y ][ $next_x ] ne $hotzone_color );
+            push @pending, $next if not $area_pixels->[ $next_x ][ $next_y ]++;
+        }
+    }
+    push @areas_with_no_hotzone, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d)",
+        int( $first_y / 8 ), int( $first_x / 8 ), $first_x, $first_y ) if not $has_hotzone;
+}
+if ( scalar( @areas_with_no_hotzone ) ) {
+    die sprintf( "** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE (a filled rectangle of %dx%d pixels or more):\n",
         $hotzone_min_width, $hotzone_min_height ) .
-        join( "\n", @dropped_hotzone_cells ) . "\n";
+        join( "\n", @areas_with_no_hotzone ) . "\n";
 }
 
 printf "-- Identified %d global HOTZONEs\n", scalar( @matched_hotzones );

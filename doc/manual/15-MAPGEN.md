@@ -181,7 +181,7 @@ colour that you give in `--hotzone-color`. This works with and without `--auto-h
 | Over more than two screens | An error |
 
 - It can start at any pixel, not only on the grid. Its smallest size is 4x4 pixels, and its largest,
-  one screen. MAPGEN stops if a smaller one is left.
+  one screen. MAPGEN stops if it finds a smaller one.
 - The rest of the cells that it touches must be black.
 - The green rectangle in the middle of the second screen is a hotzone inside one screen.
 - If your graphics have areas of bright green, choose another colour for the hotzones with
@@ -417,7 +417,7 @@ END_BTILE
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | The size of the map is wrong | Make it an exact number of cells |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (or rows) | `--screen-cols` or `--screen-rows` is wrong, or the map is | Correct the one that is wrong |
 | `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
-| `** Error: The following main map cells (row,col) have pixels of the HOTZONE color that make no HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not a filled rectangle, or there are loose pixels of its colour | Go to that pixel of the map in your editor, and make it larger or delete it |
+| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour | Go to that pixel of the map in your editor, and make it larger or delete it |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | A rectangle on a corner of four screens | Draw one for each border |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | A line of the `.mapdef` has a wrong position | Correct it. They are screens, not cells, and start at 0 |
 | `...mapdef:2: row must be an integer value` (or column) | A line of the `.mapdef` does not begin with the row and the column | Correct it |

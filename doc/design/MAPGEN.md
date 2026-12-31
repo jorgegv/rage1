@@ -198,7 +198,8 @@ Output:
 - HOTZONEs drawn on the map are always identified, with or without
   `--auto-hotzones`: they are rectangles of the color given with
   `--hotzone-color` (default: green, 00FF00), of 4x4 pixels or more.
-  Pixels of that color that are in no HOTZONE nor BTILE are an error.
+  An area of that color drawn out of the BTILEs that gives no HOTZONE
+  because it is smaller is an error.
 
 - The colors of `--hotzone-color` and `--auto-hotzone-bgcolor` must be among
   the 15 ZX colors, in capitals or in lower case.

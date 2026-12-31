@@ -183,7 +183,7 @@ color que indiques en `--hotzone-color`. Esto funciona con `--auto-hotzones` y s
 | Encima de más de dos pantallas | Un error |
 
 - Puede empezar en cualquier píxel, no solo en la cuadrícula. Su tamaño mínimo es de 4x4 píxeles, y el
-  máximo, una pantalla. MAPGEN se para si queda alguna más pequeña.
+  máximo, una pantalla. MAPGEN se para si encuentra una más pequeña.
 - El resto de las celdas que toca tiene que ser negro.
 - El rectángulo verde del centro de la segunda pantalla es una hotzone dentro de una sola pantalla.
 - Si tus gráficos tienen zonas de verde brillante, elige otro color para las hotzones con
@@ -420,7 +420,7 @@ END_BTILE
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | El tamaño del mapa está mal | Haz que sea un número exacto de celdas |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (o filas) | Está mal `--screen-cols` o `--screen-rows`, o lo está el mapa | Corrige el que esté mal |
 | `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
-| `** Error: The following main map cells (row,col) have pixels of the HOTZONE color that make no HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no es un rectángulo relleno, o hay píxeles sueltos de su color | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala |
+| `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | Un rectángulo en una esquina de cuatro pantallas | Dibuja uno para cada borde |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | Una línea del `.mapdef` tiene una posición equivocada | Corrígela. Son pantallas, no celdas, y empiezan en 0 |
 | `...mapdef:2: row must be an integer value` (o column) | Una línea del `.mapdef` no empieza con la fila y la columna | Corrígela |
