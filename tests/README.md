@@ -16,7 +16,7 @@ Run these from the repository root, always with `LANG=C`:
 | `make test` | tiers B (native targets) + T + U (primary targets, ZX and CPC) + I + C |
 | `make test-full` | `make test` with `FULL=1` everywhere, plus tier P (nightly), with the P-03 and P-04 reports |
 | `make test-build [FULL=1]` | tier B, build tests (`tests/build/run.sh`) |
-| `make test-tools` | tier T, tool tests (`prove -r tests/tools`) |
+| `make test-tools` | tier T, tool tests (`prove -r tests/tools tests/datagen`) |
 | `make test-units [ONLY=prog,...] [FULL=1]` | tier U, subsystem programs (`tests/lib/run-units.sh`) |
 | `make test-cpc-units [ONLY=prog,...] [FULL=1]` | tier U on the CPC, programs under `z88dk-ticks` (`tests/lib/run-cpc-units.sh`, TEST-PLAN.md §6a) |
 | `make test-integration [ONLY=...]` | tier I, the games in `games/` (`tests/lib/run-integration.sh`) |

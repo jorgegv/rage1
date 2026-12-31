@@ -350,7 +350,7 @@ trees no longer share files. The same holds for the `.aks` conversions of
 |---|---|
 | `make test` | tiers B (native targets) + T + U (primary targets, ZX and CPC) + I + C |
 | `make test-build [FULL=1]` | tier B on native targets; with `FULL=1` also B-21 (forced targets, with a JNEXT step) |
-| `make test-tools` | tier T (`prove -r tests/tools`) |
+| `make test-tools` | tier T (`prove -r tests/tools tests/datagen`) |
 | `make test-units [ONLY=prog,...] [FULL=1] [SHARD=i/n]` | tier U, primary targets, or the full matrix with `FULL=1`; `SHARD=i/n` (also in `test-cpc` and `test-soak`) runs only one build in n (the nightly shards, §9) |
 | `make test-cpc-units [ONLY=prog,...] [FULL=1]` | tier U on the CPC (§6a; needs z88dk-ticks) |
 | `make test-integration [ONLY=...]` | tier I |
@@ -1354,7 +1354,8 @@ initializer is `CODESET_VALID_BANKS`, read from `game_data.h`).
 
 ## 5. Tier T — tool tests
 
-Perl `Test::More` files under `tests/tools/*.t`, run with `prove`. No
+Perl `Test::More` files under `tests/tools/*.t`, and the older unit tests
+`tests/datagen/*.t` (#548), run with `prove`. No
 emulator; z88dk tools only where noted. Fixtures under
 `tests/tools/fixtures/`. Several tools read fixed relative paths
 (`banktool.pl`: `engine/banked_code/banked_code.bin`; `loadertool.pl`:

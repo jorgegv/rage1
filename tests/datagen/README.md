@@ -1,15 +1,23 @@
-# tests/datagen — datagen.pl behavioural regression tests
+# tests/datagen — datagen.pl unit and behavioural regression tests
 
-End-to-end tests that exercise individual `datagen.pl` mechanisms by
+Unit tests of the `RAGE::` modules of datagen, which build nothing. `make
+test-tools` runs them with the rest of tier T (`tests/tools/`):
+
+- `cpcgfx_pack.t` — the packing of CPC pixels, `RAGE::CPCGfx`, against bytes
+  written by hand.
+- `cpcgfx_sprite_compat.t` — the same bytes as JSP's `gfxgen.pl`.
+- `png_dispatch.t` — the PNG dispatcher, `RAGE::Datagen::PngDispatch`.
+
+End-to-end tests, which no make target runs (they build a game in `build/` and
+write into `games/` while they run; T-datagen-20 checks `PATCH_GAME_CONFIG` in
+tier T). They exercise individual `datagen.pl` mechanisms by
 dropping transient fixture files into an existing test game, running
 `make build-<game>`, and asserting properties of the generated headers
 or final TAP.
 
-Each test is self-contained: it creates its own fixtures, runs a real
+Each of them is self-contained: it creates its own fixtures, runs a real
 build, asserts, then cleans up the fixtures on exit (including on
 failure, via `trap cleanup EXIT`).
-
-Tests:
 
 - `test_patch_game_config.sh` — A2-5. Asserts that
   `PATCH_GAME_CONFIG` with a `CPC_COLOR_MAP`-only override
@@ -21,6 +29,7 @@ Tests:
 
 Run a single test:
 
+    perl tests/datagen/png_dispatch.t
     bash tests/datagen/test_patch_game_config.sh
 
 Tier I (`tests/integration/`) covers visual /

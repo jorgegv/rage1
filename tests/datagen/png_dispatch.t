@@ -1,21 +1,20 @@
 #!/usr/bin/perl
-# Unit test for RAGE::Datagen::PngDispatch (Task 6 Stage 2 extraction) and the
-# RAGE::Datagen::Context glob-alias scaffold.
+# Unit test for RAGE::Datagen::PngDispatch (Task 6 Stage 2 extraction).
 #
-# Coverage rationale: the ZX build byte-identity gate exercises only the /^zx/
-# branch of dispatch_png_asset_handling (default/crumbs/blobs use PNG assets),
-# and NO test game uses PNG assets on CPC, so the /^cpc/ MONO path
-# (_cpc_mono_dispatch) and the scaffolded $main::game_config read are otherwise
-# untested.  This test covers: platform/fn routing, the CPC mono deferred-object
-# transform pipeline, all die paths, and that the Context scaffold makes
-# $main::game_config readable from the module AND tracks full reassignment of
-# the datagen.pl lexical.
+# This test covers: platform/fn routing (ZX, and CPC in every CPC_MODE that
+# datagen accepts, which take the ZX route), the CPC mono deferred-object
+# transform pipeline, all die paths, and that the module reads the game_config
+# of the RAGE::Datagen::Context object it is given.
+#
+# datagen does not reach the CPC mono and full-colour paths now: every CPC_MODE
+# it accepts takes the ZX route.  They are tested here with a mode that is not
+# one of them.
 #
 # Run: perl tests/datagen/png_dispatch.t
 use strict;
 use warnings;
-# the main:: PNG stubs and the $main::game_config scaffold alias below are read
-# only indirectly (via main->can / the module), so silence "used only once".
+# the main:: PNG stubs below are read only indirectly (via main->can / the
+# module), so silence "used only once".
 no warnings 'once';
 use FindBin;
 use lib "$FindBin::Bin/../../lib";
@@ -35,16 +34,13 @@ our @calls;
 *main::map_png_colors_to_zx_colors = sub { push @calls, [ 'map',      @_ ]; return 1; };
 *main::png_to_pixels_and_attrs     = sub { push @calls, [ 'topixels', @_ ]; return { pixels => 'PX' }; };
 
-# convenience: fully-qualified dispatcher
-my $dispatch = \&RAGE::Datagen::PngDispatch::dispatch_png_asset_handling;
-
-# --- scaffold: install the $main::game_config alias ------------------------
-my $game_config = { color => { mode => 'mono' }, platform => 'cpc464' };
-my $ctx = RAGE::Datagen::Context->new( game_config => \$game_config );
+# the context, in a CPC mode that is not one of datagen's (see above)
+my $ctx = RAGE::Datagen::Context->new(
+    game_config => { color => { mode => 'mono' }, platform => 'cpc464', cpc_mode => 'other' } );
 isa_ok( $ctx, 'RAGE::Datagen::Context', 'Context->new returns a blessed object' );
-$ctx->install_main_aliases;
-is( $main::game_config->{'color'}{'mode'}, 'mono',
-    'scaffold aliases the datagen lexical into $main::game_config' );
+
+# convenience: the dispatcher, with the context
+my $dispatch = sub { return RAGE::Datagen::PngDispatch::dispatch_png_asset_handling( $ctx, @_ ) };
 
 # --- ZX branch: route to the main:: PNG sub by name ------------------------
 {
@@ -58,6 +54,15 @@ is( $main::game_config->{'color'}{'mode'}, 'mono',
     eval { $dispatch->( 'zx48', 'no_such_sub' ) };
     like( $@, qr/no PNG-asset sub 'no_such_sub'/,
         'zx unknown fn dies' );
+}
+
+# --- CPC, in every mode of datagen (and the default): the ZX route ----------
+foreach my $mode ( undef, qw( 1_MONO 1 1_IMASK 2 0 0_IMASK ) ) {
+    local $ctx->{game_config} = { platform => 'cpc464', cpc_mode => $mode };
+    @calls = ();
+    my $r = $dispatch->( 'cpc464', 'load_png_file', '/p.png' );
+    is_deeply( [ $r, @calls ], [ { png => '/p.png' }, [ 'load_png_file', '/p.png' ] ],
+        'cpc routes load_png_file to the main:: sub, CPC_MODE ' . ( $mode // '(none)' ) );
 }
 
 # --- CPC MONO: load returns a deferred object ------------------------------
@@ -103,24 +108,21 @@ is( $dispatch->( 'cpc464', 'map_png_colors_to_zx_colors', $obj ), 1,
         'cpc mono PNG sprite asset dies' );
 }
 
-# --- CPC FULL-COLOUR: unsupported since R10 (die) — read via the scaffold --
-# Mutating the config hash through the lexical must be visible to the module.
-$game_config->{'color'}{'mode'} = 'full';
+# --- CPC FULL-COLOUR: unsupported since R10 (die) -------------------
+# Changing the context's config must be visible to the module.
+$ctx->{game_config}{'color'}{'mode'} = 'full';
 {
     eval { $dispatch->( 'cpc464', 'load_png_file', '/x.png' ) };
     like( $@, qr/full-colour CPC PNG assets are not/,
-        'cpc full-colour dies; module sees config mutation via the scaffold' );
+        'cpc full-colour dies; the module sees the config change' );
 }
 
-# --- scaffold tracks FULL reassignment of the datagen lexical --------------
-# This is the crux of the glob-alias-to-lexical mechanism: reassigning the
-# whole $game_config lexical (as datagen.pl's parser does) must be seen through
-# $main::game_config in the module.
-$game_config = { color => { mode => 'mono' }, platform => 'cpc464' };
+# --- a new game_config in the context (as datagen.pl's parser sets it) ------
+$ctx->{game_config} = { color => { mode => 'mono' }, platform => 'cpc464', cpc_mode => 'other' };
 {
     my $r = $dispatch->( 'cpc464', 'load_png_file', '/y.png' );
     is( $r->{'__cpc_mono'}, 1,
-        'scaffold alias tracks full reassignment of the $game_config lexical' );
+        'the module sees a new game_config in the context' );
 }
 
 # --- unknown platform / undef args die -------------------------------------
