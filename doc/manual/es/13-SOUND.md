@@ -234,7 +234,9 @@ Sin `IN_GAME_SONG` no empieza ninguna música con la partida. Tus
 [reglas](#cambiar-la-canción-y-tocar-efectos-desde-las-reglas) o tu [código](#música-desde-tu-código)
 eligen una canción y la arrancan cuando quieras. Una canción que tu menú deja sonando sigue durante la
 partida (no en un juego con [canciones comprimidas](#canciones-comprimidas), que la detiene). Cuando
-termina la partida, la música se para en cualquier caso.
+termina la partida, la música se para en cualquier caso. Los efectos del reproductor de música
+(`TRACKER_PLAY_FX`, `audio_sfx_tracker_play()`) solo se oyen mientras suena música: sin `IN_GAME_SONG`
+no hay ninguno hasta que arrancas una canción.
 
 ### TRACKER_SONG
 
@@ -309,7 +311,10 @@ END_RULE
   tampoco hace nada.
 * Cuando empieza una partida nueva, el motor vuelve a poner la canción de `IN_GAME_SONG`, desde el
   principio. Sin `IN_GAME_SONG`, una regla que elige la canción que estaba sonando la sigue desde donde
-  se paró: llama a `audio_music_rewind()` en tu función `USER_GAME_INIT` para empezar desde el principio.
+  se paró. Para empezar desde el principio, llama a `audio_music_rewind()` en tu función
+  `USER_GAME_INIT`, pero no en un juego con [canciones comprimidas](#canciones-comprimidas): si la
+  última canción era una de ellas, se descomprime ahí otra vez, quizá encima de los gráficos de la
+  primera pantalla. Una canción comprimida siempre empieza desde el principio cuando la eliges.
 
 ### Música desde tu código
 

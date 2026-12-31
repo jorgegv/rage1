@@ -1507,7 +1507,9 @@ including different data pieces.  Arguments:
     specified by default
   * `IN_GAME_SONG`: (optional) the song that the engine starts with each game.
     Without it no music starts with the game: rules or custom code can select
-    and start a song.
+    and start a song.  Until then the sound effects of the tracker
+    (`TRACKER_PLAY_FX`) are not heard: the player does not run while the
+    music is stopped.
     The supplied name must be that of a song defined with a `TRACKER_SONG`
     directive (see below).
   * `FX_CHANNEL`: (optional) channel to be used for sound effects. Only 0,1

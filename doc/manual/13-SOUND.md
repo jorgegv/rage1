@@ -232,7 +232,8 @@ Without `IN_GAME_SONG` no music starts with the game. Your
 [rules](#change-the-song-and-play-effects-from-rules) or your [code](#music-from-your-code) choose a
 song and start it when you want. A song that your menu leaves playing goes on in the game (not in a
 game with [packed songs](#packed-songs), which stops it). When the game ends, the music stops in any
-case.
+case. The effects of the music player (`TRACKER_PLAY_FX`, `audio_sfx_tracker_play()`) are heard only
+while music plays: without an `IN_GAME_SONG`, there are none until you start a song.
 
 ### TRACKER_SONG
 
@@ -306,8 +307,11 @@ END_RULE
 * With `vortex2`, or without `FX_CHANNEL`, `TRACKER_PLAY_FX` does nothing. A number that is not in
   the table does nothing either.
 * When a new game starts, the engine puts the `IN_GAME_SONG` again, from its beginning. Without an
-  `IN_GAME_SONG`, a rule that chooses the song that was playing goes on from where it stopped: call
-  `audio_music_rewind()` in your `USER_GAME_INIT` function to start from the beginning.
+  `IN_GAME_SONG`, a rule that chooses the song that was playing goes on from where it stopped. To
+  start from the beginning, call `audio_music_rewind()` in your `USER_GAME_INIT` function, but not
+  in a game with [packed songs](#packed-songs): if the last song was a packed one, it is unpacked
+  there again, maybe over the graphics of the first screen. A packed song always starts from the
+  beginning when you choose it.
 
 ### Music from your code
 

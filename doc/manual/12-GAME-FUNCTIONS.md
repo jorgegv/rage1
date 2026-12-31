@@ -123,7 +123,7 @@ USER_INIT
 repeat for ever:
     MENU
     INTRO
-    lives, inventory, flags... go back to the start; the music of the game starts
+    lives, inventory, flags... go back to the start; the IN_GAME_SONG starts, if there is one
     USER_GAME_INIT
     game loop, with USER_GAME_LOOP in each turn
     the music stops
@@ -536,7 +536,7 @@ On `zx128` and `cpc6128` you can take functions out of main memory. Put the file
 
 * So menus, intros and end screens can't go in a codeset. A long calculation can.
 * `TYPE=CUSTOM` is for a function in a codeset that you want to call yourself, from the main
-  program. If its name is `my_sums`:
+  program. It takes nothing and returns nothing. If it is `void my_sums( void )`:
 
   ```c
   #include "game_data.h"
