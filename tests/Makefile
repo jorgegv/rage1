@@ -58,7 +58,7 @@ test-build:
 # tier T: tool tests; a passing TODO test (XPASS) fails the run
 test-tools:
 	mkdir -p $(TEST_RESULTS_DIR)
-	status=0; prove -r $(TESTS_DIR)/tools >$(TEST_RESULTS_DIR)/tools.log 2>&1 || status=$$?; \
+	status=0; prove -r $(TESTS_DIR)/tools $(TESTS_DIR)/datagen >$(TEST_RESULTS_DIR)/tools.log 2>&1 || status=$$?; \
 	cat $(TEST_RESULTS_DIR)/tools.log; \
 	if grep -q 'TODO passed' $(TEST_RESULTS_DIR)/tools.log; then \
 		echo "XPASS: a TODO test passed: remove its TODO marker"; status=1; \

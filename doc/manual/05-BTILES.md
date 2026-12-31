@@ -413,7 +413,7 @@ It depends on the video mode of the game, `CPC_MODE`:
 | (a ZX game) | not used | needed |
 
 - Draw it with CPC colours: each of the three components (red, green, blue) is `00`, `80` or `FF`.
-  Any other colour is taken as the nearest one, with a warning.
+  Any other colour is taken as the nearest one, with a warning. A transparent pixel counts as black.
 - Each colour must be in the palette of the game, `CPC_PALETTE`. If it is not, the build stops:
   datagen never takes a similar colour in its place.
 - Without `CPC_PALETTE`, datagen chooses the palette: the colours of `DEFAULT_BG_ATTR`, and the

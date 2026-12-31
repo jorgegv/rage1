@@ -616,7 +616,7 @@ Cómo se hace:
    una de sus `ROWS`, multiplicado por sus `FRAMES` (un frame debajo de otro). También en el modo 0:
    una celda tiene 8x8 píxeles, pero son anchos.
 4. **En un sprite, pinta lo que es transparente** de un color que no esté en el sprite, y dilo en
-   `MASKCOLOR`.
+   `MASKCOLOR`. Los píxeles transparentes del propio PNG cuentan como negros, también en un BTile.
 
 Puedes escribir varias líneas en un mismo BTile o sprite: sus trozos se ponen uno debajo de otro. Los
 argumentos, uno a uno, están en [BTiles](05-BTILES.md) y en [Sprites](06-SPRITES.md).
@@ -693,7 +693,7 @@ de su propio tamaño, no con la del ZX:
 
 - Este `CPC_MODE` es solo para la pantalla de carga. Puede ser distinto del modo del juego.
 - La imagen puede tener cualquiera de los 27 colores: no usa la paleta del juego. El color con más
-  píxeles es también el del borde.
+  píxeles es también el del borde. Un píxel transparente cuenta como negro.
 - `WAIT_ANY_KEY=1` espera a que se pulse una tecla, o un joystick, cuando todo está cargado.
 - `SCR=` es un fichero de una pantalla de ZX. Un build para el CPC ignora esa línea, con un aviso,
   también su `WAIT_ANY_KEY`, y el juego no tiene pantalla de carga.
