@@ -133,9 +133,11 @@ my @NOTHING = map { "DO $_" } qw( END_OF_GAME TRACKER_MUSIC_START TRACKER_MUSIC_
 fails( 'T-datagen-39-value', $_, $_, ( split( / / ) )[1] . ' needs a value' ) foreach @VALUE;
 fails( 'T-datagen-39-value', $_, "$_ 1", ( split( / / ) )[1] . " takes no value, and it has '1'" ) foreach @NOTHING;
 
-# -all (SOUND and CPC_SOUND_MAP take any event)
+# -all (SOUND and CPC_SOUND_MAP take any event; the ones of @UNNAMED take a value
+# without a name, and are in T-datagen-04)
+my @UNNAMED = ( 'BTILE ATTR', 'BTILE DATASET', 'HERO COLOR', 'GAME_CONFIG DEFAULT_BG_ATTR' );
 is_deeply( [ sort keys %RAGE::Datagen::Arguments::ARGUMENTS ],
-    [ sort( keys( %NEEDS ), @VALUE, @NOTHING, 'GAME_CONFIG SOUND', 'GAME_CONFIG CPC_SOUND_MAP' ) ], 'T-datagen-39-all: the directives of the table' );
+    [ sort( keys( %NEEDS ), @VALUE, @NOTHING, @UNNAMED, 'GAME_CONFIG SOUND', 'GAME_CONFIG CPC_SOUND_MAP' ) ], 'T-datagen-39-all: the directives of the table' );
 
 # -unused
 my $enemy = 'ENEMY NAME=E SPRITE=Hero COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=8 INITX=8 INITY=8 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2';

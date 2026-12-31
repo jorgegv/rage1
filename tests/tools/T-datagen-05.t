@@ -99,7 +99,7 @@ same_output( 'T-datagen-05-comment-only-file', undef,
     add_lines( $t, $SCR, 'END_SCREEN', 'DECORATION NAME=D2 BTILE=Block=junk ROW=8 COL=8' );
     my $r = run_datagen( $t );
     isnt( $r->{status}, 0, 'T-datagen-05-value-equals: datagen fails' );
-    like( $r->{err}, qr/^Screen 'Main': undefined btile 'Block=junk'$/m, 'T-datagen-05-value-equals: message names the value' );
+    like( $r->{err}, qr/^DECORATION: .*, line 6: Screen 'Main': undefined btile 'Block=junk'$/m, 'T-datagen-05-value-equals: message names the value' );
 }
 {
     my $t = make_game();
@@ -118,7 +118,7 @@ my @after = map { "build/game_data/$_" } qw( map/Main.gdata heroes/Hero.gdata );
     write_file( $t, 'flow/Rule.gdata', "BEGIN_RULE\n\tSCREEN Main\n\tWHEN GAME_LOOP\n\tDO END_OF_GAME\nEND_RULE\n" );
     my $r = run_datagen( $t, files => [ @order, 'build/game_data/flow/Rule.gdata', @after ] );
     isnt( $r->{status}, 0, 'T-datagen-05-rule-first: datagen fails' );
-    like( $r->{err}, qr/^Screen 'Main' is not defined$/m, 'T-datagen-05-rule-first: message names the screen' );
+    like( $r->{err}, qr/^RULE: .*, line 1: Screen 'Main' is not defined$/m, 'T-datagen-05-rule-first: message names the screen' );
 }
 {
     my $t = make_game();

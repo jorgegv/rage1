@@ -24,6 +24,7 @@ use warnings;
 use utf8;
 
 use RAGE::Datagen::Util qw( optional_hex_decode integer_in_range );
+use RAGE::Datagen::ColorTokens qw( resolve_color_tokens );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( parse_arguments );
@@ -33,10 +34,28 @@ our @EXPORT_OK = qw( parse_arguments );
 # without a name; '' : it takes nothing; '*' : it takes any argument (the names
 # are those of the game's events).  The kinds:
 #   word	any text without blanks
+#   name, function, dataset, frames, zxrgb, rgb	see %KINDS
+#   <A>|<B>	one of those words, in capitals; the caller gets it so
+#   attr	a ZX attribute: INK_<colour>, PAPER_<colour>, BRIGHT, FLASH and
+#		numbers, joined by '|'
+#   colours	the same, with FG_ and BG_ names too; the caller gets the ZX ones
 #   <n>..<m>	a number in that range, decimal or hexadecimal (0xNN, $NN); the
 #		caller gets it in decimal
 #   ~<m>	what goes to the C source as it is: a number up to <m>, a constant
 #		or an expression.  Only a plain number can be checked here
+my @COLOURS = qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE );
+my $COLOUR  = join( '|', @COLOURS );
+my %KINDS   = (		# [ what the value matches, what it must be ]
+    word	=> [ qr/./, '' ],
+    name	=> [ qr/^\w+$/a, "a name of letters, digits and '_'" ],
+    function	=> [ qr/^[A-Za-z_]\w*$/a, "a name of letters, digits and '_', and can't start with a digit" ],
+    dataset	=> [ qr/^(home|\d+)$/, "a number or 'home'" ],
+    frames	=> [ qr/^\d+(,\d+)*$/, 'numbers of frames separated by commas' ],
+    zxrgb	=> [ qr/^((00|C0){3}|(00|FF){3})$/i, 'a colour of the ZX, RRGGBB in hexadecimal: each of RR, GG and BB is 00 or C0, or each one is 00 or FF' ],
+    rgb		=> [ qr/^[0-9A-F]{6}$/i, 'a colour RRGGBB in hexadecimal' ],
+);
+
+my $INK     = join( '|', map { "INK_$_" } @COLOURS );
 my $AREA    = 'TOP!=0..255 LEFT!=0..255 BOTTOM!=0..255 RIGHT!=0..255';
 my $PLACE   = 'NAME!=word BTILE!=word ROW!=0..255 COL!=0..255';
 my $SCENERY = "$PLACE ACTIVE=0..1 CAN_CHANGE_STATE=0..1 SEQUENCE=word SEQUENCE_DELAY=0..255 ANIMATION_DELAY=0..255";
@@ -44,48 +63,52 @@ my $REGION  = 'FILE!=word XPOS!=0..65535 YPOS!=0..65535 WIDTH!=1..65535 HEIGHT!=
 my $MIRROR  = 'HMIRROR=0..1 VMIRROR=0..1';
 my $VAR     = 'VAR_ID!=0..254';		# the engine counts the variables in a uint8_t
 my $VALUE   = 'VALUE!=~255';
-my $FUNC    = 'NAME!=word PARAM=~255';
+my $FUNC    = 'NAME!=function PARAM=~255';
 
 our %ARGUMENTS = (
     'BTILE PNG_DATA'		=> "$REGION PNG_ROTATE=0..3 PNG_HMIRROR=0..1 PNG_VMIRROR=0..1",
     'BTILE CPC_PNG_DATA'	=> $REGION,
-    'BTILE SEQUENCE'		=> 'NAME!=word FRAMES!=word',
+    'BTILE SEQUENCE'		=> 'NAME!=name FRAMES!=frames',
+    'BTILE DATASET'		=> '=dataset',
+    'BTILE ATTR'		=> '=attr',
 
-    'SPRITE PNG_DATA'		=> "$REGION FGCOLOR!=word $MIRROR",
-    'SPRITE PNG_MASK'		=> "$REGION MASKCOLOR!=word $MIRROR",
-    'SPRITE CPC_PNG_DATA'	=> "$REGION MASKCOLOR!=word",
-    'SPRITE SEQUENCE'		=> 'NAME!=word FRAMES!=word',
+    'SPRITE PNG_DATA'		=> "$REGION FGCOLOR!=zxrgb $MIRROR",
+    'SPRITE PNG_MASK'		=> "$REGION MASKCOLOR!=zxrgb $MIRROR",
+    'SPRITE CPC_PNG_DATA'	=> "$REGION MASKCOLOR!=rgb",
+    'SPRITE SEQUENCE'		=> 'NAME!=name FRAMES!=frames',
 
     'SCREEN DECORATION'		=> $SCENERY,
     'SCREEN HARMFUL'		=> $SCENERY,
     'SCREEN OBSTACLE'		=> $SCENERY,
-    'SCREEN ENEMY'		=> 'NAME!=word SPRITE!=word COLOR!=word MOVEMENT!=word ' .
+    'SCREEN ENEMY'		=> "NAME!=word SPRITE!=word COLOR!=$INK MOVEMENT!=LINEAR " .
                                    'XMIN!=0..639 YMIN!=0..255 XMAX!=0..639 YMAX!=0..255 INITX!=0..639 INITY!=0..255 ' .
                                    'DX!=-128..127 DY!=-128..127 SPEED_DELAY!=0..255 ANIMATION_DELAY!=0..255 ' .
                                    'ACTIVE=0..1 BOUNCE=0..1 INITIAL_SEQUENCE=word SEQUENCE_A=word SEQUENCE_B=word ' .
                                    'CHANGE_SEQUENCE_HORIZ=0..1 CHANGE_SEQUENCE_VERT=0..1 SEQUENCE_DELAY=0..255',
     'SCREEN HERO'		=> 'STARTUP_XPOS!=0..639 STARTUP_YPOS!=0..255',
-    'SCREEN ITEM'		=> $PLACE,
+    'SCREEN ITEM'		=> 'NAME!=name BTILE!=word ROW!=0..255 COL!=0..255',
     'SCREEN CRUMB'		=> 'NAME!=word TYPE!=word ROW!=0..255 COL!=0..255',
     'SCREEN HOTZONE'		=> 'NAME!=word ROW/Y!=0..255 COL/X!=0..639 WIDTH/PIX_WIDTH!=1..640 HEIGHT/PIX_HEIGHT!=1..255 ' .
                                    'ACTIVE=0..1 CAN_CHANGE_STATE=0..1',
     'SCREEN BACKGROUND'		=> 'BTILE!=word ROW!=0..255 COL!=0..255 WIDTH!=1..255 HEIGHT!=1..255 PROBABILITY=0..255',
-    'SCREEN DEFINE'		=> 'NAME!=word DIGRAPH!=word BTILE!=word TYPE!=word',
+    'SCREEN DEFINE'		=> 'NAME!=word DIGRAPH!=word BTILE!=word TYPE!=DECORATION|OBSTACLE|HARMFUL',
 
     'HERO LIVES'		=> 'NUM_LIVES!=0..255 BTILE!=word MAX_LIVES=1..255',
-    'HERO DAMAGE_MODE'		=> 'HEALTH_MAX=0..255 ENEMY_DAMAGE=0..255 IMMUNITY_PERIOD=0..255 HEALTH_DISPLAY_FUNCTION=word',
+    'HERO DAMAGE_MODE'		=> 'HEALTH_MAX=0..255 ENEMY_DAMAGE=0..255 IMMUNITY_PERIOD=0..255 HEALTH_DISPLAY_FUNCTION=function',
+    'HERO COLOR'		=> "=$INK",
     'HERO STEADY_FRAMES'	=> 'UP=0..255 DOWN=0..255 LEFT=0..255 RIGHT=0..255',
     'HERO BULLET'		=> 'SPRITE!=word DX!=-128..127 DY!=-128..127 DELAY!=0..255 MAX_BULLETS!=1..255 RELOAD_DELAY!=0..255 ' .
                                    'SPRITE_FRAME_UP=0..255 SPRITE_FRAME_DOWN=0..255 SPRITE_FRAME_LEFT=0..255 SPRITE_FRAME_RIGHT=0..255 ' .
-                                   'INITIALLY_ENABLED=0..1 WEAPON_ITEM=word AUTOFIRE=0..1 COLOR=word',
+                                   'INITIALLY_ENABLED=0..1 WEAPON_ITEM=word AUTOFIRE=0..1 COLOR=' . $INK,
 
+    'GAME_CONFIG DEFAULT_BG_ATTR'	=> '=colours',
     'GAME_CONFIG SCREEN'	=> 'INITIAL!=word',
     'GAME_CONFIG GAME_AREA'	=> $AREA,
     'GAME_CONFIG LIVES_AREA'	=> $AREA,
     'GAME_CONFIG INVENTORY_AREA'	=> $AREA,
     'GAME_CONFIG DEBUG_AREA'	=> $AREA,
     'GAME_CONFIG TITLE_AREA'	=> $AREA,
-    'GAME_CONFIG GAME_FUNCTION'	=> 'NAME!=word TYPE!=word CODESET=word',
+    'GAME_CONFIG GAME_FUNCTION'	=> 'NAME!=function TYPE!=word CODESET=word',
     'GAME_CONFIG SHARED_BTILE_CELLS'	=> 'ENABLED!=0..1 SIZE=1..16384',
     'GAME_CONFIG CPC_SCREEN_POSITION'	=> 'TOP=0..255 LEFT=0..255',
     'GAME_CONFIG LOADING_SCREEN'	=> 'PNG/SCR!=word WAIT_ANY_KEY=0..1 CPC_MODE=0..2',
@@ -93,14 +116,14 @@ our %ARGUMENTS = (
     'GAME_CONFIG CPC_SOUND_MAP'	=> '*',
     'GAME_CONFIG CPC_COLOR_MAP'	=> join( ' ', map { ( "$_=0..26", "BRIGHT_$_=0..26" ) } qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE ) ),
     'GAME_CONFIG CUSTOM_CHARSET'	=> 'FILE!=word RANGE=word',
-    'GAME_CONFIG BINARY_DATA'	=> 'FILE!=word SYMBOL!=word OFFSET=0..16777215 SIZE=1..65535 CODESET=word COMPRESS=0..1',
-    'GAME_CONFIG CRUMB_TYPE'	=> 'NAME!=word BTILE!=word REQUIRED_ITEMS=~65535 ACTION_FUNCTION=word CODESET=word',
+    'GAME_CONFIG BINARY_DATA'	=> 'FILE!=word SYMBOL!=function OFFSET=0..16777215 SIZE=1..65535 CODESET=word COMPRESS=0..1',
+    'GAME_CONFIG CRUMB_TYPE'	=> 'NAME!=name BTILE!=word REQUIRED_ITEMS=~65535 ACTION_FUNCTION=function CODESET=word',
     'GAME_CONFIG TRACKER'	=> 'TYPE!=word IN_GAME_SONG=word FX_CHANNEL=0..2 FX_VOLUME=0..16',
-    'GAME_CONFIG TRACKER_SONG'	=> 'NAME!=word FILE!=word ADDRESS=0..65535',
+    'GAME_CONFIG TRACKER_SONG'	=> 'NAME!=name FILE!=word ADDRESS=0..65535',
     'GAME_CONFIG TRACKER_FXTABLE'	=> 'FILE!=word',
-    'GAME_CONFIG COLOR'		=> 'MODE!=word GAMEAREA_ATTR=word RUNTIME_MONO=0..1',
+    'GAME_CONFIG COLOR'		=> 'MODE!=MONO|FULL GAMEAREA_ATTR=colours RUNTIME_MONO=0..1',
     'GAME_CONFIG CUSTOM_STATE_DATA'	=> 'SIZE!=1..65535',
-    'GAME_CONFIG SINGLE_USE_BLOB'	=> 'NAME!=word LOAD_ADDRESS!=0..65535 ORG_ADDRESS=0..65535 RUN_ADDRESS=0..65535 COMPRESS=0..1',
+    'GAME_CONFIG SINGLE_USE_BLOB'	=> 'NAME!=name LOAD_ADDRESS!=0..65535 ORG_ADDRESS=0..65535 RUN_ADDRESS=0..65535 COMPRESS=0..1',
 
     ( map { ( "CHECK ${_}_IS_SET" => '=~255', "CHECK ${_}_IS_RESET" => '=~255' ) } qw( GAME_FLAG LOOP_FLAG USER_FLAG SCREEN_FLAG ) ),
     ( map { my $op = $_; (
@@ -154,14 +177,29 @@ sub check_value {
         # C has no '$NN'
         return ( ( $value =~ /^\$/ ? $number : $value ), undef );
     }
-    return ( $value, undef );
+    if ( $kind =~ /^[A-Z_|]+$/ ) {
+        my @words = split( /\|/, $kind );
+        my ( $word ) = grep { $_ eq uc( $value ) } @words;
+        return ( $word, ( defined( $word ) ? undef : ( @words > 1 ? 'one of ' : '' ) . join( ', ', @words ) ) );
+    }
+    if ( $kind eq 'attr' or $kind eq 'colours' ) {
+        my $attr = ( $kind eq 'attr' ? $value : resolve_color_tokens( $value ) );
+        $attr =~ s/\$([0-9a-f]+)/0x$1/gi;
+        return ( $attr, undef )
+            if not grep { !/^(?:(?:INK|PAPER)_(?:$COLOUR)|BRIGHT|FLASH|0x[0-9A-Fa-f]+|\d+)$/ } split( /[|+]/, $attr =~ s/[\s()]//gr, -1 );
+        return ( undef, 'a number, or names joined by \'|\': INK_<colour>, PAPER_<colour>, BRIGHT and FLASH' .
+            ( $kind eq 'attr' ? '' : ', or FG_<colour>, BG_<colour>, FG_BRIGHT_<colour> and BG_BRIGHT_<colour>' ) .
+            '. The colours are ' . join( ', ', @COLOURS ) );
+    }
+    my ( $match, $must ) = @{ $KINDS{ $kind } };
+    return ( $value =~ $match ? ( $value, undef ) : ( undef, $must ) );
 }
 
 # splits the arguments $text of $directive, a key of the table above, given at
 # $where ("<file>, line <n>").  Returns { <argument in lower case> => <value>,
-# where => $where } (no 'where' with '*'), or the value alone of the directives that take one without
-# a name.  Dies if there is an argument that the directive does not have, if one
-# that it needs is missing, or if a value is not of its kind
+# where => $where } (no 'where' with '*'), or the value alone of the directives
+# that take one without a name.  Dies if there is an argument that the directive
+# does not have, if one that it needs is missing, or if a value is not of its kind
 sub parse_arguments {
     my ( $directive, $text, $where ) = @_;
     my $spec = $ARGUMENTS{ $directive };
@@ -175,9 +213,9 @@ sub parse_arguments {
     if ( $spec =~ /^=(.+)/ ) {
         my $kind = $1;
         die "$error: $name needs a value\n" if $text eq '';
-        die "$error: $name takes only one value, and it has '$text'\n" if $kind !~ /^~/ and $text =~ /\s/;
+        die "$error: $name takes only one value, and it has '$text'\n" if $kind !~ /^(~|attr|colours)/ and $text =~ /\s/;
         my ( $value, $must ) = check_value( $kind, $text );
-        die "$error: the value must be $must, not '$text'\n" if defined( $must );
+        die "$error: the value must be $must" . ( $must =~ /\. / ? "; it is '$text'" : ", not '$text'" ) . "\n" if defined( $must );
         return $value;
     }
 
@@ -203,9 +241,13 @@ sub parse_arguments {
             $bad_arguments = 1;
             next;
         }
+        if ( $spec eq '*' and $arg !~ /^\w+$/a ) {
+            push @errors, "$arg must be $KINDS{name}[1]";
+            next;
+        }
         my $must;
         ( $args{ lc( $arg ) }, $must ) = check_value( $kind{ $arg } // 'word', $value );
-        push @errors, "$arg must be $must, not '$value'" if defined( $must );
+        push @errors, "$arg must be $must" . ( $must =~ /\. / ? "; it is '$value'" : ", not '$value'" ) if defined( $must );
     }
     if ( not grep { /^'/ } @errors ) {
         foreach my $names ( @needed ) {

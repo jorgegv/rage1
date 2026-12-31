@@ -219,7 +219,7 @@ foreach my $row (
         'T-datagen-20-hero-can-shoot: a patched BULLET without INITIALLY_ENABLED shoots from the start' );
 }
 fails_with( 'T-datagen-20-hero-weapon-item', patched_game( 'heroes', "PATCH_HERO NAME=Hero\n\t$B INITIALLY_ENABLED=0\nEND_HERO\n" ),
-    qr/HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed/ );
+    qr/^BULLET: .*, line 3: INITIALLY_ENABLED=0 needs a WEAPON_ITEM/m );
 
 ######## PATCH_BTILE
 

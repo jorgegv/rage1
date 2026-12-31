@@ -209,7 +209,7 @@ for my $g ( @games ) {
     my @anim = ( [ 'HARMFUL', 3, 5, 'S1', 1 ], [ 'OBSTACLE', 4, 6, 'S0', 0 ] );
     add_lines( $t, 'map/Main.gdata', 'END_SCREEN', map {
         my ( $type, $ad, $sd, $seq ) = @$_;
-        "$type NAME=A$type BTILE=Anim ROW=8 COL=" . ( 8 + 4 * length( $type ) ) . " ANIMATION_DELAY=$ad SEQUENCE_DELAY=$sd SEQUENCE=$seq"
+        "$type NAME=A$type BTILE=Anim ROW=8 COL=" . ( 8 + length( $type ) ) . " ANIMATION_DELAY=$ad SEQUENCE_DELAY=$sd SEQUENCE=$seq"
     } @anim );
     my $res = run_datagen( $t );
     is( $res->{status}, 0, 'anim: datagen exits 0' ) or diag( $res->{err} );

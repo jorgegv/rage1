@@ -30,7 +30,7 @@ use strict;
 use warnings;
 use utf8;
 
-use RAGE::Datagen::Util qw( pixels_to_byte optional_hex_decode );
+use RAGE::Datagen::Util qw( check_sequence_frames pixels_to_byte optional_hex_decode );
 use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled get_gfx_backend );
 
 use Exporter 'import';
@@ -73,7 +73,7 @@ sub validate_and_compile_btile {
         die "Btile '$tile->{name}' should have ".( $tile->{'rows'} * 8 * $tile->{'frames'} )." PIXELS elements\n";
     foreach my $p ( @{ $tile->{'pixels'} // [] } ) {
         ( length( $p ) == $tile->{'cols'} * 2 * 8 ) or
-            die "Btile PIXELS line should be of length ".( $tile->{'rows'} * 2 * 8 );
+            die "Btile '$tile->{name}': PIXELS lines should be of length ".( $tile->{'cols'} * 2 * 8 )." (COLS x 16), not ".length( $p )."\n";
     }
 
     # compile pixel string data to numeric data for output
@@ -92,6 +92,7 @@ sub validate_and_compile_btile {
     # compile animation sequences
     foreach my $seq ( @{ $tile->{'sequences'} } ) {
         $seq->{'frame_list'} = [ split( /,/, $seq->{'frames'} ) ];
+        check_sequence_frames( $seq, $tile->{'frames'} );
     }
 }
 

@@ -34,6 +34,7 @@ use utf8;
 use RAGE::Datagen::BuildFeatures qw( is_build_feature_enabled add_build_feature cpc_mode cpc_mono_pens );
 use RAGE::Datagen::GameConfig qw( cpc_sound_effects );
 use RAGE::Datagen::Codesets qw( all_codesets_except_home );
+use RAGE::Datagen::FlowRules qw( check_names check_rule_names );
 
 use Exporter 'import';
 our @EXPORT_OK = qw( check_game_config_is_valid run_consistency_checks );
@@ -53,7 +54,8 @@ sub check_screen_sprites_are_valid {
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
         foreach my $enemy ( @{ $screen->{'enemies'} } ) {
             if ( not $is_valid_sprite{ $enemy->{'sprite'} } ) {
-                warn sprintf( "Screen '%s': undefined sprite '%s' for enemy '%s'\n",
+                warn sprintf( "ENEMY: %s: Screen '%s': undefined sprite '%s' for enemy '%s'\n",
+                    $enemy->{'where'},
                     $screen->{'name'},
                     $enemy->{'sprite'},
                     $enemy->{'name'},
@@ -71,13 +73,15 @@ sub check_screen_btiles_are_valid {
     my %is_valid_btile = map { $_->{'name'}, 1 } @{ $ctx->{all_btiles} };
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
         foreach my $btile ( @{ $screen->{'btiles'} } ) {
-            if ( not defined( $btile->{'btile'} ) ) {
-                warn sprintf( "Screen '%s': %s has no associated btile attribute\n", $screen->{'name'}, $btile->{'type'} );
+            if ( not $is_valid_btile{ $btile->{'btile'} } ) {
+                warn sprintf( "%s: %s: Screen '%s': undefined btile '%s'\n", $btile->{'type'}, $btile->{'where'}, $screen->{'name'}, $btile->{'btile'} );
                 $errors++;
                 next;
             }
-            if ( not $is_valid_btile{ $btile->{'btile'} } ) {
-                warn sprintf( "Screen '%s': undefined btile '%s'\n", $screen->{'name'}, $btile->{'btile'} );
+            my $sequences = $ctx->{all_btiles}[ $ctx->{btile_name_to_index}{ $btile->{'btile'} } ]{'sequence_name_to_index'} // {};
+            if ( $btile->{'is_animated'} and not exists( $sequences->{ $btile->{'sequence'} } ) ) {
+                warn sprintf( "%s: %s: Screen '%s': undefined SEQUENCE '%s': btile '%s' has %s\n", $btile->{'type'}, $btile->{'where'}, $screen->{'name'},
+                    $btile->{'sequence'}, $btile->{'btile'}, join( ', ', sort keys %$sequences ) || 'none' );
                 $errors++;
             }
         }
@@ -86,12 +90,12 @@ sub check_screen_btiles_are_valid {
         foreach my $i ( 256 .. $#{ $screen->{'btiles'} } ) {
             my $btile = $screen->{'btiles'}[ $i ];
             next if not $btile->{'is_animated'};
-            warn sprintf( "Screen '%s': animated btile '%s' is btile number %d of the screen, but an animated btile must be one of the first 256 (0..255): move its line before the others\n",
-                $screen->{'name'}, $btile->{'name'} // $btile->{'btile'}, $i );
+            warn sprintf( "%s: %s: Screen '%s': animated btile '%s' is btile number %d of the screen, but an animated btile must be one of the first 256 (0..255): move its line before the others\n",
+                $btile->{'type'}, $btile->{'where'}, $screen->{'name'}, $btile->{'name'}, $i );
             $errors++;
         }
-        if ( defined( $screen->{'background'} ) and not $is_valid_btile{ $screen->{'background'}{'btile'} // '' } ) {
-            warn sprintf( "Screen '%s': undefined BACKGROUND btile '%s'\n", $screen->{'name'}, $screen->{'background'}{'btile'} // '' );
+        if ( defined( $screen->{'background'} ) and not $is_valid_btile{ $screen->{'background'}{'btile'} } ) {
+            warn sprintf( "BACKGROUND: %s: Screen '%s': undefined BACKGROUND btile '%s'\n", $screen->{'background'}{'where'}, $screen->{'name'}, $screen->{'background'}{'btile'} );
             $errors++;
         }
     }
@@ -109,28 +113,129 @@ sub check_screen_asset_states_fit {
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
         my $num_states = scalar( @{ $screen->{'asset_states'} } );
         if ( $num_states > $max_states ) {
-            warn sprintf( "Screen '%s': %d asset states, the maximum is %d: one for the screen, one for each ENEMY and CRUMB, and one for each OBSTACLE, DECORATION, HARMFUL and HOTZONE that has CAN_CHANGE_STATE=1 (the state index is 8-bit and 0xFF means no state)\n",
-                $screen->{'name'}, $num_states, $max_states );
+            warn sprintf( "SCREEN: %s: Screen '%s': %d asset states, the maximum is %d: one for the screen, one for each ENEMY and CRUMB, and one for each OBSTACLE, DECORATION, HARMFUL and HOTZONE that has CAN_CHANGE_STATE=1 (the state index is 8-bit and 0xFF means no state)\n",
+                $screen->{'where'}, $screen->{'name'}, $num_states, $max_states );
             $errors++;
         }
     }
     return $errors;
 }
 
-# on 128K the engine only reads screens from the banked dataset at 0x5B00
+# the engine counts the screens, and the hotzones of a screen, in a uint8_t
+# (game_state.c, rage1/map.h), and the crumb type in the low 4
+# bits of the tile type (map.c, hero.c): the 17th would be the first (#536)
+sub check_counts_fit {
+    my $ctx = shift;
+    my $errors = 0;
+    foreach my $c ( [ 'SCREEN', $ctx->{all_screens}, 255, 'screens in the game' ],
+                    [ 'CRUMB_TYPE', $ctx->{all_crumb_types}, 16, 'crumb types in the game' ],
+                    ( map { [ 'HOTZONE', $_->{'hotzones'}, 255, "hotzones in screen '$_->{'name'}'" ] } @{ $ctx->{all_screens} } ) ) {
+        my ( $what, $list, $max, $text ) = @$c;
+        next if @$list <= $max;
+        warn sprintf( "%s: %s: %d %s, the maximum is %d\n", $what, $list->[ $max ]{'where'}, scalar( @$list ), $text, $max );
+        $errors++;
+    }
+    return $errors;
+}
+
+# what a game with screens can't do without (#536)
+sub check_game_is_complete {
+    my $ctx = shift;
+    my $errors = 0;
+    my $game = $ctx->{game_config};
+    foreach my $c ( [ $game->{'screen'}, "GAME_CONFIG has no SCREEN INITIAL=<screen>: it gives the screen where the game starts" ],
+                    [ $game->{'game_area'}, "GAME_CONFIG has no GAME_AREA: it gives the part of the screen where the game is drawn" ],
+                    [ $game->{'default_bg_attr'}, "GAME_CONFIG has no DEFAULT_BG_ATTR: it gives the colours of the empty cells" ],
+                    [ $ctx->{hero}, "the game has no hero: it needs a BEGIN_HERO ... END_HERO block" ] ) {
+        next if defined( $c->[0] );
+        warn "Game Config: $c->[1]\n";
+        $errors++;
+    }
+    return $errors;
+}
+
+# the screen where the game is built for: ( its name, its rows, its columns ), in
+# cells.  On ZX the 32x24 cells, rows 0..23 and columns 0..31; on a CPC platform
+# the cells count from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row
+# 0, column 0 when not given), so the mode's 40x25, 80x25 or 20x25 cells from
+# there: rows 0..24-TOP, columns 0..39-LEFT, 0..79-LEFT or 0..19
+sub screen_size {
+    my $ctx = shift;
+    return ( 'ZX screen', 24, 32 ) if ( $ctx->{game_config}->{'platform'} // '' ) !~ /^cpc/;
+    my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
+    my ( $top, $left ) = ( $pos->{'top'} // 0, $pos->{'left'} // 0 );
+    return ( "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left", 25 - $top, cpc_columns( $ctx ) - $left );
+}
+
+# the columns of the CPC screen in the game's CPC_MODE
+sub cpc_columns {
+    my $ctx = shift;
+    return { '2' => 80, '0' => 20, '0_IMASK' => 20 }->{ cpc_mode( $ctx ) } // 40;
+}
+
+# the positions of what is in the screens must be positions of the screen (#536).
+# The engine draws only the part of a BTILE that is in the GAME_AREA, but a
+# BACKGROUND is drawn whole
+sub check_positions_are_valid {
+    my $ctx = shift;
+    my $errors = 0;
+    my ( undef, $rows, $cols ) = screen_size( $ctx );
+    my ( $xmax, $ymax ) = ( 8 * $cols - 1, 8 * $rows - 1 );
+    my %max = ( ROW => $rows - 1, COL => $cols - 1, ( map { $_ => $xmax } qw( XMIN XMAX INITX STARTUP_XPOS DEST_HERO_X ) ),
+        ( map { $_ => $ymax } qw( YMIN YMAX INITY STARTUP_YPOS DEST_HERO_Y ) ) );
+    my $report = sub { warn "$_[0]\n"; $errors++; };
+    my $check = sub {
+        my ( $what, $element, @args ) = @_;
+        foreach my $arg ( @args ) {
+            my $value = $element->{ lc( $arg ) } // 0;
+            $report->( "$what: $arg=$value is out of the screen, $arg must be 0..$max{ $arg }" ) if $value =~ /^\d+$/ and $value > $max{ $arg };
+        }
+    };
+
+    my $area = $ctx->{game_config}->{'game_area'};
+    foreach my $screen ( @{ $ctx->{all_screens} } ) {
+        $check->( "$_->{'type'}: $_->{'where'}: '$_->{'name'}'", $_, qw( ROW COL ) ) foreach @{ $screen->{'btiles'} };
+        $check->( "ITEM: $_->{'where'}: '$_->{'name'}'", $_, qw( ROW COL ) ) foreach map { $ctx->{all_items}[ $_ ] } @{ $screen->{'items'} };
+        $check->( "CRUMB: $_->{'where'}: '$_->{'name'}'", $_, qw( ROW COL ) ) foreach @{ $screen->{'crumbs'} // [] };
+        $check->( "HERO: $screen->{'hero'}{'where'}", $screen->{'hero'}, qw( STARTUP_XPOS STARTUP_YPOS ) );
+        foreach my $enemy ( @{ $screen->{'enemies'} } ) {
+            my $what = "ENEMY: $enemy->{'where'}: '$enemy->{'name'}'";
+            $check->( $what, $enemy, qw( XMIN XMAX INITX YMIN YMAX INITY ) );
+            foreach my $axis ( qw( X Y ) ) {
+                my ( $min, $max ) = map { $enemy->{ lc( $axis ) . $_ } } qw( min max );
+                $report->( "$what: ${axis}MIN=$min is greater than ${axis}MAX=$max" ) if $min > $max;
+            }
+        }
+        foreach my $hz ( @{ $screen->{'hotzones'} } ) {
+            my $right = ( $hz->{'x'} // $hz->{'col'} * 8 ) + ( $hz->{'pix_width'} // $hz->{'width'} * 8 ) - 1;
+            my $bottom = ( $hz->{'y'} // $hz->{'row'} * 8 ) + ( $hz->{'pix_height'} // $hz->{'height'} * 8 ) - 1;
+            $report->( "HOTZONE: $hz->{'where'}: '$hz->{'name'}' goes out of the screen: it ends at pixel X=$right Y=$bottom, and the last one is X=$xmax Y=$ymax" )
+                if $right > $xmax or $bottom > $ymax;
+        }
+        my $bg = $screen->{'background'};
+        next if not defined( $bg ) or not defined( $area );	# (no GAME_AREA: reported by check_game_is_complete)
+        my ( $bottom, $right ) = ( $bg->{'row'} + $bg->{'height'} - 1, $bg->{'col'} + $bg->{'width'} - 1 );
+        $report->( "BACKGROUND: $bg->{'where'}: its rows $bg->{'row'}..$bottom and columns $bg->{'col'}..$right go out of the GAME_AREA, rows $area->{'top'}..$area->{'bottom'} and columns $area->{'left'}..$area->{'right'}" )
+            if $bg->{'row'} < $area->{'top'} or $bottom > $area->{'bottom'} or $bg->{'col'} < $area->{'left'} or $right > $area->{'right'};
+    }
+    $check->( $_->[2], { dest_hero_x => $_->[0], dest_hero_y => $_->[1] }, qw( DEST_HERO_X DEST_HERO_Y ) ) foreach @{ $ctx->{hero_positions} // [] };
+    return $errors;
+}
+
+# on zx128 and cpc6128 (#536) the engine only reads screens from the banked dataset at 0x5B00
 # (screen_dataset_map, map_enter_screen), so a screen in the 'home' dataset
-# (no DATASET, the 48K default) would be read from the wrong dataset (#278).
+# (no DATASET, the default) would be read from the wrong dataset (#278).
 # Checked after all files are read, since a PATCH_SCREEN may set DATASET.
 # Elsewhere DATASET is 'home' or a number: any other word (HOME) was mapped
 # to dataset 0 with only a Perl warning (#475)
 sub check_screen_datasets_are_valid {
     my $ctx = shift;
     my $errors = 0;
-    if ( not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' ) ) {
+    if ( not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' ) and not is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) ) {
         foreach my $screen ( @{ $ctx->{all_screens} } ) {
             if ( $screen->{'dataset'} !~ /^(home|\d+)$/ ) {
                 warn sprintf( "SCREEN: %s: screen '%s' has DATASET '%s': DATASET must be a number or 'home'\n",
-                    $ctx->{screen_location}{ $screen->{'name'} }, $screen->{'name'}, $screen->{'dataset'} );
+                    $screen->{'where'}, $screen->{'name'}, $screen->{'dataset'} );
                 $errors++;
             }
         }
@@ -138,8 +243,8 @@ sub check_screen_datasets_are_valid {
     }
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
         if ( $screen->{'dataset'} !~ /^\d+$/ ) {
-            warn sprintf( "SCREEN: %s: screen '%s' has no numeric DATASET ('%s'): on 128K every SCREEN needs DATASET <n>, the 'home' default only applies on 48K\n",
-                $ctx->{screen_location}{ $screen->{'name'} }, $screen->{'name'}, $screen->{'dataset'} );
+            warn sprintf( "SCREEN: %s: screen '%s' has no numeric DATASET ('%s'): on zx128 and cpc6128 every SCREEN needs DATASET <n>, the 'home' default only applies on zx48 and cpc464\n",
+                $screen->{'where'}, $screen->{'name'}, $screen->{'dataset'} );
             $errors++;
         }
     }
@@ -154,7 +259,8 @@ sub check_screen_items_are_valid {
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
         foreach my $item ( map { $ctx->{all_items}[ $_ ] } @{ $screen->{'items'} } ) {
             if ( not $is_valid_btile{ $item->{'btile'} } ) {
-                warn sprintf( "Screen '%s': undefined btile '%s' for item '%s'\n",
+                warn sprintf( "ITEM: %s: Screen '%s': undefined btile '%s' for item '%s'\n",
+                    $item->{'where'},
                     $screen->{'name'},
                     $item->{'btile'},
                     $item->{'name'},
@@ -166,7 +272,18 @@ sub check_screen_items_are_valid {
     # one bit per item in the inventory's uint16_t owned_items (rage1/inventory.h)
     my $max_items = 16;
     if ( scalar( @{ $ctx->{all_items} } ) > $max_items ) {
-        warn sprintf( "Items: %d items defined, the maximum is %d\n", scalar( @{ $ctx->{all_items} } ), $max_items );
+        warn sprintf( "ITEM: %s: %d items defined, the maximum is %d\n", $ctx->{all_items}[ $max_items ]{'where'}, scalar( @{ $ctx->{all_items} } ), $max_items );
+        $errors++;
+    }
+    return $errors;
+}
+
+# the frames that STEADY_FRAMES and BULLET name must exist in their sprite (#536)
+sub check_hero_frames {
+    my ( $directive, $vars, $sprite, @args ) = @_;
+    my $errors = 0;
+    foreach my $arg ( grep { ( $vars->{ lc( $_ ) } // 0 ) >= $sprite->{'frames'} } @args ) {
+        warn "$directive: $vars->{'where'}: $arg=$vars->{ lc( $arg ) }: sprite '$sprite->{'name'}' has only the frames 0.." . ( $sprite->{'frames'} - 1 ) . "\n";
         $errors++;
     }
     return $errors;
@@ -179,29 +296,34 @@ sub check_hero_is_valid {
     return $errors if not defined( $hero );
     my %is_valid_btile = map { $_->{'name'}, 1 } @{ $ctx->{all_btiles} };
     if ( not defined( $ctx->{sprite_name_to_index}{ $hero->{'sprite'} } ) ) {
-        warn "Hero '$hero->{name}': undefined SPRITE '$hero->{sprite}'\n";
+        warn "HERO: $hero->{'where'}: Hero '$hero->{name}': undefined SPRITE '$hero->{sprite}'\n";
         $errors++;
     } else {
         my $sprite = $ctx->{all_sprites}[ $ctx->{sprite_name_to_index}{ $hero->{'sprite'} } ];
         foreach my $seq ( qw( sequence_up sequence_down sequence_left sequence_right ) ) {
             if ( not defined( $sprite->{'sequence_name_to_index'}{ $hero->{ $seq } } ) ) {
-                warn sprintf( "Hero '%s': %s: undefined sequence '%s' for sprite '%s'\n",
-                    $hero->{'name'}, uc( $seq ), $hero->{ $seq }, $hero->{'sprite'} );
+                warn sprintf( "HERO: %s: Hero '%s': %s: undefined sequence '%s' for sprite '%s'\n",
+                    $hero->{'where'}, $hero->{'name'}, uc( $seq ), $hero->{ $seq }, $hero->{'sprite'} );
                 $errors++;
             }
         }
+        $errors += check_hero_frames( 'STEADY_FRAMES', $hero->{'steady_frames'}, $sprite, qw( UP DOWN LEFT RIGHT ) );
     }
-    if ( defined( $hero->{'lives'}{'btile'} ) and not $is_valid_btile{ $hero->{'lives'}{'btile'} } ) {
-        warn "Hero '$hero->{name}': LIVES: undefined BTILE '$hero->{lives}{btile}'\n";
+    if ( not $is_valid_btile{ $hero->{'lives'}{'btile'} } ) {
+        warn "LIVES: $hero->{'lives'}{'where'}: Hero '$hero->{name}': LIVES: undefined BTILE '$hero->{lives}{btile}'\n";
         $errors++;
     }
     if ( defined( $hero->{'bullet'} ) ) {
-        if ( defined( $hero->{'bullet'}{'sprite'} ) and not defined( $ctx->{sprite_name_to_index}{ $hero->{'bullet'}{'sprite'} } ) ) {
-            warn "Hero '$hero->{name}': BULLET: undefined SPRITE '$hero->{bullet}{sprite}'\n";
+        my $index = $ctx->{sprite_name_to_index}{ $hero->{'bullet'}{'sprite'} };
+        if ( not defined( $index ) ) {
+            warn "BULLET: $hero->{'bullet'}{'where'}: Hero '$hero->{name}': BULLET: undefined SPRITE '$hero->{bullet}{sprite}'\n";
             $errors++;
+        } else {
+            $errors += check_hero_frames( 'BULLET', $hero->{'bullet'}, $ctx->{all_sprites}[ $index ],
+                qw( SPRITE_FRAME_UP SPRITE_FRAME_DOWN SPRITE_FRAME_LEFT SPRITE_FRAME_RIGHT ) );
         }
         if ( defined( $hero->{'bullet'}{'weapon_item'} ) and not defined( $ctx->{item_name_to_index}{ $hero->{'bullet'}{'weapon_item'} } ) ) {
-            warn "Hero '$hero->{name}': BULLET: undefined WEAPON_ITEM '$hero->{bullet}{weapon_item}'\n";
+            warn "BULLET: $hero->{'bullet'}{'where'}: Hero '$hero->{name}': BULLET: undefined WEAPON_ITEM '$hero->{bullet}{weapon_item}'\n";
             $errors++;
         }
     }
@@ -269,16 +391,17 @@ sub check_game_config_is_valid {
         warn "Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 (or ZX_TARGET to 48 or 128)\n";
         $errors++;
     }
-    if ( defined( $ctx->{game_config}->{'screen'} ) and defined( $ctx->{game_config}->{'screen'}{'initial'} ) and not exists( $ctx->{screen_name_to_index}{ $ctx->{game_config}->{'screen'}{'initial'} } ) ) {
-        warn "Game Config: SCREEN: undefined INITIAL screen '$ctx->{game_config}->{screen}{initial}'\n";
+    if ( defined( $ctx->{game_config}->{'screen'} ) and not exists( $ctx->{screen_name_to_index}{ $ctx->{game_config}->{'screen'}{'initial'} } ) ) {
+        warn "SCREEN: $ctx->{game_config}->{'screen'}{'where'}: undefined INITIAL screen '$ctx->{game_config}->{screen}{initial}'\n";
         $errors++;
     }
     my %is_valid_btile = map { $_->{'name'}, 1 } @{ $ctx->{all_btiles} };
     foreach my $crumb_type ( @{ $ctx->{all_crumb_types} } ) {
         if ( not $is_valid_btile{ $crumb_type->{'btile'} } ) {
-            warn "Game Config: CRUMB_TYPE '$crumb_type->{name}': undefined BTILE '$crumb_type->{btile}'\n";
+            warn "CRUMB_TYPE: $crumb_type->{'where'}: CRUMB_TYPE '$crumb_type->{name}': undefined BTILE '$crumb_type->{btile}'\n";
             $errors++;
         }
+        $errors += check_names( $ctx, 'item', $crumb_type->{'required_items'}, "CRUMB_TYPE: $crumb_type->{'where'}: REQUIRED_ITEMS" );
     }
 
     if ( is_build_feature_enabled( $ctx, 'INVENTORY') and not defined( $ctx->{game_config}->{'inventory_area'} ) ) {
@@ -315,7 +438,7 @@ sub check_game_config_is_valid {
     # columns (#431, and 0_IMASK's, #432) are fewer than the ZX's 32: there the game is as wide
     # as the screen, LEFT 0.  Checked here and not where it is read,
     # because CPC_MODE may come after it
-    my $cpc_cols = { '2' => 80, '0' => 20, '0_IMASK' => 20 }->{ cpc_mode( $ctx ) } // 40;
+    my $cpc_cols = cpc_columns( $ctx );
     {
         my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
         my %max = ( top => 25 - 24, left => $cpc_cols - ( $cpc_cols < 32 ? $cpc_cols : 32 ) );
@@ -391,18 +514,9 @@ sub check_game_config_is_valid {
         add_build_feature( $ctx, 'ENEMY_FRAME_ON_MOVE' );
     }
 
-    # every *_AREA must fit on the screen (#372, #376): on ZX the 32x24
-    # cells, rows 0..23 and columns 0..31; on a CPC platform the cells count
-    # from the CPC screen cell TOP, LEFT of CPC_SCREEN_POSITION (row 0,
-    # column 0 when not given), so the mode's 40x25, 80x25 or 20x25 cells
-    # from there: rows 0..24-TOP, columns 0..39-LEFT, 0..79-LEFT or 0..19
+    # every *_AREA must fit on the screen (#372, #376)
     {
-        my ( $screen, $rows, $cols ) = ( 'ZX screen', 24, 32 );
-        if ( $is_cpc ) {
-            my $pos = $ctx->{game_config}->{'cpc_screen_position'} // {};
-            my ( $top, $left ) = ( $pos->{'top'} // 0, $pos->{'left'} // 0 );
-            ( $screen, $rows, $cols ) = ( "CPC screen: with CPC_SCREEN_POSITION TOP=$top LEFT=$left", 25 - $top, $cpc_cols - $left );
-        }
+        my ( $screen, $rows, $cols ) = screen_size( $ctx );
         my %max = ( top => $rows - 1, bottom => $rows - 1, left => $cols - 1, right => $cols - 1 );
         foreach my $area ( qw( game_area lives_area inventory_area debug_area title_area ) ) {
             my $rect = $ctx->{game_config}->{ $area };
@@ -419,65 +533,82 @@ sub check_game_config_is_valid {
 
     # tracker configuration
     if ( is_build_feature_enabled( $ctx, 'FLOW_RULE_ACTION_TRACKER_SELECT_SONG' ) and not defined( $ctx->{game_config}->{'tracker'} ) ) {
-        warn "RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG\n";
+        my ( $use ) = grep { $_->[0] eq 'song' } @{ $ctx->{rule_names} };
+        warn "$use->[2]: it needs a TRACKER in the GAME_CONFIG\n";
         $errors++;
     }
     if ( defined( $ctx->{game_config}->{'tracker'} ) ) {
+        my $tracker = $ctx->{game_config}->{'tracker'};
+        # (TRACKER_SONG and TRACKER_FXTABLE give a tracker without them)
+        $tracker->{'where'} //= ( $tracker->{'songs'}[0] // $tracker->{'fxtable'} )->{'where'};
+        my $where = "TRACKER: $tracker->{'where'}";
         if ( not defined( $ctx->{game_config}->{'tracker'}{'type'} ) ) {
-            warn "TRACKER: tracker TYPE must be specified\n";
+            warn "$where: TRACKER_SONG and TRACKER_FXTABLE need a TRACKER directive, with its TYPE\n";
             $errors++;
         }
         if ( not scalar( @{ $ctx->{game_config}->{'tracker'}{'songs'} // [] } ) ) {
-            warn "TRACKER: no music songs defined (TRACKER_SONG directive)\n";
+            warn "$where: no music songs defined (TRACKER_SONG directive)\n";
             $errors++;
         }
         if ( defined( $ctx->{game_config}->{'tracker'}{'in_game_song'} ) and
                 not grep { $_->{'name'} eq $ctx->{game_config}->{'tracker'}{'in_game_song'} }
                 @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) {
-            warn "TRACKER: unknown song name in IN_GAME_SONG parameter\n";
+            warn "$where: IN_GAME_SONG: unknown song '$tracker->{'in_game_song'}'\n";
             $errors++;
         }
         if ( defined( $ctx->{game_config}->{'tracker'}{'fx_channel'} ) and
                 not defined( $ctx->{game_config}->{'tracker'}{'fxtable'} ) ) {
-            warn "TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)\n";
+            warn "$where: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)\n";
             $errors++;
         }
         # TRACKER (arkos2 or vortex2) is supported on ZX128 (AY), on ZX48
         # with an AY add-on on the 128K ports (#107; the player is resident)
         # and on CPC (AY; vortex2 since #360).
-        if ( ( lc( $ctx->{game_config}->{'tracker'}{'type'} ) eq 'vortex2' ) ) {
+        if ( ( lc( $ctx->{game_config}->{'tracker'}{'type'} // '' ) eq 'vortex2' ) ) {
             if ( defined(  $ctx->{game_config}->{'tracker'}{'fxtable'} ) ) {
-                warn "TRACKER: vortex2 tracker does not support sound effects (TRACKER_FXTABLE directive)\n";
+                warn "$where: vortex2 tracker does not support sound effects (TRACKER_FXTABLE directive)\n";
                 $errors++;
             }
             if ( defined(  $ctx->{game_config}->{'tracker'}{'fx_channel'} ) ) {
-                warn "TRACKER: vortex2 tracker does not support sound effects (FX_CHANNEL directive)\n";
+                warn "$where: vortex2 tracker does not support sound effects (FX_CHANNEL directive)\n";
                 $errors++;
             }
             if ( defined(  $ctx->{game_config}->{'tracker'}{'fx_volume'} ) ) {
-                warn "TRACKER: vortex2 tracker does not support sound effects (FX_VOLUME directive)\n";
+                warn "$where: vortex2 tracker does not support sound effects (FX_VOLUME directive)\n";
                 $errors++;
             }
+        }
+        # an Arkos 2 song in .asm is linked by the name of its label (#536)
+        foreach my $song ( grep { $_->{'file'} =~ /\.asm$/i } @{ ( $tracker->{'type'} // '' ) eq 'arkos2' ? $tracker->{'songs'} // [] : [] } ) {
+            my $label = "_tracker_song_$song->{'name'}";
+            my $text = '';
+            if ( open( my $asm, '<', "$ctx->{build_dir}/$song->{'file'}" ) ) {
+                local $/;
+                $text = <$asm> // '';
+            }
+            next if $text =~ /^[ \t.]*\Q$label\E\b/m;
+            warn "TRACKER_SONG: $song->{'where'}: file $song->{'file'} has no label '$label': the label of a song in an .asm file is _tracker_song_ and its NAME\n";
+            $errors++;
         }
         # packed songs (ADDRESS, #517): unpacked to the memory of the datasets
         # when selected, so only where there is such memory, and not for the
         # songs that the engine selects while a dataset may be in it
         foreach my $song ( grep { defined( $_->{'address'} ) } @{ $ctx->{game_config}->{'tracker'}{'songs'} } ) {
             if ( lc( $ctx->{game_config}->{'tracker'}{'type'} // '' ) ne 'vortex2' ) {
-                warn sprintf( "TRACKER_SONG: '%s': ADDRESS needs TYPE=vortex2: an Arkos 2 song only plays at the address where it was assembled\n", $song->{'name'} );
+                warn sprintf( "TRACKER_SONG: $song->{'where'}: '%s': ADDRESS needs TYPE=vortex2: an Arkos 2 song only plays at the address where it was assembled\n", $song->{'name'} );
                 $errors++;
             }
             # (zx_target is 128 on cpc6128 too, and 48 on cpc464)
             if ( $ctx->{game_config}->{'zx_target'} ne '128' ) {
-                warn sprintf( "TRACKER_SONG: '%s': ADDRESS can only be used on zx128 and cpc6128, which have dataset memory to unpack the song to\n", $song->{'name'} );
+                warn sprintf( "TRACKER_SONG: $song->{'where'}: '%s': ADDRESS can only be used on zx128 and cpc6128, which have dataset memory to unpack the song to\n", $song->{'name'} );
                 $errors++;
             }
             if ( $song->{'song_index'} == 0 ) {
-                warn sprintf( "TRACKER_SONG: '%s': the first song can't have an ADDRESS: the engine selects it when the program starts\n", $song->{'name'} );
+                warn sprintf( "TRACKER_SONG: $song->{'where'}: '%s': the first song can't have an ADDRESS: the engine selects it when the program starts\n", $song->{'name'} );
                 $errors++;
             }
             if ( $song->{'name'} eq ( $ctx->{game_config}->{'tracker'}{'in_game_song'} // '' ) ) {
-                warn sprintf( "TRACKER_SONG: '%s': the IN_GAME_SONG can't have an ADDRESS: it plays while the datasets use that memory\n", $song->{'name'} );
+                warn sprintf( "TRACKER_SONG: $song->{'where'}: '%s': the IN_GAME_SONG can't have an ADDRESS: it plays while the datasets use that memory\n", $song->{'name'} );
                 $errors++;
             }
         }
@@ -485,19 +616,9 @@ sub check_game_config_is_valid {
 
     # check color mode, if nothing specified set to FULL
     if ( defined( $ctx->{game_config}->{'color'} ) ) {
-        if ( not defined( $ctx->{game_config}->{'color'}{'mode'} ) ) {
-            warn "COLOR: MODE parameter is mandatory\n";
+        if ( lc( $ctx->{game_config}->{'color'}{'mode'} ) eq 'mono' and not defined( $ctx->{game_config}->{'color'}{'gamearea_attr'} ) ) {
+            warn "COLOR: $ctx->{game_config}->{'color'}{'where'}: when MODE=MONO, GAMEAREA_ATTR parameter is mandatory\n";
             $errors++;
-        } else {
-            if ( lc( $ctx->{game_config}->{'color'}{'mode'} ) eq 'mono' ) {
-                if ( not defined( $ctx->{game_config}->{'color'}{'gamearea_attr'} ) ) {
-                    warn "COLOR: when MODE=MONO, GAMEAREA_ATTR parameter is mandatory\n";
-                    $errors++;
-                }
-            } elsif ( lc( $ctx->{game_config}->{'color'}{'mode'} ) ne 'full' ) {
-                warn "COLOR: parameter MODE must be one of MONO, FULL\n";
-                $errors++;
-            }
         }
     } else {
         $ctx->{game_config}->{'color'}{'mode'} = 'full';
@@ -510,13 +631,9 @@ sub check_game_config_is_valid {
     }
     # RUNTIME_MONO=1: a FULL game that can draw all with one attribute, as a
     # MONO one, while game_state.default_mono_attr is not 0
-    my $runtime_mono = $ctx->{game_config}->{'color'}{'runtime_mono'} // '0';
-    if ( $runtime_mono !~ /^[01]$/ ) {
-        warn "COLOR: RUNTIME_MONO must be 0 or 1\n";
-        $errors++;
-    } elsif ( $runtime_mono ) {
+    if ( $ctx->{game_config}->{'color'}{'runtime_mono'} ) {
         if ( lc( $ctx->{game_config}->{'color'}{'mode'} ) eq 'mono' ) {
-            warn "COLOR: RUNTIME_MONO=1 is for MODE=FULL: a game with MODE=MONO already draws all with one attribute, game_state.default_mono_attr\n";
+            warn "COLOR: $ctx->{game_config}->{'color'}{'where'}: RUNTIME_MONO=1 is for MODE=FULL: a game with MODE=MONO already draws all with one attribute, game_state.default_mono_attr\n";
             $errors++;
         }
         add_build_feature( $ctx, 'GAMEAREA_COLOR_RUNTIME_MONO' );
@@ -527,15 +644,15 @@ sub check_game_config_is_valid {
     # in the program, and a codeset can't call them
     if ( my $function = $ctx->{game_config}->{'game_functions'}{'user_cells_loaded'} ) {
         if ( ( $ctx->{game_config}->{'screen_store'} // 'BTILE' ) ne 'CELLMAP' ) {
-            warn "GAME_FUNCTION: TYPE=USER_CELLS_LOADED needs SCREEN_STORE CELLMAP\n";
+            warn "GAME_FUNCTION: $function->{'where'}: TYPE=USER_CELLS_LOADED needs SCREEN_STORE CELLMAP\n";
             $errors++;
         }
         if ( ( $ctx->{game_config}->{'zx_target'} // '' ) eq '48' ) {
-            warn "GAME_FUNCTION: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: on zx48 and cpc464 the cells are drawn from the program, with no copy to change\n";
+            warn "GAME_FUNCTION: $function->{'where'}: TYPE=USER_CELLS_LOADED can only be used on zx128 and cpc6128: on zx48 and cpc464 the cells are drawn from the program, with no copy to change\n";
             $errors++;
         }
         if ( $function->{'codeset'} ne 'home' ) {
-            warn "GAME_FUNCTION: TYPE=USER_CELLS_LOADED can't be in a CODESET, where it could not call the functions of rage1/cell_map.h: remove CODESET=$function->{'codeset'}\n";
+            warn "GAME_FUNCTION: $function->{'where'}: TYPE=USER_CELLS_LOADED can't be in a CODESET, where it could not call the functions of rage1/cell_map.h: remove CODESET=$function->{'codeset'}\n";
             $errors++;
         }
         add_build_feature( $ctx, 'USER_CELLS_LOADED' );
@@ -579,7 +696,7 @@ sub check_game_config_is_valid {
         # Now with the logic checks
 
         if ( $used_sub_names{ $sub->{'name'} }++ ) {
-            warn "SINGLE_USE_BLOB: $sub->{'name'}: duplicate SUB name\n";
+            warn "SINGLE_USE_BLOB: $sub->{'where'}: $sub->{'name'}: duplicate SUB name\n";
             $errors++;
         }
 
@@ -588,19 +705,19 @@ sub check_game_config_is_valid {
         if ( ( $sub->{'load_address'} < 0xC000 ) and not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' )
                 and not is_build_feature_enabled( $ctx, 'PLATFORM_CPC_FLAT' )
                 and not is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) ) {
-            warn "SINGLE_USE_BLOB: $sub->{'name'}: LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games\n";
+            warn "SINGLE_USE_BLOB: $sub->{'where'}: $sub->{'name'}: LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games\n";
             $errors++;
         }
 
         # cpc6128 (#422): the boot stage decompresses as the ZX 128 loader
         if ( $sub->{'compress'} and not is_build_feature_enabled( $ctx, 'ZX_TARGET_128' )
                 and not is_build_feature_enabled( $ctx, 'PLATFORM_CPC_BANKED' ) ) {
-            warn "SINGLE_USE_BLOB: $sub->{'name'}: COMPRESS=1 can only be used in 128K mode games\n";
+            warn "SINGLE_USE_BLOB: $sub->{'where'}: $sub->{'name'}: COMPRESS=1 can only be used in 128K mode games\n";
             $errors++;
         }
 
         if ( ( $sub->{'compress'} ) and ( $sub->{'load_address'} == $sub->{'org_address'} ) ) {
-            warn "SINGLE_USE_BLOB: $sub->{'name'}: LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1\n";
+            warn "SINGLE_USE_BLOB: $sub->{'where'}: $sub->{'name'}: LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1\n";
             $errors++;
         }
     }
@@ -623,8 +740,8 @@ sub check_zx_art_is_given {
         my ( $what, $o, @art ) = @$obj;
         my @missing = map { $_->[0] } grep { my ( undef, @keys ) = @$_; not grep { defined( $o->{ $_ } ) } @keys } @art;
         next if not @missing;
-        warn sprintf( "%s '%s' has no %s: %s draws the ZX art, its CPC_PNG_DATA is drawn only on a CPC in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK\n",
-            $what, $o->{'name'}, join( ' and ', @missing ), $drawer );
+        warn sprintf( "%s: %s: %s '%s' has no %s: %s draws the ZX art, its CPC_PNG_DATA is drawn only on a CPC in CPC_MODE 1, 1_IMASK, 0 and 0_IMASK\n",
+            uc( $what ), $o->{'where'}, $what, $o->{'name'}, join( ' and ', @missing ), $drawer );
         $errors++;
     }
     return $errors;
@@ -664,6 +781,10 @@ sub run_consistency_checks {
     $errors += check_screen_sprites_are_valid( $ctx );
     $errors += check_screen_btiles_are_valid( $ctx );
     $errors += check_screen_asset_states_fit( $ctx );
+    $errors += check_counts_fit( $ctx );
+    $errors += check_game_is_complete( $ctx );
+    $errors += check_positions_are_valid( $ctx );
+    $errors += check_rule_names( $ctx );
     $errors += check_screen_datasets_are_valid( $ctx );
     $errors += check_screen_items_are_valid( $ctx );
     $errors += check_hero_is_valid( $ctx );

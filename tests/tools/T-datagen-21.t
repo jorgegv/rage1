@@ -175,7 +175,7 @@ for my $p ( 'zx48', 'zx128' ) {
 sub tracker_game {
     my ( $type, @lines ) = @_;
     my $t = game( 1, join( ' ', "TRACKER TYPE=$type", @lines ), 'TRACKER_SONG NAME=s FILE=game_data/music/s.asm', 'TRACKER_FXTABLE FILE=game_data/music/fx.asm' );
-    write_file( $t, 'music/s.asm', "; song stub\n" );
+    write_file( $t, 'music/s.asm', "_tracker_song_s:\n" );
     write_file( $t, 'music/fx.asm', "; sound effects stub\n" );
     return $t;
 }

@@ -3,9 +3,8 @@
 #
 # Each case breaks the base fixture (tests/tools/fixtures/datagen/base) in one
 # way.  datagen must exit non-zero with a message naming the offending object;
-# where datagen reports the file and line today (parse errors and most
-# GAME_CONFIG option checks), the message must name them too.  Semantic and
-# consistency errors that name neither today are not required to.
+# the message must name the file and the line too, but for what is missing in
+# the whole game.  The arguments of the directives are in T-datagen-39.
 #
 # No known defect is open here: D-26 (more than 16 items) was fixed by #241,
 # D-34 (BINARY_DATA CODESET not validated) by #249.
@@ -13,8 +12,9 @@
 use strict;
 use warnings;
 use FindBin;
-use lib "$FindBin::Bin/lib";
+use lib "$FindBin::Bin/lib", "$FindBin::Bin/../../lib";
 use DatagenTest qw( make_game run_datagen add_lines edit_file write_file slurp );
+use RAGE::Datagen::FlowRules;
 use GD;
 use Test::More;
 
@@ -33,7 +33,7 @@ sub rule {
     my ( $t, @lines ) = @_;
     write_file( $t, 'flow/Rule.gdata', join( '', "BEGIN_RULE\n", map( { "\t$_\n" } @lines ), "END_RULE\n" ) );
 }
-sub song { write_file( $_[0], 'music/s.asm', "; song stub\n" ); 'TRACKER_SONG NAME=s FILE=game_data/music/s.asm' }
+sub song { write_file( $_[0], 'music/s.asm', "_tracker_song_s:\n" ); 'TRACKER_SONG NAME=s FILE=game_data/music/s.asm' }
 # Vortex 2 songs with these arguments; the IN_GAME_SONG is 's'
 sub pt3 {
     my ( $t, @songs ) = @_;
@@ -69,7 +69,27 @@ my $states = sub {
     screen( $t, "ENEMY NAME=E SPRITE=Hero $enemy", 'HOTZONE NAME=H ROW=2 COL=2 WIDTH=1 HEIGHT=1 ACTIVE=0 CAN_CHANGE_STATE=1',
         map { sprintf( 'DECORATION NAME=S%d BTILE=Block ROW=%d COL=%d ACTIVE=0 CAN_CHANGE_STATE=1', $_, 8 + int( $_ / 30 ), 1 + $_ % 30 ) } 0 .. $n - 4 );
 };
-my $states_msg = qr/^Screen 'Main': 256 asset states, the maximum is 255:/m;
+my $states_msg = qr/^SCREEN: .*, line 1: Screen 'Main': 256 asset states, the maximum is 255:/m;
+
+# #536
+my $RULE = 'flow/Rule.gdata';
+my $BT   = 'btiles/Block.gdata';
+my $SPR  = 'sprites/Hero.gdata';
+sub main_rule { my ( $t, @l ) = @_; rule( $t, 'SCREEN Main', 'WHEN GAME_LOOP', @l ) }	# the first of @l is line 4
+sub events    { my ( $t, @l ) = @_; rule( $t, 'SCREEN __EVENTS__', @l ) }		# and here line 3
+sub patch     { my ( $t, $what, $end, @l ) = @_; write_file( $t, 'patches/map/P.gdata', join( '', "PATCH_$what\n", map( { "\t$_\n" } @l ), "END_$end\n" ) ) }
+sub png {	# a 16x8 image, with white and red on black
+    my $img = GD::Image->new( 16, 8, 1 );
+    $img->filledRectangle( 2, 2, 5, 5, $img->colorAllocate( 255, 255, 255 ) );
+    $img->filledRectangle( 10, 2, 12, 5, $img->colorAllocate( 255, 0, 0 ) );
+    write_file( $_[0], 'png/a.png', $img->png );
+}
+my $region = 'FILE=game_data/png/a.png XPOS=0 YPOS=0 WIDTH=8 HEIGHT=8';
+sub sprite_png { my ( $t, @l ) = @_; png( $t ); edit_file( $t, $SPR, qr/(^\tPIXELS\t.*\n)+/m, join( '', map { "\t$_\n" } @l ) ) }
+sub btile_png  { my ( $t, @l ) = @_; png( $t ); edit_file( $t, $BT, qr/(^\tPIXELS\t.*\n)+\tATTR\t.*\n/m, join( '', map { "\t$_\n" } @l ) ) }
+my $wall = 'OBSTACLE NAME=Wall BTILE=Block ROW=%d COL=%d ACTIVE=1 CAN_CHANGE_STATE=1';
+sub enemy_with { my ( $what, $value ) = @_; "ENEMY NAME=E1 SPRITE=Hero " . $enemy =~ s/\b$what=\S+/$what=$value/r }
+my $inks = 'INK_BLACK, INK_BLUE, INK_RED, INK_MAGENTA, INK_GREEN, INK_CYAN, INK_YELLOW, INK_WHITE';
 
 # [ case, edit, message regex, [ file, line ] or undef, TODO reason or undef ]
 my @cases = (
@@ -123,7 +143,7 @@ my @cases = (
     [ 'undef-item-weapon', sub { inventory( $_[0] ); hero( $_[0], "$bullet SPRITE=Hero INITIALLY_ENABLED=0 WEAPON_ITEM=Nope" ) },
         qr/Hero 'Hero': BULLET: undefined WEAPON_ITEM 'Nope'/ ],
     [ 'undef-screen-initial', sub { edit_file( $_[0], $GC, qr/INITIAL=Main/, 'INITIAL=Nope' ) },
-        qr/SCREEN: undefined INITIAL screen 'Nope'/ ],
+        qr/SCREEN: .*, line 4: undefined INITIAL screen 'Nope'/, [ $GC, 4 ] ],
     [ 'undef-screen-warp', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO WARP_TO_SCREEN DEST_SCREEN=Nope' ) },
         qr/RULE: .*: DO WARP_TO_SCREEN: undefined DEST_SCREEN 'Nope'/, [ 'flow/Rule.gdata', 4 ] ],
     [ 'undef-hotzone-rule', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'CHECK HERO_OVER_HOTZONE Nope', 'DO END_OF_GAME' ) },
@@ -147,7 +167,7 @@ my @cases = (
     [ 'dup-game-config', sub { copy_of( $_[0], $GC, 'game_config/Game2.gdata' ) },
         qr/GAME_CONFIG: .*a GAME_CONFIG is already defined/, [ 'game_config/Game2.gdata', 1 ] ],
     [ 'dup-sub', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000', 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xD000' ) },
-        qr/SINGLE_USE_BLOB: s1: duplicate SUB name/ ],
+        qr/SINGLE_USE_BLOB: .*, line 8: s1: duplicate SUB name/, [ $GC, 8 ] ],
     [ 'dup-btile', sub { copy_of( $_[0], 'btiles/Block.gdata', 'btiles/Block2.gdata' ) },
         qr/BTILE: .*duplicate BTILE name 'Block'/, [ 'btiles/Block2.gdata', 2 ] ],
     [ 'dup-sprite', sub { copy_of( $_[0], 'sprites/Hero.gdata', 'sprites/Hero2.gdata' ) },
@@ -174,9 +194,9 @@ my @cases = (
         qr/GAME_FUNCTION: .*Invalid game function type: bogus/, [ $GC, 7 ] ],
     # the hero's and its bullets' COLOR: one of the 8 INK_* colours (#510)
     [ 'range-hero-color', sub { hero( $_[0], 'COLOR INK_PURPLE' ) },
-        qr/^HERO: .*, line 12: COLOR must be one of INK_BLACK, .*, INK_WHITE, not 'INK_PURPLE'$/m, [ $HERO, 12 ] ],
+        qr/^COLOR: .*, line 12: the value must be one of INK_BLACK, .*, INK_WHITE, not 'INK_PURPLE'$/m, [ $HERO, 12 ] ],
     [ 'range-bullet-color', sub { hero( $_[0], "$bullet SPRITE=Hero COLOR=RED" ) },
-        qr/^HERO: .*, line 12: BULLET COLOR must be one of INK_BLACK, .*, INK_WHITE, not 'RED'$/m, [ $HERO, 12 ] ],
+        qr/^BULLET: .*, line 12: COLOR must be one of INK_BLACK, .*, INK_WHITE, not 'RED'$/m, [ $HERO, 12 ] ],
     [ 'range-bullet-color-empty', sub { hero( $_[0], "$bullet SPRITE=Hero COLOR=" ) },
         qr/^BULLET: .*, line 12: 'COLOR=' is not ARGUMENT=value/m, [ $HERO, 12 ] ],
     # crumb actions are declared with CRUMB_TYPE ... ACTION_FUNCTION= (#298)
@@ -189,7 +209,7 @@ my @cases = (
     [ 'range-tracker-type', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=foo', song( $_[0] ) ) },
         qr/^TRACKER: .*, line 7: TYPE must be one of arkos2,vortex2, not 'foo'$/m, [ $GC, 7 ] ],
     [ 'range-color-mode', sub { gc( $_[0], 'COLOR MODE=SEPIA' ) },
-        qr/COLOR: parameter MODE must be one of MONO, FULL/ ],
+        qr/COLOR: .*, line 7: MODE must be one of MONO, FULL, not 'SEPIA'$/m, [ $GC, 7 ] ],
     [ 'range-charset-range', sub { gc( $_[0], 'CUSTOM_CHARSET FILE=game_data/f.ch8 RANGE=a-b' ) },
         qr/CUSTOM_CHARSET: .*RANGE option must be integers MM-NN/, [ $GC, 7 ] ],
     [ 'range-when', sub { rule( $_[0], 'SCREEN Main', 'WHEN NEVER', 'DO END_OF_GAME' ) },
@@ -251,24 +271,24 @@ my @cases = (
         qr/CRUMB_TYPE: .*missing BTILE argument/, [ $GC, 7 ] ],
     [ 'missing-tracker-song-file', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', 'TRACKER_SONG NAME=s' ) },
         qr/TRACKER_SONG: .*missing FILE argument/, [ $GC, 8 ] ],
-    [ 'missing-tracker-song', sub { gc( $_[0], 'TRACKER TYPE=arkos2' ) }, qr/^TRACKER: no music songs defined \(TRACKER_SONG directive\)$/m ],
+    [ 'missing-tracker-song', sub { gc( $_[0], 'TRACKER TYPE=arkos2' ) }, qr/^TRACKER: .*, line 7: no music songs defined \(TRACKER_SONG directive\)$/m, [ $GC, 7 ] ],
     [ 'missing-tracker-fxtable', sub { gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=1', song( $_[0] ) ) },
-        qr/^TRACKER: FX_CHANNEL needs the sound effects \(TRACKER_FXTABLE directive\)$/m ],
+        qr/^TRACKER: .*, line 7: FX_CHANNEL needs the sound effects \(TRACKER_FXTABLE directive\)$/m, [ $GC, 7 ] ],
     # packed songs (#517)
     [ 'packed-song-address', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=high' ) },
         qr/TRACKER_SONG: .*ADDRESS must be a number from 0 to 65535/, [ $GC, 9 ] ],
     [ 'packed-song-address-range', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=0x10000' ) },
         qr/TRACKER_SONG: .*ADDRESS must be a number from 0 to 65535/, [ $GC, 9 ] ],
     [ 'packed-song-first', sub { zx128( $_[0] ); pt3( $_[0], 'p ADDRESS=0x7000', 's' ) },
-        qr/^TRACKER_SONG: 'p': the first song can't have an ADDRESS/m ],
+        qr/^TRACKER_SONG: .*, line \d+: 'p': the first song can't have an ADDRESS/m ],
     [ 'packed-song-in-game', sub { zx128( $_[0] ); pt3( $_[0], 't', 's ADDRESS=0x7000' ) },
-        qr/^TRACKER_SONG: 's': the IN_GAME_SONG can't have an ADDRESS/m ],
+        qr/^TRACKER_SONG: .*, line \d+: 's': the IN_GAME_SONG can't have an ADDRESS/m ],
     [ 'packed-song-48k', sub { pt3( $_[0], 's', 'p ADDRESS=0x7000' ) },
-        qr/^TRACKER_SONG: 'p': ADDRESS can only be used on zx128 and cpc6128/m ],
+        qr/^TRACKER_SONG: .*, line \d+: 'p': ADDRESS can only be used on zx128 and cpc6128/m ],
     [ 'packed-song-cpc464', sub { edit_file( $_[0], $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\tcpc464" ); pt3( $_[0], 's', 'p ADDRESS=0x7000' ) },
-        qr/^TRACKER_SONG: 'p': ADDRESS can only be used on zx128 and cpc6128/m ],
+        qr/^TRACKER_SONG: .*, line \d+: 'p': ADDRESS can only be used on zx128 and cpc6128/m ],
     [ 'packed-song-arkos2', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 IN_GAME_SONG=s', song( $_[0] ), 'TRACKER_SONG NAME=p FILE=game_data/music/s.asm ADDRESS=0x7000' ) },
-        qr/^TRACKER_SONG: 'p': ADDRESS needs TYPE=vortex2/m ],
+        qr/^TRACKER_SONG: .*, line \d+: 'p': ADDRESS needs TYPE=vortex2/m ],
     [ 'missing-custom-state-size', sub { gc( $_[0], 'CUSTOM_STATE_DATA FOO=1' ) },
         qr/CUSTOM_STATE_DATA: .*missing SIZE argument/, [ $GC, 7 ] ],
     [ 'missing-binary-data-symbol', sub { gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat' ) },
@@ -276,7 +296,7 @@ my @cases = (
     [ 'missing-loading-screen-file', sub { gc( $_[0], 'LOADING_SCREEN WAIT_ANY_KEY=1' ) },
         qr/LOADING_SCREEN: .*exactly one of PNG or SCR/, [ $GC, 7 ] ],
     [ 'missing-weapon-item', sub { inventory( $_[0] ); hero( $_[0], "$bullet SPRITE=Hero INITIALLY_ENABLED=0" ) },
-        qr/When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed/ ],
+        qr/^BULLET: .*, line 12: INITIALLY_ENABLED=0 needs a WEAPON_ITEM/m, [ $HERO, 12 ] ],
     [ 'missing-inventory-area', sub { screen( $_[0], 'ITEM NAME=Key BTILE=Block ROW=8 COL=8' ) },
         qr/using INVENTORY feature, but no INVENTORY_AREA defined/ ],
     [ 'missing-title-area', sub { screen( $_[0], 'TITLE "Hall"' ) },
@@ -289,11 +309,11 @@ my @cases = (
         qr/SINGLE_USE_BLOB: .*missing NAME argument/, [ $GC, 7 ] ],
     # the Makefile collects SUB names with NAME=\w+ (#291)
     [ 'sub-name-chars', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=my-sub LOAD_ADDRESS=0xC000' ) },
-        qr/SINGLE_USE_BLOB: .*invalid NAME 'my-sub', only letters, digits and '_' are allowed/, [ $GC, 7 ] ],
+        qr/SINGLE_USE_BLOB: .*NAME must be a name of letters, digits and '_', not 'my-sub'/, [ $GC, 7 ] ],
     [ 'sub-low-address-48k', sub { gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0x8000' ) },
-        qr/SINGLE_USE_BLOB: s1: LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games/ ],
+        qr/SINGLE_USE_BLOB: .*, line 7: s1: LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games/ ],
     [ 'sub-compress-same-address', sub { zx128( $_[0] ); gc( $_[0], 'SINGLE_USE_BLOB NAME=s1 LOAD_ADDRESS=0xC000 COMPRESS=1' ) },
-        qr/SINGLE_USE_BLOB: s1: LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1/ ],
+        qr/SINGLE_USE_BLOB: .*, line 7: s1: LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1/ ],
 
     # BINARY_DATA validation
     [ 'bindata-compress', sub { write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b COMPRESS=2' ) },
@@ -307,14 +327,14 @@ my @cases = (
         qr/^BINARY_DATA: .*, line 7: SYMBOL 'b': invalid CODESET '1', it must be 'home' or in range 0\.\.0$/m, [ $GC, 7 ] ],
 
     # item limit
-    [ 'items-17', sub { $items->( $_[0], 17 ) }, qr/^Items: 17 items defined, the maximum is 16$/m ],
+    [ 'items-17', sub { $items->( $_[0], 17 ) }, qr/^ITEM: .*, line \d+: 17 items defined, the maximum is 16$/m ],
     # the limit is game-wide: an item added by a PATCH_SCREEN counts too
     [ 'items-17-patch', sub { $items->( $_[0], 16 ); write_file( $_[0], 'patches/map/P.gdata', "PATCH_SCREEN NAME=Main\n\tITEM NAME=I17 BTILE=Block ROW=17 COL=12\nEND_SCREEN\n" ) },
-        qr/^Items: 17 items defined, the maximum is 16$/m ],
+        qr/^ITEM: .*, line \d+: 17 items defined, the maximum is 16$/m ],
 
     # 8-bit indexes into the screen's btile list (#501): btile number 256
     [ 'range-animated-btile-index', sub { $anim->( $_[0], 255 ) },
-        qr/^Screen 'Main': animated btile 'Anim' is btile number 256 of the screen, but an animated btile must be one of the first 256 \(0\.\.255\)/m ],
+        qr/^DECORATION: .*, line 261: Screen 'Main': animated btile 'Anim' is btile number 256 of the screen, but an animated btile must be one of the first 256 \(0\.\.255\)/m ],
     [ 'range-enable-btile-index', sub { $gate->( $_[0], 255, 'ENABLE_BTILE' ) },
         qr/^RULE: .*: DO ENABLE_BTILE: btile 'Gate' is btile number 256 of the screen, but ENABLE_BTILE can only reach the first 256 \(0\.\.255\)/m, [ 'flow/Rule.gdata', 4 ] ],
     [ 'range-disable-btile-index', sub { $gate->( $_[0], 255, 'DISABLE_BTILE' ) },
@@ -326,7 +346,183 @@ my @cases = (
     [ 'range-asset-states-patch', sub { $states->( $_[0], 255 );
         write_file( $_[0], 'patches/map/P.gdata', "PATCH_SCREEN NAME=Main\n\tHOTZONE NAME=P ROW=3 COL=3 WIDTH=1 HEIGHT=1 ACTIVE=0 CAN_CHANGE_STATE=1\nEND_SCREEN\n" ) },
         $states_msg ],
+
+    #### values and names that nothing checked (#536)
+
+    # a rule of the events is run in all the screens, and these names are of one
+    ( map { my $c = $_; [ 'events-' . lc( $c =~ s/ .*//r ), sub { events( $_[0], $c =~ /^HERO/ ? ( "CHECK $c", 'DO END_OF_GAME' ) : "DO $c" ) },
+            qr/^RULE: .*, line 3: \w+ \w+ can't be in a rule of the events, which runs in all the screens: a \w+ belongs to one screen\. .*USER_FLAG_IS_SET/m, [ $RULE, 3 ] ] }
+        'HERO_OVER_HOTZONE H', map { ( "ENABLE_$_ Deco", "DISABLE_$_ Deco" ) } qw( HOTZONE BTILE ENEMY ) ),
+
+    # what a game needs
+    [ 'no-game-area', sub { edit_file( $_[0], $GC, qr/^\tGAME_AREA.*\n/m, '' ) }, qr/^Game Config: GAME_CONFIG has no GAME_AREA: /m ],
+    [ 'no-game-area-screen-data', sub { edit_file( $_[0], $GC, qr/^\tGAME_AREA.*\n/m, '' ); screen( $_[0], 'SCREEN_DATA "    "' ) },
+        qr/^SCREEN: .*, line 1: Screen 'Main': SCREEN_DATA needs the GAME_AREA of the GAME_CONFIG/m, [ $SCR, 1 ] ],
+    [ 'no-screen-initial', sub { edit_file( $_[0], $GC, qr/^\tSCREEN.*\n/m, '' ) }, qr/^Game Config: GAME_CONFIG has no SCREEN INITIAL=<screen>: /m ],
+    [ 'no-default-bg-attr', sub { edit_file( $_[0], $GC, qr/^\tDEFAULT_BG_ATTR.*\n/m, '' ) }, qr/^Game Config: GAME_CONFIG has no DEFAULT_BG_ATTR: /m ],
+    [ 'no-hero', sub { write_file( $_[0], $HERO, "// none\n" ) }, qr/^Game Config: the game has no hero: it needs a BEGIN_HERO \.\.\. END_HERO block\n(?!.*uninitialized)/m ],
+
+    # areas and positions
+    [ 'area-top-bottom', sub { edit_file( $_[0], $GC, qr/TOP=1 LEFT=1 BOTTOM=21/, 'TOP=21 LEFT=1 BOTTOM=1' ); screen( $_[0], 'SCREEN_DATA "    "' ) },
+        qr/^GAME_AREA: .*, line 6: TOP=21 is greater than BOTTOM=1$/m, [ $GC, 6 ] ],
+    [ 'area-left-right', sub { gc( $_[0], 'LIVES_AREA TOP=0 LEFT=10 BOTTOM=0 RIGHT=9' ) },
+        qr/^LIVES_AREA: .*, line 7: LEFT=10 is greater than RIGHT=9$/m, [ $GC, 7 ] ],
+    [ 'area-patch', sub { patch( $_[0], 'GAME_CONFIG', 'GAME_CONFIG', 'GAME_AREA TOP=9 LEFT=1 BOTTOM=8 RIGHT=30' ) },
+        qr/^GAME_AREA: .*, line 2: TOP=9 is greater than BOTTOM=8$/m, [ 'patches/map/P.gdata', 2 ] ],
+    [ 'position-row', sub { screen( $_[0], sprintf( $wall, 24, 1 ) ) },
+        qr/^OBSTACLE: .*, line 6: 'Wall': ROW=24 is out of the screen, ROW must be 0\.\.23$/m, [ $SCR, 6 ] ],
+    [ 'position-col', sub { screen( $_[0], sprintf( $wall, 1, 32 ) ) },
+        qr/^OBSTACLE: .*, line 6: 'Wall': COL=32 is out of the screen, COL must be 0\.\.31$/m, [ $SCR, 6 ] ],
+    [ 'position-patch', sub { patch( $_[0], 'SCREEN NAME=Main', 'SCREEN', 'DECORATION NAME=D BTILE=Block ROW=40 COL=1' ) },
+        qr/^DECORATION: .*, line 2: 'D': ROW=40 is out of the screen/m, [ 'patches/map/P.gdata', 2 ] ],
+    [ 'position-item', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Key BTILE=Block ROW=40 COL=1' ) },
+        qr/^ITEM: .*, line 6: 'Key': ROW=40 is out of the screen/m, [ $SCR, 6 ] ],
+    [ 'position-crumb', sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill BTILE=Block' ); screen( $_[0], 'CRUMB NAME=C1 TYPE=Pill ROW=1 COL=99' ) },
+        qr/^CRUMB: .*, line 6: 'C1': COL=99 is out of the screen/m, [ $SCR, 6 ] ],
+    [ 'position-hero-x', sub { edit_file( $_[0], $SCR, qr/STARTUP_XPOS=16/, 'STARTUP_XPOS=256' ) },
+        qr/^HERO: .*, line 4: STARTUP_XPOS=256 is out of the screen, STARTUP_XPOS must be 0\.\.255$/m, [ $SCR, 4 ] ],
+    [ 'position-hero-y', sub { edit_file( $_[0], $SCR, qr/STARTUP_YPOS=16/, 'STARTUP_YPOS=192' ) },
+        qr/^HERO: .*, line 4: STARTUP_YPOS=192 is out of the screen, STARTUP_YPOS must be 0\.\.191$/m, [ $SCR, 4 ] ],
+    [ 'position-warp', sub { main_rule( $_[0], 'DO WARP_TO_SCREEN DEST_SCREEN=Main DEST_HERO_X=256' ) },
+        qr/^RULE: .*, line 4: DO WARP_TO_SCREEN: DEST_HERO_X=256 is out of the screen/m, [ $RULE, 4 ] ],
+    ( map { my ( $arg, $value ) = @$_; [ 'position-enemy-' . lc( $arg ), sub { screen( $_[0], enemy_with( $arg, $value ) ) },
+            qr/^ENEMY: .*, line 6: 'E1': $arg=$value is out of the screen/m, [ $SCR, 6 ] ] } [ 'XMAX', 256 ], [ 'YMAX', 192 ], [ 'INITX', 256 ], [ 'INITY', 192 ] ),
+    [ 'enemy-xmin-xmax', sub { screen( $_[0], enemy_with( 'XMIN', 101 ) ) }, qr/^ENEMY: .*, line 6: 'E1': XMIN=101 is greater than XMAX=100$/m, [ $SCR, 6 ] ],
+    [ 'enemy-ymin-ymax', sub { screen( $_[0], enemy_with( 'YMIN', 9 ) ) }, qr/^ENEMY: .*, line 6: 'E1': YMIN=9 is greater than YMAX=8$/m, [ $SCR, 6 ] ],
+    [ 'position-hotzone', sub { screen( $_[0], 'HOTZONE NAME=H X=250 Y=8 PIX_WIDTH=7 PIX_HEIGHT=8' ) },
+        qr/^HOTZONE: .*, line 6: 'H' goes out of the screen: it ends at pixel X=256 Y=15, and the last one is X=255 Y=191$/m, [ $SCR, 6 ] ],
+    [ 'position-hotzone-cells', sub { screen( $_[0], 'HOTZONE NAME=H ROW=20 COL=1 WIDTH=1 HEIGHT=5' ) },
+        qr/^HOTZONE: .*, line 6: 'H' goes out of the screen: it ends at pixel X=15 Y=199/m, [ $SCR, 6 ] ],
+    ( map { my ( $id, $args ) = @$_; [ "position-background-$id", sub { screen( $_[0], "BACKGROUND BTILE=Block $args" ) },
+            qr/^BACKGROUND: .*, line 6: its rows \d+\.\.\d+ and columns \d+\.\.\d+ go out of the GAME_AREA, rows 1\.\.21 and columns 1\.\.30$/m, [ $SCR, 6 ] ] }
+        [ 'top', 'ROW=0 COL=1 WIDTH=1 HEIGHT=1' ], [ 'left', 'ROW=1 COL=0 WIDTH=1 HEIGHT=1' ],
+        [ 'bottom', 'ROW=1 COL=1 WIDTH=1 HEIGHT=22' ], [ 'right', 'ROW=1 COL=1 WIDTH=31 HEIGHT=1' ] ),
+
+    # frames and sequences
+    [ 'frames-btile-sequence', sub { add_lines( $_[0], $BT, 'END_BTILE', 'SEQUENCE NAME=S FRAMES=0,1' ) },
+        qr/^SEQUENCE: .*, line 14: 'S': there is no frame 1: with FRAMES 1 they are 0\.\.0$/m, [ $BT, 14 ] ],
+    [ 'frames-sprite-sequence', sub { add_lines( $_[0], $SPR, 'END_SPRITE', 'SEQUENCE NAME=S FRAMES=3' ) },
+        qr/^SEQUENCE: .*, line 22: 'S': there is no frame 3: with FRAMES 1/m, [ $SPR, 22 ] ],
+    [ 'frames-patch', sub { patch( $_[0], 'BTILE NAME=Block', 'BTILE', 'SEQUENCE NAME=S FRAMES=2' ) },
+        qr/^SEQUENCE: .*, line 2: 'S': there is no frame 2/m, [ 'patches/map/P.gdata', 2 ] ],
+    [ 'frames-list', sub { add_lines( $_[0], $SPR, 'END_SPRITE', 'SEQUENCE NAME=S FRAMES=0;0' ) },
+        qr/^SEQUENCE: .*, line 22: FRAMES must be numbers of frames separated by commas, not '0;0'$/m, [ $SPR, 22 ] ],
+    [ 'frames-steady', sub { hero( $_[0], 'STEADY_FRAMES UP=0 DOWN=1' ) },
+        qr/^STEADY_FRAMES: .*, line 12: DOWN=1: sprite 'Hero' has only the frames 0\.\.0$/m, [ $HERO, 12 ] ],
+    [ 'frames-steady-patch', sub { patch( $_[0], 'HERO NAME=Hero', 'HERO', 'STEADY_FRAMES LEFT=5' ) },
+        qr/^STEADY_FRAMES: .*, line 2: LEFT=5: sprite 'Hero' has only/m, [ 'patches/map/P.gdata', 2 ] ],
+    [ 'frames-bullet', sub { hero( $_[0], "$bullet SPRITE=Hero SPRITE_FRAME_RIGHT=1" ) },
+        qr/^BULLET: .*, line 12: SPRITE_FRAME_RIGHT=1: sprite 'Hero' has only the frames 0\.\.0$/m, [ $HERO, 12 ] ],
+    [ 'undef-sequence-btile', sub { $anim->( $_[0], 0 ); edit_file( $_[0], $SCR, qr/SEQUENCE=Still/, 'SEQUENCE=Stil' ) },
+        qr/^DECORATION: .*, line 6: Screen 'Main': undefined SEQUENCE 'Stil': btile 'Block' has Still$/m, [ $SCR, 6 ] ],
+    [ 'undef-sequence-btile-none', sub { screen( $_[0], 'OBSTACLE NAME=A BTILE=Block ROW=2 COL=2 ANIMATION_DELAY=2 SEQUENCE_DELAY=2 SEQUENCE=S' ) },
+        qr/^OBSTACLE: .*, line 6: Screen 'Main': undefined SEQUENCE 'S': btile 'Block' has none$/m, [ $SCR, 6 ] ],
+
+    # the DATASET of a BTILE
+    ( map { my $d = $_; [ "btile-dataset-$d", sub { zx128( $_[0] ); add_lines( $_[0], $BT, 'ROWS', "DATASET $d" ) },
+            qr/^DATASET: .*, line 3: the value must be a number or 'home', not '$d'$/m, [ $BT, 3 ] ] } qw( HOME foo ) ),
+
+    # limits
+    [ 'crumb-types-17', sub { gc( $_[0], map { "CRUMB_TYPE NAME=T$_ BTILE=Block" } 1 .. 17 ) },
+        qr/^CRUMB_TYPE: .*, line 23: 17 crumb types in the game, the maximum is 16$/m, [ $GC, 23 ] ],
+    [ 'hotzones-256', sub { screen( $_[0], ( 'HOTZONE NAME=H ROW=1 COL=1 WIDTH=1 HEIGHT=1' ) x 256 ) },
+        qr/^HOTZONE: .*, line 261: 256 hotzones in screen 'Main', the maximum is 255$/m, [ $SCR, 261 ] ],
+    [ 'screens-256', sub { my $s = slurp( "$_[0]/build/game_data/$SCR" ); write_file( $_[0], 'map/More.gdata', join( '', map { $s =~ s/Main/S$_/r } 1 .. 255 ) ) },
+        qr/^SCREEN: .*, line 1525: 256 screens in the game, the maximum is 255$/m, [ 'map/More.gdata', 1525 ] ],
+
+    # two elements with the name that a rule uses
+    [ 'same-name-btile', sub { screen( $_[0], sprintf( $wall, 2, 2 ), sprintf( $wall, 3, 3 ) ); main_rule( $_[0], 'DO DISABLE_BTILE Wall' ) },
+        qr/^RULE: .*, line 4: DO DISABLE_BTILE: screen 'Main' has 2 btiles with the name 'Wall', and the rule would reach only the last one/m, [ $RULE, 4 ] ],
+    [ 'same-name-hotzone', sub { screen( $_[0], ( 'HOTZONE NAME=H ROW=1 COL=1 WIDTH=1 HEIGHT=1' ) x 2 ); main_rule( $_[0], 'CHECK HERO_OVER_HOTZONE H', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 4: CHECK HERO_OVER_HOTZONE: screen 'Main' has 2 hotzones with the name 'H'/m, [ $RULE, 4 ] ],
+    [ 'same-name-enemy', sub { screen( $_[0], ( "ENEMY NAME=E SPRITE=Hero $enemy" ) x 3 ); main_rule( $_[0], 'DO ENABLE_ENEMY E' ) },
+        qr/^RULE: .*, line 4: DO ENABLE_ENEMY: screen 'Main' has 3 enemies with the name 'E'/m, [ $RULE, 4 ] ],
+
+    # images
+    [ 'png-fgcolor', sub { sprite_png( $_[0], "PNG_DATA $region FGCOLOR=FEFEFE" ) },
+        qr/^PNG_DATA: .*, line 6: FGCOLOR must be a colour of the ZX, RRGGBB in hexadecimal: .*, not 'FEFEFE'$/m, [ $SPR, 6 ] ],
+    [ 'png-fgcolor-mixed', sub { sprite_png( $_[0], "PNG_DATA $region FGCOLOR=C0FF00" ) }, qr/^PNG_DATA: .*, line 6: FGCOLOR must be a colour of the ZX/m, [ $SPR, 6 ] ],
+    [ 'png-sprite-region', sub { sprite_png( $_[0], 'PNG_DATA ' . $region =~ s/XPOS=0/XPOS=9/r . ' FGCOLOR=FFFFFF' ) },
+        qr{^PNG_DATA: .*, line 6: PNG file game_data/png/a\.png is 16x8, the region 8x8 at 9,0 does not fit$}m, [ $SPR, 6 ] ],
+    [ 'png-mask-region', sub { png( $_[0] ); add_lines( $_[0], $SPR, 'ROWS', 'PNG_MASK ' . $region =~ s/HEIGHT=8/HEIGHT=9/r . ' MASKCOLOR=ff0000' ) },
+        qr{^PNG_MASK: .*, line 3: PNG file game_data/png/a\.png is 16x8, the region 8x9 at 0,0 does not fit$}m, [ $SPR, 3 ] ],
+    [ 'png-btile-file', sub { btile_png( $_[0], 'PNG_DATA ' . $region =~ s/FILE=\S+/FILE=game_data\/png\/No.png/r ) },
+        qr{^PNG_DATA: .*, line \d+: could not load PNG file \S*game_data/png/No\.png$}m, [ $BT, 5 ] ],
+    [ 'png-sprite-file', sub { sprite_png( $_[0], 'PNG_DATA ' . $region =~ s/FILE=\S+/FILE=game_data\/png\/No.png/r . ' FGCOLOR=FFFFFF' ) },
+        qr{^PNG_DATA: .*, line 6: could not load PNG file \S*game_data/png/No\.png$}m, [ $SPR, 6 ] ],
+    [ 'png-mask-file', sub { png( $_[0] ); add_lines( $_[0], $SPR, 'ROWS', 'PNG_MASK ' . $region =~ s/FILE=\S+/FILE=game_data\/png\/No.png/r . ' MASKCOLOR=ff0000' ) },
+        qr{^PNG_MASK: .*, line 3: could not load PNG file \S*game_data/png/No\.png$}m, [ $SPR, 3 ] ],
+    [ 'png-btile-region', sub { btile_png( $_[0], 'PNG_DATA ' . $region =~ s/XPOS=0/XPOS=16/r ) },
+        qr{^PNG_DATA: .*, line 5: PNG file game_data/png/a\.png is 16x8, the region 8x8 at 16,0 does not fit$}m, [ $BT, 5 ] ],
+    [ 'png-btile-region-rotated', sub { btile_png( $_[0], 'PNG_DATA ' . $region =~ s/XPOS=0/XPOS=8/r . ' PNG_ROTATE=1' ) },
+        qr{^PNG_DATA: .*, line 5: PNG file game_data/png/a\.png is 8x16 when rotated, the region 8x8 at 8,0 does not fit$}m, [ $BT, 5 ] ],
+
+    # names in the rules that the game does not have
+    [ 'name-game-flag', sub { main_rule( $_[0], 'CHECK GAME_FLAG_IS_SET F_NOPE', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 4: CHECK GAME_FLAG_IS_SET: unknown game flag 'F_NOPE': use F_GAME_OVER, .* or a number$/m, [ $RULE, 4 ] ],
+    [ 'name-loop-flag', sub { main_rule( $_[0], 'CHECK LOOP_FLAG_IS_RESET F_GAME_OVER', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 4: CHECK LOOP_FLAG_IS_RESET: unknown loop flag 'F_GAME_OVER': use F_LOOP_REDRAW_HERO, /m, [ $RULE, 4 ] ],
+    [ 'name-event', sub { events( $_[0], 'CHECK GAME_EVENT_HAPPENED (E_HERO_DIED|E_NOPE)', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 3: CHECK GAME_EVENT_HAPPENED: unknown event 'E_NOPE': use E_HERO_WAS_HIT, /m, [ $RULE, 3 ] ],
+    [ 'name-item', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Heart BTILE=Block ROW=2 COL=2' ); main_rule( $_[0], 'CHECK ITEM_IS_OWNED Heart', 'DO END_OF_GAME' ) },
+        qr/^RULE: .*, line 4: CHECK ITEM_IS_OWNED: unknown item 'Heart': use INVENTORY_ITEM_HEART, INVENTORY_ALL_ITEMS_MASK or a number$/m, [ $RULE, 4 ] ],
+    [ 'name-item-num', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=Heart BTILE=Block ROW=2 COL=2' ); main_rule( $_[0], 'DO ADD_TO_INVENTORY INVENTORY_ITEM_HEART_NUM' ) },
+        qr/^RULE: .*, line 4: DO ADD_TO_INVENTORY: unknown item 'INVENTORY_ITEM_HEART_NUM'/m, [ $RULE, 4 ] ],
+    [ 'name-item-none', sub { main_rule( $_[0], 'DO REMOVE_FROM_INVENTORY INVENTORY_ITEM_NOPE' ) },
+        qr/^RULE: .*, line 4: DO REMOVE_FROM_INVENTORY: unknown item 'INVENTORY_ITEM_NOPE': the game has no items$/m, [ $RULE, 4 ] ],
+    [ 'name-item-crumb', sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill BTILE=Block REQUIRED_ITEMS=INVENTORY_ITEM_NOPE' ) },
+        qr/^CRUMB_TYPE: .*, line 7: REQUIRED_ITEMS: unknown item 'INVENTORY_ITEM_NOPE'/m, [ $GC, 7 ] ],
+    # (an event misspelt in the SOUND line is found here too)
+    [ 'name-sound', sub { gc( $_[0], 'SOUND ENEMY_KILED=BEEPFX_HIT_1' ); events( $_[0], 'DO PLAY_SOUND SOUND_ENEMY_KILLED' ) },
+        qr/^RULE: .*, line 3: DO PLAY_SOUND: unknown sound 'SOUND_ENEMY_KILLED': use SOUND_ENEMY_KILED or a number$/m, [ $RULE, 3 ] ],
+    [ 'name-sound-none', sub { events( $_[0], 'DO PLAY_SOUND SOUND_NOPE' ) },
+        qr/^RULE: .*, line 3: DO PLAY_SOUND: unknown sound 'SOUND_NOPE': the game has no sounds$/m, [ $RULE, 3 ] ],
+    [ 'name-sound-event', sub { gc( $_[0], 'SOUND ENEMY-KILLED=BEEPFX_HIT_1' ) },
+        qr/^SOUND: .*, line 7: ENEMY-KILLED must be a name of letters, digits and '_'$/m, [ $GC, 7 ] ],
+    [ 'name-song', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', song( $_[0] ) ); main_rule( $_[0], 'DO TRACKER_SELECT_SONG nope' ) },
+        qr/^RULE: .*, line 4: DO TRACKER_SELECT_SONG: unknown song 'nope': use s or a number$/m, [ $RULE, 4 ] ],
+    [ 'name-song-in-game', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 IN_GAME_SONG=nope', song( $_[0] ) ) },
+        qr/^TRACKER: .*, line 7: IN_GAME_SONG: unknown song 'nope'$/m, [ $GC, 7 ] ],
+    [ 'name-song-label', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', song( $_[0] ) =~ s/NAME=s/NAME=tune/r ) },
+        qr{^TRACKER_SONG: .*, line 8: file game_data/music/s\.asm has no label '_tracker_song_tune'}m, [ $GC, 8 ] ],
+    ( map { my ( $directive, $args ) = @$_; [ 'name-chars-' . lc( $directive ), sub { gc( $_[0], "$directive NAME=my-name $args" ) },
+            qr/^$directive: .*, line 7: NAME must be a name of letters, digits and '_'.*, not 'my-name'$/m, [ $GC, 7 ] ] }
+        [ 'GAME_FUNCTION', 'TYPE=MENU' ], [ 'TRACKER_SONG', 'FILE=a.asm' ], [ 'CRUMB_TYPE', 'BTILE=Block' ] ),
+    [ 'name-chars-function', sub { main_rule( $_[0], 'DO CALL_CUSTOM_FUNCTION NAME=1st' ) },
+        qr/^RULE: .*, line 4: DO CALL_CUSTOM_FUNCTION: NAME must be a name of letters, digits and '_', and can't start with a digit, not '1st'$/m, [ $RULE, 4 ] ],
+
+    # colours, and lists of words
+    [ 'colour-attr', sub { edit_file( $_[0], $BT, qr/INK_YELLOW/, 'INK_YELOW' ) },
+        qr/^ATTR: .*, line 13: the value must be a number, or names joined by '\|': .* The colours are BLACK, .*; it is 'INK_YELOW \| PAPER_BLACK'$/m, [ $BT, 13 ] ],
+    [ 'colour-attr-fg', sub { edit_file( $_[0], $BT, qr/INK_YELLOW/, 'FG_YELLOW' ) }, qr/^ATTR: .*, line 13: the value must be a number, or names/m, [ $BT, 13 ] ],
+    [ 'colour-enemy', sub { screen( $_[0], enemy_with( 'COLOR', 'RED' ) ) }, qr/^ENEMY: .*, line 6: COLOR must be one of $inks, not 'RED'$/m, [ $SCR, 6 ] ],
+    [ 'colour-default-bg', sub { edit_file( $_[0], $GC, qr/PAPER_BLACK/, 'PAPR_BLACK' ) },
+        qr/^DEFAULT_BG_ATTR: .*, line 5: the value must be a number, or names joined by '\|': .*BG_BRIGHT_<colour>\. The colours are/m, [ $GC, 5 ] ],
+    [ 'colour-default-bg-no-bar', sub { edit_file( $_[0], $GC, qr/ \| PAPER_BLACK/, ' PAPER_BLACK' ) }, qr/^DEFAULT_BG_ATTR: .*, line 5: the value must be/m, [ $GC, 5 ] ],
+    [ 'colour-gamearea', sub { gc( $_[0], 'COLOR MODE=MONO GAMEAREA_ATTR=INK_NOPE' ) }, qr/^COLOR: .*, line 7: GAMEAREA_ATTR must be a number, or names/m, [ $GC, 7 ] ],
+    [ 'word-movement', sub { screen( $_[0], enemy_with( 'MOVEMENT', 'FOO' ) ) }, qr/^ENEMY: .*, line 6: MOVEMENT must be LINEAR, not 'FOO'$/m, [ $SCR, 6 ] ],
+    [ 'word-define-type', sub { screen( $_[0], 'DEFINE NAME=W DIGRAPH=WW BTILE=Block TYPE=FOO' ) },
+        qr/^DEFINE: .*, line 6: TYPE must be one of DECORATION, OBSTACLE, HARMFUL, not 'FOO'$/m, [ $SCR, 6 ] ],
+
+    # 1 row of 3 columns: lines of 48
+    [ 'length-btile-pixels', sub { edit_file( $_[0], $BT, qr/COLS\t1/, "COLS\t3" ); add_lines( $_[0], $BT, 'END_BTILE', ( 'ATTR INK_RED' ) x 2 ) },
+        qr/^BTILE: .*, line 1: Btile 'Block': PIXELS lines should be of length 48 \(COLS x 16\), not 16$/m, [ $BT, 1 ] ],
+    [ 'length-sprite-pixels', sub { edit_file( $_[0], $SPR, qr/COLS\t1/, "COLS\t3" ) },
+        qr/^SPRITE: .*, line 1: Sprite 'Hero': PIXELS lines should be of length 48 \(COLS x 16\), not 16$/m, [ $SPR, 1 ] ],
+    [ 'length-sprite-mask', sub { edit_file( $_[0], $SPR, qr/MASK\t######\.\.\.\.######/, "MASK\t####" ) },
+        qr/^SPRITE: .*, line 1: Sprite 'Hero': MASK lines should be of length 16 \(COLS x 16\), not 4$/m, [ $SPR, 1 ] ],
+    [ 'count-sprite-pixels', sub { edit_file( $_[0], $SPR, qr/^\tPIXELS\t.*\n/m, '' ) },
+        qr/^SPRITE: .*, line 1: Sprite 'Hero' should have 8 PIXELS elements$/m, [ $SPR, 1 ] ],
+
+    # a patch can't change the name
+    ( map { my ( $what, $name ) = @$_; [ 'patch-name-' . lc( $what ), sub { patch( $_[0], "$what NAME=$name", $what, 'NAME Other' ) },
+            qr/^PATCH_$what: .*, line 2: a patch can't change the NAME of \L$what\E '$name' to 'Other'$/m, [ 'patches/map/P.gdata', 2 ] ] }
+        [ 'BTILE', 'Block' ], [ 'SPRITE', 'Hero' ], [ 'HERO', 'Hero' ], [ 'SCREEN', 'Main' ] ),
 );
+
+# what is missing in the whole game has no line
+my %NO_LINE = map { $_ => 1 } qw( missing-zx-target missing-inventory-area missing-title-area custom-function-check-and-do
+    no-game-area no-screen-initial no-default-bg-attr no-hero );
 
 for my $case ( @cases ) {
     my ( $id, $edit, $msg, $where, $todo ) = @$case;
@@ -339,6 +535,39 @@ for my $case ( @cases ) {
         like( $res->{err}, $msg, "T-datagen-04-$id: message names the offending object" );
         like( $res->{err}, qr{\Q$where->[0]\E, line $where->[1]\b}, "T-datagen-04-$id: message names file and line" )
             if $where;
+        like( $res->{err}, qr/^\w+: \S+, line \d+: /m, "T-datagen-04-$id: message names a file and a line" )
+            if not $where and not $NO_LINE{ $id };
+        unlike( $res->{err}, qr/\.p[lm] line \d+/, "T-datagen-04-$id: no message of Perl" );
+    }
+}
+
+# on cpc6128 a SCREEN without DATASET is an error, as on zx128 (#536); and
+# BEEPFX_* are of the ZX
+for my $case ( [ 'cpc6128-no-dataset', 'cpc6128', sub { edit_file( $_[0], $SCR, qr/^\tDATASET.*\n/m, '' ) },
+                 qr/^SCREEN: .*Main\.gdata, line 1: screen 'Main' has no numeric DATASET \('home'\): on zx128 and cpc6128 every SCREEN needs DATASET <n>/m ],
+               [ 'cpc464-no-dataset', 'cpc464', sub { edit_file( $_[0], $SCR, qr/^\tDATASET.*\n/m, '' ) } ],
+               [ 'cpc-position-col', 'cpc464', sub { screen( $_[0], sprintf( $wall, 24, 40 ) ) }, qr/^OBSTACLE: .*, line 6: 'Wall': COL=40 is out of the screen, COL must be 0\.\.39$/m ],
+               [ 'cpc-position', 'cpc464', sub { screen( $_[0], sprintf( $wall, 24, 39 ), enemy_with( 'XMAX', 319 ) ) } ],
+               [ 'cpc-beepfx', 'cpc464', sub { events( $_[0], 'DO PLAY_SOUND BEEPFX_SHOT_1' ) }, qr/^RULE: .*, line 3: DO PLAY_SOUND: unknown sound 'BEEPFX_SHOT_1'/m ] ) {
+    my ( $id, $platform, $edit, $msg ) = @$case;
+    my $tmp = make_game();
+    edit_file( $tmp, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\t$platform" );
+    $edit->( $tmp );
+    my $res = run_datagen( $tmp, platform => $platform );
+    if ( defined( $msg ) ) {
+        isnt( $res->{status}, 0, "T-datagen-04-$id: datagen fails" );
+        like( $res->{err}, $msg, "T-datagen-04-$id: the message" );
+    } else {
+        is( $res->{status}, 0, "accepted: $id" ) or diag( $res->{err} );
+    }
+}
+
+# the names of the engine's flags and events are those of its header (#536)
+{
+    my $h = slurp( "$FindBin::Bin/../../engine/include/rage1/game_state.h" );
+    for my $c ( [ 'game flag', 'F_GAME_' ], [ 'loop flag', 'F_LOOP_' ], [ 'event', 'E_' ] ) {
+        my ( $kind, $prefix ) = @$c;
+        is_deeply( $RAGE::Datagen::FlowRules::ENGINE_NAMES{ $kind }, [ $h =~ /^#define\s+($prefix\w+)/mg ], "the names of a $kind" );
     }
 }
 
@@ -385,6 +614,28 @@ my @accepted = (
     [ 'BINARY_DATA CODESET=home (128K)', sub { zx128( $_[0] ); write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=home' ) } ],
     [ 'BINARY_DATA CODESET=0 (48K)', sub { write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=0' ) } ],
     [ 'packed TRACKER_SONG (128K, #517)', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=0x7000' ) } ],
+    # #536
+    [ 'the edges of the screen', sub { screen( $_[0], sprintf( $wall, 23, 31 ), sprintf( $wall, 0, 0 ), 'HOTZONE NAME=H X=248 Y=184 PIX_WIDTH=8 PIX_HEIGHT=8',
+        'BACKGROUND BTILE=Block ROW=1 COL=1 WIDTH=30 HEIGHT=21', "ENEMY NAME=E SPRITE=Hero $enemy" =~ s/XMAX=100 YMAX=8/XMAX=255 YMAX=191/r ) } ],
+    [ 'an area of one cell', sub { gc( $_[0], 'LIVES_AREA TOP=0 LEFT=9 BOTTOM=0 RIGHT=9' ) } ],
+    [ '16 crumb types', sub { gc( $_[0], map { "CRUMB_TYPE NAME=T$_ BTILE=Block" } 1 .. 16 ) } ],
+    [ '255 hotzones', sub { screen( $_[0], ( 'HOTZONE NAME=H ROW=1 COL=1 WIDTH=1 HEIGHT=1' ) x 255 ) } ],
+    [ '255 screens', sub { my $s = slurp( "$_[0]/build/game_data/$SCR" ); write_file( $_[0], 'map/More.gdata', join( '', map { $s =~ s/Main/S$_/r } 1 .. 254 ) ) } ],
+    [ 'two btiles with a name that no rule uses', sub { screen( $_[0], sprintf( $wall, 2, 2 ), sprintf( $wall, 3, 3 ) ); main_rule( $_[0], 'DO END_OF_GAME' ) } ],
+    [ 'BTILE DATASET (128K)', sub { zx128( $_[0] ); add_lines( $_[0], $BT, 'ROWS', 'DATASET home' ) } ],
+    [ 'the frames of a sequence, STEADY_FRAMES and BULLET', sub { add_lines( $_[0], $SPR, 'END_SPRITE', 'SEQUENCE NAME=S FRAMES=0,0' ); hero( $_[0], 'STEADY_FRAMES UP=0', "$bullet SPRITE=Hero SPRITE_FRAME_UP=0" ) } ],
+    [ 'the region of a rotated image', sub { btile_png( $_[0], 'PNG_DATA ' . $region =~ s/YPOS=0/YPOS=8/r . ' PNG_ROTATE=1' ) } ],
+    [ 'the colours of an image', sub { sprite_png( $_[0], "PNG_DATA $region FGCOLOR=ffFFff" ) } ],
+    [ 'names, numbers and expressions in the rules', sub {
+        gc( $_[0], 'SOUND hero_hit=BEEPFX_HIT_1 ENEMY_KILLED=3' );
+        inventory( $_[0] );
+        screen( $_[0], 'ITEM NAME=Key BTILE=Block ROW=2 COL=2' );
+        hero( $_[0], "$bullet SPRITE=Hero WEAPON_ITEM=Key INITIALLY_ENABLED=0" );
+        events( $_[0], 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED | 0x40', 'CHECK GAME_FLAG_IS_SET (F_GAME_OVER|F_GAME_END)', 'CHECK LOOP_FLAG_IS_SET 0x02', 'CHECK ITEM_IS_OWNED WEAPON_ITEM',
+            'CHECK ITEM_IS_NOT_OWNED INVENTORY_ITEM_KEY|0x0002U', 'DO PLAY_SOUND SOUND_HERO_HIT', 'DO PLAY_SOUND BEEPFX_SHOT_1', 'DO PLAY_SOUND 3', 'DO ADD_TO_INVENTORY INVENTORY_ALL_ITEMS_MASK' ) } ],
+    [ 'the colours of ATTR and DEFAULT_BG_ATTR', sub { edit_file( $_[0], $BT, qr/ATTR\t.*/, "ATTR\t( INK_RED|PAPER_BLUE | BRIGHT|FLASH )" );
+        add_lines( $_[0], $BT, 'END_BTILE' ); edit_file( $_[0], $GC, qr/INK_WHITE \| PAPER_BLACK/, 'FG_BRIGHT_WHITE | BG_BLACK' ); gc( $_[0], 'COLOR MODE=mono GAMEAREA_ATTR=0x47' ) } ],
+    [ 'MOVEMENT and TYPE in small letters', sub { screen( $_[0], enemy_with( 'MOVEMENT', 'linear' ), 'DEFINE NAME=W DIGRAPH=WW BTILE=Block TYPE=obstacle' ) } ],
     [ 'TRACKER FX_CHANNEL=2 FX_VOLUME=16', sub { zx128( $_[0] ); write_file( $_[0], 'music/fx.asm', "; sound effects stub\n" );
         gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2 FX_VOLUME=16', song( $_[0] ), 'TRACKER_FXTABLE FILE=game_data/music/fx.asm' ) } ],
 );
@@ -439,7 +690,7 @@ for my $platform ( qw( cpc464 cpc6128 ) ) {
         is( $res->{status}, 0, "accepted: SUB COMPRESS=1 ($platform)" ) or diag( $res->{err} );
     } else {
         isnt( $res->{status}, 0, "rejected: SUB COMPRESS=1 ($platform)" );
-        like( $res->{err}, qr/SINGLE_USE_BLOB: s1: COMPRESS=1 can only be used in 128K mode games/, "rejected: SUB COMPRESS=1 ($platform): message" );
+        like( $res->{err}, qr/SINGLE_USE_BLOB: .*, line \d+: s1: COMPRESS=1 can only be used in 128K mode games/, "rejected: SUB COMPRESS=1 ($platform): message" );
     }
 }
 
