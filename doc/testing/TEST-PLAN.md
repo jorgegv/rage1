@@ -1495,6 +1495,7 @@ tests found are D-43 … D-46.
 | T-png2cpcscr-01 | P2 | `tools/png2cpcscr.pl` (`lib/RAGE/CpcLoadingScreen.pm`, what datagen does for a CPC `LOADING_SCREEN PNG=...`, #381) writes a CPC mode 1 screen of 16384 bytes and the inks of its pens (`tests/tools/T-png2cpcscr-01.t`): `-render` an image of 4 CPC colours of unequal counts, pixels at the corners of the character rows and bytes, rendered back through the inks file from the screen address arithmetic (`(y % 8) * 0x800 + int(y / 8) * 80 + int(x / 4)`, pen bit 0 at bit `7 - x % 4`, bit 1 at `3 - x % 4`) equals the image, the 48-byte gaps are 0, pens by use; `-ties` equal counts in firmware colour order; `-fewer` unused pens get pen 0's colour; `-nearest` an off-level colour reads as the nearest CPC colour; `-colours` 5 colours fail, named; `-size` a 256x192 image fails. With a mode argument (`LOADING_SCREEN CPC_MODE=...`, #442), the inks file starting with `defc LS_MODE = <mode>`: `-render` also in mode 1 given, the same screen and inks; `-mode0` a 160x200 image of 16 colours renders back pixel for pixel through 16 inks (`int(x / 2)`, pen bits 0-3 at bits 7, 3, 5, 1 less `x % 2`), 17 colours or 320x200 fail; `-mode2` a 640x200 image of 2 colours through 2 inks (`int(x / 8)`, bit `7 - x % 8`), 3 colours or 320x200 fail; `-badmode` mode 3 fails |
 | T-tapdump-01 | P3 | parses a checked-in fixture TAP correctly (B-11 depends on it) |
 | T-dsk-01 | P1 | `tools/dsk-interleave.pl` (`tests/tools/T-dsk-01.t`): in a disc image written by the test, the sectors of every track are 1 6 2 7 3 8 4 9 5, two places later than in the track before it, each with its own header and data, the disc header as it was, and a second run changes nothing; in a disc made by `z88dk-appmake` as the build does (SKIP without it) the files, read by sector number through the directory, are the same bytes as before, one of them with two directory entries, and the directory has their entries and nothing else, though `z88dk-appmake` adds an empty one after a file of 16 blocks; another file, and an image cut at the end, are refused and left as they were; both CPC Makefiles run it after each command that makes a disc, and remove the disc if it fails |
+| T-cpcsync-01 | P2 | `tests/lib/cpcsync.pl`, tier C's `SYNC` (§7a), on snapshots taken inside the CPC interrupt routine (#526; `tests/tools/T-cpcsync-01.t`). The test runs an interrupt with a small Z80 interpreter, on the code of a `cpc6128` build (the ISR, `rage1_50hz_tick()`, `do_timer_tick()`; the periodic tasks only return), and gives `cpcsync.pl` a snapshot before each instruction; run on, each must return to the interrupted program with its registers, the interrupts on, and the clock, the divide-by-six counter and `isr_busy` at zero. `-count` an interrupt that only counts, `-tick` a 50 Hz one, `-tick-hour` one that moves the clock to the next hour, `-count-in-body` and `-tick-in-body` one at each instruction of the 50 Hz body of another. Refused: `-not-run` a clock at zero, `-other-isr` a routine with other code |
 
 ### 5.5 Coverage checker
 
@@ -1961,7 +1962,8 @@ the enemy's last move, shifted to its column. An engine that looks only at
 | U-bullet-04 | P2 | scn | per-direction bullet sprites; firing while moving diagonally shoots horizontally, as a left or right shot (intended, documented in DATAGEN.md `BULLET`; case `U-bullet-04-diag`, #173, Q6h) |
 | U-bullet-05 | P1 | scn | `weapon_item`: cannot shoot until `WEAPON_ITEM` is grabbed, can afterwards |
 | U-bullet-06 | P2 | scn | bullet hits enemy: enemy removed, `enemies_killed` +1, `enemies_alive` −1, `E_ENEMY_WAS_HIT`; `F_GAME_ALL_ENEMIES_KILLED` after the last one |
-| U-bullet-07 | P2 | scn | `color` (`COLOR INK_WHITE` for the hero, `COLOR=INK_RED` for the bullets, #510): the cells under the hero and under a bullet take that ink and keep the paper of the background |
+| U-bullet-07 | P2 | scn | `color` (`COLOR INK_WHITE` for the hero, `COLOR=INK_BLACK` for the bullets, #510, #511): the cells under the hero and under a bullet take that ink and keep the paper of the background |
+| U-bullet-08 | P2 | rt | `color` (the variant with room for it): `bullet_redraw_all()` with a bullet that has both `F_BULLET_MOVE_OFFSCREEN` and `F_BULLET_NEEDS_REDRAW` removes it and does not draw it again (#528) |
 
 As built (task 27): every case is a scenario driven by the guest
 (`tests/units/bullet/game_src/bullet_tests.c`), as in `hero`: the
@@ -2081,10 +2083,15 @@ nothing; after walking onto it, a press shoots. U-bullet-07 (`color`,
 the right. From the fourth iteration in a row that it stands there, the
 attributes of its 4 cells must be INK_WHITE (checks 1 to 4). In every
 iteration in which the bullet has not moved, that of its top left cell must
-be INK_RED (check 5); not at its first position, where it is not drawn yet
+be INK_BLACK (check 5; INK_RED until #511, when JSP took INK_BLACK, 0, as
+no colour); not at its first position, where it is not drawn yet
 (it is from its first move on). The paper is the background's PAPER_BLACK;
 checks 6 and 7 count the looks. Without the engine's `gfx_sprite_set_color()`
-call of the hero, or of the bullets, it fails. Deviations: the extra
+call of the hero, or of the bullets, it fails. U-bullet-08 (`color`, #528),
+after the last step, when no bullet flies: the guest makes a bullet active,
+has it drawn (check 1), then sets both flags; after `bullet_redraw_all()` its
+sprite is off the screen (check 2), the bullet not active (check 3) and
+`active_bullets` 0 (check 4). Deviations: the extra
 cases `-frame` and `-blank`; `RELOAD_DELAY` 12 (not a value from
 `games/`) so that 3 bullets are in flight at once with this `DELAY`; the
 plan matrix is kept (`always` @48:sp1 48:jsp 128:sp1, `right31` and
@@ -3237,7 +3244,7 @@ The 50 Hz timer and the CPC interrupt handler (`engine/src/interrupts.c`,
 `engine/src/cpc/rage1_cpc_isr_body.inc`), and the collision and coordinate
 helpers at the CPC's 16-bit pixel coordinates (decision D3; on the ZX they
 are 8-bit), and the flow action `CPC_SET_INK` (#438). All in `USER_INIT`
-but UC-core-05, in the first game-loop iteration; the run ends in the second game-loop
+but UC-core-05 and UC-core-06, in the first game-loop iteration; the run ends in the second game-loop
 iteration, after the first one has waited for its next frame (HALTs until
 the interrupt handler advances it).
 
@@ -3246,9 +3253,10 @@ the interrupt handler advances it).
 | UC-core-00 | P1 | the run, as UC-gfx-00 |
 | UC-core-01 | P1 | `do_timer_tick()`: +1 frame and tick per call; frame 50, second 60 and minute 60 roll over; the 32-bit tick count carries across its bytes |
 | UC-core-02 | P1 | the IM 1 handler under real interrupts (one per HALT): 60 interrupts are 10 frame ticks; one at a time the divide-by-six counter advances mod 6 and the tick comes when it wraps; with `isr_busy` set the frame ticks are dropped and the counter still turns; then ticks come again |
-| UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision; `collision_check_hero()` (#523) gives the same with the hero in the place of the first box, and no collision with boxes 1 and 2 px wide or high at x 0 or y 0 far from the hero (`xmax` or `ymax` 0 and 1, where a subtraction of the tolerance would wrap) |
+| UC-core-03 | P1 | `collision_check()` truth table (as U-collision-01: at least 5 px of overlap on both axes, both argument orders) at x 100, 248 (across 255/256) and 303 (the screen's right edge); an 8x8 box 5 and 4 px into a 16x16 one across x 256, and at x 0 (where an 8-bit x would wrap to) no collision; `collision_check_hero()` (#523) gives the same with the hero in the place of the first box, and both give no collision with boxes 1 and 2 px wide or high at x 0 or y 0 far from the other box (#519; `xmax` or `ymax` 0 and 1, where a subtraction of the tolerance would wrap) |
 | UC-core-04 | P1 | `pixel_to_cell_coord()` over x 0..319, `cell_to_pixel_coord()` over cells 0..39 and their round trip; `hotzone_is_inside()` on a hotzone across x 255/256 and one at the right edge (319), not at the 8-bit wrapped x |
 | UC-core-05 | P2 | the flow action `CPC_SET_INK` (#433) through a `GAME_LOOP` rule of Screen01 (`game_data/flow/Ink.gdata`: `PEN=1 FW=1`, `PEN=BORDER FW=BRIGHT_GREEN`, then `SET_USER_FLAG 0x01`; pen 3 until #441, which made a pen the `CPC_MODE` does not have, here `1_MONO`'s 0 and 1, a datagen error), checked in the first game-loop iteration, after the rules: the action table's `CPC_SET_INK` entry is `do_rule_action_cpc_set_ink()`, the rule's actions hold gate array pen 1 with ink 0x04 (firmware colour 1) and pen 16 (the border) with ink 0x12 (firmware colour 18, `BRIGHT_GREEN` in the default `CPC_COLOR_MAP`), and user flag 0x01 is set (the rule ran to its end). The inks on the gate array are not checked: z88dk-ticks keeps no OUT; tier C does (`C-palette_cpc-*`). Added for T-cov-01 (#438) |
+| UC-core-06 | P1 | an active enemy of the initial screen (`game_data/map/Screen01.gdata`), whose `x`, `y`, `xmax` and `ymax` are still 0 in the first game-loop iteration, does not hit the hero, far from it: 3 lives after `check_collisions()` and after one more `collision_check_hero_with_sprites()` (#519; fails with the engine of `RELEASE_0_7_0`) |
 
 ### 6a.4 `tracker`
 
@@ -3647,9 +3655,14 @@ For each:
    (`tests/lib/cap32.sh --sna`, whose first 50 frames are Caprice32's
    boot wait). `F` is after the load, before the game starts: the run
    fails if a ROM is still on or the clock has not run (the game has not
-   set up its interrupts), or if the snapshot is inside the ISR
-   (`_rage1_cpc_isr`, by its PC) or its 50 Hz body. `PSG_FRAMES` runs
-   from the same snapshot.
+   set up its interrupts). `PSG_FRAMES` runs from the same snapshot. A
+   snapshot can be inside the ISR, and then so are nearly all those of
+   that build, whatever `F` is: they are taken at nearly the same point of
+   the 50 Hz cycle, which the length of the load sets (#526).
+   `cpcsync.pl` then leaves the snapshot so that the clock is zero when the
+   ISR ends: it ends the ISR in the snapshot if only its count to six or
+   its exit was running, and sets the clock one tick back if its 50 Hz
+   body has not counted the tick yet.
 8. with `NOSPRITES=1` (#482), the screen state of `<ID>.scr` (and of
    `<ID>.text`) is taken without the sprites (`tests/lib/cpcscr.pl -b`):
    each cell of JSP's grid shows the tile its background tile table (BTT)
@@ -5083,6 +5096,7 @@ sections named in each heading.
 - [ ] T-png2cpcscr-01 CPC mode 1 loading screen layout and inks (#381)
 - [ ] T-tapdump-01 Fixture TAP parsing
 - [ ] T-dsk-01 Order of the sectors of a CPC disc, and no empty entries in its directory
+- [ ] T-cpcsync-01 Tier C's `SYNC` on a snapshot inside the interrupt routine (#526)
 
 #### Coverage and harness self-tests
 
@@ -5148,7 +5162,8 @@ sections named in each heading.
 - [ ] U-bullet-04 Per-direction sprites; diagonal fire shoots horizontally (`-diag`, intended, #173)
 - [ ] U-bullet-05 Weapon item required
 - [ ] U-bullet-06 Bullet kills enemy; counters, events, flag
-- [ ] U-bullet-07 `COLOR` of the hero and of the bullets on the screen (#510)
+- [ ] U-bullet-07 `COLOR` of the hero and of the bullets on the screen (#510); `INK_BLACK` (#511)
+- [ ] U-bullet-08 A bullet removed with its redraw flag set is not drawn again (#528)
 
 #### map
 
@@ -5274,6 +5289,7 @@ sections named in each heading.
 - [ ] UC-core-03 Collision truth table at 16-bit x
 - [ ] UC-core-04 Coordinate helpers and hotzones at 16-bit x
 - [ ] UC-core-05 Flow action `CPC_SET_INK` through a rule (#438)
+- [ ] UC-core-06 An enemy without a position yet does not hit the hero (#519)
 - [ ] UC-tracker-01 Music tick under interrupts: the song is not overwritten (#421)
 - [ ] UC-tracker-02 Music tick keeps the caller's interrupt state (#421)
 
