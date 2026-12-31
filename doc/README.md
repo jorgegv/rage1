@@ -28,7 +28,7 @@ The game data and the tools:
 * [USAGE-OVERVIEW.md](design/USAGE-OVERVIEW.md): how a game is built, also for the Amstrad
   CPC
 * [MAPGEN.md](design/MAPGEN.md) and [MAPGEN-DESIGN.md](design/MAPGEN-DESIGN.md): the tool
-  that makes the screens from a PNG map, its use and its design
+  that makes the screens from a PNG map: its reasons and its design
 * [BTILEGEN.md](design/BTILEGEN.md): the tool that makes the BTiles from a PNG image
 * [MAP-SCREEN-DATA-DESIGN.md](design/MAP-SCREEN-DATA-DESIGN.md): how `SCREEN_DATA` maps are
   compiled
