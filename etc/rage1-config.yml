@@ -18,8 +18,7 @@
 ##     And the list only adds banks to those of codeset_valid_banks and
 ##     engine_code_memory_bank, which may get datasets too, after the codeset
 ##     or the banked code, whether they are in the list or not.
-##     On cpc-banked the bank of engine_code_memory_bank gets no datasets,
-##     even if it is in the list.
+##     On cpc-banked the bank of engine_code_memory_bank is filled last.
 ##   codeset_valid_banks
 ##     Memory banks for CODESETs: codeset N is stored at the start of the
 ##     Nth bank of the list, so the list also limits the number of

@@ -24,8 +24,8 @@ require RAGE::Config;
 # dataset_valid_banks only adds banks to those of the other two settings,
 # where datasets may go too, and its order does not count: the banks are
 # ordered by their numbers (@sorted_banks).
-# On cpc-banked the bank of engine_code_memory_bank gets no datasets, even if
-# it is in the list (do_dataset_layout).
+# On cpc-banked the bank of engine_code_memory_bank is filled last
+# (@dataset_banks).
 # codeset_valid_banks is the only definition of the codeset banks: codeset N
 # goes at the start of bank $codeset_valid_banks[ N ] (also read by
 # datagen.pl).
@@ -135,6 +135,8 @@ close BINDIR;
 # (union of [1,3,7,6,4] + [6] + {4}); for cpc-banked it yields { 4, 5, 6, 7 }.
 my $banked_code_bin = 'engine/banked_code/banked_code.bin';
 my $banked_code_size = ( stat( $banked_code_bin ) )[7];
+( $banked_code_size <= $max_bank_size ) or
+    die sprintf( "** Error: banked_code.bin size is greater than %d bytes: %d bytes too many\n", $max_bank_size, $banked_code_size - $max_bank_size );
 
 my $bank_layout = {};
 my %seen_bank;
@@ -199,9 +201,15 @@ my @dataset_sizes = map { defined( $_ ) ? $_->{'size'} : 0 } @all_datasets;
 # possible and the quick checks below do not see it.
 
 my @sorted_banks = sort { $a <=> $b } keys %$bank_layout;
+
+# the order to fill the banks: on cpc-banked the engine-code bank is the last
+# one
+my @dataset_banks = ( $platform eq 'cpc-banked' ) ?
+    ( ( grep { $_ != $engine_code_memory_bank } @sorted_banks ), $engine_code_memory_bank ) :
+    @sorted_banks;
 my %bucket_to_bank;
-foreach my $i ( 0 .. scalar( @sorted_banks ) - 1 ) {
-    $bucket_to_bank{ $i } = $sorted_banks[ $i ];
+foreach my $i ( 0 .. scalar( @dataset_banks ) - 1 ) {
+    $bucket_to_bank{ $i } = $dataset_banks[ $i ];
 }
 
 # aux function: receives a listref to a permutation of the dataset indexes
@@ -211,19 +219,7 @@ sub do_dataset_layout {
     my @list = @{$list};
 
     # setup buckets with initial sizes
-    #
-    # cpc-banked: datasets must NOT share the reserved engine-code bank
-    # (engine_code_memory_bank).  On ZX 128 that bank is full of real banked code
-    # so datasets naturally avoid it, but on cpc-banked the smoke game has EMPTY
-    # banked code, leaving the bank empty — and the numeric bank sort below would
-    # then fill it with datasets first.  The engine pages this bank in to CALL
-    # banked code, so dataset bytes there are fatal.  Mark its dataset bucket FULL
-    # so datasets skip it (the reserved banked-code binary is laid out separately).
-    my @buckets = ( map {
-        { size => ( ( $platform eq 'cpc-banked' and $_ == $engine_code_memory_bank )
-                        ? $max_bank_size
-                        : $bank_layout->{ $_ }{'size'} ) }
-    } @sorted_banks );
+    my @buckets = ( map { { size => $bank_layout->{ $_ }{'size'} } } @dataset_banks );
 
     # now process all the datasets
     my $current_bucket = 0;
@@ -249,15 +245,11 @@ my @indexes = grep { defined( $all_datasets[ $_ ] ) } ( 0 .. scalar( @all_datase
 
 # no layout is possible if the datasets do not fit in the free bank space,
 # or one of them does not fit in any bank: skip the n! search then
-my ( $free, $max_free, $total, $max_ds, $ds_free, $ds_max_free ) = ( 0, 0, 0, 0, 0, 0 );
+my ( $free, $max_free, $total, $max_ds ) = ( 0, 0, 0, 0 );
 foreach my $bank ( @sorted_banks ) {
     my $room = $max_bank_size - $bank_layout->{ $bank }{'size'};
     $free += $room if ( $room > 0 );
     $max_free = $room if ( $room > $max_free );
-    # on cpc-banked no dataset goes in the engine-code bank (do_dataset_layout)
-    next if $platform eq 'cpc-banked' and $bank == $engine_code_memory_bank;
-    $ds_free += $room if ( $room > 0 );
-    $ds_max_free = $room if ( $room > $ds_max_free );
 }
 foreach my $ds ( @indexes ) {
     $total += $dataset_sizes[ $ds ];
@@ -291,9 +283,9 @@ scalar( @indexes ) or
     die "There is no dataset layout possible with the available memory banks: there are no datasets, as no screen has a DATASET\n";
 scalar( @dataset_indexes ) or
     die sprintf( "There is no dataset layout possible with the available memory banks: %s%s\n",
-        ( $max_ds > $ds_max_free ) ? sprintf( 'the largest dataset has %d bytes packed, %d more than the largest free space (%d)', $max_ds, $max_ds - $ds_max_free, $ds_max_free ) :
-        ( $total > $ds_free ) ? sprintf( 'the datasets have %d bytes packed, %d more than what is free (%d)', $total, $total - $ds_free, $ds_free ) :
-        sprintf( 'the datasets have %d bytes packed and there are %d free, but no order of them fits in the pieces: make the datasets smaller', $total, $ds_free ),
+        ( $max_ds > $max_free ) ? sprintf( 'the largest dataset has %d bytes packed, %d more than the largest free space (%d)', $max_ds, $max_ds - $max_free, $max_free ) :
+        ( $total > $free ) ? sprintf( 'the datasets have %d bytes packed, %d more than what is free (%d)', $total, $total - $free, $free ) :
+        sprintf( 'the datasets have %d bytes packed and there are %d free, but no order of them fits in the pieces: make the datasets smaller', $total, $free ),
         $other_store );
 
 printf "Selected dataset layout: [ %s ]\n", join( ', ', @dataset_indexes );

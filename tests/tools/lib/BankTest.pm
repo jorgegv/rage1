@@ -42,8 +42,13 @@ our @EXPORT_OK = qw( $ROOT run_tool slurp write_file make_bank_tree run_banktool
 our $ROOT = abs_path( dirname( __FILE__ ) . "/../../.." );
 
 use constant BANK_SIZE => 16384;
-my %dataset_banks = map { $_ => 1 } ( 1, 3, 7, 6, 4 );
-my %codeset_bank = ( 0 => 6 );
+# On cpc-banked (cpc6128) the banks are 4 to 7: codeset N goes to bank 5 + N,
+# and the datasets to 5, 6, 7 and then 4, after the banked code (#542).
+my %dataset_banks = (
+    'zx128' => { map { $_ => 1 } ( 1, 3, 7, 6, 4 ) },
+    'cpc-banked' => { map { $_ => 1 } ( 5, 6, 7, 4 ) },
+);
+my %codeset_banks = ( 'zx128' => { 0 => 6 }, 'cpc-banked' => { 0 => 5, 1 => 6, 2 => 7 } );
 
 # run_tool( cwd => $dir, cmd => [ ... ], env => { ... }, timeout => $secs ):
 # runs the command in $dir (list form, no shell); returns { status, out, err,
@@ -179,14 +184,17 @@ sub run_banktool {
     return $res;
 }
 
-# layout_problems( $tree, $res, datasets => [ N... ], codesets => [ N... ] ):
-# every violated layout property of a banktool run, as a list of messages
-# (empty: the layout is good).  datasets/codesets: the input numbers.
+# layout_problems( $tree, $res, datasets => [ N... ], codesets => [ N... ],
+# platform => <-p> ): every violated layout property of a banktool run, as a
+# list of messages (empty: the layout is good).  datasets/codesets: the input
+# numbers.
 sub layout_problems {
     my ( $tree, $res, %o ) = @_;
     my @p;
     my $data = $tree->{'data'};
     my $banks = $res->{'banks'};
+    my %dataset_banks = %{ $dataset_banks{ $o{'platform'} // 'zx128' } };
+    my %codeset_bank = %{ $codeset_banks{ $o{'platform'} // 'zx128' } };
     my %regions;	# bank => [ [ start, end, what ] ]
 
     return ( 'no dataset_info.asm' ) if not $res->{'info'};
