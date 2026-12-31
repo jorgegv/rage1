@@ -48,7 +48,7 @@ quedé con su elección:
 ```
 
 (Ver `SOUND` en la sección "GAME_CONFIG data" de
-[DATAGEN.md](../../DATAGEN.md) para la lista de eventos.)
+[DATAGEN.md](../../design/DATAGEN.md) para la lista de eventos.)
 
 Para cada línea `SOUND`, el build define un nombre `SOUND_<EVENT>` para el
 efecto, que usamos en el resto del juego: `SOUND_BULLET_SHOT` es
@@ -78,7 +78,7 @@ las puse en `game_data/flow/Events.gdata`, después de esa:
 
 ```
 // sounds for the game events: the engine does not play the SOUND events of
-// Game.gdata by itself, these rules do (see doc/GAME-EVENTS.md)
+// Game.gdata by itself, these rules do (see doc/design/GAME-EVENTS.md)
 BEGIN_RULE
 	SCREEN	__EVENTS__
 	CHECK	GAME_EVENT_HAPPENED E_BULLET_WAS_SHOT
@@ -120,7 +120,7 @@ El motor también tiene un evento `E_HERO_WAS_HIT`, pero solo para héroes
 que tienen barra de energía (`DAMAGE_MODE`); Marcos pierde una vida al
 primer toque, así que `E_HERO_DIED` es el que le corresponde.  La lista
 completa de eventos y los detalles están en
-[GAME-EVENTS.md](../../GAME-EVENTS.md).
+[GAME-EVENTS.md](../../design/GAME-EVENTS.md).
 
 ### En el menú y en las pantallas de final: código C
 

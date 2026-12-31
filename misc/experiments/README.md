@@ -13,7 +13,7 @@ which moved them here; the test suite is in `tests/` (see `tests/README.md`).
 | `arkos/` | Arkos Tracker 2 player proof of concept: Disark conversion, and the check that the player assembles to the same bytes with RASM, PASMO and z80asm |
 | `banked_data/`, `easy-banking/` | Small programs trying z88dk 128K banking for data and code |
 | `banked_engine_migration/` | Memory reports taken while moving engine code to banked memory |
-| `cbd_compress/` | Cell Bytes Deduplication (btile data dedupe) prototypes; see `doc/BTILE-DATA-DEDUPE.md`. Its `.dmp` cells are reused by T-btile-01 as `tests/tools/fixtures/btile/<game>.cells` |
+| `cbd_compress/` | Cell Bytes Deduplication (btile data dedupe) prototypes; see `doc/design/BTILE-DATA-DEDUPE.md`. Its `.dmp` cells are reused by T-btile-01 as `tests/tools/fixtures/btile/<game>.cells` |
 | `code_size_opt/` | Memory reports of code size optimisation steps |
 | `dataset_bank_optimizer/` | Dataset-to-bank packing prototype; its dataset sizes are reused by T-banktool-03 as `tests/tools/fixtures/banktool/dataset-sizes.txt` |
 | `dataset_optimizer/` | Build error logs from dataset optimisation work |

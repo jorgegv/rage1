@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-37: what a game needs for colour themes chosen while it runs
-# (doc/COLOUR-THEMES.md; doc/testing/TEST-PLAN.md §5.1)
+# (doc/design/COLOUR-THEMES.md; doc/testing/TEST-PLAN.md §5.1)
 #
 #   -mono       COLOR MODE=FULL RUNTIME_MONO=1 adds the feature
 #               GAMEAREA_COLOR_RUNTIME_MONO and changes nothing else, on every

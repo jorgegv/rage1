@@ -1042,8 +1042,8 @@ matrix so CI catches regressions on both platforms.
   `CHANGELOG.md` records the rename as "old name remains accepted
   indefinitely". *Test*: `make all-test-builds`. *Done*: CHANGELOG
   note added; no removal happens.
-- **T4-4** Update `doc/USAGE-OVERVIEW.md`, `doc/TOOLS.md`,
-  `doc/MEMORY-MAP.md`, and `CLAUDE.md` to reflect the multi-platform
+- **T4-4** Update `doc/design/USAGE-OVERVIEW.md`, `doc/design/TOOLS.md`,
+  `doc/design/MEMORY-MAP.md`, and `CLAUDE.md` to reflect the multi-platform
   reality. *Test*: docs review. *Done*: docs landed.
 - **Phase-exit criteria**:
   - `make all-test-builds` builds both ZX and CPC test games green.

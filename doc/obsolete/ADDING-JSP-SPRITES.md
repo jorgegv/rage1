@@ -1084,7 +1084,7 @@ vector table, the stack and the ISR jump move to `0x8000`–`0x8183`
 (`interrupts_128` in `etc/rage1-config.yml`, the same for both libraries), and
 the program follows them at `0x8184`.  Below `0x8000` is the lowmem buffer
 (`0x5B00`–`0x7FFF`); SP1's heap takes its top, JSP has no heap.  See
-[MEMORY-MAP.md](MEMORY-MAP.md).
+[MEMORY-MAP.md](../design/MEMORY-MAP.md).
 
 | Region            | SP1 layout               | JSP layout               |
 |-------------------|--------------------------|--------------------------|

@@ -36,8 +36,8 @@ banco 0.  Entrar en una pantalla del dataset que ya está descomprimido no
 cuesta nada.
 
 Los mapas de memoria completos, con todas las direcciones, están en
-[MEMORY-MAP.md](../../MEMORY-MAP.md); el diseño de los datasets está en
-[BANKING-DESIGN.md](../../BANKING-DESIGN.md).
+[MEMORY-MAP.md](../../design/MEMORY-MAP.md); el diseño de los datasets está en
+[BANKING-DESIGN.md](../../design/BANKING-DESIGN.md).
 
 ## Qué va en un dataset
 
@@ -53,7 +53,7 @@ Algunas cosas se necesitan en todas partes, así que siempre se quedan en el
 programa principal (el dataset *home*): el sprite del héroe y el de su
 disparo, los BTiles de los objetos de inventario y de las vidas, las reglas
 de los eventos del juego, y cualquier BTile con `DATASET home` en su
-definición (ver `BTILE` en [DATAGEN.md](../../DATAGEN.md)), p. ej. para una
+definición (ver `BTILE` en [DATAGEN.md](../../design/DATAGEN.md)), p. ej. para una
 pantalla de menú que dibuje BTiles.
 
 Un BTile o un sprite que usan pantallas de dos datasets se guarda en los
@@ -255,7 +255,7 @@ prácticas:
   `make mem`, con algo de margen para las pantallas que todavía no has
   dibujado.
 
-[DATASET-TIPS.md](../../DATASET-TIPS.md) tiene más consejos, y RAGE1
+[DATASET-TIPS.md](../../design/DATASET-TIPS.md) tiene más consejos, y RAGE1
 también tiene una herramienta, `tools/dsopt.pl`, que agrupa las pantallas
 según los BTiles que comparten.
 
@@ -269,4 +269,4 @@ En el Spectrum 48K y en el CPC 464 nada de esto se aplica: no hay bancos de
 memoria, todas las pantallas están en el programa principal, y las líneas
 `DATASET` (que solo están en el subárbol `zx128/` de nuestro juego) ni
 siquiera se leen.  El CPC 6128 sí tiene bancos de memoria, y RAGE1 también
-usa datasets allí (ver [CPC-MEMORY-MAP.md](../../CPC-MEMORY-MAP.md)).
+usa datasets allí (ver [CPC-MEMORY-MAP.md](../../design/CPC-MEMORY-MAP.md)).

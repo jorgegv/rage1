@@ -8,7 +8,7 @@
 #   keyword  every keyword T-cov-01 extracts from datagen's line regexes
 #            must have an entry with option "-"
 #   option   OPTION=value arguments of the keyword, maintained by hand from
-#            doc/DATAGEN.md, the games and the keys datagen.pl reads (datagen
+#            doc/design/DATAGEN.md, the games and the keys datagen.pl reads (datagen
 #            parses options generically, so they cannot be extracted).  Not
 #            listed: arguments of flow CHECK/DO (part (c) of T-cov-01), SOUND
 #            events other than the 7 documented ones (SOUND accepts any

@@ -15,7 +15,7 @@
 # (and, in sub128, U-loading-02).
 #
 # Expected values come from the data: the SINGLE_USE_BLOB lines of the
-# staged Game.gdata (defaults of doc/DATAGEN.md: ORG_ADDRESS = LOAD_ADDRESS,
+# staged Game.gdata (defaults of doc/design/DATAGEN.md: ORG_ADDRESS = LOAD_ADDRESS,
 # RUN_ADDRESS = ORG_ADDRESS, COMPRESS = 0) and the SUB binaries assembled
 # from game_src/sub_<name>/ (build/generated/sub_<name>.bin; a COMPRESS=1
 # SUB is loaded as sub_<name>.bin.zx0, the block the build puts on the tape).

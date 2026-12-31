@@ -201,7 +201,7 @@ renaming and unforking the joystick-type vocabulary.
 **No engine-side menu.** The controller-selection screen is authored
 per-game in user C code, supplied to the engine via the
 `GAME_FUNCTION TYPE=MENU` directive in `Game.gdata` (see
-`doc/DATAGEN.md:557`). Two representative implementations:
+`doc/design/DATAGEN.md:557`). Two representative implementations:
 
 - **Full menu with Redefine** (`games/default/game_src/game_functions.c:42-149`
   and `games/default_jsp/`):
@@ -227,7 +227,7 @@ per-game in user C code, supplied to the engine via the
 
 **The `CONTROLLER_SELECTED` SOUND ID** is one of the seven game-event
 sound symbols declared in `BEGIN_GAME_CONFIG` (see
-`doc/DATAGEN.md:622`). It is **declared centrally** but **played by
+`doc/design/DATAGEN.md:622`). It is **declared centrally** but **played by
 user code**, not by the engine — `engine/` has no reference to
 `SOUND_CONTROLLER_SELECTED`. The symbol is emitted by
 `tools/datagen.pl:3313` as a `#define SOUND_CONTROLLER_SELECTED
@@ -287,7 +287,7 @@ via `IN_STICK_*` / `MOVE_*` masks):
 
 - **No flow rule** in any test game tests keyboard state directly —
   confirmed by `grep -rn 'USER_KEY\|in_key\|in_stick' engine
-  tools/datagen.pl doc/DATAGEN.md`. Flow rules read game flags, items,
+  tools/datagen.pl doc/design/DATAGEN.md`. Flow rules read game flags, items,
   hotzones, lives — not raw input. This is excellent news: the
   HAL change does not need to touch the flow-rule vocabulary.
 - **No banked code that calls `in_*` directly**. Banked
@@ -772,7 +772,7 @@ END_GAME_CONFIG
 ```
 
 The `KEY=VALUE` form matches the existing `SOUND <NAME>=<VAL>`
-directive convention (see `doc/DATAGEN.md:550-556`); we deliberately
+directive convention (see `doc/design/DATAGEN.md:550-556`); we deliberately
 do **not** introduce a separate whitespace-separated dialect. Datagen
 emits `#define CFG_KBD_DEFAULT_UP 'Q'`; engine checks
 `#ifdef CFG_KBD_DEFAULT_UP` and falls back to the engine default.
@@ -1130,7 +1130,7 @@ and `games/default_jsp`). Replace them with the HAL's
   Redefine path, so nothing to migrate there.)
   - Test: `make all-test-builds`.
 - **IN4-4** Update `tools/datagen.pl` documentation in
-  `doc/DATAGEN.md` to point at the HAL's `input_capture_scancode()`
+  `doc/design/DATAGEN.md` to point at the HAL's `input_capture_scancode()`
   for custom redefine flows. Mention the change in the game-template
   generation (`make new-game`).
 - **Phase-exit criteria**:
@@ -1241,8 +1241,8 @@ option B); polish the public surface.
 - **IN7-3** Pause key configurability: add an optional
   `PAUSE_KEY=<ascii>` to the `CONTROLLER` directive. Engine reads
   `CFG_PAUSE_KEY` or falls back to platform default.
-- **IN7-4** Document the `CONTROLLER` directive in `doc/DATAGEN.md`
-  next to the existing `SOUND` block (`doc/DATAGEN.md:616-625`).
+- **IN7-4** Document the `CONTROLLER` directive in `doc/design/DATAGEN.md`
+  next to the existing `SOUND` block (`doc/design/DATAGEN.md:616-625`).
 - **IN7-5** Remove `controller_read_state()` and
   `controller_pause_key_pressed()` from `controller.c` — they
   become one-line wrappers that no longer pull weight.
@@ -1386,7 +1386,7 @@ Goal: close the loop, capture forward-looking decisions.
   key to `H`, same issue.
   *Mitigation*: `input_capture_scancode()` could refuse to return
   the pause scancode. Simpler: leave it as a known wart, document
-  in `doc/DATAGEN.md`. Pre-existing on ZX; no regression.
+  in `doc/design/DATAGEN.md`. Pre-existing on ZX; no regression.
 
 ---
 

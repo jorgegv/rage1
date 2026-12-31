@@ -75,7 +75,7 @@ just wobbles between its two frames.
 
 As with the hero, you could also draw the sprite with `PIXELS` and `MASK`
 lines, one line of text per row of pixels (see the example in the "SPRITE
-data" section of [DATAGEN.md](../DATAGEN.md)).  It works, but it is much
+data" section of [DATAGEN.md](../design/DATAGEN.md)).  It works, but it is much
 clumsier than drawing in an image editor and exporting a PNG file, and it
 makes the `.gdata` files very long.  I always use PNG files.
 
@@ -159,7 +159,7 @@ The ghost in the living room is the same, but it floats left and right
 ```
 
 All the `ENEMY` arguments are described in the "SCREEN data" section of
-[DATAGEN.md](../DATAGEN.md).
+[DATAGEN.md](../design/DATAGEN.md).
 
 ## Placing the bees
 
@@ -254,7 +254,7 @@ it hits an enemy, an obstacle or the edge of the game area.  An enemy hit
 by a bubble is gone for the rest of the game, even if Marcos leaves the
 screen and comes back.  The `BULLET` line has more options (a different
 frame for each direction, a weapon that must be found first, autofire):
-see the "HERO data" section of [DATAGEN.md](../DATAGEN.md).
+see the "HERO data" section of [DATAGEN.md](../design/DATAGEN.md).
 
 ## Let's play
 

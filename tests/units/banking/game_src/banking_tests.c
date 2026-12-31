@@ -33,8 +33,8 @@
 // Expected values come from the game data and config (three datasets:
 // Screen01, Screen02, Screen03; codeset 0 functions and their markers,
 // game_src/codeset_0/bk_codeset.c; the banked functions of
-// etc/rage1-config.yml) and the documented semantics (doc/BANKED-FUNCTIONS.md,
-// doc/DATAGEN.md, the comments of engine/include/rage1/*.h), never from the
+// etc/rage1-config.yml) and the documented semantics (doc/design/BANKED-FUNCTIONS.md,
+// doc/design/DATAGEN.md, the comments of engine/include/rage1/*.h), never from the
 // engine's runtime output. All this code is home code below 0xC000 (B-22),
 // so it may run with any bank paged in.
 
@@ -128,7 +128,7 @@ static void load( uint8_t d ) __z88dk_fastcall {
 // at 0xC000, 48K ROM), returns the previous bank, updates
 // memory_current_memory_bank, and re-enables interrupts only when the
 // nesting level returns to 0 (engine/src/00bswitch.c header comment,
-// doc/BANKED-FUNCTIONS.md)
+// doc/design/BANKED-FUNCTIONS.md)
 ////////////////////////////////////////////////////////////////////////////////
 
 static void case01( void ) {

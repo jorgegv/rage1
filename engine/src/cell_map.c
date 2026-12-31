@@ -54,7 +54,7 @@ static uint8_t cell_map_grid[ CELL_MAP_PLANES * CELL_MAP_GRID_CELLS ];
 
 #else
 
-// Low memory, from CELL_MAP_TOP down (doc/CELL-MAPS.md): the cells of the
+// Low memory, from CELL_MAP_TOP down (doc/design/CELL-MAPS.md): the cells of the
 // screen, which the sprite library reads while it is shown; its grid, first the
 // low bytes of the numbers, then the high ones, and then the attributes, on the
 // ZX with COLOR MODE=FULL; and the table of the cells of the game.  Plain

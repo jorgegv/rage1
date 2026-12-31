@@ -18,7 +18,7 @@ A single RAGE1-owned interrupt schema, identical for **cpc-flat and cpc-banked**
 - Handler + `memory_switch_bank` both live in low memory, and the 50 Hz body runs
   **with interrupts enabled**, so a tick may fire while an expansion bank is paged
   into 0x4000–0x7FFF and may itself call banked code (future tracker music) — the
-  reentrant banked-call-from-ISR case of `doc/BANKED-FUNCTIONS.md`.
+  reentrant banked-call-from-ISR case of `doc/design/BANKED-FUNCTIONS.md`.
 
 ## 2. Why (root cause, proven)
 

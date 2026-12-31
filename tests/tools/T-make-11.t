@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-make-11: the run goals load the file of the last build (#532,
-# doc/BIN-TARGETS.md; doc/testing/TEST-PLAN.md §5.3)
+# doc/design/BIN-TARGETS.md; doc/testing/TEST-PLAN.md §5.3)
 #
 # Makefile.common in a directory with what a build leaves (features.h,
 # bin_targets, the files), and emulators that print their command line:

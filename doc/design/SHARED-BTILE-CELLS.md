@@ -216,7 +216,7 @@ In RAGE1 0.7.1 and 0.7.2 the block was turned on in the `rage1-config.yml` of th
 game. Now the build stops at those keys, and says what to do:
 
 ```
-** Error: games/mygame/rage1-config.yml: 'memory_map.cpc-banked.shared_btile_cells_size' is not in this file any more: take it out, and write in the GAME_CONFIG for cpc6128: SHARED_BTILE_CELLS ENABLED=1 SIZE=2048 (doc/SHARED-BTILE-CELLS.md)
+** Error: games/mygame/rage1-config.yml: 'memory_map.cpc-banked.shared_btile_cells_size' is not in this file any more: take it out, and write in the GAME_CONFIG for cpc6128: SHARED_BTILE_CELLS ENABLED=1 SIZE=2048 (doc/design/SHARED-BTILE-CELLS.md)
 ```
 
 1. Take `shared_btile_cells_size` and `shared_btile_cells_base` out of the file.
@@ -313,8 +313,8 @@ by itself the bytes of a cell would not find those of the block.
 
 | Message | What to do |
 |---|---|
-| `the main binary ends at $<address>, <n> bytes into the shared BTile cells at $<base>: reduce the program size, or lower the SIZE of SHARED_BTILE_CELLS (doc/SHARED-BTILE-CELLS.md)` | the program and the block do not fit together: lower `SIZE`, or make the program smaller |
-| `** ERROR: the shared BTile cells (<size> bytes) go through the dataset buffer, which has <n> bytes: lower the SIZE of SHARED_BTILE_CELLS (doc/SHARED-BTILE-CELLS.md)` | lower `SIZE` to those `<n>` bytes. With cell maps the message adds `, or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md)` |
+| `the main binary ends at $<address>, <n> bytes into the shared BTile cells at $<base>: reduce the program size, or lower the SIZE of SHARED_BTILE_CELLS (doc/design/SHARED-BTILE-CELLS.md)` | the program and the block do not fit together: lower `SIZE`, or make the program smaller |
+| `** ERROR: the shared BTile cells (<size> bytes) go through the dataset buffer, which has <n> bytes: lower the SIZE of SHARED_BTILE_CELLS (doc/design/SHARED-BTILE-CELLS.md)` | lower `SIZE` to those `<n>` bytes. With cell maps the message adds `, or try SCREEN_STORE BTILE (doc/design/SCREEN-STORE.md)` |
 
 The first one is checked with the whole `SIZE`, also if the block turns out
 smaller.
@@ -676,4 +676,4 @@ emulator). On the ZX 128K, `tests/tools/T-loader-06.t` (the
 block as a dataset, and the checks), `tests/tools/T-make-05.t` (its place) and the
 tier I cases `I-default_jsp-tileblock` and `I-default-tileblock` (three screens
 of a game with the block, with JSP and with SP1, are those of the game without it,
-and no cell is read with another bank paged in); see [TEST-PLAN.md](testing/TEST-PLAN.md).
+and no cell is read with another bank paged in); see [TEST-PLAN.md](../testing/TEST-PLAN.md).

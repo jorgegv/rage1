@@ -2,7 +2,7 @@
 ;; This file has been generated automatically, do not edit!
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; The loader of the +3DOS disc (BIN_TARGET p3dsk, doc/BIN-TARGETS.md), the
+;; The loader of the +3DOS disc (BIN_TARGET p3dsk, doc/design/BIN-TARGETS.md), the
 ;; file LOADER, which the BASIC program DISK runs.  It:
 ;;   1. (p3dsk_load) reads the files with +3DOS: each one to its place, but for
 ;;      what goes where +3DOS works (bank 7 and the system variables), which

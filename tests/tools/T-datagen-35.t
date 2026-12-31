@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-datagen-35: the cell maps (#530, doc/CELL-MAPS.md; SCREEN_STORE CELLMAP)
+# T-datagen-35: the cell maps (#530, doc/design/CELL-MAPS.md; SCREEN_STORE CELLMAP)
 #
 # A PLATFORM cpc6128 game with three screens in two datasets, but where it says another.  The reference is
 # the output without it: each screen is painted from its list of BTILEs and the

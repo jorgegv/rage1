@@ -86,7 +86,7 @@ The game functions are declared with `GAME_FUNCTION` lines in
 C function.  A game function takes no arguments and returns nothing:
 `void my_function( void )`.  It works on the global `game_state` variable,
 where the engine keeps the state of the game.  The "GAME_CONFIG data"
-section of [DATAGEN.md](../DATAGEN.md) describes every type.
+section of [DATAGEN.md](../design/DATAGEN.md) describes every type.
 
 Remember the `menu.c` file that `make new-game` created in [chapter
 2](TUT020-SKELETON.md), with a `my_menu_screen` function and its
@@ -324,7 +324,7 @@ in mind:
   code calls (mostly to put them in a codeset, see [chapter
   16](TUT160-CODESETS.md)).  Functions called from rules do not need it.
 
-The "Rule design" section of [DATAGEN.md](../DATAGEN.md) lists
+The "Rule design" section of [DATAGEN.md](../design/DATAGEN.md) lists
 `CALL_CUSTOM_FUNCTION` with the other checks and actions.
 
 ## Things that happen with time

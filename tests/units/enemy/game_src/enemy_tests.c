@@ -35,7 +35,7 @@
 // The checks go to per-case accumulators reported through rt at the end.
 //
 // Expected values come from the ENEMY lines and the documented semantics
-// (doc/DATAGEN.md), never from the engine's enemy code: delays count enemy
+// (doc/design/DATAGEN.md), never from the engine's enemy code: delays count enemy
 // ticks (the enemy code runs at most once per frame; TEST-PLAN.md 6.6, as
 // built), an omitted SEQUENCE_DELAY is 1 and 0 means 256 (DATAGEN.md), and
 // XMIN..YMAX bound the sprite's position, which never leaves them.

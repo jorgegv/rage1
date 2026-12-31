@@ -38,7 +38,7 @@ misma ruta sustituye al del juego.  `make build PLATFORM=zx128` en un juego
 `zx48` necesita el directorio `zx128/game_data`, o se para enseguida: el
 juego "does not declare an overlay for platform 'zx128'".  Los detalles
 están en "Per-platform overlays" en
-[USAGE-OVERVIEW.md](../../USAGE-OVERVIEW.md); la sección habla del CPC,
+[USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md); la sección habla del CPC,
 pero funciona igual para `zx128`.
 
 ## Cada pantalla necesita un dataset
@@ -87,7 +87,7 @@ END_SCREEN
 ```
 
 `DATASET` se describe en la sección "SCREEN data" de
-[DATAGEN.md](../../DATAGEN.md), y los parches en sus secciones "Patching
+[DATAGEN.md](../../design/DATAGEN.md), y los parches en sus secciones "Patching
 automatically generated SCREEN definitions" y "Generalised PATCH
 directives".  Nuestras cuatro pantallas son pequeñas y caben en un dataset;
 en el [capítulo 15](TUT150-DATASETS.md) las repartimos en dos, y vemos por
@@ -136,7 +136,7 @@ Nuestro dataset 0 se comprime a menos de la mitad de su tamaño, y va al
 banco 1 (`DS-0`).  El banco 4 contiene el código en banco del propio RAGE1,
 y el banco 6 un codeset (`CS-0`), que explico más abajo.  Para qué sirve
 cada banco está en "Distribution of memory banks in 128K mode" en
-[MEMORY-MAP.md](../../MEMORY-MAP.md).
+[MEMORY-MAP.md](../../design/MEMORY-MAP.md).
 
 El resultado es ahora `game-zx128.tap`, para el 128K.  `make run` sabe
 para qué máquina fue el último build, y arranca JNext como un Spectrum 128K

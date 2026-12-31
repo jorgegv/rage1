@@ -82,7 +82,7 @@ It needs 16 `PIXELS` lines and 4 `ATTR` lines for this small brick, and you
 cannot see what you are drawing.  It may be fine for a tiny graphic, but it
 is much clumsier than drawing it in an image editor, so the tutorial game
 uses PNG files for everything.  The syntax is in
-[DATAGEN.md](../DATAGEN.md), section "BTILE data".
+[DATAGEN.md](../design/DATAGEN.md), section "BTILE data".
 
 ## Defining the BTiles
 
@@ -217,7 +217,7 @@ after all the other lines, so that the long block of walls does not hide
 the rest.
 
 All the ways to place BTiles on a screen are in
-[DATAGEN.md](../DATAGEN.md), section "SCREEN data".
+[DATAGEN.md](../design/DATAGEN.md), section "SCREEN data".
 
 ## The furnished bedroom
 

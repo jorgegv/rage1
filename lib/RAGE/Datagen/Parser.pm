@@ -160,7 +160,7 @@ sub read_input_data {
     # the normal "push new struct + register in name_to_index" path at the
     # matching END_*, and (for HERO) skips re-running validate_and_compile_*
     # on the already-compiled entity; BTILE/SPRITE compile again (#337).
-    # See doc/DATAGEN.md "Generalised PATCH directives".
+    # See doc/design/DATAGEN.md "Generalised PATCH directives".
     my $screen_patching     = 0;
     my $btile_patching      = 0;
     my $sprite_patching     = 0;

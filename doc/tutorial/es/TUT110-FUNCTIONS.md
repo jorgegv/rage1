@@ -88,7 +88,7 @@ Las funciones de juego se declaran con líneas `GAME_FUNCTION` en
 la función en C.  Una función de juego no recibe argumentos ni devuelve
 nada: `void my_function( void )`.  Trabaja con la variable global
 `game_state`, donde el motor guarda el estado del juego.  La sección
-"GAME_CONFIG data" de [DATAGEN.md](../../DATAGEN.md) describe todos los
+"GAME_CONFIG data" de [DATAGEN.md](../../design/DATAGEN.md) describe todos los
 tipos.
 
 ¿Te acuerdas del fichero `menu.c` que creó `make new-game` en el [capítulo
@@ -335,7 +335,7 @@ que hay que tener en cuenta:
   [capítulo 16](TUT160-CODESETS.md)).  Las funciones a las que llaman las
   reglas no lo necesitan.
 
-La sección "Rule design" de [DATAGEN.md](../../DATAGEN.md) incluye
+La sección "Rule design" de [DATAGEN.md](../../design/DATAGEN.md) incluye
 `CALL_CUSTOM_FUNCTION` junto con las demás condiciones y acciones.
 
 ## Cosas que pasan con el tiempo

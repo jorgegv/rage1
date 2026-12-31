@@ -456,7 +456,7 @@ EOF_TILES
 }
 
 # says what each packing algorithm takes for the cells of each place of the game,
-# and the one that was selected (doc/BTILE-DATA-DEDUPE.md), and in a last line
+# and the one that was selected (doc/design/BTILE-DATA-DEDUPE.md), and in a last line
 # those of all the game, that is left in generated/packing.txt for make mem, with
 # what the pointers of the BTILEs take.
 # $ctx->{packing} has, for each place: the bytes of each algorithm, the one

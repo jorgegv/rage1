@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-loader-06: the block of BTile cells shared by the datasets, in the build of
-# a ZX 128 game (Makefile-zx128; doc/SHARED-BTILE-CELLS.md, doc/testing/TEST-PLAN.md
+# a ZX 128 game (Makefile-zx128; doc/design/SHARED-BTILE-CELLS.md, doc/testing/TEST-PLAN.md
 # §5.3).
 #
 # datagen leaves the block in build/generated/shared_btile_cells.bin.  The build

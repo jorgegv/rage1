@@ -68,8 +68,8 @@ por plataforma dentro del juego, que el build copia encima de los ficheros
 comunes.  En este tutorial primero compilaremos nuestro juego para el
 Spectrum 48K, después lo pasaremos al Spectrum 128K, y por último lo
 portaremos al CPC (capítulo 17).  El parámetro `PLATFORM` se explica en
-[DATAGEN.md](../../DATAGEN.md) (sección "GAME_CONFIG data"), y los builds
-para CPC en [USAGE-OVERVIEW.md](../../USAGE-OVERVIEW.md) (sección "Building
+[DATAGEN.md](../../design/DATAGEN.md) (sección "GAME_CONFIG data"), y los builds
+para CPC en [USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md) (sección "Building
 for the Amstrad CPC").
 
 ## Librerías de sprites: JSP y SP1
@@ -93,7 +93,7 @@ configuración del juego:
   conoces SP1, o si estás trabajando en un juego existente con SP1; pero
   tendrás menos memoria libre y no podrás portarlo al CPC.
 
-Consulta `GFX_BACKEND` en [DATAGEN.md](../../DATAGEN.md) (sección
+Consulta `GFX_BACKEND` en [DATAGEN.md](../../design/DATAGEN.md) (sección
 "GAME_CONFIG data") para el parámetro, la [comparación de JSP con
 SP1](https://github.com/jorgegv/jsp/blob/main/doc/SP1-COMPARISON.md) para
 las diferencias entre las dos librerías, y la [documentación de

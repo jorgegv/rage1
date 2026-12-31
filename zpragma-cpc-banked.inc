@@ -10,7 +10,7 @@
 
 // COMPILE TIME CRT CONFIGURATION FOR THE CPC-BANKED (CPC 6128) BUILD
 //
-// Memory map S (doc/MULTIPLATFORM-PLAN.md section 5.2, #408):
+// Memory map S (doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2, #408):
 //   0x0000-0x003F  restart vectors; 0x0038 = the IM 1 handler's jump
 //   0x0040-0x00FF  the stack, down from 0x0100 (#415)
 //   0x0100-0x3FFF  dataset buffer, JSP's tables (at the top)

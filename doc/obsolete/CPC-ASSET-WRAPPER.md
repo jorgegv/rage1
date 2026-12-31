@@ -243,7 +243,7 @@ family-agnostic (`/^cpc/` regex), so the implementation works for both.
 
 *(Done differently in #381: `tools/png2cpcscr.pl` and datagen convert a
 320x200 4-colour PNG themselves, with `lib/RAGE/CpcLoadingScreen.pm`; no
-cpctelera tool. See `doc/DATAGEN.md`, `LOADING_SCREEN`.)*
+cpctelera tool. See `doc/design/DATAGEN.md`, `LOADING_SCREEN`.)*
 
 A5-5 would add a `tools/png2cpcscr.pl` or a cpct_img2tileset screen-mode
 invocation for CPC loading screens.  This is deferred from Phase A5:

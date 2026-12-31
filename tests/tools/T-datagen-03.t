@@ -2,7 +2,7 @@
 # T-datagen-03: flow CHECK/ACTION names (doc/testing/TEST-PLAN.md §5.1)
 #
 # One rule on the base fixture's screen uses every CHECK (28) and every DO
-# action (29) documented in doc/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED,
+# action (29) documented in doc/design/DATAGEN.md (FLOWGEN) plus GAME_EVENT_HAPPENED,
 # but CPC_SET_INK (CPC only, below).
 # Each name must produce its FLOW_RULE_CHECK_<name> / FLOW_RULE_ACTION_<name>
 # feature and its entry, in order, in the rule's check/action table, with the

@@ -9,7 +9,7 @@
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
 ;; boot.asm - boot stage of the cpc6128 (cpc-banked) build, memory map S
-;; (doc/MULTIPLATFORM-PLAN.md section 5.2, #408).
+;; (doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2, #408).
 ;;
 ;; This is the disc file GAME: AMSDOS loads it at BOOT_ORG (RUN"GAME), below
 ;; its own RAM at 0xA700, with the main program (org MAIN_ORG, 0x8000),
@@ -27,7 +27,7 @@
 ;;      straight into RAM bank n, paged at 0x4000 (gate array RAM
 ;;      configuration 0xC0+n) while the firmware reads it, as z88dk's own
 ;;      CPC bank loader does (lib/target/cpc/classic/loader.asm);
-;;      a game with SUBs (#422, doc/SINGLE-USE-BLOBS.md): then loads each
+;;      a game with SUBs (#422, doc/design/SINGLE-USE-BLOBS.md): then loads each
 ;;      SUB file at its LOAD_ADDRESS (boot_load_subs);
 ;;      built with -DBOOT_WAIT_KEY (the MAIN of a game with LOADING_SCREEN
 ;;      ... WAIT_ANY_KEY, #436): then waits for a key and for no key, with

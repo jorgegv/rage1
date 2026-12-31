@@ -11,7 +11,7 @@
 
 # merge-config.pl: merges a game's rage1-config.yml, which has only the keys
 # it changes, over the engine's etc/rage1-config.yml ('make config', see
-# doc/USAGE-OVERVIEW.md)
+# doc/design/USAGE-OVERVIEW.md)
 #
 # Usage: merge-config.pl <engine.yml> <game.yml> <output.yml>
 #
@@ -89,7 +89,7 @@ sub moved_keys {
                 . ( $k =~ /base/ ? ', the build works out the address' :
                     $value =~ /^0(?:x0+)?\z/ ? ', there is no block without SHARED_BTILE_CELLS in the GAME_CONFIG' :
                     ", and write in the GAME_CONFIG for $platform: SHARED_BTILE_CELLS ENABLED=1 SIZE=$value" )
-                . ' (doc/SHARED-BTILE-CELLS.md)';
+                . ' (doc/design/SHARED-BTILE-CELLS.md)';
         }
         delete( $game->{'memory_map'}{ $section } ) if not %$keys;
     }

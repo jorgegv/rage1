@@ -3,7 +3,7 @@
 ;; edge (0xA2FC-0xA6FB), which the boot stage loads before it.  The boot
 ;; stage gives AMSDOS's CAS IN OPEN this SUB's LOAD_ADDRESS as its 2K
 ;; buffer: if AMSDOS wrote past this SUB's end, edge would be broken when
-;; it runs (doc/SINGLE-USE-BLOBS.md).
+;; it runs (doc/design/SINGLE-USE-BLOBS.md).
 ;; Run by the boot stage after edge, with the firmware and both ROMs off and
 ;; interrupts disabled: it turns pen 2 (edge's message paper) and the
 ;; border orange and waits for a key, reading the keyboard itself; then it

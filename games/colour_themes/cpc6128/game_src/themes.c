@@ -27,7 +27,7 @@ uint8_t theme;
 const uint8_t num_themes = 3;
 char * const theme_names[] = { "Colourful", "Film     ", "Dark     " };
 
-// the inks of pens 0 to 3, by their gate array numbers (doc/COLOUR-THEMES.md)
+// the inks of pens 0 to 3, by their gate array numbers (doc/design/COLOUR-THEMES.md)
 static const uint8_t theme_inks[][ 4 ] = {
     { 0x14, 0x0B, 0x13, 0x0C },	// black, bright white, bright cyan, bright red
     { 0x14, 0x0B, 0x1B, 0x06 },	// black, bright white, pastel cyan, cyan

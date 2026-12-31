@@ -5,7 +5,7 @@
 # and require identical generated output: a trailing comment, odd whitespace,
 # a '\' line continuation, CRLF line endings and a comment-only file must not
 # change anything.  Then: values with spaces and '=' inside a quoted TITLE are
-# kept; '//' always starts a comment (doc/DATAGEN.md: "Comments start with //
+# kept; '//' always starts a comment (doc/design/DATAGEN.md: "Comments start with //
 # and go through end of line"), so inside a TITLE it cuts the line and gives a
 # syntax error with file and line; a rule or a patch read before the screen it
 # names gives a clear error.  A KEY=VALUE value is split on the first '=' only

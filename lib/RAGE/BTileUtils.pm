@@ -243,7 +243,7 @@ sub btile_vmirror_tiledefs {
 ##
 ############################################################
 ##
-## See doc/BTILE-DATA-DEDUPE.md document for descriptions
+## See doc/design/BTILE-DATA-DEDUPE.md document for descriptions
 ## of the algorithms below
 ##
 ############################################################

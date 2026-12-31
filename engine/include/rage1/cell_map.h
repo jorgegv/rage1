@@ -15,7 +15,7 @@
 
 #include "features.h"
 
-// The cell maps (#530, doc/CELL-MAPS.md): the plain obstacles
+// The cell maps (#530, doc/design/CELL-MAPS.md): the plain obstacles
 // of a screen are a packed grid of cell numbers, and the cells of the whole
 // game are stored once, in the banks
 
@@ -53,7 +53,7 @@ extern struct cell_map_piece_s cell_map_pieces[];
 void cell_map_draw( uint8_t screen_num ) __z88dk_fastcall;
 
 #ifdef BUILD_FEATURE_USER_CELLS_LOADED
-// Only for the GAME_FUNCTION TYPE=USER_CELLS_LOADED (doc/COLOUR-THEMES.md): the
+// Only for the GAME_FUNCTION TYPE=USER_CELLS_LOADED (doc/design/COLOUR-THEMES.md): the
 // cells of the screen that is going to be drawn, already copied to low memory,
 // where the function can change them.  Cells that are the same are there once.
 

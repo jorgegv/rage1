@@ -12,7 +12,7 @@ package RAGE::Datagen::CpcColours;
 ##
 ## RAGE::Datagen::CpcColours — the colours of a CPC_MODE 1 game (#352): its
 ## palette of 4 CPC firmware colours, and the pens the ZX colours of its
-## BTiles, sprites and text are drawn in (doc/DATAGEN.md, CPC_MODE).  A
+## BTiles, sprites and text are drawn in (doc/design/DATAGEN.md, CPC_MODE).  A
 ## CPC_MODE 0 game (#431) has 16 pens, and its BTiles and sprites are CPC art.
 ##
 ##   my $c = cpc_colours( $ctx );          # built once, after parsing

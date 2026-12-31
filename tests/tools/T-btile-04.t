@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-btile-04: the BTILEs of a dataset share their pointers to cells
-# (doc/BTILE-DATA-DEDUPE.md, "The pointers"): overlap_lists in
+# (doc/design/BTILE-DATA-DEDUPE.md, "The pointers"): overlap_lists in
 # lib/RAGE/BTileUtils.pm, and what datagen writes with it
 #   -lists   made cases: a list inside another, one that starts with the end of
 #            another, equal ones, of one value, and none that share

@@ -19,7 +19,7 @@
 # The other cases change the end, or remove symbols, of these maps.
 #
 # On 128K the check also gets the address and the size of the block of BTile
-# cells shared by the datasets, if the game has one (doc/SHARED-BTILE-CELLS.md):
+# cells shared by the datasets, if the game has one (doc/design/SHARED-BTILE-CELLS.md):
 # the program must end at or below it, and the block at or below the sprite
 # library's data.
 

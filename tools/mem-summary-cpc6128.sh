@@ -5,7 +5,7 @@
 # cpc6128 build. Do NOT add detection logic here.
 #
 # The map is etc/rage1-config.yml, memory_map.cpc-banked and
-# banking.cpc-banked (doc/CPC-MEMORY-MAP.md):
+# banking.cpc-banked (doc/design/CPC-MEMORY-MAP.md):
 #   - the program at crt_org_code up to 0xFFFF, always mapped (main.map);
 #   - low memory, 0x0040 up to the bank window: the dataset buffer from
 #     banked_dataset_base (as big as the largest dataset,
@@ -18,7 +18,7 @@
 #     With a block of BTile cells shared by the datasets (#516,
 #     build/generated/shared_btile_cells.bin), it is at
 #     BUILD_SHARED_BTILE_CELLS_BASE, and the buffer at
-#     BUILD_DATASET_BASE_ADDRESS (build/generated/game_data.h); with cell maps (#530, doc/CELL-MAPS.md), their
+#     BUILD_DATASET_BASE_ADDRESS (build/generated/game_data.h); with cell maps (#530, doc/design/CELL-MAPS.md), their
 #     CELL_MAP_LOW_SIZE bytes (build/generated/game_data.h) are below JSP's
 #     tables;
 #   - the banks 4-7, paged in at the window: what banktool put in each one

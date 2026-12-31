@@ -1,5 +1,5 @@
 // cpc-banked-test: the banked test game of the Amstrad CPC 6128 build,
-// memory map S (#408, #378, #412; doc/MULTIPLATFORM-PLAN.md section 5.2).
+// memory map S (#408, #378, #412; doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2).
 //
 // A RAGE1 game, run by the engine's main loop: its menu
 // (game_src/game_functions.c) waits for 1, the game starts on Screen01

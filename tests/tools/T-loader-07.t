@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-loader-07: the loader of the +3DOS disc, tools/loadertool.pl --p3dsk
-# (doc/testing/TEST-PLAN.md §5.3, doc/BIN-TARGETS.md, #532).
+# (doc/testing/TEST-PLAN.md §5.3, doc/design/BIN-TARGETS.md, #532).
 # While +3DOS reads the files it needs bank 7 and the system variables, and
 # the loader is in memory: what goes there waits elsewhere, and the program
 # waits packed.  For each game, this test runs the plan of the generated

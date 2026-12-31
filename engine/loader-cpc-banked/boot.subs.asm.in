@@ -2,7 +2,7 @@
 ;; This file has been generated automatically, do not edit!
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 
-;; The SUBs of the cpc6128 boot stage (#422, doc/SINGLE-USE-BLOBS.md),
+;; The SUBs of the cpc6128 boot stage (#422, doc/design/SINGLE-USE-BLOBS.md),
 ;; written by tools/loadertool.pl and included by boot.asm (BOOT_SUBS).
 
 ;; Load every SUB file at its LOAD_ADDRESS, in GAME_CONFIG order, with the

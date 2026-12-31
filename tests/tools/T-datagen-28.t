@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-datagen-28: the codeset banks of a CPC 6128 game (doc/DATAGEN.md; #378)
+# T-datagen-28: the codeset banks of a CPC 6128 game (doc/design/DATAGEN.md; #378)
 #
 #   -cpc6128  datagen -p cpc6128 puts codeset N in the Nth bank of
 #             banking.cpc-banked.codeset_valid_banks (etc/rage1-config.yml),

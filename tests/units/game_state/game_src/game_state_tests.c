@@ -44,7 +44,7 @@
 //
 // Expected values come from the game data (game_data/, game_config.extra,
 // the common hero: LIVES NUM_LIVES=3) and the documented semantics
-// (doc/DATAGEN.md GAME_FUNCTION, CUSTOM_STATE_DATA, GAME_TIME_* checks:
+// (doc/design/DATAGEN.md GAME_FUNCTION, CUSTOM_STATE_DATA, GAME_TIME_* checks:
 // "seconds since game start"; TEST-PLAN.md 6.12 and 13 Q6b), never from the
 // engine code under test. The code is kept small: on 128K all of it is home
 // code, which must end below 0xC000.

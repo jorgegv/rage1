@@ -1,5 +1,5 @@
 // cpc-banked-test: the banked test game of the CPC 6128 build, memory map S
-// (#408, #378, #412; doc/MULTIPLATFORM-PLAN.md section 5.2).  The engine's
+// (#408, #378, #412; doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2).  The engine's
 // main loop runs it; these are its game functions:
 //   - my_menu_screen(), the MENU function: the title, and waits for 1;
 //   - smoke_checks(), run once per game by a flow rule on Screen01

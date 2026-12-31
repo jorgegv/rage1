@@ -34,7 +34,7 @@
 // Expected values come from the game data (each btile under
 // game_data/btiles/ gives its pixel rows as a formula, repeated here; the
 // screen and Game.gdata give positions and colours) and the documented
-// semantics (doc/DATAGEN.md), never from the engine code under test.
+// semantics (doc/design/DATAGEN.md), never from the engine code under test.
 //
 // The 128K builds are close to the point where home code that must stay
 // below 0xC000 is pushed above it (B-16a): keep this code small.
@@ -85,7 +85,7 @@ static uint16_t tick;			// hook calls (= ticks)
 #define GA_RIGHT	30
 #define BG_ATTR		0x05
 
-// tile types (doc/DATAGEN.md: DECORATION, OBSTACLE, HARMFUL)
+// tile types (doc/design/DATAGEN.md: DECORATION, OBSTACLE, HARMFUL)
 #define TYPE_DECORATION	0
 #define TYPE_OBSTACLE	1
 #define TYPE_HARMFUL	3
@@ -125,7 +125,7 @@ static uint16_t tick;			// hook calls (= ticks)
 #define HD_COL		12
 
 // animation (Screen01.gdata A1..A5): ANIMATION_DELAY 4, SEQUENCE_DELAY 7.
-// doc/DATAGEN.md: each frame of the sequence is shown ANIMATION_DELAY
+// doc/design/DATAGEN.md: each frame of the sequence is shown ANIMATION_DELAY
 // frames, and a run of the sequence starts SEQUENCE_DELAY frames after the
 // previous one ended, so the last frame stays ANIMATION_DELAY +
 // SEQUENCE_DELAY; one period of First (frames 0, 1, 2) is 3 * A + S.

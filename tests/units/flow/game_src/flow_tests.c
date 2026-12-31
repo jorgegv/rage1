@@ -34,7 +34,7 @@
 // Waits count iterations and events, never frames (D-54, #199); the hook
 // ends with a HALT, so every iteration takes at least one frame.
 // Expected values come from the game data (game_data/, Rules.gdata) and the
-// documented semantics (doc/DATAGEN.md FLOWGEN, doc/GAME-EVENTS.md), never
+// documented semantics (doc/design/DATAGEN.md FLOWGEN, doc/design/GAME-EVENTS.md), never
 // from the engine code under test. Flow var arithmetic is checked modulo 256
 // ("VAR values can also be 0-255").
 

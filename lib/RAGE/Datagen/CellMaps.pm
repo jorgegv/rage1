@@ -11,7 +11,7 @@ package RAGE::Datagen::CellMaps;
 ################################################################################
 ##
 ## RAGE::Datagen::CellMaps — the cell maps (#530, SCREEN_STORE CELLMAP,
-## doc/CELL-MAPS.md): the plain obstacles of each screen as a grid of
+## doc/design/CELL-MAPS.md): the plain obstacles of each screen as a grid of
 ## cell numbers, and each different cell of the game stored once.
 ##
 ## Exported: split_cell_map_btiles (before the dataset dependencies: takes the
@@ -484,7 +484,7 @@ sub generate_cell_maps_resident {
         'PUBLIC _cell_map_grids', '_cell_map_grids:', ( map { "\tdefw grid_$_" } 0 .. $#grids ),
         map { ( "grid_$_:", "\tBINARY \"cell_maps/grid_$_.zx0\"" ) } 0 .. $#grids ) );
 
-    push @{ $ctx->{h_game_data_lines} }, "// Cell maps (doc/CELL-MAPS.md)\n", map { sprintf( "#define %-24s%d\n", @$_ ) }
+    push @{ $ctx->{h_game_data_lines} }, "// Cell maps (doc/design/CELL-MAPS.md)\n", map { sprintf( "#define %-24s%d\n", @$_ ) }
         [ CELL_MAP_CELL_SIZE => $cell_size ],
         [ CELL_MAP_NUM_CELLS => scalar( @cells ) ],
         [ CELL_MAP_GRID_CELLS => $grid_cells ];
@@ -574,7 +574,7 @@ sub generate_cell_maps {
 
     # the sizes, for the loader and for Makefile.common, that reads
     # CELL_MAP_LOW_SIZE and CELL_MAP_CELL_SIZE
-    push @{ $ctx->{h_game_data_lines} }, "// Cell maps (doc/CELL-MAPS.md)\n", map { sprintf( "#define %-24s%d\n", @$_ ) }
+    push @{ $ctx->{h_game_data_lines} }, "// Cell maps (doc/design/CELL-MAPS.md)\n", map { sprintf( "#define %-24s%d\n", @$_ ) }
         [ CELL_MAP_CELL_SIZE => $cell_size ],
         [ CELL_MAP_NUM_CELLS => $num_cells ],
         [ CELL_MAP_MAX_CELLS => $max_cells ],

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-datagen-23: PNG assets on a CPC 1_MONO game (lib/RAGE/Datagen/PngDispatch.pm;
-# doc/DATAGEN.md; #343, #348)
+# doc/design/DATAGEN.md; #343, #348)
 #
 # On a CPC platform with CPC_MODE 1_MONO, PNG assets take the ZX route of the
 # PNG dispatcher: the 1 bpp cells are the ZX ones.  The base fixture's

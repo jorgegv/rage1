@@ -34,7 +34,7 @@
 // Waits count interrupts (current_time.ticks) and iterations, never frames
 // of a once-per-frame engine path, so the verdicts do not depend on the
 // compiler (#199). Expected values, in the IN_STICK_* format of z88dk's
-// input.h: the default keys QAOP-SP of doc/DATAGEN.md and TEST-PLAN.md
+// input.h: the default keys QAOP-SP of doc/design/DATAGEN.md and TEST-PLAN.md
 // 6.13; Sinclair 1 (Interface 2) keys 6 left, 7 right, 8 down, 9 up,
 // 0 fire; Kempston bits 0 right, 1 left, 2 down, 3 up, 4 fire, which is
 // also the bit order of JNEXT's `joystick` action (Kempston 1 is the mode

@@ -18,7 +18,7 @@
 #    paged in and loaded at 0xC000 with its file size; then bank 0 is paged
 #    back (128K); then main_CODE.bin at base_code_address of interrupts_128
 #    in etc/rage1-config.yml (128K) or 0x5F00 (48K); then the SUBs in
-#    GAME_CONFIG order (doc/SINGLE-USE-BLOBS.md), at LOAD_ADDRESS, with the
+#    GAME_CONFIG order (doc/design/SINGLE-USE-BLOBS.md), at LOAD_ADDRESS, with the
 #    size of the .zx0 file when COMPRESS=1; every load is a call to the
 #    loader's own LD_BYTES routine with A=0xFF and carry set, followed by
 #    "jp nc,to_basic";

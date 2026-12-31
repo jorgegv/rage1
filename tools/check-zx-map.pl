@@ -50,7 +50,7 @@ sub sym {
 
 # the code of the cell maps is in the program, and on the 48K the scenery is too
 my $other_store = $map{'_cell_map_draw'} ? 'BTILE' : $target == 48 ? 'CELLMAP' : undef;
-$other_store = $other_store ? ", or try SCREEN_STORE $other_store (doc/SCREEN-STORE.md)" : '';
+$other_store = $other_store ? ", or try SCREEN_STORE $other_store (doc/design/SCREEN-STORE.md)" : '';
 
 my @errors;
 my %limits;     # name => lowest address of a structure above the program
@@ -105,7 +105,7 @@ if ( not @errors ) {
     foreach my $name ( sort { $limits{ $a } <=> $limits{ $b } } keys %limits ) {
         push @errors, sprintf( 'the main binary ends at $%04X, %d bytes into %s at $%04X: reduce the program size%s%s',
             $end, $end - $limits{ $name }, $name, $limits{ $name },
-            $name eq 'the shared BTile cells' ? ', or lower the SIZE of SHARED_BTILE_CELLS (doc/SHARED-BTILE-CELLS.md)' : '', $other_store )
+            $name eq 'the shared BTile cells' ? ', or lower the SIZE of SHARED_BTILE_CELLS (doc/design/SHARED-BTILE-CELLS.md)' : '', $other_store )
             if $end > $limits{ $name };
     }
 }

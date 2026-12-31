@@ -867,7 +867,7 @@ END_GAME_CONFIG
   as in `1_MONO`. JSP's tables take 4,173 bytes more than in `1_MONO`: on the
   CPC 464 they start at `0xA066`, below `load_limit`, and the program
   can grow up to them, to `0xA065`, with the stack below it, at
-  `0x0040-0x00FF`, as in every mode (#456, #459, `doc/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
+  `0x0040-0x00FF`, as in every mode (#456, #459, `doc/design/CPC-MEMORY-MAP.md`); on the CPC 6128 they start at `0x2066` and
   leave the dataset buffer `0x0100-0x2065`. `games/minimal_jsp_cpc_mode2`
   uses it.
   * `0`: mode 0, 160x200 pixels in 16 colours, 20x25 cells (#431). Pens 0

@@ -5,7 +5,7 @@ sprite library by Alvin Albrecht.
 
 A game that uses the JSP sprite library can also be built for the Amstrad
 CPC 464 (a ZX game through a `cpc464/game_data/` overlay): see "Building
-for the Amstrad CPC" in [USAGE-OVERVIEW](doc/USAGE-OVERVIEW.md).
+for the Amstrad CPC" in [USAGE-OVERVIEW](doc/design/USAGE-OVERVIEW.md).
 
 Its initial purpose is the generation of adventure games with zenital
 pespective, but it will evolve to support other types of games, e.g.
@@ -24,7 +24,7 @@ Apologies for not being complete; if in doubt, navigate the source :-)
 See [TODO](doc/TODO.md) for some short term enhancements which are in the works,
 and feel free to suggest more by opening GitHub issues!
 
-See [USAGE-OVERVIEW](doc/USAGE-OVERVIEW.md) for detailed info about how a RAGE1 game can be
+See [USAGE-OVERVIEW](doc/design/USAGE-OVERVIEW.md) for detailed info about how a RAGE1 game can be
 developed, understanding the inputs and outputs of the engine, etc.
 
 You can also chat about the engine, your ideas, proposals and possibly games

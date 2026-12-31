@@ -49,8 +49,8 @@ A game is split into two trees:
 
 - **Dataset**: a group of screen data compressed with ZX0; one dataset is in low memory at a time, swapped from upper banks on screen transition
 - **Codeset**: a chunk of game-specific code bank-switched into `0xC000` on demand; useful for large per-game logic
-- **Banked function**: engine function whose body lives in a bank, invoked through a trampoline table — see `doc/BANKED-FUNCTIONS.md` and the `banked_functions:` list in `etc/rage1-config.yml`
-- **SUB** (Single Use Binary): one-shot loadable code blob, loaded into a fixed buffer, run once, discarded — see `doc/SINGLE-USE-BLOBS.md`
+- **Banked function**: engine function whose body lives in a bank, invoked through a trampoline table — see `doc/design/BANKED-FUNCTIONS.md` and the `banked_functions:` list in `etc/rage1-config.yml`
+- **SUB** (Single Use Binary): one-shot loadable code blob, loaded into a fixed buffer, run once, discarded — see `doc/design/SINGLE-USE-BLOBS.md`
 
 ### Sprite Engines
 
@@ -78,19 +78,19 @@ You never invoke `datagen.pl` by hand — always go through `make build` (or `ma
 - File extension `.gdata` is mandatory for datagen to pick them up
 - Filenames are not significant for resolution — entities are referenced by their declared `NAME=`
 - Comments start with `//` (single line)
-- Reference `doc/DATAGEN.md` for the full grammar; reference an existing game (start with `games/minimal/`) for live examples
+- Reference `doc/design/DATAGEN.md` for the full grammar; reference an existing game (start with `games/minimal/`) for live examples
 
 ## Conditional Compilation (`BUILD_FEATURE_*`)
 
 - `datagen.pl` scans the `.gdata` tree and emits a `BUILD_FEATURE_<NAME>` macro into `build/generated/features.h` for each engine feature the game actually uses
 - All engine code wraps optional subsystems in `#ifdef BUILD_FEATURE_*` so unused code is removed at preprocess time
 - **Any custom code in `game_src/` must `#include "features.h"` as the first non-system include** — otherwise feature guards see no definitions and code may compile differently than the engine sees it
-- When adding a new engine subsystem, decide its `BUILD_FEATURE_*` flag, document the trigger condition in `doc/CONDITIONAL-COMPILATION.md`, and add detection logic to `datagen.pl`
-- See `doc/CONDITIONAL-COMPILATION.md` for the catalog of existing flags and how detection works
+- When adding a new engine subsystem, decide its `BUILD_FEATURE_*` flag, document the trigger condition in `doc/design/CONDITIONAL-COMPILATION.md`, and add detection logic to `datagen.pl`
+- See `doc/design/CONDITIONAL-COMPILATION.md` for the catalog of existing flags and how detection works
 
 ## Memory Layout
 
-Authoritative reference: `etc/rage1-config.yml` (numeric) and `doc/MEMORY-MAP.md` (commentary).
+Authoritative reference: `etc/rage1-config.yml` (numeric) and `doc/design/MEMORY-MAP.md` (commentary).
 
 48K mode: code orgs at `0x5F00` (see `Makefile-48`); standard SP1 placement above.
 
@@ -137,8 +137,8 @@ Pick the right Makefile when reading flags or rules — many things differ betwe
 
 ## When Asked To…
 
-- **Add a new feature flag** → update `datagen.pl` detection, emit the macro into `features.h`, guard engine code with `#ifdef`, document in `doc/CONDITIONAL-COMPILATION.md`
-- **Add a banked function** → add an entry to `banked_functions:` in `rage1-config.yml`, follow signature conventions in `doc/BANKED-FUNCTIONS.md`, mark it with the right `build_dependency` if conditional
+- **Add a new feature flag** → update `datagen.pl` detection, emit the macro into `features.h`, guard engine code with `#ifdef`, document in `doc/design/CONDITIONAL-COMPILATION.md`
+- **Add a banked function** → add an entry to `banked_functions:` in `rage1-config.yml`, follow signature conventions in `doc/design/BANKED-FUNCTIONS.md`, mark it with the right `build_dependency` if conditional
 - **Add a new entity kind to `.gdata`** → extend the parser in `datagen.pl`, decide what generated C it produces, add an example to `games/minimal/` or a dedicated test game
 - **Diagnose a memory overflow** → `make mem`, inspect the `.map` file in `build/`, check whether the offender belongs in `lowmem/`, a banked function, a codeset, or a SUB
 - **Touch the build system** → know that `Makefile.common` is shared; 48K-only or 128K-only rules belong in `Makefile-48` / `Makefile-128`

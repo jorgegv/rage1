@@ -134,7 +134,7 @@ dirección.  Los frames 24 a 27, los frames de parado, no están en ninguna
 secuencia: el héroe los usa cuando se para.
 
 La sintaxis completa de los sprites está en
-[DATAGEN.md](../../DATAGEN.md), sección "SPRITE data".
+[DATAGEN.md](../../design/DATAGEN.md), sección "SPRITE data".
 
 ## El héroe
 
@@ -183,7 +183,7 @@ END_HERO
   plantilla, con el sprite de disparo de la plantilla, `Bullet01`; Marcos
   recibe sus pompas de jabón en el [capítulo 8](TUT080-ENEMIES.md).
 
-Todos los parámetros del héroe están en [DATAGEN.md](../../DATAGEN.md),
+Todos los parámetros del héroe están en [DATAGEN.md](../../design/DATAGEN.md),
 sección "HERO data".
 
 ## Las vidas

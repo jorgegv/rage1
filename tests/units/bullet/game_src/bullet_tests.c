@@ -33,7 +33,7 @@
 // checks go to per-case accumulators (acc[]) reported through rt at the end.
 //
 // Expected values come from the game data (hero.extra, game_data/, the
-// common game) and the documented semantics (doc/DATAGEN.md, TEST-PLAN.md),
+// common game) and the documented semantics (doc/design/DATAGEN.md, TEST-PLAN.md),
 // never from the engine's bullet code; each is derived where it is defined.
 
 #include <stdint.h>

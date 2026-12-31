@@ -29,7 +29,7 @@ with the same bytes.  JSP and the Docker images are the same.
   change, and also the `Makefile.custom` and the `.gitignore` of a game that has them.
   `game.cpc` is not copied to the game directory any more.  Old files stay there: remove
   them by hand.
-- `BIN_TARGET` in `GAME_CONFIG` says which files a build makes (#532; `doc/BIN-TARGETS.md`
+- `BIN_TARGET` in `GAME_CONFIG` says which files a build makes (#532; `doc/design/BIN-TARGETS.md`
   is a new guide).  Without it the build makes one file: a tape on the ZX 48, the ZX 128
   and the CPC 464, and a disc on the CPC 6128.  A CPC game that needs both, as builds made
   them up to now, has to say `BIN_TARGET dsk,cdt`.  `make run` starts the first one of the
@@ -48,7 +48,7 @@ A game made with RAGE1 0.7.4 needs no change, and its bytes are the same.  JSP a
 Docker images are the same.
 
 - A game can let the player choose its colours, for example in the menu, on the ZX and on
-  the CPC.  `doc/COLOUR-THEMES.md` is a new guide, step by step, and `games/colour_themes`
+  the CPC.  `doc/design/COLOUR-THEMES.md` is a new guide, step by step, and `games/colour_themes`
   an example of it for the ZX 48 and the CPC 6128.  There are two new tools for it, below.
 - `COLOR MODE=FULL RUNTIME_MONO=1`, on the ZX: the game can draw all the scenery in one
   attribute, that it writes in `game_state.default_mono_attr`, or, with 0, each cell in its
@@ -61,7 +61,7 @@ Docker images are the same.
   96 to 105 bytes of the program and what the function takes, only in the games that have it.
 - An `ENEMY` without `COLOR` stops the build with an error that says its name and its screen.
   It was already mandatory, but the error was one of the C compiler.
-- `doc/DATAGEN.md`, packed songs: to go on with the same game after a song in the memory of
+- `doc/design/DATAGEN.md`, packed songs: to go on with the same game after a song in the memory of
   the datasets also call `map_draw_screen()`, and only in a screen without enemies; with
   `SCREEN_STORE CELLMAP` a song must end below the cells of the screen.
 
@@ -76,15 +76,15 @@ A game made with RAGE1 0.7.3 needs no change.  JSP and the Docker images are the
   they go from 15,756 bytes to 11,809 in 4 colours (CPC 6128), and from 7,787 to 6,759 on
   the ZX 128.  There is nothing to choose.  The Chain is selected only if it saves more
   than its code, 60 to 90 bytes of the program: a game with `SCREEN_STORE CELLMAP` needs them
-  free there.  With it a screen takes a little longer to be drawn (`doc/SCREEN-STORE.md`).
+  free there.  With it a screen takes a little longer to be drawn (`doc/design/SCREEN-STORE.md`).
 - The build says what each packing algorithm takes and which one it selected, for the cell
   maps, for each dataset and for the block of shared cells, that now tries Jigsaw too, and a
-  line for all the game, that `make mem` repeats (`doc/BTILE-DATA-DEDUPE.md`).  The bytes of
+  line for all the game, that `make mem` repeats (`doc/design/BTILE-DATA-DEDUPE.md`).  The bytes of
   a game without `SCREEN_STORE CELLMAP` do not change for this, unless Jigsaw wins in its
   block of shared cells.
 - The BTILEs of a dataset, and those of the program, share their pointers to cells: the
   array of a BTILE that is inside the one of another, or that starts with the end of
-  another, is not stored again (`doc/BTILE-DATA-DEDUPE.md`).  It is done in all the games,
+  another, is not stored again (`doc/design/BTILE-DATA-DEDUPE.md`).  It is done in all the games,
   and nothing changes in the game's data or code.  In Cesare for the ZX 128 the datasets go
   from 52,166 to 51,496 bytes in the banks, and the largest one, unpacked, from 10,086 to
   9,844.  The build and `make mem` say what the pointers take.  In the generated C there is
@@ -102,8 +102,8 @@ cells shared by the datasets: its setting moves from `rage1-config.yml` to the
   each different cell of the game stored once (on the ZX 128 and the CPC 6128 also if it is
   another one upside down or mirrored).  It is for games with many screens and many
   different cells.  Nothing else changes in the game's data or code.  `SCREEN_STORE BTILE`,
-  the default, stores them as always.  `doc/SCREEN-STORE.md` is the guide to choose, and to
-  make a game fit; `doc/CELL-MAPS.md` explains how it works.
+  the default, stores them as always.  `doc/design/SCREEN-STORE.md` is the guide to choose, and to
+  make a game fit; `doc/design/CELL-MAPS.md` explains how it works.
 - When the screens or the program do not fit, the build says by how many bytes, and names
   the other `SCREEN_STORE` when it may help (#530).
 - The block of BTile cells shared by the datasets (#516) is turned on with a line of the
@@ -117,7 +117,7 @@ cells shared by the datasets: its setting moves from `rage1-config.yml` to the
   is left, delete the file.  Then write the line with the same size in the `GAME_CONFIG`,
   or in a `PATCH_GAME_CONFIG` of the overlay of that machine if the game is for more than
   one.  With the block at the place that the documentation gave, the program is the same,
-  byte by byte (`doc/SHARED-BTILE-CELLS.md`).
+  byte by byte (`doc/design/SHARED-BTILE-CELLS.md`).
 
 ## 0.7.2 (2026-12-26)
 
@@ -137,7 +137,7 @@ and more with JSP.  The Docker images are those of 0.7.0.
 
 - The program has only the JSP functions and the optional engine functions that
   the game calls (#527): they are linked from a library, and not whole as the
-  rest of the engine (`doc/OPTIMIZATIONS.md`, "Optional functions in files of
+  rest of the engine (`doc/design/OPTIMIZATIONS.md`, "Optional functions in files of
   their own").  Nothing changes in the game's data or code.  With the same JSP,
   in bytes:
 
@@ -152,9 +152,9 @@ and more with JSP.  The Docker images are those of 0.7.0.
 
   On the ZX 128K these functions are at the end of the program, so in a big game
   they may be above `0xC000`: a CODESET that calls one through a pointer must
-  check where it is (`doc/CODESET-DESIGN.md`).
+  check where it is (`doc/design/CODESET-DESIGN.md`).
 - The datasets are smaller in all: datagen overlaps the cells of the BTiles almost as
-  much as is possible (`doc/BTILE-DATA-DEDUPE.md`).  Nothing changes in the
+  much as is possible (`doc/design/BTILE-DATA-DEDUPE.md`).  Nothing changes in the
   game's data or code.  A game of 56 screens gets 1.1 KB of the banks of the ZX
   128K.
 - CPC 6128: the cells in the block shared by the datasets
@@ -166,7 +166,7 @@ and more with JSP.  The Docker images are those of 0.7.0.
   the CPC 6128: `shared_btile_cells_size` in `memory_map.zx128` of
   `rage1-config.yml`, 0 by default.  A game of 56 screens gets 8.2 KB of its
   banks for a block of 4.3 KB
-  (`doc/SHARED-BTILE-CELLS.md`, "On the ZX Spectrum 128K").
+  (`doc/design/SHARED-BTILE-CELLS.md`, "On the ZX Spectrum 128K").
 - CPC, `CPC_MODE 1_MONO` with a `CPC_PALETTE`: `CPC_SPRITE_SECOND_PEN 1` in
   `GAME_CONFIG` gives the sprites a second pen, one for all of them, so that each
   sprite has three colours.  Off by default.
@@ -175,7 +175,7 @@ and more with JSP.  The Docker images are those of 0.7.0.
   (`tools/dsk-interleave.pl`; the shift is ours), so that AMSDOS does not lose
   a turn of the disc in each one, and the motor stays on between files.  A
   cpc6128 game of 119K goes from 75 to 25 seconds in MAME, which models the
-  disc turning (`doc/CPC-LOADERS.md`).  In an emulator that does not, only the
+  disc turning (`doc/design/CPC-LOADERS.md`).  In an emulator that does not, only the
   motor counts: about 8 seconds less.
 - CPC: the disc has no empty files.  After a file that takes 16 blocks of 1K (or 32, 48...), as a
   full bank, the directory had an entry with no name, which `CAT` showed as 0K.
@@ -193,9 +193,9 @@ and more with JSP.  The Docker images are those of 0.7.0.
   no longer links, as on the CPC.  SP1 games do not change.
 - ZX 128K, games with `GFX_BACKEND JSP`: JSP's C variables are at the end of the
   program and not below `0xC000`, where the engine and the game's data get
-  their room, 0.7 KB in a game of 8 sprites (`doc/MEMORY-MAP.md`).
+  their room, 0.7 KB in a game of 8 sprites (`doc/design/MEMORY-MAP.md`).
 - ZX 128K: the build also stops if a CODESET or the banked code has JSP code in
-  it, and not only SP1's (`doc/CODESET-DESIGN.md`).
+  it, and not only SP1's (`doc/design/CODESET-DESIGN.md`).
 
 ## 0.7.1 (2026-12-25)
 
@@ -210,7 +210,7 @@ of 0.7.0.
 
 - A game can change values of `etc/rage1-config.yml` with its own
   `rage1-config.yml`, which has only the keys it changes.  A full copy left
-  from an old game schema now stops the build: see `doc/USAGE-OVERVIEW.md`,
+  from an old game schema now stops the build: see `doc/design/USAGE-OVERVIEW.md`,
   "Changing the engine configuration for one game" (#512).
 - Vortex2 songs sound on the CPC as on the ZX: tone slides, vibrato, sample
   tone offsets, noise and hardware envelopes are now scaled to the CPC's 1 MHz
@@ -233,7 +233,7 @@ of 0.7.0.
 - CPC 6128: optionally, the BTile cells that several datasets use are stored
   once, in a block of low RAM, and not in each dataset:
   `shared_btile_cells_size` in `rage1-config.yml`, 0 by default (#516,
-  `doc/SHARED-BTILE-CELLS.md`).
+  `doc/design/SHARED-BTILE-CELLS.md`).
 - The game loop is shorter with enemies on the screen: they are walked with
   pointers, and the sprite of each one is fetched only when it moves or when
   the delay of its frame ends, not in every loop; one whose sprite has a
@@ -243,7 +243,7 @@ of 0.7.0.
   when none is in the air (#523).
 - `ENEMY_FRAME_ON_MOVE 1` in `GAME_CONFIG`: an enemy that moves shows its
   new frame with its next move, so that it is drawn once and not twice.  Off
-  by default (#524, `doc/DATAGEN.md`).
+  by default (#524, `doc/design/DATAGEN.md`).
 
 ## 0.7.0 (2026-12-23)
 
@@ -257,7 +257,7 @@ RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,
 - New build schema (#287): the game carries RAGE1 as a git submodule in
   `rage1/`, and its `Makefile` is two lines, `RAGE1DIR ?= rage1` and
   `include $(RAGE1DIR)/Makefile.game`.  `RAGE1_TAG`, `rage1-clone` and
-  `rage1-checkout` are gone.  Steps: `doc/USAGE-OVERVIEW.md`, "Migrating a
+  `rage1-checkout` are gone.  Steps: `doc/design/USAGE-OVERVIEW.md`, "Migrating a
   game created with an older RAGE1".
 - Clone RAGE1 with `--recursive`: JSP is the submodule `external/jsp` (#308).
 - Remove `#include "rage1/sp1engine.h"` from game sources: the header is
@@ -279,8 +279,8 @@ RAGE1 is now multiplatform: the same game builds for the ZX Spectrum (48K,
   overlays with `PATCH_*` directives, disc and tape images, `CPC_MODE` 0,
   1 and 2 with palette and colour maps, AY sound effects and music, two
   joysticks, SUBs, and a portable API for game code (#356).  Needs `2cdt`;
-  runs in Caprice32.  See `doc/USAGE-OVERVIEW.md` and
-  `doc/CPC-MEMORY-MAP.md`.
+  runs in Caprice32.  See `doc/design/USAGE-OVERVIEW.md` and
+  `doc/design/CPC-MEMORY-MAP.md`.
 - **JSP** sprite library: `GFX_BACKEND JSP`, on ZX and CPC (#303, #313).
 - **Tutorial** (#54): 18 chapters in English and Spanish, with the example
   game `games/tutorial`.
@@ -425,7 +425,7 @@ Plus, this RAGE1 version has _loads_ of new features for your adventure games!
   hero moving around in a single step!
 
   You can see MAPGEN example use with sample maps in
-  [MAPGEN.md](doc/MAPGEN.md)!
+  [MAPGEN.md](doc/design/MAPGEN.md)!
 
 - BTILEGEN: an auxiliary tool that creates your BTILE definitions from your
   PNG tile files and a small trivial metadata file (TILEDEF)
@@ -471,7 +471,7 @@ Plus, this RAGE1 version has _loads_ of new features for your adventure games!
   the FLOW actions available to react to the events (play sounds, switch
   soundtracks, set screen flags, enable tiles, etc.).  As a test-drive, all
   sounds from demo games have been migrated to the new event system.  More
-  info on the available events can be found in `doc/GAME-EVENTS.md`
+  info on the available events can be found in `doc/design/GAME-EVENTS.md`
 
 - New HARMFUL btiles: decorations that kill you if you step over them (or
   take energy from you if using advanced Damage mode for your hero).
@@ -553,16 +553,16 @@ Plus, this RAGE1 version has _loads_ of new features for your adventure games!
 ### Documentation
 
 - Documented design of 48K/128K mode architecture in
-  [BANKING-DESIGN.md](doc/BANKING-DESIGN.md), and updated
-  [USAGE-OVERVIEW.md](doc/USAGE-OVERVIEW.md) with new instructions
+  [BANKING-DESIGN.md](doc/design/BANKING-DESIGN.md), and updated
+  [USAGE-OVERVIEW.md](doc/design/USAGE-OVERVIEW.md) with new instructions
 
-- [DATAGEN](doc/DATAGEN.md) syntax updates for the new 128K mode and
+- [DATAGEN](doc/design/DATAGEN.md) syntax updates for the new 128K mode and
   functionalities
 
-- Updated [OPTIMIZATIONS.md](doc/OPTIMIZATIONS.md) with the new techniques
+- Updated [OPTIMIZATIONS.md](doc/design/OPTIMIZATIONS.md) with the new techniques
   and tips used during the heavy optimization work done in this release
 
-- New document [FUSE-DEBUG.md](doc/FUSE-DEBUG.md) with details for better
+- New document [FUSE-DEBUG.md](doc/design/FUSE-DEBUG.md) with details for better
   debugging with FUSE emulator
 
 ## 0.3.0 (2021-06-27)

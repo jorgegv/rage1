@@ -558,5 +558,5 @@ For whoever works on the engine.
 - `USER_CELLS_LOADED` is `BUILD_FEATURE_USER_CELLS_LOADED`. `cell_map_draw()` calls the function
   when the cells are in low memory and the bank of before is in its place again. The three
   functions are in `engine/src/cell_map.c`.
-- Tests ([testing/TEST-PLAN.md](testing/TEST-PLAN.md)): T-datagen-37 (the settings and the
+- Tests ([testing/TEST-PLAN.md](../testing/TEST-PLAN.md)): T-datagen-37 (the settings and the
   messages), the program `themes` of tier U, and C-colour_themes-cpc6128-dark and `-again`.

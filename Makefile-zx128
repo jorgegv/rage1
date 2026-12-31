@@ -54,7 +54,7 @@ DATASET_MAXSIZE		= $(shell echo $$(( $$( awk '$$2 == "BUILD_MAX_DATASET_SIZE" { 
 # The room below 0xC000 is for what must be there with any bank (lowmemcheck)
 $(JSP_CSRC:.c=.o): CFLAGS += --bssseg=bss_user
 
-# The block of BTile cells shared by the datasets (doc/SHARED-BTILE-CELLS.md):
+# The block of BTile cells shared by the datasets (doc/design/SHARED-BTILE-CELLS.md):
 # datagen leaves it in generated/shared_btile_cells.bin (no file: no block), with
 # its addresses in the datasets.  It is stored in a bank as one more dataset,
 # numbered after the last one, and init_datasets() copies it to its address
@@ -113,7 +113,7 @@ ALL_LOWMEM_SYMBOLS	= $(ENGINE_LOWMEM_SYMBOLS) $(GAME_LOWMEM_SYMBOLS) $(CODE_LOWM
 
 # maps of the code that runs in a bank paged in at 0xC000 (CODESETs, banked
 # code): it must not contain SP1 code, whose data are at 0xD1ED-0xFFFF in
-# bank 0 (doc/CODESET-DESIGN.md, "Library code, home code and memory above
+# bank 0 (doc/design/CODESET-DESIGN.md, "Library code, home code and memory above
 # 0xC000")
 BANKED_MAPS		= $(wildcard $(GENERATED_DIR_CODESETS)/codeset_*.map) $(BANKED_CODE_DIR)/banked_code.map
 
@@ -152,7 +152,7 @@ ifneq ($(SHARED_BTILE_CELLS_DATASET),)
 $(SHARED_DATASET_BIN): $(SHARED_BTILE_CELLS_BIN)
 	echo "DATASET $@ is the block of shared BTile cells"
 	if [ $$( stat -c%s $< ) -gt $(DATASET_MAXSIZE) ]; then \
-		echo "** ERROR: the shared BTile cells ($$( stat -c%s $< ) bytes) go through the dataset buffer, which has $(DATASET_MAXSIZE) bytes: lower the SIZE of SHARED_BTILE_CELLS (doc/SHARED-BTILE-CELLS.md)$(if $(CELL_MAPS_TAB), or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md))"; \
+		echo "** ERROR: the shared BTile cells ($$( stat -c%s $< ) bytes) go through the dataset buffer, which has $(DATASET_MAXSIZE) bytes: lower the SIZE of SHARED_BTILE_CELLS (doc/design/SHARED-BTILE-CELLS.md)$(if $(CELL_MAPS_TAB), or try SCREEN_STORE BTILE (doc/design/SCREEN-STORE.md))"; \
 		exit 1; \
 	fi
 	cp $< $@

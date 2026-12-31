@@ -7,11 +7,11 @@
 # copy; its output must equal the checked-in
 # games/mapgen/game_data/btiles/autobtiles.gdata, which build-mapgen writes.
 #
-# The golden is checked against the .tiledef, parsed here as doc/BTILEGEN.md
-# and doc/MAPGEN.md give the format (name row col width height [type
+# The golden is checked against the .tiledef, parsed here as doc/design/BTILEGEN.md
+# and doc/design/MAPGEN.md give the format (name row col width height [type
 # [metadata]], cell units, '#' comments, blank lines ignored): one BTILE per
 # tiledef line, in file order, each a BEGIN_BTILE/END_BTILE block with NAME,
-# ROWS (= height), COLS (= width) and a PNG_DATA line (doc/DATAGEN.md) whose
+# ROWS (= height), COLS (= width) and a PNG_DATA line (doc/design/DATAGEN.md) whose
 # FILE is the argument and XPOS/YPOS/WIDTH/HEIGHT are col/row/width/height x 8,
 # inside the PNG (size read with GD); the block's comment repeats the tiledef
 # line with blanks collapsed.

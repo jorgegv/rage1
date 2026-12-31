@@ -8,12 +8,12 @@ Reference for the two CPC targets RAGE1 builds:
   switched into the `0x4000` window, which is also the screen.
 
 Games are built for cpc-flat (`PLATFORM cpc464`). Banking on the CPC 6128
-(`PLATFORM cpc6128`, cpc-banked) is phase 5 of `doc/MULTIPLATFORM-PLAN.md`:
+(`PLATFORM cpc6128`, cpc-banked) is phase 5 of `doc/obsolete/MULTIPLATFORM-PLAN.md`:
 `make build` builds it (#413); it runs RAGE1's banked test game
 (`games/cpc-banked-test`, #412), the cpc6128 build of `games/default_jsp`
 (#413) and those of the other 128K test games (#414). How to build and run
 a CPC game:
-`doc/USAGE-OVERVIEW.md`, "Building for the Amstrad CPC".
+`doc/design/USAGE-OVERVIEW.md`, "Building for the Amstrad CPC".
 
 Both targets run a RAGE1-owned IM1 interrupt at `0x0038` (no firmware ISR)
 and render with the **JSP** sprite library (not SP1); cpc-banked draws on
@@ -37,7 +37,7 @@ Region names used throughout the CPC bring-up project:
 
 ## cpc-flat (CPC 464/664) — flat 64 KB, no banking: map F3
 
-Map F3 of `doc/MULTIPLATFORM-PLAN.md` §5.1 (#382): map F2, the default
+Map F3 of `doc/obsolete/MULTIPLATFORM-PLAN.md` §5.1 (#382): map F2, the default
 since #367 (map F1, #340, with the program from `0x0200` instead of
 z88dk's default `0x1200`, 4 KB more for the program), with JSP's tables
 packed for the game's mode (JSP v0.4.0, #369) and the stack right below
@@ -142,7 +142,7 @@ bss had 256 bytes less above `load_limit` there:
 | `2` | `0xA066` | 40,806 (up to JSP's tables) | 40,806 (up to JSP's tables) | none | 192, `0x0040-0x00FF` | 8,090 |
 
 What the demo games gained, from `make mem` (z88dk 2.4, JSP v0.4.4; the
-z88dk 2.5 figures are in `doc/USAGE-OVERVIEW.md`, #271): the loaded image
+z88dk 2.5 figures are in `doc/design/USAGE-OVERVIEW.md`, #271): the loaded image
 and the room left (`FREE`) built for #456, with the bss loaded and the
 stack below JSP's tables but in mode 2, and now. The image is smaller by
 the bss; `FREE` grows by as much of the bss as fits above `load_limit`
@@ -340,7 +340,7 @@ the check kept 256 bytes of stack below it, map F3, #382).
 
 ## cpc-banked (CPC 6128) — memory map S
 
-Map S of `doc/MULTIPLATFORM-PLAN.md` section 5.2 (owner's choice after spike
+Map S of `doc/obsolete/MULTIPLATFORM-PLAN.md` section 5.2 (owner's choice after spike
 5.1, #406; built in #408): the screen and the bank window are both at
 `0x4000`, and the program is at `0x8000-0xFFFF`, always mapped. The video
 always shows the base RAM, so a bank paged in hides only the screen, which
@@ -440,7 +440,7 @@ file `MAIN`, built with `BOOT_NO_RESTART` (the firmware restart would
 clear the screen), at `boot_org`. With `WAIT_ANY_KEY` (#436) that boot
 stage is built with `BOOT_WAIT_KEY`: it waits for a key after the bank and
 SUB files, with the firmware still on. The unpacked program overwrites the
-loading screen once everything is loaded. A game with SUBs (#422, `doc/SINGLE-USE-BLOBS.md`): the boot stage
+loading screen once everything is loaded. A game with SUBs (#422, `doc/design/SINGLE-USE-BLOBS.md`): the boot stage
 also loads the SUB files after the bank files, and runs the SUBs after it
 switches the firmware off, before it unpacks the program. The build prints
 where `GAME` ends (the longer of the two boot stages, with and without the

@@ -2,7 +2,7 @@
 # T-btile-02: TILEDEF parsing and tiledef rotate/mirror in
 # lib/RAGE/BTileUtils.pm (doc/testing/TEST-PLAN.md §5.2).
 #
-# The TILEDEF format (doc/MAPGEN.md, doc/BTILEGEN.md): one btile per line,
+# The TILEDEF format (doc/design/MAPGEN.md, doc/design/BTILEGEN.md): one btile per line,
 # "name row col width height [type] [key=value...]", cell units, zero-based;
 # type is obstacle (default), item, decoration, crumb or harmful; '#' starts a comment
 # and blank lines (also whitespace-only or CRLF ones) are ignored.  Expected values below are read from those
@@ -10,7 +10,7 @@
 #
 # Transforms: mirror twice and rotate four times are the identity, and each
 # tiledef transform must agree with the PNG transform mapgen applies with it
-# (png_rotate is 90 degrees counter-clockwise, doc/DATAGEN.md): the cells
+# (png_rotate is 90 degrees counter-clockwise, doc/design/DATAGEN.md): the cells
 # of a btile in the transformed PNG, at its transformed tiledef, are the
 # transformed cells of the btile in the original PNG.
 #

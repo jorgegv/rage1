@@ -121,7 +121,7 @@ plantilla a la nuestra:
 
 El elemento `SCREEN` tiene muchos más parámetros, que los siguientes
 capítulos irán añadiendo a nuestro dormitorio: ver
-[DATAGEN.md](../../DATAGEN.md), sección "SCREEN data", para todos ellos, y
+[DATAGEN.md](../../design/DATAGEN.md), sección "SCREEN data", para todos ellos, y
 la sección "GAME_CONFIG data" para las zonas y los colores.
 
 ## El resultado

@@ -2,7 +2,7 @@
 #
 # check-cpc-banked-map.sh: checks a cpc-banked (CPC 6128) link map against
 # memory map S (etc/rage1-config.yml, memory_map.cpc-banked and
-# banking.cpc-banked; doc/MULTIPLATFORM-PLAN.md section 5.2, task 5.4, #408)
+# banking.cpc-banked; doc/obsolete/MULTIPLATFORM-PLAN.md section 5.2, task 5.4, #408)
 #
 # Usage: check-cpc-banked-map.sh <map> <crt_org_code> <swap_window> <bank_size> <stack_size> <dataset_base>
 #
@@ -46,7 +46,7 @@ SP=$( sym REGISTER_SP ) || exit 1
 [ "$HEAD" -eq "$ORG" ] || err "$( printf 'the program starts at $%04X, not at crt_org_code $%04X' "$HEAD" "$ORG" )"
 # the code of the cell maps is in the program
 STORE=
-sym _cell_map_draw > /dev/null 2>&1 && STORE=': reduce the program size, or try SCREEN_STORE BTILE (doc/SCREEN-STORE.md)'
+sym _cell_map_draw > /dev/null 2>&1 && STORE=': reduce the program size, or try SCREEN_STORE BTILE (doc/design/SCREEN-STORE.md)'
 [ "$END" -le 65536 ] || err "$( printf 'the program ends at $%X, past 0xFFFF, %d bytes over%s' "$END" $(( END - 65536 )) "$STORE" )"
 
 # every address symbol: "<name> = $<addr> ; addr, ..."

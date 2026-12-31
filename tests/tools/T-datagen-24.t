@@ -2,7 +2,7 @@
 # T-datagen-24: CPC_MODE 1, 4-colour mode 1 on the CPC: the palette
 # (CPC_PALETTE, or datagen's choice), the ZX colour map (CPC_COLOR_MAP), the
 # pens of BTile cells and sprites, 16-byte glyphs of a custom charset, and CPC
-# art in PNG (CPC_PNG_DATA) (doc/DATAGEN.md; #352, #353, #354)
+# art in PNG (CPC_PNG_DATA) (doc/design/DATAGEN.md; #352, #353, #354)
 #
 # The base fixture says ZX_TARGET 48: DEFAULT_BG_ATTR white on black, BTile
 # Block yellow on black, sprite Hero (no enemy uses it).  The CPC cases

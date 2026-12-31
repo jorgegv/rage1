@@ -104,14 +104,14 @@ The file paths are relative to the game directory, as the build sees it:
 `game_data/music/song.asm`, not `zx128/game_data/music/song.asm`, because
 the build copies the `zx128/` files over the game's own before reading
 them.  The full description of the three lines is in the "GAME_CONFIG data"
-section of [DATAGEN.md](../DATAGEN.md).
+section of [DATAGEN.md](../design/DATAGEN.md).
 
 With this, the song starts from the beginning each time a game starts, and
 stops when the game ends: it does not play in the menu nor in the game end
 and game over screens.  If you want more, there are flow rule actions to
 change the song (`TRACKER_SELECT_SONG`), and to stop it and start it again
 (`TRACKER_MUSIC_STOP`, `TRACKER_MUSIC_START`): see the "Rule design"
-section of [DATAGEN.md](../DATAGEN.md).
+section of [DATAGEN.md](../design/DATAGEN.md).
 
 ## AY sound effects
 

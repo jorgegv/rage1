@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 # T-datagen-25: every *_AREA must fit on the screen: the ZX one (#376), or
 # on a CPC platform the CPC one from the cell CPC_SCREEN_POSITION gives
-# (#372) (doc/DATAGEN.md)
+# (#372) (doc/design/DATAGEN.md)
 #
 # On ZX TOP and BOTTOM must be 0..23, LEFT and RIGHT 0..31.  On CPC the
 # *_AREA cells count from the CPC screen cell TOP, LEFT (CPC_SCREEN_POSITION,

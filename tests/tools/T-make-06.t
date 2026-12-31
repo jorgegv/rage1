@@ -1,5 +1,5 @@
 #!/usr/bin/env perl
-# T-make-06: the cpc-flat code origin has a lower bound (doc/CPC-MEMORY-MAP.md;
+# T-make-06: the cpc-flat code origin has a lower bound (doc/design/CPC-MEMORY-MAP.md;
 # #393, #461)
 #
 # Makefile-cpc-flat refuses a code origin (CPC_CRT_ORG_CODE on the make

@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
 # T-banktool-04: tools/banktool.pl -m, the cell maps in what
-# the datasets and codesets leave free in the banks (#530, doc/CELL-MAPS.md)
+# the datasets and codesets leave free in the banks (#530, doc/design/CELL-MAPS.md)
 #
 #   -pieces  the table (cells.tab.zx0) and the string of cells (cells.bin) are
 #            in the banks at the addresses of _cell_map_table and

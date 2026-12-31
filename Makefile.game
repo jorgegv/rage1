@@ -1,4 +1,4 @@
-# Makefile for games using RAGE1 (see doc/USAGE-OVERVIEW.md)
+# Makefile for games using RAGE1 (see doc/design/USAGE-OVERVIEW.md)
 #
 # Do not copy this Makefile into your game: the game's own Makefile is just
 # these two lines (make new-game writes them), so this file stays versioned

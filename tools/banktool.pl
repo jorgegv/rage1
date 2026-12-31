@@ -282,7 +282,7 @@ if ( ( $total <= $free ) and ( $max_ds <= $max_free ) ) {
 
 # what to try when the banks are too small; nothing with -m 0, a game with
 # SCREEN_STORE CELLMAP and nothing to put in the cell maps
-my $other_store = ( defined( $opt_m ) and not $opt_m ) ? '' : '; try SCREEN_STORE ' . ( $opt_m ? 'BTILE' : 'CELLMAP' ) . ' (doc/SCREEN-STORE.md)';
+my $other_store = ( defined( $opt_m ) and not $opt_m ) ? '' : '; try SCREEN_STORE ' . ( $opt_m ? 'BTILE' : 'CELLMAP' ) . ' (doc/design/SCREEN-STORE.md)';
 
 scalar( @indexes ) or
     die "There is no dataset layout possible with the available memory banks: there are no datasets, as no screen has a DATASET\n";
@@ -323,7 +323,7 @@ foreach my $bank ( keys %$bank_layout ) {
     }
 }
 
-# -m <cell bytes> (#530, doc/CELL-MAPS.md): the cell maps, that datagen left in
+# -m <cell bytes> (#530, doc/design/CELL-MAPS.md): the cell maps, that datagen left in
 # <output_dir>/cell_maps: the packed table (cells.tab.zx0) and the string of
 # cells (cells.bin) fill what is left of the banks, the largest space first.
 # The string is cut anywhere: each piece starts with the last bytes of the one

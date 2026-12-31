@@ -5,7 +5,7 @@
 // It calls a home function, which changes home data, as a codeset may on
 // map S: the whole program is mapped while a bank is paged in (the screen is
 // not: a codeset must not draw).  A codeset cannot call a home function by
-// name (it is linked on its own, doc/CODESET-DESIGN.md): it finds its
+// name (it is linked on its own, doc/design/CODESET-DESIGN.md): it finds its
 // address in the home smoke_hooks (smoke_hooks.h).
 
 #include <stdint.h>

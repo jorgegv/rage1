@@ -10,7 +10,7 @@
 ## 
 ################################################################################
 
-# Test 5: deduplicate using Kigsaw algorithm (see doc/BTILE-DATA-DEDUPE.md)
+# Test 5: deduplicate using Kigsaw algorithm (see doc/design/BTILE-DATA-DEDUPE.md)
 
 use strict;
 use warnings;

@@ -39,7 +39,7 @@ typedef uint8_t                  gfx_attr_t;
 // 16-bit codegen cost.  Engine code must use these typedefs at every site that
 // holds an integer screen pixel coordinate so the same source compiles on
 // both byte- and word-coordinate backends.  On CPC they are 16-bit (decision
-// D3 of doc/MULTIPLATFORM-PLAN.md), as the engine's positions are there
+// D3 of doc/obsolete/MULTIPLATFORM-PLAN.md), as the engine's positions are there
 // (rage1/types.h); JSP takes X in 16 bits and Y in 8.
 #ifdef GFX_JSP_CPC
 typedef uint16_t                 gfx_xpos_t;

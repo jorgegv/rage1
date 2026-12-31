@@ -8,7 +8,7 @@
 # Ranges are half-open, [address, address + size): SUBs whose load ranges
 # overlap are rejected, touching ones are accepted (D-16, fixed: #231).
 # A compressed SUB decompresses to [ORG, ORG + size) before the SUBs after it
-# have run (doc/SINGLE-USE-BLOBS.md: SUBs run in GAME_CONFIG order), so it
+# have run (doc/design/SINGLE-USE-BLOBS.md: SUBs run in GAME_CONFIG order), so it
 # must not intersect the load range of a later SUB (compressed or not: all
 # SUBs are loaded before any runs; a swapped SUB is moved to its ORG range
 # only while it runs, so that range does not count).  The loader loads main
