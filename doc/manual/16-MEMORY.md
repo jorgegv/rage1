@@ -556,7 +556,9 @@ SCREEN_STORE	CELLMAP
 A **cell** is a square of 8x8 pixels. A wall made of one brick, repeated, is short to say with
 `BTILE`. A screen that is one big drawing is shorter with `CELLMAP`.
 
-Nothing else changes: the same BTILEs, screens and rules, the same picture and the same speed.
+Nothing else changes: the same BTILEs, screens and rules, and the same speed. The picture is the same
+too, unless two BTILEs share cells: with `CELLMAP` the obstacles that never change are always under
+the other BTILEs.
 You can go from one to the other at any time, and use a different one on each machine, with a
 patch such as `cpc6128/game_data/patches/game_config/screen_store.gdata`:
 
