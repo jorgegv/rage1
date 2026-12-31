@@ -209,8 +209,7 @@ Only if your own code makes more sprites, with JSP, there is this to know:
 
 The place of the hero in it is in the screen itself: see [Screens](07-SCREENS.md).
 
-Without this line, or with `INITIAL` misspelt, the build does not stop: the game starts in the first
-screen that it read.
+Without this line the build stops.
 
 ## The areas of the screen
 
@@ -314,8 +313,8 @@ there are fewer: with `TOP=1 LEFT=4` in mode 1, rows 0 to 23 and columns 0 to 35
 it, every area that fits on the ZX fits on the CPC, but for mode 0, that has only 20 columns. See
 [The CPC](17-CPC.md).
 
-An area that does not fit stops the build. But **nobody checks that the areas are apart**, or that
-`TOP` is above `BOTTOM`: two areas in the same cells erase each other during the game.
+An area that does not fit stops the build. But **nobody checks that the areas are apart**:
+two areas in the same cells erase each other during the game.
 
 ## The colour of the empty cells: `DEFAULT_BG_ATTR`
 
@@ -521,14 +520,15 @@ already been read, and leaves the others: it is how the overlay of a machine giv
 | `game '...' does not declare an overlay for platform 'cpc464'` | `make build PLATFORM=cpc464`, and the game has no `cpc464/game_data/` | make the directory. It can be empty, but a `cpc464/game_src/` alone is not enough |
 | `the CPC sprite engine is JSP, not SP1` | a CPC build of a game with `GFX_BACKEND SP1` | `GFX_BACKEND JSP` in the `PATCH_GAME_CONFIG` of the CPC overlay |
 | `SPRITE_ENGINE JSP: the game needs 260 sprites ...` | more than 255 sprites, with the enemies of a screen, the hero and the bullets | fewer enemies in that screen, or a smaller `MAX_BULLETS` |
-| `Game Config: SCREEN: undefined INITIAL screen 'Nowhere'` | no screen has that `NAME` | write it as in its `BEGIN_SCREEN`, with the same capitals |
-| the game starts in another screen, without an error | no `SCREEN` line, or something like `INITAL=`: an argument that does not exist is not an error | check the spelling of the argument |
-| `BOTTOM=24 does not fit on the ZX screen, BOTTOM must be 0..23` | rows and columns start at 0 | the last row is 23, and the last column 31 |
+| `SCREEN: ... undefined INITIAL screen 'Nowhere'` | no screen has that `NAME` | write it as in its `BEGIN_SCREEN`, with the same capitals |
+| `Game Config: GAME_CONFIG has no SCREEN INITIAL=<screen>...`, `... no GAME_AREA...`, `... no DEFAULT_BG_ATTR...` | a line that all the games need is not there | add it |
+| `GAME_AREA: ... BOTTOM=24 does not fit on the ZX screen, BOTTOM must be 0..23` | rows and columns start at 0 | the last row is 23, and the last column 31 |
+| `GAME_AREA: ... TOP=21 is greater than BOTTOM=20` | the area is the other way round | exchange them |
 | `GAME_AREA: ... missing BOTTOM argument` | an argument is missing in the area, or misspelt | write the four |
 | `Screen '...': there must be exactly 21 SCREEN_DATA lines` | the screen and `GAME_AREA` do not have the same size | change one of them. See [Screens](07-SCREENS.md) |
 | `using INVENTORY feature, but no INVENTORY_AREA defined` | a screen has an `ITEM` | add the area |
 | `using SCREEN_TITLES feature, but no TITLE_AREA defined` | a screen has a `TITLE` | add the area |
-| errors of the C compiler that name `DEFAULT_BG_ATTR` | the line is missing, or a colour does not exist (`FG_ORANGE`): the words are not checked before | write it with the words of the table |
+| `DEFAULT_BG_ATTR: ... the value must be a number, or names joined by '\|': ...` | a colour does not exist (`FG_ORANGE`) | write it with the words of the table |
 | `CUSTOM_CHARSET: ... invalid RANGE '20-90', it must be MIN-MAX with 32 <= MIN <= MAX <= 255` | the range starts before 32, or is the other way round | correct it |
 | `CUSTOM_CHARSET: error reading 1352 bytes from ...` | the range goes beyond the end of the file | a shorter range, or a longer file |
 | `LOADING_SCREEN: ... exactly one of PNG or SCR must be given` | both, or none | leave one |

@@ -467,9 +467,9 @@ END_RULE
   se cumpliría nunca, y el build se para con un error. Los números `0x40` y `0x80` son la excepción:
   RAGE1 no los usa, así que están libres para un evento que active una función tuya con
   `SET_GAME_EVENT( 0x40 )` en una regla anterior de la misma vuelta.
-* En una regla `__EVENTS__` no uses las condiciones y acciones que necesitan el nombre de una hotzone,
-  un BTile o un enemigo (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...). Esos nombres pertenecen a una
-  pantalla, y un evento puede ocurrir en cualquiera: cambiaría lo que no es. Para hacerlo, activa un
+* Una regla `__EVENTS__` no puede tener las condiciones y acciones que necesitan el nombre de una
+  hotzone, un BTile o un enemigo (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...): el build se para. Esos
+  nombres pertenecen a una pantalla, y un evento puede ocurrir en cualquiera. Para hacerlo, activa un
   flag con el evento, y mira el flag en una regla `GAME_LOOP` de la pantalla.
 * Un `WARP_TO_SCREEN` de una regla `__EVENTS__` se hace en la vuelta siguiente.
 
@@ -766,8 +766,12 @@ ficheros GDATA](03-GDATA-FILES.md).
 | `At least one DO clause must be specified` | La regla no hace nada | Añade un `DO` |
 | `RULE: <file>, line N: unknown CHECK name 'X'` (o `unknown DO name`) | El nombre no es uno de los de este capítulo | Compruébalo. También sale con el nombre de un `DO` después de `CHECK`, o al revés |
 | `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | Las reglas de una pantalla no ven los eventos | Escribe `SCREEN __EVENTS__`. Si es solo para esa pantalla, activa ahí un flag de usuario y míralo en la regla de la pantalla |
-| `Rule for screen 'S': HERO_OVER_HOTZONE: undefined hotzone 'X'` (lo mismo para un BTile o un enemigo) | En la pantalla de la regla no hay nada con ese `NAME` | Usa el `NAME` de su línea en esa pantalla |
-| `Rule for screen 'S': WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | La pantalla no existe | Comprueba el nombre |
+| `RULE: <file>, line N: CHECK HERO_OVER_HOTZONE: undefined hotzone 'X'` (lo mismo para un BTile o un enemigo) | En la pantalla de la regla no hay nada con ese `NAME` | Usa el `NAME` de su línea en esa pantalla |
+| `RULE: <file>, line N: DO ENABLE_BTILE: screen 'S' has 2 btiles with the name 'X', ...` | La regla no sabría cuál es | Dales nombres distintos |
+| `RULE: <file>, line N: DO ENABLE_BTILE can't be in a rule of the events, ...` | Un BTile, una hotzone o un enemigo es de una pantalla | Ver [Eventos](#eventos) |
+| `RULE: <file>, line N: ... unknown event 'X': use ... or a number` (lo mismo para un flag del juego, un objeto, un sonido o una canción) | El juego no tiene ese nombre | Usa uno de los que da el mensaje |
+| `RULE: <file>, line N: DO WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | La pantalla no existe | Comprueba el nombre |
+| `RULE: <file>, line N: DO WARP_TO_SCREEN: DEST_HERO_X=300 is out of the screen, ...` (o `puts the hero out of the GAME_AREA`) | El héroe aparecería donde no puede estar | Corrige la posición |
 | `RULE: <file>, line N: DO CALL_CUSTOM_FUNCTION: missing NAME argument...` | Falta un argumento, o está mal escrito | Compáralo con los que da el mensaje |
 | `RULE: <file>, line N: CHECK LIVES_EQUAL: LIVES_EQUAL needs a value` (o `takes no value, and it has 'X'`) | Falta el número o el nombre que va detrás, o no tendría que haber ninguno | Escríbelo, o quítalo |
 | `RULE: <file>, line N: BEGIN_RULE without END_RULE` | La regla no está cerrada | Añade `END_RULE` |

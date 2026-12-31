@@ -235,8 +235,8 @@ mismos colores, que no suenan tanto a Spectrum: `FG_` (foreground, primer plano)
 ```
 
 Es lo mismo que `INK_CYAN | BRIGHT | PAPER_BLACK`, también en el CPC, y no se gana ni se pierde nada
-por usarlos. **No funcionan en ningún otro sitio**: con `ATTR FG_RED | BG_BLACK` en un BTile, el build
-se para más tarde, en el compilador de C, con `error 20: Undefined identifier 'FG_RED'`.
+por usarlos. **No funcionan en ningún otro sitio**: con `ATTR FG_RED | BG_BLACK` en un BTile,
+datagen se para con un error.
 
 ## Gráficos
 
@@ -539,11 +539,11 @@ Da a la vez todo lo que está mal en esa línea.
 ### Errores en un bloque
 
 Salen en la línea `END_`, cuando datagen tiene el bloque entero y en él falta algo, o sobra; los del
-héroe, cuando ya se han leído todos los ficheros. También paran el build. Dicen el nombre de la cosa,
-pero no siempre el fichero:
+héroe, cuando ya se han leído todos los ficheros. También paran el build. La línea es la del
+principio del bloque:
 
 ```
-Btile 'Live' should have 8 PIXELS elements
+BTILE: build/game_data/btiles/Live.gdata, line 1: Btile 'Live' should have 8 PIXELS elements
 ```
 
 ### Errores entre bloques
@@ -553,8 +553,8 @@ error: los muestra todos, y después cuántos son.
 
 ```
 Running consistency checks...
-Screen 'Screen01': undefined btile 'Lives'
-Hero 'Hero': LIVES: undefined BTILE 'Lives'
+DECORATION: build/game_data/map/Screen01.gdata, line 6: Screen 'Screen01': undefined btile 'Live'
+LIVES: build/game_data/heroes/Hero01.gdata, line 11: Hero 'Hero': LIVES: undefined BTILE 'Live'
 *** 2 errors were found in configuration
 ```
 
@@ -566,12 +566,12 @@ no existe, así que también está "undefined" en todas las pantallas que lo usa
 
 ### Errores del compilador de C
 
-datagen copia algunas palabras en el código C tal como las has escrito: los colores, los nombres de
-flags, eventos y sonidos, los nombres de tus funciones. Si una no es correcta, el error llega más
-tarde, del compilador, y habla de un fichero que no has escrito tú:
+datagen no puede comprobar las palabras que copia en el código C y que no conoce: los nombres de tus
+funciones, las constantes de tu propio código C en las reglas, los efectos `BEEPFX_`. Si una no es
+correcta, el error llega más tarde, del compilador, y habla de un fichero que no has escrito tú:
 
 ```
-build/generated/game_data.c:72: error 20: Undefined identifier 'FG_RED'
+build/generated/game_data.c:890: error 20: Undefined identifier 'F_DAD_CALLED'
 ```
 
 Busca esa palabra en tus ficheros `.gdata`.

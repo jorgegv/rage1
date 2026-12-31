@@ -887,16 +887,16 @@ escribirlo para que ocupe menos al compilarlo.
 
 | Qué ves | Por qué | Qué hacer |
 |---|---|---|
-| `screen 'X' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | una pantalla sin `DATASET`, en el `zx128`. En el `cpc6128` también hace falta, pero el build no avisa | escribe `DATASET <n>` en ella |
+| `screen 'X' has no numeric DATASET ('home'): on zx128 and cpc6128 every SCREEN needs DATASET <n>` | una pantalla sin `DATASET` | escribe `DATASET <n>` en ella |
 | `has DATASET 'HOME': DATASET must be a number or 'home'` | mayúsculas | `home` en minúsculas, o un número |
-| Un BTile que dibuja tu código sale como basura en algunas pantallas | solo está en el dataset de sus pantallas | escribe `DATASET home` en ese BTile, en minúsculas: ahí `HOME` no da error y no hace nada |
+| Un BTile que dibuja tu código sale como basura en algunas pantallas | solo está en el dataset de sus pantallas | escribe `DATASET home` en ese BTile |
 | `invalid CODESET '1', it must be 'home' or in range 0..0` | el ZX 128 solo tiene el codeset 0 | usa `CODESET=0` |
 | `undefined symbol: _name`, solo para las máquinas de 128K | una función de un codeset usa algo del programa | pásalo en `custom_data`, o deja la función en el programa |
 | `CODESET: codeset 2 is used but codeset 1 is not...` | los números de los codesets tienen un hueco | úsalos en orden, desde 0 |
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | un codeset usa la librería de sprites | dibuja desde el programa |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` más `SIZE` pasa del final del fichero | corrígelos |
 | `SCREEN_STORE must be BTILE or CELLMAP` | otra palabra | corrígela |
-| `SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE` | con `CELLMAP` son solo para las reglas de las pantallas | pon la regla en sus pantallas, o usa `BTILE` |
+| `RULE: ... DO ENABLE_BTILE can't be in a rule of the events, ...` | un BTile pertenece a una pantalla | ver [Reglas](11-RULES.md#eventos) |
 | `SHARED_BTILE_CELLS: ... SIZE must be a number from 1 to 16384, not '2K'` | `SIZE=0`, o `SIZE=2K` | escribe los bytes; para desactivarlo, `ENABLED=0` |
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | un SUB en el buffer de datasets, en el ZX 48 | cárgalo en `0xC000` o más arriba |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | no se puede descomprimir encima de sí mismo | dale otra `ORG_ADDRESS` |

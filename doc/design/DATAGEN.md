@@ -29,9 +29,10 @@ inside, and why they are as they are.
 
 ## Arguments of the directives
 
-`lib/RAGE/Datagen/Arguments.pm` has one table, `%ARGUMENTS`, with the arguments that each directive
-takes, and one function, `parse_arguments()`, that splits the line and checks it (#535). The parser
-of each block and the compiler of the rules call it, so all the directives give the same messages:
+`lib/RAGE/Datagen/Arguments.pm` has one table, `%ARGUMENTS`, with the arguments that each
+directive takes, and one function, `parse_arguments()`, that splits the line and checks it
+(#535). The parser of each block and the compiler of the rules call it, so all the directives
+give the same messages:
 
     <DIRECTIVE>: <file>, line <n>: unknown argument X; missing Y argument. <DIRECTIVE> needs ..., and can have ...
 
@@ -42,23 +43,50 @@ entries of its block. This is a line of it:
 
 - It is a list of `<name>=<kind>`. A `!` after the name says that the argument is needed, and
   `ROW/Y!=...` that exactly one of the two is.
-- `'=<kind>'` alone is for a directive that takes one value without a name (`DO SET_USER_FLAG 1`), `''` for
-  one that takes nothing, and `'*'` for `SOUND` and `CPC_SOUND_MAP`, whose arguments are the names
-  of events that the game chooses.
-- The kinds are described above the table: a range (`0..255`), a list of words (`MONO|FULL`), a name
-  of `%KINDS`, `attr` or `colours`, and `~255`, for what goes to the C source as it is: a number, a constant or
-  an expression, where only a plain number can be checked.
+- `'=<kind>'` alone is for a directive that takes one value without a name (`DO SET_USER_FLAG
+  1`), `''` for one that takes nothing, and `'*'` for `SOUND` and `CPC_SOUND_MAP`, whose
+  arguments are the names of events that the game chooses.
+- The kinds are described above the table: a range (`0..255`), a list of words (`MONO|FULL`), a
+  name of `%KINDS`, `attr` or `colours`, and `~255`, for what goes to the C source as it is: a
+  number, a constant or an expression, where only a plain number can be checked.
 
-**To add an argument** to a directive, add it to its line of the table: `parse_arguments()` returns
-it, in lower case, in the hash that the code of the directive already has, or leaves it out if the
-line does not have it. For a new directive, add a line, and call `parse_arguments( '<block>
-<directive>', $text, "$file, line $line" )` in the parser. For a new `CHECK` or `DO`, see also
-`FlowRules.pm`. Then add it to the manual (its chapter and [All the
+**To add an argument** to a directive, add it to its line of the table: `parse_arguments()`
+returns it, in lower case, in the hash that the code of the directive already has, or leaves it
+out if the line does not have it. For a new directive, add a line, and call `parse_arguments(
+'<block> <directive>', $text, "$file, line $line" )` in the parser. For a new `CHECK` or `DO`,
+see also `FlowRules.pm`. Then add it to the manual (its chapter and [All the
 directives](../manual/19-REFERENCE.md), in both languages), and a case to
 `tests/tools/T-datagen-39.t`.
 
-The directives that take a value that is not a list of `<name>=<value>`, such as `ROWS`, `DATASET` of a
-screen or `CPC_PALETTE`, are not in the table: the regular expression of each one checks it.
+The directives that take a value that is not a list of `<name>=<value>`, such as `ROWS`,
+`DATASET` of a screen or `CPC_PALETTE`, are not in the table: the regular expression of each
+one checks it.
+
+## The other checks
+
+What cannot be checked in one line is checked in two places (#536):
+
+- **When a block ends**: `check_block()` in `Parser.pm` calls the function that validates and
+  compiles the block, and puts the file and the first line of the block before the messages
+  that have none.
+- **When all is read**: `run_consistency_checks()` in `Validate.pm`, for what depends on
+  several blocks. It reports all the errors, not only the first one. Each thing keeps in
+  `where` the file and the line that made it.
+
+**Positions** (`check_positions_are_valid()`): a position must be on the screen of the machine,
+with its `CPC_MODE` and `CPC_SCREEN_POSITION`. Then something of each BTile, item, crumb,
+hotzone and enemy (all the box where it moves) must be in the `GAME_AREA`. It is not an error
+that a part is out: the engine cuts it there (BTiles and sprites), and there are games that do
+it. The start of the hero, and the place where a warp puts him, must be in the area in each of
+the two directions. A `BACKGROUND` must be whole in it, because it is not cut.
+
+**Names in the rules** (`check_names()` in `FlowRules.pm`): a flag of the game, an event, an
+item, a sound or a song that the game does not have would only fail in the C compiler.
+`%NAME_KIND` says which kind of name each `CHECK` and `DO` takes, and `%ENGINE_NAMES` has those
+of the engine: if you add a flag or an event to `engine/include/rage1/game_state.h`, add it
+there too (`T-datagen-04` compares them). The values can be expressions (`F_GAME_OVER|0x40`),
+so it looks at each name in them. The user flags, the flags of the screens and the `PARAM` of a
+function are not checked: their names are constants of the code of the game.
 
 ## Internals of some directives
 
@@ -158,8 +186,8 @@ A CPC 464 game with SUBs cannot have a loading screen: datagen stops with an err
 ### Colour names
 
 The names `FG_<COLOUR>` and `BG_<COLOUR>` of `DEFAULT_BG_ATTR` and `GAMEAREA_ATTR` become the
-ZX constants in `lib/RAGE/Datagen/ColorTokens.pm`. A name that is not known is left as it is,
-and it is the C compiler that stops.
+ZX constants in `lib/RAGE/Datagen/ColorTokens.pm`. A name that is not known is an error
+(`check_value()` in `Arguments.pm`).
 
 ### `SOUND` and `CPC_SOUND_MAP`
 

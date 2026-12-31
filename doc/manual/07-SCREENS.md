@@ -66,8 +66,9 @@ are not in the picture.
 
 They count from the corner of the screen, not from the corner of the game area. The **game area**
 is the part of the screen where the game happens, and you choose it in
-[the game configuration](04-GAME-CONFIG.md). What falls out of the game area isn't drawn,
-except a `BACKGROUND`: keep its rectangle inside.
+[the game configuration](04-GAME-CONFIG.md). The part of a BTile that falls out of the game area
+isn't drawn. The build stops if nothing of a thing is in it, if the hero starts out of it, or if a
+`BACKGROUND` goes out of it.
 
 On the CPC, where the screen may be placed inside a bigger one, they count from the corner of the
 game's own screen: see [The Amstrad CPC](17-CPC.md).
@@ -99,7 +100,7 @@ is in reach at a time. `DATASET` says which group this screen goes to.
 | `home` (default) | the memory that is always there; only for 48K and 64K machines |
 
 - With `PLATFORM zx128` or `cpc6128`, **every** screen needs a number. The build tells you if one is
-  missing on the `zx128`, but not on the `cpc6128`.
+  missing.
 - With `zx48` or `cpc464` the line has no effect, and you can leave it out.
 - `home` is written in lower case. `HOME`, or any other word, is an error on all machines.
 
@@ -173,8 +174,8 @@ when the hero gets there:
 - **The whole rectangle of the BTile counts.** The hero is stopped (or hurt) by all its cells, also
   by those that look empty in the picture. For a tree with a thin trunk, use one BTile for the top
   and another for the trunk.
-- Give different names to the things of a screen. If two have the same name, a rule acts on the last
-  one.
+- Give different names to the things of a screen. If two of the same kind have the same
+  name, and a rule uses it, the build stops.
 
 ### How much HARMFUL hurts
 
@@ -206,8 +207,6 @@ BTile needs several frames and at least one **sequence**, a named list of frames
 - Write the three or none.
 - The smallest delay is 1. A delay of 0 means 256, about 5 seconds.
 - A BTile has no sequence of its own as a sprite has (`Main`): you must define it.
-- **A wrong name in `SEQUENCE` doesn't stop the build.** You only see a warning like
-  `Use of uninitialized value $sequence`, and the first sequence of the BTile is played.
 - The scenery of a [text map](#define-and-screen_data-the-screen-as-a-text-map) can't be animated.
   Write a line of its own for each animated thing.
 
@@ -316,8 +315,7 @@ grass, stars, stones, dust.
 | `PROBABILITY` | no | 0 to 255: how often each copy is drawn. 255 (the default) is always, 128 is about half of them, 20 about one in 12, and 0 is never |
 
 - One for each screen. If you write two, only the last one counts.
-- Keep the rectangle inside the game area. Nobody checks it, and what goes out is drawn over the
-  lives, the title or the frame.
+- Keep the rectangle inside the game area. If it goes out, the build stops.
 - The hero walks over it, as over a decoration.
 - The random places are chosen again each time that the screen is drawn, so the grass is not the
   same when the hero comes back.
@@ -479,7 +477,7 @@ If MAPGEN makes your screens, draw the map without the door, and add these lines
 
 | What | Limit |
 |---|---|
-| Screens in a game | 255. This isn't checked in the build |
+| Screens in a game | 255 |
 | Things with a state in a screen | 255 in all: one for the screen, one for each `ENEMY` and each `CRUMB`, and one for each `OBSTACLE`, `DECORATION`, `HARMFUL` and `HOTZONE` with `CAN_CHANGE_STATE=1` |
 | BTiles that are animated, or named by an `ENABLE_BTILE` or `DISABLE_BTILE` | they must be among the first 256 BTiles of the screen |
 | `BACKGROUND` in a screen | 1 |
@@ -505,15 +503,20 @@ In the messages, `Bedroom` is the screen and `Bed` the thing with the problem. F
 | `Screen 'Bedroom': undefined BACKGROUND btile 'Bad'` | the same, in `BACKGROUND` | the same |
 | `'Bed' has ACTIVE but not CAN_CHANGE_STATE: write both or none` | only one of the two | delete it, or add the other if rules must change the thing |
 | `'Bed' has ACTIVE=0 and CAN_CHANGE_STATE=0: it would never be active, ACTIVE=0 needs CAN_CHANGE_STATE=1` | the thing could never be seen | write `CAN_CHANGE_STATE=1` |
-| `screen 'Bedroom' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | a `zx128` game, and a screen with no `DATASET` | add `DATASET 0` |
+| `screen 'Bedroom' has no numeric DATASET ('home'): on zx128 and cpc6128 every SCREEN needs DATASET <n>` | a `zx128` or `cpc6128` game, and a screen with no `DATASET` | add `DATASET 0` |
 | `Game Config: using SCREEN_TITLES feature, but no TITLE_AREA defined` | a screen has a `TITLE`, and there is nowhere to show it | add a `TITLE_AREA` to the configuration |
 | `Syntax error: ... 'TITLE "THE CAVE' not recognized (SCREEN section)` | the title has no quotes, or has `//` in it | close the quotes; take out the `//` |
 | `Screen 'Bedroom': there must be exactly 20 SCREEN_DATA lines` | the text map has too many or too few | one line for each row of the game area |
 | `Screen 'Bedroom': SCREEN_DATA lines must be exactly 60 characters long` | a line is too long or too short | two characters for each column. Use an editor with a fixed width font, and spaces, not tabs, in the map |
 | `Screen 'Bedroom': digraph 'XX' is undefined` | the map has two characters with no `DEFINE` | add it; or a line has moved by one character |
 | `HOTZONE: ... exactly one of ROW or Y must be given` | the place or the size is in cells and in pixels, or is missing | leave one |
+| `OBSTACLE: ... 'Bed': COL=32 is out of the screen, COL must be 0..31` | a position that isn't on the screen of the machine | correct it: rows and columns count from 0 |
+| `OBSTACLE: ... 'Bed': nothing of it is in the GAME_AREA, rows 1..20 and columns 1..30` | it would never be seen | move it, or make the [`GAME_AREA`](04-GAME-CONFIG.md) larger |
+| `HERO: ... STARTUP_XPOS=0 puts the hero out of the GAME_AREA, columns 1..30` | he can't be there | move him |
+| `BACKGROUND: ... go out of the GAME_AREA, ...` | the rectangle is too large, or starts too far | make it smaller |
 | `Screen 'Hallway': mismatching btiles at row=2, col=2`, `Screen 'Bedroom': overlapping btiles at row=0, col=1` | a BTile of the map doesn't have all its cells, or a line has moved by one character. Rows and columns count from 0 in the map | fill the rectangle of the BTile with its digraph |
-| `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | one of the three is missing | write the three |
+| `OBSTACLE: ... Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | one of the three is missing | write the three |
+| `OBSTACLE: ... undefined SEQUENCE 'S': btile 'Tree' has none` | the BTile has no sequence with that name | define it in the BTile, or correct the name |
 | The hero goes from one screen to the other and back without stopping | he arrives over the hotzone that goes back | change `DEST_HERO_X` or `DEST_HERO_Y` |
 | Nothing happens in a hotzone | the hero does not go far enough into it, or it is inside a wall; or the rule is of another screen | see [HOTZONE](#hotzone) |
 | The door opens but there is still a wall | the text map, or another line, has a wall in those cells | leave them empty |

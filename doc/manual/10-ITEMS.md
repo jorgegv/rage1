@@ -313,22 +313,22 @@ Then put the crumbs well apart, because two that are touched at the same moment 
 | What | Limit |
 |---|---|
 | Items in a game | 16 |
-| Types of crumb | 16. This isn't checked in the build |
+| Types of crumb | 16 |
 | Crumbs in a screen | each one counts for the 255 things with a state that a [screen](07-SCREENS.md) can have |
 
 ## Common mistakes
 
 | You see | Why | What to do |
 |---|---|---|
-| `Items: 18 items defined, the maximum is 16` | too many items | make crumbs of the ones that are only counted |
+| `ITEM: ... 18 items defined, the maximum is 16` | too many items | make crumbs of the ones that are only counted |
 | `ITEM: ... duplicate ITEM name 'Ball'` | two items with the same name, maybe in different screens | change one |
 | `Screen 'LivingRoom': undefined btile 'Trukc' for item 'Truck'` | no BTile has that name | correct it |
 | `Game Config: using INVENTORY feature, but no INVENTORY_AREA defined` | the game has items and nowhere to show them | add an `INVENTORY_AREA` to the configuration |
 | `CRUMB: ... undefined crumb TYPE 'Coin'` | there is no `CRUMB_TYPE` with that name | add it to the game configuration |
 | `CRUMB_TYPE: ... missing BTILE argument` | `BTILE` is missing | add it |
-| `Game Config: CRUMB_TYPE 'Coin': undefined BTILE 'Coin'` | no BTile has that name | correct it |
+| `CRUMB_TYPE: ... CRUMB_TYPE 'Coin': undefined BTILE 'Coin'` | no BTile has that name | correct it |
 | `CRUMB_TYPE: ... invalid CODESET '9', it must be 'home' or in range 0..0` | there is no codeset 9 | use one that exists, or leave it out |
-| The compiler says that `INVENTORY_ITEM_KEY` isn't defined | no `ITEM` is called `Key` | check the name, and that the item is in some screen |
+| `unknown item 'INVENTORY_ITEM_KEY': use ... or a number`, in a rule or in `REQUIRED_ITEMS`; in your C code, the compiler says that it isn't defined | no `ITEM` is called `Key` | check the name, and that the item is in some screen |
 | The compiler can't find the function of a crumb | the name in the `.c` file is different | write it the same in both |
 | The hero can't pick up a crumb | he doesn't have all its `REQUIRED_ITEMS` | that is how it works: give him the items first |
 | A rule that asks for two items works with only one | they are joined with `\|` | write two `CHECK` lines |

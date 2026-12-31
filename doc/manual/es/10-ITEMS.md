@@ -314,22 +314,22 @@ En ese caso separa bien los crumbs, porque dos que se tocan en el mismo momento 
 | Qué | Límite |
 |---|---|
 | Objetos en un juego | 16 |
-| Tipos de crumb | 16. El build no lo comprueba |
+| Tipos de crumb | 16 |
 | Crumbs en una pantalla | cada uno cuenta para las 255 cosas con estado que puede tener una [pantalla](07-SCREENS.md) |
 
 ## Errores frecuentes
 
 | Qué ves | Por qué | Qué hacer |
 |---|---|---|
-| `Items: 18 items defined, the maximum is 16` | demasiados objetos | convierte en crumbs los que solo se cuentan |
+| `ITEM: ... 18 items defined, the maximum is 16` | demasiados objetos | convierte en crumbs los que solo se cuentan |
 | `ITEM: ... duplicate ITEM name 'Ball'` | dos objetos con el mismo nombre, quizá en pantallas distintas | cambia uno |
 | `Screen 'LivingRoom': undefined btile 'Trukc' for item 'Truck'` | ningún BTile tiene ese nombre | corrígelo |
 | `Game Config: using INVENTORY feature, but no INVENTORY_AREA defined` | el juego tiene objetos y ningún sitio donde mostrarlos | añade una `INVENTORY_AREA` a la configuración |
 | `CRUMB: ... undefined crumb TYPE 'Coin'` | no hay ningún `CRUMB_TYPE` con ese nombre | añádelo a la configuración del juego |
 | `CRUMB_TYPE: ... missing BTILE argument` | falta `BTILE` | añádelo |
-| `Game Config: CRUMB_TYPE 'Coin': undefined BTILE 'Coin'` | ningún BTile tiene ese nombre | corrígelo |
+| `CRUMB_TYPE: ... CRUMB_TYPE 'Coin': undefined BTILE 'Coin'` | ningún BTile tiene ese nombre | corrígelo |
 | `CRUMB_TYPE: ... invalid CODESET '9', it must be 'home' or in range 0..0` | no hay un codeset 9 | usa uno que exista, o no lo pongas |
-| El compilador dice que `INVENTORY_ITEM_KEY` no está definido | ningún `ITEM` se llama `Key` | comprueba el nombre, y que el objeto está en alguna pantalla |
+| `unknown item 'INVENTORY_ITEM_KEY': use ... or a number`, en una regla o en `REQUIRED_ITEMS`; en tu código C, el compilador dice que no está definido | ningún `ITEM` se llama `Key` | comprueba el nombre, y que el objeto está en alguna pantalla |
 | El compilador no encuentra la función de un crumb | el nombre en el fichero `.c` es distinto | escribe el mismo en los dos sitios |
 | El héroe no puede recoger un crumb | no tiene todos sus `REQUIRED_ITEMS` | funciona así: dale antes los objetos |
 | Una regla que pide dos objetos funciona con uno solo | están unidos con `\|` | escribe dos líneas `CHECK` |

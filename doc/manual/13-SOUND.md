@@ -466,23 +466,24 @@ And with any packed song:
 | What you see or hear | Why | What to do |
 |---|---|---|
 | The game is silent, with `SOUND` lines | Nothing plays them | Write the rules of [Play them](#play-them) |
-| `Undefined identifier 'SOUND_X'` (or `undefined symbol: SOUND_X`) | There is no `SOUND` line for the event `X` | Add it |
-| `Undefined identifier 'BEEPFX_X'` on the CPC | An effect of the ZX in a rule or in your code | Use a `SOUND_...` name |
+| `RULE: ... DO PLAY_SOUND: unknown sound 'SOUND_X': use ... or a number`; in your code, `Undefined identifier 'SOUND_X'` (or `undefined symbol: SOUND_X`) | There is no `SOUND` line for the event `X` | Add it |
+| On the CPC, `RULE: ... unknown sound 'BEEPFX_X'`; in your code, `Undefined identifier 'BEEPFX_X'` | An effect of the ZX | Use a `SOUND_...` name |
+| `Undefined identifier 'BEEPFX_X'` on the ZX | There is no effect with that name | Use one of [the list](#the-effects-that-you-can-choose) |
 | `Game Config: CPC_SOUND_MAP: event X has no SOUND` | The event has no `SOUND` line | Add it, or check the name |
 | `Game Config: CPC_SOUND_MAP: X=Y: unknown effect, valid effects are SHOT HIT BOOM JUMP ITEM BEEP NOPE ALARM` | The effect is not one of the eight | Use one of them |
 | `TRACKER: ... missing TYPE argument`, `TYPE must be one of arkos2,vortex2, not 'ARKOS2'` | `TYPE` is missing, or it is in capitals | Write it as in the message |
-| `TRACKER: unknown song name in IN_GAME_SONG parameter` | No `TRACKER_SONG` has that name | Check the names |
-| `TRACKER: no music songs defined (TRACKER_SONG directive)` | There is a `TRACKER` and no `TRACKER_SONG` | Add the song |
-| `RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG` | A rule chooses a song, and the game has no music | Add the `TRACKER` and the song, or take out the rule |
-| `Undefined identifier 'menu_song'` | A rule names a song that does not exist | Check the name |
-| `Undefined identifier 'TRACKER_IN_GAME_SONG'` | A rule or your code uses it, and there is no `IN_GAME_SONG` | Add it, or write the name of a song |
-| `TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)` | There is no file with the effects | Add the `TRACKER_FXTABLE`, or take out `FX_CHANNEL` |
+| `TRACKER: ... IN_GAME_SONG: unknown song 'nope'` | No `TRACKER_SONG` has that name | Check the names |
+| `TRACKER: ... no music songs defined (TRACKER_SONG directive)` | There is a `TRACKER` and no `TRACKER_SONG` | Add the song |
+| `RULE: ... DO TRACKER_SELECT_SONG: it needs a TRACKER in the GAME_CONFIG` | A rule chooses a song, and the game has no music | Add the `TRACKER` and the song, or take out the rule |
+| `RULE: ... DO TRACKER_SELECT_SONG: unknown song 'menu_song': use ... or a number` | A rule names a song that does not exist. If it is `TRACKER_IN_GAME_SONG`, there is no `IN_GAME_SONG` | Check the name, or add `IN_GAME_SONG` |
+| `Undefined identifier 'TRACKER_IN_GAME_SONG'` | Your code uses it, and there is no `IN_GAME_SONG` | Add it, or write the name of a song |
+| `TRACKER: ... FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)` | There is no file with the effects | Add the `TRACKER_FXTABLE`, or take out `FX_CHANNEL` |
 | `TRACKER: <file>, line N: FX_CHANNEL must be a number from 0 to 2, not '3'` | A channel that does not exist | Use one of the three |
 | `TRACKER: <file>, line N: FX_VOLUME must be a number from 0 to 16, not '17'` | A volume out of range | 16 is the loudest |
-| `TRACKER: tracker type vortex2 does not support Sound FX` | `FX_CHANNEL` with `vortex2` | Take it out, or use `arkos2` |
+| `TRACKER: ... tracker type vortex2 does not support Sound FX` | `FX_CHANNEL` with `vortex2` | Take it out, or use `arkos2` |
 | `Arkos songs can only be in AKS or ASM format` | The file is of another kind | Use `.aks` or `.asm` |
 | `Could not rename ... song.asm to ...` | The file does not exist, or its path is wrong | The path starts with `game_data/` |
-| `undefined symbol: _tracker_song_X` when the program is linked | The three lines at the top of the `.asm` do not have the `NAME` of the song | Correct them |
+| `TRACKER_SONG: ... file ... has no label '_tracker_song_a': ...` | The three lines at the top of the `.asm` do not have the `NAME` of the song | Correct them |
 | `TRACKER_SONG: 'x': the first song can't have an ADDRESS...` | The engine chooses the first song when the program starts | Write another song before it |
 | A song is chosen and there is silence | `TRACKER_MUSIC_START` is missing | Add it after `TRACKER_SELECT_SONG` |
 | The effect is not heard when the song changes | Choosing a song stops the effects | Play the effect after it |

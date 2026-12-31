@@ -256,8 +256,8 @@ again.
 | `NAME` | yes | Letters, digits and `_`. Not `Main` |
 | `FRAMES` | yes | Frame numbers separated by commas, **without spaces**. The first frame is 0 |
 
-You can repeat frames (`FRAMES=0,1,2,1`), or use the same frame in several sequences. datagen does
-not check that the frames exist: with `FRAMES 8` they are 0 to 7.
+You can repeat frames (`FRAMES=0,1,2,1`), or use the same frame in several sequences. The
+frames must exist: with `FRAMES 8` they are 0 to 7.
 
 Every sprite has a sequence called `Main` without writing it: all its frames, from the first to the
 last. The name is reserved, so you cannot define it. If that order is all you need, write no
@@ -391,17 +391,20 @@ In these messages, `T` stands for the name of your sprite.
 |---|---|---|
 | `Sprite 'T' has no ROWS`, `... no COLS`, `... no FRAMES` | A needed directive is missing | Add it. `FRAMES` is needed also when it is 1 |
 | `Sprite 'T' has no PIXELS`, `Sprite 'T' has no MASK` | A half of the drawing is missing | Add `PIXELS` and `MASK`, or `PNG_DATA` and `PNG_MASK` |
-| `Sprite should have 16 PIXELS elements`, `Sprite should have 8 MASK elements` | The number of lines is wrong: a frame is missing, or `HEIGHT` is wrong | Give `ROWS` x 8 lines for each of the `FRAMES`, or one `PNG_DATA` and one `PNG_MASK` for each |
-| `Sprite 'T': PIXELS line should be of length ...` (or `MASK`) | A line is too long or too short, or `WIDTH` is wrong | Write `COLS` x 16 characters, or `WIDTH` = `COLS` x 8. The number in the message is right only if the sprite has as many rows as columns |
+| `Sprite 'T' should have 16 PIXELS elements`, `Sprite 'T' should have 8 MASK elements` | The number of lines is wrong: a frame is missing, or `HEIGHT` is wrong | Give `ROWS` x 8 lines for each of the `FRAMES`, or one `PNG_DATA` and one `PNG_MASK` for each |
+| `Sprite 'T': PIXELS lines should be of length 32 (COLS x 16), not 30` (or `MASK`) | A line is too long or too short, or `WIDTH` is wrong | Write `COLS` x 16 characters, or `WIDTH` = `COLS` x 8 |
+| `SEQUENCE: ... 'FlyRight': there is no frame 8: with FRAMES 8 they are 0..7` | A sequence names a frame that does not exist | Frames go from 0 to `FRAMES` - 1 |
 | `Sprite 'T': SEQUENCE name 'Main' is reserved and should not be used` | You defined `Main` | Give it another name, or take it out if it has all the frames in order |
 | `SPRITE: <file>, line 2: duplicate SPRITE name 'T'` | Two sprites with the same name | Change one of them |
 | `Syntax error: ... 'DATASET home' not recognized (SPRITE section)`, `... 'ATTR INK_RED' not recognized ...` | A sprite has no `DATASET` and no `ATTR` | Take the line out |
 | `Syntax error: ... 'TYPE MASK' not recognized (SPRITE section)` | There is no `TYPE` directive (some old examples have it in a comment) | Take the line out |
-| `SCREEN X: ENEMY Y: sequence specified with SEQUENCE_A is not defined` | The enemy names a sequence that its sprite does not have | Check the name, also its capitals |
+| `ENEMY: ... ENEMY Bee1: sequence specified with SEQUENCE_A is not defined: sprite 'Bee' has no sequence 'Fly'` | The enemy names a sequence that its sprite does not have | Check the name, also its capitals |
 | `PNG_DATA: ... missing FGCOLOR argument`, `PNG_MASK: ... missing MASKCOLOR argument` | The colour is not there, or is in the wrong line | `FGCOLOR` is for `PNG_DATA`, `MASKCOLOR` for `PNG_MASK` |
-| `build/game_data/png/nope.png not found: No such file or directory` | `FILE` is wrong | Write the path from the game directory, beginning with `game_data/` |
+| `PNG_DATA: ... could not load PNG file build/game_data/png/nope.png` | `FILE` is wrong | Write the path from the game directory, beginning with `game_data/` |
+| `PNG_DATA: ... PNG file ... is 256x128, the region 16x16 at 4800,0 does not fit` | The rectangle is outside the image, or a part of it is | Correct that line |
+| `PNG_DATA: ... FGCOLOR must be a colour of the ZX, RRGGBB in hexadecimal: ..., not 'D7D7D7'` (or `MASKCOLOR`) | Not a colour of the ZX | Use the nearest one of the ZX |
 | `PATCH_SPRITE: ... is not the name of an existing SPRITE` | You patch a sprite that does not exist | Check the name |
-| The sprite is not seen, or it is a solid box | `FGCOLOR` or `MASKCOLOR` is not the colour in the image, or not a colour of the ZX | Look at the colour in the image editor, and use the nearest one of the ZX |
+| The sprite is not seen, or it is a solid box | `FGCOLOR` or `MASKCOLOR` is not the colour in the image | Look at the colour in the image editor, and use the nearest one of the ZX |
 | There is a box around the sprite | The transparent pixels are not in the mask | Paint them with the colour of `MASKCOLOR` |
 | The drawing looks left and the hole of the mask looks right | `HMIRROR=1` is in only one of the two lines | Write it in both |
 | `PNG_DATA: ... unknown argument PNG_HMIRROR` | It is the name that BTiles use | In a sprite it is `HMIRROR` |

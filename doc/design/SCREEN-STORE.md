@@ -977,7 +977,6 @@ the colour themes ([COLOUR-THEMES.md](COLOUR-THEMES.md)).
 | Limit | Message | What to do |
 |---|---|---|
 | 256 different cells in a screen, on the ZX 128 and the CPC 6128. The empty cell counts, and a mirrored one counts as another | `Screen '<name>': the grid of its cell map has N different cells, and the most is 256` | repeat more in that screen, or use `BTILE` |
-| `ENABLE_BTILE` and `DISABLE_BTILE` only in the rules of the screens, not in those of the game events | `SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE, and the BTILEs of each screen are numbered again` | put the rule in its screens, or use `BTILE` |
 | The attributes of a BTILE must be names or numbers that the build can read, on the ZX with `COLOR MODE=FULL` | `SCREEN_STORE CELLMAP: Btile '<name>': cannot read the attribute '<attribute>'` | write it as `INK_x \| PAPER_x \| BRIGHT`, or as a number |
 | The value of the line | `SCREEN_STORE must be BTILE or CELLMAP` | correct it |
 

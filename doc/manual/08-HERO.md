@@ -352,9 +352,10 @@ one. `games/default` has all of this: the menu in `game_src/game_functions.c`, a
 |---|---|---|
 | `Hero has no HSTEP` (or another directive) | one that is needed is missing | add it: see the table [at the start](#in-short) |
 | `Hero 'Marcos': SEQUENCE_UP: undefined sequence 'WalkUpp' for sprite 'Marcos'` | the sprite has no sequence with that name | check the name, in the `.gdata` file of the sprite |
-| `HERO: ... COLOR must be one of INK_BLACK, ... , not 'WHITE'` | the colour isn't one of the eight constants | write `INK_WHITE` |
-| `HERO: LIVES NUM_LIVES must be a number not above MAX_LIVES (3), not '5'` | more lives at the start than allowed | change one of them |
-| `HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed` | a weapon that could never be found | add `WEAPON_ITEM`, or take out `INITIALLY_ENABLED` |
+| `COLOR: ... the value must be one of INK_BLACK, ... , not 'WHITE'` | the colour isn't one of the eight constants | write `INK_WHITE` |
+| `LIVES: ... NUM_LIVES must be a number not above MAX_LIVES (3), not '5'` | more lives at the start than allowed | change one of them |
+| `STEADY_FRAMES: ... LEFT=28: sprite 'Marcos' has only the frames 0..27` | the sprite doesn't have that frame | count them from 0 |
+| `BULLET: ... INITIALLY_ENABLED=0 needs a WEAPON_ITEM, the item that enables the weapon` | a weapon that could never be found | add `WEAPON_ITEM`, or take out `INITIALLY_ENABLED` |
 | `Hero 'Marcos': BULLET: undefined WEAPON_ITEM 'Gun'` | no `ITEM` has that name | put an `ITEM NAME=Gun` in a screen |
 | The hero can't be seen in some places | he has no `COLOR`, and those cells have the same ink and paper | add `COLOR` |
 | He loses all his health at once | `IMMUNITY_PERIOD` is missing | give it, for example, 50 (one second) |

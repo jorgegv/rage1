@@ -259,9 +259,11 @@ horizontal como en vertical. Lo que pasa entonces está en [El héroe](08-HERO.m
 |---|---|---|
 | `ENEMY: ... missing COLOR argument`, u otro | falta un argumento obligatorio | añádelo |
 | `Screen 'Garden': undefined sprite 'Wasp' for enemy 'Bee1'` | ningún sprite tiene ese nombre | compruébalo: las mayúsculas y las minúsculas son distintas |
-| `SCREEN Garden: ENEMY Bee1: sequence specified with SEQUENCE_A is not defined` | el sprite no tiene esa secuencia | defínela en el sprite, o corrige el nombre |
+| `ENEMY: ... ENEMY Bee1: sequence specified with SEQUENCE_A is not defined: sprite 'Bee' has no sequence 'Fly'` | el sprite no tiene esa secuencia | defínela en el sprite, o corrige el nombre |
 | `ENEMY: ... unknown argument SPEEDDELAY` | el nombre está mal escrito | compáralo con [la tabla](#en-pocas-palabras) |
-| Un error del compilador de C en los datos del juego | falta `MOVEMENT` o no es `LINEAR`, o el nombre del color está mal | corrígelo |
+| `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be one of INK_BLACK, ..., not 'WHITE'` | solo existe ese tipo de movimiento; el color es uno de los ocho nombres `INK_` | corrígelo |
+| `ENEMY: ... XMIN=200 is greater than XMAX=184` | los límites del rectángulo están al revés | cámbialos de sitio |
+| `ENEMY: ... YMAX=236 is out of the screen, YMAX must be 0..191`, `nothing of it is in the GAME_AREA, ...` | el rectángulo no está en la pantalla, o no está en la zona de juego | corrígelo: ver [El rectángulo](#el-rectángulo) |
 | El enemigo se mete en la pared de la derecha o en la de abajo | el rectángulo es para su esquina superior izquierda | resta el tamaño del sprite a `XMAX`, `YMAX`: ver [El rectángulo](#el-rectángulo) |
 | Pasa por encima de las paredes | `BOUNCE` es 0 | escribe `BOUNCE=1`, o haz más pequeño el rectángulo |
 | Se mueve a saltos, o muy despacio | `SPEED_DELAY` es grande, o es 0 | usa 1 o 2 |

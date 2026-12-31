@@ -322,8 +322,7 @@ empezar.
 Puedes repetir frames en una secuencia, por ejemplo `FRAMES=0,1,2,1`.
 
 En un BTile siempre tienes que escribir tú la secuencia; no hay ninguna por defecto (los sprites sí
-tienen una). datagen no comprueba que los frames de la lista existan, así que cuéntalos bien: con
-`FRAMES 2` los frames son el 0 y el 1.
+tienen una). Los frames de la lista tienen que existir: con `FRAMES 2` son el 0 y el 1.
 
 Para ver el BTile en movimiento, nombra la secuencia donde lo colocas, y pon las dos velocidades:
 
@@ -470,21 +469,22 @@ En estos mensajes, `T` representa el nombre de tu BTile.
 | `Btile 'T' should have 24 PIXELS elements` | El número de líneas `PIXELS` está mal | Escribe `ROWS` x 8 líneas por cada frame |
 | `Btile 'T' should have 6 ATTR elements` | El número de líneas `ATTR` está mal | Escribe `ROWS` x `COLS` líneas por cada frame |
 | `Btile 'T' should have 6 elements in PNG_ATTR` | `WIDTH` y `HEIGHT` no son el tamaño del BTile | `WIDTH` es `COLS` x 8, `HEIGHT` es `ROWS` x 8 x `FRAMES` |
-| `Btile PIXELS line should be of length ...` | Una línea `PIXELS` es demasiado larga o demasiado corta | Escribe `COLS` x 16 caracteres. El número del mensaje solo es correcto si el BTile tiene tantas filas como columnas |
+| `Btile 'T': PIXELS lines should be of length 16 (COLS x 16), not 14` | Una línea `PIXELS` es demasiado larga o demasiado corta | Escribe `COLS` x 16 caracteres |
 | `Syntax error: <file>, line 5: 'PIXELS ##xx............' not recognized (BTILE section)` | Un carácter que no es `#` ni `.` | Corrige esa línea |
 | `BTILE: <file>, line 2: duplicate BTILE name 'Live'` | Dos BTiles con el mismo nombre | Cambia uno de ellos |
 | `BTILE: <file>, line 1: BEGIN_BTILE without END_BTILE` | Falta `END_BTILE` | Añádelo |
-| `build/game_data/png/nope.png not found: No such file or directory` | `FILE` está mal | Escribe la ruta desde el directorio del juego, empezando por `game_data/` |
-| `Invalid xpos 400, should be less than 160`, `Invalid ypos ...` | El rectángulo está fuera de la imagen | Comprueba la posición. Si la imagen está reflejada o girada, ver [más arriba](#btiles-reflejados-y-girados) |
+| `PNG_DATA: ... could not load PNG file build/game_data/png/nope.png` | `FILE` está mal | Escribe la ruta desde el directorio del juego, empezando por `game_data/` |
+| `PNG_DATA: ... PNG file ... is 72x24, the region 16x16 at 400,0 does not fit` | El rectángulo está fuera de la imagen, o una parte de él | Comprueba la posición. Si la imagen está reflejada o girada, ver [más arriba](#btiles-reflejados-y-girados) |
 | `PNG_DATA: ... PNG_ROTATE must be a number from 0 to 3, not '4'` | `PNG_ROTATE` está mal | Usa de 0 a 3 |
 | `Warning: color #... detected but ignored` | Una celda con tres colores o más | Deja dos colores en cada celda |
-| `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | Falta uno de los tres donde lo colocas | Pon los tres, o ninguno |
+| `OBSTACLE: ... Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | Falta uno de los tres donde lo colocas | Pon los tres, o ninguno |
 | `PATCH_BTILE: <file>, line 1: 'Nope' is not the name of an existing BTILE` | Parcheas un BTile que no existe | Comprueba el nombre |
-| El compilador de C se queja de `INK_ORANGE` o una palabra parecida | Un color que no existe | Usa los ocho nombres de [`ATTR`](#attr) |
+| `ATTR: ... the value must be a number, or names joined by '\|': ...` | Un color que no existe (`INK_ORANGE`), o un nombre que empieza por `FG_` o `BG_` | Usa los ocho nombres de [`ATTR`](#attr) |
+| `DATASET: ... the value must be a number or 'home', not 'HOME'` | Mayúsculas | `home` en minúsculas, o un número |
 | El compilador de C no conoce `BTILE_LOGO` | Ninguna pantalla usa el BTile | Añade `DATASET home` |
 | `PNG_DATA: ... unknown argument HMIRROR` | Es el nombre que usan los sprites | En un BTile es `PNG_HMIRROR` |
 | Cuando un sprite pasa por encima del BTile, cambia de color el fondo, no el dibujo | En una celda sin negro, el color con más píxeles es la tinta, y aquí es el fondo | Usa el negro como fondo |
-| La animación muestra basura a veces | Una secuencia nombra un frame que no existe | Los frames van de 0 a `FRAMES` - 1 |
+| `SEQUENCE: ... 'S': there is no frame 2: with FRAMES 2 they are 0..1` | Una secuencia nombra un frame que no existe | Los frames van de 0 a `FRAMES` - 1 |
 
 Y para el CPC:
 

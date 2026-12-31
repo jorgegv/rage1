@@ -69,8 +69,9 @@ añadir las cosas que no están en la imagen.
 
 Cuentan desde la esquina de la pantalla, no desde la esquina de la zona de juego. La **zona de juego**
 es la parte de la pantalla donde ocurre el juego, y la eliges en
-[la configuración del juego](04-GAME-CONFIG.md). Lo que cae fuera de la zona de juego no se dibuja,
-excepto un `BACKGROUND`: mantén su rectángulo dentro.
+[la configuración del juego](04-GAME-CONFIG.md). La parte de un BTile que cae fuera de la zona de
+juego no se dibuja. El build se para si una cosa no tiene nada dentro de ella, si el héroe empieza fuera,
+o si un `BACKGROUND` se sale.
 
 En el CPC, donde la pantalla puede estar colocada dentro de otra más grande, cuentan desde la esquina
 de la pantalla del propio juego: ver [El Amstrad CPC](17-CPC.md).
@@ -102,7 +103,7 @@ un grupo está al alcance en cada momento. `DATASET` dice a qué grupo va esta p
 | `home` (por defecto) | la memoria que está siempre ahí; solo para máquinas de 48K y 64K |
 
 - Con `PLATFORM zx128` o `cpc6128`, **todas** las pantallas necesitan un número. El build te dice si
-  falta alguno en el `zx128`, pero no en el `cpc6128`.
+  falta alguno.
 - Con `zx48` o `cpc464` la línea no tiene efecto, y puedes no ponerla.
 - `home` se escribe en minúsculas. `HOME`, o cualquier otra palabra, es un error en todas las
   máquinas.
@@ -177,8 +178,8 @@ héroe llega ahí:
 - **Cuenta todo el rectángulo del BTile.** Al héroe lo detienen (o le hacen daño) todas sus celdas,
   también las que parecen vacías en el dibujo. Para un árbol con un tronco delgado, usa un BTile para
   la copa y otro para el tronco.
-- Da nombres distintos a las cosas de una pantalla. Si dos tienen el mismo nombre, una regla actúa
-  sobre la última.
+- Da nombres distintos a las cosas de una pantalla. Si dos del mismo tipo tienen el mismo
+  nombre, y una regla lo usa, el build se para.
 
 ### Cuánto daño hace HARMFUL
 
@@ -210,8 +211,6 @@ Su BTile necesita varios frames y al menos una **secuencia**, una lista de frame
 - Escribe los tres o ninguno.
 - La espera más pequeña es 1. Una espera de 0 significa 256, unos 5 segundos.
 - Un BTile no tiene una secuencia propia como la tiene un sprite (`Main`): tienes que definirla.
-- **Un nombre equivocado en `SEQUENCE` no para el build.** Solo ves un aviso como
-  `Use of uninitialized value $sequence`, y se muestra la primera secuencia del BTile.
 - El decorado de un [mapa de texto](#define-y-screen_data-la-pantalla-como-un-mapa-de-texto) no puede
   estar animado. Escribe una línea propia para cada cosa animada.
 
@@ -321,8 +320,7 @@ estrellas, piedras, polvo.
 | `PROBABILITY` | no | de 0 a 255: con qué frecuencia se dibuja cada copia. 255 (por defecto) es siempre, 128 es más o menos la mitad, 20 más o menos una de cada 12, y 0 es nunca |
 
 - Uno por pantalla. Si escribes dos, solo cuenta el último.
-- Mantén el rectángulo dentro de la zona de juego. Nadie lo comprueba, y lo que se sale se dibuja
-  encima de las vidas, del título o del marco.
+- Mantén el rectángulo dentro de la zona de juego. Si se sale, el build se para.
 - El héroe pasa por encima, como con un decorado.
 - Los sitios al azar se eligen de nuevo cada vez que se dibuja la pantalla, así que la hierba no es la
   misma cuando el héroe vuelve.
@@ -490,7 +488,7 @@ Si tus pantallas las hace MAPGEN, dibuja el mapa sin la puerta, y añade estas l
 
 | Qué | Límite |
 |---|---|
-| Pantallas en un juego | 255. El build no lo comprueba |
+| Pantallas en un juego | 255 |
 | Cosas con estado en una pantalla | 255 en total: una por la pantalla, una por cada `ENEMY` y cada `CRUMB`, y una por cada `OBSTACLE`, `DECORATION`, `HARMFUL` y `HOTZONE` con `CAN_CHANGE_STATE=1` |
 | BTiles animados, o nombrados por un `ENABLE_BTILE` o `DISABLE_BTILE` | tienen que estar entre los primeros 256 BTiles de la pantalla |
 | `BACKGROUND` en una pantalla | 1 |
@@ -516,15 +514,20 @@ empiezan por `build/`, porque el build trabaja sobre una copia: cambia el ficher
 | `Screen 'Bedroom': undefined BACKGROUND btile 'Bad'` | lo mismo, en `BACKGROUND` | lo mismo |
 | `'Bed' has ACTIVE but not CAN_CHANGE_STATE: write both or none` | solo está uno de los dos | bórralo, o añade el otro si las reglas tienen que cambiar la cosa |
 | `'Bed' has ACTIVE=0 and CAN_CHANGE_STATE=0: it would never be active, ACTIVE=0 needs CAN_CHANGE_STATE=1` | la cosa no podría verse nunca | escribe `CAN_CHANGE_STATE=1` |
-| `screen 'Bedroom' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | un juego de `zx128`, y una pantalla sin `DATASET` | añade `DATASET 0` |
+| `screen 'Bedroom' has no numeric DATASET ('home'): on zx128 and cpc6128 every SCREEN needs DATASET <n>` | un juego de `zx128` o `cpc6128`, y una pantalla sin `DATASET` | añade `DATASET 0` |
 | `Game Config: using SCREEN_TITLES feature, but no TITLE_AREA defined` | una pantalla tiene un `TITLE`, y no hay dónde mostrarlo | añade una `TITLE_AREA` a la configuración |
 | `Syntax error: ... 'TITLE "THE CAVE' not recognized (SCREEN section)` | el título no tiene comillas, o tiene `//` dentro | cierra las comillas; quita el `//` |
 | `Screen 'Bedroom': there must be exactly 20 SCREEN_DATA lines` | al mapa de texto le sobran o le faltan líneas | una línea por cada fila de la zona de juego |
 | `Screen 'Bedroom': SCREEN_DATA lines must be exactly 60 characters long` | una línea es demasiado larga o demasiado corta | dos caracteres por cada columna. Usa un editor con una fuente de ancho fijo, y espacios, no tabuladores, en el mapa |
 | `Screen 'Bedroom': digraph 'XX' is undefined` | el mapa tiene dos caracteres sin `DEFINE` | añádelo; o una línea se ha movido un carácter |
 | `HOTZONE: ... exactly one of ROW or Y must be given` | el sitio o el tamaño está en celdas y en píxeles, o falta | deja uno |
+| `OBSTACLE: ... 'Bed': COL=32 is out of the screen, COL must be 0..31` | una posición que no está en la pantalla de la máquina | corrígela: las filas y las columnas cuentan desde 0 |
+| `OBSTACLE: ... 'Bed': nothing of it is in the GAME_AREA, rows 1..20 and columns 1..30` | no se vería nunca | muévelo, o haz más grande la [`GAME_AREA`](04-GAME-CONFIG.md) |
+| `HERO: ... STARTUP_XPOS=0 puts the hero out of the GAME_AREA, columns 1..30` | el héroe no puede estar ahí | muévelo |
+| `BACKGROUND: ... go out of the GAME_AREA, ...` | el rectángulo es demasiado grande, o empieza demasiado lejos | hazlo más pequeño |
 | `Screen 'Hallway': mismatching btiles at row=2, col=2`, `Screen 'Bedroom': overlapping btiles at row=0, col=1` | un BTile del mapa no tiene todas sus celdas, o una línea se ha movido un carácter. Las filas y las columnas cuentan desde 0 en el mapa | rellena el rectángulo del BTile con su dígrafo |
-| `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | falta uno de los tres | escribe los tres |
+| `OBSTACLE: ... Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | falta uno de los tres | escribe los tres |
+| `OBSTACLE: ... undefined SEQUENCE 'S': btile 'Tree' has none` | el BTile no tiene ninguna secuencia con ese nombre | defínela en el BTile, o corrige el nombre |
 | El héroe va de una pantalla a la otra y vuelve sin parar | llega encima de la hotzone de vuelta | cambia `DEST_HERO_X` o `DEST_HERO_Y` |
 | No pasa nada en una hotzone | el héroe no entra lo suficiente en ella, o está dentro de una pared; o la regla es de otra pantalla | ver [HOTZONE](#hotzone) |
 | La puerta se abre pero sigue habiendo una pared | el mapa de texto, u otra línea, tiene una pared en esas celdas | déjalas vacías |

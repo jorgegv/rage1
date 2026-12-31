@@ -883,16 +883,16 @@ write it so that it compiles to less.
 
 | What you see | Why | What to do |
 |---|---|---|
-| `screen 'X' has no numeric DATASET ('home'): on 128K every SCREEN needs DATASET <n>` | a screen without `DATASET`, on the `zx128`. The `cpc6128` needs it too, but the build does not warn | write `DATASET <n>` in it |
+| `screen 'X' has no numeric DATASET ('home'): on zx128 and cpc6128 every SCREEN needs DATASET <n>` | a screen without `DATASET` | write `DATASET <n>` in it |
 | `has DATASET 'HOME': DATASET must be a number or 'home'` | capitals | `home` in lower case, or a number |
-| A BTILE that your code draws comes out as garbage in some screens | it is only in the dataset of its screens | write `DATASET home` in that BTILE, in lower case: `HOME` there gives no error and does nothing |
+| A BTILE that your code draws comes out as garbage in some screens | it is only in the dataset of its screens | write `DATASET home` in that BTILE |
 | `invalid CODESET '1', it must be 'home' or in range 0..0` | the ZX 128 has only codeset 0 | use `CODESET=0` |
 | `undefined symbol: _name`, only for the 128K machines | a function of a codeset uses something of the program | pass it in `custom_data`, or leave the function in the program |
 | `CODESET: codeset 2 is used but codeset 1 is not...` | the numbers of the codesets have a gap | use them in order, from 0 |
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | a codeset uses the sprite library | draw from the program |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` plus `SIZE` is past the end of the file | correct them |
 | `SCREEN_STORE must be BTILE or CELLMAP` | another word | correct it |
-| `SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE` | with `CELLMAP` they are only for the rules of the screens | put the rule in its screens, or use `BTILE` |
+| `RULE: ... DO ENABLE_BTILE can't be in a rule of the events, ...` | a BTILE belongs to one screen | see [Rules](11-RULES.md#events) |
 | `SHARED_BTILE_CELLS: ... SIZE must be a number from 1 to 16384, not '2K'` | `SIZE=0`, or `SIZE=2K` | write the bytes; to turn it off, `ENABLED=0` |
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | a SUB in the dataset buffer, on the ZX 48 | load it at `0xC000` or higher |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | it cannot be unpacked over itself | give another `ORG_ADDRESS` |
