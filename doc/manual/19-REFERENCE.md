@@ -275,7 +275,7 @@ See [Rules](11-RULES.md).
 | `ENEMIES_KILLED_EQUAL`, `ENEMIES_KILLED_MORE_THAN`, `ENEMIES_KILLED_LESS_THAN` | number | The same, for the enemies killed |
 | `FLOW_VAR_EQUAL`, `FLOW_VAR_MORE_THAN`, `FLOW_VAR_LESS_THAN` | **`VAR_ID`** **`VALUE`** | The variable `VAR_ID` is equal to `VALUE`, more, or less |
 | `GAME_TIME_EQUAL`, `GAME_TIME_MORE_THAN`, `GAME_TIME_LESS_THAN` | seconds | That time has passed in this game, more, or less |
-| `GAME_EVENT_HAPPENED` | event | The [event](#flags-and-events) has happened. Only for `SCREEN __EVENTS__`: in the rules of a screen it is never true |
+| `GAME_EVENT_HAPPENED` | event | The [event](#flags-and-events) has happened. Only for `SCREEN __EVENTS__`: in the rules of a screen it is an error |
 | `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | The function of yours returns something other than 0 |
 
 ### Actions (DO)
@@ -316,7 +316,6 @@ See [Rules](11-RULES.md).
 |---|---|
 | `F_LOOP_REDRAW_HERO` | The hero has to be drawn again |
 | `F_LOOP_WARP_TO_SCREEN` | The game goes to another screen |
-| `F_LOOP_ITEM_GRABBED` | Never on: RAGE1 does not use it. Use the event `E_ITEM_WAS_GRABBED` |
 | `F_LOOP_PLAY_BEEPER_FX` | A sound of `PLAY_SOUND` is waiting to be played |
 | `F_LOOP_PLAY_TRACKER_FX` | An effect of `TRACKER_PLAY_FX` is waiting to be played |
 
