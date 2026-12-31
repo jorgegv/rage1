@@ -16,6 +16,6 @@
 	CRUMB_TYPE	NAME=CsPill BTILE=Mark2 ACTION_FUNCTION=bk_cs_crumb FILE=bk_codeset.c CODESET=0
 	CUSTOM_STATE_DATA	SIZE=8
 	// Arkos2 tracker (U-banking-06: ISR banked calls); the song of
-	// games/default (menu_song)
-	TRACKER		TYPE=arkos2 IN_GAME_SONG=menu_song
+	// games/default (menu_song).  No IN_GAME_SONG: the guest starts it (#538)
+	TRACKER		TYPE=arkos2
 	TRACKER_SONG	NAME=menu_song FILE=game_data/music/song.asm

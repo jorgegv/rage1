@@ -1445,7 +1445,7 @@ sub read_input_data {
                             }
                         } else {
                             # fx_volume is always defined
-                            $item->{'fx_volume'} = 16;	# default value
+                            $ctx->{game_config}->{'tracker'}{'fx_volume'} //= 16;	# default value
                         }
                     }
                     next;
