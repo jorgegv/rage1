@@ -100,7 +100,7 @@ graphics from the tileset and paste them **on the grid of 8x8 pixels**. The widt
 a multiple of the width of a screen, and the height a multiple of its height. With screens of 24x16
 cells, that is, 192x128 pixels, a map of 3x2 screens has 576x256 pixels.
 
-- The empty space is pure black (`000000`).
+- The empty space is pure black (`000000`), or transparent, which MAPGEN reads as black.
 - Nothing else can be on the map: no text, no retouched pixels, no enemies. Each cell that is not
   black must be equal to a cell of the tileset, also in its colours.
 - You can mirror or rotate a graphic when you paste it. MAPGEN recognises it, and writes the BTile
@@ -127,16 +127,14 @@ does not read Tiled's own files: you export the map as a PNG image. The names be
 2. **Add each tileset**: *File > New > New Tileset...*, of type `Based on Tileset Image`. The image
    is the same PNG that you give to MAPGEN. The tiles are of 8 px x 8 px, `Margin` and `Spacing` are 0,
    and `Use transparent color` is off.
-3. **Fill the first layer with black**: choose a black cell of a tileset, and click on the map with the
-   *Bucket Fill Tool* (`F`). This is necessary. The cells that you leave empty are transparent in
-   the image, not black, and MAPGEN stops with `matches no BTILE` for each one.
-4. **Draw** on another tile layer, on top of that one. In the *Tilesets* view, drag over all the cells of
-   a graphic, and place it with the *Stamp Brush* (`B`). `X` and `Y` mirror it, and `Z` rotates it:
-   MAPGEN recognises it.
-5. **Export the image**: *File > Export As Image...*, to `game_data/png/map.png`, with `Use current
+3. **Draw** on a tile layer. In the *Tilesets* view, drag over all the cells of a graphic, and place it
+   with the *Stamp Brush* (`B`). `X` and `Y` mirror it, and `Z` rotates it: MAPGEN recognises it. Leave
+   the empty space without tiles: it is transparent in the image, and MAPGEN reads it as black.
+4. **Export the image**: *File > Export As Image...*, to `game_data/png/map.png`, with `Use current
    zoom level` and `Draw tile grid` off. The image must have the exact size of the map: 72x32 tiles are
-   576x256 pixels.
-6. **Run MAPGEN** on that image, as in [step 4](#step-4-run-mapgen).
+   576x256 pixels. A layer that is hidden in Tiled, for example one with the doors, is not in the image,
+   and nothing tells you: show all the layers before you export.
+5. **Run MAPGEN** on that image, as in [step 4](#step-4-run-mapgen).
 
 To see where each screen ends, go to *Edit > Preferences*, `Interface`, and set the `Major grid` to the
 size of a screen, here 24 by 16 tiles. Those lines of the grid are stronger. They are not in the image.
@@ -155,7 +153,8 @@ QT_QPA_PLATFORM=offscreen tmxrasterizer --no-smoothing map.tmx game_data/png/map
 ```
 
 `map.tmx` is the map as Tiled saves it. `QT_QPA_PLATFORM=offscreen` is for a computer without a
-screen, such as a server. You can put the command [in the Makefile](#running-it-from-the-makefile).
+screen, such as a server. The hidden layers are left out here too. You can put the command
+[in the Makefile](#running-it-from-the-makefile).
 
 ### The .mapdef file
 
@@ -499,7 +498,7 @@ END_BTILE
 | `--hotzone-color must be one of the 15 ZX colors` (or `--auto-hotzone-bgcolor`) | The colour is not one of the ZX, or is not written as `RRGGBB` | Take it from the table in [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | The size of the map is wrong | Make it an exact number of cells |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (or rows) | `--screen-cols` or `--screen-rows` is wrong, or the map is | Correct the one that is wrong |
-| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour; or the background is transparent, not black | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour; or a part of it is [equal to a cell of a tileset](#doors-that-you-draw) | Go to that pixel of the map in your editor, and make it larger or delete it, or use another `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | A graphic has cells all of the colour of the hotzones. If you drew a hotzone there, it, or a part of it, was [taken for that BTile](#doors-that-you-draw) | Use another `--hotzone-color`. If it is a graphic and not a hotzone, there is nothing to do |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | You drew a hotzone on an empty screen, or across the border with one. The numbers are pixels of the map, and the row and the column of the screen | Draw something on that screen, or delete the hotzone |

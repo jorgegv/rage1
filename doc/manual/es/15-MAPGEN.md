@@ -102,7 +102,7 @@ Copia los gráficos del tileset y pégalos **sobre la cuadrícula de 8x8 píxele
 que ser un múltiplo del ancho de una pantalla, y el alto un múltiplo de su alto. Con pantallas de 24x16
 celdas, es decir, 192x128 píxeles, un mapa de 3x2 pantallas tiene 576x256 píxeles.
 
-- El espacio vacío es negro puro (`000000`).
+- El espacio vacío es negro puro (`000000`), o transparente, que MAPGEN lee como negro.
 - En el mapa no puede haber nada más: ni texto, ni píxeles retocados, ni enemigos. Cada celda que no es
   negra tiene que ser igual a una celda del tileset, también en sus colores.
 - Puedes reflejar o girar un gráfico cuando lo pegas. MAPGEN lo reconoce, y escribe el BTile que hace
@@ -130,16 +130,14 @@ de Tiled 1.12, en inglés.
 2. **Añade cada tileset**: *File > New > New Tileset...*, de tipo `Based on Tileset Image`. La imagen es el
    mismo PNG que le das a MAPGEN. Los tiles son de 8 px x 8 px, `Margin` y `Spacing` valen 0, y `Use
    transparent color` está desactivado.
-3. **Rellena de negro la primera capa**: elige una celda negra de un tileset, y haz clic en el mapa con el
-   *Bucket Fill Tool* (`F`). Es necesario. Las celdas que dejas vacías son transparentes en la imagen, no
-   negras, y MAPGEN se para con un `matches no BTILE` por cada una.
-4. **Dibuja** en otra capa de tiles, encima de esa. En la vista *Tilesets*, arrastra el ratón por todas las
-   celdas de un gráfico, y colócalo con el *Stamp Brush* (`B`). `X` e `Y` lo reflejan, y `Z` lo gira:
-   MAPGEN lo reconoce.
-5. **Exporta la imagen**: *File > Export As Image...*, a `game_data/png/map.png`, con `Use current zoom
+3. **Dibuja** en una capa de tiles. En la vista *Tilesets*, arrastra el ratón por todas las celdas de un
+   gráfico, y colócalo con el *Stamp Brush* (`B`). `X` e `Y` lo reflejan, y `Z` lo gira: MAPGEN lo
+   reconoce. Deja sin tiles el espacio vacío: en la imagen es transparente, y MAPGEN lo lee como negro.
+4. **Exporta la imagen**: *File > Export As Image...*, a `game_data/png/map.png`, con `Use current zoom
    level` y `Draw tile grid` desactivados. La imagen tiene que tener el tamaño exacto del mapa: 72x32 tiles
-   son 576x256 píxeles.
-6. **Ejecuta MAPGEN** con esa imagen, como en el [paso 4](#paso-4-ejecutar-mapgen).
+   son 576x256 píxeles. Una capa que está oculta en Tiled, por ejemplo una con las puertas, no sale en la
+   imagen, y nada te avisa: muestra todas las capas antes de exportar.
+5. **Ejecuta MAPGEN** con esa imagen, como en el [paso 4](#paso-4-ejecutar-mapgen).
 
 Para ver dónde acaba cada pantalla, ve a *Edit > Preferences*, `Interface`, y pon en `Major grid` el tamaño
 de una pantalla, aquí 24 por 16 tiles. Esas líneas de la cuadrícula se ven más marcadas. No salen en la
@@ -159,7 +157,8 @@ QT_QPA_PLATFORM=offscreen tmxrasterizer --no-smoothing map.tmx game_data/png/map
 ```
 
 `map.tmx` es el mapa tal como lo guarda Tiled. `QT_QPA_PLATFORM=offscreen` es para un ordenador sin
-pantalla, como un servidor. Puedes poner el comando [en el Makefile](#ejecutarlo-desde-el-makefile).
+pantalla, como un servidor. Las capas ocultas tampoco salen aquí. Puedes poner el comando
+[en el Makefile](#ejecutarlo-desde-el-makefile).
 
 ### El fichero .mapdef
 
@@ -504,7 +503,7 @@ END_BTILE
 | `--hotzone-color must be one of the 15 ZX colors` (o `--auto-hotzone-bgcolor`) | El color no es uno de los del ZX, o no está escrito como `RRGGBB` | Tómalo de la tabla de [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | El tamaño del mapa está mal | Haz que sea un número exacto de celdas |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (o filas) | Está mal `--screen-cols` o `--screen-rows`, o lo está el mapa | Corrige el que esté mal |
-| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color; o el fondo es transparente, no negro | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color; o una parte de ella es [igual a una celda de un tileset](#puertas-que-dibujas-tú) | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala, o usa otro `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | Un gráfico tiene celdas todas del color de las hotzones. Si dibujaste ahí una hotzone, toda ella o una parte se ha [tomado por ese BTile](#puertas-que-dibujas-tú) | Usa otro `--hotzone-color`. Si es un gráfico y no una hotzone, no hay que hacer nada |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | Has dibujado una hotzone en una pantalla vacía, o cruzando el borde con una. Los números son píxeles del mapa, y la fila y la columna de la pantalla | Dibuja algo en esa pantalla, o borra la hotzone |
