@@ -316,7 +316,6 @@ See [Rules](11-RULES.md).
 |---|---|
 | `F_LOOP_REDRAW_HERO` | The hero has to be drawn again |
 | `F_LOOP_WARP_TO_SCREEN` | The game goes to another screen |
-| `F_LOOP_ITEM_GRABBED` | Never on: RAGE1 does not use it. Use the event `E_ITEM_WAS_GRABBED` |
 | `F_LOOP_PLAY_BEEPER_FX` | A sound of `PLAY_SOUND` is waiting to be played |
 | `F_LOOP_PLAY_TRACKER_FX` | An effect of `TRACKER_PLAY_FX` is waiting to be played |
 

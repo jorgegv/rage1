@@ -206,8 +206,7 @@ necesitarás:
 
 Se desactivan cuando empieza cada vuelta (`F_LOOP_WARP_TO_SCREEN`, cuando se hace el cambio). Así que
 una regla `GAME_LOOP` solo ve los que han activado las reglas anteriores; una regla `__EVENTS__` los ve
-todos. Hay uno más, `F_LOOP_ITEM_GRABBED`, que el motor no activa nunca: para saber que se ha recogido
-un objeto, usa el evento `E_ITEM_WAS_GRABBED`.
+todos. Para saber que se ha recogido un objeto, usa el evento `E_ITEM_WAS_GRABBED`.
 
 ### Números tuyos: las variables de flujo
 

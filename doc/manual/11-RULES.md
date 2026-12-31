@@ -202,8 +202,7 @@ means. Write it down in a comment, or you will use one twice:
 
 They go off when each turn starts (`F_LOOP_WARP_TO_SCREEN`, when the change is done). So a
 `GAME_LOOP` rule only sees those that the rules before it have set; an `__EVENTS__` rule sees all of
-them. There is one more, `F_LOOP_ITEM_GRABBED`, that the engine never sets: to know that an item was
-picked up, use the event `E_ITEM_WAS_GRABBED`.
+them. To know that an item was picked up, use the event `E_ITEM_WAS_GRABBED`.
 
 ### Numbers of your own: flow variables
 

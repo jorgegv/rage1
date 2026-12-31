@@ -322,7 +322,6 @@ Ver [Reglas](11-RULES.md).
 |---|---|
 | `F_LOOP_REDRAW_HERO` | Hay que volver a dibujar al héroe |
 | `F_LOOP_WARP_TO_SCREEN` | El juego va a otra pantalla |
-| `F_LOOP_ITEM_GRABBED` | El motor no lo activa nunca: usa el evento `E_ITEM_WAS_GRABBED` |
 | `F_LOOP_PLAY_BEEPER_FX` | Hay un sonido de `PLAY_SOUND` esperando a que se toque |
 | `F_LOOP_PLAY_TRACKER_FX` | Hay un efecto de `TRACKER_PLAY_FX` esperando a que se toque |
 
