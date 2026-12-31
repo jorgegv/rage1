@@ -80,13 +80,13 @@ reverse order. There is no table of grids.
 Other forms were measured, with the 56 screens of Cesare in 4 colours (1,451
 cells, 93 in a screen on average, 166 at most), in bytes:
 
-| Form | Cells | Table | Grids | Total |
-|---|---|---|---|---|
-| Not overlapped, no table | 23,216 | 0 | 16,871 | 40,087 |
-| Overlapped, the grid has the addresses | 19,607 | 0 | 27,499 | 47,106 |
-| Overlapped, a grid of 1 byte and a list of the cells of each screen | 19,607 | 0 | 21,098 | 40,705 |
-| Overlapped, in groups of 256 | 20,312 | 716 | 16,835 | 37,863 |
-| The same, mirrored cells stored once | 15,005 | 932 | 17,073 | 33,010 |
+| Form                                                                | Cells  | Table | Grids  | Total  |
+|---------------------------------------------------------------------|--------|-------|--------|--------|
+| Not overlapped, no table                                            | 23,216 | 0     | 16,871 | 40,087 |
+| Overlapped, the grid has the addresses                              | 19,607 | 0     | 27,499 | 47,106 |
+| Overlapped, a grid of 1 byte and a list of the cells of each screen | 19,607 | 0     | 21,098 | 40,705 |
+| Overlapped, in groups of 256                                        | 20,312 | 716   | 16,835 | 37,863 |
+| The same, mirrored cells stored once                                | 15,005 | 932   | 17,073 | 33,010 |
 
 The last one is the one used, with better ways to pack the cells now. How much the
 mirrored cells save depends on the game: Cesare has many BTILEs with `PNG_HMIRROR` or
@@ -108,10 +108,10 @@ the first time that it overlaps another one.
 **The Chain** puts in each group the cells in an order where each one is like the one
 before in some form, and cuts them in segments. A segment is
 
-| Bytes | What |
-|---|---|
-| 2 | how many bytes come after |
-| a cell | the first cell, whole |
+| Bytes                    | What                                                                                                                                                  |
+|--------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 2                        | how many bytes come after                                                                                                                             |
+| a cell                   | the first cell, whole                                                                                                                                 |
 | 1, and those that change | for each 8 bytes of each other cell: a bit for each byte, the first one in bit 7, that says if it changes, and the new values of the ones that change |
 
 and a byte of the table, that has no distances, has in the low bits: `0x10` for the first
@@ -143,21 +143,21 @@ their table, and the milliseconds to walk the table and decode, on average and
 in the slowest screen, worked out from the instructions (with the Greedy, the
 walk alone is 33 and 32):
 
-| Segments | 4 colours, 16 bytes | | ZX 128, 8 bytes | |
-|---|---|---|---|---|
-| | Bytes | ms | Bytes | ms |
-| One | 10,919 | 183, 231 | 5,968 | 94, 143 |
-| Of 32 cells | 11,149 | 83, 122 | 6,064 | 59, 97 |
-| Of 16 cells | 11,345 | 71, 97 | 6,176 | 54, 75 |
-| Of 8 cells | 11,767 | 64, 83 | 6,403 | 50, 69 |
-| Cut where it pays, 32 at most | 11,163 | 62, 95 | 6,116 | 48, 74 |
+| Segments                      | 4 colours, 16 bytes |          | ZX 128, 8 bytes |         |
+|-------------------------------|---------------------|----------|-----------------|---------|
+|                               | Bytes               | ms       | Bytes           | ms      |
+| One                           | 10,919              | 183, 231 | 5,968           | 94, 143 |
+| Of 32 cells                   | 11,149              | 83, 122  | 6,064           | 59, 97  |
+| Of 16 cells                   | 11,345              | 71, 97   | 6,176           | 54, 75  |
+| Of 8 cells                    | 11,767              | 64, 83   | 6,403           | 50, 69  |
+| Cut where it pays, 32 at most | 11,163              | 62, 95   | 6,116           | 48, 74  |
 
 Measured in the machine, drawing a screen, average of the 56 rooms in milliseconds:
 
-| | Greedy | Chain |
-|---|---|---|
-| CPC 6128, 4 colours | 390 | 395 |
-| ZX 128, with the unpacking of the dataset when it changes | 539 | 545 |
+|                                                           | Greedy | Chain |
+|-----------------------------------------------------------|--------|-------|
+| CPC 6128, 4 colours                                       | 390    | 395   |
+| ZX 128, with the unpacking of the dataset when it changes | 539    | 545   |
 
 The difference is smaller than the one worked out above, probably because the segments are
 stored in the form that leaves fewer cells to mirror.
@@ -171,10 +171,10 @@ buffer, and is in the program only if the Chain is selected: it has to win by mo
 that. The bytes that are lost at the end of each bank (with the Chain, less than a
 segment) are not known yet when datagen chooses, and are not counted.
 
-| Cesare, bytes of cells and table | Jigsaw | Greedy | Chain |
-|---|---|---|---|
-| 4 colours | 15,732 | 14,191 | 11,809 |
-| ZX 128 | 7,777 | 7,131 | 6,759 |
+| Cesare, bytes of cells and table | Jigsaw | Greedy | Chain  |
+|----------------------------------|--------|--------|--------|
+| 4 colours                        | 15,732 | 14,191 | 11,809 |
+| ZX 128                           | 7,777  | 7,131  | 6,759  |
 
 ## Drawing a screen, with banks
 
@@ -196,11 +196,11 @@ background and the BTILEs:
 
 The low memory, below the tables of JSP, from the top down:
 
-| What | Bytes | Needed |
-|---|---|---|
+| What                    | Bytes                                                      | Needed                    |
+|-------------------------|------------------------------------------------------------|---------------------------|
 | The cells of the screen | the most in one screen, 256 at most, by the size of a cell | while the screen is shown |
-| The grid | 2 for each cell of the game area | while it is drawn |
-| The table | 1 for each cell of the game, and 1 | while it is drawn |
+| The grid                | 2 for each cell of the game area                           | while it is drawn         |
+| The table               | 1 for each cell of the game, and 1                         | while it is drawn         |
 
 The dataset buffer gets smaller by that, and the build checks that the largest dataset
 fits. The datasets are much smaller too, as they lose most of their BTILEs. The size is
@@ -215,10 +215,10 @@ while a bank is paged: the walk only writes to low memory.
 the screen takes longer, but its dataset is smaller and is unpacked in less. Measured in
 five rooms of Cesare (`CPC_MODE 1_MONO`), in milliseconds:
 
-| | Without | With |
-|---|---|---|
-| Unpack the dataset, when it changes | 228-285 | 38-110 |
-| Draw the screen | 135-212 | 272-365 |
+|                                     | Without | With    |
+|-------------------------------------|---------|---------|
+| Unpack the dataset, when it changes | 228-285 | 38-110  |
+| Draw the screen                     | 135-212 | 272-365 |
 
 So a screen of the same dataset takes some 0.15 seconds more to show, and one of another
 dataset the same or less than before.
@@ -239,12 +239,12 @@ number the cells by drawing and attribute, with the attributes in a packed list 
 game. Both measured, in bytes (cells, table and grids; Cesare is a MONO game, and its
 figures are with the colours of a mock-up in 4 inks):
 
-| Game | Screens | Cells | A plane in each grid | Cells by drawing and attribute |
-|---|---|---|---|---|
-| Cesare, coloured | 56 | 1,434 | 26,453 | 25,704 and what the table grows (1,671 numbers) |
-| `mapgen` | 7 | 34 | 687 | 642 |
-| `tutorial` | 4 | 40 | 620 | 570 |
-| `default` | 3 | 27 | 584 | 469 |
+| Game             | Screens | Cells | A plane in each grid | Cells by drawing and attribute                  |
+|------------------|---------|-------|----------------------|-------------------------------------------------|
+| Cesare, coloured | 56      | 1,434 | 26,453               | 25,704 and what the table grows (1,671 numbers) |
+| `mapgen`         | 7       | 34    | 687                  | 642                                             |
+| `tutorial`       | 4       | 40    | 620                  | 570                                             |
+| `default`        | 3       | 27    | 584                  | 469                                             |
 
 The second is smaller, by 3% in the only big game and some 100 bytes in the small ones,
 but it is not the one used: in low memory it takes a byte more for each number of the
@@ -262,15 +262,15 @@ nothing is drawn then.
 
 **The measured game.** Cesare for the ZX 128 with SP1, `MODE=MONO`, 56 screens, in bytes:
 
-| | `BTILE` | `CELLMAP` |
-|---|---|---|
-| Datasets, packed (with their grids) | 52,166 | 27,295 |
-| Cells and table | 0 | 6,759 |
-| Largest dataset, unpacked | 10,086 | 2,557 |
-| Low memory of the cells, the grid and the table | 0 | 3,963 |
-| Code | 12,010 | 12,616 |
-| Free in banks 1, 3, 4, 6 and 7 | 2,208 | 20,320 |
-| Free in low memory | 1,003 | 3,455 |
+|                                                 | `BTILE` | `CELLMAP` |
+|-------------------------------------------------|---------|-----------|
+| Datasets, packed (with their grids)             | 52,166  | 27,295    |
+| Cells and table                                 | 0       | 6,759     |
+| Largest dataset, unpacked                       | 10,086  | 2,557     |
+| Low memory of the cells, the grid and the table | 0       | 3,963     |
+| Code                                            | 12,010  | 12,616    |
+| Free in banks 1, 3, 4, 6 and 7                  | 2,208   | 20,320    |
+| Free in low memory                              | 1,003   | 3,455     |
 
 The vector table is at `0x8C00` in the first one, as the largest dataset needs it, and at
 `0x8000` in the second. Entering a room takes, on average, 485 ms and 531 if its dataset

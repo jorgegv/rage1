@@ -7,18 +7,18 @@
 	BIN_TARGET	tap,nex
 ```
 
-| Platform | Target | File | What it is |
-|---|---|---|---|
-| `zx48` | `tap` (default) | `game-zx48.tap` | a tape |
-| | `nex` | `game-zx48.nex` | a program for the ZX Spectrum Next |
-| `zx128` | `tap` (default) | `game-zx128.tap` | a tape |
-| | `p3dsk` | `game-zx128-p3dsk.dsk` | a disc for the +3, with files |
-| | `vtdsk` | `game-zx128-vtdsk.dsk` | a disc for the +3, without files, read by tracks |
-| | `nex` | `game-zx128.nex` | a program for the ZX Spectrum Next |
-| `cpc464` | `cdt` (default) | `game-cpc464.cdt` | a tape |
-| | `dsk` | `game-cpc464.dsk` | an AMSDOS disc |
-| `cpc6128` | `dsk` (default) | `game-cpc6128.dsk` | an AMSDOS disc |
-| | `cdt` | `game-cpc6128.cdt` | a tape |
+| Platform  | Target          | File                   | What it is                                       |
+|-----------|-----------------|------------------------|--------------------------------------------------|
+| `zx48`    | `tap` (default) | `game-zx48.tap`        | a tape                                           |
+|           | `nex`           | `game-zx48.nex`        | a program for the ZX Spectrum Next               |
+| `zx128`   | `tap` (default) | `game-zx128.tap`       | a tape                                           |
+|           | `p3dsk`         | `game-zx128-p3dsk.dsk` | a disc for the +3, with files                    |
+|           | `vtdsk`         | `game-zx128-vtdsk.dsk` | a disc for the +3, without files, read by tracks |
+|           | `nex`           | `game-zx128.nex`       | a program for the ZX Spectrum Next               |
+| `cpc464`  | `cdt` (default) | `game-cpc464.cdt`      | a tape                                           |
+|           | `dsk`           | `game-cpc464.dsk`      | an AMSDOS disc                                   |
+| `cpc6128` | `dsk` (default) | `game-cpc6128.dsk`     | an AMSDOS disc                                   |
+|           | `cdt`           | `game-cpc6128.cdt`     | a tape                                           |
 
 All of them have the same game. A build makes the files of the platform that it builds,
 and `make build` in a game copies them to the game directory. A file of an earlier build
@@ -42,14 +42,14 @@ order counts there. `make run BIN_TARGETS=nex` starts another one of them. FUSE
 A regular disc for the Spectrum +3, with files that `CAT` lists and that can be copied
 to another disc. To start the game, choose "Loader" in the menu of the +3.
 
-| File | What it is |
-|---|---|
-| `DISK` | the BASIC program that "Loader" runs: shows `SCREEN` and starts `LOADER` |
-| `SCREEN` | the loading screen, if the game has one |
-| `LOADER` | the loader, written for this game (`engine/loader-zx128/p3dsk.asm.in`) |
-| `BANK1`, `BANK3`... | the banks |
-| `MAIN` | the program and the SUBs above it, packed |
-| `SUB0`, `SUB1`... | the SUBs below `0x8000`, with their order in the game config |
+| File                | What it is                                                               |
+|---------------------|--------------------------------------------------------------------------|
+| `DISK`              | the BASIC program that "Loader" runs: shows `SCREEN` and starts `LOADER` |
+| `SCREEN`            | the loading screen, if the game has one                                  |
+| `LOADER`            | the loader, written for this game (`engine/loader-zx128/p3dsk.asm.in`)   |
+| `BANK1`, `BANK3`... | the banks                                                                |
+| `MAIN`              | the program and the SUBs above it, packed                                |
+| `SUB0`, `SUB1`...   | the SUBs below `0x8000`, with their order in the game config             |
 
 The SUBs run as with the tape ([SINGLE-USE-BLOBS.md](SINGLE-USE-BLOBS.md)): after all
 is loaded, with the disc drive and +3DOS off, the 48K ROM, bank 0 and interrupts
