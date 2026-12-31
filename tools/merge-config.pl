@@ -89,7 +89,7 @@ sub moved_keys {
                 . ( $k =~ /base/ ? ', the build works out the address' :
                     $value =~ /^0(?:x0+)?\z/ ? ', there is no block without SHARED_BTILE_CELLS in the GAME_CONFIG' :
                     ", and write in the GAME_CONFIG for $platform: SHARED_BTILE_CELLS ENABLED=1 SIZE=$value" )
-                . ' (doc/design/SHARED-BTILE-CELLS.md)';
+                . ' (doc/manual/16-MEMORY.md)';
         }
         delete( $game->{'memory_map'}{ $section } ) if not %$keys;
     }

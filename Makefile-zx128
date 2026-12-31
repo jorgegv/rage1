@@ -152,7 +152,7 @@ ifneq ($(SHARED_BTILE_CELLS_DATASET),)
 $(SHARED_DATASET_BIN): $(SHARED_BTILE_CELLS_BIN)
 	echo "DATASET $@ is the block of shared BTile cells"
 	if [ $$( stat -c%s $< ) -gt $(DATASET_MAXSIZE) ]; then \
-		echo "** ERROR: the shared BTile cells ($$( stat -c%s $< ) bytes) go through the dataset buffer, which has $(DATASET_MAXSIZE) bytes: lower the SIZE of SHARED_BTILE_CELLS (doc/design/SHARED-BTILE-CELLS.md)$(if $(CELL_MAPS_TAB), or try SCREEN_STORE BTILE (doc/design/SCREEN-STORE.md))"; \
+		echo "** ERROR: the shared BTile cells ($$( stat -c%s $< ) bytes) go through the dataset buffer, which has $(DATASET_MAXSIZE) bytes: lower the SIZE of SHARED_BTILE_CELLS (doc/manual/16-MEMORY.md)$(if $(CELL_MAPS_TAB), or try SCREEN_STORE BTILE (doc/manual/16-MEMORY.md))"; \
 		exit 1; \
 	fi
 	cp $< $@

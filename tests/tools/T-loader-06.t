@@ -113,7 +113,7 @@ foreach my $c ( [ 3000, 1 ], [ 3001, 0 ] ) {
     my $r = run_make( $zx0 );
     is( !$r->{'status'}, !!$ok, "T-loader-06-buffer: a block of $size bytes and a buffer of 3000: " . ( $ok ? 'accepted' : 'refused' ) )
         or diag( $r->{'out'} . $r->{'err'} );
-    like( $r->{'out'}, qr/\*\* ERROR: the shared BTile cells \(3001 bytes\) go through the dataset buffer, which has 3000 bytes: lower the SIZE of SHARED_BTILE_CELLS \(doc\/SHARED-BTILE-CELLS\.md\)$/m, 'T-loader-06-buffer: the message' )
+    like( $r->{'out'}, qr/\*\* ERROR: the shared BTile cells \(3001 bytes\) go through the dataset buffer, which has 3000 bytes: lower the SIZE of SHARED_BTILE_CELLS \(doc\/manual\/16-MEMORY\.md\)$/m, 'T-loader-06-buffer: the message' )
         if not $ok;
 }
 

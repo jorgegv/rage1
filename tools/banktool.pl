@@ -282,7 +282,7 @@ if ( ( $total <= $free ) and ( $max_ds <= $max_free ) ) {
 
 # what to try when the banks are too small; nothing with -m 0, a game with
 # SCREEN_STORE CELLMAP and nothing to put in the cell maps
-my $other_store = ( defined( $opt_m ) and not $opt_m ) ? '' : '; try SCREEN_STORE ' . ( $opt_m ? 'BTILE' : 'CELLMAP' ) . ' (doc/design/SCREEN-STORE.md)';
+my $other_store = ( defined( $opt_m ) and not $opt_m ) ? '' : '; try SCREEN_STORE ' . ( $opt_m ? 'BTILE' : 'CELLMAP' ) . ' (doc/manual/16-MEMORY.md)';
 
 scalar( @indexes ) or
     die "There is no dataset layout possible with the available memory banks: there are no datasets, as no screen has a DATASET\n";
