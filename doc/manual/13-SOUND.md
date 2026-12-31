@@ -483,7 +483,7 @@ And with any packed song:
 | `TRACKER: ... tracker type vortex2 does not support Sound FX` | `FX_CHANNEL` with `vortex2` | Take it out, or use `arkos2` |
 | `Arkos songs can only be in AKS or ASM format` | The file is of another kind | Use `.aks` or `.asm` |
 | `Could not rename ... song.asm to ...` | The file does not exist, or its path is wrong | The path starts with `game_data/` |
-| `TRACKER_SONG: ... file ... has no label '_tracker_song_a': ...` | The three lines at the top of the `.asm` do not have the `NAME` of the song | Correct them |
+| `TRACKER_SONG: ... file ... has no label '_tracker_song_a': ...` | The label `_tracker_song_` and the `NAME` of the song is not in the `.asm` | Correct the three lines at its top |
 | `TRACKER_SONG: 'x': the first song can't have an ADDRESS...` | The engine chooses the first song when the program starts | Write another song before it |
 | A song is chosen and there is silence | `TRACKER_MUSIC_START` is missing | Add it after `TRACKER_SELECT_SONG` |
 | The effect is not heard when the song changes | Choosing a song stops the effects | Play the effect after it |

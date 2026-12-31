@@ -70,8 +70,9 @@ añadir las cosas que no están en la imagen.
 Cuentan desde la esquina de la pantalla, no desde la esquina de la zona de juego. La **zona de juego**
 es la parte de la pantalla donde ocurre el juego, y la eliges en
 [la configuración del juego](04-GAME-CONFIG.md). La parte de un BTile que cae fuera de la zona de
-juego no se dibuja. El build se para si una cosa no tiene nada dentro de ella, si el héroe empieza fuera,
-o si un `BACKGROUND` se sale.
+juego no se dibuja. Si una cosa no tiene nada dentro de ella, el build da un aviso y sigue: una regla
+puede usar un item que está ahí, por ejemplo. Pero el build se para si el héroe empieza fuera, o si un
+`BACKGROUND` se sale.
 
 En el CPC, donde la pantalla puede estar colocada dentro de otra más grande, cuentan desde la esquina
 de la pantalla del propio juego: ver [El Amstrad CPC](17-CPC.md).
@@ -522,7 +523,8 @@ empiezan por `build/`, porque el build trabaja sobre una copia: cambia el ficher
 | `Screen 'Bedroom': digraph 'XX' is undefined` | el mapa tiene dos caracteres sin `DEFINE` | añádelo; o una línea se ha movido un carácter |
 | `HOTZONE: ... exactly one of ROW or Y must be given` | el sitio o el tamaño está en celdas y en píxeles, o falta | deja uno |
 | `OBSTACLE: ... 'Bed': COL=32 is out of the screen, COL must be 0..31` | una posición que no está en la pantalla de la máquina | corrígela: las filas y las columnas cuentan desde 0 |
-| `OBSTACLE: ... 'Bed': nothing of it is in the GAME_AREA, rows 1..20 and columns 1..30` | no se vería nunca | muévelo, o haz más grande la [`GAME_AREA`](04-GAME-CONFIG.md) |
+| `HOTZONE: ... 'Door' is out of the screen: it starts at pixel X=80 Y=200, ...`, o `is too big: it ends at pixel ...` | empieza fuera de la pantalla, o en el ZX termina después del píxel 255 | corrige su sitio o su tamaño |
+| `Warning: OBSTACLE: ... 'Bed': nothing of it is in the GAME_AREA, rows 1..20 and columns 1..30` | no se verá nunca. No para el build | si no lo querías así, muévelo, o haz más grande la [`GAME_AREA`](04-GAME-CONFIG.md) |
 | `HERO: ... STARTUP_XPOS=0 puts the hero out of the GAME_AREA, columns 1..30` | el héroe no puede estar ahí | muévelo |
 | `BACKGROUND: ... go out of the GAME_AREA, ...` | el rectángulo es demasiado grande, o empieza demasiado lejos | hazlo más pequeño |
 | `Screen 'Hallway': mismatching btiles at row=2, col=2`, `Screen 'Bedroom': overlapping btiles at row=0, col=1` | un BTile del mapa no tiene todas sus celdas, o una línea se ha movido un carácter. Las filas y las columnas cuentan desde 0 en el mapa | rellena el rectángulo del BTile con su dígrafo |

@@ -67,7 +67,8 @@ are not in the picture.
 They count from the corner of the screen, not from the corner of the game area. The **game area**
 is the part of the screen where the game happens, and you choose it in
 [the game configuration](04-GAME-CONFIG.md). The part of a BTile that falls out of the game area
-isn't drawn. The build stops if nothing of a thing is in it, if the hero starts out of it, or if a
+isn't drawn. If nothing of a thing is in it, the build gives a warning and goes on: a rule can use an
+item that is there, for example. But the build stops if the hero starts out of it, or if a
 `BACKGROUND` goes out of it.
 
 On the CPC, where the screen may be placed inside a bigger one, they count from the corner of the
@@ -511,7 +512,8 @@ In the messages, `Bedroom` is the screen and `Bed` the thing with the problem. F
 | `Screen 'Bedroom': digraph 'XX' is undefined` | the map has two characters with no `DEFINE` | add it; or a line has moved by one character |
 | `HOTZONE: ... exactly one of ROW or Y must be given` | the place or the size is in cells and in pixels, or is missing | leave one |
 | `OBSTACLE: ... 'Bed': COL=32 is out of the screen, COL must be 0..31` | a position that isn't on the screen of the machine | correct it: rows and columns count from 0 |
-| `OBSTACLE: ... 'Bed': nothing of it is in the GAME_AREA, rows 1..20 and columns 1..30` | it would never be seen | move it, or make the [`GAME_AREA`](04-GAME-CONFIG.md) larger |
+| `HOTZONE: ... 'Door' is out of the screen: it starts at pixel X=80 Y=200, ...`, or `is too big: it ends at pixel ...` | it starts out of the screen, or on the ZX it ends after pixel 255 | correct its place or its size |
+| `Warning: OBSTACLE: ... 'Bed': nothing of it is in the GAME_AREA, rows 1..20 and columns 1..30` | it will never be seen. It doesn't stop the build | if you didn't want it so, move it, or make the [`GAME_AREA`](04-GAME-CONFIG.md) larger |
 | `HERO: ... STARTUP_XPOS=0 puts the hero out of the GAME_AREA, columns 1..30` | he can't be there | move him |
 | `BACKGROUND: ... go out of the GAME_AREA, ...` | the rectangle is too large, or starts too far | make it smaller |
 | `Screen 'Hallway': mismatching btiles at row=2, col=2`, `Screen 'Bedroom': overlapping btiles at row=0, col=1` | a BTile of the map doesn't have all its cells, or a line has moved by one character. Rows and columns count from 0 in the map | fill the rectangle of the BTile with its digraph |

@@ -567,8 +567,9 @@ no existe, así que también está "undefined" en todas las pantallas que lo usa
 ### Errores del compilador de C
 
 datagen no puede comprobar las palabras que copia en el código C y que no conoce: los nombres de tus
-funciones, las constantes de tu propio código C en las reglas, los efectos `BEEPFX_`. Si una no es
-correcta, el error llega más tarde, del compilador, y habla de un fichero que no has escrito tú:
+funciones, los efectos `BEEPFX_`, y un nombre para uno de tus flags, donde la regla necesita su número
+(las reglas no conocen las constantes de tu código C). Si una no es correcta, el error llega más tarde,
+del compilador, y habla de un fichero que no has escrito tú:
 
 ```
 build/generated/game_data.c:890: error 20: Undefined identifier 'F_DAD_CALLED'

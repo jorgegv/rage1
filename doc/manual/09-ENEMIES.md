@@ -257,7 +257,8 @@ What happens then is in [The hero](08-HERO.md).
 | `ENEMY: ... unknown argument SPEEDDELAY` | the name is misspelt | compare it with [the table](#in-short) |
 | `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be one of INK_BLACK, ..., not 'WHITE'` | there is only that kind of movement; the colour is one of the eight `INK_` names | correct it |
 | `ENEMY: ... XMIN=200 is greater than XMAX=184` | the limits of the box are the other way round | exchange them |
-| `ENEMY: ... YMAX=236 is out of the screen, YMAX must be 0..191`, `nothing of it is in the GAME_AREA, ...` | the box isn't on the screen, or isn't in the game area | correct it: see [The box](#the-box) |
+| `ENEMY: ... its box is out of the screen: ...`, or `XMAX=300 is too big, XMAX must be 0..255` | the box isn't on the screen; or, on the ZX, a number is larger than 255 | correct it: see [The box](#the-box) |
+| `Warning: ENEMY: ... nothing of it is in the GAME_AREA, ...` | the box isn't in the game area, so the enemy will never be seen. It doesn't stop the build | if you didn't want it so, correct the box |
 | The enemy goes into the right or the bottom wall | the box is for its top left corner | take the size of the sprite from `XMAX`, `YMAX`: see [The box](#the-box) |
 | It goes over the walls | `BOUNCE` is 0 | write `BOUNCE=1`, or make the box smaller |
 | It moves in jumps, or very slowly | `SPEED_DELAY` is large, or is 0 | use 1 or 2 |

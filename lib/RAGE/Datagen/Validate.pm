@@ -173,17 +173,18 @@ sub cpc_columns {
     return { '2' => 80, '0' => 20, '0_IMASK' => 20 }->{ cpc_mode( $ctx ) } // 40;
 }
 
-# the positions of what is in the screens must be positions of the screen, and
-# something of it must be in the GAME_AREA (#536): the engine draws only the part
-# of a BTILE that is there, and the hero can't leave it.  A BACKGROUND is not cut,
-# so it must be whole in the GAME_AREA
+# the positions of what is in the screens must be positions of the screen (#536).
+# With nothing of it in the GAME_AREA there is only a warning: it is never seen,
+# but an ITEM there can be given by a rule.  The hero can't leave the GAME_AREA,
+# and a BACKGROUND is not cut, so it must be whole in it.  The box of an ENEMY and
+# a HOTZONE can go past the end of the screen, up to what a pos_int_t can hold
 sub check_positions_are_valid {
     my $ctx = shift;
     my $errors = 0;
     my ( undef, $rows, $cols ) = screen_size( $ctx );
     my ( $xmax, $ymax ) = ( 8 * $cols - 1, 8 * $rows - 1 );
-    my %max = ( ROW => $rows - 1, COL => $cols - 1, ( map { $_ => $xmax } qw( XMIN XMAX INITX STARTUP_XPOS DEST_HERO_X ) ),
-        ( map { $_ => $ymax } qw( YMIN YMAX INITY STARTUP_YPOS DEST_HERO_Y ) ) );
+    my $pos_max = ( $ctx->{game_config}{'platform'} // '' ) =~ /^cpc/ ? 65535 : 255;	# pos_int_t
+    my %max = ( ROW => $rows - 1, COL => $cols - 1, STARTUP_XPOS => $xmax, DEST_HERO_X => $xmax, STARTUP_YPOS => $ymax, DEST_HERO_Y => $ymax );
     my $report = sub { warn "$_[0]\n"; $errors++; };
     my $check = sub {
         my ( $what, $element, @args ) = @_;
@@ -205,7 +206,7 @@ sub check_positions_are_valid {
     my $check_area = sub {
         my ( $what, $left, $right, $top, $bottom ) = @_;
         return if not $is_out->( 'X', $left, $right ) and not $is_out->( 'Y', $top, $bottom );
-        $report->( "$what: nothing of it is in the GAME_AREA, rows $area->{'top'}..$area->{'bottom'} and columns $area->{'left'}..$area->{'right'}" );
+        warn( "Warning: $what: nothing of it is in the GAME_AREA, rows $area->{'top'}..$area->{'bottom'} and columns $area->{'left'}..$area->{'right'}\n" );
     };
     # what has the size of a BTILE or of a sprite; one that is not defined is
     # reported by other checks
@@ -246,10 +247,15 @@ sub check_positions_are_valid {
         foreach my $enemy ( @{ $screen->{'enemies'} } ) {
             my $what = "ENEMY: $enemy->{'where'}: '$enemy->{'name'}'";
             my $before = $errors;
-            $check->( $what, $enemy, qw( XMIN XMAX INITX YMIN YMAX INITY ) );
+            foreach my $arg ( qw( XMIN XMAX INITX YMIN YMAX INITY ) ) {
+                my $value = $enemy->{ lc( $arg ) };
+                $report->( "$what: $arg=$value is too big, $arg must be 0..$pos_max" ) if $value > $pos_max;
+            }
             foreach my $axis ( qw( X Y ) ) {
                 my ( $min, $max ) = map { $enemy->{ lc( $axis ) . $_ } } qw( min max );
                 $report->( "$what: ${axis}MIN=$min is greater than ${axis}MAX=$max" ) if $min > $max;
+                my $last = $axis eq 'X' ? $xmax : $ymax;
+                $report->( "$what: its box is out of the screen: ${axis}MIN=$min, and the last pixel is $axis=$last" ) if $min > $last and $min <= $pos_max;
             }
             my $sprite = $sprite{ $enemy->{'sprite'} };
             next if $errors != $before or not defined( $sprite );
@@ -258,11 +264,14 @@ sub check_positions_are_valid {
         foreach my $hz ( @{ $screen->{'hotzones'} } ) {
             my ( $left, $top ) = ( $hz->{'x'} // $hz->{'col'} * 8, $hz->{'y'} // $hz->{'row'} * 8 );
             my ( $right, $bottom ) = ( $left + ( $hz->{'pix_width'} // $hz->{'width'} * 8 ) - 1, $top + ( $hz->{'pix_height'} // $hz->{'height'} * 8 ) - 1 );
-            if ( $right > $xmax or $bottom > $ymax ) {
-                $report->( "HOTZONE: $hz->{'where'}: '$hz->{'name'}' goes out of the screen: it ends at pixel X=$right Y=$bottom, and the last one is X=$xmax Y=$ymax" );
-                next;
+            my $what = "HOTZONE: $hz->{'where'}: '$hz->{'name'}'";
+            if ( $left > $xmax or $top > $ymax ) {
+                $report->( "$what is out of the screen: it starts at pixel X=$left Y=$top, and the last one is X=$xmax Y=$ymax" );
+            } elsif ( $right > $pos_max or $bottom > $pos_max ) {
+                $report->( "$what is too big: it ends at pixel X=$right Y=$bottom, and it can't go past $pos_max" );
+            } else {
+                $check_area->( $what, $left, $right, $top, $bottom );
             }
-            $check_area->( "HOTZONE: $hz->{'where'}: '$hz->{'name'}'", $left, $right, $top, $bottom );
         }
         my $bg = $screen->{'background'};
         next if not defined( $bg ) or not defined( $area );
@@ -630,7 +639,8 @@ sub check_game_config_is_valid {
                 $errors++;
             }
         }
-        # an Arkos 2 song in .asm is linked by the name of its label (#536)
+        # an Arkos 2 song in .asm is linked by the name of its label, which can be
+        # defined in any way: label:, defc, equ, or in a file that it includes (#536)
         foreach my $song ( grep { $_->{'file'} =~ /\.asm$/i } @{ ( $tracker->{'type'} // '' ) eq 'arkos2' ? $tracker->{'songs'} // [] : [] } ) {
             my $label = "_tracker_song_$song->{'name'}";
             my $text = '';
@@ -638,7 +648,7 @@ sub check_game_config_is_valid {
                 local $/;
                 $text = <$asm> // '';
             }
-            next if $text =~ /^[ \t.]*\Q$label\E\b/m;
+            next if $text =~ /\b\Q$label\E\b|^[ \t]*(?i:include)\b/m;
             warn "TRACKER_SONG: $song->{'where'}: file $song->{'file'} has no label '$label': the label of a song in an .asm file is _tracker_song_ and its NAME\n";
             $errors++;
         }

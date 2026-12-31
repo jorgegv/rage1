@@ -487,7 +487,7 @@ Y con cualquier canción comprimida:
 | `TRACKER: ... tracker type vortex2 does not support Sound FX` | `FX_CHANNEL` con `vortex2` | Quítalo, o usa `arkos2` |
 | `Arkos songs can only be in AKS or ASM format` | El fichero es de otro tipo | Usa `.aks` o `.asm` |
 | `Could not rename ... song.asm to ...` | El fichero no existe, o su ruta está mal | La ruta empieza por `game_data/` |
-| `TRACKER_SONG: ... file ... has no label '_tracker_song_a': ...` | Las tres líneas del principio del `.asm` no tienen el `NAME` de la canción | Corrígelas |
+| `TRACKER_SONG: ... file ... has no label '_tracker_song_a': ...` | La etiqueta `_tracker_song_` y el `NAME` de la canción no está en el `.asm` | Corrige las tres líneas del principio |
 | `TRACKER_SONG: 'x': the first song can't have an ADDRESS...` | El motor elige la primera canción cuando arranca el programa | Escribe otra canción antes de ella |
 | Se elige una canción y hay silencio | Falta `TRACKER_MUSIC_START` | Añádelo después de `TRACKER_SELECT_SONG` |
 | No se oye el efecto cuando cambia la canción | Elegir una canción detiene los efectos | Toca el efecto después |

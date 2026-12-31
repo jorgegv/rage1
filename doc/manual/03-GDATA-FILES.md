@@ -558,8 +558,9 @@ does not exist, so it is also "undefined" in all the screens that use it.
 ### Errors of the C compiler
 
 datagen cannot check the words that it copies into the C code and that it does not know: the names of
-your functions, the constants of your own C code in the rules, the `BEEPFX_` effects. If one is not
-right, the error comes later, from the compiler, and talks about a file that you have not written:
+your functions, the `BEEPFX_` effects, and a name for one of your flags, where a rule needs its number
+(the rules do not know the constants of your C code). If one is not right, the error comes later, from
+the compiler, and talks about a file that you have not written:
 
 ```
 build/generated/game_data.c:890: error 20: Undefined identifier 'F_DAD_CALLED'

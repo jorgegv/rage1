@@ -1,8 +1,0 @@
-// Walls at the screen edges, outside the game area of the other variants, at the
-// far end of the U-bullet-03-edge shots:
-//   EL col 0 row 20 (x 0-7, y 160-167), across from a shot to the right
-//   ER col 31 row 18 (x 248-255, y 144-151), across from a shot to the left
-PATCH_SCREEN NAME=Screen01
-	OBSTACLE	NAME=EL		BTILE=Wall1x1	ROW=20 COL=0
-	OBSTACLE	NAME=ER		BTILE=Wall1x1	ROW=18 COL=31
-END_SCREEN

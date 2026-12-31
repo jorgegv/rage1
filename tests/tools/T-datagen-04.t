@@ -374,14 +374,7 @@ my @cases = (
         qr/^OBSTACLE: .*, line 6: 'Wall': ROW=24 is out of the screen, ROW must be 0\.\.23$/m, [ $SCR, 6 ] ],
     [ 'position-col', sub { screen( $_[0], sprintf( $wall, 1, 32 ) ) },
         qr/^OBSTACLE: .*, line 6: 'Wall': COL=32 is out of the screen, COL must be 0\.\.31$/m, [ $SCR, 6 ] ],
-    # nothing of it in the GAME_AREA, rows 1..21 and columns 1..30 (Block is
-    # one cell, and Hero one cell)
-    ( map { my ( $id, $what, $line ) = @$_; [ "position-area-$id", sub { gc( $_[0], 'CRUMB_TYPE NAME=Pill BTILE=Block' ); inventory( $_[0] ); screen( $_[0], $line ) },
-        qr/^$what: .*, line 6: '\w+': nothing of it is in the GAME_AREA, rows 1\.\.21 and columns 1\.\.30$/m, [ $SCR, 6 ] ] }
-        [ 'row', 'DECORATION', 'DECORATION NAME=D BTILE=Block ROW=22 COL=1' ], [ 'col', 'OBSTACLE', sprintf( $wall, 1, 31 ) ],
-        [ 'left', 'HARMFUL', 'HARMFUL NAME=F BTILE=Block ROW=1 COL=0' ], [ 'item', 'ITEM', 'ITEM NAME=Key BTILE=Block ROW=0 COL=1' ],
-        [ 'crumb', 'CRUMB', 'CRUMB NAME=C1 TYPE=Pill ROW=1 COL=31' ], [ 'hotzone', 'HOTZONE', 'HOTZONE NAME=H X=248 Y=8 PIX_WIDTH=8 PIX_HEIGHT=8' ],
-        [ 'enemy', 'ENEMY', enemy_with( 'XMIN', 248 ) =~ s/XMAX=\d+/XMAX=250/r ] ),
+    # the hero must be in the GAME_AREA, rows 1..21 and columns 1..30 (he is one cell)
     [ 'position-area-hero', sub { edit_file( $_[0], $SCR, qr/STARTUP_YPOS=16/, 'STARTUP_YPOS=176' ) },
         qr/^HERO: .*: STARTUP_YPOS=176 puts the hero out of the GAME_AREA, rows 1\.\.21$/m, [ $SCR, 4 ] ],
     [ 'position-area-warp', sub { main_rule( $_[0], 'DO WARP_TO_SCREEN DEST_SCREEN=Main DEST_HERO_X=0' ) },
@@ -398,16 +391,22 @@ my @cases = (
         qr/^HERO: .*, line 4: STARTUP_YPOS=192 is out of the screen, STARTUP_YPOS must be 0\.\.191$/m, [ $SCR, 4 ] ],
     [ 'position-warp', sub { main_rule( $_[0], 'DO WARP_TO_SCREEN DEST_SCREEN=Main DEST_HERO_X=256' ) },
         qr/^RULE: .*, line 4: DO WARP_TO_SCREEN: DEST_HERO_X=256 is out of the screen/m, [ $RULE, 4 ] ],
-    ( map { my ( $arg, $value ) = @$_; [ 'position-enemy-' . lc( $arg ), sub { screen( $_[0], enemy_with( $arg, $value ) ) },
-            qr/^ENEMY: .*, line 6: 'E1': $arg=$value is out of the screen/m, [ $SCR, 6 ] ] } [ 'XMAX', 256 ], [ 'YMAX', 192 ], [ 'INITX', 256 ], [ 'INITY', 192 ] ),
+    # what a pos_int_t can't hold: on the ZX, more than 255
+    ( map { my $arg = $_; [ 'position-enemy-' . lc( $arg ), sub { screen( $_[0], enemy_with( $arg, 256 ) ) },
+            qr/^ENEMY: .*, line 6: 'E1': $arg=256 is too big, $arg must be 0\.\.255$/m, [ $SCR, 6 ] ] } qw( XMAX INITX ) ),
+    [ 'position-enemy-ymax', sub { screen( $_[0], enemy_with( 'YMAX', 256 ) ) }, qr/^ENEMY: .*, line 6: YMAX must be a number from 0 to 255, not '256'/m, [ $SCR, 6 ] ],
+    [ 'position-enemy-box', sub { screen( $_[0], enemy_with( 'YMIN', 192 ) =~ s/YMAX=\d+/YMAX=200/r ) },
+        qr/^ENEMY: .*, line 6: 'E1': its box is out of the screen: YMIN=192, and the last pixel is Y=191$/m, [ $SCR, 6 ] ],
     [ 'enemy-xmin-xmax', sub { screen( $_[0], enemy_with( 'XMIN', 101 ) ) }, qr/^ENEMY: .*, line 6: 'E1': XMIN=101 is greater than XMAX=100$/m, [ $SCR, 6 ] ],
     [ 'enemy-ymin-ymax', sub { screen( $_[0], enemy_with( 'YMIN', 9 ) ) }, qr/^ENEMY: .*, line 6: 'E1': YMIN=9 is greater than YMAX=8$/m, [ $SCR, 6 ] ],
     [ 'position-hotzone', sub { screen( $_[0], 'HOTZONE NAME=H X=250 Y=8 PIX_WIDTH=7 PIX_HEIGHT=8' ) },
-        qr/^HOTZONE: .*, line 6: 'H' goes out of the screen: it ends at pixel X=256 Y=15, and the last one is X=255 Y=191$/m, [ $SCR, 6 ] ],
+        qr/^HOTZONE: .*, line 6: 'H' is too big: it ends at pixel X=256 Y=15, and it can't go past 255$/m, [ $SCR, 6 ] ],
+    [ 'position-hotzone-cells', sub { screen( $_[0], 'HOTZONE NAME=H ROW=20 COL=1 WIDTH=1 HEIGHT=13' ) },
+        qr/^HOTZONE: .*, line 6: 'H' is too big: it ends at pixel X=15 Y=263, and it can't go past 255$/m, [ $SCR, 6 ] ],
     [ 'position-hotzone-cpc', sub { screen( $_[0], 'HOTZONE NAME=H X=312 Y=8 PIX_WIDTH=8 PIX_HEIGHT=8' ) },	# column 39, in a map for 40
-        qr/^HOTZONE: .*, line 6: 'H' goes out of the screen: it ends at pixel X=319 Y=15, and the last one is X=255 Y=191$/m, [ $SCR, 6 ] ],
-    [ 'position-hotzone-cells', sub { screen( $_[0], 'HOTZONE NAME=H ROW=20 COL=1 WIDTH=1 HEIGHT=5' ) },
-        qr/^HOTZONE: .*, line 6: 'H' goes out of the screen: it ends at pixel X=15 Y=199/m, [ $SCR, 6 ] ],
+        qr/^HOTZONE: .*, line 6: 'H' is out of the screen: it starts at pixel X=312 Y=8, and the last one is X=255 Y=191$/m, [ $SCR, 6 ] ],
+    [ 'position-hotzone-below', sub { screen( $_[0], 'HOTZONE NAME=H X=8 Y=192 PIX_WIDTH=8 PIX_HEIGHT=8' ) },
+        qr/^HOTZONE: .*, line 6: 'H' is out of the screen: it starts at pixel X=8 Y=192/m, [ $SCR, 6 ] ],
     ( map { my ( $id, $args ) = @$_; [ "position-background-$id", sub { screen( $_[0], "BACKGROUND BTILE=Block $args" ) },
             qr/^BACKGROUND: .*, line 6: its rows \d+\.\.\d+ and columns \d+\.\.\d+ go out of the GAME_AREA, rows 1\.\.21 and columns 1\.\.30$/m, [ $SCR, 6 ] ] }
         [ 'top', 'ROW=0 COL=1 WIDTH=1 HEIGHT=1' ], [ 'left', 'ROW=1 COL=0 WIDTH=1 HEIGHT=1' ],
@@ -562,8 +561,7 @@ for my $case ( [ 'cpc6128-no-dataset', 'cpc6128', sub { edit_file( $_[0], $SCR, 
                  qr/^SCREEN: .*Main\.gdata, line 1: screen 'Main' has no numeric DATASET \('home'\): on zx128 and cpc6128 every SCREEN needs DATASET <n>/m ],
                [ 'cpc464-no-dataset', 'cpc464', sub { edit_file( $_[0], $SCR, qr/^\tDATASET.*\n/m, '' ) } ],
                [ 'cpc-position-col', 'cpc464', sub { screen( $_[0], sprintf( $wall, 24, 40 ) ) }, qr/^OBSTACLE: .*, line 6: 'Wall': COL=40 is out of the screen, COL must be 0\.\.39$/m ],
-               [ 'cpc-position-area', 'cpc464', sub { screen( $_[0], sprintf( $wall, 1, 31 ) ) }, qr/^OBSTACLE: .*, line 6: 'Wall': nothing of it is in the GAME_AREA, rows 1\.\.21 and columns 1\.\.30$/m ],
-               [ 'cpc-position', 'cpc464', sub { game_area( $_[0], 24, 39 ); screen( $_[0], sprintf( $wall, 24, 39 ), enemy_with( 'XMAX', 319 ) ) } ],
+               [ 'cpc-position', 'cpc464', sub { game_area( $_[0], 24, 39 ); screen( $_[0], sprintf( $wall, 24, 39 ), enemy_with( 'XMAX', 330 ), 'HOTZONE NAME=H X=312 Y=192 PIX_WIDTH=16 PIX_HEIGHT=100' ) } ],	# the ends don't fit in the ZX's type
                [ 'cpc-beepfx', 'cpc464', sub { events( $_[0], 'DO PLAY_SOUND BEEPFX_SHOT_1' ) }, qr/^RULE: .*, line 3: DO PLAY_SOUND: unknown sound 'BEEPFX_SHOT_1'/m ] ) {
     my ( $id, $platform, $edit, $msg ) = @$case;
     my $tmp = make_game();
@@ -635,6 +633,11 @@ my @accepted = (
         'BACKGROUND BTILE=Block ROW=1 COL=1 WIDTH=30 HEIGHT=21', "ENEMY NAME=E SPRITE=Hero $enemy" =~ s/XMAX=100 YMAX=8/XMAX=255 YMAX=191/r ) } ],
     [ 'only a part in the GAME_AREA', sub { screen( $_[0], 'HOTZONE NAME=H X=247 Y=175 PIX_WIDTH=9 PIX_HEIGHT=9', 'HOTZONE NAME=L X=0 Y=0 PIX_WIDTH=9 PIX_HEIGHT=9',
         "ENEMY NAME=E SPRITE=Hero $enemy" =~ s/XMAX=100/XMAX=255/r, "ENEMY NAME=L SPRITE=Hero $enemy" =~ s/XMIN=\d+/XMIN=0/r ) } ],
+    # games have these: SP1 cuts the enemy, and the ends fit in a pos_int_t
+    [ 'an enemy and hotzones that end out of the screen', sub { screen( $_[0], enemy_with( 'YMAX', 192 ), enemy_with( 'YMAX', 255 ) =~ s/XMAX=100/XMAX=255/r,
+        'HOTZONE NAME=H X=80 Y=168 PIX_WIDTH=16 PIX_HEIGHT=32', 'HOTZONE NAME=L ROW=20 COL=31 WIDTH=1 HEIGHT=12' ) } ],
+    ( map { my ( $id, $asm ) = @$_; [ "the label of a song: $id", sub { zx128( $_[0] ); my $song = song( $_[0] ); write_file( $_[0], 'music/s.asm', $asm ); gc( $_[0], 'TRACKER TYPE=arkos2', $song ) } ] }
+        [ 'defc', "public _tracker_song_s\ndefc _tracker_song_s = Start\nStart:\n" ], [ 'equ', "public _tracker_song_s\n_tracker_song_s equ Start\nStart:\n" ], [ 'include', "\tinclude \"other.asm\"\n" ] ),
     [ 'an area of one cell', sub { gc( $_[0], 'LIVES_AREA TOP=0 LEFT=9 BOTTOM=0 RIGHT=9' ) } ],
     [ '16 crumb types', sub { gc( $_[0], map { "CRUMB_TYPE NAME=T$_ BTILE=Block" } 1 .. 16 ) } ],
     [ '255 hotzones', sub { screen( $_[0], ( 'HOTZONE NAME=H ROW=1 COL=1 WIDTH=1 HEIGHT=1' ) x 255 ) } ],
@@ -663,6 +666,29 @@ for my $case ( @accepted ) {
     $edit->( $tmp );
     my $res = run_datagen( $tmp );
     is( $res->{status}, 0, "accepted: $name" ) or diag( $res->{err} );
+}
+
+# with nothing of it in the GAME_AREA there is a warning, which is not an error (#536)
+my @warned = (
+    [ 'row', 'DECORATION', 'DECORATION NAME=D BTILE=Block ROW=22 COL=1' ], [ 'col', 'OBSTACLE', sprintf( $wall, 1, 31 ) ],
+    [ 'left', 'HARMFUL', 'HARMFUL NAME=F BTILE=Block ROW=1 COL=0' ], [ 'crumb', 'CRUMB', 'CRUMB NAME=C1 TYPE=Pill ROW=1 COL=31' ],
+    [ 'item given by a rule', 'ITEM', 'ITEM NAME=Key BTILE=Block ROW=0 COL=0', 'DO ADD_TO_INVENTORY INVENTORY_ITEM_KEY' ],
+    [ 'hotzone', 'HOTZONE', 'HOTZONE NAME=H X=248 Y=8 PIX_WIDTH=8 PIX_HEIGHT=8' ],
+    [ 'enemy', 'ENEMY', enemy_with( 'XMIN', 248 ) =~ s/XMAX=\d+/XMAX=250/r ],
+    [ 'on the CPC', 'OBSTACLE', sprintf( $wall, 1, 39 ), undef, 'cpc464' ],
+);
+for my $case ( @warned ) {
+    my ( $name, $what, $line, $rule, $platform ) = @$case;
+    my $tmp = make_game();
+    edit_file( $tmp, $GC, qr/^\tZX_TARGET\t48$/m, "\tPLATFORM\t$platform" ) if defined( $platform );
+    gc( $tmp, 'CRUMB_TYPE NAME=Pill BTILE=Block' );
+    inventory( $tmp );
+    screen( $tmp, $line );
+    main_rule( $tmp, $rule ) if defined( $rule );
+    my $res = run_datagen( $tmp, defined( $platform ) ? ( platform => $platform ) : () );
+    is( $res->{status}, 0, "warned: $name: accepted" ) or diag( $res->{err} );
+    like( $res->{err}, qr/^Warning: $what: \S*\Q$SCR\E, line 6: '\w+': nothing of it is in the GAME_AREA, rows 1\.\.21 and columns 1\.\.30$/m, "warned: $name: the message" );
+    unlike( $res->{err}, qr/errors were found/, "warned: $name: not counted as an error" );
 }
 
 # #501: the accepted btile number 255 is the one written, in a 257-entry list

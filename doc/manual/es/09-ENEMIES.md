@@ -263,7 +263,8 @@ horizontal como en vertical. Lo que pasa entonces está en [El héroe](08-HERO.m
 | `ENEMY: ... unknown argument SPEEDDELAY` | el nombre está mal escrito | compáralo con [la tabla](#en-pocas-palabras) |
 | `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be one of INK_BLACK, ..., not 'WHITE'` | solo existe ese tipo de movimiento; el color es uno de los ocho nombres `INK_` | corrígelo |
 | `ENEMY: ... XMIN=200 is greater than XMAX=184` | los límites del rectángulo están al revés | cámbialos de sitio |
-| `ENEMY: ... YMAX=236 is out of the screen, YMAX must be 0..191`, `nothing of it is in the GAME_AREA, ...` | el rectángulo no está en la pantalla, o no está en la zona de juego | corrígelo: ver [El rectángulo](#el-rectángulo) |
+| `ENEMY: ... its box is out of the screen: ...`, o `XMAX=300 is too big, XMAX must be 0..255` | el rectángulo no está en la pantalla; o, en el ZX, un número es mayor que 255 | corrígelo: ver [El rectángulo](#el-rectángulo) |
+| `Warning: ENEMY: ... nothing of it is in the GAME_AREA, ...` | el rectángulo no está en la zona de juego, así que el enemigo no se verá nunca. No para el build | si no lo querías así, corrige el rectángulo |
 | El enemigo se mete en la pared de la derecha o en la de abajo | el rectángulo es para su esquina superior izquierda | resta el tamaño del sprite a `XMAX`, `YMAX`: ver [El rectángulo](#el-rectángulo) |
 | Pasa por encima de las paredes | `BOUNCE` es 0 | escribe `BOUNCE=1`, o haz más pequeño el rectángulo |
 | Se mueve a saltos, o muy despacio | `SPEED_DELAY` es grande, o es 0 | usa 1 o 2 |

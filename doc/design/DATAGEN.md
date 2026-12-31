@@ -74,11 +74,13 @@ What cannot be checked in one line is checked in two places (#536):
   `where` the file and the line that made it.
 
 **Positions** (`check_positions_are_valid()`): a position must be on the screen of the machine,
-with its `CPC_MODE` and `CPC_SCREEN_POSITION`. Then something of each BTile, item, crumb,
-hotzone and enemy (all the box where it moves) must be in the `GAME_AREA`. It is not an error
-that a part is out: the engine cuts it there (BTiles and sprites), and there are games that do
-it. The start of the hero, and the place where a warp puts him, must be in the area in each of
-the two directions. A `BACKGROUND` must be whole in it, because it is not cut.
+with its `CPC_MODE` and `CPC_SCREEN_POSITION`. A hotzone, and the box where an enemy moves, only
+have to begin on it: there are games where they end past it, and that works while the numbers
+fit in a `pos_int_t` (255 on the ZX, 65535 on the CPC). If nothing of a BTile, item, crumb,
+hotzone or enemy is in the `GAME_AREA`, there is only a warning, which is not counted as an
+error: the engine doesn't draw it, but a rule can give an item that is there. The start of the
+hero, and the place where a warp puts him, must be in the area in each of the two directions. A
+`BACKGROUND` must be whole in it, because it is not cut.
 
 **Names in the rules** (`check_names()` in `FlowRules.pm`): a flag of the game, an event, an
 item, a sound or a song that the game does not have would only fail in the C compiler.
@@ -86,7 +88,9 @@ item, a sound or a song that the game does not have would only fail in the C com
 of the engine: if you add a flag or an event to `engine/include/rage1/game_state.h`, add it
 there too (`T-datagen-04` compares them). The values can be expressions (`F_GAME_OVER|0x40`),
 so it looks at each name in them. The user flags, the flags of the screens and the `PARAM` of a
-function are not checked: their names are constants of the code of the game.
+function are not checked: they are numbers. The generated C includes only headers of the engine
+and `game_data.h`, so a constant of the code of the game can't be used in a rule, and a name
+there fails in the C compiler.
 
 ## Internals of some directives
 
