@@ -469,6 +469,7 @@ Y con cualquier canción comprimida:
 | `TRACKER: TYPE is mandatory, must be one of arkos2,vortex2` | Falta `TYPE`, o está en mayúsculas | Escríbelo como en el mensaje |
 | `TRACKER: unknown song name in IN_GAME_SONG parameter` | Ninguna `TRACKER_SONG` tiene ese nombre | Comprueba los nombres |
 | `TRACKER: no music songs defined (TRACKER_SONG directive)` | Hay un `TRACKER` y ninguna `TRACKER_SONG` | Añade la canción |
+| `RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG` | Una regla elige una canción, y el juego no tiene música | Añade el `TRACKER` y la canción, o quita la regla |
 | `Undefined identifier 'menu_song'` | Una regla nombra una canción que no existe | Comprueba el nombre |
 | `Undefined identifier 'TRACKER_IN_GAME_SONG'` | Una regla o tu código lo usa, y no hay `IN_GAME_SONG` | Añádelo, o escribe el nombre de una canción |
 | `TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)` | No hay un fichero con los efectos | Añade la `TRACKER_FXTABLE`, o quita `FX_CHANNEL` |

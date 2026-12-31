@@ -464,6 +464,7 @@ And with any packed song:
 | `TRACKER: TYPE is mandatory, must be one of arkos2,vortex2` | `TYPE` is missing, or it is in capitals | Write it as in the message |
 | `TRACKER: unknown song name in IN_GAME_SONG parameter` | No `TRACKER_SONG` has that name | Check the names |
 | `TRACKER: no music songs defined (TRACKER_SONG directive)` | There is a `TRACKER` and no `TRACKER_SONG` | Add the song |
+| `RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG` | A rule chooses a song, and the game has no music | Add the `TRACKER` and the song, or take out the rule |
 | `Undefined identifier 'menu_song'` | A rule names a song that does not exist | Check the name |
 | `Undefined identifier 'TRACKER_IN_GAME_SONG'` | A rule or your code uses it, and there is no `IN_GAME_SONG` | Add it, or write the name of a song |
 | `TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)` | There is no file with the effects | Add the `TRACKER_FXTABLE`, or take out `FX_CHANNEL` |

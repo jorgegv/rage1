@@ -262,9 +262,10 @@ ALL_TEST_GAMES		= $(shell cd $(TEST_GAMES_DIR)/ && ls -1 )
 # lets `make all-test-builds-zx` (toolchain.md T2 phase-exit criterion) build
 # ONLY the ZX games.
 # #375: a game is a CPC game when the platform it declares (the first
-# PLATFORM line of its game_data/game_config/*.gdata, the rule of `make build`
-# above) is a CPC one, whatever its name; any other game (PLATFORM zx48 or
-# zx128, the legacy ZX_TARGET, or none) is in the ZX subset, as before.
+# PLATFORM line of its game_data/game_config/*.gdata, as for `make build`, but
+# here with no comment after it, nor cut with '\') is a CPC one, whatever its
+# name; any other game (PLATFORM zx48 or zx128, the legacy ZX_TARGET, or none)
+# is in the ZX subset, as before.
 # MANUAL_TEST_GAMES are exercised by hand (e.g. `make data-cpc464`), NOT by the
 # automated all-test-builds matrix, and are excluded from BOTH subsets. Empty
 # since R10 retired the only entry (cpc-a5-png-test, the full-colour CPC PNG
