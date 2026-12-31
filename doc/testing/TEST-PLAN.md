@@ -1876,7 +1876,7 @@ checks that there is at most one tick per iteration and per frame. Each
 enemy is checked on every tick against a model built from its `ENEMY` line
 and `doc/design/DATAGEN.md`: the position runs between the bounds in steps of
 `DX`/`DY` and reverses on reaching one (`XMIN..YMAX` bound the sprite's top
-left corner, as the games use them, e.g. `XMAX=233` for a 16 px sprite in a
+left corner, as the games use them, e.g. `XMAX=232` for a 16 px sprite in a
 game area ending at 247); a move every `SPEED_DELAY` ticks, never one
 without a tick, `xmax`/`ymax` following; the animation shows frame 0, 1, …
 of its sequence for `ANIMATION_DELAY` ticks each, then pauses

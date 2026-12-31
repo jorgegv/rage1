@@ -49,7 +49,7 @@ corner** of the sprite, not for all of it:
 
 ![The box of an enemy: the solid line is for its top left corner, the dashed line is all that it covers](img/09-enemy-box.png)
 
-The ghost in the picture has `XMIN=8 YMIN=8 XMAX=233 YMAX=159`. The solid line is the box: its
+The ghost in the picture has `XMIN=8 YMIN=8 XMAX=232 YMAX=159`. The solid line is the box: its
 corner never leaves it. The dashed line is all the space that it can cover, because its picture
 goes 16 pixels more to the right and down.
 
@@ -60,8 +60,8 @@ So, to keep an enemy inside a room, take its size from the right and bottom side
   with its height.
 
 For a 16x16 sprite in the default game area, whose columns are 1 to 30 (pixels 8 to 247), `XMAX`
-can be up to `248 - 16 = 232`. The ghost in the picture has 233, so at its right end it goes 1 pixel
-over the edge of the game area.
+can be up to `248 - 16 = 232`, as in the ghost of the picture. With 233, at its right end it would go
+1 pixel over the edge of the game area.
 
 If the enemy doesn't move in one direction, write its position in both limits. The ghost of the
 hallway has `DX=0`, and its `XMIN`, `XMAX` and `INITX` are all 184:

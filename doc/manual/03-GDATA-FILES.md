@@ -57,7 +57,7 @@ There are also the `PATCH_` blocks, that change a block already defined: see
 
 ```
 	ENEMY	NAME=Ghost3 SPRITE=GhostPNG MOVEMENT=LINEAR \
-		XMIN=8 YMIN=8 XMAX=233 YMAX=159 \
+		XMIN=8 YMIN=8 XMAX=232 YMAX=159 \
 		INITX=50 INITY=108 DX=1 DY=2 \
 		SPEED_DELAY=1 ANIMATION_DELAY=25 \
 		BOUNCE=1 COLOR=INK_GREEN
@@ -266,7 +266,7 @@ This one adds an enemy to the screen `Screen01`:
 // game_data/patches/map/Screen01.gdata
 PATCH_SCREEN NAME=Screen01
 	ENEMY	NAME=Ghost3 SPRITE=GhostPNG MOVEMENT=LINEAR \
-		XMIN=8 YMIN=8 XMAX=233 YMAX=159 \
+		XMIN=8 YMIN=8 XMAX=232 YMAX=159 \
 		INITX=50 INITY=108 DX=1 DY=2 \
 		SPEED_DELAY=1 ANIMATION_DELAY=25 \
 		BOUNCE=1 COLOR=INK_GREEN
