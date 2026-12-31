@@ -82,8 +82,10 @@ ENGINE_LIB_CSRC		:= $(addprefix $(ENGINE_DIR)/src/,btile_remove.c controller_res
 			   gfx_jsp_print_string.c hotzone.c sprite_free.c util.c) \
 			   $(if $(shell grep -sw BUILD_FEATURE_ANIMATED_BTILES $(GENERATED_DIR)/features.h),,$(ENGINE_DIR)/src/00lowmem_a16_a8_r8.c) \
 			   $(if $(filter +cpc,$(ZCC_TARGET)),$(ENGINE_LIB_CPC_CSRC))
-CSRC 			= $(filter-out $(ENGINE_CPC_ONLY_CSRC) $(ENGINE_LIB_CSRC),$(wildcard $(ENGINE_DIR)/src/*.c)) $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
-ASMSRC			= $(wildcard $(ENGINE_DIR)/src/*.asm) $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
+# $(sort): the order of the sources is that of the link, and must not depend on
+# the locale
+CSRC 			= $(filter-out $(ENGINE_CPC_ONLY_CSRC) $(ENGINE_LIB_CSRC),$(sort $(wildcard $(ENGINE_DIR)/src/*.c))) $(sort $(wildcard $(GAME_SRC_DIR)/*.c)) $(sort $(wildcard $(GENERATED_DIR)/*.c))
+ASMSRC			= $(sort $(wildcard $(ENGINE_DIR)/src/*.asm)) $(sort $(wildcard $(GAME_SRC_DIR)/*.asm)) $(sort $(wildcard $(GENERATED_DIR)/*.asm))
 SRC			= $(CSRC) $(ASMSRC)
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 
@@ -145,13 +147,13 @@ BANKED_CODE_DIR_128		= $(BANKED_CODE_DIR)/128
 # generated 128 sources and engine/banked_code/128, where it was before it
 # moved here, so the 128K banked code keeps its layout.
 BANKED_CODE_DIR_AUDIO		= $(BANKED_CODE_DIR)/audio
-BANKED_CODE_CSRC_AUDIO		= $(wildcard $(BANKED_CODE_DIR_AUDIO)/*.c )
-BANKED_CODE_ASMSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.asm ) $(wildcard $(BANKED_CODE_DIR_128)/*.asm )
-BANKED_CODE_CSRC_128		= $(wildcard $(GENERATED_DIR_BANKED_128)/*.c )   $(BANKED_CODE_CSRC_AUDIO) $(wildcard $(BANKED_CODE_DIR_128)/*.c )
+BANKED_CODE_CSRC_AUDIO		= $(sort $(wildcard $(BANKED_CODE_DIR_AUDIO)/*.c))
+BANKED_CODE_ASMSRC_128		= $(sort $(wildcard $(GENERATED_DIR_BANKED_128)/*.asm)) $(sort $(wildcard $(BANKED_CODE_DIR_128)/*.asm))
+BANKED_CODE_CSRC_128		= $(sort $(wildcard $(GENERATED_DIR_BANKED_128)/*.c))   $(BANKED_CODE_CSRC_AUDIO) $(sort $(wildcard $(BANKED_CODE_DIR_128)/*.c))
 BANKED_CODE_SRC_128		= $(BANKED_CODE_ASMSRC_128) $(BANKED_CODE_CSRC_128)
 BANKED_CODE_OBJS_128		= $(BANKED_CODE_ASMSRC_128:.asm=.o) $(BANKED_CODE_CSRC_128:.c=.o)
-BANKED_CODE_ASMSRC_COMMON	= $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm ) $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.asm )
-BANKED_CODE_CSRC_COMMON		= $(wildcard $(BANKED_CODE_DIR_COMMON)/*.c ) $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.c )
+BANKED_CODE_ASMSRC_COMMON	= $(sort $(wildcard $(BANKED_CODE_DIR_COMMON)/*.asm)) $(sort $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.asm))
+BANKED_CODE_CSRC_COMMON		= $(sort $(wildcard $(BANKED_CODE_DIR_COMMON)/*.c)) $(sort $(wildcard $(GENERATED_DIR_BANKED_COMMON)/*.c))
 BANKED_CODE_SRC_COMMON		= $(BANKED_CODE_ASMSRC_COMMON) $(BANKED_CODE_CSRC_COMMON)
 BANKED_CODE_OBJS_COMMON		= $(BANKED_CODE_ASMSRC_COMMON:.asm=.o) $(BANKED_CODE_CSRC_COMMON:.c=.o)
 # cpc-banked banked-code sources (B6 step 7): CPC-6128 counterpart of the _128
@@ -160,8 +162,8 @@ BANKED_CODE_OBJS_COMMON		= $(BANKED_CODE_ASMSRC_COMMON:.asm=.o) $(BANKED_CODE_CS
 # Stage B7. Empty wildcards on the ZX / cpc-flat builds (which never reference
 # these vars) -> inert there. Mirrors engine/banked_code/cpc-banked/README.md.
 BANKED_CODE_DIR_CPC_BANKED	= $(BANKED_CODE_DIR)/cpc-banked
-BANKED_CODE_ASMSRC_CPC_BANKED	= $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.asm ) $(wildcard $(BANKED_CODE_DIR_CPC_BANKED)/*.asm )
-BANKED_CODE_CSRC_CPC_BANKED	= $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.c )   $(wildcard $(BANKED_CODE_DIR_CPC_BANKED)/*.c )
+BANKED_CODE_ASMSRC_CPC_BANKED	= $(sort $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.asm)) $(sort $(wildcard $(BANKED_CODE_DIR_CPC_BANKED)/*.asm))
+BANKED_CODE_CSRC_CPC_BANKED	= $(sort $(wildcard $(GENERATED_DIR_BANKED_CPC_BANKED)/*.c))   $(sort $(wildcard $(BANKED_CODE_DIR_CPC_BANKED)/*.c))
 BANKED_CODE_SRC_CPC_BANKED	= $(BANKED_CODE_ASMSRC_CPC_BANKED) $(BANKED_CODE_CSRC_CPC_BANKED)
 BANKED_CODE_OBJS_CPC_BANKED	= $(BANKED_CODE_ASMSRC_CPC_BANKED:.asm=.o) $(BANKED_CODE_CSRC_CPC_BANKED:.c=.o)
 BIN_BANKED_CODE			= $(BANKED_CODE_DIR)/banked_code.bin
@@ -323,9 +325,9 @@ JSP_CSRC		=
 JSP_ASMSRC		=
 JSP_CPC_CFLAGS		=
 ifeq ($(BUILD_GFX_BACKEND),jsp)
-    JSP_CSRC		:= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(wildcard $(JSP_DIR)/lib/*.c))
+    JSP_CSRC		:= $(filter-out $(JSP_DIR)/lib/jsp_print.c,$(sort $(wildcard $(JSP_DIR)/lib/*.c)))
     ifeq ($(ZCC_TARGET),+cpc)
-        JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/cpc/*.asm)
+        JSP_ASMSRC	:= $(sort $(wildcard $(JSP_DIR)/lib/*.asm)) $(sort $(wildcard $(JSP_DIR)/lib/cpc/*.asm))
         JSP_CPC_MODE	:= CPC_MODE$(shell sed -n 's/^\#define BUILD_FEATURE_CPC_MODE_\([0-9A-Z_]*\)$$/\1/p' $(GENERATED_DIR)/features.h 2>/dev/null)
         # JSP stack: just below JSP's data block, which JSP packs for the
         # built mode below its screen (external/jsp/doc/CPC-USAGE.md §8), or
@@ -356,7 +358,7 @@ ifeq ($(BUILD_GFX_BACKEND),jsp)
 				   -Ca-I$(JSP_DIR) -pragma-define:REGISTER_SP=$(or $(CPC_STACK_TOP),$(JSP_REGISTER_SP)) \
 				   $(if $(JSP_CPC_SCREEN_CFLAGS),$(JSP_CPC_SCREEN_CFLAGS) -Ca$(JSP_CPC_SCREEN_CFLAGS))
     else
-        JSP_ASMSRC	:= $(wildcard $(JSP_DIR)/lib/*.asm) $(wildcard $(JSP_DIR)/lib/zx/*.asm)
+        JSP_ASMSRC	:= $(sort $(wildcard $(JSP_DIR)/lib/*.asm)) $(sort $(wildcard $(JSP_DIR)/lib/zx/*.asm))
     endif
     INC			+= -I$(JSP_DIR)/include
 endif

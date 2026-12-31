@@ -11,7 +11,8 @@
 #   -help      make help has the goals that a user looks for, and no
 #              reference to a document that does not exist
 #   -order     datagen gets the .gdata files of each directory in the order of
-#              the codes of their characters, with any locale
+#              the codes of their characters, with any locale; and the sources,
+#              which give the order of the link, too
 #   -debug     make debug gives FUSE the commands of the script, with the
 #              addresses of main.map; with a symbol that is not there it stops,
 #              and does not start FUSE.  RAGE1's own script is good for a
@@ -93,11 +94,19 @@ foreach my $d ( @dirs, @patches ) {
     make_path( "$rage1/build/game_data/$d" );
     write_file( "$rage1/build/game_data/$d/$_", '' ) for @names;
 }
+make_path( "$rage1/build/game_src" );
+foreach my $n ( @names ) {
+    write_file( "$rage1/build/game_src/" . $n =~ s/gdata$/$_/r, '' ) for qw( c asm );
+}
 my @want = map { my $d = $_; map { "build/game_data/$d/$_" } sort @names } @dirs, @patches;
 my @locales = grep { /^(?:en_US|es_ES)\.utf-?8$/i } split( /\n/, `locale -a 2>/dev/null` );
 foreach my $locale ( 'C', @locales ) {
     ( $st, $out ) = make_in( $rage1, '-n ZX_TARGET=48 data', $locale );
     is_deeply( [ $out =~ /(\S+\.gdata)/g ], \@want, "T-make-13-order: with the locale $locale" );
+    foreach my $ext ( qw( c asm ) ) {
+        ( $st, $out ) = make_in( $rage1, "-s -f Makefile-zx48 --eval 'sources: ; echo \$(" . uc( $ext ) . "SRC)' sources", $locale );
+        is_deeply( [ $out =~ m{build/game_src/(\S+)}g ], [ sort map { s/gdata$/$ext/r } @names ], "T-make-13-order: the .$ext sources, with the locale $locale" );
+    }
 }
 diag( 'T-make-13-order: no other locale on this machine, only C was tested' ) if not @locales;
 

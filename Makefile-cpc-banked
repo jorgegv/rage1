@@ -170,16 +170,16 @@ SUB_TAPS		=
 # compiles to nothing here, rage1_cpc_isr_flat.asm is left out), the game's
 # sources and the generated ones; and, from $(RAGE1_LIB), JSP and the engine's
 # ENGINE_LIB_CSRC, only what the program uses (#527, Makefile.common)
-CPC_BANKED_ENGINE_CSRC	= $(filter-out %/audio_cpc_ay_arkos2.c %/audio_cpc_ay_sfx.c %/audio_cpc_psg.c $(ENGINE_LIB_CSRC),$(wildcard $(ENGINE_DIR)/src/*.c)) \
-			  $(wildcard $(ENGINE_DIR)/src/cpc/*.c)
-CPC_BANKED_ENGINE_ASMSRC = $(filter-out %/00asmdata.asm,$(wildcard $(ENGINE_DIR)/src/*.asm)) \
-			  $(filter-out %/rage1_cpc_isr_flat.asm,$(wildcard $(ENGINE_DIR)/src/cpc/*.asm)) \
-			  $(wildcard $(ENGINE_DIR)/src/cpc-banked/*.asm)
+CPC_BANKED_ENGINE_CSRC	= $(filter-out %/audio_cpc_ay_arkos2.c %/audio_cpc_ay_sfx.c %/audio_cpc_psg.c $(ENGINE_LIB_CSRC),$(sort $(wildcard $(ENGINE_DIR)/src/*.c))) \
+			  $(sort $(wildcard $(ENGINE_DIR)/src/cpc/*.c))
+CPC_BANKED_ENGINE_ASMSRC = $(filter-out %/00asmdata.asm,$(sort $(wildcard $(ENGINE_DIR)/src/*.asm))) \
+			  $(filter-out %/rage1_cpc_isr_flat.asm,$(sort $(wildcard $(ENGINE_DIR)/src/cpc/*.asm))) \
+			  $(sort $(wildcard $(ENGINE_DIR)/src/cpc-banked/*.asm))
 
 CSRC			= $(CPC_BANKED_ENGINE_CSRC) \
-			  $(wildcard $(GAME_SRC_DIR)/*.c) $(wildcard $(GENERATED_DIR)/*.c)
+			  $(sort $(wildcard $(GAME_SRC_DIR)/*.c)) $(sort $(wildcard $(GENERATED_DIR)/*.c))
 ASMSRC			= $(CPC_BANKED_ENGINE_ASMSRC) \
-			  $(wildcard $(GAME_SRC_DIR)/*.asm) $(wildcard $(GENERATED_DIR)/*.asm)
+			  $(sort $(wildcard $(GAME_SRC_DIR)/*.asm)) $(sort $(wildcard $(GENERATED_DIR)/*.asm))
 OBJS			= $(CSRC:.c=.o) $(ASMSRC:.asm=.o)
 CPC_SRC			= $(CSRC) $(ASMSRC)
 
@@ -197,9 +197,9 @@ CPC_SRC			= $(CSRC) $(ASMSRC)
 # through main_shared_data (rage1/banked.h), and cannot call home code, JSP
 # included, so it cannot draw: it runs paged in over the screen.
 CPC_BANKED_CODE_SRC	= $(BANKED_CODE_ASMSRC_128) \
-			  $(wildcard $(GENERATED_DIR_BANKED_128)/*.c) \
-			  $(wildcard $(BANKED_CODE_DIR_128)/*.c) \
-			  $(filter-out %/audio_zx_beeper.c,$(wildcard $(BANKED_CODE_DIR_COMMON)/*.c)) \
+			  $(sort $(wildcard $(GENERATED_DIR_BANKED_128)/*.c)) \
+			  $(sort $(wildcard $(BANKED_CODE_DIR_128)/*.c)) \
+			  $(filter-out %/audio_zx_beeper.c,$(sort $(wildcard $(BANKED_CODE_DIR_COMMON)/*.c))) \
 			  $(ENGINE_DIR)/src/audio_cpc_ay_arkos2.c \
 			  $(ENGINE_DIR)/src/audio_cpc_ay_sfx.c \
 			  $(ENGINE_DIR)/src/audio_cpc_psg.c \
