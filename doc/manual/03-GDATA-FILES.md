@@ -304,6 +304,7 @@ Almost all is added:
 | `HERO`, `BACKGROUND`, `TITLE`, `DATASET` | The line replaces the one of the screen |
 | `DEFINE` | Added. If its `DIGRAPH` is already defined, it replaces that one |
 | `SCREEN_DATA` | A new drawing of the whole game area: see below |
+| `NAME` | It cannot change: a name that is not the screen's own is an error |
 
 A line with the name of an obstacle that the screen already has does not replace it: you get both.
 
@@ -372,7 +373,7 @@ that it does not have, such as a `BULLET`.
 | `TRACKER_SONG`, `CRUMB_TYPE` | Added. The name must be new: one that is already there is an error |
 | `SINGLE_USE_BLOB` | Added, after those of the configuration. The name must be new |
 | `BINARY_DATA` | Added |
-| `PLATFORM` | It cannot be in a patch: it is an error. To build for another machine, see [below](#files-for-one-machine-only-overlays) |
+| `PLATFORM`, `ZX_TARGET` | They cannot be in a patch: it is an error. To build for another machine, see [below](#files-for-one-machine-only-overlays) |
 
 `games/tutorial` has this one for the ZX Spectrum 128K, which adds the music:
 

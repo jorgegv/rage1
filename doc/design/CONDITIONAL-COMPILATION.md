@@ -81,5 +81,5 @@ game code can tell the machines apart:
 | `cpc6128` | `BUILD_FEATURE_PLATFORM_CPC6128`, `BUILD_FEATURE_PLATFORM_CPC_BANKED`, `BUILD_FEATURE_INPUT_BACKEND_CPC`, and the same `BUILD_FEATURE_CPC_MODE_<mode>` as `cpc464` |
 
 The `CPC_*` macros are written only on a CPC platform. Prefer the engine's
-interfaces to `#ifdef`s in game code: see "Game code for both machines" in
-[USAGE-OVERVIEW.md](USAGE-OVERVIEW.md).
+interfaces to `#ifdef`s in game code: see "Code for both machines" in
+[The Amstrad CPC](../manual/17-CPC.md#code-for-both-machines).

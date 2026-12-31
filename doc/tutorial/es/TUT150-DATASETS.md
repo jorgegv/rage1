@@ -53,7 +53,7 @@ Algunas cosas se necesitan en todas partes, así que siempre se quedan en el
 programa principal (el dataset *home*): el sprite del héroe y el de su
 disparo, los BTiles de los objetos de inventario y de las vidas, las reglas
 de los eventos del juego, y cualquier BTile con `DATASET home` en su
-definición (ver `BTILE` en [DATAGEN.md](../../design/DATAGEN.md)), p. ej. para una
+definición (ver [BTiles](../../manual/es/05-BTILES.md) en el manual), p. ej. para una
 pantalla de menú que dibuje BTiles.
 
 Un BTile o un sprite que usan pantallas de dos datasets se guarda en los

@@ -29,7 +29,7 @@
 // at the end; a case also checks that all its parts ran (check 99).
 //
 // Expected values come from the game data (game_data/, the common game) and
-// the documented semantics (doc/design/DATAGEN.md: SCREEN, HOTZONE, BACKGROUND,
+// the documented semantics (doc/manual/07-SCREENS.md: SCREEN, HOTZONE, BACKGROUND,
 // TITLE, WARP_TO_SCREEN with omitted DEST_HERO_X/Y keeping the hero's
 // coordinate, flow rule moments; TEST-PLAN.md 6.8), never from the engine
 // code under test. Pixel rows below are the btiles' PIXELS lines, one bit

@@ -36,10 +36,7 @@ Sprites are drawn with the JSP sprite library.
 
 My main goal is to provide a general understanding of the process of
 developing a game with RAGE1.  The chapters tell the story of the game and
-link to the reference documents (e.g. the [manual](../manual/README.md),
-[DATAGEN](../design/DATAGEN.md),
-[USAGE-OVERVIEW](../design/USAGE-OVERVIEW.md) and [RECIPES](../design/RECIPES.md)) for all
-the details.
+link to the [manual](../manual/README.md) for all the details.
 
 Any comment, addition, fix or whatever you want to add to this document is
 very welcome.  You can mail me at [`zx@jogv.es`](mailto:zx@jogv.es) or issue a Pull Request in

@@ -41,8 +41,8 @@ _periodic_tasks_enabled:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;; Global structs that hold the current banked and home asset tables.  They
-;; must go in low memory, so they are instead included in
-;; lowmem/asmdata.asm.  Declaration in dataset.h
+;; must go in low memory, so they are here, in section code_crt_common.
+;; Declaration in dataset.h
 ;;
 ;; extern struct dataset_assets_s *banked_assets;
 ;; extern struct dataset_assets_s *home_assets;
@@ -59,7 +59,7 @@ _home_assets:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;; Global pointer for the codeset assets.  It must go in low memory, so it
-;; is instead included in lowmem/asmdata.asm.  Declaration in codeset.h
+;; is here, in section code_crt_common.  Declaration in codeset.h
 ;;
 ;; extern struct codeset_assets_s *codeset_assets;
 ;;
@@ -71,7 +71,7 @@ _codeset_assets:
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;
 ;; Global interrupt nesting counter. It moust go in low memory, so it
-;; is instead included in lowmem/asmdata.asm.  Declaration in interrupts.h
+;; is here, in section code_crt_common.  Declaration in interrupts.h
 ;;
 ;; extern uint8_t interrupt_nesting_level;
 ;;

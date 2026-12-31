@@ -47,9 +47,9 @@ builds natively with `zcc +cpc -compiler=sdcc` — so the cpctelera↔z88dk
 SDCC-fork compatibility problem that dominated R1–R5 simply does not exist.
 
 Practical references in the JSP checkout:
-[external/jsp/doc/CPC-USAGE.md](../../external/jsp/doc/CPC-USAGE.md)
+[external/jsp/doc/CPC-USAGE.md](../../../external/jsp/doc/CPC-USAGE.md)
 (build flags, the mode+palette setup `main` must do, asset-tool
-invocations), [external/jsp/doc/CPC-ASSETS-FORMAT.md](../../external/jsp/doc/CPC-ASSETS-FORMAT.md)
+invocations), [external/jsp/doc/CPC-ASSETS-FORMAT.md](../../../external/jsp/doc/CPC-ASSETS-FORMAT.md)
 (exact per-mode byte layouts), and the JSP `Makefile`'s `cpc-run-test`
 target / `CPC_CFLAGS` as a working build reference.
 

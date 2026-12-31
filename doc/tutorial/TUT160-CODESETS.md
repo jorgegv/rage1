@@ -206,7 +206,7 @@ candidates are functions that:
 
 The engine helps with the rest: besides `GAME_FUNCTION` lines, the
 `CODESET` parameter also works for `CRUMB_TYPE` action functions and for
-`BINARY_DATA` (see [DATAGEN.md](../design/DATAGEN.md)).  And if your own C code
+`BINARY_DATA` (see [Memory](../manual/16-MEMORY.md#codesets) in the manual).  And if your own C code
 needs to call a codeset function, declare it with `GAME_FUNCTION
 TYPE=CUSTOM` and its `CODESET`, and call it with the macro that `datagen`
 creates for it, `CALL_CODESET_FUNCTION_<NAME>()` (with the function name in

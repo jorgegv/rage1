@@ -52,9 +52,8 @@ hace todo.
 
 Cómo distribuye RAGE1 la memoria del CPC está en
 [CPC-MEMORY-MAP.md](../../design/CPC-MEMORY-MAP.md), y todo lo que hay que saber
-para compilar para el CPC está en
-[USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md), sección "Building for the
-Amstrad CPC".  Solo necesitamos una pequeña parte.
+para hacer un juego de CPC está en [El Amstrad CPC](../../manual/es/17-CPC.md), en el
+manual.  Solo necesitamos una pequeña parte.
 
 ## Elegir el modelo de CPC y el modo
 
@@ -127,9 +126,11 @@ END_GAME_CONFIG
   izquierda de la pantalla.
 
 Como están en el subárbol `cpc464`, estos parámetros solo los ve el build
-de CPC 464.  Ver `BIN_TARGET`, `CPC_MODE`, `CPC_SCREEN_POSITION` y `CPC_PALETTE` en
-[DATAGEN.md](../../design/DATAGEN.md) (sección "GAME_CONFIG data"), y "Generalised
-PATCH directives" allí mismo para `PATCH_GAME_CONFIG`.
+de CPC 464.  En el manual, consulta [Compilar, ejecutar y
+depurar](../../manual/es/18-BUILDING.md) para `BIN_TARGET`, [El Amstrad
+CPC](../../manual/es/17-CPC.md) para `CPC_MODE`, `CPC_SCREEN_POSITION` y `CPC_PALETTE`,
+y [Los ficheros GDATA](../../manual/es/03-GDATA-FILES.md#patch_game_config) para
+`PATCH_GAME_CONFIG`.
 
 ## Compilar para el CPC
 
@@ -286,8 +287,8 @@ END_GAME_CONFIG
 Este es el `cpc464/game_data/patches/game_config/cpc464.gdata` final del
 juego.  El color del firmware 3 es el rojo, el 13 el blanco y el 24 el
 amarillo brillante (el color del CPC en el que se convierte cada color del
-Spectrum está en la tabla de `CPC_COLOR_MAP` en
-[DATAGEN.md](../../design/DATAGEN.md)).  El pen 0 es el fondo, el color de las
+Spectrum está en la tabla de `CPC_COLOR_MAP` en [el
+manual](../../manual/es/17-CPC.md#cpc_color_map-a-qué-color-del-cpc-va-cada-color-del-zx)).  El pen 0 es el fondo, el color de las
 celdas donde no se dibuja nada, así que es el negro de nuestro
 `DEFAULT_BG_ATTR`.  Volvemos a compilar y ejecutar:
 
@@ -307,7 +308,7 @@ construimos para el Spectrum:
 - **Los gráficos** son los mismos ficheros PNG.  Para gráficos con más de
   dos colores en una celda, o dibujados para el CPC, un BTile o un sprite
   también puede tener sus propios gráficos de CPC, `CPC_PNG_DATA` (ver
-  [DATAGEN.md](../../design/DATAGEN.md)).
+  [el manual](../../manual/es/17-CPC.md#gráficos-para-el-cpc-cpc_png_data)).
 
 - **El texto** se dibuja con la tinta y el papel de `DEFAULT_BG_ATTR` en
   modo 1, sea cual sea el color con el que lo imprime el juego: el menú,
@@ -317,8 +318,8 @@ construimos para el Spectrum:
 - **El código C** del capítulo 11 compila para el CPC tal como está,
   porque solo usa funciones del motor: p. ej. `input_wait_key()` de
   `rage1/input.h` en vez de las funciones propias de z88dk para el
-  Spectrum.  Si tu juego tiene código propio, lee "Game code for both
-  machines" en [USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md).
+  Spectrum.  Si tu juego tiene código propio, lee [Código para las dos
+  máquinas](../../manual/es/17-CPC.md#código-para-las-dos-máquinas) en el manual.
 
 - **Los efectos de sonido** del capítulo 12 son efectos de beeper, y el CPC
   no tiene beeper: RAGE1 toca un efecto del AY parecido para cada uno, sin
@@ -360,7 +361,7 @@ El modo 1 con 4 colores no es la única forma de dibujar el juego en el CPC.
   propio mapa y sus propios gráficos de CPC.
 
 Se comparan uno al lado del otro, con su memoria, en
-[USAGE-OVERVIEW.md](../../design/USAGE-OVERVIEW.md), sección "CPC video modes".
+[el manual](../../manual/es/17-CPC.md#cpc_mode-el-modo-de-vídeo).
 
 ## El final
 

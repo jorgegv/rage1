@@ -1056,7 +1056,7 @@ static void report_all( void ) {
     report( C04, "U-bullet-04" );
 
     // U-bullet-04-diag: a bullet fired while moving diagonally is a
-    // horizontal shot (intended, #173, DATAGEN.md BULLET): one shot and one
+    // horizontal shot (intended, #173, doc/manual/08-HERO.md BULLET): one shot and one
     // first move in each of the four diagonals
     chk16( C11, diag_shots, 4, 4 );
     chk16( C11, diag_moves, 4, 5 );

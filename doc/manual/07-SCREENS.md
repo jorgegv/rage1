@@ -527,5 +527,4 @@ In the messages, `Bedroom` is the screen and `Bed` the thing with the problem. F
 - The [tutorial chapter on screens](../tutorial/TUT050-SCREENS.md).
 - [Rules](11-RULES.md), for all that hotzones and states can do; [BTiles](05-BTILES.md);
   [Drawing the map with MAPGEN](15-MAPGEN.md).
-- Design documents: [MAP-SCREEN-DATA-DESIGN](../design/MAP-SCREEN-DATA-DESIGN.md) and
-  [RECIPES](../design/RECIPES.md).
+- Design document: [MAP-SCREEN-DATA-DESIGN](../design/MAP-SCREEN-DATA-DESIGN.md).

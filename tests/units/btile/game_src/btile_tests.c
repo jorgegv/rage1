@@ -85,7 +85,7 @@ static uint16_t tick;			// hook calls (= ticks)
 #define GA_RIGHT	30
 #define BG_ATTR		0x05
 
-// tile types (doc/design/DATAGEN.md: DECORATION, OBSTACLE, HARMFUL)
+// tile types (doc/manual/07-SCREENS.md: DECORATION, OBSTACLE, HARMFUL)
 #define TYPE_DECORATION	0
 #define TYPE_OBSTACLE	1
 #define TYPE_HARMFUL	3

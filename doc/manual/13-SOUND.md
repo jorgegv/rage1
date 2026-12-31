@@ -317,7 +317,7 @@ With `#include "rage1/audio.h"`:
 
 | Function | What it does |
 |---|---|
-| `audio_music_select_song( TRACKER_SONG_MENU_SONG )` | Chooses a song: `TRACKER_SONG_` and its name in capitals. If it is the one that is already chosen, it changes nothing |
+| `audio_music_select_song( TRACKER_SONG_MENU_SONG )` | Chooses a song: `TRACKER_SONG_` and its name in capitals. If it is the one that is already chosen, it changes nothing, except with a [packed song](#packed-songs), which starts again |
 | `audio_music_rewind()` | Goes back to the start of the song |
 | `audio_music_start()` | Starts, or goes on |
 | `audio_music_stop()` | Stops |

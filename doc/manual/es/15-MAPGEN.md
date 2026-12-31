@@ -186,6 +186,8 @@ color que indiques en `--hotzone-color`. Esto funciona con `--auto-hotzones` y s
 
 - Puede empezar en cualquier píxel, no solo en la cuadrícula. Su tamaño mínimo es de 4x4 píxeles, y el
   máximo, una pantalla. MAPGEN se para si encuentra una más pequeña.
+- Deja separadas las hotzones que dibujas. Dos que se tocan pueden salir como una sola, o con
+  otros tamaños, y una demasiado pequeña que toca otra más grande se ignora sin ningún mensaje.
 - El resto de las celdas que toca tiene que ser negro.
 - El rectángulo verde del centro de la segunda pantalla es una hotzone dentro de una sola pantalla.
 - Una hotzone en una pantalla sin BTiles, o que cruza el borde con una así, se deja fuera. MAPGEN te dice
