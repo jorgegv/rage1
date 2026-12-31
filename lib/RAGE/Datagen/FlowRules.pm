@@ -238,8 +238,10 @@ sub validate_and_compile_rule {
             # how the rules of the events were written before #543
             my ( $value ) = map { $_->[1] } grep { $_->[0] eq 'GAME_EVENT_HAPPENED' } map { [ split( ' ', $_, 2 ) ] } @{ $rule->{'check'} // [] };
             my $names = when_events( $value // '' );
+            my $when = ( defined( $rule->{'when'} ) ? ', of WHEN ' . uc( $rule->{'when'} ) : '' );	# it was ignored
             die "RULE: $screen_where: there is no SCREEN __EVENTS__: write WHEN GAME_EVENT " .
-                ( defined( $names ) ? "$names in place of this line and of CHECK GAME_EVENT_HAPPENED $value\n" : "ANY in place of this line\n" );
+                ( defined( $names ) ? "$names in place of this line$when and of CHECK GAME_EVENT_HAPPENED $value\n" :
+                    "ANY in place of this line" . ( $when =~ s/^,/ and/r ) . "\n" );
         }
         defined( $rule->{'when'} ) or
             die "Rule has no WHEN clause\n";
