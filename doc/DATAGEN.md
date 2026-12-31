@@ -927,8 +927,8 @@ END_GAME_CONFIG
   - A frame shows up to `SPEED_DELAY` - 1 loops late. The frames change at the
     same time as with `0`: only the drawing waits.
   - Use it only if no enemy has a `SPEED_DELAY` longer than its
-    `ANIMATION_DELAY`. If not, several frames can change between two moves, and
-    only the last one is seen.
+    `ANIMATION_DELAY`. With a longer `SPEED_DELAY`, several frames can change
+    between two moves, and only the last one is seen.
   - An enemy with `SPEED_DELAY=1` moves in every loop, so it gains nothing.
   - If an enemy turns and changes its sequence (`CHANGE_SEQUENCE_HORIZ`,
     `CHANGE_SEQUENCE_VERT`) in the move that would show a waiting frame, that
