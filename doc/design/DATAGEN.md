@@ -3,6 +3,9 @@
 A utility to generate tiles, sprite, screen definitions, etc. from game
 data text description files. Data files must have a .gdata extension.
 
+This is the full specification of the `.gdata` language. If you are making a game, start with
+the [manual](../manual/README.md): it explains the same directives with more examples.
+
 ## GDATA file syntax
 
 * GDATA files are text files.

@@ -39,7 +39,8 @@ librería de sprites JSP.
 
 Mi objetivo principal es dar una idea general del proceso de desarrollo de
 un juego con RAGE1.  Los capítulos cuentan la historia del juego y enlazan
-con los documentos de referencia (p. ej. [DATAGEN](../../design/DATAGEN.md),
+con los documentos de referencia (p. ej. el [manual](../../manual/README.md), en
+inglés, [DATAGEN](../../design/DATAGEN.md),
 [USAGE-OVERVIEW](../../design/USAGE-OVERVIEW.md) y [RECIPES](../../design/RECIPES.md))
 para todos los detalles.
 

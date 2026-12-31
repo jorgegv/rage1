@@ -1,5 +1,8 @@
 # How to build a game with RAGE1
 
+If you are making a game, start with the [manual](../manual/README.md): this document has the
+details of the build.
+
 ## General view
 
 The goal of this engine is to describe your game by creating data files

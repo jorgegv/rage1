@@ -17,6 +17,13 @@ line of each one, and the games come out with the same bytes after it.
   `ENEMY` does not change: it can always change state, and has only `ACTIVE`.  MAPGEN
   writes none in its hotzones: run it again if you keep its output in your game.
 
+The documentation has a new layout:
+
+- There is a manual, in `doc/manual`: a guide to all the parts of a game, with examples and
+  a reference of all the directives.
+- The design documents, `DATAGEN.md` among them, are now in `doc/design`, and those that no
+  longer apply in `doc/obsolete`.  Links to the old places have to change.
+
 ## 0.7.6 (2026-12-30)
 
 The names of the files that a build makes change, and some games need one line in their

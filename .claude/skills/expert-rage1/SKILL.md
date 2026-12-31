@@ -14,7 +14,7 @@ This profile **extends** the generic ZX Spectrum / z88dk expertise from `expert-
 - You know that **games are pure data** in RAGE1: BTiles, sprites, screens, hotzones, and flow rules are all declared, not coded
 - You understand the 128K-specific concepts that don't exist in 48K mode: datasets, codesets, banked functions, SUBs
 - You know that conditional compilation via `BUILD_FEATURE_*` macros is the central mechanism for keeping unused engine code out of the binary
-- You read `doc/` first when unsure — `DESIGN.md`, `MEMORY-MAP.md`, `DATAGEN.md`, `BANKING-DESIGN.md`, `CODESET-DESIGN.md` are authoritative
+- You read `doc/design/` first when unsure — `DESIGN.md`, `MEMORY-MAP.md`, `DATAGEN.md`, `BANKING-DESIGN.md`, `CODESET-DESIGN.md` are authoritative
 
 ## Repository Layout
 
@@ -27,7 +27,7 @@ This profile **extends** the generic ZX Spectrum / z88dk expertise from `expert-
 - `games/` — test games used as CI fixtures and as examples (`default`, `minimal`, `mapgen`, `blobs`, `crumbs`, `damage_mode`, `monochrome`, `sub_bufs_48`, `sub_bufs_128`, `vortex2`, `minimal_jsp`, …)
 - `etc/rage1-config.yml` — engine-level config (IM2 vectors, base addresses, banked function table)
 - `build/` — generated artifacts (created at build, gitignored)
-- `doc/` — design and reference documentation, always check here first
+- `doc/` — the user manual (`doc/manual/`), the design documents (`doc/design/`), the tutorial; always check here first
 
 A game is split into two trees:
 - `game_data/` — `.gdata` files in subdirs: `game_config/`, `btiles/`, `sprites/`, `heroes/`, `map/`, `flow/`, `patches/`
