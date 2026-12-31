@@ -1,18 +1,18 @@
 #!/usr/bin/env perl
 # T-datagen-14: HOTZONE state slots (doc/testing/TEST-PLAN.md §5.1, D-63)
 #
-# DATAGEN.md: a HOTZONE's ACTIVE is its initial state; without
-# CAN_CHANGE_STATE the state does not change during the game.  The engine
+# DATAGEN.md: a HOTZONE's ACTIVE is its initial state, and CAN_CHANGE_STATE
+# says if the state can change during the game; they go together.  The engine
 # treats a hotzone without a state slot (ASSET_NO_STATE) as always active
-# (engine/src/flow.c), so a hotzone that starts inactive needs a slot with
-# its initial value 0 (F_HOTZONE_ACTIVE clear).
+# (engine/src/flow.c).
 #
-#   -slot     Off (ACTIVE=0, no CAN_CHANGE_STATE) and Sw (ACTIVE=0
-#             CAN_CHANGE_STATE=1) get a state slot whose initial state is 0
-#             (D-63, fixed in #204: Off had none and always triggered)
-#   -nostate  On (ACTIVE=1, no CAN_CHANGE_STATE) and Bare (no ACTIVE) keep
-#             ASSET_NO_STATE, so games without an inactive static hotzone
-#             generate the same output as before
+#   -slot     Off and Sw (CAN_CHANGE_STATE=1) get a state slot whose initial
+#             state is their ACTIVE
+#   -nostate  On (ACTIVE=1 CAN_CHANGE_STATE=0) and Bare (none of them) have
+#             ASSET_NO_STATE
+#   -bad      one without the other, and ACTIVE=0 CAN_CHANGE_STATE=0 (D-63:
+#             it always triggered, then #204 gave it a slot), fail with the
+#             file and the line
 
 use strict;
 use warnings;
@@ -22,9 +22,9 @@ use DatagenTest qw( make_game run_datagen add_lines slurp );
 use Test::More;
 
 my @hz = (
-    [ Off  => 'ACTIVE=0',                    0 ],
-    [ On   => 'ACTIVE=1',                    undef ],
-    [ Sw   => 'ACTIVE=0 CAN_CHANGE_STATE=1', 0 ],
+    [ Off  => 'ACTIVE=0 CAN_CHANGE_STATE=1', 0 ],
+    [ On   => 'ACTIVE=1 CAN_CHANGE_STATE=0', undef ],
+    [ Sw   => 'ACTIVE=1 CAN_CHANGE_STATE=1', 1 ],
     [ Bare => '',                            undef ],
 );
 
@@ -49,10 +49,27 @@ for my $n ( 0 .. $#hz ) {
     if ( defined $want ) {
         ok( $idx =~ /^\d+$/ && defined $state[ $idx ], "T-datagen-14-slot: $name ($args) has a state slot" )
             or diag( "state_index $idx" );
-        is( $idx =~ /^\d+$/ ? $state[ $idx ] : undef, $want, "T-datagen-14-slot: $name ($args) starts inactive" );
+        is( $idx =~ /^\d+$/ ? $state[ $idx ] : undef, $want, "T-datagen-14-slot: $name ($args) starts with its ACTIVE" );
     } else {
         is( $idx, 'ASSET_NO_STATE', "T-datagen-14-nostate: $name (" . ( $args || 'no ACTIVE' ) . ') has no state slot' );
     }
+}
+
+# [ arguments, message ]
+my @bad = (
+    [ 'ACTIVE=1',                    'has ACTIVE but not CAN_CHANGE_STATE: write both or none' ],
+    [ 'ACTIVE=0',                    'has ACTIVE but not CAN_CHANGE_STATE: write both or none' ],
+    [ 'CAN_CHANGE_STATE=1',          'has CAN_CHANGE_STATE but not ACTIVE: write both or none' ],
+    [ 'CAN_CHANGE_STATE=0',          'has CAN_CHANGE_STATE but not ACTIVE: write both or none' ],
+    [ 'ACTIVE=0 CAN_CHANGE_STATE=0', 'has ACTIVE=0 and CAN_CHANGE_STATE=0: it would never be active, ACTIVE=0 needs CAN_CHANGE_STATE=1' ],
+);
+for my $b ( @bad ) {
+    my ( $args, $msg ) = @$b;
+    my $g = make_game();
+    add_lines( $g, 'map/Main.gdata', 'END_SCREEN', "HOTZONE NAME=Bad ROW=10 COL=2 WIDTH=2 HEIGHT=2 $args" );
+    my $r = run_datagen( $g );
+    isnt( $r->{status}, 0, "T-datagen-14-bad: HOTZONE $args fails" );
+    like( $r->{err}, qr{^HOTZONE: build/game_data/map/Main\.gdata, line \d+: 'Bad' \Q$msg\E$}m, "T-datagen-14-bad: HOTZONE $args: message" );
 }
 
 done_testing();

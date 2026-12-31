@@ -87,7 +87,6 @@ static uint8_t seen( uint8_t code ) {
 #define T_FLAG3		0x33
 #define T_PZ		0x70
 #define T_SZ		0x71
-#define T_TZ		0x72
 #define T_ENTER4	0x44
 #define T_ENTER5	0x55
 #define T_ENTER6	0x66
@@ -180,10 +179,10 @@ uint8_t map_keys;
 // the cases of each variant, in report order, with the number of parts
 // each must complete
 #ifdef TEST_VARIANT_base
-enum { C01, C02, C04, C05, C06, C06S, C07, C08, NCASES };
+enum { C01, C02, C04, C05, C06, C07, C08, NCASES };
 static const char * const case_id[ NCASES ] = { "U-map-01", "U-map-02", "U-map-04", "U-map-05",
-    "U-map-06", "U-map-06-static", "U-map-07", "U-map-08" };
-static const uint8_t case_parts[ NCASES ] = { 4, 1, 1, 1, 8, 1, 1, 2 };
+    "U-map-06", "U-map-07", "U-map-08" };
+static const uint8_t case_parts[ NCASES ] = { 4, 1, 1, 1, 8, 1, 2 };
 #endif
 #ifdef TEST_VARIANT_lost_warp
 enum { C03, C03X, NCASES };
@@ -428,17 +427,16 @@ static const struct cell_chk cells_07_after[] = {
 // flag, then, two iterations later, the rule with code must have run (want
 // 1) or not (want 0)
 static const struct step_06 {
-    uint8_t x, y, flag, code, want, c;
+    uint8_t x, y, flag, code, want;
 } steps_06[] = {
-    { 96, 88, 0, T_PZ, 1, C06 },	// covers the pixel hotzone
-    { 85, 88, 0, T_PZ, 0, C06 },	// 1 px left of it (overlaps its cells)
-    { 107, 88, 0, T_PZ, 0, C06 },	// 1 px right of it
-    { 96, 77, 0, T_PZ, 0, C06 },	// 1 px above it
-    { 96, 99, 0, T_PZ, 0, C06 },	// 1 px below it
-    { 80, 120, 0, T_SZ, 0, C06 },	// on SZ: ACTIVE=0, CAN_CHANGE_STATE=1
-    { 0, 0, U_SZ_ON, T_SZ, 1, C06 },	// ENABLE_HOTZONE SZ
-    { 0, 0, U_SZ_OFF, T_SZ, 0, C06 },	// DISABLE_HOTZONE SZ
-    { 128, 120, 0, T_TZ, 0, C06S },	// on TZ: ACTIVE=0, no CAN_CHANGE_STATE
+    { 96, 88, 0, T_PZ, 1 },	// covers the pixel hotzone
+    { 85, 88, 0, T_PZ, 0 },	// 1 px left of it (overlaps its cells)
+    { 107, 88, 0, T_PZ, 0 },	// 1 px right of it
+    { 96, 77, 0, T_PZ, 0 },	// 1 px above it
+    { 96, 99, 0, T_PZ, 0 },	// 1 px below it
+    { 80, 120, 0, T_SZ, 0 },	// on SZ: ACTIVE=0, CAN_CHANGE_STATE=1
+    { 0, 0, U_SZ_ON, T_SZ, 1 },	// ENABLE_HOTZONE SZ
+    { 0, 0, U_SZ_OFF, T_SZ, 0 },	// DISABLE_HOTZONE SZ
 };
 #define NSTEPS_06	( sizeof( steps_06 ) / sizeof( steps_06[ 0 ] ) )
 
@@ -564,7 +562,7 @@ static void phase_base( void ) {
         case ST_06_WAIT:
             if ( ++wait < 2 )
                 break;
-            cc = st->c;
+            cc = C06;
             chk( seen( st->code ) == st->want, n + 1 );
             acc[ cc ].parts++;
             if ( ++n < NSTEPS_06 ) {

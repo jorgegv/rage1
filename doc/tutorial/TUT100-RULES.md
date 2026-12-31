@@ -71,7 +71,7 @@ These are the lines for the ball:
 	// appears before Marcos walks onto it
 	DECORATION	NAME=BallPlace	BTILE=BallPlace	ROW=3 COL=15 ACTIVE=1 CAN_CHANGE_STATE=1
 	OBSTACLE	NAME=BallInPlace	BTILE=Ball	ROW=3 COL=15 ACTIVE=0 CAN_CHANGE_STATE=1
-	HOTZONE		NAME=BallPlace	X=120 Y=24 PIX_WIDTH=16 PIX_HEIGHT=24 ACTIVE=1
+	HOTZONE		NAME=BallPlace	X=120 Y=24 PIX_WIDTH=16 PIX_HEIGHT=24 ACTIVE=1 CAN_CHANGE_STATE=0
 ```
 
 - The outline, `BallPlace`, is a `DECORATION`: Marcos can walk over it.
@@ -81,8 +81,8 @@ These are the lines for the ball:
   same `Ball` BTile as the item of [chapter 9](TUT090-INVENTORY.md), and it
   is not shown at the start (`ACTIVE=0`).
 - `CAN_CHANGE_STATE=1` on both says that a rule may show or hide them
-  later.  Without it, a BTile that is shown at the start always stays on
-  the screen: the rules cannot hide it.
+  later.  With `CAN_CHANGE_STATE=0`, a BTile always stays on the screen: the
+  rules cannot hide it.
 - The `HOTZONE` is the zone where the rule detects Marcos.  It is 8 pixels
   taller than the outline, and its bottom part is below it: Marcos comes
   from below, so he enters the hotzone before he reaches the outline.

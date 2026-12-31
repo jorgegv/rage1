@@ -2,18 +2,17 @@
 # T-datagen-16: btile state slots (doc/testing/TEST-PLAN.md §5.1, #260)
 #
 # DATAGEN.md: an OBSTACLE's (DECORATION's, HARMFUL's) ACTIVE is its initial
-# state; without CAN_CHANGE_STATE the state does not change during the game.
-# The engine draws a btile without a state slot (ASSET_NO_STATE) always
-# (engine/src/map.c), so a btile that starts inactive needs a slot with its
-# initial value 0 (F_BTILE_ACTIVE clear).
+# state, and CAN_CHANGE_STATE says if the state can change during the game;
+# they go together.  The engine draws a btile without a state slot
+# (ASSET_NO_STATE) always (engine/src/map.c).
 #
-#   -slot     ObOff, HaOff, DeOff (ACTIVE=0, no CAN_CHANGE_STATE) and ObSw
-#             (ACTIVE=0 CAN_CHANGE_STATE=1) get a state slot whose initial
-#             state is 0 (#260: the first three had none and were always
-#             drawn)
-#   -nostate  ObOn (ACTIVE=1, no CAN_CHANGE_STATE) and ObBare (no ACTIVE)
-#             keep ASSET_NO_STATE, so games without an inactive static btile
-#             generate the same output as before
+#   -slot     ObOff, HaOff, DeOff and ObSw (CAN_CHANGE_STATE=1) get a state
+#             slot whose initial state is their ACTIVE
+#   -nostate  ObOn (ACTIVE=1 CAN_CHANGE_STATE=0) and ObBare (none of them)
+#             have ASSET_NO_STATE
+#   -bad      one without the other, and ACTIVE=0 CAN_CHANGE_STATE=0 (it was
+#             always drawn, then #260 gave it a slot), fail with the file and
+#             the line
 
 use strict;
 use warnings;
@@ -23,11 +22,11 @@ use DatagenTest qw( make_game run_datagen add_lines slurp );
 use Test::More;
 
 my @bt = (
-    [ ObOff  => 'OBSTACLE',   'ACTIVE=0',                    0 ],
-    [ HaOff  => 'HARMFUL',    'ACTIVE=0',                    0 ],
-    [ DeOff  => 'DECORATION', 'ACTIVE=0',                    0 ],
-    [ ObSw   => 'OBSTACLE',   'ACTIVE=0 CAN_CHANGE_STATE=1', 0 ],
-    [ ObOn   => 'OBSTACLE',   'ACTIVE=1',                    undef ],
+    [ ObOff  => 'OBSTACLE',   'ACTIVE=0 CAN_CHANGE_STATE=1', 0 ],
+    [ HaOff  => 'HARMFUL',    'ACTIVE=0 CAN_CHANGE_STATE=1', 0 ],
+    [ DeOff  => 'DECORATION', 'ACTIVE=0 CAN_CHANGE_STATE=1', 0 ],
+    [ ObSw   => 'OBSTACLE',   'ACTIVE=1 CAN_CHANGE_STATE=1', 1 ],
+    [ ObOn   => 'OBSTACLE',   'ACTIVE=1 CAN_CHANGE_STATE=0', undef ],
     [ ObBare => 'OBSTACLE',   '',                            undef ],
 );
 my $row = 10;
@@ -54,9 +53,28 @@ for my $n ( 0 .. $#bt ) {
     if ( defined $want ) {
         ok( $idx =~ /^\d+$/ && defined $state[ $idx ], "T-datagen-16-slot: $what has a state slot" )
             or diag( "state_index $idx" );
-        is( $idx =~ /^\d+$/ ? $state[ $idx ] : undef, $want, "T-datagen-16-slot: $what starts inactive" );
+        is( $idx =~ /^\d+$/ ? $state[ $idx ] : undef, $want, "T-datagen-16-slot: $what starts with its ACTIVE" );
     } else {
         is( $idx, 'ASSET_NO_STATE', "T-datagen-16-nostate: $what has no state slot" );
+    }
+}
+
+# [ arguments, message ]
+my @bad = (
+    [ 'ACTIVE=1',                    'has ACTIVE but not CAN_CHANGE_STATE: write both or none' ],
+    [ 'ACTIVE=0',                    'has ACTIVE but not CAN_CHANGE_STATE: write both or none' ],
+    [ 'CAN_CHANGE_STATE=1',          'has CAN_CHANGE_STATE but not ACTIVE: write both or none' ],
+    [ 'CAN_CHANGE_STATE=0',          'has CAN_CHANGE_STATE but not ACTIVE: write both or none' ],
+    [ 'ACTIVE=0 CAN_CHANGE_STATE=0', 'has ACTIVE=0 and CAN_CHANGE_STATE=0: it would never be active, ACTIVE=0 needs CAN_CHANGE_STATE=1' ],
+);
+for my $type ( qw( OBSTACLE DECORATION HARMFUL ) ) {
+    for my $b ( @bad ) {
+        my ( $args, $msg ) = @$b;
+        my $g = make_game();
+        add_lines( $g, 'map/Main.gdata', 'END_SCREEN', "$type NAME=Bad BTILE=Block ROW=10 COL=2 $args" );
+        my $r = run_datagen( $g );
+        isnt( $r->{status}, 0, "T-datagen-16-bad: $type $args fails" );
+        like( $r->{err}, qr{^$type: build/game_data/map/Main\.gdata, line \d+: 'Bad' \Q$msg\E$}m, "T-datagen-16-bad: $type $args: message" );
     }
 }
 

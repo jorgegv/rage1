@@ -171,7 +171,7 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     fill_rect( "$dir/map.png", $img, 40, 32, 43, 39, '00FF00' );
     $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, 'hotzone-colour cell: exit 0' ) or diag( $res->{'all'} );
-    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=40 Y=32 PIX_WIDTH=4 PIX_HEIGHT=8\b/m,
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=40 Y=32 PIX_WIDTH=4 PIX_HEIGHT=8 ACTIVE=1 CAN_CHANGE_STATE=0$/m,
         'hotzone-colour cell: hotzone found' );
 }
 

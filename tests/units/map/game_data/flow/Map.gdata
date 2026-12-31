@@ -2,7 +2,7 @@
 // its parameter in the trace buffer the USER_GAME_LOOP hook reads (and
 // clears) every iteration. Codes: 0xS0 ENTER_SCREEN, 0xS1 EXIT_SCREEN,
 // 0xS2 GAME_LOOP of ScreenS; 0x33 Screen03 entered with its screen flag
-// 0x01 set; 0x70, 0x71, 0x72 hero over PZ, SZ, TZ.
+// 0x01 set; 0x70, 0x71 hero over PZ, SZ.
 // User flags, set by the hook and reset by the rule: 0x01 leave the screen
 // (Screen01 -> Screen02 (64,64), Screen02 and Screen03 -> Screen01
 // (24,24)); 0x02 Screen01 -> Screen03 (120,120); 0x04 / 0x08 enable /
@@ -100,13 +100,6 @@ BEGIN_RULE
 	WHEN	GAME_LOOP
 	CHECK	HERO_OVER_HOTZONE SZ
 	DO	CALL_CUSTOM_FUNCTION NAME=map_trace PARAM=0x71
-END_RULE
-
-BEGIN_RULE
-	SCREEN	Screen01
-	WHEN	GAME_LOOP
-	CHECK	HERO_OVER_HOTZONE TZ
-	DO	CALL_CUSTOM_FUNCTION NAME=map_trace PARAM=0x72
 END_RULE
 
 BEGIN_RULE

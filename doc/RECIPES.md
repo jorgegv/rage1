@@ -51,9 +51,9 @@ BEGIN_SCREEN
 	NAME ScreenA
 (...)
 	// optional: decoration
-        DECORATION      NAME=Stairs     BTILE=Stairs ROW=16 COL=10 ACTIVE=1
+        DECORATION      NAME=Stairs     BTILE=Stairs ROW=16 COL=10 ACTIVE=1 CAN_CHANGE_STATE=0
 	// hotzone for screen warping
-        HOTZONE         NAME=WarpToScreenB     X=88 Y=136 PIX_WIDTH=8 PIX_HEIGHT=16 ACTIVE=1
+        HOTZONE         NAME=WarpToScreenB     X=88 Y=136 PIX_WIDTH=8 PIX_HEIGHT=16 ACTIVE=1 CAN_CHANGE_STATE=0
 (...)
 END_SCREEN
 ```
@@ -96,7 +96,8 @@ You would do it like this:
 
 - Also, you define an OBSTACLE in Screen B, which overlaps with the holder
   hotzone, with an associated BTILE which is identical to the one from the
-  item you are managing, and you configure it in ACTIVE=0 initial state.
+  item you are managing, and you configure it with ACTIVE=0 CAN_CHANGE_STATE=1 (it starts
+  inactive, and a rule can activate it).
 
   BEWARE! The BTILE for the dropped object CANNOT be the same as the
   ITEM's!! The item btile is stored in the home dataset (because it is an
@@ -130,9 +131,9 @@ END_SCREEN
 BEGIN_SCREEN
 	NAME ScreenB
 (...)
-        HOTZONE         NAME=LapizHolder        X=152 y=112 PIX_WIDTH=24 PIX_HEIGHT=16 ACTIVE=1
-        DECORATION      NAME=LapizHolder        BTILE=LapizHolder       ROW=14 COL=20 ACTIVE=1
-        OBSTACLE        NAME=Lapiz              BTILE=Lapiz             ROW=14 COL=20 ACTIVE=0
+        HOTZONE         NAME=LapizHolder        X=152 y=112 PIX_WIDTH=24 PIX_HEIGHT=16 ACTIVE=1 CAN_CHANGE_STATE=0
+        DECORATION      NAME=LapizHolder        BTILE=LapizHolder       ROW=14 COL=20 ACTIVE=1 CAN_CHANGE_STATE=0
+        OBSTACLE        NAME=Lapiz              BTILE=Lapiz             ROW=14 COL=20 ACTIVE=0 CAN_CHANGE_STATE=1
 (...)
 END_SCREEN
 ```

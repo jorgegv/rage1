@@ -75,7 +75,7 @@ being the same pieces, `CELLMAP` finds the cells that are equal and stores them 
 
 What goes in the grid is the plain scenery: the `OBSTACLE`s that are always there and do
 not move. All the rest is stored as BTILEs in both ways: `DECORATION`, `HARMFUL`, items,
-crumbs, the animated ones, and an `OBSTACLE` with `CAN_CHANGE_STATE=1` or `ACTIVE=0`, or
+crumbs, the animated ones, and an `OBSTACLE` with `CAN_CHANGE_STATE=1`, or
 that a rule enables or disables. An `OBSTACLE` placed over one of these stays as a
 BTILE too, so that the picture is the same.
 
@@ -829,7 +829,7 @@ the buffer.
 1. Move screens to another dataset. It costs almost nothing in this mode.
 2. Find what is left in the datasets: with `CELLMAP` they have only the BTILEs that are
    not plain scenery, the sprites and the rules. An `OBSTACLE` with `CAN_CHANGE_STATE=1`
-   that never changes goes to the grid if you take that out, and so does a `DECORATION`
+   that never changes goes to the grid if you write `CAN_CHANGE_STATE=0`, and so does a `DECORATION`
    where nobody can walk if you make it an `OBSTACLE`.
 3. Find the screen with most different cells, as the low memory for the cells is that of
    the worst one: 8 bytes for each cell on the ZX.

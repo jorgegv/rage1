@@ -109,7 +109,7 @@ sub check_screen_asset_states_fit {
     foreach my $screen ( @{ $ctx->{all_screens} } ) {
         my $num_states = scalar( @{ $screen->{'asset_states'} } );
         if ( $num_states > $max_states ) {
-            warn sprintf( "Screen '%s': %d asset states, the maximum is %d: one for the screen, one for each ENEMY and CRUMB, and one for each OBSTACLE, DECORATION, HARMFUL and HOTZONE that has ACTIVE and either CAN_CHANGE_STATE=1 or ACTIVE=0 (the state index is 8-bit and 0xFF means no state)\n",
+            warn sprintf( "Screen '%s': %d asset states, the maximum is %d: one for the screen, one for each ENEMY and CRUMB, and one for each OBSTACLE, DECORATION, HARMFUL and HOTZONE that has CAN_CHANGE_STATE=1 (the state index is 8-bit and 0xFF means no state)\n",
                 $screen->{'name'}, $num_states, $max_states );
             $errors++;
         }

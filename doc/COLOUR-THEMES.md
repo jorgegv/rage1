@@ -389,7 +389,7 @@ from their BTILEs, and the function has to change them on its own if the theme n
 
 | What | Where its pixels are |
 |---|---|
-| Obstacles with a state (`CAN_CHANGE_STATE`, `ACTIVE=0`), decorations, harmful BTILEs, animated BTILEs | in the dataset of the screen, in low memory |
+| Obstacles with a state (`CAN_CHANGE_STATE=1`), decorations, harmful BTILEs, animated BTILEs | in the dataset of the screen, in low memory |
 | The background of the screen | in the dataset too, but it is not in the list of BTILEs of the screen: its number is `background_data.btile_num` |
 | Items, crumbs and lives | in the program |
 | Sprites | in the dataset, or in the program those of the hero and the bullets |

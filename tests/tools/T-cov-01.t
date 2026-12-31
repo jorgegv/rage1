@@ -27,7 +27,7 @@
 #     (lib/RAGE/Datagen/Parser.pm) matches $line against ($line =~
 #     /^KEYWORD/, /^(A|B|...)/, also written m/.../, m{...}, m!...!),
 #     keyed by the parser state (block) they are in: NONE, BTILE, SPRITE,
-#     SCREEN, HERO, GAME_CONFIG, CPC_COLOR_MAP, RULE.  Any other ^KEYWORD
+#     SCREEN, HERO, GAME_CONFIG, RULE.  Any other ^KEYWORD
 #     match in tools/datagen.pl or lib/RAGE/Datagen/*.pm (another variable,
 #     a helper sub, outside a parser state) is an error unless it matches
 #     $check / $action (flow names: part (c)), so a keyword read some new
@@ -108,10 +108,6 @@ sub gdata_scan {
         }
         if ( $state eq 'NONE' ) {
             if ( $kw =~ /^(?:BEGIN|PATCH)_(\w+)$/ ) { $state = $1 }
-        } elsif ( $state eq 'GAME_CONFIG' and $kw eq 'BEGIN_CPC_COLOR_MAP' ) {
-            $state = 'CPC_COLOR_MAP';	# the one block inside another
-        } elsif ( $state eq 'CPC_COLOR_MAP' and $kw eq 'END_CPC_COLOR_MAP' ) {
-            $state = 'GAME_CONFIG';
         } elsif ( $kw =~ /^END_/ ) {
             $state = 'NONE';
         }
@@ -154,8 +150,6 @@ for my $file ( "$root/tools/datagen.pl", grep { !m{/(ColorTokens|CpcColours)\.pm
             for my $re ( var_regexes( $l, 'line' ) ) {
                 if ( $re =~ /^\^(?:\(([A-Z][A-Z0-9_]*(?:\|[A-Z][A-Z0-9_]*)*)\)|([A-Z][A-Z0-9_]*))(?:\\s|\$)/ ) {
                     $dg_kw{"$state $_"} = 1 for split( /\|/, $1 // $2 );
-                } elsif ( $state eq 'CPC_COLOR_MAP' and $re =~ /^\^\(\\w\+\)/ ) {
-                    # the block's entry lines, "<colour> FW=<n>": data, not a keyword
                 } else {
                     push @dg_errors, "$name:$n: no keyword in line regex /$re/";
                 }

@@ -58,16 +58,16 @@ my $anim = sub {
 };
 my $gate = sub {
     my ( $t, $n, $action ) = @_;
-    screen( $t, fill( $n ), 'DECORATION NAME=Gate BTILE=Block ROW=20 COL=1 ACTIVE=0', 'DECORATION NAME=Last BTILE=Block ROW=20 COL=2' );
+    screen( $t, fill( $n ), 'DECORATION NAME=Gate BTILE=Block ROW=20 COL=1 ACTIVE=0 CAN_CHANGE_STATE=1', 'DECORATION NAME=Last BTILE=Block ROW=20 COL=2' );
     rule( $t, 'SCREEN Main', 'WHEN GAME_LOOP', "DO $action Gate" );
 };
 # #504: a screen with $n asset states: the screen's own (0), an ENEMY, a
-# HOTZONE with ACTIVE=0 and $n - 3 DECORATIONs with ACTIVE=0; the state index
+# HOTZONE and $n - 3 DECORATIONs with CAN_CHANGE_STATE=1; the state index
 # is a uint8_t and 0xFF is ASSET_NO_STATE, so at most 255 (0..254)
 my $states = sub {
     my ( $t, $n ) = @_;
-    screen( $t, "ENEMY NAME=E SPRITE=Hero $enemy", 'HOTZONE NAME=H ROW=2 COL=2 WIDTH=1 HEIGHT=1 ACTIVE=0',
-        map { sprintf( 'DECORATION NAME=S%d BTILE=Block ROW=%d COL=%d ACTIVE=0', $_, 8 + int( $_ / 30 ), 1 + $_ % 30 ) } 0 .. $n - 4 );
+    screen( $t, "ENEMY NAME=E SPRITE=Hero $enemy", 'HOTZONE NAME=H ROW=2 COL=2 WIDTH=1 HEIGHT=1 ACTIVE=0 CAN_CHANGE_STATE=1',
+        map { sprintf( 'DECORATION NAME=S%d BTILE=Block ROW=%d COL=%d ACTIVE=0 CAN_CHANGE_STATE=1', $_, 8 + int( $_ / 30 ), 1 + $_ % 30 ) } 0 .. $n - 4 );
 };
 my $states_msg = qr/^Screen 'Main': 256 asset states, the maximum is 255:/m;
 
@@ -306,7 +306,7 @@ my @cases = (
     [ 'range-asset-states', sub { $states->( $_[0], 256 ) }, $states_msg ],
     # a state added by a PATCH_SCREEN counts too
     [ 'range-asset-states-patch', sub { $states->( $_[0], 255 );
-        write_file( $_[0], 'patches/map/P.gdata', "PATCH_SCREEN NAME=Main\n\tHOTZONE NAME=P ROW=3 COL=3 WIDTH=1 HEIGHT=1 ACTIVE=0\nEND_SCREEN\n" ) },
+        write_file( $_[0], 'patches/map/P.gdata', "PATCH_SCREEN NAME=Main\n\tHOTZONE NAME=P ROW=3 COL=3 WIDTH=1 HEIGHT=1 ACTIVE=0 CAN_CHANGE_STATE=1\nEND_SCREEN\n" ) },
         $states_msg ],
 );
 

@@ -24,8 +24,9 @@
 #                in the nearest pen of another colour
 #   -map         CPC_COLOR_MAP changes the CPC colour of a ZX colour, and so
 #                the palette datagen chooses
-#   -bad         CPC_PALETTE that is not 4 colours 0..26, a CPC_COLOR_MAP key
-#                that is not a ZX colour: fail with file and line
+#   -bad         CPC_PALETTE that is not 4 colours 0..26, a CPC_COLOR_MAP with
+#                a name that is not a ZX colour or a value that is not 0..26,
+#                the old BEGIN_CPC_COLOR_MAP block: fail with file and line
 #   -charset     CUSTOM_CHARSET glyphs are 16 bytes, in the text pens
 #   -png-btile   CPC_PNG_DATA in a PATCH_BTILE: the pens of the art's colours,
 #                which also count for the palette
@@ -273,8 +274,11 @@ sub placed_game {
 
 {
     my $name = 'T-datagen-24-map';
-    my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'WHITE FW=26', 'END_CPC_COLOR_MAP' ) );
+    my $r = run_ok( $name, game( 1, 'CPC_MODE 1', 'CPC_COLOR_MAP YELLOW=15 WHITE=26' ) );
     is_deeply( [ palette( $r ) ], [ '0,26,15,0', 1, 0 ], "$name: white is 26, yellow is 15" );
+    # several lines add up, in any case, and the last value of a colour counts
+    $r = run_ok( "$name (lines)", game( 1, 'CPC_MODE 1', 'CPC_COLOR_MAP yellow=3 WHITE=26', 'CPC_COLOR_MAP YELLOW=15' ) );
+    is_deeply( [ palette( $r ) ], [ '0,26,15,0', 1, 0 ], "$name: the same in two lines" );
 }
 
 {
@@ -282,8 +286,12 @@ sub placed_game {
     my $msg = qr{CPC_PALETTE: build/game_data/game_config/Game\.gdata, line \d+: CPC_PALETTE must be 4 CPC firmware colours 0\.\.26};
     run_bad( "$name (3 colours)", game( 1, 'CPC_PALETTE 0,1,2' ), $msg );
     run_bad( "$name (colour 27)", game( 1, 'CPC_PALETTE 0,1,2,27' ), $msg );
-    run_bad( "$name (map key)", game( 1, 'BEGIN_CPC_COLOR_MAP', 'PURPLE FW=7', 'END_CPC_COLOR_MAP' ),
-        qr{CPC_COLOR_MAP: build/game_data/game_config/Game\.gdata, line \d+: PURPLE is not a ZX colour} );
+    my $map = qr{CPC_COLOR_MAP: build/game_data/game_config/Game\.gdata, line \d+};
+    run_bad( "$name (map key)", game( 1, 'CPC_COLOR_MAP RED=6 PURPLE=7' ), qr{$map: PURPLE is not a ZX colour} );
+    run_bad( "$name (map $_)", game( 1, "CPC_COLOR_MAP $_" ), qr{$map: $_: it must be RED=<n>, with <n> a CPC firmware colour 0\.\.26} )
+        foreach 'RED=27', 'RED=x', 'RED=', 'RED';
+    run_bad( "$name (map block)", game( 1, 'BEGIN_CPC_COLOR_MAP', 'RED FW=6', 'END_CPC_COLOR_MAP' ),
+        qr{Syntax error: build/game_data/game_config/Game\.gdata, line \d+: 'BEGIN_CPC_COLOR_MAP' not recognized} );
 }
 
 # a charset file for chars 32..65, 'A' (65) a frame
@@ -401,7 +409,7 @@ my $SP = 'FILE=game_data/png/art.png XPOS=8 YPOS=0 WIDTH=8 HEIGHT=8 MASKCOLOR=FF
 
 {
     my $name = 'T-datagen-24-ignored';
-    my @map = ( 'BEGIN_CPC_COLOR_MAP', 'YELLOW FW=15', 'END_CPC_COLOR_MAP' );
+    my @map = ( 'CPC_COLOR_MAP YELLOW=15' );
     foreach my $c ( [ 'ZX', 0, undef ], [ 'CPC 1_MONO', 1, '1_MONO' ], [ 'CPC 2', 1, '2' ] ) {
         my ( $what, $cpc, $mode ) = @$c;
         my @mode = defined( $mode ) ? ( "CPC_MODE $mode" ) : ();

@@ -530,7 +530,7 @@ that are CPC-only or work differently on the CPC:
 - `DEFAULT_BG_ATTR`: in `1_MONO` and `2` its paper and ink are the two colours of
   the whole screen (in `1_MONO` a `CPC_PALETTE` replaces them); in `1`, `0` and their `_IMASK`, the colours of text and, without
   `CPC_PALETTE`, of pens 0 and 1.
-- `CPC_PALETTE`, `BEGIN_CPC_COLOR_MAP`: the four pens (16 in `CPC_MODE 0`
+- `CPC_PALETTE`, `CPC_COLOR_MAP`: the four pens (16 in `CPC_MODE 0`
   and `0_IMASK`) and the CPC colour of each ZX colour, `CPC_MODE 1`, `0`
   and their `_IMASK`, and `1_MONO`, where a `CPC_PALETTE` colours the
   sprites (#514; test game `games/palette_mono_cpc`).

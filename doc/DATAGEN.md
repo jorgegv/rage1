@@ -311,7 +311,7 @@ BEGIN_SCREEN
 
 	// Decoration for a hotzone must defined separately
 	DECORATION	NAME=Stairs	ROW=16 COL=10
-	HOTZONE		NAME=Stairs	ROW=17 COL=11 WIDTH=1 HEIGHT=2 ACTIVE=1
+	HOTZONE		NAME=Stairs	ROW=17 COL=11 WIDTH=1 HEIGHT=2 ACTIVE=1 CAN_CHANGE_STATE=0
 
 	ENEMY  		NAME=Ghost1	SPRITE=Ghost01 COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=233 YMAX=8 INITX=70 INITY=8 DX=2 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1 SEQUENCE_A=Left SEQUENCE_B=Right INITIAL_SEQUENCE=Right CHANGE_SEQUENCE_HORIZ=1
 
@@ -353,14 +353,19 @@ animated (see below for details). Arguments:
   * `NAME`: the name of this obstacle
   * `BTILE`: the Btile that will be used to draw this obstacle
   * `ROW`, `COL`: position of the obstacle on the screen
-  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not.  An obstacle
-  that has `ACTIVE` and either `CAN_CHANGE_STATE=1` or `ACTIVE=0` has a
-  state, which the `ENABLE_BTILE` and `DISABLE_BTILE` flow actions change. 
-  Otherwise (`ACTIVE=1` without `CAN_CHANGE_STATE=1`, or no `ACTIVE`) it
-  has no state: it is always active and those actions ignore it.
+  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not.  With 1, the
+  obstacle has a state, which the `ENABLE_BTILE` and `DISABLE_BTILE` flow
+  actions change.  With 0 it has no state: it is always active and those
+  actions ignore it.
   * `ACTIVE`: 1 if this obstacle is active at game start, 0 if not. 
-  Obstacles can be activated and deactivated during the game, this setting
-  defines the initial state.
+  Obstacles with `CAN_CHANGE_STATE=1` can be activated and deactivated
+  during the game, this setting defines the initial state.
+
+  `ACTIVE` and `CAN_CHANGE_STATE` go together: write both or none. An
+  obstacle with none of them is always active, as with `ACTIVE=1
+  CAN_CHANGE_STATE=0`. datagen stops with an error, with the file and the
+  line, if one is without the other, and also with `ACTIVE=0
+  CAN_CHANGE_STATE=0`, an obstacle that would never be active.
 
 * `DECORATION`: places a decoration on the screen. The hero can go over it.
   Arguments are the same as for OBSTACLEs. A DECORATION can be animated (see
@@ -384,11 +389,11 @@ animated (see below for details). Arguments:
   * `ACTIVE`: 1 if this hotzone is active, 0 if not. Hot zones can be
   activated and deactivated during the game, this setting defined the
   initial state.
-  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not. A hotzone that
-  has `ACTIVE` and either `CAN_CHANGE_STATE=1` or `ACTIVE=0` has a state,
-  which the `ENABLE_HOTZONE` and `DISABLE_HOTZONE` flow actions change.
-  Otherwise (`ACTIVE=1` without `CAN_CHANGE_STATE=1`, or no `ACTIVE`) it has
-  no state: it is always active and those actions ignore it.
+  * `CAN_CHANGE_STATE`: 1 if it can change state, 0 if not. With 1, the
+  hotzone has a state, which the `ENABLE_HOTZONE` and `DISABLE_HOTZONE` flow
+  actions change. With 0 it has no state: it is always active and those
+  actions ignore it. `ACTIVE` and `CAN_CHANGE_STATE` go together, with the
+  same errors as in an `OBSTACLE`.
 
 * `HERO`: defines hero properties in this screen. Arguments:
   * `STARTUP_XPOS`,`STARTUP_YPOS`: startup hero coordinates in this screen,
@@ -500,8 +505,8 @@ characters long.
 
 - A screen can have at most 255 asset states: one for the screen itself,
   one for each `ENEMY` and `CRUMB`, and one for each `OBSTACLE`,
-  `DECORATION`, `HARMFUL` and `HOTZONE` that has a state (`ACTIVE` and
-  either `CAN_CHANGE_STATE=1` or `ACTIVE=0`), counting those a
+  `DECORATION`, `HARMFUL` and `HOTZONE` that has a state
+  (`CAN_CHANGE_STATE=1`), counting those a
   `PATCH_SCREEN` adds.  The engine keeps the state index in 8 bits, and
   0xFF means "no state".  datagen stops with an error otherwise.
 
@@ -550,7 +555,7 @@ generalised `PATCH_*` directives for the other top-level sections
 - `PATCH_GAME_CONFIG` — enters `GAME_CONFIG` state on the already-loaded
   `$game_config`; every directive is replace-by-key. Use it to surgically
   override individual `GAME_CONFIG` fields (e.g. a per-platform overlay
-  that adds a `BEGIN_CPC_COLOR_MAP` block without restating the rest
+  that adds a `CPC_COLOR_MAP` without restating the rest
   of the shared config).
 - `PATCH_BTILE  NAME=<name>` — enters `BTILE` state on the named BTile
   (must already be loaded). The BTile is then compiled again, so the
@@ -591,11 +596,7 @@ without restating the shared `GAME_CONFIG`:
 ```
 // games/<game>/cpc6128/game_data/patches/game_config/cpc_palette.gdata
 PATCH_GAME_CONFIG
-	BEGIN_CPC_COLOR_MAP
-		BLACK	FW=0
-		WHITE	FW=26
-		RED	FW=6
-	END_CPC_COLOR_MAP
+	CPC_COLOR_MAP	BLACK=0 WHITE=26 RED=6
 END_GAME_CONFIG
 ```
 
@@ -984,14 +985,16 @@ END_GAME_CONFIG
   `DEFAULT_BG_ATTR`'s paper and ink, it fails, naming the file and line
   (#441; it was ignored). Ignored on ZX.
 
-* `BEGIN_CPC_COLOR_MAP` ... `END_CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
+* `CPC_COLOR_MAP`: (optional, `CPC_MODE 1`
   and `0`, their `_IMASK`, and `1_MONO` with a `CPC_PALETTE` only; in `0` and `0_IMASK` it decides only the colours of text, the art being
-  CPC colours) which CPC firmware colour (0 to 26) a ZX colour becomes, one line
-  per colour: `<COLOUR> FW=<n>`, where `<COLOUR>` is `BLACK`, `BLUE`,
-  `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` or `WHITE`, or one of them
+  CPC colours) which CPC firmware colour (0 to 26) each ZX colour becomes:
+  `CPC_COLOR_MAP <COLOUR>=<n> [<COLOUR>=<n>...]`, where `<COLOUR>` is `BLACK`,
+  `BLUE`, `RED`, `MAGENTA`, `GREEN`, `CYAN`, `YELLOW` or `WHITE`, or one of them
   with `BRIGHT_` before it for the colour with `BRIGHT` (e.g.
-  `BRIGHT_RED FW=15`). The colours not in the map take the CPC colours
-  nearest to the ZX ones:
+  `CPC_COLOR_MAP RED=6 BRIGHT_RED=15`). There can be several `CPC_COLOR_MAP`
+  lines, also in a `PATCH_GAME_CONFIG`; if a colour is in more than one, the
+  last counts. The colours not in any line take the CPC colours nearest to the
+  ZX ones:
 
   | ZX colour | FW | with BRIGHT | FW |
   |---|---|---|---|
@@ -1006,9 +1009,8 @@ END_GAME_CONFIG
 
   The map decides the palette datagen chooses, and the pen of each ZX
   colour: to draw a ZX colour in a pen of `CPC_PALETTE`, map it to that
-  pen's firmware colour. A ZX build reads the block and warns that it does
-  nothing there; `CPC_MODE 1_MONO` ignores it, except for the pens of
-  sprites with a `CPC_PALETTE`.
+  pen's firmware colour. `CPC_MODE 1_MONO` ignores the map, except
+  for the pens of sprites with a `CPC_PALETTE`. Ignored on ZX.
 
 * `CPC_FAST_SPRITES`: (optional, `CPC_MODE 1_MONO` only, #521) `1` or `0`
   (the default). With `1`, a sprite that moved is drawn straight to the screen
