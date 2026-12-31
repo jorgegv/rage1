@@ -1,5 +1,5 @@
 	// the hero's COLOR and the program's BULLET line with a COLOR (#510), each
 	// different from the background's INK_CYAN (a BULLET line replaces the
-	// whole option set)
+	// whole option set). The bullets' is INK_BLACK: 0 is a colour too (#511)
 	COLOR		INK_WHITE
-	BULLET		SPRITE=BulletDir SPRITE_FRAME_UP=0 SPRITE_FRAME_DOWN=1 SPRITE_FRAME_LEFT=2 SPRITE_FRAME_RIGHT=3 DX=3 DY=2 DELAY=1 MAX_BULLETS=3 RELOAD_DELAY=12 COLOR=INK_RED
+	BULLET		SPRITE=BulletDir SPRITE_FRAME_UP=0 SPRITE_FRAME_DOWN=1 SPRITE_FRAME_LEFT=2 SPRITE_FRAME_RIGHT=3 DX=3 DY=2 DELAY=1 MAX_BULLETS=3 RELOAD_DELAY=12 COLOR=INK_BLACK

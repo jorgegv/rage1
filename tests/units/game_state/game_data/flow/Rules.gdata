@@ -2,11 +2,12 @@
 //
 // Every screen has a GAME_LOOP rule without checks that calls gs_tick: the
 // flow rules run once per game-loop iteration, so U-game_state-05 compares
-// its calls with the USER_GAME_LOOP hook's.
+// its calls with the USER_GAME_LOOP hook's.  The first one has no PARAM: the
+// function has the same declaration (#538).
 BEGIN_RULE
 	SCREEN	Screen01
 	WHEN	GAME_LOOP
-	DO	CALL_CUSTOM_FUNCTION NAME=gs_tick PARAM=1
+	DO	CALL_CUSTOM_FUNCTION NAME=gs_tick
 END_RULE
 
 BEGIN_RULE

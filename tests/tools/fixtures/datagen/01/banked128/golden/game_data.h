@@ -155,4 +155,7 @@ void intro_fn( void );
 #define RAGE1_CONFIG_INT128_ISR_ADDRESS                   0x8181
 #define RAGE1_CONFIG_INT128_BASE_CODE_ADDRESS             0x8184
 
+// codeset_call_function(), for the CALL_CODESET_FUNCTION_*() macros
+#include "rage1/codeset.h"
+
 #endif // _GAME_DATA_H

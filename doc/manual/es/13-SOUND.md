@@ -226,12 +226,17 @@ Activa la música. Una línea en el juego.
 | Argumento | ¿Obligatorio? | Qué es |
 |---|---|---|
 | `TYPE` | sí | `arkos2` o `vortex2`, en minúsculas |
-| `IN_GAME_SONG` | sí | El `NAME` de la canción que suena durante la partida |
+| `IN_GAME_SONG` | no | El `NAME` de la canción que empieza con cada partida |
 | `FX_CHANNEL` | no | 0, 1 o 2: el canal para los efectos del reproductor de música. Sin él no hay ninguno. Solo con `arkos2` |
 | `FX_VOLUME` | no | El volumen de esos efectos, de 0 (nada) a 16 (por defecto, el más alto). Solo con `arkos2` y `FX_CHANNEL` |
 
-`datagen` (la herramienta que lee los ficheros GDATA) no se queja si falta `IN_GAME_SONG`, pero el
-compilador sí.
+Sin `IN_GAME_SONG` no empieza ninguna música con la partida. Tus
+[reglas](#cambiar-la-canción-y-tocar-efectos-desde-las-reglas) o tu [código](#música-desde-tu-código)
+eligen una canción y la arrancan cuando quieras. Una canción que tu menú deja sonando sigue durante la
+partida (no en un juego con [canciones comprimidas](#canciones-comprimidas), que la detiene). Cuando
+termina la partida, la música se para en cualquier caso. Los efectos del reproductor de música
+(`TRACKER_PLAY_FX`, `audio_sfx_tracker_play()`) solo se oyen mientras suena música: sin `IN_GAME_SONG`
+no hay ninguno hasta que arrancas una canción.
 
 ### TRACKER_SONG
 
@@ -263,10 +268,11 @@ el juego, en el canal que dices en `FX_CHANNEL`.
 	TRACKER_FXTABLE	FILE=game_data/music/soundfx.asm
 ```
 
-`FX_CHANNEL` y `TRACKER_FXTABLE` van juntos: usa los dos o ninguno. Los efectos tienen números, desde
-el 1, en el orden que tienen en Arkos Tracker. Mientras suena un efecto, la música pierde ese canal, así
-que escribe tus canciones con la voz menos importante en él. En el CPC, no uses el canal 2 para ellos si
-el juego tiene además efectos `SOUND`: esos van siempre en el canal 2.
+`FX_CHANNEL` y `TRACKER_FXTABLE` van juntos: usa los dos o ninguno. Con `FX_CHANNEL` solo, el build se
+para. Los efectos tienen números, desde el 1, en el orden que tienen en Arkos Tracker. Mientras suena un
+efecto, la música pierde ese canal, así que escribe tus canciones con la voz menos importante en él. En
+el CPC, no uses el canal 2 para ellos si el juego tiene además efectos `SOUND`: esos van siempre en el
+canal 2.
 
 ### Cambiar la canción y tocar efectos desde las reglas
 
@@ -296,15 +302,17 @@ BEGIN_RULE
 END_RULE
 ```
 
-* En algunos juegos verás el `NAME` solo: `TRACKER_SELECT_SONG menu_song`. También funciona, pero solo
-  si la línea `TRACKER_SONG` está en el propio `GAME_CONFIG`, no en un parche. El nombre largo funciona
-  siempre.
+* También puedes escribir el `NAME` solo, como hacen algunos juegos: `TRACKER_SELECT_SONG menu_song`.
 * Después de `TRACKER_SELECT_SONG` necesitas `TRACKER_MUSIC_START`: sin él hay silencio.
 * Elegir una canción también detiene los efectos, así que elígela primero y toca el efecto después.
 * Con `vortex2`, o sin `FX_CHANNEL`, `TRACKER_PLAY_FX` no hace nada. Un número que no está en la tabla
   tampoco hace nada.
-* Cuando empieza una partida nueva, el motor vuelve a poner la canción de la partida, desde el
-  principio.
+* Cuando empieza una partida nueva, el motor vuelve a poner la canción de `IN_GAME_SONG`, desde el
+  principio. Sin `IN_GAME_SONG`, una regla que elige la canción que estaba sonando la sigue desde donde
+  se paró. Para empezar desde el principio, llama a `audio_music_rewind()` en tu función
+  `USER_GAME_INIT`, pero no en un juego con [canciones comprimidas](#canciones-comprimidas): si la
+  última canción era una de ellas, se descomprime ahí otra vez, quizá encima de los gráficos de la
+  primera pantalla. Una canción comprimida siempre empieza desde el principio cuando la eliges.
 
 ### Música desde tu código
 
@@ -312,7 +320,7 @@ Con `#include "rage1/audio.h"`:
 
 | Función | Qué hace |
 |---|---|
-| `audio_music_select_song( TRACKER_SONG_MENU_SONG )` | Elige una canción: `TRACKER_SONG_` y su nombre en mayúsculas. Si es la que ya está elegida, no cambia nada |
+| `audio_music_select_song( TRACKER_SONG_MENU_SONG )` | Elige una canción: `TRACKER_SONG_` y su nombre en mayúsculas. Si es la que ya está elegida, no cambia nada, salvo con una [canción comprimida](#canciones-comprimidas), que vuelve a empezar |
 | `audio_music_rewind()` | Vuelve al principio de la canción |
 | `audio_music_start()` | Arranca, o sigue |
 | `audio_music_stop()` | Se detiene |
@@ -460,9 +468,11 @@ Y con cualquier canción comprimida:
 | `Game Config: CPC_SOUND_MAP: X=Y: unknown effect, valid effects are SHOT HIT BOOM JUMP ITEM BEEP NOPE ALARM` | El efecto no es uno de los ocho | Usa uno de ellos |
 | `TRACKER: TYPE is mandatory, must be one of arkos2,vortex2` | Falta `TYPE`, o está en mayúsculas | Escríbelo como en el mensaje |
 | `TRACKER: unknown song name in IN_GAME_SONG parameter` | Ninguna `TRACKER_SONG` tiene ese nombre | Comprueba los nombres |
-| `Can't use an undefined value as an ARRAY reference` | Hay un `TRACKER` y ninguna `TRACKER_SONG` | Añade la canción |
-| `Undefined identifier 'menu_song'` | Una regla nombra una canción que no existe, o que está en un parche | Escribe `TRACKER_SONG_MENU_SONG`, y comprueba el nombre |
-| `Undefined identifier 'TRACKER_IN_GAME_SONG'` | Falta `IN_GAME_SONG` | Añádelo |
+| `TRACKER: no music songs defined (TRACKER_SONG directive)` | Hay un `TRACKER` y ninguna `TRACKER_SONG` | Añade la canción |
+| `RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG` | Una regla elige una canción, y el juego no tiene música | Añade el `TRACKER` y la canción, o quita la regla |
+| `Undefined identifier 'menu_song'` | Una regla nombra una canción que no existe | Comprueba el nombre |
+| `Undefined identifier 'TRACKER_IN_GAME_SONG'` | Una regla o tu código lo usa, y no hay `IN_GAME_SONG` | Añádelo, o escribe el nombre de una canción |
+| `TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)` | No hay un fichero con los efectos | Añade la `TRACKER_FXTABLE`, o quita `FX_CHANNEL` |
 | `TRACKER: <file>, line N: FX_CHANNEL can only be 0, 1 or 2` | Un canal que no existe | Usa uno de los tres |
 | `TRACKER: <file>, line N: FX_VOLUME must be in range 0-16` | Un volumen fuera de los límites | 16 es el más alto |
 | `TRACKER: tracker type vortex2 does not support Sound FX` | `FX_CHANNEL` con `vortex2` | Quítalo, o usa `arkos2` |

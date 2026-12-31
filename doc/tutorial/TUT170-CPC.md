@@ -50,9 +50,8 @@ and uses that RAM for JSP's tables.  So a game cannot call the firmware;
 you will not need to, as the engine does everything.
 
 How RAGE1 lays out the CPC memory is in
-[CPC-MEMORY-MAP.md](../design/CPC-MEMORY-MAP.md), and everything about building
-for the CPC is in [USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md), section
-"Building for the Amstrad CPC".  We only need a small part of it.
+[CPC-MEMORY-MAP.md](../design/CPC-MEMORY-MAP.md), and everything about making a
+game for the CPC is in [The Amstrad CPC](../manual/17-CPC.md), in the manual.  We only need a small part of it.
 
 ## Choosing the CPC model and mode
 
@@ -123,9 +122,10 @@ END_GAME_CONFIG
   top left corner of the screen.
 
 Being in the `cpc464` subtree, these settings are only seen by the CPC
-464 build.  See `BIN_TARGET`, `CPC_MODE`, `CPC_SCREEN_POSITION` and `CPC_PALETTE` in
-[DATAGEN.md](../design/DATAGEN.md) (section "GAME_CONFIG data"), and "Generalised
-PATCH directives" there for `PATCH_GAME_CONFIG`.
+464 build.  In the manual, see [Building, running and debugging](../manual/18-BUILDING.md)
+for `BIN_TARGET`, [The Amstrad CPC](../manual/17-CPC.md) for `CPC_MODE`,
+`CPC_SCREEN_POSITION` and `CPC_PALETTE`, and [The GDATA
+files](../manual/03-GDATA-FILES.md#patch_game_config) for `PATCH_GAME_CONFIG`.
 
 ## Building for the CPC
 
@@ -276,7 +276,8 @@ END_GAME_CONFIG
 This is the final `cpc464/game_data/patches/game_config/cpc464.gdata` of
 the game.  Firmware colour 3 is red, 13 white and 24 bright yellow (the
 CPC colour that each Spectrum colour becomes is in the table of
-`CPC_COLOR_MAP` in [DATAGEN.md](../design/DATAGEN.md)).  Pen 0 is the
+`CPC_COLOR_MAP` in [the
+manual](../manual/17-CPC.md#cpc_color_map-which-cpc-colour-is-each-zx-colour)).  Pen 0 is the
 background, the colour of the cells where nothing is drawn, so it is the
 black of our `DEFAULT_BG_ATTR`.  We build and run again:
 
@@ -294,8 +295,8 @@ the Spectrum:
 
 - **The graphics** are the same PNG files.  For graphics with more than
   two colours in a cell, or drawn for the CPC, a BTile or sprite can also
-  have CPC art of its own, `CPC_PNG_DATA` (see
-  [DATAGEN.md](../design/DATAGEN.md)).
+  have CPC art of its own, `CPC_PNG_DATA` (see [the
+  manual](../manual/17-CPC.md#art-for-the-cpc-cpc_png_data)).
 
 - **The text** is drawn in the ink and paper of `DEFAULT_BG_ATTR` in mode 1,
   whatever colour the game prints it in: the menu, which is yellow, white
@@ -304,8 +305,8 @@ the Spectrum:
 - **The C code** of chapter 11 builds for the CPC as it is, because it
   only uses the engine's functions: e.g. `input_wait_key()` from
   `rage1/input.h` instead of z88dk's own Spectrum functions.  If your game
-  has code of its own, read "Game code for both machines" in
-  [USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md).
+  has code of its own, read [Code for both
+  machines](../manual/17-CPC.md#code-for-both-machines) in the manual.
 
 - **The sound effects** of chapter 12 are beeper effects, and the CPC has
   no beeper: RAGE1 plays a similar AY effect for each one, without any
@@ -345,7 +346,7 @@ Mode 1 in 4 colours is not the only way to draw the game on the CPC.
   map and its own CPC graphics.
 
 They are compared side by side, with their memory, in
-[USAGE-OVERVIEW.md](../design/USAGE-OVERVIEW.md), section "CPC video modes".
+[the manual](../manual/17-CPC.md#cpc_mode-the-screen-mode).
 
 ## The end
 

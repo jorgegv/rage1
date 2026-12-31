@@ -241,6 +241,8 @@ my @cases = (
         qr/At least one DO clause must be specified/ ],
     [ 'missing-custom-function-name', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CALL_CUSTOM_FUNCTION PARAM=1' ) },
         qr/CALL_CUSTOM_FUNCTION: NAME parameter is mandatory/ ],
+    [ 'custom-function-check-and-do', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'CHECK CALL_CUSTOM_FUNCTION NAME=f', 'DO CALL_CUSTOM_FUNCTION NAME=f' ) },
+        qr/^CALL_CUSTOM_FUNCTION: function 'f' is used in a CHECK and in a DO/m ],
     [ 'missing-cpc-set-ink-fw', sub { rule( $_[0], 'SCREEN Main', 'WHEN GAME_LOOP', 'DO CPC_SET_INK PEN=1' ) },
         qr/Rule for screen 'Main': CPC_SET_INK: FW must be a CPC firmware colour 0\.\.26 or a colour name .* \(got ''\)/ ],
     [ 'missing-animated-btile-args', sub { screen( $_[0], 'DECORATION NAME=A BTILE=Block ROW=8 COL=8 ANIMATION_DELAY=2' ) },
@@ -249,6 +251,9 @@ my @cases = (
         qr/CRUMB_TYPE: .*BTILE field is mandatory/, [ $GC, 7 ] ],
     [ 'missing-tracker-song-file', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2', 'TRACKER_SONG NAME=s' ) },
         qr/TRACKER_SONG: .*missing FILE argument/, [ $GC, 8 ] ],
+    [ 'missing-tracker-song', sub { gc( $_[0], 'TRACKER TYPE=arkos2' ) }, qr/^TRACKER: no music songs defined \(TRACKER_SONG directive\)$/m ],
+    [ 'missing-tracker-fxtable', sub { gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=1', song( $_[0] ) ) },
+        qr/^TRACKER: FX_CHANNEL needs the sound effects \(TRACKER_FXTABLE directive\)$/m ],
     # packed songs (#517)
     [ 'packed-song-address', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=high' ) },
         qr/TRACKER_SONG: .*ADDRESS must be a number in range 0-65535/, [ $GC, 9 ] ],
@@ -380,7 +385,8 @@ my @accepted = (
     [ 'BINARY_DATA CODESET=home (128K)', sub { zx128( $_[0] ); write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=home' ) } ],
     [ 'BINARY_DATA CODESET=0 (48K)', sub { write_file( $_[0], 'b.dat', 'abcd' ); gc( $_[0], 'BINARY_DATA FILE=game_data/b.dat SYMBOL=b CODESET=0' ) } ],
     [ 'packed TRACKER_SONG (128K, #517)', sub { zx128( $_[0] ); pt3( $_[0], 's', 'p ADDRESS=0x7000' ) } ],
-    [ 'TRACKER FX_CHANNEL=2 FX_VOLUME=16', sub { zx128( $_[0] ); gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2 FX_VOLUME=16', song( $_[0] ) ) } ],
+    [ 'TRACKER FX_CHANNEL=2 FX_VOLUME=16', sub { zx128( $_[0] ); write_file( $_[0], 'music/fx.asm', "; sound effects stub\n" );
+        gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2 FX_VOLUME=16', song( $_[0] ), 'TRACKER_FXTABLE FILE=game_data/music/fx.asm' ) } ],
 );
 for my $case ( @accepted ) {
     my ( $name, $edit ) = @$case;

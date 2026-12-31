@@ -48,9 +48,9 @@ regla.
 Hay muchas condiciones (las vidas del héroe, los objetos que tiene, los
 enemigos eliminados, flags, contadores, el tiempo de juego...) y muchas
 acciones (cambiar las vidas, el inventario, los BTiles y las hotzones de la
-pantalla, tocar un sonido, terminar la partida...): ver la sección "Rule
-design" de [DATAGEN.md](../../design/DATAGEN.md) para la lista completa, y
-[RECIPES.md](../../design/RECIPES.md) para algunos usos habituales.
+pantalla, tocar un sonido, terminar la partida...): ver
+[Reglas](../../manual/es/11-RULES.md), en el manual, para la lista completa, y [sus
+recetas](../../manual/es/11-RULES.md#recetas) para algunos usos habituales.
 
 ## Los sitios de los juguetes
 
@@ -95,7 +95,7 @@ Estas son las líneas de la pelota:
 
 El camión y la pala tienen las mismas tres líneas, con otros nombres y
 posiciones.  Todos los argumentos de `DECORATION`, `OBSTACLE` y `HOTZONE`
-están en la sección "SCREEN data" de [DATAGEN.md](../../design/DATAGEN.md).
+están en [Pantallas](../../manual/es/07-SCREENS.md), en el manual.
 
 ## Dejar un juguete
 
@@ -198,8 +198,9 @@ comprueban cuando pasa algo en el juego (se elimina un enemigo, se recoge
 un objeto, el héroe muere...).  Las usaremos en el [capítulo
 11](TUT110-FUNCTIONS.md), para un mensaje que puede llegar en cualquier
 pantalla, y en el [capítulo 12](TUT120-SOUND.md) para tocar los sonidos de
-esos eventos.  Se describen en [GAME-EVENTS.md](../../design/GAME-EVENTS.md).
+esos eventos.  Se describen en [Eventos](../../manual/es/11-RULES.md#eventos), en
+el manual.
 
-Además, [RECIPES.md](../../design/RECIPES.md) muestra cómo hacer algunas cosas
-habituales con reglas: una puerta que puede estar abierta o cerrada, una
+Además, [las recetas del manual](../../manual/es/11-RULES.md#recetas) muestran cómo
+hacer algunas cosas habituales con reglas: una puerta que puede estar abierta o cerrada, una
 regla en una pantalla que cambia algo en otra, y más.

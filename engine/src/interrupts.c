@@ -46,7 +46,7 @@
 
 // data struct and ISR hook for timekeeping
 // struct time_s current_time = { 0, 0, 0, 0 };
-// moved to lowmem/asmdata.asm to ensure it is placed in memory below 0xC000
+// moved to 00asmdata.asm to ensure it is placed in memory below 0xC000
 
 // timer tick routine, invoked from ISR
 void do_timer_tick( void ) {

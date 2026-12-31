@@ -278,15 +278,6 @@ sub validate_and_compile_rule {
             $action_data = sprintf( "{ .pen = %d, .hw_ink = %s }", ( $pen eq 'BORDER' ? 16 : $pen ), $ink );
         }
 
-        # tracker_select_song specific
-        if ( $action =~ /^TRACKER_SELECT_SONG/ ) {
-            # $action_data may contain the song name - convert into the song
-            # index into the songs table
-            if ( defined( $ctx->{game_config}->{'tracker'}{'song_index'}{ $action_data } ) ) {
-                $action_data = $ctx->{game_config}->{'tracker'}{'song_index'}{ $action_data };
-            }
-        }
-
         # regenerate the value with the filtered data
         $do = sprintf( "%s\t%s", $action, $action_data );
     }
@@ -437,6 +428,10 @@ sub generate_rule_actions {
         # CPC_SET_INK: a colour name, now that the CPC_COLOR_MAP is known
         $action_data =~ s/\.hw_ink = ([A-Z_]+)/sprintf( '.hw_ink = 0x%02x', hw_ink_of_fw( fw_of_color_name( $ctx, $1 ) ) )/e
             if $action eq 'CPC_SET_INK';
+        # TRACKER_SELECT_SONG: a song name, now that those of the patches are
+        # known (#537), as its index into the songs table
+        $action_data = $ctx->{game_config}->{'tracker'}{'song_index'}{ $action_data } // $action_data
+            if $action eq 'TRACKER_SELECT_SONG';
         $output .= sprintf( "\t{ .type = RULE_ACTION_%s, %s },\n",
             $action,
             sprintf( $action_data_output_format->{ $action }, $action_data || 0 )

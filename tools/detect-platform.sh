@@ -26,12 +26,11 @@
 #     platform declared, no overlay for the platform asked for, a
 #     memory-model token (cpc-flat...) or an unknown platform. Exit 1.
 #
-# The top Makefile's 'build' only takes the exit status: it stops when
-# this fails, and resolves the platform itself (_RESOLVED_PLATFORM).
-# Makefile.game uses the name it prints to copy back the outputs of that
-# platform (#390). The legacy '48' / '128' ZX_TARGET token is computed
-# downstream (still passed through sub-make for backwards-compat with every
-# ZX_TARGET-keyed lookup, per README §5.6).
+# The top Makefile's 'build' stops when this fails, and builds for the
+# platform that it prints (_RESOLVED_PLATFORM); Makefile.common takes from it
+# the platform of the game in build/. The legacy '48' / '128' ZX_TARGET token
+# is computed downstream (still passed through sub-make for backwards-compat
+# with every ZX_TARGET-keyed lookup, per README §5.6).
 
 set -uo pipefail
 
@@ -51,29 +50,22 @@ fi
 # Extract the game's declared default platform from its shared
 # game_data/game_config/*.gdata. Recognise BOTH the new PLATFORM directive
 # (preferred) and the legacy ZX_TARGET directive (permanent silent alias
-# per README §5.6).
+# per README §5.6): the first line of each counts. Comments, blanks and
+# lines cut with '\' are read as datagen does (RAGE::Datagen::Parser,
+# read_input_data).
 gdata_files=( "${target_game}"/game_data/game_config/*.gdata )
 
-declared_platform=""
-
-# Try PLATFORM first
-declared_platform="$(grep -hE '^\s*PLATFORM\s+\w+\s*$' "${gdata_files[@]}" 2>/dev/null \
-                    | grep -vP '^\s*//' \
-                    | head -1 \
-                    | awk '{print tolower($2)}')"
-
-# Fallback to ZX_TARGET (legacy)
-if [[ -z "${declared_platform}" ]]; then
-    legacy_zx_target="$(grep -hE '^\s*ZX_TARGET\s+(48|128)\s*$' "${gdata_files[@]}" 2>/dev/null \
-                        | grep -vP '^\s*//' \
-                        | head -1 \
-                        | awk '{print $2}')"
-    if [[ "${legacy_zx_target}" == "48" ]]; then
-        declared_platform="zx48"
-    elif [[ "${legacy_zx_target}" == "128" ]]; then
-        declared_platform="zx128"
-    fi
-fi
+declared_platform="$(perl -ne '
+    if ( $ARGV ne $file ) { $file = $ARGV; $pending = ""; }
+    s/^\s*//; s{//.*$}{}; s/\s*$//;
+    next if $_ eq "";
+    $_ = $pending . $_;
+    $pending = s/\\$// ? $_ : "";
+    next if $pending ne "";
+    $platform //= lc( $1 ) if /^PLATFORM\s+(\w+)$/;
+    $zx_target //= "zx$1" if /^ZX_TARGET\s+(48|128)$/;
+    END { print $platform // $zx_target // ""; }
+' "${gdata_files[@]}" 2>/dev/null)"
 
 if [[ -z "${declared_platform}" ]]; then
     echo "** Error: game '${target_game}' does not declare a PLATFORM (or legacy ZX_TARGET) directive in its game_config/*.gdata" >&2

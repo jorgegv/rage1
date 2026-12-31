@@ -176,9 +176,11 @@ BANK_BINS		= $(wildcard $(GENERATED_DIR)/bank_*.bin )
 BANK_TAPS		= $(BANK_BINS:.bin=.tap)
 
 # SUB binaries and taps
-# The order of the SUBs must be _always_ the one of the GAME_CONFIG file
-SUB_DIRS		= $(shell grep -P '^\s*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/Game.gdata |sed 's://.*$$::' |grep -Poi 'NAME=\w+'|cut -f2 -d=|sed 's/^/sub_/g')
-SUB_BINS		= $(shell grep -P '^\s*SINGLE_USE_BLOB' $(GAME_DATA_DIR)/game_config/Game.gdata |sed 's://.*$$::' |grep -Poi 'NAME=\w+'|cut -f2 -d=|sed 's/^/sub_/g'|sed 's/$$/.bin/g')
+# datagen leaves them in generated/single_use_blobs, one line per SUB, in the
+# order that they run in, which must be _always_ the one of the
+# SINGLE_USE_BLOB lines of the game
+SUB_LIST		= $(GENERATED_DIR)/single_use_blobs
+SUB_BINS		= $(patsubst NAME=%,sub_%.bin,$(filter NAME=%,$(shell cat $(SUB_LIST) 2>/dev/null)))
 SUB_TAPS		= $(SUB_BINS:.bin=.tap)
 
 # Loader routine and tap
@@ -248,7 +250,7 @@ CODESET_ASSETS_BASE_CPC	= $(shell perl -MYAML -e \
 			  'my $$c=YAML::LoadFile("$(RAGE1_CONFIG_YML)"); \
 			   print $$c->{"memory_map"}{"cpc-banked"}{"codeset_assets_base"} // "0x4000"')
 
-# The files that this build makes (#532, BIN_TARGET in doc/design/DATAGEN.md): the
+# The files that this build makes (#532, BIN_TARGET in doc/design/BIN-TARGETS.md): the
 # targets of the game, which datagen leaves in generated/bin_targets when it
 # has a BIN_TARGET, already checked, or the platform's default.  bin-<target>
 # makes the file of one from a finished build, $(call bin_file,<target>).
@@ -271,16 +273,17 @@ FINAL_TAP		= $(call bin_file,tap)
 # directive carries 'zx48' / 'zx128'; we map back to the legacy
 # 48 / 128 internal token so the Makefile-48 / Makefile-128 selection
 # (and every other ZX_TARGET-keyed lookup downstream) keeps working.
-_PLATFORM_RAW		= $(shell grep -E '^\s*PLATFORM\s+(zx48|zx128)\s*$$' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|grep -vP '^\s*//'|head -1|awk '{print $$2}')
-_ZXTARGET_RAW		= $(shell grep -E '^\s*ZX_TARGET\s+(48|128)\s*$$' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|grep -vP '^\s*//'|head -1|awk '{print $$2}')
-ZX_TARGET		= $(if $(_PLATFORM_RAW),$(if $(filter zx48,$(_PLATFORM_RAW)),48,128),$(_ZXTARGET_RAW))
+# Empty for a CPC game
+ZX_TARGET		= $(patsubst zx%,%,$(filter zx%,$(shell ./tools/detect-platform.sh $(BUILD_DIR) 2>/dev/null)))
 
-# the TAP for the loading SCREEN$ if the game is configured for it
-LOADING_SCREEN_TAP	= $(shell grep -qP '^\s*LOADING_SCREEN' $(BUILD_DIR)/game_data/game_config/*.gdata && echo "screen.tap")
-LOADING_SCREEN_PNG	= $(shell grep -oP '^\s*LOADING_SCREEN.*' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|head -1|perl -ne '/PNG=(.*?)\s/i; print $$1;')
-LOADING_SCREEN_SCR	= $(shell grep -oP '^\s*LOADING_SCREEN.*' $(BUILD_DIR)/game_data/game_config/*.gdata 2>/dev/null|head -1|perl -ne '/SCR=(.*?)\s/i; print $$1;')
-LOADING_SCREEN_FLAG	= $(shell grep -qP '^\s*LOADING_SCREEN' $(BUILD_DIR)/game_data/game_config/*.gdata && echo "-s")
-BAS_LOADER_SRC		= loader$(shell grep -qP '^\s*LOADING_SCREEN' $(BUILD_DIR)/game_data/game_config/*.gdata && echo "-with-screen").bas
+# the TAP for the loading SCREEN$ if the game is configured for it: datagen
+# leaves its PNG=<file> or SCR=<file> in generated/loading_screen (ZX only)
+LOADING_SCREEN_ARG	= $(shell cat $(GENERATED_DIR)/loading_screen 2>/dev/null)
+LOADING_SCREEN_TAP	= $(if $(LOADING_SCREEN_ARG),screen.tap)
+LOADING_SCREEN_PNG	= $(patsubst PNG=%,%,$(filter PNG=%,$(LOADING_SCREEN_ARG)))
+LOADING_SCREEN_SCR	= $(patsubst SCR=%,%,$(filter SCR=%,$(LOADING_SCREEN_ARG)))
+LOADING_SCREEN_FLAG	= $(if $(LOADING_SCREEN_ARG),-s)
+BAS_LOADER_SRC		= loader$(if $(LOADING_SCREEN_ARG),-with-screen).bas
 
 #######################################################################
 
@@ -511,7 +514,6 @@ $(FINAL_TAP): $(TAPS)
 # on it and, since every loading screen is exactly 6912 bytes, a collision could
 # silently pack the wrong screen and still pass the size check.
 $(GENERATED_DIR)/screen.scr:
-	if [ ! -z "$(LOADING_SCREEN_SCR)" ] && [ ! -z "$(LOADING_SCREEN_PNG)" ]; then echo "** Error: LOADING_SCREEN: PNG and SCR cannot de used at the same time"; exit 1; fi
 	if [ ! -z "$(LOADING_SCREEN_SCR)" ]; then cp "$(BUILD_DIR)/$(LOADING_SCREEN_SCR)" $@; else ./tools/png2scr.pl "$(BUILD_DIR)/$(LOADING_SCREEN_PNG)" $@; fi
 	if [ "$$(wc -c $@ | awk '{print $$1}')" -ne 6912 ]; then echo "** Error: LOADING_SCREEN must be exactly 6912 bytes long"; rm -f $@; exit 1 ; fi
 
@@ -528,7 +530,7 @@ main: $(MAIN_BIN)
 ##
 
 show:
-	echo "Game Configuration : $(shell grep -E '^\s*NAME\s+' build/game_data/game_config/Game.gdata | head -1 | awk '{print $$2}' )"
+	echo "Game Configuration : $(shell grep -hE '^\s*NAME\s+' build/game_data/game_config/*.gdata | head -1 | awk '{print $$2}' )"
 	# #477: a CPC build (PLATFORM=cpc464|cpc6128) shows its platform
 	echo "Build Configuration: $(if $(filter cpc%,$(PLATFORM)),$(PLATFORM),$(ZX_TARGET)K)"
 

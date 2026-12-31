@@ -121,8 +121,9 @@ plantilla a la nuestra:
 
 El elemento `SCREEN` tiene muchos más parámetros, que los siguientes
 capítulos irán añadiendo a nuestro dormitorio: ver
-[DATAGEN.md](../../design/DATAGEN.md), sección "SCREEN data", para todos ellos, y
-la sección "GAME_CONFIG data" para las zonas y los colores.
+[Pantallas](../../manual/es/07-SCREENS.md), en el manual, para todos ellos, y [La
+configuración del juego](../../manual/es/04-GAME-CONFIG.md) para las zonas y los
+colores.
 
 ## El resultado
 

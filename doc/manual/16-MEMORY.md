@@ -408,22 +408,18 @@ void count_game( void ) {
 | `CODESET=<n>` | it is in codeset `n`. `zx128`: only 0. `cpc6128`: 0, 1 or 2 |
 
 `GAME_FUNCTION`, the `CRUMB_TYPE` with an action function, and `BINARY_DATA` take `CODESET`.
-Use the numbers in order, from 0, with no gaps. All the types of functions are in
+Use the numbers in order, from 0, with no gaps: the build stops if there is one. All the types of functions are in
 [Your own code](12-GAME-FUNCTIONS.md).
 
 To call one yourself from the program, declare it with `TYPE=CUSTOM`. The build makes a macro
-with its name in capitals, and the file that uses it needs these two `#include` and the
-declaration of the function:
+with its name in capitals, and the file that uses it needs this `#include`:
 
 ```
 GAME_FUNCTION	TYPE=CUSTOM NAME=add_score CODESET=0
 ```
 
 ```c
-#include "rage1/codeset.h"
 #include "game_data.h"
-
-void add_score( void );
 
 void bonus( void ) {
     CALL_CODESET_FUNCTION_ADD_SCORE();
@@ -536,7 +532,7 @@ void show_picture( void ) {
 ```
 
 Declare it with `GAME_FUNCTION TYPE=CUSTOM NAME=show_picture CODESET=0`, and in your menu write
-`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, with the `#include` lines and the declaration as in
+`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, with the `#include` line as in
 [the example above](#codesets). The sprite library does not know that the screen changed: clear it
 with `gfx_clear_rect()` before you draw with RAGE1 again.
 
@@ -724,9 +720,8 @@ SINGLE_USE_BLOB	NAME=sp1buf LOAD_ADDRESS=0xD1ED
 
 The addresses can be decimal, or hexadecimal with `0x` or `$`.
 
-- Write these lines in the file `game_config/Game.gdata` itself. The build looks for them
-  only there: not in other files, and not in a patch.
-- The SUBs are all loaded first, and then run in the order of the lines.
+- The SUBs are all loaded first, and then run in the order of the lines. Those of a
+  patch go after the others.
 - If `ORG_ADDRESS` is not `LOAD_ADDRESS`, and it is not packed, the SUB is swapped with what
   is at `ORG_ADDRESS`, runs, and is swapped back. Nothing is lost.
 
@@ -896,7 +891,7 @@ write it so that it compiles to less.
 | A BTILE that your code draws comes out as garbage in some screens | it is only in the dataset of its screens | write `DATASET home` in that BTILE, in lower case: `HOME` there gives no error and does nothing |
 | `invalid CODESET '1', it must be 'home' or in range 0..0` | the ZX 128 has only codeset 0 | use `CODESET=0` |
 | `undefined symbol: _name`, only for the 128K machines | a function of a codeset uses something of the program | pass it in `custom_data`, or leave the function in the program |
-| `error 101: too many parameters` in a `CALL_CODESET_FUNCTION_...()` | the file does not include `rage1/codeset.h` | include it |
+| `CODESET: codeset 2 is used but codeset 1 is not...` | the numbers of the codesets have a gap | use them in order, from 0 |
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | a codeset uses the sprite library | draw from the program |
 | `BINARY_DATA` takes the whole file, or the wrong bytes | only one of `OFFSET` and `SIZE`, or a number with `0x` | write both, in decimal |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` plus `SIZE` is past the end of the file | correct them |
@@ -906,7 +901,6 @@ write it so that it compiles to less.
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | a SUB in the dataset buffer, on the ZX 48 | load it at `0xC000` or higher |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | it cannot be unpacked over itself | give another `ORG_ADDRESS` |
 | `SUB 'a' LOAD_ADDRESS overlaps with SUB 'b'` | two SUBs in the same place | move one |
-| The SUB is not in the game, and there is no error | its line is in a patch or in another file | write it in `game_config/Game.gdata` |
 | The SUB hangs the machine | its `ORG` is not its `ORG_ADDRESS`, it enables the interrupts (ZX), or uses too much stack | see [Writing one](#writing-one) |
 | The CPC stops with a red border | the stack is full | use fewer local variables, above all arrays: make them `static` |
 | `'memory_map.cpc-banked.shared_btile_cells_size' is not in this file any more` | an old `rage1-config.yml` | take that line out, and write `SHARED_BTILE_CELLS` in the `GAME_CONFIG` |

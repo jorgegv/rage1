@@ -522,10 +522,10 @@ static void observe( void ) {
 
 #ifdef TEST_VARIANT_color
 // U-bullet-07 (#510): the cells under the hero and under a bullet have the
-// ink of their COLOR (hero.extra: INK_WHITE, INK_RED) and keep the paper of
+// ink of their COLOR (hero.extra: INK_WHITE, INK_BLACK) and keep the paper of
 // the background (DEFAULT_BG_ATTR INK_CYAN | PAPER_BLACK, common Game.gdata)
 #define HERO_ATTR	0x07
-#define BULLET_ATTR	0x02
+#define BULLET_ATTR	0x00	// 0: JSP took it as no colour (#511)
 // the hero stands on whole cells: 2x2 of them
 #define COLOR_HX	64
 #define COLOR_HY	104
@@ -558,6 +558,28 @@ static void observe_colors( void ) {
                 bullet_looks++;
             chk16( C13, attr_at( slot[ i ].y >> 3, slot[ i ].x >> 3 ), BULLET_ATTR, 5 );
         }
+}
+#endif
+
+#ifdef TEST_VARIANT_color
+// U-bullet-08 (#528): a bullet with both F_BULLET_MOVE_OFFSCREEN and
+// F_BULLET_NEEDS_REDRAW (a game that moves the bullets more than once per
+// redraw) is removed, and not drawn again. Run once no bullet flies
+static void case_bullet_08( void ) {
+    rt_case_begin( "U-bullet-08" );
+    BS( 0 ).frame = bullet_frame( 0 );
+    BS( 0 ).position.x.part.integer = 120;
+    BS( 0 ).position.y.part.integer = 96;
+    BS( 0 ).flags = F_BULLET_ACTIVE | F_BULLET_NEEDS_REDRAW;
+    game_state.bullet.active_bullets = 1;
+    bullet_redraw_all();
+    rt_check( ! sprite_removed( BS( 0 ).sprite ), 1 );	// it is drawn
+    BS( 0 ).flags = F_BULLET_ACTIVE | F_BULLET_NEEDS_REDRAW | F_BULLET_MOVE_OFFSCREEN;
+    bullet_redraw_all();
+    rt_check( sprite_removed( BS( 0 ).sprite ), 2 );
+    rt_check( ! IS_BULLET_ACTIVE( BS( 0 ) ), 3 );
+    rt_check_eq16( game_state.bullet.active_bullets, 0, 4 );
+    rt_case_end();
 }
 #endif
 
@@ -1034,7 +1056,7 @@ static void report_all( void ) {
     report( C04, "U-bullet-04" );
 
     // U-bullet-04-diag: a bullet fired while moving diagonally is a
-    // horizontal shot (intended, #173, DATAGEN.md BULLET): one shot and one
+    // horizontal shot (intended, #173, doc/manual/08-HERO.md BULLET): one shot and one
     // first move in each of the four diagonals
     chk16( C11, diag_shots, 4, 4 );
     chk16( C11, diag_moves, 4, 5 );
@@ -1062,6 +1084,7 @@ static void report_all( void ) {
     chk( C13, hero_looks >= 100, 6 );
     chk( C13, bullet_looks >= 40, 7 );
     report( C13, "U-bullet-07" );
+    case_bullet_08();
 #endif
 }
 

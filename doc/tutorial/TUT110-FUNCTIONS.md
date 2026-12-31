@@ -85,8 +85,8 @@ The game functions are declared with `GAME_FUNCTION` lines in
 `TYPE` is the moment the function is called, and `NAME` is the name of the
 C function.  A game function takes no arguments and returns nothing:
 `void my_function( void )`.  It works on the global `game_state` variable,
-where the engine keeps the state of the game.  The "GAME_CONFIG data"
-section of [DATAGEN.md](../design/DATAGEN.md) describes every type.
+where the engine keeps the state of the game.  [Your own
+code](../manual/12-GAME-FUNCTIONS.md), in the manual, describes every type.
 
 Remember the `menu.c` file that `make new-game` created in [chapter
 2](TUT020-SKELETON.md), with a `my_menu_screen` function and its
@@ -313,9 +313,8 @@ void show_message( uint8_t param );
 
 So our functions must have exactly these forms:
 `uint8_t name( uint8_t param )` for a check, and
-`void name( uint8_t param )` for an action (an action that the rules call
-without `PARAM` is declared `void name( void )`).  Two more things to keep
-in mind:
+`void name( uint8_t param )` for an action, also when the rule has no
+`PARAM` (then `param` is 0).  Two more things to keep in mind:
 
 - They must be in `game_src` itself, not in a `codeset_N` directory: the
   rules call them through a table that is always in memory.
@@ -324,7 +323,7 @@ in mind:
   code calls (mostly to put them in a codeset, see [chapter
   16](TUT160-CODESETS.md)).  Functions called from rules do not need it.
 
-The "Rule design" section of [DATAGEN.md](../design/DATAGEN.md) lists
+[Rules](../manual/11-RULES.md), in the manual, lists
 `CALL_CUSTOM_FUNCTION` with the other checks and actions.
 
 ## Things that happen with time
@@ -400,9 +399,9 @@ void hurry_up( void ) {
 (`GET_USER_FLAG` and `SET_USER_FLAG` are in `rage1/game_state.h`, and
 `game_state.game_time` is the game time, in seconds.)  But I did not do
 it: this function runs in every game loop, all the time, also when there
-is nothing to do.  The game loop must be fast, or the game slows down: the
-DATAGEN documentation warns that this function "can hurt performance
-badly".  Our rule is only checked when something happens.
+is nothing to do.  The game loop must be fast, or the game slows down: [the
+manual](../manual/12-GAME-FUNCTIONS.md#user_game_loop-something-in-each-turn)
+warns that this function must be very short.  Our rule is only checked when something happens.
 
 `USER_GAME_LOOP` is the right tool for something that really has to be
 done all the time, e.g. an animation or an effect that changes in every

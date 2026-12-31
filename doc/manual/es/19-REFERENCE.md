@@ -110,9 +110,9 @@ Ver [Sonido y música](13-SOUND.md).
 |---|---|---|
 | `SOUND` | `<event>`=`<effect>`, uno o más | El sonido de un evento: `ENEMY_KILLED`, `BULLET_SHOT`, `HERO_DIED`, `ITEM_GRABBED`, `CONTROLLER_SELECTED`, `GAME_WON`, `GAME_OVER`. El efecto es un nombre `BEEPFX_*` |
 | `CPC_SOUND_MAP` | `<event>`=`<effect>`, uno o más | (solo CPC) Otro efecto para el evento: `SHOT`, `HIT`, `BOOM`, `JUMP`, `ITEM`, `BEEP`, `NOPE`, `ALARM` |
-| `TRACKER` | **`TYPE`** (`arkos2` o `vortex2`), **`IN_GAME_SONG`** `FX_CHANNEL` `FX_VOLUME`=16 | Activa la música. `FX_CHANNEL` (de 0 a 2) y `FX_VOLUME` (de 0 a 16) son para los efectos de sonido de `arkos2` |
+| `TRACKER` | **`TYPE`** (`arkos2` o `vortex2`), `IN_GAME_SONG` `FX_CHANNEL` `FX_VOLUME`=16 | Activa la música. `IN_GAME_SONG` es la canción que empieza con la partida. `FX_CHANNEL` (de 0 a 2) y `FX_VOLUME` (de 0 a 16) son para los efectos de sonido de `arkos2` |
 | `TRACKER_SONG` | **`NAME`** **`FILE`** `ADDRESS` | Una canción. `ADDRESS` (`vortex2`, en zx128 y cpc6128) hace que se guarde comprimida, y dice dónde descomprimirla |
-| `TRACKER_FXTABLE` | **`FILE`** | La tabla de efectos de sonido, para `arkos2` |
+| `TRACKER_FXTABLE` | **`FILE`** | La tabla de efectos de sonido, para `arkos2`. `FX_CHANNEL` la necesita |
 
 ### Memoria
 
@@ -250,8 +250,8 @@ Los argumentos de `BULLET`:
 | **`MAX_BULLETS`** | Cuántas balas puede haber como mucho en la pantalla a la vez |
 | **`RELOAD_DELAY`** | Frames entre dos disparos |
 | `SPRITE_FRAME_UP`=0 `SPRITE_FRAME_DOWN`=0 `SPRITE_FRAME_LEFT`=0 `SPRITE_FRAME_RIGHT`=0 | El frame del sprite para cada dirección |
-| `INITIALLY_ENABLED` | `0`, siempre con un `WEAPON_ITEM`: el héroe no puede disparar hasta que coge ese objeto. No lo pongas para un héroe que puede disparar desde el principio |
-| `WEAPON_ITEM` | El objeto que es el arma |
+| `INITIALLY_ENABLED`=1 | `0`, siempre con un `WEAPON_ITEM`: el héroe no puede disparar hasta que coge ese objeto |
+| `WEAPON_ITEM` | El objeto que es el arma, con `INITIALLY_ENABLED=0` |
 | `AUTOFIRE`=0 | `1`: sigue disparando mientras se mantiene pulsada la tecla de fuego |
 | `COLOR` | El color de las balas, un nombre `INK_*` |
 
@@ -306,7 +306,7 @@ Ver [Reglas](11-RULES.md).
 | `TRACKER_MUSIC_START`, `TRACKER_MUSIC_STOP` | | Arranca la música, o la detiene |
 | `TRACKER_PLAY_FX` | número, desde 1 | Toca un efecto de la `TRACKER_FXTABLE` |
 | `CPC_SET_INK` | **`PEN`** (de 0 a 15, o `BORDER`), **`FW`** (de 0 a 26, o el nombre de un color) | (solo CPC) Cambia el color de una pluma |
-| `CALL_CUSTOM_FUNCTION` | **`NAME`** **`PARAM`** | Llama a una función tuya con ese número. Escribe `PARAM=0` si no lo usa |
+| `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | Llama a una función tuya con ese número |
 
 ### Flags y eventos
 

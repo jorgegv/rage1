@@ -410,22 +410,18 @@ void count_game( void ) {
 | `CODESET=<n>` | está en el codeset `n`. `zx128`: solo 0. `cpc6128`: 0, 1 o 2 |
 
 Admiten `CODESET` las directivas `GAME_FUNCTION`, `CRUMB_TYPE` con una función de acción, y
-`BINARY_DATA`. Usa los números en orden, desde 0, sin huecos. Todos los tipos de funciones están en
-[Tu propio código](12-GAME-FUNCTIONS.md).
+`BINARY_DATA`. Usa los números en orden, desde 0, sin huecos: si hay uno, el build se para. Todos los
+tipos de funciones están en [Tu propio código](12-GAME-FUNCTIONS.md).
 
 Para llamar tú mismo a una desde el programa, declárala con `TYPE=CUSTOM`. El build crea una macro
-con su nombre en mayúsculas, y el fichero que la usa necesita estos dos `#include` y la declaración
-de la función:
+con su nombre en mayúsculas, y el fichero que la usa necesita este `#include`:
 
 ```
 GAME_FUNCTION	TYPE=CUSTOM NAME=add_score CODESET=0
 ```
 
 ```c
-#include "rage1/codeset.h"
 #include "game_data.h"
-
-void add_score( void );
 
 void bonus( void ) {
     CALL_CODESET_FUNCTION_ADD_SCORE();
@@ -539,7 +535,7 @@ void show_picture( void ) {
 ```
 
 Declárala con `GAME_FUNCTION TYPE=CUSTOM NAME=show_picture CODESET=0`, y en tu menú escribe
-`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, con las líneas `#include` y la declaración como en
+`CALL_CODESET_FUNCTION_SHOW_PICTURE();`, con la línea `#include` como en
 [el ejemplo de arriba](#codesets). La librería de sprites no sabe que la pantalla ha cambiado:
 bórrala con `gfx_clear_rect()` antes de volver a dibujar con RAGE1.
 
@@ -728,9 +724,8 @@ SINGLE_USE_BLOB	NAME=sp1buf LOAD_ADDRESS=0xD1ED
 
 Las direcciones pueden estar en decimal, o en hexadecimal con `0x` o `$`.
 
-- Escribe estas líneas en el propio fichero `game_config/Game.gdata`. El build solo las busca ahí: no
-  en otros ficheros, ni en un parche.
-- Primero se cargan todos los SUBs, y después se ejecutan en el orden de las líneas.
+- Primero se cargan todos los SUBs, y después se ejecutan en el orden de las líneas. Los de un
+  parche van después de los demás.
 - Si `ORG_ADDRESS` no es `LOAD_ADDRESS`, y no está comprimido, el SUB se intercambia con lo que hay
   en `ORG_ADDRESS`, se ejecuta, y se vuelve a intercambiar. No se pierde nada.
 
@@ -899,7 +894,7 @@ escribirlo para que ocupe menos al compilarlo.
 | Un BTile que dibuja tu código sale como basura en algunas pantallas | solo está en el dataset de sus pantallas | escribe `DATASET home` en ese BTile, en minúsculas: ahí `HOME` no da error y no hace nada |
 | `invalid CODESET '1', it must be 'home' or in range 0..0` | el ZX 128 solo tiene el codeset 0 | usa `CODESET=0` |
 | `undefined symbol: _name`, solo para las máquinas de 128K | una función de un codeset usa algo del programa | pásalo en `custom_data`, o deja la función en el programa |
-| `error 101: too many parameters` en un `CALL_CODESET_FUNCTION_...()` | el fichero no incluye `rage1/codeset.h` | inclúyelo |
+| `CODESET: codeset 2 is used but codeset 1 is not...` | los números de los codesets tienen un hueco | úsalos en orden, desde 0 |
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | un codeset usa la librería de sprites | dibuja desde el programa |
 | `BINARY_DATA` toma el fichero entero, o los bytes que no son | solo hay uno de `OFFSET` y `SIZE`, o un número con `0x` | escribe los dos, en decimal |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` más `SIZE` pasa del final del fichero | corrígelos |
@@ -909,7 +904,6 @@ escribirlo para que ocupe menos al compilarlo.
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | un SUB en el buffer de datasets, en el ZX 48 | cárgalo en `0xC000` o más arriba |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | no se puede descomprimir encima de sí mismo | dale otra `ORG_ADDRESS` |
 | `SUB 'a' LOAD_ADDRESS overlaps with SUB 'b'` | dos SUBs en el mismo sitio | mueve uno |
-| El SUB no está en el juego, y no hay ningún error | su línea está en un parche o en otro fichero | escríbela en `game_config/Game.gdata` |
 | El SUB cuelga la máquina | su `ORG` no es su `ORG_ADDRESS`, activa las interrupciones (ZX), o usa demasiada pila | ver [Escribir uno](#escribir-uno) |
 | El CPC se para con el borde rojo | la pila está llena | usa menos variables locales, sobre todo arrays: hazlos `static` |
 | `'memory_map.cpc-banked.shared_btile_cells_size' is not in this file any more` | un `rage1-config.yml` antiguo | quita esa línea, y escribe `SHARED_BTILE_CELLS` en el `GAME_CONFIG` |

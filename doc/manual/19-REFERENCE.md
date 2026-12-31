@@ -105,9 +105,9 @@ See [Sound and music](13-SOUND.md).
 |---|---|---|
 | `SOUND` | `<event>`=`<effect>`, one or more | The sound of an event: `ENEMY_KILLED`, `BULLET_SHOT`, `HERO_DIED`, `ITEM_GRABBED`, `CONTROLLER_SELECTED`, `GAME_WON`, `GAME_OVER`. The effect is a `BEEPFX_*` name |
 | `CPC_SOUND_MAP` | `<event>`=`<effect>`, one or more | (CPC only) Another effect for the event: `SHOT`, `HIT`, `BOOM`, `JUMP`, `ITEM`, `BEEP`, `NOPE`, `ALARM` |
-| `TRACKER` | **`TYPE`** (`arkos2` or `vortex2`), **`IN_GAME_SONG`** `FX_CHANNEL` `FX_VOLUME`=16 | Turns the music on. `FX_CHANNEL` (0 to 2) and `FX_VOLUME` (0 to 16) are for the sound effects of `arkos2` |
+| `TRACKER` | **`TYPE`** (`arkos2` or `vortex2`), `IN_GAME_SONG` `FX_CHANNEL` `FX_VOLUME`=16 | Turns the music on. `IN_GAME_SONG` is the song that starts with the game. `FX_CHANNEL` (0 to 2) and `FX_VOLUME` (0 to 16) are for the sound effects of `arkos2` |
 | `TRACKER_SONG` | **`NAME`** **`FILE`** `ADDRESS` | A song. `ADDRESS` (`vortex2`, on zx128 and cpc6128) keeps it packed, and says where to unpack it |
-| `TRACKER_FXTABLE` | **`FILE`** | The table of sound effects, for `arkos2` |
+| `TRACKER_FXTABLE` | **`FILE`** | The table of sound effects, for `arkos2`. `FX_CHANNEL` needs it |
 
 ### Memory
 
@@ -244,8 +244,8 @@ The arguments of `BULLET`:
 | **`MAX_BULLETS`** | The most bullets on the screen at once |
 | **`RELOAD_DELAY`** | Frames between two shots |
 | `SPRITE_FRAME_UP`=0 `SPRITE_FRAME_DOWN`=0 `SPRITE_FRAME_LEFT`=0 `SPRITE_FRAME_RIGHT`=0 | The frame of the sprite for each direction |
-| `INITIALLY_ENABLED` | `0`, always with a `WEAPON_ITEM`: the hero cannot shoot until it takes that item. Leave it out for a hero that can shoot from the start |
-| `WEAPON_ITEM` | The item that is the weapon |
+| `INITIALLY_ENABLED`=1 | `0`, always with a `WEAPON_ITEM`: the hero cannot shoot until it takes that item |
+| `WEAPON_ITEM` | The item that is the weapon, with `INITIALLY_ENABLED=0` |
 | `AUTOFIRE`=0 | `1`: it keeps shooting while the fire key is held |
 | `COLOR` | The colour of the bullets, an `INK_*` name |
 
@@ -300,7 +300,7 @@ See [Rules](11-RULES.md).
 | `TRACKER_MUSIC_START`, `TRACKER_MUSIC_STOP` | | Starts the music, or stops it |
 | `TRACKER_PLAY_FX` | number, from 1 | Plays an effect of the `TRACKER_FXTABLE` |
 | `CPC_SET_INK` | **`PEN`** (0 to 15, or `BORDER`), **`FW`** (0 to 26, or a colour name) | (CPC only) Changes the colour of a pen |
-| `CALL_CUSTOM_FUNCTION` | **`NAME`** **`PARAM`** | Calls a function of yours with that number. Write `PARAM=0` if it does not use it |
+| `CALL_CUSTOM_FUNCTION` | **`NAME`** `PARAM`=0 | Calls a function of yours with that number |
 
 ### Flags and events
 

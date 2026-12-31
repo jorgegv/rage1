@@ -42,8 +42,8 @@ void bullet_redraw_all( void ) {
         if ( IS_BULLET_ACTIVE( *bs ) ) {
             if ( BULLET_MOVE_OFFSCREEN( *bs ) ) {
                 gfx_sprite_park( bs->sprite );
-                RESET_BULLET_FLAG( *bs, F_BULLET_MOVE_OFFSCREEN );
-                RESET_BULLET_FLAG( *bs, F_BULLET_ACTIVE );
+                // no flag left: not active, and not redrawn below (#528)
+                bs->flags = 0;
                 game_state.bullet.active_bullets--;
             }
             if ( BULLET_NEEDS_REDRAW( *bs ) ) {

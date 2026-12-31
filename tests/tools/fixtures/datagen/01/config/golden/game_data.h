@@ -171,6 +171,9 @@ void my_user_game_init( void );
 void my_user_game_loop( void );
 void my_user_init( void );
 
+// custom functions
+void my_custom( void );
+
 #define run_game_function_crumb_action()                 
 #define run_game_function_game_end()                     CALL_CODESET_FUNCTION_MY_GAME_END()
 #define run_game_function_game_over()                    CALL_CODESET_FUNCTION_MY_GAME_OVER()

@@ -393,13 +393,12 @@ compruébalo antes (`FLOW_VAR_LESS_THAN VAR_ID=0 VALUE=255`).
 
 | Acción | Qué hace |
 |---|---|
-| `CALL_CUSTOM_FUNCTION NAME=<function> PARAM=<n>` | Ejecuta una función C tuya, y le da el número `n` (de 0 a 255) |
+| `CALL_CUSTOM_FUNCTION NAME=<function> [PARAM=<n>]` | Ejecuta una función C tuya, y le da el número `n` (de 0 a 255; 0 si no lo pones) |
 
 ```
 	DO	CALL_CUSTOM_FUNCTION NAME=show_message PARAM=2
 ```
 
-Escribe siempre `PARAM`, también cuando la función no lo necesita (`PARAM=0`): sin él el build se para.
 Los detalles están en [Tu propio código](12-GAME-FUNCTIONS.md).
 
 ### Los colores del CPC
@@ -464,7 +463,9 @@ END_RULE
 * En la misma vuelta pueden ocurrir varios eventos: cada regla mira el suyo.
 * **Usa `GAME_EVENT_HAPPENED` solo en reglas `__EVENTS__`.** Los eventos se olvidan al empezar cada
   vuelta, antes de que se ejecuten las reglas de la pantalla, así que en una regla de una pantalla no
-  se cumpliría nunca, y el build se para con un error.
+  se cumpliría nunca, y el build se para con un error. Los números `0x40` y `0x80` son la excepción:
+  RAGE1 no los usa, así que están libres para un evento que active una función tuya con
+  `SET_GAME_EVENT( 0x40 )` en una regla anterior de la misma vuelta.
 * En una regla `__EVENTS__` no uses las condiciones y acciones que necesitan el nombre de una hotzone,
   un BTile o un enemigo (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...). Esos nombres pertenecen a una
   pantalla, y un evento puede ocurrir en cualquiera: cambiaría lo que no es. Para hacerlo, activa un
@@ -691,7 +692,7 @@ BEGIN_RULE
 	SCREEN	Garden
 	WHEN	GAME_LOOP
 	CHECK	GAME_TIME_MORE_THAN 300
-	DO	CALL_CUSTOM_FUNCTION NAME=time_is_over PARAM=0
+	DO	CALL_CUSTOM_FUNCTION NAME=time_is_over
 END_RULE
 ```
 
@@ -784,5 +785,4 @@ ficheros GDATA](03-GDATA-FILES.md).
 * [Pantallas](07-SCREENS.md), para las hotzones y las cosas que pueden cambiar, y [Objetos y
   crumbs](10-ITEMS.md)
 * [Tu propio código](12-GAME-FUNCTIONS.md), para las funciones a las que llaman las reglas
-* [RECIPES.md](../../design/RECIPES.md) y [GAME-EVENTS.md](../../design/GAME-EVENTS.md) (en inglés),
-  notas sobre el diseño del motor
+* [GAME-EVENTS.md](../../design/GAME-EVENTS.md) (en inglés), sobre el diseño de los eventos en el motor

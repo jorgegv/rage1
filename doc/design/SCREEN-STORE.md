@@ -318,7 +318,7 @@ PATCH_GAME_CONFIG
 END_GAME_CONFIG
 ```
 
-([USAGE-OVERVIEW.md](USAGE-OVERVIEW.md), "Per-platform overlays").
+([The GDATA files](../manual/03-GDATA-FILES.md#files-for-one-machine-only-overlays)).
 
 ## Which one for my game
 

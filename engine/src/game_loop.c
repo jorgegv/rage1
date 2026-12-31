@@ -207,8 +207,8 @@ void run_main_game_loop(void) {
    inventory_show();
 #endif
 
-#ifdef BUILD_FEATURE_AUDIO_MUSIC
-   // start music
+#ifdef TRACKER_IN_GAME_SONG
+   // start music (only if the TRACKER has an IN_GAME_SONG)
    // music is playing via interrupts
    audio_music_select_song( TRACKER_IN_GAME_SONG );
    audio_music_rewind();

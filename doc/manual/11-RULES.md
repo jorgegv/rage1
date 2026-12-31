@@ -386,14 +386,13 @@ check it first (`FLOW_VAR_LESS_THAN VAR_ID=0 VALUE=255`).
 
 | Action | What it does |
 |---|---|
-| `CALL_CUSTOM_FUNCTION NAME=<function> PARAM=<n>` | Runs a C function of yours, and gives it the number `n` (0 to 255) |
+| `CALL_CUSTOM_FUNCTION NAME=<function> [PARAM=<n>]` | Runs a C function of yours, and gives it the number `n` (0 to 255; 0 if you leave it out) |
 
 ```
 	DO	CALL_CUSTOM_FUNCTION NAME=show_message PARAM=2
 ```
 
-Write `PARAM` always, also when the function does not need it (`PARAM=0`): without it the build
-stops. The details are in [Your own code](12-GAME-FUNCTIONS.md).
+The details are in [Your own code](12-GAME-FUNCTIONS.md).
 
 ### Colours of the CPC
 
@@ -456,7 +455,9 @@ END_RULE
 * Several events can happen in the same turn: each rule looks at its own.
 * **Use `GAME_EVENT_HAPPENED` only in `__EVENTS__` rules.** The events are forgotten at the start of
   each turn, before the rules of the screen run, so in a rule of a screen it would never be true, and
-  the build stops with an error.
+  the build stops with an error. The numbers `0x40` and `0x80` are the exception: RAGE1 does not use
+  them, so they are free for an event that a function of yours sets with `SET_GAME_EVENT( 0x40 )` in
+  an earlier rule of the same turn.
 * In an `__EVENTS__` rule do not use the checks and actions that need the name of a hotzone, a BTile
   or an enemy (`HERO_OVER_HOTZONE`, `ENABLE_BTILE`...). Those names belong to one screen, and an
   event can happen in any of them: the wrong thing would change. To do it, set a flag with the
@@ -681,7 +682,7 @@ BEGIN_RULE
 	SCREEN	Garden
 	WHEN	GAME_LOOP
 	CHECK	GAME_TIME_MORE_THAN 300
-	DO	CALL_CUSTOM_FUNCTION NAME=time_is_over PARAM=0
+	DO	CALL_CUSTOM_FUNCTION NAME=time_is_over
 END_RULE
 ```
 
@@ -772,5 +773,4 @@ has. See [The GDATA files](03-GDATA-FILES.md).
 * [Screens](07-SCREENS.md), for the hotzones and the things that can change, and [Items and
   crumbs](10-ITEMS.md)
 * [Your own code](12-GAME-FUNCTIONS.md), for the functions that the rules call
-* [RECIPES.md](../design/RECIPES.md) and [GAME-EVENTS.md](../design/GAME-EVENTS.md), notes about the
-  design of the engine
+* [GAME-EVENTS.md](../design/GAME-EVENTS.md), about the design of the events in the engine
