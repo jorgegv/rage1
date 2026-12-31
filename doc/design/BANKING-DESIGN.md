@@ -52,7 +52,7 @@ and associated interrupt configuration may be the following:
 ```
 0000-3FFF: ROM                  (16384 BYTES)
 4000-5AFF: SCREEN$              ( 6912 BYTES)
-5B00-7FFF: LOWMEM BUFFER + HEAP (13568 BYTES)
+5B00-8FFF: LOWMEM BUFFER + HEAP (13568 BYTES)
 9000-9100: INT VECTOR TABLE     (  257 BYTES)
 9101-9190: STACK                (  144 BYTES)
 9191-9193: "jp <isr>" OPCODE    (    3 BYTES)
@@ -297,8 +297,10 @@ So we will do the following setup:
 - For switching DATASETs, the whole set is copied from high to low memory as
   needed.
 
-- We can have a big number of DATASETs in high memory, up to 80 KB (5 x 16KB
-  banks: 1,3,4,6,7). Even more with ZX0 compression.
+- We can have a big number of DATASETs in high memory, in five 16KB banks: 1,
+  3, 4, 6 and 7.  They do not have the 80 KB for themselves: the engine's
+  banked code is in bank 4, and the CODESET, if any, in bank 6.  With ZX0
+  compression, more data fit in the rest.
 
 ## Banked Game Data Implementation
 
@@ -404,13 +406,12 @@ Design:
 
 - Index 0 is reserved for the state of the screen itself
 
-- Since the `struct asset_state_info_s` is 2 bytes long, the index can be
-  127 as a maximum, and there is maximum of 128 state-changing assets per
-  screen (which is more than enough).  We will use the value $FF
-  for the `state_index` field in asset configuration, to indicate that the
-  asset does NOT have an associated state (we can define it as an
-  ASSET_NO_STATE constant).  The $FF value is an illegal value for the
-  index, since all indexes must be <= 127.
+- The index is 1 byte, and there is a maximum of 255 states per screen, with
+  that of the screen itself (which is more than enough): DATAGEN stops if there
+  are more.  The value $FF for the `state_index` field in asset configuration
+  indicates that the asset does NOT have an associated state (constant
+  ASSET_NO_STATE).  The $FF value is an illegal value for the index, since all
+  indexes must be <= 254.
 
 ## Single source compiling for 48/128 (banked/non-banked) mode
 
@@ -446,9 +447,9 @@ Design:
   relationship (global variable `screen_dataset_map`) and the global->local
   index for the screen.
 
-- A `game_config` setting selects if the game is to be compiled in for a 48K
-  or 128K Spectrum (`zx_target` directive, with values `48/128`), and the
-  game is compiled differently.
+- A `GAME_CONFIG` setting selects if the game is to be compiled for a 48K or
+  128K Spectrum (`PLATFORM` directive, with values `zx48` and `zx128`), and
+  the game is compiled differently.
 
 ### Game build and configuration when targetting 48K mode
 
