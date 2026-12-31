@@ -693,7 +693,7 @@ END_HERO
   different directions, just don't specify these and the bullets will all
   use frame 0 of the given sprite
   * `INITIALLY_ENABLED`: (optional) indicates if the hero has the weapon
-  active at the beginning of the game (1). If it is 0, a `WEAPON_ITEM`
+  active at the beginning of the game (1, the default). If it is 0, a `WEAPON_ITEM`
   directive is needed, see below.
   * `WEAPON_ITEM`: when the weapon is not initially active, indicates which
   of the game Items will be considered the Weapon. The weapon will be
@@ -1410,7 +1410,8 @@ END_GAME_CONFIG
   * `CODESET`: (optional) the codeset where the function must reside. If not
     specified, or we are compiling for 48K model or for `cpc464` (no banks,
     #365), all GAME_FUNCTIONs will go into lowmem area.  The value must be `home` or a valid CODESET number;
-    any other value is an error.  On `cpc6128` the valid numbers are 0 to 2,
+    any other value is an error, and so is a gap: the codesets of a game are 0, 1...
+    in order, each one with some function or `BINARY_DATA`.  On `cpc6128` the valid numbers are 0 to 2,
     in the banks 5, 6 and 7 (`banking.cpc-banked.codeset_valid_banks` in
     `etc/rage1-config.yml`), and a codeset function must not draw: see
     "CODESETs on the CPC 6128" in [CODESET-DESIGN.md](CODESET-DESIGN.md)
@@ -1504,11 +1505,15 @@ including different data pieces.  Arguments:
   cents off (about 12 for a CPC period of 70, 25 for 35).  Arguments:
   * `TYPE`: (optional) currently only `arkos2` value is supported, and
     specified by default
-  * `IN_GAME_SONG`: (optional) the song that will be played during the game.
+  * `IN_GAME_SONG`: (optional) the song that the engine starts with each game.
+    Without it no music starts with the game: rules or custom code can select
+    and start a song.  Until then the sound effects of the tracker
+    (`TRACKER_PLAY_FX`) are not heard: the player does not run while the
+    music is stopped.
     The supplied name must be that of a song defined with a `TRACKER_SONG`
     directive (see below).
   * `FX_CHANNEL`: (optional) channel to be used for sound effects. Only 0,1
-    or 2 can be specified
+    or 2 can be specified. It needs a `TRACKER_FXTABLE`
   * `FX_VOLUME`: (optional) volume to use for sound effects. Range is 0-16
     (low to high), and default value is 16
 
@@ -1779,7 +1784,7 @@ check is successful. Options:
   - [x] ENEMIES_KILLED_EQUAL <value>
   - [x] ENEMIES_KILLED_MORE_THAN <value>
   - [x] ENEMIES_KILLED_LESS_THAN <value>
-  - [x] CALL_CUSTOM_FUNCTION NAME=<function_name> PARAM=<byte_param> - function prototype: `uint8_t my_custom_check(uint8_t param)`
+  - [x] CALL_CUSTOM_FUNCTION NAME=<function_name> [PARAM=<byte_param>] - function prototype: `uint8_t my_custom_check(uint8_t param)`
   - [x] HERO_OVER_HOTZONE <hotzone_name>
   - [x] SCREEN_FLAG_IS_SET <flag>
   - [x] SCREEN_FLAG_IS_RESET <flag>
@@ -1796,7 +1801,7 @@ check is successful. Options:
   - [x] RESET_USER_FLAG <flag>
   - [x] INC_LIVES <num_lives> - lives stop at the hero's `MAX_LIVES` (default 255)
   - [x] PLAY_SOUND <fxid> - fxid: a `SOUND_<EVENT>` name, e.g. `PLAY_SOUND SOUND_ITEM_GRABBED`, for an event given a sound with `SOUND` in GAME_CONFIG; it builds on every platform and plays that event's sound (on the CPC its AY effect, see `CPC_SOUND_MAP`). The bit_beepfx ids of z88dk's `<sound/bit.h>` (`BEEPFX_*`) work on the ZX only: on the CPC the build fails with `Undefined identifier 'BEEPFX_...'`
-  - [x] CALL_CUSTOM_FUNCTION NAME=<function_name> PARAM=<byte_param> - function prototype: `void my_custom_action(uint8_t param)`
+  - [x] CALL_CUSTOM_FUNCTION NAME=<function_name> [PARAM=<byte_param>] - function prototype: `void my_custom_action(uint8_t param)`
   - [x] END_OF_GAME
   - [x] WARP_TO_SCREEN DEST_SCREEN=<screen_name> [DEST_HERO_X=<xxx>] [DEST_HERO_Y=<yyy>]
   - [x] ENABLE_HOTZONE <hotzone_name>

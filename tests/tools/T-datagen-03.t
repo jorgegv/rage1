@@ -22,6 +22,10 @@
 # PEN must be one of the CPC_MODE's pens, or BORDER, which fails with the
 # file and line otherwise; on ZX it generates nothing: no feature, no table
 # entry, and a rule left without actions has none (.actions NULL).
+#
+# The functions of CALL_CUSTOM_FUNCTION always have a uint8_t argument in their
+# game_data.h declarations, also without PARAM (#538: a DO without PARAM did not
+# compile).
 
 use strict;
 use warnings;
@@ -143,6 +147,17 @@ sub rule_text {
         'rule table entry' );
     like( $c, qr/^struct flow_rule_s \*screen_Main_game_loop_rules\[ 1 \] = \{\n\t&all_flow_rules\[ 0 \]\n\};$/m,
         'screen GAME_LOOP rule table points to the rule' );
+}
+
+# CALL_CUSTOM_FUNCTION without PARAM (#538)
+{
+    my $tmp = flow_game();
+    write_file( $tmp, 'flow/Rules.gdata', rule_text( 'CHECK CALL_CUSTOM_FUNCTION NAME=my_check', 'DO CALL_CUSTOM_FUNCTION NAME=my_action' ) );
+    my $res = run_datagen( $tmp );
+    is( $res->{status}, 0, 'CALL_CUSTOM_FUNCTION without PARAM: datagen exits 0' ) or diag( $res->{err} );
+    my $h = slurp( "$res->{gen}/game_data.h" );
+    like( $h, qr/^uint8_t my_check\( uint8_t param \);$/m, 'CALL_CUSTOM_FUNCTION without PARAM: declaration of the CHECK function' );
+    like( $h, qr/^void my_action\( uint8_t param \);$/m, 'CALL_CUSTOM_FUNCTION without PARAM: declaration of the DO function' );
 }
 
 # hexadecimal values of the LIVES_*/ENEMIES_* checks, TRACKER_PLAY_FX and the

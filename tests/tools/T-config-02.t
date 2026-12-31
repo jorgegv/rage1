@@ -73,7 +73,7 @@ is_deeply( \%cs_bank, { 0 => 7, 1 => 3 }, 'bank_bins.cfg: codeset 0 in bank 7, c
 
 ######## CPC 6128 (#407): banking.cpc-banked.codeset_valid_banks
 
-# datagen -p cpc6128: a cpc6128 game with functions in codesets 0 and 2
+# datagen -p cpc6128: a cpc6128 game with functions in codesets 0, 1 and 2
 my $tc = make_game();
 write_file_game( $tc, 'game_config/Game.gdata', <<'END' );
 BEGIN_GAME_CONFIG
@@ -83,6 +83,7 @@ BEGIN_GAME_CONFIG
 	DEFAULT_BG_ATTR	INK_WHITE | PAPER_BLACK
 	GAME_AREA	TOP=1 LEFT=1 BOTTOM=21 RIGHT=30
 	GAME_FUNCTION	TYPE=MENU NAME=menu_fn FILE=menu_fn.c CODESET=0
+	GAME_FUNCTION	TYPE=CUSTOM NAME=cs1_fn FILE=cs1_fn.c CODESET=1
 	GAME_FUNCTION	TYPE=CUSTOM NAME=cs2_fn FILE=cs2_fn.c CODESET=2
 END_GAME_CONFIG
 END

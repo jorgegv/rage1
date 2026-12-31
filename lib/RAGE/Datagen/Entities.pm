@@ -114,7 +114,9 @@ sub validate_and_compile_hero {
     # check for bullet
     if ( defined( $hero->{'bullet'} ) ) {
         add_build_feature( $ctx, 'HERO_HAS_WEAPON' );
-        if ( defined( $hero->{'bullet'}{'initially_enabled'} ) ) {
+        # (INITIALLY_ENABLED=1 without a WEAPON_ITEM is the default; #538)
+        if ( defined( $hero->{'bullet'}{'initially_enabled'} ) and
+            ( not $hero->{'bullet'}{'initially_enabled'} or defined( $hero->{'bullet'}{'weapon_item'} ) ) ) {
             add_build_feature( $ctx, 'INVENTORY' );	# if it not initially enabled we need inventory
             if ( ( not $hero->{'bullet'}{'initially_enabled'} ) and not defined( $hero->{'bullet'}{'weapon_item'} ) ) {
                 die "HERO: When BULLET is INITIALLY_ENABLED=0, a WEAPON_ITEM is needed\n";
