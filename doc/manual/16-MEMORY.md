@@ -214,23 +214,23 @@ BANKS 5,2,0 [Screen + RAGE1 Heap + Lowmem]
   startup       $8184  $8489    774
   data          $848a  $8dd7   2381
   bss           $8dd7  $9166    911
-  code          $9166  $c90c  14246
+  code          $9166  $c8f1  14219
   sp1data       $d1ed  $ffff  11795
 
-  TOTAL                       46881
-  FREE                         2271
+  TOTAL                       46854
+  FREE                         2298
 
 BANK 1 [codeset/dataset]
 
   DATASET              SIZE   CSIZE
-  dataset_0            1565     986
-  dataset_1             676     443
+  dataset_0            1507     953
+  dataset_1             660     432
   dataset_2            1354     811
 
   Max. allowed dataset size: 7684
 
-  TOTAL                        2240
-  FREE                        14144
+  TOTAL                        2196
+  FREE                        14188
 ```
 
 (It goes on with bank 4, RAGE1's own code, and bank 6, the codeset.)
@@ -249,10 +249,10 @@ BANK 1 [codeset/dataset]
 
 How to read it:
 
-1. **`FREE` of the first block** is what the program can still grow: 2,271 bytes here. On the
+1. **`FREE` of the first block** is what the program can still grow: 2,298 bytes here. On the
    ZX 48 it is the only `FREE` there is.
 2. **`SIZE` of a dataset** is what it takes unpacked. It must not be greater than `Max.
-   allowed dataset size`. Here the largest has 1,565 bytes of 7,684, so it can take many
+   allowed dataset size`. Here the largest has 1,507 bytes of 7,684, so it can take many
    more screens.
 3. **`CSIZE`** is what the dataset takes packed, in the bank. The `FREE` of each bank says
    how much more fits. On the ZX 128 an empty bank is not in the report: count 16,384 bytes
