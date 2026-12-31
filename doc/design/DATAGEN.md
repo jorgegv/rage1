@@ -27,6 +27,39 @@ inside, and why they are as they are.
 | `RULE`: moments, checks, actions, events | [Rules](../manual/11-RULES.md) |
 | Everything, in tables | [All the directives](../manual/19-REFERENCE.md) |
 
+## Arguments of the directives
+
+`lib/RAGE/Datagen/Arguments.pm` has one table, `%ARGUMENTS`, with the arguments that each directive
+takes, and one function, `parse_arguments()`, that splits the line and checks it (#535). The parser
+of each block and the compiler of the rules call it, so all the directives give the same messages:
+
+    <DIRECTIVE>: <file>, line <n>: unknown argument X; missing Y argument. <DIRECTIVE> needs ..., and can have ...
+
+The key of the table is `<block> <directive>`, `CHECK <name>` or `DO <name>`. A patch has the
+entries of its block. This is a line of it:
+
+    'SCREEN BACKGROUND' => 'BTILE!=word ROW!=0..255 COL!=0..255 WIDTH!=1..255 HEIGHT!=1..255 PROBABILITY=0..255',
+
+- It is a list of `<name>=<kind>`. A `!` after the name says that the argument is needed, and
+  `ROW/Y!=...` that exactly one of the two is.
+- `'=<kind>'` alone is for a directive that takes one value without a name (`DO SET_USER_FLAG 1`), `''` for
+  one that takes nothing, and `'*'` for `SOUND` and `CPC_SOUND_MAP`, whose arguments are the names
+  of events that the game chooses.
+- The kinds are described above the table: a range (`0..255`), a list of words (`MONO|FULL`), a name
+  of `%KINDS`, `attr` or `colours`, and `~255`, for what goes to the C source as it is: a number, a constant or
+  an expression, where only a plain number can be checked.
+
+**To add an argument** to a directive, add it to its line of the table: `parse_arguments()` returns
+it, in lower case, in the hash that the code of the directive already has, or leaves it out if the
+line does not have it. For a new directive, add a line, and call `parse_arguments( '<block>
+<directive>', $text, "$file, line $line" )` in the parser. For a new `CHECK` or `DO`, see also
+`FlowRules.pm`. Then add it to the manual (its chapter and [All the
+directives](../manual/19-REFERENCE.md), in both languages), and a case to
+`tests/tools/T-datagen-39.t`.
+
+The directives that take a value that is not a list of `<name>=<value>`, such as `ROWS`, `DATASET` of a
+screen or `CPC_PALETTE`, are not in the table: the regular expression of each one checks it.
+
 ## Internals of some directives
 
 ### BTiles and screens

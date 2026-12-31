@@ -60,7 +60,6 @@ left out of the game, so it takes no memory. You don't have to say where a sprit
 | [`SEQUENCE`](#animation-frames-and-sequence) | no | An order in which to show the frames |
 | [`CPC_PNG_DATA`](#art-for-the-cpc-cpc_png_data-cpc-only) | no | Another drawing for the CPC, in more colours |
 | [`REAL_PIXEL_WIDTH`, `REAL_PIXEL_HEIGHT`](#real_pixel_width-and-real_pixel_height-bullets-on-the-zx) | no | The real size of a bullet |
-| [`ATTR`](#the-colour-of-a-sprite) | no | Accepted, but it does nothing |
 
 ## NAME, ROWS, COLS and FRAMES
 
@@ -194,7 +193,6 @@ And this is how frame 0 and frame 1 are taken from it:
 - These colours only separate the parts of the drawing. They are not the colour of the sprite in the
   game.
 - Transparent pixels of the PNG do not count as transparent. Paint them with the colour of the mask.
-- An argument `BGCOLOR` is accepted, but it does nothing.
 
 ### Mirrored frames
 
@@ -215,8 +213,8 @@ If your character walks to the left as he walks to the right, draw him only once
 mirror in both lines, `PNG_DATA` and `PNG_MASK`. A mirrored frame saves you drawing, but not
 memory: it takes as much as any other.
 
-> In a BTile the arguments have other names (`PNG_HMIRROR`, `PNG_VMIRROR`, `PNG_ROTATE`). A sprite
-> ignores them, without any message, and cannot be rotated.
+> In a BTile the arguments have other names (`PNG_HMIRROR`, `PNG_VMIRROR`, `PNG_ROTATE`). In a
+> sprite they are an error, and it cannot be rotated.
 
 ## The colour of a sprite
 
@@ -241,7 +239,7 @@ It happens in all the games of the ZX. To make it less visible, keep the floor c
 move, use a black paper, or give the sprite the ink of the scenery. A hero without `COLOR` takes the
 ink that each cell has. More in [Colour](14-COLOUR.md).
 
-`ATTR` lines, as those of a BTile, are accepted in a sprite, but they are not used.
+`ATTR` lines are only for BTiles: in a sprite they are an error.
 
 ## Animation: FRAMES and SEQUENCE
 
@@ -397,16 +395,16 @@ In these messages, `T` stands for the name of your sprite.
 | `Sprite 'T': PIXELS line should be of length ...` (or `MASK`) | A line is too long or too short, or `WIDTH` is wrong | Write `COLS` x 16 characters, or `WIDTH` = `COLS` x 8. The number in the message is right only if the sprite has as many rows as columns |
 | `Sprite 'T': SEQUENCE name 'Main' is reserved and should not be used` | You defined `Main` | Give it another name, or take it out if it has all the frames in order |
 | `SPRITE: <file>, line 2: duplicate SPRITE name 'T'` | Two sprites with the same name | Change one of them |
-| `Syntax error: ... 'DATASET home' not recognized (SPRITE section)` | A sprite has no `DATASET` | Take the line out |
+| `Syntax error: ... 'DATASET home' not recognized (SPRITE section)`, `... 'ATTR INK_RED' not recognized ...` | A sprite has no `DATASET` and no `ATTR` | Take the line out |
 | `Syntax error: ... 'TYPE MASK' not recognized (SPRITE section)` | There is no `TYPE` directive (some old examples have it in a comment) | Take the line out |
 | `SCREEN X: ENEMY Y: sequence specified with SEQUENCE_A is not defined` | The enemy names a sequence that its sprite does not have | Check the name, also its capitals |
-| `Use of uninitialized value ...` | `FGCOLOR` or `MASKCOLOR` is missing, or the rectangle is partly outside the image | Correct that line. The game may build, but the sprite will be wrong |
+| `PNG_DATA: ... missing FGCOLOR argument`, `PNG_MASK: ... missing MASKCOLOR argument` | The colour is not there, or is in the wrong line | `FGCOLOR` is for `PNG_DATA`, `MASKCOLOR` for `PNG_MASK` |
 | `build/game_data/png/nope.png not found: No such file or directory` | `FILE` is wrong | Write the path from the game directory, beginning with `game_data/` |
 | `PATCH_SPRITE: ... is not the name of an existing SPRITE` | You patch a sprite that does not exist | Check the name |
 | The sprite is not seen, or it is a solid box | `FGCOLOR` or `MASKCOLOR` is not the colour in the image, or not a colour of the ZX | Look at the colour in the image editor, and use the nearest one of the ZX |
 | There is a box around the sprite | The transparent pixels are not in the mask | Paint them with the colour of `MASKCOLOR` |
 | The drawing looks left and the hole of the mask looks right | `HMIRROR=1` is in only one of the two lines | Write it in both |
-| The mirror does nothing | You wrote `PNG_HMIRROR` | In a sprite it is `HMIRROR` |
+| `PNG_DATA: ... unknown argument PNG_HMIRROR` | It is the name that BTiles use | In a sprite it is `HMIRROR` |
 | The bullet is cut at its right or bottom edge | `REAL_PIXEL_WIDTH` or `REAL_PIXEL_HEIGHT` is too small, or the drawing is not in the top left corner | Correct them, or take them out |
 
 And for the CPC:
@@ -416,7 +414,7 @@ And for the CPC:
 | `Sprite 'Bullet01': frame 0, row 0, column 1: pixel set in both PIXELS and MASK, which CPC_MODE 1 cannot draw (...): clear it in one of them` | A pixel is in the drawing and in the mask | Take it out of `MASK`. The ZX shows the same |
 | `Sprite 'Bullet01': frame 0: 32 opaque pixels in pen 0, which CPC_MODE 1_IMASK draws transparent (the first at row 0, column 4)` | A warning: solid pixels in the first colour of the palette | Use another colour, or another order in `CPC_PALETTE` |
 | `CPC_PNG_DATA: ... missing MASKCOLOR argument` | It is always needed in a sprite | Add it |
-| `CPC_PNG_DATA: ... MASKCOLOR must be a colour RRGGBB in hex` | It is not six hexadecimal digits | Correct it |
+| `CPC_PNG_DATA: ... MASKCOLOR must be a colour RRGGBB in hexadecimal, not 'RED'` | It is not six hexadecimal digits | Correct it |
 | `... MASKCOLOR must be the same in all the CPC_PNG_DATA lines of a sprite` | Two lines have different ones | Use one colour |
 
 The errors about the size, the palette and the colours of the art are the same as those of

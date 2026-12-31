@@ -281,7 +281,7 @@ Si pones varias de ellas, la imagen primero se gira, después se refleja de izqu
 después de arriba abajo.
 
 > En un sprite los argumentos tienen otros nombres (`HMIRROR`, `VMIRROR`) y funcionan de otra manera.
-> Un argumento con un nombre equivocado se ignora, sin ningún mensaje.
+> Los de uno son un error en el otro.
 
 ## BTiles animados: FRAMES y SEQUENCE
 
@@ -476,13 +476,13 @@ En estos mensajes, `T` representa el nombre de tu BTile.
 | `BTILE: <file>, line 1: BEGIN_BTILE without END_BTILE` | Falta `END_BTILE` | Añádelo |
 | `build/game_data/png/nope.png not found: No such file or directory` | `FILE` está mal | Escribe la ruta desde el directorio del juego, empezando por `game_data/` |
 | `Invalid xpos 400, should be less than 160`, `Invalid ypos ...` | El rectángulo está fuera de la imagen | Comprueba la posición. Si la imagen está reflejada o girada, ver [más arriba](#btiles-reflejados-y-girados) |
-| `Invalid rotation count '4', must be 0-3` | `PNG_ROTATE` está mal | Usa de 0 a 3 |
+| `PNG_DATA: ... PNG_ROTATE must be a number from 0 to 3, not '4'` | `PNG_ROTATE` está mal | Usa de 0 a 3 |
 | `Warning: color #... detected but ignored` | Una celda con tres colores o más | Deja dos colores en cada celda |
 | `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | Falta uno de los tres donde lo colocas | Pon los tres, o ninguno |
 | `PATCH_BTILE: <file>, line 1: 'Nope' is not the name of an existing BTILE` | Parcheas un BTile que no existe | Comprueba el nombre |
 | El compilador de C se queja de `INK_ORANGE` o una palabra parecida | Un color que no existe | Usa los ocho nombres de [`ATTR`](#attr) |
 | El compilador de C no conoce `BTILE_LOGO` | Ninguna pantalla usa el BTile | Añade `DATASET home` |
-| El BTile no sale reflejado | Has escrito `HMIRROR` | En un BTile es `PNG_HMIRROR` |
+| `PNG_DATA: ... unknown argument HMIRROR` | Es el nombre que usan los sprites | En un BTile es `PNG_HMIRROR` |
 | Cuando un sprite pasa por encima del BTile, cambia de color el fondo, no el dibujo | En una celda sin negro, el color con más píxeles es la tinta, y aquí es el fondo | Usa el negro como fondo |
 | La animación muestra basura a veces | Una secuencia nombra un frame que no existe | Los frames van de 0 a `FRAMES` - 1 |
 

@@ -276,8 +276,8 @@ END_BTILE
 If you give several of them, the image is rotated first, then mirrored left to right, and then top
 to bottom.
 
-> In a sprite the arguments have other names (`HMIRROR`, `VMIRROR`) and work in another way. An
-> argument with a wrong name is ignored, without any message.
+> In a sprite the arguments have other names (`HMIRROR`, `VMIRROR`) and work in another way. Each
+> one is an error in the other.
 
 ## Animated BTiles: FRAMES and SEQUENCE
 
@@ -471,13 +471,13 @@ In these messages, `T` stands for the name of your BTile.
 | `BTILE: <file>, line 1: BEGIN_BTILE without END_BTILE` | `END_BTILE` is missing | Add it |
 | `build/game_data/png/nope.png not found: No such file or directory` | `FILE` is wrong | Write the path from the game directory, beginning with `game_data/` |
 | `Invalid xpos 400, should be less than 160`, `Invalid ypos ...` | The rectangle is outside the image | Check the position. If the image is mirrored or rotated, see [above](#mirrored-and-rotated-btiles) |
-| `Invalid rotation count '4', must be 0-3` | `PNG_ROTATE` is wrong | Use 0 to 3 |
+| `PNG_DATA: ... PNG_ROTATE must be a number from 0 to 3, not '4'` | `PNG_ROTATE` is wrong | Use 0 to 3 |
 | `Warning: color #... detected but ignored` | A cell with three colours or more | Leave two colours in each cell |
 | `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | One of the three is missing where you place it | Give the three, or none |
 | `PATCH_BTILE: <file>, line 1: 'Nope' is not the name of an existing BTILE` | You patch a BTile that does not exist | Check the name |
 | The C compiler complains about `INK_ORANGE` or a similar word | A colour that does not exist | Use the eight names of [`ATTR`](#attr) |
 | The C compiler does not know `BTILE_LOGO` | No screen uses the BTile | Add `DATASET home` |
-| The BTile is not mirrored | You wrote `HMIRROR` | In a BTile it is `PNG_HMIRROR` |
+| `PNG_DATA: ... unknown argument HMIRROR` | It is the name that sprites use | In a BTile it is `PNG_HMIRROR` |
 | When a sprite passes over the BTile, the background changes colour, not the drawing | In a cell without black, the colour with more pixels is the ink, and here it is the background | Use black as the background |
 | The animation shows garbage at times | A sequence names a frame that does not exist | Frames go from 0 to `FRAMES` - 1 |
 

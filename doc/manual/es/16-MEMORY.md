@@ -487,15 +487,13 @@ BINARY_DATA	FILE=game_data/png/loading_screen.scr SYMBOL=picture COMPRESS=1 CODE
 |---|---|---|
 | `FILE` | sí | el fichero, con su ruta desde el directorio del juego: empieza por `game_data/` |
 | `SYMBOL` | sí | el nombre del array en C |
-| `OFFSET` | no | el primer byte que se toma, desde 0. Solo junto con `SIZE` |
-| `SIZE` | no | cuántos bytes se toman. Solo junto con `OFFSET` |
+| `OFFSET` | no | el primer byte que se toma. 0 por defecto, el principio del fichero |
+| `SIZE` | no | cuántos bytes se toman, hasta 65535. Por defecto, todos desde `OFFSET` hasta el final |
 | `COMPRESS` | no | `1` guarda los datos comprimidos con ZX0, y tu código los descomprime. `0`, tal como están. `0` por defecto |
 | `CODESET` | no | el codeset donde van los datos, o `home`, el valor por defecto |
 
 Notas:
 
-- `OFFSET` y `SIZE` van juntos. Con solo uno de ellos se toma el fichero entero, y nada te avisa.
-- Escríbelos en decimal: `OFFSET=6144`. Un número con `0x` se toma como 0.
 - Los datos que están en un codeset solo los pueden usar las funciones de **ese** codeset.
 - Los datos que están en `home` le quitan memoria al programa, y en el ZX 128 tienen que estar por
   debajo de `0xC000`.
@@ -896,11 +894,10 @@ escribirlo para que ocupe menos al compilarlo.
 | `undefined symbol: _name`, solo para las máquinas de 128K | una función de un codeset usa algo del programa | pásalo en `custom_data`, o deja la función en el programa |
 | `CODESET: codeset 2 is used but codeset 1 is not...` | los números de los codesets tienen un hueco | úsalos en orden, desde 0 |
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | un codeset usa la librería de sprites | dibuja desde el programa |
-| `BINARY_DATA` toma el fichero entero, o los bytes que no son | solo hay uno de `OFFSET` y `SIZE`, o un número con `0x` | escribe los dos, en decimal |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` más `SIZE` pasa del final del fichero | corrígelos |
 | `SCREEN_STORE must be BTILE or CELLMAP` | otra palabra | corrígela |
 | `SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE` | con `CELLMAP` son solo para las reglas de las pantallas | pon la regla en sus pantallas, o usa `BTILE` |
-| `SHARED_BTILE_CELLS: ... SIZE must be a number of bytes from 1 to 16384` | `SIZE=0`, o `SIZE=2K` | escribe los bytes; para desactivarlo, `ENABLED=0` |
+| `SHARED_BTILE_CELLS: ... SIZE must be a number from 1 to 16384, not '2K'` | `SIZE=0`, o `SIZE=2K` | escribe los bytes; para desactivarlo, `ENABLED=0` |
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | un SUB en el buffer de datasets, en el ZX 48 | cárgalo en `0xC000` o más arriba |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | no se puede descomprimir encima de sí mismo | dale otra `ORG_ADDRESS` |
 | `SUB 'a' LOAD_ADDRESS overlaps with SUB 'b'` | dos SUBs en el mismo sitio | mueve uno |

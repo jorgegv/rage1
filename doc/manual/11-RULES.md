@@ -95,8 +95,8 @@ This is what happens in each turn of the game loop:
 ## Checks
 
 A flag, a number or a name goes after the name of the check, on the same line. Numbers can be
-decimal (`16`) or hexadecimal (`0x10`), except `VAR_ID`, and the `PEN` and `FW` of `CPC_SET_INK`,
-which must be in decimal.
+decimal (`16`) or hexadecimal (`0x10`), except the `PEN` and `FW` of `CPC_SET_INK`, which must be in
+decimal.
 
 ### The hero
 
@@ -756,7 +756,8 @@ has. See [The GDATA files](03-GDATA-FILES.md).
 | `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | The rules of a screen don't see the events | Write `SCREEN __EVENTS__`. If it is for that screen only, set a user flag there, and look at it in the rule of the screen |
 | `Rule for screen 'S': HERO_OVER_HOTZONE: undefined hotzone 'X'` (the same for a btile or an enemy) | The screen of the rule has nothing with that `NAME` | Use the `NAME` of its line in that screen |
 | `Rule for screen 'S': WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | The screen does not exist | Check the name |
-| `CALL_CUSTOM_FUNCTION: NAME parameter is mandatory` | `NAME=` is missing | Add it |
+| `RULE: <file>, line N: DO CALL_CUSTOM_FUNCTION: missing NAME argument...` | An argument is missing, or is misspelt | Compare it with the ones that the message gives |
+| `RULE: <file>, line N: CHECK LIVES_EQUAL: LIVES_EQUAL needs a value` (or `takes no value, and it has 'X'`) | The number or the name after it is missing, or there should be none | Write it, or take it out |
 | `RULE: <file>, line N: BEGIN_RULE without END_RULE` | The rule is not closed | Add `END_RULE` |
 | `... CPC_SET_INK: PEN=7, but CPC_MODE 1 has pens 0..3 (and BORDER)` | The video mode does not have that pen | Use one that it has |
 | `ENABLE_...` or `DISABLE_...` does nothing | The BTile or hotzone has no `CAN_CHANGE_STATE=1` | Add `ACTIVE` and `CAN_CHANGE_STATE=1` to its line |

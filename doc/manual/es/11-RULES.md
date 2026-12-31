@@ -99,8 +99,8 @@ Esto es lo que pasa en cada vuelta del bucle del juego:
 ## Condiciones
 
 Después del nombre de la condición, en la misma línea, va un flag, un número o un nombre. Los números
-pueden ser decimales (`16`) o hexadecimales (`0x10`), excepto `VAR_ID`, y el `PEN` y el `FW` de
-`CPC_SET_INK`, que tienen que ser decimales.
+pueden ser decimales (`16`) o hexadecimales (`0x10`), excepto el `PEN` y el `FW` de `CPC_SET_INK`, que
+tienen que ser decimales.
 
 ### El héroe
 
@@ -768,7 +768,8 @@ ficheros GDATA](03-GDATA-FILES.md).
 | `RULE: <file>, line N: GAME_EVENT_HAPPENED E is never true in a rule of a screen ('S')...` | Las reglas de una pantalla no ven los eventos | Escribe `SCREEN __EVENTS__`. Si es solo para esa pantalla, activa ahí un flag de usuario y míralo en la regla de la pantalla |
 | `Rule for screen 'S': HERO_OVER_HOTZONE: undefined hotzone 'X'` (lo mismo para un BTile o un enemigo) | En la pantalla de la regla no hay nada con ese `NAME` | Usa el `NAME` de su línea en esa pantalla |
 | `Rule for screen 'S': WARP_TO_SCREEN: undefined DEST_SCREEN 'X'` | La pantalla no existe | Comprueba el nombre |
-| `CALL_CUSTOM_FUNCTION: NAME parameter is mandatory` | Falta `NAME=` | Añádelo |
+| `RULE: <file>, line N: DO CALL_CUSTOM_FUNCTION: missing NAME argument...` | Falta un argumento, o está mal escrito | Compáralo con los que da el mensaje |
+| `RULE: <file>, line N: CHECK LIVES_EQUAL: LIVES_EQUAL needs a value` (o `takes no value, and it has 'X'`) | Falta el número o el nombre que va detrás, o no tendría que haber ninguno | Escríbelo, o quítalo |
 | `RULE: <file>, line N: BEGIN_RULE without END_RULE` | La regla no está cerrada | Añade `END_RULE` |
 | `... CPC_SET_INK: PEN=7, but CPC_MODE 1 has pens 0..3 (and BORDER)` | El modo de vídeo no tiene esa pluma | Usa una que tenga |
 | `ENABLE_...` o `DISABLE_...` no hace nada | El BTile o la hotzone no tiene `CAN_CHANGE_STATE=1` | Añade `ACTIVE` y `CAN_CHANGE_STATE=1` a su línea |

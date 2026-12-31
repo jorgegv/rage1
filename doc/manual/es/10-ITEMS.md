@@ -177,7 +177,6 @@ Los crumbs se definen en dos pasos. Primero, en la [configuración del juego](04
 | `REQUIRED_ITEMS` | no | los objetos que tiene que tener el héroe para recogerlo. Une varios con `\|`, sin espacios: los necesita **todos** |
 | `ACTION_FUNCTION` | no | una función C tuya, que se llama por cada uno que recoge: ver [más abajo](#hacer-algo-con-cada-crumb) |
 | `CODESET` | no | dónde está la función, en las máquinas con 128K: `home` (por defecto) o el número de un codeset. Ver [Memoria](16-MEMORY.md) |
-| `FILE` | no | el fichero de la función. Se acepta, pero no se usa: se compilan todos los ficheros C de `game_src/` |
 
 Si no tiene los `REQUIRED_ITEMS`, el héroe pasa por encima del crumb y este se queda ahí.
 
@@ -327,7 +326,7 @@ En ese caso separa bien los crumbs, porque dos que se tocan en el mismo momento 
 | `Screen 'LivingRoom': undefined btile 'Trukc' for item 'Truck'` | ningún BTile tiene ese nombre | corrígelo |
 | `Game Config: using INVENTORY feature, but no INVENTORY_AREA defined` | el juego tiene objetos y ningún sitio donde mostrarlos | añade una `INVENTORY_AREA` a la configuración |
 | `CRUMB: ... undefined crumb TYPE 'Coin'` | no hay ningún `CRUMB_TYPE` con ese nombre | añádelo a la configuración del juego |
-| `CRUMB_TYPE: ... BTILE field is mandatory` | falta `BTILE` | añádelo |
+| `CRUMB_TYPE: ... missing BTILE argument` | falta `BTILE` | añádelo |
 | `Game Config: CRUMB_TYPE 'Coin': undefined BTILE 'Coin'` | ningún BTile tiene ese nombre | corrígelo |
 | `CRUMB_TYPE: ... invalid CODESET '9', it must be 'home' or in range 0..0` | no hay un codeset 9 | usa uno que exista, o no lo pongas |
 | El compilador dice que `INVENTORY_ITEM_KEY` no está definido | ningún `ITEM` se llama `Key` | comprueba el nombre, y que el objeto está en alguna pantalla |

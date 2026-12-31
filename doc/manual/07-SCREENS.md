@@ -284,7 +284,7 @@ You can give the rectangle in pixels or in cells:
 | `NAME` | yes | the name for the rules |
 | `ACTIVE`, `CAN_CHANGE_STATE` | no | for a hotzone that rules turn on and off: [as in an obstacle](#things-that-appear-and-disappear-active-and-can_change_state) |
 
-- Don't write the same thing in both ways. If you do, the pixels win.
+- Don't write the same thing in both ways: it is an error.
 - The hero is over the hotzone when it goes at least 5 pixels into his rectangle, both across and
   down: a touch at the edge does not count. Make it at least 8 pixels wide and high. A thinner one
   works only when he is well over it.
@@ -500,7 +500,7 @@ In the messages, `Bedroom` is the screen and `Bed` the thing with the problem. F
 |---|---|---|
 | `Screen 'Garden' has no Hero` | there is no `HERO` line | add one: every screen needs it |
 | `SCREEN: Screen 'Hallway' has no Btiles` | the screen is empty | put at least one BTile in it |
-| `Screen 'Bedroom': OBSTACLE has no associated btile attribute` | `BTILE=` is missing | add it |
+| `OBSTACLE: ... missing BTILE argument` | `BTILE=` is missing | add it |
 | `Screen 'Bedroom': undefined btile 'Bad'` | no BTile has that name | check the name: `Bed` and `bed` are different |
 | `Screen 'Bedroom': undefined BACKGROUND btile 'Bad'` | the same, in `BACKGROUND` | the same |
 | `'Bed' has ACTIVE but not CAN_CHANGE_STATE: write both or none` | only one of the two | delete it, or add the other if rules must change the thing |
@@ -511,6 +511,7 @@ In the messages, `Bedroom` is the screen and `Bed` the thing with the problem. F
 | `Screen 'Bedroom': there must be exactly 20 SCREEN_DATA lines` | the text map has too many or too few | one line for each row of the game area |
 | `Screen 'Bedroom': SCREEN_DATA lines must be exactly 60 characters long` | a line is too long or too short | two characters for each column. Use an editor with a fixed width font, and spaces, not tabs, in the map |
 | `Screen 'Bedroom': digraph 'XX' is undefined` | the map has two characters with no `DEFINE` | add it; or a line has moved by one character |
+| `HOTZONE: ... exactly one of ROW or Y must be given` | the place or the size is in cells and in pixels, or is missing | leave one |
 | `Screen 'Hallway': mismatching btiles at row=2, col=2`, `Screen 'Bedroom': overlapping btiles at row=0, col=1` | a BTile of the map doesn't have all its cells, or a line has moved by one character. Rows and columns count from 0 in the map | fill the rectangle of the BTile with its digraph |
 | `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | one of the three is missing | write the three |
 | The hero goes from one screen to the other and back without stopping | he arrives over the hotzone that goes back | change `DEST_HERO_X` or `DEST_HERO_Y` |

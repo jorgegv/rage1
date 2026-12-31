@@ -474,15 +474,15 @@ Y con cualquier canción comprimida:
 | `Undefined identifier 'BEEPFX_X'` en el CPC | Un efecto del ZX en una regla o en tu código | Usa un nombre `SOUND_...` |
 | `Game Config: CPC_SOUND_MAP: event X has no SOUND` | El evento no tiene una línea `SOUND` | Añádela, o comprueba el nombre |
 | `Game Config: CPC_SOUND_MAP: X=Y: unknown effect, valid effects are SHOT HIT BOOM JUMP ITEM BEEP NOPE ALARM` | El efecto no es uno de los ocho | Usa uno de ellos |
-| `TRACKER: TYPE is mandatory, must be one of arkos2,vortex2` | Falta `TYPE`, o está en mayúsculas | Escríbelo como en el mensaje |
+| `TRACKER: ... missing TYPE argument`, `TYPE must be one of arkos2,vortex2, not 'ARKOS2'` | Falta `TYPE`, o está en mayúsculas | Escríbelo como en el mensaje |
 | `TRACKER: unknown song name in IN_GAME_SONG parameter` | Ninguna `TRACKER_SONG` tiene ese nombre | Comprueba los nombres |
 | `TRACKER: no music songs defined (TRACKER_SONG directive)` | Hay un `TRACKER` y ninguna `TRACKER_SONG` | Añade la canción |
 | `RULE: TRACKER_SELECT_SONG needs a TRACKER in the GAME_CONFIG` | Una regla elige una canción, y el juego no tiene música | Añade el `TRACKER` y la canción, o quita la regla |
 | `Undefined identifier 'menu_song'` | Una regla nombra una canción que no existe | Comprueba el nombre |
 | `Undefined identifier 'TRACKER_IN_GAME_SONG'` | Una regla o tu código lo usa, y no hay `IN_GAME_SONG` | Añádelo, o escribe el nombre de una canción |
 | `TRACKER: FX_CHANNEL needs the sound effects (TRACKER_FXTABLE directive)` | No hay un fichero con los efectos | Añade la `TRACKER_FXTABLE`, o quita `FX_CHANNEL` |
-| `TRACKER: <file>, line N: FX_CHANNEL can only be 0, 1 or 2` | Un canal que no existe | Usa uno de los tres |
-| `TRACKER: <file>, line N: FX_VOLUME must be in range 0-16` | Un volumen fuera de los límites | 16 es el más alto |
+| `TRACKER: <file>, line N: FX_CHANNEL must be a number from 0 to 2, not '3'` | Un canal que no existe | Usa uno de los tres |
+| `TRACKER: <file>, line N: FX_VOLUME must be a number from 0 to 16, not '17'` | Un volumen fuera de los límites | 16 es el más alto |
 | `TRACKER: tracker type vortex2 does not support Sound FX` | `FX_CHANNEL` con `vortex2` | Quítalo, o usa `arkos2` |
 | `Arkos songs can only be in AKS or ASM format` | El fichero es de otro tipo | Usa `.aks` o `.asm` |
 | `Could not rename ... song.asm to ...` | El fichero no existe, o su ruta está mal | La ruta empieza por `game_data/` |

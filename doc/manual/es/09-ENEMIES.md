@@ -40,9 +40,8 @@ ir en cualquier orden, y son estos:
 | `SEQUENCE_A`, `SEQUENCE_B` | no | las animaciones de cada dirección. `Main` por defecto |
 | `CHANGE_SEQUENCE_HORIZ`, `CHANGE_SEQUENCE_VERT` | no | 1: cambia entre A y B cuando se da la vuelta. 0 por defecto |
 
-**Comprueba los nombres de los argumentos.** El build no se para si uno está mal escrito o falta
-(excepto `COLOR`). Un número que falta cuenta como 0, con un aviso como `Use of uninitialized value`, y
-un argumento desconocido se ignora sin decir nada.
+El build se para si falta uno de los argumentos obligatorios, si un nombre está mal escrito, o si un
+valor no puede ser correcto. El mensaje dice qué argumentos hay.
 
 ## El rectángulo
 
@@ -258,10 +257,10 @@ horizontal como en vertical. Lo que pasa entonces está en [El héroe](08-HERO.m
 
 | Qué ves | Por qué | Qué hacer |
 |---|---|---|
-| `SCREEN Hallway: ENEMY HallGhost has no COLOR: it is mandatory, and must be an INK_* constant` | falta `COLOR` | añádelo |
+| `ENEMY: ... missing COLOR argument`, u otro | falta un argumento obligatorio | añádelo |
 | `Screen 'Garden': undefined sprite 'Wasp' for enemy 'Bee1'` | ningún sprite tiene ese nombre | compruébalo: las mayúsculas y las minúsculas son distintas |
 | `SCREEN Garden: ENEMY Bee1: sequence specified with SEQUENCE_A is not defined` | el sprite no tiene esa secuencia | defínela en el sprite, o corrige el nombre |
-| `Use of uninitialized value` en los mensajes del build | falta un argumento obligatorio, o está mal escrito | compara la línea con [la tabla](#en-pocas-palabras) |
+| `ENEMY: ... unknown argument SPEEDDELAY` | el nombre está mal escrito | compáralo con [la tabla](#en-pocas-palabras) |
 | Un error del compilador de C en los datos del juego | falta `MOVEMENT` o no es `LINEAR`, o el nombre del color está mal | corrígelo |
 | El enemigo se mete en la pared de la derecha o en la de abajo | el rectángulo es para su esquina superior izquierda | resta el tamaño del sprite a `XMAX`, `YMAX`: ver [El rectángulo](#el-rectángulo) |
 | Pasa por encima de las paredes | `BOUNCE` es 0 | escribe `BOUNCE=1`, o haz más pequeño el rectángulo |

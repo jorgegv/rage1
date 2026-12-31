@@ -176,7 +176,6 @@ Crumbs are defined in two steps. First, in the [game configuration](04-GAME-CONF
 | `REQUIRED_ITEMS` | no | the items that the hero must have to pick it up. Join several with `\|`, with no spaces: he needs **all** of them |
 | `ACTION_FUNCTION` | no | a C function of yours, called for each one that he picks up: see [below](#doing-something-with-each-crumb) |
 | `CODESET` | no | where the function is, on machines with 128K: `home` (the default) or the number of a codeset. See [Memory](16-MEMORY.md) |
-| `FILE` | no | the file of the function. It is accepted, but not used: all the C files of `game_src/` are compiled |
 
 Without the `REQUIRED_ITEMS`, the hero walks over the crumb and it stays there.
 
@@ -326,7 +325,7 @@ Then put the crumbs well apart, because two that are touched at the same moment 
 | `Screen 'LivingRoom': undefined btile 'Trukc' for item 'Truck'` | no BTile has that name | correct it |
 | `Game Config: using INVENTORY feature, but no INVENTORY_AREA defined` | the game has items and nowhere to show them | add an `INVENTORY_AREA` to the configuration |
 | `CRUMB: ... undefined crumb TYPE 'Coin'` | there is no `CRUMB_TYPE` with that name | add it to the game configuration |
-| `CRUMB_TYPE: ... BTILE field is mandatory` | `BTILE` is missing | add it |
+| `CRUMB_TYPE: ... missing BTILE argument` | `BTILE` is missing | add it |
 | `Game Config: CRUMB_TYPE 'Coin': undefined BTILE 'Coin'` | no BTile has that name | correct it |
 | `CRUMB_TYPE: ... invalid CODESET '9', it must be 'home' or in range 0..0` | there is no codeset 9 | use one that exists, or leave it out |
 | The compiler says that `INVENTORY_ITEM_KEY` isn't defined | no `ITEM` is called `Key` | check the name, and that the item is in some screen |

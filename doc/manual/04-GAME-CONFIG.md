@@ -524,14 +524,14 @@ already been read, and leaves the others: it is how the overlay of a machine giv
 | `Game Config: SCREEN: undefined INITIAL screen 'Nowhere'` | no screen has that `NAME` | write it as in its `BEGIN_SCREEN`, with the same capitals |
 | the game starts in another screen, without an error | no `SCREEN` line, or something like `INITAL=`: an argument that does not exist is not an error | check the spelling of the argument |
 | `BOTTOM=24 does not fit on the ZX screen, BOTTOM must be 0..23` | rows and columns start at 0 | the last row is 23, and the last column 31 |
-| `BOTTOM=(not given) does not fit ...` | an argument is missing in the area, or misspelt | write the four |
+| `GAME_AREA: ... missing BOTTOM argument` | an argument is missing in the area, or misspelt | write the four |
 | `Screen '...': there must be exactly 21 SCREEN_DATA lines` | the screen and `GAME_AREA` do not have the same size | change one of them. See [Screens](07-SCREENS.md) |
 | `using INVENTORY feature, but no INVENTORY_AREA defined` | a screen has an `ITEM` | add the area |
 | `using SCREEN_TITLES feature, but no TITLE_AREA defined` | a screen has a `TITLE` | add the area |
 | errors of the C compiler that name `DEFAULT_BG_ATTR` | the line is missing, or a colour does not exist (`FG_ORANGE`): the words are not checked before | write it with the words of the table |
 | `CUSTOM_CHARSET: ... invalid RANGE '20-90', it must be MIN-MAX with 32 <= MIN <= MAX <= 255` | the range starts before 32, or is the other way round | correct it |
 | `CUSTOM_CHARSET: error reading 1352 bytes from ...` | the range goes beyond the end of the file | a shorter range, or a longer file |
-| `LOADING_SCREEN: ... exactly one of PNG or SCR options (but not both) must be specified` | both, or none | leave one |
+| `LOADING_SCREEN: ... exactly one of PNG or SCR must be given` | both, or none | leave one |
 | `PNG image must be exactly 256x192 pixels` | the loading screen has another size | change the size of the image |
 | `LOADING_SCREEN must be exactly 6912 bytes long` | the `SCR` file is not a whole ZX screen | save it again, or use a `PNG` |
 | `a CPC loading screen must be 320x200 pixels (mode 1)` | the size is not that of its `CPC_MODE` | change the image, or give `CPC_MODE=` |

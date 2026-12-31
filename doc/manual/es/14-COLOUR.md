@@ -571,10 +571,10 @@ cada celda.
 | `Warning: color #FFFF00 ... detected but ignored` | una imagen tiene más de dos colores en una celda de 8x8 píxeles | usa dos en cada celda |
 | el héroe cambia de color al andar | no tiene `COLOR`, y toma el de cada celda | dale uno |
 | `COLOR: ... missing MODE argument` | `COLOR` sin `MODE=` | añádelo |
-| `COLOR: parameter MODE must be one of MONO, FULL` | otro valor | escribe uno de los dos |
+| `COLOR: ... MODE must be one of MONO, FULL, not 'GREY'` | otro valor | escribe uno de los dos |
 | `COLOR: when MODE=MONO, GAMEAREA_ATTR parameter is mandatory` | no está | añádelo |
-| no se usa el papel o el brillo de `GAMEAREA_ATTR` | se ha escrito con espacios, y solo se lee la parte que va antes del primero | `INK_WHITE\|PAPER_BLACK\|BRIGHT`, sin espacios |
-| `COLOR: RUNTIME_MONO must be 0 or 1` | otro valor | escribe uno de los dos |
+| `COLOR: ... '\|' is not ARGUMENT=value (there can't be blanks around '=' nor inside a value, ...` | `GAMEAREA_ATTR` se ha escrito con espacios | `INK_WHITE\|PAPER_BLACK\|BRIGHT`, sin espacios |
+| `COLOR: ... RUNTIME_MONO must be 0 or 1, not '2'` | otro valor | escribe uno de los dos |
 | `COLOR: RUNTIME_MONO=1 is for MODE=FULL: a game with MODE=MONO already draws all with one attribute, game_state.default_mono_attr` | los dos juntos | quita `RUNTIME_MONO=1` y [cambia la variable](#cambiar-el-color-único-durante-la-partida), o usa `MODE=FULL` para tener también los colores de cada celda |
 | `default_mono_attr` no es un miembro de `game_state` (un error del compilador de C) | el juego es `MODE=FULL` sin `RUNTIME_MONO=1` | añádelo |
 | el color que se escribe en el menú no se conserva, en un juego `MODE=MONO` | el motor vuelve a poner `GAMEAREA_ATTR` cuando empieza la partida | escríbelo en `USER_GAME_INIT` |

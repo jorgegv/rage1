@@ -7,7 +7,7 @@ name or an argument; the chapter linked in each section explains it in full, wit
 
 How to read the tables:
 
-- An argument in **bold** is needed. The others can be left out.
+- An argument in **bold** is needed. The others can be left out. Any other argument is an error.
 - "=n" after an argument is its default value: what you get when you leave it out.
 - "(CPC only)": a ZX build accepts the line and ignores it, unless the table says something else.
 - A position "in cells" counts cells of 8x8 pixels from the top left corner of the screen; a position
@@ -59,7 +59,6 @@ See [The game configuration](04-GAME-CONFIG.md).
 | `CUSTOM_CHARSET` | **`FILE`** `RANGE`=32-127 | A font of your own, and the characters that it has |
 | `ENEMY_FRAME_ON_MOVE` | `0` or `1`, =0 | `1` draws the new frame of an enemy together with its next move, which is faster. See [Enemies](09-ENEMIES.md) |
 | `BIN_TARGET` | list, separated by commas | The files to make: `tap`, `nex` (zx48), `tap`, `p3dsk`, `vtdsk`, `nex` (zx128), `cdt`, `dsk` (CPC). By default `tap` on ZX, `cdt` on cpc464 and `dsk` on cpc6128. See [Building](18-BUILDING.md) |
-| `HERO` | any | Accepted and not used. The hero is defined in its own block, `BEGIN_HERO` |
 
 ### Colour
 
@@ -77,8 +76,8 @@ See [Your own code](12-GAME-FUNCTIONS.md); for `CRUMB_TYPE`, [Items and crumbs](
 
 | Directive | Arguments | What it does |
 |---|---|---|
-| `GAME_FUNCTION` | **`TYPE`** **`NAME`** `FILE` `CODESET`=home | A C function of yours that the engine calls. `FILE` is accepted and not used |
-| `CRUMB_TYPE` | **`NAME`** **`BTILE`** `REQUIRED_ITEMS` `ACTION_FUNCTION` `FILE` `CODESET`=home | A type of crumb: its graphic, the items needed to take it, and the function to call when it is taken |
+| `GAME_FUNCTION` | **`TYPE`** **`NAME`** `CODESET`=home | A C function of yours that the engine calls. |
+| `CRUMB_TYPE` | **`NAME`** **`BTILE`** `REQUIRED_ITEMS` `ACTION_FUNCTION` `CODESET`=home | A type of crumb: its graphic, the items needed to take it, and the function to call when it is taken |
 | `CUSTOM_STATE_DATA` | **`SIZE`** | Keeps `SIZE` bytes for you in `game_state.custom_data` |
 | `BINARY_DATA` | **`FILE`** **`SYMBOL`** `OFFSET`=0 `SIZE` `CODESET`=home `COMPRESS`=0 | Puts a file, or a part of it, in the program, as the C array `SYMBOL` |
 | `SINGLE_USE_BLOB` | **`NAME`** **`LOAD_ADDRESS`** `ORG_ADDRESS` `RUN_ADDRESS` `COMPRESS`=0 | A program that runs once, when the game has loaded |
@@ -161,7 +160,6 @@ See [Sprites](06-SPRITES.md).
 | `FRAMES` | **number** | How many frames it has |
 | `PIXELS` | `##` and `..` | One line of pixels |
 | `MASK` | `##` and `..` | One line of the mask: `##` lets the background be seen, `..` hides it |
-| `ATTR` | attribute | Accepted and not used: the colour of a sprite is the `COLOR` of the hero, the bullet or the enemy |
 | `PNG_DATA` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`FGCOLOR`** `HMIRROR`=0 `VMIRROR`=0 | Takes the pixels from a PNG image: those of the colour `FGCOLOR` |
 | `PNG_MASK` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`MASKCOLOR`** `HMIRROR`=0 `VMIRROR`=0 | Takes the mask from a PNG image: the pixels of the colour `MASKCOLOR` |
 | `CPC_PNG_DATA` | **`FILE`** **`XPOS`** **`YPOS`** **`WIDTH`** **`HEIGHT`** **`MASKCOLOR`** | (CPC only) Takes the CPC graphic and its mask from a PNG image, in several colours |

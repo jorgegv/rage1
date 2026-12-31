@@ -288,7 +288,7 @@ Puedes dar el rectángulo en píxeles o en celdas:
 | `NAME` | sí | el nombre para las reglas |
 | `ACTIVE`, `CAN_CHANGE_STATE` | no | para una hotzone que las reglas activan y desactivan: [como en un obstáculo](#cosas-que-aparecen-y-desaparecen-active-y-can_change_state) |
 
-- No escribas lo mismo de las dos formas. Si lo haces, ganan los píxeles.
+- No escribas lo mismo de las dos formas: es un error.
 - El héroe está encima de la hotzone cuando esta entra al menos 5 píxeles en su rectángulo, tanto en
   horizontal como en vertical: un roce en el borde no cuenta. Hazla de al menos 8 píxeles de ancho y
   de alto. Una más delgada solo funciona cuando él está bien metido en ella.
@@ -511,7 +511,7 @@ empiezan por `build/`, porque el build trabaja sobre una copia: cambia el ficher
 |---|---|---|
 | `Screen 'Garden' has no Hero` | no hay línea `HERO` | añade una: todas las pantallas la necesitan |
 | `SCREEN: Screen 'Hallway' has no Btiles` | la pantalla está vacía | pon al menos un BTile en ella |
-| `Screen 'Bedroom': OBSTACLE has no associated btile attribute` | falta `BTILE=` | añádelo |
+| `OBSTACLE: ... missing BTILE argument` | falta `BTILE=` | añádelo |
 | `Screen 'Bedroom': undefined btile 'Bad'` | ningún BTile tiene ese nombre | comprueba el nombre: `Bed` y `bed` son distintos |
 | `Screen 'Bedroom': undefined BACKGROUND btile 'Bad'` | lo mismo, en `BACKGROUND` | lo mismo |
 | `'Bed' has ACTIVE but not CAN_CHANGE_STATE: write both or none` | solo está uno de los dos | bórralo, o añade el otro si las reglas tienen que cambiar la cosa |
@@ -522,6 +522,7 @@ empiezan por `build/`, porque el build trabaja sobre una copia: cambia el ficher
 | `Screen 'Bedroom': there must be exactly 20 SCREEN_DATA lines` | al mapa de texto le sobran o le faltan líneas | una línea por cada fila de la zona de juego |
 | `Screen 'Bedroom': SCREEN_DATA lines must be exactly 60 characters long` | una línea es demasiado larga o demasiado corta | dos caracteres por cada columna. Usa un editor con una fuente de ancho fijo, y espacios, no tabuladores, en el mapa |
 | `Screen 'Bedroom': digraph 'XX' is undefined` | el mapa tiene dos caracteres sin `DEFINE` | añádelo; o una línea se ha movido un carácter |
+| `HOTZONE: ... exactly one of ROW or Y must be given` | el sitio o el tamaño está en celdas y en píxeles, o falta | deja uno |
 | `Screen 'Hallway': mismatching btiles at row=2, col=2`, `Screen 'Bedroom': overlapping btiles at row=0, col=1` | un BTile del mapa no tiene todas sus celdas, o una línea se ha movido un carácter. Las filas y las columnas cuentan desde 0 en el mapa | rellena el rectángulo del BTile con su dígrafo |
 | `SCREEN: Animated BTILES must define SEQUENCE, ANIMATION_DELAY and SEQUENCE_DELAY` | falta uno de los tres | escribe los tres |
 | El héroe va de una pantalla a la otra y vuelve sin parar | llega encima de la hotzone de vuelta | cambia `DEST_HERO_X` o `DEST_HERO_Y` |

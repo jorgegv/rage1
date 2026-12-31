@@ -528,14 +528,14 @@ se ha leído, y deja los demás: así da el overlay de una máquina los suyos.
 | `Game Config: SCREEN: undefined INITIAL screen 'Nowhere'` | ninguna pantalla tiene ese `NAME` | escríbelo como en su `BEGIN_SCREEN`, con las mismas mayúsculas |
 | el juego empieza en otra pantalla, sin ningún error | no hay línea `SCREEN`, o hay algo como `INITAL=`: un argumento que no existe no es un error | revisa cómo está escrito el argumento |
 | `BOTTOM=24 does not fit on the ZX screen, BOTTOM must be 0..23` | las filas y las columnas empiezan en 0 | la última fila es la 23, y la última columna la 31 |
-| `BOTTOM=(not given) does not fit ...` | falta un argumento en la zona, o está mal escrito | escribe los cuatro |
+| `GAME_AREA: ... missing BOTTOM argument` | falta un argumento en la zona, o está mal escrito | escribe los cuatro |
 | `Screen '...': there must be exactly 21 SCREEN_DATA lines` | la pantalla y `GAME_AREA` no tienen el mismo tamaño | cambia una de las dos. Ver [Pantallas](07-SCREENS.md) |
 | `using INVENTORY feature, but no INVENTORY_AREA defined` | una pantalla tiene un `ITEM` | añade la zona |
 | `using SCREEN_TITLES feature, but no TITLE_AREA defined` | una pantalla tiene un `TITLE` | añade la zona |
 | errores del compilador de C que nombran `DEFAULT_BG_ATTR` | falta la línea, o un color no existe (`FG_ORANGE`): las palabras no se comprueban antes | escríbela con las palabras de la tabla |
 | `CUSTOM_CHARSET: ... invalid RANGE '20-90', it must be MIN-MAX with 32 <= MIN <= MAX <= 255` | el rango empieza antes del 32, o está al revés | corrígelo |
 | `CUSTOM_CHARSET: error reading 1352 bytes from ...` | el rango va más allá del final del fichero | un rango más corto, o un fichero más largo |
-| `LOADING_SCREEN: ... exactly one of PNG or SCR options (but not both) must be specified` | están los dos, o ninguno | deja uno |
+| `LOADING_SCREEN: ... exactly one of PNG or SCR must be given` | están los dos, o ninguno | deja uno |
 | `PNG image must be exactly 256x192 pixels` | la pantalla de carga tiene otro tamaño | cambia el tamaño de la imagen |
 | `LOADING_SCREEN must be exactly 6912 bytes long` | el fichero `SCR` no es una pantalla de ZX entera | guárdalo otra vez, o usa un `PNG` |
 | `a CPC loading screen must be 320x200 pixels (mode 1)` | el tamaño no es el de su `CPC_MODE` | cambia la imagen, o indica `CPC_MODE=` |

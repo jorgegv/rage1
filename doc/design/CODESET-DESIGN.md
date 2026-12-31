@@ -254,9 +254,9 @@ DATAGEN Changes:
   for the same function.
 
 - New syntax: GAME_FUNCTION NAME=function_name TYPE=MENU,INTRO,GAME_END,GAME_OVER
-  CODESET=0 FILE=function_name.c
+  CODESET=0
 
-- The FILE component is accepted but not used.  The functions with no
+- There is no argument for the file.  The functions with no
   CODESET are compiled from the `.c` and `.asm` files in the `game_src`
   directory for your game, and the files of CODESET N are all the files in
   `game_src/codeset_N` (see [CODESET-TIPS.md](CODESET-TIPS.md))

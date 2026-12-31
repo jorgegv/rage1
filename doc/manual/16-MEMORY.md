@@ -485,16 +485,13 @@ BINARY_DATA	FILE=game_data/png/loading_screen.scr SYMBOL=picture COMPRESS=1 CODE
 |---|---|---|
 | `FILE` | yes | the file, with its path from the directory of the game: it starts with `game_data/` |
 | `SYMBOL` | yes | the name of the array in C |
-| `OFFSET` | no | the first byte to take, from 0. Only together with `SIZE` |
-| `SIZE` | no | how many bytes to take. Only together with `OFFSET` |
+| `OFFSET` | no | the first byte to take. Default 0, the start of the file |
+| `SIZE` | no | how many bytes to take, up to 65535. Default: all from `OFFSET` to the end |
 | `COMPRESS` | no | `1` stores the data packed with ZX0, and your code unpacks them. `0`, as they are. Default `0` |
 | `CODESET` | no | the codeset where the data go, or `home`, the default |
 
 Notes:
 
-- `OFFSET` and `SIZE` go together. With only one of them the whole file is taken, and nothing
-  warns you.
-- Write them in decimal: `OFFSET=6144`. A number with `0x` is taken as 0.
 - Data in a codeset can only be used by the functions of **that** codeset.
 - Data in `home` take memory from the program, and on the ZX 128 must be below `0xC000`.
 
@@ -893,11 +890,10 @@ write it so that it compiles to less.
 | `undefined symbol: _name`, only for the 128K machines | a function of a codeset uses something of the program | pass it in `custom_data`, or leave the function in the program |
 | `CODESET: codeset 2 is used but codeset 1 is not...` | the numbers of the codesets have a gap | use them in order, from 0 |
 | `symbol '...' linked into a bank: ... must not be used from a CODESET or banked code` | a codeset uses the sprite library | draw from the program |
-| `BINARY_DATA` takes the whole file, or the wrong bytes | only one of `OFFSET` and `SIZE`, or a number with `0x` | write both, in decimal |
 | `Error: could not read N bytes from ..., offset N` | `OFFSET` plus `SIZE` is past the end of the file | correct them |
 | `SCREEN_STORE must be BTILE or CELLMAP` | another word | correct it |
 | `SCREEN_STORE CELLMAP: a rule of the game events has ENABLE_BTILE or DISABLE_BTILE` | with `CELLMAP` they are only for the rules of the screens | put the rule in its screens, or use `BTILE` |
-| `SHARED_BTILE_CELLS: ... SIZE must be a number of bytes from 1 to 16384` | `SIZE=0`, or `SIZE=2K` | write the bytes; to turn it off, `ENABLED=0` |
+| `SHARED_BTILE_CELLS: ... SIZE must be a number from 1 to 16384, not '2K'` | `SIZE=0`, or `SIZE=2K` | write the bytes; to turn it off, `ENABLED=0` |
 | `LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games` | a SUB in the dataset buffer, on the ZX 48 | load it at `0xC000` or higher |
 | `LOAD_ADDRESS and ORG_ADDRESS can't be the same if COMPRESS=1` | it cannot be unpacked over itself | give another `ORG_ADDRESS` |
 | `SUB 'a' LOAD_ADDRESS overlaps with SUB 'b'` | two SUBs in the same place | move one |
