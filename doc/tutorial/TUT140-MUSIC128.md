@@ -33,8 +33,8 @@ directory of [chapter 13](TUT130-BUILD128.md).
 
 RAGE1 can take the `.aks` files directly and export them itself, but for
 that it needs to know where your Arkos Tracker 2 is installed: the
-`tools`, `arkos`, `dir` setting in RAGE1's `etc/rage1-config.yml` (in the
-game's `rage1` directory).  I find
+`tools`, `arkos`, `dir` setting in a `rage1-config.yml` file in the game
+directory.  I find
 it simpler to export the songs to `.asm` files myself and put those in the
 game, so that the game builds anywhere, with or without Arkos Tracker 2.
 

@@ -341,7 +341,16 @@ If your code is also for a version without music, put these lines between
 **With Arkos Tracker 2.** There are two ways:
 
 * Use the `.aks` files as you save them. RAGE1 converts them in each build, so it must know where
-  the program is: write its directory in `etc/rage1-config.yml`, in `tools:`, `arkos:`, `dir:`.
+  the program is. Write its directory, the one that has `tools/SongToAkg` in it, in the
+  [`rage1-config.yml`](18-BUILDING.md#the-games-own-engine-configuration-rage1-configyml) of your
+  game:
+
+  ```
+  tools:
+    arkos:
+      dir: '/home/me/Arkos Tracker 2'
+  ```
+
 * Convert them once and use the `.asm` files. Then the game can be built on a machine without Arkos
   Tracker. In the `tools` directory of the program:
 
