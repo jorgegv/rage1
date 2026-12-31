@@ -129,10 +129,10 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     fails( 'no --screen-cols', mapgen( $dir, @no_cols, 'tiles.png', 'map.png' ), qr/^Usage: mapgen\.pl/m );
     fails( 'one PNG only', mapgen( $dir, @STD, 'map.png' ), qr/^Usage: mapgen\.pl/m );
     my %range = (
-        '--screen-cols'        => [ [ 0, 33 ], qr/--screen-cols must be in 1-32 range/ ],
-        '--screen-rows'        => [ [ 25 ], qr/--screen-rows must be in 1-24 range/ ],
-        '--game-area-top'      => [ [ 24 ], qr/--game-area-top must be in 0-23 range/ ],
-        '--game-area-left'     => [ [ 32 ], qr/--game-area-left must be in 0-31 range/ ],
+        '--screen-cols'        => [ [ 0, 81 ], qr/--screen-cols must be in 1-80 range/ ],
+        '--screen-rows'        => [ [ 26 ], qr/--screen-rows must be in 1-25 range/ ],
+        '--game-area-top'      => [ [ 25 ], qr/--game-area-top must be in 0-24 range/ ],
+        '--game-area-left'     => [ [ 80 ], qr/--game-area-left must be in 0-79 range/ ],
         '--hero-sprite-width'  => [ [ 0 ], qr/--hero-sprite-width must be greater than 0/ ],
         '--hero-sprite-height' => [ [ 0 ], qr/--hero-sprite-height must be greater than 0/ ],
     );

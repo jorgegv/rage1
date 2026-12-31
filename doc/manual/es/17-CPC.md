@@ -289,7 +289,8 @@ cuadrado del ZX es aquí un rectángulo alto, y las 32 columnas de una pantalla 
 las 80 del CPC. `CPC_SCREEN_POSITION LEFT=24` las pone en el centro.
 
 Para que los gráficos se vean bien, dibújalos para este modo, con el doble de píxeles a lo ancho.
-RAGE1 no los estira. Un juego solo para el CPC puede usar las 80 columnas.
+RAGE1 no los estira. Un juego solo para el CPC puede usar las 80 columnas, también en un mapa dibujado
+para [MAPGEN](15-MAPGEN.md#el-tamaño-de-las-pantallas).
 
 - `CPC_COLOR_MAP` y `CPC_PNG_DATA` se ignoran.
 - `CPC_PALETTE` es un error: los dos colores son los de `DEFAULT_BG_ATTR`.
@@ -304,7 +305,8 @@ tiene. Si el juego es solo para este modo puedes no poner `PIXELS`, `MASK` ni `A
 La pantalla tiene solo 20 columnas, así que un mapa para el ZX no cabe. El juego necesita un mapa
 propio, con pantallas de 20 columnas como máximo, y todas sus zonas y posiciones dentro de ellas. Si
 compartes el juego con el ZX, pon en el overlay una configuración del juego entera y los ficheros de
-`map/`, con los mismos nombres que los comunes, para que los sustituyan.
+`map/`, con los mismos nombres que los comunes, para que los sustituyan. Si dibujas el mapa para MAPGEN,
+puede [escribirlos ahí](15-MAPGEN.md#el-tamaño-de-las-pantallas).
 
 El texto está en los colores de `DEFAULT_BG_ATTR`.
 
@@ -453,7 +455,8 @@ las pone en el centro:
 - Las celdas que quedan por encima y a la izquierda del juego se quedan vacías.
 - Las que quedan a la derecha y por debajo se pueden usar. Un juego para el CPC puede tener una zona
   de hasta `40 - LEFT` columnas de ancho (`80 - LEFT` en el modo 2, 20 en el modo 0) y hasta
-  `25 - TOP` filas de alto.
+  `25 - TOP` filas de alto. Las pantallas de un mapa dibujado para
+  [MAPGEN](15-MAPGEN.md#el-tamaño-de-las-pantallas) también pueden ser así de grandes.
 - El build comprueba que `GAME_AREA`, `LIVES_AREA`, `INVENTORY_AREA`, `DEBUG_AREA` y `TITLE_AREA`
   estén dentro de esos límites. Una zona que cabe en el ZX cabe aquí, pero no en el modo 0.
 - Un build para el ZX lo ignora.

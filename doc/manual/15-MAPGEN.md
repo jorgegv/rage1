@@ -115,6 +115,48 @@ cells, that is, 192x128 pixels, a map of 3x2 screens has 576x256 pixels.
 > for whole at any size. And because any cell of the tileset can be recognised by itself, a cell
 > without a line in the `.tiledef` is an obstacle too.
 
+### Drawing the map with Tiled
+
+[Tiled](https://www.mapeditor.org/) is a free map editor, and it makes this step much easier than an
+image editor: you choose graphics of your tilesets and paint with them, always on the grid. MAPGEN
+does not read Tiled's own files: you export the map as a PNG image. The names below are those of Tiled 1.12.
+
+1. **Make the map**: *File > New > New Map...*, with orientation `Orthogonal`, a `Fixed` size, and
+   tiles of 8 px x 8 px. The size of the map is in cells and counts all its screens: 3x2 screens of
+   24x16 cells are 72x32 tiles.
+2. **Add each tileset**: *File > New > New Tileset...*, of type `Based on Tileset Image`. The image
+   is the same PNG that you give to MAPGEN. The tiles are of 8 px x 8 px, `Margin` and `Spacing` are 0,
+   and `Use transparent color` is off.
+3. **Fill the first layer with black**: choose a black cell of a tileset, and click on the map with the
+   *Bucket Fill Tool* (`F`). This is necessary. The cells that you leave empty are transparent in
+   the image, not black, and MAPGEN stops with `matches no BTILE` for each one.
+4. **Draw** on another tile layer, on top of that one. In the *Tilesets* view, drag over all the cells of
+   a graphic, and place it with the *Stamp Brush* (`B`). `X` and `Y` mirror it, and `Z` rotates it:
+   MAPGEN recognises it.
+5. **Export the image**: *File > Export As Image...*, to `game_data/png/map.png`, with `Use current
+   zoom level` and `Draw tile grid` off. The image must have the exact size of the map: 72x32 tiles are
+   576x256 pixels.
+6. **Run MAPGEN** on that image, as in [step 4](#step-4-run-mapgen).
+
+To see where each screen ends, go to *Edit > Preferences*, `Interface`, and set the `Major grid` to the
+size of a screen, here 24 by 16 tiles. Those lines of the grid are stronger. They are not in the image.
+
+**The hotzones that you draw** (see [below](#doors-that-you-draw)) can be tiles too. Make a PNG of
+8x8 pixels, all in the colour of the hotzones (`00FF00`), and add it to Tiled as one more
+tileset. Paint the doors with it on a layer of their own, on top of the others. **Don't give that PNG to
+MAPGEN**, and don't put that cell in your tilesets, or it is taken for a BTile. The rectangles of
+Tiled's object layers don't work for this: they are not filled with a plain colour.
+
+**From the command line**, `tmxrasterizer`, a tool that comes with Tiled, makes the same image without
+opening the editor:
+
+```
+QT_QPA_PLATFORM=offscreen tmxrasterizer --no-smoothing map.tmx game_data/png/map.png
+```
+
+`map.tmx` is the map as Tiled saves it. `QT_QPA_PLATFORM=offscreen` is for a computer without a
+screen, such as a server. You can put the command [in the Makefile](#running-it-from-the-makefile).
+
 ### The .mapdef file
 
 It gives a name and other data to each screen. It has the same name as the map, with `.mapdef`
@@ -208,10 +250,10 @@ Give it the map and all the tilesets, in any order. The image without a `.tilede
 
 | Option | What it is |
 |---|---|
-| `--screen-cols <n>` | Width of each screen of the map, in cells, 1 to 32 |
-| `--screen-rows <n>` | Height of each screen of the map, in cells, 1 to 24 |
-| `--game-area-top <n>` | First row of the game area, 0 to 23: the same as `TOP` of `GAME_AREA` |
-| `--game-area-left <n>` | First column of the game area, 0 to 31: the same as `LEFT` of `GAME_AREA` |
+| `--screen-cols <n>` | Width of each screen of the map, in cells, 1 to 80: see [below](#the-size-of-the-screens) |
+| `--screen-rows <n>` | Height of each screen of the map, in cells, 1 to 25 |
+| `--game-area-top <n>` | First row of the game area, 0 to 24: the same as `TOP` of `GAME_AREA` |
+| `--game-area-left <n>` | First column of the game area, 0 to 79: the same as `LEFT` of `GAME_AREA` |
 | `--hero-sprite-width <n>` | Width of the hero's sprite, in pixels: its `COLS` x 8 |
 | `--hero-sprite-height <n>` | Height of the hero's sprite, in pixels: its `ROWS` x 8 |
 | `--game-data-dir <dir>` | Where to write the files, usually `game_data` |
@@ -219,6 +261,29 @@ Give it the map and all the tilesets, in any order. The image without a `.tilede
 The game area is the part of the screen where the game happens. You set it in the
 [game configuration](04-GAME-CONFIG.md). The screens of the map must fit in it. If you change the
 game area or the size of the hero, run MAPGEN again.
+
+### The size of the screens
+
+A screen of the map can be as large as the screen of the machine:
+
+| Machine | Columns x rows, at most |
+|---|---|
+| ZX | 32x24 |
+| CPC, modes `1`, `1_MONO` and `1_IMASK` | 40x25 |
+| CPC, mode `2` | 80x25 |
+| CPC, modes `0` and `0_IMASK` | 20x25 |
+
+- With `CPC_SCREEN_POSITION`, the CPC has fewer: take `LEFT` from the columns and `TOP` from the rows
+  (see [The Amstrad CPC](17-CPC.md#cpc_screen_position-where-the-game-is-on-the-screen)).
+- MAPGEN does not know the machine, so it accepts up to 80x25 always. The build checks that
+  `GAME_AREA` fits on the screen of the machine, but **nothing checks that the screens of the map fit
+  in `GAME_AREA`**. If they are larger, the game builds, and is wrong.
+- **A game for the ZX and the CPC** can have one map for both, with screens that fit on the smaller
+  one: up to 32x24, or up to 20 columns if the CPC game is in mode 0.
+- Or it can have a map for each machine. Run MAPGEN a second time with the map of the CPC, its sizes,
+  and `--game-data-dir cpc464/game_data`: the files go to the
+  [overlay](17-CPC.md#one-game-for-the-zx-and-the-cpc-overlays) of the CPC 464. Give the screens the
+  same names in the two `.mapdef` files, so that those of the CPC take the place of the others.
 
 ### Optional ones
 
@@ -361,6 +426,15 @@ begin with a tab. If you want each `make build` to run MAPGEN first, add this li
 build: map
 ```
 
+If you draw the map [with Tiled](#drawing-the-map-with-tiled), these lines make the image again when
+`map.tmx` or the tileset changes, before MAPGEN runs:
+
+```
+map: game_data/png/map.png
+game_data/png/map.png: map.tmx game_data/png/test-tiles.png
+	QT_QPA_PLATFORM=offscreen tmxrasterizer --no-smoothing map.tmx $@
+```
+
 ## To save memory
 
 Each BTile that is placed on a screen takes memory, and a map drawn by hand has many pieces of one
@@ -419,13 +493,13 @@ END_BTILE
 | What you see | Cause | What to do |
 |---|---|---|
 | The list of options (`Usage: ...`) | A required option is missing or misspelt, or there are fewer than two images | Check the options |
-| `--screen-cols must be in 1-32 range` (or another option) | A value out of its range | Correct it |
+| `--screen-cols must be in 1-80 range` (or another option) | A value out of its range | Correct it |
 | `** Error: all PNG files except the main map must have associated .tiledef files`, and a list | A tileset without `.tiledef`, or with another name | Give it one with the same name, in the same directory |
 | `** Error: there is no main map: all PNG files have an associated .tiledef file` | You gave no map | Add the map. It must not have a `.tiledef` |
 | `--hotzone-color must be one of the 15 ZX colors` (or `--auto-hotzone-bgcolor`) | The colour is not one of the ZX, or is not written as `RRGGBB` | Take it from the table in [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | The size of the map is wrong | Make it an exact number of cells |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (or rows) | `--screen-cols` or `--screen-rows` is wrong, or the map is | Correct the one that is wrong |
-| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour; or the background is transparent, not black | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour; or a part of it is [equal to a cell of a tileset](#doors-that-you-draw) | Go to that pixel of the map in your editor, and make it larger or delete it, or use another `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | A graphic has cells all of the colour of the hotzones. If you drew a hotzone there, it, or a part of it, was [taken for that BTile](#doors-that-you-draw) | Use another `--hotzone-color`. If it is a graphic and not a hotzone, there is nothing to do |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | You drew a hotzone on an empty screen, or across the border with one. The numbers are pixels of the map, and the row and the column of the screen | Draw something on that screen, or delete the hotzone |
@@ -449,6 +523,7 @@ When you build the game:
 | A screen that you renamed is still in the game | MAPGEN does not delete the old files | Delete them |
 | The changes that you made on a screen are gone | You wrote them in a generated file | Use a `PATCH_SCREEN` |
 | The hero appears in a wall when he changes screen | There is a wall just beyond the door, where he appears | Leave free the size of the hero next to each hotzone |
+| The right part or the bottom of each screen is missing, and its doors are not in their place. On the ZX the compiler warned with `overflow in implicit constant conversion` | The screens of the map are larger than `GAME_AREA` | Make them the same size: see [The size of the screens](#the-size-of-the-screens) |
 | All is some cells away from its place | `--game-area-top` or `--game-area-left` is not that of `GAME_AREA` | Correct it, and run MAPGEN again |
 | A tileset has changed and the map has not | An old file of `--use-tileset-cache` | Delete it |
 

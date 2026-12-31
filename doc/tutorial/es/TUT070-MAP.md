@@ -350,7 +350,10 @@ su mapa, `game_data/png/map.png`, mide 480 x 320 píxeles:
 Se dibuja copiando y pegando los BTiles desde sus ficheros PNG, en un
 editor de imágenes con una cuadrícula de 8 x 8 píxeles: cada BTile tiene
 que pegarse sobre la cuadrícula, y no se puede dibujar nada más, o mapgen
-no lo reconocerá.  El espacio vacío es negro.
+no lo reconocerá.  El espacio vacío es negro.  Con muchas pantallas, el
+editor de mapas gratuito [Tiled](https://www.mapeditor.org/) lo hace mucho
+más fácil: el manual explica [cómo dibujar el mapa con
+él](../../manual/es/15-MAPGEN.md#dibujar-el-mapa-con-tiled).
 
 Las puertas son simplemente huecos en las paredes: con la opción
 `--auto-hotzones`, mapgen busca huecos negros que crucen el borde entre dos

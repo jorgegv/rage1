@@ -88,7 +88,8 @@ tutorial](../tutorial/TUT010-REQUIREMENTS.md) goes through both ways of installi
 with a test at the end.
 
 You also need a text editor and, for the graphics, an image editor that can save PNG files, such as
-GIMP.
+GIMP. If you draw the map of the game as an image, [Tiled](https://www.mapeditor.org/), a free map
+editor, makes it much easier: see [Drawing the map with MAPGEN](15-MAPGEN.md#drawing-the-map-with-tiled).
 
 ## Your first build
 
