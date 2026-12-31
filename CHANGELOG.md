@@ -11,11 +11,11 @@ line of each one, and the games come out with the same bytes after it.
   BRIGHT_RED=15`), and there can be several lines.  A ZX build ignores it, without the
   warning that the block gave.
 - `ACTIVE` and `CAN_CHANGE_STATE` go together in an `OBSTACLE`, `DECORATION`, `HARMFUL` or
-  `HOTZONE`: both or none.  To a line with only `ACTIVE=1`, add `CAN_CHANGE_STATE=0`; to one
-  with only `ACTIVE=0`, add `CAN_CHANGE_STATE=1`.  `ACTIVE=0 CAN_CHANGE_STATE=0` is an error
-  too, as nothing could ever make it active.  `ENEMY` does not change: it can always change
-  state, and has only `ACTIVE`.  MAPGEN writes both in its hotzones: run it again if you
-  keep its output in your game.
+  `HOTZONE`: both or none.  From a line with only `ACTIVE=1`, take it out: always active
+  is the default.  To one with only `ACTIVE=0`, add `CAN_CHANGE_STATE=1`.
+  `ACTIVE=0 CAN_CHANGE_STATE=0` is an error too, as nothing could ever make it active.
+  `ENEMY` does not change: it can always change state, and has only `ACTIVE`.  MAPGEN
+  writes none in its hotzones: run it again if you keep its output in your game.
 
 ## 0.7.6 (2026-12-30)
 

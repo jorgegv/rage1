@@ -70,8 +70,8 @@ BEGIN_SCREEN
 	HERO		STARTUP_XPOS=56 STARTUP_YPOS=88
 
 	// door west, to Bedroom; door south, to LivingRoom
-	HOTZONE		NAME=DoorWest	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1 CAN_CHANGE_STATE=0
-	HOTZONE		NAME=DoorSouth	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1 CAN_CHANGE_STATE=0
+	HOTZONE		NAME=DoorWest	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32
+	HOTZONE		NAME=DoorSouth	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8
 
 	BACKGROUND	BTILE=Floor	ROW=1 COL=1 WIDTH=30 HEIGHT=20 PROBABILITY=20
 
@@ -122,12 +122,10 @@ anterior](TUT060-BTILES.md):
 
 Cada puerta del pasillo tiene una línea `HOTZONE`.  Una hotzone tiene un
 `NAME` en su pantalla (las reglas se refieren a ella con este nombre), una
-posición y un tamaño, y `ACTIVE=1 CAN_CHANGE_STATE=0`: está activa desde el
-principio de la partida, y ninguna regla puede cambiarlo (los dos van
-siempre juntos).  La posición y el tamaño se pueden dar en celdas (`ROW`, `COL`,
-`WIDTH`, `HEIGHT`) o, como aquí, en píxeles (`X`, `Y`, `PIX_WIDTH`,
-`PIX_HEIGHT`), sobre toda la pantalla del Spectrum, como la posición
-inicial del héroe.
+posición y un tamaño.  Sin nada más, está siempre activa.  La posición
+y el tamaño se pueden dar en celdas (`ROW`, `COL`, `WIDTH`, `HEIGHT`) o,
+como aquí, en píxeles (`X`, `Y`, `PIX_WIDTH`, `PIX_HEIGHT`), sobre toda la
+pantalla del Spectrum, como la posición inicial del héroe.
 
 El héroe no puede salir de la zona de juego, así que cada hotzone es una
 tira estrecha en el borde de la zona de juego, en el hueco de la pared.
@@ -143,7 +141,7 @@ El dormitorio también necesita una hotzone para su puerta.  Añádela a
 
 ```
 	// door east, to Hallway
-	HOTZONE		NAME=DoorEast	X=240 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1 CAN_CHANGE_STATE=0
+	HOTZONE		NAME=DoorEast	X=240 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32
 ```
 
 Está en la columna 30, la última de la zona de juego: `X=240`.
@@ -480,8 +478,8 @@ BEGIN_SCREEN
 	OBSTACLE	NAME=GeneratedBTile_1	BTILE=house_r0_cell_r000c000	ROW=1 COL=2 ACTIVE=1 CAN_CHANGE_STATE=0
 	...
 	OBSTACLE	NAME=GeneratedBTile_191	BTILE=house_r0_cell_r000c000	ROW=20 COL=30 ACTIVE=1 CAN_CHANGE_STATE=0
-	HOTZONE	NAME=GeneratedHotzone_0	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32 ACTIVE=1 CAN_CHANGE_STATE=0
-	HOTZONE	NAME=GeneratedHotzone_1	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8 ACTIVE=1 CAN_CHANGE_STATE=0
+	HOTZONE	NAME=GeneratedHotzone_0	X=8 Y=72 PIX_WIDTH=8 PIX_HEIGHT=32
+	HOTZONE	NAME=GeneratedHotzone_1	X=104 Y=160 PIX_WIDTH=64 PIX_HEIGHT=8
 END_SCREEN
 ```
 

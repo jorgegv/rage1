@@ -74,7 +74,7 @@ my @rows = (
     [ 'screen HARMFUL', sub { screen( $_[0], 'HARMFUL NAME=Spikes BTILE=Block ROW=8 COL=8' ) },
         [ 'HARMFUL_BTILES', 'HERO_CHECK_TILES_BELOW' ], [] ],
     [ 'screen OBSTACLE', sub { screen( $_[0], 'OBSTACLE NAME=Wall BTILE=Block ROW=8 COL=8' ) }, [], [] ],
-    [ 'screen HOTZONE', sub { screen( $_[0], 'HOTZONE NAME=Zone ROW=8 COL=8 WIDTH=1 HEIGHT=1 ACTIVE=1 CAN_CHANGE_STATE=0' ) }, [], [] ],
+    [ 'screen HOTZONE', sub { screen( $_[0], 'HOTZONE NAME=Zone ROW=8 COL=8 WIDTH=1 HEIGHT=1' ) }, [], [] ],
     [ 'animated btile',
         sub { add_lines( $_[0], 'btiles/Block.gdata', 'END_BTILE', 'SEQUENCE NAME=Still FRAMES=0' );
               screen( $_[0], 'DECORATION NAME=Anim BTILE=Block ROW=8 COL=8 ANIMATION_DELAY=2 SEQUENCE_DELAY=2 SEQUENCE=Still' ) },

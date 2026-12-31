@@ -51,9 +51,9 @@ BEGIN_SCREEN
 	NAME ScreenA
 (...)
 	// optional: decoration
-        DECORATION      NAME=Stairs     BTILE=Stairs ROW=16 COL=10 ACTIVE=1 CAN_CHANGE_STATE=0
+        DECORATION      NAME=Stairs     BTILE=Stairs ROW=16 COL=10
 	// hotzone for screen warping
-        HOTZONE         NAME=WarpToScreenB     X=88 Y=136 PIX_WIDTH=8 PIX_HEIGHT=16 ACTIVE=1 CAN_CHANGE_STATE=0
+        HOTZONE         NAME=WarpToScreenB     X=88 Y=136 PIX_WIDTH=8 PIX_HEIGHT=16
 (...)
 END_SCREEN
 ```
@@ -131,8 +131,8 @@ END_SCREEN
 BEGIN_SCREEN
 	NAME ScreenB
 (...)
-        HOTZONE         NAME=LapizHolder        X=152 y=112 PIX_WIDTH=24 PIX_HEIGHT=16 ACTIVE=1 CAN_CHANGE_STATE=0
-        DECORATION      NAME=LapizHolder        BTILE=LapizHolder       ROW=14 COL=20 ACTIVE=1 CAN_CHANGE_STATE=0
+        HOTZONE         NAME=LapizHolder        X=152 y=112 PIX_WIDTH=24 PIX_HEIGHT=16
+        DECORATION      NAME=LapizHolder        BTILE=LapizHolder       ROW=14 COL=20
         OBSTACLE        NAME=Lapiz              BTILE=Lapiz             ROW=14 COL=20 ACTIVE=0 CAN_CHANGE_STATE=1
 (...)
 END_SCREEN

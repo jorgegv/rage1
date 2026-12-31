@@ -311,7 +311,7 @@ BEGIN_SCREEN
 
 	// Decoration for a hotzone must defined separately
 	DECORATION	NAME=Stairs	ROW=16 COL=10
-	HOTZONE		NAME=Stairs	ROW=17 COL=11 WIDTH=1 HEIGHT=2 ACTIVE=1 CAN_CHANGE_STATE=0
+	HOTZONE		NAME=Stairs	ROW=17 COL=11 WIDTH=1 HEIGHT=2
 
 	ENEMY  		NAME=Ghost1	SPRITE=Ghost01 COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=233 YMAX=8 INITX=70 INITY=8 DX=2 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=25 BOUNCE=1 SEQUENCE_A=Left SEQUENCE_B=Right INITIAL_SEQUENCE=Right CHANGE_SEQUENCE_HORIZ=1
 
@@ -362,10 +362,10 @@ animated (see below for details). Arguments:
   during the game, this setting defines the initial state.
 
   `ACTIVE` and `CAN_CHANGE_STATE` go together: write both or none. An
-  obstacle with none of them is always active, as with `ACTIVE=1
-  CAN_CHANGE_STATE=0`. datagen stops with an error, with the file and the
-  line, if one is without the other, and also with `ACTIVE=0
-  CAN_CHANGE_STATE=0`, an obstacle that would never be active.
+  obstacle with none of them is always active. This is the default, so
+  write them only in one that can change state. datagen stops with an
+  error, with the file and the line, if one is without the other, and also
+  with `ACTIVE=0 CAN_CHANGE_STATE=0`, an obstacle that would never be active.
 
 * `DECORATION`: places a decoration on the screen. The hero can go over it.
   Arguments are the same as for OBSTACLEs. A DECORATION can be animated (see

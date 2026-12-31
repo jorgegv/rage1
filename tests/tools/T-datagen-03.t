@@ -104,7 +104,7 @@ sub flow_game {
     my $enemy = 'SPRITE=Hero COLOR=INK_RED MOVEMENT=LINEAR XMIN=8 YMIN=8 XMAX=100 YMAX=8 INITX=8 INITY=8 DX=1 DY=0 SPEED_DELAY=1 ANIMATION_DELAY=2 SEQUENCE_DELAY=1';
     add_lines( $tmp, 'map/Main.gdata', 'END_SCREEN',
         'OBSTACLE NAME=Gate BTILE=Block ROW=8 COL=8 CAN_CHANGE_STATE=1 ACTIVE=1',
-        'HOTZONE NAME=First ROW=2 COL=2 WIDTH=1 HEIGHT=1 ACTIVE=1 CAN_CHANGE_STATE=0',
+        'HOTZONE NAME=First ROW=2 COL=2 WIDTH=1 HEIGHT=1',
         'HOTZONE NAME=Target ROW=10 COL=10 WIDTH=1 HEIGHT=1 ACTIVE=1 CAN_CHANGE_STATE=1',
         "ENEMY NAME=First $enemy", "ENEMY NAME=Foe $enemy" );
     write_file( $tmp, 'map/Other.gdata', join( '', "BEGIN_SCREEN\n", map( { "\t$_\n" }

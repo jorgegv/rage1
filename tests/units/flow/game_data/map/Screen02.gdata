@@ -6,5 +6,5 @@ BEGIN_SCREEN
 
 	HERO		STARTUP_XPOS=24 STARTUP_YPOS=24
 	// datagen needs a btile on every screen: the base game's corner wall
-	OBSTACLE	NAME=Wall	BTILE=Wall1x1	ROW=1 COL=1 ACTIVE=1 CAN_CHANGE_STATE=0
+	OBSTACLE	NAME=Wall	BTILE=Wall1x1	ROW=1 COL=1
 END_SCREEN

@@ -829,8 +829,8 @@ the buffer.
 1. Move screens to another dataset. It costs almost nothing in this mode.
 2. Find what is left in the datasets: with `CELLMAP` they have only the BTILEs that are
    not plain scenery, the sprites and the rules. An `OBSTACLE` with `CAN_CHANGE_STATE=1`
-   that never changes goes to the grid if you write `CAN_CHANGE_STATE=0`, and so does a `DECORATION`
-   where nobody can walk if you make it an `OBSTACLE`.
+   that never changes goes to the grid if you take out that and its `ACTIVE`, and so does a
+   `DECORATION` where nobody can walk if you make it an `OBSTACLE`.
 3. Find the screen with most different cells, as the low memory for the cells is that of
    the worst one: 8 bytes for each cell on the ZX.
 4. Try `SCREEN_STORE BTILE`.
