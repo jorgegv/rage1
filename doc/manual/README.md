@@ -1,3 +1,5 @@
+_[Versión en español](es/README.md)_
+
 # RAGE1 Manual
 
 This is the user's guide of RAGE1, the Retro Adventure Game Engine, for the ZX Spectrum and
