@@ -76,6 +76,7 @@ make new-game target=<path-to-new-game-dir>
 - `engine/src/00*` - Code that must reside in low memory (the names make the linker put it first)
 - `engine/loader-zx48/`, `engine/loader-zx128/` - Loaders for the ZX (`loader48` and `loader128` are links to them)
 - `engine/loader-cpc-flat/`, `engine/loader-cpc-banked/` - Loaders for the CPC 464 and the CPC 6128; `engine/loader-cpc/` has what they share
+- `engine/loader-next/` - Loader of the `.nex` for the ZX Spectrum Next (`BIN_TARGET nex`)
 - `tools/` - Perl/shell build tools (datagen, mapgen, banktool, etc.)
 - `games/` - Test games used for CI and as examples (default, minimal, mapgen, blobs, crumbs, etc.)
 - `etc/rage1-config.yml` - Engine configuration (interrupt vectors, base addresses, banked function definitions)

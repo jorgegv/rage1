@@ -24,6 +24,7 @@ This profile **extends** the generic ZX Spectrum / z88dk expertise from `expert-
 - `engine/src/00*` — code/data that must reside in resident low memory (the names make the linker put it first)
 - `engine/loader-zx48/`, `engine/loader-zx128/` — BASIC + ASM loaders for the ZX (`loader48` and `loader128` are links to them)
 - `engine/loader-cpc-flat/`, `engine/loader-cpc-banked/` — loaders for the CPC 464 and the CPC 6128; `engine/loader-cpc/` has what they share
+- `engine/loader-next/` — loader of the `.nex` for the ZX Spectrum Next (`BIN_TARGET nex`)
 - `tools/` — Perl/shell build tools (`datagen.pl`, `mapgen.pl`, `btilegen.pl`, `banktool.pl`, `loadertool.pl`)
 - `games/` — test games used as CI fixtures and as examples (`default`, `minimal`, `mapgen`, `blobs`, `crumbs`, `damage_mode`, `monochrome`, `sub_bufs_48`, `sub_bufs_128`, `vortex2`, `minimal_jsp`, …)
 - `etc/rage1-config.yml` — engine-level config (IM2 vectors, base addresses, banked function table)

@@ -109,7 +109,9 @@ with an error (#537).
 
 datagen converts the PNG (`lib/RAGE/CpcLoadingScreen.pm`, which `tools/png2cpcscr.pl` uses
 too) into `build/generated/loading_screen.scr`, the 16K of the screen at `0xC000`, and
-`loadscreen_inks.inc`, with the mode and the inks of its pens.
+`loadscreen_inks.inc`, with the mode and the inks of its pens. Pen 0 is the colour that most
+pixels have, and that of the border; the others follow by use. In a tie, the lower firmware
+colour goes first.
 
 The game then starts with one more stage, `engine/loader-cpc/loadscreen.asm`, which is the
 file `GAME`. It sets the mode and the inks, loads the file `SCREEN` into the screen, where it
@@ -134,7 +136,9 @@ datagen defines a `SOUND_<EVENT>` for each event:
   engine plays with `bit_beepfx()`.
 - On the CPC 464 it is a pointer to one of the effects of `engine/src/audio_cpc_ay_sfx.c`.
 - On the CPC 6128 the effects and their code are in bank 4, with the music (#429), and it is
-  the number of the effect.
+  the number of the effect: its place, from 0, in the list `SHOT`, `HIT`, `BOOM`, `JUMP`,
+  `ITEM`, `BEEP`, `NOPE`, `ALARM`, which `lib/RAGE/Datagen/GameConfig.pm` and the table of the
+  engine (`audio_cpc_sfx_table`) must have in the same order.
 
 On the CPC the effect is played on channel C from the 50 Hz interrupt.
 `audio_sfx_beeper_play()` is the old name of `audio_sfx_play()`, and still works.
@@ -151,6 +155,12 @@ On the CPC the effect is played on channel C from the 50 Hz interrupt.
 - `tools/ay-music-check.sh <song.asm>` checks an Arkos 2 song: the table of periods of each
   machine, and the writes of the CPC player to the AY against those of the ZX one, frame by
   frame (with `z88dk-ticks`).
+
+- A packed song unpacked over the dataset destroys it. To go on with the same game,
+  `dataset_activate_force()` unpacks the dataset again, and `map_draw_screen()` puts back the
+  cells of the cell map and starts the animated BTiles again. The pointers to the sprites of the
+  enemies are in the dataset too and nothing puts them back, so this is only for a screen
+  without enemies.
 
 - The player and the songs are in bank 4 on the ZX 128 and the CPC 6128 (#413, #414), and in
   the program on the ZX 48 and the CPC 464. The CPC's AY is driven through the 8255 PPI
@@ -311,8 +321,9 @@ the actions and the events. This is how they work inside.
    were asked for.
 
 So the loop flags put work off until the end of the turn. The rules can check the game flags
-and the loop flags, but only the user flags, the flow variables and the flags of a screen can
-be changed by a rule.
+and the loop flags, but no action sets one that you choose, as there is for the user flags, the
+flow variables and the flags of a screen. Some actions set one to do their work: `END_OF_GAME`
+sets the game flag `F_GAME_END`, and `WARP_TO_SCREEN` the loop flag `F_LOOP_WARP_TO_SCREEN`.
 
 A `WARP_TO_SCREEN` only writes the destination and sets `F_LOOP_WARP_TO_SCREEN`, for
 `check_flow_rules()` to do it. From this come the special cases:

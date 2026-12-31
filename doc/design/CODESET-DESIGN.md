@@ -238,8 +238,9 @@ paged in while the music tick pages bank 4 in and out (#418).
 
 (To be refined)
 
-- Parts of the RAGE1 Engine code can be moved to CODESETs, and also game
-  functions specified as GAME_FUNCTIONS in GDATA files
+- The game functions specified as GAME_FUNCTION in GDATA files can be moved
+  to CODESETs. The engine's own code cannot (see [Engine code in the
+  banks](#engine-code-in-the-banks))
 
 - CODESET N is mapped to memory bank `codeset_valid_banks[N]` from
   `etc/rage1-config.yml` (on the ZX 128 only CODESET 0, in bank 6).  Bank 4

@@ -51,10 +51,11 @@ leaves out: the documents of each tool, and the tools for working on the engine.
 | `lowmemsym.pl` | the symbols that must be below 0xC000 are there; with `-b`, no bank has SP1 or JSP code |
 | `check-zx-map.pl` | the program of a ZX build ends below the data of the sprite library and the stack |
 | `check-cpc-flat-map.sh`, `check-cpc-banked-map.sh` | the same for the CPC 464 and the CPC 6128, with their memory maps |
-| `check-input-hal-clean.sh`, `check-input-include-guard.sh` | the engine reads the keys and joysticks only through `rage1/input.h`. Only `make all-test-builds` runs them |
+| `check-input-hal-clean.sh`, `check-input-include-guard.sh` | the engine reads the keys and joysticks only through `rage1/input.h`. A game's build does not run them: `make all-test-builds-zx` does, and `make check-input-hal` and `make check-input-includes` |
 
-`generate_banked_function_defs.pl` is not a check: it writes the header with the
-IDs and call macros of the banked functions, from `etc/rage1-config.yml`.
+`generate_banked_function_defs.pl` is not a check: from `etc/rage1-config.yml` it
+writes the header with the IDs and call macros of the banked functions, and
+`00banked_function_table.asm`, the index at the start of their bank.
 
 ## Other tools for working on the engine
 
