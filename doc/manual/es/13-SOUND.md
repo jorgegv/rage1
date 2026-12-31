@@ -322,7 +322,7 @@ Con `#include "rage1/audio.h"`:
 
 | Función | Qué hace |
 |---|---|
-| `audio_music_select_song( TRACKER_SONG_MENU_SONG )` | Elige una canción: `TRACKER_SONG_` y su nombre en mayúsculas. Si es la que ya está elegida, no cambia nada |
+| `audio_music_select_song( TRACKER_SONG_MENU_SONG )` | Elige una canción: `TRACKER_SONG_` y su nombre en mayúsculas. Si es la que ya está elegida, no cambia nada, salvo con una [canción comprimida](#canciones-comprimidas), que vuelve a empezar |
 | `audio_music_rewind()` | Vuelve al principio de la canción |
 | `audio_music_start()` | Arranca, o sigue |
 | `audio_music_stop()` | Se detiene |
