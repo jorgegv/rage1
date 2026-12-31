@@ -684,6 +684,8 @@ if ( -e $mapdef_file ) {
         # process and save screen metadata at the proper position
         foreach my $meta ( @rest ) {
             my ( $key, $value ) = split( /=/, $meta, 2 );	# split into key=value
+            defined( $value ) or
+                die "** Error: $mapdef_file:$linecount: '$meta': metadata syntax error, both key and value are needed\n";
             $key = lc( $key );				# canonicalize key
 
             $value =~ s/_/ /g
@@ -990,6 +992,25 @@ foreach my $screen_row ( 0 .. ( $map_screen_rows - 1 ) ) {
     }
 } # end of screen-walk
 
+# A cell of a drawn hotzone can be equal to a BTILE cell filled with the
+# hotzone color, and is matched above as that BTILE: warn once for each BTILE
+# with such cells
+my %btile_seen;
+foreach my $bt ( @matched_btiles, @matched_btiles_1x1 ) {
+    next if $btile_seen{ $bt->{'btile_index'} }++;
+    my $btile = $all_btiles[ $bt->{'btile_index'} ];
+    my ( $x, $y ) = ( $bt->{'global_cell_col'} * 8, $bt->{'global_cell_row'} * 8 );
+    my $filled_cells = 0;
+    foreach my $r ( 0 .. ( scalar( @{ $btile->{'cell_data'} } ) - 1 ) ) {
+        foreach my $c ( 0 .. ( scalar( @{ $btile->{'cell_data'}[0] } ) - 1 ) ) {
+            my ( $cell_x, $cell_y ) = ( $x + $c * 8, $y + $r * 8 );
+            my @pixels = map { @{ $main_map_png->[ $_ ] }[ $cell_x .. $cell_x + 7 ] } ( $cell_y .. $cell_y + 7 );
+            $filled_cells++ if not grep { $_ ne $hotzone_color } @pixels;
+        }
+    }
+    warn sprintf( "** WARNING: BTILE %s, first found at cell (%d,%d) (pixel x=%d,y=%d), has cells filled with the HOTZONE color: they are taken as that BTILE and not as a HOTZONE. Another --hotzone-color avoids it\n",
+        $btile->{'name'}, $bt->{'global_cell_row'}, $bt->{'global_cell_col'}, $x, $y ) if $filled_cells;
+}
 
 
 ###########################################################################
@@ -1324,7 +1345,8 @@ my $hotzone_max_width = $screen_cols * 8;	# screen width, in pixels
 # match_rectangle_in_map (auxiliary function): tries to match a solid
 # rectangle of a given color in a PNG map, starting from a specific origin.
 # Additional image limits are passed to ensure that the matched rectangle
-# fits inside a given zone of the image
+# fits inside a given zone of the image.  The pixels of the cells matched to
+# a BTILE do not count: its graphics can have the same color
 #
 # match_origin can be 0 (top-left), 1 (top-right), 2 (bottom-left), or 3
 # (bottom-right)
@@ -1333,7 +1355,8 @@ sub match_rectangle_in_map {
 
     # extra-fast return for the general case of non-matching pixel
     return undef
-        if ( $map->[ $pos_y ][ $pos_x ] ne $match_color );
+        if ( ( $map->[ $pos_y ][ $pos_x ] ne $match_color ) or
+            $matched_cells->[ int( $pos_y / 8 ) ][ int( $pos_x / 8 ) ] );
 
     # if the first pixel matches, then take the slow path and start matching
     
@@ -1366,7 +1389,8 @@ sub match_rectangle_in_map {
         my $matched_x = 0;
         while ( ( $new_pos_x >= $min_x ) and ( $new_pos_x <= $max_x ) and 
                 ( $matched_x < $hotzone_max_width ) and
-                ( $map->[ $new_pos_y ][ $new_pos_x ] eq $match_color ) ) {
+                ( $map->[ $new_pos_y ][ $new_pos_x ] eq $match_color ) and
+                not $matched_cells->[ int( $new_pos_y / 8 ) ][ int( $new_pos_x / 8 ) ] ) {
             $new_pos_x += $dx;
             $matched_x++;
         }
@@ -1599,14 +1623,15 @@ foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
         }
 
         # ...then save the matched hotzone
+        $match->{'drawn'} = 1;
         push @matched_hotzones, $match;
     }
 }
 
 # Check that each area of connected pixels of the hotzone color drawn out of
 # the BTILEs has given some hotzone.  If it has, the pixels left over are
-# ignored: a hotzone that touches a BTILE with pixels of that color can be
-# matched partly over the BTILE, and leave some of its own pixels out
+# ignored: two hotzones that touch can be matched as one, and leave some of
+# their pixels out
 my @areas_with_no_hotzone;
 my $area_pixels;
 foreach my $first ( @pixels_out_of_hotzones ) {
@@ -1621,6 +1646,7 @@ foreach my $first ( @pixels_out_of_hotzones ) {
             my ( $next_x, $next_y ) = @$next;
             next if ( ( $next_x < 0 ) or ( $next_x >= $map_width ) or ( $next_y < 0 ) or ( $next_y >= $map_height ) );
             next if ( $main_map_png->[ $next_y ][ $next_x ] ne $hotzone_color );
+            next if $matched_cells->[ int( $next_y / 8 ) ][ int( $next_x / 8 ) ];
             push @pending, $next if not $area_pixels->[ $next_x ][ $next_y ]++;
         }
     }
@@ -1674,6 +1700,17 @@ foreach my $hotzone ( @matched_hotzones ) {
         [ $hotzone->{'x_min'}, $hotzone->{'y_max'} ],
         [ $hotzone->{'x_max'}, $hotzone->{'y_max'} ],
         );
+
+    # the hotzones on empty screens (with no btiles) are left out below: say
+    # it for those that the user has drawn
+    if ( $hotzone->{'drawn'} and ( scalar( keys %covered_screens ) <= 2 ) ) {
+        my @empty_screens = grep { not $btile_count_by_screen->[ $_->{'row'} ][ $_->{'col'} ] }
+            map { $covered_screens{ $_ } } sort keys %covered_screens;
+        warn sprintf( "** WARNING: Hotzone (%d,%d)-(%d,%d) left out: no BTILEs in screen %s\n",
+            ( map { $hotzone->{ $_ } } qw( x_min y_min x_max y_max ) ),
+            join( ' nor ', map { sprintf( "(%d,%d)", $_->{'row'}, $_->{'col'} ) } @empty_screens ) )
+            if scalar( @empty_screens );
+    }
 
     if ( scalar( keys %covered_screens ) == 1 ) {
         # if only one screen is covered, just save the hotzone to the final list
@@ -1855,8 +1892,8 @@ if ( $generate_check_map ) {
     $img->fill( 0, 0, $black );
 
     # draw screen borders
-    foreach my $i ( 0 .. ( $screen_rows - 1 ) ) {
-        foreach my $j ( 0 .. ( $screen_cols - 1 ) ) {
+    foreach my $i ( 0 .. ( $map_screen_rows - 1 ) ) {
+        foreach my $j ( 0 .. ( $map_screen_cols - 1 ) ) {
             $img->rectangle(
                 $j * $screen_width, $i * $screen_height,				# xmin, ymin
                 ( $j + 1 ) * $screen_width - 1, ( $i + 1 ) * $screen_height - 1,	# xmax, ymax

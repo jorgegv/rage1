@@ -199,7 +199,10 @@ Output:
   `--auto-hotzones`: they are rectangles of the color given with
   `--hotzone-color` (default: green, 00FF00), of 4x4 pixels or more.
   An area of that color drawn out of the BTILEs that gives no HOTZONE
-  because it is smaller is an error.
+  because it is smaller is an error.  The pixels of that color in the
+  graphics of the BTILEs are not part of any HOTZONE.  A cell of a drawn
+  HOTZONE that is equal to a BTILE cell is taken as that BTILE: there is a
+  warning for each BTILE on the map with cells filled with that color.
 
 - The colors of `--hotzone-color` and `--auto-hotzone-bgcolor` must be among
   the 15 ZX colors, in capitals or in lower case.
@@ -207,7 +210,9 @@ Output:
 Remarks:
 
 - Only non-empty screens are generated.  Even if the map is MxN screens in
-  size, empty screens will not be generated (so no memory is wasted)
+  size, empty screens will not be generated (so no memory is wasted).  A
+  HOTZONE drawn on one, or on the border with one, is left out with a
+  warning.
 
 ## Example MAPGEN Usage
 
@@ -275,7 +280,7 @@ The following section illustrates the workflow previously indicated.
 
   Each line gives the row and column of a screen in the map (from 0) and
   then its settings, separated by blanks; keys are case-insensitive.  Blank
-  lines and `#` comments are ignored:
+  lines and `#` comments are ignored, and a setting without `=` is an error:
 
   - `name`: the screen name.  A screen with no name is called
     `AutoScreen_<row>_<col>` (e.g. `AutoScreen_001_000`).  Two screens with
