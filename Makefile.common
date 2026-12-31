@@ -466,8 +466,8 @@ GDATA_FILES =	$(sort $(wildcard $(GAME_DATA_DIR)/game_config/*.gdata)) \
 		$(sort $(wildcard $(GAME_DATA_DIR)/flow/*.gdata))
 # A2-4: extend GDATA_PATCHES to cover the new generalised PATCH directives
 # (README §5.11). datagen.pl itself stays directory-unaware — the Makefile is
-# the contract: regular files first, patches last. Load order across patch
-# subdirs is unspecified, but each PATCH_* directive references its target
+# the contract: regular files first, patches last. The patch subdirs go in the
+# order below, but each PATCH_* directive references its target
 # entity by name (so ordering between e.g. game_config and btiles is safe).
 GDATA_PATCHES =	$(sort $(wildcard $(GAME_DATA_DIR)/patches/map/*.gdata)) \
 		$(sort $(wildcard $(GAME_DATA_DIR)/patches/flow/*.gdata)) \

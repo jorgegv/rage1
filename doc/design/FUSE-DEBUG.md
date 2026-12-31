@@ -19,9 +19,6 @@ lines can also be inserted and will be ignored.
 You can also use symbolic addresses (public symbols extracted from main.map file)
 if you quote them between curly braces; they will be translated to the
 corresponding addresses before passing them to the debugger (`tools/r1sym.pl`).
-If a symbol is not in `main.map`, `make debug` stops with an error that names it
-and its line, and FUSE does not start: for example,
-`_memory_call_banked_function` is only in the 128K games. Like this:
 
 Example `debug_script.cfg`:
 
@@ -33,6 +30,10 @@ br $8184
 br {_main}
 br {_init_program}
 ```
+
+If a public symbol is not in `main.map`, `make debug` stops with an error that
+names it and its line, and FUSE does not start: for example,
+`_memory_call_banked_function` is only in the 128K games.
 
 The expressions in brackets may be just simple symbols, or may have the
 syntax `{symbol+offset}` or `{symbol-offset}`. `offset` can be specified as

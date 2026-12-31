@@ -68,7 +68,7 @@ while ( my $line = <STDIN> ) {
             die "** Invalid syntax: '$expr'\n";
         }
         defined( $address->{ $sym } ) or
-            die "** Error: line $. of the script: there is no symbol '$sym' in $map_file\n";
+            die "** Error: line $. of the script: there is no public symbol '$sym' in $map_file\n";
         my $addr = $address->{ $sym } + $offset;
         my $hex_addr = sprintf( "%04x", $addr );
         $line =~ s/\{\Q$expr\E\}/\$\Q$hex_addr\E/g;

@@ -53,7 +53,7 @@ foreach my $c ( [ '{_nope}', '_nope' ], [ '{_nope+12}', '_nope' ], [ '{_nope-1}'
     my ( $expr, $sym ) = @$c;
     my $r = r1sym( "# a comment\nbr {_main}\nbr $expr\n" );
     isnt( $r->{'status'}, 0, "T-r1sym-01-unknown: $expr: fails" );
-    is( $r->{'err'}, "** Error: line 3 of the script: there is no symbol '$sym' in main.map\n", "T-r1sym-01-unknown: $expr: the message" );
+    is( $r->{'err'}, "** Error: line 3 of the script: there is no public symbol '$sym' in main.map\n", "T-r1sym-01-unknown: $expr: the message" );
 }
 
 {

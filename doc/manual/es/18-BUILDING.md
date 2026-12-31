@@ -388,7 +388,7 @@ br $8184
   números de la izquierda son los bytes desde el principio del fichero: réstales el del principio de tu
   función.
 - Si el nombre no está en `main.map`, FUSE no arranca, y un mensaje dice qué nombre es y en qué línea
-  del script está: `there is no symbol '_name' in main.map`.
+  del script está: `there is no public symbol '_name' in main.map`.
 
 Un juego sin `debug_script.cfg` usa el de RAGE1, `rage1/debug_script.cfg`, que se para al principio del
 programa. Un juego nuevo no lo tiene. `make debug` en el directorio de RAGE1 usa siempre ese.

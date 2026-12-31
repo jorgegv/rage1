@@ -124,7 +124,7 @@ sub refused {
     my ( $name, $dir, $args ) = @_;
     my ( $st, $out ) = make_in( $dir, "-s $args" );
     isnt( $st, 0, "$name: fails" );
-    like( $out, qr/^\*\* Error: line 2 of the script: there is no symbol '_nope' in main\.map$/m, "$name: the message" );
+    like( $out, qr/^\*\* Error: line 2 of the script: there is no public symbol '_nope' in main\.map$/m, "$name: the message" );
     unlike( $out, qr/RUN fuse/, "$name: FUSE does not start" );
 }
 

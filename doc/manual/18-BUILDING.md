@@ -384,7 +384,7 @@ br $8184
 - To stop in the middle of a function, open the `.c.lis` file beside its source. The numbers at the
   left are the bytes from the start of the file: subtract that of the start of your function.
 - If the name is not in `main.map`, FUSE does not start, and a message says which name and in which
-  line of the script: `there is no symbol '_name' in main.map`.
+  line of the script: `there is no public symbol '_name' in main.map`.
 
 A game without a `debug_script.cfg` uses the one of RAGE1, `rage1/debug_script.cfg`, that stops at
 the start of the program. A new game has none. `make debug` in the RAGE1 directory always uses that
