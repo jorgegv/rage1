@@ -18,6 +18,9 @@
 #   -outdir    RAGE1_OUT_DIR=out: the file is copied from <game>/out
 #   -debug     make build-debug copies it too
 #   -targets   BIN_TARGETs: their files only
+#   -log       build.log has all that the build prints, the errors too, and a
+#              build that fails is an error in the game, with make build and
+#              make build-debug (#541)
 
 use strict;
 use warnings;
@@ -62,6 +65,7 @@ OUT := ~(or ~(RAGE1_OUT_DIR),.)
 GEN := ~(OUT)/build/generated
 P := ~(or ~(PLATFORM),~(shell awk '~~1 == "PLATFORM" { print ~~2 }' ~(target_game)/game_data/game_config/Game.gdata))
 build:
+	echo 'a message'; echo 'an error' >&2; [ -z '~(FAILS)' ]
 	mkdir -p '~(GEN)'
 	[ '~(OUT)' = . ] || cp -P Makefile Makefile.common '~(OUT)'
 	echo '#define BUILD_FEATURE_~(if ~(filter zx%,~(P)),ZX_TARGET_~(P:zx%=%),PLATFORM_CPC~(P:cpc%=%))' > '~(GEN)/features.h'
@@ -91,7 +95,7 @@ sub game {
 sub make_in {
     my ( $g, $args ) = @_;
     local %ENV = %ENV;
-    delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL RAGE1_OUT_DIR PLATFORM NOCDT TARGETS ) };
+    delete @ENV{ qw( MAKEFLAGS MFLAGS MAKELEVEL RAGE1_OUT_DIR PLATFORM NOCDT TARGETS FAILS ) };
     $ENV{'LANG'} = 'C';
     my $out = `cd '$g' && make RAGE1DIR='$rage1' $args 2>&1`;
     return ( $?, $out );
@@ -154,6 +158,20 @@ foreach my $c ( [ 'zx48', 'nex', 'game-zx48.nex' ], [ 'zx128', 'vtdsk tap p3dsk 
     ( $st, $out ) = make_in( $g, "build TARGETS='$targets'" );
     is( $st, 0, "T-make-07-targets: $platform, $targets: make build exits 0" ) or diag( $out );
     has_files( "T-make-07-targets: $platform, $targets", $g, '', @want );
+}
+
+foreach my $goal ( qw( build build-debug ) ) {
+    foreach my $fails ( '', 1 ) {
+        my $name = "T-make-07-log: $goal" . ( $fails && ', which fails' );
+        fresh();
+        $g = game( 'zx48' );
+        ( $st, $out ) = make_in( $g, "$goal FAILS=$fails" );
+        is( !!$st, !!$fails, "$name: the exit status" ) or diag( $out );
+        my $log = read_file( "$g/build.log" ) // '';
+        like( $log, qr/^a message\nan error\n/m, "$name: build.log has the messages and the errors" );
+        like( $log, qr/^make.*Error/m, "$name: and that of make" ) if $fails;
+        is( -e "$g/game-zx48.tap" ? 1 : 0, $fails ? 0 : 1, "$name: the file is copied only from a good build" );
+    }
 }
 
 done_testing();

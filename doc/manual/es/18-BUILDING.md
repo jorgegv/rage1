@@ -52,18 +52,20 @@ recuerda. Si no, es una simple copia.
 
 | Comando | Qué hace |
 |---|---|
-| `make` o `make info` | dice los directorios del juego y de RAGE1, y la versión de RAGE1 |
+| `make` o `make help` | muestra estos comandos |
+| `make info` | dice los directorios del juego y de RAGE1, y la versión de RAGE1 |
 | `make build` | compila el juego para la máquina de su `PLATFORM` |
 | `make build PLATFORM=cpc464` | lo compila para otra máquina, si el juego tiene un overlay para ella ([El Amstrad CPC](17-CPC.md)) |
 | `make build-debug` | lo compila con las comprobaciones para depurar: ver [`RAGE1_DEBUG`](#comprobaciones-en-un-build-de-depuración-rage1_debug) |
 | `make run` | arranca el último build en un emulador: JNext para el ZX, Caprice32 para el CPC |
 | `make run-fuse` | lo mismo en FUSE (solo ZX) |
 | `make run-jnext` | lo mismo en JNext (solo ZX) |
+| `make debug` | arranca el último build en FUSE, con su depurador (solo ZX): ver [Depurar](#pararse-en-una-función-make-debug) |
 | `make mem` | la memoria que ocupa el último build ([Memoria](16-MEMORY.md)) |
 
-`make build` deja ahí el juego, con el nombre de la máquina (`game-zx128.tap`...), y lo que escribe el
-build en `build.log`. Los mensajes de error no están en ese fichero: solo salen en el terminal. El
-trabajo en sí se hace dentro de `rage1/`: tus ficheros no cambian.
+`make build` deja ahí el juego, con el nombre de la máquina (`game-zx128.tap`...), y todo lo que
+escribe el build, también los errores, en `build.log`. El trabajo en sí se hace dentro de `rage1/`: tus
+ficheros no cambian.
 
 Puedes añadir tus propios comandos en un fichero `Makefile.custom`, al lado del `Makefile`. Se lee si
 está ahí:
@@ -87,8 +89,7 @@ Los directorios del juego y de RAGE1 no pueden tener espacios en sus nombres.
 
 ## Comandos en el directorio de RAGE1
 
-`make help` los muestra todos. (`make` a secas no: empieza a compilar, y se para con un error.) Estos
-son los que vas a usar:
+`make`, o `make help`, los muestra todos. Estos son los que vas a usar:
 
 | Comando | Qué hace |
 |---|---|
@@ -365,9 +366,9 @@ Un build de depuración necesita una `DEBUG_AREA` en la configuración del juego
 
 ### Pararse en una función: make debug
 
-(Solo ZX.) `make debug`, en el directorio de RAGE1, arranca el último build en FUSE con *puntos de
-ruptura* (*breakpoints*): lugares donde el juego se para y se abre el depurador. Están en el fichero
-`debug_script.cfg` del directorio de RAGE1:
+(Solo ZX.) `make debug` arranca el último build en FUSE con *puntos de ruptura* (*breakpoints*):
+lugares donde el juego se para y se abre el depurador. Escríbelos en un fichero `debug_script.cfg`, en
+el directorio de tu juego:
 
 ```
 # stop at the start of the program
@@ -386,16 +387,11 @@ br $8184
 - Para pararte en medio de una función, abre el fichero `.c.lis` que está al lado de su fuente. Los
   números de la izquierda son los bytes desde el principio del fichero: réstales el del principio de tu
   función.
-- Si el nombre no está en el juego, sale un mensaje (`Use of uninitialized value`) y la dirección está
-  mal.
+- Si el nombre no está en `main.map`, FUSE no arranca, y un mensaje dice qué nombre es y en qué línea
+  del script está: `there is no public symbol '_name' in main.map`.
 
-`make debug` no está en el `Makefile` de un juego. Usa `make -C rage1 debug`, que lee
-`rage1/debug_script.cfg`. O escribe el tuyo en `Makefile.custom`, para tener el script con tu juego:
-
-```
-debug:
-	fuse --machine 48 game-zx48.tap --debugger-command "$$(rage1/tools/r1sym.pl -m rage1/main.map < debug_script.cfg)"
-```
+Un juego sin `debug_script.cfg` usa el de RAGE1, `rage1/debug_script.cfg`, que se para al principio del
+programa. Un juego nuevo no lo tiene. `make debug` en el directorio de RAGE1 usa siempre ese.
 
 JNext también tiene un depurador, que puede leer `main.map`: ver `jnext --help`.
 
@@ -434,7 +430,8 @@ interrupts:
 - Basta un fichero para todas las máquinas, porque los valores están separados para cada una: `zx128`,
   `cpc-flat` (el CPC 464) y `cpc-banked` (el CPC 6128). Un overlay no puede tener uno.
 - Lo que puedes cambiar: los cuatro valores de arriba, los bancos para datasets y codesets (`banking`)
-  y las direcciones de la memoria del CPC (`memory_map`). Los comentarios del fichero del motor
+  y las direcciones de la memoria del CPC (`memory_map`), y el directorio donde tienes Arkos Tracker
+  (`tools`, ver [Sonido](13-SOUND.md#hacer-las-canciones)). Los comentarios del fichero del motor
   explican cada uno. `banked_functions` es del propio motor, y no se puede cambiar.
 - El build se para si un nombre no existe en el fichero del motor, si un valor está vacío, no es un
   número o es de otro tipo, o si los cuatro valores de arriba no concuerdan entre sí. Los demás valores
@@ -540,11 +537,10 @@ Los demás ficheros del directorio son para quienes trabajan en el motor.
 ## Errores frecuentes
 
 Cuando falla un build, busca el **primer** error: los demás vienen a menudo de él. Está en el terminal,
-no en `build.log`. Si nombra un fichero `.gdata` y una línea, mira ahí primero.
+y en `build.log`. Si nombra un fichero `.gdata` y una línea, mira ahí primero.
 
 | Mensaje o síntoma | Por qué | Qué hacer |
 |---|---|---|
-| `A config file must be specified...` después de `make` | `make` a secas, en el directorio de RAGE1 | `make help`, o `make build-minimal` |
 | `does not declare a PLATFORM` | no hay ningún `PLATFORM` en `game_data/game_config/` | escríbelo en la configuración del juego |
 | `unknown platform '...' (accepted: zx48, zx128, cpc464, cpc6128)` | un nombre que no es uno de ellos, como `cpc` o `48` | usa uno de los cuatro |
 | `does not declare an overlay for platform '...'` | pides una máquina para la que el juego no tiene nada | crea `<platform>/game_data/` en el juego, aunque esté vacío |
@@ -559,7 +555,7 @@ no en `build.log`. Si nombra un fichero `.gdata` y una línea, mira ahí primero
 | `undefined symbol: __malloc_heap` | tu código llama a `malloc()`, y con JSP no lo hay | usa un array fijo |
 | `undefined symbol: _...` | llamas a una función que no existe, o a una parte del motor que el juego no tiene | mira el nombre, sin su primer `_`. Ver también `features.h` |
 | `undefined symbol: _debug_panic` en un build de depuración | no hay `DEBUG_AREA` | añádela |
-| `__DEBUG_AREA_should_be_defined_when_usng_debug_out__` | hay un `debug_out()`, y ninguna `DEBUG_AREA` | añade la zona, o quita la llamada |
+| `__DEBUG_AREA_should_be_defined_when_using_debug_out__` | hay un `debug_out()`, y ninguna `DEBUG_AREA` | añade la zona, o quita la llamada |
 | `LOADING_SCREEN must be exactly 6912 bytes long` | el fichero de `SCR=` no es una pantalla de ZX | vuelve a hacerlo, o usa `PNG=` |
 | `there is no build to run: run 'make build' first` | has ejecutado `make run` antes del primer build, o después de `make clean` | `make build` |
 | `FUSE cannot load what the last build makes` | el juego solo genera un `nex` | añade `tap` a `BIN_TARGET`, o `make run` |

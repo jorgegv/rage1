@@ -1,30 +1,39 @@
 # Debugging with Fuse
 
-You can include debugger commands for Fuse debug window in a file called
-debug_script.cfg stored at the same directory as the project Makefile.  When
-using the `make debug` target, FUSE will start with the debug window active
-and the commands in the debug script added.
+`make debug` starts the last build in FUSE, with the debug window active and
+the debugger commands of a script. It is for ZX builds only: FUSE is not a CPC
+emulator.
+
+The script is a file called `debug_script.cfg`:
+
+- In a game (`make debug` in its directory), the one in the game's directory,
+  beside its `Makefile`. A game without one uses RAGE1's. `make new-game` does
+  not create it.
+- In RAGE1 (`make debug` in its directory), the one of RAGE1. It must be good for
+  any ZX game, so it has only a breakpoint at the start of the program, and
+  others commented out.
 
 Comments can be introduced starting with a # and up to end of line. Blank
 lines can also be inserted and will be ignored.
 
 You can also use symbolic addresses (public symbols extracted from main.map file)
 if you quote them between curly braces; they will be translated to the
-corresponding addresses before passing them to the debugger. Like this:
+corresponding addresses before passing them to the debugger (`tools/r1sym.pl`).
 
 Example `debug_script.cfg`:
 
 ```
-# program start
+# an address
 br $8184
-
-# bank switching routine
-br 32769
 
 # symbolic program start
 br {_main}
 br {_init_program}
 ```
+
+If a public symbol is not in `main.map`, `make debug` stops with an error that
+names it and its line, and FUSE does not start: for example,
+`_memory_call_banked_function` is only in the 128K games.
 
 The expressions in brackets may be just simple symbols, or may have the
 syntax `{symbol+offset}` or `{symbol-offset}`. `offset` can be specified as

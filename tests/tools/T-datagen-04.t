@@ -458,7 +458,7 @@ for my $platform ( qw( cpc464 cpc6128 ) ) {
         is( $res->{status}, 0, "accepted: SUB and LOADING_SCREEN ($platform)" ) or diag( $res->{err} );
     } else {
         isnt( $res->{status}, 0, "rejected: SUB and LOADING_SCREEN ($platform)" );
-        like( $res->{err}, qr/^Game Config: PLATFORM cpc464: a game with SUBs \(SINGLE_USE_BLOB\) cannot have a LOADING_SCREEN yet \(#381\): remove one of them, or build it for the cpc6128$/m,
+        like( $res->{err}, qr/^Game Config: PLATFORM cpc464: a game with SUBs \(SINGLE_USE_BLOB\) cannot have a LOADING_SCREEN yet: remove one of them, or build it for the cpc6128$/m,
             "rejected: SUB and LOADING_SCREEN ($platform): message" );
     }
 }
