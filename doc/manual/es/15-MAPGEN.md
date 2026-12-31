@@ -117,6 +117,50 @@ celdas, es decir, 192x128 píxeles, un mapa de 3x2 pantallas tiene 576x256 píxe
 > tamaño. Y como cualquier celda del tileset se puede reconocer por sí sola, una celda sin línea en el
 > `.tiledef` también es un obstáculo.
 
+### Dibujar el mapa con Tiled
+
+[Tiled](https://www.mapeditor.org/) es un editor de mapas gratuito, y hace este paso mucho más fácil que un
+editor de imágenes: eliges gráficos de tus tilesets y pintas con ellos, siempre sobre la cuadrícula. MAPGEN
+no lee los ficheros propios de Tiled: el mapa se exporta como una imagen PNG. Los nombres de abajo son los
+de Tiled 1.12, en inglés.
+
+1. **Crea el mapa**: *File > New > New Map...*, con orientación `Orthogonal`, tamaño `Fixed` y tiles de
+   8 px x 8 px. El tamaño del mapa va en celdas y cuenta todas sus pantallas: 3x2 pantallas de 24x16
+   celdas son 72x32 tiles.
+2. **Añade cada tileset**: *File > New > New Tileset...*, de tipo `Based on Tileset Image`. La imagen es el
+   mismo PNG que le das a MAPGEN. Los tiles son de 8 px x 8 px, `Margin` y `Spacing` valen 0, y `Use
+   transparent color` está desactivado.
+3. **Rellena de negro la primera capa**: elige una celda negra de un tileset, y haz clic en el mapa con el
+   *Bucket Fill Tool* (`F`). Es necesario. Las celdas que dejas vacías son transparentes en la imagen, no
+   negras, y MAPGEN se para con un `matches no BTILE` por cada una.
+4. **Dibuja** en otra capa de tiles, encima de esa. En la vista *Tilesets*, arrastra el ratón por todas las
+   celdas de un gráfico, y colócalo con el *Stamp Brush* (`B`). `X` e `Y` lo reflejan, y `Z` lo gira:
+   MAPGEN lo reconoce.
+5. **Exporta la imagen**: *File > Export As Image...*, a `game_data/png/map.png`, con `Use current zoom
+   level` y `Draw tile grid` desactivados. La imagen tiene que tener el tamaño exacto del mapa: 72x32 tiles
+   son 576x256 píxeles.
+6. **Ejecuta MAPGEN** con esa imagen, como en el [paso 4](#paso-4-ejecutar-mapgen).
+
+Para ver dónde acaba cada pantalla, ve a *Edit > Preferences*, `Interface`, y pon en `Major grid` el tamaño
+de una pantalla, aquí 24 por 16 tiles. Esas líneas de la cuadrícula se ven más marcadas. No salen en la
+imagen.
+
+**Las hotzones que dibujas tú** (ver [más abajo](#puertas-que-dibujas-tú)) también pueden ser tiles. Haz un
+PNG de 8x8 píxeles, todo del color de las hotzones (`00FF00`), y añádelo a Tiled como un tileset más. Pinta
+con él las puertas en una capa propia, encima de las demás. **No le des ese PNG a MAPGEN**, ni pongas esa
+celda en tus tilesets, o se tomará por un BTile. Los rectángulos de las capas de objetos de Tiled no
+sirven para esto: no están rellenos de un color liso.
+
+**Desde la línea de comandos**, `tmxrasterizer`, una herramienta que viene con Tiled, hace la misma imagen
+sin abrir el editor:
+
+```
+QT_QPA_PLATFORM=offscreen tmxrasterizer --no-smoothing map.tmx game_data/png/map.png
+```
+
+`map.tmx` es el mapa tal como lo guarda Tiled. `QT_QPA_PLATFORM=offscreen` es para un ordenador sin
+pantalla, como un servidor. Puedes poner el comando [en el Makefile](#ejecutarlo-desde-el-makefile).
+
 ### El fichero .mapdef
 
 Da un nombre y otros datos a cada pantalla. Tiene el mismo nombre que el mapa, con `.mapdef` en lugar de
@@ -387,6 +431,15 @@ esta línea:
 build: map
 ```
 
+Si dibujas el mapa [con Tiled](#dibujar-el-mapa-con-tiled), estas líneas vuelven a hacer la imagen cuando
+cambia `map.tmx` o el tileset, antes de que se ejecute MAPGEN:
+
+```
+map: game_data/png/map.png
+game_data/png/map.png: map.tmx game_data/png/test-tiles.png
+	QT_QPA_PLATFORM=offscreen tmxrasterizer --no-smoothing map.tmx $@
+```
+
 ## Para ahorrar memoria
 
 Cada BTile que se coloca en una pantalla ocupa memoria, y un mapa dibujado a mano tiene muchas piezas de
@@ -451,7 +504,7 @@ END_BTILE
 | `--hotzone-color must be one of the 15 ZX colors` (o `--auto-hotzone-bgcolor`) | El color no es uno de los del ZX, o no está escrito como `RRGGBB` | Tómalo de la tabla de [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | El tamaño del mapa está mal | Haz que sea un número exacto de celdas |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (o filas) | Está mal `--screen-cols` o `--screen-rows`, o lo está el mapa | Corrige el que esté mal |
-| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color; o el fondo es transparente, no negro | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color; o una parte de ella es [igual a una celda de un tileset](#puertas-que-dibujas-tú) | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala, o usa otro `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | Un gráfico tiene celdas todas del color de las hotzones. Si dibujaste ahí una hotzone, toda ella o una parte se ha [tomado por ese BTile](#puertas-que-dibujas-tú) | Usa otro `--hotzone-color`. Si es un gráfico y no una hotzone, no hay que hacer nada |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | Has dibujado una hotzone en una pantalla vacía, o cruzando el borde con una. Los números son píxeles del mapa, y la fila y la columna de la pantalla | Dibuja algo en esa pantalla, o borra la hotzone |

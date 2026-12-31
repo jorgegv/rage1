@@ -341,7 +341,10 @@ Our house is 2 x 2 screens, so its map, `game_data/png/map.png`, is 480 x
 It is drawn by copying and pasting the BTiles from their PNG files, in an
 image editor with an 8 x 8 pixel grid: each BTile must be pasted on the
 grid, and nothing else may be drawn, or mapgen will not recognise it.  The
-empty space is black.
+empty space is black.  With many screens, the free map editor
+[Tiled](https://www.mapeditor.org/) makes this much easier: the manual
+explains [how to draw the map with
+it](../manual/15-MAPGEN.md#drawing-the-map-with-tiled).
 
 The doors are just holes in the walls: with the option `--auto-hotzones`,
 mapgen looks for black holes across the border between two screens, and
