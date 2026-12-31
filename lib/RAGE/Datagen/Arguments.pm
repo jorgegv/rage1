@@ -37,7 +37,7 @@ our @EXPORT_OK = qw( parse_arguments );
 #   name, function, dataset, frames, zxrgb, rgb	see %KINDS
 #   <A>|<B>	one of those words, in capitals; the caller gets it so
 #   attr	a ZX attribute: INK_<colour>, PAPER_<colour>, BRIGHT, FLASH and
-#		numbers, joined by '|'
+#		numbers, joined by '|' or in a C expression
 #   colours	the same, with FG_ and BG_ names too; the caller gets the ZX ones
 #   <n>..<m>	a number in that range, decimal or hexadecimal (0xNN, $NN); the
 #		caller gets it in decimal
@@ -50,7 +50,7 @@ my %KINDS   = (		# [ what the value matches, what it must be ]
     name	=> [ qr/^\w+$/a, "a name of letters, digits and '_'" ],
     function	=> [ qr/^[A-Za-z_]\w*$/a, "a name of letters, digits and '_', and can't start with a digit" ],
     dataset	=> [ qr/^(home|\d+)$/, "a number or 'home'" ],
-    frames	=> [ qr/^\d+(,\d+)*$/, 'numbers of frames separated by commas' ],
+    frames	=> [ qr/^\d+(,\d+)*,?$/, 'numbers of frames separated by commas' ],
     zxrgb	=> [ qr/^((00|C0){3}|(00|FF){3})$/i, 'a colour of the ZX, RRGGBB in hexadecimal: each of RR, GG and BB is 00 or C0, or each one is 00 or FF' ],
     rgb		=> [ qr/^[0-9A-F]{6}$/i, 'a colour RRGGBB in hexadecimal' ],
 );
@@ -80,13 +80,13 @@ our %ARGUMENTS = (
     'SCREEN DECORATION'		=> $SCENERY,
     'SCREEN HARMFUL'		=> $SCENERY,
     'SCREEN OBSTACLE'		=> $SCENERY,
-    'SCREEN ENEMY'		=> "NAME!=word SPRITE!=word COLOR!=$INK MOVEMENT!=LINEAR " .
+    'SCREEN ENEMY'		=> "NAME!=word SPRITE!=word COLOR!=attr MOVEMENT!=LINEAR " .
                                    'XMIN!=0..639 YMIN!=0..255 XMAX!=0..639 YMAX!=0..255 INITX!=0..639 INITY!=0..255 ' .
                                    'DX!=-128..127 DY!=-128..127 SPEED_DELAY!=0..255 ANIMATION_DELAY!=0..255 ' .
                                    'ACTIVE=0..1 BOUNCE=0..1 INITIAL_SEQUENCE=word SEQUENCE_A=word SEQUENCE_B=word ' .
                                    'CHANGE_SEQUENCE_HORIZ=0..1 CHANGE_SEQUENCE_VERT=0..1 SEQUENCE_DELAY=0..255',
     'SCREEN HERO'		=> 'STARTUP_XPOS!=0..639 STARTUP_YPOS!=0..255',
-    'SCREEN ITEM'		=> 'NAME!=name BTILE!=word ROW!=0..255 COL!=0..255',
+    'SCREEN ITEM'		=> 'NAME!=word BTILE!=word ROW!=0..255 COL!=0..255',
     'SCREEN CRUMB'		=> 'NAME!=word TYPE!=word ROW!=0..255 COL!=0..255',
     'SCREEN HOTZONE'		=> 'NAME!=word ROW/Y!=0..255 COL/X!=0..639 WIDTH/PIX_WIDTH!=1..640 HEIGHT/PIX_HEIGHT!=1..255 ' .
                                    'ACTIVE=0..1 CAN_CHANGE_STATE=0..1',
@@ -185,8 +185,10 @@ sub check_value {
     if ( $kind eq 'attr' or $kind eq 'colours' ) {
         my $attr = ( $kind eq 'attr' ? $value : resolve_color_tokens( $value ) );
         $attr =~ s/\$([0-9a-f]+)/0x$1/gi;
+        my $text = $attr =~ s/\s//gr;
         return ( $attr, undef )
-            if not grep { !/^(?:(?:INK|PAPER)_(?:$COLOUR)|BRIGHT|FLASH|0x[0-9A-Fa-f]+|\d+)$/ } split( /[|+]/, $attr =~ s/[\s()]//gr, -1 );
+            if $text =~ /^[\w()~][\w()|+*&^<>~-]*$/a and $text !~ /[|+]$/ and
+                not grep { !/^(?:(?:INK|PAPER)_(?:$COLOUR)|BRIGHT|FLASH|(?:0[xX][0-9A-Fa-f]+|\d+)[uU]?)$/ } $text =~ /\w+/g;
         return ( undef, 'a number, or names joined by \'|\': INK_<colour>, PAPER_<colour>, BRIGHT and FLASH' .
             ( $kind eq 'attr' ? '' : ', or FG_<colour>, BG_<colour>, FG_BRIGHT_<colour> and BG_BRIGHT_<colour>' ) .
             '. The colours are ' . join( ', ', @COLOURS ) );

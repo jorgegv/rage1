@@ -144,6 +144,8 @@ sub check_names {
         push @valid, 'INVENTORY_ALL_ITEMS_MASK' if @valid;
         my $bullet = ( $ctx->{hero} // {} )->{'bullet'} // {};
         $also{'WEAPON_ITEM'} = 1 if defined( $bullet->{'weapon_item'} );
+        # the number of an item is not its flag, but (1<<..._NUM) is
+        @also{ map { $_ . '_NUM' } keys( %also ), @valid } = () if index( $value, '<<' ) >= 0;
     } elsif ( $kind eq 'sound' ) {
         @valid = map { 'SOUND_' . uc( $_ ) } sort keys %{ $game->{'sounds'} // {} };
         # the sound effects of z88dk

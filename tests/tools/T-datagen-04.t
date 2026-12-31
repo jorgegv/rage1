@@ -90,7 +90,6 @@ sub sprite_png { my ( $t, @l ) = @_; png( $t ); edit_file( $t, $SPR, qr/(^\tPIXE
 sub btile_png  { my ( $t, @l ) = @_; png( $t ); edit_file( $t, $BT, qr/(^\tPIXELS\t.*\n)+\tATTR\t.*\n/m, join( '', map { "\t$_\n" } @l ) ) }
 my $wall = 'OBSTACLE NAME=Wall BTILE=Block ROW=%d COL=%d ACTIVE=1 CAN_CHANGE_STATE=1';
 sub enemy_with { my ( $what, $value ) = @_; "ENEMY NAME=E1 SPRITE=Hero " . $enemy =~ s/\b$what=\S+/$what=$value/r }
-my $inks = 'INK_BLACK, INK_BLUE, INK_RED, INK_MAGENTA, INK_GREEN, INK_CYAN, INK_YELLOW, INK_WHITE';
 
 # [ case, edit, message regex, [ file, line ] or undef, TODO reason or undef ]
 my @cases = (
@@ -509,7 +508,7 @@ my @cases = (
     [ 'colour-attr', sub { edit_file( $_[0], $BT, qr/INK_YELLOW/, 'INK_YELOW' ) },
         qr/^ATTR: .*, line 13: the value must be a number, or names joined by '\|': .* The colours are BLACK, .*; it is 'INK_YELOW \| PAPER_BLACK'$/m, [ $BT, 13 ] ],
     [ 'colour-attr-fg', sub { edit_file( $_[0], $BT, qr/INK_YELLOW/, 'FG_YELLOW' ) }, qr/^ATTR: .*, line 13: the value must be a number, or names/m, [ $BT, 13 ] ],
-    [ 'colour-enemy', sub { screen( $_[0], enemy_with( 'COLOR', 'RED' ) ) }, qr/^ENEMY: .*, line 6: COLOR must be one of $inks, not 'RED'$/m, [ $SCR, 6 ] ],
+    [ 'colour-enemy', sub { screen( $_[0], enemy_with( 'COLOR', 'RED' ) ) }, qr/^ENEMY: .*, line 6: COLOR must be a number, or names joined by '\|': INK_<colour>, .*; it is 'RED'$/m, [ $SCR, 6 ] ],
     [ 'colour-default-bg', sub { edit_file( $_[0], $GC, qr/PAPER_BLACK/, 'PAPR_BLACK' ) },
         qr/^DEFAULT_BG_ATTR: .*, line 5: the value must be a number, or names joined by '\|': .*BG_BRIGHT_<colour>\. The colours are/m, [ $GC, 5 ] ],
     [ 'colour-default-bg-no-bar', sub { edit_file( $_[0], $GC, qr/ \| PAPER_BLACK/, ' PAPER_BLACK' ) }, qr/^DEFAULT_BG_ATTR: .*, line 5: the value must be/m, [ $GC, 5 ] ],
@@ -528,10 +527,10 @@ my @cases = (
     [ 'count-sprite-pixels', sub { edit_file( $_[0], $SPR, qr/^\tPIXELS\t.*\n/m, '' ) },
         qr/^SPRITE: .*, line 1: Sprite 'Hero' should have 8 PIXELS elements$/m, [ $SPR, 1 ] ],
 
-    # a patch can't change the name
+    # a patch can't change the name of a BTile or a screen
     ( map { my ( $what, $name ) = @$_; [ 'patch-name-' . lc( $what ), sub { patch( $_[0], "$what NAME=$name", $what, 'NAME Other' ) },
             qr/^PATCH_$what: .*, line 2: a patch can't change the NAME of \L$what\E '$name' to 'Other'$/m, [ 'patches/map/P.gdata', 2 ] ] }
-        [ 'BTILE', 'Block' ], [ 'SPRITE', 'Hero' ], [ 'HERO', 'Hero' ], [ 'SCREEN', 'Main' ] ),
+        [ 'BTILE', 'Block' ], [ 'SCREEN', 'Main' ] ),
 );
 
 # what is missing in the whole game has no line
@@ -653,9 +652,14 @@ my @accepted = (
         screen( $_[0], 'ITEM NAME=Key BTILE=Block ROW=2 COL=2' );
         hero( $_[0], "$bullet SPRITE=Hero WEAPON_ITEM=Key INITIALLY_ENABLED=0" );
         events( $_[0], 'CHECK GAME_EVENT_HAPPENED E_HERO_DIED | 0x40', 'CHECK GAME_FLAG_IS_SET (F_GAME_OVER|F_GAME_END)', 'CHECK LOOP_FLAG_IS_SET 0x02', 'CHECK ITEM_IS_OWNED WEAPON_ITEM',
-            'CHECK ITEM_IS_NOT_OWNED INVENTORY_ITEM_KEY|0x0002U', 'DO PLAY_SOUND SOUND_HERO_HIT', 'DO PLAY_SOUND BEEPFX_SHOT_1', 'DO PLAY_SOUND 3', 'DO ADD_TO_INVENTORY INVENTORY_ALL_ITEMS_MASK' ) } ],
+            'CHECK ITEM_IS_NOT_OWNED INVENTORY_ITEM_KEY|0x0002U', 'CHECK ITEM_IS_OWNED (1<<INVENTORY_ITEM_KEY_NUM)', 'DO PLAY_SOUND SOUND_HERO_HIT', 'DO PLAY_SOUND BEEPFX_SHOT_1', 'DO PLAY_SOUND 3', 'DO ADD_TO_INVENTORY INVENTORY_ALL_ITEMS_MASK' ) } ],
     [ 'the colours of ATTR and DEFAULT_BG_ATTR', sub { edit_file( $_[0], $BT, qr/ATTR\t.*/, "ATTR\t( INK_RED|PAPER_BLUE | BRIGHT|FLASH )" );
         add_lines( $_[0], $BT, 'END_BTILE' ); edit_file( $_[0], $GC, qr/INK_WHITE \| PAPER_BLACK/, 'FG_BRIGHT_WHITE | BG_BLACK' ); gc( $_[0], 'COLOR MODE=mono GAMEAREA_ATTR=0x47' ) } ],
+    [ 'an ATTR and a DEFAULT_BG_ATTR that are expressions', sub { edit_file( $_[0], $BT, qr/ATTR\t.*/, "ATTR\tINK_RED + 8*(1<<1)" ); edit_file( $_[0], $GC, qr/PAPER_BLACK/, '(1<<3)' ) } ],
+    [ 'the COLOR of an ENEMY with BRIGHT, and a number', sub { screen( $_[0], enemy_with( 'COLOR', 'INK_RED|BRIGHT' ), enemy_with( 'COLOR', '0x42' ) ) } ],
+    [ 'an ITEM with a hyphen in its name', sub { inventory( $_[0] ); screen( $_[0], 'ITEM NAME=my-key BTILE=Block ROW=2 COL=2' ) } ],
+    [ 'FRAMES with a comma at the end', sub { add_lines( $_[0], $SPR, 'END_SPRITE', 'SEQUENCE NAME=S FRAMES=0,0,' ) } ],
+    [ 'another name in PATCH_SPRITE and PATCH_HERO', sub { patch( $_[0], 'SPRITE NAME=Hero', 'SPRITE', 'NAME Other' ); write_file( $_[0], 'patches/heroes/P.gdata', "PATCH_HERO NAME=Hero\n\tNAME Other\nEND_HERO\n" ) } ],
     [ 'MOVEMENT and TYPE in small letters', sub { screen( $_[0], enemy_with( 'MOVEMENT', 'linear' ), 'DEFINE NAME=W DIGRAPH=WW BTILE=Block TYPE=obstacle' ) } ],
     [ 'TRACKER FX_CHANNEL=2 FX_VOLUME=16', sub { zx128( $_[0] ); write_file( $_[0], 'music/fx.asm', "; sound effects stub\n" );
         gc( $_[0], 'TRACKER TYPE=arkos2 FX_CHANNEL=2 FX_VOLUME=16', song( $_[0] ), 'TRACKER_FXTABLE FILE=game_data/music/fx.asm' ) } ],

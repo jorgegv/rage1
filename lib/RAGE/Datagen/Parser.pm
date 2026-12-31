@@ -444,7 +444,6 @@ sub read_input_data {
             } elsif ( $state eq 'SPRITE' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
-                    check_patch_name( $block_begin, $cur_sprite, $1, $where );
                     check_name_is_new( $ctx, 'SPRITE', $ctx->{sprite_name_to_index}, $1, $file, $current_line )
                         if not $sprite_patching;
                     $cur_sprite->{'name'} = $1;
@@ -745,7 +744,6 @@ sub read_input_data {
             } elsif ( $state eq 'HERO' ) {
 
                 if ( $line =~ /^NAME\s+(\w+)$/ ) {
-                    check_patch_name( $block_begin, $ctx->{hero}, $1, $where );
                     $ctx->{hero}->{'name'} = $1;
                     next;
                 }

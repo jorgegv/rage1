@@ -261,7 +261,7 @@ horizontal como en vertical. Lo que pasa entonces está en [El héroe](08-HERO.m
 | `Screen 'Garden': undefined sprite 'Wasp' for enemy 'Bee1'` | ningún sprite tiene ese nombre | compruébalo: las mayúsculas y las minúsculas son distintas |
 | `ENEMY: ... ENEMY Bee1: sequence specified with SEQUENCE_A is not defined: sprite 'Bee' has no sequence 'Fly'` | el sprite no tiene esa secuencia | defínela en el sprite, o corrige el nombre |
 | `ENEMY: ... unknown argument SPEEDDELAY` | el nombre está mal escrito | compáralo con [la tabla](#en-pocas-palabras) |
-| `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be one of INK_BLACK, ..., not 'WHITE'` | solo existe ese tipo de movimiento; el color es uno de los ocho nombres `INK_` | corrígelo |
+| `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be a number, or names ...; it is 'WHITE'` | solo existe ese tipo de movimiento; el nombre del color empieza por `INK_` | corrígelo |
 | `ENEMY: ... XMIN=200 is greater than XMAX=184` | los límites del rectángulo están al revés | cámbialos de sitio |
 | `ENEMY: ... its box is out of the screen: ...`, o `XMAX=300 is too big, XMAX must be 0..255` | el rectángulo no está en la pantalla; o, en el ZX, un número es mayor que 255 | corrígelo: ver [El rectángulo](#el-rectángulo) |
 | `Warning: ENEMY: ... nothing of it is in the GAME_AREA, ...` | el rectángulo no está en la zona de juego, así que el enemigo no se verá nunca. No para el build | si no lo querías así, corrige el rectángulo |

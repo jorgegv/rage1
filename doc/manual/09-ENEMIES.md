@@ -255,7 +255,7 @@ What happens then is in [The hero](08-HERO.md).
 | `Screen 'Garden': undefined sprite 'Wasp' for enemy 'Bee1'` | no sprite has that name | check it: upper and lower case are different |
 | `ENEMY: ... ENEMY Bee1: sequence specified with SEQUENCE_A is not defined: sprite 'Bee' has no sequence 'Fly'` | the sprite doesn't have that sequence | define it in the sprite, or correct the name |
 | `ENEMY: ... unknown argument SPEEDDELAY` | the name is misspelt | compare it with [the table](#in-short) |
-| `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be one of INK_BLACK, ..., not 'WHITE'` | there is only that kind of movement; the colour is one of the eight `INK_` names | correct it |
+| `ENEMY: ... MOVEMENT must be LINEAR, not 'SINE'`, `COLOR must be a number, or names ...; it is 'WHITE'` | there is only that kind of movement; the name of the colour begins with `INK_` | correct it |
 | `ENEMY: ... XMIN=200 is greater than XMAX=184` | the limits of the box are the other way round | exchange them |
 | `ENEMY: ... its box is out of the screen: ...`, or `XMAX=300 is too big, XMAX must be 0..255` | the box isn't on the screen; or, on the ZX, a number is larger than 255 | correct it: see [The box](#the-box) |
 | `Warning: ENEMY: ... nothing of it is in the GAME_AREA, ...` | the box isn't in the game area, so the enemy will never be seen. It doesn't stop the build | if you didn't want it so, correct the box |
