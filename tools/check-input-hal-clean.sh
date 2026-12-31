@@ -6,7 +6,7 @@
 # (doc/obsolete/multiplatform-plan/input.md §5 Phase IN3).
 #
 # Purpose: enforce that the engine source under engine/src/,
-# engine/banked_code/, engine/lowmem/, and engine/include/ talks to
+# engine/banked_code/, and engine/include/ talks to
 # input strictly through the HAL surface (rage1/input.h) and never
 # pulls z88dk's <input.h> or names z88dk-specific input symbols
 # directly. The two HAL implementation files — rage1/input_zx.h and
@@ -39,11 +39,10 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 SCAN_ROOTS=(
     "$REPO_ROOT/engine/src"
     "$REPO_ROOT/engine/banked_code"
-    "$REPO_ROOT/engine/lowmem"
     "$REPO_ROOT/engine/include"
 )
 
-# Existence check (engine/lowmem/ may be absent in some checkouts).
+# Existence check (a directory may be absent in some checkouts).
 for d in "${SCAN_ROOTS[@]}"; do
     if [ ! -d "$d" ]; then
         # Quietly drop missing directories from the scan list.

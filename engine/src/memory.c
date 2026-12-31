@@ -23,8 +23,8 @@
 //
 /////////////////////////////////////
 
-// more memory related code and critical data in directory
-// engine/src/lowmem/
+// more memory related code and critical data in 00lowmem*.c,
+// 00bswitch.c and 00asmdata.asm
 
 // The heap is for SP1's sprites.  JSP takes its own from its pool and nothing
 // else in RAGE1 allocates, so a JSP game has no heap: on the ZX the datasets
@@ -78,4 +78,4 @@ void init_memory(void) {
 
 // trampoline function to call banked functions
 // void memory_call_banked_function( uint8_t function_id )
-// moved to engine/lowmem so that it is linked in low memory
+// moved to 00lowmem.c so that it is linked in low memory

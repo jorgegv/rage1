@@ -17,7 +17,7 @@ TOTAL_BSS=0
 echo "---------------------------------------------------------------------"
 printf "%-40s  %5s  %5s  %5s\n" "OBJECT FILE" "CODE" "DATA" "BSS"
 echo "---------------------------------------------------------------------"
-FILES=$( ls engine/src/*.o engine/lowmem/*.o engine/banked_code/common/*.o build/generated/*.o build/game_src/*.o build/generated/lowmem/*.o 2>/dev/null )
+FILES=$( ls engine/src/*.o engine/banked_code/common/*.o build/generated/*.o build/game_src/*.o 2>/dev/null )
 for ofile in $FILES; do
 	CODE_SIZE=$( z88dk-z80nm "$ofile" | grep -P "Section code_.* \d+ bytes" | awk '{print $3}' | perl -ne 'BEGIN{$s=0;} $s+=$_; END{print $s;}' )
 	DATA_SIZE=$( z88dk-z80nm "$ofile" | grep -P "Section data_.* \d+ bytes" | awk '{print $3}' | perl -ne 'BEGIN{$s=0;} $s+=$_; END{print $s;}' )

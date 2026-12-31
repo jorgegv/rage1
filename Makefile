@@ -111,7 +111,6 @@ clean:
 		$(ENGINE_DIR)/src/cpc-banked/*.{map,lis,linked,o,c.asm,sym,bin} \
 		$(ENGINE_DIR)/loader-cpc/*.o \
 		$(ENGINE_DIR)/loader-cpc-banked/*.o \
-		$(ENGINE_DIR)/lowmem/*.{map,lis,linked,o,c.asm,sym,bin} \
 		$(GAME_SRC_DIR)/*.{map,lis,linked,o,c.asm,sym,bin} \
 		$(GAME_DATA_DIR)/*.{map,lis,linked,o,c.asm,sym,bin} \
 		$(BANKED_CODE_DIR)/*.{map,lis,linked,o,c.asm,,sym,bin} \
