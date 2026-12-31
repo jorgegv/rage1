@@ -34,19 +34,23 @@
 #
 # Comments can be added and start with // or # to the end of the line
 
-use Modern::Perl;
+use strict;
+use warnings;
 
 my $line_num = 1;
 while ( my $line = <STDIN> ) {
     chomp $line;
     $line =~ s/\/\/.*//g;
     $line =~ s/#.*//g;
+    $line =~ s/^\s+|\s+$//g;
     next if ( $line =~ /^$/ );
 
     my ( $item_name, $btile_name, $src_screen, $src_row, $src_col, $dst_screen, $dst_row, $dst_col, $hotzone_width, $hotzone_height ) = split( /\s+/, $line );
 
     ( defined( $item_name ) and defined( $btile_name ) and defined( $src_screen ) and defined( $src_row ) and defined( $src_col ) ) or
         die "** Line $line_num: item_name, btile_name, src_screen, src_row and src_col are mandatory\n";
+    ( $src_row =~ /^\d+$/ and $src_col =~ /^\d+$/ ) or
+        die "** Line $line_num: src_row and src_col must be integer values\n";
 
     # create the item definition in the src screen
     printf "PATCH_SCREEN NAME=%s\n", $src_screen;
@@ -57,6 +61,8 @@ while ( my $line = <STDIN> ) {
     if ( defined( $dst_screen ) ) {
         ( defined( $dst_row ) and defined( $dst_col ) and defined( $hotzone_width ) and defined( $hotzone_height ) ) or
             die "** Line $line_num: if dst_screen is defined, dst_row, dst_col, hotzone_width and hotzone_height are mandatory\n";
+        ( not grep { !/^\d+$/ } ( $dst_row, $dst_col, $hotzone_width, $hotzone_height ) ) or
+            die "** Line $line_num: dst_row, dst_col, hotzone_width and hotzone_height must be integer values\n";
 
         my $dropoff_hotzone_name = sprintf( "Dropoff_%s", $item_name );
         printf "PATCH_SCREEN NAME=%s\n", $dst_screen;

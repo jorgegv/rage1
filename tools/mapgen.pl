@@ -114,7 +114,7 @@ Optional:
     --update-tileset-cache		Force an update of the tileset cache file after creating the BTILE lists
     --tileset-cache-file		Specify an alternate tileset cache (default: mapgen-tileset-cache.gz)
 
-Colors are specified as RRGGBB (RGB components in hex notation)
+Colors are specified as RRGGBB (RGB components in hex notation), and must be one of the 15 ZX colors
 
 EOF_HELP
 ;
@@ -135,6 +135,15 @@ EOF_HELP
     die "--hero-sprite-width must be greater than 0\n";
 ( $hero_sprite_height > 0 ) or
     die "--hero-sprite-height must be greater than 0\n";
+
+# the colors are compared with those of the map, which are converted to ZX
+# colors, in capitals
+$hotzone_color = uc( $hotzone_color );
+$auto_hotzone_bgcolor = uc( $auto_hotzone_bgcolor );
+is_zx_color( $hotzone_color ) or
+    die "--hotzone-color must be one of the 15 ZX colors, as RRGGBB with components 00 and C0, or 00 and FF\n";
+is_zx_color( $auto_hotzone_bgcolor ) or
+    die "--auto-hotzone-bgcolor must be one of the 15 ZX colors, as RRGGBB with components 00 and C0, or 00 and FF\n";
 
 # continue
 
@@ -176,6 +185,9 @@ if ( scalar( @map_files ) > 1 ) {
     print STDERR "** Error: all PNG files except the main map must have associated .tiledef files\n";
     printf STDERR "** Files with no associated .tiledef:\n   %s", join( "\n   ", @map_files );
     die "\n";
+}
+if ( not scalar( @map_files ) ) {
+    die "** Error: there is no main map: all PNG files have an associated .tiledef file\n";
 }
 my $map_png_file = $map_files[0];	# first and only element
 
@@ -641,15 +653,23 @@ if ( -e $mapdef_file ) {
     open MAPDEF, $mapdef_file or
         die "** Error: could not open MAPDEF file $mapdef_file for reading\n";
 
+    my $linecount = 0;
     while ( my $line = <MAPDEF> ) {
+        $linecount++;
         chomp( $line );
         $line =~ s/#.*$//g;		# remove comments
+        $line =~ s/^\s+//;		# remove leading blanks
         next if ( $line =~ /^$/ );	# skip blank lines
 
         # The first two fields are the screen row and column numbers in the
         # main map.  The metadata is the rest of the fields, which are in
         # the form key=value, space separated
         my ( $map_screen_row, $map_screen_col, @rest ) = split( /\s+/, $line );
+
+        ( $map_screen_row =~ /^\d+$/ ) or
+            die "** Error: $mapdef_file:$linecount: row must be an integer value\n";
+        ( defined( $map_screen_col ) and $map_screen_col =~ /^\d+$/ ) or
+            die "** Error: $mapdef_file:$linecount: column must be an integer value\n";
 
         # bound checking
         if ( $map_screen_row >= $map_screen_rows ) {
@@ -680,9 +700,23 @@ if ( -e $mapdef_file ) {
     }
 
     close MAPDEF;
-}
 
-print "-- Screen metadata loaded from MAPDEF file\n";
+    # two screens with the same name would be merged into one
+    my %screen_by_name;
+    foreach my $r ( 0 .. ( $map_screen_rows - 1 ) ) {
+        foreach my $c ( 0 .. ( $map_screen_cols - 1 ) ) {
+            next if not defined( $screen_metadata->[ $r ][ $c ] );
+            my $name = $screen_metadata->[ $r ][ $c ]{'name'};
+            next if not defined( $name );
+            if ( defined( $screen_by_name{ $name } ) ) {
+                die "** Error: $mapdef_file: screens $screen_by_name{ $name } and ($r,$c) have the same name '$name'\n";
+            }
+            $screen_by_name{ $name } = "($r,$c)";
+        }
+    }
+
+    print "-- Screen metadata loaded from MAPDEF file\n";
+}
 
 # At this point we also have the cell data and optional screen metadata for
 # the main map.  Now we only need to walk the main map cells trying to match
@@ -1269,7 +1303,7 @@ foreach my $bt ( @matched_btiles ) {
 # - HOTZONEs are marked on the main map as solid rectangles of the
 #   predefined color
 #
-# - They must have minimum dimensions (8x8 pixels)
+# - They must have minimum dimensions (4x4 pixels)
 #
 # - They must not be greater than maximum dimensions (1 screen wide/high)
 #
@@ -1526,6 +1560,10 @@ print "Scanning HOTZONEs...\n";
 # auto-hotzone code
 undef $checked_pixels;
 
+# cells with pixels of the hotzone color that are not in any hotzone nor BTILE
+my @dropped_hotzone_cells;
+my %dropped_hotzone_cell_seen;
+
 # first, sweep all the image identifying hotzones globally
 foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
     foreach my $pos_y ( 0 .. ( $map_height - 1 ) ) {
@@ -1544,7 +1582,17 @@ foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
         );
 
         # quickly return if no match
-        next if not defined $match;
+        if ( not defined $match ) {
+            # a pixel of the hotzone color out of the BTILEs (their graphics
+            # can have that color) should be in a hotzone: note its cell
+            if ( $main_map_png->[ $pos_y ][ $pos_x ] eq $hotzone_color ) {
+                my ( $row, $col ) = ( int( $pos_y / 8 ), int( $pos_x / 8 ) );
+                if ( not $matched_cells->[ $row ][ $col ] and not $dropped_hotzone_cell_seen{ "$row,$col" }++ ) {
+                    push @dropped_hotzone_cells, sprintf( "  Cell (%d,%d) (pixel x=%d,y=%d)", $row, $col, $pos_x, $pos_y );
+                }
+            }
+            next;
+        }
 
         # a match was found, mark its pixels as checked
         foreach my $x ( $match->{'x_min'} .. $match->{'x_max'} ) {
@@ -1556,6 +1604,12 @@ foreach my $pos_x ( 0 .. ( $map_width - 1 ) ) {
         # ...then save the matched hotzone
         push @matched_hotzones, $match;
     }
+}
+
+if ( scalar( @dropped_hotzone_cells ) ) {
+    die sprintf( "** Error: The following main map cells (row,col) have pixels of the HOTZONE color that make no HOTZONE (a filled rectangle of %dx%d pixels or more):\n",
+        $hotzone_min_width, $hotzone_min_height ) .
+        join( "\n", @dropped_hotzone_cells ) . "\n";
 }
 
 printf "-- Identified %d global HOTZONEs\n", scalar( @matched_hotzones );
@@ -2239,7 +2293,7 @@ if ( scalar( keys %map_crumb_types ) ) {
 
 -- ATTENTION!  Some CRUMB_TYPE configuration is missing.  Make sure
 -- appropriate CRUMB_TYPE lines appear inside the GAME_CONFIG section
--- (normally in game_data/game_config/Game.config file).  The needed
+-- (normally in game_data/game_config/Game.gdata file).  The needed
 -- configuration lines follow:
 
 EOF_CRUMBS_DETECTED

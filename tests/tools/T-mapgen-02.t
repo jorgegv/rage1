@@ -39,7 +39,15 @@
 #    engine/include/rage1/map.h), mapgen's per-screen limit (#499);
 #  - a KEY=VALUE value is split on the first '=' only, as datagen does (#187,
 #    #272): a MAPDEF title=a=b gives TITLE "a=b", and a GAME_CONFIG
-#    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b.
+#    CRUMB_TYPE NAME=a=b matches a crumb BTILE of tiledef type=a=b;
+#  - input that was misread or ignored (#540): MAPDEF lines may start with
+#    blanks, blank lines are skipped, row and column must be integers, two
+#    screens cannot have the same name, and the metadata message is printed
+#    only when there is a MAPDEF file; the two colour options are accepted in
+#    lower case and must be one of the 15 ZX colours; no map PNG is an error;
+#    a drawn hotzone smaller than 4x4 pixels is an error naming its cell, but
+#    the hotzone colour in the graphics of a BTILE is not; the CRUMB_TYPE
+#    message names Game.gdata.
 
 use strict;
 use warnings;
@@ -155,6 +163,43 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     fails( 'MAPDEF screen 1,0 on a 1x1 map', mapgen( $dir, @STD, 'tiles.png', 'map.png' ), qr/row 1 is outside of the map/ );
 }
 
+######## no map PNG (#540)
+
+{
+    my $dir = new_dir();
+    write_file( "$dir/tiles2.$_", slurp( "$dir/tiles.$_" ) ) for qw( png tiledef );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'tiles2.png' );
+    fails( 'every PNG has a .tiledef', $res, qr/there is no main map/ );
+    unlike( $res->{'all'}, qr/uninitialized/, 'every PNG has a .tiledef: no Perl warnings' );
+}
+
+######## MAPDEF lines (#540)
+
+{
+    my $dir = new_dir();
+    draw_map( "$dir/map.png", 128, 48, [ 1, 1, 0, 0, 4, 2 ], [ 1, 9, 0, 0, 4, 2 ] );	# wall_4x2 on screens 0,0 and 0,1
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'no MAPDEF: exit 0' ) or diag( $res->{'all'} );
+    unlike( $res->{'all'}, qr/MAPDEF/, 'no MAPDEF: no message that it was loaded' );
+
+    write_file( "$dir/map.mapdef", "# comment\n  \t\n 0 1 name=Corridor title=The_Corridor\n\t0 0\tname=Start\n" );
+    $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'MAPDEF lines with leading blanks: exit 0' ) or diag( $res->{'all'} );
+    is( $res->{'err'}, '', 'MAPDEF lines with leading blanks: nothing on stderr' );
+    like( $res->{'out'}, qr/^-- Screen metadata loaded from MAPDEF file$/m, 'MAPDEF: message that it was loaded' );
+    like( gdata( $dir, 'map/Corridor.gdata' ), qr/^\tTITLE\t"The Corridor"$/m, 'MAPDEF " 0 1 name=Corridor": TITLE on Corridor' );
+    like( $res->{'out'}, qr/^-- File gd\/map\/$_\.gdata for screen '$_' was created$/m, "MAPDEF lines with leading blanks: screen $_" ) for qw( Corridor Start );
+    unlike( $res->{'out'}, qr/AutoScreen/, 'MAPDEF lines with leading blanks: both screens named' );
+
+    for my $case ( [ 'x y name=Foo', 'row' ], [ '0 y name=Foo', 'column' ], [ '-1 0 name=Foo', 'row' ], [ '0', 'column' ] ) {
+        write_file( "$dir/map.mapdef", "# comment\n$case->[0]\n" );
+        fails( "MAPDEF line '$case->[0]'", mapgen( $dir, @STD, 'tiles.png', 'map.png' ), qr/map\.mapdef:2: $case->[1] must be an integer value/ );
+    }
+
+    write_file( "$dir/map.mapdef", "0 0 name=Same\n0 1 name=Same\n" );
+    fails( 'MAPDEF: two screens with one name', mapgen( $dir, @STD, 'tiles.png', 'map.png' ), qr/screens \(0,0\) and \(0,1\) have the same name 'Same'/ );
+}
+
 ######## a map cell that is no BTILE
 
 {
@@ -221,6 +266,16 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     is( $res->{'status'}, 0, '--hotzone-color FF00FF: exit 0' ) or diag( $res->{'all'} );
     like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=56 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16\b/m, '--hotzone-color FF00FF: magenta hotzone found' );
 
+    # the same in lower case (#540)
+    $res = mapgen( $dir, @STD, '--hotzone-color', 'ff00ff', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, '--hotzone-color ff00ff: exit 0' ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=56 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16\b/m, '--hotzone-color ff00ff: magenta hotzone found' );
+
+    # not a ZX colour (#540)
+    for my $opt ( '--hotzone-color', '--auto-hotzone-bgcolor' ) {
+        fails( "$opt $_", mapgen( $dir, @STD, $opt, $_, 'tiles.png', 'map.png' ), qr/^\Q$opt\E must be one of the 15 ZX colors/m ) for qw( FF00FE magenta C000FF );
+    }
+
     # --auto-hotzones --auto-hotzone-width 4, nothing drawn
     fill_rect( "$dir/map.png", $img, 56, 16, 71, 31, '000000' );
     $res = mapgen( $dir, @STD, '--auto-hotzones', '--auto-hotzone-width', 4, 'tiles.png', 'map.png' );
@@ -262,6 +317,49 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     is( $res->{'status'}, 0, '--auto-hotzone-bgcolor 0000FF: exit 0' ) or diag( $res->{'all'} );
     unlike( gdata( $dir, 'map/AutoScreen_000_000.gdata' ) . gdata( $dir, 'map/AutoScreen_000_001.gdata' ), qr/HOTZONE/,
         '--auto-hotzone-bgcolor 0000FF: a black gap is no hole, no HOTZONE' );
+}
+
+# --auto-hotzone-bgcolor in lower case (#540): the same gap, filled with blue
+{
+    my $dir = new_dir();
+    my $img = draw_map( "$dir/map.png", 128, 48, map { [ $_, 7, @WALL ], [ $_, 8, @WALL ] } 0, 1, 4, 5 );
+    my $blue = GD::Image->new( 32, 24, 1 );	# the tileset and a blue cell at 2,0
+    $blue->copy( $tiles, 0, 0, 0, 0, 32, 16 );
+    $blue->filledRectangle( 0, 16, 7, 23, $blue->colorAllocate( 0, 0, 255 ) );
+    write_file( "$dir/tiles.png", $blue->png );
+    fill_rect( "$dir/map.png", $img, 56, 16, 71, 31, '0000FF' );
+    my $res = mapgen( $dir, @STD, '--auto-hotzones', '--auto-hotzone-bgcolor', '0000ff', 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, '--auto-hotzone-bgcolor 0000ff: exit 0' ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=56 Y=16 PIX_WIDTH=8 PIX_HEIGHT=16\b/m, '--auto-hotzone-bgcolor 0000ff: hotzone over the blue gap' );
+}
+
+######## drawn hotzones smaller than 4x4 pixels (#540)
+
+{
+    my $dir = new_dir();
+    for my $size ( [ 3, 3 ], [ 3, 16 ], [ 16, 3 ] ) {
+        my ( $w, $h ) = @$size;
+        my $img = draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+        fill_rect( "$dir/map.png", $img, 42, 33, 42 + $w - 1, 33 + $h - 1, '00FF00' );
+        fails( "hotzone of ${w}x$h pixels", mapgen( $dir, @STD, 'tiles.png', 'map.png' ),
+            qr/pixels of the HOTZONE color that make no HOTZONE.*4x4 pixels.*Cell \(4,5\) \(pixel x=42,y=33\)/s );
+    }
+    my $img = draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    fill_rect( "$dir/map.png", $img, 42, 33, 45, 36, '00FF00' );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'hotzone of 4x4 pixels: exit 0' ) or diag( $res->{'all'} );
+    like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\s*HOTZONE\s+NAME=\S+\s+X=42 Y=33 PIX_WIDTH=4 PIX_HEIGHT=4$/m, 'hotzone of 4x4 pixels: found' );
+
+    # a BTILE with a green line of 1 pixel in its graphics
+    my $green = GD::Image->new( 32, 16, 1 );
+    $green->copy( $tiles, 0, 0, 0, 0, 32, 16 );
+    $green->line( 0, 3, 31, 3, $green->colorAllocate( 0, 255, 0 ) );
+    write_file( "$dir/tiles.png", $green->png );
+    $img = GD::Image->new( 64, 48, 1 );
+    $img->copy( $green, 8, 8, 0, 0, 32, 16 );
+    write_file( "$dir/map.png", $img->png );
+    $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'BTILE with thin green graphics: exit 0' ) or diag( $res->{'all'} );
 }
 
 ######## the defaults shown by the usage text are the ones used (#493)
@@ -448,6 +546,17 @@ sub gdata { my ( $dir, $f ) = @_; return -f "$dir/gd/$f" ? slurp( "$dir/gd/$f" )
     like( gdata( $dir, 'map/AutoScreen_000_000.gdata' ), qr/^\tCRUMB\tNAME=\S+\tTYPE=a=b ROW=1 COL=1$/m, "CRUMB_TYPE NAME=a=b: crumb of type a=b on the map" );
     like( $res->{'out'}, qr/^-- All needed CRUMB_TYPE definitions are present in GAME_CONFIG$/m,
         "CRUMB_TYPE NAME=a=b: the definition matches the crumb" );
+}
+
+# the CRUMB_TYPE is missing: the message names the file that mapgen reads (#540)
+{
+    my $dir = new_dir();
+    write_file( "$dir/tiles.tiledef", "wall_4x2 0 0 4 2 crumb type=Pill\n" );
+    draw_map( "$dir/map.png", 64, 48, [ 1, 1, 0, 0, 4, 2 ] );
+    write_file( "$dir/gd/game_config/Game.gdata", "BEGIN_GAME_CONFIG\nEND_GAME_CONFIG\n" );
+    my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
+    is( $res->{'status'}, 0, 'CRUMB_TYPE missing: exit 0' ) or diag( $res->{'all'} );
+    like( $res->{'out'}, qr{game_config/Game\.gdata file.*CRUMB_TYPE\tNAME=Pill BTILE=tiles_r0_wall_4x2}s, 'CRUMB_TYPE missing: the file and the line to add' );
 }
 
 done_testing();
