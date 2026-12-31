@@ -275,9 +275,10 @@ A screen of the map can be as large as the screen of the machine:
 
 - With `CPC_SCREEN_POSITION`, the CPC has fewer: take `LEFT` from the columns and `TOP` from the rows
   (see [The Amstrad CPC](17-CPC.md#cpc_screen_position-where-the-game-is-on-the-screen)).
-- MAPGEN does not know the machine, so it accepts up to 80x25 always. The build checks that
-  `GAME_AREA` fits on the screen of the machine, but **nothing checks that the screens of the map fit
-  in `GAME_AREA`**. If they are larger, the game builds, and is wrong.
+- MAPGEN does not know the machine, so it accepts up to 80x25 always. It is the build that checks
+  the sizes: `GAME_AREA` must fit on the screen of the machine, and a BTile, item, crumb, enemy or
+  hotzone with nothing of it in `GAME_AREA` stops the build. What is only partly out of it is cut,
+  with no error.
 - **A game for the ZX and the CPC** can have one map for both, with screens that fit on the smaller
   one: up to 32x24, or up to 20 columns if the CPC game is in mode 0.
 - Or it can have a map for each machine. Run MAPGEN a second time with the map of the CPC, its sizes,
@@ -523,7 +524,7 @@ When you build the game:
 | A screen that you renamed is still in the game | MAPGEN does not delete the old files | Delete them |
 | The changes that you made on a screen are gone | You wrote them in a generated file | Use a `PATCH_SCREEN` |
 | The hero appears in a wall when he changes screen | There is a wall just beyond the door, where he appears | Leave free the size of the hero next to each hotzone |
-| The right part or the bottom of each screen is missing, and its doors are not in their place. On the ZX the compiler warned with `overflow in implicit constant conversion` | The screens of the map are larger than `GAME_AREA` | Make them the same size: see [The size of the screens](#the-size-of-the-screens) |
+| `OBSTACLE: ... COL=32 is out of the screen, COL must be 0..31`, `HOTZONE: ... goes out of the screen` or `nothing of it is in the GAME_AREA`, in the files that MAPGEN wrote | The screens of the map are larger than `GAME_AREA` | Make them the same size: see [The size of the screens](#the-size-of-the-screens) |
 | All is some cells away from its place | `--game-area-top` or `--game-area-left` is not that of `GAME_AREA` | Correct it, and run MAPGEN again |
 | A tileset has changed and the map has not | An old file of `--use-tileset-cache` | Delete it |
 
