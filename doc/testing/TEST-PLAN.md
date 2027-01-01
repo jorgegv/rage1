@@ -523,7 +523,7 @@ P-04; task 44). A signal to `jnext.sh` is passed on to JNEXT.
   version produces a warning in the summary (results may legitimately
   differ): `jnext.sh` writes a `WARNING:` line to `jnext.out` when it
   differs from `$JNEXT_VERSION`. The pinned version is the installed
-  `jnext`, 1.5.0, the release CI installs (#316). Several versions may be
+  `jnext`, 1.5.52, the release CI installs (1.5.0 until 2027-01-01, #316). Several versions may be
   installed (on the development host, a JNEXT source build besides
   `/usr/bin/jnext`), so the runner always prints which binary and version
   it used.
@@ -4419,7 +4419,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     `continue-on-error`, so that a missing artifact leaves its builds
     missing, which the NOBUILD=1 runs account as `CASE B-01 FAIL`, instead
     of skipping both tiers), installs the pinned
-    JNEXT 1.5.0 `.deb` (SHA-256 checked), restores the SD card from
+    JNEXT 1.5.52 `.deb` (SHA-256 checked), restores the SD card from
     `actions/cache` (key `jnext-sdcard-<SHA-256>`) or fetches it with
     `jnext --sdcard-download-confirm`, checks its SHA-256 before it is
     saved to the cache, then runs `NOBUILD=1 make test-units` and, even if
@@ -4427,7 +4427,7 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
     and `JNEXT_SD_SHA256` set. `tests/results/` minus every `jnext/`
     directory (the per-run `JNEXT_CONFIG_DIR`, where the card's hard link
     lives during a run) is uploaded as `test-emu-results` on every run.
-    1.5.0 is the pinned `JNEXT_VERSION` (#316), so jnext.sh prints no
+    1.5.52 is the pinned `JNEXT_VERSION`, so jnext.sh prints no
     version `WARNING:` (see **JNEXT** below).
   - Either tier failing fails its step and the workflow.
   Today's sets: tier U `collision` `base@48:sp1`, tier I `I-minimal-boot`
@@ -4571,11 +4571,13 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   T-cov-01 was planned to run datagen in the shared `build/`; as built
   (#144) it stages and runs datagen in a temporary directory, so it does
   not keep tier T from running concurrently with a build.
-- **JNEXT** (Q1): the v1.5.0 release of `jorgegv/jnext` has Ubuntu 24.04
+- **JNEXT** (Q1): the releases of `jorgegv/jnext` have Ubuntu 24.04
   and 26.04 `.deb`s, Fedora 44/45 `.rpm`s, a flatpak, and macOS, Windows,
-  source and web builds. CI installs `jnext_1.5.0_ubuntu24.04_amd64.deb`,
+  source and web builds. CI installs `jnext_1.5.52_ubuntu24.04_amd64.deb`,
   pinned by version and SHA-256
-  (`adcf78ff31e9f415abacb82577e689e5fb9b70273184afdc5aae405cdd1e25b7`),
+  (`88912fccb107aebb202954ae5675cf68836c8b432c713bfd283d8b4201333cc1`; 1.5.0
+  until 2027-01-01, whose debugger script rules that did not fire slowed the
+  emulation down),
   with `apt-get install` on the `ubuntu-24.04` runner host (named, not
   `ubuntu-latest`, so the package keeps matching the OS). The game is built
   in the RAGE1 container (`fedora:latest`, no Fedora release guaranteed) by
@@ -4587,9 +4589,12 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   version-mismatch `WARNING:`.
   The boot of `minimal` is identical on both (same frame and cycle for
   the same tape), and every tier passes with 1.5.0 against the references
-  and budgets made with 1.5.1 (#316).
+  and budgets made with 1.5.1 (#316). To move to another release, change
+  `JNEXT_VERSION` in `tests/Makefile`, the four `JNEXT_*` pins of
+  `test-emu.yaml` and of `test-full.yaml`, and check that
+  `--sdcard-download-confirm` still makes the same card.
 - **SD card** (Q2): the reference is the image `jnext
-  --sdcard-download-confirm` makes: JNEXT 1.5.0 and 1.5.1 both download
+  --sdcard-download-confirm` makes: JNEXT 1.5.0, 1.5.1 and 1.5.52 download
   `https://www.specnext.com/distro/26.11a/sn-emulator-26.11a.zip` and patch
   it into `jnext-sdcard.img` (1 GB), SHA-256
   `5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c`
