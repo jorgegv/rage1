@@ -4145,7 +4145,9 @@ slightly slower than real time (30 000 frames = 600 s), so the 13 games
 take 3.3 to 3.5 h in sequence. That fits a nightly job but not a pull
 request job; per-game parallel runs would cut it. Its own CI job keeps it
 out of `emu`'s 6 h budget; on a runner the 16 games take 455 to 988 s
-each, with JNEXT 1.5.0 (§9 "`test-full` as built").
+each, with JNEXT 1.5.0 (§9 "`test-full` as built"). With JNEXT 1.5.52,
+where the script rules that do not fire cost nothing, they take 49 to 76 s
+each, 16 min in all, with the same verdicts (run 53186775820).
 
 Mutants, each in a scratch copy, seed 1: `active_bullets += 3` in
 `bullet_add()` (banked `bullet.c`) fails `P-05-bullets` on `minimal` at
@@ -4459,7 +4461,9 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   second waiting for a free runner (GitHub gives an account 20 at a time).
   With `variants` in two jobs (run 53157325399, one failed check, the message
   of B-21 before #536): they took 38 and 41 min, `build` 29 to 66, `cpc` 24
-  to 56, `emu` 10, `soak` 29 to 47, and the whole run 1 h 55 min:
+  to 56, `emu` 10, `soak` 29 to 47, and the whole run 1 h 55 min.
+  With JNEXT 1.5.52 (run 53186775820, all passed): `build` 33 to 61 min,
+  `cpc` 17 to 50, `emu` 11, `soak` 3 to 4, and the whole run 1 h 19 min:
   - `build` (container), seven shards: `native` (`PART=native make test-build`,
     `make test-tools`), `variants-1` and `-2` (`PART=variants BUILD_ONLY=1
     FULL=1 SHARD=i/2 make test-build`; one job until 2027-01-01, 57 to
@@ -4584,8 +4588,8 @@ and task 23 added `test-full` (`.github/workflows/test-full.yaml`).
   a separate job, and the TAP and the map files reach the JNEXT job as
   an artifact. The plan's [V] facts were verified with 1.5.1 (a local
   source build, unreleased), and `JNEXT_VERSION` in `tests/Makefile` was
-  1.5.1 until #316 pinned it to 1.5.0, the installed `jnext` and the
-  version CI installs, so neither the host nor CI printed the
+  1.5.1 until #316 pinned it to 1.5.0, then the installed `jnext` and the
+  version CI installed, so neither the host nor CI printed the
   version-mismatch `WARNING:`.
   The boot of `minimal` is identical on both (same frame and cycle for
   the same tape), and every tier passes with 1.5.0 against the references
