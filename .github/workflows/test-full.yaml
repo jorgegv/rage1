@@ -49,12 +49,12 @@ permissions:
 
 env:
   LANG: C
-  JNEXT_PKG_VERSION: "1.5.0"
-  JNEXT_DEB: jnext_1.5.0_ubuntu24.04_amd64.deb
-  JNEXT_DEB_URL: https://github.com/jorgegv/jnext/releases/download/v1.5.0/jnext_1.5.0_ubuntu24.04_amd64.deb
-  JNEXT_DEB_SHA256: adcf78ff31e9f415abacb82577e689e5fb9b70273184afdc5aae405cdd1e25b7
-  # jnext-sdcard.img as made by `jnext --sdcard-download-confirm` (1.5.0 and
-  # 1.5.1 both fetch sn-emulator-26.11a.zip and give this same image)
+  JNEXT_PKG_VERSION: "1.5.52"
+  JNEXT_DEB: jnext_1.5.52_ubuntu24.04_amd64.deb
+  JNEXT_DEB_URL: https://github.com/jorgegv/jnext/releases/download/v1.5.52/jnext_1.5.52_ubuntu24.04_amd64.deb
+  JNEXT_DEB_SHA256: 88912fccb107aebb202954ae5675cf68836c8b432c713bfd283d8b4201333cc1
+  # jnext-sdcard.img as made by `jnext --sdcard-download-confirm` (1.5.0, 1.5.1
+  # and 1.5.52 fetch sn-emulator-26.11a.zip and give this same image)
   JNEXT_SD_SHA256: 5a787d8be10453f3b142c8afe8c4f99041a953fae6f9eb7465b97e9857154c3c
 
 defaults:
