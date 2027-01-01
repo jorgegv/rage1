@@ -1,5 +1,20 @@
 # RAGE1 ChangeLog
 
+## Unreleased
+
+- mapgen: the doors of `--auto-hotzones` are made where there are no obstacles, and only where
+  the hero fits on both sides, so he does not appear in a wall any more.  **The doors of your map
+  can change when you run mapgen again:**
+  - A hole with decorations, items or crumbs in it has a door now, and so does one at the
+    corner of a screen.  To have none, close it with an obstacle.
+  - The black lines of a wall are not a hole any more.
+  - A hole with an obstacle or a harmful BTILE just after it has no door that way, or a
+    shorter one.  If the hero can reach it, a warning says where.
+- mapgen: `--auto-hotzone-bgcolor` has no default now: without it, the holes can be of any colour.
+  `--auto-hotzone-width` must be 5 or more, as the hero is not over a narrower hotzone.
+- mapgen: a warning for the doors that you draw, if the hero cannot fire them or if they can
+  send him to an obstacle.
+
 ## 0.8.0 (2027-01-01)
 
 datagen checks much more now, so many games need a change in their `.gdata` files.  Most

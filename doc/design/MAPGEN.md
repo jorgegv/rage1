@@ -46,6 +46,14 @@ only recognises cells that are equal to those of the BTILE files.
   the hero is another one because he must be put outside of the HOTZONE of the screen where he arrives,
   or he would go back at once.
 
+- The automatic HOTZONEs are looked for in the cells of the obstacles, not in the pixels of the map. The
+  hero goes through at any position where 5 pixels of him are over the HOTZONE (`COLLISION_TOLERANCE`, in
+  `engine/src/collision.c`), and keeps his position along the border. So for each position, MAPGEN checks
+  if he can reach the border there, and if he can appear at the other side without an obstacle or HARMFUL
+  BTILE below him. The HOTZONE of each side is as long as the hole, or shorter if it would fire in a
+  position where he cannot appear. In a hole smaller than twice the hero less 9 pixels, no HOTZONE fires in
+  all the good positions and in no bad one, so there is a warning.
+
 - Empty screens are not written, so no memory is wasted on them.
 
 ## Example

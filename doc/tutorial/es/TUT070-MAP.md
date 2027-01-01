@@ -356,14 +356,14 @@ más fácil: el manual explica [cómo dibujar el mapa con
 él](../../manual/es/15-MAPGEN.md#dibujar-el-mapa-con-tiled).
 
 Las puertas son simplemente huecos en las paredes: con la opción
-`--auto-hotzones`, mapgen busca huecos negros que crucen el borde entre dos
+`--auto-hotzones`, mapgen busca huecos que crucen el borde entre dos
 pantallas, y hace una puerta de cada uno.  (La otra forma es dibujar cada
 puerta en el mapa como un rectángulo verde, `00FF00`, que cruce el borde:
 ver [el manual](../../manual/es/15-MAPGEN.md#puertas-que-dibujas-tú).)
 
 El mapa no tiene suelo: las motas del suelo las reparte al azar una línea
-`BACKGROUND`, que mapgen no puede sacar de una imagen, y en el mapa además
-taparían los huecos de las puertas.  El suelo lo añadiremos después.
+`BACKGROUND`, que mapgen no puede sacar de una imagen.  El suelo lo
+añadiremos después.
 
 ### Las pantallas: el fichero MAPDEF
 

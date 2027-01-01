@@ -347,15 +347,14 @@ explains [how to draw the map with
 it](../manual/15-MAPGEN.md#drawing-the-map-with-tiled).
 
 The doors are just holes in the walls: with the option `--auto-hotzones`,
-mapgen looks for black holes across the border between two screens, and
+mapgen looks for holes across the border between two screens, and
 makes a door of each one.  (The other way is to draw each door on the map
 as a green rectangle, `00FF00`, across the border: see [the
 manual](../manual/15-MAPGEN.md#doors-that-you-draw).)
 
 The map has no floor: the floor speckles are scattered at random by a
-`BACKGROUND` line, which mapgen cannot take from a picture, and on the map
-they would also block the holes of the doors.  We will add the floor
-later.
+`BACKGROUND` line, which mapgen cannot take from a picture.  We will add
+the floor later.
 
 ### The screens: the MAPDEF file
 

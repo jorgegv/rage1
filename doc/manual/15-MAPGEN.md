@@ -195,8 +195,8 @@ two ways.
 
 ### Automatic doors: --auto-hotzones
 
-With `--auto-hotzones`, a door is a **black hole in the wall between two screens**. You draw
-nothing. This is the hole between `StartScreen` and `Corridor`, enlarged:
+With `--auto-hotzones`, a door is a **hole in the wall between two screens**: a part of the border
+with no obstacle at either side. You draw nothing. This is the hole between `StartScreen` and `Corridor`, enlarged:
 
 ![The hole between two screens, with a hotzone at each side of the border, and the two places where the hero appears](img/15-door.png)
 
@@ -205,10 +205,25 @@ nothing. This is the hole between `StartScreen` and `Corridor`, enlarged:
   so he does not come back at once. In magenta, where he appears when he goes to the left.
 - He keeps his height: going left or right only changes his X, and going up or down only his Y.
 
-MAPGEN writes a hotzone for each hole of 4 pixels or more along the border. For the corners of
-the screens, the first pixels (as many as the width of the hotzone) don't count.
+What closes a hole is an **obstacle**. The floor can have decorations, items or crumbs: the door is made
+all the same. A floor tile must be a `decoration` in its `.tiledef`: the cells that are not there are
+obstacles.
 
-If you don't want a door there, close the wall.
+MAPGEN makes a door only **where the hero fits**:
+
+- The hole must be as large as the hero, or more.
+- On the other side, the place where he appears must be free: the width of the hotzone plus the size of the
+  hero, 24 pixels from the border for a hero of 16. Don't put obstacles there, nor `harmful` BTiles. If
+  only a part is free, the door is only there.
+- **The best door has the same hole in the walls of the two screens.** If only one of them has a wall, the
+  hero can come to the border from beside the hole. Then MAPGEN makes the hotzone shorter, so that he
+  only goes through where he fits. For that, the hole must be 3 cells or more for a hero of 2 (in
+  pixels, twice the hero less 9).
+
+When it cannot do it well, MAPGEN gives a [warning](#common-mistakes) with the place. Each way
+of a door is looked at on its own: if he can go but not come back, the warning is about the way back.
+
+If you don't want a door there, close the wall with an obstacle.
 
 ### Doors that you draw
 
@@ -229,6 +244,9 @@ colour that you give in `--hotzone-color`. This works with and without `--auto-h
   with other sizes, and one that is too small and touches a larger one is ignored with no message.
 - The rest of the cells that it touches must be black.
 - The green rectangle in the middle of the second screen is a hotzone inside one screen.
+- A door needs 5 pixels or more on each side of the border: the hero is not over a narrower one. And it
+  takes him to the other side also if there is an obstacle where he appears. MAPGEN warns you of both things,
+  but it writes the door as you drew it.
 - A hotzone on a screen without BTiles, or across the border with one, is left out. MAPGEN tells you
   which one.
 - Your graphics can have bright green: the pixels of a BTile are never part of a hotzone. But if a
@@ -291,8 +309,8 @@ A screen of the map can be as large as the screen of the machine:
 | Option | Default | What it does |
 |---|---|---|
 | `--auto-hotzones` | no | Makes doors in the holes between screens |
-| `--auto-hotzone-bgcolor <RRGGBB>` | `000000` | The colour of the holes |
-| `--auto-hotzone-width <n>` | 8 | Width of the automatic hotzones, in pixels, on each side of the border |
+| `--auto-hotzone-bgcolor <RRGGBB>` | any | Makes doors only in the holes that are all of this colour |
+| `--auto-hotzone-width <n>` | 8 | Width of the automatic hotzones, in pixels, on each side of the border: 5 or more |
 | `--hotzone-color <RRGGBB>` | `00FF00` | The colour of the hotzones that you draw |
 | `--generate-check-map` | no | Draws an image with all that was recognised: see [below](#step-5-look-at-the-check-map) |
 | `--coalesce-tiny-btiles` | no | Joins neighbour BTiles of one cell into larger ones, to save memory: see [below](#to-save-memory) |
@@ -500,10 +518,14 @@ END_BTILE
 | `--hotzone-color must be one of the 15 ZX colors` (or `--auto-hotzone-bgcolor`) | The colour is not one of the ZX, or is not written as `RRGGBB` | Take it from the table in [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | The size of the map is wrong | Make it an exact number of cells |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (or rows) | `--screen-cols` or `--screen-rows` is wrong, or the map is | Correct the one that is wrong |
+| `--auto-hotzone-width must be 5 or more: the hero is not over a narrower HOTZONE` (or `112 or less: the hero must fit in the screen next to the HOTZONE`) | The automatic hotzones would be too narrow, or too wide for the screen | Use 8, which is the default |
 | `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour; or a part of it is [equal to a cell of a tileset](#doors-that-you-draw) | Go to that pixel of the map in your editor, and make it larger or delete it, or use another `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | A graphic has cells all of the colour of the hotzones. If you drew a hotzone there, it, or a part of it, was [taken for that BTile](#doors-that-you-draw) | Use another `--hotzone-color`. If it is a graphic and not a hotzone, there is nothing to do |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | You drew a hotzone on an empty screen, or across the border with one. The numbers are pixels of the map, and the row and the column of the screen | Draw something on that screen, or delete the hotzone |
+| `** WARNING: No automatic HOTZONE from screen (0,0) to (0,1), at pixels y=8..87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border` | There is a hole, but no free place for the hero on the screen where he goes, so there is no door that way | Take the obstacle away from the border, or close the hole |
+| `** WARNING: The hero can land on an obstacle or harmful BTILE when he goes from screen (0,0) to (0,1), at pixels y=40..55 of the map` | The hole is too narrow, and only one of the screens has a wall, so the hero can go through from beside the hole. Or a hotzone that you drew takes him to an obstacle | Make the hole of the size that the message says, or put the same wall on the two screens. If you drew it, move the hotzone or the obstacle |
+| `** WARNING: Hotzone (124,40)-(127,55) has only 4 pixels at a side of the border` | You drew a door that is too narrow on one side, and the hero cannot go through it that way | Draw it with 8 pixels on each side |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | A rectangle on a corner of four screens | Draw one for each border |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | A line of the `.mapdef` has a wrong position | Correct it. They are screens, not cells, and start at 0 |
 | `...mapdef:2: row must be an integer value` (or column) | A line of the `.mapdef` does not begin with the row and the column | Correct it |
@@ -523,7 +545,7 @@ When you build the game:
 | `duplicate ITEM name` | The same item is twice on the map | Leave one. For things that repeat, use a crumb |
 | A screen that you renamed is still in the game | MAPGEN does not delete the old files | Delete them |
 | The changes that you made on a screen are gone | You wrote them in a generated file | Use a `PATCH_SCREEN` |
-| The hero appears in a wall when he changes screen | There is a wall just beyond the door, where he appears | Leave free the size of the hero next to each hotzone |
+| The hero appears in a wall when he changes screen | There is a wall just beyond the door, where he appears, and MAPGEN gave a warning about it | Look at the [warnings](#common-mistakes), and leave free the size of the hero next to each hotzone |
 | `OBSTACLE: ... COL=32 is out of the screen, COL must be 0..31`, or `HOTZONE: ... is out of the screen`, in the files that MAPGEN wrote | The screens of the map are larger than the screen of the machine | Make them the same size as `GAME_AREA`: see [The size of the screens](#the-size-of-the-screens) |
 | `Warning: OBSTACLE: ... nothing of it is in the GAME_AREA`, in the files that MAPGEN wrote | The screens of the map are larger than `GAME_AREA`: the rest will not be seen | Make them the same size: see [The size of the screens](#the-size-of-the-screens) |
 | All is some cells away from its place | `--game-area-top` or `--game-area-left` is not that of `GAME_AREA` | Correct it, and run MAPGEN again |

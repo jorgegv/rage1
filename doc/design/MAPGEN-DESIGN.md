@@ -78,13 +78,13 @@ After all BTILEs have been read and processed, the main map is processed:
   screen-switching hotzones automatically
 
 - These zones are matched as rectangles at the vertical and horizontal
-  borders between screens, and must have a given background color.  That is,
-  the algorithm searches for "holes" of background color that communicate
-  pairs of screens and automatically defines a hotzone that overlaps the two
-  screens so that it is identified as a screen-switching hotzone later.
+  borders between screens, in the cells that are not of an obstacle.  That is,
+  the algorithm searches for "holes" that communicate pairs of screens, where
+  the hero fits at both sides, and automatically defines a hotzone at each
+  side, each one with its own rule.
 
 - The width of automatically generated hotzones (either horizontal or
   vertical) can be specified with a CLI option and by default it's 8 pixels.
 
-- The background color can also be specified with a CLI option and it's
-  black (000000) by default.
+- A background color can also be specified with a CLI option: then only the
+  holes that are all of that color count.  By default, any color.
