@@ -50,7 +50,7 @@ of its columns and rows of cells:
 ![The tileset with its grid of cells](img/05-tiles.png)
 
 - Use the 15 colours of the ZX, and no more than two in each cell. The rules are in
-  [BTiles](05-BTILES.md).
+  [BTiles](05-BTILES.md). For the CPC you can [draw with its colours](#the-colours-on-the-cpc).
 - Paint the background in pure black.
 - You can have several tilesets, each one with its `.tiledef`.
 
@@ -104,7 +104,7 @@ cells, that is, 192x128 pixels, a map of 3x2 screens has 576x256 pixels.
 - Nothing else can be on the map: no text, no retouched pixels, no enemies. Each cell that is not
   black must be equal to a cell of the tileset, also in its colours.
 - You can mirror or rotate a graphic when you paste it. MAPGEN recognises it, and writes the BTile
-  that is needed.
+  that is needed. With `--cpc-colors` it [must be in a tileset](#the-colours-on-the-cpc).
 - A graphic must be whole inside one screen. If the border between two screens cuts it, its cells are
   placed as obstacles, whatever its type.
 - An all-black screen is not a screen of the game: nothing is written for it. A screen that only has
@@ -128,8 +128,9 @@ does not read Tiled's own files: you export the map as a PNG image. The names be
    is the same PNG that you give to MAPGEN. The tiles are of 8 px x 8 px, `Margin` and `Spacing` are 0,
    and `Use transparent color` is off.
 3. **Draw** on a tile layer. In the *Tilesets* view, drag over all the cells of a graphic, and place it
-   with the *Stamp Brush* (`B`). `X` and `Y` mirror it, and `Z` rotates it: MAPGEN recognises it. Leave
-   the empty space without tiles: it is transparent in the image, and MAPGEN reads it as black.
+   with the *Stamp Brush* (`B`). `X` and `Y` mirror it, and `Z` rotates it: MAPGEN recognises it, but [not
+   with `--cpc-colors`](#the-colours-on-the-cpc). Leave the empty space without tiles: it is transparent in
+   the image, and MAPGEN reads it as black.
 4. **Export the image**: *File > Export As Image...*, to `game_data/png/map.png`, with `Use current
    zoom level` and `Draw tile grid` off. The image must have the exact size of the map: 72x32 tiles are
    576x256 pixels. A layer that is hidden in Tiled, for example one with the doors, is not in the image,
@@ -307,32 +308,45 @@ A screen of the map can be as large as the screen of the machine:
 
 ### The colours on the CPC
 
-**Draw the map and the tilesets with the colours of the ZX, and two in each cell, also for the CPC.**
-MAPGEN turns any other colour into the nearest one of the ZX, and keeps two in each cell. So it can take two
-tiles for the same one, and then a wall can be a decoration in the game. Sometimes there is a message, `color
-... detected but ignored`, and sometimes none. Two tiles must be different also in those colours.
+A map and its tilesets can be drawn in two ways for the CPC:
 
-MAPGEN writes only `PNG_DATA`, the ZX art:
+| You draw with | Option | Modes | In each cell |
+|---|---|---|---|
+| The 15 colours of the ZX | none | `1`, `1_IMASK`, `1_MONO`, `2` | 2 colours |
+| The 27 colours of the CPC | `--cpc-colors` | `0`, `0_IMASK`, `1`, `1_IMASK` | any colours of the palette |
 
-- **Modes `1` and `1_IMASK`** draw it with two colours in each cell. Choose which ones with
-  [`CPC_COLOR_MAP`](17-CPC.md#cpc_color_map-which-cpc-colour-is-each-zx-colour).
-- **Modes `1_MONO` and `2`** draw it with one ink, as the ZX art of any game.
-- **Modes `0` and `0_IMASK`** don't draw it: the build stops with `CPC_MODE 0 draws CPC art only, and it has
-  none: give it CPC_PNG_DATA`. Give it to each BTile with a [patch](#adding-things-by-hand). The name is
-  the one in the files `btiles/auto_<name>.gdata`:
+**With the colours of the ZX**, the same map works for the ZX and the CPC. MAPGEN writes the ZX art
+(`PNG_DATA`), and in the modes `1` and `1_IMASK` you choose the colours with
+[`CPC_COLOR_MAP`](17-CPC.md#cpc_color_map-which-cpc-colour-is-each-zx-colour). MAPGEN turns any other colour into
+the nearest one of the ZX, and then it can take two tiles for the same one. The modes `0` and `0_IMASK` don't
+draw this art.
+
+**With `--cpc-colors`**, MAPGEN writes CPC art,
+[`CPC_PNG_DATA`](17-CPC.md#art-for-the-cpc-cpc_png_data):
+
+- **Choose the palette first**, and draw the map and all the tilesets only with its colours. Their RGB values are in
+  [the table of the CPC colours](17-CPC.md#what-changes-if-you-know-the-zx): each of red, green and blue is `00`,
+  `80` or `FF`. MAPGEN takes any other value as the nearest one, with a warning. It does not look at the palette:
+  the build stops if a colour is not in it.
+- The empty space of the map is black, as always. The game shows it in the colour of pen 0.
+- **Each graphic must be in a tileset as it is on the map.** MAPGEN does not rotate or mirror them, because
+  `CPC_PNG_DATA` cannot do it. To use them rotated or mirrored, make another tileset with them, and give it to
+  MAPGEN too. These tools write it, with its `.tiledef`, in the directory where you run them:
 
 ```
-// game_data/patches/btiles/cpc_art.gdata
-PATCH_BTILE NAME=tiles_r0_wall
-	CPC_PNG_DATA	FILE=game_data/png/tiles_cpc.png XPOS=0 YPOS=0 WIDTH=32 HEIGHT=16
-END_BTILE
+cd game_data/png
+../../rage1/tools/tileset-rotate.sh -r tiles.png	# to the right, in tiles_rr.png (-l: to the left)
+../../rage1/tools/tileset-mirror.sh -h tiles.png	# left and right, in tiles_mh.png (-v: up and down)
 ```
 
-`tiles_cpc.png` is a copy of the tileset, painted with the colours of the CPC, and the position and the size
-are those of the line `PNG_DATA` of the BTile. In the other modes that draw `CPC_PNG_DATA`, `1` and `1_IMASK`,
-the same patch gives the BTile up to 4 colours in each cell. `CPC_PNG_DATA` cannot rotate or mirror, so for a
-rotated or mirrored BTile draw that piece as it is on the map. And don't use `--coalesce-tiny-btiles` then: its
-BTiles are in no image.
+- A graphic that is in no tileset is an error. One that has only bright green and black can look like a
+  hotzone. If you have graphics like that, choose another colour for the hotzones with `--hotzone-color`, one that
+  you don't use in any graphic.
+- `--coalesce-tiny-btiles` cannot be used with it, because its BTiles are in no tileset. [To save
+  memory](#to-save-memory), put larger BTiles in the `.tiledef`, or use `--auto-tileset-btiles`.
+- `--hotzone-color` and `--auto-hotzone-bgcolor` are among the 27 colours too.
+- The ZX and the modes `1_MONO` and `2` don't draw CPC art. If the game is also for them, it needs two maps: see
+  [above](#the-size-of-the-screens).
 
 ### Optional ones
 
@@ -342,6 +356,7 @@ BTiles are in no image.
 | `--auto-hotzone-bgcolor <RRGGBB>` | any | Makes doors only in the holes that are all of this colour |
 | `--auto-hotzone-width <n>` | 8 | Width of the automatic hotzones, in pixels, on each side of the border: 5 or more |
 | `--hotzone-color <RRGGBB>` | `00FF00` | The colour of the hotzones that you draw |
+| `--cpc-colors` | no | The map and the tilesets have the colours of the CPC: see [above](#the-colours-on-the-cpc) |
 | `--generate-check-map` | no | Draws an image with all that was recognised: see [below](#step-5-look-at-the-check-map) |
 | `--coalesce-tiny-btiles` | no | Joins neighbour BTiles of one cell into larger ones, to save memory: see [below](#to-save-memory) |
 | `--auto-tileset-btiles` | no | Also looks for parts of the BTiles of the tileset: see [below](#to-save-memory) |
@@ -350,7 +365,8 @@ BTiles are in no image.
 | `--update-tileset-cache` | no | Writes that file |
 | `--tileset-cache-file <file>` | `mapgen-tileset-cache.gz` | The name of that file |
 
-The colours must be among the 15 of the ZX (their table is in [BTiles](05-BTILES.md)). You can write
+The colours must be among the 15 of the ZX (their table is in [BTiles](05-BTILES.md)), or the 27 of the CPC with
+`--cpc-colors`. You can write
 them in capitals or in lower case: `00FF00` or `00ff00`.
 
 ## Step 5: look at the check map
@@ -509,8 +525,9 @@ rage1/tools/mapgen.pl --use-tileset-cache --update-tileset-cache (the other opti
 ```
 
 The first time, the file does not exist: you see a warning, MAPGEN does all the work, and writes it.
-The next times it reads it. **It does not notice that you changed a tileset or a `.tiledef`: delete
-the file when you do.**
+The next times it reads it. **It does not notice that you changed or added a tileset or a
+`.tiledef`: delete the file when you do.** A file made with `--cpc-colors` is not used without
+it, nor the other way round: you see a warning.
 
 ## BTILEGEN: only the BTiles
 
@@ -535,6 +552,7 @@ END_BTILE
 - You can give it several PNG files. Each one needs its `.tiledef`.
 - Run it from the directory of the game too, for the same reason.
 - It ignores the types: you decide what each BTile is when you place it.
+- For [CPC art](#the-colours-on-the-cpc), add `--cpc-colors`: it writes `CPC_PNG_DATA` instead of `PNG_DATA`.
 - You don't need it for MAPGEN, which writes its own BTiles.
 
 ## Common mistakes
@@ -546,10 +564,13 @@ END_BTILE
 | `** Error: all PNG files except the main map must have associated .tiledef files`, and a list | A tileset without `.tiledef`, or with another name | Give it one with the same name, in the same directory |
 | `** Error: there is no main map: all PNG files have an associated .tiledef file` | You gave no map | Add the map. It must not have a `.tiledef` |
 | `--hotzone-color must be one of the 15 ZX colors` (or `--auto-hotzone-bgcolor`) | The colour is not one of the ZX, or is not written as `RRGGBB` | Take it from the table in [BTiles](05-BTILES.md) |
+| `--hotzone-color must be one of the 27 CPC colors` (or `--auto-hotzone-bgcolor`) | The same, with `--cpc-colors` | Each of its parts is `00`, `80` or `FF` |
+| `--coalesce-tiny-btiles can not be used with --cpc-colors` | Its BTiles are in no tileset | Take it out: see [The colours on the CPC](#the-colours-on-the-cpc) |
+| `** WARNING: game_data/png/map.png: color 7F7F10 is not a CPC color` | With `--cpc-colors`, a colour that the CPC does not have | Nothing, if the colour that it says is right. If not, change it in the image |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | The size of the map is wrong | Make it an exact number of cells |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (or rows) | `--screen-cols` or `--screen-rows` is wrong, or the map is | Correct the one that is wrong |
 | `--auto-hotzone-width must be 5 or more: the hero is not over a narrower HOTZONE` (or `112 or less: the hero must fit in the screen next to the HOTZONE`) | The automatic hotzones would be too narrow, or too wide for the screen | Use 8, which is the default |
-| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels |
+| `** Error: The following main map cells (row,col) could not be identified as BTILEs:` and `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | A graphic is out of the grid, has other colours, or is not in the tileset; or a hotzone has another colour | Go to that pixel of the map in your editor. If there are many, the whole graphic is probably moved by some pixels. With `--cpc-colors`, a graphic that is rotated or mirrored must be in a tileset [like that](#the-colours-on-the-cpc) |
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` and `Cell (4,5) (pixel x=42,y=33)` | A hotzone is smaller than 4x4 pixels or is not filled, or there are loose pixels of its colour; or a part of it is [equal to a cell of a tileset](#doors-that-you-draw) | Go to that pixel of the map in your editor, and make it larger or delete it, or use another `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | A graphic has cells all of the colour of the hotzones. If you drew a hotzone there, it, or a part of it, was [taken for that BTile](#doors-that-you-draw) | Use another `--hotzone-color`. If it is a graphic and not a hotzone, there is nothing to do |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | You drew a hotzone on an empty screen, or across the border with one. The numbers are pixels of the map, and the row and the column of the screen | Draw something on that screen, or delete the hotzone |

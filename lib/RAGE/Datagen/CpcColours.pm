@@ -36,7 +36,7 @@ use RAGE::CPCGfx;
 use RAGE::Datagen::BuildFeatures qw( cpc_mode );
 
 use Exporter 'import';
-our @EXPORT_OK = qw( cpc_pens cpc_colours load_cpc_png_region png_pixel_rgb fw_of_rgb is_cpc_rgb is_color_map_key hw_ink_of_fw fw_of_color_name );
+our @EXPORT_OK = qw( cpc_pens cpc_colours load_cpc_png_region png_pixel_rgb fw_of_rgb rgb_of_fw is_cpc_rgb is_color_map_key hw_ink_of_fw fw_of_color_name );
 
 my @zx_names = qw( BLACK BLUE RED MAGENTA GREEN CYAN YELLOW WHITE );
 my %zx_index = map { $zx_names[ $_ ] => $_ } 0 .. 7;
@@ -92,6 +92,9 @@ sub fw_of_rgb {
         ( $rgb =~ /^(..)(..)(..)$/ );
     return 9 * $g + 3 * $r + $b;
 }
+
+# the PNG colour 'RRGGBB' of firmware colour 0..26
+sub rgb_of_fw { return join( '', map { ( '00', '80', 'FF' )[ $_ ] } _levels( $_[0] ) ); }
 
 # ( ink, paper, bright ) of a ZX attribute written as in .gdata: INK_<colour>,
 # PAPER_<colour>, BRIGHT and FLASH joined by '|', or a number
