@@ -20,10 +20,20 @@
 #    offset is checked by T-mapgen-01); --generate-check-map; without --auto-hotzones only drawn
 #    hotzones exist, a drawn one across a border is split in two with warp
 #    rules; --hotzone-color; --auto-hotzone-width; --auto-hotzones puts
-#    hotzones only over holes of the background colour in a border ("tries to
+#    hotzones only over holes in a border ("tries to
 #    find holes between screens", MAPGEN.md): none on a walled border, one
 #    over the gap only on a border with one gap, none when
 #    --auto-hotzone-bgcolor is a colour the gap is not;
+#  - --auto-hotzones looks for the obstacles, not for the pixels (#550): a wall
+#    with black lines is no hole, a decoration, item or crumb in a hole does
+#    not close nor split it, a passage at a corner has a hotzone; where the
+#    other screen has a wall next to the hole the hotzone is shorter, so that
+#    its rule (5 pixels of the hero over the hotzone) fires only where he fits
+#    in the hole; a hole too narrow for that, or with an obstacle or harmful
+#    BTILE where he would land, gives a warning; --auto-hotzone-width must be 5
+#    or more, and leave room for the hero in the screen; a drawn hotzone gives
+#    a warning if it has less than 5 pixels at a side of the border, or if the
+#    hero can land on an obstacle or harmful BTILE with it;
 #  - the defaults the usage text shows for --auto-hotzone-width,
 #    --hotzone-color and --tileset-cache-file are the ones used (#493);
 #  - --coalesce-tiny-btiles names its BTILEs with valid characters only, even
@@ -313,14 +323,14 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
         fails( "$opt $_", mapgen( $dir, @STD, $opt, $_, 'tiles.png', 'map.png' ), qr/^\Q$opt\E must be one of the 15 ZX colors/m ) for qw( FF00FE magenta C000FF );
     }
 
-    # --auto-hotzones --auto-hotzone-width 4, nothing drawn
+    # --auto-hotzones --auto-hotzone-width 6, nothing drawn
     fill_rect( "$dir/map.png", $img, 56, 16, 71, 31, '000000' );
-    $res = mapgen( $dir, @STD, '--auto-hotzones', '--auto-hotzone-width', 4, 'tiles.png', 'map.png' );
+    $res = mapgen( $dir, @STD, '--auto-hotzones', '--auto-hotzone-width', 6, 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, '--auto-hotzones: exit 0' ) or diag( $res->{'all'} );
     my @hz0 = gdata( $dir, 'map/AutoScreen_000_000.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+X=(\d+) Y=\d+ PIX_WIDTH=(\d+)/mg;
     my @hz1 = gdata( $dir, 'map/AutoScreen_000_001.gdata' ) =~ /^\s*HOTZONE\s+NAME=\S+\s+X=(\d+) Y=\d+ PIX_WIDTH=(\d+)/mg;
-    is( "@hz0 / @hz1", '60 4 / 0 4', '--auto-hotzone-width 4: one hotzone each side of the border, 4 pixels wide' );
-    like( gdata( $dir, 'flow/AutoScreen_000_000.gdata' ), qr/DEST_SCREEN=AutoScreen_000_001 DEST_HERO_X=4\b/, '--auto-hotzone-width 4: warp right to x 4' );
+    is( "@hz0 / @hz1", '58 6 / 0 6', '--auto-hotzone-width 6: one hotzone each side of the border, 6 pixels wide' );
+    like( gdata( $dir, 'flow/AutoScreen_000_000.gdata' ), qr/DEST_SCREEN=AutoScreen_000_001 DEST_HERO_X=6\b/, '--auto-hotzone-width 6: warp right to x 6' );
 }
 
 # --auto-hotzones on a border walled from top to bottom: no hole, no hotzone
@@ -364,6 +374,7 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
     $blue->copy( $tiles, 0, 0, 0, 0, 32, 16 );
     $blue->filledRectangle( 0, 16, 7, 23, $blue->colorAllocate( 0, 0, 255 ) );
     write_file( "$dir/tiles.png", $blue->png );
+    write_file( "$dir/tiles.tiledef", $TILEDEF . "blue 2 0 1 1 decoration\n" );
     fill_rect( "$dir/map.png", $img, 56, 16, 71, 31, '0000FF' );
     my $res = mapgen( $dir, @STD, '--auto-hotzones', '--auto-hotzone-bgcolor', '0000ff', 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, '--auto-hotzone-bgcolor 0000ff: exit 0' ) or diag( $res->{'all'} );
@@ -493,6 +504,160 @@ for my $size ( [ 9, 1 ], [ 1, 7 ] ) {
     fill_rect( "$dir/map.png", $img, 40, 32, 44, 39, '00FF00' );
     my $res = mapgen( $dir, @STD, 'tiles.png', 'map.png' );
     is( $res->{'status'}, 0, 'two hotzones that touch: exit 0' ) or diag( $res->{'all'} );
+}
+
+######## automatic hotzones and the obstacles (#550)
+
+# Two screens of 16x12 cells side by side, hero of 16x16, 8-pixel hotzones.
+# Each map is drawn with the left and right screens as text, a character for
+# each cell: '#' wall, 'P' obstacle with 4 black lines, 't' decoration with no
+# black line, 'i' item, 'c' crumb, 'h' harmful, '.' nothing.
+{
+    my %cell = ( '#' => [ 0, 0 ], 'P' => [ 2, 0 ], 't' => [ 2, 1 ], 'i' => [ 2, 2 ], 'h' => [ 2, 3 ], 'c' => [ 3, 0 ] );
+    my $sheet = GD::Image->new( 32, 32, 1 );
+    my ( $black, $red ) = ( $sheet->colorAllocate( 0, 0, 0 ), $sheet->colorAllocate( 255, 0, 0 ) );
+    $sheet->filledRectangle( 0, 0, 31, 31, $black );
+    $sheet->copy( $tiles, 0, 0, 0, 0, 32, 16 );
+    $sheet->filledRectangle( 0, 16, 7, 19, $red );				# P
+    $sheet->setPixel( 8 + $_, 16 + $_, $red ) for 0 .. 7;			# t
+    $sheet->filledRectangle( 18, 18, 21, 21, $red );				# i
+    $sheet->filledRectangle( 24, 17, 31, 18, $red );				# h
+    $sheet->filledRectangle( 3, 24, 4, 31, $red );				# c
+    my $tiledef = $TILEDEF . "plat 2 0 1 1 obstacle\ntex 2 1 1 1 decoration\nitem 2 2 1 1 item\n" .
+        "lava 2 3 1 1 harmful\ncrumb 3 0 1 1 crumb type=dot\n";
+    my $game = "BEGIN_GAME_CONFIG\n\tCRUMB_TYPE NAME=dot BTILE=dot\nEND_GAME_CONFIG\n";
+
+    # door_map( $args, \@left, \@right ): runs mapgen and returns its result, with
+    # 'hz' => the hotzones of the two screens, "left Y+HEIGHT ... / right ..."
+    my $door_map = sub {
+        my ( $args, $left, $right, $drawn ) = @_;
+        my $dir = tempdir( CLEANUP => 1 );
+        write_file( "$dir/tiles.png", $sheet->png );
+        write_file( "$dir/tiles.tiledef", $tiledef );
+        write_file( "$dir/gd/game_config/Game.gdata", $game );
+        my $img = GD::Image->new( 256, 8 * @$left, 1 );
+        $img->filledRectangle( 0, 0, 255, 8 * @$left - 1, $img->colorAllocate( 0, 0, 0 ) );
+        for my $r ( 0 .. $#{ $left } ) {
+            my @line = split( //, $left->[ $r ] . $right->[ $r ] );
+            for my $c ( grep { $line[ $_ ] ne '.' } 0 .. $#line ) {
+                $img->copy( $sheet, 8 * $c, 8 * $r, 8 * $cell{ $line[ $c ] }[1], 8 * $cell{ $line[ $c ] }[0], 8, 8 );
+            }
+        }
+        $img->filledRectangle( @$drawn, $img->colorAllocate( 0, 255, 0 ) ) if $drawn;
+        write_file( "$dir/map.png", $img->png );
+        my $res = mapgen( $dir, '--screen-cols', 16, '--screen-rows', scalar( @$left ), '--game-data-dir', 'gd',
+            '--game-area-top', 0, '--game-area-left', 0, '--hero-sprite-width', 16, '--hero-sprite-height', 16,
+            @$args, 'tiles.png', 'map.png' );
+        $res->{'hz'} = join( ' / ', map {
+            join( ' ', map { join( '+', @$_ ) } sort { $a->[0] <=> $b->[0] } map { [ /Y=(\d+) PIX_WIDTH=\d+ PIX_HEIGHT=(\d+)/ ] }
+                grep { /^\s*HOTZONE\s/ } split( /\n/, gdata( $dir, "map/AutoScreen_000_00$_.gdata" ) ) ) } 0, 1 );
+        $res->{'rules'} = join( ' / ', map { scalar( () = gdata( $dir, "flow/AutoScreen_000_00$_.gdata" ) =~ /WARP_TO_SCREEN/g ) } 0, 1 );
+        return $res;
+    };
+    # rows( $border, $rest ): 12 rows of a screen: walls at the top and bottom
+    # rows, and the 10 characters of $border, from top to bottom, at the column
+    # next to the border of the left (side 0) or right (side 1) screen
+    my $rows = sub {
+        my ( $side, $column, $depth ) = @_;
+        $depth //= 1;
+        my @r = ( '#' x 16 );
+        push @r, ( $side ? ( $_ x $depth ) . ( '.' x ( 15 - $depth ) ) . '#' : '#' . ( '.' x ( 15 - $depth ) ) . ( $_ x $depth ) ) for split( //, $column );
+        return [ @r, '#' x 16 ];
+    };
+    my $auto = [ '--auto-hotzones' ];
+    my $open = '.' x 10;
+    my $check = sub {
+        my ( $name, $res, $hz, $err ) = @_;
+        is( $res->{'status'}, 0, "$name: exit 0" ) or diag( $res->{'all'} );
+        is( $res->{'hz'}, $hz, "$name: hotzones" );
+        ref( $err ) ? like( $res->{'err'}, $err, "$name: warning" ) : is( $res->{'err'}, $err // '', "$name: no message" );
+    };
+
+    $check->( 'open border', $door_map->( $auto, $rows->( 0, $open ), $rows->( 1, $open ) ), '8+80 / 8+80' );
+    $check->( 'wall with black lines at one side', $door_map->( $auto, $rows->( 0, $open ), $rows->( 1, 'P' x 10 ) ), ' / ' );
+    $check->( 'decorated floor', $door_map->( $auto, $rows->( 0, 't' x 10, 4 ), $rows->( 1, 't' x 10, 4 ) ), '8+80 / 8+80' );
+    $check->( 'items and crumbs in the hole', $door_map->( $auto, $rows->( 0, '...i......' ), $rows->( 1, '......c...' ) ), '8+80 / 8+80' );
+
+    # a passage of 2 cells at the top corner of the screens, walls on both sides
+    {
+        my ( $l, $r ) = ( $rows->( 0, '.#########', 2 ), $rows->( 1, '.#########', 2 ) );
+        ( $l->[0], $r->[0] ) = ( '#' . '.' x 15, '.' x 15 . '#' );
+        $check->( 'passage at a corner', $door_map->( $auto, $l, $r ), '0+16 / 0+16' );
+        $check->( 'passage at a corner, width 16', $door_map->( [ @$auto, '--auto-hotzone-width', 16 ], $l, $r ), '0+16 / 0+16' );
+    }
+
+    # a hole of 4 cells (y 32-63) in the wall of the right screen only.  From the
+    # left the hero can be at any y: the rule must fire only with him at y 32 to
+    # 48, and it fires with y + 11 >= top and y + 4 <= bottom of the hotzone.
+    # From the right the wall keeps him in the hole
+    {
+        my $res = $door_map->( $auto, $rows->( 0, $open ), $rows->( 1, '###....###' ) );
+        $check->( 'wall at the other side only', $res, '43+10 / 32+32' );
+        my ( $y, $h ) = $res->{'hz'} =~ /^(\d+)\+(\d+)/;
+        is( join( ' ', grep { ( $_ + 11 >= $y ) && ( $_ + 4 <= $y + $h - 1 ) } 8 .. 72 ), join( ' ', 32 .. 48 ),
+            'wall at the other side only: the rule fires where the hero fits in the hole, and nowhere else' );
+    }
+    $check->( 'walls at both sides of a narrow hole', $door_map->( $auto, $rows->( 0, '####..####' ), $rows->( 1, '####..####' ) ), '40+16 / 40+16' );
+    $check->( 'hole of 3 cells, wall at the other side only', $door_map->( $auto, $rows->( 0, $open ), $rows->( 1, '####...###' ) ), '51+2 / 40+24' );
+    {
+        my $res = $door_map->( $auto, $rows->( 0, $open ), $rows->( 1, '####..####' ) );
+        is( $res->{'rules'}, '1 / 1', 'hole of 2 cells, wall at the other side only: a door' );
+        like( $res->{'err'}, qr/^\*\* WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes from screen \(0,0\) to \(0,1\), at pixels y=40\.\.55 of the map: make the hole 24 pixels or more, or put a wall at the side he comes from\n\z/,
+            'hole of 2 cells, wall at the other side only: one warning' );
+    }
+
+    # a block two cells behind the border, at the rows of the lower half of the
+    # hole: he can land at the upper half only
+    {
+        my $r = $rows->( 1, $open );
+        substr( $r->[ $_ ], 2, 1 ) = '#' for 6 .. 10;
+        $check->( 'obstacle where the hero would land', $door_map->( $auto, $rows->( 0, $open ), $r ), '8+29 / 8+80' );
+        substr( $r->[ $_ ], 2, 1 ) = '#' for 1 .. 5;
+        $check->( 'obstacle all along the landing', $door_map->( $auto, $rows->( 0, $open ), $r ), ' / 8+80',
+            qr/^\*\* WARNING: No automatic HOTZONE from screen \(0,0\) to \(0,1\), at pixels y=8\.\.87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border, and the hero needs that space\n\z/ );
+        substr( $r->[ $_ ], 2, 1 ) = 'h' for 1 .. 10;
+        $check->( 'harmful all along the landing', $door_map->( $auto, $rows->( 0, $open ), $r ), ' / 8+80', qr/^\*\* WARNING: No automatic HOTZONE from screen \(0,0\) to \(0,1\),[^\n]*\n\z/ );
+    }
+
+    # an obstacle inside a wide hotzone, not at the border itself: on the side
+    # where he goes, and then (from the right) on the side he comes from
+    {
+        my $r = $rows->( 1, $open );
+        substr( $r->[ $_ ], 1, 1 ) = '#' for 1 .. 10;
+        my $res = $door_map->( [ @$auto, '--auto-hotzone-width', 16 ], $rows->( 0, $open ), $r );
+        $check->( 'obstacle inside a wide hotzone', $res, ' / ',
+            qr/^\*\* WARNING: No automatic HOTZONE from screen \(0,0\) to \(0,1\), at pixels y=8\.\.87 of the map: an obstacle or harmful BTILE is less than 32 pixels away from the border, and the hero needs that space\n\z/ );
+        my $l = $rows->( 0, $open );
+        substr( $l->[ $_ ], 14, 1 ) = '#' for 5 .. 10;
+        $res = $door_map->( [ @$auto, '--auto-hotzone-width', 16 ], $l, $rows->( 1, $open ) );
+        is( $res->{'hz'}, '8+32 / 8+21', 'obstacle inside a wide hotzone, on part of the hole: a door in the rest' );
+    }
+
+    # a hole that is not wanted for its colour is no wall: no warning
+    {
+        my ( $l, $r ) = map { $rows->( $_, 't' . $open =~ s/^.//r ) } 0, 1;
+        $check->( '--auto-hotzone-bgcolor, decoration next to a hole', $door_map->( [ @$auto, '--auto-hotzone-bgcolor', '000000' ], $l, $r ), '16+72 / 16+72' );
+        ( $l, $r ) = map { $rows->( $_, '.t..t.....' ) } 0, 1;
+        $check->( '--auto-hotzone-bgcolor, hole of 2 cells between decorations', $door_map->( [ @$auto, '--auto-hotzone-bgcolor', '000000' ], $l, $r ), '24+16 48+40 / 24+16 48+40' );
+    }
+
+    # --auto-hotzone-width: 5 pixels or more, and the hero must fit next to it
+    {
+        my @map = ( $rows->( 0, $open ), $rows->( 1, $open ) );
+        fails( "--auto-hotzone-width $_", $door_map->( [ @$auto, '--auto-hotzone-width', $_ ], @map ), qr/^--auto-hotzone-width must be 5 or more/m ) for -4, 0, 4;
+        fails( '--auto-hotzone-width 113', $door_map->( [ @$auto, '--auto-hotzone-width', 113 ], @map ), qr/^--auto-hotzone-width must be 112 or less/m );
+        is( $door_map->( [ @$auto, '--auto-hotzone-width', 5 ], @map )->{'hz'}, '8+80 / 8+80', '--auto-hotzone-width 5: accepted' );
+    }
+
+    # drawn hotzones (x_min, y_min, x_max, y_max of the map)
+    $check->( 'drawn hotzone', $door_map->( [], $rows->( 0, $open ), $rows->( 1, $open ), [ 120, 40, 135, 55 ] ), '40+16 / 40+16' );
+    $check->( 'drawn hotzone, 4 pixels at a side', $door_map->( [], $rows->( 0, $open ), $rows->( 1, $open ), [ 124, 40, 135, 55 ] ), '40+16 / 40+16',
+        qr/^\*\* WARNING: Hotzone \(124,40\)-\(127,55\) has only 4 pixels at a side of the border, and the hero is not over it with less than 5: he cannot go from screen \(0,0\) to \(0,1\), at pixels y=40\.\.55 of the map\n\z/ );
+    $check->( 'drawn hotzone, wall at the other side only', $door_map->( [], $rows->( 0, $open ), $rows->( 1, '####..####' ), [ 120, 40, 135, 55 ] ), '40+16 / 40+16',
+        qr/^\*\* WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes from screen \(0,0\) to \(0,1\), at pixels y=40\.\.55 of the map, with the hotzone that is drawn there\n\z/ );
+
+    # an automatic door is not added where the user has drawn one
+    $check->( 'drawn hotzone in an open border', $door_map->( $auto, $rows->( 0, '####..####' ), $rows->( 1, '####..####' ), [ 120, 40, 135, 55 ] ), '40+16 / 40+16' );
 }
 
 ######## hotzones on screens without BTILEs (#544)

@@ -198,7 +198,8 @@ Una **hotzone** es un rectángulo invisible que hace algo cuando el héroe está
 
 ### Puertas automáticas: --auto-hotzones
 
-Con `--auto-hotzones`, una puerta es un **hueco negro en la pared entre dos pantallas**. No dibujas nada.
+Con `--auto-hotzones`, una puerta es un **hueco en la pared entre dos pantallas**: una parte del borde sin
+obstáculos a ninguno de los dos lados. No dibujas nada.
 Este es el hueco entre `StartScreen` y `Corridor`, ampliado:
 
 ![El hueco entre dos pantallas, con una hotzone a cada lado del borde, y los dos sitios donde aparece el héroe](../img/15-door.png)
@@ -209,10 +210,26 @@ Este es el hueco entre `StartScreen` y `Corridor`, ampliado:
 - Conserva su altura: ir a la izquierda o a la derecha solo cambia su X, e ir hacia arriba o hacia abajo
   solo su Y.
 
-MAPGEN escribe una hotzone por cada hueco de 4 píxeles o más a lo largo del borde. En las esquinas de las
-pantallas, los primeros píxeles (tantos como el ancho de la hotzone) no cuentan.
+Lo que cierra un hueco es un **obstáculo**. El suelo puede tener decoraciones, objetos o crumbs: la puerta se
+hace igual. Un tile de suelo tiene que ser `decoration` en su `.tiledef`: las celdas que no están ahí son
+obstáculos.
 
-Si no quieres una puerta ahí, cierra la pared.
+MAPGEN solo hace una puerta **donde cabe el héroe**:
+
+- El hueco tiene que ser tan grande como el héroe, o más.
+- Al otro lado, el sitio donde aparece tiene que estar libre: el ancho de la hotzone más el tamaño del héroe,
+  24 píxeles desde el borde para un héroe de 16. No pongas ahí obstáculos, ni BTiles `harmful`. Si solo está
+  libre una parte, la puerta está solo en esa parte.
+- **La mejor puerta tiene el mismo hueco en las paredes de las dos pantallas.** Si solo una de ellas tiene
+  pared, el héroe puede llegar al borde por un lado del hueco. Entonces MAPGEN hace más corta la hotzone, para
+  que solo pase por donde cabe. Para eso, el hueco tiene que ser de 3 celdas o más para un héroe de 2 (en
+  píxeles, el doble del héroe menos 9).
+
+Cuando no puede hacerlo bien, MAPGEN da un [aviso](#errores-frecuentes) con el sitio. Cada sentido de
+una puerta se mira por separado: si puede ir pero no volver, el aviso es sobre la vuelta.
+
+No hay puerta automática donde has [dibujado una hotzone](#puertas-que-dibujas-tú) junto al borde. Si no quieres
+una puerta, cierra la pared con un obstáculo.
 
 ### Puertas que dibujas tú
 
@@ -233,6 +250,9 @@ color que indiques en `--hotzone-color`. Esto funciona con `--auto-hotzones` y s
   otros tamaños, y una demasiado pequeña que toca otra más grande se ignora sin ningún mensaje.
 - El resto de las celdas que toca tiene que ser negro.
 - El rectángulo verde del centro de la segunda pantalla es una hotzone dentro de una sola pantalla.
+- Una puerta necesita 5 píxeles o más a cada lado del borde: sobre una más estrecha, el héroe no está encima. Y
+  lo lleva al otro lado también si hay una pared en medio, o un obstáculo donde aparece. MAPGEN te avisa de las dos cosas, pero
+  escribe la puerta como la dibujaste.
 - Una hotzone en una pantalla sin BTiles, o que cruza el borde con una así, se deja fuera. MAPGEN te dice
   cuál es.
 - Tus gráficos pueden tener verde brillante: los píxeles de un BTile nunca son parte de una hotzone. Pero si
@@ -290,13 +310,42 @@ Una pantalla del mapa puede ser tan grande como la pantalla de la máquina:
   [overlay](17-CPC.md#un-solo-juego-para-el-zx-y-el-cpc-overlays) del CPC 464. Da a las pantallas los mismos nombres en los dos
   ficheros `.mapdef`, para que las del CPC sustituyan a las otras.
 
+### Los colores en el CPC
+
+**Dibuja el mapa y los tilesets con los colores del ZX, y dos en cada celda, también para el CPC.** MAPGEN
+convierte cualquier otro color en el más parecido del ZX, y se queda con dos en cada celda. Así puede tomar dos
+tiles por el mismo, y entonces una pared puede ser una decoración en el juego. A veces hay un mensaje, `color
+... detected but ignored`, y a veces ninguno. Dos tiles tienen que ser distintos también en esos colores.
+
+MAPGEN solo escribe `PNG_DATA`, los gráficos del ZX:
+
+- **Los modos `1` y `1_IMASK`** los dibujan con dos colores en cada celda. Elige cuáles con
+  [`CPC_COLOR_MAP`](17-CPC.md#cpc_color_map-a-qué-color-del-cpc-va-cada-color-del-zx).
+- **Los modos `1_MONO` y `2`** los dibujan con una sola tinta, como los gráficos del ZX de cualquier juego.
+- **Los modos `0` y `0_IMASK`** no los dibujan: la compilación se para con `CPC_MODE 0 draws CPC art only, and it
+  has none: give it CPC_PNG_DATA`. Dáselos a cada BTile con un [parche](#añadir-cosas-a-mano). El nombre es
+  el que está en los ficheros `btiles/auto_<nombre>.gdata`:
+
+```
+// game_data/patches/btiles/cpc_art.gdata
+PATCH_BTILE NAME=tiles_r0_wall
+	CPC_PNG_DATA	FILE=game_data/png/tiles_cpc.png XPOS=0 YPOS=0 WIDTH=32 HEIGHT=16
+END_BTILE
+```
+
+`tiles_cpc.png` es una copia del tileset, pintada con los colores del CPC, y la posición y el tamaño son los
+de la línea `PNG_DATA` del BTile. En los otros modos que dibujan `CPC_PNG_DATA`, `1` y `1_IMASK`, el mismo
+parche da al BTile hasta 4 colores en cada celda. `CPC_PNG_DATA` no puede girar ni reflejar, así que para un BTile
+girado o reflejado dibuja ese trozo como está en el mapa. Y entonces no uses `--coalesce-tiny-btiles`: sus
+BTiles no están en ninguna imagen.
+
 ### Las opcionales
 
 | Opción | Por defecto | Qué hace |
 |---|---|---|
 | `--auto-hotzones` | no | Hace puertas en los huecos entre pantallas |
-| `--auto-hotzone-bgcolor <RRGGBB>` | `000000` | El color de los huecos |
-| `--auto-hotzone-width <n>` | 8 | Ancho de las hotzones automáticas, en píxeles, a cada lado del borde |
+| `--auto-hotzone-bgcolor <RRGGBB>` | cualquiera | Hace puertas solo en los huecos que son todos de este color |
+| `--auto-hotzone-width <n>` | 8 | Ancho de las hotzones automáticas, en píxeles, a cada lado del borde: 5 o más |
 | `--hotzone-color <RRGGBB>` | `00FF00` | El color de las hotzones que dibujas tú |
 | `--generate-check-map` | no | Dibuja una imagen con todo lo que se ha reconocido: ver [más abajo](#paso-5-mira-el-mapa-de-comprobación) |
 | `--coalesce-tiny-btiles` | no | Une los BTiles vecinos de una celda en otros más grandes, para ahorrar memoria: ver [más abajo](#para-ahorrar-memoria) |
@@ -505,10 +554,14 @@ END_BTILE
 | `--hotzone-color must be one of the 15 ZX colors` (o `--auto-hotzone-bgcolor`) | El color no es uno de los del ZX, o no está escrito como `RRGGBB` | Tómalo de la tabla de [BTiles](05-BTILES.md) |
 | `** Error: dimensions of PNG map file ... are not a multiple of 8` | El tamaño del mapa está mal | Haz que sea un número exacto de celdas |
 | `** Error: cell columns of PNG map file ... (72) must be a multiple of screen width (30 columns)` (o filas) | Está mal `--screen-cols` o `--screen-rows`, o lo está el mapa | Corrige el que esté mal |
+| `--auto-hotzone-width must be 5 or more: the hero is not over a narrower HOTZONE` (o `112 or less: the hero must fit in the screen next to the HOTZONE`) | Las hotzones automáticas serían demasiado estrechas, o demasiado anchas para la pantalla | Usa 8, que es el valor por defecto |
 | `** Error: The following main map cells (row,col) could not be identified as BTILEs:` y `Cell (2,23) (pixel x=184,y=16) matches no BTILE` | Un gráfico está fuera de la cuadrícula, tiene otros colores, o no está en el tileset; o una hotzone tiene otro color | Ve a ese píxel del mapa en tu editor. Si hay muchos, probablemente todo el gráfico está movido unos píxeles |
 | `** Error: The areas of the HOTZONE color at the following main map cells (row,col) are too small for a HOTZONE` y `Cell (4,5) (pixel x=42,y=33)` | Una hotzone es más pequeña de 4x4 píxeles o no está rellena, o hay píxeles sueltos de su color; o una parte de ella es [igual a una celda de un tileset](#puertas-que-dibujas-tú) | Ve a ese píxel del mapa en tu editor, y hazla más grande o bórrala, o usa otro `--hotzone-color` |
 | `** WARNING: BTILE tiles_r0_cell_r000c004, first found at cell (3,3) (pixel x=24,y=24), has cells filled with the HOTZONE color` | Un gráfico tiene celdas todas del color de las hotzones. Si dibujaste ahí una hotzone, toda ella o una parte se ha [tomado por ese BTile](#puertas-que-dibujas-tú) | Usa otro `--hotzone-color`. Si es un gráfico y no una hotzone, no hay que hacer nada |
 | `** WARNING: Hotzone (56,16)-(71,31) left out: no BTILEs in screen (0,1)` | Has dibujado una hotzone en una pantalla vacía, o cruzando el borde con una. Los números son píxeles del mapa, y la fila y la columna de la pantalla | Dibuja algo en esa pantalla, o borra la hotzone |
+| `** WARNING: No automatic HOTZONE from screen (0,0) to (0,1), at pixels y=8..87 of the map: an obstacle or harmful BTILE is less than 24 pixels away from the border, and the hero needs that space` | Hay un hueco, pero no hay sitio libre para el héroe, así que no hay puerta en ese sentido | Aparta el obstáculo del borde, o cierra el hueco |
+| `** WARNING: The hero can go through a wall or land on an obstacle or harmful BTILE when he goes from screen (0,0) to (0,1), at pixels y=40..55 of the map` | El hueco es demasiado estrecho, y solo una de las pantallas tiene pared, así que el héroe puede pasar por un lado del hueco. O una hotzone que has dibujado lo lleva a través de una pared o a un obstáculo | Haz el hueco del tamaño que dice el mensaje, o pon la misma pared en las dos pantallas. Si la has dibujado tú, mueve la hotzone o el obstáculo |
+| `** WARNING: Hotzone (124,40)-(127,55) has only 4 pixels at a side of the border` | Has dibujado una puerta demasiado estrecha por un lado, y el héroe no puede pasar en ese sentido | Dibújala con 8 píxeles a cada lado |
 | `** Error: Hotzone (..)-(..) covers more than 2 screens` | Un rectángulo en una esquina de cuatro pantallas | Dibuja uno para cada borde |
 | `** Error: screen(0,7): column 7 is outside of the map (max allowed: 2)` | Una línea del `.mapdef` tiene una posición equivocada | Corrígela. Son pantallas, no celdas, y empiezan en 0 |
 | `...mapdef:2: row must be an integer value` (o column) | Una línea del `.mapdef` no empieza con la fila y la columna | Corrígela |
@@ -528,7 +581,7 @@ Cuando compilas el juego:
 | `duplicate ITEM name` | El mismo objeto está dos veces en el mapa | Deja uno. Para cosas que se repiten, usa un crumb |
 | Una pantalla a la que cambiaste el nombre sigue en el juego | MAPGEN no borra los ficheros antiguos | Bórralos |
 | Los cambios que hiciste en una pantalla han desaparecido | Los escribiste en un fichero generado | Usa un `PATCH_SCREEN` |
-| El héroe aparece dentro de una pared cuando cambia de pantalla | Hay una pared justo detrás de la puerta, donde aparece él | Deja libre el tamaño del héroe al lado de cada hotzone |
+| El héroe aparece dentro de una pared cuando cambia de pantalla | Hay una pared justo detrás de la puerta, donde aparece él, y MAPGEN dio un aviso sobre ello | Mira los [avisos](#errores-frecuentes), y deja libre el tamaño del héroe al lado de cada hotzone |
 | `OBSTACLE: ... COL=32 is out of the screen, COL must be 0..31`, o `HOTZONE: ... is out of the screen`, en los ficheros que ha escrito MAPGEN | Las pantallas del mapa son más grandes que la pantalla de la máquina | Hazlas del mismo tamaño que `GAME_AREA`: ver [El tamaño de las pantallas](#el-tamaño-de-las-pantallas) |
 | `Warning: OBSTACLE: ... nothing of it is in the GAME_AREA`, en los ficheros que ha escrito MAPGEN | Las pantallas del mapa son más grandes que `GAME_AREA`: lo demás no se verá | Hazlas del mismo tamaño: ver [El tamaño de las pantallas](#el-tamaño-de-las-pantallas) |
 | Todo está a unas celdas de su sitio | `--game-area-top` o `--game-area-left` no es el de `GAME_AREA` | Corrígelo, y vuelve a ejecutar MAPGEN |
