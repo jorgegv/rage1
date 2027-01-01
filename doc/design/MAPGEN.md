@@ -54,6 +54,11 @@ only recognises cells that are equal to those of the BTILE files.
   position where he cannot appear. In a hole smaller than twice the hero less 9 pixels, no HOTZONE fires in
   all the good positions and in no bad one, so there is a warning.
 
+- With `--cpc-colors`, two cells are the same one if the 64 pixels have the same CPC colours, and the
+  BTILEs are written with CPC_PNG_DATA. The art of a BTILE always comes from a tileset, never from the
+  map: so the rotated and mirrored graphics must be in a tileset, as CPC_PNG_DATA cannot rotate nor
+  mirror, and `--coalesce-tiny-btiles` cannot be used.
+
 - Empty screens are not written, so no memory is wasted on them.
 
 ## Example

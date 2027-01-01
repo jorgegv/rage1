@@ -15,6 +15,9 @@
   `--auto-hotzone-width` must be 5 or more, as the hero is not over a narrower hotzone.
 - mapgen: a warning for the doors that you draw, if the hero cannot fire them or if they can
   take him through a wall or to an obstacle.
+- mapgen and btilegen: `--cpc-colors`, for maps and tilesets drawn in the 27 colours of the CPC, with
+  any number of them in a cell.  The BTILEs are written with `CPC_PNG_DATA`, so a map can be made for
+  `CPC_MODE` `0` too.  Rotated and mirrored graphics must be in a tileset.
 
 ## 0.8.0 (2027-01-01)
 

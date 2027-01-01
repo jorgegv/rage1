@@ -498,7 +498,7 @@ ellas por ti.
 | Herramienta | Qué hace |
 |---|---|
 | `mapgen.pl` | crea las pantallas a partir de un PNG con el mapa entero: ver [MAPGEN](15-MAPGEN.md) |
-| `btilegen.pl <png>...` | crea BTiles a partir de un PNG con muchos tiles y del fichero `.tiledef` que está a su lado, que dice dónde está cada uno ([BTILEGEN.md](../../design/BTILEGEN.md)) |
+| `btilegen.pl [--cpc-colors] <png>...` | crea BTiles a partir de un PNG con muchos tiles y del fichero `.tiledef` que está a su lado, que dice dónde está cada uno ([BTILEGEN.md](../../design/BTILEGEN.md)) |
 | `tileset-mirror.sh -h\|-v <png>` | refleja un PNG de tiles y su `.tiledef` |
 | `tileset-rotate.sh -r\|-l <png>` | los gira a la derecha o a la izquierda |
 | `itemgen.pl` | crea los parches que ponen objetos en las pantallas, y que los quitan cuando el héroe llega a un lugar, a partir de una lista con una línea por cada objeto. Lo explica el principio del fichero |
