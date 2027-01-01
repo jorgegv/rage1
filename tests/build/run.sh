@@ -64,6 +64,8 @@
 #                        release, noweapon, template, maxds, invalid,
 #                        external, repro; with FULL=1 B-21)
 #   PART unset           every run, as above
+# SHARD=i/n             only one of those runs in n (testlib.sh, tl_shard): the
+#                       nightly has PART=variants in two jobs; not with NOBUILD=1
 
 set -euo pipefail
 
@@ -564,6 +566,7 @@ if [ "$PART" != variants ]; then
             echo "===== skip $game: not a ZX game (the CPC games of games/ are parked; CPC builds: CPC_GAMES)"
             continue
         fi
+        tl_shard || continue
         if [ "$game" = mapgen ]; then b15_before=$(tb_git_state games/mapgen); fi
         tb_build "$game" make -s "build-$game"
         if [ "$game" = mapgen ]; then tb_b15 "$b15_before" >>"$RESULTS/$game/build.cases"; fi
@@ -577,11 +580,13 @@ if [ "$PART" = native ]; then
 fi
 
 for b in $CPC_GAMES; do
+    tl_shard || continue
     tb_build "$b" make -s build target_game="games/${b%@*}" PLATFORM="${b#*@}"
     tb_account "$b"
 done
 
 for game in $RELEASE_GAMES; do
+    tl_shard || continue
     if tb_stage_release "$game"; then
         tb_build "$game@release" make -s build target_game="$RESULTS/$game@release/game"
     else
@@ -592,6 +597,7 @@ for game in $RELEASE_GAMES; do
 done
 
 for game in $NOWEAPON_GAMES; do
+    tl_shard || continue
     if tb_stage_noweapon "$game"; then
         tb_build "$game@noweapon" make -s build target_game="$RESULTS/$game@noweapon/game"
         # the case proves nothing if the staged hero still has a weapon
@@ -606,49 +612,59 @@ for game in $NOWEAPON_GAMES; do
     tb_account "$game@noweapon"
 done
 
-rm -rf "$RESULTS/template"
-mkdir -p "$RESULTS/template"
-# offline: make new-game clones RAGE1 from local stand-ins (tb_stage_git)
-if ( tb_stage_git "$RESULTS/template" &&
-     make -s new-game target="$RESULTS/template/game" RAGE1REPO="$(realpath "$RESULTS/template")/upstream.git" ) \
-       >"$RESULTS/template/new-game.log" 2>&1; then
-    tb_build template make -s build target_game="$RESULTS/template/game"
-else
-    echo "CASE B-01@template FAIL make new-game failed, see $RESULTS/template/new-game.log" >"$RESULTS/template/build.cases"
+if tl_shard; then
+    rm -rf "$RESULTS/template"
+    mkdir -p "$RESULTS/template"
+    # offline: make new-game clones RAGE1 from local stand-ins (tb_stage_git)
+    if ( tb_stage_git "$RESULTS/template" &&
+         make -s new-game target="$RESULTS/template/game" RAGE1REPO="$(realpath "$RESULTS/template")/upstream.git" ) \
+           >"$RESULTS/template/new-game.log" 2>&1; then
+        tb_build template make -s build target_game="$RESULTS/template/game"
+    else
+        echo "CASE B-01@template FAIL make new-game failed, see $RESULTS/template/new-game.log" >"$RESULTS/template/build.cases"
+    fi
+    tb_account template
 fi
-tb_account template
 
-echo "===== stage maxds"
-if PERL_HASH_SEED=0 LANG=C tb_stage_maxds; then
-    tb_build maxds env PERL_HASH_SEED=0 make -s build target_game="$RESULTS/maxds/game"
-else
-    echo "CASE B-01@maxds FAIL staging failed, see $RESULTS/maxds/measure.log" >"$RESULTS/maxds/build.cases"
+if tl_shard; then
+    echo "===== stage maxds"
+    if PERL_HASH_SEED=0 LANG=C tb_stage_maxds; then
+        tb_build maxds env PERL_HASH_SEED=0 make -s build target_game="$RESULTS/maxds/game"
+    else
+        echo "CASE B-01@maxds FAIL staging failed, see $RESULTS/maxds/measure.log" >"$RESULTS/maxds/build.cases"
+    fi
+    tb_account maxds
 fi
-tb_account maxds
 
-rm -rf "$RESULTS/invalid"
-mkdir -p "$RESULTS/invalid"
-: >"$RESULTS/invalid/build.cases"
-tb_invalid B-03@engine minimal 's/^([[:space:]]*PLATFORM[[:space:]]+zx48)$/\1\n\tSPRITE_ENGINE\tFOO/' build \
-    "SPRITE_ENGINE: .*must be 'SP1' or 'JSP'"
-tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\148/' build \
-    'SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games'
-tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' build \
-    'does not declare a PLATFORM \(or legacy ZX_TARGET\) directive'
-tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' data \
-    'Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 \(or ZX_TARGET to 48 or 128\)'
-tb_account invalid
+if tl_shard; then
+    rm -rf "$RESULTS/invalid"
+    mkdir -p "$RESULTS/invalid"
+    : >"$RESULTS/invalid/build.cases"
+    tb_invalid B-03@engine minimal 's/^([[:space:]]*PLATFORM[[:space:]]+zx48)$/\1\n\tSPRITE_ENGINE\tFOO/' build \
+        "SPRITE_ENGINE: .*must be 'SP1' or 'JSP'"
+    tb_invalid B-03@sub48 sub_bufs_128 's/^([[:space:]]*PLATFORM[[:space:]]+zx)128$/\148/' build \
+        'SINGLE_USE_BLOB: .*LOAD_ADDRESS lower than 0xC000 can only be used in 128K mode games'
+    tb_invalid B-03@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' build \
+        'does not declare a PLATFORM \(or legacy ZX_TARGET\) directive'
+    tb_invalid B-03-zxtarget@notarget minimal '/^[[:space:]]*(PLATFORM|ZX_TARGET)[[:space:]]/d' data \
+        'Game Config: neither PLATFORM nor ZX_TARGET defined, set PLATFORM to zx48, zx128, cpc464 or cpc6128 \(or ZX_TARGET to 48 or 128\)'
+    tb_account invalid
+fi
 
-tb_external
-tb_account external
+if tl_shard; then
+    tb_external
+    tb_account external
+fi
 
 for game in $REPRO_GAMES; do
+    tl_shard || continue
     tb_repro "$game"
     tb_account "$game@repro"
 done
 
 if [ "$FULL" = 1 ]; then
     while read -r game zx expect regex; do
+        tl_shard || continue
         tb_forced "$game" "$zx" "$expect" "$regex"
         if [ -e "$RESULTS/$game@build$zx/build.cases" ]; then tb_account "$game@build$zx"; fi
     done < <(grep -vE '^[[:space:]]*(#|$)' tests/build/forced.txt)

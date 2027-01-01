@@ -81,8 +81,9 @@ for my $s ( @{ $build->{strategy}{matrix}{include} // [] } ) {
 }
 is( join( ' ', sort keys %goal ), 'test-build test-integration test-perf test-soak test-tools test-units',
     'build: every tier is in a shard' );
-is( join( ' ', sort map { $_->{PART} // '(all)' } @{ $goal{'test-build'} // [] } ), 'native variants',
-    'build: both parts of tier B, once' );
+my %part;
+push @{ $part{ $_->{PART} // '(all)' } }, $_->{SHARD} // '1/1' for @{ $goal{'test-build'} // [] };
+is( join( ' ', sort keys %part ), 'native variants', 'build: both parts of tier B' );
 ok( !( grep { $_->{PART} eq 'variants' && !( $_->{FULL} && $_->{BUILD_ONLY} ) } @{ $goal{'test-build'} // [] } ),
     'build: tier B has the forced builds (B-21), booted in emu' );
 ok( !( grep { !$_->{BUILD_ONLY} } map { @{ $goal{$_} // [] } } qw( test-units test-integration test-perf test-soak ) ),
@@ -100,6 +101,7 @@ sub whole {
     my ( $n ) = ( $shards[0] // '' ) =~ m{/(\d+)$};
     is( join( ' ', sort @shards ), join( ' ', sort map { "$_/$n" } 1 .. ( $n // 0 ) ), "$name: every SHARD, once" );
 }
+whole( "build, tier B, PART=$_", @{ $part{$_} } ) for sort keys %part;
 whole( 'build, tier U', map { $_->{SHARD} // '(none)' } @{ $goal{'test-units'} // [] } );
 whole( 'soak', map { "$_/" . ( $of // '?' ) } @{ $soak->{strategy}{matrix}{shard} // [] } );
 
