@@ -469,7 +469,7 @@ Dos cambios que se encuentran los juegos antiguos:
 - Después de la 0.7.5, los nombres de los ficheros llevan la máquina: `game.tap` es ahora
   `game-zx48.tap`. Cambia tus scripts y tu `.gitignore`, y borra los ficheros viejos. Un juego de CPC
   que quiere el disco y la cinta tiene que decir `BIN_TARGET dsk,cdt`.
-- Desde la 0.7.7, `ACTIVE` y `CAN_CHANGE_STATE` van juntos, los dos o ninguno, y `CPC_COLOR_MAP` es una
+- Desde la 0.8.0, `ACTIVE` y `CAN_CHANGE_STATE` van juntos, los dos o ninguno, y `CPC_COLOR_MAP` es una
   línea de la configuración del juego, no un bloque.
 
 Si el juego es de la 0.6.0 o anterior, su `Makefile` es largo, y hay que cambiarlo por las dos líneas

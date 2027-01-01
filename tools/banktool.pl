@@ -44,8 +44,6 @@ my $layout;
 my $bank_binaries_name_format = 'bank_%d.bin';
 my $bank_config_name = 'bank_bins.cfg';
 my $dataset_info_name = 'dataset_info.asm';
-my $codeset_info_name = 'codeset_info.asm';
-my $basic_loader_name = 'loader.bas';
 
 ##
 ## Main

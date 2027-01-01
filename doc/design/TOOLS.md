@@ -71,10 +71,7 @@ writes the header with the IDs and call macros of the banked functions, and
 | `tiledef-mirror.pl`, `tiledef-rotate.pl` | the part of `tileset-mirror.sh` and `tileset-rotate.sh` that changes the `.tiledef` |
 | `xorenc.pl`, `xordec.pl` | replaces each byte of a file by its XOR with the one before it, and back |
 
-These two are not used now:
-
-* `bankscaffoldtool.pl`: an earlier way to put the banks of the CPC 6128 on the
-  disc, with the banks of z88dk.
+This one is not used now:
 
 * `r1datalink`: relocates a `.bin` file compiled with a $0000 ORG to any base
   address, using the relocation data output by the compiler.  It was made

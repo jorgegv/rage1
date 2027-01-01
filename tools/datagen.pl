@@ -215,7 +215,7 @@ sub asset_backend {
 ## Per-platform PNG asset dispatcher
 ######################################
 
-# dispatch_png_asset_handling (+ helper _cpc_mono_dispatch) moved to
+# dispatch_png_asset_handling moved to
 # RAGE::Datagen::PngDispatch (Task 6 Stage 2 extraction); dispatch_png_asset_handling
 # is imported at the top of this file. See README §5.9 / A3-1.
 
