@@ -306,7 +306,8 @@ La pantalla tiene solo 20 columnas, así que un mapa para el ZX no cabe. El jueg
 propio, con pantallas de 20 columnas como máximo, y todas sus zonas y posiciones dentro de ellas. Si
 compartes el juego con el ZX, pon en el overlay una configuración del juego entera y los ficheros de
 `map/`, con los mismos nombres que los comunes, para que los sustituyan. Si dibujas el mapa para MAPGEN,
-puede [escribirlos ahí](15-MAPGEN.md#el-tamaño-de-las-pantallas).
+puede [escribirlos ahí](15-MAPGEN.md#el-tamaño-de-las-pantallas), pero sus BTiles no tienen `CPC_PNG_DATA`: lo
+[añades con un parche](15-MAPGEN.md#los-colores-en-el-cpc).
 
 El texto está en los colores de `DEFAULT_BG_ATTR`.
 

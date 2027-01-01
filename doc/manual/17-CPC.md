@@ -299,7 +299,8 @@ The screen has only 20 columns, so a map for the ZX does not fit. The game needs
 with screens of 20 columns at most, and all its areas and positions inside them. If you share a game
 with the ZX, put in the overlay a whole game config and the files of `map/`, with the same names as
 the shared ones, so that they take their place. If you draw the map for MAPGEN, it can [write them
-there](15-MAPGEN.md#the-size-of-the-screens).
+there](15-MAPGEN.md#the-size-of-the-screens), but its BTiles have no `CPC_PNG_DATA`: you [add it with a
+patch](15-MAPGEN.md#the-colours-on-the-cpc).
 
 The text is in the colours of `DEFAULT_BG_ATTR`.
 

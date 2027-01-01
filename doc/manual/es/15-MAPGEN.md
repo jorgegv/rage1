@@ -309,6 +309,35 @@ Una pantalla del mapa puede ser tan grande como la pantalla de la máquina:
   [overlay](17-CPC.md#un-solo-juego-para-el-zx-y-el-cpc-overlays) del CPC 464. Da a las pantallas los mismos nombres en los dos
   ficheros `.mapdef`, para que las del CPC sustituyan a las otras.
 
+### Los colores en el CPC
+
+**Dibuja el mapa y los tilesets con los colores del ZX, y dos en cada celda, también para el CPC.** MAPGEN
+convierte cualquier otro color en el más parecido del ZX, y se queda con dos en cada celda. Así puede tomar dos
+tiles por el mismo, y entonces una pared puede ser una decoración en el juego. A veces hay un mensaje, `color
+... detected but ignored`, y a veces ninguno. Dos tiles tienen que ser distintos también en esos colores.
+
+MAPGEN solo escribe `PNG_DATA`, los gráficos del ZX:
+
+- **Los modos `1` y `1_IMASK`** los dibujan con dos colores en cada celda. Elige cuáles con
+  [`CPC_COLOR_MAP`](17-CPC.md#cpc_color_map-a-qué-color-del-cpc-va-cada-color-del-zx).
+- **Los modos `1_MONO` y `2`** los dibujan con una sola tinta, como los gráficos del ZX de cualquier juego.
+- **Los modos `0` y `0_IMASK`** no los dibujan: la compilación se para con `CPC_MODE 0 draws CPC art only, and it
+  has none: give it CPC_PNG_DATA`. Dáselos a cada BTile con un [parche](#añadir-cosas-a-mano). El nombre es
+  el que está en los ficheros `btiles/auto_<nombre>.gdata`:
+
+```
+// game_data/patches/btiles/cpc_art.gdata
+PATCH_BTILE NAME=tiles_r0_wall
+	CPC_PNG_DATA	FILE=game_data/png/tiles_cpc.png XPOS=0 YPOS=0 WIDTH=32 HEIGHT=16
+END_BTILE
+```
+
+`tiles_cpc.png` es una copia del tileset, pintada con los colores del CPC, y la posición y el tamaño son los
+de la línea `PNG_DATA` del BTile. En los otros modos que dibujan `CPC_PNG_DATA`, `1` y `1_IMASK`, el mismo
+parche da al BTile hasta 4 colores en cada celda. `CPC_PNG_DATA` no puede girar ni reflejar, así que para un BTile
+girado o reflejado dibuja ese trozo como está en el mapa. Y entonces no uses `--coalesce-tiny-btiles`: sus
+BTiles no están en ninguna imagen.
+
 ### Las opcionales
 
 | Opción | Por defecto | Qué hace |

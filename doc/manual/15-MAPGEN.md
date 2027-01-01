@@ -304,6 +304,35 @@ A screen of the map can be as large as the screen of the machine:
   [overlay](17-CPC.md#one-game-for-the-zx-and-the-cpc-overlays) of the CPC 464. Give the screens the
   same names in the two `.mapdef` files, so that those of the CPC take the place of the others.
 
+### The colours on the CPC
+
+**Draw the map and the tilesets with the colours of the ZX, and two in each cell, also for the CPC.**
+MAPGEN turns any other colour into the nearest one of the ZX, and keeps two in each cell. So it can take two
+tiles for the same one, and then a wall can be a decoration in the game. Sometimes there is a message, `color
+... detected but ignored`, and sometimes none. Two tiles must be different also in those colours.
+
+MAPGEN writes only `PNG_DATA`, the ZX art:
+
+- **Modes `1` and `1_IMASK`** draw it with two colours in each cell. Choose which ones with
+  [`CPC_COLOR_MAP`](17-CPC.md#cpc_color_map-which-cpc-colour-is-each-zx-colour).
+- **Modes `1_MONO` and `2`** draw it with one ink, as the ZX art of any game.
+- **Modes `0` and `0_IMASK`** don't draw it: the build stops with `CPC_MODE 0 draws CPC art only, and it has
+  none: give it CPC_PNG_DATA`. Give it to each BTile with a [patch](#adding-things-by-hand). The name is
+  the one in the files `btiles/auto_<name>.gdata`:
+
+```
+// game_data/patches/btiles/cpc_art.gdata
+PATCH_BTILE NAME=tiles_r0_wall
+	CPC_PNG_DATA	FILE=game_data/png/tiles_cpc.png XPOS=0 YPOS=0 WIDTH=32 HEIGHT=16
+END_BTILE
+```
+
+`tiles_cpc.png` is a copy of the tileset, painted with the colours of the CPC, and the position and the size
+are those of the line `PNG_DATA` of the BTile. In the other modes that draw `CPC_PNG_DATA`, `1` and `1_IMASK`,
+the same patch gives the BTile up to 4 colours in each cell. `CPC_PNG_DATA` cannot rotate or mirror, so for a
+rotated or mirrored BTile draw that piece as it is on the map. And don't use `--coalesce-tiny-btiles` then: its
+BTiles are in no image.
+
 ### Optional ones
 
 | Option | Default | What it does |
