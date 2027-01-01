@@ -1,6 +1,6 @@
 # RAGE1 ChangeLog
 
-## 0.7.7
+## 0.8.0 (2027-01-01)
 
 datagen checks much more now, so many games need a change in their `.gdata` files.  Most
 changes only take out things that never did anything.
