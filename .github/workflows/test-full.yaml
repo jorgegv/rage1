@@ -69,15 +69,18 @@ jobs:
       fail-fast: false
       matrix:
         # The games of tiers I and P and of the soak share a build cache: one
-        # job builds them all. B-21's forced builds (in variants) that build
-        # are booted in emu.
+        # job builds them all. B-21's forced builds (in variants-1 and -2)
+        # that build are booted in emu.
         include:
           - shard: native
             tiers: test-build test-tools
             vars: PART=native
-          - shard: variants
+          - shard: variants-1
             tiers: test-build
-            vars: PART=variants BUILD_ONLY=1 FULL=1
+            vars: PART=variants BUILD_ONLY=1 FULL=1 SHARD=1/2
+          - shard: variants-2
+            tiers: test-build
+            vars: PART=variants BUILD_ONLY=1 FULL=1 SHARD=2/2
           - shard: units-1
             tiers: test-units
             vars: BUILD_ONLY=1 FULL=1 SHARD=1/3

@@ -36,4 +36,4 @@ default_jsp     48  build
 get_weapon      48  reject ERROR: the main binary ends at .* bytes into the IM 2 vector table
 monochrome      48  reject ERROR: the main binary ends at .* bytes into the IM 2 vector table
 vortex2         48  reject ERROR: the main binary ends at .* bytes into the IM 2 vector table
-sub_bufs_128    48  reject SINGLE_USE_BLOB: dsbuf3: COMPRESS=1 can only be used in 128K mode games
+sub_bufs_128    48  reject SINGLE_USE_BLOB: .*, line [0-9]+: dsbuf3: COMPRESS=1 can only be used in 128K mode games
